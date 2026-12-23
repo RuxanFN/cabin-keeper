@@ -18,7 +18,7 @@ const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadsi
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
 const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
-const VILLAGE := preload("res://assets/models/clay_village.glb")   ## build_village.py
+const VILLAGE := preload("res://assets/models/clay_village.glb")   ## build_falls_village.py
 const VILLAGE_CLIFFS := preload("res://assets/models/village_cliffs.glb")   ## build_village_cliffs.py
 const VILLAGE_BOWL := preload("res://assets/models/village_bowl.glb")   ## build_village_bowl.py: the same rock round the rest of the bowl
 const ROCK_TEX := preload("res://assets/models/mountain_rock.png")
@@ -31,7 +31,7 @@ const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road stree
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const LAKE_SHADER := preload("res://shaders/lake_water.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
-## The far scenery draws first in the transparent pass, then the peaks' clouds and mists (peak_life.gd, one step later), then
+## The far scenery draws first in the transparent pass, then the peaks' clouds (peak_life.gd, one step later), then
 ## everything near (falling snow, the car's glass), so a cloud cap is never cut by the range behind it nor drawn over the windscreen.
 const VISTA_PRIORITY := -2
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
@@ -47,6 +47,7 @@ var _hare_from: Transform3D
 var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
 var _flames: Array[OmniLight3D] = []
 var _probe: ReflectionProbe
+var village: FishingVillage
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -69,6 +70,10 @@ func prepare_zone() -> void:
 	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
+	village = FishingVillage.new()   # the lakeside houses, the harbour, its boats and the bait shop (fishing_village.gd); first: it adds the spots of its people (road_life.gd)
+	village.build(props_at)
+	_draw_distances(village)
+	add_child(village)
 	_scatter_scenery()
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
@@ -98,16 +103,16 @@ func prepare_zone() -> void:
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
 	var clutter := PROPS_ROAD.instantiate()
-	var clay := VILLAGE.instantiate()   # the fishing village in clay (build_village.py V_<kind>), in place of the old models of the same names
+	var clay := VILLAGE.instantiate()   # the fishing village in clay (build_falls_village.py V_<kind>): the bridges, the ice house, the stall, the rocks
 	var maples := MAPLES.instantiate()
 	for kind in props_at:
 		if kind.begins_with("wrock"):   # the wild rivers' rocks: one MultiMesh a kind
 			_wild_rocks(far, clay, kind)
 			continue
-		if kind == "brokencar":   # a spot, not a prop: road_life.gd parks the stranded wagon there
+		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village builds its own
 			continue
 		for xf in props_at[kind]:
-			var village: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
+			var down: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
 			var p: Node3D
 			var own: Node3D = clay.find_child("V_" + kind.trim_prefix("v").trim_prefix("x"), false, false) if kind.begins_with("v") else null
 			if own:
@@ -133,9 +138,9 @@ func prepare_zone() -> void:
 				p = side.find_child("Road_" + kind.trim_prefix("v"), false, false).duplicate()
 			p.transform = xf
 			# only what the car can reach gets a collider: grass, reeds and far rocks are looks only
-			var looks: bool = village or kind == "hare" or kind.begins_with("cover") or kind.begins_with("pond") 				or (kind.begins_with("outcrop") and _dist_to_path(xf.origin) > 14.0)
+			var looks: bool = down or kind == "hare" or kind.begins_with("cover") or kind.begins_with("pond") 				or (kind.begins_with("outcrop") and _dist_to_path(xf.origin) > 14.0)
 			(far if looks else solid).add_child(p)
-			if village:
+			if down:
 				_vista(p, 0.3, 2.5)   # hazier than the lake, but the windows glow through
 				if kind.begins_with("vmaple"):   # its trunk
 					var tb := StaticBody3D.new()
@@ -148,9 +153,6 @@ func prepare_zone() -> void:
 					tb.add_child(tc)
 					p.add_child(tb)
 				elif kind.begins_with("v") and not kind.begins_with("vlitter"):   # the village lane (build_road.py) drives down there: its cabins and props are solid
-					for mi in p.find_children("*", "MeshInstance3D", true, false):
-						if kind.begins_with("vcabin") or kind == "vshed" or kind == "vsauna":   # nobody goes in: a box
-							mi.set_meta("solid_box", true)
 					SOLID.build(p)
 			elif kind.begins_with("outcrop"):
 				for mi in p.find_children("*", "MeshInstance3D", true, false):
@@ -174,21 +176,15 @@ func prepare_zone() -> void:
 	far.add_child(v)
 	var ridges := []
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Vista_fog") or mi.name.begins_with("Vista_bay"):   # (the frozen bay is clay: village_cliffs.glb VLake)   # the glowing haze bands read as a wall in the distance (Kevin, 2026-12-11): gone
+		if mi.name.begins_with("Vista_fog") or mi.name.begins_with("Vista_bay"):   # the glowing haze bands read as a wall in the distance (Kevin, 2026-12-11): gone
 			mi.free()
 		elif mi.name.begins_with("Vista_lake"):   # open water (lake_water.gdshader), mirroring the village, the groves and the probe below
 			var lm := ShaderMaterial.new()
 			lm.shader = LAKE_SHADER
-			var pp := PackedVector4Array()
-			if props_at.has("vdock"):   # the dock's posts that stand in the water (build_roadside.py Road_dock: z 2.6, 4.9, 7.0, x +-.78)
-				var dk: Transform3D = props_at["vdock"][0]
-				for z in [2.6, 4.9, 7.0]:
-					var a: Vector3 = dk * Vector3(-0.78, 0, z)
-					var b: Vector3 = dk * Vector3(0.78, 0, z)
-					pp.append(Vector4(a.x, a.z, b.x, b.z))
-			lm.set_shader_parameter("posts", pp)
 			lm.render_priority = VISTA_PRIORITY
 			mi.material_override = lm
+			mi.lod_bias = 100.0   # never simplified: its flat grid carries the distance to the shore
+			add_child(Lake.new(lm, mi.mesh, village.posts()))   # its waves (lake.gd)
 		else:
 			_vista(mi, 0.05)
 			if mi.name.begins_with("Vista_ridge"):
@@ -197,13 +193,19 @@ func prepare_zone() -> void:
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
 				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
 					mi.create_trimesh_collision()
+	for mi in v.find_children("Village_paths", "MeshInstance3D", true, false):   # trodden snow between the houses
+		var pm := ShaderMaterial.new()
+		pm.shader = preload("res://shaders/village_path.gdshader")
+		pm.render_priority = VISTA_PRIORITY + 1
+		mi.material_override = pm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
 	_probe = ReflectionProbe.new()
 	_probe.name = "LakeProbe"
-	_probe.position = VALLEY + Vector3(0, 5, 0)
-	_probe.size = Vector3(124, 44, 124)
-	_probe.origin_offset = Vector3(0, -3.5, 0)
+	_probe.position = VALLEY + Vector3(2, 5, -14)   # reaching down the arm
+	_probe.size = Vector3(130, 44, 164)
+	_probe.origin_offset = Vector3(-2, -3.5, 14)
 	_probe.box_projection = true
 	_probe.max_distance = 1600.0
 	_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # reflections only: the village keeps its own light
@@ -557,7 +559,7 @@ func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
 
 
 ## Maplewood Falls (Christian, 2026-12-22): the mountain behind the town with its two-step falls (build_falls.py), and the fishing village's cliffs,
-## second falls, river and lake ice (build_village_cliffs.py). Both models are in the zone's own space.
+## second falls and river (build_village_cliffs.py). Both models are in the zone's own space.
 func _falls(far: Node3D) -> void:
 	for sc: PackedScene in [FALLS, VILLAGE_CLIFFS, VILLAGE_BOWL]:
 		var model := sc.instantiate()
@@ -575,12 +577,8 @@ func _falls(far: Node3D) -> void:
 				m.shader = FALLS_WATER
 				var river := n.contains("River")
 				m.set_shader_parameter("kind", 3 if n.contains("Foam") else (1 if river else (0 if n.contains("Pool") else 2)))
-				m.set_shader_parameter("wide", {"FallsRiverTown": 5.0, "FallsRiverVillage": 5.6}.get(n, 4.0))
 				m.set_shader_parameter("grain", 3.6 if big else 1.0)
-				m.set_shader_parameter("speed", 1.6 if river else (15.0 if big else 9.0))
-				if n.contains("Pool"):
-					var c := mi.mesh.get_aabb().get_center()
-					m.set_shader_parameter("centre", Vector3(c.x + (13.0 if big else -0.7), c.z + (0.0 if big else 0.3), 22.0 if big else 6.5))
+				m.set_shader_parameter("speed", 1.1 if river else (15.0 if big else 9.0))
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
 			else:
@@ -593,6 +591,7 @@ func _falls(far: Node3D) -> void:
 					_clay_rock(mi.get_surface_override_material(0))
 				else:
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("lift", 0.84)
+					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("rocky", 1.0)
 
 
 ## The clay rock every mountain is made of (build_mountain_rock.py).
@@ -645,6 +644,8 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 				m.set_shader_parameter("haze_k", haze_k)
 				m.render_priority = VISTA_PRIORITY
 				cache[src] = m
+			if src.resource_name == "HillSnow" and (mi.name == "Vista_shore" or mi.name == "Vista_drifts"):
+				continue   # you walk here: the ground's own snow (SnowLook), or its edge shows as a white seam
 			mi.set_surface_override_material(i, cache[src])
 
 
@@ -669,12 +670,13 @@ func _ready() -> void:
 func finish_zone() -> void:
 	_apply_weather()
 	_light_props()
+	village.open()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
 	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
 	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
-	add_child(PeakLife.new(self, VALLEY))   # cloud caps, spindrift, valley mist, far lights, the odd avalanche (peak_life.gd)
+	add_child(PeakLife.new(self))   # cloud caps, spindrift, far lights, the odd avalanche (peak_life.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
@@ -777,7 +779,7 @@ func _light_props() -> void:
 		var lamp_scene: Node = m.get_parent()
 		while lamp_scene and not lamp_scene.has_method("lit"):
 			lamp_scene = lamp_scene.get_parent()
-		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista):
+		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m)):
 			continue   # streetlight.tscn brings its own light (lamp.gd lights it at dusk); the far village's porch lamps glow without one
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
@@ -790,8 +792,7 @@ func _light_props() -> void:
 	for m in marks:
 		if not String(m.name).begins_with("Smoke"):
 			continue
-		var village: bool = m.get_parent().get_parent() == $Vista
-		var puffs := ChimneySmoke.make_puffs(7.5, 4.0, 0.7, 2.2 if village else 1.0)
+		var puffs := ChimneySmoke.make_puffs(7.5, 4.0, 0.7, 2.2 if m.get_parent().get_parent() == $Vista else (1.3 if village.is_ancestor_of(m) else 1.0))
 		m.add_child(puffs)
 
 
@@ -919,7 +920,7 @@ func _scatter_scenery() -> void:
 	add_child(traffic)
 	traffic.setup(self)
 	RoadPeople.add_to(self)   # skiers, dog walkers, the kids' sledding hill (road_people.gd)
-	RoadLife.add_to(self)   # fishers, skaters, the woodcutter, the mail, cocoa, birds, the stranded wagon (road_life.gd)
+	RoadLife.add_to(self)   # the fire ring, the bait shop's keeper, the woodcutter, the mail, cocoa, birds, the stranded wagon (road_life.gd)
 	var d := sc.drifts()
 	print_verbose("road scenery: day %d, %d trees, %d birches, clutter %s" % [DriveSeed.day(), spots[1].size() + spots[2].size() + spots[3].size() + spots[4].size() + spots["Tree_young"].size(), birches.size(), clutter.keys().map(func(k): return "%s %d" % [k, clutter[k].size()])])
 	if d:
@@ -976,14 +977,9 @@ func shot_list() -> Array:
 	for xf in props_at["outcropA"] + props_at["outcropB"]:   # the one nearest the road
 		if _dist_to_path(xf.origin) < _dist_to_path(rock.origin):
 			rock = xf
-	var village := Vector3.ZERO
-	var nv := 0
-	for k in props_at:
-		if String(k).begins_with("vcabin"):
-			for xf in props_at[k]:
-				village += xf.origin
-				nv += 1
-	village /= maxf(nv, 1)
+	var village := self.village.harbour.origin
+	if "--village-only" in OS.get_cmdline_user_args():
+		return _village_shots()
 	var br := path[130]   # the bridge, 260 m along (build_road.py BRIDGE_S)
 	var bt := tangent(260.0)
 	var ridge := path[200]
@@ -1149,22 +1145,58 @@ func shot_list() -> Array:
 	]
 
 
-## The far village up close (it is only ever seen from the lookout, but floating or sunken props show here).
+## The fishing village up close: the harbour from the water, every building, the boat out on the lake (floating or sunken things show here).
 func _village_shots() -> Array:
 	var up := Vector3.UP
-	var dock: Transform3D = props_at["vdock"][0]
-	var fire: Transform3D = props_at["vfirepit"][0]
-	var shed: Transform3D = props_at["vshed"][0]
-	var to_lake := (VALLEY - fire.origin) * Vector3(1, 0, 1)
-	return [
-		["v_village.png", VALLEY + Vector3(6, 4.0, 3), fire.origin + up * 1.0, 6.42],
-		["v_dock.png", dock.origin + dock.basis.z * 10.0 + dock.basis.x * 5.0 + up * 2.0, dock.origin + dock.basis.z * 3.0, 6.44],
-		["v_fire.png", fire.origin + to_lake.normalized() * 6.0 + up * 2.2, fire.origin + up * 0.6, 6.46],
-		["v_lake.png", dock.origin + dock.basis.z * 6.5 + up * 1.7, VALLEY + (VALLEY - dock.origin) * Vector3(1, 0, 1) + up * 2.0, 6.48],
-		["v_yard.png", shed.origin + to_lake.normalized() * 8.0 + Vector3(2, 2.0, 0), shed.origin + up * 1.0, 6.5],
-		_close("vsauna", 9.0, 2.2, 6.52), _close("vwell", 6.0, 1.9, 6.56),
-		_close("vfishrack", -6.5, 1.8, 6.58), _close("vcache", 8.0, 2.5, 6.6),
+	var h := func(x: float, y: float, z: float) -> Vector3: return village.harbour * Vector3(x, z, -y)   # build_village.py's axes
+	var hatch: Vector3 = village.hatch.origin
+	var hf: Vector3 = village.hatch.basis.z.normalized()
+	$Life.pin = hatch   # the shopkeeper and the two at the fire are there
+	var out: Array = [
+		["v_village.png", h.call(3.0, -36.0, 4.5), h.call(2.0, 4.0, 2.0)],
+		["v_above.png", h.call(-26.0, -34.0, 24.0), h.call(4.0, 6.0, 0.0)],
+		["v_quay.png", h.call(-3.0, 9.0, 2.4), h.call(1.5, -8.0, 1.0)],
+		["v_bait.png", h.call(1.2, -6.5, 2.5), h.call(6.0, -3.0, 1.9)],
+		["v_hatch.png", hatch + up * 1.55, hatch - hf * 2.0 + up * 1.35],
+		["v_boathouse.png", h.call(-1.6, -15.5, 2.2), h.call(-6.4, -8.0, 1.4)],
+		["v_slip.png", h.call(-6.4, -1.2, 2.4), h.call(-6.4, -8.0, 0.4)],
+		["v_doors.png", h.call(-10.5, 3.6, 2.2), h.call(-6.4, -3.0, 1.3)],
+		["v_pier.png", h.call(0.0, -5.5, 2.5), h.call(-1.0, -16.0, 0.6)],
+		["v_trawler.png", h.call(6.5, -16.5, 2.2), h.call(2.9, -11.0, 1.0)],
+		["v_lake.png", h.call(-1.3, -12.2, 2.45), h.call(-26.0, -60.0, 1.0)],
 	]
+	for k in [["fvcota", 9.0, 2.0], ["fvcotb", 9.0, 2.0], ["fvcotc", 8.0, 2.0], ["fvcotd", 8.0, 2.0], ["fvnetloft", 9.5, 2.2], ["fvsmoke", 7.0, 2.0],
+			["fvsauna", 6.0, 1.9], ["fvfire", 5.0, 1.8], ["fvgwell", 3.6, 1.6], ["fvgrack", 4.0, 1.6], ["fvgsign", 4.0, 1.7], ["fvgdory", 4.0, 1.6]]:
+		if props_at.has(k[0]):
+			out.append(_close(k[0], k[1], k[2], 0.0))
+	var bench: Transform3D = props_at["bench"][0]
+	out.append(["v_lookout.png", bench.origin + up * 1.5 + bench.basis.z * 0.6, VALLEY + Vector3(8, 0, 0)])
+	out.append(["v_lane.png", lane_path[lane_path.size() * 6 / 10] + up * 2.2, VALLEY + Vector3(6, 0, 0)])
+	var mid := VALLEY + Vector3(-1, Lake.Y - VALLEY.y, -24)
+	out += [
+		["v_boat.png", mid + Vector3(5.5, 1.7, 3.5), mid + up * 0.3, 0.0, func(): _stage_boat(mid, 2.6, true)],
+		["v_wake.png", mid + Vector3(9.0, 7.0, 10.0), mid + Vector3(-1, 0, 2), 0.0, func(): _stage_boat(mid, 2.6, true)],
+		["v_helm.png", mid + up * (LakeBoat.EYE + 0.14) + Vector3(sin(2.6), 0, cos(2.6)) * -1.42, mid + up * 0.7 + Vector3(sin(2.6), 0, cos(2.6)) * 4.0, 0.0, func(): _stage_boat(mid, 2.6, false)],
+		["v_home.png", mid + Vector3(0, 1.5, 0), village.harbour.origin + up * 2.0, 0.0, func():
+			village.boat._sitter.visible = false
+			village.boat.go_home()],
+	]
+	for i in out.size():
+		if out[i].size() < 4:
+			out[i].append(0.0)
+		out[i][3] = 45.0 + i * 0.01   # the people are in by then (Guest.warmed)
+	return out
+
+
+## The launch out on the lake with somebody at the tiller (her wake: tools/village_play.gd).
+func _stage_boat(at: Vector3, yaw: float, body: bool) -> void:
+	var b := village.boat
+	b.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	b.speed = 0.0
+	b.reset_physics_interpolation()
+	if b._sitter == null:
+		b.seat_body(get_tree().get_first_node_in_group("player"))
+	b._sitter.visible = body
 
 
 ## A shot of the first `kind` from `d` metres in front of it (its +Z), a little to the side.

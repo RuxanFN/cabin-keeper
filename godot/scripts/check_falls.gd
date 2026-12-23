@@ -11,7 +11,7 @@ const UNDER := Vector3(138.6, 0.0, 142.3)        ## the middle of the footbridge
 static func wrong(road: Node3D) -> String:
 	var vista := road.get_node("Vista")
 	var mesh := {}
-	for n in ["FallsMount", "FallsWaterHi", "FallsWaterLo", "FallsPool", "FallsRiverTown", "FallsRiverVillage", "VCliff", "VFallsWater", "VPool", "VRiver", "VRiverWater", "VLake", "VBowl"]:
+	for n in ["FallsMount", "FallsWaterHi", "FallsWaterLo", "FallsPool", "FallsRiverTown", "FallsRiverVillage", "VCliff", "VFallsWater", "VPool", "VRiver", "VRiverWater", "VBowl"]:
 		var mi := vista.find_child(n, true, false) as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			return "falls: no %s" % n
@@ -22,6 +22,9 @@ static func wrong(road: Node3D) -> String:
 			near = minf(near, v.distance_to(pair[1]))
 		if near > 1.0:
 			return "falls: %s ends %.1f m short of where it should run to" % [pair[0], near]
+	for n in ["FallsWaterHi", "FallsWaterLo", "FallsRiverTown", "FallsRiverVillage", "VFallsWater", "VRiverWater"]:
+		if _runs(mesh[n], Vector3.DOWN) < 0.7:
+			return "falls: %s does not run downhill (%.2f)" % [n, _runs(mesh[n], Vector3.DOWN)]
 	var space := road.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(road.to_global(UNDER + Vector3.UP * 2.0), road.to_global(UNDER + Vector3.DOWN * 22.0)))
 	if hit.is_empty() or not String(hit.collider.name).begins_with("V_fallsbridge"):
@@ -33,7 +36,7 @@ static func wrong(road: Node3D) -> String:
 		if v.y < deck + 2.1 and along > 62.2:
 			return "falls: the water comes down on the footbridge (%.1f m out, %.1f m over the deck)" % [along, v.y - deck]
 	for kind: String in road.props_at:
-		if kind.begins_with("v") and not kind.begins_with("vmaple") and not kind.begins_with("vlitter") and vista.find_child("V_" + kind.trim_prefix("v").trim_prefix("x") + "Clay", true, false) == null:
+		if kind.begins_with("v") and kind not in ["vfirepit", "vclerk"] and not kind.begins_with("vmaple") and not kind.begins_with("vlitter") and vista.find_child("V_" + kind.trim_prefix("v").trim_prefix("x") + "Clay", true, false) == null:
 			return "village: %s is not clay" % kind
 	if vista.find_children("Wild_wrock*", "MultiMeshInstance3D", true, false).size() != 3:
 		return "falls: no rocks along the wild rivers"
@@ -44,3 +47,34 @@ static func wrong(road: Node3D) -> String:
 		return "maples: only %d fallen leaves along the road" % leaves
 	print("falls ok: both rivers join, the footbridge is dry, %d leaves on the snow" % leaves)
 	return ""
+
+
+## The town's river, falls and stream (town_water.gdshader): away from the ridge (-z), and down it.
+static func town(t: Node3D) -> String:
+	for w in [["NoColFalls", Vector3.DOWN], ["NoColRiverWater", Vector3.BACK], ["NoColStreamWater", Vector3.BACK]]:
+		var mi := t.find_child(w[0], true, false) as MeshInstance3D
+		if mi == null or _runs(mi, w[1]) < 0.7:
+			return "town water: %s is missing or runs the wrong way" % w[0]
+	return ""
+
+
+## How well the way a water mesh is drawn to run (run_water.gdshaderinc rw_down: 1 - UV.y) agrees with `way`: 1 the same, -1 backwards.
+static func _runs(mi: MeshInstance3D, way: Vector3) -> float:
+	var a := mi.mesh.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var mx := 0.0
+	var my := 0.0
+	for i in p.size():
+		mx += (1.0 - uv[i].y) / p.size()
+		my += p[i].dot(way) / p.size()
+	var xy := 0.0
+	var xx := 0.0
+	var yy := 0.0
+	for i in p.size():
+		var x := 1.0 - uv[i].y - mx
+		var y := p[i].dot(way) - my
+		xy += x * y
+		xx += x * x
+		yy += y * y
+	return xy / sqrt(maxf(xx * yy, 1e-9))

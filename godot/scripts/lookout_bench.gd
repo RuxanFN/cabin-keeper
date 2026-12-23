@@ -163,7 +163,7 @@ func _write_note() -> void:
 	var h := NightClock.sky_hour()
 	var line := "Coffee at the lookout. "
 	if h < 19.0:
-		line += "The lake still white in the last of the sun, smoke from every chimney in the village."
+		line += "The lake still bright in the last of the sun, smoke from every chimney in the village."
 	elif h < 21.0:
 		line += "Dusk over the valley, the village lights coming on one by one."
 	elif h < 27.0:
@@ -194,19 +194,24 @@ func _seat_body(xf: Transform3D) -> void:
 	_sitter = KeeperBody.new(_player)
 	add_child(_sitter)
 	_sitter.global_transform = xf * Transform3D(Basis(Vector3.UP, PI), SEAT + Vector3(0, SEAT_TOP - 0.64, 0))   # -Z faces the valley
+	pose_seated(_sitter, SEAT_TOP, -0.3)
+
+
+## Bend a keeper's body to sit: the boots `seat` below the hips and `ahead` in front of them (-Z). lake_boat.gd sits them in the launch.
+static func pose_seated(sitter: KeeperBody, seat: float, ahead: float) -> void:
 	for i in 2:
 		var hip := Vector3(KeeperBody.HIP_X * (-1 if i == 0 else 1), 0.64, 0)
-		var heel := Vector3(hip.x * 1.3, 0.64 - SEAT_TOP + 0.04, -0.3)   # boots on the snow, a little ahead of the knees
+		var heel := Vector3(hip.x * 1.3, 0.64 - seat + 0.04, ahead)   # boots on the snow, a little ahead of the knees
 		var t := heel - hip
 		var fwd := -t.z
 		var d := clampf(Vector2(fwd, t.y).length(), 0.05, THIGH + SHIN - 0.001)
 		var phi := atan2(fwd, -t.y)
 		var al := acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2.0 * THIGH * d), -1, 1))
 		var be := acos(clampf((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1, 1))
-		_sitter.legs[i].rotation = Vector3(-(phi + al), 0, 0.06 * (1 if i == 0 else -1))
-		_sitter.knees[i].rotation = Vector3(PI - be, 0, 0)
-		_sitter.arms[i].rotation = Vector3(-0.35, 0, 0.12 * (1 if i == 0 else -1))
-		_sitter.elbows[i].rotation = Vector3(-1.1, 0, 0)
+		sitter.legs[i].rotation = Vector3(-(phi + al), 0, 0.06 * (1 if i == 0 else -1))
+		sitter.knees[i].rotation = Vector3(PI - be, 0, 0)
+		sitter.arms[i].rotation = Vector3(-0.35, 0, 0.12 * (1 if i == 0 else -1))
+		sitter.elbows[i].rotation = Vector3(-1.1, 0, 0)
 
 
 # ---------------------------------------------------------------- the cup in your mittens (Hands.carried "thermos")
@@ -231,52 +236,18 @@ func _build_cup(hands: Hands) -> Node3D:
 
 
 ## Steam off the coffee: soft puffs that rise, widen and fade, drifting a little.
-static func _steam(at: Vector3) -> CPUParticles3D:
-	var s := CPUParticles3D.new()
+static func _steam(at: Vector3) -> GPUParticles3D:
+	var s := Fx.steam(14, 2.2, 0.05, 0.04, 0.34)
 	s.name = "Steam"
 	s.local_coords = true   # rides with the cup in the hands' own view
 	s.position = at
-	s.amount = 14
-	s.lifetime = 2.2
-	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	s.emission_sphere_radius = 0.022
-	s.direction = Vector3.UP
-	s.spread = 12.0
-	s.gravity = Vector3(0.004, 0.035, 0.0)
-	s.initial_velocity_min = 0.025
-	s.initial_velocity_max = 0.045
-	s.angular_velocity_min = -40.0
-	s.angular_velocity_max = 40.0
-	s.scale_amount_min = 0.6
-	s.scale_amount_max = 1.0
-	var c := Curve.new()
-	c.add_point(Vector2(0, 0.35))
-	c.add_point(Vector2(1, 1.6))
-	s.scale_amount_curve = c
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0))
-	ramp.add_point(0.15, Color(1, 1, 1, 0.32))
-	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0))
-	s.color_ramp = ramp
-	var q := QuadMesh.new()
-	q.size = Vector2(0.05, 0.05)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var tex := GradientTexture2D.new()
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var gr := Gradient.new()
-	gr.set_color(0, Color(0.96, 0.95, 0.93, 1))
-	gr.set_color(1, Color(0.96, 0.95, 0.93, 0))
-	tex.gradient = gr
-	m.albedo_texture = tex
-	q.material = m
-	s.mesh = q
+	var pm := s.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.022
+	pm.gravity = Vector3(0.004, 0.035, 0.0)
+	var m := Fx.vapor_mat(s)
+	m.set_shader_parameter("soft", 0.02)
+	m.set_shader_parameter("near", 0.05)
 	return s
 
 

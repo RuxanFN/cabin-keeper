@@ -56,7 +56,7 @@ static var active := false     ## a loading screen is covering the new scene's b
 static var build_progress := 0.0
 static var covering := false   ## from the build until the picture fades: PerfTune leaves the merge to this screen
 
-static var _warm: Array[ShaderMaterial] = []
+static var _warm: Array[Material] = []
 
 
 ## Compile every shader once and keep it: each compile held the frame for up to 100 ms as the inn's systems first used
@@ -64,7 +64,8 @@ static var _warm: Array[ShaderMaterial] = []
 static func warm_shaders() -> void:
 	Hands.clone_item("")   # the keeper's hand models (kept in Hands): 100 ms when the player first asked
 	Hands.clone_item("", true)
-	var all: Array[Shader] = [Cooking.soup_shader(), NpcPrints.shader()]
+	Hands.clone_item(Hands.OWN[0])
+	var all: Array[Shader] = [Cooking.soup_shader(), NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
 	for f in ResourceLoader.list_directory("res://shaders"):
 		if f.ends_with(".gdshader"):
 			all.append(load("res://shaders/" + f))
@@ -72,6 +73,16 @@ static func warm_shaders() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = s
 		_warm.append(m)
+	# the built-in material variants the inn's systems make in code: each compiled as it was first used, 60-160 ms a time
+	var hands := Hands.new()
+	for n: Node3D in [Tutorial.make_gem(), hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
+		if n == null:
+			continue
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				_warm.append(mi.get_active_material(i))
+		n.free()
+	hands.free()
 
 
 var target := ""
@@ -321,7 +332,7 @@ func _quiet_old(old: Node) -> void:
 ## The scene's visible parts, the inn's furniture one by one: what the swap takes down or puts up a few a frame.
 func _parts(scene: Node) -> Array:
 	var out: Array = []
-	for path in [".", "Inn", "Inn/Model"]:
+	for path in [".", "Inn", "Inn/Model", "World"]:   # World: the road (world.gd hid it while it loaded)
 		var at := scene.get_node_or_null(path)
 		for c in at.get_children() if at else []:
 			if c is Node3D and not (path == "." and c.name == "Inn") and not (path == "Inn" and c.name == "Model"):
@@ -349,6 +360,9 @@ func _clear(old: Node) -> void:
 func _reveal() -> void:
 	if not _next is Node3D:
 		return
+	var road = _next.get_node("World").road if _next.has_node("World") else null
+	if road:
+		road.visible = true
 	var hidden := _parts(_next).filter(func(c): return c.visible)
 	for c in hidden:
 		c.visible = false

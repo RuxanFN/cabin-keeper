@@ -331,71 +331,14 @@ func _breathe(dt: float, running: bool) -> void:
 	mist = minf(mist + 0.05 * chill, 0.85 * chill + 0.05)
 	if _breath and cam.current and chill > 0.15:
 		_breath.global_position = cam.global_position + cam.global_basis * Vector3(0, -0.07, -0.09)
-		(_breath.draw_pass_1.material as StandardMaterial3D).albedo_color.a = 0.22 * chill
+		Fx.vapor_mat(_breath).set_shader_parameter("tint", Color(0.93, 0.95, 0.98, 0.3 * chill))
 		_breath.restart()
 		_breath.emitting = true
 
 
 func _make_breath() -> void:
-	_breath = breath_puff()
+	_breath = Fx.breath()
 	add_child(_breath)
-
-
-## One breath's soft puff (one shot: `restart()` it at the mouth). Breath (breath.gd) uses it for the keeper and walkers outdoors.
-static func breath_puff() -> GPUParticles3D:
-	var _breath := GPUParticles3D.new()
-	_breath.one_shot = true
-	_breath.emitting = false
-	_breath.amount = 14
-	_breath.lifetime = 1.6
-	_breath.explosiveness = 0.6
-	_breath.local_coords = false
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, 0.15, -1)
-	pm.spread = 14.0
-	pm.initial_velocity_min = 0.25
-	pm.initial_velocity_max = 0.45
-	pm.gravity = Vector3(0, 0.04, 0)
-	pm.damping_min = 0.3
-	pm.damping_max = 0.5
-	pm.scale_min = 0.6
-	pm.scale_max = 1.0
-	var c := Curve.new()
-	c.add_point(Vector2(0, 0.4))
-	c.add_point(Vector2(1, 2.4))
-	pm.scale_curve = CurveTexture.new()
-	pm.scale_curve.curve = c
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 0))
-	g.add_point(0.15, Color(1, 1, 1, 1))
-	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
-	pm.color_ramp = GradientTexture1D.new()
-	pm.color_ramp.gradient = g
-	_breath.process_material = pm
-	var q := QuadMesh.new()
-	q.size = Vector2(0.05, 0.05)
-	var m := StandardMaterial3D.new()
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _puff_tex()
-	m.albedo_color = Color(0.92, 0.94, 0.97, 0.2)
-	q.material = m
-	_breath.draw_pass_1 = q
-	return _breath
-
-
-static func _puff_tex() -> Texture2D:
-	var t := GradientTexture2D.new()
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	t.gradient = g
-	return t
 
 
 ## Where the middle of the view meets the windscreen (car-local), on the plane through its bottom and top edges.

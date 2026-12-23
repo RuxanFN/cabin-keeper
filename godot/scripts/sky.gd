@@ -470,6 +470,7 @@ func _make_motes() -> GPUParticles3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = Color(0.95, 0.9, 0.82)
+	m.albedo_texture = Fx.dot()
 	m.roughness = 1.0
 	m.metallic_specular = 0.0
 	m.backlight_enabled = true   # lit from behind too: a beam seen against the light shows its dust

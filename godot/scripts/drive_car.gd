@@ -48,7 +48,6 @@ const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
 const ENTER_T := 1.1             ## s for the camera to climb in (the door's open-and-shut takes 1.1)
 const LEAVE_T := 0.8
 const TRACK_STEP := 0.2         ## m a tyre rolls between presses into the snow (each presses the whole way from the last)
-const PUFF_TINT := [Color("C3C8D0"), Color("4A5368")]   ## exhaust puffs by day and after dusk (unshaded: white ones glowed like lamps at night)
 const FUEL_PER_M := 0.00004   ## share of the tank per metre: about 25 km on a full one, so a town trip shows on the gauge
 const FUEL_LOW := 0.08        ## the gauge never drops below this: the keeper never runs dry (a forgiving drive)
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine and idle loops, ignition, brake, door and hood
@@ -96,7 +95,8 @@ var _on_snow := 0.0               ## eased share of the wheels on snow (0 all on
 var _grounded := 0.0              ## eased share of the wheels touching anything
 var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
 var _lens := {}
-var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneySmoke's puffs), by day and after dusk
+var _puffs: ChimneySmoke   ## exhaust breath in the cold, lit by the tail lights
+var _chug := 0.0
 var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last press
 var _track_s: Array[float] = [0.0, 0.0, 0.0, 0.0]   ## how far each tyre has rolled on snow (its tread bars run on from there)
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local
@@ -156,14 +156,14 @@ func _ready() -> void:
 	add_child(trinkets)
 	var ex: Node3D = $Model.find_child("Exhaust")
 	if ex:
-		for t in PUFF_TINT:
-			var pf := ChimneySmoke.make_puffs(1.6, 18.0, 0.35, 0.32, 0.5)
-			pf.name = "Exhaust"
-			(pf.process_material as ParticleProcessMaterial).direction = Vector3(0, 0.45, 1).normalized()   # Exhaust's +Z is out the back
-			((pf.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = t
-			pf.emitting = false
-			ex.add_child(pf)
-			_puffs.append(pf)
+		_puffs = ChimneySmoke.make_puffs(2.4, 20.0, 0.35, 0.27, 0.5)
+		_puffs.name = "Exhaust"
+		(_puffs.process_material as ParticleProcessMaterial).direction = Vector3(0, 0.45, 1).normalized()   # Exhaust's +Z is out the back
+		_puffs.emitting = false
+		_puffs.windy = true
+		Fx.vapor_mat(_puffs).set_shader_parameter("warm", Color(1.0, 0.1, 0.05))   # the tail lights' red on the young puffs (_exhaust)
+		Fx.vapor_mat(_puffs).set_shader_parameter("soft", 0.12)
+		ex.add_child(_puffs)
 	_engine = EngineSynth.new()
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
@@ -211,17 +211,33 @@ func _engine_sound(dt: float) -> void:
 			_brk.stop()
 	_engine.on = _engine_on
 	if _engine_on <= 0.001:
-		for pf in _puffs:
-			pf.emitting = false
+		if _puffs:
+			_puffs.emitting = false
 		return
 	_engine.rpm = rpm
 	_engine.thr = Input.get_action_strength("forward") if driving else 0.0
 	_engine.speed = absf(forward_speed())
 	_engine.inside = driving and view_fp
-	for i in _puffs.size():
-		var on := _engine_on > 0.3 and (i == 1) == CarParts.want_lights()   # the night tint after dusk, lamps on or off
-		if _puffs[i].emitting != on:
-			_puffs[i].emitting = on
+	if _puffs:
+		_exhaust(dt)
+
+
+## The tailpipe in the cold: a cough as she starts, lazy chugging puffs at idle, a thick push on the throttle, and at speed thin
+## wisps the wind tears away. After dusk the tail lights redden it, more while braking.
+func _exhaust(dt: float) -> void:
+	_puffs.emitting = _engine_on > 0.3
+	_chug += dt * 9.0
+	var push := maxf(_engine.thr, 1.0 if _engine_on < 1.0 else 0.0)
+	var fast := clampf(_engine.speed / 14.0, 0.0, 1.0)
+	_puffs.amount_ratio = lerpf(0.5, 0.85, push)
+	_puffs.speed_scale = 1.0 + fast * 1.2
+	var pm := _puffs.process_material as ParticleProcessMaterial
+	var v := lerpf(0.4, 1.3, push) * (1.0 + 0.45 * sin(_chug) * (1.0 - push))
+	pm.initial_velocity_min = v * 0.7
+	pm.initial_velocity_max = v * 1.2
+	var m := Fx.vapor_mat(_puffs)
+	m.set_shader_parameter("tint", Color(0.86, 0.87, 0.92, lerpf(0.5, 0.55, push) * (1.0 - 0.4 * fast)))
+	m.set_shader_parameter("warmth", (0.3 if braking else 0.08) * (1.0 - fast) if lights_on else 0.0)   # none at speed: strung out behind her it was red specks on the snow
 
 
 ## How full the tank is, 0..1 (`g.carFuel`): only the town's gas station fills it (gas_station.gd); FUEL_LOW keeps a little.
@@ -676,34 +692,15 @@ func _enter_patch(i: int, k: String, spd: float, left: bool) -> void:
 func _throw(i: int, k: String, spd: float) -> void:
 	if _spray.is_empty():
 		for j in 4:
-			var pt := GPUParticles3D.new()
-			pt.one_shot = true
-			pt.emitting = false
-			pt.amount = 36
-			pt.lifetime = 0.7
-			pt.explosiveness = 0.85
-			pt.local_coords = false
-			var pm := ParticleProcessMaterial.new()
+			var pt := Fx.crumbs(36, 0.7, 0.022, Fx.water_drop(), 1.8)
+			var pm := pt.process_material as ParticleProcessMaterial
 			pm.direction = Vector3(0, 1, 0.6)
 			pm.spread = 35.0
 			pm.initial_velocity_min = 1.5
-			pm.initial_velocity_max = 4.0
-			pm.gravity = Vector3(0, -9.8, 0)
-			pm.scale_min = 0.5
-			pm.scale_max = 1.3
-			pt.process_material = pm
-			var q := QuadMesh.new()
-			q.size = Vector2(0.06, 0.06)
-			var m := StandardMaterial3D.new()
-			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			q.material = m
-			pt.draw_pass_1 = q
 			add_child(pt)   # on the car, not the wheel: the wheel's node spins
 			_spray.append(pt)
 	var p := _spray[i]
-	((p.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = Color(0.7, 0.76, 0.84, 0.8) if k == "puddle" else Color(0.8, 0.8, 0.82, 0.9)
+	((p.draw_pass_1 as SphereMesh).material as StandardMaterial3D).albedo_color = Color(0.7, 0.76, 0.84) if k == "puddle" else Color(0.8, 0.8, 0.82)
 	(p.process_material as ParticleProcessMaterial).initial_velocity_max = 2.0 + spd * 0.35
 	p.position = _mounts[i] + Vector3(0, -0.32, 0.1)
 	p.restart()

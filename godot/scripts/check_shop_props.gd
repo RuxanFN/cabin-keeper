@@ -12,6 +12,8 @@ const NO_GLASS := ["Post", "Church", "Library"]   ## nothing of glass in there
 static func run(town: Node3D) -> String:
 	var nav := town.get_node("Nav") as TownNav
 	var hulls := 0
+	if ClayLook.dressed < 50:
+		return "shop props: only %d clay surfaces have the close-up look (clay_look.gd)" % ClayLook.dressed
 	var bad := {}   # every one at once: one fix pass after a rebake
 	for s in STORES:
 		var props := town.get_node_or_null(s + "/Props") as Node3D

@@ -1,9 +1,9 @@
 """
 The fishing village's rock (Christian, 2026-12-22: "make sure the cliffs are actually detailed and not just snowy slopes ... another waterfall in the
 fishing village that makes a river that makes the pond ... a bridge going over the river and under the waterfall"): the cliff ring round its east side,
-the falls leaping off it clear over the footbridge, their pool, and the river's ice shelves and rocks down to the lake. Courses are falls_course.py's.
+the falls leaping off it clear over the footbridge, their pool, and the river's ice shelves and rocks down to the lake (build_road.py's). Courses are falls_course.py's.
     blender -b --factory-startup --python blender/build_village_cliffs.py -- [--out dir] [--preview prefix]
-Writes village_cliffs.glb in the road's own space: VCliff, VRiver (its banks), VLake (the bay's ice, the shore), VFallsWater, VPool, VRiverWater, VFoam, VCliffCol.
+Writes village_cliffs.glb in the road's own space: VCliff, VRiver (its banks), VFallsWater, VPool, VRiverWater, VFoam, VCliffCol.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -60,31 +60,6 @@ def banks(c):
     boulders(c, bankrocks(), 8, .58)
     for i, (x, y, z, r) in enumerate(bankrocks()):
         if i % 5 == 2: [c.rod((x + .1 * j, y + r + .1, z - .1), (x + .1 * j + .12 * math.sin(i + j), y + r + .15, z + .8 + .3 * h3(i, j, 0, 1)), .035, 0xC2A566, .02) for j in range(-2, 3)]
-def lake_r(a): return 23 + 2.5 * np.sin(a * 3 + 1) + 1.5 * np.sin(a * 5)   # build_road.py's
-def bay():   # the frozen bay's outline: build_road.py draws it round the rink and the fishing holes
-    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(HERE_, '../../godot/assets/models/road_vista.glb')); new = [o for o in bpy.data.objects if o not in old]
-    o = next(o for o in new if o.name.startswith('Vista_bayice')); P = np.array([o.matrix_world @ v.co for v in o.data.vertices])[:, :2] - [BASIN[0], -BASIN[1]]; [bpy.data.objects.remove(q) for q in new]
-    mid = P.mean(0); a = np.arctan2(P[:, 1] - mid[1], P[:, 0] - mid[0]); rr = np.hypot(*(P - mid).T); k = rr > 6; o_ = np.argsort(a[k]); return mid, a[k][o_], rr[k][o_]
-def lake(c):
-    F = BASIN_FLOOR; mid, A, R = bay(); wrap = lambda b: np.interp(b, np.concatenate([A - tau, A, A + tau]), np.tile(R, 3))
-    edge = lambda x, y: np.maximum(np.hypot(x - mid[0], y - mid[1]) - wrap(np.arctan2(y - mid[1], x - mid[0])), np.hypot(x, y) - lake_r(np.arctan2(x, -y)) - .6)   # <0 on the ice
-    def ice_(x, y, z):
-        e = edge(x, y) + .25 * noise(x, y, z * 0, .9); j, n = cells(x, y, z * 0, (6.5, 6.5, 9), 12); lip = .10 * ss(e, -1.3, -.4); return smax(e, np.abs(z - F + .04 - lip * .5 + .015 * (1 - ss(j, 0, .35))) - .145 - lip * .5, .07)
-    def col(x, y, z):
-        j, n = cells(x, y, z * 0, (6.5, 6.5, 9), 12); q = mix(mix(paint(len(x), 0xA9D3E6), 0x86BDD8, .7 * ss(noise(x, y, z * 0, .22), -.2, .7)), 0xC9E6F2, .5 * ss(n, .5, 1)); q = mix(q, 0xEDF7FB, .85 * (1 - ss(j, .02, .16))); w = ss(noise(x + 40, y * 1.6, z * 0, .16) + .3 * noise(x, y, z * 0, .6), .12, .40); return mix(q, SNOWC, np.maximum(w, .9 * ss(edge(x, y), -1.0, -.3)))
-    c.P(ice_, col, (-28, 28, -28, 28, F - .25, F + .22), .02)
-    rng = np.random.default_rng(9)
-    for k in range(46):   # floes broken off its edge, and brash
-        i = rng.integers(len(A)); q = R[i] + rng.uniform(.7, 3.4); x, y = mid[0] + math.cos(A[i]) * q, mid[1] + math.sin(A[i]) * q; r = rng.uniform(.25, .95); a = rng.uniform(0, 3)
-        if math.hypot(x, y) > lake_r(math.atan2(x, -y)) - 1.4 - r: continue
-        if abs(float(bearing(x, y)) - 83.4) < 9 and math.hypot(x, y) > 13: continue   # clear of the dock
-        with c.at((x, y, F + .04), az=math.degrees(a)): c.P(lambda X, Y, Z, r=r, k=k: smax(np.hypot(X, Y * 1.3) - r * (1 + .08 * np.cos(3 * np.arctan2(Y, X) + k) + .05 * np.cos(4 * np.arctan2(Y, X) + 2 * k)), np.abs(Z) - .10, .05), lambda X, Y, Z, r=r: mix(paint(len(X), 0xBFE0EE), SNOWC, ss(np.hypot(X, Y * 1.3), r * .9, r * .3)), (-r * 1.3, r * 1.3, -r * 1.3, r * 1.3, -.12, .12), .01)
-    for lift, inn, out, h in ((.03, -2.1, .3, 0xB4D9EA), (.13, -1.15, .8, 0xDCEDF5), (.27, -.25, 3.0, SNOWC)):   # shelf ice round the shore in steps, then snow; open where the river comes in
-        def f(x, y, z, lift=lift, inn=inn, out=out):
-            a = np.arctan2(x, -y); q = np.hypot(x, y) - lake_r(a); w = .3 * noise(x, y, z * 0, .8) + .14 * noise(x, y, z * 0, 2.3); g = 2.5 - np.abs(np.hypot(x, y) * np.sin(a - math.radians(V_ANG - 1))) - 99 * (np.cos(a - math.radians(V_ANG)) < 0)
-            return smax(smax(smax(inn + w - q, q - out - w, .1), np.abs(z - F - lift + .13 + .10 * ss(q, 1.2, 3)) - .14, .10), g, .2)
-        c.P(f, h, (-31, 31, -31, 31, F - .3, F + .45), .04)
-    boulders(c, [((lake_r(t) + d) * math.sin(t), -(lake_r(t) + d) * math.cos(t), F + .12, q) for t, d, q in ((math.radians(rng.uniform(150, 420)), rng.uniform(-.9, 1.3), rng.uniform(.25, .9)) for _ in range(34))], 60, .55)
 def foam(c):
     cx, cy = pol(V_ANG, 59.6); s = math.radians(V_ANG)
     for k in range(9): t = (k - 4) * .95; x, y = cx + math.cos(s) * t, cy + math.sin(s) * t; r = .75 + .25 * math.sin(k * 2.3); z = V_POOL_Y + .05; c.P(lambda X, Y, Z, x=x, y=y, z=z, r=r: ell(X, Y, Z, (x, y, z), (r, r, r * .55)) - .08 * r * noise(X, Y, Z, 4), 0xF4F8FC, (x - r * 1.2, x + r * 1.2, y - r * 1.2, y + r * 1.2, z - r * .7, z + r * .7), .2)
@@ -106,16 +81,15 @@ if __name__ == '__main__':
     def hidden(q, nn): X = q * [Sc, Sc, Sc]; r = np.hypot(X[:, 0], X[:, 1]); return (r > 92) | (nn[:, 2] < -.75) & (X[:, 2] + low < -18)
     cull(hi, hidden)
     k = Big('VRiver', Sb, .0030 if prev else .0019, 16000); banks(k); bk = sculpt(k); bl = bk['low'] * Sb; print('banks', len(bk.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
-    l_ = Big('VLake', 40.0, .0034 if prev else .0021, 22000); lake(l_); lk = sculpt(l_); ll = lk['low'] * 40; print('lake', len(lk.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
     g = Big('VFoam', 10, .012, 1500); foam(g); fo = sculpt(g); fl = fo['low'] * 10; wat = water()
     if prev:
         for o in wat: looks(o, 'w', 0xBFE0EE)
         for o in wat + [fo]: q = o.data.color_attributes.get('Col') or o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', [.62, .84, .93, 1] * len(o.data.vertices))
-        for o, s, l in ((hi, Sc, low), (bk, Sb, bl), (lk, 40, ll), (fo, 10, fl)): o.scale = (s,) * 3; o.location.z = l
+        for o, s, l in ((hi, Sc, low), (bk, Sb, bl), (fo, 10, fl)): o.scale = (s,) * 3; o.location.z = l
         bpy.ops.import_scene.gltf(filepath=opt('--road')) if opt('--road') else None
-        fx, fy = pol(V_ANG, 62); ax, ay = pol(V_ANG + 8, 34); preview([hi, bk, lk, fo, *wat], [], prev, {'lake': ((ax, ay, -11), (fx, fy, -4)), 'wide': ((-30, 0, 6), (55, 10, -3)), 'near': ((*pol(V_ANG + 9, 52), -13.5), (*pol(V_ANG, 65), -7)), 'lakeice': ((-26, 16, 0), (2, -2, -19)), 'river': ((*pol(V_ANG - 9, 30), -10), (*pol(V_ANG, 45), -18))}); sys.exit()
-    los = bake([hi, bk, lk], [60000, 16000, 22000], 4096, 'VCliff'); T = Matrix.Translation((BASIN[0], -BASIN[1], 0)); res = []
-    for nm, s, l in (('VCliff', Sc, low), ('VRiver', Sb, bl), ('VLake', 40, ll)): o = los[nm]; o.data = o.data.copy(); o.data.transform(T @ Matrix.Translation((0, 0, l)) @ Matrix.Scale(s, 4)); o.location = (0, 0, 0); o.name = o.data.name = nm; res.append(o)
+        fx, fy = pol(V_ANG, 62); ax, ay = pol(V_ANG + 8, 34); preview([hi, bk, fo, *wat], [], prev, {'lake': ((ax, ay, -11), (fx, fy, -4)), 'wide': ((-30, 0, 6), (55, 10, -3)), 'near': ((*pol(V_ANG + 9, 52), -13.5), (*pol(V_ANG, 65), -7)), 'river': ((*pol(V_ANG - 9, 30), -10), (*pol(V_ANG, 45), -18))}); sys.exit()
+    los = {**bake([hi], [90000], 8192, 'VCliff'), **bake([bk], [26000], 4096, 'VRiver')}; T = Matrix.Translation((BASIN[0], -BASIN[1], 0)); res = []
+    for nm, s, l in (('VCliff', Sc, low), ('VRiver', Sb, bl)): o = los[nm]; o.data = o.data.copy(); o.data.transform(T @ Matrix.Translation((0, 0, l)) @ Matrix.Scale(s, 4)); o.location = (0, 0, 0); o.name = o.data.name = nm; res.append(o)
     cut(fo, 1500); fo.data.transform(T @ Matrix.Translation((0, 0, fl)) @ Matrix.Scale(10, 4)); fo.data.color_attributes.remove(fo.data.color_attributes['Col']); looks(fo, 'Foam', 0xF4F8FC); fo.name = fo.data.name = 'VFoam'
     for o in wat: o.data.transform(T); looks(o, 'FallsWater', 0x9FC8DA)
     crumbs(res[0]); col = res[0].copy(); col.data = res[0].data.copy(); bpy.context.collection.objects.link(col); cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VCliffCol'

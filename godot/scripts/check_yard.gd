@@ -109,6 +109,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.n["wood"] = 2
 	if not fire.light_it() or GameState.n.wood != 1 or not GameState.n.pit or not fire.near(fire.global_position + Vector3(2, 0, 0)):
 		return "the bonfire did not light with a log"
+	fire._process(0.1)
+	if not (fire.flames.emitting and fire.embers.emitting and fire.smoke.emitting and fire.embers.trail_enabled):
+		return "the lit bonfire is missing its flames, sparks or smoke"
 	GameState.n["pit"] = false
 	# a bird flushes when the keeper walks up, and calms down when far
 	var saved := player.global_position

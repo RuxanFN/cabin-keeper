@@ -27,7 +27,7 @@ var ice_mat: ShaderMaterial
 var lamp: OmniLight3D
 var brazier_light: OmniLight3D
 var flames: Node3D
-var flames_y := 1.0
+var sparks: GPUParticles3D
 var rack_rod: Array[Node3D] = []
 var bucket: Node3D
 var bucket_in: Node3D
@@ -372,9 +372,16 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	b.position = Vector3(BRAZIER_AT.x, 0, BRAZIER_AT.y)
 	add_child(b)
 	flames = b.find_child("BrazierFlames", true, false)
-	if flames:
-		flames_y = flames.scale.y
+	if flames:   # the model's cones only mark the spot
+		var at := flames.position
+		flames.free()
+		flames = Fx.flames(26, Vector2(0.12, 0.12), 0.5)
+		flames.position = at + Vector3.UP * 0.05
 		flames.visible = false
+		b.add_child(flames)
+		sparks = Fx.sparks(16, 1.8, Vector2(0.1, 0.1), 1.1)
+		sparks.position = at + Vector3.UP * 0.2
+		b.add_child(sparks)
 	brazier_light = OmniLight3D.new()
 	brazier_light.light_color = Color("FF9A4A")
 	brazier_light.omni_range = 9.0
@@ -453,6 +460,15 @@ func make_fish(kind: String) -> Node3D:
 
 
 # ---------------------------------------------------------------- the pail (1.0 fishBag, fishTake, sellFish)
+
+## 0..1: how much likelier the rare ones are here (lake_pond.gd: the lake's deep arm).
+func luck() -> float:
+	return 0.0
+
+
+func no_rod() -> String:
+	return "You'll need a rod. Ada's rests on the rack at the head of the dock."
+
 
 static func bag() -> Array:
 	if not GameState.g.has("fishBag"):
@@ -595,8 +611,7 @@ func _process(dt: float) -> void:
 			c.position.y = sin(_t * 1.4 + float(c.get_meta("float"))) * 0.006 - 0.0
 	if flames:
 		flames.visible = lit
-		if lit:
-			flames.scale = Vector3(1.0 + sin(_t * 11.0) * 0.05, flames_y * (1.0 + sin(_t * 7.0) * 0.12 + sin(_t * 17.0) * 0.06), 1.0 + cos(_t * 9.0) * 0.05)
+		sparks.emitting = lit
 	if brazier_light:
 		brazier_light.light_energy = (2.4 + sin(_t * 9.0) * 0.3 + sin(_t * 23.0) * 0.2) * NightSky.I2E if lit else 0.0
 	if near_brazier():   # the brazier more than cancels the cold (1.0 simulate)

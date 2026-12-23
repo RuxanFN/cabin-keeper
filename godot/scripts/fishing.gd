@@ -5,6 +5,7 @@ extends Node
 ## the hook (early only scares it off); then the reel: the fish darts round the hole and now and then bolts, you keep your
 ## ring over it with the mouse and hold E (or the left button) to wind in. Too far from the fish, reeling hard or while it
 ## bolts, the line tightens and past the red it snaps; hold the reel in the green until `need` seconds have filled the bar.
+## Bait from the fishing village (FishData.BAITS) is used up one a bite. lake_pond.gd runs the same thing on the valley's lake.
 ## The rod and bait upgrades widen the green and speed up the bites. A catch goes in the pail (`g.fishBag`) and the
 ## collection (`g.fish`); 6% of the time something else comes up (`FishData.FINDS`).
 ## State: `on`, `phase` (cast, wait, nibble, bite, reel), `at` (the bobber, cabin coordinates), `tension`, `prog`.
@@ -52,7 +53,7 @@ var _catch: Node3D
 var _catch_t := 0.0
 var _pad: FishPad
 var _tail_pose := Vector3.ZERO
-var _splash: CPUParticles3D
+var _splash: GPUParticles3D
 const NAME_AFTER := 0.75   ## the catch leaps out of the water first; its name comes this many seconds later
 var _t := 0.0
 
@@ -92,7 +93,7 @@ func _ready() -> void:
 	_pad = FishPad.new(self)
 	add_child(_pad)
 	var args := OS.get_cmdline_user_args()
-	if "--fish-shots" in args:
+	if "--fish-shots" in args and not pond is LakePond:
 		_shots(args[args.find("--fish-shots") + 1])
 
 
@@ -137,7 +138,12 @@ func _shots(dir: String) -> void:
 func _label() -> String:
 	if on:
 		return ""
-	return "E: cast your line" if GameState.g.get("hasRod") else "Open water"
+	if pond is LakePond and not (pond as LakePond).aimed:
+		return ""
+	if not GameState.g.get("hasRod"):
+		return "Open water"
+	var b := FishData.bait(GameState.g)
+	return "E: cast your line" + (" (%s, %d left)" % [FishData.BAITS[b.kind].word, b.n] if b else "")
 
 
 func _note(text: String) -> void:
@@ -150,7 +156,7 @@ func press_or_cast() -> void:
 		press()
 		return
 	if not GameState.g.get("hasRod"):
-		_note("You'll need a rod. Ada's rests on the rack at the head of the dock.")
+		_note(pond.no_rod())
 		return
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false   # casting puts the rod in your mittens whatever you held (or if your hands were free)
@@ -191,13 +197,19 @@ func stop(msg := "") -> void:
 
 
 func bite_delay() -> float:
-	return (3.5 + randf() * 6.0) * (0.62 if GameState.has_up("bait") else 1.0) * (1.35 if Fire.storm() > 0.75 else 1.0)
+	var b := FishData.bait(GameState.g)
+	return (3.5 + randf() * 6.0) * (float(FishData.BAITS[b.kind].bite) if b else 1.0) * (0.62 if GameState.has_up("bait") else 1.0) * (1.35 if Fire.storm() > 0.75 else 1.0)
 
 
 func pick_fish() -> String:
 	var n := GameState.n
 	var late: bool = float(n.get("time", 0.0)) > GameState.NIGHT_LEN * 0.55
 	var W := FishData.weights(Fire.storm(), late, n.get("event", ""), int(GameState.g.get("fish", {}).get("total", 0)), GameState.has_up("bait"))
+	var b := FishData.bait(GameState.g)
+	for k in W:
+		W[k] *= float(FishData.BAITS[b.kind].up.get(k, 1.0)) if b else 1.0
+		if FishData.TYPES[k].rarity != "common":
+			W[k] *= 1.0 + 1.6 * pond.luck()
 	var tot := 0.0
 	for k in W:
 		tot += W[k]
@@ -238,6 +250,13 @@ func press() -> void:
 		_note("HOOKED! Follow it with the mouse, hold E to reel.")
 
 
+## The fish has it: one less in the tin.
+func _use_bait() -> void:
+	var b := FishData.bait(GameState.g)
+	if b:
+		GameState.g.bait[b.kind] = b.n - 1
+
+
 func reeling() -> bool:
 	if force_reel >= 0:
 		return force_reel == 1
@@ -267,9 +286,9 @@ func _hands() -> Hands:
 func _tip() -> Vector3:
 	var h := _hands()
 	var tip: Node3D = h.find_child("RodTip", true, false) as Node3D if h else null
-	if tip:
-		return pond.to_local(tip.global_position)
 	var cam := get_viewport().get_camera_3d()
+	if tip and cam:   # the hands have a viewport of their own, its camera at the origin (hands.gd), so this is in view space
+		return pond.to_local(cam.global_transform * tip.global_position)
 	return pond.to_local(cam.global_position + cam.global_basis * Vector3(0.2, -0.3, -0.5)) if cam else at + Vector3.UP
 
 
@@ -302,6 +321,7 @@ func _process(dt: float) -> void:
 				t = 0.0
 				fish = pick_fish()
 				_note("BITE! Press E now!")
+				_use_bait()
 				pond.ring(at.x, at.z, 1.2)
 			elif t > 1.5 and randf() < dt * 0.45 and t < bite_at - 0.8:
 				phase = "nibble"
@@ -428,7 +448,7 @@ func land() -> void:
 	_announce(what)
 	if g.fish.total == 1:
 		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! It goes in the pail by the pantry. Cook it, or sell it to Old Halvard."))
-	if g.fish.total == 10:
+	if g.fish.total == 10 and not pond is LakePond:
 		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
 	last_catch = k
 	GameState.save_game()
@@ -467,35 +487,15 @@ func _announce(text: String) -> void:
 		_note(text))
 
 
-func _make_splash() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.emitting = false
-	p.one_shot = true
-	p.explosiveness = 0.92
-	p.amount = 46
-	p.lifetime = 0.95
-	p.direction = Vector3.UP
-	p.spread = 32.0
-	p.initial_velocity_min = 1.4
-	p.initial_velocity_max = 3.6
-	p.gravity = Vector3(0, -8.5, 0)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.1
-	p.scale_amount_min = 0.4
-	p.scale_amount_max = 1.3
-	var drop := SphereMesh.new()
-	drop.radius = 0.014
-	drop.height = 0.036
-	drop.radial_segments = 6
-	drop.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.78, 0.9, 0.95)
-	mat.roughness = 0.1
-	mat.emission_enabled = true   # catches the dock lantern even at night
-	mat.emission = Color(0.35, 0.45, 0.5)
-	mat.emission_energy_multiplier = 0.35
-	drop.material = mat
-	p.mesh = drop
+func _make_splash() -> GPUParticles3D:
+	var p := Fx.crumbs(60, 0.95, 0.014, Fx.water_drop(), 2.2)
+	var pm := p.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.1
+	pm.spread = 32.0
+	pm.initial_velocity_min = 1.4
+	pm.initial_velocity_max = 3.6
+	pm.gravity = Vector3(0, -8.5, 0)
 	return p
 
 
@@ -534,6 +534,8 @@ func _update_catch(dt: float) -> void:
 
 ## 1.0 poseRod: the held rod swings back and out on the cast, dips on a nibble, shakes on a bite and bends and sways on the reel.
 func _pose_rod(dt: float) -> void:
+	if not on and not _mine():
+		return
 	var h := _hands()
 	var rp: Node3D = h.find_child("rpivot", true, false) as Node3D if h else null
 	if rp == null:
@@ -563,6 +565,12 @@ func _pose_rod(dt: float) -> void:
 	var k2 := 1.0 - exp(-dt * rate)
 	_tail_pose = _tail_pose.lerp(Vector3(rx, ry, rz), k2)
 	rp.rotation = _tail_pose
+
+
+## The rod is this water's to pose: the inn's pond and the valley's lake each have a Fishing.
+func _mine() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and p.global_position.distance_to(pond.to_global(Vector3(Pond.HOLE.x, 0, Pond.HOLE.y))) < 9.0
 
 
 func _draw_line() -> void:

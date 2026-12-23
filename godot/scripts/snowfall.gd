@@ -12,6 +12,7 @@ const LIGHTS := 8   ## lamps handed to the shader (the nearest to the camera)
 
 ## SNOWWIND: the wind right now (x, z m/s) for anything else that wants it (smoke, birds).
 static var wind := Vector2(1, 0)
+static var _ripple := Vector2.ZERO
 static var amt := 0.4
 static var speed := 1.0
 static var dry := {}   ## rooms no flake is drawn in: any key -> [world -> box, half size] (town_home.gd)
@@ -163,6 +164,8 @@ func _process(dt: float) -> void:
 	var w := speed * (1.0 + gust)
 	wind = Vector2(cos(ang) * w, sin(ang) * w)
 	RenderingServer.global_shader_parameter_set("ck_wind", Vector4(wind.x, 0.0, wind.y, 0.0))   # the pines sway with it
+	_ripple += wind.normalized() * (0.03 + 0.24 * smoothstep(0.3, 5.0, w)) * dt
+	RenderingServer.global_shader_parameter_set("ck_ripple", _ripple)   # how far it has carried the ripples on open water
 	var cam := get_viewport().get_camera_3d()
 	var outside := false
 	if cam != null:

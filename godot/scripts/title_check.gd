@@ -8,11 +8,22 @@ var _t := 0.0
 func _process(dt: float) -> void:
 	_t += dt
 	var cur := get_tree().current_scene
+	for ls in GameState.get_children():   # the road's mountains once popped up behind the cabin in the live loading view
+		var world := cur.get_node_or_null("World") as World if cur else null
+		var road: Node3D = (world.road if world.road else world._road_in) if world else null
+		if ls is LoadingScreen and ls._cam and road and road.visible:
+			push_error("CHECK FAILED: the road shows in the loading screen's view")
+			get_tree().quit(1)
+			set_process(false)
+			return
 	if cur != null and cur.name == "MountainInn" and cur.is_built and not GameState.get_children().any(func(c): return c is LoadingScreen):   # built, and the loading screen gone
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
 		var yard := cur.find_child("Yard_terrain*", true, false) as MeshInstance3D   # built over many frames under the loading screen: SnowLook once ran before the yard was in
-		if yard == null or not yard.get_surface_override_material(0) is ShaderMaterial:
+		if not (cur.get_node("World") as World).road.visible:
+			push_error("CHECK FAILED: the road stayed hidden after the loading screen")
+			get_tree().quit(1)
+		elif yard == null or not yard.get_surface_override_material(0) is ShaderMaterial:
 			push_error("CHECK FAILED: the yard came through the loading screen without its snow shader")
 			get_tree().quit(1)
 		elif int(GameState.g.night) != 1 or GameState.g.keeper != "m" or saved == null or saved.g.keeper != "m":

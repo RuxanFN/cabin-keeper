@@ -189,6 +189,7 @@ def scene(parts, x, y, z, own=False):
         if own:
             m = e < near; nxt = np.where(m, near, np.minimum(nxt, e)); idx = np.where(m, i, idx); near = np.where(m, e, near)
     return (d, idx, nxt - near) if own else d + .0005 * noise(x, y, z, 42)   # hand-pressed, never quite true
+SCULPTED = []   # each sculpted piece's parts, for bake() to colour from
 def sculpt(c):
     """The prop as one dense mesh with a colour per vertex, its lowest point on z 0. `foot`: how high its own z 0 is (ivy hangs below its pot)."""
     B, V, parts = 24, c.vox, c.parts
@@ -207,18 +208,18 @@ def sculpt(c):
         for j in range(4): np.add.at(vn, quads[:, j], fn)
         vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]; q = max(1, len(pts) // 400)
         if np.mean(scene(parts, *(pts[::q] + vn[::q] * .003).T)) < 0: vn = -vn; quads = quads[:, ::-1]
-        o = np.argsort((pts[:, 2] // .04) * 1e4 + (pts[:, 0] // .04) * 100 + pts[:, 1] // .04); cols = np.empty((len(pts), 4), np.float32); cols[:, 3] = 1
+        o = np.argsort((pts[:, 2] // .04) * 1e4 + (pts[:, 0] // .04) * 100 + pts[:, 1] // .04); cols = np.empty((len(pts), 4), np.float32); cols[:, 3] = 1; dark = np.empty(len(pts), np.float32)
         def tint(ii):
             x, y, z = pts[ii].T; _, idx, near = scene(parts, x, y, z, True); col = np.empty((len(ii), 3))
             for i in np.unique(idx): m = idx == i; col[m] = parts[i][1](x[m], y[m], z[m])
             shade = 1 - .22 * (1 - ss(near, 0, .0045))              # a soft dark line where two parts meet
             for h, w in ((.004, .30), (.016, .26)): shade = shade * (1 - w * (1 - ss(scene(parts, *(pts[ii] + vn[ii] * h).T) / h, .15, .95)))   # and in every crease
-            cols[ii, :3] = col * (shade * (1 + .035 * noise(x, y, z, 26)))[:, None]
+            dark[ii] = shade * (1 + .035 * noise(x, y, z, 26)); cols[ii, :3] = col * dark[ii][:, None]
         list(ex.map(tint, np.array_split(o, max(1, min(200, len(o) // 500)))))
     low = float(pts[:, 2].min()); foot = max(0, -low); pts[:, 2] -= pts[:, 2].min()
     me = bpy.data.meshes.new(c.name); me.from_pydata(pts, [], quads); me.update()
-    me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel())
-    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); ob['low'] = low; bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
+    me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel()); me.attributes.new('Dark', 'FLOAT', 'POINT').data.foreach_set('value', dark)
+    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); ob['low'] = low; ob['clay'] = len(SCULPTED); SCULPTED.append(parts); bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
     return ob
 def only(*obs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -228,36 +229,66 @@ def only(*obs):
 
 def bake(his, tris, res, name):
     """Thin each dense prop to its share of triangles, lay them all on one map and bake colour and surface onto it. Returns
-    {name: object}, each at its own origin, all with one material."""
-    los = []; x = 0.0
+    {name: object}, each at its own origin, all with one material. The colour map is twice `res` a side (8192 at most), each pixel painted from
+    the parts' own colours where it lies on the dense prop: the vertices' colours are 1 to 3 cm apart on a big piece, a blur up close
+    (Christian, 2026-12-22: "everything is so low resolution"). Creases and the normal map, both soft, are half its size."""
+    los = []; x = 0.0; res = min(res * 2, 8192); half = res // 2; at = []
     for hi, n in zip(his, tris):   # spread out, so no prop bakes onto its neighbour
         lo = hi.copy(); lo.data = hi.data.copy(); lo.name = hi.name + '_lo'; bpy.context.collection.objects.link(lo); only(lo)
         m = lo.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n / 2 / len(lo.data.polygons)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
         lo.data.color_attributes.remove(lo.data.color_attributes['Col']); lo.data.materials.clear()
-        w = hi.dimensions.x + .3; hi.location.x = lo.location.x = x + w / 2; x += w; los.append(lo)
-    only(*los); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0015); bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=.0015)
+        if 'clay' in hi: lo.data.attributes.remove(lo.data.attributes['Dark'])
+        else: hi.data.attributes.new('Dark', 'FLOAT', 'POINT').data.foreach_set('value', np.ones(len(hi.data.vertices), np.float32))   # 1.0's furniture (clay_furniture.py): its colour, creases and all, is on its own close-set vertices
+        w = hi.dimensions.x + .3; hi.location.x = lo.location.x = x + w / 2; x += w; los.append(lo); at.append((x, lo.location.x, hi['low'], SCULPTED[hi['clay']]) if 'clay' in hi else (x, 0, 0, None))
+    gap = 6 / res; only(*los); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=gap); bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=gap)
     bpy.ops.object.mode_set(mode='OBJECT')
-    tex = bpy.data.images.new(name + 'Clay', res, res); nrm = bpy.data.images.new(name + 'ClayNormal', res, res); nrm.colorspace_settings.name = 'Non-Color'
+    tex = bpy.data.images.new(name + 'Clay', res, res); nrm = bpy.data.images.new(name + 'ClayNormal', half, half); nrm.colorspace_settings.name = 'Non-Color'
+    where = bpy.data.images.new('where', res, res, float_buffer=True); drk = bpy.data.images.new('dark', half, half); where.colorspace_settings.name = drk.colorspace_settings.name = 'Non-Color'
     mt = bpy.data.materials.new(name + 'Clay'); mt.use_nodes = True; nt = mt.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    T, Nn = nt.nodes.new('ShaderNodeTexImage'), nt.nodes.new('ShaderNodeTexImage'); T.image, Nn.image = tex, nrm; bs.inputs['Roughness'].default_value = .78
+    T, Nn, W, D = (nt.nodes.new('ShaderNodeTexImage') for _ in range(4)); T.image, Nn.image, W.image, D.image = tex, nrm, where, drk; bs.inputs['Roughness'].default_value = .78
     for lo in los: lo.data.materials.append(mt)
-    hm = bpy.data.materials.new('hi'); hm.use_nodes = True; hn = hm.node_tree; hb = next(n for n in hn.nodes if n.type == 'BSDF_PRINCIPLED')
-    v = hn.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'Col'; hn.links.new(v.outputs['Color'], hb.inputs['Emission Color']); hb.inputs['Emission Strength'].default_value = 1
+    hm = bpy.data.materials.new('hi'); hm.use_nodes = True; hn = hm.node_tree; hb = next(n for n in hn.nodes if n.type == 'BSDF_PRINCIPLED'); hb.inputs['Emission Strength'].default_value = 1
+    v = hn.nodes.new('ShaderNodeAttribute'); v.attribute_name = 'Dark'; g = hn.nodes.new('ShaderNodeNewGeometry'); off = hn.nodes.new('ShaderNodeVectorMath'); off.inputs[1].default_value = (100,) * 3; hn.links.new(g.outputs['Position'], off.inputs[0])   # (light is never negative)
     for hi in his: hi.data.materials.clear(); hi.data.materials.append(hm)
     only(*his); bpy.ops.object.join(); his = [bpy.context.view_layer.objects.active]   # one mesh: a bake looks through every object for every pixel
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = CPU
-    bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .008; bk.max_ray_distance = .025; bk.margin = 6
+    bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .008; bk.max_ray_distance = .025
     one = []   # a copy of them all as one mesh: one bake for the shop (a bake costs about 10 s to start, however small)
     for lo in los: o = lo.copy(); o.data = lo.data.copy(); bpy.context.collection.objects.link(o); one.append(o)
     only(*one); bpy.ops.object.join(); one = bpy.context.view_layer.objects.active
-    for img, node, kind in ((tex, T, 'EMIT'), (nrm, Nn, 'NORMAL')):
-        nt.nodes.active = node; only(one, *his); bpy.ops.object.bake(type=kind)
-        img.file_format = 'PNG'; img.pack()
-    bpy.data.objects.remove(one)
+    for node, kind, out, edge in ((W, 'EMIT', off.outputs[0], 6), (D, 'EMIT', v.outputs['Fac'], 4), (Nn, 'NORMAL', None, 4)):
+        if out: hn.links.new(out, hb.inputs['Emission Color'])
+        nt.nodes.active = node; bk.margin = edge; only(one, *his); bpy.ops.object.bake(type=kind)
+    if any(a[3] is None for a in at):
+        c = hn.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'Col'; hn.links.new(c.outputs['Color'], hb.inputs['Emission Color']); nt.nodes.active = T; bk.margin = 6; only(one, *his); bpy.ops.object.bake(type='EMIT')
+    bpy.data.objects.remove(one); nt.nodes.remove(W); nt.nodes.remove(D)
+    tex.pixels.foreach_set(_paint(where, drk, res, at, tex))
+    for img in (where, drk): bpy.data.images.remove(img)
+    for img in (tex, nrm): img.update(); img.file_format = 'PNG'; img.pack()
     nt.links.new(T.outputs['Color'], bs.inputs['Base Color'])
     nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(Nn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
     for lo in los: lo.location.x = 0
     for hi in his: bpy.data.objects.remove(hi)
     return {lo.name[:-3]: lo for lo in los}
+def _paint(where, drk, res, at, tex):
+    """The colour map's pixels (sRGB): each takes the colour of the part it lies on, there. at: (where it ends along x, its middle, its lowest point, its parts or None: `tex` has its colour already) of each prop."""
+    q = np.empty(res * res * 4, np.float32); where.pixels.foreach_get(q); q = q.reshape(-1, 4)[:, :3]; on = np.nonzero(q[:, 0] > 50)[0]; q = q[on] - 100
+    half = res // 2; k = np.empty(half * half * 4, np.float32); drk.pixels.foreach_get(k); k = k.reshape(half, half, 4)[:, :, 0]; k = np.where(k < .02, 1, k)   # (black: the bake missed the prop there)
+    k = np.repeat(np.repeat(k, 2, 0), 2, 1); k[:, 1:-1] = (k[:, :-2] + 2 * k[:, 1:-1] + k[:, 2:]) / 4; k[1:-1] = (k[:-2] + 2 * k[1:-1] + k[2:]) / 4; k = k.ravel()[on]
+    out = np.empty(res * res * 4, np.float32); tex.pixels.foreach_get(out); out = out.reshape(-1, 4); out[:, 3] = 1; whose = np.searchsorted([a[0] for a in at], q[:, 0]).clip(0, len(at) - 1)
+    def some(job):
+        ii, X, low, parts = job; x, y, z = (q[ii] - (X, 0, -low)).astype(float).T; _, idx, _n = scene(parts, x, y, z, True); c = np.empty((len(ii), 3))
+        for i in np.unique(idx): m = idx == i; c[m] = parts[i][1](x[m], y[m], z[m])
+        c = np.clip(c * k[ii][:, None], 0, 1); out[on[ii], :3] = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+    jobs = []
+    for i, (_e, X, low, parts) in enumerate(at):
+        ii = np.nonzero(whose == i)[0]
+        if len(ii) and parts: ii = ii[np.lexsort((q[ii, 1] // .06, q[ii, 0] // .06, q[ii, 2] // .06))]; jobs += [(j, X, low, parts) for j in np.array_split(ii, max(1, len(ii) // 20000))]   # near one another, so few parts reach each lot
+    with ThreadPoolExecutor(CPU) as ex: list(ex.map(some, jobs))
+    hole = np.ones(res * res, bool); hole[on] = False; c = out[:, :3].reshape(res, res, 3); w = (~hole).astype(np.float32).reshape(res, res, 1); lots = []   # the empty map takes its neighbours' colour: its black showed along every seam from afar
+    while len(c) > 4:
+        lots.append((c, w)); a = c * w; n = len(c) // 2; f = lambda v: v.reshape(n, 2, n, 2, -1).sum((1, 3)); q_ = f(w); c = f(a) / np.maximum(q_, 1e-6); w = np.minimum(q_, 1)
+    for a, b in reversed(lots): c = np.where(b > 0, a, np.repeat(np.repeat(c, 2, 0), 2, 1))
+    out[:, :3] = c.reshape(-1, 3); return out.ravel()

@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "clay_detail.gdshaderinc"
 global uniform vec4 ck_alpen;   // sky.gd: xyz the sun's direction, w alpenglow (0 to 1, after the sun has set behind the yard)
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
@@ -31,16 +32,19 @@ uniform sampler2D rock_tex : source_color, repeat_enable, filter_linear_mipmap_a
 uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D ntex : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float rocky = 0.0;   // 1: a cliff: the close surface again, six times bigger, seen from farther
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
 uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
 uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
 uniform float massif_h = 150.0;   // the range's height: scales its rock bands and snow noise
 varying vec3 wp;
+varying vec3 wn_;   // its normal in the world
 varying vec4 mc0;   // massif: vertex colour R = concavity (0 gully, .5 flat, 1 crest), G = height / massif_h, B = snow field
                     // (snow above .5), A = deep snow (1) or wind-scoured (0)
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn_ = MODEL_NORMAL_MATRIX * NORMAL;
 	mc0 = COLOR;
 }
 
@@ -146,8 +150,22 @@ void fragment() {
 	} else {
 		ALBEDO = albedo.rgb;
 		if (clay > 0.0) {
-			ALBEDO *= pow(texture(tex, UV).rgb, vec3(lift));
-			NORMAL_MAP = texture(ntex, UV).rgb;
+			vec3 col = ALBEDO * pow(texture(tex, UV).rgb, vec3(lift));
+			vec3 n = normalize(wn_);
+			vec3 was = n;
+			clay_detail(wp, n, col, length(VERTEX), 1.0);
+			// rock is metres across: broken stone between the blocks and the prints
+			if (rocky > 0.0) {
+				vec3 rn = n;
+				vec3 rc = vec3(1.0);
+				clay_detail(wp * 0.16, rn, rc, length(VERTEX) * 0.22, rocky * (1.0 - smoothstep(0.25, 0.5, col.g)));   // not on the snow
+				n = normalize(n + (rn - n) * 1.6);
+				col *= pow(rc, vec3(1.6));
+			}
+			ALBEDO = col;
+			vec3 t = texture(ntex, UV).xyz * 2.0 - 1.0;
+			t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
+			NORMAL = normalize(normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z) + (VIEW_MATRIX * vec4(n - was, 0.0)).xyz);
 		}
 		if (vcol > 0.0) {
 			ALBEDO *= mc0.rgb;

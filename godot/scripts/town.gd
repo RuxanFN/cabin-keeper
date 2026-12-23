@@ -108,11 +108,6 @@ func _water() -> void:
 			continue
 		elif n.begins_with("NoColRiver") or n.begins_with("NoColStream"):
 			m.set_shader_parameter("flow", 0.18)
-			if n.begins_with("NoColStream"):
-				m.set_shader_parameter("wide", 3.6)
-				m.set_shader_parameter("bank", 0.2)
-		elif n.begins_with("NoColPool"):
-			m.set_shader_parameter("centre", Vector3(98.0 + 79.0, 565.0 + 50.0, 5.0))   # where the falls land, in the world (build_town.py: town z runs down world x)
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, m)
 

@@ -44,7 +44,7 @@ def cliff(u, v, z, top, foot=0.0, lean=.16, steps=3, amp=1.0, seed=0):
     return smax(d, (z - top - .5 * amp * noise(u, v, z * 0, .22 / amp)) * .8, 1.1 * amp)
 def curtain(name, pts, w0, w1, ropes=9, rows=26, seed=0, out=.28):
     """Falling water: ropes of clay side by side down the line pts (3D, top to bottom), w0 wide at the lip, w1 at the foot. UV v runs down it in
-    metres / 6, u across; clay_water.gdshader pours it."""
+    metres / 6, u across; run_water.gdshaderinc pours it."""
     P = curve(pts, max(2, rows // max(1, len(pts) - 1))); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); nc = ropes * 6
     T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; side = np.array([1.0, 0, 0]); V, Fc, uv = [], [], []
     for i in range(len(P)):

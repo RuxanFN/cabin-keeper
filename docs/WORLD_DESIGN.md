@@ -49,21 +49,14 @@ hillsides (crags along the drops, none on the lookout's view), groves and cleari
 denser, verge grass and shrubs, reeds on the creek banks, a shelf-ice rim and reeds round the lake. The terrain runs on under
 the town street's edge, so there is no seam.
 
-The far village (build_road.py, "the far village"): laid out by hand, not in a ring. The east shore has its own gentle shelf in
-`height_at` (the bowl's wall had the back row on a 50 degree slope); the shelf fades out at the shore so it never covers the
-water. Nine cabins in six kinds (`Road_cabinA..F`), each turned a little off the lake, with its yard (woodpiles and sleds from
-road_props.glb as `vx<name>`, barrels, a woodshed, outhouses, a fenced plot, a sawhorse, a washing line). A lane runs behind
-the shore row to a fire ring, and a path from there goes down to the fishing dock, whose shore end rests on the bank and whose
-posts stand in the water. A well, a food cache on stilts, a smokehouse and a fish-drying rack are shared; a sauna stands at the
-south end with a path down to the water. A rowboat lies upturned on the shore, a bench looks over the lake, more reeds and
-stones grow where the shore bends, and drift logs lie on it. The lake is open water (`lake_water.gdshader`): slow ripples and
-catspaw gusts, dark deep water and greyer shallows, a slush lip at the shelf ice, rings round the dock posts. It is lit, so
-screen-space reflections (sky.gd) and the valley's `LakeProbe` (mountain_road.gd, re-captured when the hour moves) mirror the
-shore, the sky and the moon. Vista meshes: `Vista_paths` (packed snow from every door), `Vista_drifts` (lee mounds). Groves
-are `TreeAt_<kind>_g<n>` empties, planted every day without the clearing noise (road_scatter.gd). `vprop` warns
-`VILLAGE OVERLAP` when two things collide. One more fog band (`Vista_fog3`, radius 470) hazes the gap between the treeline
-and the first range. The village is looks only, with no colliders: nobody can reach it from the road. `-- --road --shots`
-adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
+The fishing village (rebuilt 2026-12-22, [[2026-12-22-fishing-village-design]]): clay models from `build_village.py`
+(`village_<key>.glb`), laid out by `build_road.py` as `PropAt_fv*` empties on the east shore's gentle shelf in `height_at`, and put up by
+`fishing_village.gd`. The harbour (quay, pier, bait shop, boathouse, moored boats) is one frame at angle 84 of the lake; the net loft,
+smokehouse, barrel sauna and seven cottages stand round a common with the well and the fire ring. The lake is all open water, with an
+arm to the south deep enough for the rare fish (`lake.gd`, `lake_water.gdshader`: swell, wakes, rings, shallows, slush at the shelf
+ice). Reflections come from sky.gd's screen-space ones and the valley's `LakeProbe`. Groves are `TreeAt_<kind>_g<n>` empties, planted every
+day without the clearing noise (road_scatter.gd). One more fog band (`Vista_fog3`, radius 470) hazes the gap between the treeline and the
+first range. `-- --road --village-only --shots <dir>` takes the village's pictures (`v_*.png`).
 
 The high pass (2026-12-13, Kevin: sightseeing): a side road off the right at s 280 climbs a new mountain west of the road in four
 switchbacks to a saddle about 43 m up, with two pull-outs, a snow gallery dug into the slope, the treeline, a stone hut and a

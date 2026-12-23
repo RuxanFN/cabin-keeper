@@ -83,6 +83,7 @@ var tex := Texture2DArray.new()
 var ring: Node3D
 var inn: Node3D
 var deepest_tyre := 0.0         ## the deepest groove a tyre pressed so far (the --village check reads it)
+var _new_fields: Array = []    ## handed over while the worker reads `_fields`: they join once it is done
 var _fields: Array = []        ## big ground snow given as height grids (add_field), turned into tiles only as they are needed
 var _field_tried := {}          ## tiles already looked up in the fields
 var tiles := {}                 ## Vector2i -> [Image RGF (height x mask, mask), Image RGBA8 (linear colour x mask, mask)]
@@ -194,9 +195,16 @@ func add_ground(mi: MeshInstance3D, surface: int, albedo: Color, blocker: bool) 
 ## is no snow there. Its tiles are made when the window or a footprint first needs them, and fill the cells a rasterised
 ## surface left empty. Call on the main thread.
 func add_field(origin: Vector2, step: float, nx: int, nz: int, h: PackedFloat32Array, albedo: Color) -> void:
-	if _task != -1:   # the worker reads the fields: never change them under it
-		_take()
-	_fields.append({"o": origin, "s": step, "nx": nx, "nz": nz, "h": h, "col": albedo.srgb_to_linear()})
+	_new_fields.append({"o": origin, "s": step, "nx": nx, "nz": nz, "h": h, "col": albedo.srgb_to_linear()})
+	if _task == -1:   # the worker reads the fields: never change them under it (waiting for it here was a 330 ms frame)
+		_join_fields()
+
+
+func _join_fields() -> void:
+	if _new_fields.is_empty():
+		return
+	_fields.append_array(_new_fields)
+	_new_fields.clear()
 	_field_tried.clear()
 	if win_at != Vector2i(1 << 20, 1 << 20):
 		_compose(win_at)
@@ -406,7 +414,7 @@ func _compose(first: Vector2i) -> void:
 ## Every surface handed over has been read (world.gd settled: the loading screen waits for the reads, which stall the
 ## main thread; rasterising them goes on in the worker).
 func gathered() -> bool:
-	return _gather.is_empty()
+	return _gather.is_empty() and _new_fields.is_empty()
 
 
 ## Rasterise everything handed over so far, now (the checks).
@@ -414,6 +422,7 @@ func flush() -> void:
 	while true:
 		if _task != -1:
 			_take()
+		_join_fields()
 		while not _gather.is_empty():
 			_gather_one()
 		if _jobs.is_empty():
@@ -442,6 +451,8 @@ func _process(dt: float) -> void:
 	clock += dt * (0.25 + 1.9 * Snowfall.amt) * (1.0 + 3.0 * float(GameState.n.get("storm", 0.0)))
 	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
 		_take()
+	if _task == -1:
+		_join_fields()
 	var t0 := Time.get_ticks_usec()
 	while not _gather.is_empty():
 		_gather_one()   # reading a mesh's arrays costs the main thread a little: one a frame, more under the loading screen (rush)
@@ -463,7 +474,7 @@ func _process(dt: float) -> void:
 		f.y = 0.0
 		var p := cam.global_position + (f.normalized() * AHEAD if f.length() > 0.01 else Vector3.ZERO)
 		centre = Vector2(snappedf(p.x, STEP), snappedf(p.z, STEP))
-		live = not tiles.is_empty() and not _indoors(cam.global_position)
+		live = is_visible_in_tree() and not tiles.is_empty() and not _indoors(cam.global_position)   # hidden under the loading screen: the snow there was cut away for a ring nobody saw
 		ring.visible = live
 		ring.global_position = Vector3(centre.x, roundf(cam.global_position.y), centre.y)
 	_globals(centre, live)
