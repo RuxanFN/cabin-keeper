@@ -66,8 +66,8 @@ func _go() -> void:
 func _ride(run: SledRun, p: Node3D) -> void:
 	var L := run.length()
 	if "--best" in OS.get_cmdline_user_args():
-		GameState.g["sledBest"] = 12.9
-		GameState.g["sledSplits"] = [4.4, 6.6, 9.3]
+		GameState.g["sledBest"] = 13.1
+		GameState.g["sledSplits"] = [4.6, 7.0, 9.5]
 	run.sit(p)
 	await get_tree().create_timer(1.2).timeout
 	await _snap("r0_sat")
@@ -76,15 +76,18 @@ func _ride(run: SledRun, p: Node3D) -> void:
 	var top_v := 0.0
 	var fly := 0.0
 	while not (run.done and run.v < 0.01):
-		run.auto = clampf(-run.x * 3.0 - run.vx * 1.0, -1.0, 1.0) if not "--idle" in OS.get_cmdline_user_args() else 0.0
+		run.auto = run.steer() if not "--idle" in OS.get_cmdline_user_args() else 0.0
 		await get_tree().physics_frame
 		top_v = maxf(top_v, run.v)
 		fly = maxf(fly, run.air)
+		if run.rung.size() == 5 and not has_meta("b"):
+			set_meta("b", true)
+			await _snap("bell")
 		if run.s > next:
 			await _snap("r%d" % k)
 			k += 1
 			next += 11.0
 	await get_tree().create_timer(1.8).timeout
 	await _snap("s_end")
-	print("SCRIPT ride %.2f s, %d hops, %.1f m/s at most, %.2f s longest hop, rested at %.1f of %.1f" % [run.time, run.hops, top_v, fly, run.s, L])
+	print("SCRIPT ride %.2f s, %d hops, %.1f m/s at most, %.2f s longest hop, %d bells, rested at %.1f of %.1f" % [run.time, run.hops, top_v, fly, run.rung.size(), run.s, L])
 	get_tree().quit(0)

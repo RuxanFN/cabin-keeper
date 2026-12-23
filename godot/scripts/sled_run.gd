@@ -6,20 +6,25 @@ extends Node3D
 ## (cabin-keeper/blender/build_sledrun.py). The hill is made here, over the ground as it lies, before SnowTrails maps it. Add under the Inn,
 ## after Forest (which keeps `on_run` clear of trees).
 
-const PTS := [Vector2(-67, -36), Vector2(-62, -24), Vector2(-56.5, -13), Vector2(-52, -2), Vector2(-43, 7), Vector2(-34, 15), Vector2(-23, 19), Vector2(-14, 16.5), Vector2(-5, 18)]
-const TOP := 10.4            ## m: the start's height
+const PTS := [Vector2(-97, -57), Vector2(-91.7, -51), Vector2(-85.2, -46.1), Vector2(-78.3, -41.5), Vector2(-73, -35.5), Vector2(-69, -28.3), Vector2(-65.8, -20.6), Vector2(-62.3, -13), Vector2(-57.7, -6.4), Vector2(-51.7, -1), Vector2(-44.4, 3.2), Vector2(-32, 13.5), Vector2(-23, 17), Vector2(-14, 18), Vector2(-5, 18)]
+const TOP := 14.6            ## m: the start's height
 const STEP := 0.5           ## m between the run's samples
 const LEAD := 4.0           ## m of flat at the start...
-const RUNOUT := 13.0        ## ...and at the end, past FINISH
-const HALF := 2.0           ## the packed lane's half width, to the banks' crests
+const RUNOUT := 15.0        ## ...and at the end, past FINISH
+const HALF := 2.6           ## the packed lane's half width, to the banks' crests
 const BANK := 0.55
-const BACK := 13.0          ## the hill's back, behind the start
-const ROLLS := [[0.36, 0.46], [0.52, 0.52], [0.69, 0.48]]   ## rollers: [share of the way, m high]
+const BACK := 17.0          ## the hill's back, behind the start
+const KICKS := [[0.27, 0.62], [0.50, 0.72], [0.73, 0.72]]   ## jumps: [share of the way, m high at the lip]
+const RAMP := 4.5           ## m a jump rises over
+const BELLS := 10           ## sleigh bells hung over the ice, for the one star the clock does not give
+const NOTES := [0, 2, 4, 7, 9, 12, 14, 16, 19, 24]   ## semitones: each bell rings higher than the last
+const REACH := 0.75         ## m off a bell still rings it
 const EYE := 0.94           ## over the snow
 const SEAT := Vector3(0, 0.31, 0.30)
-const DRAG := 0.018
+const DRAG_ICE := 0.0085      ## on the blue ice she runs away with you...
+const DRAG := 0.021          ## ...and in the snow beside it she does not
 const SPLITS := [0.25, 0.5, 0.75]   ## shares of the timed way where the HUD says how you do against your best
-const PAR := [12.8, 12.1]   ## s for two stars and for three; getting down is one
+const PAR := 13.6           ## s: the clock's star. Getting down is one, every bell the third
 const SNOW := Color("EFF3FA")
 
 static var _line := []      ## [x, z, heading's unit x, z] every STEP from BACK before the start
@@ -40,6 +45,11 @@ var air := 0.0
 var time := -1.0            ## s since START, -1 before it
 var done := false           ## past FINISH
 var hops := 0
+var rung := {}              ## bells rung this ride
+var _bells: Array = []
+var _brass: Array[StandardMaterial3D] = []
+var _dip := 0.0             ## the jolt of a landing, in the eye
+var _puff: CPUParticles3D   ## one burst of snow: a landing, the finish
 var _keeper: Node3D
 var _sitter: KeeperBody
 var _arms: Array = []
@@ -79,15 +89,25 @@ static func length() -> float:
 
 ## Is inn (px, pz) on the run or its hill's sides, `r` m to spare? The woods, the dunes and the roadside trees keep off it.
 static func on_run(px: float, pz: float, r := 0.0) -> bool:
-	if px > 3.0 or pz < -68.0 or pz > 32.0 or px < -82.0:
+	if px > 3.0 or pz < -95.0 or pz > 40.0 or px < -130.0:
 		return false
 	var L := line()
 	for i in range(0, L.size(), 3):
 		var k := float(i) / L.size()
-		var reach := (lerpf(14.5, 4.2, smoothstep(0.1, 0.85, k))) + r
+		var reach := (lerpf(19.5, 4.8, smoothstep(0.12, 0.8, k))) + r
 		if Vector2(px - L[i][0], pz - L[i][1]).length_squared() < reach * reach:
 			return true
 	return false
+
+
+## Where the blue ice lies, m right of the middle: it swings from bank to bank, straight at the two ends.
+static func ice(l: float) -> float:
+	var end := length() - RUNOUT
+	return 1.3 * sin((l - LEAD - 8.0) * TAU / 44.0) * smoothstep(LEAD + 4.0, LEAD + 14.0, l) * (1.0 - smoothstep(end - 12.0, end, l))
+
+
+static func bell_at(i: int) -> float:
+	return lerpf(LEAD + 14.0, length() - RUNOUT - 5.0, i / float(BELLS - 1))
 
 
 ## A sample's index and share for `l` m along the run.
@@ -130,6 +150,7 @@ func yaw(l: float) -> float:
 
 func _ready() -> void:
 	name = "SledRun"
+	process_physics_priority = 10   # after the player has set the camera, which leans and widens here
 	add_to_group("sled_run")
 	for f in 2:
 		await get_tree().physics_frame   # the ground's colliders are in from now on
@@ -143,16 +164,22 @@ func _ready() -> void:
 	for i in n:
 		var l := i * STEP - BACK
 		var t := clampf((l - LEAD) / (L - LEAD - RUNOUT), 0.0, 1.0)
-		var e := 1.0 - pow(1.0 - smoothstep(0.0, 0.22, t) * t, 1.75)   # steepest early on, easing out
+		var e := 1.0 - pow(1.0 - smoothstep(0.0, 0.16, t) * t, 1.45)   # steepest early on, easing out
 		var y0 := lerpf(TOP, foot, e)
-		for r in ROLLS:
-			y0 += r[1] * exp(-pow((l - LEAD - r[0] * (L - LEAD - RUNOUT)) / 1.6, 2.0))
 		y0 = maxf(y0, lerpf(g_at[i] + 0.16, g_at[i] + 0.10, t))
 		h[i] = y0 if l >= -2.5 else lerpf(g_at[i] - 0.3, TOP, smoothstep(-BACK, -2.5, l))
 	for pass_ in 4:   # no kinks where it meets the ground
 		var was := h.duplicate()
 		for i in range(1, n - 1):
 			h[i] = (was[i - 1] + was[i] * 2.0 + was[i + 1]) * 0.25
+	for k in KICKS:   # after the smoothing: a jump's lip is meant to be sharp
+		var lip: float = lerpf(LEAD, L - RUNOUT, float(k[0]))
+		for i in n:
+			var from_lip := i * STEP - BACK - lip
+			if from_lip > -RAMP and from_lip <= 0.0:
+				h[i] += k[1] * pow(1.0 + from_lip / RAMP, 1.7)
+			elif from_lip > 0.0 and from_lip < 2.0:
+				h[i] += k[1] * (1.0 - smoothstep(0.0, 2.0, from_lip))
 	_hill()
 	_ice()
 	_furniture()
@@ -194,6 +221,9 @@ func _hill() -> void:
 			var part := []
 			var crest: float = h[i] + _bank(l)
 			var wide := 1.4 + maxf(crest - g_at[i], 0.0) * 1.45
+			var bend := wrapf(yaw(l + 3.0) - yaw(l - 3.0), -PI, PI) / 6.0   # left positive
+			if bend * side < -0.001:   # the inside of a bend: past its centre the rows would cross
+				wide = minf(wide, 0.75 / absf(bend) - HALF)
 			for k: float in SIDE:
 				var off: float = side * (HALF + wide * k)
 				var px: float = a[0] + r.x * off
@@ -241,7 +271,7 @@ func _hill() -> void:
 		SnowTrails.inst.add_ground(mi, 0, SNOW, false)
 
 
-## The blue ice down the middle, worn smooth by runners: the fast line. Its own strip, since near you the trail ring covers the hill's skin.
+## The blue ice, worn smooth by runners: the fast line. Its own strip, since near you the trail ring covers the hill's skin.
 func _ice() -> void:
 	const COLS := [-0.62, -0.45, -0.22, 0.0, 0.22, 0.45, 0.62]
 	var st := SurfaceTool.new()
@@ -256,7 +286,7 @@ func _ice() -> void:
 			var wander := 0.07 * sin(l * 0.9 + signf(c) * 1.7) * signf(c)   # its edge is not ruled
 			st.set_color(Color(1, 1, 1, ends * (1.0 - smoothstep(0.42, 0.6, absf(c)))))
 			st.set_uv(Vector2(c, l))
-			st.add_vertex(at(l, c + wander) + Vector3.UP * 0.03)
+			st.add_vertex(at(l, ice(l) + c + wander) + Vector3.UP * 0.03)
 	for i in rows:
 		for c in COLS.size() - 1:
 			var a := i * COLS.size() + c
@@ -293,14 +323,35 @@ func _furniture() -> void:
 		var xf := Transform3D(Basis(Vector3.UP, yaw(e[1])), Vector3(at(e[1]).x, height(e[1]) + 0.12, at(e[1]).z))
 		put.call("Run_gate", xf)
 		put.call(e[0], xf)
-	put.call("Run_sign", Transform3D(Basis(Vector3.UP, 0.25), Vector3(-1.75, _ground(-1.75, 14.3), 14.3)))
+	for i in BELLS:   # each on a wand bent in from the nearer bank
+		var l := bell_at(i)
+		var way := 1.0 if ice(l) >= 0.0 else -1.0
+		var foot := at(l, ice(l) + way * 1.7)
+		_bells.append(put.call("Run_bell", Transform3D(Basis(Vector3.UP, yaw(l) + (0.0 if way > 0.0 else PI)), Vector3(foot.x, at(l, ice(l)).y, foot.z))))
+	for b: MeshInstance3D in _bells.map(func(o): return o if o is MeshInstance3D else o.find_children("*", "MeshInstance3D", true, false)[0]):
+		for q in b.mesh.get_surface_count():
+			var brass := b.mesh.surface_get_material(q) as StandardMaterial3D
+			if brass and brass.resource_name == "RunBrass":   # lit up, to be seen coming in the dark; a rung one flares and goes quiet
+				brass = brass.duplicate()
+				brass.emission_enabled = true
+				brass.emission = Color(1.0, 0.62, 0.2)
+				b.set_surface_override_material(q, brass)
+				_brass.append(brass)
+	var sign_: Node3D = put.call("Run_sign", Transform3D(Basis(Vector3.UP, 0.25), Vector3(-1.75, _ground(-1.75, 14.3), 14.3)))
+	var up := Usable.new()   # the walk up is long: the sign takes you
+	up.position = Vector3(0, 1.2, 0)
+	up.radius = 2.2
+	up.pick_radius = 0.6
+	up.label = func(): return "" if riding else "E: ride the sled run"
+	up.used.connect(func(p: Node3D): _hud.blink(again.bind(p)))
+	sign_.add_child(up)
 	sled = put.call("Run_sled", Transform3D.IDENTITY)
 	sled.name = "Sled"
 	lib.free()
 	var lamps: Node = Driveway.LIB.instantiate()
 	var side := 1.0
-	for k in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:   # lanterns down the banks, on alternate sides, to steer by
-		var l := lerpf(LEAD - 1.0, L - RUNOUT + 3.0, k)
+	for i in 9:   # lanterns down the banks, on alternate sides, to steer by
+		var l := lerpf(LEAD - 1.0, L - RUNOUT + 3.0, i / 8.0)
 		var o := lamps.find_child("Drive_lantern", true, false).duplicate() as Node3D
 		var p := at(l, side * (HALF + 0.75))
 		p.y = height(l) + _bank(l) * 0.75 - 0.12
@@ -355,6 +406,14 @@ func _furniture() -> void:
 	_spray.scale_amount_max = 1.2
 	_spray.position = Vector3(0, 0.05, -0.62)
 	sled.add_child(_spray)
+	_puff = _spray.duplicate() as CPUParticles3D
+	_puff.one_shot = true
+	_puff.explosiveness = 0.95
+	_puff.direction = Vector3(0, 1, -0.4)
+	_puff.spread = 70.0
+	_puff.scale_amount_max = 2.0
+	_puff.position = Vector3(0, 0.05, -0.9)
+	sled.add_child(_puff)
 	_hud = HudSled.new(self)
 	add_child(_hud)
 
@@ -371,7 +430,7 @@ func _on_use(p: Node3D) -> void:
 	if riding:
 		return
 	if s > LEAD + 1.0:
-		again(p)
+		_hud.blink(again.bind(p))
 	else:
 		sit(p)
 
@@ -386,6 +445,9 @@ func home() -> void:
 	time = -1.0
 	done = false
 	_splits = []
+	rung.clear()
+	hops = 0
+	air = 0.0
 	_sat = 0.0
 	y = top(s, x)
 	_place(0.0)
@@ -399,6 +461,8 @@ func again(p: Node3D) -> void:
 		_hud.open()
 	else:
 		sit(p)
+	p.set("_blend", {})   # a cut, not a flight up the hill
+	p.reset_physics_interpolation()
 
 
 func sit(p: Node3D) -> void:
@@ -473,7 +537,7 @@ func _physics_process(dt: float) -> void:
 	_sat += dt
 	if _sat > 0.3 and v < 0.6 and not GameState.ui_open and Input.is_action_just_pressed("interact"):
 		if done:
-			again(_keeper)
+			_hud.blink(again.bind(_keeper))
 		else:
 			get_off()
 		return
@@ -493,6 +557,17 @@ func _physics_process(dt: float) -> void:
 		_slide(dt, lean)
 	_place(dt)
 	_keeper.global_position = sled.global_transform * Vector3(0, 0, SEAT.z)
+	_dip = lerpf(_dip, 0.0, 1.0 - exp(-dt * 9.0))
+	if not _keeper.blending():
+		var bob := float(GameState.settings.get("bob", 1.0))
+		_keeper.cam.fov += smoothstep(4.0, 12.0, v) * 12.0 * bob
+		_keeper.cam.position.y -= _dip * bob
+		_keeper.cam.rotation.z = -vx * 0.03 * bob
+	for i in _bells.size():
+		_bells[i].rotation.z = lerpf(_bells[i].rotation.z, 0.0, 1.0 - exp(-dt * 3.0)) if not i in rung else sin(rung[i] * 14.0) * 0.16 * exp(-rung[i] * 1.6)
+		_brass[i].emission_energy_multiplier = 1.3 if not i in rung else 0.15 + 4.0 * exp(-rung[i] * 4.0)
+		if i in rung:
+			rung[i] += dt
 
 
 func _slide(dt: float, lean: float) -> void:
@@ -500,14 +575,16 @@ func _slide(dt: float, lean: float) -> void:
 	var down := (height(s - 0.4) - height(s + 0.4)) / 0.8
 	var turn := wrapf(yaw(s + 0.6) - yaw(s - 0.6), -PI, PI) / 1.2   # left positive
 	if air <= 0.0:
-		v += (9.8 * down / sqrt(1.0 + down * down) - DRAG * v * v - 0.22) * dt
-		vx += (lean * 6.5 + turn * v * v * 0.95 - x * absf(x) * 2.2 - vx * 2.4) * dt   # leaning, thrown wide, and the banks' slope back
-		v -= maxf(absf(x) - 0.45, 0.0) * (1.0 + v * 0.28) * dt   # off the blue ice in the middle the snow is slower
+		var on_ice := 1.0 - smoothstep(0.45, 0.85, absf(x - ice(s)))
+		v += (9.8 * down / sqrt(1.0 + down * down) - lerpf(DRAG, DRAG_ICE, on_ice) * v * v - lerpf(0.3, 0.05, on_ice)) * dt
+		vx += (lean * 9.0 + turn * v * v * 0.5 - x * absf(x) * 1.0 - vx * 2.6) * dt   # leaning, thrown wide, and the banks' slope back
+	else:
+		vx += lean * 3.0 * dt   # a little say in where she lands
 	if s > L - RUNOUT + 0.5:   # heels in
-		v -= 3.4 * dt
+		v -= 5.0 * dt
 	elif s > LEAD + 2.0:
 		v = maxf(v, 1.8)   # never stuck on the way: a foot pushes
-	v = clampf(v, 0.0, 11.0)
+	v = clampf(v, 0.0, 14.0)
 	x = clampf(x + vx * dt, -HALF * 0.9, HALF * 0.9)
 	if absf(x) >= HALF * 0.9 - 0.001:
 		vx *= 0.5
@@ -516,20 +593,30 @@ func _slide(dt: float, lean: float) -> void:
 	if s >= L - 1.001:
 		v = 0.0
 	_keeper.rotation.y += wrapf(yaw(s) - turn_by, -PI, PI)
-	# up and down: over a roller's back faster than the ground falls away, she flies
+	# up and down: off a jump's lip the snow falls away faster than she does, and she flies
 	var gy := top(s, x)
 	vy -= 9.8 * dt
 	y += vy * dt
 	if y <= gy:
 		if air > 0.14:
 			hops += 1
+			_dip = clampf(air * 0.28, 0.05, 0.2)
+			_burst(1.0)
 			_hud.landed(air)
 			Sfx.play("snow_thump", sled.global_position, clampf(0.3 + air, 0.3, 0.9))
 		air = 0.0
 		y = gy
-		vy = (top(s + 0.15, x) - top(s - 0.15, x)) / 0.3 * v
+		vy = (gy - top(s - 0.3, x)) / 0.3 * v
 	else:
+		if air <= 0.14 and air + dt > 0.14:
+			Sfx.play("whoosh", sled.global_position, 0.55, 1.15)
 		air += dt
+	for i in BELLS:
+		if not i in rung and absf(s - bell_at(i)) < 0.5 and absf(x - ice(bell_at(i))) < REACH:
+			rung[i] = 0.0
+			v += 0.35
+			_hud.rang()
+			Sfx.play("ding", null, 0.5, pow(2.0, (NOTES[rung.size() - 1] - 7) / 12.0))
 	if time < 0.0 and s >= LEAD + 2.0:
 		time = 0.0
 	elif time >= 0.0 and not done:
@@ -541,8 +628,20 @@ func _slide(dt: float, lean: float) -> void:
 			_splits.append(snappedf(time, 0.01))
 		if s >= L - RUNOUT:
 			_finish()
-	Sfx.hold("ice", (clampf(v / 9.0, 0.0, 1.0) * 0.55 + absf(vx) * 0.05) if air <= 0.0 and v > 0.3 else 0.0, 0.7 + v * 0.05)
-	_spray.emitting = air <= 0.0 and (absf(vx) > 0.7 or absf(x) > HALF * 0.62 or done) and v > 2.0
+	Sfx.hold("ice", (clampf(v / 11.0, 0.0, 1.0) * 0.55 + absf(vx) * 0.05) if air <= 0.0 and v > 0.3 else 0.0, 0.7 + v * 0.05)
+	_spray.emitting = air <= 0.0 and (absf(vx) > 0.7 or absf(x - ice(s)) > 0.7 or done) and v > 2.0
+
+
+## Snow thrown up round the runners, `k` times a landing's worth.
+func _burst(k: float) -> void:
+	_puff.amount = int(50 * k)
+	_puff.initial_velocity_max = 2.4 + k
+	_puff.restart()
+
+
+## The lean that keeps her on the ice: for the check and the pictures.
+func steer() -> float:
+	return clampf((ice(s + v * 0.32) - x) * 4.0 - vx * 0.9, -1.0, 1.0)
 
 
 func _finish() -> void:
@@ -551,7 +650,9 @@ func _finish() -> void:
 	var best := float(g.get("sledBest", 0.0))
 	g["sledRuns"] = int(g.get("sledRuns", 0)) + 1
 	was_best = best
-	stars = 1 + PAR.filter(func(t): return time <= t).size()
+	stars = 1 + int(time <= PAR) + int(rung.size() == BELLS)
+	_burst(2.5)
+	Sfx.play("gust_out", null, 0.5)
 	if best <= 0.0 or time < best:
 		g["sledBest"] = snappedf(time, 0.01)
 		g["sledSplits"] = _splits.duplicate()
@@ -559,7 +660,7 @@ func _finish() -> void:
 	Sfx.play("ding", null, 0.6)
 	_hud.finish()
 	if g.sledRuns == 1:
-		get_tree().call_group("hud", "note", "First time down the sled run: %.1f seconds. The blue ice down the middle is the fastest." % time)
+		get_tree().call_group("hud", "note", "First time down the sled run: %.1f seconds. Ride the blue ice and ring the bells over it." % time)
 
 
 func _place(dt: float) -> void:
@@ -594,19 +695,19 @@ func check(p: Node3D) -> String:
 	sit(p)
 	if not riding or not p.seated:
 		return "sitting on the sled did not seat the keeper"
-	auto = 0.0
 	var t := 0.0
 	var top_v := 0.0
-	while t < 40.0 and not (done and v < 0.01):
+	while t < 60.0 and not (done and v < 0.01):
+		auto = steer()
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		top_v = maxf(top_v, v)
 	auto = INF
-	if not done or time < 6.0 or time > 25.0 or top_v < 6.0 or top_v > 10.9:
-		return "a ride took %.1f s to %.0f of %.0f m, %.1f m/s at most, %d hops" % [time, s, length(), top_v, hops]
+	if not done or time < 8.0 or time > PAR or hops < KICKS.size() or rung.size() != BELLS or stars != 3:
+		return "a ride kept on the ice took %.1f s to %.0f of %.0f m, %.1f m/s at most, %d hops, %d bells, %d stars" % [time, s, length(), top_v, hops, rung.size(), stars]
 	if absf(float(g.sledBest) - time) > 0.02 or int(g.sledRuns) != int(keep[2]) + 1:
 		return "the ride of %.2f s was kept as %s (run %s)" % [time, g.sledBest, g.sledRuns]
-	print("sled run: %.1f s over %.0f m, %.1f m/s at most, %d hops" % [time, length(), top_v, hops])
+	print("sled run: %.1f s over %.0f m, %.1f m/s at most, %d hops, %d bells" % [time, length(), top_v, hops, rung.size()])
 	if (g.sledSplits as Array).size() != SPLITS.size() or stars < 1 or not _hud.shown():
 		return "after the ride: splits %s, %d stars, the result card up: %s" % [g.sledSplits, stars, _hud.shown()]
 	again(p)

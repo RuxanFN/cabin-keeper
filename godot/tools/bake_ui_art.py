@@ -356,6 +356,7 @@ def board():
     for x in (9, a.w - 14): a.map(x, 6, [".nn.", "nNNn", "nNnn", ".nn."])
     return a
 PINE = ["...#...", "..#s#..", "..#E#..", ".#sEe#.", ".#EEe#.", "#ssEEe#", "#EEEee#", "#######", "..#l#.."]
+BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
 MAP_FLAG = ["#####..", "#fffF##", "#ffffF#", "#fff##.", "###....", "#......", "#......"]
 MAP_FINISH = ["#######", "#y#y#y#", "##y#y##", "#y#y#y#", "#######", "#......", "#......"]
 MAP_INN = ["......##...", ".....#ss#..", "....#ssss##", "...#stsss#.", "..#stttsss#", "###########", ".#wwwhwww#.", ".#wgglwgw#.", ".#wgglwww#.", ".#########."]
@@ -378,4 +379,5 @@ if __name__ == "__main__":
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
     board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
     for n, m in (("map_pine", PINE), ("map_flag", MAP_FLAG), ("map_finish", MAP_FINISH), ("map_inn", MAP_INN), ("map_sled", MAP_SLED)): Art(len(m[0]), len(m)).map(0, 0, m).save(n)
+    b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

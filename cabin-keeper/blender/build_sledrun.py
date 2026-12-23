@@ -7,6 +7,7 @@ Writes <out_dir>/sledrun.glb (default godot/assets/models). Origins on the groun
   Run_sled      an ash sled with steel-shod runners curling up in front, painted end slats and a rope back to the seat
   Run_gate      two peeled poles 5 m apart with a string of pennants between them
   Run_start, Run_finish   a plank with the word on it, hung under the middle of the gate
+  Run_bell      a brass sleigh bell on a red bow, hung 1.7 m in (Blender -X) from the foot of a bent willow wand
   Run_sign      a post by the lane with an arrow plank: SLED RUN
 """
 import bpy, math, os, random, sys
@@ -123,6 +124,19 @@ for nm, word in (('Run_start', 'START'), ('Run_finish', 'FINISH')):
     P += [blob((x, 0, z + .16), (.20, .045, .050 + .012 * math.sin(x * 9)), SNOW, x * 7) for x in (-.45, -.16, .15, .46)]
     join(nm, P)
 
+# ---- a bell on a bent wand
+BRASS, SLOT, WAND = mat('RunBrass', (.93, .68, .26), .28, .85), mat('RunBellSlot', (.16, .10, .06), .9), mat('RunWand', (.45, .30, .20), .85)
+hx, hz = -1.70, 1.28
+P = [tube([(.12, 0, -.7), (.10, 0, .3), (.02, 0, 1.2), (-.35, 0, 1.92), (-1.05, 0, 2.02), (hx + .02, 0, 1.70)], .026, WAND, taper=[1.25, 1.2, 1.05, .8, .6, .4])]
+P.append(tube([(hx + .02, 0, 1.71), (hx, 0, hz + .15)], .007, ROPE))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=.115, location=(hx, 0, hz)); P.append(finish(bpy.context.object, BRASS))
+bpy.ops.mesh.primitive_torus_add(major_radius=.116, minor_radius=.010, major_segments=24, minor_segments=6, location=(hx, 0, hz + .012)); P.append(finish(bpy.context.object, BRASS))
+P += [box((hx, 0, hz - .092), (.10, .018, .05), SLOT, bevel=.004), box((hx, 0, hz - .092), (.018, .10, .05), SLOT, bevel=.004)]   # the cross cut in its foot
+P += [tube([(hx, 0, hz + .15), (hx + s * .10, 0, hz + .22), (hx + s * .15, 0, hz + .15), (hx + s * .08, 0, hz + .12), (hx, 0, hz + .15)], .017, PAINT) for s in (1, -1)]
+P += [tube([(hx, 0, hz + .15), (hx + s * .06, -.02, hz + .06), (hx + s * .10, -.11, hz - .02)], .013, PAINT) for s in (1, -1)]
+P.append(blob((-.62, 0, 2.03), (.20, .035, .030), SNOW, 3))
+join('Run_bell', P)
+
 # ---- the sign: the arrow points to its own right (Blender -X seen from -Y is left)
 P = [tube([(0, 0, -.45), (.005, .005, .6), (-.004, 0, 1.62)], .055, POLE), blob((-.004, 0, 1.62), (.085, .085, .07), SNOW, 2)]
 me = bpy.data.meshes.new('a'); y0, y1 = -.085, -.045; prof = [(.52, .15), (-.50, .15), (-.74, 0), (-.50, -.15), (.52, -.15)]; n = len(prof)
@@ -139,7 +153,7 @@ print('SLEDRUN_OK', [(o.name, len(o.data.polygons), tuple(round(v, 2) for v in o
 if PREVIEW:
     sh = SC.display.shading; SC.render.engine = 'BLENDER_WORKBENCH'; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_cavity = True
     SC.render.resolution_x, SC.render.resolution_y = 800, 560; cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); SC.collection.objects.link(cam); SC.camera = cam
-    for nm, at, look, show in (('sled', (1.1, 1.7, .95), (0, .05, .2), ['Run_sled']), ('sled_side', (2.0, 0, .5), (0, .05, .2), ['Run_sled']), ('gate', (1.5, -6.6, 1.5), (0, 0, 1.5), ['Run_gate', 'Run_start']), ('sign', (.4, -2.8, 1.4), (-.05, 0, 1.0), ['Run_sign'])):
+    for nm, at, look, show in (('sled', (1.1, 1.7, .95), (0, .05, .2), ['Run_sled']), ('sled_side', (2.0, 0, .5), (0, .05, .2), ['Run_sled']), ('gate', (1.5, -6.6, 1.5), (0, 0, 1.5), ['Run_gate', 'Run_start']), ('bell', (-1.0, -2.6, 1.5), (-1.0, 0, 1.1), ['Run_bell']), ('sign', (.4, -2.8, 1.4), (-.05, 0, 1.0), ['Run_sign'])):
         for o in SC.objects:
             if o.type == 'MESH': o.hide_render = o.name not in show
         cam.location = at; cam.rotation_euler = (Vector(look) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
