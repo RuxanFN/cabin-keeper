@@ -675,6 +675,12 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Collection (2.0, `scripts/nb_collection.gd`): counts of everything the save tracks (`rows()`), the keeper's numbers, a star map per constellation (`Scope.CONSTS`), the gifts and keepsakes. It only reads `g`.
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
+## Winter that moves on (2.0)
+- `Winter.amount()` (`scripts/winter.gd`): 0 on night 1, 1 on the solstice (night 21), 1 after. Read it for anything that should change with the season.
+- Roof, porch and fence snow and the icicles are grown copies of the model's own "Snow", "FenceSnow" and "Ice" surfaces (`deeper`, `longer`), laid over them and made again when the night changes. The banks, dunes and drift heaps (`SnowDress`) take their depth when the scene loads, because the ground map is made from them once.
+- `STAGES`: what goes out on nights 3, 6 .. 21, with its note. Models: `cabin-keeper/blender/build_solstice.py`. Only the gate's ice lanterns and the star cast real light.
+- Pictures: `-- --inn --winter-shots <dir>`. Check: `Winter.check()`, in the yard's part of `--inn --check`.
+
 ## Snowballs (2.0)
 - `scripts/snowballs.gd` (`Snowballs`), a child of the keeper, so it works at the inn, on the road and in town. Hold the right mouse button with empty hands on snow, let go to throw. The ball in the mitten is `Hands.extra`, never a hotbar item.
 - The flight is a ray per physics frame. People and boughs have no colliders: a person is a capsule (groups `guests`, `townfolk`), a pine a cone from `crowns()` (group `woods`: `Forest` and `Felling`; give new woods the same function).
