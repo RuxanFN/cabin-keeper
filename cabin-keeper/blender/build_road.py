@@ -538,6 +538,7 @@ for i in range(nx):
         h, _lat, k = height_at(x, z); hv[i, j] = h; dv[i, j] = math.hypot(x - C[k, 0], z - C[k, 1])
         lx, lz = town_local(x, z)
         if lx > TOWN_X[0] + 1 and abs(lz) < 9: h -= .2   # sunk where it runs on under the street: it came up through the asphalt
+        if bool(math.hypot(x - BASIN[0], z - BASIN[1]) < 90): h -= .9 * float(sm(1.0, 4.5, -lake_d(x, z)))   # the lakebed: 7 cm down, its snow showed in every wave's trough
         verts.append(B(x, z, h))
 faces, far, valley = [], [], []
 NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); the rest is Road_terrainfar, looks only

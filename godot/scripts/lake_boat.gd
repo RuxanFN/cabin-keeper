@@ -2,7 +2,7 @@ class_name LakeBoat
 extends CharacterBody3D
 ## The Biscuit, the launch in the fishing village's boathouse (Kevin, 2026-12-22): E on it sits you at the tiller. W and S are the throttle,
 ## A and D steer, the mouse looks round. Stop anywhere to fish (lake_pond.gd). By the pier or the boathouse's walkway E steps you ashore.
-## A slow, forgiving boat: it glides, leans into its turns, rides lake.gd's swell and lays a wake. It bumps to a stop on planks and hulls
+## A slow, forgiving boat: it glides, leans into its turns, rides the lake's waves (lake_hull.gd) and throws a real wake off her bow and propeller. It bumps to a stop on planks and hulls
 ## (their colliders) and is eased off the ice and the shore (Lake.open). The keeper is the ordinary player, sat (player.gd `sit`) and
 ## carried along. fishing_village.gd builds it; everything is in zone space.
 
@@ -25,8 +25,8 @@ var _drift := Vector3.ZERO
 var _yaw_v := 0.0
 var _thr := 0.0
 var _helm := 0.0
-var _run := 0.0            ## m since the last wake point
 var _bump := 0.0
+var float_ := LakeHull.new(Vector2(0.78, 2.3), 0.2)
 var _keeper: Node3D
 var _sitter: KeeperBody
 var _motor: Node3D
@@ -106,6 +106,8 @@ func board(p: Node3D) -> void:
 	p.sit(hull.global_transform * SEAT, global_rotation.y + PI, EYE)
 	p.cam.rotation.x = -0.08
 	seat_body(p)
+	float_.vr += 0.55   # she dips as you step in
+	float_.vy -= 0.25
 	Sfx.play("creak_small", global_position, 0.7)
 	Sfx.play("plop", global_position, 0.5, 0.8)
 	if not GameState.g.get("boatTold"):
@@ -127,6 +129,7 @@ func leave(at: Vector3) -> void:
 		return
 	var p := _keeper
 	_off()
+	float_.vr -= 0.45
 	if p and p.seated:
 		p.stand(village.global_transform * (at + Vector3.UP * 0.06))
 	Sfx.play("creak_small", global_position, 0.6)
@@ -147,6 +150,8 @@ func _physics_process(dt: float) -> void:
 	var lake := Lake.inst
 	if lake == null:
 		return
+	if float_.slot < 0:
+		lake.launch(float_)
 	if aboard and (not is_instance_valid(_keeper) or not _keeper.seated):   # something else stood you up
 		_off()
 	if aboard or absf(speed) > 0.02 or _drift.length() > 0.02:
@@ -203,11 +208,8 @@ func _steer(dt: float, lake: Lake) -> void:
 				speed = _drift.dot(fwd)
 				rotation.y += signf(fwd.cross(out).y) * signf(z) * minf(0.5, -into) * dt
 				_knock(-into)
-	_run += _drift.length() * dt
-	if _run > 0.55:
-		_run = 0.0
-		var st := position - fwd * (HALF.y + 0.1)
-		lake.wake(st.x, st.z, clampf((absf(speed) - 0.35) / 3.0, 0.0, 1.0))
+	var st := position - fwd * (HALF.y + 0.15)
+	lake.churn(st.x, st.z, 0.42, clampf(absf(_thr) * 0.75 + (absf(speed) - 0.35) / 9.0, 0.0, 1.0))
 
 
 ## The boathouse's slip runs up over the shelf: no shore to be pushed off in there.
@@ -218,16 +220,15 @@ func _in_slip(at: Vector3) -> bool:
 
 func _knock(v: float) -> void:
 	if v > 0.4 and _bump <= 0.0:
+		float_.vp -= minf(v, 2.0) * 0.16
 		_bump = 0.6
 		Sfx.play("wood", global_position, clampf(v / 3.0, 0.2, 0.9), 0.7)
 
 
 func _float(dt: float, lake: Lake) -> void:
 	position.y = Lake.Y
-	FishingVillage.ride(hull, transform, HALF.y * 0.8, HALF.x, lake)
-	var lift := clampf(speed / TOP, -0.3, 1.0)
-	# her own ride, back in the boat's space: the bow up under power, leaning into the turn
-	hull.transform = transform.affine_inverse() * hull.transform * Transform3D(Basis.from_euler(Vector3(-0.055 * lift, 0, -_yaw_v * 0.09)), Vector3(0, 0.03 * lift, 0))
+	# the bow up under power, leaning into the turn
+	hull.transform = transform.affine_inverse() * float_.ride(dt, transform, lake, 0.075 * clampf(speed / TOP, -0.3, 1.0) + 0.02 * _thr, -_yaw_v * 0.13)
 	if _motor:
 		_motor.rotation.y = -_helm * 0.55
 	if _prop:

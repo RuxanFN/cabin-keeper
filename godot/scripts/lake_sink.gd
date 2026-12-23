@@ -96,7 +96,7 @@ func _watch_keeper(dt: float) -> void:
 	elif _dry != Vector3.INF:
 		_wet = 0.0
 		Sfx.play("splash", p.global_position)
-		Lake.inst.ring(at.x, at.z, 1.8)
+		Lake.inst.ring(at.x, at.z, 4.0)
 
 
 func _go_in() -> void:
@@ -105,6 +105,8 @@ func _go_in() -> void:
 	_car.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	_car.freeze = true
 	Sfx.play("plop", _car.global_position, 1.0, 0.45, "SFX", 12.0)
+	var at := road.to_local(_car.global_position)
+	Lake.inst.ring(at.x, at.z, 9.0)
 
 
 ## Back on the village lane: the lane point nearest where it sank that is well clear of the shore, facing away from the water.

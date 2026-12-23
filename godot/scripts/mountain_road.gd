@@ -141,11 +141,10 @@ func prepare_zone() -> void:
 		elif mi.name.begins_with("Vista_lake"):   # open water (lake_water.gdshader), mirroring the village, the groves and the probe below
 			var lm := ShaderMaterial.new()
 			lm.shader = LAKE_SHADER
-			lm.set_shader_parameter("posts", village.posts())
 			lm.render_priority = VISTA_PRIORITY
 			mi.material_override = lm
 			mi.lod_bias = 100.0   # never simplified: its flat grid carries the distance to the shore
-			add_child(Lake.new(lm, mi.mesh))   # its swell, rings and wakes (lake.gd)
+			add_child(Lake.new(lm, mi.mesh, village.posts()))   # its waves (lake.gd)
 		else:
 			_vista(mi, 0.05)
 			if mi.name.begins_with("Vista_ridge"):
@@ -1045,7 +1044,7 @@ func _village_shots() -> Array:
 	return out
 
 
-## The launch out on the lake with somebody at the tiller and the wake of a turn behind her.
+## The launch out on the lake with somebody at the tiller (her wake: tools/village_play.gd).
 func _stage_boat(at: Vector3, yaw: float, body: bool) -> void:
 	var b := village.boat
 	b.transform = Transform3D(Basis(Vector3.UP, yaw), at)
@@ -1054,12 +1053,6 @@ func _stage_boat(at: Vector3, yaw: float, body: bool) -> void:
 	if b._sitter == null:
 		b.seat_body(get_tree().get_first_node_in_group("player"))
 	b._sitter.visible = body
-	var f := Vector3(sin(yaw), 0, cos(yaw))
-	var r := f.cross(Vector3.UP)
-	for i in Lake.WAKE:
-		var d := (Lake.WAKE - 1 - i) * 0.55 + 2.45
-		var q := at - f * d + r * d * d * 0.02
-		Lake.inst.wake(q.x, q.z, 1.0, d / 4.6)
 
 
 ## A shot of the first `kind` from `d` metres in front of it (its +Z), a little to the side.

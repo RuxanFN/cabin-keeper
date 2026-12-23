@@ -27,6 +27,8 @@ func run(p: CharacterBody3D, v: FishingVillage) -> void:
 	await _snap("p_bought", 0.5)
 	hud.close_shop()
 	v.lend_rod()
+	for l in get_tree().root.find_children("*", "CanvasLayer", true, false):   # the water, unobstructed
+		l.visible = false
 	_put(v.stand, v.stand + v.harbour.basis.z * 6.0, -0.5)
 	await _snap("p_pier", 6.0)
 	v.pond.fishing.press_or_cast()
@@ -40,6 +42,16 @@ func run(p: CharacterBody3D, v: FishingVillage) -> void:
 	await _wait(4.5)
 	v.boat.auto = Vector2(0.45, 1)
 	await _snap("p_under_way", 2.0)
+	# the same from a camera off her quarter, twice: the wake is simulated, so it has to be driven
+	var c := Camera3D.new()
+	_v.add_child(c)
+	for q in [["p_wake_low", Vector3(5.5, 1.9, -3.5)], ["p_wake_high", Vector3(4.0, 8.0, -13.0)]]:
+		c.position = _v.boat.position + _v.boat.basis * q[1]
+		c.look_at(_v.global_transform * (_v.boat.position + _v.boat.basis.z * -1.5))
+		c.make_current()
+		await _snap(q[0], 0.0)
+	c.queue_free()
+	p.cam.make_current()
 	p.rotation.y += 2.6
 	await _snap("p_wake", 0.4)
 	p.rotation.y -= 2.6
@@ -73,6 +85,7 @@ func _snap(n: String, after: float) -> void:
 	var f := Engine.get_frames_drawn()
 	var t := Time.get_ticks_usec()
 	await _wait(0.6)
+	print("%s: boat y %.3f pitch %.3f roll %.3f" % [n, _v.boat.float_.y - Lake.Y, _v.boat.float_.pitch, _v.boat.float_.roll])
 	print("%s: %.0f fps, %d draw calls" % [n, (Engine.get_frames_drawn() - f) * 1e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join(n + ".png"))

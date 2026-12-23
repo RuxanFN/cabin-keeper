@@ -26,6 +26,8 @@ func _ready() -> void:   # none of Pond's own: no super()
 
 func _process(dt: float) -> void:
 	_look -= dt
+	if fishing.on and Lake.inst:   # the bobber rides the waves
+		position.y = Lake.inst.height(position.x + fishing.at.x, position.z + fishing.at.z)
 	if fishing.on or _look > 0.0:
 		return
 	_look = 0.08

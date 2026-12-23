@@ -38,7 +38,7 @@ var _rooms: Array = []             ## [material, how late its people sit up]
 var _lamps: Array[ShaderMaterial] = []
 var _lights: Array[OmniLight3D] = []
 var _embers: Array = []            ## [material, light]
-var _afloat: Array = []            ## [node, transform at rest, half length, half beam]
+var _afloat: Array = []            ## [node, transform at rest, LakeHull]
 var _hour := -1.0
 var _t := 0.0
 
@@ -99,9 +99,9 @@ func _harbour(m: Node3D, xf: Transform3D, props_at: Dictionary) -> void:
 	stand = (at.call("Stand_0") as Transform3D).origin
 	for e in m.find_children("Step_*", "Node3D", true, false):
 		steps.append(xf * (e as Node3D).position)
-	for b in [["Trawler_0", "trawler", 3.0, 1.0], ["Skiff_0", "skiff", 1.6, 0.6]]:
+	for b in [["Trawler_0", "trawler", 3.0, 1.0, 0.35], ["Skiff_0", "skiff", 1.6, 0.6, 0.12]]:
 		var rest: Transform3D = at.call(b[0])
-		_afloat.append([_put(b[1], rest, 92), rest, b[2], b[3]])
+		_afloat.append([_put(b[1], rest, 92), rest, LakeHull.new(Vector2(b[3], b[2]), b[4])])
 		var body := StaticBody3D.new()   # still, while the hull bobs a few centimetres: nothing to be pushed by
 		body.transform = rest
 		var cs := CollisionShape3D.new()
@@ -118,7 +118,7 @@ func _harbour(m: Node3D, xf: Transform3D, props_at: Dictionary) -> void:
 	add_child(boat)
 
 
-## The piles that stand in the water, for the lake's rings round them.
+## The piles that stand in the water: the lake's waves come back off them.
 func posts() -> PackedVector4Array:
 	var out := PackedVector4Array()
 	for p: Vector2 in PILES:
@@ -224,24 +224,12 @@ func _process(dt: float) -> void:
 			return_rod()
 
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
 	if Lake.inst:
 		for a in _afloat:
-			ride(a[0], a[1], a[2], a[3], Lake.inst)
-
-
-## Set a hull on the water: its height and tilt from the swell under its bow, stern and sides.
-static func ride(node: Node3D, rest: Transform3D, half_l: float, half_b: float, lake: Lake) -> void:
-	var f := rest.basis.z.normalized()
-	var r := rest.basis.x.normalized()
-	var o := rest.origin
-	var hb := lake.height(o.x + f.x * half_l, o.z + f.z * half_l)
-	var hs := lake.height(o.x - f.x * half_l, o.z - f.z * half_l)
-	var hr := lake.height(o.x + r.x * half_b * 1.8, o.z + r.z * half_b * 1.8)
-	var hl := lake.height(o.x - r.x * half_b * 1.8, o.z - r.z * half_b * 1.8)
-	var up := (f * (half_l * 2.0) + Vector3.UP * (hb - hs)).cross(r * (half_b * 3.6) + Vector3.UP * (hr - hl)).normalized()
-	var z := (f - up * f.dot(up)).normalized()
-	node.transform = Transform3D(Basis(up.cross(z), up, z), Vector3(o.x, (hb + hs + hr + hl) * 0.25, o.z))
+			if a[2].slot < 0:
+				Lake.inst.launch(a[2])
+			a[0].transform = a[2].ride(dt, a[1], Lake.inst)
 
 
 ## Lamps from dusk to morning; the rooms warm by evening and dark once their people are in bed.

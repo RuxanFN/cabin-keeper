@@ -1,42 +1,83 @@
 class_name Lake
 extends Node
-## The valley's lake as the game knows it: how high its water stands, where it is open, and the rings and wakes on it.
-## shaders/lake_water.gdshader draws the same swell from the same clock, so what floats (fishing_village.gd's moored boats, lake_boat.gd)
-## sits in the water. mountain_road.gd adds it with the water's material.
+## The valley's lake as the game knows it: how high its water stands, where it is open, and what is touching it. Two waters make one:
+## the wind's waves, a sum of long-crested trains that shaders/lake_water.gdshader draws from the same table and clock (`WAVES`), and
+## round the keeper the simulated ones (lake_sim.gd): wakes, splashes, and their echoes off the ice and the piles. What floats is a
+## LakeHull and feels both. mountain_road.gd adds this with the water's material.
 
 const Y := -18.93            ## the water's level, zone space (build_road.py FLOOR + .07)
 const SHELF := 1.9           ## m inside the shore the shelf ice reaches
-const RINGS := 8
-const WAKE := 32
-const WAKE_LIFE := 9.0
-
 const GRID := 1.25           ## m, the water mesh's grid (build_road.py WG), out from the lake's middle
 const HALF := 72             ## its cells each way
+const NEAR := 30.0           ## m from the shore the keeper may be and the water still moves for them
+## The wind's waves: length in m, heading in degrees off the wind's usual quarter (+X), share of the height. The first LONG lift the
+## whole lake's mesh; the rest only the fine one round the keeper. Each keeps its heading: turning them swept the pattern over the lake.
+const WAVES: Array[Vector3] = [Vector3(11.3, 8, 0.27), Vector3(7.9, -27, 0.21), Vector3(5.7, 34, 0.15), Vector3(4.6, -9, 0.11),
+	Vector3(3.1, 52, 0.09), Vector3(2.3, -44, 0.07), Vector3(1.7, 19, 0.06), Vector3(1.2, -66, 0.04)]
+const LONG := 4
+const PACE := 0.62           ## of the speed real waves this long would run at: a sheltered, sleepy lake
 
 static var inst: Lake
 
 var mat: ShaderMaterial
 var now := 0.0
+var amp := 0.03
+var sim: LakeSim
+var hulls: Array[LakeHull] = []
 var _far := PackedFloat32Array()   ## metres from the shore at each grid point, 0 off the water
-var amp := 0.02
-var _rings := PackedVector4Array()
-var _wake := PackedVector4Array()
-var _ri := 0
+var _k := PackedVector4Array()     ## WAVES as the shader wants them: wave number x and z, radians a second, share
+var _drops := PackedVector4Array()
+var _wash := PackedVector4Array()
+var _posts: PackedVector4Array
+var _fine: MeshInstance3D
+var _on := false
 
 
-func _init(m: ShaderMaterial, mesh: Mesh) -> void:
+func _init(m: ShaderMaterial, mesh: Mesh, posts: PackedVector4Array) -> void:
 	name = "Lake"
 	mat = m
-	_far.resize((HALF * 2 + 1) * (HALF * 2 + 1))
+	_posts = posts
+	var side := HALF * 2 + 1
+	_far.resize(side * side)
 	var a := mesh.surface_get_arrays(0)
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var c := LakeSink.road_valley()
 	for i in vs.size():
-		var x := roundi((vs[i].x - LakeSink.road_valley().x) / GRID) + HALF
-		var z := roundi((vs[i].z - LakeSink.road_valley().z) / GRID) + HALF
-		_far[z * (HALF * 2 + 1) + x] = uv[i].x * 100.0
-	_rings.resize(RINGS)
-	_wake.resize(WAKE)
+		var x := roundi((vs[i].x - c.x) / GRID) + HALF
+		var z := roundi((vs[i].z - c.z) / GRID) + HALF
+		_far[z * side + x] = uv[i].x * 100.0
+	for w in WAVES:
+		var n := TAU / w.x
+		_k.append(Vector4(cos(deg_to_rad(w.y)) * n, sin(deg_to_rad(w.y)) * n, sqrt(9.8 * n) * PACE, w.z))
+	mat.set_shader_parameter("waves", _k)
+	mat.set_shader_parameter("grid", _grid())
+	mat.set_shader_parameter("shore_tex", ImageTexture.create_from_image(Image.create_from_data(side, side, false, Image.FORMAT_RF, _far.to_byte_array())))
+
+
+func _grid() -> Vector4:
+	var c := LakeSink.road_valley()
+	return Vector4(c.x - HALF * GRID, c.z - HALF * GRID, GRID, HALF * 2 + 1)
+
+
+func _ready() -> void:
+	sim = LakeSim.make(_far, HALF * 2 + 1)
+	if sim == null:
+		return
+	# the water round the keeper, fine enough to carry the waves; the shader lays it over the window and cuts the coarse one away there
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE
+	q.subdivide_width = LakeSim.N / 2 - 1
+	q.subdivide_depth = LakeSim.N / 2 - 1
+	_fine = MeshInstance3D.new()
+	_fine.mesh = q
+	_fine.position.y = Y
+	_fine.material_override = mat
+	_fine.set_instance_shader_parameter("fine", 1.0)
+	_fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fine.custom_aabb = AABB(LakeSink.road_valley() * Vector3(1, 0, 1) - Vector3(120, 1, 120), Vector3(240, 2, 240))
+	_fine.visible = false
+	add_child(_fine)
 
 
 func _enter_tree() -> void:
@@ -46,22 +87,64 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if inst == self:
 		inst = null
+	if sim:
+		mat.set_shader_parameter("sim", null)
+		sim.free_all()
+		sim = null
 
 
 func _physics_process(dt: float) -> void:   # the boats step on the same tick
 	now += dt
-	amp = lerpf(amp, lerpf(0.012, 0.045, smoothstep(0.3, 4.0, Snowfall.wind.length())), 1.0 - exp(-dt * 0.2))
+	amp = lerpf(amp, lerpf(0.03, 0.085, smoothstep(0.3, 4.0, Snowfall.wind.length())), 1.0 - exp(-dt * 0.2))
+	if sim:
+		_simulate()
+	_drops.clear()
+	_wash.clear()
+
+
+func _simulate() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var p: Vector3 = (get_parent() as Node3D).to_local(cam.global_position) if cam else Vector3.INF
+	_on = p.is_finite() and p.y < Y + 14.0 and shore(p) > -NEAR
+	_fine.visible = _on
+	if not _on:
+		return
+	var h := PackedVector4Array()
+	var asks := PackedVector4Array()
+	for b in hulls:
+		h.append_array([b.at, b.was, Vector4(b.half.y, b.half.x, b.deep, b.was_deep)])
+		asks.append_array(b.probes)
+	sim.step(Vector2(p.x, p.z), now, SHELF, _grid(), h, _wash, _drops, _posts, asks)
 
 
 func _process(_dt: float) -> void:   # drawn where the interpolated boats are, between ticks
-	mat.set_shader_parameter("now", now - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second)
+	var k := Engine.get_physics_interpolation_fraction()
+	mat.set_shader_parameter("now", now - (1.0 - k) / Engine.physics_ticks_per_second)
 	mat.set_shader_parameter("swell_amp", amp)
+	mat.set_shader_parameter("tick", k)
+	mat.set_shader_parameter("win", Vector3(sim.origin.x, sim.origin.y, LakeSim.SIZE) if _on else Vector3.ZERO)
+	if _on:
+		mat.set_shader_parameter("sim", sim.tex[sim.at])
 
 
-## The water's height at a zone-space point (the shader's `swell`).
+## Set something afloat.
+func launch(h: LakeHull) -> void:
+	h.slot = hulls.size()
+	hulls.append(h)
+
+
+## The height the wind's waves give the water at a zone-space point (the shader's `wind_waves`).
 func height(x: float, z: float) -> float:
-	var s := 0.5 * sin(x * 0.42 + z * 0.26 - now * 0.9) + 0.32 * sin(-x * 0.31 + z * 0.66 - now * 1.15) + 0.18 * sin(x * 1.07 - z * 0.48 - now * 1.6)
-	return Y + amp * s * smoothstep(1.5, 5.0, shore(Vector3(x, 0, z)))
+	var s := 0.0
+	for w in _k:
+		s += w.w * (exp(sin(x * w.x + z * w.y - now * w.z) - 1.0) - 0.466)
+	return Y + amp * 2.0 * s * smoothstep(1.5, 6.0, shore(Vector3(x, 0, z)))
+
+
+## What the simulated water adds under a hull's point.
+func felt(slot: int, i: int) -> float:
+	var j := slot * LakeHull.POINTS + i
+	return clampf(sim.heights[j], -0.2, 0.2) if sim and _on and slot >= 0 and j < sim.heights.size() else 0.0
 
 
 ## Metres from the shore, as the water's mesh carries it (UV.x, what the shader goes by); on land the radial distance, negative.
@@ -91,21 +174,13 @@ func out_from(p: Vector3) -> Vector3:
 	return g.normalized() if g.length() > 0.001 else (LakeSink.road_valley() - p).normalized()
 
 
+## Something drops in, or a fish turns: rings spread from it. 1 is a bobber.
 func ring(x: float, z: float, strength := 1.0) -> void:
-	_rings[_ri % RINGS] = Vector4(x, z, now, strength)
-	_ri += 1
-	mat.set_shader_parameter("rings", _rings)
+	if _drops.size() < 16:
+		_drops.append(Vector4(x, z, 0.13 + 0.07 * strength, 0.022 * strength))
 
 
-## One more point of a boat's wake, at its stern. `strength` 0 breaks the trail.
-func wake(x: float, z: float, strength: float, ago := 0.0) -> void:
-	_wake.remove_at(0)
-	_wake.append(Vector4(x, z, now - ago, strength))
-	var lo := Vector2.INF
-	var hi := -Vector2.INF
-	for w in _wake:
-		if w.w > 0.0 and now - w.z < WAKE_LIFE:
-			lo = lo.min(Vector2(w.x, w.y))
-			hi = hi.max(Vector2(w.x, w.y))
-	mat.set_shader_parameter("wake", _wake)
-	mat.set_shader_parameter("wake_box", Vector4(lo.x - 6.0, lo.y - 6.0, hi.x + 6.0, hi.y + 6.0) if lo.x < hi.x + 0.01 and lo.x != INF else Vector4.ZERO)
+## A propeller's churn, this tick.
+func churn(x: float, z: float, radius: float, strength: float) -> void:
+	if _wash.size() < 4:
+		_wash.append(Vector4(x, z, radius, strength))
