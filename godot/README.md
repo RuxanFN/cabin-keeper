@@ -675,6 +675,13 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Collection (2.0, `scripts/nb_collection.gd`): counts of everything the save tracks (`rows()`), the keeper's numbers, a star map per constellation (`Scope.CONSTS`), the gifts and keepsakes. It only reads `g`.
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
+## Wardrobe (2.0)
+- E at the peg rail opens `ui/wardrobe_screen.gd`. `scripts/wardrobe.gd` holds the dyes, hats and prices, what is worn (`g.wear`) and what is paid for (`g.wardrobe`).
+- A hat is another build of the keeper: `HAT` in `tools/tripo/keeper_kit.py`, built with `bash conv.sh granddaughter_muffs --sculpt` (own hat: the key without a suffix). New one: add it to `Wardrobe.HATS` and `data/tripo_faces.gd` (the same line as the keeper's), then run `tools/tripo_lids.tscn`, `python tools/tripo/dye_masks.py` and `vram.sh`.
+- A dye goes over the body's texture through `<model>_dye_<coat|hat|mitts>.png` (`dye_masks.py`; run it again after rebuilding a keeper). `Wardrobe.dye_arm` gives the first-person sleeves and mittens the same colours.
+- Everything that shows the keeper is in the group `keeper_wear` and answers `redress()`: the body on foot, the one in the car, the mirror.
+- Pictures: `-- --inn --wardrobe-shots <dir> [--grandson]`. Check: `scripts/check_wardrobe.gd`, in `-- --check`.
+
 ## Winter that moves on (2.0)
 - `Winter.amount()` (`scripts/winter.gd`): 0 on night 1, 1 on the solstice (night 21), 1 after. Read it for anything that should change with the season.
 - Roof, porch and fence snow and the icicles are grown copies of the model's own "Snow", "FenceSnow" and "Ice" surfaces (`deeper`, `longer`), laid over them and made again when the night changes. The banks, dunes and drift heaps (`SnowDress`) take their depth when the scene loads, because the ground map is made from them once.

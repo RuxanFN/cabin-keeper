@@ -178,6 +178,9 @@ static func _fill() -> void:
 	t.set_type_variation("PxCard", "Button")
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		t.set_stylebox(s, "PxCard", _box("card" if s == "normal" else "card_lit", 3, 7, 8, 3, Vector4(5, 5, 5, 5)))
+	t.set_type_variation("PxSwatch", "Button")   # drawn by its owner (WardrobeScreen)
+	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		t.set_stylebox(s, "PxSwatch", StyleBoxEmpty.new())
 	_panel_type(t, "PxPaper", _box("panel", 14, 17, 15, 14, Vector4(20, 21, 21, 18)))
 	_panel_type(t, "PxPaperSign", _box("panel", 14, 17, 15, 14, Vector4(20, 25, 21, 18)))
 	_panel_type(t, "PxPhoto", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))

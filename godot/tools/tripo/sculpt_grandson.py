@@ -13,20 +13,7 @@ for a0, a1, a2, z2, r in ((-20, 2, 26, 22, .0185), (2, 24, 48, 17, .0175), (-8, 
 for s in (1, -1): G.lock([on(s * 62, 24, -.001), on(s * 68, 8, .003), on(s * 71, -8, .000)], [.0110, .0125, .0050], .5)
 for a in (-150, -120, 180, 120, 150): G.lock([on(a, 4, .000), on(a, -16, .008), on(a + 6, -34, .010)], [.0130, .0170, .0060], .6)   # and at the nape
 
-# ---- the trapper hat: charcoal wool, a fleece brim turned up, its flaps tied up out of the way of a day's work
-wool = lambda x, y, z: .0030 * noise(x, y, z, 190) + .0016 * noise(x, y, z, 330)
-fleece, felt = lumpy(FLEECE, FDARK, .50, 170), lumpy(INK, INKD, .45, 55)
-P(lambda x, y, z: smax(ell(x, y, z, (0, .008, .893), (.1130, .1110, .1010)), .890 - z, .006) + .0028 * bump(np.abs(x), .052, .0024) - .0006 * noise(x, y, z, 260), felt, (-.14, .14, -.13, .15, .87, 1.01), .002)
-def turnup(x, y, z):
-    t = np.arctan2(np.abs(x), -y); hi = np.interp(t, [0, .75, 1.15, pi], [.9620, .9560, .9140, .9080]); lo = np.interp(t, [0, 1.1, pi], [.9010, .8820, .8540])
-    return smax(np.abs((np.hypot(x / .1170, (y - .006) / .1140) - 1) * .115) - .0110 - .0120 * bump(t, 1.62, .40), np.maximum(z - hi, lo - z), .012) - wool(x, y, z)
-P(turnup, fleece, (-.15, .15, -.15, .15, .84, .98), .002)
-def flap(x, y, z):
-    u = np.abs(x); q = np.hypot((y - .004) / np.interp(z, [.76, .82, .89], [.030, .043, .052]), np.maximum(.822 - z, 0) / .050)
-    return smax(smax(np.abs(u - .1290 - .10 * (z - .84)) - .0160, (q - 1) * .040, .014), z - .892, .016), q
-P(lambda x, y, z: flap(x, y, z)[0] - np.where(flap(x, y, z)[1] > .78, wool(x, y, z), 0), lambda x, y, z: np.where(((flap(x, y, z)[1] > .80) | (np.abs(x) < .134))[:, None], fleece(x, y, z), felt(x, y, z)), (-.17, .17, -.07, .08, .75, .91), .003)
-bx = np.array([0, -.1270, .9330]); box(bx, (.0135, .0030, .0100), 0, LEATHER, r=.0025)   # a leather tab stitched on the brim
-for i in range(-1, 2): rod(bx + (i * .0075, -.0034, -.0060), bx + (i * .0075, -.0034, .0060), .0009, BRASS, k=.0004)
+trapper() if HAT == 'own' else hat(H)
 
 # ---- the red wool coat
 BODY = [(.385, .1450, .1130, .001), (.430, .1410, .1100, 0), (.500, .1310, .1030, 0), (.580, .1275, .1005, 0), (.635, .1205, .0935, .001), (.685, .0970, .0770, .004), (.720, .0640, .0600, .006), (.750, .0440, .0460, .008)]
