@@ -522,6 +522,10 @@ drifts and the pond-garden pines (PR 15).
 Check: `scripts/check_pond.gd` (after the fire check): rack, cast, autopilot reel lands a fish, a far cursor snaps the line, a find,
 selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -- --inn --pond-shots <dir>`.
 
+Ada's rod (`Item_rod`, `cabin-keeper/blender/upgrades.py` `fishing_rod`) is split cane, cork, walnut and brass, one mesh per material; the one on the
+rack (`RackRod`) shares its meshes. The line you cast starts at its `RodTip`. Only one `Fishing` may pose the rod: `LakePond` waits far below the
+world until it is laid on the lake. Close-ups, held, cast and on the rack: `godot --path godot -- --inn --hour 13 --item-shots <existing dir>`.
+
 ## Biscuit the cat (port PR 11)
 - `scripts/cat.gd` (`Cat`, a child of the inn, 1.0 cabin coordinates): the brain from 1.0's `catBrain`/`catDecide`/`catHelper`.
   She naps, wakes and stretches, picks a spot by need and the night (rug, bed, window sill, rocker, cat bed, pot, door mat),

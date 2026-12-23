@@ -1,10 +1,10 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --item-shots <existing dir>` saves close-ups, without the HUD, of Kevin's Tripo props
-## (tripo_items.glb): held indoors and out, and in their places round the inn. Added by mountain_inn.gd.
+## (tripo_items.glb) and Ada's fishing rod: held indoors and out, and in their places round the inn. Added by mountain_inn.gd.
 
 var dir := ""
 
-const HELD := ["axe", "shovel", "lantern"]
+const HELD := ["axe", "shovel", "lantern", "rod"]
 const PLACES := [   # [file, what to look at (cabin coordinates), from where, relative to it]
 	["axe_block", ToolSpots.AXE_AT, Vector3(1.1, 0.5, 1.2)], ["axe_block_side", ToolSpots.AXE_AT, Vector3(-1.3, 0.3, 0.6)],
 	["shovel_door", ToolSpots.SHOVEL_AT + Vector3(0, 0.6, 0), Vector3(-0.5, 0.4, 1.6)], ["shovel_door_side", ToolSpots.SHOVEL_AT + Vector3(0, 0.6, 0), Vector3(1.5, 0.1, 0.5)],
@@ -31,11 +31,20 @@ func _ready() -> void:
 			player.rotation.y = where[2]
 			GameState.g["hasAxe"] = t == "axe"
 			GameState.g["hasShovel"] = t == "shovel"
+			GameState.g["hasRod"] = t == "rod"
 			GameState.n["lantern"] = t == "lantern"
 			GameState.n["sel"] = t
 			GameState.n["handsFree"] = false
 			await get_tree().create_timer(0.8).timeout
 			await _snap("held_%s_%s" % [where[0], t])
+	for p: Pond in get_tree().root.find_children("*", "", true, false).filter(func(d): return d is Pond and not d is LakePond):   # a cast off the dock, the line in the water
+		player.global_position = p.to_global(Vector3(Pond.DOCK_X, 0.3, Pond.DOCK1 + 0.4))
+		player.rotation.y = p.global_rotation.y
+		p.fishing.press_or_cast()
+		await get_tree().create_timer(1.6).timeout
+		await _snap("held_cast_rod")
+		p.fishing.stop()
+	GameState.g["hasRod"] = false
 	GameState.g["hasShovel"] = true   # a shovelful of snow: biting, carried, tipped off
 	GameState.n["sel"] = "shovel"
 	GameState.n["lantern"] = false
@@ -53,7 +62,7 @@ func _ready() -> void:
 	player.hands.scoop = {}
 	if snow:
 		snow.process_mode = Node.PROCESS_MODE_INHERIT
-	for k in ["hasAxe", "hasShovel"]:
+	for k in ["hasAxe", "hasShovel", "hasRod"]:
 		GameState.g[k] = false
 	GameState.n["lantern"] = false
 	GameState.n["handsFree"] = true
@@ -72,6 +81,12 @@ func _ready() -> void:
 		var at: Vector3 = inn.to_local((n as Node3D).global_position)
 		if n.get_viewport() == get_viewport() and (n as Node3D).is_visible_in_tree() and at.distance_to(Vector3(-3.39, 1.26, -2.89)) > 0.5:
 			places.append(["lantern_at_%d_%d" % [roundi(at.x), roundi(at.z)], at + Vector3(0, 0.15, 0), Vector3(0.6, 0.15, 0.7)])
+	for n in get_tree().root.find_children("RackRod", "Node3D", true, false):   # Ada's rod on its rack by the pond
+		var b := (n as Node3D).global_basis
+		var o := (n as Node3D).global_position
+		for v in [["rack", 0.6, 1.9, 0.5], ["rack_reel", 0.25, 0.55, 0.3], ["rack_side", 0.6, 0.6, 1.3], ["rack_foot", 0.02, 0.6, 0.35]]:   # [file, how far up the rod, back from its reel's side, across]
+			var on := o + b.y * float(v[1])
+			places.append([v[0], inn.to_local(on), inn.global_basis.inverse() * (-b.z * float(v[2]) + b.x * float(v[3]) + Vector3.UP * 0.25)])
 	for p in places:
 		cam.global_position = inn.to_global(p[1] + p[2])
 		cam.look_at(inn.to_global(p[1]))

@@ -425,15 +425,19 @@ for s in (-1, 1):
     put(cone('RackPost', .03, .035, .95, (x + s * .22, 0, .475), M['PostWood'], verts=8), r)
     put(smoothed(ico('RackSnow', .04, (x + s * .22, 0, .965), M['Snow'], scale=(1, 1, .45), sub=1)), r)
 put(box('RackBar', (.52, .05, .04), (x, 0, .78), M['PostWood'], bevel=.006), r)
-put(tube('RackRod', [(x - .3, -.03, .1), (x - .05, -.035, .805), (x + .15, -.04, 1.33)], .007, M['RodBlank'], seg=6, r_of=lambda u: .009 - u * .006), r)
-put(cone('RackRodGrip', .014, .012, .2, (x - .27, -.03, .19), M['Cork'], verts=8, rot=(0, .27, 0)), r)
+for dx in (-.092, -.036): put(cone('RackPeg', .008, .007, .06, (x + dx, -.05, .785), M['PostWood'], verts=8, rot=(math.pi / 2, 0, 0)), r)   # the rod leans between them, its butt in the snow
 put(box('TackleBox', (.24, .13, .1), (x + .08, -.02, .05), M['CarryTint'], bevel=.008), r)
 put(box('TackleLid', (.245, .135, .025), (x + .08, -.02, .11), M['Iron'], bevel=.004), r)
 
-# ---- the rod you hold: a rubber butt cap, a cork grip banded with dark rings, a walnut reel seat between brass hoods, a
-#      little red reel full of line on the +Y side, a tapering blank with a hook keeper, thread-wrapped guides, a tip-top,
-#      and the line itself running from the reel up through every guide. Grip at the origin, the rod along +Z.
-upgrades.fishing_rod(item('Item_rod', nx()))
+# ---- the rod you hold (upgrades.py): split cane, cork, walnut and brass, the reel on the +Y side, the line strung through the
+#      guides. Grip at the origin, the rod along +Z. The same rod leans on the rack, its reel to the front; it shares the meshes.
+rack, r = r, item('Item_rod', nx())
+upgrades.fishing_rod(r)
+stand = upgrades.empty('RackRod', (-.325, -.085, .045), rack)
+stand.rotation_euler = (Vector((-.064, -.0365, .785)) - stand.location).to_track_quat('Z', 'Y').to_euler()
+stand.rotation_euler = (stand.rotation_euler.to_matrix() @ Matrix.Rotation(math.pi, 3, 'Z')).to_euler()
+for o in [o for o in r.children if o.type == 'MESH']:
+    c = o.copy(); c.name = 'Rack' + o.name; r.users_collection[0].objects.link(c); c.parent = stand
 
 # ---- the bobber: red cap, cream belly, a little antenna
 x = nx(); r = item('Item_bobber', x)

@@ -85,6 +85,10 @@ func _run() -> String:
 		return "E at the water did not cast (on %s, phase '%s')" % [_f.on, _f.phase]
 	if not await _until(func(): return _f.phase == "wait", 2.0):
 		return "the cast never landed (phase '%s')" % _f.phase
+	await _frames(40)
+	var dip: float = (_player.hands.find_child("rpivot", true, false) as Node3D).rotation.x
+	if dip > -0.3:   # another water's Fishing posing it too left the line hanging in the air, off the tip
+		return "the rod is not held out over the water while the line is in (pitch %.2f)" % dip
 	_f.bite_at = 0.2   # the bite comes now
 	var landed := []
 	_f.landed.connect(func(k): landed.append(k))
