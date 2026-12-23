@@ -1,12 +1,10 @@
 class_name HudSled
 extends CanvasLayer
 ## The sled run's own HUD, in place of the keeper's while you ride (hud.gd `sledding`): the clock on a snowy board hung by two ropes
-## that jumps when you land, a paper map of the run with your sled on it, a speed dial, and the keys that count just now. Passing a
+## that jumps when you land, a paper map of the run with your sled on it, and the keys that count just now. Passing a
 ## split says how you do against your best ride; past FINISH a card gives the time and one to three stars. Built by SledRun.
-## Art: `board`, `dial_sled`, `star_big`, `map_*` (tools/bake_ui_art.py), one size of pixel throughout.
+## Art: `board`, `star_big`, `map_*` (tools/bake_ui_art.py), one size of pixel throughout.
 
-const MPS := 2.23694
-const FACE := 61
 const BOARD := Vector2i(112, 38)   ## art pixels
 const HANG := 9                    ## of rope over the board
 const MAP := Vector2i(82, 74)      ## the card, and inside it the inn's surroundings at MAP_K art pixels a metre
@@ -21,8 +19,6 @@ var _run: SledRun
 var _root: Control
 var _board: Control
 var _map: Control
-var _dial: Control
-var _mph_word: PixelHud.Words
 var _keys: HBoxContainer
 var _pop: Control
 var _pop_tex: Texture2D
@@ -33,8 +29,6 @@ var _map_art: Texture2D
 var _on := false
 var _drop := 0.0        ## 0 the board is above the screen, 1 it hangs
 var _jolt := 0.0
-var _mph := 0.0
-var _t := 0.0
 var _keys_for := ""
 static var _big := {}
 
@@ -53,9 +47,6 @@ func _ready() -> void:
 	add_child(_root)
 	_board = _area(_draw_board)
 	_map = _area(_draw_map)
-	_dial = _area(_draw_dial)
-	_mph_word = PixelHud.text("")
-	_root.add_child(_mph_word)
 	_keys = PixelHud.row(4)
 	_root.add_child(_keys)
 	PixelHud.backing(_keys)
@@ -78,7 +69,6 @@ func open() -> void:
 	_drop_card()
 	_pop_tex = null
 	_pop.queue_redraw()
-	_mph = 0.0
 	get_tree().set_group("hud", "sledding", true)
 
 
@@ -195,7 +185,6 @@ func _process(dt: float) -> void:
 	_root.visible = (_on or _drop > 0.0) and not GameState.ui_open
 	if not _root.visible:
 		return
-	_t += dt
 	_jolt = move_toward(_jolt, 0.0, dt / 0.5)
 	if _k != PixelHud.sizes():
 		_k = PixelHud.sizes()
@@ -208,14 +197,7 @@ func _process(dt: float) -> void:
 	var hop := roundf(sin(_jolt * PI * 3.0) * _jolt * 3.0)
 	_put(_board, Vector2(roundf((vp.x - BOARD.x) / 2.0), roundf((e - 1.0) * (HANG + BOARD.y + 2.0)) + hop), Vector2(BOARD.x, HANG + BOARD.y))
 	_put(_map, Vector2(6, vp.y - MAP.y - 6), Vector2(MAP))
-	_put(_dial, Vector2(vp.x - FACE - 8, vp.y - FACE - 20), Vector2(FACE, FACE + 4))
 	_map.modulate.a = 1.0 if _on else e
-	_dial.modulate.a = e
-	_mph = lerpf(_mph, _run.v * MPS, minf(1.0, dt * 7.0))
-	_mph_word.text = "%d mph" % roundi(_mph)
-	_mph_word.modulate.a = e
-	_mph_word.reset_size()
-	_mph_word.position = (_dial.position / p + Vector2((FACE - _mph_word.size.x / p) / 2.0, FACE + 6)).round() * p
 	_hint(p, vp)
 	if _card:
 		_card.reset_size()
@@ -269,13 +251,6 @@ func _draw_board() -> void:
 	var at := Vector2(roundf((BOARD.x * p - w) / 2.0 / p), HANG + 33) * p
 	_board.draw_string(f, at + Vector2(0, p), line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelUi.WOOD_LO)
 	_board.draw_string(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelUi.GOLD_HI)
-
-
-func _draw_dial() -> void:
-	_dial.draw_texture(PixelUi.icon("dial_sled"), Vector2.ZERO)
-	var c := FACE / 2
-	var shake := 0.01 * signf(sin(_t * 40.0)) if _mph > 16.0 else 0.0
-	HudDials._needle(_dial, c, 3 + c, deg_to_rad(225.0 - 270.0 * clampf(_mph / 20.0 + shake, 0.0, 1.0)), 19)
 
 
 ## Where inn-space (x, z) is on the card, in art pixels.

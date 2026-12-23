@@ -305,7 +305,7 @@ def hud_bar():
     snow(a, 2, 3, "1122221111", "1121112111"); snow(a, 27, 3, "11122211", "11211121")
     return a
 
-TINY = {"0": "### #.# #.# #.# ###", "1": ".#. ##. .#. .#. ###", "5": "### #.. ### ..# ###", "2": "### ..# ### #.. ###", "4": "#.# #.# ### ..# ..#", "6": "### #.. ### #.# ###", "8": "### #.# ### #.# ###", "E": "### #.. ##. #.. ###", "F": "### #.. ##. #.. #.."}
+TINY = {"0": "### #.# #.# #.# ###", "2": "### ..# ### #.. ###", "4": "#.# #.# ### ..# ..#", "6": "### #.. ### #.# ###", "8": "### #.# ### #.# ###", "E": "### #.. ##. #.. ###", "F": "### #.. ##. #.. #.."}
 CAN = ["..xx..x", ".xx.xx.", "xxxxxxx", "x.xxx.x", "xx.x.xx", "xxx.xxx", "xx.x.xx", "x.xxx.x", "xxxxxxx"]
 def dial(n, start, sweep, marks, big, red, words, r_words):
     """A round gauge `n` across in a wooden rim with snow on top (3 rows over it, a shadow row under): `marks` ticks from `start`
@@ -334,8 +334,6 @@ def dial(n, start, sweep, marks, big, red, words, r_words):
     return a
 def dial_speed():
     return dial(61, 225, 270, 17, 4, lambda s: s > .74, [(0, "0"), (.25, "20"), (.5, "40"), (.75, "60"), (1, "80")], 13)
-def dial_sled():   # the sled run's (scripts/hud_sled.gd): 0 to 20 mph
-    return dial(61, 225, 270, 21, 5, lambda s: s > .79, [(0, "0"), (.25, "5"), (.5, "10"), (.75, "15"), (1, "20")], 13)
 def dial_fuel(low):
     a = dial(41, 200, 220, 9, 2, lambda s: s < .21, [(0, "E"), (1, "F")], 6)
     return a.map(17, 28, [r.replace("x", "f") if low else r.replace("x", "k") for r in CAN])
@@ -378,6 +376,6 @@ if __name__ == "__main__":
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
     hud_bar().save("hud_bar")
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
-    dial_sled().save("dial_sled"); board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
+    board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
     for n, m in (("map_pine", PINE), ("map_flag", MAP_FLAG), ("map_finish", MAP_FINISH), ("map_inn", MAP_INN), ("map_sled", MAP_SLED)): Art(len(m[0]), len(m)).map(0, 0, m).save(n)
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

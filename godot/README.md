@@ -679,7 +679,7 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - A snow hill and a packed run west of the gate (`scripts/sled_run.gd`, under the Inn, `sled_run` group). `PTS` is its line, `TOP` its height, `ROLLS` its rollers. The hill is built at load over the ground as it lies and joins SnowTrails' ground map; it is not deep snow, so you can walk back up.
 - `Forest`, `SnowDress` and `RoadScatter` keep off it with `SledRun.on_run`. Forest drops its trees after all are placed, so every other tree keeps its spot. Move the run and the woods follow.
 - The ride is worked out along the run (`s` metres down it, `x` off its middle), not by physics bodies: leaning, the push outward in bends, the banks. The blue ice within .45 m of the middle is the fast line. `g.sledBest`, `g.sledRuns`, `g.sledSplits` are kept; `PAR` holds the times for two and three stars (a ride with nobody leaning takes about 13 s, a clean one 11.9).
-- Its HUD is `scripts/hud_sled.gd`; the keeper's hides meanwhile (`hud.gd` `sledding`). Art: `board`, `dial_sled`, `star_big`, `map_*` in `tools/bake_ui_art.py`. The map draws the run from `PTS`; its pines are placed by hand (`PINES`).
+- Its HUD is `scripts/hud_sled.gd`; the keeper's hides meanwhile (`hud.gd` `sledding`). Art: `board`, `star_big`, `map_*` in `tools/bake_ui_art.py`. The map draws the run from `PTS`; its pines are placed by hand (`PINES`).
 - Models: `sledrun.glb` (`cabin-keeper/blender/build_sledrun.py`). Pictures: `-- --inn --sled-shots <dir>`. Check: `SledRun.check`, in `--inn --check` (`--only inn`).
 
 ## Wardrobe (2.0)
