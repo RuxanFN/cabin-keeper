@@ -18,6 +18,9 @@ var shots: Array = SHOTS   ## the road scene brings its own list; a null camera 
 
 
 func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--event" in args:   # tonight's weather, e.g. `--event fog`
+		GameState.n["event"] = args[args.find("--event") + 1]
 	var cam := Camera3D.new()
 	cam.fov = 70
 	get_parent().add_child.call_deferred(cam)

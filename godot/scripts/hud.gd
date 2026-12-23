@@ -195,7 +195,7 @@ func _build_shop(title: String, note: String) -> void:
 		var b := MenuBtn.quiet("", 15)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var tix: bool = it.has("tickets")   # the arcade's prizes: paid in tickets, kept in g.prizes
-		var owned := int((GameState.g.get("prizes", {}) as Dictionary).get(it.id, 0) if tix else GameState.g.up.get(it.id, 0))
+		var owned := int((GameState.g.get("prizes" if tix else "bait", {}) as Dictionary).get(it.id, 0) if tix or it.has("bait") else GameState.g.up.get(it.id, 0))
 		b.text = "%s   %d %s%s" % [it.name, it.tickets if tix else it.price, "tickets" if tix else "coins", ("   (have %d)" % owned) if owned else ""]
 		if not tix and it.price == 0 and it.has("does"):   # a door to another panel, not a sale
 			b.text = it.name
@@ -251,7 +251,9 @@ func _buy(title: String, it: Dictionary) -> void:
 			if mgr:
 				mgr.toast(line)
 		return
-	if it.has("stock"):   # the grocery: pantry baskets
+	if it.has("bait"):   # the fishing village's bait shop (fishing_village.gd)
+		FishData.add_bait(g, it.bait)
+	elif it.has("stock"):   # the grocery: pantry baskets
 		g.stock = int(g.get("stock", 0)) + int(it.stock)
 	elif it.has("gift"):   # the record shop: records for Teodor's player (InnUse.has_record)
 		g.gifts[it.gift] = true
