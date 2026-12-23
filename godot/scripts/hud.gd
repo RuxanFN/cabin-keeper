@@ -241,7 +241,7 @@ func _build_shop(_title: String, note: String) -> void:
 	var rows: Array[BuyBtn] = []
 	for it in _items:
 		var tix: bool = it.has("tickets")   # the arcade's prizes: paid in tickets, kept in g.prizes
-		var owned := int((GameState.g.get("prizes", {}) as Dictionary).get(it.id, 0) if tix else GameState.g.up.get(it.id, 0))
+		var owned := int((GameState.g.get("prizes" if tix else "bait", {}) as Dictionary).get(it.id, 0) if tix or it.has("bait") else GameState.g.up.get(it.id, 0))
 		var kept: bool = it.has("gift") and GameState.g.gifts.get(it.gift, false)
 		var cost := int(it.tickets if tix else it.price)
 		var b := BuyBtn.new("Owned" if kept else ("Choose" if cost == 0 else (("%d tickets" if tix else "%d") % cost)))
@@ -301,7 +301,9 @@ func _buy(title: String, it: Dictionary) -> void:
 			if mgr:
 				mgr.toast(line)
 		return
-	if it.has("stock"):   # the grocery: pantry baskets
+	if it.has("bait"):   # the fishing village's bait shop (fishing_village.gd)
+		FishData.add_bait(g, it.bait)
+	elif it.has("stock"):   # the grocery: pantry baskets
 		g.stock = int(g.get("stock", 0)) + int(it.stock)
 	elif it.has("gift"):   # the record shop: records for Teodor's player (InnUse.has_record)
 		g.gifts[it.gift] = true
