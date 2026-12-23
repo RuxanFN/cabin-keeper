@@ -671,7 +671,8 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - No survival warning icons under the coins (Kevin, 2026-12-21: removed, with `chore_icons.gd`).
 - `-- --check` runs `check_notebook.gd`: open, every tab draws, a page turns, a toast lands in Notes, a job ticks, a ray finds each tab, selling takes two clicks, Esc closes.
 - `-- --inn --nb-shots <dir>` saves a screenshot of every tab and the page turn (`screenshots/notebook/`).
-- The model has six tabs, all along the right-hand block; the seventh on (Album) are the same card put on the left half by `_left_tab`.
+- The model has six tabs, all along the right-hand block; the seventh on (Album, Collection) are the same card put on the left half by `_left_tab`.
+- Collection (2.0, `scripts/nb_collection.gd`): counts of everything the save tracks (`rows()`), the keeper's numbers, a star map per constellation (`Scope.CONSTS`), the gifts and keepsakes. It only reads `g`.
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
 ## Photo mode and the Album (2.0)
