@@ -9,7 +9,7 @@ const LOG_PER_PAGE := 3
 const QUEST_PER_PAGE := 2
 const FISH_PER_PAGE := 2
 const PHOTOS_PER_PAGE := 2
-const TABS := ["Jobs", "Recipes", "Notes", "Logbook", "Quests", "Fish", "Album"]   ## NB_TABS; past the sixth, 2.0's own, on the left half (Notebook._left_tab)
+const TABS := ["Jobs", "Recipes", "Notes", "Logbook", "Quests", "Fish", "Album", "Collection"]   ## NB_TABS; past the sixth, 2.0's own, on the left half (Notebook._left_tab)
 
 static var guests: Guests            ## set by Notebook
 static var _roster := []
@@ -71,6 +71,7 @@ static func book_pages() -> Array:
 	P.append_array(quest_pages())
 	P.append_array(fish_pages())
 	P.append_array(album_pages())
+	P.append_array(NbCollection.pages())
 	for i in P.size():
 		P[i]["n"] = i + 1
 	return P

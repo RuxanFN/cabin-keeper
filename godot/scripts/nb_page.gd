@@ -64,6 +64,8 @@ func _draw() -> void:
 			_fish(x)
 		"album":
 			_album(x)
+		"coll", "numbers", "stars", "gifts", "shelf", "keeps":
+			NbCollection.draw(self, x)
 	# the page number, at the outer bottom corner
 	var m := NbInk.margins(side)
 	x.text(str(page.get("n", "")), m.y if side == 1 else m.x, NbInk.H - 36, 24, Color(74 / 255.0, 66 / 255.0, 60 / 255.0, 0.75), false, 2 if side == 1 else 0)
@@ -349,7 +351,7 @@ func _controls(x: NbInk) -> void:
 	var right := m.y
 	x.title("Controls", side)
 	var rows := [["E / click", "use things"], ["F", "eat or drink"], ["Q / scroll", "switch what you hold"], ["X", "empty your hands"], ["G", "put down what you carry"],
-		["C", "crouch"], ["B", "the general store"], ["P", "take a photo"], ["H", "hide the screen bits"], ["J", "this notebook"], ["A / D", "turn its pages"], ["1 to 7", "jump to a tab"]]
+		["C", "crouch"], ["B", "the general store"], ["P", "take a photo"], ["H", "hide the screen bits"], ["J", "this notebook"], ["A / D", "turn its pages"], ["1 to 8", "jump to a tab"]]
 	var row := 0
 	var fs: float = NbInk.FS.body * 0.86
 	for r in rows:

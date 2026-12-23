@@ -2,7 +2,7 @@ class_name Notebook
 extends Node
 ## The keeper's notebook (1.0 "The keeper's notebook (J)"; port PR 18). A little leather journal raised in both mittens
 ## (`notebook.gltf` from build_notebook.py, the mitten pose `Item_arm_*_book`); J or Esc lowers it. Paper tabs along the top
-## split it into Jobs, Recipes, Notes, the Logbook, Quests, Fish and the Album. A / D, the wheel, E, or dragging the page sideways turn
+## split it into Jobs, Recipes, Notes, the Logbook, Quests, Fish, the Album and the Collection. A / D, the wheel, E, or dragging the page sideways turn
 ## it, a real sheet curling over the gutter (`shaders/nb_sheet.gdshader`). Tonight's jobs live here instead of on the
 ## screen, and every short message the game used to pop up at the top (`hud.note`) is written into the Notes pages.
 ## Nothing here decides a job is done: jobs the game has marked done tick themselves off while the book is in view.
@@ -237,7 +237,7 @@ func _build() -> void:
 	_build_arms()
 
 
-const LEFT_TABS := [Color("B7C08A")]   ## the paper of the seventh tab on
+const LEFT_TABS := [Color("B7C08A"), Color("D9C27A")]   ## the paper of the seventh tab on
 
 
 ## The model has six tabs, all along the right-hand block. The others are the same card on the left half, from the spine out.
@@ -672,7 +672,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				go(spread + 1)
 			KEY_TAB:
 				go_tab((NbContent.tab_of_spread(spread) + 1) % NbContent.TABS.size())
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 				var i: int = e.physical_keycode - KEY_1
 				if NbContent.has_tab(i):
 					go_tab(i)
