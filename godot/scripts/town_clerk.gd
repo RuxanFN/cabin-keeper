@@ -131,7 +131,14 @@ func _seen() -> bool:
 	return cam != null and cam.is_position_in_frustum(body.global_position + Vector3(0, 1.0, 0))
 
 
-func _idle(dt: float, keeper: Node3D) -> void:
+var _since := randf() * 0.05   ## s since they last moved: less often out of view (TripoSkin.rest)
+
+func _idle(tick: float, keeper: Node3D) -> void:
+	_since += tick
+	if _since < TripoSkin.rest(body):
+		return
+	var dt := _since
+	_since = 0.0
 	_t += dt
 	body.torso.rotation.z = sin(_t * 0.9) * 0.025   # a slow sway from foot to foot
 	body.torso.rotation.x = sin(_t * 0.45) * 0.015

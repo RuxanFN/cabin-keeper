@@ -625,6 +625,8 @@ var _open := 0.0
 func _open_mouth(dt: float) -> void:
 	var m: MeshInstance3D = guest.mouth
 	var want := clampf((m.scale.y - 0.2) / 1.3, 0.0, 1.0) if m != null and m.visible else 0.0
+	if _open == want:
+		return
 	_open = move_toward(_open, want, dt * 12.0)
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin and mi.get_blend_shape_count() > 0:
@@ -1514,7 +1516,34 @@ var _blink_t := 1.0 + randf() * 3.0
 var _blink := 0.0
 
 
-func _process(_dt: float) -> void:
+const FULL := 8.0        ## m: always posed every frame
+const FAR := 20.0        ## m: posed 60 times a second at most
+const MARGIN := 4.0      ## m outside the view that still counts as in it: a shadow or a dog's lead reaches in
+
+## Seconds someone at `n` can go between poses: 0 (every frame) near by, 1/60 far off, 1/20 out of view.
+static func rest(n: Node3D) -> float:
+	var cam := n.get_viewport().get_camera_3d() if n.is_inside_tree() else null
+	if cam == null:
+		return 0.0
+	var p := n.global_position + Vector3.UP
+	var d := cam.global_position.distance_to(p)
+	if d < FULL:
+		return 0.0
+	var ahead := cam.global_position - cam.global_basis.z.normalized() * (p - cam.global_position).dot(-cam.global_basis.z.normalized())
+	if not cam.is_position_in_frustum(p.move_toward(ahead, MARGIN)):
+		return 0.05
+	return 1.0 / 60.0 if d * cam.fov > FAR * 75.0 else 0.0   # through the telescope far is near
+
+
+var _since := randf() * 0.05   ## s since the last pose, so a crowd doesn't all take the same frame
+
+
+func _process(dt: float) -> void:
+	_since += dt
+	if guest and _since < rest(person):
+		return
+	var _dt := _since
+	_since = 0.0
 	if guest:
 		if guest.eat == null:   # eating clears its own hands before it puts the bowl and spoon in them
 			guest.clear_hands()

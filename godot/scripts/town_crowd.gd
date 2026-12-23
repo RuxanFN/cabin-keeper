@@ -344,13 +344,18 @@ func greet(w: Guest) -> void:
 	TownIdle.say(w, _st[w].idle, HELLOS.pick_random(), WAVE)
 
 
-func _physics_process(dt: float) -> void:
+func _physics_process(tick: float) -> void:
 	var life := _life()
 	var keeper := life._keeper()
 	for w in live.duplicate():
 		if not _st.has(w):
 			continue   # freed with the one they came out with
 		var st: Dictionary = _st[w]
+		var dt: float = st.get("since", randf() * 0.05) + tick   # out of view they move a few ticks at a time (TripoSkin.rest)
+		st.since = dt
+		if dt < TripoSkin.rest(w):
+			continue
+		st.since = 0.0
 		var dodge := life.react.dodge(w, st, dt) if st.sit_k < 0.0 and not w.rise else 0
 		if dodge == 2 and st.phase in ["walk", "home", "chat_go"] and not w.path.is_empty():
 			_walk(w, w.path[-1])
