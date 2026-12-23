@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2tvhr8gkbtoc"
-path="res://.godot/imported/village_sauna_VSaunaClay.webp-3399ca51a835aea8a8aa70ec8c8704bf.ctex"
+path.bptc="res://.godot/imported/village_sauna_VSaunaClay.webp-3399ca51a835aea8a8aa70ec8c8704bf.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fa73c5fe3bfe32d5ad714649c286f78c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_sauna_VSaunaClay.webp"
-dest_files=["res://.godot/imported/village_sauna_VSaunaClay.webp-3399ca51a835aea8a8aa70ec8c8704bf.ctex"]
+dest_files=["res://.godot/imported/village_sauna_VSaunaClay.webp-3399ca51a835aea8a8aa70ec8c8704bf.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

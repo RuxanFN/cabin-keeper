@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7mb31oi0xvlp"
-path="res://.godot/imported/village_smoke_VSmokeClayNormal.webp-dbb239a6fe9da2a06a39760f600c0f13.ctex"
+path.s3tc="res://.godot/imported/village_smoke_VSmokeClayNormal.webp-dbb239a6fe9da2a06a39760f600c0f13.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6a077db459316293a760620b52035857"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_smoke_VSmokeClayNormal.webp"
-dest_files=["res://.godot/imported/village_smoke_VSmokeClayNormal.webp-dbb239a6fe9da2a06a39760f600c0f13.ctex"]
+dest_files=["res://.godot/imported/village_smoke_VSmokeClayNormal.webp-dbb239a6fe9da2a06a39760f600c0f13.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfxui0dppmjyf"
-path="res://.godot/imported/village_netloft_VNetloftClay.webp-a3abdfc14df1ca2f073163cf8c3f5502.ctex"
+path.bptc="res://.godot/imported/village_netloft_VNetloftClay.webp-a3abdfc14df1ca2f073163cf8c3f5502.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "373b57cbd1bef59951930fd1f015d09f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_netloft_VNetloftClay.webp"
-dest_files=["res://.godot/imported/village_netloft_VNetloftClay.webp-a3abdfc14df1ca2f073163cf8c3f5502.ctex"]
+dest_files=["res://.godot/imported/village_netloft_VNetloftClay.webp-a3abdfc14df1ca2f073163cf8c3f5502.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmqvgvvlf5wvy"
-path="res://.godot/imported/village_trawler_VTrawlerClay.webp-0fcd0afd8b35d181734df867e0ead672.ctex"
+path.bptc="res://.godot/imported/village_trawler_VTrawlerClay.webp-0fcd0afd8b35d181734df867e0ead672.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "68b319268df9c21463d62ddc6e21c733"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_trawler_VTrawlerClay.webp"
-dest_files=["res://.godot/imported/village_trawler_VTrawlerClay.webp-0fcd0afd8b35d181734df867e0ead672.ctex"]
+dest_files=["res://.godot/imported/village_trawler_VTrawlerClay.webp-0fcd0afd8b35d181734df867e0ead672.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

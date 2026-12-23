@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm1f6xwymxahs"
-path="res://.godot/imported/village_bait_VBaitClay.webp-f1b58d8345c5c2aacc2b4a5e621cc9f0.ctex"
+path.bptc="res://.godot/imported/village_bait_VBaitClay.webp-f1b58d8345c5c2aacc2b4a5e621cc9f0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ba1226fe849d03281039b4c9fc415bd7"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_bait_VBaitClay.webp"
-dest_files=["res://.godot/imported/village_bait_VBaitClay.webp-f1b58d8345c5c2aacc2b4a5e621cc9f0.ctex"]
+dest_files=["res://.godot/imported/village_bait_VBaitClay.webp-f1b58d8345c5c2aacc2b4a5e621cc9f0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
