@@ -109,6 +109,9 @@ func _run(gs: Guests) -> String:
 	sau.use()
 	if not n.get("sauna", false) or n.wood != 1:
 		return "the stove did not take a log (wood %s)" % n.wood
+	sau._process(0.1)
+	if sau._smoke == null or not sau._smoke.emitting or sau._steam == null or sau._lamp == null or sau.booth.door == null:
+		return "the lit sauna is missing its smoke, steam, lantern or swinging door"
 	var g2 := _sit(gs, 2)
 	g2.sauna_want = 1
 	if not sau.wants(g2):

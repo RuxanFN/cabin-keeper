@@ -52,7 +52,7 @@ var _catch: Node3D
 var _catch_t := 0.0
 var _pad: FishPad
 var _tail_pose := Vector3.ZERO
-var _splash: CPUParticles3D
+var _splash: GPUParticles3D
 const NAME_AFTER := 0.75   ## the catch leaps out of the water first; its name comes this many seconds later
 var _t := 0.0
 
@@ -467,35 +467,15 @@ func _announce(text: String) -> void:
 		_note(text))
 
 
-func _make_splash() -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.emitting = false
-	p.one_shot = true
-	p.explosiveness = 0.92
-	p.amount = 46
-	p.lifetime = 0.95
-	p.direction = Vector3.UP
-	p.spread = 32.0
-	p.initial_velocity_min = 1.4
-	p.initial_velocity_max = 3.6
-	p.gravity = Vector3(0, -8.5, 0)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.1
-	p.scale_amount_min = 0.4
-	p.scale_amount_max = 1.3
-	var drop := SphereMesh.new()
-	drop.radius = 0.014
-	drop.height = 0.036
-	drop.radial_segments = 6
-	drop.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.78, 0.9, 0.95)
-	mat.roughness = 0.1
-	mat.emission_enabled = true   # catches the dock lantern even at night
-	mat.emission = Color(0.35, 0.45, 0.5)
-	mat.emission_energy_multiplier = 0.35
-	drop.material = mat
-	p.mesh = drop
+func _make_splash() -> GPUParticles3D:
+	var p := Fx.crumbs(60, 0.95, 0.014, Fx.water_drop(), 2.2)
+	var pm := p.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.1
+	pm.spread = 32.0
+	pm.initial_velocity_min = 1.4
+	pm.initial_velocity_max = 3.6
+	pm.gravity = Vector3(0, -8.5, 0)
 	return p
 
 

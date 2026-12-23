@@ -40,7 +40,7 @@ func _ready() -> void:
 	booth = {"i": -1, "sauna": true, "open": 0.0, "want": 0.0, "who": null, "swing": 1.5, "flies": [], "door": null,
 		"A": {"front": world(0.0, 2.0), "inside": world(0.0, 0.2), "via": [Vector3(-6.6, 0, 2.2), Vector3(-6.6, 0, -4.2), Vector3(-4.9, 0, -4.3)]}}
 	if node:
-		booth.door = node.find_child("SaunaDoor", true, false)
+		booth.door = node.find_child("SaunaDoor*", true, false)   # the *: Blender numbers the barrel's markers .001, the old hut in the same file has the plain names
 		_dress()
 	var u := Usable.new()
 	u.position = booth.A.front
@@ -79,7 +79,7 @@ func _dress() -> void:
 				w.emission_energy_multiplier = 0.0
 				mi.set_surface_override_material(i, w)
 				_glass.append(w)
-	var hook := node.find_child("SaunaLamp", true, false)
+	var hook := node.find_child("SaunaLamp*", true, false)
 	if hook:
 		_lamp = Hands.clone_item("Item_lantern")
 		if _lamp:
@@ -94,12 +94,18 @@ func _dress() -> void:
 		_light.position.y = -0.2
 		Hands.lamp_light(_light)
 		hook.add_child(_light)
-	var sm := node.find_child("SaunaSmoke", true, false) as Node3D
+	var sm := node.find_child("SaunaSmoke*", true, false) as Node3D
 	if sm:
-		_smoke = Puffs.make(sm, Color("D8D4D0"), 0.55, 0.5, 3.4, 14)
-	var st := node.find_child("SaunaSteam", true, false) as Node3D
+		_smoke = ChimneySmoke.make_puffs(5.0, 5.0, 0.6, 0.5, 0.55)
+		(_smoke as ChimneySmoke).windy = true
+		_smoke.emitting = false
+		sm.add_child(_smoke)
+	var st := node.find_child("SaunaSteam*", true, false) as Node3D
 	if st:
-		_steam = Puffs.make(st, Color("F4F1EC"), 0.3, 0.3, 1.6, 24, 40.0)
+		_steam = Fx.steam(26, 2.0, 0.4, 0.35, 0.4)
+		(_steam.process_material as ParticleProcessMaterial).spread = 40.0
+		_steam.emitting = false
+		st.add_child(_steam)
 
 
 func lit() -> bool:

@@ -107,7 +107,8 @@ func _process(dt: float) -> void:
 		_lights(c, ds, dark, dt)
 		if c.has("beacon"):   # the plow's amber beacon, turning
 			(c.beacon as OmniLight3D).light_energy = 3.0 * maxf(0.0, sin(Time.get_ticks_msec() / 1000.0 * 8.0))
-			(c.spray as CPUParticles3D).emitting = c.v > 2.0
+			(c.spray as GPUParticles3D).emitting = c.v > 2.0
+			(c.plume as GPUParticles3D).emitting = c.v > 2.0
 
 
 ## Speed and lane: slow for bends, pull to the edge as the keeper nears, stop for anything left in its way.
@@ -251,29 +252,22 @@ func _fit_plow(n: Node3D, c: Dictionary) -> void:
 	l.omni_range = 9.0
 	l.position = bar.position + Vector3(0, 0.25, 0)
 	n.add_child(l)
-	var p := CPUParticles3D.new()
-	p.amount = 40
-	p.lifetime = 1.1
-	p.local_coords = false
-	p.direction = Vector3(-1, 0.8, 0.2)
-	p.spread = 25.0
-	p.initial_velocity_min = 2.5
-	p.initial_velocity_max = 4.5
-	p.gravity = Vector3(0, -6.0, 0)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.4
-	var m := SphereMesh.new()
-	m.radius = 0.09
-	m.height = 0.16
-	m.radial_segments = 6
-	m.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("EEF2F8")
-	mat.roughness = 0.9
-	m.material = mat
-	p.mesh = m
-	p.position = Vector3(-PLOW_HALF, box.position.y + 0.4, box.position.z - 0.1)
-	n.add_child(p)
+	var p := Fx.crumbs(60, 1.1, 0.05, Fx.snow_crumb())
+	var pw := Fx.powder(40, 1.8, 0.8, 0.5)   # the plume the clods fly in
+	for e: GPUParticles3D in [p, pw]:
+		var pm := e.process_material as ParticleProcessMaterial
+		pm.direction = Vector3(-1, 0.8, 0.2)
+		pm.spread = 25.0
+		pm.initial_velocity_min = 2.5
+		pm.initial_velocity_max = 4.5
+		pm.gravity = Vector3(0, -6.0 if e == p else -1.2, 0)
+		e.one_shot = false
+		e.explosiveness = 0.0
+		e.position = Vector3(-PLOW_HALF, box.position.y + 0.4, box.position.z - 0.1)
+		n.add_child(e)
+	(pw.process_material as ParticleProcessMaterial).damping_min = 0.8
+	(pw.process_material as ParticleProcessMaterial).damping_max = 1.6
+	c["plume"] = pw
 	c["beacon"] = l
 	c["spray"] = p
 	c["half"] = PLOW_HALF

@@ -84,6 +84,10 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
+	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
+		var fxs: Node = load("res://tools/fx_shots.gd").new()
+		fxs.dir = args[args.find("--fx-shots") + 1]
+		add_child(fxs)
 	var own_checks := "--check" in args and "--title" not in args   # `--title --check` checks the way in (title_check.gd), not the inn
 	if own_checks:
 		_check_trails.call_deferred(trails)
