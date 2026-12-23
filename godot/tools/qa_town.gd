@@ -1066,7 +1066,7 @@ func _perf_town(w: World) -> void:
 					w.town.get_node(s + "/Props").visible = step == "props on"
 		await get_tree().create_timer(2.0).timeout
 		var bodies := get_tree().get_nodes_in_group("townfolk").size()
-		var ms: float = await _frames(240)
+		var ms: String = await _frames(600)
 		var vp := get_viewport().get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(vp, true)
 		var cg := Vector4.ZERO   # render CPU, GPU, physics ticks and scripts, ms
@@ -1076,7 +1076,7 @@ func _perf_town(w: World) -> void:
 				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0) / 120.0
 		print("PERF town      render cpu %.2f gpu %.2f, worst physics tick %.2f, worst process %.2f, primitives %d, objects %d" % [cg.x, cg.y, cg.z, cg.w,
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
-		print("PERF town %-10s %6.2f ms  draw calls %5d  townfolk %d  nodes %d" % [step, ms,
+		print("PERF town %-10s %s  draw calls %5d  townfolk %d  nodes %d" % [step, ms,
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), bodies, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 
 
@@ -1160,12 +1160,12 @@ func _draws() -> int:
 	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 
 
-func _frames(n: int) -> float:
-	var sum := 0.0
+func _frames(n: int) -> String:
+	var ts := []
 	var last := Time.get_ticks_usec()
 	for i in n:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
-		sum += (now - last) / 1000.0
+		ts.append((now - last) / 1000.0)
 		last = now
-	return sum / n
+	return load("res://tools/perf_walk.gd").spread(ts)

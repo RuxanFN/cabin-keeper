@@ -54,12 +54,8 @@ func _spots() -> void:
 			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
-		ts.sort()
-		var sum := 0.0
-		for t in ts:
-			sum += t
-		print("PERF spot %-24s mean %.2f ms p95 %.2f worst %.2f | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms | render cpu %.2f gpu %.2f" % [
-			sp[0], sum / ts.size(), ts[int(ts.size() * 0.95)], ts[-1], calls / ts.size(),
+		print("PERF spot %-24s %s | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms | render cpu %.2f gpu %.2f" % [
+			sp[0], spread(ts), calls / ts.size(),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
@@ -67,6 +63,14 @@ func _spots() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
 	get_tree().quit(0)
+
+
+## How steady a run of frame times (ms) was. 120 fps is 8.3 ms.
+static func spread(ts: Array) -> String:
+	var s := ts.duplicate()
+	s.sort()
+	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
+		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size()]
 
 
 ## Engine features switched off and on by turns: the median GPU and frame ms with and without each (QA_PERF_ONLY=a,b: just those). `--perf-ablate` at the inn's
