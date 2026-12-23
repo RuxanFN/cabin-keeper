@@ -118,5 +118,5 @@ if __name__ == '__main__':
     for nm, s, l in (('VCliff', Sc, low), ('VRiver', Sb, bl), ('VLake', 40, ll)): o = los[nm]; o.data = o.data.copy(); o.data.transform(T @ Matrix.Translation((0, 0, l)) @ Matrix.Scale(s, 4)); o.location = (0, 0, 0); o.name = o.data.name = nm; res.append(o)
     cut(fo, 1500); fo.data.transform(T @ Matrix.Translation((0, 0, fl)) @ Matrix.Scale(10, 4)); fo.data.color_attributes.remove(fo.data.color_attributes['Col']); looks(fo, 'Foam', 0xF4F8FC); fo.name = fo.data.name = 'VFoam'
     for o in wat: o.data.transform(T); looks(o, 'FallsWater', 0x9FC8DA)
-    col = res[0].copy(); col.data = res[0].data.copy(); bpy.context.collection.objects.link(col); cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VCliffCol'
+    crumbs(res[0]); col = res[0].copy(); col.data = res[0].data.copy(); bpy.context.collection.objects.link(col); cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VCliffCol'
     only(*res, fo, col, *wat); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'village_cliffs.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP'); print('CLIFFS_OK %.0fs' % (time.time() - t0))

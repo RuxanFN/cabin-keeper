@@ -74,3 +74,15 @@ def disc(name, c, r, n=40):   # still water: no flow in it (UV 0)
 def looks(o, name, h): o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get(name) or principled(name, h, .2)[0]); return o
 def cut(o, tris):   # thin a dense mesh to about this many triangles
     only(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / 2 / len(o.data.polygons)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); return o
+def crumbs(o, least=40, above=1e9):   # drop the chips the carving leaves in the air: pieces under `least` triangles, and any small one wholly over height `above`
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data); seen, bad = set(), []
+    for f in bm.faces:
+        if f in seen: continue
+        seen.add(f); piece = [f]
+        for q in piece:
+            for v in q.verts:
+                for g in v.link_faces:
+                    if g not in seen: seen.add(g); piece.append(g)
+        if len(piece) < 1000 and (len(piece) < least or min(v.co.z for q in piece for v in q.verts) > above): bad += piece
+    bmesh.ops.delete(bm, geom=bad, context='FACES'); bm.to_mesh(o.data); bm.free(); print('crumbs', o.name, len(bad)); return o

@@ -56,7 +56,7 @@ if __name__ == '__main__':
         hi.scale = (S,) * 3; hi.location.z = low; fo.scale = (20,) * 3; fo.location.z = fl
         for o in rivers: bpy.data.objects.remove(o)
         preview([hi, fo, *wat], [], prev, {'town': ((-40, -330, 12), (0, 0, 110)), 'near': ((26, -190, 38), (0, -40, 85)), 'side': ((230, -260, 90), (0, 0, 90)), 'top': ((0, -140, 260), (0, -30, 60))}); sys.exit()
-    lo = bake([hi], [60000], 4096, 'FallsMount')['FallsMount']; lo.data = lo.data.copy(); lo.data.transform(W @ Matrix.Translation((0, 0, low)) @ Matrix.Scale(S, 4)); lo.location = (0, 0, 0); lo.name = lo.data.name = 'FallsMount'
+    lo = bake([hi], [60000], 4096, 'FallsMount')['FallsMount']; lo.data = lo.data.copy(); lo.data.transform(W @ Matrix.Translation((0, 0, low)) @ Matrix.Scale(S, 4)); lo.location = (0, 0, 0); lo.name = lo.data.name = 'FallsMount'; crumbs(lo, above=40)
     cut(fo, 5000); fo.data.transform(W @ Matrix.Translation((0, 0, fl)) @ Matrix.Scale(20, 4)); fo.data.materials.clear(); fo.data.color_attributes.remove(fo.data.color_attributes['Col']); looks(fo, 'Foam', 0xF4F8FC); fo.name = fo.data.name = 'FallsFoam'
     for o in wat: o.data.transform(W); looks(o, 'FallsWater', 0x9FC8DA)
     for o in rivers: looks(o, 'FallsWater', 0x9FC8DA)
