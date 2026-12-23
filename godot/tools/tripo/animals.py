@@ -235,6 +235,34 @@ def bird():   # a round little tit: grey back, black cap, white cheeks, a warm b
     for s, n in ((-1, 'L'), (1, 'R')):
         piece('Wing' + n, (s * .04, .09, 0)); mass([L((s * .0410, .0800, -.0140), (0, -.28, -1), (s, .28, 0), (.0460, .0240, .0080)), L((s * .0400, .0740, -.0360), (0, -.18, -1), (s, .2, 0), (.0340, .0110, .0060))], lambda x, y, z: mix(two(back, cap_, lambda x, y, z: -.034 - z + .3 * (.07 - y), .004)(x, y, z), 0xF4EDE0, 1.0 * (np.abs(z + .012 + .5 * (y - .08)) < .0024)), .006)
 
+@animal('pigeon', .27)
+def pigeon():   # a plump town pigeon: slate head, green and violet neck, two dark bars on a pale wing (Prop_pigeon)
+    grey, pale, slate, dark = shade(0x8D95A3, 0x6E7686), shade(0xB4BAC4, 0x959DAB), shade(0x5F6878, 0x474F5E), shade(0x3A3E48, 0x2A2D36); LEG = 0xC9675C
+    neck = two(shade(0x4E8573, 0x376A66), shade(0x7F5E88, 0x614870), lambda x, y, z: .176 - y + .25 * np.abs(x), .008)
+    piece('Body', (0, 0, 0), None)
+    mass([E((0, .125, -.005), (.066, .060, .100)), E((0, .134, .048), (.060, .062, .058)), E((0, .134, -.085), (.040, .034, .060)), C((0, .168, .066), (0, .212, .084), .041, .029)], two(grey, neck, lambda x, y, z: y - .158 + .30 * (z - .06), .006), .03, .0014)
+    mirror(lambda s: [mass([C((s * .026, .080, .004), (s * .029, .008, .008), .0085, .0060)], LEG, .004), mass([C((s * .029, .0065, .006), (s * .029 + dx, .0060, z), .0058, .0040) for dx, z in ((0, .046), (.018, .038), (-.018, .038), (0, -.020))], LEG, .004)])
+    piece('Head', (0, .212, .084))
+    mass([E((0, .236, .092), (.031, .031, .035)), C((0, .205, .082), (0, .225, .088), .029, .029)], two(slate, neck, lambda x, y, z: .214 - y, .005), .015, .0010)
+    mass([C((0, .232, .121), (0, .2255, .149), .0085, .0032)], 0x4A4246, .003); mass([E((s * .0045, .2395, .1265), (.0055, .0048, .0070)) for s in (1, -1)], 0xEFE8DC, .003); eyes(.0225, .2430, .1080, .0072, look=1.1)
+    piece('Tail', (0, .132, -.110)); mass([L((x, .1280, -.1700), (x * 3.5, -.06, -1), (0, 1, .06), (.0700, .0200, .0060)) for x in (0, .0150, -.0150)], two(grey, dark, lambda x, y, z: -.198 - z, .005), .006)
+    for s, n in ((-1, 'L'), (1, 'R')):
+        piece('Wing' + n, (s * .060, .155, .030)); bars = lambda x, y, z: np.minimum(np.abs(z + .052 + .35 * (y - .13)), np.abs(z + .086 + .35 * (y - .13))) - .0068
+        mass([L((s * .0600, .1360, -.0300), (s * -.16, -.10, -1), (s, .30, 0), (.0950, .0450, .0140)), L((s * .0440, .1330, -.1050), (s * -.16, -.02, -1), (s, .30, 0), (.0850, .0190, .0100))], two(two(pale, dark, lambda x, y, z, b=bars: -b(x, y, z), .003), dark, lambda x, y, z: -.122 - z, .006), .012)
+
+@animal('crow', .36)
+def crow():   # a sleek crow, blue in the sheen of its back, with a stout bill (Prop_crow)
+    black, sheen = shade(0x2B2B33, 0x1D1D24), shade(0x3C4256, 0x2A2D3C); LEG = 0x26242A; coat = two(black, sheen, lambda x, y, z: y - .200, .02)
+    piece('Body', (0, 0, 0), None)
+    mass([E((0, .176, -.010), (.072, .066, .125)), E((0, .192, .060), (.062, .064, .066)), E((0, .178, -.115), (.042, .036, .070)), C((0, .225, .084), (0, .268, .108), .046, .037)], coat, .035, .0022)
+    mirror(lambda s: [mass([C((s * .032, .130, .000), (s * .034, .060, -.006), .0200, .0095), C((s * .034, .062, -.006), (s * .036, .008, .006), .0080, .0065)], LEG, .010), mass([C((s * .036, .0070, .004), (s * .036 + dx, .0065, z), .0065, .0042) for dx, z in ((0, .054), (.022, .044), (-.022, .044), (0, -.030))], LEG, .004)])
+    piece('Head', (0, .268, .108))
+    mass([E((0, .294, .120), (.039, .038, .046)), C((0, .258, .104), (0, .280, .112), .037, .037), E((0, .288, .152), (.022, .022, .026))], coat, .018, .0014)
+    mass([C((0, .2895, .160), (0, .2850, .205), .0165, .0110), C((0, .2850, .205), (0, .2740, .232), .0110, .0035)], 0x1E1C20, .008); eyes(.0290, .3020, .1400, .0085, look=1.0)
+    piece('Tail', (0, .184, -.150)); mass([L((x, .1760, -.2300), (x * 3, -.08, -1), (0, 1, .08), (.0950, .0230, .0070)) for x in (0, .0190, -.0190)], coat, .007)
+    for s, n in ((-1, 'L'), (1, 'R')):
+        piece('Wing' + n, (s * .066, .212, .040)); mass([L((s * .0650, .1900, -.0400), (s * -.16, -.12, -1), (s, .30, 0), (.1200, .0520, .0150)), L((s * .0460, .1820, -.1450), (s * -.14, -.05, -1), (s, .30, 0), (.1150, .0230, .0110))], two(sheen, black, lambda x, y, z: -.070 - z, .015), .014)
+
 # ---------------------------------------------------------------- meshed piece by piece, baked onto one map, set on the joints
 def export():
     global S
@@ -243,7 +271,7 @@ def export():
         ps = PARTS[a_:b_]; lo = np.min([[p[2][0], p[2][2], p[2][4]] for p in ps], 0) - .02; hi = np.max([[p[2][1], p[2][3], p[2][5]] for p in ps], 0) + .02
         clay.LO = lo; clay.N = np.ceil((hi - lo) / vox / clay.B).astype(int) * clay.B; mesh(n, ps); his[n] = bpy.data.objects[n]
     if HI: bpy.ops.object.select_all(action='SELECT'); [setattr(o, 'scale', (S,) * 3) for o in his.values()]; bpy.ops.wm.save_as_mainfile(filepath=OUTGLB); return
-    total = sum(len(o.data.polygons) for o in his.values()); TRIS, RES = 16000 if KIND in ('hare', 'bird', 'bullfinch') else 30000, 512 if KIND in ('bird', 'bullfinch') else 1024
+    total = sum(len(o.data.polygons) for o in his.values()); TRIS, RES = 8000 if KIND in ('pigeon', 'crow') else 16000 if KIND in ('hare', 'bird', 'bullfinch') else 30000, 512 if KIND in ('bird', 'bullfinch', 'pigeon', 'crow') else 1024
     img = {k: bpy.data.images.new(k, RES, RES) for k in ('Tex', 'Nrm')}; img['Nrm'].colorspace_settings.name = 'Non-Color'
     mat = bpy.data.materials.new('Fur'); mat.use_nodes = True; nt = mat.node_tree; bs = nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = .85; tx = {}
     for k in img: tx[k] = nt.nodes.new('ShaderNodeTexImage'); tx[k].image = img[k]
@@ -266,7 +294,7 @@ def export():
         for k, kind in (('Tex', 'EMIT'), ('Nrm', 'NORMAL')): nt.nodes.active = tx[k]; bpy.ops.object.bake(type=kind)
     for h in his.values(): bpy.data.objects.remove(h)
     for i in img.values(): i.file_format = 'PNG'; i.pack()
-    root = bpy.data.objects.new(('Prop_' if KIND in ('hare', 'bird', 'bullfinch') else 'Animal_') + KIND, None); bpy.context.collection.objects.link(root); wp = {n: Vector((p[1][0], -p[1][2], p[1][1])) for n, p in PIECES.items()}
+    root = bpy.data.objects.new(('Prop_' if KIND in ('hare', 'bird', 'bullfinch', 'pigeon', 'crow') else 'Animal_') + KIND, None); bpy.context.collection.objects.link(root); wp = {n: Vector((p[1][0], -p[1][2], p[1][1])) for n, p in PIECES.items()}
     for n, l in los.items():
         me = l.data; me.transform(__import__('mathutils').Matrix.Scale(S, 4)); me.transform(__import__('mathutils').Matrix.Translation(-wp[n])); me.name = n; par = PIECES[n][0]
         l.parent = los[par] if par else root; l.location = wp[n] - (wp[par] if par else Vector())

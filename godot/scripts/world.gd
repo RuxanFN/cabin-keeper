@@ -620,6 +620,11 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
 	await CheckRun.part("batch", _batch_wrong)
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
+	await CheckRun.part("air", func():   # chimney smoke, pigeons and crows, gusts
+		var bad: String = town.get_node("Smoke").check()
+		if bad == "":
+			bad = town.get_node("Gusts").check(TownBirds.SQUARE)
+		return bad if bad != "" else town.get_node("Birds").check(player))
 	CheckRun.finish(get_tree(), ok)
 
 
