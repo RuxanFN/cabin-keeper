@@ -16,5 +16,6 @@ Shared design notes for **Cabin Keeper 2.0**, the new Godot 4.7.2 game in `godot
 
 ## Index
 - Specs: [[2026-12-22-fishing-village-design]], [[2026-12-21-biscuit-ai-design]], [[2026-12-20-pixel-ui-design]], [[2026-12-19-mechanic-garage-design]], [[2026-12-19-town-homes-design]], [[2026-12-19-town-aware-busy-design]], [[2026-12-19-tree-felling-design]], [[2026-12-19-car-dents-design]], [[2026-12-12-town-life-design]], [[2026-12-12-mountains-design]]
+- Ideas: [[Airstrip idea]] (parked)
 - Open bugs: `godot/BUGS.md`
 - Town-life status: `godot/TOWN_LIFE_STATUS.md`
