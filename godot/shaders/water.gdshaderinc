@@ -5,6 +5,7 @@
 // at a glancing angle, worst on the valley lake, whose world coordinates are large enough for the sin hash to lose precision.
 
 global uniform vec4 ck_wind;   // x, z: the wind now in m/s (zero where nothing sets it)
+global uniform vec2 ck_ripple; // m the wind has carried the ripples so far (snowfall.gd adds it up)
 
 float wq_hash(vec2 p) {   // no sin: stays random far from the origin
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -35,26 +36,21 @@ float wq_wind_k() {
 
 // Wind ripples on the water at world point w (metres) and time t. `scale` is the largest ripple's frequency per metre.
 // x the height (about -0.5..0.5), yz its slope normalised so a typical slope is about 1 whatever the scale: each shader
-// multiplies it by its own strength. Crests lie across the wind and run downwind, faster and stretched as it rises; with
-// no wind they drift slowly and every way. `px` is the metres one pixel covers there (length(fwidth(w))): ripples finer
-// than a pixel or two fade out instead of shimmering into a moire at a glancing angle.
+// multiplies it by its own strength. Crests lie across the wind's usual quarter (+X) and drift as far as it has carried them
+// (ck_ripple); with no wind they wander slowly and every way. Never turn or stretch the pattern by the wind of the moment, or
+// multiply that by the time: the world's origin is a long way off, and every gust swept the whole pattern metres over the water.
+// `px` is the metres one pixel covers there (length(fwidth(w))): ripples finer than a pixel or two fade out instead of
+// shimmering into a moire at a glancing angle.
 vec3 wq_ripples(vec2 w, float t, float scale, float px) {
-	vec2 wv = ck_wind.xz;
-	float ws = length(wv);
-	vec2 dir = ws > 0.05 ? wv / ws : vec2(0.8, 0.6);
-	float k = wq_wind_k();
-	// into the wind's frame (x downwind), squeezed along the wind so the crests run across it
-	mat2 J = mat2(vec2(dir.x, -dir.y), vec2(dir.y, dir.x)) * scale;
-	J = mat2(vec2(1.0 + 0.9 * k, 0.0), vec2(0.0, 1.0)) * J;
+	mat2 J = mat2(vec2(1.45, 0.0), vec2(0.0, 1.0)) * scale;   // squeezed along the wind, so the crests run across it
 	const mat2 TURN = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * 2.03;   // each octave turned and twice as fine: no grid lines
 	vec3 acc = vec3(0.0);
 	float a = 0.5;
 	float f = 1.0;
 	for (int o = 0; o < 5; o++) {
-		float sp = (0.04 + 0.9 * k) * inversesqrt(f);   // m/s downwind: finer ripples travel slower, as on real water
-		vec2 side = vec2(-dir.y, dir.x) * (0.03 * (1.0 - k) * float(o % 2 * 2 - 1));   // calm: octaves wander apart
-		vec3 n = wq_noise(J * (w - (dir * sp + side) * t) + float(o) * 17.3);
-		float fade = 1.0 - smoothstep(0.2, 0.5, px * scale * f * (1.0 + 0.9 * k));
+		vec2 run = ck_ripple * inversesqrt(f) + vec2(0.0, 0.018 * float(o % 2 * 2 - 1)) * t;   // finer ripples travel slower; the octaves wander apart
+		vec3 n = wq_noise(J * (w - run) + float(o) * 17.3);
+		float fade = 1.0 - smoothstep(0.2, 0.5, px * scale * f * 1.45);
 		acc.x += n.x * a * fade;
 		acc.yz += transpose(J) * n.yz * a * fade;
 		J = TURN * J;

@@ -1,7 +1,7 @@
 class_name PeakLife
 extends Node3D
 ## The far peaks come alive on the drive (2.0, mountain_road.gd adds one): lenticular caps sat on a few summits, plumes of
-## spindrift streaming off the crests in the wind, mist pooling in the valley as the night goes on, a fire lookout's lamp, far
+## spindrift streaming off the crests in the wind, a fire lookout's lamp, far
 ## cabin windows and a car's lights crawling up a switchback after dark, and now and then an avalanche on a far face, its rumble
 ## arriving late. Alpenglow on the snow is vista.gdshader (ck_alpen), the northern lights sky.gdshader (both set in sky.gd).
 ## Everything is placed on the range meshes themselves (road_vista.glb Vista_ridge*), so a rebuilt range carries it along.
@@ -17,11 +17,9 @@ const CAR_EVERY := Vector2(50, 110)   ## seconds between the far car's climbs
 const CAR_TAKES := 55.0          ## seconds for one climb
 
 var road: Node3D
-var valley: Vector3                 ## the frozen lake's centre (mountain_road.VALLEY)
 var summits: Array[Vector3] = []    ## the highest points of the near ranges, highest first (road space)
 var caps: Array[Node3D] = []           ## each a bank of puffs
 var plumes: Array[MeshInstance3D] = []
-var mist: Array[MeshInstance3D] = []
 var lamps: Array[MeshInstance3D] = []   ## the lookout's lamp and the far cabins' windows
 var car_path: Array[Vector3] = []       ## the far switchback, foot to top
 var car: MeshInstance3D
@@ -40,9 +38,8 @@ var _mats: Array[ShaderMaterial] = []   ## every cloud material, for the tint
 var _task := -1                         ## the worker scanning the ranges (_ready), until _build has run
 
 
-func _init(road_: Node3D, valley_: Vector3) -> void:
+func _init(road_: Node3D) -> void:
 	road = road_
-	valley = valley_
 	name = "PeakLife"
 
 
@@ -61,14 +58,13 @@ func _ready() -> void:
 		_build.call_deferred())   # deferred calls run even while the tree is paused (the shot runner pauses it)
 
 
-## Once the scan is done: the clouds, the mist and the lights (main thread, cheap).
+## Once the scan is done: the clouds and the lights (main thread, cheap).
 func _build() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	var rng := DriveSeed.rng("peaks")
 	_build_caps(rng)
 	_build_plumes()
-	_build_mist()
 	_build_lights(rng)
 	if "--avalanche" in OS.get_cmdline_user_args():
 		avalanche_at = 1.0
@@ -209,23 +205,6 @@ func _build_plumes() -> void:
 		plumes.append(mi)
 
 
-## Mist over the valley's lake: three thin sheets that thicken from dusk to the small hours, and part round the car down there.
-func _build_mist() -> void:
-	var v := valley
-	for i in 3:
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(150.0 - i * 22.0, 150.0 - i * 22.0)
-		var mi := MeshInstance3D.new()
-		mi.mesh = pm
-		var m := _cloud_mat(3, float(i) * 3.1)
-		m.set_shader_parameter("near_fade", 14.0)
-		mi.material_override = m
-		mi.position = v + Vector3(i * 4.0 - 4.0, 2.5 + i * 3.0, i * 3.0)
-		_quiet(mi)
-		add_child(mi)
-		mist.append(mi)
-
-
 func _light(col: Color, px: float) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	q.size = Vector2(1, 1)
@@ -323,12 +302,6 @@ func _tick(dt: float) -> void:
 		var y := z.cross(x)
 		pl.global_basis = Basis(x * len_, y * (45.0 + ws * 12.0), z)
 		(pl.material_override as ShaderMaterial).set_shader_parameter("amount", p_amt * (1.0 - i * 0.15))
-	# valley mist: a little by day, thicker through the night, more on a foggy night, blown thin in a storm
-	var h := NightClock.sky_hour()
-	var ev: String = GameState.n.get("event", "")
-	var m_amt := (0.2 + 0.55 * smoothstep(19.0, 26.0, h)) * (1.6 if ev == "fog" else 1.0) * (1.0 - Fire.storm() * 0.7)
-	for i in mist.size():
-		(mist[i].material_override as ShaderMaterial).set_shader_parameter("amount", m_amt * (0.55 - i * 0.12))
 	# lights after dark
 	for i in lamps.size():
 		var l := lamps[i]

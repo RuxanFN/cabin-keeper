@@ -461,6 +461,15 @@ func make_fish(kind: String) -> Node3D:
 
 # ---------------------------------------------------------------- the pail (1.0 fishBag, fishTake, sellFish)
 
+## 0..1: how much likelier the rare ones are here (lake_pond.gd: the lake's deep arm).
+func luck() -> float:
+	return 0.0
+
+
+func no_rod() -> String:
+	return "You'll need a rod. Ada's rests on the rack at the head of the dock."
+
+
 static func bag() -> Array:
 	if not GameState.g.has("fishBag"):
 		GameState.g["fishBag"] = []

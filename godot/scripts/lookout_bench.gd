@@ -163,7 +163,7 @@ func _write_note() -> void:
 	var h := NightClock.sky_hour()
 	var line := "Coffee at the lookout. "
 	if h < 19.0:
-		line += "The lake still white in the last of the sun, smoke from every chimney in the village."
+		line += "The lake still bright in the last of the sun, smoke from every chimney in the village."
 	elif h < 21.0:
 		line += "Dusk over the valley, the village lights coming on one by one."
 	elif h < 27.0:
@@ -194,19 +194,24 @@ func _seat_body(xf: Transform3D) -> void:
 	_sitter = KeeperBody.new(_player)
 	add_child(_sitter)
 	_sitter.global_transform = xf * Transform3D(Basis(Vector3.UP, PI), SEAT + Vector3(0, SEAT_TOP - 0.64, 0))   # -Z faces the valley
+	pose_seated(_sitter, SEAT_TOP, -0.3)
+
+
+## Bend a keeper's body to sit: the boots `seat` below the hips and `ahead` in front of them (-Z). lake_boat.gd sits them in the launch.
+static func pose_seated(sitter: KeeperBody, seat: float, ahead: float) -> void:
 	for i in 2:
 		var hip := Vector3(KeeperBody.HIP_X * (-1 if i == 0 else 1), 0.64, 0)
-		var heel := Vector3(hip.x * 1.3, 0.64 - SEAT_TOP + 0.04, -0.3)   # boots on the snow, a little ahead of the knees
+		var heel := Vector3(hip.x * 1.3, 0.64 - seat + 0.04, ahead)   # boots on the snow, a little ahead of the knees
 		var t := heel - hip
 		var fwd := -t.z
 		var d := clampf(Vector2(fwd, t.y).length(), 0.05, THIGH + SHIN - 0.001)
 		var phi := atan2(fwd, -t.y)
 		var al := acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2.0 * THIGH * d), -1, 1))
 		var be := acos(clampf((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1, 1))
-		_sitter.legs[i].rotation = Vector3(-(phi + al), 0, 0.06 * (1 if i == 0 else -1))
-		_sitter.knees[i].rotation = Vector3(PI - be, 0, 0)
-		_sitter.arms[i].rotation = Vector3(-0.35, 0, 0.12 * (1 if i == 0 else -1))
-		_sitter.elbows[i].rotation = Vector3(-1.1, 0, 0)
+		sitter.legs[i].rotation = Vector3(-(phi + al), 0, 0.06 * (1 if i == 0 else -1))
+		sitter.knees[i].rotation = Vector3(PI - be, 0, 0)
+		sitter.arms[i].rotation = Vector3(-0.35, 0, 0.12 * (1 if i == 0 else -1))
+		sitter.elbows[i].rotation = Vector3(-1.1, 0, 0)
 
 
 # ---------------------------------------------------------------- the cup in your mittens (Hands.carried "thermos")

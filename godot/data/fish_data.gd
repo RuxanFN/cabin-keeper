@@ -29,6 +29,13 @@ const TYPES := {
 	"sturgeon": {"name": "Old Whiskers", "word": "OLD WHISKERS", "rarity": "legendary", "len": 0.72, "pull": 0.27, "tugs": 1.8, "run": 0.7, "need": 6.6, "value": 30, "w": 1.1,
 		"desc": "A lake sturgeon older than the cabin, plated in bone. Ada hooked him once, in 1961."},
 }
+## The fishing village's bait (fishing_village.gd open_shop): `n` casts a pack, `bite` how long a bite takes, `up` who likes it and how much.
+## One is used each time a fish takes it; it works at Ada's pond too.
+const BAITS := {
+	"worms": {"name": "Tin of worms", "word": "worms", "price": 2, "n": 8, "bite": 0.65, "up": {"perch": 1.3, "trout": 1.4, "whitefish": 1.3}},
+	"minnows": {"name": "Jar of minnows", "word": "minnows", "price": 5, "n": 8, "bite": 0.75, "up": {"trout": 1.8, "char": 2.4, "pike": 3.0, "burbot": 2.2}},
+	"glow": {"name": "Glow lures", "word": "glow lures", "price": 9, "n": 6, "bite": 0.7, "up": {"grayling": 2.2, "burbot": 2.0, "char": 2.6, "golden": 3.0, "sturgeon": 3.0}},
+}
 const ORDER := ["perch", "smelt", "whitefish", "trout", "grayling", "burbot", "char", "pike", "golden", "sturgeon"]
 const SPEED := {"perch": 15.0, "trout": 20.0, "char": 26.0, "golden": 34.0}   ## how fast the fish darts across the pad
 const BAG_MAX := 14
@@ -38,6 +45,24 @@ const FINDS := {
 	"bottle": {"model": "Find_bottle", "name": "A bottle with a note", "text": "A bottle with a note inside: \"If you are reading this, the trout are biting. - A., age 12.\""},
 	"watch": {"model": "Find_watch", "name": "Emil's pocket watch", "text": "A brass pocket watch, engraved E. It's Emil's. Ada must have lost it off the dock years ago. It still ticks."},
 }
+
+
+## The bait on your hook: {kind, n}; empty when you have none. `g.bait` is {kind: casts left}, `g.baitOn` the one you bought last.
+static func bait(g: Dictionary) -> Dictionary:
+	var have: Dictionary = g.get("bait", {})
+	var on: String = g.get("baitOn", "")
+	if int(have.get(on, 0)) <= 0:
+		on = ""
+		for k in have:
+			if int(have[k]) > 0 and BAITS.has(k):
+				on = k
+	return {} if on == "" else {"kind": on, "n": int(have[on])}
+
+
+static func add_bait(g: Dictionary, k: String) -> void:
+	var have: Dictionary = g.get_or_add("bait", {})
+	have[k] = int(have.get(k, 0)) + int(BAITS[k].n)
+	g["baitOn"] = k
 
 
 static func price(k: String, in_person := false) -> int:
