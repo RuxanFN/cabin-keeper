@@ -643,6 +643,14 @@ func _peg_rail() -> void:
 	rail.position = Vector3(0.7, 1.75, 2.95)
 	rail.rotation.y = PI   # modelled facing out of the front door
 	model.add_child(rail)
+	var u := Usable.new()   # the wardrobe (2.0)
+	u.name = "Wardrobe"
+	u.position = rail.position + Vector3(0, -0.15, -0.1)
+	u.radius = 1.9
+	u.pick_radius = 0.35
+	u.label = func(): return "" if GameState.ui_open else "E: change clothes"
+	u.used.connect(func(_p): model.add_child(WardrobeScreen.new()))
+	model.add_child(u)
 
 
 ## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).

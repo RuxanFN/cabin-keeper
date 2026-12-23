@@ -297,6 +297,10 @@ func _ready() -> void:
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]
 		add_child(phs)
+	if "--wardrobe-shots" in args:   # the wardrobe and what it does to the keeper (tools/wardrobe_shots.gd)
+		var was: Node = load("res://tools/wardrobe_shots.gd").new()
+		was.dir = args[args.find("--wardrobe-shots") + 1]
+		add_child(was)
 	if "--winter-shots" in args:   # the inn on night 1, 11 and 21, and each of the solstice's things (tools/winter_shots.gd)
 		var wis: Node = load("res://tools/winter_shots.gd").new()
 		wis.dir = args[args.find("--winter-shots") + 1]
