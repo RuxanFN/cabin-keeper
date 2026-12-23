@@ -16,6 +16,7 @@ const NAMES := ["front", "left", "right"]
 
 var panes: Array = []          ## {m, mat, w, h, f, edge, regrow, img, tex, level, dirty}
 var _acc := 0.0
+var _next := 0   ## the pane that frosts next: one at a time, all three at once made a slow frame
 var _last_time := 0.0
 var _wipe := {}                ## {wi, mirror, u, v, rub, from, done}
 var _cloth: Node3D
@@ -92,13 +93,14 @@ func _process(dt: float) -> void:
 	_last_time = float(n.time)
 	if not _wipe.is_empty():
 		_update_wipe()
-	_acc += dt
+	_acc += dt * panes.size()
 	if _acc < 0.35:
 		return
 	var step := _acc
 	_acc = 0.0
 	var tgt := target()
-	for F in panes:
+	_next = (_next + 1) % panes.size()
+	for F in [panes[_next]]:
 		var changed: bool = F.dirty
 		for i in F.f.size():
 			if F.regrow[i] > 0.0:
@@ -112,7 +114,7 @@ func _process(dt: float) -> void:
 				changed = true
 		if changed:
 			_draw(F)
-	if not panes.is_empty():
+	if _next == 0:
 		n["frontFrosted"] = float(panes[0].level) > 0.45
 
 

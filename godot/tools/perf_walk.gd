@@ -28,8 +28,11 @@ const SPOTS := [
 ## Windowed only (headless draws nothing): vsync off, 240 frames per spot after a settle, prints mean/p95/worst frame ms,
 ## draw calls, objects and primitives, one `PERF spot` line each.
 func _spots() -> void:
+	while GameState.get_children().any(func(c): return c is LoadingScreen):   # `--title --check --perf-spots`: the way a player starts
+		await get_tree().create_timer(3.0).timeout
+	Engine.time_scale = 1.0   # the title's check runs at 4x: everything on a timer came four times as often
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	_census()
 	var vp := get_viewport().get_viewport_rid()
@@ -46,20 +49,16 @@ func _spots() -> void:
 		var gpu := 0.0
 		var cpu := 0.0
 		var last := Time.get_ticks_usec()
-		for i in 240:
-			await get_tree().process_frame
+		for i in 480:
+			await RenderingServer.frame_post_draw   # as the picture is done: `process_frame` comes after the physics tick, late every other frame
 			var now := Time.get_ticks_usec()
 			ts.append((now - last) / 1000.0)
 			last = now
 			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
-		ts.sort()
-		var sum := 0.0
-		for t in ts:
-			sum += t
-		print("PERF spot %-24s mean %.2f ms p95 %.2f worst %.2f | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms | render cpu %.2f gpu %.2f" % [
-			sp[0], sum / ts.size(), ts[int(ts.size() * 0.95)], ts[-1], calls / ts.size(),
+		print("PERF spot %-24s %s | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms | render cpu %.2f gpu %.2f" % [
+			sp[0], spread(ts), calls / ts.size(),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
@@ -69,11 +68,19 @@ func _spots() -> void:
 	get_tree().quit(0)
 
 
-## Engine features switched off one at a time, then back: mean frame, render CPU and GPU ms for each. `--perf-ablate` at the inn's
+## How steady a run of frame times (ms) was. 120 fps is 8.3 ms.
+static func spread(ts: Array) -> String:
+	var s := ts.duplicate()
+	s.sort()
+	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%, over 9.5 ms %.1f%%" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
+		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size(), 100.0 * s.filter(func(t): return t > 9.5).size() / s.size()]
+
+
+## Engine features switched off and on by turns: the median GPU and frame ms with and without each (QA_PERF_ONLY=a,b: just those). `--perf-ablate` at the inn's
 ## yard; qa_town.gd's `--perf-town --perf-ablate` calls it on Main Street.
 static func ablate(tr: SceneTree) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var root := tr.root
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
@@ -87,6 +94,9 @@ static func ablate(tr: SceneTree) -> void:
 	for v in subs:
 		print("PERF subviewport %s %s mode %d" % [v.get_path(), v.size, v.render_target_update_mode])
 	var modes := subs.map(func(v): return v.render_target_update_mode)
+	for l: Light3D in omnis:
+		print("PERF shadow lamp %s seen %s, %.0f m off, energy %.2f, fades past %.0f" % [l.get_path(), l.is_visible_in_tree(), l.global_position.distance_to(root.get_camera_3d().global_position),
+			l.light_energy, l.distance_fade_begin + l.distance_fade_length if l.distance_fade_enabled else INF])
 	var steps := {
 		"interpolation": func(on): tr.physics_interpolation = on,
 		"occlusion": func(on): root.use_occlusion_culling = on,
@@ -115,30 +125,55 @@ static func ablate(tr: SceneTree) -> void:
 			if m is ShaderMaterial and m.shader and m.shader.resource_path:
 				by_shader.get_or_add(m.shader.resource_path.get_file(), {})[m] = m.shader
 	var soft := func(q): RenderingServer.directional_soft_shadow_filter_set_quality(q)
-	steps["sun softness"] = func(on): suns.map(func(l): l.light_angular_distance = 0.6 if on else 0.0)
 	steps["sun filter very low"] = func(on): soft.call(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if on else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
-	steps["lamp softness"] = func(on): omnis.map(func(l): l.light_size = 0.08 if on else 0.0)
 	steps["cascade blend"] = func(on): suns.map(func(l): l.directional_shadow_blend_splits = on)
+	steps["sun filter low"] = func(on): soft.call(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if on else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	steps["lamp filter low"] = func(on): RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if on else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	var plain := Shader.new()
 	plain.code = "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.5); }"
 	for sh in by_shader:
 		steps["shader " + sh] = func(on): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else plain)
-	for k in [""] + steps.keys() + [""]:
-		if k:
-			steps[k].call(false)
-		for _i in 20:
-			await tr.process_frame
-		var t0 := Time.get_ticks_usec()
-		var c := 0.0
-		var g := 0.0
-		for _i in 240:
-			await tr.process_frame
-			c += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
-			g += RenderingServer.viewport_get_measured_render_time_gpu(vp)
-		print("PERF without %-28s frame %6.2f ms, render cpu %5.2f, gpu %5.2f, draws %d" % [k if k else "(nothing)", (Time.get_ticks_usec() - t0) / 240000.0, c / 240.0, g / 240.0,
-			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
-		if k:
+	steps["ssao medium"] = func(on): RenderingServer.environment_set_ssao_quality(3 if on else 2, true, 0.5, 2, 50.0, 300.0)
+	steps["ssil low"] = func(on): RenderingServer.environment_set_ssil_quality(2 if on else 1, true, 0.5, 4, 50.0, 300.0)
+	steps["gi half res"] = func(on): RenderingServer.gi_set_use_half_resolution(not on)
+	steps["sun map 4096"] = func(on): RenderingServer.directional_shadow_atlas_set_size(8192 if on else 4096, true)
+	steps["msaa 2x"] = func(on): root.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
+	steps["smaa"] = func(on): root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if on else Viewport.SCREEN_SPACE_AA_DISABLED
+	steps["scale 0.85"] = func(on):
+		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if on else Viewport.SCALING_3D_MODE_FSR
+		root.scaling_3d_scale = 1.0 if on else 0.85
+	var hvs := tr.get_nodes_in_group("quality_hands")
+	steps["hands"] = func(on): hvs.map(func(v): v.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE if on else SubViewport.UPDATE_DISABLED)
+	steps["hands msaa 2x"] = func(on): hvs.map(func(v): v.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X)
+	steps["hands shadow"] = func(on): hvs.map(func(v): v.find_children("*", "DirectionalLight3D", true, false)[0].shadow_enabled = on)
+	steps["sss"] = func(on): RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_MEDIUM if on else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
+	steps["lamp map 4096"] = func(on): root.positional_shadow_atlas_size = 8192 if on else 4096
+	steps["glow"] = func(on): env.glow_enabled = on
+	steps["2d (HUD; hands; film)"] = func(on): tr.root.find_children("*", "CanvasLayer", true, false).map(func(l): l.visible = on)
+	var only := OS.get_environment("QA_PERF_ONLY")   # comma-separated step names: just these
+	for k in ["nothing"] + steps.keys():   # on and off by turns, medians: other programs' load comes and goes
+		if only != "" and k not in only.split(","):
+			continue
+		var gpu := {true: [], false: []}
+		var frame := {true: [], false: []}
+		for i in 8:
+			var on := i % 2 == 0
+			if k != "nothing":
+				steps[k].call(on)
+			for _i in 15:
+				await tr.process_frame
+			for _i in 40:
+				var last := Time.get_ticks_usec()
+				await tr.process_frame
+				frame[on].append((Time.get_ticks_usec() - last) / 1000.0)
+				gpu[on].append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		if k != "nothing":
 			steps[k].call(true)
+		for d in [gpu, frame]:
+			for on in d:
+				d[on].sort()
+		print("PERF without %-28s gpu %5.2f -> %5.2f ms (%3.0f%%), frame %5.2f -> %5.2f ms" % [k, gpu[true][80], gpu[false][80],
+			100.0 * gpu[false][80] / gpu[true][80], frame[true][80], frame[false][80]])
 
 
 ## Who owns the meshes: MeshInstance3D / MultiMesh / light counts per top-level child of the inn, so the biggest owner shows.
@@ -179,7 +214,7 @@ func _census() -> void:
 ## for 90 frames and print the mean frame time against the baseline. Look at the biggest drop.
 func _bisect() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	p.global_position = SPOTS[0][1]
 	p.rotation.y = SPOTS[0][2]
@@ -242,6 +277,8 @@ func _cycle() -> void:
 
 
 func _ready() -> void:
+	if "--perf-town" in OS.get_cmdline_user_args():   # qa_town.gd measures: the walk below took the keeper back to the inn
+		return
 	if "--perf-cycle" in OS.get_cmdline_user_args():
 		_cycle()
 		return
@@ -249,8 +286,15 @@ func _ready() -> void:
 		await get_tree().create_timer(3.0).timeout
 		_bisect()
 		return
-	if "--perf-ablate" in OS.get_cmdline_user_args() and not "--perf-town" in OS.get_cmdline_user_args():
+	if "--perf-ablate" in OS.get_cmdline_user_args():
 		await get_tree().create_timer(25.0).timeout   # the road and town are still loading in before that
+		var spot: Array = SPOTS[int(OS.get_environment("QA_PERF_SPOT"))]   # which viewpoint, by its number in SPOTS
+		var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
+		NightClock.hold = spot[4]
+		NightSky.cloud_hold = spot[5]
+		p.global_position = spot[1]
+		p.rotation.y = spot[2]
+		await get_tree().create_timer(3.0).timeout
 		await ablate(get_tree())
 		get_tree().quit(0)
 		return

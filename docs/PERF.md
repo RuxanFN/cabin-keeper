@@ -152,12 +152,40 @@ in fullscreen (12 ms a frame with `-d --profiling`). It reads `root.size` now: 0
 `--fullscreen -- --inn --perf-spots --settled`, old and new by turns with other programs busy: old 19-31 and 21-41 ms, new 20-25 and 12-14 ms
 (in the slower new run the GPU time had doubled to about 20 ms, against about 10 in the other three).
 - Measure in fullscreen too, and do not ask `DisplayServer` for the window size every frame.
-Left: after Continue from the menu the renderer sometimes prints `Parameter "uniform_set" is null` every frame (3 of 5 menu starts); those
-windowed runs had about 4 ms more render CPU. It starts when `LoadingScreen._clear` frees the menu's scene; the cause is not known.
+The `Parameter "uniform_set" is null` errors after a menu start are explained and gone: see the next section.
 
-### To do later: a stable 144 fps (6.9 ms a frame), put off by Kevin 2026-12-22
-Windowed 2560x1440 at the inn, High: 8.3-10 ms, worst frames 16-21 ms, GPU alone 7-8.6 ms. In order: the `uniform_set` errors above; GPU cost
-(4x MSAA, `snow.gdshader`, the sun's cascade blend); frame spikes; the town's people (new models). Fullscreen on the main monitor is not measured.
+## A stable 120 fps in fullscreen, 2026-12-23 (same PC, 3440x1440 fullscreen, High, vsync off, no cap)
+120 fps is 8.33 ms a frame. "Before" is main at 257a17a7, "after" this work with main's effects kit and loading screen merged in.
+
+| Where | Before, mean ms | After, mean ms | After, 95th percentile | After, frames over 8.3 ms |
+|---|---|---|---|---|
+| inn, seven spots, started from the menu | 10.6-12 | 6.3-7.1 (142-159 fps) | 6.9-7.8 | 0% |
+| inn, seven spots, `--inn` directly | 8.3-9.8 | not run again | | |
+| Main Street with its people | 11.6-11.8 | 7.3 (137 fps) | 8.3 | 4% |
+| the drive to town (15 s of loading included) | not measured | 8.2, median 7.7 | 12.1 | not counted |
+
+What did it:
+1. **The menu start.** `player.tscn` still held the prototype's `Snow` particles. Started from the menu they failed to draw every frame
+   (the `uniform_set is null` errors) and cost about 4 ms. A direct `--inn` start never shows it, so measure from the menu (below).
+2. **GPU, about 3 ms.** Soft light (SSIL) off on High, 2x MSAA with SMAA for 4x, the sun's shadow atlas at 4096 at most, bounce light at half
+   resolution, no contact shade on the mittens, and `snow.gdshader` reads its noise from a baked texture (`tools/bake_snow_noise.py`).
+   Reflections stay on: 0.2 ms, and without them the lake loses the village's lights.
+3. **The town's trees** are planted in 40 m blocks (`Pines.plant`, `_maples`), so those behind you are skipped, and the shops' rooms cast no
+   sun shadow: 17.4 to 12.6 million triangles a frame.
+4. **Physics-tick frames in town** (every other frame was 3 ms longer). Townsfolk out of view are posed 20 times a second (`TripoSkin.rest`),
+   talkers are looked for 5 times a second, homes far away 4 times, and a parked car over 60 m off rests.
+5. **Once-a-second hitches.** Porch snow and window frost do one cell or pane a frame. Driving into town froze for 30 ms about once a second,
+   because the crowd searched up to eight routes in one frame for a place to appear; it tries one person a look now.
+
+Compared in pictures old against new: town by day and night, the inn, road, lake and mittens at night, clear and foggy (no stripes in the fog
+with 2x MSAA, which an older note here warned of). The snow's ripples are not in exactly the same places.
+
+Tools: `-- --title --check --perf-spots --settled` (the spots after a real menu start), median, 95th percentile and share of slow frames in every
+report, `QA_FPS=120` (measure under a cap), `--hitch-log` with `QA_HITCH_MS` (what counts as slow) and `QA_HITCH_SECS` (stop after). `--shots`
+now holds the `--event` it is given: the night's own setup used to overwrite it, so older "foggy" pictures were not foggy.
+
+Left: each townsperson appearing costs one 15-30 ms frame (building the body is 4-10 ms of it), about 20 on the way into town: the new NPC models
+decide that. The first seconds of the road while it loads. `drive_snow.gd` rebuilds for 1.7 ms once a second. Only measured on this one PC.
 The `px()` fix does not cause the check's "town meet: pip is ... off the timetable after the chat": a chat lasts a random 8 to 12 s
 (`town_meet.gd`), and after a long one Pip has not caught up when the test looks. Pinned to 11.9 s the code before the fix failed 2 of 2;
 pinned to 8.1 s the fixed code passed 2 of 2. The test still needs mending.

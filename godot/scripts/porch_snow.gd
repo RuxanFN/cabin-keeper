@@ -26,6 +26,7 @@ var cells: Array[Dictionary] = []
 var clear_area := {"porch": 1.0, "path": 1.0}
 var clear_frac := 1.0
 var _fall_acc := 0.0
+var _next := 0   ## the cell the snow falls on next (_fall)
 var _mat: StandardMaterial3D
 var _scoop := {}
 var _puff: GPUParticles3D
@@ -232,15 +233,28 @@ func lvl_at(x: float, z: float) -> float:
 
 ## 1.0 measureClear(): the share of the ground where the snow is down to bare boards and stones.
 func measure_clear() -> float:
+	for c in cells:
+		_count(c)
+	return _sum_clear()
+
+
+func _count(c: Dictionary) -> void:
+	c.ground = 0
+	c.bare = 0
+	for i in (c.lv as PackedFloat32Array).size():
+		if c.base[i] < 0.03:
+			continue
+		c.ground += 1
+		if vis_h(c, i) < 0.012:
+			c.bare += 1
+
+
+func _sum_clear() -> float:
 	var n := {"porch": 0, "path": 0}
 	var k := {"porch": 0, "path": 0}
 	for c in cells:
-		for i in (c.lv as PackedFloat32Array).size():
-			if c.base[i] < 0.03:
-				continue
-			n[c.area] += 1
-			if vis_h(c, i) < 0.012:
-				k[c.area] += 1
+		n[c.area] += c.ground
+		k[c.area] += c.bare
 	for a in n:
 		clear_area[a] = float(k[a]) / n[a] if n[a] > 0 else 1.0
 	clear_frac = float(k.porch + k.path) / maxi(1, n.porch + n.path)
@@ -326,7 +340,9 @@ func _process(dt: float) -> void:
 	_update_bar()
 	var moved_any := false
 	for c in cells:
-		moved_any = _draw_cell(c, dt) or moved_any
+		if c.dirty or c.get("easing", true):
+			c.easing = _draw_cell(c, dt)
+			moved_any = c.easing or moved_any
 	_update_clumps(dt)
 	_update_sweep(dt)
 	for k in banks:
@@ -335,7 +351,7 @@ func _process(dt: float) -> void:
 
 
 ## 1.0 updateSnowCells: fresh snow settles. It drifts in unevenly (the hollows fill first) and is slow to stick to boards
-## you have just shovelled. Done once a second (1.0 did it four times a second, in smaller steps: the same rate).
+## you have just shovelled. Each cell once a second, one after the other: all at once made a slow frame every second.
 func _fall(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var ev: String = n.get("event", "")
@@ -343,13 +359,15 @@ func _fall(dt: float) -> void:
 	if GameState.ui_open:
 		return
 	_fall_acc += dt
-	if _fall_acc < 1.0:
-		return
-	var span := _fall_acc
-	_fall_acc = 0.0
-	if rate > 0.0:
-		for c in cells:
-			var add: float = rate * span * (0.5 if c.area == "path" and GameState.has_up("path") else 1.0) * (0.7 if c.area == "porch" else 1.0)
+	var each := 1.0 / cells.size()
+	var round_done := false
+	while _fall_acc >= each:
+		_fall_acc -= each
+		var c := cells[_next]
+		_next = (_next + 1) % cells.size()
+		round_done = round_done or _next == 0
+		if rate > 0.0:
+			var add: float = rate * (0.5 if c.area == "path" and GameState.has_up("path") else 1.0) * (0.7 if c.area == "porch" else 1.0)
 			var lv: PackedFloat32Array = c.lv
 			var pack: PackedFloat32Array = c.pack
 			for i in lv.size():
@@ -358,7 +376,10 @@ func _fall(dt: float) -> void:
 					pack[i] = maxf(0.0, pack[i] - add * 3.0)   # fresh snow covers old footprints
 			c.dirty = true
 			_cell_level(c)
-	var f := measure_clear()
+		_count(c)
+	if not round_done:
+		return
+	var f := _sum_clear()
 	if n.get("snowClear", false) and f < 0.75:
 		n["snowClear"] = false
 	_milestones()
@@ -372,7 +393,7 @@ func _draw_cell(c: Dictionary, dt: float) -> bool:
 	var moved := false
 	for i in lv.size():
 		var d0 := disp[i]
-		var d := d0 + (lv[i] - d0) * k
+		var d := d0 + (lv[i] - d0) * k if absf(lv[i] - d0) > 0.01 else lv[i]   # a second's snowfall is under a millimetre: laid at once, one redraw
 		disp[i] = d
 		if absf(d - d0) > 1e-4:
 			moved = true

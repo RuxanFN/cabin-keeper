@@ -38,6 +38,9 @@ func _process(dt: float) -> void:
 				print("loading: the screen is gone at %.1f s" % (Time.get_ticks_msec() / 1000.0))
 				set_process(false)
 				await get_tree().create_timer(20.0).timeout
+			if "--perf-spots" in OS.get_cmdline_user_args():   # perf_walk.gd quits when it has its numbers
+				set_process(false)
+				return
 			get_tree().quit(0)
 	elif _t > 90.0:   # the loading screen also waits for the road and the town (world.gd settled)
 		push_error("CHECK FAILED: the title never got to the mountain inn")

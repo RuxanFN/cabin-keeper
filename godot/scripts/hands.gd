@@ -118,11 +118,6 @@ func _ready() -> void:
 	_env.sky = hs
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_sky_contribution = 1.0
-	_env.ssao_enabled = true   # 2.0: contact shade where the mitten wraps the handle, and in the knit's folds
-	_env.ssao_radius = 0.06
-	_env.ssao_intensity = 2.2
-	_env.ssao_power = 1.3
-	_env.ssao_detail = 1.0
 	vp.set_meta("env", _env)
 	vp.add_to_group("quality_hands")
 	Quality.hands(vp, _env)

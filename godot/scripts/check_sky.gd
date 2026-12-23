@@ -69,7 +69,7 @@ func run(host: Node) -> String:
 		return "Quality.env did not apply the Brightness setting"
 	if not own_ok:
 		return "a per-effect graphics choice did not override the preset, or the preset did not reset it"
-	if not low_ok or not (qe.sdfgi_enabled and qe.ssil_enabled and qe.ssr_enabled and qe.sdfgi_cascades == 4):
+	if not low_ok or not (qe.sdfgi_enabled and qe.ssao_enabled and qe.ssr_enabled and qe.sdfgi_cascades == 4):
 		return "Quality.env did not switch the effects for Low and back for High"
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
