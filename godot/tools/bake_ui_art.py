@@ -356,6 +356,10 @@ def board():
     for x in (9, a.w - 14): a.map(x, 6, [".nn.", "nNNn", "nNnn", ".nn."])
     return a
 BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
+# the mouse: a cream arrow with a honey glint, and the hand it turns into over a button (tips at (0, 0) and (3, 0))
+CURSOR = ["##........", "#y#.......", "#yy#......", "#yyy#.....", "#ygyy#....", "#yggyy#...", "#ygggyy#..", "#yyyyyyr#.", "#yyyyyyyr#", "#yyyyr####", "#yy#yr#...", "#r#.#yr#..", "##..#yr#..", ".....##..."]
+HAND = ["...##.........", "..#yy#........", "..#yr#........", "..#yr#........", "..#yr###......", "..#yr#yy###...", "###yr#yr#yy##.", "#yyyr#yr#yr#y#", "#ryyggyyyyyyr#", ".#rygyyyyyyyr#", "..#yyyyyyyyyr#", "..#ryyyyyyyr#.", "...#ryyyyyyr#.", "...#rrrrrrrr#.", "....########.."]
+
 def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 
 if __name__ == "__main__":
@@ -373,4 +377,5 @@ if __name__ == "__main__":
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
     board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
+    Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

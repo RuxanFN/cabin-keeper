@@ -1,0 +1,39 @@
+extends Node
+## Autoload ClayLook: every baked clay model that enters the tree (a material named ...Clay, blender/clay_kit.py) draws with shaders/clay.gdshader:
+## its own maps, and the clay's close surface over them (shaders/clay_detail.gdshaderinc). A surface a script has dressed already is left alone
+## (the fishing village and the far scenery have the same surface in their own shaders). The plain-coloured hard things (HARD: the road's cabins,
+## fences, bridges and signs, the town's pavement) get the close surface too; snow, ice, glass, lamps and people do not.
+
+const SHADER := preload("res://shaders/clay.gdshader")
+const HARD := ["CabinLog", "CabinLogDark", "LogEnd", "LogHoney", "LogHoneyDark", "LogStain", "LogStainDark", "FaluRed", "FaluRedDark", "Stone", "StoneDark",
+	"RoofShingle", "RoofTin", "WindowTrim", "CabinDoor", "ShutterGreen", "ShutterMustard", "ShutterBlue", "Hickory", "Twig",
+	"RailLog", "RailLogDark", "FenceLog", "FenceLogDark", "BridgePlank", "BridgePlankDark", "BridgeStone", "SignBoard", "SignBack",
+	"GalleryLog", "GalleryPlank", "GalleryStone", "PoleRed", "CBTimber", "CBBoards", "GazeboWhite", "Rock", "Sidewalk", "SidewalkBed", "Curb"]
+var dressed := 0
+
+
+func _ready() -> void:
+	get_tree().node_added.connect(_added)
+
+
+func _added(n: Node) -> void:
+	var mi := n as MeshInstance3D
+	if mi == null or mi.mesh == null or mi.material_override != null:
+		return
+	for i in mi.mesh.get_surface_count():
+		var src := mi.mesh.surface_get_material(i) as StandardMaterial3D
+		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD) or mi.get_surface_override_material(i) != null:
+			continue
+		if not src.has_meta("clay"):
+			var m := ShaderMaterial.new()
+			m.resource_name = src.resource_name
+			m.shader = SHADER
+			m.set_shader_parameter("albedo_tex", src.albedo_texture)
+			m.set_shader_parameter("normal_tex", src.normal_texture)
+			m.set_shader_parameter("tint", src.albedo_color)
+			m.set_shader_parameter("rough", src.roughness)
+			m.set_shader_parameter("metal", src.metallic)
+			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo)
+			src.set_meta("clay", m)
+		mi.set_surface_override_material(i, src.get_meta("clay"))
+		dressed += 1

@@ -633,53 +633,117 @@ def rocker(root):
     add('ThrowFringe', *merge(tas), TH, root, shade=50, uv=WV)
 
 # ================================================================ the fishing rod (Blender axes: grip at the origin, shaft +Z, reel +Y)
-GUIDES = [(.45, .0072), (.65, .0064), (.85, .0056), (1.03, .0048), (1.18, .004)]   # height, ring radius
-def blank_r(z): return .008 - (z - .28) / .97 * .0055
+# Grandma Ada's split-cane rod: six strips of honey cane, burgundy silk, brass and walnut. A little stouter than a real one, so it
+# reads in the hand; one mesh per material, so it stays cheap to draw.
+GUIDES = [(.46, .0125), (.64, .0105), (.82, .0088), (.985, .0074), (1.13, .0062)]   # height, ring radius
+ROD_Z0, ROD_JOINT, ROD_Z1 = .286, .735, 1.25   # the cane's foot, the ferrule between its two pieces, the tip
+def blank_r(z): return .0104 - (z - ROD_Z0) / (ROD_Z1 - ROD_Z0) * .0066
+def rod_y(z): return .06 * max(0, (z - .5) / .75) ** 2.2   # it bows a little under its own weight, toward the reel's side
+def cane():
+    """Six strips of split cane side by side: fine grain, a dark seam between them, and staggered nodes. One tile is 36 cm long."""
+    w, h = 192, 512; y, x = np.mgrid[0:h, 0:w]; rnd = np.random.default_rng(9); s = x // 32; u = (x % 32 + .5) / 32
+    v = .93 + rnd.uniform(-.07, .05, 6)[s] + np.repeat(rnd.uniform(-.055, .045, w)[None], h, 0)
+    v -= .30 * np.clip((np.abs(u - .5) - .43) / .07, 0, 1)
+    d = np.abs((y / h - np.array([.10, .43, .77, .27, .60, .93])[s] + .5) % 1 - .5) * h   # each strip's node, pixels away
+    v -= .42 * np.exp(-(d / 3.2) ** 2) + .13 * np.exp(-(d / 13) ** 2)
+    return _image('UpCane', np.stack([np.clip(v, 0, 1), np.clip(v, 0, 1) ** 1.18, np.clip(v, 0, 1) ** 1.45, np.ones_like(v)], -1))
+
 def fishing_rod(root):
-    CK, BLK, WR = mat('RodCorkGrip', 0xBE8C5A, .9, tex=cork), old('RodBlank', 0x3A2E2A, .4), mat('RodWrap', 0xA02A2A, .55); WAL = old('RodSeatWood', 0x5A3A22, .45)
-    BR, GV, PW, RUB, LN = old('Bell', 0xD9A441, .28, .8), old('Galv', 0x8C989E, .45, .6), old('PostWood', 0x5A3E2A, .95), old('Rubber', 0x2A211C, .8), old('Line', 0xEDE6D6, .5)
-    lathe('RodButt', [(.012, -.037), (.0165, -.033), (.0185, -.027), (.0185, -.021), (.0165, -.017)], RUB, root, seg=12, shade=0)
-    def g_r(z): return .0152 + .0022 * sin(pi * min(1, max(0, (z + .02) / .19)) ** .8) - .0018 * max(0, (z - .15) / .05)
-    zs = [-.02, 0, .02, .045, .07, .1, .13, .16, .185, .197, .2]; prof = [(g_r(z), z) for z in zs[:-1]] + [(.0118, .2)]; n = 12
-    uv = [(k_ / n * 1.5, z / .07) for i in range(len(prof) - 1) for k in range(n) for k_, z in ((k, prof[i][1]), (k + 1, prof[i][1]), (k + 1, prof[i + 1][1]), (k, prof[i + 1][1]))] + [(.5, .5)] * (2 * n)
-    lathe('RodCork', prof, CK, root, seg=n, shade=0, uv=uv)
-    for z in (.035, .09, .15): lathe('RodGripBand', [(g_r(z) - .001, z - .0042), (g_r(z) + .0007, z - .0034), (g_r(z) + .0007, z + .0034), (g_r(z) - .001, z + .0042)], BLK, root, seg=12, shade=0)
-    collar = lambda a, b: [(.011, a), (.0136, a), (.0148, a + .0025), (.0148, b - .0025), (.0136, b), (.0095, b)]
-    lathe('RodHoodLow', collar(.199, .218), BR, root, seg=12, shade=0); lathe('RodHoodHigh', collar(.268, .288), BR, root, seg=12, shade=0)
-    lathe('RodSeat', [(.0112, .216), (.0122, .225), (.0122, .261), (.0112, .27)], WAL, root, seg=12, shade=0)
-    lathe('RodBlank', [(blank_r(z), z) for z in (.28, .5, .75, 1.0, 1.25)], BLK, root, seg=10, shade=0)
-    lathe('RodLabel', [(.0078, .2875), (.0098, .289), (.0098, .294), (.0078, .2955)], BR, root, seg=12, shade=0)
-    # the reel: two galvanized rims round sunk red plates, the line wound between them, eight spokes and a crank knob
-    c = Vector((0, .045, .243)); X = Matrix.Translation(c) @ Matrix.Rotation(pi / 2, 4, 'Y'); X2 = Matrix.Translation(c) @ Matrix.Rotation(-pi / 2, 4, 'Y')
-    rim = [(.0285, .0125), (.0288, .0148), (.0302, .0158), (.0322, .0158), (.0332, .0148), (.0332, .0105), (.0322, .0095), (.0285, .0095), (.0285, .0125)]
-    add('ReelRim', *merge([revolve(rim, m, 28, cap=False) for m in (X, X2)]), GV, root, shade=30); add('ReelBody', *merge([revolve([(.0292, .0095), (.0292, .0128), (0, .0128)], m, 28) for m in (X, X2)]), WR, root, shade=30)
-    coil = [(.004, -.0096)]
-    for k in range(9): x = -.0093 + k * .00207; coil += [(.0268, x), (.028, x + .0005), (.028, x + .0015)]
-    lathe('ReelSpool', coil + [(.0268, .0093), (.004, .0096)], LN, root, X, 24, 60)
-    for a in range(4):   # each runs right across the plate
-        for m, o in ((X, 1), (X2, -1)): add('ReelSpoke', *cube((.0024, .053, .0032), c + Vector((o * .0136, 0, 0)), .0007, 1, Matrix.Rotation(a / 4 * pi + .2, 3, 'X')), GV, root, shade=0)
-    add('ReelHub', *merge([revolve([(.0058, .012), (.0058, .0165), (.0046, .0178), (0, .0178)], m, 12) for m in (X, X2)]), GV, root, shade=30)
-    kn = c + Vector((.0145, .0215, .0125)); turned('ReelCrank', kn, kn + Vector((.004, 0, 0)), [(0, .0055), (.8, .0055), (1, .004)], GV, root, 10, 30)
-    turned('ReelKnob', kn + Vector((.0035, 0, 0)), kn + Vector((.021, 0, 0)), [(0, .004), (.12, .0046), (.35, .0038), (.6, .0058), (.85, .0062), (1, .0045)], PW, root, 10, 28)
-    lathe('ReelKnobPin', [(.003, 0), (.003, .0008), (0, .0012)], GV, root, Matrix.Translation(kn + Vector((.0208, 0, 0))) @ Matrix.Rotation(pi / 2, 4, 'Y'), 8, 0)
-    add('ReelFoot', *slab([(.0095, -.026), (.0135, -.026), (.0163, -.0145), (.0163, .0145), (.0135, .026), (.0095, .026)], .013, lambda u, v, w: (w, u, .243 + v), .0015, 1), GV, root, shade=0)
-    lathe('RodHookKeeper', [(.0032, -.0008), (.005, -.0008), (.005, .0008), (.0032, .0008), (.0032, -.0008)], GV, root, Matrix.Translation((0, .0115, .31)) @ Matrix.Rotation(pi / 2, 4, 'Y'), 12, 40, cap=False)
-    # guides: the ring stands on two feet under a thread wrap, facing along the rod, so the line runs through its centre
+    CK, CKD, CN = mat('RodCorkGrip', 0xDDB07A, .9, tex=cork), mat('RodCorkDark', 0x7A4E30, .9), mat('RodCane', 0xD6A964, .4, tex=cane)
+    SILK, TRIM, BR = mat('RodWrap', 0x8E2A2A, .5), mat('RodWrapTrim', 0xEBCB86, .5), mat('RodBrass', 0xDDA648, .34, .45)
+    WAL, EN, RUB, LN = mat('RodWalnut', 0x7C4A2A, .42), mat('ReelEnamel', 0x2C5560, .35, .1), old('Rubber', 0x2A211C, .8), old('Line', 0xEDE6D6, .5)
+    brass, silk, trim, dark, wood = [], [], [], [], []
+
+    # the grip: ten cork rings, full in the palm and flared at the front, a dark ring near each end
+    def g_r(z): t = (z + .02) / .22; return .0178 + .0042 * sin(pi * min(1, t * 1.15)) ** 1.2 + .0026 * max(0, (t - .8) / .2) ** 2
+    lathe('RodButt', [(0, -.043), (.010, -.0425), (.0165, -.039), (.0192, -.033), (.0195, -.026), (.0185, -.0205), (.0165, -.0195)], RUB, root, seg=20)
+    brass.append(revolve([(.0165, -.0215), (.0194, -.021), (.0197, -.0185), (.0194, -.016), (.0165, -.0155)], seg=20))
+    n, pale, uv = 20, [], []
+    for i in range(10):
+        a, b = -.017 + i * .0217, -.017 + (i + 1) * .0217
+        p = [(g_r(a) - .0009, a), (g_r(a + .0016), a + .0016), (g_r((a + b) / 2) + .0002, (a + b) / 2), (g_r(b - .0016), b - .0016), (g_r(b) - .0009, b)]
+        if i in (1, 8): dark.append(revolve(p, seg=n, cap=False)); continue
+        pale.append(revolve(p, seg=n, cap=False))
+        uv += [(k_ / n * 2, z / .07) for q in range(4) for k in range(n) for k_, z in ((k, p[q][1]), (k + 1, p[q][1]), (k + 1, p[q + 1][1]), (k, p[q + 1][1]))]
+    add('RodCork', *merge(pale), CK, root, shade=50, uv=uv)
+
+    # the reel seat: walnut between two brass hoods, with the winding check where the cane begins
+    def hood(a, b, lip): return revolve([(.012, a), (.0168, a), (.0182, a + .0018), (.0182, a + .0048), (.0170, a + .0062), (.0170, b - .0062), (.0182, b - .0048), (.0182, b - .0018), (lip, b), (.0095, b)], seg=20)
+    brass += [hood(.199, .221, .0168), hood(.266, .287, .0150)]
+    wood.append(revolve([(.0140, .219), (.0148, .226), (.0143, .243), (.0148, .260), (.0140, .268)], seg=20))
+    brass.append(revolve([(.0148, .286), (.0142, .2895), (.0126, .2905), (.0126, .2945), (.0104, .297), (.0090, .297)], seg=16))
+
+    # the cane: a six-sided shaft in two pieces, its corners just eased; the lower piece is straight, so the hand lines up on it
+    def shaft(name, z0, z1, steps):
+        zs = [z0 + (z1 - z0) * i / steps for i in range(steps + 1)]; m = 12
+        ang = [(i // 2 * 60 + (-23 if i % 2 == 0 else 23)) * pi / 180 for i in range(m)]
+        vs, fs = swept([(0, rod_y(z), z) for z in zs], lambda t: [(cos(a) * blank_r(z0 + (z1 - z0) * t), sin(a) * blank_r(z0 + (z1 - z0) * t)) for a in ang], up=(0, 1, 0))
+        U = [i // 2 / 6 + (.012 if i % 2 == 0 else 1 / 6 - .012) for i in range(m)]; uv = []
+        for i in range(steps):
+            for q in range(m): a, b = U[q], U[(q + 1) % m] + (1 if q == m - 1 else 0); uv += [(a, zs[i] / .36), (b, zs[i] / .36), (b, zs[i + 1] / .36), (a, zs[i + 1] / .36)]
+        add(name, vs, fs, CN, root, shade=20, uv=uv + [(.08, .5)] * (2 * m))
+    shaft('RodBlank', ROD_Z0, ROD_JOINT, 6); shaft('RodCaneTop', ROD_JOINT, ROD_Z1 - .004, 14)
+
+    def frame(z): t = Vector((0, rod_y(z + .002) - rod_y(z - .002), .004)); return aim((0, rod_y(z), z), d=t)
+    def wrap(z, half, turns=None):
+        """Silk thread wound round the cane, with a gold edge at each end."""
+        b = blank_r(z); M = frame(z); k = turns or max(3, round(half / .0032)); step = 2 * half / k; p = [(b - .001, -half)]
+        for i in range(k): h = -half + i * step; p += [(b + .0010, h + step * .06), (b + .0018, h + step * .3), (b + .0018, h + step * .7), (b + .0010, h + step * .94)]
+        silk.append(revolve(p + [(b - .001, half)], M, 14, cap=False))
+        for s in (-1, 1): h = s * (half + .0015); trim.append(revolve([(b - .001, h - .0015), (b + .0013, h - .0012), (b + .0013, h + .0012), (b - .001, h + .0015)], M, 14, cap=False))
+    wrap(.310, .010); wrap(.352, .0045); wrap(.366, .0045)   # over the check, and two for show
+
+    # the brass ferrule that joins the two pieces, silk above and below it
+    b = blank_r(ROD_JOINT); brass.append(revolve([(b - .001, -.026), (b + .0016, -.025), (b + .0016, -.004), (b + .0030, -.003), (b + .0030, .003), (b + .0016, .004), (b + .0012, .021), (b - .001, .022)], frame(ROD_JOINT), 18, cap=False))
+    wrap(ROD_JOINT - .034, .006); wrap(ROD_JOINT + .030, .006)
+
+    # guides: a brass ring standing on two feet, each foot bound down with silk; the line runs through the middle
     pts = []
     for z, r in GUIDES:
-        b = blank_r(z); q = Vector((0, b + r + .002, z)); pts.append(q); w = .0009 + r * .06; M = Matrix.Translation(q) @ Matrix.Rotation(-.42, 4, 'X')
-        add('RodGuide', *swept([M @ Vector((cos(a) * r, sin(a) * r, 0)) for a in [k / 18 * 2 * pi for k in range(18)]], lambda t: ring(w, 6), closed=True), GV, root, shade=60)
-        feet = []
-        for s in (-1, 1): foot = M @ Vector((cos(-pi / 2 + s * .5) * r, sin(-pi / 2 + s * .5) * r, 0)); feet.append(swept([(0, b - .0004, z + s * .0165), (0, b + .0012, z + s * .011), foot], lambda t: ring(w * (1.25 - .25 * t), 6)))
-        add('RodGuideFoot', *merge(feet), GV, root, shade=60)
-        wrap = [(b - .0003, z - .021)]
-        for k in range(14): h = z - .021 + k * .003; wrap += [(b + .0007, h + .0002), (b + .00125, h + .0009), (b + .00125, h + .0021), (b + .0007, h + .0028)]
-        lathe('RodGuideWrap', wrap + [(b - .0003, z + .021)], WR, root, seg=10, shade=40)
-    tip = Vector((0, .0055, 1.248)); M = Matrix.Translation(tip) @ Matrix.Rotation(-.42, 4, 'X'); add('RodTipTop', *merge([swept([M @ Vector((cos(a) * .003, sin(a) * .003, 0)) for a in [k / 14 * 2 * pi for k in range(14)]], lambda t: ring(.0011, 6), closed=True), revolve([(.0031, 1.232), (.0034, 1.234), (.0034, 1.25), (.0022, 1.2525)], seg=10)]), GV, root, shade=50)
+        b, M = blank_r(z), frame(z); q = Vector((0, b + r + .0035, 0)); pts.append(M @ q); w = .0011 + r * .06
+        brass.append(swept([M @ (q + Vector((cos(a) * r, sin(a) * r, 0))) for a in [k / 20 * 2 * pi for k in range(20)]], lambda t: ring(w, 7), closed=True))
+        for s in (-1, 1):
+            brass.append(swept([M @ Vector(p) for p in ((0, b - .0012, s * .026), (0, b - .0004, s * .013), (0, b + .0016, s * .0095), (s * r * .45, q.y - r * .89, 0))], lambda t: ring(w * .95, 6)))
+            wrap(z + s * .0195, .006)
+    M = frame(ROD_Z1 - .003); tip = M @ Vector((0, .0072, .004))
+    brass += [revolve([(.0036, -.020), (.0050, -.019), (.0050, .001), (.0036, .004), (0, .0046)], M, 12), swept([tip + M.to_3x3() @ Vector((cos(a) * .0042, sin(a) * .0042, 0)) for a in [k / 16 * 2 * pi for k in range(16)]], lambda t: ring(.0014, 7), closed=True)]
+    wrap(ROD_Z1 - .034, .008)
+    brass.append(swept([(0, b_, z) for b_, z in ((.0095, .322), (.0125, .3245), (.0165, .328), (.0165, .333), (.0125, .3365), (.0095, .339))], lambda t: ring(.0011, 6)))   # the hook keeper
+
+    # the reel: two pierced enamel plates in brass rims, joined by pillars round a full spool of line
+    c = Vector((0, .064, .243)); R = .0425; X = Matrix.Translation(c) @ Matrix.Rotation(pi / 2, 4, 'Y'); X2 = Matrix.Translation(c) @ Matrix.Rotation(-pi / 2, 4, 'Y')
+    def plate(M):
+        bm = bmesh.new(); circles = [((0, 0), R - .002, 36)] + [((cos(a) * .0262, sin(a) * .0262), .0062, 14) for a in [k / 8 * 2 * pi for k in range(8)]]
+        for (x, y), r, k in circles:
+            v = [bm.verts.new((x + cos(i / k * 2 * pi) * r, y + sin(i / k * 2 * pi) * r, .0145)) for i in range(k)]
+            for i in range(k): bm.edges.new((v[i], v[(i + 1) % k]))
+        bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=list(bm.edges))
+        top = list(bm.faces); e = bmesh.ops.extrude_face_region(bm, geom=top, use_keep_orig=True); bmesh.ops.translate(bm, vec=(0, 0, .0022), verts=[g for g in e['geom'] if isinstance(g, bmesh.types.BMVert)])
+        bm.verts.index_update(); out = [M @ v.co for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free(); return out
+    add('ReelPlates', *merge([plate(X), plate(X2)]), EN, root, shade=30)
+    rim = [(R - .0035, .0135), (R - .0035, .0172), (R - .0025, .0184), (R, .0186), (R + .0012, .0175), (R + .0012, .0135), (R, .0125), (R - .0025, .0125), (R - .0035, .0135)]
+    for m in (X, X2):
+        brass += [revolve(rim, m, 36, cap=False), revolve([(.0125, .0160), (.0125, .0178), (.0110, .0188), (.0070, .0190), (.0060, .0215), (.0040, .0228), (0, .0230)], m, 20)]
+        brass += [revolve([(.0024, .0160), (.0022, .0180), (0, .0188)], m @ Matrix.Translation((cos(a) * .0355, sin(a) * .0355, 0)), 8) for a in [(k + .5) / 4 * 2 * pi for k in range(4)]]
+    for k in range(6): a = k / 6 * 2 * pi; p = Vector((0, cos(a) * (R - .0012), sin(a) * (R - .0012))); brass.append(swept([c + p + Vector((-.014, 0, 0)), c + p + Vector((.014, 0, 0))], lambda t: ring(.0017, 8)))
+    coil = [(.004, -.0140)]
+    for k in range(10): x = -.0140 + k * .0028; coil += [(.0340, x + .0002), (.0353, x + .0009), (.0353, x + .0019), (.0340, x + .0026)]
+    lathe('ReelSpool', coil + [(.004, .0140)], LN, root, X, 28, 60)
+    # the crank: a curved brass arm with a walnut knob at one end and a counterweight at the other
+    kn = c + Vector((.0225, .0255, .0120)); u = (kn - c - Vector((.0225, 0, 0))); mid = c + Vector((.0225, 0, 0))
+    brass.append(swept(spline([mid - u * .52, mid - u * .2 + Vector((.0006, 0, .002)), mid + Vector((.001, 0, 0)), mid + u * .5 + Vector((.0006, 0, -.003)), kn], 4), lambda t: ring(.0030, 8, .6), up=(1, 0, 0)))
+    brass += [revolve([(.0052, -.002), (.0060, -.0005), (.0060, .002), (.0048, .0035), (0, .004)], Matrix.Translation(mid - u * .52) @ Matrix.Rotation(pi / 2, 4, 'Y'), 14), revolve([(.0050, -.002), (.0050, .0022), (.0040, .003), (0, .003)], Matrix.Translation(kn) @ Matrix.Rotation(pi / 2, 4, 'Y'), 14)]
+    K = Matrix.Translation(kn) @ Matrix.Rotation(pi / 2, 4, 'Y')
+    wood.append(revolve([(.0040, .0025), (.0056, .0040), (.0044, .0080), (.0050, .0130), (.0074, .0175), (.0078, .0205), (.0064, .0232), (.0030, .0242)], K, 14)); brass.append(revolve([(.0026, .0235), (.0024, .0250), (0, .0256)], K, 8))
+    # the foot: a saddle under the hoods, and a stem to the cage
+    brass += [slab([(.0125, -.031), (.0160, -.031), (.0186, -.020), (.0205, -.008), (.0205, .008), (.0186, .020), (.0160, .031), (.0125, .031)], .013, lambda u, v, w: (w, u, .243 + v), .0014, 2), cube((.022, .0060, .017), (0, .0215, .243), .0016, 2)]
+
+    lay = lambda name, parts, m, shade=35: add(name, *merge(parts), m, root, shade=shade)
+    lay('RodBrass', brass, BR, 40); lay('RodWrap', silk, SILK, 60); lay('RodWrapTrim', trim, TRIM, 40); lay('RodCorkRing', dark, CKD, 50); lay('RodSeat', wood, WAL, 40)
     # the line leaves the winding at the tangent toward the first guide
-    v = Vector((pts[0].y - c.y, pts[0].z - c.z)); D = v.length; a = math.atan2(v.y, v.x) + math.acos(.028 / D); off = Vector((0, c.y + .028 * cos(a), c.z + .028 * sin(a)))
-    tube('RodLine', [off] + pts + [tip], .0005, LN, root, 5)
-    empty('RodTip', (0, 0, 1.25), root)
+    v = Vector((pts[0].y - c.y, pts[0].z - c.z)); D = v.length; a = math.atan2(v.y, v.x) + math.acos(.0353 / D); off = Vector((0, c.y + .0353 * cos(a), c.z + .0353 * sin(a)))
+    tube('RodLine', [off] + pts + [tip], .0007, LN, root, 5)
+    empty('RodTip', tip, root)
 
 # ================================================================ the Christmas tree (Blender axes: pot at the origin)
 GIFTS = [(-.42, .28, .26, .22, .2, 'GiftRed', 'Ribbon'), (-.1, .5, .22, .22, .16, 'GiftGreen', 'RibbonRed'), (-.55, -.12, .2, .24, .24, 'GiftBlue', 'Ribbon'),

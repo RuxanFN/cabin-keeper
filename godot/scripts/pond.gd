@@ -337,7 +337,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 		return
 	for m in rk.find_children("RackRod*", "Node3D", true, false):
 		rack_rod.append(m)
-	rk.position = Vector3(DOCK_X + 0.95, 0, DOCK0 + 0.35)
+	rk.position = Vector3(DOCK_X + 0.95, -0.07, DOCK0 + 0.35)   # the snow lies 6 cm below the yard's zero here
 	rk.rotation.y = -PI / 2.0 + 0.2
 	add_child(rk)
 	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)

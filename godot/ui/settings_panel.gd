@@ -83,6 +83,7 @@ func _build_tabs() -> void:
 		b.text = t[1]
 		b.focus_mode = Control.FOCUS_NONE
 		b.theme_type_variation = "PxTab"
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.pressed.connect(show_tab.bind(t[0]))
 		row.add_child(b)
 		_tab_btns[t[0]] = b
@@ -338,6 +339,9 @@ class TSlider extends Control:
 	var _drag := false
 	var _quiet := false
 
+	func _init() -> void:
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
 	func set_value_no_signal(v: float) -> void:
 		_quiet = true
 		value = v
@@ -393,6 +397,7 @@ class TToggle extends Control:
 			accept_event()
 
 	func _ready() -> void:
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_k = 1.0 if on else 0.0
 
 	func _process(_dt: float) -> void:

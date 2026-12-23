@@ -65,7 +65,7 @@ const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Road_spurberm*", "Ground"
 ## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
 ## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
 ## the end, where the collider does not).
-const NO_RASTER := ["Road_terrainfar", "Road_lane", "Road_apron"]   # the far hillside and the apron: fields (add_field)
+const NO_RASTER := ["Road_terrainfar", "Road_terrainupland", "Road_lane", "Road_apron"]   # the far hillside and the apron: fields (add_field)
 ## Bare surfaces in the road and town zones: no snow on or just under them (the road, street, sidewalks, kerbs, squares,
 ## bridge decks and walks, the dock, porch decks, shop floors and the ice).
 const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "BayLine": true, "BridgePlank": true,

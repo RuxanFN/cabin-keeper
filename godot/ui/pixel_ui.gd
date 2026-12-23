@@ -89,6 +89,7 @@ static var _theme: Theme
 static var _font: FontFile
 static var _icons := {}
 static var _icon_px := 0
+static var _cursor_px := 0
 static var _art := {}
 static var _fixed := {}   ## box_at's, kept whatever the window does
 
@@ -117,6 +118,22 @@ static func theme() -> Theme:
 		_fill()
 		(Engine.get_main_loop() as SceneTree).root.size_changed.connect(_on_resize)
 	return _theme
+
+
+## The mouse in the same pixel art, at the same whole-number scale: the arrow, and the hand over anything to press. Called once at boot.
+static func cursors() -> void:
+	(Engine.get_main_loop() as SceneTree).root.size_changed.connect(_cursors)
+	_cursors()
+
+
+static func _cursors() -> void:
+	if px() == _cursor_px or not DisplayServer.has_feature(DisplayServer.FEATURE_CUSTOM_CURSOR_SHAPE):
+		return
+	_cursor_px = px()
+	for c in [["cursor", Input.CURSOR_ARROW, Vector2.ZERO], ["cursor_hand", Input.CURSOR_POINTING_HAND, Vector2(3, 0)]]:
+		var img: Image = load(ART % c[0]).get_image()
+		img.resize(img.get_width() * _cursor_px, img.get_height() * _cursor_px, Image.INTERPOLATE_NEAREST)
+		Input.set_custom_mouse_cursor(img, c[1], c[2] * _cursor_px)
 
 
 static func _on_resize() -> void:
@@ -502,6 +519,7 @@ static func key(text: String) -> PanelContainer:
 static func wire(b: Button) -> void:
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_entered.connect(func():
+		b.mouse_default_cursor_shape = Control.CURSOR_ARROW if b.disabled else Control.CURSOR_POINTING_HAND
 		if not b.disabled:
 			b.grab_focus())
 	b.focus_entered.connect(func():

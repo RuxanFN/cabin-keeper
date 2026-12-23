@@ -557,7 +557,7 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
 		else:
-			for test: Callable in [_steps_wrong, _snow_wrong, _jukebox_wrong, _traffic_wrong, _peaks_wrong, _far_ground_wrong,
+			for test: Callable in [_steps_wrong, _snow_wrong, _jukebox_wrong, _traffic_wrong, _peaks_wrong, _far_ground_wrong, CheckFalls.wrong.bind(road),
 					road.get_node("People").check,   # road_people.gd: the skier, the walker and the sledding kids
 					road.get_node("Life").check]:    # road_life.gd: the people at work along the drive, the birds
 				var bad: String = test.call()
@@ -617,6 +617,7 @@ func _town_checks(ok: String) -> void:
 		Engine.time_scale = pace
 		return gas)
 	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
+	await CheckRun.part("water", func(): return CheckFalls.town(town))   # it runs downstream
 	await CheckRun.part("props", func(): return CheckShopProps.run(town))   # the stores' clay props: there, one draw each, off the walkable ground
 	await CheckRun.part("life", func(): return town.get_node("Life").check())   # town_life.gd: places on the navmesh, opening hours
 	await CheckRun.part("clerks", func(): return await CheckTownLife.clerks(town.get_node("Life"), player))   # clerks, opening hours, closing up

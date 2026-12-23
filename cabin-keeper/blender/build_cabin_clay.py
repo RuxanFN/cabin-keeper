@@ -57,7 +57,7 @@ def sculpt_slots(c):
                 deep[ii] = scene(other, *co[ii].T) < -.004
                 for h, w in ((.006, .34), (.022, .30)): dark[ii] *= 1 - w * (1 - ss(scene(other, *(co[ii] + nn[ii] * h).T) / h, .1, .95))
             with ThreadPoolExecutor(CPU) as ex: list(ex.map(look, np.array_split(order, max(1, n // 4000))))
-            a = me.color_attributes['Col']; v = np.empty(n * 4, np.float32); a.data.foreach_get('color', v); v = v.reshape(-1, 4); v[:, :3] *= dark[:, None]; a.data.foreach_set('color', v.ravel())
+            a = me.color_attributes['Col']; v = np.empty(n * 4, np.float32); a.data.foreach_get('color', v); v = v.reshape(-1, 4); v[:, :3] *= dark[:, None]; a.data.foreach_set('color', v.ravel()); a = me.attributes['Dark']; v = np.empty(n, np.float32); a.data.foreach_get('value', v); a.data.foreach_set('value', v * dark)
             q = np.empty(len(me.polygons) * 4, np.int32); me.loops.foreach_get('vertex_index', q); gone = deep[q.reshape(-1, 4)].all(1); it = iter(gone); cull(o, lambda c_, n_: gone)
         o['S'] = c.S; out.append((slot, o))
     return out
