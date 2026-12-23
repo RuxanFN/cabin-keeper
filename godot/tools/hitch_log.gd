@@ -24,6 +24,8 @@ func _ready() -> void:
 	_world = get_parent()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	if OS.has_environment("QA_HITCH_SECS"):   # stop after so many seconds (the autopilot can park short of the bay at 1x)
+		get_tree().create_timer(float(OS.get_environment("QA_HITCH_SECS"))).timeout.connect(func(): get_tree().quit(0))
 	process_priority = -1000   # first in the frame, so its stamp sits between frames
 	process_physics_priority = -1000
 	get_tree().root.tree_exiting.connect(_summary)
@@ -86,7 +88,7 @@ func _summary() -> void:
 	var sum := 0.0
 	for t in s:
 		sum += t
-	print("HITCH summary: %d frames, mean %.2f ms, p99 %.1f, worst %.1f | over 16.7 ms %d, over 25 ms %d, over 40 ms %d" % [s.size(), sum / s.size(),
+	print("HITCH summary: %d frames, mean %.2f ms, median %.1f, p95 %.1f, p99 %.1f, worst %.1f | over 16.7 ms %d, over 25 ms %d, over 40 ms %d" % [s.size(), sum / s.size(), s[s.size() / 2], s[int(s.size() * 0.95)],
 		s[int(s.size() * 0.99)], s[-1], s.filter(func(t): return t > 16.7).size(), s.filter(func(t): return t > 25.0).size(),
 		s.filter(func(t): return t > 40.0).size()])
 

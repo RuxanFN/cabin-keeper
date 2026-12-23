@@ -65,6 +65,8 @@ func _life() -> TownLife:
 
 
 ## Where walkers run errands at `hour`: {name, pos (town space), yaw, pose, shop}. Shops only while open.
+var _browse := {}   ## place -> where a window shopper stands, found once
+
 func spots(hour: float) -> Array:
 	var out := []
 	var storm := _life().stormy()
@@ -74,7 +76,9 @@ func spots(hour: float) -> Array:
 		if n.begins_with("bench_") or n == "square" or n == "bridge_rail" or n.ends_with("_door_in"):
 			pass
 		elif n.ends_with("_door_out") and P.shop != "gas":   # a window to browse, beside the door, not in it
-			s.pos = _on_mesh(P.pos + Vector3(cos(P.yaw), 0, -sin(P.yaw)) * 1.2)
+			if not _browse.has(n):
+				_browse[n] = _on_mesh(P.pos + Vector3(cos(P.yaw), 0, -sin(P.yaw)) * 1.2)
+			s.pos = _browse[n]
 		else:
 			continue
 		if P.shop != "" and not TownPlaces.is_open(P.shop, hour):
@@ -89,18 +93,18 @@ func _on_mesh(p: Vector3) -> Vector3:
 	return _life().on_walk(p)
 
 
-## Someone else is there, headed there, or due there within the next game hour.
-func _claimed(spot: Dictionary, me: Guest) -> bool:
+## The spots someone else is at, headed to, or due at within the next game hour: name -> true.
+func _claimed(me: Guest) -> Dictionary:
+	var out := {}
 	for w in live:
-		if w != me and _st[w].spot.name == spot.name:
-			return true
+		if w != me:
+			out[_st[w].spot.name] = true
 	var life := _life()
 	var h := NightClock.sky_hour()
 	for f in TownFolk.everyone():
 		for ahead in [0.0, 0.5, 1.0]:
-			if TownFolk.where(f, minf(h + ahead, 30.0), life.walk_hours).place == spot.name:
-				return true
-	return false
+			out[TownFolk.where(f, minf(h + ahead, 30.0), life.walk_hours).place] = true
+	return out
 
 
 func _crowded(at: Vector3, me: Guest, r := 1.0) -> bool:
@@ -216,18 +220,23 @@ func _on_the_way(home: Vector3, to: Vector3, keeper: Node3D) -> Vector3:
 	return Vector3.INF
 
 
+var _try := 0
+
 func _spawn(keeper: Node3D, dog: bool) -> void:
 	var life := _life()
 	var h := NightClock.sky_hour()
 	var free := _free_cast(h)
 	if free.is_empty():
 		return
-	# those whose own door will do first, then a few others, met on their way from home
+	# those whose own door will do first, then a few others, met on their way from home; one a look (TICK): four at once,
+	# each with its routes, froze the drive into town for 30 ms a time
 	var at_door := free.filter(func(i): return _can_appear(life.to_world(TownFolk.CAST[i].home), keeper))
 	var cast := -1
 	var start := Vector3.ZERO
 	var spot := {}
-	for i in (at_door + free.filter(func(i): return not at_door.has(i))).slice(0, 4):
+	var order := (at_door + free.filter(func(i): return not at_door.has(i))).slice(0, 4)
+	_try += 1
+	for i in [order[_try % order.size()]]:
 		var home := life.to_world(TownFolk.CAST[i].home)
 		var door: bool = at_door.has(i)
 		var to := _pick_spot(null, home if door else keeper.global_position, h, dog)
@@ -299,11 +308,12 @@ func _spawn_mate(lead: Guest) -> void:
 
 func _pick_spot(me: Guest, at: Vector3, h: float, dog: bool) -> Dictionary:
 	var life := _life()
+	var taken := _claimed(me)
 	var ok := spots(h).filter(func(s):
 		if dog and (s.pose == "sit" or String(s.name).ends_with("_door_in")):
 			return false
 		var d := at.distance_to(life.to_global(s.pos))
-		return d > 4.0 and d < 60.0 and not _claimed(s, me) and not _crowded(life.to_global(s.pos), me))
+		return d > 4.0 and d < 60.0 and not taken.has(s.name) and not _crowded(life.to_global(s.pos), me))
 	return {} if ok.is_empty() else ok.pick_random()
 
 
