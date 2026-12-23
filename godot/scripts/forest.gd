@@ -157,6 +157,8 @@ func _ready() -> void:
 		var t: Dictionary = decor[d]
 		if t.kind == "Tree_far" and t.z > 8.0 and absf(t.x - Driveway.cx(t.z)) < 26.0:
 			t.kind = "Tree_pine%d" % (1 + d % 8)
+	decor = decor.filter(func(t): return not SledRun.on_run(t.x, t.z, 1.0))   # 2.0: felled for the sled run, after every other tree has its spot
+	shrubs = shrubs.filter(func(q): return not SledRun.on_run(q.origin.x, q.origin.z))
 	var src := TREES.instantiate()
 	var groups := {}   # "kind|cast|cell" -> [Transform3D]
 	var owners := {}   # "kind|cast|cell" -> [decor index]

@@ -88,7 +88,7 @@ func show_at(mph: float, tank: float, dt: float) -> void:
 	_fuel.queue_redraw()
 
 
-func _dot(ci: Control, x: int, y: int, c: Color, w := 1, h := 1) -> void:
+static func _dot(ci: Control, x: int, y: int, c: Color, w := 1, h := 1) -> void:
 	var p := PixelUi.px()
 	ci.draw_rect(Rect2(x * p, y * p, w * p, h * p), c)
 
@@ -110,7 +110,7 @@ func _draw_fuel() -> void:
 
 ## A red needle on a brass hub at (cx, cy), `a` anticlockwise from the right, `n` art pixels long: three wide by the hub,
 ## then two, then a point.
-func _needle(ci: Control, cx: int, cy: int, a: float, n: int) -> void:
+static func _needle(ci: Control, cx: int, cy: int, a: float, n: int) -> void:
 	var d := Vector2(cos(a), -sin(a))
 	var side := Vector2i(0, 1) if absf(d.x) > absf(d.y) else Vector2i(1, 0)
 	for i in range(-3, n):
