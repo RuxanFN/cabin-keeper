@@ -12,7 +12,7 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 - `docs/History/` (PORT, PORT_STATUS, HANDOFF, PARITY): history of the port. Not needed for new work.
 
 ## Godot
-- **Install:** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` and `godot_console --path godot --headless --import` once.
+- **Install:** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` and `godot_console --path godot --headless --import` once, and `godot_console --headless --path godot -- --inn --bake-colliders` (the baked colliders are not in git: bake again after pulling model changes, and always before exporting a build).
 - **Checks: one per change, never more (Kevin, 2026-12-21):** the one for the scene the change touches (`--inn --check`, `--road --check` or `--title --check`), or `-- --check` if no scene fits. Older plans and specs that say two are out of date. Extend the harness for every feature.
 - **The checks run headless and never draw a shader.** After a shader or lighting change, also take pictures in the real game: at eye level, on a clear and a foggy night (`GameState.n.event = "fog"`), and out along the road where it climbs, not only at the inn.
 - **After changes,** launch the game (`godot --path godot`, or `-- --road`, `-- --inn`) so the player can test it.

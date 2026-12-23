@@ -5,7 +5,7 @@ extends Node3D
 ## the chopping block dropped the frame rate to a few fps.
 ## Shapes come ready-made from data/colliders.res: reading a mesh back to build one stalls the renderer, which made the
 ## loading screen stutter. A mesh that is not in the file (new or changed) is built here as before. Bake it again with
-## `godot_console --headless --path godot -- --inn --bake-colliders`.
+## `godot_console --headless --path godot -- --inn --bake-colliders`. Not in git: every PC bakes its own (README, Setup).
 ## shortcut: baked by hand; switch to import-time colliders once the scenes settle. A small mesh you must walk through
 ## (an arch, a ladder) has to be bigger than SMALL or hollow-ness is lost.
 
