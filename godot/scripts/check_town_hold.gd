@@ -12,7 +12,6 @@ static func run(life: TownLife, player: Node3D) -> String:
 	var at := player.global_position
 	var yaw := player.rotation.y
 	life.crowd.enable(false)
-	CheckTownLife.clear(life)
 	var why = await _run(life, player)   # untyped: a script error inside returns null
 	for w in life.crowd.live.duplicate():
 		life.crowd._free(w, "checked")

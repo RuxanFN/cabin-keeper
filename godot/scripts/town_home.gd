@@ -10,6 +10,7 @@ const HOUSE_Y := 0.12   ## town_map.py places every building here
 const OPEN := 1.5       ## radians into the house, as DoorSwing's
 const DRAWN := 0.27     ## a curtain panel's width drawn back
 
+var built := false   ## every room is hung (_build)
 var rooms := {}    ## house -> {xf, root, door, inner, lamp, mesh, lit, clear}
 var inside := {}   ## key -> {body, house, todo, idle, door, spot, out_y, sit_k}
 var _upstairs := {}
@@ -31,6 +32,8 @@ func _build() -> void:
 		var house := String(b.key)
 		if not TownHomes.HOUSES.has(house):
 			continue
+		if LoadingScreen.covering:   # a house a frame: all ten were a 200 ms frame
+			await get_tree().process_frame
 		var basis := Basis(Vector3.UP, float(b.yaw))
 		var xf := Transform3D(basis, Vector3(float(b.x), HOUSE_Y, float(b.z)) + basis.z * float(b.d) / 2.0)
 		var mesh := town.find_child("Bld_%sMesh" % house, true, false) as MeshInstance3D
@@ -91,6 +94,7 @@ func _build() -> void:
 		# no snow falls in the room (snowfall.gd)
 		var half := Vector3(w / 2.0, 1.6, 2.4)
 		Snowfall.dry[house] = [(life.global_transform * xf.translated_local(Vector3(0, 1.6, -half.z))).affine_inverse(), half]
+	built = true
 
 
 func _exit_tree() -> void:

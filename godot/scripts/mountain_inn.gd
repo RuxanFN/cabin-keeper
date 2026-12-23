@@ -19,6 +19,7 @@ var _yard: Node3D
 ## Run by the loading screen on a worker thread, before this scene is in the tree (a direct launch never calls it).
 func prepare() -> void:
 	$Inn.prepare(true)
+	CarDents.scratches()
 	_make_yard()
 	add_child(_yard)   # in the scene from the start: under a loading screen the build takes many frames, and yard pieces settle onto this ground early
 
@@ -84,9 +85,8 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
-	var own_checks := "--check" in args and "--title" not in args and CheckRun.wants("inn")   # `--title --check` checks the way in (title_check.gd), not the inn
+	var own_checks := "--check" in args and "--title" not in args   # `--title --check` checks the way in (title_check.gd), not the inn
 	if own_checks:
-		CheckRun.yard_left = 4
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
@@ -95,8 +95,9 @@ func _ready() -> void:
 	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
-	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
-	for f in 4:
+	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
+	$Inn.add_child(snow_dress)
+	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
 		await LoadingScreen.step(0.99)
 	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
 	add_child(drive)
@@ -364,18 +365,17 @@ func _ground() -> void:
 				continue
 			var box: AABB = mi.global_transform * mi.get_aabb()
 			if box.position.z < YardFence.FZ1 and box.position.x < YardFence.FX and box.end.x > -YardFence.FX:
-				CheckRun.fail("%s reaches into the fenced yard (%s)" % [mi.name, box])
-				if "--title" in args:   # title_check.gd ends that run, not CheckRun
-					get_tree().quit(1)
+				push_error("CHECK FAILED: %s reaches into the fenced yard (%s)" % [mi.name, box])
+				get_tree().quit(1)
 
 
 func _check_drive(drive: Driveway) -> void:
 	var bad: String = await drive.check()
 	if bad != "":
-		CheckRun.fail("driveway: " + bad)
+		push_error("CHECK FAILED: driveway: " + bad)
+		get_tree().quit(1)
 	else:
 		print("driveway: ok (%d lamps, %d markers, %d hoof prints)" % [drive.lamps.size(), drive.markers, drive.hoof_prints])
-	CheckRun.yard_left -= 1
 
 
 func _check_trails(trails: SnowTrails) -> void:
@@ -383,18 +383,18 @@ func _check_trails(trails: SnowTrails) -> void:
 	await get_tree().physics_frame   # the yard's colliders are in
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
-		CheckRun.fail("snow trails: " + bad)
-	CheckRun.yard_left -= 1
+		push_error("CHECK FAILED: snow trails: " + bad)
+		get_tree().quit(1)
 
 
 func _check_dress() -> void:
 	var dress := $Inn.get_node_or_null("SnowDress") as SnowDress
 	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
 	if bad != "":
-		CheckRun.fail("snow dress: " + bad)
+		push_error("CHECK FAILED: snow dress: " + bad)
+		get_tree().quit(1)
 	else:
 		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
-	CheckRun.yard_left -= 1
 
 
 ## The Blender models (blender/upgrades.py) still carry the nodes and materials the game takes hold of by name.
@@ -469,8 +469,8 @@ func _check_pass2() -> void:
 				await get_tree().process_frame
 			bad = tune.batched.check()
 	if bad != "":
-		CheckRun.fail("graphics pass 2: " + bad)
-	CheckRun.yard_left -= 1
+		push_error("CHECK FAILED: graphics pass 2: " + bad)
+		get_tree().quit(1)
 
 
 func _pines() -> void:

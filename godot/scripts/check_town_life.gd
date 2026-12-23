@@ -209,16 +209,6 @@ static func regulars(world: Node, player: Node3D) -> String:
 	return why
 
 
-## Nobody has a body, in the street or at home: each part starts from this, whatever ran before it (or nothing: `--only`).
-static func clear(life: TownLife) -> void:
-	for k in life.bodies.keys():
-		life._free(k, "checked")
-	for k in life.homes.inside.keys():   # and whoever an earlier check left indoors: they would still be walking out
-		life.homes.inside[k].body.queue_free()
-		life.homes.inside.erase(k)
-	life.events.clear()
-
-
 ## The keeper stands `off` m from `p` (world) along `away` (town space: the town is turned in the world), looking further
 ## that way, so what the check watches stays out of view.
 static func _stand_off(player: Node3D, p: Vector3, off: float, away: Vector3) -> void:
@@ -239,7 +229,7 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	NightClock.hold = 17.0
 	if TownFolk.where(hz, 17.0, life.walk_hours).place != "bench_square_1" or TownFolk.where(hz, 17.0, life.walk_hours).walking:
 		return "town life: the check expects Hazel on bench_square_1 at 5 PM"
-	clear(life)
+	life.events.clear()
 	_stand_off(player, life.to_world("bench_square_1"), 10.0, Vector3(1, 0, 0))
 	var b: Guest = null
 	for _k in 40:

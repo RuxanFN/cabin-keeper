@@ -205,7 +205,6 @@ func _ready() -> void:
 ## headless one a frame on this one (its renderer can't make meshes on two threads at once).
 func _warm() -> void:
 	var looks: Array = _folk.values().map(func(f): return f.look) + TownFolk.OUTFITS
-	Guest.warm(looks.pop_back())   # the first makes the textures they all share
 	if DisplayServer.get_name() == "headless":
 		for look in looks:
 			if not is_inside_tree():
@@ -213,15 +212,16 @@ func _warm() -> void:
 			Guest.warm(look)
 			await get_tree().process_frame
 	else:
-		_job = WorkerThreadPool.add_group_task(func(i: int) -> void:
-			if not _leaving:
-				Guest.warm(looks[i]), looks.size())
-		while not WorkerThreadPool.is_group_task_completed(_job):
-			await get_tree().process_frame
-			if _leaving:
-				return   # _exit_tree has ended the job
-		WorkerThreadPool.wait_for_group_task_completion(_job)
-		_job = -1
+		for batch: Array in [[looks.pop_back()], looks]:   # the first alone: it makes the textures they all share
+			_job = WorkerThreadPool.add_group_task(func(i: int) -> void:
+				if not _leaving:
+					Guest.warm(batch[i]), batch.size())
+			while not WorkerThreadPool.is_group_task_completed(_job):
+				await get_tree().process_frame
+				if _leaving:
+					return   # _exit_tree has ended the job
+			WorkerThreadPool.wait_for_group_task_completion(_job)
+			_job = -1
 	warmed = true
 	Guest.warmed = true
 

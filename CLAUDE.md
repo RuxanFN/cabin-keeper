@@ -13,7 +13,7 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 
 ## Godot
 - **Install:** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` and `godot_console --path godot --headless --import` once, and `godot_console --headless --path godot -- --inn --bake-colliders` (the baked colliders are not in git: bake again after pulling model changes, and always before exporting a build).
-- **Checks: one per change, never more (Kevin, 2026-12-21):** the one for the scene the change touches (`--inn --check`, `--road --check` or `--title --check`), or `-- --check` if no scene fits. While working, run only the part you touch: `--inn --check --only town` (or `inn`, `drive`, or one part such as `meet`; names in `godot/scripts/check_run.gd`). That is for quick retries: the one check before a merge is the full one. **No game code changed, no check:** docs, notes, `.gitignore` and other git or Claude setup need none. Older plans and specs that say two are out of date. Extend the harness for every feature.
+- **Checks: one per change, never more (Kevin, 2026-12-21):** the one for the scene the change touches (`--inn --check`, `--road --check` or `--title --check`), or `-- --check` if no scene fits. Older plans and specs that say two are out of date. Extend the harness for every feature.
 - **The checks run headless and never draw a shader.** After a shader or lighting change, also take pictures in the real game: at eye level, on a clear and a foggy night (`GameState.n.event = "fog"`), and out along the road where it climbs, not only at the inn.
 - **After changes,** launch the game (`godot --path godot`, or `-- --road`, `-- --inn`) so the player can test it.
 - **UI: wood and paper (Kevin, 2026-12-20):** hand-drawn pixel art to match the logo: cream paper panels framed in snowy logs, nailed plank buttons, headings on a signboard, a HUD that floats over the scene. Quality over quantity: it ships on Steam. Use `godot/ui/pixel_ui.gd` (`PixelUi`) and the art in `godot/tools/bake_ui_art.py`; no `StyleBoxFlat`, gradients or smooth icons in new UI. Silkscreen for titles, names, buttons, keys and numbers; Nunito for sentences. Every screen has the look now except Ada's letter in the intro. Design: `docs/superpowers/specs/2026-12-20-pixel-ui-design.md`.
@@ -23,7 +23,7 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 
 ## Working together
 Two people build this game, each with their own Claude. The shared copy is the private GitHub repo (`origin`). GitHub accounts: `RuxanFN` (owner) and `CKS1129`.
-- Start every session with `node godot/tools/refresh_main.mjs` (game closed), so you have the other person's latest work: it pulls `main` in the main folder, imports and bakes the colliders, and does nothing when all is current. New worktrees copy their import cache from there.
+- Start every session with `git pull` on `main`, so you have the other person's latest work.
 - Never commit straight to `main`. Work on a branch, push it, and open a pull request. Merge only after the other person (or their Claude) has looked at it, unless the owner says otherwise.
 - Keep pull requests small and merge them soon. Long-lived branches end in merge conflicts.
 - Handing off mid-task (usage ran out, end of day): commit the work in progress to the branch, push it, and say in the PR description what is done and what is left.
