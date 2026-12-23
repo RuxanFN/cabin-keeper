@@ -24,9 +24,17 @@ static func wants(part: String) -> bool:
 	return o.is_empty() or part in o or part in TOWN and "town" in o
 
 
-## Names in `--only` that are no part: a typo must not pass by running nothing.
+## The names `--only` takes on this run's route: `village` is the walk at the far village without the drive down to it.
+static func names() -> Array:
+	var args := OS.get_cmdline_user_args()
+	if "--village" in args:
+		return ["village"]
+	return [] if "--pass" in args else ["town"] + PARTS
+
+
+## Names in `--only` that are no part here: a typo must not pass by running nothing.
 static func unknown() -> Array:
-	return Array(only()).filter(func(n): return n != "town" and n not in PARTS)
+	return Array(only()).filter(func(n): return n not in names())
 
 
 static func fail(why: String) -> void:

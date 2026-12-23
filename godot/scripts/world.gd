@@ -66,6 +66,7 @@ var _top := 0.0
 var _last_us := 0
 var _scene: Node
 var _done := false
+var _parked_at := Vector3.ZERO   ## where _park_at_end left the car
 var _drive_from := 0.0
 var _drive_s := 0.0           ## --inn: where the driveway (and its bend) ends along the autopilot's path
 var _lane_s := INF            ## --village: where the lane starts along the autopilot's path (slow down the hairpins from there)
@@ -80,7 +81,7 @@ func _init(car_: VehicleBody3D, player_: CharacterBody3D) -> void:
 func _ready() -> void:
 	_scene = get_tree().current_scene
 	if "--check" in args and not CheckRun.unknown().is_empty():
-		push_error("CHECK FAILED: --only takes town, %s; not %s" % [", ".join(CheckRun.PARTS), CheckRun.unknown()])
+		push_error("CHECK FAILED: --only takes %s here; not %s" % [", ".join(CheckRun.names()), CheckRun.unknown()])
 		get_tree().quit(1)
 		return
 	CarRadio.warm()
@@ -411,6 +412,9 @@ func _start_autopilot() -> void:
 				await get_tree().process_frame
 			CheckRun.finish(get_tree(), "the inn")
 		return
+	if "--check" in args and village and not CheckRun.wants("drive"):   # `--only village`
+		_to_village()
+		return
 	if "--check" in args and from_inn and branch.is_empty():   # getting in and out never flings the car (before the autopilot takes the wheel)
 		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
 		if bad != "":
@@ -553,6 +557,24 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 
 ## The wagon and the keeper put in the town's bay without the drive (`--only`, or a drive that failed), then the town's checks.
 func _to_town() -> void:
+	await _park_at_end(func(): return town != null and _reveal.is_empty())
+	if town == null:
+		CheckRun.fail("the town never streamed in")
+		CheckRun.finish(get_tree(), "")
+		return
+	_town_checks("the town, without the drive")
+
+
+## `--village --only village`: the same by the village's signpost, then its walk.
+func _to_village() -> void:
+	if not await _park_at_end(settled):
+		CheckRun.fail("the village: the world was not all in after two minutes")
+	_village_walk(_parked_at)
+
+
+## The wagon stands where the route ends and the keeper gets out of it, once `ready` says the world there is in. False if it
+## never was.
+func _park_at_end(ready: Callable) -> bool:
 	Engine.time_scale = 4.0   # as on the drive (_start_autopilot)
 	if not car.driving:
 		car.interact(player)
@@ -561,16 +583,15 @@ func _to_town() -> void:
 	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO
 	var until := Time.get_ticks_msec() + 120000
-	while (town == null or not _reveal.is_empty() or car._blend) and Time.get_ticks_msec() < until:
+	var ok: bool = ready.call()
+	while (not ok or car._blend) and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+		ok = ready.call()
 	for _k in 60:   # down on its wheels
 		await get_tree().physics_frame
+	_parked_at = car.global_position
 	car.get_out()
-	if town == null:
-		CheckRun.fail("the town never streamed in")
-		CheckRun.finish(get_tree(), "")
-		return
-	_town_checks("the town, without the drive")
+	return ok
 
 
 ## Each part of the town (CheckRun.TOWN), one after the other; a failure doesn't stop the rest.
@@ -672,7 +693,7 @@ func _village_walk(car_at: Vector3) -> void:
 		return
 	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
 	var deepest: float = SnowTrails.inst.deepest_tyre if SnowTrails.inst else 0.0
-	if deepest > -0.05:
+	if deepest > -0.05 and CheckRun.wants("drive"):   # `--only village` never drove
 		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % deepest)
 		return
 	var bad := _snow_wrong()
