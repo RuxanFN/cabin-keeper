@@ -37,6 +37,8 @@ func run(host: Node) -> String:
 	Engine.time_scale = 4.0
 	var why := _engine_voice()
 	if why == "":
+		why = await _chassis()
+	if why == "":
 		why = await _drive()
 	if why == "":
 		why = await _parts(rider)
@@ -161,6 +163,44 @@ func _secs(s: float, track := false) -> void:
 			var v := _car.linear_velocity
 			if v.length() > 3.0:
 				_max_slip = maxf(_max_slip, rad_to_deg(absf(atan2(b.x.dot(v), -b.z.dot(v)))))
+
+
+## The suspension under the car (car_chassis.gd): standing on the flat it sits as modelled; with a block under one front
+## wheel that axle tilts, the spring there bends and its coil is shorter than the far one's, and every part still reaches
+## what it is bolted to.
+func _chassis() -> String:
+	await _secs(2.0)
+	var ch: CarChassis = _car.chassis
+	if absf(ch.axles[0].position.y - _car.HUB_REST) > 0.03 or absf(ch.axles[1].position.y - _car.HUB_REST) > 0.03:
+		return "chassis: standing, the axles sit %.3f and %.3f up, modelled at %.2f" % [ch.axles[0].position.y, ch.axles[1].position.y, _car.HUB_REST]
+	var block := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(0.5, 0.12, 0.9)
+	block.add_child(shape)
+	block.position = _car.to_global(Vector3(-0.8, 0, -1.2)) * Vector3(1, 0, 1) + PAD * Vector3.UP + Vector3.UP * 0.06
+	add_child(block)
+	_car.global_position.y += 0.2
+	await _secs(2.0)
+	var coil := func(c: String) -> float: return _car.get_node("Model").find_child("Shock%sCoil" % c).basis.y.length()
+	var why := ""
+	if ch.axles[0].rotation.z > -0.02 or absf(ch.axles[1].rotation.z) > absf(ch.axles[0].rotation.z):
+		why = "chassis: a block under the front left wheel tilts the axles %.3f and %.3f rad" % [ch.axles[0].rotation.z, ch.axles[1].rotation.z]
+	elif coil.call("FL") > coil.call("FR") - 0.05 or ch.springs[0].get_blend_shape_value(0) < ch.springs[1].get_blend_shape_value(0) + 0.1:
+		why = "chassis: over the block the front coils are %.2f and %.2f long, the leaves bent %.2f and %.2f" % [coil.call("FL"), coil.call("FR"), ch.springs[0].get_blend_shape_value(0), ch.springs[1].get_blend_shape_value(0)]
+	for l in ch.links:
+		var gap: float = (ch._local(l[0]) * Vector3(0, l[4], 0) if l[5] else ch._at(l[1])).distance_to(ch._at(l[1]))
+		if gap > 0.002:
+			why = "chassis: %s ends %.3f m from %s" % [l[0].name, gap, l[1].name]
+	for i in 4:
+		var hub: Vector3 = _car._pivots[i].position
+		if absf(ch.axles[i / 2].basis.y.dot(hub - ch.axles[i / 2].position)) > 0.01:
+			why = "chassis: wheel %d came off its axle" % i
+		if _car._pivots[i].basis.determinant() < 0.0:
+			why = "chassis: wheel %d is drawn mirrored" % i
+	block.queue_free()
+	await _secs(1.0)
+	return why
 
 
 func _drive() -> String:

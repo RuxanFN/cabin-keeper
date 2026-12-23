@@ -13,6 +13,12 @@ var price := false:
 			icon = null
 		queue_redraw()
 
+var dim := false:   ## too dear, but still pressable (it says why): pale wood, dark ink
+	set(v):
+		dim = v
+		theme_type_variation = "PlankDim" if v else "PlankSmall"
+		queue_redraw()
+
 
 func _init(label := "") -> void:
 	text = label
@@ -34,4 +40,4 @@ func _draw() -> void:
 	var words := get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size")).x
 	var room := size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT)
 	var at := Vector2(box.get_margin(SIDE_LEFT) + (room - icon.get_width() - gap - words) * 0.5, (size.y - p - icon.get_height()) * 0.5 + (p if button_pressed else 0))
-	draw_texture(icon, (at / p).round() * p, Color(1, 1, 1, 0.6) if disabled else Color.WHITE)
+	draw_texture(icon, (at / p).round() * p, Color(1, 1, 1, 0.6) if disabled or dim else Color.WHITE)

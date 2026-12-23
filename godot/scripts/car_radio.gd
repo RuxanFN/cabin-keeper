@@ -26,7 +26,7 @@ const FADE_T := 0.6
 var station := 0           ## 0 off, else STATIONS[station - 1]
 static var _streams := {}  ## path -> AudioStreamMP3, shared by the car radio and the diner's jukebox
 static var _requested := {}   ## paths warm() asked the loader for, on its threads
-var _banner: Control
+var _banner: PanelContainer   ## a slip of paper: genre, station, place on the dial
 var _kick: Label
 var _name: Label
 var _dial: Label
@@ -56,17 +56,19 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
-	_banner = VBoxContainer.new()
-	_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_banner = PanelContainer.new()
+	_banner.theme = PixelUi.theme()
+	_banner.theme_type_variation = "PxNoteCard"
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner.add_theme_constant_override("separation", 0)
 	_banner.modulate.a = 0.0
 	layer.add_child(_banner)
-	_kick = UiStyle.label(UiStyle.PIXEL, 14, UiStyle.GOLD, 0.12)
-	_name = UiStyle.label(UiStyle.PIXEL, 34, UiStyle.CREAM, 0.06)
-	_dial = UiStyle.label(UiStyle.UI_800, 16, UiStyle.CREAM_2)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(120, 0), 1)
+	_banner.add_child(col)
+	_kick = PixelUi.label("", "PxHead", HORIZONTAL_ALIGNMENT_CENTER)
+	_name = PixelUi.label("", "PxBig", HORIZONTAL_ALIGNMENT_CENTER)
+	_dial = PixelUi.label("", "PxText", HORIZONTAL_ALIGNMENT_CENTER)
 	for l in [_kick, _name, _dial]:
-		_banner.add_child(l)
+		col.add_child(l)
 
 
 static func has_tapes() -> bool:
@@ -93,6 +95,8 @@ func tune(i: int) -> void:
 	_kick.text = st.genre.to_upper() if station > 0 else ""
 	_name.text = st.name if station > 0 else "RADIO OFF"
 	_dial.text = (st.dial if is_tape() else st.dial + " FM") if station > 0 else ""
+	_kick.visible = station > 0
+	_dial.visible = station > 0
 	_show = SHOW_T + FADE_T
 
 
@@ -181,6 +185,8 @@ func _process(dt: float) -> void:
 		m.emission_energy_multiplier = 1.6 if tape_on else 0.0
 	_wow += dt
 	pitch_scale = 1.0 + (sin(_wow * 0.9) * 0.004 + sin(_wow * 7.3) * 0.0015 if tape_on else 0.0)   # the tape's wow and flutter
-	_banner.offset_top = UiStyle.u() * 5.0
+	var p := PixelUi.px()
+	_banner.reset_size()
+	_banner.position = Vector2(roundf((_banner.get_viewport_rect().size.x - _banner.size.x) / 2.0 / p), 30) * p   # under the key caps
 	_show = maxf(_show - dt, 0.0)
 	_banner.modulate.a = clampf(_show / FADE_T, 0.0, 1.0)

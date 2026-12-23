@@ -744,7 +744,7 @@ func set_plate() -> void:
 		l.pixel_size = minf(PLATE_W / maxf(w, 1.0), PLATE_H / float(l.font_size))
 
 
-## A small cream-on-dark panel with one line to type the car's name into (10 letters, Enter keeps it, Esc leaves it).
+## A paper panel with one line to type the car's name into (10 letters, Enter keeps it, Esc leaves it).
 func ask_name() -> void:
 	if _name_panel or GameState.ui_open:
 		return
@@ -755,42 +755,29 @@ func ask_name() -> void:
 	add_child(layer)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = PixelUi.theme()
 	layer.add_child(root)
-	var bd := UiStyle.backdrop()
-	bd.set_anchors_preset(Control.PRESET_CENTER)
-	bd.custom_minimum_size = Vector2(520, 220)
-	bd.position = -bd.custom_minimum_size / 2.0
-	root.add_child(bd)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 10)
-	box.custom_minimum_size = Vector2(360, 0)
-	box.position = Vector2(-180, -60)
-	root.add_child(box)
-	var title := UiStyle.label(UiStyle.PIXEL, 15, UiStyle.GOLD, 0.1)
-	title.text = "NAME THE CAR"
-	box.add_child(title)
+	root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))
+	var cc := PixelUi.on_grid(CenterContainer.new())
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(cc)
+	var sheet := PixelUi.panel("Name the car")
+	cc.add_child(sheet)
+	var box := PixelUi.fit(VBoxContainer.new(), Vector2(170, 0), 6)
+	sheet.add_child(box)
 	var line := LineEdit.new()
 	line.max_length = NAME_MAX
 	line.text = car_name()
 	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 22))
-	line.add_theme_font_size_override("font_size", 22)
-	line.add_theme_color_override("font_color", UiStyle.CREAM)
-	line.add_theme_color_override("caret_color", UiStyle.GOLD)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(UiStyle.BAR, 0.85)
-	sb.border_color = Color(UiStyle.CREAM, 0.3)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	line.add_theme_font_override("font", PixelUi.pixel_font())
+	line.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxBig"))
+	line.add_theme_color_override("font_color", PixelUi.INK)
+	line.add_theme_color_override("caret_color", PixelUi.INK)
 	for s in ["normal", "focus"]:
-		line.add_theme_stylebox_override(s, sb)
+		line.add_theme_stylebox_override(s, PixelUi.theme().get_stylebox("panel", "PxKey"))
 	box.add_child(line)
-	var hint := UiStyle.label(UiStyle.PIXEL, 11, Color(UiStyle.CREAM, 0.7), 0.06)
-	hint.text = "ENTER  KEEP IT    ESC  NEVER MIND"
+	var hint := KbdLine.new()
+	hint.set_text("{ENTER} keep it · {ESC} never mind")
 	box.add_child(hint)
 	_name_panel = layer
 	line.text_submitted.connect(func(t: String): _close_name(t))

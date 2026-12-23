@@ -100,6 +100,7 @@ var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneyS
 var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last press
 var _track_s: Array[float] = [0.0, 0.0, 0.0, 0.0]   ## how far each tyre has rolled on snow (its tread bars run on from there)
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local
+var chassis: CarChassis            ## the axles, springs, dampers and shafts underneath (car_chassis.gd)
 var tug := 0.0                     ## rad the road pulls the steering this tick (slush, puddles, ice): the wheel and the mittens show it
 var surface: Array[String] = ["", "", "", ""]   ## the road patch under each wheel (road_patches.gd): "", ice, slush, puddle
 var _tug_want := 0.0
@@ -132,6 +133,7 @@ func _ready() -> void:
 				mi.set_surface_override_material(s, m)
 				_lens.get_or_add(m.resource_name, []).append(m)
 	_set_lights(false)
+	chassis = CarChassis.new(self, $Model)
 	parts = CarParts.new()
 	add_child(parts)
 	trip = CarTrip.new()
@@ -572,7 +574,7 @@ func _physics_process(dt: float) -> void:
 	_engine_sound(dt)
 	_tracks()
 	_roll_sound(dt)
-	_fit_wheels()
+	_fit_wheels(dt)
 
 
 ## Godot's wheel ray starts a tyre radius above the mount but scales the hit by the shorter ray, so a VehicleWheel3D sits
@@ -580,14 +582,18 @@ func _physics_process(dt: float) -> void:
 ## pivots keep each wheel's steering and spin, but their height comes from a fan of rays under the tyre's footprint: the
 ## hub rises to clear the highest of them, so the tyre rests on the road and rides up a curb's edge. Rays, not a shape
 ## sweep: the road trimeshes only collide from above with backface_collision, which shape casts ignore. The mounts sit
-## at .41 (drive_car.tscn) so that with the ray's error the body rides at the model's height (hub .38 up, radius .38).
-const FIT_UP := 0.05   ## m above the mount the rays start: about as high as the tyre fits in its arch
+## at .38 (drive_car.tscn) so that with the ray's error the body rides at the model's height (hub .35 up, radius .38: the
+## ground is 3 cm below the model's origin). The axles, springs and dampers then follow the hubs (car_chassis.gd).
+const FIT_UP := 0.08   ## m above the mount the rays start: about as high as the tyre fits in its arch
+const HUB_REST := 0.35 ## m up the hubs sit with the car standing on the flat (build_car.py HZ)
+const DROOP := 0.10    ## m a hub may hang below where it rests: as far as the springs let an axle down
 const FIT_ALONG := [-0.3, -0.15, 0.0, 0.15, 0.3]   ## m ahead of the hub each ray falls
 const FIT_ACROSS := [-0.1, 0.1]                    ## m out along the axle
 var _fit := PhysicsRayQueryParameters3D.new()
 
 
-func _fit_wheels() -> void:
+func _fit_wheels(dt: float) -> void:
+	var hubs: Array[Transform3D] = []
 	var space := get_world_3d().direct_space_state
 	_fit.exclude = [get_rid()]
 	_fit.collision_mask = collision_mask
@@ -596,6 +602,8 @@ func _fit_wheels() -> void:
 	for i in 4:
 		var w: VehicleWheel3D = _wheels[i]
 		var t := w.transform
+		if t.basis.determinant() < 0.0:   # Godot hands out the wheel's basis mirrored: the letters on the tyres would read backwards
+			t.basis.z = -t.basis.z
 		var r := w.wheel_radius * 0.97   # the tread blocks may kiss the road
 		var reach := w.wheel_rest_length + w.suspension_travel + FIT_UP + r
 		var axle := w.global_basis.x.normalized()
@@ -611,7 +619,11 @@ func _fit_wheels() -> void:
 					low = minf(low, up.dot(_fit.from - hit.position) - sqrt(r * r - f * f))
 		if low < INF:
 			t.origin = _mounts[i] + Vector3.UP * (FIT_UP - maxf(low, 0.0))
-		_pivots[i].transform = t
+		t.origin.y = maxf(t.origin.y, HUB_REST - DROOP)
+		hubs.append(t)
+	chassis.fit(hubs, steering, (_wheels[2].get_rpm() + _wheels[3].get_rpm()) / 2.0 * TAU / 60.0, dt)
+	for i in 4:
+		_pivots[i].transform = hubs[i]
 
 
 ## Black ice, slush and puddles on the road (road_patches.gd), wheel by wheel: ice takes most of a tyre's grip, slush and

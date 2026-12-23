@@ -4,7 +4,7 @@ extends Node3D
 ## in on carries on east as Main Street, over a stone bridge, to the market square (gazebo, cocoa stalls, the big pine)
 ## with the town hall on its north side. Lanes curve off it to the houses, a covered bridge, the falls overlook and the
 ## mill, the chapel, and the lake. world.gd streams this in as a zone (`zone`), placed by the road's TownAt empty.
-## Models: build_town.py + town_map.py (Town_ground, Town_buildings, the shops, Town_inn, Town_forsale, Town_welcome);
+## Models: build_town.py + town_map.py (Town_ground, Town_buildings, the shops, Town_inn, Town_welcome) and the clay_*.glb you see over them;
 ## town_map.py also writes data/town_layout.json: where the shops, inn and sign stand, the buildings' box colliders, the
 ## lamps, the traffic lights, the trees and the invisible walls round the town. The buildings have outsides only.
 
@@ -15,19 +15,7 @@ const SIGNAL := preload("res://scenes/signal.tscn")
 const WATER := preload("res://shaders/town_water.gdshader")
 
 ## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
-## The town sign, the diner, the shops on the square and the library carry modelled letters (build_town.py `letters`), so they get no labels here.
 const UPLIGHT := Color(1, 0.8, 0.55)
-
-## node -> [text, colour, font size]: written on the model's SignText empty in the cream pixel font
-const SIGNS := {
-	"ForSale": ["FOR\nSALE", Color("#B8322E"), 20],
-}
-## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards
-const BOARDS := {
-	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
-	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],
-	"nuts": ["ROAST NUTS", Color("#F4E8D4"), 16, false],
-}
 
 var zone := false   ## set by world.gd
 var layout := {}
@@ -54,15 +42,8 @@ func _dress() -> void:
 		if n:
 			var p: Dictionary = place[k]
 			n.transform = Transform3D(Basis(Vector3.UP, float(p.yaw)), Vector3(float(p.x), float(p.y), float(p.z)))
-	for k in SIGNS:   # Blender suffixes the copies (SignText_001); a SignText_<board key> is a board's, not the shop's
-		var at := get_node(k).find_children("SignText*", "", true, false).filter(func(n): return not BOARDS.has(String(n.name).trim_prefix("SignText_")))[0] as Node3D
-		at.add_child(_label(SIGNS[k][0], SIGNS[k][1], SIGNS[k][2], false))
 	_uplights(get_node("Welcome"))
-	for at in find_children("SignText_*", "", true, false):
-		var key := String(at.name).trim_prefix("SignText_")
-		if BOARDS.has(key):
-			var b: Array = BOARDS[key]
-			at.add_child(_label(b[0], b[1], b[2], b[3]))
+	_houses()
 	_water()
 	_trees()
 	_solids()
@@ -91,20 +72,6 @@ func _dress() -> void:
 		sg.group = int(l.group)
 		sg.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.14, float(l.z)))
 		add_child(sg)
-
-
-func _label(text: String, col: Color, size: int, lit: bool) -> Label3D:
-	var l := Label3D.new()
-	l.text = text
-	l.font = UiStyle.font(UiStyle.PIXEL, size)
-	l.font_size = size
-	l.pixel_size = 0.01
-	l.modulate = col
-	l.outline_size = 0
-	l.position.z = 0.012   # just proud of the board
-	l.shaded = not lit     # the diner's neon glows
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	return l
 
 
 ## A spotlight in each Uplight empty, aimed at the sign's text (both are children of the model's root, so local maths
@@ -193,6 +160,22 @@ func _maples(parent: Node3D) -> void:
 		inst.multimesh = mm
 		parent.add_child(inst)
 	src.free()
+
+
+## The houses, the mill and the boathouse in clay (build_houses.py), each over its shell; a home's front door goes on the
+## hinge town_home.gd swings.
+func _houses() -> void:
+	for b in layout.get("buildings", []):
+		var clay := get_node_or_null("Houses/" + String(b.key)) as Node3D
+		if clay == null:
+			continue
+		var basis := Basis(Vector3.UP, float(b.yaw))
+		clay.transform = Transform3D(basis, Vector3(float(b.x), 0.12, float(b.z)) + basis.z * float(b.d) / 2.0)
+		var leaf := clay.find_child("HomeLeafClay*", true, false) as Node3D
+		if leaf:
+			leaf.owner = null
+			leaf.reparent($Buildings.find_child("Bld_" + String(b.key), true, false).find_child("HomeDoor*", false, false), false)
+			leaf.transform = Transform3D.IDENTITY
 
 
 ## Box colliders for the buildings (their meshes have none: thousands of siding boards) and the walls round the town.

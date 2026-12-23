@@ -98,7 +98,7 @@ static func step_for(size: Vector2i) -> int:
 
 
 static func px() -> int:
-	return step_for(DisplayServer.window_get_size())
+	return step_for((Engine.get_main_loop() as SceneTree).root.size)   # not DisplayServer.window_get_size(): asked about 200 times a frame, Windows takes about 0.06 ms a call in fullscreen
 
 
 static func _text_k() -> float:
@@ -141,6 +141,7 @@ static func _fill() -> void:
 	var pix := pixel_font()
 	_label_type(t, "PxHead", pix, 8 * tp, INK_SOFT)
 	_label_type(t, "PxText", pix, 8 * tp, INK)
+	_label_type(t, "PxBig", pix, 16 * tp, INK)   # a station's name, a name being typed
 	_label_type(t, "PxTerm", pix, 8 * tp, INK)   # a word set beside a Nunito line: lifted so both stand on one baseline
 	var lift := StyleBoxEmpty.new()
 	lift.content_margin_bottom = 2 * tp
@@ -164,6 +165,9 @@ static func _fill() -> void:
 	_button_type(t, "PlankC", "plank_c", 0, 13, 17)
 	_button_type(t, "PlankSnow", "plank_snow", 4, 13, 17)
 	_button_type(t, "PlankSmall", "tab", 0, 6, 15)
+	_button_type(t, "PlankDim", "tab", 0, 6, 15)   # too dear, yet pressable: the disabled board until it is picked
+	t.set_stylebox("normal", "PlankDim", t.get_stylebox("disabled", "PlankDim"))
+	t.set_color("font_color", "PlankDim", INK)
 	_button_type(t, "PxTab", "tab", 0, 7, 15)
 	_button_type(t, "PxTabOn", "tab", 0, 7, 15)
 	for s in ["normal", "hover"]:
@@ -310,7 +314,37 @@ static func panel(title := "") -> PanelContainer:
 	if title != "":
 		signboard(p, title)
 		fit(p, Vector2(width(title) + 84, 0))   # wide enough that snow lies on the log either side of its board
+	p.ready.connect(_opened.bind(p))
+	p.visibility_changed.connect(_opened.bind(p))
 	return p
+
+
+## A panel just shown: once it is laid out, a little snow slips off its top log, behind the words.
+static func _opened(p: Control) -> void:
+	var fall := _slip.bind(p.get_instance_id())
+	if p.is_visible_in_tree() and not p.get_tree().process_frame.is_connected(fall):   # ready and shown in one frame
+		p.get_tree().process_frame.connect(fall, CONNECT_ONE_SHOT)
+
+
+static func _slip(id: int) -> void:   # by id: the panel may be gone by the next frame
+	var p := instance_from_id(id) as Control
+	if p and p.is_visible_in_tree() and p.size.x > 0.0:
+		_shed(p, 30, 1.0)
+
+
+## Rolls the number in `l` (anything with a `text`) from `a` to `b`, `wait` seconds from now. A new roll replaces the last.
+static func count(l: Control, a: int, b: int, fmt := "%d", wait := 0.0) -> void:
+	var was: Tween = l.get_meta("count") if l.has_meta("count") else null
+	if was:
+		was.kill()
+	l.set("text", fmt % a)
+	if a == b:
+		return
+	var tw := l.create_tween()
+	l.set_meta("count", tw)
+	if wait > 0.0:
+		tw.tween_interval(wait)
+	tw.tween_method(func(v: float): l.set("text", fmt % roundi(v)), float(a), float(b), clampf(absf(b - a) * 0.03, 0.25, 0.9))
 
 
 ## A CenterContainer whose children land on the art grid: centring an odd size puts them between art pixels, so each is
@@ -478,27 +512,30 @@ static func wire(b: Button) -> void:
 			b.remove_theme_stylebox_override("focus"))
 
 
-static func _shed(b: Button) -> void:
+## `n` flakes off the top edge of `b`. A panel's fall instead of hopping, and lie under its words.
+static func _shed(b: Control, n := 10, life := 0.6) -> void:
+	var falls := b is PanelContainer
 	var s := b.get_node_or_null("Snow") as CPUParticles2D
 	if s == null:
 		s = CPUParticles2D.new()
 		s.name = "Snow"
 		s.one_shot = true
 		s.emitting = false
-		s.amount = 10
-		s.lifetime = 0.6
+		s.amount = n
+		s.lifetime = life
 		s.explosiveness = 0.9
+		s.local_coords = true   # or the first burst starts at the plank's corner, before the new node's own place counts
 		s.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		s.direction = Vector2(0, -1)
+		s.direction = Vector2(0, 1 if falls else -1)
 		s.spread = 70.0
-		s.color = SNOW
-		b.add_child(s)
+		s.color = SNOW_LO if falls else SNOW   # it shows on cream paper too
+		b.add_child(s, false, Node.INTERNAL_MODE_FRONT if falls else Node.INTERNAL_MODE_DISABLED)   # internal: a panel's first child stays its page
 	var p := px()
 	s.position = Vector2(b.size.x * 0.5, p)
 	s.emission_rect_extents = Vector2(b.size.x * 0.45, p)
 	s.initial_velocity_min = 12.0 * p
 	s.initial_velocity_max = 30.0 * p
-	s.gravity = Vector2(0, 140.0 * p)
+	s.gravity = Vector2(0, (70.0 if falls else 140.0) * p)
 	s.scale_amount_min = p
 	s.scale_amount_max = p
 	s.restart()

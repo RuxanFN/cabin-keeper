@@ -599,9 +599,9 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if ar != "":
 				_fail(ar)
 				return
-			for b in get_children().filter(func(n): return n is StaticBatch):   # after the doors, shops and arcade were used: nothing but its own test piece may go back
+			for b in get_children().filter(func(n): return n is StaticBatch):   # after the doors, shops and arcade were used: nothing but its own test piece may go back (few are merged: a clay building is one mesh already)
 				var went: Array = b.dropped.duplicate()
-				var sb: String = b.check(15) if went.is_empty() else "the town's merged pieces went back: %s" % [went]
+				var sb: String = b.check(1) if went.is_empty() else "the town's merged pieces went back: %s" % [went]
 				if sb != "":
 					_fail(sb)
 					return

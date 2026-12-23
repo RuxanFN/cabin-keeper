@@ -5,8 +5,8 @@ class_name CheckShopProps
 ## Returns "" or why it failed. A hull on the walkable ground means a stale bake: `-- --inn --bake-town-nav`.
 
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
-const CLAY := STORES + ["Church", "TownHall", "Arcade"]
-const NO_GLASS := ["Post", "Church"]   ## nothing of glass in there
+const CLAY := STORES + ["Church", "TownHall", "Arcade", "Library"]
+const NO_GLASS := ["Post", "Church", "Library"]   ## nothing of glass in there
 
 
 static func run(town: Node3D) -> String:
@@ -46,9 +46,18 @@ static func run(town: Node3D) -> String:
 			return "shop props: the %s has lost its lights or its walls' colliders" % s
 	if town.get_node_or_null("Gas/Model/Garage/NoColGarageIn") == null:
 		return "shop props: the gas station has lost its garage's inside"
-	for bit in ["ClayBridge/NoColBridge", "ClayBridge/NoColBridgeGlow"]:
+	for bit in ["ClayBridge/NoColBridge", "ClayBridge/NoColBridgeGlow", "ClaySquare/NoColSquare", "ClaySquare/NoColSquareGlow", "ClayWaterside/NoColWaterside",
+			"ClayWaterside/NoColWatersideGlow", "ClayYards/NoColYards", "Inn/Model/Clay/NoColInn", "ForSale/Model/NoColForsale", "Welcome/Model/Clay/NoColWelcome"]:
 		if town.get_node_or_null(bit) == null:
-			return "shop props: the covered bridge has lost its %s" % bit
+			return "shop props: the town has lost its %s" % bit
+	for h in town.get_node("Houses").get_children():   # build_houses.py's, each over its shell, its front door on the hinge that swings
+		var key := String(h.name)
+		if h.get_node_or_null("NoCol" + key.capitalize().replace(" ", "")) == null:
+			return "shop props: %s has lost its clay" % key
+		if key.begins_with("house"):
+			var hinge := town.get_node("Buildings").find_child("Bld_" + key, true, false).find_child("HomeDoor*", false, false)
+			if hinge.find_children("HomeLeafClay*", "MeshInstance3D", true, false).is_empty():
+				return "shop props: %s has no clay front door on its hinge" % key
 	if not bad.is_empty():
 		return "shop props: on the walkable ground (rebake: --inn --bake-town-nav): " + ", ".join(bad.keys())
 	if hulls < STORES.size():

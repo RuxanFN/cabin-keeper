@@ -1,8 +1,8 @@
 class_name PadFrame
 extends RefCounted
-## 1.0's `.mgpad`: a 112x80 pixel pad drawn at clamp(240px, 25vw, 380px) wide, its left edge at the screen's middle + 64px, the
-## pad and its label (`.plabel`: Nunito 800 13.5px, cream, glow, line-height 1.4, same width) centred vertically as a pair with a 6px gap.
-## `layout` gives the origin and pixels-per-pad-pixel; `card` draws `padOpen`'s nipped dark panel; `label` the line under it.
+## Where a mini-game's 112x80 pixel pad goes: clamp(240px, 25vw, 380px) wide, its left edge at the screen's middle + 64px, the
+## pad and the line under it centred vertically as a pair with a 6px gap.
+## `layout` gives the origin and pixels-per-pad-pixel; `label` draws the line under it.
 
 const W := 112.0
 const H := 80.0
@@ -13,23 +13,45 @@ static func layout(vp: Vector2, label_h: float) -> Dictionary:
 	return {"o": Vector2(vp.x * 0.5 + 64.0, vp.y * 0.5 - (cw * H / W + 6.0 + label_h) * 0.5), "k": cw / W, "cw": cw}
 
 
-## Call with the canvas transform already set to the pad (origin, k).
-static func card(ci: CanvasItem) -> void:
-	var dark := Color(0.102, 0.067, 0.051, 0.8)
-	ci.draw_rect(Rect2(1, 0, W - 2, H), dark)
-	ci.draw_rect(Rect2(0, 1, W, H - 2), dark)
-	var rim := Color(1, 0.941, 0.847, 0.3)
-	for r in [Rect2(2, 0, W - 4, 1), Rect2(2, H - 1, W - 4, 1), Rect2(0, 2, 1, H - 4), Rect2(W - 1, 2, 1, H - 4),
-			Rect2(1, 1, 1, 1), Rect2(W - 2, 1, 1, 1), Rect2(1, H - 2, 1, 1), Rect2(W - 2, H - 2, 1, 1)]:
-		ci.draw_rect(r, rim)
-
-
-## Draws the label under the pad (screen space) and returns its height, for the next frame's `layout`.
+## Draws the label under the pad (screen space) and returns its height, for the next frame's `layout`: cream Nunito with the
+## HUD's dark outline, centred and wrapped, the word "E" on a key cap.
 static func label(ci: CanvasItem, lay: Dictionary, text: String) -> float:
-	var f := UiStyle.font(UiStyle.UI_800, 14)
-	var cw: float = lay.cw
-	var h := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, cw, 14).y * 1.4
-	var at: Vector2 = lay.o + Vector2(0, cw * H / W + 6.0 + 14.0 * 1.1)
-	ci.draw_multiline_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_CENTER, cw, 14, -1, 5, Color(0.18, 0.12, 0.1, 0.8))
-	ci.draw_multiline_string(f, at, text, HORIZONTAL_ALIGNMENT_CENTER, cw, 14, -1, UiStyle.CREAM)
-	return h
+	var p := float(PixelUi.px())
+	var tp := float(PixelUi.text_px())
+	var f: Font = load(PixelUi.UI_800)
+	var fs := PixelUi.theme().get_font_size("font_size", "PxReply")
+	var pix := PixelUi.pixel_font()
+	var cap := Vector2(ceilf((pix.get_string_size("E", HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(8 * tp)).x + 7 * p) / p), ceilf(5 * tp / p) + 8)   # art pixels
+	var gap := f.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var room := maxf(lay.cw, 210.0 * p)
+	var lines := [[]]   # each word [text, x]
+	var widths := [0.0]
+	for word in text.split(" ", false):
+		var w := cap.x * p if word == "E" else f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if widths[-1] > 0.0 and widths[-1] + gap + w > room:
+			lines.append([])
+			widths.append(0.0)
+			if word == "·":   # the break does its job
+				continue
+		var x: float = widths[-1] + gap if widths[-1] > 0.0 else 0.0
+		lines[-1].append([word, x])
+		widths[-1] = x + w
+	var line_h := maxf(f.get_height(fs), (cap.y + 1.0) * p)
+	var top: float = lay.o.y + lay.cw * H / W + 6.0
+	for inked in [false, true]:   # every outline first, so none lies on a neighbour's letters
+		for i in lines.size():
+			var x0: float = lay.o.x + (lay.cw - widths[i]) * 0.5
+			var y := top + i * line_h
+			for word in lines[i]:
+				var at := Vector2(x0 + word[1], y + (line_h - f.get_height(fs)) * 0.5 + f.get_ascent(fs))
+				if word[0] == "E":
+					if inked:
+						var c := Vector2(roundf((x0 + word[1]) / p), roundf((y + (line_h - cap.y * p) * 0.5) / p))
+						PixelUi.draw_art(ci, "key", Rect2(c, cap), 3, 2, 3, 5)
+						ci.draw_string(pix, Vector2(c.x * p + 4 * p, (c.y + 3.0) * p + 5 * tp), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(8 * tp), PixelUi.INK)
+				elif inked:
+					ci.draw_string(f, at, word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PixelUi.CREAM)
+				else:
+					ci.draw_string_outline(f, at + Vector2(0, p * 0.5), word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, roundi(p * 2.0), PixelUi.SHADOW)
+					ci.draw_string_outline(f, at, word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, roundi(p * 1.6), PixelUi.OUTLINE)
+	return lines.size() * line_h

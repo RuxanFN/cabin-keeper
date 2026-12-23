@@ -126,6 +126,10 @@ def leaf_wreath(c, r=.17, seed=3, bow=0xB0302A):   # hangs on a door; its middle
     c.ball((0, -.066, -r + .005), .018, bow)
 def shrub(c, at, r, seed):   # a snowy evergreen bush
     x, y, z = at; sprigs(c, at, r, int(150 * r / .15), seed, long=(.035, .075)); c.ball((x, y, z + r * 1.02), (r * .9, r * .8, r * .34), snowy, .03)
+def boxbush(c):   # a clipped bush on z 0: leafy lumps, snow on its crown
+    leaf = lambda x, y, z: .022 * np.maximum(noise(x, y, z, 15), -.4) + .016 * noise(x, y, z, 34)
+    c.P(lambda x, y, z: ell(x, y, z, (0, 0, .29), (.29, .28, .30)) - leaf(x, y, z), lambda x, y, z: mix(mix(paint(len(x), GREEN), GREEN2, ss(-noise(x, y, z, 15), -.1, .5)), GREEN3, .7 * ss(noise(x, y, z, 34), .1, .7)), (-.36, .36, -.36, .36, -.05, .66), .01)
+    c.P(lambda x, y, z: ell(x, y, z, (.01, 0, .545), (.225, .215, .075)) - .02 * noise(x, y, z * 0, 9), snowy, (-.3, .3, -.3, .3, .42, .68), .03)
 def lantern(c, at=(0, 0, 0)):   # an iron porch lamp on a wall; its flame is lantern_flame
     with c.at(at):
         c.box((0, -.02, -.10), (.11, .04, .26), IRON, .015); c.line([(0, -.03, .10), (0, -.12, .16), (0, -.15, .10)], .012, IRON); c.lathe([(0, .02), (.10, .02), (.03, .09), (0, .10)], IRON, (0, -.15, 0), .008); c.box((0, -.15, -.20), (.13, .13, .03), IRON, .01)
