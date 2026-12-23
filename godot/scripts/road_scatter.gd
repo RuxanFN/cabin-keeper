@@ -34,7 +34,7 @@ func _init(road_: Node3D) -> void:
 		var n := String(mi.name)
 		var xf: Transform3D = road._local_xf(mi)
 		var base := n.get_slice(".", 0)
-		if base in ["Road_terrain", "Road_terrainvalley", "Road_terrainfar", "Road_surface", "Road_berm", "Road_lane"]:
+		if base in ["Road_terrain", "Road_terrainvalley", "Road_terrainfar", "Road_terrainupland", "Road_surface", "Road_berm", "Road_lane"]:
 			probe.add(mi.mesh, xf)
 			if base == "Road_terrain" and _ground_mat == null:
 				_ground_mat = mi.mesh.surface_get_material(0)
@@ -169,6 +169,35 @@ func maples() -> Dictionary:
 				_take(g.x, g.z, 2.6)
 			s += MAPLE_GAP
 	print_verbose("maples: %d along s %.0f..%.0f (from %s to %s)" % [out.values().reduce(func(a, v): return a + v.size(), 0), s0, ps[n - 1], road.path[i0], road.path[n - 1]])
+	return out
+
+
+## Fallen maple leaves on the snow (build_maples.py MapleLitter_1..3, a leaf 1 m across): thick under each maple of the avenue, a few blown
+## further along the road. Returns {kind: [Transform3D]}.
+func litter(under: Dictionary) -> Dictionary:
+	var rng := DriveSeed.rng("litter")
+	var out := {"MapleLitter_1": [], "MapleLitter_2": [], "MapleLitter_3": []}
+	var add := func(x: float, z: float):
+		var h := probe.height(x, z)
+		if is_nan(h) or _nearest(x, z)[1] < 5.6 or near_creek(x, z, 2.0):   # on snow, not the asphalt or the bank's lip
+			return
+		var e := 0.3
+		var up := Vector3(probe.height(x - e, z) - probe.height(x + e, z), 2.0 * e, probe.height(x, z - e) - probe.height(x, z + e)).normalized()
+		if not up.is_finite():
+			return
+		var b := Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, rng.randf() * TAU)
+		out["MapleLitter_%d" % (1 + rng.randi() % 3)].append(Transform3D(b.scaled(Vector3.ONE * rng.randf_range(0.16, 0.27)), Vector3(x, h, z)))
+	for kind in under:
+		for xf: Transform3D in under[kind]:
+			for k in 38:
+				var a := rng.randf() * TAU
+				var r := 0.7 + 5.0 * pow(rng.randf(), 0.8)
+				add.call(xf.origin.x + cos(a) * r, xf.origin.z + sin(a) * r)
+	for k in 700:   # and the wind's
+		var i := rng.randi_range(int(road.path.size() * 0.35), road.path.size() - 2)
+		var c: Vector3 = road.path[i]
+		var side: Vector3 = road.path_r(i) * (rng.randf_range(6.0, 16.0) * (1.0 if rng.randf() < 0.5 else -1.0))
+		add.call(c.x + side.x, c.z + side.z)
 	return out
 
 

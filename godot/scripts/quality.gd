@@ -1,7 +1,7 @@
 class_name Quality
 ## The Graphics tab's Quality setting (`GameState.settings.gfx`: 0 Low, 1 Medium, 2 High; `-- --gfx N` overrides it for one run).
 ## High is the full 2.0 look, less what cost much and nobody could tell in pictures side by side: screen-space bounce (SDFGI
-## already carries the hearth's light) and 4x MSAA are off unless their own row is turned up. Medium drops reflections
+## already carries the hearth's light) is off unless its own row is turned up. Medium drops reflections
 ## and the finest GI cascade and coarsens shadows and haze. Low also drops GI, haze and contact shade and renders the world at 75% with FSR
 ## (the UI stays sharp). Measured in PERF.md.
 ## NightSky.grade and Hands call env()/hands() when they build; changing the setting calls apply() to update what is on screen.
@@ -13,7 +13,7 @@ const OLMH := ["Off", "Low", "Med", "High"]
 const ITEMS := {
 	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 2, 3]], "q_ssao": ["Shading", OLMH, [0, 3, 3]],
 	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 2, 3]],
-	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 1, 1]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
+	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 2, 2]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
 }
 const SCALE := [0.75, 1.0, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)
 
@@ -97,8 +97,8 @@ static func renderer(root: Viewport) -> void:
 	RenderingServer.environment_set_ssao_quality(maxi(pick("q_ssao"), 1), true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(pick("q_ssil") - 1, 0), true, 0.5, 4, 50.0, 300.0)
 	var aa := pick("q_aa")
-	root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][aa]   # with SMAA on top, 2x looks like 4x and costs half
-	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa > 0 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
+	root.msaa_3d = Viewport.MSAA_DISABLED if aa == 0 else Viewport.MSAA_4X   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
+	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa == 2 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
 	root.mesh_lod_threshold = [4.0, 2.0, 1.0][pick("q_lod")]
 	var s := scale()

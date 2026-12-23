@@ -178,7 +178,7 @@ What did it:
    because the crowd searched up to eight routes in one frame for a place to appear; it tries one person a look now.
 
 Compared in pictures old against new: town by day and night, the inn, road, lake and mittens at night, clear and foggy (no stripes in the fog
-with 2x MSAA, which an older note here warned of). The snow's ripples are not in exactly the same places.
+with 2x MSAA, which an older note here warned of; they did come, by the town's river on an RX 6800 XT, so it is 4x again since 2026-12-23). The snow's ripples are not in exactly the same places.
 
 Tools: `-- --title --check --perf-spots --settled` (the spots after a real menu start), median, 95th percentile and share of slow frames in every
 report, `QA_FPS=120` (measure under a cap), `--hitch-log` with `QA_HITCH_MS` (what counts as slow) and `QA_HITCH_SECS` (stop after). `--shots`

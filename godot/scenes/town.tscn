@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/clay_square.glb" id="c_square"]
 [ext_resource type="PackedScene" path="res://assets/models/clay_waterside.glb" id="c_waterside"]
 [ext_resource type="PackedScene" path="res://assets/models/clay_yards.glb" id="c_yards"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_river.glb" id="c_river"]
 [ext_resource type="PackedScene" path="res://assets/models/town_buildings.glb" id="11"]
 [ext_resource type="PackedScene" path="res://scenes/shop_post.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/shop_diner.tscn" id="diner1"]
@@ -62,6 +63,8 @@ transform = Transform3D(0.99985, 0, 0.01739, 0, 1, 0, -0.01739, 0, 0.99985, 36.8
 [node name="ClayWaterside" parent="." instance=ExtResource("c_waterside")]
 
 [node name="ClayYards" parent="." instance=ExtResource("c_yards")]
+
+[node name="ClayRiver" parent="." instance=ExtResource("c_river")]
 
 [node name="Buildings" parent="." instance=ExtResource("11")]
 

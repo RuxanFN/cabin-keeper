@@ -96,8 +96,9 @@ SHORE = Road('Shore', 3.0, [(64.7, 3.0), (72, 4.5), (80, 7.5), (88, 11), (95, 14
 ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE, SHORE, RING, LOOP]   # later ones are drawn a hair higher: the loops lie on top at junctions
 ALLR = ROADS + [STREET]
 DISCS = {'Overlook': (59.0, -72.0, 5.5), 'Chapel': (101.0, -40.5, 4.5)}   # flagstone rounds at .15
-RIVER, _ = catmull([(50, -80.5), (49, -74), (46, -66), (42, -57), (38.5, -48), (36.5, -41), (35, -32), (33.5, -20), (32.8, -9), (33, 0),
-                    (34.5, 8), (39, 15), (45, 20), (51, 24.5), (54, 27)], 1.0)
+sys.path.insert(0, HERE)
+import town_map_ridge as TMR
+RIVER = TMR.RIVER                          # shared with the clay river (build_river.py)
 RW = 3.0                                   # the river's half width at the waterline
 LAKE_C, LAKE_R = (55.0, 30.5), (12.0, 8.0)
 POOL = (50.0, -78.0, 4.2)                  # the plunge pool under the falls
@@ -115,11 +116,11 @@ def paved_sd(px, pz):   # signed distance to the square or a flagstone round (ne
 def lake_q(px, pz): return np.hypot((np.asarray(px) - LAKE_C[0]) / LAKE_R[0], (np.asarray(pz) - LAKE_C[1]) / LAKE_R[1])
 def ridge(px, pz):
     px, pz = np.asarray(px, float), np.asarray(pz, float)
-    H = 6.6 + 1.2 * np.sin(px * .11) + .8 * np.sin(px * .27 + 1)
+    H = TMR.crest(px); held = np.maximum(ssf(-96.0, -91.0, pz), ssf(30.0, 13.0, np.abs(px - FALL_X)))   # its back slopes away, but behind the falls the ground stays up: the river comes in there (build_road.py dig)
     zf = 2.2 * np.sin(px * .07) + 1.3 * np.sin(px * .19 + 2)   # the ridge's foot wanders
     zf = zf * (1 - ssf(12.0, 6.0, np.abs(px - FALL_X)))           # but not by the falls
-    h = H * ssf(-79.5 + zf, -85.0 + zf, pz) * ssf(-96.0, -91.0, pz)
-    steep = ssf(8.0, 4.0, np.abs(px - FALL_X)) * ssf(-79.5, -82.0, pz) * ssf(-96.0, -91.0, pz)   # a cliff behind the falls
+    h = H * ssf(-79.5 + zf, -85.0 + zf, pz) * held
+    steep = ssf(8.0, 4.0, np.abs(px - FALL_X)) * ssf(-79.5, -82.0, pz) * held   # a cliff behind the falls
     h = np.maximum(h, H * steep)
     notch = ssf(3.4, 2.0, np.abs(px - FALL_X)) * ssf(-81.2, -82.2, pz)   # the stream's channel over the lip
     return np.where(notch > 0, np.minimum(h, h * (1 - notch) + 4.35 * notch), h)
@@ -1272,6 +1273,16 @@ for key_ in ('trees', 'maples'):
     n0 = len(LAYOUT[key_]); LAYOUT[key_] = [t for t in LAYOUT[key_] if tree_clear(t)]
     print('TREE_CLEARANCE %s: dropped %d of %d' % (key_, n0 - len(LAYOUT[key_]), n0))
 assert all(tree_clear(t) for k_ in ('trees', 'maples') for t in LAYOUT[k_])
+# fallen maple leaves on the snow (Christian 2026-12-22): thick under each maple, the rest blown all through the town. x, y, z, turn, size, which leaf
+def leaf_ok(px, pz): return TB[0] + 1 < px < TB[1] - 1 and TB[2] + 1 < pz < TB[3] - 1 and float(net_sd(px, pz)) > NET_WALK + .5 and float(paved_sd(px, pz)) > .7 and pdist([(px, pz)], RIVER)[0][0] > RW + 4.2 and lake_q(px, pz) > 1.6 and foot_d(px, pz) > .5 and not (px < 21 and abs(pz) < 7.5 + SPK) and math.hypot(px - POOL[0], pz - POOL[1]) > POOL[2] + 4
+lr_ = _r.Random(77); LAYOUT['litter'] = []
+def leaf(px, pz):
+    if leaf_ok(px, pz): LAYOUT['litter'].append([round(px, 2), round(float(ground_h(px, pz)) + .012, 3), round(pz, 2), round(lr_.uniform(0, TAU_), 2), round(lr_.uniform(.2, .32), 3), lr_.choice((1, 2, 3))])
+for t in LAYOUT['maples']:
+    g_ = t['kind'] == 'Maple_grand'
+    for k in range(320 if g_ else 75): a_, d_ = lr_.uniform(0, TAU_), (13.0 if g_ else 5.6) * lr_.random() ** .8 + .6; leaf(t['x'] + math.cos(a_) * d_, t['z'] + math.sin(a_) * d_)
+for k in range(2200): leaf(lr_.uniform(TB[0], TB[1]), lr_.uniform(max(TB[2], -78), TB[3]))
+print('TOWN_LITTER', len(LAYOUT['litter']))
 # invisible walls round the town (the terrain past its edge has no collider), open where the road comes in
 for (cx_, cz_, sx_, sz_) in ((TB[0] - .5, (TB[2] - 7) / 2, 1, (-7 - TB[2])), (TB[0] - .5, (TB[3] + 15) / 2, 1, TB[3] - 15),
                              (TB[1] + .5, (TB[2] + TB[3]) / 2, 1, TB[3] - TB[2]), ((TB[0] + TB[1]) / 2, TB[2] - .5, TB[1] - TB[0], 1),

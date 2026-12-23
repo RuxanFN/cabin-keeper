@@ -15,6 +15,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 GameState="*res://scripts/game_state.gd"
 Sfx="*res://scripts/audio.gd"
+ClayLook="*res://scripts/clay_look.gd"
 
 [display]
 
@@ -54,6 +55,10 @@ shading/overrides/force_lambert_over_burley=true
 
 [shader_globals]
 
+ck_clay={
+"type": "sampler2D",
+"value": "res://assets/models/clay_detail.png"
+}
 ck_wind={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
