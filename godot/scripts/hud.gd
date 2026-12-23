@@ -17,7 +17,10 @@ var _car_dials: HudDials
 var _chase_keys: HudKeys
 var _foot: Array[Control] = []   ## the keeper's own parts the car HUD replaces: meters, hands, guest card
 var pause_menu: PauseMenu
-var _shop: VBoxContainer
+var _shop: Control          ## a town shop's counter: a paper panel over the wash
+var _shop_page: CenterContainer
+var _shop_title := ""
+var _shop_had := 0          ## the purse as last shown, to roll from
 var _items: Array = []
 
 
@@ -62,14 +65,25 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
-	_shop = VBoxContainer.new()
-	_shop.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_shop.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_shop.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_shop.alignment = BoxContainer.ALIGNMENT_CENTER
-	_shop.add_theme_constant_override("separation", 14)
+	pause_menu.visibility_changed.connect(_cover)   # the tree is paused under it: _process will not run
+	_shop = Control.new()
+	_shop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop.theme = PixelUi.theme()
 	_shop.visible = false
 	root.add_child(_shop)
+	_shop.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))
+	_shop_page = PixelUi.on_grid(CenterContainer.new())
+	_shop_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shop_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop.add_child(_shop_page)
+
+
+## The HUD steps aside for a menu. It stays for a conversation and the notebook: the night goes on behind them.
+func _cover() -> void:
+	var menu: bool = pause_menu.visible or GameState.ui_open and not GameState.n.get("convoOn", false) and not get_tree().get_nodes_in_group("notebook").any(func(b): return b.open)
+	_parts.visible = not menu
+	_keys.visible = not (drive_fp or drive_chase or menu)
 
 
 ## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
@@ -160,7 +174,7 @@ func _process(dt: float) -> void:
 	for c in _foot:
 		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase else 1.0, k)
 	_car_dials.modulate.a = move_toward(_car_dials.modulate.a, 1.0 if drive_chase else 0.0, k)
-	_keys.visible = not (drive_fp or drive_chase)
+	_cover()
 	_car_keys.visible = drive_fp and not GameState.ui_open
 	_chase_keys.visible = drive_chase and not drive_fp and not GameState.ui_open
 
@@ -181,38 +195,74 @@ func open_shop(title: String, items: Array) -> void:
 	_items = items
 	GameState.ui_open = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_shop_title = title
+	_shop_had = _shop_purse()
+	for c in _shop_page.get_children():
+		_shop_page.remove_child(c)
+		c.queue_free()
+	_shop_page.add_child(PixelUi.panel(title))
 	_build_shop(title, "")
 
 
-func _build_shop(title: String, note: String) -> void:
-	for c in _shop.get_children():
-		_shop.remove_child(c)   # out now, so get_child(1) below is the new first item, not a button about to go
+## Tickets at the arcade's prize counter, coins everywhere else.
+func _shop_purse() -> int:
+	return int(GameState.g.get("tickets" if _items.any(func(i): return i.has("tickets")) else "coins", 0))
+
+
+## Fills the counter's page: what just happened and the purse, a row for each thing sold, Leave.
+func _build_shop(_title: String, note: String) -> void:
+	var sheet := _shop_page.get_child(0)
+	var at := -1   # the row the keeper was on keeps the cursor
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus and sheet.is_ancestor_of(focus):
+		at = focus.get_meta("row", -1)
+	for c in sheet.get_children():
+		sheet.remove_child(c)
 		c.queue_free()
-	var head := UiStyle.label(UiStyle.PIXEL, 34, UiStyle.CREAM, 0.06)   # `.gtitle`
-	head.text = title.to_upper()
-	_shop.add_child(head)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(230, 0), 1) as VBoxContainer
+	sheet.add_child(col)
+	var prizes: bool = _items.any(func(i): return i.has("tickets"))
+	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
+	var said := PixelUi.label(note if note != "" else ("Trade your tickets for a prize." if prizes else "What will it be?"), "PxBody")
+	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	purse.add_child(said)
+	if not prizes:
+		purse.add_child(PixelUi.icon_rect("coin"))
+	var have := PixelUi.label("", "PxText")
+	have.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	purse.add_child(have)
+	col.add_child(purse)
+	col.add_child(PixelUi.stitches(false, true))
+	col.add_child(PixelUi.gap(2))
+	var now := _shop_purse()
+	PixelUi.count(have, _shop_had, now, "%d tickets" if prizes else "%d")
+	_shop_had = now
+	var rows: Array[BuyBtn] = []
 	for it in _items:
-		var b := MenuBtn.quiet("", 15)
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var tix: bool = it.has("tickets")   # the arcade's prizes: paid in tickets, kept in g.prizes
-		var owned := int((GameState.g.get("prizes", {}) as Dictionary).get(it.id, 0) if tix else GameState.g.up.get(it.id, 0))
-		b.text = "%s   %d %s%s" % [it.name, it.tickets if tix else it.price, "tickets" if tix else "coins", ("   (have %d)" % owned) if owned else ""]
-		if not tix and it.price == 0 and it.has("does"):   # a door to another panel, not a sale
-			b.text = it.name
-		b.pressed.connect(_buy.bind(title, it))
-		_shop.add_child(b)
+		var owned := int((GameState.g.get("prizes" if tix else "bait", {}) as Dictionary).get(it.id, 0) if tix or it.has("bait") else GameState.g.up.get(it.id, 0))
+		var kept: bool = it.has("gift") and GameState.g.gifts.get(it.gift, false)
+		var cost := int(it.tickets if tix else it.price)
+		var b := BuyBtn.new("Owned" if kept else ("Choose" if cost == 0 else (("%d tickets" if tix else "%d") % cost)))
+		b.price = not tix and cost > 0 and not kept
+		b.disabled = kept
+		b.dim = not kept and cost > now   # still pressable: it says why
+		b.set_meta("row", rows.size())
+		b.pressed.connect(_buy.bind(_shop_title, it))
+		var desc := "You have %d." % owned if owned else ""
+		if it.has("stock"):
+			desc = "%d basket%s for the pantry." % [it.stock, "" if int(it.stock) == 1 else "s"]
+		var row := UpgradeBoard.item(it.name, desc, b, kept)
+		col.add_child(PixelUi.fit(row, Vector2(0, 23), 6))
+		rows.append(b)
+	col.add_child(PixelUi.gap(4))
 	var bye := MenuBtn.main("Leave")
-	bye.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bye.pressed.connect(close_shop)
-	_shop.add_child(bye)
-	if note == "" and _items.any(func(i): return i.has("tickets")):
-		note = "You have %d tickets" % int(GameState.g.get("tickets", 0))
-	if note != "":
-		var n := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM_2)
-		n.text = note
-		_shop.add_child(n)
+	col.add_child(bye)
 	_shop.visible = true
-	_shop.get_child(1).call_deferred("grab_focus")
+	var pick: Button = rows[clampi(at, 0, rows.size() - 1)] if not rows.is_empty() else bye
+	(bye if pick.disabled else pick).call_deferred("grab_focus")
 
 
 func _buy(title: String, it: Dictionary) -> void:
@@ -251,7 +301,9 @@ func _buy(title: String, it: Dictionary) -> void:
 			if mgr:
 				mgr.toast(line)
 		return
-	if it.has("stock"):   # the grocery: pantry baskets
+	if it.has("bait"):   # the fishing village's bait shop (fishing_village.gd)
+		FishData.add_bait(g, it.bait)
+	elif it.has("stock"):   # the grocery: pantry baskets
 		g.stock = int(g.get("stock", 0)) + int(it.stock)
 	elif it.has("gift"):   # the record shop: records for Teodor's player (InnUse.has_record)
 		g.gifts[it.gift] = true

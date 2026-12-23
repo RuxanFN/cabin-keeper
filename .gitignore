@@ -35,6 +35,8 @@ cabin-keeper/desktop/tools/drive-drop.local.json
 
 # Godot 2.0 spike: the editor cache, and the models copied from cabin-keeper/assets by godot/tools/sync_assets.mjs
 godot/.godot/
+# Baked colliders: git cannot merge them, so each PC bakes its own (godot/README.md, Setup)
+godot/data/colliders.res
 godot/assets/models/cabin.gltf*
 godot/assets/models/people.gltf*
 godot/assets/models/trees.gltf*

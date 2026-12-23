@@ -88,7 +88,8 @@ class Shop:
             all_ += q
         out = [join(all_, 'NoCol' + s.name)] + ([join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)] if glow else [])
         if glass: g = glass(); [o.data.materials.append(clearglass()) for o in g]; out.append(join(g, 'NoCol%sGlass' % s.name))
-        only(*out, *near, *blocks, *([solids()] if solids else []))
+        more = solids() if solids else []   # one object, or a list (build_village.py)
+        only(*out, *near, *blocks, *(more if isinstance(more, list) else [more]))
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, file + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
         print('SHOP OK: %s, %s triangles, %.0f s' % (file, ' + '.join(str(sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in out), time.time() - t0), flush=True)
 

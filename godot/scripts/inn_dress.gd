@@ -9,7 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "furniture", "decor", "extras", "items", "props"]
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
 const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
 const U := Vector3.ONE
@@ -30,18 +31,18 @@ const PLACES := [
 	["cabin:Item_stove", Vector3(2.6, 0, -2.55), 0.0, U, "stove", true],
 	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
 	["cabin:Item_bakeset", Vector3(-2.65, 0.8, 1.5), 0.3, U, "cookies", false],
-	["furniture:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
-	["furniture:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
+	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
+	["cabin:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
 	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
 	["furniture:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (1.0 collider 3.4-4.3 x 7.05-7.95); the yard is at -.06 here and his bottom ball sits ~9 cm into it, packed, not perched
-	["furniture:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
+	["cabin:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
 	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["props:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
-	["decor:Decor_clock", Vector3(-2.3, 2.1, -2.94), 0.0, U, "", false],
-	["decor:Decor_washstand", Vector3(3.74, 0, -1.02), -PI / 2, U * 0.9, "", true],   # between the bed post and the gramophone, under the curtain's hem
-	["decor:Decor_checkIn", Vector3(-2.4, 0.806, 1.98), 0.2, U, "", false],   # the free end of the dining table
+	["cabin:Decor_clock", Vector3(-2.3, 2.1, -2.94), 0.0, U, "", false],
+	["cabin:Decor_washstand", Vector3(3.74, 0, -1.02), -PI / 2, U * 0.9, "", true],   # between the bed post and the gramophone, under the curtain's hem
+	["cabin:Decor_checkIn", Vector3(-2.4, 0.806, 1.98), 0.2, U, "", false],   # the free end of the dining table
 	["decor:Decor_catbed", Vector3(-2.55, 0, -2.5), 1.2, U, "catbed", false],
 	["decor:Decor_spices", Vector3(-3.0, 1.4, -2.94), 0.0, U, "spices", false],
 	["decor:Decor_books", Vector3(-3.955, 0.885, -0.95), PI / 2, U, "nookquiet", false],
@@ -89,8 +90,6 @@ const WINSNOW := preload("res://assets/models/window_snow.glb")
 var _libs := {}
 var _gated: Array = []                 ## [{node, gate}]
 var _pile: Array[Node3D] = []
-var _beam: Material                    ## the shell's own Beam and Snow materials, so frames match the logs
-var _snow: Material
 var _args := OS.get_cmdline_user_args()
 var _rng := RandomNumberGenerator.new()
 
@@ -100,14 +99,7 @@ func _init(p_inn: Node3D, p_model: Node3D) -> void:
 	model = p_model
 	_rng.seed = 31
 	for l in LIBS:
-		_libs[l] = (load("res://assets/models/%s.gltf" % l) as PackedScene).instantiate()
-	for m in meshes(model.get_node("Cabin_shell")):
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat and mat.resource_name == "Beam":
-				_beam = mat
-			elif mat and mat.resource_name == "Snow":
-				_snow = mat
+		_libs[l] = (load("res://assets/models/" + CLAY.get(l, l + ".gltf")) as PackedScene).instantiate()
 
 
 ## Pass 1 places the pieces that get colliders, pass 2 everything else.
@@ -470,15 +462,12 @@ func _windows() -> void:
 		# pos(a, y, off): a runs along the wall, off goes out through it
 		var at := func(a: float, y: float, off: float) -> Vector3:
 			return Vector3(a, y, wall + off) if x_axis else Vector3(wall + off, y, a)
-		var sz := func(len: float, th: float, dep: float) -> Vector3:
-			return Vector3(len, th, dep) if x_axis else Vector3(dep, th, len)
-		_box(root, sz.call(ww + 0.2, 0.1, 0.28), at.call(c, y0 - 0.02, 0.0), _beam)
-		_box(root, sz.call(ww + 0.2, 0.09, 0.28), at.call(c, y1 + 0.02, 0.0), _beam)
-		_box(root, sz.call(ww, 0.06, 0.28), at.call(c, cy, 0.0), _beam)
-		for a in [c - ww / 2 - 0.02, c + ww / 2 + 0.02, c]:
-			var len := h if a == c else h + 0.1
-			_box(root, Vector3(0.08, len, 0.26) if x_axis else Vector3(0.26, len, 0.08), at.call(a, cy, 0.0), _beam)
 		var tag := "w130" if ww > 1.15 else "w100"   # the sill's and lintel's snow (build_window_snow.py), banked in the frame's corners
+		var turn := 0.0 if x_axis else (-PI / 2 if wall < 0 else PI / 2)
+		var frame := clone("shell:Cabin_window_" + tag)   # the clay frame, its bars and the deep sill board inside
+		frame.position = at.call(c, y0, 0.0)
+		frame.rotation.y = turn
+		root.add_child(frame)
 		var lib := WINSNOW.instantiate()
 		for part in ["Sill", "Head"]:
 			var sn := lib.find_child("%s_%s" % [part, tag], true, false) as Node3D
@@ -486,10 +475,9 @@ func _windows() -> void:
 			sn.owner = null
 			sn.name = "WinSnow" + part
 			sn.position = at.call(c, y0 + 0.03 if part == "Sill" else y1 + 0.065, 0.0)
-			sn.rotation.y = 0.0 if x_axis else (-PI / 2 if wall < 0 else PI / 2)
+			sn.rotation.y = turn
 			root.add_child(sn)
 		lib.free()
-		_box(root, sz.call(ww + 0.3, 0.04, 0.2), at.call(c, y0 - 0.01, -s * 0.21), _beam)   # the deep sill board inside
 		var quad := QuadMesh.new()
 		quad.size = Vector2(ww, h)
 		var g := MeshInstance3D.new()
@@ -532,7 +520,7 @@ func _curtains() -> void:
 		g.position = w[6]
 		g.rotation.y = w[7]
 		model.add_child(g)
-		var m := clone("decor:Decor_curtains")
+		var m := clone("cabin:Decor_curtains")
 		m.scale = Vector3(w[3] / 1.3, drop / 1.22, 1)
 		g.add_child(m)
 	var door: DoorSwing
@@ -648,63 +636,13 @@ func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: flo
 			root.add_child(w)
 
 
-## Peg rail by the door with a striped scarf and a wool hat (1.0 builds it from primitives).
+## Peg rail by the door with a striped scarf and a wool hat.
 func _peg_rail() -> void:
-	var rail := Node3D.new()
+	var rail := clone("shell:Cabin_pegrail")
 	rail.name = "PegRail"
 	rail.position = Vector3(0.7, 1.75, 2.95)
+	rail.rotation.y = PI   # modelled facing out of the front door
 	model.add_child(rail)
-	var wood := _std(Color("6A4128"), 0.8)
-	var board := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.035
-	cap.height = 0.84 + 0.07
-	board.mesh = cap
-	board.material_override = wood
-	board.rotation.z = PI / 2
-	board.scale = Vector3(1, 1, 0.6)
-	rail.add_child(board)
-	for x in [-0.36, -0.12, 0.12, 0.36]:
-		var peg := MeshInstance3D.new()
-		var pc := CylinderMesh.new()
-		pc.top_radius = 0.014
-		pc.bottom_radius = 0.02
-		pc.height = 0.1
-		pc.radial_segments = 8
-		peg.mesh = pc
-		peg.material_override = wood
-		peg.rotation.x = PI / 2 - 0.35
-		peg.position = Vector3(x, -0.005, 0.06)
-		rail.add_child(peg)
-		var knob := MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = 0.022
-		sp.height = 0.044
-		sp.radial_segments = 8
-		sp.rings = 4
-		knob.mesh = sp
-		knob.material_override = wood
-		knob.position = Vector3(x, 0.012, 0.11)
-		rail.add_child(knob)
-	for k in 4:                                       # scarf over the left peg, hanging both sides
-		var col := Color("E8DCC7") if k % 2 else Color("3F6B55")
-		_box(rail, Vector3(0.07, 0.11, 0.03), Vector3(-0.36, -0.1 - k * 0.11, 0.13), _std(col, 1.0))
-	var hat := MeshInstance3D.new()                   # wool hat with a pompom over the right peg
-	var hs := SphereMesh.new()
-	hs.radius = 0.1
-	hs.height = 0.16
-	hat.mesh = hs
-	hat.material_override = _std(Color("8E3B35"), 1.0)
-	hat.position = Vector3(0.36, -0.12, 0.14)
-	rail.add_child(hat)
-	var pom := MeshInstance3D.new()
-	var ps := SphereMesh.new()
-	ps.radius = 0.03
-	ps.height = 0.06
-	pom.mesh = ps
-	pom.material_override = _std(Color("E8DCC7"), 1.0)
-	pom.position = Vector3(0.36, -0.04, 0.14)
-	rail.add_child(pom)
 
 
 ## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).
@@ -723,20 +661,13 @@ func _pile_logs() -> void:
 
 
 func _woodpile_shelter() -> void:
-	var slat := _std(Color("6E4428"))
-	var slat2 := _std(Color("5E3A22"))
-	for k in 4:
-		var y := 0.22 + k * 0.27
-		_box(model, Vector3(1.86, 0.13, 0.035), WOODPILE_AT + Vector3(0, y, -0.5), slat if k % 2 else slat2).name = "Slat%d" % k
-		for sx in [-1, 1]:
-			_box(model, Vector3(0.035, 0.13, 0.95), WOODPILE_AT + Vector3(sx * 0.94, y, -0.02), slat2 if k % 2 else slat)
+	var slats := clone("shell:Cabin_shelter")
+	slats.position = WOODPILE_AT
+	model.add_child(slats)
 
 
 func _porch_skirt() -> void:
-	var skirt := _std(Color("4A2E1B"), 0.95)
-	_box(model, Vector3(8.9, 0.26, 0.1), Vector3(0, -0.06, 5.2), skirt)
-	for sx in [-1, 1]:
-		_box(model, Vector3(0.1, 0.26, 2.05), Vector3(sx * 4.42, -0.06, 4.2), skirt)
+	model.add_child(clone("shell:Cabin_skirt"))
 
 
 ## prop('candles'), prop('garland'), the reading lamp of prop('nookfire'): small and procedural in 1.0.
@@ -759,7 +690,7 @@ func _small_lamps() -> void:
 		garland.position = Vector3(0, 1.47, -2.2)
 		model.add_child(garland)
 		_gated.append({"node": garland, "gate": "garland"})
-	var lamp := clone("decor:Decor_lamp")              # the reading lamp at the armchair's elbow (build_decor.py)
+	var lamp := clone("cabin:Decor_lamp")              # the reading lamp at the armchair's elbow (build_decor.py)
 	if lamp == null:
 		return
 	lamp.name = "ReadingLamp"

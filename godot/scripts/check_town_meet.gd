@@ -26,11 +26,7 @@ static func run(life: TownLife, player: Node3D) -> String:
 
 ## Fresh regulars at `hour`, the keeper 10 m off `spot` looking away from it.
 static func _set_up(life: TownLife, player: Node3D, hour: float, spot: Vector3, away: Vector3) -> void:
-	for k in life.bodies.keys():
-		life._free(k, "checked")
-	for k in life.homes.inside.keys():   # and whoever an earlier check left indoors: they would still be walking out
-		life.homes.inside[k].body.queue_free()
-		life.homes.inside.erase(k)
+	CheckTownLife.clear(life)
 	NightClock.hold = hour
 	CheckTownLife._stand_off(player, spot, 10.0, away)
 	for _k in 60:
@@ -114,7 +110,9 @@ static func _run(life: TownLife, player: Node3D):
 	var stopped := 0
 	var moved := 0.0
 	var from := Vector3.ZERO
-	while hour < 17.3:   # half an hour past the chat (about 4:46 PM): time to make up the longest one (12 s)
+	var late := func(k: String) -> bool: return life.bodies.has(k) and life._st[k].get("late", false)
+	# A 12 s chat leaves them 10.8 m behind, made up at 0.27 m/s: about 53 s from here, 5:14 PM. 5:24 PM is the limit.
+	while hour < 17.2 or (hour < 17.4 and (late.call("bram") or late.call("pip"))):
 		hour += 1.0 / hz / NightClock.DAY_HOUR   # the afternoon's pace, as TownLife.walk_hours counts it
 		NightClock.hold = hour
 		await tree.physics_frame
@@ -124,6 +122,9 @@ static func _run(life: TownLife, player: Node3D):
 		pip = life.bodies.get("pip")
 		if bram and pip and life.meets.with("bram") == "pip":
 			if stopped == 0:
+				for m in life.meets.live:
+					if m.a == "bram" and m.b == "pip":
+						m.secs = 12.0   # the longest chat every time, not a random one: the hardest to make up
 				from = bram.global_position
 				for g in [bram, pip]:   # off the asphalt and its crossings, by the road test the meetings use (walks stand at different heights)
 					if not TownMeet.ok_spot(life, g.global_position):
@@ -142,4 +143,5 @@ static func _run(life: TownLife, player: Node3D):
 		var off: float = life.bodies[k].global_position.distance_to(life.spot(k))
 		if off > 1.5 or life._st[k].get("late", false):
 			return "town meet: %s is %.1f m off the timetable after the chat (late %s)" % [k, off, life._st[k].get("late", false)]
+	print("town meet ok: Bram and Pip talked 12 s and had made it up by %.2f h" % hour)
 	return ""

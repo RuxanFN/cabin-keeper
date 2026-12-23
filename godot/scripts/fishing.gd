@@ -5,6 +5,7 @@ extends Node
 ## the hook (early only scares it off); then the reel: the fish darts round the hole and now and then bolts, you keep your
 ## ring over it with the mouse and hold E (or the left button) to wind in. Too far from the fish, reeling hard or while it
 ## bolts, the line tightens and past the red it snaps; hold the reel in the green until `need` seconds have filled the bar.
+## Bait from the fishing village (FishData.BAITS) is used up one a bite. lake_pond.gd runs the same thing on the valley's lake.
 ## The rod and bait upgrades widen the green and speed up the bites. A catch goes in the pail (`g.fishBag`) and the
 ## collection (`g.fish`); 6% of the time something else comes up (`FishData.FINDS`).
 ## State: `on`, `phase` (cast, wait, nibble, bite, reel), `at` (the bobber, cabin coordinates), `tension`, `prog`.
@@ -92,7 +93,7 @@ func _ready() -> void:
 	_pad = FishPad.new(self)
 	add_child(_pad)
 	var args := OS.get_cmdline_user_args()
-	if "--fish-shots" in args:
+	if "--fish-shots" in args and not pond is LakePond:
 		_shots(args[args.find("--fish-shots") + 1])
 
 
@@ -137,7 +138,12 @@ func _shots(dir: String) -> void:
 func _label() -> String:
 	if on:
 		return ""
-	return "E: cast your line" if GameState.g.get("hasRod") else "Open water"
+	if pond is LakePond and not (pond as LakePond).aimed:
+		return ""
+	if not GameState.g.get("hasRod"):
+		return "Open water"
+	var b := FishData.bait(GameState.g)
+	return "E: cast your line" + (" (%s, %d left)" % [FishData.BAITS[b.kind].word, b.n] if b else "")
 
 
 func _note(text: String) -> void:
@@ -150,7 +156,7 @@ func press_or_cast() -> void:
 		press()
 		return
 	if not GameState.g.get("hasRod"):
-		_note("You'll need a rod. Ada's rests on the rack at the head of the dock.")
+		_note(pond.no_rod())
 		return
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false   # casting puts the rod in your mittens whatever you held (or if your hands were free)
@@ -191,13 +197,19 @@ func stop(msg := "") -> void:
 
 
 func bite_delay() -> float:
-	return (3.5 + randf() * 6.0) * (0.62 if GameState.has_up("bait") else 1.0) * (1.35 if Fire.storm() > 0.75 else 1.0)
+	var b := FishData.bait(GameState.g)
+	return (3.5 + randf() * 6.0) * (float(FishData.BAITS[b.kind].bite) if b else 1.0) * (0.62 if GameState.has_up("bait") else 1.0) * (1.35 if Fire.storm() > 0.75 else 1.0)
 
 
 func pick_fish() -> String:
 	var n := GameState.n
 	var late: bool = float(n.get("time", 0.0)) > GameState.NIGHT_LEN * 0.55
 	var W := FishData.weights(Fire.storm(), late, n.get("event", ""), int(GameState.g.get("fish", {}).get("total", 0)), GameState.has_up("bait"))
+	var b := FishData.bait(GameState.g)
+	for k in W:
+		W[k] *= float(FishData.BAITS[b.kind].up.get(k, 1.0)) if b else 1.0
+		if FishData.TYPES[k].rarity != "common":
+			W[k] *= 1.0 + 1.6 * pond.luck()
 	var tot := 0.0
 	for k in W:
 		tot += W[k]
@@ -238,6 +250,13 @@ func press() -> void:
 		_note("HOOKED! Follow it with the mouse, hold E to reel.")
 
 
+## The fish has it: one less in the tin.
+func _use_bait() -> void:
+	var b := FishData.bait(GameState.g)
+	if b:
+		GameState.g.bait[b.kind] = b.n - 1
+
+
 func reeling() -> bool:
 	if force_reel >= 0:
 		return force_reel == 1
@@ -267,9 +286,9 @@ func _hands() -> Hands:
 func _tip() -> Vector3:
 	var h := _hands()
 	var tip: Node3D = h.find_child("RodTip", true, false) as Node3D if h else null
-	if tip:
-		return pond.to_local(tip.global_position)
 	var cam := get_viewport().get_camera_3d()
+	if tip and cam:   # the hands have a viewport of their own, its camera at the origin (hands.gd), so this is in view space
+		return pond.to_local(cam.global_transform * tip.global_position)
 	return pond.to_local(cam.global_position + cam.global_basis * Vector3(0.2, -0.3, -0.5)) if cam else at + Vector3.UP
 
 
@@ -302,6 +321,7 @@ func _process(dt: float) -> void:
 				t = 0.0
 				fish = pick_fish()
 				_note("BITE! Press E now!")
+				_use_bait()
 				pond.ring(at.x, at.z, 1.2)
 			elif t > 1.5 and randf() < dt * 0.45 and t < bite_at - 0.8:
 				phase = "nibble"
@@ -428,7 +448,7 @@ func land() -> void:
 	_announce(what)
 	if g.fish.total == 1:
 		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! It goes in the pail by the pantry. Cook it, or sell it to Old Halvard."))
-	if g.fish.total == 10:
+	if g.fish.total == 10 and not pond is LakePond:
 		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
 	last_catch = k
 	GameState.save_game()
@@ -534,6 +554,8 @@ func _update_catch(dt: float) -> void:
 
 ## 1.0 poseRod: the held rod swings back and out on the cast, dips on a nibble, shakes on a bite and bends and sways on the reel.
 func _pose_rod(dt: float) -> void:
+	if not on and not _mine():
+		return
 	var h := _hands()
 	var rp: Node3D = h.find_child("rpivot", true, false) as Node3D if h else null
 	if rp == null:
@@ -565,6 +587,12 @@ func _pose_rod(dt: float) -> void:
 	rp.rotation = _tail_pose
 
 
+## The rod is this water's to pose: the inn's pond and the valley's lake each have a Fishing.
+func _mine() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and p.global_position.distance_to(pond.to_global(Vector3(Pond.HOLE.x, 0, Pond.HOLE.y))) < 9.0
+
+
 func _draw_line() -> void:
 	var tip := _tip()
 	_im.clear_surfaces()
@@ -586,7 +614,7 @@ class FishPad extends CanvasLayer:
 	var f: Fishing
 	var _c: Control
 	var _show := false
-	var _lab: RichTextLabel
+	var _lh := 38.0   ## the line under the pad, as last drawn (`PadFrame.layout` centres the pair)
 	var art := CozyFish.new()   ## the repainted reel pad (art revamp)
 
 	func _init(fishing: Fishing) -> void:
@@ -599,16 +627,6 @@ class FishPad extends CanvasLayer:
 		_c.draw.connect(_draw_pad)
 		_c.visible = false
 		add_child(_c)
-		_lab = RichTextLabel.new()   # the hint under the pad: Nunito 800 13.5px, cream, glow
-		_lab.bbcode_enabled = true
-		_lab.scroll_active = false
-		_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_lab.add_theme_font_override("normal_font", UiStyle.font(UiStyle.UI_800, 14))
-		_lab.add_theme_font_size_override("normal_font_size", 14)   # 13.5px rounds to 14: Godot font sizes are whole pixels
-		_lab.add_theme_color_override("default_color", UiStyle.CREAM)
-		_lab.add_theme_constant_override("line_separation", 3)
-		UiStyle.glow(_lab)
-		_c.add_child(_lab)
 
 	func refresh(on: bool) -> void:
 		_show = on
@@ -621,17 +639,6 @@ class FishPad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _show:
 			return
-		# .mgpad: the canvas is clamp(240px, 25vw, 380px) wide, 112:80, left 50% + 64px, the pair centred on the screen's middle
-		# with a 6px gap to the label (.plabel: Nunito 800 13.5px, cream, glow, centred, line-height 1.4, same max width)
-		var vp := _c.get_viewport_rect().size
-		var cw := clampf(vp.x * 0.25, 240.0, 380.0)
-		var lab_text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold [bgcolor=#f6f0e4][color=#33241f] E [/color][/bgcolor] to reel"
-		_lab.text = "[center]" + lab_text + "[/center]"
-		_lab.size = Vector2(cw, 10.0)
-		var lh := _lab.get_content_height() + 2.0
-		var top := vp.y * 0.5 - (cw * PAD_H / PAD_W + 6.0 + lh) * 0.5
-		var o := Vector2(vp.x * 0.5 + 64.0, top)
-		_lab.position = o + Vector2(0.0, cw * PAD_H / PAD_W + 6.0)
-		_lab.size = Vector2(cw, lh)
+		var text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold E to reel"
 		art.draw(_c.get_process_delta_time(), f, f.band(), float(Time.get_ticks_msec()) / 1000.0)
-		art.present(_c, _c.get_process_delta_time(), "", lh)
+		_lh = art.present(_c, _c.get_process_delta_time(), text, _lh)

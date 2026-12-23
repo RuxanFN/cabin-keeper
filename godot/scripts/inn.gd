@@ -1,5 +1,5 @@
 extends "res://scripts/static_collision.gd"
-## The 1.0 cabin standing in as the inn: its shell, porch and front door from cabin.gltf, furnished and decorated like the
+## The 1.0 cabin standing in as the inn: its shell, porch and front door from clay_cabin.glb, furnished and decorated like the
 ## 1.0 game by inn_dress.gd (every piece dressCabin places, at the 1.0 positions).
 
 const KEEP := ["Cabin_shell", "Cabin_porch", "Item_door"]

@@ -84,8 +84,9 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
-	var own_checks := "--check" in args and "--title" not in args   # `--title --check` checks the way in (title_check.gd), not the inn
+	var own_checks := "--check" in args and "--title" not in args and CheckRun.wants("inn")   # `--title --check` checks the way in (title_check.gd), not the inn
 	if own_checks:
+		CheckRun.yard_left = 4
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
@@ -169,7 +170,8 @@ func _ready() -> void:
 				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
 				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],
 			]
-			get_tree().create_timer(9.8).timeout.connect(board.open)
+			if "--finishes" not in args:
+				get_tree().create_timer(9.8).timeout.connect(board.open)
 			shots.shots += [["up_board.png", Vector3(0.4, 1.6, 0.6), Vector3(3.3, 1.0, -1.0), 10.4]]
 		if "--decorated" in args:   # port PR 19: the decorated cabin
 			shots.shots = Decor.shots()
@@ -362,17 +364,18 @@ func _ground() -> void:
 				continue
 			var box: AABB = mi.global_transform * mi.get_aabb()
 			if box.position.z < YardFence.FZ1 and box.position.x < YardFence.FX and box.end.x > -YardFence.FX:
-				push_error("CHECK FAILED: %s reaches into the fenced yard (%s)" % [mi.name, box])
-				get_tree().quit(1)
+				CheckRun.fail("%s reaches into the fenced yard (%s)" % [mi.name, box])
+				if "--title" in args:   # title_check.gd ends that run, not CheckRun
+					get_tree().quit(1)
 
 
 func _check_drive(drive: Driveway) -> void:
 	var bad: String = await drive.check()
 	if bad != "":
-		push_error("CHECK FAILED: driveway: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("driveway: " + bad)
 	else:
 		print("driveway: ok (%d lamps, %d markers, %d hoof prints)" % [drive.lamps.size(), drive.markers, drive.hoof_prints])
+	CheckRun.yard_left -= 1
 
 
 func _check_trails(trails: SnowTrails) -> void:
@@ -380,27 +383,27 @@ func _check_trails(trails: SnowTrails) -> void:
 	await get_tree().physics_frame   # the yard's colliders are in
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
-		push_error("CHECK FAILED: snow trails: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("snow trails: " + bad)
+	CheckRun.yard_left -= 1
 
 
 func _check_dress() -> void:
 	var dress := $Inn.get_node_or_null("SnowDress") as SnowDress
 	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
 	if bad != "":
-		push_error("CHECK FAILED: snow dress: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("snow dress: " + bad)
 	else:
 		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
+	CheckRun.yard_left -= 1
 
 
 ## The Blender models (blender/upgrades.py) still carry the nodes and materials the game takes hold of by name.
 func _models_missing() -> String:
 	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
-			["decor", "Decor_clock", "ClockHour", ""], ["decor", "Decor_clock", "ClockMin", ""], ["decor", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
-			["furniture", "Item_armchair", "ACBase", "Fabric"], ["furniture", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
-			["extras", "Item_rod", "RodTip", ""], ["extras", "Item_rod", "RodCork", ""], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["decor", "Decor_washstand", "WashDrawer", ""], ["decor", "Decor_checkIn", "CheckInPlunger", ""]]:
-		var lib: Node = (load("res://assets/models/%s.gltf" % w[0]) as PackedScene).instantiate()
+			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
+			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
+			["extras", "Item_rod", "RodTip", ""], ["extras", "Item_rod", "RodCork", ""], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
+		var lib: Node = (load("res://assets/models/" + InnDress.CLAY.get(w[0], w[0] + ".gltf")) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)
 		var part := item.find_child(w[2], true, false) if item else null
 		var ok: bool = part != null and (w[3] == "" or part is MeshInstance3D and range((part as MeshInstance3D).mesh.get_surface_count()).any(func(i): return InnDress.mat_name(part, i) == w[3]))
@@ -423,7 +426,7 @@ func _check_pass2() -> void:
 	if bad == "":
 		bad = _models_missing()
 	var stir: CurtainStir = inn.dress.stir
-	if bad == "" and (stir == null or stir.mats.size() != 2 or stir.door == null):
+	if bad == "" and (stir == null or stir.mats.size() != 4 or stir.door == null):   # cloth and dark folds, for the windows and for the loft's own
 		bad = "the curtains have no draught shader or no door to watch"
 	if bad == "":
 		var open := stir.door.hinge.rotation.y
@@ -466,8 +469,8 @@ func _check_pass2() -> void:
 				await get_tree().process_frame
 			bad = tune.batched.check()
 	if bad != "":
-		push_error("CHECK FAILED: graphics pass 2: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("graphics pass 2: " + bad)
+	CheckRun.yard_left -= 1
 
 
 func _pines() -> void:

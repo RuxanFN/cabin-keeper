@@ -9,6 +9,7 @@ extends Node3D
 ## shortcut: a mesh surface is repainted by the first category that claims it, like 1.0's DECOR_OWNER; no per-instance scaling of patterns.
 
 const SHADER := preload("res://shaders/decor.gdshader")
+const CURTAIN := "res://shaders/curtain.gdshader"   ## what CurtainStir puts on the panels
 const CARRY_AT := Vector3(0.32, -0.62, -0.85)   ## where a carried plant rides on the camera, as 1.0
 const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the pothos"}
 const OPEN_K := 0.24   ## a curtain panel's width when drawn back
@@ -58,7 +59,7 @@ func view_of(cat: String) -> Array:
 
 var inn: Node3D
 var model: Node3D
-var _targets := {}       ## category key -> [{std, sh, base, name, id, users: [[MeshInstance3D, surface]]}]
+var _targets := {}       ## category key -> [{std, sh, cloth, base, name, id, users: [[MeshInstance3D, surface]]}]
 var _ours := {}          ## every copy we made, so a second category never takes one
 var _curtains: Array = []   ## [{g: group, l, r, k}]
 var _plants := {}        ## key -> Node3D
@@ -85,7 +86,7 @@ func _ready() -> void:
 		GameState.g.decoAt["Decor_plantTall"] = [-0.2, 0.0, 1.4, 1.0]   # moved off its corner, for the shot
 		_apply_all_owned()
 	apply()
-	if "--decorated" in _args and "--shots" in _args:   # the panel open for the last shot
+	if "--decorated" in _args and "--shots" in _args and "--finishes" not in _args:   # the panel open for the last shot
 		get_tree().create_timer(9.0).timeout.connect(func():
 			var screen := DecorScreen.new(inn)
 			get_parent().get_parent().add_child(screen)
@@ -94,9 +95,17 @@ func _ready() -> void:
 
 
 ## `-- --shots <dir> --decorated --all-up`: the finished look from every category's own view, then the panel.
+## With `--finishes` instead: every finish there is, one shot each, named category_finish.
 static func shots() -> Array:
 	var out: Array = []
 	var t := 2.5
+	if "--finishes" in OS.get_cmdline_user_args():
+		for c in DecorData.DECOR:
+			for o in c.opts:
+				var wear := func(): (Engine.get_main_loop() as SceneTree).get_first_node_in_group("decor").apply({"cat": c.key, "id": o.id})
+				out.append(["%s_%s.png" % [c.key, o.id], Vector3(c.view[0][0], c.view[0][1], c.view[0][2]), Vector3(c.view[1][0], c.view[1][1], c.view[1][2]), t, wear])
+				t += 0.3
+		return out
 	for c in DecorData.DECOR:
 		out.append(["decor_%s.png" % c.key, Vector3(c.view[0][0], c.view[0][1], c.view[0][2]), Vector3(c.view[1][0], c.view[1][1], c.view[1][2]), t])
 		t += 0.4
@@ -196,6 +205,12 @@ func apply(preview := {}) -> void:
 			var key: String = t.id + ":" + t.name
 			var hex = cols.get(key, cols.get(t.name))
 			var col: Color = t.base if hex == null else Color.hex((int(hex) << 8) | 0xFF)
+			if t.cloth:   # a curtain panel keeps the shader it sways with, and wears the finish in it
+				t.cloth.set_shader_parameter("base_color", col)
+				t.cloth.set_shader_parameter("pat", int(DecorData.PATS[o.pat]) if o.has("pat") else 0)
+				t.cloth.set_shader_parameter("amt", float(o.get("amt", 0.0)))
+				t.cloth.set_shader_parameter("sec", Color.hex((int(o.get("sec", 0)) << 8) | 0xFF))
+				continue
 			t.std.albedo_color = col
 			if o.has("pat"):
 				var sh: ShaderMaterial = t.sh
@@ -245,7 +260,10 @@ func targets(key: String) -> Array:
 	var grab := func(root: Node, only := "") -> void:
 		for m in InnDress.meshes(root):
 			for i in m.mesh.get_surface_count():
-				var base := m.get_active_material(i) as StandardMaterial3D
+				var cloth := m.get_active_material(i) as ShaderMaterial
+				if cloth and cloth.shader.resource_path != CURTAIN:
+					cloth = null
+				var base := (m.mesh.surface_get_material(i) if cloth else m.get_active_material(i)) as StandardMaterial3D
 				if base == null or _ours.has(base) or not rx.search(base.resource_name):
 					continue
 				if only != "" and base.resource_name != only:
@@ -256,10 +274,13 @@ func targets(key: String) -> Array:
 					sh.shader = SHADER
 					sh.set_shader_parameter("rough", base.roughness)
 					sh.set_shader_parameter("metal", base.metallic)
+					if not base.uv1_triplanar:   # the clay's own maps
+						sh.set_shader_parameter("tone", base.albedo_texture)
+						sh.set_shader_parameter("relief", base.normal_texture)
 					_ours[std] = true
 					_ours[sh] = true
 					var id := "seat_arm" if m.get_parent() == model.get_node_or_null("Item_armchair") or _under(m, "Item_armchair") else ""
-					copies[base] = {"std": std, "sh": sh, "base": base.albedo_color, "name": base.resource_name, "id": id, "users": []}
+					copies[base] = {"std": std, "sh": sh, "cloth": cloth, "base": base.albedo_color, "name": base.resource_name, "id": id, "users": []}
 					list.append(copies[base])
 				copies[base].users.append([m, i])
 	var shell := model.get_node("Cabin_shell")
