@@ -183,7 +183,8 @@ func _feed() -> void:
 		if not "--no-batch" in OS.get_cmdline_user_args():
 			var b := StaticBatch.new()
 			add_child(b)
-			await get_tree().process_frame   # TownHome._build is deferred: it colours the houses first, or their merged pieces go straight back
+			while not _town_in.get_node("Life").homes.built:   # it colours the houses first, or their merged pieces go straight back
+				await get_tree().process_frame
 			await b.start_town(_town_in, 12000 if LoadingScreen.covering else 4000)
 		_resident = _town_in   # only now: nothing shows the town half merged
 		_town_in = null
@@ -274,6 +275,8 @@ func _add_zone(p: String, z: Node3D) -> void:
 		_fed_total[TOWN] = maxi(1, _pieces.size())
 	elif z.has_meta("pieces"):   # fed in pieces (_feed); `road` once it is whole
 		z.process_mode = Node.PROCESS_MODE_DISABLED
+		if LoadingScreen.covering:   # this node is no Node3D, so hiding the inn scene does not hide its zones: the road's peaks popped up in the loading view
+			z.visible = false   # LoadingScreen._reveal shows it
 		_road_in = z
 		_road_pieces = z.get_meta("pieces")
 		_fed_total[ROAD] = maxi(1, _road_pieces.size())

@@ -60,7 +60,7 @@ func _ready() -> void:
 	for z in BUMPERS:
 		for n in BUMPERS[z].slice(0, 2):
 			_rest[n] = (model.find_child(n) as Node3D).transform
-	var tex: Array = [_scratches(1), _scratches(2)]
+	var tex := scratches()
 	for z in SCRATCHES:
 		_marks[z] = []
 		for m in SCRATCHES[z]:
@@ -178,6 +178,15 @@ func _puff() -> void:
 
 ## Fine tapered scratches, drawn smooth: bare metal with a shadowed lower lip so they read as cut into the paint, a
 ## couple down to the brown primer.
+static var _tex: Array = []
+
+## The two scratch pictures, drawn once: the loading screen draws them on its worker thread (mountain_inn.gd prepare).
+static func scratches() -> Array:
+	if _tex.is_empty():
+		_tex = [_scratches(1), _scratches(2)]
+	return _tex
+
+
 static func _scratches(seed_: int) -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
