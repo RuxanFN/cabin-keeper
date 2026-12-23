@@ -2,8 +2,7 @@ class_name RoadLife
 extends RoadPeople
 ## Life along the drive (Kevin 2026-12-13: "fill the drive up with life"), at the spots build_road.py leaves for build_roadside.py's
 ## life props. Every spot has its people at work, near or far, each in a little loop of their own:
-##   vicefish   a fisher on an upturned bucket by the hole, jigging the rod, now and then pulling up a fish (the lake, below the lookout)
-##   vrink      two or three skaters round the swept rink, one of them a kid
+##   vclerk     the bait shop's keeper at the hatch (fishing_village.gd)
 ##   vfirepit   two villagers at the village's fire ring, warming their hands, stamping their feet
 ##   chop       a woodcutter by the fourth cabin: lift, swing, the round splits with a chop and a spray of chips, set the next one
 ##   mailboxes  the mail carrier going box to box, a letter into each, the bag on her hip
@@ -19,8 +18,6 @@ const NEAR := 170.0          ## spawn a spot's people when the car (or the keepe
 const FAR := 200.0           ## put them away past this
 const TALK := 13.0           ## the car stopped this close: the talkers turn and say their line
 const BIRD_SCARE := 9.0      ## birds flit off when the car passes this close (or you walk up to 3.5 m)
-const RINK_A := 4.9          ## the skaters' loop, half its length and half its width (inside Road_rink's 6 x 4 m polish)
-const RINK_B := 2.9
 const SAY := {
 	"chop": ["Morning! This pile won't split itself.", "Three cords for the winter. Two to go!", "Mind the chips, they fly further than you'd think."],
 	"mail": ["Letters for the hill folk. And a seed catalogue, every single week.", "Snow, sleet or a broken sled, the post gets through.",
@@ -51,13 +48,13 @@ func setup(road_: Node3D) -> void:
 	_side_src = SIDE.instantiate()
 	var rng = DriveSeed.rng("life")
 	var at: Dictionary = road.props_at
-	for kind in ["vicefish", "vrink", "vfirepit", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
+	for kind in ["vfirepit", "vclerk", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
 		for xf: Transform3D in at.get(kind, []):
 			var s = {"kind": kind, "xf": xf, "on": false, "rigs": [], "nodes": [], "said": false, "t": rng.randf() * 10.0,
 				"seed": rng.randi(), "looks": []}
-			var n = 3 if kind == "vrink" else (2 if kind == "vfirepit" else 1)
+			var n = 2 if kind == "vfirepit" else 1
 			for k in n:
-				s.looks.append(_outfit(rng, kind == "vrink" and k == 2))
+				s.looks.append(_outfit(rng, false))
 			s["name"] = NAMES[rng.randi() % NAMES.size()]
 			if SAY.has(_talker(kind)):
 				var lines: Array = SAY[_talker(kind)]
@@ -135,16 +132,11 @@ func life_tick(dt: float, at: Vector3, stopped: bool, fast: bool) -> void:
 func _spawn_spot(s: Dictionary) -> void:
 	s.on = true
 	match s.kind:
-		"vicefish":
-			var r = _person(s.looks[0], false)
-			r["rod"] = _prop("Road_rod")
-			s.rigs.append(r)
-		"vrink":
-			for k in 3:
-				s.rigs.append(_person(s.looks[k], k == 2))
 		"vfirepit":
 			for k in 2:
 				s.rigs.append(_person(s.looks[k], false))
+		"vclerk":
+			s.rigs.append(_person(s.looks[0], false))
 		"chop":
 			var r = _person(s.looks[0], false)
 			r["axe"] = _prop("Road_axe")
@@ -186,7 +178,7 @@ func _spawn_spot(s: Dictionary) -> void:
 func _despawn_spot(s: Dictionary) -> void:
 	s.on = false
 	for r: Dictionary in s.rigs:
-		for k in ["root", "rod", "axe", "letters", "bag", "mug"]:
+		for k in ["root", "axe", "letters", "bag", "mug"]:
 			if r.has(k):
 				(r[k] as Node).queue_free()
 	for n: Node in s.nodes:
@@ -262,50 +254,6 @@ func _turn_to_car(r: Dictionary, s: Dictionary, dt: float) -> void:   ## while t
 
 # ------------------------------------------------------------------------------------------------------------- the spots
 
-## Sat on the bucket over the hole, the rod in the right fist dipping in little jigs; every 25 s or so a strike: the rod lifts and a fish
-## comes up (the catch is put away again, it's catch and release in this weather).
-func _tick_icefish(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
-	var r: Dictionary = s.rigs[0]
-	var seat = _mark(s, "Road_icefish", "SeatFish")
-	var root: Node3D = r.root
-	root.global_transform = global_transform * Transform3D(seat.basis, seat.origin)
-	_pose(r, [-1.45, -1.4], [1.5, 1.45], [-0.35, -0.95], [-0.75, -0.7])
-	var hip: float = (r.legs[0] as Node3D).global_position.y - root.global_position.y
-	root.global_position.y = (global_transform * seat.origin).y - hip + 0.04
-	var cyc = fmod(s.t, 25.0)
-	var jig = 0.1 * maxf(0.0, sin(s.t * 3.1)) * float(cyc < 20.0)
-	var lift = smoothstep(20.0, 21.0, cyc) * (1.0 - smoothstep(23.5, 24.5, cyc))
-	(r.arms[1] as Node3D).rotation.x += -jig - 0.9 * lift
-	(r.elbows[1] as Node3D).rotation.x += -0.4 * lift
-	var hole: Vector3 = global_transform * (s.xf * Vector3(0, 0, 0.95))
-	var hand = _hand(r, 1)
-	_hold(r.rod, r, 1, (hole - hand).normalized().lerp(Vector3.UP, 0.25 + 0.5 * lift), root.global_basis.z)
-
-
-## Round the rink: an ellipse, each skater at their own speed, the push-and-glide sway, arms swinging slow, leaning into the curve.
-func _tick_rink(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
-	var mid = _mark(s, "Road_rink", "RinkMid")
-	var ax: Vector3 = mid.basis.x.normalized()
-	var az: Vector3 = mid.basis.z.normalized()
-	for k in s.rigs.size():
-		var r: Dictionary = s.rigs[k]
-		var sp = 1.6 + 0.35 * k   # m/s
-		var th = s.t * sp / 4.0 + k * 2.1
-		var a = RINK_A * (1.0 - 0.18 * k)
-		var b = RINK_B * (1.0 - 0.18 * k)
-		var p = mid.origin + ax * (a * cos(th)) + az * (b * sin(th))
-		var tang = (ax * (-a * sin(th)) + az * (b * cos(th))).normalized()
-		_face(r, p, tang)
-		var ph = s.t * sp / 1.6 * TAU + k
-		var sw = sin(ph)
-		_pose(r, [0.2 * sw, -0.2 * sw], [0.35 + 0.15 * maxf(0.0, sw), 0.35 + 0.15 * maxf(0.0, -sw)], [-0.5 * sw - 0.15, 0.5 * sw - 0.15], [-0.3, -0.3])
-		for i in 2:   # the push: each leg in turn sweeps out to its side
-			(r.legs[i] as Node3D).rotation.z = (0.28 if i == 0 else -0.28) * maxf(0.0, sw if i == 0 else -sw)
-		var root: Node3D = r.root
-		root.global_rotation = Vector3(0.12, root.global_rotation.y, -0.1)   # leaning forward and into the curve
-		_plant(r, (global_transform * mid.origin).y - 0.005)
-
-
 ## Two at the fire ring, facing the fire, hands held out to it, rubbing them now and then, stamping a foot.
 func _tick_firepit(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
 	for k in s.rigs.size():
@@ -320,6 +268,25 @@ func _tick_firepit(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
 		for i in 2:   # hands in toward the middle, palms to the fire
 			(r.arms[i] as Node3D).rotation.z = 0.25 if i == 0 else -0.25
 		_plant(r, (global_transform * s.xf.origin).y + 0.03)
+
+
+## The bait shop's keeper behind the hatch (fishing_village.gd): forearms on the counter, watching the lake; you come up and they look at you
+## and lift a hand.
+func _tick_clerk(s: Dictionary, dt: float, d: float, _fast: bool) -> void:
+	var r: Dictionary = s.rigs[0]
+	var fwd: Vector3 = s.xf.basis.z.normalized()
+	var yaw := 0.35 * sin(s.t * 0.23)
+	if d < 6.0:
+		var to: Vector3 = global_transform.basis.inverse() * (_car_pos - global_transform * (s.xf.origin as Vector3))
+		yaw = clampf(fwd.signed_angle_to(Vector3(to.x, 0, to.z), Vector3.UP), -0.6, 0.6)
+	s["yaw"] = lerpf(s.get("yaw", 0.0), yaw, 1.0 - exp(-dt * 4.0))
+	_face(r, s.xf.origin, fwd.rotated(Vector3.UP, s.yaw * 0.6))
+	_pose(r, [0.0, 0.0], [0.0, 0.0], [-0.55, -0.55 + 0.03 * sin(s.t * 1.1)], [-1.0, -1.0])
+	(r.head as Node3D).rotation.y = s.yaw * 0.6
+	s["hello"] = s.get("hello", 0.0) + dt if d < 6.0 else 0.0
+	if s.hello > 0.3 and s.hello < 2.0:
+		_wave(r, 1, s.t)
+	_plant(r, (global_transform * s.xf.origin).y)
 
 
 ## The woodcutter: set the round, step back, lift the axe high, swing; the round splits with a chop and the chips fly. Every few
@@ -541,7 +508,7 @@ func _held(r: Dictionary, item: String, i: int) -> float:
 
 
 func _check_life() -> String:
-	for want in ["vicefish", "vrink", "vfirepit", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
+	for want in ["vfirepit", "vclerk", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
 		if not spots.any(func(s): return s.kind == want):
 			return "life: no %s spot on the road (build_road.py)" % want
 	for s in spots:
@@ -560,9 +527,9 @@ func _check_life() -> String:
 				for w: Vector3 in _soles(r):
 					low = minf(low, w.y)
 				var base: float = (global_transform * s.xf.origin).y
-				if s.kind != "vicefish" and absf(low - base) > 0.12:
+				if absf(low - base) > 0.12:
 					return "life: the %s's boots are %.2f m off its ground" % [s.kind, low - base]
-				for item in ["rod", "axe", "letters"]:
+				for item in ["axe", "letters"]:
 					if r.has(item) and minf(_held(r, item, 1), _held(r, item, 0) if item == "letters" else INF) > 0.75:   # the letters pass from one hand to the other
 						return "life: the %s's %s left their hand" % [s.kind, item]
 				if r.has("bag") and (r.bag as Node3D).global_position.distance_to((r.root as Node3D).global_position) > 1.2:
@@ -606,8 +573,8 @@ func life_shots() -> Array:
 		var o: Vector3 = s.xf.origin
 		var f: Vector3 = s.xf.basis.z.normalized()
 		var side: Vector3 = s.xf.basis.x.normalized() * (-2.0 if s.kind == "brokencar" else 1.0)   # the wagon: from the road side, where its driver stands
-		var dist: float = {"vrink": 13.0, "vfirepit": 6.0, "brokencar": 11.0, "feeder": 1.6, "vicefish": 5.0}.get(s.kind, 5.5)
-		var up: float = {"vrink": 5.0, "feeder": 1.55, "brokencar": 2.2}.get(s.kind, 1.8)
+		var dist: float = {"vfirepit": 6.0, "brokencar": 11.0, "feeder": 1.6}.get(s.kind, 5.5)
+		var up: float = {"feeder": 1.55, "brokencar": 2.2}.get(s.kind, 1.8)
 		var subj: Vector3 = o + Vector3.UP * (1.45 if s.kind == "feeder" else 0.9)
 		out.append(["life_%s.png" % s.kind.trim_prefix("v"), o + (f * 0.85 + side * 0.5).normalized() * dist + Vector3.UP * up, subj, s])
 	return out
@@ -628,7 +595,7 @@ func _shots(dir: String) -> void:
 		pin = s.xf.origin + Vector3(0, 0, 40)   # far enough to stay quiet (no line), near enough to stay spawned
 		for k in 30:
 			await get_tree().process_frame
-		s.t = 22.0 if s.kind == "vicefish" else (1.5 if s.kind == "chop" else s.t)   # mid-strike, mid-lift
+		s.t = 1.5 if s.kind == "chop" else s.t   # mid-lift
 		cam.make_current()
 		cam.look_at_from_position(global_transform * (sh[1] as Vector3), global_transform * (sh[2] as Vector3))
 		for k in 10:

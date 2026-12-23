@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c0yk1lve8ampc"
+path="res://.godot/imported/lake_sim.glsl-6623644c702b97338c175d4e7c16146c.res"
+
+[deps]
+
+source_file="res://shaders/lake_sim.glsl"
+dest_files=["res://.godot/imported/lake_sim.glsl-6623644c702b97338c175d4e7c16146c.res"]
+
+[params]
+

@@ -677,6 +677,14 @@ func _pass_walk(car_at: Vector3) -> void:
 func _village_walk(car_at: Vector3) -> void:
 	for _k in 120:
 		await get_tree().physics_frame
+	var args := OS.get_cmdline_user_args()
+	if "--village-play" in args:   # tools/village_play.gd: the village through the keeper's eyes
+		var vp: Node = load("res://tools/village_play.gd").new()
+		vp.dir = args[args.find("--village-play") + 1]
+		add_child(vp)
+		await vp.run(player, road.village)
+		get_tree().quit()
+		return
 	var y := player.global_position.y
 	if y < car_at.y - 1.5:
 		_fail("the keeper fell through the village's ground (y %.1f, the car stood at %.1f)" % [y, car_at.y])
@@ -688,11 +696,13 @@ func _village_walk(car_at: Vector3) -> void:
 		return
 	var bad := _snow_wrong()
 	if bad == "":
+		bad = await road.village.check(player)
+	if bad == "":
 		bad = await _lake_sink_wrong()
 	if bad != "":
 		_fail(bad)
 		return
-	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
+	print("CHECK OK: drove down the lane to the far village, bought bait, fished, took the boat out and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
 	get_tree().quit(0)
 ## The car dropped onto the open lake (lake_sink.gd) must sink, then stand on the lane again, clear of the water and on its wheels.
 func _lake_sink_wrong() -> String:
@@ -705,7 +715,7 @@ func _lake_sink_wrong() -> String:
 	var p: Vector3 = road.to_local(car.global_position)
 	if not sank:
 		return "the car on the lake never sank (at %s)" % p
-	if car.freeze or LakeSink.inside(p) > -LakeSink.BACK + 1.0 or p.y < RoadScript.VALLEY.y - 0.3 or car.global_basis.y.y < 0.8:
+	if car.freeze or Lake.inst.shore(p) > -LakeSink.BACK + 1.0 or p.y < RoadScript.VALLEY.y - 0.3 or car.global_basis.y.y < 0.8:
 		return "after sinking the car was not back on the lane (at %s, frozen %s, up %.2f)" % [p, car.freeze, car.global_basis.y.y]
 	return ""
 
@@ -770,7 +780,7 @@ func _snow_wrong() -> String:
 
 
 ## Oncoming cars (road_traffic.gd): every one sent must have gone by, never touching the keeper's car or waiting long.
-## The far peaks' weather and lights (peak_life.gd) found their summits, the mist, the plumes and a switchback on the ranges.
+## The far peaks' weather and lights (peak_life.gd) found their summits, the plumes and a switchback on the ranges.
 func _peaks_wrong() -> String:
 	var pl := road.get_node_or_null("PeakLife") as PeakLife
 	if pl == null:
@@ -780,8 +790,8 @@ func _peaks_wrong() -> String:
 			pl.fall_line(pl.summits[0] + Vector3(20, 0, 20)).size() if pl.summits.size() > 0 else 0])
 	if pl.summits.size() < 4:
 		return "found only %d summits on the near ranges" % pl.summits.size()
-	if pl.mist.size() != 3 or pl.plumes.size() < 4:
-		return "the valley mist or the summit plumes were not built"
+	if pl.plumes.size() < 4:
+		return "the summit plumes were not built"
 	if pl.car_path.size() < 9:
 		return "the far switchback missed the range (%d points)" % pl.car_path.size()
 	return ""
