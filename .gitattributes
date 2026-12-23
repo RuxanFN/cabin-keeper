@@ -1,0 +1,2 @@
+# Godot writes .import files with LF and keeps their hashes in its cache: a CRLF checkout made it import every asset again.
+*.import text eol=lf
