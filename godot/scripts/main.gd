@@ -158,7 +158,8 @@ func _check_shop() -> void:
 	hud._buy("General Store", items[0])    # 5 coins: bought
 	hud._buy("General Store", items[2])    # 15 coins: too dear
 	await get_tree().process_frame
-	var focus_ok: bool = get_viewport().gui_get_focus_owner() == hud._shop.get_child(1)   # the rebuilt list keeps keyboard focus
+	var on := get_viewport().gui_get_focus_owner()
+	var focus_ok: bool = on is BuyBtn and hud._shop.is_ancestor_of(on)   # the rebuilt list keeps keyboard focus
 	hud.close_shop()
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))

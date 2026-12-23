@@ -9,7 +9,7 @@ var _cam: Camera3D
 
 
 func _want(n: String) -> bool:
-	return only.is_empty() or only.has(n)
+	return only.is_empty() or only.has(n) or only.has(n.get_slice("_", 0) + "_*")
 
 
 func _snap(n: String, wait := 0.5) -> void:
@@ -72,6 +72,7 @@ func run() -> void:
 	GameState.n["body"] = 80.0
 	var pm = _hud.pause_menu
 	pm.open()
+	await _snap("motion_pause", 0.5)   # snow slipping off the panel
 	await _snap("pause", 0.9)
 	pm.call("show_tab", "audio")
 	get_viewport().gui_release_focus()   # 1.0's shot has no row focused
@@ -93,7 +94,7 @@ func run() -> void:
 	# morning ledger
 	if _want("morning") and nf:
 		nf.morning.show_tally(MorningTally.run(nf.guests))
-		await _snap("morning", 1.0)
+		await _snap("morning", 3.0)
 		nf.morning.close()
 	if _want("morning_full") and nf:   # a full night: every kind of row, long enough to scroll
 		nf.morning.has_shop = true
@@ -105,7 +106,9 @@ func run() -> void:
 			"story": {"note": "Bram left a folded page of music on the mantel: a waltz called \"The Cabin on the Mountain\".", "gift": "Bram's accordion", "effect": "guests linger warmer by the fire"},
 			"letter": "Wren", "news": [["Guest book", "\"Best stew on the pass.\" - Bram Holloway"], ["Cat", "Mittens slept on Hazel's coat all night."]],
 			"forecast": "Heavy snow after dark. Bring in extra wood."})
-		await _snap("morning_full", 1.0)
+		for i in 6:   # the stars landing, the coins counting
+			await _snap("motion_%d" % i, 0.3)
+		await _snap("morning_full", 3.0)
 		nf.morning.close()
 	if _want("ending") and nf:
 		nf.morning.show_ending()
@@ -148,11 +151,49 @@ func run() -> void:
 		get_tree().call_group("notebook", "open_book")
 		await _snap("notebook", 2.0)
 		get_tree().call_group("notebook", "close")
+	await _town()
 	if _want("convo") or _want("convo_ask"):
 		await _convo()
 	elif _want("bubble"):
 		await _convo()
 	get_tree().quit()
+
+
+## The panels met away from the inn: a shop's counter, the prize counter, the arcade's games, the radio's slip, the car's name.
+func _town() -> void:
+	GameState.ui_open = false
+	GameState.g["coins"] = 7
+	GameState.g["tickets"] = 40
+	_hud.set_process(true)
+	var stock: Dictionary = (load("res://scripts/shop.gd") as GDScript).get_script_constant_map().STOCK
+	for e in [["store", "Maple Diner", stock.diner], ["prizes", "Pixel Pines Arcade", stock.arcade]]:
+		if _want(e[0]):
+			_hud.open_shop(e[1], e[2])
+			await _snap(e[0], 0.3)
+			_hud._buy(e[1], e[2][1])
+			await _snap(e[0] + "_bought", 1.0)
+			_hud.close_shop()
+	if _want("arcade_cocoa") or _want("arcade_claw"):
+		var hall: Node3D = load("res://scenes/shop_arcade.tscn").instantiate()
+		hall.position = Vector3(0, -200, 0)
+		GameState.g["coins"] = 7
+		get_parent().add_child(hall)
+		for id in ["cocoa", "claw"]:
+			hall.play(id)
+			await _snap("arcade_" + id, 1.0)
+			hall.leave()
+		hall.queue_free()
+	for car in get_tree().get_nodes_in_group("player_car"):
+		if _want("radio"):
+			var radio: CarRadio = car.find_children("*", "CarRadio", true, false)[0]
+			radio.tune(1)
+			await _snap("radio", 1.0)
+			radio.tune(0)
+			await get_tree().create_timer(3.5).timeout
+		if _want("carname"):
+			car.parts.ask_name()
+			await _snap("carname", 1.0)
+			car.parts._close_name(null)
 
 
 func _wait_for(cond: Callable, limit := 40.0) -> void:

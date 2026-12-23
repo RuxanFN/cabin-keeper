@@ -144,3 +144,20 @@ The 81 fps noted above was the same code as the 100 here, measured with more run
 - `--perf-town --perf-ab` turns things on and off by turns in one run (medians). Of a 10 ms frame: the townsfolk 3.3 ms (2.5 of it drawing them),
   physics ticks 2.7 (part of it the townsfolk's), interpolation 1.3, the inn's scripts 1.25. With the townsfolk off: 6.65 ms (150 fps).
   So what is left in the town is mostly the people: the new models decide it. `--perf-town --perf-owners` lists draw calls per part of the scene.
+
+## Fullscreen, 2026-12-22 (RTX 4080 SUPER, 3440x1440, High, vsync off)
+Every number above was taken windowed. In fullscreen the same build and spots were much slower: 10-12 ms windowed, 15-41 ms fullscreen.
+`PixelUi.px()` called `DisplayServer.window_get_size()`, about 190 times a frame from the HUD: next to nothing windowed, about 0.06 ms a call
+in fullscreen (12 ms a frame with `-d --profiling`). It reads `root.size` now: 0.2 ms.
+`--fullscreen -- --inn --perf-spots --settled`, old and new by turns with other programs busy: old 19-31 and 21-41 ms, new 20-25 and 12-14 ms
+(in the slower new run the GPU time had doubled to about 20 ms, against about 10 in the other three).
+- Measure in fullscreen too, and do not ask `DisplayServer` for the window size every frame.
+Left: after Continue from the menu the renderer sometimes prints `Parameter "uniform_set" is null` every frame (3 of 5 menu starts); those
+windowed runs had about 4 ms more render CPU. It starts when `LoadingScreen._clear` frees the menu's scene; the cause is not known.
+
+### To do later: a stable 144 fps (6.9 ms a frame), put off by Kevin 2026-12-22
+Windowed 2560x1440 at the inn, High: 8.3-10 ms, worst frames 16-21 ms, GPU alone 7-8.6 ms. In order: the `uniform_set` errors above; GPU cost
+(4x MSAA, `snow.gdshader`, the sun's cascade blend); frame spikes; the town's people (new models). Fullscreen on the main monitor is not measured.
+The `px()` fix does not cause the check's "town meet: pip is ... off the timetable after the chat": a chat lasts a random 8 to 12 s
+(`town_meet.gd`), and after a long one Pip has not caught up when the test looks. Pinned to 11.9 s the code before the fix failed 2 of 2;
+pinned to 8.1 s the fixed code passed 2 of 2. The test still needs mending.

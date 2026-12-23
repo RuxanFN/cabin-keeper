@@ -16,6 +16,7 @@ var _coins: PixelHud.Words
 var _guests_row: Control
 var _guests: PixelHud.Words
 var _kind := ""
+var _purse := -1.0   ## the coins as shown, rolling towards g.coins
 var _k := Vector2i.ZERO
 
 
@@ -111,7 +112,7 @@ func _row() -> HBoxContainer:
 	return h
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _k != PixelHud.sizes():
 		_build()
 	reset_size()
@@ -132,7 +133,12 @@ func _process(_dt: float) -> void:
 	if on != _dots.on:
 		_dots.on = on
 		_dots.queue_redraw()
-	_coins.text = "%d coins" % int(GameState.g.get("coins", 0))
+	var have := float(GameState.g.get("coins", 0))
+	if _purse < 0.0:
+		_purse = have
+	elif is_visible_in_tree():   # what was spent in a menu rolls off once the HUD is back
+		_purse = move_toward(_purse, have, dt * maxf(30.0, absf(have - _purse) * 5.0))
+	_coins.text = "%d coins" % roundi(_purse)
 	var gm := get_tree().get_first_node_in_group("guests_mgr") as Guests
 	_guests_row.visible = gm != null and not gm.guests.is_empty()
 	if _guests_row.visible:

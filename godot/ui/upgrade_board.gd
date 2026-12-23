@@ -86,10 +86,11 @@ static func item(nm: String, desc: String, btn: Button, owned := false, icon := 
 	var n := PixelUi.label(nm, "PxName")
 	if owned:
 		n.add_theme_color_override("font_color", PixelUi.LEAF)
-	var d := PixelUi.label(desc, "PxBody")
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(n)
-	text.add_child(d)
+	if desc != "":
+		var d := PixelUi.label(desc, "PxBody")
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(d)
 	row.add_child(text)
 	row.add_child(btn)
 	return row
@@ -108,6 +109,7 @@ func open() -> void:
 	GameState.g.learned["shopOpened"] = true   # 1.0 lesson flag
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	visible = true
+	_coins.text = ""   # a fresh purse: only what is spent in here rolls
 	_build()
 
 
@@ -159,7 +161,7 @@ func _build() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
-	_coins.text = str(int(GameState.g.coins))
+	PixelUi.count(_coins, int(_coins.text) if _coins.text != "" else int(GameState.g.coins), int(GameState.g.coins))
 	var first: Button
 	var focus_btn: Button
 	DecorScreen.add_button(_list, self)   # port PR 19: the Decorate row
