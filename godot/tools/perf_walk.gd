@@ -32,7 +32,7 @@ func _spots() -> void:
 		await get_tree().create_timer(3.0).timeout
 	Engine.time_scale = 1.0   # the title's check runs at 4x: everything on a timer came four times as often
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	_census()
 	var vp := get_viewport().get_viewport_rid()
@@ -49,8 +49,8 @@ func _spots() -> void:
 		var gpu := 0.0
 		var cpu := 0.0
 		var last := Time.get_ticks_usec()
-		for i in 240:
-			await get_tree().process_frame
+		for i in 480:
+			await RenderingServer.frame_post_draw   # as the picture is done: `process_frame` comes after the physics tick, late every other frame
 			var now := Time.get_ticks_usec()
 			ts.append((now - last) / 1000.0)
 			last = now
@@ -72,15 +72,15 @@ func _spots() -> void:
 static func spread(ts: Array) -> String:
 	var s := ts.duplicate()
 	s.sort()
-	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
-		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size()]
+	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%, over 9.5 ms %.1f%%" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
+		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size(), 100.0 * s.filter(func(t): return t > 9.5).size() / s.size()]
 
 
 ## Engine features switched off and on by turns: the median GPU and frame ms with and without each (QA_PERF_ONLY=a,b: just those). `--perf-ablate` at the inn's
 ## yard; qa_town.gd's `--perf-town --perf-ablate` calls it on Main Street.
 static func ablate(tr: SceneTree) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var root := tr.root
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
@@ -214,7 +214,7 @@ func _census() -> void:
 ## for 90 frames and print the mean frame time against the baseline. Look at the biggest drop.
 func _bisect() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	p.global_position = SPOTS[0][1]
 	p.rotation.y = SPOTS[0][2]

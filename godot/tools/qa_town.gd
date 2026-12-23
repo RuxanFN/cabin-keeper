@@ -983,7 +983,7 @@ func _talk_views(life: TownLife, keeper: Node3D, cam: Camera3D) -> void:
 ## stores' props hidden and shown, twice.
 func _perf_town(w: World) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
+	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var life := w.town.get_node("Life") as TownLife
 	var keeper := get_tree().get_first_node_in_group("player") as CharacterBody3D
 	NightClock.hold = 17.0
@@ -1164,7 +1164,7 @@ func _frames(n: int) -> String:
 	var ts := []
 	var last := Time.get_ticks_usec()
 	for i in n:
-		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
 		ts.append((now - last) / 1000.0)
 		last = now

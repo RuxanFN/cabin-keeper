@@ -276,11 +276,13 @@ func _physics_process(dt: float) -> void:
 			continue
 		_step(key, st, b, dt, keeper, h)
 	_at_t -= dt
-	if _at_t <= 0.0:
+	var due := _at_t <= 0.0
+	if due:
 		_at_t = 0.25
 		_at = life.at_home(h)
-	for house in rooms:
-		_show(house, dt, keeper, h)
+	for house in rooms:   # near by every tick, the far ones (a glow in the window) four times a second
+		if due or rooms[house].root.visible:
+			_show(house, dt if rooms[house].root.visible else 0.25, keeper, h)
 
 
 func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: float) -> void:
