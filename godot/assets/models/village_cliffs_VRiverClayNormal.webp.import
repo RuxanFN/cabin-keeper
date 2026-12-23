@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmyt2ynln7gkh"
-path="res://.godot/imported/village_cliffs_VRiverClayNormal.webp-bbb99dda342d6a91d20a0f8bb8468afb.ctex"
+path.s3tc="res://.godot/imported/village_cliffs_VRiverClayNormal.webp-bbb99dda342d6a91d20a0f8bb8468afb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1feb66b51b1b4b7ef94a0bd01c9b18bc"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_cliffs_VRiverClayNormal.webp"
-dest_files=["res://.godot/imported/village_cliffs_VRiverClayNormal.webp-bbb99dda342d6a91d20a0f8bb8468afb.ctex"]
+dest_files=["res://.godot/imported/village_cliffs_VRiverClayNormal.webp-bbb99dda342d6a91d20a0f8bb8468afb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
