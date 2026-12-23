@@ -16,7 +16,6 @@ var _upstairs := {}
 var _at := {}      ## TownLife.at_home, refreshed a few times a second: working it out for every house every tick was slow
 var _at_t := 0.0
 var _mats := {}    ## [material name, colour] -> the recoloured copy, shared by every room (draw calls)
-var _pictures := {}
 
 @onready var life := get_parent() as TownLife
 
@@ -28,9 +27,6 @@ func _ready() -> void:
 ## The furniture, lamp and fire of every home, hung where its house stands (town_layout.json).
 func _build() -> void:
 	var town := life.get_parent()
-	var libs := {}
-	for l in ["cabin", "furniture", "decor", "items"]:
-		libs[l] = (load("res://assets/models/%s.gltf" % l) as PackedScene).instantiate()
 	for b in town.layout.get("buildings", []):
 		var house := String(b.key)
 		if not TownHomes.HOUSES.has(house):
@@ -50,21 +46,16 @@ func _build() -> void:
 		root.name = "Room_" + house
 		root.transform = xf.translated_local(Vector3(0, FLOOR, 0))
 		add_child(root)
-		for t in L.things:
-			var n := _thing(libs, root, t[0], TownHomes.fit(t[1], w, L.get("rigid", false)), t[2])
-			_colour(n, ["Fabric"], H[2])
-			if String(t[0]).ends_with("Decor_frame"):
-				_picture(n, H[4])
-		var wx := TownHomes.window_x(w)
-		var curtains := []
-		for x in [-wx, wx]:   # the model is made for a 1.3 m window
-			var c := _thing(libs, root, "decor:Decor_curtains", Vector3(x, 2.17, -0.2), PI, Vector3((1.5 if w >= 7.5 else 1.3) / 1.3, 1.06, 1.0))
-			_colour(c, ["Curtain", "Valance"], H[3])
-			_colour(c, ["CurtainD"], (H[3] as Color).darkened(0.25))
-			for side in ["CurtL", "CurtR"]:   # drawn back while someone is up
-				var panel := c.find_child(side, true, false) as Node3D
-				panel.scale.x = DRAWN
-				curtains.append(panel)
+		var clay := (load("res://assets/models/clay_%s_in.glb" % house) as PackedScene).instantiate() as Node3D   # build_homes_inside.py
+		root.add_child(clay)
+		_shadows(clay, false)
+		var curtains := clay.find_children("Curtain*", "MeshInstance3D", true, false)
+		for panel in curtains:   # drawn back while someone is up
+			panel.scale.x = DRAWN
+		var leaf := clay.find_child("HomeInnerClay", true, false) as Node3D
+		leaf.owner = null
+		leaf.reparent(inner, false)
+		leaf.transform = Transform3D.IDENTITY
 		_colour(mesh, ["HomeWall"], H[1])
 		var lamp := Node3D.new()
 		root.add_child(lamp)
@@ -93,14 +84,13 @@ func _build() -> void:
 				dark = m
 		rooms[house] = {"xf": xf, "w": w, "porch": float(b.get("porch", 0.0)), "layout": L, "root": root, "door": door, "inner": inner,
 			"lamp": lamp, "mesh": mesh, "lit": lit, "clear": clear, "dark": dark, "curtains": curtains, "closed": false}
+		mesh.set_meta("moves", true)   # its panes change with who is in: StaticBatch leaves it be
 		_glass(house, "ClearGlass", clear)
 		root.visible = false
 		lamp.visible = false
 		# no snow falls in the room (snowfall.gd)
 		var half := Vector3(w / 2.0, 1.6, 2.4)
 		Snowfall.dry[house] = [(life.global_transform * xf.translated_local(Vector3(0, 1.6, -half.z))).affine_inverse(), half]
-	for l in libs.values():
-		l.free()
 
 
 func _exit_tree() -> void:
@@ -123,36 +113,6 @@ func _colour(root: Node, names: Array, col: Color) -> void:
 				c.albedo_color = col
 				_mats[key] = c
 			mi.set_surface_override_material(i, _mats[key])
-
-
-func _picture(frame: Node3D, kind: String) -> void:
-	var cv := frame.find_child("DecorCanvas", true, false) as MeshInstance3D
-	if not _pictures.has(kind):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = Decor.paint_landscape(kind)
-		m.roughness = 0.85
-		_pictures[kind] = m
-	for i in cv.mesh.get_surface_count():
-		cv.set_surface_override_material(i, _pictures[kind])
-
-
-func _thing(libs: Dictionary, parent: Node3D, spec: String, at: Vector3, yaw: float, size := Vector3.ONE) -> Node3D:
-	var p := spec.split(":")
-	var n := (libs[p[0]] as Node).find_child(p[1], true, false).duplicate() as Node3D
-	n.transform = Transform3D(Basis(Vector3.UP, yaw).scaled_local(size), at)
-	parent.add_child(n)
-	_shadows(n, false)
-	if p[1] == "Item_stove":   # the glow in its door
-		for mi in n.find_children("*", "MeshInstance3D", true, false):
-			for i in mi.mesh.get_surface_count():
-				var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
-				if m and m.resource_name == "StoveGlow":
-					var g := m.duplicate() as StandardMaterial3D
-					g.emission_enabled = true
-					g.emission = Color("FF7A20")
-					g.emission_energy_multiplier = 2.4
-					mi.set_surface_override_material(i, g)
-	return n
 
 
 ## Nothing indoors needs to throw the sun's or moon's shadow (draw calls), and the room's lamps throw none.

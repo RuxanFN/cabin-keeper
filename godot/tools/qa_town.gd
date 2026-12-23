@@ -275,6 +275,10 @@ func run() -> void:
 		await _snow_views(w, cam)
 		get_tree().quit(0)
 		return
+	if OS.get_environment("QA_SHOP_AT") != "":
+		await _shop_at(w, cam)
+		get_tree().quit(0)
+		return
 	for h in [17.0, 21.0]:
 		NightClock.hold = h
 		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road meshes by name prefix
@@ -331,6 +335,28 @@ func run() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA TOWN saved ", path)
 	get_tree().quit(0)
+
+
+## `QA_SHOP_AT="name|Grocery|x,y,z|x,y,z;..."`: any eye and look-at in a shop's own space, at 5 PM (or `QA_SHOP_HOUR`), as name.png. The keeper
+## stands at the first eye of each shop, so its clerk is at work.
+func _shop_at(w: World, cam: Camera3D) -> void:
+	NightClock.hold = float(OS.get_environment("QA_SHOP_HOUR")) if OS.get_environment("QA_SHOP_HOUR") != "" else 17.0
+	var last := ""
+	for spec in OS.get_environment("QA_SHOP_AT").split(";", false):
+		var f := spec.strip_edges().split("|")
+		var shop: Node3D = w.town.find_child(f[1], true, false)
+		var e := f[2].split_floats(",")
+		var l := f[3].split_floats(",")
+		var eye := shop.to_global(Vector3(e[0], e[1], e[2]))
+		if f[1] != last:
+			last = f[1]
+			(get_tree().get_first_node_in_group("player") as Node3D).global_position = Vector3(eye.x, shop.global_position.y + 0.6, eye.z)
+			await get_tree().create_timer(2.0).timeout
+		cam.look_at_from_position(eye, shop.to_global(Vector3(l[0], l[1], l[2])), Vector3.UP)
+		for i in 12:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, f[0]])
+		print("QA TOWN saved ", f[0])
 
 
 ## A walk, a bear and a tyre on the town's snowy ground and on the road's hillside, each shot close and low at 4 PM.
@@ -951,7 +977,8 @@ func _talk_views(life: TownLife, keeper: Node3D, cam: Camera3D) -> void:
 
 
 ## `-- --inn --qa-town x --perf-town`: the keeper on Main Street at 5 PM looking down it, then mean frame ms and draw calls
-## with town life on, the crowd off, and all town life off (its bodies freed), to see what the townsfolk cost.
+## with town life on, the crowd off, all town life off (its bodies freed), to see what the townsfolk cost, and then the
+## stores' props hidden and shown, twice.
 func _perf_town(w: World) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -1019,7 +1046,7 @@ func _perf_town(w: World) -> void:
 	if "--perf-scripts" in OS.get_cmdline_user_args():
 		await _perf_scripts()
 		return
-	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off"]:
+	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off", "props off", "props on", "props off", "props on"]:
 		match step:
 			"crowd phys off": life.crowd.set_physics_process(false)
 			"crowd proc off": life.crowd.set_process(false)
@@ -1032,6 +1059,9 @@ func _perf_town(w: World) -> void:
 				life.crowd.enable(false)
 				for k in life.bodies.keys():
 					life._free(k, "perf")
+			"props off", "props on":   # the stores' clay props (check_shop_props.gd)
+				for s in CheckShopProps.STORES:
+					w.town.get_node(s + "/Props").visible = step == "props on"
 		await get_tree().create_timer(2.0).timeout
 		var bodies := get_tree().get_nodes_in_group("townfolk").size()
 		var ms: float = await _frames(240)

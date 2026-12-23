@@ -20,7 +20,7 @@ const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond
 const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
 const MAPLES := preload("res://assets/models/road_maples.glb")   ## build_maples.py: the maples lining the way into town
 const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
-const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road streetlight (build_town.py Town_streetlight)
+const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road streetlight (build_street.py)
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const LAKE_SHADER := preload("res://shaders/lake_water.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
@@ -236,6 +236,8 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	# the town's ground (at the road's end, town_at) is terrain too: its triangles on the grid, so the apron meets its edge
 	var town_scene: Node = load("res://assets/models/town_ground.glb").instantiate()
 	for tm in town_scene.find_children("*", "MeshInstance3D", true, false):
+		if String(tm.name).begins_with("Curb") or String(tm.name).begins_with("Sidewalk"):   # thousands of small stones, none of them the ground
+			continue
 		var xf := town_at
 		var tn: Node = tm
 		var chain := Transform3D.IDENTITY

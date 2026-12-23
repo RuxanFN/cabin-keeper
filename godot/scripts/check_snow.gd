@@ -10,10 +10,7 @@ func run(host: Node, player: Node3D) -> String:
 	var far := Node3D.new()
 	far.position = Vector3(500, 0, 500)
 	host.add_child(far)
-	var eye := Camera3D.new()   # beside this porch: past PorchSnow.FAR from the camera the snow is not redrawn
-	eye.position = Vector3(2.35, 2.0, 12.0)
-	far.add_child(eye)
-	eye.make_current()
+	player.global_position = far.to_global(Vector3(2.35, 0.1, 9.6))   # past PorchSnow.FAR of the camera nothing is drawn
 	var ps := PorchSnow.new()
 	GameState.g["snow"] = null
 	GameState.n["event"] = ""
@@ -58,7 +55,6 @@ func run(host: Node, player: Node3D) -> String:
 	GameState.g["hasShovel"] = true
 	GameState.n["sel"] = "shovel"
 	GameState.n["handsFree"] = false
-	player.cam.make_current()
 	player.global_position = far.to_global(Vector3(2.35, 0.1, 9.6))
 	player.rotation.y = 0.0
 	player.cam.rotation.x = -0.8

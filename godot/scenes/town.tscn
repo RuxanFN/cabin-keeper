@@ -4,12 +4,18 @@
 [ext_resource type="Script" path="res://scripts/static_collision.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/street.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/town_ground.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_bridge.glb" id="bridge1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_grocery.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/shop_hardware.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/shop_records.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://assets/models/town_inn.glb" id="8"]
-[ext_resource type="PackedScene" path="res://assets/models/town_forsale.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_forsale.glb" id="9"]
 [ext_resource type="PackedScene" path="res://assets/models/town_welcome.glb" id="10"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_inn.glb" id="c_inn"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_welcome.glb" id="c_welcome"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_square.glb" id="c_square"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_waterside.glb" id="c_waterside"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_yards.glb" id="c_yards"]
 [ext_resource type="PackedScene" path="res://assets/models/town_buildings.glb" id="11"]
 [ext_resource type="PackedScene" path="res://scenes/shop_post.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/shop_diner.tscn" id="diner1"]
@@ -21,6 +27,18 @@
 [ext_resource type="PackedScene" path="res://scenes/shop_arcade.tscn" id="arcade1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_church.tscn" id="church1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_icecream.tscn" id="icecream1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house01.glb" id="h_house01"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house02.glb" id="h_house02"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house03.glb" id="h_house03"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house04.glb" id="h_house04"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house06.glb" id="h_house06"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house08.glb" id="h_house08"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house09.glb" id="h_house09"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house12.glb" id="h_house12"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house14.glb" id="h_house14"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_house15.glb" id="h_house15"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_mill.glb" id="h_mill"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_boathouse.glb" id="h_boathouse"]
 
 [sub_resource type="CylinderShape3D" id="trunk"]
 height = 3.0
@@ -36,7 +54,42 @@ script = ExtResource("2")
 
 [node name="Model" parent="Ground" instance=ExtResource("4")]
 
+[node name="ClayBridge" parent="." instance=ExtResource("bridge1")]
+transform = Transform3D(0.99985, 0, 0.01739, 0, 1, 0, -0.01739, 0, 0.99985, 36.862, 0, -41.114)
+
+[node name="ClaySquare" parent="." instance=ExtResource("c_square")]
+
+[node name="ClayWaterside" parent="." instance=ExtResource("c_waterside")]
+
+[node name="ClayYards" parent="." instance=ExtResource("c_yards")]
+
 [node name="Buildings" parent="." instance=ExtResource("11")]
+
+[node name="Houses" type="Node3D" parent="."]
+
+[node name="house01" parent="Houses" instance=ExtResource("h_house01")]
+
+[node name="house02" parent="Houses" instance=ExtResource("h_house02")]
+
+[node name="house03" parent="Houses" instance=ExtResource("h_house03")]
+
+[node name="house04" parent="Houses" instance=ExtResource("h_house04")]
+
+[node name="house06" parent="Houses" instance=ExtResource("h_house06")]
+
+[node name="house08" parent="Houses" instance=ExtResource("h_house08")]
+
+[node name="house09" parent="Houses" instance=ExtResource("h_house09")]
+
+[node name="house12" parent="Houses" instance=ExtResource("h_house12")]
+
+[node name="house14" parent="Houses" instance=ExtResource("h_house14")]
+
+[node name="house15" parent="Houses" instance=ExtResource("h_house15")]
+
+[node name="mill" parent="Houses" instance=ExtResource("h_mill")]
+
+[node name="boathouse" parent="Houses" instance=ExtResource("h_boathouse")]
 
 [node name="Grocery" parent="." instance=ExtResource("5")]
 
@@ -68,6 +121,8 @@ script = ExtResource("2")
 
 [node name="Model" parent="Inn" instance=ExtResource("8")]
 
+[node name="Clay" parent="Inn/Model" instance=ExtResource("c_inn")]
+
 [node name="PorchLight" type="OmniLight3D" parent="Inn"]
 position = Vector3(0, 2.85, 0.6)
 light_color = Color(1, 0.75, 0.48, 1)
@@ -80,10 +135,12 @@ script = ExtResource("2")
 [node name="Model" parent="ForSale" instance=ExtResource("9")]
 
 [node name="Welcome" type="Node3D" parent="."]
-transform = Transform3D(-0.504846, 0, -0.863209, 0, 1, 0, 0.863209, 0, -0.504846, -18.4, 0.12, 9.2)
+transform = Transform3D(-0.504846, 0, -0.863209, 0, 1, 0, 0.863209, 0, -0.504846, -20.4, 0.12, 12.6)
 script = ExtResource("2")
 
 [node name="Model" parent="Welcome" instance=ExtResource("10")]
+
+[node name="Clay" parent="Welcome/Model" instance=ExtResource("c_welcome")]
 
 [node name="SquareTree" type="StaticBody3D" parent="."]
 

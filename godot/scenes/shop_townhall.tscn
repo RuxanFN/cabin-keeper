@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/town_townhall.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_townhall.glb" id="clay1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_townhall_in.glb" id="clay2"]
 
 [node name="Shop" type="Node3D"]
 script = ExtResource("1")
@@ -10,6 +12,10 @@ kind = "townhall"
 counter = Vector3(0, 0.9, -7.45)
 
 [node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("clay1")]
+
+[node name="Inside" parent="Model" instance=ExtResource("clay2")]
 
 [node name="Light" type="OmniLight3D" parent="."]
 position = Vector3(0, 3.3, -3.4)
@@ -31,6 +37,18 @@ omni_range = 5.5
 
 [node name="Light4" type="OmniLight3D" parent="."]
 position = Vector3(4.6, 3.2, -3.0)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.8
+omni_range = 5.5
+
+[node name="Light5" type="OmniLight3D" parent="."]
+position = Vector3(4.6, 3.2, -8.6)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.8
+omni_range = 5.5
+
+[node name="Light6" type="OmniLight3D" parent="."]
+position = Vector3(-4.6, 3.2, -3.0)
 light_color = Color(1, 0.86, 0.66, 1)
 light_energy = 0.8
 omni_range = 5.5
