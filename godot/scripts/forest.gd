@@ -141,6 +141,7 @@ static func _rel(root: Node3D, n: Node3D) -> Transform3D:   # n's transform in r
 
 func _ready() -> void:
 	name = "Forest"
+	add_to_group("woods")
 	var placed: Array = []
 	_try_place(10.5, 20, 46, "", .7, 1.25, 1.5, true, placed)            # just past the fence: a loose scatter
 	_try_place(10.5, 18, 22, "Tree_young", .7, 1.3, .8, true, placed)    # young pines at the wood's edge
@@ -207,6 +208,19 @@ func _ready() -> void:
 var _tree_mms: Array = []   ## [MultiMesh, [decor index per instance]]
 var _shrub_mms: Array = []  ## [MultiMesh, the shrub part's transform in the prop]
 var _bodies: Array = []     ## [StaticBody3D, decor index (or -1 - shrub index), height of its centre]
+## Each pine's crown, for a snowball (Snowballs._pines): birches have no snowy boughs to shake.
+func crowns() -> Array:
+	var out := []
+	for g in _tree_mms:
+		var mm: MultiMesh = g[0]
+		var box := mm.mesh.get_aabb()
+		for i in mm.instance_count:
+			if not String(decor[g[1][i]].kind).contains("birch"):
+				var xf := global_transform * mm.get_instance_transform(i)
+				out.append({"foot": xf.origin, "tall": box.end.y * xf.basis.get_scale().y, "wide": box.size.x * 0.5 * xf.basis.get_scale().x})
+	return out
+
+
 var settled := 0            ## trees and shrubs moved onto the ground (the check)
 
 
