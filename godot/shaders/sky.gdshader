@@ -17,11 +17,26 @@ uniform vec3 uHemiTop = vec3(0.0);
 uniform vec3 uHemiGround = vec3(0.0);
 uniform float uCover = 0.42;   // how much of the sky the clouds fill (sky.gd: 0.42 fair, up to 0.8 in a storm)
 uniform float uAurora = 0.0;   // northern lights (sky.gd aurora_tonight), 0 to 1
+uniform vec4 uFallA[2];   // shooting stars (shooting_stars.gd): xyz where it starts, w how far along it is, 0 to 1
+uniform vec4 uFallB[2];   // xyz where it ends, w its brightness (0: none)
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
 	p *= 17.0;
 	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+// A shooting star: a bright head on the arc from a to b, its tail thinning out behind it; it flares up and dies away.
+vec3 falling(vec3 v, vec4 a, vec4 b) {
+	vec3 n = normalize(cross(a.xyz, b.xyz));
+	float along = atan(dot(v, cross(n, a.xyz)), dot(v, a.xyz));
+	float head = acos(clamp(dot(a.xyz, b.xyz), -1.0, 1.0)) * a.w;
+	float s = (along - head) / min(0.16 + 0.06 * b.w, head + 0.01) + 1.0;   // 0 at the tail's end, 1 at the head
+	if (s < 0.0 || s > 1.03) return vec3(0.0);
+	float w = (0.0006 + 0.0011 * s) * sqrt(max(b.w, 0.8));   // a wish star is wider and longer, not only brighter
+	float d = dot(v, n) / w;
+	float body = exp(-d * d) * s * s * smoothstep(1.03, 1.0, s);
+	return mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.8), s) * body * sin(a.w * PI) * b.w * 1.6;
 }
 
 float hash1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
@@ -160,6 +175,9 @@ void sky() {
 			}
 		}
 		col += vec3(0.86, 0.9, 1.0) * st * uStars * dark * (1.0 - uCloud) * smoothstep(-0.02, 0.2, v.y);
+		for (int k = 0; k < 2; k++) {
+			if (uFallB[k].w > 0.0) col += falling(v, uFallA[k], uFallB[k]) * dark * (1.0 - uCloud);
+		}
 		if (uAurora > 0.0) {
 			col += aurora(v, uTimeS) * uAurora * dark * (0.8 + 0.2 * sin(uTimeS * 0.13));
 		}
