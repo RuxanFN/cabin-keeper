@@ -9,7 +9,7 @@ global uniform vec2 ck_fog_drive;
 uniform vec4 deep : source_color = vec4(0.08, 0.16, 0.21, 1.0);      // town_water.gdshader's
 uniform vec4 shallow : source_color = vec4(0.32, 0.46, 0.52, 1.0);
 uniform int kind = 0;               // 0 still, 1 a river, 2 falls, 3 the foam where they land
-uniform float grain = 1.0;          // falls: the streaks' size
+uniform float grain = 1.0;          // falls: the ripples' size
 uniform float speed = 1.1;          // metres a second
 uniform float haze_k = 0.08;
 uniform float haze_max = 0.3;
@@ -26,11 +26,11 @@ void fragment() {
 	vec3 col;
 	SPECULAR = 0.5;
 	if (kind == 2) {   // UVs in metres / 6 both ways
-		vec4 c = rw_falls(vec2(UV.x * 0.9, rw_down(UV) * 1.0) / grain, TIME * speed / 6.0 / grain, 0.0);
-		col = c.rgb;
-		ROUGHNESS = 0.3;
-		NORMAL_MAP = vec3(0.5 + (c.a - 0.5) * 0.5, 0.5, 1.0);
-		EMISSION = col * 0.06;   // the falls still read at night
+		vec3 w = rw_river(vec2(UV.x * 2.0, rw_down(UV) * 0.35) / grain, TIME * speed / 6.0 * 0.35 / grain, TIME);
+		col = rw_standing(w, deep.rgb, shallow.rgb);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		NORMAL = rw_flat(VIEW_MATRIX);
 	} else if (kind == 3) {
 		col = vec3(0.92, 0.96, 0.98) * (0.9 + 0.1 * (wq_noise(wp.xz * 0.8 + TIME * 0.6).x + 0.5));
 		ROUGHNESS = 0.5;

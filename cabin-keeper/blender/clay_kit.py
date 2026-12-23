@@ -239,7 +239,8 @@ def bake(his, tris, res, name):
         lo.data.color_attributes.remove(lo.data.color_attributes['Col']); lo.data.materials.clear()
         if 'clay' in hi: lo.data.attributes.remove(lo.data.attributes['Dark'])
         else: hi.data.attributes.new('Dark', 'FLOAT', 'POINT').data.foreach_set('value', np.ones(len(hi.data.vertices), np.float32))   # 1.0's furniture (clay_furniture.py): its colour, creases and all, is on its own close-set vertices
-        w = hi.dimensions.x + .3; hi.location.x = lo.location.x = x + w / 2; x += w; los.append(lo); at.append((x, lo.location.x, hi['low'], SCULPTED[hi['clay']]) if 'clay' in hi else (x, 0, 0, None))
+        v = np.empty(len(hi.data.vertices) * 3, np.float32); hi.data.vertices.foreach_get('co', v); x0 = float(v[::3].min()); w = float(v[::3].max()) - x0 + .3; hi.location.x = lo.location.x = x + .15 - x0; x += w;   # (by its own edges: not every piece is centred, and _paint tells them apart by x)
+        los.append(lo); at.append((x, lo.location.x, hi['low'], SCULPTED[hi['clay']]) if 'clay' in hi else (x, 0, 0, None))
     gap = 6 / res; only(*los); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=gap); bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=gap)

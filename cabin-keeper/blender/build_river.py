@@ -80,6 +80,7 @@ def face(x, y, z):
     near = 1 - ss(np.abs(x - FX), 5, 11); top = GY + crest(x) + .30 + .5 * near; v = y - foot(x) - 1.0 * near
     d = cliff(x, v, z, top, -.5, .15, 3, .42, 2); d = smax(d, v - 6.2, .3)
     d = smax(d, -np.maximum(np.maximum(np.abs(x - FX) - 1.9 - .2 * np.sin(y * 1.1), 4.42 - z), 0 * x - 9), .3)            # the stream's notch
+    t = np.clip((4.77 - z) / 5.37, 0, 1); d = smax(d, -np.maximum(np.abs(x - FX) - 2.45 - .12 * np.sin(z * 2.1), y - (82.4 - 1.6 * np.sqrt(t) - 1.5 * t) - .8), .12)   # well behind town_map.py's curtain of water, all the way down (its middle hangs .37 back): the rock hid its top half
     return smax(d, -ell(x, y, z, (FX, 77.8, -.2), (4.9, 4.3, 3.4)), .5)                                                     # hollowed out behind the pool
 for i, (a, b) in enumerate(((-19, 24), (24, 66), (66, 109))):
     def f(c, a=a, b=b, i=i):

@@ -14,6 +14,7 @@ const LAMP_SCRIPT := preload("res://scripts/lamp.gd")
 const SIGNAL := preload("res://scenes/signal.tscn")
 const OLD_RIVER := ["RiverIce", "LakeIce", "CliffFace", "CliffBoulders", "CliffSnow", "FallsIce", "SpringRocks", "LakeSnow", "NoColFoam"]
 const WATER := preload("res://shaders/town_water.gdshader")
+const FALLS_WATER := preload("res://shaders/falls_water.gdshader")
 
 ## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
 const UPLIGHT := Color(1, 0.8, 0.55)
@@ -93,7 +94,7 @@ func _uplights(sign: Node) -> void:
 		at.get_parent().add_child(spot)
 
 
-## The river, the pool, the lake's open patch, the stream over the lip and the falls themselves on town_water.gdshader.
+## The river, the pool, the lake's open patch, the stream over the lip on town_water.gdshader, the falls on falls_water.gdshader.
 func _water() -> void:
 	for n in OLD_RIVER:   # clay now (build_river.py): these stay for their colliders and the snow's and the footsteps' sake
 		for mi in $Ground.find_children(n + "*", "MeshInstance3D", true, false):
@@ -103,7 +104,10 @@ func _water() -> void:
 		m.shader = WATER
 		var n := String(mi.name)
 		if n.begins_with("NoColFalls"):
-			m.set_shader_parameter("falls", 1.0)
+			m.shader = FALLS_WATER
+			m.set_shader_parameter("kind", 2)
+			m.set_shader_parameter("grain", 1.5)
+			m.set_shader_parameter("speed", 6.0)
 		elif n.begins_with("NoColFoam"):
 			continue
 		elif n.begins_with("NoColRiver") or n.begins_with("NoColStream"):

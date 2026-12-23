@@ -12,8 +12,10 @@ vec3 rw_river(vec2 p, float run, float t) {
 	return vec3((a.x + 0.5) * 0.6 + (b.x + 0.5) * 0.4, a.yz * 0.06 + b.yz * 0.05);
 }
 
-// White streaks pouring down over a pale blue sheet: rgb, and the streak in a. p: streaks across and down, `run` how far they have fallen.
-vec4 rw_falls(vec2 p, float run, float foam) {
-	float s = (wq_noise(vec2(p.x * 16.0, (p.y - run) * 2.5)).x + 0.5) * 0.6 + (wq_noise(vec2(p.x * 37.0, (p.y - run * 0.65) * 6.0)).x + 0.5) * 0.4;
-	return vec4(mix(vec3(0.62, 0.76, 0.84), vec3(0.96, 0.98, 1.0), clamp(smoothstep(0.38, 0.72, s) + foam, 0.0, 1.0)), s);
+// The falls are the very same water as the river (Christian, 2026-12-23: "make it the same exact water"): rw_river's pattern and colours, only standing
+// up, its ripples drawn out long by the drop. A real mirror there shows the dark rock behind it, not the sky the river shows, so the share of sky the
+// river has from its bank is painted in (w: rw_river's). Light it as if it lay flat (rw_flat) and without a mirror of its own.
+vec3 rw_standing(vec3 w, vec3 deep, vec3 shallow) {
+	return mix(mix(deep, shallow, w.x * 0.35), vec3(0.37, 0.54, 0.74), 0.06 + 0.10 * smoothstep(-0.05, 0.12, w.y));
 }
+vec3 rw_flat(mat4 view_matrix) { return normalize((view_matrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
