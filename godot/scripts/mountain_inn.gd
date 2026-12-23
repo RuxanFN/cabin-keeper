@@ -85,8 +85,9 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
-	var own_checks := "--check" in args and "--title" not in args   # `--title --check` checks the way in (title_check.gd), not the inn
+	var own_checks := "--check" in args and "--title" not in args and CheckRun.wants("inn")   # `--title --check` checks the way in (title_check.gd), not the inn
 	if own_checks:
+		CheckRun.yard_left = 4
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
@@ -365,17 +366,18 @@ func _ground() -> void:
 				continue
 			var box: AABB = mi.global_transform * mi.get_aabb()
 			if box.position.z < YardFence.FZ1 and box.position.x < YardFence.FX and box.end.x > -YardFence.FX:
-				push_error("CHECK FAILED: %s reaches into the fenced yard (%s)" % [mi.name, box])
-				get_tree().quit(1)
+				CheckRun.fail("%s reaches into the fenced yard (%s)" % [mi.name, box])
+				if "--title" in args:   # title_check.gd ends that run, not CheckRun
+					get_tree().quit(1)
 
 
 func _check_drive(drive: Driveway) -> void:
 	var bad: String = await drive.check()
 	if bad != "":
-		push_error("CHECK FAILED: driveway: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("driveway: " + bad)
 	else:
 		print("driveway: ok (%d lamps, %d markers, %d hoof prints)" % [drive.lamps.size(), drive.markers, drive.hoof_prints])
+	CheckRun.yard_left -= 1
 
 
 func _check_trails(trails: SnowTrails) -> void:
@@ -383,18 +385,18 @@ func _check_trails(trails: SnowTrails) -> void:
 	await get_tree().physics_frame   # the yard's colliders are in
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
-		push_error("CHECK FAILED: snow trails: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("snow trails: " + bad)
+	CheckRun.yard_left -= 1
 
 
 func _check_dress() -> void:
 	var dress := $Inn.get_node_or_null("SnowDress") as SnowDress
 	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
 	if bad != "":
-		push_error("CHECK FAILED: snow dress: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("snow dress: " + bad)
 	else:
 		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
+	CheckRun.yard_left -= 1
 
 
 ## The Blender models (blender/upgrades.py) still carry the nodes and materials the game takes hold of by name.
@@ -469,8 +471,8 @@ func _check_pass2() -> void:
 				await get_tree().process_frame
 			bad = tune.batched.check()
 	if bad != "":
-		push_error("CHECK FAILED: graphics pass 2: " + bad)
-		get_tree().quit(1)
+		CheckRun.fail("graphics pass 2: " + bad)
+	CheckRun.yard_left -= 1
 
 
 func _pines() -> void:

@@ -66,6 +66,7 @@ var _top := 0.0
 var _last_us := 0
 var _scene: Node
 var _done := false
+var _parked_at := Vector3.ZERO   ## where _park_at_end left the car
 var _drive_from := 0.0
 var _drive_s := 0.0           ## --inn: where the driveway (and its bend) ends along the autopilot's path
 var _lane_s := INF            ## --village: where the lane starts along the autopilot's path (slow down the hairpins from there)
@@ -79,6 +80,10 @@ func _init(car_: VehicleBody3D, player_: CharacterBody3D) -> void:
 
 func _ready() -> void:
 	_scene = get_tree().current_scene
+	if "--check" in args and not CheckRun.unknown().is_empty():
+		push_error("CHECK FAILED: --only takes %s here; not %s" % [", ".join(CheckRun.names()), CheckRun.unknown()])
+		get_tree().quit(1)
+		return
 	CarRadio.warm()
 	if "--hitch-log" in args or "--hitch-bisect" in args or "--hitch-ab" in args:   # tools/hitch_log.gd: every slow frame on the drive, in real time; what each script costs in town
 		add_child(load("res://tools/hitch_log.gd").new())
@@ -402,16 +407,25 @@ func _start_autopilot() -> void:
 	_lat0 = _lateral(car.global_position, 0)
 	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
 	_lat1 = 0.0 if not branch.is_empty() else _lateral(bay, path.size() - 1)
+	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
+		if CheckRun.TOWN.any(CheckRun.wants):
+			_to_town()
+		else:
+			while _resident == null:   # quitting while the town still loads crashed on exit
+				await get_tree().process_frame
+			CheckRun.finish(get_tree(), "the inn")
+		return
+	if "--check" in args and village and not CheckRun.wants("drive"):   # `--only village`
+		_to_village()
+		return
 	if "--check" in args and from_inn and branch.is_empty():   # getting in and out never flings the car (before the autopilot takes the wheel)
 		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
 		if bad != "":
-			_fail(bad)
-			return
+			CheckRun.fail(bad)
 	if "--check" in args and not from_inn and branch.is_empty():   # sitting on the lookout bench and getting up (lookout_bench.gd)
 		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
 		if bad != "":
-			_fail(bad)
-			return
+			CheckRun.fail(bad)
 	autopilot = true
 	if "--check" in args and "--hitch-log" not in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; the physics step grows 4x too (1/15 s)
@@ -524,102 +538,99 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		car.get_out()
 		var out := player.global_position.distance_to(p)
 		if out > 3.0 or car.driving:
-			_fail("getting out of the car put the keeper %.1f m away" % out)
-		elif "--village" in args:
+			CheckRun.fail("getting out of the car put the keeper %.1f m away" % out)
+		if "--village" in args:
 			_village_walk.call_deferred(p)
 		elif "--pass" in args:
 			_pass_walk.call_deferred(p)
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
-		elif _steps_wrong() != "":
-			_fail(_steps_wrong())
-		elif _snow_wrong() != "":
-			_fail(_snow_wrong())
-		elif _jukebox_wrong() != "":
-			_fail(_jukebox_wrong())
-		elif _traffic_wrong() != "":
-			_fail(_traffic_wrong())
-		elif _peaks_wrong() != "":
-			_fail(_peaks_wrong())
-		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
-			_fail(road.get_node("People").check())
-		elif road.get_node("Life").check() != "":   # road_life.gd: the people at work along the drive, the birds
-			_fail(road.get_node("Life").check())
-		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
-			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
-			var pace := Engine.time_scale
-			Engine.time_scale = 1.0   # the game's own physics step: at 4x the parked wagon's springs can rock it for ever
-			var gas: String = await town.get_node("Gas").check(car, player)   # gas_station.gd: park by pump A, hold E, fill
-			Engine.time_scale = pace
-			if gas != "":
-				_fail(gas)
-				return
-			var cs := CheckStreets.run(town)   # the roads, kerbs and sidewalks: no holes, no steps
-			if cs != "":
-				_fail(cs)
-				return
-			var sp := CheckShopProps.run(town)   # the stores' clay props: there, one draw each, off the walkable ground
-			if sp != "":
-				_fail(sp)
-				return
-			var tl: String = town.get_node("Life").check()   # town_life.gd: places on the navmesh, opening hours
-			if tl != "":
-				_fail(tl)
-				return
-			var cl = await CheckTownLife.clerks(town.get_node("Life"), player)   # clerks, opening hours, closing up
-			if not cl is String or cl != "":   # a script error inside the check returns null: that's a failure too
-				_fail(cl if cl is String else "town life: the clerks check stopped on a script error")
-				return
-			var rg = await CheckTownLife.regulars(self, player)   # regulars near and far, a clock jump, the town streamed again
-			if not rg is String or rg != "":
-				_fail(rg if rg is String else "town life: the regulars check stopped on a script error")
-				return
-			var re: String = await CheckTownReact.run(town.get_node("Life"), player)   # the horn, kerbs, stepping aside, storms
-			if re != "":
-				_fail(re)
-				return
-			var ho: String = await CheckTownHold.run(town.get_node("Life"), player)   # the rod, the knitting, cups and shopping bags
-			if ho != "":
-				_fail(ho)
-				return
-			var mt: String = await CheckTownMeet.run(town.get_node("Life"), player)   # regulars stopping to talk
-			if mt != "":
-				_fail(mt)
-				return
-			var hm: String = await CheckTownHome.run(town.get_node("Life"), player)   # house 12: the door, the room, bedtime
-			if hm != "":
-				_fail(hm)
-				return
-			var cw = await CheckTownLife.crowd(self, player)   # the background crowd: size by hour, out of view, the cap
-			if not cw is String or cw != "":
-				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")
-				return
-			var th: String = await town.get_node("TownHall").walk_in_check(player)   # shop.gd: in through the town hall's door, the clerk's panel
-			if th != "":
-				_fail(th)
-				return
-			var ar: String = await town.get_node("Arcade").check(player)   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
-			if ar != "":
-				_fail(ar)
-				return
-			for b in get_children().filter(func(n): return n is StaticBatch):   # after the doors, shops and arcade were used: nothing but its own test piece may go back (few are merged: a clay building is one mesh already)
-				var went: Array = b.dropped.duplicate()
-				var sb: String = b.check(1) if went.is_empty() else "the town's merged pieces went back: %s" % [went]
-				if sb != "":
-					_fail(sb)
-					return
-			var far_bad := _far_ground_wrong()
-			if far_bad != "":
-				_fail(far_bad)
-				return
-			var cr: String = await town.get_node("Church").check(player)   # church.gd: in through the tower's door to the candles, the bell rings three
-			if cr != "":
-				_fail(cr)
-				return
+			for test: Callable in [_steps_wrong, _snow_wrong, _jukebox_wrong, _traffic_wrong, _peaks_wrong, _far_ground_wrong,
+					road.get_node("People").check,   # road_people.gd: the skier, the walker and the sledding kids
+					road.get_node("Life").check]:    # road_life.gd: the people at work along the drive, the birds
+				var bad: String = test.call()
+				if bad != "":
+					CheckRun.fail(bad)
+			if "--world" in args and _worst_ms > HITCH_BUDGET_MS:
+				CheckRun.fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f mph), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 2.23694, _worst_up, _worst_ms, _worst_at])
-			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
-			get_tree().quit(0)
+			_town_checks("drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
+
+
+## The wagon and the keeper put in the town's bay without the drive (`--only`, or a drive that failed), then the town's checks.
+func _to_town() -> void:
+	await _park_at_end(func(): return town != null and _reveal.is_empty())
+	if town == null:
+		CheckRun.fail("the town never streamed in")
+		CheckRun.finish(get_tree(), "")
+		return
+	_town_checks("the town, without the drive")
+
+
+## `--village --only village`: the same by the village's signpost, then its walk.
+func _to_village() -> void:
+	if not await _park_at_end(settled):
+		CheckRun.fail("the village: the world was not all in after two minutes")
+	_village_walk(_parked_at)
+
+
+## The wagon stands where the route ends and the keeper gets out of it, once `ready` says the world there is in. False if it
+## never was.
+func _park_at_end(ready: Callable) -> bool:
+	Engine.time_scale = 4.0   # as on the drive (_start_autopilot)
+	if not car.driving:
+		car.interact(player)
+	var t := _tangent_at(path.size() - 1)
+	car.global_transform = Transform3D(Basis.looking_at(t), path[-1] + t.cross(Vector3.UP) * _lat1 + Vector3.UP * 0.45)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	var until := Time.get_ticks_msec() + 120000
+	var ok: bool = ready.call()
+	while (not ok or car._blend) and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		ok = ready.call()
+	for _k in 60:   # down on its wheels
+		await get_tree().physics_frame
+	_parked_at = car.global_position
+	car.get_out()
+	return ok
+
+
+## Each part of the town (CheckRun.TOWN), one after the other; a failure doesn't stop the rest.
+func _town_checks(ok: String) -> void:
+	await CheckRun.part("gas", func():   # gas_station.gd: park by pump A, hold E, fill
+		var pace := Engine.time_scale
+		Engine.time_scale = 1.0   # the game's own physics step: at 4x the parked wagon's springs can rock it for ever
+		var gas = await town.get_node("Gas").check(car, player)
+		Engine.time_scale = pace
+		return gas)
+	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
+	await CheckRun.part("props", func(): return CheckShopProps.run(town))   # the stores' clay props: there, one draw each, off the walkable ground
+	await CheckRun.part("life", func(): return town.get_node("Life").check())   # town_life.gd: places on the navmesh, opening hours
+	await CheckRun.part("clerks", func(): return await CheckTownLife.clerks(town.get_node("Life"), player))   # clerks, opening hours, closing up
+	await CheckRun.part("regulars", func(): return await CheckTownLife.regulars(self, player))   # regulars near and far, a clock jump, the town streamed again
+	await CheckRun.part("react", func(): return await CheckTownReact.run(town.get_node("Life"), player))   # the horn, kerbs, stepping aside, storms
+	await CheckRun.part("hold", func(): return await CheckTownHold.run(town.get_node("Life"), player))   # the rod, the knitting, cups and shopping bags
+	await CheckRun.part("meet", func(): return await CheckTownMeet.run(town.get_node("Life"), player))   # regulars stopping to talk
+	await CheckRun.part("homes", func(): return await CheckTownHome.run(town.get_node("Life"), player))   # house 12: the door, the room, bedtime
+	await CheckRun.part("crowd", func(): return await CheckTownLife.crowd(self, player))   # the background crowd: size by hour, out of view, the cap
+	await CheckRun.part("hall", func(): return await town.get_node("TownHall").walk_in_check(player))   # shop.gd: in through the town hall's door, the clerk's panel
+	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
+	await CheckRun.part("batch", _batch_wrong)
+	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
+	CheckRun.finish(get_tree(), ok)
+
+
+## After the doors, shops and arcade were used: nothing but its own test piece may go back (few are merged: a clay building is
+## one mesh already).
+func _batch_wrong() -> String:
+	for b in get_children().filter(func(n): return n is StaticBatch):
+		var went: Array = b.dropped.duplicate()
+		var bad: String = b.check(1) if went.is_empty() else "the town's merged pieces went back: %s" % [went]
+		if bad != "":
+			return bad
+	return ""
 
 
 ## The road's far terrain (past build_road.py NEAR, 26 m off the road) is solid too: 60 m off each side of the road, every
@@ -672,8 +683,7 @@ func _pass_walk(car_at: Vector3) -> void:
 		_fail(bad)
 		return
 	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
-	print("CHECK OK: drove up the pass road's switchbacks to the saddle, %.1f m over the road, and stood there" % climb)
-	get_tree().quit(0)
+	CheckRun.finish(get_tree(), "drove up the pass road's switchbacks to the saddle, %.1f m over the road, and stood there" % climb)
 
 
 ## --village --check: parked at the village's signpost, the keeper must stand on the ground there, not fall through it.
@@ -694,7 +704,7 @@ func _village_walk(car_at: Vector3) -> void:
 		return
 	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
 	var deepest: float = SnowTrails.inst.deepest_tyre if SnowTrails.inst else 0.0
-	if deepest > -0.05:
+	if deepest > -0.05 and CheckRun.wants("drive"):   # `--only village` never drove
 		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % deepest)
 		return
 	var bad := _snow_wrong()
@@ -705,8 +715,7 @@ func _village_walk(car_at: Vector3) -> void:
 	if bad != "":
 		_fail(bad)
 		return
-	print("CHECK OK: drove down the lane to the far village, bought bait, fished, took the boat out and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
-	get_tree().quit(0)
+	CheckRun.finish(get_tree(), "%s, bought bait, fished, took the boat out and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % ["drove down the lane to the far village" if CheckRun.wants("drive") else "the far village, without the drive", y, -deepest * 1000.0])
 ## The car dropped onto the open lake (lake_sink.gd) must sink, then stand on the lane again, clear of the water and on its wheels.
 func _lake_sink_wrong() -> String:
 	car.global_position = road.to_global(RoadScript.VALLEY + Vector3(0, 0.6, 0))
@@ -838,6 +847,12 @@ func _steps_wrong() -> String:
 
 
 func _fail(why: String) -> void:
-	push_error("CHECK FAILED: " + why)
+	CheckRun.fail(why)
 	autopilot = false
-	get_tree().quit(1)
+	_done = true
+	for a in ["forward", "back", "left", "right"]:
+		Input.action_release(a)
+	if "--village" in args or "--pass" in args or why.begins_with("parked in town"):
+		CheckRun.finish(get_tree(), "")
+	else:   # the drive failed: the town's checks still have their say
+		_to_town()
