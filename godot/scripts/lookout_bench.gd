@@ -236,52 +236,18 @@ func _build_cup(hands: Hands) -> Node3D:
 
 
 ## Steam off the coffee: soft puffs that rise, widen and fade, drifting a little.
-static func _steam(at: Vector3) -> CPUParticles3D:
-	var s := CPUParticles3D.new()
+static func _steam(at: Vector3) -> GPUParticles3D:
+	var s := Fx.steam(14, 2.2, 0.05, 0.04, 0.34)
 	s.name = "Steam"
 	s.local_coords = true   # rides with the cup in the hands' own view
 	s.position = at
-	s.amount = 14
-	s.lifetime = 2.2
-	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	s.emission_sphere_radius = 0.022
-	s.direction = Vector3.UP
-	s.spread = 12.0
-	s.gravity = Vector3(0.004, 0.035, 0.0)
-	s.initial_velocity_min = 0.025
-	s.initial_velocity_max = 0.045
-	s.angular_velocity_min = -40.0
-	s.angular_velocity_max = 40.0
-	s.scale_amount_min = 0.6
-	s.scale_amount_max = 1.0
-	var c := Curve.new()
-	c.add_point(Vector2(0, 0.35))
-	c.add_point(Vector2(1, 1.6))
-	s.scale_amount_curve = c
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0))
-	ramp.add_point(0.15, Color(1, 1, 1, 0.32))
-	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0))
-	s.color_ramp = ramp
-	var q := QuadMesh.new()
-	q.size = Vector2(0.05, 0.05)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var tex := GradientTexture2D.new()
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var gr := Gradient.new()
-	gr.set_color(0, Color(0.96, 0.95, 0.93, 1))
-	gr.set_color(1, Color(0.96, 0.95, 0.93, 0))
-	tex.gradient = gr
-	m.albedo_texture = tex
-	q.material = m
-	s.mesh = q
+	var pm := s.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.022
+	pm.gravity = Vector3(0.004, 0.035, 0.0)
+	var m := Fx.vapor_mat(s)
+	m.set_shader_parameter("soft", 0.02)
+	m.set_shader_parameter("near", 0.05)
 	return s
 
 

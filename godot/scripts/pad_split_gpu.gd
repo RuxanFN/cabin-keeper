@@ -76,9 +76,17 @@ var _vp: Array[SubViewport] = []
 var _mat: Array[ShaderMaterial] = []
 
 
+static var _sh: Shader
+
+
+static func shader() -> Shader:   # one for all, so it compiles once (LoadingScreen.warm_shaders)
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = SHADER
+	return _sh
+
+
 func _ready() -> void:
-	var sh := Shader.new()
-	sh.code = SHADER
 	for i in 2:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(CozyPad.W, CozyPad.H)
@@ -87,7 +95,7 @@ func _ready() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		add_child(vp)
 		var m := ShaderMaterial.new()
-		m.shader = sh
+		m.shader = shader()
 		m.set_shader_parameter("sg", 1.0 if i else -1.0)
 		m.set_shader_parameter("R", PadArt.AX_RX)
 		m.set_shader_parameter("H", (PadArt.AX_BOT - PadArt.AX_TOP) / PadArt.AXV_C)

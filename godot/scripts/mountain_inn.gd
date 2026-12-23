@@ -19,6 +19,7 @@ var _yard: Node3D
 ## Run by the loading screen on a worker thread, before this scene is in the tree (a direct launch never calls it).
 func prepare() -> void:
 	$Inn.prepare(true)
+	CarDents.scratches()
 	_make_yard()
 	add_child(_yard)   # in the scene from the start: under a loading screen the build takes many frames, and yard pieces settle onto this ground early
 
@@ -84,6 +85,10 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
+	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
+		var fxs: Node = load("res://tools/fx_shots.gd").new()
+		fxs.dir = args[args.find("--fx-shots") + 1]
+		add_child(fxs)
 	var own_checks := "--check" in args and "--title" not in args and CheckRun.wants("inn")   # `--title --check` checks the way in (title_check.gd), not the inn
 	if own_checks:
 		CheckRun.yard_left = 4
@@ -95,8 +100,9 @@ func _ready() -> void:
 	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
-	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
-	for f in 4:
+	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
+	$Inn.add_child(snow_dress)
+	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
 		await LoadingScreen.step(0.99)
 	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
 	add_child(drive)

@@ -22,6 +22,8 @@ var tracks := 0              ## prints laid at dawn, for the check
 var built := false
 var _mat: ShaderMaterial
 var _well_mat: ShaderMaterial
+const FRAME_US := 6000
+var _t0 := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -32,11 +34,11 @@ func _ready() -> void:
 	for f in 2:
 		await get_tree().physics_frame   # the yard's colliders are in the space from now on
 	_rng.seed = 7311
-	_dunes()
+	await _dunes()
 	await LoadingScreen.step(LoadingScreen.build_progress)   # under a loading screen, a pass a frame: all five were one 270 ms frame
-	_wells()
+	await _wells()
 	await LoadingScreen.step(LoadingScreen.build_progress)
-	_banks()
+	await _banks()
 	await LoadingScreen.step(LoadingScreen.build_progress)
 	_deepen_drifts()
 	await LoadingScreen.step(LoadingScreen.build_progress)
@@ -80,6 +82,13 @@ func check() -> String:
 	if bottom > -SnowTrails.WADE_DRAG * 0.9 or hole > -SnowTrails.WADE or mouth <= 0.0:
 		return "drag %.3f, post-hole %.3f, clods %.3f" % [bottom, hole, mouth]
 	return ""
+
+
+## Under the loading screen: wait a frame once this one has spent FRAME_US on the dressing.
+func _breathe() -> void:
+	if LoadingScreen.active and Time.get_ticks_usec() - _t0 > FRAME_US:
+		await LoadingScreen.step(LoadingScreen.build_progress)
+		_t0 = Time.get_ticks_usec()
 
 
 func _make(vertex_color: bool) -> ShaderMaterial:
@@ -302,6 +311,7 @@ func _dunes() -> void:
 		var y := _seat(x, z, sx * 0.9)
 		if is_nan(y):
 			continue
+		await _breathe()
 		dunes.append(_put(dune_geo(_rng.randf() * 50.0), Vector3(x, y, z), _wind_yaw(0.35), Vector3(sx, hy, sz), "dune", _mat))
 
 
@@ -317,6 +327,7 @@ func _wells() -> void:
 		var y := _seat(t.x, t.z, r * 0.8)
 		if is_nan(y):
 			continue
+		await _breathe()
 		wells.append(_put(geo, Vector3(t.x, y, t.z), _rng.randf() * TAU, Vector3(r, 0.26 * float(t.s), r), "well", _well_mat))
 
 
@@ -338,6 +349,7 @@ func _bank(a: Vector2, b: Vector2, w_in: float, w_out: float, height: float, all
 		var y := _seat(mid.x, mid.y, minf(l * 0.4, 0.8))
 		if not is_nan(y) and not _blocked(Vector3(probe.x, y + 0.25, probe.y), Vector3(w_out * 0.38, 0.15, l * 0.42), ry, allow):
 			var mesh := bank_geo(l, w_in, w_out * _rng.randf_range(0.8, 1.25), height * _rng.randf_range(0.75, 1.2), _rng.randf() * 40.0)
+			await _breathe()
 			banks.append(_put(mesh, Vector3(p.x, y, p.y), ry, Vector3.ONE, "bank", _mat))
 			if OS.get_cmdline_user_args().has("--dress-debug"):
 				print("SnowDress: bank at %s, %.1f m" % [p, l])
@@ -351,14 +363,14 @@ func _banks() -> void:
 	var fence := ["fence", "Fence", "Gate", "gate", "rail", "post"]
 	var cabin := ["Inn", "Cabin", "Log", "Wall", "Chimney", "Shell"]
 	# the fence: the long side downwind of each run (the wind blows toward +x, +z)
-	_bank(Vector2(-fx, z0 + 0.6), Vector2(-fx, z1 - 0.6), 0.35, 1.3, 0.42, fence)   # left run, lee inside
-	_bank(Vector2(fx, z0 + 0.6), Vector2(fx, z1 - 0.6), 0.35, 1.3, 0.42, fence)     # right run, lee outside
-	_bank(Vector2(fx - 0.6, z0), Vector2(-fx + 0.6, z0), 0.35, 1.1, 0.38, fence)     # back run, lee inside
-	_bank(Vector2(1.3, z1), Vector2(-fx + 0.6, z1), 0.35, 1.1, 0.36, fence)          # front run left of the gate, lee outside
+	await _bank(Vector2(-fx, z0 + 0.6), Vector2(-fx, z1 - 0.6), 0.35, 1.3, 0.42, fence)   # left run, lee inside
+	await _bank(Vector2(fx, z0 + 0.6), Vector2(fx, z1 - 0.6), 0.35, 1.3, 0.42, fence)     # right run, lee outside
+	await _bank(Vector2(fx - 0.6, z0), Vector2(-fx + 0.6, z0), 0.35, 1.1, 0.38, fence)     # back run, lee inside
+	await _bank(Vector2(1.3, z1), Vector2(-fx + 0.6, z1), 0.35, 1.1, 0.36, fence)          # front run left of the gate, lee outside
 	# the cabin: banked up the side and back walls (never the porch front), the ridge just off the logs
-	_bank(Vector2(-4.25, 2.9), Vector2(-4.25, -2.9), 0.03, 1.2, 0.5, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
-	_bank(Vector2(4.25, -2.9), Vector2(4.25, 2.9), 0.03, 1.0, 0.45, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
-	_bank(Vector2(-3.9, -3.25), Vector2(3.9, -3.25), 0.03, 1.1, 0.48, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
+	await _bank(Vector2(-4.25, 2.9), Vector2(-4.25, -2.9), 0.03, 1.2, 0.5, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
+	await _bank(Vector2(4.25, -2.9), Vector2(4.25, 2.9), 0.03, 1.0, 0.45, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
+	await _bank(Vector2(-3.9, -3.25), Vector2(3.9, -3.25), 0.03, 1.1, 0.48, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
 	# the boulders: a tail of snow in each one's lee
 	var heap := Drifts.make_geo()
 	for b in Forest.BOULDERS:
@@ -366,6 +378,7 @@ func _banks() -> void:
 		var y := _seat(c.x, c.y, 0.8)
 		if is_nan(y):
 			continue
+		await _breathe()
 		banks.append(_put(heap, Vector3(c.x, y - 0.03, c.y), _wind_yaw(0.15), Vector3(1.5, 0.75, 0.75), "tail", _mat))
 
 

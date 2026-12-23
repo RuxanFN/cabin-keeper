@@ -11,11 +11,14 @@ const FAR_LAYER := 1 << 14   ## the apron: one box round the whole map, so every
 var cut := 0
 var batching := true   ## false on the title, and once it has run
 var batched: StaticBatch
+var _applied := false
+var _t0 := 0
 
 
 func _ready() -> void:
 	await get_tree().create_timer(1.5).timeout
-	apply(get_parent())
+	await apply(get_parent())
+	_applied = true
 	if not LoadingScreen.covering:
 		await batch(4000)
 
@@ -27,14 +30,27 @@ func batch(budget: int) -> void:
 	if inn == null or not batching or "--no-batch" in OS.get_cmdline_user_args():
 		return
 	batching = false
+	while not _applied:   # merged pieces keep their parts' shadow setting
+		await get_tree().process_frame
 	batched = StaticBatch.new()
 	add_child(batched)
 	await batched.start(inn, budget)
 
 
-func apply(root: Node) -> int:
+## Wait a frame once this one has spent 4 ms: all 5,000 meshes at once was a 100 ms frame.
+func _breathe() -> void:
+	if Time.get_ticks_usec() - _t0 > 4000:
+		await get_tree().process_frame
+		_t0 = Time.get_ticks_usec()
+
+
+func apply(root: Node) -> void:
 	cut = 0
+	_t0 = Time.get_ticks_usec()
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		await _breathe()
+		if not is_instance_valid(mi) or not mi.is_inside_tree():
+			continue
 		var m := mi as MeshInstance3D
 		if m.mesh == null or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:   # shadow-only (the keeper's head): turning it off would show it
 			continue
@@ -46,6 +62,9 @@ func apply(root: Node) -> int:
 	if inn:   # inside the log walls only the moon (through a window) and the porch light (through the door) would draw these
 		var to_inn := inn.global_transform.affine_inverse()   # shadows: the hearth casts from its wall box alone (fire.gd)
 		for mi in inn.find_children("*", "MeshInstance3D", true, false):
+			await _breathe()
+			if not is_instance_valid(mi) or not mi.is_inside_tree():
+				continue
 			var m := mi as MeshInstance3D
 			if m.mesh == null or m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
 				continue
@@ -62,4 +81,3 @@ func apply(root: Node) -> int:
 		l.distance_fade_begin = FAR
 		l.distance_fade_shadow = FAR   # never before the light: the hearth's wall-box shadow must hold as long as it shines
 		l.distance_fade_length = 10.0
-	return cut

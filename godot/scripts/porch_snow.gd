@@ -30,6 +30,7 @@ var _next := 0   ## the cell the snow falls on next (_fall)
 var _mat: StandardMaterial3D
 var _scoop := {}
 var _puff: GPUParticles3D
+var _powder: GPUParticles3D
 var bar: ShovelBar
 var _last_area := "porch"
 var _bite_t := -10.0         ## when the last bite cleared ground (the bar stays up 1.6 s after)
@@ -686,35 +687,34 @@ func _hands() -> Hands:
 	return p.hands if p and "hands" in p else null
 
 
+## A shovelful landing: crumbs that hop and fall, in a low breath of powder.
 func _build_puff() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("eef2fb")
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var box := BoxMesh.new()
-	box.size = Vector3(0.03, 0.03, 0.03)
-	box.material = mat
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3.UP
+	_puff = Fx.crumbs(34, 0.8, 0.013, Fx.snow_crumb())
+	var pm := _puff.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.1
 	pm.spread = 60.0
-	pm.initial_velocity_min = 0.6
-	pm.initial_velocity_max = 1.6
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 1.7
 	pm.gravity = Vector3(0, -6.0, 0)
-	_puff = GPUParticles3D.new()
-	_puff.amount = 16
-	_puff.lifetime = 0.9
-	_puff.one_shot = true
-	_puff.explosiveness = 1.0
-	_puff.process_material = pm
-	_puff.draw_pass_1 = box
-	_puff.emitting = false
 	add_child(_puff)
+	_powder = Fx.powder(12, 1.1, 0.24)
+	pm = _powder.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.12
+	pm.spread = 75.0
+	pm.initial_velocity_min = 0.2
+	pm.initial_velocity_max = 0.7
+	pm.damping_min = 0.6
+	pm.damping_max = 1.0
+	add_child(_powder)
 
 
 func _snow_puff(at: Vector3, n: int) -> void:
-	_puff.position = at
-	_puff.amount = clampi(n, 6, 16)
-	_puff.restart()
-	_puff.emitting = true
+	for p: GPUParticles3D in [_puff, _powder]:
+		p.position = at
+		p.amount_ratio = clampf(n / 16.0, 0.35, 1.0)
+		p.restart()
 
 
 # ---------------------------------------------------------------- 2.0 shovelling feel
@@ -1009,6 +1009,7 @@ func _build_glint() -> void:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = Fx.dot()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.035, 0.035)
 	q.material = mat

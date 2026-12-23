@@ -205,10 +205,8 @@ func _read_note(_p) -> void:
 
 # ---------------------------------------------------------------- the marker (1.0 marker, dressMarker, tutPoint)
 
-func _build_marker() -> void:
-	marker = Node3D.new()
-	marker.visible = false
-	inn.add_child(marker)
+## The marker's amber gem. Static so the boot can compile its material early (LoadingScreen.warm_shaders).
+static func make_gem() -> Node3D:
 	var gem := Hands.clone_item("Item_marker")
 	if gem:
 		for m in gem.find_children("*", "MeshInstance3D", true, false):   # draws over everything, so it can be found through a wall
@@ -225,6 +223,15 @@ func _build_marker() -> void:
 					mat.emission = mat.albedo_color
 					mat.emission_energy_multiplier = .22
 					mi.set_surface_override_material(s, mat)
+	return gem
+
+
+func _build_marker() -> void:
+	marker = Node3D.new()
+	marker.visible = false
+	inn.add_child(marker)
+	var gem := make_gem()
+	if gem:
 		marker.add_child(gem)
 	var gr := Gradient.new()
 	gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])

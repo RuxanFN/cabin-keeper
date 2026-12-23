@@ -16,7 +16,9 @@ const PER_FRAME := 12    ## parts looked at per frame for a change: all of them 
 var pieces := {}         ## piece -> {"parts": [part], "merged": [MeshInstance3D]}
 var dropped: Array[String] = []   ## why each piece went back (the check)
 var saved := 0
-var slowest := 0.0       ## ms, the longest single piece
+var slowest := 0.0       ## ms, the longest stretch of merging in one frame
+var _budget := 4000      ## us of merging a frame
+var _t0 := 0
 var _parts: Array = []   ## [mesh, piece, its transform in the piece, mesh resource, materials, layers]
 var _at := 0
 var _done := false
@@ -44,17 +46,24 @@ func start_town(town: Node3D, budget: int) -> void:
 func merge(list: Array, budget: int) -> void:
 	add_to_group("static_batch")
 	var began := Time.get_ticks_msec()
-	var t0 := Time.get_ticks_usec()
+	_budget = budget
+	_t0 = Time.get_ticks_usec()
 	for piece in list:
-		var t1 := Time.get_ticks_usec()
 		if is_instance_valid(piece) and piece is Node3D and String(piece.name) not in MOVING and piece.visible:
-			_merge(piece)
-		slowest = maxf(slowest, (Time.get_ticks_usec() - t1) / 1000.0)
-		if Time.get_ticks_usec() - t0 > budget:
-			await get_tree().process_frame
-			t0 = Time.get_ticks_usec()
+			await _merge(piece)
+		await _breathe()
 	_done = true
-	print("static batch: %d pieces, %d surfaces fewer, %d ms, slowest piece %.0f ms" % [pieces.size(), saved, Time.get_ticks_msec() - began, slowest])
+	print("static batch: %d pieces, %d surfaces fewer, %d ms, longest stretch %.0f ms" % [pieces.size(), saved, Time.get_ticks_msec() - began, slowest])
+
+
+## Wait a frame once this one has spent its budget. Inside a piece it may run `slack` times over: every extra frame is
+## another whole render, and at one budget each the merge took twice as long.
+func _breathe(slack := 1) -> void:
+	var us := Time.get_ticks_usec() - _t0
+	if us > _budget * slack:
+		slowest = maxf(slowest, us / 1000.0)
+		await get_tree().process_frame
+		_t0 = Time.get_ticks_usec()
 
 
 func _merge(piece: Node3D) -> void:
@@ -93,8 +102,12 @@ func _merge(piece: Node3D) -> void:
 		var st := SurfaceTool.new()
 		for g in groups[k]:
 			st.append_from(g[0], g[1], g[2])
+			await _breathe(4)   # the pantry's jars in one go were a 290 ms frame
 		st.set_material(k[0])
 		by_node[k.slice(2)] = st.commit(by_node.get(k.slice(2)))
+		await _breathe(4)
+	if not is_instance_valid(piece) or parts.values().any(func(p): return _changed(p) != ""):
+		return   # it moved, hid or left while it was being merged: not a still piece
 	var merged := []
 	for k in by_node:
 		var m := MeshInstance3D.new()
