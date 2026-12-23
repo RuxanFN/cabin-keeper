@@ -1,0 +1,4 @@
+# Gitignored files Claude Code copies from the main folder into each new worktree, so Godot does not import everything again.
+godot/.godot/
+godot/assets/
+godot/data/colliders.res
