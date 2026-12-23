@@ -20,6 +20,7 @@ func _init(v: FishingVillage) -> void:
 
 
 func _ready() -> void:   # none of Pond's own: no super()
+	position.y = -1000.0   # nowhere till _aim lays it on the lake: at zero its HOLE is Ada's, and its Fishing undid the rod's pose there
 	fishing = Fishing.new(self)
 	add_child(fishing)
 
