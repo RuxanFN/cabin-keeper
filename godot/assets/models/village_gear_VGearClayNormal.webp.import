@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nrxjbvijec8j"
-path="res://.godot/imported/village_gear_VGearClayNormal.webp-eabcc8e30f28c46814a77bbfa3175939.ctex"
+path.s3tc="res://.godot/imported/village_gear_VGearClayNormal.webp-eabcc8e30f28c46814a77bbfa3175939.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b7c186952ec180b0250ce0d78a3bd03f"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_gear_VGearClayNormal.webp"
-dest_files=["res://.godot/imported/village_gear_VGearClayNormal.webp-eabcc8e30f28c46814a77bbfa3175939.ctex"]
+dest_files=["res://.godot/imported/village_gear_VGearClayNormal.webp-eabcc8e30f28c46814a77bbfa3175939.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

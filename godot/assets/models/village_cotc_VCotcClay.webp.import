@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddgfm3kqbaryd"
-path="res://.godot/imported/village_cotc_VCotcClay.webp-31bebafb153baafa51e77ed8423dc875.ctex"
+path.bptc="res://.godot/imported/village_cotc_VCotcClay.webp-31bebafb153baafa51e77ed8423dc875.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e7fa380ed623e96e4ba7da0169975b71"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_cotc_VCotcClay.webp"
-dest_files=["res://.godot/imported/village_cotc_VCotcClay.webp-31bebafb153baafa51e77ed8423dc875.ctex"]
+dest_files=["res://.godot/imported/village_cotc_VCotcClay.webp-31bebafb153baafa51e77ed8423dc875.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

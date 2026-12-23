@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c821ex4sgg3m5"
-path="res://.godot/imported/village_launch_VLaunchClay.webp-ef19e958003a94a00a6f43268dfefc82.ctex"
+path.bptc="res://.godot/imported/village_launch_VLaunchClay.webp-ef19e958003a94a00a6f43268dfefc82.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f9d876361b6e5a6173f9dd1f0c460fe2"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/village_launch_VLaunchClay.webp"
-dest_files=["res://.godot/imported/village_launch_VLaunchClay.webp-ef19e958003a94a00a6f43268dfefc82.ctex"]
+dest_files=["res://.godot/imported/village_launch_VLaunchClay.webp-ef19e958003a94a00a6f43268dfefc82.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
