@@ -28,6 +28,8 @@ const SPOTS := [
 ## Windowed only (headless draws nothing): vsync off, 240 frames per spot after a settle, prints mean/p95/worst frame ms,
 ## draw calls, objects and primitives, one `PERF spot` line each.
 func _spots() -> void:
+	while GameState.get_children().any(func(c): return c is LoadingScreen):   # `--title --check --perf-spots`: the way a player starts
+		await get_tree().create_timer(3.0).timeout
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
