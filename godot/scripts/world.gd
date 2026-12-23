@@ -780,7 +780,7 @@ func _snow_wrong() -> String:
 
 
 ## Oncoming cars (road_traffic.gd): every one sent must have gone by, never touching the keeper's car or waiting long.
-## The far peaks' weather and lights (peak_life.gd) found their summits, the mist, the plumes and a switchback on the ranges.
+## The far peaks' weather and lights (peak_life.gd) found their summits, the plumes and a switchback on the ranges.
 func _peaks_wrong() -> String:
 	var pl := road.get_node_or_null("PeakLife") as PeakLife
 	if pl == null:
@@ -790,8 +790,8 @@ func _peaks_wrong() -> String:
 			pl.fall_line(pl.summits[0] + Vector3(20, 0, 20)).size() if pl.summits.size() > 0 else 0])
 	if pl.summits.size() < 4:
 		return "found only %d summits on the near ranges" % pl.summits.size()
-	if pl.mist.size() != 3 or pl.plumes.size() < 4:
-		return "the valley mist or the summit plumes were not built"
+	if pl.plumes.size() < 4:
+		return "the summit plumes were not built"
 	if pl.car_path.size() < 9:
 		return "the far switchback missed the range (%d points)" % pl.car_path.size()
 	return ""

@@ -24,7 +24,7 @@ const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road stree
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const LAKE_SHADER := preload("res://shaders/lake_water.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
-## The far scenery draws first in the transparent pass, then the peaks' clouds and mists (peak_life.gd, one step later), then
+## The far scenery draws first in the transparent pass, then the peaks' clouds (peak_life.gd, one step later), then
 ## everything near (falling snow, the car's glass), so a cloud cap is never cut by the range behind it nor drawn over the windscreen.
 const VISTA_PRIORITY := -2
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
@@ -561,7 +561,7 @@ func finish_zone() -> void:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
 	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
 	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
-	add_child(PeakLife.new(self, VALLEY))   # cloud caps, spindrift, valley mist, far lights, the odd avalanche (peak_life.gd)
+	add_child(PeakLife.new(self))   # cloud caps, spindrift, far lights, the odd avalanche (peak_life.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
@@ -1028,6 +1028,7 @@ func _village_shots() -> Array:
 			out.append(_close(k[0], k[1], k[2], 0.0))
 	var bench: Transform3D = props_at["bench"][0]
 	out.append(["v_lookout.png", bench.origin + up * 1.5 + bench.basis.z * 0.6, VALLEY + Vector3(8, 0, 0)])
+	out.append(["v_lane.png", lane_path[lane_path.size() * 6 / 10] + up * 2.2, VALLEY + Vector3(6, 0, 0)])
 	var mid := VALLEY + Vector3(-1, Lake.Y - VALLEY.y, -24)
 	out += [
 		["v_boat.png", mid + Vector3(5.5, 1.7, 3.5), mid + up * 0.3, 0.0, func(): _stage_boat(mid, 2.6, true)],
