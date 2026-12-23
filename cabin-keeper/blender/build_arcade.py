@@ -17,7 +17,7 @@ WIN = [(-6.9, -1.3, FL + .55, FL + 2.75), (1.3, 6.9, FL + .55, FL + 2.75)]; DR =
 peak = lambda x: TOP + np.maximum(0, 1 - np.abs(x) / 4.6) * 1.1
 MY, PX, PT = -1.55, 2.6, FL + 4.3; MZ0, MZ1, MH = FL + 2.75, FL + 4.15, 2.75; MZ, MR = (MZ0 + MZ1) / 2, (MZ1 - MZ0) / 2
 OUTSIDE = Shop('ArcadeOut'); piece, glows = OUTSIDE.piece, OUTSIDE.glows
-blue, trim, pink, purp, navy, conc, dark = wood(BLUE, BLUE2, 3, .4), wood(TRIM, TRIM2, 6, .4), wood(PINK, PINK2, 5, .45), wood(PURP, PURP2, 5, .45), wood(NAVY, NAVY2, 5, .5), wood(CONC, CONC2, 6, .5), wood(FRAME, 0x1E1F26, 7, .5)
+blue, trim, pink, purp, navy, conc, dark = wood(BLUE, BLUE2, 3, .4), wood(TRIM, TRIM2, 6, .4), wood(PINK, PINK2, 5, .45), wood(PURP, PURP2, 5, .45), wood(NAVY, NAVY2, 5, .5), stony(CONC, CONC2, 6, .5), wood(FRAME, 0x1E1F26, 7, .5)
 def neon(name, col, S, tris, *places, power=3.0): return glows('Arc' + name, col, power, S, tris, *places)
 
 # ---------------------------------------------------------------- the shell

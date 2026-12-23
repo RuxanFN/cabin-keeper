@@ -3,7 +3,7 @@ Maplewood Falls itself (Christian, 2026-12-22): the peak behind the town in clay
 two rivers that leave the pool (one to the town's falls, one to the cliff over the fishing village). Its courses and heights are falls_course.py's,
 which build_road.py digs into the ground.
     blender -b --factory-startup --python blender/build_falls.py -- [--out dir] [--preview prefix [--views a,b]]
-Writes maplewood_falls.glb in the road's own space (Godot metres): FallsMount, FallsWater*, FallsFoam, FallsMountCol. mountain_road.gd plants it.
+Writes maplewood_falls.glb in the road's own space (Godot metres): FallsMount, FallsWater*, FallsMountCol. mountain_road.gd plants it.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -35,32 +35,27 @@ def mount(c):
     f = lambda x, y, z: rock(x, y, z)
     c.P(f, rocky(f, 2.2, .50, snowline, seed=5, size=(9, 9, 13)), (-158, 158, -118, 112, BASE, PEAK + 8), .5)
     boulders(c, [(-19, -88, POOL_Y, 5.2), (18, -90, POOL_Y - .5, 6.0), (-26, -99, POOL_Y, 3.8), (27, -101, POOL_Y, 3.4), (-9, -83, POOL_Y - 1, 3.0), (10.5, -83, POOL_Y - 1, 2.6), (12, -48, LEDGE + 1, 3.2), (-12.5, -52, LEDGE, 3.6), (-7.5, -41, LIP + 2, 3.0), (8, -42, LIP + 1.6, 2.7), (-15, -112, POOL_Y, 2.4), (17, -114, POOL_Y, 2.7)], 4)
-def foam(c, spots):
-    for i, (x, y, z, r) in enumerate(spots): c.P(lambda X, Y, Z, x=x, y=y, z=z, r=r: ell(X, Y, Z, (x, y, z), (r, r * .85, r * .62)) - .1 * r * noise(X, Y, Z, 4 / r), 0xF4F8FC, (x - r * 1.2, x + r * 1.2, y - r * 1.2, y + r * 1.2, z - r * .8, z + r * .8), .3 * r)
 
 if __name__ == '__main__':
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); prev = opt('--preview')
     c = Big('FallsMount', S, .019 if prev else .0098, 60000); mount(c); hi = sculpt(c); low = hi['low'] * S; print('sculpted', len(hi.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
     cull(hi, lambda q, n: q[:, 2] * S + low < BASE + 3)
-    a = np.linspace(0, 1, 5); wat = [curtain('FallsWaterHi', [(0, 2, LIP + 7), (0, -20, LIP + 3), (0, -41, LIP), (0, -47.5, LIP - 4), (0, -51, LIP - 22), (0, -52.5, LEDGE + .4)], 13, 18, 11, 40, 1),
-         curtain('FallsWaterLo', [(0, -52, LEDGE + .3), (0, -66, LEDGE - .3), (0, -74.5, LEDGE - .8), (0, -80, LEDGE - 5), (0, -83, LEDGE - 24), (0, -84, POOL_Y - .2)], 18, 26, 15, 40, 4), disc('FallsPool', (0, -97, POOL_Y), (23, 21))]
-    F = [(x, -84 - .06 * x * x * .2, POOL_Y + .3, 2.6 + .8 * math.sin(x * 2.1)) for x in range(-12, 13, 3)] + [(x, -88.5, POOL_Y, 1.7 + .5 * math.sin(x * 1.3)) for x in range(-11, 12, 4)] + [(x, -53.5, LEDGE + .4, 1.9 + .6 * math.sin(x * 1.9)) for x in range(-8, 9, 3)]
-    g = Big('FallsFoam', 20, .012, 5000); foam(g, F); fo = sculpt(g); fl = fo['low'] * 20
+    a = np.linspace(0, 1, 5); wat = [waterfall('FallsWaterHi', [(0, 2, LIP + 7), (0, -20, LIP + 3), (0, -41, LIP), (0, -47.5, LIP - 4), (0, -51, LIP - 22), (0, -52.5, LEDGE - .3)], 12, 17, 2.4, 9, 60, 1),
+         waterfall('FallsWaterLo', [(0, -52, LEDGE + .3), (0, -66, LEDGE - .3), (0, -74.5, LEDGE - .8), (0, -80, LEDGE - 5), (0, -83, LEDGE - 24), (0, -84, POOL_Y - .6)], 17, 25, 3.0, 11, 60, 4), disc('FallsPool', (0, -97, POOL_Y), (23, 21))]
     W = Matrix.Translation((MX, -MZ, 0)) @ Matrix.Rotation(-pi / 2, 4, 'Z')
     rivers = []
     for n, P, w in (('FallsRiverTown', TOWN_RUN, 5.0), ('FallsRiverVillage', VILLAGE_RUN, 5.6)): rivers.append(ribbon(n, [(p[0], -p[1], p[2]) for p in P], w))
     if prev:
         for o in wat: looks(o, 'w', 0xBFE0EE)
-        for o in wat + [fo]:
+        for o in wat:
             q = o.data.color_attributes.get('Col') or o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', [.62, .84, .93, 1] * len(o.data.vertices))
-        hi.scale = (S,) * 3; hi.location.z = low; fo.scale = (20,) * 3; fo.location.z = fl
+        hi.scale = (S,) * 3; hi.location.z = low;
         for o in rivers: bpy.data.objects.remove(o)
-        preview([hi, fo, *wat], [], prev, {'town': ((-40, -330, 12), (0, 0, 110)), 'near': ((26, -190, 38), (0, -40, 85)), 'side': ((230, -260, 90), (0, 0, 90)), 'top': ((0, -140, 260), (0, -30, 60))}); sys.exit()
+        preview([hi, *wat], [], prev, {'town': ((-40, -330, 12), (0, 0, 110)), 'near': ((26, -190, 38), (0, -40, 85)), 'side': ((230, -260, 90), (0, 0, 90)), 'top': ((0, -140, 260), (0, -30, 60))}); sys.exit()
     lo = bake([hi], [60000], 4096, 'FallsMount')['FallsMount']; lo.data = lo.data.copy(); lo.data.transform(W @ Matrix.Translation((0, 0, low)) @ Matrix.Scale(S, 4)); lo.location = (0, 0, 0); lo.name = lo.data.name = 'FallsMount'; crumbs(lo, above=40)
-    cut(fo, 5000); fo.data.transform(W @ Matrix.Translation((0, 0, fl)) @ Matrix.Scale(20, 4)); fo.data.materials.clear(); fo.data.color_attributes.remove(fo.data.color_attributes['Col']); looks(fo, 'Foam', 0xF4F8FC); fo.name = fo.data.name = 'FallsFoam'
     for o in wat: o.data.transform(W); looks(o, 'FallsWater', 0x9FC8DA)
     for o in rivers: looks(o, 'FallsWater', 0x9FC8DA)
     col = lo.copy(); col.data = lo.data.copy(); bpy.context.collection.objects.link(col); cut(col, 5000); col.data.materials.clear(); col.name = col.data.name = 'FallsMountCol'
-    only(lo, fo, col, *wat, *rivers)
+    only(lo, col, *wat, *rivers)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'maplewood_falls.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
     print('FALLS_OK %.0fs' % (time.time() - t0))

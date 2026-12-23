@@ -50,8 +50,8 @@ def _(c):
     c.P(lambda x, y, z: np.maximum(np.abs(off(x, y) + .01) - .03, z - FL + .015), MORTAR, box, .004); c.P(d, col, box, .008)
 @piece('steps', 3, 900, (DX, 0, 0, 0))
 def _(c):
-    s = wood(STONES[0], STONES[1], 9, .6); c.box((0, -.20, -.15), (1.62, .44, FL + .15), s, .045, .01, .006); c.box((0, -.55, -.15), (1.92, .34, FL / 2 + .15), s, .045, .01, .006)
-    c.box((0, .06, FL - .06), (1.10, .24, .065), wood(STONES[2], STONES[0]), .02)
+    s = stony(STONES[0], STONES[1], 9, .6); c.box((0, -.20, -.15), (1.62, .44, FL + .15), s, .045, .01, .006); c.box((0, -.55, -.15), (1.92, .34, FL / 2 + .15), s, .045, .01, .006)
+    c.box((0, .06, FL - .06), (1.10, .24, .065), stony(STONES[2], STONES[0]), .02)
     c.box((0, -.215, FL - .01), (.72, .32, .026), lambda x, y, z: mix(paint(len(x), 0xA57C48), RUST2, 1 - ss(np.abs(np.maximum(np.abs(x) - .30, np.abs(y + .215) - .10)), .012, .02)), .012)   # new: a coir mat
     for x, y, z, r in ((-.80, -.60, FL / 2, .17), (.83, -.57, FL / 2, .19), (.70, -.28, FL, .13), (-.72, -.27, FL, .12)): c.ball((x, y, z - .01), (r, r * .8, .05), SNOW, .03)
 @piece('roof', 8, 2600, (0, 0, 0, 0), vox=.0027, hide=lambda x, y, z, n: (n[:, 2] < -.5) & (off(x, y) < -.05))
@@ -68,7 +68,7 @@ def _(c):
 # ---------------------------------------------------------------- the slate-blue trim
 @piece('trim', 5.5, 8000, (0, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: (off(x, y) < -.02) & (z < FH) & (n[:, 2] < .5))
 def _(c):
-    s = wood(SLATE, SLATE2, 5); w = 2 * X2
+    s = stony(SLATE, SLATE2, 5); w = 2 * X2
     c.box((0, -.06, FL + 2.77), (w + .16, .16, .24), s, .03); c.box((0, -.09, FL + 2.98), (w + .24, .24, .07), s, .03); c.rod((-X2 - .06, -.145, FL + 2.80), (X2 + .06, -.145, FL + 2.80), .018, CREAM)
     c.box((0, -.05, FH - .36), (w + .18, .16, .10), s, .03); c.box((0, -.13, FH - .20), (w + .32, .32, .19), s, .045); c.box((0, -.17, FH - .03), (w + .46, .42, .10), s, .045)
     c.rod((-X2 - .14, -.295, FH - .12), (X2 + .14, -.295, FH - .12), .018, CREAM)
@@ -79,7 +79,7 @@ def _(c):
     c.box((0, D, RF - .10), (w, .14, .12), s, .03)
 @piece('pilaster', 3, 1300, *[(x, 0, FL, 0) for x in (-X2 + .12, -1.75, -.35, X2 - .12)])
 def _(c):
-    s = wood(SLATE, SLATE2, 7); c.box((0, -.05, 0), (.32, .16, 2.78), s, .03)
+    s = stony(SLATE, SLATE2, 7); c.box((0, -.05, 0), (.32, .16, 2.78), s, .03)
     c.box((0, -.065, -.02), (.40, .20, .30), s, .035); c.box((0, -.07, .27), (.37, .19, .06), s, .025)
     for x in (-.075, .075): c.rod((x, -.128, .48), (x, -.128, 2.36), .021, CREAM)
     c.box((0, -.06, 2.46), (.37, .18, .05), s, .022); c.box((0, -.07, 2.64), (.40, .20, .13), s, .035)
@@ -89,13 +89,13 @@ def frame(c, w, h, s):   # a raised panel's moulding, its middle on the origin
     for g in (-1, 1): c.box((g * w / 2, -.03, -h / 2 - .045), (.09, .10, h + .09), s, .03); c.box((0, -.03, g * h / 2 - .045), (w + .09, .10, .09), s, .03)
 @piece('panel_cup', 2.6, 1500, (-2.55, 0, FL + 3.575, 0))
 def _(c):   # new: a cup of coffee and its steam, modelled on the panel
-    frame(c, 1.12, .72, wood(SLATE, SLATE2, 7)); c.box((0, .01, -.33), (1.08, .11, .66), wood(CREAM, 0xE0D2B0, 6), .02); y = -.045
+    frame(c, 1.12, .72, stony(SLATE, SLATE2, 7)); c.box((0, .01, -.33), (1.08, .11, .66), wood(CREAM, 0xE0D2B0, 6), .02); y = -.045
     c.lathe([(0, 0), (.10, 0), (.17, .20), (.17, .22), (0, .22)], RUST, (0, y, -.19), .012, sq=.42); c.torus((.20, y, -.075), .065, .021, RUST, axis=1); c.ball((0, y, -.215), (.27, .05, .026), RUST)
     c.ball((0, y - .012, .03), (.155, .062, .016), COCOA)
     for x in (-.09, 0, .09): c.line([(x, y, .07), (x + .035, y, .12), (x - .03, y, .19), (x + .02, y, .26)], .017, SLATE, .009)
 @piece('panel_beans', 2.6, 1500, (2.55, 0, FL + 3.575, 0))
 def _(c):   # new: a sprig of coffee, red cherries and two roasted beans
-    frame(c, 1.12, .72, wood(SLATE, SLATE2, 7)); c.box((0, .01, -.33), (1.08, .11, .66), wood(CREAM, 0xE0D2B0, 6), .02); y = -.05
+    frame(c, 1.12, .72, stony(SLATE, SLATE2, 7)); c.box((0, .01, -.33), (1.08, .11, .66), wood(CREAM, 0xE0D2B0, 6), .02); y = -.05
     c.line([(-.40, y, -.12), (-.12, y, .02), (.12, y, .06), (.40, y, .20)], .015, COCOA, .008)
     for x, z, a in ((-.28, .10, 62), (-.02, .19, 70), (.24, .24, 50), (-.10, -.13, -34), (.20, -.05, -30)):
         with c.at((x, y, z), ay=-a): c.ball((0, 0, 0), (.115, .022, .046), GREEN, .006); c.rod((-.09, -.021, 0), (.09, -.021, 0), .005, 0x7BA070)
@@ -104,7 +104,7 @@ def _(c):   # new: a sprig of coffee, red cherries and two roasted beans
         with c.at((x, y, z), ay=a): c.ball((0, 0, 0), (.095, .05, .064), COCOA); c.line([(-.09, -.032, .0), (-.03, -.052, .010), (.03, -.052, -.010), (.09, -.032, 0)], .008, 0x2E1A10)
 @piece('name', 3, 4200, (0, 0, FL + 3.58, 0))
 def _(c):
-    c.box((0, -.03, -.46), (3.78, .11, .92), CREAM, .05); c.box((0, -.07, -.39), (3.62, .12, .78), wood(SLATE, SLATE2, 5, .5), .05)
+    c.box((0, -.03, -.46), (3.78, .11, .92), CREAM, .05); c.box((0, -.07, -.39), (3.62, .12, .78), stony(SLATE, SLATE2, 5, .5), .05)
     c.text('COFFEE HOUSE', (0, -.14, 0), .285, CREAM, .035, 'slab')
 @piece('snow', 6, 3000, (0, 0, 0, 0), vox=.0026)
 def _(c):
@@ -118,7 +118,7 @@ def sash(c, w, h, panes, s):   # the white frame, both sides; its bottom middle 
     c.box((0, y, 0), (w, t, .09), CREAM, .025); c.box((0, y, h - .08), (w, t, .09), CREAM, .025)
     for k in range(1, panes): c.box((w * (k / panes - .5), y + .005, .02), (.075, t - .05, h - .04), CREAM, .025)
 def window(c, w, h, panes):
-    s = wood(SLATE, SLATE2, 7); sash(c, w, h, panes, s); m = h * .58; c.box((0, .05, m - .04), (w, .13, .08), CREAM, .025)
+    s = stony(SLATE, SLATE2, 7); sash(c, w, h, panes, s); m = h * .58; c.box((0, .05, m - .04), (w, .13, .08), CREAM, .025)
     if panes < 3: c.box((0, .05, m), (.045, .06, h - m), CREAM, .018)
     for g in (-1, 1): c.box((g * (w / 2 + .05), -.03, -.02), (.12, .11, h + .08), s, .03)
     c.box((0, -.035, h - .01), (w + .22, .13, .17), s, .035); c.box((0, -.055, h + .14), (w + .28, .18, .05), s, .022)
@@ -132,7 +132,7 @@ def _(c): window(c, LW[1] - LW[0], LW[3] - LW[2], 2)
 def _(c): window(c, RW[1] - RW[0], RW[3] - RW[2], 3)
 @piece('doorcase', 3, 1500, (DX, 0, FL, 0))
 def _(c):
-    s = wood(SLATE, SLATE2, 7); w, h = DR[1] - DR[0], TRAN[3] - FL
+    s = stony(SLATE, SLATE2, 7); w, h = DR[1] - DR[0], TRAN[3] - FL
     for g in (-1, 1): c.box((g * (w / 2 + .05), .03, -.01), (.10, .25, h + .04), s, .025)
     c.box((0, -.02, h - .01), (w + .22, .15, .17), s, .035); c.box((0, .05, 2.145), (w + .04, .21, .085), s, .02)
     for g in (-1, 1): c.box((g * (w / 2 - .03), .07, 2.2), (.07, .17, .27), CREAM, .02)

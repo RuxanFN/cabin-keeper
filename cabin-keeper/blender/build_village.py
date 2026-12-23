@@ -30,7 +30,7 @@ def battens(c, wall, a, z0, top, zmax, bw=.32):
     def col(u, z):
         r = np.floor(u / bw + .5); q = mix(paint(len(u), a), tone(a, .80), .8 * hash2(r, r * 0 + 3)); q = mix(q, tone(a, 1.18), .35 * ss(noise(u * 3, z * .35, z * 0, 9), .1, .9))
         return mix(q, tone(a, .62), .45 * (1 - ss(z - z0, .0, .55)) * ss(noise(u * 2, z, z * 0, 7), -.4, .6))   # damp and scuffed at the foot
-    wall.skin(c, relief, col, z0, top, zmax)
+    wall.skin(c, relief, rows(col, -bw / 2, bw, True), z0, top, zmax)
 ROOMS = []
 def room_mat():
     m = bpy.data.materials.get('VillageRoom')
@@ -182,7 +182,7 @@ def hut(sh, W2, D, H, FL, pitch, col, roofcol, door, wins, ridge='y', OV=.42, sn
         def _(c): plank_door(c, dw - .04, dh - .02, doorcol or 0x2E4A6E); doorcase(c, dw, dh, tar(2) if tar_ else None)
         @piece('step', 3, 1300, (dx, 0, 0, 0))
         def _(c):
-            for k in range(3): c.box((0, -.24 - k * .30, -.4), (dw + .50 - .0 * k, .36, FL - .04 - k * .19 + .4), wood(STONES[0], STONES[1], 9, .6), .045, .01, .006)
+            for k in range(3): c.box((0, -.24 - k * .30, -.4), (dw + .50 - .0 * k, .36, FL - .04 - k * .19 + .4), stony(STONES[0], STONES[1], 9, .6), .045, .01, .006)
             doormat(c, -.24, FL - .05, dw - .15, 0xA57C48, doorcol or 0x2E4A6E)
             for g in (-1, 1): c.ball((g * (dw / 2 + .12), -.52, FL - .25), (.16, .14, .05), snowy, .03)
         @piece('lantern', 1.5, 900, (dx - (dw / 2 + .36) * (1 if dx > 0 else -1), 0, FL + 1.75, 0))
@@ -343,7 +343,7 @@ if KEY == 'sauna':
     @piece('cradle', 3.4, 2200, (0, 0, 0, 0))
     def _(c):
         for y in (.45, L_ - .5): c.P(lambda x, Y, z, y=y: np.maximum(np.maximum(np.abs(Y - y) - .10, np.maximum(np.abs(x) - 1.12, np.maximum(-.6 - z, z - .72))), R + .012 - tub(x, Y, z)), tar(0), (-1.15, 1.15, y - .11, y + .11, -.6, .74), .01)
-        for k in range(2): c.box((-.35, -.24 - k * .30, -.3), (1.0, .28, .44 + .30 - k * .20), wood(STONES[0], STONES[1], 9, .6), .04, .01, .006)
+        for k in range(2): c.box((-.35, -.24 - k * .30, -.3), (1.0, .28, .44 + .30 - k * .20), stony(STONES[0], STONES[1], 9, .6), .04, .01, .006)
     @piece('snow', 3.6, 1500, (0, 0, 0, 0))
     def _(c): c.P(lambda x, y, z: smax(np.abs(tub(x, y, z) - R - .07) - .07 - .02 * noise(x, y, z * 0, 3), np.maximum(ZC + R * .52 + .10 * np.sin(y * 3) - z, np.maximum(.03 - y, y - L_ + .03)), .07), snowy, (-R, R, 0, L_, ZC, ZC + R + .22), .02); [c.rod((g * (R * .86), y, ZC + R * .5), (g * (R * .86), y, ZC + R * .5 - .1 - .07 * (i % 3)), .026, ICE, .008, k=.03) for i, y in enumerate(np.arange(.15, L_, .3)) for g in (-1, 1)]
     @piece('door', 2, 2600, (-.35, .57, ZC - .92, 0))
@@ -701,8 +701,8 @@ if KEY == 'gear':
     @gear('well', 3.4, 7600)
     def _(c):   # a stone ring, a shingled roof on two posts, a crank, a pail
         for r in range(3):
-            for k in range(11): a = (k + .5 * (r % 2)) / 11 * tau; c.ball((.72 * math.cos(a), .72 * math.sin(a), .10 + r * .23), (.21, .21, .135), wood(STONES[(k + r * 2) % 4], tone(STONES[(k + r * 2) % 4], .8), 12, .5), .015, .012, 12)
-        c.torus((0, 0, .74), .72, .085, wood(STONES[2], STONES[0], 9, .5), flat=.6); c.cyl((0, 0, -.2), .62, .60, 0x1C2A34, .02)
+            for k in range(11): a = (k + .5 * (r % 2)) / 11 * tau; c.ball((.72 * math.cos(a), .72 * math.sin(a), .10 + r * .23), (.21, .21, .135), stony(STONES[(k + r * 2) % 4], tone(STONES[(k + r * 2) % 4], .8), 12, .5), .015, .012, 12)
+        c.torus((0, 0, .74), .72, .085, stony(STONES[2], STONES[0], 9, .5), flat=.6); c.cyl((0, 0, -.2), .62, .60, 0x1C2A34, .02)
         for g in (-1, 1): c.box((g * .84, 0, -.2), (.12, .12, 2.15), oak(2), .02)
         c.rod((-.95, 0, 1.30), (.98, 0, 1.30), .055, oak()); c.torus((-.1, 0, 1.30), .06, .030, hemp, axis=0); c.torus((.0, 0, 1.30), .06, .030, hemp, axis=0); c.rod((0, 0, 1.28), (0, 0, .98), .012, hemp); c.line([(.98, 0, 1.30), (1.06, 0, 1.30), (1.06, -.22, 1.18), (1.20, -.22, 1.18)], .020, IRON, n=2)
         c.cup((0, 0, .76), .12, .20, oak(2), .02, .10); c.torus((0, 0, .90), .12, .010, IRON)
@@ -771,7 +771,7 @@ if KEY == 'gear':
 if KEY == 'fire':   # the fire ring: road_life.gd stands two people round it 1.25 m out, at .9 and 3.3 rad from its front
     @piece('ring', 3, 7600, (0, 0, 0, 0))
     def _(c):
-        for k in range(11): a = k / 11 * tau; c.ball((.66 * math.cos(a), .66 * math.sin(a), .10), (.19, .19, .15), wood(STONES[k % 4], tone(STONES[k % 4], .75), 12, .5), .015, .012, 12)
+        for k in range(11): a = k / 11 * tau; c.ball((.66 * math.cos(a), .66 * math.sin(a), .10), (.19, .19, .15), stony(STONES[k % 4], tone(STONES[k % 4], .75), 12, .5), .015, .012, 12)
         c.cyl((0, 0, -.1), .56, .15, lambda x, y, z: mix(paint(len(x), 0x2A2624), 0x6A625C, ss(noise(x, y, z, 26), 0, .7)), .02)
         for k in range(6): a = k / 6 * tau + .3; c.rod((.42 * math.cos(a), .42 * math.sin(a), .10), (.05 * math.cos(a), .05 * math.sin(a), .56), .062, grain(0x4A3528, 0x201814, 2, 40, .7), .045)
         for k in range(3): a = k / 3 * tau + .5; c.rod((.88 * math.cos(a), .88 * math.sin(a), -.1), (-.04 * math.cos(a), -.04 * math.sin(a), 1.62), .030, oak(2), .024)

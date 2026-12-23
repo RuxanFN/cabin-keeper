@@ -27,7 +27,7 @@ class Room:
     def band(s, c, z, h, t, col, m=.02): c.P(lambda x, y, zz: smax(smax(s.inn(x, y) - t, np.abs(zz - z) - h, min(h, t) * .8), s.cut(x, y, zz, m), .012), col, s.box(z - h - .02, z + h + .02), .008)   # a moulding along the walls
     def bead(s, a, b, h=1.0, w=.115, tris=9000, hide=None):   # fat beadboard
         j = lambda u: np.abs(u / w % 1 - .5) * w
-        s.skin('wains', s.FL, s.FL + h, lambda u, z: .030 - .016 * (1 - ss(w / 2 - j(u), .002, .014)), lambda u, z: mix(mix(paint(len(u), a), b, .30 * hash2(np.floor(u / w), 3)), b, .8 * (1 - ss(w / 2 - j(u), .002, .012))), tris, hide)
+        s.skin('wains', s.FL, s.FL + h, lambda u, z: .030 - .016 * (1 - ss(w / 2 - j(u), .002, .014)), rows(lambda u, z: mix(mix(paint(len(u), a), b, .30 * hash2(np.floor(u / w), 3)), b, .8 * (1 - ss(w / 2 - j(u), .002, .012))), 0, w, True), tris, hide)
     def brick(s, name, z0, z1, a, b, w=.22, h=.11, g=0xB8B2A4, tris=9000, hide=None):   # fat glazed tiles, or painted block
         def q(u, z): r = np.floor((z - z0) / h); return np.minimum(w / 2 - np.abs((u / w + .5 * r) % 1 - .5) * w, h / 2 - np.abs((z - z0) / h % 1 - .5) * h), r
         s.skin(name, z0, z1, lambda u, z: .022 + .012 * ss(q(u, z)[0], .003, .016), lambda u, z: mix(mix(paint(len(u), a), b, .4 * hash2(np.floor(u / w + .5 * q(u, z)[1]), q(u, z)[1])), g, 1 - ss(q(u, z)[0], .003, .009)), tris, hide)
@@ -49,7 +49,7 @@ class Room:
                 x = g * (s.IX - .022); [c.box((x, y_, z0 - .02), (.075, t, z1 - z0 + .04), col, .025) for y_ in (a - t / 2 + .005, b + t / 2 - .005)]; c.box((x, (a + b) / 2, z1 - .005), (.09, b - a + 2 * t + .03, t + .02), col, .03); c.box((g * (s.IX - .05), (a + b) / 2, z0 - .055), (.17, b - a + 2 * t + .08, .06), col, .025)
     def ceiling(s, a, b, w=.30, tris=2600):   # painted boards
         @s.shop.piece('ceiling', s.S, tris, (0, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: n[:, 2] > .3)
-        def _(c): c.P(lambda x, y, z: np.maximum(-s.inn(x, y), np.abs(z - s.CH + .008) - .016 - .012 * ss(w / 2 - np.abs(x / w % 1 - .5) * w, .003, .014)), lambda x, y, z: mix(mix(paint(len(x), a), b, .35 * hash2(np.floor(x / w), 5)), b, 1 - ss(w / 2 - np.abs(x / w % 1 - .5) * w, .003, .012)), s.box(s.CH - .05, s.CH + .02), .004)
+        def _(c): c.P(lambda x, y, z: np.maximum(-s.inn(x, y), np.abs(z - s.CH + .008) - .016 - .012 * ss(w / 2 - np.abs(x / w % 1 - .5) * w, .003, .014)), lambda x, y, z: rows(lambda u, v: mix(mix(paint(len(u), a), b, .35 * hash2(np.floor(u / w), 5)), b, 1 - ss(w / 2 - np.abs(u / w % 1 - .5) * w, .003, .012)), 0, w, True)(x, y), s.box(s.CH - .05, s.CH + .02), .004)
     def beams(s, ys, a=0x7A5234, b=0x4E3320, w=.16, h=.17):
         @s.shop.piece('beam', 2 * s.IX * .7, 800, *[(0, y, s.CH - h + .005, 0) for y in ys], vox=.0028, hide=lambda x, y, z, n: n[:, 2] > .6)
         def _(c): c.box((0, 0, 0), (2 * s.IX, w, h), grain(a, b, 0, 22, .6), .035, .01, .002)
@@ -68,7 +68,7 @@ class Room:
             y = s.Y0
             for k in ('f' * n, 'h' + 'f' * (n - 1) + 'h', 'fh' + 'f' * (n - 2) + 'h')[r % 3]: l = L if k == 'f' else L / 2; P[k, int(rng.integers(3))].append((-s.IX + (r + .5) * w, y + l / 2, s.FL - .012, 180 * int(rng.integers(2)))); y += l
         for (k, i), pl in P.items():
-            def _(c, l=L if k == 'f' else L / 2, h=hues[i], e=i * 3.7): g = grain(h, dark, 1, 60, .35); c.P(lambda x, y, z: rbox(x, y, z, (0, 0, 0), (w / 2 - .003, l / 2 - .003, .014), .010) + .0014 * noise(x + e, y, z, 13), lambda x, y, z: g(x + e, y + e, z), (-w / 2, w / 2, -l / 2, l / 2, -.017, .017))
+            def _(c, l=L if k == 'f' else L / 2, h=hues[i], e=i * 3.7): g = grain(h, dark, 1, 60, .35); c.P(lambda x, y, z: rbox(x, y, z, (0, 0, 0), (w / 2 - .003, l / 2 - .003, .014), .010) + .0014 * noise(x + e, y, z, 13), lambda x, y, z: woody(g(x + e, y + e, z), y + e, x + e, z * 0), (-w / 2, w / 2, -l / 2, l / 2, -.017, .017))
             if pl: s.shop.piece('%splank_%s%d' % (pre, k, i), 2.6, 60, *pl, hide=lambda x, y, z, n: n[:, 2] < .1)(_)
         s.under(pre)
     def under(s, pre=''):   # what shows between the tiles or planks
@@ -81,7 +81,7 @@ def ptd(u, z, a, h):   # < 0 inside a pointed opening: half width a, z up from i
     c = (h * h - a * a) / (2 * a); return np.where(z > 0, np.hypot(np.abs(u) + c, np.maximum(z, 0)) - a - c, np.abs(u) - a)
 def beading(c, L, z0, h, a, b, w=.16, cut=None):   # L metres of fat beadboard on a wall at y 0, its cap rail and skirting
     n = max(1, round(L / w)); w = L / n; j = lambda x: w / 2 - np.abs(((x + L / 2) / w) % 1 - .5) * w; no = lambda x, z: cut(x, z) if cut else -9
-    c.P(lambda x, y, z: np.maximum(np.maximum(np.maximum(np.maximum(-y - .032 + .016 * (1 - ss(j(x), .002, .014)), y - .07), np.abs(x) - L / 2), np.maximum(z0 - z, z - z0 - h)), no(x, z)), lambda x, y, z: mix(mix(mix(paint(len(x), a), b, .35 * hash2(np.floor((x + L / 2) / w), 3)), b, .30 * ss(noise(x * 8, y, z * .7, 5), 0, 1)), b, .8 * (1 - ss(j(x), .002, .012))), (-L / 2, L / 2, -.04, .08, z0, z0 + h), .004)
+    c.P(lambda x, y, z: np.maximum(np.maximum(np.maximum(np.maximum(-y - .032 + .016 * (1 - ss(j(x), .002, .014)), y - .07), np.abs(x) - L / 2), np.maximum(z0 - z, z - z0 - h)), no(x, z)), lambda x, y, z: rows(lambda u, v: mix(mix(paint(len(u), a), b, .35 * hash2(np.floor((u + L / 2) / w), 3)), b, .8 * (1 - ss(j(u), .002, .012))), -L / 2, w, True)(x, z), (-L / 2, L / 2, -.04, .08, z0, z0 + h), .004)
     for z, t, o in ((z0 + h - .03, .035, .075), (z0 + .08, .08, .055)): c.P(lambda x, y, zz, z=z, t=t, o=o: np.maximum(np.maximum(soft([np.abs(y) - o + .015, np.abs(zz - z) - t + .015], .015), np.abs(x) - L / 2), no(x, zz)), wood(a, b, 5, .5), (-L / 2, L / 2, -o - .01, .02, z - t - .01, z + t + .01), .006)
 def plastering(c, L, z0, z1, a, b, cut=None, seam=True):   # L metres of lumpy plaster; the lumps die away at its ends so lengths meet
     e = lambda x: ss(L / 2 - np.abs(x), 0, .35) if seam else 1

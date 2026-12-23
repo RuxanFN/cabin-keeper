@@ -92,6 +92,10 @@ def stained(name, w, h, r, places, tris, mz, mr):
         def _(c, i=i): c.P(lambda x, y, z: np.maximum(np.where(f(x, z)[1] == i, f(x, z)[0], .05) - .004, np.abs(y + .053) - .012), 0, (-w / 2, w / 2, -.075, -.03, 0, h + r), .004)
 stained('window', B.WW, B.WS, B.WR, [(x, y, B.WB, a) for x, y, _, a in sides(WINY, IX - .015)] + [(g * 4.42, IY0 + .015, B.WB, 180) for g in (-1, 1)], 1500, 1.80, .30)
 
+def glass_light(path, N=512):   # what the sun throws through a nave window: the panes' colours, their leads' shadows gone soft; the window fills the picture's height (church.gd shines it in)
+    f = B.panes(B.WW, B.WS, B.WR, 1.80, .30); H = B.WS + B.WR; g = (np.arange(N) + .5) / N * H * 1.08 - H * .04; x, z = np.meshgrid(g - H / 2, g); d, i = f(x.ravel(), z.ravel())
+    p = np.stack([rgb(q) for q in (0xD9382E, 0x2E5CC8, 0xF0B83A, 0x37A05A)])[i] * ss(-d, -.012, .016)[:, None]; px = np.ones((N * N, 4), np.float32); px[:, :3] = p ** (1 / 2.2)
+    im = bpy.data.images.new('light', N, N); im.pixels.foreach_set(px.ravel()); im.filepath_raw = path; im.file_format = 'PNG'; im.save()
 # ---------------------------------------------------------------- columns, arches, vault
 @piece('column', 3.9, 1000, *[(g * CX, y, FL, 0) for g in (-1, 1) for y in COLY], vox=.0026)
 def _(c):

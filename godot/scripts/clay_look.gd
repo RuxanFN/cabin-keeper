@@ -9,6 +9,8 @@ const HARD := ["CabinLog", "CabinLogDark", "LogEnd", "LogHoney", "LogHoneyDark",
 	"RoofShingle", "RoofTin", "WindowTrim", "CabinDoor", "ShutterGreen", "ShutterMustard", "ShutterBlue", "Hickory", "Twig",
 	"RailLog", "RailLogDark", "FenceLog", "FenceLogDark", "BridgePlank", "BridgePlankDark", "BridgeStone", "SignBoard", "SignBack",
 	"GalleryLog", "GalleryPlank", "GalleryStone", "PoleRed", "CBTimber", "CBBoards", "GazeboWhite", "Rock", "Sidewalk", "SidewalkBed", "Curb"]
+const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Sidewalk", "SidewalkBed", "Curb"]   ## of those, the stone; metal is left plain, the rest is wood
+const PLAIN := ["RoofTin"]
 var dressed := 0
 
 
@@ -29,6 +31,8 @@ func _added(n: Node) -> void:
 			m.resource_name = src.resource_name
 			m.shader = SHADER
 			m.set_shader_parameter("albedo_tex", src.albedo_texture)
+			if src.resource_name in HARD and src.resource_name not in PLAIN:
+				m.set_shader_parameter("stuff", 2 if src.resource_name in STONE else 1)
 			m.set_shader_parameter("normal_tex", src.normal_texture)
 			m.set_shader_parameter("tint", src.albedo_color)
 			m.set_shader_parameter("rough", src.roughness)

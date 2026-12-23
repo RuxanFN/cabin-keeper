@@ -3,12 +3,14 @@ shader_type spatial;
 // close surface on top. clay_look.gd puts it on every material named ...Clay.
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "clay_detail.gdshaderinc"
+#include "res://shaders/water.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float rough = 0.78;
 uniform float metal = 0.0;
 uniform bool vertex_tint = false;
+uniform int stuff = 0;   // what a plain-coloured thing is made of: 1 wood, 2 stone. The baked models have theirs in their maps (clay_kit.py wood_tone, stone_tone_)
 varying vec3 cp;   // the model's own space, in metres
 varying vec3 cn;
 
@@ -18,11 +20,35 @@ void vertex() {
 	cn = NORMAL / s;
 }
 
+// The same grain and the same cloudy, pitted stone as the baked models', on one of the three sides. x: the tone about 1, yz: the slope of its lines.
+vec3 lines(vec2 p) {   // p: metres along, across (up a wall)
+	if (stuff == 2) {
+		vec3 a = wq_noise(p * 3.1), b = wq_noise(p * 8.3 + 4.0), c = wq_noise(p * 17.0);
+		float pit = smoothstep(0.16, 0.34, c.x);
+		return vec3(1.0 + a.x * 0.22 + b.x * 0.10 - 0.14 * pit, (a.yz * 0.02 + b.yz * 0.03 - c.yz * 0.05 * pit));
+	}
+	vec3 a = wq_noise(p * vec2(0.9, 3.0));
+	vec3 b = wq_noise(p * vec2(0.6, 7.0) + 9.0);
+	float t = (p.y + 0.05 * a.x) / 0.036 * TAU + 3.0 * b.x;
+	float line = smoothstep(0.25, 1.0, sin(t));
+	float px = 1.0 - smoothstep(0.25, 0.6, fwidth(p.y) / 0.036);
+	return vec3(1.05 - 0.20 * line * px - 0.05 * (1.0 - px) + 0.12 * wq_noise(p * vec2(0.7, 11.0)).x, 0.0, -0.10 * cos(t) * step(0.25, sin(t)) * px);
+}
+
 void fragment() {
 	vec3 col = texture(albedo_tex, UV).rgb * tint.rgb * (vertex_tint ? COLOR.rgb : vec3(1.0));
 	vec3 n = normalize(cn);
 	vec3 was = n;
 	clay_detail(cp, n, col, length(VERTEX), 1.0);
+	if (stuff > 0) {
+		vec3 w = pow(abs(was), vec3(6.0));
+		w /= w.x + w.y + w.z;
+		vec3 a = w.x > 0.04 ? lines(cp.zy) : vec3(1.0, 0.0, 0.0);
+		vec3 b = w.z > 0.04 ? lines(cp.xy) : vec3(1.0, 0.0, 0.0);
+		vec3 c = w.y > 0.04 ? lines(cp.xz) : vec3(1.0, 0.0, 0.0);
+		col *= a.x * w.x + b.x * w.z + c.x * w.y;
+		n = normalize(n - (vec3(0.0, a.z, a.y) * w.x + vec3(b.y, b.z, 0.0) * w.z + vec3(c.y, 0.0, c.z) * w.y) * (1.0 - smoothstep(8.0, 16.0, length(VERTEX))));
+	}
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	METALLIC = metal;
