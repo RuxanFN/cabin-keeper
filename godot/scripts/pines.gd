@@ -121,7 +121,7 @@ static func dress_node(n: Node) -> void:
 		mi.mesh = dress(mi.mesh)
 
 
-## `lod` > 0 (the drive): trees are grouped in CELL-metre clusters. Each cluster draws Tree_far (285 tris) past `lod` m,
+## Trees are grouped in CELL-metre clusters. `lod` > 0 (the drive): each cluster draws Tree_far (285 tris) past `lod` m,
 ## and its detailed pines are visibility children of that far cluster, so the two crossfade (FADE) instead of popping.
 ## `lod_of(cell_centre) -> float`, if given, overrides `lod` per cluster (a cluster sitting in the fade band shimmers).
 const CELL := 40.0
@@ -136,7 +136,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 	var cells := {}   ## Vector2i -> {kind: [xf]}
 	for kind in spots:
 		for xf in spots[kind]:   # a kind with no spots adds nothing
-			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)) if lod > 0.0 else Vector2i.ZERO
+			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL))   # a MultiMesh is culled, and simplified far off, whole: the town's woods in one piece were 5 million triangles a frame
 			cells.get_or_add(c, {}).get_or_add(kind, []).append(xf)
 	for c in cells:
 		var far: MultiMeshInstance3D = null

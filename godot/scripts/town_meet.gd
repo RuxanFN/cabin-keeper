@@ -86,6 +86,8 @@ func _ready_to_talk(key: String) -> bool:
 
 
 ## Once a physics frame: meetings move on, and new ones start.
+var _look := 0.0   ## s until anyone looks for someone to talk to again
+
 func tick(dt: float) -> void:
 	for m in live.duplicate():
 		var gone := false
@@ -97,6 +99,10 @@ func tick(dt: float) -> void:
 			stop(m.a)
 		elif m.i < m.lines.size() and m.t >= m.i * m.step:
 			_say(m)
+	_look -= dt
+	if _look > 0.0:
+		return
+	_look = 0.2
 	var keys: Array = []
 	for f in TownFolk.REGULARS:
 		if _ready_to_talk(f.key):

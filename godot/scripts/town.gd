@@ -44,6 +44,9 @@ func _dress() -> void:
 		if n:
 			var p: Dictionary = place[k]
 			n.transform = Transform3D(Basis(Vector3.UP, float(p.yaw)), Vector3(float(p.x), float(p.y), float(p.z)))
+	for room in find_children("Inside", "Node3D", true, false):   # the shops' rooms, behind walls that cast already
+		for g: GeometryInstance3D in room.find_children("*", "GeometryInstance3D", true, false):
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_uplights(get_node("Welcome"))
 	_houses()
 	_water()
@@ -137,7 +140,7 @@ func _trees() -> void:
 
 
 ## The maples through the town and the old giant on the cul-de-sac's island (town_map.py LAYOUT maples, build_maples.py),
-## one MultiMesh a kind, and a trunk to walk into each.
+## one MultiMesh a kind and cluster, and a trunk to walk into each.
 func _maples(parent: Node3D) -> void:
 	var src := (load("res://assets/models/road_maples.glb") as PackedScene).instantiate()
 	Pines.maple_leaves(src)
@@ -147,7 +150,7 @@ func _maples(parent: Node3D) -> void:
 	parent.add_child(body)
 	for t in layout.get("maples", []):
 		var xf := Transform3D(Basis(Vector3.UP, float(t.r)).scaled(Vector3.ONE * float(t.s)), Vector3(float(t.x), float(t.y), float(t.z)))
-		by_kind.get_or_add(String(t.kind), []).append(xf)
+		by_kind.get_or_add([String(t.kind), floori(xf.origin.x / Pines.CELL), floori(xf.origin.z / Pines.CELL)], []).append(xf)   # clusters, as the pines
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
 		cyl.radius = float(t.trunk) * float(t.s)
@@ -156,7 +159,7 @@ func _maples(parent: Node3D) -> void:
 		cs.position = xf.origin + Vector3.UP * 1.5
 		body.add_child(cs)
 	for kind in by_kind:
-		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
+		var mi := src.find_child(kind[0] + "Mesh", true, false) as MeshInstance3D
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mi.mesh
@@ -164,7 +167,7 @@ func _maples(parent: Node3D) -> void:
 		for i in by_kind[kind].size():
 			mm.set_instance_transform(i, by_kind[kind][i] * mi.transform)
 		var inst := MultiMeshInstance3D.new()
-		inst.name = kind
+		inst.name = "%s_%d_%d" % kind
 		inst.multimesh = mm
 		parent.add_child(inst)
 	for k in 3:   # their fallen leaves on the snow, all through the town (town_map.py LAYOUT litter: x, y, z, turn, size)
