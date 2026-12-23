@@ -4,7 +4,7 @@ extends Node
 ## and scrolls a long one, its stars all stamped and its coins counted up; the picked reply is the lit row; the art they draw exists. Called by main.gd; run() returns "" or
 ## why it failed, and puts the window, text size, mouse and open-UI flag back as it found them.
 
-const ART := ["star", "star_half", "slip", "letter", "row_lit", "note_card", "point_e", "point_se", "bubble", "bubble_tail", "bubble_cross", "bubble_tail_cross"]
+const ART := ["star", "star_half", "slip", "letter", "row_lit", "note_card", "point_e", "point_se", "bubble", "bubble_tail", "bubble_cross", "bubble_tail_cross", "cursor", "cursor_hand"]
 
 
 func run(host: Node, _player: Node3D, inn: Node3D) -> String:

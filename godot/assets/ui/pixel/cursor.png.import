@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qyg0d3r2jwsm"
-path="res://.godot/imported/cursor.svg-d0e77c1b6974f8b3915c184b9459078b.ctex"
+uid="uid://clmaraqfp0b1o"
+path="res://.godot/imported/cursor.png-e27f484f90b6f9bd23ccac442247bc99.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/cursor.svg"
-dest_files=["res://.godot/imported/cursor.svg-d0e77c1b6974f8b3915c184b9459078b.ctex"]
+source_file="res://assets/ui/pixel/cursor.png"
+dest_files=["res://.godot/imported/cursor.png-e27f484f90b6f9bd23ccac442247bc99.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
