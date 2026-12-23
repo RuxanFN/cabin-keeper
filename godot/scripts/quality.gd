@@ -1,8 +1,8 @@
 class_name Quality
 ## The Graphics tab's Quality setting (`GameState.settings.gfx`: 0 Low, 1 Medium, 2 High; `-- --gfx N` overrides it for one run).
 ## High is the full 2.0 look, less what cost much and nobody could tell in pictures side by side: screen-space bounce (SDFGI
-## already carries the hearth's light), reflections and 4x MSAA are off unless their own row is turned up. Medium drops the finest
-## GI cascade and coarsens shadows and haze. Low also drops GI, haze and contact shade and renders the world at 75% with FSR
+## already carries the hearth's light) and 4x MSAA are off unless their own row is turned up. Medium drops reflections
+## and the finest GI cascade and coarsens shadows and haze. Low also drops GI, haze and contact shade and renders the world at 75% with FSR
 ## (the UI stays sharp). Measured in PERF.md.
 ## NightSky.grade and Hands call env()/hands() when they build; changing the setting calls apply() to update what is on screen.
 
@@ -12,7 +12,7 @@ const OLMH := ["Off", "Low", "Med", "High"]
 ## Each effect's own row: [label, choices, what the Low / Med / High preset picks]. `settings[key]` is an index into the choices, -1 follows the preset.
 const ITEMS := {
 	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 2, 3]], "q_ssao": ["Shading", OLMH, [0, 3, 3]],
-	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 0]], "q_fog": ["Haze", OLMH, [0, 2, 3]],
+	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 2, 3]],
 	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 1, 1]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
 }
 const SCALE := [0.75, 1.0, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)

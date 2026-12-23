@@ -58,18 +58,18 @@ func run(host: Node) -> String:
 	Quality.env(qe)
 	bright_ok = bright_ok and not qe.adjustment_enabled
 	GameState.settings.bright = keep_b
-	GameState.settings.q_ssr = 3   # one effect changed by hand shows as Custom; picking a preset again drops it
+	GameState.settings.q_ssr = 0   # one effect changed by hand shows as Custom; picking a preset again drops it
 	Quality.env(qe)
-	var own_ok := qe.ssr_enabled and Quality.custom()
+	var own_ok := not qe.ssr_enabled and Quality.custom()
 	Quality.follow_preset()
 	Quality.env(qe)
-	own_ok = own_ok and not qe.ssr_enabled and not Quality.custom()
+	own_ok = own_ok and qe.ssr_enabled and not Quality.custom()
 	GameState.settings.gfx = keep_q
 	if not bright_ok:
 		return "Quality.env did not apply the Brightness setting"
 	if not own_ok:
 		return "a per-effect graphics choice did not override the preset, or the preset did not reset it"
-	if not low_ok or not (qe.sdfgi_enabled and qe.ssao_enabled and qe.sdfgi_cascades == 4):
+	if not low_ok or not (qe.sdfgi_enabled and qe.ssao_enabled and qe.ssr_enabled and qe.sdfgi_cascades == 4):
 		return "Quality.env did not switch the effects for Low and back for High"
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
