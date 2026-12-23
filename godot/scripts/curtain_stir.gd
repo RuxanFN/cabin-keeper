@@ -21,13 +21,15 @@ func _init(root: Node3D = null, d: DoorSwing = null) -> void:
 			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
 			if mat == null or not mat.resource_name in ["Curtain", "CurtainD"]:
 				continue
-			if not by.has(mat.resource_name):
+			if not by.has(mat):
 				var s := ShaderMaterial.new()
 				s.shader = load("res://shaders/curtain.gdshader")
 				s.set_shader_parameter("base_color", mat.albedo_color)
-				by[mat.resource_name] = s
+				s.set_shader_parameter("tone", mat.albedo_texture)
+				s.set_shader_parameter("relief", mat.normal_texture)
+				by[mat] = s
 				mats.append(s)
-			m.set_surface_override_material(i, by[mat.resource_name])
+			m.set_surface_override_material(i, by[mat])
 
 
 func _ready() -> void:

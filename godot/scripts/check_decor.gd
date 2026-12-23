@@ -63,6 +63,38 @@ func _shell_mat(inn: Node3D, mat_name: String) -> Material:
 	return null
 
 
+## Every finish of every category, tried on: each colour it names is on a surface, and each surface shows it (colour, pattern
+## and the clay's own maps), then the original look is back.
+func _every_finish(d: Decor) -> String:
+	if d.targets("walls").any(func(t): return t.std.albedo_texture == null):
+		return "the log walls have no clay maps"
+	for c in DecorData.DECOR:
+		var ts := d.targets(c.key)
+		if ts.is_empty():
+			return "%s paints nothing" % c.key
+		for o in c.opts + [c.opts[0]]:
+			d.apply({"cat": c.key, "id": o.id})
+			var cols: Dictionary = o.get("cols", {})
+			for k: String in cols:
+				if not ts.any(func(t): return k in [t.name, t.id + ":" + t.name]):
+					return "%s.%s colours %s, which no surface wears" % [c.key, o.id, k]
+			for t in ts:
+				var hex = cols.get(t.id + ":" + t.name, cols.get(t.name))
+				var want: Color = t.base if hex == null else Color.hex((int(hex) << 8) | 0xFF)
+				var pat := int(DecorData.PATS[o.pat]) if o.has("pat") else 0
+				for u in t.users:
+					var m: Material = u[0].get_active_material(u[1])
+					var sm := m as ShaderMaterial
+					var got: Color = sm.get_shader_parameter("base_color" if t.cloth else "albedo") if sm else (m as StandardMaterial3D).albedo_color
+					if not got.is_equal_approx(want) or (int(sm.get_shader_parameter("pat")) if sm else 0) != pat:
+						return "%s.%s: %s on %s is %s, wanted %s with pattern %d" % [c.key, o.id, t.name, u[0].name, got, want, pat]
+					var tone: Texture2D = sm.get_shader_parameter("tone") if sm else (m as StandardMaterial3D).albedo_texture
+					if not t.std.uv1_triplanar and tone != t.std.albedo_texture:
+						return "%s.%s: %s on %s lost its clay" % [c.key, o.id, t.name, u[0].name]
+	d.apply()
+	return ""
+
+
 func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	var d: Decor = inn.get_node("Decor")
 	if DecorData.DECOR.size() != 8:
@@ -77,6 +109,9 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	g.up["plants"] = 1   # the potted plants are a shop upgrade
 	inn.dress.refresh()
 	d.apply()
+	var every := _every_finish(d)
+	if every:
+		return every
 	var plain := _shell_mat(inn, "LogA")
 	if plain == null or plain is ShaderMaterial:
 		return "the log walls are not plain at the start (%s)" % plain
@@ -107,11 +142,9 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	# a plain colour finish (no pattern) tints the ordinary material; the porch keeps its own
 	g.coins = 100
 	d.pick("curt", "pine")
-	var curt: Material = null
 	for t in d.targets("curt"):
-		curt = t.users[0][0].get_active_material(t.users[0][1])
-	if curt == null or not curt is StandardMaterial3D or not (curt as StandardMaterial3D).albedo_color.is_equal_approx(Color.hex(0x3F5E48FF)) and not (curt as StandardMaterial3D).albedo_color.is_equal_approx(Color.hex(0x2E4636FF)) and not (curt as StandardMaterial3D).albedo_color.is_equal_approx(Color.hex(0x3F5E48FF)):
-		return "the curtains did not turn green (%s)" % curt
+		if t.cloth and (t.cloth.get_shader_parameter("base_color") as Color).is_equal_approx(t.base):
+			return "the curtains did not turn green (%s)" % t.name
 	for m in InnDress.meshes(inn.get_node("Model/Cabin_porch")):
 		for i in m.mesh.get_surface_count():
 			if m.get_active_material(i) is ShaderMaterial:

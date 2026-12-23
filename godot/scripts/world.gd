@@ -178,6 +178,7 @@ func _feed() -> void:
 		if not "--no-batch" in OS.get_cmdline_user_args():
 			var b := StaticBatch.new()
 			add_child(b)
+			await get_tree().process_frame   # TownHome._build is deferred: it colours the houses first, or their merged pieces go straight back
 			await b.start_town(_town_in, 12000 if LoadingScreen.covering else 4000)
 		_resident = _town_in   # only now: nothing shows the town half merged
 		_town_in = null

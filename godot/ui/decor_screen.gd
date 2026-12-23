@@ -306,8 +306,7 @@ func _row(o: Dictionary, sel: String) -> Button:
 	else:
 		b.text = str(int(o.cost))
 		b.price = true
-		if int(GameState.g.coins) < int(o.cost):   # `.dshop .buy[aria-disabled]`: still pressable, it says why
-			b.modulate = Color(1, 1, 1, 0.6)
+		b.dim = int(GameState.g.coins) < int(o.cost)   # `.dshop .buy[aria-disabled]`: still pressable, it says why
 	b.pressed.connect(choose.bind(o.id))
 	b.focus_entered.connect(try_finish.bind(o.id))
 	row.add_child(b)

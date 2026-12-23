@@ -27,6 +27,7 @@ var _left: VBoxContainer
 var _right: VBoxContainer
 var _scroll: ScrollContainer
 var buttons: Array[Button] = []
+var _stars: Array[Control] = []   ## tonight's, stamped in one by one
 
 
 func _ready() -> void:
@@ -52,6 +53,7 @@ func _page(title: String, date: String) -> void:
 		_center.remove_child(c)
 		c.queue_free()
 	buttons.clear()
+	_stars.clear()
 	var sheet := PixelUi.panel(title)
 	_center.add_child(sheet)
 	_col = PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 4) as VBoxContainer
@@ -155,7 +157,10 @@ func _ledger_row(r: Dictionary) -> void:
 	stars.alignment = BoxContainer.ALIGNMENT_CENTER
 	stars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for ch in String(r.stars):
-		stars.add_child(_icon("star" if ch == "*" else "star_half", 9))
+		var s := _icon("star" if ch == "*" else "star_half", 9)
+		s.modulate.a = 0.0
+		stars.add_child(s)
+		_stars.append(s)
 	var tip := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
 	tip.alignment = BoxContainer.ALIGNMENT_END
 	tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -195,8 +200,28 @@ func _fill(page: VBoxContainer) -> void:
 	page.add_child(c)
 
 
+## Stamps the stars in, each landing from twice its size with a rising tick. Returns the seconds it takes.
+func _stamp() -> float:
+	if _stars.is_empty():
+		return 0.0
+	var step := minf(0.09, 2.0 / _stars.size())   # a full inn takes no longer than two seconds
+	var tw := _col.create_tween()
+	tw.tween_interval(0.35)
+	for i in _stars.size():
+		var s := _stars[i]
+		tw.tween_callback(func():
+			s.modulate.a = 1.0
+			s.pivot_offset = s.size * 0.5
+			s.scale = Vector2(2, 2)
+			Sfx.play("tick", null, 0.35, 1.0 + 0.5 * i / _stars.size(), "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
+		tw.tween_interval(step)
+		tw.tween_callback(func(): s.scale = Vector2.ONE)
+	return 0.35 + step * _stars.size()
+
+
 ## What the night came to, ruled off at the foot of the left column: a label and its number on each line.
-func _purse(items: Array) -> void:
+## A fourth entry, [from, to, format], rolls the number after `wait` seconds.
+func _purse(items: Array, wait := 0.0) -> void:
 	_fill(_left)
 	_left.add_child(PixelUi.gap(4))
 	_left.add_child(_rule(true))
@@ -206,13 +231,15 @@ func _purse(items: Array) -> void:
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(a)
-		if it.size() > 2:
+		if it.size() > 2 and it[2] != "":
 			h.add_child(_icon(it[2], 9 if it[2] == "star" else 16))
 		var b := PixelUi.label(it[1], "PxTerm")
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
 		_left.add_child(PixelUi.gap(2))
 		_left.add_child(h)
+		if it.size() > 3:
+			PixelUi.count(b, it[3][0], it[3][1], it[3][2], wait)
 
 
 func _button(text: String, handler: Callable) -> Button:
@@ -273,7 +300,7 @@ func show_tally(t: Dictionary) -> void:
 	if t.forecast != "":
 		_section("Tomorrow night")
 		_entry(_icon("w_snow", 16), t.forecast)
-	_purse([["Earned last night", "+%d" % t.earned], ["Coins", str(t.coins), "coin"]])
+	_purse([["Earned last night", "", "", [0, int(t.earned), "+%d"]], ["Coins", "", "coin", [maxi(0, int(t.coins) - int(t.earned)), int(t.coins), "%d"]]], _stamp())
 	_button("Light the fire for night %d" % (t.night + 1), func(): next_night.emit())
 	if has_shop:
 		_button("Visit the shop", func(): shop.emit())
