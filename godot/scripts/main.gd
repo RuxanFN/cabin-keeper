@@ -272,6 +272,10 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_notebook.gd").new().run(self, player, inn)   # port PR 18
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_photo.gd").new().run(self, player, inn)   # 2.0: photo mode and the album
+	if bad != "":
+		return _use_fail(bad)
+	print("photo check ok")
 	bad = await load("res://scripts/check_fire.gd").new().run(self, player, inn)
 	if bad != "":
 		return _use_fail(bad)

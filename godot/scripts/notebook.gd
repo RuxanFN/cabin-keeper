@@ -2,14 +2,13 @@ class_name Notebook
 extends Node
 ## The keeper's notebook (1.0 "The keeper's notebook (J)"; port PR 18). A little leather journal raised in both mittens
 ## (`notebook.gltf` from build_notebook.py, the mitten pose `Item_arm_*_book`); J or Esc lowers it. Paper tabs along the top
-## split it into Jobs, Recipes, Notes, the Logbook, Quests and Fish. A / D, the wheel, E, or dragging the page sideways turn
+## split it into Jobs, Recipes, Notes, the Logbook, Quests, Fish and the Album. A / D, the wheel, E, or dragging the page sideways turn
 ## it, a real sheet curling over the gutter (`shaders/nb_sheet.gdshader`). Tonight's jobs live here instead of on the
 ## screen, and every short message the game used to pop up at the top (`hud.note`) is written into the Notes pages.
 ## Nothing here decides a job is done: jobs the game has marked done tick themselves off while the book is in view.
 ##
 ## The pages are SubViewports: `NbPaper` (the paper, drawn once) under an `NbPage` (the writing), whose textures are the
 ## page meshes' paper. The book lives in the hands' own world (`Hands.view_root()`), so it never enters a wall.
-## shortcut: the Stars tab (PR 17's constellations) is not here yet: `NbContent.TABS` has six, NbTab5 is the Fish tab.
 
 signal turned(spread: int)
 
@@ -231,9 +230,27 @@ func _build() -> void:
 			while _tabs.size() <= i:
 				_tabs.append(null)
 			_tabs[i] = {"mesh": m, "y": m.position.y, "lit": 1.0 if i == 0 else 0.0, "mat": mat}
+	for i in range(_tabs.size(), NbContent.TABS.size()):
+		_left_tab(i)
 	_bind_journal()
 	_build_sheet()
 	_build_arms()
+
+
+const LEFT_TABS := [Color("B7C08A")]   ## the paper of the seventh tab on
+
+
+## The model has six tabs, all along the right-hand block. The others are the same card on the left half, from the spine out.
+func _left_tab(i: int) -> void:
+	var from: MeshInstance3D = _tabs[0].mesh
+	var m := MeshInstance3D.new()
+	m.name = "NbTab%d" % i
+	m.mesh = from.mesh
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_page_mesh[0].get_parent().add_child(m)
+	m.transform = _page_mesh[0].transform * Transform3D(Basis(), Vector3(-0.032 - 0.0245 * (i - 6), 0, 0))
+	var mat := _static_tex(m, NbArt.new("tab", NbContent.TABS[i], LEFT_TABS[i - 6]), Vector2i(112, 100), 0.9, 0.1)
+	_tabs.append({"mesh": m, "y": m.position.y, "lit": 0.0, "mat": mat})
 
 
 ## Kevin's Tripo journal round the live pages: its two halves take the old covers' and page blocks' place, each riding its page.
@@ -387,6 +404,18 @@ func sell_fish(key: String) -> void:
 	_sig = 0
 
 
+## Two clicks take a picture out of the Album; its file stays in the photo folder.
+func drop_photo(file: String) -> void:
+	var key := "photo " + file
+	if fish_armed(key):
+		_sell_arm = {}
+		GameState.g.photos = GameState.g.photos.filter(func(p): return p.file != file)
+		spread = mini(spread, NbContent.spreads() - 1)
+	else:
+		_sell_arm = {"k": key, "t": Time.get_ticks_msec()}
+	_sig = 0
+
+
 func portrait(r: Dictionary) -> Texture2D:
 	if r.get("animal", "") != "":
 		return portraits.get_tex(r.key, "animal", r)
@@ -500,7 +529,7 @@ func _tick_and_repaint(now: float) -> void:
 	var gl := NbContent._all()
 	var sig := hash([spread, lists, GameState.n.get("nbNotes") if pl.kind == "notes" else null,
 		gl.map(func(x): return [x.state, x.pending()]) if pl.kind in ["recipe", "cookies", "cocoa"] else null,
-		GameState.n.get("nbTicks"), g.get("stock"), GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"),
+		GameState.n.get("nbTicks"), g.get("stock"), GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
 		_sell_arm, pages.size(), g.get("night")])
 	if sig != _sig or (animating and now - _draw_t > 33.0):
 		_sig = sig
@@ -643,7 +672,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				go(spread + 1)
 			KEY_TAB:
 				go_tab((NbContent.tab_of_spread(spread) + 1) % NbContent.TABS.size())
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
 				var i: int = e.physical_keycode - KEY_1
 				if NbContent.has_tab(i):
 					go_tab(i)

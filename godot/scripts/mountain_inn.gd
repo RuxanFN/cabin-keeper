@@ -292,6 +292,10 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/notebook_shots.gd").new()
 		ns.dir = args[args.find("--nb-shots") + 1]
 		add_child(ns)
+	if "--photo-shots" in args:   # photo mode's panel, frames and the album (tools/photo_shots.gd)
+		var phs: Node = load("res://tools/photo_shots.gd").new()
+		phs.dir = args[args.find("--photo-shots") + 1]
+		add_child(phs)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]

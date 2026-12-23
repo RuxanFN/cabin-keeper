@@ -8,7 +8,8 @@ const QD := preload("res://data/quests_data.gd")
 const LOG_PER_PAGE := 3
 const QUEST_PER_PAGE := 2
 const FISH_PER_PAGE := 2
-const TABS := ["Jobs", "Recipes", "Notes", "Logbook", "Quests", "Fish"]   ## NB_TABS (Stars joins when the telescope PR lands)
+const PHOTOS_PER_PAGE := 2
+const TABS := ["Jobs", "Recipes", "Notes", "Logbook", "Quests", "Fish", "Album"]   ## NB_TABS; past the sixth, 2.0's own, on the left half (Notebook._left_tab)
 
 static var guests: Guests            ## set by Notebook
 static var _roster := []
@@ -69,6 +70,7 @@ static func book_pages() -> Array:
 	P.append_array(log_pages())
 	P.append_array(quest_pages())
 	P.append_array(fish_pages())
+	P.append_array(album_pages())
 	for i in P.size():
 		P[i]["n"] = i + 1
 	return P
@@ -355,4 +357,14 @@ static func fish_pages() -> Array:
 	P.append({"tab": 5, "kind": "fish", "from": 99})   # Halvard's note
 	if P.size() % 2:
 		P.append({"tab": 5, "kind": "fish", "from": 100})
+	return P
+
+
+## The Album: the pictures of photo mode, the newest first.
+static func album_pages() -> Array:
+	var P := []
+	for i in range(0, maxi(1, GameState.g.get("photos", []).size()), PHOTOS_PER_PAGE):
+		P.append({"tab": 6, "kind": "album", "from": i})
+	if P.size() % 2:
+		P.append({"tab": 6, "kind": "album", "from": 1 << 20})
 	return P

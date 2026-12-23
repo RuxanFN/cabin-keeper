@@ -62,6 +62,8 @@ func _draw() -> void:
 			_quests(x)
 		"fish":
 			_fish(x)
+		"album":
+			_album(x)
 	# the page number, at the outer bottom corner
 	var m := NbInk.margins(side)
 	x.text(str(page.get("n", "")), m.y if side == 1 else m.x, NbInk.H - 36, 24, Color(74 / 255.0, 66 / 255.0, 60 / 255.0, 0.75), false, 2 if side == 1 else 0)
@@ -347,7 +349,7 @@ func _controls(x: NbInk) -> void:
 	var right := m.y
 	x.title("Controls", side)
 	var rows := [["E / click", "use things"], ["F", "eat or drink"], ["Q / scroll", "switch what you hold"], ["X", "empty your hands"], ["G", "put down what you carry"],
-		["C", "crouch"], ["B", "the general store"], ["H", "hide the screen bits"], ["J", "this notebook"], ["A / D", "turn its pages"], ["1 to 6", "jump to a tab"]]
+		["C", "crouch"], ["B", "the general store"], ["P", "take a photo"], ["H", "hide the screen bits"], ["J", "this notebook"], ["A / D", "turn its pages"], ["1 to 7", "jump to a tab"]]
 	var row := 0
 	var fs: float = NbInk.FS.body * 0.86
 	for r in rows:
@@ -550,3 +552,39 @@ func _fish(x: NbInk) -> void:
 			x.text("None in the pail.", left, NbInk.rule(row + 5), NbInk.FS.small, NbInk.PENCIL)
 	var y := NbInk.rule(5) - 18
 	x.line(Vector2(left + 40, y), Vector2(right - 40, y + 3), Color(0.29, 0.17, 0.11, 0.22), 2)
+
+
+## Photo mode's pictures, glued in, two to a page.
+func _album(x: NbInk) -> void:
+	var m := NbInk.margins(side)
+	var left := m.x
+	var right := m.y
+	var all: Array = GameState.g.get("photos", [])
+	x.title("Album", side, "%d %s" % [all.size(), "photo" if all.size() == 1 else "photos"])
+	var at := all.size() - 1 - int(page.from)   # the newest first
+	if at < 0:
+		if all.is_empty() and int(page.from) == 0:
+			x.pencil("No photos yet. Press P anywhere, find a view you like and click.", left, right, 1)
+		x.snowflake(NbInk.W / 2.0, NbInk.H / 2.0 + 60, 60)
+		return
+	for i in mini(NbContent.PHOTOS_PER_PAGE, at + 1):
+		var ph: Dictionary = all[at - i]
+		var row := i * 6
+		var top := NbInk.rule(row) - 46.0
+		var tex := PhotoMode.small(ph.file)
+		var asp := tex.get_width() / float(tex.get_height()) if tex else 1.5
+		var h := minf(272.0, (right - left - 14.0) / asp)
+		var sz := Vector2(h * asp + 14.0, h + 14.0)
+		var w := NbInk.wob(ph.file)
+		if tex:
+			_photo(x, Vector2((left + right) / 2.0, top + 143.0), sz, (w - 0.5) * 0.04, tex, true, Color("D9C6A2"), Color("B79F7A"), 64.0, 84)
+		else:
+			x.pencil("This photo's file is gone from the photo folder.", left, right, row + 2)
+		x.text("Night %d · %s" % [int(ph.night), ph.clock], left, NbInk.rule(row + 5) - 26, NbInk.FS.small, NbInk.INK)
+		x.text(ph.place, left, NbInk.rule(row + 5) + 8, NbInk.FS.small * 0.9, NbInk.PENCIL)
+		var armed := nb != null and nb.fish_armed("photo " + ph.file)
+		var r := x.button("Sure? Click again" if armed else "Take out", right, NbInk.rule(row + 5), armed)
+		buttons.append({"rect": r, "act": func(): nb.drop_photo(ph.file)})
+	if int(page.from) == 0:
+		var r := x.button("Open the photo folder", right, NbInk.rule(12) + 8, false)
+		buttons.append({"rect": r, "act": func(): OS.shell_open(ProjectSettings.globalize_path(PhotoMode.folder))})
