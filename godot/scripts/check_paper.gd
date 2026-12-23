@@ -1,7 +1,7 @@
 extends Node
 ## `--check` for the wood-and-paper panels (PR 3 of the pixel UI): the morning ledger, a conversation and the tutorial card,
 ## at 1280x720 in every text size, sit whole on the screen and on the art-pixel grid; the ledger grows with a short night
-## and scrolls a long one; the picked reply is the lit row; the art they draw exists. Called by main.gd; run() returns "" or
+## and scrolls a long one, its stars all stamped and its coins counted up; the picked reply is the lit row; the art they draw exists. Called by main.gd; run() returns "" or
 ## why it failed, and puts the window, text size, mouse and open-UI flag back as it found them.
 
 const ART := ["star", "star_half", "slip", "letter", "row_lit", "note_card", "point_e", "point_se", "bubble", "bubble_tail", "bubble_cross", "bubble_tail_cross"]
@@ -14,6 +14,8 @@ func run(host: Node, _player: Node3D, inn: Node3D) -> String:
 	var fail := await _run(host)
 	if fail == "":
 		fail = await _pages(host, inn)
+	if fail == "":
+		fail = await _counter()
 	GameState.settings["text"] = keep.text
 	get_window().size = keep.size
 	PixelUi.refresh()
@@ -124,6 +126,46 @@ func _pages(host: Node, inn: Node3D) -> String:
 	return fail
 
 
+## A town shop's counter (hud.gd): on screen and on the grid with the longest list, the HUD out of its way, a prize too dear
+## is pale but still says why, and one bought takes its tickets.
+func _counter() -> String:
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud == null:
+		return "there is no HUD to open a shop on"
+	var stock: Array = (load("res://scripts/shop.gd") as GDScript).get_script_constant_map().STOCK.arcade
+	var keep := [GameState.g.get("tickets", 0), (GameState.g.get("prizes", {}) as Dictionary).duplicate(true)]
+	GameState.g["tickets"] = 5
+	GameState.n["convoOn"] = false
+	var fail := ""
+	for t in [0, 1, 2]:
+		GameState.settings["text"] = t
+		PixelUi.refresh()
+		hud.open_shop("Pixel Pines Arcade", stock)
+		await _frames()
+		fail = _all_placed("the prize counter", hud._shop, t)
+		if fail == "" and (hud._parts.visible or hud._keys.visible):
+			fail = "the HUD still shows behind the prize counter"
+		var rows: Array = hud._shop.find_children("*", "Button", true, false).filter(func(b): return b is BuyBtn)
+		if fail == "" and (rows.size() != stock.size() or rows[0].dim or not rows[1].dim or rows[1].disabled):
+			fail = "with 5 tickets only the %s should look affordable" % stock[0].name
+		hud.close_shop()
+		await _frames()
+		if fail == "" and not (hud._parts.visible and hud._keys.visible):
+			fail = "the HUD did not come back after the prize counter"
+		if fail != "":
+			break
+	if fail == "":
+		hud.open_shop("Pixel Pines Arcade", stock)
+		hud._buy("Pixel Pines Arcade", stock[1])
+		hud._buy("Pixel Pines Arcade", stock[0])
+		if int(GameState.g.tickets) != 0 or int(GameState.g.prizes.get(stock[0].id, 0)) != int(keep[1].get(stock[0].id, 0)) + 1 or GameState.g.prizes.get(stock[1].id, 0) != keep[1].get(stock[1].id, 0):
+			fail = "5 tickets did not buy just the %s (%s left, %s)" % [stock[0].name, GameState.g.tickets, GameState.g.prizes]
+		hud.close_shop()
+	GameState.g["tickets"] = keep[0]
+	GameState.g["prizes"] = keep[1]
+	return fail
+
+
 ## "" if the paper page under `root` and every button on it is whole on the screen and on the art grid.
 func _all_placed(what: String, root: Control, t: int) -> String:
 	var sheets := root.find_children("*", "PanelContainer", true, false).filter(func(c): return c.theme_type_variation == "PxPaperSign")
@@ -152,6 +194,11 @@ func _ledger(m: MorningScreen, t: int) -> String:
 		return why
 	if m._scroll.custom_minimum_size.y < m._both.get_combined_minimum_size().y - 1.0:
 		return "a short night's ledger scrolls at text %d (%s of %s)" % [t, m._scroll.custom_minimum_size.y, m._both.get_combined_minimum_size().y]
+	await get_tree().create_timer(0.35 + 0.09 * m._stars.size() + 1.2).timeout
+	if m._stars.size() != 10 or m._stars.any(func(s): return s.modulate.a < 1.0 or s.scale != Vector2.ONE):
+		return "the ledger's stars were not all stamped in (%d)" % m._stars.size()
+	if m._left.find_children("*", "Label", true, false).filter(func(l): return l.text in ["+38", "162"]).size() != 2:
+		return "the ledger's coins did not count up to +38 and 162"
 	if m.buttons.size() != 2 or m.buttons[0].text != "Light the fire for night 5":
 		return "the ledger's buttons are %s" % [m.buttons.map(func(b): return b.text)]
 	m.show_tally(tally(14))

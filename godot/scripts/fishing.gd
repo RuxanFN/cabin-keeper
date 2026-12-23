@@ -586,7 +586,7 @@ class FishPad extends CanvasLayer:
 	var f: Fishing
 	var _c: Control
 	var _show := false
-	var _lab: RichTextLabel
+	var _lh := 38.0   ## the line under the pad, as last drawn (`PadFrame.layout` centres the pair)
 	var art := CozyFish.new()   ## the repainted reel pad (art revamp)
 
 	func _init(fishing: Fishing) -> void:
@@ -599,16 +599,6 @@ class FishPad extends CanvasLayer:
 		_c.draw.connect(_draw_pad)
 		_c.visible = false
 		add_child(_c)
-		_lab = RichTextLabel.new()   # the hint under the pad: Nunito 800 13.5px, cream, glow
-		_lab.bbcode_enabled = true
-		_lab.scroll_active = false
-		_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_lab.add_theme_font_override("normal_font", UiStyle.font(UiStyle.UI_800, 14))
-		_lab.add_theme_font_size_override("normal_font_size", 14)   # 13.5px rounds to 14: Godot font sizes are whole pixels
-		_lab.add_theme_color_override("default_color", UiStyle.CREAM)
-		_lab.add_theme_constant_override("line_separation", 3)
-		UiStyle.glow(_lab)
-		_c.add_child(_lab)
 
 	func refresh(on: bool) -> void:
 		_show = on
@@ -621,17 +611,6 @@ class FishPad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _show:
 			return
-		# .mgpad: the canvas is clamp(240px, 25vw, 380px) wide, 112:80, left 50% + 64px, the pair centred on the screen's middle
-		# with a 6px gap to the label (.plabel: Nunito 800 13.5px, cream, glow, centred, line-height 1.4, same max width)
-		var vp := _c.get_viewport_rect().size
-		var cw := clampf(vp.x * 0.25, 240.0, 380.0)
-		var lab_text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold [bgcolor=#f6f0e4][color=#33241f] E [/color][/bgcolor] to reel"
-		_lab.text = "[center]" + lab_text + "[/center]"
-		_lab.size = Vector2(cw, 10.0)
-		var lh := _lab.get_content_height() + 2.0
-		var top := vp.y * 0.5 - (cw * PAD_H / PAD_W + 6.0 + lh) * 0.5
-		var o := Vector2(vp.x * 0.5 + 64.0, top)
-		_lab.position = o + Vector2(0.0, cw * PAD_H / PAD_W + 6.0)
-		_lab.size = Vector2(cw, lh)
+		var text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold E to reel"
 		art.draw(_c.get_process_delta_time(), f, f.band(), float(Time.get_ticks_msec()) / 1000.0)
-		art.present(_c, _c.get_process_delta_time(), "", lh)
+		_lh = art.present(_c, _c.get_process_delta_time(), text, _lh)
