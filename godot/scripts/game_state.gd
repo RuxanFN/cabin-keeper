@@ -73,7 +73,7 @@ func fresh_game() -> Dictionary:
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
-		"tickets": 0, "prizes": {},   # 2.0: the arcade's tickets (arcade.gd) and what they bought (id -> count)
+		"tickets": 0, "prizes": {}, "photos": [],   # 2.0: PhotoMode's album, and the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}
 
 

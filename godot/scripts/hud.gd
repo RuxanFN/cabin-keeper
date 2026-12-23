@@ -65,6 +65,7 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
+	get_parent().add_child.call_deferred(PhotoMode.new())   # P: beside the HUD, which it hides
 	pause_menu.visibility_changed.connect(_cover)   # the tree is paused under it: _process will not run
 	_shop = Control.new()
 	_shop.set_anchors_preset(Control.PRESET_FULL_RECT)

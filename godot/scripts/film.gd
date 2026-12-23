@@ -9,6 +9,7 @@ var _mat := ShaderMaterial.new()
 var _warm := 0.6
 var _cold := 0.0
 var _dof := 0.0
+static var photo := {}   ## photo mode (PhotoMode) has the lens: {blur 0..1, focus m, light x}
 var _attr: CameraAttributesPractical   ## the world's depth of field: the far scene softens while a panel is up
 
 
@@ -54,8 +55,20 @@ func _depth_of_field(dt: float, title: bool) -> void:
 		_attr = w.camera_attributes as CameraAttributesPractical
 		if _attr == null:
 			return
-		_attr.dof_blur_far_distance = 3.5
-		_attr.dof_blur_far_transition = 5.0
+	_attr.dof_blur_near_enabled = not photo.is_empty() and photo.blur > 0.0
+	_attr.exposure_multiplier = photo.get("light", 1.0)
+	if not photo.is_empty():
+		var f: float = photo.focus
+		_dof = 0.0
+		_attr.dof_blur_far_enabled = photo.blur > 0.0
+		_attr.dof_blur_far_distance = f * 1.15
+		_attr.dof_blur_far_transition = f * 1.6
+		_attr.dof_blur_near_distance = f * 0.8
+		_attr.dof_blur_near_transition = f * 0.55
+		_attr.dof_blur_amount = 0.2 * photo.blur
+		return
+	_attr.dof_blur_far_distance = 3.5
+	_attr.dof_blur_far_transition = 5.0
 	_dof = move_toward(_dof, 1.0 if GameState.ui_open and not title else 0.0, dt * 3.0)
 	_attr.dof_blur_far_enabled = _dof > 0.001
 	_attr.dof_blur_amount = 0.09 * _dof

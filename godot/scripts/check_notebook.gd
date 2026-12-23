@@ -74,7 +74,7 @@ func _run(inn: Node3D) -> String:
 		if NbPage.draws.get(pl.page.kind, 0) < 1 and DisplayServer.get_name() != "headless":
 			return "the %s page never drew" % pl.page.kind
 		seen[t] = true
-	for t in [0, 1, 2, 3, 4, 5]:
+	for t in NbContent.TABS.size():
 		if not seen.has(t):
 			return "tab %s has no pages (rod, quest and logbook were set up)" % NbContent.TABS[t]
 	# the logbook knows who is met
