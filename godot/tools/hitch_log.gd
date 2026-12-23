@@ -1,12 +1,12 @@
 extends Node
 ## Dev helper: `godot --path godot -- --road --check --hitch-log` drives the autopilot to town in real time (no 4x) with
-## vsync off and prints every frame over LIMIT ms: where along the road, the pipelines compiled that frame, the nodes
+## vsync off and prints every frame over LIMIT ms (20, or QA_HITCH_MS): where along the road, the pipelines compiled that frame, the nodes
 ## added, and that frame's physics ticks, the previous frame's scripts (_process) and its render and sync. At the end, a
 ## `HITCH summary` line: frames over 16.7/25/40 ms. (`--inn` drives from the inn, but the autopilot hits the driveway's
 ## bend at 1x.) `-- --title --check --hitch-log` watches the inn's first 20 s after the loading screen. Also
 ## `--hitch-bisect` and `--hitch-ab` below. Added by world.gd.
 
-const LIMIT := 20.0
+var LIMIT := float(OS.get_environment("QA_HITCH_MS")) if OS.has_environment("QA_HITCH_MS") else 20.0   ## ms
 
 var _last := 0
 var _pipe := 0
