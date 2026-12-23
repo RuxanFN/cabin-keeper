@@ -38,6 +38,7 @@ func _ready() -> void:
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
 	await LoadingScreen.step(0.52)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
+	add_child(ShootingStars.new())   # 2.0: shooting stars on clear nights, and Linnea's wishes
 	add_child(Breath.new())   # 2.0: breath shows in the cold outdoors, the keeper's and everyone's
 	await LoadingScreen.step(0.55)
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
@@ -85,16 +86,21 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
+	if "--star-shots" in args:   # tools/star_shots.gd: shooting stars held mid-fall
+		var sts: Node = load("res://tools/star_shots.gd").new()
+		sts.dir = args[args.find("--star-shots") + 1]
+		add_child(sts)
 	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
 		var fxs: Node = load("res://tools/fx_shots.gd").new()
 		fxs.dir = args[args.find("--fx-shots") + 1]
 		add_child(fxs)
 	var own_checks := "--check" in args and "--title" not in args and CheckRun.wants("inn")   # `--title --check` checks the way in (title_check.gd), not the inn
 	if own_checks:
-		CheckRun.yard_left = 4
+		CheckRun.yard_left = 5
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
+		_check_stars.call_deferred()
 	await LoadingScreen.step(0.96)   # the yard's pieces one a frame: all in the frame after the last step was a 400-500 ms frame
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
@@ -400,6 +406,15 @@ func _check_dress() -> void:
 		CheckRun.fail("snow dress: " + bad)
 	else:
 		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
+	CheckRun.yard_left -= 1
+
+
+func _check_stars() -> void:
+	var bad: String = ($ShootingStars as ShootingStars).check()
+	if bad != "":
+		CheckRun.fail("shooting stars: " + bad)
+	else:
+		print("shooting stars: ok (three wishes, none in fog, by day or without the chart)")
 	CheckRun.yard_left -= 1
 
 
