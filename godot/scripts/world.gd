@@ -606,6 +606,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 					_fail(sb)
 					return
 			var far_bad := _far_ground_wrong()
+			if far_bad == "":
+				far_bad = CheckFalls.wrong(road)
 			if far_bad != "":
 				_fail(far_bad)
 				return

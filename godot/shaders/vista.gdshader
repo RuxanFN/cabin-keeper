@@ -26,14 +26,22 @@ uniform vec3 snow_col : source_color = vec3(0.95, 0.97, 1.0);
 uniform float foot_lo = -20.0;
 uniform float foot_hi = 40.0;
 uniform float far_tint = 0.0;
+uniform float clay = 0.0;   // 1: a clay model (its baked colour and normal maps; the fishing village; with massif, the falls' mountain: one more peak of the ranges)
+uniform sampler2D rock_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;   // massif: the clay rock all the mountains share (build_mountain_rock.py), alpha its snowy ledges
+uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D ntex : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
+uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
+uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
 uniform float massif_h = 150.0;   // the range's height: scales its rock bands and snow noise
 varying vec3 wp;
-varying vec4 mc;    // massif: vertex colour R = concavity (0 gully, .5 flat, 1 crest), G = height / massif_h, B = snow field
+varying vec4 mc0;   // massif: vertex colour R = concavity (0 gully, .5 flat, 1 crest), G = height / massif_h, B = snow field
                     // (snow above .5), A = deep snow (1) or wind-scoured (0)
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	mc = COLOR;
+	mc0 = COLOR;
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -62,19 +70,43 @@ void fragment() {
 		float sc = 1.0 / massif_h;
 		float nz = vnoise(wp.xz * sc * 1.6) * 0.65 + vnoise(wp.xz * sc * 6.0) * 0.35;
 		float fine = vnoise(wp.xz * sc * 30.0 + wp.y * sc * 6.0);
+		vec4 mc = mc0;
+		if (clay > 0.0) {   // the falls' mountain: its snow and rock are in its own maps, its height in the world's
+			mc = vec4(0.5, clamp(wp.y / massif_h, 0.0, 1.0), 0.0, 1.0);
+		}
 		float gully = clamp(0.5 - mc.r, 0.0, 0.5) * 2.0;   // 1 deep in a gully
 		float crest = clamp(mc.r - 0.5, 0.0, 0.5) * 2.0;   // 1 on a sharp crest
 		// the baked snow field: a smooth, crisp edge (Kevin: not jagged), only as soft as a pixel needs
 		float field = mc.b + (fine - 0.5) * 0.03;
-		float aa = max(fwidth(field), 0.004);
+		float aa = max(fwidth(field), 0.012);   // clay: the snow's edge is round, not cut
 		float snow = smoothstep(0.5 - aa, 0.5 + aa, field);
-		// rock lit mostly by its facet (crisp low-poly); snow more by the landform, so a snowfield reads as one smooth, lit or
-		// shaded slope instead of crumpled paper
-		NORMAL = normalize(mix(fn, NORMAL, mix(0.3, 0.62, snow)));
+		// clay (Christian, 2026-12-22): the landform's own smooth light, the rock standing in the falls' mountain's blocks, snow on their ledges.
+		// The tile is laid on from the two sides, blocks about a sixteenth of the range's height, never under 9 m
+		float ts = 1.0 / max(massif_h * 0.42, 60.0);
+		vec3 sn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float side = smoothstep(0.35, 0.65, abs(sn.x) / (abs(sn.x) + abs(sn.z) + 1e-4));
+		vec4 rk = mix(texture(rock_tex, wp.xy * vec2(1.0, -1.0) * ts), texture(rock_tex, wp.zy * vec2(1.0, -1.0) * ts), side);
+		if (clay > 0.0) {
+			vec3 own = texture(tex, UV).rgb;
+			snow = smoothstep(0.34, 0.62, own.g);
+			// its smooth snow flanks: bare ribs down the fall line, as on the ranges
+			float rib = vnoise(vec2((wp.x + wp.z) * 0.08, wp.y * 0.018)) * 0.6 + vnoise(vec2((wp.x - wp.z) * 0.13, wp.y * 0.03 + 5.0)) * 0.4;
+			float bare = smoothstep(0.53, 0.56, rib) * smoothstep(0.80, 0.66, sn.y) * snow;
+			rk = vec4(mix(own, rk.rgb, bare), 0.0);
+			snow *= 1.0 - bare;
+			NORMAL_MAP = texture(ntex, UV).rgb;
+		} else {
+			vec2 na = texture(rock_n, wp.xy * vec2(1.0, -1.0) * ts).xy * 2.0 - 1.0;
+			vec2 nb = texture(rock_n, wp.zy * vec2(1.0, -1.0) * ts).xy * 2.0 - 1.0;
+			vec3 bump = mix(vec3(na.x, na.y, 0.0), vec3(0.0, nb.y, nb.x), side);
+			snow = max(snow, rk.a * smoothstep(0.30, 0.46, field) * 0.95);
+			vec3 cn = normalize(mix(wf, sn, mix(0.55, 0.82, snow)) + bump * 0.85 * (1.0 - snow));
+			NORMAL = normalize((VIEW_MATRIX * vec4(cn, 0.0)).xyz);
+		}
 		float deep = clamp(mc.a, 0.0, 1.0);   // within the snow: wind-scoured (cooler, thinner) or deep fields
 		// rock: darker in the gullies, faint strata along the height, a little bluer up high
 		float strata = 0.94 + 0.08 * sin(wp.y * sc * 38.0 + nz * 7.0) * (1.0 - snow);
-		vec3 rock = albedo.rgb * (0.82 + 0.22 * vnoise(wp.xz * sc * 5.0)) * strata * (1.0 - gully * 0.32);
+		vec3 rock = pow(rk.rgb, vec3(lift)) * (0.86 + 0.18 * vnoise(wp.xz * sc * 5.0)) * strata * (1.0 - gully * 0.32);
 		rock = mix(rock * vec3(1.0, 0.99, 1.01), rock * vec3(0.95, 0.99, 1.07), clamp(mc.g, 0.0, 1.0));   // cool grey-blue, never tan
 		// wind-packed snow: long faint drifts across the prevailing wind (from the west), and the crests' cornices a touch brighter
 		vec2 wd = vec2(0.94, 0.34);
@@ -113,12 +145,24 @@ void fragment() {
 		FOG = vec4(fogc * 0.85, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.3 + far_tint * 0.5, 0.2 + 0.2 * (1.0 - ht)));
 	} else {
 		ALBEDO = albedo.rgb;
+		if (clay > 0.0) {
+			ALBEDO *= pow(texture(tex, UV).rgb, vec3(lift));
+			NORMAL_MAP = texture(ntex, UV).rgb;
+		}
+		if (vcol > 0.0) {
+			ALBEDO *= mc0.rgb;
+		}
 		if (facet > 0.0) {   // facets keep their shape in shade too: tops and one side a little paler
 			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 			ALBEDO *= 0.74 + 0.28 * wn.y + 0.12 * wn.x;
 		}
-		EMISSION = emission * emission_energy + albedo.rgb * sky_glow * dot(fogc, vec3(0.3, 0.59, 0.11));
+		EMISSION = emission * emission_energy + ALBEDO * sky_glow * dot(fogc, vec3(0.3, 0.59, 0.11));
 		ALPHA = 1.0;
+		if (fade > 1.5) {
+			ALPHA = 0.75 * smoothstep(0.02, 0.30, min(UV.x, 1.0 - UV.x) + 0.16 * (vnoise(wp.xz * 1.7) - 0.5));
+		} else if (fade > 0.5) {
+			ALPHA = smoothstep(0.08, 0.92, UV.x + 0.25 * (vnoise(wp.xz * 0.6) - 0.5) * (1.0 - UV.x));
+		}
 		FOG = vec4(fogc, haze);
 	}
 }

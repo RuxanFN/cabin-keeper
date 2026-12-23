@@ -47,7 +47,7 @@ static func run(town: Node3D) -> String:
 	if town.get_node_or_null("Gas/Model/Garage/NoColGarageIn") == null:
 		return "shop props: the gas station has lost its garage's inside"
 	for bit in ["ClayBridge/NoColBridge", "ClayBridge/NoColBridgeGlow", "ClaySquare/NoColSquare", "ClaySquare/NoColSquareGlow", "ClayWaterside/NoColWaterside",
-			"ClayWaterside/NoColWatersideGlow", "ClayYards/NoColYards", "Inn/Model/Clay/NoColInn", "ForSale/Model/NoColForsale", "Welcome/Model/Clay/NoColWelcome"]:
+			"ClayWaterside/NoColWatersideGlow", "ClayYards/NoColYards", "ClayRiver/NoColRiver", "Woods/Litter1", "Woods/Litter2", "Woods/Litter3", "Inn/Model/Clay/NoColInn", "ForSale/Model/NoColForsale", "Welcome/Model/Clay/NoColWelcome"]:
 		if town.get_node_or_null(bit) == null:
 			return "shop props: the town has lost its %s" % bit
 	for h in town.get_node("Houses").get_children():   # build_houses.py's, each over its shell, its front door on the hinge that swings

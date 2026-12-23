@@ -5,6 +5,7 @@ extends RoadPeople
 ##   vicefish   a fisher on an upturned bucket by the hole, jigging the rod, now and then pulling up a fish (the lake, below the lookout)
 ##   vrink      two or three skaters round the swept rink, one of them a kid
 ##   vfirepit   two villagers at the village's fire ring, warming their hands, stamping their feet
+##   vfishstall the fishmonger behind the village's stall, a customer choosing; vnetrack: a villager mending the nets (build_village.py's props)
 ##   chop       a woodcutter by the fourth cabin: lift, swing, the round splits with a chop and a spray of chips, set the next one
 ##   mailboxes  the mail carrier going box to box, a letter into each, the bag on her hip
 ##   cocoa      the cocoa seller stirring the pot (steam), a mug now and then (the lookout's pull-out and the pass's second pull-out)
@@ -27,11 +28,13 @@ const SAY := {
 		"Nothing for you today. The inn's post comes by sled, doesn't it?"],
 	"cocoa": ["Cocoa's hot! First cup's on the house for anyone driving the hill.", "Marshmallows are extra. Just kidding, take two.",
 		"Busy day? Warm your hands before you go on."],
+	"fish": ["Fresh this morning, straight up through the ice. Perch, trout, take your pick.", "Hear the falls? You stop noticing after thirty years. Then one night it's all you hear.",
+		"Walk the bridge under the water before you go. You'll come out damp and happy."],
 	"stuck": ["Battery's flat as a pancake. My cousin's bringing cables up from town. Thanks for stopping!",
 		"Ran her too long with the heater on, admiring the view. Help's on the way, don't worry!",
 		"Stuck till the tow comes, but what a place to be stuck. Safe driving!"],
 }
-const ROLES := {"chop": "Splitting wood", "mail": "The mail carrier", "cocoa": "Selling cocoa", "stuck": "Broken down"}
+const ROLES := {"fish": "Selling fish", "chop": "Splitting wood", "mail": "The mail carrier", "cocoa": "Selling cocoa", "stuck": "Broken down"}
 
 var spots: Array = []        ## {kind, xf, on, node(s), rigs, said, t, ...}
 var _side_src: Node3D
@@ -51,11 +54,11 @@ func setup(road_: Node3D) -> void:
 	_side_src = SIDE.instantiate()
 	var rng = DriveSeed.rng("life")
 	var at: Dictionary = road.props_at
-	for kind in ["vicefish", "vrink", "vfirepit", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
+	for kind in ["vicefish", "vrink", "vfirepit", "vfishstall", "vnetrack", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
 		for xf: Transform3D in at.get(kind, []):
 			var s = {"kind": kind, "xf": xf, "on": false, "rigs": [], "nodes": [], "said": false, "t": rng.randf() * 10.0,
 				"seed": rng.randi(), "looks": []}
-			var n = 3 if kind == "vrink" else (2 if kind == "vfirepit" else 1)
+			var n = 3 if kind == "vrink" else (2 if kind in ["vfirepit", "vfishstall"] else 1)
 			for k in n:
 				s.looks.append(_outfit(rng, kind == "vrink" and k == 2))
 			s["name"] = NAMES[rng.randi() % NAMES.size()]
@@ -69,7 +72,7 @@ func setup(road_: Node3D) -> void:
 
 
 func _talker(kind: String) -> String:
-	return {"chop": "chop", "mailboxes": "mail", "cocoa": "cocoa", "brokencar": "stuck"}.get(kind, "")
+	return {"vfishstall": "fish", "chop": "chop", "mailboxes": "mail", "cocoa": "cocoa", "brokencar": "stuck"}.get(kind, "")
 
 
 ## Where an empty sits in a prop (build_roadside.py's SeatFish, ChopAt, Box0 ...), in zone space for the spot.
@@ -142,9 +145,11 @@ func _spawn_spot(s: Dictionary) -> void:
 		"vrink":
 			for k in 3:
 				s.rigs.append(_person(s.looks[k], k == 2))
-		"vfirepit":
+		"vfirepit", "vfishstall":
 			for k in 2:
 				s.rigs.append(_person(s.looks[k], false))
+		"vnetrack":
+			s.rigs.append(_person(s.looks[0], false))
 		"chop":
 			var r = _person(s.looks[0], false)
 			r["axe"] = _prop("Road_axe")
@@ -320,6 +325,34 @@ func _tick_firepit(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
 		for i in 2:   # hands in toward the middle, palms to the fire
 			(r.arms[i] as Node3D).rotation.z = 0.25 if i == 0 else -0.25
 		_plant(r, (global_transform * s.xf.origin).y + 0.03)
+
+
+## The village's fish stall: the fishmonger behind the counter, setting the fish straight, and a customer before it who points one out now and then.
+func _tick_fishstall(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
+	for k in 2:
+		var r: Dictionary = s.rigs[k]
+		var z: Vector3 = s.xf.basis.z.normalized()
+		_face(r, s.xf.origin + (-z * 0.42 if k == 0 else z * 1.45 + s.xf.basis.x * 0.35), z if k == 0 else -z)
+		var t: float = s.t + k * 2.3
+		var busy := smoothstep(0.55, 0.8, sin(t * 0.7))   # the one sets the fish out, the other points
+		var sway := 0.05 * sin(t * 1.3)
+		if k == 0:
+			_pose(r, [0.0, 0.0], [0.0, 0.0], [-0.7 - 0.35 * busy + sway, -0.7 - 0.35 * busy - sway], [-0.45, -0.45])
+		else:
+			_pose(r, [0.0, 0.0], [0.0, 0.0], [-0.15 + sway, lerpf(-0.15, -1.15, busy)], [-0.25, lerpf(-0.25, -0.1, busy)])
+		_plant(r, (global_transform * s.xf.origin).y + 0.05)
+
+
+## At the net rack: a villager working along the net, both hands in it, a step along every few seconds.
+func _tick_netrack(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
+	var r: Dictionary = s.rigs[0]
+	var z: Vector3 = s.xf.basis.z.normalized()
+	var u := fmod(s.t, 24.0) / 4.0
+	var stop := absf(floorf(u) - 3.0) + smoothstep(0.8, 1.0, fmod(u, 1.0)) * (1.0 if u >= 3.0 else -1.0)   # 3, 2, 1, 0, 1, 2 and back to 3
+	var walk := sin(s.t * 8.0) * 0.3 * float(fmod(u, 1.0) > 0.8)
+	_face(r, s.xf.origin - z * 0.62 + s.xf.basis.x.normalized() * (stop - 1.5) * 0.75, z)
+	_pose(r, [walk, -walk], [absf(walk), absf(walk)], [-1.25 + 0.12 * sin(s.t * 3.1), -1.15 + 0.12 * sin(s.t * 3.1 + 1.5)], [-0.4, -0.5])
+	_plant(r, (global_transform * s.xf.origin).y + 0.05)
 
 
 ## The woodcutter: set the round, step back, lift the axe high, swing; the round splits with a chop and the chips fly. Every few
@@ -541,7 +574,7 @@ func _held(r: Dictionary, item: String, i: int) -> float:
 
 
 func _check_life() -> String:
-	for want in ["vicefish", "vrink", "vfirepit", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
+	for want in ["vicefish", "vrink", "vfirepit", "vfishstall", "vnetrack", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
 		if not spots.any(func(s): return s.kind == want):
 			return "life: no %s spot on the road (build_road.py)" % want
 	for s in spots:

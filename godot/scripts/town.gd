@@ -12,6 +12,7 @@ const LAYOUT := "res://data/town_layout.json"
 const LAMP := preload("res://scenes/lamp.tscn")
 const LAMP_SCRIPT := preload("res://scripts/lamp.gd")
 const SIGNAL := preload("res://scenes/signal.tscn")
+const OLD_RIVER := ["RiverIce", "LakeIce", "CliffFace", "CliffBoulders", "CliffSnow", "FallsIce", "SpringRocks", "LakeSnow", "NoColFoam"]
 const WATER := preload("res://shaders/town_water.gdshader")
 
 ## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
@@ -94,6 +95,9 @@ func _uplights(sign: Node) -> void:
 
 ## The river, the pool, the lake's open patch, the stream over the lip and the falls themselves on town_water.gdshader.
 func _water() -> void:
+	for n in OLD_RIVER:   # clay now (build_river.py): these stay for their colliders and the snow's and the footsteps' sake
+		for mi in $Ground.find_children(n + "*", "MeshInstance3D", true, false):
+			mi.visible = false
 	for mi in $Ground.find_children("NoCol*", "MeshInstance3D", true, false):
 		var m := ShaderMaterial.new()
 		m.shader = WATER
@@ -104,6 +108,11 @@ func _water() -> void:
 			continue
 		elif n.begins_with("NoColRiver") or n.begins_with("NoColStream"):
 			m.set_shader_parameter("flow", 0.18)
+			if n.begins_with("NoColStream"):
+				m.set_shader_parameter("wide", 3.6)
+				m.set_shader_parameter("bank", 0.2)
+		elif n.begins_with("NoColPool"):
+			m.set_shader_parameter("centre", Vector3(98.0 + 79.0, 565.0 + 50.0, 5.0))   # where the falls land, in the world (build_town.py: town z runs down world x)
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, m)
 
@@ -158,6 +167,21 @@ func _maples(parent: Node3D) -> void:
 		var inst := MultiMeshInstance3D.new()
 		inst.name = kind
 		inst.multimesh = mm
+		parent.add_child(inst)
+	for k in 3:   # their fallen leaves on the snow, all through the town (town_map.py LAYOUT litter: x, y, z, turn, size)
+		var spots: Array = layout.get("litter", []).filter(func(l): return int(l[5]) == k + 1)
+		var mi := src.find_child("MapleLitter_%dMesh" % (k + 1), true, false) as MeshInstance3D
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mi.mesh
+		mm.instance_count = spots.size()
+		for i in spots.size():
+			var l: Array = spots[i]
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(l[3])).scaled(Vector3.ONE * float(l[4])), Vector3(float(l[0]), float(l[1]), float(l[2]))))
+		var inst := MultiMeshInstance3D.new()
+		inst.name = "Litter%d" % (k + 1)
+		inst.multimesh = mm
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(inst)
 	src.free()
 
