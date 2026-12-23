@@ -7,11 +7,10 @@ extends CanvasLayer
 
 const BOARD := Vector2i(112, 38)   ## art pixels
 const HANG := 9                    ## of rope over the board
-const MAP := Vector2i(82, 74)      ## the card, and inside it the inn's surroundings at MAP_K art pixels a metre
-const MAP_K := 0.66
-const MAP_AT := Vector2(-101.0, -62.0)   ## the inn-space x, z of the map's top left corner
-const MAP_IN := Vector2i(6, 6)
-const PINES := [Vector2i(20, 6), Vector2i(31, 10), Vector2i(44, 7), Vector2i(57, 11), Vector2i(38, 19), Vector2i(50, 23), Vector2i(63, 24), Vector2i(5, 26), Vector2i(8, 40), Vector2i(17, 34), Vector2i(13, 53), Vector2i(26, 45), Vector2i(29, 57), Vector2i(41, 58), Vector2i(53, 34)]
+const MAP := Vector2i(121, 107)    ## the paper map (tools/bake_sled_map.py), and inside it the inn's surroundings at MAP_K art pixels a metre
+const MAP_K := 0.90
+const MAP_AT := Vector2(-109.0, -75.0)   ## the inn-space x, z of its corner MAP_IN
+const MAP_IN := Vector2i(7, 7)
 const GOOD := Color("#A9D98A")
 const LATE := PixelUi.BERRY_HI
 
@@ -28,7 +27,6 @@ var _pop_tex: Texture2D
 var _card: PanelContainer
 var _stars: Array[TextureRect] = []
 var _k := Vector2i.ZERO
-var _map_art: Texture2D
 var _on := false
 var _drop := 0.0        ## 0 the board is above the screen, 1 it hangs
 var _jolt := 0.0
@@ -227,7 +225,6 @@ func _process(dt: float) -> void:
 	_ring = move_toward(_ring, 0.0, dt / 0.35)
 	if _k != PixelHud.sizes():
 		_k = PixelHud.sizes()
-		_map_art = null
 		_big.clear()
 		_keys_for = ""
 	var p := PixelUi.px()
@@ -312,55 +309,23 @@ func _on_map(x: float, z: float) -> Vector2:
 
 func _draw_map() -> void:
 	var p := PixelUi.px()
-	if _map_art == null:
-		_map_art = _map_bake()
-	PixelUi.draw_art(_map, "note_card", Rect2(0, 0, MAP.x, MAP.y), 3, 7, 8, 4)
-	_map.draw_texture(_map_art, Vector2.ZERO)
+	_map.draw_texture(PixelUi.icon("map_run"), Vector2.ZERO)
 	var l := SledRun.LEAD
-	while l < _run.s:   # the way you have come
-		var q := _run.at(l)
-		_map.draw_rect(Rect2(_on_map(q.x, q.z) * p, Vector2(p, p)), PixelUi.BERRY)
+	var was := Vector2(-9, -9)
+	while l < _run.s:   # the way you have come: a dash every few pixels
+		var at := _run.at(l)
+		var q := _on_map(at.x, at.z)
+		if q.distance_to(was) >= 3.0:
+			_map.draw_rect(Rect2((q - Vector2(1, 1)) * p, Vector2(3, 3) * p), Color(PixelUi.BERRY, 0.35))
+			_map.draw_rect(Rect2(q * p, Vector2(2, 2) * p), PixelUi.BERRY)
+			was = q
 		l += 0.5
 	for i in SledRun.BELLS:
 		if not i in _run.rung:
-			var b := _run.at(SledRun.bell_at(i))
-			_map.draw_rect(Rect2((_on_map(b.x, b.z) - Vector2(1, 1)) * p, Vector2(3, 3) * p), Color("#B86E2C"))
-			_map.draw_rect(Rect2(_on_map(b.x, b.z) * p, Vector2(p, p)), PixelUi.GOLD_HI)
+			var b := _run.at(SledRun.bell_at(i), SledRun.ice(SledRun.bell_at(i)))
+			_map.draw_texture(PixelUi.icon("map_bell"), (_on_map(b.x, b.z) - Vector2(2, 2)) * p)
 	var here := _run.at(_run.s, _run.x)
-	_map.draw_texture(PixelUi.icon("map_sled"), (_on_map(here.x, here.z) - Vector2(2, 3)) * p)
-
-
-## The part of the map that stands still: the run on the snow, the woods, the inn and the two flags.
-func _map_bake() -> Texture2D:
-	var img := Image.create(MAP.x, MAP.y, false, Image.FORMAT_RGBA8)
-	var stamp := func(name: String, at: Vector2i):
-		var a := PixelUi._image(PixelUi.ART % name)
-		a.convert(Image.FORMAT_RGBA8)
-		img.blend_rect(a, Rect2i(Vector2i.ZERO, a.get_size()), at)
-	for t in PINES:
-		var far := func(i: int) -> bool: return _on_map(_run.at(i * 2.0).x, _run.at(i * 2.0).z).distance_to(t + MAP_IN) > 7.0
-		if not range(int(_run.length() / 2.0)).all(far):
-			continue   # the run goes there
-		stamp.call("map_pine", t + MAP_IN - Vector2i(3, 4))
-	for pass_ in [[3, PixelUi.INK_SOFT], [2, PixelUi.SNOW], [0, Color("#9CC4E6")]]:   # its edge, the snow, the blue ice
-		var l := SledRun.LEAD
-		while l < _run.length():
-			var q := _run.at(l)
-			var c := Vector2i(_on_map(q.x, q.z))
-			var r: int = pass_[0]
-			for y in range(-r, r + 1):
-				for x in range(-r, r + 1):
-					if x * x + y * y <= r * r + 1:
-						var at := c + Vector2i(x, y)
-						if Rect2i(Vector2i.ZERO, MAP).has_point(at) and (r > 0 or x == 0 and y == 0):
-							img.set_pixelv(at, pass_[1])
-			l += 0.4
-	stamp.call("map_inn", Vector2i(_on_map(0, 0)) - Vector2i(6, 6))
-	var top := _run.at(SledRun.LEAD + 2.0)
-	var end := _run.at(_run.length() - SledRun.RUNOUT)
-	stamp.call("map_flag", Vector2i(_on_map(top.x, top.z)) + Vector2i(5, -6))
-	stamp.call("map_finish", Vector2i(_on_map(end.x, end.z)) + Vector2i(0, -11))
-	return PixelUi._scaled(img)
+	_map.draw_texture(PixelUi.icon("map_sled"), (_on_map(here.x, here.z) - Vector2(4, 4)) * p)
 
 
 ## The logo's lettering twice as tall, its corners rounded on the art grid, `hi` on its top half, with an edge of `rim` all round.

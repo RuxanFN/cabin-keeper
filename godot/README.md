@@ -676,13 +676,15 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
 ## Sled run (2.0)
-- A snow hill and a packed run west of the gate (`scripts/sled_run.gd`, under the Inn, `sled_run` group). `PTS` is its line, `TOP` its height, `KICKS` its jumps. The hill is built at load over the ground as it lies and joins SnowTrails' ground map; it is not deep snow, so you can walk back up.
-- `Forest`, `SnowDress` and `RoadScatter` keep off it with `SledRun.on_run`. Forest drops its trees after all are placed, so every other tree keeps its spot. Move the run and the woods follow.
-- The ride is worked out along the run (`s` metres down it, `x` off its middle), not by physics bodies: leaning, the push outward in bends, the banks, the jumps. The blue ice (`ice()`) weaves from bank to bank and is much faster than the snow beside it. `BELLS` hang over it, each ringing higher than the last.
-- Stars: one for getting down, one for beating `PAR`, one for every bell. A scripted ride kept on the ice (`steer()`) takes 12.3 s, one with nobody leaning 15.4. `g.sledBest`, `g.sledRuns`, `g.sledSplits` are kept.
-- E on the SLED RUN sign by the lane takes you to the top, so nobody has to walk up. Speed widens the view and leaning tips it; both follow the head-bob setting.
-- Its HUD is `scripts/hud_sled.gd`; the keeper's hides meanwhile (`hud.gd` `sledding`). Art: `board`, `star_big`, `bell`, `map_*` in `tools/bake_ui_art.py`. The map draws the run from `PTS`; its pines are placed by hand (`PINES`).
-- Models: `sledrun.glb` (`cabin-keeper/blender/build_sledrun.py`). Pictures: `-- --inn --sled-shots <dir>`. Check: `SledRun.check`, in `--inn --check` (`--only inn`).
+- A sled run down a snow hill west of the gate (`scripts/sled_run.gd`, under the Inn, `sled_run` group). On the way: the start hut, banked bends with log walls, a carved bear, a covered bridge, the snow people, an ice tunnel, a hollow log, the finish arch, a cocoa stall and a camp fire, with three jumps between.
+- **The land and all that stands on it are made in Blender:** `cabin-keeper/blender/build_sledcourse.py` writes `sledcourse.glb` (`Set_*` pieces are solid, `Air_*` are not) and `sledcourse.json` (the line, heights, banks, ice, bells, jumps, lights, lamps, pines). `sled_course.py` holds the line, fall and jumps (`PTS`, `FALL`, `KICKS`), `sled_kit.py` the shapes, `sled_details.py` the little things. The game reads the line from the JSON, so what you ride is what was sculpted. The ground under it is `blender/data/sled_ground.csv`, measured from the inn's yard: measure again if the yard changes there.
+- After moving the run, also run `python tools/bake_sled_map.py` (its paper map: `map_run`, `map_sled`, `map_bell`; the constants at its top are `MAP_K`, `MAP_AT` and `MAP_IN` in `hud_sled.gd`).
+- `Forest`, `SnowDress` and `RoadScatter` keep off it with `SledRun.on_run`; its own pines are in the JSON.
+- The ride is worked out along the run (`s` metres down it, `x` off its middle), not by physics bodies: leaning, the push outward in bends, the banks, the jumps. The blue ice (`ice()`) weaves and rides high in the bends, and is much faster than the snow beside it. Bells hang over it, each ringing higher than the last.
+- Stars: one for getting down, one for beating `PAR`, one for every bell. A scripted ride kept on the ice (`steer()`) takes 15.7 s. `g.sledBest`, `g.sledRuns`, `g.sledSplits` are kept.
+- E on the SLED RUN sign by the lane takes you to the top. Speed widens the view, leaning and the banks tip it; both follow the head-bob setting. The wind's ripples in the snow (`ripple` in `snow.gdshader`) fade while you ride.
+- Its HUD is `scripts/hud_sled.gd`; the keeper's hides meanwhile (`hud.gd` `sledding`). Art: `board`, `star_big`, `bell` in `tools/bake_ui_art.py`.
+- The sled, bells and sign are `sledrun.glb` (`cabin-keeper/blender/build_sledrun.py`). Pictures: `-- --inn --sled-shots <dir> [--ride] [--event fog]`. Check: `SledRun.check`, in `--inn --check` (`--only inn`).
 
 ## Wardrobe (2.0)
 - E at the peg rail opens `ui/wardrobe_screen.gd`. `scripts/wardrobe.gd` holds the dyes, hats and prices, what is worn (`g.wear`) and what is paid for (`g.wardrobe`).

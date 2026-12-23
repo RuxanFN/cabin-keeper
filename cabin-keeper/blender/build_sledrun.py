@@ -5,8 +5,6 @@ The sled run by the mountain inn, for the Godot 2.0 game (godot/scripts/sled_run
 
 Writes <out_dir>/sledrun.glb (default godot/assets/models). Origins on the ground; forward is Blender +Y (Godot -Z):
   Run_sled      an ash sled with steel-shod runners curling up in front, painted end slats and a rope back to the seat
-  Run_gate      two peeled poles 5 m apart with a string of pennants between them
-  Run_start, Run_finish   a plank with the word on it, hung under the middle of the gate
   Run_bell      a brass sleigh bell on a red bow, hung 1.7 m in (Blender -X) from the foot of a bent willow wand
   Run_sign      a post by the lane with an arrow plank: SLED RUN
 """
@@ -104,26 +102,6 @@ P.append(tube([(-.20, .645, .385), (-.23, .50, .43), (-.24, .28, .475), (-.19, .
 for s in (1, -1): P.append(tube([(s * .20, .665, .355), (s * .215, .645, .385), (s * .20, .63, .40), (s * .188, .655, .375)], .011, ROPE))
 join('Run_sled', P)
 
-# ---- the gate
-P = []; W, H = 2.75, 2.75
-for s in (1, -1):
-    P.append(tube([(s * W, 0, -.5), (s * W, .01, .8), (s * (W - .02), -.01, 1.9), (s * (W - .01), 0, H)], .062, POLE, taper=[1.1, 1.05, .95, .88])); P.append(blob((s * (W - .01), 0, H), (.085, .085, .075), SNOW, s))
-    for z in (H - .16, H - .13): P.append(tube([(s * W + .062 * math.cos(a), .062 * math.sin(a), z) for a in [k * math.pi / 4 for k in range(9)]], .010, ROPE))
-sag = lambda x: H - .15 - .34 * (1 - (x / W) ** 2)
-P.append(tube([(-W + .05 + i * (2 * W - .1) / 14, 0, sag(-W + .05 + i * (2 * W - .1) / 14)) for i in range(15)], .009, ROPE))
-for i in (0, 1, 2, 3, 4, 8, 9, 10, 11, 12):   # none behind the plank
-    x = -2.4 + i * .4; z = sag(x); lean = .10 * math.sin(i * 1.9); me = bpy.data.meshes.new('f'); w, h, q = .13, .30, .05 * math.sin(i * 2.7)
-    vs = [(x - w, 0, z), (x + w, 0, z + (sag(x + w) - sag(x - w)) * .5), (x + w * .45 + lean, q, z - h * .55), (x - w * .45 + lean, q, z - h * .55), (x + lean * 1.4, q * 1.8, z - h)]
-    vs += [(a, b + .008, c) for a, b, c in vs]
-    me.from_pydata(vs, [], [(0, 3, 2, 1), (3, 4, 2), (5, 6, 7, 8), (8, 7, 9), (0, 1, 6, 5), (1, 2, 7, 6), (2, 4, 9, 7), (4, 3, 8, 9), (3, 0, 5, 8)]); o = bpy.data.objects.new('f', me); SC.collection.objects.link(o); P.append(finish(o, FLAGS[i % 4], smooth=False))
-join('Run_gate', P)
-for nm, word in (('Run_start', 'START'), ('Run_finish', 'FINISH')):
-    z = 1.98; P = [box((0, 0, z), (1.30, .045, .32), PLANK, bevel=.014)]
-    for s in (1, -1): P.append(tube([(s * .52, 0, z + .14), (s * .53, 0, sag(.52) + .01)], .008, ROPE)); P.append(box((s * .58, 0, z), (.030, .056, .33), PDARK, bevel=.006))
-    P.append(text(word, (0, -.024, z - .005), .23, LETTER, (math.pi / 2, 0, 0))); P.append(text(word, (0, .024, z - .005), .23, LETTER, (math.pi / 2, 0, math.pi)))
-    P += [blob((x, 0, z + .16), (.20, .045, .050 + .012 * math.sin(x * 9)), SNOW, x * 7) for x in (-.45, -.16, .15, .46)]
-    join(nm, P)
-
 # ---- a bell on a bent wand
 BRASS, SLOT, WAND = mat('RunBrass', (.93, .68, .26), .28, .85), mat('RunBellSlot', (.16, .10, .06), .9), mat('RunWand', (.45, .30, .20), .85)
 hx, hz = -1.70, 1.28
@@ -153,7 +131,7 @@ print('SLEDRUN_OK', [(o.name, len(o.data.polygons), tuple(round(v, 2) for v in o
 if PREVIEW:
     sh = SC.display.shading; SC.render.engine = 'BLENDER_WORKBENCH'; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_cavity = True
     SC.render.resolution_x, SC.render.resolution_y = 800, 560; cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); SC.collection.objects.link(cam); SC.camera = cam
-    for nm, at, look, show in (('sled', (1.1, 1.7, .95), (0, .05, .2), ['Run_sled']), ('sled_side', (2.0, 0, .5), (0, .05, .2), ['Run_sled']), ('gate', (1.5, -6.6, 1.5), (0, 0, 1.5), ['Run_gate', 'Run_start']), ('bell', (-1.0, -2.6, 1.5), (-1.0, 0, 1.1), ['Run_bell']), ('sign', (.4, -2.8, 1.4), (-.05, 0, 1.0), ['Run_sign'])):
+    for nm, at, look, show in (('sled', (1.1, 1.7, .95), (0, .05, .2), ['Run_sled']), ('sled_side', (2.0, 0, .5), (0, .05, .2), ['Run_sled']), ('bell', (-1.0, -2.6, 1.5), (-1.0, 0, 1.1), ['Run_bell']), ('sign', (.4, -2.8, 1.4), (-.05, 0, 1.0), ['Run_sign'])):
         for o in SC.objects:
             if o.type == 'MESH': o.hide_render = o.name not in show
         cam.location = at; cam.rotation_euler = (Vector(look) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()

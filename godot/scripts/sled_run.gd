@@ -1,36 +1,36 @@
 class_name SledRun
 extends Node3D
-## The sled run (2.0): a packed run down a snow hill in the woods west of the gate, out by the lane. E on the sled sits you down, W pushes
-## off, A and D lean; the banks hold you in and a rub on one only costs time. The clock runs from the START gate to the FINISH one
-## (`g.sledBest`, `g.sledRuns`). E at the bottom takes you and the sled back up, or you walk. Models: sledrun.glb
-## (cabin-keeper/blender/build_sledrun.py). The hill is made here, over the ground as it lies, before SnowTrails maps it. Add under the Inn,
-## after Forest (which keeps `on_run` clear of trees).
+## The sled run (2.0): from a hut on the hill west of the gate, through banked bends, a covered bridge, past the snow people, an ice
+## tunnel and a hollow log, down to the finish arch by the lane. E on the sled sits you down, W pushes off, A and D lean; the banks hold
+## you in and a rub on one only costs time. The clock runs from START to FINISH (`g.sledBest`, `g.sledRuns`). E at the bottom takes you
+## and the sled back up, or you walk. The land, its line and all that stands on it are sculpted in Blender: sledcourse.glb and .json
+## (cabin-keeper/blender/build_sledcourse.py); the sled, bells and sign are sledrun.glb. Add under the Inn, after Forest (which keeps
+## `on_run` clear of trees).
 
-const PTS := [Vector2(-97, -57), Vector2(-91.7, -51), Vector2(-85.2, -46.1), Vector2(-78.3, -41.5), Vector2(-73, -35.5), Vector2(-69, -28.3), Vector2(-65.8, -20.6), Vector2(-62.3, -13), Vector2(-57.7, -6.4), Vector2(-51.7, -1), Vector2(-44.4, 3.2), Vector2(-32, 13.5), Vector2(-23, 17), Vector2(-14, 18), Vector2(-5, 18)]
-const TOP := 14.6            ## m: the start's height
-const STEP := 0.5           ## m between the run's samples
-const LEAD := 4.0           ## m of flat at the start...
-const RUNOUT := 15.0        ## ...and at the end, past FINISH
+const COURSE := "res://assets/models/sledcourse.json"
+const STEP := 0.25          ## m between the run's samples
+const LEAD := 4.0           ## m along: where the sled waits
+const RUNOUT := 17.0        ## m of flat past FINISH
 const HALF := 2.6           ## the packed lane's half width, to the banks' crests
-const BANK := 0.55
-const BACK := 17.0          ## the hill's back, behind the start
-const KICKS := [[0.27, 0.62], [0.50, 0.72], [0.73, 0.72]]   ## jumps: [share of the way, m high at the lip]
-const RAMP := 4.5           ## m a jump rises over
-const BELLS := 10           ## sleigh bells hung over the ice, for the one star the clock does not give
+const BACK := 9.0           ## the samples start this far behind the line's first point
 const NOTES := [0, 2, 4, 7, 9, 12, 14, 16, 19, 24]   ## semitones: each bell rings higher than the last
+const BELLS := 10           ## sleigh bells hung over the ice, for the one star the clock does not give
 const REACH := 0.75         ## m off a bell still rings it
 const EYE := 0.94           ## over the snow
 const SEAT := Vector3(0, 0.31, 0.30)
-const DRAG_ICE := 0.0085      ## on the blue ice she runs away with you...
+const DRAG_ICE := 0.0072      ## on the blue ice she runs away with you...
 const DRAG := 0.021          ## ...and in the snow beside it she does not
 const SPLITS := [0.25, 0.5, 0.75]   ## shares of the timed way where the HUD says how you do against your best
-const PAR := 13.6           ## s: the clock's star. Getting down is one, every bell the third
+const PAR := 17.0           ## s: the clock's star. Getting down is one, every bell the third
 const SNOW := Color("EFF3FA")
+const LIGHTS := {"warm": Color(1.0, 0.70, 0.40), "ice": Color(0.45, 0.75, 1.0), "amber": Color(1.0, 0.60, 0.28), "fire": Color(1.0, 0.50, 0.20)}
+const ROOFS := [[53.8, 0.8], [101.0, 1.5], [131.0, 0.65]]   ## m along where you plunge in under something: [where, the rush's pitch]
+const NOT_SOLID := ["Set_festoon", "Set_poles", "Set_owl"]   ## nothing there to walk into
 
+static var _d := {}
 static var _line := []      ## [x, z, heading's unit x, z] every STEP from BACK before the start
 
 var h := PackedFloat32Array()   ## the run's height at each sample
-var g_at := PackedFloat32Array()   ## and the ground's
 var built := false
 var sled: Node3D
 var riding := false
@@ -48,6 +48,13 @@ var hops := 0
 var rung := {}              ## bells rung this ride
 var _bells: Array = []
 var _brass: Array[StandardMaterial3D] = []
+var _folk: Array = []        ## the snow people, who hop as you come by
+var _owl: Node3D
+var _paper: Array[CPUParticles3D] = []   ## coloured paper off the finish arch
+var _fire: OmniLight3D
+var _t := 0.0
+var _ripple := 1.0         ## the near snow's wind ripples: gone while she rides, the run is packed
+var _roll := 0.0            ## the lie of the bank under her, in the eye
 var _dip := 0.0             ## the jolt of a landing, in the eye
 var _puff: CPUParticles3D   ## one burst of snow: a landing, the finish
 var _keeper: Node3D
@@ -64,22 +71,18 @@ var _use: Usable
 
 # ---------------------------------------------------------------- where it runs
 
+## What Blender wrote down about the run.
+static func data() -> Dictionary:
+	if _d.is_empty():
+		_d = JSON.parse_string(FileAccess.get_file_as_string(COURSE))
+	return _d
+
+
 static func line() -> Array:
 	if _line.is_empty():
-		var c := Curve2D.new()
-		for i in PTS.size():
-			var a: Vector2 = PTS[maxi(i - 1, 0)]
-			var b: Vector2 = PTS[mini(i + 1, PTS.size() - 1)]
-			var t := (b - a) / 6.0
-			c.add_point(PTS[i], -t, t)
-		c.bake_interval = 0.25
-		var d0: Vector2 = (c.sample_baked(0.5) - c.sample_baked(0.0)).normalized()
-		var l := -BACK
-		while l <= c.get_baked_length():
-			var p: Vector2 = c.sample_baked(l) if l >= 0.0 else (PTS[0] as Vector2) + d0 * l
-			var d: Vector2 = (c.sample_baked(minf(l + 0.5, c.get_baked_length())) - c.sample_baked(maxf(l - 0.5, 0.0))).normalized() if l > 0.0 else d0
-			_line.append([p.x, p.y, d.x, d.y])
-			l += STEP
+		var d := data()
+		for i in d.x.size():
+			_line.append([d.x[i], d.z[i], d.dx[i], d.dz[i]])
 	return _line
 
 
@@ -89,25 +92,28 @@ static func length() -> float:
 
 ## Is inn (px, pz) on the run or its hill's sides, `r` m to spare? The woods, the dunes and the roadside trees keep off it.
 static func on_run(px: float, pz: float, r := 0.0) -> bool:
-	if px > 3.0 or pz < -95.0 or pz > 40.0 or px < -130.0:
+	if px > 6.0 or pz < -100.0 or pz > 45.0 or px < -140.0:
 		return false
 	var L := line()
-	for i in range(0, L.size(), 3):
-		var k := float(i) / L.size()
-		var reach := (lerpf(19.5, 4.8, smoothstep(0.12, 0.8, k))) + r
+	for i in range(0, L.size(), 6):
+		var reach := float(data().reach[i]) + r
 		if Vector2(px - L[i][0], pz - L[i][1]).length_squared() < reach * reach:
 			return true
 	return false
 
 
-## Where the blue ice lies, m right of the middle: it swings from bank to bank, straight at the two ends.
+## Where the blue ice lies, m right of the middle: it swings from bank to bank and rides high through the bends.
 static func ice(l: float) -> float:
-	var end := length() - RUNOUT
-	return 1.3 * sin((l - LEAD - 8.0) * TAU / 44.0) * smoothstep(LEAD + 4.0, LEAD + 14.0, l) * (1.0 - smoothstep(end - 12.0, end, l))
+	return _read(data().ice, l)
 
 
 static func bell_at(i: int) -> float:
-	return lerpf(LEAD + 14.0, length() - RUNOUT - 5.0, i / float(BELLS - 1))
+	return data().bells[i][0]
+
+
+static func _read(a: Array, l: float) -> float:
+	var f := clampf((l + BACK) / STEP, 0.0, a.size() - 1.001)
+	return lerpf(a[int(f)], a[int(f) + 1], f - int(f))
 
 
 ## A sample's index and share for `l` m along the run.
@@ -123,11 +129,11 @@ func height(l: float) -> float:
 
 ## The snow's top `off` m right of the middle.
 func top(l: float, off: float) -> float:
-	return height(l) + _bank(l) * pow(minf(absf(off) / HALF, 1.0), 2.6)
+	return height(l) + _bank(l, off) * pow(minf(absf(off) / HALF, 1.0), 2.6)
 
 
-func _bank(l: float) -> float:
-	return BANK * smoothstep(1.0, LEAD + 3.0, l) * (1.0 - smoothstep(length() - 6.0, length() - 1.0, l))
+func _bank(l: float, off: float) -> float:
+	return _read(data().bl if off < 0.0 else data().br, l)
 
 
 ## Place `l` m along and `off` m right of the middle, on the snow (inn space).
@@ -152,37 +158,14 @@ func _ready() -> void:
 	name = "SledRun"
 	process_physics_priority = 10   # after the player has set the camera, which leans and widens here
 	add_to_group("sled_run")
-	for f in 2:
-		await get_tree().physics_frame   # the ground's colliders are in from now on
-	var n := line().size()
-	h.resize(n)
-	g_at.resize(n)
-	for i in n:
-		g_at[i] = _ground(line()[i][0], line()[i][1])
-	var L := length()
-	var foot := g_at[n - 1] + 0.10
-	for i in n:
-		var l := i * STEP - BACK
-		var t := clampf((l - LEAD) / (L - LEAD - RUNOUT), 0.0, 1.0)
-		var e := 1.0 - pow(1.0 - smoothstep(0.0, 0.16, t) * t, 1.45)   # steepest early on, easing out
-		var y0 := lerpf(TOP, foot, e)
-		y0 = maxf(y0, lerpf(g_at[i] + 0.16, g_at[i] + 0.10, t))
-		h[i] = y0 if l >= -2.5 else lerpf(g_at[i] - 0.3, TOP, smoothstep(-BACK, -2.5, l))
-	for pass_ in 4:   # no kinks where it meets the ground
-		var was := h.duplicate()
-		for i in range(1, n - 1):
-			h[i] = (was[i - 1] + was[i] * 2.0 + was[i + 1]) * 0.25
-	for k in KICKS:   # after the smoothing: a jump's lip is meant to be sharp
-		var lip: float = lerpf(LEAD, L - RUNOUT, float(k[0]))
-		for i in n:
-			var from_lip := i * STEP - BACK - lip
-			if from_lip > -RAMP and from_lip <= 0.0:
-				h[i] += k[1] * pow(1.0 + from_lip / RAMP, 1.7)
-			elif from_lip > 0.0 and from_lip < 2.0:
-				h[i] += k[1] * (1.0 - smoothstep(0.0, 2.0, from_lip))
-	_hill()
+	for v_ in data().h:
+		h.append(v_)
+	_course()
 	_ice()
 	_furniture()
+	for f in 2:
+		await get_tree().physics_frame   # the ground's colliders are in from now on
+	_sign()
 	built = true
 	home()
 
@@ -201,74 +184,56 @@ func _ground(px: float, pz: float) -> float:
 	return 0.0
 
 
-## One skin over the run: across it the packed lane between two banks, then the sides down to the ground.
-func _hill() -> void:
-	const LANE := [-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
-	const SIDE := [0.12, 0.27, 0.45, 0.64, 0.83, 1.0]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
-	var cols := LANE.size() + SIDE.size() * 2
-	var grid: Array[Vector3] = []
-	var tint: Array[Color] = []
-	var n := line().size()
-	for i in n:
-		var l := i * STEP - BACK
-		var a: Array = line()[i]
-		var r := Vector2(-a[3], a[2])
-		var row := []
-		for side in [-1.0, 1.0]:
-			var part := []
-			var crest: float = h[i] + _bank(l)
-			var wide := 1.4 + maxf(crest - g_at[i], 0.0) * 1.45
-			var bend := wrapf(yaw(l + 3.0) - yaw(l - 3.0), -PI, PI) / 6.0   # left positive
-			if bend * side < -0.001:   # the inside of a bend: past its centre the rows would cross
-				wide = minf(wide, 0.75 / absf(bend) - HALF)
-			for k: float in SIDE:
-				var off: float = side * (HALF + wide * k)
-				var px: float = a[0] + r.x * off
-				var pz: float = a[1] + r.y * off
-				var gy := _ground(px, pz)
-				var f := 1.0 - smoothstep(0.0, 1.0, k)
-				var lump := (Drifts.g_noise(px * 0.13, pz * 0.13) - 0.5) * 0.7 * sin(k * PI)
-				var py := lerpf(gy - 0.12, crest, f) + lump * clampf(crest - gy, 0.0, 1.2)
-				part.append([Vector3(px, maxf(py, gy - 0.12), pz), Color.WHITE])
-			if side < 0.0:
-				part.reverse()
-			row.append(part)
-		var mid := []
-		for k: float in LANE:
-			var off: float = k * HALF
-			var rut := -0.018 * (exp(-pow((absf(off) - 0.22) / 0.07, 2.0)))
-			mid.append([Vector3(a[0] + r.x * off, h[i] + _bank(l) * pow(absf(k), 2.6) + rut, a[1] + r.y * off), Color.WHITE])
-		for c in row[0] + mid + row[1]:
-			grid.append(c[0])
-			tint.append(c[1])
-	for i in n - 1:
-		for c in cols - 1:
-			var a := i * cols + c
-			for q in [a, a + cols, a + cols + 1, a, a + cols + 1, a + 1]:
-				st.set_color(tint[q])
-				st.set_uv(Vector2(grid[q].x, grid[q].z))
-				st.add_vertex(grid[q])
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "SledRunSnow"
-	mi.mesh = st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/snow.gdshader")
-	m.set_shader_parameter("base_color", SNOW)
-	m.set_shader_parameter("use_vertex_color", true)
-	m.set_shader_parameter("mode", 1)
-	m.resource_name = "DressSnow"
-	mi.material_override = m
-	mi.layers = Fire.SNOW_LAYER
-	add_child(mi)
-	mi.create_trimesh_collision()
-	for c in mi.get_children():
-		c.name = "SledRunSnow_col"
-	if SnowTrails.inst:
-		SnowTrails.inst.add_ground(mi, 0, SNOW, false)
+## Everything Blender made: the hillside, a surface of the ground like the yard's, and the places along the run.
+func _course() -> void:
+	var lib: Node = (load("res://assets/models/sledcourse.glb") as PackedScene).instantiate()
+	add_child(lib)
+	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == "SledRunSnow":
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/snow.gdshader")
+			m.set_shader_parameter("base_color", SNOW)
+			m.set_shader_parameter("mode", 1)
+			m.set_shader_parameter("ripple", 0.15)
+			m.resource_name = "DressSnow"
+			mi.material_override = m
+			mi.layers = Fire.SNOW_LAYER
+			mi.lod_bias = 12.0   # its slopes stay smooth from afar
+			mi.create_trimesh_collision()
+			for c in mi.get_children():
+				c.name = "SledRunSnow_col"
+			if SnowTrails.inst:
+				SnowTrails.inst.add_ground(mi, 0, SNOW, false)
+			continue
+		mi.visibility_range_end = 170.0
+		if String(mi.name).begins_with("Set_") and not String(mi.name) in NOT_SOLID:
+			mi.create_trimesh_collision()
+		if String(mi.name).begins_with("Set_snow"):
+			_folk.append(mi)
+	_owl = lib.find_child("Set_owl", true, false)
+	for q: Array in data().lights:
+		var light := _light(LIGHTS[q[3]], q[4], q[5])
+		light.position = Vector3(q[0], q[1], q[2])
+		add_child(light)
+		if q[3] == "fire":
+			_fire = light
+	var spots := {}
+	for t: Array in data().trees:
+		var kind := 1 + int(absf(t[0]) * 7.0) % 4
+		spots.get_or_add(kind, []).append(Transform3D(Basis(Vector3.UP, t[4]).scaled(Vector3.ONE * t[3]), Vector3(t[0], t[1], t[2])))
+	Pines.plant(self, spots, func(_xf): return true)
+
+
+func _light(color: Color, energy: float, reach: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = reach
+	light.omni_attenuation = 1.4
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 55.0
+	light.distance_fade_length = 15.0
+	return light
 
 
 ## The blue ice, worn smooth by runners: the fast line. Its own strip, since near you the trail ring covers the hill's skin.
@@ -277,7 +242,7 @@ func _ice() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var from := LEAD + 0.5
-	var to := length() - RUNOUT + 5.0
+	var to := length() - RUNOUT + 7.0
 	var rows := int((to - from) / STEP)
 	for i in rows + 1:
 		var l := from + i * STEP
@@ -286,7 +251,7 @@ func _ice() -> void:
 			var wander := 0.07 * sin(l * 0.9 + signf(c) * 1.7) * signf(c)   # its edge is not ruled
 			st.set_color(Color(1, 1, 1, ends * (1.0 - smoothstep(0.42, 0.6, absf(c)))))
 			st.set_uv(Vector2(c, l))
-			st.add_vertex(at(l, ice(l) + c + wander) + Vector3.UP * 0.03)
+			st.add_vertex(at(l, ice(l) + c + wander) + Vector3.UP * 0.045)
 	for i in rows:
 		for c in COLS.size() - 1:
 			var a := i * COLS.size() + c
@@ -318,11 +283,6 @@ func _furniture() -> void:
 		o.transform = xf
 		add_child(o)
 		return o
-	var L := length()
-	for e in [["Run_start", LEAD + 2.0], ["Run_finish", L - RUNOUT]]:
-		var xf := Transform3D(Basis(Vector3.UP, yaw(e[1])), Vector3(at(e[1]).x, height(e[1]) + 0.12, at(e[1]).z))
-		put.call("Run_gate", xf)
-		put.call(e[0], xf)
 	for i in BELLS:   # each on a wand bent in from the nearer bank
 		var l := bell_at(i)
 		var way := 1.0 if ice(l) >= 0.0 else -1.0
@@ -337,34 +297,17 @@ func _furniture() -> void:
 				brass.emission = Color(1.0, 0.62, 0.2)
 				b.set_surface_override_material(q, brass)
 				_brass.append(brass)
-	var sign_: Node3D = put.call("Run_sign", Transform3D(Basis(Vector3.UP, 0.25), Vector3(-1.75, _ground(-1.75, 14.3), 14.3)))
-	var up := Usable.new()   # the walk up is long: the sign takes you
-	up.position = Vector3(0, 1.2, 0)
-	up.radius = 2.2
-	up.pick_radius = 0.6
-	up.label = func(): return "" if riding else "E: ride the sled run"
-	up.used.connect(func(p: Node3D): _hud.blink(again.bind(p)))
-	sign_.add_child(up)
 	sled = put.call("Run_sled", Transform3D.IDENTITY)
 	sled.name = "Sled"
 	lib.free()
 	var lamps: Node = Driveway.LIB.instantiate()
-	var side := 1.0
-	for i in 9:   # lanterns down the banks, on alternate sides, to steer by
-		var l := lerpf(LEAD - 1.0, L - RUNOUT + 3.0, i / 8.0)
+	for q: Array in data().lamps:   # lanterns along the banks to steer by
 		var o := lamps.find_child("Drive_lantern", true, false).duplicate() as Node3D
-		var p := at(l, side * (HALF + 0.75))
-		p.y = height(l) + _bank(l) * 0.75 - 0.12
-		o.transform = Transform3D(Basis(Vector3.UP, yaw(l) + (PI if side < 0.0 else 0.0)), p)
+		var p := at(q[0], q[1])
+		p.y = q[2] - 0.12
+		o.transform = Transform3D(Basis(Vector3.UP, yaw(q[0]) + (PI if q[1] < 0.0 else 0.0)), p)
 		add_child(o)
-		var light := OmniLight3D.new()
-		light.light_color = Driveway.LAMP_COL
-		light.light_energy = 1.6
-		light.omni_range = 9.0
-		light.omni_attenuation = 1.4
-		light.distance_fade_enabled = true
-		light.distance_fade_begin = 55.0
-		light.distance_fade_length = 15.0
+		var light := _light(Driveway.LAMP_COL, 1.6, 9.0)
 		(o.find_child("LightAt", true, false) as Node3D).add_child(light)
 		for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
 			for f in mi.mesh.get_surface_count():
@@ -375,7 +318,6 @@ func _furniture() -> void:
 					m.emission = Color(1.0, 0.78, 0.5)
 					m.emission_energy_multiplier = 2.2
 					mi.set_surface_override_material(f, m)
-		side = -side
 	lamps.free()
 	_use = Usable.new()
 	_use.position = Vector3(0, 0.3, 0)
@@ -414,8 +356,77 @@ func _furniture() -> void:
 	_puff.scale_amount_max = 2.0
 	_puff.position = Vector3(0, 0.05, -0.9)
 	sled.add_child(_puff)
+	var arch := length() - RUNOUT
+	for side in [-1.0, 1.0]:   # paper thrown up ahead of you, where the run ends
+		var c := _puff.duplicate() as CPUParticles3D
+		c.amount = 130
+		c.lifetime = 3.2
+		c.mesh = BoxMesh.new()
+		c.mesh.size = Vector3(0.09, 0.065, 0.006)
+		var bright := StandardMaterial3D.new()
+		bright.vertex_color_use_as_albedo = true
+		bright.vertex_color_is_srgb = true
+		bright.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # or the night takes its colours
+		c.mesh.material = bright
+		c.color_initial_ramp = Gradient.new()
+		c.color_initial_ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+		c.color_initial_ramp.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
+		c.color_initial_ramp.colors = PackedColorArray([Color("E0564A"), Color("F2C14E"), Color("6FB36B"), Color("6FA8DC")])
+		c.direction = Vector3(-side * 0.7, 1.0, 0.0)
+		c.spread = 28.0
+		c.initial_velocity_min = 3.5
+		c.initial_velocity_max = 7.0
+		c.gravity = Vector3(0, -2.6, 0)
+		c.damping_min = 0.8
+		c.damping_max = 1.6
+		c.angle_max = 360.0
+		c.angular_velocity_min = -300.0
+		c.angular_velocity_max = 300.0
+		c.scale_amount_min = 0.7
+		c.scale_amount_max = 1.4
+		c.transform = Transform3D(Basis(Vector3.UP, yaw(arch)), at(arch + 15.5, side * 2.6) + Vector3.UP * 0.3)
+		add_child(c)
+		_paper.append(c)
 	_hud = HudSled.new(self)
 	add_child(_hud)
+
+
+## By the lane: E takes you up, the walk is long.
+func _sign() -> void:
+	var lib: Node = (load("res://assets/models/sledrun.glb") as PackedScene).instantiate()
+	var o := lib.find_child("Run_sign", true, false).duplicate() as Node3D
+	lib.free()
+	o.transform = Transform3D(Basis(Vector3.UP, 0.25), Vector3(-1.75, _ground(-1.75, 14.3), 14.3))
+	add_child(o)
+	var up := Usable.new()
+	up.position = Vector3(0, 1.2, 0)
+	up.radius = 2.2
+	up.pick_radius = 0.6
+	up.label = func(): return "" if riding else "E: ride the sled run"
+	up.used.connect(func(p: Node3D): _hud.blink(again.bind(p)))
+	o.add_child(up)
+
+
+## The snow people hop and the owl turns its head as you come by; the camp fire flickers.
+func _liven(dt: float) -> void:
+	_t += dt
+	var ripple := 0.1 if riding else 1.0
+	if _ripple != ripple and SnowTrails.inst and SnowTrails.inst.ring:
+		_ripple = move_toward(_ripple, ripple, dt * 1.5)
+		for tile: MeshInstance3D in SnowTrails.inst.ring.get_children():
+			(tile.material_override as ShaderMaterial).set_shader_parameter("ripple", _ripple)
+	_fire.light_energy = 3.2 + 0.5 * sin(_t * 9.0) + 0.4 * sin(_t * 23.0)
+	var from := sled.position
+	for i in _folk.size():
+		var f: Node3D = _folk[i]
+		if not f.has_meta("y"):
+			f.set_meta("y", f.position.y)
+		var near := 1.0 - smoothstep(9.0, 15.0, f.position.distance_to(from)) if riding and v > 1.0 else 0.0
+		f.position.y = float(f.get_meta("y")) + absf(sin(_t * 7.0 + i * 1.3)) * 0.22 * near
+	var to := from - _owl.position
+	var home_ := yaw(135.0) + PI   # modelled looking up the run
+	var turn := clampf(wrapf(atan2(-to.x, -to.z) - home_, -PI, PI), -2.4, 2.4) if to.length() < 40.0 else 0.0
+	_owl.rotation.y = lerp_angle(_owl.rotation.y, turn, 1.0 - exp(-dt * 5.0))
 
 
 # ---------------------------------------------------------------- the ride
@@ -527,6 +538,7 @@ func _exit_tree() -> void:
 func _physics_process(dt: float) -> void:
 	if not built:
 		return
+	_liven(dt)
 	if riding and (not is_instance_valid(_keeper) or not _keeper.seated):   # something else stood you up
 		_off()
 	if not riding:
@@ -562,7 +574,7 @@ func _physics_process(dt: float) -> void:
 		var bob := float(GameState.settings.get("bob", 1.0))
 		_keeper.cam.fov += smoothstep(4.0, 12.0, v) * 12.0 * bob
 		_keeper.cam.position.y -= _dip * bob
-		_keeper.cam.rotation.z = -vx * 0.03 * bob
+		_keeper.cam.rotation.z = (-vx * 0.03 + _roll * 0.35) * bob
 	for i in _bells.size():
 		_bells[i].rotation.z = lerpf(_bells[i].rotation.z, 0.0, 1.0 - exp(-dt * 3.0)) if not i in rung else sin(rung[i] * 14.0) * 0.16 * exp(-rung[i] * 1.6)
 		_brass[i].emission_energy_multiplier = 1.3 if not i in rung else 0.15 + 4.0 * exp(-rung[i] * 4.0)
@@ -611,6 +623,9 @@ func _slide(dt: float, lean: float) -> void:
 		if air <= 0.14 and air + dt > 0.14:
 			Sfx.play("whoosh", sled.global_position, 0.55, 1.15)
 		air += dt
+	for q: Array in ROOFS:
+		if s >= q[0] and s - v * dt < q[0]:
+			Sfx.play("whoosh", sled.global_position, 0.5, q[1])
 	for i in BELLS:
 		if not i in rung and absf(s - bell_at(i)) < 0.5 and absf(x - ice(bell_at(i))) < REACH:
 			rung[i] = 0.0
@@ -652,6 +667,8 @@ func _finish() -> void:
 	was_best = best
 	stars = 1 + int(time <= PAR) + int(rung.size() == BELLS)
 	_burst(2.5)
+	for c in _paper:
+		c.restart()
 	Sfx.play("gust_out", null, 0.5)
 	if best <= 0.0 or time < best:
 		g["sledBest"] = snappedf(time, 0.01)
@@ -669,6 +686,7 @@ func _place(dt: float) -> void:
 	var nose := Vector2(1.1, (top(s + 0.55, x) - top(s - 0.55, x)) if air <= 0.0 else vy / maxf(v, 1.0) * 0.8)
 	var pitch := atan2(nose.y, nose.x)
 	var roll := atan2(top(s, x + 0.2) - top(s, x - 0.2), 0.4)
+	_roll = lerpf(_roll, roll if air <= 0.0 else 0.0, 1.0 - exp(-dt * 6.0))
 	var to := Basis(Vector3.UP, yaw(s) - vx * 0.06) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
 	sled.basis = to if dt == 0.0 else Basis(sled.basis.get_rotation_quaternion().slerp(to.get_rotation_quaternion(), 1.0 - exp(-dt * 14.0)))
 	sled.position = p
@@ -683,12 +701,13 @@ func check(p: Node3D) -> String:
 	for w in get_tree().get_nodes_in_group("woods"):
 		for c in w.crowns():
 			var f := to_local(c.foot)
-			for i in range(0, line().size(), 2):
+			for i in range(0, line().size(), 4):
 				if Vector2(f.x - line()[i][0], f.z - line()[i][1]).length() < HALF + 1.4:
 					return "a tree stands on the run at %s" % f
-	for i in range(1, h.size()):
-		if h[i] < g_at[i] - 0.35:
-			return "the run is %.2f m under the ground %d m along" % [g_at[i] - h[i], i * STEP - BACK]
+	for i in range(0, h.size(), 8):
+		var under := _ground(line()[i][0], line()[i][1]) - h[i]
+		if under > 0.15:
+			return "the run is %.2f m under the ground %d m along" % [under, i * STEP - BACK]
 	var g: Dictionary = GameState.g
 	var keep := [p.global_position, g.get("sledBest", 0.0), g.get("sledRuns", 0), g.get("sledSplits", [])]
 	g["sledBest"] = 0.0
@@ -703,7 +722,7 @@ func check(p: Node3D) -> String:
 		t += get_physics_process_delta_time()
 		top_v = maxf(top_v, v)
 	auto = INF
-	if not done or time < 8.0 or time > PAR or hops < KICKS.size() or rung.size() != BELLS or stars != 3:
+	if not done or time < 8.0 or time > PAR or hops < data().kicks.size() or rung.size() != BELLS or stars != 3:
 		return "a ride kept on the ice took %.1f s to %.0f of %.0f m, %.1f m/s at most, %d hops, %d bells, %d stars" % [time, s, length(), top_v, hops, rung.size(), stars]
 	if absf(float(g.sledBest) - time) > 0.02 or int(g.sledRuns) != int(keep[2]) + 1:
 		return "the ride of %.2f s was kept as %s (run %s)" % [time, g.sledBest, g.sledRuns]

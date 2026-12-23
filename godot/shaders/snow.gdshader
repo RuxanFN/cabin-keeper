@@ -18,6 +18,7 @@ uniform bool powder = false;                       // the porch and path: 1.0 PO
 // ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the shovelable cells: dents as
 // deep as the snow, never through to the boards).
 uniform int mode = 0;
+uniform float ripple = 1.0;    // how strong the wind's ripples are: the sled run's snow is packed
 uniform bool dense = false;   // mode 1 on a fine mesh (the village lane's): its vertices follow the trails past the ring too
 uniform bool wear = false;    // the drive's snow running out onto the road (Look_drivejoin): worn away in patches, see fragment
 global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
@@ -276,7 +277,7 @@ void fragment() {
 	float fine = 1.0 - smoothstep(0.04, 0.16, fw);
 	float scour = smoothstep(0.42, 0.72, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
 	float crest;
-	vec2 relief = s_relief(xz, scour, fine, crest);
+	vec2 relief = s_relief(xz, scour, fine, crest) * ripple;
 	alb *= mix(vec3(1.0), vec3(0.93, 0.95, 0.99), scour * 0.8);
 	alb *= 1.0 + (crest * crest - 0.35) * (0.04 + 0.08 * scour) * fine * (1.0 - pressed);
 	// grain as a bump too: crusty powder, not paint (fades sooner than the ripples, it is finer)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ct3fuo5k2amso"
-path="res://.godot/imported/map_inn.png-d2d3d855d769870868fe044d36a94f13.ctex"
+uid="uid://dpay6f22okpj4"
+path="res://.godot/imported/map_bell.png-38abf76ea56f71ad48846e630d0fc142.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/map_inn.png"
-dest_files=["res://.godot/imported/map_inn.png-d2d3d855d769870868fe044d36a94f13.ctex"]
+source_file="res://assets/ui/pixel/map_bell.png"
+dest_files=["res://.godot/imported/map_bell.png-38abf76ea56f71ad48846e630d0fc142.ctex"]
 
 [params]
 
