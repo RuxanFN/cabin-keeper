@@ -26,11 +26,7 @@ static func run(life: TownLife, player: Node3D) -> String:
 
 ## Fresh regulars at `hour`, the keeper 10 m off `spot` looking away from it.
 static func _set_up(life: TownLife, player: Node3D, hour: float, spot: Vector3, away: Vector3) -> void:
-	for k in life.bodies.keys():
-		life._free(k, "checked")
-	for k in life.homes.inside.keys():   # and whoever an earlier check left indoors: they would still be walking out
-		life.homes.inside[k].body.queue_free()
-		life.homes.inside.erase(k)
+	CheckTownLife.clear(life)
 	NightClock.hold = hour
 	CheckTownLife._stand_off(player, spot, 10.0, away)
 	for _k in 60:
