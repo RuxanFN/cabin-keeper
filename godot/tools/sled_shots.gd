@@ -55,6 +55,7 @@ func _go() -> void:
 	await _from("d_finish", run.at(L - 2.0) + Vector3.UP * 1.7, run.at(L - 28.0) + Vector3.UP * 1.5)
 	await _from("e_hut", run.at(12.5, -1.0) + Vector3.UP * 1.6, run.at(3.0) + Vector3.UP * 1.7)
 	await _from("f_inside", run.at(4.5, 0.4) + Vector3.UP * 1.7, run.at(-1.5) + Vector3.UP * 1.4)
+	await _from("f_map", run.at(0.6, 0.3) + Vector3.UP * 1.65, run.at(-1.8) + Vector3.UP * 1.6, 50.0)
 	await _from("g_sled", run.at(7.0, 1.6) + Vector3.UP * 0.9, run.at(4.0) + Vector3.UP * 0.3, 45.0)
 	await _from("i_bear", run.at(34.6, -1.6) + Vector3.UP * 1.5, run.at(37.0, -5.2) + Vector3.UP * 1.2)
 	await _from("j_bridge", run.at(47.0, 1.0) + Vector3.UP * 1.7, run.at(59.0) + Vector3.UP * 1.9)

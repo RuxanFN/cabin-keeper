@@ -21,7 +21,7 @@ from sled_kit import *
 from sled_details import *
 ARGS = sys.argv[sys.argv.index('--') + 1:] if bpy.app.background and '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
-C = Course(); LIGHTS, LAMPS = [], []
+C = Course(); LIGHTS, LAMPS, WALLMAP = [], [], []
 SC = bpy.data.scenes.get('SledRun') or bpy.data.scenes.new('SledRun'); sled_kit.SC = SC
 for o in list(SC.objects):
     me = o.data; bpy.data.objects.remove(o)
@@ -102,7 +102,7 @@ def hut():
     for k in range(3): b.box((2.72, -3.9 + k * .32, .98), (.03, .10, 1.9), CLOTH[(k * 2) % 5], (0, .10, 0)); b.ball((2.80, -3.9 + k * .32, 1.94), (.03, .05, .09), CLOTH[(k * 2) % 5], seg=8, rings=5)
     for x in (-.17, .17): b.tube([(2.56, -1.9 + x, .02), (2.70, -1.9 + x, .9), (2.72, -1.9 + x, 1.25), (2.58, -1.9 + x, 1.38)], .022, CUT, 6)
     for i in range(5): b.box((2.62, -2.07 + i * .085, .72), (.025, .07, .95), RED[0] if i in (0, 4) else CUT, (0, .14, 0))
-    b.cap(.17, .10, zmin=H - .6); hut_details(b, w, d0, d1, H); M = frame(2.6, y=C.at(4)[1]); b.done('starthut', M); light(M, (0, -1.0, 1.95), 'warm', 2.4, 8); light(M, (0, d1 + 1.4, 2.3), 'warm', 2.0, 9)
+    b.cap(.17, .10, zmin=H - .6); hut_details(b, w, d0, d1, H); M = frame(2.6, y=C.at(4)[1]); b.done('starthut', M); p = M @ Vector((0, d0 + .17 + .039, 1.56)); f = C.dir(2.6); WALLMAP[:] = [round(v, 3) for v in (p.x, p.z, -p.y, math.atan2(*f))]; light(M, (0, -1.0, 1.95), 'warm', 2.4, 8); light(M, (0, d1 + 1.4, 2.3), 'warm', 2.0, 9)
 
 
 def rail(l0, l1, side, name):
@@ -363,7 +363,7 @@ def build():
     bridge(); snowfolk(); bear(); icetunnel(); hollowlog(); festoon(); finish(); camp(); poles()
     r = lambda a: [round(float(v), 3) for v in a]; lamps = [[9, -4.8], [30, 4.4], [42, -4.6], [79.2, 3.6], [52, -4.6], [67, 4.5], [92, 4.5], [98, -4.5], [124, -4.4], [152, -4.8], [161.5, 4.4]]
     json.dump({'step': STEP, 'back': BACK, 'lead': LEAD, 'end': round(C.end, 2), 'half': HALF, 'kicks': r(C.kicks), 'x': r(C.xy[:, 0]), 'z': r(C.xy[:, 1]), 'dx': r(C.d[:, 0]), 'dz': r(C.d[:, 1]), 'h': r(C.h), 'bl': r(C.bl), 'br': r(C.br), 'ice': r(C.ice), 'reach': r(HALF + 6 + 1.6 * np.maximum(C.h - C.ground, 0)), 'bells': [[l, round(float(np.interp(l, C.l, C.ice)), 2)] for l in BELLS],
-               'lights': LIGHTS, 'lamps': [[a, o, round(frame(a, o, land=True).translation.z, 3)] for a, o in lamps], 'trees': trees()}, open(os.path.join(OUT, 'sledcourse.json'), 'w'), separators=(',', ':'))
+               'lights': LIGHTS, 'lamps': [[a, o, round(frame(a, o, land=True).translation.z, 3)] for a, o in lamps], 'trees': trees(), 'wallmap': WALLMAP}, open(os.path.join(OUT, 'sledcourse.json'), 'w'), separators=(',', ':'))
     for o in SC.objects: o.select_set(o in OBJ)
     bpy.context.view_layer.objects.active = OBJ[0]; bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'sledcourse.glb'), export_format='GLB', export_yup=True, use_selection=True, use_active_scene=True)
     n = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in OBJ}; print('SLEDCOURSE_OK', sum(n.values()), 'tris', sorted(n.items(), key=lambda a: -a[1])[:14])

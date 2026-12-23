@@ -71,12 +71,12 @@ def icicles(b, a, c, most=.35, gap=.13):
 
 def hut_details(b, w, d0, d1, H):
     for s in (1, -1): icicles(b, (s * (w + .55), d0 - .6, H + .22), (s * (w + .55), d1 + .9, H + .22), .30)
-    y = d0 + .17   # the back wall: a painted board of the run, a clock-high shelf, a coil of rope, a snow shovel and a broom
-    b.box((0, y, 1.62), (1.30, .04, .92), PLANK[2], bev=.02); b.box((0, y + .025, 1.62), (1.18, .02, .80), PAPER, bev=.006)
-    run = [(-.44, .28), (-.30, .20), (-.22, .02), (-.06, -.02), (.06, .06), (.16, -.06), (.02, -.17), (.08, -.28), (.24, -.25), (.42, -.28)]
-    b.tube([(-x, y + .038, 1.62 + z) for x, z in run], .016, CLOTH[3], 6); b.ball((.44, y + .045, 1.90), (.03, .012, .03), CLOTH[1], seg=8, rings=5); b.ball((-.42, y + .045, 1.34), (.03, .012, .03), CLOTH[0], seg=8, rings=5)
-    for x, z in ((-.45, .15), (-.33, .24), (-.20, .16), (-.38, -.02), (.34, -.12), (.42, -.24), (.24, -.30)): b.cone((x, y + .036, 1.62 + z - .04), (x, y + .036, 1.62 + z + .06), .032, SPRUCE[1], 5)
-    b.text('THE RUN', (0, y + .038, 1.95), .085, RED[0], (PI / 2, 0, PI), .003)
+    y = d0 + .17   # the back wall: a map of the run in a frame, a shelf, a coil of rope, a snow shovel and a broom
+    b.box((0, y, 1.56), (1.42, .04, 1.27), PLANK[2], bev=.02); b.box((0, y + .025, 1.56), (1.26, .02, 1.12), PAPER, bev=.006)   # the map itself is the HUD's, hung by the game (sled_run.gd)
+    for s in (1, -1):   # a split-log frame, tacks in the corners
+        b.log((-.76, y + .03, 1.56 + s * .62), (.76, y + .03, 1.56 + s * .62), .038, 1 + s, 9); b.log((s * .70, y + .03, .88), (s * .70, y + .03, 2.24), .038, s, 9)
+        for q in (1, -1): b.ball((s * .575, y + .048, 1.56 + q * .505), .016, CLOTH[0], seg=8, rings=5)
+    b.box((0, y + .07, 2.27), (.78, .035, .19), RED[0], bev=.012); b.text('THE RUN', (0, y + .09, 2.265), .125, CREAM, (PI / 2, 0, PI), .004)
     b.box((1.75, y + .08, 1.35), (1.25, .22, .04), PLANK[1])
     for x in (1.30, 2.20): b.box((x, y + .06, 1.25), (.04, .16, .16), PLANK[2], (.5, 0, 0))
     for i, x in enumerate((1.25, 1.40, 1.55)): mug(b, (x, y + .09, 1.37), CLOTH[(0, 3, 1)[i]], 1.2 + i, False)

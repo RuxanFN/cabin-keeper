@@ -168,6 +168,7 @@ func finish() -> void:
 	PixelUi.fit(clock, Vector2(0, 16))
 	clock.draw.connect(func():
 		var tex := _digits("%.1f" % _run.time, PixelUi.BERRY.darkened(0.12), PixelUi.BERRY, PixelUi.PAPER_LINE)
+		clock.set_meta("tex", tex)   # kept: a drawn texture that _digits lets go of turns white
 		clock.draw_texture(tex, (Vector2((clock.size.x - tex.get_width()) / 2.0, 0) / PixelUi.px()).round() * PixelUi.px()))
 	col.add_child(clock)
 	var word := "Your first time down!"
@@ -334,7 +335,7 @@ static func _digits(t: String, color: Color, hi: Color, rim: Color) -> Texture2D
 	if _big.has(id):
 		return _big[id]
 	if _big.size() > 24:
-		_big.clear()
+		_big.erase(_big.keys()[0])
 	t = t.to_upper().replace("0", "O")   # the logo's nought has a bar through it: at this size it reads as an 8
 	var w := PixelUi.width(t)
 	var src := []

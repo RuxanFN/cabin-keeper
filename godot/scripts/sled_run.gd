@@ -217,6 +217,20 @@ func _course() -> void:
 		add_child(light)
 		if q[3] == "fire":
 			_fire = light
+	var paper := MeshInstance3D.new()   # the HUD's paper map, tacked up in the hut's frame
+	paper.name = "WallMap"
+	paper.mesh = QuadMesh.new()
+	paper.mesh.size = Vector2(1.21, 1.07)
+	var ink := StandardMaterial3D.new()
+	ink.albedo_texture = load("res://assets/ui/pixel/map_run.png")
+	ink.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	ink.roughness = 1.0
+	paper.material_override = ink
+	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hung: Array = data().wallmap
+	paper.transform = Transform3D(Basis(Vector3.UP, hung[3]), Vector3(hung[0], hung[1], hung[2]))
+	add_child(paper)
 	var spots := {}
 	for t: Array in data().trees:
 		var kind := 1 + int(absf(t[0]) * 7.0) % 4
