@@ -205,6 +205,7 @@ func _build_ui() -> void:
 	PixelUi.fit(list, Vector2.ZERO, 1)
 	row.add_child(list)
 	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two iron rods, its left edge in line with the menu (Kevin's picks, 2026-12-12)
+	_start_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_start_btn.pressed.connect(func():
 		if not _busy:
@@ -604,7 +605,6 @@ func _keeper_pick(keeper: String) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "PxCard"
 	PixelUi.wire(b)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var frame := _keeper_portrait(keeper)
 	var mid := CenterContainer.new()
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)

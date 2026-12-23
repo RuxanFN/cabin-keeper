@@ -34,6 +34,7 @@ func _ready() -> void:
 	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	Quality.renderer(get_tree().root)
+	PixelUi.cursors()
 	if not load_game():
 		g = fresh_game()
 	n = fresh_night()

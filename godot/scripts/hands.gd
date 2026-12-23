@@ -36,7 +36,7 @@ const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
 	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
-	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.45, "wrist": 0.65},
+	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.85, "wrist": 0.65},
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
 	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
 	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
