@@ -13,6 +13,7 @@ var _car_keys: HudKeys   ## the car's keys, shown instead of everything else whi
 var ui_off := false
 var drive_fp := false   ## driving in first person: no HUD but the car's key buttons, and a prompt the keeper must act on
 var drive_chase := false   ## driving in the chase view: the car's HUD (fuel, speed, its keys) instead of the keeper's
+var sledding := false      ## on the sled run: its own HUD instead (hud_sled.gd)
 var _car_dials: HudDials
 var _chase_keys: HudKeys
 var _foot: Array[Control] = []   ## the keeper's own parts the car HUD replaces: meters, hands, guest card
@@ -65,6 +66,7 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
+	get_parent().add_child.call_deferred(PhotoMode.new())   # P: beside the HUD, which it hides
 	pause_menu.visibility_changed.connect(_cover)   # the tree is paused under it: _process will not run
 	_shop = Control.new()
 	_shop.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -83,7 +85,7 @@ func _ready() -> void:
 func _cover() -> void:
 	var menu: bool = pause_menu.visible or GameState.ui_open and not GameState.n.get("convoOn", false) and not get_tree().get_nodes_in_group("notebook").any(func(b): return b.open)
 	_parts.visible = not menu
-	_keys.visible = not (drive_fp or drive_chase or menu)
+	_keys.visible = not (drive_fp or drive_chase or sledding or menu)
 
 
 ## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
@@ -169,7 +171,7 @@ func _process(dt: float) -> void:
 	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 12) * p
 	_note.reset_size()
 	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 34) * p
-	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp else 1.0, dt / 0.35)   # `.hud` fades over .35s
+	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp or sledding else 1.0, dt / 0.35)   # `.hud` fades over .35s
 	var k := dt / 0.35
 	for c in _foot:
 		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase else 1.0, k)

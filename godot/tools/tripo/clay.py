@@ -320,9 +320,9 @@ def hood(col, rim, w=.0190):   # a hood, down: a soft pouch between the shoulder
     P(lambda x, y, z: smax(ell(x, y, z, (0, .0720, .6880), (.0980, .0520, .0780)) + .0030 * bump(x, 0, .0024), .0300 - y, .014), col, (-.12, .12, .02, .15, .60, .78), .008)
     strip([(-.0860, -.0100, .7250), (-.0820, .0420, .7420), (-.0480, .0930, .7440), (0, .1090, .7400), (.0480, .0930, .7440), (.0820, .0420, .7420), (.0860, -.0100, .7250)], [w * .8, w, w * 1.1, w * 1.1, w * 1.1, w, w * .8], .70, rim, lambda p: (p[0], p[1], .8), k=.004)
 def pompom(c, r, col): P(lambda x, y, z: ell(x, y, z, c, (r, r, r * .94)) - fuzz(x, y, z, .0050), col, tuple(v for i in range(3) for v in (c[i] - r - .01, c[i] + r + .01)), .002)
-def muffs(H, col, band):   # earmuffs: a band over the head, a fluffy pad on each ear
-    on = H.on; strip([on(92, 8, .014), on(90, 34, .013), on(88, 62, .012), on(0, 90, .012), on(-88, 62, .012), on(-90, 34, .013), on(-92, 8, .014)], [.0085] * 7, .5, band, away, k=.001)
-    for s in (1, -1): P(lambda x, y, z, s=s: smax(np.hypot(y - .004, z - EAR - .002) - .0400, np.abs(x - s * .1300) - .0190, .022) - fuzz(x, y, z, .0045), col, (min(s * .10, s * .165), max(s * .10, s * .165), -.055, .06, .78, .89), .002)
+def muffs(H, col, band, out=0):   # earmuffs: a band over the head, a fluffy pad on each ear, `out` further over long hair
+    on = H.on; strip([on(92, 8, .014 + out), on(90, 34, .013 + out), on(88, 62, .012), on(0, 90, .012), on(-88, 62, .012), on(-90, 34, .013 + out), on(-92, 8, .014 + out)], [.0085] * 7, .5, band, away, k=.001)
+    for s in (1, -1): P(lambda x, y, z, s=s: smax(np.hypot(y - .004, z - EAR - .002) - .0400 - out * .3, np.abs(x - s * (.1300 + out)) - .0190, .022) - fuzz(x, y, z, .0045), col, (min(s * .10, s * (.165 + out)), max(s * .10, s * (.165 + out)), -.065, .07, .77, .90), .002)
 def scarf_tail(d0, x0, col, z1=.520, w=.0260, sway=.012, rib=.0100, fringe=None):   # a scarf's end down the front of `d0`
     zs = np.linspace(.690, z1, 6); xs = x0 + sway * np.linspace(0, 1, 6)
     strip([(x, min(front(d0, x, z) - .006, -.080), z) for x, z in zip(xs, zs)], [w * .8] + [w] * 5, .36, col, fwd, rib=rib, k=.002)

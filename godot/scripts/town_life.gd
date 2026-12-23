@@ -563,6 +563,20 @@ func honked(at: Vector3) -> void:
 			_hear(w, crowd._st[w].idle, at, first, false)
 
 
+## Hit by a snowball (Snowballs), or throwing one back: they turn to the keeper, start, and say `word`. False: not one of ours.
+func snowballed(b: Guest, at: Vector3, word: String) -> bool:
+	var key = bodies.find_key(b)
+	var s: Dictionary = _st[key].idle if key != null else (crowd._st[b].idle if crowd._st.has(b) else {})
+	if s.is_empty():
+		return false
+	s.eye = at + Vector3.UP * 1.4
+	s.eye_d = 0.01
+	s.eye_t = 3.0
+	s.flinch = TownIdle.FLINCH
+	s.word = word
+	return true
+
+
 func _hear(b: Guest, s: Dictionary, at: Vector3, first: bool, met: bool) -> void:
 	var d := b.global_position.distance_to(at)
 	if d > HEARD:

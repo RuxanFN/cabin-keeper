@@ -107,6 +107,8 @@ func ground_ok(x: float, z: float, lat: float, r: float, slope_max := 0.45, to_t
 	var i: int = ni[0]
 	if Vector2(x, z).length() < 45.0:
 		return false   # the inn's own yard and woods (forest.gd)
+	if SledRun.on_run(x, z, 1.0 + r):
+		return false
 	if ni[1] < lat or road.path_s[i] < 20.0 or road.path_s[i] > road.path_s[-1] - (2.0 if to_town else 45.0):
 		return false
 	if Vector2(x - road.park_start.x, z - road.park_start.z).length() < BAY_CLEAR or Vector2(x - road.park_end.x, z - road.park_end.z).length() < BAY_CLEAR:

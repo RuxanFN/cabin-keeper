@@ -31,6 +31,9 @@ func _ready() -> void:
 	_resume.pressed.connect(close)
 	col.add_child(PixelUi.gap(1))
 	_settings_btn = _btn(col, MenuBtn.quiet("Settings"))
+	_btn(col, MenuBtn.quiet("Photo mode")).pressed.connect(func():
+		close()
+		get_tree().call_group("photo_mode", "open"))
 	guide = GuideScreen.new()   # the Guide page (port PR 20)
 	var guide_btn := _btn(col, MenuBtn.quiet("Guide"))
 	guide_btn.pressed.connect(guide.open)
