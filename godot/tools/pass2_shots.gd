@@ -72,8 +72,8 @@ func _ready() -> void:
 		if pp.trees[i][0].distance_to(from) < 24.0 and pp.trees[i][0].distance_to(from) > 11.0 and pp.trees[i][0].z > 12.0:
 			near.append(i)
 	for k in mini(3, near.size()):
-		pp.shake(near[k], 0.0)
-		pp.shake(near[k], 0.0)
+		pp.shake(near[k])
+		pp.shake(near[k])
 	var c0: Vector3 = pp.trees[near[0]][0]
 	print("pines near ", near.size(), " from ", from, " tree ", c0)
 	await get_tree().create_timer(0.7).timeout   # by the clock: a frame can take long here, and a puff lives 2.4 s

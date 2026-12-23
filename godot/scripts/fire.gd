@@ -14,8 +14,8 @@ const OUT_MAX := 2.2 * 1.01 / PI              ## the most the hearth light gives
 const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
 
 var _light: OmniLight3D
-var _flames: Node3D
-var _flame_mats: Array[ShaderMaterial] = []
+var _flames: GPUParticles3D
+var _pop := 3.0   ## s to the next crackle
 var _char: StandardMaterial3D
 var _bark: StandardMaterial3D   ## the fire logs' own bark, darkened by the fire, with a faint ember glow
 var _embers: GPUParticles3D
@@ -175,8 +175,8 @@ func feed() -> bool:
 		n["birchWood"] = int(n.birchWood) - 1
 		_note("The birch catches with a bright, clean flame.")
 	n["fire"] = minf(100.0, float(n.fire) + (34.0 if birch else 22.0))
+	_embers.amount_ratio = 1.0
 	_embers.restart()
-	_embers.emitting = true
 	_note("The fire roars up.")
 	return true
 
@@ -284,8 +284,13 @@ func _show(dt := 0.0) -> void:
 	_char.emission_energy_multiplier = 0.04 + f * 0.22
 	if _bark:
 		_bark.emission_energy_multiplier = 0.01 + f * 0.05
-	for m in _flame_mats:
-		m.set_shader_parameter("uPower", 0.3 + f * 0.95)
+	_flames.scale = Vector3(0.62 + f * 0.43, 0.3 + f * 0.85, 0.62 + f * 0.43)
+	if on:
+		_pop -= dt
+		if _pop <= 0.0:
+			_pop = randf_range(2.0, 8.0)
+			_embers.amount_ratio = randf_range(0.15, 0.4)
+			_embers.restart()
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
@@ -313,135 +318,43 @@ static func _hsl_full(h: float, l: float) -> Color:
 	return Color(ch.call(h + 1.0 / 3.0), ch.call(h), ch.call(h - 1.0 / 3.0))
 
 
-## 1.0's `embers` burst when the fire takes a piece: 25 sparks up from the logs.
+## A burst when the fire takes a piece, and a few at a time when a log crackles; they skip on the hearthstone.
 func _build_embers() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.7, 0.25)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.025, 0.025)
-	quad.material = mat
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.25, 0.02, 0.1)
-	pm.direction = Vector3.UP
-	pm.spread = 35.0
-	pm.initial_velocity_min = 0.8
-	pm.initial_velocity_max = 2.0
-	pm.gravity = Vector3(0, -0.4, 0)
-	_embers = GPUParticles3D.new()
-	_embers.position = FIRE_AT + Vector3(0, 0.2, 0)
-	_embers.amount = 25
-	_embers.lifetime = 1.6
-	_embers.one_shot = true
-	_embers.explosiveness = 1.0
-	_embers.process_material = pm
-	_embers.draw_pass_1 = quad
-	_embers.emitting = false
+	_embers = Fx.sparks(40, 1.3, Vector2(0.2, 0.06), 1.5, true)
+	_embers.position = FIRE_AT + Vector3(-0.38, 0.2, -0.15)
+	var pm := _embers.process_material as ParticleProcessMaterial
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
+	pm.collision_bounce = 0.35
+	pm.collision_friction = 0.3
 	add_child(_embers)
+	var stone := GPUParticlesCollisionBox3D.new()
+	stone.size = Vector3(2.4, 0.4, 1.6)
+	stone.position = Vector3(0, -0.08, -2.4)
+	add_child(stone)
 
 
-## 2.0: sparks drift up off the logs all the time, hot white-orange cooling to red, swirling in the draught. Colours
-## above 1 so the glow pass blooms them; they die before the firebox's top so none float into the room.
+## 2.0: sparks drift up off the logs all the time, hot white-orange cooling to red, swirling in the draught. They die before the
+## firebox's top so none float into the room.
 func _build_sparks() -> void:
-	var g := Gradient.new()
-	g.set_color(0, Color(4.0, 2.2, 0.7, 1.0))
-	g.add_point(0.45, Color(2.4, 0.8, 0.15, 1.0))
-	g.set_color(g.get_point_count() - 1, Color(0.6, 0.08, 0.0, 0.0))
-	var ramp := GradientTexture1D.new()
-	ramp.gradient = g
-	ramp.use_hdr = true
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.02, 0.02)
-	quad.material = mat
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.22, 0.03, 0.08)
-	pm.direction = Vector3.UP
-	pm.spread = 20.0
-	pm.initial_velocity_min = 0.25
-	pm.initial_velocity_max = 0.7
-	pm.gravity = Vector3(0, 0.15, 0)   # the draught pulls them up
-	pm.damping_min = 0.3
-	pm.damping_max = 0.6
-	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 1.2
-	pm.turbulence_noise_scale = 1.6
-	pm.turbulence_influence_min = 0.05
-	pm.turbulence_influence_max = 0.15
-	pm.scale_min = 0.6
-	pm.scale_max = 1.4
-	pm.color_ramp = ramp
-	_sparks = GPUParticles3D.new()
+	_sparks = Fx.sparks(22, 1.3, Vector2(0.22, 0.08), 0.6)
 	_sparks.position = FIRE_AT + Vector3(-0.38, 0.15, -0.15)
-	_sparks.amount = 18
-	_sparks.lifetime = 1.3
-	_sparks.randomness = 0.5
-	_sparks.process_material = pm
-	_sparks.draw_pass_1 = quad
 	_sparks.visibility_aabb = AABB(Vector3(-0.6, -0.2, -0.4), Vector3(1.2, 1.4, 0.8))
-	_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_sparks)
 
 
-## 1.0's nine flame tongues (`tongues`, flameGeo): teardrop shells bent by flame.gdshader, parented at the fire logs (0, .2, -2.68).
+## The flames on the logs, scaled by how high the fire is.
 func _build_flames() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 15
-	var segs := 14
-	var ring: Array = []
-	for i in rows:
-		var y := float(i) / (rows - 1)
-		var r := 0.5 * pow(sin(minf(1.0, y * 1.7) * PI / 2.0), 0.8) * pow(1.0 - y, 0.85) + 0.001
-		ring.append(Vector2(r, y))
-	for i in rows - 1:
-		for j in segs:
-			var a0 := TAU * j / segs
-			var a1 := TAU * (j + 1) / segs
-			var p00 := Vector3(ring[i].x * cos(a0), ring[i].y, ring[i].x * sin(a0))
-			var p01 := Vector3(ring[i].x * cos(a1), ring[i].y, ring[i].x * sin(a1))
-			var p10 := Vector3(ring[i + 1].x * cos(a0), ring[i + 1].y, ring[i + 1].x * sin(a0))
-			var p11 := Vector3(ring[i + 1].x * cos(a1), ring[i + 1].y, ring[i + 1].x * sin(a1))
-			for p in [p00, p10, p01, p01, p10, p11]:
-				st.add_vertex(p)
-	st.generate_normals()
-	var mesh := st.commit()
-	_flames = Node3D.new()
-	_flames.position = Vector3(0, 0.2, -2.68)
+	_flames = Fx.flames(30, Vector2(0.2, 0.06), 0.6)
+	_flames.position = Vector3(0, 0.27, -2.67)
 	_flames.visible = false
 	add_child(_flames)
-	var tongues := [
-		[-0.25, 0.2, 0.42, 0.08, 0], [-0.12, 0.24, 0.58, 0, 0], [0.02, 0.27, 0.66, 0.04, 0], [0.16, 0.24, 0.55, -0.02, 0], [0.28, 0.19, 0.4, 0.07, 0],
-		[-0.07, 0.14, 0.4, 0.07, 1], [0.09, 0.14, 0.44, 0.05, 1], [0.22, 0.1, 0.3, 0.1, 1], [-0.2, 0.1, 0.3, 0.12, 1]]
 	_build_logs()
-	var shader := load("res://shaders/flame.gdshader") as Shader
-	for i in tongues.size():
-		var t: Array = tongues[i]
-		var mat := ShaderMaterial.new()
-		mat.shader = shader
-		mat.set_shader_parameter("uSeed", i * 1.37 + 0.3)
-		mat.set_shader_parameter("uCore", float(t[4]))
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = mat
-		mi.position = Vector3(t[0] * 0.6, 0.02, t[3])
-		mi.scale = Vector3(t[1] * 1.05, t[2], t[1] * 1.05)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_flames.add_child(mi)
-		_flame_mats.append(mat)
 
 
 ## 1.0's three charred logs and the coal bed under the flames (fireLogs).
 func _build_logs() -> void:
 	var root := Node3D.new()
-	root.position = _flames.position
+	root.position = Vector3(0, 0.2, -2.68)
 	add_child(root)
 	_char = StandardMaterial3D.new()
 	_char.albedo_color = Color8(0x2a, 0x1d, 0x16)

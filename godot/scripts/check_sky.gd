@@ -149,15 +149,15 @@ func run(host: Node) -> String:
 	Snowfall.wind = keep_wind
 	pp.free()
 	var pf := PinePuffs._puff()
-	var soft: bool = pf.one_shot and pf.draw_pass_1.material.billboard_mode == BaseMaterial3D.BILLBOARD_ENABLED
+	var soft: bool = pf.one_shot and Fx.vapor_mat(pf).shader.resource_path.ends_with("vapor.gdshader")
 	pf.free()
 	var lp := PinePuffs.new()   # a light slip of snow between gusts is a few flakes, a gust's shake a full puff
 	lp.trees = [[Vector3.ZERO, 1.0]]
 	lp._pool.append(PinePuffs._puff())
-	lp.shake(0, 0.0, true)
+	lp.shake(0, true)
 	var slip: float = lp._pool[0].amount_ratio
 	lp._next = 0   # the check gave it a pool of one
-	lp.shake(0, 0.0)
+	lp.shake(0)
 	soft = soft and slip < 0.5 and lp._pool[0].amount_ratio == 1.0 and lp.fired == 2
 	lp._pool[0].free()
 	lp.free()

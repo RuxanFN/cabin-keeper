@@ -1,49 +1,42 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
-// 1.0's hearth flame: a teardrop shell bent by noise, stretched by flicker, white-gold root to deep orange tip.
-uniform float uPower = 1.0;
-uniform float uSeed = 0.0;
-uniform float uCore = 0.0;
-varying float vH;
-varying float vEdge;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled;
+// One lick of a wood fire (fx.gd `flames`): a teardrop that sways, is torn by noise racing up it and breaks into loose wisps as
+// it ages. Storybook bands of colour, pale gold at the heart to deep orange at the rim. Premultiplied, not additive, so many
+// licks together stay fire-coloured instead of burning out to white.
+uniform float bright = 1.0;
+uniform float soft = 0.08;   // m over which it melts into logs and stones
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 
-float hash(float n) { return fract(sin(n) * 43758.5453); }
-float noise3(vec3 x) {
-	vec3 p = floor(x);
-	vec3 f = fract(x);
-	f = f * f * (3.0 - 2.0 * f);
-	float n = p.x + p.y * 57.0 + 113.0 * p.z;
-	return mix(mix(mix(hash(n), hash(n + 1.0), f.x), mix(hash(n + 57.0), hash(n + 58.0), f.x), f.y),
-			mix(mix(hash(n + 113.0), hash(n + 114.0), f.x), mix(hash(n + 170.0), hash(n + 171.0), f.x), f.y), f.z);
-}
+varying flat float v_age;
+varying flat float v_seed;
 
 void vertex() {
-	vec3 p = VERTEX;
-	float h = clamp(p.y, 0.0, 1.0);
-	vH = h;
-	float t = TIME * (1.8 + fract(uSeed * 3.7));
-	p.x += (noise3(vec3(h * 2.5 - t * 1.6, uSeed * 7.0, t * 0.5)) - 0.5) * 0.9 * h * h;
-	p.z += (noise3(vec3(uSeed * 3.0, h * 2.5 - t * 1.3, t * 0.4)) - 0.5) * 0.6 * h * h;
-	float w = 1.0 + (noise3(vec3(h * 4.0 - t * 2.5, uSeed, 0.0)) - 0.5) * 0.5 * h;
-	p.xz *= w;
-	p.y *= (0.75 + noise3(vec3(t * 1.7, uSeed * 11.0, 1.0)) * 0.5) * uPower;
-	vec3 mv = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
-	vec3 n = MODELVIEW_NORMAL_MATRIX * NORMAL;
-	float ln = length(n);
-	float lv = length(mv);
-	vEdge = (ln > 1e-5 && lv > 1e-5) ? clamp(abs(dot(n / ln, -mv / lv)), 0.0, 1.0) : 0.0;
-	VERTEX = p;
+	v_age = INSTANCE_CUSTOM.y;
+	v_seed = INSTANCE_CUSTOM.z;
+	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, 0.45));   // stands up, but still tall seen from above
+	vec3 right = normalize(INV_VIEW_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(right * length(MODEL_MATRIX[0].xyz), 0.0), vec4(up * length(MODEL_MATRIX[1].xyz), 0.0),
+			vec4(cross(right, up), 0.0), MODEL_MATRIX[3]);
 }
 
 void fragment() {
-	vec3 root = vec3(1.0, 0.8, 0.38);
-	vec3 mid = vec3(1.0, 0.5, 0.12);
-	vec3 tip = vec3(0.8, 0.18, 0.04);
-	vec3 c = mix(root, mid, smoothstep(0.0, 0.45, vH));
-	c = mix(c, tip, smoothstep(0.45, 1.0, vH));
-	c = mix(c, vec3(1.0, 0.9, 0.6), uCore * (1.0 - vH) * 0.8);
-	float a = pow(max(vEdge, 1e-4), 1.6) * (1.0 - smoothstep(0.5, 1.0, vH)) * smoothstep(0.0, 0.08, vH);
-	a = clamp(a * (0.7 + uCore * 0.25), 0.0, 1.0);
-	ALBEDO = clamp(c * 1.1, 0.0, 2.0) * a;
-	ALPHA = 1.0;
+	float h = 1.0 - UV.y;
+	float x = UV.x * 2.0 - 1.0;
+	float t = TIME * (0.75 + v_seed * 0.35) + v_seed * 17.0;
+	x += (sin(h * 4.5 - t * 6.5 + v_seed * 40.0) * 0.42 + sin(h * 8.0 - t * 10.0 + v_seed * 90.0) * 0.16) * h;
+	float w = 0.72 * pow(sin(min(1.0, h * 2.0 + 0.12) * 1.5708), 0.8) * pow(1.0 - h, 0.75);
+	float tear = texture(noise, vec2(x * 0.22 + v_seed * 3.0, h * 0.32 - t * 0.9)).r - 0.5;
+	float v = (w - abs(x)) * 2.4 + tear * (0.35 + h * 1.5) - v_age * v_age * 1.3;
+	float a = smoothstep(0.0, 0.16, v) * smoothstep(0.0, 0.12, v_age) * smoothstep(1.0, 0.85, abs(UV.x * 2.0 - 1.0)) * smoothstep(0.0, 0.05, h);
+	float heat = v * 0.95 + 0.12 - h * 0.35 - v_age * 0.45;
+	vec3 c = mix(vec3(0.85, 0.11, 0.015), vec3(1.5, 0.36, 0.04), smoothstep(0.0, 0.25, heat));
+	c = mix(c, vec3(1.9, 0.85, 0.16), smoothstep(0.28, 0.55, heat));
+	c = mix(c, vec3(2.1, 1.45, 0.55), smoothstep(0.65, 1.0, heat));
+	float z = texture(depth_tex, SCREEN_UV).r;
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
+	a *= smoothstep(0.0, soft, VERTEX.z - behind.z / behind.w);
+	ALBEDO = c * bright;
+	PREMUL_ALPHA_FACTOR = a;
+	ALPHA = a * 0.8;
 }
