@@ -12,11 +12,11 @@ def Y(px): return (420 - px) * S
 def Z(px): return (975 - px) * S
 
 PAL = {   # name: (sRGB, roughness, metallic, emission)
-    'Iron': ('2F292D', .62, 0, 0), 'IronDark': ('211C20', .7, 0, 0), 'IronEdge': ('3D363B', .55, 0, 0), 'Steel': ('A89D9C', .42, .3, 0),
+    'Iron': ('413B44', .62, 0, 0), 'IronDark': ('2E2A31', .7, 0, 0), 'IronEdge': ('575159', .55, 0, 0), 'Steel': ('A89D9C', .42, .3, 0),
     'Brass': ('CB9C48', .38, .45, 0), 'Red': ('84282A', .6, 0, 0), 'Snow': ('E4DEEC', .85, 0, 0),
     'Leaf': ('55682F', .8, 0, 0), 'LeafDark': ('3C4E2A', .8, 0, 0), 'Bow': ('B02A28', .65, 0, 0), 'Berry': ('C8662E', .6, 0, 0),
     'TrainWindow': ('E8932F', .5, 0, .85), 'TrainLamp': ('FFCF70', .4, 0, 1.6), 'TrainTail': ('E8301E', .4, 0, 4.0),
-    'Coach': ('332C31', .62, 0, 0), 'CoachDark': ('231E22', .66, 0, 0), 'Wood': ('6B4630', .8, 0, 0),
+    'Coach': ('474149', .62, 0, 0), 'CoachDark': ('322D34', .66, 0, 0), 'Wood': ('6B4630', .8, 0, 0),
     'Shade': ('8A4A20', .7, 0, .5),
 }
 def lin(h):
