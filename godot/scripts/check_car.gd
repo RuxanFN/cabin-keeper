@@ -156,6 +156,14 @@ func _engine_voice() -> String:
 	var e: EngineSynth = _car._engine
 	if not e.wagon or e._on.size() != EngineSynth.WAGON.size() or not e._off.is_empty():
 		return "engine: the car does not have the wagon's loops"
+	var was := e.inside
+	e.inside = true
+	var ear: float = _car.cockpit.eye.length()
+	var hiss := minf(linear_to_db(EngineSynth.CAB_NOISE / ear) - 4.0, 3.0)   # the tyres flat out, as drive_car.gd _roll_sound has them
+	var idle := minf(linear_to_db(e._on[0].unit_size / ear) + EngineSynth.WAGON_DB[0][0], 3.0)
+	e.inside = was
+	if idle < hiss:
+		return "engine: from the seat the tyres (%.1f dB) drown it (%.1f dB)" % [hiss, idle]
 	return ""
 
 
