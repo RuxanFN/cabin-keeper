@@ -173,6 +173,18 @@ def drift():
     for x in range(28): a.im.putpixel((x, 7), PAL["b"] if 2 < x < 25 else (0, 0, 0, 0))
     return a
 
+LANTERN = [
+    "..NNNNN....", ".N.....N...", ".N.....n...", ".N....###..", ".N...#nNn#.", ".N..#######", ".N..#oGGGo#", ".N..#GyyyG#", ".N..#GyyyG#", ".N..#gGyGg#", ".N..#ogggo#", "NN..#######", "N....#nnn#."]
+def lantern():
+    """The lantern on a picked board: it hangs from an iron hook at the tip, in a pool of warm light that falls off in three steps."""
+    a = Art(37, 37)
+    for y in range(37):
+        for x in range(37):
+            d = math.hypot(x - 18, y - 18)
+            d += 0.9 if (x + y) % 2 else -0.9   # each step's edge is dithered, so no ring shows
+            if d < 17.4: a.im.putpixel((x, y), (255, 150, 50, 24 if d > 13.5 else 54 if d > 9.5 else 96))
+    return a.map(11, 10, LANTERN)
+
 # ---- small parts -------------------------------------------------------------------------------------
 def sign():
     """The board a heading is lettered on, nailed over the top log."""
@@ -368,7 +380,7 @@ if __name__ == "__main__":
     plank(0, False, False, 15, False, grain=False).recolour(LIT).save("row_lit")   # a picked line of words: its grain only at the ends, never behind them
     for n, k in enumerate("abc"):
         arrow(n).save("arrow_" + k); arrow(n).recolour(LIT).save(f"arrow_{k}_lit"); arrow(n, True).recolour(LIT).save(f"arrow_{k}_down")
-    post().save("post"); drift().save("drift")
+    post().save("post"); drift().save("drift"); lantern().save("lantern")
     sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")

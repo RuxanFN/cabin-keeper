@@ -178,7 +178,7 @@ func _build_ui() -> void:
 	_ui.add_child(col)
 	_col = col
 	_col_y = col.position.y
-	var logo := TextureRect.new()   # `.tname img`: clamp(240, 29u, 540) wide, brightness .85 saturate .92, margin-bottom 3u
+	var logo := TextureRect.new()   # `.tname img`: clamp(240, 29u, 540) wide, margin-bottom 3u
 	logo.texture = LOGO
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_SCALE
@@ -186,7 +186,6 @@ func _build_ui() -> void:
 	var lw := clampf(u * 29.0, 240.0, 540.0)
 	logo.custom_minimum_size = Vector2(lw, lw * float(LOGO.get_height()) / float(LOGO.get_width()))
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	logo.modulate = Color(0.85, 0.85, 0.85)
 	logo.pivot_offset = Vector2(lw * 0.5, 0.0)   # it hangs from its top edge
 	logo.z_index = 1   # in front of the Continue sign's chain tops
 	col.add_child(logo)
@@ -204,7 +203,7 @@ func _build_ui() -> void:
 	var list := VBoxContainer.new()
 	PixelUi.fit(list, Vector2.ZERO, 1)
 	row.add_child(list)
-	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two iron rods, its left edge in line with the menu (Kevin's picks, 2026-12-12)
+	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two ropes, as wide as its KEEPER board (Kevin, 2026-12-23)
 	_start_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_start_btn.pressed.connect(func():
@@ -212,7 +211,7 @@ func _build_ui() -> void:
 			_on_start())
 	list.add_child(_start_btn)
 	var sgap := Control.new()
-	sgap.custom_minimum_size.y = 3 * PixelUi.px()   # the post's snowy top
+	sgap.custom_minimum_size.y = 3 * TrailBtn.k()   # the post's snowy top
 	list.add_child(sgap)
 	TrailBtn.post(list)
 	var at := 0
@@ -227,7 +226,6 @@ func _build_ui() -> void:
 			_new_btn = b
 		elif e[0] == "Settings":
 			_settings_btn = b
-	list.add_child(PixelUi.gap(8))   # the post's foot
 	_refresh_main()
 	# confirm
 	var confirm := _paper_box(col, "confirm", "Start a new game?")
@@ -574,14 +572,12 @@ func _keeper_pick(keeper: String) -> Button:
 	return b
 
 
-## Keeps the column clear of the bottom edge: a tall view starts higher, and one that still doesn't fit hides the logo.
+## Keeps the column clear of the bottom edge: a tall view starts higher. Only the main view has the logo.
 func _fit_column() -> void:
 	var floor_y := DisplayServer.window_get_size().y - 10.0 * PixelUi.px()
 	_gap.custom_minimum_size.y = _gap.get_meta("main") if _view == "main" else (PixelUi.SIGN_UP + 8.0) * PixelUi.px()   # room for a panel's own sign
-	var h := _col.get_combined_minimum_size().y + (0.0 if _logo.visible else _logo.custom_minimum_size.y)
-	_logo.visible = _view == "main" or h <= floor_y - 16.0
-	if not _logo.visible:
-		h -= _logo.custom_minimum_size.y
+	_logo.visible = _view == "main"
+	var h := _col.get_combined_minimum_size().y 
 	_col.position.y = maxf(16.0, minf(_col_y, floor_y - h))
 	_col.size = Vector2.ZERO   # shrink to the view that shows
 
@@ -627,6 +623,9 @@ func _run_check() -> void:
 	await get_tree().process_frame
 	if not _views.keeper.visible:
 		return _fail("New game did not ask who keeps the inn")
+	await get_tree().process_frame
+	if _logo.visible:
+		return _fail("the logo shows over a page; only the main menu has it")
 	_begin_new("m")
 	var watch := Node.new()   # outlives this scene
 	watch.set_script(load("res://scripts/title_check.gd"))
@@ -678,4 +677,12 @@ func _ui_shots(dir: String) -> void:
 	await _snap_to(dir, "title_credits")
 	_on_saves()
 	await _snap_to(dir, "title_saves")
+	_saved = true   # the menu with a run to continue (a scratch save)
+	GameState.g.night = 12
+	GameState.g.coins = 1340
+	_refresh_main()
+	_show("main", "start")
+	await _snap_to(dir, "title_continue")
+	_new_btn.grab_focus()
+	await _snap_to(dir, "title_continue_picked")
 	get_tree().quit()
