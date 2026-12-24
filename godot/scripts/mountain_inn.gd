@@ -303,6 +303,10 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/notebook_shots.gd").new()
 		ns.dir = args[args.find("--nb-shots") + 1]
 		add_child(ns)
+	if "--keeper-shots" in args:   # the keeper's own body: legs, walk, blink and in the car (tools/keeper_shots.gd)
+		var ks: Node = load("res://tools/keeper_shots.gd").new()
+		ks.dir = args[args.find("--keeper-shots") + 1]
+		add_child(ks)
 	if "--map-shots" in args:   # the tourist map unfolding (tools/map_shots.gd)
 		var ms: Node = load("res://tools/map_shots.gd").new()
 		ms.dir = args[args.find("--map-shots") + 1]

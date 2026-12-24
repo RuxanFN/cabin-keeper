@@ -124,8 +124,8 @@ def railw(s): return max(float(sm(a - 4, a + 3, s) * sm(b + 4, b - 3, s)) for a,
 def B(gx, gz, h): return (float(gx), float(-gz), float(h))   # Godot point -> Blender
 
 # the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end, and
-# Maplewood Falls (town_map.py Town_ground) spreads from it: its ground covers street x -20..110, z -96..42 (TOWN_X, TOWN_Z)
-TOWN_X, TOWN_Z = (-20.0, 110.0), (-96.0, 42.0)
+# Maplewood Falls (town_map.py Town_ground) spreads from it: its ground covers street x -20..208, z -96..120 (TOWN_X, TOWN_Z)
+TOWN_X, TOWN_Z = (-20.0, 208.0), (-96.0, 120.0)
 TE = C[-1, :2] + T[-1] * 20.0          # the street's centre: its west end (local x -20) meets the end of the road
 TH = float(C[-1, 2])                   # the street's asphalt top is at its local y 0
 TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the street's +X into the road's heading

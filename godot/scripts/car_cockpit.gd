@@ -20,7 +20,9 @@ const HIP := Vector3(-0.36, 0.66, 0.42)   ## car-local: the driver's hips, sunk 
 const HEEL := [Vector3(-0.47, 0.45, -0.1), Vector3(-0.25, 0.45, -0.08)]   ## car-local: heels on the floor, the soles on the clutch and the throttle (PED_Y .24)
 const GONE := Vector3.ONE * 0.01  ## the scale of a joint whose part of the one skinned body is not to be seen
 const TORSO_K := 0.7             ## the guests' person has long legs for a short body: the seated torso is drawn smaller so the eye fits under the roof
-const RECLINE := -0.2            ## rad the torso leans back into the seat
+const RECLINE := -0.2            ## rad the torso leans back into the seat, clear of your own eyes
+const UPRIGHT := 0.06            ## and seen from outside: sat up, and so far forward, to where its arms reach the wheel
+const FORWARD := 0.07
 const THIGH := 0.3               ## people.gltf: hip to knee, knee to the sole
 const SHIN := 0.34
 const FOLLOW := 0.45             ## share of the wheel's turn the mittens go round with; the rest the rim slides through them (push-pull)
@@ -54,7 +56,7 @@ var cam: Camera3D
 var eye := Vector3(-0.36, 1.27, 0.36)   ## car-local, from DriverEye
 var arms: Array[Node3D] = []
 var _shoulders: Array[Vector3] = []
-var driver: KeeperBody           ## the keeper sat at the wheel: the on-foot body, seated (no head or arms of its own in first person)
+var driver: KeeperBody           ## the keeper sat at the wheel: the on-foot body, seated (in first person no head, and the mittens on the wheel for forearms: `_own`)
 var _fresh: Node3D               ## the pine air freshener under the mirror (car_cabin.py Freshener)
 var _fresh_v := Vector2.ZERO     ## its swing: x roll, y pitch (rad)
 var _fresh_a := Vector2.ZERO     ## and how fast it swings
@@ -230,7 +232,8 @@ func build_arms(p: Node3D) -> void:
 
 
 ## The keeper's body in the seat: hips in the cushion, the torso leaning back and drawn smaller (TORSO_K), the legs bent
-## down to the pedals (two-bone IK onto HEEL). The person's own arms are hidden: the first-person mittens reach the shoulders.
+## down to the pedals (two-bone IK onto HEEL). In first person the mittens stand in for its forearms; from anywhere else its
+## own two arms hold the wheel (`_own_arm`).
 func _seat_driver(p: Node3D) -> void:
 	driver = KeeperBody.new(p)
 	add_child(driver)
@@ -239,14 +242,13 @@ func _seat_driver(p: Node3D) -> void:
 	_in_cabin(driver)
 	for m in driver.person.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	driver.person.skin.guest = null   # `_upper_arm` places the arms: nothing else may move them
+	driver.person.skin.posed = true   # `_grip` places the arms: nothing else may move them
 	driver.person.skin.drawn = false   # and it does on drawn frames
 	driver.position = HIP - Vector3(0, 0.64, 0)
-	var hip := Vector3(0, 0.64, 0)
-	driver.torso.transform = Transform3D(Basis(Vector3.RIGHT, RECLINE).scaled(Vector3.ONE * TORSO_K), hip) * Transform3D(Basis(), -hip)
-	for e in driver.elbows:   # the person's own forearms and mittens: the first-person ones take their place
-		e.scale = GONE
+	_sit(false)
 	for i in 2:
+		if driver.person.skin.fingers[i]:   # a fist round the rim (TripoSkin._curl)
+			driver.person.skin.fingers[i].rotation.z = -1.25 if i == 0 else 1.25
 		_shoulders.append(driver.arms[i].position)   # torso-local rest, the upper arms swing about it
 	for i in 2:   # person-local: +Z forward (the person is turned PI), so car-local z flips
 		var h: Vector3 = HIP + Vector3(KeeperBody.HIP_X * (1 if i == 0 else -1) * -1.0, 0, 0)
@@ -259,6 +261,13 @@ func _seat_driver(p: Node3D) -> void:
 		driver.legs[i].rotation = Vector3(-(phi + al), 0, 0)
 		driver.knees[i].rotation = Vector3(PI - be, 0, 0)
 		driver.legs[i].rotation.z = 0.06 * (1 if i == 0 else -1)   # knees a touch apart
+
+
+## The torso in the seat for the driver's own eyes, or for anyone else's: then `reach` m further forward too.
+func _sit(own: bool, reach := 0.0) -> void:
+	var hip := Vector3(0, 0.64, 0)
+	driver.torso.transform = Transform3D(Basis(Vector3.RIGHT, RECLINE if own else UPRIGHT).scaled(Vector3.ONE * TORSO_K),
+		hip + Vector3(0, 0, 0.0 if own else FORWARD + reach)) * Transform3D(Basis(), -hip)
 
 
 ## The keeper changed clothes (Wardrobe.put_on).
@@ -297,6 +306,25 @@ func _upper_arm(i: int, end: Vector3) -> void:
 	var x := Vector3(-1, 0, 0)  # the person is turned PI: its +X is the car's -X
 	var b := _arm_frame(dv, x) * _arm_frame(rest, Vector3.RIGHT).inverse()
 	driver.arms[i].global_transform = car.global_transform * Transform3D(b.scaled(Vector3.ONE * k), s)
+
+
+## Seen from outside, the keeper's own two arms, shoulder to mitten, on what the first-person mittens hold: those sleeves are
+## longer than the body's arms and never matched them. At full lock the far hand is a little out of reach: they lean in to it.
+func _own_arms() -> void:
+	var short := 0.0
+	for i in 2:
+		var arm: float = (driver.elbows[i].position.length() + driver.person.hand_offs[i].length()) * TORSO_K
+		short = maxf(short, _shoulder(i).distance_to(car.to_local(arms[i].to_global(FIST))) - arm)
+	_sit(false, clampf((short + 0.015) * 1.3, 0.0, 0.16))
+	for i in 2:
+		driver.arms[i].transform = Transform3D(Basis(), _shoulders[i])
+		driver.elbows[i].rotation = Vector3.ZERO
+		driver.person.reach_arm(i, arms[i].to_global(FIST))
+
+
+## Whether it is the driver's own eyes looking: not the chase view or the photo camera, nor the way in through the door.
+func _own() -> bool:
+	return cam.current and cam.global_position.distance_to(car.get_global_transform_interpolated() * eye) < 0.35
 
 
 ## Down an arm (-Y along `d`), its X as near `x` as it goes.
@@ -413,8 +441,9 @@ func _process(dt: float) -> void:
 		wheel.basis = _wheel_rest * Basis(Vector3.UP, _steer() / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
 	_grip()
 	if driver:
-		driver.head.scale = GONE if cam.current else Vector3.ONE   # your own head stays out of your eyes; the chase view sees it
-		driver.person.skin.eyes.visible = not cam.current
+		var own := _own()
+		driver.head.scale = GONE if own else Vector3.ONE   # your own head stays out of your eyes; the chase view sees it
+		driver.person.skin.eyes.visible = not own
 	_swing_freshener(dt)
 	if _mirror_vp:
 		_aim_mirror()
@@ -484,6 +513,8 @@ func _grip() -> void:
 	_wipe_k = move_toward(_wipe_k, 1.0 if wiping and car.driving and cam.current and _ws.size != Vector3.ZERO else 0.0, get_process_delta_time() * 3.0)
 	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
 	var turn: float = _steer() / car.STEER_MAX * WHEEL_TURN
+	var own := _own()
+	_sit(own)
 	for i in arms.size():
 		var a := deg_to_rad(clampf(GRIPS[i] - rad_to_deg(turn) * (1.0 - FOLLOW), GRIP_ARC.x, GRIP_ARC.y))
 		var g := Vector3(cos(a), 0, -sin(a)) * RIM_R   # the pivot's local axes: Blender's (x, y, z) are Godot's (x, -z, y)
@@ -500,5 +531,9 @@ func _grip() -> void:
 			arms[0].transform = arms[0].transform.interpolate_with(w, _smooth(_wipe_k))
 		if i == 1 and car.thermos and car.thermos.k > 0.001:   # the right mitten off to the cocoa (car_thermos.gd)
 			arms[1].transform = arms[1].transform.interpolate_with(car.thermos.arm_pose(self, to_wheel), car.thermos.k)
-		if driver:
+		arms[i].visible = own and driver.visible
+		driver.elbows[i].scale = GONE if own else Vector3.ONE
+		if own:
 			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + arms[i].basis * Vector3(0, 0, FORE))))
+	if not own:
+		_own_arms()

@@ -411,4 +411,4 @@ func drifts() -> ArrayMesh:
 ## Inside Maplewood Falls (town_map.py TB, the town's own woods) or within a few metres of its edge.
 static func _in_town(road, g: Vector3) -> bool:
 	var q: Vector3 = road.town_at.affine_inverse() * g
-	return q.x > -26.0 and q.x < 116.0 and q.z > -102.0 and q.z < 48.0 or q.x > -45.0 and q.x < -18.0 and q.z > 2.0 and q.z < 32.0 or q.x > -48.0 and q.x < -18.0 and q.z > -27.0 and q.z < -2.0   # and the gas station's and the arcade's lots (build_road.py GAS_PAD, ARC_PAD)
+	return q.x > -26.0 and q.x < 214.0 and q.z > -102.0 and q.z < 126.0 or q.x > -45.0 and q.x < -18.0 and q.z > 2.0 and q.z < 32.0 or q.x > -48.0 and q.x < -18.0 and q.z > -27.0 and q.z < -2.0   # and the gas station's and the arcade's lots (build_road.py GAS_PAD, ARC_PAD)
