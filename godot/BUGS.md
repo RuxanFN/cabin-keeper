@@ -280,3 +280,15 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 
 ## Main Street's stone bridge (found with the town's cars, 2026-12-23; town, Christian)
 - [ ] Cattails from the river bank (`ClayWaterside`) stick up through the bridge's deck in the eastbound lane, and a tongue of bank snow (`ClayRiver`) lies over the asphalt at its east end. Cars drive through both. Picture: `-- --inn --qa-town <dir> --qa-traffic`, `traffic_bridge.png`.
+
+## Valley train (Codex review of PR 374, 2026-12-24; checked against the code and the models, Kevin: fix later)
+- [ ] East tunnel mouth: icicles 0.85 m off the middle hang to 4.16 and 4.24 m over the rail, the carriage stovepipes reach 4.39 m, so they pass through the ice (`build_viaduct.py`, `portal`)
+- [ ] The engine's driving wheels cut into each other: 12 cm between the second and third, 5 cm between the first and second (`build_train.py`, `DRIVERS`, `DRIVE_R`)
+- [ ] The rolling sound goes on at full level while the train stands still for a keeper on the line (`valley_train.gd`, `_sound`)
+- [ ] The 1 AM train has the same whistle as the day trains; the design wants one long late one and short day ones (`_late` is only passed to `whistled`)
+- [ ] The whistle and the rolling start at once; the design has them arrive at the speed of sound, as the avalanche's rumble does (`peak_life.gd`, `SOUND`)
+- [ ] The carriages' trucks stop 13 cm under the floor frame with nothing between (`build_train.py`, `bogie`)
+- [ ] The black wall at the end of each tunnel has no collider (`build_viaduct.py`, `solid`; not tried whether the keeper can get there)
+- [ ] The hidden train still sets its lights and moves its smoke's wind every frame (cost not measured)
+- [ ] `check_train.gd` passes with a silent whistle, does not look at the late flag, and compares the hours with `SLOTS` itself
+- [ ] The settings files of both models and their palettes (`valley_train*.import`, `valley_viaduct*.import`, the two `*_palette.png`) were never committed, so `-- --check` fails in a fresh worktree until `tools/tripo/vram.sh` has run
