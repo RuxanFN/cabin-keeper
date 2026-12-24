@@ -15,6 +15,8 @@ const VIEWS := {
 	"rear": [Vector3(-3.4, 1.7, 4.8), Vector3(0, 0.75, 0)],
 	"side": [Vector3(6.2, 1.1, 0.2), Vector3(0, 0.75, 0)],
 	"wheel": [Vector3(2.0, 0.55, -2.2), Vector3(0.8, 0.4, -1.3)],
+	"driver": [Vector3(-1.5, 1.45, -2.3), Vector3(-0.1, 1.1, 0.2)],
+	"beside": [Vector3(-2.4, 1.3, 0.0), Vector3(-0.2, 1.05, 0.2)],
 	"door": [Vector3(2.9, 1.5, 0.6), Vector3(0.7, 0.8, -0.3)],
 }
 
@@ -34,7 +36,7 @@ func _snap(name: String) -> void:
 	img.save_png(dir.path_join(name + ".png"))
 	img.convert(Image.FORMAT_RGBA8)
 	img.resize(640, 360)
-	_sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i((_n % 5) * 640, (_n / 5) * 360))
+	_sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i((_n % 7) * 640, (_n / 7) * 360))
 	_n += 1
 	print("saved ", name)
 
@@ -42,7 +44,7 @@ func _snap(name: String) -> void:
 func _ready() -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		c.visible = false
-	_sheet = Image.create(640 * 5, 360 * 5, false, Image.FORMAT_RGBA8)
+	_sheet = Image.create(640 * 7, 360 * 5, false, Image.FORMAT_RGBA8)
 	await get_tree().create_timer(3.0).timeout
 	var dw: Node = get_tree().root.find_child("Driveway", true, false)
 	if dw == null:
@@ -55,17 +57,22 @@ func _ready() -> void:
 	_cam.fov = 55
 	get_tree().current_scene.add_child(_cam)
 	_cam.make_current()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
 	for kind in KINDS:
 		model.next_kind = kind
 		var c: Node3D = dw.park(0)
 		c.set_process(false)
 		c.set_physics_process(false)
 		c.global_position -= -c.global_basis.z * 4.5   # backed out of its slot onto the open lane, room round it
+		var t0 := Time.get_ticks_usec()
+		CarRider.seat(CarRider.made_up(rng).instantiate(), c.get_node("Model"))
+		CarRider.seat(CarRider.made_up(rng).instantiate(), c.get_node("Model"), 1)
+		print("two riders: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 		await get_tree().process_frame
 		for v in VIEWS:
 			if v == "door":
 				c._doors[1].rotation.y = c.DOOR_OPEN
-				c._holes[1].visible = true
 			_cam.look_at_from_position(c.to_global(VIEWS[v][0]), c.to_global(VIEWS[v][1]))
 			await _snap("%s_%s" % [kind, v])
 		dw.guest_cars.erase(c)

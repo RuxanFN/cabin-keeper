@@ -15,6 +15,7 @@ var car: Node3D           ## the keeper's, or a check's stand-in
 var pos := Vector3.ZERO
 var dir := Vector3.ZERO   ## the way it's going, flat
 var speed := 0.0
+var others: Array = []    ## a TownReact for each of the town's own cars out driving (town_traffic.gd): kerbs only, they stop for people
 var honk_at := -1e9       ## s, the last horn
 
 
@@ -50,24 +51,33 @@ func _meet(p: Vector3) -> Array:
 	return [d.dot(dir) / speed, d.dot(Vector3(-dir.z, 0, dir.x))]
 
 
-## At the kerb with the car coming: true while `b`, on its path, should wait.
+## At the kerb with a car coming: true while `b`, on its path, should wait.
 func kerb(b: Guest, st: Dictionary, dt: float) -> bool:
 	st.kerb = maxf(0.0, st.get("kerb", 0.0) - dt)
-	if speed < MOVING or b.walk == null or b.walk.rise < 1.0:
+	var moving := ([self] + others).filter(func(r): return r.speed >= MOVING)
+	if moving.is_empty() or b.walk == null or b.walk.rise < 1.0:
 		st.kerb = 0.0
 		return false
-	if pos.distance_to(b.global_position) < speed * KERB_S + 6.0:
-		var home := b.get_parent() as Node3D
-		var m := _meet(home.to_global(b._along(b.walk, minf(b.walk.total, b.walk.s + 2.5))))
-		if m[0] > -0.3 and m[0] < KERB_S and absf(m[1]) < 4.0 \
-				and _on_road(home.to_global(b._along(b.walk, minf(b.walk.total, b.walk.s + 0.8)))) and not _on_road(b.global_position):
+	for r: TownReact in moving:
+		if r._coming(b):
 			st.kerb = 0.6   # a moment after it has gone by
+			st.idle.eye = r.pos + Vector3.UP
+			st.idle.eye_t = 0.3
+			break
 	if st.kerb <= 0.0:
 		return false
 	b.walk.v = 0.0
-	st.idle.eye = pos + Vector3.UP
-	st.idle.eye_t = 0.3
 	return true
+
+
+## This car is about to pass just where `b`, still off the road, would step onto it.
+func _coming(b: Guest) -> bool:
+	if pos.distance_to(b.global_position) >= speed * KERB_S + 6.0:
+		return false
+	var home := b.get_parent() as Node3D
+	var m := _meet(home.to_global(b._along(b.walk, minf(b.walk.total, b.walk.s + 2.5))))
+	return m[0] > -0.3 and m[0] < KERB_S and absf(m[1]) < 4.0 \
+			and _on_road(home.to_global(b._along(b.walk, minf(b.walk.total, b.walk.s + 0.8)))) and not _on_road(b.global_position)
 
 
 ## In the car's way: step aside, square to its line. 0 not, 1 stepping, 2 clear again (the caller finds them a new path).

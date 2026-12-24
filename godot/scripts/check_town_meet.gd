@@ -32,7 +32,7 @@ static func _set_up(life: TownLife, player: Node3D, hour: float, spot: Vector3, 
 	for _k in 60:
 		await player.get_tree().physics_frame
 	life.meets.reset()   # whoever got talking while they settled: from the top
-	for _k in 3:
+	for _k in 6:   # they look round every 0.2 s, which is three frames here
 		await player.get_tree().physics_frame
 
 

@@ -8,6 +8,7 @@ extends Node3D
 ## Model: one of the four other-people's cars (scenes/car.tscn, npc_car_model.gd, build_npc_cars.py), its paint varied per car; car.gd's street driving is not used.
 
 const CAR := preload("res://scenes/car.tscn")
+const CarModel := preload("res://scripts/npc_car_model.gd")
 const ROADSIDE := preload("res://assets/models/roadside.glb")   ## the plow's blade and beacon (build_roadside.py)
 const PLOW_HALF := 1.2        ## half the plow blade's width (wider than the wagon)
 const PAINTS := [Color("9B3A2E"), Color("2F5E4E"), Color("3B4F72"), Color("C9A24A"), Color("6E4A6A"), Color("D8D2C4"), Color("4A4E55")]
@@ -47,7 +48,7 @@ func setup(road_: Node3D) -> void:
 	for k in n:   # spread over the drive: each one is sent when the keeper reaches its share of the road
 		var at := (end - SPAWN_AHEAD - 20.0) * (k + rng.randf_range(0.1, 0.8)) / n
 		cars.append({"at": at, "s": 0.0, "v": SPEED, "lat": LANE, "node": null, "wheels": [], "lights": [], "fade": 0.0,
-			"greeted": false, "wait": 0.0, "tooted": false, "state": "due", "paint": PAINTS[rng.randi() % PAINTS.size()]})
+			"greeted": false, "wait": 0.0, "tooted": false, "state": "due", "paint": PAINTS[rng.randi() % PAINTS.size()], "who": CarRider.made_up(rng)})   # loaded now: it would hitch the drive
 		if k == 0 and ("--check" in OS.get_cmdline_user_args() or rng.randf() < 0.6):   # most days the first one down is the plow
 			cars[-1]["plow"] = true
 			cars[-1]["paint"] = Color("D9822B")
@@ -58,18 +59,14 @@ func _spawn(c: Dictionary) -> void:
 	var n := CAR.instantiate()
 	n.set_script(null)   # this road drives it, not car.gd's street curve
 	n.name = "Oncoming"
+	if c.get("plow", false):
+		n.get_node("Model").kind = "pickup"   # the blade and the beacon fit it
 	add_child(n)
-	var paint := StandardMaterial3D.new()
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	CarRider.seat(c.who.instantiate(), n.get_node("Model"))
+	var look := CarModel.paint(n, c.paint)
+	for mi in look.meshes:
 		mi.transparency = 1.0
-		for i in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(i) as BaseMaterial3D
-			if m and m.resource_name == "CarPaint":
-				if paint.resource_name == "":
-					paint = m.duplicate()
-					paint.albedo_color = c.paint
-				mi.set_surface_override_material(i, paint)
+	c.look = look
 	c.node = n
 	if c.get("plow", false):
 		_fit_plow(n, c)
@@ -168,6 +165,8 @@ func _place(c: Dictionary, dt: float) -> void:
 func _lights(c: Dictionary, ds: float, dark: bool, _dt: float) -> void:
 	for l in c.lights:
 		l.visible = dark
+	c.look.head.emission_energy_multiplier = 2.5 if dark else 0.0
+	c.look.tail.emission_energy_multiplier = 1.0 if dark else 0.0
 	if c.greeted or ds > GREET_AT or ds < 8.0:
 		return
 	c.greeted = true
@@ -230,7 +229,7 @@ func stage(s: float) -> void:
 		l.visible = CarParts.want_lights()
 
 
-## The snowplow (Kevin 2026-12-13, life on the drive): the wagon painted plow orange with build_roadside.py's blade on its nose and
+## The snowplow (Kevin 2026-12-13, life on the drive): the pickup painted plow orange with build_roadside.py's blade on its nose and
 ## the beacon bar on its roof, an amber light turning, and snow curling off the blade's trailing end while it moves.
 func _fit_plow(n: Node3D, c: Dictionary) -> void:
 	var box := AABB()
@@ -246,7 +245,7 @@ func _fit_plow(n: Node3D, c: Dictionary) -> void:
 	n.add_child(blade)
 	blade.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, box.position.y, box.position.z - 0.35))   # its front faces the wagon's (-Z)
 	n.add_child(bar)
-	bar.position = Vector3(0, box.end.y - 0.02, box.get_center().z + 0.2)
+	bar.position = Vector3(0, 1.67, 0.28)   # on the pickup's roof
 	var l := OmniLight3D.new()
 	l.light_color = Color("FFA020")
 	l.omni_range = 9.0
