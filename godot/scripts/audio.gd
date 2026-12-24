@@ -238,26 +238,31 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 	for c in get_tree().get_nodes_in_group("player_car"):   # the keeper's own boots stay quiet while the wagon drives
 		if c.driving and not npc and vol == 1.0:
 			return
-	var inn := _inn()
-	var q := inn.to_local(at) if inn else at
-	var out := Fire.outside_at(q.x, q.z)
-	var kind := "step_in"
-	if out:
-		kind = "step_out"
-		var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
-		if absf(q.x - Pond.DOCK_X) < 0.7 and q.z < Pond.DOCK0 + 0.3 and q.z > Pond.DOCK1 - 0.3:
-			kind = "step_dock"
-		elif q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
-			kind = _porch_kind(porch, at)
-		else:
-			kind = _paved(at, kind)
-			if kind == "step_out" and porch and _porch_deep(porch, at):   # the same depth that slows the walk (Player._wade)
-				kind = "step_deep"
+	var kind := "step_" + underfoot(at)
 	_foot = -_foot
 	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0) * randf_range(0.85, 1.15) * (1.0 if _foot > 0 else 0.9)
 	play(kind, at if npc or vol != 1.0 else null, v, randf_range(0.92, 1.08) * (1.0 if _foot > 0 else 0.97))
 	if (kind == "step_dock" and randf() < 0.2) or (kind == "step_in" and not npc and vol == 1.0 and randf() < 0.08):
 		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
+
+
+## What a boot at `at` (world) is on: in, out (snow), deep, boards, dock, road, walk or water. Steps, jumps and landings all ask this.
+func underfoot(at: Vector3) -> String:
+	var inn := _inn()
+	var q := inn.to_local(at) if inn else at
+	if not Fire.outside_at(q.x, q.z):
+		return "in"
+	if Shallows.depth(at) > 0.03:
+		return "water"
+	var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
+	if absf(q.x - Pond.DOCK_X) < 0.7 and q.z < Pond.DOCK0 + 0.3 and q.z > Pond.DOCK1 - 0.3:
+		return "dock"
+	if q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
+		return _porch_kind(porch, at).trim_prefix("step_")
+	var kind := _paved(at, "step_out")
+	if kind == "step_out" and porch and _porch_deep(porch, at):   # the same depth that slows the walk (Player._wade)
+		return "deep"
+	return kind.trim_prefix("step_")
 
 
 ## Mesh names (build_town.py, build_road.py) that are hard ground: a boot on them sounds like asphalt or stone, not snow.
@@ -275,6 +280,8 @@ func _paved(at: Vector3, kind: String) -> String:
 	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, ~SnowTrails.DRIFT_BLOCK))
 	if hit.is_empty() or not hit.collider is Node:
 		return kind
+	if String((hit.collider as Node).get_parent().name).begins_with("VillageStones"):
+		return "step_walk"
 	if kind == "step_out" and (SnowTrails.is_deep(String((hit.collider as Node).name)) or SnowTrails.inst and SnowTrails.inst.over(hit.position) > SnowTrails.SUNK):   # the drifts the keeper wades through (Player._deep)
 		return "step_deep"
 	if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # whatever it lies on (a bank by the road, the drive's snow on the asphalt)
@@ -310,10 +317,14 @@ static func _porch_deep(porch: Node3D, at: Vector3) -> bool:
 	return porch.lvl_at(p.x, p.z) > 0.25
 
 
+## Off the ground: the push of the boots on whatever they stood on.
+func jump(at: Vector3) -> void:
+	play("step_" + underfoot(at), null, 0.6)
+
+
+## Down again, both boots, on whatever they land on (Christian, 2026-12-24: it was snow everywhere outdoors).
 func land(at: Vector3) -> void:
-	var inn := _inn()
-	var q := inn.to_local(at) if inn else at
-	play("land_out" if Fire.outside_at(q.x, q.z) else "land_in")   # both boots: the recorded steps too (bake_walk_steps.py)
+	play("land_" + underfoot(at))
 
 
 ## The wall clock: 1.0 clockStrike, a G note and its octave, once a second and a bit, `count` times.

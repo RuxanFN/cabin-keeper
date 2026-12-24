@@ -8,8 +8,8 @@ const SHADER := preload("res://shaders/clay.gdshader")
 const HARD := ["CabinLog", "CabinLogDark", "LogEnd", "LogHoney", "LogHoneyDark", "LogStain", "LogStainDark", "FaluRed", "FaluRedDark", "Stone", "StoneDark",
 	"RoofShingle", "RoofTin", "WindowTrim", "CabinDoor", "ShutterGreen", "ShutterMustard", "ShutterBlue", "Hickory", "Twig",
 	"RailLog", "RailLogDark", "FenceLog", "FenceLogDark", "BridgePlank", "BridgePlankDark", "BridgeStone", "SignBoard", "SignBack",
-	"GalleryLog", "GalleryPlank", "GalleryStone", "PoleRed", "CBTimber", "CBBoards", "GazeboWhite", "Rock", "Sidewalk", "SidewalkBed", "Curb"]
-const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Sidewalk", "SidewalkBed", "Curb"]   ## of those, the stone; metal is left plain, the rest is wood
+	"GalleryLog", "GalleryPlank", "GalleryStone", "PoleRed", "CBTimber", "CBBoards", "GazeboWhite", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]
+const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]   ## of those, the stone; metal is left plain, the rest is wood
 const PLAIN := ["RoofTin"]
 var dressed := 0
 
@@ -37,9 +37,8 @@ func _added(n: Node) -> void:
 			m.set_shader_parameter("tint", src.albedo_color)
 			m.set_shader_parameter("rough", src.roughness)
 			m.set_shader_parameter("metal", src.metallic)
-			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo)
+			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo or src.resource_name == "Flagstone")   # the import leaves it off
 			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and not _indoors(mi))
-			m.set_shader_parameter("banks", src.resource_name == "RiverClay")
 			src.set_meta("clay", m)
 		mi.set_surface_override_material(i, src.get_meta("clay"))
 		dressed += 1

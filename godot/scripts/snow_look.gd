@@ -45,7 +45,7 @@ func _take(n: Node) -> void:
 
 
 ## A clay model's drifts are in its map, not a mesh of their own: its baked copy tells SnowTrails how high they lie, and
-## clay.gdshader dents them (the river's broad banks it leaves to the ring).
+## clay.gdshader dents them.
 func _clay_drifts(n: Node3D) -> void:
 	if SnowTrails.inst == null:
 		return
@@ -56,7 +56,7 @@ func _clay_drifts(n: Node3D) -> void:
 		src.free()
 	var mesh: Mesh = _clay.get(n.scene_file_path.get_file().get_basename())
 	if mesh:
-		SnowTrails.inst.add_ground(n, 0, SNOW, false, mesh, not n.scene_file_path.ends_with("clay_river.glb"))   # its banks are broad: the ring draws them
+		SnowTrails.inst.add_ground(n, 0, SNOW, false, mesh, true)
 
 
 ## The scene this belongs to (its ancestor right under the root). The title screen's SnowLook is still alive while the

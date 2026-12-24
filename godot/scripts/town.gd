@@ -118,6 +118,10 @@ func _water() -> void:
 			m.set_shader_parameter("flow", 0.18)
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, m)
+		if n.begins_with("NoColRiver") or n.begins_with("NoColStream") or n.begins_with("NoColPool"):
+			Shallows.add(mi)
+	var road := preload("res://scripts/mountain_road.gd")
+	add_child(road.solid_ground(road.river_snow("Town")))
 	var falls := find_child("TownFalls", true, false) as MeshInstance3D   # build_river.py's, over town_map.py's flat one
 	var fm := ShaderMaterial.new()
 	fm.shader = FALLS_WATER

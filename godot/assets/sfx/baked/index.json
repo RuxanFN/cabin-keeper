@@ -119,5 +119,12 @@
  "fell_crash": 2,
  "fell_limbs": 4,
  "talk": 8,
- "wiper_clunk": 2
+ "wiper_clunk": 2,
+ "step_water": 9,
+ "land_boards": 2,
+ "land_dock": 2,
+ "land_road": 2,
+ "land_walk": 2,
+ "land_deep": 2,
+ "land_water": 2
 }

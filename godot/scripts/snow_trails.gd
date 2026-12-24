@@ -78,8 +78,9 @@ const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "Bay
 	"HallStepTex": true, "HallLimestoneTex": true}   # the post office's and gas station's forecourts, the town hall's steps and portico
 ## Drifts too narrow for the ground map's 25 cm: the ring would drape a torn, faceted skin over them (Christian). They keep their own surface and
 ## dent that (snow.gdshader `narrow`, clay.gdshader); their heights lie in tiles of their own, LAYER away, that feet and tyres read and the ring never sees.
-const NARROW := ["WalkDrift*", "Yard_spill*", "Look_cutdrift*", "Road_*_mesh"]
+const NARROW := ["RiverBank*", "WalkDrift*", "Yard_spill*", "Look_cutdrift*", "Road_*_mesh"]
 const LAYER := Vector2i(1 << 16, 0)
+const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
@@ -271,7 +272,7 @@ func _gather_one() -> void:
 		return
 	var arr := (g[4] as Mesh).surface_get_arrays(g[1])
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-	_jobs.append({"v": arr[Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": LAYER if g[5] else Vector2i.ZERO, "eye": _eye()})
+	_jobs.append({"v": arr[Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": BANKS if String(g[0].name).begins_with("RiverBank") else LAYER if g[5] else Vector2i.ZERO, "eye": _eye()})
 
 
 func _eye() -> Vector3:
@@ -526,6 +527,9 @@ func _cell(i: int, j: int, layer := Vector2i.ZERO) -> Vector2:
 ## The ground snow's top at world (x, z), bilinear like the shader's (NAN where there is none, or not yet rasterised),
 ## or that of a narrow drift lying on it.
 func ground_at(x: float, z: float) -> float:
+	var bank := _top(x, z, BANKS)
+	if not is_nan(bank):
+		return bank   # it lies on all the rest (bake_river_snow.py)
 	var g := _top(x, z, Vector2i.ZERO)
 	var d := _top(x, z, LAYER)
 	return g if is_nan(d) else d if is_nan(g) else maxf(g, d)

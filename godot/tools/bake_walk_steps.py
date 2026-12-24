@@ -1,10 +1,11 @@
-# Cuts every footstep from Christian's three recordings (2026-12-21), kept in assets/sfx/source/: walk_snow.mp3
+# Cuts every footstep from Christian's recordings (2026-12-21; water 2026-12-24), kept in assets/sfx/source/: walk_snow.mp3
 # (dragon-studio-footsteps-in-the-snow-499652), walk_wood.mp3 (soundreality-footsteps-walking-boots-parquet-1-420135) and
-# walk_road.mp3 (freeeverythingxx-walking-on-concrete-268453). Writes mono 16-bit 32 kHz like the other baked sounds:
+# walk_road.mp3 (freeeverythingxx-walking-on-concrete-268453), walk_water.mp3 (alex_jauk-walking-in-water-148426). Writes mono 16-bit 32 kHz like the other baked sounds:
 #   step_out, step_deep          snow; deep is slower, lower and duller
 #   step_in, step_boards, step_dock   wood; the porch and the dock a little lower and hollower than the floorboards
 #   step_road, step_walk         concrete; the road a little duller than the sidewalk
-#   land_in, land_out            coming down from a jump: two of the wood or snow steps together
+#   step_water                   wading: his recording as it is, only cut to single splashes
+#   land_<kind>                  coming down from a jump, one for every step_<kind>: two of its steps together
 # Sync: the game starts the sound as the boot lands, so each clip starts on its impact (snow: just before its first
 # full crunch). Soft: the sharp clicks are squeezed and the top rolled off; every clip of a kind is as loud as the next.
 #   blender -b --factory-startup --python godot/tools/bake_walk_steps.py      (Blender decodes the mp3)
@@ -21,6 +22,8 @@ SR = 32000
 SNOW = [3.98, 4.45, 6.28, 6.97, 7.62, 8.48, 9.33, 10.18, 10.90]
 WOOD = [0.33, 1.08, 2.63, 3.34, 4.09, 4.81, 5.52, 6.27, 6.96, 7.67, 8.40, 9.12, 9.88, 10.61, 11.36, 12.06]
 ROAD = [1.60, 2.07, 2.51, 3.00, 3.54, 4.20, 4.84, 5.56]
+
+WATER = [1.10, 3.58, 4.12, 5.24, 6.10, 7.06, 8.46, 9.66, 10.88]
 
 
 def load(k):
@@ -86,7 +89,7 @@ def save(name, clips, level):
 
 p = os.path.join(OUT, 'index.json')
 idx = json.load(open(p, encoding='utf-8'))
-snow, wood, road = load('snow'), load('wood'), load('road')
+snow, wood, road, water = load('snow'), load('wood'), load('road'), load('water')
 wd = [hard(wood, t, .36) for t in WOOD]
 rd = [hard(road, t, .34) for t in ROAD]
 save('step_out', [shape(soft(snow, t, .36, 1, 110, 4200, 1.5), .008, .15) for t in SNOW], .015)
@@ -101,10 +104,22 @@ def both(a, b, gap):   # two boots down a moment apart: a landing
     return y
 
 
-hv = [shape(squeeze(filt(slow(x, .88), 60, 2200), 1.5), .002, .15) for x in wd[2:6]]
-sv = [shape(soft(snow, t, .4, .88, 80, 3000, 1.4), .008, .18) for t in SNOW[1:5]]
-save('land_in', [both(hv[0], hv[1], .028), both(hv[2], hv[3], .036)], .014)
-save('land_out', [both(sv[0], sv[1], .03), both(sv[2], sv[3], .04)], .021)
+def land(kind, clips, level):   # both boots of the ground it lands on, slower and heavier
+    save('land_' + kind, [both(clips[0], clips[1], .03), both(clips[2], clips[3], .038)], level)
+
+
+heavy = lambda r, hi, k: [shape(squeeze(filt(slow(x, r), 60, hi), 1.5), .002, .15) for x in k[2:6]]
+snowy = lambda r, hi: [shape(soft(snow, t, .42, r, 80, hi, 1.4), .008, .18) for t in SNOW[1:5]]
+wet = [shape(soft(water, t, .52, 1, 40, 14000, 9), .006, .3) for t in WATER]   # shortcut: no filter to speak of, he asked for his sounds unchanged
+save('step_water', wet, .015)
+land('in', heavy(.88, 2200, wd), .014)
+land('boards', heavy(.8, 1900, wd), .017)
+land('dock', heavy(.74, 1700, wd), .017)
+land('road', heavy(.88, 2700, rd), .017)
+land('walk', heavy(.88, 3600, rd), .016)
+land('out', snowy(.88, 3000), .021)
+land('deep', snowy(.74, 2000), .023)
+land('water', wet[4:8], .024)
 with open(p, 'w', encoding='utf-8', newline='\n') as f:
     f.write(json.dumps(idx, indent=1) + '\n')
 print('baked walking steps into', os.path.abspath(OUT))
