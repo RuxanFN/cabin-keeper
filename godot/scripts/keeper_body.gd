@@ -4,9 +4,9 @@ extends Node3D
 ## (assets/models/tripo/grandson.glb and granddaughter.glb, sculpted by tools/tripo/sculpt_grandson.py and
 ## sculpt_granddaughter.py, built as a Guest: the same face, eyes and ankles). FPS legs: your own eyes see only the jeans and
 ## boots, cut from the model at the coat's hem (`_cut`); the whole keeper throws the shadow, and shows from any other camera.
-## The legs stand behind the eye by just enough that the tops of the thighs stay under the bottom edge of the view (`_back`),
-## so you never see that they are only legs.
-## The legs walk Guest.stride on the keeper's own step phase (`player.bob`, one footfall every PI): a foot comes down on
+## Those legs lean back from the boots, so the tops of the thighs stay under the bottom edge of the view (`_slant`) and you
+## never see that they are only legs.
+## They walk as everyone does (Gait), on the keeper's own step phase (`player.bob`, one footfall every PI): a foot comes down on
 ## every footfall, the step sound plays then, and KeeperPrints puts the print under that boot (`sole`).
 ## Hidden while seated and while driving (drive_car.gd).
 
@@ -15,13 +15,14 @@ const LAYER := 1 << 17     ## the body's own render layer; every camera sees it,
 const HIP_X := 0.16        ## each hip's offset from the middle
 const HEM := 0.675         ## m: just under the coat's hem (keeper_kit.py HEM); below it the model is jeans and boots, all round
 const TURN := 0.8          ## rad: the legs turn toward a sideways walk, at most this far from where you look
-const BACK_MIN := -0.05    ## the legs come at most this far ahead of the eye (looking ahead or partly down)
-const THIGH_TOP := 0.06    ## how far the legs' top edge is above the hip joint
+const BACK := 0.08         ## m: the body stands this far behind the eye
+const LOOK_DOWN := 1.3     ## rad: as far down as the player looks (player.gd)
+const THIGH_TOP := 0.025   ## how far the legs' top edge may rise over the hem in a step
 const THIGH := 0.1          ## and how far a thigh reaches out from it (measured .083 at the hem): kept out of view
 
 var player: Node3D
 var person: Guest
-var legs: Array = []       ## the joints Guest.stride poses, by the same names as a guest's
+var legs: Array = []       ## the person's joints, by the same names as a guest's
 var knees: Array = []
 var arms: Array = []
 var elbows: Array = []
@@ -33,9 +34,6 @@ var carrying := false
 var _whole: MeshInstance3D   ## all of the keeper
 var _legs: MeshInstance3D    ## and what your own eyes see of them
 static var _cuts := {}       ## a keeper's mesh -> its legs
-var _w := {"ph": 0.0}
-var _v := 0.0              ## walking speed, eased (Guest.stride's v)
-var _lean := 0.0           ## rad the legs lean forward from the hips as you look down, so the boots come into view
 var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
@@ -169,7 +167,7 @@ func _low() -> float:
 	var f: Dictionary = person.skin.foot
 	var low := INF
 	for foot: Node3D in feet:
-		for z: float in [f.heel, f.toe]:
+		for z: float in [f.heel, f.toe * Gait.BALL]:
 			low = minf(low, (foot.global_transform * Vector3(0, -f.ankle, z)).y)
 	return low - global_position.y
 
@@ -177,14 +175,15 @@ func _low() -> float:
 ## Called every physics frame by the player. `moving` is the walk input in the player's own frame (x right, y back),
 ## `speed` how fast that walks.
 func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
+	var gait: Gait = person._gaiter()
 	visible = not seated and (player.cam.current or qa_whole)   # not in cinematics or other cameras: the cut chest is only for your eyes
 	if not visible:
+		gait.reset()
 		return
 	var crouch := float(player.crouch)
 	var sink: Variant = player.get("sink")   # in deep snow the legs stand down the trench (Player._deep); a driver or sitter has none
-	position = Vector3(0, position.y, _back())
-	var walking: bool = moving.length() > 0.05 and player.is_on_floor()
-	_v = move_toward(_v, speed * minf(1.0, moving.length()) if walking else 0.0, dt * 8.0)
+	position = Vector3(0, -(float(sink) if sink != null else 0.0), BACK)
+	var going := speed * minf(1.0, moving.length()) if moving.length() > 0.05 and player.is_on_floor() else 0.0
 	if moving.length() > 0.05:   # the legs face the way you walk; backing up they step backwards
 		var a := atan2(-moving.x, -moving.y)
 		_dir = 1.0 if absf(a) <= PI * 0.6 else -1.0
@@ -194,30 +193,36 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	else:
 		_yaw = lerp_angle(_yaw, 0.0, 1.0 - exp(-dt * 6.0))
 	person.rotation.y = PI + _yaw
-	# Guest.stride lands foot i at ph + PI*i = -PI/2, so foot 0 lands as player.bob passes an even multiple of PI and
-	# foot 1 an odd one, with the step sound; backing up the walk runs in reverse
-	_w.ph = float(player.bob) - PI / 2.0 if _dir > 0.0 else PI / 2.0 - float(player.bob)
-	Guest.stride(self, _w, dt, _v)
-	_lean = 0.4 * clampf((-float(player.cam.rotation.x) - 0.5) / 0.6, 0.0, 1.0) if not qa_whole else 0.0
-	for i in 2:   # crouching: thighs forward, knees bent, the body lowered above; looking down the legs lean forward
-		var tip: float = legs[i].rotation.x + knees[i].rotation.x   # the boot stays flat in front and comes up on its toes behind
-		feet[i].rotation.x = (-tip if tip < 0.0 else -0.5 * tip) - crouch * 0.6 + _lean * 0.6
-		legs[i].rotation.x -= crouch * 0.9 + _lean
-		knees[i].rotation.x += crouch * 1.5 + _lean * 0.4
-	torso.rotation.x += crouch * 0.25   # +x leans the model forward
-	position.y = -_low() - (float(sink) if sink != null else 0.0)   # however the legs bend, the lower boot is on the ground
+	# the steps keep time with player.bob (foot 0 lands on its even multiples of PI, foot 1 on the odd ones, with the step
+	# sound), so the step is as long as that takes at this speed
+	gait.quiet = true
+	var fast := clampf((going - 1.2) / 2.4, 0.0, 1.0)
+	gait.down = lerpf(Gait.DOWN, 0.42, fast)   # a quick step is less time on the ground, and lands nearer
+	gait.ahead = lerpf(Gait.AHEAD, 0.17, fast)
+	gait.squat = 0.2 * crouch
+	gait.lean = 0.25 * crouch
+	gait.st.roll = 1.0 if _dir > 0.0 else 0.3   # backing up there is no heel to land on first
+	if going > 0.0:
+		var v := maxf(0.05, lerpf(gait.v, going, 1.0 - exp(-dt * 10.0)))
+		gait.st.step = v * PI / (2.2 + speed * 3.8) / (0.7 * gait.leg() * sqrt(clampf(v, 0.02, 3.0) / 0.9))
+		gait.ph = float(player.bob) / TAU
+	gait.walk(dt, going)
+	if going > 0.0:
+		gait.ph = float(player.bob) / TAU
+	gait.plant()   # now, so a print goes under the boot as it stands (KeeperPrints)
+	_slant(crouch)
 
 
-## How far behind the eye the legs stand: the view's bottom edge reaches `edge` below the horizon, past straight down
-## once you look down far; the tops of the thighs (a drop below the eye) must stay behind that edge.
-func _back() -> float:
-	if qa_whole:
-		return BACK_MIN
-	var cam: Camera3D = player.cam
-	var edge := -cam.global_rotation.x + deg_to_rad(cam.fov) * 0.5
-	if edge < 0.6:
-		return BACK_MIN
-	var top := person.global_position.y + (0.64 + THIGH_TOP) * person.scale.y
-	var drop := cam.global_position.y - top
+## Your own eyes' legs lean back from the boots, enough that their cut tops stay out of view however far down you look. The
+## same wherever you look, so looking up and down never moves them; the boots stay where the whole keeper's (its shadow, its
+## prints) are.
+func _slant(crouch: float) -> void:
+	var eye: float = player.eye_now
+	var top := (HEM + THIGH_TOP) * person.scale.y - 0.2 * crouch
+	var edge := LOOK_DOWN + deg_to_rad(float(GameState.settings.get("fov", 68.0))) * 0.5 - PI / 2.0   # the view's bottom edge, past straight down
 	# turned toward a sideways walk, one hip comes forward (and a thigh swings across): kept behind the edge too
-	return maxf(BACK_MIN, drop * tan(edge - PI / 2.0) + THIGH + 0.06 * float(player.crouch) + (HIP_X + THIGH) * absf(sin(_yaw)))
+	var hem := (eye - top) * tan(maxf(0.0, edge)) + THIGH + 0.06 * crouch + (HIP_X + THIGH) * absf(sin(_yaw))
+	var back := person.basis.inverse() * Vector3(0, 0, maxf(0.0, hem - BACK) / top)
+	var slant := Transform3D(Basis(Vector3.RIGHT, Vector3.UP + back, Vector3.BACK), Vector3.ZERO)
+	var up: Transform3D = person.skin._rel(_legs.get_parent())
+	_legs.transform = up.affine_inverse() * slant * up * _whole.transform

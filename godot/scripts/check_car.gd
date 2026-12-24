@@ -312,10 +312,17 @@ func _driver_ok(ck: CarCockpit) -> String:
 		var g := a.position + a.basis * CarCockpit.FIST
 		if absf(Vector2(g.x, g.z).length() - CarCockpit.RIM_R) > 0.004 or absf(g.y) > 0.004:
 			return "mitten %d is off the rim (%.3f m from its centre line)" % [i, absf(Vector2(g.x, g.z).length() - CarCockpit.RIM_R) + absf(g.y)]
-		var sleeve := a.global_transform * Vector3(0, 0, CarCockpit.FORE)
-		var gap := sleeve.distance_to(ck.driver.elbows[i].global_position)
-		if gap > 0.02:
-			return "arm %d: the upper arm misses the sleeve by %.3f m at the elbow" % [i, gap]
+		if a.visible != ck._own():
+			return "arm %d: the first-person sleeve is %s with the driver's own eyes %s" % [i, "shown" if a.visible else "hidden", "looking" if ck._own() else "not looking"]
+		if ck._own():
+			var sleeve := a.global_transform * Vector3(0, 0, CarCockpit.FORE)
+			var gap := sleeve.distance_to(ck.driver.elbows[i].global_position)
+			if gap > 0.02:
+				return "arm %d: the upper arm misses the sleeve by %.3f m at the elbow" % [i, gap]
+		else:
+			var off: float = (ck.driver.elbows[i] as Node3D).to_global(ck.driver.person.hand_offs[i]).distance_to(a.global_transform * CarCockpit.FIST)
+			if off > 0.03:
+				return "arm %d: seen from outside, the keeper's own hand is %.3f m off the wheel" % [i, off]
 		var sole := _car.to_local(ck.driver.knees[i].global_transform * Vector3(0, -CarCockpit.SHIN, 0))
 		var knee := _car.to_local(ck.driver.knees[i].global_position)
 		if sole.y < 0.42 or sole.y > 0.5 or knee.y > 0.76:

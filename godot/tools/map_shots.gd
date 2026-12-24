@@ -29,12 +29,39 @@ func _frame(m: TouristMap, k: float) -> void:
 	_n += 1
 
 
+## The first opening as it is played, no pictures: what pressing M costs, and the slowest frames against the usual one.
+func _time(m: TouristMap) -> void:
+	var idle := []
+	for i in 60:
+		var t := Time.get_ticks_usec()
+		await get_tree().process_frame
+		idle.append((Time.get_ticks_usec() - t) / 1000.0)
+	idle.sort()
+	var t0 := Time.get_ticks_usec()
+	m.open_map()
+	var press := (Time.get_ticks_usec() - t0) / 1000.0
+	var ms := []
+	while m.k < 1.0:
+		var t := Time.get_ticks_usec()
+		await get_tree().process_frame
+		ms.append((Time.get_ticks_usec() - t) / 1000.0)
+	var worst := ms.duplicate()
+	worst.sort()
+	worst.reverse()
+	print("map timing: M took %.1f ms; usual frame %.1f ms; opening %d frames, first %.1f ms, slowest %s" % [press, idle[30], ms.size(), ms[0], worst.slice(0, 5).map(func(x): return snappedf(x, 0.1))])
+	m.close()
+	while m.k > 0.0:
+		await get_tree().process_frame
+
+
 func _go() -> void:
 	var inn := get_parent().get_node("Inn") as Node3D
 	var m := inn.get_node("TouristMap") as TouristMap
 	var w = get_parent().get_node("World")
 	while w.road == null or w.road.path.is_empty():
 		await get_tree().process_frame
+	await _time(m)
+	await _time(m)   # and again, to tell a first-time cost from a busy machine
 	m.open_map()
 	Engine.time_scale = 0.0
 	var secs := TouristMap.OPEN_SECS

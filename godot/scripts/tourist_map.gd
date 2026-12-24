@@ -15,8 +15,10 @@ const FLAT := 0.10
 const POSE_POS := Vector3(0, -0.008, -0.36)
 const POSE_TILT := -0.24
 const POSE_SCALE := 1.24
-const OPEN_SECS := 1.5
-const SHUT_SECS := 0.7
+const HOLD := 0.012                 ## how far over the fold the mittens hold it, folded
+const HELD := -0.048                ## and open, clear of Home
+const OPEN_SECS := 2.0
+const SHUT_SECS := 1.0
 
 var hands: Hands
 var open := false
@@ -30,13 +32,19 @@ var _arms: Array = []
 var _t := 0.0
 var _heard := 0
 var _data := {}
+var _folds := []                    ## how far each of the five panels stands, radians
+var _crease := PackedVector2Array()
+var _phi := PI                      ## how far the lower half is folded up
+var _curl := 0.0
+var _known := []                    ## `anchors`, once the road is there to be known: working them out took a frame of the opening
 
 
 func _ready() -> void:
 	_data = JSON.parse_string(FileAccess.get_file_as_string(ART + "tourist_map.json"))
 	get_tree().create_timer(3.0).timeout.connect(func():   # built while the night settles in, as the notebook is, or the first M hitches
 		if rig == null:
-			_build())
+			_build()
+		_warm())
 
 
 func _notebook() -> Notebook:
@@ -56,6 +64,24 @@ func open_map() -> void:
 	pin_uv = locate()
 	GameState.ui_open = true
 	GameState.n["nbOpen"] = true   # the night clock keeps running, as while reading the notebook
+
+
+## Draw the map once where it cannot be seen, so its shader and pictures are on the graphics card before the first M.
+func _warm() -> void:
+	while not _all_there():
+		await get_tree().create_timer(2.0).timeout
+	if rig == null or open or k > 0.0:
+		return
+	_places()
+	pose(0.0)
+	rig.position = Vector3(0, 0, -0.5)
+	rig.scale = Vector3.ONE * 0.0001
+	rig.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	rig.scale = Vector3.ONE
+	if not open:
+		rig.visible = false
 
 
 func close() -> void:
@@ -93,17 +119,18 @@ func _build() -> void:
 	_mat.set_shader_parameter("front_tex", load(ART + "tourist_map.png"))
 	_mat.set_shader_parameter("back_tex", load(ART + "tourist_map_back.png"))
 	sheet.material_override = _mat
+	sheet.lod_bias = 128.0   # the flat sheet's own simplified levels bend differently, and its layers cut through each other
 	sheet.custom_aabb = AABB(Vector3(-0.25, -0.15, -0.15), Vector3(0.5, 0.3, 0.3))
 	for s: float in [1.0, -1.0]:   # the notebook's own mittens, thumb over the front
-		var a: Node3D = hands._make_arm(_grip(s, SIZE.x / 2), s < 0.0)
+		var a: Node3D = hands._make_arm(_grip(s, Vector3(s * SIZE.x / 2 * POSE_SCALE, 0, 0)), s < 0.0)
 		if a:
 			rig.add_child(a)
 			_arms.append([s, a])
 
 
-## Where a mitten holds the edge `half` metres out from the middle.
-func _grip(s: float, half: float) -> Dictionary:
-	var at := Vector3(s * (half * POSE_SCALE - 0.004), -0.060, 0.012)
+## A mitten with the paper's edge at `edge` (in the rig) between thumb and palm.
+func _grip(s: float, edge: Vector3) -> Dictionary:
+	var at := edge + Vector3(-s * 0.004, 0, 0.012)
 	var shoulder := Basis.from_euler(Vector3(POSE_TILT, 0, 0)).inverse() * (Vector3(s * 0.2, -0.36, 0.08) - POSE_POS)
 	return {"at": at, "dir": shoulder - at, "along": Vector3(0, 1, 0), "back": Vector3(s, 0, -0.35), "pose": "book", "scale": Hands.ARM_SCALE * 0.76}
 
@@ -121,52 +148,72 @@ func _process(dt: float) -> void:
 	hands.drop = maxf(Notebook._smoother(clampf(k * 3.0, 0.0, 1.0)), Notebook._smoother(nb.k) if nb else 0.0) * 0.5
 	rig.visible = k > 0.0
 	pose(k)
-	var step := 0 if k < 0.3 else 1 if k < 0.62 else 2 if k < 0.93 else 3   # a rustle as it spreads and as it drops open, a tap for the pin
+	var step := 0 if k < 0.26 else 1 if k < 0.60 else 2 if k < 0.95 else 3   # a rustle as it spreads and as it drops open, a tap for the pin
 	if open and step > _heard:
 		_heard = step
 		if step < 3:
 			Sfx.play("flip")
 
 
+## 0 before `a`, 1 after `b`, and no jerk at either end.
 static func _part(x: float, a: float, b: float) -> float:
-	return smoothstep(a, b, x)
+	return Notebook._smoother(clampf((x - a) / (b - a), 0.0, 1.0))
 
 
-## The whole unfolding from one number: up (to 0.35), the pleats out (0.28 to 0.7), the lower half down (0.62 to 0.92), the pin.
+## The whole unfolding from one number. Every part starts before the last has finished, so the paper is never at a stop: up (to 0.45),
+## the pleats drawn out one after another (0.16 to 0.68), the lower half falling open once they are near flat (0.49 to 0.90) and
+## settling, the pin.
 func pose(x: float) -> void:
-	var up := 1.0 - pow(1.0 - clampf(x / 0.35, 0.0, 1.0), 3.0)
-	var spread := _part(x, 0.28, 0.70)
-	var theta := lerpf(SHUT, FLAT, spread)
-	var phi := PI * (1.0 - _part(x, 0.62, 0.92))
-	_mat.set_shader_parameter("theta", theta)
-	_mat.set_shader_parameter("phi", phi)
+	var up := _part(x, 0.0, 0.45)
+	var turn := _part(x, 0.14, 0.54)
+	var drop := _part(x, 0.49, 0.90)
+	_folds.clear()
+	for c in 5:   # from the right hand's side across to the left's
+		_folds.append(lerpf(SHUT, FLAT, _part(x, 0.16 + 0.03 * (4 - c), 0.56 + 0.03 * (4 - c))))
+	_crease = creases(_folds)
+	var s := clampf((x - 0.80) / 0.20, 0.0, 1.0)
+	_phi = PI * (1.0 - drop) - 0.3 * sin(PI * s) * s * (1.0 - s)   # it swings a little past flat, and back
+	_curl = -0.7 * sin(PI * drop) * drop                           # its free edge trails behind
+	_mat.set_shader_parameter("crease", _crease)
+	_mat.set_shader_parameter("phi", _phi)
+	_mat.set_shader_parameter("curl", _curl)
+	_mat.set_shader_parameter("belly", 0.007 * sin(PI * _part(x, 0.16, 0.95)))   # paper bends as it is pulled
 	var sway: float = hands._sway.x
-	rig.position = POSE_POS + Vector3(sway * 0.4, -(1.0 - up) * 0.42 + sin(_t * 1.3) * 0.002, (1.0 - spread) * 0.03)
+	rig.position = POSE_POS + Vector3(sway * 0.4, -(1.0 - up) * 0.42 + sin(_t * 1.3) * 0.002, (1.0 - turn) * 0.03)
 	rig.basis = Basis.from_euler(Vector3(POSE_TILT - (1.0 - up) * 0.9 + sin(_t * 0.9) * 0.005, sway * 0.6, sin(_t * 0.7) * 0.004))
-	_turn.rotation.y = -PI / 2 * (1.0 - spread)   # shut, the pleats stand edge on: turned so the cover faces you
-	_turn.position.y = -SIZE.y / 4 * POSE_SCALE * (1.0 - _part(x, 0.62, 0.92))   # half as tall while folded: kept in the middle
-	var half := maxf(PANEL / 2, SIZE.x / 2 * cos(theta))
-	for a in _arms:
-		var g := _grip(a[0], half)
+	_turn.rotation.y = -PI / 2 * (1.0 - turn)   # shut, the pleats stand edge on: turned so the cover faces you
+	_turn.position.y = -SIZE.y / 4 * POSE_SCALE * (1.0 - drop)   # half as tall while folded: kept in the middle
+	for a in _arms:   # each mitten keeps to the sheet's own edge, just over the fold; the thumb lets the lower half by and takes hold of it
+		var q: Vector2 = _crease[5 if a[0] > 0.0 else 0]
+		var edge := _turn.transform * Vector3(q.x, lerpf(HOLD, HELD, drop), q.y)
+		var g := _grip(a[0], edge + Vector3(a[0] * 0.012 * sin(PI * drop), 0, 0))
 		hands._aim_arm(a[1], g.at, g.dir, g.along, false, g.scale, g.back)
-	var drop := _part(x, 0.90, 1.0)
-	pin.visible = drop > 0.0
-	pin.position = fold(pin_uv, theta, phi) + Vector3(0, 0.02, 0.05) * (1.0 - drop)
+	var land := _part(x, 0.88, 1.0)
+	pin.visible = land > 0.0
+	pin.position = fold(pin_uv) + Vector3(0, 0.02, 0.05) * (1.0 - land)
 	pin.rotation = Vector3(-0.55, 0.30, 0)
 
 
-## Where a spot on the sheet is, folded so far: the shader's own sum.
-static func fold(uv: Vector2, theta: float, phi: float) -> Vector3:
-	var x := (uv.x - 0.5) * SIZE.x
-	var y := (0.5 - uv.y) * SIZE.y
+## The six fold lines down the sheet (x and z), each panel standing at its own angle, the whole centred.
+static func creases(folds: Array) -> PackedVector2Array:
+	var out := PackedVector2Array([Vector2.ZERO])
+	for c in 5:
+		out.append(out[c] + Vector2(cos(folds[c]), sin(folds[c]) * (-1.0 if c % 2 == 0 else 1.0)) * PANEL)
+	var mid := (out[0] + out[5]) * 0.5
+	for i in 6:
+		out[i] -= mid
+	return out
+
+
+## Where a spot on the sheet is, folded as it is now: the shader's own sum (without the belly, which is gone by the time the pin lands).
+func fold(uv: Vector2) -> Vector3:
 	var c := clampi(int(uv.x * 5.0), 0, 4)
-	var f := uv.x * 5.0 - c
-	var h := PANEL * sin(theta)
-	var p := Vector3(x * cos(theta), y, (1.0 - f if c % 2 == 0 else f) * h - h * 0.5)
-	if y < 0.0:
-		p.y = y * cos(phi)
-		p.z += -y * sin(phi)
-	return p
+	var q := _crease[c].lerp(_crease[c + 1], uv.x * 5.0 - c)
+	var y := (0.5 - uv.y) * SIZE.y
+	if y >= 0.0:
+		return Vector3(q.x, y, q.y)
+	var a := _phi + _curl * -y / (SIZE.y * 0.5)
+	return Vector3(q.x, y * cos(a), q.y - y * sin(a))
 
 
 # ---------------------------------------------------------------- you are here
@@ -174,7 +221,22 @@ static func fold(uv: Vector2, theta: float, phi: float) -> Vector3:
 ## The keeper's place on the sheet.
 func locate() -> Vector2:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return place(player.global_position, anchors())
+	return place(player.global_position, _places())
+
+
+func _places() -> Array:
+	if not _known.is_empty():
+		return _known
+	if not _all_there():
+		return anchors()
+	_known = anchors()
+	return _known
+
+
+## Whether everything `anchors` asks about has loaded.
+func _all_there() -> bool:
+	var w := get_tree().current_scene.get_node_or_null("World")
+	return w != null and w.road != null and not w.road.path.is_empty() and get_tree().get_first_node_in_group("sled_run") != null
 
 
 static func place(at: Vector3, known: Array) -> Vector2:

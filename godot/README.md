@@ -361,8 +361,12 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Your own eyes see only the legs: `KeeperBody._cut` takes the triangles below the coat's hem (`HEM`, `keeper_kit.py` HEM) once per model.
     Any other camera sees the whole keeper. Nothing of theirs may hang below the hem.
   - `conv.sh` gives them hips at .64 m and knees at .34 m, the heights the car, the benches and `KeeperPrints` pose them by (`check_player.gd` tests it).
-  - The body rides at whatever height puts the lower boot on the ground (`_low`), and `sole` is that boot's middle, so prints land under it.
-  - At the wheel the head (in your own eyes) and the forearms are shrunk away (`CarCockpit.GONE`): the body is one skinned surface.
+  - They walk on `Gait` like everyone, its stride length set so each foot lands on `player.bob`'s footfall (the step sound, and the print under `sole`).
+  - Your own eyes' legs are the same legs slanted back from the boots (`_slant`), so the cut tops stay out of view. Nothing below you depends on where
+    you look (`check_player.gd` tests it): never pose the body by the camera's pitch.
+  - At the wheel, in your own eyes, the head and the forearms are shrunk away (`CarCockpit.GONE`: the body is one skinned surface) and the first-person
+    mittens hold the rim. From any other camera (`_own`) those are hidden and the body's own arms reach for it, sat a little further forward.
+  - Pictures: `-- --inn --keeper-shots <dir> [--grandson]` (`tools/keeper_shots.gd`).
   - The first-person arms are still `keeper_arms.py`; the sleeve colour is `KeeperBody.COAT`, so keep it and the sculpt's coat the same.
   - After any rebuild with `conv.sh`, remake that one's masks (`tripo_lids.tscn -- <key>`; without the `--` it redoes everyone's): the old
     ones paint skin on the new texture map's coat and scarf.
@@ -681,7 +685,7 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 
 ## The tourist map
 M unfolds a paper map of Maplewood Falls in both mittens (`scripts/tourist_map.gd`; Esc or M folds it away). Like the notebook it lives in the hands' own world, the night keeps running (`n.nbOpen`), and `Notebook.busy()` says when you can't.
-- One number, `k`, runs the whole unfolding (`pose()`): the packet comes up cover first, the pleats spread, the lower half drops, the pin lands. The folding is in `shaders/tourist_map.gdshader`; `TouristMap.fold()` is the same sum in GDScript, so change both.
+- One number, `k`, runs the whole unfolding (`pose()`): the packet comes up cover first, the pleats spread one after another, the lower half drops, the pin lands. Each part starts before the last has finished, so it never stops on the way. The folding is in `shaders/tourist_map.gdshader`; `TouristMap.fold()` is the same sum in GDScript, so change both. `_warm()` draws it once unseen and works out `anchors()` beforehand, or the first M hitches.
 - The red pin is where the keeper was when the map was opened. The map is not to scale, so it goes by `anchors()`: places known both in the world and on the paper (`assets/ui/map/tourist_map.json`), the nearest counting most. A new shop needs a line in the bake's `TOWN` and `KEYS`.
 - The picture is baked, not hand-made: `blender/map_sprites.py` renders the game's own buildings, `tools/bake_tourist_map.py` cuts them to 14 inks and paints the rest (both commands are in the files). Buildings and pines share one scale (`M`, pixels a metre); the drive is drawn shorter than it is. `tools/signature.py` is our own lettering: the Priestacy font it is styled after is for personal use only, so it is not used.
 - The sheet and pin are `blender/build_tourist_map.py`. `-- --inn --map-shots <dir>` saves each stage of the unfolding (`tools/map_shots.gd`); `-- --inn --check --only inn` runs `check_tourist_map.gd`.
@@ -919,7 +923,7 @@ The axe, lantern, shovel, Biscuit's basket and the notebook's covers are Kevin's
 - **Dev:** `-- --inn --all-up --item-shots <existing dir>` saves close-ups of them held and in place.
 
 ### How everyone walks (Christian, 2026-12-21)
-`scripts/gait.gd` (`Gait`) walks every person: inn guests, hitchhikers, the mail carriers, townsfolk, the crowd, clerks, the Yeti, the dog walker and the sledding kids. Not on it: the keeper's own legs (`Guest.stride`), the snowman (`Visitors.hop_gait`), skiers (they glide) and four-legged animals.
+`scripts/gait.gd` (`Gait`) walks every person: inn guests, hitchhikers, the mail carriers, townsfolk, the crowd, clerks, the Yeti, the dog walker and the sledding kids. The keeper too (`KeeperBody.update`). Not on it: the snowman (`Visitors.hop_gait`), skiers (they glide) and four-legged animals.
 - **Feet:** a foot that is down stays put in the world and the body moves over it; the hips, knees and ankles follow by IK. So the body has to really move: `walk(dt, speed)` as it moves, `plant()` once it is in its final place that frame (a `Guest` does that by itself in `_process`/`_physics_process`).
 - **Styles:** `STYLES` are the walks, `WHO` says whose is whose (key, else Tripo model or costume), anyone else gets one off `CROWD`, and each person a small touch of their own. A new character needs one line in `WHO`.
 - **Standing:** end a walk with `Guest.rest(dt)` (arms and all) or `stand(dt)` (legs only, the caller poses the rest) each frame until settled. `stand_still()` snaps, so only use it unseen. In someone's way: `pause(dt)`. Don't set leg or knee angles on a walker.
