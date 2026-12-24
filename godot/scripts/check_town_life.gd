@@ -136,6 +136,12 @@ static func sidewalks(life: TownLife) -> String:
 ## resolves to a place; every entry leaves time to walk there; every hop stays in one neighbourhood (or is to or from
 ## home); nobody is sent into a shop after its hours; and no two people stand on the same spot at once. All at once.
 static func timetables(life: TownLife) -> String:
+	for k: String in life._paths:   # a walk kept from before the whole map was in
+		var ends := k.split("|")
+		var kept := TownLife._length(life._paths[k])
+		var now := TownLife._length(life.path(life.to_world(TownFolk.walk_from(ends[0])), life.to_world(TownFolk.walk_from(ends[1]))))
+		if absf(kept - now) > 0.5:
+			return "town life: the walk %s is kept at %.1f m, the map says %.1f m" % [k, kept, now]
 	if TownFolk.REGULARS.size() != 6:
 		return "town life: %d regulars, want 6" % TownFolk.REGULARS.size()
 	var bad: Array[String] = []

@@ -197,7 +197,14 @@ func _ready() -> void:
 	add_child(homes)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
+	NavigationServer3D.map_changed.connect(_map_changed)
 	_warm.call_deferred()
+
+
+## The town's ground, road and crossings join the map one after another: a walk worked out in between went the wrong way for good.
+func _map_changed(map: RID) -> void:
+	if is_inside_tree() and map == get_world_3d().navigation_map:
+		_paths.clear()
 
 
 ## Every townsperson's and crowd outfit's body built once, while the town loads hidden (world.gd): spawning one on the street

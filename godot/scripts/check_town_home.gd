@@ -241,6 +241,7 @@ static func _every(life: TownLife, player: Node3D) -> String:
 		_stand(life, player, 14.0, false, house)
 		await _until(player, 4.0, func(): return false)
 		NightClock.hold = last + 0.3
+		await _until(player, 0.5, func(): return false)   # the house follows a tick later; its curtains may be shut already (June still walking home, Hazel asleep)
 		if not await _until(player, 40.0, func():
 				return who.all(func(k): return not homes.inside.has(k)) and room.curtains[0].scale.x > 0.9):
 			return "town home: %s at bedtime: inside %s, curtain %.2f" % [house, _inside(life), room.curtains[0].scale.x]
