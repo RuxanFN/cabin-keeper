@@ -1,0 +1,71 @@
+# The valley train
+
+Route B picked by Kevin, 2026-12-24. **This design still needs his OK; nothing is built.** Last of the seven ideas he picked to make the map livelier.
+
+![[valley-train/route-b.png]]
+
+## Why
+The valley past the lake is empty. A small steam train that crosses it at set hours gives the inn, the lookout and the road something to look up for, and its whistle late at night makes the mountains feel lived in.
+
+**Not in this:** riding it, a station, passengers or cargo to serve, a timetable on screen, quests.
+**It fails if** it looks like a toy or a placeholder up close, floats or clips, spoils the lookout's view, or costs frame rate while no train is running.
+
+## The route
+- Out of the mountain north-east of the inn at (190, 45, -150), over the snowfield behind the fishing village's cliffs, into the far east wall at (494, 48, 441). About 690 m in the open, never steeper than 1.5%, no bend tighter than 215 m. No tree stands within 10 m of it and it never crosses the road.
+- One curved stone viaduct all the way: 33 m tall at its highest in the north, about 10 m where it meets the east wall.
+- At 10 m/s a crossing takes about 70 seconds. Seen for about 36 s from the inn yard, 52 s from the lookout, 16 s from the ridge road and 23 s on the road into town. Buildings hide it from the town's streets. It is not visible from the harbour, under the cliffs.
+- The track runs on at least 90 m inside the mountain at both ends (the train is about 62 m), so it is wholly out of sight before it stops. The mountain covers the whole of it, but only by 4 m right at the north mouth: check that spot in the game before modelling the mouth.
+
+## The models
+All built through the Blender MCP in Kevin's Steam Blender, looked at from every side while modelling. Each is saved as a script in `cabin-keeper/blender/` so it can be rebuilt. Clay look, like the town and the village.
+
+- **Engine and tender** (about 15 m): small, round and stubby. Dark pine green, black smokebox, brass dome and bands, red wheels with rods that really turn, a snow plough, a warm headlamp, a cab with a glowing firebox and a driver, coal in the tender, snow on the roof.
+- **Four carriages** (about 11 m each): oxblood red below, cream above, curved snowy roofs, small stovepipes, lamps on the end platforms, warm windows with curtains and a few passengers in them. The last one carries a red tail lamp. No two are quite alike.
+- **Viaduct** (`build_viaduct.py`): round arches about 16 m wide on tapering piers of rough stone blocks, every sixth pier heavier with a small refuge and a lamp. Snow along the parapets, icicles under the arches, drifts at the feet. Made of a few repeating pieces with several variations, so the curve is smooth and the stone does not visibly repeat.
+- **Two tunnel mouths:** a stone arch with a keystone and wing walls set into the rock, a snow cap, icicles, soot above the arch and real depth inside. Each has a deep collar of rock, because the mountains' surface shifts a little with distance.
+- **Separate materials** for windows, lamps and firebox, named so the game can light them by night, as the fishing village's are.
+
+## When it runs
+| Hour | What you get |
+|---|---|
+| 8 AM, 1 PM, 4 PM | A daytime crossing, a short whistle as it comes out |
+| 10 PM, if the inn is open | Lit windows, headlamp and glowing steam |
+| 1 AM, if the inn is open | The late train: one long, far-off whistle, also heard softly inside the inn |
+
+With the inn closed the clock waits at 8 PM, so there are no night trains then. A crossing takes about 0.7 game hours by day and 1.75 at night.
+
+- It turns round out of sight, so the direction alternates.
+- 5 to 8 PM is left out: once the inn opens those hours pass in seconds.
+- Sleeping and opening the inn sweep the sky through the hours in seconds. No train starts then, and one already on the bridge is hidden and silenced.
+- Fog: the bridge and train fade to a dim shape, with the lamps' glow and the whistle coming through. Blizzard: no train.
+- The sound arrives late, at the speed of sound, like the avalanche's rumble.
+
+## How it works in the game
+- `godot/scripts/valley_train.gd` (`ValleyTrain`), added by `mountain_road.gd` beside `PeakLife`. It moves the train along the track in real seconds and turns the wheels. A train starts only when `NightClock.hold` is below 0 and the hour passes a set time in one small step; the first frame only notes the hour. Between trains the train is hidden and its script does nothing but watch the hour.
+- The track's line is written by `build_viaduct.py` with the models, so the train and the bridge can never disagree.
+- Bridge and train use `clay_vista.gdshader`, as the village does, so they stay visible past the night fog's edge. On foggy nights their own haze (`haze_k`, `haze_max`) is raised, or up to half of them would still show. Lit parts use `village_glow`. That shader places snow by world position, so try it on a moving roof first: the train may need its snow painted into its texture instead.
+- The bridge sets its own draw distances: the road zone hides anything past 70 times its size, so a lamp would be gone at 70 m.
+- Steam is `ChimneySmoke.make_puffs` with `windy`, thicker as it leaves the tunnel and off inside it. Its puffs are 3-4 m wide, to show from 230 m, and its bounds are widened to hold the 75 m trail.
+- Bridge and mouths are solid through a few simple collider meshes (the collider builder skips MultiMeshes). Wing walls and parapets keep the keeper off the track. If they get onto it anyway, no train starts, and one already running stops short. Nothing is ever hit.
+- **Frame rate:** repeated pieces drawn as MultiMeshes with generated LODs. Budget from the lookout: 60 draw calls and 250,000 triangles for bridge and train together. Check it with runs by turns, train on and off, on the same view: no more than 0.3 ms, or nothing above the noise. If it misses, fewer pieces, not a worse look up close.
+
+## Sounds
+Real recordings (CC0), not generated: a steam whistle and a slow steam engine loop with wheels on rails. Kevin gets the exact files to choose from before anything is downloaded. The game's placed sounds go silent past 40 m, so the train sets its volume by distance itself, and uses the `Muffled` bus while the keeper is indoors.
+
+## Approaches
+- **A stone viaduct from repeating pieces, train moved along a stored line (chosen).** Close detail everywhere at a steady cost, and the route can still be nudged.
+- **The whole bridge as one sculpted model.** Every stone unique, but either blurry or very heavy at 690 m, and slow to change.
+- **Snow bank with one short bridge.** Cheaper, but the train would sink behind the pines from the inn and the road, which is what route B was picked for.
+
+Routes not taken: A, a ledge behind the inn (barely seen from the road into town), and C, the foot of the far wall (the train looks tiny).
+
+![[valley-train/routes-map.png]]
+
+## Steps
+Three small pull requests, each with close-up and in-game pictures for Kevin, day, night and fog.
+1. The viaduct and the tunnel mouths, in place. Check: every pier's foot is in the ground and the deck and mouths are solid.
+2. The train: models, crossings, steam and lights. New check part `train` (`CheckRun.PARTS`, called in `world.gd`): each set hour starts one crossing, sleeping and opening start none, the train stays on the track and goes away afterwards. It moves `n.day` and `n.time`, not `hold`.
+3. The sounds.
+
+## Christian
+The bridge runs behind the fishing village and its falls, which he built, and changes the skyline above them in the lookout's view. It touches none of his models. He should see the picture before step 1 is merged.
