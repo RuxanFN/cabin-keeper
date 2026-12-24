@@ -155,6 +155,7 @@ func _watch() -> void:
 		from = to_local(keeper.global_position)
 		reach *= 0.55 if float(keeper.get("crouch")) > 0.5 else 1.0
 	var folk := get_tree().get_nodes_in_group("townfolk").filter(func(n): return n is Node3D and n.is_visible_in_tree())
+	folk += get_tree().get_nodes_in_group("town_cars")
 	for b in birds:
 		if b.crow or b.st != "ground" or b.alarm >= 0.0:
 			continue

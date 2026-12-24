@@ -15,6 +15,7 @@ var car: Node3D           ## the keeper's, or a check's stand-in
 var pos := Vector3.ZERO
 var dir := Vector3.ZERO   ## the way it's going, flat
 var speed := 0.0
+var others: Array = []    ## a TownReact for each of the town's own cars out driving (town_traffic.gd): kerbs only, they stop for people
 var honk_at := -1e9       ## s, the last horn
 
 
@@ -50,8 +51,12 @@ func _meet(p: Vector3) -> Array:
 	return [d.dot(dir) / speed, d.dot(Vector3(-dir.z, 0, dir.x))]
 
 
-## At the kerb with the car coming: true while `b`, on its path, should wait.
+## At the kerb with a car coming: true while `b`, on its path, should wait.
 func kerb(b: Guest, st: Dictionary, dt: float) -> bool:
+	return _kerb(b, st, dt) or others.any(func(o): return o._kerb(b, st, dt))
+
+
+func _kerb(b: Guest, st: Dictionary, dt: float) -> bool:
 	st.kerb = maxf(0.0, st.get("kerb", 0.0) - dt)
 	if speed < MOVING or b.walk == null or b.walk.rise < 1.0:
 		st.kerb = 0.0

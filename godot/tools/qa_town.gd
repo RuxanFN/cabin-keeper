@@ -1,7 +1,7 @@
 extends Node
 ## Dev helper: `godot_console --path godot -- --inn --qa-town <dir>` streams Maplewood Falls in at once (no drive), then
 ## saves views of it (entrance, the square, the bridges, the falls, the lake...) at 5 PM and 9 PM as town_<view>_<hour>.png.
-## With `--qa-air` it saves only the chimney smoke, the pigeons and crows and a gust (air_<view>.png).
+## With `--qa-traffic` it saves the town's cars along their ways (traffic_<view>.png), and with `--qa-air` only the chimney smoke, the pigeons and crows and a gust (air_<view>.png).
 ## With `--qa-snow` it saves only close-ups of the world's snow denting like the yard's (SnowTrails): a boot trail, a bear's
 ## paws and a tyre groove pressed into the town's ground and into the road's hillside, as snow_<where>.png.
 ## `-- --inn --qa-town-life <dir>` (town life): each clerk at their counter at 5 PM and a close-up of their feet
@@ -276,6 +276,10 @@ func run() -> void:
 		return
 	if "--qa-air" in OS.get_cmdline_user_args():
 		await _air_views(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-traffic" in OS.get_cmdline_user_args():
+		await _traffic_views(w, cam)
 		get_tree().quit(0)
 		return
 	if "--qa-snow" in OS.get_cmdline_user_args():
@@ -1114,6 +1118,24 @@ func _perf_ab(w: World) -> void:
 			life.visible = on
 			life.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED}
 	steps["nothing"] = func(_on): pass
+	var traffic := w.town.get_node("Traffic") as TownTraffic   # three of the town's cars held in view up the street
+	traffic.manual = true
+	for c in traffic.live():
+		traffic._put_away(c)
+	for q in [Vector2(46, -3), Vector2(39, 1), Vector2(32, 1.5)]:
+		_put_car(traffic, "square", q)
+	var t0 := Time.get_ticks_usec()
+	for _k in 60:
+		traffic.step(0.0001)
+	print("PERF Traffic step, three cars out: %.2f ms" % ((Time.get_ticks_usec() - t0) / 60000.0))
+	steps["Traffic"] = func(on): traffic.visible = on
+	var with := await _draws()
+	traffic.visible = false
+	print("PERF Traffic draw calls: %d with, %d without" % [with, await _draws()])
+	traffic.visible = true
+	if dir != "x":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("traffic_perf.png"))
 	for k in ["Smoke", "Birds", "Gusts"]:   # town.gd's air
 		steps[k] = func(on):
 			w.town.get_node(k).visible = on
@@ -1234,3 +1256,57 @@ func _air_views(w: World, cam: Camera3D) -> void:
 		gusts.blow(Vector3(47, 1.5, -15))
 		gusts._send(gusts._roof[i], w.town.get_node("Records").transform * Vector3(0, 4.9, -1.0 - i), Vector3(1.8, 0, 0.2), 0.55, -0.35)
 	await shot.call("gust_b", eye, Vector3(45, 3.0, -20), 1.1)
+
+
+## [file, way, the town spot nearest where the car stands, eye and look-at in the car's space, hour]
+const TRAFFIC := [
+	["main", "square", Vector2(0, 1.5), Vector3(-3.6, 1.6, -5.5), Vector3(0, 0.7, 0), 15.0],
+	["street", "square", Vector2(-8, 1.5), Vector3(-1.5, 2.2, 9.0), Vector3(0.5, 1.2, -8), 15.0],
+	["bridge", "square", Vector2(33, 1), Vector3(5.0, 2.2, -5.0), Vector3(0, 0.6, 0), 15.0],
+	["light", "square", Vector2(46, -3), Vector3(-2.6, 1.7, 6.5), Vector3(1.0, 1.4, -5), 15.0],
+	["corner", "square", Vector2(75, -8), Vector3(-4.5, 1.7, -4.0), Vector3(0, 0.6, 0), 15.0],
+	["maple", "maple", Vector2(3.5, -15), Vector3(-4.2, 1.7, -5.0), Vector3(0, 0.7, 0), 16.5],
+	["covered", "maple", Vector2(35, -41), Vector3(-1.0, 1.7, -7.5), Vector3(0, 0.8, 0), 16.5],
+	["turn", "elpam", Vector2(3, -6), Vector3(3.4, 0.7, -4.2), Vector3(0, 0.4, 0), 15.0],
+	["lake", "lake", Vector2(62, 18.5), Vector3(-4.0, 1.8, -4.5), Vector3(0, 0.6, 0), 15.0],
+	["roadin", "square", Vector2(-32, 1.5), Vector3(-3.5, 1.7, -6.5), Vector3(0, 0.6, 0), 15.0],
+	["evening", "square", Vector2(-4, 1.5), Vector3(-3.2, 1.5, -6.0), Vector3(0, 0.7, 0), 20.5],
+	["evening_back", "square", Vector2(10, 1.5), Vector3(-2.4, 1.9, 6.5), Vector3(0.6, 0.8, -6), 20.5],
+]
+
+## One of the town's cars put on `way` where it passes nearest the town spot `at`, fully there.
+func _put_car(tr: TownTraffic, way: String, at: Vector2) -> Dictionary:
+	var c := tr.send(way)
+	var pts: PackedVector3Array = tr.ways[way].pts
+	var best := 0
+	for i in pts.size():
+		if Vector2(pts[i].x, pts[i].z).distance_to(at) < Vector2(pts[best].x, pts[best].z).distance_to(at):
+			best = i
+	c.s = best * tr.step_m
+	c.fade = 1.0
+	c.stop = 99
+	tr._drive(c, 0.01)
+	c.node.reset_physics_interpolation()
+	return c
+
+
+func _traffic_views(w: World, cam: Camera3D) -> void:
+	var tr := w.town.get_node("Traffic") as TownTraffic
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	tr.manual = true
+	for t: Array in TRAFFIC:
+		if OS.get_environment(ONLY_ENV) != "" and not t[0] in OS.get_environment(ONLY_ENV).split(","):
+			continue
+		NightClock.hold = t[5]
+		keeper.global_position = w.town.to_global(Vector3(t[2].x, 1.0, t[2].y) + Vector3(0, 0, 14))
+		for c in tr.live():
+			tr._put_away(c)
+		var c := _put_car(tr, t[1], t[2])
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 2500:
+			cam.look_at_from_position(c.node.global_transform * (t[3] as Vector3), c.node.global_transform * (t[4] as Vector3), Vector3.UP)
+			cam.make_current()
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/traffic_%s.png" % [dir, t[0]])
+		print("QA TOWN saved traffic_", t[0])
