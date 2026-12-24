@@ -424,7 +424,7 @@ func _start_autopilot() -> void:
 		else:
 			print("tourist map: ok")
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
-		if CheckRun.TOWN.any(CheckRun.wants):
+		if CheckRun.TOWN.any(CheckRun.wants) or CheckRun.wants("train"):
 			_to_town()
 		else:
 			while _resident == null:   # quitting while the town still loads crashed on exit
@@ -610,6 +610,7 @@ func _park_at_end(ready: Callable) -> bool:
 		await get_tree().physics_frame
 	_parked_at = car.global_position
 	car.get_out()
+	Garage._dents(car).mend_all()   # being dropped here can dent it, and Dell never goes home while it is damaged
 	return ok
 
 
@@ -650,6 +651,9 @@ func _town_checks(ok: String) -> void:
 		return bad if bad != "" else town.get_node("Birds").check(player))
 	await CheckRun.part("traffic", func(): return town.get_node("Traffic").check(player))   # other people's cars round the town
 	await CheckRun.part("routines", func(): return await CheckTownRoutines.run(town.get_node("Life"), player))   # shovelling, sweeping, lamps and windows one by one
+	await CheckRun.part("train", func(): return CheckTrain.run(road.get_node("ValleyTrain"), player))   # valley_train.gd: its hours, the line, the mountains
+	await CheckRun.part("time", func(): return CheckTime.run(get_tree(), road.get_node("ValleyTrain")))   # the F9 cheat's hour, and what follows the clock
+	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
 	CheckRun.finish(get_tree(), ok)
 
 
@@ -684,6 +688,9 @@ func _far_ground_wrong() -> String:
 			if space.intersect_ray(q).is_empty():
 				return "far ground: nothing to stand on 60 m off the road at %s" % p
 			n += 1
+	var in_corner := road.to_global(Vector3(237, 25, 116))   # a corner of the apron, by the train's bridge: it had a hole
+	if space.intersect_ray(PhysicsRayQueryParameters3D.create(in_corner, in_corner + Vector3.DOWN * 4.0)).is_empty():
+		return "far ground: a hole in the snow at %s" % in_corner
 	return "" if n > 4 else "far ground: only %d spots probed" % n
 
 

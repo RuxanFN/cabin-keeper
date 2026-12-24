@@ -133,6 +133,10 @@ func run() -> void:
 		if c.get_script() and str(c.get_script().resource_path).ends_with("cheats.gd") and _want("admin"):
 			c.call("_open")
 			await _snap("admin", 1.0)
+			GameState.n["open"] = false   # the line that says the clock stands still
+			c._hour.value = 21.0 + 5.0 / 6.0
+			c._press("time")
+			await _snap("admin_time", 0.3)
 			c.call("_close")
 	# decorate
 	if _want("decor"):
