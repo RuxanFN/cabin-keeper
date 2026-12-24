@@ -38,16 +38,15 @@ var _new_btn: Button
 var _settings_btn: Button
 var _logo: Control     ## the signpost: the post, the logo on its iron arm; the menu's boards are nailed on under it
 var _col: VBoxContainer
+var _family: CenterContainer   ## the credits' photo
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
-const CREDITS := [
-	["Made by", "Kevin and Christian"],
-	["Engine", "Godot Engine, MIT license, (c) the Godot Engine contributors"],
-	["Fonts", "Silkscreen by Jason Kottke and Nunito by Vernon Adams, SIL Open Font License"],
-	["Models", "Built in Blender"],
-	["Thank you", "for playing. Stay warm."],
+const CREDITS := [   ## picture, what, who
+	["lantern", "Engine", "Godot Engine, MIT license\n(c) the Godot Engine contributors"],
+	["letter", "Fonts", "Silkscreen by Jason Kottke\nNunito by Vernon Adams\nSIL Open Font License"],
+	["axe", "Models", "Built in Blender"],
 ]
 
 
@@ -205,7 +204,7 @@ func _build_ui() -> void:
 	var main := _view_box(col, "main")
 	PixelUi.fit(main, Vector2.ZERO, 0)   # the boards keep their own distance, on their own grid
 	var at := 0
-	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", func(): _show("credits", "")], ["Quit", func(): get_tree().quit()]]:
+	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", _on_credits], ["Quit", func(): get_tree().quit()]]:
 		var b := TrailBtn.new(e[0], at)
 		at += 1
 		b.pressed.connect(func():
@@ -246,16 +245,35 @@ func _build_ui() -> void:
 	_button(saves, "Back", func(): _show("main", "start"))
 	# credits
 	var credits := _paper_box(col, "credits", "Credits")
-	var grid := GridContainer.new()   # a name column in pixel caps, the line beside it
-	grid.columns = 2
-	PixelUi.fit(grid, Vector2.ZERO, 6)
-	credits.add_child(grid)
+	var page := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 12) as HBoxContainer   # a photo, and who made what beside it
+	credits.add_child(page)
+	_family = CenterContainer.new()   # the photo is taken the first time the page opens (_on_credits)
+	page.add_child(_family)
+	var who := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 5) as VBoxContainer
+	who.alignment = BoxContainer.ALIGNMENT_CENTER
+	page.add_child(who)
+	var names := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 0) as VBoxContainer
+	names.add_child(PixelUi.label("Made with love by", "PxHead"))
+	names.add_child(PixelUi.label("Kevin & Christian", "PxBig"))
+	who.add_child(names)
+	who.add_child(PixelUi.stitches())
 	for c in CREDITS:
-		grid.add_child(PixelUi.fit(PixelUi.label(c[0].to_upper(), "PxTerm"), Vector2(64, 0), -1, true))
-		grid.add_child(PixelUi.label(c[1], "PxBody"))
-		for l in grid.get_children().slice(-2):
-			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	credits.add_child(PixelUi.gap(4))
+		var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 7) as HBoxContainer
+		var pic := PixelUi.icon_rect(c[0])
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pic)
+		var words := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 0) as VBoxContainer
+		words.add_child(PixelUi.label(c[1].to_upper(), "PxText"))
+		words.add_child(PixelUi.label(c[2], "PxHead"))   # all of this page in the pixel font (Kevin, 2026-12-24)
+		row.add_child(words)
+		who.add_child(row)
+	credits.add_child(PixelUi.gap(1))
+	var bye := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 5) as HBoxContainer
+	bye.alignment = BoxContainer.ALIGNMENT_CENTER
+	bye.add_child(PixelUi.icon_rect("cocoa"))
+	bye.add_child(PixelUi.label("Thank you for playing. Stay warm.", "PxText"))
+	credits.add_child(bye)
+	credits.add_child(PixelUi.gap(1))
 	_button(credits, "Back", func(): _show("main", "start"))
 	# settings
 	var set := _paper_box(col, "settings", "Settings")
@@ -454,8 +472,9 @@ func _thumb(save: String) -> Texture2D:
 		if img == null:
 			return null
 		img.save_png(p)
-	var k := maxf(48.0 / img.get_width(), 27.0 / img.get_height())   # one picture pixel per art pixel, like the rest of the menu
-	img.resize(maxi(48, roundi(img.get_width() * k)), maxi(27, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+	var size := Vector2(48, 27) * PixelUi.px()   # a photo, not pixel art: one picture pixel per screen pixel (Kevin, 2026-12-24)
+	var k := maxf(size.x / img.get_width(), size.y / img.get_height())
+	img.resize(ceili(img.get_width() * k), ceili(img.get_height() * k), Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(img)
 
 
@@ -494,6 +513,12 @@ func _on_saves() -> void:
 	first.grab_focus.call_deferred()
 
 
+func _on_credits() -> void:
+	if _family.get_child_count() == 0:
+		_family.add_child(KeeperPhoto.family(Vector2(112, 124)))
+	_show("credits", "")
+
+
 func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "PxCard"
@@ -512,7 +537,7 @@ func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	PixelUi.fit(pic, Vector2(48, 27))
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if g.is_empty() else CanvasItem.TEXTURE_FILTER_LINEAR   # the sketch is pixel art
 	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else load(PixelUi.ART % "empty")
 	frame.add_child(pic)
 	h.add_child(frame)
@@ -648,6 +673,11 @@ func _run_check() -> void:
 	_settings_btn.button_up.emit()
 	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:
 		return _fail("a signpost board shows Godot's focus outline after a click")
+	_on_credits()
+	await get_tree().process_frame
+	var page: Vector2 = _views.credits.get_combined_minimum_size() / PixelUi.px()
+	if _family.get_child_count() != 1 or page.x > 640 or page.y > 360:
+		return _fail("the credits have no photo, or do not fit 640x360 art pixels: %s" % page)
 	_start_btn.pressed.emit()
 	await get_tree().process_frame
 	if not _views.keeper.visible:
@@ -687,6 +717,9 @@ func _snap_to(dir: String, n: String) -> void:
 ## `godot --path godot res://scenes/title.tscn -- --ui-shots <dir>`: the title and its settings and keeper views, then quits.
 func _ui_shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
+	if "--text" in _args:   # a text size: 0 Normal, 1 Large, 2 Largest
+		GameState.settings["text"] = int(_args[_args.find("--text") + 1])
+		PixelUi.refresh()
 	await get_tree().create_timer(7.0).timeout
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
@@ -702,8 +735,9 @@ func _ui_shots(dir: String) -> void:
 		await _snap_to(dir, "title_settings_" + t)
 	_show("keeper", "")
 	await _snap_to(dir, "title_keeper")
-	_show("credits", "")
+	_on_credits()
 	await _snap_to(dir, "title_credits")
+	GameState.save_game()   # slot 1 (scratch) with a picture
 	_on_saves()
 	await _snap_to(dir, "title_saves")
 	_saved = true   # the menu with a run to continue (a scratch save)
