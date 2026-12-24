@@ -85,7 +85,7 @@ var view_fp := true            ## from the driver's seat (V swaps to the chase c
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
-var _engine: EngineSynth          ## the engine and the wind: baked rev loops blended by rpm and throttle (engine_synth.gd)
+var _engine: EngineSynth          ## the engine and the wind: rev loops blended by rpm (engine_synth.gd)
 var _one: AudioStreamPlayer3D      ## the doors
 var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
@@ -165,6 +165,7 @@ func _ready() -> void:
 		Fx.vapor_mat(_puffs).set_shader_parameter("soft", 0.12)
 		ex.add_child(_puffs)
 	_engine = EngineSynth.new()
+	_engine.wagon = true
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
 	_brk = AudioStreamPlayer3D.new()
@@ -199,7 +200,7 @@ func _sound(n: String, db := 0.0, p: AudioStreamPlayer3D = null) -> void:
 	p.play()
 
 
-## The engine bed (EngineSynth: baked rev loops blended by rpm and throttle, and the wind),
+## The engine bed (EngineSynth: the V8's rev loops blended by rpm, louder on the throttle, and the wind),
 ## fading out when switched off. The brakes: the recorded soft stop plays while you brake from speed and fades when you let go.
 func _engine_sound(dt: float) -> void:
 	var want := 1.0 if driving and _engine_on > 0.0 else 0.0
