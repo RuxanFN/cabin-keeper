@@ -418,6 +418,11 @@ func _start_autopilot() -> void:
 			CheckRun.fail("sled run: %s" % bad)
 		else:
 			print("sled run: ok")
+		bad = await load("res://scripts/check_tourist_map.gd").new().run(self, get_parent().get_node("Inn"))
+		if bad != "":
+			CheckRun.fail("tourist map: %s" % bad)
+		else:
+			print("tourist map: ok")
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
 		if CheckRun.TOWN.any(CheckRun.wants):
 			_to_town()

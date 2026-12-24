@@ -81,9 +81,9 @@ func _ready() -> void:
 	_shop.add_child(_shop_page)
 
 
-## The HUD steps aside for a menu. It stays for a conversation and the notebook: the night goes on behind them.
+## The HUD steps aside for a menu. It stays for a conversation, the notebook and the map: the night goes on behind them.
 func _cover() -> void:
-	var menu: bool = pause_menu.visible or GameState.ui_open and not GameState.n.get("convoOn", false) and not get_tree().get_nodes_in_group("notebook").any(func(b): return b.open)
+	var menu: bool = pause_menu.visible or GameState.ui_open and not GameState.n.get("convoOn", false) and not GameState.n.get("nbOpen", false)
 	_parts.visible = not menu
 	_keys.visible = not (drive_fp or drive_chase or sledding or menu)
 

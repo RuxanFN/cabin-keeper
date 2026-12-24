@@ -54,6 +54,9 @@ func _ready() -> void:
 	var notebook := Notebook.new()
 	notebook.name = "Notebook"
 	$Inn.add_child(notebook)   # J: the keeper's notebook (port PR 18)
+	var tourist_map := TouristMap.new()
+	tourist_map.name = "TouristMap"
+	$Inn.add_child(tourist_map)   # M: the fold-out map; after the notebook, whose _process also sets hands.drop
 	await LoadingScreen.step(0.62)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
 	await LoadingScreen.step(0.64)
@@ -300,6 +303,10 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/notebook_shots.gd").new()
 		ns.dir = args[args.find("--nb-shots") + 1]
 		add_child(ns)
+	if "--map-shots" in args:   # the tourist map unfolding (tools/map_shots.gd)
+		var ms: Node = load("res://tools/map_shots.gd").new()
+		ms.dir = args[args.find("--map-shots") + 1]
+		add_child(ms)
 	if "--photo-shots" in args:   # photo mode's panel, frames and the album (tools/photo_shots.gd)
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]
