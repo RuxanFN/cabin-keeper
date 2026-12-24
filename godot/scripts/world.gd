@@ -135,6 +135,7 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 			n.prebuilt = true
 	if SOLID.misses:
 		print("world: %d collider shapes so far were not in data/colliders.res and were read back from the GPU (a stall): rebake it (static_collision.gd)" % SOLID.misses)
+	SOLID.slice(z)
 	if p == ROAD:   # the same for the road: adding it whole was a 370 ms frame under the loading screen
 		z.set("fed_later", true)
 		var road_pieces: Array = []
@@ -155,7 +156,7 @@ func _split(node: Node, out: Array) -> void:
 		c.owner = null   # back in _feed: owners must be ancestors when a node is added
 		node.remove_child(c)
 		var plain: bool = c.get_script() == null or c.get_script() == SOLID
-		if plain and c.find_children("*", "", true, false).size() > PIECE:
+		if plain and (c.find_children("*", "", true, false).size() > PIECE or c.has_meta("slices") or c.find_children("*", "StaticBody3D", true, false).any(func(b): return b.has_meta("slices"))):
 			_split(c, out)
 
 
@@ -240,6 +241,7 @@ func load_progress() -> float:
 ## are built: nothing is left that stalls the main thread. The loading screen waits for this.
 func settled() -> bool:
 	if SnowTrails.inst:
+		SnowTrails.inst.hold = not _pending.is_empty()   # reading a mesh back waits for every upload still under way: 200-300 ms while the town loads
 		SnowTrails.inst.rush = true   # asked only while the loading screen waits; it stops asking once settled
 	var done: bool = road != null and _resident != null and (SnowTrails.inst == null or SnowTrails.inst.gathered()) \
 		and _resident.get_node("Life").warmed

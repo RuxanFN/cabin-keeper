@@ -112,8 +112,11 @@ func _ready() -> void:
 	await LoadingScreen.step(0.98)   # one a frame: together they held it for 700-970 ms
 	$Inn.add_child(Winter.new($Inn))   # 2.0: deeper snow, longer icicles and the solstice's things as the nights go by
 	await LoadingScreen.step(0.98)
-	$Inn.add_child(SledRun.new())   # 2.0: the run down the High Pass mountain to the main road (in the inn's space, like the road)
+	var sled := SledRun.new()
+	$Inn.add_child(sled)   # 2.0: the run down the High Pass mountain to the main road (in the inn's space, like the road)
 	await LoadingScreen.step(0.98)
+	while LoadingScreen.active and not sled.built:   # a slice of its hill a frame
+		await LoadingScreen.step(0.98)
 	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
@@ -485,6 +488,8 @@ func _check_pass2() -> void:
 		bad = "window snow: %d sills, %d lintels (want 3 and 3)" % [sills, heads]
 	if bad == "":
 		bad = _models_missing()
+	if bad == "":
+		bad = _yard.get_script().check_slices()
 	var stir: CurtainStir = inn.dress.stir
 	if bad == "" and (stir == null or stir.mats.size() != 4 or stir.door == null):   # cloth and dark folds, for the windows and for the loft's own
 		bad = "the curtains have no draught shader or no door to watch"

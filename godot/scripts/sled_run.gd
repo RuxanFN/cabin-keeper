@@ -163,7 +163,7 @@ func _ready() -> void:
 	add_to_group("sled_run")
 	for v_ in data().h:
 		h.append(v_)
-	_course()
+	await _course()
 	await LoadingScreen.step(0.98)   # a frame each under the loading screen; everyone else waits for `built`
 	_ice()
 	await LoadingScreen.step(0.98)
@@ -187,6 +187,7 @@ func _ground(px: float, pz: float) -> float:
 	return 0.0
 
 
+const SOLID := preload("res://scripts/static_collision.gd")
 static var _made: Node = null   ## the course, made ahead by prepare()
 
 
@@ -200,6 +201,7 @@ static func _make() -> Node:
 	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "SledRunSnow" or String(mi.name).begins_with("Set_") and not String(mi.name) in NOT_SOLID:
 			mi.create_trimesh_collision()
+	SOLID.slice(lib)
 	return lib
 
 
@@ -207,7 +209,15 @@ static func _make() -> Node:
 func _course() -> void:
 	var lib := _made if _made else _make()
 	_made = null
+	var slices: Array = []
+	for cs in lib.find_children("*", "CollisionShape3D", true, false):
+		if cs.get_parent().has_meta("slices"):
+			slices.append([cs.get_parent(), cs])
+			cs.get_parent().remove_child(cs)
 	add_child(lib)
+	for q in slices:
+		await LoadingScreen.step(0.98)
+		q[0].add_child(q[1])
 	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "SledRunSnow":
 			var m := SnowLook.make(SnowLook.SNOW, false, 1)

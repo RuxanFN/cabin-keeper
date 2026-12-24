@@ -272,7 +272,8 @@ func _leave(packed: PackedScene) -> void:
 		if is_instance_valid(n):
 			n.process_mode = Node.PROCESS_MODE_INHERIT
 	if SnowTrails.inst:
-		SnowTrails.inst.rush = false   # (world.gd settled set it)
+		SnowTrails.inst.rush = false   # (world.gd settled set them)
+		SnowTrails.inst.hold = false
 	if world:
 		print("loading: the world settled in %.1f s (%s)" % [w_wait, "ok" if w_wait < WORLD_MAX else "gave up waiting"])
 	_goal = WORLD_END
