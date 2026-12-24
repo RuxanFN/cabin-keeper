@@ -414,13 +414,13 @@ def holed(M, y0, y1, x0, x1, z0, z1, holes):
         a_, b_ = max(h[0], x0), min(h[1], x1)
         if h[2] - z0 > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + h[2]) / 2), (b_ - a_, y1 - y0, h[2] - z0))
         if z1 - h[3] > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (h[3] + z1) / 2), (b_ - a_, y1 - y0, z1 - h[3]))
-def clay_shell(name, x, w, d, T, FL, CH, RF, FH, panes, door, light, keeper, solid=(), glass=(), steps=True):
+def clay_shell(name, x, w, d, T, FL, CH, RF, FH, panes, door, light, keeper, solid=(), glass=(), steps=True, gaps=()):
     """A shop you only see in clay (build_<shop>.py, build_<shop>_inside.py): its colliders, window glass, ceiling and markers.
     w x d, walls T thick, floor FL, ceiling CH, roof RF, the front wall's top FH; panes and door: openings (x0, x1, z0, z1),
-    glass in the panes; solid, glass: more boxes (centre, size)."""
+    glass in the panes; solid, glass: more boxes (centre, size); gaps: openings without glass."""
     root = item('Town_' + name.lower(), x); g = empty(name + 'Body', (0, 0, 0)); X2 = w / 2
     W = Mesher()
-    holed(W, 0, T, -X2, X2, -.4, FH, [*panes, door])
+    holed(W, 0, T, -X2, X2, -.4, FH, [*panes, *gaps, door])
     for sx in (-1, 1): W.box((sx * (X2 - T / 2), d / 2, (RF - .4) / 2), (T, d, RF + .4))
     W.box((0, d - T / 2, (RF - .4) / 2), (w - 2 * T, T, RF + .4))
     W.box((0, d / 2, (FL - .43) / 2), (w - 2 * T, d - 2 * T, FL + .37)); W.box((0, d / 2 + .2, RF + .09), (w + .1, d - .3, .18))

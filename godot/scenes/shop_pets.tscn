@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/town_pets.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_pets.glb" id="clay1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_pets_in.glb" id="clay2"]
+
+[node name="Shop" type="Node3D"]
+script = ExtResource("1")
+title = "Tall Pines Pet Super Center"
+kind = "pets"
+counter = Vector3(-3.55, 0.06, -4.55)
+door_x = -4.1
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("clay1")]
+
+[node name="Inside" parent="Model" instance=ExtResource("clay2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(-3.4, 2.95, -2.4)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(0.6, 2.95, -2.4)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(4, 2.95, -4.4)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(-1, 2.95, -6.4)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="SignLight" type="OmniLight3D" parent="."]
+position = Vector3(-1.5, 3.9, 2.6)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.8
+omni_range = 6

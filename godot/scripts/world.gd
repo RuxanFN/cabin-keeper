@@ -634,6 +634,12 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("homes", func(): return await CheckTownHome.run(town.get_node("Life"), player))   # house 12: the door, the room, bedtime
 	await CheckRun.part("crowd", func(): return await CheckTownLife.crowd(self, player))   # the background crowd: size by hour, out of view, the cap
 	await CheckRun.part("hall", func(): return await town.get_node("TownHall").walk_in_check(player))   # shop.gd: in through the town hall's door, the clerk's panel
+	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's seven doors, its panel; cinema.gd's bulbs and film
+		for s in CheckShopProps.EAST:
+			var why: String = await town.get_node(s).walk_in_check(player)
+			if why != "":
+				return why
+		return town.get_node("Cinema").check())
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
 	await CheckRun.part("batch", _batch_wrong)
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
