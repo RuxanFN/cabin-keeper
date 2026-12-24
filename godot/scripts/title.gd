@@ -11,6 +11,7 @@ const YARD := preload("res://assets/models/inn_yard.glb")
 const INN := preload("res://scenes/inn.tscn")
 const LOGO := preload("res://assets/cabin-logo.svg")
 const INTRO := preload("res://scenes/intro.tscn")
+const LOGO_AT := Vector2(18, 7)   ## where the logo hangs beside the post, in TrailBtn's art pixels
 const CREAM := Color("#FFF6E8")
 const AMBER := Color("#F2C14E")
 const INK := Color(0.18, 0.12, 0.1, 0.95)
@@ -32,12 +33,11 @@ var _busy := false
 var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
-var _start_btn: SignBtn
+var _start_btn: TrailBtn
 var _new_btn: Button
 var _settings_btn: Button
-var _logo: TextureRect
+var _logo: Control     ## the signpost: the post, the logo on its iron arm; the menu's boards are nailed on under it
 var _col: VBoxContainer
-var _col_y := 0.0     ## where the column starts (`.tcol` top); a taller view moves it up to clear the bottom edge
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
@@ -169,8 +169,6 @@ func _process(dt: float) -> void:
 		_drift(_t)
 		if far > 0.0:
 			_fly_in()
-	if _logo:
-		_logo.rotation = sin(_t * 9.0) * 0.012   # the hanging sign sways a little on its chains
 
 
 func _build_ui() -> void:
@@ -190,64 +188,38 @@ func _build_ui() -> void:
 	sm.set_shader_parameter("s2", 0.75 / 1.0)   # the last stop is at 75% of the radius, then clear
 	sm.set_shader_parameter("lin_from", 0.55)
 	_ui.add_child(shade)
-	var col := VBoxContainer.new()   # `.tcol`: padding-left max(7vw, 32), top max(24, 50vh - 24u): 4u higher than 1.0, at Kevin's request
-	col.position = Vector2(maxf(vp.x * 0.07, 32.0), maxf(24.0, vp.y * 0.5 - u * 24.0))
+	var col := VBoxContainer.new()   # placed by _fit_column
 	col.add_theme_constant_override("separation", 0)
 	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
 	_col = col
-	_col_y = col.position.y
-	var logo := TextureRect.new()   # `.tname img`: clamp(240, 29u, 540) wide, margin-bottom 3u
-	logo.texture = LOGO
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_SCALE
-	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var lw := clampf(u * 29.0, 240.0, 540.0)
-	logo.custom_minimum_size = Vector2(lw, lw * float(LOGO.get_height()) / float(LOGO.get_width()))
-	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	logo.pivot_offset = Vector2(lw * 0.5, 0.0)   # it hangs from its top edge
-	logo.z_index = 1   # in front of the Continue sign's chain tops
-	col.add_child(logo)
-	_logo = logo
+	_logo = Control.new()
+	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_logo.draw.connect(_draw_signpost)
+	col.add_child(_logo)
 	Boot.pump()
-	var gap := Control.new()
-	gap.custom_minimum_size.y = u * 1.0   # 1.0 has 3u; less, so Continue sits higher
-	col.add_child(gap)
-	_gap = gap
-	var main_gap := gap.custom_minimum_size.y
-	gap.set_meta("main", main_gap)
+	_gap = Control.new()
+	col.add_child(_gap)
 	# main
 	var main := _view_box(col, "main")
-	var row := HBoxContainer.new()   # keeps the sign and the menu from stretching to the column's width
-	main.add_child(row)
-	var list := VBoxContainer.new()
-	PixelUi.fit(list, Vector2.ZERO, 1)
-	row.add_child(list)
-	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two ropes, as wide as its KEEPER board (Kevin, 2026-12-23)
-	_start_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_start_btn.pressed.connect(func():
-		if not _busy:
-			_on_start())
-	list.add_child(_start_btn)
-	Boot.pump()
-	var sgap := Control.new()
-	sgap.custom_minimum_size.y = 3 * TrailBtn.k()   # the post's snowy top
-	list.add_child(sgap)
-	TrailBtn.post(list)
+	PixelUi.fit(main, Vector2.ZERO, 0)   # the boards keep their own distance, on their own grid
 	var at := 0
-	for e in [["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", func(): _show("credits", "")], ["Quit", func(): get_tree().quit()]]:
+	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", func(): _show("credits", "")], ["Quit", func(): get_tree().quit()]]:
 		var b := TrailBtn.new(e[0], at)
 		at += 1
 		b.pressed.connect(func():
 			if not _busy:
 				e[1].call())
-		list.add_child(b)
+		main.add_child(b)
 		Boot.pump()
-		if e[0] == "New game":
-			_new_btn = b
-		elif e[0] == "Settings":
-			_settings_btn = b
+		match e[0]:
+			"Continue":
+				_start_btn = b
+			"New game":
+				_new_btn = b
+			"Settings":
+				_settings_btn = b
 	_refresh_main()
 	# confirm
 	var confirm := _paper_box(col, "confirm", "Start a new game?")
@@ -298,6 +270,7 @@ func _build_ui() -> void:
 	Boot.pump()
 	_build_footer(vp, u)
 	_show("main", "start")
+	get_tree().root.size_changed.connect(_fit_column)
 	col.minimum_size_changed.connect(_fit_column)   # a settings tab or a bigger text size changes the view's height
 	_fade_in(main)
 
@@ -385,13 +358,9 @@ func _first_button(n: Node) -> Control:
 
 func _refresh_main() -> void:
 	_new_btn.visible = _saved
-	_start_btn.text = _start_text().to_upper()
-	_start_btn.night = int(GameState.g.night) if _saved else -1
+	_start_btn.text = "Continue" if _saved else "New game"
+	_start_btn.note = "NIGHT %d" % int(GameState.g.night) if _saved else ""
 	_start_btn.coins = int(GameState.g.coins)
-
-
-func _start_text() -> String:
-	return "Continue" if _saved else "New game"
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -599,14 +568,34 @@ func _keeper_pick(keeper: String) -> Button:
 	return b
 
 
-## Keeps the column clear of the bottom edge: a tall view starts higher. Only the main view has the logo.
+## Places the column. The main menu is the signpost, all of it on TrailBtn's grid; every other page has no logo, and a tall one
+## starts higher to keep clear of the bottom edge.
 func _fit_column() -> void:
-	var floor_y := DisplayServer.window_get_size().y - 10.0 * PixelUi.px()
-	_gap.custom_minimum_size.y = _gap.get_meta("main") if _view == "main" else (PixelUi.SIGN_UP + 8.0) * PixelUi.px()   # room for a panel's own sign
-	_logo.visible = _view == "main"
-	var h := _col.get_combined_minimum_size().y 
-	_col.position.y = maxf(16.0, minf(_col_y, floor_y - h))
+	var vp := Vector2(get_tree().root.size)
+	var main := _view == "main"
+	var k := TrailBtn.k() if main else PixelUi.px()
+	_logo.visible = main
+	_logo.custom_minimum_size = Vector2(LOGO_AT.x + 116, LOGO_AT.y + 90) * k   # the logo is 58x45 of its own pixels, two of ours each
+	_gap.custom_minimum_size.y = (4.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
+	var h := _col.get_combined_minimum_size().y
+	var y := (vp.y - h) * 0.42 if main else minf(vp.y * 0.5 - UiStyle.u() * 24.0, vp.y - 10.0 * k - h)
+	_col.position = (Vector2(maxf(vp.x * 0.07, 32.0), maxf(y, 16.0)) / k).floor() * k
 	_col.size = Vector2.ZERO   # shrink to the view that shows
+	_logo.queue_redraw()
+
+
+## The post from above the logo down past the bottom of the screen, the logo hung from it by its own iron arm. Everything stays
+## level and on whole pixels: turned even a little, unsmoothed pixel art tears into steps (Kevin, 2026-12-24).
+func _draw_signpost() -> void:
+	var k := TrailBtn.k()
+	var ci := _logo.get_canvas_item()
+	var foot := ceilf((_logo.get_viewport_rect().size.y - _logo.global_position.y) / k)
+	PixelUi.box_at("post", 1, 6, 1, 2, k).draw(ci, Rect2(TrailBtn.POST_X * k, 0, 10 * k, foot * k))
+	var src := LOGO.get_width() / 58.0   # the picture's pixels per logo pixel
+	var arm := LOGO_AT.y + 6.0           # the arm's top: row 3 of the logo
+	_logo.draw_texture_rect(LOGO, Rect2(LOGO_AT * k, Vector2(116, 90) * k), false)
+	_logo.draw_texture_rect_region(LOGO, Rect2((TrailBtn.POST_X + 5) * k, arm * k, (LOGO_AT.x + 3 - TrailBtn.POST_X) * k, 8 * k), Rect2(8.25 * src, 3 * src, src * 0.5, 4 * src))   # a slice of it, drawn out to the post
+	PixelUi.box_at("bracket", 0, 0, 0, 0, k).draw(ci, Rect2((TrailBtn.POST_X - 2) * k, (arm - 1) * k, 30 * k, 27 * k))
 
 
 ## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
@@ -629,7 +618,7 @@ func show_menu() -> void:
 ## The menu comes up one piece at a time: the sign, then each button 80 ms apart.
 func _fade_in(main: Control, wait := 0.5) -> void:
 	var pieces: Array = [_logo]
-	pieces.append_array(main.get_child(0).get_child(0).get_children())   # the menu's buttons, one by one
+	pieces.append_array(main.get_children())   # the menu's buttons, one by one
 	var i := 0
 	for p in pieces:
 		if not (p is CanvasItem):
@@ -648,8 +637,13 @@ func _fade_in(main: Control, wait := 0.5) -> void:
 ## Presses New game > Granddaughter, lets the intro load and skip, and passes once the inn scene is up with a fresh save.
 func _run_check() -> void:
 	await get_tree().process_frame
-	if not (_start_btn is SignBtn and _start_btn.visible and _start_btn.text == "NEW GAME" and _start_btn.night == -1):   # --check uses its own scratch save, so there is none
-		return _fail("expected the sign to read New game, with no run under it, on a fresh save; got '%s'" % _start_btn.text)
+	if not (_start_btn.visible and _start_btn.text == "New game" and _start_btn.note == "" and not _new_btn.visible):   # --check uses its own scratch save, so there is none
+		return _fail("expected the first board to read New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
+	for b in _views.main.get_children():
+		if TrailBtn.WORD_X + PixelUi.width(b.text) + 12 > TrailBtn.BOARD:
+			return _fail("'%s' does not fit on its signpost board" % b.text)
+	if _view == "main" and not (_col.position / TrailBtn.k()).is_equal_approx((_col.position / TrailBtn.k()).round()):
+		return _fail("the title's signpost is off the art grid")
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
 	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:

@@ -34,7 +34,7 @@ const PAPER_LINE := Color("#E8D0A8")
 const INK := Color("#4A2E24")
 const INK_SOFT := Color("#704A34")
 # The logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in assets/cabin-logo.svg;
-# C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match). The Continue sign and every heading use it.
+# C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match). The title's menu and every heading use it.
 const BIG := {
 	"A": [".####.", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
 	"B": ["#####.", "##..##", "##..##", "#####.", "##..##", "##..##", "#####."],
@@ -552,7 +552,7 @@ static func _shed(b: Control, n := 10, life := 0.6) -> void:
 		s.spread = 70.0
 		s.color = SNOW_LO if falls else SNOW   # it shows on cream paper too
 		b.add_child(s, false, Node.INTERNAL_MODE_FRONT if falls else Node.INTERNAL_MODE_DISABLED)   # internal: a panel's first child stays its page
-	var p := px()
+	var p := TrailBtn.k() if b is TrailBtn else px()
 	s.position = Vector2(b.size.x * 0.5, p)
 	s.emission_rect_extents = Vector2(b.size.x * 0.45, p)
 	s.initial_velocity_min = 12.0 * p

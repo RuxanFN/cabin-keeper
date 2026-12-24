@@ -11,7 +11,7 @@ PAL = {
     "d": "#A8703F", "c": "#D9A871", "C": "#EFCB98",                                                # cut end grain
     "s": "#F7FBFF", "t": "#DCE7F3", "b": "#B9CBE0",                                                # snow
     "p": "#FAECD0", "q": "#F3E0BC", "r": "#E8D0A8", "y": "#FFF8E6", "k": "#C9A97E",                  # paper
-    "n": "#4B3A35", "N": "#B5A39A",                                                                # iron
+    "n": "#4B3A35", "D": "#7A6560", "N": "#B5A39A",                                                                # iron
     "g": "#FFC983", "G": "#FFE7A8", "o": "#D9963F", "O": "#B86E2C", "v": "#C3A68A", "V": "#D2B99F", "u": "#AD8F74", "U": "#8F725B",
     "P": "#FBE3DC",                                                                                # a cross word's blush
     "f": "#C8423A", "F": "#E8705E", "e": "#3E6B3A", "E": "#5E8F4A"}
@@ -144,8 +144,8 @@ def states(name, top, snowy, rows=17, nails=True, shift=0):
 
 # ---- the title's signpost ------------------------------------------------------------------------------
 def arrow(n, down=False):
-    """A board cut to a point, 15 rows under 4 of snow. `n` moves the grain and the snow along, so no two neighbours match."""
-    w, top, rows = 8 + PW + 16, 4, 15
+    """A board cut to a point, 17 rows under 4 of snow. `n` moves the grain and the snow along, so no two neighbours match."""
+    w, top, rows = 8 + PW + 16, 4, 17
     a = Art(w, top + rows + 1); y = top; bw = w - 8
     reach = lambda j: bw + min(j, rows - 1 - j)   # where row j ends
     if not down:
@@ -155,8 +155,9 @@ def arrow(n, down=False):
         edge = j in (0, rows - 1); a.rect(1 if edge else 0, y + j, reach(j) - (1 if edge else 0), 1, "#")
         if not edge: a.rect(1, y + j, reach(j) - 2, 1, "h" if j == 1 else "l" if j == rows - 2 else "w")
     a.put(1, y + 1, "H"); a.rect(1, y + 2, 1, rows - 5, "h")
-    a.wrapmarks(8, y, PW, n * 23, [(2, 3, "mmmmmmm"), (15, 3, "hhhh"), (28, 3, "mmmmmmmm"), (44, 3, "mmmm"), (55, 3, "hhhhh"), (0, 11, "mmmmmm"), (12, 12, "mmmmm"), (20, 11, "hhhhhh"), (33, 12, "mmmmmm"), (43, 11, "hhhh"), (52, 12, "mmmmmmm")])
-    a.marks(bw - 8, y, [(2, 4, "mmmm"), (4, 10, "mmmm")]); a.map(4, y + 6, ["Nn", "nn"])
+    # grain only along the foot: the rows above it are the letters', and a dark mark there reads as an underscore
+    a.wrapmarks(8, y, PW, n * 23, [(0, 14, "mmmmmmmmm"), (24, 14, "mmmmmm"), (35, 14, "mmmmmmmmmmm"), (57, 14, "mmmm")])
+    a.map(8, y + 6, ["Nn", "nn"]); a.map(8, y + 11, ["Nn", "nn"])   # two nails, over the post
     drift, hang = "1222233332222111112222333332222111122223333222211112233322221111", "1111111111111111111111111111111111111111111111111111111111111111"
     k = n * 19; D, G = drift[k:] + drift[:k], hang[k:] + hang[:k]
     snow(a, 1, y + 1, "1222223" + D + "2222211", "0122111" + G + "1111110")
@@ -173,17 +174,15 @@ def drift():
     for x in range(28): a.im.putpixel((x, 7), PAL["b"] if 2 < x < 25 else (0, 0, 0, 0))
     return a
 
-LANTERN = [
-    "..NNNNN....", ".N.....N...", ".N.....n...", ".N....###..", ".N...#nNn#.", ".N..#######", ".N..#oGGGo#", ".N..#GyyyG#", ".N..#GyyyG#", ".N..#gGyGg#", ".N..#ogggo#", "NN..#######", "N....#nnn#."]
-def lantern():
-    """The lantern on a picked board: it hangs from an iron hook at the tip, in a pool of warm light that falls off in three steps."""
-    a = Art(37, 37)
-    for y in range(37):
-        for x in range(37):
-            d = math.hypot(x - 18, y - 18)
-            d += 0.9 if (x + y) % 2 else -0.9   # each step's edge is dithered, so no ring shows
-            if d < 17.4: a.im.putpixel((x, y), (255, 150, 50, 24 if d > 13.5 else 54 if d > 9.5 else 96))
-    return a.map(11, 10, LANTERN)
+def bracket():
+    """The iron that holds the logo's arm to the post: a collar round the post, a foot lower down and a brace between them."""
+    a = Art(30, 27)
+    for i in range(17):   # the brace, 45 degrees, from the foot up to the arm
+        for k, c in enumerate("#Dn#"): a.put(11 + i, 21 - i + k, c)
+    for y, h in ((0, 10), (19, 8)):
+        a.rect(0, y, 14, h, "#"); a.rect(1, y + 1, 12, h - 2, "n"); a.rect(1, y + 1, 12, 1, "D")
+        a.put(6, y + h // 2, "N"); a.put(7, y + h // 2, "D")
+    return a
 
 # ---- small parts -------------------------------------------------------------------------------------
 def sign():
@@ -380,7 +379,7 @@ if __name__ == "__main__":
     plank(0, False, False, 15, False, grain=False).recolour(LIT).save("row_lit")   # a picked line of words: its grain only at the ends, never behind them
     for n, k in enumerate("abc"):
         arrow(n).save("arrow_" + k); arrow(n).recolour(LIT).save(f"arrow_{k}_lit"); arrow(n, True).recolour(LIT).save(f"arrow_{k}_down")
-    post().save("post"); drift().save("drift"); lantern().save("lantern")
+    post().save("post"); drift().save("drift"); bracket().save("bracket")
     sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
