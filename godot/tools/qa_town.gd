@@ -1,6 +1,7 @@
 extends Node
 ## Dev helper: `godot_console --path godot -- --inn --qa-town <dir>` streams Maplewood Falls in at once (no drive), then
 ## saves views of it (entrance, the square, the bridges, the falls, the lake...) at 5 PM and 9 PM as town_<view>_<hour>.png.
+## With `--qa-air` it saves only the chimney smoke, the pigeons and crows and a gust (air_<view>.png).
 ## With `--qa-snow` it saves only close-ups of the world's snow denting like the yard's (SnowTrails): a boot trail, a bear's
 ## paws and a tyre groove pressed into the town's ground and into the road's hillside, as snow_<where>.png.
 ## `-- --inn --qa-town-life <dir>` (town life): each clerk at their counter at 5 PM and a close-up of their feet
@@ -271,6 +272,10 @@ func run() -> void:
 		return
 	if "--qa-town-life" in OS.get_cmdline_user_args():
 		await _life_views(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-air" in OS.get_cmdline_user_args():
+		await _air_views(w, cam)
 		get_tree().quit(0)
 		return
 	if "--qa-snow" in OS.get_cmdline_user_args():
@@ -1109,6 +1114,10 @@ func _perf_ab(w: World) -> void:
 			life.visible = on
 			life.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED}
 	steps["nothing"] = func(_on): pass
+	for k in ["Smoke", "Birds", "Gusts"]:   # town.gd's air
+		steps[k] = func(on):
+			w.town.get_node(k).visible = on
+			w.town.get_node(k).process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 	steps["physics server"] = func(on): PhysicsServer3D.set_active(on)
 	steps["navigation server"] = func(on): NavigationServer3D.set_active(on)
 	steps["townsfolk drawn"] = func(on): life.visible = on
@@ -1138,6 +1147,8 @@ func _perf_ab(w: World) -> void:
 		if n != w and n != self and n != w.town and n != life and n.get_script():
 			steps["scripts of %s %s" % [n.name, n.get_script().resource_path.get_file()]] = func(on): n.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 	for k in steps:
+		if OS.get_environment(ONLY_ENV) != "" and not k in OS.get_environment(ONLY_ENV).split(","):
+			continue
 		var ms := {true: [], false: []}
 		for i in (16 if not k.begins_with("scripts") else 8):
 			var on := i % 2 == 0
@@ -1169,3 +1180,57 @@ func _frames(n: int) -> String:
 		ts.append((now - last) / 1000.0)
 		last = now
 	return load("res://tools/perf_walk.gd").spread(ts)
+
+
+## Chimney smoke by day, at supper and at night, the pigeons feeding and going up, the crows on their ridge and at the bell, a gust.
+func _air_views(w: World, cam: Camera3D) -> void:
+	var ev: String = GameState.n.get("event", "calm")
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	var birds := w.town.get_node("Birds") as TownBirds
+	var gusts := w.town.get_node("Gusts") as TownGusts
+	var shot := func(file: String, eye: Vector3, to: Vector3, secs: float) -> void:
+		cam.look_at_from_position(w.town.to_global(eye), w.town.to_global(to), Vector3.UP)
+		cam.make_current()
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < secs * 1000.0:
+			GameState.n.event = ev
+			keeper.global_position = w.town.to_global(Vector3(44, 1.0, 2))
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/air_%s.png" % [dir, file])
+		print("QA TOWN saved ", file)
+	NightClock.hold = 12.0
+	await shot.call("noon", Vector3(45, 14, 12), Vector3(20, 5, -35), 14.0)
+	var on: Array = birds.birds.filter(func(b): return b.st == "ground")
+	print("QA AIR pigeons on the square: ", on.size(), " crows on the ridge: ", birds._count(true, "perch"))
+	await shot.call("square", Vector3(53, 1.7, -14), TownBirds.SQUARE, 3.0)
+	if not on.is_empty():
+		for i in 2:
+			var p: Vector3 = on[i * (on.size() - 1)].g.position
+			await shot.call("pigeon%d" % i, p + Vector3(-1.2, 0.5, 0.9), p + Vector3.UP * 0.12, 0.1)
+	birds.scatter()
+	await shot.call("scatter", Vector3(56, 1.7, -14), TownBirds.SQUARE + Vector3.UP * 2.0, 0.9)
+	var up: Array = birds.birds.filter(func(b): return not b.crow and b.st == "fly")
+	if not up.is_empty():
+		var p: Vector3 = up[0].g.position
+		await shot.call("flying", p + Vector3(1.3, 0.3, 1.3), p, 0.0)
+	await shot.call("roof", birds._slots[2] + Vector3(-5, 1.0, 3), birds._slots[2], 7.0)
+	var ridge := birds._crow_slots[2]
+	await shot.call("crows", ridge + Vector3(-6, 0.8, 3.0), ridge, 1.0)
+	birds._bell(1)
+	await shot.call("bell", Vector3(97, 2.0, -24), Vector3(101, 15, -48), 4.5)
+	NightClock.hold = 18.5
+	await shot.call("supper", Vector3(12, 9.0, -33), Vector3(14, 7.5, -48), 14.0)
+	await shot.call("chimney", Vector3(19, 9.5, -43), Vector3(12, 9.8, -50.5), 1.0)
+	NightClock.hold = 23.0
+	await shot.call("night", Vector3(45, 14, 12), Vector3(20, 5, -35), 14.0)
+	NightClock.hold = 16.0
+	ev = "wind"
+	GameState.n.event = ev
+	var eye := Vector3(50, 1.8, -10)
+	await shot.call("gust_a", eye, Vector3(45, 3.0, -20), 8.0)
+	print("QA AIR wind ", Snowfall.wind, ", puffs of its own in 8 s: ", gusts.blown)
+	for i in 4:
+		gusts.blow(Vector3(47, 1.5, -15))
+		gusts._send(gusts._roof[i], w.town.get_node("Records").transform * Vector3(0, 4.9, -1.0 - i), Vector3(1.8, 0, 0.2), 0.55, -0.35)
+	await shot.call("gust_b", eye, Vector3(45, 3.0, -20), 1.1)
