@@ -50,7 +50,7 @@ With the inn closed the clock waits at 8 PM, so there are no night trains then. 
 - **Frame rate:** budget from the lookout 60 draw calls, 250,000 triangles and 0.3 ms for bridge and train together. Measured 2026-12-24 by turns at 1280x720: 60 draw calls, 156,000 triangles, about 0.07 ms.
 
 ## Sounds
-Real recordings (CC0), not generated: a steam whistle and a slow steam engine loop with wheels on rails. Kevin gets the exact files to choose from before anything is downloaded. The game's placed sounds go silent past 40 m, so the train sets its volume by distance itself, and uses the `Muffled` bus while the keeper is indoors.
+Real recordings (CC0), not generated, cut by `godot/tools/bake_train_sfx.py` (sources listed there): a distant steam whistle as it leaves the first tunnel, and a loop of a steam train rolling by. Kevin left the choice open (2026-12-24). The game's placed sounds go silent past 40 m, so the train sets its volume by distance itself, and uses the `Muffled` bus while the keeper is indoors.
 
 ## Approaches
 - **A stone viaduct built by a script along the stored line the train moves on (chosen).** Close detail everywhere at a steady cost, and the route can still be nudged.

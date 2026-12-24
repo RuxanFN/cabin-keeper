@@ -77,9 +77,12 @@ static func _wrong(train: ValleyTrain, player: Node3D) -> String:
 			return "train: it did not start wholly inside the mountain"
 		var d := train.dir
 		var ticks := 0
+		var loudest := -80.0
 		while train.running and ticks < 2000:
 			train.tick(0.25)
 			ticks += 1
+			if train.roll.playing:
+				loudest = maxf(loudest, train.roll.volume_db)
 			for c in train.cars:
 				for w in c.wheels:
 					var foot: Vector3 = c.node.transform * Vector3(w[2].x, w[2].y - w[3], w[2].z)
@@ -91,6 +94,8 @@ static func _wrong(train: ValleyTrain, player: Node3D) -> String:
 			return "train: it did not end wholly inside the far mountain"
 		if train.dir != -d:
 			return "train: it did not turn round"
+		if loudest < -60.0 or train.roll.playing:
+			return "train: its rolling was not heard, or went on after it (loudest %.0f dB)" % loudest
 		if whistles[0] != 1:
 			return "train: %d whistles in a crossing" % whistles[0]
 	print("train: %d vehicles, %.0f m long, wheels at most %.1f cm off the line" % [train.cars.size(), train.length, worst * 100.0])

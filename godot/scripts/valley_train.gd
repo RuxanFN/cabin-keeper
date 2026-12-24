@@ -5,7 +5,7 @@ extends Node3D
 ## it is in the zone's own space, as this node is, and so is the bridge (valley_viaduct.glb, always there). The train's model (valley_train.glb) holds one top-level node a vehicle, in order,
 ## front -Z, y 0 the rail top, its z its place in the train. Dev: `-- --train <seconds>` holds a crossing that far in.
 
-signal whistled(late: bool)   ## as it comes out of the first mouth (the sounds are to come)
+signal whistled(late: bool)   ## as it comes out of the first mouth
 
 const MODEL := preload("res://assets/models/valley_train.glb")
 const VIADUCT := preload("res://assets/models/valley_viaduct.glb")   ## the bridge and both tunnel mouths (build_viaduct.py)
@@ -20,6 +20,8 @@ const SPEED := 10.0                         ## m/s
 const ROD_R := 0.27                         ## the crank pins' circle
 const STACK := Vector3(0, 4.25, -2.3)       ## the top of the chimney, in the engine's space
 const SMOKE := [Color(0.37, 0.355, 0.37, 0.95), Color(0.86, 0.87, 0.92, 0.8)]   ## by day coal grey, or it is white on the white mountains; by night pale
+const WHISTLE := [120.0, 0.7]               ## m within which it is at its full level, and that level; past it, quieter with the distance
+const ROLL := [30.0, 0.8]
 const GLOWS := {"TrainWindow": [0.4, 1.3], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6], "ViaductLamp": [0.4, 2.2]}   ## level by day, by night
 
 var track := PackedVector3Array()
@@ -31,6 +33,8 @@ var rods: Array = []                        ## [node, rest position]
 var steam: ChimneySmoke
 var lamp: MeshInstance3D                    ## the headlamp's glow, seen from far off
 var bridge_lights: MultiMeshInstance3D      ## the bridge's lamps, seen from far off
+var whistle: AudioStreamPlayer3D
+var roll: AudioStreamPlayer3D               ## engine and wheels, a loop
 var running := false
 var dir := 1                                ## 1 along the track's points, -1 back
 var u := 0.0                                ## m the train's front is along its way
@@ -138,6 +142,12 @@ func _build() -> void:
 	steam.visibility_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0)   # the keeper is always inside: out of view it stops, and you would turn to a train with no trail
 	add_child(steam)
 	_build_lamp(cars[0].node)
+	whistle = _player("train_whistle_0")
+	roll = _player("train_roll_0")
+	var loop := roll.stream.duplicate() as AudioStreamWAV
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
+	roll.stream = loop
 
 
 ## The lights on village_glow, anything painted on clay_vista; plain materials stay as they are until the model is baked.
@@ -219,6 +229,7 @@ func start(late: bool) -> void:
 
 
 func _stop() -> void:
+	roll.stop()
 	if running:
 		dir = -dir   # it turns round out of sight
 	running = false
@@ -239,6 +250,7 @@ func tick(dt: float) -> void:
 		return
 	if NightClock.hold >= 0.0:   # sleeping or opening sweeps the sky: no train, and one out there is gone
 		_last_h = -1.0
+		whistle.stop()
 		if running:
 			_stop()
 		return
@@ -260,9 +272,43 @@ func tick(dt: float) -> void:
 	_place()
 	if _whistle and u >= (mouths.x if dir > 0 else track_s[-1] - mouths.y):
 		_whistle = false
+		whistle.play()
+		roll.play()
 		whistled.emit(_late)
+	_sound()
 	if u >= u_end:
 		_stop()
+
+
+## Placed sounds elsewhere fall silent past 40 m (audio.gd): these must carry across the valley, so the level is set here.
+func _player(sound: String) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = load("res://assets/sfx/baked/%s.wav" % sound)
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	p.bus = "SFX"
+	p.volume_db = -80.0
+	add_child(p)
+	return p
+
+
+## The whistle at the engine, the rolling at the vehicle nearest the keeper, as loud as the train is out of the tunnels.
+func _sound() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var ear := to_local(cam.global_position)
+	var near: Vector3 = cars[0].node.position
+	for c in cars:
+		if ear.distance_squared_to(c.node.position) < ear.distance_squared_to(near):
+			near = c.node.position
+	roll.position = near
+	whistle.position = cars[0].node.position
+	var entry := mouths.x if dir > 0 else track_s[-1] - mouths.y
+	var out := clampf((minf(u, entry + mouths.y - mouths.x) - maxf(u - length, entry)) / length, 0.0, 1.0)
+	for x in [[whistle, WHISTLE, 1.0], [roll, ROLL, out]]:
+		var p: AudioStreamPlayer3D = x[0]
+		p.volume_db = linear_to_db(maxf(x[1][1] * x[2] * minf(1.0, x[1][0] / ear.distance_to(p.position)), 0.0001))
+		p.bus = "Muffled" if Sfx._through_wall(p.global_position) else "SFX"
 
 
 ## Where the keeper stands on the line, in m along the train's way; -1 off it.
