@@ -21,6 +21,7 @@ var _bead_mat: StandardMaterial3D
 
 func _ready() -> void:
 	name = "IcicleDrips"
+	add_to_group("icicle_drips")
 	var lib := BEAD.instantiate()
 	_bead_mesh = (lib.find_child("Drip_bead", true, false) as MeshInstance3D).mesh
 	lib.free()
@@ -44,6 +45,15 @@ func _ready() -> void:
 	call_deferred("_find")
 
 
+## The icicles have grown (Winter): find the tips again.
+func again() -> void:
+	for d in drippers:
+		d.bead.queue_free()
+		d.wet.queue_free()
+	drippers.clear()
+	_find()
+
+
 ## Every icicle tip of the shell near a warm spot: the lowest "Ice" vertex of each 8 cm cell that holds an icicle (longer than 10 cm).
 func _find() -> void:
 	var inn := get_parent().get_parent() as Node3D if get_parent() else null
@@ -59,6 +69,8 @@ func _find() -> void:
 	var cells := {}   ## Vector2i -> [lowest, highest, tip]
 	var roofs := InnDress.meshes(inn.find_child("Cabin_shell", true, false))   # the eaves are in the shell, the porch roof's in the porch
 	roofs.append_array(InnDress.meshes(inn.find_child("Cabin_porch", true, false)))
+	for w in get_tree().get_nodes_in_group("winter"):
+		roofs.append_array(w.ice())
 	for mi in roofs:
 		for s in mi.mesh.get_surface_count():
 			if InnDress.mat_name(mi, s) != "Ice":

@@ -338,6 +338,24 @@ def dial_fuel(low):
     a = dial(41, 200, 220, 9, 2, lambda s: s < .21, [(0, "E"), (1, "F")], 6)
     return a.map(17, 28, [r.replace("x", "f") if low else r.replace("x", "k") for r in CAN])
 
+# ---- the sled run (scripts/hud_sled.gd) ----------------------------------------------------------------
+def big(a):
+    """`a` twice as large with its corners rounded on the art grid (EPX), so it is redrawn, not magnified."""
+    b = Art(a.w * 2, a.h * 2); at = lambda x, y: a.im.getpixel((x, y)) if 0 <= x < a.w and 0 <= y < a.h else (0, 0, 0, 0)
+    for y in range(a.h):
+        for x in range(a.w):
+            e, n, w, r, s = at(x, y), at(x, y - 1), at(x - 1, y), at(x + 1, y), at(x, y + 1)
+            q = [w if w == n and w != s and n != r else e, n if n == r and n != w and r != s else e, s if s == w and s != r and w != n else e, r if r == s and r != n and s != w else e]
+            for i, k in enumerate(q): b.im.putpixel((2 * x + i % 2, 2 * y + i // 2), k)
+    return b
+def star_off(): return Art(9, 9).map(0, 0, [r.replace("G", "q").replace("g", "q").replace("o", "r").replace("#", "k") for r in STAR])
+def board():
+    """The clock's board, 33 rows under 4 of snow, with an iron eye at each end for its ropes."""
+    a = plank(4, True, False, 33, False)
+    a.marks(1, 4, [(2, 11, "mmmmmm"), (4, 12, "mmm"), (a.w - 14, 9, "mmmmmmm"), (a.w - 11, 10, "hhhh"), (3, 20, "hhhh"), (a.w - 13, 21, "mmmmm")])   # grain at the ends only: the middle is the clock's
+    for x in (9, a.w - 14): a.map(x, 6, [".nn.", "nNNn", "nNnn", ".nn."])
+    return a
+BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
 # the mouse: a cream arrow with a honey glint, and the hand it turns into over a button (tips at (0, 0) and (3, 0))
 CURSOR = ["##........", "#y#.......", "#yy#......", "#yyy#.....", "#ygyy#....", "#yggyy#...", "#ygggyy#..", "#yyyyyyr#.", "#yyyyyyyr#", "#yyyyr####", "#yy#yr#...", "#r#.#yr#..", "##..#yr#..", ".....##..."]
 HAND = ["...##.........", "..#yy#........", "..#yr#........", "..#yr#........", "..#yr###......", "..#yr#yy###...", "###yr#yr#yy##.", "#yyyr#yr#yr#y#", "#ryyggyyyyyyr#", ".#rygyyyyyyyr#", "..#yyyyyyyyyr#", "..#ryyyyyyyr#.", "...#ryyyyyyr#.", "...#rrrrrrrr#.", "....########.."]
@@ -357,5 +375,7 @@ if __name__ == "__main__":
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
     hud_bar().save("hud_bar")
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
+    board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
+    b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

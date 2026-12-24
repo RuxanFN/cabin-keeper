@@ -1,7 +1,9 @@
 # What the keeper's grandson and granddaughter share (sculpt_grandson.py, sculpt_granddaughter.py): the jeans and wheat work
 # boots they have always worn, and a hip-length coat. Looking down in first person you see only the legs (KeeperBody), cut
 # from the model at the coat's hem, so nothing of theirs may hang below HEM.
+import os
 from clay import *
+HAT = os.environ.get("HAT", "own")   # the wardrobe's other hats: conv.sh grandson_muffs --sculpt
 HEM = .3920
 CREAM, SHADE, BRASS = 0xF3E8D0, 0xD2C09C, 0xD6A548
 JEAN, JDARK, JLIGHT, THREAD = 0x4F6480, 0x33445C, 0x7E92AC, 0xD9A24C
@@ -24,3 +26,22 @@ def pine_pin(d0, x, z):   # the inn's own brass pine, pinned on
     for i, (w, dz) in enumerate(((.0150, 0), (.0118, .0095), (.0080, .0185))):
         P(lambda X, Y, Z, w=w, dz=dz: smax(smax(np.abs(X - x) - w * np.clip(1 - (Z - z - dz) / .0140, 0, 1), z + dz - Z, .001), np.abs(Y - y + .0004 * dz / .01) - .0028, .0015), 0x4E8A5C, (x - .02, x + .02, y - .02, y + .02, z - .01, z + .04), .0006)
     rod((x, y, z - .0050), (x, y, z + .001), .0024, BRASS, k=.0005); blob((x, y - .0002, z + .0335), (.0030, .0030, .0030), BRASS, .0005)
+INK, INKD, LEATHER = 0x4B4A4C, 0x2E2D30, 0x7A4A2A
+def trapper():   # charcoal wool, a fleece brim turned up, its flaps down over the ears
+    wool = lambda x, y, z: .0030 * noise(x, y, z, 190) + .0016 * noise(x, y, z, 330)
+    fleece, felt = lumpy(0xEBDDC2, 0xC2AC86, .50, 170), lumpy(INK, INKD, .45, 55)
+    P(lambda x, y, z: smax(ell(x, y, z, (0, .008, .893), (.1130, .1110, .1010)), .890 - z, .006) + .0028 * bump(np.abs(x), .052, .0024) - .0006 * noise(x, y, z, 260), felt, (-.14, .14, -.13, .15, .87, 1.01), .002)
+    def turnup(x, y, z):
+        t = np.arctan2(np.abs(x), -y); hi = np.interp(t, [0, .75, 1.15, pi], [.9620, .9560, .9140, .9080]); lo = np.interp(t, [0, 1.1, pi], [.9010, .8820, .8540])
+        return smax(np.abs((np.hypot(x / .1170, (y - .006) / .1140) - 1) * .115) - .0110 - .0120 * bump(t, 1.62, .40), np.maximum(z - hi, lo - z), .012) - wool(x, y, z)
+    P(turnup, fleece, (-.15, .15, -.15, .15, .84, .98), .002)
+    def flap(x, y, z):
+        u = np.abs(x); q = np.hypot((y - .004) / np.interp(z, [.76, .82, .89], [.030, .043, .052]), np.maximum(.822 - z, 0) / .050)
+        return smax(smax(np.abs(u - .1290 - .10 * (z - .84)) - .0160, (q - 1) * .040, .014), z - .892, .016), q
+    P(lambda x, y, z: flap(x, y, z)[0] - np.where(flap(x, y, z)[1] > .78, wool(x, y, z), 0), lambda x, y, z: np.where(((flap(x, y, z)[1] > .80) | (np.abs(x) < .134))[:, None], fleece(x, y, z), felt(x, y, z)), (-.17, .17, -.07, .08, .75, .91), .003)
+    bx = np.array([0, -.1270, .9330]); box(bx, (.0135, .0030, .0100), 0, LEATHER, r=.0025)   # a leather tab stitched on the brim
+    for i in range(-1, 2): rod(bx + (i * .0075, -.0034, -.0060), bx + (i * .0075, -.0034, .0060), .0009, BRASS, k=.0004)
+DYE, DYED = 0x3A5276, 0x22334E   # the wardrobe's own wool: a blue nothing near a head has, so tools/tripo/dye_masks.py finds it
+def bobble():
+    c = lumpy(CREAM, SHADE, .50, 170); beanie(lumpy(DYE, DYED, .38, 60), lumpy(CREAM, SHADE, .40, 60), top=.0960, h=.0245); pompom((0, .0100, 1.0050), .0320, c)
+def hat(H, out=0): {'trapper': trapper, 'bobble': bobble, 'muffs': lambda: muffs(H, lumpy(DYE, DYED, .50, 170), CREAM, out)}[HAT]()
