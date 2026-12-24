@@ -1,11 +1,11 @@
 class_name SledRun
 extends Node3D
-## The sled run (2.0): from a hut on the hill west of the gate, through banked bends, a covered bridge, past the snow people, an ice
-## tunnel and a hollow log, down to the finish arch by the lane. E on the sled sits you down, W pushes off, A and D lean; the banks hold
+## The sled run (2.0): from a hut high on the High Pass mountain, under the pass road's first pull-out, through banked bends, a covered bridge, past the snow people, an ice
+## tunnel and a hollow log, down to the finish arch by the main road. E on the sled sits you down, W pushes off, A and D lean; the banks hold
 ## you in and a rub on one only costs time. The clock runs from START to FINISH (`g.sledBest`, `g.sledRuns`). E at the bottom takes you
 ## and the sled back up, or you walk. The land, its line and all that stands on it are sculpted in Blender: sledcourse.glb and .json
-## (cabin-keeper/blender/build_sledcourse.py); the sled, bells and sign are sledrun.glb. Add under the Inn, after Forest (which keeps
-## `on_run` clear of trees).
+## (cabin-keeper/blender/build_sledcourse.py); the sled, bells and sign are sledrun.glb. It stands on the road's ground but is
+## added under the Inn (the same space), so it is in before the loading screen lifts; RoadScatter keeps `on_run` clear of trees.
 
 const COURSE := "res://assets/models/sledcourse.json"
 const STEP := 0.25          ## m between the run's samples
@@ -81,8 +81,10 @@ static func data() -> Dictionary:
 static func line() -> Array:
 	if _line.is_empty():
 		var d := data()
+		var l := []   # filled before it is shared: the road's worker thread reads it too (RoadScatter)
 		for i in d.x.size():
-			_line.append([d.x[i], d.z[i], d.dx[i], d.dz[i]])
+			l.append([d.x[i], d.z[i], d.dx[i], d.dz[i]])
+		_line = l
 	return _line
 
 
@@ -90,10 +92,12 @@ static func length() -> float:
 	return (line().size() - 1) * STEP - BACK
 
 
-## Is inn (px, pz) on the run or its hill's sides, `r` m to spare? The woods, the dunes and the roadside trees keep off it.
+## Is inn (px, pz) on the run or its hill's sides, `r` m to spare? The roadside trees, rocks and animals keep off it.
 static func on_run(px: float, pz: float, r := 0.0) -> bool:
-	if px > 6.0 or pz < -100.0 or pz > 45.0 or px < -140.0:
+	if px > 20.0 or px < -135.0 or pz < 315.0 or pz > 485.0:
 		return false
+	if Vector2(px - data().sign[0], pz - data().sign[2]).length() < 2.0 + r:   # its sign by the road
+		return true
 	var L := line()
 	for i in range(0, L.size(), 6):
 		var reach := float(data().reach[i]) + r
@@ -163,15 +167,13 @@ func _ready() -> void:
 	_course()
 	_ice()
 	_furniture()
-	for f in 2:
-		await get_tree().physics_frame   # the ground's colliders are in from now on
 	_sign()
 	built = true
 	home()
 
 
 func _ground(px: float, pz: float) -> float:
-	var from := to_global(Vector3(px, 40.0, pz))
+	var from := to_global(Vector3(px, 60.0, pz))
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 80.0)
 	for k in 10:
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -314,25 +316,10 @@ func _furniture() -> void:
 	sled = put.call("Run_sled", Transform3D.IDENTITY)
 	sled.name = "Sled"
 	lib.free()
-	var lamps: Node = Driveway.LIB.instantiate()
 	for q: Array in data().lamps:   # lanterns along the banks to steer by
-		var o := lamps.find_child("Drive_lantern", true, false).duplicate() as Node3D
 		var p := at(q[0], q[1])
-		p.y = q[2] - 0.12
-		o.transform = Transform3D(Basis(Vector3.UP, yaw(q[0]) + (PI if q[1] < 0.0 else 0.0)), p)
-		add_child(o)
-		var light := _light(Driveway.LAMP_COL, 1.6, 9.0)
-		(o.find_child("LightAt", true, false) as Node3D).add_child(light)
-		for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
-			for f in mi.mesh.get_surface_count():
-				var m := mi.mesh.surface_get_material(f) as StandardMaterial3D
-				if m and m.resource_name in ["LampGlass", "LuminFlame"]:
-					m = m.duplicate()
-					m.emission_enabled = true
-					m.emission = Color(1.0, 0.78, 0.5)
-					m.emission_energy_multiplier = 2.2
-					mi.set_surface_override_material(f, m)
-	lamps.free()
+		p.y = q[2]
+		_lantern(p, yaw(q[0]) + (PI if q[1] < 0.0 else 0.0))
 	_use = Usable.new()
 	_use.position = Vector3(0, 0.3, 0)
 	_use.radius = 1.9
@@ -405,13 +392,34 @@ func _furniture() -> void:
 	add_child(_hud)
 
 
-## By the lane: E takes you up, the walk is long.
+func _lantern(foot: Vector3, turn: float) -> void:
+	var lamps: Node = Driveway.LIB.instantiate()
+	var o := lamps.find_child("Drive_lantern", true, false).duplicate() as Node3D
+	lamps.free()
+	o.transform = Transform3D(Basis(Vector3.UP, turn), foot + Vector3.DOWN * 0.12)
+	add_child(o)
+	var light := _light(Driveway.LAMP_COL, 1.6, 9.0)
+	(o.find_child("LightAt", true, false) as Node3D).add_child(light)
+	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		for f in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(f) as StandardMaterial3D
+			if m and m.resource_name in ["LampGlass", "LuminFlame"]:
+				m = m.duplicate()
+				m.emission_enabled = true
+				m.emission = Color(1.0, 0.78, 0.5)
+				m.emission_energy_multiplier = 2.2
+				mi.set_surface_override_material(f, m)
+
+
+## By the main road: E takes you up, the walk is long.
 func _sign() -> void:
 	var lib: Node = (load("res://assets/models/sledrun.glb") as PackedScene).instantiate()
 	var o := lib.find_child("Run_sign", true, false).duplicate() as Node3D
 	lib.free()
-	o.transform = Transform3D(Basis(Vector3.UP, 0.25), Vector3(-1.75, _ground(-1.75, 14.3), 14.3))
+	var by: Array = data().sign
+	o.transform = Transform3D(Basis(Vector3.UP, by[3]), Vector3(by[0], by[1], by[2]))
 	add_child(o)
+	_lantern(o.transform * Vector3(1.3, 0.0, 0.5), by[3])
 	var up := Usable.new()
 	up.position = Vector3(0, 1.2, 0)
 	up.radius = 2.2
@@ -708,16 +716,17 @@ func _place(dt: float) -> void:
 
 # ---------------------------------------------------------------- the check
 
-## `--inn --check`: "" or why. No tree on the run, the hill meets the ground, and a ride with nobody leaning gets down in fair time.
-func check(p: Node3D) -> String:
+## `--inn --check`: "" or why. No tree on the run, the hill covers the ground, and a ride with nobody leaning gets down in fair time.
+func check(p: Node3D, road: Node3D) -> String:
 	while not built:
 		await get_tree().physics_frame
-	for w in get_tree().get_nodes_in_group("woods"):
-		for c in w.crowns():
-			var f := to_local(c.foot)
-			for i in range(0, line().size(), 4):
-				if Vector2(f.x - line()[i][0], f.z - line()[i][1]).length() < HALF + 1.4:
-					return "a tree stands on the run at %s" % f
+	for cell in road.scatter._taken.values():   # every roadside tree and piece of clutter: x, z, radius
+		for q: Vector3 in cell:
+			if on_run(q.x, q.y):
+				return "a tree or clutter stands on the run at %s" % q
+	for i in range(0, road.path.size(), 2):
+		if on_run(road.path[i].x, road.path[i].z):
+			return "the run's hill reaches the main road at %s" % road.path[i]
 	for i in range(0, h.size(), 8):
 		var under := _ground(line()[i][0], line()[i][1]) - h[i]
 		if under > 0.15:

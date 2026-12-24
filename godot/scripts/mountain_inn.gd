@@ -107,7 +107,7 @@ func _ready() -> void:
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	$Inn.add_child(Winter.new($Inn))   # 2.0: deeper snow, longer icicles and the solstice's things as the nights go by
-	$Inn.add_child(SledRun.new())   # 2.0: the hill and the run west of the gate
+	$Inn.add_child(SledRun.new())   # 2.0: the run down the High Pass mountain to the main road (in the inn's space, like the road)
 	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame

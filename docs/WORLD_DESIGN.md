@@ -61,7 +61,7 @@ first range. `-- --road --village-only --shots <dir>` takes the village's pictur
 The high pass (2026-12-13, Kevin: sightseeing): a side road off the right at s 280 climbs a new mountain west of the road in four
 switchbacks to a saddle about 43 m up, with two pull-outs, a snow gallery dug into the slope, the treeline, a stone hut and a
 summit cross, under faceted rock-and-snow peaks built like the far ranges. Details
-in README.md, "System notes". Still to come in their own PRs: alpenglow on the peaks at dusk, photo postcards in the notebook and
+in README.md, "System notes". The sled run comes down this mountain's south flank, under the first pull-out, and ends by the main road at about s 300. Still to come in their own PRs: alpenglow on the peaks at dusk, photo postcards in the notebook and
 mountain herbs, and ibex and an eagle on the mountain.
 
 Oncoming cars (road_traffic.gd): one to three a day come down from the town in their own lane, greet you as they pass (headlight flash by night, toot by day) and stop for anything in their way. Nothing is ever hit.

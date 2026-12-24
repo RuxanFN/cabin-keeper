@@ -112,6 +112,8 @@ func prepare_zone() -> void:
 		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village builds its own
 			continue
 		for xf in props_at[kind]:
+			if (kind.begins_with("outcrop") or kind.begins_with("cover")) and SledRun.on_run(xf.origin.x, xf.origin.z):
+				continue   # a rock or grass where the sled run's hill lies now
 			var down: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
 			var p: Node3D
 			var own: Node3D = clay.find_child("V_" + kind.trim_prefix("v").trim_prefix("x"), false, false) if kind.begins_with("v") else null

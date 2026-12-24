@@ -30,7 +30,7 @@ Kevin picked these six on 2026-12-23 and asked for them to be built without ques
 - My call: colours and hats on today's keeper models, not new bodies.
 
 ## 6. Sled run
-- A sled by the top of a slope near the inn; E to sit, lean with A and D, a gentle packed run with bumps, a best time kept. You walk back up, or press E to be back at the top.
+- (Moved 2026-12-23 from beside the inn to the High Pass mountain, finishing by the main road.) A sled by the top of a slope; E to sit, lean with A and D, a gentle packed run with bumps, a best time kept. You walk back up, or press E to be back at the top.
 - My call: you can tumble into the soft snow but never get hurt.
 
 ## Approaches
