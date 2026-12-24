@@ -52,16 +52,16 @@ const CLERKS := {
 const REGULARS: Array[Dictionary] = [
 	{"key": "mara", "name": "Mara Lind", "role": "Retired teacher", "trait": "chatty", "home": "home_house14",
 		"look": {"tripo": "mara", "coat": 0x7A4A6A, "trim": 0xE8D8C0, "pants": 0x3A3440, "boots": 0x4A3424, "skin": 0xF0CDB0, "hair": 0xD0D0CC, "hairStyle": "bun", "scarf": 0xD8B04A, "glasses": true, "scale": 0.94},
-		"day": [[5.0, "home_house14", "bed"], [6.5, "home_house14", "up"], [7.0, "home_house14", "breakfast"], [8.5, "post_counter", "post"], [10.5, "home_house14", "home"], [14.0, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"], [24.0, "home_house14", "bed"]]},
+		"day": [[5.0, "home_house14", "bed"], [6.5, "home_house14", "up"], [7.0, "home_house14", "breakfast"], [7.75, "path_house14", "shovel"], [9.0, "post_counter", "post"], [10.5, "home_house14", "home"], [14.0, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"], [24.0, "home_house14", "bed"]]},
 	{"key": "elias", "name": "Elias Brandt", "role": "Ice fisher", "trait": "quiet", "home": "home_house15",
 		"look": {"tripo": "elias", "coat": 0x3E5A4A, "trim": 0xC8B890, "pants": 0x34343C, "boots": 0x3A2A20, "skin": 0xD8A07A, "hair": 0x6A6660, "hairStyle": "short", "beard": true, "hat": "beanie", "hatColor": 0x8A6A3A, "scale": 1.04},
-		"day": [[5.0, "home_house15", "up"], [5.25, "home_house15", "breakfast"], [6.0, "bench_dock_1", "fish"], [10.0, "home_house15", "home"], [14.5, "bench_dock_1", "fish"], [19.0, "home_house15", "home"], [20.5, "bench_square_1", "sit"], [24.5, "home_house15", "home"], [26.0, "home_house15", "bed"]]},
+		"day": [[5.0, "home_house15", "up"], [5.25, "home_house15", "breakfast"], [6.0, "path_house15", "shovel"], [7.5, "bench_dock_1", "fish"], [10.0, "home_house15", "home"], [14.5, "bench_dock_1", "fish"], [19.0, "home_house15", "home"], [20.5, "bench_square_1", "sit"], [24.5, "home_house15", "home"], [26.0, "home_house15", "bed"]]},
 	{"key": "hazel", "name": "Hazel Moss", "role": "Knitter", "trait": "kind", "home": "home_house12",
 		"look": {"tripo": "hazel", "coat": 0xB0603A, "trim": 0xF0E2C8, "pants": 0x40384A, "boots": 0x5A3A26, "skin": 0xC88A64, "hair": 0x2A1A14, "hairStyle": "curly", "scarf": 0x5A7A9A, "earmuffs": true, "scale": 0.97},
-		"day": [[5.0, "home_house12", "bed"], [7.0, "home_house12", "up"], [7.5, "home_house12", "breakfast"], [9.0, "grocery_counter", "errand"], [11.5, "home_house12", "home"], [14.5, "square", "stroll"], [16.0, "bench_square_1", "knit"], [19.0, "records_counter", "browse"], [21.0, "bench_square_3", "knit"], [22.5, "home_house12", "home"], [25.5, "home_house12", "bed"]]},
+		"day": [[5.0, "home_house12", "bed"], [7.0, "home_house12", "up"], [7.5, "home_house12", "breakfast"], [9.0, "path_house12", "shovel"], [10.25, "grocery_counter", "errand"], [12.0, "home_house12", "home"], [14.5, "square", "stroll"], [16.0, "bench_square_1", "knit"], [19.0, "records_counter", "browse"], [21.0, "bench_square_3", "knit"], [22.5, "home_house12", "home"], [25.5, "home_house12", "bed"]]},
 	{"key": "otto", "name": "Otto Brun", "role": "Retired miller", "trait": "gruff", "home": "home_house08",
 		"look": {"tripo": "otto", "coat": 0x5A4632, "trim": 0xD8C8A8, "pants": 0x3A3A44, "boots": 0x3A2A20, "skin": 0xE2B08A, "hair": 0x9A9A96, "hairStyle": "short", "bigBeard": true, "hat": "beanie", "hatColor": 0x3A4A5A, "scale": 1.05},
-		"day": [[5.0, "home_house08", "up"], [5.25, "home_house08", "breakfast"], [7.0, "bench_square_3", "sit"], [10.0, "home_house08", "home"], [15.0, "bench_overlook_1", "look"], [18.0, "home_house08", "home"], [21.0, "bench_overlook_1", "stars"], [23.5, "home_house08", "home"], [24.75, "home_house08", "bed"]]},
+		"day": [[5.0, "home_house08", "up"], [5.25, "home_house08", "breakfast"], [6.5, "path_house08", "shovel"], [8.0, "bench_square_3", "sit"], [10.0, "home_house08", "home"], [15.0, "bench_overlook_1", "look"], [18.0, "home_house08", "home"], [21.0, "bench_overlook_1", "stars"], [23.5, "home_house08", "home"], [24.75, "home_house08", "bed"]]},
 	{"key": "pip", "name": "Pip Pruitt", "role": "Student", "trait": "dreamy", "home": "home_house02",
 		"look": {"tripo": "pip", "coat": 0x4A7AA0, "trim": 0xF0E8D8, "pants": 0x2E2E38, "boots": 0x6A3A2A, "skin": 0xF2D2B6, "hair": 0xC07A3A, "hairStyle": "braid", "scarf": 0xC0392B, "hat": "beanie", "hatColor": 0xE2C28A, "scale": 0.9},
 		"day": [[5.0, "home_house02", "bed"], [9.0, "home_house02", "up"], [9.5, "home_house02", "breakfast"], [10.5, "cafe_counter", "cocoa"], [12.0, "home_house02", "home"], [14.0, "post_counter", "post"], [16.67, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"], [26.0, "home_house02", "bed"]]},
@@ -105,14 +105,18 @@ const CAST: Array[Dictionary] = [
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
 	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": "home_house09", "garage": "home_house09"}
 ## A shop clerk's day after up (5) and breakfast: [leave for work, leave for the meal break, where, leave for work again,
-## bed]; home at closing. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
+## bed]; home at closing. A clerk with a `sweep_*` place sweeps there for the first SWEEP hours of the day. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
 const CLERK_DAYS := {
-	"bakery": [5.5, 12.0, "cafe_counter", 13.0, 26.0], "grocery": [5.5, 11.0, "diner_counter", 12.0, 27.0],
-	"cafe": [5.5, 13.0, "bridge_rail", 14.0, 28.0], "diner": [5.5, 14.5, "home_house14", 15.25, 27.0],
-	"records": [5.5, 12.5, "bench_square_2", 13.5, 26.0], "post": [5.5, 13.0, "cafe_counter", 14.0, 26.5],
+	"bakery": [6.0, 12.0, "cafe_counter", 13.0, 26.0], "grocery": [7.5, 11.0, "diner_counter", 12.0, 27.0],
+	"cafe": [6.0, 13.0, "bridge_rail", 14.0, 28.0], "diner": [5.5, 14.5, "home_house14", 15.25, 27.0],
+	"records": [7.75, 12.5, "bench_square_2", 13.5, 26.0], "post": [7.75, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
 	"gas": [5.75, 19.0, 27.5], "garage": [6.0, 19.5, 27.75],
 }
+
+
+const SWEEP := 1.75
+const SWEEP_FAR := {"cafe": 3.0}   ## June walks in from across the lake road
 
 
 ## Everyone on a timetable: the regulars, and the clerks. A clerk's `kind` is their shop. A shop keeps its hours while its
@@ -126,7 +130,11 @@ static func everyone() -> Array:
 		var d: Array = CLERK_DAYS[kind]
 		c.kind = kind
 		c.home = home
-		c.day = [[5.0, home, "up"], [5.25, home, "breakfast"], [d[0], work, "work"]]
+		c.day = [[5.0, home, "up"], [5.25, home, "breakfast"]]
+		if TownPlaces.PLACES.has("sweep_" + kind):
+			c.day += [[d[0], "sweep_" + kind, "sweep"], [d[0] + SWEEP_FAR.get(kind, SWEEP), work, "work"]]
+		else:
+			c.day += [[d[0], work, "work"]]
 		if d.size() == 3:
 			c.day += [[d[1], home, "home"], [d[2], home, "bed"]]
 		else:
@@ -196,6 +204,14 @@ const LINES := {
 		"known": ["{name}. I'd shake your hand, but mine's still thawing.", "I'm {doing}. Then bed. Probably."]},
 }
 
+## What a regular says about the snow when stopped with the shovel in their hands, by trait: [any morning, after a blizzard].
+const SHOVEL_LINES := {
+	"chatty": ["Every winter I say I'll hire someone. Every winter, here I am.", "Up to my knees this morning! I measured it with the shovel."],
+	"quiet": ["Good snow. Light.", "Heavy one. The fish can wait."],
+	"kind": ["Just clearing a way for whoever comes by. Mind your step, love.", "Look at it all! Did your roof hold up there?"],
+	"gruff": ["Snow falls, I move it. That's the whole arrangement.", "Shovelled this walk yesterday. Look at it. Look at it!"],
+}
+
 ## activity (a day entry) -> [on the way there, there]
 const DOING := {
 	"buy": ["off to the bakery", "picking up bread"], "watch": ["off to the bridge", "watching the river"],
@@ -210,6 +226,7 @@ const DOING := {
 	"work": ["off to work", "working"], "lunch": ["off for a bite", "having a bite to eat"],
 	"up": ["getting up", "just up"], "breakfast": ["heading home for breakfast", "having breakfast"],
 	"bed": ["off to bed", "asleep"],
+	"shovel": ["off to clear the walk", "clearing the walk"], "sweep": ["off to work", "sweeping the step"],
 }
 
 
@@ -232,7 +249,7 @@ static func activity(f: Dictionary, hour: float) -> String:
 
 
 ## activity -> what they hold while they're at it (town_hold.gd). A cup goes with them when they leave.
-const PROPS := {"fish": "rod", "knit": "knit", "coffee": "mug", "cocoa": "mug", "supper": "mug"}
+const PROPS := {"fish": "rod", "knit": "knit", "coffee": "mug", "cocoa": "mug", "supper": "mug", "shovel": "shovel", "sweep": "broom"}
 
 
 ## The activity of the entry before the one they're on at `hour`: what they're walking away from.

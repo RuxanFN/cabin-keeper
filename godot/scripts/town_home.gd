@@ -130,6 +130,7 @@ func _light(parent: Node3D, at: Vector3, col: Color, energy: float, reach: float
 	l.position = at
 	l.light_color = col
 	l.light_energy = energy
+	l.set_meta("energy", energy)
 	l.omni_range = reach
 	parent.add_child(l)
 
@@ -140,6 +141,13 @@ func _glass(house: String, material: String, over: Material) -> void:
 		var m := mi.mesh.surface_get_material(i)
 		if m and m.resource_name == material:
 			mi.set_surface_override_material(i, over)
+
+
+## Dark enough outside for `house` to want its lights on: each at its own moment, up to three quarters of an hour apart, from
+## a little before the street lamps.
+const LIGHTS_BELOW := 0.17   ## the sun's height (NightSky.sun_direction(h).y)
+func dusk(house: String, h: float) -> bool:
+	return NightSky.sun_direction(h - fposmod(house.trim_prefix("house").to_int() * 0.618, 1.0) * 0.75).y < LIGHTS_BELOW
 
 
 func lamp_on(house: String) -> bool:
@@ -198,7 +206,7 @@ func _may_appear(house: String) -> bool:
 	return true
 
 
-## Off the street and ours: no talking, no breath, TownLife forgets them until `adopt`.
+## Off the street and ours: no talking, TownLife forgets them until `adopt`.
 func _take(key: String, house: String, b: Guest) -> Dictionary:
 	var idle: Dictionary = life._st[key].idle
 	life.bodies.erase(key)
@@ -379,6 +387,10 @@ func _show(house: String, dt: float, keeper: Node3D, h: float) -> void:
 	var near: bool = keeper != null and keeper.global_position.distance_to(life.to_global(room.xf.origin)) < TownLife.SPAWN
 	room.root.visible = near
 	room.lamp.visible = near and someone
+	var dark := dusk(house, h)
+	room.full = move_toward(room.get("full", 1.0 if dark else 0.0), 1.0 if dark else 0.0, dt * 1.5)
+	for l: OmniLight3D in room.lamp.get_children():   # by day only a little of it, against the daylight outside
+		l.light_energy = l.get_meta("energy") * lerpf(0.35, 1.0, room.full)
 	var awake := false
 	var asleep := false
 	var cast_up := false
@@ -400,7 +412,7 @@ func _show(house: String, dt: float, keeper: Node3D, h: float) -> void:
 	for panel: Node3D in room.curtains:
 		panel.scale.x = move_toward(panel.scale.x, 1.0 if room.closed else DRAWN, dt * 0.9)
 	# too far off for bodies and furniture: the windows glow as every other house's do, or are dark
-	_glass(house, "ClearGlass", room.clear if near else (room.lit if awake else (room.dark if asleep else room.clear)))
-	_glass(house, "BedDark", room.lit if upstairs or cast_up else null)
-	_upstairs[house] = upstairs or cast_up
-	room.glow = not near and awake
+	_glass(house, "ClearGlass", room.clear if near else (room.lit if awake and dark else (room.dark if asleep else room.clear)))
+	_glass(house, "BedDark", room.lit if dark and (upstairs or cast_up) else null)
+	_upstairs[house] = dark and (upstairs or cast_up)
+	room.glow = not near and awake and dark

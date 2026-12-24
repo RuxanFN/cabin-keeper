@@ -1,6 +1,8 @@
 extends Node3D
 ## A street lamp (lamp.tscn, streetlight.tscn: the model plus its light): dark by day, it comes on as the sun goes down and its glass glows.
 
+var late := 0.0   ## game hours after the first: Main Street's come on, and go out, one after another (town.gd)
+var _t := 9.0     ## s since it came on: it flickers to life
 const ON_BELOW := 0.12   ## the sun's height (NightSky.sun_direction(h).y) under which the lamps are lit: about 5:30 PM
 
 @onready var _light: Light3D = $Light
@@ -23,14 +25,22 @@ func _ready() -> void:
 
 
 func lit() -> bool:
-	return NightSky.sun_direction(NightClock.sky_hour()).y < ON_BELOW
+	return NightSky.sun_direction(NightClock.sky_hour() - late).y < ON_BELOW
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var on := int(lit())
+	if _t < 1.1:
+		_t += dt
+		var k := 1.0 if _t >= 1.1 else (0.15 + 0.85 * float(sin(_t * 31.0) + sin(_t * 47.0) > lerpf(0.9, -1.6, _t / 1.1)))
+		_light.light_energy = _energy * k
+		for m in _glass:
+			m.emission_energy_multiplier = 2.5 * k
 	if on == _on:
 		return
+	_t = 0.0 if on == 1 and _on == 0 else 9.0
 	_on = on
+	_light.light_energy = _energy
 	_light.visible = on == 1
 	for m in _glass:
 		m.emission_enabled = on == 1

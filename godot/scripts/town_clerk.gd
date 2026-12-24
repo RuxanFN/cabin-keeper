@@ -67,7 +67,7 @@ func _physics_process(dt: float) -> void:
 		if not TownPlaces.PLACES[kind + "_clerk"].get("island", false):
 			body.path = Array(life.path(body.global_position, life.to_world(kind + "_door_out"))).map(func(p): return life.to_local(p))
 			body.walk = null
-			body.add_to_group("walkers")   # the locked door opens for them from inside (DoorSwing), and their breath shows outdoors
+			body.add_to_group("walkers")   # the locked door opens for them from inside (DoorSwing)
 	if closing:
 		_leave(dt, keeper)
 	elif _entering:

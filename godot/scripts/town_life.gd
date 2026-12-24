@@ -176,6 +176,7 @@ const TICK := 0.25
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
 var crowd := TownCrowd.new()
 var homes := TownHome.new()      ## who is indoors at home, seen through the windows (town_home.gd)
+var chores := TownChores.new(self)   ## the morning's shovelling and sweeping
 var react := TownReact.new(self)   ## the keeper's car: kerbs, stepping aside
 var meets := TownMeet.new(self)    ## regulars stopping to talk
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
@@ -195,6 +196,7 @@ func _ready() -> void:
 	add_to_group("townfolk_life")
 	add_child(crowd)
 	add_child(homes)
+	add_child(chores)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
 	NavigationServer3D.map_changed.connect(_map_changed)
@@ -301,6 +303,8 @@ func spot(key: String) -> Vector3:
 	if w.walking:
 		var p := walk_path(w.from, w.to)
 		return to_global(_at(p, _length(p) * w.t)[0])
+	if chores.jobs.has(w.place):
+		return to_global(chores.at(w.place))
 	return to_global(_seat(w.place) if TownPlaces.PLACES[w.place].pose == "sit" else TownPlaces.PLACES[w.place].pos)
 
 
@@ -399,7 +403,7 @@ func _spawn(key: String, w: Dictionary) -> void:
 	b.build(true)
 	b.remove_from_group("guests")
 	b.add_to_group("townfolk")
-	b.add_to_group("walkers")   # shop doors open for them, and their breath shows outdoors (Breath)
+	b.add_to_group("walkers")   # shop doors open for them
 	b.stand_still()
 	bodies[key] = b
 	if not f.has("kind"):   # E on them (PR 4); a clerk walking home has nothing more to say
@@ -428,6 +432,9 @@ func _spawn(key: String, w: Dictionary) -> void:
 		b.rotation.y = atan2(n.x, n.z)
 	else:
 		b.position = P.pos
+		if chores.jobs.has(w.place):   # in the middle of it
+			chores.jobs[w.place].t = chores.clock(w.place, NightClock.sky_hour())
+			b.position = chores.at(w.place)
 		b.rotation.y = P.yaw
 	b.position.y = _ground(b)
 	if not w.walking and P.pose == "sit":
@@ -455,7 +462,10 @@ func talk(key: String) -> void:
 		return
 	var f: Dictionary = _folk[key]
 	var doing: String = TownFolk.DOING[TownFolk.activity(f, NightClock.sky_hour())][1 if _st[key].arrived else 0]
-	if mgr.convo.start_voice(f.name, f.role, TownFolk.talk_lines(f, int(GameState.g.townMet.get(key, 0)), doing), _talked):
+	var lines := TownFolk.talk_lines(f, int(GameState.g.townMet.get(key, 0)), doing)
+	if _st[key].arrived and _st[key].get("act", "") == "shovel":
+		lines = [lines[0], TownFolk.SHOVEL_LINES[f.trait][int(TownChores.deep())]]
+	if mgr.convo.start_voice(f.name, f.role, lines, _talked):
 		talking = key
 		meets.stop(key)
 		meet(key)
@@ -658,6 +668,10 @@ func _physics_process(dt: float) -> void:
 			b.pose_sit_blend(k, st.seat_h)
 		elif talk_to:
 			_attend(b, st, keeper, dt)
+		elif chores.jobs.has(st.to) and chores.work(b, st, dt, keeper):
+			b.position.y = _ground(b)
+			_hello(key, b, st, keeper)
+			TownIdle.tick(b, st.idle, dt, "stand", keeper)
 		elif st.sit_k < 0.0:   # standing: face the way the place faces, and sway a little from foot to foot
 			b.rotation.y += b._ang_diff(st.yaw, b.rotation.y) * minf(1.0, dt * 3.0)
 			var t := Time.get_ticks_msec() * 0.001 + float(key.hash() % 100)
@@ -671,16 +685,17 @@ func _physics_process(dt: float) -> void:
 
 
 ## A regular the keeper has met says hello unasked as he comes close (once until he's gone off again).
+const MORNINGS := ["Morning!", "Morning, neighbour.", "You're up early.", "Mind your step."]
 const HELLOS := ["Evening!", "Hey there!", "Oh, hello again.", "Evening, neighbour.", "Nice to see you."]
 func _hello(key: String, b: Guest, st: Dictionary, keeper: Node3D) -> void:
-	if keeper == null or int(GameState.g.townMet.get(key, 0)) == 0:
+	if keeper == null or (int(GameState.g.townMet.get(key, 0)) == 0 and st.get("act", "") != "sweep"):   # a clerk with a broom greets anyone
 		return
 	var tk := b.to_local(keeper.global_position)
 	if tk.length() > 15.0:
 		st.hi = false
 	elif tk.length() < 3.5 and tk.z > 0.3 and not st.get("hi", false):
 		st.hi = true
-		TownIdle.say(b, st.idle, HELLOS.pick_random(), 2.2)
+		TownIdle.say(b, st.idle, (MORNINGS if NightClock.sky_hour() < 11.0 else HELLOS).pick_random(), 2.2)
 
 
 func _arrive(key: String) -> void:

@@ -94,7 +94,8 @@ static func homes() -> String:
 ## Townsfolk keep to the sidewalks (town_nav.gd's costly Road region): over every walk between two outdoor places, at
 ## most ROAD_SHARE of the metres are on asphalt, and no walk has a stretch of more than ROAD_RUN m of it at once (a
 ## crossing, not a stroll down the middle of the street). The gas station is out on the mountain road, which has no
-## sidewalk: its walks only count toward the share.
+## sidewalk: its walks only count toward the share. The morning's strips (TownChores) only count toward the stretch: they are
+## walked to from one home and left for one stop, and paired with every place they would outweigh the walks people take.
 const ROAD_SHARE := 0.15
 const ROAD_RUN := 25.0   ## Main Street's stone bridge has no sidewalk: about 23 m of road over it
 static func sidewalks(life: TownLife) -> String:
@@ -111,14 +112,17 @@ static func sidewalks(life: TownLife) -> String:
 		for j in range(i + 1, names.size()):
 			var p := life.path(life.to_world(names[i]), life.to_world(names[j]))
 			var run := 0.0
+			var shares: bool = not [names[i], names[j]].any(func(n: String): return n.begins_with("path_") or n.begins_with("sweep_"))
 			for k in range(1, p.size()):
 				var seg := p[k].distance_to(p[k - 1])
 				for s in maxi(1, ceili(seg / 0.5)):
 					var q := p[k - 1].lerp(p[k], (s + 0.5) / maxi(1, ceili(seg / 0.5)))
 					var l := seg / maxi(1, ceili(seg / 0.5))
-					total += l
+					if shares:
+						total += l
 					if NavigationServer3D.map_get_closest_point_owner(map, q) == road:
-						on_road += l
+						if shares:
+							on_road += l
 						run += l
 						if run > worst[0] and not (TownPlaces.PLACES[names[i]].shop == "gas" or TownPlaces.PLACES[names[j]].shop == "gas"):
 							worst = [run, "%s to %s" % [names[i], names[j]]]

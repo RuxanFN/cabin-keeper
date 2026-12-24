@@ -315,6 +315,10 @@ func run() -> void:
 		await _air_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-routines" in OS.get_cmdline_user_args():
+		await _routine_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-traffic" in OS.get_cmdline_user_args():
 		await _traffic_views(w, cam)
 		get_tree().quit(0)
@@ -1250,6 +1254,7 @@ func _perf_ab(w: World) -> void:
 		steps[k] = func(on):
 			w.town.get_node(k).visible = on
 			w.town.get_node(k).process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+	steps["Chores"] = func(on): life.get_node("Chores").visible = on   # the morning's snow: QA_PERF_AT=0,0,1.57,8
 	steps["physics server"] = func(on): PhysicsServer3D.set_active(on)
 	steps["navigation server"] = func(on): NavigationServer3D.set_active(on)
 	steps["townsfolk drawn"] = func(on): life.visible = on
@@ -1431,3 +1436,67 @@ func _traffic_views(w: World, cam: Camera3D) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/traffic_%s.png" % [dir, t[0]])
 		print("QA TOWN saved traffic_", t[0])
+
+
+## The morning's shovelling and sweeping, and the lamps coming on (`--qa-routines`).
+func _routine_views(w: World, cam: Camera3D) -> void:
+	var life := w.town.get_node("Life") as TownLife
+	var only := OS.get_environment("QA_TOWN_ONLY")
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	player.set_physics_process(false)
+	var tick := get_process_delta_time
+	for place in life.chores.jobs:
+		if only != "" and not String(place) in only.split(","):
+			continue
+		var j: Dictionary = life.chores.jobs[place]
+		var P: Dictionary = TownPlaces.PLACES[place]
+		var f := TownChores.along(place)
+		var left := Vector3(f.z, 0, -f.x)
+		var start: float = j.h0 + life.walk_hours(j.from, place, j.h0)
+		NightClock.hold = start + TownChores.WORK * 0.35
+		player.global_position = life.to_global(P.pos - left * 9.0 + Vector3.UP * 0.2)
+		var mid := life.to_global(P.pos + f * 2.2 + Vector3.UP * 0.7)
+		cam.look_at_from_position(player.global_position + Vector3.UP * 1.6, player.global_position - (mid - player.global_position), Vector3.UP)
+		for i in 240:
+			cam.make_current()
+			await get_tree().process_frame
+		cam.look_at_from_position(life.to_global(P.pos + f * 3.9 - left * 1.7 + Vector3.UP * 1.5), mid - f * 0.6, Vector3.UP)
+		var t := 0.0
+		var shot := 0
+		while shot < 4:
+			var dt: float = tick.call()
+			t += dt
+			NightClock.hold += dt / NightClock.DAY_HOUR
+			cam.make_current()
+			await get_tree().process_frame
+			var u := fposmod(j.t / TownChores.LOAD, 1.0)
+			if t > 2.0 and absf(u - [0.2, 0.55, 0.66, 0.85][shot]) < 0.02:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [dir, place, shot])
+				shot += 1
+			if t > 30.0:
+				push_error("qa routines: nobody at %s (%s; held %s, inside %s, %.2f h, %s)" % [place, life.bodies.keys(), life.held.keys(), life.homes.inside.keys(), NightClock.hold, TownFolk.where(life._folk[j.key], NightClock.hold, life.walk_hours)])
+				break
+		NightClock.hold = start + TownChores.WORK + 0.05   # done, leaning on it
+		j.t = TownChores.LOADS * TownChores.LOAD
+		var them: Guest = life.bodies.get(j.key)
+		for i in 240:
+			cam.make_current()
+			if them:
+				cam.look_at_from_position(them.to_global(Vector3(-0.9, 1.4, 2.0)), them.to_global(Vector3(0, 0.9, 0)), Vector3.UP)
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s_rest.png" % [dir, place])
+	for v in [["dusk_street", 17.72, Vector3(-20, 2.2, 1), Vector3(40, 2.5, -2)], ["night_street", 20.0, Vector3(-20, 2.2, 1), Vector3(40, 2.5, -2)], ["noon_homes", 12.5, Vector3(12, 3, -30), Vector3(5, 2, -45)], ["dusk_homes", 17.3, Vector3(12, 3, -30), Vector3(5, 2, -45)], ["late_homes", 21.75, Vector3(12, 3, -30), Vector3(5, 2, -45)], ["dawn_street", 6.45, Vector3(-20, 2.2, 1), Vector3(40, 2.5, -2)], ["night_homes", 20.0, Vector3(12, 3, -30), Vector3(5, 2, -45)]]:
+		if only != "" and not v[0] in only.split(","):
+			continue
+		NightClock.hold = v[1]
+		player.global_position = life.to_global(v[2] - (v[3] - v[2]).normalized() * 6.0)
+		cam.look_at_from_position(life.to_global(v[2]), life.to_global(v[3]), Vector3.UP)
+		for i in 200:
+			cam.make_current()
+			await get_tree().process_frame
+		var lit := w.town.get_children().filter(func(n): return n.get_script() == preload("res://scripts/lamp.gd") and n.lit()).size()
+		print("LIT %s lamps %d, home %s, upstairs %s" % [v[0], lit, life.homes._at.keys(), life.homes._upstairs])
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, v[0]])

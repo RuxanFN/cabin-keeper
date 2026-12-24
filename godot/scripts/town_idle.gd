@@ -115,7 +115,7 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 	var rest := [Vector3(0, 0, 0.07), Vector3(0, 0, -0.07), Vector3(-0.15, 0, 0), Vector3(-0.15, 0, 0)]
 	var p := rest.duplicate()
 	var t: float = s.t
-	var lean := 0.0
+	var lean: float = TownHold.BEND.get(s.hold, 0.0) if s.has("work") else 0.0
 	match s.do:
 		"cold":
 			var rub := sin(t * 10.0) * 0.035
