@@ -1,6 +1,6 @@
 # The valley train
 
-Route B picked by Kevin, 2026-12-24. **This design still needs his OK; nothing is built.** Last of the seven ideas he picked to make the map livelier.
+Route B picked by Kevin, 2026-12-24. The same day he sent a reference picture for the train and corrected the model as it was made; the bridge, the tunnel mouths and the crossing itself are still to be built. Last of the seven ideas he picked to make the map livelier.
 
 ![[valley-train/route-b.png]]
 
@@ -14,13 +14,13 @@ The valley past the lake is empty. A small steam train that crosses it at set ho
 - Out of the mountain north-east of the inn at (190, 45, -150), over the snowfield behind the fishing village's cliffs, into the far east wall at (494, 48, 441). About 690 m in the open, never steeper than 1.5%, no bend tighter than 215 m. No tree stands within 10 m of it and it never crosses the road.
 - One curved stone viaduct all the way: 33 m tall at its highest in the north, about 10 m where it meets the east wall.
 - At 10 m/s a crossing takes about 70 seconds. Seen for about 36 s from the inn yard, 52 s from the lookout, 16 s from the ridge road and 23 s on the road into town. Buildings hide it from the town's streets. It is not visible from the harbour, under the cliffs.
-- The track runs on at least 90 m inside the mountain at both ends (the train is about 62 m), so it is wholly out of sight before it stops. The mountain covers the whole of it, but only by 4 m right at the north mouth: check that spot in the game before modelling the mouth.
+- The track runs on at least 90 m inside the mountain at both ends (the train is about 54 m), so it is wholly out of sight before it stops. The mountain covers the whole of it, but only by 4 m right at the north mouth: check that spot in the game before modelling the mouth.
 
 ## The models
 All built through the Blender MCP in Kevin's Steam Blender, looked at from every side while modelling. Each is saved as a script in `cabin-keeper/blender/` so it can be rebuilt. Clay look, like the town and the village.
 
-- **Engine and tender** (about 15 m): small, round and stubby. Dark pine green, black smokebox, brass dome and bands, red wheels with rods that really turn, a snow plough, a warm headlamp, a cab with a glowing firebox and a driver, coal in the tender, snow on the roof.
-- **Four carriages** (about 11 m each): oxblood red below, cream above, curved snowy roofs, small stovepipes, lamps on the end platforms, warm windows with curtains and a few passengers in them. The last one carries a red tail lamp. No two are quite alike.
+- **Engine:** after Kevin's reference picture. A faceted black ten-wheeler: diamond stack, brass bands, bell and dome caps, a gold maple leaf on the smokebox door, a round warm headlamp, red front beam, planked cowcatcher, three big spoked wheels a side joined by a pale rod that really turns, two amber windows a side in the cab, thick snow on its roof. No coal tender: Kevin found it looked off between the engine and the carriages and had it replaced by a carriage like the others.
+- **Five carriages** (8.5 m each), the same black as the engine: brass lines, curved snowy roofs with a raised row of little windows, stovepipes, lamps on the end platforms, garlands with red bows, amber windows with curtains and a few passengers. The first is a baggage car with a sliding door and a wreath; the last has an open balcony with a maple leaf and two red lamps. Pictures: ![engine](valley-train/train-engine.png) ![whole train](valley-train/train-whole.png) ![last carriage](valley-train/train-last.png)
 - **Viaduct** (`build_viaduct.py`): round arches about 16 m wide on tapering piers of rough stone blocks, every sixth pier heavier with a small refuge and a lamp. Snow along the parapets, icicles under the arches, drifts at the feet. Made of a few repeating pieces with several variations, so the curve is smooth and the stone does not visibly repeat.
 - **Two tunnel mouths:** a stone arch with a keystone and wing walls set into the rock, a snow cap, icicles, soot above the arch and real depth inside. Each has a deep collar of rock, because the mountains' surface shifts a little with distance.
 - **Separate materials** for windows, lamps and firebox, named so the game can light them by night, as the fishing village's are.
