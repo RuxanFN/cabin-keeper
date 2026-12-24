@@ -20,6 +20,7 @@ var _yard: Node3D
 func prepare() -> void:
 	$Inn.prepare(true)
 	CarDents.scratches()
+	SledRun.prepare()
 	_make_yard()
 	add_child(_yard)   # in the scene from the start: under a loading screen the build takes many frames, and yard pieces settle onto this ground early
 
@@ -108,8 +109,11 @@ func _ready() -> void:
 	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
+	await LoadingScreen.step(0.98)   # one a frame: together they held it for 700-970 ms
 	$Inn.add_child(Winter.new($Inn))   # 2.0: deeper snow, longer icicles and the solstice's things as the nights go by
+	await LoadingScreen.step(0.98)
 	$Inn.add_child(SledRun.new())   # 2.0: the run down the High Pass mountain to the main road (in the inn's space, like the road)
+	await LoadingScreen.step(0.98)
 	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame

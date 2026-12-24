@@ -85,6 +85,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	CarRadio.warm()
+	if "--loading-art" in args or "--loading-art-test" in args:   # tools/loading_art.gd: the loading screen's picture of the valley
+		add_child(load("res://tools/loading_art.gd").new())
 	if "--hitch-log" in args or "--hitch-bisect" in args or "--hitch-ab" in args:   # tools/hitch_log.gd: every slow frame on the drive, in real time; what each script costs in town
 		add_child(load("res://tools/hitch_log.gd").new())
 	if "--road" in args:   # the road is needed right away: the car starts on it

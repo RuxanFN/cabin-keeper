@@ -1,6 +1,8 @@
 # The train on the loading screen
 
-Picture plus real train picked by Kevin, 2026-12-24. Waiting for his OK on this design. The train itself: [[2026-12-24-valley-train-design]].
+Picture plus real train picked by Kevin, 2026-12-24. Built the same day. The train itself: [[2026-12-24-valley-train-design]].
+
+![[valley-train/loading-screen.jpg]]
 
 ## Why
 The loading screen shows the inn, which the title screen has just shown. The valley train is one of the best sights in the game, so the wait should show it off.
@@ -24,7 +26,7 @@ The loading screen shows the inn, which the title screen has just shown. The val
 - **The pictures** come from the game, at 3840 pixels wide or more, with extra width for ultrawide screens: the valley with its bridge and no train, and a cut-out of whatever stands in front of the track (the near parapet, any trees). A dev flag takes both again when the valley changes, and saves the camera beside them, so train and picture cannot disagree.
 - **The train** is the game's own model and code (`ValleyTrain`), without its bridge, hours or place in the world. It is drawn in a small world of its own (`SubViewport`), through the saved camera, between the two pictures.
 - **`loading_screen.gd`** shows these layers in place of its camera on the title's inn. The title's 3D view stops drawing meanwhile, which leaves more of the graphics card for loading. The loading steps, bulbs and tips are not changed.
-- The still that covers the swap is no longer needed if the train stays smooth there. If it does not, the still remains and the train stops for that moment, as the inn view does today.
+- The still that covered the swap is gone: the train rolls on through it. The load takes 20 to 26 s at 1920x1080, as before. It still holds a frame now and then; the longest was 0.7 to 1 s, the sled run's build, which is now made ahead on a worker thread and spread over frames.
 - The train is loaded while the title is up, on a worker thread, so neither the splash nor the click on Play waits for it. The game needs the same files anyway.
 
 ## Order of work

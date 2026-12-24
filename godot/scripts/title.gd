@@ -74,6 +74,8 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_fade)
 	create_tween().tween_property(_fade, "color:a", 0.0, 1.2)
+	if DisplayServer.get_name() != "headless":   # (its renderer crashes when two threads make meshes at once)
+		get_tree().create_timer(1.0).timeout.connect(func(): load("res://scripts/loading_train.gd").warm())
 	if _check:
 		Engine.time_scale = 4.0
 		_run_check.call_deferred()

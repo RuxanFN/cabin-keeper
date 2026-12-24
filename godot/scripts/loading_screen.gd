@@ -2,22 +2,16 @@ class_name LoadingScreen
 extends CanvasLayer
 ## The loading screen `GameState.travel` puts up between scenes (the title into the game). It loads the next scene on a worker
 ## thread (`ResourceLoader.load_threaded_request`) and shows its real progress.
-## The picture: the inn late at night from out front, square on to the porch: the gable's string lights, warm windows and
-## the porch glow, chimney smoke, stars and light snow, the camera creeping in very slowly. It is the scene we are leaving,
-## seen through a camera of our own: the title already has the inn, yard, woods and sky up, so the screen costs no building
-## (building its own copy froze for 2 s). A scene without an `Inn` gets a plain night backdrop.
+## The picture: the valley at night from the lookout, the train crossing its bridge (loading_train.gd). It has a small world of its
+## own, so nothing of the valley has to be loaded for it, and the scene being left stops running and drawing under it.
 ## The view stays live while the new scene is made: it is instanced and prepared (`prepare()`) on a worker thread, then
-## built hidden, with its processing off, while the old one goes on (snow, smoke, the creep). A scene that has a `built`
-## signal spreads its build over frames (`LoadingScreen.step`), so the view and the lights keep moving. Its road and town
-## (world.gd) load next, still behind the live view, only the world and the snow map running. Then a still of
-## the view covers the swap and crossfades into the keeper's.
+## built hidden, with its processing off. A scene that has a `built` signal spreads its build over frames
+## (`LoadingScreen.step`), so the view and the lights keep moving. Its road and town (world.gd) load next, only the world and
+## the snow map running. Then it is shown under the view, which fades into the keeper's.
 ## The progress is a string of lights hung across the bottom right: a bulb lights for every tenth of the load. A keeper's
 ## tip sits bottom left, a new one every TIP_SECS.
-## `--loading-shot <png>` saves a screenshot a moment after the screen comes up (`-- --title --check --loading-shot x.png`).
+## `--loading-shot x.png` saves x_0.png a moment after the screen comes up, then one every 6 s (`-- --title --check --loading-shot x.png`).
 
-const CAM_FROM := Vector3(1.0, 3.0, 17.0)   ## out front on the path, inside the fence, a little above eye height
-const CAM_TO := Vector3(1.0, 2.9, 16.3)
-const LOOK_AT := Vector3(1.0, 2.3, 0.0)       ## the cabin square in the middle
 const HOUR := 23.5            ## NightClock.hold: deep night, the moon up and the stars out
 const DIP_OUT := 0.3          ## a quick dip from the old view...
 const DIP_IN := 0.5           ## ...up into the loading screen
@@ -95,7 +89,8 @@ func _warm_shaders() -> void:
 
 var target := ""
 var _args := OS.get_cmdline_user_args()
-var _cam: Camera3D
+var _view: LoadingTrain
+var _cam: Camera3D           ## stays current in the old scene, so the new one's can be held back (_keep_hidden)
 var _ui: Control
 var _lights: Control
 var _tip: PixelHud.Words
@@ -104,7 +99,6 @@ var _fade: ColorRect
 var _glow: GradientTexture2D
 var _loading := false
 var _building := false
-var _still: TextureRect      ## the last frame of the loading view, over the new scene's first frames
 var _next: Node              ## the new scene while it builds, hidden
 var _next_cam: Camera3D      ## the camera the new scene made current while building (the keeper's)
 var _hidden: Array[CanvasLayer] = []   ## the new scene's HUD layers, hidden until it is shown
@@ -113,7 +107,9 @@ var _goal := 0.0              ## past the build: how far the swap and the settle
 var _up := 0.0                ## real seconds the screen has been up
 var _tip_t := 0.0
 var _t := 0.0
-var _shot_done := false
+var _shots := 0
+var _last_us := 0
+var _frames: Array[float] = []   ## seconds each took, for the line printed at the end
 var _warmed := false
 
 
@@ -135,13 +131,15 @@ func _ready() -> void:
 		_leave(null)
 		return
 	var host := get_tree().current_scene
-	if host and host.get_node_or_null("Inn"):
+	if host is Node3D:
+		_view = LoadingTrain.new()
+		add_child(_view)
 		_cam = Camera3D.new()
-		_cam.fov = 34.0   # a long lens flattens the cabin into a picture
 		host.add_child(_cam)
 		_cam.make_current()
 		for l in host.find_children("*", "CanvasLayer", true, false):
 			l.visible = false   # the title's menu, the game's HUD
+		get_viewport().disable_3d = true   # nobody sees the old scene: the graphics card is the load's
 	else:
 		var bg := ColorRect.new()
 		bg.color = NIGHT
@@ -163,6 +161,16 @@ func _process(dt: float) -> void:
 		return
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)   # --check runs the title at time_scale 4
 	_up += real_dt
+	var now := Time.get_ticks_usec()   # not dt: the engine cuts that short in a slow frame
+	if _last_us:
+		_frames.append((now - _last_us) / 1000000.0)
+	_last_us = now
+	if _frames and _frames[-1] > 0.08: print("SLOW %.2f s: %.0f ms, goal %.3f build %.3f building %s warmed %s inst %s" % [_frames.reduce(func(q, b): return q + b, 0.0), _frames[-1]*1000, _goal, build_progress, _building, _warmed, _next != null])
+	if "--loading-shot" in _args and _up > 1.6 + _shots * 6.0:
+		var path := _args[_args.find("--loading-shot") + 1].replace(".png", "_%d.png" % _shots)
+		_shots += 1
+		get_viewport().get_texture().get_image().save_png(path)
+		print("loading screen shot saved to %s" % path)
 	_t += real_dt
 	if _building:
 		_shown = move_toward(_shown, maxf(_goal, LOAD_PART + (BUILD_END - LOAD_PART) * build_progress), real_dt * FILL_RATE)
@@ -170,8 +178,6 @@ func _process(dt: float) -> void:
 		_keep_hidden()
 	if _cam:
 		NightClock.hold = HOUR
-		_cam.position = CAM_FROM.lerp(CAM_TO, smoothstep(0.0, 40.0, _t))   # a slow creep in, never quite still
-		_cam.look_at(LOOK_AT, Vector3.UP)
 	if _building:
 		return
 	var p := []
@@ -184,11 +190,6 @@ func _process(dt: float) -> void:
 	var real: float = 1.0 if st == ResourceLoader.THREAD_LOAD_LOADED else float(p[0]) if p.size() > 0 else 0.0
 	_shown = move_toward(_shown, real * LOAD_PART, real_dt * FILL_RATE)
 	_tick_ui(real_dt)
-	if "--loading-shot" in _args and not _shot_done and _up > 1.6:
-		_shot_done = true
-		var path := _args[_args.find("--loading-shot") + 1]
-		get_viewport().get_texture().get_image().save_png(path)
-		print("loading screen shot saved to %s" % path)
 	if st == ResourceLoader.THREAD_LOAD_LOADED and _shown >= LOAD_PART and _up >= MIN_SHOW and _warmed:
 		_loading = false
 		_leave(ResourceLoader.load_threaded_get(target))
@@ -220,9 +221,10 @@ static func step(progress: float) -> void:
 ## Make the new scene behind the live loading view, then swap. The screen never goes blank.
 func _leave(packed: PackedScene) -> void:
 	var old := get_tree().current_scene
-	if _cam == null:   # no live view (no inn to look at, or the load failed): a plain dark cover
+	if _view == null:   # no live view: a plain dark cover
 		await _tween(_fade, "color:a", 1.0, DIP_OUT)
-	_quiet_old(old)
+	if old:
+		old.process_mode = Node.PROCESS_MODE_DISABLED   # its Cooking and Cocoa would hang their prompts on the new scene's guests (found by group)
 	var catch_up := Engine.max_physics_steps_per_frame
 	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one (nothing plays under here)
 	_building = true
@@ -255,8 +257,7 @@ func _leave(packed: PackedScene) -> void:
 	build_progress = 1.0
 	get_tree().node_added.disconnect(_keep_static)
 	_keep_hidden()
-	# The road and the town load (world.gd) with the live view still up, not under the still (it sat frozen there for 8 s)
-	# and not on the drive. Only the world and the yard's snow map run for it; the rest of the new scene stays still.
+	# The road and the town load (world.gd) with the live view still up, not on the drive. Only the world and the yard's snow map run for it; the rest of the new scene stays still.
 	var world := _next.get_node_or_null("World")
 	var running := [world, SnowTrails.inst].filter(func(n): return n != null and _next.is_ancestor_of(n))
 	for n in running:
@@ -276,23 +277,9 @@ func _leave(packed: PackedScene) -> void:
 		print("loading: the world settled in %.1f s (%s)" % [w_wait, "ok" if w_wait < WORLD_MAX else "gave up waiting"])
 	_goal = WORLD_END
 	_keep_hidden()
-	# The swap. The new inn's first frames are heavy (first draw, every system's first tick), so a still of the loading view
-	# covers them, the lights still moving on it. Running on live from this camera drew the whole inn at about 10 fps.
+	# The swap. The new inn's first frames are heavy (first draw, every system's first tick): the view covers them.
 	while _shown < WORLD_END:
 		await get_tree().process_frame
-	if _ui and _cam and DisplayServer.get_name() != "headless":   # (headless has no picture)
-		_ui.visible = false   # the still is the view alone: with the words in it, the live tip drew over an old one
-		await RenderingServer.frame_post_draw
-		var img := get_viewport().get_texture().get_image()
-		_ui.visible = true
-		_still = TextureRect.new()
-		_still.texture = ImageTexture.create_from_image(img)
-		_still.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_still.stretch_mode = TextureRect.STRETCH_SCALE
-		_still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_still)
-		move_child(_still, 0)
 	if _cam:
 		_cam.queue_free()
 		_cam = null
@@ -302,6 +289,7 @@ func _leave(packed: PackedScene) -> void:
 	_goal = 0.95
 	if is_instance_valid(_next_cam):
 		_next_cam.make_current()
+	get_viewport().disable_3d = false
 	await _reveal()
 	_goal = 0.98
 	_next.process_mode = Node.PROCESS_MODE_INHERIT
@@ -324,21 +312,14 @@ func _leave(packed: PackedScene) -> void:
 	Engine.max_physics_steps_per_frame = catch_up
 	_building = false
 	covering = false
+	print("loading: %.1f s, %d frames, %d over 50 ms, %d over 100 ms, the worst %.0f ms" % [_frames.reduce(func(a, b): return a + b, 0.0), _frames.size(), _frames.filter(func(f): return f > 0.05).size(),
+		_frames.filter(func(f): return f > 0.1).size(), _frames.max() * 1000.0])
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
 	for c in get_children():
 		t.tween_property(c, "modulate:a", 0.0, ARRIVE)
 	t.tween_property(_fade, "color:a", 0.0, ARRIVE)
 	await t.finished
 	queue_free()
-
-
-## The old scene's inn goes on for the picture, but its insides stop: its Cooking and Cocoa hung their prompts on the new
-## scene's guests (found by group), and once it was freed those errored every physics frame.
-func _quiet_old(old: Node) -> void:
-	var inn := old.get_node_or_null("Inn") if old else null
-	for n in inn.get_children() if inn else []:
-		if n is Cooking or n is Cocoa or n is Cat or n is Frost or n is Decor or n.name == "Use":
-			n.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## The scene's visible parts, the inn's furniture one by one: what the swap takes down or puts up a few a frame.
@@ -368,7 +349,7 @@ func _clear(old: Node) -> void:
 	old.free()
 
 
-## Show the new scene a few parts a frame (under the still), so its first draw is not one long frame.
+## Show the new scene a few parts a frame (under the view), so its first draw is not one long frame.
 func _reveal() -> void:
 	if not _next is Node3D:
 		return

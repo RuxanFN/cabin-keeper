@@ -164,7 +164,9 @@ func _ready() -> void:
 	for v_ in data().h:
 		h.append(v_)
 	_course()
+	await LoadingScreen.step(0.98)   # a frame each under the loading screen; everyone else waits for `built`
 	_ice()
+	await LoadingScreen.step(0.98)
 	_furniture()
 	_sign()
 	built = true
@@ -185,9 +187,26 @@ func _ground(px: float, pz: float) -> float:
 	return 0.0
 
 
+static var _made: Node = null   ## the course, made ahead by prepare()
+
+
+## Run by the loading screen on a worker thread (mountain_inn.gd prepare): the course's colliders held a frame for half a second.
+static func prepare() -> void:
+	_made = _make()
+
+
+static func _make() -> Node:
+	var lib: Node = (load("res://assets/models/sledcourse.glb") as PackedScene).instantiate()
+	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == "SledRunSnow" or String(mi.name).begins_with("Set_") and not String(mi.name) in NOT_SOLID:
+			mi.create_trimesh_collision()
+	return lib
+
+
 ## Everything Blender made: the hillside, a surface of the ground like the yard's, and the places along the run.
 func _course() -> void:
-	var lib: Node = (load("res://assets/models/sledcourse.glb") as PackedScene).instantiate()
+	var lib := _made if _made else _make()
+	_made = null
 	add_child(lib)
 	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "SledRunSnow":
@@ -197,15 +216,12 @@ func _course() -> void:
 			mi.material_override = m
 			mi.layers = Fire.SNOW_LAYER
 			mi.lod_bias = 12.0   # its slopes stay smooth from afar
-			mi.create_trimesh_collision()
 			for c in mi.get_children():
 				c.name = "SledRunSnow_col"
 			if SnowTrails.inst:
 				SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
 			continue
 		mi.visibility_range_end = 170.0
-		if String(mi.name).begins_with("Set_") and not String(mi.name) in NOT_SOLID:
-			mi.create_trimesh_collision()
 		if String(mi.name).begins_with("Set_snow"):
 			_folk.append(mi)
 	_owl = lib.find_child("Set_owl", true, false)

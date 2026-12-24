@@ -3,6 +3,7 @@ extends Node
 ## current scene, and checks the new run is what the title started: night 1, the keeper picked, saved to the scratch file.
 
 var _t := 0.0
+var _train := Vector2(-1, 0)   ## the loading screen's train: where it was first seen, how far it has come
 
 
 func _process(dt: float) -> void:
@@ -16,11 +17,20 @@ func _process(dt: float) -> void:
 			get_tree().quit(1)
 			set_process(false)
 			return
+		if ls is LoadingScreen and ls._view and ls._view.train:
+			_train.x = ls._view.train.u if _train.x < 0.0 else _train.x
+			_train.y = maxf(_train.y, absf(ls._view.train.u - _train.x))
 	if cur != null and cur.name == "MountainInn" and cur.is_built and not GameState.get_children().any(func(c): return c is LoadingScreen):   # built, and the loading screen gone
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
 		var yard := cur.find_child("Yard_terrain*", true, false) as MeshInstance3D   # built over many frames under the loading screen: SnowLook once ran before the yard was in
-		if not (cur.get_node("World") as World).road.visible:
+		if _train.y < 5.0:
+			push_error("CHECK FAILED: no train crossed the loading screen (it came %.1f m)" % _train.y)
+			get_tree().quit(1)
+		elif get_viewport().disable_3d:
+			push_error("CHECK FAILED: the loading screen left the 3D view switched off")
+			get_tree().quit(1)
+		elif not (cur.get_node("World") as World).road.visible:
 			push_error("CHECK FAILED: the road stayed hidden after the loading screen")
 			get_tree().quit(1)
 		elif yard == null or not yard.get_surface_override_material(0) is ShaderMaterial:
@@ -42,6 +52,6 @@ func _process(dt: float) -> void:
 				set_process(false)
 				return
 			get_tree().quit(0)
-	elif _t > 90.0:   # the loading screen also waits for the road and the town (world.gd settled)
+	elif _t > 160.0:   # (at 4x: 40 s) the loading screen also waits for the road and the town (world.gd settled)
 		push_error("CHECK FAILED: the title never got to the mountain inn")
 		get_tree().quit(1)
