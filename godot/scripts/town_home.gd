@@ -206,7 +206,7 @@ func _may_appear(house: String) -> bool:
 	return true
 
 
-## Off the street and ours: no talking, no breath, TownLife forgets them until `adopt`.
+## Off the street and ours: no talking, TownLife forgets them until `adopt`.
 func _take(key: String, house: String, b: Guest) -> Dictionary:
 	var idle: Dictionary = life._st[key].idle
 	life.bodies.erase(key)

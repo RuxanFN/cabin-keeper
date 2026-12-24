@@ -1,5 +1,5 @@
 class_name Fx
-## The game's particle effects: smoke, steam, breath and powder snow (`vapor`), wood-fire licks (`flames`), fire sparks (`sparks`)
+## The game's particle effects: smoke, steam and powder snow (`vapor`), wood-fire licks (`flames`), fire sparks (`sparks`)
 ## and crumbs of snow or water (`crumbs`). Every fire, chimney and puff in the game is one of these four, so they share one look:
 ## chunky, storybook, lit by the scene's own lights. Snow stays matte: no glitter (Kevin, 2026-12-11).
 
@@ -81,7 +81,7 @@ static func _emitter(amount: int, life: float, pm: ParticleProcessMaterial, mesh
 	return p
 
 
-## Smoke, steam, breath or powder: lumps `size` m across that swell to `grow` times that. The caller sets the way they move on
+## Smoke, steam or powder: lumps `size` m across that swell to `grow` times that. The caller sets the way they move on
 ## `process_material` and the look (`lumps`, `erode`, `warmth`...) on `vapor_mat(p)`.
 static func vapor(amount: int, life: float, size: float, tint: Color, grow := 2.0) -> GPUParticles3D:
 	var pm := ParticleProcessMaterial.new()
@@ -112,28 +112,6 @@ static func vapor(amount: int, life: float, size: float, tint: Color, grow := 2.
 
 static func vapor_mat(p: GPUParticles3D) -> ShaderMaterial:
 	return p.draw_pass_1.surface_get_material(0)
-
-
-## One breath in the cold (one shot: `restart()` it at the mouth).
-static func breath() -> GPUParticles3D:
-	var p := vapor(12, 1.7, 0.07, Color(0.93, 0.95, 0.98, 0.2), 2.6)
-	p.one_shot = true
-	p.emitting = false
-	p.explosiveness = 0.6
-	var pm := p.process_material as ParticleProcessMaterial
-	pm.direction = Vector3(0, 0.15, -1)
-	pm.spread = 12.0
-	pm.initial_velocity_min = 0.25
-	pm.initial_velocity_max = 0.45
-	pm.gravity = Vector3(0, 0.04, 0)
-	pm.damping_min = 0.3
-	pm.damping_max = 0.5
-	var m := vapor_mat(p)
-	m.set_shader_parameter("lumps", 0.25)
-	m.set_shader_parameter("soft", 0.04)
-	m.set_shader_parameter("near", 0.06)
-	m.set_shader_parameter("fill", Color(0.46, 0.48, 0.54))
-	return p
 
 
 ## Steam off something hot: thin, smooth, curling.
