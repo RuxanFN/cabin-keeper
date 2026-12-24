@@ -338,7 +338,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	for c in n:
 		if not is_nan(kh[c]):
 			var edge := false
-			for d in [-1, 1, -nx, nx]:
+			for d in [-1, 1, -nx, nx, -nx - 1, -nx + 1, nx - 1, nx + 1]:   # corners too, or the square between them is left out: a hole in the snow
 				var e: int = c + d
 				if e >= 0 and e < n and out[e] == 1:
 					edge = true
@@ -712,6 +712,7 @@ func finish_zone() -> void:
 	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
 	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
 	add_child(PeakLife.new(self))   # cloud caps, spindrift, far lights, the odd avalanche (peak_life.gd)
+	add_child(ValleyTrain.new())   # crosses the valley at set hours (valley_train.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
