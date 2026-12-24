@@ -101,7 +101,7 @@ func _exit_tree() -> void:
 static var _shader: Shader
 
 
-static func shader() -> Shader:   # one for all, so it compiles once (LoadingScreen.warm_shaders)
+static func shader() -> Shader:   # one for all, so it compiles once (LoadingScreen._warm_shaders)
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = SHADER

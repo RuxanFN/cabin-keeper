@@ -63,6 +63,7 @@ func _ready() -> void:
 	if yard:
 		felling = Felling.new(self)
 		add_child(felling)
+		Boot.pump()   # behind the splash (boot.gd)
 	_pad = AxePad.new(self)
 	add_child(_pad)
 	_pad.gpu = PadSplitGpu.new()

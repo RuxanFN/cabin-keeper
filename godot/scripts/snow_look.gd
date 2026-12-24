@@ -48,6 +48,7 @@ func _make(base: Color, vertex_color: bool) -> ShaderMaterial:
 func _swap_all() -> void:
 	inn = get_parent().get_node_or_null("Inn") as Node3D
 	for n in _scene().find_children("*", "MeshInstance3D", true, false):
+		Boot.pump()   # behind the splash (boot.gd)
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue

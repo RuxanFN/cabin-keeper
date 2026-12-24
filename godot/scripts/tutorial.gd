@@ -205,7 +205,7 @@ func _read_note(_p) -> void:
 
 # ---------------------------------------------------------------- the marker (1.0 marker, dressMarker, tutPoint)
 
-## The marker's amber gem. Static so the boot can compile its material early (LoadingScreen.warm_shaders).
+## The marker's amber gem. Static so the boot can compile its material early (LoadingScreen._warm_shaders).
 static func make_gem() -> Node3D:
 	var gem := Hands.clone_item("Item_marker")
 	if gem:

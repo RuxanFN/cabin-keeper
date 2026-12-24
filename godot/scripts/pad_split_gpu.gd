@@ -79,7 +79,7 @@ var _mat: Array[ShaderMaterial] = []
 static var _sh: Shader
 
 
-static func shader() -> Shader:   # one for all, so it compiles once (LoadingScreen.warm_shaders)
+static func shader() -> Shader:   # one for all, so it compiles once (LoadingScreen._warm_shaders)
 	if _sh == null:
 		_sh = Shader.new()
 		_sh.code = SHADER

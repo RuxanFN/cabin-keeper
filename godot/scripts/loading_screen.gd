@@ -59,13 +59,20 @@ static var covering := false   ## from the build until the picture fades: PerfTu
 static var _warm: Array[Material] = []
 
 
+## The shaders written in code, each one for all, so it compiles once.
+static func code_shaders() -> Array[Shader]:
+	return [Cooking.soup_shader(), NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
+
+
 ## Compile every shader once and keep it: each compile held the frame for up to 100 ms as the inn's systems first used
-## theirs. splash.gd calls this while the window is still the plain dark boot screen.
-static func warm_shaders() -> void:
-	Hands.clone_item("")   # the keeper's hand models (kept in Hands): 100 ms when the player first asked
-	Hands.clone_item("", true)
-	Hands.clone_item(Hands.OWN[0])
-	var all: Array[Shader] = [Cooking.soup_shader(), NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
+## theirs. One a frame while the first loading screen reads its scene; the title's own are in already (splash.gd).
+func _warm_shaders() -> void:
+	if _warm:
+		return
+	for spec in [["", false], ["", true], [Hands.OWN[0], false]]:
+		Hands.clone_item(spec[0], spec[1])   # the keeper's hand models (kept in Hands): 100 ms when the player first asked
+		await get_tree().process_frame
+	var all := code_shaders()
 	for f in ResourceLoader.list_directory("res://shaders"):
 		if f.ends_with(".gdshader"):
 			all.append(load("res://shaders/" + f))
@@ -73,6 +80,7 @@ static func warm_shaders() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = s
 		_warm.append(m)
+		await get_tree().process_frame
 	# the built-in material variants the inn's systems make in code: each compiled as it was first used, 60-160 ms a time
 	var hands := Hands.new()
 	for n: Node3D in [Tutorial.make_gem(), hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
@@ -106,6 +114,7 @@ var _up := 0.0                ## real seconds the screen has been up
 var _tip_t := 0.0
 var _t := 0.0
 var _shot_done := false
+var _warmed := false
 
 
 func _ready() -> void:
@@ -145,6 +154,8 @@ func _ready() -> void:
 	await get_tree().process_frame   # the new view's first frames (shadows, shaders) render under the dark
 	await get_tree().process_frame
 	await _tween(_fade, "color:a", 0.0, DIP_IN)
+	await _warm_shaders()
+	_warmed = true
 
 
 func _process(dt: float) -> void:
@@ -178,7 +189,7 @@ func _process(dt: float) -> void:
 		var path := _args[_args.find("--loading-shot") + 1]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("loading screen shot saved to %s" % path)
-	if st == ResourceLoader.THREAD_LOAD_LOADED and _shown >= LOAD_PART and _up >= MIN_SHOW:
+	if st == ResourceLoader.THREAD_LOAD_LOADED and _shown >= LOAD_PART and _up >= MIN_SHOW and _warmed:
 		_loading = false
 		_leave(ResourceLoader.load_threaded_get(target))
 
@@ -200,6 +211,7 @@ func _tick_ui(real_dt: float) -> void:
 ## waits a frame. Without a loading screen it returns at once, so a direct launch (`-- --inn`) builds in one go.
 static func step(progress: float) -> void:
 	if not active:
+		Boot.pump()   # behind the splash
 		return
 	build_progress = progress
 	await (Engine.get_main_loop() as SceneTree).process_frame

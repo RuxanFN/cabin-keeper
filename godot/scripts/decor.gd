@@ -547,6 +547,7 @@ func _paintings() -> void:
 		m.roughness = 0.85
 		for i in cv.mesh.get_surface_count():
 			cv.set_surface_override_material(i, m)
+		Boot.pump()   # behind the splash (boot.gd)
 
 
 ## 1.0 paintLandscape on an Image: sky, two snowy ridges, a lake or a snowfield, pines, then brush strokes over it all.

@@ -22,7 +22,7 @@ var _parts := {}                ## prop name -> [[mesh, transform], ...]
 
 func _ready() -> void:
 	name = "YardFence"
-	var threaded := LoadingScreen.active
+	var threaded := LoadingScreen.active or Boot.showing()
 	var src := LIB.instantiate()
 	for prop in ["Prop_fencepost", "Prop_fencerail"]:
 		var root := src.get_node(prop) as Node3D
@@ -45,7 +45,7 @@ func _ready() -> void:
 	for gx in [1.64, 3.28]:   # the tall gate posts
 		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3(1.2, 1.25, 1.2)), Vector3(gx, _ground(gx, FZ1), FZ1)))
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
-	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen
+	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen or the splash
 		var task := WorkerThreadPool.add_task(_merge)
 		while not WorkerThreadPool.is_task_completed(task):
 			await get_tree().process_frame
