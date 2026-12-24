@@ -35,11 +35,17 @@ LIN, LOUT = lane(LAKE, 7, LAKE.S[-1] - 6), lane(LAKE, LAKE.S[-1] - 6, 7); g = 7.
 top = near(LOOP, (LOOP_C[0], LOOP_C[1] - LOOP_R)); lw = 1 if LOOP.T[int(top / LOOP.S[-1] * (len(LOOP.P) - 1))][0] < 0 else -1   # round the island with it on the left: west first from the north
 turn = lane(LOOP, top + lw * 5.5, top + lw * (LOOP.S[-1] - 5.5), .9)
 west = near(STREET, (4.1, 0))
+ch = near(RING, CHURCH.P[0]); cs = lambda r, p: float(near(r, p)); X = (138, -12)   # East Main meets Cedar Street and the Crescent
+e0, eX, eM = cs(CHURCH, EMAIN.P[0]), cs(EMAIN, X), cs(EMAIN, MILL.P[0]); sh, mc = cs(CEDAR, SHORE.P[-1]), cs(CEDAR, MILL.P[-1]); shl = cs(LAKE, SHORE.P[0]); cS, mS, sS = CEDAR.S[-1], MILL.S[-1], SHORE.S[-1]
+TO_EAST = [IN, MIN, ring(sw + ccw * 5, ch - ccw * 3.5, ccw), lane(CHURCH, 10, e0 - 6)]   # in, round the square and up Church Lane
+HOME = [lane(LAKE, max(shl - 5.5, 5.5), 4.5), ring(lk - ccw * 5, sw + ccw * 5, -ccw), MOUT, OUT]
 ROUTES = {
     'square': [IN, MIN, ring(sw + ccw * 5, sw - ccw * g, ccw), MOUT, OUT],
     'maple': [lane(STREET, 0, west - 7), lane(MAPLE, 6, mpE - 12, 1.2), ring(nw + ccw * 6, sw - ccw * g, ccw, 1.15), MOUT, OUT],
     'elpam': [IN, MIN, ring(sw + ccw * 5, nw - ccw * g, ccw), lane(MAPLE, mpE - 7, 6, 1.3), lane(STREET, west - 7, 0)],
     'lake': [IN, MIN, ring(sw + ccw * 5, lk - ccw * 5, ccw), LIN, turn, LOUT, ring(lk - ccw * 5, sw + ccw * 5, -ccw), MOUT, OUT],
+    'east': [*TO_EAST, lane(EMAIN, 7, eX - 7), lane(CEDAR, 7, sh - 7), lane(SHORE, sS - 7, 5.5), *HOME],
+    'mill': [*TO_EAST, lane(EMAIN, 7, eM - 7), lane(MILL, 7, mS - 6), lane(CEDAR, mc - 6, sh + 7), lane(SHORE, sS - 7, 5.5), *HOME],
 }
 out = {}
 for name, parts in ROUTES.items():
@@ -55,20 +61,21 @@ for name, parts in ROUTES.items():
         for i in np.where((d < 3.4) & (d <= np.roll(d, 1)) & (d < np.roll(d, -1)))[0]:
             t = T[i] / np.hypot(*T[i]); q = np.array([sig['x'], sig['z']]) - P[i]
             if q @ np.array([-t[1], t[0]]) > 0 : stops.append({'i': int(i), 'light': sig['group']})
-    for road, s0 in ((MAPLE, 6.5), (LAKE, 7.5)):   # the stop signs, at their side roads' starts
-        q = road.P[int(np.argmin(abs(road.S - s0)))]; t = -road.T[int(np.argmin(abs(road.S - s0)))]
+    for road, s0 in ((MAPLE, 6.5), (LAKE, 7.5), (SHORE, 7), (SHORE, sS - 7), (MILL, mS - 7), (CHURCH, 7)):   # the stop signs, at their side roads' ends
+        i0 = int(np.argmin(abs(road.S - s0))); q = road.P[i0]; t = road.T[i0] * (1 if s0 > road.S[-1] / 2 else -1)
         d = np.hypot(P[:, 0] - q[0], P[:, 1] - q[1])
         for i in np.where((d < 2.2) & (d <= np.roll(d, 1)) & (d < np.roll(d, -1)))[0]:
             if T[i] @ t > 0: stops.append({'i': int(i), 'sign': 1})
+    b_ = np.argsort(-k)[:1]; print('   tightest at', P[b_[0]].round(1), end=' ')
     out[name] = {'pts': np.round(P, 2).tolist(), 'v': np.round(v, 2).tolist(), 'stops': sorted(stops, key=lambda q: q['i'])}
     print(name, 'long', round(float(S[-1])), 'm, slowest', round(float(v.min()), 1), 'm/s, sharpest', round(float(1 / k.max()), 1), 'm', out[name]['stops'])
 json.dump({'step': STEP, 'routes': out}, open(os.path.join(GODOT, 'data', 'town_lanes.json'), 'w'), separators=(',', ':'))
 if '--map' in sys.argv:
     from PIL import Image, ImageDraw
-    Z = 12; im = Image.new('RGB', (int(112 * Z), int(70 * Z)), (235, 240, 245)); D = ImageDraw.Draw(im); w = lambda p: ((p[0] + 22) * Z, (p[1] + 48) * Z)
+    Z = 7; im = Image.new('RGB', (int(230 * Z), int(150 * Z)), (235, 240, 245)); D = ImageDraw.Draw(im); w = lambda p: ((p[0] + 22) * Z, (p[1] + 48) * Z)
     for r in ALLR:
         for p, t in zip(r.P, r.N): h = r.half; D.line([w(p - t * h), w(p + t * h)], fill=(120, 125, 135), width=int(Z * 1.2))
-    for (n, r), c in zip(out.items(), ('red', 'yellow', 'cyan', 'lime')):
+    for (n, r), c in zip(out.items(), ('red', 'yellow', 'cyan', 'lime', 'orange', 'magenta')):
         D.line([w(p) for p in r['pts']], fill=c, width=3)
         for st in r['stops']: x, y = w(r['pts'][st['i']]); D.ellipse([x - 7, y - 7, x + 7, y + 7], outline='white', width=3)
     im.save(sys.argv[sys.argv.index('--map') + 1])

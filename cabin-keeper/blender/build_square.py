@@ -156,6 +156,10 @@ if KIND == 'square':
     def _(c):
         post(c, 2.55); z = ZC + .10; ink = 0x26282A; c.box((0, .004, z - .39), (.63, .036, .78), wood(SWHITE, 0xD8D2C2, 6, .4), .02); [c.box((0, -.014, z + g * .35 - .01), (.56, .012, .02), ink, .004) for g in (-1, 1)]; [c.box((g * .27, -.014, z - .36), (.02, .012, .72), ink, .004) for g in (-1, 1)]
         c.text('SPEED', (0, -.020, z + .255), .095, ink, .012); c.text('LIMIT', (0, -.020, z + .135), .095, ink, .012); c.text('25', (0, -.022, z - .13), .27, ink, .016); snowcap(c, -.28, .28, -.025, .03, z + .385, .07, .03, .01, 6)
+    @piece('deadend', 2.9, 2100, *AT['Sign_deadend'], vox=.0022)
+    def _(c):   # a yellow diamond
+        post(c, 2.62); ink, yel = 0x26282A, wood(0xF2BE2E, 0xD9A220, 6, .4); plate(c, ngon(4, .50, 0, ZC + .06), .004, .034, yel); plate(c, ngon(4, .455, 0, ZC + .06), -.006, .030, ink); plate(c, ngon(4, .430, 0, ZC + .06), -.012, .032, yel)
+        c.text('DEAD', (0, -.032, ZC + .125), .125, ink, .012); c.text('END', (0, -.032, ZC - .035), .125, ink, .012); snowcap(c, -.09, .09, -.025, .03, ZC + .50, .06, .03, .01, 6)
     look('Gazebo', 'gazebo', (4.5, -8.2, 2.6), (0, 0, 2.4)); look('Gazebo', 'gzin', (1.0, -4.8, 2.2), (-.5, 1.2, 1.9)); look('Gazebo', 'gztop', (3, -7, 6.4), (0, 0, 4.4)); look('Stall_cocoa', 'cocoa', (.5, -3.2, 1.9), (0, 0, 1.6)); look('Stall_nuts', 'nuts', (-.6, -3.2, 1.9), (0, 0, 1.6))
     look('Planter', 'planter', (2.6, -3.4, 2.2), (0, 0, .3)); look('SquareLamp', 'lamp', (.4, -3.4, 2.4), (0, 0, 2.3)); look('SquareBench', 'bench', (1.2, -1.9, 1.2), (0, 0, .4)); look('Sign_stop', 'stop', (.4, -1.5, 2.2), (0, 0, 2.0)); look('Sign_yield', 'yield', (.4, -1.5, 2.2), (0, 0, 2.0)); look('Sign_speed', 'speed', (.4, -1.5, 2.2), (0, 0, 2.0))
 
