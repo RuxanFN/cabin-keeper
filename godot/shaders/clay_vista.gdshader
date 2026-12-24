@@ -11,6 +11,8 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rough = 0.8;
 uniform float haze_k = 0.18;
 uniform float haze_max = 0.7;
+uniform vec3 lamp_color : source_color = vec3(1.0, 0.74, 0.36);
+uniform float lamplight = 0.0;   // the bridge's string lights on its stone, baked in UV2.x (build_viaduct.py lit); 0 for everything else
 varying vec3 cp;   // the model's own space, in metres
 varying vec3 cn;
 varying vec3 w_at;
@@ -46,6 +48,7 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 		EMISSION = glow;
 	}
+	EMISSION += col * lamp_color * (UV2.x * lamplight);
 	ALBEDO = col;
 	ROUGHNESS = r;
 	SPECULAR = 0.35;

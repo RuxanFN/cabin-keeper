@@ -6,15 +6,27 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec3 color : source_color = vec3(1.0, 0.7, 0.35);
 uniform float energy = 1.0;
 uniform float size_px = 5.0;
+uniform float halo_m = 0.0;   // close by, where this is wider than size_px, a soft halo this many metres across round the light
+uniform float halo = 0.2;     // and how much of the energy it has
+varying float near;
+varying float wide;           // the quad, in lights
 
 void vertex() {
-	vec4 c = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0));
-	c.xy += VERTEX.xy * 2.0 * size_px / VIEWPORT_SIZE * c.w;
+	vec3 at = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float px = halo_m * PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(-at.z, 0.01);   // the halo's height on the screen
+	near = smoothstep(1.0, 3.0, px / size_px);
+	wide = max(1.0, px / size_px);
+	if (halo_m > 0.0) {
+		at *= 1.0 - min(0.6 / length(at), 0.5);   // nearer along the same line of sight, or the wall behind cuts it
+	}
+	vec4 c = PROJECTION_MATRIX * vec4(at, 1.0);
+	c.xy += VERTEX.xy * 2.0 * max(size_px, px) / VIEWPORT_SIZE * c.w;
 	POSITION = c;
 }
 
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
+	float d = r * wide;
 	ALBEDO = color * energy;
-	ALPHA = smoothstep(1.0, 0.0, r) * (0.35 + 0.65 * smoothstep(0.5, 0.0, r));
+	ALPHA = min(1.0, smoothstep(1.0, 0.0, d) * (0.35 + 0.65 * smoothstep(0.5, 0.0, d)) + near * halo * pow(max(1.0 - r, 0.0), 2.0));
 }

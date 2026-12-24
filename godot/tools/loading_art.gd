@@ -26,6 +26,7 @@ func _ready() -> void:
 func _run(test: String) -> void:
 	var road: Node3D = get_parent().road
 	_train = road.get_node("ValleyTrain")
+	_train.bridge_lights.material_override.set_shader_parameter("size_px", 11.0)   # sized for a screen: lost in a picture this large
 	GameState.n.event = ""
 	NightClock.hold = HOUR
 	NightSky.cloud_hold = 0.0

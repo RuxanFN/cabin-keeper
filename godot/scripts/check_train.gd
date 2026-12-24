@@ -55,6 +55,18 @@ static func _wrong(train: ValleyTrain, player: Node3D) -> String:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.6))
 		if hit.is_empty():
 			return "train: no bridge under the track %d m along" % s
+	var lamps := train.bridge_lights.multimesh.instance_count
+	if lamps < 900:
+		return "train: only %d lights on the bridge" % lamps
+	for n in ["ViaductN0", "ViaductF0"]:   # their light, baked on the stone
+		var uv2 = (train.find_child(n, true, false) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		if uv2 == null or not Array(uv2).any(func(v): return v.x > 0.3):
+			return "train: no string light baked on %s" % n
+	var stone: ShaderMaterial = (train.find_child("ViaductN0", true, false) as MeshInstance3D).get_surface_override_material(0)
+	for h in [[12.0, 0.0], [23.0, ValleyTrain.LAMPLIGHT]]:
+		_at(train, h[0])
+		if not is_equal_approx(stone.get_shader_parameter("lamplight"), h[1]):
+			return "train: the bridge's glow is %s at %s h" % [stone.get_shader_parameter("lamplight"), h[0]]
 	var got := _day(train)
 	if got != ValleyTrain.SLOTS:
 		return "train: a day should start one crossing at each of %s, got %s" % [ValleyTrain.SLOTS, got]
