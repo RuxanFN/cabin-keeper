@@ -14,7 +14,8 @@
 # (placements, box colliders, lamps, trees, the town's walls) for town.gd.
 import json
 x = 0
-TB = (-20.0, 110.0, -96.0, 42.0)   # the town's ground: x0, x1, z0, z1 (build_road.py TOWN_X / TOWN_Z clears the terrain)
+TB = (-20.0, 208.0, -96.0, 120.0)   # the town's ground: x0, x1, z0, z1 (build_road.py TOWN_X / TOWN_Z clears the terrain)
+TB0 = (-20.0, 110.0, -96.0, 42.0)   # the old town (before Christian's expansion, 2026-12-24): its woods and maples are still drawn over this, so they stay as they were
 def BL(gx, gz, h=0.0): return (float(gx), float(-gz), float(h))
 def ssf(a, b, t):
     t = np.clip((np.asarray(t, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -92,9 +93,24 @@ CHURCH = Road('Church', 3.0, [(RING_B[1], -17.5), (83, -18.5), (90, -21.5), (96,
 LAKE = Road('Lake', 3.0, [(64, RING_B[3]), (65, -1), (64.5, 4), (LOOP_C[0], LOOP_C[1] - LOOP_R)])
 RING = Road('Square', 3.0, rrect(*RING_B, n=12), closed=True)
 LOOP = Road('LakeLoop', 3.0, circle(*LOOP_C, LOOP_R, n=40), closed=True)
-SHORE = Road('Shore', 3.0, [(64.7, 3.0), (72, 4.5), (80, 7.5), (88, 11), (95, 14)])   # Shore Lane, east off Lake Lane to the ice cream parlour (Christian 2026-12-12: room for the town to grow)
-ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE, SHORE, RING, LOOP]   # later ones are drawn a hair higher: the loops lie on top at junctions
-ALLR = ROADS + [STREET]
+SHORE = Road('Shore', 3.0, [(64.7, 3.0), (72, 4.5), (80, 7.5), (88, 11), (95, 14), (102, 17), (114, 19.5), (127, 20), (140, 20)])   # Shore Lane, east off Lake Lane past the ice cream parlour to Cedar Street
+# The new side of town (Christian 2026-12-24: "almost triple the size"), east and south of the old one, reached by two ways in: East Main
+# Street off Church Lane, and Shore Lane carried on. East Main crosses Cedar Street and the Crescent at the town's second set of traffic
+# lights; Mill Road and Mill Cross make the blocks of a little downtown; Cedar Street winds on south to the houses round Pine Loop.
+def bulb(name, c): return Road(name, 5.2, circle(*c, 2.6, n=40), closed=True)   # a dead end's turnaround: a plain round of asphalt 7.8 m out
+EMAIN = Road('EastMain', 3.2, [(94, -25.2), (100.5, -21.6), (109, -17.2), (122, -13.6), (138, -12), (154, -13), (171, -17), (183, -24), (189.5, -34), (191, -46)])
+CEDAR = Road('Cedar', 3.0, [(138, -12), (139, 2), (140, 20), (138.5, 38), (133, 54), (122, 67), (106, 76), (88, 81), (74, 83.5), (62.5, 86)])
+CRES = Road('Crescent', 3.0, [(138, -12), (137, -25), (133, -38), (133, -49), (141, -58.5), (154, -61), (166, -56.5), (172, -46), (172.5, -32), (171, -17)])
+CROSS = Road('MillCross', 3.0, [(140, 20), (156, 21), (174, 20)])
+MILL = Road('MillRoad', 3.0, [(171, -17), (172.5, 0), (174, 20), (171, 38), (162, 50), (148, 55.5), (133, 54)])
+QUARRY = Road('Quarry', 3.0, [(110, 74), (117, 87), (131, 96), (149, 97), (166, 90), (176, 76), (177, 60), (168.5, 42.5)])
+LANE_S = Road('Heron', 3.0, [(88, 81), (87, 69), (81, 59), (71, 55)])
+PINE = Road('PineLoop', 3.0, catmull([(62.5, 86), (58, 99), (40, 104), (18, 103), (0, 98), (-6, 86), (2, 75), (22, 70), (42, 71), (57, 74), (62.5, 86)], .5)[0][:-1], closed=True)
+BULB_M, BULB_H = bulb('MillEnd', (191, -46)), bulb('HeronEnd', (71, 55))
+BULBS = [BULB_M, BULB_H]
+ROADS0 = [MAIN, MAPLE, FALLS, CHURCH, LAKE, SHORE, RING, LOOP]   # the old town's
+ROADS = ROADS0 + [EMAIN, CEDAR, CRES, CROSS, MILL, QUARRY, LANE_S, PINE] + BULBS
+ALLR0, ALLR = ROADS0 + [STREET], ROADS + [STREET]
 DISCS = {'Overlook': (59.0, -72.0, 5.5), 'Chapel': (101.0, -40.5, 4.5)}   # flagstone rounds at .15
 sys.path.insert(0, HERE)
 import town_map_ridge as TMR
@@ -119,6 +135,7 @@ def ridge(px, pz):
     H = TMR.crest(px); held = np.maximum(ssf(-96.0, -91.0, pz), ssf(30.0, 13.0, np.abs(px - FALL_X)))   # its back slopes away, but behind the falls the ground stays up: the river comes in there (build_road.py dig)
     zf = 2.2 * np.sin(px * .07) + 1.3 * np.sin(px * .19 + 2)   # the ridge's foot wanders
     zf = zf * (1 - ssf(12.0, 6.0, np.abs(px - FALL_X)))           # but not by the falls
+    H = H * ssf(204.0, 182.0, px)   # it runs out before the town's east edge
     h = H * ssf(-79.5 + zf, -85.0 + zf, pz) * held
     steep = ssf(8.0, 4.0, np.abs(px - FALL_X)) * ssf(-79.5, -82.0, pz) * held   # a cliff behind the falls
     h = np.maximum(h, H * steep)
@@ -149,7 +166,7 @@ def street_band(px, pz):   # signed distance to the street itself, between its k
     px, pz = np.asarray(px, float), np.asarray(pz, float)
     k = lambda x_: st_ke(x_) + np.where((pz > 0) & (x_ < 0), (WEST_S - 3.2) * (1 - (st_ke(x_) - 3.2) / SPK), 0)
     return np.maximum((np.abs(pz) - k(px)) / np.hypot(1, (k(px + .05) - k(px - .05)) / .1), px - 20.0)
-T_ENDS = {'Main': (0, 3), 'Maple': (0, 3), 'Falls': (3, 0), 'Church': (3, 0), 'Lake': (3, 3), 'Shore': (3, 0)}   # metres
+T_ENDS = {'Main': (0, 3), 'Maple': (0, 3), 'Falls': (3, 0), 'Church': (3, 0), 'Lake': (3, 3), 'Shore': (3, 3), 'EastMain': (3, 0), 'Cedar': (3, 3), 'Crescent': (3, 3), 'MillCross': (3, 3), 'MillRoad': (3, 3), 'Quarry': (3, 3), 'Heron': (3, 0)}   # metres
 def trimmed(r):   # a road that ends on another's centreline, stopped short of it: its rounded end pushed that road's far kerb out (into the square, the cul-de-sac's island)
     a, b = T_ENDS.get(r.name, (0, 0)); return r.P[(r.S >= a) & (r.S <= r.S[-1] - b)]
 def road_sd(px, pz):
@@ -271,19 +288,19 @@ def chains(segs):
         if len(run) > 2: out.append(run)
     return out
 from mathutils.kdtree import KDTree
-in_street = lambda px, pz: px < 20.0 and pz > -10.8   # the part of all this that goes in Town_street
+in_street = lambda px, pz: 2 if px > 110.0 or pz > 42.0 else px < 20.0 and pz > -10.8   # True: the part of all this that goes in Town_street; 2: the new side of town, meshes of its own so it can be out of view
 XG = np.arange(TB[0], TB[1] + NET_STEP, NET_STEP / 2); ZG = np.arange(TB[2], TB[3] + NET_STEP, NET_STEP / 2)
 SD = road_sd(*np.meshgrid(XG, ZG, indexing='ij'))
 # the asphalt, 8 cm on under the kerb
 polys, pos, _ = marching(SD[::2, ::2] - .08, XG[0], ZG[0], NET_STEP)
 AT = np.array(list(pos.values())); AZ = dict(zip(pos, road_top(AT[:, 0], AT[:, 1])))
-for name, rt_, street in (('Road', st, True), ('RoadNetwork', gr, False)):
+for name, rt_, street in (('Road', st, True), ('RoadNetwork', gr, False), ('RoadNetworkEast', gr, 2)):
     ps = [p_ for p_ in polys if in_street(*np.mean([pos[k] for k in p_], 0)) == street]; keys = list(dict.fromkeys(k for p_ in ps for k in p_)); idx = {k: n for n, k in enumerate(keys)}
     o = poly(name, [BL(*pos[k], AZ[k]) for k in keys], [tuple(idx[k] for k in p_) for p_ in ps], ASPH); me_ = o.data; uvl = me_.uv_layers.new(name='UVMap')
     for li, lp in enumerate(me_.loops): co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / ASPH_TILE, co.y / ASPH_TILE)
     if me_.polygons[0].normal.z < 0: me_.flip_normals()
     for p_ in me_.polygons: p_.use_smooth = True
-    me_.normals_split_custom_set_from_vertices([(0, 0, 1)] * len(me_.vertices) if street else [tuple(Vector((-(hump_z(x_ + .1, z_) - hump_z(x_ - .1, z_)) / .2, (hump_z(x_, z_ + .1) - hump_z(x_, z_ - .1)) / .2, 1)).normalized()) for x_, z_ in (pos[k] for k in keys)])
+    me_.normals_split_custom_set_from_vertices([(0, 0, 1)] * len(me_.vertices) if street is True else [tuple(Vector((-(hump_z(x_ + .1, z_) - hump_z(x_ - .1, z_)) / .2, (hump_z(x_, z_ + .1) - hump_z(x_, z_ - .1)) / .2, 1)).normalized()) for x_, z_ in (pos[k] for k in keys)])
     put(o, rt_)
 # the kerb's line: the shape's edge wherever a kerb may stand, evened out to a point every 20 cm and set back on the edge
 _, kpos, ksegs = marching(SD, XG[0], ZG[0], NET_STEP / 2)
@@ -316,12 +333,12 @@ def reach(run):
 def spans_where(S, on):   # the arc spans over which `on` holds
     k = np.flatnonzero(np.diff(np.concatenate([[0], on.astype(int), [0]]))); return [(S[a], S[b - 1]) for a, b in zip(k[::2], k[1::2]) if b - a > 2]
 kr = np.random.default_rng(31); lost = 0; REACH = [reach(r) for r in KRUNS]
-KM, PM, BM = [{True: Clay(), False: Clay()} for _ in range(3)]
+KM, PM, BM = [{True: Clay(), False: Clay(), 2: Clay()} for _ in range(3)]
 for run, D in zip(KRUNS, REACH):
     inside_ = np.array([in_street(*q) for q in run[0]])
-    for street in (True, False):
+    for street in (True, False, 2):
         for a, b in spans_where(run[2], inside_ == street):
-            i0 = int(np.searchsorted(run[2], b)); b2 = run[2][min(i0 + 1, len(run[2]) - 1)] if not street or b < run[2][-1] else b   # up to the next span's first point
+            i0 = int(np.searchsorted(run[2], b)); b2 = run[2][min(i0 + 1, len(run[2]) - 1)] if street is not True or b < run[2][-1] else b   # up to the next span's first point
             kerb_stones(KM[street], run, [(a, b2)], kr); on = (D > .45) & (run[2] >= a - 1e-6) & (run[2] <= b2 + 1e-6)
             lost += pavers(PM[street], run, D, spans_where(run[2], on), kr); bed(BM[street], run, np.where(bridge_sd(run[0][:, 0], run[0][:, 1], MAPLE_X, CB_L, 6.0) < 0, .6, D), [(a, b2)])   # up to the covered bridge's boards too
 def meet_round(run, D, i, away):
@@ -339,8 +356,8 @@ for run, D in zip(KRUNS, REACH):
     for i, j in ((0, 1), (-1, -2)):
         e = run[0][i] - run[0][j]
         if D[i] > 1: meet_round(run, D, i, e / np.linalg.norm(e))
-for street, rt_ in ((True, st), (False, gr)):
-    KM[street].out('Curb' if street else 'CurbNetwork', CURB, rt_, hump_z); PM[street].out('Sidewalk' if street else 'SidewalkNetwork', WALK, rt_, hump_z)
+for street, rt_, sfx in ((True, st, ''), (False, gr, 'Network'), (2, gr, 'NetworkEast')):
+    KM[street].out('Curb' + sfx, CURB, rt_, hump_z); PM[street].out('Sidewalk' + sfx, WALK, rt_, hump_z)
     BM[street].out('SidewalkBed', MORTAR, rt_, hump_z)
 print('TOWN_STREETS', len(KRUNS), 'kerbs,', round(sum(r[2][-1] for r in KRUNS)), 'm;', sum(len(M.F) for d_ in (KM, PM, BM) for M in d_.values()), 'faces;', lost, 'pavers too small to lay')
 # Main Street's centre line is drawn with every road's below (lane paint and traffic control); its old dashes' random
@@ -592,11 +609,11 @@ bd = item('Town_buildings', 0)
 WLIT, WDARK = SHOP_COMMON['WGLASS'], mat('WinDark', 0x26303A, .15)
 AMBER = glow('ChapelGlass', 0xE8B060, 1.8, .2)
 FOOT = []   # (key, centre, half sizes, axes) for the overlap check
-def snap(rx, rz, setback):
+def snap(rx, rz, setback, roads=None):
     """The front-wall middle for a building near (rx, rz): on the nearest road's side that point is on, `setback`
     metres back from the sidewalk, and the way it faces (toward the road)."""
     best = None
-    for r in ALLR:
+    for r in roads or ALLR0:   # the old town's streets, so a new one near an old building can't turn it round
         dd, bi = pdist([(rx, rz)], r.P)
         if best is None or dd[0] < best[0]: best = (dd[0], r, bi[0])
     _, r, i = best; P0, N0 = r.P[i], r.N[i]
@@ -686,6 +703,8 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, door=0x8E2A26, 
     if kind == 'townhall': return townhall_bld(key, front, f, w, d, seed)
     if kind == 'arcade': return arcade_bld(key, front, f, w, d, seed)
     if kind == 'church': return church_bld(key, front, f, w, d, seed)
+    if kind == 'lot': return lot_bld(key, front, f, w, d, st, roof, seed)
+    if kind == 'clothing': return solid_bld(key, front, f, w, d, 5.0)   # outside only, all clay: build_clothing.py
     look = HOUSES[key]; assert (look.w, look.d, look.st, look.roof, look.pitch, look.side, look.door, look.porch) == (w, d, st, roof, pitch, siding, door, porch), key + ': town_houses.py is out of step'
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
@@ -722,6 +741,47 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, door=0x8E2A26, 
     FOOT.append((key, c, (w / 2, d / 2), (np.array([f[1], -f[0]]), np.array(f))))
     return g
 
+
+# ---------------------------------------------------------------- the new side of town: buildings to come
+def solid_bld(key, front, f, w, d, h):
+    """What every building seen from outside only has: its box to bump into (town.gd _solids) and its footprint."""
+    c = front - f * d / 2; LAYOUT['buildings'].append({'key': key, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'yaw': round(yaw_to(*f), 4), 'w': w, 'd': d, 'h': round(h, 2)})
+    FOOT.append((key, c, (w / 2, d / 2), (np.array([f[1], -f[0]]), np.array(f))))
+_big = []   # PLACEHOLDER, cut once, a metre wide
+def lot_bld(key, front, f, w, d, st, roof, seed):
+    """A lot waiting for its building (LOTS_EAST): a plain house shape with PLACEHOLDER over its roof, read from the front and the back, and its
+    number by the door. To put a real one there, take its row out of LOTS_EAST and give the spot to SPEC."""
+    g = frame('Bld_' + key, bd); H = FND + st * 2.9; r_ = _r.Random(seed)
+    WALL_, ROOF_, DARK_, BIG_ = mat('LotWall%d' % (seed % 3), (0xB9B4AA, 0xA8AEB2, 0xBFB3A0)[seed % 3], .9), mat('LotRoof', 0x5A5450, .9), mat('LotDark', 0x3A3D42, .5), glow('LotText', 0xFF8A3C, .7, .5)
+    put(box('Core', (w, d, H + .8), (0, d / 2, (H - .8) / 2), WALL_), g)
+    D_ = Mesher(); D_.box((0, -.02, FND + 1.05), (1.05, .06, 2.1)); D_.box((0, -.45, FND / 2), (1.7, .9, FND))
+    for k in range(st):
+        for wx in (-w * .32, w * .32): D_.box((wx, -.02, FND + k * 2.9 + 1.6), (1.2, .06, 1.2))
+    D_.out('LotDoor', DARK_, g)
+    if roof == 'flat':
+        R_, S_ = Mesher(), Mesher(); R_.box((0, d / 2, H + .2), (w + .3, d + .3, .5)); S_.box((0, d / 2, H + .5), (w - .1, d - .1, .16)); R_.out('LotTop', ROOF_, g); S_.out('LotSnow', SNOW, g); top, ty = H + .55, .5
+    else:
+        along, across = (w, d) if roof == 'side' else (d, w); hs, rise = across / 2 + OV, (across / 2 + OV) * math.tan(math.radians(36)); z0 = H - OV * math.tan(math.radians(36))
+        P_ = (lambda a, b, z: (a, d / 2 + b, z)) if roof == 'side' else (lambda a, b, z: (b, d / 2 + a, z))   # a along the ridge, b across it
+        put(poly('LotGable', [P_(a, b, z) for a in (-along / 2, along / 2) for b, z in ((-across / 2, H - .01), (across / 2, H - .01), (0, H + across / 2 * math.tan(math.radians(36))))], [(0, 1, 2), (3, 5, 4)], WALL_), g)
+        for nm, m_, lo, hi, ov in (('LotTop', ROOF_, 0, .16, OV), ('LotSnow', SNOW, .16, .30, OV - .12)):
+            v = [P_(a, b, z + t) for a in (-along / 2 - ov, along / 2 + ov) for t in (lo, hi) for b, z in ((-hs, z0), (0, z0 + rise), (hs, z0))]
+            put(poly(nm, v, [(0, 1, 7, 6), (1, 2, 8, 7), (3, 9, 10, 4), (4, 10, 11, 5), (0, 6, 9, 3), (2, 5, 11, 8), (0, 3, 4, 1), (1, 4, 5, 2), (6, 7, 10, 9), (7, 8, 11, 10)], m_), g)
+        top, ty = z0 + rise + .28, d / 2
+    bpy.context.view_layer.update()
+    for o in g.children:   # both-ways faces all turned outward
+        if o.name.startswith(('LotTop', 'LotSnow', 'LotGable')): bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+    if not _big:
+        o = letters('Big', 'PLACEHOLDER', 'Bungee-Regular.ttf', 1.0, .02, (0, 0, 0), BIG_, g, width=1.0, res=1); _big.append(o.data.copy()); bpy.data.objects.remove(o)
+    W_ = max(w * 1.05, 8.5); hh = W_ * max(v.co.z for v in _big[0].vertices)
+    for t in (0, math.pi):
+        me = _big[0].copy(); me.transform(Matrix.Translation((0, ty + (-.07 if t == 0 else .07), top + .35 + hh)) @ Matrix.Rotation(t, 4, 'Z') @ Matrix.Scale(W_, 4)); o = bpy.data.objects.new('Big', me); coll().objects.link(o); put(o, g)
+    PO = Mesher(); PO.box((0, ty, top + .35 + hh), (W_ + .5, .08, 2 * hh + .45))   # the board between the two, or each shows through the other
+    for sx in (-1, 1): PO.box((sx * w * .36, ty, top + .3), (.14, .10, 1.0))
+    PO.out('LotPosts', DARK_, g)
+    letters('LotNumber', 'LOT ' + str(int(key[3:])), 'Bungee-Regular.ttf', .4, .04, (0, -.06, FND + 2.45), BIG_, g, height=.32, res=1)
+    join_children(g, 'Bld_' + key + 'Mesh'); place(g, front[0], front[1], yaw_to(*f), .12)
+    solid_bld(key, front, f, w, d, top); return g
 
 # ---------------------------------------------------------------- the diner: a stainless streamliner (Christian's reference)
 def diner_inside(g, w, d, band, glassy, nodoor, vx, DOOR, DTOP, RC, BASE, WIN0, WIN1, H, CHR):
@@ -993,7 +1053,7 @@ def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
 ARC_AT = (np.array([-34.0, -9.5]), np.array([0.0, 1.0]))   # the arcade's front wall: on the road in, across from the gas station, facing the road over its court (Christian 2026-12-13: by the road, not tucked behind the diner; build_road.py ARC_PAD)
 CHURCH_AT = (np.array([101.0, -45.8]), np.array([0.0, 1.0]))   # the church's tower door, facing the chapel round at Church Lane's end
 ARC_COURT = 6.5   # arcade.py CRT: the paved court out front to the road's edge (street z -3), counted in its footprint
-def at(rx, rz, setback): return snap(rx, rz, setback)
+def at(rx, rz, setback, roads=None): return snap(rx, rz, setback, roads)
 SPEC = [   # key, kind, (front, facing), w, d, options
     ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 8.0, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
@@ -1021,6 +1081,26 @@ for k, (hx, hz) in enumerate(LOTS):
         st=hr.choice((1, 2, 2)), roof=hr.choice(('side', 'side', 'front')), siding=sid, roofc=hr.choice(ROOFS), door=hr.choice(DOORS),
         home=True, porch=hr.random() < .45, shutters=hr.choice((None, 0x2E4A3E, 0x3E2B23, 0x8E2A26, 0xEFE3C8)) if sid != 0xE6E0D2 else 0x2E4A3E,
         pitch=hr.choice((34, 38, 42)), seed=300 + k)))
+# the new side of town (Christian 2026-12-24): the clothing store, and a placeholder on every other lot: near (x, z), its setback, width, depth, storeys, roof
+SPEC.append(('clothing', 'clothing', at(126, -5, 1.2, ALLR), 9.0, 8.0, dict()))
+LOTS_EAST = [
+    (108.1, -8.6, 2.6, 7.5, 6.5, 2, 'front'), (152.2, -5.3, 1.6, 12, 9, 2, 'front'), (182.9, -14.7, 1.6, 9, 9, 1, 'flat'), (194.0, -22.1, 3.7, 7, 8, 2, 'front'),
+    (109.4, -28.2, 4.3, 9, 6.5, 1, 'front'), (122.0, -21.1, 1.6, 10, 9, 2, 'side'), (148.7, -19.2, 1.0, 8, 10, 2, 'side'), (151.6, 27.5, 1.0, 8, 9, 2, 'flat'),
+    (153.2, 14.1, 1.2, 8, 8, 1, 'side'), (132.4, 33.0, 1.2, 9, 8, 1, 'flat'), (125.6, 46.3, 4.5, 7.5, 7, 1, 'front'), (116.7, 60.2, 3.0, 7.5, 7, 1, 'side'),
+    (103.2, 67.5, 3.3, 7, 7, 1, 'side'), (73.0, 74.9, 3.0, 9, 8, 2, 'side'), (135.0, 67.3, 3.7, 7.5, 6.5, 2, 'side'), (102.8, 87.6, 4.3, 7, 8, 1, 'front'),
+    (89.3, 89.4, 2.9, 7, 7, 2, 'front'), (77.0, 91.5, 2.8, 7, 7, 1, 'front'), (179.7, 5.2, 1.0, 12, 9, 2, 'flat'), (180.6, 17.8, 1.0, 9, 8, 2, 'front'),
+    (180.4, 29.8, 1.6, 10, 10, 2, 'side'), (162.9, 61.4, 4.6, 7, 6.5, 1, 'side'), (102.7, 26.7, 3.6, 7.5, 7, 2, 'side'), (117.2, 29.4, 4.0, 8, 7, 2, 'front'),
+    (107.3, 8.1, 4.4, 7.5, 6.5, 1, 'front'), (120.9, 13.1, 1.2, 9, 8, 1, 'side'), (142.5, -36.4, 3.1, 7, 6.5, 2, 'side'), (149.4, -52.6, 2.7, 7.5, 6.5, 2, 'side'),
+    (164.0, -40.0, 3.1, 8, 7, 1, 'front'), (163.5, -25.2, 2.8, 7, 6.5, 1, 'side'), (123.8, -44.2, 2.8, 8, 7, 2, 'front'), (131.1, -62.2, 3.5, 9, 7, 1, 'side'),
+    (169.1, -64.7, 2.9, 9, 6.5, 2, 'side'), (51.5, 90.9, 4.2, 7, 7, 2, 'front'), (34.9, 94.9, 3.8, 8, 6.5, 2, 'front'), (22.2, 94.9, 3.0, 9, 8, 1, 'side'),
+    (7.9, 92.6, 2.7, 8, 7, 1, 'side'), (37.1, 78.8, 2.7, 8, 6.5, 2, 'front'), (63.7, 105.7, 3.2, 7, 7, 1, 'front'), (-7.2, 105.2, 4.5, 9, 8, 1, 'side'),
+    (-6.7, 69.5, 3.9, 9, 6.5, 1, 'side'), (9.1, 62.4, 4.0, 7, 6.5, 2, 'front'), (23.6, 60.9, 3.4, 7, 6.5, 1, 'side'), (36.9, 61.0, 3.8, 8, 8, 2, 'front'),
+    (49.9, 62.1, 4.0, 7, 8, 2, 'side'), (117.1, 99.3, 3.7, 7, 7, 1, 'side'), (132.6, 105.1, 2.8, 9, 7, 1, 'side'), (148.3, 106.6, 3.8, 9, 7, 1, 'side'),
+    (164.4, 101.2, 3.2, 8, 6.5, 1, 'side'), (177.9, 91.2, 3.7, 8, 8, 2, 'front'), (185.3, 76.3, 3.4, 8, 8, 1, 'front'), (186.0, 59.4, 3.3, 9, 7, 2, 'front'),
+    (123.4, 78.7, 4.5, 8, 8, 1, 'front'), (139.8, 89.1, 2.8, 7.5, 7, 1, 'side'), (153.8, 86.5, 3.3, 7.5, 8, 2, 'front'), (90.9, 54.9, 4.5, 8, 6.5, 1, 'front'),
+]
+LOT_KEYS = ['lot%02d' % (k + 1) for k in range(len(LOTS_EAST))]
+for k_, (lx_, lz_, sb_, w_, d_, st_, rf_) in zip(LOT_KEYS, LOTS_EAST): SPEC.append((k_, 'lot', at(lx_, lz_, sb_, ALLR), w_, d_, dict(st=st_, roof=rf_, seed=int(k_[3:]))))
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
@@ -1109,7 +1189,11 @@ def mouth(r, end, R):
 # (road, its end, the road it meets, control, zebra crossing)
 APPROACH = [(MAPLE, 'start', STREET, 'stop', True), (MAPLE, 'end', RING, 'yield', False), (FALLS, 'start', MAPLE, 'stop', False),
             (CHURCH, 'start', RING, 'stop', False), (LAKE, 'start', RING, 'stop', False), (LAKE, 'end', LOOP, 'yield', False), (SHORE, 'start', LAKE, 'stop', False),
-            (MAIN, 'end', RING, 'signal', True)]
+            (MAIN, 'end', RING, 'signal', True),
+            (EMAIN, 'start', CHURCH, 'stop', False), (CEDAR, 'start', EMAIN, 'signal', True), (CRES, 'start', EMAIN, 'signal', True), (CRES, 'end', EMAIN, 'stop', False), (MILL, 'start', EMAIN, 'stop', False),
+            (SHORE, 'end', CEDAR, 'stop', False), (CROSS, 'start', CEDAR, 'stop', False), (CROSS, 'end', MILL, 'stop', False), (MILL, 'end', CEDAR, 'stop', False), (QUARRY, 'start', CEDAR, 'stop', False),
+            (QUARRY, 'end', MILL, 'stop', False), (LANE_S, 'start', CEDAR, 'stop', False), (CEDAR, 'end', PINE, 'stop', False)]
+LIT = []   # (road, arc length) where its own two approaches have their lights: a crossroads' two side roads share them
 YP, WP = Clay(), Clay()   # yellow and white paint
 SOLID = {r.name: [] for r in ROADS}; BLANK = {r.name: [] for r in ROADS}   # s ranges: double solid, no centre line
 SIGNS, SIGNALS = [], []   # (kind, point, facing), (point, facing, group)
@@ -1135,7 +1219,8 @@ for r, end, R, ctl, zebra in APPROACH:
         SIGNALS.append((*right_post(r, st_ - e * .5, e, .9), 0))
         # the square's two approaches round its corner: stop lines either side of Main's mouth, lights on their kerbs
         sc = R.S[int(pdist([r.P[-1] if e > 0 else r.P[0]], R.P)[1][0])]
-        for e2 in (1, -1):
+        twice = any(q is R and abs(u - sc) < 3 for q, u in LIT); LIT.append((R, sc))
+        for e2 in () if twice else (1, -1):
             s2 = sc - e2 * (r.half + NET_K + 2.0)
             ribbon(WP, R, s2, s2 - e2 * .4, e2 * (R.half - .3) / 2, (R.half - .3) / 2)
             SOLID[R.name].append((s2 - e2 * NO_PASS, s2)); BLANK[R.name].append(tuple(sorted((s2, sc))))
@@ -1145,6 +1230,7 @@ for nm, (a_, b_) in (('Main', MAIN.clip['bridge']), ('Maple', MAPLE.clip['bridge
     SOLID[nm].append((a_ - 3.0, b_ + 3.0))
 def inside(s, spans, m=0.0): return any(min(a_, b_) - m <= s <= max(a_, b_) + m for a_, b_ in spans)
 for r in ROADS:
+    if r in BULBS: continue   # a turnaround has no lines
     L_ = r.S[-1]; bl, so = BLANK[r.name], SOLID[r.name]
     t = 1.4 if r is MAIN else .8   # Main carries on the street's dashes (build_town.py: x -19.2 + 2.9 k)
     while t + 1.4 < L_ - (0 if r.closed else .5):
@@ -1161,6 +1247,8 @@ for r in ROADS:
             if u1 - u0 > .3 and not inside((u0 + u1) / 2, bl): [ribbon(YP, r, u0, u1, l, .05) for l in (-.1, .1)]
 SIGNS.append(('speed', np.array([-13.5, float(st_ke(-13.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain, clear of the welcome sign (x -19.6..-17.2)
 SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
+for r, s_, e in ((EMAIN, 17, 1), (SHORE, 45, 1), (CEDAR, 47, 1), (CEDAR, 88, -1), (MILL, 24, 1), (QUARRY, 30, 1)): SIGNS.append(('speed', *right_post(r, s_, e)))   # the new side of town's
+for r, s_ in ((EMAIN, EMAIN.S[-1] - 24), (LANE_S, 9)): SIGNS.append(('deadend', *right_post(r, s_, 1)))   # the two that go nowhere
 YP.out('DashCentre', DASH, gr, road_mesh); WP.out('DashStopLines', PARK, gr, road_mesh)
 # the signs: modelled plates on galvanised posts, snow on their tops; each built facing -Y, then turned to face its drivers
 for kind, p, F in SIGNS:   # clay (build_square.py square); here is the post you bump into
@@ -1196,6 +1284,7 @@ for i, (k, c, hs, ax) in enumerate(FOOT):
 print('TOWN_LAYOUT', len(FOOT), 'buildings;', ('problems: ' + '; '.join(BAD)) if BAD else 'no overlaps')
 
 # ---------------------------------------------------------------- lamps, trees, the town's walls, and the layout file
+SHOPWAY = next(s_[2][0] for s_ in SPEC if s_[0] == 'clothing')
 def lamp(px, pz, fx, fz):   # lamp.tscn: its head and light reach toward local -Z, so -Z faces the road
     LAYOUT['lamps'].append({'x': round(float(px), 3), 'z': round(float(pz), 3), 'yaw': round(math.atan2(-fx, -fz), 4)})
 for r in ROADS:
@@ -1204,6 +1293,7 @@ for r in ROADS:
         pw = r.P[i] + r.N[i] * side * (r.half + 1.4)   # on a sidewalk, not where another road comes in
         p = r.P[i] + r.N[i] * side * (r.half + .6)
         cl = (r.closed and side == r.inner) or walk_ok(pw[0], pw[1]) <= 0 or net_sd(pw[0], pw[1]) < .3 or net_sd(p[0], p[1]) < .45   # not out on another road's asphalt
+        cl = cl or math.hypot(p[0] - SHOPWAY[0], p[1] - SHOPWAY[1]) < 5   # nor before the clothing store's door
         if not cl:
             f = -r.N[i] * side; lamp(p[0], p[1], f[0], f[1])
         side = -side
@@ -1212,13 +1302,13 @@ for (lx, lz) in ((SQ[0] + 3.0, PLAZA[2] + .7), (PLAZA[0] + .7, SQ[1] - 3.0), (PL
 for ang in (35.0, 215.0):   # the cul-de-sac: two lamps on its outer walk, facing in
     c_, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang)); rr_ = LOOP_R + LOOP.half + .6
     lamp(LOOP_C[0] + rr_ * c_, LOOP_C[1] + rr_ * s_, -c_, -s_)
-LATE_FOOT = ('Arcade', 'Church')   # lots added after the forest was laid out (free_at skips them)
+LATE_FOOT = ('Arcade', 'Church', 'clothing', *LOT_KEYS)   # lots added after the forest was laid out (free_at skips them)
 OLD_FOOT = [('chapel', np.array([101.0, -54.1]), (4.0, 6.5), (np.array([1.0, 0.0]), np.array([0.0, 1.0])))]   # the old chapel's lot: free_at still keeps off it, so the forest stays as it was
 def free_at(px, pz, clear=2.0):
     if pdist([(px, pz)], RIVER)[0][0] < RW + 3.2 or lake_q(px, pz) < 1.35 or math.hypot(px - POOL[0], pz - POOL[1]) < POOL[2] + 2.5: return False
     if paved_sd(px, pz) < 2.0: return False
     if px < 21 and abs(pz) < 3.3 + SPK: return False
-    for r in ALLR:
+    for r in ALLR0:
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT + OLD_FOOT:
         if k in LATE_FOOT: continue   # tree_clear drops what stands on it: the forest elsewhere stays as it was
@@ -1247,9 +1337,9 @@ LAYOUT['maples'] = [{'kind': 'Maple_grand', 'x': LOOP_C[0], 'z': LOOP_C[1], 'y':
 mr_ = _r.Random(23)
 for k in range(20000):
     if len(LAYOUT['maples']) >= 32: break
-    px, pz = mr_.uniform(TB[0] + 5, TB[1] - 5), mr_.uniform(max(TB[2] + 5, -80), TB[3] - 5)
+    px, pz = mr_.uniform(TB0[0] + 5, TB0[1] - 5), mr_.uniform(max(TB0[2] + 5, -80), TB0[3] - 5)
     if px < -14 and abs(pz) < 18: continue   # the view up the street from the road stays clear, as for the pines
-    near = min(float(pdist([(px, pz)], r.P)[0][0]) - r.half for r in ROADS)
+    near = min(float(pdist([(px, pz)], r.P)[0][0]) - r.half for r in ROADS0)
     if not 3.6 < near < 12.0 or not free_at(px, pz, 1.2): continue   # in town, by a road, clear of houses
     if any(math.hypot(px - t['x'], pz - t['z']) < 8.5 for t in LAYOUT['maples']): continue
     t_ = {'kind': 'Maple_%d' % mr_.choice((1, 2, 3)), 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
@@ -1258,8 +1348,8 @@ for k in range(20000):
 print('TOWN_MAPLES', len(LAYOUT['maples']))
 tr_ = _r.Random(11)
 for k in range(5200):
-    px, pz = tr_.uniform(TB[0] + .5, TB[1] - .5), tr_.uniform(TB[2] + .5, TB[3] - .5)
-    edge = min(px - TB[0], TB[1] - px, pz - TB[2], TB[3] - pz)
+    px, pz = tr_.uniform(TB0[0] + .5, TB0[1] - .5), tr_.uniform(TB0[2] + .5, TB0[3] - .5)
+    edge = min(px - TB0[0], TB0[1] - px, pz - TB0[2], TB0[3] - pz)
     on_ridge = pz < -82
     p_keep = .9 if edge < 7 else .5 if on_ridge else .55 if edge < 14 else .06
     if px < -14 and abs(pz) < 18: p_keep = 0   # keep the view up the street from the road clear
@@ -1269,6 +1359,17 @@ for k in range(5200):
     kind = 'young' if (edge > 14 and not on_ridge and tr_.random() < .7) else tr_.choice((1, 2, 3, 4))
     LAYOUT['trees'].append({'kind': kind, 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
                             's': round(tr_.uniform(.8, 1.25) if kind != 'young' else tr_.uniform(.75, 1.05), 2), 'r': round(tr_.uniform(0, TAU_), 2)})
+# the new side of town's: firs thick behind the lots and along the edges, a few by the roads, maples in the yards
+er_ = np.random.default_rng(1224); Q_ = np.stack([er_.uniform(TB[0] + .5, TB[1] - .5, 15000), er_.uniform(TB[2] + .5, TB[3] - .5, 15000)], 1)
+Q_ = Q_[(Q_[:, 0] > TB0[1]) | (Q_[:, 1] > TB0[3])]; sd_ = net_sd(Q_[:, 0], Q_[:, 1]); edge_ = np.minimum.reduce([Q_[:, 0] - TB[0], TB[1] - Q_[:, 0], Q_[:, 1] - TB[2], TB[3] - Q_[:, 1]])
+near_ = lambda px, pz, kinds, far: any(math.hypot(px - t['x'], pz - t['z']) < far for k_ in kinds for t in LAYOUT[k_])
+for (px, pz), d_, e_, u_ in zip(Q_, sd_, edge_, er_.random(len(Q_))):
+    if d_ < NET_WALK + 1.6 or foot_d(px, pz) < 2.4: continue
+    if 3.6 < d_ < 11 and u_ < .10 and len(LAYOUT['maples']) < 64 and not near_(px, pz, ('maples',), 14) and not near_(px, pz, ('trees',), 4):
+        LAYOUT['maples'].append({'kind': 'Maple_%d' % er_.integers(1, 4), 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3), 's': round(er_.uniform(.8, 1.0), 2), 'r': round(er_.uniform(0, TAU_), 2), 'trunk': .3})
+    elif u_ < (.85 if e_ < 9 else .40 if d_ > 13 or pz < -80 else .10) and not near_(px, pz, ('trees',), 3.6) and not near_(px, pz, ('maples',), 4.2):
+        young = e_ > 14 and d_ < 13 and er_.random() < .6
+        LAYOUT['trees'].append({'kind': 'young' if young else int(er_.integers(1, 5)), 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3), 's': round(er_.uniform(.75, 1.05) if young else er_.uniform(.85, 1.35), 2), 'r': round(er_.uniform(0, TAU_), 2)})
 for key_ in ('trees', 'maples'):
     n0 = len(LAYOUT[key_]); LAYOUT[key_] = [t for t in LAYOUT[key_] if tree_clear(t)]
     print('TREE_CLEARANCE %s: dropped %d of %d' % (key_, n0 - len(LAYOUT[key_]), n0))
@@ -1281,7 +1382,7 @@ def leaf(px, pz):
 for t in LAYOUT['maples']:
     g_ = t['kind'] == 'Maple_grand'
     for k in range(320 if g_ else 75): a_, d_ = lr_.uniform(0, TAU_), (13.0 if g_ else 5.6) * lr_.random() ** .8 + .6; leaf(t['x'] + math.cos(a_) * d_, t['z'] + math.sin(a_) * d_)
-for k in range(2200): leaf(lr_.uniform(TB[0], TB[1]), lr_.uniform(max(TB[2], -78), TB[3]))
+for k in range(5200): leaf(lr_.uniform(TB[0], TB[1]), lr_.uniform(max(TB[2], -78), TB[3]))
 print('TOWN_LITTER', len(LAYOUT['litter']))
 # invisible walls round the town (the terrain past its edge has no collider), open where the road comes in
 for (cx_, cz_, sx_, sz_) in ((TB[0] - .5, (TB[2] - 7) / 2, 1, (-7 - TB[2])), (TB[0] - .5, (TB[3] + 15) / 2, 1, TB[3] - 15),
@@ -1389,10 +1490,10 @@ print('TOWN_LAYOUT trees', len(LAYOUT['trees']), 'lamps', len(LAYOUT['lamps']))
 if '--map' in ARGS:   # a top-down render of the whole town, for checking the plan
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     shd = sc.display.shading; shd.light = 'STUDIO'; shd.color_type = 'MATERIAL'; shd.show_shadows = True
-    sc.render.resolution_x = sc.render.resolution_y = 1400
+    sc.render.resolution_x = sc.render.resolution_y = 2000
     cam = bpy.data.objects.new('MapCam', bpy.data.cameras.new('MapCam')); coll().objects.link(cam); sc.camera = cam
-    cam.data.type = 'ORTHO'; cam.data.ortho_scale = 140; cam.data.clip_end = 500
-    cam.location = BL(45, -27, 120); cam.rotation_euler = (0, 0, 0)
+    cam.data.type = 'ORTHO'; cam.data.ortho_scale = 232; cam.data.clip_end = 500
+    cam.location = BL(94, 12, 120); cam.rotation_euler = (0, 0, 0)
     def _ancestors(o):
         while o.parent: o = o.parent; yield o
     for o in bpy.data.objects:   # only the town (the street and shops are built round other x offsets)
