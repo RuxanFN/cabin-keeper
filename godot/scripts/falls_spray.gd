@@ -1,15 +1,17 @@
 class_name FallsSpray
 extends Node3D
 ## What a waterfall does where it lands (Christian, 2026-12-23: "make sure the water fall actual splashes the water and is not just a moving texture"):
-## drops thrown up off the pool, drops shaken loose down its face, mist drifting off, and its roar (assets/sfx/baked/waterfall_loop.wav, cut from his
-## recording by tools/bake_recorded_sfx.py). `on()` reads where it lands from the mesh itself (blender/clay_rock.py waterfall: UV2.x is how far it has
+## drops thrown up off the pool, drops shaken loose down its face, mist drifting off, and its roar (assets/sfx/falls/waterfall.mp3, his
+## recording exactly as he gave it: no filter, no pitch change). `on()` reads where it lands from the mesh itself (blender/clay_rock.py waterfall: UV2.x is how far it has
 ## dropped), and tells the pool under it (shaders/falls_water.gdshader `land`).
 ## Its water has weight ("make sure it has real water physics"): what falls and what is thrown up move under gravity, and a pool you can walk to runs the
 ## lake's wave simulation (lake_sim.gd): the falls strike it all along their foot, each drop that comes down leaves its ring, waves run out at their
 ## own speeds and come back off the banks, and wading in it makes more.
 
 const SPRAY := preload("res://shaders/falls_spray.gdshader")
-const ROAR := preload("res://assets/sfx/baked/waterfall_loop.wav")
+const ROAR := preload("res://assets/sfx/falls/waterfall.mp3")
+const ROAR_FADE := 0.4      ## s: the recording fades in and out at its ends; the next pass starts this long before the last one ends, so it never dips
+const ROAR_GAIN := 8.5      ## dB: it is a quiet recording
 
 var foot := Vector3.ZERO    ## the middle of where it lands, in the parent's space
 var way := Vector3.RIGHT    ## along its foot
@@ -84,25 +86,29 @@ func _build(size: float, near: float, far: float, db: float) -> void:
 	if far > 0.0:
 		voice = AudioStreamPlayer3D.new()
 		voice.name = "Roar"
-		var s := ROAR.duplicate() as AudioStreamWAV
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_end = int(roundf(s.get_length() * s.mix_rate))   # (as audio.gd _loop_player)
-		voice.stream = s
+		voice.stream = ROAR
+		voice.max_polyphony = 2
 		voice.bus = "Ambience"   # its low-pass shuts it out indoors
 		voice.unit_size = near
 		voice.max_distance = far
-		voice.volume_db = db
-		voice.max_db = db
-		voice.attenuation_filter_cutoff_hz = 2600.0   # far off, only the low of it carries
-		voice.attenuation_filter_db = -20.0
-		voice.pitch_scale = clampf(1.12 - 0.14 * sqrt(size), 0.72, 1.1)   # a big fall is deeper
+		voice.volume_db = db + ROAR_GAIN
+		voice.max_db = db + ROAR_GAIN
+		voice.attenuation_filter_cutoff_hz = 20500.0   # off: far away it is only quieter
 		voice.position.y = minf(height * 0.15, 3.0)
 		add_child(voice)
 
 
 func _ready() -> void:
 	if voice:
-		voice.play(randf() * 20.0)
+		var from := randf() * 20.0
+		var again := Timer.new()
+		again.ignore_time_scale = true
+		again.timeout.connect(func():
+			voice.play()
+			again.start(ROAR.get_length() - ROAR_FADE))
+		add_child(again)
+		voice.play(from)
+		again.start(ROAR.get_length() - ROAR_FADE - from)
 	set_physics_process(_r > 0.0)
 	if _pool:   # in the world now: the pool's ripples are drawn in world space
 		var m := _pool

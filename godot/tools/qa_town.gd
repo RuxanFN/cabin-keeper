@@ -103,6 +103,23 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"po_front": [Vector3(12, 1.7, -3.2), Vector3(15.5, 0.2, -8.5)],    # the post office's forecourt (no floating snow)
 	"bridge_walk": [Vector3(25.5, 1.6, 3.0), Vector3(33, 0.6, 0.6)],
 	"town_maples": [Vector3(30, 30, 30), Vector3(45, 0, -5)],
+	"yard_01": [Vector3(2, 1.7, -27), Vector3(-3.5, 0.8, -32)],   # the fenced yards (town_map.py HOUSE_YARDS)
+	"yard_02": [Vector3(9.5, 1.7, -36.5), Vector3(4.5, 0.8, -40)],
+	"yard_03": [Vector3(18, 1.7, -39.5), Vector3(14, 0.8, -46)],
+	"yard_04": [Vector3(29, 1.7, -43.5), Vector3(26, 0.8, -50)],
+	"yard_04_back": [Vector3(22, 3.2, -62.5), Vector3(26, 0.6, -55.5)],
+	"yard_06": [Vector3(15.5, 1.7, -34.5), Vector3(20, 0.8, -28)],
+	"yard_08": [Vector3(58.5, 1.7, -59), Vector3(66, 0.8, -58)],
+	"yard_09": [Vector3(61.5, 1.7, -70.5), Vector3(67, 0.8, -67.5)],
+	"yard_12": [Vector3(74, 1.7, 8.5), Vector3(76.5, 0.8, 16)],
+	"yard_14": [Vector3(25.5, 1.8, 3.0), Vector3(25.3, 0.6, 9)],
+	"yard_15": [Vector3(47.5, 1.7, 0.5), Vector3(45, 0.8, 7)],
+	"yard_15_back": [Vector3(49.5, 2.8, 16), Vector3(44, 0.6, 11.5)],
+	"yards_air": [Vector3(14, 24, -24), Vector3(12, 0, -47)],
+	"patch": [Vector3(8.6, 2.2, -68), Vector3(7, 0.5, -74)],
+	"yard_14_back": [Vector3(19.5, 3.4, 21), Vector3(23.5, 0.5, 15)],
+	"yard_02_side": [Vector3(-6.5, 3.6, -41.5), Vector3(-0.5, 0.6, -38.6)],
+	"fir_lot": [Vector3(95, 3.4, -46.5), Vector3(88, 0.5, -57)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
