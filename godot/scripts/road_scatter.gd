@@ -129,7 +129,7 @@ func ground_ok(x: float, z: float, lat: float, r: float, slope_max := 0.45, to_t
 func walkable(x: float, z: float) -> bool:
 	var i: int = _nearest(x, z)[0]
 	var h := probe.height(x, z)
-	return not is_nan(h) and h - road.path[i].y > -5.0 and h - road.path[i].y < 3.5 and probe.slope(x, z) < 1.3 and not _cell_has(_hard, x, z, 2.0, 1.0) and not near_creek(x, z, 3.0)
+	return not is_nan(h) and h - road.path[i].y > -5.0 and h - road.path[i].y < 3.5 and probe.slope(x, z) < 1.3 and not _cell_has(_hard, x, z, 2.0, 1.0) and not near_creek(x, z, 3.0) and not SledRun.on_run(x, z)
 
 
 func fenced(x: float, z: float) -> bool:
@@ -227,7 +227,7 @@ func trees() -> Dictionary:
 	var count := [0]   # (a lambda copies plain ints)
 	var towers: Array = road.props_at.get("tower", [])
 	var add := func(kind, xf: Transform3D, r: float):
-		if LookoutTower.cut(towers, road.town_at, xf.origin):   # the tower's line of sight to the town stays open
+		if LookoutTower.cut(towers, road.town_at, xf.origin) or SledRun.on_run(xf.origin.x, xf.origin.z, 1.0):   # the tower's line of sight to the town stays open, and the sled run
 			return
 		spots[kind].append(xf)
 		_take(xf.origin.x, xf.origin.z, r)
@@ -411,4 +411,4 @@ func drifts() -> ArrayMesh:
 ## Inside Maplewood Falls (town_map.py TB, the town's own woods) or within a few metres of its edge.
 static func _in_town(road, g: Vector3) -> bool:
 	var q: Vector3 = road.town_at.affine_inverse() * g
-	return q.x > -26.0 and q.x < 116.0 and q.z > -102.0 and q.z < 48.0 or q.x > -45.0 and q.x < -18.0 and q.z > 2.0 and q.z < 32.0 or q.x > -48.0 and q.x < -18.0 and q.z > -27.0 and q.z < -2.0   # and the gas station's and the arcade's lots (build_road.py GAS_PAD, ARC_PAD)
+	return q.x > -26.0 and q.x < 214.0 and q.z > -102.0 and q.z < 126.0 or q.x > -45.0 and q.x < -18.0 and q.z > 2.0 and q.z < 32.0 or q.x > -48.0 and q.x < -18.0 and q.z > -27.0 and q.z < -2.0   # and the gas station's and the arcade's lots (build_road.py GAS_PAD, ARC_PAD)

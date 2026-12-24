@@ -122,7 +122,7 @@ func _physics_process(dt: float) -> void:
 		_fall = 0.0
 	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
 		velocity.y = 3.3   # 1.0 Space
-		Sfx.play("jump")
+		Sfx.jump(global_position)
 	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
 	crouch = lerpf(crouch, 1.0 if crouching else 0.0, 1.0 - pow(0.0004, dt))
 	var h := snappedf(1.7 - crouch * 0.5, 0.01)   # shortcut: standing up isn't blocked by a low ceiling
@@ -177,21 +177,24 @@ func _wade() -> float:
 func _deep(dt: float) -> float:
 	var tr := SnowTrails.inst
 	var deep := false
+	var under := 0.0   # standing under a drift's top, on the ground or the walk it lies on: the legs are in it already, the eye needs no sinking
 	if tr and is_on_floor():
 		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.3)
 		q.exclude = [get_rid()]
+		q.collision_mask = ~SnowTrails.DRIFT_BLOCK
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			deep = SnowTrails.is_deep(String(hit.collider.name))
+			under = tr.over(hit.position)
 	sink = lerpf(sink, SnowTrails.WADE - 0.03 if deep else 0.0, 1.0 - pow(0.002, dt))
-	if not deep:
+	if not deep and under < SnowTrails.SUNK:
 		_plough_at = Vector2.INF
 		return 1.0
 	var at := Vector2(global_position.x, global_position.z)
-	var fresh := tr.depth_at(at.x, at.y) > -0.12
+	var fresh := tr.depth_at(at.x, at.y) > -0.04
 	if _plough_at == Vector2.INF or at.distance_to(_plough_at) > 0.08:
 		var fwd := Vector2(velocity.x, velocity.z).normalized() * 0.1   # a little ahead: the shins push into the snow before the eye gets there
-		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd)   # the drag between the post-holes
+		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd, SnowTrails.WADE_DRAG if deep else under * 0.6)   # the drag between the post-holes
 		_plough_at = at
 	return 0.84 if fresh else 1.0
 

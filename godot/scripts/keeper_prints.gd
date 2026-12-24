@@ -50,7 +50,7 @@ func _physics_process(_dt: float) -> void:
 			if float(player.get("sink")) > 0.08 and SnowTrails.inst:   # super deep snow: a post-hole down to the boot (Player._deep)
 				SnowTrails.inst.posthole(at.x, at.z, _yaw, 1.0 if i == 1 else -1.0)
 				placed += 1
-			elif prints.print_at("keeper", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0):
+			elif prints.print_at("keeper", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0, Vector2.ONE * (body as KeeperBody).person.scale.x):
 				placed += 1
 		return
 	_acc += d.length()   # moved without walking (carried, or a check placing the keeper): the old stride count

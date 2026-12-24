@@ -55,7 +55,7 @@ const REGULARS: Array[Dictionary] = [
 		"day": [[5.0, "home_house14", "bed"], [6.5, "home_house14", "up"], [7.0, "home_house14", "breakfast"], [7.75, "path_house14", "shovel"], [9.0, "post_counter", "post"], [10.5, "home_house14", "home"], [14.0, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"], [24.0, "home_house14", "bed"]]},
 	{"key": "elias", "name": "Elias Brandt", "role": "Ice fisher", "trait": "quiet", "home": "home_house15",
 		"look": {"tripo": "elias", "coat": 0x3E5A4A, "trim": 0xC8B890, "pants": 0x34343C, "boots": 0x3A2A20, "skin": 0xD8A07A, "hair": 0x6A6660, "hairStyle": "short", "beard": true, "hat": "beanie", "hatColor": 0x8A6A3A, "scale": 1.04},
-		"day": [[5.0, "home_house15", "up"], [5.25, "home_house15", "breakfast"], [6.0, "path_house15", "shovel"], [7.5, "bench_dock_1", "fish"], [10.0, "home_house15", "home"], [14.5, "bench_dock_1", "fish"], [19.5, "home_house15", "home"], [20.5, "bench_square_1", "sit"], [24.5, "home_house15", "home"], [26.0, "home_house15", "bed"]]},
+		"day": [[5.0, "home_house15", "up"], [5.25, "home_house15", "breakfast"], [6.0, "path_house15", "shovel"], [7.5, "bench_dock_1", "fish"], [10.0, "home_house15", "home"], [14.5, "bench_dock_1", "fish"], [19.0, "home_house15", "home"], [20.5, "bench_square_1", "sit"], [24.5, "home_house15", "home"], [26.0, "home_house15", "bed"]]},
 	{"key": "hazel", "name": "Hazel Moss", "role": "Knitter", "trait": "kind", "home": "home_house12",
 		"look": {"tripo": "hazel", "coat": 0xB0603A, "trim": 0xF0E2C8, "pants": 0x40384A, "boots": 0x5A3A26, "skin": 0xC88A64, "hair": 0x2A1A14, "hairStyle": "curly", "scarf": 0x5A7A9A, "earmuffs": true, "scale": 0.97},
 		"day": [[5.0, "home_house12", "bed"], [7.0, "home_house12", "up"], [7.5, "home_house12", "breakfast"], [9.0, "path_house12", "shovel"], [10.25, "grocery_counter", "errand"], [12.0, "home_house12", "home"], [14.5, "square", "stroll"], [16.0, "bench_square_1", "knit"], [19.0, "records_counter", "browse"], [21.0, "bench_square_3", "knit"], [22.5, "home_house12", "home"], [25.5, "home_house12", "bed"]]},
@@ -67,7 +67,7 @@ const REGULARS: Array[Dictionary] = [
 		"day": [[5.0, "home_house02", "bed"], [9.0, "home_house02", "up"], [9.5, "home_house02", "breakfast"], [10.5, "cafe_counter", "cocoa"], [12.0, "home_house02", "home"], [14.0, "post_counter", "post"], [16.67, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"], [26.0, "home_house02", "bed"]]},
 	{"key": "bram", "name": "Bram Holt", "role": "Snowplough driver", "trait": "tired", "home": "home_house01",
 		"look": {"tripo": "bram", "coat": 0xD08A2A, "trim": 0x3A3A3A, "pants": 0x34343E, "boots": 0x2A2420, "skin": 0x9A6A4A, "hair": 0x1E1612, "hairStyle": "short", "mustache": true, "hat": "beanie", "hatColor": 0x2E3A5A, "scale": 1.08},
-		"day": [[5.0, "home_house01", "bed"], [10.0, "home_house01", "up"], [10.5, "home_house01", "breakfast"], [12.0, "bakery_counter", "buy"], [14.0, "home_house01", "home"], [16.5, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"], [28.0, "home_house01", "bed"]]},
+		"day": [[5.0, "home_house01", "bed"], [10.0, "home_house01", "up"], [10.5, "home_house01", "breakfast"], [12.0, "bakery_counter", "buy"], [14.0, "home_house01", "home"], [16.45, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"], [28.0, "home_house01", "bed"]]},
 ]
 
 
@@ -111,7 +111,7 @@ const CLERK_DAYS := {
 	"cafe": [6.0, 13.0, "bridge_rail", 14.0, 28.0], "diner": [5.5, 14.5, "home_house14", 15.25, 27.0],
 	"records": [7.75, 12.5, "bench_square_2", 13.5, 26.0], "post": [7.75, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
-	"gas": [5.75, 19.0, 27.0], "garage": [6.0, 19.5, 27.25],
+	"gas": [5.75, 19.0, 27.5], "garage": [6.0, 19.5, 27.75],
 }
 
 

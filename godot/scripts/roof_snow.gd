@@ -11,7 +11,7 @@ const DIRS := [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]   ## back
 
 var _t := 60.0
 var _mesh: Mesh
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
 var _live: Array = []         ## [{body, age, hit, mi, base, sq}]
 var dropped := 0              ## for the check
 
@@ -27,11 +27,7 @@ func _ready() -> void:
 	sm.radial_segments = 7
 	sm.rings = 3
 	_mesh = sm
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.9, 0.93, 1.0)
-	_mat.roughness = 0.95
-	_mat.emission_enabled = true   # like the yard snow, never black at night
-	_mat.emission = Color(0.02, 0.03, 0.06)
+	_mat = SnowLook.make()
 
 
 func _physics_process(dt: float) -> void:

@@ -1,15 +1,17 @@
 class_name FallsSpray
 extends Node3D
 ## What a waterfall does where it lands (Christian, 2026-12-23: "make sure the water fall actual splashes the water and is not just a moving texture"):
-## drops thrown up off the pool, drops shaken loose down its face, mist drifting off, and its roar (assets/sfx/baked/waterfall_loop.wav, cut from his
-## recording by tools/bake_recorded_sfx.py). `on()` reads where it lands from the mesh itself (blender/clay_rock.py waterfall: UV2.x is how far it has
+## drops thrown up off the pool, drops shaken loose down its face, mist drifting off, and its roar (assets/sfx/falls/waterfall.mp3, his
+## recording exactly as he gave it: no filter, no pitch change). `on()` reads where it lands from the mesh itself (blender/clay_rock.py waterfall: UV2.x is how far it has
 ## dropped), and tells the pool under it (shaders/falls_water.gdshader `land`).
 ## Its water has weight ("make sure it has real water physics"): what falls and what is thrown up move under gravity, and a pool you can walk to runs the
 ## lake's wave simulation (lake_sim.gd): the falls strike it all along their foot, each drop that comes down leaves its ring, waves run out at their
 ## own speeds and come back off the banks, and wading in it makes more.
 
 const SPRAY := preload("res://shaders/falls_spray.gdshader")
-const ROAR := preload("res://assets/sfx/baked/waterfall_loop.wav")
+const ROAR := preload("res://assets/sfx/falls/waterfall.mp3")
+const ROAR_FADE := 0.4      ## s: the recording fades in and out at its ends; the next pass starts this long before the last one ends, so it never dips
+const ROAR_GAIN := 8.5      ## dB: it is a quiet recording
 
 var foot := Vector3.ZERO    ## the middle of where it lands, in the parent's space
 var way := Vector3.RIGHT    ## along its foot
@@ -69,40 +71,53 @@ static func on(water: MeshInstance3D, pool: MeshInstance3D, size: float, near :=
 func _build(size: float, near: float, far: float, db: float) -> void:
 	position = foot
 	basis = Basis(way, Vector3.UP, way.cross(Vector3.UP))
+	if has_meta("mid") and basis.z.dot(get_meta("mid")) < 0.0:   # z: out over the pool, away from the rock
+		basis = Basis(-way, Vector3.UP, (-way).cross(Vector3.UP))
+	# How hard it lands goes by how far it fell (Christian, 2026-12-24: "bigger and realistic according to how tall the waterfall is"): `k` is the
+	# speed it hits with, 1 off a 10 m fall, and what it throws up reaches a fifth of the way back up.
 	var g := 9.8
-	var leap := sqrt(2.0 * g * minf(height * 0.13, 7.0) + 1.0)   # the highest drops: an eighth of the fall
-	_puffs("Drops", int(420 * sqrt(size)), 2.2 * leap / g, 0.06 * size, 1.0, 0.95, Vector3(half, 0.05, 0.25 * size), Vector3(0, 1, 0), 38.0, leap * 0.45, leap, Vector3(0, -g, 0))
-	_puffs("Burst", int(110 * sqrt(size)), 1.1 * leap / g + 0.25, 0.70 * size, 0.0, 0.60, Vector3(half, 0.1, 0.3 * size), Vector3(0, 1, 0), 30.0, leap * 0.25, leap * 0.55, Vector3(0, -g * 0.55, 0))
-	_puffs("Mist", int(40 * sqrt(size)), 6.0, 2.4 * size, 0.0, 0.20, Vector3(half * 1.2, 0.3 * size, 0.7 * size), Vector3(0, 1, 0), 65.0, 0.25 * sqrt(size), 0.8 * sqrt(size), Vector3(0.12, 0.05, 0.0))
+	var k := sqrt(height / 10.0)
+	var fine := pow(size, 0.6)
+	var leap := sqrt(2.0 * g * clampf(height * 0.22, 1.1, 14.0))
+	var many := k * sqrt(size)
+	_puffs("Drops", int(900 * many), 2.0 * leap / g, 0.09 * fine * sqrt(k), 1.0, 0.95, Vector3(half, 0.05, 0.3 * size), Vector3(0, 1, 0.3), 36.0, leap * 0.4, leap, Vector3(0, -g, 0))
+	_puffs("Fan", int(700 * many), 1.3 * leap / g, 0.10 * fine * sqrt(k), 1.4, 0.9, Vector3(half, 0.05, 0.3 * size), Vector3(0, 0.62, 1), 34.0, leap * 0.3, leap * 0.72, Vector3(0, -g, 0))   # shot out low across the pool
+	_puffs("Burst", int(420 * many), 1.1 * leap / g + 0.3, 1.1 * fine * k, 0.0, 0.62, Vector3(half, 0.1, 0.5 * size), Vector3(0, 1, 0.35), 32.0, leap * 0.3, leap * 0.68, Vector3(0, -g * 0.55, 0))
+	_puffs("Boil", int(200 * many), 1.0, 0.95 * fine * k, 0.0, 0.85, Vector3(half * 1.1, 0.05, 0.6 * size * k), Vector3(0, 0.35, 1), 75.0, 0.4 * k, 1.5 * k, Vector3(0, -0.6, 0))   # white water heaving round its foot
+	_puffs("Mist", int(75 * many), 6.5, 2.7 * fine * k, 0.0, 0.2, Vector3(half * 1.4, 0.4 * k * size, 0.9 * k * size), Vector3(0, 1, 0.5), 62.0, 0.35 * k, 1.1 * k, Vector3(0.12, 0.05, 0.0))
 	var t := sqrt(2.0 * height * 0.6 / g)
-	var loose := _puffs("Loose", int(120 * sqrt(size)), t, 0.05 * size, 2.6, 0.75, Vector3(half * 0.95, height * 0.05, 0.12 * size), Vector3(0, -1, 0), 6.0, 2.0, 4.5, Vector3(0, -g, 0))
+	var loose := _puffs("Loose", int(120 * many), t, 0.05 * size, 2.6, 0.75, Vector3(half * 0.95, height * 0.05, 0.12 * size), Vector3(0, -1, 0), 6.0, 2.0, 4.5, Vector3(0, -g, 0))
 	loose.position.y = height * 0.72
 	var floor_ := GPUParticlesCollisionBox3D.new()   # the pool's surface: the drops end on it
-	floor_.size = Vector3(half * 2.0 + 24.0 * sqrt(size), 1.0, 24.0 * sqrt(size))
+	floor_.size = Vector3(half * 2.0 + 24.0 * sqrt(size) * k, 1.0, 24.0 * sqrt(size) * k)
 	floor_.position.y = -0.55
 	add_child(floor_)
 	if far > 0.0:
 		voice = AudioStreamPlayer3D.new()
 		voice.name = "Roar"
-		var s := ROAR.duplicate() as AudioStreamWAV
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_end = int(roundf(s.get_length() * s.mix_rate))   # (as audio.gd _loop_player)
-		voice.stream = s
+		voice.stream = ROAR
+		voice.max_polyphony = 2
 		voice.bus = "Ambience"   # its low-pass shuts it out indoors
 		voice.unit_size = near
 		voice.max_distance = far
-		voice.volume_db = db
-		voice.max_db = db
-		voice.attenuation_filter_cutoff_hz = 2600.0   # far off, only the low of it carries
-		voice.attenuation_filter_db = -20.0
-		voice.pitch_scale = clampf(1.12 - 0.14 * sqrt(size), 0.72, 1.1)   # a big fall is deeper
+		voice.volume_db = db + ROAR_GAIN
+		voice.max_db = db + ROAR_GAIN
+		voice.attenuation_filter_cutoff_hz = 20500.0   # off: far away it is only quieter
 		voice.position.y = minf(height * 0.15, 3.0)
 		add_child(voice)
 
 
 func _ready() -> void:
 	if voice:
-		voice.play(randf() * 20.0)
+		var from := randf() * 20.0
+		var again := Timer.new()
+		again.ignore_time_scale = true
+		again.timeout.connect(func():
+			voice.play()
+			again.start(ROAR.get_length() - ROAR_FADE))
+		add_child(again)
+		voice.play(from)
+		again.start(ROAR.get_length() - ROAR_FADE - from)
 	set_physics_process(_r > 0.0)
 	if _pool:   # in the world now: the pool's ripples are drawn in world space
 		var m := _pool
@@ -220,6 +235,6 @@ func _puffs(n: String, count: int, life: float, size: float, streak: float, alph
 	gp.process_material = pm
 	gp.draw_pass_1 = quad
 	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	gp.visibility_aabb = AABB(Vector3(-half - height * 0.3 - 3.0, -height, -height * 0.3 - 3.0), Vector3(2.0 * half + height * 0.6 + 6.0, height * 2.0 + 4.0, height * 0.6 + 6.0))
+	gp.visibility_aabb = AABB(Vector3(-half - height * 0.5 - 5.0, -height, -height * 0.5 - 5.0), Vector3(2.0 * half + height + 10.0, height * 2.0 + 6.0, height + 10.0))
 	add_child(gp)
 	return gp

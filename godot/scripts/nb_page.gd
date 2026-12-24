@@ -351,7 +351,7 @@ func _controls(x: NbInk) -> void:
 	var right := m.y
 	x.title("Controls", side)
 	var rows := [["E / click", "use things"], ["F", "eat or drink"], ["Q / scroll", "switch what you hold"], ["X", "empty your hands"], ["G", "put down what you carry"],
-		["Right mouse", "a snowball, empty hands"], ["C", "crouch"], ["B", "the general store"], ["P", "take a photo"], ["H", "hide the screen bits"], ["J", "this notebook"], ["A / D", "turn its pages"], ["1 to 8", "jump to a tab"]]
+		["Right mouse", "a snowball, empty hands"], ["C", "crouch"], ["B", "the general store"], ["P", "take a photo"], ["H", "hide the screen bits"], ["J", "this notebook"], ["M", "the map of the valley"], ["A / D", "turn its pages"], ["1 to 8", "jump to a tab"]]
 	var row := 0
 	var fs: float = NbInk.FS.body * 0.86
 	for r in rows:

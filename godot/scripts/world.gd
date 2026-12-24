@@ -413,11 +413,16 @@ func _start_autopilot() -> void:
 			CheckRun.fail("snowballs: %s" % bad)
 		else:
 			print("snowballs: ok")
-		bad = await get_tree().get_first_node_in_group("sled_run").check(player)
+		bad = await get_tree().get_first_node_in_group("sled_run").check(player, road)
 		if bad != "":
 			CheckRun.fail("sled run: %s" % bad)
 		else:
 			print("sled run: ok")
+		bad = await load("res://scripts/check_tourist_map.gd").new().run(self, get_parent().get_node("Inn"))
+		if bad != "":
+			CheckRun.fail("tourist map: %s" % bad)
+		else:
+			print("tourist map: ok")
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
 		if CheckRun.TOWN.any(CheckRun.wants):
 			_to_town()
@@ -610,6 +615,7 @@ func _park_at_end(ready: Callable) -> bool:
 
 ## Each part of the town (CheckRun.TOWN), one after the other; a failure doesn't stop the rest.
 func _town_checks(ok: String) -> void:
+	GameState.n.open = false   # the night clock waits while the sign says Closed: the checks outlast a night, and dawn's cutscene froze the keeper
 	await CheckRun.part("gas", func():   # gas_station.gd: park by pump A, hold E, fill
 		var pace := Engine.time_scale
 		Engine.time_scale = 1.0   # the game's own physics step: at 4x the parked wagon's springs can rock it for ever
@@ -617,7 +623,7 @@ func _town_checks(ok: String) -> void:
 		Engine.time_scale = pace
 		return gas)
 	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
-	await CheckRun.part("water", func(): return CheckFalls.town(town))   # it runs downstream
+	await CheckRun.part("water", func(): return await _water_wrong())   # it runs downstream, its banks are solid snow
 	await CheckRun.part("props", func(): return CheckShopProps.run(town))   # the stores' clay props: there, one draw each, off the walkable ground
 	await CheckRun.part("life", func(): return town.get_node("Life").check())   # town_life.gd: places on the navmesh, opening hours
 	await CheckRun.part("clerks", func(): return await CheckTownLife.clerks(town.get_node("Life"), player))   # clerks, opening hours, closing up
@@ -805,6 +811,17 @@ func _snow_wrong() -> String:
 			continue
 		if snow != s[2]:
 			return "%s (%s at %s) %s, ground map %.3f" % [s[0], hit.collider.name, hit.position, "reads as snow" if snow else "is not in the ground map", st.ground_at(hit.position.x, hit.position.z)]
+	if town:   # the snow painted into the clay models is the same snow: feet sink into its drifts, tyres and boots dent it
+		for want in [["clay_gas", 0.4]]:   # (the rivers' banks: check_rivers.gd)
+			var p := SnowLook.clay_spot(town, want[0], want[1])
+			if not p.is_finite():
+				return "%s has no snow of its own in the ground map (tools/bake_clay_snow.py)" % want[0]
+			if not st.is_snow(p) or st.over(p - Vector3.UP * 0.3) < 0.2:
+				return "%s's snow at %s takes no footprint: snow %s, %.2f m over a foot 0.3 m down" % [want[0], p, st.is_snow(p), st.over(p - Vector3.UP * 0.3)]
+	for want in ["village_cliffs", "village_bowl"]:   # and so is the snow on the fishing village's cliffs and river banks
+		var p := SnowLook.clay_spot(road, want, 1.0)
+		if not p.is_finite() or not st.is_snow(p):
+			return "%s's snow takes no footprint (tools/bake_clay_snow.py), at %s" % [want, p]
 	if not hill:
 		return "no hillside or bank beside the road %.0f m along is in the ground map" % road.path_s[k]
 	return ""
@@ -841,6 +858,12 @@ func _traffic_wrong() -> String:
 	if tr.stuck > 8.0:
 		return "an oncoming car stood waiting %.1f s" % tr.stuck
 	return ""
+
+
+## The rivers: the water, their snow, and what a boot sounds like by them.
+func _water_wrong() -> String:
+	var why := CheckFalls.town(town)
+	return why if why != "" else await CheckRivers.run(road, town)
 
 
 ## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.

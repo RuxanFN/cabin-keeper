@@ -7,9 +7,15 @@ extends Node
 ## the shader the window light: how brightly the fire lights the windows (`n.fire`, with the same slow breathing as the
 ## glass) and the open door. Add under the Inn node's parent (it finds the yard model, the inn and PorchSnow itself).
 
-## Blender snow materials that get the shared look: true = the pile snow colour, false = keeps its own (the shaded sides)
-const PROP_SNOW := {"OutSnow": true, "StumpSnow": true, "FenceSnow": true, "SignSnow": true, "Snow": true, "SnowLoad": true,
-	"ShovelSnow": true, "SnowShade": false, "SnowLoadShade": false}
+## All snow is this one snow (Christian, 2026-12-23): the yard's and the hillside's colour, on the ground, on props and roofs, in the clay's maps
+## (clay_snow.gdshaderinc has it too) and in every script that makes some.
+const SNOW := Color("E6EBF3")
+## Snow that something has been over, so it keeps its own colour: the drive's grime and slush, trodden paths and pads.
+const WORN := ["DriveSlush", "DriveGrime", "YardPath", "TrailSnow", "PackedSnow"]
+## Blender materials of snow lying on props, roofs, fences and stumps
+const PROP_SNOW := ["OutSnow", "StumpSnow", "FenceSnow", "SignSnow", "Snow", "SnowLoad", "ShovelSnow", "SnowShade", "SnowLoadShade", "FindSnow", "PackedSnow", "TreeSnow"]
+const CLAY_SNOW := preload("res://assets/models/clay_snow.glb")   ## the drifts painted into the clay models (tools/bake_clay_snow.py), by the model's file name
+static var _clay := {}      ## file name -> Mesh
 var mat_by_name := {}      ## original material name -> its ShaderMaterial
 var inn: Node3D
 var swapped := 0
@@ -23,8 +29,34 @@ func _ready() -> void:
 
 
 func _added(n: Node) -> void:
-	if _live and n is MeshInstance3D and _scene().is_ancestor_of(n):
-		_swap(n as MeshInstance3D)
+	if _live and n is Node3D and _scene().is_ancestor_of(n):
+		_take(n)
+
+
+func _take(n: Node) -> void:
+	if n is MeshInstance3D:
+		_swap(n)
+	elif n is MultiMeshInstance3D:
+		_swap_many(n)
+	elif n is StaticBody3D and String(n.name).ends_with("Drifts"):
+		n.collision_layer = SnowTrails.DRIFT_BLOCK   # the clay drifts' boxes steer the townsfolk (the nav bake sees them); you wade in
+	elif n.scene_file_path != "":
+		_clay_drifts(n)
+
+
+## A clay model's drifts are in its map, not a mesh of their own: its baked copy tells SnowTrails how high they lie, and
+## clay.gdshader dents them.
+func _clay_drifts(n: Node3D) -> void:
+	if SnowTrails.inst == null:
+		return
+	if _clay.is_empty():
+		var src := CLAY_SNOW.instantiate()
+		for mi: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
+			_clay[String(mi.name)] = mi.mesh
+		src.free()
+	var mesh: Mesh = _clay.get(n.scene_file_path.get_file().get_basename())
+	if mesh:
+		SnowTrails.inst.add_ground(n, 0, SNOW, false, mesh, true)
 
 
 ## The scene this belongs to (its ancestor right under the root). The title screen's SnowLook is still alive while the
@@ -37,25 +69,25 @@ func _scene() -> Node:
 	return n
 
 
-func _make(base: Color, vertex_color: bool) -> ShaderMaterial:
+static func make(base := SNOW, vertex_color := false, mode := 0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/snow.gdshader")
 	m.set_shader_parameter("base_color", base)
 	m.set_shader_parameter("use_vertex_color", vertex_color)
+	m.set_shader_parameter("mode", mode)
 	return m
 
 
 func _swap_all() -> void:
 	inn = get_parent().get_node_or_null("Inn") as Node3D
-	for n in _scene().find_children("*", "MeshInstance3D", true, false):
+	for n in _scene().find_children("*", "Node3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null:
+		if mi == null or mi.mesh == null:
+			_take(n)
 			continue
 		var porch := inn != null and inn.has_node("PorchSnow") and inn.get_node("PorchSnow").is_ancestor_of(mi)
 		if porch and mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).vertex_color_use_as_albedo:
-			mi.material_override = _make(Color.WHITE, true)
-			mi.material_override.set_shader_parameter("powder", true)
-			mi.material_override.set_shader_parameter("mode", 3)   # footprints dent it like the yard (SnowTrails)
+			mi.material_override = make(Color.WHITE, true, 3)   # footprints dent it like the yard (SnowTrails)
 			swapped += 1
 			continue
 		_swap(mi)
@@ -80,31 +112,44 @@ func _swap(mi: MeshInstance3D) -> void:
 			if trails and SnowTrails.BLOCKERS.has(mn):   # dressed (the road's textured asphalt), but bare all the same
 				trails.add_ground(mi, i, Color.BLACK, true)
 			continue
-		var albedo: Color = (mat as BaseMaterial3D).albedo_color if mat is BaseMaterial3D else Color("EEF2F8")
+		var albedo: Color = (mat as BaseMaterial3D).albedo_color if mn in WORN else SNOW
 		if SnowTrails.is_ground(nm, mn):   # the yard's terrain, drive, tracks and bay, the road's and the town's ground snow
-			var dense := nm == "Look_lanesnow"
+			var narrow := SnowTrails.is_narrow(nm)
+			var dense := nm == "Look_lanesnow" or narrow
 			var wear := nm == "Look_drivejoin"
-			var key := [mat, dense, wear]
+			var key := [mat, dense, wear, narrow]
 			if not mat_by_name.has(key):
-				mat_by_name[key] = _make(albedo, false)
-				mat_by_name[key].set_shader_parameter("mode", 1)   # sinks under the dented ring, shades trails past it (SnowTrails)
+				mat_by_name[key] = make(albedo, false, 1)   # cut out under the dented ring, shades trails past it (SnowTrails)
 				mat_by_name[key].set_shader_parameter("dense", dense)
+				mat_by_name[key].set_shader_parameter("narrow", narrow)
 				mat_by_name[key].set_shader_parameter("wear", wear)
 			mi.set_surface_override_material(i, mat_by_name[key])
 			mi.layers = Fire.SNOW_LAYER
 			swapped += 1
 			if trails and SnowTrails.rasterises(nm, mn):
-				trails.add_ground(mi, i, albedo, false)
-		elif mn in PROP_SNOW:   # snow on props, roofs, fences and stumps: the yard's look (1.0 pileMat)
-			var key = "pile" if PROP_SNOW[mn] else mat
-			if not mat_by_name.has(key):
-				mat_by_name[key] = _make(Color("EFF3FA") if key is String else albedo, false)
-			mi.set_surface_override_material(i, mat_by_name[key])
+				trails.add_ground(mi, i, albedo, false, null, narrow)
+		elif mn in PROP_SNOW and mat is BaseMaterial3D:   # a pine's own snow sways with it (Pines.dress)
+			mi.set_surface_override_material(i, _pile(albedo))
 			swapped += 1
 		elif trails and SnowTrails.BLOCKERS.has(mn):
 			trails.add_ground(mi, i, Color.BLACK, true)
 
 
+## Snow lying on things, `albedo` its colour
+func _pile(albedo: Color) -> ShaderMaterial:
+	if not mat_by_name.has(albedo):
+		mat_by_name[albedo] = make(albedo)
+	return mat_by_name[albedo]
+
+
+## A MultiMesh has no surface overrides: its mesh's own snow material changes.
+func _swap_many(mm: MultiMeshInstance3D) -> void:
+	var mesh := mm.multimesh.mesh if mm.multimesh and mm.material_override == null else null
+	for i in mesh.get_surface_count() if mesh else 0:
+		var mat := mesh.surface_get_material(i)
+		if mat is BaseMaterial3D and mat.resource_name in PROP_SNOW:
+			mesh.surface_set_material(i, _pile(mat.albedo_color if mat.resource_name in WORN else SNOW))
+			swapped += 1
 
 
 func _process(dt: float) -> void:
@@ -120,3 +165,25 @@ func _feed() -> void:
 	var inv := Transform3D.IDENTITY if inn == null else inn.global_transform.affine_inverse()
 	RenderingServer.global_shader_parameter_set("snow_lit", spill)   # global uniforms: no walk over every snow material
 	RenderingServer.global_shader_parameter_set("snow_inn_inv", Projection(inv))
+
+
+## A spot on `model`'s own snow (tools/bake_clay_snow.py) with snow `reach` m all round it.
+static func clay_spot(town: Node, model: String, reach: float) -> Vector3:
+	var at: Node3D
+	for n in town.find_children("*", "Node3D", true, false):
+		if n.scene_file_path.get_file().get_basename() == model:
+			at = n
+	if at == null:
+		return Vector3.INF
+	var st := SnowTrails.inst
+	var src := CLAY_SNOW.instantiate()
+	var mesh: Mesh = (src.find_child(model, true, false) as MeshInstance3D).mesh
+	src.free()
+	for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var p := at.global_transform * v
+		var ok := absf(st.ground_at(p.x, p.z) - p.y) < 0.03
+		for d in [Vector2(reach, 0), Vector2(-reach, 0), Vector2(0, reach), Vector2(0, -reach)]:
+			ok = ok and absf(st.ground_at(p.x + d.x, p.z + d.y) - p.y) < 0.35
+		if ok:
+			return p
+	return Vector3.INF

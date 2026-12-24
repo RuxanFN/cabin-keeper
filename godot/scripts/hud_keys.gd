@@ -1,6 +1,6 @@
 class_name HudKeys
 extends HBoxContainer
-## The key caps top right: "J notebook", "B shop", "H hide UI", or the car's set.
+## The key caps top right: "J notebook", "M map", "B shop", "H hide UI", or the car's set.
 
 const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]   ## in the car, first person: the only UI
 const CAR_CHASE := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["H", "horn"], ["R", "radio"]]   ## the chase view: shorter, so it clears the clock at the top left
@@ -27,7 +27,7 @@ func _build() -> void:
 		c.queue_free()
 	add_theme_constant_override("separation", 5 * PixelUi.px())
 	var home := _pairs.is_empty()
-	for pr in ([["J", "notebook"], ["B", "shop"], ["P", "photo"], ["H", "show UI" if _hidden else "hide UI"]] if home else _pairs):
+	for pr in ([["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo"], ["H", "show UI" if _hidden else "hide UI"]] if home else _pairs):
 		var pair := PixelHud.row(2)
 		add_child(pair)
 		pair.add_child(PixelHud.key(pr[0]))

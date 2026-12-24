@@ -6,12 +6,13 @@ const CARDS := preload("res://assets/models/pine_cards.glb")
 const CARD_SHADER := preload("res://shaders/pine_cards.gdshader")   ## build_pine_cards.py: the wild pines in spray cards (2.0)
 static var _cards := {}   ## kind name -> the card pine's mesh, its sprays lit softly (or null: no card version)
 const PINE := preload("res://shaders/pine.gdshader")
-const PART := preload("res://shaders/tree_part.gdshader")   ## snow and bark: the same sway as the needles
+const SNOW := preload("res://shaders/tree_snow.gdshader")   ## the one snow, with the needles' sway
+const PART := preload("res://shaders/tree_part.gdshader")   ## the bark: the same sway as the needles
 static var _dressed := {}   ## source mesh -> the same mesh with shader needles
 
 
 ## The tree mesh on shaders/pine.gdshader: the Needles* surfaces get the per-tree colour, bough shading and wrap light; the
-## snow and the bark go on tree_part.gdshader, which sways them the same, so the snow rides its boughs instead of hanging
+## snow goes on tree_snow.gdshader and the bark on tree_part.gdshader, which sway them the same, so the snow rides its boughs instead of hanging
 ## still in the air while the needles lean.
 static func dress(mesh: Mesh) -> Mesh:
 	if mesh == null or _dressed.has(mesh):
@@ -28,10 +29,10 @@ static func dress(mesh: Mesh) -> Mesh:
 			continue
 		var sm := ShaderMaterial.new()
 		sm.resource_name = n   # code that looks surfaces up by material name still finds them
-		sm.shader = PINE if needles else PART
+		sm.shader = PINE if needles else SNOW if n == "TreeSnow" else PART
 		sm.set_shader_parameter("albedo", src.albedo_color)
 		sm.set_shader_parameter("height", top)
-		if not needles:
+		if n.ends_with("Bark"):
 			sm.set_shader_parameter("roughness", src.roughness)
 		m.surface_set_material(i, sm)
 	_dressed[mesh] = m
@@ -100,7 +101,7 @@ static func look(kind: String, mesh: Mesh) -> Mesh:
 		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
 		_cards[kind] = null
 		if mi:
-			var m := dress(mi.mesh)   # the trunk and its snow on tree_part, swaying with the sprays
+			var m := dress(mi.mesh)   # the trunk and its snow on their shaders, swaying with the sprays
 			for si in m.get_surface_count():   # the sprays on pine_cards.gdshader: pine.gdshader's light, on the atlas
 				var std := m.surface_get_material(si) as BaseMaterial3D
 				if std and std.resource_name == "PineNeedles":

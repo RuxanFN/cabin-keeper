@@ -50,11 +50,20 @@ def _(c):   # a curved wall of snow blocks, a flag, snowballs ready
     for i, (x, y, z) in enumerate(((0, 0, 0), (.17, .02, 0), (-.16, .03, 0), (.08, -.14, 0), (-.09, -.13, 0), (.01, -.05, .13))): c.ball((x + .2, y - .75, z + .07), .088, snowy, .02)
 
 # ---------------------------------------------------------------- fences, letter boxes, walls
-@thing('picket', 2.4, 1500)
-def _(c):   # two metres of white pickets, snow on the tips
-    for z in (.26, .62): c.box((0, .03, z), (2.04, .045, .085), cream, .014)
-    for i in range(9): x = -.90 + i * .225; h = .88 if i % 2 else .94; c.box((x, -.01, -.04), (.115, .038, h), cream, .014); c.slab([(x - .0575, h - .05), (x + .0575, h - .05), (x, h + .05)], .038, cream, (0, -.01, 0), .012); c.ball((x, -.01, h + .035), (.042, .034, .024), snowy, .01)
-    snowcap(c, -1.0, 1.0, .015, .06, .70, .045, .02, .006, 6)
+def pickets(c, n, z0=-.04):   # n white pickets on two rails, snow on the tips
+    L = n * .225
+    for z in (.26, .62): c.box((0, .03, z), (L + .015, .045, .085), cream, .014)
+    for i in range(n): x = (i - (n - 1) / 2) * .225; h = .88 if i % 2 else .94; c.box((x, -.01, z0), (.115, .038, h), cream, .014); c.slab([(x - .0575, h + z0 - .01), (x + .0575, h + z0 - .01), (x, h + z0 + .09)], .038, cream, (0, -.01, 0), .012); c.ball((x, -.01, h + z0 + .075), (.042, .034, .024), snowy, .01)
+    snowcap(c, -L / 2, L / 2, .015, .06, .70, .045, .02, .006, 6)
+for n_, name_, S_, tris_ in ((9, 'picket', 2.4, 950), (3, 'picket3', 1.4, 330), (1, 'picket1', 1.4, 130)):   # town_map.py HOUSE_YARDS makes each side up from these
+    @thing(name_, S_, tris_)
+    def _(c, n=n_): pickets(c, n)
+@thing('fencepost', 1.4, 180)
+def _(c): c.box((0, .01, -.1), (.115, .115, 1.12), cream, .014); c.box((0, .01, 1.0), (.155, .155, .035), cream, .012); c.ball((0, .01, 1.045), (.070, .070, .040), snowy, .02)
+@thing('gate', 1.4, 520)
+def _(c):   # one leaf, standing open
+    pickets(c, 4, .06); c.rod((-.41, .045, .30), (.41, .045, .66), .022, cream)
+    for z in (.30, .66): c.box((-.36, -.034, z), (.20, .012, .035), iron, .004)
 @thing('rail', 2.8, 1300)
 def _(c):   # split rails between two posts
     for x in (-1.15, 1.15): c.rod((x, 0, -.1), (x, 0, 1.0), .075, oak(2)); on(c, x, 0, 1.0, .085)
@@ -225,5 +234,5 @@ def _(c):
         with c.at((g * .215, 0, .755), ay=g * 46.5): c.box((0, 0, -.015), (.62, 1.02, .045), wood(0x4A505A, 0x343A42, 8, .5), .012); snowcap(c, -.26, .27, -.46, .46, .025, .08, .04, .015, 4)
     c.lathe([(0, 0), (.13, 0), (.11, .08), (.09, .08), (.08, .03), (0, .03)], BLUE, (.62, -.42, 0), .008); c.rod((.50, -.70, .04), (.66, -.62, .04), .022, WHITE); [c.ball(p, .032, WHITE) for p in ((.49, -.68, .04), (.49, -.73, .04), (.67, -.60, .04), (.68, -.64, .04))]
 
-VIEWS = {'row%d' % r: ((8.8, r * 6.0 - 9.0, 3.6), (8.8, r * 6.0, .7)) for r in range(8)}
+VIEWS = {'row%d' % r: ((8.8, r * 6.0 - 9.0, 3.6), (8.8, r * 6.0, .7)) for r in range(8)}; VIEWS['gate'] = ((17.0, 40.4, 1.7), (15.6, 43.6, .6)); VIEWS['corner'] = ((9.0, 44.5, 1.6), (12.0, 47.0, .5))   # house03's front gate and a corner of its fence, in place
 if __name__ == '__main__': SHOP.build('clay_yards', views=VIEWS)

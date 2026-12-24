@@ -586,59 +586,6 @@ func _physics_process(_dt: float) -> void:
 		gaiter.plant()
 
 
-## The keeper's own legs (KeeperBody), seen from above: 1.0's gait, its phase `W.ph` set by the camera's bob. Everyone else walks with Gait.
-static func stride(g: Node3D, W: Dictionary, dt: float, v: float) -> void:
-	var u := clampf(v / 0.85, 0.0, 1.0)
-	var amp := u * u * (3.0 - 2.0 * u)
-	var rate := 2.2 + v * 3.8
-	var L: float = (g.hip_y if "hip_y" in g else 0.64) * g.scale.y
-	var step_len := v * PI / rate
-	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
-	var legs: Array = g.legs
-	var knees: Array = g.knees
-	var arms: Array = g.arms
-	var elbows: Array = g.elbows
-	for i in 2:
-		var ph: float = W.ph + PI * i
-		var s := sin(ph)
-		var swing := maxf(0.0, -cos(ph - 0.2))
-		var w := atan2(sin(ph), cos(ph))
-		var hip: float
-		if absf(w) <= PI / 2.0:
-			hip = asin(clampf(w / (PI / 2.0) * sin(hip_a), -1.0, 1.0))
-		else:
-			hip = hip_a * cos(w - signf(w) * PI / 2.0) * signf(w)
-		legs[i].rotation.x = lerpf(s * hip_a, hip, amp)
-		knees[i].rotation.x = (0.05 + swing * swing + maxf(0.0, -s) * maxf(0.0, cos(ph)) * 0.22) * amp + 0.03
-	var s0 := sin(W.ph)
-	var c0 := cos(W.ph)
-	var c2 := cos(W.ph * 2.0)
-	var a := sin(W.ph - 0.35)
-	var k := 1.0 - exp(-dt * 14.0)
-	var bag := 1.0 if g.carrying else 0.0
-	for i in 2:
-		var sd := 1.0 if i else -1.0
-		var sw := a * sd * (0.12 if (i == 0 and bag > 0.0) else 0.48) * amp
-		var tx := sw
-		var ty := -sd * maxf(0.0, sw) * 0.22
-		var tz: float = -sd * (float(g.get("arm_hang")) if "arm_hang" in g else 0.07) - sd * (0.03 * amp + (bag * 0.12 if i == 0 else 0.0)) + s0 * 0.015 * amp
-		var r: Vector3 = arms[i].rotation
-		arms[i].rotation = Vector3(r.x + (tx - r.x) * k, r.y + (ty - r.y) * k, r.z + (tz - r.z) * k)
-	var ke := 1.0 - exp(-dt * 12.0)
-	for i in 2:
-		var fwd := maxf(0.0, (1.0 if i else -1.0) * sin(W.ph - 0.35))
-		var held: bool = i == 0 and g.carrying
-		var bx := -0.1 if held else -0.18 - fwd * 0.5 * amp - 0.08 * amp
-		var by := 0.0 if held else (-1.0 if i else 1.0) * fwd * 0.25 * amp
-		elbows[i].rotation.x += (bx - elbows[i].rotation.x) * ke
-		elbows[i].rotation.y += (by - elbows[i].rotation.y) * ke
-	g.torso.position.y = (c2 * 0.5 - 0.5) * 0.028 * amp
-	g.torso.position.x = signf(legs[0].position.x if legs[0].position.x != 0.0 else 1.0) * c0 * 0.014 * amp
-	g.torso.rotation = Vector3(0.05 * amp, -s0 * 0.07 * amp, -s0 * 0.02 * amp)
-	g.head.rotation.y = s0 * 0.06 * amp
-	g.head.rotation.z = s0 * 0.015 * amp
-
-
 ## Back to a relaxed stand: nothing left frozen mid-stride.
 func stand_still() -> void:
 	torso.rotation = Vector3.ZERO

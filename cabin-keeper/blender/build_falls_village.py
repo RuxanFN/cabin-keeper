@@ -56,18 +56,15 @@ def footbridge(c, L, w, h, z0, lamps=None, g=None):   # along x, its ends on the
         for i, x in enumerate(q): post(c, x, y, z0 - .3 + arch(x, L, h), z0 + 1.05 + arch(x, L, h), .085)
         for i in range(8): x = (q[i] + q[i + 1]) / 2; snow(c, x, y, z0 + 1.0 + arch(x, L, h), (q[1] - q[0]) * .38, .075, .055)
         if lamps: [lamp(c, g, x, y, z0 + 1.32 + arch(x, L, h), 1.2) for x in ((-L, L) if s > 0 else ())]
-def sills(c, L, w, z0):   # what it rests on: two fat logs across each end, their ends showing (Christian, 2026-12-23, of the stone blocks here: "weird stone thing i just dont like")
-    for s in (-1, 1):
-        for x, z, r in ((L - .16, z0 - .20, .17), (L - .52, z0 - .19, .16), (L - .34, z0 - .48, .18)): c.rod((s * x, -w / 2 - .34, z), (s * x, w / 2 + .34, z), r, lambda X, Y, Z: mix(tim(1, 0x6F4C33, 0x4A3120)(X, Y, Z), 0xD0A878, ss(np.abs(Y), w / 2 + .30, w / 2 + .36)), k=.03)
+# (nothing under their ends: they rest in the snow godot/tools/bake_river_snow.py heaps there; Christian, 2026-12-24, of the stacked logs: "just have it rest in the snow")
 @kind('bridge', 5.0, 5200, vox=.0046)
 def _(c, g):
-    footbridge(c, 3.7, 2.1, .55, .28, True, g); sills(c, 3.7, 2.1, .28)
+    footbridge(c, 3.7, 2.1, .55, .28, True, g)
 @kind('fallsbridge', 8.5, 8000, vox=.0046)
 def _(c, g):   # over the pool, behind the water: long, braced from the rock, wet planks with ice under them
     footbridge(c, 8.0, 1.7, 1.15, .62, True, g)
     for x in (-4.6, 0, 4.6): z = .62 + float(arch(x, 8, 1.15)); [c.rod((x, s * .75, -1.0), (x, s * .75, z - .1), .15, tim(2)) for s in (-1, 1)]; c.rod((x, -.8, z - .45), (x, .8, z - .45), .09, oak); c.rod((x, -.75, .1), (x, .75, z - .5), .06, oak)
     for k in range(26): x = -7.2 + k * .57; z = .62 + float(arch(x, 8, 1.15)); c.rod((x, -.86, z - .12), (x, -.86, z - .30 - .5 * h_(k, 7)), .045, 0xD6EAF6, .012, k=.03)
-    sills(c, 8.0, 1.7, .62)
 
 for _i, _r in enumerate((.55, .8, 1.15)):   # rocks for the wild rivers' banks: mountain_road.gd scatters them
     KIND['rock%d' % (_i + 1)] = (_r * 3.2, 700, .010, None, lambda c, g, r=_r, i=_i: boulders(c, [(0, 0, r * .15, r), (r * 1.05, r * .3, 0, r * .5)], 20 + i, .60, .05))

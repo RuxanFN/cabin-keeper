@@ -20,7 +20,7 @@ const HALF := 1.0          ## half its width, and a little air
 const WAIT_TOOT := 4.0     ## s kept waiting by the keeper before a polite toot
 const SIGN_S := 1.3        ## s it stands at a stop sign
 const LEAD := 110.0        ## m out along the mountain road it appears
-const FAR := 190.0         ## m from the square past which nobody sees any of it
+const FAR := 260.0         ## m from the middle of town past which nobody sees any of it
 const LANE := 1.55         ## town_lanes.py's
 const LIGHT_E := 4.0
 
@@ -99,7 +99,7 @@ func _physics_process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	if not manual and (cam == null or to_local(cam.global_position).distance_to(Vector3(40, 0, -15)) > FAR):
+	if not manual and (cam == null or to_local(cam.global_position).distance_to(Vector3(90, 0, 10)) > FAR):
 		_far = true
 		for c in live():
 			_put_away(c)

@@ -61,7 +61,7 @@ func _dress() -> void:
 	for l in layout.get("lamps", []):
 		var lamp := LAMP.instantiate()
 		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
-		lamp.late = clampf(remap(float(l.x), -20.0, 100.0, 0.0, 0.4), 0.0, 0.4)   # 40 s from one end of town to the other
+		lamp.late = clampf(remap(float(l.x), -20.0, 190.0, 0.0, 0.4), 0.0, 0.4)   # 40 s from one end of town to the other
 		add_child(lamp)
 	for e in find_children("BridgeLight_*", "", true, false):   # the covered bridge's string lights (town_map.py): the lamps' warm light, on at dusk
 		var bl := Node3D.new()
@@ -76,7 +76,7 @@ func _dress() -> void:
 		o.omni_attenuation = 1.4
 		bl.add_child(o)
 		bl.set_script(LAMP_SCRIPT)
-		bl.late = 0.2
+		bl.late = 0.1
 		e.add_child(bl)
 	for l in layout.get("signals", []):   # the traffic lights where Main Street meets the square (traffic_signal.gd)
 		var sg := SIGNAL.instantiate()
@@ -120,6 +120,10 @@ func _water() -> void:
 			m.set_shader_parameter("flow", 0.18)
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, m)
+		if n.begins_with("NoColRiver") or n.begins_with("NoColStream") or n.begins_with("NoColPool"):
+			Shallows.add(mi)
+	var road := preload("res://scripts/mountain_road.gd")
+	add_child(road.solid_ground(road.river_snow("Town")))
 	var falls := find_child("TownFalls", true, false) as MeshInstance3D   # build_river.py's, over town_map.py's flat one
 	var fm := ShaderMaterial.new()
 	fm.shader = FALLS_WATER

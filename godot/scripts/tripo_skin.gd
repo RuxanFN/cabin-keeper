@@ -14,6 +14,7 @@ static var lock := Mutex.new()   ## held for the shared tables below and Guest._
 static var _cloth := {}   ## original mesh -> its re-weighted copy (built once per model, shared by every body)
 static var _bodies := {}  ## original mesh -> its measured body (below)
 var drawn := false        ## the joints are posed on physics frames (KeeperBody; a guest's `gaiter.in_physics` says so itself)
+var posed := false        ## someone else places the arms and hands (CarCockpit); the face still blinks
 var guest: Node = null    ## the Guest wearing this body: its hands are kept out of the body each frame
 ## Measured from the model at rest, in the torso's space, so poses written for people.gltf's slim body fit this one:
 ## `zf`/`zb`: the torso's front and back (z) per GRID cell of x and y, `hand_r`: the mitten's size, `mouth`: the front of
@@ -65,11 +66,12 @@ func _init(p: Node3D) -> void:
 				var hz := _rel(person.find_child("LegL", true, false) as Node3D).origin.z
 				foot.heel = mi.mesh.get_meta("soles")[0] - hz
 				foot.toe = mi.mesh.get_meta("soles")[1] - hz
+				foot.sole = mi.mesh.get_meta("sole")
 
 
 ## stage3 stops at the knee, so a boot stayed square to its shin: tiptoe behind, toes up in front, never flat but once. An
 ## ankle joint and its bone under each knee; `_reweight` gives them the boot below the ankle, blended up its shaft.
-var foot := {}   ## Gait's: {nodes, ankle, heel, toe}
+var foot := {}   ## Gait's: {nodes, ankle, heel, toe, sole}
 func _add_feet() -> void:
 	var hip := (person.find_child("LegL", true, false) as Node3D).position.y
 	foot = {"nodes": [], "ankle": Gait.ANKLE * hip}
@@ -174,6 +176,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 	var out := ArrayMesh.new()
 	var ankle: float = foot.ankle
 	var soles := []
+	var flat := PackedVector2Array()   # the same points from the ankle: x outward, y forward, both feet on one
 	for si in src.get_surface_count():
 		var arr := src.surface_get_arrays(si)
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -215,6 +218,8 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			var ft := 1.0 - smoothstep(ankle - 0.03, ankle + 0.06, p.y)   # the boot, below the ankle
 			if ft > 0.5 and p.y < 0.025 and on > 0.9:
 				soles.append(p.z)
+				var h := hipL if p.x * hipL.x > 0.0 else hipR
+				flat.append(Vector2((p.x - h.x) * signf(h.x), p.z - h.z))
 			w[idx.Torso] = w.get(idx.Torso, 0.0) + legs - keep
 			w[idx.LegL] = keep * side * (1.0 - knee)
 			w[idx.KneeL] = keep * side * knee * (1.0 - ft)
@@ -246,7 +251,27 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 		out.surface_set_material(si, src.surface_get_material(si))
 	soles.sort()
 	out.set_meta("soles", [soles[int(soles.size() * 0.02)], soles[int(soles.size() * 0.98)]] if soles.size() > 8 else [-0.08, 0.14])
+	out.set_meta("sole", _outline(flat))
 	return out
+
+
+## The smallest box round a sole's points: {at: its middle from the ankle, turn: how far it points outward, half: half its width and length}.
+static func _outline(pts: PackedVector2Array) -> Dictionary:
+	var hull := Geometry2D.convex_hull(pts)
+	if hull.size() < 4:
+		return NpcPrints.SOLE
+	var best := {}
+	var least := INF
+	for i in hull.size() - 1:
+		var turn := wrapf((hull[i + 1] - hull[i]).angle_to(Vector2.DOWN), -PI / 4.0, PI / 4.0)   # the box's side nearest straight ahead
+		for t: float in [turn, turn - signf(turn) * PI / 2.0]:
+			var r := Rect2(hull[0].rotated(t), Vector2.ZERO)
+			for p in hull:
+				r = r.expand(p.rotated(t))
+			if r.size.y >= r.size.x * 0.95 and r.get_area() < least - 1e-6:   # a foot is longer than it is wide
+				least = r.get_area()
+				best = {"at": r.get_center().rotated(-t), "turn": t, "half": r.size / 2.0}
+	return best if least < INF else NpcPrints.SOLE
 
 
 ## Where the legs really are front to back: the middle of the shins, by depth. stage3 puts the hip joints at the body's
@@ -1545,12 +1570,13 @@ func _process(dt: float) -> void:
 	var _dt := _since
 	_since = 0.0
 	if guest:
-		if guest.eat == null:   # eating clears its own hands before it puts the bowl and spoon in them
+		if guest.eat == null and not posed:   # eating clears its own hands before it puts the bowl and spoon in them
 			guest.clear_hands()
-		guest.smooth_arms(_dt)
+		if not posed:
+			guest.smooth_arms(_dt)
+			_curl(_dt)
 		if not guest.lids.is_empty():
 			_lids(_dt)
-		_curl(_dt)
 		_open_mouth(_dt)
 		_pipe_shown(guest.eat == null)
 	if drawn or (guest and guest.gaiter and guest.gaiter.in_physics):   # walked on physics frames: the joints as they are drawn, between two of them, or a planted boot shivers

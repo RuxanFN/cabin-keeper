@@ -21,6 +21,8 @@ const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.p
 const VILLAGE := preload("res://assets/models/clay_village.glb")   ## build_falls_village.py
 const VILLAGE_CLIFFS := preload("res://assets/models/village_cliffs.glb")   ## build_village_cliffs.py
 const VILLAGE_BOWL := preload("res://assets/models/village_bowl.glb")   ## build_village_bowl.py: the same rock round the rest of the bowl
+const RIVER_SNOW := preload("res://assets/models/river_snow.glb")   ## tools/bake_river_snow.py: the snow along the rivers
+const VILLAGE_STONES := preload("res://assets/models/village_stones.glb")   ## build_village_stones.py: the village's paths
 const ROCK_TEX := preload("res://assets/models/mountain_rock.png")
 const ROCK_N := preload("res://assets/models/mountain_rock_Normal.png")
 const FALLS := preload("res://assets/models/maplewood_falls.glb")   ## build_falls.py
@@ -67,7 +69,11 @@ func prepare_zone() -> void:
 	# SnowTrails dents it under boots and tyres, lying on Road_lane, its collider, which is never seen
 	for mi in road_model.find_children("Road_lane", "MeshInstance3D", true, false):
 		mi.visible = false
+	var banks := river_snow("Village")
 	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
+		var on := banks.find_child("On_" + n.name, false, false) as Node3D
+		if on:   # it stands in the rivers' snow, not under it
+			n.position.y += on.position.y - _local_xf(n).origin.y
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
 	village = FishingVillage.new()   # the lakeside houses, the harbour, its boats and the bait shop (fishing_village.gd); first: it adds the spots of its people (road_life.gd)
@@ -112,6 +118,8 @@ func prepare_zone() -> void:
 		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village builds its own
 			continue
 		for xf in props_at[kind]:
+			if (kind.begins_with("outcrop") or kind.begins_with("cover")) and SledRun.on_run(xf.origin.x, xf.origin.z):
+				continue   # a rock or grass where the sled run's hill lies now
 			var down: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
 			var p: Node3D
 			var own: Node3D = clay.find_child("V_" + kind.trim_prefix("v").trim_prefix("x"), false, false) if kind.begins_with("v") else null
@@ -194,12 +202,9 @@ func prepare_zone() -> void:
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
 				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
 					mi.create_trimesh_collision()
-	for mi in v.find_children("Village_paths", "MeshInstance3D", true, false):   # trodden snow between the houses
-		var pm := ShaderMaterial.new()
-		pm.shader = preload("res://shaders/village_path.gdshader")
-		pm.render_priority = VISTA_PRIORITY + 1
-		mi.material_override = pm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	v.find_child("Village_paths", true, false).free()   # stone now, laid along it (build_village_stones.py)
+	add_child(solid_ground(VILLAGE_STONES.instantiate()))
+	add_child(solid_ground(banks))
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
 	_probe = ReflectionProbe.new()
@@ -581,6 +586,8 @@ func _falls(far: Node3D) -> void:
 				m.set_shader_parameter("grain", 3.6 if big else 1.0)
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
+				if river or n.contains("Pool"):
+					Shallows.add(mi)
 			else:
 				_vista(mi, 0.1 if big else 0.2)
 				if big:   # one more peak of the ranges: the same rock, snow, light and air
@@ -592,6 +599,26 @@ func _falls(far: Node3D) -> void:
 				else:
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("lift", 0.84)
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("rocky", 1.0)
+					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("ringed", n != "VRiver")   # its banks lie under river_snow.glb
+
+
+## The snow on the banks of the river in `where` ("Village" or "Town"), in that zone's own space.
+static func river_snow(where: String) -> Node3D:
+	var all := RIVER_SNOW.instantiate()
+	var part := all.find_child(where, false, false) as Node3D
+	all.remove_child(part)
+	part.owner = null
+	all.free()
+	part.name = "RiverSnow"
+	return part
+
+
+## Its ...Col meshes are what you stand on, never drawn.
+static func solid_ground(model: Node3D) -> Node3D:
+	for mi: MeshInstance3D in model.find_children("*Col*", "MeshInstance3D", true, false):
+		mi.create_trimesh_collision()
+		mi.mesh = null
+	return model
 
 
 ## Drops, mist and the roar where each fall lands (falls_spray.gd). The great falls have two: the ledge half way down, and the pool.

@@ -1,6 +1,6 @@
 class_name Gait
 extends RefCounted
-## How a person walks (2.0; KeeperBody's own legs still use Guest.stride). A foot that is down stays where it landed in the
+## How a person walks (2.0), the keeper too (KeeperBody.update). A foot that is down stays where it landed in the
 ## world while the body moves over it, so nothing slides whatever the speed, the turn or the sidestep; it rolls from the
 ## heel, over the flat sole, off the ball of the foot. The knee and ankle follow from the hip and the foot (two-bone IK),
 ## and the hips ride just low enough that both feet reach. `STYLES` gives everyone their own walk.
@@ -32,6 +32,7 @@ const STYLES := {
 }
 ## Whose walk is whose: by the guest's key, else the Tripo model or costume (made-up guests), else one off `CROWD`.
 const WHO := {
+	"keeper": "stroll",
 	"hollis": "trudge", "wren": "stride", "opal": "shuffle", "teodor": "amble", "pip": "skip", "barty": "waddle", "linnea": "glide", "mags": "bustle",
 	"girl": "skip", "antlers": "spring", "elf": "spring", "jackfrost": "prance", "santa": "waddle", "chef": "waddle", "farmer": "stride",
 	"toymaker": "amble", "wizard": "shuffle", "queen": "glide", "knight": "march", "nutcracker": "march", "hiker": "trudge",
@@ -58,6 +59,7 @@ var feet: Array             ## the ankles (Foot.fit)
 var heel := -0.08           ## the sole's ends, m ahead of the ankle, and the ankle's height
 var toe := 0.14
 var ankle := 0.1
+var sole: Dictionary        ## its outline on the ground, for the prints (TripoSkin)
 var st := {}
 var ph := 0.0               ## strides walked: the left foot lands on the whole ones, the right on the halves
 var v := 0.0                ## m/s in the body's own size
@@ -68,6 +70,10 @@ var twist := 0.0            ## the shoulders' turn, for whoever turns the head a
 var lean := 0.0             ## an extra lean into the wind (TownIdle)
 var fresh := false          ## walked since the feet were last set
 var in_physics := false
+var down := DOWN            ## less for the keeper, who walks and runs faster than anyone in town
+var ahead := AHEAD
+var squat := 0.0            ## m the hips are lowered, crouching
+var quiet := false          ## no prints or footsteps of its own: the keeper has KeeperPrints and the player's
 var _hip0 := []             ## the hip joints at rest
 var _at := []               ## each foot's flat spot under the ankle, world
 var _yaw := []              ## and which way it points
@@ -95,6 +101,7 @@ func _init(owner: Node3D, rig, foot: Dictionary, key: String, look: Dictionary) 
 	heel = foot.heel
 	toe = foot.toe
 	ankle = foot.ankle
+	sole = foot.get("sole", NpcPrints.SOLE)
 	for l: Node3D in g.legs:
 		_hip0.append(l.position)
 	st = style(key, look)
@@ -141,7 +148,7 @@ func walk(dt: float, vel: float, upper := true) -> void:
 	var go := vel > 0.03
 	_go = go
 	if go and k < 0.02:   # setting off: straight into a step, the foot that has further to go first
-		ph = DOWN if _far(0) >= _far(1) else DOWN + 0.5
+		ph = down if _far(0) >= _far(1) else down + 0.5
 	k = move_toward(k, 1.0 if go else 0.0, dt * (4.0 if go else 3.2))
 	var s := step_len(v)
 	if go:
@@ -153,9 +160,9 @@ func walk(dt: float, vel: float, upper := true) -> void:
 	# the hips: lowest as a foot lands, highest over it, across toward the foot that stands
 	var tilt := _ankle(Vector3.ZERO, Basis.IDENTITY, UP * st.roll * big)   # the ankle of a foot landing on its heel
 	var full: float = leg() - ankle
-	var reach: float = s * 2.0 * AHEAD * k + tilt.z
+	var reach: float = s * 2.0 * ahead * k + tilt.z
 	var low: float = minf(tilt.y + sqrt(maxf(0.01, full * full - reach * reach)) - g.hip_y, 0.0) - 0.022 * st.bob * big
-	hips.y = lerpf(low, minf(low + 0.026 * st.bob * big, -0.002 * k), 0.5 + 0.5 * cos(TAU * 2.0 * (ph - 0.28))) - 0.004 * st.crouch * big
+	hips.y = lerpf(low, minf(low + 0.026 * st.bob * big, -0.002 * k), 0.5 + 0.5 * cos(TAU * 2.0 * (ph - 0.28))) - 0.004 * st.crouch * big - squat
 	var side := sin(TAU * (ph - 0.06))   # +1 over the left foot, -1 over the right
 	var left := signf(_hip0[0].x) if _hip0[0].x != 0.0 else 1.0
 	hips.x = left * side * 0.017 * st.sway * big
@@ -259,13 +266,13 @@ func plant() -> void:
 		var u := fposmod(ph + 0.5 * i, 1.0)
 		var home := _home(i)
 		var toes: float = face + signf(_hip0[i].x) * st.out * k
-		if walking and u >= DOWN:
-			var w := (u - DOWN) / (1.0 - DOWN)
+		if walking and u >= down:
+			var w := (u - down) / (1.0 - down)
 			if _sw[i] < 0.0:
 				_lift_off(i, 1.0)
 				_w0[i] = minf(w, 0.9)
 			_sw[i] = maxf(_sw[i], (w - _w0[i]) / (1.0 - _w0[i]))   # from wherever in the swing it was lifted
-			_swing(i, home + _vel * ((1.0 - _sw[i]) * (1.0 - DOWN) + AHEAD) * stride_t, toes, dt)   # ahead of where the hip will be by then
+			_swing(i, home + _vel * ((1.0 - _sw[i]) * (1.0 - down) + ahead) * stride_t, toes, dt)   # ahead of where the hip will be by then
 		elif walking and _sw[i] >= 0.0:
 			_land(i)
 		elif not walking:
@@ -309,9 +316,8 @@ func _swing(i: int, to: Vector3, toes: float, dt: float) -> void:
 func _land(i: int) -> void:
 	_sw[i] = -1.0
 	_lift[i] = 0.0
-	if k > 0.3:   # a print and a footstep as the foot lands (port PR 14)
-		var d: Vector3 = _at[i] - (g.legs[i] as Node3D).global_position
-		NpcPrints.foot_down(body, g.legs[i], d.dot(body.global_basis.z.normalized()), i, k * clampf(v, 0.4, 1.0))
+	if k > 0.3 and not quiet:   # a print and a footstep as the foot lands (port PR 14)
+		NpcPrints.sole_down(body, _at[i], _yaw[i], sole, i, k * clampf(v, 0.4, 1.0))
 
 
 ## Hip, knee and ankle for foot `i`, `u` into its own stride.
@@ -320,7 +326,7 @@ func _leg(i: int, u: float, walking: bool, X: Transform3D, dt: float) -> void:
 	var r: float = st.roll * k * clampf(step_len(v) / (0.7 * leg()), 0.0, 1.1)
 	var t := 0.0
 	if walking and _sw[i] < 0.0:
-		var a := u / DOWN
+		var a := u / down
 		t = UP * r * (1.0 - smoothstep(0.0, 0.2, a)) + OFF * r * pow(smoothstep(0.52, 1.0, a), 1.4)
 	elif _sw[i] >= 0.0:
 		var w: float = _sw[i]
@@ -357,12 +363,12 @@ func _leg(i: int, u: float, walking: bool, X: Transform3D, dt: float) -> void:
 	if l > full - soft:
 		l = full - soft * exp(-(l - full + soft) / soft)
 	l = minf(l, full * 0.9999)
-	var down := d.normalized()
+	var dn := d.normalized()
 	var pole := Basis(Vector3.UP, yaw * 0.6) * Vector3.BACK
-	var n := (pole - down * pole.dot(down)).normalized()
+	var n := (pole - dn * pole.dot(dn)).normalized()
 	var al := acos(clampf((a * a + l * l - b * b) / (2.0 * a * l), -1.0, 1.0))
-	var th := down * cos(al) + n * sin(al)
-	var z := n * cos(al) - down * sin(al)
+	var th := dn * cos(al) + n * sin(al)
+	var z := n * cos(al) - dn * sin(al)
 	L.basis = Basis((-th).cross(z), -th, z)
 	var K: Node3D = g.knees[i]
 	K.rotation = Vector3(PI - acos(clampf((a * a + b * b - l * l) / (2.0 * a * b), -1.0, 1.0)), 0, 0)
