@@ -90,6 +90,14 @@ snow_trail_info={
 "type": "vec4",
 "value": Vector4(25.6, 0, 120, 1024)
 }
+snow_bank={
+"type": "sampler2D",
+"value": ""
+}
+snow_bank_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 snow_ground={
 "type": "sampler2D",
 "value": ""

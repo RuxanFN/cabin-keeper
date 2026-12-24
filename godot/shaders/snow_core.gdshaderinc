@@ -7,6 +7,8 @@ global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill
 global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
 global uniform sampler2D snow_ground_col;   // the same window: rgb = the snow's own colour (linear) * mask, a = mask
 global uniform vec4 snow_ground_info;       // the window's origin x, z, 1 / width, 1 / depth in metres
+global uniform sampler2D snow_bank;         // the rivers' banks round the camera, like snow_ground but every 12.5 cm
+global uniform vec4 snow_bank_info;
 global uniform sampler2D snow_noise : filter_nearest, repeat_enable;
 global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
 
@@ -135,6 +137,29 @@ float ground_near(vec2 xz) {
 		sum += ground_raw(xz + vec2(cos(a), sin(a)) * 0.3).xy;
 	}
 	return sum.y > 0.05 ? sum.x / sum.y : 0.0;
+}
+
+vec4 bank_raw(vec2 xz) {
+	vec2 uv = (xz - snow_bank_info.xy) * snow_bank_info.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+	return texture(snow_bank, uv);
+}
+
+// ...and for the banks' ring
+float bank_near(vec2 xz) {
+	vec4 g = bank_raw(xz);
+	if (g.y > 0.1) return g.x / g.y;
+	vec2 sum = vec2(0.0);
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7853982;
+		sum += bank_raw(xz + vec2(cos(a), sin(a)) * 0.15).xy;
+	}
+	return sum.y > 0.05 ? sum.x / sum.y : 0.0;
+}
+
+// 1 at least `r` inside a bank, less nearer its rim: the ring stops short of it, its grid would tear the steep lip
+float bank_in(vec2 xz, float r) {
+	return min(min(bank_raw(xz + vec2(r, r)).y, bank_raw(xz + vec2(-r, r)).y), min(bank_raw(xz + vec2(r, -r)).y, bank_raw(xz - r).y));
 }
 
 float ring_d(vec2 xz) {

@@ -30,9 +30,46 @@ static func run(road: Node3D, town: Node3D) -> String:
 		if seen < 200 or off > seen * 0.03 or unmarked > seen * 0.05:
 			return "%s river snow: of %d spots %d are not solid and %d take no footprint: %s" % [zone.name, seen, off, unmarked, "; ".join(where.slice(0, 40))]
 		print("river snow ok in %s: %d spots, %d soft, %d unmarked" % [zone.name, seen, off, unmarked])
+	var bad := _shelves(town, space)
+	if bad != "":
+		return bad
 	if road.find_child("Village_paths", true, false) != null:
 		return "the village still has its snow paths"
 	return await _sounds(road, town, space)
+
+
+## The town river's clay itself, where the snow sheet does not cover it: its ice shelves, its rocks and the pond hold you up where you see them
+## (Christian, 2026-12-24: he sank 20 cm through them), and the snow painted on it takes prints.
+static func _shelves(town: Node3D, space: PhysicsDirectSpaceState3D) -> String:
+	var mi := town.get_node("ClayRiver").find_child("NoColRiver", true, false) as MeshInstance3D
+	var arr := mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nv: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var seen := 0
+	var soft: Array[String] = []
+	for i in range(0, v.size(), 23):
+		var p := mi.to_global(v[i])
+		var at := town.to_local(p)
+		if at.y < -0.48 or at.y > 0.15 or at.z < -74.0 or nv[i].y < 0.85:   # under the water, the cattails, the falls' cliff, a side
+			continue
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * 0.8, ~SnowTrails.DRIFT_BLOCK))
+		seen += 1
+		if hit.is_empty() or hit.position.y < p.y - 0.08:
+			soft.append(str(at.snappedf(0.1)))
+	if seen < 200 or soft.size() > seen * 0.03:
+		return "the town river's ice and rocks: of %d spots you sink into %d: %s" % [seen, soft.size(), "; ".join(soft.slice(0, 20))]
+	var st := SnowTrails.inst
+	var pond := town.to_global(Vector3(55, 0, 30.5))
+	var marks := 0
+	for x in range(-10, 11):
+		for z in range(-6, 7):
+			var g := st._top(pond.x + x, pond.z + z, SnowTrails.LAYER)
+			if not is_nan(g):
+				marks += int(st.is_snow(Vector3(pond.x + x, g, pond.z + z)))
+	if marks < 10:
+		return "the pond's snow takes no footprint (tools/bake_clay_snow.py): %d spots" % marks
+	print("river shelves ok: %d spots, %d soft, %d on the pond take prints" % [seen, soft.size(), marks])
+	return ""
 
 
 static func _sounds(road: Node3D, town: Node3D, space: PhysicsDirectSpaceState3D) -> String:

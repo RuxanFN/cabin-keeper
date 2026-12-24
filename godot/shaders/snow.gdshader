@@ -18,6 +18,7 @@ uniform int mode = 0;
 uniform float ripple = 1.0;    // how strong the wind's ripples are: the sled run's snow is packed
 uniform bool dense = false;   // mode 1 on a fine mesh (the village lane's): its vertices follow the trails past the ring too
 uniform bool narrow = false;  // mode 1 on a drift the ground map does not hold (SnowTrails.NARROW): never cut out for the ring
+uniform bool bank = false;    // the rivers' banks: mode 1 their own mesh, mode 2 the ring over them (they have a finer height map of their own)
 uniform bool wear = false;    // the drive's snow running out onto the road (Look_drivejoin): worn away in patches, see fragment
 
 #include "res://shaders/snow_core.gdshaderinc"
@@ -44,6 +45,15 @@ void vertex() {
 		}
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
 		wp.y += dy;
+	} else if (mode == 2 && bank) {
+		float any = 0.0;
+		v_col = base_color.rgb;
+		float y = bank_near(wp.xz) + trail_at(wp.xz, any) - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		VERTEX.y = y - MODEL_MATRIX[3].y;
+		wp.y = y;
+		float e = 0.125;
+		NORMAL = normalize(vec3(bank_near(wp.xz - vec2(e, 0.0)) - bank_near(wp.xz + vec2(e, 0.0)), 2.0 * e,
+			bank_near(wp.xz - vec2(0.0, e)) - bank_near(wp.xz + vec2(0.0, e))));
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
 		float any = 0.0;
 		vec4 gc = ground_col(wp.xz);
@@ -81,7 +91,8 @@ void fragment() {
 	// and never where it lies under the ring: that is hidden anyway, but along a road the ring stops in the air over the bank's
 	// lip, and looking in under it you saw the valley through the cut
 	if (mode == 1 && !narrow && !cabin && under_ring(v_w, 1000.0)) discard;
-	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no ground snow here (bare, or not rasterised yet)
+	if (mode == 1 && bank && snow_ring.w > 0.5 && ring_d(v_w.xz) < snow_ring.z - 0.9 && bank_in(v_w.xz, 0.3) > 0.99) discard;   // the banks' ring draws it; their rim stays, and overlaps it (pinholes)
+	if (mode == 2 && (bank ? bank_in(v_w.xz, 0.17) < 0.9 : ground_raw(v_w.xz).y < 0.5)) discard;   // no ground snow here (bare, or not rasterised yet)
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
 	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck
 	if (mode == 2 && cabin) discard;

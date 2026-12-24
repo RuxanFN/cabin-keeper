@@ -10,6 +10,7 @@ import numpy as np
 from bake_clay_snow import HERE, accessor, load, matrix, snow_of
 
 CELL = .125
+WATER = -.55      # the town's river (town_map.py WATER_Y)
 COVER = .075     # over the clay's own snow: a boot's dent (SnowTrails.DEPTH) never reaches it
 M = os.path.join(HERE, 'assets/models/')
 
@@ -191,7 +192,11 @@ def town():
     pond = np.hypot((g.X - 55) / 12, (g.Z - 30.5) / 8) < 1.06; keep &= ~pond & (ground < 1.5)   # the pond's ice keeps its own thin snow
     hard = g.top(tris('town_ground.glb', lambda n: any(n.startswith(k) for k in ('Sidewalk', 'Curb', 'Road', 'Dock', 'Park', 'Square', 'Round', 'Bridge')))); keep &= ~grow(hard > -.4, 2)
     h, m = sheet(g, ground, clay, snow, keep, g.top(tris('town_ground.glb', lambda n: n in ('NoColRiverWater', 'NoColStreamWater', 'NoColPoolWater'))))
-    r = np.isfinite(clay) & (clay > -.25) & ~shrink(m, 3) & (g.Z > -77) & ~pond; r1 = grow(r, 1); rh = np.where(r, clay, np.maximum(np.where(np.isfinite(ground), ground, -1.2), -.9))
+    # all of the clay that shows and the sheet does not cover, ice shelves and rocks: the old ice under them is 20 cm down, and boots sank to it
+    r = np.isfinite(clay) & (clay > WATER + .03) & ~shrink(m, 3) & (g.Z > -77); rh = np.where(r, clay, -np.inf)
+    out, low = r, np.where(r, np.minimum(clay, WATER + .2), -np.inf)   # and a slope under the water at its edge, to wade out by
+    for _ in range(7): low = np.maximum(low, np.max([shift(low, i, k, -np.inf) for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1))], 0) - CELL * .7); out = grow(out, 1)
+    r1 = out & ~shrink(m, 3); rh = np.where(r, rh, np.where(np.isfinite(low), low, -.9))
     place('Town', g, h, m, (rh, r1))
 
 

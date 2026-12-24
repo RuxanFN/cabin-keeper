@@ -81,6 +81,7 @@ const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "Bay
 const NARROW := ["RiverBank*", "WalkDrift*", "Yard_spill*", "Look_cutdrift*", "Road_*_mesh"]
 const LAYER := Vector2i(1 << 16, 0)
 const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
+const BANK_CELL := 0.125        ## the spacing of theirs, as fine as they are modelled: a ring of their own lies on it (snow.gdshader `bank`)
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
@@ -101,6 +102,11 @@ var _win_c: Image
 var _win_h_tex: ImageTexture
 var _win_c_tex: ImageTexture
 var _win_dirty := false
+var bank_at := Vector2i(1 << 20, 1 << 20)   ## the banks' own window, WIN x WIN of their tiles
+var _bank_h: Image
+var _bank_tex: ImageTexture
+var _bank_tiles: Array[MeshInstance3D] = []   ## the banks' ring
+var _bank_near := false         ## any bank in its window
 var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
 var rush := false              ## the loading screen is up (world.gd settled): read meshes for up to 12 ms a frame
 var _gather: Array = []         ## [Node3D, surface, linear colour, blocker, Mesh] still to read (main thread, one a frame)
@@ -128,6 +134,9 @@ func _ready() -> void:
 	_win_c = Image.create_empty(WIN * GT, WIN * GT, false, Image.FORMAT_RGBA8)
 	_win_h_tex = ImageTexture.create_from_image(_win_h)
 	_win_c_tex = ImageTexture.create_from_image(_win_c)
+	_bank_h = Image.create_empty(WIN * GT, WIN * GT, false, Image.FORMAT_RGF)
+	_bank_tex = ImageTexture.create_from_image(_bank_h)
+	RenderingServer.global_shader_parameter_set("snow_bank", _bank_tex)
 	RenderingServer.global_shader_parameter_set("snow_ground", _win_h_tex)
 	RenderingServer.global_shader_parameter_set("snow_ground_col", _win_c_tex)
 	_globals(Vector2.ZERO, false)
@@ -156,10 +165,17 @@ func _make_ring() -> void:
 	plane.subdivide_depth = plane.subdivide_width
 	ring = Node3D.new()
 	ring.name = "SnowRing"
-	for i in TILES * TILES:
+	var bank := mat.duplicate() as ShaderMaterial
+	bank.set_shader_parameter("bank", true)
+	bank.set_shader_parameter("base_color", SnowLook.SNOW)
+	for k in 2 * TILES * TILES:
+		var i := k % (TILES * TILES)
 		var tile := MeshInstance3D.new()
 		tile.mesh = plane
-		tile.material_override = mat
+		tile.material_override = mat if k == i else bank
+		if k != i:
+			tile.visible = false
+			_bank_tiles.append(tile)
 		tile.layers = Fire.SNOW_LAYER
 		tile.position = Vector3((i % TILES + 0.5) * side - HALF, 0.0, (i / TILES + 0.5) * side - HALF)
 		tile.custom_aabb = AABB(Vector3(-side / 2.0, -40.0, -side / 2.0), Vector3(side, 80.0, side))   # the vertex shader lifts it onto the ground
@@ -298,7 +314,8 @@ func _run(job: Dictionary) -> void:
 	for k in n:
 		w[k] = xf * v[idx[k] if idx.size() > 0 else k]
 	var buckets := {}   # tile -> [first vertex of each triangle touching it]
-	var span := CELL * GT
+	var cell := BANK_CELL if job.layer == BANKS else CELL
+	var span := cell * GT
 	for t in range(0, n - 2, 3):
 		var a := w[t]
 		var b := w[t + 1]
@@ -323,7 +340,7 @@ func _run(job: Dictionary) -> void:
 		var ox := at.x * GT
 		var oz := at.y * GT
 		for t: int in buckets[at]:
-			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, col)
+			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, col, cell)
 		_raw[key] = r
 		var t := _finish(r, ox, oz, job.layer == Vector2i.ZERO)
 		out[key] = [t[0], t[1]]
@@ -332,18 +349,18 @@ func _run(job: Dictionary) -> void:
 
 ## One triangle into tile `r` (first cell ox, oz): the height at every cell centre it covers (2D barycentric); the highest
 ## snow wins, with its colour, and the highest blocker is kept apart.
-func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c: Vector3, blk: bool, col: Color) -> void:
+func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c: Vector3, blk: bool, col: Color, cell: float) -> void:
 	var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
 	if absf(den) < 1e-9:
 		return
-	var i0 := maxi(floori(minf(a.x, minf(b.x, c.x)) / CELL - 0.5), ox)
-	var i1 := mini(ceili(maxf(a.x, maxf(b.x, c.x)) / CELL - 0.5), ox + GT - 1)
-	var j0 := maxi(floori(minf(a.z, minf(b.z, c.z)) / CELL - 0.5), oz)
-	var j1 := mini(ceili(maxf(a.z, maxf(b.z, c.z)) / CELL - 0.5), oz + GT - 1)
+	var i0 := maxi(floori(minf(a.x, minf(b.x, c.x)) / cell - 0.5), ox)
+	var i1 := mini(ceili(maxf(a.x, maxf(b.x, c.x)) / cell - 0.5), ox + GT - 1)
+	var j0 := maxi(floori(minf(a.z, minf(b.z, c.z)) / cell - 0.5), oz)
+	var j1 := mini(ceili(maxf(a.z, maxf(b.z, c.z)) / cell - 0.5), oz + GT - 1)
 	for j in range(j0, j1 + 1):
-		var pz := (j + 0.5) * CELL
+		var pz := (j + 0.5) * cell
 		for i in range(i0, i1 + 1):
-			var px := (i + 0.5) * CELL
+			var px := (i + 0.5) * cell
 			var w1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
 			var w2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
 			var w3 := 1.0 - w1 - w2
@@ -403,6 +420,9 @@ func _take() -> void:
 		if d.x >= 0 and d.y >= 0 and d.x < WIN and d.y < WIN:
 			_blit(key)
 			_win_dirty = true
+		d = key - BANKS - bank_at
+		if d.x >= 0 and d.y >= 0 and d.x < WIN and d.y < WIN:
+			_compose_bank(bank_at)
 	_out = {}
 
 
@@ -426,6 +446,22 @@ func _compose(first: Vector2i) -> void:
 	_win_dirty = true
 	var size := WIN * GT * CELL
 	RenderingServer.global_shader_parameter_set("snow_ground_info", Vector4(first.x * GT * CELL, first.y * GT * CELL, 1.0 / size, 1.0 / size))
+
+
+## The same for the banks' window, in their own smaller tiles.
+func _compose_bank(first: Vector2i) -> void:
+	bank_at = first
+	_bank_near = false
+	_bank_h.fill(Color(0, 0, 0, 0))
+	for dz in WIN:
+		for dx in WIN:
+			var t: Variant = tiles.get(first + Vector2i(dx, dz) + BANKS)
+			if t != null:
+				_bank_h.blit_rect(t[0], Rect2i(0, 0, GT, GT), Vector2i(dx, dz) * GT)
+				_bank_near = true
+	_win_dirty = true
+	var size := WIN * GT * BANK_CELL
+	RenderingServer.global_shader_parameter_set("snow_bank_info", Vector4(first.x * GT * BANK_CELL, first.y * GT * BANK_CELL, 1.0 / size, 1.0 / size))
 
 
 ## Every surface handed over has been read (world.gd settled: the loading screen waits for the reads, which stall the
@@ -455,6 +491,7 @@ func _upload() -> void:
 	if _win_dirty and DisplayServer.get_name() != "headless":
 		_win_h_tex.update(_win_h)
 		_win_c_tex.update(_win_c)
+		_bank_tex.update(_bank_h)
 		_win_dirty = false
 
 
@@ -485,6 +522,10 @@ func _process(dt: float) -> void:
 		var first := Vector2i(floori(p.x / (GT * CELL)), floori(p.z / (GT * CELL))) - Vector2i(WIN / 2, WIN / 2)
 		if first != win_at:
 			_compose(first)
+		var span := GT * BANK_CELL
+		first = Vector2i(floori(p.x / span), floori(p.z / span)) - Vector2i(WIN / 2, WIN / 2)
+		if first != bank_at:
+			_compose_bank(first)
 	_upload()
 	if ring != null and cam != null:
 		var f := -cam.global_transform.basis.z
@@ -493,6 +534,8 @@ func _process(dt: float) -> void:
 		centre = Vector2(snappedf(p.x, STEP), snappedf(p.z, STEP))
 		live = is_visible_in_tree() and not tiles.is_empty() and not _indoors(cam.global_position)   # hidden under the loading screen: the snow there was cut away for a ring nobody saw
 		ring.visible = live
+		for t in _bank_tiles:
+			t.visible = _bank_near
 		ring.global_position = Vector3(centre.x, roundf(cam.global_position.y), centre.y)
 	_globals(centre, live)
 	_up += dt
@@ -536,8 +579,9 @@ func ground_at(x: float, z: float) -> float:
 
 
 func _top(x: float, z: float, layer: Vector2i) -> float:
-	var u := x / CELL - 0.5
-	var v := z / CELL - 0.5
+	var cell := BANK_CELL if layer == BANKS else CELL
+	var u := x / cell - 0.5
+	var v := z / cell - 0.5
 	var i := floori(u)
 	var j := floori(v)
 	var fu := u - i
