@@ -3,7 +3,7 @@ The valley train's viaduct and its two tunnel mouths (2.0, docs/superpowers/spec
 tapering stone piers along godot/data/valley_track.json, the line the train runs on, standing on the ground in viaduct_ground.json
 (heights by metres along the line and metres to its right, taken out of the game). Every stone is its own, laid along the curve, so
 nothing repeats and nothing kinks. Made twice: ViaductN* with raised stones, ViaductF* flat for far away. Faceted and coloured from one
-palette texture, like the train. Modelled live through the Blender MCP; this script is that model, run it there or alone:
+palette texture, like the train. String lights along both faces; their light on the stone is baked into the second UV map (`lit`). Modelled live through the Blender MCP; this script is that model, run it there or alone:
 
   blender.exe -b --factory-startup --python build_viaduct.py -- <out_dir>
 """
@@ -18,7 +18,7 @@ PAL = {
     'D0': '3A373C', 'D1': '2F2C31', 'Black': '060507', 'Snow': 'E8E6F0', 'Ice': 'BCD6E6', 'Iron': '2E2A31', 'Steel': '8D878B', 'Wood': '5A3D2C', 'Gravel': '5E5A60',
 }
 NAMES = list(PAL)
-LAMP = 'ViaductLamp'
+LAMP, BULB_GLASS = 'ViaductLamp', 'ViaductBulb'   # the tunnel mouths' lanterns, the string lights' glass: materials of their own
 STONES, TRIM, DARK = ('S0', 'S0', 'S1', 'S1', 'S2', 'S3', 'S4'), ('T0', 'T1', 'T2'), ('D0', 'D1')
 
 TRACK = json.load(open(os.path.join(REPO, 'godot', 'data', 'valley_track.json'))); PTS = [Vector((p[0], -p[2], p[1])) for p in TRACK['pts']]
@@ -51,7 +51,7 @@ def ground(s, x):   # over the rail (so below it, mostly)
 
 
 class Mesh:
-    def __init__(s, name, near, seed): s.name, s.near, s.V, s.F, s.M, s.rng = name, near, [], [], [], random.Random(seed)
+    def __init__(s, name, near, seed): s.name, s.near, s.V, s.F, s.M, s.rng = name, near, [], [], [], random.Random(seed); s.N = {}   # N: a point's own normal, where not its face's
     def poly(s, pts, m, n=None):   # world points; n: which way it looks
         if n is not None:
             a = Vector((0, 0, 0))
@@ -97,12 +97,19 @@ class Mesh:
             s.poly(q_, 'Snow' if n.z > up else s.rng.choice(('S1', 'S3', 'S3')), n)
         t.free()
     def done(s):
-        me = bpy.data.meshes.new(s.name); o0 = s.V[len(s.V) // 2].copy(); o0.z = 0; me.from_pydata([v - o0 for v in s.V], [], s.F); uv = me.uv_layers.new(name='UVMap'); lamp = LAMP in s.M
-        for m in ['Viaduct'] + ([LAMP] if lamp else []): me.materials.append(bpy.data.materials[m])
+        me = bpy.data.meshes.new(s.name); o0 = s.V[len(s.V) // 2].copy(); o0.z = 0; me.from_pydata([v - o0 for v in s.V], [], s.F); uv = me.uv_layers.new(name='UVMap'); own = [m for m in (LAMP, BULB_GLASS) if m in s.M]
+        for m in ['Viaduct'] + own: me.materials.append(bpy.data.materials[m])
         for f, m in zip(me.polygons, s.M):
-            if m == LAMP: f.material_index = 1
+            if m in own: f.material_index = 1 + own.index(m)
             else: swatch(me, f, uv, NAMES.index(m), len(NAMES))
-        me.update(); o = bpy.data.objects.new(s.name, me); o.location = o0; bpy.context.scene.collection.objects.link(o); return o
+        glow = me.uv_layers.new(name='Lamplight'); uv = me.uv_layers['UVMap']; uv.active = uv.active_render = True
+        for f in me.polygons:
+            for l, v in zip(f.loop_indices, f.vertices): glow.data[l].uv = (lit(s.V[v], f.normal), 0)
+        me.update()
+        if s.N:
+            for f in me.polygons: f.use_smooth = True
+            me.normals_split_custom_set([s.N.get(v, f.normal) for f in me.polygons for v in f.vertices])
+        o = bpy.data.objects.new(s.name, me); o.location = o0; bpy.context.scene.collection.objects.link(o); return o
 
 
 def cuts(rng, n, odd):   # where a course's stones end, as fractions: running bond, never quite regular
@@ -161,7 +168,7 @@ def drift(M, c, a, b):   # snow blown up round a foot
         for j in (0, 1, 2): M.poly([p[j], q[j], q[j + 1], p[j + 1]], 'Snow', Vector((0, 0, 1)))
 
 def buttress(M, c, foot, k):
-    """Every sixth pier: a buttress up each side to a refuge beside the track, a lamp on one of them."""
+    """Every sixth pier: a buttress up each side to a refuge beside the track."""
     for sd in (-1, 1):
         w = lambda y: .75 + (CORNICE - y) * BATTER * .9; o = lambda y: HALF + .55 + (CORNICE - y) * BATTER * 1.35
         n = round((CORNICE - .55 - foot) / .92); yy = [CORNICE - .55 - (CORNICE - .55 - foot) * i / n for i in range(n + 1)]
@@ -173,16 +180,55 @@ def buttress(M, c, foot, k):
         y = CORNICE + .45; e = HALF + 1.3
         for a, b in (((c - 1.5, sd * (e - .28), y), (c + 1.5, sd * e, .15)), ((c - 1.5, sd * HALF, y), (c - 1.22, sd * (e - .28), .15)), ((c + 1.22, sd * HALF, y), (c + 1.5, sd * (e - .28), .15))): M.box(a, b, M.rng.choice(TRIM), 'Snow')
         x0, x1 = sorted((sd * (e - .30), sd * (e + .02))); M.snow(c - 1.5, c + 1.5, x0, x1, .15, .16, .7)
-        if (k // 6) % 2 == (sd > 0): lamp(M, c, sd * (e - .14))
 
 LAMPS = []   # where a light shows from afar (valley_train.gd)
-def lamp(M, c, x, y=.15, h=2.7):
-    if M.near: LAMPS.append(pt((c, x, y + h + .28)))
-    M.box((c - .11, x - .11, y), (c + .11, x + .11, y + .35), 'Iron'); M.box((c - .05, x - .05, y + .35), (c + .05, x + .05, y + h), 'Iron')
-    M.box((c - .19, x - .19, y + h), (c + .19, x + .19, y + h + .06), 'Iron'); M.box((c - .15, x - .15, y + h + .06), (c + .15, x + .15, y + h + .50), LAMP)
-    for a in (-.16, .16):
-        for b in (-.16, .16): M.box((c + a - .02, x + b - .02, y + h + .06), (c + a + .02, x + b + .02, y + h + .50), 'Iron')
-    M.box((c - .24, x - .24, y + h + .50), (c + .24, x + .24, y + h + .58), 'Iron'); M.snow(c - .24, c + .24, x - .24, x + .24, y + h + .58, .16, .24)
+REACH = 5.0    # m a bulb's light carries
+STRING_X, STRING_Y, BULB = HALF + .50, CORNICE + .12, .17
+def swags(k, sd):
+    """Side sd's two swags over bay k, pier to keystone to pier, no two alike: each its points along the wire and its bulbs' cords, [(way along, height, cord or None)]."""
+    rng = random.Random(k * 2 + (sd > 0)); a = FACE_N + k * P; e = lambda n: .55 if n in (0, BAYS) else 1.62 if n % 6 == 0 else 0   # clear of the tunnel mouths and the refuges
+    for s0, s1 in ((a + e(k), a + P / 2), (a + P / 2, a + P - e(k + 1))):
+        n = 3 * round((s1 - s0) / 1.2); sag = rng.uniform(1.15, 1.75) * (s1 - s0) / (P / 2); lean = rng.uniform(-.12, .12); row = []
+        for i in range(n + 1):
+            t = i / n; u = t + lean * t * (1 - t); row.append((s0 + (s1 - s0) * t, STRING_Y - sag * 4 * u * (1 - u), rng.uniform(.05, .20) if i % 3 == 0 and 0 < i < n else None))
+        yield row
+def string(M, k):
+    """String lights: round glass bulbs on cords from a wire, hung in swags off both faces of the bridge, under the deck so they never cover the train."""
+    if not M.near: return   # from afar the game draws each bulb as a point of light (LAMPS)
+    z = Vector((0, 0, 1))
+    def turned(c, rows, m, n, ball=None):   # rings (height, radius) down from c; ball: its middle, for a ball's normals
+        R = [[c + Vector((math.cos((i + .5) / n * math.tau) * r, math.sin((i + .5) / n * math.tau) * r, h)) for i in range(n)] for h, r in rows]; mid = (sum(R[0] + R[-1], Vector((0, 0, 0)))) / (2 * n)
+        F = [[a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]] for a, b in zip(R, R[1:]) for i in range(n)]
+        for f in F + [R[-1]]:
+            k0 = len(M.V); M.poly(f, m, -z if f is R[-1] else sum(f, Vector((0, 0, 0))) / 4 - (ball or mid))
+            if ball:
+                for v in range(k0, len(M.V)): M.N[v] = (M.V[v] - ball).normalized()
+    def wire(a, b, r):
+        d = (b - a).normalized(); u = d.cross(z if abs(d.z) < .9 else Vector((1, 0, 0))).normalized(); v = u.cross(d); ring = [(u * math.cos(t) + v * math.sin(t)) * r for t in (0, 1.571, 3.142, 4.712)]
+        for i in range(4): p, q = ring[i], ring[(i + 1) % 4]; M.poly([a + p, a + q, b + q, b + p], 'Iron', p + q)
+    for sd in (-1, 1):
+        for row in swags(k, sd):
+            Q = [pt((s_, sd * STRING_X, y)) for s_, y, _ in row]
+            for a, b in zip(Q, Q[1:]): wire(a, b, .022)
+            for s_, y, _ in (row[0], row[-1]):   # an iron eye on a plate at each end
+                M.box((s_ - .07, sd * (HALF + .34), y - .09), (s_ + .07, sd * (HALF + .39), y + .09), 'Iron'); M.box((s_ - .025, sd * (HALF + .38), y - .025), (s_ + .025, sd * (STRING_X + .05), y + .025), 'Iron')
+            for q, (_, _, cord) in zip(Q, row):
+                if cord is None: continue
+                c = q - z * cord; wire(q, c, .014); turned(c, ((.0, .025), (-.02, .06), (-.10, .075), (-.13, .112), (-.17, .112)), 'Iron', 8)
+                o = c - z * (.14 + BULB * 1.3); turned(o, [(h * BULB, r * BULB) for h, r in ((1.35, .46), (1.0, .62), (.55, .88), (.05, 1.0), (-.42, .9), (-.78, .62), (-.97, .22))], BULB_GLASS, 12, o); LAMPS.append(o)
+
+LIT = None
+def lit(p, n):
+    """How much of the bulbs' light falls on a point of the stone that looks along n, 0-1: baked into the second UV map, the game turns it up at night."""
+    global LIT
+    if LIT is None:
+        from mathutils.kdtree import KDTree
+        L = [pt((s_, sd * STRING_X, y - .4)) for k in range(BAYS) for sd in (-1, 1) for row in swags(k, sd) for s_, y, cord in row if cord]; LIT = KDTree(len(L))
+        for i, q in enumerate(L): LIT.insert(q, i)
+        LIT.balance()
+    t = 0
+    for q, _, d in LIT.find_range(p, REACH): t += max(0, ((q - p).dot(n) / max(d, .01) + .12) / 1.12) * (1 - (d / REACH) ** 2) ** 2 / (1 + (d / .8) ** 2)
+    return min(1, t * .55)
 
 def bay(M, k):
     a0 = FACE_N + k * P; mid = a0 + P / 2; n = 23
@@ -313,6 +359,7 @@ def build():
     im.pixels[:] = row * c; im.pack(); m = bpy.data.materials.new('Viaduct'); m.use_nodes = True; nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = im
     nt.links.new(t.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .85
     m = bpy.data.materials.new(LAMP); m.use_nodes = True; b = next(x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = b.inputs['Emission Color'].default_value = (1, .55, .2, 1); b.inputs['Emission Strength'].default_value = 1.5
+    m = bpy.data.materials.new(BULB_GLASS); m.use_nodes = True
     LAMPS.clear()
     for near in (True, False):
         for i in range(BAYS // CHUNK):
@@ -320,8 +367,10 @@ def build():
             for k in range(i * CHUNK, (i + 1) * CHUNK): bay(M, k); pier(M, k)
             if first: portal(M, FACE_N, 88, DARK_N)
             if last: pier(M, BAYS); portal(M, FACE_E, 814, DARK_E)
+            for k in range(i * CHUNK, (i + 1) * CHUNK): string(M, k)
             M.done()
-    for i, q in enumerate(LAMPS): o = bpy.data.objects.new('LampAt%d' % i, None); o.location = q; bpy.context.scene.collection.objects.link(o)
+    me = bpy.data.meshes.new('LampAt'); me.from_pydata([q + Vector(d) for q in LAMPS for d in ((.02, 0, 0), (-.01, .017, 0), (-.01, -.017, 0))], [], [(i, i + 1, i + 2) for i in range(0, len(LAMPS) * 3, 3)])   # a speck of a triangle at each light, for the game to read
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('LampAt', me))
     solid(); bpy.context.view_layer.update()
     print({o.name: sum(len(f.vertices) - 2 for f in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'})
 
