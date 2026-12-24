@@ -277,8 +277,7 @@ def pack():
         old = [x.name for x in me.materials]; lights = [x for x in old if x.startswith('Train')]; uv = me.uv_layers.new(name='UVMap'); new = []
         for f in me.polygons:
             k = old[f.material_index]; new.append(1 + lights.index(k) if k in lights else 0)
-            if k not in lights:
-                for l in f.loop_indices: uv.data[l].uv = ((names.index(k) + .5) / n, .5)
+            if k not in lights: swatch(me, f, uv, names.index(k), n)
         me.materials.clear()
         for x in [m] + [bpy.data.materials[k] for k in lights]: me.materials.append(x)
         me.polygons.foreach_set('material_index', new); me.update()

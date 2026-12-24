@@ -49,6 +49,12 @@ static func _wrong(train: ValleyTrain, player: Node3D) -> String:
 	var total := train.track_s[-1]
 	if train.mouths.x < train.length + 1.0 or total - train.mouths.y < train.length + 1.0:
 		return "train: %.0f m of train does not fit inside the mountain (%.0f and %.0f m)" % [train.length, train.mouths.x, total - train.mouths.y]
+	var space := train.get_world_3d().direct_space_state
+	for s in range(ceili(train.mouths.x), int(train.mouths.y), 5):   # the bridge is under the whole line, and solid
+		var at := train.to_global(train.point(s))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.6))
+		if hit.is_empty():
+			return "train: no bridge under the track %d m along" % s
 	var got := _day(train)
 	if got != ValleyTrain.SLOTS:
 		return "train: a day should start one crossing at each of %s, got %s" % [ValleyTrain.SLOTS, got]

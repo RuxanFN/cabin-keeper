@@ -31,6 +31,11 @@ def mat(n):
     if e: b.inputs['Emission Color'].default_value = lin(h); b.inputs['Emission Strength'].default_value = e
     return m
 
+def swatch(me, f, uv, i, n):
+    """Face f takes colour i of an n-colour palette strip: a tiny patch of it, not one point. With one point it has no tangent, and the game's shader burned white."""
+    c = f.center; z = f.normal; x = (Vector((0, 0, 1)) if abs(z.z) < .9 else Vector((1, 0, 0))).cross(z).normalized(); y = z.cross(x); P = [me.vertices[v].co - c for v in f.vertices]; k = .06 / max(max(p.length for p in P), 1e-6)
+    for l, p in zip(f.loop_indices, P): uv.data[l].uv = ((i + .5 + p.dot(x) * k) / n, .5 + p.dot(y) * k)
+
 
 class Part:
     """One mesh in the making: solids are added to it, each with its material. done() makes the object, its origin at `at`."""

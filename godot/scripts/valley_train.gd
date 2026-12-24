@@ -2,12 +2,14 @@ class_name ValleyTrain
 extends Node3D
 ## The valley train (2.0, mountain_road.gd adds one beside PeakLife; docs/superpowers/specs/2026-12-24-valley-train-design.md):
 ## a steam train that crosses the valley at set hours. The line is data/valley_track.json, which the viaduct is built from too;
-## it is in the zone's own space, as this node is. The model (valley_train.glb) holds one top-level node a vehicle, in order,
+## it is in the zone's own space, as this node is, and so is the bridge (valley_viaduct.glb, always there). The train's model (valley_train.glb) holds one top-level node a vehicle, in order,
 ## front -Z, y 0 the rail top, its z its place in the train. Dev: `-- --train <seconds>` holds a crossing that far in.
 
 signal whistled(late: bool)   ## as it comes out of the first mouth (the sounds are to come)
 
 const MODEL := preload("res://assets/models/valley_train.glb")
+const VIADUCT := preload("res://assets/models/valley_viaduct.glb")   ## the bridge and both tunnel mouths (build_viaduct.py)
+const NEAR := 190.0                         ## m: closer than this a stretch of the bridge shows its raised stones, farther its flat ones
 const TRACK := "res://data/valley_track.json"
 const CLAY := preload("res://shaders/clay_vista.gdshader")
 const GLOW := preload("res://shaders/village_glow.gdshader")
@@ -17,7 +19,7 @@ const SLOTS := [8.0, 13.0, 16.0, 22.0, 25.0]   ## sky hours
 const SPEED := 10.0                         ## m/s
 const ROD_R := 0.27                         ## the crank pins' circle
 const STACK := Vector3(0, 4.25, -2.3)       ## the top of the chimney, in the engine's space
-const GLOWS := {"TrainWindow": [0.4, 1.3], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6]}   ## level by day, by night
+const GLOWS := {"TrainWindow": [0.4, 1.3], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6], "ViaductLamp": [0.4, 2.2]}   ## level by day, by night
 
 var track := PackedVector3Array()
 var track_s := PackedFloat32Array()         ## distance along it
@@ -27,6 +29,7 @@ var cars: Array = []                        ## {node, z (place in the train), ha
 var rods: Array = []                        ## [node, rest position]
 var steam: ChimneySmoke
 var lamp: MeshInstance3D                    ## the headlamp's glow, seen from far off
+var bridge_lights: MultiMeshInstance3D      ## the bridge's lamps, seen from far off
 var running := false
 var dir := 1                                ## 1 along the track's points, -1 back
 var u := 0.0                                ## m the train's front is along its way
@@ -54,6 +57,7 @@ func _ready() -> void:
 		track.append(v)
 		bounds = AABB(v, Vector3.ZERO) if track.size() == 1 else bounds.expand(v)
 	bounds = bounds.grow(4.0)
+	_build_viaduct()
 	_build()
 	_stop()
 	var args := OS.get_cmdline_user_args()
@@ -64,6 +68,39 @@ func _ready() -> void:
 		start(false)
 		u = minf(u + _hold_at * SPEED, u_end)
 		_place()
+
+
+## Stands all the time: ViaductN* close by, ViaductF* from afar, ViaductCol to walk into.
+func _build_viaduct() -> void:
+	var v := VIADUCT.instantiate()
+	v.name = "Viaduct"
+	add_child(v)
+	for mi: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == &"ViaductCol":
+			mi.create_trimesh_collision()
+			mi.mesh = null
+			continue
+		_dress(mi)
+		if String(mi.name).begins_with("ViaductN"):
+			mi.visibility_range_end = NEAR
+		else:
+			mi.visibility_range_begin = NEAR
+	var at := v.find_children("LampAt*", "Node3D", true, false)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), (at[i] as Node3D).position))
+	var m := _mat(LIGHT)
+	m.set_shader_parameter("color", Color(1.0, 0.5, 0.16))
+	m.set_shader_parameter("size_px", 6.0)
+	bridge_lights = MultiMeshInstance3D.new()
+	bridge_lights.multimesh = mm
+	bridge_lights.material_override = m
+	bridge_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bridge_lights.visibility_range_end = 2000.0
+	v.add_child(bridge_lights)
 
 
 func _build() -> void:
@@ -132,7 +169,7 @@ func _dress(mi: MeshInstance3D) -> void:
 func _mat(shader: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader
-	m.render_priority = PRIORITY
+	m.render_priority = PRIORITY + 1 if shader == LIGHT else PRIORITY   # or the stone behind a light is drawn over it
 	return m
 
 
@@ -195,6 +232,7 @@ func _process(dt: float) -> void:
 
 
 func tick(dt: float) -> void:
+	_light()
 	if _hold_at >= 0.0:
 		_place()   # the hour may be changed under it: the lights follow
 		return
@@ -280,13 +318,19 @@ func _place() -> void:
 	var out: float = u - (cars[0].z - front) - STACK.z - (mouths.x if dir > 0 else total - mouths.y)   # the stack, past the mouth
 	steam.emitting = out > 0.0 and out < mouths.y - mouths.x
 	steam.amount_ratio = lerpf(1.0, 0.65, clampf(out / 80.0, 0.0, 1.0))   # a great burst out of the tunnel
+
+
+## The lamps and windows by the hour, and the fog's haze: the bridge has them with no train on it too.
+func _light() -> void:
 	var dark := smoothstep(0.02, -0.12, NightSky.sun_direction(NightClock.sky_hour()).y)
 	for key in _glows:
 		_glows[key].set_shader_parameter("level", lerpf(GLOWS[key][0], GLOWS[key][1], dark))
 	var fog: bool = GameState.n.get("event", "") == "fog"
 	for m: ShaderMaterial in _clays.values():   # a dim shape in fog
-		m.set_shader_parameter("haze_k", 0.6 if fog else 0.18)
-		m.set_shader_parameter("haze_max", 0.93 if fog else 0.7)
+		m.set_shader_parameter("haze_k", 0.36 if fog else 0.18)
+		m.set_shader_parameter("haze_max", 0.8 if fog else 0.7)
+	bridge_lights.visible = dark > 0.01
+	(bridge_lights.material_override as ShaderMaterial).set_shader_parameter("energy", dark * 1.3)
 	if lamp:
 		lamp.visible = dark > 0.01
 		(lamp.material_override as ShaderMaterial).set_shader_parameter("energy", dark * 1.6)

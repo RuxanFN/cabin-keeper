@@ -21,8 +21,8 @@ All built through the Blender MCP in Kevin's Steam Blender, looked at from every
 
 - **Engine:** after Kevin's reference picture. A faceted black ten-wheeler: diamond stack, brass bands, bell and dome caps, a gold maple leaf on the smokebox door, a round warm headlamp, red front beam, planked cowcatcher, three big spoked wheels a side joined by a pale rod that really turns, two amber windows a side in the cab, thick snow on its roof. No coal tender: Kevin found it looked off between the engine and the carriages and had it replaced by a carriage like the others.
 - **Five carriages** (8.5 m each), the same black as the engine: brass lines, curved snowy roofs with a raised row of little windows, stovepipes, lamps on the end platforms, garlands with red bows, amber windows with curtains and a few passengers. The first is a baggage car with a sliding door and a wreath; the last has an open balcony with a maple leaf and two red lamps. Pictures: ![engine](valley-train/train-engine.png) ![whole train](valley-train/train-whole.png) ![last carriage](valley-train/train-last.png)
-- **Viaduct** (`build_viaduct.py`): round arches about 16 m wide on tapering piers of rough stone blocks, every sixth pier heavier with a small refuge and a lamp. Snow along the parapets, icicles under the arches, drifts at the feet. Made of a few repeating pieces with several variations, so the curve is smooth and the stone does not visibly repeat.
-- **Two tunnel mouths:** a stone arch with a keystone and wing walls set into the rock, a snow cap, icicles, soot above the arch and real depth inside. Each has a deep collar of rock, because the mountains' surface shifts a little with distance.
+- **Viaduct** (`build_viaduct.py`): 42 round arches on tapering piers of rough stone blocks, every sixth pier with a buttress and a small refuge up each side and a lamp on one of them. Snow along the kerbs, icicles under the arches, drifts at the feet. Built whole along the curve instead of from repeating pieces: no kinks, no stone twice. Every stretch exists twice, with raised stones close by and flat ones past 190 m.
+- **Two tunnel mouths:** a stone arch with a keystone, corner piers, a snowy crest, icicles, smoke-dark stones over the arch, and a bore that darkens to black before the mountain's own surface comes into it. The north hillside slants across the line, so that mouth is a tall block of masonry standing out of the slope. Pictures: ![bridge](valley-train/bridge-dusk.jpg) ![from the lookout](valley-train/bridge-lookout.jpg)
 - **Separate materials** for windows, lamps and firebox, named so the game can light them by night, as the fishing village's are.
 
 ## When it runs
@@ -42,18 +42,18 @@ With the inn closed the clock waits at 8 PM, so there are no night trains then. 
 
 ## How it works in the game
 - `godot/scripts/valley_train.gd` (`ValleyTrain`), added by `mountain_road.gd` beside `PeakLife`. It moves the train along the track in real seconds and turns the wheels. A train starts only when `NightClock.hold` is below 0 and the hour passes a set time in one small step; the first frame only notes the hour. Between trains the train is hidden and its script does nothing but watch the hour.
-- The track's line is written by `build_viaduct.py` with the models, so the train and the bridge can never disagree.
+- The track's line is `godot/data/valley_track.json`; `build_viaduct.py` and the train both read it, so they can never disagree. The ground under the bridge is in `cabin-keeper/blender/viaduct_ground.json`, taken out of the game: take it again if the terrain there changes.
 - Bridge and train use `clay_vista.gdshader`, as the village does, so they stay visible past the night fog's edge. On foggy nights their own haze (`haze_k`, `haze_max`) is raised, or up to half of them would still show. Lit parts use `village_glow`. That shader places snow by world position, so try it on a moving roof first: the train may need its snow painted into its texture instead.
 - The bridge sets its own draw distances: the road zone hides anything past 70 times its size, so a lamp would be gone at 70 m.
 - Steam is `ChimneySmoke.make_puffs` with `windy`, thicker as it leaves the tunnel and off inside it. Its puffs are 3-4 m wide, to show from 230 m, and its bounds are widened to hold the 75 m trail.
 - Bridge and mouths are solid through a few simple collider meshes (the collider builder skips MultiMeshes). Wing walls and parapets keep the keeper off the track. If they get onto it anyway, no train starts, and one already running stops short. Nothing is ever hit.
-- **Frame rate:** repeated pieces drawn as MultiMeshes with generated LODs. Budget from the lookout: 60 draw calls and 250,000 triangles for bridge and train together. Check it with runs by turns, train on and off, on the same view: no more than 0.3 ms, or nothing above the noise. If it misses, fewer pieces, not a worse look up close.
+- **Frame rate:** budget from the lookout 60 draw calls, 250,000 triangles and 0.3 ms for bridge and train together. Measured 2026-12-24 by turns at 1280x720: 60 draw calls, 156,000 triangles, about 0.07 ms.
 
 ## Sounds
 Real recordings (CC0), not generated: a steam whistle and a slow steam engine loop with wheels on rails. Kevin gets the exact files to choose from before anything is downloaded. The game's placed sounds go silent past 40 m, so the train sets its volume by distance itself, and uses the `Muffled` bus while the keeper is indoors.
 
 ## Approaches
-- **A stone viaduct from repeating pieces, train moved along a stored line (chosen).** Close detail everywhere at a steady cost, and the route can still be nudged.
+- **A stone viaduct built by a script along the stored line the train moves on (chosen).** Close detail everywhere at a steady cost, and the route can still be nudged.
 - **The whole bridge as one sculpted model.** Every stone unique, but either blurry or very heavy at 690 m, and slow to change.
 - **Snow bank with one short bridge.** Cheaper, but the train would sink behind the pines from the inn and the road, which is what route B was picked for.
 
