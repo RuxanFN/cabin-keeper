@@ -636,6 +636,7 @@ func _town_checks(ok: String) -> void:
 		if bad == "":
 			bad = town.get_node("Gusts").check(TownBirds.SQUARE)
 		return bad if bad != "" else town.get_node("Birds").check(player))
+	await CheckRun.part("traffic", func(): return town.get_node("Traffic").check(player))   # other people's cars round the town
 	CheckRun.finish(get_tree(), ok)
 
 

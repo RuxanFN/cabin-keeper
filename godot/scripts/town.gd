@@ -57,6 +57,7 @@ func _dress() -> void:
 	add_child(TownSmoke.new())   # the chimneys, by who is home; pigeons and crows; powder blown about in a gust
 	add_child(TownBirds.new())
 	add_child(TownGusts.new())
+	add_child(TownTraffic.new())   # other people's cars
 	for l in layout.get("lamps", []):
 		var lamp := LAMP.instantiate()
 		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
