@@ -11,7 +11,8 @@ from clay_shop import *
 CREAM, IRON, BRASS, SNOW, SNOW2, ICE = 0xF2EAD8, 0x34302E, 0xC99A48, 0xEEF2F8, 0xD5DFEC, 0xCFE2EE
 STONES, MORTAR = (0x8E8880, 0x7C7873, 0xA0988C, 0x857A6E), 0x5E5A56
 GREEN, GREEN2, GREEN3, SOIL, BERRY = 0x3F6B4A, 0x2C4E36, 0x55825A, 0x5A3822, 0xC2362C
-def wood(a, b, f=6, t=.35): return shade(a, b, f, t)
+def wood(a, b, f=6, t=.35): return of(shade(a, b, f, t), 'wood', None)   # anything painted or turned: clay_kit.dress() gives bare wood its grain, along its length, and paint a trace of it
+def rows(f, z0, bh, up=False): return lambda u, z: (lambda r: woody(f(u, z), z if up else u + 3.1 * r, (u if up else z) + .83 * r, r * .37))(np.floor(((u if up else z) - z0) / bh))   # boards bh wide from z0, colours f(run, z), each with its own grain
 def pick(cols, h):
     out = np.empty((len(h), 3)); i = (h * len(cols)).astype(int) % len(cols)
     for k, q in enumerate(cols): out[i == k] = rgb(q)
@@ -45,7 +46,7 @@ class Walls:
         def col(u, z):
             r = np.floor((z - z0) / bh); q = mix(paint(len(u), a), b, .5 * hash2(r, np.floor(u / seam + .37 * r)))
             return mix(q, warm, .25 * ss(noise(u * .25, z * 0, z * 3, 9), .1, .9))
-        s.skin(c, relief, col, z0, top, zmax)
+        s.skin(c, relief, rows(col, z0, bh), z0, top, zmax)
     def footing(s, c, z1, z0=-.25, cols=STONES, mortar=MORTAR):   # round fieldstones in mortar
         def cell(x, y, z): r = np.floor((z - z0) / .2); u = s.run(x, y) / .40 + .47 * r + .16 * np.sin(s.run(x, y) * 3.1 + r * 2); return u, r, hash2(np.floor(u), r + 3)
         def d(x, y, z):
@@ -53,14 +54,14 @@ class Walls:
             return np.maximum(smax(soft(q, .058), np.maximum(z0 - z, z - z1), .01), s.cut(x, y, z))
         def col(x, y, z): u, r, h = cell(x, y, z); return mix(pick(cols, h), 0x6A655F, .35 * ss(noise(x, y, z, 14), 0, 1))
         c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(s.off(x, y) + .01) - .03, z - z1 + .015), s.cut(x, y, z)), mortar, s.box(z0, z1, .1), .004)
-        c.P(d, col, s.box(z0 - .01, z1 + .01, .1), .008)
+        c.P(d, of(col, 'stone'), s.box(z0 - .01, z1 + .01, .1), .008)
 def bricks(c, at, size, cols, mortar, bw=.22, bh=.085):   # a brick block (a chimney): `at` the middle of its bottom
     X, Y, Z = at; hx, hy = size[0] / 2, size[1] / 2
     off = lambda x, y: np.maximum(np.abs(x - X) - hx, np.abs(y - Y) - hy)
     def cell(x, y, z): r = np.floor((z - Z) / bh); u = np.where(np.abs(x - X) - hx > np.abs(y - Y) - hy, y - Y, x - X) / bw + .5 * (r % 2); return u, r, hash2(np.floor(u), r + 7)
     def d(x, y, z): u, r, h = cell(x, y, z); return np.maximum(soft([np.abs(u % 1 - .5) * bw - bw / 2 + .024, np.abs(off(x, y)) - .006 - .010 * h, np.abs((z - Z) / bh - r - .5) * bh - bh / 2 + .021], .015), np.maximum(Z - z, z - Z - size[2]))
     c.box(at, (size[0] - .01, size[1] - .01, size[2]), mortar, .02)
-    c.P(d, lambda x, y, z: (lambda q: mix(pick(cols, q[2]), cols[1], .3 * ss(noise(x, y, z, 30), 0, 1)))(cell(x, y, z)), (X - hx - .04, X + hx + .04, Y - hy - .04, Y + hy + .04, Z, Z + size[2]), .004)
+    c.P(d, of(lambda x, y, z: (lambda q: mix(pick(cols, q[2]), cols[1], .3 * ss(noise(x, y, z, 30), 0, 1)))(cell(x, y, z)), 'stone'), (X - hx - .04, X + hx + .04, Y - hy - .04, Y + hy + .04, Z, Z + size[2]), .004)
 
 
 # ---------------------------------------------------------------- snow and ice
@@ -93,8 +94,8 @@ def awning(c, x0, x1, zw, ze, out, n, a, b, drop=.22, snow=.6):
     for g in (x0 + .03, x1 - .03): c.rod((g, -.01, ze - .12), (g, -out + .02, ze - .06), .014, IRON)
     if snow: c.P(lambda x, y, z: smax(np.abs(z - zw - s * y - .055) * k - .045 - .015 * noise(x, y, z * 0, 5), np.maximum(ends(x) + .05, np.maximum(y, -out * (snow + .10 * np.sin(x * 2.3) + .06 * np.sin(x * 6.1 + 1)) - y)), .05), snowy, (x0, x1, -out, .01, ze - .02, zw + .13), .015)
 def steps(c, w, FL, t=.44):   # two broad stone steps up to a door, trodden snow at their ends, the threshold
-    s = wood(STONES[0], STONES[1], 9, .6); c.box((0, -.20, -.15), (w + .62, t, FL + .15), s, .045, .01, .006); c.box((0, -.55, -.15), (w + .92, .34, FL / 2 + .15), s, .045, .01, .006)
-    c.box((0, .06, FL - .06), (w + .10, .24, .065), wood(STONES[2], STONES[0]), .02); q = w / 2 + .30
+    s = stony(STONES[0], STONES[1], 9, .6); c.box((0, -.20, -.15), (w + .62, t, FL + .15), s, .045, .01, .006); c.box((0, -.55, -.15), (w + .92, .34, FL / 2 + .15), s, .045, .01, .006)
+    c.box((0, .06, FL - .06), (w + .10, .24, .065), stony(STONES[2], STONES[0]), .02); q = w / 2 + .30
     for x, y, z, r in ((-q, -.60, FL / 2, .17), (q + .03, -.57, FL / 2, .19), (q - .1, -.28, FL, .13), (.08 - q, -.27, FL, .12)): c.ball((x, y, z - .01), (r, r * .8, .05), snowy, .03)
 def doormat(c, y, z, w=.72, a=0xA57C48, b=0x7E3C1E): c.box((0, y, z), (w, .32, .026), lambda X, Y, Z: mix(paint(len(X), a), b, 1 - ss(np.abs(np.maximum(np.abs(X) - w / 2 + .06, np.abs(Y - y) - .10)), .012, .02)), .012)
 
@@ -196,7 +197,7 @@ def cottage(shop, name, siding, trim, awn, doorc, title, emblem, chimney_cols=ST
     @piece('doorcase', 2.6, 1200, (0, 0, 0, 0))
     def _(c):
         for g in (-1, 1): c.box((g * .66, .03, 0), (.12, .28, 2.33), tr, .03)
-        c.box((0, .03, 2.28), (1.46, .30, .15), tr, .035); c.box((0, -.02, 2.42), (1.56, .24, .05), tr, .02); c.box((0, .08, .045), (1.2, .26, .05), wood(STONES[2], STONES[0]), .015)
+        c.box((0, .03, 2.28), (1.46, .30, .15), tr, .035); c.box((0, -.02, 2.42), (1.56, .24, .05), tr, .02); c.box((0, .08, .045), (1.2, .26, .05), stony(STONES[2], STONES[0]), .015)
     @piece('door', 2.2, 3000, (0, CT / 2, .1, 0), vox=.0026)
     def _(c):   # shut; build() hangs it on its hinge
         w, h = 1.16, 2.17

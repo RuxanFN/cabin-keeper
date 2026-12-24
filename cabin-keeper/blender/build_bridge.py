@@ -34,7 +34,7 @@ def _(c):   # new: boxes of evergreen under the slots, outside
 POSTS = [-L + P * k for k in range(6)]
 @piece('post', 4, 1700, *[(x, g * HW, 0, 0 if g > 0 else 180) for g in (-1, 1) for x in POSTS])
 def _(c):   # built for the left wall: the inside is towards -Y
-    c.box((0, -.15, .0), (.26, .26, WH), timb, .035); c.box((0, -.17, .0), (.36, .34, .22), wood(STONES[0], STONES[1], 6), .04)
+    c.box((0, -.15, .0), (.26, .26, WH), timb, .035); c.box((0, -.17, .0), (.36, .34, .22), stony(STONES[0], STONES[1], 6), .04)
     c.rod((0, -.20, 2.75), (0, -1.12, WH - .05), .085, timb, k=.02); c.ball((0, -.30, 3.05), (.05, .03, .05), IRON)
 @piece('frame', 7, 6500, (0, 0, 0, 0), vox=.0027)
 def _(c):
@@ -61,7 +61,7 @@ def _(c):   # facing -Y: the gable's boards, a white arch over the road, the nam
     def d(x, y, z): u = x / bw + .5; h = hash2(np.floor(u), 9); return np.maximum(soft([np.abs(u % 1 - .5) * bw - bw / 2 + .030, np.abs(y + .012 * h) - .040], .022), np.maximum(np.maximum(z - top(x), arc(x) - z), np.abs(x) - e))
     c.P(d, lambda x, y, z: mix(pick(PLANKS, hash2(np.floor(x / bw + .5), 9)), RED2, .5 * ss(noise(x * 7, y, z * .5, 6), -.1, .9)), (-e, e, -.09, .07, 2.9, WH + RS), .004); c.P(lambda x, y, z: np.maximum(np.abs(y) - .015, np.maximum(np.maximum(z - top(x), arc(x) - z), np.abs(x) - e)), 0x4A2018, (-e, e, -.02, .02, 2.9, WH + RS), .003)
     c.line([(x, -.06, float(arc(x)) + .02) for x in np.linspace(-HW + .06, HW - .06, 25)], .095, white, n=2)
-    for g in (-1, 1): c.box((g * (HW + .06), -.04, 0), (.34, .28, WH - .1), white, .04); c.box((g * (HW + .06), -.05, .0), (.46, .40, .30), wood(STONES[0], STONES[1], 6), .05); c.ball((g * (HW + .10), -.30, .02), (.40, .24, .11), snowy, .05)
+    for g in (-1, 1): c.box((g * (HW + .06), -.04, 0), (.34, .28, WH - .1), white, .04); c.box((g * (HW + .06), -.05, .0), (.46, .40, .30), stony(STONES[0], STONES[1], 6), .05); c.ball((g * (HW + .10), -.30, .02), (.40, .24, .11), snowy, .05)
     c.box((0, -.085, 4.02), (3.3, .09, .56), white, .035); c.box((0, -.115, 4.07), (3.14, .06, .46), wood(0x3F6B4A, 0x2A4A33), .025); c.text('MAPLE LANE', (0, -.145, 4.30), .255, WHITE, .025, 'slab'); snowcap(c, -1.6, 1.6, -.13, -.04, 4.57, .07, .03, .012, 6)
 @piece('wreath', 3, 2600, *[(g * (L + .07), 0, 5.02, g * 90) for g in (-1, 1)])
 def _(c): leaf_wreath(c, .27, 5)
@@ -75,7 +75,7 @@ def _(c):   # round fieldstones either side of the road's end, down into the ban
     for g in (-1, 1):
         X0 = g * (HW + .12); w = Walls(.62, 1.5)
         with c.at((X0, -.75, 0)): w.footing(c, .02, -1.65)
-    c.box((0, -.02, -1.62), (2 * HW - .8, 1.4, 1.56), wood(STONES[0], STONES[1], 4, .6), .05, .01, .01)
+    c.box((0, -.02, -1.62), (2 * HW - .8, 1.4, 1.56), stony(STONES[0], STONES[1], 4, .6), .05, .01, .01)
 # string lights: swagged post to post under each plate, and across at every other post
 def swags():
     for g in (-1, 1):

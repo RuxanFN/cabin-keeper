@@ -16,9 +16,10 @@ class Big(Clay):
     def __init__(s, name, S, vox, tris): super().__init__(name, vox, tris); s.S = S
     def at(s, t=(0, 0, 0), ax=0, ay=0, az=0): return super().at(tuple(v / s.S for v in t), ax, ay, az)
     def P(s, d, col, box, k=.003):
-        S = s.S; c = col if callable(col) else (lambda x, y, z, h=col: paint(len(x), h))
+        S = s.S; c = dress(col, box)
         super().P(lambda x, y, z: d(x * S, y * S, z * S) / S, lambda x, y, z: c(x * S, y * S, z * S), tuple(v / S for v in box), max(k / S, .0022))
 def shade(a, b, f=5, t=.4): return lambda x, y, z: mix(paint(len(x), a), b, t * ss(noise(x, y, z, f), -.1, 1))
+def stony(a, b, f=6, t=.35): return of(shade(a, b, f, t), 'stone')
 def cull(o, bad):   # drop the faces nobody can see: bad(centres, normals) -> mask, in the mesh's own metres
     import bmesh
     me = o.data; n = len(me.polygons); c, nn = np.empty(n * 3), np.empty(n * 3); me.polygons.foreach_get('center', c); me.polygons.foreach_get('normal', nn)

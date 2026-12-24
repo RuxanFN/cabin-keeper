@@ -57,12 +57,42 @@ def rgb(h):
     return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 def paint(n, h): return np.tile(rgb(h), (n, 1))
 def mix(c, h, t): t = np.clip(t, 0, 1).reshape(-1, 1); return c * (1 - t) + rgb(h) * t
+# ---------------------------------------------------------------- what a thing is made of, drawn smooth and soft (Christian, 2026-12-23: "make sure theyre
+# smooth and add textures to wood, stone, and other materials needing it"). Each gives a tone to multiply a colour by, about 1; _paint() presses the
+# same lines into the normal map, so grain and joints catch the light. A colour says what it is by its `stuff`: ('wood', axis or None) or ('stone',).
+_N = np.random.default_rng(23).standard_normal((32, 32, 32)).astype(np.float32); _N = (_N - _N.mean()) / (_N.std() * 1.3)
+def soft_noise(x, y, z):   # smooth and without a pattern, one lump a unit, about -1 to 1
+    p = [np.floor(v).astype(np.int64) for v in (x, y, z)]; f = [(v - q).astype(np.float32) for v, q in zip((x, y, z), p)]; f = [t * t * t * (t * (t * 6 - 15) + 10) for t in f]; i, j, k = (q & 31 for q in p); I, J, K = (i + 1) & 31, (j + 1) & 31, (k + 1) & 31; u, v, w = f
+    return ((_N[i, j, k] * (1 - u) + _N[I, j, k] * u) * (1 - v) + (_N[i, J, k] * (1 - u) + _N[I, J, k] * u) * v) * (1 - w) + ((_N[i, j, K] * (1 - u) + _N[I, j, K] * u) * (1 - v) + (_N[i, J, K] * (1 - u) + _N[I, J, K] * u) * v) * w
+def wood_tone(l, a, b, k=1.0, ring=.034):   # l along the grain, a and b across it, metres: year rings running long and wavy, parting round a knot here and there
+    q = a + .62 * b + .020 * soft_noise(l * .9, a * 3, b * 3) + .006 * soft_noise(l * 3.1, a * 9 + 5, b * 9)
+    U, V = l / .85, (a + .62 * b) / .24; i, j = np.floor(U), np.floor(V); h = np.abs(np.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1; dl, da = (U - i - .3 - .4 * h) * .85, (V - j - .5) * .24; kn = np.where(h < .22, np.exp(-(dl / .075) ** 2 - (da / .036) ** 2), 0)
+    t = np.sin((q / ring + 1.5 * kn * np.sign(da)) * tau + 1.4 * soft_noise(l * .5, a * 6 + 9, b * 6)); line = ss(t, .25, 1.0)
+    return 1 + k * (.05 - .20 * line + .09 * soft_noise(l * .7, a * 11, b * 11) - .34 * kn ** 1.5)
+def stone_tone_(x, y, z, k=1.0):   # broad cloudy patches, soft pits
+    m = soft_noise(x * 3.1, y * 3.1, z * 3.1) + .5 * soft_noise(x * 7.3 + 4, y * 7.3, z * 7.3); p = soft_noise(x * 17, y * 17, z * 17)
+    return 1 + k * (.09 * m - .15 * ss(p, .55, 1.25) + .04 * ss(-p, .5, 1.2))
+def brown(c):   # how much a colour (linear, n x 3) is bare wood's: warm, not too strong, not too light
+    r, g, b = c[:, 0], c[:, 1], c[:, 2]; hi, lo = c.max(1), c.min(1); s = (hi - lo) / np.maximum(hi, 1e-4); hue = (g - b) / np.maximum(r - b, 1e-4)   # (brass and gold are yellower and purer)
+    return ss(s, .35, .55) * (1 - ss(s, .90, .97)) * (1 - ss(hue, .40, .48) * ss(s, .80, .86)) * ss(hue, .10, .20) * (1 - ss(hue, .55, .68)) * (r >= g) * (g >= b) * ss(hi, .02, .05)
+def woody(c, l, a, b, paint_=.4):   # a board's colour with its grain: full on bare wood, faint through paint
+    w = brown(c); hi = c.max(1); s = (hi - c.min(1)) / np.maximum(hi, 1e-4); metal = np.maximum((1 - ss(s, .12, .25)) * (1 - ss(hi, .45, .60)), 1 - ss(hi, .03, .06))   # (iron and steel have none)
+    return c * wood_tone(l, a, b, w + (1 - w) * (1 - metal) * paint_)[:, None]
+def of(col, *stuff): col.stuff = stuff; return col
+def dress(col, box):   # a part's colour with its material's texture on it; box: the part's, in metres. Small things stay plain clay
+    if not callable(col): h = col; col = of(lambda x, y, z: paint(len(x), h), *(('wood', None) if brown(rgb(h)[None])[0] > .5 else ()))
+    stuff = getattr(col, 'stuff', ()); d = [box[2 * i + 1] - box[2 * i] for i in range(3)]
+    if not stuff or max(d) < .28: return col
+    if stuff[0] == 'stone': return lambda x, y, z: col(x, y, z) * stone_tone_(x, y, z)[:, None]
+    ax = stuff[1] if stuff[1] is not None else int(np.argmax(d)); k = min(1, max(d) / .6)
+    def c(x, y, z): p = [x, y, z]; l = p.pop(ax); return woody(col(x, y, z), l, p[0], p[1], .4 * k)
+    return c
 def lumpy(h, dark, amt=.35, f=50): return lambda x, y, z: mix(paint(len(x), h), dark, amt * ss(noise(x, y, z, f), -.1, 1))
 def grain(h, dark, axis=0, f=130, amt=.45):   # wood: long streaks along an axis
     def c(x, y, z):
         a = [x, y, z]; l = a.pop(axis); w = .012 * np.sin(l * 9) + .006 * np.sin(l * 23 + 1)
-        return mix(paint(len(x), h), dark, amt * ss(np.sin((a[0] + w) * f + 1.7 * np.sin((a[1] + w) * f * .8)), -.2, 1))
-    return c
+        return mix(paint(len(x), h), dark, .6 * amt * ss(np.sin((a[0] + w) * f + 1.7 * np.sin((a[1] + w) * f * .8)), -.6, 1))
+    return of(c, 'wood', axis)
 def stripes(a, b, width, axis=0, duty=.5):
     return lambda x, y, z: mix(paint(len(x), a), b, ss(np.abs((((x, y, z)[axis] / width) % 1) - .5) * 2, duty - .06, duty + .06))
 def check(a, b, s, ax=(0, 1)):   # gingham: the two stripes crossing make the dark squares
@@ -120,14 +150,14 @@ class Clay:
         s.name, s.vox, s.tris, s.parts, s.R, s.t = name, vox, tris, [], np.eye(3), np.zeros(3)
     def at(s, t=(0, 0, 0), ax=0, ay=0, az=0): return _At(s, np.array(t, float), rot(ax, ay, az))
     def P(s, d, col, box, k=.003):
-        R, t = s.R.copy(), s.t.copy(); col = col if callable(col) else (lambda x, y, z, h=col: paint(len(x), h))
+        R, t = s.R.copy(), s.t.copy(); col = dress(col, box)
         loc = lambda x, y, z: tuple(R[0, i] * (x - t[0]) + R[1, i] * (y - t[1]) + R[2, i] * (z - t[2]) for i in range(3))
         q = np.array([[box[0 + i], box[2 + j], box[4 + l]] for i in (0, 1) for j in (0, 1) for l in (0, 1)]) @ R.T + t
         s.parts.append((lambda x, y, z: d(*loc(x, y, z)), lambda x, y, z: col(*loc(x, y, z)), tuple(np.stack([q.min(0) - .006, q.max(0) + .006], 1).ravel()), k))
     # shapes
     def ball(s, c, r, col, k=.003, lump=0.0, f=60):
-        r = (r,) * 3 if np.isscalar(r) else r
-        s.P(lambda x, y, z: ell(x, y, z, c, r) - lump * noise(x, y, z, f), col, sum(((c[i] - r[i], c[i] + r[i]) for i in range(3)), ()), k)
+        r = (r,) * 3 if np.isscalar(r) else r; q = (lambda x, y, z: paint(len(x), col)) if isinstance(col, int) else (lambda x, y, z: col(x, y, z)) if callable(col) else col   # (a ball is a cushion, a bun, a bush: never a board; build_cabin_clay.py's slots go through as they are)
+        s.P(lambda x, y, z: ell(x, y, z, c, r) - lump * noise(x, y, z, f), q, sum(((c[i] - r[i], c[i] + r[i]) for i in range(3)), ()), k)
     def rod(s, p, q, r, col, r1=None, k=.002):
         r1 = r if r1 is None else r1; m = max(r, r1)
         s.P(lambda x, y, z: cap(x, y, z, p, q, r, r1), col, sum(((min(p[i], q[i]) - m, max(p[i], q[i]) + m) for i in range(3)), ()), k)
@@ -265,7 +295,7 @@ def bake(his, tris, res, name):
     if any(a[3] is None for a in at):
         c = hn.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'Col'; hn.links.new(c.outputs['Color'], hb.inputs['Emission Color']); nt.nodes.active = T; bk.margin = 6; only(one, *his); bpy.ops.object.bake(type='EMIT')
     bpy.data.objects.remove(one); nt.nodes.remove(W); nt.nodes.remove(D)
-    tex.pixels.foreach_set(_paint(where, drk, res, at, tex))
+    tex.pixels.foreach_set(_paint(where, drk, res, at, tex, nrm))
     for img in (where, drk): bpy.data.images.remove(img)
     for img in (tex, nrm): img.update(); img.file_format = 'PNG'; img.pack()
     nt.links.new(T.outputs['Color'], bs.inputs['Base Color'])
@@ -273,9 +303,9 @@ def bake(his, tris, res, name):
     for lo in los: lo.location.x = 0
     for hi in his: bpy.data.objects.remove(hi)
     return {lo.name[:-3]: lo for lo in los}
-def _paint(where, drk, res, at, tex):
+def _paint(where, drk, res, at, tex, nrm):
     """The colour map's pixels (sRGB): each takes the colour of the part it lies on, there. at: (where it ends along x, its middle, its lowest point, its parts or None: `tex` has its colour already) of each prop."""
-    q = np.empty(res * res * 4, np.float32); where.pixels.foreach_get(q); q = q.reshape(-1, 4)[:, :3]; on = np.nonzero(q[:, 0] > 50)[0]; q = q[on] - 100
+    q = np.empty(res * res * 4, np.float32); where.pixels.foreach_get(q); q = q.reshape(-1, 4)[:, :3]; on = np.nonzero((q[:, 0] > 98) & (q[:, 1] > 98.4) & (q[:, 2] > 98.4))[0]; q = q[on] - 100   # (the bake's margin is part black: a point half way to nowhere took any part's colour, flecks along every seam)
     half = res // 2; k = np.empty(half * half * 4, np.float32); drk.pixels.foreach_get(k); k = k.reshape(half, half, 4)[:, :, 0]; k = np.where(k < .02, 1, k)   # (black: the bake missed the prop there)
     k = np.repeat(np.repeat(k, 2, 0), 2, 1); k[:, 1:-1] = (k[:, :-2] + 2 * k[:, 1:-1] + k[:, 2:]) / 4; k[1:-1] = (k[:-2] + 2 * k[1:-1] + k[2:]) / 4; k = k.ravel()[on]
     out = np.empty(res * res * 4, np.float32); tex.pixels.foreach_get(out); out = out.reshape(-1, 4); out[:, 3] = 1; whose = np.searchsorted([a[0] for a in at], q[:, 0]).clip(0, len(at) - 1)
@@ -288,6 +318,12 @@ def _paint(where, drk, res, at, tex):
         ii = np.nonzero(whose == i)[0]
         if len(ii) and parts: ii = ii[np.lexsort((q[ii, 1] // .06, q[ii, 0] // .06, q[ii, 2] // .06))]; jobs += [(j, X, low, parts) for j in np.array_split(ii, max(1, len(ii) // 20000))]   # near one another, so few parts reach each lot
     with ThreadPoolExecutor(CPU) as ex: list(ex.map(some, jobs))
+    # the grain and the stone's pits, pressed into the surface: dark lines lie low. Where the tone jumps (a letter, another part) nothing is cut
+    l = np.zeros(res * res, np.float32); l[on] = np.log(np.maximum(out[on, :3] @ np.float32([.3, .59, .11]), .02)) - np.log(np.maximum(k, .02)) / 2.4; l = l.reshape(half, 2, half, 2).mean((1, 3)); f_ = np.zeros(res * res, np.float32); f_[on] = 1; f_ = f_.reshape(half, 2, half, 2).mean((1, 3)) > .99
+    m = np.empty(half * half * 4, np.float32); nrm.pixels.foreach_get(m); m = m.reshape(half, half, 4)
+    for ax, ch in ((1, 0), (0, 1)):
+        a, b = np.roll(l, 1, ax), np.roll(l, -1, ax); g = np.where(np.roll(f_, 1, ax) & np.roll(f_, -1, ax) & f_, b - a, 0); g = g * (1 - ss(np.abs(g), .10, .22)); m[:, :, ch] = np.clip(m[:, :, ch] - .45 * g, 0, 1)
+    nrm.pixels.foreach_set(m.ravel())
     hole = np.ones(res * res, bool); hole[on] = False; c = out[:, :3].reshape(res, res, 3); w = (~hole).astype(np.float32).reshape(res, res, 1); lots = []   # the empty map takes its neighbours' colour: its black showed along every seam from afar
     while len(c) > 4:
         lots.append((c, w)); a = c * w; n = len(c) // 2; f = lambda v: v.reshape(n, 2, n, 2, -1).sum((1, 3)); q_ = f(w); c = f(a) / np.maximum(q_, 1e-6); w = np.minimum(q_, 1)

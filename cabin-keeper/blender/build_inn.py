@@ -87,7 +87,7 @@ def pots(c, t): [c.lathe([(0, t), (.105, t), (.085, t + .28), (.115, t + .31), (
 @piece('stack', 9.8, 7200, (-X2 - .66, D / 2, 0, 0), vox=.0026)
 def _(c):   # the fieldstone chimney up the west gable: wide to its shoulder, narrow above
     bricks(c, (0, 0, -.3), (1.30, 1.36, 5.55), STONES, 0xB8AE9C)
-    c.P(lambda x, y, z: soft([np.abs(x + .18 * np.clip((z - 5.2) / .55, 0, 1)) - .66 + .25 * np.clip((z - 5.2) / .55, 0, 1), np.abs(y) - .69 + .29 * np.clip((z - 5.2) / .55, 0, 1), 5.2 - z, z - 5.78], .03), wood(STONES[2], STONES[0], 5, .6), (-.7, .7, -.72, .72, 5.18, 5.8), .02)
+    c.P(lambda x, y, z: soft([np.abs(x + .18 * np.clip((z - 5.2) / .55, 0, 1)) - .66 + .25 * np.clip((z - 5.2) / .55, 0, 1), np.abs(y) - .69 + .29 * np.clip((z - 5.2) / .55, 0, 1), 5.2 - z, z - 5.78], .03), stony(STONES[2], STONES[0], 5, .6), (-.7, .7, -.72, .72, 5.18, 5.8), .02)
     bricks(c, (-.18, 0, 5.7), (.80, .80, IH + RISE + 1.0 - 5.7), STONES, 0xB8AE9C); t = IH + RISE + .98; bricks(c, (-.18, 0, t), (.96, .96, .18), STONES, 0xB8AE9C)
     with c.at((-.18, 0, 0)): snowcap(c, -.46, .46, -.46, .46, t + .16, .11, .05, .014, 9); pots(c, t + .12)
     for g in (-1, 1): c.ball((0, g * .56, 5.50), (.42, .13, .06), snowy, .04)
@@ -134,7 +134,7 @@ def _(c):   # a green door under a little gabled hood, a stoop of two steps, a b
     with c.at((0, -.05, 1.72)): moulding(c, .58, .66, d, .05); c.box((0, -.005, -.29), (.50, .03, .58), 0x8A7048, .006); c.box((0, -.03, -.29), (.03, .03, .58), d, .01); c.box((0, -.03, -.015), (.50, .03, .03), d, .01)
     c.ball((.36, -.12, 1.22), .04, BRASS)
     for k in range(6): c.box((0, -.10 - k * .186, FL - .07), (1.7, .174, .07), oak(0), .014)
-    c.box((0, -1.08, -.1), (1.66, .06, FL + .02), cream, .02); [c.box((g * .82, -.55, -.1), (.06, 1.08, FL + .02), cream, .02) for g in (-1, 1)]; c.box((0, -1.28, -.2), (1.3, .36, .36), wood(STONES[0], STONES[1], 9, .6), .035)
+    c.box((0, -1.08, -.1), (1.66, .06, FL + .02), cream, .02); [c.box((g * .82, -.55, -.1), (.06, 1.08, FL + .02), cream, .02) for g in (-1, 1)]; c.box((0, -1.28, -.2), (1.3, .36, .36), stony(STONES[0], STONES[1], 9, .6), .035)
     a = 32
     for g in (-1, 1):
         with c.at((g * .42, -.46, 2.86), ay=g * a): c.box((0, 0, -.05), (1.06, .94, .09), wood(ROOFC[0], ROOFC[1], 6, .5), .03); c.P(lambda x, y, z: smax(np.abs(z - .09) - .05 - .015 * noise(x, y, z * 0, 4), np.maximum(np.abs(x) - .50, np.abs(y) - .44), .05), snowy, (-.52, .52, -.46, .46, 0, .2), .02)
@@ -148,7 +148,7 @@ PD, POSTS = 2.4, (-5.5, -1.7, 1.7, 5.5); PY = -PD + .15
 def _(c):
     for x in np.arange(-5.7 + .10, 5.7, .205): c.box((x, -PD / 2 - .03, FL - .07), (.190, PD + .06, .07), oak(1), .014)
     c.box((0, -PD + .03, -.1), (11.36, .07, FL + .02), cream, .02); [c.box((g * 5.67, -PD / 2, -.1), (.07, PD - .1, FL + .02), cream, .02) for g in (-1, 1)]
-    for k in range(3): zt = .22 - k * .1; c.box((0, -PD - .18 - k * .34, -.25), (2.6 + k * .12, .37, zt + .25), wood(STONES[0], STONES[1], 9, .6), .035, .01, .006)
+    for k in range(3): zt = .22 - k * .1; c.box((0, -PD - .18 - k * .34, -.25), (2.6 + k * .12, .37, zt + .25), stony(STONES[0], STONES[1], 9, .6), .035, .01, .006)
     for x, r in ((-4.9, .5), (-3.0, .3), (4.6, .55), (2.6, .3)): c.ball((x, -PD + .16, FL), (r, .16, .05), snowy, .03)
     doormat(c, -.42, FL - .002, 1.2, 0xA57C48, 0x34503D)
 @piece('post', 3, 1500, *[(x, PY, FL, 0) for x in POSTS], vox=.0026)

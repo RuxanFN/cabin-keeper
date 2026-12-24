@@ -12,7 +12,7 @@ const LAYOUT := "res://data/town_layout.json"
 const LAMP := preload("res://scenes/lamp.tscn")
 const LAMP_SCRIPT := preload("res://scripts/lamp.gd")
 const SIGNAL := preload("res://scenes/signal.tscn")
-const OLD_RIVER := ["RiverIce", "LakeIce", "CliffFace", "CliffBoulders", "CliffSnow", "FallsIce", "SpringRocks", "LakeSnow", "NoColFoam"]
+const OLD_RIVER := ["RiverIce", "LakeIce", "CliffFace", "CliffBoulders", "CliffSnow", "FallsIce", "SpringRocks", "LakeSnow", "NoColFoam", "NoColFalls"]
 const WATER := preload("res://shaders/town_water.gdshader")
 const FALLS_WATER := preload("res://shaders/falls_water.gdshader")
 
@@ -100,7 +100,7 @@ func _uplights(sign: Node) -> void:
 		at.get_parent().add_child(spot)
 
 
-## The river, the pool, the lake's open patch, the stream over the lip on town_water.gdshader, the falls on falls_water.gdshader.
+## The river, the pool, the lake's open patch, the stream over the lip on town_water.gdshader, the falls and their pool on falls_water.gdshader.
 func _water() -> void:
 	for n in OLD_RIVER:   # clay now (build_river.py): these stay for their colliders and the snow's and the footsteps' sake
 		for mi in $Ground.find_children(n + "*", "MeshInstance3D", true, false):
@@ -109,17 +109,21 @@ func _water() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = WATER
 		var n := String(mi.name)
-		if n.begins_with("NoColFalls"):
-			m.shader = FALLS_WATER
-			m.set_shader_parameter("kind", 2)
-			m.set_shader_parameter("grain", 1.5)
-			m.set_shader_parameter("speed", 6.0)
-		elif n.begins_with("NoColFoam"):
+		if n.begins_with("NoColFalls") or n.begins_with("NoColFoam"):
 			continue
+		elif n.begins_with("NoColPool"):   # the falls land in it (falls_spray.gd)
+			m.shader = FALLS_WATER
 		elif n.begins_with("NoColRiver") or n.begins_with("NoColStream"):
 			m.set_shader_parameter("flow", 0.18)
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, m)
+	var falls := find_child("TownFalls", true, false) as MeshInstance3D   # build_river.py's, over town_map.py's flat one
+	var fm := ShaderMaterial.new()
+	fm.shader = FALLS_WATER
+	fm.set_shader_parameter("kind", 2)
+	fm.set_shader_parameter("grain", 0.62)
+	falls.material_override = fm
+	FallsSpray.on(falls, $Ground.find_child("NoColPoolWater*", true, false), 0.62, 5.0, 80.0, -8.0, true)
 
 
 ## The woods round the town and on the ridge, and young pines in the yards (town_map.py picks the spots).

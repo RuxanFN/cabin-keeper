@@ -40,6 +40,7 @@ const PANTRY_AT := Vector3(-3.27, 1.4, -2.54) ## 1.0 pantryLight (pantryLamp + i
 
 var on_title := false   ## the title screen: no night clock, the fire held at 1.0's .7, the moon dimmed by passing cloud (titleCloud)
 static var cloud_hold := -1.0   ## 1.0 SKY.cloud: >= 0 overrides the weather (tests, the title)
+static var sun_now := Vector4(0, 1, 0, 0)   ## where the sun is, and how clear the sky is in front of it (church.gd)
 static var snow_light := Color(1, 1, 1)   ## the sky's light on falling snow (snowfall.gdshader `tint`): white by day, moonlit blue-grey at night
 
 var env: Environment
@@ -349,6 +350,7 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
 	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
 	var alpen := smoothstep(0.1, -0.02, sun_dir.y) * smoothstep(-0.22, -0.08, sun_dir.y) * (1.0 - cl)
+	sun_now = Vector4(sun_dir.x, sun_dir.y, sun_dir.z, 1.0 - cl)
 	RenderingServer.global_shader_parameter_set("ck_alpen", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, alpen))
 	_mat.set_shader_parameter("uAurora", aurora_tonight() * smoothstep(-0.15, -0.3, sun_dir.y) * (1.0 - cl))
 	env.fog_light_color = hor.linear_to_srgb()   # still read by the pond water (uSky)

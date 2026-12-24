@@ -28,7 +28,7 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
 Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rings of 3D low-poly ranges round the whole drive, built from landforms; the shader snows them by slope and gullies),
 Vista_ridgeP (beat 4's closer postcard ridge), Vista_ridgeQ (the high pass's peaks, set on its flank; collider in the game), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
-import bpy, math, os, sys, random
+import bpy, json, math, os, sys, random
 import numpy as np
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -369,6 +369,7 @@ def height_at(x, z):
     lh = float((w * LC[:, 2]).sum() / w.sum())                              # legs the ground slopes from one to the other, no step
     lh = lh * float(sm(LANE_W + .6, LANE_W + 4, d)) + LC[j, 2] * (1 - float(sm(LANE_W + .6, LANE_W + 4, d)))   # level across the lane itself
     k = float(sm(LANE_W + 14, LANE_W + .6, d))
+    edge = (wR(S[i]) if lat > 0 else wL(S[i])) + 2.6; k *= max(float(sm(edge, edge + 3.5, abs(lat))), float(sm(LANE_W + 2, LANE_W + .6, d)))   # the main road keeps the ground under it: the lane, ten metres lower just past it, drew it down and the road hung over a hollow
     return h * (1 - k) + (lh - .08 - .07 * float(sm(LANE_W + .3, LANE_W - .2, d)) * (1 - float(sm(LS[-1] - 8, LS[-1] - 2, LS[j])))) * k, lat, i   # deeper under the lane: room for tyre tracks
 # ------------------------------------------------------------ side roads (Christian: branching roads off the long road, not into town)
 # Three junctions off the road, each a T with a stop line and a STOP sign on the side road: two stems end in a second T on a
@@ -538,8 +539,8 @@ def under_cliff(x, z, h):   # the ground stays behind the village's cliff (build
     r = math.hypot(x - BASIN[0], z - BASIN[1]); a = math.degrees(math.atan2(x - BASIN[0], z - BASIN[1]))
     if not (20 < a < 158 and 62 < r < 96): return h
     u = math.radians(a - FC_.V_ANG) * 67; calm = math.exp(-(u / 13) ** 2); e = 24 * (float(sm(37, 20, a)) + float(sm(141, 158, a)))
-    r0 = 66.6 + e + 2.6 * math.exp(-(u / 9.5) ** 2) + (1 - calm) * (2.4 * math.sin(u * .062 + .6) + 1.5 * math.sin(u * .17 + 2)); q = FC_.polar(a, r0 - 1)
-    return min(h, max(-17.0, _h_dry(*q)[0]) + max(r - r0 - 4, 0) * 2.3)
+    r0 = 66.6 + e + 2.6 * math.exp(-(u / 9.5) ** 2) + (1 - calm) * (2.4 * math.sin(u * .062 + .6) + 1.5 * math.sin(u * .17 + 2)); k = float(sm(0, 8, e)); g = _h_dry(*FC_.polar(a, 63))[0] * (1 - k) + _h_dry(*FC_.polar(a, r0 - 1))[0] * k   # from the level shore: nearer the wall the ground had begun to climb, and that shelf showed in the rock's hollows. At its ends the wall draws back into the hill, and so does the ground
+    return min(h, max(-17.0, g) + max(r - r0 - 4, 0) * 2.3)
 def dig(x, z, h):
     lx, lz = town_local(x, z)
     if lz < -84 and lx < 110: h = max(h, TH + .12 + TMR.crest(lx) * float(sm(30, 13, abs(lx - 50))) * float(sm(-122, -100, lz)))
@@ -570,6 +571,8 @@ xs0, xs1 = XW, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14, max(p[
 zs0, zs1 = SEAM, max(C[:, 1].max() + 70, max(p[1] for p in TOWN_W) + 40)
 GR = 2.0
 nx, nz = int((xs1 - xs0) / GR) + 1, int((zs1 - zs0) / GR) + 1
+_jp = lambda n: os.path.join(os.path.dirname(os.path.abspath(__file__)), n)
+_cover = {tuple(q) for q in json.load(open(_jp('bowl_cover.json')))} if os.path.exists(_jp('bowl_cover.json')) else set(); _bg = np.zeros((101, 101))   # the village bowl's rock (build_village_bowl.py): the snow under it sinks out of its way, or it stood through every joint
 hv = np.zeros((nx, nz)); dv = np.zeros((nx, nz)); verts = []
 for i in range(nx):
     for j in range(nz):
@@ -578,7 +581,12 @@ for i in range(nx):
         lx, lz = town_local(x, z)
         if lx > TOWN_X[0] + 1 and abs(lz) < 9: h -= .2   # sunk where it runs on under the street: it came up through the asphalt
         if bool(math.hypot(x - BASIN[0], z - BASIN[1]) < 90): h -= .9 * float(sm(1.0, 4.5, -lake_d(x, z)))   # the lakebed: 7 cm down, its snow showed in every wave's trough
+        _i, _j = round((x - BASIN[0]) / 2) + 50, round((BASIN[1] - z) / 2) + 50
+        if 0 <= _i < 101 and 0 <= _j < 101:
+            _bg[_i, _j] = h
+            if (_i, _j) in _cover: h -= 3.6
         verts.append(B(x, z, h))
+json.dump(_bg.round(3).tolist(), open(_jp('bowl_ground.json'), 'w'), separators=(',', ':'))
 faces, far, valley = [], [], []
 NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); the rest is Road_terrainfar, looks only
 for i in range(nx - 1):
@@ -1672,6 +1680,11 @@ for n_, a, r_ in ((1, 76, 49.5), (2, 116.5, 49.5), (3, 146, 41.5), (2, 50, 48.8)
         q_, d_ = _lr.uniform(0, math.tau), .6 + 5.5 * _lr.random() ** .8; x, z = p[0] + math.cos(q_) * d_, p[1] + math.sin(q_) * d_
         if any(math.hypot(x - ox, z - oz) < orr * .9 for ox, oz, orr in OCC[:-1]) or FC_.run_near(x, z)[0] < 4.4 or math.hypot(x - BASIN[0], z - BASIN[1]) < lake_r(math.atan2(x - BASIN[0], z - BASIN[1])) + 1.5: continue
         prop_at('vlitter%d' % _lr.choice((1, 2, 3)), x, z, (math.sin(k), math.cos(k)), gy(x, z) + .03, _lr.uniform(.2, .32))
+for i, s_, d_ in ((6, 1, 3.3), (10, -1, 3.0), (11, -1, 3.7), (17, 1, 3.1), (18, 1, 3.8), (21, -1, 3.2), (28, 1, 3.0), (29, -1, 3.4), (34, 1, 3.2)):   # reeds along the village's river
+    _P = FC_.VILLAGE_RIVER
+    if i + 1 >= len(_P): continue
+    t_ = _P[i + 1, :2] - _P[i, :2]; t_ = t_ / np.linalg.norm(t_); x, z = _P[i, 0] - t_[1] * s_ * d_, _P[i, 1] + t_[0] * s_ * d_
+    if abs(math.hypot(x - BASIN[0], z - BASIN[1]) - 39) > 3.2: prop_at('vreeds', x, z, (math.sin(i * 3.7), math.cos(i * 3.7)), float(_P[i, 2]) + .28, .85 + .05 * (i % 7))
 # rocks along the wild rivers (mountain_road.gd draws each kind as one MultiMesh)
 for _P, _w in FC_.RUNS[:2]:
     for i in range(4, len(_P) - 6):

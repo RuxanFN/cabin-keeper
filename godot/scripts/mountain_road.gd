@@ -172,6 +172,7 @@ func prepare_zone() -> void:
 	clay.free()
 	maples.free()
 	_falls(far)
+	_spray(far)
 	var v := VISTA.instantiate()
 	far.add_child(v)
 	var ridges := []
@@ -572,13 +573,12 @@ func _falls(far: Node3D) -> void:
 					mi.mesh = null
 					continue
 			var big := n.begins_with("Falls")
-			if n.contains("Water") or n.contains("Pool") or n.contains("Foam") or n.begins_with("FallsRiver"):
+			if n.contains("Water") or n.contains("Pool") or n.begins_with("FallsRiver"):
 				var m := ShaderMaterial.new()
 				m.shader = FALLS_WATER
 				var river := n.contains("River")
-				m.set_shader_parameter("kind", 3 if n.contains("Foam") else (1 if river else (0 if n.contains("Pool") else 2)))
+				m.set_shader_parameter("kind", 1 if river else (0 if n.contains("Pool") else 2))
 				m.set_shader_parameter("grain", 3.6 if big else 1.0)
-				m.set_shader_parameter("speed", 1.1 if river else (15.0 if big else 9.0))
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
 			else:
@@ -592,6 +592,14 @@ func _falls(far: Node3D) -> void:
 				else:
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("lift", 0.84)
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("rocky", 1.0)
+
+
+## Drops, mist and the roar where each fall lands (falls_spray.gd). The great falls have two: the ledge half way down, and the pool.
+func _spray(far: Node3D) -> void:
+	var by := func(n: String) -> MeshInstance3D: return far.find_child(n, true, false) as MeshInstance3D
+	FallsSpray.on(by.call("FallsWaterHi"), null, 3.6)
+	FallsSpray.on(by.call("FallsWaterLo"), by.call("FallsPool"), 3.6, 34.0, 420.0, -5.0)
+	FallsSpray.on(by.call("VFallsWater"), by.call("VPool"), 1.0, 7.0, 95.0, -5.0, true)
 
 
 ## The clay rock every mountain is made of (build_mountain_rock.py).

@@ -92,6 +92,10 @@ def stained(name, w, h, r, places, tris, mz, mr):
         def _(c, i=i): c.P(lambda x, y, z: np.maximum(np.where(f(x, z)[1] == i, f(x, z)[0], .05) - .004, np.abs(y + .053) - .012), 0, (-w / 2, w / 2, -.075, -.03, 0, h + r), .004)
 stained('window', B.WW, B.WS, B.WR, [(x, y, B.WB, a) for x, y, _, a in sides(WINY, IX - .015)] + [(g * 4.42, IY0 + .015, B.WB, 180) for g in (-1, 1)], 1500, 1.80, .30)
 
+def glass_light(path, N=512):   # what the sun throws through a nave window: the panes' colours, their leads' shadows gone soft; the window fills the picture's height (church.gd shines it in)
+    f = B.panes(B.WW, B.WS, B.WR, 1.80, .30); H = B.WS + B.WR; g = (np.arange(N) + .5) / N * H * 1.08 - H * .04; x, z = np.meshgrid(g - H / 2, g); d, i = f(x.ravel(), z.ravel())
+    p = np.stack([rgb(q) for q in (0xD9382E, 0x2E5CC8, 0xF0B83A, 0x37A05A)])[i] * ss(-d, -.012, .016)[:, None]; px = np.ones((N * N, 4), np.float32); px[:, :3] = p ** (1 / 2.2)
+    im = bpy.data.images.new('light', N, N); im.pixels.foreach_set(px.ravel()); im.filepath_raw = path; im.file_format = 'PNG'; im.save()
 # ---------------------------------------------------------------- columns, arches, vault
 @piece('column', 3.9, 1000, *[(g * CX, y, FL, 0) for g in (-1, 1) for y in COLY], vox=.0026)
 def _(c):
@@ -106,7 +110,7 @@ arcade('arch', 2.4, -.94, .94, [(g * CX, y, 0, 90) for g in (-1, 1) for y in WIN
 arcade('arch_front', 1.18, -.59, .33, [(g * CX, 4.21, 0, 90) for g in (-1, 1)]); arcade('arch_back', 1.98, -.73, .99, [(g * CX, 20.19, 0, 90) for g in (-1, 1)])
 under = lambda x, y, z, n: n[:, 2] > .3
 def aisle(c, L):
-    c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .80, np.abs(y) - L / 2), np.abs(z) - .013 + .010 * (1 - ss(.10 - np.abs(y / .2 % 1 - .5) * .2, .003, .014))), white, (-.80, .80, -L / 2, L / 2, -.02, .02), .004); [c.box((g * .74, 0, -.10), (.10, L, .10), white, .03) for g in (-1, 1)]
+    c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .80, np.abs(y) - L / 2 - .012), np.maximum(z - .05, -z - .013 + .010 * (1 - ss(.10 - np.abs(y / .2 % 1 - .5) * .2, .003, .014)))), white, (-.80, .80, -L / 2 - .02, L / 2 + .02, -.02, .06), .004); [c.box((g * .74, 0, -.10), (.10, L, .10), white, .03) for g in (-1, 1)]
     if L > 1: c.box((0, 0, -.14), (1.6, .17, .14), white, .035)
 piece('aisle', 2.8, 700, *[(g * 4.495, y, VZ - .02, 0) for g in (-1, 1) for y in COLY], hide=under)(lambda c: aisle(c, 2.4))
 piece('aisle_end', 2, 300, *[(g * 4.495, 20.80, VZ - .02, 0) for g in (-1, 1)], hide=under)(lambda c: aisle(c, .8))

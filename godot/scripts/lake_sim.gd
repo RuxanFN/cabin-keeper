@@ -9,6 +9,7 @@ const CELL := 0.09
 const SIZE := N * CELL
 const PROBES := 64
 
+var n := N                        ## cells a side: the lake's N, fewer for a pool (falls_spray.gd)
 var heights := PackedFloat32Array()
 var origin := Vector2.ZERO        ## the window's corner, zone space
 var tex: Array[Texture2DRD] = [Texture2DRD.new(), Texture2DRD.new()]
@@ -22,12 +23,13 @@ var _out: RID
 var _asked := false
 
 
-static func make(shore: PackedFloat32Array, side: int) -> LakeSim:
+static func make(shore: PackedFloat32Array, side: int, cells := N) -> LakeSim:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null:
 		return null
 	var s := LakeSim.new()
 	s._rd = rd
+	s.n = cells
 	s.heights.resize(PROBES)
 	RenderingServer.call_on_render_thread(s._build.bind(shore, side))
 	return s
@@ -47,11 +49,11 @@ func _build(shore: PackedFloat32Array, side: int) -> void:
 	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
 	var st := _rd.texture_create(f, RDTextureView.new(), [shore.to_byte_array()])
 	f.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
-	f.width = N
-	f.height = N
+	f.width = n
+	f.height = n
 	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
 	var none := PackedByteArray()
-	none.resize(N * N * 16)
+	none.resize(n * n * 16)
 	var t: Array[RID] = [_rd.texture_create(f, RDTextureView.new(), [none]), _rd.texture_create(f, RDTextureView.new(), [none])]
 	_params = _rd.storage_buffer_create(PARAMS * 16)
 	_out = _rd.storage_buffer_create(PROBES * 4)
@@ -77,7 +79,7 @@ const PARAMS := 3 + 24 + 4 + 16 + 12 + PROBES   ## vec4s in the shader's block P
 
 ## One tick. Each array is padded to the room the shader has for it.
 func step(focus: Vector2, now: float, shelf: float, grid: Vector4, hulls: PackedVector4Array, wash: PackedVector4Array, drops: PackedVector4Array, posts: PackedVector4Array, probes: PackedVector4Array) -> void:
-	var o := ((focus - Vector2.ONE * SIZE * 0.5) / (CELL * 2.0)).round() * CELL * 2.0   # by twos: the drawn mesh has a point every second cell
+	var o := ((focus - Vector2.ONE * n * CELL * 0.5) / (CELL * 2.0)).round() * CELL * 2.0   # by twos: the drawn mesh has a point every second cell
 	var moved := ((o - origin) / CELL).round()
 	origin = o
 	var p := PackedVector4Array([Vector4(o.x, o.y, CELL, 1.0 / 60.0), Vector4(moved.x, moved.y, fmod(now, 1000.0), shelf), grid])
@@ -94,7 +96,7 @@ func _dispatch(p: PackedByteArray, from: int) -> void:
 	var l := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(l, _pipe)
 	_rd.compute_list_bind_uniform_set(l, _sets[from], 0)
-	_rd.compute_list_dispatch(l, N / 8, N / 8, 1)
+	_rd.compute_list_dispatch(l, n / 8, n / 8, 1)
 	_rd.compute_list_end()
 	if not _asked:
 		_asked = _rd.buffer_get_data_async(_out, _heard) == OK

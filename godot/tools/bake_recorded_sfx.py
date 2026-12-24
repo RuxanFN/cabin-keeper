@@ -10,6 +10,8 @@
 #   shovel.mp3        -> baked/shovel_rec_0..2.wav: its three scoops, one per dig
 #   tree_fall.mp3     -> baked/tree_fall_0.wav (softened, quiet): from 1.65 s before the crash, so the crash lands as the pine hits the snow
 #                        (chopping.gd: .5 s creak + 1.15 s fall after the last blow)
+#   waterfall.mp3     -> baked/waterfall_loop.wav: Maplewood Falls (falls_spray.gd): 24 s of the steady roar, looped, its hiss rolled off so it sits
+#                        under the music and the wind (freesound community, pixabay.com: freesound_community-waterfall-26589)
 # The baked/ ones are added to baked/index.json (a full `node bake_sfx.mjs` rewrites it: run this again after).
 # Run: python godot/tools/bake_recorded_sfx.py   (needs numpy, node and Edge or Chrome for tools/decode_mp3.mjs).
 # The cut points come from each file's loudness (20-50 ms RMS); re-check them if a source recording is replaced.
@@ -86,6 +88,13 @@ sh = load('shovel')
 for i, (a, b) in enumerate(((.40, 1.05), (1.56, 2.30), (2.92, 3.70))):
     save('baked/shovel_rec_%d.wav' % i, cut(sh, a, b, .005, .15), .7)
 save('baked/tree_fall_0.wav', soften(cut(load('tree_fall'), 2.9, 7.6, .05, .8), 3800), .45)   # quieter and rounder
+
+wf = load('waterfall')
+F = np.fft.rfft(wf); hz = np.fft.rfftfreq(len(wf), 1 / SR)
+wf = np.fft.irfft(F * (hz / np.hypot(hz, 45)) / (1 + (hz / 2600) ** 2) ** .5, len(wf))   # no rumble below 45 Hz, 6 dB an octave off above 2.6 kHz
+s0, L, X = int(2 * SR), 24 * SR, 3 * SR; k = np.linspace(0, np.pi / 2, X); roar = wf[s0:s0 + L].copy()   # equal power: two stretches of noise, blended straight, dip in the middle
+roar[:X] = wf[s0 + L:s0 + L + X] * np.cos(k) + wf[s0:s0 + X] * np.sin(k)
+save('baked/waterfall_loop.wav', roar, .6)
 
 idx_path = os.path.join(SFX, 'baked', 'index.json')
 idx = json.load(open(idx_path, encoding='utf-8'))

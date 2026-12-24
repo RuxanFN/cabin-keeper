@@ -60,7 +60,7 @@ def shingles(c, X, L, bare, snow=.075, th=.07):
     def d(x, y, z):
         u, r, q = cell(x, y); t = (y + L / 2) / .30 - r; lift = .045 * (1 - t) - .022 * (1 - ss(np.abs(u % 1 - .5), .5, .42)) + .012 * q
         return smax(soft([np.abs(x) - X, np.abs(y) - L / 2, np.abs(z) - th], .02), z - .035 - lift, .008)
-    c.P(d, lambda x, y, z: (lambda q: mix(pick((h.roofc, tone(h.roofc, 1.22), tone(h.roofc, .84)), q[2]), tone(h.roofc, 1.4), .25 * ss(noise(x, y, z, 6), 0, 1)))(cell(x, y)), (-X - .02, X + .02, -L / 2 - .02, L / 2 + .02, -th - .03, .12), .006)
+    c.P(d, of(lambda x, y, z: (lambda q: mix(pick((h.roofc, tone(h.roofc, 1.22), tone(h.roofc, .84)), q[2]), tone(h.roofc, 1.4), .25 * ss(noise(x, y, z, 6), 0, 1)))(cell(x, y)), 'wood', 0), (-X - .02, X + .02, -L / 2 - .02, L / 2 + .02, -th - .03, .12), .006)
     c.P(lambda x, y, z: smax(np.abs(z - .06 - snow) - snow - .03 * noise(x, y, z * 0, 1.8), np.maximum(np.abs(x) - X + .04, np.maximum(y - L / 2 - .04, -y - L / 2 + bare + .16 * np.sin(x * 1.7 + 1) + .08 * np.sin(x * 4.3))), .09), snowy, (-X, X, -L / 2, L / 2 + .05, .0, .16 + 2 * snow), .025)
 both = lambda: ((0, D / 2, 0, YAW), (0, D / 2, 0, YAW + 180))
 @piece('roof', 8, 3700, *both(), vox=.0028, hide=lambda x, y, z, n: (n[:, 2] < -.3) & (np.abs(x) < U - .1) & (y > -V + .1))
@@ -135,7 +135,7 @@ else:
     def _(c):
         for x in np.arange(-PW / 2 + .09, PW / 2, .183): c.box((x, -PD / 2 - .02, FL - .07), (.170, PD + .06, .07), deck, .014)
         c.box((0, -PD + .03, .02), (PW - .04, .07, FL - .08), cream, .02); [c.box((g * (PW / 2 - .03), -PD / 2, .02), (.07, PD - .1, FL - .08), cream, .02) for g in (-1, 1)]
-        for k in range(2): c.box((0, -PD - .18 - k * .30, -.15), (1.5, .34, FL - .11 - k * .13 + .15), wood(STONES[0], STONES[1], 9, .6), .04, .01, .006)
+        for k in range(2): c.box((0, -PD - .18 - k * .30, -.15), (1.5, .34, FL - .11 - k * .13 + .15), stony(STONES[0], STONES[1], 9, .6), .04, .01, .006)
         doormat(c, -.24, FL - .002, .8, 0xA57C48, h.door)
         for x in (-PW / 2 + .12, -.78, .78, PW / 2 - .12):
             c.lathe([(0, 0), (.085, 0), (.085, .16), (.055, .20), (.07, .5), (.05, 1.0), (.045, 1.9), (.075, 1.96), (.075, 2.02), (.05, 2.05), (.085, 2.12), (.085, 2.30), (0, 2.30)], cream, (x, -PD + .12, FL), .01)
@@ -198,7 +198,7 @@ def own_house06(c):   # Rosie, the baker: a gingerbread man to greet you, a sack
     c.line([(-.25 + .075 * math.sin(a), .004, .735 - .06 * math.cos(a)) for a in np.linspace(-1.1, 1.1, 9)], .011, 0xF6F0E4, n=1); [c.ball((-.25, -.055, z), .020, 0xC23A2E) for z in (.40, .50)]
     sack(c, .30, .06, .17, .42)
 def own_house08(c):   # Otto, the old miller: a worn millstone against the wall, two flour sacks
-    s = wood(STONES[2], STONES[0], 14, .6)
+    s = stony(STONES[2], STONES[0], 14, .6)
     with c.at((-.12, .10, .43), ax=-12):
         c.P(lambda x, y, z: smax(np.maximum(np.hypot(x, z) - .42 + .012 * noise(x, y, z, 9), np.abs(y) - .07), .075 - np.hypot(x, z), .02) + .010 * (1 - ss(np.abs((np.arctan2(z, x) * 8 / math.pi) % 1 - .5), .04, .12)) * (y < -.05), s, (-.46, .46, -.10, .10, -.46, .46), .01)
         c.torus((0, 0, 0), .42, .022, IRON, axis=1)

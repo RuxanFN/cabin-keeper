@@ -27,9 +27,8 @@ def tone(n, dark, t): t = np.clip(t, 0, 1).reshape(-1, 1); return np.ones((n, 3)
 def woodtone(axis=0, f=26, amt=.42, seed=0.0):
     """Long wandering streaks along an axis, over broad soft patches."""
     def c(x, y, z):
-        a = [x + seed, y + seed * .7, z - seed]; l = a.pop(axis); w = .05 * np.sin(l * 1.7 + seed) + .02 * np.sin(l * 5.1 + 1)
-        s = ss(np.sin((a[0] + w) * f + 1.7 * np.sin((a[1] + w) * f * .8)), -.1, 1)
-        return tone(len(x), SHADE, amt * s + .16 * ss(noise(x + seed, y, z, 2.3), 0, 1))
+        a = [x + seed, y + seed * .7, z - seed]; l = a.pop(axis)
+        return tone(len(x), SHADE, .16 * ss(noise(x + seed, y, z, 2.3), 0, 1)) * wood_tone(l, a[0], a[1], amt / .42)[:, None]
     return c
 def mottle(f=9, amt=.3, dark=(.62, .58, .55)): return lambda x, y, z: tone(len(x), dark, amt * ss(noise(x, y, z, f), -.1, 1))
 SNOWTONE = lambda x, y, z: tone(len(x), (.80, .86, .94), .45 * ss(noise(x, y, z, 5), 0, 1))
