@@ -615,6 +615,7 @@ func _park_at_end(ready: Callable) -> bool:
 
 ## Each part of the town (CheckRun.TOWN), one after the other; a failure doesn't stop the rest.
 func _town_checks(ok: String) -> void:
+	GameState.n.open = false   # the night clock waits while the sign says Closed: the checks outlast a night, and dawn's cutscene froze the keeper
 	await CheckRun.part("gas", func():   # gas_station.gd: park by pump A, hold E, fill
 		var pace := Engine.time_scale
 		Engine.time_scale = 1.0   # the game's own physics step: at 4x the parked wagon's springs can rock it for ever

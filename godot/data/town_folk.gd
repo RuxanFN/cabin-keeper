@@ -111,7 +111,7 @@ const CLERK_DAYS := {
 	"cafe": [5.5, 13.0, "bridge_rail", 14.0, 28.0], "diner": [5.5, 14.5, "home_house14", 15.25, 27.0],
 	"records": [5.5, 12.5, "bench_square_2", 13.5, 26.0], "post": [5.5, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
-	"gas": [5.75, 19.0, 27.0], "garage": [6.0, 19.5, 27.25],
+	"gas": [5.75, 19.0, 27.5], "garage": [6.0, 19.5, 27.75],
 }
 
 
