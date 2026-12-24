@@ -1297,36 +1297,89 @@ YARDS = {
     'slide': [(18.5, -64, 0)],
     'seesaw': [(22.5, -62, -20)],
     'firering': [(17, -70, 0)],
-    'garden': [(18.5, -56.3, 15), (24.7, -21, 90)],
-    'scarecrow': [(21.6, -57.8, 10)],
-    'clothesline': [(26, -57, 8), (76, -69.2, 15)],
+    'garden': [(6.4, -74, 0), (24.7, -21, 90)],
+    'scarecrow': [(9.3, -74, 10)],
+    'clothesline': [(24.2, -55.9, 10), (76, -69.2, 15)],
     'woodpile': [(31.8, -57.4, -60), (17, 19.6, 180), (-14.5, -22.4, 180)],
     'cart': [(29, -64, -70)],
     'boulders': [(28.5, -72.5, 0), (19, -79.5, 60), (-3.6, -61, 30), (84.5, -70, 0), (39.9, -14, 0), (97.4, -13.2, 0), (-7, -52.5, 0), (44, 38.6, 0)],
-    'doghouse': [(30.7, -54.6, 150)],
-    'rail': [(4.8, -74.2, -6), (7.25, -73.95, -6), (9.7, -73.7, -6), (18.2, -74.9, -5)],
+    'doghouse': [(28.4, -56.4, 150)],
+    'rail': [(x_, z_, 0) for x_ in (4.8, 7.1, 9.4) for z_ in (-76.3, -71.7) if (x_, z_) != (7.1, -71.7)] + [(x_, z_, 90) for x_ in (3.65, 10.55) for z_ in (-75.15, -72.85)],   # round the vegetable patch, a way in on the near side
     'firsign': [(93.2, -46.8, 30)],
     'fir': [(85.8, -60.0, 0), (86.5, -57.7, 40), (85.8, -55.4, 80), (86.5, -53.1, 120), (88.0, -60.0, 70), (88.7, -57.7, 110), (88.0, -55.4, 150), (88.7, -53.1, 190), (90.2, -60.0, 140), (90.9, -57.7, 180), (90.2, -55.4, 220), (90.9, -53.1, 260)],
     'sleigh': [(79.6, -46.4, 20), (88, 2.6, -160)],
     'well': [(91.6, -42.6, 20)],
-    'drystone': [(93.2, -63.5, 90), (93.2, -61.0, 90), (93.2, -58.5, 90), (93.2, -56.0, 90)],
+    'drystone': [(88.4 + u_, -56.6 + v_, 0) for u_ in (-3.6, -1.2, 1.2, 3.6) for v_ in (-4.66, 4.66) if (u_, v_) != (1.2, 4.66)] + [(88.4 + u_, -56.6 + v_, 90) for u_ in (-4.66, 4.66) for v_ in (-3.6, -1.2, 1.2, 3.6)],   # round the fir lot, a way in on the church's side
     'moose': [(57.2, -40.2, -90)],
     'notice': [(57.4, -45.2, -90)],
     'bushes': [(57.6, -35.6, -80), (24.6, -12.7, 0), (100.5, -13.4, 40), (-6.2, -22.6, 180), (-15.6, 22, 0)],
     'bikes': [(43.2, -24.2, 90)],
     'snowman': [(52.6, 3.4, 170), (23.5, 19, 150), (-4, 14, 0)],
-    'birdtable': [(26.8, 18, 200), (84.6, 1.9, 20), (-3.8, -44.6, 60), (81.8, -41, 0)],
+    'birdtable': [(26.8, 18, 200), (84.6, 1.9, 20), (-2.6, -43.0, 60), (81.8, -41, 0)],
     'rowboat': [(40.4, 29.6, 80), (69.6, 33.6, 10)],
     'chopping': [(19.6, 20.2, 0), (-9.8, -34.6, 0)],
-    'mailbox0': [(-0.51, -28.49, 65), (25.51, -45.87, 12), (64.02, -68.17, -98), (46.05, 2.57, -166)],
-    'mailbox1': [(4.9, -35.74, 44), (19.72, -31.27, -154), (79.82, 13.99, 156)],
-    'mailbox2': [(14.67, -42.32, 26), (61.97, -60.1, -106), (24.28, 6.33, -180)],
-    'picket': [(-2.14, -23.73, 79), (-1.63, -25.79, 74), (1.14, -31.62, 55), (2.4, -33.27, 50), (7.52, -38.13, 38), (9.19, -39.33, 34), (10.93, -40.45, 31), (17.89, -43.82, 21), (19.82, -44.51, 18), (21.8, -45.12, 16), (28.98, -46.63, 9), (31.02, -46.89, 7), (22.45, -32.3, -159), (16.66, -29.45, -148), (63.37, -64.85, -103), (62.88, -62.85, -105), (61.06, -56.66, -108), (60.42, -54.72, -108), (59.78, -52.77, -109), (84.28, 16.16, 156), (82.41, 15.32, 156), (76.48, 12.78, 158), (74.53, 12.12, 173), (27.18, 6.33, -177), (50.76, 0.72, -148), (48.86, 1.73, -157), (42.58, 3.27, -172), (40.55, 3.59, -167)],
 }
+# The houses' picket fences, closed all the way round (Christian, 2026-12-23: "actually be enclosed and work like fences"). In the house's own
+# metres (right along its front wall, out from it): where a run starts, then its sides as pickets counted Left, Right, Back, Forward, a post at
+# every turn. A run ends at the gate or against the house. (hinge x, leaf's way) for each gate leaf; the letter box stands inside, by the front.
+PICKET = .225; run_len = lambda n: n * PICKET + .1   # post to post
+DOUBLE = [(-.9625, 'L'), (.9625, 'R')]               # two leaves folded back along the fence, the steps between them
+HOUSE_YARDS = {
+    'house01': ([(-.9625, 1.85, 'L16 B54 R40 F54 L15')], DOUBLE, (-2.1, 1.49)),
+    'house02': ([(2.3625, .95, ''), (3.6125, .95, 'R8 B49 L43 F15')], [(2.3625, 'B')], (5.0, .59)),
+    'house03': ([(-.9625, 1.9, 'L16 B50 R41 F50 L16')], DOUBLE, (-2.1, 1.54)),
+    'house04': ([(-.9625, 2.4, 'L16 B52 R41 F52 L16')], DOUBLE, (-2.1, 2.04)),
+    'house06': ([(-.9625, 1.2, 'L16 B37 R39 F37 L14')], DOUBLE, (-2.05, .84)),
+    'house08': ([(-.9625, 1.9, 'L15 B54 R40 F54 L16')], DOUBLE, (-2.1, 1.54)),
+    'house09': ([(-2.3625, .95, ''), (-3.6125, .95, 'L4 B38 R36 F8')], [(-2.3625, 'B')], (-4.2, .59)),
+    'house12': ([(-.9625, 1.9, 'L16 B46 R41 F46 L16')], DOUBLE, (-2.1, 1.54)),
+    'house14': ([(-2.3625, 1.4, ''), (-3.6125, 1.4, 'L3 B46 R31 F10')], [(-2.3625, 'B')], (-4.02, .9)),
+    'house15': ([(-.9625, 1.6, 'L16 B48 R24 F9'), (.9625, 1.6, 'R11 B8')], DOUBLE, (-2.1, 1.24)),
+}
+WAY = {'L': (-1, 0, -90), 'R': (1, 0, 90), 'B': (0, -1, 180), 'F': (0, 1, 0)}
+FENCED = []   # every fence post and picket's place, for the checks
+for i_, (key, (runs, leaves, box)) in enumerate(HOUSE_YARDS.items()):
+    b_ = next(b for b in LAYOUT['buildings'] if b['key'] == key); a_ = b_['yaw']; w2, d_, porch_ = b_['w'] / 2, b_['d'], b_['porch']
+    f_ = np.array([math.sin(a_), math.cos(a_)]); r_ = np.array([f_[1], -f_[0]]); o_ = np.array([b_['x'], b_['z']]) + f_ * d_ / 2
+    W_ = lambda u, v: o_ + r_ * u + f_ * v
+    def stand(name, u, v, turn, ends=((0, 0),)):   # on the lowest ground under it
+        q = [W_(u + e, v + g) for e, g in ends]; hs = [float(ground_h(*p)) for p in q]
+        assert max(hs) - min(hs) < .15, 'HOUSE_YARDS: %s: %s at %.2f, %.2f is on a slope' % (key, name, u, v)
+        prop('Yard_' + name, *W_(u, v), a_ + math.radians(turn), min(hs) - .02); return q
+    ends_, mine = [], []
+    for u, v, sides in runs:
+        ends_.append((u, v)); mine += stand('fencepost', u, v, 0)
+        for s_ in sides.split():
+            c_, n_ = s_[0], int(s_[1:]); du, dv, turn = WAY[c_]; at_ = .05
+            out = {'L': 0, 'R': 180, 'B': -90, 'F': 90}[c_] + (180 if sides[0] == 'R' else 0)   # the pickets' faces outward: anticlockwise round the house, or clockwise
+            left = n_
+            while left:
+                k_ = 9 if left >= 9 else 3 if left >= 3 else 1; m_ = at_ + k_ * PICKET / 2; h_ = k_ * PICKET / 2
+                mine += stand({9: 'picket', 3: 'picket3', 1: 'picket1'}[k_], u + du * m_, v + dv * m_, out, [(du * e, dv * e) for e in np.linspace(-h_, h_, 5)])
+                at_ += k_ * PICKET; left -= k_
+            u, v = u + du * run_len(n_), v + dv * run_len(n_); mine += stand('fencepost', u, v, 0)
+        if sides: ends_.append((u, v))
+    for u, v in ends_:   # every run ends at the gate, the porch or the house: nothing left open
+        wall = math.hypot(max(abs(u) - w2, 0), max(-d_ - v, v, 0)); gate = min((abs(abs(u) - g) for g in (.9625, 2.3625, 3.6125)), default=9) < .01 and abs(v - runs[0][1]) < .01
+        assert wall < .36 or gate, 'HOUSE_YARDS: %s: the fence stops short at %.2f, %.2f' % (key, u, v)
+    for u, c_ in leaves:   # open: folded back inside the fence, or back beside the porch
+        v = runs[0][1]; g_ = 1 if c_ == 'R' else -1
+        stand('gate', *((u + .10, v - .52) if c_ == 'B' and u < 0 else (u - .10, v - .52) if c_ == 'B' else (u + g_ * .50, v - .11)), 90 if c_ == 'B' else 0)
+    stand('mailbox%d' % (i_ % 3), box[0], box[1], 0)
+    M_ = np.array(mine)
+    for o_key, c, hs, ax in FOOT:   # clear of its own house and porch, and of everyone else's
+        q = M_ - c; assert (np.hypot(np.maximum(np.abs(q @ ax[0]) - hs[0], 0), np.maximum(np.abs(q @ ax[1]) - hs[1], 0)) > .11).all(), 'HOUSE_YARDS: %s runs into %s' % (key, o_key)
+    if porch_: q = M_ - o_; assert not ((np.abs(q @ r_) < 2.28) & (q @ f_ > 0) & (q @ f_ < porch_ + .75)).any(), 'HOUSE_YARDS: %s runs through its porch' % key
+    assert net_sd(M_[:, 0], M_[:, 1]).min() > NET_WALK and paved_sd(M_[:, 0], M_[:, 1]).min() > 0 and river_d(M_[:, 0], M_[:, 1]).min() > RW + 1.6, 'HOUSE_YARDS: %s is on a road, a walk or water' % key
+    LAYOUT['trees'] = [t for t in LAYOUT['trees'] if np.hypot(M_[:, 0] - t['x'], M_[:, 1] - t['z']).min() > CROWN[t['kind']] * t['s'] + .1]   # no pine's boughs through a fence
+    for t in LAYOUT['maples']: assert np.hypot(M_[:, 0] - t['x'], M_[:, 1] - t['z']).min() > .5, 'HOUSE_YARDS: %s runs through the maple at %s, %s' % (key, t['x'], t['z'])
+    for k_, F_ in FENCED: assert np.hypot(M_[:, None, 0] - F_[None, :, 0], M_[:, None, 1] - F_[None, :, 1]).min() > .3, 'HOUSE_YARDS: %s runs into %s' % (key, k_)
+    FENCED.append((key, M_))
 for n_, at_ in YARDS.items():
-    r_ = .15 if n_ in ('picket', 'rail', 'drystone') or n_.startswith('mailbox') else .5   # on a slope it stands on its lowest corner
+    r_ = .15 if n_ in ('rail', 'drystone') else .5   # on a slope it stands on its lowest corner
     for x_, z_, a_ in at_:
         assert float(net_sd(x_, z_)) > NET_WALK and float(paved_sd(x_, z_)) > 0 and foot_d(x_, z_) > .3 and pdist([(x_, z_)], RIVER)[0][0] > RW + 1, 'YARDS: %s at %s, %s is on a road, a walk, water or a building' % (n_, x_, z_)
+        for k_, F_ in FENCED: assert np.hypot(F_[:, 0] - x_, F_[:, 1] - z_).min() > (.75 if n_ in ('doghouse', 'chopping', 'snowman') else .4), 'YARDS: %s at %s, %s touches the fence of %s' % (n_, x_, z_, k_)
         prop('Yard_' + n_, x_, z_, math.radians(a_), min(float(ground_h(x_ + i_ * r_, z_ + j_ * r_)) for i_ in (-1, 0, 1) for j_ in (-1, 0, 1)) - .02)
 LAYOUT['box'] = list(TB)
 DATA = os.path.join(OUT, '..', '..', 'data')
