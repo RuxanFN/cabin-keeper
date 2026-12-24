@@ -255,7 +255,7 @@ if __name__ == "__main__":
         for i, im in enumerate(ims): b = im.resize((156, 162), 0); sheet.paste(b, (i % 9 * 170 + 7, i // 9 * 180 + 6), b)
         sheet.save(sys.argv[1]); sys.exit()
     for f, im in zip(ALL, ims): im.save(f"assets/px/up_{f.__name__}.png")
-    coin = ["..###..", ".#HHg#.", "#HHggo#", "#Hgggo#", "#ggggo#", ".#goo#.", "..###.."]   # SignBtn's coin
+    coin = ["..###..", ".#HHg#.", "#HHggo#", "#Hgggo#", "#ggggo#", ".#goo#.", "..###.."]   # the small coin
     im = Image.new("RGBA", (7, 7))
     for y, row in enumerate(coin):
         for x, k in enumerate(row):

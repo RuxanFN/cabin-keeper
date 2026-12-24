@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://co7f5vpcyl12e"
-path="res://.godot/imported/lantern.png-340b7b11a72b2015d0f89701fc40e66f.ctex"
+uid="uid://cgidhebdqa6up"
+path="res://.godot/imported/bracket.png-97294def5d1ebae93e5ad656b252f635.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/lantern.png"
-dest_files=["res://.godot/imported/lantern.png-340b7b11a72b2015d0f89701fc40e66f.ctex"]
+source_file="res://assets/ui/pixel/bracket.png"
+dest_files=["res://.godot/imported/bracket.png-97294def5d1ebae93e5ad656b252f635.ctex"]
 
 [params]
 
