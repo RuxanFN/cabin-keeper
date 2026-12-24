@@ -373,6 +373,40 @@ HAND = ["...##.........", "..#yy#........", "..#yr#........", "..#yr#........", 
 
 def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 
+# the loading screen's railway (scripts/loading_rail.gd): the engine without its drivers, a driver in four turns, the halt with its signal
+ENGINE = ["..................#######...",
+          ".sssssssss........#NNDDn#...",
+          "sstttttttss..##....#Dnn#....",
+          "###########.#gG#...#Dn#.....",
+          ".#nnnnnnn#..#go#...#Dn#.###.",
+          ".#nGGgnGg####oo#####Dn###GG#",
+          ".#nGggngo#NNNNoNNNNNNoNDnGG#",
+          ".#nggongo#DDDDoDDDDDDoDDn##.",
+          ".#nnnnnnn#nnnnonnnnnnonnn#..",
+          ".#nnnnnnn#nnnnonnnnnnonnn#..",
+          ".#ooooooo#################..",
+          "##nnnnnnnnnnnnnnnnnnnnffFF#.",
+          "............................"[:28],
+          "....................###.#fF#",
+          "....................#D#.##fF",
+          "....................###.####"]
+DRIVER = [[".###.", "#DND#", "#nNn#", "#DND#", ".###."], [".###.", "#NnD#", "#nNn#", "#DnN#", ".###."],
+          [".###.", "#DnD#", "#NNN#", "#DnD#", ".###."], [".###.", "#DnN#", "#nNn#", "#NnD#", ".###."]]
+HALT = ["....ssss.............",
+        "..ssttttsss..........",
+        "ssttttttttsss........",
+        "#############..###...",
+        ".#wwwwwwwww#..#...#..",
+        ".#wGGwwxxxw#..#...#..",
+        ".#wGgwwxxxw#..#...#..",
+        ".#hggwhxxxw#...###...",
+        ".#wwwwwxoxw#....D....",
+        ".#llllwxxxl#....D....",
+        ".#wwwwwxxxw#....D....",
+        "ttttttttttttttttDtttt",
+        "#mmmmmmmmmmmmmmmmmmm#",
+        "#####################"]
+
 if __name__ == "__main__":
     panel().save("panel")
     states("plank", 0, False); states("plank_b", 0, False, shift=23); states("plank_c", 0, False, shift=45); states("plank_snow", 4, True); states("tab", 0, False, 15, False)
@@ -390,3 +424,5 @@ if __name__ == "__main__":
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
+    Art(28, 16).map(0, 0, ENGINE).save("rail_engine"); Art(21, 14).map(0, 0, HALT).save("rail_halt")
+    for n, d in enumerate(DRIVER): Art(5, 5).map(0, 0, d).save(f"rail_driver_{n}")
