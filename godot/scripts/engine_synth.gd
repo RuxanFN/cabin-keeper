@@ -12,13 +12,23 @@ const SND := "res://assets/sfx/car/"
 const RPM := [800.0, 1300.0, 2000.0, 2900.0, 4000.0, 5200.0]   ## must match LOOP_RPM in bake_engine.py
 const WAGON := [700.0, 1050.0, 1500.0, 2000.0, 2600.0, 3400.0, 4500.0]
 const WAGON_DB := [[-7.5, -2.9], [-1.0, 1.3]]   ## idle, redline: [off, on] the throttle; as loud as the six was there
+const FAR := 6.0          ## unit size: how loud it carries to the chase camera, 7 m off
+const CAB_ENGINE := 2.4   ## the same at the driver's ears, 1.4 m off: with FAR all of it hit the volume cap there, and the tyres and
+const CAB_NOISE := 0.7    ## the wind hissed as loud as the engine (Kevin, 2026-12-24)
 
 var wagon := false   ## the wagon's loops, not the boat's; set before it enters the tree
 var rpm := 0.12
 var thr := 0.0
 var on := 0.0
 var speed := 0.0
-var inside := true   ## kept for drive_car; see the shortcut above
+var inside := false:   ## heard from the driver's seat
+	set(v):
+		if v == inside:
+			return
+		inside = v
+		for p in _on + _off:
+			p.unit_size = CAB_ENGINE if v else FAR
+		_wind.unit_size = CAB_NOISE if v else FAR
 
 var _on: Array[AudioStreamPlayer3D] = []
 var _off: Array[AudioStreamPlayer3D] = []
@@ -46,7 +56,7 @@ func _loop(n: String) -> AudioStreamPlayer3D:
 		st.loop_end = roundi(st.get_length() * st.mix_rate)
 	p.stream = st
 	p.bus = "SFX"
-	p.unit_size = 6.0
+	p.unit_size = FAR
 	add_child(p)
 	return p
 

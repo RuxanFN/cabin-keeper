@@ -729,6 +729,7 @@ func _roll_sound(dt: float) -> void:
 		var p: AudioStreamPlayer3D = pair[0]
 		var g: float = loud * pair[1]
 		p.volume_db = linear_to_db(maxf(g, 0.0001)) - 4.0
+		p.unit_size = EngineSynth.CAB_NOISE if driving and view_fp else EngineSynth.FAR
 		p.pitch_scale = pair[2] + spd * 0.025
 		if g > 0.01 and not p.playing:
 			p.play(randf() * 3.5)
