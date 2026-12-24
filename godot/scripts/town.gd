@@ -61,6 +61,7 @@ func _dress() -> void:
 	for l in layout.get("lamps", []):
 		var lamp := LAMP.instantiate()
 		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
+		lamp.late = clampf(remap(float(l.x), -20.0, 190.0, 0.0, 0.4), 0.0, 0.4)   # 40 s from one end of town to the other
 		add_child(lamp)
 	for e in find_children("BridgeLight_*", "", true, false):   # the covered bridge's string lights (town_map.py): the lamps' warm light, on at dusk
 		var bl := Node3D.new()
@@ -75,6 +76,7 @@ func _dress() -> void:
 		o.omni_attenuation = 1.4
 		bl.add_child(o)
 		bl.set_script(LAMP_SCRIPT)
+		bl.late = 0.1
 		e.add_child(bl)
 	for l in layout.get("signals", []):   # the traffic lights where Main Street meets the square (traffic_signal.gd)
 		var sg := SIGNAL.instantiate()

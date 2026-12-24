@@ -8,7 +8,9 @@ class_name TownHold
 
 const GEAR := preload("res://assets/models/town_props.glb")
 const MODEL := {"rod": "Item_icerod", "knit": "Item_knitting", "bag": "Item_paperbag"}
-const EYES_ON := {"knit": 0.42, "rod": 0.3}   ## how far the head tips down to what they're at
+const BROOM := preload("res://assets/models/broom.glb")
+const BEND := {"shovel": 0.3, "broom": 0.1}    ## how far they lean into it at work
+const EYES_ON := {"knit": 0.42, "rod": 0.3, "shovel": 0.35, "broom": 0.35}   ## how far the head tips down to what they're at
 const IN := 0.25                              ## s: a prop comes out and goes away this fast
 const BEAT := {"mug": 2.8, "rod": 3.4, "knit": 3.0}   ## s: a sip, a lift of the rod, a look up from the needles
 const MUG_AT := Vector3(0.072, 0.05, 0.0)     ## the mitten on the cup's handle, from the cup's foot
@@ -18,6 +20,7 @@ const LAP := 0.27                             ## m, the knitting's needles above
 
 
 ## Put `kind` ("rod", "knit", "mug", "bag") in `b`'s hands, or "" to put away what's there. `s` is their TownIdle dictionary;
+## A shovel or broom is worked while TownChores sets `s.work`, else leaned on.
 ## a rod's line reaches `s.water` (world height) while they face `s.out` (the body's yaw), if they're set, and `s.cocoa` puts the marshmallows in a cup.
 static func give(b: Guest, s: Dictionary, kind: String) -> void:
 	if s.hold == kind:
@@ -47,9 +50,22 @@ static func give(b: Guest, s: Dictionary, kind: String) -> void:
 		item.scale = Vector3.ONE * MUG_SCALE
 		for m in item.find_children("Mallow*", "Node3D", true, false):
 			m.visible = s.get("cocoa", false)
+	elif kind == "shovel":
+		item = Hands.clone_item("Item_shovel")
+		var bed := item.find_child("ShovelLoad", true, false) as Node3D
+		var lump := Hands.clone_item("Item_snowload")
+		lump.name = "Lump"
+		lump.transform = Hands._rel(bed, item) if bed else Transform3D.IDENTITY
+		lump.hide()
+		item.add_child(lump)
+		# its shaft leans back from the blade: stood up along Y, through the middle of the grip
+		var low := Hands._rel(item.find_child("ShovelFerrule", true, false), item).origin
+		var bar := Hands._rel(item.find_child("ShovelGripBar", true, false), item).origin
+		item.quaternion = Quaternion((bar - low).normalized(), Vector3.UP)
+		item.position = -(item.quaternion * bar) * Vector3(1, 0, 1)
 	else:
-		var g := GEAR.instantiate()
-		item = g.get_node(MODEL[kind])
+		var g := (BROOM if kind == "broom" else GEAR).instantiate()
+		item = g.get_node("Item_broom" if kind == "broom" else MODEL[kind])
 		g.remove_child(item)
 		g.free()
 		item.transform = Transform3D.IDENTITY
@@ -99,6 +115,8 @@ static func pose(b: Guest, s: Dictionary, dt: float, mode: String) -> void:
 			_reach(b, s, 0, _front(b, rest).lerp(lips + tilt * (MUG_AT - MUG_RIM), k), dt)
 			p.basis = tilt.scaled(p.scale)
 			p.position = _hand(b, 0) - tilt * MUG_AT
+		"shovel", "broom":
+			_pole(b, s, p, dt)
 		"rod":
 			var aside := smoothstep(0.2, 0.7, _turned(b, s))   # turned to talk: upright, out of everyone's way
 			_reach(b, s, 1, _front(b, Vector3(-0.17 - 0.1 * aside, 0.98 + sunk + 0.12 * k, 0.28 - 0.03 * k)), dt)
@@ -115,6 +133,54 @@ static func pose(b: Guest, s: Dictionary, dt: float, mode: String) -> void:
 			if not n.has_meta("at"):
 				n.set_meta("at", n.position)
 			n.position = n.get_meta("at") + w
+
+
+## A shovel or a broom: the right hand on its end, the left where the shaft passes, the working end on the ground where the
+## stroke has it (`s.work`: u, 0-1 through it, and the lane, m to the left). Not working, it stands before them, both hands on it.
+const LENGTH := {"shovel": 1.24, "broom": 1.26}   ## m, from the ground to the top hand on the model
+static func _pole(b: Guest, s: Dictionary, p: Node3D, dt: float) -> void:
+	var shovel: bool = s.hold == "shovel"
+	var long: float = LENGTH[s.hold]
+	var w: Dictionary = s.get("work", {})
+	s.erase("work")
+	var grip := Vector3(-0.06, long - 0.14, 0.27)      # leaned on
+	var tip := Vector3(0.0, 0.0, 0.42)
+	var low := 0.10                                    # m down the shaft to the left hand, or nearer if that is out of reach
+	var face := Vector3.BACK
+	var load := false
+	if w and shovel:
+		var u: float = w.u
+		var push := smoothstep(0.0, 0.28, u) * (1.0 - smoothstep(0.34, 0.5, u))
+		var lift := smoothstep(0.3, 0.5, u) * (1.0 - smoothstep(0.7, 0.95, u))
+		var swing := smoothstep(0.45, 0.64, u) * (1.0 - smoothstep(0.74, 1.0, u))
+		grip = Vector3(-0.06 - 0.05 * swing, 0.92 - 0.05 * push + 0.05 * lift, 0.24 + 0.1 * push)
+		tip = Vector3(lerpf(w.lane, 0.85, swing), 0.03 + 0.42 * lift + 0.12 * swing, 0.8 + 0.12 * push - 0.2 * swing)
+		low = 0.36
+		face = Vector3.UP + Vector3.RIGHT * 0.9 * swing * float(u > 0.56)
+		load = u > 0.3 and u < TownChores.TOSS
+	elif w:
+		var u: float = fposmod(w.u * 2.0, 1.0)
+		var back := smoothstep(0.55, 1.0, u)
+		var over := lerpf(smoothstep(0.0, 0.5, u), 0.0, back)
+		grip = Vector3(-0.05, 1.02, 0.25)
+		tip = Vector3(lerpf(0.34, -0.38, over), 0.02 + 0.1 * sin(PI * back), 0.62 + 0.08 * over)
+		low = 0.34
+		face = Vector3.LEFT
+	var e := 1.0 - exp(-dt * 14.0)
+	s.tip = (s.get("tip", tip) as Vector3).lerp(tip, e)
+	s.face = (s.get("face", face) as Vector3).lerp(face, e)
+	_reach(b, s, 1, _front(b, grip), dt)
+	var top := _hand(b, 1)
+	var up: Vector3 = (top - s.tip).normalized()
+	if w:
+		var sh := b.to_local(b.arms[0].global_position)
+		low = clampf((top - sh).dot(up), 0.16, low)   # the shaft's nearest point to the shoulder
+	_reach(b, s, 0, top - up * low, dt)
+	var x := up.cross(s.face).normalized()
+	p.basis = Basis(x, up, x.cross(up)).scaled(p.scale)
+	p.position = top - up * long
+	if shovel:
+		(p.get_node("Item/Lump") as Node3D).visible = load
 
 
 ## Ease arm `i` to put the mitten on `to` (body-local). The angles eased are our own, not the joints', which the gait and the

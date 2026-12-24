@@ -2,7 +2,7 @@ class_name CheckRun
 ## The parts of `--inn --check` and `--road --check` (world.gd): which ones run (`--only town`, `--only meet,crowd`), how long
 ## each takes, and every failure, listed together at the end instead of stopping at the first.
 
-const TOWN := ["gas", "streets", "water", "props", "life", "clerks", "regulars", "react", "hold", "meet", "homes", "crowd", "hall", "arcade", "batch", "church", "air", "traffic"]
+const TOWN := ["gas", "streets", "water", "props", "life", "clerks", "regulars", "react", "hold", "meet", "homes", "crowd", "hall", "arcade", "batch", "church", "air", "traffic", "routines"]
 const PARTS := ["inn", "drive"] + TOWN   ## and "town": all of TOWN
 
 static var failures: Array[String] = []
@@ -46,6 +46,8 @@ static func fail(why: String) -> void:
 static func part(name: String, test: Callable) -> void:
 	if not wants(name):
 		return
+	if name in TOWN:
+		GameState.n["open"] = false   # the night clock stands still: a night that ran out in a long check took over NightClock.hold with its dawn
 	var t0 := Time.get_ticks_msec()
 	var why = await test.call()
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
