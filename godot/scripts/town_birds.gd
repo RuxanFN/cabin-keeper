@@ -12,6 +12,7 @@ const SQUARE := Vector3(65.0, 0.15, -19.0)    ## where the pigeons feed, between
 const PATCH := Vector2(4.0, 9.0)              ## m from there
 const SCARE := 3.2                            ## m, the keeper on foot (crouched they let you closer)
 const CAR_SCARE := 9.0
+const STREET := 4.0                           ## m, one of the town's cars going by
 const PASSER := 0.9                           ## m, a passer-by
 const CALM := 10.0                            ## m the keeper must be from a landing spot
 const DAY := Vector2(5.5, 21.0)               ## sky hours they are about
@@ -155,7 +156,7 @@ func _watch() -> void:
 		from = to_local(keeper.global_position)
 		reach *= 0.55 if float(keeper.get("crouch")) > 0.5 else 1.0
 	var folk := get_tree().get_nodes_in_group("townfolk").filter(func(n): return n is Node3D and n.is_visible_in_tree())
-	folk += get_tree().get_nodes_in_group("town_cars")
+	var cars := get_tree().get_nodes_in_group("town_cars")
 	for b in birds:
 		if b.crow or b.st != "ground" or b.alarm >= 0.0:
 			continue
@@ -166,6 +167,8 @@ func _watch() -> void:
 			if _flat(b.g.position, to_local(f.global_position)) < PASSER:
 				b.alarm = 0.0
 				break
+		if cars.any(func(c): return _flat(b.g.position, to_local(c.global_position)) < STREET):
+			b.alarm = 0.0
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -401,6 +404,7 @@ func _check(keeper: Node3D) -> String:
 	for b in birds:
 		b.st = "away"
 		b.wait = 0.0
+	_circling = 0.0   # the church's check may just have rung the bell
 	_run(3.0)
 	if _count(false, "ground") < PIGEONS / 2 or _count(true, "perch") != CROWS:
 		return "birds: %d pigeons on the square and %d crows on the ridge at noon" % [_count(false, "ground"), _count(true, "perch")]

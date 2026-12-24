@@ -29,8 +29,9 @@ func _ready() -> void:
 		roofs.append((town.get_node(k) as Node3D).transform * (RIDGES[k] as Vector3))
 	for i in POOL:
 		_roof.append(_powder(48, 3.0, 1.3, 0.85, Vector3(2.4, 0.1, 2.4)))
-		_sheet.append(_powder(110, 2.4, 0.42, 0.34, Vector3(3.2, 0.02, 3.2)))   # small, thin and many: a sheet, not a cloud
-		Fx.vapor_mat(_sheet[i]).set_shader_parameter("soft", 0.4)
+		_sheet.append(_powder(110, 2.4, 0.7, 0.16, Vector3(3.2, 0.02, 3.2)))   # thin and many: a sheet, not a cloud
+		Fx.vapor_mat(_sheet[i]).set_shader_parameter("soft", 0.5)
+		Fx.vapor_mat(_sheet[i]).set_shader_parameter("lumps", 0.2)   # lumpy ones this small look like popcorn on the road
 
 
 func _powder(n: int, life: float, size: float, opacity: float, box: Vector3) -> GPUParticles3D:

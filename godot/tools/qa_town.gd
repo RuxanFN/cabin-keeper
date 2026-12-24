@@ -1294,6 +1294,17 @@ func _traffic_views(w: World, cam: Camera3D) -> void:
 	var tr := w.town.get_node("Traffic") as TownTraffic
 	var keeper := get_tree().get_first_node_in_group("player") as Node3D
 	tr.manual = true
+	for k in tr.ways:   # what setting off costs in one frame: a way's first time finds the ground under it
+		for c in tr.live():
+			tr._put_away(c)
+		var us := []
+		for _i in 2:
+			for c in tr.live():
+				tr._put_away(c)
+			var t0 := Time.get_ticks_usec()
+			tr.send(k)
+			us.append(Time.get_ticks_usec() - t0)
+		print("QA TRAFFIC %s: sets off in %.1f ms, then %.1f ms" % [k, us[0] / 1000.0, us[1] / 1000.0])
 	for t: Array in TRAFFIC:
 		if OS.get_environment(ONLY_ENV) != "" and not t[0] in OS.get_environment(ONLY_ENV).split(","):
 			continue

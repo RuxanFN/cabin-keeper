@@ -106,6 +106,8 @@ func _ready() -> void:
 	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
+	$Inn.add_child(Winter.new($Inn))   # 2.0: deeper snow, longer icicles and the solstice's things as the nights go by
+	$Inn.add_child(SledRun.new())   # 2.0: the hill and the run west of the gate
 	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
@@ -298,6 +300,26 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/notebook_shots.gd").new()
 		ns.dir = args[args.find("--nb-shots") + 1]
 		add_child(ns)
+	if "--photo-shots" in args:   # photo mode's panel, frames and the album (tools/photo_shots.gd)
+		var phs: Node = load("res://tools/photo_shots.gd").new()
+		phs.dir = args[args.find("--photo-shots") + 1]
+		add_child(phs)
+	if "--sled-shots" in args:   # the sled run from outside and from the sled (tools/sled_shots.gd)
+		var srs: Node = load("res://tools/sled_shots.gd").new()
+		srs.dir = args[args.find("--sled-shots") + 1]
+		add_child(srs)
+	if "--wardrobe-shots" in args:   # the wardrobe and what it does to the keeper (tools/wardrobe_shots.gd)
+		var was: Node = load("res://tools/wardrobe_shots.gd").new()
+		was.dir = args[args.find("--wardrobe-shots") + 1]
+		add_child(was)
+	if "--winter-shots" in args:   # the inn on night 1, 11 and 21, and each of the solstice's things (tools/winter_shots.gd)
+		var wis: Node = load("res://tools/winter_shots.gd").new()
+		wis.dir = args[args.find("--winter-shots") + 1]
+		add_child(wis)
+	if "--snowball-shots" in args:   # a snowball in the hand, in the air and on things (tools/snowball_shots.gd)
+		var sbs: Node = load("res://tools/snowball_shots.gd").new()
+		sbs.dir = args[args.find("--snowball-shots") + 1]
+		add_child(sbs)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]
@@ -404,6 +426,9 @@ func _check_dress() -> void:
 	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
 	if bad != "":
 		CheckRun.fail("snow dress: " + bad)
+	bad = ($Inn/Winter as Winter).check()
+	if bad != "":
+		CheckRun.fail("winter: " + bad)
 	else:
 		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
 	CheckRun.yard_left -= 1

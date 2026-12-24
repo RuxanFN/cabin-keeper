@@ -7,7 +7,7 @@ Maplewood Falls has streets, traffic lights and stop signs, and the only car tha
 
 ## What
 - Three cars about in the afternoon, one in the evening, none from ten at night or in a blizzard. One of each of the four kinds, each its own paint, with a townsperson at the wheel.
-- Each comes in off the mountain road, takes one of four ways (round the square, up Maple Lane either way round, or down round Lake Lane's island) and goes out the way it came. They appear and leave 60 m out along the road.
+- Each comes in off the mountain road, takes one of four ways (round the square, up Maple Lane either way round, or down round Lake Lane's island) and goes out the way it came. They appear and leave 110 m out along the road, and none sets off while the keeper is out on that road: some are already driving round when the keeper arrives.
 - They keep right, stop at red lights and stop signs, and slow for bends. They stop for the keeper, the keeper's car, anyone on the road and the car ahead. Nothing is ever hit.
 - Kept waiting by the keeper they toot once. Honk at one and it toots back.
 - Townsfolk at a kerb wait for them as they do for the keeper's car. Pigeons go up as one passes. Headlights and tail lamps from dusk.

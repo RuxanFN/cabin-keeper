@@ -234,6 +234,8 @@ func build_arms(p: Node3D) -> void:
 func _seat_driver(p: Node3D) -> void:
 	driver = KeeperBody.new(p)
 	add_child(driver)
+	driver.remove_from_group("keeper_wear")   # seated by hand: `redress` seats a new one
+	add_to_group("keeper_wear")
 	_in_cabin(driver)
 	for m in driver.person.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -257,6 +259,14 @@ func _seat_driver(p: Node3D) -> void:
 		driver.legs[i].rotation = Vector3(-(phi + al), 0, 0)
 		driver.knees[i].rotation = Vector3(PI - be, 0, 0)
 		driver.legs[i].rotation.z = 0.06 * (1 if i == 0 else -1)   # knees a touch apart
+
+
+## The keeper changed clothes (Wardrobe.put_on).
+func redress() -> void:
+	var p := driver.player
+	driver.free()
+	_shoulders.clear()
+	_seat_driver(p)
 
 
 ## Car-local shoulder `i` (0 left).

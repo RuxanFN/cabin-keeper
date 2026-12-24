@@ -27,7 +27,7 @@ func _build() -> void:
 		c.queue_free()
 	add_theme_constant_override("separation", 5 * PixelUi.px())
 	var home := _pairs.is_empty()
-	for pr in ([["J", "notebook"], ["B", "shop"], ["H", "show UI" if _hidden else "hide UI"]] if home else _pairs):
+	for pr in ([["J", "notebook"], ["B", "shop"], ["P", "photo"], ["H", "show UI" if _hidden else "hide UI"]] if home else _pairs):
 		var pair := PixelHud.row(2)
 		add_child(pair)
 		pair.add_child(PixelHud.key(pr[0]))

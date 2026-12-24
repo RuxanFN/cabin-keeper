@@ -407,6 +407,17 @@ func _start_autopilot() -> void:
 	_lat0 = _lateral(car.global_position, 0)
 	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
 	_lat1 = 0.0 if not branch.is_empty() else _lateral(bay, path.size() - 1)
+	if "--check" in args and from_inn and branch.is_empty() and CheckRun.wants("inn"):   # out in the yard, before the drive
+		var bad = await load("res://scripts/check_snowballs.gd").new().run(self, player, get_parent().get_node("Inn"))
+		if bad != "":
+			CheckRun.fail("snowballs: %s" % bad)
+		else:
+			print("snowballs: ok")
+		bad = await get_tree().get_first_node_in_group("sled_run").check(player)
+		if bad != "":
+			CheckRun.fail("sled run: %s" % bad)
+		else:
+			print("sled run: ok")
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
 		if CheckRun.TOWN.any(CheckRun.wants):
 			_to_town()

@@ -19,6 +19,10 @@ func _ready() -> void:
 		lb[r.key] = 3
 	g["logbook"] = lb
 	g["quests"] = {"bram": {"s": 1, "st": "active", "prog": 2, "night": 4}, "saga": {"s": 3, "st": "done", "prog": 0, "night": 5}}
+	g["consts"] = {"kettle": 3, "cat": 5, "lantern": 6}
+	g["visitGifts"] = {NbCollection.SD.SHELF_ORDER[0]: 4, NbCollection.SD.SHELF_ORDER[1]: 5}
+	g["gifts"] = {"rug": true, "record": true}
+	g["keepsakes"] = [{"kind": "cone", "from": "Wren", "night": 3}, {"kind": "star", "from": "Opal", "night": 5}]
 	var n := GameState.n
 	n["time"] = 120.0
 	n["open"] = true
@@ -47,6 +51,10 @@ func _go() -> void:
 		nb.go_tab(t)
 		await get_tree().create_timer(1.4).timeout
 		await _snap("nb_tab%d_%s" % [t, NbContent.TABS[t].to_lower()])
+	for i in 3:   # the rest of the Collection
+		nb.go(nb.spread + 1)
+		await get_tree().create_timer(1.4).timeout
+		await _snap("nb_collection_%d" % (i + 2))
 	nb.go_tab(0)
 	await get_tree().create_timer(1.4).timeout
 	nb.go(1)

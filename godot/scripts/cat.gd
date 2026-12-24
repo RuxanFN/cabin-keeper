@@ -70,6 +70,7 @@ var pets: Array = []
 var follow_t := 0.0
 var land := 0.0
 var was_outside := false
+var _snowed := -99.0   ## when a snowball last brought her to the window
 var greet_t := 0.0
 var knock_seen := false
 var guest_last = null
@@ -660,6 +661,23 @@ func bat_snow() -> bool:
 	return true
 
 
+## A snowball (snowballs.gd) landed at `at`: in here she runs to it and finds nothing to catch; out there she watches.
+func snowball(at: Vector3, in_here: bool) -> void:
+	if carried or not awake() or not hop.is_empty() or not can_process() or any_knocking() or energy < .15:
+		return
+	if not in_here:
+		if spot != "window" and not busy() and _clock - _snowed > 40.0:
+			_snowed = _clock
+			go_to("window")
+		return
+	var p = spot_near(at.x, at.z, [.45, .6, .75])
+	if p == null:
+		return
+	go_to_point(p, {"pose": "crouch", "face_at": at, "timer": 4.0, "pounce": true, "melted": true}, 2.0)
+	mood = "play"
+	mood_t = 8.0
+
+
 ## The mouse has landed: tossed by you, or knocked on by her own paw.
 func chase(by_you := false) -> void:
 	if by_you:
@@ -971,6 +989,9 @@ func arrive() -> void:
 			look_t = 4.0
 		elif d.get("pounce", false):
 			do_act("stalk", 1.6)
+			if d.get("melted", false):
+				get_tree().create_timer(2.4).timeout.connect(meow.bind("mrrp"))
+				toast(cat_name() + " pounces on the snowball. It is only a puddle. She looks at you.")
 		elif d.has("after"):
 			mood = "happy"
 			mood_t = 3.0

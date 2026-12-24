@@ -53,6 +53,7 @@ static var _roots := {}   ## items / extras glTF scenes, instanced once and clon
 static var carried := {}
 
 var held_key := ""
+var extra := ""      ## a `carried` key held for a moment without being in the hotbar (snowballs.gd)
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
@@ -345,6 +346,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## 1.0 heldKey(): what is in the hands right now ("" for nothing).
 func held_key_now() -> String:
+	if extra != "":
+		return extra
 	var n: Dictionary = GameState.n
 	var sel = n.get("sel")
 	if n.get("handsFree", false) or sel == null or sel not in inv_items():
@@ -804,8 +807,7 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 			if mat is BaseMaterial3D:
 				var c := mat.duplicate() as BaseMaterial3D
 				c.cull_mode = BaseMaterial3D.CULL_DISABLED
-				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's coat (KeeperBody.COAT): the grandson's red wool, the granddaughter's green parka
-					c.albedo_color = Guest.c(KeeperBody.COAT[keeper])
+				Wardrobe.dye_arm(c)   # the sleeves are the keeper's coat, the mittens the body's: as the wardrobe has them
 				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()

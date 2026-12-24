@@ -19,7 +19,7 @@ const STAND_OFF := 1.8     ## m short of anyone it stands
 const HALF := 1.0          ## half its width, and a little air
 const WAIT_TOOT := 4.0     ## s kept waiting by the keeper before a polite toot
 const SIGN_S := 1.3        ## s it stands at a stop sign
-const LEAD := 60.0         ## m out along the mountain road it appears
+const LEAD := 110.0        ## m out along the mountain road it appears
 const FAR := 190.0         ## m from the square past which nobody sees any of it
 const LANE := 1.55         ## town_lanes.py's
 const LIGHT_E := 4.0
@@ -30,6 +30,7 @@ var ways := {}             ## name -> {pts, v, stops} in town space; `flat` unti
 var next := 4.0            ## s to the next one setting off
 var clock := -1.0          ## the check's own seconds for the traffic lights (-1: the real ones)
 var manual := false        ## the check steps it itself
+var _far := true           ## the keeper is out of its range
 var _rng := RandomNumberGenerator.new()
 var _order := 0
 
@@ -99,16 +100,52 @@ func _physics_process(dt: float) -> void:
 func step(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if not manual and (cam == null or to_local(cam.global_position).distance_to(Vector3(40, 0, -15)) > FAR):
+		_far = true
 		for c in live():
 			_put_away(c)
 		return
+	if _far and not manual:   # the keeper is on the way in: some are already about, so none has to come in under their nose
+		_far = false
+		for i in about(NightClock.sky_hour()):
+			_already(ways.keys()[_rng.randi() % ways.size()])
 	next -= dt
-	if next <= 0.0:
+	if next <= 0.0 and _edge_clear():
 		next = _rng.randf_range(5.0, 16.0)
 		if live().size() < about(NightClock.sky_hour()):
 			send(ways.keys()[_rng.randi() % ways.size()])
 	for c in live():
 		_drive(c, dt)
+
+
+## Nobody to run into at the edge: the keeper is in town, not out on the road the cars come in by, and has not left the car there.
+func _edge_clear() -> bool:
+	if manual:
+		return true
+	for g in ["player", "player_car"]:
+		var n := get_tree().get_first_node_in_group(g) as Node3D
+		if n and to_local(n.global_position).x < 0.0:
+			return false
+	return true
+
+
+## One that set off a while ago, somewhere on its way through the streets, clear of the others.
+func _already(way: String) -> void:
+	var c := send(way)
+	if c.is_empty():
+		return
+	var w: Dictionary = ways[way]
+	for _k in 20:
+		var s: float = _rng.randf_range(0.2, 0.8) * w.pts.size() * step_m
+		var p := at(w, s)
+		if p.x > 8.0 and live().all(func(o): return o == c or _flat(o.node.position, p) > 15.0):
+			c.s = s
+			c.fade = 1.0
+			while c.stop < w.stops.size() and w.stops[c.stop].s < s + NOSE:
+				c.stop += 1
+			_place(c)
+			c.node.reset_physics_interpolation()
+			return
+	_put_away(c)
 
 
 ## The next car not out sets off along `way`, unless one is still by the start. Returns it, or {}.

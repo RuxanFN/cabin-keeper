@@ -11,7 +11,6 @@ extends Node3D
 ## Hidden while seated and while driving (drive_car.gd).
 
 const MODEL := {"f": "granddaughter", "m": "grandson"}
-const COAT := {"f": 0x3E6B4A, "m": 0x9E3A2E}   ## their coats' colour, for the sleeves of the first-person arms (Hands)
 const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
 const HIP_X := 0.16        ## each hip's offset from the middle
 const HEM := 0.675         ## m: just under the coat's hem (keeper_kit.py HEM); below it the model is jeans and boots, all round
@@ -41,6 +40,8 @@ var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
 var keeper := ""           ## "f" or "m"; empty: the run's (`g.keeper`). The title's portraits set it.
+var wear = null            ## what it has on (Wardrobe); null: the run's, or what they came in for the title's portraits
+var _key := ""             ## the model it is built from
 
 
 func _init(p: Node3D) -> void:
@@ -49,9 +50,36 @@ func _init(p: Node3D) -> void:
 
 
 func _ready() -> void:
-	var who: String = keeper if keeper != "" else String(GameState.g.get("keeper", "f"))
+	add_to_group("keeper_wear")
+	_build()
+
+
+func who() -> String:
+	return keeper if keeper != "" else Wardrobe.who()
+
+
+func outfit() -> Dictionary:
+	return wear if wear != null else ({} if keeper != "" else GameState.g.get("wear", {}))
+
+
+## Something else was put on (Wardrobe.put_on): another hat is another model, a dye only its texture.
+func redress() -> void:
+	if Wardrobe.model(who(), outfit()) != _key:
+		person.free()
+		_build()
+	else:
+		_paint()
+
+
+func _paint() -> void:
+	var tex := Wardrobe.texture(_key, outfit())
+	person.face_mat.albedo_texture = tex if tex else load("res://assets/models/tripo/%s_BodyTex.webp" % _key)
+
+
+func _build() -> void:
+	_key = Wardrobe.model(who(), outfit())
 	person = Guest.new()
-	person.data = {"look": {"tripo": MODEL.get(who, MODEL.f), "coat": COAT.get(who, COAT.f)}, "key": "keeper", "name": ""}
+	person.data = {"look": {"tripo": _key, "coat": Wardrobe.OWN[who()].coat}, "key": "keeper", "name": ""}
 	add_child(person)
 	person.build()
 	person.remove_from_group("guests")   # a body, not a guest: no seat, needs or patience
@@ -78,6 +106,7 @@ func _ready() -> void:
 	_legs.skeleton = _whole.skeleton
 	_legs.layers = LAYER
 	_legs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the whole body throws it
+	_paint()
 	_show()
 
 
