@@ -610,6 +610,7 @@ func _park_at_end(ready: Callable) -> bool:
 		await get_tree().physics_frame
 	_parked_at = car.global_position
 	car.get_out()
+	Garage._dents(car).mend_all()   # being dropped here can dent it, and Dell never goes home while it is damaged
 	return ok
 
 
