@@ -62,7 +62,8 @@ while s < LEN - 5:
         x, y, _a = at(s, rng.uniform(-1.0, 1.0)); ROCKS.append((x, y, WY + .02, rng.uniform(.3, .5), s))
     s += 1.15
 ROCKS = [(x, y, WY + .02, min(r, .17), k) if float(bridged(np.array(x), np.array(y), r + .3)) > 0 else (x, y, z, r, k) for x, y, z, r, k in ROCKS]   # none stands up through a road's bridge, the small ones beside a big one neither
-LOGS = [(17.0, 1, 38), (38.5, -1, -24), (66.0, 1, 21), (88.0, -1, 30)]   # (how far down, side, turned)
+LOGS = [(17.0, 1, 38), (52.0, -1, -24), (66.0, 1, 21), (99.0, -1, 30)]   # (how far down, side, turned)
+assert all(float(bridged(*map(np.array, at(s_, sd_ * RW)[:2]), 2.2)) == 0 for s_, sd_, _t in LOGS), 'a log lies under a bridge'
 N = 4; CUTS = [LEN * i / N for i in range(N + 1)]
 for i in range(N):
     def f(c, i=i):

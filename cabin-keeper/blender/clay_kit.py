@@ -156,8 +156,8 @@ class Clay:
         s.parts.append((lambda x, y, z: d(*loc(x, y, z)), lambda x, y, z: col(*loc(x, y, z)), tuple(np.stack([q.min(0) - .006, q.max(0) + .006], 1).ravel()), k))
     # shapes
     def ball(s, c, r, col, k=.003, lump=0.0, f=60):
-        r = (r,) * 3 if np.isscalar(r) else r; q = col if callable(col) else (lambda x, y, z: paint(len(x), col))   # (a ball is a cushion, a bun, a bush: never a board)
-        s.P(lambda x, y, z: ell(x, y, z, c, r) - lump * noise(x, y, z, f), lambda x, y, z: q(x, y, z), sum(((c[i] - r[i], c[i] + r[i]) for i in range(3)), ()), k)
+        r = (r,) * 3 if np.isscalar(r) else r; q = (lambda x, y, z: paint(len(x), col)) if isinstance(col, int) else (lambda x, y, z: col(x, y, z)) if callable(col) else col   # (a ball is a cushion, a bun, a bush: never a board; build_cabin_clay.py's slots go through as they are)
+        s.P(lambda x, y, z: ell(x, y, z, c, r) - lump * noise(x, y, z, f), q, sum(((c[i] - r[i], c[i] + r[i]) for i in range(3)), ()), k)
     def rod(s, p, q, r, col, r1=None, k=.002):
         r1 = r if r1 is None else r1; m = max(r, r1)
         s.P(lambda x, y, z: cap(x, y, z, p, q, r, r1), col, sum(((min(p[i], q[i]) - m, max(p[i], q[i]) + m) for i in range(3)), ()), k)

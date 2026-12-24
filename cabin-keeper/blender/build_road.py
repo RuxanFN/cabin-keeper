@@ -369,6 +369,7 @@ def height_at(x, z):
     lh = float((w * LC[:, 2]).sum() / w.sum())                              # legs the ground slopes from one to the other, no step
     lh = lh * float(sm(LANE_W + .6, LANE_W + 4, d)) + LC[j, 2] * (1 - float(sm(LANE_W + .6, LANE_W + 4, d)))   # level across the lane itself
     k = float(sm(LANE_W + 14, LANE_W + .6, d))
+    edge = (wR(S[i]) if lat > 0 else wL(S[i])) + 2.6; k *= max(float(sm(edge, edge + 3.5, abs(lat))), float(sm(LANE_W + 2, LANE_W + .6, d)))   # the main road keeps the ground under it: the lane, ten metres lower just past it, drew it down and the road hung over a hollow
     return h * (1 - k) + (lh - .08 - .07 * float(sm(LANE_W + .3, LANE_W - .2, d)) * (1 - float(sm(LS[-1] - 8, LS[-1] - 2, LS[j])))) * k, lat, i   # deeper under the lane: room for tyre tracks
 # ------------------------------------------------------------ side roads (Christian: branching roads off the long road, not into town)
 # Three junctions off the road, each a T with a stop line and a STOP sign on the side road: two stems end in a second T on a
@@ -538,8 +539,8 @@ def under_cliff(x, z, h):   # the ground stays behind the village's cliff (build
     r = math.hypot(x - BASIN[0], z - BASIN[1]); a = math.degrees(math.atan2(x - BASIN[0], z - BASIN[1]))
     if not (20 < a < 158 and 62 < r < 96): return h
     u = math.radians(a - FC_.V_ANG) * 67; calm = math.exp(-(u / 13) ** 2); e = 24 * (float(sm(37, 20, a)) + float(sm(141, 158, a)))
-    r0 = 66.6 + e + 2.6 * math.exp(-(u / 9.5) ** 2) + (1 - calm) * (2.4 * math.sin(u * .062 + .6) + 1.5 * math.sin(u * .17 + 2)); q = FC_.polar(a, r0 - 1)
-    return min(h, max(-17.0, _h_dry(*q)[0]) + max(r - r0 - 4, 0) * 2.3)
+    r0 = 66.6 + e + 2.6 * math.exp(-(u / 9.5) ** 2) + (1 - calm) * (2.4 * math.sin(u * .062 + .6) + 1.5 * math.sin(u * .17 + 2)); k = float(sm(0, 8, e)); g = _h_dry(*FC_.polar(a, 63))[0] * (1 - k) + _h_dry(*FC_.polar(a, r0 - 1))[0] * k   # from the level shore: nearer the wall the ground had begun to climb, and that shelf showed in the rock's hollows. At its ends the wall draws back into the hill, and so does the ground
+    return min(h, max(-17.0, g) + max(r - r0 - 4, 0) * 2.3)
 def dig(x, z, h):
     lx, lz = town_local(x, z)
     if lz < -84 and lx < 110: h = max(h, TH + .12 + TMR.crest(lx) * float(sm(30, 13, abs(lx - 50))) * float(sm(-122, -100, lz)))

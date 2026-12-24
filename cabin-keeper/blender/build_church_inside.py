@@ -110,7 +110,7 @@ arcade('arch', 2.4, -.94, .94, [(g * CX, y, 0, 90) for g in (-1, 1) for y in WIN
 arcade('arch_front', 1.18, -.59, .33, [(g * CX, 4.21, 0, 90) for g in (-1, 1)]); arcade('arch_back', 1.98, -.73, .99, [(g * CX, 20.19, 0, 90) for g in (-1, 1)])
 under = lambda x, y, z, n: n[:, 2] > .3
 def aisle(c, L):
-    c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .80, np.abs(y) - L / 2), np.abs(z) - .013 + .010 * (1 - ss(.10 - np.abs(y / .2 % 1 - .5) * .2, .003, .014))), white, (-.80, .80, -L / 2, L / 2, -.02, .02), .004); [c.box((g * .74, 0, -.10), (.10, L, .10), white, .03) for g in (-1, 1)]
+    c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - .80, np.abs(y) - L / 2 - .012), np.maximum(z - .05, -z - .013 + .010 * (1 - ss(.10 - np.abs(y / .2 % 1 - .5) * .2, .003, .014)))), white, (-.80, .80, -L / 2 - .02, L / 2 + .02, -.02, .06), .004); [c.box((g * .74, 0, -.10), (.10, L, .10), white, .03) for g in (-1, 1)]
     if L > 1: c.box((0, 0, -.14), (1.6, .17, .14), white, .035)
 piece('aisle', 2.8, 700, *[(g * 4.495, y, VZ - .02, 0) for g in (-1, 1) for y in COLY], hide=under)(lambda c: aisle(c, 2.4))
 piece('aisle_end', 2, 300, *[(g * 4.495, 20.80, VZ - .02, 0) for g in (-1, 1)], hide=under)(lambda c: aisle(c, .8))
