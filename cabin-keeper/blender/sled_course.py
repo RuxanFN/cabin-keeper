@@ -1,17 +1,18 @@
 """
 The sled run's line and the lie of its land: shared by build_sledcourse.py (the models) and, through sledcourse.json, by the game
 (godot/scripts/sled_run.gd), so what you ride is exactly what was sculpted. Plain numpy, no bpy. Inn space: x east, z south, y up.
-data/sled_ground.csv is the inn's own ground, a metre a cell from (-140, -110).
+It runs down the south flank of the High Pass mountain, under the pass road's first pull-out, to a finish by the main road (s about 315).
+data/sled_ground.csv is the road model's own ground there (mountain_road.glb, Road_terrain*), a metre a cell from (GX, GZ).
 """
 import json, math, os
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 G = np.genfromtxt(os.path.join(HERE, 'data', 'sled_ground.csv'), delimiter=',')
-GX, GZ = -140.0, -110.0
-PTS = [(-101, -64), (-92, -59), (-83, -51), (-79, -40), (-70, -31), (-57, -31), (-46, -25), (-43, -14), (-50, -5), (-57, 4), (-52, 14), (-40, 17), (-29, 14), (-18, 16.5), (-5, 18)]
+GX, GZ = -150.0, 325.0
+PTS = [(-89.5, 449.43), (-85.8, 439.82), (-79.13, 429.8), (-68.79, 424.31), (-61.13, 414.14), (-62.94, 401.27), (-58.53, 389.54), (-48.06, 385.04), (-38.17, 390.72), (-28.28, 396.4), (-19.08, 390.05), (-17.78, 377.75), (-22.28, 367.28), (-21.33, 356.04), (-21.66, 342.95)]
 STEP, BACK, LEAD, RUNOUT, HALF = 0.25, 9.0, 4.0, 17.0, 2.6
-TOP = 17.0
-# the fall, as [share of the way, share of the drop]: a steep push off, a breather over the bridge, a plunge, a run to the gate
+TOP = 28.6
+# the fall, as [share of the way, share of the drop]: a steep push off, a breather over the bridge, a plunge, a run to the road
 FALL = [(0, 0), (.05, .035), (.15, .20), (.27, .37), (.36, .43), (.46, .58), (.58, .72), (.68, .79), (.80, .91), (.90, .975), (1, 1)]
 CALM = [(51, 67), (128, 141)]   # under the bridge and in the hollow log the banks stay low
 KICKS = [(.20, .62), (.625, .78), (.843, .55)]   # jumps: share of the way, m at the lip
@@ -87,12 +88,11 @@ if __name__ == '__main__':   # a look at the line: python sled_course.py out.png
     import sys
     from PIL import Image, ImageDraw
     c = Course(); print('length %.0f  timed %.0f  tightest bend %.1f m  kicks %s' % (c.len, c.end - LEAD, 1 / np.abs(c.k).max(), [round(k) for k in c.kicks]))
-    im = Image.new('RGB', (1100, 1250), 'white'); d = ImageDraw.Draw(im); K = 8; X = lambda p: ((p[0] + 125) * K, (p[1] + 80) * K)
+    im = Image.new('RGB', (1100, 1250), 'white'); d = ImageDraw.Draw(im); K = 8; X = lambda p: ((p[0] + 130) * K, (p[1] - 335) * K)
     for i in range(c.n - 1): d.line([X(c.xy[i]), X(c.xy[i + 1])], fill=(120, 150, 200), width=int(5.2 * K))
     for i in range(c.n - 1): r = np.array([-c.d[i][1], c.d[i][0]]); d.line([X(c.xy[i] + r * c.ice[i]), X(c.xy[i + 1] + r * c.ice[i + 1])], fill=(20, 60, 200), width=5)
     for i in range(0, c.n, 20): d.text(X(c.xy[i]), '%d' % c.l[i], fill='red')
-    d.rectangle([X((-11, -11)), X((11, 11))], outline='brown')
     for i in range(c.n):
-        x = 60 + i * 2.2; d.point((x, 1200 - c.h[i] * 20), 'black'); d.point((x, 1200 - c.ground[i] * 20), 'green')
+        x = 60 + i * 2.2; d.point((x, 1200 - (c.h[i] - 10) * 20), 'black'); d.point((x, 1200 - (c.ground[i] - 10) * 20), 'green')
         if i % 20 == 0: d.text((x, 1210), '%d' % c.l[i], fill='red')
     im.save(sys.argv[1])

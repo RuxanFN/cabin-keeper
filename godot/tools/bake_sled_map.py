@@ -8,7 +8,9 @@ import math
 import random
 from PIL import Image
 
-W, H, K, AT, IN = 121, 107, .90, (-109.0, -75.0), (7, 7)
+W, H, K, AT, IN = 121, 107, .76, (-122.0, 335.0), (7, 7)
+ROADS = [[(-9, 323), (-4, 331), (2, 340), (9, 347), (17, 353), (25, 358), (35, 362), (44, 364), (54, 367)],   # the main road past the finish
+         [(-52, 321), (-60, 327), (-65, 336), (-69, 345), (-72, 355), (-73, 364), (-77, 374), (-86, 377), (-92, 369), (-94, 360), (-95, 350), (-96, 340), (-98, 330), (-100, 320), (-102, 310), (-104, 300)]]   # the High Pass road's first hairpin
 D = json.load(open("assets/models/sledcourse.json"))
 R = random.Random(4)
 C = {k: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) + (255,) for k, v in {
@@ -58,7 +60,7 @@ for y in range(H):
         for i in range(0, N, 6):
             d = math.hypot(x - X[i], y - Z[i]) / K
             t = min(1, max(0, (d - 3) / max(D["reach"][i], 1)))
-            best = max(best, D["h"][i] * (1 - t * t * (3 - 2 * t)))
+            best = max(best, (D["h"][i] - D["h"][-1]) * (1 - t * t * (3 - 2 * t)))
         lift[y][x] = best + .9 * math.sin(x * .16 + 1) * math.sin(y * .19) + .5 * math.sin(x * .31 + y * .27)
 BAYER = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 for y in range(6, H - 6):
@@ -72,11 +74,14 @@ for y in range(7, H - 7):   # contour lines, every 3 m, broken like a pen's
             if (x * 3 + y * 5) % 11 > 2 and lift[y][x] > 2:
                 put(x, y, "v" if px[x, y] in (C["s"], C["t"]) else "w")
 
-# ---- the lane to the inn, two wheel ruts
-for x in range(int(at(-24, 0)[0]), W - 6):
-    y = round(at(0, 24.5)[1] + 1.2 * math.sin(x * .2))
-    for q in (0, 2):
-        if inside(x, y + q) and x % 7: put(x, y + q, "k" if x % 3 else "r")
+# ---- the roads, two wheel ruts each
+for road in ROADS:
+    for (ax, az), (bx, bz) in zip(road, road[1:]):
+        n = 40; dx, dz = bx - ax, bz - az; m = math.hypot(dx, dz)
+        for i in range(n):
+            for o in (-1.6, 1.6):
+                x, y = map(round, at(ax + dx * i / n - dz / m * o, az + dz * i / n + dx / m * o))
+                if inside(x, y): put(x, y, "k" if (x + y) % 3 else "m")
 
 # ---- the run: a shadowed trough with a lit far bank and the blue ice down it
 def brush(r, k, l0=1.0, l1=999.0, dx=0, dy=0, off=None):
@@ -99,15 +104,15 @@ for _ in range(420):
     spots.append(((R.uniform(8, W - 8), R.uniform(12, H - 8)), R.uniform(.5, 1.2)))
 keep = []
 marks = {n: at(*[D[k][idx(l)] - D["dz" if k == "x" else "dx"][idx(l)] * o * (1 if k == "x" else -1) for k in ("x", "z")]) for n, l, o in (
-    ("hut", 1, 0), ("bridge", 59, 0), ("folk", 78, 12.5), ("ice", 107, 0), ("log", 135, 0), ("end", D["end"], 0), ("camp", 157, 10), ("bear", 37, -7))}
-marks["inn"], marks["rose"] = at(-1, 2), (20, H - 21)
-room = {"hut": 9, "bridge": 8, "folk": 6, "ice": 9, "log": 8, "end": 9, "camp": 7, "bear": 5, "inn": 14, "rose": 17}
+    ("hut", 1, 0), ("bridge", 59, 0), ("folk", 78, 21), ("ice", 107, 0), ("log", 135, 0), ("end", D["end"], 0), ("camp", 157, 10), ("bear", 37, -7))}
+marks["rose"] = (W - 21, H - 21)
+room = {"hut": 9, "bridge": 8, "folk": 11, "ice": 9, "log": 8, "end": 9, "camp": 7, "bear": 5, "rose": 17}
 for (x, y), s in spots:
     if not (9 < x < W - 10 and 14 < y < H - 7): continue
     if min(math.hypot(x - X[i], (y - 2 - Z[i])) for i in range(0, N, 3)) < 7.2: continue
     if any(math.hypot(x - q[0], (y - 3 - q[1])) < room[n] for n, q in marks.items()): continue
     if any(abs(x - a) < 5.2 and abs(y - b) < 4.6 for a, b, _ in keep): continue
-    if y > at(0, 21)[1] and x > at(-26, 0)[0]: continue
+    if any(math.hypot(x - at(*q)[0], y - 3 - at(*q)[1]) < 6.5 for road in ROADS for q in road): continue
     keep.append((x, y, s))
 
 # ---- the landmarks, drawn from the south like the trees, back to front
@@ -118,7 +123,6 @@ END = ["#x#.........#x#", "#s############s", "#M#s#s#s#s#sM#.", "#M##s#s#s#s#M#.
 SNOWMAN = ["..###..", "..###..", ".#####.", "..#s#..", ".#sss#.", ".#xxx#.", "#sssxu#", "#ssssu#", ".#ssu#."]
 CAMP = ["...o...", "..#O#..", ".#oOy#.", ".#yOy#.", "#lyxyl#", ".#lml#."]
 BEAR = [".#...#.", "#M###M#", "#MMMMm#", "#M#M#m#", ".#MMm#.", "#xxxxx#", "#MOOmm#", "#MOOml#", ".#####."]
-INN = ["...........##......", "..........#jj#.....", "......#####jj#.....", "....##sssssss##....", "..##sssssssssss##..", "##sssssssuuuuuuss##", "#uuuuuuuuuuuuuuuuu#", ".#################.", ".#MmMmMmMmMmMmMmM#.", ".#m#OO#m###m#OO#m#.", ".#M#oo#M#z#M#oo#M#.", ".#l####l#z#l####l#.", ".#################."]
 
 
 def bridge(cx, cy):
@@ -132,7 +136,7 @@ def bridge(cx, cy):
             if abs(a) <= 4.2 and -3.6 < o < -.8: put(round(cx) + x, round(cy) + y, "s" if o < -1.6 else "u")
 
 
-todo = [(y, "tree", x, s) for x, y, s in keep] + [(marks[n][1] + d, n, marks[n][0], 0) for n, d in (("hut", 4), ("folk", 3), ("ice", 4), ("log", 4), ("end", 4), ("camp", 2), ("bear", 3), ("inn", 6))]
+todo = [(y, "tree", x, s) for x, y, s in keep] + [(marks[n][1] + d, n, marks[n][0], 0) for n, d in (("hut", 4), ("folk", 3), ("ice", 4), ("log", 4), ("end", 2), ("camp", 2), ("bear", 3))]
 bridge(*marks["bridge"])
 for y, n, x, s in sorted(todo):
     if n == "tree":
@@ -142,7 +146,7 @@ for y, n, x, s in sorted(todo):
     elif n == "folk":
         stamp(x - 4, y - 1, SNOWMAN[1:]); stamp(x + 4, y, SNOWMAN)
     else:
-        stamp(x, y, {"hut": HUT, "ice": ICE, "log": LOG, "end": END, "camp": CAMP, "bear": BEAR, "inn": INN}[n])
+        stamp(x, y, {"hut": HUT, "ice": ICE, "log": LOG, "end": END, "camp": CAMP, "bear": BEAR}[n])
 
 # ---- a compass rose where the map is empty
 cx, cy = marks["rose"]

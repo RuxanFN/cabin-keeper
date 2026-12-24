@@ -413,7 +413,7 @@ func _start_autopilot() -> void:
 			CheckRun.fail("snowballs: %s" % bad)
 		else:
 			print("snowballs: ok")
-		bad = await get_tree().get_first_node_in_group("sled_run").check(player)
+		bad = await get_tree().get_first_node_in_group("sled_run").check(player, road)
 		if bad != "":
 			CheckRun.fail("sled run: %s" % bad)
 		else:

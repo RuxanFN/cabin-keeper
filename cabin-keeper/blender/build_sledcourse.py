@@ -1,5 +1,5 @@
 """
-The sled run's land and everything along it, for the Godot 2.0 game (godot/scripts/sled_run.gd), life size, where it stands by the inn.
+The sled run's land and everything along it, for the Godot 2.0 game (godot/scripts/sled_run.gd), life size, where it stands on the High Pass mountain by the road.
 
   blender.exe -b --factory-startup --python build_sledcourse.py -- [<out_dir>]
 or in a running Blender (it keeps to a scene of its own, "SledRun"): exec(open(path).read(), {'__file__': path, '__name__': 'mcp'})
@@ -62,7 +62,7 @@ def height(x, z, more=False):
 
 
 def land():
-    st = .75; xs, zs = np.arange(-138, 4, st), np.arange(-104, 46, st); X, Y = np.meshgrid(xs, zs); y, t, d = (q.reshape(X.shape) for q in height(X, Y, True)); W = len(xs)
+    st = .75; xs, zs = np.arange(-132, 12, st), np.arange(328, 480, st); X, Y = np.meshgrid(xs, zs); y, t, d = (q.reshape(X.shape) for q in height(X, Y, True)); W = len(xs)
     y = y - .9 * (d < 3.75)   # tucked under the lane's own strip
     keep = (t < 1.06) & (d > 3.0); vs = [(a, -b, c) for a, b, c in zip(X.ravel(), Y.ravel(), y.ravel())]
     fs = [(i * W + j, (i + 1) * W + j, (i + 1) * W + j + 1, i * W + j + 1) for i in range(len(zs) - 1) for j in range(W - 1) if keep[i:i + 2, j:j + 2].any()]
@@ -345,12 +345,16 @@ def poles():
     b.done('critters', None, False)
 
 
+ROAD = [(-14.2, 307), (-12.1, 315), (-8.5, 324), (-4, 331.5), (1.9, 339.5), (8.9, 346.7), (16.8, 352.7)]   # the main road's middle past the finish
+KEEP = [(x, z, 13) for x, z in ROAD] + [(-69, 371, 13), (18, 398, 13)]   # and the pass's first pull-out, Birch Hill's turnaround
+
+
 def trees():
-    """Where the game's own pines stand round the run, so it goes through a wood: [x, y, z, size, turn]."""
-    out = []; clear = ((78, 9, 1), (37.0, 3.5, -1), (59, 7, 1), (59, 7, -1), (2, 7, 1), (2, 7, -1), (152, 9, 1), (154, 5, -1), (135, 7, 1), (135, 6, -1))
+    """Where the game's own pines stand round the run, so it goes through a wood: [x, y, z, size, turn]. KEEP: none on the road or the pull-out."""
+    out = []; clear = ((78, 9, 1), (76, 13, -1), (164, 12, 1), (164, 12, -1), (37.0, 3.5, -1), (59, 7, 1), (59, 7, -1), (2, 7, 1), (2, 7, -1), (152, 9, 1), (154, 5, -1), (135, 7, 1), (135, 6, -1))
     for _ in range(3000):
         l = R.uniform(-8, 152); off = R.choice([-1, 1]) * (4.9 + abs(R.gauss(0, 7.5 if l < 100 else 4.5))); q, (dx, dz) = C.at(l), C.dir(l); x, z = q[0] - dz * off, q[2] + dx * off; d = abs(C.near([x], [z])[1][0])
-        if d < 4.8 or x > -13 and z < 13 or x > -20 and z > 20 or any(math.hypot(x - a[0], z - a[2]) < 2.6 + a[3] * .6 for a in out) or any(abs(l - a) < r and (off > 0) == (s > 0) and abs(off) < 9.5 for a, r, s in clear): continue
+        if d < 4.8 or any(math.hypot(x - a, z - b) < r for a, b, r in KEEP) or any(math.hypot(x - a[0], z - a[2]) < 2.6 + a[3] * .6 for a in out) or any(abs(l - a) < r and (off > 0) == (s > 0) and abs(off) < 9.5 for a, r, s in clear): continue
         out.append([round(x, 2), round(max(float(height([x], [z])[0]), float(ground(x, z))) - .06, 2), round(z, 2), round(R.uniform(.62, 1.15) * (1 if d > 6.5 else .72), 2), round(R.uniform(0, 6.28), 2)])
         if len(out) >= 170: break
     return out
@@ -361,9 +365,10 @@ def build():
     for i, (a, z, s, n) in enumerate(WALLS): wall(a, z, s, n, 'wall%d' % i)
     for i, l in enumerate(C.kicks): lip(l, 'lip%d' % i)
     bridge(); snowfolk(); bear(); icetunnel(); hollowlog(); festoon(); finish(); camp(); poles()
+    x, z = -12.0, 328.5; SIGN = [x, round(float(ground(x, z)), 3), z, 1.9]   # by the main road, facing who comes from the inn
     r = lambda a: [round(float(v), 3) for v in a]; lamps = [[9, -4.8], [30, 4.4], [42, -4.6], [79.2, 3.6], [52, -4.6], [67, 4.5], [92, 4.5], [98, -4.5], [124, -4.4], [152, -4.8], [161.5, 4.4]]
     json.dump({'step': STEP, 'back': BACK, 'lead': LEAD, 'end': round(C.end, 2), 'half': HALF, 'kicks': r(C.kicks), 'x': r(C.xy[:, 0]), 'z': r(C.xy[:, 1]), 'dx': r(C.d[:, 0]), 'dz': r(C.d[:, 1]), 'h': r(C.h), 'bl': r(C.bl), 'br': r(C.br), 'ice': r(C.ice), 'reach': r(HALF + 6 + 1.6 * np.maximum(C.h - C.ground, 0)), 'bells': [[l, round(float(np.interp(l, C.l, C.ice)), 2)] for l in BELLS],
-               'lights': LIGHTS, 'lamps': [[a, o, round(frame(a, o, land=True).translation.z, 3)] for a, o in lamps], 'trees': trees(), 'wallmap': WALLMAP}, open(os.path.join(OUT, 'sledcourse.json'), 'w'), separators=(',', ':'))
+               'lights': LIGHTS, 'lamps': [[a, o, round(frame(a, o, land=True).translation.z, 3)] for a, o in lamps], 'trees': trees(), 'wallmap': WALLMAP, 'sign': SIGN}, open(os.path.join(OUT, 'sledcourse.json'), 'w'), separators=(',', ':'))
     for o in SC.objects: o.select_set(o in OBJ)
     bpy.context.view_layer.objects.active = OBJ[0]; bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'sledcourse.glb'), export_format='GLB', export_yup=True, use_selection=True, use_active_scene=True)
     n = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in OBJ}; print('SLEDCOURSE_OK', sum(n.values()), 'tris', sorted(n.items(), key=lambda a: -a[1])[:14])
