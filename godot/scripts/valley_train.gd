@@ -39,6 +39,7 @@ var bridge_lights: MultiMeshInstance3D      ## the bridge's string lights and th
 var whistle: AudioStreamPlayer3D
 var roll: AudioStreamPlayer3D               ## engine and wheels, a loop
 var running := false
+var show_only := false                      ## the loading screen's (loading_train.gd): no bridge, hours, haze or sound; it is moved from there
 var dir := 1                                ## 1 along the track's points, -1 back
 var u := 0.0                                ## m the train's front is along its way
 var u_end := 0.0
@@ -65,6 +66,10 @@ func _ready() -> void:
 		track.append(v)
 		bounds = AABB(v, Vector3.ZERO) if track.size() == 1 else bounds.expand(v)
 	bounds = bounds.grow(4.0)
+	if show_only:
+		_build()
+		set_process(false)
+		return
 	_build_viaduct()
 	_build()
 	_stop()
@@ -245,6 +250,12 @@ func _build_lamp(engine: Node3D) -> void:
 	engine.add_child(lamp)
 
 
+## Where `u` has it, lit for the night (loading_train.gd).
+func show_at() -> void:
+	_light()
+	_place()
+
+
 ## A crossing, from wholly inside one mountain; `dir` is set by the caller's turn (it alternates, _stop).
 func start(late: bool) -> void:
 	var total := track_s[-1]
@@ -408,11 +419,12 @@ func _light() -> void:
 		_glows[key].set_shader_parameter("level", lerpf(GLOWS[key][0], GLOWS[key][1], dark))
 	var fog: bool = GameState.n.get("event", "") == "fog"
 	for m: ShaderMaterial in _clays.values():   # a dim shape in fog
-		m.set_shader_parameter("haze_k", 0.36 if fog else 0.18)
+		m.set_shader_parameter("haze_k", 0.0 if show_only else 0.36 if fog else 0.18)
 		m.set_shader_parameter("haze_max", 0.8 if fog else 0.7)
 		m.set_shader_parameter("lamplight", dark * LAMPLIGHT)
-	bridge_lights.visible = dark > 0.01
-	(bridge_lights.material_override as ShaderMaterial).set_shader_parameter("energy", dark * 1.3)
+	if bridge_lights:
+		bridge_lights.visible = dark > 0.01
+		(bridge_lights.material_override as ShaderMaterial).set_shader_parameter("energy", dark * 1.3)
 	if lamp:
 		lamp.visible = dark > 0.01
 		(lamp.material_override as ShaderMaterial).set_shader_parameter("energy", dark * 1.6)
