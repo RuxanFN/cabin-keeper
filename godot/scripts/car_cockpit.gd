@@ -67,7 +67,6 @@ var wiping := false              ## right mouse held: the left mitten leaves the
 var _wipe_k := 0.0               ## 0 on the wheel, 1 at the glass
 var _wipe_t := 0.0
 var _breath_t := 0.0
-var _breath: GPUParticles3D
 var _ws: AABB                    ## the windscreen's box, car-local (build_car.py pane_uv: the UVs span it exactly)
 var dome := 0.0                  ## the dome light, 0..1 (drive_car lights it while you climb in or out after dark)
 var dome_on := false             ## L in the car: the cabin light switched on (stays on parked, until switched off)
@@ -108,7 +107,6 @@ func _ready() -> void:
 	var ws := model.find_child("Windshield") as MeshInstance3D
 	if ws:
 		_ws = (car.global_transform.affine_inverse() * ws.global_transform) * ws.get_aabb()
-	_make_breath()
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
@@ -357,7 +355,7 @@ const HEAT_UP := 70.0             ## s of running from cold to warm
 const BREATH := 3.8               ## s between breaths
 const WIPE_R := 0.075             ## m, the mitten's rub
 
-## Cold out (after dusk) and the heater not warm yet: each breath mists the glass a little more and shows as a puff.
+## Cold out (after dusk) and the heater not warm yet: each breath mists the glass a little more.
 func _breathe(dt: float, running: bool) -> void:
 	heat = move_toward(heat, 1.0 if running else 0.0, dt / (HEAT_UP if running else 300.0))
 	var cold: bool = CarParts.want_lights()
@@ -367,16 +365,6 @@ func _breathe(dt: float, running: bool) -> void:
 	_breath_t = BREATH * randf_range(0.85, 1.15)
 	var chill := (1.0 - heat) * (1.0 if cold else 0.35)
 	mist = minf(mist + 0.05 * chill, 0.85 * chill + 0.05)
-	if _breath and cam.current and chill > 0.15:
-		_breath.global_position = cam.global_position + cam.global_basis * Vector3(0, -0.07, -0.09)
-		Fx.vapor_mat(_breath).set_shader_parameter("tint", Color(0.93, 0.95, 0.98, 0.3 * chill))
-		_breath.restart()
-		_breath.emitting = true
-
-
-func _make_breath() -> void:
-	_breath = Fx.breath()
-	add_child(_breath)
 
 
 ## Where the middle of the view meets the windscreen (car-local), on the plane through its bottom and top edges.

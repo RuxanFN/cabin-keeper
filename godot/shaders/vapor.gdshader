@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
-// Smoke, steam, breath and powder snow (fx.gd `vapor`): each particle is a round lump of storybook cloud, not a flat sprite.
+// Smoke, steam and powder snow (fx.gd `vapor`): each particle is a round lump of storybook cloud, not a flat sprite.
 // Its edge is cut by rolling billow noise that eats inward as it ages, its bumps are lit by the scene's own lights (moon, lamps,
 // fire, tail lights), and it fades out where it meets a wall, the ground or your eye.
 
 uniform vec4 tint : source_color = vec4(0.9, 0.92, 0.97, 0.6);
-uniform float lumps : hint_range(0.0, 1.0) = 1.0;   // 1 chunky smoke, 0 smooth breath
+uniform float lumps : hint_range(0.0, 1.0) = 1.0;   // 1 chunky smoke, 0 smooth
 uniform float erode = 0.9;        // how much of the lump the noise has eaten by the end
 uniform vec3 fill : source_color = vec3(0.2, 0.24, 0.33);   // sky light soaked up all round, so it never turns into a black blot
 uniform vec3 warm : source_color = vec3(1.0, 0.6, 0.25);

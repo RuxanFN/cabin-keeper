@@ -399,7 +399,7 @@ func _spawn(key: String, w: Dictionary) -> void:
 	b.build(true)
 	b.remove_from_group("guests")
 	b.add_to_group("townfolk")
-	b.add_to_group("walkers")   # shop doors open for them, and their breath shows outdoors (Breath)
+	b.add_to_group("walkers")   # shop doors open for them
 	b.stand_still()
 	bodies[key] = b
 	if not f.has("kind"):   # E on them (PR 4); a clerk walking home has nothing more to say
