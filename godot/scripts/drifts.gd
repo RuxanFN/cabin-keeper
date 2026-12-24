@@ -62,10 +62,7 @@ static func make_geo() -> ArrayMesh:
 func _ready() -> void:
 	name = "Drifts"
 	_geo = make_geo()
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/snow.gdshader")
-	mat.set_shader_parameter("base_color", Color("EFF3FA"))
-	mat.set_shader_parameter("use_vertex_color", false)
+	var mat := SnowLook.make()
 	mat.resource_name = "DriftSnow"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1999

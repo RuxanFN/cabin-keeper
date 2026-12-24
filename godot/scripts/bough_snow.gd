@@ -18,15 +18,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	var snow := StandardMaterial3D.new()
-	snow.albedo_color = Color(0.90, 0.93, 0.98)
-	snow.roughness = 0.95
-	snow.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP   # light soaks through a lump of snow
-	snow.emission_enabled = true   # as the pines' shaders: a little of the cold sky, so it does not go grey in the shade
-	snow.emission = Color(0.05, 0.06, 0.085)
-	snow.metallic_specular = 0.1
-	snow.backlight_enabled = true
-	snow.backlight = Color(0.30, 0.34, 0.42)
+	var snow := SnowLook.make()
 	var src := MODEL.instantiate()
 	for k in 3:
 		var mm := MultiMesh.new()

@@ -18,7 +18,7 @@ const SNOW_CLEAR := 0.15
 const ALL_CLEAR := 0.95
 const SNOW_BARE := -0.3
 const SCOOP_PACE := 1.75
-const SNOW_DEEP := Color("ECF1F9")
+const SNOW_DEEP := SnowLook.SNOW
 const SNOW_THIN := Color("C6D0E0")
 const SNOW_PACKED := Color("C9D3E5")
 

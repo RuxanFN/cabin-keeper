@@ -272,10 +272,10 @@ func _paved(at: Vector3, kind: String) -> String:
 	var w := get_viewport().world_3d if get_viewport() else null
 	if w == null:
 		return kind
-	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4))
+	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, ~SnowTrails.DRIFT_BLOCK))
 	if hit.is_empty() or not hit.collider is Node:
 		return kind
-	if kind == "step_out" and SnowTrails.is_deep(String((hit.collider as Node).name)):   # the drifts the keeper wades through (Player._deep)
+	if kind == "step_out" and (SnowTrails.is_deep(String((hit.collider as Node).name)) or SnowTrails.inst and SnowTrails.inst.over(hit.position) > SnowTrails.SUNK):   # the drifts the keeper wades through (Player._deep)
 		return "step_deep"
 	if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # whatever it lies on (a bank by the road, the drive's snow on the asphalt)
 		return kind

@@ -24,7 +24,7 @@ func _ready() -> void:
 		d.texture_orm = orm
 		d.albedo_mix = 1.0
 		d.modulate = Color(0.06, 0.045, 0.035, 0.0)   # dark wet wood
-		d.size = Vector3(0.13, 0.3, 0.3)
+		d.size = Vector3(0.22, 0.3, 0.39)
 		d.upper_fade = 0.2
 		d.lower_fade = 0.2
 		d.cull_mask = 1
@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 ## A footfall at inn-local (x, z). Returns true when it left a mark.
-func mark(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) -> bool:
+func mark(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := Vector2.ONE) -> bool:
 	if kind == "keeper":   # the keeper's lugged boots leave the same wet mark as a boot
 		kind = "boot"
 	if kind != "boot" and kind != "paw":
@@ -53,7 +53,7 @@ func mark(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) 
 	_idx += 1
 	var paw := kind == "paw"
 	d.texture_albedo = d.get_meta("tex")["paw" if paw else "boot"]
-	d.size = Vector3(0.09, 0.3, 0.09) * sc if paw else Vector3(0.12 * sc, 0.3, 0.29 * sc)
+	d.size = Vector3(0.09 * sc.x, 0.3, 0.09 * sc.y) if paw else Vector3(0.22 * sc.x, 0.3, 0.39 * sc.y)
 	d.transform = Transform3D(Basis(Vector3.UP, yaw + randf_range(-0.08, 0.08)) * Basis.from_scale(Vector3(side, 1, 1)), Vector3(x, 0.06, z))
 	d.modulate.a = clampf(1.2 - dist / REACH, 0.45, 0.95)
 	d.set_meta("a", d.modulate.a)
@@ -89,7 +89,7 @@ static func _sole(paw: bool) -> ImageTexture:
 	if paw:
 		blobs = [[0.5, 0.66, 0.24, 0.2], [0.22, 0.36, 0.1, 0.12], [0.4, 0.24, 0.1, 0.12], [0.6, 0.24, 0.1, 0.12], [0.78, 0.36, 0.1, 0.12]]
 	else:
-		blobs = [[0.5, 0.3, 0.4, 0.27], [0.5, 0.78, 0.33, 0.17]]
+		blobs = [[0.5, 0.29, 0.48, 0.28], [0.5, 0.53, 0.45, 0.28], [0.5, 0.74, 0.44, 0.25]]   # NpcPrints.PADS.boot
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7 if paw else 3
 	for y in h:

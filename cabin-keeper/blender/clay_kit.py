@@ -284,6 +284,7 @@ def bake(his, tris, res, name):
     v = hn.nodes.new('ShaderNodeAttribute'); v.attribute_name = 'Dark'; g = hn.nodes.new('ShaderNodeNewGeometry'); off = hn.nodes.new('ShaderNodeVectorMath'); off.inputs[1].default_value = (100,) * 3; hn.links.new(g.outputs['Position'], off.inputs[0])   # (light is never negative)
     for hi in his: hi.data.materials.clear(); hi.data.materials.append(hm)
     only(*his); bpy.ops.object.join(); his = [bpy.context.view_layer.objects.active]   # one mesh: a bake looks through every object for every pixel
+    v_ = np.empty(len(his[0].data.vertices) * 3, np.float32); his[0].data.vertices.foreach_get('co', v_); low = (v_.reshape(-1, 3) @ np.array(his[0].matrix_world)[:3, :3].T + np.array(his[0].matrix_world)[:3, 3]).min(0)   # (a fixed -1.6 threw away the river's last bends and the pond: their snow took a log's colour)
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = CPU
     bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .008; bk.max_ray_distance = .025
     one = []   # a copy of them all as one mesh: one bake for the shop (a bake costs about 10 s to start, however small)
@@ -295,7 +296,7 @@ def bake(his, tris, res, name):
     if any(a[3] is None for a in at):
         c = hn.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'Col'; hn.links.new(c.outputs['Color'], hb.inputs['Emission Color']); nt.nodes.active = T; bk.margin = 6; only(one, *his); bpy.ops.object.bake(type='EMIT')
     bpy.data.objects.remove(one); nt.nodes.remove(W); nt.nodes.remove(D)
-    tex.pixels.foreach_set(_paint(where, drk, res, at, tex, nrm))
+    tex.pixels.foreach_set(_paint(where, drk, res, at, tex, nrm, low))
     for img in (where, drk): bpy.data.images.remove(img)
     for img in (tex, nrm): img.update(); img.file_format = 'PNG'; img.pack()
     nt.links.new(T.outputs['Color'], bs.inputs['Base Color'])
@@ -303,9 +304,9 @@ def bake(his, tris, res, name):
     for lo in los: lo.location.x = 0
     for hi in his: bpy.data.objects.remove(hi)
     return {lo.name[:-3]: lo for lo in los}
-def _paint(where, drk, res, at, tex, nrm):
-    """The colour map's pixels (sRGB): each takes the colour of the part it lies on, there. at: (where it ends along x, its middle, its lowest point, its parts or None: `tex` has its colour already) of each prop."""
-    q = np.empty(res * res * 4, np.float32); where.pixels.foreach_get(q); q = q.reshape(-1, 4)[:, :3]; on = np.nonzero((q[:, 0] > 98) & (q[:, 1] > 98.4) & (q[:, 2] > 98.4))[0]; q = q[on] - 100   # (the bake's margin is part black: a point half way to nowhere took any part's colour, flecks along every seam)
+def _paint(where, drk, res, at, tex, nrm, low):
+    """The colour map's pixels (sRGB): each takes the colour of the part it lies on, there. at: (where it ends along x, its middle, its lowest point, its parts or None: `tex` has its colour already) of each prop. low: the lowest x, y, z of them all."""
+    q = np.empty(res * res * 4, np.float32); where.pixels.foreach_get(q); q = q.reshape(-1, 4)[:, :3]; on = np.nonzero((q > 100 + low - .05).all(1))[0]; q = q[on] - 100   # (the bake's margin is part black: a point half way to nowhere took any part's colour, flecks along every seam)
     half = res // 2; k = np.empty(half * half * 4, np.float32); drk.pixels.foreach_get(k); k = k.reshape(half, half, 4)[:, :, 0]; k = np.where(k < .02, 1, k)   # (black: the bake missed the prop there)
     k = np.repeat(np.repeat(k, 2, 0), 2, 1); k[:, 1:-1] = (k[:, :-2] + 2 * k[:, 1:-1] + k[:, 2:]) / 4; k[1:-1] = (k[:-2] + 2 * k[1:-1] + k[2:]) / 4; k = k.ravel()[on]
     out = np.empty(res * res * 4, np.float32); tex.pixels.foreach_get(out); out = out.reshape(-1, 4); out[:, 3] = 1; whose = np.searchsorted([a[0] for a in at], q[:, 0]).clip(0, len(at) - 1)

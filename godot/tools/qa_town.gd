@@ -15,6 +15,8 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"maple": [Vector3(5.5, 1.8, -12), Vector3(2, 2.2, -30)],
 	"bridge": [Vector3(22, 2.2, 5), Vector3(40, 1.0, -4)],
 	"square": [Vector3(50, 9, -1), Vector3(66, 0, -20)],
+	"pondmouth": [Vector3(40.0, 1.9, 20.5), Vector3(47, -0.6, 26.0)],   # the river's last bank, by the pond (it was yellow, 2026-12-23)
+	"pond": [Vector3(48, 4.5, 40), Vector3(56, -0.5, 28)],
 	"gazebo": [Vector3(60, 1.7, -10), Vector3(66, 2.5, -24)],
 	"townhall": [Vector3(68, 1.8, -14), Vector3(70, 5, -38)],
 	"hall_wide": [Vector3(66, 2.2, -8), Vector3(67, 7, -42)],          # the town hall across the square
@@ -401,6 +403,39 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 			spots[sp[0]] = [Vector3(q.x, gq, q.z), (w.road.global_transform.basis * Vector3(-0.352, 0, 0.936)).normalized()]
 		else:
 			print("QA SNOW %s: no ground map there" % sp[0])
+	for sp in [["riverbank", "clay_river", 1.0], ["gasdrift", "clay_gas", 0.4], ["cliffs", "village_cliffs", 1.0], ["bowl", "village_bowl", 1.0]]:   # the snow in the clay models' maps
+		var on := SnowLook.clay_spot(w.road if String(sp[1]).begins_with("village") else w.town, sp[1], sp[2])
+		if on == Vector3.INF:
+			print("QA SNOW %s: none in the ground map" % sp[0])
+		else:
+			spots[sp[0]] = [on, t.basis * Vector3.FORWARD]
+	if open != Vector3.INF:   # clay people really walking: the prints are their own feet's, set down by their own gait
+		var f0: Vector3 = (t.basis * Vector3.FORWARD).normalized()
+		var s0 := f0.cross(Vector3.UP)
+		var o := open + f0 * 9.0   # past the stamped rows
+		for e in [["farmer", -0.6], ["yeti", 0.6]]:
+			var g := Guest.new()
+			g.data = {"look": {"tripo": e[0], "costume": e[0] if e[0] == "yeti" else "", "coat": 0x3F5E4A}, "key": e[0]}
+			w.add_child(g)
+			g.build()
+			g.path = [o + s0 * e[1] - f0 * 2.5, o + s0 * e[1] + f0 * 2.5]
+			for i in 2:
+				var y := st.ground_at(g.path[i].x, g.path[i].z)
+				g.path[i].y = o.y if is_nan(y) else y
+			g.global_position = g.path[0]
+			for i in 60 * 9:
+				if g.path_walk(1.0 / 60.0, 0.9):
+					break
+				await get_tree().process_frame
+		for ev in ["clear", "fog"]:
+			GameState.n.event = ev
+			NightClock.hold = 17.0 if ev == "clear" else 21.0
+			cam.look_at_from_position(o - f0 * 2.6 + Vector3.UP * 1.5, o + f0 * 0.6, Vector3.UP)
+			for i in 240 if ev == "fog" else 30:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/snow_people_%s.png" % [dir, ev])
+		GameState.n.event = "clear"
+		NightClock.hold = 17.0
 	for where in spots:
 		var c: Vector3 = spots[where][0]
 		var f: Vector3 = spots[where][1]
@@ -410,7 +445,7 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 		var n := 0
 		for j in 12:
 			var s := -1.0 if j % 2 else 1.0
-			var at := c + f * (j * 0.42 - 2.4) + side * 0.1 * s
+			var at := c + f * (j * 0.42 - 2.4) + side * 0.16 * s
 			n += 1 if np.print_at("boot", at.x, at.z, yaw, s) else 0
 			var b := c + f * (j * 0.5 - 2.6) - side * 0.9 + side * 0.15 * s
 			np.print_at("paw", b.x, b.z, yaw, s)

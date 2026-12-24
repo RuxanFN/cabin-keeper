@@ -58,6 +58,7 @@ var feet: Array             ## the ankles (Foot.fit)
 var heel := -0.08           ## the sole's ends, m ahead of the ankle, and the ankle's height
 var toe := 0.14
 var ankle := 0.1
+var sole: Dictionary        ## its outline on the ground, for the prints (TripoSkin)
 var st := {}
 var ph := 0.0               ## strides walked: the left foot lands on the whole ones, the right on the halves
 var v := 0.0                ## m/s in the body's own size
@@ -95,6 +96,7 @@ func _init(owner: Node3D, rig, foot: Dictionary, key: String, look: Dictionary) 
 	heel = foot.heel
 	toe = foot.toe
 	ankle = foot.ankle
+	sole = foot.get("sole", NpcPrints.SOLE)
 	for l: Node3D in g.legs:
 		_hip0.append(l.position)
 	st = style(key, look)
@@ -310,8 +312,7 @@ func _land(i: int) -> void:
 	_sw[i] = -1.0
 	_lift[i] = 0.0
 	if k > 0.3:   # a print and a footstep as the foot lands (port PR 14)
-		var d: Vector3 = _at[i] - (g.legs[i] as Node3D).global_position
-		NpcPrints.foot_down(body, g.legs[i], d.dot(body.global_basis.z.normalized()), i, k * clampf(v, 0.4, 1.0))
+		NpcPrints.sole_down(body, _at[i], _yaw[i], sole, i, k * clampf(v, 0.4, 1.0))
 
 
 ## Hip, knee and ankle for foot `i`, `u` into its own stride.
