@@ -74,7 +74,7 @@ func _run(inn: Node3D) -> String:
 		if NbPage.draws.get(pl.page.kind, 0) < 1 and DisplayServer.get_name() != "headless":
 			return "the %s page never drew" % pl.page.kind
 		seen[t] = true
-	for t in [0, 1, 2, 3, 4, 5]:
+	for t in NbContent.TABS.size():
 		if not seen.has(t):
 			return "tab %s has no pages (rod, quest and logbook were set up)" % NbContent.TABS[t]
 	# the logbook knows who is met
@@ -83,6 +83,24 @@ func _run(inn: Node3D) -> String:
 	var qs := NbContent.quest_list()
 	if qs.size() != 1 or qs[0].key != "bram":
 		return "quest list %s" % [qs.map(func(e): return e.key)]
+	# the Collection counts what the save holds, and is full when everything is found
+	var R := NbCollection.rows()
+	var cnt := {}
+	for r in R:
+		cnt[r[0]] = r[1]
+		if r[2] and (r[1] < 0 or r[1] > r[2]):
+			return "collection: %s has %d of %d" % r
+	if cnt["Fish"] != 1 or cnt["Guests met"] != 1 or cnt["Stars"] != 0 or cnt["Friends made"] != 0:
+		return "collection counts %s (one fish and one guest were set up)" % cnt
+	for C in Scope.CONSTS:
+		GameState.g.consts[C.key] = 4
+	for t in NbCollection.D.TRAVELERS:
+		GameState.g.gifts[t.gift.id] = true
+	for k in NbCollection.SD.SHELF_ORDER:
+		GameState.g.visitGifts[k] = 5
+	for r in NbCollection.rows():
+		if r[0] in ["Stars", "Gifts", "Visitors' shelf"] and r[1] != r[2]:
+			return "collection: everything found, but %s says %d of %d" % r
 	# a page turns
 	nb.go_tab(0)
 	await _until(func(): return nb.flip.is_empty() and nb.spread == 0)

@@ -8,6 +8,7 @@ extends Node3D
 ## Every dune, collar and bank is ground snow (snow.gdshader mode 1, SnowTrails.add_ground) with a collider named DeepSnow_*,
 ## so feet dent it; dunes, banks and the yard's drift heaps (Drifts, given the same) are super deep (SnowTrails.DEEP): the
 ## keeper wades through them in post-holes (Player._deep). The wells are not: boot prints there.
+## All of it lies deeper as the winter gets on (Winter.amount), as of the night you load in: the ground map is made from it once.
 ## Wind: snow.gdshader WIND, (0.8, 0.6) in the inn's space. Add under the Inn node after Forest and SnowTrails.
 
 const WIND := Vector2(0.8, 0.6)
@@ -281,6 +282,8 @@ func _clear_ways(x: float, z: float, r: float) -> bool:
 		return false   # the driveway and the lay-by
 	if Vector2(x - 9.8, z - 17.0).length() < 7.0 + r:
 		return false   # the wagon's bay
+	if SledRun.on_run(x, z, r):
+		return false
 	if z > 11.0 - r and absf(x - 1.0) < 2.2 + r and z < 30.0 + r:
 		return false   # the lane
 	if z > 3.0 and absf(x) < 7.0 + r and Vector2(x, z).length() < 16.0 + r:
@@ -299,7 +302,7 @@ func _dunes() -> void:
 		var big := _rng.randf() < 0.4
 		var sx := _rng.randf_range(4.5, 8.0) if big else _rng.randf_range(2.2, 4.5)
 		var sz := sx * _rng.randf_range(0.55, 0.85)
-		var hy := sx * _rng.randf_range(0.22, 0.32)
+		var hy := sx * _rng.randf_range(0.22, 0.32) * (1.0 + 0.25 * Winter.amount())
 		if not _clear_ways(x, z, sx):
 			continue
 		var crowd := false
@@ -348,7 +351,7 @@ func _bank(a: Vector2, b: Vector2, w_in: float, w_out: float, height: float, all
 		var probe := p + dir * l * 0.5 + right * (0.3 + w_out * 0.4)   # the lee side only, clear of the posts or logs it leans on
 		var y := _seat(mid.x, mid.y, minf(l * 0.4, 0.8))
 		if not is_nan(y) and not _blocked(Vector3(probe.x, y + 0.25, probe.y), Vector3(w_out * 0.38, 0.15, l * 0.42), ry, allow):
-			var mesh := bank_geo(l, w_in, w_out * _rng.randf_range(0.8, 1.25), height * _rng.randf_range(0.75, 1.2), _rng.randf() * 40.0)
+			var mesh := bank_geo(l, w_in, w_out * _rng.randf_range(0.8, 1.25), height * _rng.randf_range(0.75, 1.2) * (1.0 + 0.6 * Winter.amount()), _rng.randf() * 40.0)
 			await _breathe()
 			banks.append(_put(mesh, Vector3(p.x, y, p.y), ry, Vector3.ONE, "bank", _mat))
 			if OS.get_cmdline_user_args().has("--dress-debug"):
@@ -392,7 +395,7 @@ func _deepen_drifts() -> void:
 		mi.name = "DeepSnow_heap_%d" % i
 		i += 1
 		mi.material_override = _mat
-		mi.scale.y *= 1.45   # 2.0: rounder hummocks, so the yard rolls
+		mi.scale.y *= 1.45 * (1.0 + 0.4 * Winter.amount())   # 2.0: rounder hummocks, so the yard rolls
 		mi.layers = Fire.SNOW_LAYER
 		mi.create_trimesh_collision()
 		for c in mi.get_children():

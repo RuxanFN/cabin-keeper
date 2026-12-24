@@ -668,14 +668,53 @@ Not here: the notebook's star pages (PR 18), the sounds (PR 22), the tutorial le
 - `bonfire.gd` (`Bonfire`): the fire pit at `PIT_AT`; E with firewood lights it (`n.pit`), light, flames and embers, `near(pos)` for the 3.2 m warmth. The body temperature hook is the fire PR's to read.
 - Check: `check_yard.gd` (footprints appear, the woods have 1.0's trees and none in the yard, drift heaps are placed, snowfall density and wind follow a blizzard versus a clear night, the chimney smokes, the bonfire lights with a log, a bird flushes when the keeper comes near). Screenshots: `screenshots/port15_*.png`.
 ## The keeper's notebook (port PR 18)
-J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it). It lives in the hands' own world (`Hands.view_root()`), so it never enters a wall, and the held tool drops out of view (`Hands.drop`). Tabs: Jobs (tonight's chores, challenge and the next job on the left, guests and their wishes on the right), Recipes (one page per dish, then cookies, cocoa, pantry), Notes (what just happened, newest first, then the controls), Logbook (every character, a "?" until met, portraits rendered from their own models by `nb_portraits.gd`), Quests and Fish (sell one or the whole pail to Old Halvard: two clicks, the first arms the button). The Stars tab joins with PR 17 (`CONSTS`).
+J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it). It lives in the hands' own world (`Hands.view_root()`), so it never enters a wall, and the held tool drops out of view (`Hands.drop`). Tabs: Jobs (tonight's chores, challenge and the next job on the left, guests and their wishes on the right), Recipes (one page per dish, then cookies, cocoa, pantry), Notes (what just happened, newest first, then the controls), Logbook (every character, a "?" until met, portraits rendered from their own models by `nb_portraits.gd`), Quests and Fish (sell one or the whole pail to Old Halvard: two clicks, the first arms the button).
 - Turning: A/D, the wheel, E, dragging the page sideways, 1-6 or Tab for tabs, or click a tab. The turning sheet is a 24-segment strip bent in `shaders/nb_sheet.gdshader` (1.0 `nbBend`).
 - Pages are SubViewports (`NbPaper` under `NbPage`, drawn in 1.0's 768 x 1076 page pixels at 2x); `NbInk` has the pen helpers (`rule`, `wraps`, `box`, `tick`...), `NbContent` the lists (1.0 `nbJobs`, `nbGuests`, `needInfo`, `nextJob`).
 - `HUD.note(text)` writes into the Notes while a notebook exists (the top-of-screen pop-ups are gone). Jobs the game marked done tick themselves off while you look (`n.nbTicks`); the notebook never decides one is done.
 - No survival warning icons under the coins (Kevin, 2026-12-21: removed, with `chore_icons.gd`).
 - `-- --check` runs `check_notebook.gd`: open, every tab draws, a page turns, a toast lands in Notes, a job ticks, a ray finds each tab, selling takes two clicks, Esc closes.
 - `-- --inn --nb-shots <dir>` saves a screenshot of every tab and the page turn (`screenshots/notebook/`).
+- The model has six tabs, all along the right-hand block; the seventh on (Album, Collection) are the same card put on the left half by `_left_tab`.
+- Collection (2.0, `scripts/nb_collection.gd`): counts of everything the save tracks (`rows()`), the keeper's numbers, a star map per constellation (`Scope.CONSTS`), the gifts and keepsakes. It only reads `g`.
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
+
+## Sled run (2.0)
+- A sled run down a snow hill west of the gate (`scripts/sled_run.gd`, under the Inn, `sled_run` group). On the way: the start hut, banked bends with log walls, a carved bear, a covered bridge, the snow people, an ice tunnel, a hollow log, the finish arch, a cocoa stall and a camp fire, with three jumps between.
+- **The land and all that stands on it are made in Blender:** `cabin-keeper/blender/build_sledcourse.py` writes `sledcourse.glb` (`Set_*` pieces are solid, `Air_*` are not) and `sledcourse.json` (the line, heights, banks, ice, bells, jumps, lights, lamps, pines). `sled_course.py` holds the line, fall and jumps (`PTS`, `FALL`, `KICKS`), `sled_kit.py` the shapes, `sled_details.py` the little things. The game reads the line from the JSON, so what you ride is what was sculpted. The ground under it is `blender/data/sled_ground.csv`, measured from the inn's yard: measure again if the yard changes there.
+- After moving the run, also run `python tools/bake_sled_map.py` (its paper map: `map_run`, `map_sled`, `map_bell`; the constants at its top are `MAP_K`, `MAP_AT` and `MAP_IN` in `hud_sled.gd`). The same picture hangs in the start hut's frame (`WallMap`, placed by `wallmap` in the JSON).
+- `Forest`, `SnowDress` and `RoadScatter` keep off it with `SledRun.on_run`; its own pines are in the JSON.
+- The ride is worked out along the run (`s` metres down it, `x` off its middle), not by physics bodies: leaning, the push outward in bends, the banks, the jumps. The blue ice (`ice()`) weaves and rides high in the bends, and is much faster than the snow beside it. Bells hang over it, each ringing higher than the last.
+- Stars: one for getting down, one for beating `PAR`, one for every bell. A scripted ride kept on the ice (`steer()`) takes 15.7 s. `g.sledBest`, `g.sledRuns`, `g.sledSplits` are kept.
+- E on the SLED RUN sign by the lane takes you to the top. Speed widens the view, leaning and the banks tip it; both follow the head-bob setting. The wind's ripples in the snow (`ripple` in `snow.gdshader`) fade while you ride.
+- Its HUD is `scripts/hud_sled.gd`; the keeper's hides meanwhile (`hud.gd` `sledding`). Art: `board`, `star_big`, `bell` in `tools/bake_ui_art.py`.
+- The sled, bells and sign are `sledrun.glb` (`cabin-keeper/blender/build_sledrun.py`). Pictures: `-- --inn --sled-shots <dir> [--ride] [--event fog]`. Check: `SledRun.check`, in `--inn --check` (`--only inn`).
+
+## Wardrobe (2.0)
+- E at the peg rail opens `ui/wardrobe_screen.gd`. `scripts/wardrobe.gd` holds the dyes, hats and prices, what is worn (`g.wear`) and what is paid for (`g.wardrobe`).
+- A hat is another build of the keeper: `HAT` in `tools/tripo/keeper_kit.py`, built with `bash conv.sh granddaughter_muffs --sculpt` (own hat: the key without a suffix). New one: add it to `Wardrobe.HATS` and `data/tripo_faces.gd` (the same line as the keeper's), then run `tools/tripo_lids.tscn`, `python tools/tripo/dye_masks.py` and `vram.sh`.
+- A dye goes over the body's texture through `<model>_dye_<coat|hat|mitts>.png` (`dye_masks.py`; run it again after rebuilding a keeper). `Wardrobe.dye_arm` gives the first-person sleeves and mittens the same colours.
+- Everything that shows the keeper is in the group `keeper_wear` and answers `redress()`: the body on foot, the one in the car, the mirror.
+- Pictures: `-- --inn --wardrobe-shots <dir> [--grandson]`. Check: `scripts/check_wardrobe.gd`, in `-- --check`.
+
+## Winter that moves on (2.0)
+- `Winter.amount()` (`scripts/winter.gd`): 0 on night 1, 1 on the solstice (night 21), 1 after. Read it for anything that should change with the season.
+- Roof, porch and fence snow and the icicles are grown copies of the model's own "Snow", "FenceSnow" and "Ice" surfaces (`deeper`, `longer`), laid over them and made again when the night changes. The banks, dunes and drift heaps (`SnowDress`) take their depth when the scene loads, because the ground map is made from them once.
+- `STAGES`: what goes out on nights 3, 6 .. 21, with its note. Models: `cabin-keeper/blender/build_solstice.py`. Only the gate's ice lanterns and the star cast real light.
+- Pictures: `-- --inn --winter-shots <dir>`. Check: `Winter.check()`, in the yard's part of `--inn --check`.
+
+## Snowballs (2.0)
+- `scripts/snowballs.gd` (`Snowballs`), a child of the keeper, so it works at the inn, on the road and in town. Hold the right mouse button with empty hands on snow, let go to throw. The ball in the mitten is `Hands.extra`, never a hotbar item.
+- The flight is a ray per physics frame. People and boughs have no colliders: a person is a capsule (groups `guests`, `townfolk`), a pine a cone from `crowns()` (group `woods`: `Forest` and `Felling`; give new woods the same function).
+- The town's people react through `TownLife.snowballed`, the cat through `cat.snowball`. Ratings never change.
+- Model: `cabin-keeper/blender/build_snowball.py`. Pictures: `-- --inn --snowball-shots <dir>`. Check: `check_snowballs.gd`.
+
+## Photo mode and the Album (2.0)
+P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Biscuit), pauses the tree and flies a camera (`scripts/photo_mode.gd`, added beside the HUD). It moves as a small ball the colliders stop, at most `LEASH` m from where it started, and hides every UI layer but Film's.
+- Film owns the camera attributes, so the blur, focus and light go through `Film.photo` (empty when photo mode is closed).
+- "Keeper: shown" stands `KeeperBody` whole where you were (`qa_whole`), posed once by hand because the tree is paused. Seated or driving there is no pose, so it stays hidden.
+- Pictures: PNG in `user://photos` (checks and shots: `user://check-photos`) with a 640 px `.small.jpg` beside it for the notebook. `g.photos` holds file, night, clock and place. "Take out" forgets the entry, never the file.
+- Check: `check_photo.gd` in `-- --check`. Pictures: `-- --inn --photo-shots <dir> [--event fog]`.
 
 ## Tutorial, lessons and the guide (port PR 20)
 - `scripts/tutorial.gd` is 1.0's `updateTeaching`: the first night's ten steps (`TutorialSteps.tut`), a walk-through the first time a guest has each kind of wish (`wish`, `g.wishTaught`), and later lessons (`lessons`) that wait until they matter. A lesson that times out comes back four minutes later and is dropped after three tries (`g.learnTries`). T taps skip a step, holding T (0.7 s) skips everything. Steps read real game state (`n.fedFire`, `n.petted`, `n.splits`, guest states...), so a step ticks off when the real action happens.
