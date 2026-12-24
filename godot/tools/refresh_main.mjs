@@ -2,6 +2,8 @@
 // models, imports, bakes the colliders. Does nothing if that was already done for the newest commit.
 // Run from any worktree: node godot/tools/refresh_main.mjs [--dry]. Close the game first. GODOT=<path> picks another Godot.
 // A big pull can import for over an hour: run it in the background. If it is cut off, run it again: it goes on where it stopped.
+// Files another worktree on this PC has already imported are copied from there, so a texture is compressed once per PC.
+// With --here it does the same for the worktree you are in, without pulling: copies the models, imports, bakes the colliders.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -10,6 +12,7 @@ import path from 'node:path';
 const MIN = 60_000;
 const godot = process.env.GODOT || (process.platform === 'win32' ? 'godot_console' : 'godot');
 const dry = process.argv.includes('--dry');
+const here = process.argv.includes('--here');
 
 function run(what, cmd, args, { cwd, timeout = 5 * MIN } = {}) {
   const t0 = Date.now();
@@ -22,33 +25,40 @@ function run(what, cmd, args, { cwd, timeout = 5 * MIN } = {}) {
 // the reason comes last, so it still shows when the output is piped through tail
 function fail(what, why, out = '') {
   console.error(`${out.slice(-2000)}\n${what} FAILED: ${why}`);
-  if (locked) console.error(`REFRESH NOT FINISHED: ${OLD}\nRun it again: it goes on where it stopped.`);
+  if (locked) console.error(`${here ? 'IMPORT NOT FINISHED' : `REFRESH NOT FINISHED: ${OLD}`}\nRun it again: it goes on where it stopped.`);
   process.exit(1);
 }
 
 const OLD = 'the import cache in the main folder is out of date. A worktree made now (or just before this) copies it and imports for a long time.';
 let locked = false;
 
-const main = run('finding the main folder', 'git', ['worktree', 'list', '--porcelain']).out.split(/\r?\n/)[0].replace(/^worktree /, '');
+const folders = run('finding the folders', 'git', ['worktree', 'list', '--porcelain']).out.split(/\r?\n/).filter(l => l.startsWith('worktree ')).map(l => l.slice(9));
+const main = folders[0];
+const root = here ? run('finding this folder', 'git', ['rev-parse', '--show-toplevel']).out : main;
+if (here && root === main) fail('--here', 'this is the main folder: run it without --here');
+const project = path.join(root, 'godot');
 const git = (...a) => run('git ' + a[0], 'git', a, { cwd: main }).out;
-const branch = git('branch', '--show-current');
-if (branch !== 'main') {
-  console.error(`${main} is on "${branch}", not main: nothing done`);
-  process.exit(1);
+const stamp = path.join(project, '.godot', 'refreshed');   // the commit the last full run finished on
+// there from start to finish, left behind by a run that was cut off: the process ids. A new worktree may hold a copy of the main folder's
+const busy = path.join(project, '.godot', here ? 'importing' : 'refreshing');
+let want = '';
+if (!here) {
+  const branch = git('branch', '--show-current');
+  if (branch !== 'main') {
+    console.error(`${main} is on "${branch}", not main: nothing done`);
+    process.exit(1);
+  }
+  git('fetch', '-q', 'origin', 'main');
+  want = git('rev-parse', 'origin/main');
+  const done = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8') : '';
+  const cutOff = refusedOrCutOff();
+  if (!cutOff && done === want && git('rev-parse', 'HEAD') === want && fs.existsSync(path.join(project, 'data', 'colliders.res'))) {
+    console.log(`${main} is up to date (${want.slice(0, 8)})`);
+    process.exit(0);
+  }
+  console.log(`${main}: ${git('rev-list', '--count', 'HEAD..origin/main')} new commits, last refreshed at ${done.slice(0, 8) || 'never'}`);
+  console.log(`NOT UP TO DATE${cutOff ? ' (the last refresh was cut off)' : ''}: ${OLD}`);
 }
-git('fetch', '-q', 'origin', 'main');
-const want = git('rev-parse', 'origin/main');
-const stamp = path.join(main, 'godot', '.godot', 'refreshed');   // the commit the last full run finished on
-const done = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8') : '';
-const busy = path.join(main, 'godot', '.godot', 'refreshing');   // there from start to finish, left behind by a run that was cut off: the process ids
-const baked = path.join(main, 'godot', 'data', 'colliders.res');
-const cutOff = refusedOrCutOff();
-if (!cutOff && done === want && git('rev-parse', 'HEAD') === want && fs.existsSync(baked)) {
-  console.log(`${main} is up to date (${want.slice(0, 8)})`);
-  process.exit(0);
-}
-console.log(`${main}: ${git('rev-list', '--count', 'HEAD..origin/main')} new commits, last refreshed at ${done.slice(0, 8) || 'never'}`);
-console.log(`NOT UP TO DATE${cutOff ? ' (the last refresh was cut off)' : ''}: ${OLD}`);
 if (dry) process.exit(0);
 
 if (refusedOrCutOff()) fs.rmSync(busy);
@@ -60,10 +70,9 @@ try {
 }
 locked = true;
 
-git('merge', '--ff-only', '-q', 'origin/main');   // stops, changing nothing, rather than overwrite local edits
-const project = path.join(main, 'godot');
+if (!here) git('merge', '--ff-only', '-q', 'origin/main');   // stops, changing nothing, rather than overwrite local edits
 run('copying the models', process.execPath, [path.join(project, 'tools', 'sync_assets.mjs')]);
-keepFinished();
+console.log(`${keepFinished()} files reused from other worktrees`);
 const imp = await runGodot('import', ['--import'], 240 * MIN);
 const missing = imports().filter(f => f.dest.some(d => !fs.existsSync(path.join(project, d))));
 if (missing.length) fail('import', `${missing.length} files not imported: ${missing.slice(0, 5).map(f => f.src).join(', ')}`, imp.out);
@@ -71,9 +80,9 @@ console.log(`imported in ${imp.secs} s`);
 const bake = await runGodot('collider bake', ['--', '--inn', '--bake-colliders'], 10 * MIN);
 if (!bake.out.includes('colliders baked: OK')) fail('collider bake', 'it did not say OK', bake.out);
 console.log(`colliders baked in ${bake.secs} s`);
-fs.writeFileSync(stamp, want);
+if (!here) fs.writeFileSync(stamp, want);
 fs.rmSync(busy);
-console.log(`${main} is up to date (${want.slice(0, 8)})`);
+console.log(`${root} is ${here ? 'imported' : `up to date (${want.slice(0, 8)})`}`);
 
 // Stops here if another refresh is running; true if the last one was cut off.
 // shortcut: another program can get a dead run's process id; then delete the file by hand, as the message says
@@ -82,7 +91,7 @@ function refusedOrCutOff() {
   const pids = fs.readFileSync(busy, 'utf8').split(/\s+/).filter(Boolean);
   const alive = pid => { try { process.kill(+pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
   if (!pids.some(alive)) return true;
-  console.error(`ANOTHER REFRESH IS RUNNING (process ${pids.join(', ')}): nothing done. Until it finishes, ${OLD}\nIf no refresh is running, delete ${busy}`);
+  console.error(`ANOTHER REFRESH IS RUNNING (process ${pids.join(', ')}): nothing done.${here ? '' : ` Until it finishes, ${OLD}`}\nIf no refresh is running, delete ${busy}`);
   process.exit(1);
 }
 
@@ -121,26 +130,70 @@ function md5(data) {
 }
 
 // Godot notes what it has imported only when a whole import ends, so after a cut-off one it does the finished files again.
-// Give its notes the new hash of each finished .import file; Godot still compares the source and the result itself.
-// A changed model also queues its textures again, changed or not, by way of its old scene: without that scene it does not.
+// Give its notes the new hash of each .import file that is finished here, or that another folder finished from the same
+// source with the same settings; Godot still compares the source and the result itself. Returns how many were copied.
 function keepFinished() {
-  const notes = path.join(project, '.godot', 'editor', 'filesystem_cache10');
-  if (!fs.existsSync(notes)) return;
+  const file = notesFile(project);
+  const old = notes(project);
+  const saved = fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0;
+  const others = folders.map(f => path.join(f, 'godot')).filter(f => path.resolve(f) !== path.resolve(project) && fs.existsSync(notesFile(f)));
+  const theirs = new Map();
   const hash = new Map();
-  for (const { src, base } of imports()) {
-    const file = path.join(project, base);
-    if (!fs.existsSync(file + '.md5')) continue;
+  let copied = 0;
+  for (const { src, dest, base } of imports()) {
     const settings = path.join(project, src + '.import');
-    if (fs.statSync(file + '.md5').mtimeMs >= fs.statSync(settings).mtimeMs) hash.set(src, md5(fs.readFileSync(settings)));
-    if (fs.existsSync(file + '.scn') && !fs.readFileSync(file + '.md5', 'utf8').includes(`source_md5="${md5(fs.readFileSync(path.join(project, src)))}"`)) fs.rmSync(file + '.scn');
+    const now = md5(fs.readFileSync(settings));
+    const source = `source_md5="${md5(fs.readFileSync(path.join(project, src)))}"`;
+    const made = folder => fs.existsSync(path.join(folder, base + '.md5')) && fs.readFileSync(path.join(folder, base + '.md5'), 'utf8').includes(source)
+      && dest.every(d => fs.existsSync(path.join(folder, d)));
+    // Godot writes the .import file and then the .md5 one, so both newer than its notes: done by a cut-off import
+    const sinceNotes = () => {
+      const t = fs.statSync(settings).mtimeMs;
+      return t > saved && fs.statSync(path.join(project, base + '.md5')).mtimeMs >= t;
+    };
+    if (made(project) && (!old.has(src) || old.get(src) === now || sinceNotes())) {
+      hash.set(src, now);
+      continue;
+    }
+    const from = dest.length && dest.every(d => d.startsWith('.godot/imported/')) && others.find(f => {
+      if (!made(f)) return false;
+      if (!theirs.has(f)) theirs.set(f, notes(f));
+      return theirs.get(f).get(src) === now;
+    });
+    if (from) {
+      fs.mkdirSync(path.join(project, '.godot', 'imported'), { recursive: true });
+      for (const d of [...dest, base + '.md5']) fs.copyFileSync(path.join(from, d), path.join(project, d));
+      hash.set(src, now);
+      copied++;
+    } else if (!made(project)) {
+      // a changed model queues all its textures again by way of its old scene; without that scene it does not
+      fs.rmSync(path.join(project, base + '.scn'), { force: true });
+    }
   }
+  if (saved) fs.writeFileSync(file, eachNote(project, (src, part) => {
+    if (hash.has(src)) part[7] = part[7].split('<>').with(5, hash.get(src)).join('<>');
+    return part.join('::');
+  }));
+  return copied;
+}
+
+function notesFile(folder) {
+  return path.join(folder, '.godot', 'editor', 'filesystem_cache10');
+}
+
+// Each asset's .import hash in a folder's notes.
+function notes(folder) {
+  const found = new Map();
+  if (fs.existsSync(notesFile(folder))) eachNote(folder, (src, part) => { found.set(src, part[7].split('<>')[5]); });
+  return found;
+}
+
+// The notes with each file's line put through change(path, fields).
+function eachNote(folder, change) {
   let dir = '';
-  fs.writeFileSync(notes, fs.readFileSync(notes, 'utf8').split('\n').map(line => {
+  return fs.readFileSync(notesFile(folder), 'utf8').split('\n').map(line => {
     const part = line.split('::');
     if (line.startsWith('::')) dir = part[1].slice('res://'.length).replace(/\/?$/, '/').replace(/^\/$/, '');
-    const now = hash.get(dir + part[0]);
-    if (!now || part.length < 9) return line;
-    part[7] = part[7].split('<>').with(5, now).join('<>');
-    return part.join('::');
-  }).join('\n'));
+    return line.startsWith('::') || part.length < 9 ? line : change(dir + part[0], part);
+  }).join('\n');
 }
