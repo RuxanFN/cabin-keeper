@@ -19,6 +19,7 @@ const SLOTS := [8.0, 13.0, 16.0, 22.0, 25.0]   ## sky hours
 const SPEED := 10.0                         ## m/s
 const ROD_R := 0.27                         ## the crank pins' circle
 const STACK := Vector3(0, 4.25, -2.3)       ## the top of the chimney, in the engine's space
+const SMOKE := [Color(0.37, 0.355, 0.37, 0.95), Color(0.86, 0.87, 0.92, 0.8)]   ## by day coal grey, or it is white on the white mountains; by night pale
 const GLOWS := {"TrainWindow": [0.4, 1.3], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6], "ViaductLamp": [0.4, 2.2]}   ## level by day, by night
 
 var track := PackedVector3Array()
@@ -132,9 +133,9 @@ func _build() -> void:
 		front = minf(front, v.position.z + box.position.z)
 		back = maxf(back, v.position.z + box.end.z)
 	length = back - front
-	steam = ChimneySmoke.make_puffs(7.5, 14.0, 1.6, 2.6, 0.8)   # one every 0.7 m at speed: a trail, not beads; big, to show from 230 m
+	steam = ChimneySmoke.make_puffs(7.5, 14.0, 1.8, 3.1, 0.8)   # one every 0.7 m at speed: a trail, not beads; big, to show from 230 m
 	steam.windy = true
-	steam.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 50, 180))   # the trail, 75 m behind
+	steam.visibility_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0)   # the keeper is always inside: out of view it stops, and you would turn to a train with no trail
 	add_child(steam)
 	_build_lamp(cars[0].node)
 
@@ -323,6 +324,7 @@ func _place() -> void:
 ## The lamps and windows by the hour, and the fog's haze: the bridge has them with no train on it too.
 func _light() -> void:
 	var dark := smoothstep(0.02, -0.12, NightSky.sun_direction(NightClock.sky_hour()).y)
+	Fx.vapor_mat(steam).set_shader_parameter("tint", SMOKE[0].lerp(SMOKE[1], dark))
 	for key in _glows:
 		_glows[key].set_shader_parameter("level", lerpf(GLOWS[key][0], GLOWS[key][1], dark))
 	var fog: bool = GameState.n.get("event", "") == "fog"
