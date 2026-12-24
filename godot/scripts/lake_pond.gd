@@ -29,7 +29,7 @@ func _process(dt: float) -> void:
 	_look -= dt
 	if fishing.on and Lake.inst:   # the bobber rides the waves
 		position.y = Lake.inst.height(position.x + fishing.at.x, position.z + fishing.at.z)
-	if fishing.on or _look > 0.0:
+	if fishing.busy() or _look > 0.0:   # nor while the line winds in or the catch hangs on it
 		return
 	_look = 0.08
 	var p := get_tree().get_first_node_in_group("player") as Node3D

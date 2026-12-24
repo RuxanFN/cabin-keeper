@@ -330,6 +330,10 @@ func _ready() -> void:
 		var sbs: Node = load("res://tools/snowball_shots.gd").new()
 		sbs.dir = args[args.find("--snowball-shots") + 1]
 		add_child(sbs)
+	if "--rod-shots" in args:   # the clay rod in the hands, step by step (tools/rod_shots.gd)
+		var rs: Node = load("res://tools/rod_shots.gd").new()
+		rs.dir = args[args.find("--rod-shots") + 1]
+		add_child(rs)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]
@@ -458,8 +462,8 @@ func _models_missing() -> String:
 	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
 			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
-			["extras", "Item_rod", "RodTip", ""], ["extras", "Item_rod", "RodCork", ""], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
-		var lib: Node = (load("res://assets/models/" + InnDress.CLAY.get(w[0], w[0] + ".gltf")) as PackedScene).instantiate()
+			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
+		var lib: Node = (load("res://assets/models/" + ("clay_rod.glb" if w[0] == "clay_rod" else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)
 		var part := item.find_child(w[2], true, false) if item else null
 		var ok: bool = part != null and (w[3] == "" or part is MeshInstance3D and range((part as MeshInstance3D).mesh.get_surface_count()).any(func(i): return InnDress.mat_name(part, i) == w[3]))
