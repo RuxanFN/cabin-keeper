@@ -93,6 +93,7 @@ var inn: Node3D
 var deepest_tyre := 0.0         ## the deepest groove a tyre pressed so far (the --village check reads it)
 var _new_fields: Array = []    ## handed over while the worker reads `_fields`: they join once it is done
 var _fields: Array = []        ## big ground snow given as height grids (add_field), turned into tiles only as they are needed
+var _lay: Array[Vector2i] = []  ## window tiles still to look up in fields just added (_lay_fields)
 var _field_tried := {}          ## tiles already looked up in the fields
 var tiles := {}                 ## Vector2i -> [Image RGF (height x mask, mask), Image RGBA8 (linear colour x mask, mask)]
 var win_at := Vector2i(1 << 20, 1 << 20)   ## the window's first tile
@@ -103,6 +104,7 @@ var _win_c_tex: ImageTexture
 var _win_dirty := false
 var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
 var rush := false              ## the loading screen is up (world.gd settled): read meshes for up to 12 ms a frame
+var hold := false   ## no reading meshes back just now (world.gd settled)
 var _gather: Array = []         ## [Node3D, surface, linear colour, blocker, Mesh] still to read (main thread, one a frame)
 var _jobs: Array = []           ## surfaces read, waiting for the worker
 var _seen := {}                 ## surfaces already handed over (a zone that streams in again is not done twice)
@@ -212,9 +214,7 @@ func add_ground(at: Node3D, surface: int, albedo: Color, blocker: bool, mesh: Me
 ## is no snow there. Its tiles are made when the window or a footprint first needs them, and fill the cells a rasterised
 ## surface left empty. Call on the main thread.
 func add_field(origin: Vector2, step: float, nx: int, nz: int, h: PackedFloat32Array, albedo: Color) -> void:
-	_new_fields.append({"o": origin, "s": step, "nx": nx, "nz": nz, "h": h, "col": albedo.srgb_to_linear()})
-	if _task == -1:   # the worker reads the fields: never change them under it (waiting for it here was a 330 ms frame)
-		_join_fields()
+	_new_fields.append({"o": origin, "s": step, "nx": nx, "nz": nz, "h": h, "col": albedo.srgb_to_linear()})   # _process joins them: never while the worker reads the fields (waiting for it here was a 330 ms frame)
 
 
 func _join_fields() -> void:
@@ -223,8 +223,23 @@ func _join_fields() -> void:
 	_fields.append_array(_new_fields)
 	_new_fields.clear()
 	_field_tried.clear()
+	_lay.clear()
 	if win_at != Vector2i(1 << 20, 1 << 20):
-		_compose(win_at)
+		for dz in WIN:
+			for dx in WIN:
+				_lay.append(win_at + Vector2i(dx, dz))
+
+
+## The new fields' snow into the window, for about `us` a frame: the whole window at once was a 320 ms frame.
+func _lay_fields(us: int) -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _lay.is_empty() and Time.get_ticks_usec() - t0 < us:
+		var key: Vector2i = _lay.pop_back()
+		var had := tiles.has(key)
+		_field_tile(key)
+		if tiles.has(key) and not had:
+			_blit(key)
+	_win_dirty = _win_dirty or _lay.is_empty()
 
 
 ## The fields' snow top at (x, z), bilinear, the highest of them; NAN where none has snow.
@@ -416,6 +431,7 @@ func _blit(key: Vector2i) -> void:
 ## The window round tile `first`, from the finished tiles.
 func _compose(first: Vector2i) -> void:
 	win_at = first
+	_lay.clear()   # all of it is laid here
 	_win_h.fill(Color(0, 0, 0, 0))
 	_win_c.fill(Color(0, 0, 0, 0))
 	for dz in WIN:
@@ -431,7 +447,7 @@ func _compose(first: Vector2i) -> void:
 ## Every surface handed over has been read (world.gd settled: the loading screen waits for the reads, which stall the
 ## main thread; rasterising them goes on in the worker).
 func gathered() -> bool:
-	return _gather.is_empty() and _new_fields.is_empty()
+	return _gather.is_empty() and _new_fields.is_empty() and _lay.is_empty()
 
 
 ## Rasterise everything handed over so far, now (the checks).
@@ -440,6 +456,7 @@ func flush() -> void:
 		if _task != -1:
 			_take()
 		_join_fields()
+		_lay_fields(1 << 40)
 		while not _gather.is_empty():
 			_gather_one()
 		if _jobs.is_empty():
@@ -470,8 +487,10 @@ func _process(dt: float) -> void:
 		_take()
 	if _task == -1:
 		_join_fields()
+		if not _lay.is_empty():
+			_lay_fields(6000)
 	var t0 := Time.get_ticks_usec()
-	while not _gather.is_empty():
+	while not _gather.is_empty() and not hold:
 		_gather_one()   # reading a mesh's arrays costs the main thread a little: one a frame, more under the loading screen (rush)
 		if not rush or Time.get_ticks_usec() - t0 > 12000:
 			break
