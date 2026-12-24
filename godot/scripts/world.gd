@@ -646,6 +646,8 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("traffic", func(): return town.get_node("Traffic").check(player))   # other people's cars round the town
 	await CheckRun.part("routines", func(): return await CheckTownRoutines.run(town.get_node("Life"), player))   # shovelling, sweeping, lamps and windows one by one
 	await CheckRun.part("train", func(): return CheckTrain.run(road.get_node("ValleyTrain"), player))   # valley_train.gd: its hours, the line, the mountains
+	await CheckRun.part("time", func(): return CheckTime.run(get_tree(), road.get_node("ValleyTrain")))   # the F9 cheat's hour, and what follows the clock
+	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
 	CheckRun.finish(get_tree(), ok)
 
 

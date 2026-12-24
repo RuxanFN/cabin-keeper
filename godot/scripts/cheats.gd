@@ -20,6 +20,7 @@ const LIST := [
 	["spawn", "Spawn a visitor", true],      # a regular traveler or a porch visitor (the named residents are not in the list yet)
 	["morning", "Skip to morning", true],
 	["night", "Jump to night", true],
+	["time", "Set the time", true],
 	["fly", "Free camera", true],
 ]
 const D := preload("res://data/guests_data.gd")
@@ -28,6 +29,7 @@ const FLY_SPEED := 4.0   ## m/s; Shift is three times that
 var _panel: Control
 var _coins: Label
 var _night: LineEdit
+var _hour: SettingsPanel.TSlider
 var _prev_ui := false
 
 
@@ -65,7 +67,7 @@ func _ready() -> void:
 	col.add_child(grid)
 	var rest := {}
 	for item in LIST:
-		if item[0] in ["spawn", "morning", "night", "fly"]:
+		if item[0] in ["spawn", "morning", "night", "time", "fly"]:
 			rest[item[0]] = item
 		else:
 			grid.add_child(_cell(_button(item)))
@@ -107,6 +109,21 @@ func _ready() -> void:
 	nrow.add_child(_night)
 	nrow.add_child(_button(rest["night"]))
 	col.add_child(nrow)
+	var trow := _row("Time")   # 2.0: any ten minutes from 5 AM round to 5 AM
+	_hour = SettingsPanel.TSlider.new()
+	_hour.min_v = NightClock.WAKE
+	_hour.max_v = 20.0 + NightClock.NIGHT_HOURS
+	_hour.step = 1.0 / 6.0
+	_hour.focus_mode = Control.FOCUS_ALL
+	_hour.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	PixelUi.fit(_hour, Vector2(130, 11))
+	var hour_text := PixelUi.label("", "PxText", HORIZONTAL_ALIGNMENT_RIGHT)
+	hour_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hour.changed.connect(func(h): hour_text.text = NightClock.clock_text(h))
+	trow.add_child(_hour)
+	trow.add_child(PixelUi.fit(hour_text, Vector2(52, 0)))
+	trow.add_child(_button(rest["time"]))
+	col.add_child(trow)
 	col.add_child(PixelUi.gap(3))
 	var back := MenuBtn.main("Back to the cabin")
 	back.pressed.connect(_close)
@@ -221,6 +238,7 @@ func _open() -> void:
 	_prev_ui = GameState.ui_open
 	GameState.ui_open = true
 	_night.text = str(GameState.g.get("night", 1))
+	_hour.value = snappedf(NightClock.sky_hour(), _hour.step)
 	_refresh()
 	_panel.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -295,6 +313,9 @@ func _press(id: String) -> void:
 			_close()
 			get_tree().call_group("night_flow", "end_night", true)
 			return
+		"time":
+			_coins.text = _set_time(_hour.value)
+			return
 		"fly":
 			_take_off()
 			return
@@ -308,6 +329,25 @@ func _press(id: String) -> void:
 			return
 	GameState.save_game()
 	_refresh()
+
+
+## The clock jumps to `h` (NightClock.set_hour). Returns the line shown under the title: Closed, the night's clock stands still.
+func _set_time(h: float) -> String:
+	var n: Dictionary = GameState.n
+	if get_tree().get_first_node_in_group("player") == null or not n.get("live", false):
+		return "No night is running."
+	if n.get("over", false):
+		return "This night is already over."
+	var gm := _find(get_tree().current_scene, func(x): return x is Guests) as Guests
+	if gm:
+		gm._own = gm.now   # the guests' own clock never runs back, or everyone waiting would wait it all again
+	if h >= _hour.max_v:   # dawn plays its cutscene: the page must be gone first
+		_close()
+	NightClock.set_hour(h)
+	var say := "It's %s. " % NightClock.clock_text(h)
+	if h < 20.0:
+		return say + ("The inn sign says Open, so the day races on to 8 PM." if n.get("open", false) else "")
+	return say + ("" if n.get("open", false) else "The clock stands still until the inn sign says Open.")
 
 
 ## 1.0 cheatSpawn(): a porch visitor walks up, or a made-up traveler takes a free seat and comes to the door now (open sign or not).

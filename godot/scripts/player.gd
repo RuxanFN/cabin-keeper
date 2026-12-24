@@ -18,6 +18,7 @@ var crouching := false ## wants to crouch (C held); the check sets it too
 var _stuck_t := 0.0
 var _free_t := 0.0
 var _last_free := Vector3.INF
+var trail: Array[Vector3] = []   ## where you walked, a metre apart, the newest last (unstuck.gd)
 var _fall := 0.0     ## fastest downward speed since leaving the floor
 var _space_held := false
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
@@ -212,6 +213,8 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 			_free_t = 0.4
 			if not test_move(global_transform, Vector3.ZERO):
 				_last_free = global_position
+				if is_on_floor():
+					_mark_trail()
 	if _stuck_t < 1.0 or not _wedged():
 		return
 	_stuck_t = 0.0
@@ -224,6 +227,17 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 				return
 	if _last_free != Vector3.INF:
 		global_position = _last_free
+
+
+## A spot walked over again moves to the end, so pacing about in a hole never pushes out the way into it.
+func _mark_trail() -> void:
+	for i in range(trail.size() - 1, -1, -1):
+		if trail[i].distance_to(global_position) < 1.0:
+			trail.append(trail.pop_at(i))
+			return
+	trail.append(global_position)
+	if trail.size() > 60:
+		trail.pop_front()
 
 
 ## Sunk into something, or touching on every side (a capsule caught between small hulls reports no overlap but cannot

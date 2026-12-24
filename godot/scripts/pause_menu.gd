@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends Control
 ## Esc: freezes the game and shows the pause menu on a paper panel (ui/pixel_ui.gd) over a dark wash: "Night N · 10:00 PM",
-## "The fire will wait.", Resume, Settings, Guide, Main menu and Quit game. Settings is the shared `SettingsPanel`, every value reading and
+## "The fire will wait.", Resume, Settings, Photo mode, Unstuck (unstuck.gd), Guide, Main menu and Quit game. Settings is the shared `SettingsPanel`, every value reading and
 ## writing `GameState.settings`, saved when you resume. Built by the HUD.
 
 var is_open := false
@@ -34,6 +34,9 @@ func _ready() -> void:
 	_btn(col, MenuBtn.quiet("Photo mode")).pressed.connect(func():
 		close()
 		get_tree().call_group("photo_mode", "open"))
+	_btn(col, MenuBtn.quiet("Unstuck")).pressed.connect(func():
+		close()
+		get_tree().call_group("hud", "note", Unstuck.go(get_tree())))
 	guide = GuideScreen.new()   # the Guide page (port PR 20)
 	var guide_btn := _btn(col, MenuBtn.quiet("Guide"))
 	guide_btn.pressed.connect(guide.open)

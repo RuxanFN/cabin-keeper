@@ -506,6 +506,7 @@ var _safe := Transform3D()   ## the last spot the car stood on all four wheels, 
 var _safe_t := 0.0
 var _has_safe := false
 var _net_at := Vector3.ZERO
+var _trail: Array[Transform3D] = []   ## where it drove well, on all four wheels, the newest last (unstuck)
 const FALL_M := 25.0   ## fallen this far below _safe: off the world's edge or through a hole, put back
 ## Off the edge of the world or through a hole: the car is put back where it last stood, stopped.
 func _net(dt: float) -> void:
@@ -513,18 +514,49 @@ func _net(dt: float) -> void:
 		return
 	if global_position.distance_to(_net_at) > 5.0:   # put somewhere by a script: forget the old spot
 		_has_safe = false
+		_trail.clear()
 	_net_at = global_position
 	_safe_t -= dt
 	if _safe_t <= 0.0 and _grounded > 0.9 and global_basis.y.y > 0.9:
 		_safe_t = 0.5
 		_safe = global_transform
 		_has_safe = true
+		if _trail.is_empty() or absf(forward_speed()) > 2.0 and _trail[-1].origin.distance_to(global_position) > 3.0:
+			_trail.append(global_transform)
+			if _trail.size() > 60:
+				_trail.pop_front()
 	if _has_safe and linear_velocity.y < -10.0 and global_position.y < _safe.origin.y - FALL_M:   # falling, not put somewhere lower by a script
-		global_transform = _safe.translated(Vector3.UP * 0.6)
-		linear_velocity = Vector3.ZERO
-		angular_velocity = Vector3.ZERO
-		reset_physics_interpolation()
-		_net_at = global_position
+		_put(_safe)
+
+
+func _put(at: Transform3D) -> void:
+	global_transform = at.translated(Vector3.UP * 0.6)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	_net_at = global_position
+
+
+## The pause menu's Unstuck at the wheel: back along the way it came, to where it last drove well and nothing stands now. Again
+## goes further back. The first spot stays, however near. False while the lake has it (lake_sink.gd puts it back itself).
+func unstuck() -> bool:
+	if freeze or _trail.is_empty():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.9, 0.7, 4.0)
+	q.shape = box
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid(), player.get_rid()] if player else [get_rid()]
+	var pick := 0
+	for i in range(_trail.size() - 1, 0, -1):
+		q.transform = _trail[i].translated(Vector3.UP * 1.1)
+		if _trail[i].origin.distance_to(global_position) > 5.0 and get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			pick = i
+			break
+	_put(_trail[pick])
+	_trail.resize(pick + 1)
+	return true
 
 
 func _physics_process(dt: float) -> void:
