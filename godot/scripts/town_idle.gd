@@ -101,7 +101,7 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 	if mode == "walk":
 		if b.walk == null or b.walk.rise >= 1.0:   # not while getting up off a bench
 			if b.gaiter:
-				b.gaiter.lean = lerpf(0.16 * wind, -0.15, jump)
+				b.gaiter.lean = lerpf(0.04 * wind, -0.15, jump)
 			s.up = move_toward(s.get("up", 0.0), 1.0 if acting and s.wave > 0.0 else 0.0, dt * 4.0)
 			if acting and s.wave > 0.0:   # over the gait, which takes the arm back by itself
 				b.arms[1].rotation = b.arms[1].rotation.lerp(Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), s.up)
