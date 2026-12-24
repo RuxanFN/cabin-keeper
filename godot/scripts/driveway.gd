@@ -409,7 +409,7 @@ func _hoof_line(night: int) -> void:
 		p += d * 0.42
 		side = -side
 		var at := p + Vector2(-d.y, d.x) * 0.09 * side
-		tr.stamp("hoof", NpcPrints.PADS.hoof, at.x, at.y, atan2(-d.x, -d.y), side, 1.0)
+		tr.stamp("hoof", NpcPrints.PADS.hoof, at.x, at.y, atan2(-d.x, -d.y), side)
 		hoof_prints += 1
 	tr.ahead = 0.0
 

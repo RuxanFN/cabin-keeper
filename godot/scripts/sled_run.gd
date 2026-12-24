@@ -22,7 +22,6 @@ const DRAG_ICE := 0.0072      ## on the blue ice she runs away with you...
 const DRAG := 0.021          ## ...and in the snow beside it she does not
 const SPLITS := [0.25, 0.5, 0.75]   ## shares of the timed way where the HUD says how you do against your best
 const PAR := 17.0           ## s: the clock's star. Getting down is one, every bell the third
-const SNOW := Color("EFF3FA")
 const LIGHTS := {"warm": Color(1.0, 0.70, 0.40), "ice": Color(0.45, 0.75, 1.0), "amber": Color(1.0, 0.60, 0.28), "fire": Color(1.0, 0.50, 0.20)}
 const ROOFS := [[53.8, 0.8], [101.0, 1.5], [131.0, 0.65]]   ## m along where you plunge in under something: [where, the rush's pitch]
 const NOT_SOLID := ["Set_festoon", "Set_poles", "Set_owl"]   ## nothing there to walk into
@@ -190,10 +189,7 @@ func _course() -> void:
 	add_child(lib)
 	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "SledRunSnow":
-			var m := ShaderMaterial.new()
-			m.shader = load("res://shaders/snow.gdshader")
-			m.set_shader_parameter("base_color", SNOW)
-			m.set_shader_parameter("mode", 1)
+			var m := SnowLook.make(SnowLook.SNOW, false, 1)
 			m.set_shader_parameter("ripple", 0.15)
 			m.resource_name = "DressSnow"
 			mi.material_override = m
@@ -203,7 +199,7 @@ func _course() -> void:
 			for c in mi.get_children():
 				c.name = "SledRunSnow_col"
 			if SnowTrails.inst:
-				SnowTrails.inst.add_ground(mi, 0, SNOW, false)
+				SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
 			continue
 		mi.visibility_range_end = 170.0
 		if String(mi.name).begins_with("Set_") and not String(mi.name) in NOT_SOLID:

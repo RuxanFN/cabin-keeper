@@ -754,7 +754,7 @@ func _tracks() -> void:
 		if d < TRACK_STEP:
 			continue
 		if d < 2.0:   # (a jump is a teleport, not a skid)
-			SnowTrails.inst.press_tyre(_track_at[i], q, _track_s[i])
+			SnowTrails.inst.press_tyre(_track_at[i], q, _track_s[i], SnowTrails.inst.over(p))
 		_track_s[i] += d
 		_track_at[i] = q
 

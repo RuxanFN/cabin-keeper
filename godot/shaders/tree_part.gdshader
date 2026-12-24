@@ -1,5 +1,5 @@
 shader_type spatial;
-// The snow (TreeSnow) and the bark (Bark, BirchBark) of the trees (Pines.dress): their own colours, the vertex colour
+// The bark (Bark, BirchBark) of the trees (Pines.dress; their snow: tree_snow.gdshader): its own colour, the vertex colour
 // (build_trees.py) times the material's, lit like the imported materials were, and swaying with the needles.
 #include "res://shaders/tree_sway.gdshaderinc"
 

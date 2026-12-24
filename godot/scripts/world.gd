@@ -804,6 +804,17 @@ func _snow_wrong() -> String:
 			continue
 		if snow != s[2]:
 			return "%s (%s at %s) %s, ground map %.3f" % [s[0], hit.collider.name, hit.position, "reads as snow" if snow else "is not in the ground map", st.ground_at(hit.position.x, hit.position.z)]
+	if town:   # the snow painted into the clay models is the same snow: feet sink into its drifts, tyres and boots dent it
+		for want in [["clay_river", 0.6], ["clay_gas", 0.4]]:
+			var p := SnowLook.clay_spot(town, want[0], want[1])
+			if not p.is_finite():
+				return "%s has no snow of its own in the ground map (tools/bake_clay_snow.py)" % want[0]
+			if not st.is_snow(p) or st.over(p - Vector3.UP * 0.3) < 0.2:
+				return "%s's snow at %s takes no footprint: snow %s, %.2f m over a foot 0.3 m down" % [want[0], p, st.is_snow(p), st.over(p - Vector3.UP * 0.3)]
+	for want in ["village_cliffs", "village_bowl"]:   # and so is the snow on the fishing village's cliffs and river banks
+		var p := SnowLook.clay_spot(road, want, 1.0)
+		if not p.is_finite() or not st.is_snow(p):
+			return "%s's snow takes no footprint (tools/bake_clay_snow.py), at %s" % [want, p]
 	if not hill:
 		return "no hillside or bank beside the road %.0f m along is in the ground map" % road.path_s[k]
 	return ""

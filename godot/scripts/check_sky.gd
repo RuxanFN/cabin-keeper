@@ -84,9 +84,9 @@ func run(host: Node) -> String:
 		if m is ShaderMaterial:
 			on.append("%s:%s" % [m.resource_name, (m as ShaderMaterial).shader.resource_path.get_file()])
 	on.sort()
-	if on != ["Bark:tree_part.gdshader", "Needles:pine.gdshader", "TreeSnow:tree_part.gdshader"]:   # all three sway the same, so the snow never parts from its boughs in the wind
+	if on != ["Bark:tree_part.gdshader", "Needles:pine.gdshader", "TreeSnow:tree_snow.gdshader"]:   # all three sway the same, so the snow never parts from its boughs in the wind
 		return "Pines.dress left a tree part off the swaying shaders: %s" % [on]
-	for sp in ["res://shaders/pine.gdshader", "res://shaders/tree_part.gdshader", "res://shaders/pine_tripo.gdshader"]:
+	for sp in ["res://shaders/pine.gdshader", "res://shaders/tree_part.gdshader", "res://shaders/tree_snow.gdshader", "res://shaders/pine_tripo.gdshader"]:
 		if not (load(sp) as Shader).code.contains("tree_sway("):
 			return "%s does not sway with tree_sway.gdshaderinc" % sp
 	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass
@@ -119,7 +119,7 @@ func run(host: Node) -> String:
 	Hands.wool(q3)
 	if not q3.rim_enabled or q3.rim >= mitt.rim or not Hands.WOOL.has("Q3") or not Hands.WOOL.has("RugA"):
 		return "the room's wool has no subtle sheen (rim %.2f against the mittens' %.2f)" % [q3.rim, mitt.rim]
-	var snow_code := (load("res://shaders/snow.gdshader") as Shader).code
+	var snow_code := (load("res://shaders/snow.gdshader") as Shader).code + (load("res://shaders/snow_core.gdshaderinc") as ShaderInclude).code
 	if not snow_code.contains("contact shade") or snow_code.contains("SPECULAR"):
 		return "snow.gdshader lost its footprint contact shade, or grew a specular term"
 	if not snow_code.contains("max(COLOR.rgb"):

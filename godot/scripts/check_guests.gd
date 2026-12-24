@@ -113,6 +113,11 @@ func _tripo(gs: Guests) -> String:
 				why = "%s: raising the arm moved the elbow joint %s but its bone %s" % [f, moved_j, moved_b]
 			if why == "":
 				why = _tripo_eyes(f, g, ts)
+			var half: Vector2 = ts.foot.get("sole", NpcPrints.SOLE).half   # their prints are their own feet's size (TripoSkin._outline)
+			if why == "" and ts.foot.get("sole", NpcPrints.SOLE) == NpcPrints.SOLE:
+				why = "%s: its feet were not measured, so its prints are the stand-in size" % f
+			elif why == "" and f == "gus.glb" and (absf(half.x - 0.112) > 0.02 or absf(half.y - 0.197) > 0.03):
+				why = "%s: a boot print %.0f x %.0f cm, wanted about 22 x 39" % [f, half.x * 200.0, half.y * 200.0]
 		g.queue_free()
 		if why != "":
 			return why
