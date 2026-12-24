@@ -44,7 +44,7 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: a step made no sound call"
 	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_walk_steps.py)
 		return "audio: snow steps not baked: %s / %s" % [Sfx.index.get("step_out"), Sfx.index.get("step_deep")]
-	for kind in ["step_out", "step_deep", "step_in", "step_boards", "step_dock", "step_road", "step_walk"]:   # in sync: each clip hits as the boot lands
+	for kind in ["step_out", "step_deep", "step_in", "step_boards", "step_dock", "step_road", "step_walk", "step_water"]:   # in sync: each clip hits as the boot lands
 		for i in int(Sfx.index.get(kind, 0)):
 			var pcm: PackedByteArray = FileAccess.get_file_as_bytes(Sfx.BAKED + "%s_%d.wav" % [kind, i]).slice(44)   # the bake itself: the import is compressed
 			var top := 0

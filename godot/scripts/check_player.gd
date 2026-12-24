@@ -77,9 +77,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if got != "aimed":
 		return "look ray: the crosshair was on 'aimed' but the keeper's target was '%s'" % got
 	# landing thump (1.0 SFX.land); the jump itself needs a key press, so only the sound is checked
-	var landed := int(Sfx.played.get("land_in", 0)) + int(Sfx.played.get("land_out", 0))
+	var landed := int(Sfx.played.get("land_" + Sfx.underfoot(player.global_position), 0))
 	Sfx.land(player.global_position)
-	if int(Sfx.played.get("land_in", 0)) + int(Sfx.played.get("land_out", 0)) != landed + 1:
+	if int(Sfx.played.get("land_" + Sfx.underfoot(player.global_position), 0)) != landed + 1:
 		return "landing sound did not play"
 	# crouch
 	player.crouching = true

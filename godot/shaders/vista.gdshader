@@ -34,6 +34,7 @@ uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anis
 uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D ntex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rocky = 0.0;   // 1: a cliff: the close surface again, six times bigger, seen from farther
+uniform bool ringed = false;   // its snow is in the ground map, so the ring draws it near you
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
 uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
 uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
@@ -156,7 +157,7 @@ void fragment() {
 		if (clay > 0.0) {
 			vec3 own = texture(tex, UV).rgb;
 			k_snow = rocky > 0.0 ? cliff_snow(own) : clay_snow(own);
-			if (rocky > 0.0 && k_snow > 0.5 && under_ring(wp, 0.4)) discard;   // the ring draws it: the two crossed in hard creases
+			if (ringed && k_snow > 0.5 && under_ring(wp, 0.06)) discard;   // the ring draws it: the two crossed in hard creases. Only right on it: farther up, what was left of the drift hung in the air over the gap
 			vec3 col = ALBEDO * mix(pow(own, vec3(lift)), own, k_snow);
 			vec3 n = normalize(wn_);
 			vec3 was = n;

@@ -44,7 +44,7 @@ def matrix(n):
     m[:3, 3] = n.get('translation', (0, 0, 0)); return m
 
 
-def snow_of(path, cliff):
+def snow_of(path, cliff, only=None):
     """(vertices, triangles) of the snow of one clay model, in its own space, and its area facing up and sideways."""
     j, blob = load(path); maps = {}; V, T, count = [], [], 0; up = side = 0.0
     world = {}
@@ -54,7 +54,7 @@ def snow_of(path, cliff):
     for r in j['scenes'][j.get('scene', 0)]['nodes']: walk(r, np.eye(4))
     for i, m in world.items():
         n = j['nodes'][i]
-        if 'mesh' not in n or 'col' in n['name'].rsplit('-', 1)[-1]: continue
+        if 'mesh' not in n or 'col' in n['name'].rsplit('-', 1)[-1] or (n['name'] != only if only else n['name'] == 'VRiver'): continue   # (the rivers' banks: bake_river_snow.py)
         for p in j['meshes'][n['mesh']]['primitives']:
             mat = j['materials'][p['material']] if 'material' in p else {'name': ''}
             tex = mat.get('pbrMetallicRoughness', {}).get('baseColorTexture')
@@ -118,7 +118,7 @@ def main():
     cliffs = [os.path.join(HERE, 'assets/models', n) for n in ('village_bowl.glb', 'village_cliffs.glb')]
     for path in sorted(glob.glob(os.path.join(HERE, 'assets/models/clay_*.glb'))) + cliffs:
         name = os.path.basename(path)[:-4]
-        if name.endswith('_in') or name in ('clay_furniture', 'clay_cabin', 'clay_village', 'clay_snow'): continue
+        if name.endswith('_in') or name in ('clay_furniture', 'clay_cabin', 'clay_village', 'clay_snow', 'clay_river'): continue
         v, t, up, side = snow_of(path, path in cliffs)
         if '--report' in sys.argv: print(f'{name:20s} up {up:7.1f} m2  side {side:7.1f} m2  tris {0 if t is None else len(t)}')
         if v is None: continue

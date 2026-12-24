@@ -122,7 +122,7 @@ func _physics_process(dt: float) -> void:
 		_fall = 0.0
 	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
 		velocity.y = 3.3   # 1.0 Space
-		Sfx.play("jump")
+		Sfx.jump(global_position)
 	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
 	crouch = lerpf(crouch, 1.0 if crouching else 0.0, 1.0 - pow(0.0004, dt))
 	var h := snappedf(1.7 - crouch * 0.5, 0.01)   # shortcut: standing up isn't blocked by a low ceiling

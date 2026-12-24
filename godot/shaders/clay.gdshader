@@ -12,7 +12,6 @@ uniform float rough = 0.78;
 uniform float metal = 0.0;
 uniform bool vertex_tint = false;
 uniform int stuff = 0;   // what a plain-coloured thing is made of: 1 wood, 2 stone. The baked models have theirs in their maps (clay_kit.py wood_tone, stone_tone_)
-uniform bool banks = false;   // the river: its broad banks are in the ground map and the ring draws them, so they are cut out under it
 uniform bool snowy = false;   // an outside model: the snow painted on it is real snow (ClayLook)
 varying vec3 cp;   // the model's own space, in metres
 varying vec3 cn;
@@ -24,7 +23,7 @@ void vertex() {
 	cp = VERTEX * s;
 	cn = NORMAL / s;
 	w_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (snowy && !banks && cp.y < LOW) {
+	if (snowy && cp.y < LOW) {
 		float dy = clay_dent(albedo_tex, UV, w_at);
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
 		w_at.y += dy;
@@ -49,15 +48,6 @@ vec3 lines(vec2 p) {   // p: metres along, across (up a wall)
 void fragment() {
 	vec3 col = texture(albedo_tex, UV).rgb * tint.rgb * (vertex_tint ? COLOR.rgb : vec3(1.0));
 	float k = snowy ? clay_snow(col) : 0.0;
-	if (banks) {
-		// only where the trail goes down: elsewhere the two lie together and look the same, and a cut at the ice's lip showed the void past the ring's edge
-		float any = 0.0;
-		if (clay_cold(col) > 0.5 && trail_at(w_at.xz, any) < -0.004 && under_ring(w_at, 0.025)) discard;
-		if (!FRONT_FACING) {   // looking in under that edge: snow, not the shell's black inside
-			col = vec3(0.855, 0.888, 0.939);
-			k = 1.0;
-		}
-	}
 	vec3 n = normalize(cn);
 	vec3 was = n;
 	clay_detail(cp, n, col, length(VERTEX), 1.0 - k);
