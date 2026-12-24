@@ -8,11 +8,12 @@ extends AnimatableBody3D
 ## behind them. On the way it slows for the bends and the turn, stops short of anyone in its way (the keeper on foot, the
 ## wagon, a guest walking, another car still moving), toots once if kept waiting, and if kept waiting too long it parks
 ## where it stands. The car stays in its slot all night; the next night's guests clear it away (Driveway.clear_cars).
-## Model: one of the four other-people's cars (scenes/car.tscn, npc_car_model.gd, build_npc_cars.py): DoorL / DoorR hinge on their front edge, DoorHoleL/R
-## is the dark opening behind each door. Its own car.gd street drive is replaced by this script.
+## Model: one of the four other-people's cars (scenes/car.tscn, npc_car_model.gd, build_npc_cars.py): DoorL / DoorR hinge on their front edge.
+## Its own car.gd street drive is replaced by this script.
 
 signal parked(car: GuestCar)
 
+const CarModel := preload("res://scripts/npc_car_model.gd")
 const SPEED := 7.0           ## m/s on the road
 const LANE_SPEED := 3.6      ## m/s up the lane
 const TURN_SPEED := 1.8      ## m/s swinging into the slot
@@ -40,6 +41,7 @@ const SND := "res://assets/sfx/car/"
 var drive: Driveway
 var slot := 0
 var riders: Array = []        ## the Guests in it: [0] drives (DoorL), [1] rides beside them (DoorR)
+var seated: Array = []        ## each rider's still body in the seat (CarRider), gone once they climb out
 var out: Array = [false, false]   ## each rider has climbed out
 var state := "drive"          ## drive, idle, doors, parked
 var d := 0.0                  ## m along the path
@@ -59,7 +61,6 @@ var _t := 0.0
 var _door := [0.0, 0.0]       ## 0 shut .. 1 open
 var _door_want := [0, 0]
 var _doors: Array = []        ## DoorL, DoorR
-var _holes: Array = []
 var _wheels: Array = []
 var _lights: Array = []
 var _tail: StandardMaterial3D = null
@@ -77,40 +78,15 @@ func _ready() -> void:
 	order = _orders
 	var m := $Model as Node3D
 	_doors = [m.find_child("DoorL"), m.find_child("DoorR")]
-	_holes = [m.find_child("DoorHoleL"), m.find_child("DoorHoleR")]
 	_wheels = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return m.find_child(n))
 	_lights = [$HeadlightL, $HeadlightR]
-	for h in _holes:
-		if h:
-			h.visible = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7307 + int(GameState.g.get("night", 1)) * 31 + slot * 5
 	var paint := RoadTraffic.PAINTS[rng.randi() % RoadTraffic.PAINTS.size()] as Color
-	var mats := {}
-	for mi in find_children("*", "MeshInstance3D", true, false):
-		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # a moving car baked into SDFGI leaves a dark blot trailing it at night
-		_meshes.append(mi)
-		for i in mi.mesh.get_surface_count():
-			var src := mi.get_active_material(i) as StandardMaterial3D
-			if src == null or not src.resource_name in ["CarPaint", "Taillight", "Headlight"]:
-				continue
-			if not mats.has(src.resource_name):
-				var c := src.duplicate() as StandardMaterial3D
-				match src.resource_name:
-					"CarPaint":
-						c.albedo_color = paint
-					"Taillight":
-						c.emission_enabled = true
-						c.emission = Color(1.0, 0.12, 0.08)
-						c.emission_energy_multiplier = 0.0
-						_tail = c
-					"Headlight":
-						c.emission_enabled = true
-						c.emission = Color(1.0, 0.93, 0.75)
-						c.emission_energy_multiplier = 0.0
-						_head = c
-				mats[src.resource_name] = c
-			mi.set_surface_override_material(i, mats[src.resource_name])
+	var look := CarModel.paint(self, paint)
+	_meshes = look.meshes
+	_head = look.head
+	_tail = look.tail
 	_engine = _looped("engine")
 	_roll = _looped("roll_snow")
 	_one = AudioStreamPlayer3D.new()
@@ -123,7 +99,7 @@ func _ready() -> void:
 	_ray.exclude = [get_rid()]
 
 
-func _looped(n: String) -> AudioStreamPlayer3D:
+static func _looped(n: String) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	var st := load(SND + n + ".wav") as AudioStreamWAV
 	if st:
@@ -224,6 +200,8 @@ func _physics_process(dt: float) -> void:
 
 func step(dt: float) -> void:
 	_t += dt
+	if seated.size() < riders.size() and not manual:   # a partner may still join on the way
+		_seat(seated.size())
 	match state:
 		"drive":
 			_drive(dt)
@@ -233,6 +211,19 @@ func step(dt: float) -> void:
 			_let_out()
 	_swing(dt)
 	_sound(dt)
+
+
+## Rider `i` in their seat, seen through the glass. (No skeletons to bake in a headless check.)
+func _seat(i: int) -> void:
+	seated.append(null)
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(riders[i]):
+		return
+	seated[i] = CarRider.of(riders[i], i == 0)
+	CarRider.seat(seated[i], $Model, i)
+	for m in seated[i].get_children():
+		if m is MeshInstance3D:
+			m.transparency = 1.0 - _fade
+			_meshes.append(m)
 
 
 func _drive(dt: float) -> void:
@@ -330,6 +321,11 @@ func climbed_out(g: Node3D) -> void:
 	var i := riders.find(g)
 	if i >= 0:
 		out[i] = true
+		if i < seated.size() and seated[i]:
+			for m in seated[i].get_children():
+				_meshes.erase(m)
+			seated[i].queue_free()
+			seated[i] = null
 
 
 func _clear_of_door(i: int, g: Node3D) -> bool:
@@ -345,8 +341,6 @@ func _swing(dt: float) -> void:
 			var k: float = _door[i]
 			var e := k * k * (3.0 - 2.0 * k) if _door_want[i] == 1 else 1.0 - pow(1.0 - k, 2.0)   # shut with a swing at the end
 			(_doors[i] as Node3D).rotation.y = (-1.0 if i == 0 else 1.0) * DOOR_OPEN * e
-		if _holes[i]:
-			(_holes[i] as Node3D).visible = _door[i] > 0.005
 		if was > 0.0 and _door[i] == 0.0:
 			_play("door_close", i)
 
