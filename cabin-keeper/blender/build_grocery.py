@@ -43,7 +43,7 @@ def boards(n, s, z):   # fat lapped clapboards: n out from the wall, s along it
     return soft([np.abs(n - .016 - .014 * (.5 - t)) - .008, np.abs(t - .5) * LAP - .058, np.abs(u % 1 - .5) * RUN - (RUN / 2 - .031)], .022)
 def board_tone(s, z, n=0):
     row, u = board_cell(s, z); h = chance(row, np.floor(u)); c = mix(paint(len(s), MUSTARD), MUSTARD2, .30 * h)
-    return mix(c, MUSTARD2, .30 * ss(np.sin(z * 140 + 2.2 * np.sin(s * 3 + row)), .2, 1))
+    return woody(c, s + 3.1 * row, z + .83 * row, row * .37)
 def stone_cell(s, z):
     row = np.floor((z + .15) / .25); u = s / .44 + .5 * (row % 2); i = np.floor(u); return row, u, i
 def stones(n, s, z):
@@ -52,7 +52,7 @@ def stones(n, s, z):
 def stone_tone(s, z):
     row, u, i = stone_cell(s, z); h = chance(i, row + 5); c = paint(len(s), STONES[0])
     for k in (1, 2, 3): m = h > k / 4; c[m] = rgb(STONES[k])
-    return c
+    return c * stone_tone_(s, z * 0, z)[:, None]
 def drift(c, at, r, lump=.03, f=5, k=.03): c.P(lambda x, y, z: ell(x, y, z, at, r) - lump * noise(x, y, z, f), snowy, sum(((at[i] - r[i] - lump, at[i] + r[i] + lump) for i in range(3)), ()), k)
 def ledge_snow(c, at, half, lump=.02, f=7, k=.02):   # snow lying along something: a soft slab, its middle at `at`
     c.P(lambda x, y, z: rbox(x, y, z, at, half, min(half) * .95) - lump * noise(x, y, z, f) - lump * .4 * noise(x, y, z, f * 2.6), snowy, sum(((at[i] - half[i] - lump * 1.5, at[i] + half[i] + lump * 1.5) for i in range(3)), ()), k)

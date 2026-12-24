@@ -35,6 +35,14 @@ static func wrong(road: Node3D) -> String:
 		var along := Vector2(v.x - road.VALLEY.x, v.z - road.VALLEY.z).dot(out)
 		if v.y < deck + 2.1 and along > 62.2:
 			return "falls: the water comes down on the footbridge (%.1f m out, %.1f m over the deck)" % [along, v.y - deck]
+	var roar := 0
+	for n in ["FallsWaterHi", "FallsWaterLo", "VFallsWater"]:   # they splash where they land (falls_spray.gd)
+		var s := vista.find_child(n + "Spray", true, false) as FallsSpray
+		if s == null or s.find_children("*", "GPUParticles3D", true, false).size() < 4:
+			return "falls: %s does not splash" % n
+		roar += int(s.voice != null and s.voice.stream != null)
+	if roar != 2:
+		return "falls: %d of the 2 roars outside the town" % roar
 	for kind: String in road.props_at:
 		if kind.begins_with("v") and kind not in ["vfirepit", "vclerk"] and not kind.begins_with("vmaple") and not kind.begins_with("vlitter") and vista.find_child("V_" + kind.trim_prefix("v").trim_prefix("x") + "Clay", true, false) == null:
 			return "village: %s is not clay" % kind
@@ -51,10 +59,18 @@ static func wrong(road: Node3D) -> String:
 
 ## The town's river, falls and stream (town_water.gdshader): away from the ridge (-z), and down it.
 static func town(t: Node3D) -> String:
-	for w in [["NoColFalls", Vector3.DOWN], ["NoColRiverWater", Vector3.BACK], ["NoColStreamWater", Vector3.BACK]]:
+	for w in [["TownFalls", Vector3.DOWN], ["NoColRiverWater", Vector3.BACK], ["NoColStreamWater", Vector3.BACK]]:
 		var mi := t.find_child(w[0], true, false) as MeshInstance3D
 		if mi == null or _runs(mi, w[1]) < 0.7:
 			return "town water: %s is missing or runs the wrong way" % w[0]
+	if t.find_child("TownFallsSpray", true, false) == null:
+		return "town water: the falls do not splash"
+	var banks := t.get_node("ClayRiver").find_child("NoColRiver", true, false) as MeshInstance3D   # nothing of them stands up through a road's bridge
+	for v: Vector3 in banks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		for b in [[Vector2(32.94, -0.81), Vector2(0.969, -0.246), 6.5], [Vector2(36.4, -41.1), Vector2(1.0, -0.03), 6.0]]:
+			var o: Vector2 = Vector2(v.x, v.z) - b[0]
+			if absf(o.dot(b[1])) < b[2] and absf(o.cross(b[1])) < 3.4 and v.y > -0.02:
+				return "town river: its bank stands %.2f m up through the road at %.1f, %.1f" % [v.y, v.x, v.z]
 	return ""
 
 

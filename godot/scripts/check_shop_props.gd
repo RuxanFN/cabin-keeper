@@ -64,5 +64,25 @@ static func run(town: Node3D) -> String:
 		return "shop props: on the walkable ground (rebake: --inn --bake-town-nav): " + ", ".join(bad.keys())
 	if hulls < STORES.size():
 		return "shop props: only %d hulls on the shops' floors" % hulls
+	var fences := _fences(town)
+	if fences != "":
+		return fences
 	print("shop props check ok: %d stores, %d things on their floors, all off the walkable ground" % [STORES.size(), hulls])
+	return ""
+
+
+## Every length of the yards' fences and walls (town_map.py HOUSE_YARDS closes them) stops you: a line across it at knee height hits something.
+static func _fences(town: Node3D) -> String:
+	var props: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/town_layout.json")).props
+	var space := town.get_world_3d().direct_space_state
+	var n := 0
+	for kind in ["picket", "picket3", "picket1", "rail", "drystone"]:
+		for p: Array in props["Yard_" + kind]:   # Blender's x, y, z and yaw
+			var at := Vector3(p[0], p[2] + 0.4, -p[1])
+			var out := Vector3(sin(deg_to_rad(p[3])), 0, cos(deg_to_rad(p[3]))) * 0.4
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(town.to_global(at + out), town.to_global(at - out))).is_empty():
+				return "fences: you can walk through the %s at %.1f, %.1f (rebake: --inn --bake-colliders)" % [kind, at.x, at.z]
+			n += 1
+	if n < 200:
+		return "fences: only %d lengths in the town" % n
 	return ""

@@ -1,5 +1,5 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --sled-shots <dir> [--event fog] [--ride] [--idle] [--best] [--text 2]`: the sled run from the gate, the lane, the woods and the top,
+## Dev helper: `godot --path godot -- --inn --sled-shots <dir> [--event fog] [--ride] [--idle] [--best] [--text 2]`: the sled run from the main road, the High Pass pull-out, the woods and the top,
 ## then a ride with a little steering, seen from the sled.
 
 var dir := ""
@@ -49,9 +49,13 @@ func _go() -> void:
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.make_current()
+	while SnowTrails.inst and not (SnowTrails.inst.gathered() and SnowTrails.inst._jobs.is_empty() and SnowTrails.inst._task == -1):   # half a snow map shows gaps where the run meets the hillside
+		await get_tree().process_frame
 	var L := run.length()
-	await _from("b_gate", Vector3(2.2, 1.7, 12.6), run.at(L - 22.0))
-	await _from("c_lane", Vector3(3.0, 1.7, 26.0), run.at(L - 24.0))
+	await _from("b_road", Vector3(-11.0, 9.9, 316.0), run.at(L - 17.0) + Vector3.UP * 1.5)
+	await _from("b_sign", Vector3(-6.5, 9.8, 324.5), Vector3(-12.0, 9.5, 328.5), 55.0)
+	await _from("c_pullout", Vector3(-62.0, 19.5, 374.0), run.at(74.0))
+	await _from("c_hill", Vector3(-68.0, 19.5, 384.0), run.at(30.0))
 	await _from("d_finish", run.at(L - 2.0) + Vector3.UP * 1.7, run.at(L - 28.0) + Vector3.UP * 1.5)
 	await _from("e_hut", run.at(12.5, -1.0) + Vector3.UP * 1.6, run.at(3.0) + Vector3.UP * 1.7)
 	await _from("f_inside", run.at(4.5, 0.4) + Vector3.UP * 1.7, run.at(-1.5) + Vector3.UP * 1.4)

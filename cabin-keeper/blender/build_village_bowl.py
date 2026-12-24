@@ -10,6 +10,7 @@ import os, sys, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_rock import *
 from falls_course import *
+from mathutils.kdtree import KDTree
 HERE_ = os.path.dirname(os.path.abspath(__file__)); N, GR = 101, 2.0   # the grid: 2 m, +-100 m round the lake
 def nodes(path):   # (name, points in Godot's metres) of every node of a glb; an empty is one point
     b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = memoryview(b)[28 + n:]
@@ -22,46 +23,49 @@ def blur(a, k):
     for _ in range(k): p = np.pad(a, 1, 'edge'); a = (p[1:-1, 1:-1] * 4 + 2 * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) + p[:-2, :-2] + p[2:, 2:] + p[:-2, 2:] + p[2:, :-2]) / 16
     return a
 def lake_r(a): d = (np.degrees(a) - 172 + 180) % 360 - 180; return 23 + 2.5 * np.sin(a * 3 + 1) + 1.5 * np.sin(a * 5) + 46 * np.exp(-(d / 19) ** 2) * (1 + .07 * np.sin(a * 23))   # build_road.py's
-def ground():   # grids by [x, y] in local space (x = Godot x - the lake's, y = -(Godot z - the lake's)): height, and how much rock (0..1)
-    H = np.full((N, N), np.nan); keep = set(); ax = (np.arange(N) - N // 2) * GR; X, Y = np.meshgrid(ax, ax, indexing='ij'); r = np.hypot(X, Y); a = np.degrees(np.arctan2(X, -Y)) % 360
-    for n, P, mesh in nodes(os.path.join(HERE_, '../../godot/assets/models/mountain_road.glb')):
-        x, y = P[:, 0] - BASIN[0], -(P[:, 2] - BASIN[1]); k = np.hypot(x, y) < 145; x, y, h = x[k], y[k], P[k, 1]
-        if n.startswith('Road_terrain') and 'upland' not in n:
-            i, j = np.rint(x / GR).astype(int) + N // 2, np.rint(y / GR).astype(int) + N // 2; m = (i >= 0) & (i < N) & (j >= 0) & (j < N); H[i[m], j[m]] = np.fmax(H[i[m], j[m]], h[m])
-        elif n.startswith(('Look_runbanks', 'Look_wires', 'Look_tarms', 'TreeAt', 'Road_terrain')) or 'outcrop' in n or 'Col' in n: pass
-        else: keep |= set(zip(np.rint(x).astype(int), np.rint(y).astype(int)))
-    assert np.isfinite(H).all(), 'no ground under part of the bowl'
-    K = np.array(sorted(keep), float); D = np.array([np.sqrt(((K - (x, y)) ** 2).sum(1).min()) for x, y in zip(X.ravel(), Y.ravel())]).reshape(N, N)
-    sa = np.linspace(0, tau, 720, endpoint=False); S = np.stack([np.sin(sa), -np.cos(sa)], 1) * lake_r(sa)[:, None]; ld = np.sqrt(((np.stack([X, Y], -1)[:, :, None] - S) ** 2).sum(-1)).min(-1); ld = np.where(r < lake_r(np.arctan2(X, -Y)), -ld, ld)
+def ground():   # every snow slope of the bowl is rock now (Christian, 2026-12-23: "REPLACE ALL THE SNOW SLOPES WITH THE NEW CLIFFS"). Grids by [x, y] in local space (x = Godot x - the lake's, y = -(Godot z - the lake's)): height, and how much rock (0..1)
+    n = (N - 1) * 4 + 1; ax = (np.arange(n) - n // 2) * GR / 4; X, Y = np.meshgrid(ax, ax, indexing='ij'); r = np.hypot(X, Y); a = np.degrees(np.arctan2(X, -Y)) % 360   # where the rock is, to half a metre: the strips between the lane's bends are a few metres wide
+    road, fence, prop = [], [], []   # how near each lets the rock come; the ploughed banks do not hold it off, they lie on its foot
+    for name, P, mesh in nodes(os.path.join(HERE_, '../../godot/assets/models/mountain_road.glb')):
+        q = np.stack([P[:, 0] - BASIN[0], -(P[:, 2] - BASIN[1])], 1); q = q[np.hypot(q[:, 0], q[:, 1]) < 145]
+        if name.startswith(('Look_runbanks', 'Look_wires', 'Look_tarms', 'TreeAt', 'Road_terrain', 'Road_laneberm', 'Road_berm', 'Look_lanesnow', 'Look_icicles', 'PropAt_vlitter', 'PropAt_coverbranch', 'Look_chunks')) or 'outcrop' in name or 'Col' in name: continue
+        (road if name.startswith(('Road_lane', 'Road_surface')) and 'fence' not in name and 'track' not in name else fence if 'fence' in name or 'pondreeds' in name else prop).append(q)
+    def far(L):
+        K = np.unique((np.concatenate(L) * 4).round(), axis=0) / 4; t = KDTree(len(K)); [t.insert((x, y, 0), k) for k, (x, y) in enumerate(K)]; t.balance(); return np.array([t.find((x, y, 0))[2] for x, y in zip(X.ravel(), Y.ravel())]).reshape(n, n)
+    Dr, Df, Dp = far(road), far(fence), far(prop)
+    sa = np.linspace(0, tau, 720, endpoint=False); t = KDTree(720); [t.insert((*(np.array([math.sin(q), -math.cos(q)]) * lake_r(q)), 0), k) for k, q in enumerate(sa)]; t.balance()
+    ld = np.array([t.find((x, y, 0))[2] for x, y in zip(X.ravel(), Y.ravel())]).reshape(n, n); ld = np.where(r < lake_r(np.arctan2(X, -Y)), -ld, ld)
+    H = np.array(json.load(open(os.path.join(HERE_, 'bowl_ground.json'))), float)   # the ground before build_road.py sank it under this rock
     G = blur(H, 2); gx, gy = np.gradient(G, GR); wall = ss(a, 138, 147) + ss(a, 41, 32)   # the falls' own wall stands from 20 to 158, drawing back at its ends: this runs in behind them
-    M = ss(np.hypot(gx, gy), .34, .60) * ss(D, 1.8, 4.6) * ss(ld, 3, 6.5) * ss(r, 97, 90) * np.clip(wall, 0, 1)
-    return G, H, blur(np.minimum(M, 1), 1) * ss(D, 1.6, 3.2)
-G, H, M = ground()
-def at(A, x, y):
-    u, v = np.clip(x / GR + N // 2, 0, N - 1.001), np.clip(y / GR + N // 2, 0, N - 1.001); i, j = u.astype(int), v.astype(int); u, v = u - i, v - j
+    M = ss(at(np.hypot(gx, gy), X, Y), .20, .36) * ss(ld, 2.5, 5.5) * ss(r, 97, 90) * np.clip(wall, 0, 1); off = ss(Dr, 1.3, 2.2) * ss(Df, .25, .8) * ss(Dp, 1.2, 2.6)
+    return G, H, blur(M, 6) * off, ss(np.minimum(Dr, Df + 1), 3, 8)
+def at(A, x, y):   # a grid's value between its points; A is any grid over the same 200 m
+    n = len(A); g = GR * (N - 1) / (n - 1); u, v = np.clip(x / g + n // 2, 0, n - 1.001), np.clip(y / g + n // 2, 0, n - 1.001); i, j = u.astype(int), v.astype(int); u, v = u - i, v - j
     return (A[i, j] * (1 - u) + A[i + 1, j] * u) * (1 - v) + (A[i, j + 1] * (1 - u) + A[i + 1, j + 1] * u) * v
+G, H, MF, WILD = ground(); M = MF[::4, ::4]   # WILD: 0 beside a road or a fence, 1 well clear of it. Beside a road the snow under the rock is not sunk, so the rock is low there and its joints too shallow to show it
 P_ = 4.4   # a ledge every so many metres, as on the falls' wall
 def top(x, y):   # the rock's own height: the slope cut into steps, sunk out of sight where there is none
-    h, m = at(G, x, y), at(M, x, y); ph = 1.3 * np.sin(x * .061 + 1) + 1.1 * np.sin(y * .073) + .8 * noise(x, y, x * 0, .13); s = (h + ph) / P_; f = np.floor(s)
-    return (at(H, x, y) - 1.6) * (1 - m) + (P_ * (f + ss(s - f, 0, .42)) - ph + .30) * m, m
+    h, m, w = np.maximum(at(G, x, y), at(H, x, y)), at(MF, x, y), at(WILD, x, y); ph = 1.3 * np.sin(x * .061 + 1) + 1.1 * np.sin(y * .073) + .8 * noise(x, y, x * 0, .13); s = (h + ph) / P_; f = np.floor(s)
+    return (at(H, x, y) - 1.6) * (1 - m) + (h + .60 - .30 * w + (P_ * (f + ss(s - f, 0, .42)) - ph - h) * (.4 + .6 * w)) * m, m, w
 def rock(x, y, z):
-    t, m = top(x, y); return np.maximum((z - t) * .55 + m * (carve(x, y, z, (4.4, 4.4, 6.0), .75, .5, 7) + .35 * carve(x, y, z, (1.8, 1.8, 1.5), .45, .45, 16)), (at(H, x, y) - 3 - z) * .6)
+    t, m, w = top(x, y); return np.maximum((z - t) * .55 + m * (.3 + .7 * w) * (carve(x, y, z, (4.4, 4.4, 6.0), .75, .5, 7) + .35 * carve(x, y, z, (1.8, 1.8, 1.5), .45, .45, 16)), (at(H, x, y) - 4.6 - z) * .6)
 
 if __name__ == '__main__':
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); prev = opt('--preview'); Sb = 92.0
-    ax = (np.arange(N) - N // 2) * GR; X, Y = np.meshgrid(ax, ax, indexing='ij'); t, m = top(X.ravel(), Y.ravel()); t = np.where(m > .06, t, H.ravel()).reshape(N, N); print('rock on', int((M > .5).sum() * GR * GR), 'm2', flush=True)
+    ax = (np.arange(N) - N // 2) * GR; X, Y = np.meshgrid(ax, ax, indexing='ij'); t, m, _ = top(X.ravel(), Y.ravel()); t = np.where(m > .06, t, H.ravel()).reshape(N, N); print('rock on', int((M > .5).sum() * GR * GR), 'm2', flush=True)
     c = Big('VBowl', Sb, .0055 if prev else .0036, 60000); T = 20.0
     for i in range(-5, 5):
         for j in range(-5, 5):   # by tiles, so each one's box is low and small
             x0, y0 = i * T, j * T; k = (X >= x0 - 2) & (X <= x0 + T + 2) & (Y >= y0 - 2) & (Y <= y0 + T + 2)
-            if M[k].max() < .1: continue
+            if MF[int(max(x0 + 100, 0) * 2):int(x0 + 100 + T) * 2 + 1, int(max(y0 + 100, 0) * 2):int(y0 + 100 + T) * 2 + 1].max() < .1: continue
             c.P(lambda x, y, z, x0=x0, y0=y0: np.maximum(rock(x, y, z), np.maximum(np.abs(x - x0 - T / 2), np.abs(y - y0 - T / 2)) - T / 2 - .5), rocky(rock, .42, .52, warm=.35, seed=3, size=(3.6, 3.6, 5.5)),
-                (x0 - .8, x0 + T + .8, y0 - .8, y0 + T + .8, H[k].min() - 3.2, H[k].max() + 5), .15)
+                (x0 - .8, x0 + T + .8, y0 - .8, y0 + T + .8, H[k].min() - 4.8, H[k].max() + 5), .15)
     hi = sculpt(c); low = hi['low'] * Sb; print('bowl', len(hi.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
     cull(hi, lambda q, nn: (q[:, 2] * Sb + low < at(H, q[:, 0] * Sb, q[:, 1] * Sb) - .7))
     if prev:
-        hi.scale = (Sb,) * 3; hi.location.z = low; preview([hi], [], prev, {'west': ((30, 0, 6), (-60, -5, -4)), 'south': ((10, 40, 8), (0, -60, -4)), 'top': ((0, -60, 150), (0, 0, -10))}); sys.exit()
+        hi.scale = (Sb,) * 3; hi.location.z = low; preview([hi], [], prev, {'west': ((30, 0, 6), (-60, -5, -4)), 'lane': ((-10, 0, 14), (-45, -38, -2)), 'south': ((10, 40, 8), (0, -60, -4)), 'top': ((0, -60, 150), (0, 0, -10))}); sys.exit()
     lo = bake([hi], [90000], 8192, 'VBowl')['VBowl']; lo.data = lo.data.copy(); lo.data.transform(Matrix.Translation((BASIN[0], -BASIN[1], 0)) @ Matrix.Translation((0, 0, low)) @ Matrix.Scale(Sb, 4)); lo.location = (0, 0, 0); lo.name = lo.data.name = 'VBowl'; crumbs(lo)
-    col = lo.copy(); col.data = lo.data.copy(); bpy.context.collection.objects.link(col); cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VBowlCol'
+    col = lo.copy(); col.data = lo.data.copy(); bpy.context.collection.objects.link(col); cut(col, 14000); col.data.materials.clear(); col.name = col.data.name = 'VBowlCol'
     json.dump([[round(float(v), 1) if q > .06 else None for v, q in zip(a, b)] for a, b in zip(t, M)], open(os.path.join(HERE_, 'bowl_rock.json'), 'w'), separators=(',', ':'))
+    full = (M > .72) & (WILD[::4, ::4] > .9); full = full & np.all([np.roll(M, (i, j), (0, 1)) > .45 for i in (-1, 0, 1) for j in (-1, 0, 1)], 0); json.dump(np.argwhere(full).tolist(), open(os.path.join(HERE_, 'bowl_cover.json'), 'w'), separators=(',', ':'))   # where build_road.py sinks the snow out of the way
     only(lo, col); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'village_bowl.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP'); print('BOWL_OK %.0fs' % (time.time() - t0))

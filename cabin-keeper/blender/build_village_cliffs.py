@@ -3,7 +3,7 @@ The fishing village's rock (Christian, 2026-12-22: "make sure the cliffs are act
 fishing village that makes a river that makes the pond ... a bridge going over the river and under the waterfall"): the cliff ring round its east side,
 the falls leaping off it clear over the footbridge, their pool, and the river's ice shelves and rocks down to the lake (build_road.py's). Courses are falls_course.py's.
     blender -b --factory-startup --python blender/build_village_cliffs.py -- [--out dir] [--preview prefix]
-Writes village_cliffs.glb in the road's own space: VCliff, VRiver (its banks), VFallsWater, VPool, VRiverWater, VFoam, VCliffCol.
+Writes village_cliffs.glb in the road's own space: VCliff, VRiver (its banks), VFallsWater, VPool, VRiverWater, VCliffCol.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,9 +19,9 @@ def rock(x, y, z):
     u, r, a = uv_(x, y); ends = 24 * (ss(a, A0 + 17, A0) + ss(a, A1 - 17, A1)); bay = 2.6 * np.exp(-(u / 9.5) ** 2)
     calm = np.exp(-(u / 13) ** 2); v = r - 66.6 - ends - bay - (1 - calm) * (2.4 * np.sin(u * .062 + .6) + 1.5 * np.sin(u * .17 + 2)); top = TOP + 1.2 + (1 - calm) * (2.0 * np.sin(u * .083 + 1) + 1.3 * np.sin(u * .21)) + .7 * noise(u, r, z * 0, .16) - 3.5 * ss(r, 79, 93)
     d = cliff(u, v, z, top, FOOT, .27 - .15 * calm, 4, .95, 7)   # wide ledges for the snow to lie on, buttresses between them
-    lip = smax(smax(np.abs(u) - 5.8 - .25 * (z - 8), 68.3 - r + .55 * np.maximum(9.6 - z, 0), .8), np.maximum(z - 14.2, 6.5 - z), .8) + carve(u, r, z, (2.6, 2.6, 2.2), .45, .4, 2)   # the overhang the water leaves from
+    lip = smax(smax(np.abs(u) - 5.8 - .25 * (z - 8) + .30 * np.maximum(66.5 - r, 0), 62.7 - r + .85 * np.maximum(10.4 - z, 0), .8), np.maximum(z - 14.2, 5.0 - z), .8) + carve(u, r, z, (2.6, 2.6, 2.2), .45, .4, 2)   # the overhang the water leaves from: it stands out past the footbridge below, so the water drops straight off it (leaping there from the wall it was a ribbon across the sky)
     d = smin(d, smax(lip, r - 82, 1), .8)
-    return smax(d, -np.maximum(np.maximum(np.hypot(u / 3.9, (z - 15.0) / 2.5) - 1, r - 92) * 1.6, 66 - r), .5)   # the stream's bed through the top
+    return smax(d, -np.maximum(np.maximum(np.hypot(u / 4.0, (z - 15.0) / 2.95) - 1, r - 92) * 1.6, 60 - r), .5)   # the stream's bed through the top
 def ice(c):   # the blue curtains frozen to the wall beside the falls, and icicles under every ledge near them
     for i, (u, w, z0, z1, ro) in enumerate(((-7.2, 2.6, 11.5, -13, .9), (7.4, 3.0, 12.0, -14, 1.0), (-11.5, 1.7, 7, -9, .6), (12.4, 1.9, 8, -11, .7), (-27, 1.6, 9, -4, .6), (31, 1.8, 9, -6, .6), (-46, 1.4, 6, -7, .5), (52, 1.5, 6, -6, .5))):
         a = V_ANG + math.degrees(u / 67); n = 5
@@ -52,21 +52,16 @@ def banks(c):
         b = np.sqrt(b); q = np.hypot(x - cx, y - cy) - V_POOL[1] + 2.0; h = np.where(q < b, V_POOL_Y, h); return smin(b, q, .8), h
     for lift, inn, out, col in ((.05, 1.45, 2.7, 0xB9DCEC), (.17, 1.85, 3.1, 0xDDEDF5), (.34, 2.3, 3.9, SNOWC)):   # two shelves of ice, then snow, each a step up and back
         def f(x, y, z, lift=lift, inn=inn, out=out):
-            d, h = near(x, y); w = .28 * noise(x, y, z * 0, 1.1) + .12 * noise(x, y, z * 0, 2.9); keep = np.minimum(np.abs(np.hypot(x, y) - 63.2) - 1.0, 99) * 0
-            return smax(smax(inn + w - d, d - out - w, .1), np.abs(z - h - lift + .12) - .13, .10) + keep
+            d, h = near(x, y); w = .28 * noise(x, y, z * 0, 1.1) + .12 * noise(x, y, z * 0, 2.9); h = h - .8 * (lift > .3) * ss(np.minimum(np.abs(np.hypot(x, y) - 39), np.abs(np.hypot(x, y) - 63.2)), 2.6, 1.7)   # the snow sinks away under both footbridges
+            return smax(smax(inn + w - d, d - out - w, .1), np.abs(z - h - lift + .12) - .13, .10)
         g = (lambda x, y, z, col=col: mix(paint(len(x), col), 0x9CC9E0, .5 * ss(noise(x, y, z, 1.5), .1, .8))) if col != SNOWC else SNOWC
         b = (min(X.min(), cx - 8) - 5, max(X.max(), cx + 8) + 5, min(Z.min(), cy - 8) - 5, max(Z.max(), cy + 8) + 5, -19.4, -15.4)
         h2 = lambda x, y, z, f=f: np.maximum(f(x, y, z), 23.5 - np.hypot(x, y)); c.P(h2, g, b, .05)
     boulders(c, bankrocks(), 8, .58)
-    for i, (x, y, z, r) in enumerate(bankrocks()):
-        if i % 5 == 2: [c.rod((x + .1 * j, y + r + .1, z - .1), (x + .1 * j + .12 * math.sin(i + j), y + r + .15, z + .8 + .3 * h3(i, j, 0, 1)), .035, 0xC2A566, .02) for j in range(-2, 3)]
-def foam(c):
-    cx, cy = pol(V_ANG, 59.6); s = math.radians(V_ANG)
-    for k in range(9): t = (k - 4) * .95; x, y = cx + math.cos(s) * t, cy + math.sin(s) * t; r = .75 + .25 * math.sin(k * 2.3); z = V_POOL_Y + .05; c.P(lambda X, Y, Z, x=x, y=y, z=z, r=r: ell(X, Y, Z, (x, y, z), (r, r, r * .55)) - .08 * r * noise(X, Y, Z, 4), 0xF4F8FC, (x - r * 1.2, x + r * 1.2, y - r * 1.2, y + r * 1.2, z - r * .7, z + r * .7), .2)
 def water():
     e = lambda r, z: (*pol(V_ANG, r), z)
-    P = [e(74, 13.3), e(70, 13.2), e(68.0, 12.9), e(66.6, 11.9), e(65.0, 9.0), e(63.4, 4.4), e(61.8, -1.8), e(60.6, -8.0), e(59.6, V_POOL_Y - .1)]
-    o = curtain('VFallsWater', [(0, -math.hypot(q[0], q[1]), q[2]) for q in P], 6.2, 8.0, 9, 40, 3); o.data.transform(Matrix.Rotation(math.radians(V_ANG), 4, 'Z'))
+    P = [e(74, 13.22), e(70, 13.15), e(66, 13.0), e(63.4, 12.75), e(62.2, 11.9), e(61.4, 9.4), e(60.8, 4.4), e(60.3, -1.8), e(59.9, -8.0), e(59.5, V_POOL_Y - .2)]
+    o = waterfall('VFallsWater', [(0, -math.hypot(q[0], q[1]), q[2]) for q in P], 5.4, 6.6, .75, 7, 60, 3); o.data.transform(Matrix.Rotation(math.radians(V_ANG), 4, 'Z'))
     cx, cy = pol(V_ANG, V_POOL[0]); return [o, disc('VPool', (cx, cy, V_POOL_Y), (V_POOL[1] - .1,) * 2), ribbon('VRiverWater', [(p[0] - BASIN[0], -(p[1] - BASIN[1]), p[2]) for p in VILLAGE_RIVER], 4.0)]
 
 if __name__ == '__main__':
@@ -81,16 +76,15 @@ if __name__ == '__main__':
     def hidden(q, nn): X = q * [Sc, Sc, Sc]; r = np.hypot(X[:, 0], X[:, 1]); return (r > 92) | (nn[:, 2] < -.75) & (X[:, 2] + low < -18)
     cull(hi, hidden)
     k = Big('VRiver', Sb, .0030 if prev else .0019, 16000); banks(k); bk = sculpt(k); bl = bk['low'] * Sb; print('banks', len(bk.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
-    g = Big('VFoam', 10, .012, 1500); foam(g); fo = sculpt(g); fl = fo['low'] * 10; wat = water()
+    wat = water()
     if prev:
         for o in wat: looks(o, 'w', 0xBFE0EE)
-        for o in wat + [fo]: q = o.data.color_attributes.get('Col') or o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', [.62, .84, .93, 1] * len(o.data.vertices))
-        for o, s, l in ((hi, Sc, low), (bk, Sb, bl), (fo, 10, fl)): o.scale = (s,) * 3; o.location.z = l
+        for o in wat: q = o.data.color_attributes.get('Col') or o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); q.data.foreach_set('color', [.62, .84, .93, 1] * len(o.data.vertices))
+        for o, s, l in ((hi, Sc, low), (bk, Sb, bl)): o.scale = (s,) * 3; o.location.z = l
         bpy.ops.import_scene.gltf(filepath=opt('--road')) if opt('--road') else None
-        fx, fy = pol(V_ANG, 62); ax, ay = pol(V_ANG + 8, 34); preview([hi, bk, fo, *wat], [], prev, {'lake': ((ax, ay, -11), (fx, fy, -4)), 'wide': ((-30, 0, 6), (55, 10, -3)), 'near': ((*pol(V_ANG + 9, 52), -13.5), (*pol(V_ANG, 65), -7)), 'river': ((*pol(V_ANG - 9, 30), -10), (*pol(V_ANG, 45), -18))}); sys.exit()
+        fx, fy = pol(V_ANG, 62); ax, ay = pol(V_ANG + 8, 34); preview([hi, bk, *wat], [], prev, {'lake': ((ax, ay, -11), (fx, fy, -4)), 'wide': ((-30, 0, 6), (55, 10, -3)), 'near': ((*pol(V_ANG + 9, 52), -13.5), (*pol(V_ANG, 65), -7)), 'river': ((*pol(V_ANG - 9, 30), -10), (*pol(V_ANG, 45), -18))}); sys.exit()
     los = {**bake([hi], [90000], 8192, 'VCliff'), **bake([bk], [26000], 4096, 'VRiver')}; T = Matrix.Translation((BASIN[0], -BASIN[1], 0)); res = []
     for nm, s, l in (('VCliff', Sc, low), ('VRiver', Sb, bl)): o = los[nm]; o.data = o.data.copy(); o.data.transform(T @ Matrix.Translation((0, 0, l)) @ Matrix.Scale(s, 4)); o.location = (0, 0, 0); o.name = o.data.name = nm; res.append(o)
-    cut(fo, 1500); fo.data.transform(T @ Matrix.Translation((0, 0, fl)) @ Matrix.Scale(10, 4)); fo.data.color_attributes.remove(fo.data.color_attributes['Col']); looks(fo, 'Foam', 0xF4F8FC); fo.name = fo.data.name = 'VFoam'
     for o in wat: o.data.transform(T); looks(o, 'FallsWater', 0x9FC8DA)
     crumbs(res[0]); col = res[0].copy(); col.data = res[0].data.copy(); bpy.context.collection.objects.link(col); cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VCliffCol'
-    only(*res, fo, col, *wat); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'village_cliffs.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP'); print('CLIFFS_OK %.0fs' % (time.time() - t0))
+    only(*res, col, *wat); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'village_cliffs.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP'); print('CLIFFS_OK %.0fs' % (time.time() - t0))

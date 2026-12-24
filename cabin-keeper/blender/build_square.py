@@ -14,7 +14,7 @@ SHOP = Shop(KIND.capitalize()); piece, glows = SHOP.piece, SHOP.glows
 def on(o, x, y, z=0, a=0): r = math.radians(o[3]); return (o[0] + x * math.cos(r) - y * math.sin(r), o[1] + x * math.sin(r) + y * math.cos(r), o[2] + z, o[3] + a)
 WHITE, WHITE2, WOOD, WOOD2 = 0xEFE8DA, 0xD3C8B2, 0x8A5C3A, 0x5E3C24
 cream, oak, iron = wood(WHITE, WHITE2, 7, .4), lambda ax=0: grain(WOOD, WOOD2, ax, 34, .5), wood(0x34373A, 0x1E2022, 9, .5)
-cut = wood(0xB9B2A6, 0x958E82, 6, .5)
+cut = stony(0xB9B2A6, 0x958E82, 6, .5)
 def ring(c, R, z0, z1, th, row, n, cols=STONES):   # a round dry-stone wall: rows of n blocks
     def cell(x, y, z): r = np.floor((z - z0) / row); q = (np.arctan2(y, x) / tau + .5) * n + .5 * (r % 2); return q, r, hash2(np.floor(q), r + 7)
     def edge(x, y, z): q, r, h = cell(x, y, z); return np.minimum((.5 - np.abs(q % 1 - .5)) * tau * R / n, row / 2 - np.abs((z - z0) / row - r - .5) * row), h
@@ -42,7 +42,7 @@ if KIND == 'square':
         c.P(lambda x, y, z: (lambda e: soft([octo(x, y) - 2.98 - (.02 + .02 * e[1]) * ss(e[0], .004, .04) + .03, -.2 - z, z - .40], .012))(edge(x, y, z)), lambda x, y, z: (lambda e: mix(pick(STONES, e[1]), 0x6E675C, .8 * (1 - ss(e[0], .002, .02))))(edge(x, y, z)), (-3.35, 3.35, -3.35, 3.35, -.2, .42), .006)
         c.P(lambda x, y, z: soft([octo(x, y) - 3.06, .39 - z, z - .50], .025), cut, (-3.4, 3.4, -3.4, 3.4, .38, .52), .008)
         c.P(lambda x, y, z: soft([octo(x, y) - 2.94, .48 - z, z - DZ + .018 * (1 - ss(np.abs((x / .185) % 1 - .5), .5, .42))], .012), lambda x, y, z: mix(grain(0x8A6040, 0x64422A, 1, 26, .5)(x, y, z), 0x3A2616, .8 * ss(np.abs((x / .185) % 1 - .5), .44, .5)), (-3.3, 3.3, -3.3, 3.3, .46, .6), .005)
-        for k in range(3): zt = DZ - .02 - k * .18; c.box((0, -3.40 - k * .32, -.2), (1.9 + k * .2, .62 if k == 0 else .37, zt + .2), wood(0xB9B2A6, 0x958E82, 5, .4 + .1 * k), .035, .008, .005)
+        for k in range(3): zt = DZ - .02 - k * .18; c.box((0, -3.40 - k * .32, -.2), (1.9 + k * .2, .62 if k == 0 else .37, zt + .2), stony(0xB9B2A6, 0x958E82, 5, .4 + .1 * k), .035, .008, .005)
         for x, k, r in ((-.75, 0, .22), (.80, 0, .20), (-.95, 1, .20), (.95, 1, .24), (1.05, 2, .22)): c.ball((x, -3.52 - k * .32, DZ - .02 - k * .18), (r, .15, .05), snowy, .03)
     @piece('gz_post', 3.2, 2100, *[on(G, R8 * math.cos((k + .5) * pi / 4), R8 * math.sin((k + .5) * pi / 4), DZ, (k + .5) * 45 + 90) for k in range(8)])
     def _(c):   # a turned post on a plinth, fretwork off each side of its head
@@ -156,6 +156,10 @@ if KIND == 'square':
     def _(c):
         post(c, 2.55); z = ZC + .10; ink = 0x26282A; c.box((0, .004, z - .39), (.63, .036, .78), wood(SWHITE, 0xD8D2C2, 6, .4), .02); [c.box((0, -.014, z + g * .35 - .01), (.56, .012, .02), ink, .004) for g in (-1, 1)]; [c.box((g * .27, -.014, z - .36), (.02, .012, .72), ink, .004) for g in (-1, 1)]
         c.text('SPEED', (0, -.020, z + .255), .095, ink, .012); c.text('LIMIT', (0, -.020, z + .135), .095, ink, .012); c.text('25', (0, -.022, z - .13), .27, ink, .016); snowcap(c, -.28, .28, -.025, .03, z + .385, .07, .03, .01, 6)
+    @piece('deadend', 2.9, 2100, *AT['Sign_deadend'], vox=.0022)
+    def _(c):   # a yellow diamond
+        post(c, 2.62); ink, yel = 0x26282A, wood(0xF2BE2E, 0xD9A220, 6, .4); plate(c, ngon(4, .50, 0, ZC + .06), .004, .034, yel); plate(c, ngon(4, .455, 0, ZC + .06), -.006, .030, ink); plate(c, ngon(4, .430, 0, ZC + .06), -.012, .032, yel)
+        c.text('DEAD', (0, -.032, ZC + .125), .125, ink, .012); c.text('END', (0, -.032, ZC - .035), .125, ink, .012); snowcap(c, -.09, .09, -.025, .03, ZC + .50, .06, .03, .01, 6)
     look('Gazebo', 'gazebo', (4.5, -8.2, 2.6), (0, 0, 2.4)); look('Gazebo', 'gzin', (1.0, -4.8, 2.2), (-.5, 1.2, 1.9)); look('Gazebo', 'gztop', (3, -7, 6.4), (0, 0, 4.4)); look('Stall_cocoa', 'cocoa', (.5, -3.2, 1.9), (0, 0, 1.6)); look('Stall_nuts', 'nuts', (-.6, -3.2, 1.9), (0, 0, 1.6))
     look('Planter', 'planter', (2.6, -3.4, 2.2), (0, 0, .3)); look('SquareLamp', 'lamp', (.4, -3.4, 2.4), (0, 0, 2.3)); look('SquareBench', 'bench', (1.2, -1.9, 1.2), (0, 0, .4)); look('Sign_stop', 'stop', (.4, -1.5, 2.2), (0, 0, 2.0)); look('Sign_yield', 'yield', (.4, -1.5, 2.2), (0, 0, 2.0)); look('Sign_speed', 'speed', (.4, -1.5, 2.2), (0, 0, 2.0))
 

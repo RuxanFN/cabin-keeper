@@ -2,15 +2,17 @@ class_name SignBtn
 extends Button
 ## The title's Continue: a pixel-art sign hung on two chains under the CABIN KEEPER logo, drawn on a pixel grid in the
 ## logo's own palette (its outline, wood, highlight, snow and lettering colours), so it reads as part of the logo.
-## Two planks: the word in 5x7 pixel capitals on the top one, the run it continues (NIGHT n, a coin and the coins) in 3x5
-## on the lower one, a cap of snow along the top. Drawn into a small Image and shown scaled up unsmoothed, like the logo.
-## Animation: it sways on its chains like the logo. Selected (focus or hover) its word turns from CABIN's cream to KEEPER's gold, it swings out with a
+## As wide as the logo's KEEPER board. Two planks: the word in 5x7 pixel capitals on the top one, the run it continues
+## (NIGHT n, a coin and the coins) in 3x5 on the lower one, which is only there when there is a run; a cap of snow along the top. Drawn into a small Image and shown scaled up unsmoothed, like the logo.
+## Animation: it sways on its chains like the logo. Selected (focus or hover) its wood lights up and its word turns from CABIN's cream to KEEPER's gold, it swings out with a
 ## creak and shakes a few pixels of snow off; pressed, it is tugged down on its chains, bounces back and drops more snow.
 
 const OUTLINE := PixelUi.OUTLINE
 const WOOD := PixelUi.WOOD
 const WOOD_HI := PixelUi.WOOD_HI
 const WOOD_LO := PixelUi.WOOD_LO
+const WOOD_LIT := Color("#A4633C")      # the signpost's picked boards (W and i in tools/bake_ui_art.py)
+const WOOD_LIT_HI := Color("#DDA468")
 const SHADOW := PixelUi.SHADOW   # the logo's drop shadow, #120A08 at .55
 const SNOW := PixelUi.SNOW
 const SNOW_LO := PixelUi.SNOW_LO
@@ -33,7 +35,7 @@ const BERRY_HI := PixelUi.BERRY_HI
 const HOLLY := [".##...##.", "#LL#.#Ll#", "#lll#llL#", ".#l#B#l#.", "..#bBb#..", "...###..."]
 
 const CH := 12       ## rows of iron rod above the snow
-const ROD_IN := 9    ## the rods' distance in from each end of the board
+const ROD_IN := 17   ## clear of the holly: the rods' distance in from each end of the board
 
 const BIG := PixelUi.BIG   ## the word, in the logo's lettering
 # The lower line: a clean 4x6 with one-pixel strokes, its top row lit, a shade pixel under each stroke.
@@ -52,7 +54,7 @@ const COIN := ["..###..", ".#HHg#.", "#HHggo#", "#Hgggo#", "#ggggo#", ".#goo#.",
 
 var px := 4          ## screen pixels per sign pixel
 var lift := 0.0      ## how far (screen px) the art rides up out of the button's box, so the rods reach behind the logo
-var night := -1      ## the run under the word; -1 leaves the lower plank bare
+var night := -1      ## the run under the word; -1 leaves the lower plank out
 var coins := 0
 var _img_off: ImageTexture
 var _img_on: ImageTexture
@@ -64,13 +66,16 @@ var _swing := 0.0    ## sideways swing (radians) and its speed: a damped spring,
 var _swing_v := 0.0
 var _drop := 0.0     ## how far the tug has pulled it down (screen px), with its spring
 var _drop_v := 0.0
+var _wide := 0       ## the board's width, sign pixels (more if its words need it)
 var _drawn := ""     ## what the images show, so they are only redrawn when it changes
 
 
 ## `w`: the logo's width on screen (the logo is 58 of its pixels wide). `up`: how far
 ## above the button's box the sign should reach, past the gap under the logo, so its rods go up behind it.
 func _init(word: String, w: float, up := 0.0) -> void:
-	px = maxi(2, roundi(w / 140.0))   # about 0.4 of a logo pixel: the board comes out about half the logo's width
+	var board := w * 54.0 / 58.0   # KEEPER's board
+	px = maxi(2, int(board / 100.0))   # the biggest that leaves room for the words: about half a logo pixel or more
+	_wide = roundi(board / px)
 	lift = up
 	text = word   # kept for focus, accessibility and the checks; the sign paints it
 	flat = true
@@ -142,7 +147,7 @@ func _repaint() -> void:
 	var sz := Vector2(off.get_size()) * px
 	_art.size = sz
 	_art.pivot_offset = Vector2(sz.x * 0.5, 0)   # it hangs from the middle of its rods' tops
-	custom_minimum_size = Vector2(sz.x, sz.y - CH * px - lift)
+	custom_minimum_size = Vector2(maxf(sz.x, _wide * px * 58.0 / 54.0), sz.y - CH * px - lift)
 	_snow.emission_rect_extents = Vector2(sz.x * 0.42, px)
 	_snow.position = Vector2(sz.x * 0.5, (CH + 1) * px)
 
@@ -161,6 +166,7 @@ func _process(dt: float) -> void:
 	_drop_v += (-_drop * 140.0 - _drop_v * 9.0) * dt
 	_drop += _drop_v * dt
 	_art.rotation = sin(_t * 0.63) * 0.012 + _swing   # the logo's own sway, plus the swing
+	_art.position.x = roundf((size.x - _art.size.x) * 0.5)   # centred under the logo
 	_art.position.y = -_top() + roundf(_drop / px) * px   # moves in whole sign pixels
 
 
@@ -181,20 +187,20 @@ func _paint(lit: bool) -> Image:
 	var low := "NIGHT %d" % night
 	var cs := str(coins)
 	var inner := maxi(_width(word, BIG) + 8, (_width(low, SMALL) + 4 + 7 + 2 + _width(cs, SMALL) + 6) if night >= 0 else 0)
-	var w := inner + 4                    # outline and inner edge on each side
+	var w := maxi(inner + 4, _wide)       # outline and inner edge on each side
 	var s0 := CH                          # snow: bump caps, bump row, full row
 	var p1 := CH + 3                      # top plank: lit row, gap, 7 letter rows, two gaps, dark row
 	var sep := p1 + 12                    # the outline between the planks
 	var p2 := sep + 1                     # lower plank: lit row, gap, 6 rows, shade, dark row
-	var bot := p2 + 10
+	var bot := p2 + 10 if night >= 0 else sep
 	var img := Image.create(w + 1, bot + 2, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11   # the same snow every time
 	_rect(img, 1, s0 + 2, w, bot - s0 - 1, SHADOW)   # the drop shadow, one pixel down and right
 	var edge := OUTLINE   # dark always, like the logo's
-	for pl in [[p1, sep - 1], [p2, bot - 1]]:
-		_rect(img, 2, pl[0], w - 4, pl[1] - pl[0] + 1, WOOD)
-		_rect(img, 2, pl[0], w - 4, 1, WOOD_HI)
+	for pl in [[p1, sep - 1], [p2, bot - 1]] if night >= 0 else [[p1, sep - 1]]:
+		_rect(img, 2, pl[0], w - 4, pl[1] - pl[0] + 1, WOOD_LIT if lit else WOOD)
+		_rect(img, 2, pl[0], w - 4, 1, WOOD_LIT_HI if lit else WOOD_HI)
 		_rect(img, 2, pl[1], w - 4, 1, WOOD_LO)
 		_rect(img, 1, pl[0], 1, pl[1] - pl[0] + 1, WOOD_LO)
 		_rect(img, w - 2, pl[0], 1, pl[1] - pl[0] + 1, WOOD_LO)

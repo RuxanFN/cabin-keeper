@@ -17,6 +17,7 @@ class_name TownPlaces
 ## its entry landing.
 
 const PLACES := {
+	"clothing_door_out": {"pos": Vector3(125.70, 0.12, -7.51), "yaw": -0.13, "pose": "stand", "shop": "", "hood": "east"},   # Flannel & Fir, not open yet: a window to look in
 	"grocery_door_out": {"pos": Vector3(-10.00, 0.12, 11.00), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
 	"grocery_door_in": {"pos": Vector3(-10.00, 0.47, 13.20), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
 	"grocery_counter": {"pos": Vector3(-10.40, 0.47, 16.60), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
@@ -56,16 +57,16 @@ const PLACES := {
 	"bench_overlook_1": {"pos": Vector3(57.09, 0.20, -73.33), "yaw": -2.25, "pose": "sit", "shop": "", "hood": "north"},
 	"bench_dock_1": {"pos": Vector3(57.12, 0.30, 25.75), "yaw": -1.57, "pose": "stand", "water": -0.45, "shop": "", "hood": "lake"},
 	"bridge_rail": {"pos": Vector3(33.90, 0.80, 3.02), "yaw": 0.24, "pose": "lean", "shop": "", "hood": "main"},
-	"home_house01": {"pos": Vector3(-1.90, 0.20, -28.30), "yaw": -2.59, "pose": "stand", "shop": "", "hood": "lanes"},
-	"home_house02": {"pos": Vector3(3.40, 0.20, -46.10), "yaw": -0.15, "pose": "stand", "shop": "", "hood": "lanes"},
-	"home_house03": {"pos": Vector3(15.80, 0.20, -51.80), "yaw": -0.41, "pose": "stand", "shop": "", "hood": "lanes"},
-	"home_house04": {"pos": Vector3(29.12, 0.20, -47.26), "yaw": -2.32, "pose": "stand", "shop": "", "hood": "lanes"},
-	"home_house06": {"pos": Vector3(17.88, 0.20, -29.93), "yaw": 1.02, "pose": "stand", "shop": "", "hood": "lanes"},
-	"home_house08": {"pos": Vector3(63.42, 0.20, -59.60), "yaw": 0.96, "pose": "stand", "shop": "", "hood": "north"},
-	"home_house09": {"pos": Vector3(68.45, 0.20, -69.47), "yaw": 0.06, "pose": "stand", "shop": "", "hood": "north"},
-	"home_house12": {"pos": Vector3(71.30, 0.20, 3.80), "yaw": 1.18, "pose": "stand", "shop": "", "hood": "square"},
-	"home_house14": {"pos": Vector3(18.77, 0.20, 9.64), "yaw": 1.25, "pose": "stand", "shop": "", "hood": "main"},
-	"home_house15": {"pos": Vector3(48.62, 0.20, 11.73), "yaw": -2.44, "pose": "stand", "shop": "", "hood": "square"},
+	"home_house01": {"pos": Vector3(1.96, 0.20, -28.65), "yaw": -2.08, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house02": {"pos": Vector3(7.01, 0.20, -35.36), "yaw": -2.42, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house03": {"pos": Vector3(15.71, 0.20, -43.30), "yaw": -2.72, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house04": {"pos": Vector3(26.74, 0.20, -46.67), "yaw": -2.96, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house06": {"pos": Vector3(18.48, 0.20, -30.70), "yaw": 0.49, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house08": {"pos": Vector3(61.99, 0.20, -58.68), "yaw": 1.28, "pose": "stand", "shop": "", "hood": "north"},
+	"home_house09": {"pos": Vector3(62.56, 0.20, -67.15), "yaw": 1.33, "pose": "stand", "shop": "", "hood": "north"},
+	"home_house12": {"pos": Vector3(78.33, 0.20, 14.04), "yaw": -0.40, "pose": "stand", "shop": "", "hood": "square"},
+	"home_house14": {"pos": Vector3(22.95, 0.20, 4.44), "yaw": -0.01, "pose": "stand", "shop": "", "hood": "main"},
+	"home_house15": {"pos": Vector3(44.83, 0.20, 3.37), "yaw": 0.18, "pose": "stand", "shop": "", "hood": "square"},
 }
 
 const SHOPS_CLOSE := 24.0   ## midnight, in sky hours

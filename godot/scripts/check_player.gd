@@ -34,11 +34,31 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		if absf(hip.y - 0.64) > 0.01 or absf(kb.knees[0].position.y + 0.3) > 0.01 or absf(hip.x - KeeperBody.HIP_X) > 0.01:
 			return "keeper body (%s): hips at %.2f m, %.2f m out, knees %.2f m under them; the car, the benches and the prints want .64, %.2f and .30" % [
 				who, hip.y, hip.x, -kb.knees[0].position.y, KeeperBody.HIP_X]
-		for i in 60:   # a second's walk
-			kb._v = 1.9   # wherever the keeper is standing now
-			kb.update(1.0 / 60.0, Vector2(0, -1), false, 1.9)
-			if absf(kb.position.y + kb._low() + player.sink) > 0.005:
-				return "keeper body (%s): the lower boot is %.3f m off the ground in a walk" % [who, kb.position.y + kb._low() + player.sink]
+		var bob: float = player.bob
+		var least := INF
+		var most := -INF
+		for i in 60:   # a second's walk, wherever the keeper is standing now
+			player.bob += (2.2 + 2.4 * 3.8) / 60.0
+			kb.update(1.0 / 60.0, Vector2(0, -1), false, 2.4)
+			if absf(kb._low()) > 0.03 and i > 10:
+				return "keeper body (%s): the lower boot is %.3f m off the ground in a walk" % [who, kb._low()]
+			least = minf(least, kb.legs[0].rotation.x)
+			most = maxf(most, kb.legs[0].rotation.x)
+		if most - least < 0.4:
+			return "keeper body (%s): the legs hardly swing in a walk (%.2f rad)" % [who, most - least]
+		for i in 90:
+			kb.update(1.0 / 60.0, Vector2.ZERO, false)
+		var was := []   # looking up and down moves nothing below you
+		for pitch in [0.0, -0.6, -1.3, 0.5]:
+			player.cam.rotation.x = pitch
+			kb.update(1.0 / 60.0, Vector2.ZERO, false)
+			var now := [kb.position, kb._legs.transform, kb.legs[0].transform, kb.legs[1].transform, kb.feet[0].global_transform, kb.feet[1].global_transform]
+			for j in was.size():
+				if not now[j].is_equal_approx(was[j]):
+					return "keeper body (%s): looking to %.1f rad moved the legs (%d: %s, was %s)" % [who, pitch, j, now[j], was[j]]
+			was = now
+		player.cam.rotation.x = 0.0
+		player.bob = bob
 	hidden_scene.free()
 	# the look ray beats the nearest: two prompts, the aimed one is farther from the keeper
 	player.global_position = Vector3(-11, 0.4, 9.8)
@@ -57,9 +77,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if got != "aimed":
 		return "look ray: the crosshair was on 'aimed' but the keeper's target was '%s'" % got
 	# landing thump (1.0 SFX.land); the jump itself needs a key press, so only the sound is checked
-	var landed := int(Sfx.played.get("land_in", 0)) + int(Sfx.played.get("land_out", 0))
+	var landed := int(Sfx.played.get("land_" + Sfx.underfoot(player.global_position), 0))
 	Sfx.land(player.global_position)
-	if int(Sfx.played.get("land_in", 0)) + int(Sfx.played.get("land_out", 0)) != landed + 1:
+	if int(Sfx.played.get("land_" + Sfx.underfoot(player.global_position), 0)) != landed + 1:
 		return "landing sound did not play"
 	# crouch
 	player.crouching = true

@@ -44,7 +44,7 @@ func _ready() -> void:
 				continue
 			var m := ShaderMaterial.new()
 			m.shader = SHADER
-			m.set_shader_parameter("albedo", src.albedo_color)
+			m.set_shader_parameter("albedo", SnowLook.SNOW)
 			m.set_shader_parameter("roughness", src.roughness)
 			m.set_shader_parameter("brushed", _tex)
 			m.set_shader_parameter("box", BOX)

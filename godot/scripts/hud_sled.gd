@@ -7,9 +7,9 @@ extends CanvasLayer
 
 const BOARD := Vector2i(112, 38)   ## art pixels
 const HANG := 9                    ## of rope over the board
-const MAP := Vector2i(121, 107)    ## the paper map (tools/bake_sled_map.py), and inside it the inn's surroundings at MAP_K art pixels a metre
-const MAP_K := 0.90
-const MAP_AT := Vector2(-109.0, -75.0)   ## the inn-space x, z of its corner MAP_IN
+const MAP := Vector2i(121, 107)    ## the paper map (tools/bake_sled_map.py), and inside it the run's surroundings at MAP_K art pixels a metre
+const MAP_K := 0.76
+const MAP_AT := Vector2(-122.0, 335.0)   ## the inn-space x, z of its corner MAP_IN
 const MAP_IN := Vector2i(7, 7)
 const GOOD := Color("#A9D98A")
 const LATE := PixelUi.BERRY_HI

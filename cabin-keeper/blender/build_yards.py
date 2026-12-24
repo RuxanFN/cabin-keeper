@@ -50,11 +50,20 @@ def _(c):   # a curved wall of snow blocks, a flag, snowballs ready
     for i, (x, y, z) in enumerate(((0, 0, 0), (.17, .02, 0), (-.16, .03, 0), (.08, -.14, 0), (-.09, -.13, 0), (.01, -.05, .13))): c.ball((x + .2, y - .75, z + .07), .088, snowy, .02)
 
 # ---------------------------------------------------------------- fences, letter boxes, walls
-@thing('picket', 2.4, 1500)
-def _(c):   # two metres of white pickets, snow on the tips
-    for z in (.26, .62): c.box((0, .03, z), (2.04, .045, .085), cream, .014)
-    for i in range(9): x = -.90 + i * .225; h = .88 if i % 2 else .94; c.box((x, -.01, -.04), (.115, .038, h), cream, .014); c.slab([(x - .0575, h - .05), (x + .0575, h - .05), (x, h + .05)], .038, cream, (0, -.01, 0), .012); c.ball((x, -.01, h + .035), (.042, .034, .024), snowy, .01)
-    snowcap(c, -1.0, 1.0, .015, .06, .70, .045, .02, .006, 6)
+def pickets(c, n, z0=-.04):   # n white pickets on two rails, snow on the tips
+    L = n * .225
+    for z in (.26, .62): c.box((0, .03, z), (L + .015, .045, .085), cream, .014)
+    for i in range(n): x = (i - (n - 1) / 2) * .225; h = .88 if i % 2 else .94; c.box((x, -.01, z0), (.115, .038, h), cream, .014); c.slab([(x - .0575, h + z0 - .01), (x + .0575, h + z0 - .01), (x, h + z0 + .09)], .038, cream, (0, -.01, 0), .012); c.ball((x, -.01, h + z0 + .075), (.042, .034, .024), snowy, .01)
+    snowcap(c, -L / 2, L / 2, .015, .06, .70, .045, .02, .006, 6)
+for n_, name_, S_, tris_ in ((9, 'picket', 2.4, 950), (3, 'picket3', 1.4, 330), (1, 'picket1', 1.4, 130)):   # town_map.py HOUSE_YARDS makes each side up from these
+    @thing(name_, S_, tris_)
+    def _(c, n=n_): pickets(c, n)
+@thing('fencepost', 1.4, 180)
+def _(c): c.box((0, .01, -.1), (.115, .115, 1.12), cream, .014); c.box((0, .01, 1.0), (.155, .155, .035), cream, .012); c.ball((0, .01, 1.045), (.070, .070, .040), snowy, .02)
+@thing('gate', 1.4, 520)
+def _(c):   # one leaf, standing open
+    pickets(c, 4, .06); c.rod((-.41, .045, .30), (.41, .045, .66), .022, cream)
+    for z in (.30, .66): c.box((-.36, -.034, z), (.20, .012, .035), iron, .004)
 @thing('rail', 2.8, 1300)
 def _(c):   # split rails between two posts
     for x in (-1.15, 1.15): c.rod((x, 0, -.1), (x, 0, 1.0), .075, oak(2)); on(c, x, 0, 1.0, .085)
@@ -167,7 +176,7 @@ def _(c):   # three clipped evergreens in a row
         with c.at((x, y, 0)): shrub(c, (0, 0, r * .85), r, int(9 + x * 5))
 @thing('boulders', 2.4, 1500)
 def _(c):
-    for x, y, r, h in ((-.38, .05, .52, .46), (.40, -.10, .40, .32), (.12, .34, .30, .24)): c.P(lambda X, Y, Z, x=x, y=y, r=r, h=h: (ell(X, Y, Z, (x, y, h * .35), (r, r * .8, h)) - .06 * noise(X + x, Y, Z, 3.2) - .02 * noise(X, Y + x, Z, 8)) * .8, wood(STONES[2], STONES[1], 4, .7), (x - r - .1, x + r + .1, y - r - .1, y + r + .1, -.1, h * 1.5), .02); c.ball((x, y, h * 1.28), (r * .72, r * .55, .09), snowy, .05)
+    for x, y, r, h in ((-.38, .05, .52, .46), (.40, -.10, .40, .32), (.12, .34, .30, .24)): c.P(lambda X, Y, Z, x=x, y=y, r=r, h=h: (ell(X, Y, Z, (x, y, h * .35), (r, r * .8, h)) - .06 * noise(X + x, Y, Z, 3.2) - .02 * noise(X, Y + x, Z, 8)) * .8, stony(STONES[2], STONES[1], 4, .7), (x - r - .1, x + r + .1, y - r - .1, y + r + .1, -.1, h * 1.5), .02); c.ball((x, y, h * 1.28), (r * .72, r * .55, .09), snowy, .05)
 
 # ---------------------------------------------------------------- sitting out, and the town's own things
 @thing('picnic', 2.8, 2300)
@@ -177,7 +186,7 @@ def _(c):
     [c.box((x, 0, .37), (.07, 1.62, .06), oak(1), .015) for x in (-.62, .62)]; snowcap(c, -.80, .15, -.30, .30, .765, .09, .045, .02, 4); snowcap(c, -.2, .82, .62, .88, .46, .06, .03, .01, 5); snowcap(c, -.8, .5, -.88, -.62, .46, .06, .03, .01, 5)
 @thing('firering', 3.4, 4200)
 def _(c):   # logs to sit on round a stone ring, a kettle over it
-    for k in range(10): a = k * tau / 10; c.ball((.48 * math.cos(a), .48 * math.sin(a), .08), (.17, .15, .13), wood(STONES[k % 4], 0x5E5A56, 6, .5), .02)
+    for k in range(10): a = k * tau / 10; c.ball((.48 * math.cos(a), .48 * math.sin(a), .08), (.17, .15, .13), stony(STONES[k % 4], 0x5E5A56, 6, .5), .02)
     c.cyl((0, 0, -.02), .42, .05, 0x3A3430, .01); [c.rod((.26 * math.cos(a), .26 * math.sin(a), .06), (-.10 * math.cos(a), -.10 * math.sin(a), .30), .055, wood(0x4A3828, 0x241C18, 9, .6)) for a in (.3, 1.6, 2.9, 4.3, 5.4)]
     [c.rod((.62 * math.cos(a), .62 * math.sin(a), 0), (.03 * math.cos(a), .03 * math.sin(a), 1.35), .026, oak(2)) for a in (.5, 2.6, 4.7)]; c.rod((0, 0, 1.32), (0, 0, .72), .008, iron); c.lathe([(0, .46), (.10, .46), (.12, .54), (.08, .64), (0, .66)], wood(BLUE, 0x2C5284, 9, .4), r=.01); c.line([(-.10, 0, .60), (0, 0, .73), (.10, 0, .60)], .009, iron); c.rod((.09, 0, .53), (.18, 0, .62), .018, BLUE)
     for a in (0, 2.1, 4.2):
@@ -206,7 +215,7 @@ def _(c):   # the town's notice board under a little roof
         with c.at((0, g * .17, 1.98), ax=-g * 32): c.box((0, 0, -.02), (1.75, .46, .045), wood(0x3F5A48, 0x2A4032, 8, .5), .015); snowcap(c, -.82, .82, -.19, .19, .02, .08, .04, .012, 4)
 @thing('moose', 3.0, 4200, vox=.0026)
 def _(c):   # the town's bronze moose on its stone, a wreath round its neck
-    c.box((0, 0, -.1), (1.9, .95, .62), wood(0xB9B2A6, 0x958E82, 6, .5), .05, .01, .006); c.box((0, 0, .48), (2.0, 1.05, .10), wood(0xB9B2A6, 0x958E82, 6, .5), .035); c.box((0, -.49, .16), (.86, .03, .22), wood(BRASS, 0x8A6420, 14, .5), .012); c.text('OLD MAPLE', (0, -.508, .27), .105, 0x4A3418, .010); b = wood(0x7E5A38, 0x4A3826, 7, .6)
+    c.box((0, 0, -.1), (1.9, .95, .62), stony(0xB9B2A6, 0x958E82, 6, .5), .05, .01, .006); c.box((0, 0, .48), (2.0, 1.05, .10), stony(0xB9B2A6, 0x958E82, 6, .5), .035); c.box((0, -.49, .16), (.86, .03, .22), wood(BRASS, 0x8A6420, 14, .5), .012); c.text('OLD MAPLE', (0, -.508, .27), .105, 0x4A3418, .010); b = wood(0x7E5A38, 0x4A3826, 7, .6)
     c.ball((0, 0, 1.28), (.56, .24, .27), b, .04); c.ball((.36, 0, 1.42), (.30, .22, .28), b, .05); [c.rod((x, g * .13, 1.18), (x + dx, g * .14, .58), .070, b, .048, k=.03) for x, dx in ((-.38, -.02), (.38, .03)) for g in (-1, 1)]; [c.ball((x, g * .14, .60), (.075, .06, .045), b, .01) for x in (-.40, .41) for g in (-1, 1)]
     c.rod((.50, 0, 1.48), (.84, 0, 1.72), .145, b, .11, k=.04); c.ball((.98, 0, 1.70), (.24, .105, .115), b, .04); c.ball((1.17, 0, 1.635), (.12, .095, .10), b, .03); c.rod((.78, 0, 1.52), (.80, 0, 1.36), .045, b, .02, k=.02); c.ball((-.58, 0, 1.36), .055, b, .02)
     for g in (-1, 1): c.rod((.80, g * .10, 1.80), (.74, g * .20, 1.90), .042, b, .02); c.ball((1.0, g * .096, 1.745), .016, coal); c.line([(.86, g * .07, 1.80), (.84, g * .24, 1.92), (.78, g * .42, 1.98)], .035, b); c.P(lambda x, y, z, g=g: smax(np.hypot((x - .72) / .26, (y - g * .56) / .20) * .20 - .20, np.abs(z - 2.03 - .25 * (np.abs(y) - .5)) - .028, .02), b, (.42, 1.02, min(g * .34, g * .78), max(g * .34, g * .78), 1.90, 2.18), .02); [c.rod((.72 + dx, g * .62, 2.05), (.72 + dx * 1.7, g * .80, 2.22), .030, b, .014, k=.015) for dx in (-.16, 0, .16)]
@@ -225,5 +234,5 @@ def _(c):
         with c.at((g * .215, 0, .755), ay=g * 46.5): c.box((0, 0, -.015), (.62, 1.02, .045), wood(0x4A505A, 0x343A42, 8, .5), .012); snowcap(c, -.26, .27, -.46, .46, .025, .08, .04, .015, 4)
     c.lathe([(0, 0), (.13, 0), (.11, .08), (.09, .08), (.08, .03), (0, .03)], BLUE, (.62, -.42, 0), .008); c.rod((.50, -.70, .04), (.66, -.62, .04), .022, WHITE); [c.ball(p, .032, WHITE) for p in ((.49, -.68, .04), (.49, -.73, .04), (.67, -.60, .04), (.68, -.64, .04))]
 
-VIEWS = {'row%d' % r: ((8.8, r * 6.0 - 9.0, 3.6), (8.8, r * 6.0, .7)) for r in range(8)}
+VIEWS = {'row%d' % r: ((8.8, r * 6.0 - 9.0, 3.6), (8.8, r * 6.0, .7)) for r in range(8)}; VIEWS['gate'] = ((17.0, 40.4, 1.7), (15.6, 43.6, .6)); VIEWS['corner'] = ((9.0, 44.5, 1.6), (12.0, 47.0, .5))   # house03's front gate and a corner of its fence, in place
 if __name__ == '__main__': SHOP.build('clay_yards', views=VIEWS)

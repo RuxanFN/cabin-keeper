@@ -54,6 +54,9 @@ func _ready() -> void:
 	var notebook := Notebook.new()
 	notebook.name = "Notebook"
 	$Inn.add_child(notebook)   # J: the keeper's notebook (port PR 18)
+	var tourist_map := TouristMap.new()
+	tourist_map.name = "TouristMap"
+	$Inn.add_child(tourist_map)   # M: the fold-out map; after the notebook, whose _process also sets hands.drop
 	await LoadingScreen.step(0.62)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
 	await LoadingScreen.step(0.64)
@@ -107,7 +110,7 @@ func _ready() -> void:
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	$Inn.add_child(Winter.new($Inn))   # 2.0: deeper snow, longer icicles and the solstice's things as the nights go by
-	$Inn.add_child(SledRun.new())   # 2.0: the hill and the run west of the gate
+	$Inn.add_child(SledRun.new())   # 2.0: the run down the High Pass mountain to the main road (in the inn's space, like the road)
 	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
@@ -300,6 +303,14 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/notebook_shots.gd").new()
 		ns.dir = args[args.find("--nb-shots") + 1]
 		add_child(ns)
+	if "--keeper-shots" in args:   # the keeper's own body: legs, walk, blink and in the car (tools/keeper_shots.gd)
+		var ks: Node = load("res://tools/keeper_shots.gd").new()
+		ks.dir = args[args.find("--keeper-shots") + 1]
+		add_child(ks)
+	if "--map-shots" in args:   # the tourist map unfolding (tools/map_shots.gd)
+		var ms: Node = load("res://tools/map_shots.gd").new()
+		ms.dir = args[args.find("--map-shots") + 1]
+		add_child(ms)
 	if "--photo-shots" in args:   # photo mode's panel, frames and the album (tools/photo_shots.gd)
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]

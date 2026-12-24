@@ -20,7 +20,7 @@ cream, steel, hand = wood(CREAM, 0xDDCFB2, 6, .4), wood(STL, STL2, 12, .5), lamb
 def behind(x, y, z): return (z < 2.55) & ((x < -IX + .15) & (y > .75) | (y > Y1 - .15) & (x < 0))
 
 R.bead(SLATE, SLATE2, hide=behind); R.plaster(FL + .98, 0xEEE2C6, 0xD8C59A, hide=behind)
-R.rails((FL + 1.02, .032, .055, cream), (FL + .07, .07, .045, wood(SLATE2, 0x3A5060)), (CH - .08, .06, .09, cream), hide=behind)
+R.rails((FL + 1.02, .032, .055, cream), (FL + .07, .07, .045, stony(SLATE2, 0x3A5060)), (CH - .08, .06, .09, cream), hide=behind)
 R.casings(cream, t=.12); R.ceiling(0xE9DBBA, 0xC2AE84, .28); R.planks((0x9A6E46, 0x8A5F3A, 0xA87C52), 0x5E3E24)
 
 # ---------------------------------------------------------------- the shelves and what is on them

@@ -30,7 +30,7 @@ def brick(c, x0, x1, z0, z1, cut=None, y=0, out=.0, n=7):
     lim = lambda x, z: np.maximum(np.maximum(np.maximum(x0 - x, x - x1), np.maximum(z0 - z, z - z1)), cut(x, z))
     def d(x, y_, z): u, r, h = cell(x, z); return np.maximum(soft([np.abs(u % 1 - .5) * BW - BW / 2 + .034, np.abs(y_ - y + .006 + .010 * h) - .014, np.abs((z - FL) / BH - r - .5) * BH - BH / 2 + .030], .021), lim(x, z))
     c.P(lambda x, y_, z: np.maximum(np.abs(y_ - y - .02) - .02, lim(x, z)), BMORT, (x0, x1, y - .01, y + .05, z0, z1), .004)
-    c.P(d, lambda x, y_, z: (lambda q: mix(pick(BRICK, q[2]), 0x6E2E24, .3 * ss(noise(x, y_, z, 14), 0, 1)))(cell(x, z)), (x0, x1, y - .06, y + .05, z0, z1), .004)
+    c.P(d, of(lambda x, y_, z: (lambda q: mix(pick(BRICK, q[2]), 0x6E2E24, .3 * ss(noise(x, y_, z, 14), 0, 1)))(cell(x, z)), 'stone'), (x0, x1, y - .06, y + .05, z0, z1), .004)
 hole = lambda a, b, z0, z1: (lambda x, z: np.minimum(np.minimum(x - a, b - x), np.minimum(z - z0, z1 - z)))
 fan = lambda f, r, h, z0: (lambda x, z: np.maximum(f(x, z), np.where(z > z0 - .03, r - np.hypot(x, (z - z0) * r / h), -9.0)))   # and the half round over it
 BAYS = [(u, 0, 0, 0) for u in FW] + [(g * X2, u, 0, g * 90) for g in (-1, 1) for u in SW] + [(u, D, 0, 180) for u in BWX]

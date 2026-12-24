@@ -8,7 +8,7 @@ Writes clay_village.glb: V_<kind> (an empty: V_<kind>Clay, V_<kind>Glow, Smoke m
 import os, sys, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
-from clay_rock import boulders, carve, rocky, SNOWC
+from clay_rock import boulders, carve, h3, rocky, SNOWC
 KIND = {}
 def kind(name, S, tris, vox=.0044, smoke=None):
     def reg(f): KIND[name] = (S, tris, vox, smoke, f); return f
@@ -17,7 +17,7 @@ WARM, EMB = 0xFFC56B, 0xFF7A30
 LOGS = {'log': (0x8A6240, 0x5C3D26, 0xD3A873), 'honey': (0xB0854F, 0x7C5832, 0xE2BC84), 'stain': (0x6B4B38, 0x432D21, 0xC79A6B), 'falu': (0x9C3428, 0x6B211A, 0xD8A77A)}
 oak, pale, iron, char = grain(0x7E5638, 0x523622, 0, 30, .5), grain(0xB4875A, 0x80582F, 0, 30, .5), wood(0x34373A, 0x1E2022, 9, .5), 0x2A2624
 def tim(ax, h=0x7E5638, d=0x523622): return grain(h, d, ax, 30, .5)
-def stone(x, y, z): return mix(mix(paint(len(x), 0x8D8C90), 0x5E5F68, .8 * ss(noise(x, y, z, 5), -.1, .8)), 0xAAA59C, .5 * ss(noise(x + 3, y, z, 3), .2, .9))
+def stone(x, y, z): return mix(mix(paint(len(x), 0x8D8C90), 0x5E5F68, .8 * ss(noise(x, y, z, 5), -.1, .8)), 0xAAA59C, .5 * ss(noise(x + 3, y, z, 3), .2, .9)) * stone_tone_(x, y, z)[:, None]
 def snow(c, x, y, z, rx, ry, rz): c.P(lambda X, Y, Z: ell(X, Y, Z, (x, y, z), (rx, ry, rz)) - .12 * rz * noise(X, Y, Z, 2.2 / max(rx, ry)), SNOWC, (x - rx * 1.1, x + rx * 1.1, y - ry * 1.1, y + ry * 1.1, z - rz * 1.1, z + rz * 1.2), .05)
 def rsnow(c, z, a, b, h):   # a quilt of snow on a roof board, its edges drooping in waves
     c.P(lambda X, Y, Z: smax(smax(np.abs(Z - z - .02 * noise(X, Y, Z * 0, 3)) - h * .75, np.abs(X) - a - .03 * np.sin(Y * 6), h * .8), np.abs(Y) - b - .03 * np.sin(X * 6.5), h * .8), SNOWC, (-a - .1, a + .1, -b - .1, b + .1, z - h, z + h * 1.2), .02)
@@ -40,6 +40,11 @@ def logpile(c, x0, x1, y, z, rows, r=.085, L=.5, axis='y', snowy_=True):   # spl
             q = r * (.86 + .2 * h_(t, k)); p, e = ((t, y - L / 2, z + r + k * r * 1.72), (t, y + L / 2, z + r + k * r * 1.72)) if axis == 'y' else ((y - L / 2, t, z + r + k * r * 1.72), (y + L / 2, t, z + r + k * r * 1.72)); ax = 1 if axis == 'y' else 0; m = y
             c.rod(p, e, q, lambda X, Y, Z, ax=ax, m=m: mix(tim(ax, 0x86603F, 0x54391F)(X, Y, Z), 0xDDB685, ss(np.abs((X, Y)[ax] - m), L / 2 - .01, L / 2 + .03)), k=.012); t += r * 2.02
     if snowy_: (snow(c, (x0 + x1) / 2, y, z + rows * r * 1.75 + .03, (x1 - x0) / 2 + .05, L * .52, .12) if axis == 'y' else snow(c, y, (x0 + x1) / 2, z + rows * r * 1.75 + .03, L * .52, (x1 - x0) / 2 + .05, .12))
+def reeds(c, seed=0):   # a clump on z 0: bent blades, cattails among them
+    for k in range(17):
+        a, q = k * 2.4 + seed, .05 + .19 * math.sqrt(h3(k, seed, 1, 2)); h = .75 + .55 * h3(k, seed, 2, 2); lean = .10 + .26 * h3(k, seed, 3, 2); x, y, X, Y = math.cos(a) * q, math.sin(a) * q, math.cos(a), math.sin(a); col = grain((0xC9A868, 0xB8924F, 0xD6BC82)[k % 3], 0x8F6E3C, 2, 60, .4)
+        if k % 4 == 0: c.line([(x, y, -.12), (x + X * lean * .3, y + Y * lean * .3, h * .7), (x + X * lean * .55, y + Y * lean * .55, h * 1.25)], .015, col, .012); t = (x + X * lean * .52, y + Y * lean * .52); c.rod((*t, h * 1.13), (t[0] + X * .02, t[1] + Y * .02, h * 1.13 + .17), .036, lambda x, y, z: mix(paint(len(x), 0x6E4528), 0x8A5A36, .5 * ss(noise(x, y, z, 30), 0, 1)))
+        else: c.line([(x, y, -.12), (x + X * lean * .35, y + Y * lean * .35, h * .62), (x + X * lean, y + Y * lean, h * (1.0 if k % 3 else .80))], .020, col, .007)
 def h_(a, b): v = math.sin(a * 91.7 + b * 37.3) * 43758.5; return v - math.floor(v)
 
 # ---------------------------------------------------------------- the bridges
@@ -51,20 +56,23 @@ def footbridge(c, L, w, h, z0, lamps=None, g=None):   # along x, its ends on the
         for i, x in enumerate(q): post(c, x, y, z0 - .3 + arch(x, L, h), z0 + 1.05 + arch(x, L, h), .085)
         for i in range(8): x = (q[i] + q[i + 1]) / 2; snow(c, x, y, z0 + 1.0 + arch(x, L, h), (q[1] - q[0]) * .38, .075, .055)
         if lamps: [lamp(c, g, x, y, z0 + 1.32 + arch(x, L, h), 1.2) for x in ((-L, L) if s > 0 else ())]
+# (nothing under their ends: they rest in the snow godot/tools/bake_river_snow.py heaps there; Christian, 2026-12-24, of the stacked logs: "just have it rest in the snow")
 @kind('bridge', 5.0, 5200, vox=.0046)
 def _(c, g):
-    footbridge(c, 3.7, 2.1, .55, .28, True, g); f = lambda x, y, z: smax(np.abs(np.abs(x) - 3.25) - .55, np.maximum(np.abs(y) - 1.25, np.abs(z + .45) - .62), .06) + carve(x, y, z, (.5, .5, .32), .05, .07, 3); c.P(f, stone, (-3.9, 3.9, -1.4, 1.4, -1.15, .22), .03)
+    footbridge(c, 3.7, 2.1, .55, .28, True, g)
 @kind('fallsbridge', 8.5, 8000, vox=.0046)
 def _(c, g):   # over the pool, behind the water: long, braced from the rock, wet planks with ice under them
     footbridge(c, 8.0, 1.7, 1.15, .62, True, g)
     for x in (-4.6, 0, 4.6): z = .62 + float(arch(x, 8, 1.15)); [c.rod((x, s * .75, -1.0), (x, s * .75, z - .1), .15, tim(2)) for s in (-1, 1)]; c.rod((x, -.8, z - .45), (x, .8, z - .45), .09, oak); c.rod((x, -.75, .1), (x, .75, z - .5), .06, oak)
     for k in range(26): x = -7.2 + k * .57; z = .62 + float(arch(x, 8, 1.15)); c.rod((x, -.86, z - .12), (x, -.86, z - .30 - .5 * h_(k, 7)), .045, 0xD6EAF6, .012, k=.03)
-    f = lambda x, y, z: smax(np.abs(np.abs(x) - 7.8) - .75, np.maximum(np.abs(y) - 1.15, np.abs(z + .3) - .85), .08) + carve(x, y, z, (.6, .6, .4), .06, .08, 3); c.P(f, stone, (-8.7, 8.7, -1.4, 1.4, -1.3, .62), .03)
 
 for _i, _r in enumerate((.55, .8, 1.15)):   # rocks for the wild rivers' banks: mountain_road.gd scatters them
     KIND['rock%d' % (_i + 1)] = (_r * 3.2, 700, .010, None, lambda c, g, r=_r, i=_i: boulders(c, [(0, 0, r * .15, r), (r * 1.05, r * .3, 0, r * .5)], 20 + i, .60, .05))
 
 # ---------------------------------------------------------------- new life
+@kind('reeds', 1.7, 1500)
+def _(c, g):   # a clump of last summer's reeds and cattails at the water's edge, snow round its foot
+    reeds(c); snow(c, .02, .03, .02, .34, .28, .12)
 @kind('netrack', 3.4, 3000)
 def _(c, g):   # nets hung to dry, floats along them
     for x in (-1.5, 0, 1.5): post(c, x, 0, -.3, 1.75, .07)
@@ -90,7 +98,7 @@ def _(c, g):   # lake ice cut in blocks, under a turf-and-snow roof
     for x, y, z, a in ((1.05, -1.75, 0, 8), (1.55, -1.7, 0, -12), (1.28, -1.72, .36, 20), (-1.35, -1.7, 0, 15)):
         with c.at((x, y, z), az=a): c.box((0, 0, -.02), (.46, .40, .37), lambda X, Y, Z: mix(paint(len(X), 0xBFE0F0), 0x8FC4E0, .7 * ss(noise(X, Y, Z, 6), 0, .8)), .05)
     c.rod((-1.0, -1.35, .1), (-1.1, -1.24, 1.3), .03, pale)
-KEEP = ['bridge', 'fallsbridge', 'icehouse', 'fishstall', 'netrack', 'bench', 'lantern', 'rock1', 'rock2', 'rock3']   # the rest of the village is build_village.py's
+KEEP = ['reeds', 'bridge', 'fallsbridge', 'icehouse', 'fishstall', 'netrack', 'bench', 'lantern', 'rock1', 'rock2', 'rock3']   # the rest of the village is build_village.py's
 if __name__ == '__main__':
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); want = (opt('--only') or '').split(',') if opt('--only') else KEEP; prev = opt('--preview'); his, tr, info, glows = [], [], {}, {}
     for n in want:

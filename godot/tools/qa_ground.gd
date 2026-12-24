@@ -606,7 +606,7 @@ func _ready() -> void:
 		for ki in kinds.size():
 			for j in 4:
 				var w := inn.to_global(Vector3(4.0 + ki * 0.45 + (0.08 if j % 2 else -0.08), 0, 7.2 + j * 0.35))
-				np.print_at(kinds[ki], w.x, w.z, inn.global_rotation.y, -1.0 if j % 2 else 1.0, 1.0)
+				np.print_at(kinds[ki], w.x, w.z, inn.global_rotation.y, -1.0 if j % 2 else 1.0)
 		if OS.get_environment("QA_TRAIL") != "":   # a keeper's walk curving over the open west yard, and a bear's beside it (SnowTrails)
 			for j in 9:
 				var t := j / 8.0
@@ -614,16 +614,16 @@ func _ready() -> void:
 				var yaw := inn.global_rotation.y - PI / 2.0 + cos(t * PI) * 0.5
 				var side := -1.0 if j % 2 else 1.0
 				var w := inn.to_global(c + Vector3(0, 0, 0.1 * side))
-				np.print_at("boot", w.x, w.z, yaw, side, 1.0)
+				np.print_at("boot", w.x, w.z, yaw, side)
 				var b := inn.to_global(c + Vector3(0.3, 0, 1.1 + 0.14 * side))
-				np.print_at("paw", b.x, b.z, yaw, side, 1.0)
+				np.print_at("paw", b.x, b.z, yaw, side)
 			var pv := get_parent().get_node("Inn/PorchSnow")   # a walk up the shovelable path, its snow deep enough to hold prints
 			for c in pv.cells:
 				pv.set_cell_level(c, 1.0)
 			for j in 10:
 				var side := -1.0 if j % 2 else 1.0
 				var w := inn.to_global(Vector3(2.35 + 0.1 * side, 0, 10.4 - j * 0.45))
-				np.print_at("boot", w.x, w.z, inn.global_rotation.y, side, 1.0)
+				np.print_at("boot", w.x, w.z, inn.global_rotation.y, side)
 			pv.carve(2.6, 8.4, PI / 2.0)   # one shovel bite across the trail: it takes the part of each print it lifts
 	for v in views:
 		var eye := inn.to_global(Vector3(v[1][0], v[1][1], v[1][2]))

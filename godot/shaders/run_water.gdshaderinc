@@ -12,10 +12,6 @@ vec3 rw_river(vec2 p, float run, float t) {
 	return vec3((a.x + 0.5) * 0.6 + (b.x + 0.5) * 0.4, a.yz * 0.06 + b.yz * 0.05);
 }
 
-// The falls are the very same water as the river (Christian, 2026-12-23: "make it the same exact water"): rw_river's pattern and colours, only standing
-// up, its ripples drawn out long by the drop. A real mirror there shows the dark rock behind it, not the sky the river shows, so the share of sky the
-// river has from its bank is painted in (w: rw_river's). Light it as if it lay flat (rw_flat) and without a mirror of its own.
-vec3 rw_standing(vec3 w, vec3 deep, vec3 shallow) {
-	return mix(mix(deep, shallow, w.x * 0.35), vec3(0.37, 0.54, 0.74), 0.06 + 0.10 * smoothstep(-0.05, 0.12, w.y));
-}
-vec3 rw_flat(mat4 view_matrix) { return normalize((view_matrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
+// Falling water is that same river going over an edge: its colours, its glints. A shape carried down by it covers `down` metres of drop in rw_time()
+// seconds, so a pattern drawn over rw_time - TIME falls faster and draws out longer the further it drops, as water does.
+float rw_time(float down) { return (sqrt(4.0 + 2.0 * 9.8 * max(down, 0.0)) - 2.0) / 9.8; }   // over the lip at 2 m/s

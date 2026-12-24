@@ -25,6 +25,7 @@ BH, SEAM = .22, 3.0
 def lapped(u, z, z0=FL - .1):
     r = (z - z0) / BH; t = r % 1; j = np.abs((u / SEAM + .37 * np.floor(r) + .5) % 1 - .5) * SEAM; return .050 - .034 * t - .022 * ss(t, .9, 1) - .022 * (1 - ss(t, 0, .1)) - .008 * (1 - ss(j, .004, .022))
 def lapcol(u, z, z0=FL - .1): r = np.floor((z - z0) / BH); return mix(mix(paint(len(u), CLAP), CLAP2, .6 * hash2(r, np.floor(u / SEAM + .37 * r) % 2)), 0xE8D9B8, .22 * hash2(r + 9, np.floor(u / SEAM + .37 * r) % 2))
+LAPC = lapcol; lapcol = rows(LAPC, FL - .1, BH)
 def clad(c, off, u, x0, x1, z1, top, box): c.P(lambda x, y, z: smax(np.maximum(off(x, y) - lapped(u(x, y), z), -off(x, y) - .05), np.maximum(np.maximum(x0 - u(x, y), u(x, y) - x1), np.maximum(FL - .1 - z, z - top(x, y))), .01), lambda x, y, z: lapcol(u(x, y), z), box, .004)
 SIDES = [(g * X2, NM + k * 6, 0, g * 90) for g in (-1, 1) for k in (-1, 0, 1)]
 @piece('side', 6, 3000, *SIDES, vox=.0027, hide=lambda x, y, z, n: y > .02)
@@ -34,7 +35,7 @@ def _(c):   # six metres of the nave's wall; the boards' pattern repeats, so thr
 def stones(c, x0, x1):   # round fieldstones along a wall
     def cell(x, z): r = np.floor((z + .25) / .22); u = x / .5 + .5 * (r % 2) + .10 * np.sin(x * tau / 3 + r * 2); return u, r, hash2(np.floor(u) % 12, r + 3)
     def d(x, y, z): u, r, h = cell(x, z); return np.maximum(soft([np.abs(u % 1 - .5) * .5 - .155 + .05 * h, np.abs(y + .03) - .02 - .03 * h, np.abs((z + .25) % .22 - .11) - .032 - .008 * h], .064), np.maximum(np.maximum(x0 - x, x - x1), z - FL + .1))
-    c.box(((x0 + x1) / 2, .0, -.25), (x1 - x0, .09, FL + .13), MORTAR, .01); c.P(d, lambda x, y, z: (lambda q: mix(pick(STONES, q[2]), 0x6A655F, .35 * ss(noise(x, y, z, 12), 0, 1)))(cell(x, z)), (x0, x1, -.16, .07, -.26, FL - .09), .008)
+    c.box(((x0 + x1) / 2, .0, -.25), (x1 - x0, .09, FL + .13), MORTAR, .01); c.P(d, of(lambda x, y, z: (lambda q: mix(pick(STONES, q[2]), 0x6A655F, .35 * ss(noise(x, y, z, 12), 0, 1)))(cell(x, z)), 'stone'), (x0, x1, -.16, .07, -.26, FL - .09), .008)
 @piece('footing', 5, 1800, *SIDES, hide=lambda x, y, z, n: y > -.01)
 def _(c): stones(c, -3, 3)
 @piece('footing_end', 3.6, 900, *[(g * 3.7, y, 0, a) for g in (-1, 1) for y, a in ((TD, 0), (Y1, 180))], hide=lambda x, y, z, n: y > -.01)
@@ -172,7 +173,7 @@ for i, (n, col) in enumerate(JEWEL):
 @piece('doorcase', 3.2, 2600, (0, 0, FL, 0))
 def _(c):
     for g in (-1, 1): c.box((g * (DW / 2 + .11), -.05, -.02), (.24, .16, DH + .06), white, .035); c.box((g * (DW / 2 + .11), -.06, 0), (.30, .20, .24), white, .035); c.box((g * (DW / 2 + .11), -.06, DH - .14), (.30, .20, .10), white, .03); c.box((g * (DW / 2 - .012), T / 2 + .02, 0), (.05, T + .03, DH), white, .015)
-    c.box((0, -.05, DH - .01), (DW + .52, .19, .17), white, .035); c.box((0, -.08, DH + .14), (DW + .66, .27, .065), white, .025); c.box((0, T / 2, DH - .02), (DW, T + .02, .06), white, .015); c.box((0, .08, -.05), (DW, .30, .075), wood(STONES[2], STONES[0]), .02)
+    c.box((0, -.05, DH - .01), (DW + .52, .19, .17), white, .035); c.box((0, -.08, DH + .14), (DW + .66, .27, .065), white, .025); c.box((0, T / 2, DH - .02), (DW, T + .02, .06), white, .015); c.box((0, .08, -.05), (DW, .30, .075), stony(STONES[2], STONES[0]), .02)
 def leaf(c, g):   # a red panelled leaf, its middle on x 0; g: the side its handle is on
     w, h = .88, DH - .03; q = grain(RED, RED2, 2, 26, .5)
     for s in (-1, 1): c.box((s * (w / 2 - .075), 0, .005), (.15, .064, h - .005), q, .02)

@@ -11,17 +11,23 @@ signal stepped(at: Vector3, vol: float)
 
 const N := 110
 const PADS := {   ## [centre x, centre z, half-width, half-length, sides, depth scale], toe toward -z
-	"boot": [[0, -.055, .058, .095, 8], [0, .115, .05, .052, 7]],
+	"boot": [[0, -.085, .11, .112, 12, .75], [0, .01, .105, .11, 12, .72], [0, .098, .101, .099, 12, .75],   ## the clay people's boot: a broad round slab of a sole...
+		[0, -.15, .06, .014, 8], [0, -.108, .078, .014, 8], [0, -.066, .08, .014, 8], [0, .075, .07, .014, 8], [0, .115, .07, .014, 8], [0, .152, .052, .014, 8]],   ## ...on chunky treads
 	"paw": [[0, .04, .085, .07, 9], [-.085, -.06, .024, .028, 6], [-.045, -.088, .025, .03, 6], [0, -.098, .026, .031, 6],
 		[.045, -.088, .025, .03, 6], [.085, -.06, .024, .028, 6], [-.05, -.135, .008, .014, 5, .7], [0, -.148, .008, .014, 5, .7],
 		[.05, -.135, .008, .014, 5, .7]],
-	"yeti": [[0, .02, .085, .16, 10], [0, .15, .07, .06, 8], [-.075, -.185, .028, .032, 6], [-.035, -.205, .03, .036, 6],
-		[.008, -.21, .036, .042, 7], [.052, -.198, .03, .034, 6], [.088, -.17, .025, .028, 6]],
+	"yeti": [[0, .085, .1, .125, 12], [0, -.06, .112, .09, 12, .85], [-.085, -.16, .027, .036, 7], [-.044, -.182, .025, .034, 7],
+		[0, -.186, .026, .034, 7], [.044, -.18, .026, .035, 7], [.088, -.158, .028, .038, 7]],
 	"hoof": [[-.024, -.01, .02, .05, 7], [.024, -.01, .02, .05, 7], [-.034, .07, .009, .011, 5, .6], [.034, .07, .009, .011, 5, .6]],
 	"hop": [[0, 0, .17, .16, 12, 1.4]],
-	"keeper": [[0, -.08, .058, .105, 9, .7], [0, .03, .04, .05, 7, .62], [0, .11, .048, .056, 8, .7],   ## the keeper's work boots: the sole's outline, shallow, with the lugs pressed deeper in rows
-		[-0.022, -0.165, .015, .011, 6], [0.022, -0.165, .015, .011, 6], [-0.038, -0.125, .015, .011, 6], [0, -0.125, .015, .011, 6], [0.038, -0.125, .015, .011, 6], [-0.041, -0.085, .015, .011, 6], [0, -0.085, .015, .011, 6], [0.041, -0.085, .015, .011, 6], [-0.037, -0.045, .015, .011, 6], [0, -0.045, .015, .011, 6], [0.037, -0.045, .015, .011, 6], [-0.03, 0.075, .015, .011, 6], [0.03, 0.075, .015, .011, 6], [-0.032, 0.115, .015, .011, 6], [0.032, 0.115, .015, .011, 6], [0, 0.152, .015, .011, 6]],
+	"keeper": [[0, -.085, .11, .112, 12, .6], [0, .01, .105, .11, 12, .55], [0, .098, .101, .099, 12, .6],   ## the keeper's: the same clay sole, its lugs in rows, a round one under the ball
+		[0, -.088, .03, .03, 9], [-.036, -.16, .021, .016, 7], [.036, -.16, .021, .016, 7], [-.072, -.12, .019, .018, 7], [.072, -.12, .019, .018, 7],
+		[-.076, -.065, .019, .02, 7], [.076, -.065, .019, .02, 7], [-.04, -.03, .021, .015, 7], [.04, -.03, .021, .015, 7],
+		[-.06, .07, .02, .018, 7], [0, .07, .021, .018, 7], [.06, .07, .02, .018, 7], [-.056, .118, .02, .018, 7], [0, .118, .021, .018, 7], [.056, .118, .02, .018, 7], [0, .16, .032, .014, 7]],
 }
+## Half the width and length of the sole each of these is drawn for: TripoSkin measures everyone's own, and theirs is stretched to it.
+const FOOT := {"boot": Vector2(.112, .197), "yeti": Vector2(.117, .214)}
+const SOLE := {"at": Vector2(0, .02), "turn": 0.0, "half": Vector2(.112, .197)}   ## a foot nobody measured
 const HOLD := 18.0          ## seconds a print stays crisp
 const MIN_SNOW := 0.12      ## 1.0: thinner porch/path snow than this keeps no print
 const SHADER := """
@@ -113,7 +119,7 @@ static func shader() -> Shader:   # one for all, so it compiles once (LoadingScr
 static func _geo(pads: Array, seed_: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var snow := Color("EEF2F8")
+	var snow := SnowLook.SNOW
 	var rim := Color.WHITE
 	var wall := Color("D6DEF0")
 	var floor_c := Color("BAC6E4")
@@ -181,19 +187,30 @@ static func planted(W: Dictionary, i: int, w: float) -> bool:
 	return down and was == false
 
 
-## A foot came down under `leg` (pivot of `owner`, which faces +Z); `fwd` reaches a little ahead of the pivot.
-static func foot_down(owner: Node3D, leg: Node3D, fwd: float, i: int, amp: float, kind := "") -> void:
-	if _inst == null or not is_instance_valid(_inst):
-		return
+## A paw, a hoof or the snowman came down under `leg` (pivot of `owner`, which faces +Z); `fwd` reaches a little ahead of the pivot.
+static func foot_down(owner: Node3D, leg: Node3D, fwd: float, i: int, amp: float, kind: String) -> void:
 	var f := owner.global_transform.basis.z
 	f.y = 0.0
 	f = f.normalized()
-	var at := leg.global_position + f * fwd
-	if kind == "":
-		kind = "boot"
-		if owner is Guest and owner.data.get("look", {}).get("costume", "") == "yeti":
-			kind = "yeti"
-	_inst.print_at(kind, at.x, at.z, atan2(-f.x, -f.z), -1.0 if i % 2 else 1.0, owner.scale.x)
+	_down(owner, kind, leg.global_position + f * fwd, atan2(-f.x, -f.z), i, amp, Vector2.ONE * owner.scale.x)
+
+
+## Someone's foot came down (Gait._land): its ankle over `at`, pointing along `yaw` (0 is +Z), `sole` its shape (TripoSkin.foot), so the print is
+## the size and shape of that very foot: a big clay boot, a skate's blade, Jack Frost's icicle. Foot 0 is the left one, on +X.
+static func sole_down(owner: Node3D, at: Vector3, yaw: float, sole: Dictionary, i: int, amp: float) -> void:
+	var kind := "boot"
+	if owner is Guest and owner.data.get("look", {}).get("costume", "") == "yeti":
+		kind = "yeti"
+	var out := -1.0 if i % 2 else 1.0
+	var sc := owner.scale.x
+	at += Basis(Vector3.UP, yaw) * Vector3(sole.at.x * out, 0, sole.at.y) * sc
+	_down(owner, kind, at, yaw + sole.turn * out + PI, i, amp, sole.half / FOOT[kind] * sc)
+
+
+static func _down(owner: Node3D, kind: String, at: Vector3, yaw: float, i: int, amp: float, sc: Vector2) -> void:
+	if _inst == null or not is_instance_valid(_inst):
+		return
+	_inst.print_at(kind, at.x, at.z, yaw, -1.0 if i % 2 else 1.0, sc)
 	if owner.is_visible_in_tree():
 		_inst.step(at, amp * maxf(owner.scale.y, 0.5))
 
@@ -238,7 +255,7 @@ static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porc
 
 
 ## A print at world (x, z): none inside, on bare boards or stones, or where the snow is too thin to hold one.
-func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) -> bool:
+func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := Vector2.ONE) -> bool:
 	var d: Variant = kinds.get(kind)
 	if d == null:
 		return false
@@ -270,20 +287,25 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 			if b is CollisionObject3D:
 				skip.append((b as CollisionObject3D).get_rid())
 		q.exclude = skip
+		q.collision_mask = ~SnowTrails.DRIFT_BLOCK
 		if _under_ceiling(x, z, base, skip.duplicate()):
 			return false   # inside a shop (the hardware store, the post office, the diner): no snow indoors
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit.is_empty() or _on_shop(hit.collider):
 			return false   # a shop's step, front slab or floor is swept stone and tile, not snow
 		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent
-			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
+			var under := SnowTrails.inst.over(hit.position)
+			if under > SnowTrails.SUNK and kind in ["boot", "keeper", "yeti"]:   # they stand on what is under a drift: a hole down to it
+				SnowTrails.inst.posthole(x, z, yaw, side, under, kind, sc)
+			else:
+				SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc, under)
 			return true
 		if SnowTrails.inst:   # not snow (asphalt, a slab, a rail, a rock): no print at all, the old flat stamps are gone (Christian)
 			return false
 		y = hit.position.y
 	var i: int = d.idx % N
 	d.idx += 1
-	var basis := Basis(Vector3.UP, yaw + randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(side * sc, sc * randf_range(0.85, 1.0), sc * randf_range(0.96, 1.04)))
+	var basis := Basis(Vector3.UP, yaw + randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(side * sc.x, sc.y * randf_range(0.85, 1.0), sc.y * randf_range(0.96, 1.04)))
 	d.mm.set_instance_transform(i, Transform3D(basis, Vector3(x, y + 0.004, z)))
 	d.mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	d.fade[i] = 0.0

@@ -1,6 +1,7 @@
 extends Node
 ## Dev helper: `godot_console --path godot -- --inn --qa-town <dir>` streams Maplewood Falls in at once (no drive), then
 ## saves views of it (entrance, the square, the bridges, the falls, the lake...) at 5 PM and 9 PM as town_<view>_<hour>.png.
+## With `--qa-traffic` it saves the town's cars along their ways (traffic_<view>.png), and with `--qa-air` only the chimney smoke, the pigeons and crows and a gust (air_<view>.png).
 ## With `--qa-snow` it saves only close-ups of the world's snow denting like the yard's (SnowTrails): a boot trail, a bear's
 ## paws and a tyre groove pressed into the town's ground and into the road's hillside, as snow_<where>.png.
 ## `-- --inn --qa-town-life <dir>` (town life): each clerk at their counter at 5 PM and a close-up of their feet
@@ -14,6 +15,8 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"maple": [Vector3(5.5, 1.8, -12), Vector3(2, 2.2, -30)],
 	"bridge": [Vector3(22, 2.2, 5), Vector3(40, 1.0, -4)],
 	"square": [Vector3(50, 9, -1), Vector3(66, 0, -20)],
+	"pondmouth": [Vector3(40.0, 1.9, 20.5), Vector3(47, -0.6, 26.0)],   # the river's last bank, by the pond (it was yellow, 2026-12-23)
+	"pond": [Vector3(48, 4.5, 40), Vector3(56, -0.5, 28)],
 	"gazebo": [Vector3(60, 1.7, -10), Vector3(66, 2.5, -24)],
 	"townhall": [Vector3(68, 1.8, -14), Vector3(70, 5, -38)],
 	"hall_wide": [Vector3(66, 2.2, -8), Vector3(67, 7, -42)],          # the town hall across the square
@@ -33,6 +36,24 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"lake": [Vector3(63, 3.0, 9), Vector3(58, 0.0, 30)],
 	"chapel": [Vector3(94, 2.0, -27), Vector3(101, 6.0, -50)],
 	"aerial": [Vector3(45, 70, 45), Vector3(45, 0, -25)],
+	"east_air": [Vector3(95, 150, 150), Vector3(95, 0, 15)],   # the east side (town_map.py LOTS_EAST), 2026-12-24
+	"east_main": [Vector3(101, 1.7, -22.5), Vector3(125, 2.2, -10)],
+	"east_lights": [Vector3(125, 1.7, -11.5), Vector3(139, 2.6, -11)],
+	"east_lights_air": [Vector3(138, 20, 8), Vector3(138, 0, -12)],
+	"clothing": [Vector3(125.0, 1.7, -16.0), Vector3(125.4, 2.4, -6)],
+	"clothing_win": [Vector3(127.6, 1.7, -9.0), Vector3(128.0, 1.8, -5.4)],
+	"clothing_side": [Vector3(133.5, 2.2, -11.5), Vector3(125, 2.0, -3)],
+	"shore_stop": [Vector3(128, 1.7, 21), Vector3(140, 1.6, 18)],
+	"cedar": [Vector3(138, 1.7, 8), Vector3(139, 2.0, 36)],
+	"mill_road": [Vector3(172, 1.7, -8), Vector3(170, 2.0, 30)],
+	"crescent": [Vector3(131, 1.7, -40), Vector3(150, 2.0, -62)],
+	"dead_end": [Vector3(178, 1.7, -19), Vector3(191, 1.8, -42)],
+	"heron": [Vector3(88, 1.7, 76), Vector3(76, 1.6, 52)],
+	"pine_loop": [Vector3(63, 1.7, 86), Vector3(35, 2.0, 72)],
+	"quarry": [Vector3(116, 1.7, 80), Vector3(135, 2.0, 100)],
+	"ridge_east": [Vector3(126, 9, -52), Vector3(108, 5, -88)],
+	"south_edge": [Vector3(60, 1.7, 103), Vector3(75, 1.5, 125)],
+	"east_edge": [Vector3(176, 12, 60), Vector3(212, 1, 78)],
 	"squaretop": [Vector3(64, 30, 6), Vector3(64, 0, -17)],
 	"mainjoin": [Vector3(38, 4.0, 4), Vector3(54, 0.5, -10)],
 	"lakeloop": [Vector3(71, 7, 1), Vector3(62, 0, 15)],
@@ -100,6 +121,23 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"po_front": [Vector3(12, 1.7, -3.2), Vector3(15.5, 0.2, -8.5)],    # the post office's forecourt (no floating snow)
 	"bridge_walk": [Vector3(25.5, 1.6, 3.0), Vector3(33, 0.6, 0.6)],
 	"town_maples": [Vector3(30, 30, 30), Vector3(45, 0, -5)],
+	"yard_01": [Vector3(2, 1.7, -27), Vector3(-3.5, 0.8, -32)],   # the fenced yards (town_map.py HOUSE_YARDS)
+	"yard_02": [Vector3(9.5, 1.7, -36.5), Vector3(4.5, 0.8, -40)],
+	"yard_03": [Vector3(18, 1.7, -39.5), Vector3(14, 0.8, -46)],
+	"yard_04": [Vector3(29, 1.7, -43.5), Vector3(26, 0.8, -50)],
+	"yard_04_back": [Vector3(22, 3.2, -62.5), Vector3(26, 0.6, -55.5)],
+	"yard_06": [Vector3(15.5, 1.7, -34.5), Vector3(20, 0.8, -28)],
+	"yard_08": [Vector3(58.5, 1.7, -59), Vector3(66, 0.8, -58)],
+	"yard_09": [Vector3(61.5, 1.7, -70.5), Vector3(67, 0.8, -67.5)],
+	"yard_12": [Vector3(74, 1.7, 8.5), Vector3(76.5, 0.8, 16)],
+	"yard_14": [Vector3(25.5, 1.8, 3.0), Vector3(25.3, 0.6, 9)],
+	"yard_15": [Vector3(47.5, 1.7, 0.5), Vector3(45, 0.8, 7)],
+	"yard_15_back": [Vector3(49.5, 2.8, 16), Vector3(44, 0.6, 11.5)],
+	"yards_air": [Vector3(14, 24, -24), Vector3(12, 0, -47)],
+	"patch": [Vector3(8.6, 2.2, -68), Vector3(7, 0.5, -74)],
+	"yard_14_back": [Vector3(19.5, 3.4, 21), Vector3(23.5, 0.5, 15)],
+	"yard_02_side": [Vector3(-6.5, 3.6, -41.5), Vector3(-0.5, 0.6, -38.6)],
+	"fir_lot": [Vector3(95, 3.4, -46.5), Vector3(88, 0.5, -57)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
@@ -273,6 +311,18 @@ func run() -> void:
 		await _life_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-air" in OS.get_cmdline_user_args():
+		await _air_views(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-traffic" in OS.get_cmdline_user_args():
+		await _traffic_views(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-rivers" in OS.get_cmdline_user_args():
+		await _river_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-snow" in OS.get_cmdline_user_args():
 		await _snow_views(w, cam)
 		get_tree().quit(0)
@@ -392,6 +442,39 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 			spots[sp[0]] = [Vector3(q.x, gq, q.z), (w.road.global_transform.basis * Vector3(-0.352, 0, 0.936)).normalized()]
 		else:
 			print("QA SNOW %s: no ground map there" % sp[0])
+	for sp in [["gasdrift", "clay_gas", 0.4], ["cliffs", "village_cliffs", 1.0], ["bowl", "village_bowl", 1.0]]:   # the snow in the clay models' maps
+		var on := SnowLook.clay_spot(w.road if String(sp[1]).begins_with("village") else w.town, sp[1], sp[2])
+		if on == Vector3.INF:
+			print("QA SNOW %s: none in the ground map" % sp[0])
+		else:
+			spots[sp[0]] = [on, t.basis * Vector3.FORWARD]
+	if open != Vector3.INF:   # clay people really walking: the prints are their own feet's, set down by their own gait
+		var f0: Vector3 = (t.basis * Vector3.FORWARD).normalized()
+		var s0 := f0.cross(Vector3.UP)
+		var o := open + f0 * 9.0   # past the stamped rows
+		for e in [["farmer", -0.6], ["yeti", 0.6]]:
+			var g := Guest.new()
+			g.data = {"look": {"tripo": e[0], "costume": e[0] if e[0] == "yeti" else "", "coat": 0x3F5E4A}, "key": e[0]}
+			w.add_child(g)
+			g.build()
+			g.path = [o + s0 * e[1] - f0 * 2.5, o + s0 * e[1] + f0 * 2.5]
+			for i in 2:
+				var y := st.ground_at(g.path[i].x, g.path[i].z)
+				g.path[i].y = o.y if is_nan(y) else y
+			g.global_position = g.path[0]
+			for i in 60 * 9:
+				if g.path_walk(1.0 / 60.0, 0.9):
+					break
+				await get_tree().process_frame
+		for ev in ["clear", "fog"]:
+			GameState.n.event = ev
+			NightClock.hold = 17.0 if ev == "clear" else 21.0
+			cam.look_at_from_position(o - f0 * 2.6 + Vector3.UP * 1.5, o + f0 * 0.6, Vector3.UP)
+			for i in 240 if ev == "fog" else 30:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/snow_people_%s.png" % [dir, ev])
+		GameState.n.event = "clear"
+		NightClock.hold = 17.0
 	for where in spots:
 		var c: Vector3 = spots[where][0]
 		var f: Vector3 = spots[where][1]
@@ -401,7 +484,7 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 		var n := 0
 		for j in 12:
 			var s := -1.0 if j % 2 else 1.0
-			var at := c + f * (j * 0.42 - 2.4) + side * 0.1 * s
+			var at := c + f * (j * 0.42 - 2.4) + side * 0.16 * s
 			n += 1 if np.print_at("boot", at.x, at.z, yaw, s) else 0
 			var b := c + f * (j * 0.5 - 2.6) - side * 0.9 + side * 0.15 * s
 			np.print_at("paw", b.x, b.z, yaw, s)
@@ -426,6 +509,42 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 					await get_tree().process_frame
 				get_viewport().get_texture().get_image().save_png(path.replace("_low", "_noring"))
 				st.set_process(true)
+
+
+## `--qa-rivers`: both rivers' banks with boot trails over them, the village's bridges, stone paths and falls, the town's falls (river_<view>.png).
+func _river_views(w: World, cam: Camera3D) -> void:
+	var st := SnowTrails.inst
+	st.flush()
+	var np := get_tree().root.find_child("NpcPrints", true, false) as NpcPrints
+	NightClock.hold = float(OS.get_environment("QA_SNOW_HOUR")) if OS.get_environment("QA_SNOW_HOUR") != "" else 16.0
+	var v := func(deg: float, r: float, y: float) -> Vector3: return w.road.to_global(Vector3(80, -19, 166) + Vector3(sin(deg_to_rad(deg)) * r, y, cos(deg_to_rad(deg)) * r))
+	var t := func(x: float, y: float, z: float) -> Vector3: return w.town.to_global(Vector3(x, y, z))
+	for trail in [[v.call(100.0, 50.0, 0.0), v.call(109.5, 47.0, 0.0)], [v.call(125.0, 47.0, 0.0), v.call(114.5, 47.0, 0.0)], [t.call(30.0, 0, -22.0), t.call(41.0, 0, -22.0)], [t.call(28.0, 0, -12.0), t.call(40.0, 0, -12.0)]]:
+		var d: Vector3 = trail[1] - trail[0]
+		var f := Vector3(d.x, 0, d.z).normalized()
+		var n := 0
+		var all := int(Vector2(d.x, d.z).length() / 0.42)
+		for j in all:
+			var s := -1.0 if j % 2 else 1.0
+			var at: Vector3 = trail[0] + f * j * 0.42 + f.cross(Vector3.UP) * 0.14 * s
+			n += int(np.print_at("keeper", at.x, at.z, atan2(-f.x, -f.z), s))
+		print("QA RIVERS %d of %d prints" % [n, all])
+	var views := {
+		"v_bank": [v.call(103.0, 50.0, 2.6), v.call(112.0, 46.0, 1.4)], "v_bank2": [v.call(119.0, 50.5, 2.6), v.call(111.0, 45.0, 1.4)], "v_low": [v.call(107.5, 44.0, 2.9), v.call(112.5, 52.0, 2.0)],
+		"v_bridge": [v.call(106.0, 33.5, 2.8), v.call(112.5, 39.5, 1.6)], "v_bridge_end": [v.call(103.8, 41.8, 2.3), v.call(107.5, 39.0, 1.6)], "v_bridge_far": [v.call(120.0, 42.0, 2.3), v.call(116.5, 39.0, 1.6)],
+		"v_fallsbridge": [v.call(101.0, 58.0, 3.6), v.call(107.0, 63.0, 2.8)], "v_fallsbridge2": [v.call(123.0, 57.0, 3.6), v.call(118.5, 63.0, 2.8)],
+		"v_falls": [v.call(108.0, 44.0, 3.2), v.call(112.0, 62.0, 8.0)], "v_falls_near": [v.call(106.0, 53.0, 3.4), v.call(112.0, 61.0, 5.0)],
+		"v_path": [v.call(97.0, 38.5, 2.9), v.call(80.0, 38.0, 1.2)], "v_path2": [v.call(76.0, 38.5, 2.9), v.call(60.0, 40.0, 1.2)], "v_path3": [v.call(84.0, 37.0, 2.8), v.call(82.0, 30.0, 0.8)], "v_path_bridge": [v.call(99.0, 39.2, 2.8), v.call(108.0, 39.0, 1.4)], "v_path_south": [v.call(127.0, 39.0, 2.9), v.call(140.0, 37.0, 1.2)], "v_air": [v.call(70.0, 14.0, 30.0), v.call(96.0, 42.0, 0.0)],
+		"t_bank": [t.call(30.0, 1.7, -24.5), t.call(39.0, -0.2, -20.0)], "t_bank2": [t.call(28.0, 1.7, -14.5), t.call(37.0, -0.2, -9.0)], "t_up": [t.call(44.0, 5.0, -48.0), t.call(50.0, 0, -62.0)], "t_falls_near": [t.call(51.0, 1.6, -70.0), t.call(50.0, 2.0, -80.0)], "v_bridge_low": [v.call(107.0, 35.5, 1.6), v.call(108.2, 39.0, 1.4)], "v_bridge_low2": [v.call(117.5, 35.8, 1.9), v.call(116.2, 39.0, 1.4)], "v_bench": [v.call(107.8, 53.0, 3.2), v.call(105.8, 55.5, 2.6)], "v_fallsend": [v.call(104.5, 60.0, 3.2), v.call(107.0, 63.0, 2.4)], "v_fallsend2": [v.call(119.0, 59.5, 3.2), v.call(117.0, 63.0, 2.4)], "t_mouth": [t.call(36.0, 2.6, 6.0), t.call(42.0, -0.4, 20.0)],
+		"t_falls": [t.call(55.0, 2.4, -66.0), t.call(50.0, 1.6, -80.0)], "t_air": [t.call(20.0, 16.0, -28.0), t.call(40.0, 0, -20.0)]}
+	for k in views:
+		if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
+			continue
+		cam.look_at_from_position(views[k][0], views[k][1], Vector3.UP)
+		for i in 90 if "falls" in k else 40:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/river_%s.png" % [dir, k])
+	print("QA RIVERS done")
 
 
 ## The town spot nearest the street with open snow 8 m long and 5 m wide (along town -z), and nothing over it.
@@ -1109,6 +1228,28 @@ func _perf_ab(w: World) -> void:
 			life.visible = on
 			life.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED}
 	steps["nothing"] = func(_on): pass
+	var traffic := w.town.get_node("Traffic") as TownTraffic   # three of the town's cars held in view up the street
+	traffic.manual = true
+	for c in traffic.live():
+		traffic._put_away(c)
+	for q in [Vector2(46, -3), Vector2(39, 1), Vector2(32, 1.5)]:
+		_put_car(traffic, "square", q)
+	var t0 := Time.get_ticks_usec()
+	for _k in 60:
+		traffic.step(0.0001)
+	print("PERF Traffic step, three cars out: %.2f ms" % ((Time.get_ticks_usec() - t0) / 60000.0))
+	steps["Traffic"] = func(on): traffic.visible = on
+	var with := await _draws()
+	traffic.visible = false
+	print("PERF Traffic draw calls: %d with, %d without" % [with, await _draws()])
+	traffic.visible = true
+	if dir != "x":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("traffic_perf.png"))
+	for k in ["Smoke", "Birds", "Gusts"]:   # town.gd's air
+		steps[k] = func(on):
+			w.town.get_node(k).visible = on
+			w.town.get_node(k).process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 	steps["physics server"] = func(on): PhysicsServer3D.set_active(on)
 	steps["navigation server"] = func(on): NavigationServer3D.set_active(on)
 	steps["townsfolk drawn"] = func(on): life.visible = on
@@ -1138,6 +1279,8 @@ func _perf_ab(w: World) -> void:
 		if n != w and n != self and n != w.town and n != life and n.get_script():
 			steps["scripts of %s %s" % [n.name, n.get_script().resource_path.get_file()]] = func(on): n.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 	for k in steps:
+		if OS.get_environment(ONLY_ENV) != "" and not k in OS.get_environment(ONLY_ENV).split(","):
+			continue
 		var ms := {true: [], false: []}
 		for i in (16 if not k.begins_with("scripts") else 8):
 			var on := i % 2 == 0
@@ -1169,3 +1312,122 @@ func _frames(n: int) -> String:
 		ts.append((now - last) / 1000.0)
 		last = now
 	return load("res://tools/perf_walk.gd").spread(ts)
+
+
+## Chimney smoke by day, at supper and at night, the pigeons feeding and going up, the crows on their ridge and at the bell, a gust.
+func _air_views(w: World, cam: Camera3D) -> void:
+	var ev: String = GameState.n.get("event", "calm")
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	var birds := w.town.get_node("Birds") as TownBirds
+	var gusts := w.town.get_node("Gusts") as TownGusts
+	var shot := func(file: String, eye: Vector3, to: Vector3, secs: float) -> void:
+		cam.look_at_from_position(w.town.to_global(eye), w.town.to_global(to), Vector3.UP)
+		cam.make_current()
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < secs * 1000.0:
+			GameState.n.event = ev
+			keeper.global_position = w.town.to_global(Vector3(44, 1.0, 2))
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/air_%s.png" % [dir, file])
+		print("QA TOWN saved ", file)
+	NightClock.hold = 12.0
+	await shot.call("noon", Vector3(45, 14, 12), Vector3(20, 5, -35), 14.0)
+	var on: Array = birds.birds.filter(func(b): return b.st == "ground")
+	print("QA AIR pigeons on the square: ", on.size(), " crows on the ridge: ", birds._count(true, "perch"))
+	await shot.call("square", Vector3(53, 1.7, -14), TownBirds.SQUARE, 3.0)
+	if not on.is_empty():
+		for i in 2:
+			var p: Vector3 = on[i * (on.size() - 1)].g.position
+			await shot.call("pigeon%d" % i, p + Vector3(-1.2, 0.5, 0.9), p + Vector3.UP * 0.12, 0.1)
+	birds.scatter()
+	await shot.call("scatter", Vector3(56, 1.7, -14), TownBirds.SQUARE + Vector3.UP * 2.0, 0.9)
+	var up: Array = birds.birds.filter(func(b): return not b.crow and b.st == "fly")
+	if not up.is_empty():
+		var p: Vector3 = up[0].g.position
+		await shot.call("flying", p + Vector3(1.3, 0.3, 1.3), p, 0.0)
+	await shot.call("roof", birds._slots[2] + Vector3(-5, 1.0, 3), birds._slots[2], 7.0)
+	var ridge := birds._crow_slots[2]
+	await shot.call("crows", ridge + Vector3(-6, 0.8, 3.0), ridge, 1.0)
+	birds._bell(1)
+	await shot.call("bell", Vector3(97, 2.0, -24), Vector3(101, 15, -48), 4.5)
+	NightClock.hold = 18.5
+	await shot.call("supper", Vector3(12, 9.0, -33), Vector3(14, 7.5, -48), 14.0)
+	await shot.call("chimney", Vector3(19, 9.5, -43), Vector3(12, 9.8, -50.5), 1.0)
+	NightClock.hold = 23.0
+	await shot.call("night", Vector3(45, 14, 12), Vector3(20, 5, -35), 14.0)
+	NightClock.hold = 16.0
+	ev = "wind"
+	GameState.n.event = ev
+	var eye := Vector3(50, 1.8, -10)
+	await shot.call("gust_a", eye, Vector3(45, 3.0, -20), 8.0)
+	print("QA AIR wind ", Snowfall.wind, ", puffs of its own in 8 s: ", gusts.blown)
+	for i in 4:
+		gusts.blow(Vector3(47, 1.5, -15))
+		gusts._send(gusts._roof[i], w.town.get_node("Records").transform * Vector3(0, 4.9, -1.0 - i), Vector3(1.8, 0, 0.2), 0.55, -0.35)
+	await shot.call("gust_b", eye, Vector3(45, 3.0, -20), 1.1)
+
+
+## [file, way, the town spot nearest where the car stands, eye and look-at in the car's space, hour]
+const TRAFFIC := [
+	["main", "square", Vector2(0, 1.5), Vector3(-3.6, 1.6, -5.5), Vector3(0, 0.7, 0), 15.0],
+	["street", "square", Vector2(-8, 1.5), Vector3(-1.5, 2.2, 9.0), Vector3(0.5, 1.2, -8), 15.0],
+	["bridge", "square", Vector2(33, 1), Vector3(5.0, 2.2, -5.0), Vector3(0, 0.6, 0), 15.0],
+	["light", "square", Vector2(46, -3), Vector3(-2.6, 1.7, 6.5), Vector3(1.0, 1.4, -5), 15.0],
+	["corner", "square", Vector2(75, -8), Vector3(-4.5, 1.7, -4.0), Vector3(0, 0.6, 0), 15.0],
+	["maple", "maple", Vector2(3.5, -15), Vector3(-4.2, 1.7, -5.0), Vector3(0, 0.7, 0), 16.5],
+	["covered", "maple", Vector2(35, -41), Vector3(-1.0, 1.7, -7.5), Vector3(0, 0.8, 0), 16.5],
+	["turn", "elpam", Vector2(3, -6), Vector3(3.4, 0.7, -4.2), Vector3(0, 0.4, 0), 15.0],
+	["lake", "lake", Vector2(62, 18.5), Vector3(-4.0, 1.8, -4.5), Vector3(0, 0.6, 0), 15.0],
+	["roadin", "square", Vector2(-32, 1.5), Vector3(-3.5, 1.7, -6.5), Vector3(0, 0.6, 0), 15.0],
+	["evening", "square", Vector2(-4, 1.5), Vector3(-3.2, 1.5, -6.0), Vector3(0, 0.7, 0), 20.5],
+	["evening_back", "square", Vector2(10, 1.5), Vector3(-2.4, 1.9, 6.5), Vector3(0.6, 0.8, -6), 20.5],
+]
+
+## One of the town's cars put on `way` where it passes nearest the town spot `at`, fully there.
+func _put_car(tr: TownTraffic, way: String, at: Vector2) -> Dictionary:
+	var c := tr.send(way)
+	var pts: PackedVector3Array = tr.ways[way].pts
+	var best := 0
+	for i in pts.size():
+		if Vector2(pts[i].x, pts[i].z).distance_to(at) < Vector2(pts[best].x, pts[best].z).distance_to(at):
+			best = i
+	c.s = best * tr.step_m
+	c.fade = 1.0
+	c.stop = 99
+	tr._drive(c, 0.01)
+	c.node.reset_physics_interpolation()
+	return c
+
+
+func _traffic_views(w: World, cam: Camera3D) -> void:
+	var tr := w.town.get_node("Traffic") as TownTraffic
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	tr.manual = true
+	for k in tr.ways:   # what setting off costs in one frame: a way's first time finds the ground under it
+		for c in tr.live():
+			tr._put_away(c)
+		var us := []
+		for _i in 2:
+			for c in tr.live():
+				tr._put_away(c)
+			var t0 := Time.get_ticks_usec()
+			tr.send(k)
+			us.append(Time.get_ticks_usec() - t0)
+		print("QA TRAFFIC %s: sets off in %.1f ms, then %.1f ms" % [k, us[0] / 1000.0, us[1] / 1000.0])
+	for t: Array in TRAFFIC:
+		if OS.get_environment(ONLY_ENV) != "" and not t[0] in OS.get_environment(ONLY_ENV).split(","):
+			continue
+		NightClock.hold = t[5]
+		keeper.global_position = w.town.to_global(Vector3(t[2].x, 1.0, t[2].y) + Vector3(0, 0, 14))
+		for c in tr.live():
+			tr._put_away(c)
+		var c := _put_car(tr, t[1], t[2])
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 2500:
+			cam.look_at_from_position(c.node.global_transform * (t[3] as Vector3), c.node.global_transform * (t[4] as Vector3), Vector3.UP)
+			cam.make_current()
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/traffic_%s.png" % [dir, t[0]])
+		print("QA TOWN saved traffic_", t[0])

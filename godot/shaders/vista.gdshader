@@ -8,6 +8,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
 #include "clay_detail.gdshaderinc"
+#include "clay_snow.gdshaderinc"   // the snow on the clay you can walk up to (the village's cliffs, banks and bowl)
 global uniform vec4 ck_alpen;   // sky.gd: xyz the sun's direction, w alpenglow (0 to 1, after the sun has set behind the yard)
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
@@ -33,12 +34,14 @@ uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anis
 uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D ntex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rocky = 0.0;   // 1: a cliff: the close surface again, six times bigger, seen from farther
+uniform bool ringed = false;   // its snow is in the ground map, so the ring draws it near you
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
 uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
 uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
 uniform float massif_h = 150.0;   // the range's height: scales its rock bands and snow noise
 varying vec3 wp;
 varying vec3 wn_;   // its normal in the world
+varying float v_snow;   // how much of this pixel is the one snow, for light()
 varying vec4 mc0;   // massif: vertex colour R = concavity (0 gully, .5 flat, 1 crest), G = height / massif_h, B = snow field
                     // (snow above .5), A = deep snow (1) or wind-scoured (0)
 
@@ -56,6 +59,7 @@ float vnoise(vec2 p) {
 }
 
 void fragment() {
+	v_snow = 0.0;
 	// dusk's rose haze, pulled a third toward grey-blue so the banks and far ridges stay soft, not candy pink
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
@@ -149,11 +153,15 @@ void fragment() {
 		FOG = vec4(fogc * 0.85, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.3 + far_tint * 0.5, 0.2 + 0.2 * (1.0 - ht)));
 	} else {
 		ALBEDO = albedo.rgb;
+		float k_snow = 0.0;
 		if (clay > 0.0) {
-			vec3 col = ALBEDO * pow(texture(tex, UV).rgb, vec3(lift));
+			vec3 own = texture(tex, UV).rgb;
+			k_snow = rocky > 0.0 ? cliff_snow(own) : clay_snow(own);
+			if (ringed && k_snow > 0.5 && under_ring(wp, 0.06)) discard;   // the ring draws it: the two crossed in hard creases. Only right on it: farther up, what was left of the drift hung in the air over the gap
+			vec3 col = ALBEDO * mix(pow(own, vec3(lift)), own, k_snow);
 			vec3 n = normalize(wn_);
 			vec3 was = n;
-			clay_detail(wp, n, col, length(VERTEX), 1.0);
+			clay_detail(wp, n, col, length(VERTEX), 1.0 - k_snow);
 			// rock is metres across: broken stone between the blocks and the prints
 			if (rocky > 0.0) {
 				vec3 rn = n;
@@ -172,9 +180,21 @@ void fragment() {
 		}
 		if (facet > 0.0) {   // facets keep their shape in shade too: tops and one side a little paler
 			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-			ALBEDO *= 0.74 + 0.28 * wn.y + 0.12 * wn.x;
+			ALBEDO *= mix(0.74 + 0.28 * wn.y + 0.12 * wn.x, 1.0, k_snow);
 		}
 		EMISSION = emission * emission_energy + ALBEDO * sky_glow * dot(fogc, vec3(0.3, 0.59, 0.11));
+		if (k_snow > 0.0) {
+			vec3 c = ALBEDO;
+			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			float r = 1.0;
+			vec3 glow;
+			clay_to_snow(k_snow, wp, true, CAMERA_POSITION_WORLD, c, wn, r, glow);
+			ALBEDO = c;
+			NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+			ROUGHNESS = r;
+			EMISSION += glow;
+			v_snow = k_snow;
+		}
 		ALPHA = 1.0;
 		if (fade > 1.5) {
 			ALPHA = 0.75 * smoothstep(0.02, 0.30, min(UV.x, 1.0 - UV.x) + 0.16 * (vnoise(wp.xz * 1.7) - 0.5));
@@ -195,7 +215,7 @@ void light() {
 	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, ramp) : max(nl, 0.0);
 	vec3 tint = massif > 0.0 ? mix(vec3(0.62, 0.76, 1.16), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
 	float dim = massif > 0.0 ? 1.0 - 0.35 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k * tint * dim / PI;
+	DIFFUSE_LIGHT += mix(LIGHT_COLOR * ATTENUATION * k * tint * dim / PI, snow_light(nl, ATTENUATION, LIGHT_COLOR), v_snow);
 	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks
 		float sh = pow(clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0), 6.0) * smoothstep(0.1, 0.5, nl);
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.08;

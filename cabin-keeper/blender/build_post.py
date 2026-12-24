@@ -21,12 +21,14 @@ WX, WW, WZ0, WZ1 = 1.3, 2.7, .95, 2.45
 SIDE = {1: (1.2, 1.0, 1.0, 2.3), -1: (4.9, 1.0, 1.0, 2.3)}   # side windows: middle y, width, z0, z1
 WALL = Walls(X2, D, [(DX - DW / 2 - .03, DX + DW / 2 + .03, -.3, DH + .57), (WX - WW / 2, WX + WW / 2, WZ0, WZ1)], [(g, y - w / 2, y + w / 2, a, b) for g, (y, w, a, b) in SIDE.items()])
 OUTSIDE = Shop('PostOut'); piece, glows = OUTSIDE.piece, OUTSIDE.glows
-white, navy, red, para = wood(CLAP, CLAP2, 6, .4), wood(NAVY, NAVY2, 6, .45), wood(RED, RED2, 7, .45), wood(PARA, PARA2, 6, .5)
+white, navy, red, para = wood(CLAP, CLAP2, 6, .4), wood(NAVY, NAVY2, 6, .45), wood(RED, RED2, 7, .45), stony(PARA, PARA2, 6, .5)
 
 # ---------------------------------------------------------------- walls
 def lapped(u, z, z0=.28, bh=.2, seam=3.1):   # the clapboards' relief and colour, as Walls.boards
     r = (z - z0) / bh; t = r % 1; j = np.abs((u / seam + .37 * np.floor(r) + .5) % 1 - .5) * seam; return .044 - .030 * t - .02 * ss(t, .9, 1) - .02 * (1 - ss(t, 0, .1)) - .008 * (1 - ss(j, .004, .02))
 def lapcol(u, z, z0=.28, bh=.2, seam=3.1): r = np.floor((z - z0) / bh); return mix(mix(paint(len(u), CLAP), CLAP2, .5 * hash2(r, np.floor(u / seam + .37 * r))), 0xE4D3AE, .25 * ss(noise(u * .25, z * 0, z * 3, 9), .1, .9))
+LAPC = lapcol
+def lapcol(u, z, z0=.28): return rows(lambda a, b: LAPC(a, b, z0), z0, .2)(u, z)
 @piece('front', 5.4, 6500, (0, 0, 0, 0), vox=.0027, hide=WALL.hidden(3.4))
 def _(c):
     f = lambda x, y, z: np.where(y < D / 2, y, D - y)   # how far in from the front or the back wall
@@ -114,7 +116,7 @@ def _(c):   # swagged along the porch beam, a bow where it is hung
 def _(c):
     for g in (-1, 1): c.box((g * (DW / 2 + .075), -.02, 0), (.16, .13, DH + .62), navy, .03); c.box((g * (DW / 2 - .005), T / 2, .0), (.055, T + .02, DH + .60), red, .015); c.box((g * DW / 6, .01, DH + .06), (.045, .05, .50), red, .014)
     c.box((0, -.02, DH + .55), (DW + .31, .13, .15), navy, .03); c.box((0, -.05, DH + .69), (DW + .46, .22, .07), CREAM, .025); c.box((0, T / 2 - .02, DH), (DW, T + .04, .08), red, .018); c.box((0, T / 2 - .02, DH + .52), (DW, T + .04, .06), red, .018)
-    c.box((0, .05, -.02), (DW, .30, .085), wood(CONC, CONC2), .02); doormat(c, -.32, .055, .8, 0x8A6A46, NAVY)
+    c.box((0, .05, -.02), (DW, .30, .085), stony(CONC, CONC2), .02); doormat(c, -.32, .055, .8, 0x8A6A46, NAVY)
 @piece('door', 2.2, 2700, (DX, T / 2, .04, 0), vox=.0026)
 def _(c):   # shut; build() hangs it on its hinge
     w, h = DW - .06, 2.22; q = wood(0xF1ECDF, 0xD6CDBA, 7, .4)
@@ -177,7 +179,7 @@ def _(c):   # new: the morning's mail in a canvas sack, letters poking out
 FX, FY = X2 + .95, -1.3
 @piece('flag', 5, 2900, (FX, FY, 0, 0), vox=.0024)
 def _(c):   # the town's: a red maple leaf on green
-    c.rod((0, 0, 0), (0, 0, 6.2), .046, wood(0xC9CDD2, 0x949CA4, 3), .032); c.ball((0, 0, 6.26), .080, wood(BRASS, 0x9C6E2C, 9)); c.lathe([(0, 0), (.32, 0), (.24, .24), (0, .26)], wood(STONES[0], STONES[1], 7), r=.02); c.ball((0, 0, .27), (.24, .24, .06), snowy, .04)
+    c.rod((0, 0, 0), (0, 0, 6.2), .046, wood(0xC9CDD2, 0x949CA4, 3), .032); c.ball((0, 0, 6.26), .080, wood(BRASS, 0x9C6E2C, 9)); c.lathe([(0, 0), (.32, 0), (.24, .24), (0, .26)], stony(STONES[0], STONES[1], 7), r=.02); c.ball((0, 0, .27), (.24, .24, .06), snowy, .04)
     wave = lambda x: .07 * np.sin(x * 3.6) * ss(x, 0, .4); g = wood(0x3F7A52, 0x2C5A3A, 4, .5)
     LEAF = np.asarray([(0, .30), (.06, .17), (.13, .20), (.11, .08), (.22, .13), (.20, .05), (.29, .01), (.17, -.08), (.18, -.14), (.03, -.12), (.02, -.27), (-.02, -.27), (-.03, -.12), (-.18, -.14), (-.17, -.08), (-.29, .01), (-.20, .05), (-.22, .13), (-.11, .08), (-.13, .20), (-.06, .17)])
     c.P(lambda x, y, z: soft([np.abs(x - .70) - .66, np.abs(y - wave(x)) - .022, np.abs(z - 5.7 + .05 * x) - .40], .02), lambda x, y, z: np.where((poly2(x - .72, z - 5.68, LEAF) < 0)[:, None], paint(len(x), 0xCC4030), g(x, y, z)), (.02, 1.38, -.12, .12, 5.2, 6.12), .003)

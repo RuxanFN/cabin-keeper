@@ -71,8 +71,8 @@ def _(c):
     c.P(d, col, (-OX - .03, OX + .03, OY - .03, Y1, FL, OH), .004)
     for k in range(11):   # the arch's stones
         a = pi * k / 10
-        with c.at((.565 * math.cos(a), OY - .02, FL + 1.25 + .565 * math.sin(a)), ay=90 - math.degrees(a)): c.box((0, 0, -.085), (.155, .10, .17), wood(BRK[k % 4], 0x6A3020, 20, .4), .022)
-    for g in (-1, 1): [c.box((g * .565, OY - .02, FL + .83 + k * .142), (.17, .10, .134), wood(BRK[(k + g) % 4], 0x6A3020, 20, .4), .022) for k in range(3)]
+        with c.at((.565 * math.cos(a), OY - .02, FL + 1.25 + .565 * math.sin(a)), ay=90 - math.degrees(a)): c.box((0, 0, -.085), (.155, .10, .17), stony(BRK[k % 4], 0x6A3020, 20, .4), .022)
+    for g in (-1, 1): [c.box((g * .565, OY - .02, FL + .83 + k * .142), (.17, .10, .134), stony(BRK[(k + g) % 4], 0x6A3020, 20, .4), .022) for k in range(3)]
     st = shade(0xA8A096, 0x857C72, 9, .6); c.box((0, OY - .10, FL + .73), (1.55, .30, .085), st, .03); [c.box((g * .6, OY - .06, FL + .56), (.13, .18, .18), st, .03) for g in (-1, 1)]
     c.box((0, (OY + .28 + Y1) / 2, OH - .02), (1.42, Y1 - OY - .30, CH - OH + .02), wood(0xA85A42, 0x7E3A2A, 9, .5), .04); c.box((0, OY - .02, OH - .01), (2 * OX + .18, .30, .10), grain(0x7A5234, 0x4E3320, 0, 30, .6), .035)
 @glows('OvenEmber', 0xFF7A2A, 2.6, 2, 500, (0, OY + .42, FL + .84, 0))

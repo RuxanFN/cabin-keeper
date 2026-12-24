@@ -7,10 +7,12 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform float height = 5.0;
 uniform float snow : hint_range(-1.0, 1.0) = 0.0;
 #include "res://shaders/tree_sway.gdshaderinc"
+#include "res://shaders/snow_core.gdshaderinc"
 
 varying float v_tone;
 varying vec3 v_pos;
 varying vec3 v_up;
+varying float v_snow;   // how much of this pixel is snow, for light()
 
 float n3(vec3 p) {   // smooth noise, 0..1
 	vec3 i = floor(p);
@@ -36,22 +38,27 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
+	float lying = smoothstep(0.28, 0.42, min(c.r, min(c.g, c.b)));
+	float shade = c.b / 0.82;
 	if (snow != 0.0) {
-		float lying = smoothstep(0.28, 0.42, min(c.r, min(c.g, c.b)));
 		float n = n3(v_pos * 3.2);
 		if (snow < 0.0) {
 			c = mix(c, vec3(0.022, 0.05, 0.028) * (0.8 + n), lying * step(n, -snow));
+			lying *= 1.0 - step(n, -snow);
 		} else if (v_pos.y > height * 0.14) {
-			c = mix(c, vec3(0.74, 0.72, 0.82), (1.0 - lying) * smoothstep(0.3, 0.42, normalize(v_up).y) * step(n, snow));
+			float more = (1.0 - lying) * smoothstep(0.3, 0.42, normalize(v_up).y) * step(n, snow);
+			lying += more;
+			shade = mix(shade, 1.0, more);
 		}
 	}
-	ALBEDO = c * v_tone;
+	v_snow = lying;
+	ALBEDO = mix(c * v_tone, bough_snow(shade), lying);   // his painted snow was pinker than the ground's
 	ROUGHNESS = 0.92;
-	SPECULAR = 0.2;
-	EMISSION = ALBEDO * vec3(0.04, 0.06, 0.1);
+	SPECULAR = 0.2 * (1.0 - lying);
+	EMISSION = mix(ALBEDO * vec3(0.04, 0.06, 0.1), snow_glow(ALBEDO, vec3(1000.0), normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y), lying);
 }
 
 void light() {
 	float wrap = clamp((dot(NORMAL, LIGHT) + 0.45) / 1.45, 0.0, 1.0);
-	DIFFUSE_LIGHT += wrap * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += mix(wrap * ATTENUATION * LIGHT_COLOR / PI, snow_light(dot(NORMAL, LIGHT), ATTENUATION, LIGHT_COLOR), v_snow);
 }

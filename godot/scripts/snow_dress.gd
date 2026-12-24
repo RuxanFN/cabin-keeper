@@ -14,7 +14,6 @@ extends Node3D
 const WIND := Vector2(0.8, 0.6)
 const DUNES := 16
 const WELL_REACH := 24.0     ## trees this close to the inn get a well (past it nobody walks up to them)
-const SNOW := Color("EFF3FA")
 
 var dunes: Array[MeshInstance3D] = []
 var wells: Array[MeshInstance3D] = []
@@ -30,8 +29,8 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	name = "SnowDress"
-	_mat = _make(false)
-	_well_mat = _make(true)
+	_mat = SnowLook.make(SnowLook.SNOW, false, 1)
+	_well_mat = SnowLook.make(SnowLook.SNOW, true, 1)
 	for f in 2:
 		await get_tree().physics_frame   # the yard's colliders are in the space from now on
 	_rng.seed = 7311
@@ -90,16 +89,6 @@ func _breathe() -> void:
 	if LoadingScreen.active and Time.get_ticks_usec() - _t0 > FRAME_US:
 		await LoadingScreen.step(LoadingScreen.build_progress)
 		_t0 = Time.get_ticks_usec()
-
-
-func _make(vertex_color: bool) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/snow.gdshader")
-	m.set_shader_parameter("base_color", SNOW)
-	m.set_shader_parameter("use_vertex_color", vertex_color)
-	m.set_shader_parameter("mode", 1)
-	m.resource_name = "DressSnow"
-	return m
 
 
 # ---------------------------------------------------------------- shapes
@@ -271,7 +260,7 @@ func _put(mesh: Mesh, at: Vector3, ry: float, sc: Vector3, kind: String, mat: Ma
 		for c in mi.get_children():
 			c.name = mi.name + "_col"
 	if SnowTrails.inst:
-		SnowTrails.inst.add_ground(mi, 0, SNOW, false)
+		SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
 	return mi
 
 
@@ -282,8 +271,6 @@ func _clear_ways(x: float, z: float, r: float) -> bool:
 		return false   # the driveway and the lay-by
 	if Vector2(x - 9.8, z - 17.0).length() < 7.0 + r:
 		return false   # the wagon's bay
-	if SledRun.on_run(x, z, r):
-		return false
 	if z > 11.0 - r and absf(x - 1.0) < 2.2 + r and z < 30.0 + r:
 		return false   # the lane
 	if z > 3.0 and absf(x) < 7.0 + r and Vector2(x, z).length() < 16.0 + r:
@@ -401,7 +388,7 @@ func _deepen_drifts() -> void:
 		for c in mi.get_children():
 			c.name = mi.name + "_col"
 		if SnowTrails.inst:
-			SnowTrails.inst.add_ground(mi, 0, SNOW, false)
+			SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
 
 
 # ---------------------------------------------------------------- tracks
@@ -440,7 +427,7 @@ func _tracks(night: int) -> void:
 		var at := p + Vector2(-d.y, d.x) * 0.035 * side
 		if not _no_track(at.x, at.y):
 			var w := to_global(Vector3(at.x, 0, at.y))
-			tr.stamp("paw", NpcPrints.PADS.paw, w.x, w.z, _yaw(d), side, 0.85)
+			tr.stamp("paw", NpcPrints.PADS.paw, w.x, w.z, _yaw(d), side, Vector2(0.85, 0.85))
 			tracks += 1
 	# the hare: bounds a metre apart, the long hind feet side by side ahead of the two small fore feet in line
 	p = Vector2(rng.randf_range(-6.0, 6.0), -16.0)
@@ -456,6 +443,6 @@ func _tracks(night: int) -> void:
 			if _no_track(at.x, at.y):
 				continue
 			var w := to_global(Vector3(at.x, 0, at.y))
-			tr.stamp("paw", NpcPrints.PADS.paw, w.x, w.z, yaw, 1.0, f[2])
+			tr.stamp("paw", NpcPrints.PADS.paw, w.x, w.z, yaw, 1.0, Vector2.ONE * f[2])
 			tracks += 1
 	tr.ahead = 0.0

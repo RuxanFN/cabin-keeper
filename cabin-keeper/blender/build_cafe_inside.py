@@ -179,7 +179,7 @@ def _(c):
 @piece('canisters', 1.15, 2000, (.62, BY + .01, BT, 0))
 def _(c):
     for x, r, h, t in ((-.27, .105, .27, 'TEA'), (0, .115, .32, 'COCOA'), (.28, .10, .23, 'SUGAR')):
-        c.cyl((x, 0, 0), r, h, wood(SLATE, SLATE2, 12), .016); c.cyl((x, 0, h - .01), r + .008, .045, CREAM, .014); c.ball((x, 0, h + .05), .022, BRASS); c.P(lambda X, y, z, x=x, r=r, h=h: np.maximum(np.abs(np.hypot(X - x, y) - r) - .005, np.maximum(np.abs(X - x) - .066, np.maximum(np.abs(z - h * .45) - .028, y))), CREAM, (x - .07, x + .07, -r - .008, 0, h * .45 - .03, h * .45 + .03)); c.text(t, (x, -r - .001, h * .45), .021, SLATE2, .009)
+        c.cyl((x, 0, 0), r, h, stony(SLATE, SLATE2, 12), .016); c.cyl((x, 0, h - .01), r + .008, .045, CREAM, .014); c.ball((x, 0, h + .05), .022, BRASS); c.P(lambda X, y, z, x=x, r=r, h=h: np.maximum(np.abs(np.hypot(X - x, y) - r) - .005, np.maximum(np.abs(X - x) - .066, np.maximum(np.abs(z - h * .45) - .028, y))), CREAM, (x - .07, x + .07, -r - .008, 0, h * .45 - .03, h * .45 + .03)); c.text(t, (x, -r - .001, h * .45), .021, SLATE2, .009)
 @piece('plates', 1.2, 900, (-2.35, BY, BT, 0))
 def _(c):
     for i in range(7): c.lathe([(0, 0), (.055, 0), (.10, .016), (.10, .019), (.05, .008), (0, .008)], (CREAM, SLATE)[i % 3 == 1], (.004 * math.sin(i * 2), .004 * math.cos(i * 3), .013 * i), .004)

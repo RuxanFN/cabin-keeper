@@ -457,15 +457,7 @@ func _spawn_wagon(s: Dictionary) -> void:
 	w.name = "Stranded"
 	add_child(w)
 	w.transform = s.xf
-	var paint = StandardMaterial3D.new()
-	for mi in w.find_children("*", "MeshInstance3D", true, false):
-		for i in (mi as MeshInstance3D).mesh.get_surface_count():
-			var m = (mi as MeshInstance3D).get_active_material(i) as BaseMaterial3D
-			if m and m.resource_name == "CarPaint":
-				if paint.resource_name == "":
-					paint = m.duplicate()
-					paint.albedo_color = Color("5B6E7A")
-				(mi as MeshInstance3D).set_surface_override_material(i, paint)
+	RoadTraffic.CarModel.paint(w, Color("5B6E7A"))
 	for l in ["HeadlightL", "HeadlightR"]:
 		(w.get_node(l) as Light3D).visible = false
 	var box = _aabb(w)

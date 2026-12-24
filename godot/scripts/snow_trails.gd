@@ -35,7 +35,7 @@ const AHEAD := 3.0
 const ON_SNOW := 0.05           ## a foot or a tyre this close to the ground snow's top stands on it
 const BLOCK_BELOW := -0.02      ## a blocker from just under the snow's top...
 const BLOCK_ABOVE := 0.4        ## ...to this far over it takes the snow away (a bench or a roof higher up does not)
-const DEPTH := {"boot": 0.05, "keeper": 0.065, "paw": 0.06, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
+const DEPTH := {"boot": 0.06, "keeper": 0.065, "paw": 0.06, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
 const RIM := 0.012
 ## a tyre's groove (was lane_tracks.gd, the village lane's own): a floor with tread bars across it, soft walls, a low rim
 const TYRE_DEPTH := 0.07
@@ -54,14 +54,17 @@ const WADE_RIM_W := 0.22
 ## Super deep snow: colliders (`<mesh>_col`) the keeper wades through instead of printing on (Player._deep)
 const DEEP := ["DeepSnow_dune", "DeepSnow_heap", "DeepSnow_bank", "DeepSnow_tail", "Road_berm", "Road_laneberm", "Road_spurberm",
 	"InnDrift", "ShopDrift", "SignDrift", "FsDrift"]
+const DRIFT_BLOCK := 64         ## physics layer of the clay drifts' boxes: the town's nav bake goes round them, the keeper and the car go in
+const SUNK := 0.08              ## standing this far under the snow's top, a foot wades
+const SUNK_MAX := 0.65          ## ...and further down than this it is not in it at all (a floor or a road under a bank)
 ## Ground snow by material: always the ground's look (mode 1); rasterised only on meshes whose name starts with the value
 ## (the yard's snow materials only on inn_yard.glb's Yard_ meshes, as before the road and town joined in).
-const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "DriveGrime": "Yard_", "YardPath": "Yard_", "HillSnow": "", "RoadSnow": ""}
+const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "DriveGrime": "Yard_", "YardPath": "Yard_", "HillSnow": "", "RoadSnow": "", "TrailSnow": ""}
 ## "Snow" is ground only on these meshes (the road's banks, the town's ground and drifts); elsewhere it is snow lying on props
-## and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out. The street's
-## kerb banks, gutter snow and walk drifts are out too (Christian): too narrow and lumpy for the 25 cm ground map, the ring
-## draped a second faceted skin over them, and the gutter snow showed dark, like water, until its tile was rasterised.
-const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Road_spurberm*", "Ground", "Ground_*", "InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*"]
+## and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out. The drifts in the clay
+## models' maps come in by SnowLook._clay_drifts.
+const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Road_spurberm*", "Ground", "Ground_*", "InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*",
+	"WalkDrift*", "Yard_spill*", "Look_cutdrift*"]
 ## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
 ## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
 ## the end, where the collider does not).
@@ -73,6 +76,11 @@ const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "Bay
 	"Flagstone": true, "LaneDash": true, "CBBoards": true, "DockWood": true, "InnWood": true, "ShopFloor": true,
 	"GazeboBase": true, "LakeIce": true, "PoConcreteTex": true, "GasConcreteTex": true,
 	"HallStepTex": true, "HallLimestoneTex": true}   # the post office's and gas station's forecourts, the town hall's steps and portico
+## Drifts too narrow for the ground map's 25 cm: the ring would drape a torn, faceted skin over them (Christian). They keep their own surface and
+## dent that (snow.gdshader `narrow`, clay.gdshader); their heights lie in tiles of their own, LAYER away, that feet and tyres read and the ring never sees.
+const NARROW := ["RiverBank*", "WalkDrift*", "Yard_spill*", "Look_cutdrift*", "Road_*_mesh"]
+const LAYER := Vector2i(1 << 16, 0)
+const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
@@ -95,7 +103,7 @@ var _win_c_tex: ImageTexture
 var _win_dirty := false
 var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
 var rush := false              ## the loading screen is up (world.gd settled): read meshes for up to 12 ms a frame
-var _gather: Array = []         ## [MeshInstance3D, surface, linear colour, blocker] still to read (main thread, one a frame)
+var _gather: Array = []         ## [Node3D, surface, linear colour, blocker, Mesh] still to read (main thread, one a frame)
 var _jobs: Array = []           ## surfaces read, waiting for the worker
 var _seen := {}                 ## surfaces already handed over (a zone that streams in again is not done twice)
 var _task := -1
@@ -166,12 +174,18 @@ func _make_ring() -> void:
 static func is_ground(node_name: String, mat_name: String) -> bool:
 	if GROUND_MATS.has(mat_name):
 		return true
+	if mat_name == "SnowShade":   # the skirts round the roadside's things
+		return node_name.begins_with("Road_")
 	if mat_name != "Snow":
 		return false
 	for p in GROUND_SNOW:
 		if node_name.match(p):
 			return true
 	return false
+
+
+static func is_narrow(node_name: String) -> bool:
+	return NARROW.any(func(p): return node_name.match(p))
 
 
 ## ...and does it go in the ground map, so the ring lies on it and feet and tyres dent it?
@@ -181,13 +195,16 @@ static func rasterises(node_name: String, mat_name: String) -> bool:
 	return not GROUND_MATS.has(mat_name) or node_name.begins_with(GROUND_MATS[mat_name])
 
 
-## Hand a ground snow surface (or, `blocker`, a bare one) to the ground map. `albedo` is the material's colour (sRGB).
-func add_ground(mi: MeshInstance3D, surface: int, albedo: Color, blocker: bool) -> void:
-	var key := "%d/%d/%s" % [mi.mesh.get_instance_id(), surface, mi.global_transform]
+## Hand a ground snow surface (or, `blocker`, a bare one) to the ground map. `albedo` is the material's colour (sRGB), `mesh` the
+## mesh to read where `at` is not one itself (a clay model's drifts), `narrow` for NARROW.
+func add_ground(at: Node3D, surface: int, albedo: Color, blocker: bool, mesh: Mesh = null, narrow := false) -> void:
+	if mesh == null:
+		mesh = (at as MeshInstance3D).mesh
+	var key := "%d/%d/%s" % [mesh.get_instance_id(), surface, at.global_transform]
 	if _seen.has(key):
 		return
 	_seen[key] = true
-	_gather.append([mi, surface, albedo.srgb_to_linear(), blocker])
+	_gather.append([at, surface, albedo.srgb_to_linear(), blocker, mesh, narrow])
 
 
 ## Ground snow too big to rasterise up front (the far hillside and the snow apron past the terrain, hundreds of metres
@@ -251,12 +268,11 @@ func _field_tile(key: Vector2i) -> void:
 
 func _gather_one() -> void:
 	var g: Array = _gather.pop_front()
-	var mi := g[0] as MeshInstance3D
-	if not is_instance_valid(mi) or not mi.is_inside_tree() or mi.mesh == null:
+	if not is_instance_valid(g[0]) or not (g[0] as Node3D).is_inside_tree():
 		return
-	var arr := mi.mesh.surface_get_arrays(g[1])
+	var arr := (g[4] as Mesh).surface_get_arrays(g[1])
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-	_jobs.append({"v": arr[Mesh.ARRAY_VERTEX], "idx": idx, "xf": mi.global_transform, "col": g[2], "blk": g[3], "eye": _eye()})
+	_jobs.append({"v": arr[Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": BANKS if String(g[0].name).begins_with("RiverBank") else LAYER if g[5] else Vector2i.ZERO, "eye": _eye()})
 
 
 func _eye() -> Vector3:
@@ -297,18 +313,19 @@ func _run(job: Dictionary) -> void:
 	var keys := buckets.keys()
 	keys.sort_custom(func(p, q): return eye.distance_squared_to((Vector2(p) + Vector2(0.5, 0.5)) * span) < eye.distance_squared_to((Vector2(q) + Vector2(0.5, 0.5)) * span))
 	var out := {}
-	for key: Vector2i in keys:
+	for at: Vector2i in keys:
+		var key: Vector2i = at + job.layer
 		var r: PackedFloat32Array = _raw.get(key, PackedFloat32Array())
 		_raw.erase(key)   # so `r` holds the only reference and is written in place, not copied
 		if r.is_empty():
 			r.resize(GT * GT * 5)
 			r.fill(-INF)
-		var ox := key.x * GT
-		var oz := key.y * GT
-		for t: int in buckets[key]:
+		var ox := at.x * GT
+		var oz := at.y * GT
+		for t: int in buckets[at]:
 			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, col)
 		_raw[key] = r
-		var t := _finish(r, ox, oz)
+		var t := _finish(r, ox, oz, job.layer == Vector2i.ZERO)
 		out[key] = [t[0], t[1]]
 	_out = out
 
@@ -346,7 +363,7 @@ func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c:
 
 ## A raw tile as the shaders' images: height and mask, colour and mask (no snow where a blocker lies on it). Cells no
 ## surface covered take the fields' snow (add_field). [height image, colour image, any snow at all]
-func _finish(r: PackedFloat32Array, ox: int, oz: int) -> Array:
+func _finish(r: PackedFloat32Array, ox: int, oz: int, fields := true) -> Array:
 	var hm := PackedFloat32Array()
 	hm.resize(GT * GT * 2)
 	var cb := PackedByteArray()
@@ -357,7 +374,7 @@ func _finish(r: PackedFloat32Array, ox: int, oz: int) -> Array:
 		var bt := r[k * 5 + 4]
 		var col := Color(r[k * 5 + 1], r[k * 5 + 2], r[k * 5 + 3])
 		if h == -INF:
-			if bt != -INF or _fields.is_empty():
+			if bt != -INF or not fields or _fields.is_empty():
 				continue
 			var fh := _field_h((ox + k % GT + 0.5) * CELL, (oz + k / GT + 0.5) * CELL)
 			if is_nan(fh.x):
@@ -496,32 +513,49 @@ func _indoors(p: Vector3) -> bool:
 # ---------------------------------------------------------------- the ground map, read back
 
 ## (height x mask, mask) of ground cell (i, j), from the finished tiles.
-func _cell(i: int, j: int) -> Vector2:
-	var key := Vector2i(floori(float(i) / GT), floori(float(j) / GT))
-	_field_tile(key)
+func _cell(i: int, j: int, layer := Vector2i.ZERO) -> Vector2:
+	var key := Vector2i(floori(float(i) / GT), floori(float(j) / GT)) + layer
+	if layer == Vector2i.ZERO:
+		_field_tile(key)
 	var t: Variant = tiles.get(key)
 	if t == null:
 		return Vector2.ZERO
-	var c: Color = (t[0] as Image).get_pixel(i - key.x * GT, j - key.y * GT)
+	var c: Color = (t[0] as Image).get_pixel(posmod(i, GT), posmod(j, GT))
 	return Vector2(c.r, c.g)
 
 
-## The ground snow's top at world (x, z), bilinear like the shader's (NAN where there is none, or not yet rasterised).
+## The ground snow's top at world (x, z), bilinear like the shader's (NAN where there is none, or not yet rasterised),
+## or that of a narrow drift lying on it.
 func ground_at(x: float, z: float) -> float:
+	var bank := _top(x, z, BANKS)
+	if not is_nan(bank):
+		return bank   # it lies on all the rest (bake_river_snow.py)
+	var g := _top(x, z, Vector2i.ZERO)
+	var d := _top(x, z, LAYER)
+	return g if is_nan(d) else d if is_nan(g) else maxf(g, d)
+
+
+func _top(x: float, z: float, layer: Vector2i) -> float:
 	var u := x / CELL - 0.5
 	var v := z / CELL - 0.5
 	var i := floori(u)
 	var j := floori(v)
 	var fu := u - i
 	var fv := v - j
-	var s := _cell(i, j) * (1.0 - fu) * (1.0 - fv) + _cell(i + 1, j) * fu * (1.0 - fv) + _cell(i, j + 1) * (1.0 - fu) * fv + _cell(i + 1, j + 1) * fu * fv
+	var s := _cell(i, j, layer) * (1.0 - fu) * (1.0 - fv) + _cell(i + 1, j, layer) * fu * (1.0 - fv) + _cell(i, j + 1, layer) * (1.0 - fu) * fv + _cell(i + 1, j + 1, layer) * fu * fv
 	return s.x / s.y if s.y >= 0.5 else NAN
 
 
-## Is world point `p` (a foot's or a tyre's contact) on the ground snow?
+## Is world point `p` (a foot's or a tyre's contact) on the ground snow, or in it?
 func is_snow(p: Vector3) -> bool:
 	var h := ground_at(p.x, p.z)
-	return absf(p.y - h) < ON_SNOW if not is_nan(h) else _thin(p)
+	return p.y - h < ON_SNOW and h - p.y < SUNK_MAX if not is_nan(h) else _thin(p)
+
+
+## How far the snow's top is over `p`, a foot or a tyre standing on whatever is under it (0 on top, or where there is none).
+func over(p: Vector3) -> float:
+	var h := ground_at(p.x, p.z)
+	return 0.0 if is_nan(h) or h - p.y >= SUNK_MAX else maxf(h - p.y, 0.0)
 
 
 ## The drive's snow running out over the first metres of the road (Look_drivejoin): too thin for the ground map, so it is
@@ -537,16 +571,16 @@ func _thin(p: Vector3) -> bool:
 
 # ---------------------------------------------------------------- stamping
 
-## A footprint of `kind` (NpcPrints.PADS) at world (x, z), toe along `yaw`, mirrored by `side`, scaled by `sc`.
-func stamp(kind: String, pads: Array, x: float, z: float, yaw: float, side := 1.0, sc := 1.0, extra := 0.0) -> void:
+## A footprint of `kind` (NpcPrints.PADS) at world (x, z), toe along `yaw`, mirrored by `side`, scaled by `sc` (across, along).
+func stamp(kind: String, pads: Array, x: float, z: float, yaw: float, side := 1.0, sc := Vector2.ONE, extra := 0.0) -> void:
 	var depth: float = DEPTH.get(kind, 0.05)   # `extra`: every pad that much deeper (a boot at the bottom of a post-hole)
 	var c := cos(yaw)
 	var s := sin(yaw)
 	for p in pads:
 		var dk: float = p[5] if p.size() > 5 else 1.0
-		var lx: float = p[0] * side * sc
-		var lz: float = p[1] * sc
-		_dent(x + lx * c + lz * s, z - lx * s + lz * c, p[2] * sc, p[3] * sc, c, s, depth * dk + extra)
+		var lx: float = p[0] * side * sc.x
+		var lz: float = p[1] * sc.y
+		_dent(x + lx * c + lz * s, z - lx * s + lz * c, p[2] * sc.x, p[3] * sc.y, c, s, depth * dk + extra)
 	_count(kind)
 
 
@@ -581,8 +615,9 @@ func _dent(wx: float, wz: float, a: float, b: float, c: float, s: float, d: floa
 
 
 ## One tyre rolling from a to b (world x, z): a groove as wide as the tyre with tread bars pressed deeper across it, soft
-## walls and a low rim of pushed-up snow either side. `s0` is how far along its track a lies, so the bars run on unbroken.
-func press_tyre(a: Vector2, b: Vector2, s0: float) -> void:
+## walls and a low rim of pushed-up snow either side. `s0` is how far along its track a lies, so the bars run on unbroken; `under`
+## how deep the tyre already stands in the snow.
+func press_tyre(a: Vector2, b: Vector2, s0: float, under := 0.0) -> void:
 	var tpm := RES / TILE
 	var ab := b - a
 	var l2 := maxf(ab.length_squared(), 1e-8)
@@ -601,7 +636,7 @@ func press_tyre(a: Vector2, b: Vector2, s0: float) -> void:
 			var bar := smoothstep(0.18, 0.3, absf(fposmod((s0 + t * seg) / TREAD, 1.0) - 0.5))   # a lug pressed in deeper
 			var nd := 0.0
 			if l < TYRE_HALF + TYRE_WALL:
-				nd = -TYRE_DEPTH * (0.82 + 0.18 * bar) * (1.0 - smoothstep(TYRE_HALF - 0.02, TYRE_HALF + TYRE_WALL, l))
+				nd = -(TYRE_DEPTH + under) * (0.82 + 0.18 * bar) * (1.0 - smoothstep(TYRE_HALF - 0.02, TYRE_HALF + TYRE_WALL, l))
 			if l > TYRE_HALF + TYRE_WALL * 0.4:
 				nd += TYRE_RIM * sin(PI * clampf((l - TYRE_HALF - TYRE_WALL * 0.4) / (TYRE_RIM_W + TYRE_WALL * 0.6), 0.0, 1.0))
 			if nd != 0.0:
@@ -682,15 +717,15 @@ func plough(a: Vector2, b: Vector2, depth := WADE_DRAG) -> void:
 				_write(gx, gz, nd)
 
 
-## Super deep snow: one leg's post-hole at world (x, z), toe along `yaw` (NpcPrints' convention): an oval shaft WADE deep with
+## Super deep snow: one leg's post-hole at world (x, z), toe along `yaw` (NpcPrints' convention): an oval shaft `depth` deep with
 ## steep crumbly walls, the boot's sole and lugs pressed into its floor, and clods heaped round the mouth, most where the shin
 ## pushed forward.
-func posthole(x: float, z: float, yaw: float, side := 1.0) -> void:
+func posthole(x: float, z: float, yaw: float, side := 1.0, depth := WADE, kind := "keeper", sc := Vector2.ONE) -> void:
 	var tpm := RES / TILE
 	var c := cos(yaw)
 	var s := sin(yaw)
-	var a := 0.13   # across
-	var b := 0.2    # along
+	var a := 0.15 * sc.x   # across
+	var b := 0.24 * sc.y   # along
 	var reach := (b + 0.2) * 1.2
 	for gz in range(floori((z - reach) * tpm), floori((z + reach) * tpm) + 1):
 		var dz := (gz + 0.5) / tpm - z
@@ -702,14 +737,14 @@ func posthole(x: float, z: float, yaw: float, side := 1.0) -> void:
 			var q := sqrt(u * u + v * v) / (1.0 + _crumb(w))
 			var nd := 0.0
 			if q < 1.0:
-				nd = -WADE * (1.0 - smoothstep(0.55, 1.0, q))
+				nd = -depth * (1.0 - smoothstep(0.55, 1.0, q))
 			elif q < 2.0:
 				var fwd := 1.0 + 0.8 * clampf(-v / maxf(q, 0.01), 0.0, 1.0)   # the shin shoves the snow ahead of it
 				var clod := 0.5 + Drifts.g_noise(w.x * 10.0 + 1.0, w.y * 10.0 - 4.0)
 				nd = 0.06 * fwd * clod * sin(PI * (q - 1.0))
 			if nd != 0.0:
 				_write(gx, gz, nd)
-	stamp("keeper", NpcPrints.PADS.keeper, x, z, yaw, side, 1.0, WADE)   # the boot on the floor of the hole
+	stamp(kind, NpcPrints.PADS[kind], x, z, yaw, side, sc, depth)   # the boot on the floor of the hole
 
 
 ## The trail depth at world (x, z), nearest texel.
@@ -767,13 +802,13 @@ func check(at: Vector3) -> String:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 10, z), Vector3(x, -5, z)))
 	if is_nan(h) or hit.is_empty() or not String(hit.collider.name).begins_with("Yard_terrain") or absf(hit.position.y - h) > 0.03:
 		return "ground map %.3f at (%.2f, %.2f), terrain collider %s" % [h, x, z, "none" if hit.is_empty() else "%s %.3f" % [hit.collider.name, hit.position.y]]
-	if not is_snow(hit.position) or is_snow(hit.position + Vector3(0, 0.2, 0)):
+	if not is_snow(hit.position) or is_snow(hit.position + Vector3(0, 0.2, 0)) or over(hit.position - Vector3(0, 0.2, 0)) < 0.17:
 		return "the yard's snow at %s read as %s, 20 cm over it as %s" % [hit.position, is_snow(hit.position), is_snow(hit.position + Vector3(0, 0.2, 0))]
 	var saved := clock
 	var before := live_count("boot")
 	stamp("boot", NpcPrints.PADS.boot, at.x, at.z, 0.0)
 	var heel := depth_at(at.x, at.z + 0.115)   # the heel pad sits .115 behind the centre (toe toward -z)
-	var rim := depth_at(at.x + 0.058 * 1.25, at.z - 0.055)
+	var rim := depth_at(at.x + 0.108 * 1.2, at.z - 0.085)
 	if heel > -0.04 or rim <= 0.0 or live_count("boot") != before + 1:
 		return "a boot print pressed %.3f with a rim of %.3f" % [heel, rim]
 	_write(floori(at.x * RES / TILE), floori((at.z + 0.115) * RES / TILE), 0.01)
@@ -784,12 +819,12 @@ func check(at: Vector3) -> String:
 	clock += FILL
 	var gone := depth_at(at.x, at.z + 0.115)
 	clock = saved
-	if absf(half + 0.025) > 0.004 or gone != 0.0:
+	if absf(half - heel * 0.5) > 0.004 or gone != 0.0:
 		return "a print did not fill in with the snow clock (%.3f at half, %.3f after)" % [half, gone]
 	stamp("boot", NpcPrints.PADS.boot, at.x, at.z, 0.0)   # a shovel bite over the heel takes the heel, not the toe
-	clear_bite(Vector3(at.x, 0, at.z + 0.115), Vector3.RIGHT, 0.12, 0.12)
-	if depth_at(at.x, at.z + 0.115) != 0.0 or depth_at(at.x, at.z - 0.055) > -0.04:
-		return "a shovel bite over the heel left %.3f there and %.3f at the toe" % [depth_at(at.x, at.z + 0.115), depth_at(at.x, at.z - 0.055)]
+	clear_bite(Vector3(at.x, 0, at.z + 0.115), Vector3.RIGHT, 0.1, 0.1)
+	if depth_at(at.x, at.z + 0.115) != 0.0 or depth_at(at.x, at.z - 0.085) > -0.04:
+		return "a shovel bite over the heel left %.3f there and %.3f at the toe" % [depth_at(at.x, at.z + 0.115), depth_at(at.x, at.z - 0.085)]
 	_stamps["boot"].pop_back()
 	clear_rect(at.x - 0.3, at.x + 0.3, at.z - 0.3, at.z + 0.3)
 	if depth_at(at.x, at.z + 0.115) != 0.0:

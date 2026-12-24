@@ -15,7 +15,7 @@ def slab_h(x, y):                                          # the forecourt's top
     e = min(max((-33.5 - x + 54.0) / 24.0, 0.0), 1.0); return .03 + (y - (2.8 + 3.2 * e * e * (3 - 2 * e) + .15 - 17.2) - 1.2) * .0065
 WALL = Walls(W2, D, [(-W2 - .1, W2 + .1, -1, Z1 + .05)], [(-1, -.1, D + .1, -1, 4.6)])
 OUTSIDE = Shop('GasOut'); piece, glows = OUTSIDE.piece, OUTSIDE.glows
-white, red, blue, yel, conc, zinc, rub, blk = wood(WHITE, 0xDDD4C2, 6, .4), wood(RED, RED2, 6, .45), wood(BLUE, BLUE2, 8, .45), wood(YEL, YEL2, 7, .5), wood(CONC, CONC2, 7, .6), wood(ZINC, ZINC2, 12, .5), wood(RUB, RUB2, 12, .6), wood(0x3A3638, 0x25221F, 9, .4)
+white, red, blue, yel, conc, zinc, rub, blk = wood(WHITE, 0xDDD4C2, 6, .4), wood(RED, RED2, 6, .45), wood(BLUE, BLUE2, 8, .45), wood(YEL, YEL2, 7, .5), stony(CONC, CONC2, 7, .6), wood(ZINC, ZINC2, 12, .5), wood(RUB, RUB2, 12, .6), wood(0x3A3638, 0x25221F, 9, .4)
 def leaf(c, at, R, col=LEAFC, th=.03):   # a maple leaf on a face
     H = [(0, 1.0), (.13, .74), (.3, .82), (.23, .5), (.47, .58), (.5, .44), (.94, .34), (.76, .14), (.86, .01), (.44, .0), (.52, -.22), (.25, -.21), (.05, -.27), (.05, -.62)]
     c.slab([(u * R, (w - .19) * R) for u, w in H + [(-u, w) for u, w in reversed(H)]], th, col, at, .006)
@@ -186,7 +186,7 @@ def bhide(x, y, z, n): return ((BAY.off(x, y) < -.02) & (z < BZ)) | (x > BW / 2 
 def _(c):   # painted block
     W_, H_ = .44, .22
     def relief(u, z): r = np.floor(z / H_); a, b = np.abs((u / W_ + .5 * r) % 1 - .5) * W_, np.abs(z / H_ % 1 - .5) * H_; return .034 - .020 * (1 - ss(np.minimum(W_ / 2 - a, H_ / 2 - b), .004, .030))
-    BAY.skin(c, relief, lambda u, z: mix(paint(len(u), BLOCK_), BLOCK2, .15 + .55 * hash2(np.floor(u / W_ + .5 * np.floor(z / H_)), np.floor(z / H_))), .38, lambda x, y: x * 0 + BZ - .5, BZ)
+    BAY.skin(c, relief, lambda u, z: mix(paint(len(u), BLOCK_), BLOCK2, .15 + .55 * hash2(np.floor(u / W_ + .5 * np.floor(z / H_)), np.floor(z / H_))) * stone_tone_(u, z * 0, z, .6)[:, None], .38, lambda x, y: x * 0 + BZ - .5, BZ)
     BAY.skin(c, lambda u, z: .05 + 0 * u, lambda u, z: red(u, u * 0, z), -.22, lambda x, y: x * 0 + .43, .46)
 @piece('bay_top', 7, 5200, (BC, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: (x > BW / 2 - .02) | (x > BW / 2 - .25) & (y > .1) & (y < D - .1) & (z < BZ - .2))   # the garage's west wall is thin: the band came through it
 def _(c):

@@ -8,7 +8,7 @@ const STEP := 0.4
 const RISE := 0.3
 const PATCH := 1.5
 const ROAD := ["Road", "Park", "Dash", "Manhole", "Drain"]
-const AREA := Rect2(-19.83, -73.93, 118.0, 94.0)   ## town x and z: every street (off the models' 0.4 m grid: a ray right on the edge two meshes share can miss both)
+const AREA := Rect2(-19.83, -73.93, 226.0, 184.0)   ## town x and z: every street (off the models' 0.4 m grid: a ray right on the edge two meshes share can miss both)
 const WALK := ["Sidewalk", "Curb", "SquareFlags", "SquareBed", "Round", "CBWalk"]
 const SNOW := ["Ground", "Road_terrain"]
 

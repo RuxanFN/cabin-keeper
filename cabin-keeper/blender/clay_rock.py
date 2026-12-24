@@ -25,7 +25,7 @@ def rocky(f, e, snow=.62, line=None, warm=0, seed=0, size=(6, 6, 4)):
     def c(x, y, z):
         gx, gy, gz = (f(x + e, y, z) - f(x - e, y, z)), (f(x, y + e, z) - f(x, y - e, z)), (f(x, y, z + e) - f(x, y, z - e))
         up = gz / np.maximum(np.sqrt(gx * gx + gy * gy + gz * gz), 1e-9) + (line(x, y, z) if line else 0) + .06 * noise(x, y, z, 1.2 / e)
-        j, r = cells(x, y, z, size, seed); q = mix(mix(paint(len(x), ROCK), ROCKD, .75 * ss(r, .45, 1)), ROCKL, .6 * ss(r, .4, 0)); q = mix(q, ROCKD, .55 * (1 - ss(j, 0, .5)))
+        j, r = cells(x, y, z, size, seed); q = mix(mix(paint(len(x), ROCK), ROCKD, .75 * ss(r, .45, 1)), ROCKL, .6 * ss(r, .4, 0)); g = min(size) / 1.6; q = q * stone_tone_(x / g, y / g, z / g * 1.8, 1.25)[:, None]; q = mix(q, ROCKD, .55 * (1 - ss(j, 0, .5)))
         q = mix(q, 0x7A6A5E, warm * ss(noise(x, y, z, .7 / e), 0, 1)); s = ss(up, snow - .07, snow + .07)
         return mix(mix(q, SNOWB, s), SNOWC, ss(up, snow + .02, snow + .2))
     return c
@@ -42,19 +42,26 @@ def cliff(u, v, z, top, foot=0.0, lean=.16, steps=3, amp=1.0, seed=0):
     H = top - foot; back = lean * H * (st / steps + .25 * t) + amp * (1.5 * np.sin(u * .13 / amp + seed) + .9 * np.sin(u * .31 / amp + 2 * seed))   # buttresses and bays
     d = (back - v) * .8 + carve(u, v, z, (4.6 * amp, 4.0 * amp, 7.5 * amp), .85 * amp, .55 * amp, seed) + .35 * carve(u, v, z, (1.9 * amp, 1.9 * amp, 1.5 * amp), .5 * amp, .5 * amp, seed + 9)
     return smax(d, (z - top - .5 * amp * noise(u, v, z * 0, .22 / amp)) * .8, 1.1 * amp)
-def curtain(name, pts, w0, w1, ropes=9, rows=26, seed=0, out=.28):
-    """Falling water: ropes of clay side by side down the line pts (3D, top to bottom), w0 wide at the lip, w1 at the foot. UV v runs down it in
-    metres / 6, u across; run_water.gdshaderinc pours it."""
-    P = curve(pts, max(2, rows // max(1, len(pts) - 1))); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); nc = ropes * 6
-    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; side = np.array([1.0, 0, 0]); V, Fc, uv = [], [], []
-    for i in range(len(P)):
-        t = i / (len(P) - 1); w = w0 + (w1 - w0) * t; N = np.cross(side, T[i]); N /= np.linalg.norm(N); N = -N if N[1] > 0 or (abs(N[1]) < .05 and N[2] < 0) else N
-        for j in range(nc + 1):
-            u = j / nc; a = u * ropes + .35 * math.sin(t * 5 + u * 7 + seed); r = w / ropes * out * (abs(math.sin(math.pi * a)) ** .7) * (1 + .5 * math.sin(2.7 * math.floor(a) + seed)) * min(1, .35 + t * 4)
-            edge = -w * .06 * (abs(2 * u - 1) ** 6); V.append(tuple(P[i] + side * (u - .5) * w * (1 + .04 * math.sin(t * 9 + seed + (6 if u > .5 else 0))) + N * (r + edge))); uv.append((u * w / 6, L[i] / 6))
-    for i in range(len(P) - 1):
-        for j in range(nc): a = i * (nc + 1) + j; Fc.append((a, a + nc + 1, a + nc + 2, a + 1))
-    return uved(name, V, Fc, uv)
+def waterfall(name, pts, w0, w1, deep, strands=6, rows=56, seed=0):
+    """A fall with a body to it (Christian, 2026-12-23: "make sure the water fall actual splashes the water and is not just a moving texture"): a rounded
+    mass of water going over the line pts (3D, top to bottom, its first points lying in the stream), w0 wide at the lip and w1 at the foot, `deep` thick, and
+    loose strands leaping off in front of it. UV: metres / 6 across and down; UV2: how far it has dropped (0..1), how far in from its edge (0..1).
+    falls_water.gdshader makes it fall, bulge and tear."""
+    Q = curve(pts, 12); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); L = np.linspace(0, s[-1], rows + 1); P = np.stack([np.interp(L, s, Q[:, k]) for k in range(3)], 1)
+    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; N = np.cross(np.array([1.0, 0, 0]), T); N *= np.where((N[:, 1] > .05) | ((np.abs(N[:, 1]) <= .05) & (N[:, 2] < 0)), -1, 1)[:, None]
+    drop = np.clip((P[0, 2] - P[:, 2]) / (P[0, 2] - P[-1, 2]), 0, 1); V, Fc, uv, uv2 = [], [], [], []; W = w0 + (w1 - w0) * drop
+    def sheet(mid, half, thick, out, r0, nc):   # each of these per row: its middle, half width, thickness, how far it stands off the line
+        b0 = len(V)
+        for i in range(r0, rows + 1):
+            for j in range(nc + 1):
+                a = (j / nc - .5) * pi * 1.12; x = mid[i] + math.sin(a) * half[i]; V.append(tuple(P[i] + np.array([x, 0, 0]) + N[i] * (out[i] + thick[i] * math.cos(a)))); uv.append((x / 6 + 4, L[i] / 6)); uv2.append((drop[i], 1 - abs(2 * j / nc - 1)))
+        for i in range(rows - r0):
+            for j in range(nc): q = b0 + i * (nc + 1) + j; Fc.append((q, q + nc + 1, q + nc + 2, q + 1))
+    away = ss(drop, .02, .30); sheet(W * 0, W / 2, deep * (.12 + .88 * away), W * 0, 0, 30)
+    for k in range(strands):
+        h = [h3(k, seed, m, 5) for m in range(4)]; m = ((k + .5) / strands - .5) * 1.04 + .06 * (h[0] - .5); start = int(np.searchsorted(drop, .05 + .16 * h[1])); go = ss(drop, drop[start], min(1, drop[start] + .45))
+        sheet(W * m * (1 + .10 * go), W * (.05 + .05 * h[2]) * (.35 + .65 * go), deep * .30 * go, deep * (.55 + (.55 + .5 * h[3]) * go) * np.sqrt(np.maximum(1 - (2 * m) ** 2 * .9, .05)), start, 6)
+    o = uved(name, V, Fc, uv); l = o.data.uv_layers.new(name='Fall'); [setattr(l.data[i], 'uv', uv2[lp.vertex_index]) for i, lp in enumerate(o.data.loops)]; return o
 def uved(name, V, Fc, uv):
     o = mesh_of(name, V, Fc); l = o.data.uv_layers.new(name='UVMap'); [setattr(l.data[i], 'uv', uv[lp.vertex_index]) for i, lp in enumerate(o.data.loops)]; o.data.shade_smooth(); return o
 def ribbon(name, P, w, cols=6):

@@ -17,7 +17,7 @@ PX, PY, CXS = 3.4, -2.1, (-2.7, -.9, .9, 2.7)
 ASH, ASH2, CUT, CUT2, COL, COL2 = (0xB9B2A6, 0xA9A296, 0xC6BFB2, 0xB0A794), 0x8E877B, 0xDCD5C4, 0xB7AE9A, 0xEEE8DA, 0xCFC6B2
 OAK, OAK2, SASHC, BRONZE, BRONZE2, SLATE = 0x7A4A2A, 0x4E2C18, 0x4A382C, 0x8A6236, 0x5A3C20, (0x5E6672, 0x525A66, 0x69717D, 0x4A525E)
 OUTSIDE = Shop('LibraryOut'); piece, glows = OUTSIDE.piece, OUTSIDE.glows
-cut, col_, oak = wood(CUT, CUT2, 6, .45), wood(COL, COL2, 5, .4), lambda ax=2: grain(OAK, OAK2, ax, 30, .5)
+cut, col_, oak = stony(CUT, CUT2, 6, .45), wood(COL, COL2, 5, .4), lambda ax=2: grain(OAK, OAK2, ax, 30, .5)
 WALL = Walls(X2, D, [(x - WW / 2, x + WW / 2, Z0, Z1) for x in FW] + [(-DW / 2, DW / 2, FL - .3, FAN)], [(g, y - SWW / 2, y + SWW / 2, Z0, Z1) for g in (-1, 1) for y in SW])
 TOP = lambda x, y: RZ + np.where(np.abs(x) > X2 - .3, np.maximum(D / 2 - np.abs(y - D / 2), 0) * math.tan(PA), 0) + .02
 
@@ -28,7 +28,7 @@ def block(u, z): r = np.floor((z - FL) / BH); q = u / BW + .5 * (r % 2) + .07 * 
 def _(c):
     def relief(u, z): q, r, h = block(u, z); e = np.minimum(BW / 2 - np.abs(q % 1 - .5) * BW, BH / 2 - np.abs((z - FL) / BH - r - .5) * BH); return .012 + (.020 + .018 * h) * ss(e, .006, .034)
     def col(u, z): q, r, h = block(u, z); e = np.minimum(BW / 2 - np.abs(q % 1 - .5) * BW, BH / 2 - np.abs((z - FL) / BH - r - .5) * BH); return mix(mix(pick(ASH, h), ASH2, .35 * ss(noise(u, z * 0, z, 5), 0, 1)), 0x7E776C, .8 * (1 - ss(e, .002, .016)))
-    WALL.skin(c, relief, col, FL, TOP, RZ + RISE + .02, .006)
+    WALL.skin(c, relief, lambda u, z: col(u, z) * stone_tone_(u, z * 0, z)[:, None], FL, TOP, RZ + RISE + .02, .006)
 @piece('footing', 8, 5200, (0, 0, 0, 0), vox=.0027, hide=lambda x, y, z, n: WALL.off(x, y) < -.015)
 def _(c): WALL.footing(c, FL, z0=-.4)
 @piece('quoin', 3, 420, *[(g * X2, y, FL + .02 + k * .72, a) for k in range(7) for g, y, a in ((-1, 0, 0), (1, 0, 90), (1, D, 180), (-1, D, -90))])
@@ -105,7 +105,7 @@ def _(c): lantern_flame(c)
 @piece('steps', 7, 4200, (0, 0, 0, 0), vox=.0027, hide=lambda x, y, z, n: (n[:, 2] < -.5) | (y > -.02))
 def _(c):
     c.box((0, PY / 2, -.4), (2 * PX, -PY, FL + .4), cut, .035, .01, .004)
-    for k in range(3): zt = FL * (2 - k) / 3 + .002; c.box((0, PY - .15 - k * .3, -.4), (2 * PX - .6 - k * .3, .33, zt + .4), wood(CUT, CUT2, 4, .35 + .2 * (k % 2)), .035, .008, .005)
+    for k in range(3): zt = FL * (2 - k) / 3 + .002; c.box((0, PY - .15 - k * .3, -.4), (2 * PX - .6 - k * .3, .33, zt + .4), stony(CUT, CUT2, 4, .35 + .2 * (k % 2)), .035, .008, .005)
     rng = np.random.default_rng(3)
     for k in range(3):
         for g in (-1, 1): r = rng.uniform(.25, .42); c.ball((g * (PX - .45 - k * .15 - r * .5), PY - .14 - k * .3, FL * (2 - k) / 3), (r, .14, .055), snowy, .03)
