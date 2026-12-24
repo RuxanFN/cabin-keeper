@@ -134,19 +134,28 @@ func _hold_fix(trip: CarTrip, use: Callable, broken: Callable) -> String:
 	return ""
 
 
-## The engine (engine_synth.gd): every baked rev loop loads, and the blend between them keeps its power at any revs.
+## The engines (engine_synth.gd): every rev loop loads, the blend between them keeps its power at any revs, and the car plays
+## the wagon's loops, not the boat's.
 func _engine_voice() -> String:
 	for r in EngineSynth.RPM:
 		for l in ["on", "off"]:
 			var st := load(EngineSynth.SND + "eng_%d_%s.wav" % [int(r), l]) as AudioStreamWAV
 			if st == null or st.get_length() < 1.0:
 				return "engine: loop eng_%d_%s missing" % [int(r), l]
-	for real in [800.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
-		var p := 0.0
-		for w in EngineSynth.weights(real):
-			p += w * w
-		if absf(p - 1.0) > 0.01:
-			return "engine: blend at %d rpm has power %.2f" % [int(real), p]
+	for r in EngineSynth.WAGON:
+		var st := load(EngineSynth.SND + "wagon_%d.wav" % int(r)) as AudioStreamWAV
+		if st == null or st.get_length() < 0.8:
+			return "engine: loop wagon_%d missing" % int(r)
+	for revs in [EngineSynth.RPM, EngineSynth.WAGON]:
+		for real in [700.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
+			var p := 0.0
+			for w in EngineSynth.weights(real, revs):
+				p += w * w
+			if absf(p - 1.0) > 0.01:
+				return "engine: blend at %d rpm has power %.2f" % [int(real), p]
+	var e: EngineSynth = _car._engine
+	if not e.wagon or e._on.size() != EngineSynth.WAGON.size() or not e._off.is_empty():
+		return "engine: the car does not have the wagon's loops"
 	return ""
 
 
