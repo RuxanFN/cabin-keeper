@@ -99,7 +99,12 @@ func _init(p_inn: Node3D, p_model: Node3D) -> void:
 	model = p_model
 	_rng.seed = 31
 	for l in LIBS:
-		_libs[l] = (load("res://assets/models/" + CLAY.get(l, l + ".gltf")) as PackedScene).instantiate()
+		_libs[l] = (load(lib_path(l)) as PackedScene).instantiate()
+		Boot.pump()   # the splash moves on (boot.gd)
+
+
+static func lib_path(l: String) -> String:
+	return "res://assets/models/" + CLAY.get(l, l + ".gltf")
 
 
 ## Pass 1 places the pieces that get colliders, pass 2 everything else.
@@ -107,14 +112,18 @@ func build(solid: bool) -> void:
 	for p in PLACES:
 		if p[5] == solid:
 			_place(p)
+			Boot.pump()
 	if solid:
 		_pile_logs()
 		return
 	_table_things()
+	Boot.pump()
 	_chair_fabric()
 	_windows()
+	Boot.pump()
 	_occluders()
 	_curtains()
+	Boot.pump()
 	var cot := model.find_child("Item_cot", true, false)
 	if cot:   # 1.0 dressCabin: the cot's blob pillow swapped for a puffed one
 		BedQuilt.swap_pillows(cot, "Pillow", [[Vector3(0, 0.47, -0.75), 0.0, Vector3(0.5, 0.14, 0.3)]])
@@ -122,15 +131,20 @@ func build(solid: bool) -> void:
 	if loft:   # 2.0: the loft's pillow too, so every pillow in the cabin is the one shape
 		BedQuilt.swap_pillows(loft, "LoftPillow", [])
 	_tree_glow()
+	Boot.pump()
 	_string_lights()
+	Boot.pump()
 	_peg_rail()
 	_woodpile_shelter()
+	Boot.pump()
 	_porch_skirt()
 	_small_lamps()
+	Boot.pump()
 	_sled_logs()
 	_sign_lantern()
 	_pantry_lamp()
 	_wood_grain()
+	Boot.pump()
 	refresh()
 
 
@@ -144,44 +158,50 @@ static var _grain_nrm: NoiseTexture2D
 static var _wear_tex: NoiseTexture2D   ## big soft patches: hands, smoke and years darken some boards and logs more than others
 
 
+## The splash calls this early (splash.gd): Godot draws a new noise texture's first picture on the main thread, 0.3 s for these.
+static func make_grain() -> void:
+	if _grain_tex:
+		return
+	var nz := FastNoiseLite.new()
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.frequency = 0.02
+	nz.fractal_octaves = 4
+	nz.fractal_gain = 0.6
+	nz.domain_warp_enabled = true      # the grain wanders round knots instead of running dead straight
+	nz.domain_warp_amplitude = 14.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.88, 0.86, 0.84))
+	ramp.set_color(1, Color(1.0, 1.0, 1.0))
+	_grain_tex = NoiseTexture2D.new()
+	_grain_tex.width = 512
+	_grain_tex.height = 512
+	_grain_tex.seamless = true
+	_grain_tex.noise = nz
+	_grain_tex.color_ramp = ramp
+	_grain_nrm = NoiseTexture2D.new()
+	_grain_nrm.width = 512
+	_grain_nrm.height = 512
+	_grain_nrm.seamless = true
+	_grain_nrm.noise = nz
+	_grain_nrm.as_normal_map = true
+	_grain_nrm.bump_strength = 3.0
+	var wz := FastNoiseLite.new()
+	wz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	wz.frequency = 0.006
+	wz.fractal_octaves = 3
+	var wr := Gradient.new()
+	wr.set_color(0, Color(0.8, 0.77, 0.74))
+	wr.set_color(1, Color(1.0, 1.0, 1.0))
+	_wear_tex = NoiseTexture2D.new()
+	_wear_tex.width = 256
+	_wear_tex.height = 256
+	_wear_tex.seamless = true
+	_wear_tex.noise = wz
+	_wear_tex.color_ramp = wr
+
+
 func _wood_grain() -> void:
-	if _grain_tex == null:
-		var nz := FastNoiseLite.new()
-		nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		nz.frequency = 0.02
-		nz.fractal_octaves = 4
-		nz.fractal_gain = 0.6
-		nz.domain_warp_enabled = true      # the grain wanders round knots instead of running dead straight
-		nz.domain_warp_amplitude = 14.0
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.88, 0.86, 0.84))
-		ramp.set_color(1, Color(1.0, 1.0, 1.0))
-		_grain_tex = NoiseTexture2D.new()
-		_grain_tex.width = 512
-		_grain_tex.height = 512
-		_grain_tex.seamless = true
-		_grain_tex.noise = nz
-		_grain_tex.color_ramp = ramp
-		_grain_nrm = NoiseTexture2D.new()
-		_grain_nrm.width = 512
-		_grain_nrm.height = 512
-		_grain_nrm.seamless = true
-		_grain_nrm.noise = nz
-		_grain_nrm.as_normal_map = true
-		_grain_nrm.bump_strength = 3.0
-		var wz := FastNoiseLite.new()
-		wz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		wz.frequency = 0.006
-		wz.fractal_octaves = 3
-		var wr := Gradient.new()
-		wr.set_color(0, Color(0.8, 0.77, 0.74))
-		wr.set_color(1, Color(1.0, 1.0, 1.0))
-		_wear_tex = NoiseTexture2D.new()
-		_wear_tex.width = 256
-		_wear_tex.height = 256
-		_wear_tex.seamless = true
-		_wear_tex.noise = wz
-		_wear_tex.color_ramp = wr
+	make_grain()
 	var rx := RegEx.create_from_string(WOOD_RX)
 	var done := {}
 	for m in meshes(inn):

@@ -250,12 +250,12 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 func underfoot(at: Vector3) -> String:
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at
-	if not Fire.outside_at(q.x, q.z):
+	if not _late("fire").outside_at(q.x, q.z):
 		return "in"
-	if Shallows.depth(at) > 0.03:
+	if _late("shallows").depth(at) > 0.03:
 		return "water"
 	var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
-	if absf(q.x - Pond.DOCK_X) < 0.7 and q.z < Pond.DOCK0 + 0.3 and q.z > Pond.DOCK1 - 0.3:
+	if absf(q.x - _late("pond").DOCK_X) < 0.7 and q.z < _late("pond").DOCK0 + 0.3 and q.z > _late("pond").DOCK1 - 0.3:
 		return "dock"
 	if q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
 		return _porch_kind(porch, at).trim_prefix("step_")
@@ -277,14 +277,14 @@ func _paved(at: Vector3, kind: String) -> String:
 	var w := get_viewport().world_3d if get_viewport() else null
 	if w == null:
 		return kind
-	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, ~SnowTrails.DRIFT_BLOCK))
+	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, ~_late("snow_trails").DRIFT_BLOCK))
 	if hit.is_empty() or not hit.collider is Node:
 		return kind
 	if String((hit.collider as Node).get_parent().name).begins_with("VillageStones"):
 		return "step_walk"
-	if kind == "step_out" and (SnowTrails.is_deep(String((hit.collider as Node).name)) or SnowTrails.inst and SnowTrails.inst.over(hit.position) > SnowTrails.SUNK):   # the drifts the keeper wades through (Player._deep)
+	if kind == "step_out" and (_late("snow_trails").is_deep(String((hit.collider as Node).name)) or _late("snow_trails").inst and _late("snow_trails").inst.over(hit.position) > _late("snow_trails").SUNK):   # the drifts the keeper wades through (Player._deep)
 		return "step_deep"
-	if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # whatever it lies on (a bank by the road, the drive's snow on the asphalt)
+	if _late("snow_trails").inst and _late("snow_trails").inst.is_snow(hit.position):   # whatever it lies on (a bank by the road, the drive's snow on the asphalt)
 		return kind
 	var n := String((hit.collider as Node).get_parent().name)
 	if n.contains("terrain") or n.contains("berm") or n.contains("apron") or n == "Road_lane":   # snow too, just not in the ground map yet
@@ -298,7 +298,7 @@ func _paved(at: Vector3, kind: String) -> String:
 	for k in BOARD_MESH:
 		if n.begins_with(k):
 			return "step_boards"
-	if NpcPrints.under_ceiling(w, at + Vector3.UP * 0.3, [], false):   # a shop, the diner, the sauna
+	if _late("npc_prints").under_ceiling(w, at + Vector3.UP * 0.3, [] as Array[RID], false):   # a shop, the diner, the sauna
 		return "step_in"
 	return kind
 
@@ -309,7 +309,7 @@ static func _porch_kind(porch: Node3D, at: Vector3) -> String:
 		return "step_boards"
 	var p := porch.to_local(at)
 	var lv: float = porch.lvl_at(p.x, p.z)
-	return "step_deep" if lv > 0.25 else "step_out" if lv >= NpcPrints.MIN_SNOW else "step_boards"
+	return "step_deep" if lv > 0.25 else "step_out" if lv >= _late("npc_prints").MIN_SNOW else "step_boards"
 
 
 static func _porch_deep(porch: Node3D, at: Vector3) -> bool:
@@ -348,7 +348,7 @@ func _through_wall(at: Vector3) -> bool:
 		return false
 	var a := inn.to_local(at)
 	var b := inn.to_local(cam.global_position)
-	return Fire.outside_at(a.x, a.z) != Fire.outside_at(b.x, b.z)
+	return _late("fire").outside_at(a.x, a.z) != _late("fire").outside_at(b.x, b.z)
 
 
 func _outside() -> bool:
@@ -357,7 +357,7 @@ func _outside() -> bool:
 	if cam == null or inn == null:
 		return false
 	var q := inn.to_local(cam.global_position)
-	return Fire.outside_at(q.x, q.z)
+	return _late("fire").outside_at(q.x, q.z)
 
 
 ## 1.0 nextRecordName/nextRecord: E on the record player puts on the next track, saying which.
@@ -428,6 +428,12 @@ func _update_holds(dt: float) -> void:
 		h.want = 0.0   # until the next call
 
 
+## Another script, by name at run time. Naming its class here would load it, and with it every script and model in the game, before
+## the splash's first sound (boot.gd): this file and game_state.gd are autoloads.
+static func _late(script: String) -> GDScript:
+	return load("res://scripts/%s.gd" % script)
+
+
 func _process(dt: float) -> void:
 	apply_volumes()
 	_update_holds(dt)
@@ -440,7 +446,7 @@ func _process(dt: float) -> void:
 	if _roof_t <= 0.0:   # in a town shop, the post office or the diner: the wind is outside the walls
 		_roof_t = 0.2
 		var cam := get_viewport().get_camera_3d()
-		_roofed = out and cam != null and NpcPrints.under_ceiling(cam.get_world_3d(), cam.global_position, [], false)   # the cabin keeps its own door test
+		_roofed = out and cam != null and _late("npc_prints").under_ceiling(cam.get_world_3d(), cam.global_position, [] as Array[RID], false)   # the cabin keeps its own door test
 	if _roofed:
 		out = false
 	var open: bool = out or (n.get("doorOpen", false) and not _roofed)
@@ -448,7 +454,7 @@ func _process(dt: float) -> void:
 	_amb_lp.cutoff_hz = lerpf(20000.0, 900.0, pow(_shut, 0.5))   # the door swinging open sweeps the wind in
 	for r in _verb:
 		r.wet = lerpf(0.02, 0.14, _shut if not out else 0.0)
-	var s := Fire.storm()
+	var s: float = _late("fire").storm()
 	var ev: String = n.get("event", "")
 	# the wind bed: 1.0's windGain target
 	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0)))

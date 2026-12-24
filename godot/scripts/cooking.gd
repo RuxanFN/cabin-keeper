@@ -706,7 +706,7 @@ func _disc(r: float, seg: int, rings: int) -> ArrayMesh:
 static var _soup_shader: Shader
 
 
-static func soup_shader() -> Shader:   # one for all, so it compiles once (LoadingScreen.warm_shaders)
+static func soup_shader() -> Shader:   # one for all, so it compiles once (LoadingScreen._warm_shaders)
 	if _soup_shader == null:
 		_soup_shader = Shader.new()
 		_soup_shader.code = SOUP_SHADER

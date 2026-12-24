@@ -1,226 +1,286 @@
 extends Node
-## The game's main scene: the KC Interactive splash (port of cabin-keeper/kc-splash.js), then the title.
-## A pixel cabin roof builds over the letters KC, the chimney smokes, the studio name types in, everything fades (about 5.5 s).
-## A left click skips to the end. The fire crackle (fireplace.mp3) starts as the roof builds and dies away under the fade.
-## Building the title and drawing its first frame block the main thread for about 3 s (the inn dresses itself; the renderer
-## compiles its shaders), and anything moving on screen would freeze. So the title is built in _ready, while the window
-## shows only the plain dark boot screen (project.godot boot_splash), and its first frame renders under the logo's dark
-## backdrop: the logo then plays smoothly start to end and fades straight off the running title.
-## Launch flags that mean "go straight to a scene" (`--check`, `--inn`, `--road`, `--world`, `--shots`) skip it, unless `--title` is given.
+## The game's main scene: the Godot logo, the KC Interactive splash, then the title, as one camera move.
+## Biscuit taps a snow globe, its snow swirls up, and the camera goes through the glass and between the letters into the little
+## cabin's own night, which is the menu's. boot.gd draws the pictures. Here:
+##   logo   the Godot screen, still and silent, while the title's scripts load on a worker (at least LOGO_MIN).
+##   show   the splash, 4 s, once. The title is built behind it, then shown a few parts a frame (its first draw compiles shaders).
+##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
+## A key or a click skips to the landing. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
+## Launch flags that mean "go straight to a scene" (`Boot.DIRECT`) skip it all, unless `--title` is given.
 
 const TITLE := "res://scenes/title.tscn"
 const MAIN := "res://scenes/main.tscn"
-const FONT := preload("res://assets/fonts/silkscreen-latin-400-normal.woff2")
-const ROOF := ["......#......", ".....###.....", "....#####....", "...#######...", "..#########..", ".###########.", "#############"]
-const K := ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"]
-const C := [".####", "#....", "#....", "#....", "#....", "#....", ".####"]
-const NIGHT := Color("#0B1020")
-const ROOF_C := Color("#D9824B")
-const ROOF_TOP := Color("#E9A15F")
-const LETTERS := UiStyle.CREAM
-const CHIMNEY := Color("#7C6B64")
-const WORD := Color("#FFE7C4")
-const T_ROOF := 0.5
-const T_CHIMNEY := 1.15
-const T_LETTERS := 1.4
-const T_SMOKE := 1.7
-const T_GLOW := 1.0
-const T_WORD := 2.3
-const T_OUT := 4.8
-const T_FADE := 0.8
-const NAME := "KC INTERACTIVE"
-const GRID_W := 13
-const TOP := 4
+const LOGO_MIN := 1.5      ## seconds the Godot screen is up, the engine's own start included
+const CUT := 120 / 30.0     ## the splash's last frame, solid snow: the live title comes out of it, and it holds until the title is ready
+const BUILD := 0.45        ## the title's build starts here, once the splash has faded in
+const REVEAL := 1.9        ## the title is first drawn from here, behind the picture: its first frames take 0.1 s each, so they come while only the snow moves
+const BLEND := 0.5         ## the snow clears off the live title
+const FLY := 2.5           ## the title's camera slows into the menu
+const FROM := 0.9          ## how far back it starts (`title.far`)
+const T_UI := 1.15         ## the menu comes up, seconds into the landing
+const WARM := "res://assets/splash/materials.res"   ## one of each kind of material in the title: `-- --list-materials` writes it (`_list_materials`)
+const SMOOTH := 3          ## smooth frames in a row that say the title is ready...
+const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
 
 var _args := OS.get_cmdline_user_args()
 var _fast := false         ## --check / --shot: skip the splash after a moment
-var _t := 0.0
-var _out_t := -1.0         ## seconds since the fade began, -1 before
-var _crackle: AudioStreamPlayer
-var _crackle_on := false
-var _flakes: Array = []
-var _glow: GradientTexture2D
-var _canvas: Control
+var _skip := false
+var _state := ""           ## logo, show, land
+var _canvas: Control       ## the pictures
+var _sound: AudioStreamPlayer
 var _title: Node
-var _bg: ColorRect        ## the dark behind the logo: it hides the title until the logo fades
-var _smooth := 0          ## smooth frames in a row; the logo starts after SMOOTH, past the title's slow first frames
-const SMOOTH := 3
+var _job := -1             ## the worker's task: the keepers' bodies for the menu's two photos, a second each
+var _kinds: Array = []     ## [class, its properties] of the materials to make up behind the Godot screen
+var _kept: Array = []
+var _hidden: Array = []    ## the title's parts still to show
+var _per := 1              ## how many a frame
+var _smooth := 0
+var _settle := 0.0
+var _over := 0.0           ## how far the live title has come through, 0 to 1
+var _land := 0.0           ## seconds into the landing
 
 
 func _ready() -> void:
-	Cheats.install(get_tree())
-	var direct := false
-	for flag in ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]:
-		direct = direct or flag in _args
-	if direct and "--title" not in _args:
+	if Boot.direct():
+		load("res://scripts/cheats.gd").install(get_tree())
 		# --road / --inn / --world start in the seamless world, whose root is the mountain inn (world.gd)
 		var to := "res://scenes/mountain_inn.tscn" if ("--road" in _args or "--inn" in _args or "--world" in _args) else MAIN
 		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args
-	LoadingScreen.warm_shaders()
-	_title = load(TITLE).instantiate()   # the slow part, while the window still shows the dark boot screen
-	get_tree().root.add_child.call_deferred(_title)   # deferred: the root is busy setting up its children during _ready
-	get_tree().set_deferred("current_scene", _title)
-	(func(): _title._music.stream_paused = true).call_deferred()   # 1.0 splashOn: the menu music waits for the splash to go
+	RenderingServer.set_default_clear_color(Boot.NIGHT)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
 	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_canvas.draw.connect(_draw_splash)
-	_bg = ColorRect.new()
-	_bg.color = NIGHT
-	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_bg)
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in 90:
-		_flakes.append({"x": rng.randf(), "y": rng.randf(), "v": 0.018 + rng.randf() * 0.03, "s": rng.randf() * TAU, "a": 0.15 + rng.randf() * 0.35})
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	grad.colors = PackedColorArray([Color(0.85, 0.51, 0.29, 0.30), Color(0.85, 0.51, 0.29, 0.10), Color(0.85, 0.51, 0.29, 0.0)])
-	_glow = GradientTexture2D.new()
-	_glow.gradient = grad
-	_glow.fill = GradientTexture2D.FILL_RADIAL
-	_glow.fill_from = Vector2(0.5, 0.5)
-	_glow.fill_to = Vector2(1.0, 0.5)
-	_glow.width = 256
-	_glow.height = 256
-	_crackle = AudioStreamPlayer.new()
-	var stream = load("res://assets/sfx/fireplace.mp3")
-	if stream:
-		_crackle.stream = stream
-		add_child(_crackle)
-	RenderingServer.set_default_clear_color(NIGHT)
+	_kinds = load(WARM).get_meta("kinds")
+	ResourceLoader.load_threaded_request(TITLE)
+	_state = "logo"
 
 
 func _process(dt: float) -> void:
-	if _canvas == null:
+	match _state:
+		"logo":
+			_wait()
+		"show":
+			Boot.advance()
+			if not _title or (Boot.time < REVEAL and not _skip and not _fast):
+				return _canvas.queue_redraw()
+			get_viewport().disable_3d = false
+			_title.process_mode = Node.PROCESS_MODE_INHERIT
+			_title._ui.visible = true   # behind the picture: drawing the menu the first time takes 0.1 s
+			if _reveal(dt) and (Boot.time >= CUT or _skip or _fast):
+				_state = "land"
+				_title._ui.visible = false
+				_title._t = 0.0   # the drift starts from the front
+		"land":
+			if not is_instance_valid(_title):   # already on its way to a game
+				return _done()
+			Boot.advance()
+			_come_in(minf(dt, 0.05))
+	if _state:
+		_canvas.queue_redraw()
+
+
+## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in.
+func _wait() -> void:
+	if _kinds:
+		var kind: Array = _kinds.pop_back()
+		var m: Material = ClassDB.instantiate(kind[0])
+		for k in kind[1]:
+			m.set(k, kind[1][k])
+		m.get_rid()   # or Godot leaves the shader until something is drawn with it
+		_kept.append(m)
+	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
 		return
-	if _smooth < SMOOTH:   # the title's first frames (shaders, shadows) take seconds each: plain dark until they pass
-		_smooth = _smooth + 1 if dt < 0.05 else 0
+	load("res://scripts/cheats.gd").install(get_tree())
+	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
+		var guest: GDScript = load("res://scripts/guest.gd")
+		var robe: GDScript = load("res://scripts/wardrobe.gd")
+		_job = WorkerThreadPool.add_task(func():
+			for k in robe.OWN:
+				guest.warm({"tripo": robe.model(k, {}), "coat": robe.OWN[k].coat}))
+	var dress: GDScript = load("res://scripts/inn_dress.gd")
+	for l in dress.LIBS:
+		_kept.append(load(dress.lib_path(l)))
+	dress.make_grain()
+	for sh in [load("res://scripts/cooking.gd").soup_shader(), load("res://scripts/pad_split_gpu.gd").shader()]:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		_kept.append(m)
+	_show.call_deferred()   # after the grain, which Godot draws at the end of this frame
+
+
+func _show() -> void:
+	_state = "show"
+	Boot.play()
+	_sound = AudioStreamPlayer.new()
+	_sound.stream = load("res://assets/splash/splash.wav")
+	_sound.volume_db = Sfx._db(float(GameState.settings.get("sfx", 0.8)) / 0.8)
+	add_child(_sound)
+	if _fast:
+		return _build()
+	_sound.play()
+	get_tree().create_timer(BUILD).timeout.connect(_build)
+
+
+## The title behind the picture. The build holds the main thread, so Boot draws meanwhile (`Boot.pump`).
+func _build() -> void:
+	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
+	Boot.hold(true)
+	get_tree().node_added.connect(_tick)
+	_join()
+	_title = load(TITLE).instantiate()
+	get_tree().root.add_child(_title)
+	get_tree().current_scene = _title
+	_title._music.stop()   # it starts as the camera comes out of the snow
+	_title._ui.visible = false
+	_title.far = FROM
+	for path in [".", "Inn", "Inn/Model"]:
+		for c in _title.get_node(path).get_children():
+			if c is Node3D and c.visible and c.name != "Inn" and c.name != "Model":
+				c.visible = false
+				_hidden.append(c)
+	var slow := func(c: Node) -> bool: return c is Light3D or not c.find_children("*", "GPUParticles3D", true, false).is_empty() or c is GPUParticles3D
+	_hidden = _hidden.filter(func(c): return not slow.call(c)) + _hidden.filter(slow)   # `_reveal` takes them from the end: these first, well before the dive
+	get_viewport().disable_3d = true   # and nothing in it moves, until REVEAL
+	_title.process_mode = Node.PROCESS_MODE_DISABLED
+	_hand_over.call_deferred()   # behind everything the build put off
+
+
+## The scene draws the picture itself again.
+func _hand_over() -> void:
+	get_tree().node_added.disconnect(_tick)
+	_canvas.queue_redraw()   # or the picture from before the build flashes up for a frame
+	Boot.hold(false)
+	load("res://scripts/guest.gd").drop_bare()
+	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), true)
+
+
+## Every node that joins the tree gives the picture a chance to move on.
+func _tick(_n: Node) -> void:
+	Boot.pump()
+
+
+## Waits for the worker, which itself waits on this thread's drawing.
+func _join() -> void:
+	if _job == -1:
 		return
-	dt = minf(dt, 0.05)
-	_t += dt
-	if _t >= T_OUT or (_fast and _t > 0.3):
-		if _out_t < 0.0 and is_instance_valid(_title):
-			_title._music.stream_paused = false
-		_out_t = maxf(_out_t, 0.0) + dt
-		_bg.modulate.a = 1.0 - clampf(_out_t / T_FADE, 0.0, 1.0)
-		if _out_t >= T_FADE:
-			queue_free()
-			return
-	if not _crackle_on and _t >= T_ROOF and _crackle.stream:
-		_crackle_on = true
-		_crackle.volume_db = -80.0
-		_crackle.play(3.0)
-	if _crackle_on and _crackle.playing:
-		var amb: float = GameState.settings.get("amb", 0.8)
-		var k := 1.0 if _out_t < 0.0 else clampf(1.0 - _out_t / T_FADE, 0.0, 1.0)
-		var fade_in := clampf((_t - T_ROOF) / 0.5, 0.0, 1.0)
-		_crackle.volume_db = -80.0 if amb <= 0.0 else linear_to_db(amb * 0.9 * k * fade_in)
-		if k <= 0.0:
-			_crackle.stop()
-	_canvas.queue_redraw()
+	while not WorkerThreadPool.is_task_completed(_job):
+		Boot.pump()
+		RenderingServer.force_sync()
+		OS.delay_msec(2)
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+
+
+func _exit_tree() -> void:
+	_join()   # quit during the splash
+
+
+## A few more of the title's parts each frame, then wait for its frames to come smoothly. True when it is ready.
+func _reveal(dt: float) -> bool:
+	if _hidden:
+		_per = _per * 2 if dt < 0.05 and Boot.time > CUT else 1   # one at a time while there is time for it
+		for i in mini(_per, _hidden.size()):
+			var c = _hidden.pop_back()
+			if is_instance_valid(c):
+				c.visible = true
+		return false
+	_settle += dt
+	_smooth = _smooth + 1 if dt < 0.05 else 0
+	return _smooth >= SMOOTH or _settle >= SETTLE_MAX
+
+
+## Out of the snow: the live title, its camera flying in and slowing into the menu.
+func _come_in(dt: float) -> void:
+	if not _title._music.playing:
+		_music_in()
+	_over = minf(1.0, _over + dt / BLEND)
+	_land += dt
+	if _fast:
+		_land = FLY
+	_title.far = FROM * pow(1.0 - minf(1.0, _land / FLY), 2.6)
+	if not _title._ui.visible and _land >= T_UI:
+		_title.show_menu()
+	if _land >= FLY and _over >= 1.0 or _fast:
+		_done()
+
+
+func _music_in() -> void:
+	var m: AudioStreamPlayer = _title._music
+	var to := m.volume_db
+	m.volume_db = -40.0
+	m.play()
+	create_tween().tween_property(m, "volume_db", to, 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+## Godot compiles a shader for every new mix of material settings, 0.1 s each, and most of the title's materials are made in code as
+## it is built. So its mixes are kept in a file, made up behind the Godot screen instead. Run this again when the title gets new kinds
+## of material: a missing one only costs a short stutter.
+func _list_materials() -> void:
+	var seen := {}
+	var kinds := []
+	var add := func(m: Material) -> void:
+		while m:
+			if m is ShaderMaterial:
+				if m.shader.resource_path.begins_with("res://shaders/") and not seen.has(m.shader):   # the rest are written in code: `_wait`
+					seen[m.shader] = true
+					kinds.append([m.get_class(), {"shader": m.shader}])
+			else:
+				var plain: Material = ClassDB.instantiate(m.get_class())
+				var mix := {}   # the switches and choices: those make the shader, the numbers and pictures don't
+				for p in m.get_property_list():
+					if p.usage & PROPERTY_USAGE_STORAGE and p.type in [TYPE_BOOL, TYPE_INT] and p.name != "render_priority" and not p.name.begins_with("metadata") and m.get(p.name) != plain.get(p.name):
+						mix[p.name] = m.get(p.name)
+				if not seen.has(str(m.get_class(), mix)):
+					seen[str(m.get_class(), mix)] = true
+					kinds.append([m.get_class(), mix])
+			m = m.next_pass
+	for n in _title.find_children("*", "GeometryInstance3D", true, false):
+		add.call(n.material_override)
+		add.call(n.material_overlay)
+		var meshes: Array = []
+		if n is MeshInstance3D and n.mesh:
+			for i in n.mesh.get_surface_count():
+				add.call(n.get_active_material(i))
+		elif n is MultiMeshInstance3D and n.multimesh:
+			meshes = [n.multimesh.mesh]
+		elif n is GPUParticles3D:
+			add.call(n.process_material)
+			for i in n.draw_passes:
+				meshes.append(n.get_draw_pass_mesh(i))
+		for mesh in meshes:
+			for i in mesh.get_surface_count() if mesh else 0:
+				add.call(mesh.surface_get_material(i))
+	var r := Resource.new()
+	r.set_meta("kinds", kinds)
+	ResourceSaver.save(r, WARM)
+
+
+func _done() -> void:
+	if "--check" in _args and is_instance_valid(_title) and (Boot.frame < 0 or _title.far > 0.0 or not _title._ui.visible):
+		push_error("CHECK FAILED: the splash showed no frames, or left the title's camera or menu behind")
+		get_tree().quit(1)
+	if "--list-materials" in _args:
+		_list_materials()
+	_state = ""
+	Boot.finish()
+	queue_free()
 
 
 func _input(e: InputEvent) -> void:
-	if _canvas == null:
+	if _state == "" or not (e is InputEventKey or e is InputEventMouseButton):
 		return
-	if e is InputEventKey or e is InputEventMouseButton:
-		get_viewport().set_input_as_handled()
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _smooth >= SMOOTH:
-			_t = maxf(_t, T_OUT)
-
-
-func _px() -> float:
-	var s := _canvas.size
-	return maxf(4.0, roundf(minf(s.x, s.y) * 0.024))
-
-
-func _draw_splash() -> void:
-	var s := _canvas.size
-	var px := _px()
-	var master := 1.0 if _out_t < 0.0 else 1.0 - clampf(_out_t / T_FADE, 0.0, 1.0)
-	_canvas.modulate.a = master
-	_canvas.draw_rect(Rect2(Vector2.ZERO, s), NIGHT)
-	if _smooth < SMOOTH:
+	if _state == "land" and is_instance_valid(_title) and _title._ui.visible:   # the menu is up: it is the player's
 		return
-	# snow
-	var size := maxf(2.0, roundf(px * 0.28))
-	for f in _flakes:
-		f.y += f.v * minf(get_process_delta_time(), 0.05)
-		f.s += minf(get_process_delta_time(), 0.05) * 0.7
-		if f.y > 1.02:
-			f.y = -0.02
-		var x := roundf((f.x + sin(f.s) * 0.006) * s.x / size) * size
-		var y := roundf(f.y * s.y / size) * size
-		_canvas.draw_rect(Rect2(x, y, size, size), Color(1.0, 0.965, 0.91, f.a))
-	# layout: mark, gap, word, centred as a column
-	var gap := px * 1.6
-	var fs := int(px * 1.9)
-	var col_h := 19.0 * px + gap + fs
-	var top := (s.y - col_h) * 0.5
-	var origin := Vector2((s.x - GRID_W * px) * 0.5, top)
-	# glow
-	var gw := px * 34.0
-	var ga := clampf((_t - T_GLOW) / 1.4, 0.0, 1.0)
-	if _t > T_GLOW + 1.4:
-		ga *= 0.9 + 0.1 * sin(_t * 2.4)
-	_canvas.draw_texture_rect(_glow, Rect2(s.x * 0.5 - gw * 0.5, s.y * 0.46 - gw * 0.5, gw, gw), false, Color(1, 1, 1, ga))
-	# smoke puffs leave the chimney one after another, forever
-	for i in 3:
-		var d := T_SMOKE + i * 0.8
-		if _t >= d:
-			var k := fposmod(_t - d, 2.4) / 2.4
-			var a := lerpf(0.0, 0.6, k / 0.12) if k < 0.12 else (lerpf(0.6, 0.35, (k - 0.12) / 0.48) if k < 0.6 else lerpf(0.35, 0.0, (k - 0.6) / 0.4))
-			_cell(origin, px, 9 + (i % 2) + k, 1.0 + TOP - k * 4.0, Color(LETTERS, a))
-	# chimney, then the roof builds from the eave up to the peak, each row from the middle outwards
-	for r in range(4, 1, -1):
-		for c in [9, 10]:
-			_drop(origin, px, c, r, CHIMNEY, T_CHIMNEY + (4 - r) * 0.07)
-	for r in ROOF.size():
-		for c in ROOF[r].length():
-			if ROOF[r][c] == "#":
-				_drop(origin, px, c, r, ROOF_TOP if r < 2 else ROOF_C, T_ROOF + (6 - r) * 0.09 + absf(c - 6) * 0.012)
-	# the letters sweep in column by column
-	for pair in [[K, 1], [C, 7]]:
-		var rows: Array = pair[0]
-		for r in rows.size():
-			for c in rows[r].length():
-				if rows[r][c] == "#":
-					var d: float = T_LETTERS + (pair[1] + c) * 0.035 + r * 0.012
-					if _t >= d:
-						_cell(origin, px, pair[1] + c, 8 + r + TOP, Color(LETTERS, clampf((_t - d) / 0.2, 0.0, 1.0)))
-	# the studio name types in, letter by letter
-	var spacing := fs * 0.24
-	var widths := 0.0
-	for ch in NAME:
-		widths += FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + spacing
-	var x := (s.x - (widths - spacing)) * 0.5
-	var base := top + 19.0 * px + gap + fs * 0.85
-	for i in NAME.length():
-		var d := T_WORD + i * 0.06
-		var ch := NAME[i]
-		var w := FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		if _t >= d:
-			var k := clampf((_t - d) / 0.18, 0.0, 1.0)
-			var p := Vector2(x, base + (1.0 - k) * fs * 0.25)
-			_canvas.draw_string_outline(FONT, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(px * 0.5), Color(0.18, 0.12, 0.1, k))
-			_canvas.draw_string(FONT, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(WORD, k))
-		x += w + spacing
-
-
-## One pixel of the mark that drops in 2 mark-pixels over 0.27 s from `delay`.
-func _drop(origin: Vector2, px: float, c: int, r: int, color: Color, delay: float) -> void:
-	if _t < delay:
-		return
-	var k := clampf((_t - delay) / 0.27, 0.0, 1.0)
-	_cell(origin, px, c, r + TOP - (1.0 - k) * 2.0, Color(color, k))
-
-
-func _cell(origin: Vector2, px: float, c: float, r: float, color: Color) -> void:
-	_canvas.draw_rect(Rect2(origin.x + roundf(c * px), origin.y + roundf(r * px), px, px), color)
+	get_viewport().set_input_as_handled()
+	if e.pressed and not e.is_echo() and _state != "logo":
+		_skip = true
+		if _sound:
+			create_tween().tween_property(_sound, "volume_db", -60.0, 0.4)

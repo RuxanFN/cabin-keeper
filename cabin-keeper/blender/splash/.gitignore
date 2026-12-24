@@ -1,0 +1,5 @@
+cat_act*
+cat_loops*
+out/
+*.wav
+__pycache__/

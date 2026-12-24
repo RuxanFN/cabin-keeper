@@ -39,6 +39,7 @@ var _logo: TextureRect
 var _col: VBoxContainer
 var _col_y := 0.0     ## where the column starts (`.tcol` top); a taller view moves it up to clear the bottom edge
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
+var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
 const CREDITS := [
@@ -57,7 +58,9 @@ func _ready() -> void:
 	Sfx.silence()   # back from a game: its music and ambience must not play under the menu
 	_saved = GameState.load_game()
 	_build_world()
+	Boot.pump()
 	_build_ui()
+	Boot.pump()
 	_music = AudioStreamPlayer.new()
 	var m = load("res://assets/music/lofi-winter.mp3")
 	if m:
@@ -96,15 +99,19 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	add_child(YARD.instantiate())
+	Boot.pump()   # the splash moves on between the pieces (boot.gd)
 	var inn := INN.instantiate()
+	Boot.pump()
 	inn.prebuilt = true   # no colliders: nobody walks on the title, and building them held the splash up
 	add_child(inn)
+	Boot.pump()
 	var use := inn.get_node_or_null("Use")
 	if use and use.has_method("set_lit"):
 		use.set_lit(true)   # a lit hearth: the windows glow
 	inn.name = "Inn"
-	for node in [Chopping.new(), YardFence.new(), Forest.new(), OutsideProps.new(), Drifts.new(), PorchSnow.new(), Snowfall.new()]:   # the yard as the inn scene builds it
-		inn.add_child(node)
+	for part in [Chopping, YardFence, Forest, OutsideProps, Drifts, PorchSnow, Snowfall]:   # the yard as the inn scene builds it
+		Boot.pump()
+		inn.add_child(part.new())
 	ChimneySmoke.chimney(inn)
 	NightClock.hold = 21.5   # 1.0 skyHour() on the title
 	_pick_weather()
@@ -117,6 +124,7 @@ func _build_world() -> void:
 	add_child(tune)
 	_cam = Camera3D.new()
 	_cam.fov = 68.0
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it moves every frame, not every physics tick
 	add_child(_cam)
 	_cam.make_current()
 	_drift(0.0)
@@ -142,6 +150,14 @@ func _drift(t: float) -> void:
 	_cam.look_at(Vector3(-cos(a) * 3.4, 2.0, sin(a) * 3.4), Vector3.UP)
 
 
+## Flying in from the splash: straight on toward the cabin, slowing down into the drift (splash.gd).
+func _fly_in() -> void:
+	_cam.global_position += Vector3(0.0, 1.5, 13.0) * far
+	var on := Vector3(-cos(sin(_t) * 0.45) * 3.4, 2.0, sin(sin(_t) * 0.45) * 3.4)   # where the drift looks: eased into, or the view snaps at the end
+	_cam.look_at(on.lerp(Vector3(-3.4, 2.0, 0.0), smoothstep(0.0, 0.5, far)), Vector3.UP)
+	_cam.fov = 68.0 + 10.0 * far
+
+
 func _exit_tree() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
@@ -151,6 +167,8 @@ func _process(dt: float) -> void:
 	_t += dt * 0.07
 	if not _going:
 		_drift(_t)
+		if far > 0.0:
+			_fly_in()
 	if _logo:
 		_logo.rotation = sin(_t * 9.0) * 0.012   # the hanging sign sways a little on its chains
 
@@ -162,6 +180,7 @@ func _build_ui() -> void:
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.theme = PixelUi.theme()
 	layer.add_child(_ui)
+	Boot.pump()
 	var u := UiStyle.u()
 	var vp := DisplayServer.window_get_size()
 	# `.title` background: radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), then a
@@ -190,6 +209,7 @@ func _build_ui() -> void:
 	logo.z_index = 1   # in front of the Continue sign's chain tops
 	col.add_child(logo)
 	_logo = logo
+	Boot.pump()
 	var gap := Control.new()
 	gap.custom_minimum_size.y = u * 1.0   # 1.0 has 3u; less, so Continue sits higher
 	col.add_child(gap)
@@ -210,6 +230,7 @@ func _build_ui() -> void:
 		if not _busy:
 			_on_start())
 	list.add_child(_start_btn)
+	Boot.pump()
 	var sgap := Control.new()
 	sgap.custom_minimum_size.y = 3 * TrailBtn.k()   # the post's snowy top
 	list.add_child(sgap)
@@ -222,6 +243,7 @@ func _build_ui() -> void:
 			if not _busy:
 				e[1].call())
 		list.add_child(b)
+		Boot.pump()
 		if e[0] == "New game":
 			_new_btn = b
 		elif e[0] == "Settings":
@@ -240,6 +262,7 @@ func _build_ui() -> void:
 	keeper.add_child(PixelUi.gap(2))
 	var kp := _pair(keeper)
 	for k in ["f", "m"]:   # no names: you pick the face (Kevin 2026-12-12)
+		Boot.pump()
 		kp.add_child(_keeper_pick(k))
 	keeper.add_child(PixelUi.gap(3))
 	_button(keeper, "Back", func(): _show("main", "start"))
@@ -264,12 +287,15 @@ func _build_ui() -> void:
 	_button(credits, "Back", func(): _show("main", "start"))
 	# settings
 	var set := _paper_box(col, "settings", "Settings")
+	Boot.pump()
 	settings_panel = SettingsPanel.new()
+	Boot.pump()
 	settings_panel.back.connect(func():
 		GameState.save_settings()
 		_show("main", "settings"))
 	settings_panel.settings_changed.connect(func(_k): _apply_volume())
 	set.add_child(settings_panel)
+	Boot.pump()
 	_build_footer(vp, u)
 	_show("main", "start")
 	col.minimum_size_changed.connect(_fit_column)   # a settings tab or a bigger text size changes the view's height
@@ -301,6 +327,7 @@ func _paper_box(parent: Control, name: String, head: String) -> VBoxContainer:
 	_views[name] = p
 	var v := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer
 	p.add_child(v)
+	Boot.pump()
 	return v
 
 
@@ -591,8 +618,16 @@ func _build_footer(vp: Vector2, u: float) -> void:
 	_ui.add_child(ver)
 
 
+## The menu comes up as the splash's camera lands (splash.gd hid it).
+func show_menu() -> void:
+	_ui.visible = true
+	_ui.modulate.a = 0.0
+	create_tween().tween_property(_ui, "modulate:a", 1.0, 0.5)
+	_fade_in(_views.main, 0.0)
+
+
 ## The menu comes up one piece at a time: the sign, then each button 80 ms apart.
-func _fade_in(main: Control) -> void:
+func _fade_in(main: Control, wait := 0.5) -> void:
 	var pieces: Array = [_logo]
 	pieces.append_array(main.get_child(0).get_child(0).get_children())   # the menu's buttons, one by one
 	var i := 0
@@ -603,7 +638,7 @@ func _fade_in(main: Control) -> void:
 		var to := c.modulate.a
 		c.modulate.a = 0.0
 		var tw := create_tween()
-		tw.tween_interval(0.5 + i * 0.08)
+		tw.tween_interval(wait + i * 0.08)
 		tw.tween_property(c, "modulate:a", to, 0.45)
 		i += 1
 

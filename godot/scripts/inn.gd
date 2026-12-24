@@ -59,15 +59,21 @@ func _ready() -> void:
 	var use := preload("res://scripts/inn_use.gd").new()
 	use.name = "Use"
 	add_child(use)
+	Boot.pump()   # the splash moves on between the pieces (boot.gd)
 	var fire := Fire.new()   # port PR 5: hearth, heat, door
 	fire.name = "Fire"
 	add_child(fire)
+	Boot.pump()
 	add_child(Cooking.new())   # pantry, pot and soup (port PR 7)
+	Boot.pump()
 	add_child(Cocoa.new())   # kettle, cookies, quilt (port PR 8)
 	await LoadingScreen.step(0.45)
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
+	Boot.pump()
 	add_child(Frost.new())   # frost on the windows and wiping it clear (BUGS C7)
+	Boot.pump()
 	add_child(Decor.new(self))   # finishes, plants you can move, paintings, curtains (port PR 19)
+	Boot.pump()
 	is_built = true
 	built.emit()
 

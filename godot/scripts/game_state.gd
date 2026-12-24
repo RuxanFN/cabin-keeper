@@ -293,6 +293,6 @@ func self_check() -> String:
 ## Fade out, the loading screen while the scene loads on a thread, fade in: the title into the game (loading_screen.gd).
 ## Driving never uses it (world.gd streams the road and town).
 func travel(scene: String) -> void:
-	var ls := LoadingScreen.new()
+	var ls = load("res://scripts/loading_screen.gd").new()   # not by its class name: that would load the whole game before the splash (Sfx._late)
 	ls.target = scene
 	add_child(ls)

@@ -81,6 +81,7 @@ static func make(base := SNOW, vertex_color := false, mode := 0) -> ShaderMateri
 func _swap_all() -> void:
 	inn = get_parent().get_node_or_null("Inn") as Node3D
 	for n in _scene().find_children("*", "Node3D", true, false):
+		Boot.pump()   # behind the splash (boot.gd)
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			_take(n)
