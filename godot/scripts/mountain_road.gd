@@ -338,7 +338,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	for c in n:
 		if not is_nan(kh[c]):
 			var edge := false
-			for d in [-1, 1, -nx, nx]:
+			for d in [-1, 1, -nx, nx, -nx - 1, -nx + 1, nx - 1, nx + 1]:   # corners too, or the square between them is left out: a hole in the snow
 				var e: int = c + d
 				if e >= 0 and e < n and out[e] == 1:
 					edge = true
