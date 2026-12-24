@@ -77,7 +77,7 @@ func _go() -> void:
 	await _snap("car_chase")
 	var seat := Vector3(-0.36, 1.05, 0.2)
 	for v in [["side", Vector3(-2.3, 1.45, 0.2)], ["front", Vector3(-1.3, 1.6, -2.2)], ["window", Vector3(-1.15, 1.35, -0.15)], ["passenger", Vector3(0.5, 1.2, 0.0)]]:
-		for st in [0.0, 0.32]:
+		for st in [0.0, car.STEER_MAX, -car.STEER_MAX]:
 			car.wheel = st / car.STEER_MAX
 			_cam.look_at_from_position(car.to_global(v[1]), car.to_global(seat))
 			_cam.make_current()

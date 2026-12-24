@@ -263,10 +263,11 @@ func _seat_driver(p: Node3D) -> void:
 		driver.legs[i].rotation.z = 0.06 * (1 if i == 0 else -1)   # knees a touch apart
 
 
-func _sit(own: bool) -> void:
+## The torso in the seat for the driver's own eyes, or for anyone else's: then `reach` m further forward too.
+func _sit(own: bool, reach := 0.0) -> void:
 	var hip := Vector3(0, 0.64, 0)
 	driver.torso.transform = Transform3D(Basis(Vector3.RIGHT, RECLINE if own else UPRIGHT).scaled(Vector3.ONE * TORSO_K),
-		hip + Vector3(0, 0, 0.0 if own else FORWARD)) * Transform3D(Basis(), -hip)
+		hip + Vector3(0, 0, 0.0 if own else FORWARD + reach)) * Transform3D(Basis(), -hip)
 
 
 ## The keeper changed clothes (Wardrobe.put_on).
@@ -307,12 +308,18 @@ func _upper_arm(i: int, end: Vector3) -> void:
 	driver.arms[i].global_transform = car.global_transform * Transform3D(b.scaled(Vector3.ONE * k), s)
 
 
-## Seen from outside, the keeper's own arm `i`, shoulder to mitten, with the hand at `hand` (car-local): the first-person
-## sleeves are longer than the body's arms and never matched them.
-func _own_arm(i: int, hand: Vector3) -> void:
-	driver.arms[i].transform = Transform3D(Basis(), _shoulders[i])
-	driver.elbows[i].rotation = Vector3.ZERO
-	driver.person.reach_arm(i, car.global_transform * hand)
+## Seen from outside, the keeper's own two arms, shoulder to mitten, on what the first-person mittens hold: those sleeves are
+## longer than the body's arms and never matched them. At full lock the far hand is a little out of reach: they lean in to it.
+func _own_arms() -> void:
+	var short := 0.0
+	for i in 2:
+		var arm: float = (driver.elbows[i].position.length() + driver.person.hand_offs[i].length()) * TORSO_K
+		short = maxf(short, _shoulder(i).distance_to(car.to_local(arms[i].to_global(FIST))) - arm)
+	_sit(false, clampf((short + 0.015) * 1.3, 0.0, 0.16))
+	for i in 2:
+		driver.arms[i].transform = Transform3D(Basis(), _shoulders[i])
+		driver.elbows[i].rotation = Vector3.ZERO
+		driver.person.reach_arm(i, arms[i].to_global(FIST))
 
 
 ## Whether it is the driver's own eyes looking: not the chase view or the photo camera, nor the way in through the door.
@@ -526,7 +533,7 @@ func _grip() -> void:
 			arms[1].transform = arms[1].transform.interpolate_with(car.thermos.arm_pose(self, to_wheel), car.thermos.k)
 		arms[i].visible = own and driver.visible
 		driver.elbows[i].scale = GONE if own else Vector3.ONE
-		if not own:
-			_own_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].transform * FIST)))
-		else:
+		if own:
 			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + arms[i].basis * Vector3(0, 0, FORE))))
+	if not own:
+		_own_arms()
