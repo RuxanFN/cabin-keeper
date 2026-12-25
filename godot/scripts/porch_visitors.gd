@@ -327,16 +327,10 @@ func feed() -> bool:
 		GameState.g["served"] = int(GameState.g.get("served", 0)) + 1
 		food = Hands.clone_item("Item_bowl")
 		if food:
-			for mi in food.find_children("*", "MeshInstance3D", true, false):
-				var m := mi as MeshInstance3D
-				for s in m.mesh.get_surface_count():
-					var mat := m.get_active_material(s)
-					if mat is BaseMaterial3D and mat.resource_name == "Soup":
-						var c := mat.duplicate() as BaseMaterial3D
-						c.albedo_color = Recipes.color(v.dish if v.dish else "soup")
-						m.set_surface_override_material(s, c)
-						v["soup"] = m
-						v["soup_y"] = m.position.y
+			var soup := Hands.tint_soup(food, Recipes.color(v.dish if v.dish else "soup"))
+			if soup:
+				v["soup"] = soup
+				v["soup_y"] = soup.position.y
 			food.position = Vector3(0, 1.08, 0.3)
 			p.add_child(food)
 		(p as Guest).stand_still()   # square to the door: no twist left over, so both hands meet the bowl alike

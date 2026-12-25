@@ -637,7 +637,7 @@ func _curl(dt: float) -> void:
 			if ch is Node3D and (ch as Node3D).visible and not String(ch.name).begins_with("Hand") and not String(ch.name).begins_with("Fing"):
 				held = true
 		if guest.eat != null:
-			held = held or i == 0 or (guest.spoon != null and guest.spoon.visible) or guest.eat.bite >= guest.eat.bites
+			held = i == 1 or guest.eat.put   # the bowl rides on an open mitten
 		_grip[i] = move_toward(_grip[i], 1.0 if held else 0.15, dt * 5.0)   # a little curl at rest: a relaxed hand
 		f.rotation = Vector3(0, 0, (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i])   # toward the palm, which faces the leg
 
@@ -781,7 +781,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		var im: Image = tex.get_image() if tex else null
 		if im and im.is_compressed():
 			im.decompress()
-		var bearded_m := false   # a beard over the mouth: no lip is cut (it went through the beard's lumps); the moustache hides it
+		var bearded_m := false   # a beard over the mouth
 		if not mouth.is_empty() and eyes.size() == 2:
 			var ey: float = (float(eyes[0][1]) + float(eyes[1][1])) * 0.5
 			var chin: float = float(mouth[1]) - 0.6 * (ey - float(mouth[1]))
@@ -796,7 +796,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		var shapes := []
 		var pockets := []   # [arrays, blend shape] of each mouth pocket, added as surfaces of their own
 		for arr in arrs:
-			var cut: Array = _mouth_cut(arr, xf, xi, mi.skin, mouth, im) if not mouth.is_empty() and im and not bearded_m else []
+			var cut: Array = _mouth_cut(arr, xf, xi, mi.skin, mouth, im, (float(eyes[0][1]) + float(eyes[1][1])) * 0.5, skin_col, bearded_m) if not mouth.is_empty() and im else []
 			shapes.append(cut[0] if cut.size() else [])
 			if cut.size():
 				pockets.append([cut[1], cut[2], fmts[arrs.find(arr)]])
@@ -819,7 +819,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		for pk in pockets:
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pk[0], pk[1], {}, pk[2])
 			var dm := StandardMaterial3D.new()
-			dm.albedo_color = Color(0.09, 0.04, 0.04)
+			dm.albedo_texture = _mouth_tex
 			dm.metallic_specular = 0.0   # a dark mouth seen edge-on caught white glints that read as skin
 			dm.roughness = 1.0
 			dm.resource_name = "MouthPocket"
@@ -832,11 +832,40 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		bearded = bearded or bearded_m
 
 
+## What is in a mouth, all on the pocket's one surface: four colours side by side (the lining's rim and depth, the tongue,
+## the teeth), and the unit shapes of clay_mouth.glb (cabin-keeper/blender/build_clay_mouth.py) as [verts, normals, indices].
+const MOUTH_RIM := Vector2(0.125, 0.5)
+const MOUTH_DEEP := Vector2(0.375, 0.5)
+const MOUTH_TONGUE := Vector2(0.625, 0.5)
+const MOUTH_TEETH := Vector2(0.875, 0.5)
+static var _mouth_tex := _make_mouth_tex()
+static var _mouth_bits := _load_mouth_bits()
+
+
+static func _make_mouth_tex() -> ImageTexture:
+	var im := Image.create(8, 2, false, Image.FORMAT_RGB8)
+	var cols := [Color(0.42, 0.15, 0.17), Color(0.17, 0.05, 0.07), Color(0.88, 0.43, 0.45), Color(0.96, 0.93, 0.87)]
+	for x in 8:
+		for y in 2:
+			im.set_pixel(x, y, cols[x / 2])
+	return ImageTexture.create_from_image(im)
+
+
+static func _load_mouth_bits() -> Dictionary:
+	var o := (load("res://assets/models/clay_mouth.glb") as PackedScene).instantiate()
+	var out := {}
+	for n in ["Teeth", "Tongue"]:
+		var a: Array = (o.find_child(n, true, false) as MeshInstance3D).mesh.surface_get_arrays(0)
+		out[n] = [a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_INDEX]]
+	o.free()
+	return out
+
+
 ## The mouth as its own piece: the lower lip (the face below the painted smile [x, y, w, h], person space, in a half
-## ellipse) is cut out of the face onto vertices of its own, and a dark pocket (a recessed floor and walls) is built
-## behind the hole. Opening slides that piece down (the "open" blend shape); nothing around it moves, so no skin
-## stretches. Returns the blend shape for this surface (none if no lip was found on it).
-static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m: Array, im: Image) -> Array:
+## ellipse) is cut out of the face onto vertices of its own, and a pocket (a recessed floor and walls, with a tongue and
+## upper teeth) is built behind the hole. Opening folds the lip down onto the chin, where its lower edge stays put (the
+## "open" blend shape); nothing around it moves. Returns the blend shape for this surface (none if no lip was found on it).
+static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m: Array, im: Image, eye_y: float, skin_c: Color, beard: bool) -> Array:
 	var head := -1
 	for i in sk.get_bind_count():
 		if String(sk.get_bind_name(i)) == "b_Head":
@@ -855,7 +884,8 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 	var my := float(m[1])
 	var hw := float(m[2]) * 0.5 * 1.05 + 0.003   # the painted corners
 	var mh := float(m[3])
-	var D := maxf(mh * 0.5 + 0.012, 0.02)   # how deep the lip is at the middle
+	var small := maxf(mh * 0.5 + 0.012, 0.02)
+	var D := small if beard else maxf(small, minf(0.4 * (eye_y - my), 0.62 * float(m[2])))   # how deep the lip is at the middle: most of the way to the chin, or just the lip inside a beard (its lumps tear)
 	var top := func(x: float) -> float:   # the smile: low in the middle, up at the corners
 		return my - 0.15 * mh + 0.4 * mh * pow((x - mx) / hw, 2)
 	var bot := func(x: float) -> float:   # the lip's lower edge: a lens that meets the smile at the corners
@@ -887,15 +917,32 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 		var n: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() - 1
 		P.append(xf * (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array)[n])
 		return n
-	var zfront := -INF   # the face's front at the mouth
+	var flesh := _hue(skin_c)
+	var hue_off := func(v: int) -> float:   # how far its paint is from the skin's
+		var q: Vector2 = lists[Mesh.ARRAY_TEX_UV][v]   # (not uv: a lambda keeps the array it was made with, and splitting adds corners)
+		return _hue(im.get_pixel(clampi(int(q.x * im.get_width()), 0, im.get_width() - 1), clampi(int(q.y * im.get_height()), 0, im.get_height() - 1))).distance_to(flesh)
+	var zs := []
+	var zany := []
 	for v in nv:
-		if absf(P[v].x - mx) < hw and absf(P[v].y - my) < D + mh and (xf.basis * ns[v]).z > 0.2:
-			zfront = maxf(zfront, P[v].z)
+		if absf(P[v].x - mx) < hw * 0.7 and absf(P[v].y - my) < mh * 0.5 + 0.006 and P[v].z > 0.0 and (xf.basis * ns[v]).z > 0.2:
+			zany.append(P[v].z)
+			if hue_off.call(v) < 0.17:
+				zs.append(P[v].z)
+	if zs.size() < 8:
+		zs = zany
+	if zs.is_empty():
+		return []
+	zs.sort()
+	var zfront: float = zs[int(zs.size() * 0.7)]   # the face's front at the mouth itself (the frontmost point was the nose's, or a scarf's, and the lip behind it was left uncut)
+	for v in nv:   # no deeper than the skin goes: a scarf or a collar under the chin is no lip
+		var under: float = my - 0.15 * mh - P[v].y
+		if absf(P[v].x - mx) < hw * 0.5 and under > small and under < D + 0.004 and P[v].z > zfront - 0.04 and (xf.basis * ns[v]).z > 0.0:
+			if hue_off.call(v) > 0.17:
+				D = maxf(small, under - 0.004)
 	var front := func(a: int, b: int, c: int) -> bool:   # a face-front triangle near the mouth (not a beard or collar below)
 		var q := (P[a] + P[b] + P[c]) / 3.0
-		var nn: Vector3 = (lists[Mesh.ARRAY_NORMAL] as PackedVector3Array)[a]
-		# by depth, not by facing: the sculpted crease's walls face up or down and, left behind, showed as skin in the opening
-		return absf(q.x - mx) < hw + 0.02 and q.y < my + mh + 0.02 and q.y > my - D - mh - 0.03 and q.z > zfront - 0.04 and (xf.basis * nn).z > -0.3
+		# by depth, not by facing: the sculpted crease's walls face up, down or back and, left behind, showed as skin in the opening
+		return absf(q.x - mx) < hw + 0.02 and q.y < my + mh + 0.02 and q.y > my - D - mh - 0.03 and q.z > zfront - 0.04 and q.z < zfront + 0.035   # further out: a face cage, a visor's rim
 	# split the triangles near the mouth along both curves, so the lip's outline is smooth, not the mesh's edges
 	for fn in [func(p: Vector3) -> float: return p.y - top.call(p.x), func(p: Vector3) -> float: return p.y - bot.call(p.x)]:
 		var cut := {}
@@ -945,25 +992,28 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 		if not front.call(ix[t], ix[t + 1], ix[t + 2]) or hd.call(ix[t]) < 0.5:
 			continue
 		sel.append(t)
+	var key := func(v: int) -> Vector3i:
+		return Vector3i(roundi(P[v].x * 4000.0), roundi(P[v].y * 4000.0), roundi(P[v].z * 4000.0))
+	var weld := {}   # welded corner -> the piece it belongs to (union-find)
+	var root := func(k: Vector3i) -> Vector3i:
+		while weld.get(k, k) != k:
+			k = weld[k]
+		return k
+	for t: int in sel:
+		for e in [1, 2]:
+			weld[root.call(key.call(ix[t + e]))] = root.call(key.call(ix[t]))
+	var pieces := {}   # piece -> its triangles
+	for t: int in sel:
+		pieces.get_or_add(root.call(key.call(ix[t])), []).append(t)
+	var most: Array = []
+	for k in pieces:
+		if pieces[k].size() > most.size():
+			most = pieces[k]
+	for k in pieces:   # apart from the lip and not skin: a visor's rim or a collar just under the chin
+		if pieces[k] != most and pieces[k].any(func(t: int) -> bool: return hue_off.call(ix[t]) > 0.17):
+			sel = sel.filter(func(t: int) -> bool: return not t in pieces[k])
 	if sel.size() < 4:
 		return []
-	# the pocket's colour: the darkest texel the lip's own vertices sample (the painted line)
-	var W := im.get_width()
-	var H := im.get_height()
-	var uv_all: PackedVector2Array = lists[Mesh.ARRAY_TEX_UV]
-	var box := Rect2(uv_all[ix[sel[0]]], Vector2.ZERO)
-	for t: int in sel:
-		for e in 3:
-			box = box.expand(uv_all[ix[t + e]])
-	box = box.grow(0.004)   # the painted line itself, wherever the cut fell on it: the darkest texel round the lip
-	var dark_uv := box.get_center()
-	var dl := INF
-	for py in range(int(box.position.y * H), int(box.end.y * H) + 1):
-		for px in range(int(box.position.x * W), int(box.end.x * W) + 1):
-			var c := im.get_pixel(clampi(px, 0, W - 1), clampi(py, 0, H - 1))
-			if c.get_luminance() < dl:
-				dl = c.get_luminance()
-				dark_uv = Vector2((px + 0.5) / W, (py + 0.5) / H)
 	var add := func(src: int, pos: Vector3, tuv) -> int:
 		var n0: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		for ai in lists:
@@ -976,13 +1026,21 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 		if tuv != null:
 			lists[Mesh.ARRAY_TEX_UV][n] = tuv
 		return n
-	var back := xi.basis * Vector3(0, 0, -0.016)
+	var pts := []   # the face here without its sculpted crease: the lining, tongue and teeth follow this
+	for t: int in sel:
+		for e in 3:
+			pts.append(P[ix[t + e]])
+	var fit := _quad_fit(pts, Vector2(mx, my))
+	var face := func(x: float, y: float) -> float:
+		if fit.is_empty():
+			return zfront
+		return fit[0] + fit[1] * (x - mx) + fit[2] * (y - my) + fit[3] * (x - mx) * (x - mx) + fit[4] * (y - my) * (y - my)
+	var floor_at := func(v: int) -> Vector3:
+		return xi * Vector3(P[v].x, P[v].y, face.call(P[v].x, P[v].y) - 0.034)
 	var lip := {}   # old vertex -> its copy on the lip piece
 	var deep := {}   # old vertex -> its copy on the pocket's floor
 	var rim := {}   # old vertex -> its copy at the pocket's mouth (dark)
 	var edges := {}   # boundary edges, by welded position: the lip triangles' edges used once
-	var key := func(v: int) -> Vector3i:
-		return Vector3i(roundi(P[v].x * 4000.0), roundi(P[v].y * 4000.0), roundi(P[v].z * 4000.0))
 	for t: int in sel:
 		for e in 3:
 			var a: int = ix[t + e]
@@ -1000,7 +1058,7 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 			var v: int = ix[t + e]
 			if not lip.has(v):
 				lip[v] = add.call(v, vs[v], null)
-				deep[v] = add.call(v, vs[v] + back, dark_uv)
+				deep[v] = add.call(v, floor_at.call(v), MOUTH_DEEP)
 			ix[t + e] = lip[v]
 			floor_ix.append(deep[v])
 	for ek in edges:
@@ -1008,16 +1066,16 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 		var b: int = edges[ek][1]
 		for v in [a, b]:
 			if not rim.has(v):
-				rim[v] = add.call(v, vs[v], dark_uv)
+				rim[v] = add.call(v, vs[v], MOUTH_RIM)
 			if not deep.has(v):
-				deep[v] = add.call(v, vs[v] + back, dark_uv)
+				deep[v] = add.call(v, floor_at.call(v), MOUTH_DEEP)
 		for q in [[rim[a], rim[b], deep[b]], [rim[a], deep[b], deep[a]]]:
 			floor_ix.append_array(PackedInt32Array(q))
 			floor_ix.append_array(PackedInt32Array([q[0], q[2], q[1]]))   # both sides: seen through the gap from any angle
 	for ai in lists:
 		arr[ai] = lists[ai]
 	arr[Mesh.ARRAY_INDEX] = ix
-	# the pocket on a surface of its own, plain dark (a texel of the face's texture showed specks of lighter paint)
+	# the pocket on a surface of its own (a texel of the face's texture showed specks of lighter paint)
 	var pocket := []
 	pocket.resize(Mesh.ARRAY_MAX)
 	var remap := {}
@@ -1035,14 +1093,42 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 			for k in st:
 				C[remap[v] * st + k] = L[v * st + k]
 		pocket[ai] = C
+	# the teeth along the upper lip and the tongue on the mouth's floor, bent to this face
+	var host: int = lip.keys()[0]   # a vertex wholly the head's, for their bones
+	for v in lip:
+		if P[v].y > P[host].y:
+			host = v
+	var drop := D * 0.74
+	var bits := []   # [index in the pocket, person-space way it comes forward and down as the mouth opens]
+	for nm in ["Teeth", "Tongue"]:
+		var up: bool = nm == "Teeth"
+		var bit: Array = _mouth_bits[nm]
+		var at0: int = (pocket[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for i in (bit[0] as PackedVector3Array).size():
+			var q: Vector3 = bit[0][i]
+			var nn: Vector3 = bit[1][i]
+			var x := mx + q.x * hw
+			var y: float = top.call(x) + 0.001 + q.y * clampf(0.36 * drop, 0.007, 0.012) if up else top.call(mx) - drop - 0.004 + q.y * 0.42 * drop
+			var z: float = face.call(x, y) + (q.z * 0.006 - 0.004 if up else q.z * 0.016 - 0.005)
+			for ai in lists:
+				var st: int = lists[ai].size() / (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				for k in st:
+					pocket[ai].append(lists[ai][host * st + k])
+			var n: int = at0 + i
+			pocket[Mesh.ARRAY_VERTEX][n] = xi * Vector3(x, y, z - 0.012)   # shut, it all sits back, clear of the lips
+			pocket[Mesh.ARRAY_NORMAL][n] = (xi.basis * nn).normalized()
+			pocket[Mesh.ARRAY_TEX_UV][n] = MOUTH_TEETH if up else MOUTH_TONGUE
+			bits.append(n)
+		for i: int in bit[2]:
+			pix.append(at0 + i)
 	pocket[Mesh.ARRAY_INDEX] = pix
 	var total := (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var out := PackedVector3Array()
 	out.resize(total)
-	var drop := clampf(float(m[2]) * 0.28, 0.012, 0.022)
 	for v in lip:
 		var k := 1.0 - pow(clampf((P[v].x - mx) / hw, -1.0, 1.0), 2)   # the corners stay shut: the gap opens as a lens
-		out[lip[v]] = xi.basis * Vector3(0, -drop * k, 0.003 * k)   # and a little forward, over the chin, not into it
+		var h := clampf((P[v].y - bot.call(P[v].x)) / maxf(0.0001, D * k), 0.0, 1.0)   # 0 at the chin, 1 at the lip's edge
+		out[lip[v]] = xi.basis * Vector3(0, -drop * k * h, 0.005 * k * sin(h * PI * 0.8))   # rolled forward into a soft lower lip
 	var bs := []
 	bs.resize(Mesh.ARRAY_MAX)
 	bs[Mesh.ARRAY_VERTEX] = out
@@ -1056,12 +1142,16 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 	var pbs := []
 	pbs.resize(Mesh.ARRAY_MAX)
 	var pz := PackedVector3Array()
-	pz.resize(remap.size())
+	pz.resize(remap.size() + bits.size())
+	for n: int in bits:
+		pz[n] = xi.basis * Vector3(0, 0, 0.012)
 	pbs[Mesh.ARRAY_VERTEX] = pz
-	pbs[Mesh.ARRAY_NORMAL] = pz.duplicate()
+	var pn := PackedVector3Array()
+	pn.resize(pz.size())
+	pbs[Mesh.ARRAY_NORMAL] = pn
 	if lists.has(Mesh.ARRAY_TANGENT):
 		var pt := PackedFloat32Array()
-		pt.resize(remap.size() * 4)
+		pt.resize(pz.size() * 4)
 		pbs[Mesh.ARRAY_TANGENT] = pt
 	return [[bs], pocket, [pbs]]
 
@@ -1118,8 +1208,8 @@ static func _pipe_cut(arr: Array, xf: Transform3D, m: Array, im: Image, skin_c: 
 			for e in 3:
 				var w := ix[t + e]
 				var c: Color = col.call(w)
-				# the pipe's colour, its darker stem, or the pale smoke sculpted rising from it (not the skin, nor a grey beard)
-				var pipeish: bool = cd.call(c, pc) < 0.3 or (c.get_luminance() < pc.get_luminance() and cd.call(c, skin_c) > 0.25) or (c.get_luminance() > 0.62 and c.s < 0.15)
+				# the pipe's colour or its darker stem (not the skin, nor a grey beard's shadows)
+				var pipeish: bool = _hue(c).distance_to(_hue(pc)) < 0.5 and (cd.call(c, pc) < 0.3 or c.get_luminance() < pc.get_luminance()) and cd.call(c, skin_c) > 0.25
 				if P[w].distance_to(P[seed]) > 0.22 or not pipeish:
 					ok = false
 			if not ok:
@@ -1132,22 +1222,6 @@ static func _pipe_cut(arr: Array, xf: Transform3D, m: Array, im: Image, skin_c: 
 					q.append(w)
 	if tri_in.size() < 20:
 		return []
-	# the smoke curling from it is a piece of its own: pale grey triangles just round the pipe go with it
-	var box := AABB(P[ix[tri_in.keys()[0]]], Vector3.ZERO)
-	for t: int in tri_in:
-		for e in 3:
-			box = box.expand(P[ix[t + e]])
-	box = box.grow(0.06)
-	for t in range(0, ix.size(), 3):
-		if tri_in.has(t):
-			continue
-		var smoke := true
-		for e in 3:
-			var c: Color = col.call(ix[t + e])
-			if not box.has_point(P[ix[t + e]]) or c.get_luminance() < 0.6 or c.s > 0.15:
-				smoke = false
-		if smoke:
-			tri_in[t] = true
 	var keep := PackedInt32Array()
 	var out_ix := PackedInt32Array()
 	for t in range(0, ix.size(), 3):

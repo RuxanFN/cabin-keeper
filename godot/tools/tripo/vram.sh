@@ -1,5 +1,5 @@
 # Imports new or rebuilt models with their maps compressed in video memory (godot/README.md, "Texture memory"): bash vram.sh
-# conv.sh, rebuild_all.sh, restage3.sh and animals.sh end with it; run it again after tripo_lids.tscn has painted a new face,
+# conv.sh and animals.sh end with it; run it again after tripo_lids.tscn has painted a new face,
 # or after a new or rebuilt .glb in assets/models.
 # Two imports, since Godot only unpacks a new model's maps when they have no settings file yet.
 set -e

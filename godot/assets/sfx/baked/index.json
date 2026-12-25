@@ -130,5 +130,6 @@
  "crash_light": 3,
  "crash_medium": 3,
  "crash_hard": 3,
- "crash_glass": 3
+ "crash_glass": 3,
+ "tummy": 4
 }

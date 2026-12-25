@@ -599,14 +599,7 @@ func _build_bowl(hands: Hands) -> Node3D:
 	o.scale = Vector3.ONE * 1.25
 	o.position = Vector3(-0.06, -0.02, 0.05)
 	o.rotation.y = -0.4
-	for m in o.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		for i in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(i)
-			if mat is BaseMaterial3D and mat.resource_name == "Soup":
-				var c := mat.duplicate() as BaseMaterial3D
-				c.albedo_color = Recipes.color(n.get("bowlDish"))
-				mi.set_surface_override_material(i, c)
+	Hands.tint_soup(o, Recipes.color(n.get("bowlDish")))
 	g.add_child(o)
 	var arm := hands._make_arm({"at": Vector3(0.0, -0.05, 0.07), "dir": Vector3(0.32, -0.35, 1.0), "roll": 3.34, "pose": "flat"}, false)
 	if arm:

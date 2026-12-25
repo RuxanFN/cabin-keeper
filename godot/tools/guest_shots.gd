@@ -94,6 +94,11 @@ func run() -> void:
 	await _snap("seat_cot", Vector3(-1.6, 1.5, 0.9), Vector3(-3.42, 0.8, -0.15))
 	await _snap("seat_bench", Vector3(-0.1, 1.5, 1.2), Vector3(-1.3, 0.8, 2.5))
 	await _snap("seat_table", Vector3(-1.0, 1.6, -0.6), Vector3(-2.75, 0.8, 0.95))
+	for g in guests:   # kept waiting: a growl and a hand on the tummy
+		g._rumble(100.0, 0.4)
+	await get_tree().create_timer(0.9).timeout
+	await _snap("growl_armchair", Vector3(0.3, 1.45, -1.7), Vector3(1.37, 0.85, -0.91))
+	await _snap("growl_table", Vector3(-1.0, 1.6, -0.6), Vector3(-2.75, 0.8, 0.95))
 	for g in guests:
 		g.receive("soup", {"dish": "soup", "tier": "good", "ings": []})
 	await get_tree().create_timer(2.5).timeout

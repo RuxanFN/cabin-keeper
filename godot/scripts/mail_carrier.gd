@@ -410,13 +410,7 @@ func feed() -> void:
 	var b := Hands.clone_item("Item_bowl")
 	if b == null:
 		return
-	for mi in b.find_children("*", "MeshInstance3D", true, false):
-		for s in (mi as MeshInstance3D).mesh.get_surface_count():
-			var m := (mi as MeshInstance3D).get_active_material(s)
-			if m is BaseMaterial3D and m.resource_name == "Soup":
-				var c := m.duplicate() as BaseMaterial3D
-				c.albedo_color = Recipes.color(dish if dish else "soup")
-				(mi as MeshInstance3D).set_surface_override_material(s, c)
+	Hands.tint_soup(b, Recipes.color(dish if dish else "soup"))
 	b.position = Vector3(0, 1.12, 0.26)
 	p.add_child(b)
 	bowl = b
