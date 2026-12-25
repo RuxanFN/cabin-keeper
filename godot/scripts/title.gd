@@ -11,6 +11,7 @@ const YARD := preload("res://assets/models/inn_yard.glb")
 const INN := preload("res://scenes/inn.tscn")
 const LOGO := preload("res://assets/cabin-logo.svg")
 const INTRO := preload("res://scenes/intro.tscn")
+const SONG := "One More by the Fire"   ## the menu's music (Sfx.RECORDS), and what the song sign says
 const LOGO_AT := Vector2(18, 7)   ## where the logo hangs beside the post, in TrailBtn's art pixels
 const CREAM := Color("#FFF6E8")
 const AMBER := Color("#F2C14E")
@@ -27,6 +28,8 @@ var _gap: Control      ## between the logo and the view
 var _confirm_text: Label
 var _view := "main"
 var _music: AudioStreamPlayer
+var _song: SongSign    ## what is playing, let down on ropes once as the music starts
+var _song_shown := false
 var _keeper := "f"
 var _saved := false
 var _busy := false
@@ -61,7 +64,7 @@ func _ready() -> void:
 	_build_ui()
 	Boot.pump()
 	_music = AudioStreamPlayer.new()
-	var m = load(Sfx.record_path("One More by the Fire"))
+	var m = load(Sfx.record_path(SONG))
 	if m:
 		m = m.duplicate()   # Only the menu loops. Vinyl shares the cached original.
 		m.loop = true
@@ -173,6 +176,11 @@ func _process(dt: float) -> void:
 		_drift(_t)
 		if far > 0.0:
 			_fly_in()
+	if not _song_shown and far <= 0.0 and _ui.visible and _music.playing and _music.volume_db > -80.0 and not _busy:   # the splash has landed, and there is music to hear
+		_song_shown = true
+		_song = SongSign.new(SONG)
+		_ui.add_child(_song)
+		_ui.move_child(_song, _col.get_index())   # a page opens over it
 
 
 func _build_ui() -> void:
@@ -667,6 +675,14 @@ func _fade_in(main: Control, wait := 0.5) -> void:
 ## Presses New game > Granddaughter, lets the intro load and skip, and passes once the inn scene is up with a fresh save.
 func _run_check() -> void:
 	await get_tree().process_frame
+	var till := Time.get_ticks_msec() + 20000
+	while not _song_shown and Time.get_ticks_msec() < till:
+		await get_tree().process_frame
+	if not _song_shown:
+		return _fail("no sign named the song as the menu's music started")
+	var at := _song.position / TrailBtn.k()
+	if _song.text != SONG or not at.is_equal_approx(at.round()) or _song.size.x > 300 * TrailBtn.k() or _song.position.x + _song.size.x > get_tree().root.size.x:
+		return _fail("the song sign is off the art grid or the screen: %s, %s wide, reading '%s'" % [at, _song.size.x, _song.text])
 	if not (_start_btn.visible and _start_btn.text == "New game" and _start_btn.note == "" and not _new_btn.visible):   # --check uses its own scratch save, so there is none
 		return _fail("expected the first board to read New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
 	for b in _views.main.get_children():

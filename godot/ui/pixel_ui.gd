@@ -555,7 +555,7 @@ static func _shed(b: Control, n := 10, life := 0.6) -> void:
 		s.spread = 70.0
 		s.color = SNOW_LO if falls else SNOW   # it shows on cream paper too
 		b.add_child(s, false, Node.INTERNAL_MODE_FRONT if falls else Node.INTERNAL_MODE_DISABLED)   # internal: a panel's first child stays its page
-	var p := TrailBtn.k() if b is TrailBtn else px()
+	var p: int = (b as SongSign).k() if b is SongSign else TrailBtn.k() if b is TrailBtn else px()
 	s.position = Vector2(b.size.x * 0.5, p)
 	s.emission_rect_extents = Vector2(b.size.x * 0.45, p)
 	s.initial_velocity_min = 12.0 * p

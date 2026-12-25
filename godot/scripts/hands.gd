@@ -209,8 +209,11 @@ func _shots(dir: String) -> void:
 			print("saved hands_", where[0], tool)
 	var menu: PauseMenu = get_tree().get_first_node_in_group("hud").pause_menu
 	menu.open()
-	await get_tree().create_timer(0.4, true).timeout   # runs while paused
+	await get_tree().create_timer(1.2, true).timeout   # runs while paused; the song sign is down by then
 	get_viewport().get_texture().get_image().save_png(dir.path_join("pause.png"))
+	menu.show_tab("graphics")   # the tallest page
+	await get_tree().create_timer(0.4, true).timeout
+	get_viewport().get_texture().get_image().save_png(dir.path_join("pause_settings.png"))
 	menu.close()
 	get_tree().quit()
 
