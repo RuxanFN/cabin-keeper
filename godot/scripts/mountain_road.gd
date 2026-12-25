@@ -712,6 +712,7 @@ func finish_zone() -> void:
 	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
 	add_child(PeakLife.new(self))   # cloud caps, spindrift, far lights, the odd avalanche (peak_life.gd)
 	add_child(ValleyTrain.new())   # crosses the valley at set hours (valley_train.gd)
+	add_child(MountainHighway.new())   # the highway along the south range, beyond the town (mountain_highway.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
