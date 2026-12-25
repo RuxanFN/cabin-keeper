@@ -38,12 +38,17 @@ func _spots() -> void:
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	for sp in SPOTS:
+		if "--qa-presets" in OS.get_cmdline_user_args() and sp[0] not in ["indoors hearth", "yard looking at woods", "night snow yard"]:
+			continue
 		NightClock.hold = sp[4]
 		NightSky.cloud_hold = sp[5]
 		p.global_position = sp[1]
 		p.rotation.y = sp[2]
 		p.velocity = Vector3.ZERO
 		await get_tree().create_timer(2.0).timeout
+		if "--qa-presets" in OS.get_cmdline_user_args():
+			await presets(get_tree(), sp[0])
+			continue
 		var ts: Array = []
 		var calls := 0
 		var gpu := 0.0
@@ -68,6 +73,39 @@ func _spots() -> void:
 	get_tree().quit(0)
 
 
+## The Quality presets by turns at one viewpoint: median frame and GPU ms of each. `--inn --perf-spots --qa-presets` (three spots) and
+## `--inn --qa-town x --perf-town --qa-presets`; add `--gpu-index 1` before the `--` for a weaker graphics chip, if the PC has one.
+static func presets(tr: SceneTree, where: String) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var vp := tr.root.get_viewport_rid()
+	tr.root.disable_3d = false
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var res := {}
+	for round in 2:
+		for q in ["High", "Med", "Low"]:
+			GameState.settings["gfx"] = {"High": 2, "Med": 1, "Low": 0}[q]
+			Quality.follow_preset()
+			Quality.apply(tr)
+			await tr.create_timer(1.5).timeout
+			var r: Array = res.get_or_add(q, [[], [], [], []])
+			var until := Time.get_ticks_msec() + 2500
+			while Time.get_ticks_msec() < until:
+				var last := Time.get_ticks_usec()
+				await RenderingServer.frame_post_draw
+				r[0].append((Time.get_ticks_usec() - last) / 1000.0)
+				r[1].append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+				r[2].append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
+				r[3].append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			if round == 0 and OS.get_environment("QA_PRESET_PICS"):   # a folder: a picture of each
+				tr.root.get_texture().get_image().save_png(OS.get_environment("QA_PRESET_PICS").path_join("%s_%s.png" % [where.replace(" ", "_"), q]))
+	for q in res:
+		for a in res[q]:
+			a.sort()
+		var m: Array = res[q].map(func(a): return a[a.size() / 2])
+		print("PRESET %-22s %-5s frame %.2f ms (%.0f fps) p95 %.2f | gpu %.2f | render cpu %.2f | draws %d | %s" % [where, q, m[0], 1000.0 / m[0], res[q][0][int(res[q][0].size() * 0.95)], m[1], m[2], m[3], tr.root.size])
+
+
 ## How steady a run of frame times (ms) was. 120 fps is 8.3 ms.
 static func spread(ts: Array) -> String:
 	var s := ts.duplicate()
@@ -84,6 +122,7 @@ static func ablate(tr: SceneTree) -> void:
 	var root := tr.root
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
+	root.disable_3d = false
 	var env := root.get_world_3d().environment
 	if env == null:
 		env = (tr.root.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
@@ -142,6 +181,10 @@ static func ablate(tr: SceneTree) -> void:
 	steps["scale 0.85"] = func(on):
 		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if on else Viewport.SCALING_3D_MODE_FSR
 		root.scaling_3d_scale = 1.0 if on else 0.85
+	var was := root.scaling_3d_scale
+	steps["scale 0.5"] = func(on): root.scaling_3d_scale = was if on else 0.5
+	steps["detail low"] = func(on): root.mesh_lod_threshold = 1.0 if on else 4.0
+	steps["all shaders plain"] = func(on): by_shader.keys().map(func(sh): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else plain))
 	var hvs := tr.get_nodes_in_group("quality_hands")
 	steps["hands"] = func(on): hvs.map(func(v): v.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE if on else SubViewport.UPDATE_DISABLED)
 	steps["hands msaa 2x"] = func(on): hvs.map(func(v): v.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X)
@@ -151,6 +194,9 @@ static func ablate(tr: SceneTree) -> void:
 	steps["glow"] = func(on): env.glow_enabled = on
 	steps["2d (HUD; hands; film)"] = func(on): tr.root.find_children("*", "CanvasLayer", true, false).map(func(l): l.visible = on)
 	var only := OS.get_environment("QA_PERF_ONLY")   # comma-separated step names: just these
+	var frames := maxi(int(OS.get_environment("QA_PERF_FRAMES")), 0)   # frames a turn: 6 on a slow graphics chip
+	if frames == 0:
+		frames = 40
 	for k in ["nothing"] + steps.keys():   # on and off by turns, medians: other programs' load comes and goes
 		if only != "" and k not in only.split(","):
 			continue
@@ -160,9 +206,9 @@ static func ablate(tr: SceneTree) -> void:
 			var on := i % 2 == 0
 			if k != "nothing":
 				steps[k].call(on)
-			for _i in 15:
+			for _i in mini(15, frames):
 				await tr.process_frame
-			for _i in 40:
+			for _i in frames:
 				var last := Time.get_ticks_usec()
 				await tr.process_frame
 				frame[on].append((Time.get_ticks_usec() - last) / 1000.0)
@@ -172,8 +218,8 @@ static func ablate(tr: SceneTree) -> void:
 		for d in [gpu, frame]:
 			for on in d:
 				d[on].sort()
-		print("PERF without %-28s gpu %5.2f -> %5.2f ms (%3.0f%%), frame %5.2f -> %5.2f ms" % [k, gpu[true][80], gpu[false][80],
-			100.0 * gpu[false][80] / gpu[true][80], frame[true][80], frame[false][80]])
+		print("PERF without %-28s gpu %5.2f -> %5.2f ms (%3.0f%%), frame %5.2f -> %5.2f ms" % [k, gpu[true][frames * 2], gpu[false][frames * 2],
+			100.0 * gpu[false][frames * 2] / gpu[true][frames * 2], frame[true][frames * 2], frame[false][frames * 2]])
 
 
 ## Who owns the meshes: MeshInstance3D / MultiMesh / light counts per top-level child of the inn, so the biggest owner shows.
@@ -278,6 +324,7 @@ func _cycle() -> void:
 
 func _ready() -> void:
 	if "--perf-town" in OS.get_cmdline_user_args():   # qa_town.gd measures: the walk below took the keeper back to the inn
+		get_tree().root.disable_3d = "--qa-presets" in OS.get_cmdline_user_args()   # a slow graphics chip loads the world at 3 fps otherwise
 		return
 	if "--perf-cycle" in OS.get_cmdline_user_args():
 		_cycle()
@@ -287,6 +334,7 @@ func _ready() -> void:
 		_bisect()
 		return
 	if "--perf-ablate" in OS.get_cmdline_user_args():
+		get_tree().root.disable_3d = OS.get_environment("QA_PERF_FRAMES") != ""   # a slow graphics chip: load without drawing
 		await get_tree().create_timer(25.0).timeout   # the road and town are still loading in before that
 		var spot: Array = SPOTS[int(OS.get_environment("QA_PERF_SPOT"))]   # which viewpoint, by its number in SPOTS
 		var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
@@ -299,6 +347,7 @@ func _ready() -> void:
 		get_tree().quit(0)
 		return
 	if "--perf-spots" in OS.get_cmdline_user_args():
+		get_tree().root.disable_3d = "--qa-presets" in OS.get_cmdline_user_args()   # a slow graphics chip loads the world at 3 fps otherwise
 		await get_tree().create_timer(25.0 if "--settled" in OS.get_cmdline_user_args() else 3.0).timeout   # `--settled`: with the road and town loaded in
 		_spots()
 		return

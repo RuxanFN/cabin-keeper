@@ -1139,6 +1139,9 @@ func _perf_town(w: World) -> void:
 			q._physics_process(1.0 / 60.0)
 		print("PERF %s physics tick: %.2f ms" % [q.name, (Time.get_ticks_usec() - t0) / 20000.0])
 	print("PERF nav polygons ", (w.town.get_node("Nav") as TownNav).navigation_mesh.get_polygon_count())
+	if "--qa-presets" in OS.get_cmdline_user_args():
+		await load("res://tools/perf_walk.gd").presets(get_tree(), "town 5 PM")
+		return
 	if "--perf-ablate" in OS.get_cmdline_user_args():
 		await load("res://tools/perf_walk.gd").ablate(get_tree())
 		return

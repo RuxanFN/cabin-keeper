@@ -152,6 +152,9 @@ static func grade(e: Environment, key: DirectionalLight3D) -> void:
 		key.shadow_blur = 1.5   # a fixed blur: the sun's and lamps' size (light_angular_distance, light_size) searched for the softness in every pixel, 3 ms at 1440p for the same look
 		key.light_angular_distance = 0.0
 		key.light_volumetric_fog_energy = 0.0   # the moon lights no haze: only the warm lamps do
+	if key:
+		key.add_to_group("quality_sun")
+		Quality.sun(key)
 	Quality.env(e)   # the Graphics tab's Quality setting switches the costly ones off
 
 

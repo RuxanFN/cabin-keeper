@@ -86,7 +86,8 @@ func _ready() -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.extra_cull_margin = 200.0
 		add_child(node)
-		var d := {"mm": mm, "fade": PackedFloat32Array(), "age": PackedFloat32Array(), "at": PackedVector2Array(), "cell": [], "y": PackedFloat32Array(), "idx": 0}
+		var d := {"mm": mm, "fade": PackedFloat32Array(), "age": PackedFloat32Array(), "at": PackedVector2Array(), "cell": [], "y": PackedFloat32Array(), "idx": 0, "node": node}
+		node.visible = false   # hidden prints were still 245,000 triangles a frame
 		d.fade.resize(N)
 		d.fade.fill(1.0)
 		d.age.resize(N)
@@ -309,6 +310,7 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := V
 	d.mm.set_instance_transform(i, Transform3D(basis, Vector3(x, y + 0.004, z)))
 	d.mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 	d.fade[i] = 0.0
+	d.node.visible = true
 	d.age[i] = 0.0
 	d.at[i] = Vector2(x, z)
 	d.cell[i] = cell
@@ -430,3 +432,5 @@ func _process(dt: float) -> void:
 			d.mm.set_instance_custom_data(i, Color(d.fade[i], 0, 0, 0))
 			if d.fade[i] >= 1.0:
 				_hide(d, i)
+		if d.node.visible and not Array(d.fade).any(func(f): return f < 1.0):
+			d.node.visible = false
