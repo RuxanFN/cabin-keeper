@@ -63,13 +63,13 @@ static func tut(T) -> Array:
 		{"goal": "Cook a pot of soup",
 			"hint": func():
 				if n.veg:
-					return "Tip the basket into the pot over the fire · {E}"
+					return "Hold {E} at the pot and sweep the mouse up to brush the board into it" if n.get("cutUp") else "Chop it on the block by the fire · {E}"
 				var need := soup_need(T)
 				var b: Array = n.get("basket", [])
 				if not b.is_empty() and Recipes.basket_dish(b + need) == null:
 					return "That is not soup. Soup is a potato and a carrot"
 				return ("Now the " + str(need[0]) if not b.is_empty() else "Soup is a potato and a carrot") + " · on the pantry shelves · {E}",
-			"at": func(): return POT_AT if n.veg else PANTRY_AT, "done": func(): return n.pot != "empty",
+			"at": func(): return (POT_AT if n.get("cutUp") else Cooking.BLOCK_AT) if n.veg else PANTRY_AT, "done": func(): return n.pot != "empty",
 			"praise": "It cooks while the fire is hot. Every recipe you know is on the board by the pantry."},
 		{"goal": "Stir the soup",
 			"hint": func(): return "Slow, even circles with the mouse · let go after a few good turns" if T.stirring() else "Look at the pot and hold {E}, then move the mouse round in circles",
@@ -114,8 +114,8 @@ static func tut(T) -> Array:
 					return "Look at the pot over the fire and press {E}"
 				if n.pot == "cooking":
 					return "The pot stops cooking when the fire is low" if n.fire < 25.0 else "Almost there (%d%%). Hold {E} on the pot and stir in circles for a tastier bowl" % floori(float(n.cook) * 100.0)
-				return "Tip the basket into the pot · {E}" if n.veg else "A potato and a carrot from the pantry, then into the pot",
-			"at": func(): return T.guest_at(T.guest()) if n.bowl else (PANTRY_AT if (n.pot == "empty" and not n.veg) else POT_AT),
+				return ("Brush the board into the pot · hold {E}" if n.get("cutUp") else "Chop it on the block by the fire · {E}") if n.veg else "A potato and a carrot from the pantry, then into the pot",
+			"at": func(): return T.guest_at(T.guest()) if n.bowl else (PANTRY_AT if (n.pot == "empty" and not n.veg) else (Cooking.BLOCK_AT if n.veg and not n.get("cutUp") else POT_AT)),
 			"done": func(): return T.guest().state in ["fed", "asleep"],
 			"praise": "Guests tip in coins and leave a review in the morning. Warm, quick and tasty earns more stars."},
 	]
@@ -153,7 +153,7 @@ static func wish(T, g, k: String) -> Array:
 					"done": func(): return int(n.cookies) > 0 or not open.call()},
 				{"goal": "Give " + nm + " a cookie", "hint": "Look at them · {E}", "at": at, "done": func(): return not open.call()}]
 		"music":
-			return [{"goal": "Play a record for " + nm, "hint": "The record player by the bed · {E}", "at": func(): return Vector3(3.55, 1.2, -2.35),
+			return [{"goal": "Play a record for " + nm, "hint": "Choose one from the shelf, or play the one that is on · {E}", "at": func(): return Vector3(3.55, 1.2, -2.35),
 					"done": func(): return not open.call()}]
 	return []
 

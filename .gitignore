@@ -43,6 +43,7 @@ godot/assets/models/trees.gltf*
 godot/assets/music/*
 # the car radio's songs (car_radio.gd) live only in the Godot project, so they are committed
 !godot/assets/music/radio/
+!godot/assets/music/ost/
 godot/assets/sfx/*.mp3
 godot/assets/models/items.gltf*
 godot/assets/models/items_*

@@ -4,7 +4,7 @@ extends Control
 ## ladle: mouse circles stir, the needle on the little gauge wants the gold band; let go of E after a good stir and the
 ## seasoning follows, a pinch of salt then a pinch of herbs at the right moment (E or click). The pads are drawn as 112x80
 ## pixel art to the right of the crosshair. Owned by cooking.gd, which reads `stir` (grab state) and `season` back.
-## shortcut: stirring is started with E only (1.0 also let you hold left click); no splash droplets.
+## shortcut: stirring is started with E only (1.0 also let you hold left click).
 
 signal stir_result(grade: String, why: String)
 signal season_done(grade: String, kind: String)
@@ -99,7 +99,6 @@ func update_stir(dt: float) -> void:
 	var span := maxf(STIR_WINDOW if _t - hist[0].x >= STIR_WINDOW * 0.9 else _t - hist[0].x + dt, 0.1)
 	s.w = lerpf(s.w, turned / span / TAU, 1.0 - exp(-dt * 6.0))
 	cook.ladle.rotation.y = stir_base - s.spin   # the real ladle goes round with you
-	cook.soup.rotation.y -= da * 0.6
 	var band := stir_band()
 	if absf(s.acc) >= TAU:
 		s.acc = 0.0

@@ -62,6 +62,7 @@ static func book_pages() -> Array:
 		R.append({"tab": 1, "kind": "recipe", "k": k})
 	R.append({"tab": 1, "kind": "cookies"})
 	R.append({"tab": 1, "kind": "cocoa"})
+	R.append({"tab": 1, "kind": "treats"})
 	if R.size() % 2:
 		R.append({"tab": 1, "kind": "pantry"})
 	P.append_array(R)
@@ -184,9 +185,9 @@ static func need_info(g, k: String) -> Dictionary:
 			elif n.get("pot") == "cooking":
 				how = "The pot is simmering. Stir it when it bubbles up"
 			elif n.get("veg") != null:
-				how = "Tip your basket into the pot by the fire"
+				how = "Brush your board into the pot by the fire" if n.get("cutUp") else "Chop what is in your basket on the block by the fire"
 			elif Recipes.unlocked_recipes().has(g.data.likes):
-				how = "Fill a basket at the pantry with %s, then tip it into the pot" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
+				how = "Fill a basket at the pantry with %s, chop it, then brush it into the pot" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
 			else:
 				how = "You don't know that recipe yet. Any hot bowl will do"
 			return {"title": "Hungry for " + dish + ((" (no " + g.avoid.word + ")") if g.avoid else ""), "how": how}
@@ -211,10 +212,12 @@ static func need_info(g, k: String) -> Dictionary:
 			var how: String
 			if int(n.get("cookies", 0)) > 0:
 				how = "Give them a cookie"
+			elif Treats.KINDS.get(Treats.held().get("k", ""), {}).get("sweet", false):
+				how = "Give them %s" % Treats.KINDS[Treats.held().k].one
 			elif n.get("oven") == "ready":
-				how = "Take the cookies out of the Dutch oven"
+				how = "Take the %s out of the Dutch oven" % Cocoa.LOAVES.get(n.get("ovenType", ""), {"pl": "cookies"}).pl
 			elif n.get("oven") == "baking":
-				how = "Cookies are baking (%d%%)" % floori(float(n.get("ovenT", 0.0)) * 100.0)
+				how = "Something is baking (%d%%)" % floori(float(n.get("ovenT", 0.0)) * 100.0)
 			elif n.get("dough", false):
 				how = "Bake the dough in the Dutch oven on the hearth"
 			else:
@@ -247,7 +250,9 @@ static func next_job(here: Array) -> Variant:
 	if cocoa.size() and n.get("kettle") == "ready":
 		return "Pour a mug of cocoa"
 	if n.get("veg") != null:
-		return "Tip the basket into " + ("the pot" if n.pot == "empty" else "the slow pot" if u("pot2") and pot2.get("state") == "empty" else "a pot when one is free")
+		if not n.get("cutUp"):
+			return "Chop the basket on the block by the fire"
+		return "Brush the board into " + ("the pot" if n.pot == "empty" else "the slow pot" if u("pot2") and pot2.get("state") == "empty" else "a pot when one is free")
 	if cold != null and not n.get("blanket", false):
 		return "Take a quilt from the chest for " + cold.data.name
 	if hungry.size() and n.get("pot") == "empty":

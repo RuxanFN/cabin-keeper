@@ -1,35 +1,41 @@
 class_name Cooking
 extends Node3D
 ## Cooking in the inn (1.0 "Cooking", cabin-keeper.html): the stocked pantry shelves, the ingredient basket, the soup pot
-## and the slow pot (`n.pot` / `n.cook`, `n.pot2`), the soup surface with its bubbles, bits and ladle, ladling bowls,
+## and the slow pot (`n.pot` / `n.cook`, `n.pot2`; soup_pot.gd is the soup you see), ladling bowls,
 ## F to drink one and serving a bowl to a guest. Child of the inn: every position is in the 1.0 cabin's coordinates.
 ## What you carry is registered in `Hands.carried` ("veg" = the basket, "bowl"). The stir and seasoning minigame is
 ## stir_game.gd. Guests: any node in group `guests` gets a Usable that calls `guest.receive("food", dish)` while a bowl is held
 ## (`dish` = {dish, ings, q, sp, cold, tier}; receive returns true when the guest took it).
-## shortcut: the fish ingredient (`ing_prompt("fish")`, the pond's bucket) shows no fish in the basket model, no steam or splash droplets (particles PR), no
+## shortcut: the fish ingredient (`ing_prompt("fish")`, the pond's bucket) shows no fish in the basket model, no
 ## pop-up text or sounds (notes go to the HUD line, audio PR).
 
 const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
+const BLOCK_AT := Vector3(-1.80, 0.80, -2.60)   ## the chopping block's top, between the pantry and the hearth
+const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
+const VIEW_FOV := 40.0
 const PANTRY_AT := Vector3(-3.72, 0.0, -2.15)
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
-const SOUP_R := 0.18
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
 
+var prep: PrepGame
+var block_use: Usable
+var _block_board: Node3D       ## the board and knife while they lie on the block
 var pot_use: Usable
 var pot2_use: Usable
 var ing_use := {}              ## ingredient key -> [Usable, ...]
 var stir: StirGame
-var soup: MeshInstance3D       ## the soup surface (rotates with the stir)
+var soup: MeshInstance3D       ## the soup surface
 var ladle: Node3D              ## the ladle's pivot, at the pot's middle
-var _pot: Node3D
-var _mat: ShaderMaterial
-var _bubbles: Array[MeshInstance3D] = []
-var _bits: Array[MeshInstance3D] = []
+var pot: SoupPot               ## the soup, what floats in it and how it all moves
 var _slow_soup: MeshInstance3D
 var _built := {}               ## held key -> what the held model was built from (a change rebuilds it)
 var _kitchen: Node3D
+
+
+var _pot_cam: Camera3D
+var _view := 0.0            ## 0 your own eyes, 1 the set view
 
 
 func _init() -> void:
@@ -46,6 +52,19 @@ func _ready() -> void:
 	pot2_use = _usable(POT2_AT + Vector3(0, 0.15, 0), 2.2, 0.3, 0.0)
 	pot2_use.label = func(): return _fmt(pot2_prompt())
 	pot2_use.used.connect(func(_p): _use_pot2())
+	block_use = _usable(BLOCK_AT, 2.0, 0.24, 0.05)
+	block_use.label = func(): return _fmt(block_prompt())
+	block_use.used.connect(func(_p): _use_block())
+	_block_board = kitchen_part("Kitchen_board")
+	_block_board.position = BLOCK_AT + Vector3(0.05, 0, 0.02)
+	_block_board.rotation.y = 0.12
+	add_child(_block_board)
+	var knife := kitchen_part("Kitchen_knife")
+	knife.position = BLOCK_AT + Vector3(0.0, 0.0, 0.165)
+	knife.rotation.y = 0.06
+	add_child(knife)
+	prep = PrepGame.new()
+	prep.cook = self
 	stir = StirGame.new()
 	stir.cook = self
 	stir.stir_result.connect(_on_stir_result)
@@ -53,14 +72,17 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	layer.add_child(stir)
+	layer.add_child(prep)
 	add_child(layer)
 	Hands.carried["veg"] = {"has": func(): return not _basket().is_empty(), "build": _build_basket,
-		"name": func(): return ("%s basket" % Recipes.RECIPES[GameState.n.veg].short) if GameState.n.get("veg") else "Unfinished basket"}
+		"name": func(): return (("%s board" if GameState.n.get("cutUp") else "%s basket") % Recipes.RECIPES[GameState.n.veg].short) if GameState.n.get("veg") else "Unfinished basket"}
 	Hands.carried["bowl"] = {"has": func(): return bool(GameState.n.get("bowl")), "build": _build_bowl,
 		"name": func(): return "%s %s · F" % [Recipes.TIER_WORD[_tier(GameState.n)], Recipes.RECIPES[GameState.n.bowlDish].short.to_lower() if GameState.n.get("bowlDish") else "soup"]}
 	var args := OS.get_cmdline_user_args()
 	if "--cook-shots" in args:
 		_shots(args[args.find("--cook-shots") + 1])
+	if "--soup-shots" in args:
+		_soup_shots(args[args.find("--soup-shots") + 1])
 
 
 func _exit_tree() -> void:
@@ -104,10 +126,19 @@ func _hands() -> Hands:
 	return p.hands if p and "hands" in p else null
 
 
-func near_pot(r: float) -> bool:
+## A part of kitchen.glb, ready to add.
+func kitchen_part(part: String) -> MeshInstance3D:
+	return (_kitchen.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
+
+
+func near(at: Vector3, r: float) -> bool:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
-	var q := to_global(POT_AT)
+	var q := to_global(at)
 	return p != null and Vector2(p.global_position.x - q.x, p.global_position.z - q.z).length() <= r
+
+
+func near_pot(r: float) -> bool:
+	return near(POT_AT, r)
 
 
 static func _tier(n: Dictionary) -> String:
@@ -133,6 +164,7 @@ func carrying() -> int:
 		c += 1 if n.get(k) else 0
 	c += 1 if not _basket().is_empty() else 0
 	c += 1 if int(n.get("cookies", 0)) > 0 else 0
+	c += 1 if not Treats.held().is_empty() else 0
 	return c
 
 
@@ -303,8 +335,10 @@ func ing_prompt(k: String) -> Array:
 		return ["Your hands are full", full_why(), true]
 	if k in b:
 		return ["Already in your basket", Recipes.ings_word(b), true]
+	if _n().get("cutUp") and not b.is_empty():
+		return ["Your board is full", "Take it to the pot", true]
 	if b.size() >= 3:
-		return ["Your basket is full", "Tip it into the pot", true]
+		return ["Your basket is full", "Take it to the chopping block", true]
 	if b.is_empty() and not Recipes.can_add_ing(b, k):
 		return ["You have no recipe for " + I.word + " yet", "Recipes unlock in the store (B)", true]
 	if not Recipes.can_add_ing(b, k):
@@ -344,12 +378,14 @@ func _use_ing(k: String) -> void:
 	if n.veg and not was:
 		var P: Dictionary = Recipes.RECIPE_PARTS[n.veg]
 		_note("That makes %s.%s" % [Recipes.RECIPES[n.veg].name.to_lower(),
-			(" Add %s if you like, or take it to the pot." % Recipes.ING[P.extra].a) if b.size() < 3 else " Take it to the pot."])
+			(" Add %s if you like, or take it to the chopping block." % Recipes.ING[P.extra].a) if b.size() < 3 else " Take it to the chopping block."])
 
 
 # ---------------------------------------------------------------- the pot (1.0 case 'pot')
 
 func pot_prompt() -> Array:
+	if prep.at_pot():
+		return []
 	var n := _n()
 	var st: String = n.get("pot", "empty")
 	var rn := float(n.get("readyT", 0.0))
@@ -364,10 +400,65 @@ func pot_prompt() -> Array:
 			return ["Too cold to simmer", "Feed the fire", true]
 		return ["Stir the pot", "%d%%" % int(float(n.cook) * 100.0), false]
 	if n.get("veg"):
-		return ["Tip the basket into the pot", Recipes.RECIPES[n.veg].name.to_lower() + " · " + Recipes.ings_word(_basket()), false]
+		if not n.get("cutUp"):
+			return ["Chop it all up first", "On the block by the hearth", true]
+		var solid := _basket().filter(func(k): return not k in PrepGame.POURED)
+		return ["Brush the board into the pot" if not solid.is_empty() else "Pour in the " + Recipes.ING[_basket()[0]].word, "", false]
 	if not _basket().is_empty():
 		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
-	return ["The pot is empty", "Fill a basket at the pantry", true]
+	return ["Only broth in the pot", "Fill a basket at the pantry", true]
+
+
+# ---------------------------------------------------------------- the chopping block
+
+func block_prompt() -> Array:
+	var n := _n()
+	if prep and not prep.chop.is_empty():
+		return []
+	if _basket().is_empty():
+		return ["The chopping block", "Fill a basket at the pantry", true]
+	if n.get("cutUp"):
+		return ["All chopped", "Take the board to the pot", true]
+	if not n.get("veg"):
+		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
+	return ["Chop the ingredients", Recipes.RECIPES[n.veg].name.to_lower(), false]
+
+
+func _use_block() -> void:
+	var p := block_prompt()
+	if not p.is_empty() and not p[2]:
+		prep.start_chop()
+
+
+## One ingredient off the board (or out of its jug) is all in the pot; the last one starts it cooking.
+func put_in(k: String) -> void:
+	var n := _n()
+	pot.took(k)
+	if n.get("pot") == "empty" and int(n.get("potCount", 0)) == 0:
+		n["potDish"] = n.veg
+		n["potIngs"] = []
+	(n.potIngs as Array).append(k)
+	n["potCount"] = mini(int(n.potCount) + 1, 3)
+	_basket().erase(k)
+	if not _basket().is_empty():
+		return
+	n["seasonN"] = 0
+	n["seasonPts"] = 0.0
+	n["goodStirs"] = 0
+	n["potQ"] = 0
+	n["stirPts"] = int(n.get("prepPts", 0))
+	n["stirCombo"] = 0
+	n["stirPerf"] = 0
+	n["boilAt"] = (0.3 + randf() * 0.3) if randf() < 0.3 else 0.0
+	n["boilDone"] = false
+	n["boilT"] = 0.0
+	n["veg"] = null
+	n["cutUp"] = false
+	n["prepPts"] = 0
+	n["potCount"] = 3
+	n["pot"] = "cooking"
+	n["cook"] = 0.0
+	_note("The %s is on. Keep the fire going." % Recipes.RECIPES[n.potDish].name.to_lower())
 
 
 func _use_pot() -> void:
@@ -392,25 +483,8 @@ func _use_pot() -> void:
 	if n.get("pot") == "cooking":
 		stir.grab(true)
 		return
-	if n.get("veg"):
-		n["seasonN"] = 0
-		n["seasonPts"] = 0.0
-		n["goodStirs"] = 0
-		n["potQ"] = 0
-		n["stirPts"] = 0
-		n["stirCombo"] = 0
-		n["stirPerf"] = 0
-		n["boilAt"] = (0.3 + randf() * 0.3) if randf() < 0.3 else 0.0
-		n["boilDone"] = false
-		n["boilT"] = 0.0
-		n["potDish"] = n.veg
-		n["potIngs"] = _basket().duplicate()
-		n["veg"] = null
-		n["basket"] = []
-		n["potCount"] = 3
-		n["pot"] = "cooking"
-		n["cook"] = 0.0
-		_note("The %s is on. Keep the fire going." % Recipes.RECIPES[n.potDish].name.to_lower())
+	if n.get("veg") and n.get("cutUp"):
+		prep.grab()
 
 
 # ---------------------------------------------------------------- the slow pot (1.0 case 'pot2')
@@ -430,6 +504,10 @@ func pot2_prompt() -> Array:
 		if float(n.get("fire", 100.0)) < 25.0:
 			return ["The slow pot is off the boil", "Feed the fire", true]
 		return ["The slow pot is simmering", "%d%% · it looks after itself" % int(float(P.cook) * 100.0), true]
+	if n.get("cutUp") and int(n.get("potCount", 0)) > 0 and n.get("pot") == "empty":
+		return ["The rest goes in the pot over the fire", "", true]
+	if n.get("veg") and not n.get("cutUp"):
+		return ["Chop it all up first", "On the block by the hearth", true]
 	if n.get("veg"):
 		return ["Tip the basket into the slow pot", Recipes.RECIPES[n.veg].name.to_lower() + " · cooks by itself, no stirring", false]
 	if not _basket().is_empty():
@@ -458,6 +536,7 @@ func _use_pot2() -> void:
 		P.dish = n.veg
 		P.ings = _basket().duplicate()
 		n["veg"] = null
+		n["cutUp"] = false
 		n["basket"] = []
 		P.state = "cooking"
 		P.cook = 0.0
@@ -617,11 +696,13 @@ func _build_bowl(hands: Hands) -> Node3D:
 
 func _build_basket(hands: Hands) -> Node3D:
 	var g := Node3D.new()
+	if _n().get("cutUp"):
+		return _build_board(hands, g)
 	var o := Hands.clone_item("Item_basket")
 	if o == null:
 		return null
 	o.scale = Vector3.ONE * 0.95
-	o.position = Vector3(-0.08, -0.13, -0.04)   # by its handle, the handle top in your fist, the basket in view (lower and it sits under the screen edge)
+	o.position = Vector3(-0.42, -0.14, -0.04)   # in your left hand, so the right one is free to throw; by its handle, the basket in view (lower and it sits under the screen edge)
 	g.add_child(o)
 	var b := _basket()
 	for i in b.size():
@@ -633,14 +714,45 @@ func _build_basket(hands: Hands) -> Node3D:
 		ing.position = Vector3((i - 1) * 0.072, 0.106 + (0.004 if i == 1 else 0.0), (i % 2) * 0.035 - 0.015)
 		ing.rotation.y = i * 1.3
 		o.add_child(ing)
-	var S := {"part": "HandleCore", "top": true}
+	var S := {"part": "HandleCore", "top": true, "shoulder": Hands.SHOULDER_L}
 	var spec := hands._seat_spec(g, g, S)
 	if not spec.is_empty():
-		var arm := hands._make_arm(spec, false)
+		var arm := hands._make_arm(spec, true)
 		if arm:
 			g.add_child(arm)
 			hands._seat_contact(g, arm, S)
-	_built["veg"] = ",".join(b)
+	_built["veg"] = _held_key()
+	return g
+
+
+func _held_key() -> String:
+	return "%s %s %d" % [",".join(_basket()), _n().get("cutUp"), prep.bits.size()]
+
+
+## The board with what you chopped on it, its grip in your left hand, any jug standing at the back.
+func _build_board(hands: Hands, g: Node3D) -> Node3D:
+	prep.lay_out()
+	var o := Node3D.new()
+	o.position = Vector3(-0.36, -0.03, -0.08)
+	o.rotation = Vector3(0.10, PI / 2.0 - 0.25, 0.0)
+	g.add_child(o)
+	o.add_child(kitchen_part("Kitchen_board"))
+	for q in prep.bits:
+		var m := pot.loose(q.kind)
+		m.position = Vector3(q.s, PrepGame.TOP + q.r * 0.75, q.l)
+		m.rotation.y = q.yaw
+		o.add_child(m)
+	var i := 0
+	for k in _basket():
+		if k in PrepGame.POURED:
+			var j := Hands.clone_item(Recipes.ING[k].model)
+			j.position = Vector3(0.115, PrepGame.TOP, -0.045 + i * 0.09)
+			o.add_child(j)
+			i += 1
+	var arm := hands._make_arm({"at": Vector3(-0.262, 0.005, 0.0), "dir": Vector3(-1.0, -0.6, -0.3), "along": Vector3.RIGHT, "pose": "grip"}, true)
+	if arm:
+		o.add_child(arm)
+	_built["veg"] = _held_key()
 	return g
 
 
@@ -649,159 +761,33 @@ func _refresh_held() -> void:
 	var h := _hands()
 	if h == null or not _built.has(h.held_key):
 		return
-	var now := ",".join(_basket()) if h.held_key == "veg" else str(_n().get("bowlDish"))
+	var now := _held_key() if h.held_key == "veg" else str(_n().get("bowlDish"))
 	if now != _built[h.held_key]:
 		h.held_key = "~"   # Hands._process sees a different key and builds again
 
 
 # ---------------------------------------------------------------- the soup you see (1.0 pot.userData, updateSoup)
 
-const SOUP_SHADER := """
-shader_type spatial;
-render_mode cull_disabled;
-uniform vec4 tint : source_color = vec4(0.79, 0.47, 0.18, 1.0);
-uniform float hot = 1.0;
-float wave(vec2 p, float t) {
-	float r = length(p);
-	return (sin(p.x * 40.0 + t * 3.1) * 0.5 + sin(p.y * 34.0 - t * 2.4) * 0.5 + sin(r * 55.0 - t * 5.0) * 0.4) * 0.0035 * hot * (1.0 - r / 0.19);
-}
-void vertex() {
-	vec2 p = VERTEX.xz;
-	float t = TIME;
-	VERTEX.y += wave(p, t);
-	float e = 0.004;
-	NORMAL = normalize(vec3(wave(p - vec2(e, 0.0), t) - wave(p + vec2(e, 0.0), t), 2.0 * e, wave(p - vec2(0.0, e), t) - wave(p + vec2(0.0, e), t)));
-}
-void fragment() {
-	ALBEDO = tint.rgb;
-	EMISSION = vec3(0.227, 0.102, 0.02);
-	ROUGHNESS = 0.35;
-}
-"""
-
-
-func _disc(r: float, seg: int, rings: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	var ring := func(i: int, k: int) -> Vector3:
-		var a := k / float(seg) * TAU
-		var rr := r * i / float(rings)
-		return Vector3(cos(a) * rr, 0, sin(a) * rr)
-	for i in rings:
-		for k in seg:
-			var a: Vector3 = ring.call(i, k)
-			var b: Vector3 = ring.call(i, k + 1)
-			var c: Vector3 = ring.call(i + 1, k + 1)
-			var d: Vector3 = ring.call(i + 1, k)
-			if i == 0:
-				for v in [a, d, c]:
-					st.add_vertex(v)
-			else:
-				for v in [a, d, c, a, c, b]:
-					st.add_vertex(v)
-	return st.commit()
-
-
-static var _soup_shader: Shader
-
-
-static func soup_shader() -> Shader:   # one for all, so it compiles once (LoadingScreen._warm_shaders)
-	if _soup_shader == null:
-		_soup_shader = Shader.new()
-		_soup_shader.code = SOUP_SHADER
-	return _soup_shader
-
-
 func _build_pot() -> void:
-	_pot = Node3D.new()
-	_pot.name = "PotSoup"
-	_pot.position = POT_AT
-	add_child(_pot)
-	soup = MeshInstance3D.new()
-	soup.mesh = _disc(SOUP_R, 24, 6)
-	_mat = ShaderMaterial.new()
-	_mat.shader = soup_shader()
-	soup.material_override = _mat
-	soup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	soup.visible = false
-	_pot.add_child(soup)
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.91, 0.66, 0.38, 0.85)
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bm.roughness = 0.2
-	var sphere := SphereMesh.new()   # tiny effect specks, not props: a few triangles each
-	sphere.radius = 0.012
-	sphere.height = 0.024
-	sphere.radial_segments = 8
-	sphere.rings = 4
-	sphere.material = bm
-	for i in 7:
-		var b := MeshInstance3D.new()
-		b.mesh = sphere
-		b.visible = false
-		b.set_meta("t", -randf())
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		soup.add_child(b)
-		_bubbles.append(b)
-	var chunk := SphereMesh.new()
-	chunk.radius = 0.016
-	chunk.height = 0.03
-	chunk.radial_segments = 5
-	chunk.rings = 3
-	var cols := [0xE07B2C, 0xF2E6C8, 0x6E8B4A, 0xE07B2C, 0xD9A55A]
-	for i in 5:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color.hex((cols[i] << 8) | 0xFF)
-		m.roughness = 0.8
-		var c := MeshInstance3D.new()
-		c.mesh = chunk
-		c.material_override = m
-		c.set_meta("a", i * 1.26)
-		c.set_meta("r", 0.05 + (i % 3) * 0.035)
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		soup.add_child(c)
-		_bits.append(c)
-	# a wooden ladle resting in the pot; it sweeps round the pot when you stir (kitchen.glb, built in Blender)
-	ladle = Node3D.new()
-	ladle.name = "LadlePivot"
-	_pot.add_child(ladle)
-	var ld := _kitchen.find_child("Kitchen_ladle", true, false)
-	if ld:
-		var l := ld.duplicate() as Node3D
-		l.transform = Transform3D(Basis(Vector3.BACK, -0.42), Vector3(0.075, -0.05, 0))
-		ladle.add_child(l)
+	pot = SoupPot.new(_kitchen)
+	pot.position = POT_AT
+	add_child(pot)
+	soup = pot.surface
+	ladle = pot.ladle
 
 
 func _look(dt: float) -> void:
 	var n := _n()
-	var count := int(n.get("potCount", 0))
-	soup.visible = count > 0
-	var t := Time.get_ticks_msec() / 1000.0
-	var hot := 1.0 if n.get("pot") == "cooking" and float(n.get("fire", 100.0)) >= 25.0 else (0.55 if n.get("pot") == "ready" else 0.15)
-	if soup.visible:
-		soup.position.y = -0.05 + mini(count, 3) * 0.03
-		_mat.set_shader_parameter("tint", Recipes.color(n.get("potDish")))
-		_mat.set_shader_parameter("hot", hot)
-		for b in _bubbles:
-			var k: float = b.get_meta("t") + dt * (0.6 + hot * 1.4)
-			if k >= 1.0:
-				k = -randf() * (1.5 - hot)
-				var a := randf() * TAU
-				var r := randf() * 0.13
-				b.position = Vector3(cos(a) * r, 0, sin(a) * r)
-			b.set_meta("t", k)
-			b.visible = k > 0.0 and hot > 0.2
-			if b.visible:
-				b.scale = Vector3.ONE * (0.3 + k * 1.1)
-				b.position.y = 0.004 + k * 0.006
-		for i in _bits.size():
-			var c := _bits[i]
-			var a: float = c.get_meta("a") + t * 0.25 * (1.0 + hot)
-			c.position = Vector3(cos(a) * c.get_meta("r"), 0.004 + sin(t * 2.0 + i) * 0.003 * (1.0 + hot), sin(a) * c.get_meta("r"))
-			c.rotation = Vector3(t + i, t * 0.7, 0)
-	if stir.stir.is_empty():
-		ladle.rotation.y = stir.stir_base + sin(t * 0.7) * 0.12   # idles with a lazy sway
+	_block_board.visible = not n.get("cutUp")
+	pot.scale = Vector3.ONE * (1.2 if GameState.has_up("bigpot") else 1.0)   # as InnDress._lived scales the iron
+	var held := not stir.stir.is_empty()
+	if prep.at_pot():   # out of the way, against the far side
+		stir.stir_base = lerp_angle(stir.stir_base, PI / 2.0, 1.0 - exp(-dt * 6.0))
+		ladle.rotation.y = stir.stir_base
+	elif not held:   # let go of, it drifts round with the broth
+		stir.stir_base = fmod(stir.stir_base + pot.spin_at(pot.reach) * 0.55 * dt, TAU)
+		ladle.rotation.y = stir.stir_base + sin(Time.get_ticks_msec() / 1000.0 * 0.7) * 0.06
+	pot.look(n, dt, Vector2(stir.stir.cx, stir.stir.cy).length() / 26.0 if held else -1.0, near_pot(SoupPot.NEAR))
 	if _slow_soup == null:
 		_slow_soup = get_parent().find_child("SlowSoup", true, false) as MeshInstance3D
 		if _slow_soup:
@@ -813,9 +799,54 @@ func _look(dt: float) -> void:
 			_slow_soup.material_override.albedo_color = Recipes.color(P.dish)
 
 
+## With the ladle in hand you lean over the pot: the view turns to it (a little right of it, so the pad beside it hides nothing) and closes in.
+func _lean_in(dt: float) -> void:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	if p == null or not "zoom" in p:
+		return
+	_pot_view(p, dt)
+	p.zoom = lerpf(p.zoom, 0.56 if stir.active() else 1.0, 1.0 - exp(-dt * 4.0))
+	p.hands.stow = move_toward(p.hands.stow, 1.0 if prep.at_pot() or not prep.chop.is_empty() else 0.0, dt * 5.0)
+	if absf(p.zoom - 1.0) < 0.001:
+		p.zoom = 1.0
+	if stir.stir.is_empty():   # the mouse is yours again
+		return
+	var to: Vector3 = to_global(POT_AT + Vector3(0, 0.07, 0)) - p.cam.global_position
+	var k := 1.0 - exp(-dt * 4.0)
+	p.rotation.y = lerp_angle(p.rotation.y, atan2(-to.x, -to.z) - 0.13, k)
+	p.cam.rotation.x = lerpf(p.cam.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()), k)
+
+
+## While you brush and pour, the view glides to one set spot before the hearth, wherever you stand, and back when you let go.
+func _pot_view(p: Node3D, dt: float) -> void:
+	p.still = prep.at_pot()
+	var was := _view
+	_view = move_toward(_view, 1.0 if prep.at_pot() else 0.0, dt / 0.5)
+	if _view == 0.0:
+		if was > 0.0 and _pot_cam.current:
+			p.cam.make_current()
+		return
+	if _pot_cam == null:
+		_pot_cam = Camera3D.new()
+		_pot_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_pot_cam)
+	if was == 0.0:
+		_pot_cam.near = p.cam.near
+		_pot_cam.far = p.cam.far
+		_pot_cam.cull_mask = p.cam.cull_mask
+		_pot_cam.attributes = p.cam.attributes
+		_pot_cam.make_current()
+	var e := smoothstep(0.0, 1.0, _view)
+	var eye := to_global(VIEW_AT)
+	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0, 0.15, 0)) - eye), eye)
+	_pot_cam.global_transform = (p.cam.get_global_transform_interpolated() as Transform3D).orthonormalized().interpolate_with(there, e)
+	_pot_cam.fov = lerpf(p.cam.fov, VIEW_FOV, e)
+
+
 func _process(dt: float) -> void:
 	_tick(dt)
 	_look(dt)
+	_lean_in(dt)
 	_guest_usables()
 	_refresh_held()
 
@@ -860,4 +891,159 @@ func _shots(dir: String) -> void:
 	n["handsFree"] = false
 	n["sel"] = "bowl"
 	await snap.call("cook_bowl.png", Vector3(0.38, 0.1, -0.6), 0.0, -0.15)
+	get_tree().quit()
+
+
+## `godot --path godot -- --inn --soup-shots <dir>`: the pot close up: just tipped in, simmering, mid-stir, let go, boiling, and each dish.
+func _soup_shots(dir: String) -> void:
+	await get_tree().create_timer(2.0).timeout
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var n := _n()
+	var cam := Camera3D.new()   # its own eye, nearer than the keeper's
+	cam.fov = 40.0
+	add_child(cam)
+	cam.look_at_from_position(to_global(POT_AT + Vector3(-0.12, 0.72, 0.85)), to_global(POT_AT + Vector3(0, 0.05, 0)))
+	var shown := get_tree().root.find_children("*", "CanvasLayer", true, false).filter(func(l): return l.visible)
+	var hud := func(on: bool) -> void:
+		for l in shown:
+			l.visible = on
+	var wait := func(secs: float, turns := 0.0) -> void:
+		var t := 0.0
+		while t < secs:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if turns != 0.0 and not stir.stir.is_empty():
+				stir.stir.cx = 22.0 * cos(t * TAU * turns)
+				stir.stir.cy = 22.0 * sin(t * TAU * turns)
+	var snap := func(file: String) -> void:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(file))
+	p.global_position = to_global(Vector3(0.38, 0.1, -1.0))
+	n["fire"] = 70.0
+	var look := func(y: float) -> void:
+		var to: Vector3 = to_global(POT_AT) - p.global_position
+		p.rotation.y = atan2(-to.x, -to.z)
+		p.cam.rotation.x = y
+	var args := OS.get_cmdline_user_args()
+	for list in [["potato", "carrot", "onion"], ["oats", "honey", "milk"]]:   # chopped, brushed in and poured, seen by the keeper
+		if "--prep" in args and not list[0] in args:   # one list a run, so two can run side by side
+			continue
+		n["pot"] = "empty"
+		n["potCount"] = 0
+		n["cutUp"] = false
+		n["basket"] = list.duplicate()
+		n["veg"] = "soup" if "carrot" in list else "porridge"   # known or not
+		n["sel"] = "veg"
+		p.global_position = to_global(BLOCK_AT + Vector3(0.1, -0.7, 0.95))
+		var bk: Vector3 = to_global(BLOCK_AT) - p.global_position
+		p.rotation.y = atan2(-bk.x, -bk.z)
+		p.cam.rotation.x = -0.75
+		await wait.call(1.0)
+		await snap.call("prep_%s_0.png" % list[0])
+		var film := func(name: String, frames: int, every: int, step: Callable) -> void:   # what moves, frame by frame, on one sheet
+			var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+			for i in frames * every:
+				step.call(i)
+				await get_tree().process_frame
+				if i % every == 0:
+					await RenderingServer.frame_post_draw
+					var im := get_viewport().get_texture().get_image()
+					im.convert(Image.FORMAT_RGB8)
+					im.resize(480, 270, Image.INTERPOLATE_BILINEAR)
+					sheet.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(i / every % 4 * 480, i / every / 4 * 270))
+			sheet.save_png(dir.path_join("film_%s_%s.png" % [list[0], name]))
+		prep.start_chop()
+		await wait.call(0.6)
+		await snap.call("prep_%s_1.png" % list[0])
+		await film.call("chop", 16, 18, func(_i):   # a cut on every notch, then its pieces hop over to their heap
+			var C := prep.chop
+			if C.is_empty():
+				return
+			var open: Array = C.cuts.filter(func(c): return not c.done)
+			if not open.is_empty() and C.down > 0.6:
+				var done: Array = C.cuts.filter(func(c): return c.done)
+				C.x = CozyChop.CX + open[0].x + prep.art._shift(done, open[0].x, done.reduce(func(t, c): return t + c.gap, 0.0))
+				prep.cut()
+			elif C.cuts.is_empty() and C.down > 0.4:
+				prep.cut())
+		prep.chop = {}
+		n["cutUp"] = true
+		await wait.call(0.9)
+		await snap.call("prep_%s_2.png" % list[0])
+		p.global_position = to_global(Vector3(0.38, 0.1, -1.0) if list[0] == "potato" else Vector3(-0.55, 0.1, -1.45))   # and from up close at the side
+		look.call(-0.62)
+		await wait.call(0.4)
+		await snap.call("prep_%s_3.png" % list[0])
+		if "--prep" in args:
+			hud.call(false)
+		prep.grab()
+		await film.call("up", 8, 5, func(_i): pass)
+		await wait.call(0.8)
+		await snap.call("prep_%s_4.png" % list[0])
+		await film.call("sweep", 16, 4, func(i): prep.move(Vector2(0, -8) if i % 40 < 34 else Vector2(30, 45)))
+		await snap.call("prep_%s_5.png" % list[0])
+		for i in 9:
+			prep.move(Vector2(i * 20 - 80, 260))
+			for j in 13:
+				prep.move(Vector2(0, -20))
+		await wait.call(0.6)
+		for i in 2:
+			if prep.jug != "":
+				await film.call(prep.jug, 16, 8, func(_i): prep.move(Vector2(0, -5) if prep.tilt < 0.95 else Vector2.ZERO))
+				await wait.call(1.5)
+		prep.release()
+	n["handsFree"] = true
+	hud.call(false)
+	cam.make_current()
+	cam.look_at_from_position(to_global(Vector3(-0.3, 0.70, -1.85)), to_global(Vector3(0.02, 0.26, -2.68)))
+	for f in [70.0, 20.0, 3.0]:
+		n["fire"] = f
+		await wait.call(1.2)
+		await snap.call("hearth_%d.png" % f)
+	if "--prep" in args:   # only the board and the jugs
+		get_tree().quit()
+		return
+	cam.look_at_from_position(to_global(POT_AT + Vector3(-0.12, 0.72, 0.85)), to_global(POT_AT + Vector3(0, 0.05, 0)))
+	n["fire"] = 70.0
+	p.global_position = to_global(Vector3(0.38, 0.1, -1.0))
+	n["pot"] = "cooking"
+	n["potDish"] = "soup"
+	n["potIngs"] = ["potato", "carrot", "onion"]
+	n["potCount"] = 3
+	n["cook"] = 0.0
+	n["boilAt"] = 0.0
+	cam.make_current()
+	hud.call(false)
+	await wait.call(0.25)
+	await snap.call("soup_1_tip.png")
+	await wait.call(2.5)
+	await snap.call("soup_2_simmer.png")
+	stir.grab(true)
+	await wait.call(2.6, 1.0)
+	n["cook"] = 0.2
+	await snap.call("soup_3_stir.png")
+	await wait.call(1.2, 2.4)
+	await snap.call("soup_4_fast.png")
+	stir.release()
+	stir.season = {}
+	await wait.call(0.7)
+	await snap.call("soup_5_letgo.png")
+	n["seasonN"] = 2
+	n["goodStirs"] = 8
+	n["boilT"] = 7.0
+	await wait.call(2.0)
+	await snap.call("soup_6_boil.png")
+	n["boilT"] = 0.0
+	for dish in ["stew", "porridge", "chowder", "fishstew"]:
+		n["potDish"] = dish
+		n["potIngs"] = Recipes.RECIPE_PARTS[dish].core + [Recipes.RECIPE_PARTS[dish].extra]
+		await wait.call(1.6)
+		await snap.call("soup_7_%s.png" % dish)
+	p.cam.make_current()
+	hud.call(true)
+	n["potDish"] = "soup"
+	n["potIngs"] = ["potato", "carrot", "onion"]
+	stir.grab(true)
+	await wait.call(2.5, 1.0)
+	await snap.call("soup_8_keeper.png")
 	get_tree().quit()
