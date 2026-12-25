@@ -73,6 +73,7 @@ var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame fo
 @onready var _door: Node3D = $Model.find_child("DoorL")
 var seat: Usable               ## "E: drive", anywhere on the cabin
 var parts: CarParts            ## hood, glass and wipers, cargo, plates, lights at dusk (car_parts.gd)
+var dents: CarDents            ## crash damage and what a crash throws about (car_dents.gd, crash_fx.gd)
 var trip: CarTrip              ## horn, radio, rattles, sticky door, breakdowns (car_trip.gd)
 var cockpit: CarCockpit        ## the driver's seat: wheel, mittens, dials, the first-person head (car_cockpit.gd)
 var lamps: CarLamps            ## F headlights, Z/C indicators (car_lamps.gd)
@@ -142,7 +143,8 @@ func _ready() -> void:
 	add_child(cockpit)
 	lamps = CarLamps.new()
 	add_child(lamps)
-	add_child(CarDents.new())
+	dents = CarDents.new()
+	add_child(dents)
 	trunk = CarTrunk.new()
 	add_child(trunk)
 	brush = CarBrush.new()
@@ -814,7 +816,7 @@ func _process(dt: float) -> void:
 		if _blend:
 			_climb(dt, hx)
 		else:
-			cockpit.cam.global_transform = hx
+			cockpit.cam.global_transform = dents.fx.kicked(hx)
 		var spd0 := Vector2(linear_velocity.x, linear_velocity.z).length()
 		cockpit.cam.fov = lerpf(cockpit.cam.fov, CarCockpit.FOV + 3.0 * clampf(spd0 / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
 		return
@@ -839,6 +841,7 @@ func _process(dt: float) -> void:
 	_arm = want if want < _arm else lerpf(_arm, want, 1.0 - exp(-3.0 * dt))
 	cam.global_position = aim + (at - aim) * _arm
 	cam.look_at(aim + _vel_s * 0.12)
+	cam.global_transform = dents.fx.kicked(cam.global_transform)
 	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
 	if _blend:
 		_climb(dt, cam.global_transform)
