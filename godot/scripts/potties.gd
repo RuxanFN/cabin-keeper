@@ -127,7 +127,9 @@ func animate(P: Dictionary, dt: float) -> void:
 	P.open += clampf(P.want - P.open, -dt * 1.6, dt * 1.6)
 	if P.door:
 		var e: float = P.open * P.open * (3.0 - 2.0 * P.open)
+		var was: float = P.door.rotation.y
 		P.door.rotation.y = P.swing * e
+		DoorSwing.sound(P.door, was, P.door.rotation.y, "shed")
 
 
 # ---------------------------------------------------------------- the keeper

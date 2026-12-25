@@ -267,6 +267,7 @@ func let_go() -> void:
 	var aim := _aim(i, _sway(t))
 	var from := _wind_pose(t)
 	_wind = {}
+	Sfx.play("axe_swing")
 	_swing = {"t": 0.0, "i": i, "hit": false, "over": false, "aim": aim, "peak": at_peak(t), "from": from, "up": 0.02 + 0.16 * (1.0 - _drawn(t))}
 	var work := blow(i, aim, _swing.peak)
 	var wounds: Array = GameState.n.pines[i].w.duplicate(true)
@@ -387,10 +388,11 @@ func hit_tree(i: int, aim := [], peak := false) -> void:
 	_kick((1.6 + done * 1.2) * (1.6 if work > 1.0 else (1.0 if good else 0.5)))
 	_chips_from(cut, side, done, good, peak)
 	var at := to_global(cut)
-	# the blade on top, the hollow of the notch coming up under it as it deepens (bake_fell_sfx.py)
+	# the blade on top, the hollow of the notch coming up under it as it deepens
 	Sfx.play("fell_hit", at, 1.0 - done * 0.35, 1.0, "SFX", 8.0)
 	if done > 0.3:
-		Sfx.play("fell_hit_deep", at, 0.35 + done * 0.65, 1.0, "SFX", 8.0)
+		Sfx.play("fell_deep", at, 0.35 + done * 0.65, 1.0, "SFX", 8.0)
+	Sfx.later(0.25, "fell_needles", 0.4 + done * 0.6)
 	if float(hp[i]) > 0.0:
 		if not good:
 			ch._note("Only bark. Aim for the open cut")
@@ -640,7 +642,7 @@ func cut_up(i: int) -> void:
 		return
 	R["lie"] = int(R.lie) - 1
 	var at: Vector3 = T.at + T.dir * 1.3 + Vector3.UP * 0.3
-	Sfx.play("fell_limbs" if int(R.lie) == 1 else "fell_hit_deep", to_global(at), 1.0, 1.0, "SFX", 8.0)
+	Sfx.play("fell_limbs" if int(R.lie) == 1 else "fell_deep", to_global(at), 1.0, 1.0, "SFX", 8.0)
 	_chips.fling(at, 10, WoodChips.WOOD + WoodChips.BARKED, Vector3(0.08, 0.04, 0.08),
 		func(): return Vector3(_rng.randf_range(-1.6, 1.6), _rng.randf_range(1.2, 2.6), _rng.randf_range(-1.6, 1.6)))
 	_kick(2.2)

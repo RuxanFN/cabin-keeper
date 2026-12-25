@@ -32,6 +32,7 @@ var _log: Node3D                         ## the log on the block
 var _log_mats: Array[MeshInstance3D] = []
 var felling: Felling                     ## the yard pines (null without a yard)
 var _raise := {}                         ## {t, x, y, by_key} while the axe is raised over the log
+var _tumbled := false                    ## the split pieces have been heard landing
 var _swing := {}                         ## {t, hit, target, from, up, hit_at}
 var _lift := 0.0
 var _axe_now: Dictionary = AXE_POSE.rest.duplicate()
@@ -166,7 +167,7 @@ func block_use() -> void:
 		var cold: bool = n.get("event", "") in ["coldsnap", "clear"]
 		n["logKind"] = "birch" if _rng.randf() < 0.07 else ("knot" if _rng.randf() < (0.3 if cold else 0.18) else null)
 		_tint_log(n.logKind)
-		Sfx.play("thud")
+		Sfx.play("log_set")
 		if n.logKind == "knot":
 			_note("A knotty one. The swing will buck: one more good hit, but it splits into extra firewood.")
 		elif n.logKind == "birch":
@@ -229,6 +230,7 @@ func chop_now(force := "") -> void:
 	if force != "":
 		grade = force
 	_raise = {}
+	Sfx.play("axe_swing")
 	_swing = {"t": 0.0, "hit": false, "target": "block", "grade": grade, "blade": Vector2(bx, by)}
 	_pad.S.hold = 0.55   # the pad plays the swing down; the burst comes when the blade lands
 	_pad.S.sw = {"t": 0.0, "hitT": null, "x": bx, "y": by, "grade": grade, "T": _target}
@@ -241,8 +243,7 @@ func do_chop(grade: String) -> void:
 		return
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
-	Sfx.play("axe")   # every blow (Christian's recording); the split sound comes when the log gives way (1.0 doChop)
-	Sfx.play("thock", null, 1.0, (150.0 + float(n.get("axeStreak", 0)) * 14.0) / 150.0)   # a woody thock under the chop
+	Sfx.play("axe_" + (grade if clean else "miss"))   # the split comes when the log gives way (1.0 doChop)
 	_kick = maxf(_kick, 2.6 if grade == "perfect" else (1.5 if grade == "good" else 1.3))
 	if clean:
 		n["chops"] = chops_needed()
@@ -273,6 +274,11 @@ func do_chop(grade: String) -> void:
 	_log.rotation.y += (_rng.randf() - 0.5) * 0.25
 	if int(n.chops) < chops_needed():
 		var f := float(n.chops) / chops_needed()
+		if _rng.randf() < 0.5:   # it holds: the log cracks, or keeps the blade a moment
+			Sfx.later(0.1, "log_crack")
+		else:
+			Sfx.later(0.06, "axe_stuck")
+			Sfx.later(0.34, "axe_free")
 		_crack.visible = true
 		_crack.scale = Vector3(0.5 + 0.5 * f, 0.4 + 0.8 * f, 1.0)
 		return
@@ -291,8 +297,10 @@ func do_chop(grade: String) -> void:
 		Sfx.jackpot()
 	if kind == "birch":
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
-	Sfx.play("split")
+	Sfx.play("split_" + ("pine" if kind == null else String(kind)))
+	Sfx.later(0.2, "chips_snow")
 	_start_split()
+	_tumbled = false
 	if not last_t.is_empty():
 		_pad.S.split = {"t": 0.0, "T": last_t, "kind": kind, "fall": null}
 		_pad.S.hold = 1.15
@@ -441,7 +449,9 @@ func _update_split(dt: float) -> void:
 					P.tv *= -0.5
 					P.v.x *= 0.45
 					P.v.z *= 0.45
-					Sfx.play("thud")
+					if not _tumbled:   # one recording holds all three pieces coming down
+						_tumbled = true
+						Sfx.play("halves_tumble")
 				else:
 					P.v = Vector3.ZERO
 					P.tilt = -PI / 2.0

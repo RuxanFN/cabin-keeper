@@ -11,6 +11,7 @@ const SCREEN_AT := Vector3(0, 2.6, -15.50)
 
 var _bulbs: Array[StandardMaterial3D] = []      ## this cinema's own copies, in chase order
 var _t := 0.0
+var _pop := AudioStreamPlayer3D.new()           ## the popcorn machine, popping while the place is open
 
 
 func _ready() -> void:
@@ -37,10 +38,20 @@ func _ready() -> void:
 	film.material_override = m
 	film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(film)
+	_pop.stream = Sfx.looped(Sfx.PADS + "loop_popcorn.wav")
+	_pop.bus = "SFX"
+	_pop.unit_size = 3.0
+	_pop.max_distance = 16.0
+	_pop.position = counter + Vector3.UP * 1.3
+	add_child(_pop)
 
 
 func _process(dt: float) -> void:
 	_t += dt
+	var cam := get_viewport().get_camera_3d()
+	var popping := open_now() and cam != null and cam.global_position.distance_to(_pop.global_position) < _pop.max_distance
+	if popping != _pop.playing:
+		_pop.playing = popping
 	var lit := int(_t / STEP) % 3
 	for k in 3:
 		_bulbs[k].emission_energy_multiplier = BRIGHT if k == lit else DIM
@@ -59,4 +70,6 @@ func check() -> String:
 		seen[on[0]] = true
 	if seen.size() != 3:
 		return "cinema: the marquee's bulbs don't chase"
+	if _pop.stream == null or (_pop.stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_FORWARD:
+		return "cinema: the popcorn machine has no sound"
 	return "" if has_node("Film") else "cinema: no film on the screen"

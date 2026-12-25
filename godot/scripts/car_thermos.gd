@@ -101,7 +101,7 @@ func _drink() -> void:
 	var n := GameState.n
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + WARM)
 	n["cozy"] = maxf(float(n.get("cozy", 0.0)), 45.0)
-	Sfx.play("sip", car.global_position + Vector3.UP, 0.9)
+	Sfx.play("eat_drink", car.global_position + Vector3.UP, 0.9)
 	if sips() == 0:
 		_note("The last of the cocoa. Still warm.")
 

@@ -31,6 +31,7 @@ func open(p: CozyTreat, at: Vector3, on_done: Callable) -> void:
 	_at = at
 	_done = on_done
 	_hold = HOLD
+	Sfx.play("pad_open")
 
 
 func close() -> void:
@@ -49,6 +50,8 @@ func _process(dt: float) -> void:
 			if _hold <= 0.0 or pad is CozyPick:
 				var p := pad
 				close()
+				if not p is CozyPick:
+					Sfx.play("pad_close")
 				_done.call(p)   # may open the next one
 		elif not tr.near(_at, 2.6):
 			close()

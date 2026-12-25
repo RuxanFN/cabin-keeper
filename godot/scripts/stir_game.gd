@@ -46,7 +46,7 @@ func grab(by_key: bool) -> void:
 	if not stir.is_empty():
 		return
 	stir = {"by_key": by_key, "cx": 20.0, "cy": 0.0, "w": 0.0, "acc": 0.0, "last_a": 0.0, "spin": 0.0, "good": 0, "tt": 0.0, "n": 0, "hist": []}
-	Sfx.play("bubble")   # 1.0 stirGrab
+	Sfx.play("spoon_in")
 
 
 ## Mouse motion while the ladle is in hand: moves the point you are circling with, kept within 26 pad pixels.
@@ -100,6 +100,8 @@ func update_stir(dt: float) -> void:
 	s.w = lerpf(s.w, turned / span / TAU, 1.0 - exp(-dt * 6.0))
 	cook.ladle.rotation.y = stir_base - s.spin   # the real ladle goes round with you
 	var band := stir_band()
+	if s.w > 0.08:   # the broth goes round as fast as you do
+		Sfx.hold("stir", clampf(0.25 + 0.5 * s.w / band.y, 0.0, 1.0), clampf(0.8 + 0.3 * s.w / band.y, 0.8, 1.35))
 	if absf(s.acc) >= TAU:
 		s.acc = 0.0
 		# 1.0: graded on how long the whole circle took, not the needle, so one twitch doesn't spoil a turn
@@ -137,8 +139,10 @@ func pinch() -> void:
 	var d: float = v - season.c
 	var grade := "perfect" if absf(d) <= 0.045 else ("good" if absf(d) <= 0.13 else ("salty" if d > 0.0 else "bland"))
 	season.fall = {"t": 0.0, "v": v, "grade": grade}
-	Sfx.play("tick")
-	Sfx.play("pinch")   # 1.0: and the pinch hitting the broth (baked with its .15 s delay)
+	Sfx.play("salt" if season.kind == "salt" else "herbs")
+	if season.kind == "herbs":
+		Sfx.later(0.12, "pepper")
+	Sfx.later(0.3, "broth_fizz")
 
 
 func _finish_season() -> void:

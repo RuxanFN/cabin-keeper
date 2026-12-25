@@ -82,6 +82,8 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CandySticks", "PoShelfLabels", "PoShelfStamps", "PoParcelLabel", "PoShelfTwine", "PoParcelTwine", "PoNotes", "PoPins", "PoSortedMail",
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
+const NO_BELL := ["church", "police", "fire", "townhall", "library", "doctor"]   ## no welcome bell over these doors
+
 @export var title := "General Store"
 @export var kind := ""   ## "" (ITEMS), "grocery", "library", "townhall", "arcade", "church" or "records" (STOCK), "pets", "police", "fire", "music" or "doctor" (EAST), a food place (Menus.PLACES), "hardware" (the upgrade board), "post" (a crate), "clothing" (the wardrobe)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
@@ -106,6 +108,7 @@ var _was_open := true
 func _ready() -> void:
 	add_to_group("interactables")
 	door = DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0])   # Blender names the copies ShopDoor.001...
+	door.bell = not kind in NO_BELL
 	if TownFolk.CLERKS.has(kind):
 		var o: Vector3 = TownPlaces.PLACES[kind + "_door_out"].pos   # town space; the door's middle is halfway to _door_in
 		var n: Vector3 = (TownPlaces.PLACES[kind + "_door_in"].pos - o) * Vector3(1, 0, 1)
