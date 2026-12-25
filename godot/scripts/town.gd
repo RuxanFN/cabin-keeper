@@ -30,6 +30,7 @@ func prepare_zone() -> void:
 
 
 func _ready() -> void:
+	add_to_group("music_town")
 	if not _dressed:
 		_dress()
 

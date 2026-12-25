@@ -7,7 +7,7 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 1. Install **Godot 4.7.2** exactly (both of us on the same build): `winget install GodotEngine.GodotEngine --version 4.7.2`
 2. Copy the 1.0 models in (they are gitignored here): `node godot/tools/sync_assets.mjs`, then `godot_console --path godot --headless --import` once (it also registers the `class_name` scripts such as `Hands`; run it again after pulling new scripts)
    Then bake the colliders: `godot_console --headless --path godot -- --inn --bake-colliders`. `data/colliders.res` is not in git, since two branches that both change models could never merge it. Bake again after pulling or making model changes: without the file the game only loads slower, but a model reshaped with the same bounds and counts keeps its old collider until you do.
-   `node godot/tools/refresh_main.mjs` does all of this for the main folder, after pulling `main`. With `--here` it does it for the worktree you are in, without pulling. Both first copy what another worktree on the PC already imported from the same source and settings, so a texture is compressed once per PC. `godot/.godot/refreshed` there is the commit it last finished; `godot/.godot/refreshing` is there while it runs, and stays behind if it was cut off.
+   `node godot/tools/refresh_main.mjs` does all of this for the main folder, after pulling `main`. With `--here` it does it for the worktree you are in, without pulling. Both first copy what another worktree on the PC already imported from the same source and settings, so a texture is compressed once per PC. `godot/.godot/refreshed` there is the commit it last finished; `godot/.godot/refreshing` is there while it runs, and stays behind if it was cut off. Once the main folder is current, the script also deletes `godot/.godot/` in every other worktree not used for two days (no commit, edit in `godot/scripts/` or import); `--here` makes it again. Its test: `node godot/tools/test_refresh_main.mjs`.
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
 
 ## Title, splash, intro, cheats (PORT.md item 21)
@@ -60,8 +60,8 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
 - The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
   (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
-- Music and the fire crackle are copied by `sync_assets.mjs` (gitignored); the menu track is `lofi-winter.mp3` and the opening plays
-  `winter-morning.mp3` for now (1.0 synthesises both pieces in code, the audio pass can bake them).
+- The 12 OST tracks live in `assets/music/ost/`. The menu loops One More by the Fire and the opening plays All My Love, Ada.
+  `sync_assets.mjs` copies the three older records and the fire crackle.
 
 ## Controls
 Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
@@ -450,13 +450,28 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
 
 ## Cooking (port PR 7)
 `scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
-ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,
+ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), then it is chopped, brushed in and poured by hand (below) and cooks (`n.pot`,
 `n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
-`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The soup is a rippling disc shader with bubbles
-and bits; the ladle is `Kitchen_ladle` from `kitchen.glb` (`blender/build_kitchen.py`). `scripts/stir_game.gd`: hold E at the pot,
+`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The pot, its crane, the ladle and
+the floating pieces are in `kitchen.glb` (`blender/build_kitchen.py`; placed by `inn_dress.gd` as `kitchen:Item_cauldron`).
+`scripts/soup_pot.gd` (`SoupPot`) moves the soup: ten rings of broth that the ladle drags round and that drag each other (it takes a
+turn to get going, spins on after you let go, hollows in the middle), a 28 x 28 sheet of waves (the ladle's wake, bubbles, plops,
+splashes back off the iron), and the pieces of `n.potIngs`, which float, bump and get shoved. `THICK` and `MILKY` set each dish's body,
+`shaders/soup.gdshader` draws it. It only runs with the keeper within 5 m. The pot's inner width is in `WALL` there and `INNER` in the
+Blender script: change both. While you hold the ladle the view leans in (`Cooking._lean_in`, `Player.zoom`). Pictures:
+`godot --path godot -- --inn --soup-shots <dir>` (only the block, board and jugs, with film strips of the moves: add `--prep potato` or `--prep oats`; only the fire: `--prep hearth`). `scripts/stir_game.gd`: hold E at the pot,
 circle the mouse, keep the needle in the gold; let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
 are served through a Usable on every node in group `guests` that calls `guest.receive("food", {dish, ings, q, sp, cold, tier})`.
 `Hands.item_name(k)` gives hotbar names (a String or Callable per carried thing).
+**Getting it in the pot** (`scripts/prep_game.gd`, `PrepGame`, Kevin 2026-12-25): E at the butcher's block (`Cooking.BLOCK_AT`) opens the chop pad
+(`cozy_chop.gd`, `CozyChop`). It is a small solid world drawn in pixels: `_strip` finds each pixel's place on the ingredient once, `_piece` cuts any slice out of that
+with its cut face, and the blade (edge down, `swing`) is hidden by the slices in front of it. The cut goes where the knife is, not where the notch was. Even
+cuts give `n.prepPts` (0-2), a head start on the first star; `n.cutUp` turns the basket into the board in your left mitten. At the pot hold E: mouse up
+sweeps the real pieces off the board (`move`), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
+on `Fire.SNOW_LAYER` with their own light, because the hearth's own light burns them white that close. No hand in the pad, and no fingers on mittens anywhere (Kevin).
+**The fire's logs** are `Hearth_logs` / `Hearth_coals` in the same Blender script; `shaders/hearth.gdshader` glows by the vertex colours' alpha.
+While the board or a jug is up the view glides to one set camera (`Cooking._pot_view`, `VIEW_AT`, `VIEW_FOV`), the same from wherever you stand, and your feet stay put.
+The chop pad is the big one in the middle (`CozyPad.big`, `PadFrame.big`).
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.
@@ -779,9 +794,10 @@ P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Bisc
 ## Audio (port PR 22)
 - `scripts/audio.gd` is the `Sfx` autoload. Buses Master (x.9 like 1.0), Music, Ambience, SFX, Voice; the pause menu and title sliders write `GameState.settings` and `Sfx.apply_volumes()` (every frame) maps them: music bus = slider x .55 (tracks play at 1.1x, 1.0's numbers), ambience and effects = slider, and a slider at 0 mutes its bus.
 - Entry point: `Sfx.play("chop")`, `Sfx.play("step_out", pos, vol)` (a Vector3 plays it positionally), `Sfx.step(pos, soft, run, vol)`, `Sfx.voice(base)` (talking blip on the Voice bus), `Sfx.clock_strike(n)`. Other scripts make only these one-line calls.
-- Beds and events once `n.live`: the night's music (the three mp3 tracks, random start, in turn), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
+- Beds and events once `n.live`: music chosen between songs by location, time and activity (a record on the gramophone plays once, `Sfx.play_record`, then 6 s of quiet and the night's music again), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
 - `tools/bake_sfx.mjs` (`node godot/tools/bake_sfx.mjs`, needs Edge or Chrome) cuts 1.0's `env/noiseHit/tone/grain/woodTap` and `SFX` out of `cabin-keeper.html` and renders each sound several times through an `OfflineAudioContext` to `assets/sfx/baked/<name>_<i>.wav` plus `index.json`. These files ARE committed (the rest of `assets/sfx/` is not). WAV, not ogg: there is no ogg encoder on the dev machines; swap the extension in the bake and in `audio.gd` if one turns up.
 - Hooked so far: footsteps (keeper by surface, NPCs from `NpcPrints.stepped`), chop/split, the door, soup and cocoa sips, cookie munch, serving, stirring bubbles, coins at the morning tally, casting and the bite, the cat's meow and purr, the clock strike.
+- **Vinyl shelf (Kevin, 2026-12-25; design `docs/superpowers/specs/2026-12-25-vinyl-shelf-design.md`):** `scripts/vinyl.gd` (`Vinyl`, added by `inn.gd`) is the shelf on the back wall and the gramophone, both there with `g.gifts.record`. E at the shelf leans in (`ui_open`, so the clock waits), A/D or the wheel slides sleeves out, E takes one (`n.vinyl`, `Hands.carried`), E at the gramophone puts it on (`g.platter`, saved; the old one comes back to the hands), and the sleeve of the one that is on stands on top. The tonearm is hung on a pivot in code, so `GramTonearm`, `GramSoundbox`, `Record` and `GramDiscLabel` must keep their names, and `StaticBatch.MOVING` leaves the gramophone alone. A new song: a line in `Sfx.RECORDS`, a cover in `cabin-keeper/blender/record_covers.py` (the atlas has room for 15), then `build_vinyl_shelf.py` (`COUNT`) and `check_vinyl.gd`. Pictures: `-- --inn --all-up --vinyl-shots <dir> [browse|hands|close]`. The check is in `-- --check`.
 - Not ported: 1.0's generated songs (the tracks loop instead), the draft whistle, hiss and room-tone beds, wind muffle filtering, the master compressor, snow-depth steps and stereo pan. Voice clips: 1.0 retired its voice lines (`VOICES` is empty), so `assets/voice/` is not copied and nothing plays them; the Voice bus is ready for them. The title, splash and intro still play their own mp3s with their own `volume_db`.
 - Not hooked yet (sound exists in the bake, call `Sfx.play(name)` where the system lives): shovel, sauna, the notebook and shop sounds (`page_up`, `page_down`, `flip`, `scribble`, `ding`, `gift`, `chime`), pond lapping (`lap`), wind chimes (`windchime0-4`), `knock`, `nail`, `pickup`, `wood`, `plop`, `jump`/`land_*`.
 - `check_audio.gd`: buses exist, 0 mutes each of the three sliders' buses, every baked sound loads, `hour_struck(2)` plays two strikes, a step and a voice blip reach `Sfx.play`.

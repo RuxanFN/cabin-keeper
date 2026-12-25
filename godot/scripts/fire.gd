@@ -7,6 +7,7 @@ extends Node3D
 ## (made by splitting logs: chopping.gd). The flames and the hearth light follow `n.fire`.
 ## Not here yet: drafts (1.0 switched them off), the fire pit and brazier (outside PR), the cat's fire warning, events.
 
+const LOGS_X := -0.12      ## the logs lie this far left of the hearth's middle, clear of the pot's belly
 const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
 const HEARTH_USE := Vector3(0.2, 0, -2.45)   ## in the firebox: aim at the fire, not the floor by the rug
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (clay_cabin.glb)
@@ -16,8 +17,8 @@ const DOOR_BLOCK := 32                         ## physics layer only the keeper 
 var _light: OmniLight3D
 var _flames: GPUParticles3D
 var _pop := 3.0   ## s to the next crackle
-var _char: StandardMaterial3D
-var _bark: StandardMaterial3D   ## the fire logs' own bark, darkened by the fire, with a faint ember glow
+var _glow: StandardMaterial3D   ## the hot coals
+var _logs: ShaderMaterial       ## the logs, glowing in their cracks
 var _embers: GPUParticles3D
 var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
 var _door_block: StaticBody3D
@@ -291,9 +292,9 @@ func _show(dt := 0.0) -> void:
 	var f: float = clampf(float(GameState.n.fire) / 100.0, 0.0, 1.0)
 	var on: bool = f > 0.04
 	_flames.visible = on
-	_char.emission_energy_multiplier = 0.04 + f * 0.22
-	if _bark:
-		_bark.emission_energy_multiplier = 0.01 + f * 0.05
+	var heat := (0.1 + f * 1.6) * (0.85 + 0.15 * sin(_t * 2.3))
+	_glow.emission_energy_multiplier = heat
+	_logs.set_shader_parameter("glow", heat * 1.6)
 	_flames.scale = Vector3(0.62 + f * 0.43, 0.3 + f * 0.85, 0.62 + f * 0.43)
 	if on:
 		_pop -= dt
@@ -331,7 +332,7 @@ static func _hsl_full(h: float, l: float) -> Color:
 ## A burst when the fire takes a piece, and a few at a time when a log crackles; they skip on the hearthstone.
 func _build_embers() -> void:
 	_embers = Fx.sparks(40, 1.3, Vector2(0.2, 0.06), 1.5, true)
-	_embers.position = FIRE_AT + Vector3(-0.38, 0.2, -0.15)
+	_embers.position = FIRE_AT + Vector3(-0.38 + LOGS_X, 0.2, -0.15)
 	var pm := _embers.process_material as ParticleProcessMaterial
 	pm.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
 	pm.collision_bounce = 0.35
@@ -347,7 +348,7 @@ func _build_embers() -> void:
 ## firebox's top so none float into the room.
 func _build_sparks() -> void:
 	_sparks = Fx.sparks(22, 1.3, Vector2(0.22, 0.08), 0.6)
-	_sparks.position = FIRE_AT + Vector3(-0.38, 0.15, -0.15)
+	_sparks.position = FIRE_AT + Vector3(-0.38 + LOGS_X, 0.15, -0.15)
 	_sparks.visibility_aabb = AABB(Vector3(-0.6, -0.2, -0.4), Vector3(1.2, 1.4, 0.8))
 	add_child(_sparks)
 
@@ -355,56 +356,31 @@ func _build_sparks() -> void:
 ## The flames on the logs, scaled by how high the fire is.
 func _build_flames() -> void:
 	_flames = Fx.flames(30, Vector2(0.2, 0.06), 0.6)
-	_flames.position = Vector3(0, 0.27, -2.67)
+	_flames.position = Vector3(LOGS_X, 0.30, -2.67)
 	_flames.visible = false
 	add_child(_flames)
 	_build_logs()
 
 
-## 1.0's three charred logs and the coal bed under the flames (fireLogs).
+## The wood on the fire and the coals under it (kitchen.glb, build_kitchen.py `hearth`); the glowing faces breathe with the fire.
 func _build_logs() -> void:
-	var root := Node3D.new()
-	root.position = Vector3(0, 0.2, -2.68)
-	add_child(root)
-	_char = StandardMaterial3D.new()
-	_char.albedo_color = Color8(0x2a, 0x1d, 0x16)
-	_char.roughness = 1.0
-	_char.emission_enabled = true
-	_char.emission = Color8(0xff, 0x4a, 0x12)
-	for l in [[-0.16, 0.35, 0.0], [0.16, -0.35, 0.0], [0.0, 0.05, 0.11]]:   # the woodpile's bark log (Item_log, 0.45 long, r .108), charred
-		var lg := Hands.clone_item("Item_log")
-		if lg == null:
-			continue
-		lg.position = Vector3(l[0] * 0.7, l[2], 0)
-		lg.basis = Basis(Vector3.UP, l[1]) * Basis(Vector3.RIGHT, l[0] * 9.0) * Basis.from_scale(Vector3(1.07, 0.72, 0.72))   # turned a little each, so the bark ridges differ
-		for mi in InnDress.meshes(lg):
-			if String(mi.name).contains("Bark"):
-				if _bark == null:   # the bark's own colours and texture, sooty, so its ridges still read in the firelight
-					_bark = (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
-					_bark.albedo_color = _bark.albedo_color * Color(0.42, 0.36, 0.32)
-					_bark.emission_enabled = true
-					_bark.emission = Color8(0xff, 0x4a, 0x12)
-				mi.material_override = _bark   # the glow breathes with the fire (flicker below)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(lg)
-	var coal := StandardMaterial3D.new()
-	coal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	coal.albedo_color = Color8(0xff, 0x6a, 0x20)
-	var dark := StandardMaterial3D.new()
-	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dark.albedo_color = Color8(0x2a, 0x1a, 0x14)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	for i in 16:
-		var r := 0.03 + rng.randf() * 0.025
-		var sm := SphereMesh.new()
-		sm.radius = r
-		sm.height = r * 2.0 * 0.55
-		sm.radial_segments = 5
-		sm.rings = 3
-		var c := MeshInstance3D.new()
-		c.mesh = sm
-		c.material_override = coal if i % 3 != 0 else dark
-		c.position = Vector3((rng.randf() - 0.5) * 0.7, -0.02, (rng.randf() - 0.5) * 0.25)
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(c)
+	var lib := (load("res://assets/models/kitchen.glb") as PackedScene).instantiate()
+	for part in ["Hearth_logs", "Hearth_coals"]:
+		var m := (lib.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
+		m.position = Vector3(LOGS_X, 0.235, -2.68)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
+			mat.vertex_color_use_as_albedo = true   # the import leaves it off
+			if mat.resource_name == "HearthWood":
+				_logs = ShaderMaterial.new()
+				_logs.shader = preload("res://shaders/hearth.gdshader")
+				m.set_surface_override_material(i, _logs)
+			if mat.resource_name == "HearthEmber":
+				if _glow == null:
+					_glow = mat.duplicate()
+					_glow.emission_enabled = true
+					_glow.emission = Color8(0xff, 0x4a, 0x12)
+				m.set_surface_override_material(i, _glow)
+		add_child(m)
+	lib.free()

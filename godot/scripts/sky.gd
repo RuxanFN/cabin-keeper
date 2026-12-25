@@ -513,6 +513,7 @@ func _build_inn_lights() -> void:
 		gl.global_basis = glass.global_basis if out.dot(glass.global_basis.z) > 0.0 else glass.global_basis.rotated(Vector3.UP, PI)
 	_spill = _omni("WindowSpill", 0xff9a50, 6.5, 2.0, SPILL_AT)
 	_fill = _omni("RoomFill", 0xffb37a, 9.0, 2.0, FILL_AT)
+	_fill.light_volumetric_fog_energy = 0.0   # no lamp hangs there: the haze drew a glowing ball in the middle of the room
 	_candle = _omni("CandleLight", 0xffc27a, 4.0, 2.0, CANDLE_AT)
 	_tree = _omni("TreeLight", 0xffc27a, 4.5, 2.0, TREE_AT)
 	_pantry = _omni("PantryLight", 0xffb86a, 3.2, 1.8, PANTRY_AT)

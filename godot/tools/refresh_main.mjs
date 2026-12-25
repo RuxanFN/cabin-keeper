@@ -4,12 +4,15 @@
 // A big pull can import for over an hour: run it in the background. If it is cut off, run it again: it goes on where it stopped.
 // Files another worktree on this PC has already imported are copied from there, so a texture is compressed once per PC.
 // With --here it does the same for the worktree you are in, without pulling: copies the models, imports, bakes the colliders.
+// Once the main folder is current, it also deletes the import cache (up to 8 GB each) of every worktree not used for two days.
+// --here brings one back. --dry only lists them.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const MIN = 60_000;
+const IDLE_DAYS = 2;
 const godot = process.env.GODOT || (process.platform === 'win32' ? 'godot_console' : 'godot');
 const dry = process.argv.includes('--dry');
 const here = process.argv.includes('--here');
@@ -54,6 +57,7 @@ if (!here) {
   const cutOff = refusedOrCutOff();
   if (!cutOff && done === want && git('rev-parse', 'HEAD') === want && fs.existsSync(path.join(project, 'data', 'colliders.res'))) {
     console.log(`${main} is up to date (${want.slice(0, 8)})`);
+    clearIdleCaches();
     process.exit(0);
   }
   console.log(`${main}: ${git('rev-list', '--count', 'HEAD..origin/main')} new commits, last refreshed at ${done.slice(0, 8) || 'never'}`);
@@ -83,6 +87,31 @@ console.log(`colliders baked in ${bake.secs} s`);
 if (!here) fs.writeFileSync(stamp, want);
 fs.rmSync(busy);
 console.log(`${root} is ${here ? 'imported' : `up to date (${want.slice(0, 8)})`}`);
+if (!here) clearIdleCaches();
+
+// Deletes only godot/.godot, which an import makes again. Never the main folder's, nor that of the worktree this runs from.
+// shortcut: a game left running for two days in an untouched worktree loses its cache too; look for its process if that ever happens
+function clearIdleCaches() {
+  const mine = path.resolve(run('finding this folder', 'git', ['rev-parse', '--show-toplevel']).out);
+  for (const folder of folders.slice(1)) {
+    const cache = path.join(folder, 'godot', '.godot');
+    if (!fs.existsSync(cache)) continue;
+    if (path.resolve(folder) === mine) {
+      if (!dry) fs.utimesSync(cache, new Date(), new Date());   // in use again: the next session's run must leave it alone
+      continue;
+    }
+    try {
+      const gitDir = path.resolve(folder, fs.readFileSync(path.join(folder, '.git'), 'utf8').replace(/^gitdir:/, '').trim());
+      const used = [path.join(gitDir, 'index'), path.join(gitDir, 'logs', 'HEAD'), cache, path.join(cache, 'imported'),
+        path.join(folder, 'godot', 'scripts')].map(f => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0);
+      if (Date.now() - Math.max(...used) < IDLE_DAYS * 24 * 60 * MIN) continue;
+      if (!dry) fs.rmSync(cache, { recursive: true, force: true });
+      console.log(`${dry ? 'would delete' : 'deleted'} the idle import cache of ${path.basename(folder)}`);
+    } catch (e) {
+      console.error(`could not delete ${cache}: ${e.message}`);   // the refresh itself is done
+    }
+  }
+}
 
 // Stops here if another refresh is running; true if the last one was cut off.
 // shortcut: another program can get a dead run's process id; then delete the file by hand, as the message says

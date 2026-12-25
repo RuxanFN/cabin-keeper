@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The pixel opening: four scenes (mountain, cabin, Grandma Ada's letter, Biscuit by the hearth), same lines and timing as
 ## 1.0's intro.js. The scenes are stills baked from it by tools/bake_intro.mjs (assets/intro/<scene>_<n>.png) that fade into
 ## each other, with the typed lines and the letter drawn here. Space: next scene. Esc: skip. Click or E at the letter's end: go on.
-## Emits `done` when it ends; the caller decides what comes next. Music is winter-morning.mp3 (1.0 synthesises its own piece).
+## Emits `done` when it ends; the caller decides what comes next. Music is All My Love, Ada.
 
 signal done
 
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_black)
 	_music = AudioStreamPlayer.new()
-	var m = load("res://assets/music/winter-morning.mp3")
+	var m = load(Sfx.record_path("All My Love, Ada"))
 	if m:
 		_music.stream = m
 		var vol: float = GameState.settings.get("music", 0.55)
