@@ -55,8 +55,10 @@ static var _roots := {}   ## items / extras glTF scenes, instanced once and clon
 ## name: String}. `build` returns the held model with its mitten arms already placed (use hands._make_arm etc.).
 static var carried := {}
 
+const SHOULDER_L := Vector3(-0.55, -0.36, -0.12)
 var held_key := ""
 var extra := ""      ## a `carried` key held for a moment without being in the hotbar (snowballs.gd)
+var stow := 0.0      ## cooking.gd: 0..1, lowered out of view while your hands are at work over the pot
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
@@ -401,11 +403,11 @@ func _process(dt: float) -> void:
 	var vy: float = p.velocity.y if p is CharacterBody3D and not p.is_on_floor() else 0.0
 	_float = lerpf(_float, clampf(vy / Gait.JUMP, -1.0, 1.0) * -0.03, 1.0 - exp(-dt * 11.0))   # in a jump they are left behind a little, then carried up
 	_hand.position.y += (_float - (float(p.dip) if "dip" in p else 0.0) * 0.4) * bob_amt
-	_hand.position.y -= drop
+	_hand.position.y -= drop + stow * 0.5
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
 	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
-	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0
+	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0
 	_hold = lerpf(_hold, 0.0 if at_work else clampf(-pitch - HOLD_LOOK, 0.0, HOLD_MAX), 1.0 - pow(0.0005, dt))
 	_tuck = lerpf(_tuck, 0.0 if at_work else smoothstep(TUCK.x, TUCK.y, -pitch), 1.0 - pow(0.0005, dt))
 	_look = Basis(Vector3.RIGHT, _hold)
@@ -695,7 +697,7 @@ func _build_shovel(g: Node3D) -> bool:
 	var grip_at: Vector3 = at.call(bar_c)
 	# each forearm runs back toward its own shoulder, just below and behind the eye; the left elbow out to the side
 	var sh_r := ARM_SHOULDER - HAND_REST
-	var sh_l := Vector3(-0.55, -0.36, -0.12) - HAND_REST
+	var sh_l := SHOULDER_L - HAND_REST
 	g.set_meta("sgrip", grip)
 	g.set_meta("shaft", d)
 	g.set_meta("shoulders", [sh_r, sh_l])

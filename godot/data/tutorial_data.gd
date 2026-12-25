@@ -18,7 +18,7 @@ const GUIDE = [
 	],
 	[
 		"Cooking",
-		"Fill the basket at the pantry (soup: potato and carrot) and tip it into the pot. Stir in circles, let go, then pinch salt and herbs when the needle is in the gold. Recipes are in your notebook ({J})."
+		"Fill the basket at the pantry (soup: potato and carrot), chop it on the block by the fire, and brush it off the board into the pot. Stir in circles, let go, then pinch salt and herbs when the needle is in the gold. Recipes are in your notebook ({J})."
 	],
 	[
 		"Guests",

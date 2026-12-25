@@ -26,6 +26,8 @@ var _space_held := false
 var dip := 0.0       ## m the knees give, springing off and landing: the body (KeeperBody), the view and the hands sink by it
 var _dip_v := 0.0
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
+var lean := Vector3.ZERO   ## and the head over it, from where it stands
+var zoom := 1.0        ## closes the view in while something in hand needs a near look (Cooking._lean_in)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
@@ -263,12 +265,12 @@ func _wedged() -> bool:
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
 func _camera(dt: float, walking: bool) -> void:
 	var s: Dictionary = GameState.settings
-	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0))))   # narrower in the telescope (port PR 17) and the tower's binoculars
+	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0)))) * zoom   # narrower in the telescope (port PR 17) and the tower's binoculars
 	var b := float(s.get("bob", 1.0)) if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
 	_step_ease *= pow(0.0005, dt)
-	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - dip * b - sink, 0)
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - dip * b - sink, 0) + lean
 	if _blend.is_empty():
 		if cam.rotation.y != 0.0 or cam.rotation.z != 0.0:
 			cam.rotation = Vector3(cam.rotation.x, 0.0, 0.0)   # the camera only ever pitches on the body; a yaw left on it turned WASD round
@@ -329,6 +331,9 @@ func _pick_target() -> void:
 	var cat := Hands.cat_in_arms()
 	if cat:   # no hand left to use anything
 		get_tree().call_group("hud", "show_prompt", cat.arms_prompt())
+		return
+	if hands.stow > 0.0:   # both busy over the pot (Cooking._lean_in)
+		get_tree().call_group("hud", "show_prompt", "")
 		return
 	var text := ""
 	var from := cam.global_position

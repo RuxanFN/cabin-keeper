@@ -232,7 +232,7 @@ func _recipe(x: NbInk, k: String) -> void:
 	var st := []
 	if k == "fishstew":
 		st.append("Catch a fish off the dock.")
-	st.append_array(["E on each one at the pantry.", "E on the pot to tip them in.", "Hold E on the pot, circle the mouse.",
+	st.append_array(["E on each one at the pantry.", "Chop it at the block: click on the notches.", "Hold E on the pot, sweep it off the board.", "Hold E on the pot, circle the mouse.",
 		"Let go. Click on gold: salt, herbs.", "E on the pot for a bowl.", "E on a guest to serve it."])
 	row = x.steps(st, left, right, row)
 	var gl := NbContent._all().filter(func(g): return g.state != "none")
