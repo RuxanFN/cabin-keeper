@@ -1,5 +1,6 @@
 # Cuts Codex's clips (sounds.py says what is in them) into single takes and loops, and levels them. It makes no sound of its own.
 # Run: python godot/tools/pad_sounds/cut.py <dir of clips: <name>/*.wav> [out dir]   (needs numpy)
+# Only the sounds with a folder there are cut; the rest stay as they are.
 # Writes <name>_<i>.wav and loop_<name>.wav, 48 kHz mono, to assets/sfx/pads/. levels.json holds each sound's loudness (dBFS, the
 # RMS of its loudest 100 ms), balanced by Codex against the game's other sounds; every take of a sound gets the same one.
 import json
@@ -95,8 +96,9 @@ def scale(parts):
 def main(raw, out):
     levels = json.loads((HERE / 'levels.json').read_text('utf8')) if (HERE / 'levels.json').exists() else {}
     out.mkdir(parents=True, exist_ok=True)
-    bad, index = [], {}
-    for name in ALL:
+    bad = []
+    index = json.loads((out / 'index.json').read_text('utf8')) if (out / 'index.json').exists() else {}
+    for name in [n for n in ALL if (raw / n).is_dir()]:
         clips = [read(p) for p in sorted((raw / name).glob('*.wav'))]
         loop = name.startswith('loop_')
         if not clips or loop and len(clips) > 1:

@@ -40,7 +40,8 @@ const REST := 6.0      ## s of quiet after a record
 ## The mini-games' held-action loops. The icing is still tools/bake_pad_sfx.py's: no generated one sounded like a piping bag.
 const HOLDS := {"ice": BAKED + "hold_ice.wav", "pour": PADS + "loop_pour.wav", "roll": PADS + "loop_roll.wav", "reel": PADS + "loop_reel.wav",
 	"sizzle": PADS + "loop_sizzle.wav", "grind": PADS + "loop_grind.wav", "stir": PADS + "loop_stir.wav", "butter": PADS + "loop_butter.wav",
-	"sled": PADS + "loop_sled.wav", "toast": PADS + "loop_toast.wav", "cocoa": PADS + "loop_cocoa.wav", "coffee": PADS + "loop_coffee.wav"}
+	"sled": PADS + "loop_sled.wav", "toast": PADS + "loop_toast.wav", "cocoa": PADS + "loop_cocoa.wav", "coffee": PADS + "loop_coffee.wav",
+	"claw": PADS + "loop_claw.wav"}
 const HOLD_GAIN := 1.8   ## the pads' loops are levelled to sound right at a middling hold (about .55), not a full one
 
 var index := {}                       ## name -> variants
