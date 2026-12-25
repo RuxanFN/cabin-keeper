@@ -35,6 +35,7 @@ var _titles := RECORDS.keys()
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
+const REST := 6.0      ## s of quiet after a record
 const HOLDS := ["pour", "roll", "ice", "reel", "sizzle", "grind"]   ## the mini-games' held-action loops (tools/bake_pad_sfx.py)
 
 var index := {}                       ## name -> variants
@@ -45,6 +46,8 @@ var _pool: Array[AudioStreamPlayer] = []
 var _pool3: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
 var _track := -1
+var _record := false   ## the song is a record on the gramophone, not the night's own music
+var _quiet := 0.0      ## s until the night's music may start again
 var _fire: AudioStreamPlayer3D
 var _verb: Array[AudioEffectReverb] = []
 var _amb_lp: AudioEffectLowPassFilter
@@ -97,7 +100,7 @@ func _ready() -> void:
 		_pool3.append(p3)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.finished.connect(start_music)
+	_music.finished.connect(_song_over)
 	add_child(_music)
 	_fire = AudioStreamPlayer3D.new()   # 1.0's distance gain stays in _process; the 3D player only pans it
 	_fire.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
@@ -382,13 +385,34 @@ func record_path(title: String) -> String:
 	return "res://assets/music/" + RECORDS[title]
 
 
-func next_record_name() -> String:
-	return _titles[(_track + 1) % _titles.size()]
+## The gramophone (vinyl.gd) plays this one, once; then the night's own music comes back.
+func play_record(title: String) -> void:
+	_quiet = 0.0
+	_play_track(_titles.find(title))
+	_record = true
 
 
-func next_record() -> String:
-	_play_track(_track + 1)
-	return track_name()
+## Quiet for a moment: a record is being changed or came off.
+func stop_music() -> void:
+	_music.stop()
+	_record = false
+	_quiet = REST
+
+
+func record_on() -> bool:
+	return _record and _music.playing
+
+
+## How far through its song the record is, 0..1.
+func record_part() -> float:
+	return clampf(_music.get_playback_position() / maxf(_music.stream.get_length(), 1.0), 0.0, 1.0) if record_on() else 0.0
+
+
+func _song_over() -> void:
+	if _record:
+		stop_music()   # the needle lifts before the night goes on
+	else:
+		start_music()
 
 
 func track_name() -> String:
@@ -434,7 +458,7 @@ func _score_pool() -> Array:
 
 
 func start_music() -> void:
-	if _music.playing or radio_off or not GameState.n.get("live", false):
+	if _music.playing or radio_off or _quiet > 0.0 or not GameState.n.get("live", false):
 		return
 	var choices := _score_pool()
 	choices.erase(track_name())
@@ -442,6 +466,7 @@ func start_music() -> void:
 
 
 func _play_track(i: int) -> void:
+	_record = false
 	_track = posmod(i, _titles.size())
 	var path := record_path(track_name())
 	if not ResourceLoader.exists(path):
@@ -485,6 +510,7 @@ func _process(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	if not n.get("live", false):
 		return
+	_quiet = maxf(0.0, _quiet - dt)
 	start_music()
 	var out := _outside()
 	_roof_t -= dt

@@ -59,6 +59,10 @@ def dough(p):   # a soft pale lump on a floured board, the rolling pin leaning o
     p.t(C0, (1, 20), (24, 20), (0, 20), (25, 20))
     p.l([(3, 3), (22, 13)], W4, 2).l([(2, 2), (4, 3)], R1, 3).l([(21, 12), (23, 13)], R1, 3).t(R0, (1, 1), (2, 1), (20, 11))
     p.p([(7, 2), (20, 8), (18, 13), (5, 7)], N1).l([(7, 2), (20, 8)], N0).l([(7, 3), (19, 9)], N0).l([(5, 7), (18, 13)], N3).l([(6, 6), (18, 12)], N2)
+def vinyl(p):   # a sleeve with a pine and the moon on it, the record half out
+    p.e(9, 4, 17, 17, "#17141A").e(10, 5, 15, 15, "#332E38").e(12, 7, 11, 11, "#17141A").e(13, 8, 9, 9, "#332E38").e(15, 10, 5, 5, R1).l([(21, 7), (23, 10)], "#8A8494").l([(20, 18), (22, 17)], "#5C5664")
+    p.r(0, 3, 18, 20, B3).r(1, 4, 16, 18, B2).r(1, 4, 16, 1, B1).r(1, 4, 1, 18, B1).r(1, 17, 16, 5, C0).r(1, 21, 16, 1, C2).e(11, 6, 4, 4, Y0)
+    p.p([(6, 6), (2, 13), (10, 13)], G2).p([(6, 10), (1, 18), (11, 18)], G2).l([(6, 7), (3, 12)], G1).l([(6, 11), (2, 17)], G1).r(5, 19, 2, 2, W3)
 def veg(p):
     p.l([(5, 12), (7, 4), (13, 2), (19, 4), (21, 12)], W3, 2).l([(8, 3), (13, 2), (17, 3)], W1)
     p.p([(6, 12), (9, 5), (11, 7), (10, 12)], "#E58A3C").l([(7, 11), (9, 7)], "#F7B86C").l([(9, 5), (8, 2)], G1).l([(10, 5), (12, 3)], G2)
@@ -141,7 +145,7 @@ def hand(p):   # an empty mitten: knitted red wool with a snowflake, thumb out, 
     p.r(7, 20, 16, 1, R1).r(7, 22, 16, 1, R1).r(21, 20, 2, 1, R2).r(21, 22, 2, 1, R2)
 
 ITEMS = {"axe": axe, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
-         "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
+         "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "vinyl": vinyl, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
          "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "pancakes": pancakes, "panfish": panfish,
          "cheesetoast": cheesetoast, "sausage": sausages, "mallow": mallow, "bread": it_bread, "pie": it_pie, "coffee": mug, "hand": hand, "cat": cat}
 

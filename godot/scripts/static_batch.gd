@@ -7,7 +7,7 @@ extends Node
 ## and by World once the hidden town is all in.
 
 const OWNERS := ["Model", "Cooking", "Pond", "OutsideProps", "Bonfire", "YardFence"]   ## under the Inn; each child is a piece
-const MOVING := ["Decor_clock", "DoorHinge", "GateLeaf"]   ## pieces with parts that swing: never merged
+const MOVING := ["Decor_clock", "Decor_gramophone", "DoorHinge", "GateLeaf"]   ## pieces with parts that swing: never merged
 const DRIVEN := ["ShopDoor", "HomeDoor", "HomeInner"]      ## parts a script moves, by how their name starts; or give the node the meta "moves"
 const MIN_SAVED := 3     ## surfaces a piece must save to be worth a merge
 const PRIMITIVE := Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV   ## what a PrimitiveMesh has
