@@ -43,7 +43,7 @@ func _init() -> void:
 		"--log-file", ProjectSettings.globalize_path("user://logs/curtain.log")])
 	if AudioServer.get_driver_name() == "Dummy":
 		args.append_array(["--audio-driver", "Dummy"])
-	args.append_array(["--", "--curtain", str(_server.get_local_port()), _key])
+	args.append_array(["--", "--curtain", str(_server.get_local_port()), _key, str(OS.get_process_id())])
 	if "--qa-startup" in OS.get_cmdline_user_args():
 		args.append_array(["--curtain-log", "--mute"])
 	_pid = OS.create_process(OS.get_executable_path(), args)

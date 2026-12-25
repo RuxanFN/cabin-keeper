@@ -1,5 +1,5 @@
 extends Node
-## The curtain itself (curtain.gd says what it is and starts it): this program run with `-- --curtain <port> <key>`. splash.gd puts this
+## The curtain itself (curtain.gd says what it is and starts it): this program run with `-- --curtain <port> <key> <the game's process>`. splash.gd puts this
 ## node up instead of the game. It draws the splash (Boot has its frames) and the loading screen (loading_view.gd) in a window of its own
 ## over the game's, and does what the game tells it: `place`, `splash`, `land`, `loading`, `goal`, `arrive`.
 ## Its own window from the engine can't be moved (`--wid`), so it stays tiny and off the screen; `_win` is the one you see.
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_win.unfocusable = true
 	_win.mouse_passthrough = true   # clicks go to the game
 	_win.transient = true
+	_win.exclusive = true   # only then does Godot tell Windows whose it is: without an owner it falls behind the game when you tab out and back
 	_win.disable_3d = true   # the train has a viewport of its own
 	_win.size = Vector2i(640, 360)
 	add_child(_win)
@@ -88,6 +89,7 @@ func _process(_dt: float) -> void:
 		_met = true
 		_link.set_no_delay(true)
 		var args := OS.get_cmdline_user_args()
+		DisplayServer.enable_for_stealing_focus(int(args[args.find("--curtain") + 3]))   # this window took the keyboard as it came up: the game may have it back (curtain.gd _hear)
 		_tell({"key": args[args.find("--curtain") + 2]})
 	var n := _link.get_available_bytes()
 	if n > 0:

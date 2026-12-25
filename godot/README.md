@@ -27,7 +27,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
   Remaking the frames, the sound and the logo screen: `cabin-keeper/blender/splash2/README.md`.
 - **The curtain** (Kevin, 2026-12-25: "zero freezing"; `scripts/curtain.gd`, `Curtain`, in the game; `scripts/curtain_show.gd` at the other end):
-  on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key>`), in a see-through
+  on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key> <the game's process>`), in a see-through
   window laid over the game's. Building a scene holds the game's main thread for up to a second at a time in hundreds of places; the
   curtain has a main thread of its own, so its picture never waits for them. Boot starts it before the splash and it ends when the
   loading screen lifts; `title.gd` starts another when the menu comes back. They talk over a local socket, one JSON object a line.
@@ -38,6 +38,9 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
     loading, something new needs a bigger or a fifth one.
   - Neither `Quality` nor `GameState` may name a heavy script (`Fire`, `PerfTune`...): it made every start 5 s longer, twice over.
   - The see-through window needs `display/window/per_pixel_transparency/allowed` in `project.godot`; without it the fades go to black.
+  - Its window is `exclusive`, or Godot gives it no owner and it falls behind the game's black window after tabbing out and back.
+    The helper takes the keyboard as it starts and then lets the game have it back (`enable_for_stealing_focus`).
+  - Nothing else in that process keeps a font or picture alive: hold what you draw with (`UiStyle.font`), or it turns into blocks.
   - No curtain (not Windows, headless, `--check`, `--shot`, `--ui-shots`, `-- --no-curtain`, or it does not come up in 6 s): the game
     draws both screens itself, as before.
   - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game) plays a whole start
