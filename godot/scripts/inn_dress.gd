@@ -23,25 +23,28 @@ const PLACES := [
 	["cabin:Item_chair", Vector3(-2.75, 0, 2.45), PI, U, "", true],
 	["cabin:Item_shelf", Vector3(-3.72, 0, -2.15), 0.0, U, "", true],
 	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "gift_rug", false],   # 1.0: only once a guest has given it (G.gifts.rug)
+	["cabin:Item_rug", Vector3(-2.52, 0, -1.93), 0.0, Vector3(0.66, 0.35, 0.31), "counter", false],   # 2.0: a runner along the kitchen wall
+	["cabin:Item_rug", Vector3(2.98, 0, -1.55), 0.0, Vector3(0.44, 0.35, 0.44), "gift_record", false],   # and a round one to stand on in the record corner
 	["kitchen:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
 	["kitchen:Kitchen_block", Vector3(-1.80, 0, -2.60), 0.0, U, "", true],   # Cooking.BLOCK_AT, with its board and knife
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
 	["cabin:Item_woodrack", Vector3(-3.1, 0, 4.55), 0.0, Vector3(1.06, 1, 1.18), "", true],
 	["cabin:Item_cot", Vector3(-3.55, 0, -0.15), 0.0, U, "cot", true],
-	["cabin:Item_bench", Vector3(-1.3, 0, 2.62), 0.0, U, "bench", true],
-	["cabin:Item_stove", Vector3(2.6, 0, -2.55), 0.0, U, "stove", true],
+	["cabin:Item_bench", Vector3(-1.7, 0, 2.62), 0.0, U, "bench", true],
+	["cabin:Item_stove", Vector3(1.86, 0, -2.55), 0.0, U, "stove", true],
 	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
-	["cabin:Item_bakeset", Vector3(-2.65, 0.8, 1.5), 0.3, U, "cookies", false],
-	# the treat mini-games (treats.gd has the same places): the baker's counter comes with whichever of its three is bought first
-	["treats:Treat_counter", Vector3(1.87, 0, -2.69), 0.0, U, "counter", true],
-	["treats:Treat_breadset", Vector3(1.665, 0.86, -2.67), 0.06, U, "bread", false],
-	["treats:Treat_pieset", Vector3(1.935, 0.86, -2.59), 0.0, U, "pie", false],
-	["treats:Treat_mill", Vector3(2.145, 0.86, -2.81), -0.15, U, "coffee", false],
-	["treats:Treat_drip", Vector3(2.13, 0.86, -2.60), 0.5, U, "coffee", false],
+	# the treat mini-games (treats.gd has the same places): the baker's counter comes with whichever of its four is bought first.
+	# Along it from the pantry: cookies, bread, pie, coffee. All cooking is on this wall and the hearth (docs/Notes/Inn layout.md)
+	["treats:Treat_counter", Vector3(-2.68, 0, -2.69), 0.0, U, "counter", true],
+	["treats:Treat_cookieset", Vector3(-3.035, 0.86, -2.65), 0.05, U, "cookies", false],
+	["treats:Treat_breadset", Vector3(-2.72, 0.86, -2.67), 0.06, U, "bread", false],
+	["treats:Treat_pieset", Vector3(-2.44, 0.86, -2.59), 0.0, U, "pie", false],
+	["treats:Treat_mill", Vector3(-2.24, 0.86, -2.81), -0.15, U, "coffee", false],
+	["treats:Treat_drip", Vector3(-2.255, 0.86, -2.60), 0.5, U, "coffee", false],
 	["treats:Treat_skillet", Vector3(-0.25, 0.135, -2.17), -0.35, U, "skillet", false],
 	["treats:Treat_fork", Vector3(1.30, 0.135, -2.17), 0.0, U, "toastfork", false],
 	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
-	["cabin:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
+	["cabin:Item_rocker", Vector3(-1.8, 0, -0.7), 2.3562, U, "", true],
 	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
 	["furniture:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (1.0 collider 3.4-4.3 x 7.05-7.95); the yard is at -.06 here and his bottom ball sits ~9 cm into it, packed, not perched
 	["cabin:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
@@ -49,13 +52,13 @@ const PLACES := [
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
 	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["props:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
-	["cabin:Decor_clock", Vector3(-2.3, 2.1, -2.94), 0.0, U, "", false],
+	["cabin:Decor_clock", Vector3(-1.86, 2.1, -2.94), 0.0, U, "", false],
 	["cabin:Decor_washstand", Vector3(3.74, 0, -1.02), -PI / 2, U * 0.9, "", true],   # between the bed post and the gramophone, under the curtain's hem
 	["cabin:Decor_checkIn", Vector3(-2.4, 0.806, 1.98), 0.2, U, "", false],   # the free end of the dining table
-	["decor:Decor_catbed", Vector3(-2.55, 0, -2.5), 1.2, U, "catbed", false],
-	["decor:Decor_spices", Vector3(-3.0, 1.4, -2.94), 0.0, U, "spices", false],
+	["decor:Decor_catbed", Cat.BASKET_AT, Cat.BASKET_YAW, U, "catbed", false],
+	["decor:Decor_spices", Vector3(-2.68, 1.4, -2.94), 0.0, U, "spices", false],
 	["decor:Decor_books", Vector3(-3.955, 0.885, -0.95), PI / 2, U, "nookquiet", false],
-	["decor:Decor_plantTall", Vector3(0.95, 0, 2.55), 0.6, U, "plants", false],
+	["decor:Decor_plantTall", Vector3(-3.55, 0, 2.55), 0.6, U, "plants", false],
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.75), -PI / 2, U, "paintings", false],
 	["decor:Decor_frame", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
@@ -65,7 +68,7 @@ const PLACES := [
 	["extras:Up_window", Vector3(-3.97, 1.525, 0.3), PI / 2, U, "windows", false],
 	["extras:Up_window", Vector3(3.97, 1.525, -1.9), -PI / 2, Vector3(1 / 1.3, 0.85 / 1.05, 1), "windows", false],
 	["extras:Up_firedogs", Vector3(0, 0.15, -2.52), 0.0, U, "hearth", false],
-	["extras:Up_quiltstack", Vector3(-0.45, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
+	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
 	["extras:Deco_sign", Vector3(0, 2.4, 5.1), 0.0, U, "tier1", false],
 	["extras:Deco_corkboard", Vector3(-0.63, 1.58, 2.97), PI, U, "cork", false],
 	["extras:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
@@ -162,7 +165,8 @@ func build(solid: bool) -> void:
 	Boot.pump()
 	_sled_logs()
 	_sign_lantern()
-	_pantry_lamp()
+	_wall_lamp("PantryLamp", Vector3(-3.39, 1.52, -2.89), 0.0)
+	_wall_lamp("EntryLamp", Vector3(0.29, 2.17, 2.89), PI)   # 2.0: over the quilt chest, between the coat and the pegs
 	_wood_grain()
 	Boot.pump()
 	refresh()
@@ -304,6 +308,19 @@ func _dress(piece: Node3D, spec: String) -> void:
 		l.set_meta("flicker", l.light_energy)   # LightFlicker sways it like a flame
 		l.add_to_group("flicker_light")
 		piece.add_child(l)
+		var up := MeshInstance3D.new()   # the model's pipe stops at 2.59 m: on up through the roof (3.1 m here)
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.07
+		tube.bottom_radius = 0.07
+		tube.height = 0.62
+		tube.radial_segments = 10
+		up.mesh = tube
+		up.position = Vector3(0, 2.89, -0.05)
+		for m in meshes(piece):
+			for i in m.mesh.get_surface_count():
+				if m.get_aabb().end.y > 2.5:
+					up.material_override = m.mesh.surface_get_material(i)
+		piece.add_child(up)
 	if spec == "decor:Decor_catbed":   # the folded blanket on the rim read as a stray box (Christian): the bed goes without it
 		for m in meshes(piece):
 			if String(m.name).begins_with("CatBedBlanket"):
@@ -779,7 +796,7 @@ func gate_open(gate: String) -> bool:
 		return true
 	match gate:
 		"counter":   # the baker's counter
-			return ["bread", "pie", "coffee"].any(GameState.has_up)
+			return ["cookies", "bread", "pie", "coffee"].any(GameState.has_up)
 		"gift_record", "gift_rug":
 			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
 		"tier1", "tier3", "cork", "herbs":
@@ -820,11 +837,12 @@ func _sign_lantern() -> void:
 	hook.add_child(light)
 
 
-## 1.0 stockPantry: a lantern on a small iron bracket by the pantry (its light is NightSky's PantryLight).
-func _pantry_lamp() -> void:
+## 1.0 stockPantry: a lantern on a small iron bracket on the wall (their lights are NightSky's PantryLight and EntryLight).
+func _wall_lamp(nm: String, at: Vector3, yaw: float) -> void:
 	var g := Node3D.new()
-	g.name = "PantryLamp"
-	g.position = Vector3(-3.39, 1.52, -2.89)
+	g.name = nm
+	g.position = at
+	g.rotation.y = yaw
 	model.add_child(g)
 	var l := clone("items:Item_lantern")
 	if l == null:

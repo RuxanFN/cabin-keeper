@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xskoy1jhhmue"
-path="res://.godot/imported/mountain_highway_highway_palette.png-954df3ba5cee9c97a3d0fb256d2e7ecc.ctex"
+path.bptc="res://.godot/imported/mountain_highway_highway_palette.png-954df3ba5cee9c97a3d0fb256d2e7ecc.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c39fc1ca510b801654ff457be1c3ad3a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mountain_highway_highway_palette.png"
-dest_files=["res://.godot/imported/mountain_highway_highway_palette.png-954df3ba5cee9c97a3d0fb256d2e7ecc.ctex"]
+dest_files=["res://.godot/imported/mountain_highway_highway_palette.png-954df3ba5cee9c97a3d0fb256d2e7ecc.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

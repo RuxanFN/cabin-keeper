@@ -7,7 +7,7 @@ extends Node3D
 ## in the inn's own space. Leaning in is a menu to the rest of the game (`GameState.ui_open`): the clock waits.
 
 const MODEL := preload("res://assets/models/vinyl_shelf.glb")
-const AT := Vector3(3.19, 1.45, -2.93)          ## the shelf's middle on the back wall, between the stovepipe and the curtain
+const AT := Vector3(2.92, 1.45, -2.93)          ## the shelf's middle on the back wall, over Biscuit's basket
 const PLAYER_AT := Vector3(3.55, 0, -2.35)      ## the gramophone (InnDress.PLACES)
 const FIRST := "Cozy winter"                    ## the record that comes with the player
 const PITCH := 0.034                            ## from one record to the next (build_vinyl_shelf.py)
