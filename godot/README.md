@@ -545,9 +545,14 @@ drifts and the pond-garden pines (PR 15).
 Check: `scripts/check_pond.gd` (after the fire check): rack, cast, autopilot reel lands a fish, a far cursor snaps the line, a find,
 selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -- --inn --pond-shots <dir>`.
 
-Ada's rod (`Item_rod`, `cabin-keeper/blender/upgrades.py` `fishing_rod`) is split cane, cork, walnut and brass, one mesh per material; the one on the
-rack (`RackRod`) shares its meshes. The line you cast starts at its `RodTip`. Only one `Fishing` may pose the rod: `LakePond` waits far below the
-world until it is laid on the lake. Close-ups, held, cast and on the rack: `godot --path godot -- --inn --hour 13 --item-shots <existing dir>`.
+Ada's rod is clay (Christian, 2026-12-24): `clay_rod.glb`, `cabin-keeper/blender/build_clay_rod.py` (40 s, then import and `tools/tripo/vram.sh`).
+`Hands.clone_item("Item_rod")` gives it to the hands, the rack (`RackRod`) and the car's trunk; the split-cane one in `extras` is 1.0's. Its reel
+(`ReelSpin`) turns, and its shaft bends by two shape keys, `Bend` and `Side`. **Moving it:** `rod_anim.gd` (`RodAnim`) turns it about the grip, whips the
+shaft behind a quick move and carries `RodTip`, where the cast line starts, along with the bend. `fishing.gd` only says what the rod is doing, in
+`Hands.rod_pose` (`_pose_rod`, `cast_pose`): back over the shoulder, thrown, held out, bite, strike, reel, catch. While you wind, the left mitten goes
+round on the crank (`Hands._crank_arm`). After you stop, the line winds in (`_line_in`), and `LakePond` holds still until then (`Fishing.busy`). The rod,
+bobber, line and catch have physics interpolation off: they move every frame, and smoothed they came apart. Pictures of every step:
+`godot --path godot -- --inn --hour 13 --rod-shots <existing dir>` (`screenshots/clay_rod/clay_rod.jpg`); in its places: `--item-shots`.
 
 ## Biscuit the cat (port PR 11)
 - `scripts/cat.gd` (`Cat`, a child of the inn, 1.0 cabin coordinates): the brain from 1.0's `catBrain`/`catDecide`/`catHelper`.

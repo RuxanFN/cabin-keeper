@@ -52,8 +52,17 @@ var _bobber: Node3D
 var _catch: Node3D
 var _catch_t := 0.0
 var _pad: FishPad
-var _tail_pose := Vector3.ZERO
+var _catch_nose := Vector3.ZERO   ## where the line holds the catch
+var _wind := 0.0       ## 1..0: the line coming in after you stop
+var _wind_from := Vector3.ZERO
+var _thrown := false
+var _posing := false   ## this water's Fishing has the rod (the inn's pond and the valley's lake each have one)
 var _splash: GPUParticles3D
+const THROW := 0.5     ## s into a cast the rod comes forward,
+const RELEASE := 0.64  ## the line lets go,
+const FLY := 0.62      ## and how long the bobber flies
+const WIND_IN := 0.9   ## s
+const HANG := 0.2      ## m of line the bobber dangles on
 const NAME_AFTER := 0.75   ## the catch leaps out of the water first; its name comes this many seconds later
 var _t := 0.0
 
@@ -63,6 +72,7 @@ func _init(p: Pond) -> void:
 
 
 func _ready() -> void:
+	process_priority = 1   # after the hands, so the line starts at the tip as it is drawn
 	_use = Usable.new()
 	_use.position = Vector3(Pond.HOLE.x, 0.0, Pond.HOLE.y)
 	_use.radius = 3.6
@@ -87,6 +97,8 @@ func _ready() -> void:
 	if _bobber == null:
 		_bobber = Node3D.new()
 	_bobber.visible = false
+	for n: Node3D in [_bobber, _line]:   # moved every frame: smoothed between physics steps too, the bobber trailed off its line
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	pond.add_child(_bobber)
 	_splash = _make_splash()
 	pond.add_child(_splash)
@@ -167,7 +179,8 @@ func start() -> void:
 	if on:
 		return
 	on = true
-	Sfx.play("whoosh")
+	_thrown = false
+	_wind = 0.0
 	phase = "cast"
 	t = 0.0
 	nib = 0.0
@@ -181,19 +194,27 @@ func start() -> void:
 	at = Vector3(Pond.HOLE.x + cos(a) * r, -0.01, Pond.HOLE.y + sin(a) * r - 0.15)
 	_line.visible = true
 	_bobber.visible = true
+	_bobber.position = _tip() + Vector3(0, -HANG, 0)
 	if not GameState.g.get("fishTold"):
 		GameState.g["fishTold"] = true
 		_note("Wait for the bobber to dip, then press E to set the hook. Pressing early scares them off.")
 
 
-func stop(msg := "") -> void:
+## `wind`: the line is reeled in, not lost or on a fish.
+func stop(msg := "", wind := true) -> void:
+	_wind = 1.0 if wind and on and phase != "cast" else 0.0
+	_wind_from = _bobber.position
 	on = false
 	phase = ""
-	_line.visible = false
-	_bobber.visible = false
+	_line.visible = _wind > 0.0
+	_bobber.visible = _wind > 0.0
 	_pad.refresh(false)
 	if msg != "":
 		_note(msg)
+
+
+func busy() -> bool:
+	return on or _wind > 0.0 or _catch != null
 
 
 func bite_delay() -> float:
@@ -295,8 +316,9 @@ func _tip() -> Vector3:
 func _process(dt: float) -> void:
 	_t += dt
 	_update_catch(dt)
-	_pose_rod(dt)
+	_pose_rod()
 	if not on:
+		_line_in(dt)
 		return
 	t += dt
 	var p := get_tree().get_first_node_in_group("player") as Node3D
@@ -305,9 +327,15 @@ func _process(dt: float) -> void:
 		return
 	match phase:
 		"cast":
-			var k := minf(1.0, t / 0.6)
-			var tip := _tip()
-			_bobber.position = tip.lerp(at, k) + Vector3(0, sin(k * PI) * 0.6, 0)
+			if t > THROW and not _thrown:
+				_thrown = true
+				Sfx.play("whoosh")
+			var k := clampf((t - RELEASE) / FLY, 0.0, 1.0)
+			if k <= 0.0:
+				_dangle(dt)
+				_wind_from = _bobber.position
+			else:
+				_bobber.position = _wind_from.lerp(at, k) + Vector3(0, sin(k * PI) * 0.6, 0)
 			if k >= 1.0:
 				phase = "wait"
 				t = 0.0
@@ -351,8 +379,8 @@ func _process(dt: float) -> void:
 		elif phase == "reel":
 			dip = 0.03 + tension * 0.02
 		_bobber.position = Vector3(at.x, -0.005 + sin(_t * 2.2) * 0.006 - dip, at.z)
-	sag = (1.0 - minf(1.0, tension * 1.3)) * 0.35 if phase == "reel" else 0.3
-	_draw_line()
+	sag = (1.0 - minf(1.0, tension * 1.3)) * 0.35 if phase == "reel" else 0.3 * clampf((t - RELEASE) / FLY, 0.0, 1.0) if phase == "cast" else 0.3
+	_draw_line(_bobber.position)
 	_pad.refresh(on and phase == "reel")
 
 
@@ -399,7 +427,7 @@ func _reel(dt: float) -> void:
 	over = over + dt if tension > band.y else maxf(0.0, over - dt)
 	slack = slack + dt if (not rl and d > 24.0) else 0.0
 	if over > (0.9 if good else 0.65):
-		stop("SNAP! The line broke. Stay over the fish, and ease off in the red.")
+		stop("SNAP! The line broke. Stay over the fish, and ease off in the red.", false)
 		failed.emit("snap")
 		return
 	if slack > 2.2:
@@ -452,7 +480,7 @@ func land() -> void:
 		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
 	last_catch = k
 	GameState.save_game()
-	stop()
+	stop("", false)
 	landed.emit(k)
 
 
@@ -476,7 +504,7 @@ func land_find() -> void:
 		g["keepsakes"] = ks
 	last_catch = "find:" + k
 	GameState.save_game()
-	stop()
+	stop("", false)
 	landed.emit("find:" + k)
 
 
@@ -510,6 +538,9 @@ func _show_catch(m: Node3D) -> void:
 	_catch = m
 	_catch_t = 0.0
 	if m:
+		var box := CarTrunk._box(m)
+		_catch_nose = Vector3(box.end.x, box.get_center().y, box.get_center().z)
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		m.position = at
 		m.scale = Vector3.ONE * 1.6   # held up a little bigger, so you can admire it
 		pond.add_child(m)
@@ -522,7 +553,7 @@ func _update_catch(dt: float) -> void:
 	var calm := exp(-_catch_t * 1.6)   # thrashing as it bursts out, then held up to look at
 	var k := minf(1.0, _catch_t / 0.42)
 	_catch.position.y = lerpf(-0.25, 0.95, 1.0 - pow(1.0 - k, 3.0)) - 0.2 * smoothstep(0.42, 0.8, _catch_t)
-	_catch.rotation.z = sin(_t * 22.0) * 0.5 * calm + 0.9 * (1.0 - k)
+	_catch.rotation.z = sin(_t * 22.0) * 0.5 * calm + 0.75   # it hangs from the line by its nose
 	_catch.rotation.y += dt * (1.2 + 7.0 * calm)
 	var tail := _catch.find_child("*Tail", true, false) as Node3D
 	if tail:
@@ -532,55 +563,108 @@ func _update_catch(dt: float) -> void:
 		_catch = null
 
 
-## 1.0 poseRod: the held rod swings back and out on the cast, dips on a nibble, shakes on a bite and bends and sways on the reel.
-func _pose_rod(dt: float) -> void:
-	if not on and not _mine():
-		return
+## The bobber on its short end of line under the tip, swinging a little behind it.
+func _dangle(dt: float) -> void:
+	var tip := _tip()
+	var to := _bobber.position.lerp(tip + Vector3(0, -HANG, 0), 1.0 - exp(-dt * 14.0)) - tip
+	_bobber.position = tip + (to.normalized() if to.length() > 0.001 else Vector3.DOWN) * HANG
+
+
+## After you stop: the bobber skims home and up to the tip; or the line holds the catch while you look at it.
+func _line_in(dt: float) -> void:
 	var h := _hands()
-	var rp: Node3D = h.find_child("rpivot", true, false) as Node3D if h else null
-	if rp == null:
+	if h == null or h.held_key != "rod":
+		_wind = 0.0
+	_wind = maxf(0.0, _wind - dt / WIND_IN)
+	_bobber.visible = _wind > 0.0
+	_line.visible = _wind > 0.0 or _catch != null and h != null and h.held_key == "rod"
+	if not _line.visible:
 		return
-	var rx := sin(_t * 2.0) * 0.015
-	var ry := 0.0
-	var rz := 0.0
-	var rate := 6.0
-	if on:
-		rx = -0.42 + sin(_t * 1.3) * 0.02
-		rz = 0.04
-		match phase:
-			"cast":
-				var k := t / 0.6
-				rx += (0.6 * sin(k / 0.3 * PI / 2.0)) if k < 0.3 else (lerpf(0.6, -0.32, Chopping._smooth((k - 0.3) / 0.35)) if k < 0.65 else lerpf(-0.32, 0.0, Chopping._smooth(minf(1.0, (k - 0.65) / 0.35))))
-				rate = 30.0
-			"nibble":
-				rx -= 0.05 + sin(_t * 22.0) * 0.025
-			"bite":
-				rx -= 0.22 + sin(_t * 16.0) * 0.04
-				rate = 14.0
-			"reel":
-				rx += 0.25 * tension - (cy - 44.0) / 40.0 * 0.2
-				ry = -(cx - 56.0) / 56.0 * 0.35
-				rz += sin(_t * 12.0) * 0.03 * tension
-				rate = 10.0
-	var k2 := 1.0 - exp(-dt * rate)
-	_tail_pose = _tail_pose.lerp(Vector3(rx, ry, rz), k2)
-	rp.rotation = _tail_pose
+	sag = 0.05
+	if _wind > 0.0:
+		var k := 1.0 - _wind
+		var home := _tip() + Vector3(0, -HANG, 0)
+		_bobber.position = _wind_from.lerp(home, k)
+		_bobber.position.y = lerpf(_wind_from.y, home.y, k * k * k)
+		_draw_line(_bobber.position)
+	else:
+		_draw_line(_catch.transform * _catch_nose)
 
 
-## The rod is this water's to pose: the inn's pond and the valley's lake each have a Fishing.
-func _mine() -> bool:
-	var p := get_tree().get_first_node_in_group("player") as Node3D
-	return p != null and p.global_position.distance_to(pond.to_global(Vector3(Pond.HOLE.x, 0, Pond.HOLE.y))) < 9.0
+## What the rod does (RodAnim moves it): back over the shoulder and thrown on a cast, held out over the water, dipping on a nibble,
+## dragged on a bite, struck, then bent to the fish as you wind it in, the left hand on the crank.
+func _pose_rod() -> void:
+	var h := _hands()
+	if h == null or h.rod == null:
+		return
+	if not busy():
+		if _posing:
+			h.rod_pose = {}
+		_posing = false
+		return
+	_posing = true
+	var p := {"rx": -0.42 + sin(_t * 1.3) * 0.02, "rz": 0.04, "rate": 6.0}
+	match phase:
+		"cast":
+			p.merge(cast_pose(t), true)
+		"nibble":
+			p["load"] = 0.12 + 0.12 * absf(sin(_t * 22.0))
+			p["rate"] = 14.0
+		"bite":
+			p["rx"] = -0.56 + sin(_t * 16.0) * 0.03
+			p["load"] = 0.5 + 0.15 * sin(_t * 26.0)
+			p["wind"] = -9.0
+			p["rate"] = 14.0
+		"reel":
+			var rl := reeling()
+			var bolts := run > 0.0
+			p["rx"] = -0.3 + 0.2 * tension - (cy - 44.0) / 40.0 * 0.2 - (0.12 if bolts else 0.0) + (sin(_t * 2.6) * 0.05 if rl else 0.0) + (0.4 * sin(t / 0.35 * PI) if t < 0.35 else 0.0)
+			p["ry"] = -(cx - 56.0) / 56.0 * 0.35
+			p["rz"] = 0.32 + sin(_t * 12.0) * 0.03 * tension   # leant out from behind the pad
+			p["at"] = Vector3(-0.05, 0.03, 0.0)
+			p["load"] = 0.12 + 0.62 * minf(tension, 1.1) + sin(_t * 19.0) * 0.05 * tension
+			p["side"] = clampf((fx - cx) / 56.0, -1.0, 1.0) * 0.5
+			p["wind"] = lerpf(11.0, 6.0, minf(tension, 1.0)) if rl else -14.0 if bolts else 0.0
+			p["crank"] = rl or not bolts   # a bolting fish strips line: let the crank run
+			p["rate"] = 10.0
+		"":   # stopped
+			if _wind > 0.0:
+				p["load"] = 0.08
+				p["wind"] = 13.0
+				p["crank"] = _wind > 0.15
+			else:   # the catch, swung up to look at
+				p["rx"] = -0.12
+				p["load"] = 0.4 + 0.12 * sin(_t * 9.0) * exp(-_catch_t * 1.6)
+				p["rate"] = 10.0
+	h.rod_pose = p
 
 
-func _draw_line() -> void:
+## The cast, `s` seconds in: up and back over the shoulder, a breath, thrown forward, and settled out over the water.
+static func cast_pose(s: float) -> Dictionary:
+	var held := Vector4(-0.42, 0.0, 0.0, 0.0)   # rx, and where the hand goes
+	var back := Vector4(0.85, 0.02, 0.08, 0.05)
+	var out := Vector4(-0.82, -0.02, 0.0, -0.13)
+	var v: Vector4
+	if s < 0.42:
+		v = held.lerp(back, smoothstep(0.0, 0.42, s))
+	elif s < THROW:
+		v = back
+	elif s < 0.7:
+		v = back.lerp(out, pow((s - THROW) / (0.7 - THROW), 1.6))
+	else:
+		v = out.lerp(held, smoothstep(0.8, 1.35, s))
+	return {"rx": v.x, "at": Vector3(v.y, v.z, v.w), "rz": 0.04 - 0.1 * smoothstep(0.0, 0.42, s) * (1.0 - smoothstep(THROW, 0.7, s)), "rate": 30.0,
+		"wind": -26.0 if s > RELEASE and s < RELEASE + FLY else 0.0}
+
+
+func _draw_line(end: Vector3) -> void:
 	var tip := _tip()
 	_im.clear_surfaces()
 	_im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	var n := 12
 	for i in n:
 		var k := float(i) / (n - 1)
-		var p := tip.lerp(_bobber.position, k)
+		var p := tip.lerp(end, k)
 		p.y -= sin(k * PI) * sag
 		_im.surface_add_vertex(p)
 	_im.surface_end()

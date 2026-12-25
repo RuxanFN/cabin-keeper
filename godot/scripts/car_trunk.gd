@@ -138,7 +138,7 @@ func _show() -> void:
 	_shown.clear()
 	var a := items()
 	for i in mini(a.size(), _slots.size()):
-		var m := Hands.clone_item(MODELS[_key(a[i])], _key(a[i]) == "rod")   # the rod is in extras, the rest in items
+		var m := Hands.clone_item(MODELS[_key(a[i])])
 		if m == null:
 			continue
 		var box := _box(m)
