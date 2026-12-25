@@ -223,6 +223,7 @@ func _stub(host: Node, at: Vector3) -> Node3D:
 ## Shut, nothing of her mouth's inside shows; open, the jaw drops and the tongue comes out.
 func _mouth() -> String:
 	var rig := CatRig.new()
+	_cat.add_child(rig.root)
 	var why := ""
 	for step in [[0.0, 1.0, false], [1.0, 0.0, true], [.42, 1.0, true], [0.0, 0.0, false]]:
 		rig.pose_mouth(step[0], step[1])
