@@ -11,6 +11,7 @@ const HARD := ["CabinLog", "CabinLogDark", "LogEnd", "LogHoney", "LogHoneyDark",
 	"GalleryLog", "GalleryPlank", "GalleryStone", "PoleRed", "CBTimber", "CBBoards", "GazeboWhite", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]
 const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]   ## of those, the stone; metal is left plain, the rest is wood
 const PLAIN := ["RoofTin"]
+const INN := "res://assets/models/clay_cabin.glb"   ## never dressed: decor.gd recolours its StandardMaterials, and its LogEnd shares a name with the road cabins'
 var dressed := 0
 
 
@@ -24,7 +25,7 @@ func _added(n: Node) -> void:
 		return
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i) as StandardMaterial3D
-		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD) or mi.get_surface_override_material(i) != null:
+		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD and not src.resource_path.begins_with(INN)) or mi.get_surface_override_material(i) != null:
 			continue
 		if not src.has_meta("clay"):
 			var m := ShaderMaterial.new()
