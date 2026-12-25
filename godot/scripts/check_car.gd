@@ -74,9 +74,11 @@ func _dents(rider: Node3D) -> String:
 	_car.driving = true
 	var model := _car.get_node("Model")
 	var bumper: MeshInstance3D = model.find_child("BumperF")
-	var key := bumper.find_blend_shape_by_name("front")
+	var grille := func() -> Array:   # the grilles showing
+		return model.find_children("Grille*", "MeshInstance3D", true, false).filter(func(g): return g.visible).map(func(g): return String(g.name))
 	var rest := bumper.transform
-	for run in [[1.5, 0, Basis.IDENTITY, "front"], [8.5, 1, Basis.IDENTITY, "front"], [8.5, 2, Basis.IDENTITY, "front"], [15.0, 3, Basis.IDENTITY, "front"], [15.0, 2, Basis(Vector3.UP, PI / 2), "side_right"]]:
+	var soft := false
+	for run in [[1.5, 0, Basis.IDENTITY, "front"], [4.8, 0, Basis.IDENTITY, "front"], [8.5, 1, Basis.IDENTITY, "front"], [8.5, 2, Basis.IDENTITY, "front"], [15.0, 3, Basis.IDENTITY, "front"], [15.0, 2, Basis(Vector3.UP, PI / 2), "side_right"]]:
 		_car.global_transform = Transform3D(run[2], PAD + Vector3(0, 0.3, -35.5))
 		_car.linear_velocity = Vector3.ZERO
 		_car.angular_velocity = Vector3.ZERO
@@ -86,12 +88,27 @@ func _dents(rider: Node3D) -> String:
 		_car.linear_velocity = Vector3(0, 0, -run[0])
 		d._past.clear()   # set by hand: not a knock
 		await _secs(3.0 if run[0] < 2.0 else 1.2)
+		if run[0] == 4.8:
+			soft = d.fx.get_child_count() > 0
+		elif run[0] < 2.0 and d.fx.get_child_count() > 0:
+			return "dents: a nudge threw snow about"
+		var broken: Material = _car.parts._panes[0].mat.next_pass
+		var want := "windshield_crack_%d.png" % d.level("front") if d.level("front") else ""
+		if (broken == null) != (want == "") or (broken and not broken.get_shader_parameter("crack_map").resource_path.ends_with(want)):
+			return "dents: the windshield does not match the front's level %d" % d.level("front")
+		if d.fx._off.length() > 0.005:
+			return "dents: the view was still kicked %s a second after a crash" % d.fx._off
 		if d.level(run[3]) != run[1]:
 			return "dents: into the wall at %.1f m/s, want %s at %d, got %s" % [run[0], run[3], run[1], d.levels()]
-		if run[3] == "front" and absf(bumper.get_blend_shape_value(key) - CarDents.BEND[run[1]]) > 0.01:
-			return "dents: at level %d the bumper bent %.2f" % [run[1], bumper.get_blend_shape_value(key)]
+		for l in [1, 2, 3]:
+			if run[3] == "front" and bumper.get_blend_shape_value(bumper.find_blend_shape_by_name("front_%d" % l)) != float(l == run[1]):
+				return "dents: at level %d the bumper does not wear that level's shape" % run[1]
+		if run[3] == "front" and grille.call() != ["Grille" if run[1] == 0 else "Grille_front_%d" % run[1]]:
+			return "dents: at level %d these grilles show: %s" % [run[1], grille.call()]
 		if run[1] == 2 and run[3] == "front" and bumper.transform.is_equal_approx(rest):
 			return "dents: the bumper does not hang at level 2"
+	if not soft:
+		return "dents: a soft knock passed unnoticed"
 	if d.levels().size() != 2:
 		return "dents: two spots were hit, marked %s" % d.levels()
 	if bumper.visible or d._fallen.size() != 1 or _car.parts.hood.rotation.x < 0.1:
@@ -106,7 +123,9 @@ func _dents(rider: Node3D) -> String:
 	if d.level("front") != 1 or d.level("left") != 1 or d.cost() != 2 * CarDents.COST:
 		return "dents: an old save's list loaded as %s" % d.levels()
 	d.mend_all()
-	if d.cost() != 0 or not bumper.visible or not bumper.transform.is_equal_approx(rest) or bumper.get_blend_shape_value(key) != 0.0 or _car.parts.hood.rotation.x != 0.0:
+	if _car.parts._panes[0].mat.next_pass:
+		return "dents: mending left the windshield broken"
+	if d.cost() != 0 or not bumper.visible or not bumper.transform.is_equal_approx(rest) or bumper.get_blend_shape_value(bumper.find_blend_shape_by_name("front_3")) != 0.0 or grille.call() != ["Grille"] or _car.parts.hood.rotation.x != 0.0:
 		return "dents: mending left %s" % [d.levels()]
 	GameState.g["dents"] = had
 	d._show()

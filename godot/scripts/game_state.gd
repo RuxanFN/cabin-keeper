@@ -114,7 +114,8 @@ func save_version() -> int:
 
 
 ## Written through a temp file and a rename, so a crash mid-write leaves the old save whole.
-func save_game() -> bool:
+## `picture` false: no new thumbnail, which holds the game up for 50 to 200 ms. For saves in the middle of the action.
+func save_game(picture := true) -> bool:
 	if Array(OS.get_cmdline_user_args()).any(func(x: String): return x.begins_with("--bake")):   # a bake runs on the real save (what stands in the world is what it bakes) but never writes it
 		return true
 	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
@@ -130,7 +131,7 @@ func save_game() -> bool:
 		err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(save_path))
 	if err != OK:
 		push_error("Could not save: %s" % error_string(err))
-	else:
+	elif picture:
 		_save_thumb()
 	return err == OK
 

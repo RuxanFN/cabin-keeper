@@ -615,13 +615,14 @@ c = prism_xz('GrilleCut', gr, 1.835, 2.1, UNDER); boolean(body, c); kill(c)
 parts.append(prism_xz('GrilleBack', [tuple(p) for p in offset_loop(gr, .004)], 1.832, 1.842, UNDER))
 parts.append(ring_loft('GrilleRim', gr, [(-.004, 1.845), (-.010, 1.895), (-.006, 1.912), (.004, 1.922), (.014, 1.920), (.022, 1.908), (.025, 1.885)], lambda p, h: (p.x, h, p.y), CHROME))
 gz = sum(GRZ) / 2
+GRILLE, SLATS = [], []   # its own mesh: a crash swaps in the broken ones (dent zones, below)
 for k in range(-7, 8):
     x = k * .048; over = max(0., abs(x) - (GRW - GRR)); hh = (GRZ[1] - GRZ[0]) / 2 - GRR + math.sqrt(GRR ** 2 - over ** 2)
-    parts.append(turned('Slat', (x, 1.888, gz - hh), (x, 1.888, gz + hh), [(0, .0115), (1, .0115)], CHROME, seg=10))
-parts.append(clad_bar('GrilleBar', GRW, 1.905, gz, CHROME))
-parts.append(lathe('BadgeRim', (0, 1.900, gz), (0, 1, 0), [(0, 0), (0, .056), (.020, .056), (.028, .051), (.028, .046), (.020, .045), (.020, 0)], CHROME, seg=32))
-parts.append(lathe('BadgeEnamel', (0, 1.915, gz), (0, 1, 0), [(0, 0), (0, .046), (.007, .045), (.010, .03), (.011, 0)], STRAP, seg=32))
-parts.append(lathe('BadgeDot', (0, 1.922, gz), (0, 1, 0), [(0, 0), (0, .018), (.006, .017), (.010, .010), (.011, 0)], CHROME, seg=24))
+    SLATS.append((x, hh)); GRILLE.append(turned('Slat', (x, 1.888, gz - hh), (x, 1.888, gz + hh), [(0, .0115), (1, .0115)], CHROME, seg=10))
+GRILLE.append(clad_bar('GrilleBar', GRW, 1.905, gz, CHROME))
+GRILLE.append(lathe('BadgeRim', (0, 1.900, gz), (0, 1, 0), [(0, 0), (0, .056), (.020, .056), (.028, .051), (.028, .046), (.020, .045), (.020, 0)], CHROME, seg=32))
+GRILLE.append(lathe('BadgeEnamel', (0, 1.915, gz), (0, 1, 0), [(0, 0), (0, .046), (.007, .045), (.010, .03), (.011, 0)], STRAP, seg=32))
+GRILLE.append(lathe('BadgeDot', (0, 1.922, gz), (0, 1, 0), [(0, 0), (0, .018), (.006, .017), (.010, .010), (.011, 0)], CHROME, seg=24))
 # bumpers: a pressed chrome bar wrapped round the corners (car_shell.py), on brackets, with rubber-faced overriders
 for y, d in ((FRONT_Y + .06, 1), (REAR_Y - .06, -1)):
     parts.append(bumper_bar(d))
@@ -848,9 +849,16 @@ for nm, front in (('BumperF', True), ('BumperR', False)):
         for o in [o for o in snow if o.name.startswith('BumperSnow')]: snow.remove(o); obs.append(o)
     bumps[nm] = join(nm, obs); smooth_by_angle(bumps[nm], 35); parent_keep(bumps[nm], root)
 
+# the lamps are stiff: their own meshes, which a dent moves whole
+for nm, sx in (('LampL', -1), ('LampR', 1)):
+    obs = [o for o in parts if o.name.startswith(('LampPod', 'LampRing', 'IndicatorCup', 'Indicator')) and mid(o).x * sx > 0 and mid(o).y > 1.5]
+    for o in obs: parts.remove(o)
+    lamp_ = join(nm, obs); smooth_by_angle(lamp_, 35); cabin_uv(lamp_); parent_keep(lamp_, root)
+
 # ---------------------------------------------------------------- join into a few meshes and export
 B = join('Body', parts); smooth_by_angle(B, 35); cabin_uv(B)
 for nm in doors: cabin_uv(bpy.data.objects[nm + 'Frame'])
+GR = join('Grille', GRILLE); smooth_by_angle(GR, 35); cabin_uv(GR); parent_keep(GR, root)
 G = join('Glass', glass)
 C = finish_cabin(join('Cabin', cabin + rack))
 S = join('Snow', snow)   # smooth: snow_sheet set it per face
@@ -873,6 +881,95 @@ ZONES = {'front': ((0, 1, 0), (.18, 1.95, .66), .78, .46, .24, *NOSE), 'rear': (
          'left': ((-.45, .89, 0), (-.74, 1.86, .68), .58, .46, .23, *NOSE), 'right': ((.45, .89, 0), (.74, 1.86, .68), .58, .46, .23, *NOSE),
          'rear_left': ((-.45, -.89, 0), (-.74, -1.86, .68), .58, .46, .2, *NOSE), 'rear_right': ((.45, -.89, 0), (.74, -1.86, .68), .58, .46, .2, *NOSE),
          'side_left': ((-1, 0, 0), (-.88, .02, .62), .78, .3, .13, *FLANK), 'side_right': ((1, 0, 0), (.88, -.1, .62), .78, .3, .13, *FLANK)}
+
+# A zone with its own shape for each level (keys front_1, front_2, front_3): creased sheet metal. The face is broken into flat
+# facets between scattered corners pushed in by uneven amounts; the panels are cut along the facets' edges (crease_cuts), so
+# the folds are sharp and what lies between them stays flat. The levels share the corners: the same folds go deeper.
+# level: how deep the middle goes, how uneven the corners are, how far the hood's own folds stand up
+CREASED = {'front': [(.05, .030, .012), (.12, .075, .055), (.215, .115, .125)]}
+GAP = {'front': .19, 'hood': .23}      # m between corners
+
+def facets(zone):
+    """The scattered corners across a zone's face, [(u, v, unevenness -1..1)], and the triangles between them. 'hood' lies flat (x, y)."""
+    from mathutils.geometry import delaunay_2d_cdt
+    rng = random.Random(zone + '3'); g_ = GAP[zone]; pts = []; k = 0
+    lo, hi = ((-1.3, -.8), (1.3, .8)) if zone != 'hood' else ((-1.0, .5), (1.0, 2.1))
+    for i in range(int((hi[0] - lo[0]) / g_) + 1):
+        for j in range(int((hi[1] - lo[1]) / g_) + 1):
+            k += 1   # neighbours mostly go opposite ways, so every edge between them is a fold
+            pts.append((lo[0] + (i + rng.uniform(-.34, .34)) * g_, lo[1] + (j + rng.uniform(-.34, .34)) * g_, (1 if (i + j) % 2 else -1) * rng.uniform(.35, 1.)))
+    _, _, tris, *_ = delaunay_2d_cdt([Vector(p[:2]) for p in pts], [], [], 0, 1e-6)
+    return pts, [tuple(t) for t in tris]
+FACETS = {z: facets(z) for z in GAP}
+NEAR_ = {}
+
+def crease(zone, u, v, push):
+    """push(corner) read off the flat facet that (u, v) lies in."""
+    pts, tris = FACETS[zone]; cell = (zone, round(u / .05), round(v / .05))
+    if cell not in NEAR_:   # the few facets over this 5 cm square
+        cu, cv = cell[1] * .05, cell[2] * .05
+        NEAR_[cell] = [t for t in tris if min(pts[i][0] for i in t) < cu + .03 and max(pts[i][0] for i in t) > cu - .03 and min(pts[i][1] for i in t) < cv + .03 and max(pts[i][1] for i in t) > cv - .03]
+    for t in NEAR_[cell]:
+        a, b, c = (pts[i] for i in t)
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(d) < 1e-9: continue
+        x = ((b[1] - c[1]) * (u - c[0]) + (c[0] - b[0]) * (v - c[1])) / d; y = ((c[1] - a[1]) * (u - c[0]) + (a[0] - c[0]) * (v - c[1])) / d
+        if x >= -1e-6 and y >= -1e-6 and x + y <= 1 + 1e-6: return x * push(a) + y * push(b) + (1 - x - y) * push(c)
+    return 0.
+
+def creased(zone, lvl, p, bumper=False):
+    w, o, side = reach(zone, p); q = p.copy(); deep, rough, up = CREASED[zone][lvl - 1]
+    if w > 0:
+        def push(u, v): return crease(zone, u, v, lambda c: deep * smooth(1.25 - math.hypot(c[0], c[1]) / .62) + rough * c[2])
+        c0 = Vector(ZONES[zone][1]); ramp = smooth(((p - c0).dot(o) + ZONES[zone][5]) / ZONES[zone][6])   # the ramp alone keeps the layers from crossing
+        by = min(1., w / max(ramp, 1e-6) * 1.5) * push(side.x * o.y - side.y * o.x, side.z)
+        if zone == 'front':   # a lamp is stiff: the metal round it goes in with it, whole
+            for sx in (-1, 1):
+                near_ = smooth((.27 - math.hypot(p.x - sx * LX, p.z - .71)) / .09)
+                if near_ > 0:
+                    hub = Vector((sx * LX, c0.y, .71)); hw = min(1., reach(zone, hub)[0] * 1.5)
+                    by += (hw * push(hub.x - c0.x, hub.z - c0.z) - by) * near_
+        q -= o * ramp * by; q.z -= .010 * lvl * w * (1 if zone != 'front' else 1 - max(smooth((.27 - math.hypot(p.x - sx * LX, p.z - .71)) / .09) for sx in (-1, 1)))
+    if zone == 'front' and p.z > .78:   # the hood folds: hardest behind the grille, nothing at the cowl and the wings
+        m = smooth((p.y - .85) / .45) * smooth((.80 - abs(p.x)) / .22) * smooth((1.90 - p.y) / .16)
+        if m > 0: q.z += m * crease('hood', p.x, p.y, lambda c: up * (.45 + .75 * c[2]) * max(0., 1 - abs(c[1] - 1.42) / .5))
+    if bumper:   # the bar kinks at the punch and its near end sags
+        c = Vector(ZONES[zone][1])
+        if abs(p.y - c.y) < .45:
+            q -= o * .035 * lvl * max(0., 1 - abs(p.x - c.x) / .3); q.z -= .04 * lvl * smooth(p.x * (1 if c.x > 0 else -1) / .85)
+    return q
+
+def crease_cuts(bm, mw, inv, zone):
+    """Cut a panel along the edges of the zone's facets, where the knock reaches it."""
+    c0 = Vector(ZONES[zone][1]); o = Vector(ZONES[zone][0]).normalized(); ax = Vector((o.y, -o.x, 0)); R3 = inv.to_3x3()
+    for z, axes, org, along, on in ((zone, (ax, Vector((0, 0, 1))), c0, o, lambda c, n: reach(zone, c)[0] > 0 and abs(n.dot(o)) > .3),
+                                    ('hood', (Vector((1, 0, 0)), Vector((0, 1, 0))), Vector(), Vector((0, 0, 1)), lambda c, n: c.z > .78 and .85 < c.y < 1.9 and abs(c.x) < .8 and n.z > .3)):
+        pts, tris = FACETS[z]; m3 = mw.to_3x3(); flat_ = {}
+        def seen(f):
+            if f not in flat_:
+                qs = [mw @ v.co - org for v in f.verts]; flat_[f] = [Vector((q.dot(axes[0]), q.dot(axes[1]))) for q in qs]
+            return flat_[f]
+        pool = {f for f in bm.faces if on(mw @ f.calc_center_median(), m3 @ f.normal)}
+        for i, j in {tuple(sorted((t[k], t[(k + 1) % 3]))) for t in tris for k in range(3)}:
+            a, b = Vector(pts[i][:2]), Vector(pts[j][:2]); d = (b - a).normalized(); ln = (b - a).length; fs = []
+            for f in pool:
+                hits = [h - a for h in seen(f)]
+                s_ = [h.x * -d.y + h.y * d.x for h in hits]
+                if min(s_) > -1e-4 or max(s_) < 1e-4: continue
+                t = [h.dot(d) for h in hits]
+                if max(t) > 0 and min(t) < ln: fs.append(f)
+            if not fs: continue
+            w0 = org + axes[0] * a.x + axes[1] * a.y; no = axes[0] * -d.y + axes[1] * d.x
+            for f in fs: pool.discard(f); flat_.pop(f, None)
+            cut = bmesh.ops.bisect_plane(bm, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), dist=1e-5, plane_co=inv @ w0, plane_no=(R3 @ no).normalized())
+            new = {g_ for g_ in cut['geom'] if isinstance(g_, bmesh.types.BMFace)} | {f for v in cut['geom_cut'] if isinstance(v, bmesh.types.BMVert) for f in v.link_faces}
+            for f in new: flat_.pop(f, None)
+            pool |= {f for f in new if on(mw @ f.calc_center_median(), m3 @ f.normal)}
+
+def key_names(zone): return ['%s_%d' % (zone, l) for l in (1, 2, 3)] if zone in CREASED else [zone]
+def moved_by(key, p, bumper=False):
+    z, _, l = key.rpartition('_')
+    return creased(z, int(l), p, bumper) if l.isdigit() else dented(key, p, bumper)
 
 def smooth(t): t = max(0., min(1., t)); return t * t * (3 - 2 * t)
 
@@ -902,7 +999,8 @@ def dented(zone, p, bumper=False):
 
 # where the number plates' lettering goes at 1.0
 for t, y0, z0, zs in (('F', FRONT_Y + .145, .40, ('front', 'left', 'right')), ('R', REAR_Y - .115, .27, ('rear', 'rear_left', 'rear_right'))):
-    for z in zs: empty('PlateDent_%s_%s' % (t, z), tuple(dented(z, Vector((0, y0, z0)), True)), root)
+    for z in zs:
+        for k in key_names(z): empty('PlateDent_%s_%s' % (t, k), tuple(moved_by(k, Vector((0, y0, z0)), True)), root)
 
 REFLECT = mat('LampBowl', 0x8C939B, .25); SHARD = mat('LampShard', 0xF3F1DE, .08); EDGE = mat('ShardEdge', 0xBFE3E0, .1)
 
@@ -941,7 +1039,40 @@ def broken_lamp(zone, sx):
 
 broken_lamp('left', -1); broken_lamp('right', 1)
 
-SKIP = ('Wheel', 'Spare', 'Cabin', 'Steer', 'Turn', 'Wiper', 'Brush', 'Cargo', 'Glass', 'Windshield', 'RearGlass', 'SidePane', 'WinSeal',
+def broken_grille(lvl):
+    """The grille after a knock, built where the nose now is: slats bend as stiff rods, snap with bare ends, or are gone."""
+    rng = random.Random(60 + lvl); ps = []; put = lambda x, z, y=1.888: creased('front', lvl, Vector((x, y, z)))
+    for i, (x, hh) in enumerate(SLATS):
+        hurt = 1 - min(1., abs(x - .10) / (.10, .26, .42)[lvl - 1]); a, b = put(x, gz - hh), put(x, gz + hh); r = [(0, .0115), (1, .0115)]
+        if hurt <= .05 or (lvl == 1 and hurt < .8):
+            ps.append(turned('Slat', tuple(a), tuple(b), r, CHROME, seg=10)); continue
+        if lvl == 3 and rng.random() < .35: continue                              # knocked right out
+        at_ = rng.uniform(.35, .65); m = a.lerp(b, at_); kick = Vector((rng.uniform(-.045, .045), -.05 - .03 * lvl * hurt, rng.uniform(-.01, .01)))
+        if lvl == 1:                                                                  # one bent bar, still whole
+            k = m + Vector((.03, -.035, 0)); ps += [turned('Slat', tuple(a), tuple(k), r, CHROME, seg=10), turned('Slat', tuple(k), tuple(b), r, CHROME, seg=10)]; continue
+        torn = [(0, .0115), (.93, .0115), (1, .003)]                                 # snapped: two stubs, pushed in, pulled thin at the break
+        for end, frac in ((a, .42), (b, .42)):
+            if rng.random() < .85: ps.append(turned('Slat', tuple(end), tuple(end.lerp(m, frac * 2 * rng.uniform(.6, 1.)) + kick * rng.uniform(.5, 1.)), torn, CHROME, seg=10))
+    # the cross bar in stiff lengths, broken through at the punch on 2 and 3
+    xs = [-GRW, -.2, -.02, .12, .26, GRW]
+    for k, (x0, x1) in enumerate(zip(xs, xs[1:])):
+        a, b = put(x0, gz, 1.905), put(x1, gz, 1.905)
+        if lvl >= 2 and k == 2: b = a.lerp(b, .6) + Vector((0, -.03, -.05))
+        if lvl == 3 and k == 3: a = b.lerp(a, .5) + Vector((0, .03, .035))
+        ps.append(turned('GrilleBar', tuple(a), tuple(b), [(0, .014), (1, .014)], CHROME, seg=10))
+    if lvl < 3:   # the badge hangs on, tilted; at 3 it is gone
+        c = put(0, gz, 1.905); tilt = Vector((-.10 * lvl, 1, -.12 * lvl)).normalized()
+        for nm, off, prof_, m in (('BadgeRim', -.005, [(0, 0), (0, .056), (.020, .056), (.028, .051), (.028, .046), (.020, .045), (.020, 0)], CHROME),
+                                  ('BadgeEnamel', .010, [(0, 0), (0, .046), (.007, .045), (.010, .03), (.011, 0)], STRAP), ('BadgeDot', .017, [(0, 0), (0, .018), (.006, .017), (.010, .010), (.011, 0)], CHROME)):
+            ps.append(lathe(nm, tuple(c + tilt * off), tuple(tilt), prof_, m, seg=32))
+    if lvl == 3:   # what is left of the bumper's mounts: bent straps with torn ends
+        for sx in (-1, 1):
+            a = put(sx * .44, .415, 1.72); b = put(sx * .44, .415, 1.80) + Vector((sx * .05, .07, -.01)); c = b + Vector((-sx * .02, .05, -.045))   # off the ends of the frame rails
+            ps += [turned('Mount', tuple(a), tuple(b), [(0, .026), (1, .024)], DARK, seg=6), turned('Mount', tuple(b), tuple(c), [(0, .024), (.7, .021), (1, .006)], DARK, seg=6)]
+    g = join('Grille_front_%d' % lvl, ps); smooth_by_angle(g, 35); cabin_uv(g); parent_keep(g, root)
+for l_ in (1, 2, 3): broken_grille(l_)
+
+SKIP = ('Grille_', 'Wheel', 'Spare', 'Cabin', 'Steer', 'Turn', 'Wiper', 'Brush', 'Cargo', 'Glass', 'Windshield', 'RearGlass', 'SidePane', 'WinSeal',
         'Axle', 'Knuckle', 'TieRod', 'Spring', 'Shock', 'Shaft')   # what moves under the car keeps its shape
 bpy.context.view_layer.update()
 skins = [o for o in root.children_recursive if o.type == 'MESH' and not o.name.startswith(SKIP)]
@@ -960,16 +1091,22 @@ for o in skins:
               and (near(mw @ e.verts[0].co) or near(mw @ e.verts[1].co) or near(mw @ (e.verts[0].co + e.verts[1].co) / 2))]
         if not es: break
         bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
+    if 'front' in hit and o.name in ('Body', 'HoodPanel'):
+        bm.faces.ensure_lookup_table(); crease_cuts(bm, mw, inv, 'front')
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     bm.to_mesh(o.data); bm.free()
     if o.name.startswith('Door'): smooth_by_angle(o, 30)   # flat faces cut small would shade as a checkerboard once bent
     wood = {i for f in o.data.polygons if o.material_slots and o.material_slots[f.material_index].material in (ASH, WALNUT_OUT) for i in f.vertices}
+    keys = [k for z in hit for k in key_names(z)]
     def pushed(z, i, p):
         if o.name.startswith('Gate') and p.y < REAR_Y - .02:   # the spare on the tail door rides in whole
             hub = Vector((0, REAR_Y, .75)); return p + dented(z, hub) - hub
-        q = dented(z, p, o.name.startswith('Bumper'))
+        if o.name.startswith(('Lamp', 'HeadLens', 'Broken_')):
+            hub = Vector((LX if mid_.x > 0 else -LX, 1.93, .71)); return p + moved_by(z, hub) - hub
+        q = moved_by(z, p, o.name.startswith('Bumper'))
         if z.startswith('side') and i in wood: q += Vector(ZONES[z][0]) * .01 * min(1., (q - p).length / .03)
         return q
-    moved = {z: [inv @ pushed(z, v.index, mw @ v.co) for v in o.data.vertices] for z in hit}
+    moved = {z: [inv @ pushed(z, v.index, mw @ v.co) for v in o.data.vertices] for z in keys}
     moved = {z: cos for z, cos in moved.items() if any((a - v.co).length > .004 for a, v in zip(cos, o.data.vertices))}
     if not moved: continue
     o.shape_key_add(name='Basis', from_mix=False)
@@ -977,6 +1114,25 @@ for o in skins:
         k = o.shape_key_add(name=z, from_mix=False)
         for i, co in enumerate(cos): k.data[i].co = co
         k.value = 0
+    hard = [cos for z, cos in moved.items() if z[-1].isdigit()]
+    if hard and o.name in ('Body', 'HoodPanel'):   # the folds shade sharp when bent, while the whole panel keeps its smooth normals
+        me = o.data; kept = [tuple(n.vector) for n in me.corner_normals]
+        faces_of = {}
+        for f in me.polygons:
+            for e in f.edge_keys: faces_of.setdefault(e, []).append(f)
+        def flat(f, cos):
+            vs = [cos[i] for i in f.vertices]; n = Vector()
+            for a, b in zip(vs, vs[1:] + vs[:1]): n += a.cross(b)
+            return n.normalized() if n.length > 1e-12 else None
+        for e in me.edges:
+            fs = faces_of.get(e.key, [])
+            if len(fs) != 2 or e.use_edge_sharp: continue
+            c = mw @ ((me.vertices[e.vertices[0]].co + me.vertices[e.vertices[1]].co) / 2)
+            if min(math.hypot(c.x - sx * LX, c.z - .71) for sx in (-1, 1)) < .30 and c.y > 1.5: continue   # the metal drawn in round a lamp is a smooth dish
+            for cos in hard:
+                a, b = flat(fs[0], cos), flat(fs[1], cos)
+                if a and b and a.angle(b) > math.radians(13) and a.angle(b) > fs[0].normal.angle(fs[1].normal, 0) + math.radians(8): e.use_edge_sharp = True; break
+        me.normals_split_custom_set(kept)
 
 
 if PREVIEW:
