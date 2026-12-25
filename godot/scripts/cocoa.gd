@@ -251,6 +251,7 @@ func on_drop_done(D: Dictionary) -> void:
 		Sfx.combo(2)
 		note("MARSHMALLOWS! Two in the mug")
 	else:
+		Sfx.play("aw")
 		note("PLIP. Only one made it in" if c else "PLOP. They all bounced off the rim")
 
 
@@ -328,7 +329,7 @@ func on_dough_done(D: Dictionary) -> void:
 	while shapes.size() < n.doughMade:
 		shapes.append("round")
 	n["doughShapes"] = shapes.slice(0, n.doughMade)
-	Sfx.play("thud")
+	Sfx.play("cookie_peel")
 	if perf >= 5:
 		Sfx.jackpot()
 	var nm: String = COOKIE[n.doughType].pl
@@ -386,7 +387,7 @@ func _use_oven() -> void:
 		n["ovenPerf"] = n.get("doughPerf", 0)
 		n["ovenShapes"] = n.get("doughShapes", [])
 		n["ovenQ"] = n.get("doughQ", 0.0)
-		Sfx.play("thud")
+		Sfx.play("cookie_place")
 		var it := "it" if LOAVES.has(n.ovenType) else "them"
 		note("Into the Dutch oven. Keep the fire hot, and pull %s out when golden." % it)
 	elif n.get("oven") == "ready":
@@ -641,7 +642,7 @@ func eat_cookie() -> bool:
 	if int(n.get("cookies", 0)) <= 0:
 		return false
 	_take_cookie(n, pick_cookie(n, "", true))
-	Sfx.play("munch")
+	Sfx.play("eat_crunch")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 15.0)
 	note(("Still warm. %d left." % n.cookies) if n.cookies > 0 else "The last cookie. Worth it.")
 	return true
@@ -652,7 +653,7 @@ func sip_cocoa() -> bool:
 	if not n.get("cup"):
 		return false
 	n["cup"] = false
-	Sfx.play("sip")
+	Sfx.play("eat_drink")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + {"deluxe": 60.0, "perfect": 50.0, "half": 22.0}.get(n.get("cupQ", "ok"), 40.0))
 	n["cozy"] = 90.0
 	n["drankCocoa"] = true

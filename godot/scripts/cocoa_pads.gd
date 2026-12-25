@@ -49,7 +49,7 @@ func start_pour(by_key: bool, brim: bool) -> void:
 	var c := 0.93 if brim else 0.7 + randf() * 0.2
 	pour = {"fill": 0.0, "tilt": 0.3, "by_key": by_key, "stop": false, "c": c, "brim": brim,
 		"g": Vector2(0.86, 0.99) if brim else Vector2(c - 0.1, c + 0.1), "p": Vector2(0.915, 0.95) if brim else Vector2(c - 0.03, c + 0.03)}
-	Sfx.play("ladle")
+	Sfx.play("kettle_lid")
 
 
 func _pouring() -> bool:
@@ -68,7 +68,7 @@ func update_pour(dt: float) -> void:
 		pour_hold = 0.9
 		cc.on_pour_done(p)
 	elif pour.tilt > 0.03:   # it glugs louder the further you tip, higher as the mug fills: you can stop by ear
-		Sfx.hold("pour", 0.45 + pour.tilt * 0.55, 0.8 + minf(pour.fill, 1.0) * 0.75)
+		Sfx.hold("cocoa", 0.45 + pour.tilt * 0.55, 0.8 + minf(pour.fill, 1.0) * 0.75)
 
 
 # ---------------------------------------------------------------- marshmallows (1.0 startDrop ... finishDrop)
@@ -88,7 +88,7 @@ func drop_one() -> void:
 		return
 	drop.left -= 1
 	drop.fall.append({"x": drop.hx, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": drop.gold and drop.left == 0, "done": false, "in": false, "off": 0.0})
-	Sfx.play("tick")
+	Sfx.play("mallow_take")
 
 
 func update_drop(dt: float) -> void:
@@ -110,11 +110,11 @@ func update_drop(dt: float) -> void:
 				m.off = clampf(m.x - mx, -6.0, 6.0)
 				D.in_mug.append(m)
 				art.burst(m.x * 2.0, 98, "perfect" if m.gold else "good")
-				Sfx.play("plop")
+				Sfx.play("mallow_plop")
 			elif d <= 13.0:
 				m.vx = (-1.0 if m.x < mx else 1.0) * 45.0   # clips the rim and bounces off
 				m.vy = -75.0
-				Sfx.play("tick")
+				Sfx.play("pick_look")
 		if not m.done and m.y >= 68.0:
 			m.done = true
 			m.y = 68.0
@@ -148,7 +148,7 @@ func dough_click() -> void:
 			D.phase = "roll"
 			D.t = 0.0
 			GameState.n["lastDough"] = D.kinds[D.sel]
-			Sfx.play("pickup")
+			Sfx.play("pick_take")
 		"roll":
 			if D.t < 0.4:
 				return
@@ -157,7 +157,7 @@ func dough_click() -> void:
 			D.look = D.grid.duplicate()   # drawn as rolled; the cuts show as holes
 			var e := DoughSheet.evenness(D.grid)
 			art.burst(112, 60, "perfect" if e >= 0.8 else ("good" if e >= 0.55 else "miss"))
-			Sfx.play("pickup")
+			Sfx.play("cookie_peel")
 		"cut":
 			dough_cut(D.cur)
 
@@ -170,7 +170,7 @@ func dough_cut(p: Vector2) -> void:
 	D.placed.append({"px": p.x, "py": p.y, "grade": grade, "shape": Cocoa.SHAPES[D.shape]})
 	DoughSheet.cut(D.grid, p)   # the cutter takes the dough under it, good or not
 	art.burst(p.x, p.y, grade)
-	Sfx.play("plop")
+	Sfx.play("cookie_cut")
 	if grade != "miss":
 		Sfx.combo(D.placed.filter(func(q): return q.grade != "miss").size(), grade == "perfect")   # 1.0 comboNote
 	if D.placed.size() >= 6:
@@ -183,7 +183,7 @@ func dough_cut(p: Vector2) -> void:
 func dough_swap(step: int) -> void:
 	if not dough.is_empty() and dough.phase == "cut":
 		dough.shape = posmod(dough.shape + step, Cocoa.SHAPES.size())
-		Sfx.play("tick")
+		Sfx.play("pick_look")
 
 
 ## How fast a pad's cursor moves, in pad pixels a second, smoothed (mouse events land unevenly between frames).
@@ -280,7 +280,7 @@ func update_deco(dt: float) -> void:
 		var grade := "perfect" if cov >= 0.85 and sf < 0.2 else ("good" if cov >= 0.5 else "miss")
 		D.res.append(grade)
 		art.burst(CozyCookie.DECO_AT.x, CozyCookie.DECO_AT.y - 20, grade)
-		Sfx.play("pickup" if grade != "miss" else "tick")
+		Sfx.play("sprinkles" if grade != "miss" else "aw")
 		D.at += 1
 		if D.at >= D.todo.size():
 			D.done = true
@@ -337,7 +337,7 @@ func _input(e: InputEvent) -> void:
 			if absf(dough.sel_x) > 1.0:
 				dough.sel = clampi(dough.sel + int(signf(dough.sel_x)), 0, dough.kinds.size() - 1)
 				dough.sel_x = 0.0
-				Sfx.play("tick")   # 1.0 stirs the cookie choice with a tick
+				Sfx.play("pick_look")   # 1.0 stirs the cookie choice with a tick
 		elif not dough.is_empty():
 			var was: Vector2 = dough.cur
 			dough.cur = (was + e.relative * 0.22 * _sens()).clamp(Vector2(14, 30), Vector2(210, 148))

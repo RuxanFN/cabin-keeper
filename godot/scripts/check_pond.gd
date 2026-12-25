@@ -144,7 +144,7 @@ func _run() -> String:
 		return "the autopilot reel never landed the fish (phase '%s', prog %.2f, tension %.2f)" % [_f.phase, _f.prog, _f.tension]
 	if wound.turns < TAU or not wound.hand:
 		return "winding in: the reel turned %.1f rad, the left hand on it %s" % [wound.turns, wound.hand]
-	if int(Sfx.played.get("hold_reel", 0)) < 1 or int(Sfx.played.get("splash", 0)) < 1:
+	if int(Sfx.played.get("hold_reel", 0)) < 1 or int(Sfx.played.get("fish_splash", 0)) < 1:
 		return "the reel did not click or the catch did not splash"
 	var k: String = landed[0]
 	var g := GameState.g

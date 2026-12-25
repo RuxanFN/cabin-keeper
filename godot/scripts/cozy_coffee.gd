@@ -33,6 +33,8 @@ var spilt := 0.0
 var _wait := 0.0
 var _flow := 0.0
 var _slid := 0.0
+var _bloomed := false
+var _drip := 0.0
 
 
 func _init() -> void:
@@ -53,6 +55,8 @@ func press(down: bool) -> void:
 
 
 func step(dt: float) -> void:
+	if t == 0.0:
+		snd("beans_in")
 	t += dt
 	match phase:
 		"grind":
@@ -75,6 +79,7 @@ func _grind(dt: float) -> void:
 		ang += w * dt
 		if _wait <= 0.0:
 			phase = "swap"
+			snd("coffee_drawer")
 		return
 	var goal := hand.angle() if hand.length() > 8.0 else _last
 	var d := angle_difference(_last, goal)
@@ -90,6 +95,8 @@ func _grind(dt: float) -> void:
 			_good += dt
 		if int(ang * 2.0) != int((ang - d) * 2.0):
 			jitter = 0.4
+			if ground < 0.8 and rng.randf() < 0.3:
+				snd("bean_crack")
 	if ground >= 1.0:
 		hit(M.x, M.y - 18, word_of(steady()).replace("plain", "miss"), 3)
 		_wait = 0.7
@@ -113,7 +120,10 @@ func _pour(dt: float) -> void:
 	_flow = move_toward(_flow, 1.0 if pouring else 0.0, dt * 6.0)
 	if _flow > 0.1:
 		lvl += dt * 0.40 * _flow
-		hum("pour", 0.5 * _flow, 1.15)
+		hum("coffee", 0.6 * _flow, 1.0)
+		if brewed == 0.0 and not _bloomed:
+			_bloomed = true
+			snd("coffee_bloom")
 		var c := Vector2((spout.x - F.x) / FR.x, (spout.y - F.y) / FR.y) * 6.0
 		for i in 144:
 			var q := Vector2(i % 12 - 5.5, i / 12 - 5.5) - c
@@ -121,6 +131,10 @@ func _pour(dt: float) -> void:
 				wet[i] = minf(1.0, wet[i] + dt * 3.0)
 	var run := minf(lvl, dt * lerpf(0.05, 0.19, minf(1.0, lvl * 2.0)))
 	lvl -= run
+	_drip -= dt
+	if run > 0.0 and _flow < 0.1 and _drip <= 0.0:   # heard once the kettle is up
+		_drip = rng.randf_range(0.35, 0.7)
+		snd("coffee_drip")
 	brewed = minf(1.0, brewed + run / 1.55)
 	if brewed > 0.04:
 		_pall += dt
