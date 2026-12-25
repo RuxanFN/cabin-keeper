@@ -6,14 +6,32 @@ extends Node
 ## Other scripts call `Sfx.play("chop")` or `Sfx.play("step_out", pos)` (a Vector3 plays it from that spot) and nothing else.
 ## Gains are 1.0's numbers: music bus = slider * .55, tracks +1.1x, fire loop clamp(fireVol * 1.6, 0, 1.2), wind as in the
 ## frame loop. Silent under the dummy audio driver; nothing here fails when a file is missing.
-## shortcuts: 1.0's generated songs are not ported (the three mp3 tracks play in turn and loop); the draft whistle bed,
+## shortcuts: the draft whistle bed,
 ## the hiss and the room tone are left out; no master compressor.
 ## 2.0 room sound: the SFX and Voice buses carry a small-room reverb that is wet only indoors; the Ambience bus (wind, gusts,
 ## owls) is low-passed while the keeper is inside with the door shut; a positioned sound on the other side of the cabin wall
 ## plays on the Muffled bus (low-passed, then into SFX). The fire bed plays from the hearth so it pans as you turn.
 
 const BAKED := "res://assets/sfx/baked/"
-const TRACKS := ["cozy-winter", "lofi-winter", "winter-morning"]
+## In vinyl order. The first two records also score the menu and the opening.
+const RECORDS := {
+	"One More by the Fire": "ost/01-One-More-by-the-Fire.mp3",
+	"All My Love, Ada": "ost/02-All-My-Love-Ada.mp3",
+	"Biscuit on Tiptoe": "ost/03-Biscuit-on-Tiptoe.mp3",
+	"Soup for Six": "ost/04-Soup-for-Six.mp3",
+	"Mittens on Main Street": "ost/05-Mittens-on-Main-Street.mp3",
+	"Tucked In Upstairs": "ost/06-Tucked-In-Upstairs.mp3",
+	"Cocoa Rings": "ost/07-Cocoa-Rings.mp3",
+	"Paws in the Snow": "ost/08-Paws-in-the-Snow.mp3",
+	"Last Ember": "ost/09-Last-Ember.mp3",
+	"Maple Stack": "ost/10-Maple-Stack.mp3",
+	"Red Sled": "ost/11-Red-Sled.mp3",
+	"Save Me a Seat": "ost/12-Save-Me-a-Seat.mp3",
+	"Cozy winter": "cozy-winter.mp3",
+	"Lofi winter": "lofi-winter.mp3",
+	"Winter morning": "winter-morning.mp3"
+}
+var _titles := RECORDS.keys()
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
@@ -79,7 +97,7 @@ func _ready() -> void:
 		_pool3.append(p3)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.finished.connect(func(): _play_track(_track + 1))
+	_music.finished.connect(start_music)
 	add_child(_music)
 	_fire = AudioStreamPlayer3D.new()   # 1.0's distance gain stays in _process; the 3D player only pans it
 	_fire.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
@@ -360,22 +378,21 @@ func _outside() -> bool:
 	return _late("fire").outside_at(q.x, q.z)
 
 
-## 1.0 nextRecordName/nextRecord: E on the record player puts on the next track, saying which.
-## shortcut: cycles the three mp3 tracks only; 1.0 also has three generated songs between them, not ported to 2.0.
-const TRACK_NAMES := ["Cozy winter", "Lofi winter", "Winter morning"]
+func record_path(title: String) -> String:
+	return "res://assets/music/" + RECORDS[title]
 
 
 func next_record_name() -> String:
-	return TRACK_NAMES[posmod(_track + 1, TRACKS.size())]
+	return _titles[(_track + 1) % _titles.size()]
 
 
 func next_record() -> String:
 	_play_track(_track + 1)
-	return TRACK_NAMES[_track]
+	return track_name()
 
 
 func track_name() -> String:
-	return TRACK_NAMES[_track] if _track >= 0 else ""
+	return _titles[_track] if _track >= 0 else ""
 
 
 ## The car radio switched off (car_trip.gd): the night's music stays quiet until a station is picked again.
@@ -391,14 +408,42 @@ func radio(i: int) -> void:
 		_play_track(i)
 
 
+## Choose only between songs. Crossing the threshold or stirring a pot never cuts off a record.
+func _score_pool() -> Array:
+	var n: Dictionary = GameState.n
+	var hour := NightClock.sky_hour()
+	var town := get_tree().get_first_node_in_group("music_town") as Node3D
+	var cam := get_viewport().get_camera_3d()
+	if town and town.is_visible_in_tree() and cam and cam.global_position.distance_to(town.global_position) < 180.0:
+		return ["Mittens on Main Street", "Red Sled", "Save Me a Seat"]
+	if n.get("over", false) or hour >= 26.0:
+		return ["Tucked In Upstairs", "Last Ember", "Lofi winter"]
+	if _outside():
+		return ["Paws in the Snow", "Red Sled", "Winter morning"] if hour < 17.0 else ["Paws in the Snow", "Cozy winter", "Last Ember"]
+	if n.get("pot", "") == "cooking" or n.get("pot2", {}).get("state", "") == "cooking":
+		return ["Soup for Six", "Maple Stack"]
+	if cam:
+		for cat in get_tree().get_nodes_in_group("cat"):
+			if cat is Node3D and cat.is_visible_in_tree() and cam.global_position.distance_to(cat.global_position) < 3.0:
+				return ["Biscuit on Tiptoe", "Paws in the Snow", "Cocoa Rings"]
+	if hour < 10.0:
+		return ["Maple Stack", "Cocoa Rings", "Winter morning"]
+	if hour < 17.0:
+		return ["Biscuit on Tiptoe", "Cocoa Rings", "Lofi winter", "One More by the Fire"]
+	return ["Soup for Six", "Save Me a Seat", "One More by the Fire", "Last Ember", "Cozy winter"]
+
+
 func start_music() -> void:
-	if not _music.playing and not radio_off:
-		_play_track(randi() % TRACKS.size())
+	if _music.playing or radio_off or not GameState.n.get("live", false):
+		return
+	var choices := _score_pool()
+	choices.erase(track_name())
+	_play_track(_titles.find(choices.pick_random()))
 
 
 func _play_track(i: int) -> void:
-	_track = posmod(i, TRACKS.size())
-	var path := "res://assets/music/%s.mp3" % TRACKS[_track]
+	_track = posmod(i, _titles.size())
+	var path := record_path(track_name())
 	if not ResourceLoader.exists(path):
 		return
 	_music.stream = load(path)

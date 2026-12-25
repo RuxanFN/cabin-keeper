@@ -95,16 +95,19 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: talk rests %.2f s at a comma, %.2f at a full stop, %.2f after Mr." % [at_comma, at_stop, TalkType.rest(said, 3)]
 	if int(Sfx.played.get("talk", 0)) < 8:
 		return "audio: %d typewriter taps in a line" % int(Sfx.played.get("talk", 0))
-	# the record player: each press puts on the next track (1.0 nextRecord), round all three and back
+	# Check each record and the wrap back to the first, starting anywhere in the stack.
 	var seen := []
-	for i in 4:
+	for i in Sfx.RECORDS.size() + 1:
 		var want: String = Sfx.next_record_name()
 		var got: String = Sfx.next_record()
-		var path: String = Sfx._music.stream.resource_path if Sfx._music.stream else ""
-		if got != want or not Sfx._music.playing or not path.ends_with(Sfx.TRACKS[Sfx.TRACK_NAMES.find(got)] + ".mp3"):
-			return "audio: next record said '%s', played '%s' (%s, playing %s)" % [want, got, path, Sfx._music.playing]
+		var stream := Sfx._music.stream as AudioStreamMP3
+		if got != want or not Sfx._music.playing or not stream or stream.loop or stream.resource_path != Sfx.record_path(got):
+			return "audio: wrong or looping record at %d (wanted %s, got %s)" % [i, want, got]
+		if i == Sfx.RECORDS.size():
+			if got != seen[0]:
+				return "audio: record player did not wrap"
+		elif got in seen:
+			return "audio: repeated record %s" % got
 		seen.append(got)
-	if seen[0] == seen[1] or seen[0] != seen[3]:
-		return "audio: records did not cycle: %s" % [seen]
 	queue_free()
 	return ""

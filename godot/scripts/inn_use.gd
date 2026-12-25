@@ -16,7 +16,7 @@ func _ready() -> void:
 	var rec := _usable(Vector3(3.55, 0, -2.35), 1.4)   # 1.0 'record': Teodor's record player by the bed switches the music
 	rec.pick_height = 1.0
 	rec.pick_radius = 0.4
-	rec.label = func(): return "E: next record" if has_record() else ""
+	rec.label = func(): return "E: play " + Sfx.next_record_name() if has_record() else ""
 	rec.used.connect(func(_p): play_next_record())
 
 
