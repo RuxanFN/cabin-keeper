@@ -223,6 +223,27 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	menu.open()
 	if not get_tree().paused or not GameState.ui_open:
 		return "the pause menu did not pause"
+	Sfx.play_record("Red Sled")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu._song == null or menu._song.text != "Red Sled":
+		return "the pause menu's sign does not name the song playing"
+	for page in [[menu.show_tab.bind("audio"), menu.show_main], [menu.guide.open, menu.guide.close]]:
+		page[0].call()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if menu._song != null:
+			return "the song sign shows over the pause menu's Settings or Guide"
+		page[1].call()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if menu._song == null:
+			return "the song sign did not come back with the pause menu's first page"
+	Sfx.stop_music()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu._song != null:
+		return "the pause menu still names a song after the music stopped"
 	var ticks0: int = Sfx.played.get("tick", 0)
 	var nbtn := 0
 	for b in menu.find_children("*", "BaseButton", true, false):   # every menu button clicks (1.0 has no menu sound; 2.0 asked for one)

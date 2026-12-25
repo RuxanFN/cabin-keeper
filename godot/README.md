@@ -54,6 +54,10 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.
 - Credits (2.0, Kevin 2026-12-24): all in Silkscreen, a live photo of two men (Kevin and Christian: the grandson in two outfits) and Biscuit (`KeeperPhoto.family`, made the first time the
   page opens) beside who made what (`CREDITS` in title.gd: picture, what, who).
+- Song sign (2.0, `ui/song_sign.gd`, `SongSign`): as the menu's music starts, a small snowy board comes down on two ropes at the top right with
+  three hopping notes and the song's name (`SONG` in title.gd), hangs 6 s and is drawn up again. Once per visit, never with music at 0,
+  and not until the splash's camera has landed. The pause menu hangs one too (`stay`), on its first page only, not over Settings or the Guide: it names the night's
+  music or the record (`Sfx.now_playing`) and follows a change of song; the car radio and the jukebox fall silent when paused, so they have none. Art: `song_board`, `song_note`, `rope` in `tools/bake_ui_art.py`.
 - `-- --title --shot <png>` saves a title screenshot and quits (`screenshots/title.png`).
 - Main menu extras (2.0, Kevin 2026-12-12): Continue shows a save card under it (thumbnail, slot, keeper, playtime). Saves has three
   slots (`GameState.SLOTS`; slot 1 is the old `user://save.json`, others `save-N.json`, the slot is `settings.slot`; checks use

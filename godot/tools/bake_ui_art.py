@@ -366,6 +366,13 @@ def board():
     a.marks(1, 4, [(2, 11, "mmmmmm"), (4, 12, "mmm"), (a.w - 14, 9, "mmmmmmm"), (a.w - 11, 10, "hhhh"), (3, 20, "hhhh"), (a.w - 13, 21, "mmmmm")])   # grain at the ends only: the middle is the clock's
     for x in (9, a.w - 14): a.map(x, 6, [".nn.", "nNNn", "nNnn", ".nn."])
     return a
+def song_board():
+    """The title's song sign: a snowy board, 17 rows under 4 of snow, with an iron eye at each end for its ropes."""
+    a = plank(4, True, False, 17, False)
+    for x in (3, a.w - 8): a.map(x, 8, [".nn.", "nNNn", "nNnn", ".nn."])
+    return a
+SONG_NOTE = ["...###..", "...#G##.", "...#Gg##", "...#G#g#", "...#G###", ".###G#..", "#GggG#..", "#gggo#..", ".####..."]
+ROPE = ["#Cc#", "#cd#", "#dC#"]   # one twist, repeated
 BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
 # the mouse: a cream arrow with a honey glint, and the hand it turns into over a button (tips at (0, 0) and (3, 0))
 CURSOR = ["##........", "#y#.......", "#yy#......", "#yyy#.....", "#ygyy#....", "#yggyy#...", "#ygggyy#..", "#yyyyyyr#.", "#yyyyyyyr#", "#yyyyr####", "#yy#yr#...", "#r#.#yr#..", "##..#yr#..", ".....##..."]
@@ -420,6 +427,7 @@ if __name__ == "__main__":
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
     hud_bar().save("hud_bar")
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
+    song_board().save("song_board"); Art(8, 9).map(0, 0, SONG_NOTE).save("song_note"); Art(4, 3).map(0, 0, ROPE).save("rope")
     board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")
