@@ -256,6 +256,10 @@ func _ready() -> void:
 		var ups: Node = load("res://tools/upgrade_shots.gd").new()
 		ups.dir = args[args.find("--upgrade-shots") + 1]
 		add_child(ups)
+	if "--vinyl-shots" in args:   # the record shelf and the player (tools/vinyl_shots.gd)
+		var vs: Node = load("res://tools/vinyl_shots.gd").new()
+		vs.dir = args[args.find("--vinyl-shots") + 1]
+		add_child(vs)
 	if "--fell-shots" in args:   # felling a yard pine, from the keeper's eyes (tools/fell_shots.gd)
 		var fs: Node = load("res://tools/fell_shots.gd").new()
 		fs.dir = args[args.find("--fell-shots") + 1]

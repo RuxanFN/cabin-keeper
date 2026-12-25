@@ -164,6 +164,7 @@ func carrying() -> int:
 		c += 1 if n.get(k) else 0
 	c += 1 if not _basket().is_empty() else 0
 	c += 1 if int(n.get("cookies", 0)) > 0 else 0
+	c += 1 if not Treats.held().is_empty() else 0
 	return c
 
 

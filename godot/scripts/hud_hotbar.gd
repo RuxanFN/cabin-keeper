@@ -6,7 +6,7 @@ extends VBoxContainer
 
 const ICON := {"wood": "it_wood", "axe": "it_axe", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
-	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat"}
+	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl"}
 const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew"}
 
 var _slots: HBoxContainer
@@ -31,7 +31,7 @@ static func describe(k: String) -> Array:
 	if k == "cat":
 		return [icon, count, str(GameState.g.get("catName", "Biscuit"))]
 	match k:
-		"log", "cup", "blanket", "dough", "lantern", "crate":
+		"log", "cup", "blanket", "dough", "lantern", "crate", "vinyl":
 			count = "1x"
 		"food", "togo":
 			icon = "fd_" + TownFood.top(k)
@@ -40,6 +40,9 @@ static func describe(k: String) -> Array:
 			count = "%dx" % int(n.get("wood", 0))   # 1.0 INV.wood: the three-log icon and how many you carry
 		"cookies":
 			count = "%dx" % int(n.get("cookies", 0))
+		"treat":
+			icon = "it_" + String(Treats.held().get("k", "pancakes"))
+			count = "%dx" % int(Treats.held().get("left", 0))
 		"veg":
 			count = "%d/3" % n.get("basket", []).size()
 		"bowl":

@@ -33,7 +33,7 @@ const HOLD_MAX := 0.4
 const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it sinks to the bottom of the view instead,
                                   ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
-const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
+const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
 const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
@@ -213,10 +213,12 @@ static func _free_roots() -> void:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
+		if file == "treats.glb":
+			InnDress.painted(_roots[file])
 		if _roots[file] and _roots.size() == 1:   # never in the tree, so free them at quit or each one leaks its render instances
 			(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_free_roots)
 	var root: Node = _roots[file]

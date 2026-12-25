@@ -89,7 +89,7 @@ func fresh_night() -> Dictionary:
 		"blockLog": false, "chops": 0, "drafts": [], "nextDraft": 99999.0 if tut else (110.0 if g.night == 1 else 55.0 + randf() * 30.0),
 		"doorOpen": false, "chores": {"fire": false, "soup": false, "cocoa": false, "cookies": false, "door": false, "guest": false},
 		"faint": 0.0, "slept": false, "kettle": "empty", "kheat": 0.0, "cup": false, "blanket": false, "lantern": false,
-		"dough": false, "oven": "empty", "ovenT": 0.0, "cookies": 0, "cozy": 0.0, "whistleT": 0.0,
+		"dough": false, "oven": "empty", "ovenT": 0.0, "cookies": 0, "cozy": 0.0, "whistleT": 0.0, "treat": null, "bread": "", "breadT": 0.0,
 		"pot2": {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0},
 		"readNote": false, "fedFire": false, "chopped": false, "drankCocoa": false, "petted": false, "minFire": 100.0,
 		"cozyT": 0.0, "petCount": 0, "drift": 0.0, "driftAt": 0.0, "lateDone": false,
