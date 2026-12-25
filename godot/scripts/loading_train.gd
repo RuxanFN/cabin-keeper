@@ -164,20 +164,16 @@ func _steam() -> void:
 	Fx.vapor_mat(p).set_shader_parameter("erode", 0.35)
 
 
-## Where the headlight and the carriages are on the screen, for the light they throw (loading_view.gdshader).
+## Where the headlight is on the screen, for the light it throws (loading_view.gdshader).
 func _light() -> void:
 	var total := train.track_s[-1]
-	var at := train.u if train.dir > 0 else total - train.u   # the train's front and its end, m along the track
-	var end := at - train.length * train.dir
+	var at := train.u if train.dir > 0 else total - train.u   # the train's front, m along the track
 	var out := minf(at - train.mouths.x, train.mouths.y - at)
 	var eye := train.lamp.global_position
-	var deck := func(s: float) -> Vector2: return _on_screen(train.point(clampf(s, train.mouths.x, train.mouths.y)))
 	var m := _view.material as ShaderMaterial
 	m.set_shader_parameter("lamp", _on_screen(eye))
 	m.set_shader_parameter("lamp_to", _on_screen(train.point(clampf(at + BEAM * train.dir, 0.0, total)) + Vector3.UP * 0.6))
 	m.set_shader_parameter("beam", smoothstep(0.0, 8.0, out))
-	m.set_shader_parameter("tail", deck.call(end))
-	m.set_shader_parameter("head", deck.call(at))
 	m.set_shader_parameter("metre", 0.5 / tan(deg_to_rad(_cam.fov) * 0.5) / maxf(1.0, (_cam.global_transform.affine_inverse() * eye).z * -1.0))
 
 

@@ -39,7 +39,7 @@ The loading screen shows the inn, which the title screen has just shown. The val
 - Load time before and after, measured the same way.
 
 ## Polish pass (Kevin's list, 2026-12-24)
-- **Light:** a golden headlight beam, the windows' light on the deck and the stones, a soft glow round the lit windows, steam that spreads and thins out over the carriages.
+- **Light:** a golden headlight beam, a soft glow round the headlight (the carriages' windows are lit but light nothing around them: Kevin, 2026-12-24), steam that spreads and thins out over the carriages.
 - **Depth:** blue haze by real distance, far mountains a little softer and greyer, northern lights that drift and breathe, snow in three depths.
 - **Camera:** 6% in over a minute, then as slowly back, so a long load never sees it stop.
 - **Tip:** words 20% larger in warm off-white, on a soft dark corner.
