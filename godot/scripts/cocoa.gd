@@ -194,7 +194,7 @@ func _use_kettle() -> void:
 				wants = g
 				break
 		var brim: bool = wants != null and (wants.data.get("trait", "") == "grumpy" or wants.data.get("cocoaFan", false) or randf() < 0.3)
-		pads.start_pour(Input.is_physical_key_pressed(KEY_E), brim)
+		pads.start_pour(brim)
 		if brim:
 			note("%s likes it filled right to the brim. Hold on a little longer than feels safe." % wants.data.name)
 
@@ -874,8 +874,9 @@ func _shots(dir: String) -> void:
 	n["ovenType"] = "sugar"
 	n["ovenB"] = 0.5
 	await snap.call("cocoa_oven.png", Vector3(1.0, 0.1, -1.3), 0.0, -0.8)
-	pads.start_pour(false, false)
-	pads.pour.fill = 0.55
+	pads.start_pour(false)
+	pads.pour.sim.set_fill(0.4)
+	pads.pour.hold = true
 	await snap.call("cocoa_pour.png", Vector3(-0.9, 0.1, -1.2), 0.0, -0.55)
 	pads.pour = {}
 	pads.start_drop(false)

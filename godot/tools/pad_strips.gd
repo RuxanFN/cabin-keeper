@@ -82,18 +82,25 @@ func _fish() -> void:
 		pad.draw(DT, F, Vector2(0.22, 0.76), 2.0 + t))
 
 
-func _pour() -> void:
-	var pad := CozyCocoa.new()
-	var PP := {"fill": 0.6, "tilt": 0.2, "g": Vector2(0.8, 1.0), "p": Vector2(0.9, 0.97)}
-	_strip("pour", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
-		if i < 28:   # stops at the brim: the cocoa stands up over it and wobbles
-			PP.tilt = minf(0.8, 0.2 + t * 1.2)
-			PP.fill = 0.6 + t * 0.78
-		else:
-			PP.tilt = move_toward(PP.tilt, 0.0, DT * 3.0)
-		if i == 28:
-			pad.burst(124, 136, "perfect")
-		pad.draw_pour(DT, PP, i < 28, 2.0 + t))
+func _pour() -> void:   # a perfect pour, then one that goes over the rim
+	for over in [false, true]:
+		var pad := CozyCocoa.new()
+		var sim := CocoaPour.new()
+		var PP := {"sim": sim, "p": Vector2(0.77, 0.83)}
+		var S := {"off": -1}
+		_strip("pour_over" if over else "pour", pad, 390, _every(0, 390, 13), func(i: int, t: float) -> void:
+			var hold: bool = S.off < 0 and sim.fill() < (1.06 if over else 0.71)
+			if not hold and S.off < 0:
+				S.off = i
+			sim.step(DT, hold, PP.has("grade"))
+			if PP.has("grade"):
+				PP.gt += DT
+			elif S.off >= 0 and sim.quiet():
+				PP["grade"] = "miss" if over else "perfect"
+				PP["gt"] = 0.0
+				print("let go at frame ", S.off, ", settled at ", snappedf(sim.fill(), 0.001))
+				pad.burst_quiet(CocoaPour.MX, CocoaPour.level_y(minf(sim.fill(), 1.0)), PP.grade)
+			pad.draw_pour(DT, PP, 2.0 + t))
 
 
 func _drop() -> void:
