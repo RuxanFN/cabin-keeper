@@ -30,6 +30,7 @@ var ways := {}             ## name -> {pts, v, stops} in town space; `flat` unti
 var next := 4.0            ## s to the next one setting off
 var clock := -1.0          ## the check's own seconds for the traffic lights (-1: the real ones)
 var manual := false        ## the check steps it itself
+var stand_in: Node3D       ## the check's own somebody: the townsfolk stand still while it plays minutes, some of them mid-crossing
 var _far := true           ## the keeper is out of its range
 var _rng := RandomNumberGenerator.new()
 var _order := 0
@@ -366,7 +367,7 @@ func _look(c: Dictionary, w: Dictionary) -> float:
 			who.append([to_local(p.global_position), HALF + 0.5, "keeper"])
 	var life := get_parent().get_node_or_null("Life") as TownLife
 	for g: Node3D in get_tree().get_nodes_in_group("townfolk"):
-		if not g.is_visible_in_tree():
+		if not g.is_visible_in_tree() or manual and g != stand_in:
 			continue
 		var p := to_local(g.global_position)
 		if _flat(p, here) < LOOK + 5.0:   # someone out on the road may be about to cross its lane
@@ -515,4 +516,18 @@ func _check(keeper: Node3D) -> String:
 	keeper.global_position = to_global(Vector3(-14, 0.3, 12))
 	for i in 100:
 		_drive(c, 0.05)
-	return "" if c.v > 1.0 else "traffic: the car did not go on once the road was clear"
+	if c.v <= 1.0:
+		return "traffic: the car did not go on once the road was clear"
+	stand_in = Node3D.new()
+	stand_in.add_to_group("townfolk")
+	add_child(stand_in)
+	stand_in.position = at(ways.square, c.s + 12.0)
+	for i in 400:
+		_drive(c, 0.05)
+	gap = _flat(c.node.position, stand_in.position) - NOSE
+	stand_in.free()
+	if c.v > 0.05 or gap < 0.8:
+		return "traffic: with somebody in the road the car stands %.1f m off at %.1f m/s" % [gap, c.v]
+	for i in 100:
+		_drive(c, 0.05)
+	return "" if c.v > 1.0 else "traffic: the car did not go on once they were off the road"
