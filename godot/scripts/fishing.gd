@@ -6,8 +6,8 @@ extends Node
 ## ring over it with the mouse and hold E (or the left button) to wind in. Too far from the fish, reeling hard or while it
 ## bolts, the line tightens and past the red it snaps; hold the reel in the green until `need` seconds have filled the bar.
 ## Bait from the fishing village (FishData.BAITS) is used up one a bite. lake_pond.gd runs the same thing on the valley's lake.
-## The rod and bait upgrades widen the green and speed up the bites. A catch goes in the pail (`g.fishBag`) and the
-## collection (`g.fish`); 6% of the time something else comes up (`FishData.FINDS`).
+## The rod and bait upgrades widen the green and speed up the bites. A catch goes in the collection (`g.fish`) and hangs on your line
+## till you take it (line_catch.gd), then in the pail (`g.fishBag`); 6% of the time something else comes up (`FishData.FINDS`).
 ## State: `on`, `phase` (cast, wait, nibble, bite, reel), `at` (the bobber, cabin coordinates), `tension`, `prog`.
 ## Checks drive it with `autopilot` (the cursor follows the fish, the reel is held) and `force_reel` (0 off, 1 on).
 ## shortcuts: Quests.event("fish", {k}) is a TODO until quests.gd (PR 12) is on this branch; no sounds, steam or hit-stop
@@ -49,10 +49,7 @@ var _use: Usable
 var _line: MeshInstance3D
 var _im: ImmediateMesh
 var _bobber: Node3D
-var _catch: Node3D
-var _catch_t := 0.0
 var _pad: FishPad
-var _catch_nose := Vector3.ZERO   ## where the line holds the catch
 var _wind := 0.0       ## 1..0: the line coming in after you stop
 var _wind_from := Vector3.ZERO
 var _thrown := false
@@ -84,11 +81,7 @@ func _ready() -> void:
 	_im = ImmediateMesh.new()
 	_line = MeshInstance3D.new()
 	_line.mesh = _im
-	var lm := StandardMaterial3D.new()
-	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lm.albedo_color = Color(0.93, 0.9, 0.84, 0.8)
-	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_line.material_override = lm
+	_line.material_override = line_look()
 	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_line.extra_cull_margin = 100.0
 	_line.visible = false
@@ -107,6 +100,14 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--fish-shots" in args and not pond is LakePond:
 		_shots(args[args.find("--fish-shots") + 1])
+
+
+static func line_look() -> StandardMaterial3D:
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.albedo_color = Color(0.93, 0.9, 0.84, 0.8)
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return lm
 
 
 ## Dev: `godot --path godot -- --inn --fish-shots <existing dir>` saves the reel pad (a trout, a golden one bolting, a snapping line).
@@ -135,16 +136,6 @@ func _shots(dir: String) -> void:
 		print("fish shot ", v[0], ", pad tug ", _pad.art.tug.round())
 	_pad.refresh(false)
 	phase = ""
-	_show_catch(pond.make_fish("trout"))   # and the catch bursting out of the water
-	var cam := Camera3D.new()
-	pond.add_child(cam)
-	cam.position = at + Vector3(0.0, 1.3, 2.4)
-	cam.look_at(pond.to_global(at + Vector3(0, 0.45, 0)))
-	cam.make_current()
-	for i in 5:
-		await get_tree().create_timer([0.06, 0.1, 0.14, 0.3, 0.6][i]).timeout
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(dir.path_join("catch_%d.png" % i))
 
 
 func _label() -> String:
@@ -154,6 +145,8 @@ func _label() -> String:
 		return ""
 	if not GameState.g.get("hasRod"):
 		return "Open water"
+	if LineCatch.key() != "":
+		return "Your catch is still on the line"
 	var b := FishData.bait(GameState.g)
 	return "E: cast your line" + (" (%s, %d left)" % [FishData.BAITS[b.kind].word, b.n] if b else "")
 
@@ -169,6 +162,9 @@ func press_or_cast() -> void:
 		return
 	if not GameState.g.get("hasRod"):
 		_note(pond.no_rod())
+		return
+	if LineCatch.key() != "":
+		_note("Take your catch off the line first: look at it and press E.")
 		return
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false   # casting puts the rod in your mittens whatever you held (or if your hands were free)
@@ -214,7 +210,7 @@ func stop(msg := "", wind := true) -> void:
 
 
 func busy() -> bool:
-	return on or _wind > 0.0 or _catch != null
+	return on or _wind > 0.0
 
 
 func bite_delay() -> float:
@@ -315,7 +311,6 @@ func _tip() -> Vector3:
 
 func _process(dt: float) -> void:
 	_t += dt
-	_update_catch(dt)
 	_pose_rod()
 	if not on:
 		_line_in(dt)
@@ -445,7 +440,7 @@ func band() -> Vector2:
 	return Vector2(0.18, 0.84) if GameState.has_up("rod") else Vector2(0.22, 0.76)
 
 
-## 1.0 landFish(): into the pail and the collection, held up a moment, the notebook's fish page will list it.
+## 1.0 landFish(): into the collection (the notebook's fish page lists it) and up onto your line, to look at and take.
 func land() -> void:
 	if randf() < find_chance:
 		land_find()
@@ -459,12 +454,10 @@ func land() -> void:
 	g.fish.caught[k] = int(g.fish.caught.get(k, 0)) + 1
 	if k == "golden":
 		g.fish["golden"] = int(g.fish.get("golden", 0)) + 1
-	Pond.bag().append(k)
 	(GameState.n.get("fishTonight", []) as Array).append(k) if GameState.n.has("fishTonight") else GameState.n.set("fishTonight", [k])
-	pond.sync_pail()
 	# TODO(PR 12): Quests.event("fish", {"k": k}) once scripts/quests.gd is on this branch.
 	var first: bool = g.fish.caught[k] == 1
-	_show_catch(pond.make_fish(k))
+	_haul(k)
 	var rl: String = FishData.RARITY[F.rarity].label
 	var what := ""
 	if k == "golden":
@@ -472,10 +465,10 @@ func land() -> void:
 	elif k == "sturgeon":
 		what = ("OLD WHISKERS! " + ("Legendary. Ada hooked him once, in 1961." if first else "He came back to see you."))
 	else:
-		what = ("%s! %s" % [String(F.name).to_upper(), (rl + ". A new page in your notebook.") if first else ("%s. %d in the pail." % [rl, Pond.bag().size()])])
+		what = ("%s! %s" % [String(F.name).to_upper(), (rl + ". A new page in your notebook.") if first else (rl + ".")])
 	_announce(what)
 	if g.fish.total == 1:
-		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! It goes in the pail by the pantry. Cook it, or sell it to Old Halvard."))
+		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! Look at it and press E to take it off the line, into the pail by the pantry. Cook it, or sell it to Old Halvard."))
 	if g.fish.total == 10 and not pond is LakePond:
 		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
 	last_catch = k
@@ -494,7 +487,7 @@ func land_find() -> void:
 	var k: String = left.pick_random()
 	var F: Dictionary = FishData.FINDS[k]
 	(g.fish.finds as Array).append(k)
-	_show_catch(pond.clone("extras", F.model))
+	_haul("find:" + k)
 	_announce(String(F.name).to_upper() + "! Not a fish. Better, maybe.")
 	get_tree().create_timer(NAME_AFTER + 1.2).timeout.connect(func(): _note(String(F.text) + ((" %s is very interested." % g.get("catName", "Biscuit")) if k == "boot" else "")))
 	if k == "watch":   # TODO(keepsakes PR): the watch becomes a keepsake on the mantel (1.0 buildKeepsakes)
@@ -527,40 +520,13 @@ func _make_splash() -> GPUParticles3D:
 	return p
 
 
-## Out of the water with a splash; `_update_catch` carries it up and holds it there.
-func _show_catch(m: Node3D) -> void:
+## Out of the water with a splash and up onto the line, where it stays till you take it (line_catch.gd).
+func _haul(what: String) -> void:
 	_splash.position = at
 	_splash.restart()
 	Sfx.play("splash")
 	pond.ring(at.x, at.z, 1.8)
-	if _catch:
-		_catch.queue_free()
-	_catch = m
-	_catch_t = 0.0
-	if m:
-		var box := CarTrunk._box(m)
-		_catch_nose = Vector3(box.end.x, box.get_center().y, box.get_center().z)
-		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		m.position = at
-		m.scale = Vector3.ONE * 1.6   # held up a little bigger, so you can admire it
-		pond.add_child(m)
-
-
-func _update_catch(dt: float) -> void:
-	if _catch == null:
-		return
-	_catch_t += dt
-	var calm := exp(-_catch_t * 1.6)   # thrashing as it bursts out, then held up to look at
-	var k := minf(1.0, _catch_t / 0.42)
-	_catch.position.y = lerpf(-0.25, 0.95, 1.0 - pow(1.0 - k, 3.0)) - 0.2 * smoothstep(0.42, 0.8, _catch_t)
-	_catch.rotation.z = sin(_t * 22.0) * 0.5 * calm + 0.75   # it hangs from the line by its nose
-	_catch.rotation.y += dt * (1.2 + 7.0 * calm)
-	var tail := _catch.find_child("*Tail", true, false) as Node3D
-	if tail:
-		tail.rotation.y = sin(_t * 30.0) * 0.5
-	if _catch_t > 2.4:
-		_catch.queue_free()
-		_catch = null
+	_hands().line.haul(what, pond.to_global(at))
 
 
 ## The bobber on its short end of line under the tip, swinging a little behind it.
@@ -570,25 +536,22 @@ func _dangle(dt: float) -> void:
 	_bobber.position = tip + (to.normalized() if to.length() > 0.001 else Vector3.DOWN) * HANG
 
 
-## After you stop: the bobber skims home and up to the tip; or the line holds the catch while you look at it.
+## After you stop: the bobber skims home and up to the tip.
 func _line_in(dt: float) -> void:
 	var h := _hands()
 	if h == null or h.held_key != "rod":
 		_wind = 0.0
 	_wind = maxf(0.0, _wind - dt / WIND_IN)
 	_bobber.visible = _wind > 0.0
-	_line.visible = _wind > 0.0 or _catch != null and h != null and h.held_key == "rod"
+	_line.visible = _wind > 0.0
 	if not _line.visible:
 		return
 	sag = 0.05
-	if _wind > 0.0:
-		var k := 1.0 - _wind
-		var home := _tip() + Vector3(0, -HANG, 0)
-		_bobber.position = _wind_from.lerp(home, k)
-		_bobber.position.y = lerpf(_wind_from.y, home.y, k * k * k)
-		_draw_line(_bobber.position)
-	else:
-		_draw_line(_catch.transform * _catch_nose)
+	var k := 1.0 - _wind
+	var home := _tip() + Vector3(0, -HANG, 0)
+	_bobber.position = _wind_from.lerp(home, k)
+	_bobber.position.y = lerpf(_wind_from.y, home.y, k * k * k)
+	_draw_line(_bobber.position)
 
 
 ## What the rod does (RodAnim moves it): back over the shoulder and thrown on a cast, held out over the water, dipping on a nibble,
@@ -628,14 +591,9 @@ func _pose_rod() -> void:
 			p["crank"] = rl or not bolts   # a bolting fish strips line: let the crank run
 			p["rate"] = 10.0
 		"":   # stopped
-			if _wind > 0.0:
-				p["load"] = 0.08
-				p["wind"] = 13.0
-				p["crank"] = _wind > 0.15
-			else:   # the catch, swung up to look at
-				p["rx"] = -0.12
-				p["load"] = 0.4 + 0.12 * sin(_t * 9.0) * exp(-_catch_t * 1.6)
-				p["rate"] = 10.0
+			p["load"] = 0.08
+			p["wind"] = 13.0
+			p["crank"] = _wind > 0.15
 	h.rod_pose = p
 
 

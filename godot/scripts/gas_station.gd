@@ -29,6 +29,7 @@ var _glow: Array[StandardMaterial3D] = []
 var _on := -1
 var qa_fills := 0        ## fills finished (the check reads it)
 var garage: Garage
+var food: FoodCounter    ## the shop's counter, with its menu
 var _clerk: TownClerk
 var clerk: Guest:        ## Ray behind the register (town life PR 2), null while the keeper is far
 	get: return _clerk.body if _clerk else null
@@ -104,7 +105,7 @@ func _ready() -> void:
 
 
 ## The walk-in shop (gas_station.py gas_shop): the door swings for anyone close, the fluorescent tubes light the room, and
-## E at the counter buys a coffee, a slush or snacks for the pantry (shop.gd STOCK.gas, hud.open_shop).
+## E at the counter orders off the menu (food_counter.gd): Ray asks, or a voice from the storeroom while he is out.
 func _shop_inside(model: Node) -> void:
 	var door := model.find_children("ShopDoor*", "", true, false)
 	if not door.is_empty():
@@ -122,12 +123,21 @@ func _shop_inside(model: Node) -> void:
 		u.radius = 1.4
 		u.pick_radius = 0.6
 		u.pick_height = 1.1
-		u.label = func(): return "E: buy at the counter"
-		u.used.connect(func(_p): get_tree().call_group("hud", "open_shop", "Hollis Oil & Gas", SHOP.STOCK.gas))
+		food = FoodCounter.new("gas")
+		add_child(food)
+		u.label = food.prompt
+		u.used.connect(func(_p): _serve())
 		spot.add_child(u)
 
 
-const SHOP := preload("res://scripts/shop.gd")
+func _serve() -> void:
+	if clerk == null or food.asked:
+		food.use("", "Hollis Oil & Gas", [])
+		return
+	var C: Dictionary = TownFolk.CLERKS.gas
+	var first: bool = int(GameState.g.townMetDay.get(C.key, -1)) != int(GameState.g.night)
+	(get_parent().get_node("Life") as TownLife).meet(C.key)
+	food.use(C.name, C.role, C.hello if first else C.again)
 
 
 ## The walk-in shop: a door on a hinge that swings, a counter that sells, and the doorway clear to walk through once open
@@ -145,7 +155,7 @@ func _check_shop() -> String:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty() and not hinge.is_ancestor_of(hit.collider):
 		return "something blocks the gas station's shop door at %s (%s)" % [to_local(hit.position), hit.collider.name]
-	print("gas shop ok: the door swings, the counter sells %d things" % SHOP.STOCK.gas.size())
+	print("gas shop ok: the door swings, the counter sells %d things" % food.place.items.size())
 	return ""
 
 

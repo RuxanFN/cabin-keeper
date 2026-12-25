@@ -127,6 +127,11 @@ def thermos(p):   # a tall flask with its steel cup screwed on top
     p.r(7, 8, 12, 15, G2).r(7, 9, 1, 14, G1).r(9, 8, 2, 15, G0).r(8, 8, 1, 15, G1).r(16, 8, 3, 15, G3).t((0, 0, 0, 0), (7, 8), (18, 8))
     p.r(7, 13, 12, 5, C1).r(9, 13, 2, 5, C0).r(16, 13, 3, 5, C2).r(7, 15, 12, 1, R1).r(9, 15, 2, 1, R0).r(16, 15, 3, 1, R2)
     p.r(7, 23, 12, 2, S2).r(9, 23, 2, 2, S0).r(16, 23, 3, 2, S3)
+def guitar(p):   # the acoustic from Loose Strings, neck up to the right
+    p.l([(13, 13), (22, 4)], N2, 3).l([(13, 12), (21, 4)], N3)
+    p.p([(20, 3), (23, 0), (25, 2), (22, 5)], N3).t(C0, (22, 0), (20, 2), (25, 3), (23, 5))
+    p.e(8, 8, 10, 10, N1).e(1, 11, 14, 14, N1).e(9, 9, 8, 8, Y1).e(2, 12, 12, 12, Y1).e(3, 13, 7, 6, Y0)
+    p.e(9, 12, 5, 5, N3).l([(4, 18), (8, 22)], N3, 2).l([(6, 19), (20, 5)], C0)
 def cat(p):   # Biscuit's face
     O0, O1, O2, O3, PK = "#F7B86C", "#E58A3C", "#C86A24", "#8E4517", "#F2A0A0"
     p.p([(2, 13), (3, 1), (11, 7)], O1).p([(23, 13), (22, 1), (14, 7)], O1).p([(4, 9), (4, 4), (8, 7)], PK).p([(21, 9), (21, 4), (17, 7)], PK)
@@ -144,7 +149,7 @@ def hand(p):   # an empty mitten: knitted red wool with a snowflake, thumb out, 
     p.r(7, 18, 16, 7, C1).r(7, 18, 16, 1, C0).r(7, 18, 1, 7, C0).r(7, 24, 16, 1, C3).r(22, 19, 1, 6, C3)
     p.r(7, 20, 16, 1, R1).r(7, 22, 16, 1, R1).r(21, 20, 2, 1, R2).r(21, 22, 2, 1, R2)
 
-ITEMS = {"axe": axe, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
+ITEMS = {"axe": axe, "guitar": guitar, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
          "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "vinyl": vinyl, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
          "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "pancakes": pancakes, "panfish": panfish,
          "cheesetoast": cheesetoast, "sausage": sausages, "mallow": mallow, "bread": it_bread, "pie": it_pie, "coffee": mug, "hand": hand, "cat": cat}

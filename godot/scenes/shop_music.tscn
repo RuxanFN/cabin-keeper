@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/shop_music.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/town_music.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_music.glb" id="clay1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_music_in.glb" id="clay2"]
+
+[node name="Shop" type="Node3D"]
+script = ExtResource("1")
+title = "Loose Strings"
+kind = "music"
+counter = Vector3(2.45, 0.06, -4.95)
+door_x = 3.45
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("clay1")]
+
+[node name="Inside" parent="Model" instance=ExtResource("clay2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(-2.6, 2.9, -2.4)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(2.6, 2.9, -2.6)
+light_color = Color(1, 0.9, 0.74, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(2.4, 2.9, -6.2)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(-2.2, 2.9, -6.4)
+light_color = Color(1, 0.8, 0.72, 1)
+light_energy = 1
+omni_range = 6
+
+[node name="SignLight" type="OmniLight3D" parent="."]
+position = Vector3(-1.5, 3.9, 2.6)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.8
+omni_range = 6

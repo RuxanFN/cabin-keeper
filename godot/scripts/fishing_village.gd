@@ -337,8 +337,9 @@ func check(p: CharacterBody3D) -> String:
 	f.press_or_cast()
 	for _k in 60:
 		await secs.call(1.0)
-		if Pond.bag().size() > had:
+		if LineCatch.key() != "":
 			break
+	p.hands.line.take()
 	if Pond.bag().size() != had + 1 or int(g.bait.worms) >= 8:
 		return "village: fishing off the pier landed %d fish and left %s worms" % [Pond.bag().size() - had, g.bait.worms]
 	# out in the boat: down to the arm, then hard at the shore

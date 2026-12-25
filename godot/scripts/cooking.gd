@@ -327,8 +327,8 @@ func ing_prompt(k: String) -> Array:
 		if not GameState.has_up("fishstew"):
 			return ["%d fish in the bucket" % fish_n, "You'll need the fisherman's stew recipe to cook them. Or sell them to Old Halvard.", true]
 	var b := _basket()
-	if _n().get("crate"):
-		return []   # a crate in your arms: the pantry offers to unpack it (port PR 14, visitors.gd)
+	if _n().get("crate") or not TownFood.pile("togo").is_empty():
+		return []   # a crate in your arms, or food from town: the pantry offers to take it (visitors.gd)
 	if int(GameState.g.get("stock", 10)) <= 0 and b.is_empty():
 		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
 	if b.is_empty() and hands_full():
@@ -661,7 +661,7 @@ func _guest_usables() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if GameState.ui_open or Hands.cat_in_arms():
+	if GameState.ui_open or Hands.cat_in_arms() or _hands() and _hands().held_key_now() == "food":   # town_food.gd eats that
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F and drink():
 		get_viewport().set_input_as_handled()   # F is also the car's: drinking comes first when you hold a bowl
@@ -678,14 +678,7 @@ func _build_bowl(hands: Hands) -> Node3D:
 	o.scale = Vector3.ONE * 1.25
 	o.position = Vector3(-0.06, -0.02, 0.05)
 	o.rotation.y = -0.4
-	for m in o.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		for i in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(i)
-			if mat is BaseMaterial3D and mat.resource_name == "Soup":
-				var c := mat.duplicate() as BaseMaterial3D
-				c.albedo_color = Recipes.color(n.get("bowlDish"))
-				mi.set_surface_override_material(i, c)
+	Hands.tint_soup(o, Recipes.color(n.get("bowlDish")))
 	g.add_child(o)
 	var arm := hands._make_arm({"at": Vector3(0.0, -0.05, 0.07), "dir": Vector3(0.32, -0.35, 1.0), "roll": 3.34, "pose": "flat"}, false)
 	if arm:

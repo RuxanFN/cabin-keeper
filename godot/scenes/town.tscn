@@ -31,6 +31,7 @@
 [ext_resource type="PackedScene" path="res://scenes/shop_fire.tscn" id="fire1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_burger.tscn" id="burger1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_pizza.tscn" id="pizza1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_music.tscn" id="music1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_doctor.tscn" id="doctor1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_arcade.tscn" id="arcade1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_church.tscn" id="church1"]
@@ -166,6 +167,8 @@ script = ExtResource("2")
 [node name="Burger" parent="." instance=ExtResource("burger1")]
 
 [node name="Pizza" parent="." instance=ExtResource("pizza1")]
+
+[node name="Music" parent="." instance=ExtResource("music1")]
 
 [node name="Doctor" parent="." instance=ExtResource("doctor1")]
 

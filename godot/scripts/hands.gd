@@ -19,6 +19,11 @@ const DEEP := 0.016                              ## m a fist on the axe is pushe
 const FORE_R := Vector3(0.4, 0.1, 0.9)
 const FORE_OVER := Vector3(0.22, -0.92, 0.75)    ## the same for the blow from above, the right arm's (the left's is its mirror): axe and forearms come down as one piece
 const FORE_REST := Vector3(0.3, 0.0, 0.95)       ## and for the one hand that carries it: square to the handle, so the fist closes round it
+## The rod's hammer grip, in view space (Christian, 2026-12-25: "the hand isn't holding it"). Left to follow the forearm the fist turned palm up,
+## the cork running out along its fingers. The back of the hand is to the right, the thumb up the cork, the butt just clear below the fist.
+const HAND_ROD := Vector3(0.45, 0.05, 0.88)       ## the way the hand runs back from the cork
+const FORE_ROD := Vector3(0.45, -0.25, 0.85)      ## and its forearm
+const DEEP_ROD := 0.017                           ## m the fist is pushed on, so the cork goes through its middle
 const ELBOW_FIRM := 0.8                          ## how much of an elbow's bend a two-handed swing takes out (1: a straight arm)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
@@ -30,6 +35,9 @@ const CRANK_OFF := 0.042   ## m the mitten sits out along the knob
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
+const CATCH_UP := 0.35     ## rad: how far you can look round with a catch on the line before the rod comes along: up, down and to each side
+const CATCH_DOWN := 0.5
+const CATCH_TURN := 0.5
 const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it sinks to the bottom of the view instead,
                                   ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
@@ -39,7 +47,7 @@ const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
 	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
-	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.85, "wrist": 0.65},
+	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.4, "wrist": 0.25},
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
 	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
 	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
@@ -65,6 +73,7 @@ var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) whi
                      ## felling.gd's sideways swing adds q (the axe's whole turn) left (0..1, the second hand on the handle) and glint (0..1)
 var rod_pose := {}   ## fishing.gd sets what the rod is doing (see rod_anim.gd); empty = carried
 var rod: RodAnim = null   ## while the rod is held
+var line: LineCatch       ## what hangs on its line
 var held: Node3D = null
 var _layer: CanvasLayer
 var _hand: Node3D
@@ -88,6 +97,7 @@ var _last_yaw := 0.0
 var _t := 0.0
 var _hold := 0.0         ## how far what you hold has been left behind as you look down (rad, eased)
 var _tuck := 0.0         ## 0..1, how far it is lowered out of view looking steeply down (eased)
+var _turn := 0.0         ## and to the side, while a catch hangs on the line (rad)
 var _look := Basis()     ## that turn: view space of the body's shoulder (ARM_SHOULDER) for the forearms
 
 
@@ -149,6 +159,8 @@ func _ready() -> void:
 	vp.add_child(_fill)
 	_hand = Node3D.new()
 	vp.add_child(_hand)
+	line = LineCatch.new()
+	vp.add_child(line)
 	_last_yaw = _player_yaw()
 	var args := OS.get_cmdline_user_args()
 	if "--hands-shots" in args:
@@ -210,10 +222,13 @@ static func _free_roots() -> void:
 	_roots = {}
 
 
+const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.py)
+
+
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -231,6 +246,20 @@ static func clone_item(name: String, extras := false) -> Node3D:
 		for m in o.find_children("*", "MeshInstance3D", true, false):
 			m.layers = LAMP_LAYER
 	return o
+
+
+## The soup in a bowl or on a spoon takes the dish's colour. Returns the last soup mesh found, or null.
+static func tint_soup(o: Node3D, col: Color) -> MeshInstance3D:
+	var soup: MeshInstance3D = null
+	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m and m.resource_name == "Soup":
+				m = m.duplicate()
+				m.albedo_color = col
+				mi.set_surface_override_material(i, m)
+				soup = mi
+	return soup
 
 
 # ---------------------------------------------------------------- inventory and selection (1.0 invItems, syncSel, selectSlot)
@@ -258,7 +287,7 @@ func inv_items() -> Array:
 func _sync_sel() -> void:
 	var n: Dictionary = GameState.n
 	var a := inv_items()
-	var added := a.filter(func(k): return k not in _last_inv)
+	var added := a.filter(func(k): return k not in _last_inv and (k != "guitar" or not _last_inv.is_empty()))   # a loaded game doesn't start with the guitar out
 	if added.size() > 0:
 		n["sel"] = added[-1]
 		n["handsFree"] = false
@@ -410,14 +439,26 @@ func _process(dt: float) -> void:
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
 	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
 	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0
-	_hold = lerpf(_hold, 0.0 if at_work else clampf(-pitch - HOLD_LOOK, 0.0, HOLD_MAX), 1.0 - pow(0.0005, dt))
+	if line.visible and rod_pose.is_empty():   # a catch on the line: the rod stays where it is while you look round at it, and comes along past that or as you walk
+		_hold = lerpf(_hold, clampf(-pitch, -CATCH_UP, CATCH_DOWN), 1.0 - exp(-dt * 25.0))
+		_turn = clampf(_turn - dyaw, -CATCH_TURN, CATCH_TURN)
+		if p is CharacterBody3D and Vector2(p.velocity.x, p.velocity.z).length() > 0.5 and not line.looked_at():
+			_turn *= exp(-dt * 1.5)
+	else:
+		_hold = lerpf(_hold, 0.0 if at_work else clampf(-pitch - HOLD_LOOK, 0.0, HOLD_MAX), 1.0 - pow(0.0005, dt))
+		_turn *= exp(-dt * 5.0)
 	_tuck = lerpf(_tuck, 0.0 if at_work else smoothstep(TUCK.x, TUCK.y, -pitch), 1.0 - pow(0.0005, dt))
-	_look = Basis(Vector3.RIGHT, _hold)
+	_look = Basis(Vector3.RIGHT, _hold) * Basis(Vector3.UP, _turn)
 	_hand.transform = Transform3D(_look, Vector3.ZERO) * _hand.transform
 	_hand.position.y -= _tuck * 0.16   # after the turn, straight down the screen: lowered first, the turn pushed it away and it shrank
 	_hand.visible = not GameState.ui_open or held != null
 	if held:
 		_animate(held_key)
+	if rod == null and LineCatch.key() != "" and not GameState.g.get("hasRod"):   # the rod went in the trunk, or back to the bait shop
+		line.take()
+	var eye := get_viewport().get_camera_3d()
+	if eye:
+		line.step(dt, eye.get_global_transform_interpolated(), rod.tip.global_position if rod else Vector3.ZERO, rod != null and _hand.visible)
 	_light_it()
 
 
@@ -511,7 +552,7 @@ func _animate(key: String) -> void:
 	elif key == "shovel":
 		_animate_shovel()
 	elif key == "rod":
-		rod.step(get_process_delta_time(), _t, rod_pose, _sway.x)
+		rod.step(get_process_delta_time(), _t, line.pose() if rod_pose.is_empty() and line.visible else rod_pose, _sway.x)
 		_crank_arm()
 	_follow_grip()
 
@@ -1111,6 +1152,7 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	var fix := 0.0   # 1: the forearm runs the way FORE_* says
 	var fixed := Vector3.ZERO
 	var axe := held_key == "axe"
+	var fishing := held_key == "rod"
 	var two: float = smoothstep(0.0, 1.0, float(axe_pose.get("left", 0.0)))   # both hands on it: a felling swing
 	var over: bool = axe_pose.get("over", false)
 	if axe:
@@ -1118,14 +1160,19 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		var way := FORE_OVER * m if over else (FORE_L if left else FORE_R)
 		fix = 1.0 if left else lerpf(smoothstep(-0.1, 0.35, float(axe_pose.get("rx", 0.35))), 1.0, two)   # brought down on the block (rx < 0) the forearm finds its own way
 		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (way if left else FORE_REST.lerp(way, two))).normalized()
+	if fishing:   # the same however the rod swings: it turns in the wrist
+		fix = 1.0
+		fixed = (_look * HAND_ROD).normalized()
 	var under := _look * Vector3(0, -0.5, 0) * (0.5 if left else pow(absf(fd.dot(along)), 8.0))   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
 	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
 		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under).lerp(fixed, fix), wrist, prev))
 		if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
 			q *= Quaternion(Vector3.BACK, PI)
 		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
-		arm.position = inv * hand + q * ((_grip.off as Vector3) * m - (Vector3(0, 0, DEEP * ARM_SCALE * (1.0 if left else 0.5)) if axe else Vector3.ZERO))
+		arm.position = inv * hand + q * ((_grip.off as Vector3) * m - (Vector3(0, 0, DEEP * ARM_SCALE * (1.0 if left else 0.5)) if axe else Vector3(0, 0, DEEP_ROD * ARM_SCALE) if fishing else Vector3.ZERO))
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
+	if fishing:
+		elbow = arm.global_transform * Vector3(0, 0, FpArm.WRIST) + _look * FORE_ROD.normalized() * (FpArm.ELBOW - FpArm.WRIST) * ARM_SCALE
 	# no wrist bends on the axe (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
 	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if axe else 0.0)
 	if axe:   # the elbows give only a little, and none once the hands are across to the left or down: bent more, the upper arm bulged into view (Christian: "like you have no bones")

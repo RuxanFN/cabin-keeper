@@ -668,6 +668,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	var h := _hands()
 	var held := h.held_key_now() if h else ""
 	var done := false
+	if held == "food":
+		return   # town_food.gd eats that
 	if held == "cookies":
 		done = eat_cookie()
 	elif held == "cup":
