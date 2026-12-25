@@ -52,8 +52,9 @@ func _ready() -> void:
 		await _glass(car, pl, cam)
 		get_tree().quit()
 		return
-	if OS.has_environment("QA_DENT_ZONE"):   # one zone close up at each level, by day and at night
-		await _zone(car, cam, OS.get_environment("QA_DENT_ZONE"))
+	if OS.has_environment("QA_DENT_ZONE"):   # one zone (or several, with commas) close up at each level, by day and at night
+		for z in OS.get_environment("QA_DENT_ZONE").split(","):
+			await _zone(car, cam, z)
 		get_tree().quit()
 		return
 	for z in VIEWS:
@@ -213,7 +214,9 @@ func _zone(car: VehicleBody3D, cam: Camera3D, z: String) -> void:
 	cam.current = true
 	for hour in [13.0, 21.0]:
 		_hour = hour
-		car.lights_on = hour > 20.0
+		car.driving = hour > 20.0   # the tail lamps light only with someone in her
+		car._set_lights(hour > 20.0)
+		car.driving = false
 		await get_tree().create_timer(1.0).timeout
 		for l in [0, 1, 2, 3]:
 			GameState.g["dents"] = {z: l} if l else {}
@@ -222,4 +225,4 @@ func _zone(car: VehicleBody3D, cam: Camera3D, z: String) -> void:
 				var at: Vector3 = CarDents.SPOTS[z]
 				var from: Vector3 = at + Vector3(at.x * 1.6 + side * (0.9 if absf(at.x) < 0.5 else 0.0), 0.55, signf(at.z) * 2.0 + (0.0 if absf(at.x) < 0.5 else side * 0.7))
 				cam.look_at_from_position(car.to_global(from), car.to_global(at * Vector3(0.8, 1.05, 0.85)))
-				(await _grab(false)).save_png(dir.path_join("z%d_%d_%s.png" % [hour, l, "a" if side > 0 else "b"]))
+				(await _grab(false)).save_png(dir.path_join("%s_%d_%d_%s.png" % [z, hour, l, "a" if side > 0 else "b"]))

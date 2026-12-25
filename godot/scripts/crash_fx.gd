@@ -11,7 +11,7 @@ const KICK_MAX := 0.08
 const SPRING := 190.0     ## the view's way back: a stiff spring, damped so it is still again in half a second
 const DAMP := 17.0
 const GONE := 4.0         ## s until a burst is cleared away
-const LAMPS := {"left": Vector3(-0.62, 0.71, -1.98), "right": Vector3(0.62, 0.71, -1.98)}
+const LAMPS := {"left": Vector3(-0.62, 0.71, -1.98), "right": Vector3(0.62, 0.71, -1.98), "rear_left": Vector3(-0.66, 0.8, 1.96), "rear_right": Vector3(0.66, 0.8, 1.96)}
 
 var car: VehicleBody3D
 var _sounds: Array = []   ## held, so the first crash reads none from disk
@@ -88,7 +88,7 @@ static func _splinter(rim: Array, thick: float) -> ArrayMesh:
 	return st.commit()
 
 
-## A knock of `speed` m/s at `at` (car-local). `broke`: lamps ("left", "right") and "windshield" that gave way in it;
+## A knock of `speed` m/s at `at` (car-local). `broke`: lamps (LAMPS), "windshield" or a door's "wood" that gave way in it;
 ## `hurt`: it marked the car, so paint flew. Softer knocks only shake the snow off and thump.
 func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 	var k := clampf(speed / 15.0, 0.2, 1.2)
@@ -108,11 +108,14 @@ func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 		var col: Color = (_paint[0] as MeshInstance3D).get_active_material(_paint[1]).albedo_color if _paint else Color.WHITE
 		var mat := _stuff(col, 0.4, 0.5)
 		_throw(_pieces(int(60 * k), 1.5, _chip, mat, Vector2(0.012, 0.045)), at, away, 2.2 + 3.2 * k, 0.15)
-	if broke:
+	if broke == ["wood"]:   # a door's panels splinter
+		_throw(_pieces(40, 1.5, _shard, _stuff(Color("b98a55"), 0.8, 0.2), Vector2(0.02, 0.07)), at, away, 2.0 + 2.4 * k, 0.2)
+		Sfx.play("fell_crack", here, 0.6, randf_range(1.1, 1.25))
+	elif broke:
 		Sfx.play("crash_glass", here, 1.0, randf_range(0.95, 1.05))
 	for b in broke:
 		if LAMPS.has(b):
-			_throw(_pieces(80, 1.6, _shard, _glass, Vector2(0.012, 0.05)), LAMPS[b], Vector3(0, 0, -1), 2.0 + 2.6 * k, 0.09)
+			_throw(_pieces(80, 1.6, _shard, _glass, Vector2(0.012, 0.05)), LAMPS[b], Vector3(0, 0, signf(LAMPS[b].z)), 2.0 + 2.6 * k, 0.09)
 
 
 func _pieces(n: int, life: float, mesh: ArrayMesh, mat: Material, size: Vector2) -> GPUParticles3D:

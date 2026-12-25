@@ -128,6 +128,16 @@ func _dents(rider: Node3D) -> String:
 	GameState.g["dents"] = ["front", "left"]   # a save from before levels
 	if d.level("front") != 1 or d.level("left") != 1 or d.cost() != 2 * CarDents.COST:
 		return "dents: an old save's list loaded as %s" % d.levels()
+	for z in CarDents.ZONES:   # each zone at each level: its shape and its own broken parts, nobody else's
+		for l in [1, 2, 3]:
+			GameState.g["dents"] = {z: l}
+			d._show()
+			var bent := d._keys.filter(func(k): return k[0].get_blend_shape_value(k[1]) != 0.0)
+			if bent.is_empty() or bent.any(func(k): return k[2] != z or k[3] != l):
+				return "dents: %s at %d bent %s" % [z, l, bent.map(func(k): return [k[0].name, k[2], k[3]])]
+			var out := d._broken.filter(func(b): return b[0].visible).map(func(b): return [b[1], b[2]])
+			if out.any(func(b): return b != [z, l]) or (l == 3 and out.is_empty()):
+				return "dents: %s at %d shows the broken parts of %s" % [z, l, out]
 	d.mend_all()
 	if _car.parts._panes[0].mat.next_pass:
 		return "dents: mending left the windshield broken"
