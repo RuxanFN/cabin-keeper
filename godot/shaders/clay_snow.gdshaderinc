@@ -26,8 +26,8 @@ float clay_dent(sampler2D tex, vec2 uv, vec3 w) {
 // Godot's own Burley and GGX, for the clay: a shader with a light() of its own (the snow needs one) gets none of the built-in light.
 void clay_light(vec3 n, vec3 v, vec3 l, vec3 albedo, float rgh, float metal, float f0d, out vec3 diff, out float spec_dg, out vec3 spec_f) {
 	vec3 h = normalize(v + l);
-	float nl = max(dot(n, l), 0.0);
-	float nv = max(dot(n, v), 0.0001);
+	float nl = clamp(dot(n, l), 0.0, 1.0);   // never over 1: pow() of a negative below is NaN, and the bloom made a flare of that pixel
+	float nv = clamp(dot(n, v), 0.0001, 1.0);
 	float nh = clamp(dot(n, h), 0.0, 1.0);
 	float lh = clamp(dot(l, h), 0.0, 1.0);
 	float fd = 2.0 * lh * lh * rgh - 0.5;

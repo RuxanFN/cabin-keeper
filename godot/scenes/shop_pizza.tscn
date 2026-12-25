@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/town_pizza.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_pizza.glb" id="clay1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_pizza_in.glb" id="clay2"]
+
+[node name="Shop" type="Node3D"]
+script = ExtResource("1")
+title = "Summit Pies"
+kind = "pizza"
+counter = Vector3(1.67, 0.3, -5.5)
+door_x = 1.85
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("clay1")]
+
+[node name="Inside" parent="Model" instance=ExtResource("clay2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(-2.3, 2.5, -2.2)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.95
+omni_range = 5.5
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(2.2, 2.8, -2.6)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.95
+omni_range = 5.5
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(1.2, 2.8, -7)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.95
+omni_range = 5.5
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(-2.5, 1.6, -6.7)
+light_color = Color(1, 0.45, 0.15, 1)
+light_energy = 0.5
+omni_range = 5.5

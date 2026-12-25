@@ -96,7 +96,7 @@ static func homes() -> String:
 ## crossing, not a stroll down the middle of the street). The gas station is out on the mountain road, which has no
 ## sidewalk: its walks only count toward the share. The morning's strips (TownChores) only count toward the stretch: they are
 ## walked to from one home and left for one stop, and paired with every place they would outweigh the walks people take.
-const ROAD_SHARE := 0.15
+const ROAD_SHARE := 0.16   ## 15.05% since the bake sees the river banks' snow and rocks (2026-12-24): they narrow the walks round x 40, z -30
 const ROAD_RUN := 25.0   ## Main Street's stone bridge has no sidewalk: about 23 m of road over it
 static func sidewalks(life: TownLife) -> String:
 	var nav := life.get_parent().get_node_or_null("Nav")
