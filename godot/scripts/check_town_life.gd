@@ -33,7 +33,7 @@ static func run(life: TownLife) -> String:
 		var off := absf(nav.walk_point(p).distance_to(p) - NavigationServer3D.region_get_closest_point(nav.get_rid(), p).distance_to(p))
 		if off > 0.01:
 			return "town nav: walk_point is %.2f m further off than the server's closest point at %s" % [off, p]
-	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
+	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true], ["fire", 29.0, true], ["cinema", 24.5, false]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c
 	var why := homes()
@@ -49,7 +49,7 @@ static func run(life: TownLife) -> String:
 static func homes() -> String:
 	var bad: Array[String] = []
 	for f in TownFolk.everyone():
-		if not String(f.home).begins_with("home_house") or not TownPlaces.PLACES.has(f.home):
+		if not String(f.home).begins_with("home_") or not TownPlaces.PLACES.has(f.home):
 			bad.append("%s has no home" % f.key)
 			continue
 		var day: Array = f.day
@@ -70,6 +70,18 @@ static func homes() -> String:
 				bad.append("%s wants one meal break (%d spells at work)" % [f.key, spells])
 	if TownFolk.CAST.size() != TownFolk.OUTFITS.size():
 		bad.append("%d crowd households for %d looks" % [TownFolk.CAST.size(), TownFolk.OUTFITS.size()])
+	var mgr := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("guests_mgr") as Guests   # Dr. Brandt at the inn tonight isn't at her practice too
+	var doc: Dictionary = TownFolk.everyone().filter(func(f): return f.key == "doctor_clerk")[0]
+	var wh := func(_a, _b, _c := 0.0): return 0.0
+	if not TownFolk.staying("ilse") and TownFolk.where(doc, 16.0, wh).place != "doctor_clerk":
+		bad.append("Dr. Brandt isn't at her practice at 4 PM")
+	var ilse := Guest.new()
+	ilse.data = {"key": "ilse"}
+	mgr.guests.append(ilse)
+	if TownFolk.where(doc, 16.0, wh).place != doc.home:
+		bad.append("Dr. Brandt is at her practice and at the inn at once")
+	mgr.guests.erase(ilse)
+	ilse.free()
 	var late := false
 	for c in TownFolk.CAST:
 		if not String(c.home).begins_with("home_house") or not TownPlaces.PLACES.has(c.home) or not (c.up >= 5.0 and c.up < c.bed and c.bed <= 29.0):
@@ -104,7 +116,7 @@ static func sidewalks(life: TownLife) -> String:
 		return "town life: no Road nav region (rebake: --inn --bake-town-nav)"
 	var road := (nav.get_node("Road") as NavigationRegion3D).get_rid()
 	var map := life.get_world_3d().navigation_map
-	var names: Array = TownPlaces.PLACES.keys().filter(func(n: String): return not n.ends_with("_door_in") and not n.ends_with("_clerk") and not TownPlaces.PLACES[n].get("island", false))
+	var names: Array = TownPlaces.PLACES.keys().filter(func(n: String): return not n.ends_with("_door_in") and not n.ends_with("_counter") and not n.ends_with("_clerk") and not TownPlaces.PLACES[n].get("island", false))
 	var total := 0.0
 	var on_road := 0.0
 	var worst := [0.0, ""]
@@ -725,6 +737,8 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 	var tree := life.get_tree()
 	NightClock.hold = 16.0
 	for kind in shops:
+		if TownFolk.staying(TownFolk.CLERKS[kind].get("guest", "")):
+			continue   # at the inn tonight
 		player.global_position = life.to_world(kind + "_door_out") + Vector3(0, 0.3, 0)
 		for _k in 6:
 			await tree.physics_frame
