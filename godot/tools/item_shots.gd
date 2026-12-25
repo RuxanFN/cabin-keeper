@@ -1,10 +1,10 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --item-shots <existing dir>` saves close-ups, without the HUD, of Kevin's Tripo props
-## (tripo_items.glb) and Ada's fishing rod: held indoors and out, and in their places round the inn. Added by mountain_inn.gd.
+## (tripo_items.glb), Ada's fishing rod and a bowl of soup: held indoors and out, and in their places round the inn. Added by mountain_inn.gd.
 
 var dir := ""
 
-const HELD := ["axe", "shovel", "lantern", "rod"]
+const HELD := ["bowl", "axe", "shovel", "lantern", "rod"]
 const PLACES := [   # [file, what to look at (cabin coordinates), from where, relative to it]
 	["axe_block", ToolSpots.AXE_AT, Vector3(1.1, 0.5, 1.2)], ["axe_block_side", ToolSpots.AXE_AT, Vector3(-1.3, 0.3, 0.6)],
 	["shovel_door", ToolSpots.SHOVEL_AT + Vector3(0, 0.6, 0), Vector3(-0.5, 0.4, 1.6)], ["shovel_door_side", ToolSpots.SHOVEL_AT + Vector3(0, 0.6, 0), Vector3(1.5, 0.1, 0.5)],
@@ -33,6 +33,8 @@ func _ready() -> void:
 			GameState.g["hasShovel"] = t == "shovel"
 			GameState.g["hasRod"] = t == "rod"
 			GameState.n["lantern"] = t == "lantern"
+			GameState.n["bowl"] = t == "bowl"
+			GameState.n["bowlDish"] = "soup" if where[0] == "in" else "chowder"
 			GameState.n["sel"] = t
 			GameState.n["handsFree"] = false
 			await get_tree().create_timer(0.8).timeout

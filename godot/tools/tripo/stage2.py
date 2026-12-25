@@ -70,6 +70,8 @@ lo.data.materials.append(mat)
 hm = hi.data.materials[0]; hn = hm.node_tree
 hb = next(n for n in hn.nodes if n.type == 'BSDF_PRINCIPLED')
 src_col = hb.inputs['Base Color'].links[0].from_socket
+rm_vc = None
+if 'RM' in hi.data.color_attributes: rm_vc = hn.nodes.new('ShaderNodeVertexColor'); rm_vc.layer_name = 'RM'   # a sculpt with metal on it (clay.py)
 rm_node = next((n for n in hn.nodes if n.type == 'TEX_IMAGE' and n.image and '_rm' in n.image.name), None)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'
 bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = H * .004; bk.max_ray_distance = H * .02; bk.margin = 8
@@ -83,6 +85,7 @@ def bake(kind, img, emit=None):
     print('baked', img, round(time.time() - t))
 bake('EMIT', 'BodyTex', src_col)
 if rm_node: bake('EMIT', 'BodyRM', rm_node.outputs['Color'])
+elif rm_vc: bake('EMIT', 'BodyRM', rm_vc.outputs['Color'])
 else: imgs['BodyRM'].generated_color = (1, .75, 0, 1)
 bake('NORMAL', 'BodyNrm')
 bpy.data.objects.remove(hi)

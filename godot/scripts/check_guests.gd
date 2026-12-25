@@ -73,6 +73,52 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 	return true
 
 
+## A whole meal on several builds: the spoon never moves in the mitten, every spoonful reaches the lips and none of it snaps.
+func _meal(gs: Guests) -> String:
+	for meal in [["", "soup"], ["chef", "soup"], ["musician", "soup"], ["santa", "soup"], ["granddaughter", "soup"], ["", "pancakes"], ["chef", "pancakes"]]:
+		var key: String = meal[0]
+		var g := Guest.new()
+		g.data = {"look": {"coat": 0x3F5E4A}, "key": "meal", "name": key}
+		if key != "":
+			g.data.look.tripo = key
+		gs.add_child(g)
+		g.build()
+		g.set_process(false)
+		g.pose_sit_blend(1.0, 0.5)
+		g.dish_key = meal[1]
+		g._bowl_at(0.5)
+		g.eat_total = 18.0
+		var held := g.spoon.transform
+		var why := ""
+		var was := Vector3.INF
+		var near := INF
+		var bites := 0
+		for i in 60 * 60:
+			g._eating(1.0 / 60.0, i / 60.0)
+			if g.eat.put or (g.plated and g.eat.bite == 5):   # a plate is not drunk from
+				break
+			var tip: Vector3 = (g.elbows[1] as Node3D).to_global(g.spoon_tip)
+			if g.spoon.transform != held or g.spoon.get_parent() != g.elbows[1]:
+				why = "the spoon moved in the mitten"
+			elif was != Vector3.INF and tip.distance_to(was) > 0.04:
+				why = "the spoon jumped %.1f cm in a frame at phase %.2f" % [tip.distance_to(was) * 100.0, g.eat.ph]
+			if why != "":
+				break
+			was = tip
+			near = minf(near, tip.distance_to((g.head as Node3D).to_global(g.mouth_off)))
+			if g.eat.bite > bites:
+				if near > 0.03:
+					why = "spoonful %d stopped %.1f cm short of the lips" % [bites, near * 100.0]
+				bites = g.eat.bite
+				near = INF
+		if why == "" and (g.eat.bite != 5 or (not g.plated and (not g.eat.put or g.spoon.get_parent() != g.lap))):
+			why = "%d spoonfuls of 5, the spoon left in the bowl %s" % [bites, g.eat.put]
+		g.free()
+		if why != "":
+			return "eating (%s): %s" % [key if key != "" else "people.gltf", why]
+	return ""
+
+
 ## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all twelve joints (with the curling mittens), and its skin follows a
 ## raised arm (TripoSkin).
 func _tripo(gs: Guests) -> String:
@@ -211,6 +257,7 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "the suitcase is not in the guest's hand"
 	if ua.label.call() != "E: let %s in" % a.data.name:
 		return "the door prompt was '%s'" % ua.label.call()
+	a.knock_anim = 1.0   # the door opens mid-knock: their hands must still come to rest once they sit
 	ua.interact(player)
 	if a.state != "arriving" or b.state != "arriving":
 		return "letting them in left %s and %s" % [a.state, b.state]
@@ -233,6 +280,16 @@ func _run(gs: Guests, player: Node3D) -> String:
 	await get_tree().create_timer(1.0).timeout
 	if a.needs.food.t >= t0:
 		return "patience did not run down (%.2f)" % a.needs.food.t
+	# half the wait gone and no bowl: their tummy growls, and not before
+	Sfx.played.erase("tummy")
+	a._rumble(100.0, 0.6)
+	if Sfx.played.has("tummy"):
+		return "a tummy growled with patience to spare"
+	if not await _until(gs, func(): return a.face.hands != null, 20.0):
+		return "the guest's hands never rested"
+	a._rumble(100.0, 0.4)
+	if not Sfx.played.has("tummy") or int(Sfx.index.get("tummy", 0)) < 1 or a.growl_t <= 0.0 or a.growl_in < 6.0:
+		return "no tummy growl at 40%% patience (left %.1f, next %.1f)" % [a.growl_t, a.growl_in]
 	if not a.bubble._sp.visible:
 		return "no wish bubble over a seated guest"
 	if ua.label.call() != "E: talk to %s" % a.data.name:
@@ -266,5 +323,8 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "settle gave %s, coins %d -> %d, ratings %d" % [r, coins, GameState.g.coins, GameState.g.ratings]
 	if a.stars < 3.0 or b.stars >= a.stars or not GameState.g.journal.has(a.data.key):
 		return "ratings: a %.1f (served well), b %.1f (allergic), journal %s" % [a.stars, b.stars, GameState.g.journal.keys()]
+	var meal := _meal(gs)
+	if meal != "":
+		return meal
 	print("guests check ok: tips %d, stars %.1f and %.1f" % [r.earned, a.stars, b.stars])
 	return await _snowman(gs)

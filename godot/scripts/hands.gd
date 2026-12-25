@@ -222,10 +222,13 @@ static func _free_roots() -> void:
 	_roots = {}
 
 
+const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.py)
+
+
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_fish.glb" if name.begins_with("Fish_") else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -243,6 +246,20 @@ static func clone_item(name: String, extras := false) -> Node3D:
 		for m in o.find_children("*", "MeshInstance3D", true, false):
 			m.layers = LAMP_LAYER
 	return o
+
+
+## The soup in a bowl or on a spoon takes the dish's colour. Returns the last soup mesh found, or null.
+static func tint_soup(o: Node3D, col: Color) -> MeshInstance3D:
+	var soup: MeshInstance3D = null
+	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m and m.resource_name == "Soup":
+				m = m.duplicate()
+				m.albedo_color = col
+				mi.set_surface_override_material(i, m)
+				soup = mi
+	return soup
 
 
 # ---------------------------------------------------------------- inventory and selection (1.0 invItems, syncSel, selectSlot)

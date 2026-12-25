@@ -14,8 +14,10 @@ o.matrix_world = Matrix.Identity(4)
 # face -Y with the arms along X: Tripo's GLB exports already do; an older one faced +X with its arms along Y
 if np.ptp(P[:, 1]) > np.ptp(P[:, 0]): P = P[:, [1, 0, 2]] * np.array([1, -1, 1])
 if 'turn' in opt: P = P @ np.array(Matrix.Rotation(math.radians(opt['turn']), 3, 'Z')).T
-at = np.array([(P[:, 0].max() + P[:, 0].min()) / 2, np.median(P[:, 1]), P[:, 2].min()]); P -= at
-H = P[:, 2].max(); X, Y, Z = P[:, 0], P[:, 1], P[:, 2]; ax = np.abs(X); mx = ax.max()
+at = np.array([(P[:, 0].max() + P[:, 0].min()) / 2, np.median(P[:, 1]), P[:, 2].min()])
+if 'h' in opt: at[:2] = 0   # a sculpt stands where it was made; h: its height without the hat, which the shares below are of
+P -= at
+H = opt.get('h', P[:, 2].max()); X, Y, Z = P[:, 0], P[:, 1], P[:, 2]; ax = np.abs(X); mx = ax.max()
 def sm(v, a, b): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 # arms: the outer part of the span; their axis height, band and the torso's width below the armpits
 outer = ax > .62 * mx

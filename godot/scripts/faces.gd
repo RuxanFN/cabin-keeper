@@ -187,6 +187,9 @@ func body_language(dt: float, t: float, talking: bool) -> void:
 		talking = false
 	if g.carry_at == "lap":
 		plan = ["basket", (D.SEAT_HANDS.get(mood, D.SEAT_HANDS.neutral) as Array)[1]]
+	if g.growl_t > 0.0:   # a growling tummy: a hand on it, and a little shiver
+		g.growl_t -= dt
+		plan = [[0.03, 0.92 + sin(t * 11.0) * 0.012, 0.3], plan[1]]
 	if hands == null:
 		hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": g.torso.position.y}
 	var k := 1.0 - exp(-dt * (14.0 if mood == "excited" else 4.5))
