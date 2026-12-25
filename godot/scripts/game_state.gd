@@ -15,7 +15,7 @@ const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
-var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots") or a == "--cat-motion" or a == "--car-inspect")   ## parity, QA and screenshot runs start from a fresh game and never write a real save
+var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots") or a in ["--cat-motion", "--cat-film"] or a == "--car-inspect")   ## parity, QA and screenshot runs start from a fresh game and never write a real save
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 

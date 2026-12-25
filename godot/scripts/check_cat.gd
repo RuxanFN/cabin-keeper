@@ -242,6 +242,35 @@ func _mouth() -> String:
 	if rig.lid != 1.0 or not steps.any(func(k): return k > .2 and k < .8) or rig.coat.get_shader_parameter("lid") != 1.0 \
 			or rig.coat.get_shader_parameter("lids") == null:
 		why = "Biscuit's lids do not close smoothly when petted: %s" % [steps]
+	# her new joints: a flick swings the ear and settles, her whiskers lag a turn of the head and settle, lying down her paws stay level on the floor
+	rig.ear_t = 60.0
+	for i in 60:
+		rig.animate(_cat, 1.0 / 60.0, 1.0 + i / 60.0, false, -1.0, 0.0, true)
+	var ear: Vector3 = rig.ear_tips[0].rotation
+	var still: Vector3 = rig.whisk[0][1]
+	rig.twitch(0)
+	rig.head.position.x += .03   # knocked
+	rig.whisk_step(1.0 / 60.0, rig.fan)
+	var moved: float = (rig.whisk[0][1] as Vector3).distance_to(still)
+	var most := 0.0
+	for i in 90:
+		rig.animate(_cat, 1.0 / 60.0, 2.0 + i / 60.0, false, -1.0, 0.0, true)
+		most = maxf(most, (rig.ear_tips[0].rotation as Vector3).distance_to(ear))
+	var over: float = (rig.ear_tips[0].rotation as Vector3).distance_to(ear)
+	var rest: float = (rig.whisk[0][1] as Vector3).distance_to(still)
+	if most < .2 or over > .05 or moved < .01 or rest > .006:
+		why = "Biscuit's ear flick swung %.2f and ended %.2f off, her whiskers moved %.3f and ended %.3f off" % [most, over, moved, rest]
+	var was := _cat.pose
+	for pose in ["loaf", "crouch", "stand"]:
+		rig.p = CatRig.POSES[pose].duplicate()
+		_cat.pose = pose
+		for i in 30:
+			rig.animate(_cat, 1.0 / 60.0, 4.0 + i / 60.0, false, -1.0, 0.0, true)
+		for i in 4:
+			var up: float = (rig.leg_frame(i) * rig.legs[i].transform * rig.lows[i].transform * rig.paws[i].transform).basis.y.normalized().y
+			if up < .97 or absf(rig.paw_height(i)) > .02:
+				why = "Biscuit's paw %d in a %s: level %.2f, %.3f over the floor" % [i, pose, up, rig.paw_height(i)]
+	_cat.pose = was
 	rig.root.free()
 	return why
 

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // Biscuit's coat, with eyelids that are part of it. `lids` holds her fur painted over each eye, and in its alpha how far the lids
 // must close to cover that spot (.2 at the socket's edge, 1 where they meet, 0 away from the eyes). `lid` closes them.
-// COLOR: the normal of the fur round the eye, so a shut lid is not lit as a ball.
+// COLOR: the normal of the fur round the eye, so a shut lid is not lit as a ball; its alpha: how deep the eye lies under that fur.
 // Baked by paint_lids in cabin-keeper/blender/build_cat_rigged.py; `lid` is set by CatRig.pose_lids.
 uniform sampler2D coat : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D lids : source_color, filter_linear_mipmap_anisotropic;
@@ -10,7 +10,12 @@ uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D rough_metal : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform float lid : hint_range(0.0, 1.0) = 0.0;
 uniform mat3 head_turn = mat3(1.0);   // her head bone's turn: COLOR holds rest-pose normals
+const float LID_FILL = .03;   // metres, as in build_cat_rigged.py
 const vec3 LASH = vec3(.075, .028, .014);
+
+void vertex() {   // a shut lid fills the hollow the eye lies in
+	VERTEX += head_turn * (COLOR.rgb * 2.0 - 1.0) * (1.0 - COLOR.a) * LID_FILL * smoothstep(.5, 1.0, lid);
+}
 
 void fragment() {
 	vec3 col = texture(coat, UV).rgb;
