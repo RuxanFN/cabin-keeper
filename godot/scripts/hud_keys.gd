@@ -8,6 +8,7 @@ const CAR_CHASE := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "hea
 var _pairs: Array
 var _k := Vector2i.ZERO
 var _hidden := false
+var _map := false     ## the keeper has the town map
 
 
 func _init(pairs: Array = []) -> void:
@@ -22,12 +23,13 @@ func _ready() -> void:
 
 func _build() -> void:
 	_k = PixelHud.sizes()
+	_map = GameState.g.hasMap
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
 	add_theme_constant_override("separation", 5 * PixelUi.px())
 	var home := _pairs.is_empty()
-	for pr in ([["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo"], ["H", "show UI" if _hidden else "hide UI"]] if home else _pairs):
+	for pr in ([["J", "notebook"]] + ([["M", "map"]] if _map else []) + [["B", "shop"], ["P", "photo"], ["H", "show UI" if _hidden else "hide UI"]] if home else _pairs):
 		var pair := PixelHud.row(2)
 		add_child(pair)
 		pair.add_child(PixelHud.key(pr[0]))
@@ -36,7 +38,7 @@ func _build() -> void:
 
 
 func _process(_dt: float) -> void:
-	if _k != PixelHud.sizes():
+	if _k != PixelHud.sizes() or _map != GameState.g.hasMap:
 		_build()
 	reset_size()
 	var p := PixelUi.px()

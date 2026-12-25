@@ -342,7 +342,12 @@ func _fade_step() -> void:
 
 ## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
 func _town_wanted() -> bool:
-	return keep_town or LookoutTower.up or (road != null and road.progress(car.global_position) > TOWN_LOAD)   # up the lookout tower: the town is in view
+	return keep_town or LookoutTower.up or (road != null and _along() > TOWN_LOAD)   # up the lookout tower: the town is in view
+
+
+## How far toward town the car or the keeper is, whichever is further: they come up from the station without it (arrival.gd, taxi.gd).
+func _along() -> float:
+	return maxf(road.progress(car.global_position), road.progress(player.global_position))
 
 
 ## The town hides (check_town_life.gd): it stays loaded, only out of sight and still.
@@ -388,7 +393,7 @@ func _process(_dt: float) -> void:
 		_stream(TOWN)
 	elif road:   # ...it shows past about half the road and hides back by the inn
 		if _resident:
-			var f: float = road.progress(car.global_position)
+			var f := _along()
 			if _town_wanted() and town == null:
 				_show_town(true)
 			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown

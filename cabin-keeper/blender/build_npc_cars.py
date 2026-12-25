@@ -69,7 +69,7 @@ class Car:
         def f(c, n, q):
             o = s.outer(*c.T); x, y, z = c.T; idx = np.zeros(len(c), int); qx, qy, qz = q.T
             salt = (1 - ss(qz + .05 * noise(qx, qy, qz, 14), .30, .62))[:, None] * .75; col = 1 - salt + np.array([.62, .57, .52]) * salt; col = np.broadcast_to(col, (len(c), 3)).copy()   # road salt along the sills
-            m = (o < -.02) & ((n * grad(s.outer, c, .004)).sum(1) < -.4) & ((z < s.belt - .03) | (n[:, 2] < -.5)) | (o < -.045) & (z < s.belt) & (deep > 0); idx[m] = 1; col[m] = np.where((z[m] < .43)[:, None], rgb(0x3A332E), np.where((z[m] > s.belt)[:, None], rgb(0xD8CDB4), rgb(lining)))
+            m = (o < -.02) & ((n * grad(s.outer, c, .004)).sum(1) < -.4) & ((z < s.belt - .03) | (n[:, 2] < -.5) | s.lined) | (o < -.045) & (z < s.belt) & (deep > 0) | (o < -.006) & (z > s.belt) & s.lined; idx[m] = 1; col[m] = np.where((z[m] < .43)[:, None], rgb(0x3A332E), np.where((z[m] > s.belt)[:, None], rgb(0xD8CDB4), rgb(lining)))
             w = (s.rr(y, z) < .412) & (np.abs(x) < .87) & (o < -.006) | (z < .32) & (n[:, 2] < -.6); idx[w] = 1; col[w] = rgb(DARK)
             g = (y > 1.5) & (s.grille(x, z) < .003) & (o < -.008); idx[g] = 1; col[g] = rgb(DARK)
             return idx, col
@@ -133,7 +133,7 @@ def cabin(c, k):
 
 # ---------------------------------------------------------------- one car
 def build(name, **k):
-    c = Car(name, **k); g = k['glass']; b, top = c.belt, c.top; two = k.get('two'); L = k.get('len', (2.13, -2.13)); q = .45 if DRAFT else 1
+    c = Car(name, **k); c.lined = k.get('lined', False); g = k['glass']; b, top = c.belt, c.top; two = k.get('two'); L = k.get('len', (2.13, -2.13)); q = .45 if DRAFT else 1
     print(name, flush=True); bnd = (-.98, .98, L[1], L[0], .22, top + .04); mats = lambda up: [ROOF if up else PAINT, TRIM]; look = c.look(k['seat'][2]); card = c.look(k['seat'][2], 0)
     low = lambda f: (lambda x, y, z: np.maximum(f(x, y, z), z - b)); high = lambda f: (lambda x, y, z: np.maximum(f(x, y, z), b - z))
     if two: c.add(panel('Lower', low(c.shell), (*bnd[:5], b + .02), VOX, 15000 * q, look, mats(0)), panel('Upper', high(c.shell), (*bnd[:4], b - .02, bnd[5]), VOX, 7000 * q, look, mats(1)))

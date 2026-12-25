@@ -49,6 +49,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/clay_mill.glb" id="h_mill"]
 [ext_resource type="PackedScene" path="res://assets/models/clay_boathouse.glb" id="h_boathouse"]
 [ext_resource type="PackedScene" path="res://scenes/shop_clothing.tscn" id="clothing1"]
+[ext_resource type="PackedScene" path="res://scenes/station.tscn" id="station1"]
 
 [sub_resource type="CylinderShape3D" id="trunk"]
 height = 3.0
@@ -171,6 +172,8 @@ script = ExtResource("2")
 [node name="Music" parent="." instance=ExtResource("music1")]
 
 [node name="Doctor" parent="." instance=ExtResource("doctor1")]
+
+[node name="Station" parent="." instance=ExtResource("station1")]
 
 [node name="SquareTree" type="StaticBody3D" parent="."]
 

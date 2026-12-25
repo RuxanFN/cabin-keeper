@@ -174,6 +174,15 @@ static func _fill() -> void:
 	_label_type(t, "PxSayYou", load(UI_800_I), roundi(8 * p * _text_k()), INK_SOFT)
 	_label_type(t, "PxReply", load(UI_800), roundi(7 * p * _text_k()), INK)
 	_label_type(t, "PxReplyOn", load(UI_800), roundi(7 * p * _text_k()), GOLD_HI)
+	for sub in [["PxSubName", pix, 8 * tp, UiStyle.GOLD], ["PxSub", load(UI_800), roundi(9 * p * _text_k()), UiStyle.CREAM], ["PxSubOwn", load(UI_800_I), roundi(9 * p * _text_k()), UiStyle.CREAM_2],
+			["PxSubReply", load(UI_800), roundi(8 * p * _text_k()), UiStyle.CREAM_DIM], ["PxSubReplyOn", load(UI_800), roundi(8 * p * _text_k()), UiStyle.GOLD]]:
+		_label_type(t, sub[0], sub[1], sub[2], sub[3])   # subtitles, on the picture itself (subtitle.gd): a soft dark glow behind the letters
+		t.set_color("font_outline_color", sub[0], Color(0.12, 0.07, 0.05, 0.75))
+		t.set_constant("outline_size", sub[0], maxi(2, 2 * p))
+		t.set_color("font_shadow_color", sub[0], Color(0.05, 0.03, 0.02, 0.35))
+		t.set_constant("shadow_offset_x", sub[0], 0)
+		t.set_constant("shadow_offset_y", sub[0], p)
+		t.set_constant("shadow_outline_size", sub[0], 7 * p)
 	_panel_type(t, "PxNote", _box("card", 3, 7, 8, 3, Vector4(7, 5, 9, 5)))   # a slip with a folded corner, pinned to the page
 	_panel_type(t, "PxNoteCard", _box("note_card", 3, 7, 8, 4, Vector4(11, 8, 12, 9)))   # a note floating over the scene
 	_panel_type(t, "PxRowOn", _box("row_lit", 8, 5, 9, 5, Vector4(6, 3, 7, 4)))   # picked: lit wood under gold words

@@ -31,12 +31,26 @@ static func outdoors(T, at: Vector3) -> Vector3:
 static func tut(T) -> Array:
 	var n: Dictionary = T.n()
 	return [
-		{"goal": func(): return "Go inside" if T.outside() else "Close the door behind you",
+		{"goal": func():
+				var taxi: Taxi = T.taxi()
+				if taxi and taxi.state == "wait":
+					return "Take the taxi to Ada's inn" if T.g().hasMap else "Take a town map"
+				return "Ride up to Ada's inn" if taxi else ("Go inside" if T.outside() else "Close the door behind you"),
 			"hint": func():
+				var taxi: Taxi = T.taxi()
+				if taxi and taxi.state == "wait":
+					return "It is waiting at the bottom of the steps · {E} get in" if T.g().hasMap else "On the stand along the platform · {W A S D} walk · {E}"
+				if taxi:
+					return "{Mouse} look around"
 				if not T.outside():
 					return "The cold gets in while it is open · {E}"
 				return "{W} walk in" if n.doorOpen else "{Mouse} look · {W A S D} walk · {E} open the door",
-			"at": func(): return DOOR_AT, "done": func(): return not T.outside() and not n.doorOpen,
+			"at": func():
+				var taxi: Taxi = T.taxi()
+				if taxi and taxi.state == "wait":
+					return T.inn.to_local(taxi.use.global_position + Vector3.UP * 1.3) if T.g().hasMap else T.map_stand()
+				return DOOR_AT,
+			"done": func(): return not T.outside() and not n.doorOpen,
 			"praise": "Home. It is warm in here."},
 		{"goal": "Read Grandma Ada's note", "hint": "On the mantel, above the fire · {E}",
 			"at": func(): return NOTE_AT, "done": func(): return n.readNote and not T.reading(),

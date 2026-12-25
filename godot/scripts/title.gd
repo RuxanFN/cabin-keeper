@@ -1,16 +1,15 @@
 extends Node3D
 ## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the hanging
 ## sign logo, menu music, and New game / Continue / Saves / Settings / Credits / Quit.
-## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), plays the pixel opening and
-## only then replaces the save. Continue loads it. Both go on to the mountain inn.
-## `-- --title --check` plays the splash, then this, then presses New game, skips the intro and passes once the inn is up.
+## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), replaces the save
+## and goes on to the opening on the train (arrival.gd). Continue loads it. Both go on to the mountain inn.
+## `-- --title --check` plays the splash, then this, then presses New game, watches some of the opening, skips the rest and passes once the inn is up.
 ## `-- --title --shot <png>` saves a screenshot of the title and quits.
 
 const INN_SCENE := "res://scenes/mountain_inn.tscn"
 const YARD := preload("res://assets/models/inn_yard.glb")
 const INN := preload("res://scenes/inn.tscn")
 const LOGO := preload("res://assets/cabin-logo.svg")
-const INTRO := preload("res://scenes/intro.tscn")
 const SONG := "One More by the Fire"   ## the menu's music (Sfx.RECORDS), and what the song sign says
 const LOGO_AT := Vector2(18, 7)   ## where the logo hangs beside the post, in TrailBtn's art pixels
 const CREAM := Color("#FFF6E8")
@@ -33,7 +32,6 @@ var _song_shown := false
 var _keeper := "f"
 var _saved := false
 var _busy := false
-var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
 var _start_btn: TrailBtn
@@ -431,28 +429,15 @@ func _ask_keeper() -> void:
 	_first_button(_views.keeper).grab_focus.call_deferred()
 
 
-## Plays the opening, then the new run replaces the save and the first night starts at the inn.
+## The new run replaces the save, and the first night starts on the train into town (arrival.gd).
 func _begin_new(keeper: String) -> void:
 	_keeper = keeper
-	_play_intro(func():
-		GameState.g = GameState.fresh_game()
-		GameState.g.keeper = _keeper
-		GameState.n = GameState.fresh_night()
-		GameState.save_game()
-		_go())
-
-
-func _play_intro(then: Callable) -> void:
-	_busy = true
-	_music.stop()
-	_intro = INTRO.instantiate()
-	add_child(_intro)
-	_intro.done.connect(func():
-		_intro.queue_free()
-		_busy = false
-		then.call())
-	if _check:
-		get_tree().create_timer(1.0, true, false, true).timeout.connect(_intro.skip)
+	GameState.g = GameState.fresh_game()
+	GameState.g.keeper = _keeper
+	GameState.n = GameState.fresh_night()
+	GameState.save_game()
+	GameState.arriving = true
+	_go()
 
 
 func _go() -> void:
@@ -672,7 +657,7 @@ func _fade_in(main: Control, wait := 0.5) -> void:
 
 # --- checks and screenshots ---------------------------------------------------------------------
 
-## Presses New game > Granddaughter, lets the intro load and skip, and passes once the inn scene is up with a fresh save.
+## Presses New game > Granddaughter, and passes once the inn scene is up with a fresh save.
 func _run_check() -> void:
 	await get_tree().process_frame
 	var till := Time.get_ticks_msec() + 20000

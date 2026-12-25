@@ -8,7 +8,7 @@ extends Node3D
 
 const LANES := "res://data/town_lanes.json"
 const CarModel := preload("res://scripts/npc_car_model.gd")
-const PAINT := {"wagon": Color("2F5E4E"), "sedan": Color("7FA3A8"), "pickup": Color("9B3A2E"), "hatch": Color("C9A24A")}
+const PAINT := {"wagon": Color("2F5E4E"), "sedan": Color("7FA3A8"), "pickup": Color("9B3A2E"), "hatch": Color("C9A24A"), "taxi": Color("F0B02C")}
 const NOSE := 2.15         ## m from its middle to the front bumper
 const AXLE := 1.3
 const WHEEL_R := 0.34
@@ -35,18 +35,19 @@ var _rng := RandomNumberGenerator.new()
 var _order := 0
 
 
-func _init() -> void:   # on the town's worker thread, so nothing hitches when the first one drives in
+## `set_`: which of the lanes in LANES (taxi.gd has its own).
+func _init(kinds := CarModel.SCENES.keys(), set_ := "routes") -> void:   # on the town's worker thread, so nothing hitches when the first one drives in
 	name = "Traffic"
 	_rng.seed = 41 + int(GameState.g.get("night", 1)) * 17
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LANES))
 	step_m = d.step
-	for k in d.routes:
-		var r: Dictionary = d.routes[k]
+	for k in d[set_]:
+		var r: Dictionary = d[set_][k]
 		var pts := PackedVector3Array()
 		for p in r.pts:
 			pts.append(Vector3(p[0], 0, p[1]))
 		ways[k] = {"pts": pts, "v": PackedFloat32Array(r.v), "stops": r.stops.map(func(q): return {"s": q.i * step_m, "light": int(q.get("light", -1))}), "laid": false}
-	for kind in CarModel.SCENES:
+	for kind in kinds:
 		pool.append(_make(kind))
 
 
@@ -90,6 +91,19 @@ static func about(h: float) -> int:
 
 func live() -> Array:
 	return pool.filter(func(c): return c.out)
+
+
+## Those and the taxi, or the taxi's town's cars.
+func _about() -> Array:
+	var out := []
+	for t in get_tree().get_nodes_in_group("road_traffic"):
+		if t == self or t is TownTraffic and t.is_visible_in_tree():
+			out += t.live()
+	return out
+
+
+func _life() -> TownLife:
+	return get_parent().get_node_or_null("Life") as TownLife
 
 
 func _physics_process(dt: float) -> void:
@@ -160,19 +174,24 @@ func send(way: String) -> Dictionary:
 	if n.get_parent() == null:
 		add_child(n)
 	_order += 1
-	c.merge({"out": true, "way": way, "s": 0.0, "v": 5.0, "fade": 0.0, "wait": 0.0, "waited": 0.0, "tooted": false, "held": 0.0, "stop": 0, "see": 0.0, "gap": INF, "why": "", "order": _order}, true)
+	c.merge({"out": true, "way": way, "s": 0.0, "v": 5.0, "fade": 0.0, "wait": 0.0, "waited": 0.0, "tooted": false, "held": 0.0, "stop": 0, "see": 0.0, "gap": INF, "why": "", "order": _order, "lay": ways[way]}, true)
 	n.visible = true
 	(n.get_node("Hull") as CollisionShape3D).disabled = false
 	n.add_to_group("town_cars")
-	var life := get_parent().get_node_or_null("Life") as TownLife
-	if life:
-		c.react = TownReact.new(life)
-		c.react.car = n
-		life.react.others.append(c.react)
+	_react(c)
 	c.engine.play()
 	_place(c)
 	n.reset_physics_interpolation()
 	return c
+
+
+## People at a kerb wait for it.
+func _react(c: Dictionary) -> void:
+	var life := _life()
+	if life:
+		c.react = TownReact.new(life)
+		c.react.car = c.node
+		life.react.others.append(c.react)
 
 
 func _put_away(c: Dictionary) -> void:
@@ -224,6 +243,11 @@ func _lay(w: Dictionary) -> void:
 		v = fast + v + out
 	for q in w.stops:
 		q.s += lead * step_m
+	_settle(w, pts, v, lead, in_town)
+
+
+## `w` is `pts` and `v` from now on, on the ground: `in_town` of them after `lead` are flat, the rest know about how high they are.
+func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead: int, in_town: int) -> void:
 	var y := 0.0
 	for i in pts.size():
 		if i < lead or i >= lead + in_town:   # out on the mountain road, which knows its own height
@@ -291,7 +315,8 @@ func _drive(c: Dictionary, dt: float) -> void:
 	c.v = move_toward(c.v, want, (ACCEL if want > c.v else BRAKE) * dt)
 	c.s += c.v * dt
 	# out at the far end; or behind one of the mountain road's cars, which stand still while the keeper is out of the car
-	c.fade = clampf(minf(c.fade + dt / (1.2 if c.why != "road" or c.wait < 2.0 else -1.2), (w.pts.size() * step_m - 3.0 - c.s) / 6.0), 0.0, 1.0)
+	if not c.get("fare", false):   # never with the keeper in it (taxi.gd)
+		c.fade = clampf(minf(c.fade + dt / (1.2 if c.why != "road" or c.wait < 2.0 else -1.2), (w.pts.size() * step_m - 3.0 - c.s) / 6.0), 0.0, 1.0)
 	if c.fade <= 0.0 and c.s > 5.0:
 		_put_away(c)
 		return
@@ -339,7 +364,7 @@ func _stop_ahead(c: Dictionary, w: Dictionary, dt: float) -> float:
 
 ## Nobody driving within 14 m of `p`.
 func _clear(c: Dictionary, p: Vector3) -> bool:
-	for o in live():
+	for o in _about():
 		if o != c and o.v > 0.3 and _flat(o.node.position, p) < 14.0:
 			return false
 	var k := get_tree().get_first_node_in_group("player_car") as Node3D
@@ -364,14 +389,14 @@ func _look(c: Dictionary, w: Dictionary) -> float:
 	for p: Node3D in get_tree().get_nodes_in_group("player"):
 		if p.is_visible_in_tree() and (manual or not (keeper_car and keeper_car.get("driving"))):
 			who.append([to_local(p.global_position), HALF + 0.5, "keeper"])
-	var life := get_parent().get_node_or_null("Life") as TownLife
+	var life := _life()
 	for g: Node3D in get_tree().get_nodes_in_group("townfolk"):
 		if not g.is_visible_in_tree():
 			continue
 		var p := to_local(g.global_position)
 		if _flat(p, here) < LOOK + 5.0:   # someone out on the road may be about to cross its lane
 			who.append([p, HALF + (1.6 if life and life.react._on_road(g.global_position) else 0.35), "someone"])
-	for o in live():
+	for o in _about():
 		if o == c:
 			continue
 		var f: Vector3 = o.node.basis.z * AXLE
@@ -379,7 +404,7 @@ func _look(c: Dictionary, w: Dictionary) -> float:
 			who.append([q, HALF + 0.95, "car"])
 		if o.order < c.order and o.v > 0.3:   # the one that set off first goes first
 			for k in 3:
-				who.append([at(ways[o.way], o.s + NOSE + o.v * 0.5 * (k + 1)), HALF + 0.95, "car"])
+				who.append([at(o.lay, o.s + NOSE + o.v * 0.5 * (k + 1)), HALF + 0.95, "car"])
 	for t in get_tree().get_nodes_in_group("road_traffic"):   # somebody on their way up the mountain road
 		if t is RoadTraffic:
 			for o in t.cars:

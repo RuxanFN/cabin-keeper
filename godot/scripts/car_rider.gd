@@ -3,7 +3,7 @@ extends RefCounted
 ## Somebody in another driver's car (npc_car_model.gd): a guest's own body, or one of the made-up people, posed once in the
 ## seat and baked to one still mesh. A live body is a skeleton, twenty joints and a script a frame, for a face behind glass.
 
-const ROOM := {"wagon": 0.92, "sedan": 0.875, "pickup": 1.02, "hatch": 0.90}   ## m from the top of the cushion to the headlining
+const ROOM := {"wagon": 0.92, "sedan": 0.875, "pickup": 1.02, "hatch": 0.90, "taxi": 0.875}   ## m from the top of the cushion to the headlining
 const FACE_LAYER := 1 << 19   ## Guest.FACE_LAYER: the eyes are decals that only paint this layer
 
 

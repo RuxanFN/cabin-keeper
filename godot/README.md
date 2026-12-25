@@ -13,8 +13,7 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 ## Title, splash, intro, cheats (PORT.md item 21)
 `godot --path godot` opens on the KC Interactive splash (`scenes/splash.tscn`, the main scene; a key or a click skips it), then the title
 (`scenes/title.tscn`: the inn with the 1.0 drifting camera, the inn-sign logo `assets/cabin-logo.svg`, `lofi-winter.mp3`). New game asks
-Granddaughter or Grandson, plays the pixel opening (`scenes/intro.tscn`, Space next, Esc skip), then writes a fresh save and goes to the
-mountain inn; Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
+Granddaughter or Grandson, writes a fresh save and plays the opening on the train (see "Maplewood Falls Station and the opening"); Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
 under the root by the splash/title): every 1.0 cheat, plus "Free camera" (WASD, Space/Ctrl up and down, Shift faster, F9 or Esc
 to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the night clock). `check_cheats.gd` covers them in `--check`.
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
@@ -70,9 +69,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   resolution, not one pixel per art pixel: blocky photos looked low quality (Kevin, 2026-12-24). The two are clay models ("Tripo people"): the
   granddaughter wears the green parka, red scarf and beanie, long auburn hair; the grandson a red wool coat (1.0's grandson
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
-- The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
-  (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
-- The 12 OST tracks live in `assets/music/ost/`. The menu loops One More by the Fire and the opening plays All My Love, Ada.
+- The 12 OST tracks live in `assets/music/ost/`. The menu loops One More by the Fire and the opening plays Paws in the Snow.
   `sync_assets.mjs` copies the three older records and the fire crackle.
 
 ## Controls
@@ -783,7 +780,7 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
 ## The tourist map
-M unfolds a paper map of Maplewood Falls in both mittens (`scripts/tourist_map.gd`; Esc or M folds it away). Like the notebook it lives in the hands' own world, the night keeps running (`n.nbOpen`), and `Notebook.busy()` says when you can't.
+M unfolds a paper map of Maplewood Falls in both mittens, once the keeper has taken one from the station's stand (`scripts/tourist_map.gd`; Esc or M folds it away). Like the notebook it lives in the hands' own world, the night keeps running (`n.nbOpen`), and `Notebook.busy()` says when you can't.
 - One number, `k`, runs the whole unfolding (`pose()`): the packet comes up cover first, the pleats spread one after another, the lower half drops, the pin lands. Each part starts before the last has finished, so it never stops on the way. The folding is in `shaders/tourist_map.gdshader`; `TouristMap.fold()` is the same sum in GDScript, so change both. `_warm()` draws it once unseen and works out `anchors()` beforehand, or the first M hitches.
 - The red pin is where the keeper was when the map was opened. The map is not to scale, so it goes by `anchors()`: places known both in the world and on the paper (`assets/ui/map/tourist_map.json`), the nearest counting most. A new shop needs a line in the bake's `TOWN` and `KEYS`.
 - The picture is baked, not hand-made: `blender/map_sprites.py` renders the game's own buildings, `tools/bake_tourist_map.py` cuts them to 14 inks and paints the rest (both commands are in the files). Buildings and pines share one scale (`M`, pixels a metre); the drive is drawn shorter than it is. `tools/signature.py` is our own lettering: the Priestacy font it is styled after is for personal use only, so it is not used.
@@ -1176,3 +1173,19 @@ Christian: whatever you buy to eat is really in your hands, and you order it off
 - **Eating** (`town_food.gd`): F takes a bite or a sip, three to finish. `g.food` holds what is left to eat and `g.togo` the boxes to carry home, both saved. **Boxes fill the pantry when you put them in it** (E at the pantry, `visitors.gd`), not when you pay. The firehouse chili, the police station's donuts and the doctor's lollipops keep their shop panel (`"food": true` in `shop.gd` `EAST`) and come into your hands the same way.
 - **Models:** `blender/build_food.py -- food` and `-- menus`, then `bash tools/tripo/vram.sh`. `<id>_0`, `_1`, `_2` are the whole thing and each bite; a cup is `_0` and `<id>_fill`, which sinks. Then `python tools/bake_food_icons.py <blender.exe>` for the menus' and hotbar's pictures (`assets/px/fd_*.png`).
 - **Pictures:** `-- --inn --qa-food <dir>` (`QA_FOOD=hold|menus`, `QA_ONLY=diner,pie`). **Check:** `-- --inn --check --only food` orders and finishes everything on every menu.
+
+## Maplewood Falls Station and the opening (Christian, 2026-12-25)
+- **The station** (`station.gd`, `scenes/station.tscn`, in `town.tscn`): `blender/build_station.py` makes `clay_station.glb` (depot, platform, canopy,
+  track, buffer stop, and the hill with the tunnel). It is a branch of its own at the end of Main Street, not on the viaduct's line. The depot's door is shut: outside only.
+- **The coach** (`blender/build_coach.py`, `clay_coach.glb`): a coach you see into, with seats, racks and a front door that slides (`CoachDoor`). It has no wheels: it rides on a `ValleyTrain` coach's.
+- **The opening** (`arrival.gd`): New game sets `GameState.arriving` and mountain_inn.gd adds it. The viaduct, the window, the ride and Ada's letter, then the black of the tunnel
+  hides the move to the station's line; the keeper steps down, walks, and the view goes into their eyes. Esc skips to the platform. The clock stays at 8 PM until
+  the keeper is inside the inn. The tutorial's first step is a map, then the taxi, then the inn's door. The keeper's own car is at the inn, as ever: the town shows because
+  the keeper is near it (`world.gd _along`).
+- **The map stand** (`blender/build_map_stand.py`, `clay_mapstand.glb`, set down by `station.gd`): a new keeper has no town map (`g.hasMap`, save version 2; older saves have it) until they take one here.
+  M does nothing and its key is not shown before that. The stand stays, for whoever walked past it.
+- **The taxi** (`taxi.gd`): waits on the turnaround by the steps, only after the opening. It is a `TownTraffic` with one car, so it keeps that script's rules, and the two see each other's cars (`_about`).
+  Its way through town is `taxi` in `data/town_lanes.json`; `_lay` adds the mountain road, the lane and the first lay-by slot (`GuestCar.way_in`), then the way back out and home.
+  The keeper sits beside the driver (`player.sit`, carried along) and gets out by themselves when it stops. The car is `npc_taxi.glb`, `taxi` in `npc_car_kinds.py`; `npc_car_model.gd` never picks it at random.
+- **Subtitles** (`subtitle.gd`): the speaker's name and the words, no box. `conversations.gd` uses it too, with the replies under it.
+- **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the whole taxi ride (`Taxi.check_ride`: its side of the road, its speed, every light and sign). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for the stand and the ride.

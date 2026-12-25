@@ -1,6 +1,6 @@
 class_name TouristMap
 extends Node
-## The keeper's fold-out tourist map of Maplewood Falls (M). It comes up folded in both mittens, cover first, pleats out sideways,
+## The keeper's fold-out tourist map of Maplewood Falls (M), once they have taken one from the stand at the station (station.gd, `g.hasMap`). It comes up folded in both mittens, cover first, pleats out sideways,
 ## drops its lower half and a red pin lands where the keeper is; M or Esc folds it away. Held as the notebook is (notebook.gd): in the hands' own
 ## world, the night going on behind it. The sheet and pin are build_tourist_map.py's, the picture bake_tourist_map.py's.
 ##
@@ -40,6 +40,7 @@ var _known := []                    ## `anchors`, once the road is there to be k
 
 
 func _ready() -> void:
+	add_to_group("tourist_map")
 	_data = JSON.parse_string(FileAccess.get_file_as_string(ART + "tourist_map.json"))
 	get_tree().create_timer(3.0).timeout.connect(func():   # built while the night settles in, as the notebook is, or the first M hitches
 		if rig == null:
@@ -52,7 +53,7 @@ func _notebook() -> Notebook:
 
 
 func open_map() -> void:
-	if open or GameState.ui_open or _notebook() == null or _notebook().busy():
+	if open or not GameState.g.hasMap or GameState.ui_open or _notebook() == null or _notebook().busy():
 		return
 	if rig == null:
 		_build()
