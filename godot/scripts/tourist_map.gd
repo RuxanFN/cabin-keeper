@@ -145,7 +145,7 @@ func _process(dt: float) -> void:
 		return
 	k = clampf(k + (minf(dt, 1.0 / 30.0) / OPEN_SECS if open else -dt / SHUT_SECS), 0.0, 1.0)   # capped steps, so a slow frame cannot make it jump
 	var nb := _notebook()
-	hands.drop = maxf(Notebook._smoother(clampf(k * 3.0, 0.0, 1.0)), Notebook._smoother(nb.k) if nb else 0.0) * 0.5
+	hands.drop = maxf(Notebook._smoother(clampf(k * 3.0, 0.0, 1.0)), maxf(FoodCounter.held, Notebook._smoother(nb.k) if nb else 0.0)) * 0.5
 	rig.visible = k > 0.0
 	pose(k)
 	var step := 0 if k < 0.26 else 1 if k < 0.60 else 2 if k < 0.95 else 3   # a rustle as it spreads and as it drops open, a tap for the pin

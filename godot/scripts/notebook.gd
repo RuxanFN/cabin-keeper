@@ -440,7 +440,7 @@ func _process(dt: float) -> void:
 		close()   # the night ended under it
 	k = clampf(k + (dt / 0.42 if open else -dt / 0.32), 0.0, 1.0)
 	if hands != null:
-		hands.drop = _smoother(k) * 0.5
+		hands.drop = maxf(_smoother(k), FoodCounter.held) * 0.5   # a shop's menu takes both hands too
 	if rig == null:
 		return
 	rig.visible = k > 0.0

@@ -59,6 +59,7 @@ func _ready() -> void:
 	$Inn.add_child(tourist_map)   # M: the fold-out map; after the notebook, whose _process also sets hands.drop
 	await LoadingScreen.step(0.62)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
+	add_child(TownFood.new())   # food bought in town, in your hands
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
@@ -368,6 +369,10 @@ func _ready() -> void:
 		var flag := "--qa-town" if "--qa-town" in args else "--qa-town-life"
 		qt.dir = args[args.find(flag) + 1]
 		add_child(qt)
+	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
+		var qd: Node = load("res://tools/qa_food.gd").new()
+		qd.dir = args[args.find("--qa-food") + 1]
+		add_child(qd)
 	if "--qa-holes" in args:   # where the world has no ground under you (tools/qa_holes.gd)
 		var qh: Node = load("res://tools/qa_holes.gd").new()
 		qh.out = args[args.find("--qa-holes") + 1]

@@ -738,7 +738,6 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 		if dr and (not dr.inside(life.to_world(kind + "_clerk")) or dr.inside(life.to_world(kind + "_door_out"))):
 			return "town life: the %s door's inside is the wrong way round (DoorSwing.inside)" % kind
 	var bakery: Node3D = shops.bakery
-	var hud := tree.get_first_node_in_group("hud")
 	var mgr := tree.get_first_node_in_group("guests_mgr") as Guests
 	GameState.g.townMet = {}
 	GameState.g.townMetDay = {}
@@ -748,9 +747,9 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 	if mgr == null or not mgr.convo.on:
 		return "town life: E at the open bakery's counter started no greeting"
 	mgr.convo.end()
-	if not hud._shop.visible:
-		return "town life: the bakery's panel did not open after the greeting"
-	hud.close_shop()
+	if not bakery.food.asked:
+		return "town life: the baker's greeting did not ask for an order"
+	bakery.food.asked = false
 	var m1 := life.meet("bakery_clerk")
 	var m2 := life.meet("bakery_clerk")
 	if m1 != 1 or m2 != 1:
@@ -772,9 +771,10 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 	player.global_position = life.to_world("bakery_counter") + Vector3(0, 0.3, 0)
 	await tree.physics_frame
 	bakery.interact(player)
-	if not bakery.open_now() or not hud._shop.visible:
-		return "town homes: the bakery didn't sell with its clerk on a break"
-	hud.close_shop()
+	if not bakery.open_now() or not mgr.convo.on:
+		return "town homes: nobody at the bakery took an order with its clerk on a break"
+	mgr.convo.end()
+	bakery.food.asked = false
 	NightClock.hold = 16.0
 	player.global_position = aside
 	for _k in 600:
