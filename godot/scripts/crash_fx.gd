@@ -14,6 +14,7 @@ const GONE := 4.0         ## s until a burst is cleared away
 const LAMPS := {"left": Vector3(-0.62, 0.71, -1.98), "right": Vector3(0.62, 0.71, -1.98)}
 
 var car: VehicleBody3D
+var _sounds: Array = []   ## held, so the first crash reads none from disk
 var _paint: Array = []    ## [mesh instance, surface] that wears the car's paint
 var _off := Vector3.ZERO  ## the view's kick, car-local m, and its speed
 var _v := Vector3.ZERO
@@ -55,6 +56,9 @@ static func _stuff(tint: Color, rough: float, gloss: float) -> ShaderMaterial:
 
 ## One small quiet burst inside the car as she comes in, behind the loading screen: the first crash was a 33 ms frame.
 func _warm() -> void:
+	for s in ["light", "medium", "hard", "glass"]:
+		for i in 3:
+			_sounds.append(load("res://assets/sfx/baked/crash_%s_%d.wav" % [s, i]))
 	_snow(Vector3(0, 0.4, 0), Vector3.FORWARD, 0.2)
 	_throw(_pieces(6, 0.3, _shard, _glass, Vector2(0.004, 0.008)), Vector3(0, 0.4, 0), Vector3.FORWARD, 0.1, 0.05)
 	for stage in [1, 2, 3]:   # and the broken glass, which reads the screen: drawn first in a crash it held a frame too
@@ -91,14 +95,11 @@ func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 	var away := Vector3(at.x * 0.6, 0.0, at.z).normalized()   # out from the car's middle, through the spot
 	var here := car.to_global(at)
 	if speed < MEDIUM:
-		Sfx.play("thud", here, 0.55, 1.1)
+		Sfx.play("crash_light", here, 1.0, randf_range(0.95, 1.05))
 	elif speed < HARD:
-		Sfx.play("thud", here, 1.0, 0.75)
-		Sfx.play("rattle", here, 0.7, 0.9)
+		Sfx.play("crash_medium", here, 1.0, randf_range(0.95, 1.05))
 	else:
-		Sfx.play("thud", here, 1.0, 0.6)
-		Sfx.play("fell_crash", here, 0.7, 1.35)
-		Sfx.play("rattle", here, 1.0, 0.8)
+		Sfx.play("crash_hard", here, 1.0, randf_range(0.95, 1.05))
 	_v += -away * minf(speed * KICK, 0.16) * 10.0 * float(GameState.settings.get("bob", 1.0))   # head bob off: no kick
 	if car.cockpit:
 		car.cockpit.jolt(Vector3(0.0, 0.004, 0.012) * k)
@@ -107,10 +108,11 @@ func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 		var col: Color = (_paint[0] as MeshInstance3D).get_active_material(_paint[1]).albedo_color if _paint else Color.WHITE
 		var mat := _stuff(col, 0.4, 0.5)
 		_throw(_pieces(int(60 * k), 1.5, _chip, mat, Vector2(0.012, 0.045)), at, away, 2.2 + 3.2 * k, 0.15)
+	if broke:
+		Sfx.play("crash_glass", here, 1.0, randf_range(0.95, 1.05))
 	for b in broke:
 		if LAMPS.has(b):
 			_throw(_pieces(80, 1.6, _shard, _glass, Vector2(0.012, 0.05)), LAMPS[b], Vector3(0, 0, -1), 2.0 + 2.6 * k, 0.09)
-			Sfx.play("rattle", car.to_global(LAMPS[b]), 0.8, 1.9)
 
 
 func _pieces(n: int, life: float, mesh: ArrayMesh, mat: Material, size: Vector2) -> GPUParticles3D:

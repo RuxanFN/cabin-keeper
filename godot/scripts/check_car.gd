@@ -78,6 +78,7 @@ func _dents(rider: Node3D) -> String:
 		return model.find_children("Grille*", "MeshInstance3D", true, false).filter(func(g): return g.visible).map(func(g): return String(g.name))
 	var rest := bumper.transform
 	var soft := false
+	Sfx.played.clear()
 	for run in [[1.5, 0, Basis.IDENTITY, "front"], [4.8, 0, Basis.IDENTITY, "front"], [8.5, 1, Basis.IDENTITY, "front"], [8.5, 2, Basis.IDENTITY, "front"], [15.0, 3, Basis.IDENTITY, "front"], [15.0, 2, Basis(Vector3.UP, PI / 2), "side_right"]]:
 		_car.global_transform = Transform3D(run[2], PAD + Vector3(0, 0.3, -35.5))
 		_car.linear_velocity = Vector3.ZERO
@@ -90,6 +91,8 @@ func _dents(rider: Node3D) -> String:
 		await _secs(3.0 if run[0] < 2.0 else 1.2)
 		if run[0] == 4.8:
 			soft = d.fx.get_child_count() > 0
+			if not Sfx.played.has("crash_light") or Sfx.played.has("crash_glass"):
+				return "dents: a soft knock sounded like %s" % [Sfx.played.keys()]
 		elif run[0] < 2.0 and d.fx.get_child_count() > 0:
 			return "dents: a nudge threw snow about"
 		var broken: Material = _car.parts._panes[0].mat.next_pass
@@ -107,6 +110,9 @@ func _dents(rider: Node3D) -> String:
 			return "dents: at level %d these grilles show: %s" % [run[1], grille.call()]
 		if run[1] == 2 and run[3] == "front" and bumper.transform.is_equal_approx(rest):
 			return "dents: the bumper does not hang at level 2"
+	for heard in ["crash_medium", "crash_hard", "crash_glass"]:
+		if not Sfx.played.has(heard):
+			return "dents: %s never sounded" % heard
 	if not soft:
 		return "dents: a soft knock passed unnoticed"
 	if d.levels().size() != 2:

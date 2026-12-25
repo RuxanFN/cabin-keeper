@@ -43,7 +43,7 @@ Each zone gets a separate shape for each level, no longer one shape at three str
 ## The crash moment
 - Glass bits from a broken lamp or windshield, flakes in the car's own paint colour, and snow thrown off the roof, the hood and the thing you hit. They come from the point of contact and are gone within seconds.
 - A short camera jolt away from the hit, scaled to its strength; the mittens knock on the wheel (`jolt` in `car_cockpit.gd`, already there).
-- Three crash sounds, light, medium and hard, plus glass when glass breaks. Real CC0 recordings; Kevin is asked before anything is downloaded.
+- Three crash sounds, light, medium and hard, plus glass when glass breaks. Made by Codex (Kevin, 2026-12-24) from the game's own car recordings, the glass from scratch (`godot/tools/bake_crash_sfx.py`); nothing downloaded.
 - A knock of 3 to 6 m/s gets the light sound and a little snow, and no damage.
 
 ## No freeze

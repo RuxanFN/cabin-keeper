@@ -141,7 +141,12 @@ func hit(z: String, n := 1, at := Vector3.INF, speed := 8.0) -> void:
 	_cool = COOLDOWN
 	var was := level(z)
 	var now := mini(3, was + n)
-	fx.burst(at if at.is_finite() else SPOTS[z], speed, true, [z] if CrashFx.LAMPS.has(z) and was < 2 and now >= 2 else [])
+	var broke := []
+	if CrashFx.LAMPS.has(z) and was < 2 and now >= 2:
+		broke = [z]
+	elif z == "front" and now > was and now >= 2:   # at 1 the glass only has a chip
+		broke = ["windshield"]
+	fx.burst(at if at.is_finite() else SPOTS[z], speed, true, broke)
 	if now == was:
 		return
 	levels()[z] = now
