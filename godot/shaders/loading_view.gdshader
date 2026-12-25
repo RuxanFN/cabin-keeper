@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // The loading screen's valley (loading_train.gd): the picture, hazed by its distance, its northern lights moving; the live train
-// wherever the mask lets it show; and the train's own light, which the picture knows nothing of.
+// wherever the mask lets it show; and the headlight's own light, which the picture knows nothing of.
 uniform sampler2D picture : filter_linear_mipmap;
 uniform sampler2D mask : filter_linear_mipmap;   // white: the train shows
 uniform sampler2D depth : filter_linear_mipmap;   // 0 at 160 m, 1 the sky, as sRGB
@@ -12,8 +12,6 @@ uniform float time = 0.0;
 uniform vec2 lamp;                         // the headlight, and the way it shines
 uniform vec2 lamp_to;
 uniform float beam = 0.0;                  // 0 in the tunnel
-uniform vec2 tail;                         // the deck under the last carriage and under the engine
-uniform vec2 head;
 uniform float metre = 0.003;               // a metre at the train
 uniform int glow_taps = 16;                // 0: no bloom (low graphics)
 
@@ -47,18 +45,6 @@ void fragment() {
 	col += aurora(at, far);
 
 	vec2 q = UV * vec2(wide, 1.0);
-	// the windows' light on the deck, the rails and the stones under them
-	vec2 along = head - tail;
-	float len = max(length(along), 0.0001);
-	along /= len;
-	vec2 r = q - tail;
-	float s = dot(r, along);
-	float below = dot(r, vec2(-along.y, along.x)) / metre;   // m under the deck
-	below *= sign(along.x);
-	float on = smoothstep(-2.0, 5.0, s / metre) * smoothstep(-2.0, 5.0, (len - s) / metre);
-	float panes = 0.8 + 0.2 * sin(s / metre * 2.9);
-	float spill = on * panes * exp(-max(below, 0.0) * 0.42) * smoothstep(-3.5, -0.5, below);
-	col += WARM * spill * (p * 4.0 + 0.07) * step(0.02, len);
 	// the headlight: a cone of lit air and snow, and what it falls on
 	vec2 b = q - lamp;
 	vec2 dir = lamp_to - lamp;
@@ -71,8 +57,9 @@ void fragment() {
 
 	vec4 t = texture(train, UV) * pow(texture(mask, at).r, 2.2);
 	col = col * (1.0 - t.a) + t.rgb;
-	// a soft glow round the lit windows and lamps
-	if (glow_taps > 0 && s > -8.0 * metre && s < len + 8.0 * metre && abs(below) < 14.0) {
+	// a soft glow round the headlight only: the carriages light nothing around them (Kevin, 2026-12-24)
+	float near = 1.0 - smoothstep(2.0, 4.0, length(b) / metre);
+	if (glow_taps > 0 && near > 0.0) {
 		vec3 g = vec3(0.0);
 		for (int i = 0; i < glow_taps; i++) {
 			float f = (float(i) + 0.5) / float(glow_taps);
@@ -81,7 +68,7 @@ void fragment() {
 			vec4 c = texture(train, UV + o / vec2(wide, 1.0));
 			g += max(c.rgb - vec3(0.42), vec3(0.0)) * step(c.b * 1.35, c.r) * exp(-f * 2.0);   // warm light only, not the steam
 		}
-		col += g / float(glow_taps) * vec3(1.0, 0.74, 0.42) * 2.8;
+		col += g / float(glow_taps) * vec3(1.0, 0.74, 0.42) * 2.8 * near;
 	}
 	COLOR.rgb = col * LIFT;   // COLOR.a stays: the screen fades it
 }
