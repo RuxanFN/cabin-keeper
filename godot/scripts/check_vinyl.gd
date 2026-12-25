@@ -56,8 +56,18 @@ func _press(action: String) -> void:
 
 func _run(g: Dictionary, n: Dictionary) -> String:
 	var titles: Array = Sfx.RECORDS.keys()
-	if _v.sleeves.size() != titles.size() or titles.size() != 15:
+	if _v.sleeves.size() != titles.size() or titles.size() != 25:
 		return "%d sleeves for %d songs" % [_v.sleeves.size(), titles.size()]
+	var top := Vector3(0, 0.262, 0)   # the middle of a sleeve's top edge
+	for i in titles.size() - 1:   # 3 mm between sleeves: neighbours never touch, standing or sliding out (still in the row up to k .38)
+		if absf(Vinyl._home(i + 1).origin.x - Vinyl._home(i).origin.x - Vinyl.PITCH) > 0.0001:
+			return "sleeve %d is not one pitch from %d" % [i + 1, i]
+		for k in [0.0, 0.2, 0.38]:
+			var gaps := [(Vinyl._home(i + 1) * top).x - (Vinyl._pose(i, k) * top).x, (Vinyl._pose(i + 1, k) * top).x - (Vinyl._home(i) * top).x]
+			if gaps.min() < 0.0174 + 0.0005:
+				return "sleeves %d and %d touch at %.2f out (%.1f mm apart at the top)" % [i, i + 1, k, gaps.min() * 1000.0]
+	if absf(Vinyl._home(0).origin.x + Vinyl._home(titles.size() - 1).origin.x + 0.008) > 0.0001:
+		return "the row is not centred on the shelf"
 	if _v.deck._disc == null or _v.deck._arm == null or _v.deck._arm.get_child_count() != 2:
 		return "the gramophone lost its disc or its arm"
 	g.gifts = {}

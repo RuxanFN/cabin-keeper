@@ -1,7 +1,7 @@
 """
-The covers of the 15 records on the inn's shelf (vinyl.gd): flat winter prints in a few inks on toothy card, a little worn at the edges.
-Writes record_covers.png beside this script, 4 x 4 cells of 512 px in vinyl order (Sfx.RECORDS); the last cell holds the 15 spines, one
-under the other. build_vinyl_shelf.py maps the sleeves onto it.
+The covers of the 25 records on the inn's shelf (vinyl.gd): flat winter prints in a few inks on toothy card, a little worn at the edges.
+Writes record_covers.png beside this script, 4 x 7 cells of 512 px (2048 x 3584): the covers in vinyl order (Sfx.RECORDS) in cells 0..24,
+then the spines one under the other, 15 to a cell, in cells 25 and 26. build_vinyl_shelf.py (ATLAS_W, ATLAS_H) maps the sleeves onto it.
 
     python cabin-keeper/blender/record_covers.py [out.png]
 """
@@ -189,12 +189,177 @@ def c12():   # Save Me a Seat: the empty chair at a laid table
     a.rect(47, 56, 97, 60.6, '#E2B878', 1); a.rect(52, 60, 56, 88, '#B07A42'); a.rect(89, 60, 93, 88, '#B07A42'); a.poly([(62, 56), (84, 56), (84, 68), (80.4, 72), (76.6, 68), (73, 72), (69.4, 68), (65.6, 72), (62, 68)], CREAM)
     a.blob([(64, 48), (82, 48), (79, 55.6), (67, 55.6)], '#5E8CA8'); a.oval(73, 48, 9, '#D98A45', 1.7); a.steam(70, 45, 9, CREAM, 1); a.steam(76, 45, 9, CREAM, 1); a.rect(88, 45, 91.4, 56, CREAM); a.blob([(89.7, 37.6), (91.4, 42), (89.7, 44.4), (88, 42)], '#F8CE73')
     a.text('SAVE ME A SEAT', 50, 94, 8.4, CREAM); return a
-def c13():   # Cozy winter: the inn under the snow
+def wedge(a, x, y, r, a0, a1, c): a.poly([(x, y)] + [(x + r * math.cos(math.radians(a0 + (a1 - a0) * k / 24)), y + r * math.sin(math.radians(a0 + (a1 - a0) * k / 24))) for k in range(25)], c)
+
+
+def stamp(a, x, y, w, h, c, bg):
+    """A postage stamp: white paper with its perforations bitten out in `bg`, then its coloured field."""
+    a.rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, '#FBF6EA')
+    for k in range(int(w / 2.4) + 1): a.oval(x - w / 2 + k * 2.4, y - h / 2, .8, bg); a.oval(x - w / 2 + k * 2.4, y + h / 2, .8, bg)
+    for k in range(int(h / 2.4) + 1): a.oval(x - w / 2, y - h / 2 + k * 2.4, .8, bg); a.oval(x + w / 2, y - h / 2 + k * 2.4, .8, bg)
+    a.rect(x - w / 2 + 1.8, y - h / 2 + 1.8, x + w / 2 - 1.8, y + h / 2 - 1.8, c)
+
+
+def skate(a, x, y, s, d, c='#FBF6EA'):
+    """A figure skate from the side: heel at x, toe toward d (1 right, -1 left), y the top of the boot."""
+    P = lambda u, v: (x + d * u * s, y + v * s)
+    a.blob([P(-.6, 0), P(7, 0), P(7.6, 8), P(12, 10.4), P(15.4, 13.4), P(15.4, 17), P(-.4, 17), P(-1.2, 8)], c)
+    a.line([P(-.6, 1.6), P(7.2, 1.6)], 1.6 * s, '#B9402F'); a.line([P(-.4, 17), P(15.4, 17)], .9 * s, '#6B4A3A')
+    a.line([P(7.2, 3.4), P(9.6, 5.4), P(7.6, 7.2), P(10.8, 8.8), P(8.8, 10.4)], .35 * s, INK)
+    for u in (1.6, 12.4): a.line([P(u, 17), P(u, 19.4)], .8 * s, '#8C98B4')
+    a.line([P(-1.4, 19.6), P(15.6, 19.6), P(17.6, 18.4), P(18, 16.8)], .9 * s, '#8C98B4')
+
+
+def note(a, x, y, c): a.oval(x, y, 2.5, c, 1.9); a.line([(x + 2.2, y - .4), (x + 2.2, y - 8.4)], .8, c); a.line([(x + 2.2, y - 8.4), (x + 5, y - 6.4), (x + 5.4, y - 4)], .8, c)
+
+
+def c13():   # Whiskers in the Flour: Biscuit peeks past the flour sack, her prints across the spill
+    a = Art('#E7B65E'); [a.rect(0, y, 100, y + 3, '#DFAC55') for y in range(2, 62, 9)]
+    a.rect(0, 62, 100, 100, '#B9773F'); [a.line([(0, y), (100, y)], .5, '#9C6033') for y in (72, 80)]
+    a.blob([(8, 65), (40, 62.4), (78, 63), (95, 66.6), (72, 70), (30, 70.4)], '#F8F3E8')
+    a.blob([(18, 64), (15, 50), (20, 40), (25, 33), (31, 37), (36, 31), (42, 36), (48, 33), (51, 41), (54, 52), (52, 64)], '#F1E6CF'); a.line([(22, 40), (49, 39)], 2, '#B9402F')
+    a.rect(23, 47, 46, 57, '#2F5A4A', 1.2); a.text('FLOUR', 34.5, 52, 5, CREAM, f='Bungee', wide=20)
+    a.oval(66, 52, 13, '#DD9447', 12); a.poly([(54.6, 46), (55.6, 33), (64, 41)], '#DD9447'); a.poly([(68, 41), (76.4, 33), (77.4, 46)], '#DD9447')
+    a.poly([(57, 43.6), (57.4, 37), (61.6, 41.4)], '#F6C9A0'); a.poly([(70.4, 41.4), (74.6, 37), (75, 43.6)], '#F6C9A0')
+    a.blob([(58, 45), (63, 40.6), (70, 41), (73, 44.4), (66, 46.6)], '#FBF6EA')   # flour on her head
+    for x in (61, 71): a.oval(x, 51.6, 1.9, INK, 2.5); a.oval(x + .6, 50.6, .6, '#FFFFFF')
+    a.oval(66, 58, 5.4, '#F6E2BE', 3.8); a.poly([(64.4, 55.4), (67.6, 55.4), (66, 57.4)], '#B9604F'); a.arc(64.4, 58.2, 1.6, 0, 180, .5, INK); a.arc(67.6, 58.2, 1.6, 0, 180, .5, INK)
+    for v in (-3, 1, 5): a.line([(61, 57.6), (45, 57.6 + v)], .7, '#FFFDF6'); a.line([(71, 57.6), (87, 57.6 + v)], .7, '#FFFDF6')
+    for x in (59, 73): a.oval(x, 63.6, 3.4, '#DD9447', 2.2); a.oval(x, 63, 2, '#FBF6EA', 1)
+    for x, y in ((14, 66.4), (22, 65), (30, 67), (38, 65.4)): a.oval(x, y, 1.5, '#D6BF95', 1.1); [a.oval(x + u, y - 1.7, .55, '#D6BF95') for u in (-1.2, 0, 1.2)]
+    a.line([(12, 82), (46, 79.6)], 4.4, '#E9C48A'); a.line([(5, 82.5), (12, 82)], 1.8, '#A06B39'); a.line([(46, 79.6), (53, 79.1)], 1.8, '#A06B39')
+    a.flakes(13, 26, '#FBF6EA', (40, 26, 94, 46), (.3, .8)); a.rect(0, 87, 100, 100, '#6B3F25'); a.text('Whiskers in the Flour', 50, 93.4, 8.6, CREAM); return a
+def c14():   # Second Helpings: the cherry pie, one slice gone and the next on its way
+    a = Art('#F3E6CB')
+    for k in range(0, 100, 10): a.rect(k, 0, k + 5, 100, '#EBC3B1'); a.rect(0, k, 100, k + 5, '#EBC3B1')
+    for x in range(0, 100, 10):
+        for y in range(0, 100, 10): a.rect(x, y, x + 5, y + 5, '#DE9A86')
+    a.oval(52, 56, 35, '#C99A86'); a.oval(50, 54, 35, '#5E8CA8'); a.oval(50, 54, 30.5, '#86AECA'); a.oval(50, 54, 29, '#E0A458'); a.oval(50, 54, 25, '#A8322A')
+    for d in (-16, -8, 0, 8, 16):
+        q = math.sqrt(25 ** 2 - d ** 2) - 1; a.line([(50 - q, 54 + d), (50 + q, 54 + d)], 3.2, '#EDBB6C'); a.line([(50 + d, 54 - q), (50 + d, 54 + q)], 3.2, '#F2C27A')
+    for k in range(40): t = k * math.pi / 20; a.oval(50 + 27 * math.cos(t), 54 + 27 * math.sin(t), 2, '#EDBB6C')
+    wedge(a, 50, 54, 30.2, -110, 10, '#86AECA')
+    for t in (-110, -50, 10): a.line([(50, 54), (50 + 28.6 * math.cos(math.radians(t)), 54 + 28.6 * math.sin(math.radians(t)))], 1.2, '#A8322A')
+    sx, sy = 63, 45; wedge(a, sx + 2, sy + 2.4, 29, -50, 10, '#B98A7A'); wedge(a, sx, sy, 29, -50, 10, '#E0A458'); wedge(a, sx, sy, 25, -50, 10, '#A8322A')
+    for y0, x0, x1 in ((0, 1.5, 23.8), (-8, 6.7, 23.6), (-16, 13.4, 19.2)): a.line([(sx + x0, sy + y0), (sx + x1, sy + y0)], 3.2, '#EDBB6C')
+    for x0, y0, y1 in ((8, -9.5, 1.4), (16, -19, 2.8)): a.line([(sx + x0, sy + y0), (sx + x0, sy + y1)], 3.2, '#F2C27A')
+    for k in range(13): t = math.radians(-50 + k * 5); a.oval(sx + 27 * math.cos(t), sy + 27 * math.sin(t), 2, '#EDBB6C')
+    a.line([(87, 33), (98, 18)], 3.4, '#8A5B32'); a.steam(70, 28, 10, '#FFFFFF', 1); a.steam(78, 26, 9, '#FFFFFF', 1)
+    a.rect(0, 0, 100, 14, '#A8322A'); a.text('SECOND HELPINGS', 50, 7.4, 8.4, CREAM); return a
+def c15():   # The Missing Mitten: one green mitten left on a fence post, small boots walking off without it
+    a = Art('#6F86B4'); a.oval(80, 17, 6, '#F8EBC2'); a.oval(82.6, 15.4, 5.2, '#6F86B4'); a.flakes(15, 50, '#FFFFFF', (0, 0, 100, 80), (.3, .8))
+    a.blob([(-20, 74), (20, 70), (55, 73), (85, 69), (120, 73), (120, 130), (-20, 130)], '#F2F5F8')
+    for y in (64, 75): a.rect(0, y, 100, y + 3, '#D2C4A8')
+    for x in range(2, 100, 12):
+        t = 58 + 2 * math.sin(x); a.rect(x - 3.5, t, x + 3.5, 84, '#EDE3CF'); a.poly([(x - 3.5, t), (x, t - 4), (x + 3.5, t)], '#EDE3CF'); a.oval(x, t - 2.4, 3.6, '#FFFFFF', 1.5)
+    a.blob([(-20, 82), (30, 80), (70, 83), (120, 80), (120, 130), (-20, 130)], '#F8FAFC')
+    x, y, g = 50, 48, '#3F7F5A'
+    a.blob([(x - 9, y + 2), (x - 9.6, y - 12), (x - 6, y - 21), (x, y - 23.5), (x + 6, y - 21), (x + 9.2, y - 12), (x + 9, y + 2)], g)
+    a.blob([(x + 8, y - 4), (x + 13, y - 11), (x + 16.4, y - 9), (x + 14, y - 1), (x + 9, y + 1)], g)
+    a.line([(x - 9, y - 3), (x + 9, y - 3)], 1, '#B9402F')
+    for u, v in ((0, -14), (-4, -10), (4, -10), (0, -6), (-4, -18), (4, -18), (0, -10)): a.oval(x + u, y + v, 1, CREAM)
+    a.rect(x - 10.4, y, x + 10.4, y + 9.6, CREAM, 2); [a.line([(x + q, y + 1.4), (x + q, y + 8.2)], .6, '#D8C49C') for q in (-7, -3.5, 0, 3.5, 7)]
+    for k in range(6): a.oval(42 - k * 7.4, 85.4 - k * .3 + (1.4 if k % 2 else -1.4), 1.7, '#C3CFE0', 1)
+    a.rect(0, 88, 100, 100, '#2E3F66'); a.text('THE MISSING MITTEN', 50, 94.2, 8, '#F8EBC2'); return a
+def c16():   # Table by the Window: a candle and two cups, the town in the snow outside
+    a = Art('#D6A15E'); [a.rect(x, 0, x + 4, 100, '#CC9655') for x in range(0, 100, 9)]
+    a.rect(16, 8, 84, 64, CREAM, 1); a.rect(19, 11, 81, 61, NIGHT); a.oval(68, 21, 4.4, '#F8EBC2'); a.flakes(16, 40, '#E8EEF4', (19, 11, 81, 50), (.25, .6))
+    a.poly([(19, 50), (34, 45), (52, 48), (70, 44), (81, 47), (81, 61), (19, 61)], '#DCE6F0')
+    for x, y in ((25, 47), (38, 46), (60, 46.4)): a.rect(x, y - 6, x + 7, y, '#3A3550'); a.poly([(x - 1, y - 6), (x + 3.5, y - 9.6), (x + 8, y - 6)], '#F4F0E6'); a.rect(x + 2.4, y - 4.4, x + 4.6, y - 2, '#F8CE73')
+    a.pine(75, 52, 14, '#1E2A40', '#DCE6F0')
+    a.line([(50, 11), (50, 61)], 2, CREAM); a.line([(19, 36), (81, 36)], 2, CREAM); a.rect(13, 62, 87, 66, '#F3E6CB', .8)
+    for s in (-1, 1): a.blob([(50 + s * 38, 6), (50 + s * 26, 6), (50 + s * 28, 28), (50 + s * 32, 42), (50 + s * 27, 64), (50 + s * 39, 64), (50 + s * 41, 36)], '#B9402F'); a.line([(50 + s * 30.6, 42), (50 + s * 39.6, 41)], 1.4, '#E5A93F')
+    a.line([(6, 6), (94, 6)], 1.6, '#4A3226'); a.rect(0, 89, 100, 100, '#3A2420')
+    a.rect(47, 74, 53, 88, '#5B341F'); a.oval(50, 88.4, 11, '#5B341F', 2); a.oval(50, 74, 32, '#7A4A2E', 4.6); a.oval(50, 73, 31, '#93603A', 3.8)
+    a.rect(48.4, 61, 51.6, 73, CREAM, .6); a.blob([(50, 54.4), (51.8, 58.6), (50, 60.6), (48.2, 58.6)], '#F7A53A'); a.oval(50, 58.8, .9, '#FFE3A0', 1.4)
+    for x, c in ((32, CREAM), (64, '#5E8CA8')): a.ring(x + 5.2, 68.4, 2.4, 1, c); a.rect(x - 4, 64, x + 4, 73, c, 1.2); a.steam(x - 1, 62, 7, '#F3E6CB', .9)
+    a.text('TABLE BY THE WINDOW', 50, 95, 7.4, '#F8D27A'); return a
+def c17():   # Pocketful of Stamps: four stamps tucked in a corduroy pocket, a fifth fallen out, the post office's mark beside them
+    E = '#EBD9B4'; a = Art(E)
+    for k in range(-1, 14): x = k * 8; a.poly([(x, 0), (x + 4, 0), (x + 1, 4), (x - 3, 4)], (RED, '#2F5A7A')[k % 2])
+    a.ring(22, 21, 8, 1, '#5B4A6A'); a.ring(22, 21, 6, .5, '#5B4A6A'); a.text('POST', 22, 21, 3.4, '#5B4A6A', f='Bungee', wide=10)
+    for v in (15, 19, 23, 27): a.line([(31 + k * 1.5, v + math.sin(k * .9) * 1.2) for k in range(22)], .7, '#5B4A6A')
+    stamp(a, 82, 22, 13, 16, '#E5A93F', E); cabin(a, 82, 26.4, 3.4)
+    stamp(a, 26, 44, 16, 20, RED, E); a.oval(24, 42, 2.6, CREAM); a.oval(28.2, 42, 2.6, CREAM); a.poly([(21.6, 43.2), (30.6, 43.2), (26.1, 49)], CREAM)
+    stamp(a, 50, 42, 16, 20, PINE, E); a.pine(50, 50, 14, '#9CC7A8', '#FBF6EA')
+    stamp(a, 74, 45, 16, 20, NIGHT, E); [a.line([(74 - 5 * math.cos(t), 44 - 5 * math.sin(t)), (74 + 5 * math.cos(t), 44 + 5 * math.sin(t))], .9, '#E8EEF4') for t in (math.pi / 2, math.pi / 6, 5 * math.pi / 6)]
+    a.poly([(8, 51), (92, 51), (89, 100), (11, 100)], '#5E7D62'); [a.line([(x, 53), (x, 100)], .5, '#53705A') for x in range(11, 90, 3)]
+    a.rect(8, 50, 92, 54, '#4F6A54', 1); [a.line([(x, 57), (x + 2, 57)], .5, '#E2C98F') for x in range(12, 88, 4)]
+    a.text('Pocketful', 50, 72, 12, CREAM, wide=74); a.text('of STAMPS', 50, 86, 9, '#F8D27A', wide=60); return a
+def c18():   # The Butter Dish: the lid lifted off, a cold pat on the plate, the knife ready
+    a = Art('#A9C4D6'); [a.oval(x + (8 if y % 20 else 0), y, 1.1, '#BCD3E2') for y in range(24, 80, 10) for x in range(4, 100, 16)]
+    a.rect(0, 78, 100, 100, '#F3E6CB'); [a.line([(0, y), (100, y)], 1.4, '#5E8CA8') for y in (83, 97)]
+    a.oval(50, 76, 33, '#7F9CB0', 5.4); a.oval(50, 73, 32, '#FBF6EA', 6); a.oval(50, 72, 25, '#E8E1D2', 3.8)
+    a.rect(33, 60, 61, 72, '#F7D77A'); a.poly([(33, 60), (61, 60), (68, 55), (40, 55)], '#FBE6A0'); a.poly([(61, 60), (68, 55), (68, 67), (61, 72)], '#E8BF55')
+    a.line([(43, 57.6), (58, 57.6)], .5, '#E8C860'); a.blob([(48, 57), (52, 55.6), (56, 56.6), (53, 58.2)], '#FFF3C4')
+    a.line([(14, 76), (36, 74.4)], 1.8, '#C5CCD6'); a.line([(4, 77), (14, 76)], 2.8, '#B9402F')
+    T = -.28; R = lambda u, v: (64 + u * math.cos(T) - v * math.sin(T), 40 + u * math.sin(T) + v * math.cos(T))
+    a.poly([R(23 * math.cos(t), 16 * math.sin(t)) for t in np.linspace(math.pi, 2 * math.pi, 33)] + [R(23, 2.4), R(-23, 2.4)], '#FBF6EA')
+    a.poly([R(23 * math.cos(t), 16 * math.sin(t)) for t in np.linspace(1.6 * math.pi, 2 * math.pi, 17)] + [R(23, 2.4), R(10, 2.4)], '#E6DED0')
+    a.line([R(-23, 1.2), R(23, 1.2)], 2.4, '#5E8CA8'); a.oval(*R(0, -17.4), 3, '#5E8CA8')
+    for u, v in ((-11, -6), (0, -10), (11, -5)):
+        cx, cy = R(u, v); [a.oval(cx + 1.8 * math.cos(k * 1.257), cy + 1.8 * math.sin(k * 1.257), 1.3, '#5E8CA8') for k in range(5)]; a.oval(cx, cy, .8, '#E5A93F')
+    a.text('The Butter Dish', 50, 11, 11, '#2F4A6E'); return a
+def c19():   # Borrowed Skates: a pair hung by their laces on the porch peg, a thank-you tag tied on, the pond behind
+    a = Art('#BFD8E6'); a.flakes(19, 40, '#FFFFFF', (0, 16, 100, 70), (.3, .8))
+    [a.pine(x, 76, h, '#4F7A86', '#F4F7F8') for x, h in ((7, 24), (17, 16), (85, 20), (95, 30))]
+    a.blob([(-20, 76), (30, 73), (70, 75), (120, 72), (120, 130), (-20, 130)], '#E8F2F7'); a.arc(22, 84, 6, 200, 520, .6, '#A9C7D8'); a.arc(80, 86, 7, -40, 280, .6, '#A9C7D8')
+    a.rect(0, 8, 100, 14, '#8A5B32'); a.rect(0, 13, 100, 15, '#6B4130'); a.oval(50, 11.5, 2.6, '#5B341F'); a.oval(50, 11, 1.4, '#7A4A2E')
+    a.line([(50, 12), (38, 24), (29, 38)], .7, '#C23B30'); a.line([(50, 12), (62, 26), (71, 44)], .7, '#C23B30')
+    skate(a, 16, 34, 1.6, 1); skate(a, 84, 40, 1.6, -1)
+    a.line([(58, 21), (58.4, 23.4)], .4, INK); a.rect(52, 23, 66, 30, '#E2B878', 1); a.ring(54, 26.5, .9, .4, INK); a.text('thanks!', 60, 26.6, 3.6, INK, f='Bungee', wide=10)
+    a.text('BORROWED', 50, 87, 12, '#2F5A7A'); a.text('skates', 50, 95.6, 7.5, '#4F7A96'); return a
+def c20():   # Four O'Clock Local: the little train in at the halt as the station clock says four, the sun going down behind
+    a = Art('#4A3A5C'); a.flakes(20, 30, '#B9A6C8', (0, 0, 100, 26), (.2, .5))
+    for k, c in enumerate(('#5E4468', '#7A4E6E', '#A05A6A', '#C86E62', '#E98A5A', '#F2A55E')): a.rect(0, 26 + k * 7, 100, 33 + k * 7, c)
+    a.oval(72, 62, 11, '#F8D27A'); a.blob([(-20, 64), (20, 58), (50, 63), (80, 57), (120, 63), (120, 90), (-20, 90)], '#8E7398')
+    [a.pine(x, 70, h, '#4A3A5C') for x, h in ((6, 16), (12, 11), (88, 18), (96, 13))]
+    a.rect(0, 72, 100, 100, '#EDE6EC'); a.flakes(21, 30, '#FFFFFF', (0, 30, 100, 70), (.25, .6))
+    a.poly([(36, 57), (12, 51), (12, 63)], '#F6C98A')   # the headlamp's beam
+    for x in range(0, 100, 6): a.rect(x, 73.4, x + 3.2, 75.8, '#7A5A4A')
+    a.line([(0, 73.6), (100, 73.6)], .9, '#4A3A5C')
+    for x, y, r in ((44, 44, 3.4), (50, 37.6, 4.4), (58, 32, 5.4), (68, 28, 6.2)): a.oval(x, y, r, '#E3D2DC')
+    a.rect(66, 54, 97, 70, '#2F5A4A', 1.2); a.rect(65, 52, 98, 55, '#2B2330', 1); [a.rect(69 + k * 7, 57, 74 + k * 7, 62, '#F8CE73', .5) for k in range(4)]
+    a.rect(36, 58, 55, 68, '#2B2330', 2); a.rect(40, 50, 45, 58, '#2B2330'); a.rect(38.6, 48.6, 46.4, 51.4, '#2B2330', .6); [a.line([(x, 58.4), (x, 67.6)], .7, '#E5A93F') for x in (42, 48)]
+    a.rect(54, 52, 65, 70, RED, 1); a.rect(52.6, 50, 66.4, 53, '#2B2330', .6); a.rect(56.6, 55, 62.4, 60, '#F8CE73', .4)
+    a.poly([(36, 66), (31, 72.6), (38, 72.6)], '#5B341F'); a.oval(36.6, 57, 2.4, '#F8CE73')
+    for x, r in ((42, 3.4), (49.4, 3.4), (59.6, 4.2), (71, 2.6), (92, 2.6)): a.oval(x, 72.6 - r, r, RED); a.oval(x, 72.6 - r, r * .35, '#2B2330')
+    a.rect(17, 48, 19.6, 74, '#2B2330'); a.oval(18.3, 42, 7.4, '#2B2330'); a.oval(18.3, 42, 6.2, CREAM)
+    for k in range(12): t = k * math.pi / 6; a.line([(18.3 + 5 * math.cos(t), 42 + 5 * math.sin(t)), (18.3 + 5.6 * math.cos(t), 42 + 5.6 * math.sin(t))], .45, INK)
+    t = math.radians(30); a.line([(18.3, 42), (18.3 + 3.2 * math.cos(t), 42 + 3.2 * math.sin(t))], .9, INK); a.line([(18.3, 42), (18.3, 37.2)], .6, INK); a.oval(18.3, 42, .7, RED)   # four o'clock
+    a.text('FOUR O’CLOCK', 50, 86, 11.5, '#4A3A5C'); a.text('LOCAL', 50, 95.4, 8, '#A05A6A', f='Bungee', wide=40); return a
+def c21():   # Lamp in the Loft: the hurricane lamp on its hook under the rafters, books and a quilt below, Biscuit asleep on it
+    a = Art('#241B26')
+    for r, c in ((46, '#30222C'), (36, '#46302E'), (27, '#664230'), (19, '#8C5A34'), (12, '#B47C40')): a.oval(50, 44, r, c)
+    for s in (-1, 1): a.line([(50, 2), (50 + s * 60, 76)], 4.4, '#4A3226')
+    a.line([(33, 22), (67, 22)], 3, '#4A3226')
+    a.rect(0, 74, 100, 86, '#5B3E2E'); [a.line([(0, y), (100, y)], .5, '#4A3226') for y in (78, 82)]
+    for x0, y0, x1, c in ((12, 70, 34, '#5E8C8A'), (14, 66, 32, '#E5A93F'), (11, 62, 30, '#B9402F')): a.rect(x0, y0, x1, y0 + 4, c, .6); a.line([(x0 + 1.4, y0 + 2), (x1 - 1.4, y0 + 2)], .3, CREAM)
+    a.blob([(60, 75), (62, 66), (74, 63), (90, 65), (94, 75)], '#7A6A94'); a.rect(66, 68, 72, 72, '#E5A93F', .6); a.rect(80, 68, 86, 72, '#5E8C8A', .6)
+    a.line([(84, 62), (90, 61), (91, 58)], 1.6, '#DD9447'); a.oval(80, 62, 7, '#DD9447', 3.8); a.oval(73.4, 61, 3.4, '#DD9447', 3); a.poly([(71, 59), (71.6, 56.4), (73.4, 58.4)], '#DD9447'); a.poly([(74.4, 58.2), (76, 56.2), (76.4, 59)], '#DD9447')
+    a.arc(72.4, 61.4, .8, 20, 160, .35, INK); a.arc(74.8, 61.4, .8, 20, 160, .35, INK)
+    a.line([(50, 22), (50, 24.4)], .6, '#2B2330'); a.arc(50, 31, 6.6, 180, 360, .6, '#2B2330')
+    a.poly([(44, 35), (56, 35), (53, 30.6), (47, 30.6)], '#B9402F'); a.blob([(45, 35.4), (55, 35.4), (58, 42), (56, 50), (44, 50), (42, 42)], '#FCE6BA')
+    a.blob([(50, 38.6), (52.4, 44), (50, 48), (47.6, 44)], '#F7A53A'); a.blob([(50, 41.6), (51.2, 44.6), (50, 46.6), (48.8, 44.6)], '#FFF3C4')
+    for x in (44.6, 55.4): a.line([(x, 35.6), (x, 49.6)], .4, '#2B2330')
+    a.rect(42, 50, 58, 54, '#B9402F', 1); a.oval(50, 55, 8, '#8E2C22', 2.5)
+    a.rect(0, 86, 100, 100, '#241B26'); a.text('Lamp in the Loft', 50, 93, 9.4, '#F8D27A'); return a
+def c22():   # Until the Kettle Sings: the red kettle on the hob, its steam turning into a tune
+    a = Art('#3F7F7A'); [a.rect(0, y, 100, y + 5, '#3A7671') for y in range(0, 70, 10)]
+    a.rect(0, 70, 100, 100, '#2E3440'); a.rect(0, 70, 100, 74, '#4A5260'); a.oval(46, 72, 18, '#C8472B', 2.2); a.oval(46, 72, 13, '#F28A3A', 1.2)
+    a.blob([(28, 70), (26, 56), (32, 43), (46, 38.4), (60, 43), (66, 56), (64, 70)], '#C23B30'); a.blob([(31, 60), (32, 48), (38, 43), (36, 52), (35, 62)], '#E0705F')
+    a.poly([(62, 56), (80, 40), (84, 42.4), (67, 64)], '#C23B30'); a.oval(82.2, 41, 2.4, '#A8322A', 1.6)
+    a.line([(27.4, 62), (46, 64.4), (64.6, 62)], 1.8, CREAM)
+    a.arc(46, 42, 16, 196, 344, 2.4, '#2B2330'); a.oval(46, 38.6, 9, '#A8322A', 2.6); a.oval(46, 35, 2.8, '#2B2330', 2)
+    a.steam(84, 38, 10, CREAM, 1.3); a.steam(87, 30, 8, '#E8F0EE', 1)
+    for x, y in ((72, 24), (86, 16), (60, 14)): note(a, x, y, '#F8E6AA')
+    a.text('UNTIL THE KETTLE', 50, 82, 8.4, '#F8D27A'); a.text('Sings', 50, 92.6, 10.5, CREAM); return a
+def c23():   # Cozy winter: the inn under the snow
     a = Art(NIGHT); a.oval(20, 24, 8, '#F8EBC2'); a.oval(23.4, 22, 7, NIGHT); [a.pine(x, 72, h, '#2A5148', '#E8EEF4') for x, h in ((10, 40), (24, 28), (80, 34), (93, 46))]
     a.blob([(-20, 72), (20, 68), (50, 71), (80, 67), (120, 72), (120, 130), (-20, 130)], '#E8EEF4'); a.poly([(57, 76), (65, 76), (82, 100), (44, 100)], '#CBD8E6'); cabin(a, 51, 77, 20)
     for k, (x, y, r) in enumerate(((64, 38, 3.4), (67, 31, 4.4), (72, 24, 5.4))): a.oval(x, y, r, ('#8C98B4', '#77849F', '#5F6C8C')[k])
     a.flakes(13, 70, '#FFFFFF', (0, 0, 100, 90)); a.text('Cozy winter', 50, 90.5, 12, '#2B3F66'); return a
-def c14():   # Lofi winter: a snowman in headphones
+def c24():   # Lofi winter: a snowman in headphones
     a = Art('#C9A2B8'); [a.rect(0, y, 100, y + 4, '#C197AF') for y in range(0, 80, 8)]; a.oval(50, 45, 36, '#E9C6B8'); a.rect(0, 80, 100, 100, '#F6F4F6')
     a.oval(50, 78, 25, '#DCE2EE', 20); a.oval(48.6, 77, 23.6, '#FBFBFD', 19); a.oval(50, 45, 18, '#DCE2EE'); a.oval(49, 44.4, 16.9, '#FBFBFD')
     a.arc(50, 44, 21, 188, 352, 3.6, '#4A3A5C')
@@ -203,7 +368,7 @@ def c14():   # Lofi winter: a snowman in headphones
     a.rect(33, 58.6, 67, 65.6, '#3F7F7A', 3); a.rect(56, 62, 63, 81, '#3F7F7A', 1.4); a.rect(56, 75, 63, 77.4, '#F3E6CB'); a.oval(48, 74, 1.4, INK); a.oval(48, 82, 1.4, INK)
     for x, y in ((14, 30), (84, 24)): a.oval(x, y, 2.6, '#4A3A5C', 2); a.line([(x + 2.1, y), (x + 2.1, y - 10), (x + 6, y - 7.6)], 1, '#4A3A5C')
     a.text('LOFI WINTER', 50, 93, 9.5, '#4A3A5C', f='Bungee'); return a
-def c15():   # Winter morning: the sun over the range
+def c25():   # Winter morning: the sun over the range
     a = Art('#F6C9A0')
     for r, c in ((46, '#F8D3A8'), (36, '#FADCB0'), (27, '#FCE6BA')): a.oval(50, 54, r, c)
     a.oval(50, 52, 17, '#F2894B'); a.poly([(-5, 70), (18, 36), (30, 52), (44, 40), (66, 70)], '#8E9CBC'); a.poly([(40, 72), (64, 44), (76, 55), (88, 38), (110, 72)], '#7586AC')
@@ -215,7 +380,12 @@ def c15():   # Winter morning: the sun over the range
 COVERS = [('One More by the Fire', c1, '#7E3D31', '#F8D27A'), ('All My Love, Ada', c2, '#A9BFB8', '#8E2C22'), ('Biscuit on Tiptoe', c3, '#2C4A5C', '#F6E2BE'), ('Soup for Six', c4, '#D9A441', '#2E3440'),
           ('Mittens on Main Street', c5, '#C23B30', CREAM), ('Tucked In Upstairs', c6, '#1D2A48', '#F8E6AA'), ('Cocoa Rings', c7, '#6A3B22', '#E9CFA0'), ('Paws in the Snow', c8, '#6F9BB8', '#17364B'),
           ('Last Ember', c9, '#241C24', '#F0903A'), ('Maple Stack', c10, '#7FB0A4', '#6A2B0E'), ('Red Sled', c11, '#F2D9B0', '#B32821'), ('Save Me a Seat', c12, '#3E5A4C', CREAM),
-          ('Cozy winter', c13, NIGHT, '#F4F0E6'), ('Lofi winter', c14, '#C9A2B8', '#4A3A5C'), ('Winter morning', c15, '#F2894B', '#FFF3DC')]
+          ('Whiskers in the Flour', c13, PINE, CREAM), ('Second Helpings', c14, RED, CREAM),
+          ('The Missing Mitten', c15, '#9CC7A8', INK), ('Table by the Window', c16, '#D6A15E', INK),
+          ('Pocketful of Stamps', c17, '#EBD9B4', NIGHT), ('The Butter Dish', c18, '#A9C4D6', NIGHT),
+          ('Borrowed Skates', c19, '#4F7A86', CREAM), ('Four O’Clock Local', c20, '#4A3A5C', CREAM),
+          ('Lamp in the Loft', c21, NIGHT, GOLD), ('Until the Kettle Sings', c22, RED, CREAM),
+          ('Cozy winter', c23, NIGHT, '#F4F0E6'), ('Lofi winter', c24, '#C9A2B8', '#4A3A5C'), ('Winter morning', c25, '#F2894B', '#FFF3DC')]
 SPINE = CELL // 15   # 34 px a spine
 
 
@@ -230,12 +400,13 @@ def aged(im, seed, edge):
     return Image.fromarray(np.clip(px, 0, 255).astype(np.uint8))
 
 
-atlas = Image.new('RGB', (CELL * 4, CELL * 4), '#D8C6A0')
+atlas = Image.new('RGB', (CELL * 4, CELL * 7), '#D8C6A0')
 for i, (title, fn, bg, fg) in enumerate(COVERS):
     atlas.paste(aged(fn().im.resize((CELL, CELL), Image.LANCZOS), i, True), (i % 4 * CELL, i // 4 * CELL))
     s = Image.new('RGB', (CELL * SS, SPINE * SS), bg); d = ImageDraw.Draw(s); f = ImageFont.truetype(os.path.join(FONTS, 'Ultra-Regular.ttf'), 21 * SS)
     d.text((s.width / 2, s.height / 2), title, font=f, fill=fg, anchor='mm')
     for x in (22, CELL - 22): d.rectangle([(x - 2) * SS, 0, (x + 2) * SS, s.height], fill=fg)
-    atlas.paste(aged(s.resize((CELL, SPINE), Image.LANCZOS), 50 + i, False), (3 * CELL, 3 * CELL + i * SPINE))
+    cell = len(COVERS) + i // 15
+    atlas.paste(aged(s.resize((CELL, SPINE), Image.LANCZOS), 50 + i, False), (cell % 4 * CELL, cell // 4 * CELL + i % 15 * SPINE))
 atlas.save(OUT, optimize=True)
 print('covers', OUT, atlas.size)
