@@ -184,9 +184,9 @@ static func need_info(g, k: String) -> Dictionary:
 			elif n.get("pot") == "cooking":
 				how = "The pot is simmering. Stir it when it bubbles up"
 			elif n.get("veg") != null:
-				how = "Tip your basket into the pot by the fire"
+				how = "Brush your board into the pot by the fire" if n.get("cutUp") else "Chop what is in your basket on the block by the fire"
 			elif Recipes.unlocked_recipes().has(g.data.likes):
-				how = "Fill a basket at the pantry with %s, then tip it into the pot" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
+				how = "Fill a basket at the pantry with %s, chop it, then brush it into the pot" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
 			else:
 				how = "You don't know that recipe yet. Any hot bowl will do"
 			return {"title": "Hungry for " + dish + ((" (no " + g.avoid.word + ")") if g.avoid else ""), "how": how}
@@ -247,7 +247,9 @@ static func next_job(here: Array) -> Variant:
 	if cocoa.size() and n.get("kettle") == "ready":
 		return "Pour a mug of cocoa"
 	if n.get("veg") != null:
-		return "Tip the basket into " + ("the pot" if n.pot == "empty" else "the slow pot" if u("pot2") and pot2.get("state") == "empty" else "a pot when one is free")
+		if not n.get("cutUp"):
+			return "Chop the basket on the block by the fire"
+		return "Brush the board into " + ("the pot" if n.pot == "empty" else "the slow pot" if u("pot2") and pot2.get("state") == "empty" else "a pot when one is free")
 	if cold != null and not n.get("blanket", false):
 		return "Take a quilt from the chest for " + cold.data.name
 	if hungry.size() and n.get("pot") == "empty":

@@ -26,6 +26,8 @@ var _space_held := false
 var dip := 0.0       ## m the knees give, springing off and landing: the body (KeeperBody), the view and the hands sink by it
 var _dip_v := 0.0
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
+var still := false      ## feet planted: your hands are at work over the pot (Cooking._pot_view)
+var zoom := 1.0        ## closes the view in while something in hand needs a near look (Cooking._lean_in)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
@@ -126,7 +128,7 @@ func _physics_process(dt: float) -> void:
 		_fall = 0.0
 	else:
 		_fall = 0.0
-	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
+	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and not still and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
 		velocity.y = Gait.JUMP   # 1.0 Space
 		_dip_v = 0.7
 		Sfx.jump(global_position)
@@ -139,7 +141,7 @@ func _physics_process(dt: float) -> void:
 	if not is_equal_approx(_shape.shape.height, h):   # resizing the shape every frame makes the physics server rebuild it
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
-	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
+	var dir := Vector2.ZERO if GameState.ui_open or still else Input.get_vector("left", "right", "forward", "back")
 	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
 	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
@@ -263,7 +265,7 @@ func _wedged() -> bool:
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
 func _camera(dt: float, walking: bool) -> void:
 	var s: Dictionary = GameState.settings
-	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0))))   # narrower in the telescope (port PR 17) and the tower's binoculars
+	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0)))) * zoom   # narrower in the telescope (port PR 17) and the tower's binoculars
 	var b := float(s.get("bob", 1.0)) if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
@@ -329,6 +331,9 @@ func _pick_target() -> void:
 	var cat := Hands.cat_in_arms()
 	if cat:   # no hand left to use anything
 		get_tree().call_group("hud", "show_prompt", cat.arms_prompt())
+		return
+	if hands.stow > 0.0:   # both busy over the pot (Cooking._lean_in)
+		get_tree().call_group("hud", "show_prompt", "")
 		return
 	var text := ""
 	var from := cam.global_position

@@ -433,13 +433,28 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
 
 ## Cooking (port PR 7)
 `scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
-ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,
+ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), then it is chopped, brushed in and poured by hand (below) and cooks (`n.pot`,
 `n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
-`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The soup is a rippling disc shader with bubbles
-and bits; the ladle is `Kitchen_ladle` from `kitchen.glb` (`blender/build_kitchen.py`). `scripts/stir_game.gd`: hold E at the pot,
+`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The pot, its crane, the ladle and
+the floating pieces are in `kitchen.glb` (`blender/build_kitchen.py`; placed by `inn_dress.gd` as `kitchen:Item_cauldron`).
+`scripts/soup_pot.gd` (`SoupPot`) moves the soup: ten rings of broth that the ladle drags round and that drag each other (it takes a
+turn to get going, spins on after you let go, hollows in the middle), a 28 x 28 sheet of waves (the ladle's wake, bubbles, plops,
+splashes back off the iron), and the pieces of `n.potIngs`, which float, bump and get shoved. `THICK` and `MILKY` set each dish's body,
+`shaders/soup.gdshader` draws it. It only runs with the keeper within 5 m. The pot's inner width is in `WALL` there and `INNER` in the
+Blender script: change both. While you hold the ladle the view leans in (`Cooking._lean_in`, `Player.zoom`). Pictures:
+`godot --path godot -- --inn --soup-shots <dir>` (only the block, board and jugs, with film strips of the moves: add `--prep potato` or `--prep oats`; only the fire: `--prep hearth`). `scripts/stir_game.gd`: hold E at the pot,
 circle the mouse, keep the needle in the gold; let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
 are served through a Usable on every node in group `guests` that calls `guest.receive("food", {dish, ings, q, sp, cold, tier})`.
 `Hands.item_name(k)` gives hotbar names (a String or Callable per carried thing).
+**Getting it in the pot** (`scripts/prep_game.gd`, `PrepGame`, Kevin 2026-12-25): E at the butcher's block (`Cooking.BLOCK_AT`) opens the chop pad
+(`cozy_chop.gd`, `CozyChop`). It is a small solid world drawn in pixels: `_strip` finds each pixel's place on the ingredient once, `_piece` cuts any slice out of that
+with its cut face, and the blade (edge down, `swing`) is hidden by the slices in front of it. The cut goes where the knife is, not where the notch was. Even
+cuts give `n.prepPts` (0-2), a head start on the first star; `n.cutUp` turns the basket into the board in your left mitten. At the pot hold E: mouse up
+sweeps the real pieces off the board (`move`), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
+on `Fire.SNOW_LAYER` with their own light, because the hearth's own light burns them white that close. No hand in the pad, and no fingers on mittens anywhere (Kevin).
+**The fire's logs** are `Hearth_logs` / `Hearth_coals` in the same Blender script; `shaders/hearth.gdshader` glows by the vertex colours' alpha.
+While the board or a jug is up the view glides to one set camera (`Cooking._pot_view`, `VIEW_AT`, `VIEW_FOV`), the same from wherever you stand, and your feet stay put.
+The chop pad is the big one in the middle (`CozyPad.big`, `PadFrame.big`).
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.

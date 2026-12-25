@@ -583,10 +583,11 @@ func _parts_run(rider: Node3D) -> String:
 	# the radio: every station plays its music from where it is on the air (car_radio.gd), then off; Shift+R goes back
 	var n_st := CarRadio.STATIONS.size()
 	for i in n_st + 1:
+		var was: Array = trip.radio.on_air(CarRadio.STATIONS[i], Time.get_unix_time_from_system()) if i < n_st else []   # a song may end while it tunes in
 		trip.next_station()
 		if i < n_st and (not Sfx.radio_off or trip.radio_i != i + 1 or not trip.radio.playing):
 			return "the radio's station %d (%s) did not play" % [i + 1, CarRadio.STATIONS[i].name]
-		if i < n_st and trip.radio.stream.resource_path != trip.radio.on_air(CarRadio.STATIONS[i], Time.get_unix_time_from_system())[0]:
+		if i < n_st and trip.radio.stream.resource_path not in [was[0], trip.radio.on_air(CarRadio.STATIONS[i], Time.get_unix_time_from_system())[0]]:
 			return "the radio's station %d did not tune in to the song on the air" % (i + 1)
 	if trip.radio_i != 0 or trip.radio.playing or not Sfx.radio_off:
 		return "the radio did not click off after the last station"
