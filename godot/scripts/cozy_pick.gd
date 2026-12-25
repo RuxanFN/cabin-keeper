@@ -22,13 +22,13 @@ func move(rel: Vector2) -> void:
 	_x = clampf(_x + rel.x * 0.006, 0.0, kinds.size() - 0.01)
 	if int(_x) != at:
 		at = int(_x)
-		snd("tick", 0.5)
+		snd("pick_look")
 
 
 func press(down: bool) -> void:
 	if down and not done:
 		done = true
-		snd("pickup")
+		snd("pick_take")
 
 
 func picked() -> String:

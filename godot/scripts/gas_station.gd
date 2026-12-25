@@ -109,7 +109,9 @@ func _ready() -> void:
 func _shop_inside(model: Node) -> void:
 	var door := model.find_children("ShopDoor*", "", true, false)
 	if not door.is_empty():
-		add_child(DoorSwing.new(door[0]))
+		var swing := DoorSwing.new(door[0])
+		swing.bell = true
+		add_child(swing)
 	for e in model.find_children("GasShopLight_*", "", true, false):
 		var o := OmniLight3D.new()
 		o.light_color = Color(0.95, 0.98, 1.0)

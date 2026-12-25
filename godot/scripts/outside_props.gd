@@ -24,6 +24,7 @@ const TUFTS := [
 
 var rocker: Node3D
 var chimes: Node3D
+var _ring := 8.0   ## s of a 1 m/s wind till the chimes sound again
 var placed := {}   ## every prop by name for the check
 var _under_sauna: Array[Node3D] = []   ## 1.0 SAUNA.clutter: grass and branches under its floor, hidden once it is built
 
@@ -106,7 +107,7 @@ static func settle(n: Node3D, sink := 0.02) -> void:
 		q.exclude = q.exclude + [hit.rid]
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not _under_sauna.is_empty():
 		var hide := GameState.has_up("sauna")
 		for n in _under_sauna:
@@ -116,3 +117,8 @@ func _process(_dt: float) -> void:
 		var w := Snowfall.wind.length()
 		chimes.rotation.z = sin(t * 3.1) * 0.03 * w
 		chimes.rotation.x = sin(t * 2.3 + 1.0) * 0.03 * w
+		_ring -= dt * w   # the harder it blows, the sooner they ring again
+		if _ring <= 0.0:
+			_ring = randf_range(9.0, 22.0)
+			if GameState.n.get("live", false):
+				Sfx.play("chime_gust" if w > 2.2 else "chime_soft", chimes.global_position, clampf(0.4 + w * 0.2, 0.4, 1.0))

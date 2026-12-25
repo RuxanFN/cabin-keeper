@@ -8,6 +8,8 @@ extends Node
 
 const MODELS := "res://assets/models/food.glb"
 const MOUTHFULS := 3
+const EAT := {"popcorn": "eat_crunch", "fries": "eat_crunch", "cone": "eat_crunch", "lolly": "eat_crunch", "chili": "eat_soup",
+	"slush": "eat_straw", "soda": "eat_straw", "shake": "eat_straw", "float": "eat_straw"}   ## its sound; the rest are "eat_drink" or "eat_soft"
 const MOUTH := Vector3(-0.13, 0.1, 0.2)   ## how far what you hold comes up to your mouth
 ## How each thing is held: "mug" by its handle, "two" between both palms, "palm" on one open hand, "fist" by its stick.
 ## `k` is its size in the hand against real life (held things are drawn a little large), `turn` a turn on the spot.
@@ -121,7 +123,7 @@ func eat() -> void:
 func _mouthful() -> void:
 	var f: Dictionary = pile("food")[-1]
 	f.left = int(f.left) - 1
-	Sfx.play("sip" if HOLD[f.id].get("sip", false) else "munch")
+	Sfx.play(EAT.get(f.id, "eat_drink" if HOLD[f.id].get("sip", false) else "eat_soft"))
 	_show(int(f.left))
 
 

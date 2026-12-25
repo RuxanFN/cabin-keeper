@@ -221,7 +221,7 @@ static func need_info(g, k: String) -> Dictionary:
 			elif n.get("dough", false):
 				how = "Bake the dough in the Dutch oven on the hearth"
 			else:
-				how = "Roll out cookie dough at the table"
+				how = "Roll out cookie dough at the kitchen counter"
 			return {"title": "Sweet tooth", "how": how}
 		"music":
 			return {"title": "Wants some music", "how": "Play a record on the record player by the bed"}

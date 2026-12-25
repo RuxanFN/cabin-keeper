@@ -8,6 +8,7 @@ uniform float energy = 1.0;
 uniform float size_px = 5.0;
 uniform float halo_m = 0.0;   // close by, where this is wider than size_px, a soft halo this many metres across round the light
 uniform float halo = 0.2;     // and how much of the energy it has
+uniform float over_m = 0.0;   // from far off, drawn as if this many metres nearer: over a guardrail that would hide it (the highway's cars)
 varying float near;
 varying float wide;           // the quad, in lights
 
@@ -17,7 +18,7 @@ void vertex() {
 	near = smoothstep(1.0, 3.0, px / size_px);
 	wide = max(1.0, px / size_px);
 	if (halo_m > 0.0) {
-		at *= 1.0 - min(0.6 / length(at), 0.5);   // nearer along the same line of sight, or the wall behind cuts it
+		at *= 1.0 - min((0.6 + over_m * smoothstep(60.0, 160.0, length(at))) / length(at), 0.5);   // nearer along the same line of sight, or the wall behind cuts it
 	}
 	vec4 c = PROJECTION_MATRIX * vec4(at, 1.0);
 	c.xy += VERTEX.xy * 2.0 * max(size_px, px) / VIEWPORT_SIZE * c.w;
@@ -27,6 +28,6 @@ void vertex() {
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float d = r * wide;
-	ALBEDO = color * energy;
+	ALBEDO = color * energy * COLOR.rgb;   // COLOR: a light's own, in a MultiMesh with colours (highway_traffic.gd); white otherwise
 	ALPHA = min(1.0, smoothstep(1.0, 0.0, d) * (0.35 + 0.65 * smoothstep(0.5, 0.0, d)) + near * halo * pow(max(1.0 - r, 0.0), 2.0));
 }

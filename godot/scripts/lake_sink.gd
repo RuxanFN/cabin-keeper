@@ -83,6 +83,7 @@ func _watch_keeper(dt: float) -> void:
 			_wet = -1.0
 			p.global_position = road.to_global(_dry + Vector3.UP * 0.1)
 			p.velocity = Vector3.ZERO
+			Sfx.play("swim_out")
 			p.reset_physics_interpolation()
 			create_tween().tween_property(_fade, "color:a", 0.0, 0.9)
 			get_tree().call_group("hud", "note", "Brr! Straight back out again. Your boots squelch.")
@@ -95,7 +96,8 @@ func _watch_keeper(dt: float) -> void:
 			_dry = at if at.y > Lake.Y + 0.4 or Lake.inst.open(at) < -0.5 else at - Lake.inst.out_from(at)   # not on the very lip
 	elif _dry != Vector3.INF:
 		_wet = 0.0
-		Sfx.play("splash", p.global_position)
+		Sfx.play("swim_in")
+		Sfx.later(0.7, "swim_stroke")
 		Lake.inst.ring(at.x, at.z, 4.0)
 
 

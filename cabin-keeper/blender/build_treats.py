@@ -7,7 +7,8 @@ What the treat mini-games need in the inn (docs/superpowers/specs/2026-12-25-tre
 The furniture and tools are low-poly with flat faces and a thin bevel, like the butcher's block (build_kitchen.py, whose helpers this
 uses); the food is smooth. All of it is vertex coloured: materials PrepWood and PrepIron, attribute Col.
 
-  Treat_counter    the baker's counter: 0.74 wide, 0.46 deep, its top at z .86. Origin on the floor, in the middle.
+  Treat_counter    the baker's counter: 1.06 wide, 0.46 deep, its top at z .86. Origin on the floor, in the middle.
+  Treat_cookieset  on the counter: a baking tray with a ball of dough, cut cookies and two brass cutters. Origin at the counter's top.
   Treat_breadset   on the counter: the kneading board with a rolling pin, a flour scoop. Origin at the counter's top.
   Treat_doughbowl  a big bowl with the dough rising in it, under a cloth.
   Treat_pieset     a clay pie dish lined with crust, and a bowl of berries.
@@ -92,25 +93,26 @@ def plated(rim=0x4C7F88, r=.105):
 
 # ---------------------------------------------------------------- the counter
 def counter():
-    W, D, H = .74, .46, .86; P, I = [], []
-    xs = [-.37, -.13, .115, .37]
-    for x0, x1, c in zip(xs, xs[1:], (TOP, 0xC79458, 0xDAB077)): P.append(box(((x0 + x1) / 2, 0, H - .020), (x1 - x0 - .0015, D, .040), c, .04, .004))   # three planks
+    W, D, H = 1.06, .46, .86; P, I = [], []
+    xs = [-.53, -.275, -.01, .25, .53]
+    for x0, x1, c in zip(xs, xs[1:], (TOP, 0xC79458, 0xDAB077, 0xCB9A5E)): P.append(box(((x0 + x1) / 2, 0, H - .020), (x1 - x0 - .0015, D, .040), c, .04, .004))   # four planks
     for sx in (-1, 1):
         for sy in (-1, 1): P.append(box((sx * (W / 2 - .050), sy * (D / 2 - .045), (H - .04) / 2), (.064, .064, H - .04), OAK, .06, .006))
         P.append(box((sx * (W / 2 - .050), 0, .725), (.026, D - .15, .180), PINE, .05, .003)); P.append(box((sx * (W / 2 - .050), 0, .215), (.026, D - .15, .050), DARK, .05, .003))
     P.append(box((0, D / 2 - .045, .725), (W - .16, .026, .180), PINE, .05, .003)); P.append(box((0, -D / 2 + .056, .725), (W - .16, .020, .180), DARK, .05, .002))
-    for sx in (-1, 1):   # two drawers with brass cups
-        x = sx * .138; P.append(box((x, -D / 2 + .038, .726), (.258, .022, .148), PINE, .05, .005)); P.append(box((x, -D / 2 + .0265, .726), (.206, .006, .098), 0xB98250, .04, .004))
+    for sx in (-1, 0, 1):   # three drawers with brass cups
+        x = sx * .296; P.append(box((x, -D / 2 + .038, .726), (.258, .022, .148), PINE, .05, .005)); P.append(box((x, -D / 2 + .0265, .726), (.206, .006, .098), 0xB98250, .04, .004))
         I.append(bar([(x - .034, -D / 2 + .024, .735), (x - .030, -D / 2 + .004, .726), (x + .030, -D / 2 + .004, .726), (x + .034, -D / 2 + .024, .735)], .0058, BRASS, 8, 14))
         for s in (-1, 1): I.append(tint(stud((x + s * .034, -D / 2 + .0225, .735), (0, -1, 0), .011, .004), BRASS, .03, .0006))
     for k in range(4): P.append(box((0, -.141 + k * .094, .248), (W - .070, .086, .018), OAK, .08, .003))   # the shelf
-    # on the shelf: a sack of flour, folded over at the top, and two crocks
+    # on the shelf: a sack of flour, folded over at the top, two crocks and a nest of mixing bowls
     linen = lambda v, up: mixc(rgb(0xD9CBAE), rgb(0xA99673), .30 + nz(v, 15, 3) * 1.1 + max(0, .30 - (v.z - .256) * 3) * .6)
-    sack = soft([(.0, .0), (.088, .0), (.106, .030), (.104, .110), (.086, .178), (.060, .204), (.052, .216), (.074, .236), (.078, .252), (.050, .246), (.0, .238)], linen, 26, .10, 1.0, .84, 4.0, 4); P.append(at(sack, -.205, .01, .257))
-    P.append(at(soft([(.0555, .0), (.0600, .007), (.0555, .014)], lambda v, up: rgb(0x9A4438), 26, .10, 1.0, .84, 4.0, 2), -.205, .01, .257 + .203))
-    for x, r, h, c in ((.045, .066, .125, 0x7E9A92), (.205, .078, .165, CLAY)):
+    sack = soft([(.0, .0), (.088, .0), (.106, .030), (.104, .110), (.086, .178), (.060, .204), (.052, .216), (.074, .236), (.078, .252), (.050, .246), (.0, .238)], linen, 26, .10, 1.0, .84, 4.0, 4); P.append(at(sack, -.340, .01, .257))
+    P.append(at(soft([(.0555, .0), (.0600, .007), (.0555, .014)], lambda v, up: rgb(0x9A4438), 26, .10, 1.0, .84, 4.0, 2), -.340, .01, .257 + .203))
+    for x, r, h, c in ((-.130, .066, .125, 0x7E9A92), (.040, .078, .165, CLAY)):
         P.append(at(turned([(0, 0), (r * .86, 0), (r, h * .16), (r, h * .72), (r * .82, h * .92), (r * .84, h), (0, h)], c, 14, .04, .002), x, .0, .257))
         P.append(at(turned([(0, 0), (r * .90, 0), (r * .90, .010), (r * .5, .019), (0, .019)], TOP, 14, .04, .0015), x, .0, .257 + h)); P.append(at(turned([(0, 0), (.012, .0), (.016, .012), (.009, .020), (0, .020)], DARK, 10), x, .0, .275 + h))
+    for k, c in enumerate((0x4C7F88, 0xE3B04B, 0xB4503E)): P.append(at(bowl(.125 - k * .018, .085, c, 20), .300, .0, .257 + k * .030))   # one in the other
     # a towel over the rail on the right side
     I.append(bar([(W / 2 + .030, -.15, .790), (W / 2 + .030, .15, .790)], .0065, BLACK)); I += [box((W / 2 + .010, y, .790), (.052, .012, .012), BLACK, .03, .002) for y in (-.14, .14)]
     for x, h in ((.0385, .235), (.0215, .165)): P.append(box((W / 2 + x, .02, .795 - h / 2), (.0065, .150, h), 0xEEE4D0, .02, .002))
@@ -202,6 +204,22 @@ def pie_parts(baked):
     col = BAKED if baked else RAW
     fill = soft([(0, .036), (.05, .035), (.097, .031)], lambda v, up: mixc(rgb(0x5A1830), rgb(0x8C2440), .4 + nz(v, 40) * 1.2), 30, 0, 1, 1, 0, 2)
     return [dish(), fill, rim_crust(.100, col, True)] + berries(46, .086, .034, .006, .0092) + lattice(.094, .043, col)
+
+
+def star(r, k=.52, n=5):
+    return [(math.sin(i / (2 * n) * tau) * (r if i % 2 == 0 else r * k), math.cos(i / (2 * n) * tau) * (r if i % 2 == 0 else r * k)) for i in range(2 * n)]
+
+
+def cookieset():
+    P, I = [], []; W, D = .285, .215; dough = lambda v, up: mixc(rgb(0xE9C98E), rgb(0xD8AE6C), .4 + nz(v, 40) * 1.2)
+    I.append(box((0, 0, .005), (W, D, .006), STEEL, .03, .002))
+    for s in (-1, 1): I.append(box((0, s * D / 2, .009), (W + .008, .008, .016), STEEL, .03, .002)); I.append(box((s * W / 2, 0, .009), (.008, D + .008, .016), STEEL, .03, .002))
+    for x, y in ((-.095, .055), (-.030, .058), (-.095, -.012)): P.append(at(soft([(0, .011), (.022, .010), (.027, .005), (.026, 0)], dough, 18, 0, 1, 1, 0, 2), x, y, .008))
+    for x, y, a in ((-.092, -.074, .2), (-.028, -.070, .7)): P.append(at(plate(star(.031), 0, .010, 0xE3BD7C, .002, .03), x, y, .008, a))
+    P.append(at(soft([(0, .062), (.026, .058), (.046, .036), (.044, .012), (.030, 0)], dough, 22, .06, 1.05, .95, 2.0, 4), .082, .040, .008))   # the rest of the dough
+    out = star(.034); I.append(at(tint(sweep('Cutter', [(x, y, .010) for x, y in out], .0045, 6, closed=True), BRASS, .03, .0004), .088, -.058, .012, .35))
+    I.append(at(tint(sweep('Cutter', [(math.cos(k / 20 * tau) * .027, math.sin(k / 20 * tau) * .027, .010) for k in range(20)], .0045, 6, closed=True), BRASS, .03, .0004), .034, -.028, .012))
+    return done('Treat_cookieset', P, I)
 
 
 def pieset():
@@ -425,7 +443,7 @@ def coffee():
 
 
 # ---------------------------------------------------------------- build, export
-ALL = [counter(), breadset(), doughbowl(), mill(), drip(), skillet(), fork()]
+ALL = [counter(), breadset(), cookieset(), doughbowl(), mill(), drip(), skillet(), fork()]
 P, b = pieset(); at(b, .030, .172, 0); ALL.append(done('Treat_pieset', P + [b]))
 ALL += [done('Treat_rawloaf', [loaf(False)]), done('Treat_loaf', [loaf(True)]), done('Treat_rawpie', pie_parts(False)), pie_cut(), eating_fork(),
         pancakes(), panfish(), breadboard(), cheesetoast(), sausages(), mallows(), coffee()]

@@ -1560,6 +1560,8 @@ func _eating(dt: float, t: float) -> void:
 			if E.bite >= E.bites:
 				E.put = true
 			else:
+				if not E.full and not plated:
+					Sfx.play("bowl_spoon", lap.global_position, 0.7)
 				E.full = true
 		mouth_open = seg_.call(bt0 - 0.12, bt0 - 0.02) * (1.0 - taken)
 		if spoon_blob:
@@ -1567,6 +1569,7 @@ func _eating(dt: float, t: float) -> void:
 		if E.full and taken >= 1.0:
 			E.full = false
 			E.bite += 1
+			Sfx.play("eat_soft" if plated else "eat_soup", (head as Node3D).global_position, 0.6)
 			_soup_level(float(E.bite) / E.bites)
 		if E.bite > 0 and E.ph > bt1:   # slow, even chews that die away
 			chew = (0.5 - 0.5 * cos((E.ph - bt1) * E.len * TAU * 1.7)) * seg_.call(bt1, bt1 + 0.05) * (1.0 - seg_.call(0.85, 1.0))
@@ -1697,6 +1700,7 @@ func _eating(dt: float, t: float) -> void:
 			mouth.scale.x = 1.0
 		_drop_spoon()
 		if lap:
+			Sfx.play("plate_serve" if plated else "bowl_down", lap.global_position, 0.7)
 			lap.queue_free()
 			lap = null
 		for a in arms:
@@ -1795,7 +1799,7 @@ func go_to_sleep() -> void:
 	var sry: float = s.ry
 	var front := Vector3(from.x + sin(sry) * 0.6, 0, from.z + cos(sry) * 0.6)
 	var mid := Vector3(-1.0, 0, 0.7) if seat == 2 else Vector3(0.9, 0, -0.3)
-	path = [from, front, mid, Vector3(-2.55, 0, 0.05), Vector3(-2.72, 0, 0.2)]
+	path = [from, front, mid, Vector3(-1.9, 0, 0.3), Vector3(-2.55, 0, 0.1), Vector3(-2.72, 0, 0.2)]
 	climb = null
 	walk = null
 	walk_done = false
@@ -1808,7 +1812,7 @@ func go_to_sleep() -> void:
 
 
 ## The snowman's way to bed: across the room, out of the front door (it opens and shuts for him) and round to the yard snowman's side.
-const SNOW_VIA := {1: Vector3(-0.95, 0, -0.35), 2: Vector3(-0.6, 0, 0.9)}   ## round the furniture, as Potties.start
+const SNOW_VIA := {1: Vector3(-1.6, 0, 0.3), 2: Vector3(-0.6, 0, 0.9)}   ## round the furniture, as Potties.start
 const SNOW_BED := [Vector3(2.25, 0, 5.75), Vector3(4.6, 0, 6.2), Vector3(5.05, 0, 7.3)]
 var _snow_door := {"opened": false}
 var outside := false   ## asleep on his feet in the yard

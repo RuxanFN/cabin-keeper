@@ -159,7 +159,7 @@ static func wish(T, g, k: String) -> Array:
 					"done": func(): return T.cat_carried() or not open.call()},
 				{"goal": "Carry her to " + nm, "hint": "Look at them · {E}", "at": at, "done": func(): return not open.call()}]
 		"sweet":
-			return [{"goal": "Roll out cookie dough", "hint": "At the table · {E}", "at": func(): return Vector3(-2.75, 1.2, 1.7),
+			return [{"goal": "Roll out cookie dough", "hint": "At the kitchen counter, by the pantry · {E}", "at": func(): return Vector3(-3.03, 1.2, -2.65),
 					"done": func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or not open.call()},
 				{"goal": "Bake the cookies", "hint": "Slide the tray into the Dutch oven on the hearth · {E}", "at": func(): return Vector3(1.02, .6, -2.18),
 					"done": func(): return n.oven != "empty" or int(n.cookies) > 0 or not open.call()},

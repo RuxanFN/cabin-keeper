@@ -104,7 +104,7 @@ func _in_body(x: float, z: float, pad := 1.0) -> bool:
 
 
 func _ok(x: float, z: float, m := .08) -> bool:
-	return cat.is_free(x, z, m) and not (GameState.has_up("catbed") and Vector2(x + 2.55, z + 2.5).length() < .62)
+	return cat.is_free(x, z, m) and not (GameState.has_up("catbed") and Vector2(x - Cat.BASKET_AT.x, z - Cat.BASKET_AT.z).length() < .62)
 
 
 func update(dt: float, t: float) -> void:

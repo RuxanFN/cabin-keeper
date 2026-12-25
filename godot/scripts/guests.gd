@@ -19,8 +19,8 @@ const FINAL_NIGHT := 21
 ## sitting (default: in front of the seat). A seat number is its place in this list; availableSeats() says which exist.
 const SEATS := [
 	{"p": Vector3(1.37, 0, -0.91), "h": 0.53, "ry": -2.4203, "via": [Vector3(2, 0, 2.2), Vector3(0.7, 0, -0.35)]},
-	{"p": Vector3(-3.42, 0, -0.15), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.85, 0, -0.15)]},
-	{"p": Vector3(-1.3, 0, 2.5), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.3, 0, 1.9)]},
+	{"p": Vector3(-3.42, 0, -0.15), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.0, 0, 0.3), Vector3(-2.85, 0, -0.15)]},
+	{"p": Vector3(-1.7, 0, 2.5), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.3, 0, 1.9)]},
 	{"p": Vector3(-2.75, 0, 0.95), "h": 0.47, "ry": 0.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.55), Vector3(-1.6, 0, 0.75)],
 		"front": Vector3(-2.15, 0, 0.95), "noPack": true},   # the loft guest eats at the table
 ]

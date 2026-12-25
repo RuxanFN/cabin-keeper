@@ -180,7 +180,7 @@ func take() -> void:
 		GameState.n["fishStock"] = Pond.bag().size()
 		get_tree().call_group("pond", "sync_pail")
 		get_tree().call_group("hud", "note", "Into the pail. %d fish in it now." % Pond.bag().size())
-	Sfx.play("pickup")
+	Sfx.play("fish_land")
 	GameState.save_game()
 
 

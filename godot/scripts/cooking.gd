@@ -204,7 +204,9 @@ func drink() -> bool:
 	if not n.get("bowl"):
 		return false
 	n["bowl"] = false
-	Sfx.play("sip")
+	Sfx.play("bowl_spoon")
+	Sfx.later(0.4, "eat_soup")
+	Sfx.later(1.3, "bowl_down")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 35.0)
 	_note("Warm all the way down.")
 	return true
@@ -594,8 +596,7 @@ func _tick(dt: float) -> void:
 func _on_stir_result(grade: String, why: String) -> void:
 	var n := _n()
 	n["stirHit"] = true
-	Sfx.play("bubble")   # 1.0 stirResult: SFX.bubble(), and again 110 ms later
-	get_tree().create_timer(0.11).timeout.connect(Sfx.play.bind("bubble"))
+	Sfx.play("soup_slop" if grade == "miss" and why == "fast" else "spoon_pot")
 	if grade == "miss":
 		n["stirCombo"] = 0
 		n["stirPerf"] = 0

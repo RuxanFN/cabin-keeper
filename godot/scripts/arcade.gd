@@ -8,7 +8,7 @@ extends "res://scripts/shop.gd"
 ## claw for CLAW_TIME, Space drops it; a plush right under it is caught most times, carried to the chute and kept.
 
 const COST := 1                ## coins a play
-const RES := Vector2i(160, 120)
+const RES := Vector2i(320, 240)
 const SCREEN := Vector2(0.52, 0.40)
 const NEAR := 30.0             ## the screens draw while the keeper is this close (the front door is the node's origin)
 const CLAW_TIME := 15.0
@@ -16,6 +16,8 @@ const CLAW_SPEED := 0.3        ## m/s, the gantry
 const PLUSH_CHANCE := 0.85     ## right over a plush; less the further off
 const KEYS := {"cocoa": "{A D} move", "sled": "{SPACE} hop", "pancake": "{SPACE} drop", "star": "{W A S D} fly",
 	"claw": "{W A S D} move the claw · {SPACE} drop it"}
+
+const SOUNDS := ["start", "over", "print", "marsh", "cane", "ice", "shatter", "hop", "land", "star", "crash", "stack", "perfect", "slip", "zap", "comet", "drop", "win"]   ## all of _beep's
 
 var cabs := {}        ## game key -> {"game": ArcadeGames.Game, "vp": SubViewport, "use": Usable}
 var playing := ""     ## the game being played, "claw", or ""
@@ -34,8 +36,6 @@ var _view: TextureRect
 var _info: Label
 var _keys: KbdLine
 var _keys_text := ""
-var _beeper: AudioStreamPlayer
-var _beeps := {}
 
 
 func _ready() -> void:
@@ -43,10 +43,6 @@ func _ready() -> void:
 	for e in $Model.find_children("ArcScreen_*", "", true, false):
 		_screen(e as Node3D, String(e.name).trim_prefix("ArcScreen_"))
 	_claw_setup()
-	_beeper = AudioStreamPlayer.new()
-	_beeper.bus = "SFX"
-	_beeper.volume_db = -8.0
-	add_child(_beeper)
 	_build_ui()
 
 
@@ -151,8 +147,9 @@ func play(id: String) -> void:
 		g_.reset()
 		cabs[id].vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_view.texture = cabs[id].vp.get_texture()
+		_beep("start")
 	_frame.visible = id != "claw"
-	var k := maxi(1, floori(_page.get_viewport_rect().size.y * 0.5 / RES.y))   # whole screen pixels to each of the game's
+	var k := maxi(1, floori(_page.get_viewport_rect().size.y * 0.67 / RES.y))   # whole screen pixels to each of the game's
 	_view.custom_minimum_size = Vector2(RES * k)
 	_sheet.set_meta("title", "Plush grab" if id == "claw" else String(ArcadeGames.NAMES[id]))
 	_sheet.queue_redraw()
@@ -171,6 +168,7 @@ func _again() -> void:
 	_paid = false
 	_won = 0
 	cabs[id].game.reset()
+	_beep("start")
 
 
 ## Esc (or E once it's over): back to the room. A game left half way still pays what it earned.
@@ -205,7 +203,7 @@ func _pay(g_: ArcadeGames.Game) -> void:
 	if _won > 0:
 		GameState.g.tickets = int(GameState.g.get("tickets", 0)) + _won
 		GameState.save_game()
-		Sfx.play("ding")
+		Sfx.later(2.1 if g_.over else 0.05, "arc_print")   # as the count on the card ends
 
 
 func _show_info() -> void:
@@ -269,32 +267,14 @@ func _build_ui() -> void:
 	col.add_child(_keys)
 
 
-# ---------------------------------------------------------------- chip beeps (square waves, made once)
-
+## The cabinets' and the claw's sounds: assets/sfx/pads/arc_* (Codex's Sound generator, tools/pad_sounds).
 func _beep(s: String) -> void:
-	if not _beeps.has(s):
-		var spec: Array = {"blip": [880.0, 1320.0, 0.07], "jump": [440.0, 900.0, 0.12], "hurt": [320.0, 90.0, 0.25],
-			"over": [660.0, 110.0, 0.6], "win": [660.0, 1760.0, 0.4]}.get(s, [600.0, 600.0, 0.1])
-		_beeps[s] = _tone(spec[0], spec[1], spec[2])
-	_beeper.stream = _beeps[s]
-	_beeper.play()
-
-
-static func _tone(f0: float, f1: float, dur: float) -> AudioStreamWAV:
-	var rate := 22050
-	var n := int(rate * dur)
-	var data := PackedByteArray()
-	data.resize(n)
-	var ph := 0.0
-	for i in n:
-		var k := float(i) / n
-		ph += lerpf(f0, f1, k) / rate
-		data[i] = int((48.0 if fmod(ph, 1.0) < 0.5 else -48.0) * (1.0 - k)) & 0xFF   # signed 8-bit
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_8_BITS
-	w.mix_rate = rate
-	w.data = data
-	return w
+	if s == "over":
+		Sfx.later(0.4, "arc_over")   # after the crash that ended it
+	elif s == "tick":   # the tickets counting up
+		Sfx.play("arc_marsh", null, 0.35, 1.3)
+	else:
+		Sfx.play("arc_" + s)
 
 
 # ---------------------------------------------------------------- the claw machine
@@ -346,6 +326,7 @@ func _claw_reset() -> void:
 	(claw.cart as Node3D).position = claw.home
 	(claw.head as Node3D).position.y = claw.head_y
 	claw.plush.visible = false
+	Sfx.hold("claw", 0.0)
 	_claw_pose()
 
 
@@ -373,7 +354,7 @@ func _claw_step(dt: float, inp: Dictionary) -> void:
 			if inp.a or claw.t > CLAW_TIME:
 				claw.state = "down"
 				claw.t = 0.0
-				_beep("jump")
+				_beep("drop")
 		"down":
 			var floor_y: float = float(_claw_under()[1]) + 0.08 - cart.position.y
 			head.position.y = move_toward(head.position.y, floor_y, 0.45 * dt)
@@ -413,6 +394,9 @@ func _claw_step(dt: float, inp: Dictionary) -> void:
 				var won: bool = claw.won
 				leave()
 				_say("Got one! A little plush for the inn." if won else "So close. The claw always lets go at the last second.")
+	if playing == "claw":   # the motor hums while anything moves
+		var steer: bool = claw.state == "aim" and (inp.x != 0.0 or inp.y != 0.0)
+		Sfx.hold("claw", 0.5 if steer or claw.state in ["down", "up", "home"] else 0.0, 0.85 if claw.state == "down" else 1.0)
 	_claw_pose()
 	_show_info()
 
@@ -452,9 +436,14 @@ func check(player: Node3D) -> String:
 
 
 func _check_play(player: Node3D) -> String:
+	for s in SOUNDS:
+		if int(Sfx.index.get("arc_" + s, 0)) == 0:
+			return "arcade: no sound arc_%s" % s
 	GameState.g.coins = 20
 	GameState.g.tickets = 0
 	for id in ArcadeGames.NAMES:
+		if cabs.has(id) and cabs[id].game._tex("logo") == null:
+			return "arcade: %s has no art (tools/bake_arcade_art.py)" % id
 		if not cabs.has(id):
 			return "arcade: no %s cabinet (ArcScreen_%s)" % [id, id]
 		var u: Usable = cabs[id].use

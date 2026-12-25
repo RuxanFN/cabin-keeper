@@ -32,8 +32,28 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: baked index has %d sounds" % Sfx.index.size()
 	for name in Sfx.index:
 		for i in int(Sfx.index[name]):
-			if not load(Sfx.BAKED + "%s_%d.wav" % [name, i] if not String(name).ends_with("_loop") else Sfx.BAKED + name + ".wav") is AudioStream:
+			if not load(Sfx.file(name, i) if not String(name).ends_with("_loop") else Sfx.BAKED + name + ".wav") is AudioStream:
 				return "audio: %s_%d does not load" % [name, i]
+	if Sfx.pads.size() < 130:
+		return "audio: the generated sounds' index has %d" % Sfx.pads.size()
+	for h in Sfx.HOLDS:
+		var loop := Sfx._holds[h].p.stream as AudioStreamWAV
+		if loop == null or loop.loop_mode != AudioStreamWAV.LOOP_FORWARD:
+			return "audio: the held loop %s is missing or does not loop" % h
+	var door := DoorSwing.new(Node3D.new())   # a shop door with the keeper at it: it opens, and its bell rings
+	door.add_child(door.hinge)
+	add_child(door)
+	door.hinge.global_position = _player.global_position
+	door.hinge.rotation.y = 0.0
+	door.bell = true
+	door._settled = true
+	Sfx.played.clear()
+	door._physics_process(0.1)
+	var rang := int(Sfx.played.get("shop_bell", 0))
+	door._physics_process(0.1)
+	if rang != 1 or int(Sfx.played.get("shop_bell", 0)) != 1:
+		return "audio: a shop door opened and its bell rang %d times" % int(Sfx.played.get("shop_bell", 0))
+	door.free()
 	Sfx.played.clear()
 	GameState.hour_struck.emit(2)
 	await get_tree().create_timer(1.6).timeout

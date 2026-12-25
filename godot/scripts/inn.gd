@@ -29,7 +29,9 @@ func prepare(split := false) -> void:
 	hinge.position = DOOR_HINGE
 	model.add_child(hinge)
 	model.get_node("Item_door").reparent(hinge, false)
-	add_child(DoorSwing.new(hinge))
+	var door := DoorSwing.new(hinge)
+	door.kind = "door"
+	add_child(door)
 	if not prebuilt:
 		build(self)
 		prebuilt = true

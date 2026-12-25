@@ -127,7 +127,9 @@ func animate(P: Dictionary, dt: float) -> void:
 	P.open += clampf(P.want - P.open, -dt * 1.6, dt * 1.6)
 	if P.door:
 		var e: float = P.open * P.open * (3.0 - 2.0 * P.open)
+		var was: float = P.door.rotation.y
 		P.door.rotation.y = P.swing * e
+		DoorSwing.sound(P.door, was, P.door.rotation.y, "shed")
 
 
 # ---------------------------------------------------------------- the keeper
@@ -212,7 +214,7 @@ func _speed(v: float) -> float:
 func start(g, P: Dictionary) -> void:
 	var seat: Dictionary = g.mgr.seat(g.seat)
 	var front: Vector3 = g.mgr.seat_front(seat)
-	var via: Array = [Vector3(-0.95, 0, -0.35)] if g.seat == 1 else ([Vector3(-0.6, 0, 0.9)] if g.seat == 2 else [])
+	var via: Array = [Vector3(-1.6, 0, 0.3)] if g.seat == 1 else ([Vector3(-0.6, 0, 0.9)] if g.seat == 2 else [])
 	var way: Array = [front] + via + [HUB] + DOOR + YARD
 	for v in P.A.get("via", []):
 		way.append(v)

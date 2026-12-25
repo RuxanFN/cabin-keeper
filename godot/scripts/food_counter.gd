@@ -253,6 +253,8 @@ func order(i: int) -> bool:
 func _hand_over(it: Dictionary) -> void:
 	GameState.g.coins = int(GameState.g.coins) - int(it.price)
 	Sfx.play("coins")
+	if it.id == "popcorn":
+		Sfx.play("popcorn_scoop")
 	if it.has("watch"):   # the matinee: seen on the spot, nothing to hold
 		GameState.save_game()
 	else:
