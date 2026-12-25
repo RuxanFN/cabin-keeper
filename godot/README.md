@@ -642,14 +642,22 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
   `Jaw` node and bone drop the chin, shape key `Level` flattens the lower lip as it leaves the notch, `MouthPocket` lines the opening
   and `Tongue`'s key `Out` laps it over the lip (paw-licking, a little in a yawn). `TeethUp` and `TeethLow` are her fangs. Shut, all of it is hidden.
   `CatRig.new(path)` takes any model with 1.0's node names; its `Body` rest height and `Belly` empty scale the 1.0 pose heights to its legs (`pose_y`).
-- **Gait (2026-12-15):** the legs are rigid pieces, so walking is built to read as natural anyway. `gait(speed)` blends a lateral
+- **Her spine, wrists, ears and whiskers (2026-12-25, grown-up Biscuit only; the kittens' model has none of these, `if chest`):** `Waist` and `Chest` bend her
+  back (`sy` and `sz` in `POSES`: the curl asleep, the stretch; the sway of a walk and the arch of a gallop in `animate`); her head and front legs hang from the
+  chest. `set_paw` turns each paw at the wrist so its sole stays level however the leg folds. `twitch(ear, twice)` starts an ear flick (`flick`): a snap,
+  then a damped swing, the tip (`EarLTip`) a moment behind. `whisk_step` runs a spring per whisker in the space her `Cat` stands in: they lag her head, hang a
+  little, slide along the floor, fan forward when she stalks and lie back when she is cross; `shaders/biscuit_whiskers.gdshader` bends them.
+- **Gait (2026-12-15):** `gait(speed)` blends a lateral
   walk (back paw, then the front paw on that side) into a trot and, past 1.4 m/s, a bounding gallop; `stride_hz` and
   `stride_amp` pick the stride so a planted paw moves back exactly as fast as she moves forward (no skating). While a paw is down
   `plant()` sets the leg's length to reach the floor wherever the body is; in the air the leg is shorter (a bent knee). The body
   dips at each footfall, rolls side to side, and pitches in the gallop while the head counters it and stays steady. The tail
   beads are on springs (`set_tail`), stiffer at the root, and lag the body's bounce. Hops push off with the back legs and
   reach forward with the front ones to land. Kittens use the same gait. Sleeping, the tail drapes down onto her bed or cushion.
-  Ear tilts are kept small: the Tripo ears are thin cut pieces whose jagged edges show when tipped far.
+- **Biscuit's model (2026-12-25):** `cabin-keeper/blender/refine_cat.py` turns the torn Tripo mesh into one closed, smooth skin (a symmetrical head, 16k
+  triangles, colour, roughness and relief baked across, the paint mended) as `tripo/cat_refined.glb`; `build_cat_rigged.py -- cat` then cuts her mouth and adds the
+  bones, lids and whiskers and writes `cat_tripo.glb`. The first step takes minutes and is only needed when her shape or paint changes. A shut lid fills the
+  hollow her eye lies in (vertex alpha, `LID_FILL`). The next entry is how the Tripo parts were made; the kitten still comes from it.
 - **Models (Tripo, 2026-12-14):** grown-up Biscuit and the kittens are Tripo Studio models in the chibi guest style, cut into the rig's
   parts by `cabin-keeper/blender/build_cat_tripo.py` (`-- build cat|kitten`; sources in `cabin-keeper/blender/tripo/*_src.glb`,
   `-- prep <download.glb> <name>` makes one from a Tripo download). Per model, `MODELS` holds the cut lines read off a side view:
@@ -685,6 +693,8 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
 - **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
+  `-- --inn --cat-film <existing dir> [clip...]` films each animation at 60 frames a second as numbered pictures for ffmpeg (`tools/cat_film.gd`; run several at
+  once with `QA_SLOT=0`, `1`, ... so their windows stand side by side: Windows slows a covered one to a crawl).
   `-- --inn --cat-motion <existing dir>` plays each animation (walk, trot, gallop, hop, wake, groom, knead, stalk, yawn, loaf, sleep, and a
   kitten's walk, sit, sleep, groom) with her brain paused and saves side, front and rear three-quarter frame strips (`motion_<clip>_<view>_<n>.png`). Gaits span one stride and longer actions run for their full duration. It is a
   scratch run (never writes the real save). `--cat-shots` includes her on the bed (`cat_bed*.png`) and the cat bed (`cat_catbed*.png`).

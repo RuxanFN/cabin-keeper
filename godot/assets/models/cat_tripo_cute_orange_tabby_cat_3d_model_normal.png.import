@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnk1ta6vv18hy"
-path.s3tc="res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.s3tc.ctex"
+uid="uid://d7rpogf1ivpe"
+path.s3tc="res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.png-5217a0f88a04f6059a128ecc94dfc0a8.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "dcf6fcff3ca59f21327b4f81911cf7e7"
+"md5": "3c494293ffe382e8de3738dd6bb9e062"
 }
 
 [deps]
 
-source_file="res://assets/models/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg"
-dest_files=["res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.s3tc.ctex"]
+source_file="res://assets/models/cat_tripo_cute_orange_tabby_cat_3d_model_normal.png"
+dest_files=["res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.png-5217a0f88a04f6059a128ecc94dfc0a8.s3tc.ctex"]
 
 [params]
 

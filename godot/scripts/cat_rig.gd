@@ -6,14 +6,15 @@ extends RefCounted
 ## Rotations are applied in Three.js's XYZ order, so the 1.0 numbers carry over unchanged.
 
 ## rz body pitch (+ nose up) · hz/hy head pitch/yaw · fl/bl front/back leg swing (the hip-to-paw line) · legS that line over the leg's length (the elbows and hocks bend to fit) · hdx/hdy/hdz head offset (small: the head is skinned to the neck, so a big drop crushes it into her shoulders) ·
-## tb/tz/tc tail pitch (base / middle / tip, - is up) · ty tail curl to the side
+## tb/tz/tc tail pitch (base / middle / tip, - is up) · ty tail curl to the side, ta its root's own · sy/sz how far each of her two spine joints bends (to the side / + chest up)
 const POSES := {
-	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "eyes": 0.0},
-	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": .80, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
-	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": -.22, "bl": .98, "legS": .40, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.12, "tz": -.15, "tc": -.12, "ty": .31, "eyes": 0.0},
-	"sleep": {"y": .14, "rz": 0.0, "hz": -.74, "hy": .56, "fl": -.22, "bl": .98, "legS": .40, "hdx": .003, "hdy": -.049, "hdz": .018, "tb": 1.28, "tz": -.11, "tc": -.12, "ty": .31, "eyes": 1.0},
-	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": -.12, "bl": -.45, "legS": .62, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
-	"stretch": {"y": .2, "rz": -.23, "hz": .28, "hy": 0.0, "fl": 1.48, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
+	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
+	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": .80, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "ta": .5, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
+	"loaf": {"y": 0.108, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": -.22, "bl": .98, "legS": .40, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.12, "tz": -.15, "tc": -.12, "ty": .38, "ta": .6, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
+	"sleep": {"y": 0.112, "rz": 0.0, "hz": -0.22, "hy": 0.42, "fl": -.22, "bl": .98, "legS": .40, "hdx": .003, "hdy": -0.06, "hdz": 0.0, "tb": 0.86, "tz": -.10, "tc": -.06, "ty": -0.33, "ta": -0.6, "sy": 0.82, "sz": -0.21, "eyes": 1.0},
+	"crouch": {"y": 0.14, "rz": -.06, "hz": .16, "hy": 0.0, "fl": -.12, "bl": 0.05, "legS": 0.55, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
+	"knead": {"y": .235, "rz": -.05, "hz": .06, "hy": 0.0, "fl": .22, "bl": -.08, "legS": .9, "hdx": 0.0, "hdy": -.005, "hdz": 0.0, "tb": -.7, "tz": .1, "tc": -.3, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": -.05, "eyes": 0.0},
+	"stretch": {"y": .235, "rz": -.16, "hz": .5, "hy": 0.0, "fl": 1.25, "bl": -.12, "legS": .92, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": -.17, "eyes": 0.0},
 }
 
 var root: Node3D
@@ -27,11 +28,16 @@ var coat: ShaderMaterial      ## her fur, with lids that slide (biscuit_fur.gdsh
 var lid := 0.0                ## how far her lids are closed, 0..1
 var legs: Array = []
 var lows: Array = []         ## per leg: the elbow (front) / hock (back) node, LegFLLow...
+var waist: Node3D             ## grown-up Biscuit only: her two spine joints; the chest carries her head and front legs
+var chest: Node3D
+var paws: Array = []         ## per leg: the wrist or ankle, LegFLPaw... (grown-up Biscuit only)
+var ankle := 0.0             ## its height over the floor, metres
 var seg_a: Array = []        ## per leg: hip to that joint, metres
 var leg_y: Array = []
 var leg_z: Array = []
-var leg_len: Array = []      ## hip to paw, metres
+var leg_len: Array = []      ## hip to wrist or ankle (a kitten: to paw), metres
 var upper_points: Array[PackedVector3Array] = []
+var low_points: Array[PackedVector3Array] = []
 var paw_points: Array[PackedVector3Array] = []
 var gait_w := 0.0            ## how much of the gait is in the legs (eases in and out as she starts and stops)
 var body_h := .27            ## Body's rest height; the POSES heights are 1.0's, for its .27
@@ -44,11 +50,17 @@ var jaw: Node3D               ## grown-up Biscuit only: her lower jaw, with the 
 var tongue: MeshInstance3D
 var pocket: MeshInstance3D    ## the lining of her mouth
 var teeth: Array = []         ## little fangs: the upper two on her head, the lower two on the jaw
+var whiskers: MeshInstance3D  ## grown-up Biscuit only
+var whisk := []               ## per whisker: its tip's place at rest (head space), how far the tip is from there, and how fast that changes (cat's parent's space)
+var whisk_at := []            ## per whisker: where its rest tip was, and how fast it went, last frame
+var fan := 0.0                ## how far her whiskers reach forward (-: laid back), metres at the tip
 var lick := 0.0               ## how far her tongue is out, 0..1
 var p: Dictionary = POSES.sleep.duplicate()
 var look := Vector2.ZERO     ## yaw, pitch of the head
 var ear_s := [Vector2.ZERO, Vector2.ZERO]   ## per ear: x out, y back
-var ear_tw := [0.0, 0.0]
+var ear_tips: Array = []      ## the upper halves of her ears (grown-up Biscuit only)
+var ear_fl := [9.0, 9.0]      ## per ear: seconds since its last flick began
+var ear_two := [false, false] ## and whether that one is a double
 var blink_t := 3.0
 var blink_d := 0.0
 var wag_a := .1
@@ -82,6 +94,10 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	names.append_array(["LegFLLow", "LegFRLow", "LegBLLow", "LegBRLow"])   # after the tail: the tail code indexes skin_bones from 8
 	if n.call("Jaw"):
 		names.append("Jaw")
+	waist = n.call("Waist")
+	chest = n.call("Chest")
+	if chest:
+		names.append_array(["Waist", "Chest", "LegFLPaw", "LegFRPaw", "LegBLPaw", "LegBRPaw", "EarLTip", "EarRTip"])
 	for b in names:
 		var nd: Node3D = null if b == "torso" else n.call(b)
 		var i := skel.find_bone(b[0].to_lower() + b.substr(1))   # bones are lower-case: Godot renames ones that clash with a node
@@ -110,8 +126,11 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 		legs.append(n.call(nm))
 		leg_y.append(legs[-1].position.y)
 		leg_z.append(legs[-1].position.z)
-		leg_len.append(-(n.call(nm + "Foot") as Node3D).position.y)
 		lows.append(n.call(nm + "Low"))
+		if chest:
+			paws.append(n.call(nm + "Paw"))
+			ankle = (n.call(nm + "Low") as Node3D).position.y + paws[-1].position.y - (n.call(nm + "Foot") as Node3D).position.y
+		leg_len.append(-(n.call(nm + "Foot") as Node3D).position.y - ankle)
 		seg_a.append(-(lows[-1] as Node3D).position.y)
 	if model == "res://assets/models/cat_tripo.glb":
 		cache_paws()
@@ -122,6 +141,8 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	for nm in ["EarL", "EarR"]:
 		ears.append(n.call(nm))
 		ear_base.append(ears[-1].rotation)
+		if chest:
+			ear_tips.append(n.call(nm + "Tip"))
 	jaw = n.call("Jaw")
 	if jaw:
 		tongue = n.call("Tongue")
@@ -136,7 +157,65 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var big: bool = m.name == "CatTorso" or m.name.begins_with("Leg")
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	whiskers = n.call("Whiskers")
+	if whiskers:
+		_find_whiskers()
 	_rng.randomize()
+
+
+func _find_whiskers() -> void:
+	var a := whiskers.mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for i in 6:
+		whisk.append([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+		whisk_at.append([Vector3.INF, Vector3.ZERO])
+	for v in vs.size():
+		if uvs[v].y > .99:
+			whisk[int(uvs[v].x * 6.0)][0] = whiskers.transform * vs[v]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/biscuit_whiskers.gdshader")
+	m.set_shader_parameter("color", (whiskers.mesh.surface_get_material(0) as BaseMaterial3D).albedo_color)
+	whiskers.material_override = m
+
+
+## Her whiskers are springs: the tips lag when her head moves, swing past and settle, hang a little, and slide along the floor
+## instead of through it. Worked out in the space her Cat stands in, so a moving car does not blow them back.
+## `forward`: how far she fans them ahead (curious) or lays them back (cross, scared), metres.
+func whisk_step(dt: float, forward: float) -> void:
+	if whiskers == null or dt <= 0.0:
+		return
+	fan = lerpf_(fan, forward, 1.0 - exp(-dt * 7.0))
+	var c := root.get_parent_node_3d()
+	var h := (c.transform if c else Transform3D()) * to_root(head)
+	var floor_y := (c.position.y if c else 0.0) + .004
+	var bends := PackedVector3Array()
+	for i in 6:
+		var w: Array = whisk[i]
+		var at: Vector3 = h * (w[0] + Vector3(fan, 0, 0))
+		var was: Array = whisk_at[i]
+		var vel: Vector3 = (at - was[0]) / dt if was[0] != Vector3.INF else Vector3.ZERO
+		if was[0] == Vector3.INF or vel.length() > 12.0:   # put somewhere else, not moved there
+			w[1] = Vector3.ZERO
+			w[2] = Vector3.ZERO
+			vel = Vector3.ZERO
+			was[1] = Vector3.ZERO
+		w[2] -= (vel - was[1]) * .8   # the tip stays behind when the root speeds up
+		whisk_at[i] = [at, vel]
+		var om := 27.0 + 2.5 * (i % 3) + 1.3 * (i / 3)   # rad/s: no two alike
+		var left := minf(dt, .1)
+		while left > 0.0:
+			var s := minf(left, 1.0 / 120.0)
+			w[2] += (-w[1] * om * om - w[2] * om * .44 + Vector3(0, -3.0, 0)) * s
+			w[1] += w[2] * s
+			left -= s
+		w[1] = (w[1] as Vector3).limit_length(.055)
+		var low: float = floor_y - (at.y + w[1].y)
+		if low > 0.0:
+			w[1].y += low
+			w[2].y = maxf(0.0, w[2].y)
+		bends.append(h.basis.inverse() * w[1] + Vector3(fan, 0, 0))
+	(whiskers.material_override as ShaderMaterial).set_shader_parameter("bend", bends)
 
 
 ## Cache the rigid vertices of each leg segment. A planted ankle
@@ -148,40 +227,56 @@ func cache_paws() -> void:
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var skin := torso.skin
 	var slots := {}
+	var leg_of := {}
 	for j in skin.get_bind_count():
 		var bone := skel.find_bone(skin.get_bind_name(j))
 		for i in 4:
 			if bone == skin_bones[15 + i][0]:
-				slots[j] = i
+				slots[j] = low_points
+				leg_of[j] = i
 			elif bone == skin_bones[4 + i][0]:
-				slots[j] = i + 4
+				slots[j] = upper_points
+				leg_of[j] = i
+			elif bone == skel.find_bone(["legFLPaw", "legFRPaw", "legBLPaw", "legBRPaw"][i]):
+				slots[j] = paw_points
+				leg_of[j] = i
 	for i in 4:
 		paw_points.append(PackedVector3Array())
+		low_points.append(PackedVector3Array())
 		upper_points.append(PackedVector3Array())
 	for v in points.size():
 		var bind := indices[4 * v]
 		if slots.has(bind) and weights[4 * v] > .99:
 			var pt := skin.get_bind_pose(bind) * points[v]
-			var slot: int = slots[bind]
-			if slot < 4:
-				paw_points[slot].append(pt)
-			else:
-				upper_points[slot - 4].append(pt)
+			slots[bind][leg_of[bind]].append(pt)
 
 
 func paw_height(i: int) -> float:
-	var t: Transform3D = body.transform * legs[i].transform * lows[i].transform
+	var t: Transform3D = leg_frame(i) * legs[i].transform
+	var low := _lowest(upper_points[i], t)
+	t *= lows[i].transform
+	low = minf(low, _lowest(low_points[i], t))
+	return minf(low, _lowest(paw_points[i], t * paws[i].transform))
+
+
+func _lowest(points: PackedVector3Array, t: Transform3D) -> float:
 	var axis := t.basis.transposed() * Vector3.UP
-	var y := 0.0
-	for pt in paw_points[i]:
+	var y := INF
+	for pt in points:
 		y = minf(y, axis.dot(pt))
-	var foot := t.origin.y + y
-	t = body.transform * legs[i].transform
-	axis = t.basis.transposed() * Vector3.UP
-	y = 0.0
-	for pt in upper_points[i]:
-		y = minf(y, axis.dot(pt))
-	return minf(foot, t.origin.y + y)
+	return t.origin.y + y
+
+
+## What leg i hangs from: her hips (Body), or for the front legs her chest.
+func leg_frame(i: int) -> Transform3D:
+	return body.transform * waist.transform * chest.transform if chest and i < 2 else body.transform
+
+
+## Turn paw i at the wrist: `flat` 1 keeps its sole level however the leg stands, 0 leaves it in line with the leg; `droop` lets the toes hang.
+func set_paw(i: int, flat: float, droop: float) -> void:
+	var b := leg_frame(i).basis
+	var pitch: float = atan2(b.x.y, b.y.y) + legs[i].rotation.z + lows[i].rotation.z   # lying down, the shin folds right back: up to half a turn
+	paws[i].rotation.z = clampf(-pitch * flat, -PI, PI) - droop
 
 
 ## A 1.0 pose height (for a body at .27) on this model's legs.
@@ -230,9 +325,10 @@ func stride_amp(sp: float, duty: float) -> float:
 
 ## Leg length (as scale) that puts leg i's paw on the floor at swing rot, from where the body is now.
 func plant(i: int, rot: float) -> float:
-	var hip: Vector3 = body.position + body.basis * Vector3(legs[i].position.x, leg_y[i], legs[i].position.z)
-	var down: float = -(body.basis * Basis(Vector3.BACK, rot) * Vector3.DOWN).y
-	return clampf(hip.y / maxf(.2, down) / leg_len[i], .6, 1.15)
+	var f := leg_frame(i)
+	var hip := f * Vector3(legs[i].position.x, leg_y[i], legs[i].position.z)
+	var down: float = -(f.basis * Basis(Vector3.BACK, rot) * Vector3.DOWN).y
+	return clampf((hip.y - ankle) / maxf(.2, down) / leg_len[i], .6, 1.15)
 
 
 ## Leg i with its hip-to-paw line at swing `rot` and that line `ls` of the leg's full length: two-bone IK. Elbows and
@@ -292,6 +388,8 @@ func sync_skin(breath: float) -> void:
 	var inv := skel_t.affine_inverse()
 	for sb in skin_bones:
 		var d: Transform3D = body_of(sb[1]) * sb[2].affine_inverse() if sb[1] else Transform3D(Basis.from_scale(Vector3(1, breath, breath)))
+		if chest and (sb[1] == waist or sb[1] == chest):   # they breathe with her
+			d = body_of(sb[1]) * Transform3D(Basis.from_scale(Vector3(1, breath, breath))) * sb[2].affine_inverse()
 		skel.set_bone_pose(sb[0], inv * d * skel_t * sb[3])
 	coat.set_shader_parameter("head_turn", (inv * body_of(head) * (skin_bones[1][2] as Transform3D).affine_inverse() * skel_t).basis.orthonormalized())
 
@@ -310,6 +408,19 @@ func eyes(dt: float, close: float, gentle: bool, drowsy := false) -> void:
 	if blink_d > 0.0:
 		close = 1.0
 	pose_lids(move_toward(lid, close, dt * (3.2 if gentle else (15.0 if close > lid else 8.0))))
+
+
+func twitch(ear: int, twice := false) -> void:
+	ear_fl[ear] = 0.0
+	ear_two[ear] = twice
+
+
+## An ear flick `t` seconds in: snaps out in three frames, falls back slower and settles past rest once. `twice` adds a lighter one.
+static func flick(t: float, twice: bool) -> float:
+	var k := 0.0
+	if t > 0.0:
+		k = smoothstep(0.0, .05, t) if t < .05 else exp((.05 - t) / .075) * cos((t - .05) * 17.0)
+	return k + .65 * flick(t - .17, false) if twice else k
 
 
 ## Close her lids by `k`: 0 wide open, 1 shut.
@@ -344,7 +455,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	if act == "stalk":
 		pose_name = "crouch"
 	if act == "knead":
-		pose_name = "crouch" if a_t < 2.3 else "stand"
+		pose_name = "knead" if a_t < 2.3 else "stand"
 	# Blend into, between and out of gestures instead of switching in a single frame.
 	var gesture := smoothstep(0.0, .22, a_t) * smoothstep(0.0, .22, c.act_d - a_t)
 	var wash := smoothstep(.49, .61, a_k)
@@ -380,14 +491,35 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		rx = sin(t * 15.0) * .07
 	elif act == "rub":
 		rx = -.12 * c.rub_dir
-	body.basis = xyz(rx, 0.0, rz)
+	# Her spine: it sways with each step, gathers and opens in a gallop, reaches and tucks over a hop, arches at a fright.
+	var ry := 0.0
+	var sway: float = p.sy + sin(TAU * u + .6) * .055 * (1.0 - ga) * gait_w
+	var arch := -.17 * cos(TAU * (u - .2)) * ga * gait_w + airborne * lerpf_(.13, -.17, smoothstep(.1, .9, hop_k))
+	if act == "startle":
+		arch -= .15 * gesture
+	var roll := 0.0
+	if act == "stalk":   # the wiggle is all hips
+		ry = sin(t * 15.0) * .09 * gesture
+		sway -= ry * .5
+	elif act == "knead":
+		roll = sin(t * 7.0) * .05 * knead
+	elif act == "yawn":
+		arch += sin(a_k * PI) * .05
+	elif act == "rub":
+		sway -= .16 * c.rub_dir
+	rz -= arch   # half the bend goes to the hips, so the whole of her stays level
+	body.basis = xyz(rx, ry, rz)
+	var bend: float = p.sz + arch
+	if chest:
+		waist.basis = xyz(roll, sway, bend)
+		chest.basis = xyz(roll, sway, bend)
 	for i in 4:
 		var front := i < 2
 		var lc := leg_cycle(u + g[0][i], amp, g[1])
 		var ly: float = leg_y[i] + .015 * lc.y * gait_w
 		var lz := 0.0
 		var gl := gait_leg(i, p.fl if front else p.bl, p.legS * (1.0 - land_k * .045 / leg_len[i]), lc)
-		var rot: float = gl.x
+		var rot: float = gl.x - (2.0 * bend - arch if front else -arch) * (1.0 - gait_w)   # a planted walking leg already allows for the spine
 		var ls: float = gl.y
 		# Fold the hind paws forward alongside the belly instead of doubling
 		# the hocks back on themselves when she settles into a loaf.
@@ -400,14 +532,15 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		if act == "knead" and front and a_t < 2.3:
 			var kk := knead * maxf(0.0, sin(t * 7.0 + i * PI))
 			rot += kk * .35
-			ly += kk * .03
+			ls *= 1.0 - .22 * kk
+			ly += kk * .012
 		if act == "bat" and i == 0:   # a paw at the mouse, or at the snow
 			rot += gesture * (1.0 + sin(t * 11.0) * .5)
 			ls = lerpf(ls, .9, gesture)
 		if act == "groom" and i == 0:
 			# licking, the paw is held up to her mouth; then it rubs her cheek
-			rot += gesture * lerpf(2.3, 1.55 + sin(t * 9.0) * .3, wash)
-			ls = lerpf(ls, lerpf(.88, .72, wash), gesture)
+			rot += gesture * lerpf(2.3, 2.2 + sin(t * 9.0) * .22, wash)
+			ls = lerpf(ls, lerpf(.88, .84, wash), gesture)
 			ly += lerpf(-.016, .03, wash) * gesture
 			lz = -signf(leg_z[0]) * .024 * gesture * (1.0 - wash)
 		if sleeping and front and dream > 0.0:
@@ -415,6 +548,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		set_leg(i, rot, ls)
 		legs[i].position.y = ly
 		legs[i].position.z = leg_z[i] + lz
+		if chest:
+			var up := maxf(airborne, gesture if i == 0 and act in ["groom", "bat"] else 0.0)   # off the floor: the paw follows its leg
+			set_paw(i, 1.0 - up, .8 * lc.y * gait_w + .45 * airborne + (gesture * lerpf(.5, .9, wash) if i == 0 and act == "groom" else 0.0) + (.5 * knead * maxf(0.0, sin(t * 7.0 + i * PI)) if act == "knead" and front else 0.0))
 		if not paw_points.is_empty() and airborne < 1.0:
 			var clearance := paw_height(i)
 			var adjust := clampf(-clearance, -.05, .08)
@@ -424,7 +560,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 					adjust *= 1.0 - gesture
 				elif front and act == "knead":
 					adjust *= 1.0 - knead
-			legs[i].position.y += adjust * (1.0 - airborne) / body.basis.y.y
+			legs[i].position.y += adjust * (1.0 - airborne) / leg_frame(i).basis.y.y
 	# where she looks
 	var lyaw := 0.0
 	var lpit := 0.0
@@ -444,6 +580,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	var hz: float = p.hz + look.y * .8
 	var hy: float = p.hy + look.x
 	var hx := 0.0
+	hz -= 2.0 * bend - arch
+	hy -= 2.0 * (sway - p.sy) + ry
 	hz += -(gait_rz + hop_rz) * .7 + .02 * sin(TAU * 2.0 * u - .8) * gait_w   # the head stays steady while the body rocks
 	if c.pet_t > 0.0:
 		hz += .18 + sin(t * 5.0) * .06
@@ -489,18 +627,21 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	ear_t -= dt
 	if ear_t <= 0.0:
 		ear_t = (4.0 if sleeping else 2.5) + _rng.randf() * 6.0
-		ear_tw[_rng.randi() % 2] = .2
-	# (kept small: the Tripo ears are thin cut pieces, and tipped far their jagged edges show)
+		twitch(_rng.randi() % 2, _rng.randf() < .4)
 	var ear_out := .45 if c.mood in ["annoyed", "scared"] else (.08 if sleeping else (.2 if act == "yawn" else (.14 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .06))))
 	var ear_back := .3 if c.mood in ["annoyed", "scared"] else (.15 if act == "yawn" else 0.0)
 	for i in 2:
-		ear_tw[i] -= dt
-		var flick: float = sin((.2 - ear_tw[i]) / .2 * PI) * .55 if ear_tw[i] > 0.0 else 0.0
-		ear_s[i].x = lerpf_(ear_s[i].x, ear_out + flick, 1.0 - exp(-dt * 12.0))
+		ear_s[i].x = lerpf_(ear_s[i].x, ear_out, 1.0 - exp(-dt * 12.0))
 		ear_s[i].y = lerpf_(ear_s[i].y, ear_back, 1.0 - exp(-dt * 8.0))
+		ear_fl[i] += dt
+		var fl := flick(ear_fl[i], ear_two[i])
 		var sg: float = signf(ears[i].position.z) if ears[i].position.z != 0.0 else (-1.0 if i else 1.0)
 		var b: Vector3 = ear_base[i]
-		ears[i].rotation = Vector3(b.x + sg * ear_s[i].x, b.y + look.x * .25, b.z + ear_s[i].y)
+		# a flick turns the ear out and back round its own height more than it tips it over
+		ears[i].rotation = Vector3(b.x + sg * (ear_s[i].x + .16 * fl), b.y + look.x * .25 - sg * .24 * fl, b.z + ear_s[i].y + .1 * fl)
+		if chest:   # the thin tip stays behind at the snap, then whips past
+			var whip := .6 * flick(ear_fl[i] - .03, ear_two[i]) - .15 * fl
+			ear_tips[i].rotation = Vector3(sg * whip, -sg * .5 * whip, .5 * whip + .3 * ear_s[i].y)
 	# sleep: breathing, the odd dream
 	if sleeping and sleeping_ok:
 		dream_t -= dt
@@ -544,12 +685,12 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	wag_f = lerpf_(wag_f, wf, 1.0 - exp(-dt * 3.0))
 	wag_ph += dt * wag_f
 	var tip_only := act == "stalk"
-	var nest: bool = c.spot == "catbed" and not walking and hop_k < 0.0 and p.y < .17   # lying in her basket: the tail wraps round inside the wicker
+	var nest: bool = c.spot == "catbed" and not walking and hop_k < 0.0 and p.y < .17 and p.sy < .3   # lying in her basket: the tail wraps round inside the wicker
 	track_lift(dt)
 	for i in tail.size():
 		var f := float(i) / (tail.size() - 1)
 		var a: float = wag_a * ((f * f * 1.6) if tip_only else (.25 + .75 * f))
-		var ry: float = p.ty * (1.0 if i else .6) + sin(wag_ph - i * .6) * a
+		ry = (p.ty if i else p.ta) + sin(wag_ph - i * .6) * a
 		# one smooth curve from the middle's bend to the tip's curl, and a lazy ripple down it as she walks
 		var rzt: float = (p.tb + (.25 * airborne)) if i == 0 else lerpf_(p.tz, p.tc, pow((i - 1) / 5.0, 1.5))
 		rzt += sin(TAU * 2.0 * u - i * .7) * .04 * f * gait_w
@@ -560,6 +701,16 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			rzt = lerpf_(-.15, .06, pow((i - 1) / 5.0, 1.5)) if i else .65
 		set_tail(i, ry, rzt, dt)
 	sync_skin(breath)
+	var reach := 0.0
+	if c.mood in ["annoyed", "scared"]:
+		reach = -.03
+	elif act in ["stalk", "bat", "sniff"]:
+		reach = .03 + (sin(t * 26.0) * .006 if act == "sniff" else 0.0)
+	elif act == "yawn":
+		reach = .035 * sin(a_k * PI)
+	elif c.pet_t > 0.0 or c.mood == "happy":
+		reach = .012
+	whisk_step(dt, reach)
 
 
 ## A kitten: the same model at .48 with a short, simple pose (1.0 updateKittens). `walking`, `asleep`, `groom` from its brain;
