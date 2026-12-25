@@ -189,3 +189,33 @@ decide that. The first seconds of the road while it loads. `drive_snow.gd` rebui
 The `px()` fix does not cause the check's "town meet: pip is ... off the timetable after the chat": a chat lasts a random 8 to 12 s
 (`town_meet.gd`), and after a long one Pip has not caught up when the test looks. Pinned to 11.9 s the code before the fix failed 2 of 2;
 pinned to 8.1 s the fixed code passed 2 of 2. The test still needs mending.
+
+## Presets that raise the frame rate, 2026-12-24
+Med and Low hardly helped: they switched off screen effects, but a weak chip was busy with geometry, which no preset touched. Measured on
+the Ryzen 7 7800X3D's own graphics (2 compute units, far under any gaming card), 1920x1080 windowed, vsync off, `--perf-spots --settled --qa-presets`:
+
+| Spot | High, ms | Med, ms | Low, ms | Low against High |
+|---|---|---|---|---|
+| indoors by the hearth | 278 | 160 | 84 | 3.3 times faster |
+| yard, looking at the inn | 291 | 163 | 71 | 4.1 times faster |
+| yard, midnight, snow | 282 | 162 | 66 | 4.3 times faster |
+
+Before, by the hearth only (cut-short run, not settled): 330 / 285 / 164 ms, so Low was 2 times faster than High and Med 1.2 times.
+On the RTX 4080 SUPER the processor is the limit and the presets still differ little: Main Street 6.4 / 5.7 / 5.3 ms (158 / 177 / 188 fps), with
+graphics time 5.4 / 3.5 / 2.2 ms. That run switches every 4 s, so the smaller crowds of Med and Low had not gone home yet and are not in those numbers.
+
+What did it, on Low unless it says otherwise:
+1. Shadows: the porch light drew 2.9 million triangles into its shadow map. It sees only a box inside the log walls now (`Quality.lamp`,
+   `Fire.LAMP_LAYER`), so its light stays out of the room. The sun has one 25 m shadow instead of two to 45 m: 4.4 to 0.7 million triangles with it.
+2. The pines had no simpler versions (the importer could make none), 7,000 triangles each at any distance. `Pines._with_far` puts the far pine
+   in as one, for every place that plants them. High changes only past about 120 m at 1080p.
+3. Hidden footprints (`NpcPrints`) were drawn all the time, 245,000 triangles a frame. Not any more, on any preset.
+4. Snow and clay skip their fine noise (`snow_cheap`, `ck_cheap`). Boot trails stay.
+5. Resolution 60% on Low and 85% on Med, the mittens too. Med uses SMAA without MSAA, never 2x MSAA (stripes in the fog).
+6. The Crowds row: 35% of the town's background walkers on Low, 70% on Med.
+
+Tools: `--qa-presets` with `--perf-spots` or `--perf-town` measures the presets by turns (`QA_PRESET_PICS=<folder>` saves a picture of each).
+`--gpu-index 1` before the `--` picks a second graphics chip. `QA_PERF_FRAMES=6` keeps `--perf-ablate` short on a slow one.
+Do not limit the game to a few processor threads to imitate a weak processor: the frame times jumped about and meant nothing.
+Left: the town and the road on a weak chip (the town run did not finish loading in time), a real low-end PC or Steam Deck, and what is left on
+Low: mountains (0.5 million triangles) and the inn itself.

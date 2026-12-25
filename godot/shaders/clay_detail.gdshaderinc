@@ -1,6 +1,7 @@
 // The clay's own surface near the camera (cabin-keeper/blender/build_clay_detail.py): thumb dents, prints, grain, laid on from the three sides
 // so it needs no UVs. A building's own map runs to about 5 mm a pixel; this carries on below that. Christian, 2026-12-22.
 global uniform sampler2D ck_clay : repeat_enable, filter_linear_mipmap_anisotropic;
+global uniform float ck_cheap;   // 1 on the Low quality preset (Quality.renderer): the close surface is skipped
 const float CLAY_TILE = 1.25;    // one over the tile's 0.8 m
 const float CLAY_FAR = 11.0;     // metres: past this there is nothing of it to see, and nothing is read
 
@@ -8,7 +9,7 @@ const float CLAY_FAR = 11.0;     // metres: past this there is nothing of it to 
 void clay_detail(vec3 p, inout vec3 n, inout vec3 albedo, float dist, float amount) {
 	vec3 q = p * CLAY_TILE;
 	vec3 qx = dFdx(q), qy = dFdy(q);
-	float near = (1.0 - smoothstep(CLAY_FAR * 0.2, CLAY_FAR, dist)) * amount;
+	float near = (1.0 - smoothstep(CLAY_FAR * 0.2, CLAY_FAR, dist)) * amount * (1.0 - ck_cheap);
 	if (near <= 0.0) {
 		return;
 	}

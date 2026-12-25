@@ -14,7 +14,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],

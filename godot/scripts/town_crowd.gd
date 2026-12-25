@@ -41,9 +41,9 @@ static func target(hour: float) -> int:
 	return 3 if hour < 24.0 else 1
 
 
-## `target`, thinned by a storm.
+## `target`, thinned by a storm and by the Crowds setting.
 func wanted(hour: float) -> int:
-	return ceili(target(hour) * 0.5) if _life().stormy() else target(hour)
+	return ceili(target(hour) * Quality.crowd() * (0.5 if _life().stormy() else 1.0))
 
 
 func enable(on: bool) -> void:

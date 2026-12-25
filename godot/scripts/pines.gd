@@ -72,9 +72,11 @@ static func _tripo_mesh(kind: String) -> Mesh:
 		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
 		_tripo[kind] = null
 		if mi:
-			var m := mi.mesh.duplicate() as Mesh
+			var far := (src.find_child("Tree_farMesh", true, false) as MeshInstance3D).mesh
+			var m := (_with_far(mi.mesh, far) if kind.begins_with("Tree_pine") else mi.mesh.duplicate()) as Mesh
 			var sm := ShaderMaterial.new()
 			sm.resource_name = "TripoPine"
+			sm.set_shader_parameter("tex_far", (far.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 			sm.shader = TRIPO_SHADER
 			sm.set_shader_parameter("tex", (m.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 			sm.set_shader_parameter("height", m.get_aabb().end.y)
@@ -83,6 +85,34 @@ static func _tripo_mesh(kind: String) -> Mesh:
 			_tripo[kind] = m
 		src.free()
 	return _tripo[kind]
+
+
+## `near` with the far pine (1,300 triangles for 7,000) as its simpler version: the importer could make none for these. Godot swaps it in by
+## size on screen and the Detail setting: at 1080p from about 120 m on High, 50 m on Med and 20-30 m on Low.
+const FAR_EDGE := 0.085
+static func _with_far(near: Mesh, far: Mesh) -> ArrayMesh:
+	var a := near.surface_get_arrays(0)
+	var b := far.surface_get_arrays(0)
+	var n: int = a[Mesh.ARRAY_VERTEX].size()
+	var size := near.get_aabb().size / far.get_aabb().size   # as tall and as wide as the pine it stands for
+	size.x = (size.x + size.z) * 0.5
+	size.z = size.x
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = a[Mesh.ARRAY_VERTEX] + Transform3D(Basis.from_scale(size), Vector3.ZERO) * (b[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var normals: PackedVector3Array = b[Mesh.ARRAY_NORMAL]
+	for i in normals.size():
+		normals[i] = (normals[i] / size).normalized()   # stretched the other way round, or the light and snow fall wrong
+	out[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL] + normals
+	out[Mesh.ARRAY_TEX_UV] = a[Mesh.ARRAY_TEX_UV] + Transform2D(0.0, Vector2(4.0, 0.0)) * (b[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+	out[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
+	var idx := PackedInt32Array()
+	for i in b[Mesh.ARRAY_INDEX]:
+		idx.append(i + n)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {FAR_EDGE: idx})
+	m.surface_set_material(0, near.surface_get_material(0))
+	return m
 
 
 static func look(kind: String, mesh: Mesh) -> Mesh:
