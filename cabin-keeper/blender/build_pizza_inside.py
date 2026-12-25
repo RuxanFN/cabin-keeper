@@ -134,7 +134,7 @@ def _(c):   # garlic, salami, peppers
 @piece('sacks', 1.4, 4200, (3.78, 6.35, FL, -58), vox=.0022)
 def _(c):
     for x, y, z, a in ((-.18, .05, 0, 5), (.20, .06, 0, -7), (.02, .06, .40, 3)):
-        with c.at((x, y, z), az=a): c.box((0, 0, 0), (.36, .26, .42), wood(0xEFE4CC, 0xCDBB94, 14, .5), .07, sag=.02); c.ball((0, 0, .44), (.10, .06, .035), 0xE0D0AC, .02); c.text('FLOUR', (0, -.132, .23), .080, GRN, .006)
+        with c.at((x, y, z), az=a): c.box((0, 0, 0), (.36, .26, .42), wood(0xEFE4CC, 0xCDBB94, 14, .5), .07, sag=.02); c.ball((0, 0, .44), (.10, .06, .035), 0xE0D0AC, .02); c.text('FLOUR', (0, -.132, .23), .058, GRN, .006)
     crate_ = c.at((.02, -.36, 0), az=8); crate_.__enter__(); crate(c, .46, .30, .20); rng = np.random.default_rng(3); [c.ball((x, y, .185 + .035 * ((i * 3) % 2)), .052, wood(0xD0382A, 0xA0261C, 20, .4), .003) for i, (x, y) in enumerate([(a, b) for a in (-.15, -.05, .05, .15) for b in (-.07, .05)])]; crate_.__exit__()
 @piece('mousedoor', .5, 1500, (-IX + .058, 4.72, FL + .14, 90), vox=.0021)
 def _(c):   # the reason there is a pie called MOUSE TRAP

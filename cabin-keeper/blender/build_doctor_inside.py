@@ -87,7 +87,7 @@ def _(c):
 def _(c):
     [c.box((0, -.02, z), (.68, .04, .035), OAK2, .01) for z in (-.53, .50)]
     with painted(c, .62, 1.02, -.016, .3): c.box((0, .16, -.52), (.64, .01, 1.06), 0xF8F5EC, .001); [c.text(t, (0, .15, z), s, INK, .004) for t, z, s in (('M', .33, .20), ('O O', .12, .13), ('S E M', -.04, .10), ('A P L E', -.17, .075), ('F A L L S', -.28, .055), ('S N O W Y', -.37, .040))]
-@piece('height', 1.7, 2200, (-2.72, Y1 - .04, FL + 1.32, 0))
+@piece('height', 1.7, 2200, (-2.72, Y1 - .085, FL + 1.32, 0))
 def _(c):   # how tall is that in giraffes
     def art(p):
         x, z = p.x, p.z; p.tone((-.8, 0xBFDCC0), (-.55, 0xD8ECD8), (.8, 0xCFE4F0)); q = lambda d: (p.lay(d, 0xF0C466), p.lay(np.maximum(d + .004, .10 - np.abs(np.sin(x * 34 + 2 * np.sin(z * 9)) * np.sin(z * 27 + 1.5 * np.sin(x * 20))) + .22), 0xB4763A))
@@ -137,7 +137,7 @@ def _(c):   # the actual medicine
     q = wood(OAK, OAK2); [c.box((0, 0, z), (.62, .40, .035), q, .012) for z in (.22, .74)]; [c.rod((x, y, .07), (x, y, .92 if y > 0 else .78), .016, BRASS) for x in (-.28, .28) for y in (-.17, .17)]; c.rod((-.28, .17, .91), (.28, .17, .91), .016, BRASS); [c.ball((x, y, .038), (.036, .018, .036), BLACK) for x in (-.28, .28) for y in (-.17, .17)]
     p = wood(0xC8463A, 0x8E2A22, 10, .4); c.lathe([(0, 0), (.125, 0), (.145, .03), (.145, .19), (0, .19)], p, (-.11, .0, .775), .010); c.lathe([(0, .185), (.150, .185), (.140, .205), (.05, .235), (0, .235)], p, (-.11, 0, .775), .006); c.ball((-.11, 0, 1.025), .018, BLACK); [c.torus((-.11 + g * .155, 0, .905), .024, .009, BLACK, 1) for g in (-1, 1)]; c.rod((-.02, -.05, .99), (.05, -.11, 1.09), .008, STEEL)
     for k in range(4): c.cup((.16, .02, .775 + k * .026), .070, .045, (0x4F7F92, CREAM, 0xE9B53E, CREAM)[k], .006, .036)
-    c.cup((.05, -.13, .775), .056, .042, CREAM, .006, .034, fill=0xE8A24A); [c.box((x, 0, .255), (.20, .26, .10), w, .03) for x, w in ((-.16, wood(CREAM, 0xD2C6A8, 40, .5)), (.12, wood(0xBFD8CC, 0x8EB2A2, 40, .5)))]; c.box((0, -.208, .665), (.54, .014, .090), CREAM, .005); c.text('ONE BOWL PER SNIFFLE', (0, -.217, .708), .031, 0xB4472F, .004)
+    c.cup((.05, -.13, .775), .056, .042, CREAM, .006, .034, fill=0xE8A24A); [c.box((x, 0, .255), (.20, .26, .10), w, .03) for x, w in ((-.16, wood(CREAM, 0xD2C6A8, 40, .5)), (.12, wood(0xBFD8CC, 0x8EB2A2, 40, .5)))]; c.box((0, -.208, .665), (.54, .014, .090), CREAM, .005); c.text('ONE BOWL PER SNIFFLE', (0, -.217, .706), .027, 0xB4472F, .004)
 @piece('crutches', 1.7, 2600, (IX - .12, 4.62, FL, -90), vox=.0022)
 def _(c):
     q = wood(PINE, PINE2)
