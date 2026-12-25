@@ -456,10 +456,8 @@ func sync_pail() -> void:
 
 
 func make_fish(kind: String) -> Node3D:
-	var f := clone("extras", "Fish_" + kind)
-	if f == null:
-		f = clone("extras", "Fish_trout")
-	return f
+	var f := Hands.clone_item("Fish_" + kind)
+	return f if f else Hands.clone_item("Fish_trout")
 
 
 # ---------------------------------------------------------------- the pail (1.0 fishBag, fishTake, sellFish)

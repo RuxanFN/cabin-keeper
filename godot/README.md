@@ -568,7 +568,7 @@ rod: `g.hasRod`), the brazier (E lights it with a log: `n.brazier`, warms the ke
 (`g.fishBag`, `take_fish`, `sell_fish`, `sell_all`). `scripts/fishing.gd` (`Fishing`): E at the water casts, a nibble is only a
 nibble (E then scares it off), E on the bite sets the hook, then the reel: move the mouse to keep the ring over the fish, hold E (or
 the left button) to wind in, too far or too hard and the line snaps, the green zone fills the bar (`need` seconds); the rod and bait
-upgrades widen the green and speed up bites. A catch goes in the pail and `g.fish`; 6% of the time it is a find (boot, bottle,
+upgrades widen the green and speed up bites. A catch goes in `g.fish` and hangs on the line till you take it, then in the pail; 6% of the time it is a find (boot, bottle,
 Emil's watch). `data/fish_data.gd` is `FISH_TYPES` and the bite weights (storm, hour, event, bait). The pail feeds the cooking
 basket (`ing_prompt("fish")` in `cooking.gd`).
 Left for other PRs: `Quests.event("fish")` and Old Halvard's `halvardSell` conversation (PR 12, TODO lines in `fishing.gd` and
@@ -582,9 +582,16 @@ Ada's rod is clay (Christian, 2026-12-24): `clay_rod.glb`, `cabin-keeper/blender
 (`ReelSpin`) turns, and its shaft bends by two shape keys, `Bend` and `Side`. **Moving it:** `rod_anim.gd` (`RodAnim`) turns it about the grip, whips the
 shaft behind a quick move and carries `RodTip`, where the cast line starts, along with the bend. `fishing.gd` only says what the rod is doing, in
 `Hands.rod_pose` (`_pose_rod`, `cast_pose`): back over the shoulder, thrown, held out, bite, strike, reel, catch. While you wind, the left mitten goes
-round on the crank (`Hands._crank_arm`). After you stop, the line winds in (`_line_in`), and `LakePond` holds still until then (`Fishing.busy`). The rod,
+round on the crank (`Hands._crank_arm`). The right one holds the cork in a hammer grip of its own (`HAND_ROD`, `FORE_ROD`, `DEEP_ROD` in `hands.gd`), the same however the rod swings: left to follow the forearm, the fist turned palm up. After you stop, the line winds in (`_line_in`), and `LakePond` holds still until then (`Fishing.busy`). The rod,
 bobber, line and catch have physics interpolation off: they move every frame, and smoothed they came apart. Pictures of every step:
 `godot --path godot -- --inn --hour 13 --rod-shots <existing dir>` (`screenshots/clay_rod/clay_rod.jpg`); in its places: `--item-shots`.
+
+The fish are clay (Christian, 2026-12-25): `clay_fish.glb`, `cabin-keeper/blender/build_clay_fish.py` (2 min, then import and `tools/tripo/vram.sh`), all ten
+on one map; `Hands.clone_item("Fish_<kind>")` gives them to the line, the pail, the notebook and the bear. Shape key `Flop` curls one to a side. The three
+finds and 1.0's fish are still in `extras`. **On the line:** `line_catch.gd` (`LineCatch`, `Hands.line`) hangs the catch from the rod's tip as a weight on a
+string, swung by how you walk and turn. `g.lineCatch` (saved) says what is there, so it stays with another tool out, in another scene or the next
+day; you can't cast till it is off. It hangs out to the left: `Hands` leaves the rod where it is while you look round (`CATCH_TURN`, `CATCH_UP`, `CATCH_DOWN`),
+so you turn to it, and only then does `Player._pick_target` offer it: E or a click puts it in the pail. A rod put in the trunk or given back drops it in the pail. Pictures: `screenshots/clay_fish/`, taken with `--rod-shots`.
 
 ## Biscuit the cat (port PR 11)
 - `scripts/cat.gd` (`Cat`, a child of the inn, 1.0 cabin coordinates): the brain from 1.0's `catBrain`/`catDecide`/`catHelper`.
