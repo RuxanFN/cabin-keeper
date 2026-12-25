@@ -1,5 +1,5 @@
 """
-The seven walk-in buildings of the east side (Christian, 2026-12-24): their measurements, once. town_map.py makes the bare shells from them (colliders,
+The eight walk-in buildings of the east side (Christian, 2026-12-24): their measurements, once. town_map.py makes the bare shells from them (colliders,
 window glass, ceilings) and stands them in town; build_<key>.py and build_<key>_inside.py sculpt the clay on them.
 Metres, Blender's axes, the shop's own space: the front wall at y 0 facing -Y, z 0 the ground. Openings are (x0, x1, z0, z1).
 """
@@ -25,4 +25,6 @@ EAST = {
         panes=_win([(-3.90, -2.65), (-2.55, -1.30), (-1.20, .05)], .95, 2.60), gaps=[], pad=0, solid=[]),
     'doctor': NS(name='Doctor', X=880, at=(153.2, 14.1, 1.3), w=8.0, d=8.0, FL=.30, CH=3.2, RF=3.4, FH=3.4, door=(-.52, .52, .30, 2.45), steps=True,
         panes=_win([(-3.15, -1.45), (1.45, 3.15)], 1.00, 2.45), gaps=[], pad=0, solid=[]),
+    'music': NS(name='Music', X=910, at=(122.0, -21.1, 1.6), w=10.0, d=9.0, FL=.06, CH=3.3, RF=3.7, FH=5.0, door=(2.95, 3.95, .06, 2.45), steps=False,
+        panes=_win([(-4.50, -2.62), (-2.50, -.62), (-.50, 1.38)], .55, 2.75), gaps=[], pad=0, solid=[]),
 }

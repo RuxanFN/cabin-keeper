@@ -1093,7 +1093,7 @@ for k, (hx, hz) in enumerate(LOTS):
 SPEC.append(('clothing', 'clothing', at(126, -5, 1.2, ALLR), 9.0, 8.0, dict()))
 LOTS_EAST = [
     (108.1, -8.6, 2.6, 7.5, 6.5, 2, 'front'), (182.9, -14.7, 1.6, 9, 9, 1, 'flat'), (194.0, -22.1, 3.7, 7, 8, 2, 'front'),
-    (109.4, -28.2, 4.3, 9, 6.5, 1, 'front'), (122.0, -21.1, 1.6, 10, 9, 2, 'side'),
+    (109.4, -28.2, 4.3, 9, 6.5, 1, 'front'),
     (132.4, 33.0, 1.2, 9, 8, 1, 'flat'), (125.6, 46.3, 4.5, 7.5, 7, 1, 'front'), (116.7, 60.2, 3.0, 7.5, 7, 1, 'side'),
     (103.2, 67.5, 3.3, 7, 7, 1, 'side'), (73.0, 74.9, 3.0, 9, 8, 2, 'side'), (135.0, 67.3, 3.7, 7.5, 6.5, 2, 'side'), (102.8, 87.6, 4.3, 7, 8, 1, 'front'),
     (89.3, 89.4, 2.9, 7, 7, 2, 'front'), (77.0, 91.5, 2.8, 7, 7, 1, 'front'),
@@ -1111,7 +1111,7 @@ LOT_KEYS = ['lot%02d' % (k + 1) for k in range(len(LOTS_EAST))]
 for k_, (lx_, lz_, sb_, w_, d_, st_, rf_) in zip(LOT_KEYS, LOTS_EAST): SPEC.append((k_, 'lot', at(lx_, lz_, sb_, ALLR), w_, d_, dict(st=st_, roof=rf_, seed=int(k_[3:]))))
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
-from east_shops import EAST   # the seven walk-in buildings of the new side (Town_cinema..Town_doctor, shop_cinema.tscn..): their shells here, their clay build_<key>.py
+from east_shops import EAST   # the eight walk-in buildings of the new side (Town_cinema..Town_doctor, shop_cinema.tscn..): their shells here, their clay build_<key>.py
 for e_ in EAST.values(): clay_shell(e_.name, e_.X, e_.w, e_.d, .22, e_.FL, e_.CH, e_.RF, e_.FH, e_.panes, e_.door, (0, e_.d / 2, e_.CH - .4), (0, e_.d - 2, e_.FL), solid=e_.solid, steps=e_.steps, gaps=e_.gaps)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),

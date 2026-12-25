@@ -181,7 +181,7 @@ def patch(on_, word, cx, cz, col, ink, w=.0290, h=.0150, px=.0032, tilt=.34, thi
     Y0 = front(on_, cx, cz) - lift
     P(lambda x, y, z: smax((np.hypot((x - cx) / w, (z - cz) / h) - 1) * h, np.abs(y - Y0 - tilt * (x - cx)) - thick, .002),
       lambda x, y, z: mix(mix(paint(len(x), col), ink, 1.0 * (np.hypot((x - cx) / w, (z - cz) / h) > .86)), ink, 1.0 * letters(word, x, z, cx, cz, px)), (cx - w - .01, cx + w + .01, Y0 - .03, Y0 + .03, cz - h - .01, cz + h + .01), .0005)
-FONT = {'D': (6, 5, 5, 5, 6), 'O': (7, 5, 5, 5, 7), 'T': (7, 2, 2, 2, 2), 'R': (6, 5, 6, 5, 5), 'A': (2, 5, 7, 5, 5), 'Y': (5, 5, 2, 2, 2), 'E': (7, 4, 6, 4, 7), 'L': (4, 4, 4, 4, 7)}
+FONT = {'D': (6, 5, 5, 5, 6), 'O': (7, 5, 5, 5, 7), 'T': (7, 2, 2, 2, 2), 'R': (6, 5, 6, 5, 5), 'A': (2, 5, 7, 5, 5), 'Y': (5, 5, 2, 2, 2), 'E': (7, 4, 6, 4, 7), 'L': (4, 4, 4, 4, 7), 'U': (5, 5, 5, 5, 7)}
 def letters(word, x, z, cx, cz, px):   # 1 where a small block letter is, seen from the front
     i = np.floor((x - cx) / px + len(word) * 2 - .5).astype(int); j = np.floor((cz - z) / px + 2.5).astype(int); on = np.zeros(np.shape(x), bool)
     for n, ch in enumerate(word):

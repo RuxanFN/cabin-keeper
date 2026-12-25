@@ -287,7 +287,7 @@ func inv_items() -> Array:
 func _sync_sel() -> void:
 	var n: Dictionary = GameState.n
 	var a := inv_items()
-	var added := a.filter(func(k): return k not in _last_inv)
+	var added := a.filter(func(k): return k not in _last_inv and (k != "guitar" or not _last_inv.is_empty()))   # a loaded game doesn't start with the guitar out
 	if added.size() > 0:
 		n["sel"] = added[-1]
 		n["handsFree"] = false

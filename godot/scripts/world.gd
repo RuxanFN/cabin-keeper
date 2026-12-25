@@ -645,7 +645,7 @@ func _town_checks(ok: String) -> void:
 		var wrong: String = await town.get_node("Clothing").walk_in_check(player)
 		NightClock.hold = -1.0
 		return wrong)
-	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's seven doors, its panel; cinema.gd's bulbs and film
+	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's eight doors, its panel; cinema.gd's bulbs and film
 		NightClock.hold = 16.0   # open, whatever the hour the run got to
 		for s in CheckShopProps.EAST:
 			var why: String = await town.get_node(s).walk_in_check(player)
@@ -672,6 +672,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("train", func(): return CheckTrain.run(road.get_node("ValleyTrain"), player))   # valley_train.gd: its hours, the line, the mountains
 	await CheckRun.part("time", func(): return CheckTime.run(get_tree(), road.get_node("ValleyTrain")))   # the F9 cheat's hour, and what follows the clock
 	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
+	await CheckRun.part("guitar", func(): return await (get_tree().get_first_node_in_group("guitar") as Guitar).check())   # guitar.gd: chords in tune, strums in order, bought, held, played
 	CheckRun.finish(get_tree(), ok)
 
 

@@ -40,6 +40,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.52)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
 	add_child(ShootingStars.new())   # 2.0: shooting stars on clear nights, and Linnea's wishes
+	add_child(Planes.new())   # little planes over on clear days, some with an advertisement
 	await LoadingScreen.step(0.55)
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	await LoadingScreen.step(0.57)
@@ -94,6 +95,10 @@ func _ready() -> void:
 		var sts: Node = load("res://tools/star_shots.gd").new()
 		sts.dir = args[args.find("--star-shots") + 1]
 		add_child(sts)
+	if "--music-shots" in args:   # tools/music_shots.gd: the guitar held and played, the planes overhead
+		var mus: Node = load("res://tools/music_shots.gd").new()
+		mus.dir = args[args.find("--music-shots") + 1]
+		add_child(mus)
 	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
 		var fxs: Node = load("res://tools/fx_shots.gd").new()
 		fxs.dir = args[args.find("--fx-shots") + 1]
@@ -470,6 +475,11 @@ func _check_stars() -> void:
 		CheckRun.fail("shooting stars: " + bad)
 	else:
 		print("shooting stars: ok (three wishes, none in fog, by day or without the chart)")
+	bad = ($Planes as Planes).check()
+	if bad != "":
+		CheckRun.fail("planes: " + bad)
+	else:
+		print("planes: ok (%d banners, all readable from the ground)" % Planes.ADS.size())
 	CheckRun.yard_left -= 1
 
 
