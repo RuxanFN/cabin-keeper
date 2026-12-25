@@ -1,6 +1,6 @@
 class_name ArcadeGames
-## The arcade's cabinet games (arcade.gd runs them): each is a Node2D drawn at 160x120 into its cabinet's SubViewport, so
-## the same picture shows on the cabinet's screen in the room and, while you play, big in the middle of yours. All four
+## The arcade's cabinet games (arcade.gd runs them): each is a Node2D drawn at 320x240 into its cabinet's SubViewport (the
+## rules think in 160x120, `X2` turns one into the other; the art is tools/bake_arcade_art.py's assets/arcade/), so the same picture shows on the cabinet's screen in the room and, while you play, big in the middle of yours. All four
 ## are original to Maplewood Falls. When nobody is playing, a bot plays behind the title (the attract mode).
 ##   Cocoa Catch    slide a mug left and right under falling marshmallows and candy canes; icicles crack it
 ##   Sled Hop       a sled runs down the hill: Space hops the rocks and logs, stars in the air are a bonus
@@ -8,6 +8,7 @@ class_name ArcadeGames
 ##   Star Sweep     fly a little saucer round the arena gathering stars while comets bounce about
 ## `tick(dt, inp)` with inp {x, y (-1..1), a (Space pressed this frame)}. `tickets()` is what a finished game pays.
 
+const X2 := 2.0
 const W := 160.0
 const H := 120.0
 const NAMES := {"cocoa": "COCOA CATCH", "sled": "SLED HOP", "pancake": "PANCAKE TOWER", "star": "STAR SWEEP"}
@@ -77,24 +78,47 @@ class Game extends Node2D:
 	var t := 0.0
 	var over_t := 0.0
 	var rng := RandomNumberGenerator.new()
-	var fx := Callable()   ## arcade.gd's beeps: fx.call("blip" | "hurt" | "jump" | "over")
+	var fx := Callable()   ## arcade.gd's sounds: fx.call("start" | "over" | "tick" | ...), assets/sfx/pads/arc_*
 	var font: Font = load(UiStyle.PIXEL)
+	var bits: Array = []   ## flying specks: [at, speed, life left, life, colour, size, gravity], in screen pixels like all below
+	var pops: Array = []   ## words floating up: [at, text, colour, life left]
+	var shake := 0.0       ## s of screen shake left
+	var _told := 0         ## tickets counted up so far on the game-over card
+	static var _art := {}
 
 	func reset() -> void:
 		over = false
 		score = 0
 		t = 0.0
 		over_t = 0.0
+		bits = []
+		pops = []
+		shake = 0.0
+		_told = 0
 		_reset()
 
 	func tick(dt: float, inp: Dictionary) -> void:
 		t += dt
 		if over:
 			over_t += dt
+			var n := mini(tickets(), int(maxf(over_t - 0.7, 0.0) * maxf(14.0, tickets())))
+			if n != _told:
+				_told = n
+				_sound("tick")
 			if not playing and over_t > 2.0:
 				reset()   # the attract mode starts again
 		else:
 			_step(dt, inp if playing else _bot())
+		shake = maxf(shake - dt, 0.0)
+		for b in bits:
+			b[1].y += b[6] * dt
+			b[0] += b[1] * dt
+			b[2] -= dt
+		bits = bits.filter(func(b): return b[2] > 0.0)
+		for p in pops:
+			p[0].y -= 26.0 * dt
+			p[3] -= dt
+		pops = pops.filter(func(p): return p[3] > 0.0)
 		queue_redraw()
 
 	func end() -> void:
@@ -112,21 +136,79 @@ class Game extends Node2D:
 	func _draw() -> void:
 		_paint()
 		if playing:
-			_text("%06d" % score, Vector2(4, 9), CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+			_text(str(score), Vector2(8, 20), CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 		if not playing:
-			draw_rect(Rect2(0, 44, W, 34), Color(0, 0, 0, .6))
-			_text(ArcadeGames.NAMES[key], Vector2(0, 58), Color("#ffd040"))
-			if int(t * 2.0) % 2 == 0:
-				_text("PRESS E", Vector2(0, 72), CREAM)
+			var logo := _tex("logo")
+			_at(Vector2(160, 66 + roundf(sin(t * 1.6) * 2.0)), logo.get_size() / 2.0)
+			draw_texture(logo, Vector2.ZERO)
+			_at()
+			draw_texture(_shared("press"), Vector2(108, 134))
+			if fmod(t, 1.0) < 0.65:
+				_text("PRESS E", Vector2(0, 151), Color("#ffe08a"))
 		elif over:
-			draw_rect(Rect2(0, 40, W, 42), Color(0, 0, 0, .7))
-			_text("GAME OVER", Vector2(0, 54), Color("#ff4fb0"))
-			_text("SCORE %d" % score, Vector2(0, 65), CREAM)
-			_text("%d TICKETS" % tickets(), Vector2(0, 76), Color("#ffd040"))
+			_card()
+
+	## The game-over card: drops in, then the tickets count up.
+	func _card() -> void:
+		var k := clampf(over_t / 0.35, 0.0, 1.0)
+		draw_rect(Rect2(0, 0, 320, 240), Color(0.05, 0.03, 0.12, 0.5 * k))
+		var y := roundf(lerpf(-120.0, 62.0, 1.0 - pow(1.0 - k, 3.0)))
+		draw_texture(_shared("card"), Vector2(66, y))
+		var o := _shared("over")
+		draw_texture(o, Vector2(roundf(160 - o.get_width() / 2.0), y - 14))
+		_text("SCORE %d" % score, Vector2(0, y + 54), CREAM)
+		var s := "+%d" % _told
+		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var x := roundf(160 - (w + 28) / 2.0)
+		draw_texture(_shared("ticket"), Vector2(x, y + 82))
+		_text(s, Vector2(x + 28, y + 95), Color("#ffdc7a"), HORIZONTAL_ALIGNMENT_LEFT)
+
+	func _tex(part: String) -> Texture2D:
+		return _shared(key + "_" + part)
+
+	static func _shared(file: String) -> Texture2D:
+		if not _art.has(file):
+			_art[file] = load("res://assets/arcade/%s.png" % file)
+		return _art[file]
+
+	## Draw from here on with `pivot` of the picture at `at`, on whole pixels; nothing puts it back.
+	func _at(at := Vector2.ZERO, pivot := Vector2.ZERO, scl := Vector2.ONE, rot := 0.0) -> void:
+		var xf := Transform2D(rot, scl, 0.0, at.round())
+		draw_set_transform_matrix(xf * Transform2D(0.0, -pivot.floor()))
+
+	## One frame of a strip.
+	func _spr(part: String, frames: int, frame: int, at: Vector2, pivot := Vector2.INF, scl := Vector2.ONE, rot := 0.0, tint := Color.WHITE) -> void:
+		var tx := _tex(part)
+		var sz := Vector2(tx.get_width() / float(frames), tx.get_height())
+		_at(at + _jolt(), sz / 2.0 if pivot == Vector2.INF else pivot, scl, rot)
+		draw_texture_rect_region(tx, Rect2(Vector2.ZERO, sz), Rect2(Vector2(sz.x * posmod(frame, frames), 0), sz), tint)
+		_at()
+
+	func _jolt() -> Vector2:
+		return Vector2(roundf(sin(t * 90.0) * 6.0 * shake), roundf(cos(t * 70.0) * 5.0 * shake))
+
+	## `n` specks thrown out from `at`.
+	func _burst(at: Vector2, n: int, cols: Array, speed: float, grav := 260.0, up := 0.0, life := 0.6) -> void:
+		for _k in n:
+			var v := Vector2.from_angle(randf() * TAU) * speed * randf_range(0.35, 1.0) - Vector2(0, up)
+			var l := life * randf_range(0.6, 1.0)
+			bits.append([at, v, l, l, Color(cols[randi() % cols.size()]), 2 + randi() % 3, grav])
+
+	func _pop(at: Vector2, s: String, c: Color) -> void:
+		pops.append([at, s, c, 0.8])
+
+	func _paint_fx() -> void:
+		for b in bits:
+			var s: float = ceilf(b[5] * minf(b[2] / b[3] * 2.0, 1.0))
+			draw_rect(Rect2((b[0] as Vector2).round(), Vector2(s, s)), b[4])
+		for p in pops:
+			_text(p[1], (p[0] as Vector2).round() - Vector2(160, 0), Color(p[2], minf(p[3] * 4.0, 1.0)))
 
 	func _text(s: String, at: Vector2, c: Color, al := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-		draw_string(font, at + Vector2(1, 1), s, al, W if al == HORIZONTAL_ALIGNMENT_CENTER else -1.0, 8, Color(0, 0, 0, .8))
-		draw_string(font, at, s, al, W if al == HORIZONTAL_ALIGNMENT_CENTER else -1.0, 8, c)
+		var w := 320.0 if al == HORIZONTAL_ALIGNMENT_CENTER else -1.0
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2), Vector2(0, 2)]:
+			draw_string(font, at + o, s, al, w, 16, Color(0.08, 0.05, 0.16, c.a))
+		draw_string(font, at, s, al, w, 16, c)
 
 	func _star(c: Vector2, r: float, col: Color) -> void:
 		var p := PackedVector2Array()
@@ -155,8 +237,16 @@ class CocoaGame extends Game:
 	var lives := 3
 	var spawn := 0.0
 	var hurt := 0.0
+	var caught := 0    # marshmallows in the mug: a full one is drunk and starts again
+	var bump := 0.0    # s left of the mug's squash after a catch
+	var lean := 0.0
+	const BUMP := 0.3
+	const SMOKE := [Vector2(71, 138), Vector2(129, 132), Vector2(218, 133), Vector2(280, 131)]   # over the picture's chimneys
 
 	func _reset() -> void:
+		caught = 0
+		bump = 0.0
+		lean = 0.0
 		mx = 80.0
 		items = []
 		lives = 3
@@ -175,6 +265,8 @@ class CocoaGame extends Game:
 			var r := rng.randf()
 			items.append([rng.randf_range(8.0, W - 8.0), -6.0, 0 if r < .6 else (1 if r < .7 else 2), rng.randf_range(30.0, 42.0) * pace])
 		hurt = maxf(hurt - dt, 0.0)
+		bump = maxf(bump - dt, 0.0)
+		lean = lerpf(lean, float(inp.x) * 0.1, 1.0 - exp(-12.0 * dt))
 		for it in items.duplicate():
 			it[1] += it[3] * dt
 			if it[1] > 98.0 and it[1] < 110.0 and absf(it[0] - mx) < 12.0:
@@ -182,14 +274,36 @@ class CocoaGame extends Game:
 				if it[2] == 2:
 					lives -= 1
 					hurt = .6
-					_sound("hurt")
+					shake = 0.35
+					caught = 0
+					_burst(Vector2(it[0] * X2, 206), 16, ["#93cdf6", "#ffffff", "#5f93dc"], 130.0, 320.0, 60.0)
+					_burst(Vector2(mx * X2, 208), 12, ["#7d4230", "#a8623e", "#fff6ec"], 90.0, 320.0, 70.0)
+					_sound("ice")
 					if lives <= 0:
 						end()
 				else:
 					score += 1 if it[2] == 0 else 3
-					_sound("blip")
-			elif it[1] > H + 6.0:
+					bump = BUMP
+					var at := Vector2(mx * X2, 200)
+					if it[2] == 0:
+						caught += 1
+						_burst(at, 7, ["#7d4230", "#a8623e", "#ffffff"], 60.0, 300.0, 60.0, 0.45)
+						_pop(at - Vector2(0, 14), "+1", CREAM)
+						_sound("marsh")
+						if caught % 7 == 0:   # a full mug
+							_burst(at - Vector2(0, 10), 22, ["#ffe08a", "#ffb648", "#ffffff"], 110.0, 120.0, 40.0, 0.8)
+					else:
+						_burst(at, 12, ["#e0483e", "#fff6ec", "#ffe08a"], 95.0, 200.0, 50.0)
+						_pop(at - Vector2(0, 14), "+3", Color("#ffe08a"))
+						_sound("cane")
+			elif it[1] > 114.0:   # past the mug: it lands on the rail
 				items.erase(it)
+				var g := Vector2(it[0] * X2, 226)
+				if it[2] == 2:
+					_burst(g, 14, ["#93cdf6", "#cdf0ff", "#ffffff"], 90.0, 300.0, 70.0, 0.5)
+					_sound("shatter")
+				else:
+					_burst(g, 8, ["#ffffff", "#d6e1fa"], 45.0, 200.0, 40.0, 0.4)
 
 	func _bot() -> Dictionary:
 		var target := mx
@@ -204,33 +318,43 @@ class CocoaGame extends Game:
 		return {"x": clampf((target - mx) / 6.0, -1.0, 1.0), "y": 0.0, "a": false}
 
 	func _paint() -> void:
-		draw_rect(Rect2(0, 0, W, H), Color("#141a3a"))
-		for k in 24:   # the night's stars, a slow twinkle
-			draw_rect(Rect2(fmod(k * 37.0, W), fmod(k * 23.0, 70.0), 1, 1), Color(1, 1, 1, .4 + .4 * sin(t * 2.0 + k)))
-		draw_circle(Vector2(30, 150), 70, Color("#dfe8f2"))
-		draw_circle(Vector2(130, 160), 80, Color("#cfdbe8"))
+		draw_texture(_tex("bg"), Vector2.ZERO)
+		for k in 9:   # a few of the stars twinkle
+			if fmod(t * 0.7 + k * 0.37, 1.0) < 0.16:
+				var p := Vector2(fmod(k * 73.0 + 21.0, 300.0) + 8.0, fmod(k * 31.0, 92.0) + 6.0)
+				draw_rect(Rect2(p - Vector2(1, 0), Vector2(3, 1)), Color("#f4f8ff"))
+				draw_rect(Rect2(p - Vector2(0, 1), Vector2(1, 3)), Color("#f4f8ff"))
+		for k in SMOKE.size():   # smoke off the chimneys, bending with the wind
+			for n in 14:
+				var a := fmod(t * 0.16 + n / 14.0 + k * 0.13, 1.0)
+				draw_circle((SMOKE[k] + Vector2(a * a * 22.0 + sin(a * 7.0 + k) * 2.0, -a * 40.0)).round(), roundf(1.0 + a * 5.0), Color(0.78, 0.76, 0.92, 0.2 * (1.0 - a)))
+		_snow(34, 14.0, 1.0, Color(0.68, 0.74, 0.93))
 		for it in items:
-			var p := Vector2(it[0], it[1])
+			var p := Vector2(it[0], it[1]) * X2
+			var turn := int(t * 7.0 + it[0])
 			match int(it[2]):
-				0:
-					draw_rect(Rect2(p - Vector2(3, 3), Vector2(7, 6)), Color("#fff6e8"))
-					draw_rect(Rect2(p + Vector2(-3, 2), Vector2(7, 1)), Color("#e6d6c2"))
-				1:
-					draw_rect(Rect2(p + Vector2(-1, -4), Vector2(2, 9)), Color("#f2f0ea"))
-					draw_rect(Rect2(p + Vector2(-1, -2), Vector2(2, 2)), Color("#e8342c"))
-					draw_rect(Rect2(p + Vector2(-1, 2), Vector2(2, 2)), Color("#e8342c"))
-					draw_rect(Rect2(p + Vector2(-1, -5), Vector2(5, 2)), Color("#e8342c"))
-				_:
-					draw_colored_polygon(PackedVector2Array([p + Vector2(-4, -6), p + Vector2(4, -6), p + Vector2(0, 6)]), Color("#9fe0ff"))
-		if hurt == 0.0 or int(t * 12.0) % 2 == 0:   # the mug: red, a handle, cocoa and steam
-			draw_rect(Rect2(mx - 10, 100, 20, 13), Color("#c8382e"))
-			draw_rect(Rect2(mx - 9, 101, 18, 2), Color("#6a3a22"))
-			draw_arc(Vector2(mx + 11, 106), 4, -PI / 2, PI / 2, 8, Color("#c8382e"), 2.0)
-			draw_rect(Rect2(mx - 10, 109, 20, 1), Color("#f2f0ea"))
-			for k in 2:
-				draw_rect(Rect2(mx - 4 + k * 6 + sin(t * 3.0 + k) * 1.5, 92 - fmod(t * 8.0 + k * 4.0, 6.0), 1, 3), Color(1, 1, 1, .5))
-		for k in lives:
-			draw_rect(Rect2(W - 10 - k * 9, 3, 7, 6), Color("#c8382e"))
+				0: _spr("marsh", 4, turn, p)
+				1: _spr("cane", 8, turn, p)
+				_: _spr("ice", 4, turn, p)
+		if hurt == 0.0 or int(t * 14.0) % 2 == 0:
+			var q := bump / BUMP
+			var squash := -sin(q * PI * 2.0) * q * 0.22
+			_spr("mug", 8, 7 if hurt > 0.0 else caught % 7, Vector2(mx * X2, 231), Vector2(28, 50), Vector2(1.0 + squash, 1.0 - squash), lean)
+			for k in 3:   # steam
+				var a := fmod(t * 0.7 + k / 3.0, 1.0)
+				var s := Vector2(mx * X2 - 10 + k * 9 + sin(a * 5.0 + k * 2.0) * 3.0 - lean * 60.0 * a, 194 - a * 22.0).round()
+				draw_rect(Rect2(s, Vector2(2, 4)), Color(1, 1, 1, 0.45 * sin(a * PI)))
+		_paint_fx()
+		_snow(16, 34.0, 2.0, Color("#f4f8ff"))
+		for k in lives if playing else 0:
+			draw_texture(_tex("life"), Vector2(292 - k * 23, 4))
+
+	## Snow drifting down: `n` flakes at `speed`.
+	func _snow(n: int, speed: float, size: float, c: Color) -> void:
+		for k in n:
+			var y := fposmod(k * 53.7 + t * speed * (1.0 + (k % 5) * 0.12), 250.0) - 5.0
+			var x := fposmod(k * 87.3 + sin(t * 0.8 + k) * 8.0 + t * speed * 0.3, 330.0) - 5.0
+			draw_rect(Rect2(roundf(x), roundf(y), size, size), c)
 
 
 ## Hop the rocks and logs on the way down the hill; stars in the air are 2 more.
@@ -262,7 +386,7 @@ class SledGame extends Game:
 		score = int(dist / 50.0) + stars * 2
 		if inp.a and y <= 0.0:
 			vy = 150.0
-			_sound("jump")
+			_sound("hop")
 		vy -= 430.0 * dt
 		y += vy * dt
 		if y <= 0.0:
@@ -293,6 +417,7 @@ class SledGame extends Game:
 		return {"x": 0.0, "y": 0.0, "a": false}
 
 	func _paint() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(X2, X2))   # TEMP until redrawn
 		draw_rect(Rect2(0, 0, W, H), Color("#10203a"))
 		draw_circle(Vector2(128, 22), 9, Color("#f3ecd6"))
 		draw_circle(Vector2(132, 19), 8, Color("#10203a"))
@@ -396,6 +521,7 @@ class PancakeGame extends Game:
 		draw_rect(Rect2(x, y + LH - 2, w, 1), Color("#9a6234"))
 
 	func _paint() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(X2, X2))   # TEMP until redrawn
 		draw_rect(Rect2(0, 0, W, H), Color("#3a2430"))
 		draw_rect(Rect2(52, 10, 56, 34), Color("#1c2350"))             # a kitchen window with snow falling past
 		for k in 10:
@@ -475,6 +601,7 @@ class StarGame extends Game:
 		return {"x": d.x, "y": d.y, "a": false}
 
 	func _paint() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(X2, X2))   # TEMP until redrawn
 		draw_rect(Rect2(0, 0, W, H), Color("#0a0a1e"))
 		for k in 40:
 			draw_rect(Rect2(fmod(k * 41.0, W), fmod(k * 29.0 + t * (2 + k % 3), H), 1, 1), Color(1, 1, 1, .3 + (k % 3) * .2))
