@@ -10,7 +10,7 @@ const MODEL := preload("res://assets/models/vinyl_shelf.glb")
 const AT := Vector3(2.92, 1.45, -2.93)          ## the shelf's middle on the back wall, over Biscuit's basket
 const PLAYER_AT := Vector3(3.55, 0, -2.35)      ## the gramophone (InnDress.PLACES)
 const FIRST := "Cozy winter"                    ## the record that comes with the player
-const PITCH := 0.034                            ## from one record to the next (build_vinyl_shelf.py)
+const PITCH := 0.0204                           ## from one record to the next (build_vinyl_shelf.py): 3 mm between 17.4 mm sleeves
 const HALF := 0.131                             ## half a sleeve
 const EYE := Vector3(0, 0.30, 1.2)              ## where you lean in to, from the shelf
 const LOOK := Vector3(0, 0.255, 0.5)
@@ -264,19 +264,21 @@ func _build_shelf() -> void:
 
 
 ## In its place: foot on the board, spine to the room, leaning a little on its neighbour.
+## Neighbours' leans differ by at most .0075 rad, so their tops (26 cm up) close the 3 mm gap by 2 mm at most.
 static func _home(i: int) -> Transform3D:
-	var lean := -0.030 - 0.012 * sin(i * 2.4)
-	return Transform3D(Basis(Vector3.BACK, lean) * Basis(Vector3.UP, PI / 2), Vector3((i - 7) * PITCH - 0.004, 0.001, 0.0125 + HALF))
+	var lean := -0.030 - 0.004 * sin(i * 2.4)
+	return Transform3D(Basis(Vector3.BACK, lean) * Basis(Vector3.UP, PI / 2), Vector3((i - (Sfx.RECORDS.size() - 1) / 2.0) * PITCH - 0.004, 0.001, 0.0125 + HALF))
 
 
 ## Out `k` of the way: up over the lip and straight out with its spine first, then the cover comes round to you.
+## It keeps its lean until it is clear of its neighbours (.30 * a past the sleeve's 26.2 cm at a > .88): 3 mm leaves no room to straighten.
 static func _pose(i: int, k: float) -> Transform3D:
 	var home := _home(i)
 	var a := smoothstep(0.0, 0.5, k)
 	var b := smoothstep(0.45, 1.0, k)
 	var at := home.origin + Vector3(0, 0.02 * smoothstep(0.0, 0.12, k), 0.30 * a)
 	at = at.lerp(Vector3(home.origin.x * 0.35, 0.17, 0.50), b)
-	return Transform3D(Basis(Vector3.RIGHT, -0.05 * b) * Basis(Vector3.BACK, lerpf(home.basis.get_euler(EULER_ORDER_ZXY).z, 0.0, a)) * Basis(Vector3.UP, PI / 2 * (1.0 - b)), at)
+	return Transform3D(Basis(Vector3.RIGHT, -0.05 * b) * Basis(Vector3.BACK, lerpf(home.basis.get_euler(EULER_ORDER_ZXY).z, 0.0, smoothstep(0.88, 1.0, a))) * Basis(Vector3.UP, PI / 2 * (1.0 - b)), at)
 
 
 ## The record that is on: its sleeve stands on top against the rail, face out.

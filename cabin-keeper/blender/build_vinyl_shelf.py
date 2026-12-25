@@ -1,12 +1,12 @@
 """
-The record shelf by the inn's gramophone and its 15 records (godot/scripts/vinyl.gd).
+The record shelf by the inn's gramophone and its 25 records (godot/scripts/vinyl.gd).
 
     blender.exe -b --factory-startup --python build_vinyl_shelf.py -- <out_dir>
 
 Writes <out_dir>/vinyl_shelf.glb. Top-level nodes:
   VinylShelf          the wall shelf; its origin is on the wall, at the middle of the board the records stand on
   ArmRest             the stand the gramophone's tonearm lies on, in the gramophone's own space (vinyl_deck.gd PIVOT, PARKED, RESTING)
-  Sleeve_00..14       a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
+  Sleeve_00..24      a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
                       spine on -X, the disc's edge showing in the open side
 The covers and spines are record_covers.png (record_covers.py). Same sizes as the gramophone's disc (upgrades.py: 24 cm across).
 Run in an open Blender (exec with HERE set and OUT = None) it only builds, into the scene that is open.
@@ -19,8 +19,9 @@ from upgrades import *
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = globals().get('OUT', ARGS[0] if ARGS else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models'))
-SIZE, THICK, PITCH, COUNT = .262, .0174, .034, 15
+SIZE, THICK, PITCH, COUNT = .262, .0174, .0204, 25   # 3 mm between sleeves, the same .51 m row as 15 at .034 (vinyl.gd _home keeps neighbours' leans close)
 HALF = COUNT * PITCH / 2 + .012   # the shelf's inside, from its middle
+ATLAS_W, ATLAS_H, SPINE = 2048, 3584, 34   # record_covers.py: 4 x 7 cells of 512 px, covers 0..24, the spines 15 to a cell from cell 25
 DEEP, TOP = .306, .300            # how far the boards reach out, and the top board's upper face
 
 
@@ -76,9 +77,10 @@ def cover_mat():
 
 def sleeve(i):
     R = top('Sleeve_%02d' % i)
-    px = lambda x0, y0, x1, y1: ((x0 + .7) / 2048, 1 - (y1 - .7) / 2048, (x1 - .7) / 2048, 1 - (y0 + .7) / 2048)   # pixels of the atlas -> u0, v0, u1, v1
-    cx, cy, sy = i % 4 * 512, i // 4 * 512, 1536 + i * 34
-    front, spine, plain = px(cx, cy, cx + 512, cy + 512), px(1536, sy, 2048, sy + 34), px(1540, sy + 6, 1550, sy + 28)
+    px = lambda x0, y0, x1, y1: ((x0 + .7) / ATLAS_W, 1 - (y1 - .7) / ATLAS_H, (x1 - .7) / ATLAS_W, 1 - (y0 + .7) / ATLAS_H)   # pixels of the atlas -> u0, v0, u1, v1
+    cx, cy, sc = i % 4 * 512, i // 4 * 512, 25 + i // 15
+    sx, sy = sc % 4 * 512, sc // 4 * 512 + i % 15 * SPINE
+    front, spine, plain = px(cx, cy, cx + 512, cy + 512), px(sx, sy, sx + 512, sy + SPINE), px(sx + 4, sy + 6, sx + 14, sy + 28)
     h, t, s, e = SIZE / 2, THICK / 2, SIZE, .0012   # e: the card's rolled edges
     vs, fs, uv = [], [], []
     def quad(ps, r=plain, turn=0):
