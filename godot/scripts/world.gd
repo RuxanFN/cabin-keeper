@@ -117,7 +117,9 @@ func _stream(p: String) -> void:
 		return
 	_pending[p] = "loading"
 	var _whole: Resource = load(p) if DisplayServer.get_name() == "headless" else null   # the headless renderer crashes when two threads make meshes at once, so a check loads the zone here first
-	ResourceLoader.load_threaded_request(p, "PackedScene", true)
+	# The town on one thread under the loading screen: on all of them Godot makes a 512 MB upload buffer for each, and that stops every
+	# program's drawing for up to 0.25 s, the curtain's too (curtain.gd, splash.gd _make_buffers). It takes no longer.
+	ResourceLoader.load_threaded_request(p, "PackedScene", not (p == TOWN and LoadingScreen.covering))
 
 
 func _instance_on_thread(p: String, packed: PackedScene) -> void:

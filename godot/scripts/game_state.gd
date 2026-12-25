@@ -28,6 +28,12 @@ signal dawn   ## the night ran out (1.0 endNight)
 
 
 func _ready() -> void:
+	if Boot.is_curtain():   # curtain_show.gd: it only draws, and must leave the saves alone
+		load_settings()
+		g = fresh_game()
+		n = fresh_night()
+		set_process(false)
+		return
 	_bind_keys()
 	load_settings()
 	save_path = slot_path(int(settings.slot))
@@ -222,7 +228,8 @@ func load_settings() -> void:
 		return
 	for k in SETTINGS_DEF:
 		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
-	Quality.display()
+	if not Boot.is_curtain():
+		Quality.display()
 
 
 func save_settings() -> void:

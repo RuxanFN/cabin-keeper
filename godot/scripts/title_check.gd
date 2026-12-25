@@ -18,8 +18,8 @@ func _process(dt: float) -> void:
 			set_process(false)
 			return
 		if ls is LoadingScreen and ls._view and ls._view.train:
-			_train.x = ls._view.train.u if _train.x < 0.0 else _train.x
-			_train.y = maxf(_train.y, absf(ls._view.train.u - _train.x))
+			_train.x = ls._view.train.train.u if _train.x < 0.0 else _train.x
+			_train.y = maxf(_train.y, absf(ls._view.train.train.u - _train.x))
 	if cur != null and cur.name == "MountainInn" and cur.is_built and not GameState.get_children().any(func(c): return c is LoadingScreen):   # built, and the loading screen gone
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))

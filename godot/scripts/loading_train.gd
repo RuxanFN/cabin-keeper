@@ -20,6 +20,7 @@ const WHISTLE_AT := 2.5       ## seconds in, once
 const WHISTLE_DB := -20.0
 
 var train: ValleyTrain
+var silent := false          ## no whistle
 var _vp: SubViewport
 var _cam: Camera3D
 var _view: ColorRect
@@ -106,7 +107,7 @@ func _process(_dt: float) -> void:
 	_last_us = now
 	var was := _t
 	_t += dt
-	if was < WHISTLE_AT and _t >= WHISTLE_AT:
+	if was < WHISTLE_AT and _t >= WHISTLE_AT and not silent:
 		_whistle.play()
 	_frame()
 	train.u += ValleyTrain.SPEED * dt
