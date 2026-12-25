@@ -4,18 +4,33 @@ extends AudioStreamPlayer
 ## the real clock, so tuning in lands wherever the song is right now, often mid-song, as on a real radio, and coming
 ## back later finds it further on. Changing station crackles with static and shows the station's name at the top of
 ## the screen for a moment. The radio only sounds while you drive; getting out turns the night's music back on.
-## Music: Christian's mp3s in assets/music/radio (<genre>_<n>.mp3); Hearth FM plays the night's own three tracks.
+## Each station mixes three new 1990s instrumentals with Christian's tracks or the inn's winter music.
 ## The tape deck (Kevin's pick, 2026-12-13): once the keeper buys the winter mixtape at the record shop (`g.gifts.tapes`),
 ## the dial has one more stop after the stations: the cassette in the under-dash deck (car_cabin.py `Cassette`, its amber
 ## PLAY lamp `TapeLamp`). Unlike a station it plays from where you stopped it (`g.tapePos`), side to side, with a little
 ## wow and flutter.
 
 const STATIONS := [
-	{"name": "HEARTH FM", "dial": "104.9", "genre": "Cozy", "tracks": ["res://assets/music/cozy-winter.mp3", "res://assets/music/lofi-winter.mp3", "res://assets/music/winter-morning.mp3"]},
-	{"name": "POWDER 101", "dial": "101.3", "genre": "Pop", "tracks": ["res://assets/music/radio/pop_1.mp3", "res://assets/music/radio/pop_2.mp3", "res://assets/music/radio/pop_3.mp3"]},
-	{"name": "BLACK ICE", "dial": "94.7", "genre": "Hip-Hop", "tracks": ["res://assets/music/radio/hiphop_1.mp3", "res://assets/music/radio/hiphop_2.mp3", "res://assets/music/radio/hiphop_3.mp3"]},
-	{"name": "AVALANCHE", "dial": "88.1", "genre": "Rock", "tracks": ["res://assets/music/radio/rock_1.mp3", "res://assets/music/radio/rock_2.mp3"]},
-	{"name": "PINE HOLLER", "dial": "97.5", "genre": "Country", "tracks": ["res://assets/music/radio/country_1.mp3", "res://assets/music/radio/country_2.mp3", "res://assets/music/radio/country_3.mp3"]},
+	{"name": "HEARTH FM", "dial": "104.9", "genre": "Cozy", "tracks": [
+		"res://assets/music/radio/cozy_1.mp3", "res://assets/music/cozy-winter.mp3",
+		"res://assets/music/radio/cozy_2.mp3", "res://assets/music/lofi-winter.mp3",
+		"res://assets/music/radio/cozy_3.mp3", "res://assets/music/winter-morning.mp3"]},
+	{"name": "POWDER 101", "dial": "101.3", "genre": "Pop", "tracks": [
+		"res://assets/music/radio/pop_4.mp3", "res://assets/music/radio/pop_1.mp3",
+		"res://assets/music/radio/pop_5.mp3", "res://assets/music/radio/pop_2.mp3",
+		"res://assets/music/radio/pop_6.mp3", "res://assets/music/radio/pop_3.mp3"]},
+	{"name": "BLACK ICE", "dial": "94.7", "genre": "Hip-Hop", "tracks": [
+		"res://assets/music/radio/hiphop_4.mp3", "res://assets/music/radio/hiphop_1.mp3",
+		"res://assets/music/radio/hiphop_5.mp3", "res://assets/music/radio/hiphop_2.mp3",
+		"res://assets/music/radio/hiphop_6.mp3", "res://assets/music/radio/hiphop_3.mp3"]},
+	{"name": "AVALANCHE", "dial": "88.1", "genre": "Rock", "tracks": [
+		"res://assets/music/radio/rock_3.mp3", "res://assets/music/radio/rock_1.mp3",
+		"res://assets/music/radio/rock_4.mp3", "res://assets/music/radio/rock_2.mp3",
+		"res://assets/music/radio/rock_5.mp3"]},
+	{"name": "PINE HOLLER", "dial": "97.5", "genre": "Country", "tracks": [
+		"res://assets/music/radio/country_4.mp3", "res://assets/music/radio/country_1.mp3",
+		"res://assets/music/radio/country_5.mp3", "res://assets/music/radio/country_2.mp3",
+		"res://assets/music/radio/country_6.mp3", "res://assets/music/radio/country_3.mp3"]},
 ]
 const TAPE := {"name": "WINTER MIX", "dial": "SIDE A", "genre": "Cassette", "tracks": ["res://assets/music/lofi-winter.mp3",
 	"res://assets/music/radio/country_2.mp3", "res://assets/music/radio/pop_1.mp3", "res://assets/music/winter-morning.mp3",
