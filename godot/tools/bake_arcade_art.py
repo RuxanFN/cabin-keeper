@@ -197,15 +197,15 @@ def sky(a, ramp, bottom):
 def ridge(a, base, seed, sizes, lit, shade, snow=None, snow_deep=0, lean=.55):
     """A mountain range: slopes facing the moon are lit, the far sides in shade, snow on the tops."""
     x = np.arange(-300, a.w + 300)
-    top = base + wave(x, seed, sizes) + 3 * np.abs(wave(x, seed + 1, [(23, 1), (11, .6)]))
+    top = base + wave(x, seed, sizes) + 3 * np.abs(wave(x, seed + 1, [(640 / 28, 1), (640 / 58, .6)]))
     d = a.y - top[(a.x + 300).astype(int)]
-    zig = 5 * np.sin(d * .33 + a.x * .02) + 3 * np.sin(d * .9)
+    zig = 5 * np.sin(d * .33 + a.x * np.pi / 160) + 3 * np.sin(d * .9)
     at = np.clip(a.x + 300 + zig + d * lean, 0, len(x) - 9).astype(int)
     face = (top[at + 8] - top[at]) < 0
     m = d >= 0
     a.put(m & face, lit).put(m & ~face, shade)
     if snow:
-        cap = m & (d < snow_deep + 6 * np.sin(a.x * .5) + 5 * np.sin(a.x * .19 + 1) + (base - top[(a.x + 300).astype(int)]) * .5)
+        cap = m & (d < snow_deep + 6 * np.sin(a.x * np.pi / 6.4) + 5 * np.sin(a.x * np.pi / 16 + 1) + (base - top[(a.x + 300).astype(int)]) * .5)
         a.put(cap & face, snow[0]).put(cap & ~face, snow[1])
     return top[300:300 + a.w]
 
@@ -428,16 +428,335 @@ def cocoa():
     lettering(['COCOA', 'CATCH'], [['#c4552e', '#f08a3c', '#ffc45c', '#fff0b0'], ['#a8243c', '#de4442', '#ff8462', '#ffd0a0']], '#4a1838', True).save('cocoa_logo')
 
 
+# ---- Sled Hop: the slopes at sunset. The layers repeat every 640 pixels
+DUSK = ['#3c2a68', '#6a4390', '#a869ac', '#eba6b6', '#ffe4cf']
+PINK = ['#8a6cb4', '#b994cc', '#e2bcdc', '#fbdfe4', '#fff6ee']
+
+
+def around(a, o, x, y):
+    for k in (-a.w, 0, a.w):
+        if -o.w < x + k < a.w:
+            a.paste(o, x + k, y)
+
+
+def rider(scarf, lift=0, sled=True, man=True):
+    """The keeper-to-be on a red sled, going right. `lift`: arms up in the air."""
+    a = Art(60, 52)
+    if sled:
+        a.put(a.rect(10, 46, 38, 2) | (np.abs(np.hypot(a.x - 47, a.y - 41) - 6) < 1.3) & (a.x > 46), '#c08a52').put(a.rect(10, 47, 38, 1), '#7c4a34')
+        for x in (17, 29, 41):
+            a.put(a.rect(x, 41, 2, 5), '#7c4a34')
+        d = a.rect(9, 37, 38, 5) | a.poly([(44, 37), (52, 32), (54, 34), (47, 41)])
+        a.tone(d, 1 - (a.y - 34) / 9, RED[1:], .5)
+    if man:
+        blue = ['#1f2f6c', '#2c4a9c', '#3f6cc8', '#74a0ea']
+        a.tone(a.poly([(21, 36), (22, 31), (36, 31), (43, 34), (43, 37), (21, 37)]), 1 - (a.y - 30) / 9, ['#2a2348', '#40376a', '#5b5090'], .5)   # legs
+        a.put(a.rect(41, 31, 5, 6), '#5a3428').put(a.rect(41, 31, 2, 6), '#8a5a3c')                              # boots
+        coat = a.poly([(20, 35), (19, 25), (23, 18), (32, 18), (34, 25), (33, 35)])
+        a.tone(coat, .95 - (a.x - 18) / 26 - (a.y - 18) / 40, blue, .6).put(a.rect(19, 33, 15, 2) & coat, '#fff0dc')
+        arm = a.poly([(27, 21), (38, 13), (40, 16), (30, 26)] if lift else [(26, 22), (30, 21), (40, 28), (38, 31), (28, 27)])
+        a.put(arm, blue[1]).put(arm & ~np.roll(arm, 1, 0), blue[3])
+        hx, hy = (40, 13) if lift else (40, 30)
+        a.ball(hx, hy, 3, 3, RED[1:], .4)
+        a.ball(29, 12.5, 6.6, 6.4, ['#b46a5c', '#e09a7c', '#f8c6a2', '#ffe2c4'], .5)                              # face
+        a.put(a.rect(32, 12, 2, 3), '#2a1838').put(a.rect(35, 14, 2, 2), '#f0a088').put(a.rect(31, 16, 3, 1), '#9a4a4c').put(a.rect(28, 15, 2, 1), '#f08a80')
+        hat = a.ell(28, 9, 7.6, 7) & (a.y < 9)
+        a.tone(hat, 1 - (a.x - 20) / 18, RED[1:], .6).put(a.rect(20, 8, 16, 3), '#fff0dc').put(a.rect(20, 10, 16, 1), '#d8b8b4')
+        a.ball(25 - scarf % 2, 2.5, 2.8, 2.5, PINK[2:], .4)
+        a.put(a.rect(23, 17, 11, 3), '#ffc84c').put(a.rect(23, 19, 11, 1), '#d8862e')
+        n = {0: 0, 1: 2, 2: 7, 3: -7}[scarf]
+        for x in range(3, 24):
+            f = (24 - x) / 20
+            y = 18 + n * f * f + 1.6 * np.sin(x * .6 + scarf * 2) * f
+            a.put(a.rect(x, round(y), 1, 4), '#ffc84c').put(a.rect(x, round(y) + 3, 1, 1), '#d8862e')
+            if x % 6 < 2:
+                a.put(a.rect(x, round(y), 1, 4), '#e0483e')
+    return a.ink()
+
+
 def sled():
     lettering(['SLED', 'HOP'], [['#2b56b4', '#3f8ee0', '#74c8f8', '#d8f6ff'], ['#a8243c', '#de4442', '#ff8462', '#ffd0a0']], '#1c2460', True).save('sled_logo')
+    b = Art(W, H)
+    sky(b, ['#2c2060', '#472b7c', '#6e3b90', '#a04f98', '#d46c90', '#f59682', '#ffc47e', '#ffe8a4'], 172)
+    b.glow(228, 118, 90, '#ffd070', .5).ball(228, 118, 21, 21, ['#ffd070', '#ffe9a0', '#fffbe0'], .6)
+    r = np.random.default_rng(8)
+    for _ in range(26):
+        b.a[int(r.random() * 56), r.integers(0, W)] = rgb(['#a07cc4', '#ffe4cf'][r.integers(0, 2)])
+    for x, y, w in ((50, 62, 46), (150, 40, 34), (272, 74, 40), (10, 98, 30), (120, 92, 26)):   # long evening clouds
+        for i, (dx, dy, s) in enumerate(((0, 0, 1), (-w * .3, 3, .7), (w * .35, 4, .6))):
+            m = b.ell(x + dx, y + dy, w * s, 3.6 * s + 1)
+            b.tone(m, 1 - (b.y - y + 4) / 11, ['#8c4a98', '#c8689c', '#f59a98', '#ffd0a8'], .8)
+    b.save('sled_bg')
+    f = Art(640, H)
+    ridge(f, 150, 6, [(320, 20), (160, 14), (80, 8), (640 / 14, 4)], '#a45a9c', '#6c3f88', ('#ffc6b0', '#a86aa8'), 16)
+    f.save('sled_far')
+    n = Art(640, H)
+    ridge(n, 168, 15, [(640 / 3, 9), (640 / 7, 5)], '#5c3a80', '#482e70', ('#d890b4', '#7a4c92'), 2)
+    n.tone(n.y >= 182 + wave(n.x, 5, [(320, 4), (128, 2)]), 1 - (n.y - 180) / 26, DUSK[1:4], 1)
+    r = np.random.default_rng(2)
+    for k in range(64):
+        h = int(r.integers(22, 46))
+        around(n, pine(h, k + 40, True, ['#1c1c40', '#1e2c48', '#234050', '#2f5654']), int(k * 10 + r.integers(-4, 5)), 190 - h + int(r.integers(-4, 4)))
+    for a, x, y in ((house(44, 20, 19, ('#4b2a35', '#6e3e40', '#96584c'), 1, True, 'wow'), 120, 150), (house(34, 18, 16, ('#2f3560', '#454d80', '#6470a4'), 3, True, 'ww'), 380, 153)):
+        around(n, a, x, y)
+        n.glow(x + 24, y + 38, 22, '#ff9a4a', .35)
+    for k, (x, h) in enumerate(((30, 60), (92, 48), (186, 66), (262, 52), (338, 58), (438, 68), (505, 50), (586, 62))):
+        around(n, pine(h, k + 7), x, 194 - h)
+    on = n.a[..., 3] > 0   # the low sun warms it all, and haze sets it back behind the rocks
+    n.a[on, :3] = np.clip(n.a[on, :3] * np.array([.8, .74, .62]) + np.array([34, 24, 34]), 0, 255).astype(np.uint8)
+    n.save('sled_near')
+    g = Art(640, 48)
+    top = 3 + .8 * wave(g.x, 3, [(128, 1), (640 / 11, .8)])
+    m = g.y >= top
+    g.tone(m, .98 - (g.y - 3) / 58 + .05 * wave(g.x + g.y * 3, 9, [(160, 1), (64, 1)]), PINK, .9).put(m & (g.y < top + 1.5), '#fff6ee')
+    r = np.random.default_rng(5)
+    for _ in range(34):   # ripples in the snow
+        x, y, w = r.integers(0, 640), r.integers(12, 46), r.integers(8, 26)
+        g.put((((g.x - x) % 640) < w) & (g.y == y), PINK[1]).put((((g.x - x - 2) % 640) < w - 3) & (g.y == y - 1), PINK[4])
+    for _ in range(12):   # grass poking out
+        x, y = r.integers(4, 634), r.integers(14, 42)
+        for dx, h in ((-2, 3), (0, 6), (2, 4)):
+            g.put(g.rect(x + dx, y - h, 1, h), '#7c4a5c')
+    g.save('sled_ground')
+    strip([rider(0), rider(1), rider(2, 1), rider(3, 1)], 'sled_rider')
+    strip([rider(0, man=False), rider(1, 1, sled=False)], 'sled_apart')
+    a = Art(28, 24)
+    m = a.poly([(3, 22), (4, 12), (9, 5), (17, 3), (23, 9), (25, 22)])
+    a.tone(m, .95 - (a.x - 4) / 34 - (a.y - 4) / 36, ['#3a2c50', '#5a4a70', '#857494', '#b8a2b4'], .7).put(m & (np.abs(a.x - 15 + (a.y - 10) * .5) < 1) & (a.y > 12), '#3a2c50')
+    s = m & (a.y < 9 + 1.6 * np.sin(a.x * .9))
+    a.tone(s, .9 - (a.x - 12) / 40, PINK[1:], .5).ink().save('sled_rock')
+    a = Art(36, 22)
+    m = a.rect(4, 7, 24, 12)
+    a.tone(m, 1 - (a.y - 6) / 14 + .15 * np.sin(a.y * 2.2 + np.sin(a.x * .4)), ['#3e2230', '#643640', '#8c5046', '#b0704e'], .5)
+    a.put(a.ell(28, 13, 5, 6.5), '#643640').put(a.ell(28, 13, 4, 5.4), '#f0bc7c').put(a.ell(28, 13, 2.8, 3.8) & ~a.ell(28, 13, 2, 2.8), '#b87848').put(a.ell(28, 13, 1, 1.4), '#b87848')
+    s = (a.x >= 3) & (a.x < 29) & (a.y >= 4) & (a.y < 8 + 1.4 * np.sin(a.x * .8))
+    a.tone(s, 1 - (a.y - 4) / 8, PINK[2:], .4).put(a.rect(10, 1, 3, 5), '#643640').put(a.rect(10, 1, 3, 2), PINK[4]).ink().save('sled_log')
+    strip([spin(k) for k in range(6)], 'sled_star')
+
+
+def spin(k):
+    """A gold star turning round: narrower, then its darker back edge."""
+    a = Art(24, 24)
+    f = abs(np.cos(k * np.pi / 6))
+    f = max(f, .22)
+    an = -np.pi / 2 + np.arange(10) * np.pi / 5
+    rr = np.where(np.arange(10) % 2 == 0, 9.6, 4.9)
+    pts = lambda dx, q: [(12 + dx + np.cos(t) * r * f * q, 12.6 + np.sin(t) * r * q) for t, r in zip(an, rr)]
+    a.put(a.poly(pts(2 * (1 - f), 1)), '#c4642a')
+    m = a.poly(pts(0, 1))
+    a.tone(m, .95 - (a.x - 6) / 34 - (a.y - 4) / 34, ['#e08a2a', '#ffb83c', '#ffdc5a', '#fff6b8'], .5)
+    a.put(a.poly(pts(-1, .5)) & m, '#fff6b8')
+    return a.ink('#5a2440')
+
+
+# ---- Pancake Tower: a log kitchen, taller than the screen (the view climbs with the stack)
+BAKE = ['#7a3a24', '#a8562c', '#d2843c', '#eeb25c', '#ffd98c', '#fff0bc']
+
+
+def cake(w):
+    """A fluffy pancake `w` wide: browned top with a pale rim, a soft side."""
+    a = Art(128, 24)
+    c, rx = 64., w / 2 + .5
+    ry = min(4.6, 1.2 + rx * .3)
+    q = min(rx, 7)
+    dx = np.abs(a.x - c + .5)
+    edge = np.clip((dx - (rx - q)) / q, 0, 1)
+    side = (dx <= rx) & (a.y >= 7 + ry * edge * .3) & (a.y <= 19.5 - 5 * edge ** 2.4)
+    a.tone(side, .92 - (a.y - 8) / 15 - .18 * (a.x > c) * dx / rx + .06 * np.sin(a.x * .9), ['#c47a40', '#eeb25c', '#ffdf9c', '#fff2c8'], .7)
+    a.put(side & (a.y > 17.4 - 5 * edge ** 2.4), BAKE[1])
+    d = ((a.x - c + .5) / rx) ** 2 + ((a.y - 7) / ry) ** 2
+    a.put(d <= 1, BAKE[4]).tone(d <= .78, .75 - .3 * (a.x - c) / rx + .12 * np.sin(a.x * .7 + a.y * 2), BAKE[1:5], .8).put((d <= 1) & (d > .8) & (a.y < 6), BAKE[5])
+    return a.ink('#40182a')
+
+
+def syrup(w):
+    a = Art(128, 24)
+    c, rx = 64., w * .4
+    if w < 14:
+        return a
+    ry = min(3.4, 1 + rx * .3)
+    m = a.ell(c, 7, rx, ry)
+    for i, f in enumerate((-.8, -.35, .15, .55, .85)):   # drips over the front edge
+        x, l = round(c + rx * f), (6, 9, 5, 10, 4)[i]
+        y = 7 + ry * np.sqrt(max(0, 1 - f * f)) - 1
+        if abs(f) < .5 or w > 40:
+            m |= a.rect(x - 1, y, 3, l) | a.ell(x, y + l, 2, 2)
+    a.tone(m, .8 - .4 * (a.x - c) / rx - (a.y - 6) / 26, ['#5a1e1a', '#8a3418', '#bf5a1c', '#ee9430'], .6)
+    a.put(m & ~np.roll(m, 1, 0) & (a.x < c), '#ffd08a')
+    return a
 
 
 def pancake():
     lettering(['PANCAKE', 'TOWER'], [['#a8552a', '#d98a3c', '#f6bd62', '#fff0b8'], ['#8a3a2a', '#c4603a', '#ee9450', '#ffd890']], '#4a2020').save('pancake_logo')
+    T = 440
+    b = Art(W, T)
+    logs = ['#2c1626', '#43212e', '#5e3036', '#7a433e', '#945a48']
+    row = (b.y + 4) % 22
+    b.tone(b.y >= 0, .86 - np.abs(row - 8) / 15 + .12 * np.sin(b.y * 1.7 + 2.5 * np.sin(b.x * .02 + np.floor((b.y + 4) / 22) * 2)), logs, .8)
+    b.put(row >= 20, '#1f0f1e')
+    r = np.random.default_rng(6)
+    for _ in range(40):
+        x, y = r.integers(4, W - 4), r.integers(0, T // 22) * 22 + 4
+        b.put(b.ell(x, y, 3, 2), logs[1]).put(b.ell(x, y, 1.4, 1), logs[0])
+    # the window: night, snow drawn by the game behind nothing, so its panes stay plain
+    b.put(b.rect(106, 218, 108, 82), INK).put(b.rect(108, 220, 104, 78), '#8e523e').put(b.rect(108, 220, 104, 2), '#c98a5c')
+    p = b.rect(114, 226, 92, 66)
+    b.tone(p, (b.y - 226) / 66, ['#121640', '#1d2055', '#2b2a69', '#46407f', '#6a5a9a'], 1)
+    b.put(p & b.ell(184, 242, 8, 8), '#fbf0d8').put(p & b.ell(181, 240, 7, 7), '#1d2055')
+    hill = 276 + wave(b.x, 8, [(90, 4), (40, 2)])
+    b.put(p & (b.y >= hill), '#8f9ad8').put(p & (b.y >= hill) & (b.y < hill + 2), '#d6e1fa')
+    for x, h in ((118, 34), (134, 24), (172, 22), (190, 30)):
+        t = pine(h, x)
+        b.paste(t, x - 4, 284 - h)
+    b.put(b.rect(158, 226, 4, 66), '#8e523e').put(b.rect(158, 226, 1, 66), '#c98a5c').put(b.rect(114, 257, 92, 4), '#8e523e').put(b.rect(114, 257, 92, 1), '#c98a5c')
+    for x0, s in ((98, 1), (222, -1)):   # red check curtains
+        u = (b.x - x0) * s
+        m = (u >= 0) & (u < 26 - 12 * np.sin(np.clip((b.y - 214) / 80, 0, 1) * np.pi) ** .8) & (b.y >= 214) & (b.y < 296)
+        b.tone(m, .6 + .4 * np.sin(u * .9), RED[1:4], .5).put(m & ((b.x % 8 < 2) | (b.y % 8 < 2)), '#f0c0a0').put(m & (b.y > 292), '#fff0dc')
+    b.put(b.rect(92, 209, 136, 5), INK).put(b.rect(93, 210, 134, 3), '#e0a44c').ball(92, 211, 4, 4, BAKE).ball(228, 211, 4, 4, BAKE)
+    # the stove, left, its fire behind bars
+    b.put(b.rect(6, 330, 72, 84), INK)
+    iron = ['#1e1a30', '#2f2a46', '#454062', '#655f86']
+    b.tone(b.rect(8, 332, 68, 82), .9 - (b.x - 8) / 90 - (b.y - 332) / 200, iron, .8)
+    b.put(b.rect(2, 324, 80, 9), INK).tone(b.rect(3, 325, 78, 7), 1 - (b.y - 325) / 7, iron, .5)
+    b.put(b.rect(30, 0, 18, 325), INK).tone(b.rect(31, 0, 16, 325), 1 - np.abs(b.x - 35) / 13, iron, .7)
+    for y in (90, 190, 300):
+        b.put(b.rect(29, y, 20, 5), INK).tone(b.rect(29, y + 1, 20, 3), 1 - np.abs(b.x - 35) / 15, iron, .4)
+    b.put(b.rect(16, 344, 52, 34), INK).put(b.rect(18, 346, 48, 30), '#3a1420')
+    b.tone(b.rect(18, 346, 48, 30), 1.1 - np.hypot((b.x - 42) / 26, (b.y - 378) / 28), ['#4a1424', '#a8301e', '#ee7a28', '#ffc850', '#fff2b0'], 1)
+    for x in range(24, 66, 7):
+        b.put(b.rect(x, 346, 2, 30), '#1e1a30')
+    b.put(b.rect(28, 388, 28, 3), '#c98a5c')
+    k = Art(46, 40)   # the kettle on it
+    k.put(k.ell(20, 12, 11, 10) & ~k.ell(20, 12, 8.6, 7.6), '#3a2440').ball(20, 25, 15, 11, ['#5a2430', '#8c3a34', '#c8603c', '#f09a58', '#ffd8a0'])
+    k.put(k.poly([(32, 26), (41, 15), (44, 16), (36, 31)]), '#c8603c').put(k.rect(5, 33, 30, 3), '#5a2430').put(k.rect(16, 13, 9, 3), '#f09a58').ball(20, 11, 2.5, 2.5, BAKE)
+    b.paste(k.ink(), 18, 289)
+    b.glow(42, 362, 66, '#ff8030', .38)
+    # shelves, right: plates, jars, mugs
+    for y in (268, 316):
+        b.put(b.rect(240, y, 76, 7), INK).put(b.rect(241, y + 1, 75, 4), '#a8683f').put(b.rect(241, y + 1, 75, 1), '#dca064')
+        for x in (250, 304):
+            b.put(b.poly([(x, y + 7), (x + 5, y + 7), (x, y + 14)]), '#5e3036')
+    for x, c in ((254, '#8fb8dc'), (276, '#f0d8b8'), (298, '#d87a68')):
+        b.put(b.ell(x, 258, 10, 10.5), INK).put(b.ell(x, 258, 9, 9.5), '#f4e8dc').put(b.ell(x, 258, 7.4, 7.9), c).put(b.ell(x, 258, 5.6, 6.1), '#fffaf0').put(b.ell(x + .8, 258.8, 4.6, 5), '#e2d2cc')
+    for x, c, d in ((250, '#c8402e', '#ff9a6a'), (268, '#d8902c', '#ffd878'), (286, '#6a3c8c', '#b48ad0')):
+        b.put(b.rect(x - 7, 300, 15, 16), INK).tone(b.rect(x - 6, 302, 13, 14), 1 - (b.x - x + 6) / 14, [c, c, d], .4).put(b.rect(x - 5, 297, 11, 4), '#f0d8b8').put(b.rect(x - 4, 306, 8, 5), '#fff6ec').put(b.rect(x - 5, 303, 1, 10), '#fff6ec')
+    b.put(b.ell(312, 309, 5, 5) & ~b.ell(312, 309, 2, 2), RED[1]).put(b.rect(297, 301, 14, 15), INK).tone(b.rect(298, 302, 12, 14), 1 - (b.x - 298) / 14, RED[1:], .4).put(b.rect(298, 307, 12, 4), '#fff8ea').put(b.rect(299, 302, 10, 1), '#5a2c24')
+    # copper pans on hooks under a beam, then bunches of herbs and garlic up in the rafters
+    for y in (176, 60):
+        b.put(b.rect(0, y, W, 16), INK).tone(b.rect(0, y + 1, W, 14), 1 - (b.y - y) / 15 + .12 * np.sin(b.y * 2 + np.sin(b.x * .05) * 2), ['#4a2632', '#6b3a36', '#8e523e', '#b87850'], .7)
+    b.put(b.rect(30, 0, 18, 200), INK).tone(b.rect(31, 0, 16, 200), 1 - np.abs(b.x - 35) / 13, iron, .7)
+    for x, q in ((250, 10), (276, 13), (304, 9)):
+        b.put(b.rect(x - 1, 190, 3, 22), INK).put(b.rect(x, 190, 1, 22), '#d8a060')
+        b.put(b.ell(x, 212 + q, q + 1, q + 1), INK).ball(x, 212 + q, q, q, ['#6a2a28', '#a04a30', '#d87c44', '#ffb878', '#fff0c8'])
+    for i, x in enumerate((70, 110, 150, 200, 240, 285)):
+        b.put(b.rect(x, 74, 1, 12), '#d8a060')
+        if i % 2:
+            for j, (dx, dy) in enumerate(((0, 16), (-5, 20), (5, 21), (0, 26), (-4, 31), (4, 32), (0, 37))):
+                b.put(b.ell(x + dx, 72 + dy, 5, 4.6), INK).ball(x + dx, 72 + dy, 4, 3.7, PINK[1:])
+        else:
+            for dx in range(-8, 9, 2):
+                l = 22 - abs(dx) + (dx % 3) * 2
+                b.tone((np.abs(b.x - x - dx * np.clip((b.y - 86) / 14, .2, 1)) < 1.6) & (b.y >= 84) & (b.y < 86 + l), 1 - (b.y - 84) / 30, ['#1f4038', '#336048', '#5c8a54'], .8)
+            b.put(b.rect(x - 3, 86, 7, 3), '#e0483e')
+    for x in (20, 100, 180, 260):   # rafters leaning up into the dark
+        b.put(b.poly([(x, 60), (x + 14, 60), (x + 54, 0), (x + 40, 0)]), '#3a1e2c').put(b.poly([(x, 60), (x + 3, 60), (x + 43, 0), (x + 40, 0)]), '#6b3a36')
+    v = np.clip((np.hypot((b.x - 160) / 210, (b.y - 330) / 330) - .55) * 1.1, 0, .6)[..., None]   # warm in the middle, dim at the edges
+    b.a[..., :3] = (b.a[..., :3] * (1 - v) + np.array([24, 12, 34]) * v).astype(np.uint8)
+    b.save('pancake_bg')
+    c = Art(W, 60)   # the counter: a check cloth over planks, the plate on it
+    c.tone(c.rect(0, 14, W, 46), 1 - (c.y - 14) / 50 + .1 * np.sin(c.y * 1.4 + np.sin(c.x * .04) * 2), ['#5a2e34', '#834a3c', '#b0704c', '#d89a64'], .7).put(c.rect(0, 13, W, 1), INK).put(c.rect(0, 14, W, 1), '#ffd098')
+    m = (c.x >= 60) & (c.x < 260) & (c.y >= 14) & (c.y < 34 + (np.abs((c.x % 12) - 6)) * .6)
+    k = (c.x // 8 % 2) + (c.y // 6 % 2)
+    c.put(m & (k == 0), '#fff0dc').put(m & (k == 1), '#ee8a78').put(m & (k == 2), '#c83c3a').put(m & (c.y > 32), '#a8283a')
+    c.put(c.ell(160, 13, 78, 9) & (c.y >= 6), '#5a4468')
+    c.tone(c.ell(160, 10, 77, 8), .95 - (c.x - 90) / 190, ['#8c7f9c', '#c3b3bd', '#eadfd6', '#fffaf0'], .7).put(c.ell(160, 9, 62, 5), '#c3b3bd').put(c.ell(160, 9.6, 61, 5), '#eadfd6')
+    c.put(c.ell(160, 10, 74, 7.2) & ~c.ell(160, 10, 71, 6.6), '#4a78b8')
+    c.save('pancake_counter')
+    s = Art(128 * 2, 24 * 61)   # pancake (left) and syrup (right) of every width: row n is 2n pixels wide
+    for n in range(1, 61):
+        s.a[n * 24:n * 24 + 24, :128], s.a[n * 24:n * 24 + 24, 128:] = cake(n * 2).a, syrup(n * 2).a
+    s.save('pancake_cakes')
+    a = Art(22, 16)
+    a.put(a.poly([(2, 7), (12, 3), (20, 6), (10, 11)]), '#fff6b8').put(a.poly([(2, 7), (10, 11), (10, 15), (2, 11)]), '#ffdc6a').put(a.poly([(10, 11), (20, 6), (20, 10), (10, 15)]), '#eeb03c').put(a.poly([(5, 7), (11, 5), (13, 6), (7, 8)]), '#ffffff')
+    a.ink('#40182a').save('pancake_butter')
+
+
+# ---- Star Sweep
+def saucer(k):
+    a = Art(44, 32)
+    a.ball(22, 12, 9, 9, ['#1f5c8c', '#3a9cc8', '#7ee0f4', '#d8fbff'], .6)
+    a.ball(22, 13, 3.6, 4, ['#2a6a4a', '#5cc46c', '#b4f48a'], .3).put(a.rect(20, 12, 1, 2) | a.rect(23, 12, 1, 2), INK)   # its pilot
+    a.put(a.ell(18, 7, 2.4, 1.6), '#ffffff')
+    hull = a.ell(22, 18, 19, 6) & (a.y > 13)
+    a.tone(hull, .95 - (a.x - 4) / 50 - (a.y - 13) / 22, ['#3c3a6c', '#6a6aa4', '#a6aad4', '#dfe4fa', '#ffffff'], .7)
+    a.put(a.ell(22, 14.5, 11, 2.2) & (a.y > 13), '#4c4a80')
+    a.tone(a.ell(22, 23, 9, 3) & (a.y > 21), 1 - np.abs(a.x - 22) / 10, ['#5a2ca0', '#a44ce0', '#ff9af0'], .5)
+    for i, x in enumerate((7, 14, 22, 30, 37)):
+        y = (18, 20, 21, 20, 18)[i]
+        on = (i + k) % 3 == 0
+        a.put(a.ell(x, y, 1.8, 1.6), ['#ff5cb0', '#ffd84c', '#4cf0dc'][i % 3] if on else '#54307c')
+        if on:
+            a.put(a.rect(x - 1, y - 1, 1, 1), '#ffffff')
+    return a.ink('#120a2c')
 
 
 def star_game():
     lettering(['STAR', 'SWEEP'], [['#b8581e', '#f0a02c', '#ffdc58', '#fffbd0'], ['#6a2cb8', '#c044d8', '#ff7ac8', '#ffd6ec']], '#2a1260').save('star_logo')
+    b = Art(W, H)
+    x, y = b.x, b.y
+    warp = 26 * np.sin(x / 47 + 1.3 * np.sin(y / 39)) + 18 * np.sin(y / 31 + x / 83)
+    cloud = .5 + .5 * np.sin((x * .8 + y * 1.3 + warp) / 52) * np.cos((y - x * .35 + warp) / 61)
+    cloud = cloud * .75 + .25 * (.5 + .5 * np.sin((x + warp * 2) / 17) * np.sin((y - warp) / 14))
+    b.tone(b.y >= 0, np.clip(cloud * 1.25 - .22, 0, 1), ['#080720', '#0d0b2e', '#17113f', '#251853', '#3a2068', '#582c80', '#7e3c92'], 1.1)
+    teal = np.clip(.5 + .5 * np.sin((x * .6 - y + warp * 1.4) / 58 + 2), 0, 1) * cloud
+    b.tone((teal > .62) & (np.tile(BAYER, (60, 80)) < (teal - .6) * 3), teal, ['#1d3a78', '#256a98', '#48a8b8'], .5)
+    r = np.random.default_rng(4)
+    for i in range(170):
+        px, py = r.integers(0, W), r.integers(0, H)
+        b.a[py, px] = rgb(['#6a5cb0', '#a8a4e8', '#ffffff', '#ffd8a8'][r.integers(0, 4)])
+    for px, py in ((40, 60), (120, 200), (214, 66), (296, 150), (20, 170), (180, 120)):
+        b.glow(px, py, 7, '#a8a4ff', .6).put((np.abs(x - px) + np.abs(y - py) * 9 < 4) | (np.abs(y - py) + np.abs(x - px) * 9 < 4), '#ffffff')
+    # a ringed planet and a small moon
+    back = (np.abs(((x - 252) * .94 + (y - 182) * .34) / 52) ** 2 + np.abs((-(x - 252) * .34 + (y - 182) * .94) / 11) ** 2)
+    ring = (back <= 1) & (back > .52)
+    front = -(x - 252) * .34 + (y - 182) * .94 > 0
+    cols = ['#6a3a78', '#b0607c', '#eaa07c', '#ffdca4']
+    b.tone(ring & ~front, np.clip(.5 + .5 * np.sin(back * 26), 0, 1), cols[:3], .5)
+    d = np.hypot(x - 252, y - 182)
+    band = np.sin(((y - 182) * .94 - (x - 252) * .34) * .42 + .6 * np.sin(x * .12)) * .13
+    nx, ny = (x - 252) / 30, (y - 182) / 30
+    lit = -.5 * nx - .62 * ny + .6 * np.sqrt(np.clip(1 - nx ** 2 - ny ** 2, 0, 1))
+    b.tone(d <= 30, np.clip(.1 + .85 * lit + band, 0, 1), ['#1c1244', '#3c1f66', '#7a3480', '#c25a80', '#f0946c', '#ffd094'], .8)
+    b.tone(ring & front, np.clip(.5 + .5 * np.sin(back * 26), 0, 1), cols, .5)
+    b.ball(58, 92, 13, 13, ['#14204c', '#24487c', '#3f86a8', '#84d0cc', '#dcfff0'], .8)
+    for px, py, q in ((54, 88, 3), (63, 95, 2), (56, 99, 2)):
+        b.put(b.ell(px, py, q, q), '#3f86a8').put(b.ell(px + .8, py + .8, q - 1, q - 1), '#84d0cc')
+    b.a[30:, :, :3] = (b.a[30:, :, :3] * .72).astype(np.uint8)   # dimmer than what flies in front
+    # the arena's edge: a neon tube on dark brackets, the score strip above it
+    b.a[:28, :, :3] = (b.a[:28, :, :3] * .45).astype(np.uint8)
+    box = lambda i: b.rect(6 + i, 30 + i, 308 - 2 * i, 204 - 2 * i) & ~(np.abs(x - 159.5) + np.abs(y - 131.5) > 250 - 2 * i)
+    for i, c in ((-3, '#142c5c'), (-2, '#1f6a98'), (-1, '#36d8e0'), (0, '#e4ffff'), (1, '#36d8e0'), (2, '#1f6a98'), (3, '#142c5c')):
+        b.put(box(i) & ~box(i + 1), c)
+    b.save('star_bg')
+    strip([saucer(k) for k in range(3)], 'star_ship')
+    strip([spin(k) for k in range(6)], 'star_star')
+    fr = []
+    for k in range(4):
+        a = Art(22, 22)
+        an = np.arctan2(a.y - 10.5, a.x - 10.5)
+        m = np.hypot(a.x - 10.5, a.y - 10.5) <= 7.8 + .7 * np.sin(an * 3 + k * 1.57)
+        a.put(m, '#ffb648')
+        a.ball(10.5, 10.5, 6.6, 6.6, ['#c04a2c', '#ff9a3c', '#ffe08a', '#fffbe0', '#ffffff'], .7)
+        for q in range(3):
+            t = q * 2.1 + k * 1.57
+            a.put(a.ell(10.5 + 3.6 * np.cos(t), 10.5 + 3.6 * np.sin(t), 1.4, 1.2), '#e8743a')
+        fr.append(a.ink('#4a1430'))
+    strip(fr, 'star_comet')
+    a = Art(24, 16)
+    a.ball(12, 6, 4.6, 4.6, ['#3a9cc8', '#7ee0f4', '#d8fbff'], .4)
+    a.tone(a.ell(12, 10, 10, 3.6) & (a.y > 6), .95 - (a.x - 2) / 26, ['#6a6aa4', '#a6aad4', '#ffffff'], .6).put(a.rect(6, 10, 2, 1), '#ff5cb0').put(a.rect(11, 11, 2, 1), '#ffd84c').put(a.rect(16, 10, 2, 1), '#4cf0dc')
+    a.ink('#120a2c').save('star_life')
 
 
 if __name__ == '__main__':

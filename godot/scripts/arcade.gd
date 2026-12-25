@@ -203,7 +203,7 @@ func _pay(g_: ArcadeGames.Game) -> void:
 	if _won > 0:
 		GameState.g.tickets = int(GameState.g.get("tickets", 0)) + _won
 		GameState.save_game()
-		Sfx.later(1.8 if g_.over else 0.05, "arc_print")   # as the count on the card ends
+		Sfx.later(2.1 if g_.over else 0.05, "arc_print")   # as the count on the card ends
 
 
 func _show_info() -> void:
