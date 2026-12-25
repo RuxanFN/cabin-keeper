@@ -54,6 +54,8 @@ var cocoa := false
 var cocoa_perfect := false
 var cookie := false
 var cookie_tip := 0
+var treats: Array = []        ## the extras they had (treats.gd): kinds, at most two
+var treat_tip := 0
 var pet_near := false
 var stars := 0.0
 var tip := 0
@@ -89,6 +91,7 @@ var sauna_want := -1
 var convo_mood := ""
 var lap: Node3D = null         ## the bowl in the lap while eating
 var lap_soup: MeshInstance3D = null
+var plated := false                 ## supper is on a plate, eaten with a fork (treats.gd)
 var spoon: Node3D = null            ## 1.0 g.spoon: the loose spoon they eat with (top level, follows the right mitten)
 var spoon_blob: MeshInstance3D = null
 var hand_side := 1.0
@@ -1308,6 +1311,15 @@ func receive(kind: String, dish = null) -> bool:
 			face.emote("excited" if cookie_tip > 1 else "happy", 3.5)
 			Quests.event("cookie", {"g": self})
 			return true
+		"treat":
+			if treats.has(dish.dish):
+				return false
+			treats.append(dish.dish)
+			treat_tip += 1 + int(dish.tip)
+			if dish.sweet:
+				need_done("sweet", true)
+			face.emote("excited" if int(dish.tip) > 1 else "happy", 3.5)
+			return true
 		"blanket":
 			if not pending().has("cold"):
 				return false
@@ -1336,6 +1348,9 @@ func receive(kind: String, dish = null) -> bool:
 	fed_at = mgr.now
 	GameState.g.served = int(GameState.g.get("served", 0)) + 1
 	need_done("food", true)
+	treat_tip += int(d.get("tip", 0))
+	if d.get("sweet", false):
+		need_done("sweet", true)
 	Quests.event("bowl", {"g": self, "dish": dish_key, "tier": tier})
 	face.emote("disgust" if allergic else ("excited" if liked or tier == "perfect" else ("content" if tier == "plain" else "happy")), 4.0)
 	_bowl_in_lap()
@@ -1358,7 +1373,8 @@ func receive(kind: String, dish = null) -> bool:
 
 
 func _bowl_in_lap() -> void:
-	lap = Hands.clone_item("Item_bowl")
+	plated = Treats.KINDS.has(dish_key)
+	lap = Treats.plate(dish_key, 1) if plated else Hands.clone_item("Item_bowl")
 	if lap == null:
 		return
 	var s: Dictionary = mgr.seat(seat)
@@ -1399,6 +1415,8 @@ func _make_spoon() -> void:
 	spoon = Node3D.new()
 	spoon.top_level = true
 	add_child(spoon)
+	if plated:
+		spoon.add_child(Hands.clone_item("Treat_eatfork"))
 	var hd := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.0035
@@ -1410,6 +1428,7 @@ func _make_spoon() -> void:
 	hd.position = Vector3(0, 0, 0.065)
 	hd.rotation.x = PI / 2
 	hd.scale = Vector3(1.5, 1, 0.7)
+	hd.visible = not plated
 	spoon.add_child(hd)
 	var bw := MeshInstance3D.new()
 	var sph := SphereMesh.new()
@@ -1419,6 +1438,7 @@ func _make_spoon() -> void:
 	bw.material_override = steel
 	bw.position = Vector3(0, 0.004, 0.14)
 	bw.scale = Vector3(1, 0.32, 1.35)
+	bw.visible = not plated
 	spoon.add_child(bw)
 	spoon_blob = MeshInstance3D.new()
 	var bs := SphereMesh.new()
@@ -1426,11 +1446,14 @@ func _make_spoon() -> void:
 	bs.height = 0.034
 	spoon_blob.mesh = bs
 	var bm := StandardMaterial3D.new()
-	bm.albedo_color = c(D.DISHES.get(dish_key, D.DISHES.soup).color)
+	bm.albedo_color = Color("D9A35A") if plated else c(D.DISHES.get(dish_key, D.DISHES.soup).color)
 	bm.roughness = 0.3
 	spoon_blob.material_override = bm
 	spoon_blob.position = Vector3(0, 0.009, 0.14)
 	spoon_blob.scale = Vector3(1, 0.32, 1.25)
+	if plated:   # a forkful on the tines
+		spoon_blob.position = Vector3(0, 0.007, 0.148)
+		spoon_blob.scale = Vector3(0.75, 0.42, 0.8)
 	spoon_blob.visible = false
 	spoon.add_child(spoon_blob)
 	spoon.visible = false
@@ -1452,7 +1475,7 @@ func _eating(dt: float, t: float) -> void:
 	if eat == null:
 		eat = {"ph": 0.0, "bite": 0, "bites": maxi(5, roundi(eat_total / 3.4)), "pause": 0.0, "look": 0.0, "look_y": 0.0, "full": false, "drink": 0.0, "hold": 0.0, "from": null}
 	var E: Dictionary = eat
-	var last: bool = E.bite >= E.bites
+	var last: bool = E.bite >= E.bites and not plated   # a bowl is tipped up for the last of it, a plate is not
 	var up := 0.0
 	var dip := 0.0
 	var mouth_open := 0.0
@@ -1516,6 +1539,8 @@ func _eating(dt: float, t: float) -> void:
 				tgt += Vector3(0, -over, over * 0.6)
 			hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
 		lap.position = Vector3(hand.x * 0.8, hand.y + 0.015 / scale.y, hand.z)
+		if plated:   # out from the thumb, which stands up behind a bowl's rim but would go through a plate
+			lap.position += Vector3(0, 0.012 / scale.y, 0.045 / scale.z)
 		lap.rotation.x = 0.0
 	else:
 		if E.from == null:
@@ -1595,7 +1620,7 @@ func _eating(dt: float, t: float) -> void:
 		mouth.scale = Vector3(0.55 if blow else 0.85 + o * 0.3, 0.3 + o * 1.25, 0.4)
 	if jaw:
 		jaw.position.y = jaw_y - (0.2 if blow else mouth_open) * 0.035   # the nutcracker's jaw drops for the spoon
-	if last and E.hold > 2.4:
+	if (last and E.hold > 2.4) or (plated and E.bite >= E.bites and E.ph < 0.3):
 		eat = null
 		head.rotation = Vector3.ZERO
 		if mouth:
@@ -1619,6 +1644,15 @@ func _eating(dt: float, t: float) -> void:
 
 ## 1.0 setSoupLevel(): the soup drops as they eat, shrinking about the bowl's centre so it never pokes through the sides.
 func _soup_level(prog: float) -> void:
+	if plated and lap:   # what is on the plate gets smaller
+		for m in lap.get_children():
+			if m.visible:
+				if not m.has_meta("y0"):
+					m.set_meta("y0", m.position.y)
+				var k := lerpf(1.0, 0.45, minf(1.0, prog))
+				m.scale = Vector3.ONE * k
+				m.position.y = 0.009 * (1.0 - k) + m.get_meta("y0") * k   # still lying on the china
+				m.visible = prog < 1.0
 	if lap_soup == null:
 		return
 	if not lap_soup.has_meta("p0"):

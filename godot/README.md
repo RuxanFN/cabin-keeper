@@ -492,6 +492,22 @@ over the brim and slops when you stop; it stays up 0.9 s (`CocoaPads.pour_hold`)
 melt (`m.wet`, `CozyCocoa.MELT`). Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
 with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <dir>` also saves the catch (`catch_*.png`).
 
+## Treats: skillet, toasting fork, bread, pie, coffee (Kevin 2026-12-25)
+Design: `docs/superpowers/specs/2026-12-25-treat-minigames-design.md`. `scripts/treats.gd` (`Treats`, child of the inn after `Cocoa`) holds the places,
+prompts, the plate you carry (`n.treat` {k, left, q}, "treat" in `Hands.carried`, one at a time) and what each guest makes of it: `KINDS` says which are
+a supper, which answer a sweet tooth and which have dairy; two extras a guest (`guest.treats`, `treat_tip`); `Treats.fav(g)` is their favourite.
+Handing over goes through Cocoa's guest Usable. Five Kitchen upgrades: `skillet`, `toastfork`, `bread`, `pie`, `coffee`; the last three bring the
+baker's counter (gate `counter` in `inn_dress.gd`). Pancakes take a basket from the pantry and fish one from the pail, but only once cooked.
+**Oven:** bread and pie are `n.dough` with `doughType` "bread" / "pie" (`Cocoa.LOAVES`), so the Dutch oven bakes them; taking them out calls `Treats.baked`.
+Kneaded dough rises for `RISE` seconds while the fire goes (`n.bread` "", rising, risen). `cozy_bake.gd` paints the loaf and pie in the oven's pad.
+**Pads:** one class each on `CozyTreat` (`cozy_treat.gd`): `cozy_skillet`, `cozy_toast`, `cozy_bread` (kneading, and scoring with `new(true)`), `cozy_pie`,
+`cozy_coffee`, and `cozy_pick` for the choice. Each holds its rules and its picture, so it runs without the inn; `treat_pads.gd` shows the one that is up.
+Paint what does not change through `kept()`: a pad has about 7 ms a frame.
+**Models:** `treats.glb` (`blender/build_treats.py`). A plate's helpings are children `_p1`, `_p2`..., so `Treats.plate(k, left)` shows what is left. A guest
+eats a plate in the lap with `Treat_eatfork` (`Guest.plated`).
+Check: `check_treats.gd` (after the cocoa check; alone: `-- --check --only treats`). Its `hand()` plays every pad and also plays the frame strips:
+`godot_console --headless --path godot --script tools/run_late.gd -- treat_strips.gd <out dir> [skillet fish bread ...]`.
+
 ## The shop and upgrades (port PR 10)
 `data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
 and `need`; `cost()` applies the peddler's 40% off (`g.sale`). `ui/upgrade_board.gd` (`UpgradeBoard`, added by `mountain_inn.gd`
@@ -500,7 +516,7 @@ coins, sets `g.up[id] = 1`, makes a recipe upgrade the current recipe, saves and
 through `InnDress.PLACES` gates (the yard ones are the Blender `Prop_feeder`, `Prop_icehut`, `Prop_telescope`, `Prop_innsign` with its
 lit lantern, `Prop_sauna` and `Decor_woodsled` with its three logs); `_lived()` makes the stockpot 20% bigger and the copper kettle
 copper. Effects live where each system reads `GameState.has_up(id)`; the ids not read yet are listed in the PR's Status.
-Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys all 41 by cheat. Screenshots:
+Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys them all by cheat. Screenshots:
 `godot --path godot --debug -- --inn --all-up --shots <existing dir>` (the `up_*.png` ones). Play: `godot --path godot --debug -- --inn`, F9 for coins.
 ### Cocoa, cookies, mugs and quilts (port PR 8)
 `scripts/cocoa.gd` (`Cocoa`, child of the inn, after `Cooking`) is the sweet side of the kitchen, with 1.0's numbers and lines:

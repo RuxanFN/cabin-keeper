@@ -50,6 +50,8 @@ func _draw() -> void:
 			_cookies(x)
 		"cocoa":
 			_cocoa(x)
+		"treats":
+			_treats(x)
 		"pantry":
 			_pantry(x)
 		"notes":
@@ -291,6 +293,33 @@ func _cocoa(x: NbInk) -> void:
 	var want := NbContent._all().filter(func(g): return g.state != "none" and g.pending().has("cocoa")).map(func(g): return g.data.name)
 	if want.size():
 		x.red_note("♥ " + " & ".join(want) + (" want" if want.size() > 1 else " wants") + " a mug tonight!", left, right, row + 1)
+
+
+const TREAT_HOW := {"skillet": ["Skillet", "Run the butter round. Flick up to flip."], "toastfork": ["Toasting fork", "Turn it above the flames. On fire? Shake!"],
+	"bread": ["Bread", "Push, fold, turn. Let it rise, then bake."], "pie": ["Berry pie", "Weave over and under, crimp, then bake."], "coffee": ["Coffee", "Kettle first. Crank steadily, pour round."]}
+
+
+func _treats(x: NbInk) -> void:   # the skillet, the fork, bread, pie and coffee: how each goes, or where to get it
+	var m := NbInk.margins(side)
+	x.sprite("it_pancakes", m.y - 76, 112, 112)
+	x.title("Treats", side)
+	var row := 0
+	for id in TREAT_HOW:
+		var y := NbInk.rule(row)
+		var ok := NbContent.u(id)
+		x.text(TREAT_HOW[id][0], m.x, y, NbInk.FS.body, NbInk.INK if ok else NbInk.PENCIL)
+		if ok:
+			x.text(TREAT_HOW[id][1], m.x + 16, NbInk.rule(row + 1), NbInk.FS.small, NbInk.BROWN)
+		else:
+			x.text("at the store, %d coins" % UpgradesData.cost(UpgradesData.find(id)), m.x + 16, NbInk.rule(row + 1), NbInk.FS.small, NbInk.PENCIL)
+		row += 2
+	row = x.pencil("Pancakes and fish make a supper. The rest is an extra: two each at most.", m.x, m.y, row)
+	for g in NbContent._all():
+		if row >= NbInk.ROWS:
+			break
+		var k := Treats.fav(g)
+		if g.state != "none" and NbContent.u({"pancakes": "skillet", "panfish": "skillet", "bread": "bread", "pie": "pie", "coffee": "coffee"}.get(k, "toastfork")):
+			row = x.red_note("%s loves %s." % [g.data.name, String(Treats.KINDS[k].many).to_lower()], m.x, m.y, row)
 
 
 func _pantry(x: NbInk) -> void:

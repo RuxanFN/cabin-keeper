@@ -26,6 +26,11 @@ const COOKIE_FAV := {
 	"snick": ["A snickerdoodle! Nobody makes these anymore. My favourite.", "Cinnamon sugar. Oh, you have made my whole week."],
 	"ginger": ["A gingerbread man! I always bite the head off first. Is that terrible?", "Gingerbread. Now it really feels like winter."],
 }
+## What else bakes in the Dutch oven (treats.gd): colours for its gauge, as COOKIE's.
+const LOAVES := {
+	"bread": {"name": "Bread", "pl": "bread", "it": "The loaf is", "dough": 0xF3E3BE, "gold": 0xD0893F, "burnt": 0x4A2A1A},
+	"pie": {"name": "Berry pie", "pl": "berry pie", "it": "The pie is", "dough": 0xF3E0B4, "gold": 0xCF8F45, "burnt": 0x4A2A1A},
+}
 ## Cookie cutters (Kevin 2026-12-15): every guest has a shape they love (`cookie_shape`); that shape tips +1, and an iced
 ## cookie tips +1 more. A gingerbread "round" is the gingerbread man.
 const SHAPES := ["round", "star", "tree", "mitten"]
@@ -74,7 +79,7 @@ func _ready() -> void:
 	add_child(layer)
 	Hands.carried["cup"] = {"has": func(): return bool(_n().get("cup")), "build": _build_mug, "name": "Cocoa · F"}
 	Hands.carried["blanket"] = {"has": func(): return bool(_n().get("blanket")), "build": _build_blanket, "name": "Quilt & scarf"}
-	Hands.carried["dough"] = {"has": func(): return bool(_n().get("dough")), "build": _build_tray, "name": "Cookie dough"}
+	Hands.carried["dough"] = {"has": func(): return bool(_n().get("dough")), "build": _build_tray, "name": func(): return {"bread": "Loaf to bake", "pie": "Pie to bake"}.get(_n().get("doughType", ""), "Cookie dough")}
 	Hands.carried["cookies"] = {"has": func(): return int(_n().get("cookies", 0)) > 0, "build": _build_cookies, "name": "Cookies · F"}
 	var args := OS.get_cmdline_user_args()
 	if "--cocoa-shots" in args:
@@ -260,7 +265,7 @@ func dough_prompt() -> Array:
 	if not GameState.has_up("cookies") or not pads.dough.is_empty():
 		return []
 	if n.get("dough"):
-		return ["You have a tray of dough", "Bake it in the Dutch oven on the hearth", true]
+		return ["You have something to bake", "Bake it in the Dutch oven on the hearth", true]
 	if int(n.get("cookies", 0)) > 0 and _hands() and _hands().held_key_now() == "cookies" and _plain() > 0:
 		return ["Ice the cookies", "%d plain · iced ones tip more" % _plain(), false]
 	if n.get("oven", "empty") != "empty" or int(n.get("cookies", 0)) > 0:
@@ -344,7 +349,7 @@ func oven_prompt() -> Array:
 		return []
 	var st: String = n.get("oven", "empty")
 	if st == "empty":
-		return ["Slide the tray into the Dutch oven", "", false] if n.get("dough") else ["The Dutch oven is empty", "Make dough at the table", true]
+		return ["Slide the %s into the Dutch oven" % {"bread": "loaf", "pie": "pie"}.get(n.get("doughType", ""), "tray"), "", false] if n.get("dough") else ["The Dutch oven is empty", "Make dough at the table", true]
 	if st == "baking":
 		if float(n.get("fire", 100.0)) < 25.0:
 			return ["Too cold to bake", "Feed the fire", true]
@@ -352,7 +357,10 @@ func oven_prompt() -> Array:
 	var b := float(n.get("ovenB", 0.0))
 	if int(n.get("cookies", 0)) > 0:
 		return ["Your hands are full of cookies", "", true]
-	return ["Take out the cookies", "still pale" if b < 0.37 else ("golden: now!" if b <= 0.63 else ("getting dark" if b <= 1.0 else "burning!")), false]
+	var loaf := LOAVES.has(n.get("ovenType", ""))
+	if loaf and (_hands_full() or not Treats.held().is_empty()):
+		return ["Your hands are full", _full_why(), true]
+	return ["Take out the %s" % ({"bread": "bread", "pie": "pie"}[n.ovenType] if loaf else "cookies"), "still pale" if b < 0.37 else ("golden: now!" if b <= 0.63 else ("getting dark" if b <= 1.0 else "burning!")), false]
 
 
 func oven_pad_wanted() -> bool:
@@ -377,8 +385,10 @@ func _use_oven() -> void:
 		n["ovenMade"] = n.get("doughMade", 6)
 		n["ovenPerf"] = n.get("doughPerf", 0)
 		n["ovenShapes"] = n.get("doughShapes", [])
+		n["ovenQ"] = n.get("doughQ", 0.0)
 		Sfx.play("thud")
-		note("Into the Dutch oven they go. Keep the fire hot, and pull them out when they are golden.")
+		var it := "it" if LOAVES.has(n.ovenType) else "them"
+		note("Into the Dutch oven. Keep the fire hot, and pull %s out when golden." % it)
 	elif n.get("oven") == "ready":
 		_take_cookies()
 
@@ -388,6 +398,11 @@ func _take_cookies() -> void:
 	var b := float(n.get("ovenB", 0.0))
 	var made := int(n.get("ovenMade", 6))
 	var k: String = n.get("ovenType", "choc")
+	if LOAVES.has(k):
+		n["oven"] = "empty"
+		n["ovenB"] = 0.0
+		get_parent().get_node("Treats").baked(k, made, float(n.get("ovenQ", 0.0)), b)
+		return
 	var d := absf(b - 0.5)
 	var nm: String = COOKIE[k].pl
 	n["oven"] = "empty"
@@ -468,7 +483,8 @@ func _tick(dt: float) -> void:
 		n["ovenB"] = minf(1.4, was + dt / 11.0)   # about four golden seconds in an eleven-second bake
 		if was < 0.37 and n.ovenB >= 0.37:
 			Sfx.play("ding")
-			note("Ding! The %s are golden. Take them out!" % COOKIE[n.get("ovenType", "choc")].pl)
+			var k: String = n.get("ovenType", "choc")
+			note("Ding! %s golden. Take it out!" % LOAVES[k].it if LOAVES.has(k) else "Ding! The %s are golden. Take them out!" % COOKIE[k].pl)
 	if n.get("kettle") == "heating" and fire >= 20.0:
 		n["kheat"] = float(n.get("kheat", 0.0)) + dt / (8.0 if GameState.has_up("kettle2") else 16.0)
 		if n.kheat >= 1.0:
@@ -541,6 +557,8 @@ func gift_prompt(g) -> Array:
 			var has_want := (n.get("cookieShapes", []) as Array).has(want)
 			return ["Give %s %s" % [nm, COOKIE[ck].a], ("their favourite! · " if cookie_fav(g) == ck else "") \
 				+ ("they love %s! · " % SHAPE_A[want] if has_want else "") + "%d left" % int(n.cookies), false]
+		"treat":
+			return get_parent().get_node("Treats").gift_prompt(g)
 		"blanket":
 			if g.pending().has("cold") and not g.shawl:
 				return ["Tuck the quilt around %s" % nm, "and the scarf", false]
@@ -595,6 +613,8 @@ func _gift(g) -> void:
 			give_cocoa(g)
 		"cookies":
 			give_cookie(g)
+		"treat":
+			get_parent().get_node("Treats").give(g)
 		"blanket":
 			give_blanket(g)
 
@@ -718,12 +738,17 @@ func _build_tray(hands: Hands) -> Node3D:
 	var g := Node3D.new()
 	var o := Node3D.new()
 	g.add_child(o)
-	var tray := Hands.clone_item("Item_bakingtray")
-	if tray == null:
-		return null
-	o.add_child(tray)
 	var k: String = n.get("doughType", "choc")
-	for i in mini(int(n.get("doughMade", 6)), 6):
+	if k != "pie":   # it has its own dish
+		var tray := Hands.clone_item("Item_bakingtray")
+		if tray == null:
+			return null
+		o.add_child(tray)
+	if LOAVES.has(k):
+		var l := Hands.clone_item("Treat_raw" + ("loaf" if k == "bread" else "pie"))
+		l.position.y = 0.006
+		o.add_child(l)
+	for i in 0 if LOAVES.has(k) else mini(int(n.get("doughMade", 6)), 6):
 		var d := Hands.clone_item("Item_dough_" + k)
 		if d:
 			d.position = Vector3(TRAY_SPOTS[i][0], 0.006, TRAY_SPOTS[i][1])

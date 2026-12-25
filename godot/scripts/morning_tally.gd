@@ -34,6 +34,8 @@ static func star_str(s: float) -> String:
 
 
 static func _dish_word(g: Guest) -> String:
+	if Treats.KINDS.has(g.dish_key):
+		return String(Treats.KINDS[g.dish_key].many).to_lower()
 	return String(Recipes.RECIPES[g.dish_key].name).to_lower() if Recipes.RECIPES.has(g.dish_key) else "supper"
 
 
@@ -143,6 +145,8 @@ static func _row(g: Guest, guests: Guests) -> Dictionary:
 		notes.append("cocoa")
 	if g.cookie and not nd.has("sweet"):
 		notes.append("cookies")
+	for k in g.treats:
+		notes.append(String(Treats.KINDS[k].many).to_lower())
 	var pref = g.data.get("pref")
 	if pref and guests.pref_met(g) and GameState.has_up(D.PREF[pref].nook):
 		notes.append("loved their nook")
