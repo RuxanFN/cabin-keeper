@@ -4,8 +4,8 @@ extends Node3D
 ## (assets/models/tripo/grandson.glb and granddaughter.glb, sculpted by tools/tripo/sculpt_grandson.py and
 ## sculpt_granddaughter.py, built as a Guest: the same face, eyes and ankles). FPS legs: your own eyes see only the jeans and
 ## boots, cut from the model at the coat's hem (`_cut`); the whole keeper throws the shadow, and shows from any other camera.
-## Those legs lean back from the boots, so the tops of the thighs stay under the bottom edge of the view (`_slant`) and you
-## never see that they are only legs.
+## Those legs lean back from the boots, so their cut edge stays under the bottom edge of the view (`_slant`) and you never see
+## into them.
 ## They walk as everyone does (Gait), on the keeper's own step phase (`player.bob`, one footfall every PI): a foot comes down on
 ## every footfall, the step sound plays then, and KeeperPrints puts the print under that boot (`sole`).
 ## Hidden while seated and while driving (drive_car.gd).
@@ -17,8 +17,9 @@ const HEM := 0.675         ## m: just under the coat's hem (keeper_kit.py HEM); 
 const TURN := 0.8          ## rad: the legs turn toward a sideways walk, at most this far from where you look
 const BACK := 0.08         ## m: the body stands this far behind the eye
 const LOOK_DOWN := 1.3     ## rad: as far down as the player looks (player.gd)
-const THIGH_TOP := 0.025   ## how far the legs' top edge may rise over the hem in a step
-const THIGH := 0.1          ## and how far a thigh reaches out from it (measured .083 at the hem): kept out of view
+const RIM := 12             ## points kept of each leg's cut edge (`_slant` holds them all out of view)
+const SPARE := 0.05         ## m further back than that needs
+const AIR := 0.1            ## s off the floor before it is a fall, not a bump in the ground
 
 var player: Node3D
 var person: Guest
@@ -34,6 +35,10 @@ var carrying := false
 var _whole: MeshInstance3D   ## all of the keeper
 var _legs: MeshInstance3D    ## and what your own eyes see of them
 static var _cuts := {}       ## a keeper's mesh -> its legs
+var _rim: Array = []       ## the cut edge: [[bone, weight, the point as that bone holds it], ...] per point
+static var _rims := {}     ## a keeper's mesh -> that
+var _back := 0.0           ## how far the legs lean back, m a metre up
+var _off := 0.0            ## s off the floor
 var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
@@ -98,6 +103,8 @@ func _build() -> void:
 	if not _cuts.has(_whole.mesh):
 		_cuts[_whole.mesh] = _cut(_whole)
 	_legs.mesh = _cuts[_whole.mesh]
+	_rim = _rims[_whole.mesh]
+	_back = 0.0
 	_whole.add_sibling(_legs)
 	_legs.transform = _whole.transform
 	_legs.skin = _whole.skin
@@ -123,6 +130,7 @@ func _show() -> void:
 ## The triangles of `mi` below the coat's hem, the mittens hanging beside them left out.
 func _cut(mi: MeshInstance3D) -> ArrayMesh:
 	var out := ArrayMesh.new()
+	var edge := {}   # [leg, which way round it] -> [how far out, the point's bones]
 	var xf: Transform3D = person.skin._rel(mi)
 	var arm := {}
 	for b in mi.skin.get_bind_count():
@@ -148,10 +156,26 @@ func _cut(mi: MeshInstance3D) -> ArrayMesh:
 		for t in range(0, ix.size(), 3):
 			if ok[ix[t]] and ok[ix[t + 1]] and ok[ix[t + 2]]:
 				tris.append_array(PackedInt32Array([ix[t], ix[t + 1], ix[t + 2]]))
+			else:
+				for v: int in [ix[t], ix[t + 1], ix[t + 2]]:   # a triangle across the cut: its kept corners are the edge
+					var at := xf * vs[v]
+					if not ok[v] or at.y < HEM - 0.06:
+						continue
+					var side := signf(at.x)
+					var r := Vector2(at.x - side * HIP_X, at.z)
+					var key := [side, posmod(roundi(r.angle() / TAU * RIM), RIM)]
+					if not edge.has(key) or r.length() > edge[key][0]:
+						var held := []
+						for k in per:
+							if we[v * per + k] > 0.0:
+								held.append([mi.skin.get_bind_bone(bo[v * per + k]) if mi.skin.get_bind_name(bo[v * per + k]) == &"" else person.skin.skel.find_bone(mi.skin.get_bind_name(bo[v * per + k])),
+									we[v * per + k], mi.skin.get_bind_pose(bo[v * per + k]) * vs[v]])
+						edge[key] = [r.length(), held]
 		if not tris.is_empty():
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, TripoSkin._sub_arrays(arr, tris))
 			out.surface_set_material(out.get_surface_count() - 1, mi.mesh.surface_get_material(s))
-	assert(out.get_surface_count() > 0, "no legs under the keeper's coat")
+	assert(out.get_surface_count() > 0 and edge.size() > RIM, "no legs under the keeper's coat")
+	_rims[mi.mesh] = edge.values().map(func(e): return e[1])
 	return out
 
 
@@ -183,7 +207,9 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	var crouch := float(player.crouch)
 	var sink: Variant = player.get("sink")   # in deep snow the legs stand down the trench (Player._deep); a driver or sitter has none
 	position = Vector3(0, -(float(sink) if sink != null else 0.0), BACK)
-	var going := speed * minf(1.0, moving.length()) if moving.length() > 0.05 and player.is_on_floor() else 0.0
+	_off = 0.0 if player.is_on_floor() else _off + dt
+	var flying: bool = _off > AIR or _off > 0.0 and player.velocity.y > 1.0
+	var going := speed * minf(1.0, moving.length()) if moving.length() > 0.05 and not flying else 0.0
 	if moving.length() > 0.05:   # the legs face the way you walk; backing up they step backwards
 		var a := atan2(-moving.x, -moving.y)
 		_dir = 1.0 if absf(a) <= PI * 0.6 else -1.0
@@ -199,9 +225,15 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	var fast := clampf((going - 1.2) / 2.4, 0.0, 1.0)
 	gait.down = lerpf(Gait.DOWN, 0.42, fast)   # a quick step is less time on the ground, and lands nearer
 	gait.ahead = lerpf(Gait.AHEAD, 0.17, fast)
-	gait.squat = 0.2 * crouch
+	gait.squat = 0.2 * crouch + float(player.dip)
 	gait.lean = 0.25 * crouch
 	gait.st.roll = 1.0 if _dir > 0.0 else 0.3   # backing up there is no heel to land on first
+	if flying:
+		gait.fly(dt, player.velocity.y, clampf(Vector2(player.velocity.x, player.velocity.z).length() / 3.6, 0.0, 1.0))
+		_slant(dt)
+		return
+	if gait.air >= 0.0:
+		gait.land()
 	if going > 0.0:
 		var v := maxf(0.05, lerpf(gait.v, going, 1.0 - exp(-dt * 10.0)))
 		gait.st.step = v * PI / (2.2 + speed * 3.8) / (0.7 * gait.leg() * sqrt(clampf(v, 0.02, 3.0) / 0.9))
@@ -210,19 +242,31 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	if going > 0.0:
 		gait.ph = float(player.bob) / TAU
 	gait.plant()   # now, so a print goes under the boot as it stands (KeeperPrints)
-	_slant(crouch)
+	_slant(dt)
 
 
-## Your own eyes' legs lean back from the boots, enough that their cut tops stay out of view however far down you look. The
-## same wherever you look, so looking up and down never moves them; the boots stay where the whole keeper's (its shadow, its
-## prints) are.
-func _slant(crouch: float) -> void:
-	var eye: float = player.eye_now
-	var top := (HEM + THIGH_TOP) * person.scale.y - 0.2 * crouch
-	var edge := LOOK_DOWN + deg_to_rad(float(GameState.settings.get("fov", 68.0))) * 0.5 - PI / 2.0   # the view's bottom edge, past straight down
-	# turned toward a sideways walk, one hip comes forward (and a thigh swings across): kept behind the edge too
-	var hem := (eye - top) * tan(maxf(0.0, edge)) + THIGH + 0.06 * crouch + (HIP_X + THIGH) * absf(sin(_yaw))
-	var back := person.basis.inverse() * Vector3(0, 0, maxf(0.0, hem - BACK) / top)
+## Where the legs' cut edge is as they are posed now, before they lean back: in this node's space.
+func _edge() -> Array:
+	var skel: Skeleton3D = person.skin.skel
+	var to: Transform3D = person.transform * person.skin._rel(_whole)
+	return _rim.map(func(held):
+		var at := Vector3.ZERO
+		for h in held:
+			at += skel.get_bone_global_pose(h[0]) * (h[2] as Vector3) * float(h[1])
+		return to * at)
+
+
+## Your own eyes' legs lean back from the boots, enough that all of their cut edge stays out of view however far down you look.
+## The same wherever you look, so looking up and down never moves them; the boots stay where the whole keeper's (its shadow, its
+## prints) are. It leans as far as the stride has needed, and eases back only slowly, so a step never rocks it.
+func _slant(dt: float) -> void:
+	var eye: float = player.eye_now + 0.035 * float(GameState.settings.get("bob", 1.0))   # at the top of its bob
+	var view := tan(maxf(0.0, LOOK_DOWN + deg_to_rad(float(GameState.settings.get("fov", 68.0))) * 0.5 - PI / 2.0))   # the view's bottom edge, past straight down
+	var need := 0.0
+	for at: Vector3 in _edge():
+		need = maxf(need, ((eye - at.y) * view + SPARE - BACK - at.z) / maxf(at.y, 0.2))
+	_back = maxf(need, lerpf(_back, need, 1.0 - exp(-dt * 0.6)))
+	var back := person.basis.inverse() * Vector3(0, 0, _back)
 	var slant := Transform3D(Basis(Vector3.RIGHT, Vector3.UP + back, Vector3.BACK), Vector3.ZERO)
 	var up: Transform3D = person.skin._rel(_legs.get_parent())
 	_legs.transform = up.affine_inverse() * slant * up * _whole.transform

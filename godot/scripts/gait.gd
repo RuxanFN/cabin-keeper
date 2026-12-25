@@ -41,7 +41,7 @@ const WHO := {
 	"traveler": "amble", "hardhat": "trudge", "yeti": "lumber",
 	"mara": "bustle", "elias": "trudge", "hazel": "shuffle", "otto": "waddle", "bram": "lumber",
 	"bakery_clerk": "bustle", "grocery_clerk": "amble", "cafe_clerk": "spring", "diner_clerk": "bustle", "records_clerk": "amble",
-	"post_clerk": "glide", "hardware_clerk": "lumber", "gas_clerk": "stroll", "garage_clerk": "stride",
+	"post_clerk": "glide", "hardware_clerk": "lumber", "clothing_clerk": "bustle", "gas_clerk": "stroll", "garage_clerk": "stride",
 }
 const CROWD := ["stroll", "amble", "bustle", "stride", "spring", "glide", "trudge", "waddle"]
 
@@ -51,6 +51,8 @@ const LEAD := 0.56          ## where in the stride the arms, shoulders and hips 
 const UP := -0.3            ## the foot's tilt as it lands, toes up, and as it leaves, heel up
 const OFF := 0.5
 const CLOSE_S := 0.36       ## s, the step that brings a foot back under the hips, stopped or turning on the spot
+const JUMP := 3.3             ## m/s, how fast a jump leaves the ground (Player)
+const TUCK := 0.17           ## m the feet are drawn up at the top of one
 const BALL := 0.9           ## where a boot rolls off the ground, as a share of the way from the ankle to its tip (it doesn't bend)
 
 var body: Node3D            ## what moves over the ground, facing +Z
@@ -91,6 +93,9 @@ var _vel := Vector3.ZERO
 var _amp := [0.0, 0.0]
 var _to := []               ## where a foot in the air is heading
 var ground := Callable()     ## (x, z) -> the ground's height, for uneven snow; without it the ground is a plane through the body
+var air := -1.0              ## s since the feet left the ground in a jump or a fall; below 0 on it
+var _fore := 0               ## the foot that goes first in a running jump
+var _hang_at := []           ## where each foot is in the air, in the body's own space
 var _slope := 0.0           ## the ground's rise along the way they go
 
 
@@ -122,6 +127,7 @@ static func style(key: String, look: Dictionary) -> Dictionary:
 
 ## Forget where the feet were: the next walk starts from standing here.
 func reset() -> void:
+	air = -1.0
 	_at.clear()
 	_sw = [-1.0, -1.0]
 	_was = null
@@ -212,6 +218,64 @@ func _arms(dt: float, big: float) -> void:
 		el.rotation = el.rotation.lerp(Vector3(-lerpf(bend, 0.1, held), 0, 0), e)
 
 
+# ---------------------------------------------------------------- jumping
+
+## One frame in the air, rising at `vy` m/s; `fast` 0 a jump on the spot .. 1 a running one. The toes leave the ground last,
+## the knees come up over the top, one foot ahead of the other at a run, and the legs reach down again to land. Called in place
+## of `walk` and `plant`; `land` hands the feet back to them.
+func fly(dt: float, vy: float, fast: float) -> void:
+	var X := body.global_transform
+	if _at.is_empty():
+		plant()
+	if air < 0.0:
+		air = 0.0
+		_fore = 0 if _sw[0] > _sw[1] else 1   # the foot already swinging forward goes first
+		var inv := X.affine_inverse()
+		_hang_at = [0, 1].map(func(i): return inv * (_at[i] as Vector3) + Vector3(0, _lift[i], 0))
+	air += dt
+	var p := clampf(vy / JUMP, -1.0, 1.0)   # 1 leaving the ground, 0 at the top, -1 coming down on it
+	var high := smoothstep(1.0, 0.3, p) * smoothstep(-1.0, -0.15, p)
+	var e := 1.0 - exp(-dt * 13.0)
+	k = move_toward(k, 0.0, dt * 2.0)
+	hips = hips.lerp(Vector3(0, 0, 0.02 * fast), e)
+	twist = lerpf(twist, 0.0, e)
+	g.torso.rotation = (g.torso.rotation as Vector3).lerp(Vector3(0.05 + 0.1 * high + 0.06 * fast, twist, 0), e)
+	_hang()
+	g.head.rotation = (g.head.rotation as Vector3).lerp(Vector3(-0.08 * high, 0, 0), e)
+	var face := atan2(X.basis.z.x, X.basis.z.z)
+	for i in 2:
+		var first := i == _fore
+		var h: Vector3 = _hip0[i]
+		var to := Vector3(h.x, TUCK * high * (1.0 if first else 0.82), h.z - 0.05 * high + fast * lerpf(0.55, 1.0, high) * (0.17 if first else -0.22))
+		_hang_at[i] = (_hang_at[i] as Vector3).lerp(to, e)
+		if air < 0.07:
+			_hang_at[i].y -= vy * dt   # still pushing off: the body rises away from the foot
+		var tip := 0.75 * smoothstep(0.35, 1.0, p) + (0.12 if first else 0.2 + 0.4 * fast) * high - 0.1 * smoothstep(-0.5, -1.0, p)
+		_tilt[i] = lerpf(_tilt[i], tip, e)
+		_at[i] = X * (_hang_at[i] as Vector3)
+		_yaw[i] = lerp_angle(_yaw[i], face + signf(h.x) * 0.08, e)
+		_sw[i] = -1.0
+		_lift[i] = 0.0
+		_bend(i, _tilt[i], X)
+		var sd := 1.0 if i == 0 else -1.0
+		var swing := (0.35 if first else -0.45) * fast   # each arm against its own leg
+		(g.arms[i] as Node3D).rotation = (g.arms[i].rotation as Vector3).lerp(Vector3(swing - 0.3 * high, 0, sd * (g.arm_hang + 0.12 + 0.42 * high)), e)
+		(g.elbows[i] as Node3D).rotation = (g.elbows[i].rotation as Vector3).lerp(Vector3(-0.3 - 0.35 * high, 0, 0), e)
+	_was = X.origin
+	_dt = 0.0
+	fresh = false
+
+
+## Down again: the feet stand where they are, and what they were still off the ground eases away.
+func land() -> void:
+	air = -1.0
+	for i in 2:
+		_lift[i] = maxf(0.0, _hang_at[i].y)
+	_from = _at.duplicate()
+	_to = _at.duplicate()
+	_yaw0 = _yaw.duplicate()
+
+
 # ---------------------------------------------------------------- the feet
 
 func _far(i: int) -> float:
@@ -286,6 +350,8 @@ func plant() -> void:
 			elif _far(i) <= 0.035 * sc:   # near enough: ease the rest of the way
 				_at[i] = (_at[i] as Vector3).move_toward(home, dt * 0.12)
 				_yaw[i] = rotate_toward(_yaw[i], toes, dt * 2.0)
+		if _sw[i] < 0.0:
+			_lift[i] = move_toward(_lift[i], 0.0, dt * 1.8)   # just landed
 		var off: Vector3 = _at[i] - X.origin
 		_at[i].y = X.origin.y + _slope * (Vector2(off.x, off.z).dot(Vector2(_vel.x, _vel.z)) / maxf(flat, 0.2))
 		if ground.is_valid():
@@ -333,6 +399,11 @@ func _leg(i: int, u: float, walking: bool, X: Transform3D, dt: float) -> void:
 		t = lerpf(_t0[i] * (1.0 - smoothstep(0.0, 0.55, w)), UP * r if walking else 0.0, smoothstep(0.55, 1.0, w))
 	t = move_toward(_tilt[i], t, dt * (9.0 if _go else 4.0))
 	_tilt[i] = t
+	_bend(i, t, X)
+
+
+## The leg bent so that foot `i`, tipped `t`, is where it should be.
+func _bend(i: int, t: float, X: Transform3D) -> void:
 	var inv := X.affine_inverse()
 	var p: Vector3 = inv * (_at[i] as Vector3)
 	var yaw := clampf(angle_difference(atan2(X.basis.z.x, X.basis.z.z), _yaw[i]), -0.9, 0.9)

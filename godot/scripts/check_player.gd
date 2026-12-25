@@ -3,6 +3,15 @@ extends Node
 ## them), the hotbar keys, and a settings change through the pause menu. Called by main.gd; run() returns "" or why it failed.
 
 
+## Is any of the legs' cut edge in your own eyes' view, looking as far down as the player can?
+func _edge_shows(kb: KeeperBody, player: Node3D) -> bool:
+	var lean := kb._legs.global_transform * kb._whole.global_transform.affine_inverse()
+	var past := tan(KeeperBody.LOOK_DOWN + deg_to_rad(float(GameState.settings.fov)) * 0.5 - PI / 2.0)
+	return kb._edge().any(func(p):
+		var at: Vector3 = kb.to_local(lean * kb.to_global(p))
+		return at.z + KeeperBody.BACK < (player.eye_now - at.y) * past)
+
+
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
 	var hud: Node = get_tree().get_first_node_in_group("hud")
@@ -35,6 +44,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 			return "keeper body (%s): hips at %.2f m, %.2f m out, knees %.2f m under them; the car, the benches and the prints want .64, %.2f and .30" % [
 				who, hip.y, hip.x, -kb.knees[0].position.y, KeeperBody.HIP_X]
 		var bob: float = player.bob
+		var fov: float = GameState.settings.get("fov", 68.0)
+		GameState.settings.fov = 95.0   # as far as the settings go: the hardest to hide the legs' cut edge from
 		var least := INF
 		var most := -INF
 		for i in 60:   # a second's walk, wherever the keeper is standing now
@@ -42,12 +53,33 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 			kb.update(1.0 / 60.0, Vector2(0, -1), false, 2.4)
 			if absf(kb._low()) > 0.03 and i > 10:
 				return "keeper body (%s): the lower boot is %.3f m off the ground in a walk" % [who, kb._low()]
+			if _edge_shows(kb, player):
+				return "keeper body (%s): looking down in a walk you can see into the legs" % who
 			least = minf(least, kb.legs[0].rotation.x)
 			most = maxf(most, kb.legs[0].rotation.x)
 		if most - least < 0.4:
 			return "keeper body (%s): the legs hardly swing in a walk (%.2f rad)" % [who, most - least]
 		for i in 90:
 			kb.update(1.0 / 60.0, Vector2.ZERO, false)
+		var gait: Gait = kb.person._gaiter()
+		var vy := Gait.JUMP   # a running jump: the feet come up under you, and stand on the ground again after it
+		var tuck := 0.0
+		while vy > -Gait.JUMP:
+			vy -= 9.8 / 60.0
+			gait.fly(1.0 / 60.0, vy, 1.0)
+			kb._slant(1.0 / 60.0)
+			if _edge_shows(kb, player):
+				return "keeper body (%s): looking down in a jump you can see into the legs" % who
+			tuck = maxf(tuck, minf(gait._hang_at[0].y, gait._hang_at[1].y))
+		if tuck < 0.08:
+			return "keeper body (%s): the feet come up only %.3f m in a jump" % [who, tuck]
+		for i in 90:
+			kb.update(1.0 / 60.0, Vector2.ZERO, false)
+		if gait.air >= 0.0 or absf(kb._low()) > 0.03:
+			return "keeper body (%s): the boots are %.3f m off the ground after a jump" % [who, kb._low()]
+		GameState.settings.fov = fov
+		kb._back = 0.0   # settled: the lean eases back over seconds, wherever you look
+		kb.update(1.0 / 60.0, Vector2.ZERO, false)
 		var was := []   # looking up and down moves nothing below you
 		for pitch in [0.0, -0.6, -1.3, 0.5]:
 			player.cam.rotation.x = pitch

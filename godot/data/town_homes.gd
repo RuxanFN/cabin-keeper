@@ -26,7 +26,7 @@ const PEOPLE := {
 	"post_clerk": ["left", "knit"],
 	"hardware_clerk": ["right", "mug"],
 	"bakery_clerk": ["left", "mug"],
-	"otto": ["left", ""],
+	"otto": ["left", ""], "clothing_clerk": ["right", "knit"],
 	"gas_clerk": ["left", "mug"], "garage_clerk": ["right", ""],
 	"hazel": ["left", "knit"], "cafe_clerk": ["right", "mug"],
 	"mara": ["left", "mug"], "diner_clerk": ["right", "mug"],
