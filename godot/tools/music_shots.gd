@@ -55,6 +55,20 @@ func _ready() -> void:
 		cam.look_at(planes.flying.plane.global_position + planes.flying.dir * 4.0)
 		await _save("plane_%d_near" % i, 6)
 		cam.fov = 68
+	NightClock.hold = 24.0
+	for i in 3:   # and by night, under their lights
+		planes.flying.at = INF
+		planes._fly(0.0)
+		planes.send(eye, "", Planes.KINDS[i])
+		planes.flying.at = Planes.REACH - 10.0
+		planes._t = 0.0
+		planes._fly(0.0)
+		planes.set_process(false)   # held at the beacon's flash
+		cam.look_at(planes.flying.plane.global_position)
+		await _save("plane_night_%d" % i, 90 if i == 0 else 12)
+		cam.fov = 14
+		await _save("plane_night_%d_near" % i, 6)
+		cam.fov = 68
 	get_tree().quit()
 
 

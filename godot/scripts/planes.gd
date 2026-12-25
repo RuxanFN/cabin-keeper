@@ -3,7 +3,8 @@ extends Node3D
 ## Little clay planes (Christian, 2026-12-25): on a clear day one putters over wherever the keeper is every minute or two, a yellow Cub, a
 ## biplane or one on skis, and every other one tows somebody's advertisement in tall clay letters. The keeper is always on the plane's left,
 ## the side the letters read from. It crosses in a straight line, clear of the hills under it, and is gone. mountain_inn.gd adds this at the
-## world root, so they fly over the road and the town too. Models: clay_planes.glb (blender/build_planes.py), engine: tools/bake_guitar.py.
+## world root, so they fly over the road and the town too. By night they fly without a banner, under their lights: red on the left
+## wingtip, green on the right, white on the tail and a red beacon blinking under the belly. Models: clay_planes.glb (blender/build_planes.py), engine: tools/bake_guitar.py.
 
 const MODEL := "res://assets/models/clay_planes.glb"
 const KINDS := ["Plane_cub", "Plane_bipe", "Plane_ski"]
@@ -16,10 +17,16 @@ const OVER := 42.0                    ## m above the keeper, more where the hill
 const CLEAR := 24.0                   ## m above the ground under it
 const ASIDE := Vector2(36.0, 66.0)    ## m to the side at its nearest
 const LETTER := 1.7                   ## times the model's 1.7 m: they are read from far below
+const FAR_LIGHT := preload("res://shaders/far_light.gdshader")
+## model -> its left wingtip (the biplane's lower one: that hides the upper from below) and just behind its tail (build_planes.py's wing() and fin())
+const LAMPS := {"Plane_cub": [Vector3(4.62, 1.14, 0.2), Vector3(0, 0.7, -4.25)], "Plane_bipe": [Vector3(3.64, -0.17, 0.35), Vector3(0, 0.7, -4.1)],
+	"Plane_ski": [Vector3(3.93, 0.1, 0.25), Vector3(0, 0.7, -3.75)]}
+const BELLY := Vector3(0, -0.62, 0.0)
+const BLINK := 1.2                    ## s from one flash of the beacon to the next
 const ROPE := 9.0                     ## m from the tail to the first letter
 
 static var _paint: StandardMaterial3D
-var flying := {}   ## {plane, prop, tow, letters: [[node, m behind the tail]], at (m along), from, dir, sound, rope}
+var flying := {}   ## {plane, prop, tow, letters: [[node, m behind the tail]], lamps, at (m along), from, dir, sound, rope}
 var _next := 15.0
 var _t := 0.0
 
@@ -29,7 +36,12 @@ func _ready() -> void:
 
 
 static func weather() -> bool:
-	return ShootingStars.clear() and NightSky.sun_direction(NightClock.sky_hour()).y > 0.06
+	return ShootingStars.clear()
+
+
+## Light enough to read a banner by.
+static func day() -> bool:
+	return NightSky.sun_direction(NightClock.sky_hour()).y > 0.06
 
 
 func _process(dt: float) -> void:
@@ -38,18 +50,19 @@ func _process(dt: float) -> void:
 		_fly(dt)
 		return
 	_next -= dt
-	if _next > 0.0:
-		return
-	_next = randf_range(EVERY.x, EVERY.y)
 	var cam := get_viewport().get_camera_3d()
-	if cam and weather() and GameState.n.get("live", false):
-		send(cam.global_position, ADS.pick_random() if randf() < 0.5 else "")
+	if _next > 0.0 or cam == null or not weather() or not GameState.n.get("live", false):
+		return   # one that is due waits for the weather
+	_next = randf_range(EVERY.x, EVERY.y)
+	send(cam.global_position, ADS.pick_random() if day() and randf() < 0.5 else "")
 
 
 ## One plane past `eye`, towing `ad` ("" for none), coming from `heading` (rad, -1 for the way with the lowest hills).
 func send(eye: Vector3, ad := "", kind := "", heading := -1.0) -> void:
 	var lib := (load(MODEL) as PackedScene).instantiate()
-	var plane := lib.find_child(KINDS.pick_random() if kind == "" else kind, true, false) as Node3D
+	if kind == "":
+		kind = KINDS.pick_random()
+	var plane := lib.find_child(kind, true, false) as Node3D
 	plane.get_parent().remove_child(plane)
 	plane.owner = null
 	_lit(plane)
@@ -79,7 +92,7 @@ func send(eye: Vector3, ad := "", kind := "", heading := -1.0) -> void:
 	sound.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP
 	plane.add_child(sound)
 	flying = {"plane": plane, "prop": plane.find_child("*_Prop", true, false), "tow": plane.find_child("*_Tow", true, false), "letters": [],
-		"at": 0.0, "from": from, "dir": dir, "sound": sound, "rope": null, "text": ad}
+		"lamps": _lamps(plane, kind), "at": 0.0, "from": from, "dir": dir, "sound": sound, "rope": null, "text": ad}
 	var disc := lib.find_child("PropBlur", true, false) as Node3D
 	disc.owner = null
 	disc.reparent(plane, false)
@@ -102,6 +115,28 @@ static func _lit(n: Node) -> void:
 		_paint.emission_texture = _paint.albedo_texture
 		_paint.emission_energy_multiplier = 0.55
 	mi.material_override = _paint
+
+
+## [left, right, tail, beacon]: points of light, as wide on the screen however far off.
+func _lamps(plane: Node3D, kind: String) -> Array[MeshInstance3D]:
+	var tip: Vector3 = LAMPS[kind][0]
+	var out: Array[MeshInstance3D] = []
+	for l in [[tip, Color(1.0, 0.10, 0.06)], [tip * Vector3(-1, 1, 1), Color(0.10, 1.0, 0.30)], [LAMPS[kind][1], Color(1.0, 0.95, 0.85)], [BELLY, Color(1.0, 0.12, 0.06)]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = QuadMesh.new()
+		mi.position = l[0]
+		mi.extra_cull_margin = 4.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = FAR_LIGHT
+		m.set_shader_parameter("color", l[1])
+		m.set_shader_parameter("size_px", 11.0)
+		m.set_shader_parameter("halo_m", 5.0)
+		m.set_shader_parameter("halo", 0.45)
+		mi.material_override = m
+		plane.add_child(mi)
+		out.append(mi)
+	return out
 
 
 func _letter(lib: Node, ad: String) -> void:
@@ -153,6 +188,12 @@ func _fly(dt: float) -> void:
 	var turn := Basis(Vector3.UP, atan2(f.dir.x, f.dir.z))
 	f.plane.global_transform = Transform3D(turn * Basis.from_euler(Vector3(sin(_t * 0.9) * 0.02, 0, sin(_t * 0.7) * 0.05)), _way(0.0))
 	f.prop.rotate_z(dt * TAU * 6.3)
+	var sun := smoothstep(-0.15, 0.15, NightSky.sun_direction(NightClock.sky_hour()).y)
+	_paint.emission_energy_multiplier = lerpf(0.03, 0.55, sun)   # lit by the snow by day only
+	var flash := exp(-fposmod(_t, BLINK) * 9.0)
+	for i in f.lamps.size():
+		f.lamps[i].visible = sun < 1.0
+		f.lamps[i].material_override.set_shader_parameter("energy", (1.0 - sun) * (5.0 * flash if i == 3 else 2.2))
 	f.sound.bus = "Muffled" if not Sfx._outside() or Sfx._roofed else "Ambience"
 	if f.rope == null:
 		return
@@ -187,30 +228,45 @@ func _way(back: float) -> Vector3:
 		+ Vector3.UP.cross(f.dir) * sin(_t * 1.9 - back * 0.15) * 0.45 * loose
 
 
-## --inn --check: every ad can be spelled; the banner reads from where the keeper stands; it passes over them, clear of the ground; none by
-## night or in fog; it clears up after itself.
+## --inn --check: every ad can be spelled; the banner reads from where the keeper stands; it passes over them, clear of the ground; one that is
+## due in fog waits, and by night flies with its lights and no banner; it clears up after itself.
 func check() -> String:
 	var hour := NightClock.hold
 	var event = GameState.n.get("event", "")
+	var live = GameState.n.get("live", false)
 	var bad := _check()
 	NightClock.hold = hour
 	GameState.n.event = event
+	GameState.n.live = live
 	return bad
 
 
 func _check() -> String:
-	GameState.n.event = "clear"
-	NightClock.hold = 24.0
-	if weather():
-		return "they fly at midnight"
-	NightClock.hold = 12.0
-	if Fire.storm() < 0.62 and not weather():
-		return "none on a clear noon"
+	if not flying.is_empty():
+		flying.at = INF
+		_fly(0.0)
+	var kids := get_children().filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).size()
+	GameState.n.live = true
 	GameState.n.event = "fog"
-	if weather():
-		return "they fly in fog"
+	NightClock.hold = 24.0
+	_next = 0.0
+	_process(0.0)
+	if not flying.is_empty() or _next > 0.0:
+		return "one that is due does not wait for the fog to lift"
+	GameState.n.event = "clear"
+	_process(0.0)
+	if flying.is_empty() or _next <= 0.0:
+		return "none on a clear midnight, with one due"
+	_fly(0.0)
+	if not flying.letters.is_empty() or flying.lamps.any(func(l: Node3D) -> bool: return not l.visible):
+		return "by night it tows a banner, or its lights are off"
+	if flying.lamps[0].global_position.distance_to(get_viewport().get_camera_3d().global_position) > flying.lamps[1].global_position.distance_to(get_viewport().get_camera_3d().global_position):
+		return "the red light is not on its left, the keeper's side"
+	NightClock.hold = 12.0
+	_fly(0.0)
+	if flying.lamps[0].visible or not day():
+		return "its lights are on at noon"
 	var eye := get_viewport().get_camera_3d().global_position
-	var kids := get_child_count()
 	for i in ADS.size():
 		if not flying.is_empty():
 			flying.at = INF
