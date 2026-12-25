@@ -43,8 +43,8 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
 - The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
   (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
-- Music and the fire crackle are copied by `sync_assets.mjs` (gitignored); the menu track is `lofi-winter.mp3` and the opening plays
-  `winter-morning.mp3` for now (1.0 synthesises both pieces in code, the audio pass can bake them).
+- The 12 OST tracks live in `assets/music/ost/`. The menu loops One More by the Fire and the opening plays All My Love, Ada.
+  `sync_assets.mjs` copies the three older records and the fire crackle.
 
 ## Controls
 Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
@@ -777,7 +777,7 @@ P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Bisc
 ## Audio (port PR 22)
 - `scripts/audio.gd` is the `Sfx` autoload. Buses Master (x.9 like 1.0), Music, Ambience, SFX, Voice; the pause menu and title sliders write `GameState.settings` and `Sfx.apply_volumes()` (every frame) maps them: music bus = slider x .55 (tracks play at 1.1x, 1.0's numbers), ambience and effects = slider, and a slider at 0 mutes its bus.
 - Entry point: `Sfx.play("chop")`, `Sfx.play("step_out", pos, vol)` (a Vector3 plays it positionally), `Sfx.step(pos, soft, run, vol)`, `Sfx.voice(base)` (talking blip on the Voice bus), `Sfx.clock_strike(n)`. Other scripts make only these one-line calls.
-- Beds and events once `n.live`: the night's music (the three mp3 tracks, random start, in turn), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
+- Beds and events once `n.live`: music chosen between songs by location, time and activity (E at the record player cycles all 15 titles in vinyl order), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
 - `tools/bake_sfx.mjs` (`node godot/tools/bake_sfx.mjs`, needs Edge or Chrome) cuts 1.0's `env/noiseHit/tone/grain/woodTap` and `SFX` out of `cabin-keeper.html` and renders each sound several times through an `OfflineAudioContext` to `assets/sfx/baked/<name>_<i>.wav` plus `index.json`. These files ARE committed (the rest of `assets/sfx/` is not). WAV, not ogg: there is no ogg encoder on the dev machines; swap the extension in the bake and in `audio.gd` if one turns up.
 - Hooked so far: footsteps (keeper by surface, NPCs from `NpcPrints.stepped`), chop/split, the door, soup and cocoa sips, cookie munch, serving, stirring bubbles, coins at the morning tally, casting and the bite, the cat's meow and purr, the clock strike.
 - Not ported: 1.0's generated songs (the tracks loop instead), the draft whistle, hiss and room-tone beds, wind muffle filtering, the master compressor, snow-depth steps and stereo pan. Voice clips: 1.0 retired its voice lines (`VOICES` is empty), so `assets/voice/` is not copied and nothing plays them; the Voice bus is ready for them. The title, splash and intro still play their own mp3s with their own `volume_db`.
