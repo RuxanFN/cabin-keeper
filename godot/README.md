@@ -516,8 +516,11 @@ Feel while you act (Kevin 2026-12-18): `Sfx.hold("pour", vol, pitch)`, called ev
 something and fades by itself when the calls stop; the four loops (pour, roll, ice, reel; none for the soup, Kevin: no whoosh) and the catch's splash are
 synthesised by `tools/bake_pad_sfx.py`. The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.
 Broth: `CozyStir.rich` (good circles, 0 to 8) deepens the soup and adds golden eyes of fat; five perfect circles in a row
-(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `golden()`, the golden swirl. Looks only, no extra stars. Cocoa: a full mug bulges
-over the brim and slops when you stop; it stays up 0.9 s (`CocoaPads.pour_hold`) before the marshmallows, which duck, bob and
+(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `golden()`, the golden swirl. Looks only, no extra stars. Cocoa (Kevin 2026-12-25, after
+Dave the Diver's tea; `docs/superpowers/specs/2026-12-25-cocoa-pour-design.md`): `scripts/cocoa_pour.gd` (`CocoaPour`) is the liquid, blobs
+falling into a row of columns that heap up, slosh and settle without losing any; it knows no drawing or sound. `CozyCocoa.draw_pour` paints
+it in a mug cut open (`_mug`, shared with the marshmallow drop) and hangs the grade on a sign. Grading uses the settled level (`fill()`), once
+everything in the air has landed; less than `CocoaPads.POUR_MIN` does not end a pour. The graded mug stays up `POUR_SHOW` s before the marshmallows, which duck, bob and
 melt (`m.wet`, `CozyCocoa.MELT`). Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
 with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <dir>` also saves the catch (`catch_*.png`).
 
@@ -550,7 +553,7 @@ Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys
 ### Cocoa, cookies, mugs and quilts (port PR 8)
 `scripts/cocoa.gd` (`Cocoa`, child of the inn, after `Cooking`) is the sweet side of the kitchen, with 1.0's numbers and lines:
 the kettle on the hearth (`n.kettle` empty, heating, ready; `n.kheat`; boils on a fire of 20+, twice as fast with `kettle2`), E held
-at a whistling kettle pours (`cocoa_pads.gd` pour pad: mouse up tips it, let go on the gold line; a guest who wants cocoa may
+at a whistling kettle pours (`cocoa_pads.gd` pour pad: hold E or click, let go just before the gold line; a guest who wants cocoa may
 want it to the brim), a perfect pour starts the marshmallow drop (three, one maybe golden: deluxe cocoa), cookie dough on the
 kitchen table (`n.dough`, six scoops on a swinging scoop, kinds from the cookie upgrades), the Dutch oven (`n.oven`, needs a fire
 of 25 to bake, 15 to brown; golden window with a ding; crisp if left), and the quilt from the chest by the door (`n.blanket`).

@@ -287,7 +287,7 @@ func _cocoa(x: NbInk) -> void:
 	var row := 0
 	x.head("How", left, NbInk.rule(row), 0.4)
 	row += 1
-	row = x.steps(["E on the kettle by the fire.", "When it whistles, E again.", "Mouse up to pour. Stop on the line.",
+	row = x.steps(["E on the kettle by the fire.", "When it whistles, E again.", "Hold to pour. Let go before the line.",
 		"Click to drop the marshmallows.", "E on a guest, or F to drink it."], left, right, row) + 1
 	row = x.pencil("Some guests want it to the brim.", left, right, row)
 	var want := NbContent._all().filter(func(g): return g.state != "none" and g.pending().has("cocoa")).map(func(g): return g.data.name)

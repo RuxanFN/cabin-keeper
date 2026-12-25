@@ -3,6 +3,7 @@ extends CozyTreat
 ## Coffee by hand. Grinding: steady circles with the mouse turn the crank; the beans sink and the drawer fills. Then the pour: hold
 ## the button and move the kettle's spout round over the grounds, wetting all of them, and keep the water between the marks in the cone.
 
+const GLASS := Color("3d3a52")      ## the empty inside of the glass, over the dark board
 const SLOW := 5.0                ## the gold band, radians a second
 const FAST := 9.0
 const TOPW := 14.0               ## top of the speed gauge
@@ -324,7 +325,7 @@ func _glass_back() -> void:
 		var hw := _belly(y)
 		rect(int(F.x - hw) - 1, y, int(hw * 2) + 3, 1, P.ink)
 		if y > 103 and y < 150:
-			rect(int(F.x - hw), y, int(hw * 2) + 1, 1, CozyCocoa.GLASS)
+			rect(int(F.x - hw), y, int(hw * 2) + 1, 1, GLASS)
 
 
 func _coffee() -> void:

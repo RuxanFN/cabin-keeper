@@ -135,7 +135,7 @@ static func wish(T, g, k: String) -> Array:
 		"cocoa":
 			return [{"goal": "Put the kettle on", "hint": "On the hearth, left of the fire · {E}", "at": func(): return KETTLE_AT,
 					"done": func(): return n.kettle != "empty" or n.cup or not open.call()},
-				{"goal": "Pour the cocoa", "hint": "When it whistles, hold {E} at the kettle · let go at the green line", "at": func(): return KETTLE_AT,
+				{"goal": "Pour the cocoa", "hint": "When it whistles, hold {E} at the kettle · let go just before the gold line", "at": func(): return KETTLE_AT,
 					"done": func(): return n.cup or not open.call()},
 				{"goal": "Bring the mug to " + nm, "hint": "Look at them · {E}", "at": at, "done": func(): return not open.call()}]
 		"company":
