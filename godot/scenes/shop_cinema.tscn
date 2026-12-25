@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/cinema.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/town_cinema.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_cinema.glb" id="clay1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_cinema_in.glb" id="clay2"]
+
+[node name="Shop" type="Node3D"]
+script = ExtResource("1")
+title = "The Falls Picture House"
+kind = "cinema"
+counter = Vector3(2.85, 0.06, -3)
+door_x = -2.6
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("clay1")]
+
+[node name="Inside" parent="Model" instance=ExtResource("clay2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(-2.6, 3.9, -2.8)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 1.1
+omni_range = 6.5
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(2.4, 3.9, -2.8)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 1.1
+omni_range = 6.5
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(0, 3.6, -7.6)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.8
+omni_range = 6.5
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(0, 3.2, -12.6)
+light_color = Color(0.62, 0.72, 1, 1)
+light_energy = 1.1
+omni_range = 6.5
+
+[node name="MarqueeLight" type="OmniLight3D" parent="."]
+position = Vector3(-2.4, 2.35, 1.5)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 1.6
+omni_range = 6
+
+[node name="MarqueeLight2" type="OmniLight3D" parent="."]
+position = Vector3(2.4, 2.35, 1.5)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 1.6
+omni_range = 6

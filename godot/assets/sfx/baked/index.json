@@ -126,5 +126,9 @@
  "land_road": 2,
  "land_walk": 2,
  "land_deep": 2,
- "land_water": 2
+ "land_water": 2,
+ "crash_light": 3,
+ "crash_medium": 3,
+ "crash_hard": 3,
+ "crash_glass": 3
 }

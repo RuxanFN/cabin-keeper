@@ -18,7 +18,6 @@ uniform float now = 0.0;                 // car_parts.gd's clock, the one `wipe_
 uniform float wet_for = 9.0;             // s a swept band stays wet
 uniform float frost = 0.0;          // feathery frost from the edges, 0..1
 uniform float mist = 0.0;           // breath on the inside, cleared from the defroster vents up, 0..1
-uniform float crack = 0.0;          // 1: a stone-star crack low on the passenger's side (car_dents.gd)
 
 const float FLAKE_CELL = 0.005;     // m: one flake per cell at most
 const float DROP_CELL = 0.0028;     // m: one bead of water per cell at most
@@ -50,23 +49,6 @@ float depth_smooth(vec2 uv) {
 float mottle_at(vec2 m) { return noise(m * 55.0) * 0.6 + noise(m * 150.0) * 0.4; }
 
 vec2 to_uv(vec2 m) { return vec2(m.x / size.x, 1.0 - m.y / size.y); }
-
-// A star of cracks from CRACK_AT: wandering rays of uneven length, joined near the middle by broken rings. 0..1
-const vec2 CRACK_AT = vec2(0.98, 0.2);
-float crack_at(vec2 m) {
-	vec2 d = m - CRACK_AT;
-	float r = length(d), px = fwidth(r) + 0.0006;
-	float a = atan(d.y, d.x) / 6.28318 * 13.0 + (noise(vec2(r * 22.0, 4.0)) - 0.5) * 0.5;
-	float ray = floor(a + 0.5), id = mod(ray, 13.0);
-	float off = abs(a - ray) / 13.0 * 6.28318 * r;            // metres to the nearest ray
-	float len = 0.1 + 0.26 * hash(vec2(id, 2.7));
-	float line = smoothstep(0.0008 + px, 0.0, off) * smoothstep(len, len * 0.6, r);
-	for (float k = 1.0; k < 4.0; k++) {
-		float at = k * 0.026 * (0.85 + 0.35 * hash(vec2(floor(a), k)));   // each ring steps between rays
-		line = max(line, smoothstep(0.0007 + px, 0.0, abs(r - at)) * step(0.35, hash(vec2(floor(a), k + 9.0))));
-	}
-	return max(line, smoothstep(0.012, 0.004, r) * 0.8);
-}
 
 void fragment() {
 	vec2 m = vec2(UV.x, 1.0 - UV.y) * size;
@@ -195,12 +177,6 @@ void fragment() {
 		ROUGHNESS = mix(mix(0.05, 0.015, wet), mix(0.6, 0.85, packed), max(cover, fr));
 		SPECULAR = mix(mix(0.6, 0.8, film * streaks), 0.25, cover);
 		ALPHA = mix(0.62, 1.0, max(max(cover * (0.7 + 0.3 * packed), fr * 0.8), veil * 0.35));   // the bare glass is as see-through as the model's CarGlass
-	}
-	if (crack > 0.5) {
-		float c = crack_at(m);
-		ALBEDO = mix(ALBEDO, vec3(0.9, 0.95, 0.97), c);
-		ALPHA = max(ALPHA, c * 0.85);
-		ROUGHNESS = mix(ROUGHNESS, 0.3, c);
 	}
 	METALLIC = 0.0;
 }

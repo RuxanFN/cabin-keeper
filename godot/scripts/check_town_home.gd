@@ -4,6 +4,7 @@ class_name CheckTownHome
 ## appearing in a room the keeper can see into.
 
 const HOUSE := "house12"
+const HURRY := 4   ## times faster than the rest of the check: more physics steps a second, each as long as before
 
 
 static func run(life: TownLife, player: Node3D) -> String:
@@ -12,7 +13,11 @@ static func run(life: TownLife, player: Node3D) -> String:
 	var was := player.get_viewport().get_camera_3d()
 	player.cam.make_current()   # "looking" is the current camera's frustum
 	life.crowd.enable(false)
+	Engine.physics_ticks_per_second *= HURRY
+	Engine.time_scale *= HURRY
 	var why = await _run(life, player)   # untyped: a script error inside returns null
+	Engine.time_scale /= HURRY
+	Engine.physics_ticks_per_second /= HURRY
 	NightClock.hold = -1.0
 	life.crowd.enable(true)
 	player.global_position = at
@@ -192,7 +197,7 @@ static func _every(life: TownLife, player: Node3D) -> String:
 			last = maxf(last, TownHomes.bedtime(f))
 			var hour := _home_hour(life, f)
 			if hour < 0.0:
-				return "town home: %s is never at home and up" % key
+				return "town home: %s is never at home and up (wagon damage %s, day %s)" % [key, GameState.g.get("dents", {}), f.day.map(func(e): return [e[0], e[1], life.walk_hours(f.home, e[1], e[0])])]
 			var hold: String = TownHomes.PEOPLE[key][1]
 			NightClock.hold = hour
 			_stand(life, player, 90.0, false, house)

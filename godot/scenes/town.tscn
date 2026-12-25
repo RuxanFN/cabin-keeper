@@ -25,6 +25,13 @@
 [ext_resource type="PackedScene" path="res://scenes/shop_bakery.tscn" id="bakery1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_library.tscn" id="library1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_townhall.tscn" id="townhall1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_cinema.tscn" id="cinema1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_pets.tscn" id="pets1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_police.tscn" id="police1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_fire.tscn" id="fire1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_burger.tscn" id="burger1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_pizza.tscn" id="pizza1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_doctor.tscn" id="doctor1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_arcade.tscn" id="arcade1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_church.tscn" id="church1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_icecream.tscn" id="icecream1"]
@@ -147,6 +154,20 @@ script = ExtResource("2")
 [node name="Model" parent="Welcome" instance=ExtResource("10")]
 
 [node name="Clay" parent="Welcome/Model" instance=ExtResource("c_welcome")]
+
+[node name="Cinema" parent="." instance=ExtResource("cinema1")]
+
+[node name="Pets" parent="." instance=ExtResource("pets1")]
+
+[node name="Police" parent="." instance=ExtResource("police1")]
+
+[node name="Fire" parent="." instance=ExtResource("fire1")]
+
+[node name="Burger" parent="." instance=ExtResource("burger1")]
+
+[node name="Pizza" parent="." instance=ExtResource("pizza1")]
+
+[node name="Doctor" parent="." instance=ExtResource("doctor1")]
 
 [node name="SquareTree" type="StaticBody3D" parent="."]
 

@@ -118,11 +118,11 @@ def main():
     cliffs = [os.path.join(HERE, 'assets/models', n) for n in ('village_bowl.glb', 'village_cliffs.glb')]
     for path in sorted(glob.glob(os.path.join(HERE, 'assets/models/clay_*.glb'))) + cliffs:
         name = os.path.basename(path)[:-4]
-        if name.endswith('_in') or name in ('clay_furniture', 'clay_cabin', 'clay_village', 'clay_snow', 'clay_river'): continue
+        if name.endswith('_in') or name in ('clay_furniture', 'clay_cabin', 'clay_village', 'clay_snow'): continue
         v, t, up, side = snow_of(path, path in cliffs)
         if '--report' in sys.argv: print(f'{name:20s} up {up:7.1f} m2  side {side:7.1f} m2  tris {0 if t is None else len(t)}')
         if v is None: continue
-        v, t = on_cliff(path, v, t) if path in cliffs else on_ground(v, t)
+        v, t = on_cliff(path, v, t) if path in cliffs or name == 'clay_river' else on_ground(v, t)   # (the river's: on its ice, its rocks and the pond; the banks' is under river_snow.glb)
         if not len(t): continue
         k = len(out['nodes']); out['scenes'][0]['nodes'].append(k); out['nodes'].append({'name': name, 'mesh': k})
         for a, kind, comp in ((v, 'VEC3', 5126), (t.ravel(), 'SCALAR', 5125)):

@@ -54,6 +54,17 @@ static func _strike(n: Dictionary) -> void:
 		GameState.hour_struck.emit((hr + 11) % 12 + 1)
 
 
+## Jump to an hour, 5 to 29 (the F9 cheat): nothing strikes for the hours skipped. 29 is the night's end, dawn and all.
+static func set_hour(h: float) -> void:
+	var n: Dictionary = GameState.n
+	n.day = minf(h, 20.0)
+	n.time = clampf((h - 20.0) / NIGHT_HOURS, 0.0, 1.0) * GameState.NIGHT_LEN
+	n.lastHour = int(floor(h + 1e-4))
+	if float(n.time) >= GameState.NIGHT_LEN:
+		n.over = true
+		GameState.dawn.emit()
+
+
 ## 1.0 moonPhase(): night 1 full, then waning, new on night 7, waxing again.
 static func moon_phase() -> float:
 	return PI * (1.0 + float((int(GameState.g.get("night", 1)) - 1) % 12) / 6.0)
@@ -70,7 +81,7 @@ static func small_hours_cold() -> float:
 
 
 ## 1.0 clockAt-style text for the HUD and tests.
-static func clock_text() -> String:
-	var h := sky_hour()
+static func clock_text(hour := -1.0) -> String:
+	var h := (sky_hour() if hour < 0.0 else hour) + 1e-4   # as in _strike: 9:50 is not 9:49.99
 	var h24 := int(floor(h)) % 24
 	return "%d:%02d %s" % [(h24 + 11) % 12 + 1, int((h - floor(h)) * 60.0), "AM" if h24 < 12 else "PM"]

@@ -188,6 +188,7 @@ class Words extends Control:
 			color = v
 			queue_redraw()
 	var body := false
+	var k := 1.0    ## a body line larger or smaller than the HUD's
 	var wrap := 0   ## art pixels; a body line wider than this wraps
 	var _k := Vector2i.ZERO
 
@@ -203,7 +204,7 @@ class Words extends Control:
 
 	func _size() -> int:
 		if body:
-			return roundi(7.0 * PixelUi.px() * PixelUi.TEXT_K[clampi(int(GameState.settings.get("text", 0)), 0, 2)])
+			return roundi(7.0 * k * PixelUi.px() * PixelUi.TEXT_K[clampi(int(GameState.settings.get("text", 0)), 0, 2)])
 		return 8 * PixelUi.text_px()
 
 	func _measure() -> void:

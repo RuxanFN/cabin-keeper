@@ -83,8 +83,16 @@ func _run() -> String:
 	o[1].interact(_player)
 	if not _f.on or _f.phase != "cast":
 		return "E at the water did not cast (on %s, phase '%s')" % [_f.on, _f.phase]
-	if not await _until(func(): return _f.phase == "wait", 2.0):
+	var rod: RodAnim = _player.hands.rod
+	var seen := {"back": -1.0, "whip": 0.0}
+	var landed_cast := await _until(func():
+		seen.back = maxf(seen.back, rod.pivot.rotation.x)
+		seen.whip = maxf(seen.whip, absf(rod.bend))
+		return _f.phase == "wait", 3.0)
+	if not landed_cast:
 		return "the cast never landed (phase '%s')" % _f.phase
+	if seen.back < 0.4 or seen.whip < 0.1:
+		return "the cast did not go back over the shoulder and whip the rod (back %.2f, bend %.2f)" % [seen.back, seen.whip]
 	await _frames(40)
 	var dip: float = (_player.hands.find_child("rpivot", true, false) as Node3D).rotation.x
 	if dip > -0.3:   # another water's Fishing posing it too left the line hanging in the air, off the tip
@@ -92,8 +100,15 @@ func _run() -> String:
 	_f.bite_at = 0.2   # the bite comes now
 	var landed := []
 	_f.landed.connect(func(k): landed.append(k))
-	if not await _until(func(): return not landed.is_empty(), 40.0):
+	var wound := {"turns": 0.0, "was": rod.spin.rotation.x, "hand": false}
+	if not await _until(func():
+		wound.turns += wrapf(rod.spin.rotation.x - wound.was, -PI, PI)
+		wound.was = rod.spin.rotation.x
+		wound.hand = wound.hand or rod.hand.visible
+		return not landed.is_empty(), 40.0):
 		return "the autopilot reel never landed the fish (phase '%s', prog %.2f, tension %.2f)" % [_f.phase, _f.prog, _f.tension]
+	if wound.turns < TAU or not wound.hand:
+		return "winding in: the reel turned %.1f rad, the left hand on it %s" % [wound.turns, wound.hand]
 	if int(Sfx.played.get("hold_reel", 0)) < 1 or int(Sfx.played.get("splash", 0)) < 1:
 		return "the reel did not click or the catch did not splash"
 	var k: String = landed[0]
@@ -108,7 +123,7 @@ func _run() -> String:
 	_f.force_reel = 1
 	o = _offer(dock)
 	o[1].interact(_player)
-	await _until(func(): return _f.phase == "wait", 2.0)
+	await _until(func(): return _f.phase == "wait", 3.0)
 	_f.bite_at = 0.2
 	await _until(func(): return _f.phase == "bite", 3.0)
 	var fails := []
@@ -124,18 +139,20 @@ func _run() -> String:
 	# pressing E early on a nibble only scares it off
 	o = _offer(dock)
 	o[1].interact(_player)
-	await _until(func(): return _f.phase == "wait", 2.0)
+	await _until(func(): return _f.phase == "wait", 3.0)
 	_f.phase = "nibble"
 	_f.press()
 	if _f.phase != "wait":
 		return "E on a nibble should send the fish off, phase '%s'" % _f.phase
 	_f.stop()
+	if not _f._line.visible or not await _until(func(): return not _f._line.visible and not _f.busy(), 4.0):
+		return "the line was not wound in after stopping"
 	# something that is not a fish comes up on the line
 	_f.find_chance = 1.0
 	_f.autopilot = true
 	o = _offer(dock)
 	o[1].interact(_player)
-	await _until(func(): return _f.phase == "wait", 2.0)
+	await _until(func(): return _f.phase == "wait", 3.0)
 	_f.bite_at = 0.2
 	landed.clear()
 	if not await _until(func(): return not landed.is_empty(), 40.0) or not String(landed[0]).begins_with("find:") or Pond.bag().size() != 1:

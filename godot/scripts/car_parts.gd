@@ -58,6 +58,8 @@ var _clock := 0.0                ## s, the wet map's clock (the shader's `now`)
 var _wipers: Array = []          ## {node, rest, sign, span}
 var _mats: Array[ShaderMaterial] = []
 var _panes: Array[Pane] = []
+const CRACKS := [preload("res://assets/car/windshield_crack_1.png"), preload("res://assets/car/windshield_crack_2.png"), preload("res://assets/car/windshield_crack_3.png")]
+var _crack := ShaderMaterial.new()   ## the windshield's break, see crack()
 var _stat_t := 0.0
 var _cargo: Node3D
 var _tilt := Vector2.ZERO        ## the cargo crate's pitch, roll (rad)
@@ -85,6 +87,9 @@ func _ready() -> void:
 	# build_car.py's numbers: the hubs on the cowl 3 cm under the glass, the rubber from-to out and how far over the arm is cranked
 	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.235, -0.03), Vector2(0.66, -0.03)], [Vector3(0.07, 0.575, 0.085), Vector3(0.12, 0.575, 0.055)], [FRONT_SPAN, FAR_SPAN], 1.0)
 	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], [Vector3(0.012, 0.372, 0.0)], [REAR_SPAN], 0.45)
+	_crack.shader = preload("res://shaders/windshield_crack.gdshader")
+	_crack.render_priority = 1   # over the glass
+	_crack.set_shader_parameter("snow_map", _panes[0].tex)
 	_wiper_fx()
 	var h := _use(0, _hood_label, func(_p): toggle_hood())
 	h.cover(car, AABB(Vector3(-1.0, 0.15, -2.1), Vector3(2.0, 1.0, 1.5)))   # the whole nose, wings and grille
@@ -620,9 +625,11 @@ func rest_hood(a: float) -> void:
 		hood.rotation.x = a
 
 
-## The windscreen's crack, on or off (car_glass.gdshader).
-func crack(on: bool) -> void:
-	_panes[0].mat.set_shader_parameter("crack", 1.0 if on else 0.0)
+## The windshield's break: 0 whole, 1 a stone chip, 2 a few long cracks, 3 broken (windshield_crack.gdshader).
+func crack(stage: int) -> void:
+	_panes[0].mat.next_pass = _crack if stage > 0 else null
+	if stage > 0:
+		_crack.set_shader_parameter("crack_map", CRACKS[stage - 1])
 
 
 # --- the cargo crate on its springs -------------------------------------------------------------------------------

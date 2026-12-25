@@ -218,6 +218,8 @@ func _walk(key: String, look: Dictionary, draw: bool) -> void:
 	while t < 14.0 and (ended < 0.0 or t < ended + 0.6):
 		if ended < 0.0 and g.path_walk(DT, 0.9):
 			ended = t
+		if g.gaiter and OS.get_environment("WL_LEAN") != "":   # the wind's lean (TownIdle), radians
+			g.gaiter.lean = float(OS.get_environment("WL_LEAN"))
 		if g.gaiter and g.gaiter.fresh:   # Guest's own end of frame
 			g.gaiter.plant()
 		if g.skin:

@@ -85,6 +85,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	CarRadio.warm()
+	if "--loading-art" in args or "--loading-art-test" in args:   # tools/loading_art.gd: the loading screen's picture of the valley
+		add_child(load("res://tools/loading_art.gd").new())
 	if "--hitch-log" in args or "--hitch-bisect" in args or "--hitch-ab" in args:   # tools/hitch_log.gd: every slow frame on the drive, in real time; what each script costs in town
 		add_child(load("res://tools/hitch_log.gd").new())
 	if "--road" in args:   # the road is needed right away: the car starts on it
@@ -133,6 +135,7 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 			n.prebuilt = true
 	if SOLID.misses:
 		print("world: %d collider shapes so far were not in data/colliders.res and were read back from the GPU (a stall): rebake it (static_collision.gd)" % SOLID.misses)
+	SOLID.slice(z)
 	if p == ROAD:   # the same for the road: adding it whole was a 370 ms frame under the loading screen
 		z.set("fed_later", true)
 		var road_pieces: Array = []
@@ -153,7 +156,7 @@ func _split(node: Node, out: Array) -> void:
 		c.owner = null   # back in _feed: owners must be ancestors when a node is added
 		node.remove_child(c)
 		var plain: bool = c.get_script() == null or c.get_script() == SOLID
-		if plain and c.find_children("*", "", true, false).size() > PIECE:
+		if plain and (c.find_children("*", "", true, false).size() > PIECE or c.has_meta("slices") or c.find_children("*", "StaticBody3D", true, false).any(func(b): return b.has_meta("slices"))):
 			_split(c, out)
 
 
@@ -238,6 +241,7 @@ func load_progress() -> float:
 ## are built: nothing is left that stalls the main thread. The loading screen waits for this.
 func settled() -> bool:
 	if SnowTrails.inst:
+		SnowTrails.inst.hold = not _pending.is_empty()   # reading a mesh back waits for every upload still under way: 200-300 ms while the town loads
 		SnowTrails.inst.rush = true   # asked only while the loading screen waits; it stops asking once settled
 	var done: bool = road != null and _resident != null and (SnowTrails.inst == null or SnowTrails.inst.gathered()) \
 		and _resident.get_node("Life").warmed
@@ -424,7 +428,7 @@ func _start_autopilot() -> void:
 		else:
 			print("tourist map: ok")
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
-		if CheckRun.TOWN.any(CheckRun.wants):
+		if CheckRun.TOWN.any(CheckRun.wants) or CheckRun.wants("train"):
 			_to_town()
 		else:
 			while _resident == null:   # quitting while the town still loads crashed on exit
@@ -610,6 +614,7 @@ func _park_at_end(ready: Callable) -> bool:
 		await get_tree().physics_frame
 	_parked_at = car.global_position
 	car.get_out()
+	Garage._dents(car).mend_all()   # being dropped here can dent it, and Dell never goes home while it is damaged
 	return ok
 
 
@@ -639,6 +644,12 @@ func _town_checks(ok: String) -> void:
 		var wrong: String = await town.get_node("Clothing").walk_in_check(player)
 		NightClock.hold = -1.0
 		return wrong)
+	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's seven doors, its panel; cinema.gd's bulbs and film
+		for s in CheckShopProps.EAST:
+			var why: String = await town.get_node(s).walk_in_check(player)
+			if why != "":
+				return why
+		return town.get_node("Cinema").check())
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
 	await CheckRun.part("batch", _batch_wrong)
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
@@ -649,6 +660,9 @@ func _town_checks(ok: String) -> void:
 		return bad if bad != "" else town.get_node("Birds").check(player))
 	await CheckRun.part("traffic", func(): return town.get_node("Traffic").check(player))   # other people's cars round the town
 	await CheckRun.part("routines", func(): return await CheckTownRoutines.run(town.get_node("Life"), player))   # shovelling, sweeping, lamps and windows one by one
+	await CheckRun.part("train", func(): return CheckTrain.run(road.get_node("ValleyTrain"), player))   # valley_train.gd: its hours, the line, the mountains
+	await CheckRun.part("time", func(): return CheckTime.run(get_tree(), road.get_node("ValleyTrain")))   # the F9 cheat's hour, and what follows the clock
+	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
 	CheckRun.finish(get_tree(), ok)
 
 
@@ -683,6 +697,9 @@ func _far_ground_wrong() -> String:
 			if space.intersect_ray(q).is_empty():
 				return "far ground: nothing to stand on 60 m off the road at %s" % p
 			n += 1
+	var in_corner := road.to_global(Vector3(237, 25, 116))   # a corner of the apron, by the train's bridge: it had a hole
+	if space.intersect_ray(PhysicsRayQueryParameters3D.create(in_corner, in_corner + Vector3.DOWN * 4.0)).is_empty():
+		return "far ground: a hole in the snow at %s" % in_corner
 	return "" if n > 4 else "far ground: only %d spots probed" % n
 
 

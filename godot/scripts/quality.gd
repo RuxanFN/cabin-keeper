@@ -1,21 +1,24 @@
 class_name Quality
 ## The Graphics tab's Quality setting (`GameState.settings.gfx`: 0 Low, 1 Medium, 2 High; `-- --gfx N` overrides it for one run).
 ## High is the full 2.0 look, less what cost much and nobody could tell in pictures side by side: screen-space bounce (SDFGI
-## already carries the hearth's light) is off unless its own row is turned up. Medium drops reflections
-## and the finest GI cascade and coarsens shadows and haze. Low also drops GI, haze and contact shade and renders the world at 75% with FSR
-## (the UI stays sharp). Measured in PERF.md.
-## NightSky.grade and Hands call env()/hands() when they build; changing the setting calls apply() to update what is on screen.
+## already carries the hearth's light) is off unless its own row is turned up. Medium renders the world at 85% with FSR and SMAA alone, drops
+## reflections, and has coarser shadows, bounce light, shade, haze and far detail. Low also drops GI, haze and contact shade, renders at 60%,
+## and cuts what a weak chip chokes on: geometry (one short sun shadow, no lamp shadows but the walls', far pines sooner) and the snow's and
+## clay's fine noise. Medium and Low also have fewer townsfolk, for the processor. Every step must be clearly faster than the one above:
+## measure with `--perf-spots --qa-presets` (PERF.md).
+## NightSky.grade and Hands call env()/hands()/sun() when they build; changing the setting calls apply() to update what is on screen.
 
 const NAMES := ["Low", "Med", "High"]
 const LMH := ["Low", "Med", "High"]
 const OLMH := ["Off", "Low", "Med", "High"]
 ## Each effect's own row: [label, choices, what the Low / Med / High preset picks]. `settings[key]` is an index into the choices, -1 follows the preset.
 const ITEMS := {
-	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 2, 3]], "q_ssao": ["Shading", OLMH, [0, 3, 3]],
-	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 2, 3]],
-	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 2, 2]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
+	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 1, 3]], "q_ssao": ["Shading", OLMH, [0, 1, 3]],
+	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 1, 3]],
+	"q_aa": ["Smoothing", ["Off", "Med", "High"], [1, 1, 2]], "q_tex": ["Textures", LMH, [0, 1, 2]], "q_lod": ["Detail", LMH, [0, 1, 2]],
+	"q_crowd": ["Crowds", LMH, [0, 1, 2]],
 }
-const SCALE := [0.75, 1.0, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)
+const SCALE := [0.6, 0.85, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)
 
 
 static func level() -> int:
@@ -75,6 +78,7 @@ static func env(e: Environment) -> void:
 static func hands(vp: SubViewport, e: Environment) -> void:
 	var q := level()
 	vp.msaa_3d = Viewport.MSAA_DISABLED if pick("q_aa") == 0 else (Viewport.MSAA_4X if q >= 2 else Viewport.MSAA_2X)
+	vp.scaling_3d_scale = scale()
 	e.ssao_enabled = false   # a full-screen pass for shade nobody could see on the mittens
 	var b := float(GameState.settings.get("bright", 1.0))   # the mittens brighten with the world
 	e.adjustment_enabled = not is_equal_approx(b, 1.0)
@@ -85,7 +89,7 @@ static func hands(vp: SubViewport, e: Environment) -> void:
 static func renderer(root: Viewport) -> void:
 	var sh := pick("q_shadow")
 	var size: int = [2048, 4096, 8192][sh]
-	var soft: int = [RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh]
+	var soft: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh]
 	RenderingServer.directional_shadow_atlas_set_size(mini(size, 4096), true)   # 8192 cost 10% of a fullscreen frame (the hands' own light fills one too) for the same blurred look
 	RenderingServer.gi_set_use_half_resolution(true)   # bounce light is smooth: half the pixels look the same
 	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
@@ -97,13 +101,39 @@ static func renderer(root: Viewport) -> void:
 	RenderingServer.environment_set_ssao_quality(maxi(pick("q_ssao"), 1), true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(pick("q_ssil") - 1, 0), true, 0.5, 4, 50.0, 300.0)
 	var aa := pick("q_aa")
-	root.msaa_3d = Viewport.MSAA_DISABLED if aa == 0 else Viewport.MSAA_4X   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
-	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa == 2 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
+	root.msaa_3d = Viewport.MSAA_4X if aa == 2 else Viewport.MSAA_DISABLED   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
+	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa > 0 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
 	root.mesh_lod_threshold = [4.0, 2.0, 1.0][pick("q_lod")]
+	var cheap := 1.0 if pick("q_lod") == 0 else 0.0
+	RenderingServer.global_shader_parameter_set("ck_cheap", cheap)
+	RenderingServer.global_shader_parameter_set("snow_cheap", cheap)
 	var s := scale()
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = s
+
+
+## The sun or moon: every metre and split of its shadow is geometry drawn again. NightSky.grade calls it for High's own look.
+static func sun(l: DirectionalLight3D) -> void:
+	var sh := pick("q_shadow")
+	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if sh == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	l.directional_shadow_max_distance = [25.0, 35.0, 45.0][sh]
+	l.directional_shadow_blend_splits = sh == 2
+
+
+## Shadows on Low: a lamp that draws the whole inn into its six shadow faces (the porch light, 3 million triangles) sees only the box inside
+## the log walls (Fire.LAMP_LAYER), which keeps its light out of the room.
+static func lamp(l: Light3D) -> void:
+	if not l is OmniLight3D or not l.shadow_enabled or l.shadow_caster_mask == Fire.WALL_LAYER:
+		return
+	if not l.has_meta("casters"):
+		l.set_meta("casters", l.shadow_caster_mask)
+	l.shadow_caster_mask = Fire.LAMP_LAYER if pick("q_shadow") == 0 else l.get_meta("casters") & ~PerfTune.FAR_LAYER
+
+
+## How much of the town's background crowd is out, 0..1.
+static func crowd() -> float:
+	return [0.35, 0.7, 1.0][pick("q_crowd")]
 
 
 ## Frame caps the Graphics tab offers (`settings.fps` is the index; 0 is no cap).
@@ -154,5 +184,9 @@ static func apply(tree: SceneTree) -> void:
 	for we in tree.root.find_children("*", "WorldEnvironment", true, false):
 		if (we as WorldEnvironment).environment:
 			env((we as WorldEnvironment).environment)
+	for l in tree.get_nodes_in_group("quality_sun"):
+		sun(l)
+	for l in tree.root.find_children("*", "OmniLight3D", true, false):
+		lamp(l)
 	for vp in tree.get_nodes_in_group("quality_hands"):
 		hands(vp, vp.get_meta("env"))
