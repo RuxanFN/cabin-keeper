@@ -126,6 +126,9 @@ def course(M, lo, hi, n, odd, size=1.3, pal=STONES, d=.07):
 def spandrel_half(y):   # from an arch's middle to its ring's back, at height y
     t = RE * RE - (y - YC) ** 2; return math.sqrt(t) if t > 0 else 0.0
 
+FX = 3.0   # how far out from the middle a pier feels for the ground; build_highway.py, wider, sets its own
+SINK, ROCKS = 0.0, 12   # how much deeper its stones go in, where the slope is steeper; boulders along each side of a portal
+
 def pier(M, k):
     c = FACE_N + k * P; ends = k in (0, BAYS); heavy = k % 6 == 0 and not ends
     # ---- the wall between the arches, up to the cornice
@@ -137,12 +140,12 @@ def pier(M, k):
             if k == BAYS: R0 = R1 = 0
             course(M, ((c + L0, sd * HALF, a), (c + R0, sd * HALF, a)), ((c + L1, sd * HALF, b), (c + R1, sd * HALF, b)), (0, sd, 0), i % 2)
     # ---- the pier itself, wider toward its foot, into the ground
-    foot = min(ground(c + a, b) for a in (-2.4, 0, 2.4) for b in (-3.6, 0, 3.6)) - 2.0; H = YC - .42 - foot
+    foot = min(ground(c + a, b) for a in (-2.4, 0, 2.4) for b in (-FX - .6, 0, FX + .6)) - 2.0 - SINK; H = YC - .42 - foot
     if H > 0:
         w = lambda y: (YC - y) * BATTER; n = max(1, round(H / .92)); yy = [YC - .42 - H * i / n for i in range(n + 1)]
         for i, (t, b) in enumerate(zip(yy, yy[1:])):
-            g = max(ground(c, x) for x in (-3, 0, 3)) + .2
-            if t < min(ground(c + a, x) for a in (-2, 2) for x in (-3, 3)) - 1.2: break
+            g = max(ground(c, x) for x in (-FX, 0, FX)) + .2
+            if t < min(ground(c + a, x) for a in (-2, 2) for x in (-FX, FX)) - 1.2 - SINK: break
             wt, wb = w(t), w(b)
             for sd in (-1, 1): course(M, ((c - PIER - wb, sd * (HALF + wb), b), (c + PIER + wb, sd * (HALF + wb), b)), ((c - PIER - wt, sd * (HALF + wt), t), (c + PIER + wt, sd * (HALF + wt), t)), (0, sd, 0), i % 2)
             for sd in (-1, 1):
@@ -173,7 +176,7 @@ def buttress(M, c, foot, k):
         w = lambda y: .75 + (CORNICE - y) * BATTER * .9; o = lambda y: HALF + .55 + (CORNICE - y) * BATTER * 1.35
         n = round((CORNICE - .55 - foot) / .92); yy = [CORNICE - .55 - (CORNICE - .55 - foot) * i / n for i in range(n + 1)]
         for i, (t, b) in enumerate(zip(yy, yy[1:])):
-            if t < ground(c, sd * 4) - 1.2: break
+            if t < ground(c, sd * (FX + 1)) - 1.2 - SINK: break
             course(M, ((c - w(b), sd * o(b), b), (c + w(b), sd * o(b), b)), ((c - w(t), sd * o(t), t), (c + w(t), sd * o(t), t)), (0, sd, 0), i % 2)
             for e in (-1, 1): course(M, ((c + e * w(b), sd * HALF, b), (c + e * w(b), sd * o(b), b)), ((c + e * w(t), sd * HALF, t), (c + e * w(t), sd * o(t), t)), (e, 0, 0), 0)
         for j, (y0, y1, out, wide) in enumerate(((CORNICE - .55, CORNICE - .25, .75, .95), (CORNICE - .25, CORNICE + .05, 1.0, 1.2), (CORNICE + .05, CORNICE + .45, 1.3, 1.5))): M.box((c - wide, sd * HALF, y0), (c + wide, sd * (HALF + out), y1), TRIM[j], 'Snow' if j == 2 else None)
@@ -184,6 +187,7 @@ def buttress(M, c, foot, k):
 LAMPS = []   # where a light shows from afar (valley_train.gd)
 REACH = 5.0    # m a bulb's light carries
 STRING_X, STRING_Y, BULB = HALF + .50, CORNICE + .12, .17
+PLATE = HALF + .34    # the inner face of the wire's iron plates
 def swags(k, sd):
     """Side sd's two swags over bay k, pier to keystone to pier, no two alike: each its points along the wire and its bulbs' cords, [(way along, height, cord or None)]."""
     rng = random.Random(k * 2 + (sd > 0)); a = FACE_N + k * P; e = lambda n: .55 if n in (0, BAYS) else 1.62 if n % 6 == 0 else 0   # clear of the tunnel mouths and the refuges
@@ -211,19 +215,21 @@ def string(M, k):
             Q = [pt((s_, sd * STRING_X, y)) for s_, y, _ in row]
             for a, b in zip(Q, Q[1:]): wire(a, b, .022)
             for s_, y, _ in (row[0], row[-1]):   # an iron eye on a plate at each end
-                M.box((s_ - .07, sd * (HALF + .34), y - .09), (s_ + .07, sd * (HALF + .39), y + .09), 'Iron'); M.box((s_ - .025, sd * (HALF + .38), y - .025), (s_ + .025, sd * (STRING_X + .05), y + .025), 'Iron')
+                M.box((s_ - .07, sd * PLATE, y - .09), (s_ + .07, sd * (PLATE + .05), y + .09), 'Iron'); M.box((s_ - .025, sd * (PLATE + .04), y - .025), (s_ + .025, sd * (STRING_X + .05), y + .025), 'Iron')
             for q, (_, _, cord) in zip(Q, row):
                 if cord is None: continue
                 c = q - z * cord; wire(q, c, .014); turned(c, ((.0, .025), (-.02, .06), (-.10, .075), (-.13, .112), (-.17, .112)), 'Iron', 8)
                 o = c - z * (.14 + BULB * 1.3); turned(o, [(h * BULB, r * BULB) for h, r in ((1.35, .46), (1.0, .62), (.55, .88), (.05, 1.0), (-.42, .9), (-.78, .62), (-.97, .22))], BULB_GLASS, 12, o); LAMPS.append(o)
 
 LIT = None
+def bulbs():   # where they hang
+    return [pt((s_, sd * STRING_X, y - .4)) for k in range(BAYS) for sd in (-1, 1) for row in swags(k, sd) for s_, y, cord in row if cord]
 def lit(p, n):
     """How much of the bulbs' light falls on a point of the stone that looks along n, 0-1: baked into the second UV map, the game turns it up at night."""
     global LIT
     if LIT is None:
         from mathutils.kdtree import KDTree
-        L = [pt((s_, sd * STRING_X, y - .4)) for k in range(BAYS) for sd in (-1, 1) for row in swags(k, sd) for s_, y, cord in row if cord]; LIT = KDTree(len(L))
+        L = bulbs(); LIT = KDTree(len(L))
         for i, q in enumerate(L): LIT.insert(q, i)
         LIT.balance()
     t = 0
@@ -273,15 +279,16 @@ BR, BS, BW, TOP = 2.35, 2.55, 5.2, 8.0    # the bore's radius and springing; the
 def portal(M, face, body, dark):
     """A tunnel mouth: a block of masonry standing out of the mountain from its face back to `body`, the bore dark inside it."""
     t = 1 if body < face else -1; n_ = (t, 0, 0); re = BR + .8; ring = lambda r, a: (math.cos(a) * r, BS + math.sin(a) * r); hy = lambda y: BR if y < BS else 0   # t: which way it looks along the line
+    w_ = BW / 5.2   # its half width against the train's
     def back(y):   # the ring's back, from the bore's middle
         return re if y <= BS else math.sqrt(max(0, re * re - (y - BS) ** 2))
-    floor = min(ground(face, x) for x in (-6, -3, 0, 3, 6)) - 2.0; ys = [-.45 + (TOP + .45) * i / 11 for i in range(12)]; n = max(1, round((-.45 - floor) / .95)); low = [-.45 - (-.45 - floor) * i / n for i in range(n + 1)]
+    floor = min(ground(face, x * w_) for x in (-6, -3, 0, 3, 6)) - 2.0 - SINK; ys = [-.45 + (TOP + .45) * i / 11 for i in range(12)]; n = max(1, round((-.45 - floor) / .95)); low = [-.45 - (-.45 - floor) * i / n for i in range(n + 1)]
     soot = lambda q: STONES if abs(q.y) > 2.6 or q.z < BS + 1.8 else ('S3',) if abs(q.y) < 1.5 else ('S3', 'S1')      # smoke has blackened the stones over the arch
     for i, (a, b) in enumerate(zip(ys, ys[1:])):
         for sd in (-1, 1):
             course(M, ((face, sd * back(a), a), (face, sd * BW, a)), ((face, sd * back(b), b), (face, sd * BW, b)), n_, i % 2, pal=soot)
     for i, (b, a) in enumerate(zip(low, low[1:])):
-        if b < min(ground(face, x) for x in (-5, 0, 5)) - 1.3: break
+        if b < min(ground(face, x * w_) for x in (-5, 0, 5)) - 1.3 - SINK: break
         course(M, ((face, -BW, a), (face, BW, a)), ((face, -BW, b), (face, BW, b)), n_, i % 2)
     m = 17
     for i in range(m):
@@ -301,7 +308,7 @@ def portal(M, face, body, dark):
     L = abs(face - body); parts = max(1, round(L / 5))
     for sd in (-1, 1):
         for j in range(parts):
-            s0, s1 = face - t * L * j / parts, face - t * L * (j + 1) / parts; lo = min(ground(s0, sd * 6), ground(s1, sd * 6)) - 1.5
+            s0, s1 = face - t * L * j / parts, face - t * L * (j + 1) / parts; lo = min(ground(s0, sd * 6 * w_), ground(s1, sd * 6 * w_)) - 1.5 - SINK
             y, i = TOP, 0
             while y > lo: course(M, ((s0, sd * BW, y - .9), (s1, sd * BW, y - .9)), ((s0, sd * BW, y), (s1, sd * BW, y)), (0, sd, 0), i % 2); y -= .9; i += 1
     a, b = sorted((face + t * .35, body)); M.box((a, -BW - .30, TOP), (b, BW + .30, TOP + .40), 'T1', 'Snow')
@@ -312,7 +319,7 @@ def portal(M, face, body, dark):
         for j in range(nx): M.poly([G[i][j], G[i + 1][j], G[i + 1][j + 1]], 'Snow', Vector((0, 0, 1))); M.poly([G[i][j], G[i + 1][j + 1], G[i][j + 1]], 'Snow', Vector((0, 0, 1)))
     # ---- two square piers at the face's corners, a lantern on each side of the mouth
     for sd in (-1, 1):
-        x0, x1 = sd * (BW - .55), sd * (BW + .5); y, i = TOP + .1, 0; lo = min(ground(face + t, sd * 5), ground(face, sd * 6)) - 1.5; f = lambda y: .45 + (TOP - y) * .02
+        x0, x1 = sd * (BW - .55), sd * (BW + .5); y, i = TOP + .1, 0; lo = min(ground(face + t, sd * 5 * w_), ground(face, sd * 6 * w_)) - 1.5 - SINK; f = lambda y: .45 + (TOP - y) * .02
         while y > lo:
             b = y - .9; course(M, ((face + t * f(b), x0, b), (face + t * f(b), x1, b)), ((face + t * f(y), x0, y), (face + t * f(y), x1, y)), n_, i % 2, .8)
             for x, w in ((x0, -sd), (x1, sd)): course(M, ((face - t * .1, x, b), (face + t * f(b), x, b)), ((face - t * .1, x, y), (face + t * f(y), x, y)), (0, w, 0), 0)
@@ -325,8 +332,8 @@ def portal(M, face, body, dark):
     for i in range(12): M.ice((face + t * .42, M.rng.uniform(-4.4, 4.4), TOP), M.rng.uniform(.3, 1.1), .07)
     # ---- the slope's own rock, broken where the masonry goes in: sunk in the slope, against the wall
     for sd in (-1, 1):
-        for i in range(12):
-            s_ = face - t * (L * i / 12 + M.rng.uniform(-.8, .8)); x = sd * (BW + M.rng.uniform(.3, 1.5)); g = ground(s_, x)
+        for i in range(ROCKS):
+            s_ = face - t * (L * i / ROCKS + M.rng.uniform(-.8, .8)); x = sd * (BW + M.rng.uniform(.3, 1.5)); g = ground(s_, x)
             if g < TOP + 2:
                 r = M.rng.uniform(1.1, 2.4); n = Vector((ground(s_ - 1, x) - ground(s_ + 1, x), ground(s_, x - 1) - ground(s_, x + 1), 2)).normalized()
                 if n.z > .6: M.rock(Vector((s_, x, g)) - n * r * .5, r)   # only at the foot: on the steep they hung like balls

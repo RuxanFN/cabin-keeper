@@ -364,6 +364,9 @@ func _avalanche(dt: float, cam: Camera3D) -> void:
 			avalanche_at = -1.0
 			return
 		avalanche_path = fall_line(start + (Vector3(cam.global_position.x - start.x, 0, cam.global_position.z - start.z)).normalized() * 25.0)
+		var hw := road.get_node_or_null("MountainHighway") as MountainHighway
+		if hw:
+			avalanche_path = hw.short_of(avalanche_path)   # never down over the highway
 		if avalanche_path.size() < 4:
 			avalanche_at = -1.0
 			return

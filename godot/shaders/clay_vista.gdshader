@@ -14,6 +14,7 @@ uniform float haze_max = 0.7;
 uniform float haze_from = 0.0;   // m from the eye that stay clear
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.74, 0.36);
 uniform float lamplight = 0.0;   // the bridge's string lights on its stone, baked in UV2.x (build_viaduct.py lit); 0 for everything else
+uniform float turned = 0.0;   // the least light on a face turned from the sun or moon, thrown back by the snow all round, as vista.gdshader's rock has: without it the highway's stone, always in its own shade, was black
 varying vec3 cp;   // the model's own space, in metres
 varying vec3 cn;
 varying vec3 w_at;
@@ -63,6 +64,7 @@ void light() {
 	vec3 d, f;
 	float dg;
 	clay_light(NORMAL, VIEW, LIGHT, ALBEDO, ROUGHNESS, METALLIC, 0.0196, d, dg, f);
-	DIFFUSE_LIGHT += mix(d * ATTENUATION * LIGHT_COLOR, snow_light(dot(NORMAL, LIGHT), ATTENUATION, LIGHT_COLOR), v_snow);
+	d = max(d * ATTENUATION, LIGHT_IS_DIRECTIONAL ? vec3(0.76, 0.88, 1.12) * turned / PI : vec3(0.0));   // cool in the shade, like the rock
+	DIFFUSE_LIGHT += mix(d * LIGHT_COLOR, snow_light(dot(NORMAL, LIGHT), ATTENUATION, LIGHT_COLOR), v_snow);
 	SPECULAR_LIGHT += dg * f * SPECULAR_AMOUNT * ATTENUATION * LIGHT_COLOR * (1.0 - v_snow);
 }
