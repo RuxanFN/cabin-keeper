@@ -6,6 +6,7 @@ const FAST := 5.0   ## the moves at the player take some 8 s a record
 
 var _v: Vinyl
 var _p: Node3D
+var _frames := 0   ## how many the last wait took
 
 
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
@@ -37,8 +38,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 
 func _wait(done: Callable, secs := 6.0) -> bool:
 	var t := Time.get_ticks_msec()
+	_frames = 0
 	while not done.call():
-		if Time.get_ticks_msec() - t > secs * 1000.0:
+		_frames += 1
+		if Time.get_ticks_msec() - t > secs * 1000.0 and _frames > 120:   # while the town streams in, 6 s can be 8 frames
 			return false
 		await get_tree().process_frame
 	return true
@@ -170,7 +173,7 @@ func _put_on(t: String, old: String, let_go: bool) -> String:
 	if not GameState.ui_open or _v.player_prompt() != "" or _v.shelf_prompt() != "":
 		return "the player can be used while its record is changed"
 	if not await _wait(func(): return d.t == 1.0 and d.title == t):
-		return "%s did not come up in its cover (t %.2f)" % [t, d.t]
+		return "%s did not come up in its cover (t %.2f, goal %.0f, handling %s, %d frames)" % [t, d.t, d.goal, d.title, _frames]
 	if Vinyl.platter() != "" or Sfx.record_on():
 		return "%s is still on while %s comes out" % [old, t]
 	for step in [2.0, 3.0]:
