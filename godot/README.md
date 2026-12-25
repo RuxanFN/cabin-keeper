@@ -33,11 +33,16 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   loading screen lifts; `title.gd` starts another when the menu comes back. They talk over a local socket, one JSON object a line.
   - The title is now built and first drawn behind the still Godot screen, before the splash plays, not behind the splash.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
-    So the town loads on one thread under the loading screen (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
+    So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while
     loading, something new needs a bigger or a fifth one.
   - Neither `Quality` nor `GameState` may name a heavy script (`Fire`, `PerfTune`...): it made every start 5 s longer, twice over.
   - The see-through window needs `display/window/per_pixel_transparency/allowed` in `project.godot`; without it the fades go to black.
+  - What the loading screen waits for overlaps (Kevin, 2026-12-25: it took 33 s, now 15): the title starts reading the inn, road and town
+    (`GameState.load_ahead`); then the road and town (`World.build_ahead`) and the townsfolk's bodies (`TownLife.warm_ahead`) are built on
+    worker threads while the inn is built. A worker waits a whole frame for each mesh it reads back, so under the curtain the inn is
+    prepared on the main thread (0.8 s, not 6) and hidden work gets four times as long a frame (`LoadingScreen.budget`). Building them
+    under the title saved under a second and made the splash stutter.
   - Its window is `exclusive`, or Godot gives it no owner and it falls behind the game's black window after tabbing out and back.
     The helper takes the keyboard as it starts and then lets the game have it back (`enable_for_stealing_focus`).
   - Nothing else in that process keeps a font or picture alive: hold what you draw with (`UiStyle.font`), or it turns into blocks.

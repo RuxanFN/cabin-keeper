@@ -187,8 +187,9 @@ var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h
 var _paths := {}           ## "from|to" -> walk path in town space
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
-var _job := -1            ## the worker threads' group task building them
-var _leaving := false
+static var _job := -1            ## the worker threads' group task building them
+static var _leaving := false
+static var _warming := false
 var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
 
 
@@ -212,37 +213,58 @@ func _map_changed(map: RID) -> void:
 ## Every townsperson's and crowd outfit's body built once, while the town loads hidden (world.gd): spawning one on the street
 ## then only copies it (Guest.build). A clay body takes about a second, so they are built side by side on the worker threads;
 ## headless one a frame on this one (its renderer can't make meshes on two threads at once).
+## The loading screen starts it (warm_ahead), beside the inn's own build.
 func _warm() -> void:
-	var looks: Array = _folk.values().map(func(f): return f.look) + TownFolk.OUTFITS
+	warm_ahead()
+	while not Guest.warmed:
+		await get_tree().process_frame
+		if _leaving:
+			return
+	warmed = true
+
+
+static func warm_ahead() -> void:
+	if _warming or Guest.warmed:
+		return
+	_warming = true
+	_leaving = false
+	var tree := Engine.get_main_loop() as SceneTree
+	var looks: Array = TownFolk.everyone().map(func(f): return f.look) + TownFolk.OUTFITS
 	if DisplayServer.get_name() == "headless":
 		for look in looks:
-			if not is_inside_tree():
+			if _leaving:
 				return
 			Guest.warm(look)
-			await get_tree().process_frame
+			await tree.process_frame
 	else:
 		for batch: Array in [[looks.pop_back()], looks]:   # the first alone: it makes the textures they all share
 			_job = WorkerThreadPool.add_group_task(func(i: int) -> void:
 				if not _leaving:
-					Guest.warm(batch[i]), batch.size())
+					Guest.warm(batch[i]), batch.size(), maxi(1, OS.get_processor_count() - 4), true)   # not all: the inn and the road are built on these threads too
 			while not WorkerThreadPool.is_group_task_completed(_job):
-				await get_tree().process_frame
+				await tree.process_frame
 				if _leaving:
 					return   # _exit_tree has ended the job
 			WorkerThreadPool.wait_for_group_task_completion(_job)
 			_job = -1
-	warmed = true
 	Guest.warmed = true
+	_warming = false
 
 
 func _exit_tree() -> void:
+	stop()
+	Guest.drop_bare()
+
+
+static func stop() -> void:
 	_leaving = true
+	_warming = false
 	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
 		while not WorkerThreadPool.is_group_task_completed(_job):
 			RenderingServer.force_sync()
 			OS.delay_msec(2)
 		WorkerThreadPool.wait_for_group_task_completion(_job)
-	Guest.drop_bare()
+		_job = -1
 
 
 ## The walk between two places, in town space (to or from a clerk's spot it's the shop door: TownFolk.walk_from).

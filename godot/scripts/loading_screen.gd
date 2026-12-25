@@ -85,6 +85,9 @@ var _shots := 0
 var _last_us := 0
 var _frames: Array[float] = []   ## seconds each took, for the line printed at the end
 var _warmed := false
+var _came := Time.get_ticks_msec()   ## when the screen came up
+var _task := -1              ## the worker thread making the new scene
+static var _unseen := false  ## the curtain is up: nobody sees how long a frame takes
 
 
 func _ready() -> void:
@@ -102,7 +105,16 @@ func _ready() -> void:
 		_curtain = Boot.curtain
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back
 		Engine.max_fps = 480
-	var ok := ResourceLoader.load_threaded_request(target, "PackedScene", true) == OK   # after the dip, which it would make stutter
+		_unseen = true
+	if target.ends_with("/mountain_inn.tscn"):
+		GameState.load_ahead()
+		SledRun.line()   # shared by the threads below: filled before two of them ask at once
+		Fx.noise()
+		Fx.bumps()
+		if DisplayServer.get_name() != "headless":
+			load("res://scripts/town_life.gd").warm_ahead()   # (by path: the title knows this class, and would load the town with it)
+	var ok := ResourceLoader.load_threaded_get_status(target) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE \
+		or ResourceLoader.load_threaded_request(target, "PackedScene", true) == OK   # after the dip, which it would make stutter
 	if not ok:
 		push_error("loading screen: can't load %s" % target)
 	if not ok:
@@ -139,6 +151,7 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if not _loading and not _building:
 		return
+	load("res://scripts/world.gd").build_ahead()
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)   # --check runs the title at time_scale 4
 	_up += real_dt
 	var now := Time.get_ticks_usec()   # not dt: the engine cuts that short in a slow frame
@@ -167,7 +180,7 @@ func _process(dt: float) -> void:
 		return
 	var real: float = 1.0 if st == ResourceLoader.THREAD_LOAD_LOADED else float(p[0]) if p.size() > 0 else 0.0
 	_tick(real_dt, real * LOAD_PART)
-	if st == ResourceLoader.THREAD_LOAD_LOADED and _up >= MIN_SHOW and _warmed:
+	if st == ResourceLoader.THREAD_LOAD_LOADED:
 		_loading = false
 		_leave(ResourceLoader.load_threaded_get(target))
 
@@ -194,6 +207,22 @@ static func step(progress: float) -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
+## Work a frame may do under this screen, in microseconds: four times as much while the curtain hides the game's own frames.
+static func budget(us: int) -> int:
+	return us * 4 if _unseen else us
+
+
+func _exit_tree() -> void:
+	_unseen = false
+	if _building and covering:   # the game is closing: its worker threads wait on this one's rendering queue (world.gd stop)
+		while _task != -1 and not WorkerThreadPool.is_task_completed(_task):
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+	if _loading or _building and covering:
+		load("res://scripts/world.gd").stop()
+		load("res://scripts/town_life.gd").stop()
+
+
 ## Make the new scene behind the live loading view, then swap. The screen never goes blank.
 func _leave(packed: PackedScene) -> void:
 	var old := get_tree().current_scene
@@ -210,15 +239,21 @@ func _leave(packed: PackedScene) -> void:
 	if packed == null:
 		packed = load(target)
 	var made: Array[Node] = []   # instanced and prepared off the tree on a worker thread, so the view never waits for it
-	var task := WorkerThreadPool.add_task(func():
+	var make := func():
 		var n := packed.instantiate()
 		if n.has_method("prepare"):
 			n.prepare()
-		made.append(n))
-	while not WorkerThreadPool.is_task_completed(task):
+		made.append(n)
+	if _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
+		make.call()
+	else:
+		_task = WorkerThreadPool.add_task(make, true)
+	while (_task != -1 and not WorkerThreadPool.is_task_completed(_task)) or not _warmed or Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
 		build_progress = move_toward(build_progress, 0.25, get_process_delta_time() * 0.1)
 		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	_next = made[0]
 	_next.process_mode = Node.PROCESS_MODE_DISABLED   # nothing moves, falls or thinks until it is shown; its bodies stay out of physics
 	if _next is Node3D:
@@ -280,7 +315,7 @@ func _leave(packed: PackedScene) -> void:
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
 	for tune: PerfTune in _next.get_children().filter(func(n): return n is PerfTune):
-		await tune.batch(12000)
+		await tune.batch(budget(12000))
 	_goal = 1.0
 	if _view:
 		_view.done()

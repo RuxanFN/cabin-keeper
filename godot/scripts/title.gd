@@ -78,6 +78,7 @@ func _ready() -> void:
 	Boot.start_curtain(true)   # back from a game: the last one ended when that began
 	if DisplayServer.get_name() != "headless" and Boot.curtain == null:   # (its renderer crashes when two threads make meshes at once)
 		get_tree().create_timer(1.0).timeout.connect(func(): load("res://scripts/loading_train.gd").warm())
+	get_tree().create_timer(1.3).timeout.connect(GameState.load_ahead)   # the fade is over
 	if _check:
 		Engine.time_scale = 4.0
 		_run_check.call_deferred()

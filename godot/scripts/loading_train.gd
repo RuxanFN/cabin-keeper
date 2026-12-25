@@ -12,7 +12,7 @@ const DATA := "res://assets/loading/valley.json"
 const AMBIENT := Color(0.33, 0.37, 0.50)
 const STEAM := Color(0.66, 0.66, 0.64, 0.8)   ## duller than in the valley: no haze lies over it here
 const HEAD_START := 30.0      ## m the train's front is into the view as the screen comes up
-const TAIL := 25.0            ## m past the view before it turns round: its steam leaves too
+const TAIL := 25.0            ## m past the view before the next one comes, the same way: its steam leaves too
 const ZOOM := 1.06            ## a very slow push in over ZOOM_SECS, then as slowly back, for ever: a long load never sees it stop
 const ZOOM_SECS := 60.0
 const BEAM := 60.0            ## m the headlight reaches
@@ -112,7 +112,6 @@ func _process(_dt: float) -> void:
 	_frame()
 	train.u += ValleyTrain.SPEED * dt
 	if train.u > _way().y + train.length + TAIL:
-		train.dir = -train.dir
 		_cross(0.0)
 	train.show_at()
 	Fx.vapor_mat(train.steam).set_shader_parameter("tint", STEAM)
