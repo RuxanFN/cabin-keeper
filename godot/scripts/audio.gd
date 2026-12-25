@@ -13,6 +13,7 @@ extends Node
 ## plays on the Muffled bus (low-passed, then into SFX). The fire bed plays from the hearth so it pans as you turn.
 
 const BAKED := "res://assets/sfx/baked/"
+const PADS := "res://assets/sfx/pads/"   ## the sounds Codex's Sound generator made (tools/pad_sounds); one here plays instead of a baked one of the same name
 ## In vinyl order. The first two records also score the menu and the opening.
 const RECORDS := {
 	"One More by the Fire": "ost/01-One-More-by-the-Fire.mp3",
@@ -36,9 +37,14 @@ const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
 const REST := 6.0      ## s of quiet after a record
-const HOLDS := ["pour", "roll", "ice", "reel", "sizzle", "grind"]   ## the mini-games' held-action loops (tools/bake_pad_sfx.py)
+## The mini-games' held-action loops. The icing is still tools/bake_pad_sfx.py's: no generated one sounded like a piping bag.
+const HOLDS := {"ice": BAKED + "hold_ice.wav", "pour": PADS + "loop_pour.wav", "roll": PADS + "loop_roll.wav", "reel": PADS + "loop_reel.wav",
+	"sizzle": PADS + "loop_sizzle.wav", "grind": PADS + "loop_grind.wav", "stir": PADS + "loop_stir.wav", "butter": PADS + "loop_butter.wav",
+	"sled": PADS + "loop_sled.wav", "toast": PADS + "loop_toast.wav", "cocoa": PADS + "loop_cocoa.wav", "coffee": PADS + "loop_coffee.wav"}
+const HOLD_GAIN := 1.8   ## the pads' loops are levelled to sound right at a middling hold (about .55), not a full one
 
 var index := {}                       ## name -> variants
+var pads := {}                        ## the ones of them in PADS
 var _cache := {}                      ## "name_i" -> AudioStream
 var _last_pick := {}                  ## name -> the variant played last
 var _foot := 1.0                      ## the keeper's left and right boots land a little differently
@@ -87,10 +93,16 @@ func _ready() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			index = d
+	f = FileAccess.open(PADS + "index.json", FileAccess.READ)
+	if f:
+		var d = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			pads = d
+			index.merge(pads, true)
 	# Load every baked variant on worker threads now, so the first chop or knock does not hitch on a disk read.
 	for name in index:
 		for i in int(index[name]):
-			var path := "%s%s_%d.wav" % [BAKED, name, i]
+			var path := file(name, i)
 			if ResourceLoader.exists(path):
 				ResourceLoader.load_threaded_request(path)
 	for k in POOL:
@@ -119,24 +131,35 @@ func _ready() -> void:
 	add_child(_fire)
 	_wind = _loop_player(BAKED + "wind_loop.wav", "Ambience")
 	for h in HOLDS:
-		_holds[h] = {"p": _loop_player(BAKED + "hold_" + h + ".wav", "SFX"), "vol": 0.0, "want": 0.0, "pitch": 1.0}
+		_holds[h] = {"p": _loop_player(HOLDS[h], "SFX"), "vol": 0.0, "want": 0.0, "pitch": 1.0}
 	apply_volumes()
+
+
+## Where variant `i` of a sound is.
+func file(sound: String, i: int) -> String:
+	return "%s%s_%d.wav" % [PADS if pads.has(sound) else BAKED, sound, i]
 
 
 func _loop_player(path: String, bus: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = bus
 	p.volume_db = -80.0
-	if ResourceLoader.exists(path):
-		var s = load(path)
-		if s is AudioStreamMP3:
-			s.loop = true
-		elif s is AudioStreamWAV:
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = int(roundf(s.get_length() * s.mix_rate))   # in samples; the import is compressed, so not from data.size()
-		p.stream = s
+	p.stream = looped(path)
 	add_child(p)
 	return p
+
+
+## The sound at `path`, set to go round; null if there is none.
+static func looped(path: String) -> AudioStream:
+	if not ResourceLoader.exists(path):
+		return null
+	var s = load(path)
+	if s is AudioStreamMP3:
+		s.loop = true
+	elif s is AudioStreamWAV:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_end = int(roundf(s.get_length() * s.mix_rate))   # in samples; the import is compressed, so not from data.size()
+	return s
 
 
 ## Reverb on SFX and Voice, a low-pass on Ambience, and the Muffled bus (low-pass into SFX). Effects are added once.
@@ -198,11 +221,16 @@ var _log := OS.get_environment("SFX_LOG") != ""   ## dev: print every sound as i
 
 ## 1.0 comboNote(n, perfect) and jackpotSound, baked by tools/bake_sfx.mjs; every minigame rings them.
 func combo(n: int, perfect := false) -> void:
-	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)))
+	play(("combop" if perfect else "combo") + str(clampi(n, 0, 10)))
 
 
 func jackpot() -> void:
 	play("jackpot")
+
+
+## `play`, a moment from now.
+func later(s: float, sound: String, vol := 1.0) -> void:
+	get_tree().create_timer(s).timeout.connect(play.bind(sound, null, vol))
 
 
 ## `Sfx.play("chop")`, `Sfx.play("step_out", pos, 0.6)`. vol is a linear gain on top of the baked 1.0 level, pitch the
@@ -222,7 +250,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 	_last_pick[sound] = pick
 	var key := "%s_%d" % [sound, pick]
 	if not _cache.has(key):
-		_cache[key] = load(BAKED + key + ".wav") if ResourceLoader.exists(BAKED + key + ".wav") else null
+		_cache[key] = load(file(sound, pick)) if ResourceLoader.exists(file(sound, pick)) else null
 	var st = _cache[key]
 	if st == null:
 		return
@@ -253,7 +281,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 
 ## The music-box notes stay in tune: a random detune on each made a run of them sound sour.
 static func _tuned(sound: String) -> bool:
-	return sound.begins_with("combo") or sound.begins_with("quarter") or sound == "jackpot" or sound == "ding"
+	return sound.begins_with("combo") or sound.begins_with("quarter") or sound == "jackpot" or sound == "ding" or sound == "shop_bell"
 
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
@@ -505,7 +533,7 @@ func _update_holds(dt: float) -> void:
 		if h.vol < 0.002:
 			h.vol = 0.0
 		h.p.pitch_scale = lerpf(h.p.pitch_scale, h.pitch, 1.0 - exp(-dt / 0.08))
-		_set_loop(h.p, h.vol)
+		_set_loop(h.p, h.vol * (HOLD_GAIN if k != "ice" else 1.0))
 		h.want = 0.0   # until the next call
 
 

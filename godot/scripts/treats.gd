@@ -214,7 +214,7 @@ func _use_bread() -> void:
 			GameState.n["bread"] = "rising"
 			GameState.n["breadT"] = 0.0
 			GameState.n["breadQ"] = share(p.result().q)
-			Sfx.play("thud")
+			Sfx.play("flour_puff")
 			note(_head(p.result().q) + "Under a cloth it goes. It rises while the fire is going."))
 
 
@@ -240,6 +240,8 @@ func baked(k: String, made: int, q: float, b: float) -> void:
 	var word := CozyTreat.word_of(0.6 * q + 0.4 * (1.0 if d <= 0.13 else (0.6 if d <= 0.3 else 0.0)))
 	if d > 0.3 and word == "perfect":
 		word = "good"
+	if k == "bread":
+		Sfx.later(0.4, "crust_crackle")
 	_give_me(k, made if b <= 1.0 else maxi(2, made - 2), word)
 	note(("THE CRUST IS BLACK. You cut the worst off. " if b > 1.0 else _head(word)) + "%s for the guests, or F to eat a slice." % KINDS[k].many)
 
@@ -341,7 +343,7 @@ func eat() -> bool:
 	var h := held()
 	if h.is_empty():
 		return false
-	Sfx.play("sip" if h.k == "coffee" else "munch")
+	Sfx.play({"coffee": "eat_drink", "cheesetoast": "eat_crunch"}.get(h.k, "eat_soft"))
 	GameState.n["body"] = minf(100.0, float(GameState.n.get("body", 75.0)) + KINDS[h.k].body)
 	_one_less()
 	note("Lovely. %d left." % int(h.left) if int(h.left) > 0 else "The last one. Worth it.")

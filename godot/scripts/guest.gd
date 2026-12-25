@@ -1560,6 +1560,8 @@ func _eating(dt: float, t: float) -> void:
 			if E.bite >= E.bites:
 				E.put = true
 			else:
+				if not E.full and not plated:
+					Sfx.play("bowl_spoon", lap.global_position, 0.7)
 				E.full = true
 		mouth_open = seg_.call(bt0 - 0.12, bt0 - 0.02) * (1.0 - taken)
 		if spoon_blob:
@@ -1567,6 +1569,7 @@ func _eating(dt: float, t: float) -> void:
 		if E.full and taken >= 1.0:
 			E.full = false
 			E.bite += 1
+			Sfx.play("eat_soft" if plated else "eat_soup", (head as Node3D).global_position, 0.6)
 			_soup_level(float(E.bite) / E.bites)
 		if E.bite > 0 and E.ph > bt1:   # slow, even chews that die away
 			chew = (0.5 - 0.5 * cos((E.ph - bt1) * E.len * TAU * 1.7)) * seg_.call(bt1, bt1 + 0.05) * (1.0 - seg_.call(0.85, 1.0))
@@ -1697,6 +1700,7 @@ func _eating(dt: float, t: float) -> void:
 			mouth.scale.x = 1.0
 		_drop_spoon()
 		if lap:
+			Sfx.play("plate_serve" if plated else "bowl_down", lap.global_position, 0.7)
 			lap.queue_free()
 			lap = null
 		for a in arms:

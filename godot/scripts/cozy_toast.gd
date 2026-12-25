@@ -88,7 +88,7 @@ func _take() -> void:
 	var s := share()
 	made_.append(s)
 	hit(FX, y - 26, "perfect" if s >= 0.8 else ("good" if s >= 0.45 else "miss"), n + 1)
-	snd("pickup", 0.7)
+	snd("pick_take")
 
 
 func step(dt: float) -> void:
@@ -96,6 +96,8 @@ func step(dt: float) -> void:
 	for x in W:   # the tips of the flames
 		var a := noise2(x * 0.055 + 3.0, t * 2.6) * 0.62 + noise2(x * 0.15 + 40.0, t * 4.6 + 9.0) * 0.38
 		_flames[x] = (12.0 + a * 38.0 * lerpf(0.75, 1.1, clampf(heat - 0.3, 0.0, 1.0))) * (0.45 + 0.55 * sin(clampf((x - 14) / 168.0, 0.0, 1.0) * PI))
+	if in_ == 0.0:
+		snd("fork_on")
 	in_ = minf(1.0, in_ + dt * 2.2)
 	if out_ > 0.0:
 		out_ += dt * 1.5
@@ -121,7 +123,7 @@ func step(dt: float) -> void:
 		burn += dt
 		for i in SEG:
 			skin[i] = minf(TOP, skin[i] + dt * 0.10)
-		hum("sizzle", 0.6, 1.5)
+		hum("toast", 0.9, 1.3)
 		if int(burn * 20.0) != int((burn - dt) * 20.0):
 			emit(FX + rng.randf_range(-16, 16), y - 12, rng.randf_range(-8, 8), rng.randf_range(-55, -20), P.orange, 0.5, -20.0)
 		if shook >= 5.0 or burn > 6.0:   # shaken out, or nothing left to burn
@@ -131,21 +133,21 @@ func step(dt: float) -> void:
 			splash = P.iron3
 			for i in 9:
 				emit(FX + rng.randf_range(-16, 16), y - 8, rng.randf_range(-22, 22), rng.randf_range(-34, -14), P.iron3, 0.9, -8.0, 3.0, 999.0, "puff")
-			snd("whoosh")
+			snd("toast_blowout")
 		return
 	var rate := heat / float(LENGTH[kind])
 	for i in SEG:
 		var face := maxf(0.0, cos(ang + i * TAU / SEG))   # strip 0 faces the fire when ang is 0
 		skin[i] = minf(TOP, skin[i] + dt * rate * glow() * (0.10 + 1.55 * face * face))
-	hum("sizzle", 0.12 + 0.35 * hold_, 0.9 + 0.3 * mean())
+	hum("toast", 0.25 + 0.35 * hold_, 0.9 + 0.3 * mean())
 	singe = maxf(0.0, singe + dt * (1.0 if hold_ > 0.86 else -1.4))
 	if singe > 1.1 or (skin[_hot()] >= 1.12 and hold_ > 0.5):   # held up high a black one does not light again
 		burn = 0.001
 		shook = 0.0
-		snd("strike")
+		snd("toast_catch")
 	if _lit <= 0.0 and share() >= 0.8:
 		_lit = 1.0
-		snd("ding", 0.5)
+		snd("toast_done")
 	elif share() < 0.6:
 		_lit = 0.0
 
