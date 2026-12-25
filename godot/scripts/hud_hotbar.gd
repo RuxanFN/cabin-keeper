@@ -33,6 +33,9 @@ static func describe(k: String) -> Array:
 	match k:
 		"log", "cup", "blanket", "dough", "lantern", "crate":
 			count = "1x"
+		"food", "togo":
+			icon = "fd_" + TownFood.top(k)
+			count = "%dx" % TownFood.pile(k).size()
 		"wood":
 			count = "%dx" % int(n.get("wood", 0))   # 1.0 INV.wood: the three-log icon and how many you carry
 		"cookies":

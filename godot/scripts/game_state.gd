@@ -74,6 +74,7 @@ func fresh_game() -> Dictionary:
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
+		"food": [], "togo": [],   # 2.0: bought in town, in your hands and to carry home (town_food.gd)
 		"tickets": 0, "prizes": {}, "photos": [],   # 2.0: PhotoMode's album, and the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}
 

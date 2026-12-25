@@ -326,8 +326,8 @@ func ing_prompt(k: String) -> Array:
 		if not GameState.has_up("fishstew"):
 			return ["%d fish in the bucket" % fish_n, "You'll need the fisherman's stew recipe to cook them. Or sell them to Old Halvard.", true]
 	var b := _basket()
-	if _n().get("crate"):
-		return []   # a crate in your arms: the pantry offers to unpack it (port PR 14, visitors.gd)
+	if _n().get("crate") or not TownFood.pile("togo").is_empty():
+		return []   # a crate in your arms, or food from town: the pantry offers to take it (visitors.gd)
 	if int(GameState.g.get("stock", 10)) <= 0 and b.is_empty():
 		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
 	if b.is_empty() and hands_full():
@@ -660,7 +660,7 @@ func _guest_usables() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if GameState.ui_open or Hands.cat_in_arms():
+	if GameState.ui_open or Hands.cat_in_arms() or _hands() and _hands().held_key_now() == "food":   # town_food.gd eats that
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F and drink():
 		get_viewport().set_input_as_handled()   # F is also the car's: drinking comes first when you hold a bowl

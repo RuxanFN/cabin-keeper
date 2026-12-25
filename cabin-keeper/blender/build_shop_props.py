@@ -829,7 +829,7 @@ SHOPS = {
              put('bean_sack', -3.02, -4.98, 20, 1.0, True), hang('mug_board', 'x+', -4.45, 1.62)],
     'bakery': [put('knead_table', -3.18, -5.00, 90, .9, True), put('baguettes', 3.22, -3.10, 0, .9, True), put('ginger_house', .12, -3.28, 8, 1.8), put('starter', 1.43, -3.22, 0, 1.8), put('flower_jug', 2.62, -1.62, 0, 1.7), hang('apron_hooks', 'x+', -2.35, 1.42), hang('crock_shelf', 'x-', -5.00, 1.72)],
     'icecream': [put('big_cone', 4.10, -.72, 205, 1.0, True), put('sundae', -1.12, -5.26, 10, 2.0), put('split_boat', 1.42, -5.26, -14, 2.0), put('topping_tray', 2.72, -5.50, 0, 2.0), put('penguin', -2.95, -5.42, 14, 2.0), put('clown_cone', 2.72, -3.36, 20, 1.7), put('teddy', -3.52, -1.70, 90, 1.7)],
-    'gas': [put('night_shift', -2.74, -3.02, 90, 1.8), put('jerky_jar', -2.58, -2.12, 90, 1.8), put('bait_box', 3.26, -4.82, -8, 1.7), put('donut_box', -2.36, -4.95, -4, 1.7), put('firewood', 3.28, -.50, 185, .9, True),
+    'gas': [put('night_shift', -2.74, -3.02, 90, 1.8), put('jerky_jar', -2.56, -1.47, 90, 1.8), put('bait_box', 3.26, -4.82, -8, 1.7), put('donut_box', -2.36, -4.95, -4, 1.7), put('firewood', 3.28, -.50, 185, .9, True),
             put('carburetor', -4.66, -4.78, -84, 1.5), put('dell_lunch', -4.62, -5.72, -96, 1.5), put('race_trophy', -5.64, -6.46, 0, 1.8), put('floor_jack', -9.40, -3.30, 92, .8, True), hang('coveralls', 'z-', -6.0, 1.4)],
 }
 
