@@ -99,8 +99,11 @@ static func step_for(size: Vector2i) -> int:
 	return maxi(2, mini(size.x / 850, size.y / 480))
 
 
+static var window: Window   ## the window the UI is drawn in, if not the main one (curtain_show.gd)
+
+
 static func px() -> int:
-	return step_for((Engine.get_main_loop() as SceneTree).root.size)   # not DisplayServer.window_get_size(): asked about 200 times a frame, Windows takes about 0.06 ms a call in fullscreen
+	return step_for((window if window else (Engine.get_main_loop() as SceneTree).root).size)   # not DisplayServer.window_get_size(): asked about 200 times a frame, Windows takes about 0.06 ms a call in fullscreen
 
 
 static func _text_k() -> float:

@@ -78,6 +78,10 @@ func _ready() -> void:
 			AudioServer.set_bus_send(i, "Master")
 	AudioServer.set_bus_volume_db(0, linear_to_db(0.9))   # 1.0's master gain
 	_room_buses()
+	if Boot.is_curtain():   # only the buses: the splash's sound and the train's whistle play on them
+		apply_volumes()
+		set_process(false)
+		return
 	var f := FileAccess.open(BAKED + "index.json", FileAccess.READ)
 	if f:
 		var d = JSON.parse_string(f.get_as_text())

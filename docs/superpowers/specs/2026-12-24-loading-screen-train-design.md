@@ -12,7 +12,7 @@ The loading screen shows the inn, which the title screen has just shown. The val
 
 ## What you see
 - The valley from the lookout on a clear night: stars, moonlit peaks, bridge lamps, the train with lit windows and steam.
-- The train is already coming into view as the screen fades in and rolls at its own speed (10 m/s) until the game is ready. If a slow load outlasts the crossing, it comes back the other way.
+- The train is already coming into view as the screen fades in and rolls at its own speed (10 m/s) until the game is ready. If a slow load outlasts the crossing, the next one comes the same way (Kevin, 2026-12-25: never backwards).
 - Light snow in front and a very slow zoom. One soft, distant whistle.
 - Always the same clear night, whatever the weather or hour in the save.
 

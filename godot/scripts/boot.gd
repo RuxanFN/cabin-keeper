@@ -5,6 +5,8 @@ extends Node
 ## The engine shows the first screen by itself (project.godot boot_splash) until the tree is up. That takes about a second, and
 ## only as long as this script, game_state.gd and audio.gd name no other game script that pulls in the rest (57,000 lines, 5 s).
 
+signal drew   ## a picture `pump` put on the screen (tools/startup_log.gd)
+
 const NIGHT := Color("#0B1020")
 const DIVE := 3.45       ## seconds into the splash: the camera starts for the globe
 const LOGO := "res://assets/splash/godot.png"
@@ -14,6 +16,7 @@ const AHEAD := 8           ## frames decoded in advance
 const FADE := 0.4          ## the Godot screen into the splash, seconds
 const DIRECT := ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]   ## go straight to a scene, unless `--title` is given
 
+var curtain: Node          ## curtain.gd, while there is one: it draws the splash and the loading screen, and `pump` has nothing to do
 var frame := -1            ## the splash's frame on screen; -1 while the Godot screen is up
 var time := 0.0            ## seconds into the splash
 var _vp: RID               ## the viewport `pump` draws in, while the scene can't
@@ -39,6 +42,27 @@ static func direct() -> bool:
 	return "--title" not in args and DIRECT.any(func(f): return f in args)
 
 
+## This is the curtain's own process (curtain_show.gd), not the game's.
+static func is_curtain() -> bool:
+	return "--curtain" in OS.get_cmdline_user_args()
+
+
+## Start the curtain, if there can be one and it isn't up already.
+func start_curtain(warm := false) -> void:
+	var script: GDScript = load("res://scripts/curtain.gd")
+	if curtain == null and script.can():
+		curtain = script.new()
+		curtain.warm = warm
+		add_child(curtain)
+
+
+## Its work is done: it quits, and its memory is the game's again.
+func drop_curtain() -> void:
+	if curtain:
+		curtain.queue_free()
+		curtain = null
+
+
 func _init() -> void:
 	for a in OS.get_cmdline_args():   # a tool scene or script, not the game
 		if a.ends_with(".tscn") or a.begins_with("uid://") or a in ["-s", "--script"]:
@@ -46,7 +70,12 @@ func _init() -> void:
 	if direct():
 		return
 	_logo = load(LOGO)
-	_open_frames()
+	if is_curtain():
+		open_frames()
+		return
+	start_curtain()
+	if curtain == null:
+		open_frames()
 	_warm_3d()
 
 
@@ -71,9 +100,16 @@ func _warm_3d() -> void:
 		rs.free_rid(rid)
 
 
+func _ready() -> void:
+	if "--qa-startup" in OS.get_cmdline_user_args():
+		add_child(load("res://tools/startup_log.gd").new())
+
+
 # --- the frames -----------------------------------------------------------------------------------
 
-func _open_frames() -> void:
+func open_frames() -> void:
+	if _thread:
+		return
 	var f := FileAccess.open(FRAMES, FileAccess.READ)
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "KCSP":
 		push_error("splash: can't read %s" % FRAMES)   # the night stays up, and the title follows
@@ -203,6 +239,7 @@ func pump() -> void:
 	paint(_item, s)
 	DisplayServer.process_events()   # or Windows calls the window "not responding"
 	RenderingServer.force_draw(true, dt)
+	drew.emit()
 
 
 ## The splash is over.

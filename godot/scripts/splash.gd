@@ -20,6 +20,9 @@ const FROM := 0.9          ## how far back it starts (`title.far`)
 const T_UI := 1.15         ## the menu comes up, seconds into the landing
 const WARM := "res://assets/splash/materials.res"   ## one of each kind of material in the title: `-- --list-materials` writes it (`_list_materials`)
 const SMOOTH := 3          ## smooth frames in a row that say the title is ready...
+const WAKE := 0.6          ## under the curtain: seconds before the cut the title goes back to its full frame rate...
+const BUFFERS := 4         ## `_make_buffers`
+const RESTING := 30        ## ...from this
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
 
 var _args := OS.get_cmdline_user_args()
@@ -28,6 +31,7 @@ var _skip := false
 var _state := ""           ## logo, show, land
 var _canvas: Control       ## the pictures
 var _sound: AudioStreamPlayer
+var _far := false          ## the curtain (curtain.gd) shows the splash, over this window: here the Godot screen stays up under it
 var _title: Node
 var _job := -1             ## the worker's task: the keepers' bodies for the menu's two photos, a second each
 var _kinds: Array = []     ## [class, its properties] of the materials to make up behind the Godot screen
@@ -41,6 +45,9 @@ var _land := 0.0           ## seconds into the landing
 
 
 func _ready() -> void:
+	if Boot.is_curtain():
+		add_child(load("res://scripts/curtain_show.gd").new())
+		return
 	if Boot.direct():
 		load("res://scripts/cheats.gd").install(get_tree())
 		# --road / --inn / --world start in the seamless world, whose root is the mountain inn (world.gd)
@@ -69,15 +76,21 @@ func _process(dt: float) -> void:
 			_wait()
 		"show":
 			Boot.advance()
-			if not _title or (Boot.time < REVEAL and not _skip and not _fast):
+			if _far:
+				if Boot.time < CUT - WAKE and not _skip:
+					return
+				if Engine.max_fps == RESTING:
+					Quality.display()
+			elif not _title or (Boot.time < REVEAL and not _skip and not _fast):
 				return _canvas.queue_redraw()
-			get_viewport().disable_3d = false
-			_title.process_mode = Node.PROCESS_MODE_INHERIT
-			_title._ui.visible = true   # behind the picture: drawing the menu the first time takes 0.1 s
+			_live()
 			if _reveal(dt) and (Boot.time >= CUT or _skip or _fast):
 				_state = "land"
 				_title._ui.visible = false
 				_title._t = 0.0   # the drift starts from the front
+				if _far:   # the live title shows at once, and the curtain fades off it
+					_over = 1.0
+					Boot.curtain.tell({"do": "land", "secs": BLEND, "quick": _skip})
 		"land":
 			if not is_instance_valid(_title):   # already on its way to a game
 				return _done()
@@ -117,23 +130,54 @@ func _wait() -> void:
 
 
 func _show() -> void:
+	var volume: float = Sfx._db(float(GameState.settings.get("sfx", 0.8)) / 0.8)
+	if Boot.curtain:   # the title is built and first drawn behind the still Godot screen: its first frames keep the graphics card from the curtain too
+		_state = "build"
+		await _make_buffers()
+		_build()
+		await get_tree().process_frame
+		_live()
+		while not _reveal(get_process_delta_time()):
+			await get_tree().process_frame
+		_settle = 0.0
+		_smooth = 0
+		_far = await Boot.curtain.raise({"do": "splash", "volume": volume})
+		if not _far:
+			Boot.open_frames()
 	_state = "show"
 	Boot.play()
+	if _far:
+		Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
+		return
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = load("res://assets/splash/splash.wav")
-	_sound.volume_db = Sfx._db(float(GameState.settings.get("sfx", 0.8)) / 0.8)
+	_sound.volume_db = volume
 	add_child(_sound)
 	if _fast:
 		return _build()
 	_sound.play()
+	if _title:
+		return
 	get_tree().create_timer(BUILD).timeout.connect(_build)
+
+
+## Godot copies pictures to the graphics card through upload buffers that it makes when it needs them and then keeps: 512 MB for an
+## 8192 x 8192 picture, and one more whenever the others are busy. Making one as the town started to load stopped every program's
+## drawing for 0.03 to 0.25 s, the curtain's too. So the few it ends up with are made here, where nothing moves.
+func _make_buffers() -> void:
+	var img := Image.create_empty(8192, 8192, true, Image.FORMAT_BPTC_RGBA)
+	var job := WorkerThreadPool.add_group_task(func(_i): ImageTexture.create_from_image(img), BUFFERS, BUFFERS, true)
+	while not WorkerThreadPool.is_group_task_completed(job):   # they wait for this thread's drawing
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_group_task_completion(job)
 
 
 ## The title behind the picture. The build holds the main thread, so Boot draws meanwhile (`Boot.pump`).
 func _build() -> void:
-	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
-	Boot.hold(true)
-	get_tree().node_added.connect(_tick)
+	if not Boot.curtain:
+		RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
+		Boot.hold(true)
+		get_tree().node_added.connect(_tick)
 	_join()
 	_title = load(TITLE).instantiate()
 	get_tree().root.add_child(_title)
@@ -155,6 +199,9 @@ func _build() -> void:
 
 ## The scene draws the picture itself again.
 func _hand_over() -> void:
+	if Boot.curtain:
+		load("res://scripts/guest.gd").drop_bare()
+		return
 	get_tree().node_added.disconnect(_tick)
 	_canvas.queue_redraw()   # or the picture from before the build flashes up for a frame
 	Boot.hold(false)
@@ -183,6 +230,13 @@ func _exit_tree() -> void:
 	_join()   # quit during the splash
 
 
+## The title runs and draws, behind the picture.
+func _live() -> void:
+	get_viewport().disable_3d = false
+	_title.process_mode = Node.PROCESS_MODE_INHERIT
+	_title._ui.visible = true   # drawing the menu the first time takes 0.1 s
+
+
 ## A few more of the title's parts each frame, then wait for its frames to come smoothly. True when it is ready.
 func _reveal(dt: float) -> bool:
 	if _hidden:
@@ -194,7 +248,7 @@ func _reveal(dt: float) -> bool:
 		return false
 	_settle += dt
 	_smooth = _smooth + 1 if dt < 0.05 else 0
-	return _smooth >= SMOOTH or _settle >= SETTLE_MAX
+	return _smooth >= SMOOTH or _settle >= (WAKE if _far else SETTLE_MAX)
 
 
 ## Out of the snow: the live title, its camera flying in and slowing into the menu.
@@ -271,6 +325,8 @@ func _done() -> void:
 		_list_materials()
 	_state = ""
 	Boot.finish()
+	if Boot.curtain:
+		Boot.curtain.tell({"do": "warm"})   # the loading screen next
 	queue_free()
 
 

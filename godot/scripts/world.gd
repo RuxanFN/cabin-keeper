@@ -35,8 +35,8 @@ var town: Node3D = null        ## town.gd (Maplewood Falls) while it shows
 var car: VehicleBody3D
 var player: CharacterBody3D
 var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
-var _built := {}               ## path -> the instanced zone, waiting to be added on the main thread
-var _tasks := {}               ## path -> WorkerThreadPool task instancing it
+static var _built := {}        ## path -> the instanced zone, waiting to be added on the main thread
+static var _tasks := {}        ## path -> WorkerThreadPool task instancing it; shared, as the loading screen starts them before there is a World (build_ahead)
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in (hidden)
 var _road_pieces: Array = []   ## the same for the road, fed before the town's
@@ -102,25 +102,50 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	stop()
+
+
+## End the zones still being built (loading_screen.gd calls it too: quitting before there is a World).
+static func stop() -> void:
 	for t in _tasks.values():   # quitting while a zone is still being built on a worker thread crashed on exit
 		while not WorkerThreadPool.is_task_completed(t):
 			RenderingServer.force_sync()   # the task's mesh reads wait on the main thread's rendering queue
 			OS.delay_msec(2)
 		WorkerThreadPool.wait_for_task_completion(t)
+	_tasks.clear()
 	for z in _built.values():
 		z.free()
+	_built.clear()
+
+
+## Under the loading screen, each frame: build the road and then the town on a worker thread as soon as they are read
+## (GameState.load_ahead), beside the inn's own build. Waiting for the inn to be whole first took 6 s longer.
+static func build_ahead() -> void:
+	for p in [ROAD, TOWN]:
+		if _tasks.has(p):
+			if not WorkerThreadPool.is_task_completed(_tasks[p]):
+				return   # one at a time
+		elif ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)), true)
+			return
 
 
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
 func _stream(p: String) -> void:
 	if _pending.has(p) or (p == ROAD and (road or _road_in)) or (p == TOWN and (_town_in or _resident)):
 		return
+	if _tasks.has(p):   # under way already (build_ahead)
+		_pending[p] = "instancing"
+		return
 	_pending[p] = "loading"
 	var _whole: Resource = load(p) if DisplayServer.get_name() == "headless" else null   # the headless renderer crashes when two threads make meshes at once, so a check loads the zone here first
-	ResourceLoader.load_threaded_request(p, "PackedScene", true)
+	# The town on one thread under the loading screen: on all of them Godot makes a 512 MB upload buffer for each, and that stops every
+	# program's drawing for up to 0.25 s, the curtain's too (curtain.gd, splash.gd _make_buffers).
+	if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:   # not asked for already (GameState.load_ahead)
+		ResourceLoader.load_threaded_request(p, "PackedScene", not (p == TOWN and LoadingScreen.covering))
 
 
-func _instance_on_thread(p: String, packed: PackedScene) -> void:
+static func _instance_on_thread(p: String, packed: PackedScene) -> void:
 	var z := packed.instantiate()   # not in the tree yet, so this is safe off the main thread
 	for n in STRIP:
 		var c := z.get_node_or_null(n)
@@ -150,7 +175,7 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 
 ## Detach `node`'s branch into pieces of about PIECE nodes, parents before children, so _feed can add them back over frames.
 ## Only plain nodes (and prebuilt colliders) are taken apart: a scripted node may read its children in _ready.
-func _split(node: Node, out: Array) -> void:
+static func _split(node: Node, out: Array) -> void:
 	for c in node.get_children():
 		out.append([node, c, c.owner])
 		c.owner = null   # back in _feed: owners must be ancestors when a node is added
@@ -165,7 +190,7 @@ func _feed() -> void:
 	var t0 := Time.get_ticks_usec()
 	var for_road := not _road_pieces.is_empty()
 	var q: Array = _road_pieces if for_road else _pieces
-	while not q.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
+	while not q.is_empty() and Time.get_ticks_usec() - t0 < LoadingScreen.budget(FEED_US):
 		var pc: Array = q.pop_front()
 		for b in pc[1].find_children("*", "StaticBody3D", true, false) + ([pc[1]] if pc[1] is StaticBody3D else []):
 			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE   # in physics now, though the town's scripts are off: they never move
@@ -188,7 +213,7 @@ func _feed() -> void:
 			add_child(b)
 			while not _town_in.get_node("Life").homes.built:   # it colours the houses first, or their merged pieces go straight back
 				await get_tree().process_frame
-			await b.start_town(_town_in, 12000 if LoadingScreen.covering else 4000)
+			await b.start_town(_town_in, LoadingScreen.budget(12000) if LoadingScreen.covering else 4000)
 		_resident = _town_in   # only now: nothing shows the town half merged
 		_town_in = null
 		_parts(_resident, _town_parts)
@@ -344,7 +369,9 @@ func _process(_dt: float) -> void:
 		_reveal_step()
 	_fade_step()
 	for p in _pending.keys():
-		if _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+		if _pending[p] == "loading" and _tasks.has(p):   # build_ahead took it first
+			_pending[p] = "instancing"
+		elif _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_pending[p] = "instancing"
 			var packed := ResourceLoader.load_threaded_get(p) as PackedScene
 			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, packed))

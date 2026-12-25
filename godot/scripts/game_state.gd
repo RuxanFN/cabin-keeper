@@ -28,6 +28,12 @@ signal dawn   ## the night ran out (1.0 endNight)
 
 
 func _ready() -> void:
+	if Boot.is_curtain():   # curtain_show.gd: it only draws, and must leave the saves alone
+		load_settings()
+		g = fresh_game()
+		n = fresh_night()
+		set_process(false)
+		return
 	_bind_keys()
 	load_settings()
 	save_path = slot_path(int(settings.slot))
@@ -223,7 +229,8 @@ func load_settings() -> void:
 		return
 	for k in SETTINGS_DEF:
 		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
-	Quality.display()
+	if not Boot.is_curtain():
+		Quality.display()
 
 
 func save_settings() -> void:
@@ -294,6 +301,16 @@ func self_check() -> String:
 
 ## Fade out, the loading screen while the scene loads on a thread, fade in: the title into the game (loading_screen.gd).
 ## Driving never uses it (world.gd streams the road and town).
+## Read the inn, its road and its town on worker threads, each on one (world.gd _stream says why), so the loading screen has less to wait for.
+## The title starts it, and the loading screen for whatever nobody has asked for yet; load_threaded_get takes them.
+func load_ahead() -> void:
+	if DisplayServer.get_name() == "headless":   # its renderer crashes when two threads make meshes at once
+		return
+	for p in ["res://scenes/mountain_inn.tscn", "res://scenes/mountain_road.tscn", "res://scenes/town.tscn"]:
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(p, "PackedScene")
+
+
 func travel(scene: String) -> void:
 	var ls = load("res://scripts/loading_screen.gd").new()   # not by its class name: that would load the whole game before the splash (Sfx._late)
 	ls.target = scene
