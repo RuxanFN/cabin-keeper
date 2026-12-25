@@ -82,26 +82,37 @@ static func _traffic(t: HighwayTraffic) -> String:
 			return "highway: %.1f cars on it at %s h %s, not about %s" % [sum, w[0], w[1], w[2]]
 	_hour(23.0, "")
 	t.fill()
-	for l in 2:
-		for c in t.lanes[l]:
-			var xf := t.transform_of(l, c)
-			var wide: float = t.kinds[c.kind].wide
-			for sd in [-1.0, 1.0]:   # both sides over the asphalt, on its own side of the yellow line
-				var off := INF
+	var worst := 0.0
+	for kind in t.kinds:   # each of them everywhere on the road: both sides on the asphalt, on its own side of the yellow line
+		var c := {"kind": kind, "u": 0.0, "half": t.kinds[kind].half}
+		var wide: float = t.kinds[kind].wide
+		for l in 2:
+			for u in range(10, int(whole) - 10, 3):
+				c.u = float(u)
+				var xf := t.transform_of(l, c)
+				var mid := t.line_s.bsearch(t.from + u if l == 0 else t.to - u)
 				for e in [-1.0, 0.0, 1.0]:
-					var p: Vector3 = xf * Vector3(e * c.half, 0.0, sd * wide)
-					for i in range(1, t.line.size()):
-						var q := Geometry3D.get_closest_point_to_segment(p, t.line[i - 1], t.line[i])
-						if p.distance_to(q) < 5.0:
-							var x := (t.line[i] - t.line[i - 1]).normalized()
-							off = (p - q).dot(x.cross(Vector3.UP).normalized()) * (1.0 if l == 0 else -1.0)
-							if off < -0.15 or off > 3.95:
-								return "highway: a %s is %.1f m off the middle line, out of its lane" % [c.kind, off]
-							if absf(p.y - q.y) > 0.35:
-								return "highway: a %s stands %.1f m off the road" % [c.kind, p.y - q.y]
-							break
-				if off == INF:
-					return "highway: a %s is not on the road" % c.kind
+					for sd in [-1.0, 1.0]:
+						var p: Vector3 = xf * Vector3(e * c.half, 0.0, sd * wide)
+						var near := INF   # the road nearest to it, seen from above
+						var off := 0.0
+						var up := 0.0
+						for i in range(maxi(1, mid - 7), mini(t.line.size(), mid + 8)):
+							var a := t.line[i - 1]
+							var x := (t.line[i] - a) * Vector3(1, 0, 1)
+							var f := clampf((p - a).dot(x) / x.length_squared(), 0.0, 1.0)
+							var q := a.lerp(t.line[i], f)
+							var d := Vector2(p.x - q.x, p.z - q.z).length()
+							if d < near:
+								near = d
+								off = (p - q).dot(x.normalized().cross(Vector3.UP)) * (1.0 if l == 0 else -1.0)
+								up = p.y - q.y
+						worst = maxf(worst, absf(up))
+						if off < -0.15 or off > 3.95:
+							return "highway: a %s is %.1f m off the middle line at %d m, out of its lane" % [kind, off, u]
+						if absf(up) > 0.2:
+							return "highway: a %s stands %.2f m off the road at %d m" % [kind, up, u]
+	print("highway cars: nowhere more than %.2f m off the road" % worst)
 	t._place()
 	if t.lamps.visible_instance_count < 4:
 		return "highway: %d car lights at 23 h" % t.lamps.visible_instance_count
