@@ -425,6 +425,11 @@ func track_name() -> String:
 	return _titles[_track] if _track >= 0 else ""
 
 
+## The song you can hear now, or "": nothing plays, or the music is turned down to 0.
+func now_playing() -> String:
+	return track_name() if _music.playing and float(GameState.settings.get("music", 0.55)) > 0.0 else ""
+
+
 ## The car radio switched off (car_trip.gd): the night's music stays quiet until a station is picked again.
 var radio_off := false
 
