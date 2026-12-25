@@ -26,7 +26,7 @@ var _space_held := false
 var dip := 0.0       ## m the knees give, springing off and landing: the body (KeeperBody), the view and the hands sink by it
 var _dip_v := 0.0
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
-var lean := Vector3.ZERO   ## and the head over it, from where it stands
+var still := false      ## feet planted: your hands are at work over the pot (Cooking._pot_view)
 var zoom := 1.0        ## closes the view in while something in hand needs a near look (Cooking._lean_in)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
@@ -128,7 +128,7 @@ func _physics_process(dt: float) -> void:
 		_fall = 0.0
 	else:
 		_fall = 0.0
-	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
+	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and not still and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
 		velocity.y = Gait.JUMP   # 1.0 Space
 		_dip_v = 0.7
 		Sfx.jump(global_position)
@@ -141,7 +141,7 @@ func _physics_process(dt: float) -> void:
 	if not is_equal_approx(_shape.shape.height, h):   # resizing the shape every frame makes the physics server rebuild it
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
-	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
+	var dir := Vector2.ZERO if GameState.ui_open or still else Input.get_vector("left", "right", "forward", "back")
 	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
 	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
@@ -270,7 +270,7 @@ func _camera(dt: float, walking: bool) -> void:
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
 	_step_ease *= pow(0.0005, dt)
-	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - dip * b - sink, 0) + lean
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - dip * b - sink, 0)
 	if _blend.is_empty():
 		if cam.rotation.y != 0.0 or cam.rotation.z != 0.0:
 			cam.rotation = Vector3(cam.rotation.x, 0.0, 0.0)   # the camera only ever pitches on the body; a yaw left on it turned WASD round

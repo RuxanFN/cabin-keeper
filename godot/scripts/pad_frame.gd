@@ -13,6 +13,13 @@ static func layout(vp: Vector2, label_h: float) -> Dictionary:
 	return {"o": Vector2(vp.x * 0.5 + 64.0, vp.y * 0.5 - (cw * H / W + 6.0 + label_h) * 0.5), "k": cw / W, "cw": cw}
 
 
+## The big pad, in the middle of the view: whole screen pixels per pad pixel (`art_w` across), so the art stays even.
+static func big(vp: Vector2, label_h: float, art_w: float) -> Dictionary:
+	var k := maxf(2.0, floorf(minf(roundf(vp.x * 0.42 / art_w), vp.y * 0.62 / (art_w * H / W))))
+	var cw := art_w * k
+	return {"o": ((vp - Vector2(cw, cw * H / W + 6.0 + label_h)) * 0.5).round(), "k": cw / W, "cw": cw}
+
+
 ## Draws the label under the pad (screen space) and returns its height, for the next frame's `layout`: cream Nunito with the
 ## HUD's dark outline, centred and wrapped, the word "E" on a key cap.
 static func label(ci: CanvasItem, lay: Dictionary, text: String) -> float:

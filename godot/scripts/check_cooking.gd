@@ -224,6 +224,24 @@ func _chop(well := true) -> String:
 	return ""
 
 
+## The view over the pot is the same from wherever you raise the board, your feet stay put, and your own eyes come back.
+func _set_view() -> String:
+	var seen: Array[Transform3D] = []
+	for at in [Vector3(0.0, -0.4, 1.0), Vector3(-0.9, -0.4, 1.05)]:
+		_stand(Cooking.POT_AT + at)
+		await _frames(2)
+		_c.prep.grab()
+		_c._lean_in(1.0)
+		seen.append(_c._pot_cam.global_transform)
+		if not _c._pot_cam.current or not _player.still:
+			return "the board is up, but the set view over the pot is not"
+		_c.prep.release()
+		_c._lean_in(1.0)
+		if not _player.cam.current or _player.still:
+			return "the keeper's own view did not come back from the pot"
+	return "" if seen[0].is_equal_approx(seen[1]) else "the view over the pot depends on where you stand"
+
+
 ## Holds E at the pot: sweeps the board clean, lane by lane, then empties the jugs. Every piece must end up in the pot.
 func _brush_in() -> String:
 	var n: Dictionary = GameState.n
@@ -283,6 +301,9 @@ func _start_pot() -> String:
 	var p := _c.pot_use.prompt_for(_player)
 	if not p.begins_with("E: brush the board into the pot"):
 		return "no brush prompt at the pot (got '%s')" % p
+	bad = await _set_view()
+	if bad != "":
+		return bad
 	bad = _brush_in()
 	if bad != "":
 		return bad

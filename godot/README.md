@@ -453,6 +453,8 @@ cuts give `n.prepPts` (0-2), a head start on the first star; `n.cutUp` turns the
 sweeps the real pieces off the board (`move`), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
 on `Fire.SNOW_LAYER` with their own light, because the hearth's own light burns them white that close. No hand in the pad, and no fingers on mittens anywhere (Kevin).
 **The fire's logs** are `Hearth_logs` / `Hearth_coals` in the same Blender script; `shaders/hearth.gdshader` glows by the vertex colours' alpha.
+While the board or a jug is up the view glides to one set camera (`Cooking._pot_view`, `VIEW_AT`, `VIEW_FOV`), the same from wherever you stand, and your feet stay put.
+The chop pad is the big one in the middle (`CozyPad.big`, `PadFrame.big`).
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.

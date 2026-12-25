@@ -13,6 +13,8 @@ const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
 const BLOCK_AT := Vector3(-1.80, 0.80, -2.60)   ## the chopping block's top, between the pantry and the hearth
+const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
+const VIEW_FOV := 40.0
 const PANTRY_AT := Vector3(-3.72, 0.0, -2.15)
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
@@ -30,6 +32,10 @@ var pot: SoupPot               ## the soup, what floats in it and how it all mov
 var _slow_soup: MeshInstance3D
 var _built := {}               ## held key -> what the held model was built from (a change rebuilds it)
 var _kitchen: Node3D
+
+
+var _pot_cam: Camera3D
+var _view := 0.0            ## 0 your own eyes, 1 the set view
 
 
 func _init() -> void:
@@ -797,24 +803,43 @@ func _lean_in(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p == null or not "zoom" in p:
 		return
-	p.zoom = lerpf(p.zoom, 0.56 if stir.active() else (0.52 if prep.at_pot() else 1.0), 1.0 - exp(-dt * 4.0))
-	p.lean = (p.lean as Vector3).lerp(Vector3(0.0, 0.10, -0.42) if prep.at_pot() else Vector3.ZERO, 1.0 - exp(-dt * 5.0))
-	if p.lean.length_squared() < 0.000001:
-		p.lean = Vector3.ZERO
+	_pot_view(p, dt)
+	p.zoom = lerpf(p.zoom, 0.56 if stir.active() else 1.0, 1.0 - exp(-dt * 4.0))
 	p.hands.stow = move_toward(p.hands.stow, 1.0 if prep.at_pot() or not prep.chop.is_empty() else 0.0, dt * 5.0)
 	if absf(p.zoom - 1.0) < 0.001:
 		p.zoom = 1.0
-	if stir.stir.is_empty() and not prep.at_pot():   # the mouse is yours again
+	if stir.stir.is_empty():   # the mouse is yours again
 		return
-	var to: Vector3 = to_global(POT_AT + Vector3(0, 0.15 if prep.at_pot() else 0.07, 0)) - p.cam.global_position
+	var to: Vector3 = to_global(POT_AT + Vector3(0, 0.07, 0)) - p.cam.global_position
 	var k := 1.0 - exp(-dt * 4.0)
-	if prep.at_pot() and p is CharacterBody3D:   # and a step closer, so your arms reach it
-		var away := Vector2(to.x, to.z)
-		if away.length() > 1.45:
-			var go := away.normalized() * minf(away.length() - 1.45, dt * 1.6)
-			(p as CharacterBody3D).move_and_collide(Vector3(go.x, 0, go.y))
-	p.rotation.y = lerp_angle(p.rotation.y, atan2(-to.x, -to.z) - (0.0 if prep.at_pot() else 0.13), k)
+	p.rotation.y = lerp_angle(p.rotation.y, atan2(-to.x, -to.z) - 0.13, k)
 	p.cam.rotation.x = lerpf(p.cam.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()), k)
+
+
+## While you brush and pour, the view glides to one set spot before the hearth, wherever you stand, and back when you let go.
+func _pot_view(p: Node3D, dt: float) -> void:
+	p.still = prep.at_pot()
+	var was := _view
+	_view = move_toward(_view, 1.0 if prep.at_pot() else 0.0, dt / 0.5)
+	if _view == 0.0:
+		if was > 0.0 and _pot_cam.current:
+			p.cam.make_current()
+		return
+	if _pot_cam == null:
+		_pot_cam = Camera3D.new()
+		_pot_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_pot_cam)
+	if was == 0.0:
+		_pot_cam.near = p.cam.near
+		_pot_cam.far = p.cam.far
+		_pot_cam.cull_mask = p.cam.cull_mask
+		_pot_cam.attributes = p.cam.attributes
+		_pot_cam.make_current()
+	var e := smoothstep(0.0, 1.0, _view)
+	var eye := to_global(VIEW_AT)
+	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0, 0.15, 0)) - eye), eye)
+	_pot_cam.global_transform = (p.cam.get_global_transform_interpolated() as Transform3D).orthonormalized().interpolate_with(there, e)
+	_pot_cam.fov = lerpf(p.cam.fov, VIEW_FOV, e)
 
 
 func _process(dt: float) -> void:
@@ -944,7 +969,7 @@ func _soup_shots(dir: String) -> void:
 		n["cutUp"] = true
 		await wait.call(0.9)
 		await snap.call("prep_%s_2.png" % list[0])
-		p.global_position = to_global(Vector3(0.38, 0.1, -1.0))
+		p.global_position = to_global(Vector3(0.38, 0.1, -1.0) if list[0] == "potato" else Vector3(-0.55, 0.1, -1.45))   # and from up close at the side
 		look.call(-0.62)
 		await wait.call(0.4)
 		await snap.call("prep_%s_3.png" % list[0])
