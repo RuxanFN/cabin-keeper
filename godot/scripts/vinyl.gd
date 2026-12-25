@@ -18,12 +18,6 @@ const FOV := 44.0
 const LAMP := 0.5
 const LEAN := 0.45                              ## s
 const FLIP := 4.5                               ## how fast a sleeve comes out, 1/s
-const PIVOT := Vector3(0.098, 0.786, -0.052)    ## the tonearm's (upgrades.py gramophone), in the gramophone's space
-const PARKED := 0.82                            ## rad the arm turns from the model's pose: beside the disc, on its rim, by its label
-const OUTER := 0.29
-const INNER := -0.10
-const LIFT := 0.012
-const SPIN := 3.49                              ## rad/s: 33 1/3 turns a minute
 
 var browsing := false
 var pick := 0
@@ -41,31 +35,32 @@ var _body: CollisionShape3D
 var _ui: CanvasLayer
 var _name_box: VBoxContainer
 var _shown := ""                 ## what the hint shows, and at which size
-var _disc: Node3D
-var _disc_y := 0.0
-var _label_mat: StandardMaterial3D
-var _arm: Node3D
-var _arm_at := PARKED
-var _busy := false               ## a record is being changed
+var deck: VinylDeck              ## the gramophone
+var _rest: Node3D                ## the little stand its arm lies on
 var _held_title := ""
 
 
 func _ready() -> void:
 	name = "Vinyl"
 	_build_shelf()
-	_build_player()
+	deck = VinylDeck.new(self)
+	add_child(deck)
+	var gram := get_parent().find_child("Decor_gramophone", true, false) as Node3D
+	if gram:
+		deck.build(gram)
+		gram.add_child(_rest)   # shown with it
 	var at_shelf := _usable(AT + Vector3(0, 0.15, 0.25), 1.75, 0.3)
 	at_shelf.label = shelf_prompt
 	at_shelf.used.connect(func(p): use_shelf(p))
 	var at_player := _usable(PLAYER_AT + Vector3(0, 0.85, 0), 1.8, 0.3)
 	at_player.label = player_prompt
-	at_player.used.connect(func(_p): use_player())
+	at_player.used.connect(func(p): use_player(p))
 	Hands.carried["vinyl"] = {"has": func(): return in_hand() != "", "build": _build_held, "name": in_hand}
 	_place_sleeves(0.0)
 
 
 func _exit_tree() -> void:
-	if browsing:
+	if browsing or deck.open:
 		_close()
 	if Hands.carried.get("vinyl", {}).get("build", Callable()).get_object() == self:   # the title's backdrop inn leaves after the game's inn registered its own
 		Hands.carried.erase("vinyl")
@@ -103,13 +98,13 @@ func _on_shelf(i: int) -> bool:
 # ---------------------------------------------------------------- the prompts and E
 
 func shelf_prompt() -> String:
-	if not has_player() or browsing or _busy:
+	if not has_player() or browsing or deck.open or _view > 0.0:
 		return ""
 	return "E: put the record back (%s)" % in_hand() if in_hand() != "" else "E: choose a record"
 
 
 func player_prompt() -> String:
-	if not has_player() or browsing or _busy:
+	if not has_player() or browsing or deck.open or _view > 0.0:
 		return ""
 	if in_hand() != "":
 		return "E: put the record on (%s)" % in_hand()
@@ -136,15 +131,13 @@ func use_shelf(p: Node3D) -> void:
 		p.hands.set_shown(false)
 
 
-func use_player() -> void:
+func use_player(p: Node3D) -> void:
 	if not player_prompt().begins_with("E: "):
 		return
-	if in_hand() != "":
-		_change(in_hand(), platter())
-	elif Sfx.record_on():
-		_change("", platter())
-	else:
-		_change(platter(), "")
+	deck.start()
+	GameState.ui_open = true
+	if "hands" in p:
+		p.hands.set_shown(false)
 
 
 # ---------------------------------------------------------------- choosing
@@ -172,15 +165,45 @@ func take() -> void:
 
 func _close() -> void:
 	browsing = false
+	if deck.open:
+		deck.close()
 	GameState.ui_open = false
 
 
-## While you are leaning in every key and the mouse are the shelf's.
+## The deck is done: back to your own eyes.
+func lean_back() -> void:
+	_close()
+
+
+## A sleeve like the one on the shelf, for the deck's hands: empty, its record is the player's own disc.
+func sleeve_of(title: String) -> Node3D:
+	var i := _titles.find(title)
+	var s := sleeves[i].duplicate() as Node3D
+	s.visible = true
+	s.find_child("SleeveInside*", true, false).visible = true
+	s.find_child("SleeveDisc*", true, false).visible = false
+	return s
+
+
+## While you are leaning in every key and the mouse are the shelf's, or the player's.
 func _input(e: InputEvent) -> void:
-	if not browsing or not (e is InputEventKey or e is InputEventMouse or e is InputEventJoypadButton or e is InputEventJoypadMotion):
+	if not (browsing or deck.open) or not (e is InputEventKey or e is InputEventMouse or e is InputEventJoypadButton or e is InputEventJoypadMotion):
 		return
 	get_viewport().set_input_as_handled()
-	flip_input(e)
+	if browsing:
+		flip_input(e)
+	else:
+		deck_input(e)
+
+
+func deck_input(e: InputEvent) -> void:
+	var click: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT
+	if e.is_action_pressed("ui_cancel") or e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		_close()
+	elif e.is_action_pressed("interact") or click and e.pressed:
+		deck.press()
+	elif e.is_action_released("interact") or click:
+		deck.release()
 
 
 func flip_input(e: InputEvent) -> void:
@@ -202,7 +225,6 @@ func _process(dt: float) -> void:
 		return
 	_place_sleeves(dt)
 	_lean(dt)
-	_turn(dt)
 	_hint()
 	if _held_title != "" and in_hand() != _held_title:   # another record in the same mittens
 		_held_title = in_hand()
@@ -228,6 +250,9 @@ func _build_shelf() -> void:
 		sleeves.append(s)
 		_out.append(0.0)
 		_inner.append(["SleeveInside*", "SleeveDisc*", "SleeveCover*"].map(func(n): return s.find_child(n, true, false)))   # Blender numbers the later ones
+	_rest = lib.get_node("ArmRest")
+	_rest.owner = null
+	lib.remove_child(_rest)
 	lib.free()
 	var body := StaticBody3D.new()   # its own, not in the baked colliders: only there with the player
 	_body = CollisionShape3D.new()
@@ -271,7 +296,7 @@ func _place_sleeves(dt: float) -> void:
 				_taken = -1
 				_out[i] = 0.0
 			continue
-		s.visible = t != in_hand()
+		s.visible = t != in_hand() and t != deck.aside and not (t == deck.title and deck.t < 3.0)
 		var want := 1.0 if browsing and i == pick else 0.0
 		if want > 0.0:   # one at a time in front of the shelf
 			for j in sleeves.size():
@@ -288,7 +313,7 @@ func _place_sleeves(dt: float) -> void:
 ## The view glides from your eyes to the shelf and back (as Cooking._pot_view).
 func _lean(dt: float) -> void:
 	var was := _view
-	_view = move_toward(_view, 1.0 if browsing else 0.0, dt / LEAN)
+	_view = move_toward(_view, 1.0 if browsing or deck.open else 0.0, dt / LEAN)
 	if _view == 0.0 and was == 0.0:
 		return
 	var p := get_tree().get_first_node_in_group("player") as Node3D
@@ -299,6 +324,7 @@ func _lean(dt: float) -> void:
 			p.cam.make_current()
 		_lamp.visible = false
 		p.hands.set_shown(true)
+		deck.settled()
 		return
 	if _cam == null:
 		_cam = Camera3D.new()
@@ -308,7 +334,6 @@ func _lean(dt: float) -> void:
 		_lamp.light_color = Color("fff0dc")
 		_lamp.omni_range = 2.0
 		_lamp.light_specular = 0.2
-		_lamp.position = AT + Vector3(-0.35, 0.62, 1.15)
 		add_child(_lamp)
 	if was == 0.0:
 		_cam.near = p.cam.near
@@ -319,15 +344,20 @@ func _lean(dt: float) -> void:
 	var e := smoothstep(0.0, 1.0, _view)
 	_lamp.light_energy = LAMP * e
 	_lamp.visible = true
-	var eye := to_global(AT + EYE)
-	var there := Transform3D(global_basis.orthonormalized() * Basis.looking_at(LOOK - EYE), eye)
+	var there := Transform3D(Basis.looking_at(LOOK - EYE), AT + EYE)
+	_lamp.position = AT + Vector3(-0.35, 0.62, 1.15)
+	if deck.in_use():
+		there = deck.transform * deck.eyes()
+		_lamp.position = deck.transform * deck.lamp()
+	there = global_transform.orthonormalized() * there
 	_cam.global_transform = (p.cam.get_global_transform_interpolated() as Transform3D).orthonormalized().interpolate_with(there, e)
 	_cam.fov = lerpf(p.cam.fov, FOV, e)
 
 
 ## The song's name and the keys, low on the screen while you choose.
 func _hint() -> void:
-	var now := "%s|%s|%s" % [_titles[pick], PixelHud.sizes(), get_viewport().get_visible_rect().size] if browsing else ""
+	var say: Array = [_titles[pick], [["A D", "choose"], ["E", "take it"], ["ESC", "back"]]] if browsing else deck.hint() if deck.open else []
+	var now := "%s|%s|%s" % [say, PixelHud.sizes(), get_viewport().get_visible_rect().size] if say else ""
 	if now == _shown:
 		return
 	_shown = now
@@ -342,9 +372,9 @@ func _hint() -> void:
 		return
 	var p := PixelUi.px()
 	_name_box = PixelHud.column(4)
-	_name_box.add_child(PixelHud.text(String(_titles[pick]).to_upper(), PixelUi.GOLD))
+	_name_box.add_child(PixelHud.text(String(say[0]).to_upper(), PixelUi.GOLD))
 	var keys := PixelHud.row(6)
-	for pr in [["A D", "choose"], ["E", "take it"], ["ESC", "back"]]:
+	for pr in say[1]:
 		var pair := PixelHud.row(2)
 		pair.add_child(PixelHud.key(pr[0]))
 		pair.add_child(PixelHud.text(pr[1]))
@@ -357,92 +387,6 @@ func _hint() -> void:
 	_name_box.reset_size()
 	var vp := get_viewport().get_visible_rect().size
 	_name_box.position = (Vector2((vp.x - _name_box.size.x) / 2.0, vp.y - _name_box.size.y - 14 * p) / p).floor() * p
-
-
-# ---------------------------------------------------------------- the gramophone
-
-## Takes hold of the model's disc and hangs its tonearm on a pivot, so both can move.
-func _build_player() -> void:
-	var gram := get_parent().find_child("Decor_gramophone", true, false) as Node3D
-	if gram == null:
-		return
-	_disc = gram.find_child("Record", true, false)
-	_disc_y = _disc.position.y
-	var label := _disc.find_child("GramDiscLabel*", true, false) as MeshInstance3D
-	_label_mat = (label.get_active_material(0) as StandardMaterial3D).duplicate()
-	label.set_surface_override_material(0, _label_mat)
-	_arm = Node3D.new()
-	_arm.name = "ToneArm"
-	_arm.position = PIVOT
-	gram.add_child(_arm)
-	for part in ["GramTonearm", "GramSoundbox"]:
-		var m := gram.find_child(part, true, false) as Node3D
-		var keep := m.transform
-		m.owner = null
-		m.get_parent().remove_child(m)
-		_arm.add_child(m)
-		m.transform = Transform3D(Basis(), -PIVOT) * keep
-	_show_disc()
-
-
-func _show_disc() -> void:
-	if _disc == null:
-		return
-	var t := platter()
-	_disc.visible = t != ""
-	_disc.position.y = _disc_y
-	if t != "":
-		_label_mat.albedo_color = Color.from_hsv(fmod(_titles.find(t) * 0.381 + 0.01, 1.0), 0.62, 0.72)
-
-
-## `on` goes on the player ("" for nothing) and starts; `back` comes into your hands. The arm swings aside, the discs change, the
-## needle goes down.
-func _change(on: String, back: String) -> void:
-	_busy = true
-	var same := on == platter()
-	Sfx.stop_music()
-	Sfx.play("tick")
-	var tw := create_tween()
-	tw.tween_property(self, "_arm_at", PARKED, 0.05 + 0.3 * absf(PARKED - _arm_at))
-	if not same and _disc and _disc.visible:
-		tw.tween_property(_disc, "position:y", _disc_y + 0.13, 0.22).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(func():
-		GameState.g["platter"] = on
-		GameState.n["vinyl"] = back
-		_show_disc()
-		if not same:
-			Sfx.play("pickup"))
-	if on == "":
-		tw.tween_callback(func(): _busy = false)
-		return
-	if not same and _disc:
-		tw.tween_property(_disc, "position:y", _disc_y, 0.28).from(_disc_y + 0.13).set_trans(Tween.TRANS_SINE)
-		tw.tween_callback(Sfx.play.bind("wood"))
-	tw.tween_property(self, "_arm_at", OUTER, 0.4).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(func(): _start(on))
-
-
-## The needle is down: the song, "Now playing", and every seated guest who wanted music has it (1.0 case 'record').
-func _start(title: String) -> void:
-	_busy = false
-	Sfx.play_record(title)
-	get_tree().call_group("hud", "note", "Now playing: " + title)
-	for g in get_tree().get_nodes_in_group("guests"):
-		if g is Guest and (g.state == "sitting" or g.state == "fed"):
-			g.need_done("music")
-
-
-## The disc turns while its song plays and the arm creeps in; when it is over the arm goes back to its rest.
-func _turn(dt: float) -> void:
-	if _disc == null:
-		return
-	var on := Sfx.record_on()
-	if on or _busy:
-		_disc.rotate_y(-SPIN * dt)
-	if not _busy:
-		_arm_at = move_toward(_arm_at, lerpf(OUTER, INNER, Sfx.record_part()) if on else PARKED, dt * 1.2)
-	_arm.rotation.y = _arm_at
-	_arm.position.y = PIVOT.y + LIFT * smoothstep(OUTER, OUTER + 0.08, _arm_at)
 
 
 # ---------------------------------------------------------------- in the hands
