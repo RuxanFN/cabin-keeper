@@ -5,8 +5,9 @@ class_name CheckShopProps
 ## Returns "" or why it failed. A hull on the walkable ground means a stale bake: `-- --inn --bake-town-nav`.
 
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
-const CLAY := STORES + ["Church", "TownHall", "Arcade", "Library"]
-const NO_GLASS := ["Post", "Church", "Library"]   ## nothing of glass in there
+const EAST := ["Cinema", "Pets", "Police", "Fire", "Burger", "Pizza", "Doctor"]   ## the seven of the east side (blender/east_shops.py)
+const CLAY := STORES + ["Church", "TownHall", "Arcade", "Library"] + EAST
+const NO_GLASS := ["Post", "Church", "Library", "Police", "Fire", "Burger", "Doctor"]   ## nothing of glass in there
 
 
 static func run(town: Node3D) -> String:

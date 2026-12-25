@@ -1084,14 +1084,14 @@ for k, (hx, hz) in enumerate(LOTS):
 # the new side of town (Christian 2026-12-24): the clothing store, and a placeholder on every other lot: near (x, z), its setback, width, depth, storeys, roof
 SPEC.append(('clothing', 'clothing', at(126, -5, 1.2, ALLR), 9.0, 8.0, dict()))
 LOTS_EAST = [
-    (108.1, -8.6, 2.6, 7.5, 6.5, 2, 'front'), (152.2, -5.3, 1.6, 12, 9, 2, 'front'), (182.9, -14.7, 1.6, 9, 9, 1, 'flat'), (194.0, -22.1, 3.7, 7, 8, 2, 'front'),
-    (109.4, -28.2, 4.3, 9, 6.5, 1, 'front'), (122.0, -21.1, 1.6, 10, 9, 2, 'side'), (148.7, -19.2, 1.0, 8, 10, 2, 'side'), (151.6, 27.5, 1.0, 8, 9, 2, 'flat'),
-    (153.2, 14.1, 1.2, 8, 8, 1, 'side'), (132.4, 33.0, 1.2, 9, 8, 1, 'flat'), (125.6, 46.3, 4.5, 7.5, 7, 1, 'front'), (116.7, 60.2, 3.0, 7.5, 7, 1, 'side'),
+    (108.1, -8.6, 2.6, 7.5, 6.5, 2, 'front'), (182.9, -14.7, 1.6, 9, 9, 1, 'flat'), (194.0, -22.1, 3.7, 7, 8, 2, 'front'),
+    (109.4, -28.2, 4.3, 9, 6.5, 1, 'front'), (122.0, -21.1, 1.6, 10, 9, 2, 'side'),
+    (132.4, 33.0, 1.2, 9, 8, 1, 'flat'), (125.6, 46.3, 4.5, 7.5, 7, 1, 'front'), (116.7, 60.2, 3.0, 7.5, 7, 1, 'side'),
     (103.2, 67.5, 3.3, 7, 7, 1, 'side'), (73.0, 74.9, 3.0, 9, 8, 2, 'side'), (135.0, 67.3, 3.7, 7.5, 6.5, 2, 'side'), (102.8, 87.6, 4.3, 7, 8, 1, 'front'),
-    (89.3, 89.4, 2.9, 7, 7, 2, 'front'), (77.0, 91.5, 2.8, 7, 7, 1, 'front'), (179.7, 5.2, 1.0, 12, 9, 2, 'flat'), (180.6, 17.8, 1.0, 9, 8, 2, 'front'),
-    (180.4, 29.8, 1.6, 10, 10, 2, 'side'), (162.9, 61.4, 4.6, 7, 6.5, 1, 'side'), (102.7, 26.7, 3.6, 7.5, 7, 2, 'side'), (117.2, 29.4, 4.0, 8, 7, 2, 'front'),
-    (107.3, 8.1, 4.4, 7.5, 6.5, 1, 'front'), (120.9, 13.1, 1.2, 9, 8, 1, 'side'), (142.5, -36.4, 3.1, 7, 6.5, 2, 'side'), (149.4, -52.6, 2.7, 7.5, 6.5, 2, 'side'),
-    (164.0, -40.0, 3.1, 8, 7, 1, 'front'), (163.5, -25.2, 2.8, 7, 6.5, 1, 'side'), (123.8, -44.2, 2.8, 8, 7, 2, 'front'), (131.1, -62.2, 3.5, 9, 7, 1, 'side'),
+    (89.3, 89.4, 2.9, 7, 7, 2, 'front'), (77.0, 91.5, 2.8, 7, 7, 1, 'front'),
+    (180.4, 31.6, 1.6, 10, 10, 2, 'side'), (162.9, 61.4, 4.6, 7, 6.5, 1, 'side'), (102.7, 26.7, 3.6, 7.5, 7, 2, 'side'), (117.2, 29.4, 4.0, 8, 7, 2, 'front'),
+    (107.3, 8.1, 4.4, 7.5, 6.5, 1, 'front'), (142.5, -36.4, 3.1, 7, 6.5, 2, 'side'), (149.4, -52.6, 2.7, 7.5, 6.5, 2, 'side'),
+    (164.0, -40.0, 3.1, 8, 7, 1, 'front'), (163.5, -26.5, 2.0, 7, 6.5, 1, 'side'), (123.8, -44.2, 2.8, 8, 7, 2, 'front'), (131.1, -62.2, 3.5, 9, 7, 1, 'side'),
     (169.1, -64.7, 2.9, 9, 6.5, 2, 'side'), (51.5, 90.9, 4.2, 7, 7, 2, 'front'), (34.9, 94.9, 3.8, 8, 6.5, 2, 'front'), (22.2, 94.9, 3.0, 9, 8, 1, 'side'),
     (7.9, 92.6, 2.7, 8, 7, 1, 'side'), (37.1, 78.8, 2.7, 8, 6.5, 2, 'front'), (63.7, 105.7, 3.2, 7, 7, 1, 'front'), (-7.2, 105.2, 4.5, 9, 8, 1, 'side'),
     (-6.7, 69.5, 3.9, 9, 6.5, 1, 'side'), (9.1, 62.4, 4.0, 7, 6.5, 2, 'front'), (23.6, 60.9, 3.4, 7, 6.5, 1, 'side'), (36.9, 61.0, 3.8, 8, 8, 2, 'front'),
@@ -1103,16 +1103,21 @@ LOT_KEYS = ['lot%02d' % (k + 1) for k in range(len(LOTS_EAST))]
 for k_, (lx_, lz_, sb_, w_, d_, st_, rf_) in zip(LOT_KEYS, LOTS_EAST): SPEC.append((k_, 'lot', at(lx_, lz_, sb_, ALLR), w_, d_, dict(st=st_, roof=rf_, seed=int(k_[3:]))))
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
+from east_shops import EAST   # the seven walk-in buildings of the new side (Town_cinema..Town_doctor, shop_cinema.tscn..): their shells here, their clay build_<key>.py
+for e_ in EAST.values(): clay_shell(e_.name, e_.X, e_.w, e_.d, .22, e_.FL, e_.CH, e_.RF, e_.FH, e_.panes, e_.door, (0, e_.d / 2, e_.CH - .4), (0, e_.d - 2, e_.FL), solid=e_.solid, steps=e_.steps, gaps=e_.gaps)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0), 'IceCream': (at(91, 19, 3.6), 10.0, 9.0),
-         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0), 'Arcade': (ARC_AT, 16.0, 12.0), 'Church': (CHURCH_AT, 11.0, 24.0)}
+         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0), 'Arcade': (ARC_AT, 16.0, 12.0), 'Church': (CHURCH_AT, 11.0, 24.0),
+         **{e_.name: (at(*e_.at, ALLR), e_.w, e_.d) for e_ in EAST.values()}}
+PAD = {e_.name: e_.pad for e_ in EAST.values()}   # ground a building takes on its -x side: the parked 4x4, the pole sign
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
     c = fr - fa * d_ / 2 + (np.array([fa[1], -fa[0]]) * .95 if k == 'Hardware' else 0); hd = d_ / 2
     if k == 'TownHall': c, hd = fr - fa * (d_ - 4.6) / 2, (d_ + 4.6) / 2   # its portico and steps stand 4.6 m out front
     if k == 'Arcade': c, hd = fr - fa * (d_ - ARC_COURT) / 2, (d_ + ARC_COURT) / 2   # and its court
-    FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), hd), (np.array([fa[1], -fa[0]]), np.array(fa))))
+    c = c - np.array([fa[1], -fa[0]]) * PAD.get(k, 0) / 2
+    FOOT.append((k, c, (w_ / 2 + PAD.get(k, 0) / 2 + (1.0 if k in ('Hardware', 'Post') else 0), hd), (np.array([fa[1], -fa[0]]), np.array(fa))))
     if k == 'Inn':   # the for-sale sign in the inn's front yard, by the walk
         fs = fr + fa * 2.6 + np.array([fa[1], -fa[0]]) * 4.6
         LAYOUT['place']['ForSale'] = {'x': round(float(fs[0]), 3), 'z': round(float(fs[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
@@ -1284,7 +1289,7 @@ for i, (k, c, hs, ax) in enumerate(FOOT):
 print('TOWN_LAYOUT', len(FOOT), 'buildings;', ('problems: ' + '; '.join(BAD)) if BAD else 'no overlaps')
 
 # ---------------------------------------------------------------- lamps, trees, the town's walls, and the layout file
-SHOPWAY = next(s_[2][0] for s_ in SPEC if s_[0] == 'clothing')
+SHOPWAYS = [(next(s_[2][0] for s_ in SPEC if s_[0] == 'clothing'), 5)] + [(SHOPS[e_.name][0][0], {'Cinema': 8, 'Fire': 7}.get(e_.name, 5)) for e_ in EAST.values()]   # their doors, and how far round them no lamp stands
 def lamp(px, pz, fx, fz):   # lamp.tscn: its head and light reach toward local -Z, so -Z faces the road
     LAYOUT['lamps'].append({'x': round(float(px), 3), 'z': round(float(pz), 3), 'yaw': round(math.atan2(-fx, -fz), 4)})
 for r in ROADS:
@@ -1293,7 +1298,7 @@ for r in ROADS:
         pw = r.P[i] + r.N[i] * side * (r.half + 1.4)   # on a sidewalk, not where another road comes in
         p = r.P[i] + r.N[i] * side * (r.half + .6)
         cl = (r.closed and side == r.inner) or walk_ok(pw[0], pw[1]) <= 0 or net_sd(pw[0], pw[1]) < .3 or net_sd(p[0], p[1]) < .45   # not out on another road's asphalt
-        cl = cl or math.hypot(p[0] - SHOPWAY[0], p[1] - SHOPWAY[1]) < 5   # nor before the clothing store's door
+        cl = cl or any(math.hypot(p[0] - q_[0], p[1] - q_[1]) < m_ for q_, m_ in SHOPWAYS)   # nor before a new store's door
         if not cl:
             f = -r.N[i] * side; lamp(p[0], p[1], f[0], f[1])
         side = -side
@@ -1302,7 +1307,7 @@ for (lx, lz) in ((SQ[0] + 3.0, PLAZA[2] + .7), (PLAZA[0] + .7, SQ[1] - 3.0), (PL
 for ang in (35.0, 215.0):   # the cul-de-sac: two lamps on its outer walk, facing in
     c_, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang)); rr_ = LOOP_R + LOOP.half + .6
     lamp(LOOP_C[0] + rr_ * c_, LOOP_C[1] + rr_ * s_, -c_, -s_)
-LATE_FOOT = ('Arcade', 'Church', 'clothing', *LOT_KEYS)   # lots added after the forest was laid out (free_at skips them)
+LATE_FOOT = ('Arcade', 'Church', 'clothing', *PAD, *LOT_KEYS)   # lots added after the forest was laid out (free_at skips them)
 OLD_FOOT = [('chapel', np.array([101.0, -54.1]), (4.0, 6.5), (np.array([1.0, 0.0]), np.array([0.0, 1.0])))]   # the old chapel's lot: free_at still keeps off it, so the forest stays as it was
 def free_at(px, pz, clear=2.0):
     if pdist([(px, pz)], RIVER)[0][0] < RW + 3.2 or lake_q(px, pz) < 1.35 or math.hypot(px - POOL[0], pz - POOL[1]) < POOL[2] + 2.5: return False

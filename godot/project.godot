@@ -62,6 +62,10 @@ ck_clay={
 "type": "sampler2D",
 "value": "res://assets/models/clay_detail.png"
 }
+ck_cheap={
+"type": "float",
+"value": 0.0
+}
 ck_wind={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
@@ -90,6 +94,14 @@ snow_trail_info={
 "type": "vec4",
 "value": Vector4(25.6, 0, 120, 1024)
 }
+snow_bank={
+"type": "sampler2D",
+"value": ""
+}
+snow_bank_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 snow_ground={
 "type": "sampler2D",
 "value": ""
@@ -113,6 +125,10 @@ snow_inn_inv={
 snow_noise={
 "type": "sampler2D",
 "value": "res://assets/snow_noise.png"
+}
+snow_cheap={
+"type": "float",
+"value": 0.0
 }
 snow_ring={
 "type": "vec4",

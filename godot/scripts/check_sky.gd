@@ -64,7 +64,23 @@ func run(host: Node) -> String:
 	Quality.follow_preset()
 	Quality.env(qe)
 	own_ok = own_ok and qe.ssr_enabled and not Quality.custom()
+	var made := []   # each preset's shadows and crowd: [the sun's reach, what the lamp's shadow map draws, crowd, resolution]
+	var qs := DirectionalLight3D.new()
+	var ql := OmniLight3D.new()
+	ql.shadow_enabled = true
+	for q in [0, 1, 2]:
+		GameState.settings.gfx = q
+		Quality.sun(qs)
+		Quality.lamp(ql)
+		made.append([qs.directional_shadow_max_distance, ql.shadow_caster_mask, Quality.crowd(), Quality.scale()])
+	qs.free()
+	ql.free()
 	GameState.settings.gfx = keep_q
+	for i in [0, 2, 3]:
+		if not (made[0][i] < made[1][i] and made[1][i] < made[2][i]):
+			return "the Low, Medium and High presets do not each cut more than the next: %s" % [made]
+	if made[0][1] != Fire.LAMP_LAYER or made[2][1] & Fire.LAMP_LAYER == 0 or made[2][1] == Fire.LAMP_LAYER:
+		return "Low should leave a lamp's shadow to the box in the walls, and High bring its casters back: %s" % [made]
 	if not bright_ok:
 		return "Quality.env did not apply the Brightness setting"
 	if not own_ok:
@@ -75,6 +91,8 @@ func run(host: Node) -> String:
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree_src.free()
 	for k in ["Tree_pine1", "Tree_pine2", "Tree_pine3", "Tree_pine4", "Tree_pine5", "Tree_pine6", "Tree_pine7", "Tree_pine8", "Tree_young", "Tree_far"]:
+		if k.begins_with("Tree_pine") and Pines._tripo_mesh(k) and Pines._tripo_mesh(k).surface_get_array_len(0) < 14000:
+			return "%s has no far version in it (Pines._with_far)" % k
 		var own := Pines._tripo_mesh(k)   # a kind missing from pines_tripo.glb would quietly fall back to the old card pine
 		if own == null or not (own.surface_get_material(0) as ShaderMaterial).get_shader_parameter("tex"):
 			return "pines_tripo.glb has no painted %s" % k

@@ -31,6 +31,7 @@ var _light_home := Vector3.ZERO   ## the hearth light's rest spot; it sways roun
 ## out back orange. The walls, mantel and chimney are one mesh, so instead of letting it all cast (the mantel then hid the
 ## chimney stones) the light's only shadow caster is an invisible box just outside the log walls: the room looks the same.
 const WALL_LAYER := 1 << 19
+const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alone stops the porch light (Quality.lamp)
 const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
 func _keep_light_in() -> void:
@@ -46,6 +47,14 @@ func _keep_light_in() -> void:
 	box.layers = WALL_LAYER
 	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	get_parent().add_child.call_deferred(box)
+	var inner := box.duplicate() as MeshInstance3D
+	inner.name = "LampWalls"
+	var im := bm.duplicate() as BoxMesh
+	im.size = Vector3(8.2, 4.4, 6.3)   # inside the logs, so the porch light still falls on the front wall and door
+	inner.mesh = im
+	inner.layers = LAMP_LAYER
+	inner.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	get_parent().add_child.call_deferred(inner)
 	_light.shadow_enabled = true
 	_light.shadow_caster_mask = WALL_LAYER
 	_light.light_cull_mask &= ~SNOW_LAYER   # the hearth hugs the back wall, so its light slipped past the box onto the yard snow
@@ -59,7 +68,8 @@ func _keep_light_in() -> void:
 func _box_unseen() -> void:
 	for d in get_tree().root.find_children("*", "Light3D", true, false):
 		if d != _light:
-			(d as Light3D).shadow_caster_mask &= ~WALL_LAYER
+			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER)
+			Quality.lamp(d)
 
 
 func _ready() -> void:

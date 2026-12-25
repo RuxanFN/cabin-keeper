@@ -4,6 +4,7 @@ shader_type spatial;
 // bares them in patches (below 0), so the kinds do not all carry the same snow.
 
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D tex_far : source_color, filter_linear_mipmap_anisotropic;   // the far pine's paint: its UVs start at 4 (Pines._with_far)
 uniform float height = 5.0;
 uniform float snow : hint_range(-1.0, 1.0) = 0.0;
 #include "res://shaders/tree_sway.gdshaderinc"
@@ -37,7 +38,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = texture(tex, UV).rgb;
+	vec2 ux = dFdx(UV), uy = dFdy(UV);
+	vec3 c = UV.x > 2.0 ? textureGrad(tex_far, UV - vec2(4.0, 0.0), ux, uy).rgb : textureGrad(tex, UV, ux, uy).rgb;
 	float lying = smoothstep(0.28, 0.42, min(c.r, min(c.g, c.b)));
 	float shade = c.b / 0.82;
 	if (snow != 0.0) {

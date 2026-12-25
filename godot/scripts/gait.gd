@@ -11,24 +11,24 @@ extends RefCounted
 ## What a style changes, as a factor of the plain walk (1) unless it says otherwise.
 ## step: stride length (a longer one is a slower one). lift: how high a foot swings. bob: the rise and fall. sway: side to
 ## side, weight over the standing foot. twist: shoulders against the hips. arm: arm swing. elbow: how bent the arms are
-## carried, radians. lean: forward, radians. nod: the head's own movement. out: toes turned out, radians. wide: feet apart, m.
+## carried, radians. lean: forward, radians (a hair: more reads as tipping over; Christian, 2026-12-24). nod: the head's own movement. out: toes turned out, radians. wide: feet apart, m.
 ## crouch: soft knees. roll: how far the foot rolls from heel to toe.
-const PLAIN := {"step": 1.0, "lift": 1.0, "bob": 1.0, "sway": 1.0, "twist": 1.0, "arm": 1.0, "elbow": 0.22, "lean": 0.045,
+const PLAIN := {"step": 1.0, "lift": 1.0, "bob": 1.0, "sway": 1.0, "twist": 1.0, "arm": 1.0, "elbow": 0.22, "lean": 0.01,
 	"nod": 1.0, "out": 0.1, "wide": 0.0, "crouch": 1.0, "roll": 1.0}
 const STYLES := {
 	"stroll": {},
-	"amble": {"step": 1.08, "sway": 1.25, "twist": 0.85, "arm": 0.8, "lean": 0.02, "out": 0.16, "bob": 0.9},                 ## easy, in no hurry
-	"bustle": {"step": 0.86, "lift": 0.9, "sway": 1.15, "arm": 0.75, "elbow": 0.6, "lean": 0.07, "nod": 1.2},                ## quick little steps, arms up
-	"skip": {"step": 0.88, "lift": 1.45, "bob": 1.6, "arm": 1.3, "elbow": 0.35, "nod": 1.4, "lean": 0.03, "out": 0.05},      ## a child's bounce
-	"stride": {"step": 1.14, "lift": 1.1, "arm": 1.2, "twist": 1.15, "lean": 0.06, "sway": 0.8},                             ## long and brisk
+	"amble": {"step": 1.08, "sway": 1.25, "twist": 0.85, "arm": 0.8, "lean": 0.0, "out": 0.16, "bob": 0.9},                 ## easy, in no hurry
+	"bustle": {"step": 0.86, "lift": 0.9, "sway": 1.15, "arm": 0.75, "elbow": 0.6, "lean": 0.015, "nod": 1.2},                ## quick little steps, arms up
+	"skip": {"step": 0.88, "lift": 1.45, "bob": 1.6, "arm": 1.3, "elbow": 0.35, "nod": 1.4, "lean": 0.01, "out": 0.05},      ## a child's bounce
+	"stride": {"step": 1.14, "lift": 1.1, "arm": 1.2, "twist": 1.15, "lean": 0.015, "sway": 0.8},                             ## long and brisk
 	"march": {"step": 1.0, "lift": 1.6, "bob": 0.8, "sway": 0.4, "twist": 0.5, "arm": 1.35, "elbow": 0.1, "lean": -0.01, "nod": 0.4, "out": 0.03, "roll": 0.7},   ## a toy soldier
-	"trudge": {"step": 0.95, "lift": 0.85, "sway": 1.35, "twist": 0.8, "arm": 0.65, "lean": 0.11, "crouch": 1.5, "nod": 1.3, "wide": 0.012},   ## a load on the back
-	"shuffle": {"step": 0.78, "lift": 0.62, "bob": 0.6, "sway": 1.2, "arm": 0.5, "elbow": 0.45, "lean": 0.1, "crouch": 1.5, "roll": 0.65, "out": 0.17},   ## old knees
+	"trudge": {"step": 0.95, "lift": 0.85, "sway": 1.35, "twist": 0.8, "arm": 0.65, "lean": 0.035, "crouch": 1.5, "nod": 1.3, "wide": 0.012},   ## a load on the back
+	"shuffle": {"step": 0.78, "lift": 0.62, "bob": 0.6, "sway": 1.2, "arm": 0.5, "elbow": 0.45, "lean": 0.035, "crouch": 1.5, "roll": 0.65, "out": 0.17},   ## old knees
 	"glide": {"step": 0.9, "lift": 0.75, "bob": 0.45, "sway": 0.6, "twist": 0.6, "arm": 0.5, "elbow": 0.3, "lean": -0.02, "nod": 0.5, "out": 0.06},   ## upright and smooth
 	"waddle": {"step": 0.84, "lift": 0.95, "bob": 0.9, "sway": 1.9, "twist": 1.25, "arm": 0.7, "elbow": 0.3, "lean": 0.0, "wide": 0.02, "out": 0.24},   ## round and jolly
-	"lumber": {"step": 1.15, "lift": 1.1, "bob": 1.2, "sway": 1.6, "twist": 1.3, "arm": 1.15, "elbow": 0.3, "lean": 0.12, "crouch": 1.6, "wide": 0.02, "nod": 1.2},   ## big and heavy
-	"prance": {"step": 0.9, "lift": 1.3, "bob": 1.3, "arm": 1.2, "nod": 1.3, "lean": 0.02, "roll": 0.45},                  ## on icicle toes, which can't roll far
-	"spring": {"step": 0.96, "lift": 1.3, "bob": 1.35, "arm": 1.15, "nod": 1.2, "lean": 0.05},                               ## light on their feet
+	"lumber": {"step": 1.15, "lift": 1.1, "bob": 1.2, "sway": 1.6, "twist": 1.3, "arm": 1.15, "elbow": 0.3, "lean": 0.025, "crouch": 1.6, "wide": 0.02, "nod": 1.2},   ## big and heavy
+	"prance": {"step": 0.9, "lift": 1.3, "bob": 1.3, "arm": 1.2, "nod": 1.3, "lean": 0.0, "roll": 0.45},                  ## on icicle toes, which can't roll far
+	"spring": {"step": 0.96, "lift": 1.3, "bob": 1.35, "arm": 1.15, "nod": 1.2, "lean": 0.01},                               ## light on their feet
 }
 ## Whose walk is whose: by the guest's key, else the Tripo model or costume (made-up guests), else one off `CROWD`.
 const WHO := {
@@ -46,7 +46,7 @@ const WHO := {
 const CROWD := ["stroll", "amble", "bustle", "stride", "spring", "glide", "trudge", "waddle"]
 
 const DOWN := 0.61          ## the share of a stride each foot is on the ground
-const AHEAD := 0.25         ## and where it lands: this share of a stride ahead of its hip
+const AHEAD := 0.3          ## and where it lands: this share of a stride ahead of its hip, half of DOWN, or the body rides ahead of its feet and looks to be falling
 const LEAD := 0.56          ## where in the stride the arms, shoulders and hips stand against the feet
 const UP := -0.3            ## the foot's tilt as it lands, toes up, and as it leaves, heel up
 const OFF := 0.5

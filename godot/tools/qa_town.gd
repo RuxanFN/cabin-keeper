@@ -323,6 +323,12 @@ func run() -> void:
 		await _traffic_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-river-probe" in OS.get_cmdline_user_args():
+		var probe: Node = load("res://tools/qa_river_probe.gd").new()
+		add_child(probe)
+		await probe.run(w, dir)
+		get_tree().quit(0)
+		return
 	if "--qa-rivers" in OS.get_cmdline_user_args():
 		await _river_views(w, cam)
 		get_tree().quit(0)
@@ -523,7 +529,7 @@ func _river_views(w: World, cam: Camera3D) -> void:
 	NightClock.hold = float(OS.get_environment("QA_SNOW_HOUR")) if OS.get_environment("QA_SNOW_HOUR") != "" else 16.0
 	var v := func(deg: float, r: float, y: float) -> Vector3: return w.road.to_global(Vector3(80, -19, 166) + Vector3(sin(deg_to_rad(deg)) * r, y, cos(deg_to_rad(deg)) * r))
 	var t := func(x: float, y: float, z: float) -> Vector3: return w.town.to_global(Vector3(x, y, z))
-	for trail in [[v.call(100.0, 50.0, 0.0), v.call(109.5, 47.0, 0.0)], [v.call(125.0, 47.0, 0.0), v.call(114.5, 47.0, 0.0)], [t.call(30.0, 0, -22.0), t.call(41.0, 0, -22.0)], [t.call(28.0, 0, -12.0), t.call(40.0, 0, -12.0)]]:
+	for trail in [[v.call(100.0, 50.0, 0.0), v.call(109.5, 47.0, 0.0)], [v.call(125.0, 47.0, 0.0), v.call(114.5, 47.0, 0.0)], [t.call(30.0, 0, -22.0), t.call(41.0, 0, -22.0)], [t.call(28.0, 0, -12.0), t.call(40.0, 0, -12.0)], [t.call(45.0, 0, 34.0), t.call(66.0, 0, 34.0)]]:
 		var d: Vector3 = trail[1] - trail[0]
 		var f := Vector3(d.x, 0, d.z).normalized()
 		var n := 0
@@ -540,7 +546,7 @@ func _river_views(w: World, cam: Camera3D) -> void:
 		"v_falls": [v.call(108.0, 44.0, 3.2), v.call(112.0, 62.0, 8.0)], "v_falls_near": [v.call(106.0, 53.0, 3.4), v.call(112.0, 61.0, 5.0)],
 		"v_path": [v.call(97.0, 38.5, 2.9), v.call(80.0, 38.0, 1.2)], "v_path2": [v.call(76.0, 38.5, 2.9), v.call(60.0, 40.0, 1.2)], "v_path3": [v.call(84.0, 37.0, 2.8), v.call(82.0, 30.0, 0.8)], "v_path_bridge": [v.call(99.0, 39.2, 2.8), v.call(108.0, 39.0, 1.4)], "v_path_south": [v.call(127.0, 39.0, 2.9), v.call(140.0, 37.0, 1.2)], "v_air": [v.call(70.0, 14.0, 30.0), v.call(96.0, 42.0, 0.0)],
 		"t_bank": [t.call(30.0, 1.7, -24.5), t.call(39.0, -0.2, -20.0)], "t_bank2": [t.call(28.0, 1.7, -14.5), t.call(37.0, -0.2, -9.0)], "t_up": [t.call(44.0, 5.0, -48.0), t.call(50.0, 0, -62.0)], "t_falls_near": [t.call(51.0, 1.6, -70.0), t.call(50.0, 2.0, -80.0)], "v_bridge_low": [v.call(107.0, 35.5, 1.6), v.call(108.2, 39.0, 1.4)], "v_bridge_low2": [v.call(117.5, 35.8, 1.9), v.call(116.2, 39.0, 1.4)], "v_bench": [v.call(107.8, 53.0, 3.2), v.call(105.8, 55.5, 2.6)], "v_fallsend": [v.call(104.5, 60.0, 3.2), v.call(107.0, 63.0, 2.4)], "v_fallsend2": [v.call(119.0, 59.5, 3.2), v.call(117.0, 63.0, 2.4)], "t_mouth": [t.call(36.0, 2.6, 6.0), t.call(42.0, -0.4, 20.0)],
-		"t_falls": [t.call(55.0, 2.4, -66.0), t.call(50.0, 1.6, -80.0)], "t_air": [t.call(20.0, 16.0, -28.0), t.call(40.0, 0, -20.0)]}
+		"t_prints": [t.call(27.6, 1.7, -13.6), t.call(29.6, 0, -11.9)], "t_prints2": [t.call(29.0, 1.7, -23.4), t.call(31.0, 0, -21.9)], "t_shelf": [t.call(30.0, 1.5, -11.0), t.call(32.2, -0.3, -12.3)], "t_pond": [t.call(47.0, 1.5, 35.6), t.call(50.0, -0.2, 33.8)], "t_falls": [t.call(55.0, 2.4, -66.0), t.call(50.0, 1.6, -80.0)], "t_air": [t.call(20.0, 16.0, -28.0), t.call(40.0, 0, -20.0)]}
 	for k in views:
 		if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 			continue
@@ -1139,6 +1145,9 @@ func _perf_town(w: World) -> void:
 			q._physics_process(1.0 / 60.0)
 		print("PERF %s physics tick: %.2f ms" % [q.name, (Time.get_ticks_usec() - t0) / 20000.0])
 	print("PERF nav polygons ", (w.town.get_node("Nav") as TownNav).navigation_mesh.get_polygon_count())
+	if "--qa-presets" in OS.get_cmdline_user_args():
+		await load("res://tools/perf_walk.gd").presets(get_tree(), "town 5 PM")
+		return
 	if "--perf-ablate" in OS.get_cmdline_user_args():
 		await load("res://tools/perf_walk.gd").ablate(get_tree())
 		return

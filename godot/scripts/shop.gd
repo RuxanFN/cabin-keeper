@@ -70,6 +70,46 @@ const STOCK := {
 	],
 }
 
+## The east side (Christian 2026-12-24; blender/east_shops.py)
+const EAST := {
+	"cinema": [
+		{"id": "ticket", "name": "Ticket for the matinee", "price": 3, "drink": "ticket", "line": "Front row for Snowed In. The moose steals every scene."},
+		{"id": "popcorn", "name": "Tub of popcorn", "price": 4, "drink": "popcorn", "line": "Buttered to the very bottom. That's how you know they care."},
+		{"id": "candy", "name": "Box of caramels to take home", "price": 5, "stock": 1},
+	],
+	"pets": [
+		{"id": "puppy", "name": "Say hello to the puppies", "price": 0, "drink": "puppy", "line": "One fell asleep on my boot. I live here now."},
+		{"id": "fish", "name": "Watch the fish tanks", "price": 0, "drink": "fish", "line": "Round and round they go. Best show in town, and no ticket."},
+		{"id": "seed", "name": "Handful of seed for the birds", "price": 1, "drink": "seed", "line": "Scattered it out front. The chickadees had it gone in a minute."},
+	],
+	"police": [
+		{"id": "donut", "name": "Take a donut", "price": 0, "drink": "donut", "line": "Maple glazed. The sign did say help yourself."},
+		{"id": "notices", "name": "Read the notice board", "price": 0, "drink": "notices", "line": "Wanted: whoever keeps putting scarves on the statues. Reward: one scarf."},
+		{"id": "lost", "name": "Look through the lost and found", "price": 0, "drink": "lost", "line": "Eleven left mittens and a trombone. Quiet week."},
+	],
+	"fire": [
+		{"id": "chili", "name": "Bowl of station chili", "price": 1, "drink": "chili", "line": "Hot enough to need a fire crew. Handy, that."},
+		{"id": "engine", "name": "Admire the engine", "price": 0, "drink": "engine", "line": "Polished so bright I can see my hat in it."},
+	],
+	"burger": [
+		{"id": "burger", "name": "Lil Antler burger (no moose)", "price": 3, "drink": "burger", "line": "Two hands, three napkins. No moose were bothered."},
+		{"id": "fries", "name": "Fries", "price": 2, "drink": "fries", "line": "Hot, salty, gone."},
+		{"id": "sack", "name": "Sack of burgers to go", "price": 10, "stock": 2},
+	],
+	"pizza": [
+		{"id": "slice", "name": "Slice of the Avalanche", "price": 2, "drink": "slice", "line": "The cheese just kept going. So did I."},
+		{"id": "pie", "name": "An Avalanche to go", "price": 8, "stock": 1},
+		{"id": "pies", "name": "Three pies for the inn", "price": 21, "stock": 3},
+	],
+	"doctor": [
+		{"id": "checkup", "name": "Have a check-up", "price": 0, "drink": "checkup", "line": "Fit as a fiddle. Doctor's orders: soup, sleep, and a hat."},
+		{"id": "lolly", "name": "Take a lollipop", "price": 0, "drink": "lolly", "line": "Cherry. I was very brave."},
+		{"id": "magazine", "name": "Read an old magazine", "price": 0, "drink": "magazine", "line": "Ten Tips for a Perfect Snowman. It's from eleven winters ago. Still sound."},
+	],
+}
+const PROMPTS := {"cinema": "E: ask at the snack counter", "pets": "E: ask at the counter", "police": "E: ask at the front desk", "fire": "E: see what's cooking",
+	"burger": "E: order at the counter", "pizza": "E: order at the counter", "doctor": "E: ring the bell"}
+
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
 ## town's streaming enough that the check's car reached the bay before the town (and its ground) was there.
 const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabels", "Sleeves", "CoverArt", "Posters", "PegHoles",
@@ -77,8 +117,9 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), the east side's seven (EAST), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
+@export var door_x := 0.0   ## the front door's middle along the front
 
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
 ## panel; at closing the sign on the door flips to Closed (the inn's Item_opensign), the lights go down and the door
@@ -181,6 +222,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
 	if kind == "diner" or kind == "cafe" or kind == "bakery" or kind == "icecream":
 		return "E: order at the counter"
+	if PROMPTS.has(kind):
+		return PROMPTS[kind]
 	if kind == "library":
 		return "E: ask at the desk"
 	if kind == "townhall":
@@ -218,7 +261,7 @@ func _serve() -> void:
 		if v and not v.buy_crate():
 			v.note("The porch can't take another crate yet." if v.crates_owed() >= Visitors.CRATE_MAX else "Not enough coins for a crate.")
 		return
-	get_tree().call_group("hud", "open_shop", title, STOCK.get(kind, ITEMS))
+	get_tree().call_group("hud", "open_shop", title, EAST[kind] if EAST.has(kind) else STOCK.get(kind, ITEMS))
 
 
 func _visitors() -> Visitors:
@@ -237,7 +280,7 @@ func _board() -> UpgradeBoard:
 ## Puts the keeper back. "" when it works.
 func walk_in_check(player: Node3D) -> String:
 	var at := player.global_position
-	player.global_position = to_global(Vector3(0, 0.3 + counter.y, 2.2))   # on the step outside the door (local +z is out front)
+	player.global_position = to_global(Vector3(door_x, 0.3 + counter.y, 2.2))   # on the step outside the door (local +z is out front)
 	player.rotation.y = global_rotation.y
 	await get_tree().physics_frame
 	Input.action_press("forward")

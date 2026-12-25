@@ -24,6 +24,9 @@ const LEAN := 0.35                               ## how much of the way the hand
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
 const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
+const CRANK_AWAY := Vector3(-0.3, -0.38, 0.12)   ## where the left hand comes from to the rod's crank
+const CRANK_SHOULDER := Vector3(-0.6, -0.42, -0.15)   ## well out to the side, or the sleeve hid the reel
+const CRANK_OFF := 0.042   ## m the mitten sits out along the knob
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
@@ -58,6 +61,8 @@ var drop := 0.0      ## notebook.gd: what you hold drops out of view while both 
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
                      ## felling.gd's sideways swing adds q (the axe's whole turn) left (0..1, the second hand on the handle) and glint (0..1)
+var rod_pose := {}   ## fishing.gd sets what the rod is doing (see rod_anim.gd); empty = carried
+var rod: RodAnim = null   ## while the rod is held
 var held: Node3D = null
 var _layer: CanvasLayer
 var _hand: Node3D
@@ -205,7 +210,7 @@ static func _free_roots() -> void:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -368,6 +373,8 @@ func _process(dt: float) -> void:
 			held.queue_free()
 			held = null
 		_grip = {}
+		rod = null
+		rod_pose = {}
 		held_key = key
 		_swap = 0.0 if key != "" else 1.0
 		_last_keeper = keeper
@@ -495,6 +502,9 @@ func _animate(key: String) -> void:
 				_grip["wrist"] = float(axe_pose.w)
 	elif key == "shovel":
 		_animate_shovel()
+	elif key == "rod":
+		rod.step(get_process_delta_time(), _t, rod_pose, _sway.x)
+		_crank_arm()
 	_follow_grip()
 
 
@@ -597,11 +607,12 @@ func _build(key: String) -> Node3D:
 			var pivot := Node3D.new()
 			pivot.name = "rpivot"
 			g.add_child(pivot)
+			g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # posed every frame: smoothed too, the tip trailed the line that starts there
 			var r := clone_item("Item_rod", true)
 			if r == null:
 				return null
 			r.name = "heldRod"
-			r.basis = Basis.from_euler(Vector3(-0.5, 0.1, 0.12), EULER_ORDER_XYZ) * Basis.from_scale(Vector3.ONE * 0.55)
+			r.basis = Basis.from_euler(Vector3(-0.5, 0.1, 0.12), EULER_ORDER_XYZ) * Basis.from_scale(Vector3.ONE * 0.62)
 			r.position = Vector3(0, -0.1, 0.02)
 			pivot.add_child(r)
 		"log":
@@ -720,6 +731,12 @@ func _dress(g: Node3D, key: String) -> void:
 			host.add_child(second)
 			_grip["arm2"] = second
 			_grip["joints2"] = FpArm.make(second)
+		elif key == "rod":   # and one for the reel's crank, while you wind
+			rod = RodAnim.new(host.get_node("heldRod"), host, at)
+			rod.hand = _make_arm(spec, true)
+			rod.hand.visible = false
+			g.add_child(rod.hand)
+			rod.joints = FpArm.make(rod.hand)
 
 
 ## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
@@ -1055,6 +1072,20 @@ func _follow_grip() -> void:
 	second.visible = k > 0.02
 	if second.visible:
 		_grip_arm(second, _grip.joints2, at, turn, lean, true, WRIST_L, {}, (1.0 - k) * 0.35)
+
+
+## The left hand on the reel's crank, going round with its knob; it comes up from below the view and drops back when it lets go.
+func _crank_arm() -> void:
+	var k := smoothstep(0.0, 1.0, rod.crank)
+	rod.hand.visible = k > 0.02
+	if not rod.hand.visible:
+		return
+	var sh := _look * CRANK_SHOULDER
+	var pole := _look * Vector3(-0.6, -0.8, 0)
+	var at := rod.knob.global_position - rod.spin.global_basis.x.normalized() * CRANK_OFF + _look * CRANK_AWAY * (1.0 - k)
+	var inv := held.global_transform.affine_inverse()
+	_aim_arm(rod.hand, inv * at, inv.basis * (FpArm.elbow_at(at, sh, pole, ARM_SCALE) - at), inv.basis * rod.spin.global_basis.x, false, ARM_SCALE, null)
+	rod.joints.reach(FpArm.elbow_at(rod.hand.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE), sh)
 
 
 ## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).

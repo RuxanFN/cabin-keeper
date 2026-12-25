@@ -7,8 +7,12 @@ global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill
 global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
 global uniform sampler2D snow_ground_col;   // the same window: rgb = the snow's own colour (linear) * mask, a = mask
 global uniform vec4 snow_ground_info;       // the window's origin x, z, 1 / width, 1 / depth in metres
+global uniform sampler2D snow_bank;         // the rivers' banks round the camera, like snow_ground but every 12.5 cm
+global uniform vec4 snow_bank_info;
 global uniform sampler2D snow_noise : filter_nearest, repeat_enable;
 global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
+
+global uniform float snow_cheap;             // 1 on Low (Quality.renderer): one noise for the drifts of colour, no ripples or grain; trails stay
 
 const vec3 SNOW = vec3(0.7913, 0.8308, 0.8963);   // SnowLook.SNOW, linear
 
@@ -74,6 +78,7 @@ float win_lit(vec3 p, vec3 L, float wall, float c, float hw, float y0, float y1,
 }
 
 vec3 snow_spill(vec3 p) {
+	if (snow_cheap > 0.5 && dot(p.xz, p.xz) > 900.0) return vec3(0.0);   // 30 m off the windows light next to nothing
 	float w = win_lit(p, vec3(-1.7, 2.3, 1.6), 3.1, -1.7, 0.65, 1.0, 2.05, 1.0, 1.0)
 		+ win_lit(p, vec3(-2.6, 2.3, 0.3), -4.1, 0.3, 0.65, 1.0, 2.05, 0.0, 1.0)
 		+ win_lit(p, vec3(2.6, 2.2, -1.9), 4.1, -1.9, 0.5, 1.1, 1.95, 0.0, 1.0);
@@ -137,6 +142,29 @@ float ground_near(vec2 xz) {
 	return sum.y > 0.05 ? sum.x / sum.y : 0.0;
 }
 
+vec4 bank_raw(vec2 xz) {
+	vec2 uv = (xz - snow_bank_info.xy) * snow_bank_info.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+	return texture(snow_bank, uv);
+}
+
+// ...and for the banks' ring
+float bank_near(vec2 xz) {
+	vec4 g = bank_raw(xz);
+	if (g.y > 0.1) return g.x / g.y;
+	vec2 sum = vec2(0.0);
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7853982;
+		sum += bank_raw(xz + vec2(cos(a), sin(a)) * 0.15).xy;
+	}
+	return sum.y > 0.05 ? sum.x / sum.y : 0.0;
+}
+
+// 1 at least `r` inside a bank, less nearer its rim: the ring stops short of it, its grid would tear the steep lip
+float bank_in(vec2 xz, float r) {
+	return min(min(bank_raw(xz + vec2(r, r)).y, bank_raw(xz + vec2(-r, r)).y), min(bank_raw(xz + vec2(r, -r)).y, bank_raw(xz - r).y));
+}
+
 float ring_d(vec2 xz) {
 	vec2 d = abs(xz - snow_ring.xy);
 	return max(d.x, d.y);
@@ -171,9 +199,14 @@ float cliff_snow(vec3 c) {
 void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, out vec3 alb, out vec3 tilt, out float pressed, out float td) {
 	vec2 xz = sw.xz;
 	float n1 = s_noise(xz * 0.06 + 11.0);
-	float n2 = s_noise(xz * 0.15 - 4.0);
-	float n3 = s_noise(xz * 0.42 + 2.0);
-	vec3 gn = s_noise_d(xz * 3.1 + 7.0) * vec3(0.5, 1.55, 1.55) + s_noise_d(xz * 7.3 - 2.0) * vec3(0.5, 3.65, 3.65);   // and its slope
+	bool cheap = snow_cheap > 0.5;
+	float n2 = 0.5, n3 = 0.5;   // their middles, so the snow is as bright either way
+	vec3 gn = vec3(0.5, 0.0, 0.0);   // the grain and its slope
+	if (!cheap) {
+		n2 = s_noise(xz * 0.15 - 4.0);
+		n3 = s_noise(xz * 0.42 + 2.0);
+		gn = s_noise_d(xz * 3.1 + 7.0) * vec3(0.5, 1.55, 1.55) + s_noise_d(xz * 7.3 - 2.0) * vec3(0.5, 3.65, 3.65);
+	}
 	float grain = gn.x;
 	// 1.0's snow textures (snowTextures): sRGB .9-1 crust tinted (.97, .985, 1), or .93-1 powder; in linear light about .85
 	vec3 crust = (0.9 + grain * 0.1) * vec3(0.97, 0.985, 1.0);
@@ -189,7 +222,8 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	if (trails) {
 		float far = 1.0 - smoothstep(30.0, 40.0, distance(w, eye));
 		if (far > 0.0) {
-			vec2 rx = w.xz + (vec2(s_noise(w.xz * 7.0), s_noise(w.xz * 7.0 + 19.0)) - 0.5) * 0.035
+			vec2 rx = w.xz;
+			if (!cheap) rx += (vec2(s_noise(w.xz * 7.0), s_noise(w.xz * 7.0 + 19.0)) - 0.5) * 0.035
 				+ (vec2(s_noise(w.xz * 23.0 + 3.0), s_noise(w.xz * 23.0 - 8.0)) - 0.5) * 0.012;
 			float any = 0.0;
 			td = trail_at(rx, any);
@@ -210,8 +244,8 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	}
 	// wind: scoured fields (bigger relief, a little greyer-blue, crests whiter) next to soft deep powder
 	float fw = length(fwidth(w.xz));
-	float fine = 1.0 - smoothstep(0.04, 0.16, fw);
-	float scour = smoothstep(0.42, 0.72, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
+	float fine = cheap ? 0.0 : 1.0 - smoothstep(0.04, 0.16, fw);
+	float scour = cheap ? 0.18 : smoothstep(0.42, 0.72, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
 	float crest;
 	vec2 relief = s_relief(xz, scour, fine, crest) * rip_k;
 	alb *= mix(vec3(1.0), vec3(0.93, 0.95, 0.99), scour * 0.8);

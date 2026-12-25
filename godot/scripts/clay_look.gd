@@ -11,6 +11,7 @@ const HARD := ["CabinLog", "CabinLogDark", "LogEnd", "LogHoney", "LogHoneyDark",
 	"GalleryLog", "GalleryPlank", "GalleryStone", "PoleRed", "CBTimber", "CBBoards", "GazeboWhite", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]
 const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]   ## of those, the stone; metal is left plain, the rest is wood
 const PLAIN := ["RoofTin"]
+const INN := "res://assets/models/clay_cabin.glb"   ## never dressed: decor.gd recolours its StandardMaterials, and its LogEnd shares a name with the road cabins'
 var dressed := 0
 
 
@@ -24,7 +25,7 @@ func _added(n: Node) -> void:
 		return
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i) as StandardMaterial3D
-		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD) or mi.get_surface_override_material(i) != null:
+		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD and not src.resource_path.begins_with(INN)) or mi.get_surface_override_material(i) != null:
 			continue
 		if not src.has_meta("clay"):
 			var m := ShaderMaterial.new()
@@ -38,7 +39,7 @@ func _added(n: Node) -> void:
 			m.set_shader_parameter("rough", src.roughness)
 			m.set_shader_parameter("metal", src.metallic)
 			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo or src.resource_name == "Flagstone")   # the import leaves it off
-			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and not _indoors(mi))
+			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and src.resource_name != "RodClay" and not _indoors(mi))   # Ada's rod: its cork and cream line are not snow
 			src.set_meta("clay", m)
 		mi.set_surface_override_material(i, src.get_meta("clay"))
 		dressed += 1
