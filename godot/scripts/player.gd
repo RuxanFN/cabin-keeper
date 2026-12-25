@@ -49,6 +49,7 @@ func _ready() -> void:
 	body = KeeperBody.new(self)
 	add_child(body)
 	add_child(Snowballs.new(self))   # right mouse button, empty hands, on snow
+	add_child(Guitar.new(self))   # F, once they own one
 
 
 func _unhandled_input(e: InputEvent) -> void:

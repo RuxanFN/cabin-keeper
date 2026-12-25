@@ -61,6 +61,8 @@ var _wind_vol := 0.0
 var _holds := {}                      ## name -> {p, vol, want, pitch}
 var played := {}                      ## name -> count, for the checks
 var last := ""
+var hush := false                     ## guitar.gd: the record waits while you play
+var _hush := 0.0
 
 
 func _ready() -> void:
@@ -168,7 +170,7 @@ static func _db(v: float) -> float:
 ## 1.0 applyVolumes: a bus at slider 0 is muted outright. The music bus carries .55 as 1.0's music gain does.
 func apply_volumes() -> void:
 	var s: Dictionary = GameState.settings
-	var vols := {"Music": float(s.get("music", 0.55)) * 0.55, "Ambience": float(s.get("amb", 0.8)),
+	var vols := {"Music": float(s.get("music", 0.55)) * 0.55 * (1.0 - _hush), "Ambience": float(s.get("amb", 0.8)),
 		"SFX": float(s.get("sfx", 0.8)), "Voice": float(s.get("sfx", 0.8))}
 	for b in BUSES:
 		var i := AudioServer.get_bus_index(b)
@@ -480,6 +482,7 @@ static func _late(script: String) -> GDScript:
 
 
 func _process(dt: float) -> void:
+	_hush = move_toward(_hush, 1.0 if hush else 0.0, dt * 0.8)
 	apply_volumes()
 	_update_holds(dt)
 	var n: Dictionary = GameState.n

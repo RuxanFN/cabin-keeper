@@ -101,6 +101,12 @@ const EAST := {
 		{"id": "pie", "name": "An Avalanche to go", "price": 8, "stock": 1},
 		{"id": "pies", "name": "Three pies for the inn", "price": 21, "stock": 3},
 	],
+	"music": [   # Loose Strings (shop_music.gd): the acoustic is the keeper's to play anywhere (guitar.gd)
+		{"id": "guitar", "name": "Acoustic guitar (F to play)", "price": 60, "gift": "guitar"},
+		{"id": "kazoo", "name": "A kazoo", "price": 1, "drink": "kazoo", "line": "Played it all the way to the door. Frankie held it open."},
+		{"id": "drums", "name": "Have a go on the drums", "price": 0, "drink": "drums", "line": "One fill, two dropped sticks, one very polite round of applause."},
+		{"id": "wanted", "name": "Read the band board", "price": 0, "drink": "wanted", "line": "Drummer wanted. Must own van. Under it: van wanted, must own drummer."},
+	],
 	"doctor": [
 		{"id": "checkup", "name": "Have a check-up", "price": 0, "drink": "checkup", "line": "Fit as a fiddle. Doctor's orders: soup, sleep, and a hat."},
 		{"id": "lolly", "name": "Take a lollipop", "price": 0, "drink": "lolly", "line": "Cherry. I was very brave."},
@@ -108,7 +114,7 @@ const EAST := {
 	],
 }
 const PROMPTS := {"cinema": "E: ask at the snack counter", "pets": "E: ask at the counter", "police": "E: ask at the front desk", "fire": "E: see what's cooking",
-	"burger": "E: order at the counter", "pizza": "E: order at the counter", "doctor": "E: ring the bell"}
+	"burger": "E: order at the counter", "pizza": "E: order at the counter", "music": "E: ask at the counter", "doctor": "E: ring the bell"}
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
 ## town's streaming enough that the check's car reached the bay before the town (and its ground) was there.
@@ -117,7 +123,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), the east side's seven (EAST), "hardware" (the upgrade board), "post" (a crate), "clothing" (the wardrobe)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), the east side's eight (EAST), "hardware" (the upgrade board), "post" (a crate), "clothing" (the wardrobe)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 @export var door_x := 0.0   ## the front door's middle along the front
 
