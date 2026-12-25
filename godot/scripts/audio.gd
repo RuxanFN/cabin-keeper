@@ -35,7 +35,7 @@ var _titles := RECORDS.keys()
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
-const HOLDS := ["pour", "roll", "ice", "reel"]   ## the mini-games' held-action loops (tools/bake_pad_sfx.py)
+const HOLDS := ["pour", "roll", "ice", "reel", "sizzle", "grind"]   ## the mini-games' held-action loops (tools/bake_pad_sfx.py)
 
 var index := {}                       ## name -> variants
 var _cache := {}                      ## "name_i" -> AudioStream
