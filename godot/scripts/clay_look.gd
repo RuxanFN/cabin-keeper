@@ -39,7 +39,7 @@ func _added(n: Node) -> void:
 			m.set_shader_parameter("rough", src.roughness)
 			m.set_shader_parameter("metal", src.metallic)
 			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo or src.resource_name == "Flagstone")   # the import leaves it off
-			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and src.resource_name != "RodClay" and not _indoors(mi))   # Ada's rod: its cork and cream line are not snow
+			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and src.resource_name not in ["RodClay", "FishClay"] and not _indoors(mi))   # Ada's rod and the fish: cork, cream line and pale bellies are not snow
 			src.set_meta("clay", m)
 		mi.set_surface_override_material(i, src.get_meta("clay"))
 		dressed += 1

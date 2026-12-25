@@ -60,6 +60,41 @@ func _until(cond: Callable, secs: float) -> bool:
 	return cond.call()
 
 
+## The catch hangs from the tip, comes along as you walk off, waits while another tool is out, and only looked at does E take it.
+func _on_the_line(line: LineCatch, dock: Vector3) -> String:
+	await _until(func(): return line._age > 2.0, 4.0)
+	if not line.visible or line.looked_at():
+		return "the catch does not hang clear of where you look (shown %s)" % line.visible
+	var o := _offer(dock)
+	if String(o[0]).begins_with("E:"):
+		return "you can cast with a fish on the line (%s)" % o[0]
+	_stand(dock + Vector3(0, 0, 3.0))
+	GameState.n["sel"] = null
+	await _frames(5)
+	if line.visible:
+		return "the catch hangs there with the rod put away"
+	GameState.n["sel"] = "rod"
+	await _frames(90)
+	var tip: Vector3 = _player.hands.rod.tip.global_position
+	if not line.visible or line.model.global_position.distance_to(tip) > 1.2 or line.model.global_position.y > tip.y:
+		return "the catch does not hang under the tip (at %s, the tip %s)" % [line.model.global_position, tip]
+	for i in 90:   # turn to it, as with the mouse
+		var q := line.model.global_position
+		_player.rotation.y -= atan2(q.x, -q.z) * 0.1
+		_player.cam.rotation.x += atan2(q.y, -q.z) * 0.1
+		await get_tree().process_frame
+	if not line.looked_at():
+		return "looking at the catch does not count (at %s)" % line.model.global_position
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if _player._target != line:
+		return "the catch you look at is not what E takes (%s)" % _player._target
+	_player._target.interact(_player)
+	await _frames(2)
+	_player.cam.rotation.x = 0.0
+	return "" if LineCatch.key() == "" and not line.visible else "the catch is still on the line"
+
+
 func _run() -> String:
 	await _frames(3)
 	if _p.water_mat == null or _p.ice_mat == null or _p.lamp == null or _p.flames == null or _p.rack_rod.is_empty():
@@ -113,6 +148,12 @@ func _run() -> String:
 		return "the reel did not click or the catch did not splash"
 	var k: String = landed[0]
 	var g := GameState.g
+	var line: LineCatch = _player.hands.line
+	if LineCatch.key() != k or not Pond.bag().is_empty():
+		return "the catch %s is not on the line: that has '%s', the pail %s" % [k, LineCatch.key(), Pond.bag()]
+	var why := await _on_the_line(line, dock)
+	if why != "":
+		return why
 	if not FishData.TYPES.has(k) or Pond.bag() != [k] or int(g.fish.total) != 1 or int(g.fish.caught.get(k, 0)) != 1 or GameState.n.fishStock != 1:
 		return "the catch %s came out as bag %s, fish %s, stock %s" % [k, Pond.bag(), g.fish, GameState.n.fishStock]
 	if _f.on or not _p.bucket.visible or _p.bucket_in.get_child_count() != 1:
@@ -159,6 +200,13 @@ func _run() -> String:
 		return "the find was not landed (%s, bag %s)" % [landed, Pond.bag()]
 	_f.find_chance = 0.0
 	_f.autopilot = false
+	if LineCatch.key() != landed[0]:
+		return "the find is not on the line (%s)" % LineCatch.key()
+	g.hasRod = false   # the rod goes in the trunk with it still on
+	await _frames(3)
+	if LineCatch.key() != "" or Pond.bag().size() != 1:
+		return "putting the rod away left '%s' on the line, the pail %s" % [LineCatch.key(), Pond.bag()]
+	g.hasRod = true
 	# the pail: sell one in person, the cheapest leaves first, sell the rest, the collection stays
 	g.fishBag = ["pike", "perch", "trout"]
 	_p.sync_pail()
