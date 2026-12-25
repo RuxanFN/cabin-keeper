@@ -2,25 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c86ird5oh6ymk"
-path.s3tc="res://.godot/imported/clay_clothing_ClothingClay.webp-62be02e693d633ecd6ed683a607dd151.s3tc.ctex"
+uid="uid://cboo5kft4gmo1"
+path.bptc="res://.godot/imported/clay_clothing_ClothingOutClay.webp-c6ecd819aebedf7dcf19a3c9ed2cbc56.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "27d7bdc32ca6cc26f3a581d3fb219681"
+"md5": "3df5f89e79df79019c38a99e8ea99717"
 }
 
 [deps]
 
-source_file="res://assets/models/clay_clothing_ClothingClay.webp"
-dest_files=["res://.godot/imported/clay_clothing_ClothingClay.webp-62be02e693d633ecd6ed683a607dd151.s3tc.ctex"]
+source_file="res://assets/models/clay_clothing_ClothingOutClay.webp"
+dest_files=["res://.godot/imported/clay_clothing_ClothingOutClay.webp-c6ecd819aebedf7dcf19a3c9ed2cbc56.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

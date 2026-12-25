@@ -75,6 +75,7 @@ var _last_keeper := ""
 var _swap := 1.0
 var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, prev}
 var _axe_turn := AXE_TURN   ## how far the resting axe is turned in the fist (rad, eased to 0 for a swing)
+var _float := 0.0
 var _sway := Vector2.ZERO
 var _last_yaw := 0.0
 var _t := 0.0
@@ -390,6 +391,9 @@ func _process(dt: float) -> void:
 		HAND_REST.x + _sway.x + sin(bob * 0.5) * 0.012 * bob_amt,
 		HAND_REST.y - (1.0 - ease) * 0.35 + absf(cos(bob * 0.5)) * 0.01 * bob_amt - crouch * 0.02,
 		HAND_REST.z)
+	var vy: float = p.velocity.y if p is CharacterBody3D and not p.is_on_floor() else 0.0
+	_float = lerpf(_float, clampf(vy / Gait.JUMP, -1.0, 1.0) * -0.03, 1.0 - exp(-dt * 11.0))   # in a jump they are left behind a little, then carried up
+	_hand.position.y += (_float - (float(p.dip) if "dip" in p else 0.0) * 0.4) * bob_amt
 	_hand.position.y -= drop
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)

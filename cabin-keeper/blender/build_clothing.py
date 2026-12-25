@@ -1,20 +1,20 @@
 """
-The clothing store on East Main Street, Flannel & Fir, in clay, outside only: oxblood brick to the sills, pine-green boards above, a stepped
-false front with the sign in its neon, a striped awning, and two deep show windows dressed for winter. It isn't open yet: the door is shut
-and the windows end at a panelled back. Its box to bump into and its place are town_map.py's ('clothing'); clay_shop.py explains how a shop in
-clay is built, clay_front.py has the parts the stores share.
+The clothing store on East Main Street, Flannel & Fur, in clay: oxblood brick to the sills, pine-green boards above, a stepped false front
+with the sign in its neon, a striped awning, and two deep show windows dressed for winter, open to the shop behind them. The glass and the
+colliders are town_map.py's clothing_bld, on the same measurements; the room is build_clothing_inside.py; clay_shop.py explains how a shop
+in clay is built, clay_front.py has the parts the stores share.
     blender -b --factory-startup --python blender/build_clothing.py -- [--out dir] [--preview prefix --only a,b --views front,door]
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
 
-X2, D, FL, RF, FH = 4.5, 8.0, .30, 4.05, 5.0       # half width, depth, floor, flat roof, the false front's shoulders (town_map.py: 9 x 8, 5 high)
+X2, D, FL, RF, FH, T = 4.5, 8.0, .30, 4.05, 5.0, .22       # half width, depth, floor, flat roof, the false front's shoulders (town_map.py: 9 x 8, 5 high)
 PINE_, PINE2, OX, OX2, OX3, MUST, NAVY, PLAID = 0x46705C, 0x2F5042, 0x8E4438, 0x6E3029, 0xA55A48, 0xD9A441, 0x34506E, 0xB23A32
 LW, RW = (-3.95, -1.10, .85, 2.95), (1.10, 3.95, .85, 2.95)     # the show windows
 DR = (-.62, .62, FL, 2.62)
 BACK = 1.45                                        # how deep the show windows are
-SHOP = Shop('Clothing'); piece, glows = SHOP.piece, SHOP.glows
+SHOP = Shop('ClothingOut'); piece, glows = SHOP.piece, SHOP.glows
 WALL = Walls(X2, D, [LW, RW, (DR[0] - .04, DR[1] + .04, -.3, DR[3] + .03)])
 cream, green, oak = wood(CREAM, 0xD6C8A8, 7, .35), wood(PINE_, PINE2, 8, .5), lambda ax=0: grain(0x8A5C38, 0x5E3A20, ax, 40, .5)
 front = lambda x: np.where(np.abs(x) < 2.2, FH + .55, FH)                     # the false front steps up behind the sign
@@ -54,20 +54,22 @@ def _(c):   # one big pane under a row of small lights
     w, h = LW[1] - LW[0], LW[3] - LW[2]; casing(c, w, h, cream); sash(c, w, h, 1, .08, .20, CREAM); c.box((0, .085, h - .50), (w, .15, .07), cream, .02)
     for k in range(1, 6): c.box((w * (k / 6 - .5), .085, h - .46), (.05, .13, .42), cream, .018)
 
-# ---------------------------------------------------------------- the door, shut
-@piece('door', 3, 5200, (0, 0, 0, 0), vox=.0026)
+# ---------------------------------------------------------------- the door
+@piece('doorcase', 3, 1500, (0, 0, 0, 0), vox=.0026)
 def _(c):
     w, z1 = DR[1] - DR[0], DR[3]
-    for g in (-1, 1): c.box((g * (w / 2 + .07), -.02, -.02), (.18, .20, z1 + .06), cream, .035)
-    c.box((0, -.03, z1), (w + .46, .24, .20), cream, .04); c.box((0, .14, FL), (w, .05, z1 - FL), 0x2A2426, .01)
-    for g in (-1, 1): c.box((g * (w / 2 - .09), .08, FL), (.18, .08, z1 - FL), oak(2), .025)
-    for z, t in ((FL, .30), (1.12, .16), (z1 - .20, .20)): c.box((0, .08, z), (w - .04, .075, t), oak(), .025)
-    c.box((0, .09, FL + .24), (w - .30, .05, .62), grain(0x74492A, 0x4E2C1E, 2, 40, .5), .02)
-    c.rod((w / 2 - .10, .01, 1.22), (w / 2 - .10, .01, 1.62), .018, BRASS); [c.rod((w / 2 - .10, .01, z), (w / 2 - .10, .06, z), .014, BRASS) for z in (1.25, 1.59)]
-    c.box((0, .035, 1.52), (.52, .025, .20), wood(CREAM, 0xD6C8A8), .015); c.text('CLOSED', (0, .018, 1.62), .095, OX, .008); rope(c, [(-.2, .03, 1.72), (0, .03, 1.86), (.2, .03, 1.72)], .007)
-    s = stony(STONES[0], STONES[1], 9, .6); c.box((0, -.24, -.15), (w + .62, .46, FL + .13), s, .045, .01, .006); c.box((0, -.62, -.15), (w + .92, .34, FL / 2 + .13), s, .045, .01, .006); doormat(c, -.25, FL - .015, .9, 0x4A5A4E, MUST)
-    for x, y, z, r in ((-.92, -.66, FL / 2, .17), (.94, -.62, FL / 2, .18), (-.80, -.30, FL, .12)): c.ball((x, y, z - .01), (r, r * .8, .05), snowy, .03)
-@piece('wreath', 1.8, 2400, (0, .02, 2.13, 0, .9))
+    for g in (-1, 1): c.box((g * (w / 2 + .07), .06, -.02), (.18, .34, z1 + .06), cream, .035)
+    c.box((0, .04, z1), (w + .46, .38, .20), cream, .04)
+@piece('door', 2.2, 2600, (0, T / 2, FL, 0), vox=.0026)
+def _(c):   # shut; build() hangs it on its hinge
+    w, h = 1.21, 2.29
+    for g in (-1, 1): c.box((g * (w / 2 - .075), 0, .005), (.15, .062, h - .005), oak(2), .022)
+    for z, t in ((.005, .26), (.86, .14), (h - .17, .17)): c.box((0, 0, z), (w - .02, .060, t), oak(), .022)
+    c.box((0, 0, .22), (w - .24, .036, .68), grain(0x74492A, 0x4E2C1E, 2, 40, .5), .02); c.box((0, -.032, .04), (w - .16, .014, .14), wood(BRASS, 0x9C6E2C, 20), .006)
+    for y in (-1, 1): x = w / 2 - .075; c.rod((x, y * .085, .92), (x, y * .085, 1.32), .018, BRASS); [c.rod((x, y * .02, z), (x, y * .085, z), .014, BRASS) for z in (.95, 1.29)]
+@piece('steps', 3, 1100, (0, 0, 0, 0))
+def _(c): steps(c, DR[1] - DR[0], FL); doormat(c, -.215, FL - .01, .9, 0x4A5A4E, MUST)
+@piece('wreath', 1.8, 2400, (0, -.13, 3.24, 0, .9))
 def _(c): leaf_wreath(c, .165)
 @piece('awning', 3.6, 4600, ((LW[0] + LW[1]) / 2, -.02, 0, 0), ((RW[0] + RW[1]) / 2, -.02, 0, 0), vox=.0026)
 def _(c): awning(c, -1.55, 1.55, 3.72, 3.20, .95, 11, OX, CREAM, .22, .55); icicles(c, -1.4, 1.5, -.96, 3.04, .40, .04, .14, .018, 3)
@@ -76,7 +78,7 @@ def _(c): awning(c, -1.55, 1.55, 3.72, 3.20, .95, 11, OX, CREAM, .22, .55); icic
 @piece('sign', 4.6, 5200, (0, -.10, 4.62, 0))
 def _(c):
     c.box((0, -.02, -.44), (4.16, .10, .88), cream, .045); c.box((0, -.06, -.37), (4.0, .10, .74), wood(NAVY, 0x22364C, 7, .5), .04)
-    c.text('FLANNEL & FIR', (.03, -.115, .09), .25, CREAM, .030, 'slab'); c.text('CLOTHING', (.03, -.115, -.185), .15, MUST, .022)
+    c.text('FLANNEL & FUR', (.03, -.115, .09), .25, CREAM, .030, 'slab'); c.text('CLOTHING', (.03, -.115, -.185), .15, MUST, .022)
     for g, x in ((-1, -1.78), (1, 1.84)): [c.slab([(-w, z), (w, z), (0, z + t)], .03, 0x5C8A62, (x, -.12, -.06), .010) for w, z, t in ((.17, -.16, .19), (.135, -.03, .17), (.095, .09, .16))]; c.box((x, -.12, -.29), (.05, .03, .08), 0x6A4A30, .006)
 @glows('ClothingNeon', 0xFFB45E, 2.2, 4.6, 900, (0, -.10, 4.62, 0))
 def _(c): [c.rod(a, b, .016, 0) for w, h, y in ((1.93, .31, -.125),) for a, b in (((-w, y, h), (w, y, h)), ((w, y, h), (w, y, -h)), ((w, y, -h), (-w, y, -h)), ((-w, y, -h), (-w, y, h)))]
@@ -85,13 +87,12 @@ def _(c): gooseneck(c, PINE2)
 @glows('ClothingBulb', 0xFFD79A, 2.4, 1.4, 60, *[(x, -.54, 5.22, 0) for x in (-1.35, 1.35)], *[(g * 2.525 + x, .48, 2.745, 0) for g in (-1, 1) for x in (-.95, -.32, .32, .95)])
 def _(c): c.ball((0, 0, 0), (.045, .045, .060), 0)
 
-# ---------------------------------------------------------------- the show windows: a floor, a panelled back, and what's in them
-@piece('stage', 3.6, 3400, (-2.525, 0, 0, 0), (2.525, 0, 0, 0), hide=lambda x, y, z, n: (y > BACK - .02) | (n[:, 2] < -.6))
+# ---------------------------------------------------------------- the show windows: a floor, a frame open to the shop, and what's in them
+@piece('stage', 3.6, 3400, (-2.525, 0, 0, 0), (2.525, 0, 0, 0), hide=lambda x, y, z, n: (z < .8) & (n[:, 2] < -.6))
 def _(c):
-    c.box((0, BACK / 2 + .10, .72), (3.0, BACK, .12), grain(0xA87A4E, 0x74502E, 0, 40, .5), .015)
-    c.P(lambda x, y, z: np.maximum(np.maximum(BACK - .05 - y + .020 * (1 - ss(np.abs((x / .30) % 1 - .5), .5, .42)), y - BACK), np.maximum(np.abs(x) - 1.5, np.maximum(.8 - z, z - 3.05))), wood(0xE6D3AE, 0xC9B084, 5, .4), (-1.52, 1.52, BACK - .09, BACK + .01, .78, 3.07), .004)
-    for g in (-1, 1): c.box((g * 1.49, BACK / 2 + .1, .8), (.06, BACK, 2.25), wood(0xE6D3AE, 0xC9B084, 5, .4), .01)
-    c.box((0, BACK / 2 + .1, 3.02), (3.0, BACK, .06), 0x6A5138, .01); c.box((0, BACK - .09, 1.55), (3.0, .05, .09), oak(), .015)
+    c.box((0, .75, .72), (3.0, 1.30, .12), grain(0xA87A4E, 0x74502E, 0, 40, .5), .015)
+    for g in (-1, 1): c.box((g * 1.45, BACK - .06, .8), (.08, .08, 2.25), oak(2), .015)
+    c.box((0, BACK / 2 + .1, 3.02), (3.0, BACK - .02, .06), wood(0xE6D3AE, 0xC9B084, 5, .4), .01); c.box((0, BACK - .06, 2.90), (3.0, .06, .13), oak(), .015); c.rod((-1.45, BACK - .09, 1.60), (1.45, BACK - .09, 1.60), .020, BRASS)
     c.line([(-1.4, .48, 2.95), (-.95, .48, 2.80), (-.63, .48, 2.88), (-.32, .48, 2.79), (0, .48, 2.87), (.32, .48, 2.79), (.63, .48, 2.88), (.95, .48, 2.80), (1.4, .48, 2.95)], .010, 0x3A3A38)
 def plaid(a, b, s=.12): return lambda x, y, z: mix(mix(paint(len(x), a), b, .55 * (np.abs((x / s) % 1 - .5) < .17)), b, .55 * (np.abs((z / s) % 1 - .5) < .17))
 LINEN, LINEN2 = 0xE4D2B4, 0xC4AE8C
@@ -140,22 +141,20 @@ def _(c):   # an old suitcase, scarves over it, mittens
     folded(c, (-.12, 0, .41), (0xD9A441, 0x34506E), .26, .22); c.line([(.10, .10, .43), (.14, -.10, .43), (.15, -.165, .36), (.15, -.175, .10)], .045, stripes(OX, CREAM, .05, 2), k=.01)
     for g in (-1, 1): c.ball((g * .068 - .12, -.01, .565), (.055, .085, .034), 0xC9453A, .012); c.ball((g * .068 - .12 + g * .050, .01, .565), (.024, .045, .024), 0xC9453A, .012); c.torus((g * .068 - .12, .075, .565), .042, .016, CREAM, axis=1)
 @piece('scarves', 2.4, 2600, (-2.68, BACK - .13, 1.58, 0), (2.42, BACK - .13, 1.58, 0))
-def _(c):   # hung on the rail along the back
+def _(c):   # over the rail along the back
     for x, q, l in ((-.36, 0x5C8A62, .52), (-.12, 0xE8DCC2, .60), (.12, OX, .50), (.36, MUST, .58)): c.box((x, 0, -l), (.15, .045, l + .03), stripes(q, mixhex(q, .78), .07, 2), .018); [c.rod((x + k * .035, 0, -l), (x + k * .035, -.004, -l - .05), .009, q) for k in (-2, -1, 0, 1, 2)]
 
 # ---------------------------------------------------------------- on the sidewalk
 @piece('board', 1.7, 1900, (1.55, -1.25, 0, -8), block=True)
 def _(c):
     def art(c): c.slab([(-.10, .20), (.10, .20), (.10, .32), (.17, .27), (.20, .33), (.09, .42), (-.09, .42), (-.20, .33), (-.17, .27), (-.10, .32)], .014, 0xC9553F, (0, -.012, 0), .006)
-    chalkboard(c, [('OPENING', .765, .070, CREAM), ('SOON', .665, .078, 0xE9C46A), ('WARM THINGS', .555, .044, 0x9CC4A4)], art)
+    chalkboard(c, [('NOW', .765, .070, CREAM), ('OPEN', .665, .078, 0xE9C46A), ('WARM THINGS', .555, .044, 0x9CC4A4)], art)
 @piece('bush', 2, 2300, (-4.10, -.62, 0, 0), (4.10, -.62, 0, 70), block=True)
 def _(c): c.lathe([(0, 0), (.24, 0), (.29, .30), (.31, .30), (.31, .36), (.25, .36), (.24, .30), (0, .30)], wood(OX, OX2, 12, .5), r=.012); c.ball((0, 0, .32), (.24, .24, .04), SOIL); sprigs(c, (0, 0, .58), .22, 200, 4); c.ball((0, 0, .80), (.19, .18, .07), snowy, .03)
 @piece('drift', 3, 260, *drifts_at(X2, D))
 def _(c): drift(c)
 
-def glass():   # its own see-through glass, since no shop.gd runs here to clear it
-    m, b = principled('ShowGlass', 0xCFE3EA, .05); b.inputs['Alpha'].default_value = .13
-    o = boxes('g', [((a + b_) / 2, .10, z0, b_ - a, .012, z1 - z0) for a, b_, z0, z1 in (LW, RW)]); o.data.materials.append(m); return [o]
 VIEWS = {'front': ((0, -10.5, 2.6), (0, 0, 2.6)), 'left': ((-9, -7, 3.4), (-.5, 1.5, 2.2)), 'right': ((9, -7, 3.4), (.5, 1.5, 2.2)), 'winl': ((-2.5, -3.0, 1.9), (-2.5, .6, 1.8)), 'winr': ((2.5, -3.0, 1.9), (2.5, .6, 1.8)),
     'door': ((0, -3.2, 1.7), (0, 0, 1.5)), 'name': ((0, -5, 4.6), (0, 0, 4.6)), 'back': ((8, D + 9, 6), (0, D / 2, 2.4))}
-if __name__ == '__main__': SHOP.build('clay_clothing', glass=glass, solids=lambda: drift_solids('ClothingDrifts-colonly', drifts_at(X2, D)), views=VIEWS)
+if __name__ == '__main__': SHOP.build('clay_clothing', solids=lambda: drift_solids('ClothingDrifts-colonly', drifts_at(X2, D)), views=VIEWS,
+    door=((DR[0] + .005, T / 2, FL), (DR[0] + .15, T / 2 - .008, FL + .99), (DR[1] - .15, T / 2 + .008, FL + 2.13), (DR[0] + .02, T / 2 - .04, FL), (DR[1] - .02, T / 2 + .04, FL + 2.29)))

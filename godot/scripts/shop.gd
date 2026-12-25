@@ -77,7 +77,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate), "clothing" (the wardrobe)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
@@ -181,6 +181,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
 	if kind == "diner" or kind == "cafe" or kind == "bakery" or kind == "icecream":
 		return "E: order at the counter"
+	if kind == "clothing":
+		return "E: try something on"
 	if kind == "library":
 		return "E: ask at the desk"
 	if kind == "townhall":
@@ -218,6 +220,9 @@ func _serve() -> void:
 		if v and not v.buy_crate():
 			v.note("The porch can't take another crate yet." if v.crates_owed() >= Visitors.CRATE_MAX else "Not enough coins for a crate.")
 		return
+	if kind == "clothing":
+		add_child(WardrobeScreen.new())
+		return
 	get_tree().call_group("hud", "open_shop", title, STOCK.get(kind, ITEMS))
 
 
@@ -251,11 +256,17 @@ func walk_in_check(player: Node3D) -> String:
 	else:
 		player.global_position = to_global(counter) + Vector3(0, 0.3, 0)
 		await get_tree().physics_frame
-		interact(player)
+		if _clerk:
+			_serve()   # the greeting before it is CheckTownLife.clerks'
+		else:
+			interact(player)
 		var hud := get_tree().get_first_node_in_group("hud")
-		if hud == null or not hud._shop.visible:
+		var mirror := find_children("*", "WardrobeScreen", false, false)
+		if not mirror.is_empty():
+			mirror[0].close()
+		elif hud == null or not hud._shop.visible:
 			why = "%s: E at the counter opened no panel" % title
-		elif hud:
+		else:
 			hud.close_shop()
 	player.global_position = at
 	return why

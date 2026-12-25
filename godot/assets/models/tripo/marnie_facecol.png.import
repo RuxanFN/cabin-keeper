@@ -2,32 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1twolqwckuta"
-path.s3tc="res://.godot/imported/clay_clothing_ClothingClayNormal.webp-cf8ddd83ef70950c082573e9f3039b9b.s3tc.ctex"
+uid="uid://ct2lu6qn6oxgk"
+path.bptc="res://.godot/imported/marnie_facecol.png-e78760003f6e368bdab4be25aab8c36a.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "f2b655181dd52e99ef32538fb82d679f"
-}
 
 [deps]
 
-source_file="res://assets/models/clay_clothing_ClothingClayNormal.webp"
-dest_files=["res://.godot/imported/clay_clothing_ClothingClayNormal.webp-cf8ddd83ef70950c082573e9f3039b9b.s3tc.ctex"]
+source_file="res://assets/models/tripo/marnie_facecol.png"
+dest_files=["res://.godot/imported/marnie_facecol.png-e78760003f6e368bdab4be25aab8c36a.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

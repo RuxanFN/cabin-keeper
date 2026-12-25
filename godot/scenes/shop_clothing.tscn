@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/town_clothing.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_clothing.glb" id="clay1"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_clothing_in.glb" id="clay2"]
+
+[node name="Shop" type="Node3D"]
+script = ExtResource("1")
+title = "Flannel & Fur"
+kind = "clothing"
+counter = Vector3(1.9, 0.3, -5.0)
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("clay1")]
+
+[node name="Inside" parent="Model" instance=ExtResource("clay2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(-2.6, 2.7, -3.35)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 1
+omni_range = 5.5
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(2.6, 2.7, -3.35)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 1
+omni_range = 5.5
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(0, 2.7, -3.35)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 0.7
+omni_range = 5
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(-1.7, 2.7, -5.6)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 1
+omni_range = 5.5
+
+[node name="Light5" type="OmniLight3D" parent="."]
+position = Vector3(1.9, 2.7, -5.75)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 1.1
+omni_range = 5.5
+
+[node name="WindowL" type="OmniLight3D" parent="."]
+position = Vector3(-2.525, 2.6, -0.55)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 0.9
+omni_range = 3.2
+
+[node name="WindowR" type="OmniLight3D" parent="."]
+position = Vector3(2.525, 2.6, -0.55)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 0.9
+omni_range = 3.2
+
+[node name="SignLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 5.1, 1.1)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 1
+omni_range = 3

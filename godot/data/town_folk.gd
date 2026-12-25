@@ -33,6 +33,10 @@ const CLERKS := {
 		"look": {"tripo": "gus", "coat": 0x8A5A2A, "coatStyle": "sweater", "pants": 0x3A4050, "boots": 0x4A3424, "skin": 0xD89C78, "hair": 0x5A3720, "hairStyle": "short", "bigBeard": true, "scale": 1.06},
 		"hello": ["Evening. Whatever's broken, we've got a thing for it.", "The board's got everything for the inn. Take your time."],
 		"again": ["Back already? Good. Means it's working."]},
+	"clothing": {"key": "clothing_clerk", "name": "Marnie Fields", "role": "Clothier",
+		"look": {"tripo": "marnie", "coat": 0xD39A38, "coatStyle": "sweater", "pants": 0x4A5A78, "boots": 0x7A4A2C, "skin": 0xE6B48E, "hair": 0xA4522A, "hairStyle": "braid", "glasses": true, "scale": 0.98},
+		"hello": ["Come in, come in. That coat's seen some winters.", "Try anything on. The mirror's honest, and I'm kind."],
+		"again": ["Still cold out? Then you're still in the right place."]},
 	"gas": {"key": "gas_clerk", "name": "Ray Hollis", "role": "Gas station",
 		"look": {"tripo": "ray", "coat": 0x9A3A2E, "trim": 0xE2C28A, "pants": 0x3A3A44, "boots": 0x3A2A20, "skin": 0xE0AC85, "hair": 0x6A4A30, "hairStyle": "short", "hat": "beanie", "scale": 1.0},
 		"hello": ["Pumps are self-serve. Pay as you go.", "Open all night. Somebody's got to be."],
@@ -103,7 +107,7 @@ const CAST: Array[Dictionary] = [
 
 ## Each clerk's home (TownFolk.CLERKS). Ray and Dell Hollis share house 09.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
-	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": "home_house09", "garage": "home_house09"}
+	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "clothing": "home_house08", "gas": "home_house09", "garage": "home_house09"}
 ## A shop clerk's day after up (5) and breakfast: [leave for work, leave for the meal break, where, leave for work again,
 ## bed]; home at closing. A clerk with a `sweep_*` place sweeps there for the first SWEEP hours of the day. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
 const CLERK_DAYS := {
@@ -111,6 +115,7 @@ const CLERK_DAYS := {
 	"cafe": [6.0, 13.0, "bridge_rail", 14.0, 28.0], "diner": [5.5, 14.5, "home_house14", 15.25, 27.0],
 	"records": [7.75, 12.5, "bench_square_2", 13.5, 26.0], "post": [7.75, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
+	"clothing": [6.75, 13.0, "home_house08", 14.5, 27.25],
 	"gas": [5.75, 19.0, 27.5], "garage": [6.0, 19.5, 27.75],
 }
 
