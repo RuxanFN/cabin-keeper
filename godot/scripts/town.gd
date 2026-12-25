@@ -47,6 +47,7 @@ func _dress() -> void:
 	for room in find_children("Inside", "Node3D", true, false):   # the shops' rooms, behind walls that cast already
 		for g: GeometryInstance3D in room.find_children("*", "GeometryInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	RoadLook.dress(self, true)
 	_uplights(get_node("Welcome"))
 	_houses()
 	_water()

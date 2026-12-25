@@ -627,6 +627,7 @@ func _town_checks(ok: String) -> void:
 		var gas = await town.get_node("Gas").check(car, player)
 		Engine.time_scale = pace
 		return gas)
+	await CheckRun.part("roads", func(): return RoadLook.check(road, road.path, town))   # the asphalt and paint, and their baked maps still fit the models
 	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
 	await CheckRun.part("water", func(): return await _water_wrong())   # it runs downstream, its banks are solid snow
 	await CheckRun.part("props", func(): return CheckShopProps.run(town))   # the stores' clay props: there, one draw each, off the walkable ground

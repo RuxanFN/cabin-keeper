@@ -63,8 +63,7 @@ func prepare_zone() -> void:
 	_read_path()
 	_bridge_deck()
 	var road_model: Node = $Ground/Road
-	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false):
-		mi.material_override = _asphalt()
+	RoadLook.dress(road_model, false)
 	# the village lane's packed snow (Look_lanesnow) is ground snow like the yard's drive: SnowLook gives it the snow look and
 	# SnowTrails dents it under boots and tyres, lying on Road_lane, its collider, which is never seen
 	for mi in road_model.find_children("Road_lane", "MeshInstance3D", true, false):
@@ -717,19 +716,6 @@ func finish_zone() -> void:
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
 
-## The town street's baked asphalt (build_town.py) on the road surface (build_road.py gives it the same UVs).
-static func _asphalt() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/models/town_street_AsphaltAlbedo.webp")
-	m.roughness_texture = load("res://assets/models/town_street_AsphaltRough.webp")
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	m.normal_enabled = true
-	m.normal_texture = load("res://assets/models/town_street_AsphaltNormal.webp")
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness = 0.8   # damp from the melt after the plough: headlights and lamps smear a soft sheen on it, no puddles
-	return m
-
-
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", Vector2.ONE)
 
@@ -1050,6 +1036,30 @@ func shot_list() -> Array:
 			["f_wild_near.png", Vector3(236, 33, 296), Vector3(258, 27, 352), 5.1],
 			["f_spring.png", Vector3(205, 24, 600), Vector3(188, 15, 616), 5.3],
 			["f_mount_side.png", Vector3(330, 110, 470), Vector3(450, 90, 640), 5.5],
+		]
+	if "--surface" in OS.get_cmdline_user_args():   # the roads themselves: eye level, the driver's seat, the climb, a side road's mouth, then the town's streets
+		var eye := func(k: int, h: float, lat: float) -> Vector3: return path[k] + up * h + path_r(k) * lat
+		var P := pass_path
+		var w: World = get_tree().root.find_children("*", "World", true, false)[0]
+		w.keep_town = true   # shown from the start, not from halfway along the drive
+		w._stream(World.TOWN)
+		return [
+			["r_join.png", eye.call(1, 1.7, 0.0), eye.call(8, 0.0, 0.0), 1.5],
+			["r_seat.png", eye.call(60, 1.5, 1.4), eye.call(75, 0.6, 0.8), 2.0],
+			["r_down.png", eye.call(60, 1.6, 0.6), eye.call(62, 0.0, 0.2), 2.5],
+			["r_edge.png", eye.call(110, 1.4, 1.0), eye.call(113, 0.0, 2.9), 3.0],
+			["r_climb.png", eye.call(190, 1.7, 1.4), eye.call(205, 0.8, 0.8), 3.5],
+			["r_side.png", eye.call(130, 2.2, 0.0), P[8] + up * 0.3, 4.0],
+			["r_pass.png", P[30] + up * 1.7, P[38] + up * 0.6, 4.5],
+			["r_air.png", eye.call(150, 14.0, 6.0), eye.call(165, 0.0, 0.0), 5.0],
+			["s_street.png", town_at * Vector3(-14.0, 1.7, 1.4), town_at * Vector3(6.0, 0.2, 0.6), 6.6],
+			["s_down.png", town_at * Vector3(-3.0, 1.6, 0.8), town_at * Vector3(1.0, 0.0, 0.2), 7.2],
+			["s_kerb.png", town_at * Vector3(24.0, 1.2, 0.0), town_at * Vector3(29.0, 0.0, 3.0), 7.8],
+			["s_main.png", town_at * Vector3(28.0, 1.7, 1.0), town_at * Vector3(44.0, 0.4, -2.4), 8.4],
+			["s_cross.png", town_at * Vector3(130.0, 5.0, -4.0), town_at * Vector3(140.0, 0.0, -11.0), 9.0],
+			["s_cedar.png", town_at * Vector3(140.5, 1.7, 14.0), town_at * Vector3(138.5, 0.2, 38.0), 9.6],
+			["s_air.png", town_at * Vector3(20.0, 16.0, 12.0), town_at * Vector3(32.0, 0.0, -2.0), 10.2],
+			["s_in.png", eye.call(path.size() - 12, 1.7, 1.4), town_at * Vector3(-14.0, 0.3, 0.0), 10.8],
 		]
 	if "--lane" in OS.get_cmdline_user_args():   # the lane down to the far village: from the lookout, the fork, both hairpins, the bottom
 		var L := lane_path
