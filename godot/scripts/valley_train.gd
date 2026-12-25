@@ -26,6 +26,7 @@ const WHISTLE := [120.0, 0.7]               ## m within which it is at its full 
 const ROLL := [30.0, 0.8]
 const LAMPLIGHT := 1.5                      ## the string lights' glow on the bridge's stone by night
 const GLOWS := {"TrainWindow": [0.4, 1.3], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6], "ViaductLamp": [0.4, 2.2], "ViaductBulb": [0.0, 1.0]}   ## level by day, by night
+const CLEAR := 320.0                       ## m without haze, as fog.gdshader leaves the ground and the trees round the bridge: hazed any nearer, it went pale and see-through among them
 
 var track := PackedVector3Array()
 var track_s := PackedFloat32Array()         ## distance along it
@@ -420,7 +421,8 @@ func _light() -> void:
 	var fog: bool = GameState.n.get("event", "") == "fog"
 	for m: ShaderMaterial in _clays.values():   # a dim shape in fog
 		m.set_shader_parameter("haze_k", 0.0 if show_only else 0.36 if fog else 0.18)
-		m.set_shader_parameter("haze_max", 0.8 if fog else 0.7)
+		m.set_shader_parameter("haze_max", 0.8 if fog else 0.3)   # fair weather's as fog.gdshader's
+		m.set_shader_parameter("haze_from", CLEAR)
 		m.set_shader_parameter("lamplight", dark * LAMPLIGHT)
 	if bridge_lights:
 		bridge_lights.visible = dark > 0.01
