@@ -8,8 +8,8 @@ extends CanvasLayer
 ## built hidden, with its processing off. A scene that has a `built` signal spreads its build over frames
 ## (`LoadingScreen.step`), so the view and the engine keep moving. Its road and town (world.gd) load next, only the world and
 ## the snow map running. Then it is shown under the view, which fades into the keeper's.
-## The progress is a little railway across the bottom right (loading_rail.gd): the engine gets as far as the load has, and the halt's
-## signal turns green when the game is ready. A keeper's tip sits bottom left, a new one every TIP_SECS.
+## The view, the progress and the tips are loading_view.gd. The curtain (curtain.gd) draws them in a process of its own, so the load can't
+## make them stutter; without one (not Windows, headless, --check) they are drawn here, between the pieces of the load.
 ## Nothing here holds the game up: the engine's last stretch plays while the picture fades.
 ## `--loading-shot x.png` saves x_0.png a moment after the screen comes up, then one every 6 s (`-- --title --check --loading-shot x.png`).
 
@@ -22,29 +22,10 @@ const BUILD_END := 0.7        ## ...then the new scene's build up to here...
 const WORLD_END := 0.92       ## ...then the road and the town loading, still behind the live view; the swap and the settle fill the rest
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
 const WORLD_MAX := 30.0       ## seconds to wait at most for the world's road and town to load (world.gd settled)
+const STEADY := 20            ## under the curtain: even frames in a row before it lifts...
+const STEADY_MAX := 3.0       ## ...or this many seconds
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
-const FOLLOW := 2.2           ## how quickly the engine closes on the real progress (per second), easing in
-const TIP_SECS := 7.0
 const NIGHT := Color(0.04, 0.05, 0.09)
-const TIP_COLOR := Color("#F8E9CF")
-const TIP_K := 1.2            ## the tip's words, against the HUD's
-const TIPS := [
-	"Your notebook (J) keeps the night's jobs, recipes and notes.",
-	"Stir the soup in steady circles, then season it: salt first, herbs after.",
-	"Set the lantern down with G. E picks it up again.",
-	"E on a curtain draws it shut or opens it.",
-	"Old Halvard pays a quarter more for fish than the notebook does.",
-	"Porch visitors never come in. The polar bear would like a fish.",
-	"A resident with a \"!\" over their head has something to ask you.",
-	"Light the bonfire out back with a log to warm up in the yard.",
-	"Snow left on the porch tonight is still there tomorrow night.",
-	"Wolves only call in the small hours.",
-	"Crouch, and the chickadees let you come closer.",
-	"B opens the shop and Decorate. The first look in each category is free.",
-	"Fresh from the sauna, the hole in the pond ice makes a bracing plunge.",
-	"Tap T to skip a tutorial step, hold it to skip them all.",
-]
-
 static var active := false     ## a loading screen is covering the new scene's build: builds may spread over frames
 static var build_progress := 0.0
 static var covering := false   ## from the build until the picture fades: PerfTune leaves the merge to this screen
@@ -88,28 +69,25 @@ func _warm_shaders() -> void:
 
 var target := ""
 var _args := OS.get_cmdline_user_args()
-var _view: LoadingTrain
+var _view: LoadingView
+var _curtain: Node            ## curtain.gd: the view is drawn in its own process, so nothing here can make it stutter; null without one
 var _cam: Camera3D           ## stays current in the old scene, so the new one's can be held back (_keep_hidden)
-var _ui: Control
-var _rail: LoadingRail
-var _tip: PixelHud.Words
-var _tip_i := 0
 var _fade: ColorRect
 var _loading := false
 var _building := false
 var _next: Node              ## the new scene while it builds, hidden
 var _next_cam: Camera3D      ## the camera the new scene made current while building (the keeper's)
 var _hidden: Array[CanvasLayer] = []   ## the new scene's HUD layers, hidden until it is shown
-var _shown := 0.0             ## progress the engine shows, 0..1; never ahead of the real load
 var _goal := 0.0              ## past the build: how far the swap and the settle have got
-var _speed := 0.0
 var _up := 0.0                ## real seconds the screen has been up
-var _tip_t := 0.0
 var _t := 0.0
 var _shots := 0
 var _last_us := 0
 var _frames: Array[float] = []   ## seconds each took, for the line printed at the end
 var _warmed := false
+var _came := Time.get_ticks_msec()   ## when the screen came up
+var _task := -1              ## the worker thread making the new scene
+static var _unseen := false  ## the curtain is up: nobody sees how long a frame takes
 
 
 func _ready() -> void:
@@ -122,17 +100,28 @@ func _ready() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade)
-	var ok := ResourceLoader.load_threaded_request(target, "PackedScene", true) == OK
+	await _tween(_fade, "color:a", 1.0, DIP_OUT)
+	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": GameState.settings, "in": DIP_IN}):
+		_curtain = Boot.curtain
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back
+		Engine.max_fps = 480
+		_unseen = true
+	if target.ends_with("/mountain_inn.tscn"):
+		GameState.load_ahead()
+		SledRun.line()   # shared by the threads below: filled before two of them ask at once
+		Fx.noise()
+		Fx.bumps()
+		if DisplayServer.get_name() != "headless":
+			load("res://scripts/town_life.gd").warm_ahead()   # (by path: the title knows this class, and would load the town with it)
+	var ok := ResourceLoader.load_threaded_get_status(target) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE \
+		or ResourceLoader.load_threaded_request(target, "PackedScene", true) == OK   # after the dip, which it would make stutter
 	if not ok:
 		push_error("loading screen: can't load %s" % target)
-	await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	if not ok:
 		_leave(null)
 		return
 	var host := get_tree().current_scene
 	if host is Node3D:
-		_view = LoadingTrain.new()
-		add_child(_view)
 		_cam = Camera3D.new()
 		host.add_child(_cam)
 		_cam.make_current()
@@ -144,13 +133,17 @@ func _ready() -> void:
 		bg.color = NIGHT
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
-	_build_ui()
+	if not _curtain:
+		_view = LoadingView.new()
+		_view.with_train = host is Node3D
+		add_child(_view)
 	move_child(_fade, -1)
 	_loading = true
 	_process(0.0)   # the camera is in place before the first frame shows
 	await get_tree().process_frame   # the new view's first frames (shadows, shaders) render under the dark
 	await get_tree().process_frame
-	_tween(_fade, "color:a", 0.0, DIP_IN)
+	if not _curtain:
+		_tween(_fade, "color:a", 0.0, DIP_IN)
 	await _warm_shaders()
 	_warmed = true
 
@@ -158,6 +151,7 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if not _loading and not _building:
 		return
+	load("res://scripts/world.gd").build_ahead()
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)   # --check runs the title at time_scale 4
 	_up += real_dt
 	var now := Time.get_ticks_usec()   # not dt: the engine cuts that short in a slow frame
@@ -171,7 +165,7 @@ func _process(dt: float) -> void:
 		print("loading screen shot saved to %s" % path)
 	_t += real_dt
 	if _building:
-		_tick_ui(real_dt, maxf(_goal, LOAD_PART + (BUILD_END - LOAD_PART) * build_progress))
+		_tick(real_dt, maxf(_goal, LOAD_PART + (BUILD_END - LOAD_PART) * build_progress))
 		_keep_hidden()
 	if _cam:
 		NightClock.hold = HOUR
@@ -185,27 +179,22 @@ func _process(dt: float) -> void:
 		_leave(null)
 		return
 	var real: float = 1.0 if st == ResourceLoader.THREAD_LOAD_LOADED else float(p[0]) if p.size() > 0 else 0.0
-	_tick_ui(real_dt, real * LOAD_PART)
-	if st == ResourceLoader.THREAD_LOAD_LOADED and _up >= MIN_SHOW and _warmed:
+	_tick(real_dt, real * LOAD_PART)
+	if st == ResourceLoader.THREAD_LOAD_LOADED:
 		_loading = false
 		_leave(ResourceLoader.load_threaded_get(target))
+
+
+func _tick(real_dt: float, goal: float) -> void:
+	if _curtain:
+		_curtain.tell({"goal": goal})
+	elif _view:
+		_view.tick(real_dt, goal)
 
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey or e is InputEventMouseButton:
 		get_viewport().set_input_as_handled()   # nothing reaches the old or new scene while this is up
-
-
-func _tick_ui(real_dt: float, goal: float) -> void:
-	_tip_t += real_dt
-	if _tip_t >= TIP_SECS:
-		_tip_t = 0.0
-		_next_tip()
-	var was := _shown
-	_speed = lerpf(_speed, (goal - _shown) * FOLLOW, 1.0 - exp(-real_dt * 5.0))   # it gathers way and brakes, no jerks
-	_shown = clampf(_shown + _speed * real_dt, was, maxf(was, goal))
-	_rail.at = _shown
-	_rail.tick(real_dt, (_shown - was) / maxf(real_dt, 0.0001))
 
 
 ## Spread a build over frames under the loading screen: `await LoadingScreen.step(0.4)` sets the engine's build share and
@@ -218,10 +207,26 @@ static func step(progress: float) -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
+## Work a frame may do under this screen, in microseconds: four times as much while the curtain hides the game's own frames.
+static func budget(us: int) -> int:
+	return us * 4 if _unseen else us
+
+
+func _exit_tree() -> void:
+	_unseen = false
+	if _building and covering:   # the game is closing: its worker threads wait on this one's rendering queue (world.gd stop)
+		while _task != -1 and not WorkerThreadPool.is_task_completed(_task):
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+	if _loading or _building and covering:
+		load("res://scripts/world.gd").stop()
+		load("res://scripts/town_life.gd").stop()
+
+
 ## Make the new scene behind the live loading view, then swap. The screen never goes blank.
 func _leave(packed: PackedScene) -> void:
 	var old := get_tree().current_scene
-	if _view == null:   # no live view: a plain dark cover
+	if _cam == null and not _curtain:   # no live view: a plain dark cover
 		await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	if old:
 		old.process_mode = Node.PROCESS_MODE_DISABLED   # its Cooking and Cocoa would hang their prompts on the new scene's guests (found by group)
@@ -234,15 +239,21 @@ func _leave(packed: PackedScene) -> void:
 	if packed == null:
 		packed = load(target)
 	var made: Array[Node] = []   # instanced and prepared off the tree on a worker thread, so the view never waits for it
-	var task := WorkerThreadPool.add_task(func():
+	var make := func():
 		var n := packed.instantiate()
 		if n.has_method("prepare"):
 			n.prepare()
-		made.append(n))
-	while not WorkerThreadPool.is_task_completed(task):
+		made.append(n)
+	if _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
+		make.call()
+	else:
+		_task = WorkerThreadPool.add_task(make, true)
+	while (_task != -1 and not WorkerThreadPool.is_task_completed(_task)) or not _warmed or Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
 		build_progress = move_toward(build_progress, 0.25, get_process_delta_time() * 0.1)
 		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	_next = made[0]
 	_next.process_mode = Node.PROCESS_MODE_DISABLED   # nothing moves, falls or thinks until it is shown; its bodies stay out of physics
 	if _next is Node3D:
@@ -304,19 +315,43 @@ func _leave(packed: PackedScene) -> void:
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
 	for tune: PerfTune in _next.get_children().filter(func(n): return n is PerfTune):
-		await tune.batch(12000)
+		await tune.batch(budget(12000))
 	_goal = 1.0
-	_rail.ready_ = true
+	if _view:
+		_view.done()
 	Engine.max_physics_steps_per_frame = catch_up
 	covering = false
 	print("loading: %.1f s, %d frames, %d over 50 ms, %d over 100 ms, the worst %.0f ms" % [_frames.reduce(func(a, b): return a + b, 0.0), _frames.size(), _frames.filter(func(f): return f > 0.05).size(),
 		_frames.filter(func(f): return f > 0.1).size(), _frames.max() * 1000.0])
+	if _curtain:
+		visible = false
+		Quality.display()
+		await _steady()   # the game draws under the curtain first, or its first frames would show through the fade
+		await _curtain.lift({"do": "arrive", "secs": ARRIVE})
+		Boot.drop_curtain()
+		queue_free()
+		return
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
-	for c in get_children():
-		t.tween_property(c, "modulate:a", 0.0, ARRIVE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if c == _ui else Tween.EASE_IN_OUT)   # the signal shows its green a moment
+	if _view:
+		_view.leave(t, ARRIVE)
 	t.tween_property(_fade, "color:a", 0.0, ARRIVE)
 	await t.finished
 	queue_free()
+
+
+## Wait until the game's frames come evenly: STEADY in a row close to the usual one, or STEADY_MAX seconds.
+func _steady() -> void:
+	var usual := 0.02
+	var good := 0
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	while good < STEADY and Time.get_ticks_usec() - t0 < STEADY_MAX * 1000000.0:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var dt := (now - last) / 1000000.0
+		last = now
+		usual = lerpf(usual, dt, 0.1)
+		good = good + 1 if dt < maxf(usual * 1.6, 0.012) else 0
 
 
 ## The scene's visible parts, the inn's furniture one by one: what the swap takes down or puts up a few a frame.
@@ -390,74 +425,3 @@ func _tween(obj: Object, prop: String, to: float, secs: float) -> void:
 	var t := create_tween().set_ignore_time_scale(true)
 	t.tween_property(obj, prop, to, secs)
 	await t.finished
-
-
-# --- the words and the lights ---------------------------------------------------------------------
-
-func _build_ui() -> void:
-	_ui = Control.new()
-	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_ui)
-	_corner(0.0, Vector2(0.62, 0.52), 0.62)   # the words' corner darkens softly, the railway's a little
-	_corner(1.0, Vector2(0.50, 0.40), 0.42)
-	_rail = LoadingRail.new()
-	_rail.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rail.offset_right = -floorf(_margin().x / PixelUi.px()) * PixelUi.px()
-	_rail.offset_bottom = -floorf(_margin().y / PixelUi.px()) * PixelUi.px()
-	_ui.add_child(_rail)
-	var tip_box := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer   # floating like the HUD: outlined pixel words
-	tip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tip_box.anchor_top = 1.0
-	tip_box.anchor_bottom = 1.0
-	tip_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var k := PixelUi.px()
-	tip_box.offset_left = floorf(_margin().x / k) * k
-	tip_box.offset_bottom = -floorf(_margin().y / k) * k
-	_ui.add_child(tip_box)
-	tip_box.add_child(PixelHud.text("KEEPER'S TIP", PixelUi.GOLD))
-	_tip_i = randi() % TIPS.size()
-	_tip = PixelHud.text(TIPS[_tip_i], TIP_COLOR, true)
-	_tip.k = TIP_K
-	_tip.wrap = mini(300, int((_ui.get_viewport_rect().size.x - _margin().x * 2.0) / k - LoadingRail.art_size().x - 24.0))   # art pixels: up to the railway on a narrow screen
-	tip_box.add_child(_tip)
-
-
-func _next_tip() -> void:
-	var t := create_tween().set_ignore_time_scale(true)
-	t.tween_property(_tip, "modulate:a", 0.0, 0.4)
-	t.tween_callback(func():
-		_tip_i = (_tip_i + 1) % TIPS.size()
-		_tip.text = TIPS[_tip_i])
-	t.tween_property(_tip, "modulate:a", 1.0, 0.5)
-
-
-## Screen margins: 6% of the width (at least 28 px) and 7% of the height.
-func _margin() -> Vector2:
-	var s := _ui.get_viewport_rect().size
-	return Vector2(maxf(28.0, roundf(s.x * 0.06)), maxf(20.0, roundf(s.y * 0.07)))
-
-
-## A soft dark patch in a bottom corner, so the words read over the snow. `size` is in windows.
-func _corner(x: float, part: Vector2, dark: float) -> void:
-	var g := Gradient.new()
-	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
-	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	g.colors = PackedColorArray([Color(0.015, 0.02, 0.05, dark), Color(0.015, 0.02, 0.05, dark * 0.55), Color(0.015, 0.02, 0.05, 0.0)])
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(x, 1.0)
-	tex.fill_to = Vector2(1.0 - x, 1.0)
-	tex.width = 256
-	tex.height = 256
-	var r := TextureRect.new()
-	r.texture = tex
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.anchor_left = 0.0 if x == 0.0 else 1.0 - part.x
-	r.anchor_right = part.x if x == 0.0 else 1.0
-	r.anchor_top = 1.0 - part.y
-	r.anchor_bottom = 1.0
-	_ui.add_child(r)

@@ -124,11 +124,13 @@ static func sun(l: DirectionalLight3D) -> void:
 ## Shadows on Low: a lamp that draws the whole inn into its six shadow faces (the porch light, 3 million triangles) sees only the box inside
 ## the log walls (Fire.LAMP_LAYER), which keeps its light out of the room.
 static func lamp(l: Light3D) -> void:
-	if not l is OmniLight3D or not l.shadow_enabled or l.shadow_caster_mask == Fire.WALL_LAYER:
+	var fire: GDScript = load("res://scripts/fire.gd")   # not by their class names: GameState needs this script first of all, and they pull in the whole game (5 s, see boot.gd)
+	var tune: GDScript = load("res://scripts/perf_tune.gd")
+	if not l is OmniLight3D or not l.shadow_enabled or l.shadow_caster_mask == fire.WALL_LAYER:
 		return
 	if not l.has_meta("casters"):
 		l.set_meta("casters", l.shadow_caster_mask)
-	l.shadow_caster_mask = Fire.LAMP_LAYER if pick("q_shadow") == 0 else l.get_meta("casters") & ~PerfTune.FAR_LAYER
+	l.shadow_caster_mask = fire.LAMP_LAYER if pick("q_shadow") == 0 else l.get_meta("casters") & ~tune.FAR_LAYER
 
 
 ## How much of the town's background crowd is out, 0..1.

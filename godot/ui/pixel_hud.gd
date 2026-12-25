@@ -200,7 +200,7 @@ class Words extends Control:
 		_measure()
 
 	func _font() -> Font:
-		return load(UiStyle.UI_800) if body else PixelUi.pixel_font()
+		return UiStyle.font(UiStyle.UI_800) if body else PixelUi.pixel_font()   # kept by UiStyle: a font nobody holds goes as soon as it has drawn, and its letters turn into blocks
 
 	func _size() -> int:
 		if body:
