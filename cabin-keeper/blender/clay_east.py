@@ -137,7 +137,7 @@ def boxes_of(c, n, w, h, d, cols, gap=.012, z=0): [c.box(((k - (n - 1) / 2) * (w
 def mug(c, col): c.cup((0, 0, 0), .042, .09, col, .006, .038, fill=0x4A2A1A); c.torus((.052, 0, .045), .026, .008, col, axis=1)
 def flag(c, H, cols, cloth=(.62, 1.05)):   # an indoor flag on its stand; cols: three stripes
     c.lathe([(0, 0), (.16, 0), (.15, .05), (.03, .07), (0, .07)], wood(BRASS, 0x86622A), r=.008); c.rod((0, 0, .05), (0, 0, H), .018, wood(OAK, OAK2)); c.ball((0, 0, H + .03), .040, BRASS); w, h = cloth
-    c.P(lambda x, y, z: soft([np.abs(x - w * .38) - w * .36 + .10 * ss(H - z, 0, h), np.abs(y + .03 * np.sin(x * 24 + z * 2)) - .012, np.abs(z - H + h / 2 + .05 + x * .25) - h / 2], .012), lambda x, y, z: pick(cols, np.clip((x + .02) / w * 1.25, 0, .999)), (-.02, w, -.06, .06, H - h - .35, H), .003)
+    c.P(lambda x, y, z: soft([np.abs(x - w * .38) - w * .36 + .10 * ss(H - z, 0, h), np.abs(y + .052 * np.sin(x * 26 + z * 2.6) + .012 * np.sin(x * 57)) * .62 - .010, np.abs(z - H + h / 2 + .05 + x * .25) - h / 2], .012), lambda x, y, z: pick(cols, np.clip((x + .02) / w * 1.25, 0, .999)), (-.02, w, -.085, .085, H - h - .35, H), .003)
 def cot(c, blanket=0x6E7B86): [c.rod((x, y, 0), (x, y, .42), .022, IRON) for x in (-.93, .93) for y in (-.33, .33)]; c.box((0, 0, .36), (1.92, .70, .05), IRON, .015); c.box((0, 0, .40), (1.86, .66, .13), CREAM, .05); c.box((.22, 0, .42), (1.40, .70, .13), wood(blanket, mixhex(blanket, .7)), .05); c.box((-.70, 0, .50), (.36, .50, .11), 0xF6F2EA, .05)
 def couch(c, L, col, dark):
     q = wood(col, dark, 7, .5); c.box((0, 0, .08), (L, .82, .26), q, .06); c.box((0, .32, .20), (L, .22, .66), q, .09); n = max(2, round(L / .72)); w = (L - .40) / n

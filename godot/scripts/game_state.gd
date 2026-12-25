@@ -72,7 +72,7 @@ func fresh_game() -> Dictionary:
 		"earned": 0, "guestsServed": 0, "starSum": 0, "ratings": 0,
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
-		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [],
+		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",
 		"fishTold": false, "friends": {}, "hasAxe": false, "hasRod": false, "hasShovel": false, "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
@@ -80,6 +80,7 @@ func fresh_game() -> Dictionary:
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
+		"food": [], "togo": [],   # 2.0: bought in town, in your hands and to carry home (town_food.gd)
 		"tickets": 0, "prizes": {}, "photos": [],   # 2.0: PhotoMode's album, and the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}
 

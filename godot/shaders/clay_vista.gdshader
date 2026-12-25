@@ -11,6 +11,7 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rough = 0.8;
 uniform float haze_k = 0.18;
 uniform float haze_max = 0.7;
+uniform float haze_from = 0.0;   // m from the eye that stay clear
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.74, 0.36);
 uniform float lamplight = 0.0;   // the bridge's string lights on its stone, baked in UV2.x (build_viaduct.py lit); 0 for everything else
 varying vec3 cp;   // the model's own space, in metres
@@ -54,7 +55,7 @@ void fragment() {
 	SPECULAR = 0.35;
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
-	float haze = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
+	float haze = ck_fog.a * ck_fog_drive.x * haze_k * max(length(VERTEX) - haze_from, 0.0);
 	FOG = vec4(fogc, min(1.0 - exp(-haze * haze), haze_max));
 }
 

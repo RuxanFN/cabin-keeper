@@ -67,6 +67,8 @@ static func _wrong(train: ValleyTrain, player: Node3D) -> String:
 		_at(train, h[0])
 		if not is_equal_approx(stone.get_shader_parameter("lamplight"), h[1]):
 			return "train: the bridge's glow is %s at %s h" % [stone.get_shader_parameter("lamplight"), h[0]]
+	if stone.get_shader_parameter("haze_from") != ValleyTrain.CLEAR:
+		return "train: the bridge is hazed nearer than the ground round it"
 	var got := _day(train)
 	if got != ValleyTrain.SLOTS:
 		return "train: a day should start one crossing at each of %s, got %s" % [ValleyTrain.SLOTS, got]

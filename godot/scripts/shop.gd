@@ -8,38 +8,13 @@ const ITEMS := [
 	{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
 	{"id": "record", "name": "Record: Winter Lofi", "price": 15},
 ]
-## hud._buy: "stock" adds pantry baskets (g.stock), "gift" sets g.gifts[...] (the record player plays once you own records)
+## The food places (diner, coffee shop, bakery...) sell off a menu instead: data/menus.gd, food_counter.gd.
+## hud._buy: "stock" adds pantry baskets (g.stock), "food" goes in the keeper's hands (town_food.gd), "gift" sets g.gifts[...] (the record player plays once you own records)
 const STOCK := {
 	"grocery": [
 		{"id": "basket", "name": "Pantry basket", "price": 6, "stock": 1},
 		{"id": "crate", "name": "Crate of groceries", "price": 25, "stock": 5},
 		{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
-	],
-	"diner": [   # a coffee you drink at the counter (hud._buy); pies to go fill the pantry like the grocery's baskets
-		{"id": "coffee", "name": "Cup of coffee", "price": 1, "drink": "coffee"},
-		{"id": "pie", "name": "A pie to go", "price": 7, "stock": 1},
-		{"id": "pies", "name": "Box of three pies", "price": 18, "stock": 3},
-	],
-	"cafe": [   # the coffee shop: cups drunk at the counter, pastries to go fill the pantry
-		{"id": "coffee", "name": "Cup of coffee", "price": 2, "drink": "coffee", "line": "Strong and hot. Just what the cold called for."},
-		{"id": "cappuccino", "name": "Cappuccino", "price": 3, "drink": "cappuccino", "line": "Warm foam on a snowy day. Lovely."},
-		{"id": "pastries", "name": "Box of pastries", "price": 8, "stock": 1},
-	],
-	"bakery": [   # a roll eaten warm at the counter (hud._buy's "drink" path); bread and cookies to go fill the pantry
-		{"id": "roll", "name": "Cinnamon roll", "price": 2, "drink": "roll", "line": "Still warm from the oven. Worth the drive."},
-		{"id": "loaf", "name": "Loaf of bread", "price": 4, "stock": 1},
-		{"id": "cookies", "name": "Box of cookies", "price": 9, "stock": 2},
-	],
-	"gas": [   # Hollis Oil & Gas's counter (gas_station.gd): a coffee or a slush drunk on the spot, snacks to go fill the pantry
-		{"id": "coffee", "name": "Cup of gas station coffee", "price": 1, "drink": "coffee", "line": "Burnt, bitter and hot. Exactly right on a cold road."},
-		{"id": "slush", "name": "Cherry slush", "price": 1, "drink": "slush", "line": "Brain freeze in a snowstorm. Worth it."},
-		{"id": "snacks", "name": "Bag of road snacks", "price": 4, "stock": 1},
-	],
-	"icecream": [   # The Scoop on Shore Lane: a cone or a sundae eaten at the counter, a pint to go fills the pantry
-		{"id": "cone", "name": "Soft-serve cone", "price": 2, "drink": "cone", "line": "Ice cream in a snowstorm. No regrets."},
-		{"id": "sundae", "name": "Hot fudge sundae", "price": 4, "drink": "sundae", "line": "Hot fudge, cold hands. Perfect."},
-		{"id": "shake", "name": "Maple milkshake", "price": 3, "drink": "shake", "line": "Thick enough to stand a spoon in. Tastes like the trees out front."},
-		{"id": "pint", "name": "Pint to take home", "price": 5, "stock": 1},
 	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
@@ -72,43 +47,34 @@ const STOCK := {
 
 ## The east side (Christian 2026-12-24; blender/east_shops.py)
 const EAST := {
-	"cinema": [
-		{"id": "ticket", "name": "Ticket for the matinee", "price": 3, "drink": "ticket", "line": "Front row for Snowed In. The moose steals every scene."},
-		{"id": "popcorn", "name": "Tub of popcorn", "price": 4, "drink": "popcorn", "line": "Buttered to the very bottom. That's how you know they care."},
-		{"id": "candy", "name": "Box of caramels to take home", "price": 5, "stock": 1},
-	],
 	"pets": [
 		{"id": "puppy", "name": "Say hello to the puppies", "price": 0, "drink": "puppy", "line": "One fell asleep on my boot. I live here now."},
 		{"id": "fish", "name": "Watch the fish tanks", "price": 0, "drink": "fish", "line": "Round and round they go. Best show in town, and no ticket."},
 		{"id": "seed", "name": "Handful of seed for the birds", "price": 1, "drink": "seed", "line": "Scattered it out front. The chickadees had it gone in a minute."},
 	],
 	"police": [
-		{"id": "donut", "name": "Take a donut", "price": 0, "drink": "donut", "line": "Maple glazed. The sign did say help yourself."},
+		{"id": "donut", "name": "Take a donut", "price": 0, "food": true, "line": "Maple glazed. The sign did say help yourself."},
 		{"id": "notices", "name": "Read the notice board", "price": 0, "drink": "notices", "line": "Wanted: whoever keeps putting scarves on the statues. Reward: one scarf."},
 		{"id": "lost", "name": "Look through the lost and found", "price": 0, "drink": "lost", "line": "Eleven left mittens and a trombone. Quiet week."},
 	],
 	"fire": [
-		{"id": "chili", "name": "Bowl of station chili", "price": 1, "drink": "chili", "line": "Hot enough to need a fire crew. Handy, that."},
+		{"id": "chili", "name": "Bowl of station chili", "price": 1, "food": true, "line": "Hot enough to need a fire crew. Handy, that."},
 		{"id": "engine", "name": "Admire the engine", "price": 0, "drink": "engine", "line": "Polished so bright I can see my hat in it."},
 	],
-	"burger": [
-		{"id": "burger", "name": "Lil Antler burger (no moose)", "price": 3, "drink": "burger", "line": "Two hands, three napkins. No moose were bothered."},
-		{"id": "fries", "name": "Fries", "price": 2, "drink": "fries", "line": "Hot, salty, gone."},
-		{"id": "sack", "name": "Sack of burgers to go", "price": 10, "stock": 2},
-	],
-	"pizza": [
-		{"id": "slice", "name": "Slice of the Avalanche", "price": 2, "drink": "slice", "line": "The cheese just kept going. So did I."},
-		{"id": "pie", "name": "An Avalanche to go", "price": 8, "stock": 1},
-		{"id": "pies", "name": "Three pies for the inn", "price": 21, "stock": 3},
+	"music": [   # Loose Strings (shop_music.gd): the acoustic is the keeper's to play anywhere (guitar.gd)
+		{"id": "guitar", "name": "Acoustic guitar (F to play)", "price": 60, "gift": "guitar"},
+		{"id": "kazoo", "name": "A kazoo", "price": 1, "drink": "kazoo", "line": "Played it all the way to the door. Frankie held it open."},
+		{"id": "drums", "name": "Have a go on the drums", "price": 0, "drink": "drums", "line": "One fill, two dropped sticks, one very polite round of applause."},
+		{"id": "wanted", "name": "Read the band board", "price": 0, "drink": "wanted", "line": "Drummer wanted. Must own van. Under it: van wanted, must own drummer."},
 	],
 	"doctor": [
 		{"id": "checkup", "name": "Have a check-up", "price": 0, "drink": "checkup", "line": "Fit as a fiddle. Doctor's orders: soup, sleep, and a hat."},
-		{"id": "lolly", "name": "Take a lollipop", "price": 0, "drink": "lolly", "line": "Cherry. I was very brave."},
+		{"id": "lolly", "name": "Take a lollipop", "price": 0, "food": true, "line": "Cherry. I was very brave."},
 		{"id": "magazine", "name": "Read an old magazine", "price": 0, "drink": "magazine", "line": "Ten Tips for a Perfect Snowman. It's from eleven winters ago. Still sound."},
 	],
 }
-const PROMPTS := {"cinema": "E: ask at the snack counter", "pets": "E: ask at the counter", "police": "E: ask at the front desk", "fire": "E: see what's cooking",
-	"burger": "E: order at the counter", "pizza": "E: order at the counter", "doctor": "E: ring the bell"}
+const PROMPTS := {"pets": "E: ask at the counter", "police": "E: ask at the front desk", "fire": "E: see what's cooking",
+	"music": "E: ask at the counter", "doctor": "E: see the doctor"}
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
 ## town's streaming enough that the check's car reached the bay before the town (and its ground) was there.
@@ -117,7 +83,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), the east side's seven (EAST), "hardware" (the upgrade board), "post" (a crate), "clothing" (the wardrobe)
+@export var kind := ""   ## "" (ITEMS), "grocery", "library", "townhall", "arcade", "church" or "records" (STOCK), "pets", "police", "fire", "music" or "doctor" (EAST), a food place (Menus.PLACES), "hardware" (the upgrade board), "post" (a crate), "clothing" (the wardrobe)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 @export var door_x := 0.0   ## the front door's middle along the front
 
@@ -132,6 +98,7 @@ var clerk: Guest:
 var closing: bool:
 	get: return _clerk != null and _clerk.closing
 var _clerk: TownClerk
+var food: FoodCounter       ## a food place's counter, with its menu
 var _lights := {}           ## OmniLight3D -> its open energy
 var _was_open := true
 
@@ -149,6 +116,9 @@ func _ready() -> void:
 		for l in find_children("*", "OmniLight3D", false, false):
 			_lights[l] = (l as OmniLight3D).light_energy
 	add_child(door)
+	if Menus.PLACES.has(kind):
+		food = FoodCounter.new(kind)
+		add_child(food)
 	if sign:
 		sign.set_meta("moves", true)   # it turns over at closing time (StaticBatch)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
@@ -220,8 +190,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: look at the upgrades" if _board() else ""
 	if kind == "post":
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
-	if kind == "diner" or kind == "cafe" or kind == "bakery" or kind == "icecream":
-		return "E: order at the counter"
+	if food:
+		return food.prompt()
 	if kind == "clothing":
 		return "E: try something on"
 	if PROMPTS.has(kind):
@@ -242,10 +212,16 @@ func interact(_player: Node3D) -> void:
 		return
 	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
 	var life := get_parent().get_node_or_null("Life") as TownLife
+	if food and (food.asked or clerk == null):   # the menu, or the clerk on a break
+		food.use("", title, [])
+		return
 	if TownFolk.CLERKS.has(kind) and life and mgr and mgr.convo and clerk:
 		var C: Dictionary = TownFolk.CLERKS[kind]
 		var first: bool = int(GameState.g.townMetDay.get(C.key, -1)) != int(GameState.g.night)
 		life.meet(C.key)
+		if food:
+			food.use(C.name, C.role, C.hello if first else C.again)
+			return
 		if mgr.convo.start_voice(C.name, C.role, C.hello if first else C.again, _serve):
 			return
 	_serve()
@@ -281,8 +257,8 @@ func _board() -> UpgradeBoard:
 	return null
 
 
-## The --check harness (world.gd): walk in through the front door from the step outside, then open the counter's panel.
-## Puts the keeper back. "" when it works.
+## The --check harness (world.gd): walk in through the front door from the step outside, then open the counter's panel
+## (a food place: be asked for an order; check_town_food.gd does the rest). Puts the keeper back. "" when it works.
 func walk_in_check(player: Node3D) -> String:
 	var at := player.global_position
 	player.global_position = to_global(Vector3(door_x, 0.3 + counter.y, 2.2))   # on the step outside the door (local +z is out front)
@@ -299,13 +275,20 @@ func walk_in_check(player: Node3D) -> String:
 	else:
 		player.global_position = to_global(counter) + Vector3(0, 0.3, 0)
 		await get_tree().physics_frame
-		if _clerk:
+		if food:
+			interact(player)
+		elif _clerk:
 			_serve()   # the greeting before it is CheckTownLife.clerks'
 		else:
 			interact(player)
 		var hud := get_tree().get_first_node_in_group("hud")
 		var mirror := find_children("*", "WardrobeScreen", false, false)
-		if not mirror.is_empty():
+		if food:
+			var convo: Conversations = get_tree().get_first_node_in_group("guests_mgr").convo
+			if not convo.on:
+				why = "%s: E at the counter, and nobody asked for an order" % title
+			convo.end()
+		elif not mirror.is_empty():
 			mirror[0].close()
 		elif hud == null or not hud._shop.visible:
 			why = "%s: E at the counter opened no panel" % title

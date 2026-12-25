@@ -52,6 +52,13 @@ def lumpy(h, dark, amt=.35, f=50): return lambda x, y, z: mix(paint(len(x), h), 
 # ---------------------------------------------------------------- parts: P(distance, colour, box, fillet)
 PARTS = []
 def P(d, col, box, k=.003): PARTS.append((d, col if callable(col) else (lambda x, y, z, h=col: paint(len(x), h)), box, k))
+METAL = {}   # part -> how rough: polished metal, not clay (stage2 bakes it from the RM colours); .6 metal, as pure metal is black indoors
+def metal(n0, rough=.35):   # every part from PARTS[n0] on
+    for i in range(n0, len(PARTS)): METAL[i] = rough
+def lift(n0, s=1.0, dz=0.0, z0=.728):   # every part from PARTS[n0] on, made s times the size about the chin and moved up by dz
+    for i in range(n0, len(PARTS)):
+        d, col, b, k = PARTS[i]; back = lambda x, y, z: (x / s, y / s, (z - z0 - dz) / s + z0)
+        PARTS[i] = (lambda x, y, z, d=d, back=back: s * d(*back(x, y, z)), lambda x, y, z, col=col, back=back: col(*back(x, y, z)), tuple(v * s for v in b[:4]) + tuple((v - z0) * s + z0 + dz for v in b[4:]), k * s)
 def front(f, x, z):   # where a surface is, seen from the front: to set things on it
     y = np.linspace(-.25, 0, 1000); return float(y[np.argmax(f(np.full(1000, x), y, np.full(1000, z)) < 0)])
 def behind(f, x, z): return -front(lambda u, y, w: f(u, -y, w), x, z)   # the same from the back
@@ -85,13 +92,13 @@ away = lambda p: p - HC
 class Head:
     """Skull, ears, nose, cheeks, painted eyes and smile, brows and neck. jaw: its half width, depth and height;
     tint(colours, x, y, z): anything more on the skin (stubble, freckles, grease)."""
-    def __init__(h, skin, warm, brow, jaw=(.101, .090, .078), nose=(.0165, .0180, .0135), mouth=(.7800, .0215, 11), ex=.0365, ez=.8420, brows=((.0190, .8735), (.0360, .8765), (.0550, .8680)), bw=.0070, lip=0x3A1A14, tint=None):
+    def __init__(h, skin, warm, brow, jaw=(.101, .090, .078), nose=(.0165, .0180, .0135), mouth=(.7800, .0215, 11), ex=.0365, ez=.8420, brows=((.0190, .8735), (.0360, .8765), (.0550, .8680)), bw=.0070, lip=0x3A1A14, tint=None, ears=True):
         h.jaw = jaw; mz, mw, mk = mouth; sk = h.skull
         smile = lambda x, z: np.abs(z - (mz - .0035 + mk * x * x)) + 40 * np.maximum(np.abs(x) - mw, 0)
         def face(x, y, z):
             d = smin(sk(x, y, z), ell(x, y, z, (0, -.108 + (.0180 - nose[1]), .8175), nose), .010); u = np.abs(x)
             d = d - .0035 * np.where(y < 0, bump(u, .058, .020) * bump(z, .812, .014), 0)
-            e = smax(ell(u, y, z, (.1160, .004, EAR), (.0270, .0190, .0330)), -ell(u, y, z, (.1270, -.0150, EAR + .002), (.0150, .0130, .0210)), .007)
+            e = smax(ell(u, y, z, (.1160, .004, EAR), (.0270, .0190, .0330)), -ell(u, y, z, (.1270, -.0150, EAR + .002), (.0150, .0130, .0210)), .007) if ears else np.full(np.shape(x), 9.)   # none under a hood or a helmet
             return smin(d, e, .008) + np.where(y < -.04, .0035 * np.exp(-(smile(x, z) / .0030) ** 2), 0)
         def col(x, y, z):
             c = paint(len(x), skin); f = y < -.03; u = np.abs(x)
@@ -174,7 +181,7 @@ def patch(on_, word, cx, cz, col, ink, w=.0290, h=.0150, px=.0032, tilt=.34, thi
     Y0 = front(on_, cx, cz) - lift
     P(lambda x, y, z: smax((np.hypot((x - cx) / w, (z - cz) / h) - 1) * h, np.abs(y - Y0 - tilt * (x - cx)) - thick, .002),
       lambda x, y, z: mix(mix(paint(len(x), col), ink, 1.0 * (np.hypot((x - cx) / w, (z - cz) / h) > .86)), ink, 1.0 * letters(word, x, z, cx, cz, px)), (cx - w - .01, cx + w + .01, Y0 - .03, Y0 + .03, cz - h - .01, cz + h + .01), .0005)
-FONT = {'D': (6, 5, 5, 5, 6), 'O': (7, 5, 5, 5, 7), 'T': (7, 2, 2, 2, 2), 'R': (6, 5, 6, 5, 5), 'A': (2, 5, 7, 5, 5), 'Y': (5, 5, 2, 2, 2), 'E': (7, 4, 6, 4, 7), 'L': (4, 4, 4, 4, 7)}
+FONT = {'D': (6, 5, 5, 5, 6), 'O': (7, 5, 5, 5, 7), 'T': (7, 2, 2, 2, 2), 'R': (6, 5, 6, 5, 5), 'A': (2, 5, 7, 5, 5), 'Y': (5, 5, 2, 2, 2), 'E': (7, 4, 6, 4, 7), 'L': (4, 4, 4, 4, 7), 'U': (5, 5, 5, 5, 7)}
 def letters(word, x, z, cx, cz, px):   # 1 where a small block letter is, seen from the front
     i = np.floor((x - cx) / px + len(word) * 2 - .5).astype(int); j = np.floor((cz - z) / px + 2.5).astype(int); on = np.zeros(np.shape(x), bool)
     for n, ch in enumerate(word):
@@ -352,7 +359,11 @@ def scene(parts, x, y, z, own=False):
     return (d, idx, nxt - near) if own else d + .0005 * noise(x, y, z, 42)   # hand-pressed, never quite true
 B = 24
 LO = np.array([-.51, -.19, -.012]); N = np.ceil(np.array([1.02, .39, 1.04]) / VOX / B).astype(int) * B
-def mesh(name, parts, tris=0):
+def roomy():   # the grid grown to hold every part: a tall hat, a wide brim, a pack
+    global LO, N
+    lo = np.minimum(LO, np.min([[p[2][0], p[2][2], -9] for p in PARTS], 0).clip([-.51, -9, -.012])) if PARTS else LO
+    lo[2] = -.012; hi = np.maximum(LO + N * VOX, np.max([[p[2][1], p[2][3], p[2][5]] for p in PARTS], 0) + .01); LO, N = lo, np.ceil((hi - lo) / VOX / B).astype(int) * B
+def mesh(name, parts, tris=0, first=0):
     G = np.empty(tuple(N), np.float32)
     def block(ijk):
         c = LO + (np.array(ijk) + B / 2) * VOX; r = B * VOX * .87
@@ -368,16 +379,17 @@ def mesh(name, parts, tris=0):
         for j in range(4): np.add.at(vn, quads[:, j], fn)
         vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]
         if np.mean(scene(parts, *(pts[::997] + vn[::997] * .003).T)) < 0: vn = -vn; quads = quads[:, ::-1]
-        o = np.argsort((pts[:, 2] // .04) * 1e4 + (pts[:, 0] // .04) * 100 + pts[:, 1] // .04); cols = np.empty((len(pts), 4), np.float32); cols[:, 3] = 1
+        o = np.argsort((pts[:, 2] // .04) * 1e4 + (pts[:, 0] // .04) * 100 + pts[:, 1] // .04); cols = np.empty((len(pts), 4), np.float32); cols[:, 3] = 1; rm = np.tile(np.float32([1, .75, 0, 1]), (len(pts), 1))
         def tint(ii):
             x, y, z = pts[ii].T; _, idx, near = scene(parts, x, y, z, True); c = np.empty((len(ii), 3))
-            for i in np.unique(idx): m = idx == i; c[m] = parts[i][1](x[m], y[m], z[m])
+            for i in np.unique(idx): m = idx == i; c[m] = parts[i][1](x[m], y[m], z[m]); rm[ii[m], 1:3] = (METAL[i + first], .6) if i + first in METAL else (.75, 0)
             shade = 1 - .22 * (1 - ss(near, 0, .0045))              # a soft dark line where two parts meet
             for h, w in ((.004, .30), (.016, .26)): shade = shade * (1 - w * (1 - ss(scene(parts, *(pts[ii] + vn[ii] * h).T) / h, .15, .95)))   # and in every crease
             cols[ii, :3] = c * (shade * (1 + .035 * noise(x, y, z, 26)))[:, None]
         list(ex.map(tint, np.array_split(o, min(400, len(o)))))
     me = bpy.data.meshes.new(name); me.from_pydata(pts, [], quads); me.update()
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel())
+    if METAL: me.color_attributes.new('RM', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', rm.ravel())
     ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
     bpy.ops.object.shade_smooth()
     if tris: ob.modifiers.new('d', 'DECIMATE').ratio = tris / 2 / len(quads); bpy.ops.object.modifier_apply(modifier='d')
@@ -386,8 +398,9 @@ def mesh(name, parts, tris=0):
     nt.links.new(v.outputs['Color'], bs.inputs['Base Color']); me.materials.append(mt)
     print('sculpted', name, len(me.polygons), 'faces', round(time.time() - t0), 's; height', round(float(pts[:, 2].max()), 3), flush=True)
 t0 = time.time()
-def build(worn=None):   # everything from PARTS[worn] on is a loose piece of its own (Theo's headphones)
+def build(worn=None, room=False, tris=9000):   # everything from PARTS[worn] on is a loose piece of its own (Theo's headphones); room: see roomy
+    if room: roomy()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if worn: mesh('Worn', PARTS[worn:], 9000)
+    if worn: mesh('Worn', PARTS[worn:], tris, worn)
     mesh('Body', PARTS[:worn])
     bpy.ops.wm.save_as_mainfile(filepath=OUT)

@@ -8,7 +8,7 @@ BROWN, BDARK, CAP, CDARK, RUST, RDARK, LEATHER, LDARK, BRASS, STEEL, CREAM = 0x7
 def lines(c, x, y, z):
     return mix(c, 0x4A3E38, .35 * (y < 0) * bump(np.hypot((x + .066) / .013, (z - .822 - .3 * (x + .066)) / .0045), 0, .8))   # a smudge of grease
 H = Head(SKIN, WARM, 0x8E8A86, jaw=(.1030, .0920, .0800), nose=(.0215, .0225, .0165), mouth=(.7800, .0205, 10), bw=.0090, brows=((.0180, .8820), (.0370, .8870), (.0580, .8790)), tint=lines)
-G = Hair(0xB6B3AE, 0x7F7C78, 0xDEDBD6, seed=65); combed(H, G, thick=.0115); beard(H, G, chin=(.0620, .0470, .0380), cz=.7480, full=.0010, tache=1.25, n=14, gap=.88)
+G = Hair(0xB6B3AE, 0x7F7C78, 0xDEDBD6, seed=65); combed(H, G, thick=.0115); beard(H, G, chin=(.0620, .0470, .0380), cz=.7480, full=.0010, tache=1.25, n=14, gap=1.15)
 for s in (1, -1): G.lock([H.on(s * 68, 24, .002), H.on(s * 76, 8, .009), H.on(s * 82, -8, .011), H.on(s * 78, -22, .003)], [.0130, .0170, .0160, .0070], .65)
 glasses(H, BRASS, r=.0345)
 # the flat cap: a soft crown pulled forward onto a short peak

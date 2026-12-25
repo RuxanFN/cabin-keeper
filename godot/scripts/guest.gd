@@ -92,9 +92,10 @@ var convo_mood := ""
 var lap: Node3D = null         ## the bowl in the lap while eating
 var lap_soup: MeshInstance3D = null
 var plated := false                 ## supper is on a plate, eaten with a fork (treats.gd)
-var spoon: Node3D = null            ## 1.0 g.spoon: the loose spoon they eat with (top level, follows the right mitten)
+var spoon: Node3D = null            ## the loose spoon they eat with: fixed in the right mitten for the whole meal (a child of its elbow), only the arm moves it
 var spoon_blob: MeshInstance3D = null
 var hand_side := 1.0
+var spoon_tip := Vector3.ZERO      ## the spoon's bowl in the right elbow's space
 var eat = null
 var eat_total := 0.0
 var carry: Node3D = null
@@ -115,6 +116,9 @@ const GAZE_FIRE := Vector3(0, 0.7, -2.6)   ## inn-local: the hearth's flames
 var _gaze := Vector3.ZERO
 var _gaze_t := 0.0
 var gaze_tilt := 0.0
+const TUMMY := Vector3(0, 0.9, 0.2)
+var growl_in := 1.5   ## seconds to the next tummy growl, once they have waited long enough (_rumble)
+var growl_t := 0.0    ## what is left of the one going on (Faces.body_language)
 var arms: Array = []
 var elbows: Array = []
 var legs: Array = []
@@ -138,7 +142,17 @@ var hip_y := 0.64             ## the leg joints' height standing, thigh and shin
 var thigh := 0.3
 var shin := 0.33
 const PIPE_SMOKERS := ["fisherman", "detective"]   ## a sculpted pipe in the mouth: TripoSkin puts it on a surface of its own, hidden while they eat
-const FRONT_SPOON := ["santa"]   ## a beard as wide as the shoulders: the spoon hand comes up in front of it, not beside the face
+const WIDE_BEARD := ["santa"]   ## a beard as wide as the shoulders: the hands go round it to the drinking bowl
+## How the spoon sits in the mitten (_grip_basis), and how the arm turns with it over the bowl and at the mouth
+## (reach_held's roll and lift): found by a search over every Tripo body for a level spoon and a mitten clear of the face.
+const BEND := 2.6   ## rad: as far as an elbow folds
+const SPOON_LONG := 1.5   ## times the model's own 20 cm, on a Tripo body
+const SPOON_GRIP := 0.06   ## m along the model from its end: held partway down the handle (more, and the end pokes out through the back of a mitten)
+const SPOON_PITCH := 0.45
+const SPOON_YAW := -0.39
+const SPOON_ROLL := -1.6
+const SPOON_LOW := [1.55, 1.29]
+const SPOON_HIGH := [1.07, 0.87]
 var mouth_guard := 0.0   ## how far a face cage stands in front of the mouth (the bowl's rim stops there)
 var elbow_side := 0.75     ## which way a reaching arm's elbow points (_elbow_out): 0 straight down, 1 well out to the side
 var _reached := [false, false]   ## reach_arm has already turned this arm's elbow clear since the last clear_hands
@@ -526,6 +540,12 @@ func pending() -> Array:
 	return out
 
 
+## Starts and stops with no jerk: for hands.
+func _smoother01(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+
+
 func _smooth01(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
@@ -735,6 +755,38 @@ func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
 		_reached[i] = true
 	elif skin:   # in bed, under the quilt: a hand by the hip read as sunk into it, and the turn out twisted the mitten up through the quilt
 		_sw[i] = 0.0
+
+
+## The arm holding something: `h` (elbow space, the held thing's far end) goes to world `target` by the shoulder and the
+## elbow alone, the forearm rolled `roll` (thumb inward) and the elbow `lift` out to its side from hanging straight down.
+func reach_held(i: int, target: Vector3, h: Vector3, roll: float, lift: float) -> void:
+	var arm: Node3D = arms[i]
+	var elbow: Node3D = elbows[i]
+	var side := signf(arm.position.x)
+	var T: Vector3 = arm.get_parent().to_local(target) - arm.position
+	var E0: Vector3 = elbow.position
+	h = Basis(Vector3.UP, -roll * side) * h
+	var p := E0.y * h.y + E0.z * h.z   # |E0 + Rx(b) h| = |T|, solved for the bend b
+	var q := E0.z * h.y - E0.y * h.z
+	var c0 := (T.length_squared() - E0.length_squared() - h.length_squared()) * 0.5 - E0.x * h.x
+	var b := clampf(atan2(q, p) - acos(clampf(c0 / Vector2(p, q).length(), -1.0, 1.0)), -BEND, 0.0)
+	elbow.rotation = Vector3(b, -roll * side, 0)
+	var ax := T.normalized()
+	var turn := Basis(Quaternion((E0 + Basis(Vector3.RIGHT, b) * h).normalized(), ax))
+	var out := Vector3(side * sin(lift), -cos(lift), 0)
+	var e := turn * E0
+	arm.basis = Basis(ax, (e - ax * e.dot(ax)).signed_angle_to(out - ax * out.dot(ax), ax)) * turn
+
+
+## Both arms' joints now, and easing from such a pose into this frame's: k 0 is the old pose, 1 the new.
+func _arm_pose() -> Array:
+	return (arms + elbows).map(func(j): return j.quaternion)
+
+
+func _ease_arms(from: Array, right: float, left := right) -> void:
+	var js := arms + elbows
+	for i in 4:
+		js[i].quaternion = (from[i] as Quaternion).slerp(js[i].quaternion, right if i % 2 else left)
 
 
 ## Once a frame, after all the posing (TripoSkin): an upper arm turns at most 5 rad/s. Near the shoulder the arm IK
@@ -1209,6 +1261,7 @@ func _arriving(dt: float) -> void:
 	sit_a = null
 	torso.rotation = Vector3.ZERO
 	state = "sitting"
+	knock_anim = 0.0   # let in mid-knock: left running, it kept their hands off their lap all evening
 	seated_at = mgr.now
 	position = s.p
 	position.y = 0.02
@@ -1240,6 +1293,8 @@ func update_needs(dt: float, t: float) -> void:
 			needs[k].failed = true
 			face.emote("sad", 5.0)
 			mgr.toast(data.name + " " + D.NEED_FAIL[k])
+		elif k == "food" and rate > 0.0:
+			_rumble(dt, needs[k].t / needs[k].max)
 	_keep_company(dt)
 	if pending().has("cat") and cat_near:
 		cat_t += dt
@@ -1253,6 +1308,19 @@ func update_needs(dt: float, t: float) -> void:
 	if state == "fed" and wait_needs and pending().is_empty():
 		wait_needs = false
 		go_to_sleep()
+
+
+## Half their patience for a hot meal gone, their tummy growls now and then, sooner and sooner: a hand goes to it, shyly.
+func _rumble(dt: float, left: float) -> void:
+	if left > 0.5:
+		return
+	growl_in -= dt
+	if growl_in > 0.0 or face.hands == null:   # (no hands: a handshake, a quilt, a line being acted out)
+		return
+	growl_in = lerpf(8.0, 20.0, left * 2.0) * randf_range(0.8, 1.2)
+	growl_t = 1.8
+	face.emote("shy", 2.6)
+	Sfx.play("tummy", torso.to_global(TUMMY), 1.0, 1.0 / clampf(person.scale.y, 0.75, 1.2), "SFX", 3.0)
 
 
 ## Company: sit nearby (or stand close) for a while.
@@ -1353,7 +1421,7 @@ func receive(kind: String, dish = null) -> bool:
 		need_done("sweet", true)
 	Quests.event("bowl", {"g": self, "dish": dish_key, "tier": tier})
 	face.emote("disgust" if allergic else ("excited" if liked or tier == "perfect" else ("content" if tier == "plain" else "happy")), 4.0)
-	_bowl_in_lap()
+	_bowl_at(mgr.seat(seat).h)
 	if liked:
 		mgr.hearts(self, 8)
 	var line: String
@@ -1372,175 +1440,199 @@ func receive(kind: String, dish = null) -> bool:
 	return true
 
 
-func _bowl_in_lap() -> void:
+func _bowl_at(h: float) -> void:   # h: the seat's height
 	plated = Treats.KINDS.has(dish_key)
 	lap = Treats.plate(dish_key, 1) if plated else Hands.clone_item("Item_bowl")
 	if lap == null:
 		return
-	var s: Dictionary = mgr.seat(seat)
 	var sy := scale.y
 	var sz := scale.z
 	person.add_child(lap)
 	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz)
-	lap.position = Vector3(0, (s.h + 0.2) / sy, 0.3 / sz)
+	lap.position = Vector3(0, (h + 0.2) / sy, 0.3 / sz)
 	var col: int = D.DISHES.get(dish_key, D.DISHES.soup).color
-	for mi in lap.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(i) as BaseMaterial3D
-			if m and m.resource_name == "Soup":
-				var cl := m.duplicate() as BaseMaterial3D
-				cl.albedo_color = c(col)
-				mi.set_surface_override_material(i, cl)
-				lap_soup = mi
-	arms[0].rotation = Vector3(-0.6, 0, -0.5)
-	arms[1].rotation = Vector3(-0.55, 0, 0.46)
-	for e in elbows:
-		e.rotation.x = -1.1
+	lap_soup = Hands.tint_soup(lap, c(col))
 	var own := lap.find_child("Spoon", true, false) as Node3D
 	if own:
 		own.visible = false   # the bowl model's own spoon: the guest eats with a loose one
 	_make_spoon()
 
 
-## 1.0: a steel spoon (handle and bowl, built along +Z, held at the handle's end) and a spoonful of the dish on it.
 func look_key() -> String:
 	return String(data.get("look", {}).get("tripo", data.get("look", {}).get("costume", "")))
 
 
+## The carved spoon (clay_soup.glb: along +Z, held partway down the handle) and a spoonful of the dish on it.
 func _make_spoon() -> void:
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color("C3C7CC")
-	steel.metallic = 0.6
-	steel.roughness = 0.35
-	spoon = Node3D.new()
-	spoon.top_level = true
-	add_child(spoon)
 	if plated:
-		spoon.add_child(Hands.clone_item("Treat_eatfork"))
-	var hd := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.0035
-	cyl.bottom_radius = 0.005
-	cyl.height = 0.13
-	cyl.radial_segments = 12
-	hd.mesh = cyl
-	hd.material_override = steel
-	hd.position = Vector3(0, 0, 0.065)
-	hd.rotation.x = PI / 2
-	hd.scale = Vector3(1.5, 1, 0.7)
-	hd.visible = not plated
-	spoon.add_child(hd)
-	var bw := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.021
-	sph.height = 0.042
-	bw.mesh = sph
-	bw.material_override = steel
-	bw.position = Vector3(0, 0.004, 0.14)
-	bw.scale = Vector3(1, 0.32, 1.35)
-	bw.visible = not plated
-	spoon.add_child(bw)
-	spoon_blob = MeshInstance3D.new()
-	var bs := SphereMesh.new()
-	bs.radius = 0.017
-	bs.height = 0.034
-	spoon_blob.mesh = bs
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color("D9A35A") if plated else c(D.DISHES.get(dish_key, D.DISHES.soup).color)
-	bm.roughness = 0.3
-	spoon_blob.material_override = bm
-	spoon_blob.position = Vector3(0, 0.009, 0.14)
-	spoon_blob.scale = Vector3(1, 0.32, 1.25)
-	if plated:   # a forkful on the tines
-		spoon_blob.position = Vector3(0, 0.007, 0.148)
-		spoon_blob.scale = Vector3(0.75, 0.42, 0.8)
+		_make_fork()
+	else:
+		spoon = Hands.clone_item("Item_spoon")
+		spoon_blob = Hands.tint_soup(spoon, c(D.DISHES.get(dish_key, D.DISHES.soup).color))
+	(elbows[1] as Node3D).add_child(spoon)
 	spoon_blob.visible = false
-	spoon.add_child(spoon_blob)
-	spoon.visible = false
 	hand_side = signf(person.to_local(arms[1].global_position).x)
 	if hand_side == 0.0:
 		hand_side = 1.0
+	var sl := (SPOON_LONG if skin else 0.75) / scale.y   # a Tripo mitten is as big as the face: a longer spoon keeps it off the face
+	spoon.basis = _grip_basis(SPOON_PITCH, SPOON_YAW, SPOON_ROLL)
+	var far := person.to_local((head as Node3D).to_global(mouth_off)).distance_to(person.to_local((arms[1] as Node3D).global_position))
+	while true:   # with a mouth level with the shoulder, the arm cannot fold far enough for a long spoon: a shorter one
+		spoon_tip = hand_offs[1] + spoon.basis.z * (0.2 - SPOON_GRIP) * sl
+		if sl * scale.y <= 0.7 or _hand_at(-BEND, Basis(Vector3.UP, -SPOON_HIGH[0] * hand_side) * spoon_tip, (elbows[1] as Node3D).position).length() < far - 0.02:
+			break
+		sl -= 0.05
+	spoon.position = hand_offs[1] - spoon.basis.z * SPOON_GRIP * sl
+	spoon.scale = Vector3.ONE * sl
+
+
+## The fork for what comes on a plate, set along the spoon's length so the mitten holds and lifts it the same way.
+func _make_fork() -> void:
+	spoon = Node3D.new()
+	var fork := Hands.clone_item("Treat_eatfork")
+	fork.position.z = 0.052   # its tines where the spoon's bowl is, 0.2 m along
+	spoon.add_child(fork)
+	var bit := Node3D.new()   # a forkful on them
+	bit.position = Vector3(0, 0.007, 0.2)
+	bit.scale = Vector3(0.75, 0.42, 0.8)
+	spoon.add_child(bit)
+	spoon_blob = MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.017
+	ball.height = 0.034
+	spoon_blob.mesh = ball
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("D9A35A")
+	spoon_blob.material_override = m
+	bit.add_child(spoon_blob)
+
+
+## How the spoon sits in the mitten (elbow space, +Z from the grip to the bowl): out past the thumb, which is forward on a
+## hanging arm, tipped `pitch` toward the fingers and `yaw` toward the palm's side, turned `roll` about its handle.
+func _grip_basis(pitch: float, yaw: float, roll: float) -> Basis:
+	return Basis(Vector3.UP, -yaw * hand_side) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll * hand_side)
 
 
 func _drop_spoon() -> void:
 	if spoon:
 		spoon.queue_free()
+		for e in elbows:
+			e.rotation.y = 0.0   # only a meal rolls the forearms
 	spoon = null
 	spoon_blob = null
 
 
-## 1.0's meal: scoop a spoonful, lift it in a gentle arc (blowing on the hot ones), bite, chew; pauses to look round;
-## the bowl rides in the left hand; for the last of it both hands lift the bowl and tip the near rim to the lips.
+## A meal: the spoon dips through the soup in one loop, rises level to the lips (a hot one waits there to be blown on), is
+## taken, and goes back down over the bowl while they chew; now and then a pause to look round. The spoon is fixed in the
+## right mitten, so all of its movement is the arm's. The bowl rides in the left; for the last of it the spoon is left in the
+## bowl, and both hands lift it and tip the near rim to the lips.
 func _eating(dt: float, t: float) -> void:
 	if eat == null:
-		eat = {"ph": 0.0, "bite": 0, "bites": maxi(5, roundi(eat_total / 3.4)), "pause": 0.0, "look": 0.0, "look_y": 0.0, "full": false, "drink": 0.0, "hold": 0.0, "from": null}
+		eat = {"ph": 0.0, "len": 3.6, "bite": 0, "bites": maxi(5, roundi(eat_total / 3.6)), "pause": 0.0, "look": 0.0, "look_y": 0.0, "full": false, "put": false, "hot": false, "drink": 0.0, "hold": 0.0, "from": null,
+			"arms": _arm_pose(), "in": 0.0}
 	var E: Dictionary = eat
-	var last: bool = E.bite >= E.bites and not plated   # a bowl is tipped up for the last of it, a plate is not
 	var up := 0.0
-	var dip := 0.0
 	var mouth_open := 0.0
+	var chew := 0.0
 	var blow := false
-	var seg_ := func(a0: float, b0: float) -> float: return clampf((E.ph - a0) / (b0 - a0), 0.0, 1.0)
-	var hot: bool = not lukewarm and E.bite < 3
-	var bt0 := 0.54 if hot else 0.46
-	if not last:
+	var seg_ := func(a0: float, b0: float) -> float: return _smoother01((E.ph - a0) / (b0 - a0))
+	if E.ph == 0.0:
+		E.hot = not lukewarm and E.bite < 3   # for the whole spoonful: changed on the bite itself, the arm jumped
+	var hot: bool = E.hot
+	var bt0 := 0.6 if hot else 0.46   # the spoon is in the mouth from here
+	var bt1 := bt0 + 0.07
+	E.in = minf(1.0, E.in + dt / 1.1)   # the hands come to the bowl from wherever they were
+	if not E.put:
 		if E.pause > 0.0:
 			E.pause -= dt
-		else:
-			E.ph += dt / 3.4
-		dip = sin(seg_.call(0.0, 0.22) * PI)
-		up = _smooth01(seg_.call(0.22, 0.44)) * (1.0 - _smooth01(seg_.call(0.62, 0.84)))
-		if hot and E.ph > 0.44 and E.ph < 0.54:
-			blow = true
-		if E.ph > 0.16 and E.ph < 0.3:
-			E.full = true
-		if E.ph >= bt0 - 0.12 and E.ph < bt0 + 0.03:   # the mouth opens wide as the spoon comes in, closes round it, then chews
-			mouth_open = _smooth01(clampf((E.ph - (bt0 - 0.12)) / 0.1, 0.0, 1.0))
-		elif E.ph >= bt0 + 0.03 and E.ph < bt0 + 0.08:
-			mouth_open = 1.0 - _smooth01((E.ph - bt0 - 0.03) / 0.05) * 0.85
-		if E.full and E.ph >= bt0 + 0.05:
-			E.full = false
-			E.bite += 1
-			_soup_level(float(E.bite) / E.bites)
-		if E.ph >= bt0 + 0.08 and E.ph < 0.86:
-			mouth_open = 0.12 + 0.4 * absf(sin(t * 8.5))
+		elif E.in > 0.7:
+			E.ph += dt / (E.len + (0.7 if hot else 0.0))
 		if E.ph >= 1.0:
 			E.ph = 0.0
+			E.len = 3.2 + randf()   # no two spoonfuls, or guests, in step
 			if E.bite > 0 and E.bite % 3 == 0 and E.bite < E.bites:
 				E.pause = 1.8 + randf() * 2.0
 				E.look = (-1.0 if randf() < 0.5 else 1.0) * (0.35 + randf() * 0.4)
-	else:
-		E.drink = minf(1.0, E.drink + dt / 1.6)
+		up = seg_.call(0.15, 0.42) * (1.0 - seg_.call(bt1, bt1 + 0.27))
+		blow = hot and E.ph > 0.41 and E.ph < 0.53
+		var taken: float = seg_.call(bt0 + 0.01, bt0 + 0.05)
+		if E.ph >= 0.11 and E.ph < 0.15:   # under the soup
+			if E.bite >= E.bites:
+				E.put = true
+			else:
+				E.full = true
+		mouth_open = seg_.call(bt0 - 0.12, bt0 - 0.02) * (1.0 - taken)
+		if spoon_blob:
+			spoon_blob.scale = Vector3.ONE * maxf(0.01, 1.0 - taken)   # sipped off the spoon, not gone in a frame
+		if E.full and taken >= 1.0:
+			E.full = false
+			E.bite += 1
+			_soup_level(float(E.bite) / E.bites)
+		if E.bite > 0 and E.ph > bt1:   # slow, even chews that die away
+			chew = (0.5 - 0.5 * cos((E.ph - bt1) * E.len * TAU * 1.7)) * seg_.call(bt1, bt1 + 0.05) * (1.0 - seg_.call(0.85, 1.0))
+			mouth_open = maxf(mouth_open, chew * 0.32)
+	var last: bool = E.put
+	if last:
+		if E.drink == 0.0:
+			E.arms = _arm_pose()   # the hands go to the bowl from there; the spoon stays in it as it is
+			if spoon:
+				spoon.reparent(lap)
+		E.drink = minf(1.0, E.drink + dt / 2.4)
 		if E.drink >= 1.0:
 			E.hold += dt
 		if E.hold > 0.2 and E.hold < 1.5:
 			mouth_open = 0.32
-	var drink_k := (_smooth01(E.drink) * (maxf(0.0, 1.0 - (E.hold - 1.5) / 0.8) if E.hold > 1.5 else 1.0)) if last else 0.0
+	var drink_k := (_smoother01((E.drink - 0.35) / 0.65) * (maxf(0.0, 1.0 - (E.hold - 1.5) / 0.8) if E.hold > 1.5 else 1.0)) if last else 0.0
+	# the head bows to the bowl, comes up to meet the spoon and nods with the chewing; the shoulders lean in a little for it
+	var ek := 1.0 - exp(-dt * 7.0)
+	E.look_y = lerpf(E.look_y, E.look if E.pause > 0.0 else 0.0, 1.0 - exp(-dt * 3.0))
+	head.rotation.x = lerpf(head.rotation.x, lerpf(0.18, 0.02, up) + chew * 0.025 - drink_k * 0.42 + (-0.08 if E.pause > 0.0 else 0.0), ek)
+	head.rotation.y = lerpf(head.rotation.y, E.look_y, ek)
+	head.rotation.z = lerpf(head.rotation.z, 0.0, ek)
+	torso.rotation.x = lerpf(torso.rotation.x, 0.02 + up * 0.05, ek)
 	if not last:
 		arms[0].rotation = Vector3(-0.6 + up * 0.05, 0, -0.5)
-		elbows[0].rotation.x = (-0.55 if skin else -1.1) - up * 0.1   # a Tripo bowl lower and further out: on a short body the spoon hand crossed the chin to reach it
-		if spoon == null:
-			arms[1].rotation = Vector3(-0.55 + dip * 0.12 - up * 0.7, 0, 0.46 - dip * 0.1 + up * 0.3)
-			elbows[1].rotation.x = -1.1 + dip * 0.3 - up * 0.75
+		elbows[0].rotation = Vector3((-0.55 if skin else -1.1) - up * 0.1, 0, 0)   # a Tripo bowl lower and further out: on a short body the spoon hand crossed the chin to reach it
 		clear_hands()
 		var hand := person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))   # the bowl rides in the left mitten
 		if skin:   # held up in front of the chest, under the chin: the spoon goes a short way up, not across the body from the side
 			var ml := person.to_local((head as Node3D).to_global(mouth_off))
 			var sh := person.to_local((arms[0] as Node3D).global_position)   # mid-chest, below the shoulder: with no neck the shoulder is level with the chin
-			var tgt := Vector3(lerpf(hand.x, ml.x, 0.55), minf(sh.y - 0.17, ml.y - 0.3) + up * 0.03, ml.z + 0.17)   # and well below a low mouth (the musician's is level with his shoulders)
+			var tgt := Vector3(lerpf(hand.x, ml.x, 0.55), minf(sh.y - 0.2, ml.y - 0.33) + up * 0.03, ml.z + 0.17)   # and well below a low mouth (the musician's is level with his shoulders)
+			var rim := torso.to_local(person.to_global(tgt + Vector3(0, 0.1, 0)))
+			var out := skin.clear(rim).z - rim.z
+			tgt.z += out   # out past a scarf or a beard hanging where the bowl is
+			if spoon:   # but over to the spoon arm's side if it would not reach (back would be into the chest)
+				var rs := person.to_local((arms[1] as Node3D).global_position)
+				var far := _hand_at(0.0, Basis(Vector3.UP, -SPOON_LOW[0] * hand_side) * spoon_tip, (elbows[1] as Node3D).position).length() - 0.03
+				var soup := tgt + Vector3(0, 0.1, 0) - rs
+				var side := sqrt(maxf(0.0, far * far - soup.y * soup.y - soup.z * soup.z))
+				if side > 0.0:
+					tgt.x = rs.x + clampf(soup.x, -side, side)
+				else:   # shoulders set far back (the hiker's pack): as near as it was
+					tgt.z -= out
 			var hr := (skin.body.get("hand_r", 0.05) as float)
+			var roll := -1.35
+			for it in 3:   # palm up under the bowl (thumb up, it came through the soup; on broad shoulders one fixed turn left the hand hanging)
+				reach_held(0, person.to_global(tgt), hand_offs[0], roll, 0.6)
+				var fore: Basis = (arms[0] as Node3D).basis * (elbows[0] as Node3D).basis
+				var ax := fore.y.normalized()
+				var palm := -fore.x * signf(sh.x)
+				roll = clampf(roll - signf(sh.x) * (palm - ax * palm.dot(ax)).signed_angle_to(Vector3.UP - ax * ax.y, ax), -2.6, -0.6)
 			for it in 3:   # a steep forearm (an accordion on the chest pushes the hand in) raised the mitten past the bowl to the face
-				reach_arm(0, person.to_global(tgt))
+				reach_held(0, person.to_global(tgt), hand_offs[0], roll, 0.6)
 				var ho: Vector3 = hand_offs[0]
 				var tip := person.to_local((elbows[0] as Node3D).to_global(ho + ho.normalized() * hr * 1.4))
 				var over := tip.y - (ml.y - 0.09)
 				if over <= 0.0:
 					break
 				tgt += Vector3(0, -over, over * 0.6)
-			hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
-		lap.position = Vector3(hand.x * 0.8, hand.y + 0.015 / scale.y, hand.z)
-		if plated:   # out from the thumb, which stands up behind a bowl's rim but would go through a plate
-			lap.position += Vector3(0, 0.012 / scale.y, 0.045 / scale.z)
+		if E.in < 1.0:
+			_ease_arms(E.arms, 1.0, _smoother01(E.in))   # (the spoon arm eases below, once it is placed)
+		hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
+		lap.position = Vector3(hand.x * 0.8, hand.y + (0.045 if skin else 0.015) / scale.y, hand.z)   # on top of a Tripo mitten
+		if plated:   # flat on the mitten, so out from the coat
+			lap.position.z += 0.045 / scale.z
 		lap.rotation.x = 0.0
 	else:
 		if E.from == null:
@@ -1555,63 +1647,41 @@ func _eating(dt: float, t: float) -> void:
 		var ex := _mitten_extra()   # a big mitten holds the bowl further round its side and under it, clear of the face
 		if skin:   # a mitten on each side of the bowl (one under its foot pointed up the face and hid it), the elbows hanging down
 			var hr := (skin.body.get("hand_r", 0.05) as float)
-			if not E.has("hands"):   # where they were for the last spoonful: they come to the bowl from there
-				E["hands"] = [0, 1].map(func(i): return person.to_local((elbows[i] as Node3D).to_global(hand_offs[i])))
-			var k := _smooth01(minf(1.0, E.drink * 2.0))
+			var k := _smoother01(E.drink / 0.3)   # the free hand takes the bowl's side, then the one under it: only then is it lifted
+			var k0 := _smoother01((E.drink - 0.1) / 0.25)
 			elbow_side = lerpf(0.75, 0.0, k)
 			for i in 2:
 				var side := hand_side * (1.0 if i == 1 else -1.0)
-				var wide := 0.05 if look_key() in FRONT_SPOON else 0.0   # round the big beard, or the cuffs stretch flat across it
-				reach_arm(i, person.to_global(E.hands[i]).lerp(lap.to_global(Vector3(side * (0.085 + hr * 0.6 + wide), -0.005 - wide, 0.0)), k))
+				var wide := 0.05 if look_key() in WIDE_BEARD else 0.0   # round the big beard, or the cuffs stretch flat across it
+				(elbows[i] as Node3D).rotation = Vector3.ZERO
+				reach_arm(i, lap.to_global(Vector3(side * (0.085 + hr * 0.6 + wide), -0.005 - wide, 0.0)))
 			elbow_side = 0.75
+			_ease_arms(E.arms, k, k0)
 		else:
 			var grip := Vector3(0.112 + ex, 0.035 - ex, 0.01 + ex * 0.6)
+			for e in elbows:
+				e.rotation = Vector3.ZERO
 			reach_arm(0, lap.to_global(Vector3(-hand_side * grip.x, grip.y, grip.z)))
-			var r1: Vector3 = arms[1].rotation
-			var oe: float = elbows[1].rotation.x
-			var k := minf(1.0, dt * 7.0)
 			reach_arm(1, lap.to_global(Vector3(hand_side * grip.x, grip.y, grip.z)))
-			arms[1].rotation = Vector3(lerpf(r1.x, arms[1].rotation.x, k), arms[1].rotation.y, lerpf(r1.z, arms[1].rotation.z, k))
-			elbows[1].rotation.x = lerpf(oe, elbows[1].rotation.x, k)
+			_ease_arms(E.arms, _smoother01(E.drink / 0.3), _smoother01((E.drink - 0.1) / 0.25))
 	if spoon and not last:
-		var b := global_basis
-		var fwd := b.z.normalized()
-		var upv := b.y.normalized()
-		var rgt := b.x.normalized() * hand_side
+		var fwd := global_basis.z.normalized()
+		var upv := global_basis.y.normalized()
+		var rgt := global_basis.x.normalized() * hand_side
 		var soup_w := lap.global_position
 		if lap_soup:
 			soup_w = lap_soup.to_global(lap_soup.mesh.get_aabb().get_center())   # the surface mesh's origin is not at the bowl: use its centre
-		var ang: float = E.ph * 14.0
-		var in_bowl := soup_w + rgt * (0.012 + cos(ang) * 0.01) + fwd * (sin(ang) * 0.01) + Vector3.DOWN * (0.004 * dip)
-		var rest := soup_w + rgt * 0.028 + upv * 0.028
-		var cool := (1.0 - _smooth01(seg_.call(bt0 - 0.05, bt0))) if hot else 0.0
-		var mouth_w := (head as Node3D).to_global(mouth_off) + fwd * (0.055 * cool)
-		var low := rest.lerp(in_bowl, _smooth01(seg_.call(0.0, 0.1))) if E.ph < 0.5 else rest
-		var S := low.lerp(mouth_w, up) + fwd * (0.045 * sin(up * PI)) + upv * (0.015 * sin(up * PI))
-		var dir := (rgt * lerpf(-0.5, -0.42, up) + fwd * lerpf(0.35, -0.8, up) + upv * lerpf(-0.75, 0.1, up)).normalized()   # grip to bowl: tipped into the soup low, then into the mouth level
-		var sl := 1.0
-		if skin:   # a Tripo mitten is as big as the face: a longer spoon, held beside the bowl and from below the chin, keeps it off the face
-			sl = 1.55
-			# the mitten points on along the forearm: from below the chin it rose over the face, so the hand comes in from beside
-			# the cheek (forearm level, mitten by the ear); a big beard is in the way there, so a bearded guest holds it out in front
-			if look_key() in FRONT_SPOON:   # shortcut: by name; measure the beard's width if another big beard joins
-				dir = (rgt * lerpf(-0.55, -0.45, up) + fwd * lerpf(-0.6, -0.85, up) + upv * lerpf(-0.12, 0.3, up)).normalized()
-			else:
-				dir = (rgt * lerpf(-0.85, -0.75, up) + fwd * lerpf(-0.3, -0.35, up) + upv * lerpf(-0.2, 0.45, up)).normalized()
-				var neck := person.to_local((head as Node3D).to_global(mouth_off)).y - person.to_local((arms[1] as Node3D).global_position).y
-				sl = lerpf(1.55, lerpf(1.75, 2.15, clampf((0.15 - neck) / 0.1, 0.0, 1.0)), up)   # the hand stays low and out by the jaw, the spoon tipped up into the mouth; longer for a mouth near shoulder height
-		spoon.global_position = S - dir * 0.14 * sl
-		spoon.look_at(S, Vector3.UP, true)   # +Z (the spoon's bowl end) at the spoonful
-		spoon.scale = Vector3.ONE * sl
-		reach_arm(1, spoon.global_position - dir * (0.0 if skin else _mitten_extra()))   # the mitten holds the handle's end (a Tripo mitten curls round it; people.gltf's big one sits back, clear of the mouth)
-		spoon.visible = true
-	elif spoon and last:
-		spoon.visible = false   # set aside to drink the last of it
+		elif plated:
+			soup_w += upv * 0.025   # the food stands on the china
+		var sc: float = seg_.call(0.0, 0.26)   # one loop through the soup, back to where it began: down, across, up
+		var low := soup_w + rgt * (0.012 + 0.012 * cos(sc * TAU)) + fwd * (-0.014 * sin(sc * TAU)) + upv * (0.032 - 0.036 * sin(sc * PI) ** 2)
+		var lips: Vector3 = (head as Node3D).to_global(mouth_off) + fwd * (0.055 * (1.0 - seg_.call(bt0 - 0.07, bt0)) if hot else 0.0)
+		var by := low.lerp(lips, 0.7) + fwd * 0.05   # up in front of the face first, then in
+		reach_held(1, low.lerp(by, up).lerp(by.lerp(lips, up), up), spoon_tip, lerpf(SPOON_LOW[0], SPOON_HIGH[0], up), lerpf(SPOON_LOW[1], SPOON_HIGH[1], up))
+		if E.in < 1.0:
+			_ease_arms(E.arms, _smoother01(E.in), 1.0)
 	if spoon_blob:
-		spoon_blob.visible = E.full and not last
-	E.look_y = lerpf(E.look_y, E.look if E.pause > 0.0 else 0.0, minf(1.0, dt * 3.0))
-	head.rotation.x = lerpf(head.rotation.x, lerpf(0.18, 0.0, up) - drink_k * 0.42 + (-0.08 if E.pause > 0.0 else 0.0), minf(1.0, dt * 10.0))
-	head.rotation.y = E.look_y
+		spoon_blob.visible = E.full
 	if mouth:
 		var o := 0.45 if blow else mouth_open
 		mouth.visible = o > 0.05

@@ -40,6 +40,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.52)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
 	add_child(ShootingStars.new())   # 2.0: shooting stars on clear nights, and Linnea's wishes
+	add_child(Planes.new())   # little planes over on clear days, some with an advertisement
 	await LoadingScreen.step(0.55)
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	await LoadingScreen.step(0.57)
@@ -59,6 +60,7 @@ func _ready() -> void:
 	$Inn.add_child(tourist_map)   # M: the fold-out map; after the notebook, whose _process also sets hands.drop
 	await LoadingScreen.step(0.62)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
+	add_child(TownFood.new())   # food bought in town, in your hands
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
@@ -93,6 +95,10 @@ func _ready() -> void:
 		var sts: Node = load("res://tools/star_shots.gd").new()
 		sts.dir = args[args.find("--star-shots") + 1]
 		add_child(sts)
+	if "--music-shots" in args:   # tools/music_shots.gd: the guitar held and played, the planes overhead
+		var mus: Node = load("res://tools/music_shots.gd").new()
+		mus.dir = args[args.find("--music-shots") + 1]
+		add_child(mus)
 	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
 		var fxs: Node = load("res://tools/fx_shots.gd").new()
 		fxs.dir = args[args.find("--fx-shots") + 1]
@@ -368,6 +374,10 @@ func _ready() -> void:
 		var flag := "--qa-town" if "--qa-town" in args else "--qa-town-life"
 		qt.dir = args[args.find(flag) + 1]
 		add_child(qt)
+	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
+		var qd: Node = load("res://tools/qa_food.gd").new()
+		qd.dir = args[args.find("--qa-food") + 1]
+		add_child(qd)
 	if "--qa-holes" in args:   # where the world has no ground under you (tools/qa_holes.gd)
 		var qh: Node = load("res://tools/qa_holes.gd").new()
 		qh.out = args[args.find("--qa-holes") + 1]
@@ -465,6 +475,11 @@ func _check_stars() -> void:
 		CheckRun.fail("shooting stars: " + bad)
 	else:
 		print("shooting stars: ok (three wishes, none in fog, by day or without the chart)")
+	bad = ($Planes as Planes).check()
+	if bad != "":
+		CheckRun.fail("planes: " + bad)
+	else:
+		print("planes: ok (%d banners, all readable from the ground)" % Planes.ADS.size())
 	CheckRun.yard_left -= 1
 
 
@@ -473,8 +488,8 @@ func _models_missing() -> String:
 	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
 			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
-			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
-		var lib: Node = (load("res://assets/models/" + ("clay_rod.glb" if w[0] == "clay_rod" else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
+			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
+		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)
 		var part := item.find_child(w[2], true, false) if item else null
 		var ok: bool = part != null and (w[3] == "" or part is MeshInstance3D and range((part as MeshInstance3D).mesh.get_surface_count()).any(func(i): return InnDress.mat_name(part, i) == w[3]))

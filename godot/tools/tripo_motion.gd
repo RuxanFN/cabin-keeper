@@ -257,19 +257,8 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 		"eat", "drink":   # the game's own meal: the bowl in the left mitten, the loose spoon, the last of it drunk from the rim
 			if g.lap == null:   # seated once, as the game does: the meal eases the arms from where they are
 				g.pose_sit_blend(1.0, 0.5)
-				g.lap = Hands.clone_item("Item_bowl")
-				g.person.add_child(g.lap)
-				g.lap.scale = Vector3.ONE / g.scale
-				g.lap.position = Vector3(0, 0.7, 0.3)
-				for mi: MeshInstance3D in g.lap.find_children("*", "MeshInstance3D", true, false):
-					for i in mi.mesh.get_surface_count():
-						var m := mi.get_active_material(i)
-						if m and m.resource_name == "Soup":
-							g.lap_soup = mi
-				var own := g.lap.find_child("Spoon", true, false) as Node3D
-				if own:
-					own.visible = false
-				g._make_spoon()
+				g.dish_key = "soup"
+				g._bowl_at(0.5)
 				g.eat_total = 60.0
 				g.lukewarm = true
 			g._eating(dt, t)

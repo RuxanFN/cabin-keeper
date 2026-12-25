@@ -1,6 +1,7 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --rod-shots <existing dir>` saves Ada's clay rod at every step off the dock: carried, the
-## cast frame by frame, waiting, the bite, the strike, the reel (slack, tight, a bolt), the catch, the line wound in, and on its rack.
+## cast frame by frame, waiting, the bite, the strike, the reel (slack, tight, a bolt), the catch hauled up,
+## every fish and find on the line, a walk with one, the line wound in, and the rod on its rack.
 ## Added by mountain_inn.gd.
 
 var dir := ""
@@ -55,9 +56,26 @@ func _ready() -> void:
 		f.tension = minf(f.tension, 0.6)
 		await get_tree().process_frame
 	f.autopilot = false
-	await get_tree().create_timer(0.9).timeout
-	await _snap("08_catch")
-	await get_tree().create_timer(2.5).timeout
+	for i in 7:
+		await get_tree().create_timer(0.09 if i < 4 else 0.6).timeout
+		await _snap("08_catch_%d" % i)
+	await _look_at_it(player)
+	for k in FishData.ORDER + ["find:boot", "find:bottle", "find:watch"]:   # each of them on the line, looked at
+		GameState.g["lineCatch"] = k
+		await get_tree().create_timer(0.9).timeout
+		await _snap("16_%s%s" % [String(k).replace(":", "_"), "" if player.hands.line.looked_at() else "_unseen"])
+	GameState.g["lineCatch"] = "perch"
+	player.rotation.y = pond.global_rotation.y + PI
+	player.cam.rotation.x = -0.12
+	Input.action_press("forward")
+	for i in 4:
+		await get_tree().create_timer(0.35).timeout
+		await _snap("17_walk_%d" % i)
+	Input.action_release("forward")
+	player.global_position = pond.to_global(Vector3(Pond.DOCK_X, 0.3, Pond.DOCK1 + 0.4))
+	player.rotation.y = pond.global_rotation.y
+	await get_tree().create_timer(0.6).timeout
+	player.hands.line.take()
 	f.press_or_cast()
 	while f.phase != "wait":
 		await get_tree().process_frame
@@ -93,3 +111,12 @@ func _ready() -> void:
 func _snap(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join(file + ".png"))
+
+
+## Turn to what hangs on the line, as you would with the mouse.
+func _look_at_it(player: Node3D) -> void:
+	for i in 40:
+		var q: Vector3 = player.hands.line.model.global_position if player.hands.line.model else Vector3.FORWARD
+		player.rotation.y -= atan2(q.x, -q.z) * 0.15
+		player.cam.rotation.x += atan2(q.y, -q.z) * 0.15
+		await get_tree().process_frame

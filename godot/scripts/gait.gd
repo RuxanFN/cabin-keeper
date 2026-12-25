@@ -41,7 +41,7 @@ const WHO := {
 	"traveler": "amble", "hardhat": "trudge", "yeti": "lumber",
 	"mara": "bustle", "elias": "trudge", "hazel": "shuffle", "otto": "waddle", "bram": "lumber",
 	"bakery_clerk": "bustle", "grocery_clerk": "amble", "cafe_clerk": "spring", "diner_clerk": "bustle", "records_clerk": "amble",
-	"post_clerk": "glide", "hardware_clerk": "lumber", "clothing_clerk": "bustle", "gas_clerk": "stroll", "garage_clerk": "stride",
+	"post_clerk": "glide", "hardware_clerk": "lumber", "clothing_clerk": "bustle", "music_clerk": "amble", "gas_clerk": "stroll", "garage_clerk": "stride",
 }
 const CROWD := ["stroll", "amble", "bustle", "stride", "spring", "glide", "trudge", "waddle"]
 

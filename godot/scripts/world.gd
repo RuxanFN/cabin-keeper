@@ -672,12 +672,20 @@ func _town_checks(ok: String) -> void:
 		var wrong: String = await town.get_node("Clothing").walk_in_check(player)
 		NightClock.hold = -1.0
 		return wrong)
-	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's seven doors, its panel; cinema.gd's bulbs and film
+	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's eight doors, its panel; cinema.gd's bulbs and film
+		NightClock.hold = 16.0   # open, whatever the hour the run got to
 		for s in CheckShopProps.EAST:
 			var why: String = await town.get_node(s).walk_in_check(player)
 			if why != "":
+				NightClock.hold = -1.0
 				return why
+		NightClock.hold = -1.0
 		return town.get_node("Cinema").check())
+	await CheckRun.part("food", func():   # menus.gd: every menu ordered from, everything on it eaten or carried home
+		NightClock.hold = 16.0
+		var wrong: String = await CheckTownFood.run(town, player)
+		NightClock.hold = -1.0
+		return wrong)
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
 	await CheckRun.part("batch", _batch_wrong)
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
@@ -691,6 +699,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("train", func(): return CheckTrain.run(road.get_node("ValleyTrain"), player))   # valley_train.gd: its hours, the line, the mountains
 	await CheckRun.part("time", func(): return CheckTime.run(get_tree(), road.get_node("ValleyTrain")))   # the F9 cheat's hour, and what follows the clock
 	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
+	await CheckRun.part("guitar", func(): return await (get_tree().get_first_node_in_group("guitar") as Guitar).check())   # guitar.gd: chords in tune, strums in order, bought, held, played
 	CheckRun.finish(get_tree(), ok)
 
 

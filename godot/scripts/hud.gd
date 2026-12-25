@@ -293,12 +293,16 @@ func _buy(title: String, it: Dictionary) -> void:
 		close_shop()
 		it.does.call()
 		return
-	if it.has("drink"):   # the diner's and the coffee shop's cups: drunk on the spot, and the keeper says so in the dialog box
+	if it.has("food"):   # the firehouse chili, the station's donuts: into the keeper's hands
+		close_shop()
+		TownFood.give(it)
+		return
+	if it.has("drink"):   # done on the spot (a chapter read, a candle lit), and the keeper says so in the dialog box
 		GameState.save_game()
 		close_shop()
 		Sfx.play("pickup")
 		var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
-		var line: String = it.get("line", "This is a damn fine cup of coffee.")
+		var line: String = it.line
 		if mgr == null or mgr.convo == null or not mgr.convo.start_voice("You", "", [{"you": line}]):
 			if mgr:
 				mgr.toast(line)

@@ -70,8 +70,11 @@ func _ready() -> void:
 	pantry.radius = 1.7
 	pantry.pick_radius = 0.9
 	pantry.pick_height = 1.0
-	pantry.label = func(): return "E: unpack the crate" if GameState.n.get("crate") else ""
-	pantry.used.connect(func(_p): unpack_crate())
+	pantry.label = func(): return "E: unpack the crate" if GameState.n.get("crate") else ("" if TownFood.pile("togo").is_empty() else "E: put away the food from town")
+	pantry.used.connect(func(_p):
+		if not unpack_crate() and not TownFood.pile("togo").is_empty():
+			Sfx.play("wood")
+			_stocked(TownFood.stock_up()))
 	add_child(pantry)
 	place_crates()
 	_find_floor.call_deferred()
@@ -214,8 +217,12 @@ func unpack_crate() -> bool:
 	GameState.n["crate"] = false
 	GameState.g["stock"] = int(GameState.g.get("stock", 0)) + CRATE_BASKETS
 	GameState.save_game()
-	note("PANTRY STOCKED  +%d baskets · %d in the pantry" % [CRATE_BASKETS, int(GameState.g.stock)])
+	_stocked(CRATE_BASKETS)
 	return true
+
+
+func _stocked(n: int) -> void:
+	note("PANTRY STOCKED  +%d basket%s · %d in the pantry" % [n, "" if n == 1 else "s", int(GameState.g.stock)])
 
 
 ## Crates by the steps, in your arms and on order: the porch only has room for so many.

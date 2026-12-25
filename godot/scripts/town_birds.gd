@@ -404,6 +404,7 @@ func _check(keeper: Node3D) -> String:
 	for b in birds:
 		b.st = "away"
 		b.wait = 0.0
+		b.alarm = -1.0   # and that bell may still have a crow about to take off
 	_circling = 0.0   # the church's check may just have rung the bell
 	_run(3.0)
 	if _count(false, "ground") < PIGEONS / 2 or _count(true, "perch") != CROWS:
