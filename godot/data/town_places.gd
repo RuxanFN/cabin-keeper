@@ -17,7 +17,10 @@ class_name TownPlaces
 ## its entry landing.
 
 const PLACES := {
-	"clothing_door_out": {"pos": Vector3(125.70, 0.12, -7.51), "yaw": -0.13, "pose": "stand", "shop": "", "hood": "east"},   # Flannel & Fir, not open yet: a window to look in
+	"clothing_door_out": {"pos": Vector3(125.66, 0.12, -7.16), "yaw": -0.13, "pose": "stand", "shop": "clothing", "hood": "east"},
+	"clothing_door_in": {"pos": Vector3(125.37, 0.47, -4.98), "yaw": -0.13, "pose": "stand", "shop": "clothing", "hood": "east"},
+	"clothing_counter": {"pos": Vector3(122.95, 0.47, -1.27), "yaw": -0.13, "pose": "stand", "shop": "clothing", "hood": "east"},
+	"clothing_clerk": {"pos": Vector3(122.72, 0.47, 0.47), "yaw": 3.01, "pose": "stand", "shop": "clothing", "hood": "east"},
 	"grocery_door_out": {"pos": Vector3(-10.00, 0.12, 11.00), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
 	"grocery_door_in": {"pos": Vector3(-10.00, 0.47, 13.20), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
 	"grocery_counter": {"pos": Vector3(-10.40, 0.47, 16.60), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},

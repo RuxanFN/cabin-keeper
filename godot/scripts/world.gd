@@ -640,6 +640,11 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("homes", func(): return await CheckTownHome.run(town.get_node("Life"), player))   # house 12: the door, the room, bedtime
 	await CheckRun.part("crowd", func(): return await CheckTownLife.crowd(self, player))   # the background crowd: size by hour, out of view, the cap
 	await CheckRun.part("hall", func(): return await town.get_node("TownHall").walk_in_check(player))   # shop.gd: in through the town hall's door, the clerk's panel
+	await CheckRun.part("clothing", func():   # shop.gd: in through Flannel & Fur's door, its mirror opens
+		NightClock.hold = 16.0
+		var wrong: String = await town.get_node("Clothing").walk_in_check(player)
+		NightClock.hold = -1.0
+		return wrong)
 	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's seven doors, its panel; cinema.gd's bulbs and film
 		for s in CheckShopProps.EAST:
 			var why: String = await town.get_node(s).walk_in_check(player)

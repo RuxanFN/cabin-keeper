@@ -704,7 +704,7 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, door=0x8E2A26, 
     if kind == 'arcade': return arcade_bld(key, front, f, w, d, seed)
     if kind == 'church': return church_bld(key, front, f, w, d, seed)
     if kind == 'lot': return lot_bld(key, front, f, w, d, st, roof, seed)
-    if kind == 'clothing': return solid_bld(key, front, f, w, d, 5.0)   # outside only, all clay: build_clothing.py
+    if kind == 'clothing': return clothing_bld(key, front, f, w, d, seed)
     look = HOUSES[key]; assert (look.w, look.d, look.st, look.roof, look.pitch, look.side, look.door, look.porch) == (w, d, st, roof, pitch, siding, door, porch), key + ': town_houses.py is out of step'
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
@@ -1045,6 +1045,14 @@ def icecream_bld(key, front, f, w, d, seed=1):
     WIN = [(-X2 + .5, -1.15, FL + .8, FL + 2.6), (1.15, X2 - .5, FL + .8, FL + 2.6)]
     return clay_shell('IceCream', ICE_X, w, d, .22, FL, FL + 3.4, FL + 3.9, FL + 4.4, WIN, (-.8, .8, FL, FL + 2.45), (0, 3.2, FL + 3.0), (0, 6.7, FL))
 
+CLO_X = 660   # its model's spot in the blend (Town_clothing, shop_clothing.tscn)
+def clothing_bld(key, front, f, w, d, seed=1):
+    """Flannel & Fur's glass, ceiling and colliders, walk-in, 9 x 8 m. All you see is clay: build_clothing.py (clay_clothing.glb) outside, the show
+    windows' stages too, and build_clothing_inside.py (clay_clothing_in.glb) inside, on these measurements."""
+    WIN = [(-3.95, -1.10, .85, 2.95), (1.10, 3.95, .85, 2.95)]
+    return clay_shell('Clothing', CLO_X, w, d, .22, .30, 3.55, 4.05, 5.0, WIN, (-.62, .62, .30, 2.62), (0, 3.2, 3.2), (1.9, 6.75, .30),
+        solid=[((g * 2.6, .85, .72), (3.36, 1.26, .84)) for g in (-1, 1)])   # the stages behind the windows
+
 exec(compile(open(os.path.join(HERE, 'arcade.py'), encoding='utf8').read(), os.path.join(HERE, 'arcade.py'), 'exec'))   # arcade_bld
 exec(compile(open(os.path.join(HERE, 'church.py'), encoding='utf8').read(), os.path.join(HERE, 'church.py'), 'exec'))   # church_bld
 
@@ -1108,7 +1116,7 @@ for e_ in EAST.values(): clay_shell(e_.name, e_.X, e_.w, e_.d, .22, e_.FL, e_.CH
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0), 'IceCream': (at(91, 19, 3.6), 10.0, 9.0),
-         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0), 'Arcade': (ARC_AT, 16.0, 12.0), 'Church': (CHURCH_AT, 11.0, 24.0),
+         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0), 'Arcade': (ARC_AT, 16.0, 12.0), 'Church': (CHURCH_AT, 11.0, 24.0), 'Clothing': (at(126, -5, 1.2, ALLR), 9.0, 8.0),
          **{e_.name: (at(*e_.at, ALLR), e_.w, e_.d) for e_ in EAST.values()}}
 PAD = {e_.name: e_.pad for e_ in EAST.values()}   # ground a building takes on its -x side: the parked 4x4, the pole sign
 for k, ((fr, fa), w_, d_) in SHOPS.items():
@@ -1307,7 +1315,7 @@ for (lx, lz) in ((SQ[0] + 3.0, PLAZA[2] + .7), (PLAZA[0] + .7, SQ[1] - 3.0), (PL
 for ang in (35.0, 215.0):   # the cul-de-sac: two lamps on its outer walk, facing in
     c_, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang)); rr_ = LOOP_R + LOOP.half + .6
     lamp(LOOP_C[0] + rr_ * c_, LOOP_C[1] + rr_ * s_, -c_, -s_)
-LATE_FOOT = ('Arcade', 'Church', 'clothing', *PAD, *LOT_KEYS)   # lots added after the forest was laid out (free_at skips them)
+LATE_FOOT = ('Arcade', 'Church', 'Clothing', *PAD, *LOT_KEYS)   # lots added after the forest was laid out (free_at skips them)
 OLD_FOOT = [('chapel', np.array([101.0, -54.1]), (4.0, 6.5), (np.array([1.0, 0.0]), np.array([0.0, 1.0])))]   # the old chapel's lot: free_at still keeps off it, so the forest stays as it was
 def free_at(px, pz, clear=2.0):
     if pdist([(px, pz)], RIVER)[0][0] < RW + 3.2 or lake_q(px, pz) < 1.35 or math.hypot(px - POOL[0], pz - POOL[1]) < POOL[2] + 2.5: return False

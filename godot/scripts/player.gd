@@ -9,6 +9,8 @@ const LOOK := 0.0021    ## 1.0: .0021 rad per mouse pixel
 const STEP := 0.35     ## tallest step walked up without jumping (porch and shop thresholds)
 const EYE := 1.62
 const CROUCH_DROP := 0.55
+const DIP_K := 170.0   ## the spring of the knees in a landing, and its damping: down in 0.07 s, up again in about 0.3
+const DIP_C := 21.0
 const BLEND := 0.55    ## seconds the view eases when sitting down or getting up
 
 var _target: Node = null
@@ -21,6 +23,8 @@ var _last_free := Vector3.INF
 var trail: Array[Vector3] = []   ## where you walked, a metre apart, the newest last (unstuck.gd)
 var _fall := 0.0     ## fastest downward speed since leaving the floor
 var _space_held := false
+var dip := 0.0       ## m the knees give, springing off and landing: the body (KeeperBody), the view and the hands sink by it
+var _dip_v := 0.0
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
@@ -118,13 +122,18 @@ func _physics_process(dt: float) -> void:
 		_fall = minf(_fall, velocity.y)
 	elif _fall < -2.0:   # 1.0: a landing harder than 2 m/s thumps
 		Sfx.land(global_position)
+		_dip_v = minf(-_fall, 6.0) * 0.75
 		_fall = 0.0
 	else:
 		_fall = 0.0
 	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
-		velocity.y = 3.3   # 1.0 Space
+		velocity.y = Gait.JUMP   # 1.0 Space
+		_dip_v = 0.7
 		Sfx.jump(global_position)
 	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
+	var sdt := minf(dt, 1.0 / 30.0)   # sped-up time takes steps so long that the spring would blow up
+	_dip_v += (-DIP_K * dip - DIP_C * _dip_v) * sdt
+	dip += _dip_v * sdt
 	crouch = lerpf(crouch, 1.0 if crouching else 0.0, 1.0 - pow(0.0004, dt))
 	var h := snappedf(1.7 - crouch * 0.5, 0.01)   # shortcut: standing up isn't blocked by a low ceiling
 	if not is_equal_approx(_shape.shape.height, h):   # resizing the shape every frame makes the physics server rebuild it
@@ -259,7 +268,7 @@ func _camera(dt: float, walking: bool) -> void:
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
 	_step_ease *= pow(0.0005, dt)
-	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - sink, 0)
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - dip * b - sink, 0)
 	if _blend.is_empty():
 		if cam.rotation.y != 0.0 or cam.rotation.z != 0.0:
 			cam.rotation = Vector3(cam.rotation.x, 0.0, 0.0)   # the camera only ever pitches on the body; a yaw left on it turned WASD round

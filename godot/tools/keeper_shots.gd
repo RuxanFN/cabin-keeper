@@ -18,6 +18,13 @@ func _snap(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
 
 
+func _key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
@@ -43,16 +50,43 @@ func _go() -> void:
 	_cam.near = 0.02
 	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_cam)
+	if OS.get_environment("KEEPER_FOV"):
+		GameState.settings.fov = float(OS.get_environment("KEEPER_FOV"))
+		_p.cam.fov = GameState.settings.fov
 	await _put()
 	for pitch in [-0.4, -0.7, -1.0, -1.3]:
 		_p.cam.rotation.x = pitch
 		await _wait(0.4)
 		await _snap("own_%d" % roundi(-pitch * 100))
-	Input.action_press("forward")
-	for i in 5:
-		await _wait(0.4)
-		await _snap("own_walk_%d" % i)
-	Input.action_release("forward")
+	for way in [["walk", "forward"], ["back", "back"], ["side", "right"]]:   # every bit of a stride, looking down as far as you can
+		Input.action_press(way[1])
+		for i in 9:
+			await _wait(0.23)
+			await _snap("own_%s_%d" % [way[0], i])
+		Input.action_release(way[1])
+	for way in [["jump", ""], ["runjump", "forward"]]:   # from your own eyes, then the whole keeper from the side
+		for whole in [false, true]:
+			await _put()
+			_p.cam.rotation.x = 0.0 if whole else -1.3
+			if way[1]:
+				_key(KEY_SHIFT, true)
+				Input.action_press(way[1])
+				await _wait(0.7)
+			_key(KEY_SPACE, true)
+			for i in 16:
+				await get_tree().physics_frame
+				if whole:
+					await _outside("%s_%02d" % [way[0], i], Vector3(2.8, 0.9, 0), 0.75)
+				else:
+					await _snap("own_%s_%02d" % [way[0], i])
+				await _wait(0.03)
+			_key(KEY_SPACE, false)
+			_key(KEY_SHIFT, false)
+			if way[1]:
+				Input.action_release(way[1])
+	if OS.get_environment("KEEPER_ONLY") == "own":
+		get_tree().quit()
+		return
 	_p.crouching = true
 	await _wait(1.2)
 	await _snap("own_crouch")

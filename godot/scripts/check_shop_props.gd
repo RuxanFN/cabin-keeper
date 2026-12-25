@@ -6,8 +6,8 @@ class_name CheckShopProps
 
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
 const EAST := ["Cinema", "Pets", "Police", "Fire", "Burger", "Pizza", "Doctor"]   ## the seven of the east side (blender/east_shops.py)
-const CLAY := STORES + ["Church", "TownHall", "Arcade", "Library"] + EAST
-const NO_GLASS := ["Post", "Church", "Library", "Police", "Fire", "Burger", "Doctor"]   ## nothing of glass in there
+const CLAY := STORES + ["Church", "TownHall", "Arcade", "Library", "Clothing"] + EAST
+const NO_GLASS := ["Post", "Church", "Library", "Clothing", "Police", "Fire", "Burger", "Doctor"]   ## nothing of glass in there
 
 
 static func run(town: Node3D) -> String:
