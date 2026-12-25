@@ -178,6 +178,7 @@ func start() -> void:
 	_thrown = false
 	_wind = 0.0
 	phase = "cast"
+	Sfx.play("fish_rod")
 	t = 0.0
 	nib = 0.0
 	tension = 0.5
@@ -191,6 +192,8 @@ func start() -> void:
 	_line.visible = true
 	_bobber.visible = true
 	_bobber.position = _tip() + Vector3(0, -HANG, 0)
+	if not FishData.bait(GameState.g).is_empty():
+		Sfx.play("fish_bait")
 	if not GameState.g.get("fishTold"):
 		GameState.g["fishTold"] = true
 		_note("Wait for the bobber to dip, then press E to set the hook. Pressing early scares them off.")
@@ -246,7 +249,7 @@ func press() -> void:
 		phase = "wait"
 		t = 0.0
 		bite_at = bite_delay() + 2.5
-		Sfx.play("wood")
+		Sfx.play("fish_rod")
 		_note("TOO EARLY. It was only a nibble. It swam off.")
 	elif phase == "bite":
 		phase = "reel"
@@ -263,7 +266,7 @@ func press() -> void:
 		ty = 36.0
 		ft = 0.0
 		vx = 1.0
-		Sfx.play("thud")
+		Sfx.play("fish_rod")
 		_note("HOOKED! Follow it with the mouse, hold E to reel.")
 
 
@@ -324,7 +327,7 @@ func _process(dt: float) -> void:
 		"cast":
 			if t > THROW and not _thrown:
 				_thrown = true
-				Sfx.play("whoosh")
+				Sfx.play("fish_cast")
 			var k := clampf((t - RELEASE) / FLY, 0.0, 1.0)
 			if k <= 0.0:
 				_dangle(dt)
@@ -335,19 +338,23 @@ func _process(dt: float) -> void:
 				phase = "wait"
 				t = 0.0
 				bite_at = bite_delay()
+				Sfx.play("fish_plop")
 				pond.ring(at.x, at.z, 0.8)
 		"wait":
 			if t > bite_at:
 				phase = "bite"
-				Sfx.play("plop")
-				Sfx.play("thud")
+				Sfx.play("fish_plop")
+				Sfx.play("fish_nibble")
 				t = 0.0
 				fish = pick_fish()
 				_note("BITE! Press E now!")
 				_use_bait()
 				pond.ring(at.x, at.z, 1.2)
+			elif randf() < dt * 0.15:
+				Sfx.play("lap", pond.to_global(at), 0.7)
 			elif t > 1.5 and randf() < dt * 0.45 and t < bite_at - 0.8:
 				phase = "nibble"
+				Sfx.play("fish_nibble")
 				nib = 0.0
 		"nibble":
 			nib += dt
@@ -422,10 +429,12 @@ func _reel(dt: float) -> void:
 	over = over + dt if tension > band.y else maxf(0.0, over - dt)
 	slack = slack + dt if (not rl and d > 24.0) else 0.0
 	if over > (0.9 if good else 0.65):
+		Sfx.play("fish_snap")
 		stop("SNAP! The line broke. Stay over the fish, and ease off in the red.", false)
 		failed.emit("snap")
 		return
 	if slack > 2.2:
+		Sfx.play("aw")
 		stop("SLIPPED THE HOOK. Keep your rod tip over the fish.")
 		failed.emit("slack")
 		return
@@ -524,7 +533,10 @@ func _make_splash() -> GPUParticles3D:
 func _haul(what: String) -> void:
 	_splash.position = at
 	_splash.restart()
-	Sfx.play("splash")
+	Sfx.play("fish_splash")
+	if not what.begins_with("find:"):
+		Sfx.later(0.7, "fish_flap")
+		Sfx.later(1.8, "fish_drip")
 	pond.ring(at.x, at.z, 1.8)
 	_hands().line.haul(what, pond.to_global(at))
 

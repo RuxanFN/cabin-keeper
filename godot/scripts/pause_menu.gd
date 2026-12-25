@@ -10,6 +10,7 @@ var guide: GuideScreen
 var sliders: Dictionary:
 	get:
 		return settings_panel._sliders
+var _song: SongSign   ## what is playing, hung at the top right of the first page
 var _main: Control
 var _settings: Control
 var _kick: Label
@@ -119,6 +120,20 @@ func open() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	show_main()
+
+
+## The night's music plays on while the game is paused: the sign follows it, to the next song or to none.
+func _process(_dt: float) -> void:
+	var now := Sfx.now_playing() if is_open and _main.visible and not guide.is_open else ""   # the first page only (Kevin, 2026-12-25)
+	if now == (_song.text if _song else ""):
+		return
+	if _song:
+		_song.queue_free()
+		_song = null
+	if now != "":
+		_song = SongSign.new(now, true)
+		add_child(_song)
+		move_child(_song, 1)   # over the wash, under the panels
 
 
 func close() -> void:

@@ -3,6 +3,7 @@ extends CozyTreat
 ## Coffee by hand. Grinding: steady circles with the mouse turn the crank; the beans sink and the drawer fills. Then the pour: hold
 ## the button and move the kettle's spout round over the grounds, wetting all of them, and keep the water between the marks in the cone.
 
+const GLASS := Color("3d3a52")      ## the empty inside of the glass, over the dark board
 const SLOW := 5.0                ## the gold band, radians a second
 const FAST := 9.0
 const TOPW := 14.0               ## top of the speed gauge
@@ -33,6 +34,8 @@ var spilt := 0.0
 var _wait := 0.0
 var _flow := 0.0
 var _slid := 0.0
+var _bloomed := false
+var _drip := 0.0
 
 
 func _init() -> void:
@@ -53,6 +56,8 @@ func press(down: bool) -> void:
 
 
 func step(dt: float) -> void:
+	if t == 0.0:
+		snd("beans_in")
 	t += dt
 	match phase:
 		"grind":
@@ -75,6 +80,7 @@ func _grind(dt: float) -> void:
 		ang += w * dt
 		if _wait <= 0.0:
 			phase = "swap"
+			snd("coffee_drawer")
 		return
 	var goal := hand.angle() if hand.length() > 8.0 else _last
 	var d := angle_difference(_last, goal)
@@ -90,6 +96,8 @@ func _grind(dt: float) -> void:
 			_good += dt
 		if int(ang * 2.0) != int((ang - d) * 2.0):
 			jitter = 0.4
+			if ground < 0.8 and rng.randf() < 0.3:
+				snd("bean_crack")
 	if ground >= 1.0:
 		hit(M.x, M.y - 18, word_of(steady()).replace("plain", "miss"), 3)
 		_wait = 0.7
@@ -113,7 +121,10 @@ func _pour(dt: float) -> void:
 	_flow = move_toward(_flow, 1.0 if pouring else 0.0, dt * 6.0)
 	if _flow > 0.1:
 		lvl += dt * 0.40 * _flow
-		hum("pour", 0.5 * _flow, 1.15)
+		hum("coffee", 0.6 * _flow, 1.0)
+		if brewed == 0.0 and not _bloomed:
+			_bloomed = true
+			snd("coffee_bloom")
 		var c := Vector2((spout.x - F.x) / FR.x, (spout.y - F.y) / FR.y) * 6.0
 		for i in 144:
 			var q := Vector2(i % 12 - 5.5, i / 12 - 5.5) - c
@@ -121,6 +132,10 @@ func _pour(dt: float) -> void:
 				wet[i] = minf(1.0, wet[i] + dt * 3.0)
 	var run := minf(lvl, dt * lerpf(0.05, 0.19, minf(1.0, lvl * 2.0)))
 	lvl -= run
+	_drip -= dt
+	if run > 0.0 and _flow < 0.1 and _drip <= 0.0:   # heard once the kettle is up
+		_drip = rng.randf_range(0.35, 0.7)
+		snd("coffee_drip")
 	brewed = minf(1.0, brewed + run / 1.55)
 	if brewed > 0.04:
 		_pall += dt
@@ -324,7 +339,7 @@ func _glass_back() -> void:
 		var hw := _belly(y)
 		rect(int(F.x - hw) - 1, y, int(hw * 2) + 3, 1, P.ink)
 		if y > 103 and y < 150:
-			rect(int(F.x - hw), y, int(hw * 2) + 1, 1, CozyCocoa.GLASS)
+			rect(int(F.x - hw), y, int(hw * 2) + 1, 1, GLASS)
 
 
 func _coffee() -> void:

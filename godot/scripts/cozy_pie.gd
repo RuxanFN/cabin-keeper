@@ -86,7 +86,7 @@ func _cross(c: int) -> void:
 	over[row][c] = o
 	var ok := o == should(row, c)
 	right_ += 1 if ok else 0
-	snd("tick" if ok else "thud", 0.6)
+	snd("pie_strip" if ok else "pie_slip")
 	if ok:
 		sparks(col_x(c), row_y(row), 3, 34.0, [P.butter, P.cream], 0.35)
 
@@ -95,7 +95,7 @@ func press(down: bool) -> void:
 	if not down or phase != "crimp" or _press < 0.16:
 		return
 	_press = 0.0
-	snd("thud", 0.5)
+	snd("pie_crimp")
 	var near := fposmod(roundf(a / TAU * MARKS), MARKS)
 	var off := absf(angle_difference(a, near / MARKS * TAU)) / (TAU / MARKS)
 	var g := "perfect" if off < 0.17 else ("good" if off < 0.34 else "miss")
@@ -115,6 +115,8 @@ func rim(ang: float, k: float) -> Vector2:
 
 
 func step(dt: float) -> void:
+	if t == 0.0:
+		snd("pie_berry")
 	t += dt
 	_press += dt
 	var s := spring(h, _hv, _want, dt, 260.0, 20.0)

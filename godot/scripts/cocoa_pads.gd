@@ -1,7 +1,7 @@
 class_name CocoaPads
 extends Control
-## The four little pixel pads of the sweet side of the kitchen (1.0 "Pouring", "Marshmallows" and "Cookies" blocks): tipping the
-## kettle (`pour`), dropping marshmallows into a sliding mug (`drop`), rolling and cutting cookie dough (`dough`), icing the cookies (`deco`) and the
+## The four little pixel pads of the sweet side of the kitchen (1.0 "Pouring", "Marshmallows" and "Cookies" blocks): holding the
+## kettle over a mug (`pour`), dropping marshmallows into a sliding mug (`drop`), rolling and cutting cookie dough (`dough`), icing the cookies (`deco`) and the
 ## Dutch oven's doneness gauge (`oven`, shown while you look at the oven). Same 112x80 pad as stir_game.gd, to the right of the
 ## crosshair. The game state (kettle, cup, dough, oven) belongs to cocoa.gd, which gets called back when a pad finishes.
 ## shortcut: no hearts, coin flies or camera punch on a perfect pour; the cat does not lick up a spill (cat PR).
@@ -11,13 +11,13 @@ var _lh := 38.0   ## the label under the pad, as last drawn (`PadFrame.layout` c
 const CREAM := Color("fff4dc")
 
 var cc: Cocoa
-var pour := {}              ## {fill, tilt, by_key, stop, c, brim, g, p}; empty when not pouring
+var pour := {}              ## {sim, fill, brim, g, p, hold, calm}; empty when not pouring
 var drop := {}              ## {t, hx, left, fall, in_mug, gold, sd, wob}
 var dough := {}             ## {phase, kinds, sel, t, placed, sd, sel_x, done}
 var pad_hold := 0.0         ## the finished pad stays up this long (1.0 MG.padHold)
 var _last := ""             ## which pad the hold belongs to: "drop" or "dough"
 var _pour_last := {}
-var pour_hold := 0.0        ## the full mug stays up this long, its cocoa wobbling, before the marshmallows
+var pour_hold := 0.0        ## the graded mug stays up this long, its cocoa settling, before the marshmallows
 var _roll_at := Vector2.ZERO   ## the pin (or icing bag) last frame, for how fast it moves
 var _drop_last := {}
 var _dough_last := {}
@@ -43,32 +43,50 @@ func _sens() -> float:
 	return float(GameState.settings.get("sens", 1.0))
 
 
-# ---------------------------------------------------------------- pouring (1.0 startPour, finishPour)
+# ---------------------------------------------------------------- pouring (Kevin 2026-12-25, after Dave the Diver's tea)
+## Hold E or the mouse button and the kettle leans in and pours; let go to stop. What is in the air still lands, so you let
+## go a little before the line. The cocoa itself is CocoaPour. `hold` is null for the real buttons; checks set true or false.
 
-func start_pour(by_key: bool, brim: bool) -> void:
+const POUR_MIN := 0.12      ## less than this is a slip of the finger: the pour goes on
+const POUR_SHOW := 1.25     ## the graded mug and its sign stay up this long
+
+func start_pour(brim: bool) -> void:
 	var c := 0.93 if brim else 0.7 + randf() * 0.2
-	pour = {"fill": 0.0, "tilt": 0.3, "by_key": by_key, "stop": false, "c": c, "brim": brim,
+	pour = {"sim": CocoaPour.new(), "fill": 0.0, "brim": brim, "hold": null, "calm": 0.0,
 		"g": Vector2(0.86, 0.99) if brim else Vector2(c - 0.1, c + 0.1), "p": Vector2(0.915, 0.95) if brim else Vector2(c - 0.03, c + 0.03)}
-	Sfx.play("ladle")
+	Sfx.play("kettle_lid")
 
 
 func _pouring() -> bool:
-	return Input.is_physical_key_pressed(KEY_E) if pour.by_key else not pour.stop
+	if pour.hold != null:
+		return pour.hold
+	return Input.is_physical_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
 func update_pour(dt: float) -> void:
-	if _pouring():
-		pour.fill += dt * (0.03 + pour.tilt * 0.62)
-	if not _pouring() or pour.fill >= 1.06 or not cc.near(Cocoa.KETTLE_AT, 2.6):
-		var p := pour
-		var f: float = p.fill
-		art.burst(124, 136, "perfect" if f >= p.p.x and f <= p.p.y else ("good" if f >= p.g.x and f <= p.g.y else "miss"))
+	var sim: CocoaPour = pour.sim
+	var near := cc.near(Cocoa.KETTLE_AT, 2.6)
+	var hold: bool = near and pour.fill < 1.06 and _pouring()
+	sim.step(dt, hold)
+	pour.fill = sim.fill()
+	if not sim.air.is_empty():   # higher as the mug fills: you can stop by ear
+		Sfx.hold("cocoa", 0.6, 0.8 + minf(pour.fill, 1.0) * 0.75)
+	if not near and pour.fill < POUR_MIN:
 		pour = {}
-		_pour_last = p
-		pour_hold = 0.9
-		cc.on_pour_done(p)
-	elif pour.tilt > 0.03:   # it glugs louder the further you tip, higher as the mug fills: you can stop by ear
-		Sfx.hold("pour", 0.45 + pour.tilt * 0.55, 0.8 + minf(pour.fill, 1.0) * 0.75)
+		cc.note("You leave the kettle for later.")
+		return
+	pour.calm = pour.calm + dt if not hold and sim.quiet() and pour.fill >= POUR_MIN else 0.0
+	if pour.calm < 0.12 and near:
+		return
+	var p := pour
+	var f: float = p.fill
+	p["grade"] = "perfect" if f >= p.p.x and f <= p.p.y else ("good" if f >= p.g.x and f <= p.g.y else "miss")
+	p["gt"] = 0.0
+	art.burst_quiet(CocoaPour.MX, CocoaPour.level_y(minf(f, 1.0)), p.grade)
+	pour = {}
+	_pour_last = p
+	pour_hold = POUR_SHOW
+	cc.on_pour_done(p)
 
 
 # ---------------------------------------------------------------- marshmallows (1.0 startDrop ... finishDrop)
@@ -88,7 +106,7 @@ func drop_one() -> void:
 		return
 	drop.left -= 1
 	drop.fall.append({"x": drop.hx, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": drop.gold and drop.left == 0, "done": false, "in": false, "off": 0.0})
-	Sfx.play("tick")
+	Sfx.play("mallow_take")
 
 
 func update_drop(dt: float) -> void:
@@ -110,11 +128,11 @@ func update_drop(dt: float) -> void:
 				m.off = clampf(m.x - mx, -6.0, 6.0)
 				D.in_mug.append(m)
 				art.burst(m.x * 2.0, 98, "perfect" if m.gold else "good")
-				Sfx.play("plop")
+				Sfx.play("mallow_plop")
 			elif d <= 13.0:
 				m.vx = (-1.0 if m.x < mx else 1.0) * 45.0   # clips the rim and bounces off
 				m.vy = -75.0
-				Sfx.play("tick")
+				Sfx.play("pick_look")
 		if not m.done and m.y >= 68.0:
 			m.done = true
 			m.y = 68.0
@@ -148,7 +166,7 @@ func dough_click() -> void:
 			D.phase = "roll"
 			D.t = 0.0
 			GameState.n["lastDough"] = D.kinds[D.sel]
-			Sfx.play("pickup")
+			Sfx.play("pick_take")
 		"roll":
 			if D.t < 0.4:
 				return
@@ -157,7 +175,7 @@ func dough_click() -> void:
 			D.look = D.grid.duplicate()   # drawn as rolled; the cuts show as holes
 			var e := DoughSheet.evenness(D.grid)
 			art.burst(112, 60, "perfect" if e >= 0.8 else ("good" if e >= 0.55 else "miss"))
-			Sfx.play("pickup")
+			Sfx.play("cookie_peel")
 		"cut":
 			dough_cut(D.cur)
 
@@ -170,7 +188,7 @@ func dough_cut(p: Vector2) -> void:
 	D.placed.append({"px": p.x, "py": p.y, "grade": grade, "shape": Cocoa.SHAPES[D.shape]})
 	DoughSheet.cut(D.grid, p)   # the cutter takes the dough under it, good or not
 	art.burst(p.x, p.y, grade)
-	Sfx.play("plop")
+	Sfx.play("cookie_cut")
 	if grade != "miss":
 		Sfx.combo(D.placed.filter(func(q): return q.grade != "miss").size(), grade == "perfect")   # 1.0 comboNote
 	if D.placed.size() >= 6:
@@ -183,7 +201,7 @@ func dough_cut(p: Vector2) -> void:
 func dough_swap(step: int) -> void:
 	if not dough.is_empty() and dough.phase == "cut":
 		dough.shape = posmod(dough.shape + step, Cocoa.SHAPES.size())
-		Sfx.play("tick")
+		Sfx.play("pick_look")
 
 
 ## How fast a pad's cursor moves, in pad pixels a second, smoothed (mouse events land unevenly between frames).
@@ -280,7 +298,7 @@ func update_deco(dt: float) -> void:
 		var grade := "perfect" if cov >= 0.85 and sf < 0.2 else ("good" if cov >= 0.5 else "miss")
 		D.res.append(grade)
 		art.burst(CozyCookie.DECO_AT.x, CozyCookie.DECO_AT.y - 20, grade)
-		Sfx.play("pickup" if grade != "miss" else "tick")
+		Sfx.play("sprinkles" if grade != "miss" else "aw")
 		D.at += 1
 		if D.at >= D.todo.size():
 			D.done = true
@@ -309,10 +327,12 @@ func _process(dt: float) -> void:
 	_t += dt
 	_dt = dt
 	pad_hold = maxf(0.0, pad_hold - dt)
-	if not pour.is_empty():
+	if not pour.is_empty() and not GameState.ui_open:   # a menu holds the pour, it does not end it
 		update_pour(dt)
 	if pour_hold > 0.0:
 		pour_hold -= dt
+		_pour_last.gt += dt
+		_pour_last.sim.step(dt, false, true)   # the kettle goes, the cocoa settles
 	elif not drop.is_empty():
 		update_drop(dt)
 	if not dough.is_empty():
@@ -328,16 +348,14 @@ func _input(e: InputEvent) -> void:
 	var click: bool = (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E) \
 		or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
 	if e is InputEventMouseMotion:
-		if not pour.is_empty():
-			pour.tilt = clampf(pour.tilt - e.relative.y * 0.004 * _sens(), 0.0, 1.0)
-		elif not drop.is_empty():
+		if not drop.is_empty():
 			drop.hx = clampf(drop.hx + e.relative.x * 0.09 * _sens(), 8.0, 104.0)
 		elif not dough.is_empty() and dough.phase == "pick":
 			dough.sel_x += e.relative.x * 0.02 * _sens()
 			if absf(dough.sel_x) > 1.0:
 				dough.sel = clampi(dough.sel + int(signf(dough.sel_x)), 0, dough.kinds.size() - 1)
 				dough.sel_x = 0.0
-				Sfx.play("tick")   # 1.0 stirs the cookie choice with a tick
+				Sfx.play("pick_look")   # 1.0 stirs the cookie choice with a tick
 		elif not dough.is_empty():
 			var was: Vector2 = dough.cur
 			dough.cur = (was + e.relative * 0.22 * _sens()).clamp(Vector2(14, 30), Vector2(210, 148))
@@ -355,10 +373,7 @@ func _input(e: InputEvent) -> void:
 		deco_state.hold = e.pressed and not deco_state.done   # hold to pipe
 		get_viewport().set_input_as_handled()
 	elif click:
-		if not pour.is_empty():
-			if not pour.by_key and e is InputEventMouseButton:
-				pour.stop = true
-		elif not drop.is_empty():
+		if not drop.is_empty():
 			if pour_hold <= 0.0:   # not while the full mug is still showing
 				drop_one()
 		elif not dough.is_empty():
@@ -398,10 +413,8 @@ func _draw() -> void:
 		"pour":
 			var live := not pour.is_empty()
 			var P := pour if live else _pour_last
-			if not live:
-				P.tilt = move_toward(P.tilt, 0.0, _dt * 3.0)   # the kettle rights itself
-			art.draw_pour(_dt, P, live and _pouring(), t)
-			text = "" if not live else "Mouse up tips the kettle further · %s%s" % ["let go of E" if P.by_key else "click", " right at the brim" if P.brim else " on the gold line"]
+			art.draw_pour(_dt, P, t)
+			text = "" if not live else "Hold E or click to pour · let go just before the gold line" + (", right at the brim" if P.brim else "")
 		"drop":
 			var live := not drop.is_empty()
 			var D := drop if live else _drop_last

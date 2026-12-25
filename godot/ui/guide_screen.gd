@@ -130,7 +130,8 @@ func close() -> void:
 	is_open = false
 	visible = false
 	for c in _covered:
-		c.visible = true
+		if is_instance_valid(c):   # the pause menu's song sign goes while this is open
+			c.visible = true
 	_covered = []
 
 

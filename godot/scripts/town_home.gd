@@ -383,7 +383,9 @@ func _show(house: String, dt: float, keeper: Node3D, h: float) -> void:
 			open[st.door] = true
 	for d in ["door", "inner"]:
 		var hinge: Node3D = room[d]
-		hinge.rotation.y = move_toward(hinge.rotation.y, OPEN if open.has(d) else 0.0, dt * 2.5)
+		var was := hinge.rotation.y
+		hinge.rotation.y = move_toward(was, OPEN if open.has(d) else 0.0, dt * 2.5)
+		DoorSwing.sound(hinge, was, hinge.rotation.y, "door", 0.7)
 	var near: bool = keeper != null and keeper.global_position.distance_to(life.to_global(room.xf.origin)) < TownLife.SPAWN
 	room.root.visible = near
 	room.lamp.visible = near and someone

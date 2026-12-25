@@ -88,7 +88,7 @@ func toss(power: float, side: float) -> void:
 	pan_v.y = -170.0
 	_flick = 0.0
 	_side = 0.0
-	snd("whoosh", 0.7)
+	snd("flip_air" if K.got.size() < 2 else "pan_scrape")
 	if K.got.size() == 2:   # both sides done: off to the plate
 		K.air = 2
 		_slide = {"t": 0.0, "from": C + pan}
@@ -103,6 +103,8 @@ func toss(power: float, side: float) -> void:
 
 func _new_cake() -> void:
 	cake = {"side": [0.0, 0.0], "down": 0, "z": 0.0, "vz": 0.0, "x": 0.0, "vx": 0.0, "ang": 0.0, "spin": 0.0, "pour": 0.0, "air": 0, "got": [], "sq": 9.0, "off": 0.0}
+	if kind == "pancakes":
+		snd("batter")
 
 
 func step(dt: float) -> void:
@@ -132,7 +134,7 @@ func _step_butter(dt: float) -> void:
 		pat = n * 0.84
 		pat_v -= n * maxf(0.0, pat_v.dot(n)) * 1.3
 	melt = minf(1.0, melt + dt * (0.035 + pat_v.length() * 0.045) * heat)
-	hum("sizzle", 0.18 + pat_v.length() * 0.18, 1.1)
+	hum("butter", 0.3 + pat_v.length() * 0.18, 1.1)
 	var r := lerpf(3.4, 2.3, melt)
 	for i in 256:
 		if not wet[i] and Vector2(i % 16 - 7.5 - pat.x * 8.0, i / 16 - 7.5 - pat.y * 8.0).length() < r:
@@ -162,7 +164,8 @@ func _step_cook(dt: float) -> void:
 	if K.pour < 1.0:
 		K.pour = minf(1.0, K.pour + dt * (1.3 if kind == "pancakes" else 3.0))
 		if K.pour >= 1.0:
-			snd("plop" if kind == "pancakes" else "thud", 0.7)
+			if kind != "pancakes":
+				snd("fish_on_pan")
 			K.sq = 0.0
 		return
 	match K.air:
@@ -206,7 +209,7 @@ func _land() -> void:
 		K.vx = signf(off) * 40.0
 		K.spin = signf(off) * 4.0
 		hit(C.x + K.x, C.y + 10, "miss")
-		snd("thud", 0.8)
+		snd("flip_flop")
 		return
 	K.air = 0
 	K.sq = 0.0
@@ -217,7 +220,7 @@ func _land() -> void:
 	var brown: String = K.got[0]
 	hit(C.x + pan.x + K.off, C.y - 8, g if brown != "miss" else "good", grades.size() + 1)
 	K.got = [brown]
-	snd("plop")
+	snd("flip_land")
 
 
 func _plate() -> void:
@@ -225,7 +228,7 @@ func _plate() -> void:
 	var s := (points(K.got[0]) + points(K.got[1]) + points(K.get("catch", "good"))) / 3.0
 	grades.append(s)
 	hit(PLATE.x + 8, PLATE.y - 12 - grades.size() * 4, "perfect" if s >= 0.8 else ("good" if s >= 0.4 else "miss"), grades.size() + 2)
-	snd("serve", 0.6)
+	snd("plate_serve")
 	cake = {}
 	_wait = 0.45
 

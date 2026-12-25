@@ -63,7 +63,10 @@ func _run() -> void:
 	await shot("stir")
 	art.draw_season(0, {"t": 1.0, "kind": "salt", "c": 0.6, "sd": 1.0, "fall": null}, soup, 1, 0.55, t)
 	await shot("season")
-	art.draw_pour(0, {"fill": 0.5, "tilt": 0.5, "by_key": false, "stop": false, "c": 0.7, "brim": false, "g": Vector2(0.6, 0.8), "p": Vector2(0.67, 0.73)}, true, t)
+	var sim := CocoaPour.new()
+	for i in 90:
+		sim.step(1.0 / 60.0, true)
+	art.draw_pour(0, {"sim": sim, "p": Vector2(0.67, 0.73)}, t)
 	await shot("pour")
 	art.draw_oven(0, "ready", 0.5, "ginger", 6, COOKIE, t)
 	await shot("oven")

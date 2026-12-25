@@ -8,6 +8,7 @@ extends Control
 
 const POURED := ["honey", "milk", "cream"]
 const CUTS := {"carrot": 4, "potato": 3, "onion": 3, "turnip": 3, "mushroom": 2, "fish": 3, "corn": 3}
+const CUT_SOUND := {"carrot": "cut_crunchy", "corn": "cut_crunchy", "onion": "cut_crisp", "potato": "cut_dense", "turnip": "cut_dense", "mushroom": "cut_soft", "fish": "cut_soft"}
 const SHAKES := 3
 const NEAR := Vector2(2.5, 6.0)          ## px from a notch that is a perfect cut, and a good one
 const FAR := 15.0                        ## further than this the knife finds nothing to cut
@@ -63,7 +64,7 @@ func _sens() -> float:
 func start_chop() -> void:
 	var list: Array = cook._basket().filter(func(k): return not k in POURED)
 	chop = {"list": list, "at": -1, "kind": "", "cuts": [], "x": float(CozyChop.CX), "down": 9.0, "slide": 1.0, "shaken": 0.0, "wait": 0.0, "res": [], "did": []}
-	Sfx.play("pickup")
+	Sfx.play("pad_open")
 	_next()
 
 
@@ -75,6 +76,7 @@ func _next() -> void:
 		_finish_chop()
 		return
 	C.kind = C.list[C.at]
+	Sfx.play("basket_pick")
 	C.slide = 1.0
 	C.shaken = 0.0
 	C.cuts = []
@@ -94,7 +96,7 @@ func cut() -> void:
 	if not CUTS.has(C.kind):
 		C.shaken = minf(1.0, C.shaken + 1.0 / SHAKES)
 		art.spill(C.kind)
-		Sfx.play("pinch")
+		Sfx.play("salt")   # barley or oats out of the sack
 		if C.shaken > 0.99:
 			C.res.append("perfect")
 			C.wait = 0.85
@@ -134,9 +136,12 @@ func _land() -> void:
 	var C := chop
 	var grade: String = C.land
 	C.land = ""
-	Sfx.play("thock")
 	if grade == "tap":
+		Sfx.play("knife_board")
 		return
+	Sfx.play(CUT_SOUND[C.kind])
+	if grade == "perfect":
+		Sfx.play("cut_perfect", null, 0.6)
 	C.res.append(grade)
 	art.chips(C.x, C.kind)
 	art.burst(C.x, CozyChop.CY - CozyChop._height(C.kind) - 4.0, grade)
@@ -157,7 +162,7 @@ func _finish_chop() -> void:
 	GameState.n["cutUp"] = true
 	GameState.n["prepPts"] = 2 if share >= 0.8 else (1 if share >= 0.45 else 0)   # a head start on the pot's first star
 	cook._note("EVEN PIECES. The pot will cook them just right" if share >= 0.8 else "All chopped. Take the board to the pot.")
-	Sfx.play("pickup")
+	Sfx.play("pad_close")
 
 
 func _step_chop(dt: float) -> void:
@@ -242,6 +247,7 @@ func _pick() -> void:
 		_jug = null
 	if is_instance_valid(_pour_arm):
 		_pour_arm.visible = false
+	Sfx.play("board_scrape" if jug == "" else "pick_take")
 	if jug != "":
 		_jug = _build_jug(jug)
 		cook.pot.add_child(_jug)
@@ -387,7 +393,7 @@ func move(rel: Vector2) -> void:
 			q.node.queue_free()
 		if _plop <= 0.0:
 			_plop = 0.07
-			get_tree().create_timer(0.16).timeout.connect(Sfx.play.bind("plop"))
+			get_tree().create_timer(0.16).timeout.connect(Sfx.play.bind("plop_heavy" if q.kind in ["potato", "turnip", "fish"] else "plop_light"))
 		if not bits.any(func(b): return b.kind == q.kind):
 			_in(q.kind)
 
@@ -449,6 +455,8 @@ func _step_pour(dt: float, k: float) -> void:
 	var flow := pour(dt) if k > 0.95 else 0.0
 	if _run == null:
 		return
+	if _run.visible and flow <= 0.0:
+		Sfx.play("pour_drips")
 	_run.visible = flow > 0.0
 	if flow > 0.0:
 		var foot := cook.pot.level - 0.008

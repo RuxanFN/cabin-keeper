@@ -62,6 +62,40 @@ func _use(u: Usable, want_prefix: String) -> String:
 	return ""
 
 
+## Plays the pour at a steady 60 fps, without waiting for frames: a slip of the finger first, then hold until what is in the
+## mug and in the air makes the middle of the gold. None of the cocoa may go missing, and too much goes over the rim.
+func _pour_right(P: Dictionary) -> String:
+	var pads := _c.pads
+	var sim: CocoaPour = P.sim
+	P.hold = false
+	for i in 60:
+		pads.update_pour(1.0 / 60.0)
+	if pads.pour.is_empty():
+		return "the pour ended before anything was poured"
+	var goal: float = (P.p.x + P.p.y) / 2.0 - 0.02   # the kettle's last drops as it rights itself
+	for i in 900:
+		if pads.pour.is_empty():
+			break
+		var up := 0.0
+		for b in sim.air:
+			up += b.v
+		P.hold = P.hold != false and (sim.landed + up) / sim.volume(1.0) < goal if i else true
+		pads.update_pour(1.0 / 60.0)
+	if not pads.pour.is_empty():
+		return "letting go did not end the pour (%.2f full)" % P.fill
+	var have := 0.0
+	for v in sim.h:
+		have += v * 2.0
+	if sim.spill.is_empty() and sim.puddle == 0.0 and absf(have - sim.landed) > 1.0:
+		return "cocoa went missing: poured %.1f, in the mug %.1f" % [sim.landed, have]
+	var over := CocoaPour.new()
+	for i in 480:
+		over.step(1.0 / 60.0, over.fill() < 1.06)
+	if over.fill() <= 1.0 or over.puddle <= 0.0:
+		return "a mug poured too full (%.2f) did not run over" % over.fill()
+	return ""
+
+
 func _run(host: Node) -> String:
 	var n: Dictionary = GameState.n
 	n["fire"] = 70.0
@@ -94,8 +128,9 @@ func _run(host: Node) -> String:
 	var P: Dictionary = _c.pads.pour
 	if P.is_empty():
 		return "pouring did not start"
-	P.fill = (P.p.x + P.p.y) / 2.0
-	P.stop = true
+	bad = _pour_right(P)
+	if bad != "":
+		return bad
 	await _frames(3)
 	if not n.cup or n.cupQ != "perfect" or n.kettle != "empty":
 		return "a perfect pour gave cup=%s q=%s kettle=%s" % [n.cup, n.get("cupQ"), n.kettle]

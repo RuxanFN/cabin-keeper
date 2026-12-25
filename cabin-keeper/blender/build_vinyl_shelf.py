@@ -5,6 +5,7 @@ The record shelf by the inn's gramophone and its 15 records (godot/scripts/vinyl
 
 Writes <out_dir>/vinyl_shelf.glb. Top-level nodes:
   VinylShelf          the wall shelf; its origin is on the wall, at the middle of the board the records stand on
+  ArmRest             the stand the gramophone's tonearm lies on, in the gramophone's own space (vinyl_deck.gd PIVOT, PARKED, RESTING)
   Sleeve_00..14       a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
                       spine on -X, the disc's edge showing in the open side
 The covers and spines are record_covers.png (record_covers.py). Same sizes as the gramophone's disc (upgrades.py: 24 cm across).
@@ -102,8 +103,23 @@ def sleeve(i):
     lathe('SleeveDisc', [(.100, -.0015), (.1195, -.0015), (.12, 0), (.1195, .0015), (.100, .0015)], mat('SleeveVinyl', 0x17151A, .25), R, Matrix.Translation(G(.0145, s / 2, 0)) @ Matrix.Rotation(pi / 2, 4, 'X'), 48, 40, cap=False)
 
 
+def arm_rest():
+    """A turned brass post on the lid with a felt-lined fork, square under the parked arm."""
+    R = top('ArmRest'); BR, F = mat('ShelfBrass', 0xC9A04F, .32, .6), mat('RestFelt', 0x2E5A3C, 1)
+    deck, pv, a, r = .755, (.098, .786, -.052), 1.15, .125
+    dx, dz = -.579 * cos(a) + .815 * sin(a), .579 * sin(a) + .815 * cos(a)   # the way the parked arm points
+    x, z = pv[0] + dx * r, pv[2] + dz * r; y = pv[1] - .0055 - .0034 + sin(.055) * r   # the arm's underside there
+    lathe('RestPost', [(.0105, 0), (.0105, .002), (.0075, .0042), (.0042, .007), (.0036, .012), (.0052, .0145), (.0036, .017), (.0036, y - .004 - deck), (0, y - .004 - deck)], BR, R, Matrix.Translation(G(x, deck, z)), 16, 40)
+    def fork(w, lo, hi, d):   # a U seen along the arm, `lo` its floor, `hi` its horns
+        return [(-w, hi), (-w - d, hi), (-w - d, lo - d * .6), (-w * .5, lo - d), (w * .5, lo - d), (w + d, lo - d * .6), (w + d, hi), (w, hi), (w, lo + .001), (w - .001, lo), (-w + .001, lo), (-w, lo + .001)]
+    sx, sz = dz, -dx   # across the arm
+    put_ = lambda u, v, w: G(x + sx * u + dx * w, y + v, z + sz * u + dz * w)
+    add('RestFork', *slab(fork(.0092, -.0012, .0085, .0030), .0075, put_, .0007, 2), BR, R, shade=40)
+    add('RestFelt', *slab([(-.0088, -.0014), (.0088, -.0014), (.0088, 0), (-.0088, 0)], .0083, put_, .0003, 1), F, R, shade=0)
+
+
 def everything():
-    shelf()
+    shelf(); arm_rest()
     for i in range(COUNT): sleeve(i)
 
 

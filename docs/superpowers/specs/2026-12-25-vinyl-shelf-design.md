@@ -24,4 +24,12 @@ Kevin, 2026-12-25: a shelf where you choose which record to play, you have to pu
 - What is on the player is saved (`g.platter`). A record in your hands goes back to the shelf with a new night (`n.vinyl`).
 - Leaning in is a menu to the rest of the game, like the shop: the clock waits.
 
+## Playing by hand (Kevin, later on 2026-12-25)
+"Take the vinyl out of the cover, and when you put it on the record player you have to put the needle down to make it play." This replaces **Playing** above.
+- E at the player leans in, and each step is yours: E slides the record out of its cover, E sets it on the platter, **hold E** lowers the needle. No song until the needle is in the groove.
+- Letting go of E carries the arm back to its rest. Esc leans out: a record that is not on yet goes back in its cover, one that is on stays on.
+- A record already on comes off by itself first, into its own cover and then your hands. E with empty hands on a playing record takes it off the same way.
+- A record that lies there silent only needs the needle.
+- The arm has a small brass rest beside the platter.
+
 **Not in it:** buying records one by one, repeat or shuffle, music that comes from the horn's direction.

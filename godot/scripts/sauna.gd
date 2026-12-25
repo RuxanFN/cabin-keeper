@@ -6,7 +6,7 @@ extends Node3D
 ## E at the door takes a sauna: a fade, then `n.body` 100 and `n.saunaHot` 75 (fire.gd keeps you warm outside while it runs
 ## down). While you are steaming the pond's hole offers the cold plunge (`g.plunges`, `n.cozy` 150). Guests go out for a steam
 ## while it is lit: the porta-potty walk with the sauna as the booth (potties.gd), and they rate the inn higher (`g.sauna`).
-## shortcut: no door creak, hiss or splash sounds (the audio PR); the fade is a plain dark overlay, not the 1.0 #fade element.
+## shortcut: no hiss of steam; the fade is a plain dark overlay, not the 1.0 #fade element.
 
 const AT := Vector3(-6.5, 0, -6.0)
 const RY := PI / 2   ## the model faces +z; turned, its door faces the pond (+x)
@@ -217,6 +217,8 @@ func cold_plunge() -> void:
 	n["plunged"] = true
 	GameState.g["plunges"] = int(GameState.g.get("plunges", 0)) + 1
 	var tw := create_tween()
+	Sfx.play("swim_in")
+	Sfx.later(1.0, "swim_stroke")
 	tw.tween_property(_fade, "color:a", 1.0, 0.25)
 	tw.tween_callback(func():
 		var pond := inn.get_node_or_null("Pond")
@@ -234,6 +236,7 @@ func _plunged() -> void:
 	n["cozy"] = maxf(float(n.get("cozy", 0.0)), 150.0)   # the tingle keeps the cold off for a good while
 	var k := int(GameState.g.plunges)
 	get_tree().call_group("hud", "note", "Into the black water... and out again, whooping. Every inch of you tingles. The cold can't touch you for a while." if k == 1 else "Plunge number %d. It never gets easier, and it never stops being wonderful." % k)
+	Sfx.play("swim_out")
 	GameState.save_game()
 
 

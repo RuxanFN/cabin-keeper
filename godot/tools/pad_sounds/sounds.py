@@ -1,0 +1,183 @@
+# Every new minigame sound (Kevin, 2026-12-25: redo them all with Codex's Sound generator, none made by code): what to ask for, and
+# where each take sits in its clip. One clip holds all the takes of a sound, with silence between, and cut.py cuts them apart.
+# name: (takes, the longest a take may last in seconds, what it is). A loop (loop_*) is one even stretch of sound.
+# Where the timing or notes came out wrong, a second clip was asked for in "sections" (the tool's own timeline), one per take; fell_fall is
+# one take per clip, and the music box took a second clip for its five low notes. cut.py takes several clips of one sound.
+# Run `python sounds.py <dir>` to write <dir>/jobs.json, the list Codex generates from.
+# Not here: the taut fishing line and the icing bag. Neither came out right in three to four tries, so the game keeps its old hold_ice for the icing.
+import json
+import sys
+from pathlib import Path
+
+WOOD = {
+    'axe_swing': (4, .7, 'A soft airy whoosh: a long stick swung fast through the air. Only moving air, nothing is hit, no impact, no knock'),
+    'axe_miss': (4, .9, 'an axe glancing off the edge of a pine log, a dull hollow knock that does not bite'),
+    'axe_good': (5, 1.2, 'one solid clean bite of a sharp axe into a dry pine log standing on a chopping block'),
+    'axe_perfect': (5, 1.4, 'one perfect deep powerful chop of a sharp axe into a dry pine log on a chopping block, with a warm satisfying low thump'),
+    'axe_stuck': (3, .9, 'an axe blade jamming tight in a log, a short dead wooden thunk with a small creak'),
+    'axe_free': (3, 1.0, 'an axe blade being wrenched loose from a log, a wood squeak then a small knock'),
+    'log_crack': (4, .9, 'a log on a chopping block cracking a little under strain without splitting, short dry wood crack'),
+    'log_set': (3, .8, 'a firewood log stood upright on a wooden chopping block, wood on wood'),
+    'split_pine': (3, 1.4, 'a dry pine log splitting cleanly in two under an axe'),
+    'split_birch': (3, 1.4, 'a birch log splitting in two under an axe, bright crack with a papery bark tear'),
+    'split_knot': (3, 1.6, 'a stubborn knotty log finally splitting, a loud deep crack with splintering fibres'),
+    'halves_tumble': (3, 1.6, 'two split log halves tumbling off a chopping block, a wooden knock and soft thumps in snow'),
+    'chips_snow': (4, 1.2, 'a few small wood chips pattering down onto soft snow, very light'),
+    'fell_hit': (8, 1.0, 'an axe striking the trunk of a tall standing pine tree in a snowy forest'),
+    'fell_deep': (6, 1.0, 'the deep low woody thump of a big standing tree trunk being struck by an axe, bass body only'),
+    'fell_creak': (4, 1.4, 'A slow drawn-out creak and groan of a tall tree trunk bending in the wind, like an old wooden door opening slowly. Only creaking, no knocks'),
+    'fell_crack': (3, 1.4, 'the last wood fibres of a pine trunk snapping as the tree gives way'),
+    'fell_fall': (2, 3.2, 'a swelling rush of dense pine branches sweeping through the air, very quiet at first and growing louder and faster for six whole seconds, loudest at the very last moment, then cut off, no impact'),
+    'fell_crash': (3, 3.0, 'a tall pine tree crashing down into deep snow, heavy muffled boom with breaking branches'),
+    'fell_limbs': (4, 1.2, 'an axe chopping a branch off a fallen pine tree, one chop and the branch snapping away'),
+    'fell_needles': (4, 2.2, 'pine needles and loose snow raining down softly from a shaken tree'),
+    'fish_rod': (2, .8, 'a wooden fishing rod picked up in mittens, small light wooden rattle'),
+    'fish_cast': (3, 1.2, 'a fishing rod cast, a quick light whip and the line running out'),
+    'fish_plop': (3, 1.0, 'a small fishing float dropping into still cold water, a gentle plop'),
+    'fish_nibble': (4, .5, 'a fish nibbling at a fishing float, one or two tiny watery taps'),
+    'fish_splash': (3, 1.4, 'a fish pulled up breaking the surface of the water, a short lively splash'),
+    'fish_land': (3, .9, 'a wet fish set down on packed snow, a soft wet thump'),
+    'fish_flap': (4, 1.0, 'a small fish flapping on snow, a few quick wet slaps'),
+    'fish_snap': (2, .8, 'a tight fishing line snapping, a thin quick twang'),
+    'loop_reel': (1, 10, 'a fishing reel being wound at a steady speed, fine even mechanical ratchet clicks'),
+}
+HEARTH = {
+    'cut_crunchy': (5, .6, 'a kitchen knife cutting once through a raw carrot on a wooden board, a crunchy snap'),
+    'cut_crisp': (5, .6, 'a kitchen knife slicing once through a fresh onion on a wooden board, crisp and juicy'),
+    'cut_dense': (5, .6, 'a kitchen knife cutting once through a raw potato on a wooden board, a dense firm thunk'),
+    'cut_soft': (5, .6, 'a kitchen knife slicing once through a soft mushroom on a wooden board, gentle and quiet'),
+    'cut_herb': (5, .5, 'a kitchen knife making one light quick cut through fresh leafy herbs on a wooden board'),
+    'cut_perfect': (3, .9, 'one very clean knife slice with a soft pleasant blade shing, ending on a wooden board'),
+    'knife_board': (4, .4, 'the tip of a kitchen knife tapping once on a wooden cutting board'),
+    'basket_pick': (3, .6, 'a vegetable lifted out of a small wicker basket, a soft creak and rustle'),
+    'board_scrape': (3, 1.1, 'chopped vegetables scraped off a wooden board with a knife'),
+    'plop_light': (4, .8, 'a small piece of vegetable dropping into a pot of soup, a little plop'),
+    'plop_heavy': (4, .9, 'a big piece of vegetable dropping into a pot of thick soup, a deep heavy plop'),
+    'loop_pour': (1, 10, 'water poured steadily from a jug into an iron pot, warm and full with soft glugs'),
+    'pour_drips': (3, 1.5, 'the last few drips falling into a pot of water after pouring, slowing down'),
+    'spoon_in': (3, .7, 'A wooden spoon sinking into thick soup: one soft single wet glop'),
+    'loop_stir': (1, 12, 'thick soup stirred slowly round and round with a wooden spoon in a pot, soft steady swirling, no knocks'),
+    'spoon_pot': (4, .6, 'a wooden spoon knocking once against the inside of a cast-iron soup pot'),
+    'soup_slop': (3, .9, 'soup slopping over the rim of a pot, a wet splat'),
+    'salt': (4, .7, 'a pinch of coarse salt sprinkled, fine light grains'),
+    'pepper': (4, .8, 'one short twist of a wooden pepper grinder'),
+    'herbs': (4, .8, 'dried herbs crumbled between fingers, a light dry rustle'),
+    'broth_fizz': (3, 1.0, 'A soft fizz like a tablet dropped in water: a short burst of tiny fine bubbles hissing, then fading. Only fizzing, no pop, no drop'),
+    'loop_butter': (1, 10, 'butter melting and foaming gently in a warm iron skillet, soft steady bubbling'),
+    'loop_sizzle': (1, 12, 'Steady gentle rain-like frying: butter sizzling softly in a pan, a smooth even hiss with tiny fine crackles, nothing touched or moved'),
+    'batter': (4, 1.5, 'A loud frying hiss: wet batter poured into a hot oiled pan, sizzling strongly at once and then calming to a faint sizzle'),
+    'fish_on_pan': (3, 1.5, 'a piece of fish laid in a hot skillet, a sharp sizzle that settles'),
+    'pan_scrape': (3, .8, 'a cast-iron skillet sliding a short way on an iron stove top'),
+    'flip_air': (4, .6, 'A light breathy swish: a silk scarf waved once through the air. A soft rush of moving air that swells and fades, no slap, no snap'),
+    'flip_land': (4, 1.0, 'a pancake landing back flat in a hot skillet, a soft slap and a short sizzle'),
+    'flip_flop': (3, .9, 'A heavy lump of wet clay dropped flat on a wooden floor: one dull soft splat. No water, no bubble'),
+    'plate_serve': (3, 1.1, 'a pancake slid from a pan onto a stoneware plate, a soft landing and a light plate clink'),
+    'fork_on': (3, .6, 'Biting into crusty toast: one short dry bread crunch, crisp crumbs breaking. No metal'),
+    'loop_toast': (1, 12, 'bread and cheese toasting quietly beside a small fire, faint steady crackle and a little fat hissing'),
+    'toast_catch': (3, 1.2, 'A small flame flaring up: a soft breathy whoosh of fire that swells and flutters away to nothing. Only fire and air, no bang, no thump'),
+    'toast_blowout': (3, .9, 'A person blowing out a candle: one short soft breath of air. Only air, no click, no pop, no voice'),
+    'toast_done': (2, 1.0, 'a long metal toasting fork tapped gently on a stone hearth'),
+}
+SWEETS = {
+    'dough_push': (4, .8, 'hands pushing down once into soft bread dough on a floured wooden table'),
+    'dough_fold': (4, .8, 'soft stretchy bread dough folded over on itself once'),
+    'dough_turn': (4, .8, 'A soft dusty slide: a hand sweeping a lump of dough round on a floured table, a smooth short brushing. No pop, no knock'),
+    'flour_puff': (3, .8, 'A soft powdery puff: a handful of fine flour thrown lightly through the air and settling, a gentle breathy hush. No tap, no knock'),
+    'loop_shape': (1, 10, 'a hand rubbing in steady quick circles on a floured wooden table without ever lifting, a constant soft dusty brushing'),
+    'bread_score': (4, .7, 'a sharp blade scoring once across the top of raw bread dough'),
+    'crust_crackle': (3, 2.5, 'the crust of a fresh hot loaf crackling quietly as it cools, tiny delicate ticks'),
+    'pie_strip': (4, .7, 'a soft strip of pastry laid down on a pie, gentle pat'),
+    'pie_crimp': (5, .5, 'a fork pressed once into the pastry edge of a pie'),
+    'pie_berry': (4, .6, 'one ripe berry squished, small and juicy'),
+    'pie_slip': (3, .6, 'a pastry strip slipping and dropping onto a wooden table, a soft dull pat'),
+    'loop_roll': (1, 10, 'a heavy smooth wooden cylinder rolling in one direction without ever stopping across a floured wooden table, a constant low rumbling roll of wood on wood'),
+    'cookie_cut': (4, .6, 'a tin cookie cutter pressed through dough onto a wooden board'),
+    'cookie_peel': (3, .8, 'cookie dough peeled up off a floured board, soft and sticky'),
+    'cookie_place': (4, .6, 'a raw cookie set down on a metal baking tray, soft light pat'),
+    'sprinkles': (4, 1.0, 'sugar sprinkles pattering onto cookies on a metal tray'),
+    'kettle_lid': (3, .8, 'a copper kettle lid rattling lightly as the kettle is tipped'),
+    'loop_cocoa': (1, 10, 'A thin warm stream of milk poured into a mug already half full, smooth and gentle liquid trickling'),
+    'mallow_take': (3, .5, 'a marshmallow picked out of a paper bag, a tiny soft rustle'),
+    'mallow_plop': (4, .6, 'a marshmallow dropped into a mug of cocoa, a tiny soft plop'),
+    'beans_in': (3, 1.4, 'a scoop of coffee beans poured into a wooden hand grinder'),
+    'loop_grind': (1, 10, 'coffee beans ground steadily in an old wooden hand-cranked grinder'),
+    'bean_crack': (4, .4, 'a single coffee bean cracking in a hand grinder'),
+    'coffee_drawer': (2, 1.0, 'the small wooden drawer of a coffee grinder pulled open'),
+    'loop_coffee': (1, 10, 'a thin steady stream of hot water poured over coffee grounds in a paper filter'),
+    'coffee_bloom': (3, 1.6, 'Fine foam fizzing softly: hot water soaking into fresh coffee grounds, a quiet bubbling hiss that slowly fades. No tap, no knock'),
+    'coffee_drip': (4, .5, 'one drop of coffee dripping into a mug that is nearly full'),
+    'pick_look': (3, .3, 'a tiny light tap on wood, very short'),
+    'pick_take': (3, .6, 'a small wooden kitchen thing picked up off a wooden board'),
+    'pad_open': (2, .9, 'a small wooden board and a cloth laid out on a table, soft and welcoming'),
+    'pad_close': (2, .8, 'a small wooden board and a cloth put away, soft'),
+    'aw': (3, 1.0, 'two soft low falling notes on a wooden kalimba, a kind little "aw, never mind"'),
+    'jackpot': (1, 2.5, 'a quick rising sparkle of five notes on a small music box in C major, joyful and warm, ringing out'),
+    'combo': (11, 1.4, 'single music box notes, one at a time, climbing the C major pentatonic scale from C5: C5, D5, E5, G5, A5, C6, D6, E6, G6, A6, C7; '
+              'each note rings alone, soft and round'),
+    'combop': (11, 1.4, 'single music box notes, each with a gentle high sparkle an octave above it, climbing the C major pentatonic scale from C5: '
+               'C5, D5, E5, G5, A5, C6, D6, E6, G6, A6, C7; each note rings alone'),
+}
+# Outside the minigames (Kevin, 2026-12-25): doors, the shop bell, the sled run, eating, water, wind chimes, the pond and the cinema's popcorn.
+LIFE = {
+    'door_open': (4, 1.6, 'an old heavy wooden cabin door opening: the iron latch lifts with a click, then a short warm hinge creak'),
+    'door_shut': (4, 1.0, 'an old heavy wooden cabin door closing gently: a soft solid wooden thump and the iron latch clicking home'),
+    'shop_open': (3, 1.2, 'a small shop\'s wood and glass front door being pushed open: a soft handle click and a light swish. No bell'),
+    'shop_shut': (3, 1.0, 'a small shop\'s wood and glass front door easing shut: a soft padded thump with a slight rattle of the glass. No bell'),
+    'shed_open': (3, 1.0, 'a light plank door of a little wooden outhouse swinging open: a thin dry squeaky hinge'),
+    'shed_shut': (3, .8, 'a light plank door of a little wooden outhouse closing: a light hollow wooden clap and a small bolt sliding'),
+    'shop_bell': (4, 1.8, 'the little brass bell on a spring over a shop door, jingling two or three times as a customer comes in, bright, friendly and soft'),
+    'sled_push': (3, .9, 'boots pushing off in packed snow and a wooden sled starting to slide, a crunch then a short swish'),
+    'loop_sled': (1, 12, 'a long steady soft hiss of dry powder snow sliding continuously down a smooth slope, like fine sand poured evenly and without end, always the same loudness'),
+    'sled_air': (3, .8, 'a soft rush of cold wind past the ears as a sled leaves the ground. Only moving air, no impact'),
+    'sled_land': (4, .9, 'a loaded wooden sled landing in deep packed snow, a soft heavy crunchy thump with a small wood rattle'),
+    'sled_stop': (1, 1.5, 'a wooden sled braking in deep snow, boot heels ploughing in, a long crunchy scrape that slows and stops'),
+    'bowl_spoon': (6, .6, 'a wooden spoon knocking and scraping softly once inside a wooden soup bowl, small, round and woody'),
+    'eat_soup': (5, .8, 'one small polite sip of hot soup off a wooden spoon, soft and cozy, not wet or gross'),
+    'eat_soft': (4, .9, 'a hand tearing a small piece off a soft bread roll, then one very quiet soft muffled chew. Dry, no swallowing, no wet mouth noise'),
+    'eat_crunch': (4, 1.0, 'one bite of a crisp cookie and two crunchy chews with a closed mouth'),
+    'eat_drink': (4, 1.0, 'one careful sip of hot cocoa from a mug and a small swallow'),
+    'eat_straw': (3, 1.0, 'one short sip of a cold drink through a paper straw, with a little ice moving'),
+    'bowl_down': (3, .6, 'an empty wooden bowl with a wooden spoon in it set down on a wooden table'),
+    'swim_in': (1, 1.8, 'a person falling into a cold lake: one big deep splash, then water closing over and a few bubbles'),
+    'swim_stroke': (5, 1.0, 'one slow arm stroke of a person swimming in a calm lake, a soft swish and trickle of water'),
+    'swim_out': (1, 1.8, 'a person climbing out of a lake, water pouring off heavy clothes and then dripping'),
+    'chime_soft': (6, 3.0, 'bamboo and thin metal wind chimes on a porch stirred by a light breeze, two or three soft mellow notes ringing out'),
+    'chime_gust': (3, 4.0, 'metal wind chimes on a porch in a gust of wind, a loose flurry of eight or so mellow notes that settles and rings out'),
+    'fish_bait': (3, .8, 'fingers picking a hook out of a small tin tackle box, a tiny light metal rattle'),
+    'fish_drip': (4, 1.2, 'three or four water drops falling from a fish on a line onto ice'),
+    'loop_popcorn': (1, 14, 'a cinema popcorn machine at work: kernels popping briskly and evenly in a metal kettle, light and lively'),
+    'popcorn_scoop': (3, 1.0, 'a metal scoop digging into fresh popcorn and pouring it into a paper tub, light dry rustle'),
+}
+
+# Takes Codex heard a fault in, by their place in the clip: left out by cut.py.
+DROP = {'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
+        'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1]}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE}
+NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
+FIRST = .5   # seconds before the first take
+
+
+def step(name):
+    """Seconds from one take to the next."""
+    return max(1.5, round(ALL[name][1] + .8, 1))
+
+
+def job(name):
+    takes, long, what = ALL[name]
+    if name.startswith('loop_'):
+        return {'name': name, 'seconds': float(long), 'description':
+                f'One continuous recording: {what}. It starts at once, keeps the same loudness and pace from the first moment to the last, with '
+                'no pauses, no fade in, no fade out and no single loud event. Close, dry, natural recording. No music, no voices, no background ambience.'}
+    at = ', '.join(f'{FIRST + k * step(name):.1f}' for k in range(takes))
+    many = (f'{takes} separate sounds, each slightly different, one every {step(name)} seconds, starting at {at} seconds, with complete '
+            'silence between them.' if takes > 1 else f'One single sound, starting at {at} seconds, then silence.')
+    music = '' if name in ('aw', 'jackpot', 'combo', 'combop') else 'No music, '
+    return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
+            f'{many} Each one is: {what}. Close, dry, natural recording for a cozy winter cabin game, warm and never harsh. '
+            f'{music}no voices, no background ambience.'.replace('harsh. no', 'harsh. No')}
+
+
+if __name__ == '__main__':
+    jobs = [job(n) for n in ALL]
+    Path(sys.argv[1], 'jobs.json').write_text(json.dumps(jobs, indent=1), 'utf8')
+    print(len(jobs), 'clips,', sum(v[0] for v in ALL.values()), 'takes,', round(sum(j['seconds'] for j in jobs)), 'seconds')

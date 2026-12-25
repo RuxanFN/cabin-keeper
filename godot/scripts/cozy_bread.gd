@@ -75,12 +75,14 @@ func _do(did: String, grade: String) -> void:
 	got.append(points(grade))
 	smooth = minf(1.0, smooth + (0.16 if grade == "perfect" else (0.11 if grade == "good" else 0.04)))
 	hit(C.x, 40, grade, got.size())
-	snd({"push": "thud", "fold": "flip", "turn": "whoosh"}[did], 0.6)
+	snd("dough_" + did)
 	for k in 7:   # flour jumps off the board
 		emit(C.x + rng.randf_range(-44, 44), C.y + 30, rng.randf_range(-22, 22), rng.randf_range(-34, -12), Color(P.white, 0.8), 0.5, 60.0)
 
 
 func step(dt: float) -> void:
+	if t == 0.0:
+		snd("flour_puff")
 	t += dt
 	if scoring:
 		_step_score(dt)
@@ -127,10 +129,11 @@ func _step_score(dt: float) -> void:
 		var f := (tip - a).dot(d) / d.length_squared()
 		var side := absf((tip - a).cross(d.normalized()))
 		if f > k.f and f < k.f + 0.35 and side < 20.0:   # it cuts only downward and near the line
+			if k.n == 0:
+				snd("bread_score")
 			k.off += side
 			k.n += 1
 			k.f = minf(1.0, f)
-			hum("roll", 0.25, 1.7)
 		if k.f >= 0.97:
 			k.f = 1.0
 			var mean: float = k.off / maxf(1.0, k.n)

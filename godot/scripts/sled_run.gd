@@ -601,7 +601,7 @@ func _physics_process(dt: float) -> void:
 	var lean: float = want.x if auto == INF else auto
 	if s < LEAD + 1.5 and v < 2.2 and (want.y < -0.2 or auto != INF):   # feet down, pushing off
 		if v == 0.0:
-			Sfx.play("whoosh", sled.global_position, 0.5, 0.8)
+			Sfx.play("sled_push", sled.global_position)
 		v += 3.2 * dt
 	if s < LEAD + 1.0 and v < 0.01 and want.y > 0.3:
 		get_off()
@@ -659,13 +659,13 @@ func _slide(dt: float, lean: float) -> void:
 			_dip = clampf(air * 0.28, 0.05, 0.2)
 			_burst(1.0)
 			_hud.landed(air)
-			Sfx.play("snow_thump", sled.global_position, clampf(0.3 + air, 0.3, 0.9))
+			Sfx.play("sled_land", sled.global_position, clampf(0.3 + air, 0.3, 0.9))
 		air = 0.0
 		y = gy
 		vy = (gy - top(s - 0.3, x)) / 0.3 * v
 	else:
 		if air <= 0.14 and air + dt > 0.14:
-			Sfx.play("whoosh", sled.global_position, 0.55, 1.15)
+			Sfx.play("sled_air", sled.global_position)
 		air += dt
 	for q: Array in ROOFS:
 		if s >= q[0] and s - v * dt < q[0]:
@@ -687,7 +687,11 @@ func _slide(dt: float, lean: float) -> void:
 			_splits.append(snappedf(time, 0.01))
 		if s >= L - RUNOUT:
 			_finish()
-	Sfx.hold("ice", (clampf(v / 11.0, 0.0, 1.0) * 0.55 + absf(vx) * 0.05) if air <= 0.0 and v > 0.3 else 0.0, 0.7 + v * 0.05)
+	if air <= 0.0 and v > 0.3:   # the runners hiss on the snow, and sing on the blue ice
+		var glide := clampf(v / 11.0, 0.0, 1.0) * 0.55 + absf(vx) * 0.05
+		var blue := 1.0 - smoothstep(0.45, 0.85, absf(x - ice(s)))
+		Sfx.hold("sled", glide * lerpf(1.0, 0.45, blue), 0.8 + v * 0.03)
+		Sfx.hold("ice", glide * blue, 0.7 + v * 0.05)
 	_spray.emitting = air <= 0.0 and (absf(vx) > 0.7 or absf(x - ice(s)) > 0.7 or done) and v > 2.0
 
 
@@ -713,7 +717,7 @@ func _finish() -> void:
 	_burst(2.5)
 	for c in _paper:
 		c.restart()
-	Sfx.play("gust_out", null, 0.5)
+	Sfx.play("sled_stop")
 	if best <= 0.0 or time < best:
 		g["sledBest"] = snappedf(time, 0.01)
 		g["sledSplits"] = _splits.duplicate()
