@@ -155,6 +155,10 @@ func _ready() -> void:
 		var mo: Node = load("res://tools/cat_motion.gd").new()
 		mo.dir = args[args.find("--cat-motion") + 1]
 		add_child(mo)
+	if "--cat-film" in args:   # dev: the same as film, see README
+		var film: Node = load("res://tools/cat_film.gd").new()
+		film.dir = args[args.find("--cat-film") + 1]
+		add_child(film)
 
 
 
@@ -603,7 +607,8 @@ func _bond_news() -> void:
 func gust() -> void:
 	if carried or not can_process():
 		return
-	rig.ear_tw = [.25, .25]
+	rig.twitch(0)
+	rig.twitch(1)
 	if busy() or spot == "lap" or Fire.storm() < .55 or (pose == "sleep" and _rng.randf() < .6):
 		return
 	mood = "scared"
@@ -1122,7 +1127,8 @@ func brain(dt: float, t: float) -> void:
 			knock_seen = true
 			look_to = DOOR_LOOK
 			look_t = 3.0
-			rig.ear_tw = [.25, .25]
+			rig.twitch(0)
+			rig.twitch(1)
 			if not busy() and (not sleeping or _rng.randf() < .5):
 				timer = .5 if sleeping else .2
 	else:

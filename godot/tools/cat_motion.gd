@@ -23,6 +23,9 @@ const CLIPS := [
 	["meow", "sit", "", false, 0.0, false, ""],
 	["yawn", "sit", "yawn", false, 0.0, false, ""],
 	["slowblink", "sit", "slowblink", false, 0.0, false, ""],
+	["twitch", "sit", "", false, 0.0, false, ""],
+	["startle", "crouch", "startle", false, 0.0, false, ""],
+	["bat", "crouch", "bat", false, 0.0, false, ""],
 	["loaf", "loaf", "", false, 0.0, false, ""],
 	["sleep", "sleep", "", false, 0.0, false, ""],
 	["kitwalk", "", "", true, 0.0, false, "walk"],
@@ -31,7 +34,7 @@ const CLIPS := [
 	["kitgroom", "", "", false, 0.0, false, "groom"],
 ]
 const FRAMES := 8
-const DURATIONS := {"wake": 3.0, "knead": 3.6, "groom": 4.0, "hop": .45}
+const DURATIONS := {"wake": 3.0, "knead": 3.6, "groom": 4.0, "hop": .45, "twitch": .42}
 
 
 func _ready() -> void:
@@ -103,12 +106,15 @@ func _ready() -> void:
 		# Settle the spring-driven tail before recording the first frame of a new pose.
 		if not kitten:
 			cat.act = ""
+			cat.rig.ear_t = 60.0   # no chance flicks in the pictures
 			for warmup in 45:
 				cat.rig.animate(cat, dt, (warmup - 45) * dt, c[3], -1.0, 0.0, true)
 			cat.act = c[2]
 		for f in stride + 1:
 			t = f * dt
 			cat.act_t = t
+			if c[0] == "twitch" and f == 0:
+				cat.rig.twitch(1, true)
 			cat.mouth_t = .6 - t if c[0] == "meow" else 0.0
 			if kitten:
 				kit.animate_kitten(kp, t * CatRig.stride_hz(.6), t, 0, c[6] == "walk", c[6] == "sleep", c[6] == "groom", 1.0, dt, .6)
@@ -119,11 +125,13 @@ func _ready() -> void:
 					cat.position.y = sin(t / duration * PI) * .35
 			# Advance the rig at 60 Hz but only render the sampled frames.
 			if f == roundi(float(shot * stride) / (FRAMES - 1)) and shot < FRAMES:
-				for view in ["side", "back", "front", "face"]:
+				for view in ["side", "back", "front", "face", "far"]:
 					var tgt: Vector3 = inn.to_global(cat.position + Vector3(0, .25 * size, 0))
 					var off := Vector3(0, .25, 2.0) if view == "side" else Vector3(-1.3, .8, 1.3)
 					if view == "front":
 						off = Vector3(1.66, .48, 1.0)
+					if view == "far":
+						off = Vector3(.5, .75, -1.6)
 					if view == "face":   # her mouth, close up
 						var h: Transform3D = (kit if kitten else cat.rig).head.global_transform
 						tgt = h * Vector3(.12, .02, 0)

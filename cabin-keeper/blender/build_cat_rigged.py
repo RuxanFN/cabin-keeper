@@ -1,16 +1,17 @@
 """Biscuit (and her kittens) from the Tripo Studio export, kept as Tripo made it and skinned to one armature.
 
   blender -b --factory-startup --python cabin-keeper/blender/build_cat_rigged.py -- <cat|kitten> [preview_dir]
-      reads blender/tripo/<name>_full.glb (the Studio download: mesh, colour, roughness and normal maps)
+      reads blender/tripo/kitten_full.glb (the Studio download: mesh, colour, roughness and normal maps) or cat_refined.glb
+      (grown-up Biscuit: her download made whole, even and cuter by refine_cat.py)
       writes godot/assets/models/<name>_tripo.glb
 
 Biscuit's lips are cut open along her painted mouth line (fit_mouth): a `jaw` bone drops the chin, MouthPocket lines the
-opening and Tongue lies in it. Two holes Tripo left in her throat and cheek are patched there too.
+opening and Tongue lies in it.
 
-Apart from that the mesh, its custom normals and all three maps go through untouched: the normal map is what paints her fur, and
-smoothing, decimating or cutting the mesh is what made the old builds look shredded. The only change to the shape is
-turning her head to face forward. One armature, CatSkel, under Body: bones torso, head, earL/R, legFL/FR/BL/BR, their
-elbows and hocks legFLLow..., and tail0..6 (lower case: Godot renames bones that clash with node names), all roots. Beside it, the empties cat_rig.gd
+Apart from that the mesh, its custom normals and all three maps go through untouched: the normal map is what paints the fur, and
+smoothing, decimating or cutting the mesh without baking new maps is what made the old builds look shredded. The kitten's
+head is turned to face forward here, Biscuit's in refine_cat.py. One armature, CatSkel, under Body: bones torso, head, earL/R, legFL/FR/BL/BR, their
+elbows and hocks legFLLow..., tail0..6, and for Biscuit waist, chest and her wrists legFLPaw... (lower case: Godot renames bones that clash with node names), all roots. Beside it, the empties cat_rig.gd
 animates as before (Cat > Body > Head > EarL..., LegFL > LegFLLow, LegFLFoot, Tail0 > Tail1 > ..., Belly,
 Jaw > Tongue), and the rig moves each bone as its empty moves. The tail stays the shape Tripo made it: its bones
 lie along it, and the rig measures each link's motion from that resting curve rather than from a level chain.
@@ -28,6 +29,8 @@ from build_cat_tripo import MODELS, SRC, OUT, clear, base_image, empty, texel, f
 
 NT = 7   # tail links
 JOINT = {'F': .5, 'B': .45}   # elbow / hock height, as a share of the visible leg (paw to body underside)
+ANKLE = .045                   # Biscuit's wrists and ankles: height over the floor, metres
+SPINE = [('Waist', -.05), ('Chest', .05)]   # her two spine joints: how far forward of the middle (x), halfway up her back
 JB = .012                      # half the blend across the joint, metres
 
 
@@ -108,21 +111,23 @@ def biscuit_details(bvh, eyes, head):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(vertices, [], faces)
         mesh.materials.append(color_mat(name, srgb_to_lin(rgb), .45))
+        uv = mesh.uv_layers.new()   # which whisker (0-5, + .5) / 6 and how far along it: biscuit_whiskers.gdshader bends them by it
+        for l in mesh.loops: uv.data[l.index].uv = ((l.vertex_index // 66 + .5) / 6, 1 - l.vertex_index % 66 // 6 / 10)   # glTF turns v over
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         obj.parent = parent
         obj.matrix_world = Matrix.Identity(4)
 
-    # One mesh for both fans. Start just under the fur and taper to fine tips.
+    # One mesh for both fans (11 rings of 6 a whisker). Start just under the fur and taper to fine tips.
     verts, faces = [], []
     center = (eyes[0][0] + eyes[1][0]) / 2
     for side in (-1, 1):
         for k, length in [(-1, .132), (0, .158), (1, .145)]:
-            root = surface(center.y + side * .029, center.z - .053 + k * .006 - side * .002)
+            root = surface(center.y + side * .034, center.z - .052 + k * .0065 - side * .002)
             for i in range(11):
                 t = i / 10
                 p = root + Vector((-.004 + .045*t - .095*t*t, side*length*t, (.018 + k*.029)*t - .024*t*t))
-                r = .00135 * (1 - .86*t)
+                r = .00105 * (1 - .86*t)
                 start = len(verts)
                 for j in range(6):
                     a = math.tau*j/6
@@ -135,15 +140,16 @@ def biscuit_details(bvh, eyes, head):
 
 
 # The eyes, L then R, on the turned head: middle, the way the socket faces. Metres.
-EYES = {'cat': [(Vector((.3103, .0265, .4263)), Vector((.90, .43, .03)).normalized()),
-                (Vector((.3112, -.0666, .4327)), Vector((.93, -.37, .08)).normalized())],
+EYES = {'cat': [(Vector((.3279, .0274, .4380)), Vector((.974, .196, -.112)).normalized()),
+                (Vector((.3279, -.0770, .4380)), Vector((.974, -.196, -.112)).normalized())],
         'kitten': [(Vector((.2880, .0270, .3130)), Vector((.93, .36, .05)).normalized()),
                    (Vector((.2925, -.1178, .3258)), Vector((.95, -.31, .05)).normalized())]}
-EYE_SIZE = {'cat': .0222, 'kitten': .030}
+EYE_SIZE = {'cat': .0286, 'kitten': .030}
+LID_FILL = .03   # the deepest a shut lid can fill, metres (biscuit_fur.gdshader has it too)
 LID_PAD = .07   # the lids start this far past the dark outline Tripo painted, in eye radii
 
 
-def paint_lids(name, shut, mat, img, me, faces, bvh, samples):
+def paint_lids(name, shut, mat, img, me, faces, bvh, samples, refined=False):
     """Lids that are part of her fur: `shut` gets the colour map with each eye covered by the fur round it, mirrored in over
     the socket's edge, and in its alpha how far her lids must close to cover that texel (.2 at the socket's edge to 1 where
     they meet; 0: not an eye). The vertex colour holds the normal a shut lid is lit with (glTF axes). `biscuit_fur.gdshader` slides the lids with it. `mat`'s own eyes get a round glint each."""
@@ -181,11 +187,20 @@ def paint_lids(name, shut, mat, img, me, faces, bvh, samples):
                 d = V[me.loops[l].vertex_index].co - m; x, y = d.dot(side) / EYE_R, d.dot(up) / EYE_R
                 rho = math.hypot(x / rx, y / ry)
                 if rho < 1.7 and abs(d.dot(n)) < EYE_R: near.append((l, x, y, rho, f.area))
+        # the painted eye lies in a hollow: how deep under the fur round it, for the shut lid to fill (in the alpha, 1 - depth / LID_FILL)
+        lift = lambda l: (V[me.loops[l].vertex_index].co - m).dot(n)
+        Q = lambda x, y: (1, x, y, x * x, y * y, x * y)
+        brim = [(Q(x, y), lift(l)) for l, x, y, rho, _ in near if 1.1 < rho < 1.6]
+        bulge = np.linalg.lstsq(np.array([q for q, _ in brim]), np.array([h for _, h in brim]), rcond=None)[0]
         rim = [(x, y, normals[l], a) for l, x, y, rho, a in near if rho > 1.08 and normals[l].dot(n) > .3]
+        deepest = 0
         for l, x, y, rho, _ in near:
             q = sum((k * (a / ((x - u) ** 2 + (y - v) ** 2 + .12) ** 1.5) for u, v, k, a in rim), Vector()).normalized()
             q = normals[l].lerp(q, smooth(1.35, 1.0, rho)).normalized()
-            fur_n.data[l].color = (q.x * .5 + .5, q.z * .5 + .5, -q.y * .5 + .5, 1)
+            deep = max(0, float(np.dot(Q(x, y), bulge)) + .003 - lift(l)) * smooth(1.15, .8, rho) if refined else 0
+            deepest = max(deepest, deep)
+            fur_n.data[l].color = (q.x * .5 + .5, q.z * .5 + .5, -q.y * .5 + .5, 1 - min(1, deep / LID_FILL))
+        print('  socket', round(deepest * 1000, 1), 'mm deep')
         strands = np.random.default_rng(5).uniform(-1, 1, (3, 64))
         def fur_at(x, y):
             hit, _, fi, _ = bvh.ray_cast(m + (side * x + up * y) * EYE_R + n * .06, -n, .12)
@@ -239,6 +254,7 @@ def paint_lids(name, shut, mat, img, me, faces, bvh, samples):
                     mask[j, i] |= inside; count += 1
                     gx, gy = x + cx + .22, y + cy - .32
                     g = smooth(.185, .145, math.hypot(gx, gy))
+                    if name == 'cat': g = max(g, .7 * smooth(.125, .045, math.hypot(x + cx - .20, y + cy + .30)))   # a small second one across from it
                     glint[j, i, :3] = glint[j, i, :3] * (1 - g) + np.array((1, .985, .95)) * g
         print('  lids painted: %d texels' % count)
 
@@ -252,10 +268,11 @@ def paint_lids(name, shut, mat, img, me, faces, bvh, samples):
             if node.type == 'TEX_IMAGE' and node.image == img: node.image = copy(img, a)
 
 
-LIPS = [(-.0449, .3672), (-.0356, .3703), (-.0290, .3744), (-.0227, .3820), (-.0196, .3842), (-.0162, .3780),
-        (-.0088, .3719), (-.0014, .3674), (.0059, .3647)]
+MID = -.02483   # the middle of Biscuit's face
+LIPS = [(MID + y, z) for y, z in ((-.0280, .3678), (-.0224, .3685), (-.0140, .3705), (-.0084, .3737), (-.0042, .3800), (0, .3836),
+                                  (.0042, .3800), (.0084, .3737), (.0140, .3705), (.0224, .3685), (.0280, .3678))]
 LIP_TILT = .5        # the lip line is followed along (1, 0, -LIP_TILT): from a little below, where the muzzle hides nothing
-JAW = (.245, -.0195, .372)   # the hinge
+JAW = (.262, MID, .374)   # the hinge
 
 
 def lip_v(c):
@@ -434,7 +451,7 @@ def jaw_w(line, c):
     y0, y1 = line[0][0], line[-1][0]
     half = (y1 - y0) / 2 + .35 * down
     k = min(1.0, abs(c.y - (y0 + y1) / 2) / half)
-    return (1 - k * k) ** .55 * smooth(.085, .02, down) * smooth(.255, .30, c.x)
+    return (1 - k * k) ** .55 * smooth(.085, .02, down) * smooth(.272, .317, c.x)
 
 
 def level_key(o, to):
@@ -525,11 +542,16 @@ def mouth_parts(line, ends, lips, head, ao):   # lips: (vert, the same once leve
 def build(name, preview=None):
     P = MODELS[name]
     clear()
-    o = import_full(os.path.join(SRC, name + '_full.glb'))
+    refined = name == 'cat'   # already in metres and facing forward (refine_cat.py)
+    o = import_full(os.path.join(SRC, name + ('_refined.glb' if refined else '_full.glb')))
     me = o.data; V = me.vertices
-    me.transform(Matrix.Rotation(math.radians(P['rot']), 4, 'Z'))
-    sc = P['height'] / max(v.co.z for v in V)
-    me.transform(Matrix.Scale(sc, 4))
+    if refined:
+        sc = P['refined_scale']
+        for i in bpy.data.images: i.name = i.name.split('.jpg')[0].split('.png')[0] + ('.jpg' if 'basecolor' in i.name else '')   # the game's texture files are named after these
+    else:
+        me.transform(Matrix.Rotation(math.radians(P['rot']), 4, 'Z'))
+        sc = P['height'] / max(v.co.z for v in V)
+        me.transform(Matrix.Scale(sc, 4))
     S = lambda *a: [x * sc for x in a]
     img = base_image(o); W, H = img.size; px = img.pixels[:]
     print(name, len(me.polygons), 'faces, texture', W, H)
@@ -547,21 +569,21 @@ def build(name, preview=None):
 
     # ---- face her head forward (Tripo turned it): the eyes give the yaw; the skull turns whole and the neck twists.
     # Her custom normals turn with it, or the light falls on the side of her head it used to face.
-    front = [f for f in me.polygons if hs(f.center) > 0 and f.center.x > hp.x]
-    (ca, _), (cb, _) = find_eyes(sample_faces(me, front, px, W, H, 3), sc)
-    yaw = math.atan2(ca.x - cb.x, ca.y - cb.y)
-    # The raised tip crosses the neck plane. Keep it in its own rest pose.
-    rots = [Matrix.Rotation(0.0 if name == 'cat' and v.index in tail else yaw * hw(v.co), 3, 'Z') for v in V]
-    nrm = [rots[l.vertex_index] @ me.corner_normals[l.index].vector for l in me.loops]
-    for v in V:
-        v.co = hp + rots[v.index] @ (v.co - hp)
-    me.normals_split_custom_set(nrm)
-    me.update()
-    print('  head turned by', round(math.degrees(yaw), 1), 'deg')
-    samples = sample_faces(me, [f for f in me.polygons if hs(f.center) > 0 and f.center.x > hp.x], px, W, H)
-    eyes = find_eyes(samples, sc)   # before the mouth is cut: its small dark faces would pass for eyes
+    front = lambda: [f for f in me.polygons if hs(f.center) > 0 and f.center.x > hp.x]
+    if not refined:
+        (ca, _), (cb, _) = find_eyes(sample_faces(me, front(), px, W, H, 3), sc)
+        yaw = math.atan2(ca.x - cb.x, ca.y - cb.y)
+        rots = [Matrix.Rotation(yaw * hw(v.co), 3, 'Z') for v in V]
+        nrm = [rots[l.vertex_index] @ me.corner_normals[l.index].vector for l in me.loops]
+        for v in V:
+            v.co = hp + rots[v.index] @ (v.co - hp)
+        me.normals_split_custom_set(nrm)
+        me.update()
+        print('  head turned by', round(math.degrees(yaw), 1), 'deg')
+    samples = sample_faces(me, front(), px, W, H, 10 if refined else 5)
+    eyes = [(m, EYE_SIZE[name]) for m, _ in EYES[name]] if refined else find_eyes(samples, sc)
     lips = None
-    if name == 'cat':   # original verts keep their indices (`tail`); new ones follow
+    if refined:   # original verts keep their indices (`tail`); new ones follow
         lips, ends, lip_edge, under, level = fit_mouth(me, hs)
         V = me.vertices
 
@@ -569,7 +591,11 @@ def build(name, preview=None):
     pz = P['pivot_z'] * sc
     cat = empty('Cat', (0, 0, 0)); body = empty('Body', (0, 0, pz), cat)
     empty('Belly', (0, 0, P['belly'] * sc), body)
-    head = empty('Head', hp, body)
+    chest = body; piv = {}
+    if refined:   # the hips are Body; her waist and chest bend from there, carrying the head and front legs
+        for nm, x in SPINE:
+            chest = empty(nm, Vector((x, MID, .29)), chest); piv[nm.lower()] = chest.matrix_world.translation.copy()
+    head = empty('Head', hp, chest)
     L = P['legs']; fx0, fx1 = S(*L['front']); bx0, bx1 = S(*L['back']); ltop, hip = S(L['top'], L['hip'])
     def leg_w(c):   # upper legs; the elbow / hock bones take the lower part of each (low_w)
         wz = smooth(ltop + .02, ltop - .04, c.z); out = {}
@@ -578,27 +604,33 @@ def build(name, preview=None):
             out[nm + 'L'] = wz * wx * smooth(-.012, .012, c.y)
             out[nm + 'R'] = wz * wx * smooth(.012, -.012, c.y)
         return out
-    piv = {'head': hp}; jz = {}
+    piv['head'] = hp; jz = {}
     for lg in ('LegFL', 'LegFR', 'LegBL', 'LegBR'):
         vs = [v.co for v in V if v.index not in tail and leg_w(v.co)['l' + lg[1:]] > .9]
         m = sum(vs, Vector()) / len(vs)
-        e = empty(lg, Vector((m.x, m.y, hip)), body)
+        e = empty(lg, Vector((m.x, m.y, hip)), chest if lg[3] == 'F' else body)
         fz = min(p.z for p in vs)
         empty(lg + 'Foot', Vector((m.x, m.y, fz)), e)
         piv['l' + lg[1:]] = e.matrix_world.translation.copy()
         jz[lg] = fz + JOINT[lg[3]] * (ltop - fz)   # elbow (front) / hock (back), on the hip-paw line
         j = empty(lg + 'Low', Vector((m.x, m.y, jz[lg])), e)
         piv['l' + lg[1:] + 'Low'] = j.matrix_world.translation.copy()
-    ear_z = P['ear_z'] * sc; ear_y = .02 * sc / .64
+        if refined: piv['l' + lg[1:] + 'Paw'] = empty(lg + 'Paw', Vector((m.x, m.y, ANKLE)), j).matrix_world.translation.copy()
+    ear_z = P.get('rig_ear_z', P['ear_z']) * sc; ear_y = .02 * sc / .64
     def ear_w(c):
         if hs(c) <= 0 or abs(c.y) < ear_y: return {}
         w = smooth(ear_z - .005, ear_z + .015, c.z)
+        if refined: w = smooth(ear_z - .012, ear_z + .034, c.z) * smooth(ear_y, ear_y + .022, abs(c.y))   # the crown between them stays put
         return {('earL' if c.y > 0 else 'earR'): w} if w > 0 else {}
+    ear_mid = {}
     for sd in 'LR':
         vs = [v.co for v in V if ear_w(v.co).get('ear' + sd, 0) > .5]
         foot = [p for p in vs if p.z < min(q.z for q in vs) + .02]
         e = empty('Ear' + sd, sum(foot, Vector()) / len(foot), head)
         piv['ear' + sd] = e.matrix_world.translation.copy()
+        if refined:   # the upper half bends on its own, to whip after a flick
+            top = max(vs, key=lambda q: q.z); mid = e.matrix_world.translation.lerp(top, .42); ear_mid[sd] = mid.z
+            piv['ear%sTip' % sd] = empty('Ear%sTip' % sd, mid, e).matrix_world.translation.copy()
     dist, cs = tail_line(me, tail, P, sc)
     if lips: piv['jaw'] = Vector(JAW)
     total = sum((b - a).length for a, b in zip(cs, cs[1:]))
@@ -627,21 +659,31 @@ def build(name, preview=None):
             i = int(u); f = u - i
             ws = {'tail%d' % i: 1 - f}
             if i + 1 < NT: ws['tail%d' % (i + 1)] = f
+            if refined: ws = {n: w * (.5 + .5 * smooth(0, .045, dist[v.index])) for n, w in ws.items()}   # the root shares the bend with the rump
         else:
             k = hw(c)
             ws = {'head': k}
             for n, w in leg_w(c).items():
                 lo = w * smooth(jz['L' + n[1:]] + JB, jz['L' + n[1:]] - JB, c.z)
-                ws[n] = w - lo; ws[n + 'Low'] = lo
+                pw = lo * smooth(ANKLE + .014, ANKLE - .008, c.z) if refined else 0.0
+                ws[n] = w - lo; ws[n + 'Low'] = lo - pw
+                if pw: ws[n + 'Paw'] = pw
             ew = ear_w(c)
             if ew: ws = {**ws, **{n: w * k for n, w in ew.items()}}; ws['head'] = k * (1 - sum(ew.values()))
+            if refined:
+                for n in ew:
+                    tip = ws[n] * smooth(ear_mid[n[3]] - .014, ear_mid[n[3]] + .022, c.z); ws[n] -= tip; ws[n + 'Tip'] = tip
             if lips and v.index in under and hs(c) > 0:
                 jw = jaw_w(lips, c) * ws['head']; ws['jaw'] = jw; ws['head'] -= jw
             tr = (c - root).length   # the tail's root bends a little of the rump with it
-            if tr < .035: ws['tail0'] = .5 * smooth(.035, 0, tr)
+            reach = .07 if refined else .035
+            if tr < reach: ws['tail0'] = .5 * smooth(reach, 0, tr)
         tot = sum(ws.values())
         if tot > 1: ws = {n: w / tot for n, w in ws.items()}; tot = 1
         ws['torso'] = 1 - tot
+        if refined and v.index not in tail:   # what is left of the trunk bends evenly over the two spine joints
+            a, b = [smooth(x - .06, x + .06, c.x) for _, x in SPINE]
+            t = ws['torso']; ws['torso'] = t * (1 - a); ws['waist'] = t * (a - b); ws['chest'] = t * b
         for n, w in ws.items():
             if w > 1e-4: vg[n].add([v.index], w, 'REPLACE')
     o.modifiers.new('skin', 'ARMATURE').object = ao
@@ -657,7 +699,7 @@ def build(name, preview=None):
     bvh = BVHTree.FromPolygons([v.co for v in V], [tuple(f.vertices) for f in hf])
     if name == 'cat':
         biscuit_details(bvh, eyes, head)
-    paint_lids(name, shut, o.data.materials[0], img, me, hf, bvh, samples)
+    paint_lids(name, shut, o.data.materials[0], img, me, hf, bvh, samples, refined)
     if lips:
         mouth_parts(lips, ends, [(V[i].co.copy(), level.get(i, V[i].co).copy()) for i in lip_edge], head, ao)
         level_key(o, level)
