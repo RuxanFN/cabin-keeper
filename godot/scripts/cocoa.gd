@@ -2,7 +2,7 @@ class_name Cocoa
 extends Node3D
 ## The sweet side of the kitchen (1.0 kettle, "Cookies", "Pouring", "Marshmallows", giftAction, the supply chest): the kettle on
 ## the hearth (`n.kettle` empty / heating / ready, `n.kheat`), pouring a mug and dropping marshmallows into it (`n.cup`,
-## `n.cupQ`), cookie dough on the kitchen table, the Dutch oven (`n.dough`, `n.oven`, `n.ovenT`, `n.ovenB`, `n.cookies`), the
+## `n.cupQ`), cookie dough on the kitchen counter, the Dutch oven (`n.dough`, `n.oven`, `n.ovenT`, `n.ovenB`, `n.cookies`), the
 ## quilt from the chest by the door (`n.blanket`), and handing cocoa, a cookie or the quilt to a guest. Child of the inn: every
 ## position is in the 1.0 cabin's coordinates. What you carry is registered in `Hands.carried` ("cup", "dough", "cookies",
 ## "blanket"). The pour / marshmallow / dough / oven pads are cocoa_pads.gd; the quilt round a guest is guest_quilt.gd.
@@ -12,7 +12,7 @@ extends Node3D
 
 const KETTLE_AT := Vector3(-1.02, 0.14, -2.18)
 const OVEN_AT := Vector3(1.02, 0.14, -2.18)
-const KIT_AT := Vector3(-2.65, 0.8, 1.5)
+const KIT_AT := Vector3(-3.035, 0.86, -2.65)
 const CHEST_AT := Vector3(0.38, 0.0, 2.68)
 const COOKIE := {
 	"choc": {"name": "Chocolate chip", "a": "a chocolate chip cookie", "pl": "chocolate chip cookies", "up": "", "dough": 0xE9C690, "gold": 0xD49A55, "burnt": 0x6B3E1E},
@@ -65,7 +65,7 @@ func _ready() -> void:
 	oven_use = _usable(OVEN_AT + Vector3(0, 0.13, 0), 2.2, 0.28)
 	oven_use.label = func(): return _fmt(oven_prompt())
 	oven_use.used.connect(func(_p): _use_oven())
-	dough_use = _usable(KIT_AT + Vector3(0.1, 0.08, 0), 2.2, 0.3)
+	dough_use = _usable(KIT_AT + Vector3(0, 0.04, 0), 2.2, 0.17)
 	dough_use.label = func(): return _fmt(dough_prompt())
 	dough_use.used.connect(func(_p): _use_dough())
 	chest_use = _usable(CHEST_AT + Vector3(0, 0.25, 0), 2.0, 0.4)
@@ -350,7 +350,7 @@ func oven_prompt() -> Array:
 		return []
 	var st: String = n.get("oven", "empty")
 	if st == "empty":
-		return ["Slide the %s into the Dutch oven" % {"bread": "loaf", "pie": "pie"}.get(n.get("doughType", ""), "tray"), "", false] if n.get("dough") else ["The Dutch oven is empty", "Make dough at the table", true]
+		return ["Slide the %s into the Dutch oven" % {"bread": "loaf", "pie": "pie"}.get(n.get("doughType", ""), "tray"), "", false] if n.get("dough") else ["The Dutch oven is empty", "Make dough at the counter", true]
 	if st == "baking":
 		if float(n.get("fire", 100.0)) < 25.0:
 			return ["Too cold to bake", "Feed the fire", true]
@@ -440,7 +440,7 @@ func _take_cookies() -> void:
 		shapes.append("round")
 	n["cookieShapes"] = shapes
 	n["cookieDeco"] = []
-	note("Warm %s! Share them with guests, ice them at the table, or press F to eat one." % nm)
+	note("Warm %s! Share them with guests, ice them at the counter, or press F to eat one." % nm)
 
 
 # ---------------------------------------------------------------- the supply chest (1.0 case 'chest')
@@ -890,5 +890,5 @@ func _shots(dir: String) -> void:
 	for i in 3:
 		pads.dough.shape = i
 		pads.dough_cut(Vector2(60 + i * 52, 70))
-	await snap.call("cocoa_dough.png", Vector3(-2.2, 0.1, 1.2), PI / 2, -0.5)
+	await snap.call("cocoa_dough.png", Vector3(-3.0, 0.1, -1.7), 0.0, -0.6)
 	get_tree().quit()

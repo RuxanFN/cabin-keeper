@@ -8,9 +8,9 @@ var cam: Camera3D
 
 const VIEWS := [   # [file, from, to]
 	["bed", Vector3(1.55, 1.9, 2.1), Vector3(3.35, 0.5, 0.5)], ["bed_foot", Vector3(2.3, 1.1, 2.4), Vector3(3.2, 0.5, 1.2)], ["bed_pillows", Vector3(2.6, 1.35, 0.3), Vector3(3.4, 0.6, -0.4)],
-	["kettle", Vector3(-0.75, 0.65, -1.4), Vector3(-1.02, 0.28, -2.18)], ["stove", Vector3(2.2, 0.9, -0.95), Vector3(2.6, 0.42, -2.5)], ["clock", Vector3(-2.1, 1.9, -1.75), Vector3(-2.3, 1.98, -2.94)],
+	["kettle", Vector3(-0.75, 0.65, -1.4), Vector3(-1.02, 0.28, -2.18)], ["stove", Vector3(1.6, 0.9, -1.35), Vector3(1.86, 0.42, -2.5)], ["clock", Vector3(-1.7, 1.9, -1.75), Vector3(-1.86, 1.98, -2.94)],
 	["gramophone", Vector3(2.75, 1.45, -1.25), Vector3(3.5, 0.85, -2.3)], ["armchair", Vector3(0.2, 1.3, -1.9), Vector3(1.45, 0.55, -0.85)], ["armchair_side", Vector3(1.9, 1.2, -2.2), Vector3(1.45, 0.55, -0.85)],
-	["rocker", Vector3(-0.7, 1.3, -2.2), Vector3(-1.75, 0.55, -1.15)], ["rocker_back", Vector3(-3.0, 1.3, -0.1), Vector3(-1.75, 0.65, -1.15)],
+	["rocker", Vector3(-0.75, 1.3, -1.75), Vector3(-1.8, 0.55, -0.7)], ["rocker_back", Vector3(-3.05, 1.3, 0.35), Vector3(-1.8, 0.65, -0.7)],
 	["tree", Vector3(1.0, 1.6, 0.6), Vector3(3.3, 1.05, 2.35)], ["tree_close", Vector3(2.35, 1.5, 1.35), Vector3(3.3, 1.15, 2.35)], ["tree_low", Vector3(2.0, 0.6, 1.6), Vector3(3.3, 0.3, 2.35)],
 	["room_door", Vector3(2.0, 1.65, 2.6), Vector3(-0.7, 0.6, -0.6)], ["room_top", Vector3(-0.3, 2.35, 2.5), Vector3(-0.4, 0.0, -0.6)],
 	["washstand", Vector3(2.5, 1.45, -1.1), Vector3(3.74, 0.6, -1.02)], ["washstand_side", Vector3(2.75, 1.35, -1.75), Vector3(3.8, 0.65, -0.95)],

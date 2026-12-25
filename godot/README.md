@@ -532,8 +532,8 @@ with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <di
 Design: `docs/superpowers/specs/2026-12-25-treat-minigames-design.md`. `scripts/treats.gd` (`Treats`, child of the inn after `Cocoa`) holds the places,
 prompts, the plate you carry (`n.treat` {k, left, q}, "treat" in `Hands.carried`, one at a time) and what each guest makes of it: `KINDS` says which are
 a supper, which answer a sweet tooth and which have dairy; two extras a guest (`guest.treats`, `treat_tip`); `Treats.fav(g)` is their favourite.
-Handing over goes through Cocoa's guest Usable. Five Kitchen upgrades: `skillet`, `toastfork`, `bread`, `pie`, `coffee`; the last three bring the
-baker's counter (gate `counter` in `inn_dress.gd`). Pancakes take a basket from the pantry and fish one from the pail, but only once cooked.
+Handing over goes through Cocoa's guest Usable. Five Kitchen upgrades: `skillet`, `toastfork`, `bread`, `pie`, `coffee`; these last three and
+`cookies` bring the baker's counter (gate `counter` in `inn_dress.gd`), left of the hearth; what goes where in the room: `docs/Notes/Inn layout.md`. Pancakes take a basket from the pantry and fish one from the pail, but only once cooked.
 **Oven:** bread and pie are `n.dough` with `doughType` "bread" / "pie" (`Cocoa.LOAVES`), so the Dutch oven bakes them; taking them out calls `Treats.baked`.
 Kneaded dough rises for `RISE` seconds while the fire goes (`n.bread` "", rising, risen). `cozy_bake.gd` paints the loaf and pie in the oven's pad.
 **Pads:** one class each on `CozyTreat` (`cozy_treat.gd`): `cozy_skillet`, `cozy_toast`, `cozy_bread` (kneading, and scoring with `new(true)`), `cozy_pie`,
@@ -559,7 +559,7 @@ Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys
 the kettle on the hearth (`n.kettle` empty, heating, ready; `n.kheat`; boils on a fire of 20+, twice as fast with `kettle2`), E held
 at a whistling kettle pours (`cocoa_pads.gd` pour pad: hold E or click, let go just before the gold line; a guest who wants cocoa may
 want it to the brim), a perfect pour starts the marshmallow drop (three, one maybe golden: deluxe cocoa), cookie dough on the
-kitchen table (`n.dough`, six scoops on a swinging scoop, kinds from the cookie upgrades), the Dutch oven (`n.oven`, needs a fire
+baker's counter (`n.dough`, six scoops on a swinging scoop, kinds from the cookie upgrades), the Dutch oven (`n.oven`, needs a fire
 of 25 to bake, 15 to brown; golden window with a ding; crisp if left), and the quilt from the chest by the door (`n.blanket`).
 Held: `Hands.carried` "cup", "dough", "cookies", "blanket" (mittens as in 1.0 `HANDS`). F sips cocoa (+22/40/50/60 body) or eats a
 cookie (+15). Guests get a gift Usable that calls `receive("cocoa" | "cookie" | "blanket")` and says 1.0's lines; a cookie's
