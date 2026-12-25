@@ -6,6 +6,7 @@ dalmatian; and through the wall the crew's room with chili on the stove. Measure
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_pictures import *
 
 E, SHOP, R = inside('fire'); piece, glows = SHOP.piece, SHOP.glows; IX, FL, CH, Y1 = R.IX, E.FL, E.CH, R.Y1; WX, WY0, WY1 = 2.0, 5.10, 6.20   # the wall between the bay and the crew's room, and the way through
 RD, RD2, TILE, TILE2, YL = 0xC2342A, 0x8E221A, 0xB4483A, 0x923628, 0xEFC13C; rd = wood(RD, RD2, 4, .35)
@@ -99,14 +100,83 @@ def _(c):
     c.box((.10, .06, 0), (.62, .30, .30), wood(0x5A6A5C, 0x424E44), .03)
     with c.at((0, 0, 0), az=180): c.box((.02, -.225, .05), (.24, .02, .20), BLACK, .01); [c.ball((-.18 - .11 * i, -.22, .10), (.030, .025, .030), CREAM) for i in range(2)]; c.box((-.24, -.22, .17), (.22, .02, .08), 0xF2D27A, .008)
     c.rod((-.12, .06, .28), (-.14, .06, .80), .007, CHROME); c.cyl((-.40, .12, 0), .05, .02, BLACK); c.rod((-.40, .12, .01), (-.40, .10, .20), .010, CHROME); c.ball((-.40, .10, .23), (.035, .035, .045), IRON)
-@piece('town', 2.0, 2600, (IX - .045, 6.55 - .1, FL + 2.15, -90))
+@piece('town', 1.8, 2200, (IX - .045, 6.55 - .1, FL + 2.15, -90))
 def _(c):
-    def land(x, y, z): q = mix(paint(len(x), 0xEDE4C8), 0xD8C898, ss(noise(x, y * 0, z, 5), -.2, .8)); r = np.minimum(np.abs(z - .1 * np.sin(x * 4)), np.minimum(np.abs(x + .3 - z * .2), np.abs(x - .35))); return np.where((r < .014)[:, None], rgb(0x8A7A64), q)
-    frame(c, 1.5, 1.0, land); [c.ball((x, -.03, z), .022, q) for x, z, q in ((-.3, .1, RD), (.35, -.2, RD), (.1, .3, 0x2F5C8A), (.5, .25, YL))]
-piece('clock', 1.2, 800, (4.95, Y1 - .04, FL + 2.75, 0))(lambda c: clock(c, .20, wood(RD, RD2)))
+    def land(p):
+        x, z = p.x, p.z; p.col = mix(paint(len(x), 0xDDE6C8), 0xBCD0A0, ss(noise(x, x * 0, z, 5), -.2, .8)); p.lay(np.abs(x + .52 - .10 * np.sin(z * 5)) - .035, 0x7AB4D4)
+        for q, w in ((0x8A7A64, .026), (0xF6EFDC, .019)): p.lay(np.minimum.reduce([seg(x, z, m, n, w) for m, n in (((-.75, 0), (.75, 0)), ((-.25, -.5), (-.25, .5)), ((.15, -.5), (.15, .5)), ((.50, -.3), (.50, .5)), ((-.25, .26), (.75, .26)), ((-.25, -.28), (.50, -.28)))]), q)
+        rng = np.random.default_rng(7)
+        for u, v, w, h in ((-.25, 0, .40, .26), (.15, 0, .35, .26), (-.25, -.28, .40, .28), (.15, -.28, .35, .28), (.15, .26, .35, .20), (-.25, .26, .40, .20)):
+            for i in range(4): p.lay(np.maximum(np.abs(x - u - w * (.24 + .52 * (i % 2))) - .045, np.abs(z - v - h * (.28 + .46 * (i // 2))) - .032), (0xB4523E, 0xE0B45A, 0x5E7E8E, 0xC98A6A)[int(rng.integers(4))])
+        firs(p, [(-.70, .20, .14), (-.62, .28, .11), (-.70, -.35, .13), (.66, -.40, .14), (.60, -.46, .10), (.64, .08, .11)], 0x3E6A4A)
+    with painted(c, 1.5, 1.0): canvas(c, 1.5, 1.0, land)
+    moulded(c, 1.5, 1.0, OAK, OAK2, .05, carved=False); [(c.rod((x, -.012, z), (x, -.045, z + .01), .004, CHROME), c.ball((x, -.052, z + .012), .018, q)) for x, z, q in ((-.3, .1, RD), (.35, -.2, RD), (.1, .3, 0x2F5C8A), (.5, .25, YL))]
+    c.box((0, -.03, .55), (.94, .04, .13), RD, .015); c.text('WHERE THE CATS ARE', (0, -.052, .615), .058, CREAM, .005)
+piece('clock', 1.2, 800, (4.95, Y1 - .04, FL + 2.02, 0))(lambda c: clock(c, .20, wood(RD, RD2)))
 piece('plant', 1.5, 1500, (IX - .40, 2.55, FL, 30, 1.3))(lambda c: pot_plant(c, 11, .16))
 piece('mat', 1.8, 300, (3.55, .72, FL + .002, 0))(lambda c: c.box((0, 0, 0), (1.05, .66, .018), checks(RD2, 0x5E1A14, .14, CREAM, .010), .008))
+# ---------------------------------------------------------------- every cat they ever got down
+CATS = (('PICKLES', 0x8A8E96, 0x5E626A, None), ('MOTH', 0xD8D2C6, 0xB9B0A0, None), ('SIR TOM', 0xE59A4A, 0xB86A24, None), ('GRAVY', 0x7A5238, 0x563622, None), ('OLIVE', 0x3E3A42, 0x2A272E, None), ('BEANS', 0xF4EEE4, None, 0xC98A4A), ('TURNIP', 0xC9A06A, 0x9A7444, None), ('GRAVY AGAIN', 0x7A5238, 0x563622, None))
+def puss(i):
+    def f(c):
+        _, a, b, sp = CATS[i]; s = Sitter(c, 0, -.005, .92, turn=(-14, 8, -6, 12, -10, 6, 14, -20)[i], tilt=(0, 6, -5, 0, 8, -6, 0, 14)[i])
+        with s.head(): s.kitty(a, b, spots=sp)
+        with s.body(): s.furry(s.coat_of(a, b, sp), (RD, 0x4E8FB8, YL, 0x4E9A6A)[i % 4])
+    return f
+for i, (n, *_) in enumerate(CATS): piece('puss%d' % i, .62, 1500, (WX - .083, .98 + .60 * (i % 4), FL + 2.60 - .62 * (i // 4), -90))(lambda c, i=i, n=n: portrait(c, .38, .42, puss(i), ((0x6E8EA0, 0x34485A, 0xB4CCD4), (0x8A9A6A, 0x4A5636, 0xC6D0A0), (0xA87A62, 0x5A3A2E, 0xDDB89A))[i % 3], (OAK, OAK2), n, .045, plate_w=.16 + .022 * len(n), carved=False))
+piece('catsign', 1.6, 1600, (WX - .087, 1.88, FL + 3.06, -90))(lambda c: label(c, 1.85, .20, 0x2F3A38, [('CATS WE GOT DOWN', 0, 0, .110, CREAM)], wood(OAK, OAK2), .04))
+@piece('tree', 2.6, 6500, (1.12, 8.45, FL, 0), vox=.0023)
+def _(c):   # they keep in practice
+    b = grain(0x7A5A40, 0x4E3626, 2, 60, .6); c.lathe([(0, 0), (.27, 0), (.31, .26), (.28, .50), (.25, .50), (.24, .44), (0, .44)], grain(0xA8764A, 0x70482A, 2, 40, .6), r=.012, ribs=18, rib=.008); [c.torus((0, 0, z), rr, .013, IRON) for z, rr in ((.10, .295), (.40, .305))]; c.ball((0, 0, .44), (.23, .23, .05), SOIL, .01)
+    c.line([(0, 0, .42), (.03, .02, 1.0), (-.02, 0, 1.6), (.02, 0, 2.25)], .060, b, .030, .01)
+    for z, a, l, up in ((1.05, .4, .42, .20), (1.25, 2.7, .46, .22), (1.55, 4.3, .40, .22), (1.75, 1.2, .38, .24), (1.98, 3.3, .30, .20)):
+        p = (l * math.cos(a), l * math.sin(a), z + up); c.line([(0, 0, z), (p[0] * .55, p[1] * .55, z + up * .35), p], .032, b, .014, .012); q = (p[0] * .62, p[1] * .62, z + up * .45); c.rod(q, (q[0] * 1.2 - .10 * math.sin(a), q[1] * 1.2 + .10 * math.cos(a), q[2] + .13), .014, b, .008); [c.ball((p[0] + .05 * math.cos(j * 2.1), p[1] + .05 * math.sin(j * 2.1), p[2] + .02 * j), (.050, .045, .016), (GREEN3, 0x7AA04A)[j % 2], .004) for j in range(3)]
+piece('plushcat', .9, 2200, (1.12 - .235, 8.45 + .12, FL + 1.345, 200, .85))(lambda c: creature(c, 0xE59A4A, 0xB86A24, ears='point', s=.62, collar=RD, muzzle=.026))
+piece('treesign', .9, 1300, (1.12, 8.45 - .335, FL + .26, 0))(lambda c: label(c, .44, .20, CREAM, [('PRACTICE', 0, .036, .058, BLACK), ('TREE', 0, -.040, .058, RD)], None, .02))
+# ---------------------------------------------------------------- the chief who stood too close, and today's crew
+def ansel(c):
+    s = Sitter(c, turn=-8, z=.02)
+    with s.head(): s.face('fair', 1.1, brow=0x9A4A20, old=True); s.beard(0xB4602C, 1.2, side=1); s.tache(0xB4602C); s.hair(0xB4602C); s.helmet()
+    with s.body(): s.dressed(0x3A3430, buttons=BRASS)
+piece('ansel', .95, 3600, (-.30, Y1 - .036, FL + 3.02, 0))(lambda c: portrait(c, .60, .68, ansel, (0x6E4A3A, 0x321E18, 0xC08A62), name='CHIEF ANSEL, 1899', plate_w=.56))
+def crew(c):
+    for i, (nm, sk, h, st, x, z, j) in enumerate((('IVY', 'brown', 0x2A1D18, 'waves', -.62, -.06, .95), ('GUS', 'tan', 0x4A2B17, 'short', -.31, .04, 1.1), ('MAE', 'fair', 0xA4522A, 'bob', .0, -.08, .95), ('OLE', 'fair', 0xC9A050, 'short', .31, .05, 1.12), ('PIP', 'dark', 0x1E1410, 'curly', .62, -.05, .95))):
+        s = Sitter(c, x, z, .86, turn=(10, 4, 0, -4, -10)[i]); c.t = c.t + np.array([0, -.16 if z < 0 else 0, 0]) / c.S
+        with s.head(): s.face(sk, j, brow=mixhex(h, .8)); s.hair(h, st); (s.beard(h, .5), s.tache(h, 1.05)) if nm in ('GUS', 'OLE') else None; s.helmet(n=str(i + 1)) if st != 'curly' else None
+        with s.body(): s.dressed(0xD6AE4E, 0xB08A34, neck=sk, lapels=False, open_=False); [s.on([(-.20, v), (.20, v), (.20, v - .022), (-.20, v - .022)], .006, 0xF2F06A) for v in (-.225,)]
+        c.t = c.t - np.array([0, -.16 if z < 0 else 0, 0]) / c.S
+@piece('crew', 1.8, 4200, (WX + .083, 3.05, FL + 2.18, 90), vox=.0023)
+def _(c):
+    with painted(c, 1.60, .74):
+        with c.at((0, .26, 0)): canvas(c, 1.60, .74, lambda p: (p.tone((-.37, 0xB4483A), (.37, 0x8E3428)), p.lay(.008 - (.5 - np.abs((p.z / .075) % 1 - .5)) * .075, 0xC9BBA4, a=.5), p.lay(np.maximum(.008 - (.5 - np.abs((p.x / .16 + .5 * (np.floor(p.z / .075) % 2)) % 1 - .5)) * .16, 0 * p.x), 0xC9BBA4, a=.4)), .02)
+        crew(c)
+    moulded(c, 1.60, .74, OAK, OAK2, .055); plate(c, .86, -.395, 'IVY  GUS  MAE  OLE  PIP', .032, -.044)
+@piece('cookoff', 1.7, 5500, (WX + .085, 8.05, FL + 1.78, 90), vox=.0022)
+def _(c):   # four years running
+    w = wood(OAK, OAK2); c.box((0, -.11, 0), (1.50, .24, .04), w, .012); [c.box((x, -.06, -.13), (.04, .13, .14), w, .012) for x in (-.6, .6)]; c.box((0, -.235, -.035), (1.30, .012, .075), CREAM, .004); c.text('CHILI COOK-OFF:  SECOND PLACE', (0, -.244, .003), .046, RD2, .004)
+    s_ = wood(0xC9D0D4, 0x8E989E, 20, .4)
+    for i, x in enumerate((-.54, -.18, .18, .54)):
+        z = .04; c.box((x, -.11, z), (.13, .13, .07), 0x3A2A22, .01); c.lathe([(0, 0), (.040, 0), (.014, .03), (.014, .07), (.060, .11), (.072, .20 + .02 * (i % 2)), (0, .20 + .02 * (i % 2))], s_, (x, -.11, z + .07), .004); [c.line([(x + g * .060, -.11, z + .25), (x + g * .105, -.11, z + .245), (x + g * .095, -.11, z + .19), (x + g * .052, -.11, z + .175)], .009, s_) for g in (-1, 1)]; c.box((x, -.180, z + .018), (.09, .010, .034), BRASS, .002); c.text('2', (x, -.183, z + .205), .050, 0x5A646A, .005)
+@piece('drawings', 1.5, 2200, (IX - .040, 4.15, FL + 1.98, -90))
+def _(c):   # thank-you letters
+    P_ = ((-.62, .02, -4), (-.12, .05, 3), (.42, .0, -2)); kid = lambda p, d, q: p.lay(d + .003 * noise(p.x, p.x * 0, p.z, 60), q)
+    def truck(p): x, z = p.x, p.z; kid(p, np.maximum(np.abs(x + .02) - .13, np.abs(z) - .045), RD); kid(p, np.maximum(np.abs(x - .13) - .045, np.abs(z - .02) - .065), RD); [kid(p, blob(x, z, u, -.055, .032), 0x3A3434) for u in (-.09, .10)]; kid(p, seg(x, z, (-.14, .06), (.09, .095), .008), 0xE9A23E); kid(p, np.maximum(np.abs(x - .135) - .022, np.abs(z - .04) - .022), 0x9CC4D8); kid(p, z + .095, 0x7AB05A)
+    def cat_(p): x, z = p.x, p.z; kid(p, seg(x, z, (0, -.13), (0, .02), .018), 0x8A5C3A); kid(p, np.minimum(blob(x, z, 0, .06, .11, .08), blob(x, z, -.07, .03, .06)), 0x6AA84F); kid(p, np.minimum.reduce([blob(x, z, .02, .10, .035), seg(x, z, (-.005, .12), (-.008, .145), .008), seg(x, z, (.045, .12), (.05, .145), .008), blob(x, z, .03, .055, .030, .040)]), 0xE8883A); [kid(p, blob(x, z, .02 + g * .013, .105, .005), BLACK) for g in (-1, 1)]; kid(p, np.minimum(seg(x, z, (-.10, -.13), (-.05, .05), .006), seg(x, z, (-.07, -.13), (-.02, .04), .006)), 0xC9A24A)
+    def hero(p): x, z = p.x, p.z; kid(p, blob(x, z, 0, .035, .050), 0xF0C4A0); kid(p, np.maximum(blob(x, z, 0, .055, .062, .050), .050 - z), RD); kid(p, seg(x, z, (0, -.03), (0, -.08), .035), YL); [kid(p, seg(x, z, (g * .03, -.03), (g * .095, .02), .012), YL) for g in (-1, 1)]; [kid(p, seg(x, z, (g * .015, -.11), (g * .02, -.14), .012), 0x3A3434) for g in (-1, 1)]; [kid(p, blob(x, z, g * .017, .032, .006), BLACK) for g in (-1, 1)]; kid(p, np.abs(np.hypot(x, z - .035) - .022) - .004 + 9 * (z > .025), 0xC2342A); kid(p, np.minimum(blob(x, z, .11, .10, .018), blob(x, z, .135, .10, .018)), 0xE0787C); kid(p, np.maximum(np.abs(x - .1225) - .030 + (.10 - z) * .8, np.maximum(z - .098, .06 - z)), 0xE0787C)
+    for (x, z, a), f, q in zip(P_, (truck, cat_, hero), (0xFBF6E8, 0xEAF1F6, 0xFBF0DC)):
+        with c.at((x, 0, z), ay=a):
+            with painted(c, .42, .34, -.006, .3): canvas(c, .42, .34, lambda p, f=f, q=q: (setattr(p, 'col', paint(len(p.x), q)), f(p)))
+            [c.box((g * .17, -.004, .145), (.07, .006, .026), 0xE8D8A0, .001) for g in (-1, 1)]
+@piece('throw', 1.5, 2600, (IX - .50, 4.15 + .72, FL, -90), vox=.0023)
+def _(c):   # somebody's grandmother is grateful
+    q = lambda x, y, z: pick((RD, CREAM, 0x4E8FB8, YL, 0x4E9A6A), hash2(np.floor(x / .11), np.floor((y + z) / .11) + 2)); c.box((0, .33, .855), (.50, .27, .030), q, .012); c.box((0, .205, .52), (.50, .030, .36), q, .012); [c.rod((-.22 + .055 * j, .195, .525), (-.22 + .055 * j, .185, .475), .009, CREAM) for j in range(9)]
+@piece('sockline', 3.4, 5200, ((WX + IX) / 2 + .05, 9.12, FL + 2.72, 0), vox=.0024)
+def _(c):
+    L_ = (IX - WX) / 2 - .10; P = [(x, 0, -.10 * (1 - (x / L_) ** 2)) for x in np.linspace(-L_, L_, 13)]; c.line(P, .006, 0xD9BE8C, n=3); [c.ball((g * L_, 0, 0), .022, IRON) for g in (-1, 1)]
+    for k, x in enumerate(np.linspace(-1.65, 1.65, 10)):
+        z = -.10 * (1 - (x / L_) ** 2); a, b = ((RD, CREAM), (0x4E8FB8, YL), (0x4E9A6A, CREAM), (0x6A5A78, 0xE58A5A), (YL, RD))[k // 2 if k != 7 else 0]; q = stripes(a, b, .032, 2)
+        with c.at((x, 0, z), ay=(k * 31) % 11 - 5): c.line([(0, 0, -.01), (0, 0, -.16), (.012, 0, -.215), (.085, 0, -.232)], .036, q, .034); c.box((0, -.006, -.025), (.014, .05, .055), PINE, .004)
 def solids():
-    return boxes('FireInside-colonly', [R.floor(), (EX, EY, FL, 2.40, 7.45, 2.5), (-.30, Y1 - .27, FL, 3.55, .52, 2.2), (.55, 6.9, FL, .14, .14, 4.0), (WX - .24, 3.55, FL + .9, .30, 1.8, .7), (-.75, 3.0, FL, .42, .5, .7), (.55, 2.2, FL, .8, .8, .2), (1.30, .68, FL, .7, .5, .6), (-IX + .36, 9.55, FL, .66, 1.36, 1.2), (4.95, Y1 - .42, FL, 1.95, .84, 1.0), (3.05, Y1 - .34, FL, 1.5, .68, 1.2), (TX, TY, FL, 1.8, .95, .8), (IX - .50, 4.15, FL, .9, 2.0, .85), (4.95, 1.12, FL, 1.5, .75, 1.1), (4.9, 1.86, FL, .5, .5, .9), (IX - .40, 2.55, FL, .42, .42, .9)] + [(TX + x, TY + g * .72, FL, .5, .46, .9) for x in (-.42, .42) for g in (-1, 1)])
-VIEWS = {'in': ((-1.4, .5, 1.75), (-1.4, 8, 1.4)), 'engine': ((-.9, 1.0, 1.7), (-4.2, 4.0, 1.2)), 'gear': ((-1.0, 6.4, 1.75), (-.3, 10.2, 1.2)), 'dog': ((-1.8, 1.4, 1.6), (.8, 4.0, .9)), 'crew': ((3.4, .6, 1.75), (4.4, 9, 1.0)), 'crewback': ((5.6, 9.0, 1.9), (3.0, 3.2, .9)), 'rear': ((-1.4, 9.0, 1.8), (-4.2, 7.6, 1.4))}
+    return boxes('FireInside-colonly', [R.floor(), (EX, EY, FL, 2.40, 7.45, 2.5), (-.30, Y1 - .27, FL, 3.55, .52, 2.2), (.55, 6.9, FL, .14, .14, 4.0), (WX - .24, 3.55, FL + .9, .30, 1.8, .7), (-.75, 3.0, FL, .42, .5, .7), (.55, 2.2, FL, .8, .8, .2), (1.30, .68, FL, .7, .5, .6), (-IX + .36, 9.55, FL, .66, 1.36, 1.2), (4.95, Y1 - .42, FL, 1.95, .84, 1.0), (3.05, Y1 - .34, FL, 1.5, .68, 1.2), (TX, TY, FL, 1.8, .95, .8), (IX - .50, 4.15, FL, .9, 2.0, .85), (4.95, 1.12, FL, 1.5, .75, 1.1), (4.9, 1.86, FL, .5, .5, .9), (IX - .40, 2.55, FL, .42, .42, .9), (1.12, 8.45, FL, .62, .62, 2.2)] + [(TX + x, TY + g * .72, FL, .5, .46, .9) for x in (-.42, .42) for g in (-1, 1)])
+VIEWS = {'in': ((-1.4, .5, 1.75), (-1.4, 8, 1.4)), 'engine': ((-.9, 1.0, 1.7), (-4.2, 4.0, 1.2)), 'gear': ((-1.0, 6.4, 1.75), (-.3, 10.2, 1.2)), 'dog': ((-1.8, 1.4, 1.6), (.8, 4.0, .9)), 'crew': ((3.4, .6, 1.75), (4.4, 9, 1.0)), 'crewback': ((5.6, 9.0, 1.9), (3.0, 3.2, .9)), 'cats': ((-.4, 1.9, 1.9), (2.0, 1.9, 2.3)), 'tree': ((-.2, 6.9, 1.8), (1.0, 8.9, 1.5)), 'chief': ((-.3, 7.6, 1.9), (-.3, 10.2, 2.9)), 'crewpic': ((4.4, 3.1, 1.9), (2.0, 3.1, 2.1)), 'chilli': ((4.6, 6.4, 1.8), (2.4, 8.6, 1.9)), 'couch': ((3.0, 4.9, 1.8), (6.0, 4.6, 1.5)), 'rear': ((-1.4, 9.0, 1.8), (-4.2, 7.6, 1.4))}
 if __name__ == '__main__': SHOP.build('clay_fire_in', None, solids, views=VIEWS, size=2048)

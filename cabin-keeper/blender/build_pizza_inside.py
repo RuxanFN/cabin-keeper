@@ -6,6 +6,7 @@ the chalk menu, old skis on the wall, a jukebox. Measurements: east_shops.py.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_pictures import *
 
 E, SHOP, R = inside('pizza'); piece, glows = SHOP.piece, SHOP.glows; IX, FL, CH, Y1 = R.IX, E.FL, E.CH, R.Y1
 GRN, GRN2, CRUST, CRUST2, CHZ, TOM = 0x3C7A56, 0x28563C, 0xD99A4A, 0xA86A2A, 0xF2C44E, 0xB8382A
@@ -83,19 +84,69 @@ BU = [tuple(p) for s in STR for p in curve(s, 9)[1:-1]]
 for k, (n, q) in enumerate((('PizzaRed', 0xFF4A3A), ('PizzaGold', 0xFFC44A), ('PizzaGreen', 0x5ADA6A), ('PizzaBlue', 0x5AA8FF))): glows(n, q, 2.4, 1, 60, *[(x, y, z - .05, 0) for x, y, z in BU[k::4]])(lambda c: c.ball((0, 0, 0), (.036, .036, .055), 0))
 piece('pendant', 1.5, 700, *[(x, y, CH, 0) for x, y in TB])(lambda c: pendant(c, .72, 0xB8382A)); glows('PizzaLamp', 0xFFD79A, 2.4, 1, 90, *[(x, y, CH - .82, 0) for x, y in TB])(lambda c: c.ball((0, 0, 0), .045, 0))
 again(SHOP, DINER, 'jukebox', 2.2, 4200, (IX - .40, 4.62, FL, -90)); again(SHOP, CAFE, 'coats', 1.9, 2300, (3.6, .62, FL, 180))
-@piece('skis', 2.6, 1900, (-IX + .06, 2.65, FL + 1.98, 90))
-def _(c):
+@piece('skis', 2.2, 5200, (-IX + .06, 2.65, FL + 2.02, 90), vox=.0022)
+def _(c):   # grandfather's, crossed, and his poles
     for g in (-1, 1):
-        with c.at((0, -.03 - .03 * (g > 0), 0), ay=g * 62): c.box((0, 0, -.92), (.10, .03, 1.70), wood(0xC2382C if g > 0 else 0x3A6EA0, 0x7E241C if g > 0 else 0x284E74), .012); c.line([(0, 0, .76), (0, -.02, .86), (0, -.09, .95)], .040, 0xC2382C if g > 0 else 0x3A6EA0, .020); c.box((0, -.02, -.08), (.09, .04, .20), IRON, .012)
-@piece('photo', 1.4, 1500, (IX - .045, 2.05, FL + 1.95, -90), (-IX + .045, 5.35, FL + 1.98, 90))
+        a, b = ((0xC2382C, 0x7E241C) if g > 0 else (0x3A6EA0, 0x284E74)); q = lambda x, y, z, a=a, b=b: np.where((np.abs(x) < .010)[:, None], rgb(CREAM), wood(a, b, 9, .4)(x, y, z))
+        with c.at((0, -.030 - .035 * (g > 0), 0), ay=g * 60): c.P(lambda x, y, z: smax(np.abs(x) - (.040 + .012 * ss(np.abs(z), .4, .9)) * np.sqrt(np.clip((1.02 - z) / .16, 0, 1)), np.maximum(np.abs(y + .11 * np.clip(z - .74, 0, 1) ** 1.5 * 2.6) - .011, np.maximum(-.94 - z, z - 1.02)), .006), q, (-.06, .06, -.12, .02, -.95, 1.03), .003); c.box((0, -.016, -.13), (.075, .022, .22), wood(OAK, OAK2), .006); c.box((0, -.030, .02), (.085, .030, .05), STEEL, .008); c.torus((0, -.028, -.10), .040, .009, LEATHER, 1); c.ball((0, -.030, -.18), (.024, .012, .018), STEEL2)
+        with c.at((0, -.105, -.06), ay=g * 20): c.rod((0, 0, -.55), (0, 0, .56), .010, wood(PINE, PINE2)); c.rod((0, 0, .46), (0, 0, .60), .017, LEATHER); c.torus((0, 0, -.44), .055, .007, wood(PINE, PINE2)); [c.rod((-.055 * math.cos(u), -.055 * math.sin(u), -.44), (.055 * math.cos(u), .055 * math.sin(u), -.44), .004, LEATHER) for u in (0, pi / 2)]; c.line([(0, 0, .59), (.045, -.01, .53), (.020, -.01, .46), (0, 0, .47)], .006, LEATHER)
+@piece('avalanche', 1.5, 4200, (IX - .036, 2.06, FL + 2.18, -90))
+def _(c):   # painted by somebody who got out of the way
+    def art(p):
+        x, z = p.x, p.z; p.tone((-.36, 0xE8F0F6), (-.05, 0xF2C8A0), (.12, 0xF0A878), (.36, 0x5E7AA8)); p.lay(blob(x, z, -.36, .10, .055), 0xFBEBC0)
+        p.lay(z - ridge(x, .16, .34, 1.7, .9), 0x8A9ABA); m = np.maximum(z - .33 + 1.05 * np.abs(x - .12) ** 1.12 + .02 * noise(x, z * 0, z, 24), -.36 - z); p.lay(m, 0x5E6E92); p.lay(np.maximum(m, x - .10 - .10 * np.sin(z * 14)), 0xF6F9FC); p.lay(np.maximum(m, .20 - z + .03 * np.sin(x * 40)), 0xFFFFFF)
+        for i, (u, v, w) in enumerate(((-.02, .02, .10), (-.13, -.07, .12), (.05, -.10, .13), (-.25, -.17, .13), (-.08, -.19, .15), (.13, -.20, .13), (-.38, -.25, .12), (.28, -.26, .12))): p.lay(blob(x, z, u, v, w, w * .75) + .012 * noise(x, z * 0, z, 30), 0xDCE8F2); p.lay(blob(x, z, u - .02, v + .025, w * .8, w * .55) + .012 * noise(x, z * 0, z, 34), 0xFFFFFF)
+        firs(p, [(.36, -.20, .22), (.44, -.24, .26), (.50, -.28, .20), (.28, -.30, .13), (-.50, -.32, .20)], 0x2F5C46)
+        u, v = -.44, -.255; p.lay(np.minimum(seg(x, z, (u - .05, v - .032), (u + .05, v - .015), .004), blob(x, z, u + .012, v + .040, .012)), 0x2A2A32); p.lay(np.minimum(seg(x, z, (u, v - .02), (u + .010, v + .026), .011), seg(x, z, (u + .008, v + .018), (u + .034, v + .010), .005)), TOM); p.lay(seg(x, z, (u + .008, v + .030), (u - .035, v + .040), .005), CHZ)
+    with painted(c, 1.10, .72): canvas(c, 1.10, .72, art)
+    moulded(c, 1.10, .72); plate(c, .56, -.395, 'THE AVALANCHE, 1968', .032, -.046)
+@piece('chairlift', 2.3, 5200, (IX - .46, 2.06, FL, -90), vox=.0022)
+def _(c):   # chair nine, retired
+    g, w = wood(0x3C7A56, 0x28563C, 8, .4), wood(OAK, OAK2); [c.box((0, -.18 + k * .105, .44), (1.10, .085, .035), w, .010) for k in range(4)]; [c.box((0, .235 + .02 * k, .56 + k * .125), (1.10, .030, .09), w, .010) for k in range(3)]
+    for s in (-1, 1): c.line([(s * .56, -.22, .43), (s * .56, .20, .42), (s * .56, .25, .52), (s * .56, .32, .92)], .022, g, n=4); c.line([(s * .56, .30, .84), (s * .56, .10, .86), (s * .56, -.16, .74), (s * .56, -.20, .45)], .018, g, n=4); c.rod((s * .56, .20, .42), (s * .40, .20, .03), .020, g); c.rod((s * .56, -.20, .42), (s * .40, -.20, .03), .020, g); c.rod((s * .40, -.26, .025), (s * .40, .26, .025), .022, g)
+    c.box((0, .335, .90), (.36, .03, .17), CHZ, .012); c.text('CHAIR 9', (0, .318, .985), .054, BLACK, .005); c.ball((.30, .02, .52), (.17, .14, .075), check(0xF6F0E2, 0xC2382C, .05), .02)
+def patrol(c):
+    for i, (sk, h, st, hat, x, z, j) in enumerate((('fair', 0x7A4A2A, 'short', TOM, -.29, -.02, 1.1), ('brown', 0x2A1D18, 'waves', CHZ, .0, .03, .95), ('tan', 0xB9B2A4, 'short', 0x3A6EA0, .29, -.03, 1.12))):
+        s = Sitter(c, x, z, .80, turn=(8, 0, -8)[i])
+        with s.head(): s.face(sk, j, brow=mixhex(h, .8), old=i == 2); s.hair(h, st); (s.beard(h, .5), s.tache(h, 1.1)) if i == 2 else None; s.beanie(hat, CREAM, CREAM)
+        with s.body(): s.dressed(TOM, 0x7E241C, neck=sk, lapels=False, open_=False); s.on([(.052, -.200), (.082, -.200), (.082, -.260), (.052, -.260)], .010, CREAM); s.on([(.037, -.215), (.097, -.215), (.097, -.245), (.037, -.245)], .010, CREAM)
+@piece('patrol', 1.4, 3600, (-IX + .036, 5.28, FL + 2.0, 90))
 def _(c):
-    frame(c, 1.0, .72, lambda x, y, z: mix(paint(len(x), 0x9CC8E0), 0xF6E2B8, ss(-z, -.15, .3)))
-    with c.at((0, -.024, -.05)): c.slab([(-.44, -.22), (-.20, .18), (-.06, .02), (.14, .30), (.44, -.22)], .012, 0x6A7A94, r=.004); c.slab([(-.27, .06), (-.20, .18), (-.13, .09), (-.20, .05)], .016, SNOW, (0, -.004, 0), .003); c.slab([(.04, .16), (.14, .30), (.23, .15), (.15, .11), (.10, .17)], .016, SNOW, (0, -.004, 0), .003)
+    def ground(p): p.tone((-.32, 0xE8F0F6), (-.1, 0xBCD6E6), (.32, 0x6E9AC0)); p.lay(p.z - ridge(p.x, .06, .26, 2.0, .4), 0x7E8EAA); p.lay(p.z - ridge(p.x, .0, .16, 2.6, 1.4), 0xEFF5FA)
+    with painted(c, .96, .64): canvas(c, .96, .64, ground, .3); patrol(c)
+    moulded(c, .96, .64, OAK, OAK2, .055, carved=False); plate(c, .56, -.345, 'SKI PATROL, HUNGRY', .032, -.042)
+def nonna(c):
+    s = Sitter(c, z=.03, turn=-8)
+    with s.head(): s.face('tan', 1.02, brow=0x8A8680, old=True, lip=0x8A2C26); s.hair(0xC9C6C0, 'bun'); s.glasses(0x6B4526)
+    with s.body(): s.dressed(0x2C4A3A, neck='tan', lapels=False, open_=False); s.on([(-.070, -.170), (.070, -.170), (.105, -.420), (-.105, -.420)], .010, 0xF6F0E2); [s.on([(g * .055, -.120), (g * .085, -.120), (g * .080, -.180), (g * .050, -.180)][::g], .012, 0xF6F0E2) for g in (-1, 1)]
+piece('nonna', .95, 3600, (IX - .036, 5.85, FL + 1.98, -90))(lambda c: portrait(c, .58, .68, nonna, (0x7A4A32, 0x3A2018, 0xD09A62), name='NONNA PIA', plate_w=.40))
+@piece('stuck', 1.1, 2600, (1.20, 4.20, CH - .165, 0), vox=.0021)
+def _(c):   # thrown a little too well
+    d = wood(0xF0DFB8, 0xD2B888, 12, .5); c.P(lambda x, y, z: smax(ell(x, y, z, (0, 0, .0), (.20, .16, .035)) - .008 * noise(x, y, z * 0, 16), z - .02, .01), d, (-.23, .23, -.19, .19, -.06, .03), .01); [c.line([(x, y, -.015), (x + .008, y, -.015 - h * .6), (x, y, -.015 - h)], .030, d, .013, .02) for x, y, h in ((-.10, .02, .13), (.03, -.05, .19), (.11, .05, .09))]
+@piece('stucksign', 1.0, 1500, (1.20, 4.20 - .095, CH - .080, 0))
+def _(c): label(c, .62, .115, CREAM, [('STILL UP: SINCE 1983', 0, 0, .036, TOM)], None, .02)
+@piece('hanging', 1.5, 5200, (-.45, 6.50, CH - .165, 0), (3.40, 6.50, CH - .165, 180), vox=.0022)
+def _(c):   # garlic, salami, peppers
+    [c.rod((x, 0, .01), (x, 0, -.05), .006, IRON) for x in (-.30, -.10, .10, .30)]
+    c.rod((-.30, 0, -.05), (-.30, 0, -.36), .012, 0xD9C79A); [c.ball((-.30 + .040 * math.cos(k * 2.2), .040 * math.sin(k * 2.2), -.09 - k * .036), (.036, .036, .032), 0xF4EDDC, .004) for k in range(8)]
+    for x, h in ((-.10, .34), (.10, .28)): c.rod((x, 0, -.09), (x, 0, -.06 - h), .040, wood(0x8E3A2C, 0xC98A72, 60, .8), .036); [c.torus((x, 0, -.10 - j * .06), .040, .0045, CREAM) for j in range(int(h / .062))]; c.ball((x, 0, -.075), .016, CREAM)
+    c.rod((.30, 0, -.05), (.30, 0, -.30), .008, 0x8A7A4A); [c.line([(.30, 0, -.08 - k * .026), (.30 + .035 * math.cos(k * 2.4), .035 * math.sin(k * 2.4), -.11 - k * .026), (.30 + .045 * math.cos(k * 2.4), .045 * math.sin(k * 2.4), -.17 - k * .026)], .015, (TOM, 0xD8582E)[k % 2], .005) for k in range(9)]
+@piece('sacks', 1.4, 4200, (3.78, 6.35, FL, -58), vox=.0022)
+def _(c):
+    for x, y, z, a in ((-.18, .05, 0, 5), (.20, .06, 0, -7), (.02, .06, .40, 3)):
+        with c.at((x, y, z), az=a): c.box((0, 0, 0), (.36, .26, .42), wood(0xEFE4CC, 0xCDBB94, 14, .5), .07, sag=.02); c.ball((0, 0, .44), (.10, .06, .035), 0xE0D0AC, .02); c.text('FLOUR', (0, -.132, .23), .080, GRN, .006)
+    crate_ = c.at((.02, -.36, 0), az=8); crate_.__enter__(); crate(c, .46, .30, .20); rng = np.random.default_rng(3); [c.ball((x, y, .185 + .035 * ((i * 3) % 2)), .052, wood(0xD0382A, 0xA0261C, 20, .4), .003) for i, (x, y) in enumerate([(a, b) for a in (-.15, -.05, .05, .15) for b in (-.07, .05)])]; crate_.__exit__()
+@piece('mousedoor', .5, 1500, (-IX + .058, 4.72, FL + .14, 90), vox=.0021)
+def _(c):   # the reason there is a pie called MOUSE TRAP
+    q = wood(TOM, 0x7E241C, 20, .4); arch = lambda r, y0, y1, h: c.P(lambda x, y, z: smax(np.maximum(np.where(z > .115, np.hypot(x, z - .115), np.abs(x)) - r, -z), np.maximum(y0 - y, y - y1), .004), h, (-r, r, y0, y1, 0, .115 + r), .003); arch(.056, -.012, .004, OAK2); arch(.043, -.019, -.004, q); c.ball((.026, -.022, .062), .006, BRASS); c.box((0, -.030, -.004), (.14, .05, .012), OAK, .003); c.slab([(-.030, 0), (.030, 0), (.030, .026)], .024, CHZ, (.075, -.032, .010), .003); c.text('NO. 1/2', (0, -.020, .092), .016, CREAM, .002)
+WIN = max((h for h in R.holes if h[2] > FL + .3), key=lambda h: h[1] - h[0])
+@piece('basil', .7, 1700, *[(x, R.Y0 + .055, WIN[2] + .006, a) for x, a in ((WIN[0] + .22, 0), (WIN[0] + .42, 70), (WIN[1] - .24, 140))], vox=.0021)
+def _(c): c.lathe([(0, 0), (.040, 0), (.052, .075), (.056, .075), (.056, .092), (0, .092)], wood(0xB4694A, 0x82462E, 24, .5), r=.004); rng = np.random.default_rng(9); [c.ball((r_ * math.cos(a), r_ * math.sin(a), z), (.026, .022, .012), (0x5C9A3E, 0x77B04E, 0x4A8232)[i % 3], .003) for i in range(26) for a, r_, z in ((rng.uniform(0, tau), rng.uniform(0, .055), rng.uniform(.10, .19)),)]
 piece('clock', 1.2, 800, (3.55, Y1 - .04, FL + 2.30, 0))(lambda c: clock(c, .20, wood(GRN, GRN2)))
 piece('plant', 1.5, 1500, (.62, .52, FL, 0, 1.2))(lambda c: pot_plant(c, 15, .16))
 piece('mat', 1.8, 300, (1.85, .75, FL + .002, 0))(lambda c: c.box((0, 0, 0), (1.15, .68, .018), checks(GRN2, 0x1E4230, .14, CHZ, .010), .008))
 def glass(): return [boxes('case', panes(CX - .68, CY, FL + 1.09, 1.66, .56, .36))]
 def solids():
-    return boxes('PizzaInside-colonly', [R.floor(), (OX, OY, FL, 2.66, 1.96, 2.7), (CX, CY, FL, 3.7, .86, 1.45), (1.65, Y1 - .34, FL, 3.95, .68, 1.2), (IX - .40, 4.62, FL, .76, 1.0, 1.6), (3.85, 3.35, FL, .42, .42, 1.3), (3.6, .62, FL, .5, .5, 1.8), (.62, .52, FL, .4, .4, .8)] + [(x, y, FL, .98, .98, .8) for x, y in TB] + [(x, y, FL, .46, .46, .9) for x, y, _, _ in CH_AIR])
-VIEWS = {'in': ((1.8, .5, 2.0), (-.8, 6, 1.4)), 'oven': ((-1.2, 4.9, 2.0), (-2.7, 8, 1.4)), 'counter': ((1.8, 4.2, 2.0), (1.2, 7.4, 1.6)), 'tables': ((1.6, 3.6, 2.1), (-2.4, 2.2, 1.0)), 'right': ((-1.4, 3.2, 2.0), (4.2, 3.6, 1.2)), 'back': ((3.4, 7.3, 2.1), (-1.0, 2.2, 1.2))}
+    return boxes('PizzaInside-colonly', [R.floor(), (OX, OY, FL, 2.66, 1.96, 2.7), (CX, CY, FL, 3.7, .86, 1.45), (1.65, Y1 - .34, FL, 3.95, .68, 1.2), (IX - .40, 4.62, FL, .76, 1.0, 1.6), (3.85, 3.35, FL, .42, .42, 1.3), (3.6, .62, FL, .5, .5, 1.8), (.62, .52, FL, .4, .4, .8), (IX - .46, 2.06, FL, .72, 1.24, 1.0), (3.78, 6.35, FL, .85, .85, .8)] + [(x, y, FL, .98, .98, .8) for x, y in TB] + [(x, y, FL, .46, .46, .9) for x, y, _, _ in CH_AIR])
+VIEWS = {'in': ((1.8, .5, 2.0), (-.8, 6, 1.4)), 'oven': ((-1.2, 4.9, 2.0), (-2.7, 8, 1.4)), 'counter': ((1.8, 4.2, 2.0), (1.2, 7.4, 1.6)), 'tables': ((1.6, 3.6, 2.1), (-2.4, 2.2, 1.0)), 'right': ((-1.4, 3.2, 2.0), (4.2, 3.6, 1.2)), 'lift': ((1.9, 2.4, 2.05), (4.2, 2.0, 1.8)), 'nonna': ((2.6, 5.0, 2.0), (4.3, 6.0, 2.2)), 'skis': ((-2.0, 3.0, 2.1), (-4.2, 2.6, 2.2)), 'patrol': ((-2.6, 4.4, 2.0), (-4.3, 5.3, 2.2)), 'mouse': ((-2.9, 4.2, 1.3), (-4.3, 4.72, .5)), 'stuck': ((1.5, 2.6, 2.0), (1.2, 4.2, 2.9)), 'back': ((3.4, 7.3, 2.1), (-1.0, 2.2, 1.2))}
 if __name__ == '__main__': SHOP.build('clay_pizza_in', glass, solids, views=VIEWS, size=2048)
