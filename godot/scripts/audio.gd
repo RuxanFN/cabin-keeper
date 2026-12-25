@@ -267,7 +267,7 @@ func underfoot(at: Vector3) -> String:
 
 ## Mesh names (build_town.py, build_road.py) that are hard ground: a boot on them sounds like asphalt or stone, not snow.
 const ROAD_MESH := ["Road", "Park", "Dash", "StallLine", "EdgeLine", "Manhole", "Drain"]
-const WALK_MESH := ["Sidewalk", "Curb", "Square", "Round", "Bridge", "LakeIce", "RiverIce", "Planter"]
+const WALK_MESH := ["Sidewalk", "Curb", "Square", "Round", "Bridge", "LakeIce", "RiverIce", "RiverRock", "Planter"]
 const BOARD_MESH := ["Dock", "CB", "Gazebo", "PorchDeck", "BoatDock"]   ## wood underfoot: the docks, the covered bridge, the gazebo
 
 

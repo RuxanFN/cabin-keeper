@@ -118,12 +118,14 @@ func _swap(mi: MeshInstance3D) -> void:
 			var narrow := SnowTrails.is_narrow(nm)
 			var dense := nm == "Look_lanesnow" or narrow
 			var wear := nm == "Look_drivejoin"
-			var key := [mat, dense, wear, narrow]
+			var bank := nm.begins_with("RiverBank")
+			var key := [mat, dense, wear, narrow, bank]
 			if not mat_by_name.has(key):
 				mat_by_name[key] = make(albedo, false, 1)   # cut out under the dented ring, shades trails past it (SnowTrails)
 				mat_by_name[key].set_shader_parameter("dense", dense)
 				mat_by_name[key].set_shader_parameter("narrow", narrow)
 				mat_by_name[key].set_shader_parameter("wear", wear)
+				mat_by_name[key].set_shader_parameter("bank", bank)
 			mi.set_surface_override_material(i, mat_by_name[key])
 			mi.layers = Fire.SNOW_LAYER
 			swapped += 1
