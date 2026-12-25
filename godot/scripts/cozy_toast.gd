@@ -124,7 +124,7 @@ func step(dt: float) -> void:
 		hum("sizzle", 0.6, 1.5)
 		if int(burn * 20.0) != int((burn - dt) * 20.0):
 			emit(FX + rng.randf_range(-16, 16), y - 12, rng.randf_range(-8, 8), rng.randf_range(-55, -20), P.orange, 0.5, -20.0)
-		if shook >= 5.0:
+		if shook >= 5.0 or burn > 6.0:   # shaken out, or nothing left to burn
 			burn = 0.0
 			singe = 0.0
 			hold_ = 0.1
@@ -139,7 +139,7 @@ func step(dt: float) -> void:
 		skin[i] = minf(TOP, skin[i] + dt * rate * glow() * (0.10 + 1.55 * face * face))
 	hum("sizzle", 0.12 + 0.35 * hold_, 0.9 + 0.3 * mean())
 	singe = maxf(0.0, singe + dt * (1.0 if hold_ > 0.86 else -1.4))
-	if singe > 1.1 or skin[_hot()] >= 1.12:
+	if singe > 1.1 or (skin[_hot()] >= 1.12 and hold_ > 0.5):   # held up high a black one does not light again
 		burn = 0.001
 		shook = 0.0
 		snd("strike")

@@ -62,6 +62,7 @@ static func book_pages() -> Array:
 		R.append({"tab": 1, "kind": "recipe", "k": k})
 	R.append({"tab": 1, "kind": "cookies"})
 	R.append({"tab": 1, "kind": "cocoa"})
+	R.append({"tab": 1, "kind": "treats"})
 	if R.size() % 2:
 		R.append({"tab": 1, "kind": "pantry"})
 	P.append_array(R)
@@ -211,10 +212,12 @@ static func need_info(g, k: String) -> Dictionary:
 			var how: String
 			if int(n.get("cookies", 0)) > 0:
 				how = "Give them a cookie"
+			elif Treats.KINDS.get(Treats.held().get("k", ""), {}).get("sweet", false):
+				how = "Give them %s" % Treats.KINDS[Treats.held().k].one
 			elif n.get("oven") == "ready":
-				how = "Take the cookies out of the Dutch oven"
+				how = "Take the %s out of the Dutch oven" % Cocoa.LOAVES.get(n.get("ovenType", ""), {"pl": "cookies"}).pl
 			elif n.get("oven") == "baking":
-				how = "Cookies are baking (%d%%)" % floori(float(n.get("ovenT", 0.0)) * 100.0)
+				how = "Something is baking (%d%%)" % floori(float(n.get("ovenT", 0.0)) * 100.0)
 			elif n.get("dough", false):
 				how = "Bake the dough in the Dutch oven on the hearth"
 			else:

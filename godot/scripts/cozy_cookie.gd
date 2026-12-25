@@ -530,10 +530,11 @@ func draw_oven(dt: float, oven: String, b: float, k: String, n: int, cookies: Di
 		px(int(ex), int(ey), P.orange if f > 0.4 else P.red)
 		if f > 0.7:
 			px(int(ex) - 1, int(ey) - 1, P.gold)
-	for i in mini(n, 6):
-		var sp: Array = OVEN_SPOTS[i]
-		var rise := minf(b, 0.5) * 2.0   # they puff up a little as they bake
-		cookie(cookies[k], sp[0], sp[1] - rise * 0.5, 12 + int(rise), k, b, false, i, true, shapes[i] if i < shapes.size() else "round")
+	if k in ["bread", "pie"]:
+		img.blend_rect(CozyBake.picture(k, b), Rect2i(0, 0, W, H), Vector2i.ZERO)
+		n = 6
+	else:
+		_tray(b, k, n, cookies, shapes)
 	if oven == "baking" or b < 0.3:   # heat shimmer over the tray
 		for i in 5:
 			var ph := fposmod(t * 0.5 + i * 0.2, 1.0)
@@ -565,6 +566,13 @@ func draw_oven(dt: float, oven: String, b: float, k: String, n: int, cookies: Di
 		for x in range(GX + 3, GX + 12):
 			px(x, g0, P.white)
 	draw_fx(dt)
+
+
+func _tray(b: float, k: String, n: int, cookies: Dictionary, shapes: Array) -> void:
+	for i in mini(n, 6):
+		var sp: Array = OVEN_SPOTS[i]
+		var rise := minf(b, 0.5) * 2.0   # they puff up a little as they bake
+		cookie(cookies[k], sp[0], sp[1] - rise * 0.5, 12 + int(rise), k, b, false, i, true, shapes[i] if i < shapes.size() else "round")
 
 
 func _paint_oven(C: Dictionary) -> void:

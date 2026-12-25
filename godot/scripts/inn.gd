@@ -67,6 +67,7 @@ func _ready() -> void:
 	add_child(Cooking.new())   # pantry, pot and soup (port PR 7)
 	Boot.pump()
 	add_child(Cocoa.new())   # kettle, cookies, quilt (port PR 8)
+	add_child(Treats.new())   # skillet, bread, toast, pie, coffee
 	await LoadingScreen.step(0.45)
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
 	Boot.pump()

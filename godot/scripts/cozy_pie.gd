@@ -199,6 +199,12 @@ func _paint_base() -> void:
 			var k := (1 if (x / 9) % 3 == 0 else 0) + (1 if (y / 9) % 3 == 0 else 0)
 			px(x, y, [P.cream, Color("b8cfc6"), P.dteal][k] if (x + y) % 2 or k != 1 else [P.cream, Color("a9c3b9"), P.dteal][k])
 	ell(C.x + 4, C.y + 9, RX + 15, RY + 14, Color(P.ink, 0.42))
+	_paint_pie()
+	store_base()
+
+
+## The dish, its filling and the strips that run down.
+func _paint_pie() -> void:
 	ell(C.x, C.y + 4, RX + 14, RY + 13, P.ink)
 	ell(C.x, C.y + 3, RX + 13, RY + 12, Color("7f3f34"))   # a red clay dish
 	for y in range(int(C.y - RY) - 14, int(C.y + RY) + 15):
@@ -227,7 +233,20 @@ func _paint_base() -> void:
 		px(int(b.x - r * 0.35), int(b.y - r * 0.4), P.white if i % 2 else P.blush)
 	for c in N:
 		_strip_v(c, -99.0, 999.0)
-	store_base()
+
+
+## A finished one, neatly woven and crimped, for the oven (cozy_bake.gd).
+func whole() -> void:
+	_paint_pie()
+	over = []
+	for r in N:
+		over.append({})
+		for c in N:
+			over[r][c] = should(r, c)
+		_laid(r, 999.0)
+	for i in 48:
+		var q := rim(i * TAU / 48.0, 1.0)
+		ell(q.x, q.y, 1.6, 1.6, CRUST[1 if i % 2 else 4])
 
 
 ## One strip across the pie, from y0 to y1 of it.

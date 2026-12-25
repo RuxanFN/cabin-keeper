@@ -37,6 +37,9 @@ static func describe(k: String) -> Array:
 			count = "%dx" % int(n.get("wood", 0))   # 1.0 INV.wood: the three-log icon and how many you carry
 		"cookies":
 			count = "%dx" % int(n.get("cookies", 0))
+		"treat":
+			icon = "it_" + String(Treats.held().get("k", "pancakes"))
+			count = "%dx" % int(Treats.held().get("left", 0))
 		"veg":
 			count = "%d/3" % n.get("basket", []).size()
 		"bowl":
