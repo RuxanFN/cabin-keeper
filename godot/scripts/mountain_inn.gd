@@ -265,6 +265,10 @@ func _ready() -> void:
 		var rms: Node = load("res://tools/room_shots.gd").new()
 		rms.dir = args[args.find("--room-shots") + 1]
 		add_child(rms)
+	if "--trailer-shots" in args:   # the Steam trailer's footage (tools/trailer_shots.gd)
+		var trs: Node = load("res://tools/trailer_shots.gd").new()
+		trs.dir = args[args.find("--trailer-shots") + 1]
+		add_child(trs)
 	if "--vinyl-shots" in args:   # the record shelf and the player (tools/vinyl_shots.gd)
 		var vs: Node = load("res://tools/vinyl_shots.gd").new()
 		vs.dir = args[args.find("--vinyl-shots") + 1]
