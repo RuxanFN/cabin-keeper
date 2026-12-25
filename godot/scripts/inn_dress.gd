@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
 const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
 const U := Vector3.ONE
@@ -32,6 +32,14 @@ const PLACES := [
 	["cabin:Item_stove", Vector3(2.6, 0, -2.55), 0.0, U, "stove", true],
 	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
 	["cabin:Item_bakeset", Vector3(-2.65, 0.8, 1.5), 0.3, U, "cookies", false],
+	# the treat mini-games (treats.gd has the same places): the baker's counter comes with whichever of its three is bought first
+	["treats:Treat_counter", Vector3(1.87, 0, -2.69), 0.0, U, "counter", true],
+	["treats:Treat_breadset", Vector3(1.665, 0.86, -2.67), 0.06, U, "bread", false],
+	["treats:Treat_pieset", Vector3(1.935, 0.86, -2.59), 0.0, U, "pie", false],
+	["treats:Treat_mill", Vector3(2.145, 0.86, -2.81), -0.15, U, "coffee", false],
+	["treats:Treat_drip", Vector3(2.13, 0.86, -2.60), 0.5, U, "coffee", false],
+	["treats:Treat_skillet", Vector3(-0.25, 0.135, -2.17), -0.35, U, "skillet", false],
+	["treats:Treat_fork", Vector3(1.30, 0.135, -2.17), 0.0, U, "toastfork", false],
 	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
 	["cabin:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
 	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
@@ -102,7 +110,13 @@ func _init(p_inn: Node3D, p_model: Node3D) -> void:
 	for l in LIBS:
 		_libs[l] = (load(lib_path(l)) as PackedScene).instantiate()
 		Boot.pump()   # the splash moves on (boot.gd)
-	for m in meshes(_libs.kitchen):   # the wood and iron painted in the corners: the import leaves that off
+	painted(_libs.kitchen)
+	painted(_libs.treats)
+
+
+## Turns on the wood and iron painted in the corners: the import leaves that off.
+static func painted(lib: Node) -> void:
+	for m in meshes(lib):
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
 			if mat and mat.resource_name.begins_with("Prep"):
@@ -764,6 +778,8 @@ func gate_open(gate: String) -> bool:
 	if gate == "" or "--all-up" in _args:
 		return true
 	match gate:
+		"counter":   # the baker's counter
+			return ["bread", "pie", "coffee"].any(GameState.has_up)
 		"gift_record", "gift_rug":
 			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
 		"tier1", "tier3", "cork", "herbs":

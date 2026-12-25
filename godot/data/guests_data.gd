@@ -149,7 +149,7 @@ const TRAVELERS = [
 		"gift": {
 			"id": "record",
 			"name": "Teodor's record player",
-			"effect": "A new song for the cabin. Click it to switch records."
+			"effect": "A shelf of records for the cabin. Choose one and put it on."
 		},
 		"note": "The record on top was my mother's favorite. Play it loud. — T."
 	},

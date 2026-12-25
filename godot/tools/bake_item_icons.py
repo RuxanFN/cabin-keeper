@@ -59,6 +59,10 @@ def dough(p):   # a soft pale lump on a floured board, the rolling pin leaning o
     p.t(C0, (1, 20), (24, 20), (0, 20), (25, 20))
     p.l([(3, 3), (22, 13)], W4, 2).l([(2, 2), (4, 3)], R1, 3).l([(21, 12), (23, 13)], R1, 3).t(R0, (1, 1), (2, 1), (20, 11))
     p.p([(7, 2), (20, 8), (18, 13), (5, 7)], N1).l([(7, 2), (20, 8)], N0).l([(7, 3), (19, 9)], N0).l([(5, 7), (18, 13)], N3).l([(6, 6), (18, 12)], N2)
+def vinyl(p):   # a sleeve with a pine and the moon on it, the record half out
+    p.e(9, 4, 17, 17, "#17141A").e(10, 5, 15, 15, "#332E38").e(12, 7, 11, 11, "#17141A").e(13, 8, 9, 9, "#332E38").e(15, 10, 5, 5, R1).l([(21, 7), (23, 10)], "#8A8494").l([(20, 18), (22, 17)], "#5C5664")
+    p.r(0, 3, 18, 20, B3).r(1, 4, 16, 18, B2).r(1, 4, 16, 1, B1).r(1, 4, 1, 18, B1).r(1, 17, 16, 5, C0).r(1, 21, 16, 1, C2).e(11, 6, 4, 4, Y0)
+    p.p([(6, 6), (2, 13), (10, 13)], G2).p([(6, 10), (1, 18), (11, 18)], G2).l([(6, 7), (3, 12)], G1).l([(6, 11), (2, 17)], G1).r(5, 19, 2, 2, W3)
 def veg(p):
     p.l([(5, 12), (7, 4), (13, 2), (19, 4), (21, 12)], W3, 2).l([(8, 3), (13, 2), (17, 3)], W1)
     p.p([(6, 12), (9, 5), (11, 7), (10, 12)], "#E58A3C").l([(7, 11), (9, 7)], "#F7B86C").l([(9, 5), (8, 2)], G1).l([(10, 5), (12, 3)], G2)
@@ -76,6 +80,38 @@ def hot(f):   # a shop's dish, steaming in the hands
     return g
 
 # ---- the rest
+def plate(p, rim=B2): p.e(0, 13, 26, 12, C3).e(0, 12, 26, 11, C0).e(1, 13, 24, 9, rim).e(2, 13, 22, 8, C0).e(4, 15, 18, 5, C1)
+def pancakes(p): plate(p); cakes(p, 1)
+def panfish(p):   # a whole one, crisp and golden, with lemon
+    plate(p, N1); p.p([(17, 11), (23, 5), (24, 8), (23, 11), (24, 15), (21, 16)], N3).p([(17, 10), (22, 6), (22, 14)], N1).l([(19, 10), (22, 7)], N3).l([(19, 11), (22, 13)], N3)
+    p.e(1, 5, 19, 13, N3).e(1, 5, 18, 11, N1).e(3, 6, 13, 5, K1).p([(8, 6), (11, 2), (15, 6)], N2).l([(7, 6), (8, 10), (7, 14)], N3).r(4, 8, 2, 2, DK).t(C0, (4, 8)).l([(1, 11), (3, 12)], N3)
+    for x in (11, 14): p.l([(x + 1, 7), (x, 13)], N3)
+    p.e(12, 14, 9, 7, Y2).e(12, 13, 9, 7, Y1).e(13, 14, 7, 5, Y0).l([(16, 14), (16, 18)], Y2).l([(13, 16), (19, 16)], Y2).l([(4, 16), (8, 18)], G1).t(G2, (5, 15), (7, 19))
+def cheesetoast(p):   # a slice standing up, cheese running off it
+    p.e(2, 2, 13, 9, N3).e(11, 2, 13, 9, N3).r(4, 6, 18, 18, N3).e(3, 3, 12, 8, K1).e(11, 3, 12, 8, K1).r(5, 6, 16, 17, K1).r(6, 20, 14, 2, C1)
+    p.e(4, 4, 11, 7, Y2).e(11, 4, 11, 7, Y2).p([(5, 7), (20, 7), (20, 16), (18, 19), (16, 15), (14, 16), (12, 21), (9, 16), (7, 18), (5, 14)], Y2).e(5, 5, 9, 5, Y1).e(11, 5, 9, 5, Y1).p([(6, 8), (18, 8), (17, 13), (11, 15), (7, 13)], Y1).l([(7, 6), (10, 6)], Y0).e(15, 7, 4, 3, Y3).e(7, 12, 3, 2, Y3).t(Y3, (11, 10), (12, 10), (17, 13))
+def sausages(p):
+    plate(p, N1)
+    for y in (12, 6): p.l([(4, y + 5), (8, y + 3), (17, y + 3), (21, y)], R3, 7).e(1, y + 2, 7, 7, R3).e(18, y - 3, 7, 7, R3).l([(4, y + 4), (8, y + 2), (17, y + 2), (21, y - 1)], "#B4502E", 5).l([(4, y + 2), (8, y + 1), (16, y + 1), (20, y - 2)], N0)
+    for y in (12, 6):
+        for x in (8, 12, 16): p.l([(x + 1, y), (x - 1, y + 5)], "#5A2018")
+def mallow(p):   # two on a stick, browned
+    p.l([(1, 24), (24, 1)], W4, 3).l([(1, 23), (23, 1)], W1)
+    for x, y in ((3, 10), (12, 1)):
+        p.p([(x, y + 3), (x + 4, y), (x + 11, y + 6), (x + 11, y + 9), (x + 7, y + 12), (x, y + 6)], K3).p([(x, y + 3), (x + 4, y), (x + 11, y + 6), (x + 7, y + 9)], C0).p([(x, y + 4), (x + 7, y + 10), (x + 7, y + 12), (x, y + 6)], C2)
+        p.l([(x + 2, y + 6), (x + 6, y + 10)], K2).l([(x + 5, y + 1), (x + 9, y + 5)], K1, 2).t(N2, (x + 8, y + 4), (x + 9, y + 5), (x + 8, y + 10), (x + 9, y + 9))
+def it_bread(p):   # slices off the loaf
+    p.r(0, 21, 26, 3, W2).r(0, 21, 26, 1, W0).r(0, 23, 26, 1, W4)
+    for x in (11, 6, 1): p.p([(x + 1, 6), (x + 4, 3), (x + 10, 3), (x + 13, 6), (x + 12, 9), (x + 12, 20), (x + 2, 20), (x + 2, 9)], N3).p([(x + 2, 6), (x + 4, 4), (x + 10, 4), (x + 12, 6), (x + 11, 9), (x + 11, 19), (x + 3, 19), (x + 3, 9)], K1 if x == 1 else K2)
+    p.p([(4, 7), (6, 6), (10, 6), (12, 7), (11, 9), (11, 18), (5, 18), (5, 9)], C1).t(C3, (7, 9), (9, 12), (6, 14), (9, 16), (8, 7)).t(C0, (6, 7), (6, 8), (7, 11))
+def it_pie(p):   # a slice, its point to you
+    p.p([(2, 8), (23, 5), (24, 13), (10, 24), (3, 15)], N3).p([(3, 9), (11, 17), (11, 23), (3, 15)], "#74203C").p([(11, 17), (23, 8), (23, 13), (11, 23)], "#A23048").t("#EE8A88", (14, 17), (18, 14), (6, 14), (20, 12), (15, 19)).t("#4A1630", (13, 19), (17, 16), (8, 17), (21, 11))
+    p.l([(3, 15), (11, 23), (24, 13)], K2, 2).p([(2, 8), (23, 4), (23, 8), (11, 17)], "#74203C").l([(3, 9), (11, 17), (23, 8)], K1)
+    for a in (((7, 7), (14, 14)), ((14, 6), (18, 11)), ((6, 12), (19, 5)), ((9, 15), (23, 7))): p.l(a, K3, 3).l(a, K1)
+    p.l([(2, 8), (12, 5), (23, 3)], K3, 5).l([(2, 7), (12, 4), (23, 2)], K2, 3).t(K1, (3, 6), (6, 5), (9, 4), (12, 3), (15, 3), (18, 2), (21, 1))
+def mug(p):
+    steam(p, 8, 14); p.l([(18, 12), (22, 12), (24, 15), (22, 19), (18, 20)], B3, 2).l([(19, 12), (22, 12)], B1)
+    p.r(3, 11, 16, 11, B2).r(4, 22, 14, 2, B3).r(3, 11, 2, 11, B1).r(16, 11, 3, 11, B3).e(3, 8, 16, 7, B1).e(4, 9, 14, 5, "#38201C").e(5, 10, 9, 3, "#6B3E26").t(K2, (6, 11), (12, 12), (15, 11))
 def brush(p):   # the snow brush as it is held, head down like a broom: long wooden handle, red head, pale bristles in the snow
     p.r(11, 0, 3, 13, W1).r(11, 0, 1, 13, W0).r(13, 0, 1, 13, W3).r(11, 0, 3, 2, R1).r(11, 0, 1, 2, R0)
     p.r(10, 10, 5, 2, R2).r(10, 10, 1, 2, R1)
@@ -114,8 +150,9 @@ def hand(p):   # an empty mitten: knitted red wool with a snowflake, thumb out, 
     p.r(7, 20, 16, 1, R1).r(7, 22, 16, 1, R1).r(21, 20, 2, 1, R2).r(21, 22, 2, 1, R2)
 
 ITEMS = {"axe": axe, "guitar": guitar, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
-         "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
-         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "hand": hand, "cat": cat}
+         "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "vinyl": vinyl, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
+         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "pancakes": pancakes, "panfish": panfish,
+         "cheesetoast": cheesetoast, "sausage": sausages, "mallow": mallow, "bread": it_bread, "pie": it_pie, "coffee": mug, "hand": hand, "cat": cat}
 
 # ---- the small ones, placed pixel by pixel
 KEY = {"#": "#2E1E1A", "y": "#FFF0BE", "Y": "#FFD074", "o": "#F0A040", "r": "#DB5547", "R": "#F29A84", "q": "#8A2A2C",

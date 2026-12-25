@@ -81,6 +81,7 @@ func send(eye: Vector3, ad := "", kind := "", heading := -1.0) -> void:
 	flying = {"plane": plane, "prop": plane.find_child("*_Prop", true, false), "tow": plane.find_child("*_Tow", true, false), "letters": [],
 		"at": 0.0, "from": from, "dir": dir, "sound": sound, "rope": null, "text": ad}
 	var disc := lib.find_child("PropBlur", true, false) as Node3D
+	disc.owner = null
 	disc.reparent(plane, false)
 	disc.position = flying.prop.position
 	if ad != "":

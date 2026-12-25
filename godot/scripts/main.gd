@@ -202,6 +202,12 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 ## --check: E at a dining chair sits the keeper down and again stands them up; the hearth is check_fire.gd.
 func _check_inn_use() -> void:
 	var player: Node = $Player
+	if CheckRun.only() == PackedStringArray(["treats"]):   # quick retries: only the treats, not the whole chain
+		var why: String = await load("res://scripts/check_treats.gd").new().run(self, player, inn)
+		if why != "":
+			return _use_fail(why)
+		print("CHECK OK (only treats)")
+		return get_tree().quit(0)
 	var chair := inn.to_global(Vector3(-2.75, 0.0, 0.95))
 	var o := _offer(player, chair + Vector3(0, 0.1, -0.4))
 	if o[0] != "E: sit down":
@@ -232,6 +238,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("cocoa check ok")
+	bad = await load("res://scripts/check_treats.gd").new().run(self, player, inn)   # skillet, bread, toast, pie, coffee
+	if bad != "":
+		return _use_fail(bad)
+	print("treats check ok")
 	bad = await load("res://scripts/check_upgrades.gd").new().run(self, player, inn)   # port PR 10
 	if bad != "":
 		return _use_fail(bad)
@@ -302,6 +312,10 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_audio.gd").new().run(self, player)   # port PR 22
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_vinyl.gd").new().run(self, player, inn)   # the record shelf
+	if bad != "":
+		return _use_fail(bad)
+	print("vinyl check ok")
 	bad = await load("res://scripts/check_sky.gd").new().run(self)
 	if bad != "":
 		return _use_fail(bad)
