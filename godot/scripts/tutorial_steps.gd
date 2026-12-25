@@ -153,7 +153,7 @@ static func wish(T, g, k: String) -> Array:
 					"done": func(): return int(n.cookies) > 0 or not open.call()},
 				{"goal": "Give " + nm + " a cookie", "hint": "Look at them · {E}", "at": at, "done": func(): return not open.call()}]
 		"music":
-			return [{"goal": "Play a record for " + nm, "hint": "The record player by the bed · {E}", "at": func(): return Vector3(3.55, 1.2, -2.35),
+			return [{"goal": "Play a record for " + nm, "hint": "Choose one from the shelf, or play the one that is on · {E}", "at": func(): return Vector3(3.55, 1.2, -2.35),
 					"done": func(): return not open.call()}]
 	return []
 

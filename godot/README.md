@@ -492,6 +492,22 @@ over the brim and slops when you stop; it stays up 0.9 s (`CocoaPads.pour_hold`)
 melt (`m.wet`, `CozyCocoa.MELT`). Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
 with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <dir>` also saves the catch (`catch_*.png`).
 
+## Treats: skillet, toasting fork, bread, pie, coffee (Kevin 2026-12-25)
+Design: `docs/superpowers/specs/2026-12-25-treat-minigames-design.md`. `scripts/treats.gd` (`Treats`, child of the inn after `Cocoa`) holds the places,
+prompts, the plate you carry (`n.treat` {k, left, q}, "treat" in `Hands.carried`, one at a time) and what each guest makes of it: `KINDS` says which are
+a supper, which answer a sweet tooth and which have dairy; two extras a guest (`guest.treats`, `treat_tip`); `Treats.fav(g)` is their favourite.
+Handing over goes through Cocoa's guest Usable. Five Kitchen upgrades: `skillet`, `toastfork`, `bread`, `pie`, `coffee`; the last three bring the
+baker's counter (gate `counter` in `inn_dress.gd`). Pancakes take a basket from the pantry and fish one from the pail, but only once cooked.
+**Oven:** bread and pie are `n.dough` with `doughType` "bread" / "pie" (`Cocoa.LOAVES`), so the Dutch oven bakes them; taking them out calls `Treats.baked`.
+Kneaded dough rises for `RISE` seconds while the fire goes (`n.bread` "", rising, risen). `cozy_bake.gd` paints the loaf and pie in the oven's pad.
+**Pads:** one class each on `CozyTreat` (`cozy_treat.gd`): `cozy_skillet`, `cozy_toast`, `cozy_bread` (kneading, and scoring with `new(true)`), `cozy_pie`,
+`cozy_coffee`, and `cozy_pick` for the choice. Each holds its rules and its picture, so it runs without the inn; `treat_pads.gd` shows the one that is up.
+Paint what does not change through `kept()`: a pad has about 7 ms a frame.
+**Models:** `treats.glb` (`blender/build_treats.py`). A plate's helpings are children `_p1`, `_p2`..., so `Treats.plate(k, left)` shows what is left. A guest
+eats a plate in the lap with `Treat_eatfork` (`Guest.plated`).
+Check: `check_treats.gd` (after the cocoa check; alone: `-- --check --only treats`). Its `hand()` plays every pad and also plays the frame strips:
+`godot_console --headless --path godot --script tools/run_late.gd -- treat_strips.gd <out dir> [skillet fish bread ...]`.
+
 ## The shop and upgrades (port PR 10)
 `data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
 and `need`; `cost()` applies the peddler's 40% off (`g.sale`). `ui/upgrade_board.gd` (`UpgradeBoard`, added by `mountain_inn.gd`
@@ -500,7 +516,7 @@ coins, sets `g.up[id] = 1`, makes a recipe upgrade the current recipe, saves and
 through `InnDress.PLACES` gates (the yard ones are the Blender `Prop_feeder`, `Prop_icehut`, `Prop_telescope`, `Prop_innsign` with its
 lit lantern, `Prop_sauna` and `Decor_woodsled` with its three logs); `_lived()` makes the stockpot 20% bigger and the copper kettle
 copper. Effects live where each system reads `GameState.has_up(id)`; the ids not read yet are listed in the PR's Status.
-Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys all 41 by cheat. Screenshots:
+Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys them all by cheat. Screenshots:
 `godot --path godot --debug -- --inn --all-up --shots <existing dir>` (the `up_*.png` ones). Play: `godot --path godot --debug -- --inn`, F9 for coins.
 ### Cocoa, cookies, mugs and quilts (port PR 8)
 `scripts/cocoa.gd` (`Cocoa`, child of the inn, after `Cooking`) is the sweet side of the kitchen, with 1.0's numbers and lines:
@@ -784,9 +800,10 @@ P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Bisc
 ## Audio (port PR 22)
 - `scripts/audio.gd` is the `Sfx` autoload. Buses Master (x.9 like 1.0), Music, Ambience, SFX, Voice; the pause menu and title sliders write `GameState.settings` and `Sfx.apply_volumes()` (every frame) maps them: music bus = slider x .55 (tracks play at 1.1x, 1.0's numbers), ambience and effects = slider, and a slider at 0 mutes its bus.
 - Entry point: `Sfx.play("chop")`, `Sfx.play("step_out", pos, vol)` (a Vector3 plays it positionally), `Sfx.step(pos, soft, run, vol)`, `Sfx.voice(base)` (talking blip on the Voice bus), `Sfx.clock_strike(n)`. Other scripts make only these one-line calls.
-- Beds and events once `n.live`: music chosen between songs by location, time and activity (E at the record player cycles all 15 titles in vinyl order), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
+- Beds and events once `n.live`: music chosen between songs by location, time and activity (a record on the gramophone plays once, `Sfx.play_record`, then 6 s of quiet and the night's music again), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
 - `tools/bake_sfx.mjs` (`node godot/tools/bake_sfx.mjs`, needs Edge or Chrome) cuts 1.0's `env/noiseHit/tone/grain/woodTap` and `SFX` out of `cabin-keeper.html` and renders each sound several times through an `OfflineAudioContext` to `assets/sfx/baked/<name>_<i>.wav` plus `index.json`. These files ARE committed (the rest of `assets/sfx/` is not). WAV, not ogg: there is no ogg encoder on the dev machines; swap the extension in the bake and in `audio.gd` if one turns up.
 - Hooked so far: footsteps (keeper by surface, NPCs from `NpcPrints.stepped`), chop/split, the door, soup and cocoa sips, cookie munch, serving, stirring bubbles, coins at the morning tally, casting and the bite, the cat's meow and purr, the clock strike.
+- **Vinyl shelf (Kevin, 2026-12-25; design `docs/superpowers/specs/2026-12-25-vinyl-shelf-design.md`):** `scripts/vinyl.gd` (`Vinyl`, added by `inn.gd`) is the shelf on the back wall and the gramophone, both there with `g.gifts.record`. E at the shelf leans in (`ui_open`, so the clock waits), A/D or the wheel slides sleeves out, E takes one (`n.vinyl`, `Hands.carried`), E at the gramophone puts it on (`g.platter`, saved; the old one comes back to the hands), and the sleeve of the one that is on stands on top. The tonearm is hung on a pivot in code, so `GramTonearm`, `GramSoundbox`, `Record` and `GramDiscLabel` must keep their names, and `StaticBatch.MOVING` leaves the gramophone alone. A new song: a line in `Sfx.RECORDS`, a cover in `cabin-keeper/blender/record_covers.py` (the atlas has room for 15), then `build_vinyl_shelf.py` (`COUNT`) and `check_vinyl.gd`. Pictures: `-- --inn --all-up --vinyl-shots <dir> [browse|hands|close]`. The check is in `-- --check`.
 - Not ported: 1.0's generated songs (the tracks loop instead), the draft whistle, hiss and room-tone beds, wind muffle filtering, the master compressor, snow-depth steps and stereo pan. Voice clips: 1.0 retired its voice lines (`VOICES` is empty), so `assets/voice/` is not copied and nothing plays them; the Voice bus is ready for them. The title, splash and intro still play their own mp3s with their own `volume_db`.
 - Not hooked yet (sound exists in the bake, call `Sfx.play(name)` where the system lives): shovel, sauna, the notebook and shop sounds (`page_up`, `page_down`, `flip`, `scribble`, `ding`, `gift`, `chime`), pond lapping (`lap`), wind chimes (`windchime0-4`), `knock`, `nail`, `pickup`, `wood`, `plop`, `jump`/`land_*`.
 - `check_audio.gd`: buses exist, 0 mutes each of the three sliders' buses, every baked sound loads, `hour_struck(2)` plays two strikes, a step and a voice blip reach `Sfx.play`.
