@@ -45,6 +45,35 @@ const CLERKS := {
 		"look": {"tripo": "dell", "coat": 0x33507A, "trim": 0xC8442E, "pants": 0x2E4266, "boots": 0x2A2420, "skin": 0xC98E68, "hair": 0x2E2420, "hairStyle": "short", "hat": "beanie", "scale": 1.03},
 		"hello": ["Dell. Ray runs the pumps, I fix what comes in on a rope."],
 		"again": []},
+	# the east side. Four of them also stay at the inn: `guest` is their key there (guests.gd), and that night they are off work (`staying`)
+	"cinema": {"key": "cinema_clerk", "name": "Winnie Crane", "role": "Ticket lady",
+		"look": {"tripo": "librarian", "coat": 0xC99A3A, "scale": 0.97},
+		"hello": ["Tickets, popcorn, or a warm seat? We do all three.", "Snowed In is on again. I've seen it forty times. I still worry about the moose."],
+		"again": ["Back for the ending? Don't tell me. I like to be surprised."]},
+	"pets": {"key": "pets_clerk", "name": "Hilde Brunner", "role": "Dairy farmer, minding the pet store", "guest": "farmer",
+		"look": {"tripo": "farmer", "coat": 0xA83A34},
+		"hello": ["The cows give me the winter off, so I mind the puppies.", "You can hold a bunny. Two, if you sit down first."],
+		"again": ["They remember you. The tortoises will too, by spring."]},
+	"police": {"key": "police_clerk", "name": "Inspector Moss", "role": "Valley detective", "guest": "detective",
+		"look": {"tripo": "detective", "coat": 0x9C8460, "scale": 1.02},
+		"hello": ["Inspector Moss. If it's about the scarves, I have eleven suspects and they are all statues.", "Take a donut. That is not a trap. Probably."],
+		"again": ["You again. Returning to the scene of the donut, I see."]},
+	"fire": {"key": "fire_clerk", "name": "Ivy Renner", "role": "Firefighter",
+		"look": {"tripo": "hardhat", "coat": 0xE0702A},
+		"hello": ["Quiet night. The best kind. There's chili on, if you're brave.", "No fires. One cat, one tree. The cat won, for a while."],
+		"again": ["Chimney swept? Good. Then you're only here for the chili."]},
+	"burger": {"key": "burger_clerk", "name": "Nora Finch", "role": "Employee of the month",
+		"look": {"tripo": "countrygirl", "coat": 0x4A6A90, "scale": 0.98},
+		"hello": ["Welcome to Burger Moose! I'm Nora. I'm all of the staff.", "Employee of the month, five months running. It's a tough field. It's me."],
+		"again": ["Back for the Big Antler? Three people have finished it. No pressure."]},
+	"pizza": {"key": "pizza_clerk", "name": "Chef Auguste", "role": "Head chef", "guest": "auguste",
+		"look": {"tripo": "chef", "coat": 0xF2F0E8, "scale": 1.04, "w": 1.12},
+		"hello": ["Welcome to Summit Pies. Here, I cook. You judge. Quietly.", "The dough rests, the oven roars. Do not rush either of them."],
+		"again": ["Ah, you return. Naturally. You have tasted the crust."]},
+	"doctor": {"key": "doctor_clerk", "name": "Dr. Ilse Brandt", "role": "Valley doctor", "guest": "ilse",
+		"look": {"tripo": "doctor", "coat": 0xEDEBE4, "scale": 0.98},
+		"hello": ["Come in, sit down. Any coughs, sneezes, or cold toes?", "Hat, soup, sleep. I could close the practice if people listened."],
+		"again": ["Still healthy? Good. Have a lollipop anyway."]},
 }
 
 
@@ -107,7 +136,8 @@ const CAST: Array[Dictionary] = [
 
 ## Each clerk's home (TownFolk.CLERKS). Ray and Dell Hollis share house 09.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
-	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "clothing": "home_house08", "gas": "home_house09", "garage": "home_house09"}
+	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "clothing": "home_house08", "gas": "home_house09", "garage": "home_house09",
+	"cinema": "home_lot15", "pets": "home_lot15", "police": "home_lot23", "fire": "home_lot23", "burger": "home_lot18", "pizza": "home_lot19", "doctor": "home_lot18"}
 ## A shop clerk's day after up (5) and breakfast: [leave for work, leave for the meal break, where, leave for work again,
 ## bed]; home at closing. A clerk with a `sweep_*` place sweeps there for the first SWEEP hours of the day. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
 const CLERK_DAYS := {
@@ -116,6 +146,10 @@ const CLERK_DAYS := {
 	"records": [7.75, 12.5, "bench_square_2", 13.5, 26.0], "post": [7.75, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
 	"clothing": [6.75, 13.0, "home_house08", 14.5, 27.25],
+	"cinema": [7.5, 13.0, "burger_counter", 14.0, 26.5], "pets": [6.5, 12.0, "home_lot15", 13.0, 26.75],
+	"police": [5.75, 12.0, "burger_counter", 13.0, 27.0], "fire": [5.5, 13.5, "home_lot23", 14.25, 26.5],
+	"burger": [6.0, 14.75, "pizza_counter", 15.25, 27.5], "pizza": [6.5, 10.75, "burger_counter", 12.0, 27.0],
+	"doctor": [7.0, 13.0, "pizza_counter", 14.25, 27.75],
 	"gas": [5.75, 19.0, 27.5], "garage": [6.0, 19.5, 27.75],
 }
 
@@ -155,11 +189,19 @@ static func car_damaged() -> bool:
 	return d is Dictionary and d.values().any(func(v): return int(v) > 0)
 
 
+## A clerk's inn self (`guest`) is among tonight's guests there: they can't be in two places.
+static func staying(guest: String) -> bool:
+	var mgr := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("guests_mgr") as Guests
+	return mgr != null and mgr.guests.any(func(g): return g.data.get("key", "") == guest)
+
+
 ## Where `f` (an everyone() entry) is at sky hour `hour`, from the timetable alone: {place, walking, from, to, t (0-1 of the
 ## walk)}; `place` is where they are or, walking, where they're headed. `walk_hours(from, to) -> float` (TownLife.walk_hours).
 static func where(f: Dictionary, hour: float, walk_hours: Callable) -> Dictionary:
 	if f.key == "garage_clerk" and car_damaged():
 		return {"place": "garage_clerk", "walking": false, "from": "garage_clerk", "to": "garage_clerk", "t": 1.0}
+	if f.has("guest") and staying(f.guest):
+		return {"place": f.home, "walking": false, "from": f.home, "to": f.home, "t": 1.0}
 	var day: Array = f.day
 	var i := -1
 	while i + 1 < day.size() and float(day[i + 1][0]) <= hour:

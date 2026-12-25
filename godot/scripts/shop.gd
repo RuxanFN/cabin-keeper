@@ -68,7 +68,7 @@ const EAST := {
 	],
 }
 const PROMPTS := {"pets": "E: ask at the counter", "police": "E: ask at the front desk", "fire": "E: see what's cooking",
-	"doctor": "E: ring the bell"}
+	"doctor": "E: see the doctor"}
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
 ## town's streaming enough that the check's car reached the bay before the town (and its ground) was there.

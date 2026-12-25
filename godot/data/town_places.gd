@@ -8,7 +8,7 @@ class_name TownPlaces
 ## its stools), and the clerk 0.5 m behind the counter's back edge, or the nearest spot behind it that connects to the
 ## shop floor (cafe: 1 m along). `"island": true` marks a spot the mesh can't reach from the floor, checked only for
 ## being on the mesh: the post office's, the record shop's and the hardware store's counters close off the space behind
-## them (their clerks can't walk out until the counters get a flap in Blender: town life PR 2 frees them out of view
+## them, as do the pet store's and Summit Pies' (their clerks can't walk out until the counters get a flap in Blender: town life PR 2 frees them out of view
 ## behind it; before PR 2 the record and hardware clerks stood behind the back wall, out of sight), and the gas station's
 ## door doesn't open (customers pay at the pumps), so it has only `gas_door_out` and `gas_clerk` behind the register. Benches are the spot in front
 ## of the seat (the dock's bench fills the dock, so its spot is the planks' west edge by the open water, `water` high: Elias
@@ -21,6 +21,34 @@ const PLACES := {
 	"clothing_door_in": {"pos": Vector3(125.37, 0.47, -4.98), "yaw": -0.13, "pose": "stand", "shop": "clothing", "hood": "east"},
 	"clothing_counter": {"pos": Vector3(122.95, 0.47, -1.27), "yaw": -0.13, "pose": "stand", "shop": "clothing", "hood": "east"},
 	"clothing_clerk": {"pos": Vector3(122.72, 0.47, 0.47), "yaw": 3.01, "pose": "stand", "shop": "clothing", "hood": "east"},
+	"cinema_door_out": {"pos": Vector3(179.91, 0.12, 15.22), "yaw": 1.58, "pose": "stand", "shop": "cinema", "hood": "east"},
+	"cinema_door_in": {"pos": Vector3(182.11, 0.23, 15.20), "yaw": 1.58, "pose": "stand", "shop": "cinema", "hood": "east"},
+	"cinema_counter": {"pos": Vector3(184.15, 0.23, 20.63), "yaw": 0.01, "pose": "stand", "shop": "cinema", "hood": "east"},
+	"cinema_clerk": {"pos": Vector3(184.17, 0.23, 22.53), "yaw": -3.13, "pose": "stand", "shop": "cinema", "hood": "east"},
+	"pets_door_out": {"pos": Vector3(178.21, 0.12, -0.78), "yaw": 1.68, "pose": "stand", "shop": "pets", "hood": "east"},
+	"pets_door_in": {"pos": Vector3(180.40, 0.23, -1.02), "yaw": 1.68, "pose": "stand", "shop": "pets", "hood": "east"},
+	"pets_counter": {"pos": Vector3(183.98, 0.23, -0.85), "yaw": -2.74, "pose": "stand", "shop": "pets", "hood": "east"},
+	"pets_clerk": {"pos": Vector3(183.31, 0.23, -2.44), "yaw": 0.11, "pose": "stand", "shop": "pets", "hood": "east", "island": true},
+	"police_door_out": {"pos": Vector3(150.04, 0.48, -5.55), "yaw": 0.10, "pose": "stand", "shop": "police", "hood": "east"},
+	"police_door_in": {"pos": Vector3(150.26, 0.53, -3.36), "yaw": 0.10, "pose": "stand", "shop": "police", "hood": "east"},
+	"police_counter": {"pos": Vector3(150.79, 0.53, -2.06), "yaw": 0.10, "pose": "stand", "shop": "police", "hood": "east"},
+	"police_clerk": {"pos": Vector3(150.95, 0.53, -0.42), "yaw": -3.04, "pose": "stand", "shop": "police", "hood": "east"},
+	"fire_door_out": {"pos": Vector3(154.21, 0.12, -18.63), "yaw": -3.02, "pose": "stand", "shop": "fire", "hood": "east"},
+	"fire_door_in": {"pos": Vector3(153.94, 0.23, -20.81), "yaw": -3.02, "pose": "stand", "shop": "fire", "hood": "east"},
+	"fire_counter": {"pos": Vector3(152.51, 0.23, -28.85), "yaw": 1.53, "pose": "stand", "shop": "fire", "hood": "east"},
+	"fire_clerk": {"pos": Vector3(153.73, 0.23, -28.79), "yaw": -1.35, "pose": "stand", "shop": "fire", "hood": "east"},
+	"burger_door_out": {"pos": Vector3(150.62, 0.12, 26.73), "yaw": -0.06, "pose": "stand", "shop": "burger", "hood": "east"},
+	"burger_door_in": {"pos": Vector3(150.49, 0.23, 28.93), "yaw": -0.06, "pose": "stand", "shop": "burger", "hood": "east"},
+	"burger_counter": {"pos": Vector3(150.87, 0.23, 32.86), "yaw": -0.06, "pose": "stand", "shop": "burger", "hood": "east"},
+	"burger_clerk": {"pos": Vector3(150.77, 0.23, 34.55), "yaw": 3.08, "pose": "stand", "shop": "burger", "hood": "east"},
+	"pizza_door_out": {"pos": Vector3(122.71, 0.12, 14.26), "yaw": 3.12, "pose": "stand", "shop": "pizza", "hood": "east"},
+	"pizza_door_in": {"pos": Vector3(122.76, 0.47, 12.06), "yaw": 3.12, "pose": "stand", "shop": "pizza", "hood": "east"},
+	"pizza_counter": {"pos": Vector3(122.68, 0.47, 7.55), "yaw": -2.66, "pose": "stand", "shop": "pizza", "hood": "east"},
+	"pizza_clerk": {"pos": Vector3(121.80, 0.47, 5.88), "yaw": 0.44, "pose": "stand", "shop": "pizza", "hood": "east", "island": true},
+	"doctor_door_out": {"pos": Vector3(152.24, 0.12, 15.20), "yaw": 3.09, "pose": "stand", "shop": "doctor", "hood": "east"},
+	"doctor_door_in": {"pos": Vector3(152.35, 0.47, 13.01), "yaw": 3.09, "pose": "stand", "shop": "doctor", "hood": "east"},
+	"doctor_counter": {"pos": Vector3(153.78, 0.47, 11.52), "yaw": 1.14, "pose": "stand", "shop": "doctor", "hood": "east"},
+	"doctor_clerk": {"pos": Vector3(155.24, 0.47, 12.20), "yaw": -1.62, "pose": "stand", "shop": "doctor", "hood": "east"},
 	"grocery_door_out": {"pos": Vector3(-10.00, 0.12, 11.00), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
 	"grocery_door_in": {"pos": Vector3(-10.00, 0.47, 13.20), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
 	"grocery_counter": {"pos": Vector3(-10.40, 0.47, 16.60), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
@@ -81,6 +109,11 @@ const PLACES := {
 	"home_house12": {"pos": Vector3(78.33, 0.20, 14.04), "yaw": -0.40, "pose": "stand", "shop": "", "hood": "square"},
 	"home_house14": {"pos": Vector3(22.95, 0.20, 4.44), "yaw": -0.01, "pose": "stand", "shop": "", "hood": "main"},
 	"home_house15": {"pos": Vector3(44.83, 0.20, 3.37), "yaw": 0.18, "pose": "stand", "shop": "", "hood": "square"},
+	# the east side: plain lots (town_map.py LOTS_EAST) near the shops, nobody's windows
+	"home_lot15": {"pos": Vector3(178.05, 0.20, 30.59), "yaw": 1.41, "pose": "stand", "shop": "", "hood": "east"},
+	"home_lot18": {"pos": Vector3(116.25, 0.20, 27.13), "yaw": -0.07, "pose": "stand", "shop": "", "hood": "east"},
+	"home_lot19": {"pos": Vector3(105.91, 0.20, 9.99), "yaw": 2.89, "pose": "stand", "shop": "", "hood": "east"},
+	"home_lot23": {"pos": Vector3(166.69, 0.20, -26.78), "yaw": -1.68, "pose": "stand", "shop": "", "hood": "east"},
 }
 
 const SHOPS_CLOSE := 24.0   ## midnight, in sky hours
@@ -88,9 +121,9 @@ const DINER_CLOSE := 26.0   ## 2 AM
 const OPENS := NightClock.WAKE   ## right when the keeper wakes (5 AM)
 
 
-## Is a shop of `kind` open at sky hour `hour` (5-30)? The gas station never closes; "" (the general store) keeps
+## Is a shop of `kind` open at sky hour `hour` (5-30)? The gas station, the police and the fire station never close; "" (the general store) keeps
 ## shop hours like the rest.
 static func is_open(kind: String, hour: float) -> bool:
-	if kind in ["gas", "garage"]:
+	if kind in ["gas", "garage", "police", "fire"]:
 		return true
 	return hour >= OPENS and hour < (DINER_CLOSE if kind == "diner" else SHOPS_CLOSE)

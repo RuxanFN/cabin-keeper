@@ -646,10 +646,13 @@ func _town_checks(ok: String) -> void:
 		NightClock.hold = -1.0
 		return wrong)
 	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's seven doors, its panel; cinema.gd's bulbs and film
+		NightClock.hold = 16.0   # open, whatever the hour the run got to
 		for s in CheckShopProps.EAST:
 			var why: String = await town.get_node(s).walk_in_check(player)
 			if why != "":
+				NightClock.hold = -1.0
 				return why
+		NightClock.hold = -1.0
 		return town.get_node("Cinema").check())
 	await CheckRun.part("food", func():   # menus.gd: every menu ordered from, everything on it eaten or carried home
 		NightClock.hold = 16.0
