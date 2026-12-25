@@ -75,7 +75,8 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 
 ## A whole meal on several builds: the spoon never moves in the mitten, every spoonful reaches the lips and none of it snaps.
 func _meal(gs: Guests) -> String:
-	for key in ["", "chef", "musician", "santa", "granddaughter"]:
+	for meal in [["", "soup"], ["chef", "soup"], ["musician", "soup"], ["santa", "soup"], ["granddaughter", "soup"], ["", "pancakes"], ["chef", "pancakes"]]:
+		var key: String = meal[0]
 		var g := Guest.new()
 		g.data = {"look": {"coat": 0x3F5E4A}, "key": "meal", "name": key}
 		if key != "":
@@ -84,7 +85,7 @@ func _meal(gs: Guests) -> String:
 		g.build()
 		g.set_process(false)
 		g.pose_sit_blend(1.0, 0.5)
-		g.dish_key = "soup"
+		g.dish_key = meal[1]
 		g._bowl_at(0.5)
 		g.eat_total = 18.0
 		var held := g.spoon.transform
@@ -94,7 +95,7 @@ func _meal(gs: Guests) -> String:
 		var bites := 0
 		for i in 60 * 60:
 			g._eating(1.0 / 60.0, i / 60.0)
-			if g.eat.put:
+			if g.eat.put or (g.plated and g.eat.bite == 5):   # a plate is not drunk from
 				break
 			var tip: Vector3 = (g.elbows[1] as Node3D).to_global(g.spoon_tip)
 			if g.spoon.transform != held or g.spoon.get_parent() != g.elbows[1]:
@@ -110,7 +111,7 @@ func _meal(gs: Guests) -> String:
 					why = "spoonful %d stopped %.1f cm short of the lips" % [bites, near * 100.0]
 				bites = g.eat.bite
 				near = INF
-		if why == "" and (bites != 5 or not g.eat.put or g.spoon.get_parent() != g.lap):
+		if why == "" and (g.eat.bite != 5 or (not g.plated and (not g.eat.put or g.spoon.get_parent() != g.lap))):
 			why = "%d spoonfuls of 5, the spoon left in the bowl %s" % [bites, g.eat.put]
 		g.free()
 		if why != "":

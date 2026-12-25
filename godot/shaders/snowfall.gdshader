@@ -83,7 +83,8 @@ void vertex() {
 		float h = hash(id * 1.37 + seed * 91.0);
 		vec2 at = vec2(hash(id * 3.1 + seed * 17.0), hash(id * 5.7 + seed * 29.0)) * 2.0 - 1.0;
 		float px = VIEWPORT_SIZE.y * (0.03 + 0.045 * hash(id + seed * 7.7)) * mix(1.0, 1.3, ph);
-		v_a = step(h, lens) * smoothstep(0.0, 0.04, ph) * (1.0 - smoothstep(0.2, 1.0, ph)) * 0.3;
+		// not step(): the hash is often exactly 0, which let a flake through indoors, where lens is 0
+		v_a = (h < lens ? 1.0 : 0.0) * smoothstep(0.0, 0.04, ph) * (1.0 - smoothstep(0.2, 1.0, ph)) * 0.3;
 		vec4 z = PROJECTION_MATRIX * vec4(0.0, 0.0, -0.2, 1.0);
 		POSITION = vec4(at * vec2(0.85, 0.8) + UV * px / VIEWPORT_SIZE * step(0.001, v_a), z.z / z.w, 1.0);
 		v_lens = 1.0;

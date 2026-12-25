@@ -61,8 +61,9 @@ func _ready() -> void:
 	_build_ui()
 	Boot.pump()
 	_music = AudioStreamPlayer.new()
-	var m = load("res://assets/music/lofi-winter.mp3")
+	var m = load(Sfx.record_path("One More by the Fire"))
 	if m:
+		m = m.duplicate()   # Only the menu loops. Vinyl shares the cached original.
 		m.loop = true
 		_music.stream = m
 		add_child(_music)

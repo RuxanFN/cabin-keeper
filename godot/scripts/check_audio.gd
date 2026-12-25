@@ -95,16 +95,10 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: talk rests %.2f s at a comma, %.2f at a full stop, %.2f after Mr." % [at_comma, at_stop, TalkType.rest(said, 3)]
 	if int(Sfx.played.get("talk", 0)) < 8:
 		return "audio: %d typewriter taps in a line" % int(Sfx.played.get("talk", 0))
-	# the record player: each press puts on the next track (1.0 nextRecord), round all three and back
-	var seen := []
-	for i in 4:
-		var want: String = Sfx.next_record_name()
-		var got: String = Sfx.next_record()
-		var path: String = Sfx._music.stream.resource_path if Sfx._music.stream else ""
-		if got != want or not Sfx._music.playing or not path.ends_with(Sfx.TRACKS[Sfx.TRACK_NAMES.find(got)] + ".mp3"):
-			return "audio: next record said '%s', played '%s' (%s, playing %s)" % [want, got, path, Sfx._music.playing]
-		seen.append(got)
-	if seen[0] == seen[1] or seen[0] != seen[3]:
-		return "audio: records did not cycle: %s" % [seen]
+	for want: String in Sfx.RECORDS:   # the shelf and the player themselves: check_vinyl.gd
+		Sfx.play_record(want)
+		var stream := Sfx._music.stream as AudioStreamMP3
+		if Sfx.track_name() != want or not Sfx.record_on() or not stream or stream.loop or stream.resource_path != Sfx.record_path(want):
+			return "audio: wrong or looping record (wanted %s, got %s)" % [want, Sfx.track_name()]
 	queue_free()
 	return ""

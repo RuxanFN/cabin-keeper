@@ -428,6 +428,7 @@ func _draw() -> void:
 		"oven":
 			var oven: String = n.get("oven", "empty")
 			var b := float(n.get("ovenB", 0.0)) if oven == "ready" else 0.0
-			art.draw_oven(_dt, oven, b, n.get("ovenType", "choc"), int(n.get("ovenMade", 6)), Cocoa.COOKIE, t, n.get("ovenShapes", []))
-			text = "Baking · they start to brown soon" if oven == "baking" else ("Burning! Take them out · E" if b > 1.0 else "Take them out while they are golden · E")
+			art.draw_oven(_dt, oven, b, n.get("ovenType", "choc"), int(n.get("ovenMade", 6)), Cocoa.COOKIE.merged(Cocoa.LOAVES), t, n.get("ovenShapes", []))
+			var it := "it" if Cocoa.LOAVES.has(n.get("ovenType", "")) else "them"
+			text = "Baking · it starts to brown soon" if oven == "baking" else (("Burning! Take %s out · E" if b > 1.0 else "Take %s out at the gold · E") % it)
 	_lh = art.present(self, _dt, text, _lh)

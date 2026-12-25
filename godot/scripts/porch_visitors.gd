@@ -276,7 +276,7 @@ func has_food(want: String) -> bool:
 	var n := GameState.n
 	if want == "bowl":
 		return bool(n.get("bowl")) and n.get("sel") == "bowl"
-	return want in (n.get("basket", []) as Array)
+	return want in (n.get("basket", []) as Array) and not n.get("cutUp")   # cut up for the pot already
 
 
 func where(want: String) -> String:

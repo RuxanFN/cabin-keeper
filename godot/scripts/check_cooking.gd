@@ -112,15 +112,24 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	bad = await _ladle_and_serve("perfect")
 	if bad != "":
 		return bad
+	bad = _soup_moves()
+	if bad != "":
+		return bad
 	# a cold pot is tipped out for a fresh basket
 	n["pot"] = "ready"
 	n["readyT"] = Cooking.COOL + 1.0
 	n["bowls"] = 1
 	_fill_basket(["potato", "carrot"])
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
+	await _frames(1)
 	if not _c.pot_use.prompt_for(_player).contains("tip out the cold soup"):
 		return "no tip-out prompt for a cold pot ('%s')" % _c.pot_use.prompt_for(_player)
 	_c.pot_use.interact(_player)
+	if n.pot != "empty" or _c.prep.at_pot():
+		return "the cold pot was not tipped out"
+	bad = await _start_pot()
+	if bad != "":
+		return bad
 	if n.pot != "cooking" or n.potCount != 3:
 		return "the cold pot was not tipped out and restarted (pot '%s')" % n.pot
 	n["pot"] = "empty"
@@ -129,6 +138,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.g.up["pot2"] = 1
 	n["pot2"] = {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0}
 	_fill_basket(["potato", "carrot"])
+	bad = _chop(false)
+	if bad != "":
+		return bad
 	_stand(Cooking.POT2_AT + Vector3(0.0, -0.2, 1.0))
 	if not _c.pot2_use.prompt_for(_player).begins_with("E: tip the basket into the slow pot"):
 		return "no slow pot prompt ('%s')" % _c.pot2_use.prompt_for(_player)
@@ -183,13 +195,119 @@ func _add(k: String) -> String:
 	return ""
 
 
+## Chops the basket at the block (`well`: on every notch), as the mouse and clicks do.
+func _chop(well := true) -> String:
+	var n: Dictionary = GameState.n
+	_stand(Cooking.BLOCK_AT + Vector3(0.0, -0.7, 1.0))
+	var p := _c.block_use.prompt_for(_player)
+	if not p.begins_with("E: chop the ingredients"):
+		return "no chop prompt at the block (got '%s')" % p
+	_c.block_use.interact(_player)
+	var g := _c.prep
+	if g.chop.is_empty():
+		return "the chopping did not start"
+	for i in 1500:
+		if g.chop.is_empty():
+			break
+		var C := g.chop
+		for c in C.cuts:
+			if not c.done:
+				var done: Array = C.cuts.filter(func(q): return q.done)
+				C.x = CozyChop.CX + c.x + g.art._shift(done, c.x, done.reduce(func(s, q): return s + q.gap, 0.0)) + (0.0 if well else 5.0)
+				break
+		g.cut()
+		g._step_chop(0.05)
+	if not n.get("cutUp"):
+		return "the basket never got chopped (%s)" % g.chop
+	if int(n.prepPts) != (2 if well else 1):
+		return "%s cuts gave %s prep points" % ["perfect" if well else "good", n.prepPts]
+	return ""
+
+
+## The view over the pot is the same from wherever you raise the board, your feet stay put, and your own eyes come back.
+func _set_view() -> String:
+	var seen: Array[Transform3D] = []
+	for at in [Vector3(0.0, -0.4, 1.0), Vector3(-0.9, -0.4, 1.05)]:
+		_stand(Cooking.POT_AT + at)
+		await _frames(2)
+		_c.prep.grab()
+		_c._lean_in(1.0)
+		seen.append(_c._pot_cam.global_transform)
+		if not _c._pot_cam.current or not _player.still:
+			return "the board is up, but the set view over the pot is not"
+		_c.prep.release()
+		_c._lean_in(1.0)
+		if not _player.cam.current or _player.still:
+			return "the keeper's own view did not come back from the pot"
+	return "" if seen[0].is_equal_approx(seen[1]) else "the view over the pot depends on where you stand"
+
+
+## Holds E at the pot: sweeps the board clean, lane by lane, then empties the jugs. Every piece must end up in the pot.
+func _brush_in() -> String:
+	var n: Dictionary = GameState.n
+	var list: Array = n.basket.duplicate()
+	var want := 0
+	for k in list:
+		want += int(SoupPot.PIECES.get(k, [0])[0])
+	var g := _c.prep
+	var had := _c.pot.pieces.size() if int(n.potCount) > 0 else 0
+	_c.pot_use.interact(_player)
+	if not g.at_pot():
+		return "E at the pot did not raise the board"
+	if g.bits.size() != want:
+		return "%d pieces on the board, not %d" % [g.bits.size(), want]
+	for lane in 9:
+		g.move(Vector2(-400, 0))
+		g.move(Vector2(lane * 24.0, 0))
+		g.move(Vector2(0, 400))
+		for i in 40:
+			g.move(Vector2(0, -10))
+		if g.bits.is_empty():
+			break
+	if not g.bits.is_empty():
+		return "%d pieces would not leave the board" % g.bits.size()
+	for i in 2:
+		if g.jug == "":
+			break
+		if n.pot != "empty":
+			return "the pot cooks before the %s is in" % g.jug
+		g.tilt = 0.1
+		g.pour(0.5)
+		if g.left < 1.0:
+			return "the %s runs without being tipped" % g.jug
+		g.tilt = 1.0
+		for j in 200:
+			if g.jug != "" and n.pot == "empty":
+				g.pour(0.05)
+	if n.potIngs.size() != list.size() or _c.pot.pieces.size() - had != want:
+		return "of %s the pot got %s and %d pieces (wanted %d)" % [list, n.potIngs, _c.pot.pieces.size() - had, want]
+	g.release()
+	return ""
+
+
 func _start_pot() -> String:
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
-	var p := _c.pot_use.prompt_for(_player)
-	if not p.begins_with("E: tip the basket into the pot"):
-		return "no tip-in prompt at the pot (got '%s')" % p
-	_c.pot_use.interact(_player)
 	var n: Dictionary = GameState.n
+	n["chopped"] = true   # firewood split tonight (chopping.gd) says nothing about the vegetables
+	if not _c.pot_use.prompt_for(_player).begins_with("Chop it all up first"):
+		return "the pot takes a basket that is not chopped ('%s')" % _c.pot_use.prompt_for(_player)
+	var bad := _chop()
+	if bad != "":
+		return bad
+	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
+	await _frames(2)
+	if _hands.held_key != "veg" or _hands.held == null or _hands.held.find_children("Kitchen_board*", "MeshInstance3D", true, false).is_empty():
+		return "the chopping board is not in the mittens (holding '%s')" % _hands.held_key
+	var p := _c.pot_use.prompt_for(_player)
+	if not p.begins_with("E: brush the board into the pot"):
+		return "no brush prompt at the pot (got '%s')" % p
+	bad = await _set_view()
+	if bad != "":
+		return bad
+	bad = _brush_in()
+	if bad != "":
+		return bad
+	n["stirPts"] = 0   # the stirring below is graded on its own
 	if n.pot != "cooking" or n.potCount != 3 or not _basket_empty():
 		return "the pot did not start (pot '%s', count %s)" % [n.pot, n.potCount]
 	if not _c.pot_use.prompt_for(_player).begins_with("E: stir the pot"):
@@ -313,3 +431,45 @@ func _ladle_and_drink() -> String:
 	if not _c.drink() or absf(float(n.body) - 75.0) > 0.01 or n.bowl:
 		return "F did not warm the keeper (body %s)" % n.body
 	return ""
+
+
+## The soup itself (SoupPot): stirred it turns with the ladle, hollows in the middle and keeps its pieces inside the iron; let go it slows down.
+func _soup_moves() -> String:
+	var night := {"pot": "cooking", "potDish": "stew", "potIngs": ["turnip", "barley", "mushroom"], "potCount": 3, "cook": 0.5, "fire": 70.0, "seasonN": 2}
+	var kitchen := (load("res://assets/models/kitchen.glb") as PackedScene).instantiate()
+	var s := SoupPot.new(kitchen)
+	_c.add_child(s)
+	var bad := ""
+	s.look(night, 0.0, 0.5, true)
+	if s.pieces.size() != 5 + 13 + 4 + 7:
+		bad = "a stew floats %d pieces, not 29" % s.pieces.size()
+	var t0 := Time.get_ticks_usec()
+	for i in 240:
+		s.ladle.rotation.y -= TAU / 60.0   # a turn a second, for four seconds
+		s.step(-TAU, 1.0, false)
+	var ms := (Time.get_ticks_usec() - t0) / 240000.0
+	var spun := s.spin_at(0.08)
+	if bad == "" and (spun > -1.0 or spun < -TAU):
+		bad = "a turn a second carries the soup round at %.2f rad/s" % spun
+	if bad == "" and s._hollow[0] >= s._hollow[SoupPot.RINGS - 1]:
+		bad = "stirred soup does not hollow in the middle"
+	for i in 5:   # a carrot brushed in: every piece falls in and floats
+		s.drop("carrot", Vector3(0.02 * i - 0.04, 0.2, 0.1), Vector3(0, 0, -0.2))
+	s.took("carrot")
+	night.potIngs.append("carrot")
+	s.look(night, 0.0, 0.5, true)
+	if bad == "" and s.pieces.size() != 34:
+		bad = "a carrot brushed in makes %d pieces, not 34" % s.pieces.size()
+	for i in 60:
+		s.step(0.0, 1.0, false)
+	for q in s.pieces:
+		if bad == "" and (not q.p.is_finite() or Vector2(q.p.x, q.p.z).length() > s.radius or absf(q.p.y - s.level) > 0.06):
+			bad = "a piece of %s left the soup (%s)" % [q.kind, q.p]
+	for i in 300:
+		s.step(0.0, 0.0, false)
+	if bad == "" and absf(s.spin_at(0.08)) > absf(spun) * 0.3:
+		bad = "the soup never slows down (%.2f rad/s after five seconds)" % s.spin_at(0.08)
+	s.free()
+	kitchen.free()
+	print("soup step: %.2f ms" % ms)
+	return bad

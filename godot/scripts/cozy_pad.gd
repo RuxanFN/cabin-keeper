@@ -497,6 +497,7 @@ var jitter := 0.0      ## pixels of shake while something rattles (a boiling pot
 var bump := 0.0        ## a downward knock (an axe landing), decays on its own
 var tug := Vector2.ZERO  ## a pull on the whole pad, in screen pixels (a bolting fish)
 var layers: Array = []   ## textures drawn straight over the pad this frame, moving and flashing with it
+var big := false             ## large and in the middle: nothing behind it to watch
 var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
 
 
@@ -513,7 +514,7 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	_flash += dt
 	_star_t += dt
 	bump = move_toward(bump, 0.0, dt * 30.0)
-	var lay := PadFrame.layout(ci.get_viewport_rect().size, lh)
+	var lay := PadFrame.big(ci.get_viewport_rect().size, lh, W) if big else PadFrame.layout(ci.get_viewport_rect().size, lh)
 	var o: Vector2 = lay.o
 	if _shake < 0.36:
 		var f := _shake / 0.36

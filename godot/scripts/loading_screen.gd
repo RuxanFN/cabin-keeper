@@ -54,7 +54,7 @@ static var _warm: Array[Material] = []
 
 ## The shaders written in code, each one for all, so it compiles once.
 static func code_shaders() -> Array[Shader]:
-	return [Cooking.soup_shader(), NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
+	return [NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
 
 
 ## Compile every shader once and keep it: each compile held the frame for up to 100 ms as the inn's systems first used

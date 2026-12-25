@@ -90,6 +90,33 @@ def chowder(p):
     bowl(p, G1, G2, G3, "#F4DFA0", C0); p.r(7, 9, 2, 2, Y2).t(Y1, (7, 9)).r(12, 8, 2, 2, Y2).t(Y1, (12, 8)).r(16, 10, 2, 2, Y2).t(Y1, (16, 10)).r(9, 11, 3, 2, C0).r(9, 12, 3, 1, C2).t(G2, (14, 11), (15, 8), (11, 10)).t(Y2, (14, 12))
 def fishstew(p):
     bowl(p, B1, B2, B3, "#D9703C", "#EF9A60"); p.e(9, 3, 9, 8, "#8FA6B5").e(10, 4, 5, 5, "#C4D4DC").p([(15, 4), (21, 1), (20, 8)], "#8FA6B5").l([(17, 4), (20, 3)], "#C4D4DC").r(8, 9, 11, 2, "#D9703C").t(INK, (11, 6)).r(6, 10, 3, 2, C1).r(6, 10, 3, 1, C0).t(G1, (16, 12), (12, 11), (19, 10)).r(13, 11, 2, 2, "#F7B86C")
+def cakes(p, y=0):   # three pancakes, butter on top, syrup running down
+    for d in (12, 8, 4): p.e(3, y + d, 19, 9, K3).e(3, y + d - 1, 19, 8, "#F6DFAE").e(3, y + d - 2, 19, 8, K2).e(4, y + d - 2, 14, 5, K1)
+    p.e(5, y + 2, 15, 6, Y3).e(6, y + 2, 11, 4, Y2).r(6, y + 6, 3, 6, Y3).r(6, y + 6, 1, 5, Y2).r(16, y + 7, 2, 9, Y3).r(12, y + 7, 2, 4, Y3)
+    p.r(9, y + 1, 7, 4, Y1).r(9, y, 6, 2, Y0).r(15, y + 1, 1, 4, Y2)
+def skillet(p):   # one pancake in the air over the pan
+    p.e(1, 12, 19, 11, "#23202A").r(1, 15, 19, 3, "#23202A").e(1, 11, 19, 9, S2).e(2, 12, 17, 7, S3).e(4, 13, 13, 5, "#3B3843").l([(3, 13), (8, 11)], S0)
+    p.l([(18, 18), (24, 23)], "#23202A", 4).l([(18, 17), (24, 22)], S2, 2).t(S0, (19, 17), (20, 18)).t(DK, (23, 22))
+    p.e(3, 3, 16, 7, K3).e(3, 2, 16, 7, "#F6DFAE").e(3, 1, 16, 7, K3).e(4, 1, 14, 6, K2).e(5, 2, 9, 3, K1)
+def loaf(p, y=0):   # a round-ended loaf with three slashes
+    p.e(1, y + 6, 24, 17, N3).r(3, y + 17, 20, 5, N3).e(1, y + 5, 24, 16, N2).e(2, y + 5, 21, 13, N1).e(4, y + 6, 13, 6, N0)
+    for x in (6, 12, 18): p.p([(x + 2, y + 6), (x + 3, y + 8), (x, y + 15), (x - 2, y + 14)], C1).l([(x + 2, y + 7), (x - 1, y + 14)], C0).l([(x + 4, y + 9), (x + 1, y + 15)], N3)
+def bread(p): loaf(p, 1)
+def toastfork(p):   # a marshmallow on a long two-tined fork, over a flame
+    fire(p, 4, 13)
+    p.l([(8, 4), (24, 20)], S3, 2).l([(8, 3), (24, 19)], S1).l([(18, 14), (25, 21)], W4, 4).l([(18, 13), (25, 20)], W2, 2).l([(18, 13), (24, 19)], W0)
+    p.l([(1, 5), (6, 10)], S1).l([(5, 1), (9, 5)], S1)
+    p.p([(3, 7), (8, 2), (14, 8), (9, 13)], K3).p([(3, 7), (8, 2), (13, 7), (8, 12)], C0).l([(4, 8), (9, 13), (14, 8)], K2, 2).l([(5, 7), (9, 11)], C1).l([(8, 4), (10, 6)], K1)
+def pie(p):   # the whole pie from above and in front, the lattice over the berries
+    p.p([(1, 13), (24, 13), (20, 21), (5, 21)], R2).p([(1, 13), (8, 13), (9, 21), (5, 21)], R1).r(5, 20, 16, 1, R3)
+    p.e(0, 4, 26, 14, N2).e(0, 3, 26, 13, K2).e(3, 5, 20, 9, "#6E1E3C").t("#B83A55", (6, 8), (10, 7), (13, 11), (17, 8), (19, 10), (9, 11), (15, 6)).t("#F0A0A0", (11, 9), (16, 11), (7, 10), (20, 8))
+    for a in (((8, 5), (6, 12)), ((13, 5), (13, 13)), ((18, 5), (20, 12))): p.l(a, K3, 2).l(a, K1)
+    for a in (((4, 8), (22, 8)), ((4, 12), (22, 12))): p.l(a, K3).l([(x, y - 1) for x, y in a], K1)
+    for i, (x, y) in enumerate(((1, 9), (2, 6), (5, 4), (9, 3), (13, 3), (17, 3), (21, 5), (23, 7), (23, 11), (21, 13), (17, 15), (13, 15), (9, 15), (4, 13), (2, 11))): p.t(K1, (x, y), (x + 1, y)).t(K3, (x + 1, y + 1))
+def coffee(p):   # the mill, its crank to the right
+    p.r(3, 13, 17, 10, W2).r(3, 13, 17, 1, W0).r(3, 13, 1, 10, W1).r(18, 14, 2, 9, WD).r(2, 22, 19, 2, W3).r(2, 22, 19, 1, W1).r(6, 16, 11, 5, W4).r(7, 17, 9, 3, W1).r(10, 18, 3, 1, Y1)
+    p.p([(4, 6), (19, 6), (15, 12), (8, 12)], Y3).p([(4, 6), (11, 6), (11, 12), (8, 12)], Y2).l([(5, 7), (9, 11)], Y0).e(3, 3, 17, 6, Y1).e(5, 4, 13, 4, "#38201C").t("#A87048", (7, 5), (10, 4), (13, 5), (15, 5), (11, 6))
+    p.l([(11, 4), (11, 1), (22, 1)], S3, 2).l([(11, 1), (22, 1)], S0).r(21, 2, 3, 4, W4).r(21, 2, 2, 3, R1)
 def cookie(p, base, hi, lo): p.e(2, 3, 22, 20, lo).e(2, 3, 21, 18, base).e(4, 4, 13, 10, hi).e(6, 6, 13, 12, base)
 def cookies(p):
     p.e(9, 1, 15, 13, K3).e(9, 1, 14, 12, K2).e(11, 2, 8, 5, K1).r(20, 6, 2, 2, W4).r(14, 3, 2, 2, W4).e(0, 7, 20, 17, INK)
@@ -243,7 +270,7 @@ def decorate(p):
     p.p([(4, 9), (20, 9), (19, 23), (5, 23)], C1).p([(4, 9), (7, 9), (8, 23), (5, 23)], C0).p([(17, 9), (20, 9), (19, 23), (16, 23)], C2).r(5, 22, 14, 1, C3).e(3, 5, 19, 7, S2).e(3, 5, 19, 6, S0).e(5, 6, 15, 5, B3).e(5, 7, 14, 4, B2).l([(7, 8), (11, 8)], B0)
     p.r(6, 11, 4, 6, B2).r(6, 11, 1, 6, B0).r(7, 17, 2, 2, B2).r(9, 11, 1, 5, B3).r(13, 11, 3, 3, B2).r(15, 11, 1, 3, B3).l([(15, 8), (22, 1)], W3, 3).l([(14, 7), (20, 1)], W0).l([(13, 9), (15, 7)], S2, 3).l([(12, 8), (14, 6)], S0)
 
-ALL = [insul, windows, hearth, stove, bigpot, pot2, spices, stew, porridge, chowder, cookies, sugarcookie, snickerdoodle, gingerbread, fishstew, kettle2, cot, bench, loft, potty2, nookfire, nookquiet,
+ALL = [insul, windows, hearth, stove, bigpot, pot2, spices, stew, porridge, chowder, cookies, sugarcookie, snickerdoodle, gingerbread, fishstew, kettle2, skillet, toastfork, bread, pie, coffee, cot, bench, loft, potty2, nookfire, nookquiet,
        nookview, quilts, innsign, feeder, telescope, sauna, backpack, backpack2, axe, path, rod, bait, sled, candles, plants, paintings, garland, catbed, crate, decorate]
 
 if __name__ == "__main__":
