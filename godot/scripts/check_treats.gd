@@ -136,7 +136,7 @@ func _shows(k: String, want: int) -> String:
 	await _frames(4)
 	if _hands.held_key != "treat" or _hands.held == null or _hands.held.find_children("*Mitt", "MeshInstance3D", true, false).is_empty():
 		return "%s is not in the mittens (holding '%s')" % [k, _hands.held_key]
-	var got := _hands.held.find_children("Treat_%s_p*" % k, "MeshInstance3D", true, false).filter(func(m): return m.visible).size()
+	var got := _hands.held.find_children("Treat_%s_p*" % k, "Node3D", true, false).filter(func(m): return m.visible).size()
 	if got != want:
 		return "the plate of %s shows %d helpings, not %d" % [k, got, want]
 	if not ResourceLoader.exists("res://assets/px/%s.png" % HudHotbar.describe("treat")[0]):

@@ -56,6 +56,8 @@ const SEATS_FP := {
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
 const OWN := ["Item_axe", "Item_lantern", "Item_shovel", "Item_journal", "Decor_catbed"]
 
+const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
+const LAMP_THROW := 0.55   ## m its light moves for a lantern swung level
 const LAMP_LAYER := 1 << 16   ## the lanterns render here: the light inside one skips it (`lamp_light`), or its own metal burns out white
 
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
@@ -92,6 +94,7 @@ var _swap := 1.0
 var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, prev}
 var _axe_turn := AXE_TURN   ## how far the resting axe is turned in the fist (rad, eased to 0 for a swing)
 var _float := 0.0
+var _lantern: Swing       ## the held lantern on its bail
 var _sway := Vector2.ZERO
 var _last_yaw := 0.0
 var _t := 0.0
@@ -232,6 +235,7 @@ const CLAY := {
 	"room": ["Up_quiltstack", "Item_quiltbundle", "Decor_frame", "Decor_frame2", "Prop_painting", "Decor_spices", "Decor_books", "Decor_plantTall", "Decor_plantSmall", "Item_coat"],
 	"yard": ["Prop_feeder", "Prop_telescope", "Prop_innsign", "Deco_sign", "Prop_mailbox"],
 	"potty": ["Prop_portapotty"],
+	"coffee": ["Treat_coffee"],
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
@@ -249,7 +253,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else "treats.glb" if name.begins_with("Treat_") else clay_file(name) if clay_file(name) != "" else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -267,6 +271,11 @@ static func clone_item(name: String, extras := false) -> Node3D:
 		for m in o.find_children("*", "MeshInstance3D", true, false):
 			m.layers = LAMP_LAYER
 	return o
+
+
+## A mug is carried a little low and tipped toward you, so you see the drink move in it (liquids.gd).
+const MUG_LOW := Vector3(0, -0.045, 0)
+const MUG_TIP := 0.2
 
 
 ## The soup in a bowl or on a spoon takes the dish's colour. Returns the last soup mesh found, or null.
@@ -514,9 +523,13 @@ func _light_it() -> void:
 			_carry_light.omni_range = 9.0
 			_carry_light.omni_attenuation = 1.6
 			_carry_light.top_level = true
+			_carry_light.shadow_enabled = true   # it swings, and the shadows with it
+			_carry_light.shadow_bias = 0.06
+			_carry_light.light_cull_mask &= ~LAMP_LAYER
 			add_child(_carry_light)
 		_carry_light.visible = true
-		_carry_light.global_position = cam.global_position - Vector3(0, 0.3, 0)
+		var swung := _lantern.lean * LAMP_THROW if is_instance_valid(_lantern) else Vector3.ZERO
+		_carry_light.global_position = cam.global_position - Vector3(0, 0.3, 0) + cam.global_basis.x * 0.22 + swung
 		_carry_light.light_energy = (6.0 if out else 2.5) * (0.92 + sin(Time.get_ticks_msec() / 1000.0 * 9.0) * 0.05) * NightSky.I2E
 	elif _carry_light:
 		_carry_light.visible = false
@@ -709,9 +722,14 @@ func _build(key: String) -> Node3D:
 				return null
 			glow_lantern(l, 1.2)
 			l.scale = Vector3.ONE * 0.85
-			l.position = Vector3(-0.02, -0.07, 0.03)   # held up, so its light is in view
+			var ring := Node3D.new()   # where its bail hangs in the fist: the lantern swings from there
+			ring.name = "LanternRing"
+			ring.position = Vector3(-0.02, -0.07 + BAIL * 0.85, 0.03)   # held up, so its light is in view
+			g.add_child(ring)
+			l.position.y = -BAIL * 0.85
 			l.rotation.y = 0.4
-			g.add_child(l)
+			ring.add_child(l)
+			_lantern = Swing.hang(ring, {"length": 0.17, "damp": 1.3, "most": 0.5})
 		_:
 			return carried[key].build.call(self) if carried.has(key) else null
 	return g

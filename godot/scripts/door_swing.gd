@@ -52,6 +52,9 @@ func _physics_process(dt: float) -> void:
 			break
 	var was := hinge.rotation.y
 	hinge.rotation.y = move_toward(was, OPEN if near or (manual and keeper_open) else 0.0, dt * 2.5)
+	if _settled and was != hinge.rotation.y:   # its draught, and the thud as it shuts, stir what hangs close by
+		var thud := is_zero_approx(hinge.rotation.y)
+		Swing.knock(get_tree(), hinge.global_position + Vector3.UP * 1.8, hinge.global_basis.z * (0.9 if thud else 0.02), 3.5)
 	if _settled:
 		sound(hinge, was, hinge.rotation.y, kind)
 		if bell and is_zero_approx(was) and hinge.rotation.y > 0.0:

@@ -212,6 +212,7 @@ func _power_cut() -> void:
 	var o: Dictionary = n.outage
 	if not o.out and not o.done and float(n.time) >= o.at:
 		o.out = true
+		Sfx.play("lamp_out")
 		_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
 		if guests:
 			for g in guests.guests:
@@ -223,6 +224,7 @@ func _power_cut() -> void:
 	if o.out and NightClock.sky_hour() > 28.6:
 		o.out = false
 		o.done = true
+		Sfx.play("lamp_on")
 		_toast("The lights flicker back on. Someone must have been out on the line all night.")
 		_apply_power()
 

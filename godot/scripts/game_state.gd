@@ -4,7 +4,9 @@ extends Node
 
 ## One entry per save format change: MIGRATIONS[i] takes a version i+1 `g` to version i+2, in place.
 ## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
-var MIGRATIONS: Array[Callable] = []
+var MIGRATIONS: Array[Callable] = [
+	func(s: Dictionary): s.hasMap = true,   # 2: the map came to be picked up at the station; whoever was here already has it
+]
 
 const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
 	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "text": 0, "hud": 1.0, "gentle": false,   ## 2.0 extras: gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
@@ -15,13 +17,14 @@ const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
-var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots") or a in ["--cat-motion", "--cat-film"] or a == "--car-inspect")   ## parity, QA and screenshot runs start from a fresh game and never write a real save
+var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots") or a in ["--cat-motion", "--cat-film", "--car-inspect", "--arrival"])   ## parity, QA and screenshot runs start from a fresh game and never write a real save
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
 var settings := {}
+var arriving := false  ## a new game is on its way in: the inn starts with the ride on the train (arrival.gd). Not saved
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
 signal hour_struck(count: int)   ## the wall clock strikes (port PR 4, night_clock.gd)
 signal dawn   ## the night ran out (1.0 endNight)
@@ -73,7 +76,7 @@ func fresh_game() -> Dictionary:
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
 		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",
-		"fishTold": false, "friends": {}, "hasAxe": false, "hasRod": false, "hasShovel": false, "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
+		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
 		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,

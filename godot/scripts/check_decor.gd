@@ -232,7 +232,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	var painted := 0
 	for n in inn.get_node("Model").get_children():
 		if String(n.name).begins_with("Decor_frame"):
-			var cv := n.find_child("DecorCanvas", true, false) as MeshInstance3D
+			var cv := n.find_child("DecorCanvas*", true, false) as MeshInstance3D
 			if cv and cv.mesh.surface_get_material(0).albedo_texture:
 				painted += 1
 	if painted != 2:

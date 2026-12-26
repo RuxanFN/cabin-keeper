@@ -153,16 +153,18 @@ func _show(left: int) -> void:
 	elif _parts.fill:
 		var fill: Node3D = _parts.fill
 		fill.visible = left > 0
-		fill.position.y = -gone * _parts.deep / 4.0
-		fill.scale = Vector3(1.0 - 0.05 * gone, 1, 1.0 - 0.05 * gone)   # cups narrow toward the foot
+		fill.position.y = _parts.rest.origin.y - gone * _parts.deep / 4.0
+		fill.scale = _parts.rest.basis.get_scale() * Vector3(1.0 - 0.05 * gone, 1, 1.0 - 0.05 * gone)   # cups narrow toward the foot
 
 
 func _process(_dt: float) -> void:
 	var h := _hands()
 	if h.held == null or h.held_key != "food":
 		return
-	h.held.position = MOUTH * _raise
-	h.held.rotation.x = _raise * (0.75 if HOLD[top("food")].get("sip", false) else 0.25)
+	var H: Dictionary = HOLD[top("food")]
+	var mug: bool = H.by == "mug"
+	h.held.position = (Hands.MUG_LOW if mug else Vector3.ZERO).lerp(MOUTH, _raise)
+	h.held.rotation.x = lerpf(Hands.MUG_TIP if mug else 0.0, 0.75 if H.get("sip", false) else 0.25, _raise)
 
 
 # ---------------------------------------------------------------- in the hands
@@ -178,13 +180,25 @@ func _build_togo(hands: Hands) -> Node3D:
 	return _build(hands, top("togo"))
 
 
+## The cafe's hot chocolate is the inn's: its marshmallows are loose, so they float about (liquids.gd). food.glb's are one piece with the drink.
+func _cocoa() -> Node3D:
+	var mug := Hands.clone_item("Item_mug")
+	var top_ := mug.find_child("CocoaTop", true, false) as Node3D
+	top_.owner = null
+	top_.get_parent().remove_child(top_)
+	mug.free()
+	top_.name = "cocoa_fill"
+	top_.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.915), Vector3(0, -0.0064, 0))   # that mug is a little narrower
+	return top_
+
+
 func _build(hands: Hands, id: String) -> Node3D:
 	var H: Dictionary = HOLD[id]
 	var k: float = H.k
 	var g := Node3D.new()
 	var o := Node3D.new()
 	g.add_child(o)
-	_parts = {"stages": [], "fill": model(id + "_fill"), "deep": 0.0}
+	_parts = {"stages": [], "fill": _cocoa() if id == "cocoa" else model(id + "_fill"), "deep": 0.0, "rest": Transform3D.IDENTITY}
 	for i in MOUTHFULS:
 		var m := model("%s_%d" % [id, i])
 		if m:
@@ -195,6 +209,7 @@ func _build(hands: Hands, id: String) -> Node3D:
 	if _parts.fill:
 		o.add_child(_parts.fill)
 		_parts.deep = (_parts.fill as MeshInstance3D).get_aabb().position.y
+		_parts.rest = _parts.fill.transform
 	for mi in o.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var box: AABB = (_parts.stages[0] as MeshInstance3D).get_aabb()

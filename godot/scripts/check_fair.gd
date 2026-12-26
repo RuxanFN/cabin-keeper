@@ -188,6 +188,8 @@ static func _people(road: Node3D, p: CharacterBody3D) -> String:
 		for e in place.people.staff + place.people.walkers.filter(func(x): return x.has("say")):
 			if not (e.rig.root as Guest).has_node("Usable") and e.use == null:
 				return "%s can't be talked to" % e.name
+			if not TalkType.voice(e.name).known:
+				return "%s has no voice (tools/pad_sounds/cast.py)" % e.name
 			for i in e.say.size():
 				place.people.talk(e)
 				if not convo.on:

@@ -67,7 +67,10 @@ func blow(at: Vector3) -> void:
 	w = w.normalized() * maxf(w.length(), 1.8)   # a gust, however light the night's wind
 	var near := roofs.filter(func(r): return Vector2(r.x - at.x, r.z - at.z).length() < REACH)
 	if not near.is_empty():
-		_send(_roof[_next], near.pick_random(), w, 0.55, -0.35)
+		var roof: Vector3 = near.pick_random()
+		_send(_roof[_next], roof, w, 0.55, -0.35)
+		if randf() < 0.35:   # and a shop sign under it swings
+			Sfx.play("sign_creak", to_global(Vector3(roof.x, 3.0, roof.z)), 1.0, 1.0, "SFX", 3.0)
 	var a := randf() * TAU
 	var spot := at + Vector3(cos(a), 0, sin(a)) * randf_range(5.0, 14.0)
 	var q := PhysicsRayQueryParameters3D.create(to_global(Vector3(spot.x, at.y + 12.0, spot.z)), to_global(Vector3(spot.x, at.y - 6.0, spot.z)))

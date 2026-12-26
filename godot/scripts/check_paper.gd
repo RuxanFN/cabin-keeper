@@ -225,13 +225,13 @@ func _talk(c: Conversations, t: int) -> String:
 	c.advance()   # the line typed out
 	c.advance()   # on to the choice
 	await _frames()
-	var why := _placed("the conversation", c._panel, t)
+	var why := _placed("the conversation", c._sub, t)
 	if why != "":
 		return why
-	if c._opts.get_child_count() != 2 or c._opts.get_child(0).theme_type_variation != "PxRowOn" or c._opts.get_child(1).theme_type_variation != "PxRow":
+	if c._opts.get_child_count() != 2 or c._opts.get_child(0).theme_type_variation != "PxSubReplyOn" or c._opts.get_child(1).theme_type_variation != "PxSubReply":
 		return "the conversation's replies are not two with the first lit at text %d" % t
 	c.select(1)
-	if c._opts.get_child(1).theme_type_variation != "PxRowOn":
+	if c._opts.get_child(1).theme_type_variation != "PxSubReplyOn":
 		return "picking the second reply did not light it"
 	c.choose(1)
 	await _frames()

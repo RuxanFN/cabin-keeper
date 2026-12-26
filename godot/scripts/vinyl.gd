@@ -159,7 +159,7 @@ func take() -> void:
 	GameState.n["vinyl"] = _titles[pick]
 	_taken = pick
 	_take_k = 0.0
-	Sfx.play("pickup")
+	Sfx.play("pick_paper")
 	_close()
 
 
