@@ -671,13 +671,20 @@ func _run_check() -> void:
 	for b in _views.main.get_children():
 		if not PixelUi.spells(b.text) or PixelUi.width(b.text) * 2 + 24 > MenuWord.PLANK:
 			return _fail("'%s' has a letter the logo's alphabet lacks, or does not fit on its plank" % b.text)
-	for h in [360, 400, 480, 540]:   # 720p, Steam Deck, 1440p, 1080p and 4K, in art pixels: the logo, the gap, six words and Continue's line
-		var tall: float = BiscuitLogo.SIZE.y + 8 + MenuWord.step(h) * 6 + MenuWord.NOTE
-		if tall > h - 8:
-			return _fail("the main menu is %d art pixels tall, too tall for a screen of %d" % [tall, h])
-	var grid := _col.position / PixelUi.px()
-	if _view == "main" and (not grid.is_equal_approx(grid.round()) or _col.position.y + _col.size.y > get_tree().root.size.y):
-		return _fail("the title's menu is off the art grid or the screen: %s" % grid)
+	var win := get_tree().root
+	var was := win.size   # headless: 64x64
+	for screen in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]:
+		win.size = screen
+		_start_btn.note = "NIGHT 12"   # the tallest it gets: a run to continue, and all six words
+		_new_btn.visible = true
+		_fit_column()
+		var grid := _col.position / PixelUi.px()
+		var foot := _col.position.y + _col.get_combined_minimum_size().y
+		if not grid.is_equal_approx(grid.round()) or _col.position.y < 0.0 or foot > screen.y:
+			return _fail("the title's menu is off the art grid or the screen at %s: from %s, down to %d" % [screen, grid, foot])
+	win.size = was
+	_refresh_main()
+	_fit_column()
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
 	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:
