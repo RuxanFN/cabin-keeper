@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7rb7qgydd1gd"
-path="res://.godot/imported/song_board.png-5076ff0614ad6c1ec1ad4bccb63671db.ctex"
+uid="uid://dn8pyr7sllyts"
+path="res://.godot/imported/logo.png-88b5ac0a7a15eb81f7e4da33ae94036d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/song_board.png"
-dest_files=["res://.godot/imported/song_board.png-5076ff0614ad6c1ec1ad4bccb63671db.ctex"]
+source_file="res://assets/ui/logo/logo.png"
+dest_files=["res://.godot/imported/logo.png-88b5ac0a7a15eb81f7e4da33ae94036d.ctex"]
 
 [params]
 

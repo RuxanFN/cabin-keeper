@@ -13,6 +13,7 @@ const LOGO := "res://assets/splash/godot.png"
 const FRAMES := "res://assets/splash/globe.bin"   ## packed by cabin-keeper/blender/splash2/pack.py
 const FPS := 30.0
 const AHEAD := 8           ## frames decoded in advance
+const WORKERS := 3         ## threads that decode: one 1440p frame takes about as long as it is on screen
 const FADE := 0.4          ## the Godot screen into the splash, seconds
 const DIRECT := ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]   ## go straight to a scene, unless `--title` is given
 
@@ -27,7 +28,7 @@ var _logo: Texture2D
 
 var _sizes := PackedInt32Array()
 var _starts := PackedInt64Array()
-var _thread: Thread
+var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _stop := false
 var _next := 0             ## the next frame to decode
@@ -108,7 +109,7 @@ func _ready() -> void:
 # --- the frames -----------------------------------------------------------------------------------
 
 func open_frames() -> void:
-	if _thread:
+	if _threads:
 		return
 	var f := FileAccess.open(FRAMES, FileAccess.READ)
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "KCSP":
@@ -121,17 +122,22 @@ func open_frames() -> void:
 	for s in _sizes:
 		_starts.append(at)
 		at += s
-	_thread = Thread.new()
-	_thread.start(_decode.bind(f))
+	for i in WORKERS:
+		var t := Thread.new()
+		t.start(_decode)
+		_threads.append(t)
 
 
-## The worker: keeps the next few frames ready.
-func _decode(f: FileAccess) -> void:
+## A worker: takes the next frame nobody has yet, and keeps the queue in order.
+func _decode() -> void:
+	var f := FileAccess.open(FRAMES, FileAccess.READ)
 	while true:
 		_lock.lock()
 		var stop := _stop
 		var i := _next
 		var full := _queue.size() >= AHEAD or i >= _sizes.size()
+		if not stop and not full:
+			_next = i + 1
 		_lock.unlock()
 		if stop:
 			return
@@ -143,8 +149,10 @@ func _decode(f: FileAccess) -> void:
 		img.load_jpg_from_buffer(f.get_buffer(_sizes[i]))
 		img.convert(Image.FORMAT_RGBA8)   # here, or the upload does it on the main thread
 		_lock.lock()
-		_queue.append([i, img])
-		_next = i + 1
+		var at := _queue.size()
+		while at > 0 and _queue[at - 1][0] > i:
+			at -= 1
+		_queue.insert(at, [i, img])
 		_lock.unlock()
 
 
@@ -174,7 +182,7 @@ func advance() -> void:
 	while _queue and (_queue[0][0] <= time * FPS):
 		got = _queue.pop_front()
 	_lock.unlock()
-	if got.is_empty():
+	if got.is_empty() or got[0] < frame:   # a late one never takes the picture back
 		return
 	frame = got[0]
 	if _tex.is_valid():
@@ -245,12 +253,13 @@ func pump() -> void:
 ## The splash is over.
 func finish() -> void:
 	hold(false)
-	if _thread:
+	if _threads:
 		_lock.lock()
 		_stop = true
 		_lock.unlock()
-		_thread.wait_to_finish()
-		_thread = null
+		for t in _threads:
+			t.wait_to_finish()
+		_threads.clear()
 	_queue.clear()
 	_logo = null
 	if _tex.is_valid():

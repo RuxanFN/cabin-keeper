@@ -142,47 +142,12 @@ def states(name, top, snowy, rows=17, nails=True, shift=0):
     n.save(name); n.recolour(LIT).save(name + "_lit"); plank(top, snowy, True, rows, nails, shift).recolour(LIT).save(name + "_down")
     plank(top, False, False, rows, nails, shift).recolour(OFF).save(name + "_off")
 
-# ---- the title's signpost ------------------------------------------------------------------------------
-def arrow(n, down=False):
-    """A board cut to a point, 17 rows under 4 of snow. `n` moves the grain and the snow along, so no two neighbours match."""
-    w, top, rows = 8 + PW + 16, 4, 17
-    a = Art(w, top + rows + 1); y = top; bw = w - 8
-    reach = lambda j: bw + min(j, rows - 1 - j)   # where row j ends
-    if not down:
-        for j in range(2, rows): a.put(reach(j), y + j + 1, "~"); a.put(reach(j) - 1, y + j + 1, "~")
-        a.rect(2, y + rows, bw - 1, 1, "~")
-    for j in range(rows):
-        edge = j in (0, rows - 1); a.rect(1 if edge else 0, y + j, reach(j) - (1 if edge else 0), 1, "#")
-        if not edge: a.rect(1, y + j, reach(j) - 2, 1, "h" if j == 1 else "l" if j == rows - 2 else "w")
-    a.put(1, y + 1, "H"); a.rect(1, y + 2, 1, rows - 5, "h")
-    # grain only along the foot: the rows above it are the letters', and a dark mark there reads as an underscore
-    a.wrapmarks(8, y, PW, n * 23, [(0, 14, "mmmmmmmmm"), (24, 14, "mmmmmm"), (35, 14, "mmmmmmmmmmm"), (57, 14, "mmmm")])
-    a.map(8, y + 6, ["Nn", "nn"]); a.map(8, y + 11, ["Nn", "nn"])   # two nails, over the post
-    drift, hang = "1222233332222111112222333332222111122223333222211112233322221111", "1111111111111111111111111111111111111111111111111111111111111111"
-    k = n * 19; D, G = drift[k:] + drift[:k], hang[k:] + hang[:k]
-    snow(a, 1, y + 1, "1222223" + D + "2222211", "0122111" + G + "1111110")
-    return a
-
-def post():
-    a = Art(10, 60); a.rect(0, 3, 10, 57, "#")
-    for i, k in enumerate("hhwwwwml"): a.rect(1 + i, 4, 1, 56, k)
-    a.vmarks(1, 0, [(2, 9, "mmmmm"), (4, 14, "hhhh"), (5, 20, "mmmmmmm"), (2, 26, "lll"), (3, 25, "lxxxl"), (4, 26, "lll"), (1, 34, "HHHH"), (5, 38, "mmmmm"), (3, 43, "mmmmmm"), (2, 52, "mmmm")])
-    snow(a, 0, 3, "1233333321", "1112221111"); return a
-
+# ---- snow on its own ---------------------------------------------------------------------------------
 def drift():
     a = Art(28, 8); snow(a, 0, 6, "0011223344555544433222211100", "1" * 28)
     for x in range(28): a.im.putpixel((x, 7), PAL["b"] if 2 < x < 25 else (0, 0, 0, 0))
     return a
 
-def bracket():
-    """The iron that holds the logo's arm to the post: a collar round the post, a foot lower down and a brace between them."""
-    a = Art(30, 27)
-    for i in range(17):   # the brace, 45 degrees, from the foot up to the arm
-        for k, c in enumerate("#Dn#"): a.put(11 + i, 21 - i + k, c)
-    for y, h in ((0, 10), (19, 8)):
-        a.rect(0, y, 14, h, "#"); a.rect(1, y + 1, 12, h - 2, "n"); a.rect(1, y + 1, 12, 1, "D")
-        a.put(6, y + h // 2, "N"); a.put(7, y + h // 2, "D")
-    return a
 
 # ---- small parts -------------------------------------------------------------------------------------
 def sign():
@@ -366,13 +331,21 @@ def board():
     a.marks(1, 4, [(2, 11, "mmmmmm"), (4, 12, "mmm"), (a.w - 14, 9, "mmmmmmm"), (a.w - 11, 10, "hhhh"), (3, 20, "hhhh"), (a.w - 13, 21, "mmmmm")])   # grain at the ends only: the middle is the clock's
     for x in (9, a.w - 14): a.map(x, 6, [".nn.", "nNNn", "nNnn", ".nn."])
     return a
-def song_board():
-    """The title's song sign: a snowy board, 17 rows under 4 of snow, with an iron eye at each end for its ropes."""
-    a = plank(4, True, False, 17, False)
-    for x in (3, a.w - 8): a.map(x, 8, [".nn.", "nNNn", "nNnn", ".nn."])
+def song_record(turns=8, d=17):
+    """The song sign's record, one frame a turn side by side: two glints and the gold mark on its red label go round, so the spin shows."""
+    a = Art(d * turns, d); c = d // 2
+    for n in range(turns):
+        for y in range(-c, c + 1):
+            for x in range(-c, c + 1):
+                r = math.hypot(x, y)
+                if r > c + 0.4: continue
+                at = (math.degrees(math.atan2(y, x)) + 45 - n * 360 / turns) % 360   # how far round the record this pixel is
+                if r < 0.5: k = "#"
+                elif r < 3.3: k = "G" if min(at, 360 - at) < 28 else "f"
+                elif r > c - 0.6 or r < 4: k = "#"
+                else: k = "N" if min(at % 180, 180 - at % 180) < 8 else "D" if min(at % 180, 180 - at % 180) < 13 else "n" if round(r) % 2 else "#"
+                a.put(n * d + c + x, c + y, k)
     return a
-SONG_NOTE = ["...###..", "...#G##.", "...#Gg##", "...#G#g#", "...#G###", ".###G#..", "#GggG#..", "#gggo#..", ".####..."]
-ROPE = ["#Cc#", "#cd#", "#dC#"]   # one twist, repeated
 BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
 # the mouse: a cream arrow with a honey glint, and the hand it turns into over a button (tips at (0, 0) and (3, 0))
 CURSOR = ["##........", "#y#.......", "#yy#......", "#yyy#.....", "#ygyy#....", "#yggyy#...", "#ygggyy#..", "#yyyyyyr#.", "#yyyyyyyr#", "#yyyyr####", "#yy#yr#...", "#r#.#yr#..", "##..#yr#..", ".....##..."]
@@ -418,16 +391,14 @@ if __name__ == "__main__":
     panel().save("panel")
     states("plank", 0, False); states("plank_b", 0, False, shift=23); states("plank_c", 0, False, shift=45); states("plank_snow", 4, True); states("tab", 0, False, 15, False)
     plank(0, False, False, 15, False, grain=False).recolour(LIT).save("row_lit")   # a picked line of words: its grain only at the ends, never behind them
-    for n, k in enumerate("abc"):
-        arrow(n).save("arrow_" + k); arrow(n).recolour(LIT).save(f"arrow_{k}_lit"); arrow(n, True).recolour(LIT).save(f"arrow_{k}_down")
-    post().save("post"); drift().save("drift"); bracket().save("bracket")
+    drift().save("drift")
     sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
     hud_bar().save("hud_bar")
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
-    song_board().save("song_board"); Art(8, 9).map(0, 0, SONG_NOTE).save("song_note"); Art(4, 3).map(0, 0, ROPE).save("rope")
+    song_record().save("song_record")
     board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")

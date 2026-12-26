@@ -71,7 +71,7 @@ func _process(dt: float) -> void:
 			show_at(absf(car.forward_speed()) * 2.23694, float(GameState.g.get("carFuel", 1.0)) * 100.0, dt)
 	reset_size()
 	var p := PixelUi.px()
-	position = Vector2(6 * p, floorf((get_viewport_rect().size.y - size.y) / p) * p - 6 * p)
+	position = Vector2(6 * p, floorf((PixelHud.area(self).y - size.y) / p) * p - 6 * p)
 
 
 ## The car's speed and how full its tank is (%); the needles ease to them.

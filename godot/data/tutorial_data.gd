@@ -86,7 +86,7 @@ const GUIDE = [
 	],
 	[
 		"Decorating",
-		"{B} → Decorate. Point at a finish to try it, buy it to keep it, switch for free. The first one is the original look.",
+		"{B}, then Decorate. Point at a finish to try it, buy it to keep it, switch for free. The first one is the original look.",
 		[
 			"decor"
 		]

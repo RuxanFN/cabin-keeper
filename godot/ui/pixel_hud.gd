@@ -15,10 +15,35 @@ static func sizes() -> Vector2i:
 	return Vector2i(PixelUi.px(), PixelUi.text_px())
 
 
-## Silkscreen, or with `body` a Nunito sentence, in `color` with a dark pixel outline.
-static func text(s: String, color := PixelUi.CREAM, body := false) -> Words:
+## How much larger than its art at `px()` the HUD is drawn: "HUD size" in the settings, where 100% is about as much of the
+## picture on every screen as at 1440p (`px()` rounds down, so at 1080p and 4K it came out smaller), and never too big for its blocks to fit.
+static func zoom() -> float:
+	var win := Vector2((PixelUi.window if PixelUi.window else (Engine.get_main_loop() as SceneTree).root).size)
+	var p := float(PixelUi.px())
+	var normal := maxf(2.0, snappedf(minf(win.x / 800.0, win.y / 450.0), 0.5)) / p
+	var fits := maxf(1.0, minf(win.x / 512.0, win.y / 288.0) / p)
+	return minf(normal * float(GameState.settings.get("hud", 1.0)), fits)
+
+
+## The screen as the HUD's blocks see it: they are laid out in this and drawn `zoom()` times as large (`fill`).
+static func area(c: CanvasItem) -> Vector2:
+	return c.get_viewport_rect().size / zoom()
+
+
+## Every frame: `c` covers the screen at the HUD's size. Between whole sizes the art is smoothed, or its pixels come out uneven.
+static func fill(c: Control) -> void:
+	c.scale = Vector2.ONE * zoom()
+	c.size = area(c)
+	c.texture_filter = filter()
+
+
+static func filter() -> CanvasItem.TextureFilter:
+	return CanvasItem.TEXTURE_FILTER_NEAREST if is_equal_approx(zoom(), 1.0) else CanvasItem.TEXTURE_FILTER_LINEAR
+
+
+## Silkscreen in `color` with a dark pixel outline.
+static func text(s: String, color := PixelUi.CREAM) -> Words:
 	var w := Words.new()
-	w.body = body
 	w.color = color
 	w.text = s
 	return w
@@ -163,10 +188,21 @@ static func backing(c: Control, spread := 18) -> void:
 			return
 		var p := PixelUi.px()
 		var r := Rect2(Vector2.ZERO, c.size).grow(spread * p)
-		m.set_shader_parameter("size", r.size)
-		m.set_shader_parameter("art", float(p))
+		var z := c.get_global_transform().get_scale().x
+		m.set_shader_parameter("size", r.size * z)
+		m.set_shader_parameter("art", p * z)
 		c.draw_texture_rect(_white(), r, false))
 	c.queue_redraw()
+
+
+## The dark pixel outline and shadow under Silkscreen words at `at` (their first baseline), `tp` screen pixels thick.
+static func rim(ci: CanvasItem, at: Vector2, s: String, size: int, tp: float, wide := -1) -> void:
+	var f := PixelUi.pixel_font()
+	ci.draw_multiline_string(f, at + Vector2(0, 2 * tp), s, HORIZONTAL_ALIGNMENT_LEFT, wide, size, -1, PixelUi.SHADOW)
+	for x in [-1, 0, 1]:
+		for y in [-1, 0, 1]:
+			if x != 0 or y != 0:
+				ci.draw_multiline_string(f, at + Vector2(x, y) * tp, s, HORIZONTAL_ALIGNMENT_LEFT, wide, size, -1, DARK)
 
 
 static func _white() -> Texture2D:
@@ -187,9 +223,7 @@ class Words extends Control:
 		set(v):
 			color = v
 			queue_redraw()
-	var body := false
-	var k := 1.0    ## a body line larger or smaller than the HUD's
-	var wrap := 0   ## art pixels; a body line wider than this wraps
+	var wrap := 0   ## art pixels; a line wider than this wraps
 	var _k := Vector2i.ZERO
 
 	func _init() -> void:
@@ -199,28 +233,18 @@ class Words extends Control:
 	func _ready() -> void:
 		_measure()
 
-	func _font() -> Font:
-		return UiStyle.font(UiStyle.UI_800) if body else PixelUi.pixel_font()   # kept by UiStyle: a font nobody holds goes as soon as it has drawn, and its letters turn into blocks
-
-	func _size() -> int:
-		if body:
-			return roundi(7.0 * k * PixelUi.px() * PixelUi.TEXT_K[clampi(int(GameState.settings.get("text", 0)), 0, 2)])
-		return 8 * PixelUi.text_px()
-
 	func _measure() -> void:
 		_k = PixelHud.sizes()
-		var f := _font()
-		var s := _size()
-		var edge := 2.0 * (PixelUi.px() if body else PixelUi.text_px())
-		var m: Vector2
-		if body:
-			var mw := wrap * PixelUi.px() if wrap > 0 else -1
-			m = f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, mw, s) if mw > 0 else f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s)
-		else:
-			m = Vector2(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x, 5.0 * PixelUi.text_px())   # the capitals
-		custom_minimum_size = Vector2(ceilf(m.x) + edge, ceilf(m.y) + edge) if text != "" else Vector2.ZERO
+		var tp := PixelUi.text_px()
+		var f := PixelUi.pixel_font()
+		var m := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _wide(), 8 * tp)
+		m.y += 5.0 * tp - f.get_height(8 * tp)   # the last line only as tall as its capitals
+		custom_minimum_size = Vector2(ceilf(m.x) + 2 * tp, ceilf(m.y) + 2 * tp) if text != "" else Vector2.ZERO
 		update_minimum_size()
 		queue_redraw()
+
+	func _wide() -> int:
+		return wrap * PixelUi.px() if wrap > 0 else -1
 
 	func _process(_dt: float) -> void:
 		if _k != PixelHud.sizes():
@@ -229,21 +253,7 @@ class Words extends Control:
 	func _draw() -> void:
 		if text == "":
 			return
-		var f := _font()
-		var s := _size()
-		if body:
-			var t := float(PixelUi.px())
-			var at := Vector2(t, t + f.get_ascent(s))
-			var mw := wrap * PixelUi.px() if wrap > 0 else -1
-			draw_multiline_string_outline(f, at + Vector2(0, t * 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, mw, s, -1, roundi(t * 2.0), PixelUi.SHADOW)
-			draw_multiline_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, mw, s, -1, roundi(t * 1.6), PixelHud.DARK)
-			draw_multiline_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, mw, s, -1, color)
-			return
 		var tp := float(PixelUi.text_px())
 		var at := Vector2(tp, 6.0 * tp)   # the baseline: one pixel of outline, five of capital
-		draw_string(f, at + Vector2(0, 2 * tp), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelUi.SHADOW)
-		for x in [-1, 0, 1]:
-			for y in [-1, 0, 1]:
-				if x != 0 or y != 0:
-					draw_string(f, at + Vector2(x, y) * tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelHud.DARK)
-		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, color)
+		PixelHud.rim(self, at, text, int(8 * tp), tp, _wide())
+		draw_multiline_string(PixelUi.pixel_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, _wide(), int(8 * tp), -1, color)

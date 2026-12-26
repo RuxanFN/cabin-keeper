@@ -2,7 +2,7 @@ class_name MenuPage
 extends Control
 ## The list on a food place's menu (data/menus.gd), drawn into a SubViewport that food_counter.gd lays over the clay board's
 ## blank page: what to have here, what to take home, each with its picture, price and a word about it. The picked row is
-## filled in the menu's own colour. Silkscreen for names, numbers and keys, Nunito for sentences, as the rest of the UI.
+## filled in the menu's own colour. All Silkscreen, as the rest of the UI.
 
 const W := 392.0
 const H := 472.0
@@ -51,13 +51,12 @@ static func picture(name: String) -> Texture2D:
 
 func _draw() -> void:
 	var px: Font = load(PixelUi.PIXEL)
-	var say: Font = load(PixelUi.UI_800)
 	var ink := Color.hex(int(place.ink) << 8 | 255)
 	var accent := Color.hex(int(place.accent) << 8 | 255)
 	var paper := Color.hex(int(place.paper) << 8 | 255)
 	var purse := int(GameState.g.get("coins", 0))
 	draw_rect(Rect2(0, 0, W, H), paper)
-	draw_string(load(PixelUi.UI_800_I), Vector2(0, 25), place.motto, HORIZONTAL_ALIGNMENT_CENTER, W, 18, accent)
+	draw_string(px, Vector2(0, 25), place.motto, HORIZONTAL_ALIGNMENT_CENTER, W, 16, accent)
 	for i: int in place.items.size():
 		var it: Dictionary = place.items[i]
 		var r := _rows[i]
@@ -83,13 +82,13 @@ func _draw() -> void:
 		while x < right - cw - 26:   # the dotted line across to the price
 			draw_rect(Rect2(x, at.y - 2, 2, 2), Color(col, col.a * 0.5))
 			x += 7
-		draw_string(say, at + Vector2(0, 19), it.desc, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(col, col.a * 0.85))
+		draw_string(px, at + Vector2(0, 17), it.desc, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(col, col.a * 0.85))
 	var y := H - 11
 	draw_rect(Rect2(10, H - FOOT, W - 20, 2), Color(accent, 0.5))
 	if sel < 0:
-		draw_string(load(PixelUi.UI_800_I), Vector2(0, y), "Thank you, come again", HORIZONTAL_ALIGNMENT_CENTER, W, 14, ink)
+		draw_string(px, Vector2(0, y), "Thank you, come again", HORIZONTAL_ALIGNMENT_CENTER, W, 16, ink)
 		return
-	draw_string(say, Vector2(12, y), said if said != "" else "E or click to order, Esc to put it back", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent if said != "" else ink)
+	draw_string(px, Vector2(12, y), said if said != "" else "E or click: order · Esc: put it back", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, accent if said != "" else ink)
 	var pw := px.get_string_size(str(purse), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	draw_string(px, Vector2(W - 14 - pw, y), str(purse), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
 	_coin(Vector2(W - 34 - pw, y - 14))

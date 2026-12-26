@@ -41,7 +41,6 @@ func _init(run: SledRun) -> void:
 
 func _ready() -> void:
 	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = PixelUi.theme()
 	_root.visible = false
@@ -134,7 +133,7 @@ func _say(what: String, color: Color) -> void:
 	_pop.size = _pop_tex.get_size()
 	_pop.queue_redraw()
 	var p := PixelUi.px()
-	var vp := _root.get_viewport_rect().size
+	var vp := PixelHud.area(_root)
 	var left := roundf((vp.x - _pop.size.x) / 2.0 / p) * p
 	_pop.modulate.a = 1.0
 	if _pop.has_meta("tw"):
@@ -229,7 +228,8 @@ func _process(dt: float) -> void:
 		_big.clear()
 		_keys_for = ""
 	var p := PixelUi.px()
-	var vp := (_root.get_viewport_rect().size / p).floor()
+	PixelHud.fill(_root)
+	var vp := (PixelHud.area(_root) / p).floor()
 	var e := 1.0 - pow(1.0 - _drop, 3.0)
 	var hop := roundf(sin(_jolt * PI * 3.0) * _jolt * 3.0)
 	_put(_board, Vector2(roundf((vp.x - BOARD.x) / 2.0), roundf((e - 1.0) * (HANG + BOARD.y + 2.0)) + hop), Vector2(BOARD.x, HANG + BOARD.y))
@@ -329,38 +329,12 @@ func _draw_map() -> void:
 	_map.draw_texture(PixelUi.icon("map_sled"), (_on_map(here.x, here.z) - Vector2(4, 4)) * p)
 
 
-## The logo's lettering twice as tall, its corners rounded on the art grid, `hi` on its top half, with an edge of `rim` all round.
+## `PixelUi.big_letters`, the last few kept.
 static func _digits(t: String, color: Color, hi: Color, rim: Color) -> Texture2D:
 	var id := "%s:%s" % [color.to_html(), t]
 	if _big.has(id):
 		return _big[id]
 	if _big.size() > 24:
 		_big.erase(_big.keys()[0])
-	t = t.to_upper().replace("0", "O")   # the logo's nought has a bar through it: at this size it reads as an 8
-	var w := PixelUi.width(t)
-	var src := []
-	for y in 7:
-		var row := ""
-		for ch in t:
-			row += (PixelUi.BIG[ch][y] as String) + "."
-		src.append(row)
-	var on := func(x: int, y: int) -> bool: return y >= 0 and y < 7 and x >= 0 and x < w and src[y][x] == "#"
-	var img := Image.create(w * 2 + 2, 17, false, Image.FORMAT_RGBA8)
-	var ink := {}
-	for y in 7:
-		for x in w:
-			var e: bool = on.call(x, y)
-			for q in 4:   # a corner is cut, or filled in, where both its neighbours differ from it
-				var dx := 1 if q % 2 else -1
-				var dy := 1 if q > 1 else -1
-				var h: bool = on.call(x + dx, y)
-				var v: bool = on.call(x, y + dy)
-				if h if h == v and h != on.call(x - dx, y) and v != on.call(x, y - dy) else e:
-					ink[Vector2i(1 + x * 2 + q % 2, 1 + y * 2 + q / 2)] = true
-	for at: Vector2i in ink:
-		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(0, 2)]:
-			img.set_pixelv((at + d).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE), rim)
-	for at: Vector2i in ink:
-		img.set_pixelv(at, hi if at.y < 8 else color)
-	_big[id] = PixelUi._scaled(img)
+	_big[id] = PixelUi.big_letters(t, color, hi, rim)
 	return _big[id]

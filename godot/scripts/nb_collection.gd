@@ -39,6 +39,7 @@ static func rows() -> Array:
 		["Visitors' shelf", shelf().filter(func(x): return x[1]).size(), shelf().size()],
 		["Arcade prizes", stock.filter(func(s): return int(prizes.get(s.id, 0)) > 0).size(), stock.size()],
 		["Keepsakes", g.get("keepsakes", []).size(), 0],
+		["Postcards", g.get("postcards", []).size(), 0],
 		["Photos", g.get("photos", []).size(), 0],
 	]
 

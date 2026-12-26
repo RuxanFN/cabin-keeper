@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgl7flm668q11"
-path="res://.godot/imported/arrow_a_down.png-0d6876125480ec2f0aff774709fc8abd.ctex"
+uid="uid://ce04voyi8kqx0"
+path="res://.godot/imported/biscuit.png-32014ab2622feb670d005edf8e13a2c8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/arrow_a_down.png"
-dest_files=["res://.godot/imported/arrow_a_down.png-0d6876125480ec2f0aff774709fc8abd.ctex"]
+source_file="res://assets/ui/logo/biscuit.png"
+dest_files=["res://.godot/imported/biscuit.png-32014ab2622feb670d005edf8e13a2c8.ctex"]
 
 [params]
 
