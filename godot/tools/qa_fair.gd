@@ -221,6 +221,7 @@ func _time(name: String, hs: String) -> void:
 		last = now
 	ms.sort()
 	var vp := get_viewport().get_viewport_rid()
-	print("FAIR PERF %s %s: %.0f fps, 1%% worst %.1f ms, %d draws, %d k triangles" % [name, hs, ms.size() / 6.0, ms[int(ms.size() * 0.99)],
+	print("FAIR PERF %s %s: %.0f fps, 1%% worst %.1f ms, %d draws, %d k triangles, %d MB video" % [name, hs, ms.size() / 6.0, ms[int(ms.size() * 0.99)],
 		RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-		RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+		RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])

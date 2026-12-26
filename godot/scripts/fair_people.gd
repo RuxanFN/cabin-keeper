@@ -7,6 +7,7 @@ extends RoadPeople
 const COME := 120.0
 const GO := 150.0
 const TALK_R := 2.6
+const SEEN := 12.0       ## m a rider's blink can be seen from
 
 var place: Node3D
 var staff: Array = []      ## {who, name, role, at: Vector3, yaw, say: [scripts], lean} -> rig, use
@@ -65,12 +66,21 @@ func crowd(dt: float, at: Vector3) -> void:
 		if e.get("rig") == null:
 			_come(e)
 			break
-	for e in staff:
+	for e in staff + walkers:
+		if e.get("rig") == null:
+			continue
+		e["since"] = e.get("since", 0.0) + dt
+		if e.since < TripoSkin.rest(e.rig.root):   # out of view or far off: moved no oftener than their body is posed
+			continue
+		if e.has("path"):
+			_tick_walker(e, e.since)
+		else:
+			_tick_staff(e, e.since)
+		e.since = 0.0
+	for e in sitters:   # a rider's joints never move: from afar only the seat does
 		if e.get("rig") != null:
-			_tick_staff(e, dt)
-	for e in walkers:
-		if e.get("rig") != null:
-			_tick_walker(e, dt)
+			e["sat"] = e.get("sat", 0.0) + dt
+			(e.rig.root as Guest).skin.set_process(e.sat < 2.0 or e.rig.root.global_position.distance_to(at) < SEEN)
 
 
 func _any() -> bool:
@@ -117,6 +127,7 @@ func _leave(e: Dictionary) -> void:
 		e.rig.root.queue_free()
 	e["rig"] = null
 	e["use"] = null
+	e["sat"] = 0.0
 
 
 func talk(e: Dictionary) -> void:
