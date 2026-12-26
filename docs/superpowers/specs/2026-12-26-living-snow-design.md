@@ -1,6 +1,6 @@
 # Living snow: design
 
-Kevin, 2026-12-26. Status: **approved by Kevin, 2026-12-26; parts 1 and 2 built.** Index: [[Home]]. Frame-time history: [[PERF]].
+Kevin, 2026-12-26. Status: **approved by Kevin, 2026-12-26; parts 1 and 2 built, part 3 paused: [[2026-12-26-living-snow-3-buildup]].** Index: [[Home]]. Frame-time history: [[PERF]].
 
 ## Why
 

@@ -257,6 +257,10 @@ func _ready() -> void:
 		var sm: Node = load("res://tools/snow_melt_shots.gd").new()
 		sm.dir = args[args.find("--snow-melt") + 1]
 		add_child(sm)
+	if "--snow-heap" in args:   # the snow lying on things as the night goes on (tools/snow_heap_shots.gd)
+		var hs: Node = load("res://tools/snow_heap_shots.gd").new()
+		hs.dir = args[args.find("--snow-heap") + 1]
+		add_child(hs)
 	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
