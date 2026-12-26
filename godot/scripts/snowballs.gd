@@ -225,7 +225,10 @@ func _physics_process(dt: float) -> void:
 		b.t += dt
 		var to: Vector3 = a + b.v * dt
 		Swing.knock(get_tree(), to, b.v * 0.12, 0.35)   # a lantern or a sign it flies into
-		if _meets(b, a, to) or b.t > 6.0:
+		if KnockOver.struck(get_tree(), a, to, b.v * 0.22):   # a mug, a jar: it goes over and the ball is spent
+			_burst(a, -(b.v as Vector3).normalized())
+			b.t = 99.0
+		if b.t > 6.0 or _meets(b, a, to):
 			b.node.queue_free()
 			balls.remove_at(i)
 		else:

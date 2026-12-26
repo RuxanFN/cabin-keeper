@@ -32,7 +32,8 @@ var _under_sauna: Array[Node3D] = []   ## 1.0 SAUNA.clutter: grass and branches 
 func _ready() -> void:
 	name = "OutsideProps"
 	rocker = put("Prop_rocker", -.85, 4.15, .1, 1.0, .07)
-	_box(-1.2, -.5, 3.85, 4.5)   # the rocker is a seat the porch seats use (port PR for sitting); for now it blocks
+	_box(-1.2, -.5, 3.85, 4.5)   # it blocks, still, while the chair rocks in it
+	Rocking.on(rocker, 0.02)
 	add_child(IcicleDrips.new())   # slow drips off the icicles by the chimney and over the lit windows
 	put("Prop_bootmat", 2.0, 3.55, 0.0, 1.0, .07)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)

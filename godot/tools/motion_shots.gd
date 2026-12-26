@@ -17,6 +17,17 @@ var SPOTS := {
 	"pot": [Vector3(0.5, 1.25, -0.9), Vector3(0.38, 0.8, -2.5), 45.0, func(): Swing.knock(get_tree(), _at(0.38, 0.6, -2.5), Vector3(0.9, 0, 0.3), 1.0)],
 	"tree": [Vector3(2.3, 1.4, 1.5), Vector3(3.2, 1.0, 2.25), 40.0, func(): _brush_tree()],
 	"pail": [Vector3(-2.75, 0.75, -1.85), Vector3(-3.25, 0.2, -2.28), 34.0, func(): _flap_pail()],
+	"rocker": [Vector3(-0.4, 1.1, 0.5), Vector3(-1.8, 0.45, -0.7), 42.0, func(): _rock(0.75)],
+	"porchrocker": [Vector3(1.2, 1.3, 6.2), Vector3(-0.85, 0.6, 4.15), 38.0, func(): _rock(0.75)],
+	"yarn": [Vector3(0.0, 0.8, 0.5), Vector3(-0.5, 0.0, -0.55), 42.0, func(): _yarn().roll(Vector3(1.9, 0, 1.3))],
+	"mug": [Vector3(-1.6, 1.25, 0.4), Vector3(-2.9, 0.55, 1.4), 48.0, func(): _knock("TableMug0", Vector3(0.7, 0, -1.6))],
+	"jars": [Vector3(-2.0, 1.6, -1.6), Vector3(-2.7, 1.3, -2.9), 48.0, func(): _knock("Jars_2", Vector3(0.3, 0, 1.3))],
+	"book": [Vector3(-2.9, 1.3, -0.5), Vector3(-3.9, 0.85, -0.95), 45.0, func(): _knock("Books_0", Vector3(0.9, 0, 0.3))],
+	"kettle": [Vector3(-0.6, 0.8, -1.0), Vector3(-1.0, 0.2, -2.1), 42.0, func(): _knock("Item_kettle", Vector3(0.4, 0, 1.6))],
+	"towel": [Vector3(-2.0, 1.5, -2.1), Vector3(-2.12, 0.7, -2.69), 30.0, func(): Swing.knock(get_tree(), _at(-2.1, 0.65, -2.69), Vector3(1.6, 0, 0), 0.6)],
+	"split": [Vector3(2.4, 1.3, 8.4), Vector3(0.9, 0.4, 6.6), 45.0, func(): _chop()._start_split()],
+	"pile": [Vector3(-3.0, 1.3, 6.6), Vector3(-3.1, 0.5, 4.6), 42.0, func(): _pile()],
+	"quilt": [Vector3(1.5, 1.7, 1.6), Vector3(3.3, 0.8, 0.5), 48.0, func(): _quilt()],
 	"dock": [], "lane": [], "board": [], "sauna": []}
 
 
@@ -77,6 +88,12 @@ func _strip(k: String, stir: Callable) -> void:
 	GameState.n["lantern"] = false
 	GameState.n["handsFree"] = true
 	_cam.make_current()
+	if k == "pile":   # it is black in there at night
+		var l := OmniLight3D.new()
+		l.omni_range = 6.0
+		l.light_energy = 1.5
+		add_child(l)
+		l.global_position = _cam.global_position
 	await get_tree().create_timer(0.4).timeout
 	var tiles := []
 	tiles.append(await _tile())
@@ -145,3 +162,35 @@ func _flap_pail() -> void:
 				GameState.g["fishBag"] = ["perch", "trout", "whitefish"]
 				f.get_parent().get_parent().sync_pail()
 			f.flap(f._fish[0])
+
+
+func _rock(v: float) -> void:
+	for r: Rocking in get_tree().get_nodes_in_group("rockers"):
+		r.w = v
+
+
+func _yarn() -> YarnBall:
+	return _inn.get_node("Cat").yarn
+
+
+func _knock(n: String, v: Vector3) -> void:
+	for k: KnockOver in get_tree().get_nodes_in_group("knockables"):
+		if String(k.piece.name) == n:
+			k.hit(_inn.global_basis * v, k.global_position)
+
+
+func _chop() -> Node:
+	return _inn.find_children("*", "", true, false).filter(func(q): return q.has_method("_start_split"))[0]
+
+
+func _pile() -> void:
+	await get_tree().process_frame
+	GameState.n["pile"] = int(GameState.n.get("pile", 3)) - 1
+	_inn.dress.refresh()
+
+
+func _quilt() -> void:
+	var q := SleeperQuilt.make(0, false)
+	_inn.add_child(q)
+	q.position = Vector3(3.35, 0.2, 0.55)
+	ClothFall.fall(q, SleeperQuilt.billow)

@@ -267,6 +267,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("cat check ok")
+	bad = await load("res://scripts/check_tumble.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("tumble check ok")
 	bad = await load("res://scripts/check_guests.gd").new().run(self, player, inn)   # port PR 6
 	if bad != "":
 		return _use_fail(bad)

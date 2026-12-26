@@ -16,7 +16,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'yarn': 512}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -775,6 +775,19 @@ def sword(p):   # a knight's own, on two iron hooks over an oak board
     s_.P(lambda x, y, z: smax(np.hypot(x + .456, z) - .0300, np.abs(y - Y) - .0125, .006), gold, (-.488, -.424, Y - .014, Y + .014, -.031, .031)); s_.ball((-.456, Y - .0125, 0), (.0150, .0060, .0150), lambda x, y, z: mix(paint(len(x), 0xB42C34), 0xF08A8E, 1 - ss(np.hypot(x + .461, z - .005), .001, .005)))
     s_.line([(-.470, Y - .006, -.024), (-.480, Y - .010, -.060), (-.476, Y - .006, -.096)], .0036, 0xC03A32); s_.ball((-.476, Y - .006, -.098), .0088, 0xE8BE5C); s_.P(lambda x, y, z: smax(np.hypot(x + .476, y - Y + .006) - .0085 - .10 * (-.102 - z) - .0012 * np.sin(np.arctan2(y - Y + .006, x + .476) * 14), np.maximum(z + .102, -.150 - z), .002), stripes(0xC83E34, 0x8E2420, .004, 0), (-.492, -.460, Y - .024, Y + .012, -.150, -.100))
 
+
+# ================================================================ Biscuit's ball of yarn (yarn_ball.gd rolls it and lays its thread out behind)
+@prop('yarn', 'Toy_yarn', .0013)
+def yarn_ball(p):   # wound in bands that cross, each band strands side by side; its middle is the origin
+    c = p.part('YarnBall', 1500); R = .052
+    AX = [np.array(v) / np.linalg.norm(v) for v in ((.2, .1, 1), (1, .3, .2), (-.35, 1, .35), (.8, -.7, .6), (-.6, -.5, .75), (.1, .9, -.8))]
+    def wind(x, y, z):   # (height of the strands, how deep in a gap): each band lies round its own axis, later ones on top
+        n = np.stack([x, y, z], -1) / (np.sqrt(x * x + y * y + z * z)[..., None] + 1e-9); h = np.full(np.shape(x), .0); g = np.zeros(np.shape(x))
+        for i, a in enumerate(AX):
+            t = np.tensordot(n, a, ([-1], [0])); w = .36 + .05 * (i % 3); on = ss(w - np.abs(t), 0, .05); s_ = np.sqrt(np.abs(np.sin(t * 34 + i)))
+            h = h * (1 - on) + on * (.0014 + .0034 * s_ + .0004 * i); g = g * (1 - on) + on * (1 - s_)
+        return h, g
+    c.P(lambda x, y, z: ell(x, y, z, (0, 0, 0), (R - .003,) * 3) - wind(x, y, z)[0], lambda x, y, z: mix(lumpy(0xD2473C, 0xB23028, .4, 60)(x, y, z), 0x6E1A1C, .85 * ss(wind(x, y, z)[1], .35, .95)), (-.058, .058, -.058, .058, -.058, .058))
 
 # ================================================================ build
 def child(o, name, at, parent):

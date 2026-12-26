@@ -74,6 +74,13 @@ static func _drape(x: float, z: float, wall_neg_x: bool) -> Vector3:
 	return Vector3(x, y, z)
 
 
+## ClothFall: a point of the quilt while it is shaken out over them, and at the top of a ripple.
+static func billow(v: Vector3) -> Array:
+	var r := minf(1.0, Vector2(v.x / (W * 0.75), v.z / (L * 0.6)).length())
+	var flat := Vector3(v.x * (1.0 + 0.25 * r), TOP + 0.42 - 0.2 * r * r + 0.03 * sin(v.z * 7.0 + v.x * 4.0), v.z * 1.04)
+	return [flat, v + Vector3(v.x * 0.05, 0.035 + 0.035 * sin(v.z * 9.0 + v.x * 6.0), 0)]
+
+
 static func make(_seed: int, wall_neg_x: bool) -> MeshInstance3D:
 	var x0 := -(W + SIDE * 2.0) / 2.0
 	var z0 := -L / 2.0

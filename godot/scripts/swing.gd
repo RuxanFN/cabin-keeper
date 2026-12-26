@@ -60,6 +60,10 @@ static func knock(tree: SceneTree, at: Vector3, v: Vector3, reach: float) -> voi
 			var far := (s._node.global_position + s._d * s.length).distance_to(at)
 			if far < reach:
 				s.push(v * (1.0 - far / reach))
+	for r: Rocking in tree.get_nodes_in_group("rockers"):   # and a chair on runners
+		var seat := (r.get_parent() as Node3D).global_transform * Rocking.SEAT
+		if r.is_inside_tree() and seat.distance_to(at) < reach + 0.3:
+			r.push(v, at)
 
 
 func push(v: Vector3) -> void:

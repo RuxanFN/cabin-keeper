@@ -7,6 +7,7 @@ extends Node3D
 const SIZE := 1.3        ## as on the mantel
 
 var cat: Cat
+var what := "mouse"      ## what she drops at your feet
 var st := "home"         ## home (on the mantel), fly, floor, mouth
 var at := Vector3.ZERO   ## inn space
 var _from := Vector3.ZERO
@@ -67,6 +68,7 @@ func toss() -> void:
 		best = cat.spot_near(pl.x, pl.z)
 	if best == null:
 		return
+	cat.toy = self
 	_by_you = true
 	_fly(Vector3(pl.x, 1.2, pl.z) if st == "home" else at + Vector3(0, .5, 0), best, .35, .6)
 

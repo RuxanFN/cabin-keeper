@@ -10,6 +10,7 @@ extends Node3D
 ## "Quests.event("pet")` yet (quests.gd lands in PR 12: the TODO is in `petted()`), kittens come from `GameState.g.kittens`
 ## (the night-flow PR sets it on night 13) and `sync_kittens()` makes them.
 
+const TABLE := Vector3(-2.75, 0.8, 1.7)   ## the dining table's top
 const HUB := Vector3(.2, 0, .45)
 const BOUNDS := Rect2(-3.62, -2.45, 7.24, 5.3)
 const WP := [Vector3(.2, 0, .45), Vector3(1.25, 0, 1.55), Vector3(-.9, 0, 1.2), Vector3(2.25, 0, -.1), Vector3(-.8, 0, -.2),
@@ -40,7 +41,9 @@ const TRAIT_PULL := {"shy": .35, "sleepy": .3, "cheerful": .2, "curious": .1, "r
 
 var rig: CatRig
 var kittens: Kittens
-var toy: CatToy
+var toy: CatToy                 ## the one she is playing with: the knitted mouse, or `yarn`
+var yarn: YarnBall
+var _mouse: CatToy
 var play := 0                   ## how many more times she will bat the mouse this round
 var usable: Usable
 var pose := "sleep"
@@ -102,6 +105,7 @@ var _fish := -1                 ## g.fish.total as she last smelled it
 var _bar: CatMeter
 var _fx: Array = []             ## hearts and z's drifting up: [{n: Node3D, v: Vector3, life: float}]
 var _zt := 2.0
+var _mugged := -200.0           ## when she last went for one
 var _clock := 0.0
 static var _heart_tex: ImageTexture
 
@@ -142,8 +146,11 @@ func _ready() -> void:
 	cl.add_child(_bar)
 	kittens = Kittens.new(self)
 	add_child(kittens)
-	toy = CatToy.new(self)
-	add_child(toy)
+	_mouse = CatToy.new(self)
+	add_child(_mouse)
+	yarn = YarnBall.new(self)
+	add_child(yarn)
+	toy = _mouse
 	place_cat()
 	add_to_group("cat")
 	var args := OS.get_cmdline_user_args()
@@ -468,7 +475,9 @@ func place_cat() -> void:
 	knock_seen = false
 	play = 0
 	if toy:
-		toy.home()
+		toy = _mouse
+		_mouse.home()
+		yarn.home()
 	_publish()
 
 
@@ -692,7 +701,7 @@ func chase(by_you := false) -> void:
 		if carried or any_knocking() or not hop.is_empty() or not can_process():
 			return
 		if energy < .15 or (pose == "sleep" and energy < .35):
-			toast(cat_name() + " opens one eye at the mouse, and closes it again. Too sleepy.")
+			toast(cat_name() + " opens one eye at the " + toy.what + ", and closes it again. Too sleepy.")
 			return
 		play = 2 + _rng.randi() % 2
 	if play == 0:
@@ -706,6 +715,14 @@ func chase(by_you := false) -> void:
 	go_to_point(p, {"pose": "crouch", "face_at": toy.at, "timer": 2.0, "pounce": true}, 2.0)
 	mood = "play"
 	mood_t = 8.0
+
+
+## A mug still on the table, null if there is none (or no table to hop on).
+func standing_mug() -> KnockOver:
+	for k: KnockOver in get_tree().get_nodes_in_group("knockables"):
+		if k.kind == "mug" and not k.loose and k.piece.is_visible_in_tree():
+			return k
+	return null
 
 
 ## She has had her fun: with a friend she brings it back, else she leaves it lying and has a wash.
@@ -794,6 +811,10 @@ func decide() -> void:
 		if not kittens.list.is_empty():
 			opts.append(["kittens", 2.0])
 		opts.append(["zoom", 1.1 if energy > .6 else .2])
+		if yarn.st in ["home", "floor"] and yarn.length() < 5.0:
+			opts.append(["yarn", .7])
+		if standing_mug() != null and _clock - _mugged > 240.0:
+			opts.append(["mug", .5])
 	opts.append(["stay", 1.1])
 	var total := 0.0
 	for o in opts:
@@ -859,6 +880,28 @@ func decide() -> void:
 					go_to_point(p, {"pose": "sit" if _rng.randf() < .6 else "loaf", "face": _rng.randf() * TAU, "timer": 7.0 + _rng.randf() * 8.0, "sniff": true})
 					return
 			timer = 5.0
+		"yarn":   # a game of her own
+			toy = yarn
+			yarn.st = "floor"
+			play = 2 + _rng.randi() % 2
+			chase()
+			if path.is_empty():
+				timer = 5.0
+		"mug":   # up on the table, to see what a mug does when it is pushed
+			var k: KnockOver = standing_mug()
+			var m: Vector3 = get_parent().to_local(k.global_position)
+			var edge = spot_near(m.x, m.z, [.75, .9, 1.05])
+			if edge == null:
+				timer = 5.0
+				return
+			_mugged = _clock
+			var from: Vector3 = (Vector3(TABLE.x, m.y, TABLE.z) - m) * Vector3(1, 0, 1)
+			path = plan(Vector3(m.x, TABLE.y, m.z) + from.normalized() * .3, edge)
+			spot = "table"
+			pose = "stand"
+			act = ""
+			max_sp = .75
+			dyn = {"pose": "sit", "face_at": m, "timer": 7.0, "after": "bat", "mug": k}
 		"zoom":   # the zoomies: a dash out and back between a few open patches of floor, then a pounce
 			var stops: Array = WP.filter(func(w): return is_free(w.x, w.z))
 			stops.shuffle()
@@ -989,7 +1032,7 @@ func arrive() -> void:
 			var ahead := position + Vector3(cos(face), 0, -sin(face)) * .3
 			toy.drop(ahead if is_free(ahead.x, ahead.z, .05) else position)
 			meow("mrrp")
-			hint("fetch", cat_name() + " drops the mouse at your feet and looks up at you. Again?")
+			hint("fetch", cat_name() + " drops the " + toy.what + " at your feet and looks up at you. Again?")
 		if d.get("lick", false):
 			do_act("lick", 4.0)
 			look_to = d.face_at + Vector3(0, .12, 0)
@@ -1003,6 +1046,11 @@ func arrive() -> void:
 			mood = "happy"
 			mood_t = 3.0
 			do_act(d.after, 1.3 if d.after == "bat" else 3.5)
+			if d.has("mug") and is_instance_valid(d.mug):
+				get_tree().create_timer(.75).timeout.connect(func():
+					if spot == "table" and not carried:
+						d.mug.hit(global_position.direction_to(d.mug.global_position) * Vector3(1, 0, 1) * 1.3, d.mug.global_position)
+						hint("mug", cat_name() + " pushes a mug off the table and watches it go. It is fine. She looks pleased."))
 			if d.after == "bat":
 				look_to = d.get("face_at", toy.at)
 				look_t = 2.0
@@ -1649,7 +1697,8 @@ func _process(dt: float) -> void:
 			spawn_z(rig.head.global_position + Vector3(0, .12, 0))
 	_fx_step(dt)
 	kittens.update(dt, _clock)
-	toy.update(dt)
+	_mouse.update(dt)
+	yarn.update(dt)
 	_publish()
 
 

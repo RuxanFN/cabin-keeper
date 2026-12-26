@@ -72,6 +72,7 @@ func _ready() -> void:
 	add_child(Cocoa.new())   # kettle, cookies, quilt (port PR 8)
 	add_child(Treats.new())   # skillet, bread, toast, pie, coffee
 	await LoadingScreen.step(0.45)
+	dress.loosen()   # rockers, mugs, jars: what moves when touched
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
 	Boot.pump()
 	add_child(Frost.new())   # frost on the windows and wiping it clear (BUGS C7)
