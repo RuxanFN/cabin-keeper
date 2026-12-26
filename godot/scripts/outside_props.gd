@@ -57,7 +57,11 @@ func _ready() -> void:
 ## For Icicles: every surface of the cabin with icicles in it, the winter's longer ones too.
 func _icy() -> Array:
 	var inn := get_parent()
-	var from: Array = InnDress.meshes(inn.find_child("Cabin_shell", true, false)) + InnDress.meshes(inn.find_child("Cabin_porch", true, false))
+	var from := []
+	for part in ["Cabin_shell", "Cabin_porch"]:   # the inn on its own has no porch
+		var n := inn.find_child(part, true, false)
+		if n:
+			from.append_array(InnDress.meshes(n))
 	for w in get_tree().get_nodes_in_group("winter"):
 		from.append_array(w.ice())
 	var out := []
