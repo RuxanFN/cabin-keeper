@@ -243,7 +243,7 @@ func _lay() -> void:
 			N.append((q + Vector3(0, THREAD * 0.6, 0)).normalized())
 		if i > 0:
 			var b := i * 3
-			for f in [[0, 2], [2, 1]]:
+			for f in [[2, 0], [1, 2]]:
 				I.append_array([b - 3 + f[0], b - 3 + f[1], b + f[1], b - 3 + f[0], b + f[1], b + f[0]])
 	var A := []
 	A.resize(Mesh.ARRAY_MAX)

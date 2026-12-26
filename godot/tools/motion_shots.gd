@@ -19,7 +19,7 @@ var SPOTS := {
 	"pail": [Vector3(-2.75, 0.75, -1.85), Vector3(-3.25, 0.2, -2.28), 34.0, func(): _flap_pail()],
 	"rocker": [Vector3(-0.4, 1.1, 0.5), Vector3(-1.8, 0.45, -0.7), 42.0, func(): _rock(0.75)],
 	"porchrocker": [Vector3(1.2, 1.3, 6.2), Vector3(-0.85, 0.6, 4.15), 38.0, func(): _rock(0.75)],
-	"yarn": [Vector3(0.6, 0.9, 0.7), Vector3(-0.5, 0.0, -0.6), 50.0, func(): _yarn().roll(Vector3(1.9, 0, 1.3))],
+	"yarn": [Vector3(0.0, 0.8, 0.5), Vector3(-0.5, 0.0, -0.55), 42.0, func(): _yarn().roll(Vector3(1.9, 0, 1.3))],
 	"mug": [Vector3(-1.6, 1.25, 0.4), Vector3(-2.9, 0.55, 1.4), 48.0, func(): _knock("TableMug0", Vector3(0.7, 0, -1.6))],
 	"jars": [Vector3(-2.0, 1.6, -1.6), Vector3(-2.7, 1.3, -2.9), 48.0, func(): _knock("Jars_2", Vector3(0.3, 0, 1.3))],
 	"book": [Vector3(-2.9, 1.3, -0.5), Vector3(-3.9, 0.85, -0.95), 45.0, func(): _knock("Books_0", Vector3(0.9, 0, 0.3))],

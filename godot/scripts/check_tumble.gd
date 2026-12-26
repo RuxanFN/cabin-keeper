@@ -35,8 +35,8 @@ func _wait(s: float) -> void:
 func _run(player: Node3D) -> String:
 	var model: Node3D = _inn.get_node("Model")
 	var rocks := get_tree().get_nodes_in_group("rockers").filter(func(r): return _inn.is_ancestor_of(r))
-	if rocks.size() != 2:
-		return "%d rocking chairs, not 2" % rocks.size()
+	if rocks.is_empty():   # the one on the porch is only in the mountain inn
+		return "no rocking chair"
 	for r: Rocking in rocks:
 		var chair: Node3D = r.get_parent()
 		var rest := chair.transform
