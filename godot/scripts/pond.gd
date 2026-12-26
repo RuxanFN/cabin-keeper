@@ -319,6 +319,10 @@ func _build_dock() -> void:
 		own.scale = Vector3.ONE * 0.82
 		old.get_parent().add_child(own)
 		Hands.glow_lantern(own, 1.8)
+		var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
+		var glow := d.find_child("DockLamp", true, false) as Node3D
+		if glow:
+			glow.reparent(sw.get_parent())   # its light swings with it
 	var l := d.find_child("DockLamp", true, false)
 	if l:
 		lamp = OmniLight3D.new()
