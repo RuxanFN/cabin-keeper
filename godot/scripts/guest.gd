@@ -1821,6 +1821,7 @@ func _quilt(wall_neg_x: bool) -> void:
 	if blanket == null:
 		blanket = SleeperQuilt.make(mgr.guests.find(self) * 3 + 2, wall_neg_x)
 		mgr.add_child(blanket)
+		ClothFall.fall(blanket, SleeperQuilt.billow)
 	var qf := _quilt_fit()
 	blanket.position = Vector3(bed_at[0], bed_at[1] - (qf.y - 1.0) * 0.22, bed_at[2])   # a taller quilt's hems stay down on the bed
 	blanket.scale = Vector3(qf.x, qf.y, 1.12)

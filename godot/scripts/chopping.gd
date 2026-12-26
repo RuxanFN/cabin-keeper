@@ -44,6 +44,8 @@ var _rng := RandomNumberGenerator.new()
 var _log_r := 0.06                       ## the block log's radius, from its model
 var _pieces: Array = []                  ## the split log's three wedges in flight (1.0 MG.split.pcs)
 var _piece_root: Node3D
+var _stump: StaticBody3D                 ## what they land on
+const SPLIT_LAYER := 1 << 10             ## theirs alone
 var _crack: MeshInstance3D               ## the crack that opens in the log's top with each blow that does not split it (1.0 logCrack)
 var _kick := 0.0                         ## (felling.gd's blows and falls add to it too) camera shake left from the last blow (1.0 player.shake)
 
@@ -384,87 +386,97 @@ func _log_materials() -> Array:
 
 func _start_split() -> void:
 	for P in _pieces:
-		P.node.queue_free()
+		P.body.queue_free()
 	_pieces.clear()
+	if _stump == null:
+		_ground()
 	var mats := _log_materials()
 	var mesh := _wedge(mats[0], mats[1])
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = mesh.get_faces()
 	var base := _log.rotation.y
 	for i in 3:
 		var a := base + i / 3.0 * TAU + (_rng.randf() - 0.5) * 0.3
-		var sp := 1.0 + _rng.randf() * 0.5
+		var out := Vector3(cos(a), 0, sin(a))
+		var b := RigidBody3D.new()
+		b.mass = 1.6
+		b.collision_layer = SPLIT_LAYER
+		b.collision_mask = SPLIT_LAYER
+		b.angular_damp = 0.7
+		b.contact_monitor = true
+		b.max_contacts_reported = 2
+		b.physics_material_override = PhysicsMaterial.new()
+		b.physics_material_override.bounce = 0.24
+		b.physics_material_override.friction = 0.55
+		var cs := CollisionShape3D.new()
+		cs.shape = hull
+		b.add_child(cs)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
-		mi.position = Vector3(cos(a) * 0.04, LOG_Y, sin(a) * 0.04)
-		mi.rotation = Vector3(0, -a, 0)
-		_piece_root.add_child(mi)
-		_pieces.append({"node": mi, "a": a, "v": Vector3(cos(a) * sp, 1.7 + _rng.randf() * 0.8, sin(a) * sp), "tilt": 0.0, "tv": -(6.0 + _rng.randf() * 4.0),
-			"spin": (_rng.randf() - 0.5) * 9.0, "rest": 0.0, "done": false, "fly": -1.0, "bounces": 0, "hold": 0.07, "from": Vector3.ZERO})
+		b.add_child(mi)
+		b.transform = Transform3D(Basis(Vector3.UP, -a), Vector3(0, LOG_Y + 0.004, 0) + out * 0.046)
+		_piece_root.add_child(b)
+		b.reset_physics_interpolation()
+		b.linear_velocity = global_basis * (out * _rng.randf_range(0.8, 1.5) + Vector3.UP * _rng.randf_range(0.9, 1.7))
+		b.angular_velocity = global_basis * (Vector3(sin(a), 0, -cos(a)) * -_rng.randf_range(3.0, 6.0) + Vector3.UP * _rng.randf_range(-3.0, 3.0))   # its top goes over outward
+		b.body_entered.connect(func(o: Node):
+			if o is StaticBody3D and not _tumbled:   # one recording holds all three pieces coming down
+				_tumbled = true
+				Sfx.play("halves_tumble"))
+		_pieces.append({"body": b, "node": mi, "t": 0.0, "rest": 0.0, "fly": -1.0, "from": Vector3.ZERO, "done": false})
 	_kick = maxf(_kick, 2.0)
 
 
+## What the split pieces land on and roll over: the stump and the packed snow round it, theirs alone.
+func _ground() -> void:
+	_stump = StaticBody3D.new()
+	_stump.collision_layer = SPLIT_LAYER
+	_stump.collision_mask = 0
+	for k in [[BoxShape3D.new(), Vector3(0, -0.47, 0)], [CylinderShape3D.new(), Vector3(0, (LOG_Y - 0.225) * 0.5, 0)]]:
+		var cs := CollisionShape3D.new()
+		cs.shape = k[0]
+		cs.position = k[1]
+		_stump.add_child(cs)
+		if k[0] is BoxShape3D:
+			k[0].size = Vector3(12, 1, 12)
+		else:
+			k[0].radius = 0.3
+			k[0].height = LOG_Y - 0.225
+	_piece_root.add_child(_stump)
+
+
+## They tumble off the block and roll until they lie still (or 3.5 s), then are gathered one after the other.
 func _update_split(dt: float) -> void:
 	if _pieces.is_empty():
 		return
 	var all_done := true
 	for i in _pieces.size():
 		var P: Dictionary = _pieces[i]
-		var p: MeshInstance3D = P.node
+		var b: RigidBody3D = P.body
 		if P.done:
 			continue
 		all_done = false
 		if P.fly >= 0.0:   # a little hop and a pop: collected
 			P.fly += dt / 0.3
 			var k: float = minf(1.0, P.fly)
-			p.position.y = P.from.y + sin(k * PI) * 0.18
-			p.scale = Vector3.ONE * (1.0 + k * 0.6 if k < 0.35 else maxf(0.0, 1.21 * (1.0 - (k - 0.35) / 0.65)))
-			p.rotation.y += dt * 10.0
+			b.position = P.from + Vector3(0, sin(k * PI) * 0.18, 0)
+			P.node.scale = Vector3.ONE * (1.0 + k * 0.6 if k < 0.35 else maxf(0.0, 1.21 * (1.0 - (k - 0.35) / 0.65)))
+			P.node.rotation.y += dt * 10.0
 			if k >= 1.0:
 				P.done = true
-				p.visible = false
+				b.visible = false
 				Sfx.play("tick")
 			continue
-		if P.hold > 0.0:   # the pieces ease apart before they fly
-			P.hold -= dt
-			var k: float = 1.0 - P.hold / 0.07
-			p.position.x = cos(P.a) * (0.04 + k * 0.03)
-			p.position.z = sin(P.a) * (0.04 + k * 0.03)
-			p.rotation.z = -k * 0.12
-			continue
-		var r: float = Vector2(p.position.x, p.position.z).length()
-		var ext: float = absf(cos(P.tilt)) * 0.225 + absf(sin(P.tilt)) * 0.449 * _log_r   # how far its lowest point hangs below its middle
-		var floor_y: float = (LOG_Y - 0.225 if r < 0.36 else 0.03) + ext
-		if P.rest <= 0.0 or p.position.y > floor_y + 0.001:
-			if P.v.length_squared() > 0.01:
-				p.rotation.y += P.spin * dt
-			P.v.y -= 9.8 * dt
-			p.position += P.v * dt
-			P.tilt = maxf(-PI / 2.0, P.tilt + P.tv * dt)
-			p.rotation.z = P.tilt
-			if p.position.y <= floor_y:
-				p.position.y = floor_y
-				if P.bounces < 2 and absf(P.v.y) > 0.7:
-					P.bounces += 1
-					P.v.y = absf(P.v.y) * (0.34 if P.bounces == 1 else 0.2)
-					P.spin *= 0.4
-					P.tv *= -0.5
-					P.v.x *= 0.45
-					P.v.z *= 0.45
-					if not _tumbled:   # one recording holds all three pieces coming down
-						_tumbled = true
-						Sfx.play("halves_tumble")
-				else:
-					P.v = Vector3.ZERO
-					P.tilt = -PI / 2.0
-					p.rotation.z = P.tilt
-					P.rest += dt
-		else:
+		P.t += dt
+		if b.linear_velocity.length() + b.angular_velocity.length() * 0.05 < 0.12:
 			P.rest += dt
-		if P.rest > 0.55 + i * 0.12:
+		if P.rest > 0.6 + i * 0.14 or P.t > 3.5 + i * 0.14:
 			P.fly = 0.0
-			P.from = p.position
+			P.from = b.position
+			b.freeze = true
 	if all_done:
 		for P in _pieces:
-			P.node.queue_free()
+			P.body.queue_free()
 		_pieces.clear()
 
 

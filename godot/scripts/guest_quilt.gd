@@ -137,6 +137,13 @@ static func wrap(g) -> MeshInstance3D:
 	return mi
 
 
+## ClothFall: a point of the quilt while it is swung round their shoulders, and at the top of a ripple. `box`: the quilt's own.
+static func billow(v: Vector3, box: AABB) -> Array:
+	var t := clampf((box.end.y - v.y) / maxf(box.size.y, 0.01), 0.0, 1.0)   # 0 at the neck, 1 at the hem
+	var out := Vector3(v.x, 0, v.z).normalized()
+	return [v + out * (0.03 + 0.17 * t) + Vector3.UP * (0.04 + 0.2 * t), v + out * t * (0.022 + 0.02 * sin(atan2(v.x, v.z) * 6.0))]
+
+
 ## knees: a folded corner of the same quilt laid over the thighs and falling past the shins
 static func _lap(g) -> void:
 	var p: Node3D = g.person

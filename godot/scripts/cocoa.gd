@@ -603,7 +603,9 @@ func give_blanket(g) -> bool:
 	if not _n().get("blanket") or not g.receive("blanket"):
 		return false
 	_n()["blanket"] = false
-	GuestQuilt.wrap(g)
+	var shawl := GuestQuilt.wrap(g)
+	if shawl:
+		ClothFall.fall(shawl, GuestQuilt.billow.bind(shawl.get_aabb()))
 	g.say(BLANKET_LINES.pick_random())
 	return true
 

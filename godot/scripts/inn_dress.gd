@@ -102,6 +102,8 @@ const WINSNOW := preload("res://assets/models/window_snow.glb")
 var _libs := {}
 var _gated: Array = []                 ## [{node, gate}]
 var _pile: Array[Node3D] = []
+var _settling: PileSettle
+var _piled := -1
 var _args := OS.get_cmdline_user_args()
 var _rng := RandomNumberGenerator.new()
 
@@ -427,6 +429,38 @@ func _table_things() -> void:
 					ClayLook.tint(m, s, spots[i][1])
 			if m.name == "CocoaTop" and i > 0:
 				m.visible = false
+
+
+## Once all of it is in the tree (inn.gd): what rocks, and what can be knocked over.
+func loosen() -> void:
+	var rocker := model.get_node_or_null("Item_rocker") as Node3D
+	if rocker:
+		Rocking.on(rocker)
+	for n in ["TableMug0", "TableMug1"]:
+		_knock(model.get_node_or_null(n), "mug", 0.35)
+	_knock(model.get_node_or_null("Item_kettle"), "tin", 0.9)
+	var spices := model.get_node_or_null("Decor_spices")
+	if spices:   # ten jars in two rows, one mesh
+		var wants := []
+		for i in 10:
+			var x := -0.208 + (i % 5) * 0.104
+			wants.append(func(b: AABB): return b.size.y > 0.06 and absf(b.get_center().x - x) < 0.03 and (b.position.y > 0.15) == (i > 4))
+		for j in MeshParts.apart(spices.get_node("Jars"), wants):
+			_knock(j, "jar", 0.2)
+	var books := model.get_node_or_null("Decor_books")
+	if books:   # the last one of the row, on its own
+		_knock(MeshParts.apart(books.get_node("Books"), [func(b: AABB): return b.size.y > 0.15 and b.position.x > 0.03])[0], "book", 0.5)
+	var counter := model.get_node_or_null("Treat_counter")
+	if counter:   # the towel over its rail
+		for m in meshes(counter):
+			var towel := MeshParts.apart(m, [func(b: AABB): return b.position.x > 0.545 and absf(b.size.z - 0.15) < 0.01])[0] if m.mesh.get_aabb().size.x > 1.0 else null
+			if towel:
+				Swing.hook(towel, Vector3(0.56, 0.79, 0.0), {"length": 0.14, "damp": 1.6, "most": 0.2, "free": 0.35, "axis": Vector3.BACK})
+
+
+func _knock(n: Node, sort: String, heavy: float) -> void:
+	if n:
+		model.add_child(KnockOver.make(n, sort, heavy))
 
 
 func _aabb_in(m: MeshInstance3D, space: Node3D) -> AABB:
@@ -951,6 +985,12 @@ func refresh() -> void:
 	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)) * 4)
 	for i in _pile.size():
 		_pile[i].visible = i < show
+	if _piled >= 0 and show != _piled and absi(show - _piled) <= 4 and _pile[0].is_inside_tree():   # one taken or laid on
+		if _settling == null:
+			_settling = PileSettle.new()
+			model.add_child(_settling)
+		_settling.stir(_pile, _piled, show)
+	_piled = show
 
 
 ## 1.0 lights the tree: Bulb* and Star materials emit their own colour, ornaments and garland a faint .18 of it.
