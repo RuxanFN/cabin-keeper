@@ -20,7 +20,7 @@ const HOLD := {
 	"papercoffee": {"by": "two", "k": 1.2, "sip": true}, "slush": {"by": "two", "k": 1.1, "sip": true}, "soda": {"by": "two", "k": 1.05, "sip": true},
 	"shake": {"by": "two", "k": 1.0, "sip": true}, "chili": {"by": "two", "k": 1.2, "sip": true, "tip": 0.35},
 	"sundae": {"by": "two", "k": 1.0}, "popcorn": {"by": "two", "k": 1.1}, "burger": {"by": "two", "k": 1.25, "tip": 0.2}, "fries": {"by": "two", "k": 1.2},
-	"pancakes": {"by": "palm", "k": 0.95}, "pieslice": {"by": "palm", "k": 1.0}, "cinnamonroll": {"by": "palm", "k": 1.3}, "muffin": {"by": "palm", "k": 1.3},
+	"pancakes": {"by": "palm", "k": 1.2}, "pieslice": {"by": "palm", "k": 1.25}, "cinnamonroll": {"by": "palm", "k": 1.3}, "muffin": {"by": "palm", "k": 1.3},
 	"croissant": {"by": "palm", "k": 1.3}, "donut": {"by": "palm", "k": 1.3}, "grilledcheese": {"by": "palm", "k": 1.15, "turn": PI},
 	"hotdog": {"by": "palm", "k": 1.2}, "slice": {"by": "palm", "k": 1.1}, "knots": {"by": "palm", "k": 1.2},
 	"cone": {"by": "fist", "k": 1.25, "at": 0.05}, "lolly": {"by": "fist", "k": 1.35, "at": 0.03},

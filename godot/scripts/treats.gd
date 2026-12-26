@@ -12,6 +12,8 @@ const BOWL_AT := Vector3(-2.72, 0.882, -2.605)   ## where the dough rises, clear
 const PIE_AT := Vector3(-2.44, 0.86, -2.59)
 const COFFEE_AT := Vector3(-2.245, 0.86, -2.70)
 const RISE := 25.0            ## seconds for the dough to rise by a going fire
+const IN_HAND := 1.0          ## a plate's size in your hands (held things are near the eye)
+const IN_LAP := 1.35          ## and in a guest's, whose mittens are big
 const MOST := 2               ## extras one guest takes in a night
 ## `one`: what a guest is handed; `many`: the plate; `meal`: a supper; `sweet`: answers a sweet tooth; `dairy`; `body`: warmth from eating one.
 const KINDS := {
@@ -385,7 +387,7 @@ func _build(hands: Hands) -> Node3D:
 	var o := plate(h.k, int(h.left))
 	if o == null:
 		return null
-	o.scale = Vector3.ONE * 0.6
+	o.scale = Vector3.ONE * IN_HAND
 	o.position = Vector3(-0.04, 0.0, 0.03)
 	o.rotation = Vector3(0.5, -0.4, 0)
 	g.add_child(o)
