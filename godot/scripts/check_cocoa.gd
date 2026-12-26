@@ -323,7 +323,8 @@ func _run(host: Node) -> String:
 	var sh = g.get_meta("shawl_mesh") if g.has_meta("shawl_mesh") else null
 	if not g.shawl or n.blanket or sh == null or sh.get_parent() != g.torso:
 		return "the quilt did not go round the guest (shawl=%s, blanket=%s, mesh=%s)" % [g.shawl, n.blanket, sh]
-	var bb: AABB = sh.mesh.get_aabb()
+	var cloth: ClothFall = sh.get_node_or_null("ClothFall")   # still falling: the quilt it ends as
+	var bb: AABB = (cloth._mesh if cloth else sh.mesh).get_aabb()
 	if bb.size.y < 0.3 or bb.size.y > 0.9 or bb.size.x < 0.2 or bb.size.x > 1.6 or not bb.size.is_finite():
 		return "the draped quilt is %s big" % bb.size
 	if g.pending().has("cold"):

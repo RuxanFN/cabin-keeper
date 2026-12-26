@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://didysdqp7c66q"
-path="res://.godot/imported/clay_yarn_YarnClay.webp-67fcf379957b8e13bfb8e7675bde09b0.ctex"
+path.bptc="res://.godot/imported/clay_yarn_YarnClay.webp-67fcf379957b8e13bfb8e7675bde09b0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d837f499cdbde47bb9e95d91cadbde0a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_yarn_YarnClay.webp"
-dest_files=["res://.godot/imported/clay_yarn_YarnClay.webp-67fcf379957b8e13bfb8e7675bde09b0.ctex"]
+dest_files=["res://.godot/imported/clay_yarn_YarnClay.webp-67fcf379957b8e13bfb8e7675bde09b0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
