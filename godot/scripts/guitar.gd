@@ -16,7 +16,7 @@ const BAKED := [0, 3, 6]                     ## frets with a sample; the rest ar
 const CHORDS := {
 	"G": "320003", "C": "x32010", "D": "xx0232", "Em": "022000", "Am": "x02210", "D7": "xx0212",
 	"A": "x02220", "E": "022100", "Dm": "xx0231", "F": "133211", "E7": "020100", "A7": "x02020",
-	"G7": "320001", "Bm": "x24432", "F#m": "244222", "Bm7": "x20202", "C#m": "x46654", "Cmaj7": "x32000",
+	"G7": "320001", "B7": "x21202", "Bm": "x24432", "F#m": "244222", "Bm7": "x20202", "C#m": "x46654", "Cmaj7": "x32000",
 	"Fmaj7": "xx3210", "Dsus2": "xx0230", "Dsus4": "xx0233", "Asus2": "x02200", "Cadd9": "x32030", "Em7": "022030"}
 const WHEELS := [["G", "C", "D", "Em", "Am", "D7"], ["A", "E", "Dm", "F", "E7", "A7"], ["G7", "Bm", "F#m", "Bm7", "C#m", "Cmaj7"], ["Fmaj7", "Dsus2", "Dsus4", "Asus2", "Cadd9", "Em7"]]
 ## Old tunes, nobody's: a chord and how many bars it lasts, one strum a bar

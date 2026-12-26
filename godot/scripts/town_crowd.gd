@@ -75,6 +75,9 @@ func spots(hour: float) -> Array:
 		var s := {"name": n, "pos": P.pos, "yaw": P.yaw, "pose": "sit" if P.pose == "sit" else "stand", "shop": P.shop}
 		if n.begins_with("bench_") or n == "square" or n == "bridge_rail" or n.ends_with("_door_in"):
 			pass
+		elif n.begins_with("listen_"):   # round the bandstand, while there is something to hear
+			if not _life().busker.playing():
+				continue
 		elif n.ends_with("_door_out") and P.shop != "gas":   # a window to browse, beside the door, not in it
 			if not _browse.has(n):
 				_browse[n] = _on_mesh(P.pos + Vector3(cos(P.yaw), 0, -sin(P.yaw)) * 1.2)
@@ -314,7 +317,8 @@ func _pick_spot(me: Guest, at: Vector3, h: float, dog: bool) -> Dictionary:
 			return false
 		var d := at.distance_to(life.to_global(s.pos))
 		return d > 4.0 and d < 60.0 and not taken.has(s.name) and not _crowded(life.to_global(s.pos), me))
-	return {} if ok.is_empty() else ok.pick_random()
+	var hear := ok.filter(func(s): return String(s.name).begins_with("listen_"))
+	return {} if ok.is_empty() else (hear if hear and randf() < 0.5 else ok).pick_random()
 
 
 func _walk(w: Guest, to: Vector3) -> void:
@@ -395,6 +399,10 @@ func _physics_process(tick: float) -> void:
 			if not st.has("with"):
 				st.t -= dt   # nobody leaves mid-chat
 			var mate = st.get("with", st.get("mate"))
+			if mate == null and String(st.spot.name).begins_with("listen_"):
+				mate = _life().busker.body
+				st.idle.do = "listen"   # they came for the music, not to talk
+				st.idle.left = 1.0
 			if st.sit_k >= 0.0 and st.sit_k < 1.0:
 				st.sit_k = minf(1.0, st.sit_k + dt / 0.8)
 				var k: float = st.sit_k * st.sit_k * (3.0 - 2.0 * st.sit_k)

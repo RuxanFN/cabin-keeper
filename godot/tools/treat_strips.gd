@@ -1,10 +1,10 @@
 extends RefCounted
 ## Frame strips of the treat pads (CozyTreat), played by a scripted hand, like pad_strips.gd. Runs headless, one pad or all:
-## godot_console --headless --path godot --script tools/run_late.gd -- treat_strips.gd <out dir> [skillet fish bread score mallow sausage cheesetoast pie coffee pick oven]
+## godot_console --headless --path godot --script tools/run_late.gd -- treat_strips.gd <out dir> [skillet fish bread score mallow sausage cheesetoast pie coffee pick oven syrup]
 
 const DT := 1.0 / 60.0
 const Check := preload("res://scripts/check_treats.gd")   ## its hand plays them
-const ALL := ["skillet", "fish", "bread", "score", "mallow", "sausage", "cheesetoast", "pie", "coffee", "pick", "oven"]
+const ALL := ["skillet", "fish", "bread", "score", "mallow", "sausage", "cheesetoast", "pie", "coffee", "pick", "oven", "syrup"]
 var out := ""
 
 
@@ -128,3 +128,8 @@ func _oven() -> void:
 				pad.draw_oven(DT, "ready", b, ["bread", "pie"][r], 5, Cocoa.LOAVES, i + f * DT)
 			sheet.blend_rect(pad.img, Rect2i(0, 0, CozyPad.W, CozyPad.H), Vector2i(i * (CozyPad.W + 4), r * (CozyPad.H + 4)))
 	sheet.save_png(out + "/strip_oven.png")
+
+
+func _syrup() -> void:
+	var pad := CozySyrup.new()
+	_strip("syrup", pad, 40.0, [0.4, 3.0, 8.0, 13.0, 15.0, 16.5, 17.6, 18.0, 19.5, 20.0, 21.0, 23.5], _play.bind(pad))
