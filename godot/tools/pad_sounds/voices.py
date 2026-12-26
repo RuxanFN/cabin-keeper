@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from cast import CAST, G, M, SAME, rows, slug
+from cast import CAST, G, M, NUDGE, SAME, rows, slug
 from cut import HERE, PEAK, RATE, db, envelope, read
 
 LONG = .12      # s, the longest syllable: they are played 1.2 to 1.5 times as fast
@@ -90,7 +90,7 @@ def main(raw):
             bad.append(f'{name}: only {n} syllables with a pitch')
             continue
         print(f'{name}: {n} syllables, {hz:.0f} Hz')
-        index[name] = [slug(name), speed, 'm' if speed in (M, G) else 'f']
+        index[name] = [slug(name), round(speed * NUDGE.get(name, 1), 3), 'm' if speed in (M, G) else 'f']
         with wave.open(str(out / f'{slug(name)}.wav'), 'wb') as w:
             w.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
             w.writeframes(np.rint(x * 32767).astype('<i2').tobytes())
