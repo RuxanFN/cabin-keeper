@@ -1,11 +1,12 @@
 # The KC Interactive splash
 
-121 frames at 30 fps, 1920x1080, made from the game's own cat, cabin, pines and lantern. The first version is in `../splash/`.
+121 frames at 30 fps, 2560x1440, made from the game's own cat, cabin, pines, lantern, string lights and candles. The first version is in `../splash/`.
 
 1. Run `build.py` inside Blender 5.3 (Text editor, or the MCP server). It builds the whole scene, in named collections, from `room.py`,
-   `globe.py`, `biscuit.py` (keys from `biscuit_pose.json`, which `biscuit_pose.gd` writes from the game's cat rig), `snow.py`,
+   `globe.py`, `cozy.py` (string lights, candles, the picture, the cocoa's steam), `biscuit.py` (keys from `biscuit_pose.json`, which `biscuit_pose.gd` writes from the game's cat rig), `snow.py`,
    `world.py` and `shot.py` (camera, lights, render settings). Save it here as `kc_splash.blend` (not in git).
 2. Render: `blender -b kc_splash.blend -P render.py -- <this folder>/frames 100 <samples>`. A half-size preview: `preview 50 32`.
+   To make her keys again (after a change to her rig), see the top of `biscuit_pose.gd`; the picture on the wall: `python picture.py`.
 3. `python pack.py` writes `godot/assets/splash/globe.bin`; `python sound.py` writes `splash.wav`.
 4. The Godot logo screen: `godot_screen.py`.
 

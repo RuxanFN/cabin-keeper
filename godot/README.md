@@ -36,6 +36,9 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while
     loading, something new needs a bigger or a fifth one.
+  - The finished scene's first draws, hidden by the curtain, are made at a quarter size (`LoadingScreen.UNSEEN_SCALE`), and at full size again just
+    before the curtain lifts: at full size they held up the card for 25 to 50 ms at a time, and the train with it. Measure with
+    `--qa-startup` only while no other game or Blender runs on the PC: that alone makes it fail.
   - Neither `Quality` nor `GameState` may name a heavy script (`Fire`, `PerfTune`...): it made every start 5 s longer, twice over.
   - The see-through window needs `display/window/per_pixel_transparency/allowed` in `project.godot`; without it the fades go to black.
   - What the loading screen waits for overlaps (Kevin, 2026-12-25: it took 33 s, now 15): the title starts reading the inn, road and town
