@@ -127,6 +127,8 @@ func run(host: Node) -> String:
 	var sky_code := (load("res://shaders/sky.gdshader") as Shader).code
 	if not (sky_code.contains("vec4 clouds(") and sky_code.contains("uCover")) or sky_code.contains("spark"):
 		return "sky.gdshader lost its volumetric clouds (or grew sparkle)"
+	if not sky_code.contains("aurora_foot(") or sky_code.contains("fract(sin("):
+		return "sky.gdshader lost its aurora curtains, or hashes with sin() again (hard vertical seams in the lights)"
 	var q3 := StandardMaterial3D.new()
 	Hands.wool(q3)
 	if not q3.rim_enabled or q3.rim >= mitt.rim or not Hands.WOOL.has("Q3") or not Hands.WOOL.has("RugA"):

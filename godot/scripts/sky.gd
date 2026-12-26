@@ -171,9 +171,13 @@ func _shots(dir: String) -> void:
 		["sky_midnight.png", 24.0, Vector3(9, 2.2, 17), Vector3(1, 3.5, 4)],
 		["sky_dawn.png", 29.6, Vector3(9, 2.2, 17), Vector3(1, 2.5, 4)],
 		["sky_midnight_stars.png", 26.0, Vector3(3, 1.6, 12), Vector3(-6, 12, -10)],
+		["sky_aurora.png", 24.0, Vector3(9, 1.7, 14), Vector3(5, 7.0, -10)],
 		["sky_inn_midnight.png", 24.0, Vector3(0.6, 1.6, 0.6), Vector3(-2.5, 1.9, -2.9)],
 	]
+	var args := OS.get_cmdline_user_args()
 	for v in views:
+		if "--event" in args:   # `--event fog`; every time, the night sets up its own
+			GameState.n["event"] = args[args.find("--event") + 1]
 		NightClock.hold = v[1]
 		cam.look_at_from_position(v[2], v[3])
 		for i in 6:
