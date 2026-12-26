@@ -147,11 +147,10 @@ static var _icons := {}
 
 func icon(name: String, cx: float, cy: float, size: float, faded := false) -> void:
 	var img := (load("res://assets/px/%s.png" % name) as Texture2D).get_image()
-	if img == null or img.get_width() < 2:
-		return   # a headless run has no pictures
 	var s := int(maxf(1.0, roundf(size / img.get_width()))) * img.get_width()
 	var key := "%s %d" % [name, s]
 	if not _icons.has(key):
+		img = img.duplicate()   # headless, get_image() is the texture's own image, not a copy
 		if img.is_compressed():
 			img.decompress()
 		img.resize(s * RES, s * RES * img.get_height() / img.get_width(), Image.INTERPOLATE_NEAREST)
