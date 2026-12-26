@@ -134,7 +134,7 @@ func start_night(fresh: bool) -> void:
 	if n.challenge != "":
 		var ch: Dictionary = NightEvents.CHALLENGES[n.challenge]
 		_later(6.5, "Bonus tonight: %s (+%d coins)." % [String(ch.text).replace("the cat", GameState.g.catName), ch.bonus])
-	if not n.open:
+	if not n.open and not Wake.on():
 		_later(2.6, "Morning, and the sign on the door says Closed. Chop, fish, drive into town while it is light. Flip it to Open when you are ready for the night."
 			if float(n.day) < 19.5 else "The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.")
 
@@ -149,7 +149,7 @@ func apply_plan() -> void:
 	n.event = g.plan.event if g.plan.event else ""
 	n.challenge = g.plan.challenge if g.plan.challenge else ""
 	n.storm = Fire.storm()
-	n.open = GameState.tut_active()   # the first night's lesson opens up for you; every other night starts closed
+	n.open = GameState.tut_active() and (Wake.did("open") or not Wake.on())   # the first night you turn the sign once the inn is awake
 	n.signLate = GameState.has_up("innsign") and randf() < 0.45   # the lantern sign draws a late traveler about every other night
 	if n.event == "drift":
 		n.driftAt = 70.0 + randf() * 90.0
@@ -245,7 +245,7 @@ func _find_bulbs() -> void:
 func _apply_power() -> void:
 	var on := NightEvents.power_on()
 	for b in _bulbs:
-		b[0].emission_energy_multiplier = b[1] if on else 0.0
+		b[0].emission_energy_multiplier = b[1] * Wake.power() if on else 0.0
 
 
 # ---------------------------------------------------------------- the drift against the door
@@ -345,9 +345,12 @@ func open_for_the_night() -> void:
 	if GameState.n.get("open", false):
 		return
 	GameState.n.open = true
+	if Wake.on() and not Wake.did("open"):
+		HangSign.drop(self, "The inn is open")
+		Wake.finish("open")
 	Sfx.play("wood")
 	get_tree().create_timer(0.12).timeout.connect(func(): Sfx.play("ding"))
-	_toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
+	if not GameState.tut_active(): _toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
 	if float(GameState.n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and player and not skip_cine:
 		_start_open_lapse()
 
@@ -423,7 +426,7 @@ func can_sleep() -> bool:
 
 
 func _bed_label() -> String:
-	if cine or GameState.n.get("over", false):
+	if cine or GameState.n.get("over", false) or Wake.on() and not Wake.did("open"):   # no sleep in a cold, empty inn
 		return ""
 	if can_sleep():
 		return "E: sleep until morning"
@@ -446,6 +449,7 @@ func sleep() -> void:
 	if GameState.tut_active():
 		g.tutDone = true
 		g.tutReplay = false
+		g.shelves = null
 	g.learned.bed = true
 	GameState.n.slept = true
 	end_night(true)

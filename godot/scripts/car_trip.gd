@@ -91,6 +91,8 @@ func _may(chance: float, kind: String) -> bool:
 	if _force == kind:
 		_force = ""
 		return true
+	if Wake.on():   # no trouble on your very first drive
+		return false
 	return not GameState._scratch and randf() < chance
 
 

@@ -49,6 +49,7 @@ var _tex_px := 0
 
 
 func _ready() -> void:
+	name = "HelperList"
 	layer = 2
 	_root = Control.new()
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,7 +105,7 @@ func show_view(view, marker: Node3D, cam: Camera3D, dt: float, hide := false) ->
 	PixelHud.fill(_root)
 	_step(dt)
 	_place()
-	_edge_arrow(marker if view != null and view.get("lost", false) else null, cam)
+	_point(marker if view != null else null, cam, view != null and view.get("lost", false))
 
 
 func _step(dt: float) -> void:
@@ -378,31 +379,39 @@ func _draw_arrow() -> void:
 	_arrow.draw_texture(t, -t.get_size() * 0.5)
 
 
-## When the thing to use is off screen (or behind you), an arrow at the edge of the screen points the way.
-func _edge_arrow(marker: Node3D, cam: Camera3D) -> void:
+## A small arrow bobs over the thing to use; right in front of you its own prompt is enough. Off the screen (or behind you) it waits at the edge once
+## you are `lost`.
+func _point(marker: Node3D, cam: Camera3D, lost: bool) -> void:
+	_arrow.visible = false
 	if marker == null or not marker.visible or cam == null:
-		_arrow.visible = false
 		return
+	var k := float(_k())
 	var view := _root.size
 	var l := cam.global_transform.affine_inverse() * marker.global_position
 	var th := tan(deg_to_rad(cam.fov) * .5)
-	var behind := l.z > 0.0
 	var dz := maxf(absf(l.z), 0.001)
 	var x := l.x / (dz * th * view.x / view.y)
 	var y := l.y / (dz * th)
-	if not behind and absf(x) < .88 and absf(y) < .82:
-		_arrow.visible = false
-		return
-	var a := atan2(-y * view.y, x * view.x)
-	var turn := posmod(roundi(a / (PI / 4.0)), 8)
+	var at := Vector2((x + 1.0) * 0.5 * view.x, (1.0 - y) * 0.5 * view.y)
+	var turn := 2
+	_arrow.modulate.a = 1.0
+	if l.z < 0.0 and absf(x) < .95 and absf(y) < .9:
+		if l.length() < 2.6 and absf(x) < 0.45:
+			return
+		at.y -= (12.0 + roundf(2.0 * sin(_t * 4.0))) * k
+		at.y = maxf(at.y, 14.0 * k)
+	else:
+		if not lost:
+			return
+		var a := atan2(-y * view.y, x * view.x)
+		turn = posmod(roundi(a / (PI / 4.0)), 8)
+		var m := 32.0 * k
+		var r := minf((view.x / 2 - m) / maxf(absf(cos(a)), 1e-6), (view.y / 2 - m) / maxf(absf(sin(a)), 1e-6))
+		at = Vector2(clampf(view.x / 2 + cos(a) * r, m, view.x - m), clampf(view.y / 2 + sin(a) * r, view.y * .24, view.y * .7))   # kept off the corners, where the clock and meters sit
+		_arrow.modulate.a = .75 + .25 * (.5 + .5 * cos(_t * TAU))
 	if turn != _turn:
 		_turn = turn
 		_arrow.queue_redraw()
-	var k := float(_k())
-	var m := 32.0 * k
-	var r := minf((view.x / 2 - m) / maxf(absf(cos(a)), 1e-6), (view.y / 2 - m) / maxf(absf(sin(a)), 1e-6))
-	var at := Vector2(clampf(view.x / 2 + cos(a) * r, m, view.x - m), clampf(view.y / 2 + sin(a) * r, view.y * .24, view.y * .7))   # kept off the corners, where the clock and meters sit
 	_arrow.size = Vector2(ARROW, ARROW) * k
 	_arrow.position = ((at - _arrow.size * 0.5) / k).floor() * k
-	_arrow.modulate.a = .75 + .25 * (.5 + .5 * cos(_t * TAU))
 	_arrow.visible = true

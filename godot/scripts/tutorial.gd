@@ -1,41 +1,39 @@
 class_name Tutorial
 extends Node
-## The tutorial (1.0 "Tutorial": updateTeaching, TUT, wishSteps, LESSONS, tutSkip, renderTutCard, tutEdgeArrow). The first
-## night teaches one thing at a time on a card at the bottom centre, with a bobbing amber marker (Item_marker) over the
-## spot and an arrow at the screen edge when it is off screen. Each step watches a real game action. Later nights add a
-## lesson only when something new turns up, and a guest's wish is walked through once per kind. T skips one step, holding
-## T skips the whole tutorial. The steps are in tutorial_steps.gd; the guide page is guide_screen.gd.
-## Built by mountain_inn.gd (a child of the scene next to Guests). Saves nothing of its own: it writes `g.tutStep`,
-## `g.learned`, `g.learnTries`, `g.wishTaught` like 1.0.
-## shortcut: the "warm glow on the thing to use" is one amber light that rides the marker, not a per-object highlight
-## (the port has no hover glow yet); the HUD meters 1.0 pulses (`meter:`) don't exist as meters, so that pulse is dropped.
+## The tutorial: Biscuit's slip at the top right (helper_list.gd) and a small arrow over the thing to use. The first night is a story you play, in four
+## lists (`g.tutStep`): 0 from the platform to the door, 1 Ada's list, which wakes the inn (wake.gd; in the grocery its own shopping list), 2 the first
+## guest, 3 done. Later nights add a lesson only when something new turns up, and a guest's wish is walked through once per kind. The rows are in
+## tutorial_steps.gd and watch real game actions. Nothing happens for HELP_T seconds: Biscuit says where, and an arrow at the screen's edge points
+## the way; for LEAD_T: the real Biscuit walks there. T does the job in hand for you, holding T the whole night. The guide page is guide_screen.gd.
+## Built by mountain_inn.gd (a child of the scene next to Guests). It writes `g.tutStep`, `g.learned`, `g.learnTries`, `g.wishTaught`.
 
 const D := preload("res://data/tutorial_data.gd")
 const WISH_KINDS := ["cold", "cocoa", "company", "cat", "sweet", "music"]
-const FEATURES := {"notebook": "notebook.gd", "sauna": "sauna.gd", "potty": "potty.gd"}   ## lessons that wait for a system (see TutorialSteps.NEED)
+const FEATURES := {"notebook": "notebook.gd", "lantern": "lantern.gd"}   ## lessons that wait for a system (see TutorialSteps.NEED)
 const HOLD_T := 0.7   ## hold T this long: the whole tutorial
+const HELP_T := 25.0
+const LEAD_T := 70.0
 
 var inn: Node3D
 var guests: Guests
-var steps: Array
 var lessons: Array
-var view = null                 ## what the card shows: {head, dots, goal, hint, fresh, skip, ok, lost}
-var idx := -1
-var t0 := 0.0
-var prog := 0.0
-var last_hint := ""
-var quiet := true
-var praise = null               ## {until, view}
+var view = null                 ## what the slip shows (helper_list.gd): {key, title, rows, cur, say, cat, lost}
+var list: Array = []            ## the rows behind it
 var lesson = null               ## {L, t0}
-var wish = null                 ## {g, k, i, idx, t0, steps}
+var wish = null                 ## {g, k, i, steps}
 var snooze := {}
 var lesson_next := 0.0
 var reading_until := 0.0        ## Ada's note is up
 var note_use: Usable
 var marker: Node3D
+var helper: HelperList
 var _t := 0.0
 var _hold := -1.0
-var _card: TutorialCard
+var _skipped := {}              ## rows of the first and last list you did not want to wait for
+var _on := ""                   ## the row and words last on show, for the clock on "stuck"
+var _since := 0.0
+var _helped := 0                ## times helped with this one
+var _led := false
 
 
 func _init(the_inn: Node3D = null) -> void:
@@ -53,11 +51,12 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	guests = get_parent().get_node("Guests")
-	steps = TutorialSteps.tut(self)
 	lessons = TutorialSteps.lessons(self)
-	_card = TutorialCard.new()
-	add_child(_card)
-	_build_marker()
+	helper = HelperList.new()
+	add_child(helper)
+	marker = Node3D.new()
+	marker.visible = false
+	inn.add_child(marker)
 	_build_note()
 	add_to_group("tutorial")
 	var args := OS.get_cmdline_user_args()
@@ -150,7 +149,7 @@ func any_knocking() -> bool:
 	return guests.guests.any(func(x): return x.state == "knocking")
 
 
-## 1.0 TUT step 8 `start`: the first traveler of the tutorial night waits for the lesson, then knocks four seconds later.
+## The first traveler waits until the inn is open, then knocks a few seconds later.
 func first_knock() -> void:
 	for x in guests.guests:
 		if x.state == "none":
@@ -173,6 +172,40 @@ func guest_at(x, y := 1.95):
 func can_sleep() -> bool:
 	var f := get_tree().get_first_node_in_group("night_flow") as NightFlow
 	return f != null and f.can_sleep()
+
+
+## The grocery's own shelves, while the town is there.
+func cart() -> ShopBasket:
+	return get_tree().get_first_node_in_group("shop_basket") as ShopBasket
+
+
+func shop_at(p: Vector3) -> Vector3:
+	return inn.to_local(cart().to_global(p))
+
+
+## Within `r` metres of the grocery's middle.
+func in_town(r := 170.0) -> bool:
+	var c := cart()
+	return c != null and _player() != null and c.to_global(Vector3(0, 0, -3)).distance_to(_player().global_position) < r
+
+
+func _car_at():
+	var c := get_tree().get_first_node_in_group("player_car") as Node3D
+	return inn.to_local(c.global_position) + Vector3.UP * 2.1 if c and not driving() else null
+
+
+func driving() -> bool:
+	var c := get_tree().get_first_node_in_group("player_car")
+	return c != null and "driving" in c and bool(c.driving)
+
+
+## Where to go for the shopping: your car, the road by itself, then the grocery's door.
+func to_town():
+	return shop_at(Vector3(0, 2.6, 0.4)) if in_town() else _car_at()
+
+
+func to_home():
+	return _car_at()
 
 
 func near_pond(r: float) -> bool:
@@ -216,77 +249,7 @@ func _read_note(_p) -> void:
 		get_tree().create_timer(4.0 * i).timeout.connect(func(): _toast("Grandma Ada: " + lines[i]))
 
 
-# ---------------------------------------------------------------- the marker (1.0 marker, dressMarker, tutPoint)
-
-## The marker's amber gem. Static so the boot can compile its material early (LoadingScreen._warm_shaders).
-static func make_gem() -> Node3D:
-	var gem := Hands.clone_item("Item_marker")
-	if gem:
-		for m in gem.find_children("*", "MeshInstance3D", true, false):   # draws over everything, so it can be found through a wall
-			var mi := m as MeshInstance3D
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			for s in mi.mesh.get_surface_count():
-				var mat := mi.get_active_material(s)
-				if mat is StandardMaterial3D:
-					mat = mat.duplicate()
-					mat.no_depth_test = true
-					mat.render_priority = 21
-					mat.disable_fog = true
-					mat.emission_enabled = true
-					mat.emission = mat.albedo_color
-					mat.emission_energy_multiplier = .22
-					mi.set_surface_override_material(s, mat)
-	return gem
-
-
-func _build_marker() -> void:
-	marker = Node3D.new()
-	marker.visible = false
-	inn.add_child(marker)
-	var gem := make_gem()
-	if gem:
-		marker.add_child(gem)
-	var gr := Gradient.new()
-	gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	gr.colors = PackedColorArray([Color(1, .77, .47, .55), Color(1, .63, .31, .16), Color(1, .59, .27, 0)])
-	var tex := GradientTexture2D.new()
-	tex.gradient = gr
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(.5, .5)
-	tex.fill_to = Vector2(1, .5)
-	tex.width = 64
-	tex.height = 64
-	var glow := Sprite3D.new()
-	glow.texture = tex
-	glow.pixel_size = .3 / 64.0
-	glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	glow.no_depth_test = true
-	glow.shaded = false
-	glow.transparent = true
-	glow.render_priority = 20
-	glow.position.y = .07
-	marker.add_child(glow)
-
-
-## 1.0 tutPoint: the marker bobs over `at` and turns; nothing to point at hides it.
-func _point(at) -> void:
-	if at == null:
-		marker.visible = false
-		return
-	marker.visible = true
-	marker.position = at + Vector3(0, -.03 + sin(_t * 2.6) * .045, 0)
-	marker.rotation.y = _t * 1.3
-	var cam := get_viewport().get_camera_3d()
-	var d := cam.global_position.distance_to(marker.global_position) if cam else 3.0
-	marker.scale = Vector3.ONE * clampf(d * .55, 1.2, 4.0)
-
-
-func _clear() -> void:
-	view = null
-	marker.visible = false
-
-
-# ---------------------------------------------------------------- the loop (1.0 updateTeaching)
+# ---------------------------------------------------------------- the loop
 
 func _process(dt: float) -> void:
 	_t += dt
@@ -295,15 +258,71 @@ func _process(dt: float) -> void:
 		if _hold < 0.0:
 			_hold = -2.0
 			skip_all()
-	if not (_update_tutorial() or _update_wish() or _update_lessons()):
-		_clear()
-	_card.show_view(view if _visible() else null, marker, get_viewport().get_camera_3d(), _t)
+	view = null
+	marker.visible = false
+	if not (_update_first_night() or _update_wish()):
+		_update_lessons()
+	helper.show_view(view, marker, get_viewport().get_camera_3d(), dt, not _visible())
+
+
+## `rows` go on the slip; the first one not done is the job in hand.
+func _show(key: String, title: String, rows: Array, cat := true) -> void:
+	list = rows
+	var out := []
+	var cur := -1
+	for i in rows.size():
+		var ok := row_done(rows[i])
+		if not ok and cur < 0:
+			cur = i
+		out.append({"icon": rows[i].icon, "text": rows[i].text, "done": ok})
+	view = {"key": key, "title": title, "rows": out, "cur": maxi(cur, 0) if cur >= 0 else rows.size() - 1, "say": "", "cat": cat, "lost": false}
+	if cur < 0 or helper.stamping():
+		_since = _t
+		return
+	var R: Dictionary = rows[cur]
+	view.say = str(_call(R.say))
+	var now := "%s/%s/%s" % [key, R.key, view.say]
+	if now != _on:
+		_on = now
+		_since = _t
+		_helped = 0
+		_led = false
+		if cat and helper.shown():
+			helper.say(view.say)
+	var at = _call(R.at)
+	if at != null:
+		marker.visible = true
+		marker.position = at
+	var stuck := _t - _since
+	view.lost = stuck > HELP_T and not driving()
+	if cat and stuck > HELP_T * (_helped + 1):
+		_helped += 1
+		helper.say(str(_call(R.help)))
+	if at != null and stuck > LEAD_T and not _led:
+		_led = true
+		_lead(at)
+
+
+func row_done(r: Dictionary) -> bool:
+	return _skipped.has(r.key) or bool(r.done.call())
+
+
+## The real Biscuit gets up and walks to it, if you are both indoors.
+func _lead(at: Vector3) -> void:
+	var c := cat_node() as Cat
+	if c == null or c.carried or outside() or Fire.outside_at(at.x, at.z) or absf(at.x) > 4.2 or at.z < -3.0 or Fire.outside_at(c.position.x, c.position.z):
+		return
+	var q := inn.to_local(_player().global_position)
+	var to := Vector3(at.x, 0, at.z)
+	to += (Vector3(q.x, 0, q.z) - to).normalized() * 0.7
+	c.go_to_point(to, {"pose": "sit", "face_at": q, "timer": 12.0}, 1.2)
+	c.meow("mrrp")
 
 
 func _visible() -> bool:
 	var f := get_tree().get_first_node_in_group("night_flow") as NightFlow
 	var cab := get_tree().get_first_node_in_group("taxi") as Taxi
-	return not GameState.ui_open and not convo_on() and not (cab and cab.talking()) and not (f != null and f.cine) and not bool(GameState.settings.get("hudOff", false))
+	return not GameState.ui_open and not convo_on() and not (cab and cab.talking()) and not (f != null and f.cine) and not bool(GameState.settings.get("hudOff", false)) and bool(GameState.settings.get("helper", true))
 
 
 func _input(e: InputEvent) -> void:
@@ -333,6 +352,8 @@ func _call(v):
 ## 1.0 tutSkip: the whole tutorial, the later lessons and the wish walk-throughs too ("Show me again" brings any back).
 func skip_all() -> void:
 	var gg := g()
+	if Wake.inst:
+		Wake.inst.all_for_you()
 	gg.tutDone = true
 	gg.tutReplay = false
 	for L in lessons:
@@ -352,26 +373,44 @@ func skip_all() -> void:
 
 
 func skip_step() -> void:
-	if praise != null or not GameState.tut_active():   # the step just finished; the next one hasn't been shown yet
+	if not GameState.tut_active() or view == null or helper.stamping():   # the next job isn't on show yet
 		return
-	g().tutStep = int(g().tutStep) + 1
-	idx = -1
+	for r in list:
+		if row_done(r):
+			continue
+		match r.key:
+			"map":
+				g().hasMap = true
+			"taxi":
+				var x := taxi()
+				if x and x.state == "wait":
+					x._go("board")
+			"inside":
+				_skipped[r.key] = true
+			"basket", "potatoes", "carrots", "flour", "oats", "walt":
+				Wake.inst.do_for_you("bought")
+			"soup":
+				Wake.inst.do_for_you("cooked")
+				_skipped[r.key] = GameState.g.tutReplay
+			"let_in", "ask", "soup_out":
+				_skipped[r.key] = true
+			_:
+				Wake.inst.do_for_you("open" if r.key == "open" else r.key)
+		break
 	GameState.save_game()
 
 
-## 1.0 "Replay the tutorial" / replayTutorial().
+## The pause menu's "Replay the tutorial": a pot of soup and a guest. It never undoes the inn.
 func replay() -> void:
 	var gg := g()
 	gg.tutDone = false
-	gg.tutStep = 0
+	gg.tutStep = 2
 	gg.tutReplay = true
 	gg.wishTutDone = false
 	gg.wishTaught = {}
 	gg.learned = {}
 	gg.learnTries = {}
-	idx = -1
-	quiet = true
-	praise = null
+	_skipped = {}
 	wish = null
 	lesson = null
 	GameState.save_game()
@@ -393,55 +432,44 @@ func remind(keys: Array) -> void:
 	GameState.save_game()
 
 
-func _update_tutorial() -> bool:
+func _update_first_night() -> bool:
 	var gg := g()
 	if not GameState.tut_active():
-		praise = null
 		return false
-	if int(gg.tutStep) >= steps.size():
-		gg.tutDone = true
-		gg.tutReplay = false
-		GameState.save_game()
-		_toast("That is the whole job. Look after the fire, and sleep once everyone is fed.")
-		return false
-	if praise != null:   # the finished step stays on screen a moment, ticked, with a word about what it was for
-		if _t < praise.until:
-			view = praise.view
-			_point(null)
-			return true
-		praise = null
-	var step: Dictionary = steps[int(gg.tutStep)]
-	if idx != int(gg.tutStep):
-		idx = int(gg.tutStep)
-		t0 = _t
-		if step.done.call() and quiet:   # done before the tutorial got here (a reload or a replay): move on quietly
-			gg.tutStep = int(gg.tutStep) + 1
-			idx = -1
-			return _update_tutorial()
-		if step.has("start"):
-			step.start.call()
-	var goal: String = _call(step.goal)
-	if step.done.call():
+	match int(gg.tutStep):
+		0:
+			_show("arrive", "Welcome", TutorialSteps.arrive(self), false)
+		1:
+			if not Wake.on():
+				gg.tutStep = 2
+				return true
+			var inside := in_town(13.0) and not driving()
+			if inside and Wake.did("envelope") and (not Wake.did("bought") or view_was == "groceries"):
+				_show("groceries", "Groceries", TutorialSteps.groceries(self))
+				view_was = "" if Wake.did("bought") else "groceries"
+				return true
+			view_was = ""
+			_show("ada", "Ada's list", TutorialSteps.ada(self))
+		2:
+			if Wake.on() and not Wake.did("open"):   # a save from before: the inn comes first
+				gg.tutStep = 1
+				return true
+			first_knock()
+			_show("guest", "First guest", TutorialSteps.guest(self, gg.tutReplay))
+		_:
+			gg.tutDone = true
+			gg.tutReplay = false
+			gg.shelves = null
+			GameState.save_game()
+			_toast("Ada would be proud. Sleep once everyone is fed.")
+			return false
+	if list.all(row_done):   # this list goes up once more, all done, so its last stamp is made; the next follows it
 		gg.tutStep = int(gg.tutStep) + 1
 		GameState.save_game()
-		var pr: String = _call(step.get("praise", ""))
-		praise = {"until": _t + (clampf(1.5 + pr.length() * .05, 2.8, 7.0) if pr != "" else 1.1),
-			"view": {"head": "First night", "dots": [int(gg.tutStep) - 1, steps.size()], "goal": goal, "hint": pr, "ok": true, "skip": true, "fresh": true}}
-		view = praise.view
-		return true
-	var at = _call(step.get("at"))
-	var hint: String = _call(step.hint)
-	if hint != last_hint or idx != int(gg.tutStep):   # any progress restarts the clock on the "lost?" nudge
-		last_hint = hint
-		prog = _t
-	var p := _player()
-	var q := inn.to_local(p.global_position) if p else Vector3.ZERO
-	var far: bool = at != null and Vector2(q.x - at.x, q.z - at.z).length() > 3.2
-	view = {"head": "First night", "dots": [int(gg.tutStep), steps.size()], "goal": goal, "hint": hint, "fresh": _t - t0 < .6, "skip": true,
-		"lost": far and _t - maxf(t0, prog) > 30.0 and not _player().seated}
-	_point(at)
-	quiet = false
 	return true
+
+
+var view_was := ""
 
 
 func _seated_with_wish(x, k: String) -> bool:
@@ -471,37 +499,18 @@ func _update_wish() -> bool:
 		if ws.is_empty():
 			gg.wishTaught[kind] = true
 			return false
-		var intro := []
-		if not gg.wishTutDone:
-			intro = [{"goal": "Guests have wishes", "hint": "Look at " + found.data.name + " to see what they hope for", "at": func(): return guest_at(found),
-				"done": func(): return _looking_at(found)}]
-		wish = {"g": found, "k": kind, "i": 0, "idx": -1, "t0": _t, "steps": intro + ws}
+		wish = {"g": found, "k": kind, "i": 0, "steps": ws}
 	var w = wish
-	var step = w.steps[w.i] if w.i < w.steps.size() else null
-	if step == null or w.g.state == "asleep" or not w.g.needs.has(w.k) or w.g.needs[w.k].failed:
+	if w.g.state == "asleep" or not w.g.needs.has(w.k) or w.g.needs[w.k].failed:
 		_finish_wish(false)
 		return false
-	if w.idx != w.i:
-		w.idx = w.i
-		w.t0 = _t
-	if step.done.call():
+	while w.i < w.steps.size() and w.steps[w.i].done.call():   # one after another: a mug set down again is not un-poured
 		w.i += 1
-		if w.i >= w.steps.size():
-			_finish_wish(true)
-			return false
-		return true
-	view = {"head": "Guest wishes", "dots": [w.i, w.steps.size()], "goal": _call(step.goal), "hint": _call(step.hint), "fresh": _t - w.t0 < .6, "skip": false}
-	_point(_call(step.get("at")))
+	var i: int = w.i
+	_show("wish_" + w.k, String(w.g.data.name).split(" ")[0] + "'s wish", w.steps.map(func(r): return r.merged({"done": func(): return w.steps.find(r) < i}, true)))
+	if w.i >= w.steps.size():
+		_finish_wish(true)
 	return true
-
-
-func _looking_at(x) -> bool:
-	var p := _player()
-	if p == null or not x.is_inside_tree() or x.state == "none":
-		return false
-	var cam := get_viewport().get_camera_3d()
-	var to: Vector3 = x.global_position + Vector3(0, 1.0, 0) - cam.global_position
-	return to.length() < 4.0 and (-cam.global_basis.z).dot(to.normalized()) > .96
 
 
 ## ok: granted, so that kind is taught. skip: T, so every kind counts as taught. Otherwise (the guest fell asleep) it tries
@@ -545,11 +554,12 @@ func _update_lessons() -> bool:
 		lesson = {"L": found, "t0": _t}
 	var L: Dictionary = lesson.L
 	if L.done.call():
+		_show("new_" + L.key, "New", [L])
 		gg.learned[L.key] = true
 		GameState.save_game()
 		lesson = null
 		lesson_next = _t + 20.0
-		return false
+		return true
 	if _t - float(lesson.t0) > float(L.max):   # never done: try again later, and give up after three tries
 		gg.learnTries[L.key] = int(gg.learnTries.get(L.key, 0)) + 1
 		if int(gg.learnTries[L.key]) >= 3:
@@ -560,22 +570,5 @@ func _update_lessons() -> bool:
 		lesson = null
 		lesson_next = _t + 20.0
 		return false
-	view = {"head": "New", "goal": _call(L.goal), "hint": _call(L.hint), "fresh": _t - float(lesson.t0) < .6, "skip": false}
-	_point(_call(L.get("at")))
+	_show("new_" + L.key, "New", [L])
 	return true
-
-
-# ---------------------------------------------------------------- text
-
-## Key caps in the texts: {E} becomes a small bordered cap in the pixel font (1.0 `.tc-hint kbd`).
-static func rich(text: String, size := 12) -> String:
-	var out := ""
-	var rest := text
-	while true:
-		var a := rest.find("{")
-		var b := rest.find("}", a)
-		if a < 0 or b < 0:
-			break
-		out += rest.substr(0, a) + "[bgcolor=#FFF6E82E][font=%s][font_size=%d][color=#FFF6E8] %s [/color][/font_size][/font][/bgcolor]" % [UiStyle.PIXEL, size, rest.substr(a + 1, b - a - 1)]
-		rest = rest.substr(b + 1)
-	return out + rest

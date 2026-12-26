@@ -20,6 +20,7 @@ var _pop := 3.0   ## s to the next crackle
 var _glow: StandardMaterial3D   ## the hot coals
 var _logs: ShaderMaterial       ## the logs, glowing in their cracks
 var _embers: GPUParticles3D
+var _hearth_wood: Array = []   ## the logs and the coals
 var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
 var _door_block: StaticBody3D
 var _door_swing: DoorSwing
@@ -87,7 +88,11 @@ func _ready() -> void:
 	h.pick_height = 0.4
 	h.pick_radius = 0.75
 	h.label = _fire_label
-	h.used.connect(func(_p): if _holding_wood(): feed())
+	h.used.connect(func(_p):
+		if Wake.asleep() and Wake.inst:
+			Wake.inst.use_hearth()
+		elif _holding_wood():
+			feed())
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -162,6 +167,8 @@ func _fire_label() -> String:
 	var p := get_tree().get_first_node_in_group("player")
 	if p != null and p.seated:
 		return ""
+	if Wake.asleep() and Wake.inst:
+		return Wake.inst.hearth_label()
 	var w: int = int(GameState.n.get("wood", 0))
 	if w > 0 and not _holding_wood():
 		return "Hold firewood to feed the fire"
@@ -231,6 +238,9 @@ func _physics_process(dt: float) -> void:
 func simulate(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var g: Dictionary = GameState.g
+	if Wake.asleep():   # cold and dark until you light it, but never dangerous
+		n["fire"] = 0.0
+		return
 	var s := storm()
 	var easy := GameState.tut_active()   # the tutorial night: a fire that never quite dies
 	var ev: String = n.get("event", "")
@@ -289,6 +299,11 @@ func _show(dt := 0.0) -> void:
 	var on: bool = f > 0.04
 	_flames.visible = on
 	var heat := (0.1 + f * 1.6) * (0.85 + 0.15 * sin(_t * 2.3))
+	var cold := Wake.asleep()
+	if cold:
+		heat = 0.0
+	for m in _hearth_wood:
+		m.visible = not cold or Wake.inst != null and Wake.inst.log_in() and m.name.begins_with("Hearth_logs")
 	_glow.emission_energy_multiplier = heat
 	_logs.set_shader_parameter("glow", heat * 1.6)
 	_flames.scale = Vector3(0.62 + f * 0.43, 0.3 + f * 0.85, 0.62 + f * 0.43)
@@ -301,7 +316,7 @@ func _show(dt := 0.0) -> void:
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
-	_light.light_energy = (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
+	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
 	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
 	# the flames lick sideways and up: move the shadow-casting light a few cm, more the bigger the fire (no extra cost)
 	var k := 0
@@ -364,6 +379,7 @@ func _build_logs() -> void:
 	for part in ["Hearth_logs", "Hearth_coals"]:
 		var m := (lib.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
 		m.position = Vector3(LOGS_X, 0.235, -2.68)
+		_hearth_wood.append(m)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D

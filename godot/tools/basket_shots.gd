@@ -56,6 +56,15 @@ func _ready() -> void:
 	cart = ShopBasket.new()
 	shop.add_child(cart)
 	add_child(TownFood.new())
+	var b := Guest.new()
+	var C: Dictionary = TownFolk.CLERKS.grocery
+	b.data = {"look": C.look, "key": C.key, "name": C.name, "role": C.role}
+	add_child(b)
+	b.build(true)
+	b.remove_from_group("guests")
+	b.position = Vector3(0.4, 0.35, -6.1)
+	b.stand_still()
+	cart.walt = b
 	player = load("res://scenes/player.tscn").instantiate()
 	add_child(player)
 	player.set_physics_process(false)
@@ -64,12 +73,24 @@ func _ready() -> void:
 	await stand(Vector3(-1.75, 0.35, -1.15), Vector3(-2.1, 0.75, -0.52))
 	cart.take_basket()
 	await idle()
-	for k in ShopBasket.LIST:
+	for k in ShopBasket.LIST if not "till" in a else []:
 		var at: Vector3 = ShopBasket.GOODS[k].at
 		await stand({"potatoes": Vector3(-2.7, 0.35, -1.45), "carrots": Vector3(2.6, 0.35, -1.45), "flour": Vector3(-0.35, 0.35, -2.5), "oats": Vector3(-0.35, 0.35, -3.2)}[k], at)
 		cart.take(k)
 		await idle()
-	await stand(Vector3(0.2, 0.35, -4.45), Vector3(0.1, 1.45, -5.1))
+	if "till" in a:   # straight to the counter
+		cart.taken = ShopBasket.LIST.duplicate()
+		cart._select("shopbasket")
+	await stand(Vector3(0.5, 0.35, -4.05), Vector3(0.55, 1.5, -5.2))
+	cart.pay()
+	await idle()
+	while cart.till and cart.till.state == "ring":
+		await get_tree().process_frame
+	await get_tree().create_timer(0.5).timeout
+	cart.pay()
+	while cart.till and cart.till.state != "take":
+		await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
 	cart.pay()
 	await idle()
 	await stand(Vector3(0.0, 0.35, -3.0), Vector3(0.0, 1.5, -0.2))

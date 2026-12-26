@@ -23,8 +23,8 @@ const GOODS := {
 const LIST := ["potatoes", "carrots", "flour", "oats"]
 const STACK := Vector3(-2.1, 0.62, -0.52)       ## the top basket's foot
 const CRATE := Vector3(3.0, 0.35, -0.62)        ## the crate of carrots by the window
-const ON_COUNTER := Vector3(-0.41, 1.34, -5.1)
-const BAG_AT := Vector3(0.545, 1.34, -5.0)
+const ON_COUNTER := Vector3(0.13, 1.34, -5.1)
+const BAG_AT := Vector3(0.49, 1.34, -5.0)
 const HOLD := Vector3(-0.42, -0.16, -0.06)      ## the basket in the left hand, under Hands._hand
 const K := 1.15
 const BAG_HOLD := Vector3(-0.42, -0.17, -0.1)
@@ -40,6 +40,7 @@ var _packed: Node3D          ## the bag on the counter
 
 func _ready() -> void:
 	name = "ShopBasket"
+	add_to_group("shop_basket")
 	Hands.carried["shopbasket"] = {"has": func(): return have, "build": _build, "name": func(): return "Shopping basket"}
 	var crate := Hands.clone_item("Grocery_crate")
 	crate.position = CRATE
@@ -224,6 +225,8 @@ func _settle() -> void:
 
 func _label(kind: String) -> String:
 	var G: Dictionary = GOODS[kind]
+	if kind in GameState.g.get("bag", []):
+		return "Already in your bag"
 	if not have:
 		return "Take a basket first"
 	if _hands().held_key_now() != "shopbasket":
@@ -232,7 +235,7 @@ func _label(kind: String) -> String:
 
 
 func _use(kind: String) -> void:
-	if not have:
+	if not have or kind in GameState.g.get("bag", []):
 		return
 	if _hands().held_key_now() != "shopbasket":
 		_hands().select_slot("shopbasket")
@@ -299,10 +302,17 @@ func put_back() -> void:
 
 ## What the counter offers while you have a basket, "" for its usual menu (shop.gd).
 func counter_prompt() -> String:
+	if is_instance_valid(till) and not busy:
+		if till.state == "pay":
+			return "E: pay %d coins" % sum_of(till.kinds)
+		if till.state == "take":
+			return "E: take the bag"
 	if busy or is_instance_valid(_packed):
 		return " "
 	if not have or taken.is_empty():
 		return ""
+	if can_pay() and _clerk() != null:
+		return "E: put the basket down"
 	return "E: pay %d coins" % sum() if can_pay() else "%d coins, you have %d" % [sum(), int(GameState.g.coins)]
 
 
@@ -312,6 +322,13 @@ func can_pay() -> bool:
 
 ## The basket goes down on the counter, each thing into a paper bag, and the bag into your hand.
 func pay() -> void:
+	if is_instance_valid(till) and not busy:
+		if till.state == "pay":
+			_spend(till.kinds)
+			till.pay(_hands())
+		elif till.state == "take":
+			_take_bag()
+		return
 	if busy or taken.is_empty() or not can_pay():
 		return
 	busy = true
@@ -348,7 +365,92 @@ func pay() -> void:
 		"put": func():
 			bk.visible = true
 			Sfx.play("basket_down", to_global(ON_COUNTER)),
-		"gone": _pack.bind(bk, kinds, kinds.duplicate())})
+		"gone": _to_walt.bind(bk, kinds) if _clerk() else _pack.bind(bk, kinds, kinds.duplicate())})
+
+
+var till: RingUp         ## Walt at work on your basket
+## Inside the shop's walls?
+func indoors(p: Vector3) -> bool:
+	var q := to_local(p)
+	return absf(q.x) < 3.84 and q.z < 0.0 and q.z > -7.84 and q.y > -1.0 and q.y < 4.0
+
+
+## On the counter or already in Walt's hands.
+func paying() -> bool:
+	return is_instance_valid(till) or is_instance_valid(_packed)
+
+
+var walt: Guest          ## tests: a clerk without the town
+
+func _clerk() -> Guest:
+	if walt:
+		return walt
+	var s := get_parent()
+	var c = s.get("_clerk")   # not `is Shop`: this file must load without the town
+	return s.clerk if c and s.clerk and not s.closing and c.job == null and not c._entering else null
+
+
+func _to_walt(bk: Node3D, kinds: Array) -> void:
+	busy = false
+	var b := _clerk()
+	if b == null:   # just off to supper: you pack it yourself
+		busy = true
+		_pack(bk, kinds.duplicate(), kinds)
+		return
+	till = RingUp.new()
+	till.cart = self
+	till.body = b
+	till.basket = bk
+	till.bag = _packed
+	till.kinds = kinds
+	if get_parent().get("_clerk"):
+		get_parent()._clerk.job = till
+	till.over.connect(func():   # you walked out: unpaid, it all goes back; paid, the bag is yours
+		if is_instance_valid(bk):
+			bk.queue_free()
+		if is_instance_valid(_packed):
+			_packed.queue_free()
+		put_back())
+	till.paid.connect(func():
+		if is_instance_valid(bk):
+			bk.queue_free())
+	till.tree_exiting.connect(func():
+		if is_instance_valid(_packed) and not _packed.is_queued_for_deletion() and till and till.state in ["take", "push", "coins", "wait"]:
+			_yours(till.kinds))
+	add_child(till)
+
+
+func _spend(kinds: Array) -> void:
+	GameState.g.coins = maxi(0, int(GameState.g.coins) - sum_of(kinds))
+
+
+## The bag is yours from here on, whatever happens.
+func _yours(kinds: Array) -> void:
+	var bag: Array = GameState.g.get("bag", [])
+	bag.append_array(kinds)
+	GameState.g["bag"] = bag
+	if not "groceries" in TownFood.pile("togo"):
+		TownFood.pile("togo").append("groceries")
+	GameState.save_game(false)
+
+
+func _take_bag() -> void:
+	busy = true
+	var kinds := till.kinds
+	till.state = "done"
+	_yours(kinds)
+	var h := _hands()
+	h._last_inv = h.inv_items()   # it is on the counter yet: not into the hands by itself
+	HandMove.go(h, build_bag(kinds), HandMove.world(func(): return _packed.global_transform), hold_at.bind(h, BAG_HOLD, 1.0),
+		{"left": true, "keep": true, "at": _handle(_packed), "move_t": 0.6,
+		"taken": func(): _packed.visible = false,
+		"put": func():
+			busy = false
+			_packed.queue_free()
+			till.queue_free()
+			_select("togo")
+			put_back()   # Walt fills the gaps
+			paid.emit(kinds)})
 
 
 func _pack(bk: Node3D, left: Array, kinds: Array) -> void:
@@ -378,10 +480,8 @@ static func in_bag(kind: String) -> Transform3D:
 
 func _ring_up(bk: Node3D, kinds: Array) -> void:
 	Sfx.play("coins", to_global(BAG_AT))
-	GameState.g.coins = maxi(0, int(GameState.g.coins) - sum_of(kinds))
-	GameState.g["bag"] = kinds
-	TownFood.pile("togo").append("groceries")
-	GameState.save_game()
+	_spend(kinds)
+	_yours(kinds)
 	taken = []
 	var h := _hands()
 	h._last_inv = h.inv_items()   # it is on the counter yet: not into the hands by itself
@@ -418,3 +518,85 @@ static func hold_bag(h: Hands) -> Node3D:
 	g.add_child(o)
 	left_arm(h, g)
 	return g
+
+
+# ---------------------------------------------------------------- home: onto the pantry shelves
+
+## Bought or already put away.
+static func got(kind: String) -> bool:
+	return kind in GameState.g.get("bag", []) or GameState.g.get("shelves") is Array and kind in GameState.g.shelves
+
+
+## Skipped jobs (Wake.do_for_you): the shopping done, and the shelves filled.
+static func give_all() -> void:
+	var g := GameState.g
+	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("shop_basket"):
+		c.put_back()
+	for k in LIST:
+		if not got(k):
+			g.bag.append(k)
+	if not g.bag.is_empty() and not "groceries" in TownFood.pile("togo"):
+		TownFood.pile("togo").append("groceries")
+
+
+static func stock_all() -> void:
+	var g := GameState.g
+	for k in g.bag:
+		g.stock = int(g.stock) + 2
+		if g.get("shelves") is Array and not k in g.shelves:
+			g.shelves.append(k)
+	g.bag = []
+	TownFood.pile("togo").erase("groceries")
+	(Engine.get_main_loop() as SceneTree).call_group("cooking", "show_shelves")
+
+
+static func unpack_label() -> String:
+	var bag: Array = GameState.g.get("bag", [])
+	if HandMove.running > 0 or bag.is_empty():
+		return ""
+	return "E: put away the " + GOODS[bag[-1]].name
+
+
+## The next thing out of the bag and onto its shelf.
+static func unpack() -> void:
+	var bag: Array = GameState.g.get("bag", [])
+	var tree := Engine.get_main_loop() as SceneTree
+	var cook := tree.get_first_node_in_group("cooking") as Cooking
+	if HandMove.running > 0 or bag.is_empty() or cook == null:
+		return
+	var h: Hands = tree.get_first_node_in_group("player").hands
+	if h.held_key_now() != "togo" or TownFood.top("togo") != "groceries":
+		TownFood.pile("togo").erase("groceries")   # on top, and in your hand
+		TownFood.pile("togo").append("groceries")
+		h.select_slot("togo")
+		h.held_key = "~"
+		h._process(0.0)
+	var k: String = bag[-1]
+	var G: Dictionary = GOODS[k]
+	var held := h.held.get_node("Bag") as Node3D
+	HandMove.go(h, thing(k), func(): return (held.global_transform if is_instance_valid(held) else hold_at(h, BAG_HOLD, 1.0)) * in_bag(k), HandMove.world(cook.shelf_spot.bind(k)),
+		G.hand.merged({"arc": 0.1,
+		"taken": func():
+			if is_instance_valid(held):
+				held.get_node(NodePath(k)).visible = false
+			Sfx.play("bag_in"),
+		"put": func(): _put_away(k, cook)}))
+
+
+static func _put_away(k: String, cook: Cooking) -> void:
+	var g := GameState.g
+	g.bag.erase(k)
+	if g.get("shelves") is Array and not k in g.shelves:
+		g.shelves.append(k)
+	g.stock = int(g.get("stock", 0)) + (2 if GameState.tut_active() else 1)
+	cook.show_shelves()
+	Sfx.play("shelf_put", cook.shelf_spot(k).origin)
+	if g.bag.is_empty():
+		TownFood.pile("togo").erase("groceries")
+		var h: Hands = cook.get_tree().get_first_node_in_group("player").hands
+		var empty := Hands.clone_item("Grocery_bag")
+		h.held_key = "~"
+		h._process(0.0)
+		HandMove.go(h, empty, hold_at.bind(h, BAG_HOLD, 1.0), func(): return hold_at(h, BAG_HOLD + Vector3(-0.1, -0.6, 0.1), 1.0),
+			{"left": true, "at": _handle(empty), "out_t": 0.01, "back_t": 0.01, "arc": 0.0})
+	GameState.save_game()

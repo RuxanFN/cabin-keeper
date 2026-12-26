@@ -830,6 +830,13 @@ def paper_bag(p):   # brown paper, open, its rim pinked; two string handles that
     c.P(d, printed, (-W - .016, W + .016, -D - .014, D + .014, -.002, H + .002), .002)
     h = p.part('HandleCore', 700, .0020)
     for s in (1, -1): h.line([(-.050, s * D * 1.04, H - .035), (-.050, s * D * 1.02, H + .010), (-.040, s * .022, H + .075), (0, s * .0055, H + .092), (.040, s * .022, H + .075), (.050, s * D * 1.02, H + .010), (.050, s * D * 1.04, H - .035)], .0052, lumpy(0xE6D3A8, 0xB79C68, .7, 180), n=7)
+@prop('groceries', 'Grocery_coins', .0010)
+def coins(p):   # what you owe Walt, in a little heap
+    c = p.part('Coins', 420)
+    for x, y, z, r, k in ((0, 0, 0, .017, 0xD9A53C), (.026, .010, 0, .015, 0xC98A34), (-.022, .014, 0, .015, 0xE2B450), (.004, -.026, 0, .016, 0xC98A34), (.002, .002, .0056, .016, 0xE2B450), (.004, 0, .0112, .015, 0xD9A53C)): c.cyl((x, y, z), r, .0052, k, .0014, .0006); c.cyl((x, y, z + .0040), r * .62, .0020, 0xF0CC70, .0006, .0004)
+@prop('groceries', 'Till_flag', .0012)
+def till_flag(p):   # the card that pops up out of the till with what you owe (its number is the game's)
+    c = p.part('Card', 420); c.rod((0, 0, 0), (0, 0, .075), .0045, 0xC99A48); c.box((0, 0, .062), (.190, .0100, .112), 0xA63A2C, .008); c.box((0, -.0035, .070), (.172, .0060, .096), CREAM, .005)
 @prop('groceries', 'Wake_match', .0008)
 def match(p):   # a long fireside match, standing on its end
     c = p.part('Match', 500); c.box((0, 0, 0), (.0056, .0056, .118), lumpy(0xE8CE9C, 0xC9A468, .5, 160), .0012); c.ball((0, 0, .121), (.0062, .0062, .0092), 0xB5342A, .002)

@@ -61,8 +61,6 @@ func _run(host: Node) -> String:
 	host.add_child(morning)
 	var convo := Conversations.new()
 	host.add_child(convo)
-	var card := TutorialCard.new()
-	host.add_child(card)
 	var fail := ""
 	for t in [0, 1, 2]:
 		GameState.settings["text"] = t
@@ -70,13 +68,10 @@ func _run(host: Node) -> String:
 		fail = await _ledger(morning, t)
 		if fail == "":
 			fail = await _talk(convo, t)
-		if fail == "":
-			fail = await _card(card, t)
 		if fail != "":
 			break
 	morning.free()
 	convo.free()
-	card.free()
 	return fail
 
 
@@ -239,16 +234,4 @@ func _talk(c: Conversations, t: int) -> String:
 	c.advance()
 	if not said[0] or c.on:
 		return "the second reply did not run its steps and end the conversation (ran %s, on %s)" % [said[0], c.on]
-	return ""
-
-
-func _card(c: TutorialCard, t: int) -> String:
-	c.show_view({"head": "First night", "dots": [2, 9], "goal": "Go inside", "hint": "{MOUSE} look · {W A S D} walk · {E} open the door", "lost": true, "skip": true}, null, null, 0.0)
-	for i in 40:   # past its fade-in
-		await get_tree().process_frame
-		c.show_view({"head": "First night", "dots": [2, 9], "goal": "Go inside", "hint": "{MOUSE} look · {W A S D} walk · {E} open the door", "lost": true, "skip": true}, null, null, 0.0)
-	var why := _placed("the tutorial card", c._card, t)
-	if why != "":
-		return why
-	c.show_view(null, null, null, 0.0)
 	return ""

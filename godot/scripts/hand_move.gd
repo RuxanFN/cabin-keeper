@@ -23,6 +23,7 @@ var move_t := 0.5       ## ... to bring it over, ...
 var back_t := 0.24      ## ... and to go away again
 var arc := 0.06         ## m the way over bulges up
 var drop := 0.0         ## m it falls at the end, let go of
+var in_hand := false    ## the hand is on it from the start: `out_t` is how long it is held first
 var keep := false       ## the hand stays on it at the end (what you hold from now on takes over)
 var at := Vector3.ZERO  ## where on the thing the hand closes, in its own space, ...
 var along := Vector3.RIGHT   ## ... and what runs across the palm there
@@ -77,7 +78,8 @@ func _process(dt: float) -> void:
 	var k := 1.0   ## 0 the hand at rest .. 1 on the thing
 	if _s == 0:
 		x = from.call()
-		k = smoothstep(0.0, 1.0, _t / out_t)
+		k = 1.0 if in_hand else smoothstep(0.0, 1.0, _t / out_t)
+		model.visible = in_hand
 		if _t >= out_t:
 			_s = 1
 			_t = 0.0
