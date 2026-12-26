@@ -1,0 +1,13 @@
+{
+  "about": "Places outside town that stand on their own levelled ground. build_road.py cuts the ground, the roads and the clearings from this; the game reads the same file. World metres (Godot x, z); r is the level part's radius; road is the side road it opens onto. reserved: keep these clear for later places.",
+  "sites": {
+    "mine": {"x": -218.0, "z": 507.0, "r": 38.0, "road": "birch"},
+    "syrup": {"x": 27.0, "z": 497.0, "r": 17.0, "road": "birch"},
+    "carnival": {"x": 187.0, "z": 378.0, "r": 38.0, "road": "fair"},
+    "balloons": {"x": 180.0, "z": 465.0, "r": 26.0, "road": "fair"}
+  },
+  "reserved": {
+    "pine_hollow_west": {"x": -110.0, "z": 150.0, "r": 40.0},
+    "east_snowfield": {"x": 350.0, "z": 400.0, "r": 75.0}
+  }
+}
