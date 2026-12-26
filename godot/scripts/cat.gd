@@ -21,14 +21,14 @@ const GRACE := .22     ## hold E: nothing shows for this long (a tap pets her)
 ## In your arms: where she is from your eyes (right, up, back), then the two mittens in her own space (x: her nose, to your left;
 ## z: away from you): the middle of the palm, the way the fingers point, the way the back of the hand faces
 ## and, from your eyes, the way the elbow bends.
-const ARMS_AT := Vector3(.10, -.60, -.20)
+const ARMS_AT := Vector3(.09, -.59, -.12)
 const ARMS_TURN := .5   ## rad her nose points away from you, so her bottom is tucked in under your right arm
 const CRADLE := [
 	{"at": Vector3(-.01, .20, .11), "fingers": Vector3(1, -.25, .15), "back": Vector3(0, .35, 1), "elbow": Vector3(1, .3, 0)},   # the right comes over her hip, nearly straight, and holds her to you by her far side
 	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2), "elbow": Vector3(-.8, -.8, .1)},   # the left is under her chest
 ]
 const CRADLE_SCALE := 1.5
-const SHOULDER := Vector3(.36, -.18, .36)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
+const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 const HOLD := .75      ## ... then the bar fills and she is lifted
 const FIND_LINES := [
 	["a coin she found under the bed", "coin"],
