@@ -18,7 +18,8 @@ const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphi
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
-	["Game", [["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo mode"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]]]
+	["Game", [["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo mode"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]],
+	["Driving", [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]]]
 
 var tab := "audio"
 var show_keeper := true   ## the Keeper row only exists on the title in 1.0's Graphics tab (it is there in both; the pause menu keeps it)

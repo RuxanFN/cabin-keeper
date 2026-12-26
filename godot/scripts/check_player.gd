@@ -294,6 +294,14 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		for r in HudBars.ROWS:
 			if not String(bars._rows[r[0]].word.text).begins_with(r[3][i]) or bars._rows[r[0]].state != i:
 				return "HUD meter %s at %d%% reads '%s', state %d" % [r[0], i * 20 + 10, bars._rows[r[0]].word.text, bars._rows[r[0]].state]
+	var stood := player.global_position
+	for spot in [[Vector3(0, 0.1, 1.4), 1.0], [Vector3(0, 0.1, 5.6), 0.0]]:   # the meters show in the cabin and nowhere else
+		player.global_position = inn.to_global(spot[0])
+		hud._process(1.0)
+		if bars.modulate.a != spot[1]:
+			player.global_position = stood
+			return "the fire and cabin meters are at alpha %.2f with the keeper at %s" % [bars.modulate.a, spot[0]]
+	player.global_position = stood
 	hud.toggle_ui(true)
 	hud._process(1.0)   # the fade, without letting the night run on
 	if hud._parts.modulate.a > 0.01:
@@ -348,8 +356,7 @@ func _check_pixel_hud(hud: Node) -> String:
 			await get_tree().process_frame
 		var p := PixelUi.px()
 		var vp := get_viewport().get_visible_rect().size
-		var keys: Control = hud._keys
-		for c in [top, bars, hot, keys]:
+		for c in [top, bars, hot]:
 			if int(c.position.x) % p != 0 or int(c.position.y) % p != 0:
 				GameState.settings["text"] = keep_text
 				return "HUD block %s is off the %d px art grid at text %d (%s)" % [c.get_class(), p, t, c.position]
@@ -358,7 +365,7 @@ func _check_pixel_hud(hud: Node) -> String:
 			if not Rect2(Vector2.ZERO, vp).encloses(Rect2(c.position, c.size)):
 				GameState.settings["text"] = keep_text
 				return "HUD block %s runs off the screen at text %d (%s, %s of %s)" % [c.get_class(), t, c.position, c.size, vp]
-		var rects := [Rect2(top.position, top.size), Rect2(bars.position, bars.size), Rect2(hot.position, hot.size), Rect2(keys.position, keys.size)]
+		var rects := [Rect2(top.position, top.size), Rect2(bars.position, bars.size), Rect2(hot.position, hot.size)]
 		for i in rects.size():
 			for j in range(i + 1, rects.size()):
 				if rects[i].intersects(rects[j]):
