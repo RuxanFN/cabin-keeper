@@ -113,7 +113,7 @@ static func _food(road: Node3D, p: CharacterBody3D) -> String:
 		shop.counter = Vector3(0.0, 0.1, 2.2)
 		c.add_child(shop)
 		shop.global_transform = stand.global_transform
-		for mi: MeshInstance3D in stand.find_children("*", "MeshInstance3D", true, false):   # what the menu lies on
+		for mi: MeshInstance3D in ([stand] if stand is MeshInstance3D else []) + stand.find_children("*", "MeshInstance3D", true, false):   # what the menu lies on
 			if not counter.is_ancestor_of(mi):
 				var m := MeshInstance3D.new()
 				m.mesh = mi.mesh
