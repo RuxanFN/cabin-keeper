@@ -543,6 +543,8 @@ speed, `air` how much wind moves it, `axis` a board on chains, `free` how near t
 Tripo person loose bones for the coat hem, scarf end and bobble; a new person with a scarf or bobble needs a line in its `TAILS` or `TIPS`. Check: `check_swing.gd` (alone: `tools/swing_check.gd`).
 Pictures: `-- --inn --all-up --motion-shots <dir> --of lantern,sign,tree` (four moments each).
 
+**Things lying loose** (`scripts/loose.gd`, `Loose`): `Loose.fill(box, pieces, opts)` lets what lies in something carried slide, roll, lean and hop: cookies, raw dough, pancakes, the basket's vegetables. Each piece keeps to its own spot, so nothing collides or falls off; `ranks` says how loose each is. `Liquids.ride(node)` gives where a held thing really is in the world. `scripts/fish_pail.gd` is the pail by the pantry: its water sloshes and the fish flap. The toasting marshmallow sags in `cozy_toast.gd` (`droop`). Pictures: `-- --inn --all-up --liquid-shots <dir> --of pancakes,cookies,veg,dough`.
+
 Feel while you act (Kevin 2026-12-18): `Sfx.hold("pour", vol, pitch)`, called every frame, plays a loop for as long as you do
 something and fades by itself when the calls stop; the loops are in `Sfx.HOLDS`, generated ones
 in `assets/sfx/pads/` (see Audio) but for the icing's, which `tools/bake_pad_sfx.py` still makes. The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.

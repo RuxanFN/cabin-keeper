@@ -63,7 +63,42 @@ func _run(tree: SceneTree, g: Node3D) -> String:
 	Swing.knock(tree, Vector3(0, -0.2, 0), Vector3(1, 0, 0), 1.0)
 	if blown._kick.x <= 0.5 or board._kick != Vector3.ZERO:
 		return "a knock went astray (%s, %s)" % [blown._kick, board._kick]
-	return _cloth(g)
+	var bad := _loose(g)
+	return bad if bad != "" else _cloth(g)
+
+
+## Cookies on a plate: still they stay put, a hard start slides the top one farther than the one under it, a drop lifts them, and none leaves its room.
+func _loose(g: Node3D) -> String:
+	var plate := Node3D.new()
+	g.add_child(plate)
+	var two := []
+	for i in 2:
+		var c := MeshInstance3D.new()
+		c.mesh = BoxMesh.new()
+		c.mesh.size = Vector3(0.07, 0.01, 0.07)
+		c.position.y = 0.01 * i
+		plate.add_child(c)
+		two.append(c)
+	var l := Loose.fill(plate, two, {"give": 0.02, "grip": 0.5, "ranks": [0.5, 1.0]})
+	l.set_process(false)
+	var x := 0.0
+	var most := [0.0, 0.0]
+	var y := 1.0
+	var high := 0.0
+	for i in 260:
+		var v := 2.5 if i >= 20 and i < 60 else 0.0
+		x += v / 60.0
+		if i > 200 and i < 212:
+			y -= 0.03
+		l.step(Transform3D(Basis.IDENTITY, Vector3(x, y, 0)), Vector3.UP, 1.0 / 60.0)
+		for k in 2:
+			most[k] = maxf(most[k], l.pieces[k].x.length())
+		high = maxf(high, l.pieces[1].y)
+		if i == 19 and most[1] > 0.0:
+			return "a cookie crept on a plate that was still"
+	if most[1] < 0.008 or most[1] <= most[0] or most[1] > 0.0201 or most[0] > 0.0101:
+		return "the cookies slid %.4f and %.4f m" % most
+	return "" if high > 0.0005 else "a dropped plate did not lift its cookies"
 
 
 ## A coat trails its wearer, swings on when they stop and hangs true again; the scarf never goes into the chest; every scarf has its own bone.

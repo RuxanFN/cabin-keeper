@@ -429,7 +429,7 @@ func _build_bucket() -> void:   # tonight's catch waits here for the pot
 	var m := clone("extras", "Item_fishbucket")
 	if m:
 		bucket.add_child(m)
-	bucket_in = Node3D.new()
+	bucket_in = FishPail.new()
 	bucket.add_child(bucket_in)
 	var u := _usable(BUCKET_AT + Vector3(0, 0.25, 0), 1.6, 0.45)
 	u.label = func():   # taking a fish for the pot is the cooking script's basket rules (1.0 'ing_fish')
@@ -446,7 +446,9 @@ func sync_pail() -> void:
 	var list: Array = GameState.g.get("fishBag", [])
 	GameState.n["fishStock"] = list.size()
 	for c in bucket_in.get_children():
-		c.queue_free()
+		if c != bucket_in._water:
+			c.queue_free()
+	var fish := []
 	var last := list.slice(maxi(0, list.size() - 3))
 	for i in last.size():
 		var f := make_fish(last[i])
@@ -456,6 +458,8 @@ func sync_pail() -> void:
 		f.position = Vector3((i - 1) * 0.04, 0.2 + i * 0.02, (i % 2) * 0.04 - 0.02)
 		f.rotation = Vector3(0, i * 1.9, PI / 2.0 - 0.35)
 		bucket_in.add_child(f)
+		fish.append(f)
+	bucket_in.hold(fish)
 	bucket.visible = not list.is_empty()
 
 

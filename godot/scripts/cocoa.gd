@@ -753,12 +753,15 @@ func _build_tray(hands: Hands) -> Node3D:
 		var l := Hands.clone_item("Treat_raw" + ("loaf" if k == "bread" else "pie"))
 		l.position.y = 0.006
 		o.add_child(l)
+	var loose := []
 	for i in 0 if LOAVES.has(k) else mini(int(n.get("doughMade", 6)), 6):
 		var d := Hands.clone_item("Item_dough_" + k)
 		if d:
 			d.position = Vector3(TRAY_SPOTS[i][0], 0.006, TRAY_SPOTS[i][1])
 			d.rotation.y = i * 1.9
 			o.add_child(d)
+			loose.append(d)
+	Loose.fill(o, loose, {"give": 0.007, "grip": 1.6, "ranks": [0.7, 0.9, 0.8, 1.0, 0.75, 0.95]})   # raw dough sticks
 	o.scale = Vector3.ONE * 0.58
 	o.position = Vector3(-0.04, -0.005, 0.02)
 	o.rotation = Vector3(0.45, -0.45, 0)   # tipped toward you so you can see the dough
@@ -779,6 +782,7 @@ func _build_cookies(hands: Hands) -> Node3D:
 	o.add_child(plate)
 	var k: String = n.get("cookieType", "choc")
 	var crisp: bool = n.get("cookieQ", "good") == "crisp"
+	var loose := []
 	for i in mini(int(n.get("cookies", 0)), PLATE_SPOTS.size()):   # a loose pile: four flat on the plate, the rest leaning on top
 		var s: Array = PLATE_SPOTS[i]
 		var c := Hands.clone_item("Item_cookie_" + k)
@@ -789,6 +793,8 @@ func _build_cookies(hands: Hands) -> Node3D:
 		if crisp:
 			_burn(c)
 		o.add_child(c)
+		loose.append(c)
+	Loose.fill(o, loose, {"give": 0.02, "grip": 0.5, "ranks": [0.6, 0.55, 0.62, 0.58, 0.85, 1.0], "knock": "cookie_place"})   # the ones on top slide the farthest
 	o.scale = Vector3.ONE * 0.6
 	o.position = Vector3(-0.04, 0.0, 0.03)
 	o.rotation = Vector3(0.5, -0.4, 0)
