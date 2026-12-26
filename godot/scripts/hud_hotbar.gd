@@ -59,7 +59,7 @@ func _process(dt: float) -> void:
 		return
 	var items: Array = ["cat"] if Hands.cat_in_arms() else hands.inv_items()
 	var free := bool(GameState.n.get("handsFree", false))
-	var vp := get_viewport_rect().size
+	var vp := PixelHud.area(self)
 	var sig := "%s|%s|%s|%s|%s" % [",".join(items), hands.held_key, free, PixelHud.sizes(), vp]
 	for k in items:
 		sig += "|" + str(describe(k))
@@ -78,7 +78,7 @@ func _process(dt: float) -> void:
 		if it.sel and it.under.has_meta("name"):
 			var m: Array = it.under.get_meta("name")
 			var x: float = m[1]
-			var right: float = it.under.global_position.x + x + m[2]
+			var right: float = it.under.global_position.x / PixelHud.zoom() + x + m[2]
 			m[0].position.x = x - maxf(0.0, right - (vp.x - 5 * p))
 
 

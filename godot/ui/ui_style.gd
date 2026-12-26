@@ -1,14 +1,11 @@
 class_name UiStyle
 extends RefCounted
 ## 1.0's UI look, in one place, so every ported panel matches it (see PORT.md "UI parity").
-## 1.0 CSS: --f-pixel is Silkscreen (titles, names, keys, hints), --f-ui is Nunito (body text, mostly weight 800), and
+## 1.0 CSS: --f-pixel is Silkscreen (titles, names, keys, hints), --f-ui was Nunito (2.0 has only Silkscreen), and
 ## --glow is `0 1px 0 rgba(46,30,26,.95), 0 0 2px rgba(46,30,26,.9), 0 2px 10px rgba(20,10,6,.65)`. Godot has no blurred
 ## text shadow: glow() gives a 2px dark outline (the first two layers) and a soft dropped halo (the third).
 
 const PIXEL := "res://assets/fonts/silkscreen-latin-400-normal.woff2"
-const UI_800 := "res://assets/fonts/nunito-latin-800-normal.woff2"
-const UI_800_I := "res://assets/fonts/nunito-latin-800-italic.woff2"
-const UI_700 := "res://assets/fonts/nunito-latin-700-normal.woff2"
 
 const CREAM := Color("#FFF6E8")
 const CREAM_2 := Color("#F3E3CC")

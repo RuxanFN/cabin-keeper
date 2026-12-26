@@ -5,7 +5,7 @@ extends VBoxContainer
 
 const D := preload("res://data/guests_data.gd")
 const ICON := {"food": "bowl", "cold": "quilt", "cocoa": "cocoa", "company": "chat", "cat": "paw", "sweet": "cookie", "music": "record"}
-const WIDTH := 140.0   ## art pixels, more with larger text
+const WIDTH := 170.0   ## art pixels, more with larger text
 
 var _sig := ""
 var _t := 0.0
@@ -29,7 +29,7 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if visible:
 		reset_size()
-		var vp := get_viewport_rect().size
+		var vp := PixelHud.area(self)
 		var p := PixelUi.px()
 		position = Vector2(floorf((vp.x - size.x) / p) * p - 6 * p, roundf((vp.y - size.y) * 0.4 / p) * p)
 	if _t > 0.0 and _sig != "":
@@ -72,7 +72,7 @@ func _build(g: Guest) -> void:
 		c.queue_free()
 	var p := PixelUi.px()
 	custom_minimum_size.x = _wide() * p
-	add_theme_constant_override("separation", 2 * p)
+	add_theme_constant_override("separation", 5 * p)
 	add_child(PixelHud.text(String(g.data.name).to_upper(), PixelUi.GOLD_HI))
 	add_child(_line(String(g.data.get("role", "")) + (" · eating" if g.state == "fed" else ""), PixelUi.CREAM))
 	for k in g.needs:
@@ -89,7 +89,7 @@ func _build(g: Guest) -> void:
 
 ## A sentence, wrapped to the card (less `inset` art pixels beside a picture).
 func _line(t: String, col: Color, inset := 0) -> PixelHud.Words:
-	var w := PixelHud.text("", col, true)
+	var w := PixelHud.text("", col)
 	w.wrap = _wide() - inset - 2
 	w.text = t
 	return w
@@ -102,9 +102,9 @@ func _need_row(g: Guest, k: String) -> Control:
 	var row := PixelHud.row(3)
 	var icon: String = ICON.get(k, "note")
 	row.add_child(PixelHud.cell(icon if ResourceLoader.exists("res://assets/px/%s.png" % icon) else "note", 17))
-	var col := PixelHud.column(0)
+	var col := PixelHud.column(4)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(_line(("✓ " if v.done else "") + String(info.title), PixelUi.CREAM_HI, 20))
+	col.add_child(_line(String(info.title), PixelUi.CREAM_HI, 20))
 	col.add_child(_line("Done!" if v.done else ("Gave up waiting" if v.failed else String(info.how)), Color("#E9DAC6"), 20))
 	if not ok:
 		var f := clampf(v.t / v.max, 0.0, 1.0)
