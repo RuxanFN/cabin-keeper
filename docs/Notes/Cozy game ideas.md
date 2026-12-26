@@ -1,6 +1,6 @@
 # Cozy game ideas
 
-Research and ideas, 2026-12-25 (asked for by Kevin). **Status:** Kevin said go ahead with all of these the same day, in small pull requests. He dropped the solstice gift exchange: he thinks the solstice ending is bad, so build nothing more on it. Ideas 1 and 8 are built first. See [[Home]].
+Research and ideas, 2026-12-25 (asked for by Kevin). **Status:** Kevin said go ahead with all of these the same day, in small pull requests. He dropped the solstice gift exchange: he thinks the solstice ending is bad, so build nothing more on it. Ideas 1 and 8 are built (PR #417). The rest is handed to Christian and his Claude (see Handoff). See [[Home]].
 
 Based on reviews, wikis and store pages read through search summaries, not on playing the games. "Today" lines were checked in the code, not in play.
 
@@ -19,6 +19,20 @@ Based on reviews, wikis and store pages read through search summaries, not on pl
 Project Horseshoe's report on coziness names three things: safety, abundance and softness, with no time pressure or harsh penalties.
 
 **For us:** we already have plenty of activities. The gap is people and consequences: reasons to care who comes in, and things that remember what you did.
+
+## Handoff to Christian's Claude (Kevin, 2026-12-25)
+Kevin asked for Christian's Claude to continue with the rest, the inn ideas (3, 4, 5, 7, 9) included. Nothing is started on any of them, so there is no half-done work to pick up.
+
+- **Order:** 3 and 4 together, then 5, 7 and 9. 2 and 6 are in the town: Christian decides if and when. One small pull request each, a short spec in `docs/superpowers/specs/` first.
+- **Not wanted:** the solstice gift exchange, or anything more built on the solstice ending. The ending itself is unchanged; Kevin has not said what should replace it.
+- **Left to try by hand:** a whole night with guests' letters and "Patient guests" on.
+
+Where to start in `godot/scripts/`:
+- **3, writing ahead:** `morning_tally.gd` makes tomorrow's plan (`NightEvents.make_plan`, the forecast) and `Guests.reset_guests` picks who comes. Today nobody is chosen until the night starts, so the guest on the card must be saved with the plan.
+- **4, who sits together:** `Guests.reset_guests` gives seats by `PREF`; `story.gd` already has groups, chats and quarrels (`make_group`, `mediate`).
+- **5, the cabinet:** `nb_collection.gd` `rows()` for the count, `inn_dress.gd` for the model, [[Inn layout]] for where it may stand.
+- **7, the snowman:** `snowballs.gd`, the fixed one in `inn_dress.gd` (`Item_snowman`), the guest's `snowman` costume.
+- **2, friendships:** `g.townMet`, `TownLife.talk` and `TownFolk.talk_lines`; `quests.gd` already runs step-by-step stories for the inn's residents.
 
 ## Ideas, best first
 
