@@ -52,7 +52,7 @@ func _ready() -> void:
 	for k: String in want:
 		if k == "lantern":
 			await _lantern()
-		elif k in ["snowman", "bough", "wires"]:
+		elif k in ["snowman", "bough", "wires", "roofsnow", "trunk"]:
 			await call("_" + k)
 		elif SPOTS[k].is_empty():
 			await _hook(k)
@@ -302,3 +302,47 @@ func _wires() -> void:
 		await get_tree().create_timer(0.7).timeout
 		tiles.append(await _tile())
 	_save("wires", tiles)
+
+
+func _car_view(from: Vector3, at: Vector3, fov: float) -> Node3D:
+	var car: Node3D = get_tree().get_first_node_in_group("player_car")
+	_p.global_position = car.to_global(Vector3(3.5, 0.3, -3.0))
+	_cam.global_position = car.to_global(from)
+	_cam.look_at(car.to_global(at))
+	_cam.fov = fov
+	_light(car.to_global(from + Vector3(0, 0.8, 0)))
+	_cam.make_current()
+	return car
+
+
+func _roofsnow() -> void:
+	var car := _car_view(Vector3(2.3, 2.1, -3.3), Vector3(0, 1.15, -0.4), 44.0)
+	await get_tree().create_timer(0.5).timeout
+	var tiles := [await _tile()]
+	car.slide.go()
+	car.slide._dec = 3.6
+	for t in [0.35, 0.45, 1.6]:
+		await get_tree().create_timer(t).timeout
+		tiles.append(await _tile())
+	_save("roofsnow", tiles)
+
+
+## Tools in the trunk and crates on the roof, before and through a hard bend.
+func _trunk() -> void:
+	GameState.g["carTrunk"] = ["axe", "shovel", "rod"]
+	GameState.g["carCargo"] = 2
+	var car := _car_view(Vector3(0.5, 2.0, 4.6), Vector3(0, 1.0, 1.4), 40.0)
+	car.trunk._show()
+	car.parts.place_roof()
+	car.trunk.toggle()
+	await get_tree().create_timer(1.3).timeout
+	var tiles := []
+	for push in [0.0, 6.0, -6.0]:
+		for lo: Loose in [car.trunk._loose, car.parts._loose]:
+			lo.set_process(false)
+			for i in 14:
+				for p in lo.pieces:
+					lo.move(p, Vector2(push, 0), 0.0, 0.02, 1.0)
+		tiles.append(await _tile())
+	tiles.append(await _tile())
+	_save("trunk", tiles)

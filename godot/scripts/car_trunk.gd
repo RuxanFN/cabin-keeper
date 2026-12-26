@@ -22,6 +22,7 @@ var _k := 0.0                    ## 0 shut, 1 open
 var _slots: Array[Node3D] = []
 var _snd: AudioStreamPlayer3D     ## the latch and the slam (tools/bake_horn.py)
 var _shown: Array[Node3D] = []
+var _loose: Loose                 ## lets them slide about the bay on the bends
 
 
 static func items() -> Array:
@@ -136,6 +137,12 @@ func _show() -> void:
 	for o in _shown:
 		o.queue_free()
 	_shown.clear()
+	if _loose:
+		_loose.free()
+		_loose = null
+	if _slots.is_empty():
+		return
+	var bay := _slots[0].get_parent()
 	var a := items()
 	for i in mini(a.size(), _slots.size()):
 		var m := Hands.clone_item(MODELS[_key(a[i])])
@@ -143,7 +150,8 @@ func _show() -> void:
 			continue
 		var box := _box(m)
 		var holder := Node3D.new()
-		_slots[i].add_child(holder)
+		bay.add_child(holder)
+		holder.transform = _slots[i].transform
 		holder.add_child(m)
 		var sz := box.size
 		# the longest side along +X, then the shortest up
@@ -161,6 +169,8 @@ func _show() -> void:
 		var c := rb.get_center() * k
 		m.position = -Vector3(c.x, rb.position.y * k, c.z)   # centred on the slot, resting on it
 		_shown.append(holder)
+	if _shown:   # the long tools have a hand of room either side; what lies on top goes farthest
+		_loose = Loose.fill(bay, _shown, {"flat": true, "give": 0.05, "grip": 0.7, "spring": 30.0, "damp": 3.0, "tilt": 0.12, "ranks": [0.7, 1.0, 0.7, 1.0], "knock": "thock"})
 
 
 static func _box(n: Node3D) -> AABB:

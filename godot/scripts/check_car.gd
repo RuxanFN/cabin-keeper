@@ -648,6 +648,32 @@ func _parts_run(rider: Node3D) -> String:
 	await _secs(1.0)
 	if not tk._snd.playing or not tk._snd.stream.resource_path.ends_with("trunk_close.wav"):
 		return "the trunk shut without its slam"
+	# what is in the trunk and on the roof shifts on a bend and lies back; the roof's snow comes forward under the brakes, once
+	GameState.g["carTrunk"] = ["axe", "shovel"]
+	GameState.g["carCargo"] = 2
+	tk._show()
+	parts.place_roof()
+	for lo: Loose in [tk._loose, parts._loose]:
+		if lo == null or lo.pieces.size() != 2:
+			return "nothing in the car is loose (%s)" % lo
+		for i in 12:
+			lo.move(lo.pieces[1], Vector2(5.0, 0), 0.0, 0.02, 1.0)
+		var slid: float = lo.pieces[1].x.x
+		for i in 300:
+			lo.move(lo.pieces[1], Vector2.ZERO, 0.0, 0.02, 1.0)
+		if slid < 0.02 or slid > lo.give + 0.001 or absf(lo.pieces[1].x.x) > 0.03:
+			return "a hard bend slid the load %.3f m and it ended %.3f m out" % [slid, lo.pieces[1].x.x]
+	GameState.g["carTrunk"] = []
+	GameState.g["carCargo"] = 0
+	tk._show()
+	parts.place_roof()
+	var sl: SnowSlide = _car.slide
+	_car.brush.map.fill(1.0)
+	sl.go()
+	await _secs(1.2)
+	if sl.on_roof() > 0.3 or sl.lumps.is_empty() or sl.going >= 0.0:
+		return "the roof's snow stayed on (%.2f of it, %d lumps)" % [sl.on_roof(), sl.lumps.size()]
+	_car.brush.map.fill(1.0)
 	var br: CarBrush = _car.brush
 	var left0 := br.left()
 	for x in range(-6, 7):
