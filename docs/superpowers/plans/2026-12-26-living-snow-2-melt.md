@@ -11,4 +11,4 @@
 - [x] **2. Chimney** (`snow_look.gd`, `snow.gdshader`): `snow_lit.z` is how warm the stack is. The roof snow draws back from it, wet at the edge.
 - [x] **3. Lanterns** (`winter.gd`): a 3 cm hollow under each one that is out.
 - [x] **4. Check:** unlit does nothing, lit melts within the time and the depth limit, a new night starts whole, every lantern that is out has its hollow.
-- [ ] **5. Pictures** (`tools/snow_melt_shots.gd`, `--snow-melt <dir>`): nothing floats, day and night. Frame time. Full `--inn --check`.
+- [x] **5. Pictures** (`tools/snow_melt_shots.gd`, `--snow-melt <dir>`): nothing floats, day and night. Frame time. Full `--inn --check`.
