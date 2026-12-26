@@ -326,7 +326,7 @@ func update_sky(t: float) -> void:
 	top = c[0]
 	hor = c[1]
 	var cam := get_viewport().get_camera_3d()
-	if cam != null and not on_title:
+	if cam != null:
 		road_k = smoothstep(ROAD_NEAR, ROAD_FAR, cam.global_position.distance_to((inn if inn else host_node()).global_position))
 	var sy := sun_direction(h).y
 	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k

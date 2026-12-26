@@ -45,6 +45,7 @@ var _col: VBoxContainer
 var _family: CenterContainer   ## the credits' photo
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
+var _drone: Node      ## title_drone.gd, once there is more than the inn to show
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
 const CREDITS := [   ## picture, what, who
@@ -162,6 +163,26 @@ func _fly_in() -> void:
 	_cam.fov = 68.0 + 10.0 * far
 
 
+## The road and the town have been read (GameState.load_ahead). Headless reads them here (world.gd), and only for the check.
+func _loaded() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return _check
+	return ["res://scenes/mountain_road.tscn", "res://scenes/town.tscn"].all(func(p): return ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED)
+
+
+func _start_drone() -> void:
+	var dark := ColorRect.new()   # the dip between two shots, under the menu
+	dark.color = Color(0.02, 0.03, 0.06, 0.0)
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(dark)
+	_ui.move_child(dark, 0)
+	_drone = load("res://scripts/title_drone.gd").new(self, _cam, dark)
+	add_child(_drone)
+	if "--drone-shots" in _args:
+		_drone.shoot(_args[_args.find("--drone-shots") + 1])
+
+
 func _exit_tree() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
@@ -169,7 +190,9 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt * 0.07
-	if not _going:
+	if _drone == null and far <= 0.0 and not _busy and _ui.visible and _loaded():
+		_start_drone()
+	if not _going and (_drone == null or _drone.at == 0):
 		_drift(_t)
 		if far > 0.0:
 			_fly_in()
