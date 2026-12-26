@@ -30,7 +30,7 @@ func _ready() -> void:
 	use.radius = 2.0
 	use.pick_radius = 0.6
 	use.position = Vector3(0, 1.1, 0.2)
-	use.label = func(): return "" if GameState.g.hasMap else "Take a town map"
+	use.label = func(): return "" if GameState.g.hasMap else "E: take a town map"
 	use.used.connect(func(_p):
 		GameState.g.hasMap = true
 		get_tree().call_group("tourist_map", "open_map"))   # it unfolds in your mittens, as M does from now on

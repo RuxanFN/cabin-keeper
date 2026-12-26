@@ -182,9 +182,9 @@ func label() -> String:
 	if hold_ > 0.86:
 		return "Too close! Lift it a little"
 	if share() >= 0.8:
-		return "Golden all over · click to take it off"
+		return "Golden all over · E or click to take it off"
 	if mean() > 0.2:
-		return "Roll it with the mouse · click when it's gold all round"
+		return "Roll it with the mouse · E or click when it's gold all round"
 	return "Mouse down: closer to the fire · side to side: roll the fork"
 
 

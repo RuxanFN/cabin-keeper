@@ -1,7 +1,7 @@
 class_name CarBrush
 extends Node
 ## The snow brush clipped inside the car's tail door (build_car.py `SnowBrush` on the `Gate`), a child of drive_car. Open
-## the trunk and E takes it (a carried thing, `n.brush`: Hands holds a copy of the model by its foam grip). Hold left click
+## the trunk and E takes it (a carried thing, `n.brush`: Hands holds a copy of the model by its foam grip). Hold E or left click
 ## on the car to sweep: the snow on the roof, hood, wings and bumpers (meshes with the material 'Snow') goes where the brush
 ## passes, through a top-down map in car-local x/z (car_snow.gdshader), and so does the snow on any pane of glass it
 ## crosses (CarParts.brush_glass). E at the open door clips it back. The swept map is the night's: a new night's snow
@@ -9,6 +9,7 @@ extends Node
 
 const BOX := Vector4(-1.0, -2.3, 2.0, 4.6)   ## car-local x0, z0, width, depth the map covers
 const RES := Vector2i(80, 184)               ## 2.5 cm cells
+const SWEEP := "Hold E: brush the snow off"
 const REACH := 2.4                           ## m from the eye
 const R := 0.13                              ## m, half the brush head's sweep
 const SHADER := preload("res://shaders/car_snow.gdshader")
@@ -71,8 +72,13 @@ func _label() -> String:
 	return "E: take the snow brush"
 
 
-func _holding() -> bool:
+## In your hands: the cabin and the hood offer sweeping then, not driving or opening.
+static func in_hand() -> bool:
 	return GameState.n.get("sel") == "brush" and not GameState.n.get("handsFree", false)
+
+
+func _holding() -> bool:
+	return in_hand()
 
 
 func _take_or_clip() -> void:
@@ -87,7 +93,7 @@ func _take_or_clip() -> void:
 	else:
 		n["brush"] = true
 		Sfx.play("pickup", _model_brush.global_position, 0.5)
-		get_tree().call_group("hud", "note", "The snow brush. Hold left click on the car to sweep the snow off.")
+		get_tree().call_group("hud", "note", "The snow brush. Hold E or left click on the car to sweep the snow off.")
 
 
 ## The held brush: a copy of the door's, gripped at the foam with the head out ahead and a little up.
@@ -120,7 +126,7 @@ func _process(dt: float) -> void:
 		map.fill(1.0)
 		_dirty = true
 	brushing = false
-	if _holding() and not car.driving and not GameState.ui_open and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _holding() and not car.driving and not GameState.ui_open and Usable.tool_held(get_tree()):
 		_sweep()
 	if not brushing:
 		_last = Vector3.INF

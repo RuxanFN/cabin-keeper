@@ -100,7 +100,7 @@ func run() -> void:
 ## The HOLD prompt with the shovel bar, the cat's bar, a guest's card.
 func _states(at: String) -> void:
 	GameState.n["fire"] = 15.0
-	_hud.show_prompt("E: Hold")
+	_hud.show_prompt("Hold E: dig")
 	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
 	if bar:
 		bar.want = true

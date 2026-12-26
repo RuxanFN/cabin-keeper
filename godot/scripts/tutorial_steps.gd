@@ -224,6 +224,6 @@ static func lessons(T) -> Array:
 		{"key": "logbook", "when": func(): return g.logbook.size() >= 3 and float(time.call()) > 30.0, "goal": "Look through the logbook",
 			"hint": "{J} then {4} · everyone you have met so far", "done": func(): return learned.call("logbookSeen"), "max": 40},
 		{"key": "snow", "when": func(): return int(g.night) == 1 and T.snowed_in() > .25, "goal": "Shovel the path",
-			"hint": func(): return "Take the snow shovel by the front door · {E}" if not g.hasShovel else "Outside, look down at the snow · hold {Left click} to dig",
+			"hint": func(): return "Take the snow shovel by the front door · {E}" if not g.hasShovel else "Outside, look down at the snow · hold {E} or click to dig",
 			"at": func(): return DOOR_AT if not g.hasShovel else null, "done": func(): return T.clear_frac() > .7, "max": 70},
 	]

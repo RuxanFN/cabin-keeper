@@ -217,6 +217,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if after > full - 0.1 or frost.panes[1].level < 0.9:
 		return "wiping the front pane: %.2f -> %.2f (side pane %.2f)" % [full, after, frost.panes[1].level]
 	frost.reset()
+	var keys := _keys(player, hud)
+	if keys != "":
+		return keys
 	# settings through the pause menu
 	var menu: PauseMenu = hud.pause_menu
 	var before: float = GameState.settings.sens
@@ -391,3 +394,59 @@ static func list_hud_pictures() -> Array:
 	for w in ["snow", "light", "blizzard", "clear", "coldsnap", "drift", "fog", "late", "solstice"]:
 		a.append("w_" + w)
 	return a
+
+
+## E and the left button do the same: a "Hold" job begins as either goes down and lasts while it is, anything else is used
+## once per press, E digs only when it was not pressed on something, and the prompt shows the key it takes.
+func _keys(player: Node3D, hud: Node) -> String:
+	var u := Usable.new()
+	var used := [0]
+	u.used.connect(func(_p): used[0] += 1)
+	add_child(u)
+	var was: Node = player._target
+	var mode := Input.mouse_mode
+	var click := func(down: bool):
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		player._unhandled_input(e)
+	var key := func(down: bool):
+		var e := InputEventAction.new()
+		e.action = "interact"
+		e.pressed = down
+		player._unhandled_input(e)
+	var why := ""
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	GameState.n["clickUsed"] = false
+	player._target = u
+	for hold in [false, true]:
+		u.label = func(): return "Hold E: try" if hold else "E: try"
+		for by in ([key, click] if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else [key]):   # headless may have no captured mouse
+			used[0] = 0
+			by.call(true)
+			var early: int = used[0]
+			by.call(false)
+			if used[0] != 1 or by == click and early != int(hold):
+				why = "%s on \"%s\": used %d times, %d of them on the press" % ["a click" if by == click else "E", u.label.call(), used[0], early]
+	key.call(true)
+	if player.e_tool:
+		why = "E pressed on something also works the tool in hand"
+	key.call(false)
+	player._target = null
+	key.call(true)
+	if not player.e_tool:
+		why = "E pressed on nothing does not work the tool in hand"
+	key.call(false)
+	Input.action_press("interact")
+	if not Usable.held():
+		why = "E held is not seen by the jobs you hold it for"
+	Input.action_release("interact")
+	for c in [["E: open", true, 3], ["Hold E: chop", true, 3], ["E: get out", false, 2], ["Hold W: crank", false, 2], ["No firewood", true, 1]]:   # key, mouse, words
+		hud.show_prompt(c[0], c[1])
+		if hud._prompt.get_child_count() != c[2]:
+			why = "the prompt \"%s\" has %d parts, not %d" % [c[0], hud._prompt.get_child_count(), c[2]]
+	hud.show_prompt("")
+	Input.mouse_mode = mode
+	player._target = was
+	u.free()
+	return why

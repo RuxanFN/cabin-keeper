@@ -212,14 +212,14 @@ func _thump(dt: float) -> void:
 # --- fixing: hold E ------------------------------------------------------------------------------------------------
 
 func _fix_label(kind: String, t: String) -> String:
-	return "Keep holding E: %d%%" % int(100.0 * _fix_t / FIX_T) if fixing == kind else t
+	return "Hold E: keep going (%d%%)" % int(100.0 * _fix_t / FIX_T) if fixing == kind else t
 
 
 func start_fix(kind: String) -> void:
 	if fixing != "" or car.driving or (flat < 0 if kind == "flat" else not stalled):
 		return
-	if not Input.is_action_pressed("interact"):   # a click lands on release: there is nothing left to hold
-		_note("Hold E to fix it.")
+	if not Usable.held():
+		_note("Hold E or left click to fix it.")
 		return
 	fixing = kind
 	_fix_t = 0.0
@@ -228,7 +228,7 @@ func start_fix(kind: String) -> void:
 
 func _fix(dt: float) -> void:
 	var p: Node3D = car.player if car.player else get_tree().get_first_node_in_group("player")   # whoever last drove her
-	if not Input.is_action_pressed("interact") or car.driving or GameState.ui_open or p == null or p.global_position.distance_to(car.global_position) > 4.5:
+	if not Usable.held() or car.driving or GameState.ui_open or p == null or p.global_position.distance_to(car.global_position) > 4.5:
 		fixing = ""
 		return
 	_fix_snd -= dt
