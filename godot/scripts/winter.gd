@@ -13,8 +13,8 @@ const PORCH := 0.16
 const RAIL := 0.05
 const HEAP := 0.1         ## m more by the end of a snowy night: the roofs (living snow, part 3)
 const HEAP_RACK := 0.07   ## the woodpile's shelter
-const HEAP_RAIL := 0.03  ## the fence
-const HEAP_SILL := 0.7   ## the windows' snow, of its own height
+const HEAP_RAIL := 0.03   ## the fence
+const HEAP_SILL := 0.7    ## the windows' snow, of its own height
 const ICICLE := 0.8       ## and how much longer the icicles are
 const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on the snow]]]
 	[3, "Two ice lanterns are lit by the gate. Ada froze hers in a bucket.", [["icelantern", Vector3(1.28, 0, 11.75), 0.4, 1.0, true], ["icelantern", Vector3(3.72, 0, 11.75), 2.1, 1.05, true]]],
