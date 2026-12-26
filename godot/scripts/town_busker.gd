@@ -65,6 +65,15 @@ func _ready() -> void:
 	_case = (load("res://assets/models/busker_case.glb") as PackedScene).instantiate() as Node3D
 	_case.position = CASE
 	_case.rotation.y = 0.5
+	var sill := StaticBody3D.new()   # town_map.py's colliders leave 0.4 m open between the deck and the top step, where the clay step is solid: the navmesh stopped there
+	sill.name = "GazeboSill"   # boards underfoot (audio.gd)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.9, 0.5, 0.6)
+	cs.shape = box
+	sill.add_child(cs)
+	sill.position = Vector3(64.0, 0.47, -14.33)
+	add_child(sill)
 	_out = Node3D.new()
 	add_child(_out)
 	_out.position = STOOL + Vector3(0, 0.8, 0.3)

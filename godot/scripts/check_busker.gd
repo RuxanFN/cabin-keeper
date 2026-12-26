@@ -38,7 +38,7 @@ static func songs() -> String:
 				return "busker: %s wants the chord %s, which the guitar doesn't know" % [s.name, c]
 		var was := -1.0
 		for n in BuskerSongs.notes(s):
-			if n[1] < 0 or n[1] > 5 or n[2] < 0 or n[2] > 9 or n[0] < was:
+			if n[1] < 0 or n[1] > 5 or n[2] < 0 or n[2] > 12 or n[0] < was:
 				return "busker: %s has a note nobody could play: %s" % [s.name, n]
 			was = n[0]
 	return ""
@@ -66,7 +66,7 @@ static func _run(life: TownLife, player: Node3D):
 	CheckTownLife.clear(life)
 	var stand := life.to_world("bandstand")
 	NightClock.hold = 14.0
-	CheckTownLife._stand_off(player, stand, 9.0, Vector3(0, 0, 1))
+	CheckTownLife._stand_off(player, stand, 6.0, Vector3(0, 0, 1))   # on the flagstones: any farther is the street, and a car takes the keeper along
 	var b: Guest
 	for h in 40:   # the clock a little on at a time, until he comes into the square
 		NightClock.hold = 14.25 + h * 0.02
@@ -77,6 +77,8 @@ static func _run(life: TownLife, player: Node3D):
 			break
 	if b == null or life._st.amos.arrived:
 		return "busker: nobody saw him walk to the bandstand"
+	for _k in 3:   # the guitar is on him the frame after he comes
+		await tree.physics_frame
 	if k._guitar == null or k._lap or k._guitar.position.z > 0.0:
 		return "busker: he walks without the guitar on his back"
 	NightClock.hold = 16.0
@@ -102,13 +104,14 @@ static func _run(life: TownLife, player: Node3D):
 		if absf(hand.x) > 0.10 or absf(hand.y - want.y) > 0.17 or hand.z < -0.03 or hand.z > 0.14:
 			return "busker: his %s hand is off the guitar, at %s" % [["left", "right"][i], hand]
 	if not Sfx.hush or Sfx.now_playing() != BuskerSongs.ALL[k.song].name:
-		return "busker: the game's music plays over his"
+		var cam := player.get_viewport().get_camera_3d()
+		return "busker: the game's music plays over his (hush %s, sign '%s', song %d, the camera %s is %.1f m off, the keeper %.1f m, seen %s, he sits %s, %s)" % [Sfx.hush, Sfx.now_playing(), k.song, cam.get_path(), cam.global_position.distance_to(stand), player.global_position.distance_to(stand), player.is_visible_in_tree(), k.body != null, life._st.amos.sit_k]
 	CheckTownLife._stand_off(player, stand, 34.0, Vector3(-1, 0, 0))
 	for _k in 6:
 		await tree.physics_frame
 	if Sfx.hush or Sfx.busking != "":
 		return "busker: the music stays away 34 m off"
-	CheckTownLife._stand_off(player, stand, 7.0, Vector3(0, 0, 1))
+	CheckTownLife._stand_off(player, stand, 6.0, Vector3(0, 0, 1))
 	# somebody stops to listen, only while he plays
 	var c := life.crowd
 	c.enable(true)

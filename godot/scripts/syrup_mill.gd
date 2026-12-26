@@ -104,7 +104,7 @@ func _trees(yard: Node) -> void:
 	for k in TREES.size():
 		var q: Array = TREES[k]
 		var n := src.find_child("Maple_%d" % q[0], false, false).duplicate() as Node3D
-		n.transform = Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], 0, q[2]))
+		n.transform = Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], -0.06, q[2]))
 		add_child(n)
 		var c := CylinderShape3D.new()
 		c.radius = 0.32

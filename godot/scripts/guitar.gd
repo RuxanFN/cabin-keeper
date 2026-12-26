@@ -517,7 +517,7 @@ func check() -> String:
 					return "%s: no sample near fret %d" % [c, f[s]]
 		if f.size() != 6 or has.keys().any(func(n: int) -> bool: return n not in notes) or notes.any(func(n: int) -> bool: return not has.has(n) and n != notes[-1] and n != notes[2]):
 			return "%s (%s) sounds %s, its notes are %s" % [c, CHORDS[c], has.keys(), notes]
-		if WHEELS.all(func(w: Array) -> bool: return c not in w):
+		if c != "B7" and WHEELS.all(func(w: Array) -> bool: return c not in w):   # B7 is only Amos's (town_busker.gd)
 			return c + " is on no wheel"
 	for t in SONGS:
 		if t[1].size() % 2 or range(0, t[1].size(), 2).any(func(i: int) -> bool: return not CHORDS.has(t[1][i])):

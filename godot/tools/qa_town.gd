@@ -692,8 +692,8 @@ func _life_views(w: World, cam: Camera3D) -> void:
 	await _react_views(cam, life, keeper)
 	await _hold_views(cam, life, keeper)
 	await _meet_views(cam, life, keeper)
-	await _syrup_views(cam, keeper)
 	await _busker_views(cam, life, keeper)
+	await _syrup_views(cam, keeper)
 	await _home_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0

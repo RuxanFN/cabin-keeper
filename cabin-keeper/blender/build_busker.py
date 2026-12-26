@@ -23,7 +23,7 @@ def _(c):
     def cloth(x, y, z): i = (np.floor((x + 5) / .092) + 2 * np.floor((y + 5) / .092)).astype(int) % 4; e = np.minimum(np.abs((x / .092) % 1 - .5), np.abs((y / .092) % 1 - .5)); return mix(np.stack([rgb(h) for h in PATCH])[i], 0x4A2C22, .45 * ss(np.maximum(np.abs((x / .092) % 1 - .5), np.abs((y / .092) % 1 - .5)), .46, .5))
     c.P(lambda x, y, z: ell(x, y, z, (0, 0, .327), (.182, .182, .034)) - .0012 * noise(x, y, z, 60), cloth, (-.19, .19, -.19, .19, .285, .365), .004)
     c.ball((0, 0, .359), (.014, .014, .006), 0xB4442E)
-if __name__ == '__main__': T.build('busker_stool', solids=lambda: boxes('BuskerStool-colonly', [(0, 0, 0, .34, .34, .355)]), views=V('stool'), size=512)
+if __name__ == '__main__': T.build('busker_stool', solids=lambda: boxes('BuskerStool-colonly', [(0, 0, 0, .34, .34, .325)]), views=V('stool'), size=512)
 
 K = Shop('BuskerCase')
 @K.piece('case', 1, 5200, (0, 0, 0, 0), vox=.0028, block=True)
