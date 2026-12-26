@@ -7,7 +7,7 @@ var _inn: Node3D
 var _p: Node3D
 var _tiles: Array[Image] = []
 
-const HELD := [["bowl", "bowl"], ["cup", "cup"], ["food", "dinercoffee"], ["food", "cappuccino"], ["food", "cocoa"], ["food", "chili"]]
+const HELD := [["bowl", "bowl"], ["cup", "cup"], ["treat", "coffee"], ["food", "dinercoffee"], ["food", "cappuccino"], ["food", "cocoa"], ["food", "chili"]]
 
 
 func _ready() -> void:
@@ -29,6 +29,7 @@ func _strip(key: String, id: String) -> void:
 	GameState.n["bowlDish"] = "soup"
 	GameState.n["cup"] = key == "cup"
 	GameState.g["food"] = [{"id": id, "left": 3, "line": ""}] if key == "food" else []
+	GameState.n["treat"] = {"k": id, "left": 2, "q": "good"} if key == "treat" else null
 	GameState.n["sel"] = key
 	GameState.n["handsFree"] = false
 	_p.hands.held_key = "~"
@@ -53,6 +54,7 @@ func _strip(key: String, id: String) -> void:
 	for i in _tiles.size():
 		_tiles[i].convert(Image.FORMAT_RGB8)
 		sheet.blit_rect(_tiles[i], Rect2i(Vector2i.ZERO, s), Vector2i(i % cols, i / cols) * s)
+	get_viewport().get_texture().get_image().save_png(dir.path_join("last_%s.png" % id))
 	sheet.save_jpg(dir.path_join("liquid_%s.jpg" % id), 0.9)
 
 

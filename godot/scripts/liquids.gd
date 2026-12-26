@@ -20,6 +20,8 @@ const KINDS := {
 	"cafecoffee_fill": {"r": 0.035, "free": 0.011, "deep": 0.064, "wall": 0.05, "damp": 0.045, "rough": 0.12},
 	"cappuccino_fill": {"r": 0.0422, "free": 0.007, "deep": 0.05, "wall": 0.3, "damp": 0.09, "rough": 0.4},
 	"cocoa_fill": {"r": 0.0402, "free": 0.0142, "deep": 0.068, "wall": 0.05, "damp": 0.06, "y": -0.0064, "rough": 0.24},
+	"CoffeeTop1": {"r": 0.0353, "free": 0.0135, "deep": 0.043, "wall": 0.02, "damp": 0.045, "rough": 0.12},   # the tray of two (Treat_coffee)
+	"CoffeeTop2": {"r": 0.0353, "free": 0.0135, "deep": 0.043, "wall": 0.02, "damp": 0.045, "rough": 0.12},
 	"chili_fill": {"r": 0.053, "free": 0.010, "deep": 0.033, "wall": 0.5, "damp": 0.16, "hold": 0.1, "rough": 0.24},
 }
 const SPOON := [Vector2(0.0, 0.0075), Vector2(0.04, -0.011)]   ## where the bowl's spoon stands in the soup (build_clay_soup.py `tip`, `over`)

@@ -368,6 +368,8 @@ static func plate(k: String, left: int) -> Node3D:
 	if o == null:
 		return null
 	for c in o.get_children():
+		if c.name == "Tray":   # under the coffees
+			continue
 		var last := String(c.name).right(1)
 		if not last.is_valid_int():   # the pancakes' butter, on whichever is uppermost
 			c.position.y -= (3 - mini(left, 3)) * 0.0112
@@ -390,8 +392,12 @@ func _build(hands: Hands) -> Node3D:
 	o.scale = Vector3.ONE * IN_HAND
 	o.position = Vector3(-0.04, 0.0, 0.03)
 	o.rotation = Vector3(0.5, -0.4, 0)
+	if h.k == "coffee":   # nearly level, or it would run out
+		o.position = Vector3(-0.04, -0.03, 0.03)
+		o.rotation = Vector3(0.17, -0.4, 0)
 	g.add_child(o)
-	_cocoa()._arms(g, hands, {"at": Vector3(0.04, -0.035, 0.07), "dir": Vector3(0.35, -0.35, 1), "roll": 3.39, "pose": "flat"})
+	var under := Vector3(0.0, -0.066, 0.06) if h.k == "coffee" else Vector3(0.04, -0.035, 0.07)
+	_cocoa()._arms(g, hands, {"at": under, "dir": Vector3(0.35, -0.2 if h.k == "coffee" else -0.35, 1), "roll": 3.39, "pose": "flat"})
 	_built = "%s|%d" % [h.k, int(h.left)]
 	return g
 

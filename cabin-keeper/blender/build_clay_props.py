@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -16,7 +16,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -146,6 +146,42 @@ def the_mug(p):
     for i, (x, y, a, s) in enumerate(((-.012, -.012, 20, 1), (.014, -.004, 65, .92), (-.002, .016, 40, 1.05))):
         c = p.part('Mallow%d' % i, 160, under='CocoaTop')
         with c.at((x, y, .0895), az=a, ax=8 * (i - 1), ay=9 * (1 - i)): c.box((0, 0, 0), (.0170 * s, .0160 * s, .0135 * s), lumpy(0xFFF8EE, 0xF0DCC4, .4, 120), .0052)
+
+
+# ================================================================ two coffees on their tray
+@prop('coffee', 'Treat_coffee', .0010)
+def coffee_tray(p):
+    """The board stays; each mug is a node of its own (_p1, _p2: taken off as they are drunk) with its coffee apart (CoffeeTop1, 2: liquids.gd moves it)."""
+    A_, B_ = .137, .087
+    def edge(x, y): q = np.hypot(x / A_, y / B_) + 1e-6; return (q - 1) * q / (np.hypot(x / A_ ** 2, y / B_ ** 2) + 1e-6)
+    c = p.part('Tray', 2600)
+    def d(x, y, z):   # one thick board, dished, with a fat rounded lip worn down where the thumbs go
+        e = edge(x, y); lip = .0165 - .0040 * np.exp(-((np.abs(x) - A_) / .022) ** 2); body = smax(e, np.abs(z - lip / 2) - lip / 2, .0050)
+        return smax(body, -smax(e + .0115, .0095 - z, .0040), .0025) - .0005 * noise(x, y, z, 60)
+    def tone(x, y, z):
+        e = edge(x, y); w = grain(OAK, OAK_D, 0)(x, y, z); w = mix(w, 0x6E4424, .55 * bump(e, -.0135, .0026) + .30 * ss(-z, -.004, 0))   # dark in the corner under the lip
+        for s_ in (-1, 1): w = mix(w, 0x7A4B28, .40 * bump(np.hypot(x - s_ * .056 - .006, y + .004), .0385, .0013) * (z < .012))   # rings where cups have stood
+        return w
+    c.P(d, tone, (-A_ - .003, A_ + .003, -B_ - .003, B_ + .003, -.002, .019))
+    for i, (s_, glz, glz_d) in enumerate(((-1, 0x3F7F84, 0x25565C), (1, 0xC0643C, 0x873E22))):
+        at, x0 = ('Treat_coffee_p%d' % (i + 1), (s_ * .056, 0, .0095)), s_ * .056; z0 = .0095
+        run = lambda x, y, s_=s_, x0=x0: z0 + .0220 + .0030 * np.sin(3 * np.arctan2(y, x - x0) + s_) + .0022 * np.sin(7 * np.arctan2(y, x - x0) + 2 * s_)
+        def body(x, y, z, glz=glz, glz_d=glz_d, x0=x0, run=run):   # bare speckled clay at the foot, the glaze run down to it, cream inside
+            q = np.hypot(x - x0, y); k = lumpy(glz, glz_d, .45, 55)(x, y, z); k = mix(k, glz_d, .6 * bump(z - run(x, y), .0010, .0020))
+            k = mix(k, 0xB98A62, ss(run(x, y) - z, -.0006, .0006) * (q > .030)); k = mix(k, 0x8A5E3C, .5 * (noise(x, y, z, 230) > .60) * (z < run(x, y)))
+            k = mix(k, 0xF3E8D2, ss(.0372 - q, -.0006, .0006) * (z > z0 + .008)); return mix(k, 0xA8764A, .75 * bump(z, z0 + .0715, .0012))   # the clay shows through on the lip
+        with_ = [(0, .002), (.0290, .0015), (.0325, .004), (.0385, .014), (.0412, .030), (.0408, .050), (.0398, .066), (.0390, .0715), (.0370, .0722), (.0354, .0690), (.0352, .050), (.0350, .028), (.0310, .012), (.020, .0085), (0, .0080)]
+        c = p.part('CoffeeMug%d' % (i + 1), 2200, pivot=at)
+        c.lathe(with_, body, (x0, 0, z0), r=.0014)
+        c.line([(x0 + s_ * .0385, 0, z0 + .0590), (x0 + s_ * .0540, 0, z0 + .0610), (x0 + s_ * .0650, 0, z0 + .0480), (x0 + s_ * .0620, 0, z0 + .0280), (x0 + s_ * .0390, 0, z0 + .0190)], .0060, lumpy(glz, glz_d, .45, 55), .0050, n=6)
+        c = p.part('CoffeeTop%d' % (i + 1), 700, pivot=at)
+        def brew(x, y, z, x0=x0, s_=s_):   # near black, a gold crema round the wall and a last curl of it from the pour
+            u, v = x - x0, y; q = np.hypot(u, v); t = np.arctan2(v, u); k = lumpy(0x3A1D0E, 0x241008, .5, 70)(x, y, z)
+            k = mix(k, 0xB9803F, .90 * ss(q + .0014 * np.sin(5 * t + s_) + .0008 * np.sin(13 * t), .0290, .0312)); k = mix(k, 0x8A5526, .55 * bump(q, .0285 + .0012 * np.sin(5 * t + s_), .0016))
+            k = mix(k, 0xA8703A, .55 * ss(np.cos(t * s_ - q * 210 + 1), .80, .97) * ss(q, .004, .010) * (1 - ss(q, .018, .026)))
+            for j in range(9): a = j * 2.4 + s_; r_ = .0305 - .0011 * (j % 3); k = mix(k, 0xE8C48C, .8 * ss(.0013 + .0003 * (j % 2) - np.hypot(u - r_ * math.cos(a), v - r_ * math.sin(a)), 0, .0005))
+            return k
+        c.cyl((x0, 0, z0 + .0520), .0353, .0045, brew, .0012)
 
 
 # ================================================================ the room
