@@ -1,6 +1,6 @@
 # Living snow: design
 
-Kevin, 2026-12-26. Status: **approved by Kevin, 2026-12-26; part 1 built.** Index: [[Home]]. Frame-time history: [[PERF]].
+Kevin, 2026-12-26. Status: **approved by Kevin, 2026-12-26; parts 1 and 2 built.** Index: [[Home]]. Frame-time history: [[PERF]].
 
 ## Why
 
@@ -62,6 +62,8 @@ Each part is finished and playable without the next.
 - **Ice lanterns:** a small hollow at the foot of each lit one.
 
 **How.** On the ground, the bowls are pressed into the trail map (`SnowTrails`), which already dents, shades and refills. A bowl is written a few rows a frame, so it never causes a hitch. Two global shader values (bonfire, chimney) carry place, size and heat for the wet look, and the chimney's bare edge is cut in the shader.
+
+**As built:** see [[2026-12-26-living-snow-2-melt]]; the bowl is 4.5 cm deep and worked out in the shader.
 
 **Limit:** colliders do not sink with a dent, so a deep bowl would leave the keeper floating. The bowl is at most about 8 cm where you can stand, and deeper only inside the stones' own collider. The seats and stones must still touch the snow.
 

@@ -12,6 +12,9 @@ var flames: GPUParticles3D
 var embers: GPUParticles3D
 var pops: GPUParticles3D   ## a log crackling: a small burst now and then
 var smoke: ChimneySmoke
+var melt := 0.0   ## how far the snow round it has gone down (snow_core.gdshaderinc `melt_at`), 0..1
+var wet := 0.0    ## and how wet its floor is
+var _night := -1
 var _pop := 2.0
 var _t := 0.0
 
@@ -100,6 +103,7 @@ func _process(dt: float) -> void:
 	flames.emitting = lit
 	embers.emitting = lit
 	smoke.emitting = lit
+	_melt(dt, lit)
 	if lit:
 		Sfx.bed("bonfire", global_position + Vector3.UP * 0.4, 0.55, 3.0)
 		_pop -= dt
@@ -107,3 +111,40 @@ func _process(dt: float) -> void:
 			_pop = randf_range(1.5, 6.0)
 			pops.restart()
 			Sfx.play("fire_snow" if randf() < 0.12 else "fire_pop", global_position, randf_range(0.6, 1.0))
+
+
+## The snow gives way round a burning fire and drifts in again without one. A new night's snow lies whole.
+func _melt(dt: float, lit: bool) -> void:
+	if int(GameState.g.get("night", 1)) != _night:
+		_night = int(GameState.g.get("night", 1))
+		melt = 0.0
+		wet = 0.0
+	melt = move_toward(melt, 1.0 if lit else 0.0, dt / (60.0 if lit else 150.0))
+	wet = move_toward(wet, 1.0 if lit else 0.0, dt / (30.0 if lit else 60.0))
+	RenderingServer.global_shader_parameter_set("snow_fire", Vector4(global_position.x, global_position.z, melt, wet))
+
+
+## `--inn --check`: "" or why.
+func check() -> String:
+	var pit = GameState.n.get("pit", false)
+	var night = GameState.g.get("night", 1)
+	var why := ""
+	_night = -1
+	_melt(100.0, false)
+	if melt > 0.0 or wet > 0.0:
+		why = "the snow melts round an unlit bonfire"
+	_melt(1.0, true)
+	if melt <= 0.0 or melt > 0.05:
+		why = "after a second of fire the snow is %.2f melted" % melt
+	_melt(60.0, true)
+	if melt < 1.0 or wet < 1.0:
+		why = "a minute of fire left the snow at %.2f" % melt
+	GameState.g["night"] = int(night) + 1
+	_melt(0.0, false)
+	if melt > 0.0:
+		why = "a new night still has last night's bowl"
+	GameState.g["night"] = night
+	GameState.n["pit"] = pit
+	_night = -1
+	_melt(0.0, pit)
+	return why

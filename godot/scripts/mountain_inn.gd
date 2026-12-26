@@ -253,6 +253,10 @@ func _ready() -> void:
 		var sw: Node = load("res://tools/snow_weather_shots.gd").new()
 		sw.dir = args[args.find("--snow-weather") + 1]
 		add_child(sw)
+	if "--snow-melt" in args:   # the bonfire's bowl, the chimney, the lanterns (tools/snow_melt_shots.gd)
+		var sm: Node = load("res://tools/snow_melt_shots.gd").new()
+		sm.dir = args[args.find("--snow-melt") + 1]
+		add_child(sm)
 	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
@@ -484,6 +488,9 @@ func _check_dress() -> void:
 			bad = l.check()
 			if bad != "":
 				CheckRun.fail("snow weather: " + bad)
+	bad = ($Inn/Bonfire as Bonfire).check()
+	if bad != "":
+		CheckRun.fail("bonfire snow: " + bad)
 	bad = ($Inn/Winter as Winter).check()
 	if bad != "":
 		CheckRun.fail("winter: " + bad)
