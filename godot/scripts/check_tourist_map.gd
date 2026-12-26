@@ -51,6 +51,11 @@ func _run(m: TouristMap) -> String:
 		if x < last - 0.01:
 			return "driving to town the pin goes backward at road point %d (%.3f after %.3f)" % [i, x, last]
 		last = x
+	for k in m._data.lots:   # and at the mine, the carnival, the balloons and the syrup mill it stands on their pictures
+		var at := MapSites.at(k)
+		var uv := TouristMap.place(road.to_global(Vector3(at.x, 0, at.y)), A)
+		if uv.distance_to(TouristMap._uv(m._data.lots[k])) > 0.03:
+			return "at the %s the pin is at %s on the map" % [k, uv]
 	_press()
 	if not await _until(func(): return not m.open and m.k <= 0.0):
 		return "M did not fold the map away (open %s, k %.2f)" % [m.open, m.k]
