@@ -147,6 +147,7 @@ func _ready() -> void:
 	add_child(dents)
 	trunk = CarTrunk.new()
 	add_child(trunk)
+	add_to_group("rolled_over_by")   # a rolled snowball in its way (RollSnow)
 	brush = CarBrush.new()
 	add_child(brush)
 	thermos = CarThermos.new()

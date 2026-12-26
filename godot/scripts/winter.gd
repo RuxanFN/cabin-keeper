@@ -130,6 +130,7 @@ func refresh() -> void:
 				mi.set_meta("fence_snow", true)   # SnowLook gives it another material
 				_grow(mi, 0, deeper.bind(RAIL * k, -0.6))
 	get_tree().call_group("icicle_drips", "again")
+	get_tree().call_group("icicles", "again")
 
 
 func _grow(mi: MeshInstance3D, surface: int, how: Callable) -> void:

@@ -28,6 +28,7 @@ var SPOTS := {
 	"split": [Vector3(2.4, 1.3, 8.4), Vector3(0.9, 0.4, 6.6), 45.0, func(): _chop()._start_split()],
 	"pile": [Vector3(-3.0, 1.3, 6.6), Vector3(-3.1, 0.5, 4.6), 42.0, func(): _pile()],
 	"quilt": [Vector3(1.5, 1.7, 1.6), Vector3(3.3, 0.8, 0.5), 48.0, func(): _quilt()],
+	"icicle": [Vector3(0.6, 1.5, 7.6), Vector3(1.4, 1.7, 5.4), 50.0, func(): Icicles.struck(get_tree(), _at(0.4, 2.5, 5.6), _at(2.5, 2.5, 5.36), _inn.global_basis * Vector3(1.5, 0, -9.0))],
 	"dock": [], "lane": [], "board": [], "sauna": []}
 
 
@@ -51,6 +52,8 @@ func _ready() -> void:
 	for k: String in want:
 		if k == "lantern":
 			await _lantern()
+		elif k in ["snowman", "bough", "wires"]:
+			await call("_" + k)
 		elif SPOTS[k].is_empty():
 			await _hook(k)
 		else:
@@ -194,3 +197,108 @@ func _quilt() -> void:
 	_inn.add_child(q)
 	q.position = Vector3(3.35, 0.2, 0.55)
 	ClothFall.fall(q, SleeperQuilt.billow)
+
+
+func _light(at: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.omni_range = 9.0
+	l.light_energy = 1.2
+	add_child(l)
+	l.global_position = at
+
+
+## Rolled in the yard, one on the other, and the head on.
+func _snowman() -> void:
+	var r: RollSnow = get_tree().get_first_node_in_group("roll_snow")
+	GameState.n["lantern"] = false
+	_p.global_position = _at(-6.5, 0.3, 11.0)
+	var base := _at(-3.2, 0, 9.2)
+	GameState.n["handsFree"] = true
+	_cam.global_position = _at(-3.3, 1.25, 11.6)
+	_cam.look_at(_at(-4.5, 0.55, 9.4))
+	_cam.fov = 46.0
+	_light(_at(-2.8, 2.4, 11.6))
+	_cam.make_current()
+	await get_tree().create_timer(0.5).timeout
+	var tiles := []
+	var made := []
+	for k in 3:
+		var at := base + _inn.global_basis * Vector3(-1.9 + k * 0.5, 0, 0.9 + k * 0.45)
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2, at + Vector3.DOWN * 2)
+		var b := r.set_down(_p.get_world_3d().direct_space_state.intersect_ray(q).position)
+		made.append(b)
+		b.r = [0.2, 0.14, 0.11][k]
+		for i in [340, 240, 150][k]:
+			r.roll(b, _inn.global_basis * Vector3(0.022 * cos(i * 0.02), 0, -0.022 * sin(i * 0.02)))
+		if k > 0:
+			b.r = minf(b.r, [0.0, 0.27, 0.19][k])
+			r._size(b)
+			b.body.global_position = made[0].body.global_position + Vector3(0.7, 0, 0.3)
+			_p.global_position = _cam.global_position + Vector3(0, -1.2, 0.5)
+			r._lift(b)
+			await get_tree().create_timer(0.3).timeout
+			tiles.append(await _tile())
+			await get_tree().create_timer(0.6).timeout
+		tiles.append(await _tile())
+	print("snowman saved as ", GameState.g.get("snowmen"))
+	_save("snowman", tiles.slice(1))
+
+
+func _bough() -> void:
+	GameState.n["handsFree"] = true
+	var sb := get_tree().get_first_node_in_group("snowballs") as Snowballs
+	_p.global_position = _at(-3.0, 0.4, 9.5)
+	await get_tree().create_timer(0.3).timeout
+	var t: Dictionary = {}
+	for q in sb._pines():
+		if q.tall > 3.0 and (t.is_empty() or q.foot.distance_to(_at(0, 0, 8)) < t.foot.distance_to(_at(0, 0, 8))):
+			t = q
+	var out: Vector3 = (_at(0, 0, 8) - t.foot).normalized() * Vector3(1, 0, 1)
+	var side := out.cross(Vector3.UP)
+	var in_: Vector3 = t.foot + out * t.wide * 0.55 + Vector3.UP * 1.25
+	_cam.global_position = in_ + out * 1.6 + side * 1.3 + Vector3.UP * 0.35
+	_cam.look_at(in_ - Vector3.UP * 0.1)
+	_cam.fov = 55.0
+	_light(_cam.global_position + Vector3.UP * 0.6)
+	_cam.make_current()
+	await get_tree().create_timer(0.5).timeout
+	var tiles := [await _tile()]
+	sb.brush.set_physics_process(false)
+	sb.brush._at = in_
+	sb.brush._in = true
+	sb.loosen(t, in_ + Vector3.UP * 0.3, Vector3.ZERO, 11)
+	for i in 14:
+		sb.brush.step(1.0 / 60.0)
+		await get_tree().process_frame
+	tiles.append(await _tile())
+	for i in 30:
+		sb.brush.step(1.0 / 60.0)
+		await get_tree().process_frame
+	tiles.append(await _tile())
+	sb.brush._in = false
+	for i in 18:
+		sb.brush.step(1.0 / 60.0)
+		await get_tree().process_frame
+	tiles.append(await _tile())
+	_save("bough", tiles)
+
+
+func _wires() -> void:
+	var w := get_tree().root.find_child("Look_wires", true, false) as MeshInstance3D
+	if w == null:
+		print("motion wires: no wires here")
+		return
+	var P: PackedVector3Array = w.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var mid := w.global_transform * P[Wires.SPAN * 4 + Wires.SPAN / 2]
+	_p.global_position = mid + Vector3(3, -4, 0)
+	_cam.global_position = mid + Vector3(9, -4.5, 6)
+	_cam.look_at(mid)
+	_cam.fov = 50.0
+	_light(mid + Vector3(2, -1, 2))
+	_cam.make_current()
+	var tiles := []
+	for i in 4:
+		RenderingServer.global_shader_parameter_set("ck_wind", Vector4(5, 0, 2, 0))
+		await get_tree().create_timer(0.7).timeout
+		tiles.append(await _tile())
+	_save("wires", tiles)

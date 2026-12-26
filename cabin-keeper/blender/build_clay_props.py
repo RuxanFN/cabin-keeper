@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, yarn, roll. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -16,7 +16,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'yarn': 512}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'yarn': 512, 'roll': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -788,6 +788,35 @@ def yarn_ball(p):   # wound in bands that cross, each band strands side by side;
             h = h * (1 - on) + on * (.0014 + .0034 * s_ + .0004 * i); g = g * (1 - on) + on * (1 - s_)
         return h, g
     c.P(lambda x, y, z: ell(x, y, z, (0, 0, 0), (R - .003,) * 3) - wind(x, y, z)[0], lambda x, y, z: mix(lumpy(0xD2473C, 0xB23028, .4, 60)(x, y, z), 0x6E1A1C, .85 * ss(wind(x, y, z)[1], .35, .95)), (-.058, .058, -.058, .058, -.058, .058))
+
+# ================================================================ your own snowman (roll_snow.gd): the ball you roll, and what goes on once three are stacked
+COAL = lambda x, y, z: mix(lumpy(0x2E2A2E, 0x141216, .5, 160)(x, y, z), 0x5A5660, .35 * ss(noise(x, y, z, 300), .3, .8))
+@prop('roll', 'Snow_roll', .0022)
+def snow_roll(p):   # radius .1, its middle the origin; rolled snow: flattened where it was turned, ridges where it broke off
+    c = p.part('Roll', 3000); lay = lambda x, y, z: np.sin(np.arctan2(z, x) * 5 + 3 * noise(x, y, z, 14))
+    c.P(lambda x, y, z: ell(x, y, z, (0, 0, 0), (.0975,) * 3) - .0034 * noise(x, y, z, 26) - .0018 * noise(x, y, z, 70) - .0012 * lay(x, y, z), lambda x, y, z: mix(mix(paint(len(x), 0xF6F9FD), 0xD3DFEE, .75 * ss(-noise(x, y, z, 26), .05, .7)), 0xFFFFFF, .5 * ss(noise(x, y, z, 90), .2, .8)), (-.106, .106, -.106, .106, -.106, .106))
+@prop('roll', 'Snow_face', .0011)
+def snow_face(p):   # for a head of radius .17 round the origin, looking to -Y
+    c = p.part('Face', 1500); on = lambda ax, az, r=.168: np.array((r * math.sin(math.radians(ax)) * math.cos(math.radians(az)), -r * math.cos(math.radians(ax)) * math.cos(math.radians(az)), r * math.sin(math.radians(az))))
+    for s in (1, -1): c.ball(on(s * 21, 20), (.0185, .0140, .0195), COAL, .002)
+    for k, (ax, az) in enumerate(((-30, -13), (-19, -23), (-6.5, -28), (6.5, -28), (19, -23), (30, -13))): c.ball(on(ax, az), (.0110 + .0012 * (k % 2), .0085, .0105), COAL, .0015)
+    def nose(x, y, z): t = np.clip((-y - .150) / .150, 0, 1); r = .0270 * (1 - t) ** .75 + .0025; q = np.hypot(x - .010 * t * t, z - .004 + .016 * t * t) - r + .0013 * (np.sin(y * 300 + 2 * np.sin(np.arctan2(x, z) * 2)) > .82); return smax(q, np.abs(y + .222) - .080, .012)
+    c.P(nose, lambda x, y, z: mix(lumpy(0xE8822E, 0xBE581C, .4, 70)(x, y, z), 0xA3481A, .6 * (np.sin(y * 300 + 2 * np.sin(np.arctan2(x, z) * 2)) > .80)), (-.034, .040, -.305, -.140, -.040, .040))
+@prop('roll', 'Snow_body', .0016)
+def snow_body(p):   # for a middle of radius .235 round the origin: three coals down the front, two twig arms
+    c = p.part('Body', 2200); bark = lumpy(0x5C4030, 0x38261C, .6, 60)
+    for az in (34, 8, -18): a = math.radians(az); c.ball((0, -.232 * math.cos(a), .232 * math.sin(a)), (.0165, .0120, .0165), COAL, .002)
+    for s in (1, -1):
+        P = [(s * .200, -.010, .060), (s * .300, -.022, .100), (s * .390, -.018, .128 + .02 * s), (s * .480, -.034, .190 + .02 * s)]; c.line(P, .0125, bark, .0075)
+        for q, e in ((P[2], (s * .450, -.070, .110)), (P[2], (s * .420, .020, .215)), (P[3], (s * .530, -.010, .240)), (P[3], (s * .545, -.060, .205))): c.line([q, tuple((np.array(q) + e) / 2 + (0, 0, .006)), e], .0070, bark, .0040)
+@prop('roll', 'Snow_scarf', .0017)
+def snow_scarf(p):   # round the neck, the head resting in it; one end down the front
+    c = p.part('Scarf', 2200); kn = lambda x, y, z: np.sin(np.arctan2(y, x) * 60) * np.sin(z * 520)
+    wool = lambda x, y, z: mix(mix(lumpy(0xB4382E, 0x8A2620, .4, 60)(x, y, z), 0xF2E6CC, .95 * (np.sin(np.arctan2(y, x) * 9) > .72)), 0x5E1814, .35 * (kn(x, y, z) < -.5))
+    c.P(lambda x, y, z: np.hypot(np.hypot(x, y) - .142, (z - .006 * np.sin(np.arctan2(y, x) * 3)) * .82) - .0330 - .0012 * kn(x, y, z), wool, (-.186, .186, -.186, .186, -.050, .050))
+    end = lambda x, y, z: mix(mix(lumpy(0xB4382E, 0x8A2620, .4, 60)(x, y, z), 0xF2E6CC, .95 * ((np.abs(z + .135) < .010) | (np.abs(z + .165) < .010))), 0x5E1814, .3 * (np.sin(x * 420) * np.sin(z * 420) < -.5))
+    c.P(lambda x, y, z: smax(np.abs(x - .066) - .034 - .004 * np.sin(z * 30), np.maximum(np.abs(y + .166 + .30 * np.minimum(z + .02, 0) * -.28) - .0105, np.abs(z + .100) - .098), .006), end, (.020, .112, -.220, -.120, -.205, .005))
+    for i in range(5): x = .040 + i * .013; c.line([(x, -.181, -.192), (x + .002, -.184, -.212), (x, -.183, -.228)], .0052, 0xB4382E, .0036)
 
 # ================================================================ build
 def child(o, name, at, parent):

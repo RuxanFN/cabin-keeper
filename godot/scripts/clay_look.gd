@@ -51,6 +51,7 @@ func _added(n: Node) -> void:
 			m.set_shader_parameter("metal", src.metallic)
 			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo or src.resource_name == "Flagstone")   # the import leaves it off
 			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and src.resource_name not in NOT_SNOW and not _indoors(mi))
+			m.set_shader_parameter("trodden", src.resource_name != "RollClay")
 			src.set_meta("clay", m)
 		mi.set_surface_override_material(i, src.get_meta("clay"))
 		dressed += 1

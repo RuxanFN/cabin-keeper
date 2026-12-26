@@ -54,6 +54,14 @@ func again() -> void:
 	_find()
 
 
+## The icicle whose tip was here has been knocked off (Icicles).
+func lose(tip: Vector3) -> void:
+	for d in drippers.filter(func(q): return q.tip.distance_to(tip) < 0.12):
+		d.bead.queue_free()
+		d.wet.queue_free()
+		drippers.erase(d)
+
+
 ## Every icicle tip of the shell near a warm spot: the lowest "Ice" vertex of each 8 cm cell that holds an icicle (longer than 10 cm).
 func _find() -> void:
 	var inn := get_parent().get_parent() as Node3D if get_parent() else null
