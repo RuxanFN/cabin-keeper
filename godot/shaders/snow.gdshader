@@ -18,6 +18,7 @@ uniform int mode = 0;
 uniform float ripple = 1.0;    // how strong the wind's ripples are: the sled run's snow is packed
 uniform bool dense = false;   // mode 1 on a fine mesh (the village lane's): its vertices follow the trails past the ring too
 uniform bool narrow = false;  // mode 1 on a drift the ground map does not hold (SnowTrails.NARROW): never cut out for the ring
+uniform float heap = 0.0;      // mode 0: how much of the night's snow has come down on it, 0..1 (Winter); CUSTOM0 is the whole night's rise
 uniform bool bank = false;    // the rivers' banks: mode 1 their own mesh, mode 2 the ring over them (they have a finer height map of their own)
 uniform bool wear = false;    // the drive's snow running out onto the road (Look_drivejoin): worn away in patches, see fragment
 
@@ -28,6 +29,7 @@ varying vec3 v_w;
 varying vec3 v_col;   // the ring: the colour of the snow it lies on
 
 void vertex() {
+	if (mode == 0) VERTEX += CUSTOM0.xyz * heap;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (mode == 1) {
 		float dy = 0.0;

@@ -495,6 +495,9 @@ func _check_dress() -> void:
 	bad = ($Inn/Bonfire as Bonfire).check()
 	if bad != "":
 		CheckRun.fail("bonfire snow: " + bad)
+	bad = (car.brush as CarBrush).check()
+	if bad != "":
+		CheckRun.fail("car snow: " + bad)
 	bad = ($Inn/Winter as Winter).check()
 	if bad != "":
 		CheckRun.fail("winter: " + bad)
