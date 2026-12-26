@@ -1,6 +1,6 @@
 # Main menu with the Biscuit logo
 
-Status: waiting for Kevin's OK. Kevin picked option B from four mockups (2026-12-25).
+Status: approved and built (2026-12-25). Kevin picked option B from four mockups.
 
 ![[menu-b.png]]
 
@@ -16,13 +16,16 @@ logo lead and keep the inn in view.
   gamepad pick. Pressed, it dips a pixel and sheds snow.
 - "NIGHT 12, coin, 340" always shows under Continue, so nothing shifts when the pick moves. With no save, New game comes first
   and there is no such line.
-- Biscuit breathes slowly in whole pixels, with a rare ear or tail flick. Nothing else on the menu moves.
-- Unchanged: the 3D inn, camera drift, weather, song sign, version number, and the pages behind each item.
+- Biscuit breathes slowly in whole pixels, with a rare ear or tail flick. Pixel smoke climbs from the
+  chimney and Z's drift up from her head. Nothing blinks: her eyes stay shut and the Z's fade in and out.
+- The song toast has no board, snow or ropes: a small pixel record turning at 33 rpm and the song's name, over the scene. The
+  pause menu's is the same (Kevin, 2026-12-25).
+- Unchanged: the 3D inn, camera drift, weather, version number, and the pages behind each item.
 
 ## Sizes
 - Everything is on one art grid, `PixelUi.px()`: 2 up to 1080p and on Steam Deck, 3 at 1440p, 4 at 4K.
 - Steam Deck: tighter rows and a shorter plank, so it never covers the words above and below.
-- 720p: only just fits, so the words drop to single height there.
+- 720p: tighter rows still; the words stay double height.
 
 ## How it is built
 - Bring the logo and its scripts (`bake_logo_biscuit.py`, `logo_kit.py`) in from the pixel-logo worktree, and bake Biscuit's

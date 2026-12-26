@@ -1,6 +1,6 @@
 extends Node3D
-## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the hanging
-## sign logo, menu music, and New game / Continue / Saves / Settings / Credits / Quit.
+## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the
+## Biscuit logo, menu music, and New game / Continue / Saves / Settings / Credits / Quit.
 ## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), plays the pixel opening and
 ## only then replaces the save. Continue loads it. Both go on to the mountain inn.
 ## `-- --title --check` plays the splash, then this, then presses New game, skips the intro and passes once the inn is up.
@@ -9,10 +9,8 @@ extends Node3D
 const INN_SCENE := "res://scenes/mountain_inn.tscn"
 const YARD := preload("res://assets/models/inn_yard.glb")
 const INN := preload("res://scenes/inn.tscn")
-const LOGO := preload("res://assets/cabin-logo.svg")
 const INTRO := preload("res://scenes/intro.tscn")
 const SONG := "One More by the Fire"   ## the menu's music (Sfx.RECORDS), and what the song sign says
-const LOGO_AT := Vector2(18, 7)   ## where the logo hangs beside the post, in TrailBtn's art pixels
 const CREAM := Color("#FFF6E8")
 const AMBER := Color("#F2C14E")
 const INK := Color(0.18, 0.12, 0.1, 0.95)
@@ -28,7 +26,7 @@ var _gap: Control      ## between the logo and the view
 var _confirm_text: Label
 var _view := "main"
 var _music: AudioStreamPlayer
-var _song: SongSign    ## what is playing, let down on ropes once as the music starts
+var _song: SongSign    ## what is playing, shown once as the music starts
 var _song_shown := false
 var _keeper := "f"
 var _saved := false
@@ -36,10 +34,10 @@ var _busy := false
 var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
-var _start_btn: TrailBtn
+var _start_btn: MenuWord
 var _new_btn: Button
 var _settings_btn: Button
-var _logo: Control     ## the signpost: the post, the logo on its iron arm; the menu's boards are nailed on under it
+var _logo: BiscuitLogo   ## over the menu, on the main view only
 var _col: VBoxContainer
 var _family: CenterContainer   ## the credits' photo
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
@@ -205,21 +203,16 @@ func _build_ui() -> void:
 	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
 	_col = col
-	_logo = Control.new()
-	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_logo.draw.connect(_draw_signpost)
+	_logo = BiscuitLogo.new()
 	col.add_child(_logo)
 	Boot.pump()
 	_gap = Control.new()
 	col.add_child(_gap)
 	# main
 	var main := _view_box(col, "main")
-	PixelUi.fit(main, Vector2.ZERO, 0)   # the boards keep their own distance, on their own grid
-	var at := 0
+	PixelUi.fit(main, Vector2.ZERO, 0)   # the words keep their own distance (MenuWord.step)
 	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", _on_credits], ["Quit", func(): get_tree().quit()]]:
-		var b := TrailBtn.new(e[0], at)
-		at += 1
+		var b := MenuWord.new(e[0])
 		b.pressed.connect(func():
 			if not _busy:
 				e[1].call())
@@ -392,6 +385,8 @@ func _refresh_main() -> void:
 	_start_btn.text = "Continue" if _saved else "New game"
 	_start_btn.note = "NIGHT %d" % int(GameState.g.night) if _saved else ""
 	_start_btn.coins = int(GameState.g.coins)
+	_start_btn.fit()
+	_start_btn.queue_redraw()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -606,34 +601,22 @@ func _keeper_pick(keeper: String) -> Button:
 	return b
 
 
-## Places the column. The main menu is the signpost, all of it on TrailBtn's grid; every other page has no logo, and a tall one
+## Places the column. The main menu is the logo and the words under it, on one art grid; every other page has no logo, and a tall one
 ## starts higher to keep clear of the bottom edge.
 func _fit_column() -> void:
 	var vp := Vector2(get_tree().root.size)
 	var main := _view == "main"
-	var k := TrailBtn.k() if main else PixelUi.px()
+	var k := PixelUi.px()
 	_logo.visible = main
-	_logo.custom_minimum_size = Vector2(LOGO_AT.x + 116, LOGO_AT.y + 90) * k   # the logo is 58x45 of its own pixels, two of ours each
-	_gap.custom_minimum_size.y = (4.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
+	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
+	for b in _views.main.get_children():
+		b.fit()
+	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
+	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
 	var h := _col.get_combined_minimum_size().y
-	var y := (vp.y - h) * 0.42 if main else minf(vp.y * 0.5 - UiStyle.u() * 24.0, vp.y - 10.0 * k - h)
-	_col.position = (Vector2(maxf(vp.x * 0.07, 32.0), maxf(y, 16.0)) / k).floor() * k
+	var y := (vp.y - h) * 0.36 if main else maxf(minf(vp.y * 0.5 - UiStyle.u() * 24.0, vp.y - 10.0 * k - h), 16.0)
+	_col.position = (Vector2(maxf(vp.x * (0.058 if main else 0.07), 24.0 * k if main else 32.0), y) / k).floor() * k
 	_col.size = Vector2.ZERO   # shrink to the view that shows
-	_logo.queue_redraw()
-
-
-## The post from above the logo down past the bottom of the screen, the logo hung from it by its own iron arm. Everything stays
-## level and on whole pixels: turned even a little, unsmoothed pixel art tears into steps (Kevin, 2026-12-24).
-func _draw_signpost() -> void:
-	var k := TrailBtn.k()
-	var ci := _logo.get_canvas_item()
-	var foot := ceilf((_logo.get_viewport_rect().size.y - _logo.global_position.y) / k)
-	PixelUi.box_at("post", 1, 6, 1, 2, k).draw(ci, Rect2(TrailBtn.POST_X * k, 0, 10 * k, foot * k))
-	var src := LOGO.get_width() / 58.0   # the picture's pixels per logo pixel
-	var arm := LOGO_AT.y + 6.0           # the arm's top: row 3 of the logo
-	_logo.draw_texture_rect(LOGO, Rect2(LOGO_AT * k, Vector2(116, 90) * k), false)
-	_logo.draw_texture_rect_region(LOGO, Rect2((TrailBtn.POST_X + 5) * k, arm * k, (LOGO_AT.x + 3 - TrailBtn.POST_X) * k, 8 * k), Rect2(8.25 * src, 3 * src, src * 0.5, 4 * src))   # a slice of it, drawn out to the post
-	PixelUi.box_at("bracket", 0, 0, 0, 0, k).draw(ci, Rect2((TrailBtn.POST_X - 2) * k, (arm - 1) * k, 30 * k, 27 * k))
 
 
 ## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
@@ -653,7 +636,7 @@ func show_menu() -> void:
 	_fade_in(_views.main, 0.0)
 
 
-## The menu comes up one piece at a time: the sign, then each button 80 ms apart.
+## The menu comes up one piece at a time: the logo, then each button 80 ms apart.
 func _fade_in(main: Control, wait := 0.5) -> void:
 	var pieces: Array = [_logo]
 	pieces.append_array(main.get_children())   # the menu's buttons, one by one
@@ -679,21 +662,26 @@ func _run_check() -> void:
 	while not _song_shown and Time.get_ticks_msec() < till:
 		await get_tree().process_frame
 	if not _song_shown:
-		return _fail("no sign named the song as the menu's music started")
-	var at := _song.position / TrailBtn.k()
-	if _song.text != SONG or not at.is_equal_approx(at.round()) or _song.size.x > 300 * TrailBtn.k() or _song.position.x + _song.size.x > get_tree().root.size.x:
+		return _fail("nothing named the song as the menu's music started")
+	var at := _song.position / _song.k()
+	if _song.text != SONG or not at.is_equal_approx(at.round()) or _song.size.x > 300 * _song.k() or _song.position.x + _song.size.x > get_tree().root.size.x:
 		return _fail("the song sign is off the art grid or the screen: %s, %s wide, reading '%s'" % [at, _song.size.x, _song.text])
 	if not (_start_btn.visible and _start_btn.text == "New game" and _start_btn.note == "" and not _new_btn.visible):   # --check uses its own scratch save, so there is none
-		return _fail("expected the first board to read New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
+		return _fail("expected the first word to be New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
 	for b in _views.main.get_children():
-		if TrailBtn.WORD_X + PixelUi.width(b.text) + 12 > TrailBtn.BOARD:
-			return _fail("'%s' does not fit on its signpost board" % b.text)
-	if _view == "main" and not (_col.position / TrailBtn.k()).is_equal_approx((_col.position / TrailBtn.k()).round()):
-		return _fail("the title's signpost is off the art grid")
+		if not PixelUi.spells(b.text) or PixelUi.width(b.text) * 2 + 24 > MenuWord.PLANK:
+			return _fail("'%s' has a letter the logo's alphabet lacks, or does not fit on its plank" % b.text)
+	for h in [360, 400, 480, 540]:   # 720p, Steam Deck, 1440p, 1080p and 4K, in art pixels: the logo, the gap, six words and Continue's line
+		var tall: float = BiscuitLogo.SIZE.y + 8 + MenuWord.step(h) * 6 + MenuWord.NOTE
+		if tall > h - 8:
+			return _fail("the main menu is %d art pixels tall, too tall for a screen of %d" % [tall, h])
+	var grid := _col.position / PixelUi.px()
+	if _view == "main" and (not grid.is_equal_approx(grid.round()) or _col.position.y + _col.size.y > get_tree().root.size.y):
+		return _fail("the title's menu is off the art grid or the screen: %s" % grid)
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
 	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:
-		return _fail("a signpost board shows Godot's focus outline after a click")
+		return _fail("a menu word shows Godot's focus outline after a click")
 	_on_credits()
 	await get_tree().process_frame
 	var page: Vector2 = _views.credits.get_combined_minimum_size() / PixelUi.px()
@@ -744,7 +732,7 @@ func _ui_shots(dir: String) -> void:
 	await get_tree().create_timer(7.0).timeout
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
-	_settings_btn.grab_focus()   # a picked board, after a click
+	_settings_btn.grab_focus()   # a picked word, after a click
 	await get_tree().create_timer(0.6).timeout
 	await _snap_to(dir, "title_picked")
 	_start_btn.grab_focus()
