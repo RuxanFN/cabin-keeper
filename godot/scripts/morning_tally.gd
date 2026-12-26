@@ -218,7 +218,7 @@ static func _reviews(list: Array, memories: Dictionary) -> void:
 	G_.reviews = G_.reviews.slice(0, 40)
 
 
-## A letter from someone who stayed before, now and then, waiting in the mailbox until the mailbox PR lets you fetch it.
+## A letter from someone who stayed before, now and then, waiting in the mailbox by the road (Driveway.take_mail).
 static func _letter(G_: Dictionary) -> String:
 	if G_.night < 3 or G_.mail.size() >= 3 or randf() >= 0.7:
 		return ""

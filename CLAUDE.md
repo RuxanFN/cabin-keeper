@@ -33,6 +33,7 @@ Two people build this game, each with their own Claude. The shared copy is the p
 ## Roadmap
 - Areas are separate scenes: `mountain_inn`, `mountain_road`, `town`. You inherit a small inn in the mountains; coins let you buy a bigger inn in the town. The keeper drives between them, a slow, forgiving, cozy drive.
 - **Still to do:** buying the town inn and its interior, a full hand playtest, bugs, performance, Steam. Open question: what happens to the cabin after buying the town inn (keep, sell, or visit).
+- **Cozy game ideas (Kevin, 2026-12-25), handed to Christian's Claude:** what to build, in what order and where to start is in `docs/Notes/Cozy game ideas.md`, under "Handoff". Remove this line when they are done.
 - **Release target (Kevin, 2026-12-20):** Q2 or Q3 2027.
 - **Owners:** Christian = the town (shops, buying the town inn, its interior). Kevin = the inn and driving. One owner per scene at a time; keep scenes small.
 

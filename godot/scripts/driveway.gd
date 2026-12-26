@@ -9,7 +9,7 @@ extends Node3D
 ## - the MOUNTAIN INN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
 ##   lamp on its crossbar lighting the board at dusk;
 ## - the mailbox (props.gltf Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
-##   E reads it (MAIL), and now and then a guest's thank-you has a tip folded in;
+##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;
 ## - a lean-to woodshed beside the wagon's bay, a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
 ## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
 ## - a deer's line of hoof prints across the lane each dawn (SnowTrails, seeded by the night);
@@ -357,8 +357,13 @@ func park(k: int) -> GuestCar:
 
 # ---------------------------------------------------------------- the mail
 
-## A letter is waiting: one every other night from the second, until it is read.
+## A letter is waiting: from a guest who stayed (`g.mail`, MorningTally._letter), or one of MAIL.
 func has_mail() -> bool:
+	return not GameState.g.get("mail", []).is_empty() or _post_due()
+
+
+## One of MAIL every other night from the second, until it is read.
+func _post_due() -> bool:
 	var night := int(GameState.g.get("night", 1))
 	return night >= 2 and night % 2 == 0 and int(GameState.g.get("mailRead", 0)) < night
 
@@ -367,13 +372,28 @@ func mail_letter() -> Array:
 	return MAIL[(int(GameState.g.get("night", 1)) / 2 - 1) % MAIL.size()]
 
 
+## Takes the next letter out of the box, guests' first, with what came in it: [from, lines, coins, a note on the rest].
+func take_mail() -> Array:
+	var box: Array = GameState.g.get("mail", [])
+	if box.is_empty():
+		GameState.g["mailRead"] = int(GameState.g.get("night", 1))
+		return mail_letter() + [""]
+	var m: Dictionary = box.pop_front()
+	match m.gift:
+		"coins":
+			return [m.from, [m.text], 4, ""]
+		"stock":
+			GameState.g["stock"] = int(GameState.g.get("stock", 0)) + 2
+			return [m.from, [m.text], 0, "A parcel came with it: two more baskets for the pantry."]
+	GameState.g.postcards.append({"from": m.from, "night": int(GameState.g.night)})
+	return [m.from, [m.text], 0, "A postcard came with it. You tuck it into your notebook."]
+
+
 func read_mail() -> void:
 	if not has_mail():
 		get_tree().call_group("hud", "note", "Nothing in the mailbox tonight. Hob's sled tracks run on past it.")
 		return
-	var night := int(GameState.g.get("night", 1))
-	GameState.g["mailRead"] = night
-	var l := mail_letter()
+	var l := take_mail()
 	Sfx.play("pick_paper")
 	var mgr := get_tree().get_first_node_in_group("guests_mgr")
 	var conv: Conversations = mgr.convo if mgr else null
@@ -385,6 +405,10 @@ func read_mail() -> void:
 		GameState.g["earned"] = int(GameState.g.get("earned", 0)) + int(l[2])
 		get_tree().call_group("hud", "coin_fly", int(l[2]))
 		get_tree().call_group("hud", "note", "A few coins were folded in with the letter. (+%d)" % int(l[2]))
+	if l[3] != "":
+		get_tree().call_group("hud", "note", l[3])
+	if has_mail():
+		get_tree().call_group("hud", "note", "There is more mail in the box.")
 
 
 # ---------------------------------------------------------------- the deer's crossing
@@ -465,9 +489,12 @@ func check() -> String:
 		return "the road sign does not follow the door sign"
 	GameState.n["open"] = false
 	_process(0.0)
+	var bad := _check_mail()
+	if bad != "":
+		return bad
 	if hoof_prints < 20:
 		return "the deer's crossing has %d prints (want 20+)" % hoof_prints
-	var bad: String = drive_snow.check()
+	bad = drive_snow.check()
 	if bad != "":
 		return bad
 	bad = check_arrivals()
@@ -478,6 +505,30 @@ func check() -> String:
 		if not on_lane(a, ZA + k * 10.0, 0.5):
 			return "cx() and on_lane() disagree"
 	return ""
+
+
+## Guests' letters come out of the box first, each with its gift, then the post; an empty box has its flag down.
+func _check_mail() -> String:
+	var g: Dictionary = GameState.g
+	var keep := g.duplicate(true)
+	g.night = 4
+	g["mailRead"] = 0
+	g.mail = []
+	for gift in MorningTally.LETTER_GIFTS:
+		g.mail.append({"from": "Hollis", "text": gift, "gift": gift})
+	var stock := int(g.stock)
+	var cards: int = g.postcards.size()
+	var got: Array = []
+	while has_mail() and got.size() < 9:
+		got.append(take_mail())
+	var bad := ""
+	if got.size() != 4 or got[0][1] != ["coins"] or got[0][2] != 4 or got[3][0] != MAIL[1][0]:
+		bad = "the mailbox gave %s" % [got]
+	elif int(g.stock) != stock + 2 or g.postcards.size() != cards + 1:
+		bad = "a letter's parcel or postcard went missing"
+	g.clear()
+	g.merge(keep)
+	return bad
 
 
 ## `--inn --check` (guest_car.gd): stepped by hand in one frame, so nothing else runs between steps.

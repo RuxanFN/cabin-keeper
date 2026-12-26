@@ -1286,6 +1286,9 @@ func _arriving(dt: float) -> void:
 	mgr.guest_seated(self)
 
 
+const GENTLE := 0.25   ## how fast patience runs down in gentle mode (Settings)
+
+
 ## 1.0 updateNeeds(): patience runs down at a rate that depends on the room; each wish can fail.
 var _brr_in := 3.0   ## s to their next shiver
 
@@ -1301,6 +1304,8 @@ func update_needs(dt: float, t: float) -> void:
 			rate = 1.6 if cab < 40.0 else (0.7 if cab > 65.0 else 1.0)
 		if cat_near and (k == "cold" or k == "company" or k == "cat"):
 			rate *= 0.5
+		if GameState.settings.get("gentle", false):
+			rate *= GENTLE
 		if mgr.frozen:
 			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
 		needs[k].t -= dt * rate
