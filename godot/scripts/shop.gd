@@ -8,6 +8,8 @@ const ITEMS := [
 	{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
 	{"id": "record", "name": "Record: Winter Lofi", "price": 15},
 ]
+## What cooks behind a counter, and where it stands (cabin-keeper/blender/build_*_inside.py): Sfx.bed loops, while it is open and you are in.
+const COOKING := {"burger": {"fryer": Vector3(0.35, 1.0, -8.4), "grill": Vector3(-1.6, 1.0, -8.4)}, "diner": {"grill": Vector3(-2.4, 1.56, -6.5)}, "bakery": {"bakery": Vector3(0, 1.2, -5.9)}}
 ## The food places (diner, coffee shop, bakery...) sell off a menu instead: data/menus.gd, food_counter.gd.
 ## hud._buy: "stock" adds pantry baskets (g.stock), "food" goes in the keeper's hands (town_food.gd), "gift" sets g.gifts[...] (the record player plays once you own records)
 const STOCK := {
@@ -152,6 +154,18 @@ func _physics_process(dt: float) -> void:
 		for l in _lights:
 			(l as OmniLight3D).light_energy = _lights[l] * (1.0 if o else 0.2)
 	sign.rotation.y = move_toward(sign.rotation.y, 0.0 if o else PI, dt * 8.0)
+	if o and COOKING.has(kind):
+		var who := get_tree().get_first_node_in_group("player") as Node3D
+		if who and who.global_position.distance_to(to_global(counter)) < 6.5:
+			for bed in COOKING[kind]:
+				Sfx.bed(bed, to_global(COOKING[kind][bed]), 0.9)
+			_fry -= dt
+			if kind == "burger" and _fry <= 0.0:   # the next basket goes down, or comes up
+				_fry = randf_range(9.0, 22.0)
+				Sfx.play("fry_drop" if randf() < 0.6 else "fry_basket", to_global(COOKING.burger.fryer), 0.9)
+
+
+var _fry := 4.0   ## s to the next thing at the fryer
 
 
 ## The inn's door sign, hung on the outside of the shop door at eye height, its Open face outward.

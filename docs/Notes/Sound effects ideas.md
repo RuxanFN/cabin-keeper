@@ -4,6 +4,12 @@ Ideas for more sound in 2.0, listed 2026-12-25. Part of [[Home]].
 
 **Done 2026-12-25:** all the minigame sounds below are redone (icing keeps its old loop), plus doors, a welcome bell on shops and food places, the sled run, spoons and eating, falling in the lake and the cold plunge, porch wind chimes, more fishing, and the cinema's popcorn machine. How it works: `godot/README.md`, Audio.
 
+**Also done 2026-12-25 (second round):** the bonfire, soup pot, sauna, drips, power cut, birds and pigeons, kittens and Biscuit, the bear, reindeer and Yeti at the porch, three ways of knocking, yawns, laughs, sneezes, shivers and snores, the car heater, trinkets, cooling engine and new crash sounds, road animals, the fryer and grill at Burger Moose, the diner's grill, the bakery, street murmur, shop signs, traffic lights, menus and the photo shutter. The ideas below may list some of these still.
+
+**Dialogue:** everybody has their own babble voice, like Animal Crossing (`godot/tools/pad_sounds/cast.py`).
+
+**Rule (Kevin, 2026-12-25):** new sounds come from Codex's Sound generator. No sound made by code.
+
 Marks: **S** = that system's script plays no sound today (searched in the code, not checked by ear). **R** = a sound plays, but it is a shared or generic one. No mark = an extra idea; check what plays today before building it.
 
 ## Already recorded, not used

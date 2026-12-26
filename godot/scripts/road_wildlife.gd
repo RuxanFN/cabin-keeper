@@ -8,6 +8,7 @@ extends Node3D
 const KINDS := {   # weight, walk m/s, trot m/s
 	"deer": [4, 1.3, 4.2], "hare": [3, 1.2, 4.0], "fox": [3, 1.8, 4.5], "reindeer": [2, 1.3, 3.8], "moose": [1, 1.1, 3.0],
 }
+const CALLS := {"deer": "deer_snort", "reindeer": "deer_snort", "moose": "moose_grunt", "fox": "fox_yip"}   ## as it stops to look at the car
 const SPAWN_AHEAD := 75.0   ## an animal appears at the verge when the car is this far off...
 const WALK_AT := 42.0       ## ...starts across at this distance...
 const LOOK_AT := 30.0       ## ...stops to look in the road's middle when the car is this close...
@@ -128,6 +129,9 @@ func _process(dt: float) -> void:
 				vel = k[1]
 				if absf(e.lat) < 3.2 and ds < LOOK_AT:
 					e.state = "look"
+					var call: String = CALLS.get(e.kind, "")
+					if call != "":
+						Sfx.play(call, (e.node as Node3D).global_position + Vector3.UP, 1.0, 1.0, "SFX", 8.0)
 				elif absf(e.lat - want) < 0.2:
 					e.state = "watch"
 			"look":
@@ -179,7 +183,10 @@ func _pose(e: Dictionary, cam_pos: Vector3, vel: float, dt: float) -> void:
 		u.ph += dt * vel * 3.2
 		hop = absf(sin(u.ph * PI)) * 0.2 * (1.0 if vel > 0.0 else 0.0)
 	elif u.has("body"):
+		var beat := int(u.ph / PI)
 		_gait(u, dt, vel)
+		if vel > 0.0 and int(u.ph / PI) != beat and e.kind != "fox":
+			Sfx.play("hoof", p, 1.0, 1.0, "SFX", 5.0)
 		var head: Node3D = u.head
 		var look := 0.0
 		if watching and to_cam.length() > 0.5:

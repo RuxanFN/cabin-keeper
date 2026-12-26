@@ -5,10 +5,12 @@ extends Node
 
 func run(host: Node, inn: Node3D) -> String:
 	host.add_child(self)
+	var had: bool = GameState.g.hasMap
 	var keep := {"n": GameState.n, "open": GameState.ui_open, "mouse": Input.mouse_mode}
 	GameState.n = GameState.fresh_night()
 	GameState.ui_open = false
 	var why := await _run(inn.get_node("TouristMap") as TouristMap)
+	GameState.g.hasMap = had
 	GameState.n = keep.n
 	GameState.ui_open = keep.open
 	Input.mouse_mode = keep.mouse
@@ -32,6 +34,11 @@ func _until(cond: Callable) -> bool:
 
 
 func _run(m: TouristMap) -> String:
+	GameState.g.hasMap = false
+	m.open_map()
+	if m.open:
+		return "the map opens before the keeper has taken one from the station"
+	GameState.g.hasMap = true
 	_press()
 	if not await _until(func(): return m.open and m.k >= 1.0):
 		return "M did not raise and unfold the map (open %s, k %.2f)" % [m.open, m.k]

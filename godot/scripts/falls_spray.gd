@@ -232,7 +232,9 @@ func _puffs(n: String, count: int, life: float, size: float, streak: float, alph
 	gp.lifetime = life
 	gp.preprocess = life
 	gp.randomness = 0.4
-	gp.process_material = pm
+	# Given on the main thread, as it enters the tree: the zones are built on a worker (world.gd), and Godot 4.7.2 crashes when two threads
+	# compile a new particle shader at once (the inn's fire and smoke are made meanwhile). No emitter may get its material in prepare_zone.
+	gp.ready.connect(gp.set_process_material.bind(pm), CONNECT_ONE_SHOT)
 	gp.draw_pass_1 = quad
 	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gp.visibility_aabb = AABB(Vector3(-half - height * 0.5 - 5.0, -height, -height * 0.5 - 5.0), Vector3(2.0 * half + height + 10.0, height * 2.0 + 6.0, height + 10.0))

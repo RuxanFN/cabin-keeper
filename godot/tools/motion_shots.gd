@@ -1,0 +1,147 @@
+extends Node
+## Dev helper: `godot --path godot -- --inn --all-up --motion-shots <existing dir> [--of lantern,sign]` stirs each thing that moves on its
+## own (Swing and the rest) and saves a strip of four moments of it. Added by mountain_inn.gd.
+
+var dir := ""
+var _inn: Node3D
+var _p: Node3D
+var _cam: Camera3D
+
+## name -> [eye, look at, field of view, what stirs it], inn space
+var SPOTS := {
+	"sign": [Vector3(4.0, 1.6, 12.6), Vector3(4.3, 1.75, 10.9), 38.0, func(): Swing.knock(get_tree(), _at(4.5, 1.6, 10.9), Vector3(0.4, 0, 1.6), 2.0)],
+	"entry": [Vector3(0.3, 1.7, 1.2), Vector3(0.29, 1.95, 2.89), 45.0, func(): Swing.knock(get_tree(), _at(0.29, 1.95, 2.8), Vector3(0.9, 0, -0.5), 1.0)],
+	"pantry": [Vector3(-2.6, 1.6, -1.9), Vector3(-3.39, 1.4, -2.89), 45.0, func(): Swing.knock(get_tree(), _at(-3.4, 1.4, -2.8), Vector3(0.9, 0, 0.5), 1.0)],
+	"porch": [Vector3(-1.0, 1.5, 8.2), Vector3(-0.6, 2.2, 5.3), 50.0, func(): Swing.knock(get_tree(), _at(-0.6, 2.2, 5.3), Vector3(0, 0, 1.0), 4.0)],
+	"chimes": [Vector3(3.0, 1.7, 6.0), Vector3(3.5, 2.2, 4.55), 35.0, func(): Swing.knock(get_tree(), _at(3.5, 2.2, 4.55), Vector3(0.7, 0, 0.3), 1.0)],
+	"pot": [Vector3(0.5, 1.25, -0.9), Vector3(0.38, 0.8, -2.5), 45.0, func(): Swing.knock(get_tree(), _at(0.38, 0.6, -2.5), Vector3(0.9, 0, 0.3), 1.0)],
+	"tree": [Vector3(2.3, 1.4, 1.5), Vector3(3.2, 1.0, 2.25), 40.0, func(): _brush_tree()],
+	"pail": [Vector3(-2.75, 0.75, -1.85), Vector3(-3.25, 0.2, -2.28), 34.0, func(): _flap_pail()],
+	"dock": [], "lane": [], "board": [], "sauna": []}
+
+
+func _at(x: float, y: float, z: float) -> Vector3:
+	return _inn.to_global(Vector3(x, y, z))
+
+
+func _ready() -> void:
+	await get_tree().create_timer(4.0).timeout
+	_inn = get_parent().get_node("Inn")
+	_p = get_tree().get_first_node_in_group("player")
+	for h in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if h.layer > 0:
+			h.visible = false
+	GameState.n["fire"] = 95.0
+	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_cam)
+	var args := OS.get_cmdline_user_args()
+	var want: Array = args[args.find("--of") + 1].split(",") if "--of" in args else ["lantern"] + SPOTS.keys()
+	for k: String in want:
+		if k == "lantern":
+			await _lantern()
+		elif SPOTS[k].is_empty():
+			await _hook(k)
+		else:
+			var s: Array = SPOTS[k]
+			_cam.global_position = _inn.to_global(s[0])
+			_cam.look_at(_inn.to_global(s[1]))
+			_cam.fov = s[2]
+			await _strip(k, s[3])
+	get_tree().quit()
+
+
+## One found by its node, not its place.
+func _hook(k: String) -> void:
+	var sw: Swing = null
+	for of in get_tree().root.find_children({"dock": "Dock", "lane": "Drive_lantern", "board": "Drive_sign", "sauna": "SaunaLamp*"}[k], "Node3D", true, false):
+		for s: Swing in get_tree().get_nodes_in_group("swings"):
+			if of.is_ancestor_of(s) and (sw == null or k == "dock"):
+				sw = s
+	if sw == null:
+		print("motion %s: no swing" % k)
+		return
+	var hook := sw.get_parent() as Node3D
+	var mid := hook.global_position + Vector3.DOWN * sw.length
+	var side := hook.global_basis.orthonormalized() * Vector3(0.25, 0.05, 1.0).normalized() * (-1.0 if k == "sauna" else 1.0)
+	_cam.global_position = mid + side * (3.2 if k == "board" else 1.6)
+	_cam.look_at(mid)
+	_cam.fov = 45.0
+	if k == "sauna":
+		_cam.global_position = mid + hook.global_basis.orthonormalized() * Vector3(1.2, 0.1, 1.2)
+		_cam.look_at(mid)
+	await _strip(k, func(): sw.push(side * 0.9 + Vector3(0.4, 0, 0)))
+
+
+func _strip(k: String, stir: Callable) -> void:
+	GameState.n["lantern"] = false
+	GameState.n["handsFree"] = true
+	_cam.make_current()
+	await get_tree().create_timer(0.4).timeout
+	var tiles := []
+	tiles.append(await _tile())
+	stir.call()
+	for i in 3:
+		await get_tree().create_timer([0.12, 0.3, 0.45][i]).timeout
+		tiles.append(await _tile())
+	_save(k, tiles)
+
+
+func _tile() -> Image:
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	im.convert(Image.FORMAT_RGB8)
+	var h := im.get_height()
+	im = im.get_region(Rect2i((im.get_width() - h * 4 / 3) / 2, 0, h * 4 / 3, h))
+	im.resize(720, 540, Image.INTERPOLATE_LANCZOS)
+	return im
+
+
+func _save(k: String, tiles: Array) -> void:
+	var sheet := Image.create(1440, 540 * ceili(tiles.size() / 2.0), false, Image.FORMAT_RGB8)
+	for i in tiles.size():
+		sheet.blit_rect(tiles[i], Rect2i(0, 0, 720, 540), Vector2i(i % 2 * 720, i / 2 * 540))
+	sheet.save_jpg(dir.path_join("motion_%s.jpg" % k), 0.9)
+	print("motion %s: saved" % k)
+
+
+## Yours: walking, stopping and turning in the dark yard.
+func _lantern() -> void:
+	GameState.n["lantern"] = true
+	GameState.n["sel"] = "lantern"
+	GameState.n["handsFree"] = false
+	_p.global_position = _at(1.0, 0.3, 9.5)
+	_p.rotation.y = _inn.global_rotation.y
+	_p.cam.rotation.x = -0.1
+	_p.cam.make_current()
+	await get_tree().create_timer(1.2).timeout
+	var tiles := [await _tile()]
+	Input.action_press("forward")
+	await get_tree().create_timer(0.25).timeout
+	tiles.append(await _tile())
+	await get_tree().create_timer(0.6).timeout
+	Input.action_release("forward")
+	await get_tree().create_timer(0.18).timeout
+	tiles.append(await _tile())
+	print("lantern leans %.2f" % _p.hands._lantern.lean.length())
+	for i in 12:
+		_p.rotation.y += 0.1
+		await get_tree().process_frame
+	await get_tree().create_timer(0.08).timeout
+	tiles.append(await _tile())
+	_save("lantern", tiles)
+
+
+func _brush_tree() -> void:
+	var x: XmasTree = _inn.find_child("Item_xmastree", true, false).get_children().filter(func(c): return c is XmasTree)[0]
+	for i in 20:
+		x.brush(_at(2.5 + i * 0.03, 0, 1.7 + i * 0.02), "shot", 1.8, 1.0 / 60.0)
+
+
+func _flap_pail() -> void:
+	for f in _inn.find_children("*", "Node3D", true, false):
+		if f is FishPail:
+			if f._fish.is_empty():
+				GameState.g["fishBag"] = ["perch", "trout", "whitefish"]
+				f.get_parent().get_parent().sync_pail()
+			f.flap(f._fish[0])

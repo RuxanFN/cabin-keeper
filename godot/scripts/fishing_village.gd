@@ -7,16 +7,6 @@ extends Node3D
 ## Here: the clay's materials, the rooms and lamps by the hour, the bobbing boats, the bait shop's counter and the rod it lends.
 ## The fishing is lake_pond.gd, the launch lake_boat.gd, the water lake.gd, the keeper at the hatch a road_life.gd spot (vclerk).
 
-const MODELS := {
-	"harbour": preload("res://assets/models/village_harbour.glb"), "bait": preload("res://assets/models/village_bait.glb"),
-	"boat": preload("res://assets/models/village_boat.glb"), "netloft": preload("res://assets/models/village_netloft.glb"),
-	"smoke": preload("res://assets/models/village_smoke.glb"), "sauna": preload("res://assets/models/village_sauna.glb"),
-	"cota": preload("res://assets/models/village_cota.glb"), "cotb": preload("res://assets/models/village_cotb.glb"),
-	"cotc": preload("res://assets/models/village_cotc.glb"), "cotd": preload("res://assets/models/village_cotd.glb"),
-	"fire": preload("res://assets/models/village_fire.glb"), "trawler": preload("res://assets/models/village_trawler.glb"),
-	"skiff": preload("res://assets/models/village_skiff.glb"), "launch": preload("res://assets/models/village_launch.glb"),
-}
-const GEAR := preload("res://assets/models/village_gear.glb")
 const SOLID := preload("res://scripts/static_collision.gd")
 const CLAY := preload("res://shaders/clay_vista.gdshader")
 const GLOW := preload("res://shaders/village_glow.gdshader")
@@ -33,6 +23,7 @@ var stand := Vector3.ZERO          ## on the pier's head (checks, shots)
 var steps: Array[Vector3] = []     ## where you can step off a boat
 var pond: LakePond
 var boat: LakeBoat
+var _models := {}                  ## road_models.gd HARBOUR
 var _clay := {}                    ## a clay's own material -> ours
 var _rooms: Array = []             ## [material, how late its people sit up]
 var _lamps: Array[ShaderMaterial] = []
@@ -49,15 +40,16 @@ func _init() -> void:
 
 # ---------------------------------------------------------------- building it (off the tree)
 
-func build(props_at: Dictionary) -> void:
-	var gear := GEAR.instantiate()
+func build(props_at: Dictionary, models: Node) -> void:
+	_models = models.HARBOUR
+	var gear := (models.GEAR as PackedScene).instantiate()
 	var n := 0
 	for kind: String in props_at.keys():
 		if not kind.begins_with("fv"):
 			continue
 		var key := kind.trim_prefix("fv")
 		for xf: Transform3D in props_at[kind]:
-			if MODELS.has(key):
+			if _models.has(key):
 				var m := _put(key, xf, n)
 				n += 1
 				if key == "harbour":
@@ -77,7 +69,7 @@ func build(props_at: Dictionary) -> void:
 
 
 func _put(key: String, xf: Transform3D, n: int) -> Node3D:
-	var m := (MODELS[key] as PackedScene).instantiate() as Node3D
+	var m := (_models[key] as PackedScene).instantiate() as Node3D
 	m.transform = xf
 	add_child(m)
 	_dress(m, n)

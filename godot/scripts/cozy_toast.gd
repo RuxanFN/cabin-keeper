@@ -22,6 +22,10 @@ var ang_v := 0.0
 var hold_ := 0.35                ## 0 high .. 1 in the flames
 var y := 60.0
 var yv := 0.0
+var droop := 0.0          ## how far a melting marshmallow hangs off the fork, 0..1.5, and which way
+var droop_v := 0.0
+var sway := 0.0
+var sway_v := 0.0
 var burn := 0.0                  ## >0 on fire
 var singe := 0.0                 ## how long it has been too close
 var shook := 0.0
@@ -111,12 +115,19 @@ func step(dt: float) -> void:
 			skin.fill(0.0)
 			hold_ = 0.35
 			singe = 0.0
+			droop = 0.0
+			droop_v = 0.0
 		return
 	ang_v *= pow(0.004, dt)
 	ang += ang_v * dt * 3.0
 	var s := spring(y, yv, lerpf(Y0, Y1, hold_), dt, 120.0, 17.0)
 	y = s[0]
 	yv = s[1]
+	var soft := smoothstep(0.18, 0.75, mean()) if kind == "mallow" else 0.0   # it sags off the fork as it melts, and swings with the fork and the roll
+	droop_v += ((soft - droop) * 60.0 - droop_v * 4.5 - yv * 0.05 * soft) * dt
+	droop = clampf(droop + droop_v * dt, 0.0, 1.5)
+	sway_v += (-sway * 70.0 - sway_v * 3.6 + ang_v * 7.0 * soft) * dt
+	sway = clampf(sway + sway_v * dt, -1.0, 1.0)
 	if in_ < 1.0:
 		return
 	if burn > 0.0:
@@ -313,8 +324,13 @@ func _roll(p: Vector2, hl: float, r: float, boxy: float, raw: Color, bend: float
 		var rr := r * e
 		if rr < 0.6:
 			continue
-		for y_ in range(int(cy - rr) - 1, int(cy + rr) + 2):
-			var w := (y_ + 0.5 - cy) / rr
+		var hang := 0.0
+		if droop > 0.01:
+			var off := (u - sway * 0.35) / 0.42
+			hang = droop * r * (0.10 * e + 0.62 * exp(-off * off))   # heaviest in the middle, a drip about to go
+			cy += droop * 1.5 * (1.0 - 2.0 * (1.0 - u * u) * 0.5)   # its ends sink off the tines
+		for y_ in range(int(cy - rr) - 1, int(cy + rr + hang) + 2):
+			var w := (y_ + 0.5 - cy) / (rr if y_ + 0.5 < cy else rr + hang)
 			if absf(w) > 1.0:
 				px(int(p.x) + x, y_, P.ink)
 				continue

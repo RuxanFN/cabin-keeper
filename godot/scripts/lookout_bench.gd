@@ -231,6 +231,8 @@ func _build_cup(hands: Hands) -> Node3D:
 	if arm:
 		g.add_child(arm)
 	var tea := o.find_child("CupTea", true, false) as Node3D
+	g.position = Hands.MUG_LOW
+	g.rotation.x = Hands.MUG_TIP
 	o.add_child(_steam(Vector3(0, tea.position.y if tea else 0.058, 0) + Vector3.UP * 0.004))
 	return g
 

@@ -13,8 +13,7 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 ## Title, splash, intro, cheats (PORT.md item 21)
 `godot --path godot` opens on the KC Interactive splash (`scenes/splash.tscn`, the main scene; a key or a click skips it), then the title
 (`scenes/title.tscn`: the inn with the 1.0 drifting camera, the Biscuit logo `ui/biscuit_logo.gd`, `lofi-winter.mp3`). New game asks
-Granddaughter or Grandson, plays the pixel opening (`scenes/intro.tscn`, Space next, Esc skip), then writes a fresh save and goes to the
-mountain inn; Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
+Granddaughter or Grandson, writes a fresh save and plays the opening on the train (see "Maplewood Falls Station and the opening"); Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
 under the root by the splash/title): every 1.0 cheat, plus "Free camera" (WASD, Space/Ctrl up and down, Shift faster, F9 or Esc
 to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the night clock). `check_cheats.gd` covers them in `--check`.
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
@@ -80,9 +79,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   resolution, not one pixel per art pixel: blocky photos looked low quality (Kevin, 2026-12-24). The two are clay models ("Tripo people"): the
   granddaughter wears the green parka, red scarf and beanie, long auburn hair; the grandson a red wool coat (1.0's grandson
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
-- The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
-  (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
-- The 22 OST tracks live in `assets/music/ost/`. The menu loops One More by the Fire and the opening plays All My Love, Ada.
+- The 22 OST tracks live in `assets/music/ost/`. The menu loops One More by the Fire and the opening plays Paws in the Snow.
   `sync_assets.mjs` copies the three older records and the fire crackle.
 
 ## Controls
@@ -296,8 +293,12 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   - The swing (Christian, 2026-12-20: "the arms don't swing, they bend the axe"): the first-person arms on the axe have joints now. `fp_arm.gd` (`FpArm`) weights the straight arm model to a wrist and an elbow; `Hands._grip_arm` keeps the hand on the handle, finds the elbow (`ELBOW_POLE`) and runs the upper arm to its own shoulder. `Felling.SWING` gives each key pose the hands' shift and the shoulders' turn; `_arc` takes the hands round through `pull`, the head trailing. The motion follows Christian's reference (youtube.com/watch?v=XWY5rHClaPw): the hands go up to the right edge and sweep the whole view, the head trailing; the left hand holds the handle's end and the right slides up it (`HANDS_APART`), and the shoulders go along (`LEAN`). Nothing twists (Christian): each blow turns in one flat plane, and in the level swing both hands sit fixed on the handle with straight wrists (`FORE_L`, `FORE_R`), so only elbows and shoulders bend. `--fell-shots <dir> --swing-only` saves the swing at 30 pictures a second, then the stump. The blow from above does the same (`FORE_OVER`), and so does the one hand that carries the axe (`FORE_REST`). `fell_shots.gd --film` records both blows, and with `--seen` as another player would see them (`_pose_other`: a preview, multiplayer needs it moved into `KeeperBody`).
   - Cut wood has no glow of its own in `trunk_cut.gdshader`: it takes the scene's light like the bark (it shone at night).
   - Check: `check_felling.gd` (from `check_fire.gd`). Pictures: `-- --inn --fell-shots <dir> [--pine i] [--hour h]`; frame times: add `--no-snap`.
-- Talk (`talk_type.gd`, `TalkType`): one faint typewriter for everybody (`talk_*`, `tools/bake_talk_sfx.py`) as the words type out, with a rest of 0.45 s
-  after a sentence and 0.2 s after a comma. The conversation page, the guests' bubbles and `Visitors.Say` all type through `TalkType.step`; use it for any new talk.
+- Talk (`talk_type.gd`, `TalkType`): a babble of short syllables, one for the letter being typed, as the words type out (Kevin, 2026-12-25: like Animal Crossing's; it
+  replaces the typewriter), with a rest of 0.45 s after a sentence and 0.2 s after a comma. **Everybody has their own voice, no two the same:** who has which, and why, is
+  `tools/pad_sounds/cast.py`; `voices.py` cuts Codex's recordings (one per person, 26 syllables a to z) into `assets/sfx/voices/`, which are imported uncompressed because `Sfx.say`
+  cuts them. `TalkType.voice(name, data)` gives a voice, `yours()` the keeper's. Conversations, the guests' bubbles, `Visitors.Say` and the hellos in the street go through `TalkType`; use it for
+  any new talk. **A new person who speaks needs a line in `cast.py` and a recording**, or the audio check fails.
+  To hear everybody: `godot --path godot -- --inn --qa-voices` (with sound, scratch save): four people sit in the inn, E at one plays what they say, then somebody new has the seat; F2 swaps the keeper's voice (`tools/qa_voices.gd`). `NUDGE` in `cast.py` keeps those who would sound alike apart.
 - `porch_snow.gd` (`PorchSnow`, child of the inn): 1.0's `SNOWCELLS`: thirteen lumpy heightfield cells over the porch and path, a level per vertex, falling at the 1.0 rate (blizzard x2.6), `carve()` for one shovelful, hold left click with the shovel and look down to dig (`SCOOP_PACE` 1.75), per-area progress callouts, ALL CLEAR pays once (5 coins, then 2), `G.snow` is saved with every save and a new night starts from it unless it blizzards. Not yet: the snow shader and powder grain, footprints, the yard's drift heaps, the door drift, the notebook progress bar, sounds, quest events.
 - Checks: `check_fire.gd` (fire dies with no wood, the hearth prompt, pile to block to a perfect and a missed swing, chopped wood feeds the fire, an open door cools the cabin, a felled pine drops three logs) and `check_snow.gd` (levels, fall, a bite, the keeper's own scoop, ALL CLEAR once, `G.snow` round trip, a blizzard). Both are called from `main.gd`'s chain after the player check. Screenshots: `screenshots/port5_*.png` (`-- --inn --shots <dir>`).
 ## Guests: arrive, sit, needs, leave (port PR 6)
@@ -459,6 +460,19 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Reading a map on the CPU needs `Image.decompress()` first, as `TripoSkin.smooth_eyes` and `tripo_lids.gd` do.
   - Measured windowed with the town in: texture memory 4.6 GB at first, 3.8 GB with the people and animals done, 2.4 GB with the rest (all video memory
     4.5 GB to 3.1 GB in that last step).
+  - Forgetting it fills the card (2026-12-25): the station, coach and map stand went in uncompressed, 960 MB instead of 240, and Main menu then New game on a
+    16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps.
+  - **No map over 4096 (2026-12-26):** the 32 clay maps baked at 8192 have `process/size_limit=4096` in their `.import`, as the shops' rooms had: 2 GB less of the
+    card, and of 96 views before and after only 8 lost more than 5% of their fine detail. Set it on a new 8192 map too; the picture itself stays full size.
+- **One copy of the game at a time on a 16 GB card (2026-12-25):** a copy needs about 11 GB of it, so with two open buffers fail (`VkResult error -2`), and Godot
+  or AMD's driver then crashes, often with no message (exit 0xc0000409). Before debugging a windowed crash, look for a second copy.
+- **The curtain's process loads as little as it can (2026-12-25):** its train (`loading_train.gd`) reaches 219 scripts, and everything they `preload` goes on the
+  card a second time, for as long as the game runs. The road's heavy models are therefore in `road_models.gd`, on a node of `mountain_road.tscn`: 454 MB for
+  the curtain instead of 2.1 GB. Preload no big model in a script with a `class_name`. `--title --check` fails if the village cliffs come in with it.
+- **Particles only on the main thread (2026-12-25):** Godot 4.7.2 crashes when two threads give an emitter a new kind of `ParticleProcessMaterial` at once (8 of 8
+  in a bare scene; 12 of 12 fine one at a time). It crashed about half of all New games from the menu: the falls' spray was made on the worker that builds the
+  zone, while the inn's fire and smoke were made on the main thread. Nothing in `prepare`, `prepare_zone` or `_dress` may set `process_material`; do it on
+  `ready`, as `FallsSpray._puffs` does. To repeat the trip: `godot --path godot -- --inn --qa-soak 2 --arrival --qa-new`.
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).
@@ -534,6 +548,16 @@ The split log (Kevin 2026-12-18): when a log gives way, its halves are solid hal
 224 x 160 (`PadSplitGpu`), wearing `CozyAxe`'s own painting of the log that stood there, so nothing changes look at the blow;
 `CozyAxe._paint_cut` is the face inside, `PadArt.draw_split` only the motion. `CozyPad.layers` draws textures over a pad. Frame
 sheets: `godot --path godot --audio-driver Dummy --screen 1 --script tools/pad_split_shot.gd` (`screenshots/pads/axe_<log>.png`).
+
+**Liquids in cups and bowls** (autoload `Liquids`, `scripts/liquids.gd` + `shaders/liquid.gdshader`): every open drink and soup sloshes, whoever holds it. It finds them by the mesh's name (`KINDS`: `SoupTop`, `CocoaTop`, `CupTea`, the coffees, the tray of two brewed at the inn (`clay_coffee.glb`, set `coffee` of `build_clay_props.py`), the cocoa, the chili), so a new drink needs only a line there with its cup's measures. Marshmallows and the soup's vegetables float one by one; `SoupBits` is taken apart into its loose pieces when first used (24 at most). The slush, shake and float are left still: they are frozen or under cream. Mugs are held low and tipped (`Hands.MUG_LOW`, `MUG_TIP`) so the drink shows. Check: `check_liquids.gd`, part of `-- --check`, or alone: `godot_console --headless --path godot --script tools/run_late.gd -- liquid_check.gd`. Pictures: `-- --inn --liquid-shots <existing dir> [--of bowl,cup]`.
+
+**Things that swing** (`scripts/swing.gd`, `Swing`): `Swing.hang(node, opts)` hangs a node from its own origin, `Swing.hook(node, at, opts)` puts a pivot at `at` first. `length` sets the
+speed, `air` how much wind moves it, `axis` a board on chains, `free` how near the keeper bumps it; `Swing.knock(tree, at, v, reach)` pushes all that hang near. Anything that swings is kept out of
+`StaticBatch` by its `"moves"` meta. The held lantern carries its light, so the shadows swing too. `scripts/xmas_tree.gd` hangs the tree's ornaments. `scripts/cloth_sway.gd` (`ClothSway`) gives a
+Tripo person loose bones for the coat hem, scarf end and bobble; a new person with a scarf or bobble needs a line in its `TAILS` or `TIPS`. Check: `check_swing.gd` (alone: `tools/swing_check.gd`).
+Pictures: `-- --inn --all-up --motion-shots <dir> --of lantern,sign,tree` (four moments each).
+
+**Things lying loose** (`scripts/loose.gd`, `Loose`): `Loose.fill(box, pieces, opts)` lets what lies in something carried slide, roll, lean and hop: cookies, raw dough, pancakes, the basket's vegetables. Each piece keeps to its own spot, so nothing collides or falls off; `ranks` says how loose each is. `Liquids.ride(node)` gives where a held thing really is in the world. `scripts/fish_pail.gd` is the pail by the pantry: its water sloshes and the fish flap. The toasting marshmallow sags in `cozy_toast.gd` (`droop`). Pictures: `-- --inn --all-up --liquid-shots <dir> --of pancakes,cookies,veg,dough`.
 
 Feel while you act (Kevin 2026-12-18): `Sfx.hold("pour", vol, pitch)`, called every frame, plays a loop for as long as you do
 something and fades by itself when the calls stop; the loops are in `Sfx.HOLDS`, generated ones
@@ -812,7 +836,7 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
 ## The tourist map
-M unfolds a paper map of Maplewood Falls in both mittens (`scripts/tourist_map.gd`; Esc or M folds it away). Like the notebook it lives in the hands' own world, the night keeps running (`n.nbOpen`), and `Notebook.busy()` says when you can't.
+M unfolds a paper map of Maplewood Falls in both mittens, once the keeper has taken one from the station's stand (`scripts/tourist_map.gd`; Esc or M folds it away). Like the notebook it lives in the hands' own world, the night keeps running (`n.nbOpen`), and `Notebook.busy()` says when you can't.
 - One number, `k`, runs the whole unfolding (`pose()`): the packet comes up cover first, the pleats spread one after another, the lower half drops, the pin lands. Each part starts before the last has finished, so it never stops on the way. The folding is in `shaders/tourist_map.gdshader`; `TouristMap.fold()` is the same sum in GDScript, so change both. `_warm()` draws it once unseen and works out `anchors()` beforehand, or the first M hitches.
 - The red pin is where the keeper was when the map was opened. The map is not to scale, so it goes by `anchors()`: places known both in the world and on the paper (`assets/ui/map/tourist_map.json`), the nearest counting most. A new shop needs a line in the bake's `TOWN` and `KEYS`; a place outside town goes in `SPOTS` and `LOTS`, its road in `lanes`, with the road's real points beside it (`FAIR_AT`, `BIRCH_AT`: they copy `SPUR_DEF` in `build_road.py`).
 - The picture is baked, not hand-made: `blender/map_sprites.py` renders the game's own buildings, `tools/bake_tourist_map.py` cuts them to 14 inks and paints the rest (both commands are in the files). Buildings and pines share one scale (`M`, pixels a metre); the drive is drawn shorter than it is. `tools/signature.py` is our own lettering: the Priestacy font it is styled after is for personal use only, so it is not used.
@@ -1220,3 +1244,23 @@ Christian: whatever you buy to eat is really in your hands, and you order it off
 - **Eating** (`town_food.gd`): F takes a bite or a sip, three to finish. `g.food` holds what is left to eat and `g.togo` the boxes to carry home, both saved. **Boxes fill the pantry when you put them in it** (E at the pantry, `visitors.gd`), not when you pay. The firehouse chili, the police station's donuts and the doctor's lollipops keep their shop panel (`"food": true` in `shop.gd` `EAST`) and come into your hands the same way.
 - **Models:** `blender/build_food.py -- food` and `-- menus`, then `bash tools/tripo/vram.sh`. `<id>_0`, `_1`, `_2` are the whole thing and each bite; a cup is `_0` and `<id>_fill`, which sinks. Then `python tools/bake_food_icons.py <blender.exe>` for the menus' and hotbar's pictures (`assets/px/fd_*.png`).
 - **Pictures:** `-- --inn --qa-food <dir>` (`QA_FOOD=hold|menus`, `QA_ONLY=diner,pie`). **Check:** `-- --inn --check --only food` orders and finishes everything on every menu.
+
+## Maplewood Falls Station and the opening (Christian, 2026-12-25)
+- **The station** (`station.gd`, `scenes/station.tscn`, in `town.tscn`): `blender/build_station.py` makes `clay_station.glb` (depot, platform, canopy,
+  track, buffer stop, and the hill with the tunnel). It is a branch of its own at the end of Main Street, not on the viaduct's line. The depot's door is shut: outside only.
+- **The coach** (`blender/build_coach.py`, `clay_coach.glb`): a coach you see into, with seats, racks and a front door that slides (`CoachDoor`). It has no wheels: it rides on a `ValleyTrain` coach's.
+- **The opening** (`arrival.gd`): New game sets `GameState.arriving` and mountain_inn.gd adds it. The viaduct, the window, the ride and Ada's letter, then the black of the tunnel
+  hides the move to the station's line; the keeper steps down, walks, and the view goes into their eyes. Esc skips to the platform. The clock stays at 8 PM until
+  the keeper is inside the inn. The tutorial's first step is a map, then the taxi, then the inn's door. The keeper's own car is at the inn, as ever: the town shows because
+  the keeper is near it (`world.gd _along`).
+- **The map stand** (`blender/build_map_stand.py`, `clay_mapstand.glb`, set down by `station.gd`): a new keeper has no town map (`g.hasMap`, save version 2; older saves have it) until they take one here.
+  M does nothing and its key is not shown before that. The stand stays, for whoever walked past it.
+- **The taxi** (`taxi.gd`): waits on the turnaround by the steps, only after the opening. It is a `TownTraffic` with one car, so it keeps that script's rules, and the two see each other's cars (`_about`).
+  Its way through town is `taxi` in `data/town_lanes.json`; `_lay` adds the mountain road, the lane and the first lay-by slot (`GuestCar.way_in`), then the way back out and home.
+  The keeper sits in the back on the right, through `DoorBR` (`player.sit`, carried along) and gets out by themselves when it stops. The car is `npc_taxi.glb`, `taxi` in `npc_car_kinds.py`; `npc_car_model.gd` never picks it at random.
+  It is modelled on the old Checker cabs: four doors, two seats in front and two behind, and a rear axle 40 cm further back than the other cars'.
+  **The driver** is their own person, `tools/tripo/sculpt_cabbie.py`, baked into the seat with `bake_riders.tscn -- cabbie`; nobody else in the game wears that body.
+  **The radio** is a `CarRadio` on the jazz station, BLUE SPRUCE 91.9, from getting in to getting out. That station is on the keeper's car radio and the jukebox too. Its songs are
+  the six soundtrack tunes that swing the most (measured, not picked by ear); real jazz can go straight into its `tracks` in `car_radio.gd`.
+- **Subtitles** (`subtitle.gd`): the speaker's name and the words, no box. `conversations.gd` uses it too, with the replies under it.
+- **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the whole taxi ride (`Taxi.check_ride`: its side of the road, its speed, every light and sign). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for the stand and the ride.

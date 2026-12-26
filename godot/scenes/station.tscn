@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/clay_station.glb" id="1"]
+[ext_resource type="Script" path="res://scripts/station.gd" id="2"]
+
+[node name="Station" type="Node3D"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 197.6, 0, -73)
+script = ExtResource("2")
+
+[node name="Model" parent="." instance=ExtResource("1")]

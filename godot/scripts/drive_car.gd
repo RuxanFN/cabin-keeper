@@ -288,6 +288,13 @@ func interact(p: Node3D) -> void:
 
 
 func get_out() -> void:
+	if _engine_on > 0.5 and cockpit.heat > 0.3:   # the warm engine ticks as it cools, slower and slower
+		var at := 1.5
+		for i in 7:
+			get_tree().create_timer(at).timeout.connect(func():
+				if not driving:
+					Sfx.play("engine_tick", to_global(Vector3(0, 0.7, -1.6)), 1.0 - i * 0.1, 1.0, "SFX", 1.5))
+			at += 0.7 + i * 0.6
 	driving = false
 	trip.on_get_out()
 	cat.on_get_out()

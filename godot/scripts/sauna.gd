@@ -94,6 +94,7 @@ func _dress() -> void:
 		_light.position.y = -0.2
 		Hands.lamp_light(_light)
 		hook.add_child(_light)
+		Swing.hang(hook, {"length": 0.18, "damp": 0.5, "air": 0.25, "free": 0.3})
 	var sm := node.find_child("SaunaSmoke*", true, false) as Node3D
 	if sm:
 		_smoke = ChimneySmoke.make_puffs(5.0, 5.0, 0.6, 0.5, 0.55)
@@ -167,6 +168,7 @@ func use() -> void:
 			return
 		n["wood"] = int(n.wood) - 1
 		n["sauna"] = true
+		Sfx.play("fire_light", node.global_position, 0.8)
 		var learned: Dictionary = GameState.g.get("learned", {})
 		get_tree().call_group("hud", "note", "The sauna stove catches." if learned.get("sauna", false) else "The sauna stove catches, and the stones start to tick as they heat. Guests may wander out for a steam tonight.")
 		return
@@ -181,6 +183,8 @@ func take_sauna() -> void:
 	tw.tween_interval(0.5)
 	tw.tween_callback(func(): booth.want = 0.0)
 	tw.tween_property(_fade, "color:a", 1.0, 0.5)
+	tw.tween_callback(func(): Sfx.play("sauna_steam"))
+	tw.tween_callback(func(): Sfx.play("sauna_creak"))
 	tw.tween_interval(1.1)
 	tw.tween_callback(_come_out)
 	tw.tween_interval(0.2)
