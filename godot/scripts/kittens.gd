@@ -87,6 +87,8 @@ func pet() -> void:
 		cat.toast(k.name + " " + line_for(k) + ".")
 	k.hop = .45
 	k.wait = 2.5
+	Sfx.play("kitten_mew", to_global(k.o.position), 1.0, 1.0, "SFX", 3.0)
+	Sfx.play("kitten_purr", to_global(k.o.position), 1.0, 1.0, "SFX", 2.0)
 	for i in 4:
 		cat.hearts(k.o.position + Vector3((_rng.randf() - .5) * .2, .35, (_rng.randf() - .5) * .2))
 	GameState.n.petCount = int(GameState.n.get("petCount", 0)) + 1
@@ -140,6 +142,8 @@ func update(dt: float, t: float) -> void:
 			K.mode = "nap"
 		elif K.wait <= 0.0:   # idle round her: potter about, sit and wash, or bounce over to a sibling
 			K.mode = "sit" if _rng.randf() < .35 else "potter"
+			if _rng.randf() < .15:
+				Sfx.play("kitten_mew", to_global(o.position), .7, 1.0, "SFX", 2.5)
 			var sib: Dictionary = list[(i + 1) % list.size()]
 			for tries in 14:
 				if want != null:
@@ -151,6 +155,7 @@ func update(dt: float, t: float) -> void:
 					x = sib.o.position.x + cos(ang) * .45
 					z = sib.o.position.z + sin(ang) * .45
 					K.mode = "play"
+					Sfx.play("toy_scamper", to_global(o.position), .6, 1.15, "SFX", 2.0)
 				else:
 					var ang := _rng.randf() * TAU
 					var rr := .8 + _rng.randf() * .55

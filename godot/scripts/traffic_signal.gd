@@ -34,6 +34,9 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	var p := phase(group, _now())
 	if p != _lit:
+		var cam := get_viewport().get_camera_3d()
+		if cam and cam.global_position.distance_to(global_position) < 12.0:
+			Sfx.play("signal_click", global_position + Vector3.UP * 3.0, 1.0, 1.0, "SFX", 2.0)
 		_show(p)
 
 

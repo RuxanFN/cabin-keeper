@@ -14,6 +14,8 @@ extends Node
 
 const BAKED := "res://assets/sfx/baked/"
 const PADS := "res://assets/sfx/pads/"   ## the sounds Codex's Sound generator made (tools/pad_sounds); one here plays instead of a baked one of the same name
+const VOICES := "res://assets/sfx/voices/"   ## one recording per person (tools/pad_sounds/voices.py)
+const SYLLABLE := 0.12
 ## In vinyl order. The first two records also score the menu and the opening.
 const RECORDS := {
 	"One More by the Fire": "ost/01-One-More-by-the-Fire.mp3",
@@ -49,6 +51,7 @@ const POOL := 12
 const REST := 6.0      ## s of quiet after a record
 ## The mini-games' held-action loops. The icing is still tools/bake_pad_sfx.py's: no generated one sounded like a piping bag.
 const HOLDS := {"ice": BAKED + "hold_ice.wav", "pour": PADS + "loop_pour.wav", "roll": PADS + "loop_roll.wav", "reel": PADS + "loop_reel.wav",
+	"heater": PADS + "loop_heater.wav", "street": PADS + "loop_street.wav", "sleet": PADS + "loop_sleet.wav",
 	"sizzle": PADS + "loop_sizzle.wav", "grind": PADS + "loop_grind.wav", "stir": PADS + "loop_stir.wav", "butter": PADS + "loop_butter.wav",
 	"sled": PADS + "loop_sled.wav", "toast": PADS + "loop_toast.wav", "cocoa": PADS + "loop_cocoa.wav", "coffee": PADS + "loop_coffee.wav",
 	"claw": PADS + "loop_claw.wav"}
@@ -222,6 +225,8 @@ func apply_volumes() -> void:
 
 static func _silent_run() -> bool:
 	for a in OS.get_cmdline_user_args():
+		if a == "--qa-voices":   # made to be heard
+			continue
 		if a == "--mute" or a.begins_with("--qa") or a.contains("shot") or a.begins_with("--perf"):
 			return true
 	return false
@@ -262,9 +267,30 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 	var key := "%s_%d" % [sound, pick]
 	if not _cache.has(key):
 		_cache[key] = load(file(sound, pick)) if ResourceLoader.exists(file(sound, pick)) else null
-	var st = _cache[key]
-	if st == null:
-		return
+	if _cache[key] != null:
+		_sound(_cache[key], pos, vol, pitch * (1.0 if _tuned(sound) else randf_range(0.97, 1.03)), bus, size)
+
+
+## One syllable of a person's voice (TalkType): `voice` is their file in VOICES, 26 syllables of SYLLABLE seconds, a to z.
+func say(voice: String, letter: int, pos, vol: float, pitch: float) -> void:
+	played["say"] = int(played.get("say", 0)) + 1
+	var key := "%s %d" % [voice, letter]
+	if not _cache.has(key):
+		var all := load(VOICES + voice + ".wav") as AudioStreamWAV if ResourceLoader.exists(VOICES + voice + ".wav") else null
+		if all:
+			var st := AudioStreamWAV.new()
+			st.format = AudioStreamWAV.FORMAT_16_BITS   # imported uncompressed, so that it can be cut here
+			st.mix_rate = all.mix_rate
+			var bytes := roundi(SYLLABLE * all.mix_rate) * 2
+			st.data = all.data.slice(letter * bytes, (letter + 1) * bytes)
+			_cache[key] = st
+		else:
+			_cache[key] = null
+	if _cache[key] != null:
+		_sound(_cache[key], pos, vol, pitch * randf_range(0.98, 1.02), "Voice", 2.5)
+
+
+func _sound(st: AudioStream, pos, vol: float, pitch: float, bus: String, size: float) -> void:
 	var p = null
 	if pos is Vector3:
 		for q in _pool3:
@@ -286,7 +312,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 	p.stream = st
 	p.bus = bus
 	p.volume_db = _db(vol)
-	p.pitch_scale = pitch * (1.0 if _tuned(sound) else randf_range(0.97, 1.03))
+	p.pitch_scale = pitch
 	p.play()
 
 
@@ -537,6 +563,28 @@ func hold(sound: String, vol: float, pitch := 1.0) -> void:
 	h.pitch = pitch
 
 
+## The same for something that goes on at a place (a fire, a fryer, a pot): call it every frame while it does. `loop_<sound>` in PADS;
+## one of each kind sounds at a time. `size` as in `play`.
+func bed(sound: String, at: Vector3, vol := 1.0, size := 2.0) -> void:
+	var k := "bed_" + sound
+	if not _holds.has(k):
+		var p := AudioStreamPlayer3D.new()
+		p.stream = looped(PADS + "loop_%s.wav" % sound)
+		p.max_distance = 40.0
+		add_child(p)
+		_holds[k] = {"p": p, "vol": 0.0, "want": 0.0, "pitch": 1.0}
+	var q: AudioStreamPlayer3D = _holds[k].p
+	q.global_position = at
+	q.unit_size = size
+	q.bus = "Muffled" if _through_wall(at) else "SFX"
+	hold(k, vol)
+
+
+## `play` by one of several people: `sound` with their voice's _f or _m.
+func person(sound: String, who: Dictionary, at: Vector3, vol := 1.0) -> void:
+	play(sound + ("_m" if _late("talk_type").voice(String(who.get("name", "")), who).sex == "m" else "_f"), at, vol, 1.0, "Voice", 2.5)
+
+
 func _update_holds(dt: float) -> void:
 	for k in _holds:
 		var h: Dictionary = _holds[k]
@@ -592,6 +640,8 @@ func _process(dt: float) -> void:
 	_fire_vol = lerpf(_fire_vol, clampf(fv * 1.6, 0.0, 1.2), 1.0 - exp(-dt / 0.3))
 	_set_loop(_wind, _wind_vol)
 	_set_loop(_fire, _fire_vol)
+	if ev == "outage" and not out and not _roofed and s < 0.9:   # freezing rain on the windows, the night the power goes
+		hold("sleet", 0.55)
 	if GameState.ui_open:
 		return
 	# now and then: a gust, a beam settling, an owl (1.0 ambientEvents)

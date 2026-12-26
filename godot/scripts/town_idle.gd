@@ -49,7 +49,10 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 			s.cd = s.glance + randf_range(6.0, 12.0)
 	if mode != "walk" and mode != "sit":
 		if s.left <= 0.0:
+			var was: String = s.do
 			_pick(s, mode, other)
+			if s.do == "laugh" and was != "laugh":
+				Sfx.person("laugh", b.data, b.global_position + Vector3.UP * 1.6, 0.8)
 	if s.eye_d > 0.0:
 		s.eye_d -= dt
 		if s.eye_d <= 0.0 and s.word != "":
@@ -216,6 +219,7 @@ static func say(b: Guest, s: Dictionary, text: String, secs := 2.2) -> void:
 	l.position.y = 2.0
 	b.add_child(l)
 	s.label = l
+	TalkType.aloud(b, text, TalkType.voice(String(b.data.get("name", "")), b.data))
 	s.say = secs
 
 

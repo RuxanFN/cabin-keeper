@@ -14,6 +14,7 @@ const BOTTOM := 12     ## art pixels from the bottom edge to the frame
 
 var on := false
 var g: Guest = null
+var _says := {}         ## the babble of whoever has the line (TalkType.voice)
 var voice := {}         ## {name, role}: a speaker who is not a guest (Ada's note), 1.0 say(who, lines)
 var q: Array = []
 var cur = null          ## {who, text, mood} being typed
@@ -157,6 +158,7 @@ func _next() -> void:
 		g.convo_mood = st.mood
 	var you: bool = st.who == "you"
 	_say_who("You" if you else String(g.data.name if g != null else voice.name))
+	_says = TalkType.yours() if you else (TalkType.voice(String(g.data.name), g.data) if g != null else TalkType.voice(voice.name, voice))
 	_role.text = "" if you else String(g.data.get("role", "") if g != null else voice.role).to_upper()
 	_role.visible = _role.text != ""
 	_line.theme_type_variation = "PxSayYou" if you else "PxSay"
@@ -300,7 +302,7 @@ func _process(dt: float) -> void:
 		end()
 		return
 	if cur != null and shown < cur.text.length():
-		shown = TalkType.step(cur.text, shown, dt, CPS_YOU if cur.who == "you" else CPS_THEM)
+		shown = TalkType.step(cur.text, shown, dt, CPS_YOU if cur.who == "you" else CPS_THEM, null, _says)
 	_line.text = "" if cur == null else (cur.text if opts != null else cur.text.substr(0, int(shown)))
 	_more.modulate.a = 1.0 if opts == null and cur != null and shown >= cur.text.length() else 0.0   # CSS visibility: keeps its room
 	if ease > 0.0 and g != null:   # the view eases round to their face for the first moment

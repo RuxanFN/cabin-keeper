@@ -55,6 +55,7 @@ func _ready() -> void:
 	settings_panel = SettingsPanel.new()
 	_column(_settings).add_child(settings_panel)
 	settings_panel.back.connect(show_main)
+	settings_panel.back.connect(func(): Sfx.play("ui_back"))
 	settings_panel.settings_changed.connect(func(_k): pass)
 	_settings_btn.pressed.connect(func(): show_tab("audio"))
 	show_main()
@@ -73,7 +74,7 @@ func _clicky(b: BaseButton) -> void:
 
 func _click() -> void:
 	clicks += 1
-	Sfx.play("tick", null, 0.9)
+	Sfx.play("ui_press")
 
 
 ## A centred paper panel over the wash; `_column` is the box inside it.

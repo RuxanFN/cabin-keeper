@@ -96,7 +96,7 @@ func _process(dt: float) -> void:
 	global_position = guest.head.global_position + Vector3(0, 0.6 * guest.scale.y + (0.0 if speaking else sin(now * 2.2 + guest.seat) * 0.025), 0)
 	var sig := ""
 	if speaking:
-		speech_shown = TalkType.step(speech_text, speech_shown, dt, SAY_CPS, global_position)
+		speech_shown = TalkType.step(speech_text, speech_shown, dt, SAY_CPS, global_position, TalkType.voice(String(guest.data.get("name", "")), guest.data))
 		guest.speech.shown = speech_shown
 		sig = "s%d%s%s" % [int(speech_shown), speech_text, "a" if guest.arguing else ""]
 	else:

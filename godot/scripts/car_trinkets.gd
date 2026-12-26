@@ -66,12 +66,19 @@ func show_id(id: String) -> void:
 		_items[k].visible = k == id
 
 
+var _clink := 0.0   ## s until it may clink again
+
+
 func _physics_process(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var v := car.linear_velocity
 	var a := car.global_basis.inverse() * ((v - _last_v) / dt)   # car-local acceleration
 	_last_v = v
+	_clink -= dt
+	if shown != "" and car.driving and absf(a.y) > 6.0 and _clink <= 0.0:   # a bump knocks it about
+		_clink = randf_range(1.2, 3.0)
+		Sfx.play("trinket", null, clampf(absf(a.y) / 16.0, 0.4, 1.0))
 	if shown == "moose" and _bob:
 		# the head is a weight on a spring: it swings against the pull (back as she pulls away, forward under the brakes,
 		# out of a bend) and nods on the bumps

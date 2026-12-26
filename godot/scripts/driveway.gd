@@ -374,7 +374,7 @@ func read_mail() -> void:
 	var night := int(GameState.g.get("night", 1))
 	GameState.g["mailRead"] = night
 	var l := mail_letter()
-	Sfx.play("pickup")
+	Sfx.play("pick_paper")
 	var mgr := get_tree().get_first_node_in_group("guests_mgr")
 	var conv: Conversations = mgr.convo if mgr else null
 	if conv == null or not conv.start_voice(String(l[0]), "a letter", l[1]):

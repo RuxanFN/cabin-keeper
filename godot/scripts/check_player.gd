@@ -244,7 +244,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	if menu._song != null:
 		return "the pause menu still names a song after the music stopped"
-	var ticks0: int = Sfx.played.get("tick", 0)
+	var ticks0: int = Sfx.played.get("ui_press", 0)
 	var nbtn := 0
 	for b in menu.find_children("*", "BaseButton", true, false):   # every menu button clicks (1.0 has no menu sound; 2.0 asked for one)
 		if not (b as BaseButton).pressed.is_connected(menu._click):
@@ -252,8 +252,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		nbtn += 1
 	menu._settings_btn.pressed.emit()
 	menu.settings_panel.back.emit()
-	if Sfx.played.get("tick", 0) - ticks0 < 1 or nbtn < 4:
-		return "pause menu click: %d ticks for Settings, %d buttons" % [Sfx.played.get("tick", 0) - ticks0, nbtn]
+	if Sfx.played.get("ui_press", 0) - ticks0 < 1 or nbtn < 4:
+		return "pause menu click: %d ticks for Settings, %d buttons" % [Sfx.played.get("ui_press", 0) - ticks0, nbtn]
 	menu.sliders["sens"].value = 1.7
 	menu.sliders["fov"].value = 80.0
 	menu.sliders["bob"].value = 0.25

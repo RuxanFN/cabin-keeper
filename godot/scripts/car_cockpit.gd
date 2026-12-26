@@ -358,6 +358,8 @@ const WIPE_R := 0.075             ## m, the mitten's rub
 ## Cold out (after dusk) and the heater not warm yet: each breath mists the glass a little more.
 func _breathe(dt: float, running: bool) -> void:
 	heat = move_toward(heat, 1.0 if running else 0.0, dt / (HEAT_UP if running else 300.0))
+	if running and car.driving and heat > 0.05:
+		Sfx.hold("heater", heat * (0.5 if car.view_fp else 0.15))
 	var cold: bool = CarParts.want_lights()
 	_breath_t -= dt
 	if _breath_t > 0.0 or not car.driving:

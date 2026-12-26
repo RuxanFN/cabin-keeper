@@ -1118,6 +1118,8 @@ func arrive_knocking(k: int) -> void:
 	state = "arriving"
 	t_arrive = -k * 1.2
 	arrive_snow = mgr.snowed_in()
+	if arrive_snow > 0.1:
+		Sfx.play("guest_boots", global_position)
 	if arrive_snow > 0.55 and not needs.has("cold"):
 		needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
 		mgr.toast(data.name + " stamps snow off their boots. The path was knee deep. They need warming up.")
@@ -1203,26 +1205,35 @@ func tick(dt: float, t: float) -> void:
 			gaze_tilt = lerpf(gaze_tilt, tilt if absf(ang) < 1.2 else 0.0, 1.0 - exp(-dt * 3.0))   # faces.gd adds it to the mood's nod
 
 
-const KNOCK_LEN := 1.3   ## the arm comes up, three raps on the door (the sound's own 0.3, 0.5, 0.7 s), and goes down again
+## How somebody knocks, by their nature: the sound, and when its raps land, s. The arm comes up, raps with them, and goes down again.
+const KNOCKS := {"knock_shy": [0.0, 0.42], "knock_loud": [0.0, 0.33], "knock_tune": [0.0, 0.21, 0.43, 0.63, 0.87]}
+const KNOCK_FIRST := 0.3
+var _knock := "knock_loud"
+
+
+func _knock_len() -> float:
+	return KNOCK_FIRST + float(KNOCKS[_knock][-1]) + 0.6
 
 
 func _knocking(dt: float) -> void:
 	next_knock -= dt
 	if next_knock <= 0.0:
 		next_knock = 11.0
-		knock_anim = KNOCK_LEN
+		var mood := String(data.get("trait", ""))
+		_knock = "knock_shy" if mood in ["shy", "sleepy", "worrier"] else ("knock_tune" if mood in ["cheerful", "chatty", "curious"] else "knock_loud")
+		knock_anim = _knock_len()
 		_knock_sounded = false
 		mgr.toast("Someone is knocking at the door.")
 	if knock_anim > 0.0:
 		knock_anim -= dt
-		var t := KNOCK_LEN - knock_anim
-		var raise := _smooth01(t / 0.28) * (1.0 - _smooth01((t - 1.0) / 0.28))
+		var t := _knock_len() - knock_anim
+		var raise := _smooth01(t / 0.28) * (1.0 - _smooth01((t - _knock_len() + 0.3) / 0.28))
 		var rap := 0.0
-		for i in 3:
-			rap = maxf(rap, 1.0 - absf(t - (0.3 + 0.2 * i)) / 0.07)
-		if t >= 0.3 and not _knock_sounded:
+		for at: float in KNOCKS[_knock]:
+			rap = maxf(rap, 1.0 - absf(t - KNOCK_FIRST - at) / 0.07)
+		if t >= KNOCK_FIRST and not _knock_sounded:
 			_knock_sounded = true
-			Sfx.play("knock", global_position)
+			Sfx.play(_knock, global_position)
 		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -arm_hang + 0.12 * raise)
 		elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise   # the forearm snaps at the door
 		if knock_anim <= 0.0:
@@ -1261,6 +1272,7 @@ func _arriving(dt: float) -> void:
 	sit_a = null
 	torso.rotation = Vector3.ZERO
 	state = "sitting"
+	Sfx.play("guest_coat", global_position + Vector3.UP * 0.8, 0.8)
 	knock_anim = 0.0   # let in mid-knock: left running, it kept their hands off their lap all evening
 	seated_at = mgr.now
 	position = s.p
@@ -1275,6 +1287,9 @@ func _arriving(dt: float) -> void:
 
 
 ## 1.0 updateNeeds(): patience runs down at a rate that depends on the room; each wish can fail.
+var _brr_in := 3.0   ## s to their next shiver
+
+
 func update_needs(dt: float, t: float) -> void:
 	var cat_near: bool = mgr.cat_near(self, 1.25)
 	for k in pending():
@@ -1303,6 +1318,10 @@ func update_needs(dt: float, t: float) -> void:
 	# frozen guests shiver until they are warm
 	if pending().has("cold") and state == "sitting":
 		torso.rotation.z = sin(t * 38.0) * 0.02
+		_brr_in -= dt
+		if _brr_in <= 0.0:
+			_brr_in = randf_range(16.0, 32.0)
+			Sfx.person("sneeze" if randf() < 0.25 else "shiver", data, global_position + Vector3.UP * 1.1)
 	elif state == "sitting" and torso.rotation.z != 0.0:
 		torso.rotation.z = 0.0
 	if state == "fed" and wait_needs and pending().is_empty():
@@ -1347,6 +1366,8 @@ func need_done(k: String, quiet := false) -> bool:
 	GameState.g.needsMet = int(GameState.g.get("needsMet", 0)) + 1
 	if k != "food":
 		face.emote("happy", 3.0)
+		if k in ["company", "cat", "music"]:
+			Sfx.person("laugh", data, global_position + Vector3.UP * 1.1)
 		Quests.event("need", {"g": self, "k": k})
 	mgr.hearts(self, 6)
 	if not quiet and D.NEED_DONE.has(k):
@@ -1422,6 +1443,8 @@ func receive(kind: String, dish = null) -> bool:
 	Quests.event("bowl", {"g": self, "dish": dish_key, "tier": tier})
 	face.emote("disgust" if allergic else ("excited" if liked or tier == "perfect" else ("content" if tier == "plain" else "happy")), 4.0)
 	_bowl_at(mgr.seat(seat).h)
+	if not allergic and (liked or tier != "plain"):
+		get_tree().create_timer(2.5).timeout.connect(func(): Sfx.person("mmm", data, global_position + Vector3.UP * 1.1))
 	if liked:
 		mgr.hearts(self, 8)
 	var line: String
@@ -1753,6 +1776,7 @@ func go_to_sleep() -> void:
 	if state == "fed":
 		mgr.guest_helps(self)
 	state = "asleep"
+	Sfx.person("yawn", data, global_position + Vector3.UP * 1.1)
 	_drop_spoon()
 	if lap:
 		lap.queue_free()
@@ -2175,6 +2199,8 @@ func _sleeping(dt: float, t: float) -> void:
 	if z_t <= 0.0:
 		z_t = 1.5 + randf() * 0.9
 		mgr.zzz(head.global_position + Vector3(0.05, 0.2, 0))
+		if hash(String(data.name)) % 3 == 0 and randf() < 0.4:   # one in three snores, and not at every z
+			Sfx.person("snore", data, head.global_position, 0.8)
 
 
 func free_extras() -> void:

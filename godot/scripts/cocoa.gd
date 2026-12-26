@@ -407,7 +407,7 @@ func _take_cookies() -> void:
 	var d := absf(b - 0.5)
 	var nm: String = COOKIE[k].pl
 	n["oven"] = "empty"
-	Sfx.play("pickup")
+	Sfx.play("pick_metal")
 	_chore("cookies")
 	n["cookieType"] = k
 	if b > 1.0:
