@@ -66,6 +66,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   valley lake, the falls and the train close by follow each other, always at night; away from the inn it is always clear with the lights out, whatever the inn's weather.
   It is the real road and town: a `World` with no car streams them in once `GameState.load_ahead` has read them (some frames of 0.1 s meanwhile, the camera never jumps),
   and `leave()` frees them as a game loads. `SHOTS` holds each path; the menu covers the left third, and the town's empty lots (PLACEHOLDER) must stay out of view.
+  Elias fishes off the trawler's bow in the lights' shot (`_man_the_bow`, only on the menu), a lantern before him.
   The title's exposure is 1.35, brighter than play. Pictures: `-- --title --drone-shots <dir>` (start, middle and end of each). `--title --check` tests every path against
   the colliders, the hour, the lights and the train.
 - Main menu extras (2.0, Kevin 2026-12-12): Continue shows a save card under it (thumbnail, slot, keeper, playtime). Saves has three

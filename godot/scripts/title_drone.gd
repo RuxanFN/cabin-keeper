@@ -14,6 +14,9 @@ const EVERY := 0.04       ## s a frame may take to count as smooth
 ## m up; "": the world's), the eye's way (a curve's three points), the gaze at the start and end, fov, and where the train is
 ## at the start (m out of the tunnel). The menu covers the left third, so what a shot shows stands in the middle and right.
 ## Keep the town's gaze west of the church: the empty lots east of it still say PLACEHOLDER.
+const BOW := Vector3(0.34, 0.87, 2.42)   ## where he stands on the trawler (build_village.py: the foredeck, its bow +Z), beside the rope that runs down the middle to the stem
+const OVER := 0.0                        ## he faces straight out over the bow (Kevin)
+const LANTERN := Vector3(0.24, 0.87, 2.82)   ## on the deck before him: a dark coat on a dark lake does not read without it
 const SHOTS := [
 	["inn", 26.0],   # title.gd _drift
 	["train", 15.0, "line", [Vector3(415, 62, -15), Vector3(405, 60, -14), Vector3(395, 57, -12)], [Vector3(300, 20, 27), Vector3(306, 18, 23)], 60.0, 245.0],
@@ -29,6 +32,8 @@ var world: World
 var at := 0               ## the shot showing
 var t := 0.0              ## s into it
 var train: ValleyTrain
+var fisher: Guest         ## Elias on the trawler's bow, in the lights' shot (Kevin, 2026-12-26)
+var _fishing := {}        ## his TownIdle dictionary
 var _dark: ColorRect
 var _cutting := false
 var _lamps: Array = []    ## [light, its fade's start]
@@ -112,11 +117,48 @@ func place(i: int) -> void:
 	if s.size() > 6:
 		train.dir = 1
 		train.start(false)
+	if s[0] == "lights" and fisher == null:
+		_man_the_bow()
 	if air:
 		cam.fov = s[5]
 		_fly()
 	else:
 		title._drift(title._t)
+
+
+## Elias fishing off the trawler: her child, so he rides the waves with her.
+func _man_the_bow() -> void:
+	fisher = Guest.new()
+	fisher.data = {"look": TownFolk.everyone().filter(func(f): return f.key == "elias")[0].look, "key": "bow", "name": "", "role": ""}
+	world.road.village.trawler().add_child(fisher)
+	fisher.build(true)
+	fisher.remove_from_group("guests")
+	fisher.stand_still()
+	fisher.position = BOW
+	fisher.rotation.y = OVER
+	_fishing = TownIdle.fresh()
+	_fishing.water = Lake.Y
+	_fishing.out = OVER
+	TownHold.give(fisher, _fishing, "rod")
+	var rod: Node3D = _fishing.prop.get_node("Item")
+	rod.scale.z = 2.0   # the ice rod is a short one: a boat's, that shows from across the water
+	var line: CylinderMesh = rod.get_node("Line").mesh
+	line.top_radius = 0.004
+	line.bottom_radius = 0.004
+	var lantern := Hands.clone_item("Item_lantern")
+	lantern.position = LANTERN
+	fisher.get_parent().add_child(lantern)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.72, 0.4)
+	glow.light_energy = 1.1
+	glow.omni_range = 4.5
+	glow.position = LANTERN + Vector3(0.3, 0.6, 0.25)   # a little out from it: it reaches his face and coat
+	fisher.get_parent().add_child(glow)
+
+
+func _physics_process(dt: float) -> void:
+	if fisher and SHOTS[at][0] == "lights":
+		TownIdle.tick(fisher, _fishing, dt, "stand", null)
 
 
 ## Where shot `at` has the camera and the train, `t` seconds in.
@@ -173,6 +215,7 @@ func check() -> String:
 	for i in range(1, SHOTS.size()):
 		place(i)
 		var from := cam.global_position
+		var seen := fisher != null and cam.is_position_in_frustum(fisher.global_position)
 		for k in [0.0, 0.5, 1.0]:
 			t = k * SHOTS[i][1]
 			_fly()
@@ -186,6 +229,8 @@ func check() -> String:
 				return "drone shot '%s' is not on a clear night with the northern lights" % SHOTS[i][0]
 			if SHOTS[i].size() > 6 and (not train.cars[0].node.visible or not cam.is_position_in_frustum(train.cars[-1].node.global_position)):
 				return "drone shot '%s' does not see the train" % SHOTS[i][0]
+		if SHOTS[i][0] == "lights" and (fisher == null or _fishing.hold != "rod" or not seen):
+			return "nobody fishes off the trawler's bow in the lights' shot"
 		if from.distance_to(cam.global_position) < 3.0:
 			return "drone shot '%s' stands still" % SHOTS[i][0]
 	await cut(0)   # and back to the inn by the real way
