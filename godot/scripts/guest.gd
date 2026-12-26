@@ -1598,7 +1598,11 @@ func _eating(dt: float, t: float) -> void:
 func _soup_level(prog: float) -> void:
 	if plated and lap:   # what is on the plate gets smaller
 		for m in lap.get_children():
-			if m.visible:
+			var brew := m.find_child("CoffeeTop*", true, false) as Node3D
+			if brew:   # a mug stays as big as it is: the coffee goes down in it
+				brew.position.y = -0.036 * minf(1.0, prog)
+				brew.visible = prog < 1.0
+			elif m.visible and m.name != "Tray":
 				if not m.has_meta("y0"):
 					m.set_meta("y0", m.position.y)
 				var k := lerpf(1.0, 0.45, minf(1.0, prog))

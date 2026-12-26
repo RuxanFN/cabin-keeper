@@ -319,6 +319,10 @@ func _build_dock() -> void:
 		own.scale = Vector3.ONE * 0.82
 		old.get_parent().add_child(own)
 		Hands.glow_lantern(own, 1.8)
+		var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
+		var glow := d.find_child("DockLamp", true, false) as Node3D
+		if glow:
+			glow.reparent(sw.get_parent())   # its light swings with it
 	var l := d.find_child("DockLamp", true, false)
 	if l:
 		lamp = OmniLight3D.new()
@@ -425,7 +429,7 @@ func _build_bucket() -> void:   # tonight's catch waits here for the pot
 	var m := clone("extras", "Item_fishbucket")
 	if m:
 		bucket.add_child(m)
-	bucket_in = Node3D.new()
+	bucket_in = FishPail.new()
 	bucket.add_child(bucket_in)
 	var u := _usable(BUCKET_AT + Vector3(0, 0.25, 0), 1.6, 0.45)
 	u.label = func():   # taking a fish for the pot is the cooking script's basket rules (1.0 'ing_fish')
@@ -442,7 +446,9 @@ func sync_pail() -> void:
 	var list: Array = GameState.g.get("fishBag", [])
 	GameState.n["fishStock"] = list.size()
 	for c in bucket_in.get_children():
-		c.queue_free()
+		if c != bucket_in._water:
+			c.queue_free()
+	var fish := []
 	var last := list.slice(maxi(0, list.size() - 3))
 	for i in last.size():
 		var f := make_fish(last[i])
@@ -452,6 +458,8 @@ func sync_pail() -> void:
 		f.position = Vector3((i - 1) * 0.04, 0.2 + i * 0.02, (i % 2) * 0.04 - 0.02)
 		f.rotation = Vector3(0, i * 1.9, PI / 2.0 - 0.35)
 		bucket_in.add_child(f)
+		fish.append(f)
+	bucket_in.hold(fish)
 	bucket.visible = not list.is_empty()
 
 

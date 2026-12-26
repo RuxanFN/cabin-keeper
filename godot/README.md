@@ -535,6 +535,16 @@ The split log (Kevin 2026-12-18): when a log gives way, its halves are solid hal
 `CozyAxe._paint_cut` is the face inside, `PadArt.draw_split` only the motion. `CozyPad.layers` draws textures over a pad. Frame
 sheets: `godot --path godot --audio-driver Dummy --screen 1 --script tools/pad_split_shot.gd` (`screenshots/pads/axe_<log>.png`).
 
+**Liquids in cups and bowls** (autoload `Liquids`, `scripts/liquids.gd` + `shaders/liquid.gdshader`): every open drink and soup sloshes, whoever holds it. It finds them by the mesh's name (`KINDS`: `SoupTop`, `CocoaTop`, `CupTea`, the coffees, the tray of two brewed at the inn (`clay_coffee.glb`, set `coffee` of `build_clay_props.py`), the cocoa, the chili), so a new drink needs only a line there with its cup's measures. Marshmallows and the soup's vegetables float one by one; `SoupBits` is taken apart into its loose pieces when first used (24 at most). The slush, shake and float are left still: they are frozen or under cream. Mugs are held low and tipped (`Hands.MUG_LOW`, `MUG_TIP`) so the drink shows. Check: `check_liquids.gd`, part of `-- --check`, or alone: `godot_console --headless --path godot --script tools/run_late.gd -- liquid_check.gd`. Pictures: `-- --inn --liquid-shots <existing dir> [--of bowl,cup]`.
+
+**Things that swing** (`scripts/swing.gd`, `Swing`): `Swing.hang(node, opts)` hangs a node from its own origin, `Swing.hook(node, at, opts)` puts a pivot at `at` first. `length` sets the
+speed, `air` how much wind moves it, `axis` a board on chains, `free` how near the keeper bumps it; `Swing.knock(tree, at, v, reach)` pushes all that hang near. Anything that swings is kept out of
+`StaticBatch` by its `"moves"` meta. The held lantern carries its light, so the shadows swing too. `scripts/xmas_tree.gd` hangs the tree's ornaments. `scripts/cloth_sway.gd` (`ClothSway`) gives a
+Tripo person loose bones for the coat hem, scarf end and bobble; a new person with a scarf or bobble needs a line in its `TAILS` or `TIPS`. Check: `check_swing.gd` (alone: `tools/swing_check.gd`).
+Pictures: `-- --inn --all-up --motion-shots <dir> --of lantern,sign,tree` (four moments each).
+
+**Things lying loose** (`scripts/loose.gd`, `Loose`): `Loose.fill(box, pieces, opts)` lets what lies in something carried slide, roll, lean and hop: cookies, raw dough, pancakes, the basket's vegetables. Each piece keeps to its own spot, so nothing collides or falls off; `ranks` says how loose each is. `Liquids.ride(node)` gives where a held thing really is in the world. `scripts/fish_pail.gd` is the pail by the pantry: its water sloshes and the fish flap. The toasting marshmallow sags in `cozy_toast.gd` (`droop`). Pictures: `-- --inn --all-up --liquid-shots <dir> --of pancakes,cookies,veg,dough`.
+
 Feel while you act (Kevin 2026-12-18): `Sfx.hold("pour", vol, pitch)`, called every frame, plays a loop for as long as you do
 something and fades by itself when the calls stop; the loops are in `Sfx.HOLDS`, generated ones
 in `assets/sfx/pads/` (see Audio) but for the icing's, which `tools/bake_pad_sfx.py` still makes. The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.

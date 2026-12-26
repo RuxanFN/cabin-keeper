@@ -94,6 +94,7 @@ func _dress() -> void:
 		_light.position.y = -0.2
 		Hands.lamp_light(_light)
 		hook.add_child(_light)
+		Swing.hang(hook, {"length": 0.18, "damp": 0.5, "air": 0.25, "free": 0.3})
 	var sm := node.find_child("SaunaSmoke*", true, false) as Node3D
 	if sm:
 		_smoke = ChimneySmoke.make_puffs(5.0, 5.0, 0.6, 0.5, 0.55)
