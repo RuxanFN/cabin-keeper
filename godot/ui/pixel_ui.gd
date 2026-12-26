@@ -483,6 +483,11 @@ static func icon(name: String) -> Texture2D:
 	return _icons[name]
 
 
+## The whole picture at art size, its empty border kept: a sheet of frames.
+static func whole(name: String) -> Texture2D:
+	return _scaled(_image(ART % name))
+
+
 static func icon_rect(name: String) -> TextureRect:
 	var r := TextureRect.new()
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
