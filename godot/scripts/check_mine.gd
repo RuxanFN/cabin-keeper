@@ -39,6 +39,9 @@ func _all(p: CharacterBody3D, m: CrystalMine) -> String:
 	m._rack()
 	if not Mining.holding():
 		return "the mine: no pick in hand off the rack"
+	for who: Dictionary in MinePeople.FOLK.values():
+		if not TalkType.voice(who.name).known:
+			return "the mine: %s has no voice (tools/pad_sounds/cast.py)" % who.name
 	# down
 	_put(p, m.cage.global_position)
 	await _wait(0.6)
