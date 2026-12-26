@@ -439,6 +439,8 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
     4.5 GB to 3.1 GB in that last step).
   - Forgetting it fills the card (2026-12-25): the station, coach and map stand went in uncompressed, 960 MB instead of 240, and Main menu then New game on a
     16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps.
+  - **No map over 4096 (2026-12-26):** the 32 clay maps baked at 8192 have `process/size_limit=4096` in their `.import`, as the shops' rooms had: 2 GB less of the
+    card, and of 96 views before and after only 8 lost more than 5% of their fine detail. Set it on a new 8192 map too; the picture itself stays full size.
 - **One copy of the game at a time on a 16 GB card (2026-12-25):** a copy needs about 11 GB of it, so with two open buffers fail (`VkResult error -2`), and Godot
   or AMD's driver then crashes, often with no message (exit 0xc0000409). Before debugging a windowed crash, look for a second copy.
 - **The curtain's process loads as little as it can (2026-12-25):** its train (`loading_train.gd`) reaches 219 scripts, and everything they `preload` goes on the
