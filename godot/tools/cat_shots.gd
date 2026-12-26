@@ -29,7 +29,11 @@ const SHOTS := [
 	["cat_nook.png", Vector3.INF, "loaf", "", Vector3(.35, 1.9, -.35), Vector3(0, .1, 0)],
 	["cat_lick.png", Vector3(.6, 0, .5), "sit", "lick", Vector3(.75, .35, .65), Vector3(.25, .15, -.15)],
 	["cat_mantel.png", Vector3(-.5, 0, -1.3), "sit", "mantel", Vector3(-.4, 1.9, -.3), Vector3(-.45, 1.65, -1.1)],
-	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3.ZERO, Vector3.ZERO],
+	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.75, 0, 0), Vector3.ZERO],   # carried: the pitch you look down at
+	["cat_carried_level.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.05, 0, 0), Vector3.ZERO],
+	["cat_carried_front.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.1, .25, .9), Vector3(0, .12, 0)],   # or, in her own space, from outside
+	["cat_carried_under.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(.55, -.35, .5), Vector3(0, .1, 0)],
+	["cat_carried_over.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.35, .6, -.25), Vector3(0, .1, 0)],
 ]
 
 
@@ -45,6 +49,8 @@ func _ready() -> void:
 	cat.get_parent().add_child(lamp)
 	var inn: Node3D = cat.get_parent()
 	for s in SHOTS:
+		if not s[0].contains(OS.get_environment("CAT_ONLY")):   # just some of them: CAT_ONLY=carried
+			continue
 		cat.carried = false
 		cat.top_level = false
 		cat.path = []
@@ -68,7 +74,7 @@ func _ready() -> void:
 		lamp.visible = s[3] in ["bat", "fetch", "startle", "lick"] or s[1] == Vector3.INF
 		lamp.position = cat.position + s[4] + Vector3(0, .6, 0)
 		for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
-			if lamp.visible:
+			if lamp.visible or s[3] == "carry":
 				layer.visible = false
 		cat.toy.home()
 		if s[3] in ["bat", "startle", "lick"]:
@@ -108,7 +114,7 @@ func _ready() -> void:
 		else:
 			cat._bar.visible = false
 		if s[3] == "carry":
-			cat.carried = true
+			cat.pick_up()
 		if s[2] == "sleep" and s[3] == "":   # her z's (1.0 spawnZ), three at different ages
 			for i in 3:
 				SleepZ.spawn(cat, cat.rig.head.global_position + Vector3(0, .12, 0), float(OS.get_environment("QA_ZS")) if OS.get_environment("QA_ZS") != "" else .65)
@@ -124,9 +130,13 @@ func _ready() -> void:
 		if s[3] == "carry":
 			player.global_position = inn.to_global(Vector3(.6, 0.05, 1.2))
 			player.rotation.y = 0.0
-			player.cam.rotation.x = -.7   # look down at her in your arms
+			player.cam.rotation.x = minf(s[4].x, 0.0) if s[5] == Vector3.ZERO else 0.0
 			player.cam.make_current()
-			await get_tree().create_timer(.4).timeout
+			await get_tree().create_timer(1.5).timeout
+			if s[5] != Vector3.ZERO:
+				cam.make_current()
+				cam.look_at_from_position(cat.to_global(s[4]), cat.to_global(s[5]))
+				await get_tree().process_frame
 		else:
 			cam.make_current()
 			cam.look_at_from_position(inn.to_global(cat.position + s[4]), inn.to_global(cat.position + s[5]))

@@ -684,6 +684,10 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
   them, and `CatRig.eyes` drives them (blinks, double blinks, drowsy in a loaf, a squint when happy).
   In your arms she fills both hands: `Hands.cat_in_arms()` keeps every tool away, and the hotbar and the prompt are hers alone
   (`Cat.arms_prompt`, `use_arms`).
+  **Carried (Christian, 2026-12-26):** her brain is off while you hold her (it walked, hopped and washed her out of your arms). `Cat._ride` keeps her against your
+  chest in the `held` pose (`ARMS_AT`, from the drawn camera) and puts your two real arms round her in the world: the right comes round behind her to her far side, the left
+  under her chest (`CRADLE`, in her own space). They are the `cradle` mittens of `keeper_arms.py`, written to `cat_arms.glb` by `blender/build_cat_arms.py`.
+  Pictures: `CAT_ONLY=carried godot --path godot -- --inn --cat-shots <dir>`.
   Her mouth (grown-up Biscuit only) is `pose_mouth(open, out)`: `build_cat_rigged.py` cuts her lips along the painted line, and a
   `Jaw` node and bone drop the chin, shape key `Level` flattens the lower lip as it leaves the notch, `MouthPocket` lines the opening
   and `Tongue`'s key `Out` laps it over the lip (paw-licking, a little in a yawn). `TeethUp` and `TeethLow` are her fangs. Shut, all of it is hidden.
