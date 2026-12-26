@@ -92,16 +92,16 @@ func _midway(lib: Node) -> void:
 	_put(lib, "ParkSign", -26.5, -5.4, -PI / 2)
 	_block(-26.5, -5.4, Vector3(0.3, 2.0, 0.3))
 	for z in [-16.0, -12.6, -9.2, 9.2, 12.6, 16.0]:   # what a wagon noses up to
-		_put(lib, "Log", -22.6, z, PI / 2)
+		_put(lib, "Log", -22.6, z, PI / 2).position.y -= 0.05
 		_block(-22.6, z, Vector3(0.4, 0.35, 2.3))
 	for t in [[-4.4, -8.6, 0.2], [6.0, -6.8, -0.15], [-2.4, 8.4, 0.1]]:
 		_tables.append(_put(lib, "Table", t[0], t[1], t[2]))
 		_block(t[0], t[1], Vector3(1.8, 0.76, 1.75), t[2])
 	for b in [[-6.2, -7.0], [7.8, -5.6], [-4.6, 7.4], [-17.4, -3.0]]:
-		_put(lib, "Bin", b[0], b[1])
+		_put(lib, "Bin", b[0], b[1]).position.y -= 0.05
 		_block(b[0], b[1], Vector3(0.6, 0.95, 0.6))
 	for b in [[-17.9, 5.2, 0.3], [-17.6, 6.6, -0.2], [-17.8, -5.3, 1.2], [14.6, 6.2, 0.5], [15.0, -6.4, 0.1]]:
-		_put(lib, "Bale", b[0], b[1], b[2])
+		_put(lib, "Bale", b[0], b[1], b[2]).position.y -= 0.07   # settled into the snow
 		_block(b[0], b[1], Vector3(1.1, 0.55, 0.65), b[2])
 
 

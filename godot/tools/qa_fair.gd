@@ -32,6 +32,8 @@ const VIEWS := {
 	"field": ["b", Vector3(-27, 1.7, -6), Vector3(0, 6, 0)],
 	"field_aerial": ["b", Vector3(-34, 24, 30), Vector3(0, 6, 0)],
 	"field_hut": ["b", Vector3(1.4, 1.62, 1.0), Vector3(8, 1.5, 4.5)],
+	"crates": ["b", Vector3(10.6, 0.9, 3.4), Vector3(13.0, 0.3, 2.0)], "folded": ["b", Vector3(9.4, 0.9, 0.6), Vector3(11.6, 0.2, -0.6)], "folded2": ["b", Vector3(5.6, 0.9, 7.6), Vector3(7.6, 0.2, 9.0)],
+	"bales": ["c", Vector3(-15.0, 1.0, 8.4), Vector3(-17.8, 0.3, 5.8)], "logs": ["c", Vector3(-25.4, 1.1, 14.4), Vector3(-22.6, 0.1, 11.4)], "stake": ["b", Vector3(-9.6, 0.8, -6.2), Vector3(-12.4, 0.4, -7.5)],
 	"basket": ["b", Vector3(-9.5, 1.65, -4.6), Vector3(-14.1, 1.0, -7.5)],
 	"under": ["b", Vector3(-11.3, 1.4, -5.2), Vector3(-14.1, 6.0, -7.5)],
 	"pilots": ["b", Vector3(-3.4, 1.6, 7.6), Vector3(-5.6, 1.1, 5.0)],

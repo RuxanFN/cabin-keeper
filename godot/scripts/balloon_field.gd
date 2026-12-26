@@ -62,7 +62,7 @@ func build(ground: Callable) -> void:
 	_sock = _put(lib, "Sock", 3.0, -2.0, 0.0)
 	_sock.position.y += 5.3
 	for c in [["Crate", 12.6, 1.6, 0.3], ["Crate", 13.4, 2.6, -0.5], ["Folded", 11.6, -0.6, 0.9], ["Folded", 7.6, 9.0, 0.2]]:
-		_put(lib, c[0], c[1], c[2], c[3])
+		_put(lib, c[0], c[1], c[2], c[3]).position.y -= 0.09   # settled into the snow
 		Fair.block(solid, _at(c[1], c[2]), Vector3(0.9, 0.7, 0.8), c[3])
 	lib.free()
 
@@ -84,6 +84,7 @@ func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
 	var way := Vector2(sin(a), -cos(a))
 	var m := way * OUT
 	var mat := _put(lib, "Mat", m.x, m.y, 0.0)
+	mat.position.y -= 0.05
 	var craft := Node3D.new()
 	craft.name = spec[0]
 	add_child(craft)
@@ -129,7 +130,7 @@ func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
 		rope.scale.z = rope.position.distance_to(rim) / 2.3
 		ropes.append(rope)
 	var step := _put(lib, "Step", m.x - way.x * 1.35, m.y - way.y * 1.35, craft.rotation.y)
-	step.position.y += FLOOR * 0.5
+	step.position.y += FLOOR * 0.5 - 0.05
 	var b := {"name": spec[0], "craft": craft, "cloth": mis, "mat": sm, "flame": flame, "lamp": lamp, "body": body, "way": way, "far": float(spec[2]),
 		"home": craft.position, "yaw": craft.rotation.y, "top": UP, "t": -1.0, "who": "", "burn": 0.0, "wait": 0.0, "use": null, "crew": [], "ropes": ropes}
 	for i in 60:   # over whatever stands highest under its round
