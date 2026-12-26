@@ -110,7 +110,7 @@ hidden again back by the inn. `-- --road` starts in the world at the road's firs
   `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
   on the Blender-built yard (`inn_yard.glb` from `build_inn_yard.py`: drifts; outside the yard fence the plowed driveway with banks and tracks and the wagon's bay. Inside the fence the yard is 1.0's, and `-- --inn --check` fails if any of it creeps in).
 - `scripts/`: `game_state.gd` (autoload, see below), `npc.gd`
-  (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
+  (a townsperson's `Guest` body walking the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.
 - `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; about 580 m in the inn's own space:
   road, berms, terrain (`Road_terrain` within 26 m of the road has a collider, `Road_terrainfar` is looks only), guardrail, the
@@ -140,7 +140,7 @@ hidden again back by the inn. `-- --road` starts in the world at the road's firs
   `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness. `godot --path godot -- --inn --qa-town <dir>` saves views of it; add `--qa-snow` for close-ups of boot prints, paws and tyre grooves pressed into the town's and the road's snow, with and without the dented ring.
 - The inn for sale (`Town_inn`, `build_town.py`, Kevin 2026-12-12 "richer exterior"): besides the porch, garland, lanterns and sign, three dormers on the front slope, a cupola with a weathervane on the ridge, a fieldstone chimney up the west gable, fish-scale shingles in both gables and a round attic window on the east one, windows with shutters and curtains on all four walls, window boxes of boughs, two rockers on the porch, icicles along both eaves, and round the back a door under a gabled hood with a stoop and a woodpile. `town_inn.glb` changed, so its colliders are rebuilt at load until `--inn --bake-colliders` is run again.
 - `assets/models/clay_cabin.glb`, `clay_furniture.glb`: the mountain cabin and its furniture in clay (see "The mountain cabin in clay"). `cabin.gltf` is 1.0's, still used by the town homes.
-- `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
+- `assets/models/cabin.gltf` and the other 1.0 models: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
 - `assets/fonts/`: Silkscreen (OFL, licence beside it).
 
 ## What the spike showed so far
@@ -296,7 +296,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 ## Guests: arrive, sit, needs, leave (port PR 6)
 `guests.gd` (`Guests`, a sibling of the Inn node that takes its transform, added by `mountain_inn.gd` in one line) runs the night's guests; each is a `Guest` (`guest.gd`, group `guests`) whose
 local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, the path) is used as is. Data tables are `data/guests_data.gd` (made by `tools/port_tables.mjs`).
-- **Build:** `people.gltf` dressed like `makePersonGLB` (`Guest._dress`: coat, hat, hair, beard, glasses, parka or sweater, pants, boots, mittens; costumes and armour wait for the specials PR). Every joint uses XYZ euler order like three.js, so the 1.0 angles carry over. `Faces` (`faces.gd`) is `EXPR`, `emote`, `moodOf`, `liveFace` (blink, brows, eyes, smile, blush, open mouth) and `bodyLanguage` (hands to the knees, chest, chin, clapping, rubbing for the cold, by IK).
+- **Build:** one clay model per person (see "Tripo people"); the old dressed `people.gltf` body is gone (Kevin, 2026-12-26). Every joint uses XYZ euler order like three.js, so the 1.0 angles carry over. `Faces` (`faces.gd`) is `EXPR`, `emote`, `moodOf`, `liveFace` (blink, brows, eyes, smile, blush, open mouth) and `bodyLanguage` (hands to the knees, chest, chin, clapping, rubbing for the cold, by IK).
 - **Upright** (Christian, 2026-12-24: "the ones in town lean forward when walking"): the styles' `lean` stays under 0.04 rad, a storm adds 0.04, and `Gait.AHEAD` is half of `DOWN`, so the feet land as far ahead of the hips as they leave behind. Look from the side with `walk_lab.tscn` (`WL_LEAN` adds the wind).
 - **Moves:** `gait` (planted-foot stride), `path_walk`, `pose_sit_blend`, `reach_arm` (the 1.0 elbow search), `leg_ik` (rungs), `hip_lean`. Bags (`CARRY_*`): in the left hand on the way in, set down beside the seat.
 - **The night:** `reset_guests()` picks the story traveler (`STORY_NIGHTS`) or made-up travelers (`generic_guest`), regulars from night 4, seats them by preference (`PREF`), and staggers their knock times. They walk up the path (`approach_door`), knock (E on them lets everyone at the door in, the door swings by itself), walk the `SEATS` route and sit. `make_needs` gives a meal plus one or two wishes (`NEEDS`), sometimes a food they cannot eat (`AVOID`); patience runs at 1.0's rates (cold depends on `n.cabin`); company counts when you stand or sit near.
@@ -308,14 +308,17 @@ local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, 
 - **Check** (`check_guests.gd`, last in the street scene's chain): a guest on the road refuses a bowl; two guests (cot and loft seats) reach the porch and knock, the prompt reads "let ... in", they take the seats (position, thigh and knee angles, facing), the suitcase is set down, patience runs down, a bowl is taken once (not twice), an onion in the bowl of a guest who cannot eat onions is an allergy, cocoa is taken, they finish and sleep (cot: lying at the 1.0 spot, quilt over; loft: up at the bed), and `settle()` pays tips and ratings. `main.gd` now waits for it before printing CHECK OK.
 - **Dev:** `godot --path godot -- --inn --guest-shots <existing dir>` plays four guests through knocking, sitting, eating, the ladder and sleep, saving close-ups (`screenshots/guests_*.png`).
 ## Tripo people (clay-figurine guests)
-The special visitors, regulars, story oddballs, townsfolk and made-up guests are built from Tripo AI models (some sculpted here, below) instead of
-`people.gltf`: one skinned mesh each, `assets/models/tripo/<key>.glb`, committed with its extracted `<key>_BodyTex.webp`.
+The special visitors, regulars, story oddballs, townsfolk and made-up guests are built from Tripo AI models (some sculpted here, below): one skinned mesh each, `assets/models/tripo/<key>.glb`, committed with its extracted `<key>_BodyTex.webp`.
 - **Which:** `Guest.tripo_path(look)`: the look's `tripo` key, else its `costume` (snowman, nutcracker, elf, jackfrost, toymaker,
   hiker, mailman, fisherman, musician, doctor, chef, detective, hockey, farmer). The oddballs carry a `tripo` key in
   `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers), Pip gets `girl` in
   `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives its
-  guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: the old dressed `people.gltf` body, as before.
-- **Joints:** the glb has the same joint nodes as `people.gltf` (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
+  guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: that person stays away.
+- **Away until their model comes (Kevin, 2026-12-26; Christian makes them):** cass, ike, tilly, nell, grigor, elspeth, quill, sven and his partner
+  saga. `Guest.has_body(look)` keeps them out of the guests, the rides and the notebook; their stories, wishes and saves are untouched. To bring one back,
+  put `tripo/<key>.glb` in and give the look a `tripo` key (`quests_data.gd`, or `road_lift.gd` for a ride): nothing else to switch on.
+  `check_guests.gd` `_bodies` fails if anyone without a model turns up.
+- **Joints:** the glb has these joint nodes (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
   plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
   as always; `TripoSkin` (`tripo_skin.gd`, added by `build`) copies them onto the skeleton's `b_*` bones each frame, after the
   Guests node (process priority 100). `Visitors.apply_costume` leaves a Tripo body alone (it is the costume).
@@ -379,6 +382,12 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   Check: `check_guests.gd` `_meal`.
 - **Tummy growls** (Christian, 2026-12-24): a guest who has waited for food past half their patience growls every 8 to 20 seconds (`Guest._rumble`), with a
   shy face and a hand on the tummy (`Faces.body_language`, `growl_t`). No growl while their hands are busy. Four sounds, `tummy_0..3`, made by `tools/bake_tummy_sfx.py`.
+- **The inn's props in clay (Kevin, 2026-12-26):** `clay_<set>.glb`, `cabin-keeper/blender/build_clay_props.py -- <set>` (shapes several share are in
+  `clay_props_lib.py`; one to three minutes a set, then `tools/tripo/vram.sh` and the colliders). Sets: pantry (food, the mug), room (quilts, paintings, spices, books, plants, coat),
+  yard (feeder, telescope, inn sign, porch sign, mailbox), potty, grass, bags (what guests carry), keeps (keepsakes, finds, the sword).
+  `Hands.CLAY` maps each name to its file, and `Hands.clone_item`, `InnDress.clone`, `OutsideProps.put` and `Driveway._put` all go by it, so a new
+  model there replaces a 1.0 one. Parts the game moves keep their 1.0 names (`PottyDoor`, `Flag`, `Envelope`, `ScopeEye`, `LanternR`, `CocoaTop`).
+  `ClayLook.tint` colours one copy of a tinted part (`MugRedClay`, `CarryTintClay`). `--preview <png>` draws a sheet of the sculpts without baking.
 - **Bowl, soup and spoon in clay:** `clay_soup.glb`, `cabin-keeper/blender/build_clay_soup.py` (1 minute, then `tools/tripo/vram.sh`). `Hands.clone_item`
   gives `Item_bowl` and `Item_spoon` from it; `Hands.tint_soup` colours the soup per dish (its map is nearly white).
 - **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
@@ -448,8 +457,8 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
 - **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).
 - **Body parts and poses (2026-12-18):** an arm vertex stays on the arm only if it lies on it (near the bones, no further out than the sleeve or mitten; behind the shoulder or above the neck it is the back's or the head's), so hair and hat tips no longer swing with an arm. `TripoSkin.body` measures each model once: the torso's front and back on a grid, the mitten's size and the mouth (the front of the face 0.1 m above the neck joint). Guest uses them: `clear_hands` (each frame, after posing) reaches any mitten that ended up inside the torso out to just in front of it, `mouth_off` replaces people.gltf's mouth point for the spoon and the bowl, and `_mitten_extra` holds the spoon's end and the bowl's sides further out for a big mitten. The leg cloth weights use the shins' real depth (`_leg_z`), as a big pack pulls stage3's hip joints behind the legs. Known: the snowman's ball has a dent on its side from the remesh (a model fix, not a weight one).
 - **Dev:** `GS_TRIPO=librarian,chef godot --path godot -- --inn --guest-shots <dir>` seats those four guests as Tripo people.
-- **Leg lengths:** a Tripo model's hips sit at 0.51-0.60 m, not people.gltf's 0.64, so Guest reads `hip_y`, `thigh` and `shin`
-  from the rig in `build` (people.gltf keeps 0.64 / 0.3 / 0.33). `pose_sit_blend`, `hip_lean`, `stride` and `leg_ik` use them;
+- **Leg lengths:** a Tripo model's hips sit at 0.51-0.60 m, not at 1.0's 0.64, so Guest reads `hip_y`, `thigh` and `shin`
+  from the rig in `build`. `pose_sit_blend`, `hip_lean`, `stride` and `leg_ik` use them;
   with the old constants standing up from a seat lifted a Tripo body's legs 4-13 cm.
 - **Tripo sleepers and armpits:** in bed a Tripo guest's hands lie by the hips (`clear_hands` and the elbow swivel are skipped while lying, as they pushed the mitten up through the quilt), the legs sink a little, and the body lies 5 cm into the mattress (`_sink_in`). The quilt grows to each body (`_quilt_fit`: trunk width and front depth at rest, up to 1.5 across and 1.8 up) and is lowered to match, so packs, bellies, a creel or a bag stay under it. `TripoSkin._arm_only` gives the cloth under the arm, inside the sleeve's radius, to the arm: stage3 left it on the torso and a lowered arm left it standing out as fins (Hilde's shirt). `tools/tripo_motion.gd`'s lie clip uses the game's own sleeper and quilt.
 - **Arm weights stay on the arm (2026-12-15):** stage3 gives no arm weight to anything well below the arm's band (`below`, 0.12 H)
@@ -463,7 +472,7 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   --people-shots <dir> [key ...]` photographs it and prints the smeared cloth in cm2. The snowman goes out of the front door to sleep
   beside the yard snowman (`Guest._to_snow`, `outside`); pictures: `GS_SNOW=1` with `--guest-shots`.
 - **Pose sheets:** `godot --path godot res://tools/tripo_poses.tscn -- <dir> [key,...]` poses each model with Guest's own code
-  (stand, walk, sit, eat, knock, climb, lie) beside a people.gltf guest, front and side (`pose_<key>.png`), then `lineup.png`
+  (stand, walk, sit, eat, knock, climb, lie) front and side (`pose_<key>.png`), then `lineup.png`
   and `lineup_ortho.png` (everyone side by side, for sizes). `godot_console --headless --path godot -s tools/tripo_measure.gd`
   prints each model's height and joint heights.
 
@@ -747,7 +756,7 @@ of each category is the original look and free. `data/decor_data.gd` is 1.0's `D
 patterned one swaps in `shaders/decor.gdshader` (1.0's `decorShader`: grain, wash, paint, check, tile, stone, marble, plaid, tweed, cord, brick,
 carpet, slab, drawn in the inn's space so models need no UVs). Saved in `g.decor = {own, sel}`. The same script holds `DECO_MOVE`: E on a potted plant
 picks it up (it rides on the camera), G sets it on a level spot inside the cabin (`spot()`), saved in `g.decoAt`, and dawn puts a carried one back;
-the two paintings (`paint_landscape`, the lake and the dusk ridge, drawn into an `Image`); and the curtains (E draws or opens one, `g.curtains[i]`,
+the two paintings (`Decor_frame`, a lake, and `Decor_frame2`, a dusk ridge with a fox); and the curtains (E draws or opens one, `g.curtains[i]`,
 colour is the `curt` category). Curtains and plants are only offered while the crosshair is on them.
 Check: `scripts/check_decor.gd` (after the upgrades check): table sizes, a too-dear finish refused, preview then clear, buy (coins and save), a patterned
 and a plain finish on the right materials with the porch untouched, the panel opens, previews and closes, a plant is picked up, set down and
@@ -1066,7 +1075,7 @@ The axe, lantern, shovel, Biscuit's basket and the notebook's covers are Kevin's
 - **Feet:** a foot that is down stays put in the world and the body moves over it; the hips, knees and ankles follow by IK. So the body has to really move: `walk(dt, speed)` as it moves, `plant()` once it is in its final place that frame (a `Guest` does that by itself in `_process`/`_physics_process`).
 - **Styles:** `STYLES` are the walks, `WHO` says whose is whose (key, else Tripo model or costume), anyone else gets one off `CROWD`, and each person a small touch of their own. A new character needs one line in `WHO`.
 - **Standing:** end a walk with `Guest.rest(dt)` (arms and all) or `stand(dt)` (legs only, the caller poses the rest) each frame until settled. `stand_still()` snaps, so only use it unseen. In someone's way: `pause(dt)`. Don't set leg or knee angles on a walker.
-- **Ankles:** `Gait.rigid_feet` makes them for `people.gltf` bodies, `TripoSkin` for Tripo ones. TripoSkin also evens out the cloth where one bone hands over to the next (`_ease`); all of it adds about 0.55 s to the 1 s a model took to build before, once each. The eyes hang on the skeleton (`TripoSkin.eyes`), not on the head joint, or they slide over the face.
+- **Ankles:** `TripoSkin` makes them. It also evens out the cloth where one bone hands over to the next (`_ease`); all of it adds about 0.55 s to the 1 s a model took to build before, once each. The eyes hang on the skeleton (`TripoSkin.eyes`), not on the head joint, or they slide over the face.
 - **Jumping** (Christian, 2026-12-24): `fly(dt, vy, fast)` instead of `walk`/`plant` while in the air, then `land()`. Its pose follows the speed up or down (`JUMP`, `TUCK`), so it fits any height; at a run one foot goes ahead of the other. `Player.dip` is the spring in the knees at take-off and landing, for the body, the camera and the hands (`Hands._float`), the last two scaled by the head-bob setting.
 - **Uneven ground:** set `gaiter.ground` to a `(x, z) -> height` call (`road_people.gd`); without it the ground is a plane through the body.
 - **Checks:** `check_guests.gd` `_walks` (`-- --check`): no sliding, feet on the ground, ends standing. `tools/walk_lab.tscn` measures slip, sinking, snaps and cloth stretch for the whole cast and draws a sheet each; run it after changing a walk or adding a model.

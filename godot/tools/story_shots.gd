@@ -1,6 +1,6 @@
 extends "res://tools/guest_shots.gd"
 ## Dev helper: `godot --path godot -- --inn --story-shots <existing dir>` seats a story traveler (thanks and gift), Mr. Flurry
-## and the ranger one after another in the armchair, then shows the visitors' shelf and the mantel. Added by Guests.
+## one after another in the armchair, then shows the visitors' shelf, the mantel, the sword and the painting. Added by Guests.
 
 
 func _seat_one(d: Dictionary) -> Guest:
@@ -48,18 +48,16 @@ func run() -> void:
 	await _snap("special_flurry_gift", cam_from, cam_to)
 	await _snap("visitors_shelf", Vector3(-1.6, 1.7, 1.2), Vector3(-3.98, 1.1, 2.05))
 	gs.clear_guests()
-	var ranger: Dictionary = {}
-	for u in gs.QD.UNIQUES:
-		if u.get("ranger", false):
-			ranger = gs.unique_guest(u)
-	Engine.time_scale = 3.0
-	var r := await _seat_one(ranger)
-	Engine.time_scale = 1.0
-	await get_tree().create_timer(1.0).timeout
-	await _snap("special_ranger", cam_from, cam_to)
 	gs.story.add_keepsake("globe", "Ada")
 	gs.story.add_keepsake("bird", "Test")
 	gs.story.add_keepsake("star", "Test")
 	await get_tree().create_timer(0.5).timeout
 	await _snap("mantel_keepsakes", Vector3(0.0, 1.9, -0.2), Vector3(-0.3, 1.65, -2.43))
+	var props: Node = gs.story.props
+	GameState.g.sword = {"night": 1}
+	GameState.g.painting = {"night": 1}
+	props.hang_sword()
+	props.hang_painting()
+	await _snap("sword", Vector3(0.2, 1.9, -0.9), StoryProps.SWORD_AT)
+	await _snap("painting", Vector3(2.6, 1.7, 0.6), StoryProps.PAINTING_AT + Vector3(0, -0.4, 0))
 	get_tree().quit()

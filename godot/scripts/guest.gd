@@ -824,6 +824,8 @@ func attach_carry() -> void:
 			item.position.y = -0.29
 	elif D.CARRY_MODEL.has(kind):
 		item = Hands.clone_item(D.CARRY_MODEL[kind], true)
+		if item and kind == "skis":
+			item.position.y = 0.36   # held by the shaft: from the grips the tips went into the ground
 	else:
 		item = Hands.clone_item("Item_carry_" + kind)
 	if item == null:
@@ -837,10 +839,8 @@ func attach_carry() -> void:
 		for mi in item.find_children("*", "MeshInstance3D", true, false):
 			for i in mi.mesh.get_surface_count():
 				var m := mi.get_active_material(i) as BaseMaterial3D
-				if m and m.resource_name == "CarryTint":
-					var cl := m.duplicate() as BaseMaterial3D
-					cl.albedo_color = tint
-					mi.set_surface_override_material(i, cl)
+				if m and m.resource_name == "CarryTintClay":
+					ClayLook.tint(mi, i, tint)
 	var box := _aabb(holder)
 	holder.set_meta("drop", -box.position.y)
 	holder.set_meta("width", box.size.x)
@@ -857,7 +857,7 @@ func attach_carry() -> void:
 		l.position.y = -0.12
 		holder.add_child(l)
 		holder.set_meta("light", l)
-	holder.position = Vector3(0, -0.255, 0.05)
+	holder.position = hand_offs[0]
 	holder.rotation.y = PI / 2.0
 	elbows[0].add_child(holder)   # left hand: the right one knocks on the door
 	carry = holder
