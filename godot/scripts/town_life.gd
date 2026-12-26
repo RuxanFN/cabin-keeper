@@ -223,16 +223,19 @@ func _warm() -> void:
 	warmed = true
 
 
+static var _run := 0   ## which warm_ahead is going: stopped and started again within a frame (leaving the title), the old one must end
 static func warm_ahead() -> void:
 	if _warming or Guest.warmed:
 		return
 	_warming = true
 	_leaving = false
+	_run += 1
+	var run := _run
 	var tree := Engine.get_main_loop() as SceneTree
 	var looks: Array = TownFolk.everyone().map(func(f): return f.look) + TownFolk.OUTFITS
 	if DisplayServer.get_name() == "headless":
 		for look in looks:
-			if _leaving:
+			if _leaving or run != _run:
 				return
 			Guest.warm(look)
 			await tree.process_frame
@@ -243,10 +246,12 @@ static func warm_ahead() -> void:
 					Guest.warm(batch[i]), batch.size(), maxi(1, OS.get_processor_count() - 4), true)   # not all: the inn and the road are built on these threads too
 			while not WorkerThreadPool.is_group_task_completed(_job):
 				await tree.process_frame
-				if _leaving:
+				if _leaving or run != _run:
 					return   # _exit_tree has ended the job
 			WorkerThreadPool.wait_for_group_task_completion(_job)
 			_job = -1
+	if run != _run:
+		return
 	Guest.warmed = true
 	_warming = false
 

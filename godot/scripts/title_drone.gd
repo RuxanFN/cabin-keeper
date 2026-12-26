@@ -9,13 +9,18 @@ const DIP := 0.7          ## s into the dark, and out of it
 const HELD_MAX := 4.0     ## the longest the dark waits for smooth frames
 const LAMPS := 260.0      ## m a lamp shines from the air; PerfTune fades them at 45
 const SHADOWS := 160.0    ## m the moon's shadows reach from the air; 45 at the inn
-## name, seconds, whose space ("town": Main Street's, "": the inn's, "train": m along the line from the engine, m out toward the
-## inn, m up), the eye's way as a curve's three points, the gaze at the start and end, fov, the train's start past its mouth
+const EVERY := 0.04       ## s a frame may take to count as smooth
+## name, seconds, whose space ("town": Main Street's; "line": m along the railway from the first tunnel, m out toward the inn,
+## m up; "": the world's), the eye's way (a curve's three points), the gaze at the start and end, fov, and where the train is
+## at the start (m out of the tunnel). The menu covers the left third, so what a shot shows stands in the middle and right.
+## Keep the town's gaze west of the church: the empty lots east of it still say PLACEHOLDER.
 const SHOTS := [
-	["inn", 24.0],
-	["train", 15.0, "", [Vector3(150, 62, 60), Vector3(155, 60, 40), Vector3(160, 58, 20)], [Vector3(235, 44, 10), Vector3(235, 44, 30)], 45.0, 200.0],
-	["town", 16.0, "town", [Vector3(10, 34, 60), Vector3(20, 30, 50), Vector3(34, 26, 38)], [Vector3(66, 2, -18), Vector3(70, 2, -20)], 50.0],
-	["valley", 16.0, "", [Vector3(40, 20, 90), Vector3(50, 14, 100), Vector3(60, 8, 110)], [Vector3(80, -15, 166), Vector3(85, -15, 180)], 50.0],
+	["inn", 26.0],   # title.gd _drift
+	["train", 15.0, "line", [Vector3(415, 62, -15), Vector3(405, 60, -14), Vector3(395, 57, -12)], [Vector3(300, 20, 27), Vector3(306, 18, 23)], 60.0, 245.0],
+	["town", 16.0, "town", [Vector3(84, 19, 30), Vector3(78, 16, 23), Vector3(74, 15, 18)], [Vector3(53, 11, -50), Vector3(56, 9, -50)], 50.0],
+	["lights", 18.0, "", [Vector3(82, -9, 199), Vector3(80, -10, 195), Vector3(78, -10.5, 191)], [Vector3(84, -9, 130), Vector3(88, 14, 130)], 60.0],
+	["falls", 15.0, "town", [Vector3(48, 15, -76), Vector3(46, 16, -86), Vector3(42, 19, -98)], [Vector3(26, 26, -150), Vector3(28, 30, -150)], 60.0],
+	["pass", 15.0, "line", [Vector3(330, 30, -2), Vector3(341, 25, 0), Vector3(352, 20, 2)], [Vector3(240, 18, 12), Vector3(290, 8, 9)], 48.0, 200.0],
 ]
 
 var title: Node3D
@@ -43,25 +48,17 @@ func _ready() -> void:
 	add_child(world)
 
 
-## The road and the town are in and everything has settled: there is more than the inn to show.
-func ready_to_fly() -> bool:
-	return train != null
-
-
 func _process(dt: float) -> void:
+	t += minf(dt, 0.034)   # after a slow frame the camera goes on where it was, never jumps
 	if train == null:
 		if world._road_in:
 			world._road_in.visible = false   # it comes in at the first cut, not over the inn's ridge while you look
 		if world.road and world.town and world._reveal.is_empty():
 			_settle()
 		return
-	t += dt
-	if train.running:
-		train.u = minf(train.u + ValleyTrain.SPEED * dt, train.u_end)
-		train.show_at()
 	if at > 0:
-		_fly(clampf(t / SHOTS[at][1], 0.0, 1.0))
-	if t > SHOTS[at][1] - DIP and not _cutting and title.far <= 0.0:
+		_fly()
+	if t > SHOTS[at][1] - DIP and not _cutting and not title._busy:
 		cut((at + 1) % SHOTS.size())
 
 
@@ -80,6 +77,8 @@ func cut(i: int) -> void:
 	var tw := create_tween()
 	tw.tween_property(_dark, "color:a", 1.0, DIP)
 	await tw.finished
+	if world == null:   # a game began to load meanwhile (leave)
+		return
 	place(i)
 	var smooth := 0
 	var waited := 0.0
@@ -88,7 +87,7 @@ func cut(i: int) -> void:
 		await get_tree().process_frame
 		var took := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += took
-		smooth = smooth + 1 if took < 0.04 else 0
+		smooth = smooth + 1 if took < EVERY else 0
 		t = 0.0
 	create_tween().tween_property(_dark, "color:a", 0.0, DIP)
 	_cutting = false
@@ -107,98 +106,109 @@ func place(i: int) -> void:
 	for l in _lamps:
 		if is_instance_valid(l[0]):
 			l[0].distance_fade_begin = LAMPS if air else l[1]
+	GameState.n.event = "clear" if air else title.weather   # the valley and the northern lights need a clear night
+	NightSky.cloud_hold = 0.0 if GameState.n.event == "clear" else -1.0
 	train._stop()
 	if s.size() > 6:
 		train.dir = 1
 		train.start(false)
-		train.u += s[6]
-		train.show_at()
-	cam.fov = s[5] if air else 68.0
 	if air:
-		_fly(0.0)
+		cam.fov = s[5]
+		_fly()
+	else:
+		title._drift(title._t)
 
 
-func _fly(k: float) -> void:
+## Where shot `at` has the camera and the train, `t` seconds in.
+func _fly() -> void:
 	var s: Array = SHOTS[at]
+	var k := clampf(t / s[1], 0.0, 1.0)
+	if s.size() > 6:
+		train.u = train.mouths.x + s[6] + t * ValleyTrain.SPEED
+		train.show_at()
 	var e: Array = s[3]
 	var eye: Vector3 = e[0].lerp(e[1], k).lerp(e[1].lerp(e[2], k), k)
 	var on: Vector3 = s[4][0].lerp(s[4][1], k)
 	if s[2] == "town":
 		eye = world.town.global_transform * eye
 		on = world.town.global_transform * on
-	elif s[2] == "train":
-		eye = _by(eye)
-		on = _by(on)
+	elif s[2] == "line":
+		eye = _by_line(eye)
+		on = _by_line(on)
 	cam.look_at_from_position(eye, on)
 
 
-func _by(p: Vector3) -> Vector3:
-	var s := clampf(train.u + p.x, 1.0, train.track_s[-1] - 1.0)
+func _by_line(p: Vector3) -> Vector3:
+	var s := train.mouths.x + p.x
 	var way := (train.point(s + 4.0) - train.point(s - 4.0)).normalized()
 	return train.to_global(train.point(s) + way.cross(Vector3.UP).normalized() * p.y + Vector3.UP * p.z)
 
 
+## A game is loading (loading_screen.gd): the zones go before it builds its own. What a worker is still building, it takes over.
+func leave() -> void:
+	set_process(false)
+	for q in [world._road_pieces, world._pieces]:   # still out of the tree
+		for pc in q:
+			pc[1].free()
+		q.clear()
+	world.free()
+	world = null
+
+
+func _exit_tree() -> void:
+	if world:   # the game is closing: a zone still being built on a worker crashed it
+		World.stop()
+
+
 # --- checks and pictures ---
 
-func _settled() -> void:
-	while not ready_to_fly():
+## Every shot, at its start, middle and end: by night, clear of walls and the ground, and the train where it should be.
+func check() -> String:
+	while train == null:
 		await get_tree().process_frame
+	set_process(false)
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = 0.8
+	for i in range(1, SHOTS.size()):
+		place(i)
+		var from := cam.global_position
+		for k in [0.0, 0.5, 1.0]:
+			t = k * SHOTS[i][1]
+			_fly()
+			ball.transform.origin = cam.global_position
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			var hit := cam.get_world_3d().direct_space_state.intersect_shape(ball, 1)
+			if not hit.is_empty():
+				return "drone shot '%s' runs into %s %.0f%% of the way" % [SHOTS[i][0], hit[0].collider.get_path(), k * 100.0]
+			if NightSky.sun_direction(NightClock.sky_hour()).y > -0.3 or NightSky.aurora_tonight() < 1.0:
+				return "drone shot '%s' is not on a clear night with the northern lights" % SHOTS[i][0]
+			if SHOTS[i].size() > 6 and (not train.cars[0].node.visible or not cam.is_position_in_frustum(train.cars[-1].node.global_position)):
+				return "drone shot '%s' does not see the train" % SHOTS[i][0]
+		if from.distance_to(cam.global_position) < 3.0:
+			return "drone shot '%s' stands still" % SHOTS[i][0]
+	await cut(0)   # and back to the inn by the real way
+	if at != 0 or train.running or GameState.n.event != title.weather:
+		return "the drone shots do not come back to the inn"
+	set_process(true)
+	return ""
 
 
 func shoot(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
-	await _settled()
+	while train == null:
+		await get_tree().process_frame
 	set_process(false)
-	# DEV LOOP
-	print("DRONE READY")
-	var last := ""
-	while true:
-		await get_tree().create_timer(0.3).timeout
-		var txt := FileAccess.get_file_as_string(dir.path_join("try.json"))
-		if txt == last or txt == "":
-			continue
-		last = txt
-		var d = JSON.parse_string(txt)
-		if d == null: continue
-		if d.has("quit"):
-			get_tree().quit()
-			return
-		if d.has("info"):
-			var c := cam.global_position
-			print("town_at ", world.town.global_transform)
-		title._ui.visible = d.get("ui", true)
-		NightClock.hold = d.get("hour", 21.5)
-		GameState.n.event = d.get("event", "clear")
-		NightSky.cloud_hold = 0.0 if d.get("event", "clear") == "clear" else -1.0
-		for q in d.shots:
-			place(1)
-			train._stop()
-			if q.has("train"):
-				train.dir = int(q.get("dir", 1))
-				train.start(false)
-				train.u += q.train
-				train.show_at()
-			var v := func(a): return Vector3(a[0], a[1], a[2])
-			var e: Vector3 = v.call(q.eye)
-			var o: Vector3 = v.call(q.at)
-			if q.get("space", "") == "town":
-				e = world.town.global_transform * e
-				o = world.town.global_transform * o
-			elif q.get("space", "") == "train":
-				e = _by(e)
-				o = _by(o)
-			elif q.get("space", "").begins_with("pass"):
-				var px: Transform3D = world.road.global_transform * world.road.pass_views[int(q.space.right(1))]
-				e = px * e
-				o = px * o
-			cam.fov = q.get("fov", 50)
-			title.get_node("WorldEnvironment").environment.tonemap_exposure = q.get("exp", 1.35)
-			if q.has("hour"): NightClock.hold = q.hour
-			cam.look_at_from_position(e, o)
-			await get_tree().create_timer(q.get("wait", 2.5)).timeout
+	for i in SHOTS.size():
+		place(i)
+		await get_tree().create_timer(1.5).timeout
+		for k in 3:
+			t = k * 0.5 * SHOTS[i][1]
+			if i > 0:
+				_fly()
+			await get_tree().create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
-			var img := get_viewport().get_texture().get_image()
-			img.resize(960, 540, Image.INTERPOLATE_LANCZOS)
-			img.save_jpg(dir.path_join(q.name + ".jpg"), 0.9)
-			print("SAVED ", q.name, " fps ", Engine.get_frames_per_second(), " eye ", e)
-		print("BATCH DONE")
+			get_viewport().get_texture().get_image().save_jpg(dir.path_join("%d_%s_%d.jpg" % [i, SHOTS[i][0], k]), 0.92)
+		print("saved drone shot ", SHOTS[i][0])
+	get_tree().quit()

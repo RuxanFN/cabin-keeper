@@ -124,12 +124,12 @@ func _build_world() -> void:
 	var ns := NightSky.new()
 	ns.on_title = true
 	add_child(ns)
+	we.environment.tonemap_exposure = 1.35   # brighter than play: moonlit snow reads behind the menu
 	add_child(SnowLook.new())
 	var tune := PerfTune.new()
 	tune.batching = false   # the menu is quick enough, and merging would make it stutter
 	add_child(tune)
 	_cam = Camera3D.new()
-	_cam.fov = 68.0
 	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it moves every frame, not every physics tick
 	add_child(_cam)
 	_cam.make_current()
@@ -148,20 +148,19 @@ func _pick_weather() -> void:
 	NightSky.cloud_hold = 0.0 if weather == "clear" else -1.0
 
 
-## 1.0's title camera: a slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu.
+## A slow drift in front of the cabin, between the pines beside the gate, aimed left of it so the cabin sits right of the menu.
+const LOOK := Vector3(-4.5, 4.2, 0.0)
 func _drift(t: float) -> void:
-	var a := sin(t) * 0.45
-	var r := 12.5
-	_cam.global_position = Vector3(sin(a) * r, 3.2 + sin(t * 0.7) * 0.3, 3.0 + cos(a) * r)
-	_cam.look_at(Vector3(-cos(a) * 3.4, 2.0, sin(a) * 3.4), Vector3.UP)
+	_cam.global_position = Vector3(3.8 + sin(t) * 1.6, 3.3 + sin(t * 0.7) * 0.25, 16.6 - sin(t * 1.3) * 0.9)
+	_cam.look_at(LOOK, Vector3.UP)
+	_cam.fov = 52.0
 
 
 ## Flying in from the splash: straight on toward the cabin, slowing down into the drift (splash.gd).
 func _fly_in() -> void:
 	_cam.global_position += Vector3(0.0, 1.5, 13.0) * far
-	var on := Vector3(-cos(sin(_t) * 0.45) * 3.4, 2.0, sin(sin(_t) * 0.45) * 3.4)   # where the drift looks: eased into, or the view snaps at the end
-	_cam.look_at(on.lerp(Vector3(-3.4, 2.0, 0.0), smoothstep(0.0, 0.5, far)), Vector3.UP)
-	_cam.fov = 68.0 + 10.0 * far
+	_cam.look_at(LOOK, Vector3.UP)
+	_cam.fov = 52.0 + 10.0 * far
 
 
 ## The road and the town have been read (GameState.load_ahead). Headless reads them here (world.gd), and only for the check.
@@ -169,6 +168,12 @@ func _loaded() -> bool:
 	if DisplayServer.get_name() == "headless":
 		return _check
 	return ["res://scenes/mountain_road.tscn", "res://scenes/town.tscn"].all(func(p): return ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED)
+
+
+## The game is loading over this (loading_screen.gd).
+func leave() -> void:
+	if _drone:
+		_drone.leave()
 
 
 func _start_drone() -> void:
@@ -190,7 +195,7 @@ func _exit_tree() -> void:
 
 
 func _process(dt: float) -> void:
-	_t += dt * 0.07
+	_t += minf(dt, 0.034) * 0.07   # no jump after a slow frame, while the road and town come in (title_drone.gd)
 	if _drone == null and far <= 0.0 and not _busy and _ui.visible and _loaded():
 		_start_drone()
 	if not _going and (_drone == null or _drone.at == 0):
@@ -494,7 +499,7 @@ func _go() -> void:
 	t.tween_property(_music, "volume_db", -60.0, 0.6)
 	_going = true   # the camera leans in toward the door while the screen fades
 	var inn := get_node_or_null("Inn") as Node3D
-	if inn and not _check:
+	if inn and not _check and (_drone == null or _drone.at == 0):   # not from the far end of the valley
 		var door: Vector3 = inn.inside()
 		var cam := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		cam.tween_property(_cam, "global_position", _cam.global_position.lerp(door + Vector3(0, 0.6, 0), 0.4), 1.6)
@@ -758,6 +763,11 @@ func _run_check() -> void:
 	await get_tree().process_frame
 	if _logo.visible:
 		return _fail("the logo shows over a page; only the main menu has it")
+	while _drone == null:
+		await get_tree().process_frame
+	var bad: String = await _drone.check()
+	if bad != "":
+		return _fail(bad)
 	_begin_new("m")
 	var watch := Node.new()   # outlives this scene
 	watch.set_script(load("res://scripts/title_check.gd"))
