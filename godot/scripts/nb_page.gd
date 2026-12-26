@@ -320,20 +320,25 @@ func _notes(x: NbInk, left: float, right: float) -> void:   # what has happened 
 			row = LookoutBench.sketch(x, tx, right, row)
 
 
-## The keys the top of the screen does not already show.
-const KEYS := [["E", "use things"], ["F", "eat or drink"], ["Q", "swap tools"], ["X", "empty hands"], ["G", "put it down"],
-	["C", "crouch"], ["Right click", "throw a snowball"], ["A  D", "turn a page"], ["1 - 8", "jump to a tab"]]
+const KEYS := [["E", "use"], ["M", "map"], ["F", "eat, drink"], ["B", "shop"], ["Q", "swap tool"], ["P", "photo"],
+	["X", "empty hands"], ["H", "hide UI"], ["G", "put down"], ["C", "crouch"]]   ## two to a row
+const KEYS_WIDE := [["Right click", "throw a snowball"], ["A  D", "turn a page"], ["1 - 8", "jump to a tab"]]
+
+
+func _key(x: NbInk, r: Array, left: float, y: float, gap: float, fs: float) -> void:
+	var w := maxf(60.0, NbInk.tw(r[0], NbInk.FS.small, true) + 32)
+	x.poly(PackedVector2Array([Vector2(left, y - 42), Vector2(left + w, y - 43), Vector2(left + w - 1, y + 13), Vector2(left + 1, y + 14), Vector2(left, y - 42)]), NbInk.PENCIL, 3)
+	x.text(r[0], left + w / 2, y - 2, NbInk.FS.small, NbInk.BROWN, true, 1)
+	x.text(r[1], left + gap, y, fs, NbInk.INK)
 
 
 func _controls(x: NbInk, left: float, right: float) -> void:
 	x.title("Controls", side)
-	var y := 226.0
-	for r in KEYS:
-		var w := maxf(64.0, NbInk.tw(r[0], NbInk.FS.small, true) + 32)
-		x.poly(PackedVector2Array([Vector2(left, y - 42), Vector2(left + w, y - 43), Vector2(left + w - 1, y + 13), Vector2(left + 1, y + 14), Vector2(left, y - 42)]), NbInk.PENCIL, 3)
-		x.text(r[0], left + w / 2, y - 2, NbInk.FS.small, NbInk.BROWN, true, 1)
-		x.text(r[1], left + 222, y, NbInk.FS.body, NbInk.INK)
-		y += 88
+	for i in KEYS.size():
+		_key(x, KEYS[i], left + (i % 2) * 356, 236 + (i / 2) * 96, 80, NbInk.FS.body - 2)
+	x.line(Vector2(left, 690), Vector2(right, 686), NbInk.FAINT, 2)
+	for i in KEYS_WIDE.size():
+		_key(x, KEYS_WIDE[i], left, 768 + i * 96, 232, NbInk.FS.body)
 
 
 # ---------------------------------------------------------------- the logbook, quests, fish

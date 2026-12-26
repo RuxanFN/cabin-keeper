@@ -100,7 +100,7 @@ static func _overview(p: NbPage, x: NbInk) -> void:
 	var all := 0
 	for i in R.size():
 		var r: Array = R[i]
-		var y := 226.0 + i * 78
+		var y := 222.0 + i * 74
 		x.text(r[0], m.x, y, NbInk.FS.small + 2, NbInk.INK)
 		if r[2] == 0:
 			x.text(str(r[1]), m.y, y, NbInk.FS.small + 2, NbInk.BROWN, true, 2)
