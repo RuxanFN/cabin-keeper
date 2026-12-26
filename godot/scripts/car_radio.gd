@@ -31,6 +31,10 @@ const STATIONS := [
 		"res://assets/music/radio/country_4.mp3", "res://assets/music/radio/country_1.mp3",
 		"res://assets/music/radio/country_5.mp3", "res://assets/music/radio/country_2.mp3",
 		"res://assets/music/radio/country_6.mp3", "res://assets/music/radio/country_3.mp3"]},
+	{"name": "BLUE SPRUCE", "dial": "91.9", "genre": "Jazz", "tracks": [   # the taxi's (taxi.gd): the soundtrack's swung tunes
+		"res://assets/music/ost/07-Cocoa-Rings.mp3", "res://assets/music/ost/20-Four-Oclock-Local.mp3",
+		"res://assets/music/ost/10-Maple-Stack.mp3", "res://assets/music/ost/01-One-More-by-the-Fire.mp3",
+		"res://assets/music/ost/13-Whiskers-in-the-Flour.mp3", "res://assets/music/ost/14-Second-Helpings.mp3"]},
 ]
 const TAPE := {"name": "WINTER MIX", "dial": "SIDE A", "genre": "Cassette", "tracks": ["res://assets/music/lofi-winter.mp3",
 	"res://assets/music/radio/country_2.mp3", "res://assets/music/radio/pop_1.mp3", "res://assets/music/winter-morning.mp3",

@@ -33,13 +33,15 @@ func _ready() -> void:
 	for v in [["b0_front", Vector3(3.0, 1.7, -4.2), Vector3(0, 0.7, 0)], ["b1_side", Vector3(5.5, 1.5, 0), Vector3(0, 0.8, 0)], ["b2_back", Vector3(-3.4, 1.9, 4.6), Vector3(0, 0.8, 0)],
 			["b3_driver", Vector3(-1.5, 1.35, -1.1), Vector3(-0.33, 1.1, 0.3)], ["b4_top", Vector3(4.0, 11.0, 6.0), Vector3(0, 0, 0)]]:
 		await _from(v[0], n.global_transform, v[1], v[2])
-	p.global_position = n.global_transform * Vector3(2.4, 0.2, 0.3)
+	p.global_position = n.global_transform * Vector3(2.4, 0.2, 1.1)
 	p.look_at(Vector3(n.global_position.x, p.global_position.y, n.global_position.z))
 	p.cam.rotation.x = -0.15
 	await get_tree().create_timer(1.0).timeout
 	await _save("b5_prompt")
 	x.use.interact(p)
-	await get_tree().create_timer(1.2).timeout
+	await get_tree().create_timer(0.45).timeout
+	await _from("b6_door", n.global_transform, Vector3(3.2, 1.7, 3.4), Vector3(0.4, 0.8, 0.8))
+	await get_tree().create_timer(0.8).timeout
 	await _save("c0_in")
 	await get_tree().create_timer(1.2).timeout
 	x.manual = true

@@ -70,7 +70,7 @@ func _make(kind: String) -> Dictionary:
 	var m := n.get_node("Model")
 	m.kind = kind
 	m.build()
-	CarRider.seat(CarRider.made_up(_rng).instantiate(), m)
+	CarRider.seat((load(CarRider.CABBIE) if kind == "taxi" else CarRider.made_up(_rng)).instantiate(), m)
 	var look := CarModel.paint(n, PAINT[kind])
 	var snd := GuestCar._looped("engine")
 	snd.bus = "SFX"

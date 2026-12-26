@@ -3,12 +3,15 @@ extends RefCounted
 ## Somebody in another driver's car (npc_car_model.gd): a guest's own body, or one of the made-up people, posed once in the
 ## seat and baked to one still mesh. A live body is a skeleton, twenty joints and a script a frame, for a face behind glass.
 
-const ROOM := {"wagon": 0.92, "sedan": 0.875, "pickup": 1.02, "hatch": 0.90, "taxi": 0.875}   ## m from the top of the cushion to the headlining
+const ROOM := {"wagon": 0.92, "sedan": 0.875, "pickup": 1.02, "hatch": 0.90, "taxi": 0.95}   ## m from the top of the cushion to the headlining
+const CABBIE := "res://assets/models/riders/cabbie.scn"   ## the taxi's own driver (tools/tripo/sculpt_cabbie.py), never picked at random
+const CABBIE_GRIP := Vector3(0.16, 0.34, 0.44)   ## from the taxi's SeatL to its steering wheel's rim (build_npc_cars.py, wheel_y), at four and eight
 const FACE_LAYER := 1 << 19   ## Guest.FACE_LAYER: the eyes are decals that only paint this layer
 
 
 ## `g` (in the tree) as they sit: hands forward on the wheel for a driver, in the lap beside one. Origin: under them on the cushion.
-static func of(g: Guest, driver := true) -> Node3D:
+## `grip`: where the left hand holds the wheel, from there (the right one mirrors it); without it the arms just reach forward.
+static func of(g: Guest, driver := true, grip := Vector3.ZERO) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Rider"
 	var rot := g.arms.map(func(a): return a.rotation) + g.elbows.map(func(e): return e.rotation)
@@ -18,6 +21,8 @@ static func of(g: Guest, driver := true) -> Node3D:
 	for i in 2:
 		g.arms[i].rotation = Vector3(-1.05 if driver else -0.45, 0, (-0.4 if i == 0 else 0.4))   # hands in: the door is close
 		g.elbows[i].rotation.x = -0.45 if driver else -0.95
+		if grip != Vector3.ZERO:
+			g.reach_arm(i, g.global_position + g.global_basis.orthonormalized() * Vector3(signf(g.arms[i].position.x) * grip.x, grip.y, grip.z))
 	if g.skin:
 		for p in g.skin.pairs:
 			g.skin.skel.set_bone_global_pose(p[1], g.skin._skel_inv * g.skin._rel(p[2]) * p[3])

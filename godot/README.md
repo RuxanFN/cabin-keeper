@@ -1249,6 +1249,10 @@ Christian: whatever you buy to eat is really in your hands, and you order it off
   M does nothing and its key is not shown before that. The stand stays, for whoever walked past it.
 - **The taxi** (`taxi.gd`): waits on the turnaround by the steps, only after the opening. It is a `TownTraffic` with one car, so it keeps that script's rules, and the two see each other's cars (`_about`).
   Its way through town is `taxi` in `data/town_lanes.json`; `_lay` adds the mountain road, the lane and the first lay-by slot (`GuestCar.way_in`), then the way back out and home.
-  The keeper sits beside the driver (`player.sit`, carried along) and gets out by themselves when it stops. The car is `npc_taxi.glb`, `taxi` in `npc_car_kinds.py`; `npc_car_model.gd` never picks it at random.
+  The keeper sits in the back on the right, through `DoorBR` (`player.sit`, carried along) and gets out by themselves when it stops. The car is `npc_taxi.glb`, `taxi` in `npc_car_kinds.py`; `npc_car_model.gd` never picks it at random.
+  It is modelled on the old Checker cabs: four doors, two seats in front and two behind, and a rear axle 40 cm further back than the other cars'.
+  **The driver** is their own person, `tools/tripo/sculpt_cabbie.py`, baked into the seat with `bake_riders.tscn -- cabbie`; nobody else in the game wears that body.
+  **The radio** is a `CarRadio` on the jazz station, BLUE SPRUCE 91.9, from getting in to getting out. That station is on the keeper's car radio and the jukebox too. Its songs are
+  the six soundtrack tunes that swing the most (measured, not picked by ear); real jazz can go straight into its `tracks` in `car_radio.gd`.
 - **Subtitles** (`subtitle.gd`): the speaker's name and the words, no box. `conversations.gd` uses it too, with the replies under it.
 - **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the whole taxi ride (`Taxi.check_ride`: its side of the road, its speed, every light and sign). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for the stand and the ride.

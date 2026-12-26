@@ -88,12 +88,20 @@ def mascot(c):   # a chrome dart on the bonnet, a bead behind it
     c.band('top', [(0, y) for y in np.linspace(1.48, .72, 10)], 1, .022, .010, CHROME, closed=False, step=.2)
 
 TAXI = material('TaxiLamp', 0xFFE3AE, .3)   # the game lights it (taxi.gd)
-def cab(c):   # a taxi: a checker band on each door, a lit sign on the roof
+def cab(c):   # a taxi: checks from end to end, TAXI on the front doors, a lit sign on the roof
+    e, (h, r) = c.k['edge'], [f(u for u, _ in c.k['rdoor']) for f in (max, min)]; st = .038; ys = np.arange(1.84, -2.24, -st)
     for sg, D in DOORS:
-        for i in range(22):
-            for j in (0, 1):
-                p, n = c.on_side([(.095 - i * .040, .784 + j * .040)], sg); R = Vector(n[0]).to_track_quat('X', 'Z').to_matrix()
-                c.add(bar('Check', (.010, .0404, .0404), Vector(p[0]), TRIM, 0x1E1B1C if (i + j) % 2 else 0xF6EBCF, .001, R), to=D)
+        at = {k: c.on_side([(y, .802 + k * st) for y in ys], sg) for k in range(3)}; at = [p + n * .007 for p, n in at.values()]
+        for to, on in ((D, lambda y: e + .015 < y < HINGE - .02), ('DoorB' + D[-1], lambda y: r + .015 < y < h - .015), ('Body', lambda y: y > HINGE + .02 or y < r - .015)):
+            for odd, col in ((0, 0xF6EBCF), (1, 0x1E1B1C)):
+                v, f = [], []
+                for i in range(len(ys) - 1):
+                    if not on(ys[i]) or not on(ys[i + 1]): continue
+                    for j in (0, 1):
+                        if (i + j) % 2 == odd: f.append(tuple(range(len(v), len(v) + 4))[::sg]); v += [at[j][i + 1], at[j][i], at[j + 1][i], at[j + 1][i + 1]]
+                c.add(tint(obj('Check', np.array(v), f, TRIM), col), to=to)
+        for a, b, to in ((1.86, HINGE + .012, 'Body'), (HINGE - .012, e + .015, D), (h - .012, r + .015, 'DoorB' + D[-1]), (r - .015, -2.23, 'Body')): c.band('side', [(y, .795) for y in np.linspace(a, b, 16)], sg, .012, .008, CHROME, None, to, closed=False, step=.2)
+        p, _ = c.on_side([(-.25, .61)], sg); c.add(lettering('DoorWord', 'TAXI', .250, Matrix(((0, 0, sg, p[0][0] + sg * .001), (sg, 0, 0, -.25), (0, 1, 0, .61), (0, 0, 0, 1))), 0x1E1B1C, th=.003), to=D)
     top = c.on_top([(0, -.36)])[0][0][2]
     c.add(bar('SignFoot', (.50, .13, .035), Vector((0, -.36, top + .008)), TRIM, 0x1E1B1C, .010), bar('SignLamp', (.44, .105, .125), Vector((0, -.36, top + .085)), TAXI, None, .026),
           bar('SignCap', (.46, .12, .018), Vector((0, -.36, top + .152)), CHROME, None, .007))
@@ -194,6 +202,22 @@ CARS = {
         gutter=[(-.08, 1.473), (-.40, 1.492), (-.90, 1.48), (-1.12, 1.425)], seams=[(2, mirror([(1.80, 0), (1.74, .40), (1.2, .50), (.76, .58), (.74, 0)]), .07), (1, [(-.46, .52), (.46, .52), (.54, .74), (.52, .95), (-.52, .95), (-.54, .74)], .08), FLAP(-1.60, .72)],
         grille=[(-.24, .56), (.24, .56), (.31, .63), (.24, .70), (-.24, .70), (-.31, .63)], grille_r=.06, bars=('h', 3), lamp=(.640, .700, .108), blink=(.44, .60), tail=(.66, .66, .046), snow=[(-.48, .48, -1.28, -.08, 1.38), (-.56, .56, .60, .92, .86)]),
 }
-# The station's taxi (godot/scripts/taxi.gd): the saloon at work. Not one of the four the game picks from (npc_car_model.gd). You ride in it,
-# so its pillars are lined inside, where the others' are painted.
-CARS['taxi'] = dict(CARS['sedan'], plate='CAB 7', lined=True, seat=(0x3A2E2A, 0xE7C265, 0x3A2E2A), inside=[], extras=[visor, cab], snow=[(-.42, .42, -1.82, -1.36, .78)])
+# The station's taxi (godot/scripts/taxi.gd), after the old Checker cabs (Christian's photos): upright and slab-sided, a tall roof, twin headlamps, a wide
+# chrome grille over a deep bumper, four doors and four seats. Its rear axle is 40 cm further back than the others'. Not one of the four the game picks
+# from (npc_car_model.gd). You ride in it, so its pillars are lined inside, where the others' are painted.
+def rear_doors(c):   # their handles and armrests
+    for sg, D in ((-1, 'DoorBL'), (1, 'DoorBR')):
+        p, n = c.on_side([(-1.34 + d, c.belt - .112 - abs(d) * .04) for d in (.075, .04, 0, -.04, -.075)], sg); lift = np.array([.006, .026, .030, .026, .006])[:, None]
+        c.add(sweep('Handle', p + n * lift, n, oval(.020, .012), CHROME), *(turn('HandleFoot', p[i] - n[i] * .004, n[i], [(0, .017), (.007, .015), (.009, 0)], CHROME, None, 12) for i in (0, 4)), to=D)
+        m, _ = c.on_side([(-1.05, c.belt + .025)], sg); c.add(bar('Armrest', (.05, .30, .045), Vector((sg * (abs(m[0][0]) - .085), -1.05, c.belt - .27)), TRIM, 0xE7C265, .018), to=D)
+CARS['taxi'] = dict(belt=1.0, top=1.60, edge=-.64, back=-1.68, axle=-1.70, plate='CAB 7', wheel='thin', lined=True, seat=(0x3A2E2A, 0xE7C265, 0x3A2E2A), four=1, rear=-1.36, extras=[cab, rear_doors], tail_y=-2.45, nose_y=2.05, len=(2.13, -2.56),
+    blend=.015, crown=.035, r=.06, bump_h=1.45, pad=(.39, .10), wheel_y=.09,
+    side=[(-2.36, .29), (1.95, .29), (2.02, .42), (2.04, .84), (1.97, .955), (1.3, .985), (.62, 1.0), (.2, 1.01), (-1.75, 1.01), (-2.22, .98), (-2.39, .92), (-2.43, .72), (-2.41, .42)],
+    plan=[(2.05, 0), (2.03, .52), (1.95, .78), (1.5, .84), (.9, .85), (-1.5, .85), (-2.0, .84), (-2.33, .77), (-2.42, .52), (-2.44, 0)], sec=[(.74, .25), (.83, .30), (.853, .46), (.856, .80), (.835, .92), (.79, 1.02), (.70, 1.35)],
+    wings=[([(2.05, .36), (2.07, .60), (2.05, .85), (1.93, .945), (1.3, .962), (.75, .93), (.45, .80), (.40, .36)], .69, .166, .07), ([(-1.05, .36), (-1.10, .78), (-1.35, .925), (-2.1, .945), (-2.36, .88), (-2.45, .66), (-2.43, .36)], .69, .166, .07)],
+    green=[(.52, .92), (.43, 1.01), (.20, 1.47), (.06, 1.575), (-.4, 1.605), (-1.40, 1.60), (-1.62, 1.53), (-1.87, 1.04), (-1.94, .92)], gsec=[(.81, .85), (.785, 1.0), (.735, 1.35), (.675, 1.62)], gr=.10, ym=-.65, bow=.10,
+    door=[(HINGE, .37), (HINGE, 1.0), (.13, 1.20), (.03, 1.495), (-.61, 1.505), (-.64, 1.40), (-.64, .37)],   # front and back doors .79 m wide each
+    rdoor=[(-.685, .37), (-.685, 1.40), (-.715, 1.505), (-1.405, 1.50), (-1.475, 1.02), (-1.475, .74), (-1.38, .658), (-1.31, .565), (-1.25, .37)],
+    glass=dict(door=[(.10, 1.055), (.08, 1.20), (-.01, 1.450), (-.56, 1.460), (-.595, 1.40), (-.595, 1.055)], side=[[(-.73, 1.055), (-.73, 1.40), (-.765, 1.460), (-1.345, 1.450), (-1.405, 1.20), (-1.425, 1.055)], [(-1.535, 1.055), (-1.485, 1.44), (-1.52, 1.425), (-1.72, 1.055)]], front=[(.655, 1.065), (.585, 1.465)], rear=[(.60, 1.12), (.53, 1.43)]),
+    gutter=[(.02, 1.535), (-.4, 1.545), (-1.38, 1.54), (-1.62, 1.46)], seams=[(2, mirror([(1.94, 0), (1.90, .47), (1.2, .54), (.62, .58), (.60, 0)]), .06), (2, mirror([(-1.95, 0), (-1.96, .55), (-2.30, .53), (-2.36, 0)]), .06), FLAP(-2.28, .62)],
+    grille=[(-.47, .55), (.47, .55), (.49, .63), (.40, .77), (.30, .80), (-.30, .80), (-.40, .77), (-.49, .63)], grille_r=.05, bars=('h', 5), lamp=(.735, .815, .058), lamp2=.600, blink=(.665, .670), tail=(.70, .70, .050), snow=[(-.46, .46, -2.31, -1.98, .85)])
