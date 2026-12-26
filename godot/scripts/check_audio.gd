@@ -2,6 +2,9 @@ extends Node
 ## `--check` for port PR 22's audio: the five buses exist, a slider at 0 mutes its bus, every baked sound loads, the wall clock
 ## stays silent on `GameState.hour_struck` (its sine strike was removed), the record player cycles the music, and the hooks (a step by kind, the meow) reach `Sfx.play`. Returns "" or why it failed.
 
+const D := preload("res://data/guests_data.gd")
+const SD := preload("res://data/story_data.gd")
+
 
 func run(host: Node, _player: Node3D) -> String:
 	host.add_child(self)
@@ -113,8 +116,46 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: a line took %.2f s to type, not %.2f" % [t, TalkType.secs(said, 38.0)]
 	if at_comma < 0.15 or at_stop < at_comma + 0.15 or TalkType.rest(said, 3) != 0.0:
 		return "audio: talk rests %.2f s at a comma, %.2f at a full stop, %.2f after Mr." % [at_comma, at_stop, TalkType.rest(said, 3)]
-	if int(Sfx.played.get("talk", 0)) < 8:
-		return "audio: %d typewriter taps in a line" % int(Sfx.played.get("talk", 0))
+	# the babble: every letter of every voice is there, nobody shares one, everybody who speaks has their own
+	for i in 30:
+		TalkType.syllable("Good evening", i % 4, null, TalkType.voice("Hob"))
+		OS.delay_msec(10)
+	var heard := int(Sfx.played.get("say", 0))
+	if heard < 3 or heard > 5:
+		return "audio: %d syllables in 0.3 s, one every %d ms at the most" % [heard, TalkType.GAP]
+	TalkType.step("*nods*", 0.0, 1.0, 38.0, null, TalkType.voice("Opal"))
+	if int(Sfx.played.say) != heard:
+		return "audio: what somebody does was read out"
+	var whose := {}
+	for who: String in TalkType._people:
+		var file: String = TalkType._people[who][0]
+		if not whose.has(file):
+			whose[file] = who
+			var st := load(Sfx.VOICES + file + ".wav") as AudioStreamWAV
+			if st == null or st.format != AudioStreamWAV.FORMAT_16_BITS or st.data.size() != roundi(Sfx.SYLLABLE * st.mix_rate) * 2 * 26:
+				return "audio: the voice of %s is not 26 uncompressed syllables" % who
+	var speakers: Array = ["You f", "You m", "Hob"] + D.GENERIC.names + RoadPeople.NAMES + RoadPeople.KIDS + Driveway.MAIL.map(func(l): return l[0])
+	for book: Script in [D, SD, preload("res://data/quests_data.gd"), TownFolk]:
+		for c in book.get_script_constant_map().values():
+			_speakers(c, speakers)
+	for o in TownFolk.OUTFITS:
+		speakers.append(o.tripo)
+	for place in Menus.PLACES.values():
+		speakers.append("From " + place.off)
+	if speakers.size() < 100:
+		return "audio: found only %d people who speak" % speakers.size()
+	for who in speakers:
+		if not TalkType.voice(String(who)).known:
+			return "audio: %s has no voice of their own (tools/pad_sounds/cast.py)" % who
+	for sound in ["loop_bonfire", "loop_soup", "loop_fryer", "loop_grill", "loop_bakery", "loop_heater", "loop_street", "loop_sleet"]:
+		if not ResourceLoader.exists(Sfx.PADS + sound + ".wav"):
+			return "audio: no " + sound
+	for sound in ["knock_shy", "knock_loud", "knock_tune", "crash_hard", "fry_basket", "laugh_f", "laugh_m", "ui_press", "bear_huff", "yeti_hum"]:
+		if int(Sfx.index.get(sound, 0)) < 2:
+			return "audio: %s has %d takes" % [sound, int(Sfx.index.get(sound, 0))]
+	Sfx.bed("fryer", Vector3.ZERO)
+	if not Sfx._holds.has("bed_fryer"):
+		return "audio: the fryer makes no sound"
 	for want: String in Sfx.RECORDS:   # the shelf and the player themselves: check_vinyl.gd
 		Sfx.play_record(want)
 		var stream := Sfx._music.stream as AudioStreamMP3
@@ -122,3 +163,15 @@ func run(host: Node, _player: Node3D) -> String:
 			return "audio: wrong or looping record (wanted %s, got %s)" % [want, Sfx.track_name()]
 	queue_free()
 	return ""
+
+
+## Adds the name of everybody with a role in a data table, however deep.
+static func _speakers(v, into: Array) -> void:
+	if v is Dictionary:
+		if v.has("name") and v.has("role"):
+			into.append(v.name)
+		for k in v:
+			_speakers(v[k], into)
+	elif v is Array:
+		for x in v:
+			_speakers(x, into)

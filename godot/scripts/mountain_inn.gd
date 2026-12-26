@@ -257,6 +257,14 @@ func _ready() -> void:
 		var its: Node = load("res://tools/item_shots.gd").new()
 		its.dir = args[args.find("--item-shots") + 1]
 		add_child(its)
+	if "--liquid-shots" in args:   # drinks and soup sloshing in the hand (tools/liquid_shots.gd)
+		var lqs: Node = load("res://tools/liquid_shots.gd").new()
+		lqs.dir = args[args.find("--liquid-shots") + 1]
+		add_child(lqs)
+	if "--motion-shots" in args:   # what swings, tumbles and slides (tools/motion_shots.gd)
+		var mos: Node = load("res://tools/motion_shots.gd").new()
+		mos.dir = args[args.find("--motion-shots") + 1]
+		add_child(mos)
 	if "--upgrade-shots" in args:   # the remodelled furniture, tree and props in their places (tools/upgrade_shots.gd)
 		var ups: Node = load("res://tools/upgrade_shots.gd").new()
 		ups.dir = args[args.find("--upgrade-shots") + 1]
@@ -394,13 +402,26 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_click.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
+	if "--qa-voices" in args and not by_car:   # sit people down and hear them talk (tools/qa_voices.gd)
+		add_child(load("res://tools/qa_voices.gd").new())
 	if "--qa-input" in args and not by_car:
 		add_child(load("res://tools/qa_input.gd").new())
 	if "--qa-night" in args and not by_car:   # plays whole nights unattended (tools/qa_night.gd)
 		add_child(load("res://tools/qa_night.gd").new())
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
-	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
+	var world := World.new(car, player)
+	add_child(world)   # the road and the town, streamed in (world.gd)
+	if GameState.arriving or "--arrival" in args:   # a new game: the train into Maplewood Falls first
+		add_child(Arrival.new(world))
+	if "--opening-shots" in args:   # pictures all through it (tools/opening_shots.gd)
+		var cut: Node = load("res://tools/opening_shots.gd").new()
+		cut.dir = args[args.find("--opening-shots") + 1]
+		add_child(cut)
+	if "--taxi-shots" in args:   # and of the map stand and the taxi after it (tools/taxi_shots.gd)
+		var ride: Node = load("res://tools/taxi_shots.gd").new()
+		ride.dir = args[args.find("--taxi-shots") + 1]
+		add_child(ride)
 	is_built = true
 	built.emit()
 	if "--bake-colliders" in args:

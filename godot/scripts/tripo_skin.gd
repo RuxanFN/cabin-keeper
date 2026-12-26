@@ -30,6 +30,7 @@ func _init(p: Node3D) -> void:
 	_skel_inv = _rel(skel).affine_inverse()
 	if not p.find_children("Knee*", "Node3D", true, false).is_empty():
 		_add_feet()
+		sway = ClothSway.new(self)
 	for i in skel.get_bone_count():
 		var j := p.find_child(skel.get_bone_name(i).trim_prefix("b_"), true, false) as Node3D
 		if j:
@@ -71,6 +72,7 @@ func _init(p: Node3D) -> void:
 
 ## stage3 stops at the knee, so a boot stayed square to its shin: tiptoe behind, toes up in front, never flat but once. An
 ## ankle joint and its bone under each knee; `_reweight` gives them the boot below the ankle, blended up its shaft.
+var sway: ClothSway = null   ## coat hems, skirts and hat bobbles that swing (cloth_sway.gd)
 var foot := {}   ## Gait's: {nodes, ankle, heel, toe, sole}
 func _add_feet() -> void:
 	var hip := (person.find_child("LegL", true, false) as Node3D).position.y
@@ -100,6 +102,9 @@ func _bind_feet(mi: MeshInstance3D) -> void:
 			if n.begins_with("b_Knee"):
 				var f := "b_Foot" + n.right(1)
 				sk.add_named_bind(f, skel.get_bone_global_rest(skel.find_bone(f)).affine_inverse() * skel.get_bone_global_rest(skel.find_bone(n)) * sk.get_bind_pose(i))
+			var loose: String = {"b_LegL": "b_HemL", "b_LegR": "b_HemR", "b_Head": "b_Tip", "b_Torso": "b_Scarf"}.get(n, "")
+			if loose != "" and skel.find_bone(loose) >= 0:
+				sk.add_named_bind(loose, skel.get_bone_global_rest(skel.find_bone(loose)).affine_inverse() * skel.get_bone_global_rest(skel.find_bone(n)) * sk.get_bind_pose(i))
 		_skins[mi.skin] = sk
 	mi.skin = _skins[mi.skin]
 	lock.unlock()
@@ -184,6 +189,8 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var per := bo.size() / maxi(1, vs.size())
+		var hang := PackedFloat32Array()   # how freely each point hangs from the hips
+		hang.resize(vs.size())
 		for v in vs.size():
 			var w := {}
 			for k in per:
@@ -214,6 +221,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			var keep := legs * (on + (1.0 - on) * (1.0 - (0.15 + 0.4 * back) * smoothstep(rl, rl + 0.16, d)))
 			if no_legs:
 				keep = 0.0
+			hang[v] = 0.0 if no_legs or big_feet else 1.0 - on
 			var knee := kf * on
 			var ft := 1.0 - smoothstep(ankle - 0.03, ankle + 0.06, p.y)   # the boot, below the ankle
 			if ft > 0.5 and p.y < 0.025 and on > 0.9:
@@ -232,6 +240,8 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			if a.a >= 0 and a.el >= 0:
 				_soften(vs, arr[Mesh.ARRAY_INDEX], bo, we, per, xf, a.s, a.ra, [a.a, a.el], idx.Torso)
 		_ease(vs, arr[Mesh.ARRAY_INDEX], bo, we, per)
+		if sway:
+			sway.loosen(vs, xf, bo, we, per, hang, idx)
 		arr[Mesh.ARRAY_BONES] = bo
 		arr[Mesh.ARRAY_WEIGHTS] = we
 		if OS.get_environment("ARMDBG") != "":
@@ -1283,7 +1293,7 @@ static func _rigid_head(arr: Array, xf: Transform3D, sk: Skin, chin: float, half
 		var nm := String(sk.get_bind_name(i))
 		if nm == "b_Head":
 			head = i
-		elif nm.begins_with("b_Arm") or nm.begins_with("b_Elbow") or nm.begins_with("b_Fing"):
+		elif nm.begins_with("b_Arm") or nm.begins_with("b_Elbow") or nm.begins_with("b_Fing") or nm == "b_Tip":
 			limbs[i] = true
 	if head < 0:
 		return
@@ -1660,5 +1670,7 @@ func _process(dt: float) -> void:
 	else:
 		for p in pairs:
 			skel.set_bone_global_pose(p[1], _skel_inv * _rel(p[2]) * p[3])
+	if sway:
+		sway.step(_dt)
 	if eyes:
 		eyes.transform = skel.get_bone_global_pose(_head[1]) * (_head[3] as Transform3D).affine_inverse()

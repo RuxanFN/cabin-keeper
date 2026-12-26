@@ -210,6 +210,8 @@ func look(n: Dictionary, dt: float, grip: float, watched: bool) -> void:
 	elif lit:
 		hot = 1.0 if n.get("pot") == "cooking" else 0.45
 	_steam.emitting = hot > 0.3
+	if hot > 0.3:
+		Sfx.bed("soup", global_position, 0.3 + 0.25 * hot, 1.2)
 	reach = lerpf(reach, 0.075 if grip < 0.0 else 0.052 + 0.045 * grip, 1.0 - exp(-dt * 7.0))
 	_mat.set_shader_parameter("hot", hot)
 	_mat.set_shader_parameter("rich", clampf(float(n.get("goodStirs", 0)) / CozyStir.RICH, 0.0, 1.0))

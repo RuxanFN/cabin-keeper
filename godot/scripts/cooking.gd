@@ -11,6 +11,7 @@ extends Node3D
 
 const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
+const STIR_ROCK := 0.35   ## m/s2 the ladle leans on the hanging pot
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
 const BLOCK_AT := Vector3(-1.80, 0.80, -2.60)   ## the chopping block's top, between the pantry and the hearth
 const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
@@ -27,6 +28,7 @@ var pot2_use: Usable
 var ing_use := {}              ## ingredient key -> [Usable, ...]
 var stir: StirGame
 var soup: MeshInstance3D       ## the soup surface
+var pot_swing: Swing
 var ladle: Node3D              ## the ladle's pivot, at the pot's middle
 var pot: SoupPot               ## the soup, what floats in it and how it all moves
 var _slow_soup: MeshInstance3D
@@ -699,6 +701,7 @@ func _build_basket(hands: Hands) -> Node3D:
 	o.position = Vector3(-0.42, -0.14, -0.04)   # in your left hand, so the right one is free to throw; by its handle, the basket in view (lower and it sits under the screen edge)
 	g.add_child(o)
 	var b := _basket()
+	var loose := []
 	for i in b.size():
 		var model = Recipes.ING[b[i]].model
 		var ing := Hands.clone_item(model) if model else null
@@ -708,6 +711,8 @@ func _build_basket(hands: Hands) -> Node3D:
 		ing.position = Vector3((i - 1) * 0.072, 0.106 + (0.004 if i == 1 else 0.0), (i % 2) * 0.035 - 0.015)
 		ing.rotation.y = i * 1.3
 		o.add_child(ing)
+		loose.append(ing)
+	Loose.fill(o, loose, {"give": 0.02, "grip": 0.5, "spring": 32.0, "damp": 3.0, "roll": true, "ranks": [0.85, 1.0, 0.9], "knock": "basket_pick"})
 	var S := {"part": "HandleCore", "top": true, "shoulder": Hands.SHOULDER_L}
 	var spec := hands._seat_spec(g, g, S)
 	if not spec.is_empty():
@@ -766,12 +771,27 @@ func _build_pot() -> void:
 	pot = SoupPot.new(_kitchen)
 	pot.position = POT_AT
 	add_child(pot)
+	_hang_pot.call_deferred()
 	soup = pot.surface
 	ladle = pot.ladle
 
 
+## The pot hangs in the hearth: stirring and bumping it rock it a little on its hook.
+func _hang_pot() -> void:
+	var iron := get_parent().find_child("Item_cauldron", true, false) as Node3D
+	if iron == null:
+		return
+	var hook := Node3D.new()
+	hook.name = "PotHook"
+	hook.position = POT_AT + Vector3(0, 0.6, 0)   # the top of its bail
+	add_child(hook)
+	pot_swing = Swing.hang(hook, {"length": 0.6, "damp": 1.1, "most": 0.07, "free": 0.8, "with": [iron, pot]})
+
+
 func _look(dt: float) -> void:
 	var n := _n()
+	if pot_swing and not stir.stir.is_empty():
+		pot_swing.push((global_basis * ladle.basis.x) * STIR_ROCK * dt)
 	_block_board.visible = not n.get("cutUp")
 	pot.scale = Vector3.ONE * (1.2 if GameState.has_up("bigpot") else 1.0)   # as InnDress._lived scales the iron
 	var held := not stir.stir.is_empty()

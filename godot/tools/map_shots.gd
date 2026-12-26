@@ -60,6 +60,7 @@ func _go() -> void:
 	var w = get_parent().get_node("World")
 	while w.road == null or w.road.path.is_empty():
 		await get_tree().process_frame
+	GameState.g.hasMap = true
 	await _time(m)
 	await _time(m)   # and again, to tell a first-time cost from a busy machine
 	m.open_map()

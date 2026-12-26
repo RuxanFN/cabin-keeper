@@ -1,0 +1,707 @@
+{
+ "You f": [
+  "you_f",
+  1.28,
+  "f"
+ ],
+ "You m": [
+  "you_m",
+  1.32,
+  "m"
+ ],
+ "Rosie Albrecht": [
+  "rosie_albrecht",
+  1.395,
+  "f"
+ ],
+ "Walt Pruitt": [
+  "walt_pruitt",
+  1.18,
+  "m"
+ ],
+ "June Okafor": [
+  "june_okafor",
+  1.395,
+  "f"
+ ],
+ "Dot Kessler": [
+  "dot_kessler",
+  1.28,
+  "f"
+ ],
+ "Theo Marsh": [
+  "theo_marsh",
+  1.32,
+  "m"
+ ],
+ "Agnes Vale": [
+  "agnes_vale",
+  1.28,
+  "f"
+ ],
+ "Gus Brennan": [
+  "gus_brennan",
+  1.286,
+  "m"
+ ],
+ "Marnie Fields": [
+  "marnie_fields",
+  1.28,
+  "f"
+ ],
+ "Frankie Doyle": [
+  "frankie_doyle",
+  1.32,
+  "m"
+ ],
+ "Ray Hollis": [
+  "ray_hollis",
+  1.32,
+  "m"
+ ],
+ "Dell Hollis": [
+  "dell_hollis",
+  1.18,
+  "m"
+ ],
+ "Winnie Crane": [
+  "winnie_crane",
+  1.344,
+  "f"
+ ],
+ "Hilde Brunner": [
+  "hilde_brunner",
+  1.28,
+  "f"
+ ],
+ "Inspector Moss": [
+  "inspector_moss",
+  1.32,
+  "m"
+ ],
+ "Ivy Renner": [
+  "ivy_renner",
+  1.28,
+  "f"
+ ],
+ "Nora Finch": [
+  "nora_finch",
+  1.28,
+  "f"
+ ],
+ "Chef Auguste": [
+  "chef_auguste",
+  1.32,
+  "m"
+ ],
+ "Dr. Ilse Brandt": [
+  "dr__ilse_brandt",
+  1.28,
+  "f"
+ ],
+ "Mara Lind": [
+  "mara_lind",
+  1.28,
+  "f"
+ ],
+ "Elias Brandt": [
+  "elias_brandt",
+  1.32,
+  "m"
+ ],
+ "Hazel Moss": [
+  "hazel_moss",
+  1.28,
+  "f"
+ ],
+ "Otto Brun": [
+  "otto_brun",
+  1.18,
+  "m"
+ ],
+ "Pip Pruitt": [
+  "pip_pruitt",
+  1.28,
+  "f"
+ ],
+ "Bram Holt": [
+  "bram_holt",
+  1.286,
+  "m"
+ ],
+ "Hob": [
+  "hob",
+  1.18,
+  "m"
+ ],
+ "Hollis": [
+  "hollis",
+  1.18,
+  "m"
+ ],
+ "Wren": [
+  "wren",
+  1.28,
+  "f"
+ ],
+ "Opal": [
+  "opal",
+  1.28,
+  "f"
+ ],
+ "Teodor": [
+  "teodor",
+  1.439,
+  "m"
+ ],
+ "Pip": [
+  "pip",
+  1.5,
+  "f"
+ ],
+ "Barty": [
+  "barty",
+  1.32,
+  "m"
+ ],
+ "Linnea": [
+  "linnea",
+  1.28,
+  "f"
+ ],
+ "Mags": [
+  "mags",
+  1.28,
+  "f"
+ ],
+ "Tobin": [
+  "tobin",
+  1.32,
+  "m"
+ ],
+ "Grandma Ada": [
+  "grandma_ada",
+  1.28,
+  "f"
+ ],
+ "Bram Holloway": [
+  "bram_holloway",
+  1.32,
+  "m"
+ ],
+ "Cass Whitfield": [
+  "cass_whitfield",
+  1.28,
+  "f"
+ ],
+ "Ranger Ike": [
+  "ranger_ike",
+  1.18,
+  "m"
+ ],
+ "Tilly": [
+  "tilly",
+  1.5,
+  "f"
+ ],
+ "Nell": [
+  "nell",
+  1.28,
+  "f"
+ ],
+ "Grigor": [
+  "grigor",
+  1.18,
+  "m"
+ ],
+ "Professor Elspeth": [
+  "professor_elspeth",
+  1.28,
+  "f"
+ ],
+ "Quill": [
+  "quill",
+  1.32,
+  "m"
+ ],
+ "Sven": [
+  "sven",
+  1.201,
+  "m"
+ ],
+ "Saga": [
+  "saga",
+  1.395,
+  "f"
+ ],
+ "Dutch Lindqvist": [
+  "dutch_lindqvist",
+  1.32,
+  "m"
+ ],
+ "Nick": [
+  "nick",
+  1.18,
+  "m"
+ ],
+ "Mr. Bergström": [
+  "mr__bergstr_m",
+  1.18,
+  "m"
+ ],
+ "Sir Rowan": [
+  "sir_rowan",
+  1.254,
+  "m"
+ ],
+ "Old Pell": [
+  "old_pell",
+  1.32,
+  "m"
+ ],
+ "The Lady of the Pass": [
+  "the_lady_of_the_pass",
+  1.28,
+  "f"
+ ],
+ "Rudi": [
+  "rudi",
+  1.9,
+  "f"
+ ],
+ "Mr. Flurry": [
+  "mr__flurry",
+  1.32,
+  "m"
+ ],
+ "Captain Kern": [
+  "captain_kern",
+  1.201,
+  "m"
+ ],
+ "Tinsel": [
+  "tinsel",
+  1.5,
+  "f"
+ ],
+ "Jack Frost": [
+  "jack_frost",
+  1.32,
+  "m"
+ ],
+ "Master Gamm": [
+  "master_gamm",
+  1.18,
+  "m"
+ ],
+ "Juno Marsh": [
+  "juno_marsh",
+  1.28,
+  "f"
+ ],
+ "The Yeti": [
+  "the_yeti",
+  1.18,
+  "m"
+ ],
+ "Old Halvard": [
+  "old_halvard",
+  1.074,
+  "m"
+ ],
+ "Dot Haverly": [
+  "dot_haverly",
+  1.28,
+  "f"
+ ],
+ "Inge Falk": [
+  "inge_falk",
+  1.165,
+  "f"
+ ],
+ "Marta": [
+  "marta",
+  1.28,
+  "f"
+ ],
+ "Ines": [
+  "ines",
+  1.28,
+  "f"
+ ],
+ "Yuki": [
+  "yuki",
+  1.216,
+  "f"
+ ],
+ "Odette": [
+  "odette",
+  1.28,
+  "f"
+ ],
+ "June": [
+  "june",
+  1.344,
+  "f"
+ ],
+ "Signe": [
+  "signe",
+  1.635,
+  "f"
+ ],
+ "Lena": [
+  "lena",
+  1.28,
+  "f"
+ ],
+ "Hattie": [
+  "hattie",
+  1.28,
+  "f"
+ ],
+ "Dagny": [
+  "dagny",
+  1.28,
+  "f"
+ ],
+ "Rosa": [
+  "rosa",
+  1.216,
+  "f"
+ ],
+ "Maren": [
+  "maren",
+  1.28,
+  "f"
+ ],
+ "Ottilie": [
+  "ottilie",
+  1.28,
+  "f"
+ ],
+ "Priya": [
+  "priya",
+  1.28,
+  "f"
+ ],
+ "Clementine": [
+  "clementine",
+  1.28,
+  "f"
+ ],
+ "Wilhelmina": [
+  "wilhelmina",
+  1.28,
+  "f"
+ ],
+ "Fern": [
+  "fern",
+  1.28,
+  "f"
+ ],
+ "Ada-Rose": [
+  "ada_rose",
+  1.28,
+  "f"
+ ],
+ "Ilse": [
+  "ilse",
+  1.395,
+  "f"
+ ],
+ "Nadia": [
+  "nadia",
+  1.28,
+  "f"
+ ],
+ "Gus": [
+  "gus",
+  1.32,
+  "m"
+ ],
+ "Bo": [
+  "bo",
+  1.32,
+  "m"
+ ],
+ "Felix": [
+  "felix",
+  1.32,
+  "m"
+ ],
+ "Ravi": [
+  "ravi",
+  1.32,
+  "m"
+ ],
+ "Aldo": [
+  "aldo",
+  1.32,
+  "m"
+ ],
+ "Tomas": [
+  "tomas",
+  1.32,
+  "m"
+ ],
+ "Pim": [
+  "pim",
+  1.32,
+  "m"
+ ],
+ "Oskar": [
+  "oskar",
+  1.32,
+  "m"
+ ],
+ "Emeric": [
+  "emeric",
+  1.254,
+  "m"
+ ],
+ "Kofi": [
+  "kofi",
+  1.201,
+  "m"
+ ],
+ "Lars": [
+  "lars",
+  1.18,
+  "m"
+ ],
+ "Benedikt": [
+  "benedikt",
+  1.32,
+  "m"
+ ],
+ "Henrik": [
+  "henrik",
+  1.32,
+  "m"
+ ],
+ "Arvid": [
+  "arvid",
+  1.32,
+  "m"
+ ],
+ "Jonas": [
+  "jonas",
+  1.074,
+  "m"
+ ],
+ "Mattias": [
+  "mattias",
+  1.32,
+  "m"
+ ],
+ "Cyril": [
+  "cyril",
+  1.32,
+  "m"
+ ],
+ "crowd1": [
+  "crowd1",
+  1.32,
+  "m"
+ ],
+ "crowd2": [
+  "crowd2",
+  1.28,
+  "f"
+ ],
+ "crowd3": [
+  "crowd3",
+  1.28,
+  "f"
+ ],
+ "crowd4": [
+  "crowd4",
+  1.32,
+  "m"
+ ],
+ "crowd5": [
+  "crowd5",
+  1.165,
+  "f"
+ ],
+ "crowd6": [
+  "crowd6",
+  1.28,
+  "f"
+ ],
+ "crowd7": [
+  "crowd7",
+  1.28,
+  "f"
+ ],
+ "crowd8": [
+  "crowd8",
+  1.18,
+  "m"
+ ],
+ "crowd9": [
+  "crowd9",
+  1.32,
+  "m"
+ ],
+ "crowd10": [
+  "crowd10",
+  1.395,
+  "f"
+ ],
+ "crowd11": [
+  "crowd11",
+  1.28,
+  "f"
+ ],
+ "crowd12": [
+  "crowd12",
+  1.239,
+  "m"
+ ],
+ "crowd13": [
+  "crowd13",
+  1.395,
+  "f"
+ ],
+ "Ingrid": [
+  "ingrid",
+  1.28,
+  "f"
+ ],
+ "Elias": [
+  "elias",
+  1.32,
+  "m"
+ ],
+ "Hedda": [
+  "hedda",
+  1.28,
+  "f"
+ ],
+ "Sigrid": [
+  "sigrid",
+  1.28,
+  "f"
+ ],
+ "Anton": [
+  "anton",
+  1.32,
+  "m"
+ ],
+ "Liv": [
+  "liv",
+  1.28,
+  "f"
+ ],
+ "Freya": [
+  "freya",
+  1.28,
+  "f"
+ ],
+ "Nils": [
+  "nils",
+  1.201,
+  "m"
+ ],
+ "Finn": [
+  "finn",
+  1.7,
+  "f"
+ ],
+ "Ada": [
+  "ada",
+  1.5,
+  "f"
+ ],
+ "kid Bo": [
+  "kid_bo",
+  1.75,
+  "f"
+ ],
+ "kid Wren": [
+  "kid_wren",
+  1.5,
+  "f"
+ ],
+ "From the freezer": [
+  "from_the_freezer",
+  1.32,
+  "m"
+ ],
+ "The Tollers": [
+  "the_tollers",
+  1.28,
+  "f"
+ ],
+ "Valley Post": [
+  "valley_post",
+  1.32,
+  "m"
+ ],
+ "A traveler": [
+  "a_traveler",
+  1.32,
+  "m"
+ ],
+ "Maplewood Falls Council": [
+  "maplewood_falls_council",
+  1.201,
+  "m"
+ ],
+ "Seed & Sundry": [
+  "seed___sundry",
+  1.32,
+  "m"
+ ],
+ "Old Mrs. Penn": [
+  "old_mrs__penn",
+  1.216,
+  "f"
+ ],
+ "From the kitchen": [
+  "dot_kessler",
+  1.28,
+  "f"
+ ],
+ "From the back room": [
+  "june_okafor",
+  1.395,
+  "f"
+ ],
+ "From the ovens": [
+  "rosie_albrecht",
+  1.395,
+  "f"
+ ],
+ "From the grill": [
+  "nora_finch",
+  1.28,
+  "f"
+ ],
+ "From the oven": [
+  "chef_auguste",
+  1.32,
+  "m"
+ ],
+ "From the projection booth": [
+  "winnie_crane",
+  1.344,
+  "f"
+ ],
+ "From the storeroom": [
+  "ray_hollis",
+  1.32,
+  "m"
+ ],
+ "Hob Larkin": [
+  "hob",
+  1.18,
+  "m"
+ ],
+ "the Yeti": [
+  "the_yeti",
+  1.18,
+  "m"
+ ]
+}

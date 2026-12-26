@@ -381,6 +381,7 @@ static func bubble_tex(icon: String) -> ImageTexture:
 ## Words over a visitor's head, typed in line by line (1.0 speak/drawOverhead for someone who is not a guest).
 class Say extends Label3D:
 	const CPS := 38.0
+	var who := "Hob"     ## whose voice (TalkType.CAST)
 	var lines: Array = []
 	var _line := ""
 	var _shown := 0.0
@@ -424,7 +425,7 @@ class Say extends Label3D:
 	func tick(dt: float) -> void:
 		if _line == "":
 			return
-		_shown = TalkType.step(_line, _shown, dt, CPS, global_position)
+		_shown = TalkType.step(_line, _shown, dt, CPS, global_position, TalkType.voice(who))
 		text = _line.substr(0, int(_shown))
 		_left -= dt
 		if _left <= 0.0:

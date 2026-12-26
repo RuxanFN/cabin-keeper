@@ -84,6 +84,7 @@ func light_it() -> bool:
 	GameState.n["wood"] = int(GameState.n.wood) - 1
 	GameState.n["pit"] = true
 	pops.restart()
+	Sfx.play("fire_light", global_position)
 	return true
 
 
@@ -100,7 +101,9 @@ func _process(dt: float) -> void:
 	embers.emitting = lit
 	smoke.emitting = lit
 	if lit:
+		Sfx.bed("bonfire", global_position + Vector3.UP * 0.4, 0.55, 3.0)
 		_pop -= dt
 		if _pop <= 0.0:
 			_pop = randf_range(1.5, 6.0)
 			pops.restart()
+			Sfx.play("fire_snow" if randf() < 0.12 else "fire_pop", global_position, randf_range(0.6, 1.0))

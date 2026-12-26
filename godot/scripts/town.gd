@@ -139,6 +139,8 @@ func _water() -> void:
 func _trees() -> void:
 	var spots := {}
 	for t in layout.get("trees", []):
+		if Station.covers(Vector3(float(t.x), float(t.y), float(t.z))):
+			continue
 		var kind = int(t.kind) if not (t.kind is String) else "Tree_young"
 		var b := Basis(Vector3.UP, float(t.r)).scaled(Vector3.ONE * float(t.s))
 		spots.get_or_add(kind, []).append(Transform3D(b, Vector3(float(t.x), float(t.y), float(t.z))))

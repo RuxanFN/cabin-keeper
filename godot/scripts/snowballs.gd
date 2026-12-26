@@ -224,6 +224,7 @@ func _physics_process(dt: float) -> void:
 		b.v += Vector3.DOWN * G * dt
 		b.t += dt
 		var to: Vector3 = a + b.v * dt
+		Swing.knock(get_tree(), to, b.v * 0.12, 0.35)   # a lantern or a sign it flies into
 		if _meets(b, a, to) or b.t > 6.0:
 			b.node.queue_free()
 			balls.remove_at(i)
