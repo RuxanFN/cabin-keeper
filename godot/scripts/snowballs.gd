@@ -11,6 +11,7 @@ const DRAW := 0.7          ## s after that to the longest throw
 const SPEED := Vector2(9.0, 16.0)   ## m/s, a toss and a full throw
 const LIFT := 0.07         ## how far above the crosshair it leaves (rad)
 const G := 9.8
+const DOWN := -0.75        ## rad: looking down farther than this you set it down
 const BODY := 0.34         ## m round a person's middle that counts as a hit
 const LASTS := {"out": 45.0, "in": 9.0, "body": 5.0}   ## s a mark stays
 const MARKS := 24
@@ -31,6 +32,8 @@ var _keeper: CharacterBody3D
 var _snow: Array[BoughSnow] = []
 var _bursts: Array = []    ## [crumbs, powder] pairs, used in turn
 var _n := 0
+var brush: BoughBrush     ## the boughs you push through
+var roll: RollSnow        ## the balls you roll
 var _rng := RandomNumberGenerator.new()
 var _meshes := {}
 
@@ -54,6 +57,10 @@ func _ready() -> void:
 			_meshes[String(mi.name)] = m
 		src.free()
 	Hands.carried["snowball"] = {"has": func(): return false, "build": _build_held, "name": "Snowball"}   # never in the hotbar: `Hands.extra` holds it
+	brush = BoughBrush.new(self)
+	add_child(brush)
+	roll = RollSnow.new(self)
+	add_child(roll)
 	for i in 3:
 		var c := Fx.crumbs(30, 0.9, 0.018, _white())
 		var pm := c.process_material as ParticleProcessMaterial
@@ -98,6 +105,9 @@ func scoop() -> bool:
 	_let_go = false
 	_keeper.hands.extra = "snowball"
 	Sfx.play("shovel_scrape", null, 0.35, 1.7)
+	if not GameState.g.get("snowmanTold"):
+		GameState.g["snowmanTold"] = true
+		get_tree().call_group("hud", "note", "Look down at the snow and let go to set it down. Walk into it to roll it bigger.")
 	return true
 
 
@@ -122,6 +132,8 @@ func on_snow() -> bool:
 ## Lets fly along the crosshair; `power` 0 a toss .. 1 a full throw.
 func throw(power: float) -> void:
 	var cam: Camera3D = _keeper.cam
+	if cam.rotation.x < DOWN and _put():
+		return
 	var b := cam.global_basis
 	var dir := (-b.z).rotated(b.x.normalized(), LIFT)
 	var from := cam.global_position + b.x * 0.18 - b.y * 0.1 - b.z * 0.7   # out past the mitten: nearer, it filled the view
@@ -129,6 +141,21 @@ func throw(power: float) -> void:
 	dir = (cam.global_position + dir * 12.0 - from).normalized()
 	launch(from, dir * lerpf(SPEED.x, SPEED.y, power), _keeper)
 	Sfx.play("whoosh", null, 0.4, 1.35)
+
+
+## Looking down at your feet you set it on the snow, to roll it (RollSnow). False if there is no snow there.
+func _put() -> bool:
+	var cam: Camera3D = _keeper.cam
+	var fwd := (-cam.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var at := _keeper.global_position + fwd * 0.75
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.8, at + Vector3.DOWN * 0.8)
+	q.exclude = [_keeper.get_rid()]
+	var hit_ := get_world_3d().direct_space_state.intersect_ray(q)
+	var tr := SnowTrails.inst
+	if hit_.is_empty() or tr == null or not (tr.is_snow(hit_.position) or SnowTrails.is_deep(String(hit_.collider.name))):
+		return false
+	roll.set_down(hit_.position)
+	return true
 
 
 func launch(from: Vector3, v: Vector3, who: Node3D) -> void:
@@ -225,7 +252,7 @@ func _physics_process(dt: float) -> void:
 		b.t += dt
 		var to: Vector3 = a + b.v * dt
 		Swing.knock(get_tree(), to, b.v * 0.12, 0.35)   # a lantern or a sign it flies into
-		if KnockOver.struck(get_tree(), a, to, b.v * 0.22):   # a mug, a jar: it goes over and the ball is spent
+		if KnockOver.struck(get_tree(), a, to, b.v * 0.22) or Icicles.struck(get_tree(), a, to, b.v):   # a mug goes over, an icicle snaps, and the ball is spent
 			_burst(a, -(b.v as Vector3).normalized())
 			b.t = 99.0
 		if b.t > 6.0 or _meets(b, a, to):
@@ -430,6 +457,13 @@ func _pines() -> Array:
 func _hit_tree(t: Dictionary, at: Vector3, v: Vector3) -> void:
 	hit = {"on": "tree", "at": at}
 	_burst(at, -v.normalized())
+	brush.knock(at, 5.0)
+	loosen(t, at, v * 0.06, 16)
+	Sfx.play("snow_thump", at, 1.0, _rng.randf_range(0.7, 0.8))
+
+
+## The snow on the boughs round `at` slides off, and off those below a moment later.
+func loosen(t: Dictionary, at: Vector3, v: Vector3, n: int) -> void:
 	if _snow.is_empty():
 		for i in 2:
 			var s := BoughSnow.new()
@@ -440,9 +474,8 @@ func _hit_tree(t: Dictionary, at: Vector3, v: Vector3) -> void:
 	var s: BoughSnow = _snow[0]
 	s.global_position = t.foot   # its ground is y 0
 	var p: Vector3 = at - t.foot
-	s.drop(p, 16, Vector3(0.45, 0.25, 0.45), v * 0.06, 0.95)
+	s.drop(p, n, Vector3(0.45, 0.25, 0.45), v, 0.95)
 	for i in 2:   # and the boughs below, a moment later
 		get_tree().create_timer(0.16 + 0.17 * i).timeout.connect(func():
 			var q := p * Vector3(1.0 + 0.12 * i, 0.72 - 0.24 * i, 1.0 + 0.12 * i)
-			s.drop(q, 9, Vector3(0.5, 0.2, 0.5), Vector3.ZERO, 0.75))
-	Sfx.play("snow_thump", at, 1.0, _rng.randf_range(0.7, 0.8))
+			s.drop(q, n / 2 + 1, Vector3(0.5, 0.2, 0.5), Vector3.ZERO, 0.75))

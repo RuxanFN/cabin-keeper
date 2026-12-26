@@ -237,6 +237,7 @@ const CLAY := {
 	"potty": ["Prop_portapotty"],
 	"coffee": ["Treat_coffee"],
 	"yarn": ["Toy_yarn"],
+	"roll": ["Snow_roll", "Snow_face", "Snow_body", "Snow_scarf"],
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],

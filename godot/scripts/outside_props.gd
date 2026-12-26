@@ -34,6 +34,7 @@ func _ready() -> void:
 	rocker = put("Prop_rocker", -.85, 4.15, .1, 1.0, .07)
 	_box(-1.2, -.5, 3.85, 4.5)   # it blocks, still, while the chair rocks in it
 	Rocking.on(rocker, 0.02)
+	add_child(Icicles.new(_icy))
 	add_child(IcicleDrips.new())   # slow drips off the icicles by the chimney and over the lit windows
 	put("Prop_bootmat", 2.0, 3.55, 0.0, 1.0, .07)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
@@ -51,6 +52,20 @@ func _ready() -> void:
 			_box(s[1] - s[5], s[1] + s[5], s[2] - s[5], s[2] + s[5])
 	for s in TUFTS:
 		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
+
+
+## For Icicles: every surface of the cabin with icicles in it, the winter's longer ones too.
+func _icy() -> Array:
+	var inn := get_parent()
+	var from: Array = InnDress.meshes(inn.find_child("Cabin_shell", true, false)) + InnDress.meshes(inn.find_child("Cabin_porch", true, false))
+	for w in get_tree().get_nodes_in_group("winter"):
+		from.append_array(w.ice())
+	var out := []
+	for mi: MeshInstance3D in from:
+		for s in mi.mesh.get_surface_count():
+			if InnDress.mat_name(mi, s) == "Ice":
+				out.append([mi, s])
+	return out
 
 
 var _src: Node

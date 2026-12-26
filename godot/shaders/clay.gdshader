@@ -12,6 +12,7 @@ uniform float rough = 0.78;
 uniform float metal = 0.0;
 uniform bool vertex_tint = false;
 uniform int stuff = 0;   // what a plain-coloured thing is made of: 1 wood, 2 stone. The baked models have theirs in their maps (clay_kit.py wood_tone, stone_tone_)
+uniform bool trodden = true;   // its snow takes the prints on the ground round it; a rolled ball does not (roll_snow.gd)
 uniform bool snowy = false;   // an outside model: the snow painted on it is real snow (ClayLook)
 varying vec3 cp;   // the model's own space, in metres
 varying vec3 cn;
@@ -23,7 +24,7 @@ void vertex() {
 	cp = VERTEX * s;
 	cn = NORMAL / s;
 	w_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (snowy && cp.y < LOW) {
+	if (snowy && trodden && cp.y < LOW) {
 		float dy = clay_dent(albedo_tex, UV, w_at);
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
 		w_at.y += dy;
@@ -72,7 +73,7 @@ void fragment() {
 	if (k > 0.0) {
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		vec3 glow;
-		clay_to_snow(k, w_at, cp.y < LOW, CAMERA_POSITION_WORLD, col, wn, r, glow);
+		clay_to_snow(k, w_at, trodden && cp.y < LOW, CAMERA_POSITION_WORLD, col, wn, r, glow);
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 		EMISSION = glow;
 	}

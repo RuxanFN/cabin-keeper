@@ -450,6 +450,11 @@ func _start_autopilot() -> void:
 			CheckRun.fail("snowballs: %s" % bad)
 		else:
 			print("snowballs: ok")
+		bad = await load("res://scripts/check_outside.gd").new().run(self, player, get_parent().get_node("Inn"))
+		if bad != "":
+			CheckRun.fail("outside: %s" % bad)
+		else:
+			print("outside: ok")
 		bad = await get_tree().get_first_node_in_group("sled_run").check(player, road)
 		if bad != "":
 			CheckRun.fail("sled run: %s" % bad)
