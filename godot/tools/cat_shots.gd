@@ -30,7 +30,8 @@ const SHOTS := [
 	["cat_lick.png", Vector3(.6, 0, .5), "sit", "lick", Vector3(.75, .35, .65), Vector3(.25, .15, -.15)],
 	["cat_mantel.png", Vector3(-.5, 0, -1.3), "sit", "mantel", Vector3(-.4, 1.9, -.3), Vector3(-.45, 1.65, -1.1)],
 	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.75, 0, 0), Vector3.ZERO],   # carried: the pitch you look down at
-	["cat_carried_level.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.05, 0, 0), Vector3.ZERO],
+	["cat_carried_down.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-1.3, 0, 0), Vector3.ZERO],   # as far down as you can look
+	["cat_carried_ahead.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.05, 0, 0), Vector3.ZERO],
 	["cat_carried_front.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.1, .25, .9), Vector3(0, .12, 0)],   # or, in her own space, from outside
 	["cat_carried_under.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(.55, -.35, .5), Vector3(0, .1, 0)],
 	["cat_carried_over.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.35, .6, -.25), Vector3(0, .1, 0)],
