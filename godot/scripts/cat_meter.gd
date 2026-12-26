@@ -49,8 +49,11 @@ func _process(_dt: float) -> void:
 		return
 	reset_size()
 	var p := PixelUi.px()
-	var vp := get_viewport_rect().size
-	position = Vector2(roundf((vp.x - size.x) / 2.0 / p) * p, roundf(vp.y * 0.72 / p) * p)
+	var vp := PixelHud.area(self)
+	var z := PixelHud.zoom()
+	scale = Vector2(z, z)
+	texture_filter = PixelHud.filter()
+	position = Vector2(roundf((vp.x - size.x) / 2.0 / p) * p, roundf(vp.y * 0.72 / p) * p) * z
 
 
 ## 0..1 of the hold.

@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 		_build()
 	reset_size()
 	var p := PixelUi.px()
-	position = Vector2(6 * p, floorf((get_viewport_rect().size.y - size.y) / p) * p - 6 * p)
+	position = Vector2(6 * p, floorf((PixelHud.area(self).y - size.y) / p) * p - 6 * p)
 	var n: Dictionary = GameState.n
 	visible = not n.is_empty()
 	if not visible:

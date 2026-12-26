@@ -10,6 +10,7 @@ const D := preload("res://data/guests_data.gd")
 const SAY_CPS := 38.0
 const INK := Color("33241F")
 const K := 3   ## canvas pixels an art pixel: the 16-pixel wish pictures are 48 wide, as in 1.0
+const UP := 192   ## canvas pixels more above, for a long speech: it grows up from the tail
 const GREEN := Color("6E9B5B")
 const AMBER := Color("E0A13C")
 const RED := Color("C9473A")
@@ -31,23 +32,25 @@ func _init(g: Guest = null) -> void:
 
 
 func _ready() -> void:
-	_font = load(PixelUi.UI_700) as Font   # 1.0 guestSays: 700 26px Nunito, not the pixel font
+	_font = PixelUi.pixel_font()
 	if _icons.is_empty():
 		for n in D.NEED_PX.values() + D.DISH_PX.values() + ["bowl", "onion", "mushroom", "milk", "potato"]:
 			_icons[n] = load("res://assets/px/%s.png" % n)
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(512, 192)
+	_vp.size = Vector2i(512, 192 + UP)
 	_vp.transparent_bg = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
 	_pen = Control.new()
 	_pen.size = Vector2(512, 192)
+	_pen.position.y = UP
 	_pen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_pen.draw.connect(_paint)
 	_vp.add_child(_pen)
 	_sp = Sprite3D.new()
 	_sp.texture = _vp.get_texture()
 	_sp.pixel_size = 1.3 / 512.0
+	_sp.offset.y = UP / 2.0
 	_sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_sp.shaded = false
 	_sp.no_depth_test = true
@@ -172,7 +175,7 @@ func _icon(icon: String, at: Vector2i) -> void:
 
 
 func _paint_speech() -> void:
-	var size := 26
+	var size := 8 * K
 	var lines := _wrap(speech_text, 440.0, size)
 	var w := 12
 	for l in lines:

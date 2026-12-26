@@ -42,6 +42,11 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	for s in [[1280, 720, 2], [1280, 800, 2], [1920, 1080, 2], [2560, 1440, 3], [3440, 1440, 3], [3840, 2160, 4], [800, 600, 2]]:
 		if PixelUi.step_for(Vector2i(s[0], s[1])) != s[2]:
 			return "the UI's pixel is %d at %dx%d, not %d" % [PixelUi.step_for(Vector2i(s[0], s[1])), s[0], s[1], s[2]]
+	for u in UpgradesData.UPGRADES:   # one line each, beside its picture and price
+		for t in [u.name, u.desc]:
+			var wide := PixelUi.pixel_font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			if wide > 200.0:
+				return "the shop's '%s' is %d art pixels wide: it wraps" % [t, wide]
 	g.up = {}
 	g.sale = null
 	g.coins = 0

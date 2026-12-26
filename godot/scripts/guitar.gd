@@ -455,28 +455,32 @@ func _show() -> void:
 	else:
 		var tune: Array = SONGS[song][1]
 		_title.text = SONGS[song][0]
-		_next.text = "%s  %d / %d" % [tune[step * 2], bars, tune[step * 2 + 1]]
-		var ahead := range(step + 1, mini(step + 4, tune.size() / 2)).map(func(i: int) -> String: return tune[i * 2])
+		_next.text = "%s  %d / %d" % [spoken(tune[step * 2]), bars, tune[step * 2 + 1]]
+		var ahead := range(step + 1, mini(step + 4, tune.size() / 2)).map(func(i: int) -> String: return spoken(tune[i * 2]))
 		_line.text = "Then " + ", ".join(ahead) if ahead else "Last one"
 	_dial.queue_redraw()
+
+
+## A chord's name as written: Silkscreen has no small letters, and Em must not read as E M.
+static func spoken(c: String) -> String:
+	return c if "maj" in c else c.replace("m", "min")
 
 
 ## Six chords round a chart of the one you hold: strings upright, low E on the left, a dot for each finger.
 func _draw_dial() -> void:
 	var p := float(PixelUi.px())
 	var font := PixelUi.pixel_font()
-	var names: Font = load(PixelUi.UI_800)   # Silkscreen has no small letters: Em and E, Am and A must not look alike
 	var want: String = SONGS[song][1][step * 2] if song >= 0 else ""
-	var write := func(t: String, at: Vector2, c: Color, f_ := font) -> void:   # centred on `at`
-		var w: float = f_.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p)).x
-		_dial.draw_string(f_, Vector2(roundf((at.x * p - w / 2.0) / p) * p, (at.y + 3.0) * p), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p), c)
+	var write := func(t: String, at: Vector2, c: Color) -> void:   # centred on `at`
+		var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p)).x
+		_dial.draw_string(font, Vector2(roundf((at.x * p - w / 2.0) / p) * p, (at.y + 3.0) * p), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p), c)
 	for i in 6:   # clockwise from the top left, as they are numbered
 		var c: String = WHEELS[wheel][i]
 		var at := [Vector2(24, 14), Vector2(75, 7), Vector2(126, 14), Vector2(126, 74), Vector2(75, 84), Vector2(24, 74)][i] as Vector2
 		var r := Rect2((at - Vector2(23, 7)) * p, Vector2(46, 14) * p)
 		_dial.draw_rect(r, PixelUi.OUTLINE)
 		_dial.draw_rect(r.grow(-p), PixelUi.GOLD if c == chord else PixelUi.LEAF_HI if c == want else PixelUi.PAPER_LINE)
-		write.call("%d  %s" % [i + 1, c], at, PixelUi.INK, names)
+		write.call("%d %s" % [i + 1, spoken(c)], at, PixelUi.INK)
 	var f := frets(chord)
 	var o := Vector2(60, 26)
 	var top := maxi(1, f.max() - 3)   # the chart's first fret

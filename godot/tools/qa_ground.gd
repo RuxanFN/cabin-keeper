@@ -484,7 +484,7 @@ func _ready() -> void:
 			last = g.position
 		print("QA DOOR end state %s after %.1f s, largest step per frame %.3f m" % [g.state, t, maxjump])
 		await _snap("door_3_seated.png")
-		g.say("Oh, it's lovely and warm in here. Thank you for letting me in!")   # the speech bubble in 1.0's Nunito
+		g.say("Oh, it's lovely and warm in here. Thank you for letting me in!")   # the speech bubble
 		var say := Visitors.Say.new()
 		inn.add_child(say)
 		say.position = g.position + Vector3(-0.9, 1.6, 0.6)

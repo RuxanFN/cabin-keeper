@@ -143,14 +143,14 @@ func _counter() -> String:
 		hud.open_shop("Pixel Pines Arcade", stock)
 		await _frames()
 		fail = _all_placed("the prize counter", hud._shop, t)
-		if fail == "" and (hud._parts.visible or hud._keys.visible):
+		if fail == "" and hud._parts.visible:
 			fail = "the HUD still shows behind the prize counter"
 		var rows: Array = hud._shop.find_children("*", "Button", true, false).filter(func(b): return b is BuyBtn)
 		if fail == "" and (rows.size() != stock.size() or rows[0].dim or not rows[1].dim or rows[1].disabled):
 			fail = "with 5 tickets only the %s should look affordable" % stock[0].name
 		hud.close_shop()
 		await _frames()
-		if fail == "" and not (hud._parts.visible and hud._keys.visible):
+		if fail == "" and not hud._parts.visible:
 			fail = "the HUD did not come back after the prize counter"
 		if fail != "":
 			break

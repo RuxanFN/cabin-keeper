@@ -88,7 +88,7 @@ func _ready() -> void:
 	pop.theme = PixelUi.theme()
 	pop.add_theme_stylebox_override("panel", PixelUi.theme().get_stylebox("panel", "PxNote"))
 	pop.add_theme_stylebox_override("hover", PixelUi.theme().get_stylebox("panel", "PxRowOn"))
-	pop.add_theme_font_override("font", load(PixelUi.UI_800))
+	pop.add_theme_font_override("font", PixelUi.pixel_font())
 	pop.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxReply"))
 	pop.add_theme_color_override("font_color", PixelUi.INK)
 	pop.add_theme_color_override("font_hover_color", PixelUi.GOLD_HI)
