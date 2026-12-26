@@ -32,12 +32,18 @@ static func step(h: int) -> int:
 	return clampi(21 + (h - 360) / 20, 21, 26)
 
 
+## The break between Continue's run and the rest of the menu.
+static func rest(h: int) -> int:
+	return clampi(6 + (h - 360) / 15, 6, 14)
+
+
 static func screen() -> Vector2i:
 	return (Engine.get_main_loop() as SceneTree).root.size / PixelUi.px()
 
 
 func fit() -> void:
-	custom_minimum_size = Vector2(BiscuitLogo.SIZE.x, step(screen().y) + (NOTE if note != "" else 0)) * PixelUi.px()
+	var h := screen().y
+	custom_minimum_size = Vector2(BiscuitLogo.SIZE.x, step(h) + (NOTE + rest(h) if note != "" else 0)) * PixelUi.px()
 
 
 func _draw() -> void:

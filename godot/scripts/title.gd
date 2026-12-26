@@ -28,6 +28,7 @@ var _view := "main"
 var _music: AudioStreamPlayer
 var _song: SongSign    ## what is playing, shown once as the music starts
 var _song_shown := false
+var _edge := Vector2(24, 12)   ## the logo's left and top, art pixels
 var _keeper := "f"
 var _saved := false
 var _busy := false
@@ -37,6 +38,8 @@ var settings_panel: SettingsPanel
 var _start_btn: MenuWord
 var _new_btn: Button
 var _settings_btn: Button
+var _menu: Array[MenuWord] = []
+var _ver: Label
 var _logo: BiscuitLogo   ## over the menu, on the main view only
 var _col: VBoxContainer
 var _family: CenterContainer   ## the credits' photo
@@ -177,6 +180,7 @@ func _process(dt: float) -> void:
 	if not _song_shown and far <= 0.0 and _ui.visible and _music.playing and _music.volume_db > -80.0 and not _busy:   # the splash has landed, and there is music to hear
 		_song_shown = true
 		_song = SongSign.new(SONG)
+		_song.margin = _edge
 		_ui.add_child(_song)
 		_ui.move_child(_song, _col.get_index())   # a page opens over it
 
@@ -213,6 +217,7 @@ func _build_ui() -> void:
 	PixelUi.fit(main, Vector2.ZERO, 0)   # the words keep their own distance (MenuWord.step)
 	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", _on_credits], ["Quit", func(): get_tree().quit()]]:
 		var b := MenuWord.new(e[0])
+		_menu.append(b)
 		b.pressed.connect(func():
 			if not _busy:
 				e[1].call())
@@ -609,7 +614,7 @@ func _fit_column() -> void:
 	var k := PixelUi.px()
 	_logo.visible = main
 	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
-	for b in _views.main.get_children():
+	for b in _menu:
 		b.fit()
 	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
 	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
@@ -617,6 +622,11 @@ func _fit_column() -> void:
 	var y := (vp.y - h) * 0.36 if main else maxf(minf(vp.y * 0.5 - UiStyle.u() * 24.0, vp.y - 10.0 * k - h), 16.0)
 	_col.position = (Vector2(maxf(vp.x * (0.058 if main else 0.07), 24.0 * k if main else 32.0), y) / k).floor() * k
 	_col.size = Vector2.ZERO   # shrink to the view that shows
+	if main:   # the song and the version keep the logo's margins (its picture has 2 empty pixels round it)
+		_edge = _col.position / k + Vector2(2, 2)
+		if _song:
+			_song.margin = _edge
+		_ver.position = Vector2(vp.x - _edge.x * k - _ver.size.x, vp.y - UiStyle.u() * 2.9)
 
 
 ## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
@@ -626,6 +636,7 @@ func _build_footer(vp: Vector2, u: float) -> void:
 	ver.position = Vector2(vp.x * 0.6, vp.y - u * 2.9)
 	ver.size.x = vp.x * 0.4 - u * 2.0
 	_ui.add_child(ver)
+	_ver = ver
 
 
 ## The menu comes up as the splash's camera lands (splash.gd hid it).
@@ -663,12 +674,12 @@ func _run_check() -> void:
 		await get_tree().process_frame
 	if not _song_shown:
 		return _fail("nothing named the song as the menu's music started")
-	var at := _song.position / _song.k()
-	if _song.text != SONG or not at.is_equal_approx(at.round()) or _song.size.x > 300 * _song.k() or _song.position.x + _song.size.x > get_tree().root.size.x:
+	var at := _song.position / PixelUi.px()
+	if _song.text != SONG or not at.is_equal_approx(at.round()) or _song.size.x > 300 * PixelUi.px() or _song.position.x + _song.size.x > get_tree().root.size.x:
 		return _fail("the song sign is off the art grid or the screen: %s, %s wide, reading '%s'" % [at, _song.size.x, _song.text])
 	if not (_start_btn.visible and _start_btn.text == "New game" and _start_btn.note == "" and not _new_btn.visible):   # --check uses its own scratch save, so there is none
 		return _fail("expected the first word to be New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
-	for b in _views.main.get_children():
+	for b in _menu:
 		if not PixelUi.spells(b.text) or PixelUi.width(b.text) * 2 + 24 > MenuWord.PLANK:
 			return _fail("'%s' has a letter the logo's alphabet lacks, or does not fit on its plank" % b.text)
 	var win := get_tree().root

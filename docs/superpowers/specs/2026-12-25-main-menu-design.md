@@ -16,6 +16,8 @@ logo lead and keep the inn in view.
   gamepad pick. Pressed, it dips a pixel and sheds snow.
 - "NIGHT 12, coin, 340" always shows under Continue, so nothing shifts when the pick moves. With no save, New game comes first
   and there is no such line.
+- After Continue and its line there is a small break; the menu stays one centred column. The song toast
+  lines up with the logo's top and side margin (Kevin, 2026-12-25).
 - Biscuit breathes slowly in whole pixels, with a rare ear or tail flick. Pixel smoke climbs from the
   chimney and Z's drift up from her head. Nothing blinks: her eyes stay shut and the Z's fade in and out.
 - The song toast has no board, snow or ropes: a small pixel record turning at 33 rpm and the song's name, over the scene. The
