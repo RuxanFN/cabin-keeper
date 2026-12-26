@@ -39,7 +39,7 @@ for i in range(6):
 g_ = whisk.vertex_groups.new(name='head'); g_.add(range(len(whisk.data.vertices)), 1, 'REPLACE'); md = whisk.modifiers.new('Rig', 'ARMATURE'); md.object = arm
 # her blink: the game's own painted lids
 bm = coat.data.materials[0]; n = bm.node_tree; nn, L_ = n.nodes.new, n.links.new; p = pbsdf(bm); src = next(q for q in n.nodes if q.type == 'TEX_IMAGE' and any(l.to_node.type == 'MIX' for l in q.outputs[0].links)).outputs[0]      # her colour alone: the vertex colours are the game's fur directions
-li = nn('ShaderNodeTexImage'); li.image = bpy.data.images.load(M + 'cat_tripo_cute_orange_tabby_cat_3d_model_basecolor.jpg_lids.png'); li.image.alpha_mode = 'CHANNEL_PACKED'
+li = nn('ShaderNodeTexImage'); li.image = bpy.data.images.load(M + 'cat_tripo_cute_orange_tabby_cat_3d_model_basecolor.png'); li.image.alpha_mode = 'CHANNEL_PACKED'      # Godot swaps the two names as it unpacks the .glb: this one holds the lids
 def math_(op, a, b=None):
     q = nn('ShaderNodeMath'); q.operation = op
     for i, v in enumerate((a, b)):
@@ -48,8 +48,27 @@ def math_(op, a, b=None):
         else: L_(v, q.inputs[i])
     return q.outputs[0]
 lv = nn('ShaderNodeValue'); lv.label = lv.name = 'Eyelids (0 open, 1 shut)'; at = nn('ShaderNodeMapRange'); at.inputs['From Min'].default_value = .2; L_(li.outputs[1], at.inputs[0])
-on = math_('MULTIPLY', math_('MULTIPLY', math_('GREATER_THAN', li.outputs[1], .02), math_('LESS_THAN', at.outputs[0], lv.outputs[0])), math_('GREATER_THAN', lv.outputs[0], .001))
-mx = nn('ShaderNodeMix'); mx.data_type = 'RGBA'; cs = [q for q in mx.inputs if q.type == 'RGBA']; L_(on, mx.inputs[0]); L_(src, cs[0]); L_(li.outputs[0], cs[1]); L_(next(q for q in mx.outputs if q.type == 'RGBA'), p.inputs['Base Color'])
+lid = lv.outputs[0]; at = at.outputs[0]
+def step_(v, lo, hi):
+    q = nn('ShaderNodeMapRange'); q.interpolation_type = 'SMOOTHSTEP'
+    for k, x in (('Value', v), ('From Min', lo), ('From Max', hi)):
+        if isinstance(x, (int, float)): q.inputs[k].default_value = x
+        else: L_(x, q.inputs[k])
+    return q.outputs[0]
+def mix_(f, a, b):
+    q = nn('ShaderNodeMix'); q.data_type = 'RGBA'; cs = [i for i in q.inputs if i.type == 'RGBA']; L_(f, q.inputs[0])
+    for i, v in zip(cs, (a, b)):
+        if isinstance(v, tuple): i.default_value = v
+        else: L_(v, i)
+    return next(o for o in q.outputs if o.type == 'RGBA')
+# as biscuit_fur.gdshader: the lid, its lash line, and its soft shadow on the eye
+AA = .025; shows = math_('MULTIPLY', math_('GREATER_THAN', li.outputs[1], .02), math_('GREATER_THAN', lid, .001))
+cover = math_('MULTIPLY', shows, math_('SUBTRACT', 1, step_(at, math_('SUBTRACT', lid, AA), math_('ADD', lid, AA))))
+shade = math_('MULTIPLY', math_('MULTIPLY', shows, .4), math_('MULTIPLY', step_(lid, 0, .25), math_('SUBTRACT', 1, step_(at, lid, math_('ADD', lid, .16)))))
+lash = math_('MULTIPLY', math_('MULTIPLY', step_(at, math_('SUBTRACT', lid, .05 + AA), math_('SUBTRACT', lid, .05 - AA)), step_(lid, .05, .4)), .85)
+L_(mix_(cover, mix_(shade, src, (0, 0, 0, 1)), mix_(lash, li.outputs[0], (.075, .028, .014, 1))), p.inputs['Base Color'])
+ro = p.inputs['Roughness']; q = nn('ShaderNodeMix'); q.data_type = 'FLOAT'; L_(cover, q.inputs[0]); L_(ro.links[0].from_socket, q.inputs[2]); q.inputs[3].default_value = .85; L_(q.outputs[0], ro)
+nm = next(n_ for n_ in n.nodes if n_.type == 'NORMAL_MAP'); L_(math_('SUBTRACT', 1, cover), nm.inputs['Strength'])
 p.inputs['Sheen Weight'].default_value = .25; p.inputs['Sheen Roughness'].default_value = .5; p.inputs['Sheen Tint'].default_value = (1, .72, .45, 1)      # light caught in the ends of her fur
 for fr in range(NF): lv.outputs[0].default_value = P['lid'][fr]; lv.outputs[0].keyframe_insert('default_value', frame=fr + 1)
 # a shut lid fills the hollow her eye lies in, as biscuit_fur.gdshader does: the vertex colours hold which way and how deep
