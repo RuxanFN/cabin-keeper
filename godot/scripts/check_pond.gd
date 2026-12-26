@@ -156,8 +156,8 @@ func _run() -> String:
 		return why
 	if not FishData.TYPES.has(k) or Pond.bag() != [k] or int(g.fish.total) != 1 or int(g.fish.caught.get(k, 0)) != 1 or GameState.n.fishStock != 1:
 		return "the catch %s came out as bag %s, fish %s, stock %s" % [k, Pond.bag(), g.fish, GameState.n.fishStock]
-	if _f.on or not _p.bucket.visible or _p.bucket_in.get_child_count() != 1:
-		return "after the catch: fishing on %s, bucket shown %s, fish in it %d" % [_f.on, _p.bucket.visible, _p.bucket_in.get_child_count()]
+	if _f.on or not _p.bucket.visible or _p.bucket_in._fish.size() != 1:
+		return "after the catch: fishing on %s, bucket shown %s, fish in it %d" % [_f.on, _p.bucket.visible, _p.bucket_in._fish.size()]
 	print("pond check: caught %s with the autopilot reel" % k)
 	# a cursor left in the corner while you hold the reel: the line snaps and nothing is caught
 	_f.autopilot = false

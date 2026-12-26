@@ -7,7 +7,7 @@ var _inn: Node3D
 var _p: Node3D
 var _tiles: Array[Image] = []
 
-const HELD := [["bowl", "bowl"], ["cup", "cup"], ["treat", "coffee"], ["food", "dinercoffee"], ["food", "cappuccino"], ["food", "cocoa"], ["food", "chili"]]
+const HELD := [["bowl", "bowl"], ["cup", "cup"], ["treat", "coffee"], ["food", "dinercoffee"], ["food", "cappuccino"], ["food", "cocoa"], ["food", "chili"], ["treat", "pancakes"], ["cookies", "cookies"], ["dough", "dough"], ["veg", "veg"]]   ## the last four: what rides loose (loose.gd)
 
 
 func _ready() -> void:
@@ -30,6 +30,10 @@ func _strip(key: String, id: String) -> void:
 	GameState.n["cup"] = key == "cup"
 	GameState.g["food"] = [{"id": id, "left": 3, "line": ""}] if key == "food" else []
 	GameState.n["treat"] = {"k": id, "left": 2, "q": "good"} if key == "treat" else null
+	GameState.n["cookies"] = 6 if key == "cookies" else 0
+	GameState.n["dough"] = key == "dough"
+	if key == "veg":
+		_inn.get_node("Cooking")._basket().assign(["potato", "carrot", "onion"])
 	GameState.n["sel"] = key
 	GameState.n["handsFree"] = false
 	_p.hands.held_key = "~"
@@ -79,7 +83,7 @@ func _run(id: String, what: String, secs: float, n: int, each: Callable) -> void
 			taken += 1
 			var img := get_viewport().get_texture().get_image()
 			var h := img.get_height()
-			img = img.get_region(Rect2i(int(img.get_width() * 0.42), int(h * 0.45), int(h * 0.55), int(h * 0.55)))
+			img = img.get_region(Rect2i(int(img.get_width() * (0.08 if id == "veg" else 0.42)), int(h * 0.45), int(h * 0.55), int(h * 0.55)))
 			img.resize(380, 380, Image.INTERPOLATE_LANCZOS)
 			_tiles.append(img)
 	print("liquid %s %s: the wave ran %.1f mm up the side (%.1f by the end), swirl %.2f" % [id, what, most, late, tw])

@@ -119,6 +119,18 @@ func _put(prop: String, x: float, z: float, ry := 0.0, sink := 0.03) -> Node3D:
 	return n
 
 
+## Hang the parts of `n` whose names start with one of `names` from a hook at `at`, all as one.
+func _hang(n: Node3D, at: Vector3, names: Array, opts: Dictionary) -> void:
+	var hook := Node3D.new()
+	hook.name = "SwingHook"
+	hook.position = at
+	n.add_child(hook)
+	for c in n.get_children():
+		if c != hook and names.any(func(k): return String(c.name).begins_with(k)):
+			c.reparent(hook)
+	Swing.hang(hook, opts)
+
+
 ## The top of the yard's ground (terrain, lane, banks) at (x, z), by a ray down onto the yard's colliders.
 func ground_y(x: float, z: float) -> float:
 	var space := get_world_3d().direct_space_state
@@ -168,6 +180,7 @@ func _lanterns() -> void:
 		light.shadow_enabled = false
 		var at := n.find_child("LightAt", true, false) as Node3D
 		(at if at else n).add_child(light)
+		_hang(n, Vector3(-0.56, 1.88, 0), ["LBail", "LBase", "LCandle", "LCap", "LCorner", "LFlame", "LPane", "LightAt"], {"length": 0.26, "damp": 0.5, "air": 0.22, "free": 0.3})
 		lamps.append({"light": light, "mats": _glow_mats(n, "LampGlass") + _glow_mats(n, "LuminFlame")})
 
 
@@ -215,6 +228,9 @@ func _sign() -> void:
 		at.add_child(spot)
 		spot.global_basis = Basis.looking_at(n.global_basis * Vector3(0, -cos(deg_to_rad(35.0)), -sin(deg_to_rad(35.0))))
 		lamps.append({"light": spot, "mats": _glow_mats(n, "LampGlass")})
+	var fixed := ["SPost", "SBarEnd", "SBarSnow", "SBar", "Lamp", "SignLightAt"]
+	var chained := n.get_children().map(func(c): return String(c.name)).filter(func(c): return not fixed.any(func(f): return c.begins_with(f)))
+	_hang(n, Vector3(0, 2.16, 0), chained, {"length": 0.5, "damp": 0.45, "air": 0.14, "most": 0.35, "axis": Vector3.RIGHT})
 	sign_open = n.find_child("SignOpen", true, false) as Node3D
 	sign_closed = n.find_child("SignClosed", true, false) as Node3D
 	for sx in [-0.95, 0.95]:

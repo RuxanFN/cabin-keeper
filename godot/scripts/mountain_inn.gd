@@ -261,6 +261,10 @@ func _ready() -> void:
 		var lqs: Node = load("res://tools/liquid_shots.gd").new()
 		lqs.dir = args[args.find("--liquid-shots") + 1]
 		add_child(lqs)
+	if "--motion-shots" in args:   # what swings, tumbles and slides (tools/motion_shots.gd)
+		var mos: Node = load("res://tools/motion_shots.gd").new()
+		mos.dir = args[args.find("--motion-shots") + 1]
+		add_child(mos)
 	if "--upgrade-shots" in args:   # the remodelled furniture, tree and props in their places (tools/upgrade_shots.gd)
 		var ups: Node = load("res://tools/upgrade_shots.gd").new()
 		ups.dir = args[args.find("--upgrade-shots") + 1]
