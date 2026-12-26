@@ -66,7 +66,7 @@ if KEY == 'rides':
         @part('Car' + nm, 1.6, 2600, .0036)
         def _(c, ca=ca, cb=cb):   # hangs from its pin at the origin
             body = wood(ca, cb, 4, .3); ang = lambda x, y: np.arctan2(y, x)
-            c.lathe([(0, -2.20), (.62, -2.20), (.80, -1.98), (.85, -1.30), (.80, -1.30), (.75, -1.94), (.58, -2.10), (0, -2.10)], lambda x, y, z: np.where(((z > -1.72) & (z < -1.60) | (np.abs(np.sin(ang(x, y) * 6)) < .10) & (z < -1.72))[:, None], rgb(WHITE), body(x, y, z)), r=.012)
+            c.lathe([(0, -2.20), (.62, -2.20), (.80, -1.98), (.85, -1.30), (.80, -1.30), (.75, -1.94), (.58, -2.10), (0, -2.10)], lambda x, y, z: np.where(((z > -1.72) & (z < -1.60) | (np.abs(np.sin(ang(x, y) * 6)) < .10) & (z < -1.72))[:, None], rgb(WHITE), body(x, y, z)), r=.012); c.cyl((0, 0, -2.12), .50, .05, oak(1), .01)
             c.torus((0, 0, -1.28), .83, .036, gold()); c.lathe([(.47, -2.1), (.77, -2.1), (.77, -1.66), (.47, -1.66)], oak(0), r=.010); c.lathe([(.46, -1.66), (.76, -1.66), (.76, -1.60), (.46, -1.60)], wood(0x8A3A44, 0x6E2C36, 6, .4), r=.018)   # a round bench with a cushion
             for i in range(4): a = math.radians(45 + 90 * i); c.rod((.81 * math.cos(a), .81 * math.sin(a), -1.30), (.80 * math.cos(a), .80 * math.sin(a), -.36), .026, BRASS)
             c.lathe([(0, -.10), (.99, -.40), (.99, -.36), (.45, -.14), (.10, -.02), (0, -.02)], lambda x, y, z: np.where((np.sin(ang(x, y) * 6) > 0)[:, None], body(x, y, z), rgb(WHITE)), r=.016)
@@ -101,7 +101,7 @@ if KEY == 'rides':
     @part('car_top', 1.6, 900, .0034, node=False)
     def _(c): c.lathe([(0, 5.85), (.46, 5.95), (.50, 6.05), (.30, 6.22), (.16, 6.4), (0, 6.4)], gold(), r=.03); c.ball((0, 0, 6.52), .20, red()); flag(c, (0, 0, 6.66), GOLD, .95, .62)
     @part('car_pole', 2.4, 260, .0034, node=False)
-    def _(c): c.P(lambda x, y, z: np.hypot(x - .006 * np.cos(z * 26), y - .006 * np.sin(z * 26)) - .026, BRASS, (-.04, .04, -.04, .04, .40, 3.5), .002); c.cyl((0, 0, .40), .085, .05, gold(), .015)
+    def _(c): c.P(lambda x, y, z: np.hypot(x, y) - .026, BRASS, (-.04, .04, -.04, .04, .40, 3.5), .002); c.cyl((0, 0, .40), .085, .05, gold(), .015)
     SEATS = [(4.35, i * 36) for i in range(10)] + [(2.75, 18 + i * 45) for i in range(8)]   # carnival.gd has the same list
     node('Carousel', ('car_top', Matrix()), *[('car_slice', turn('Z', i * 30)) for i in range(n)], *[('car_pole', turn('Z', a) @ to(0, -r, 0)) for r, a in SEATS])
     P_ = lambda r, a, z: (r * math.sin(math.radians(a)), -r * math.cos(math.radians(a)), z)
@@ -110,8 +110,8 @@ if KEY == 'rides':
     @part('car_step', 4.5, 700, .0036, node=False, hide=cutp)
     def _(c):
         w = wedge('Z', H2); s = math.sin(math.radians(H2))
-        for r, z, col in ((5.95, .12, oak(0)), (5.35, .22, oak(0))): c.P(lambda x, y, zz, r=r, z=z: np.maximum(np.maximum(np.hypot(x, y) - r, np.maximum(zz - z, -.5 - zz)), np.maximum(w(x, y, zz), 4.2 - np.hypot(x, y))), col, (-r * s - .02, r * s + .02, -r, -4.0, -.5, z), .01)
-        c.P(lambda x, y, z: np.maximum(ell(x, y, z, (0, -5.98, .02), (2.4, .30, .15)) - .02 * noise(x, y, z * 0, 5), w(x, y, z)), snowy, (-1.7, 1.7, -6.35, -5.5, -.1, .22), .03)
+        for r, z, col in ((5.98, .13, two(lambda x, y, z: np.hypot(x, y) > 5.86, GOLD, 0xA87A4C)), (5.35, .22, oak(0))): c.P(lambda x, y, zz, r=r, z=z: np.maximum(np.maximum(np.hypot(x, y) - r, np.maximum(zz - z, -.5 - zz)), np.maximum(w(x, y, zz), 4.2 - np.hypot(x, y))), col, (-r * s - .02, r * s + .02, -r, -4.0, -.5, z), .01)
+        c.P(lambda x, y, z: np.maximum(ell(x, y, z, (0, -6.16, .0), (2.4, .30, .10)) - .02 * noise(x, y, z * 0, 5), w(x, y, z)), snowy, (-1.7, 1.7, -6.52, -5.7, -.1, .16), .03)
     node('CarouselBase', *[('car_step', turn('Z', i * 30)) for i in range(n)])
 
     def horse(c, coat, coat2, mane, tack, tack2, antlers=False):   # its pole down through the saddle at x 0, y 0; z 0 is the middle of its travel, .95 over the deck; it looks -Y
@@ -241,7 +241,7 @@ if KEY == 'stalls':
         c.box((0, 0, .52), (1.25, .72, .42), red(), .04); sign(c, 'POPCORN', 1.05, .28, (0, -.37, .73), .115, red(), th=.04); c.box((0, 0, .93), (1.32, .80, .05), oak(0), .02)
         for g in (-1, 1): [c.box((g * .56, d * .30, .98), (.045, .045, .80), gold(), .012) for d in (-1, 1)]
         c.box((0, 0, 1.76), (1.24, .72, .07), gold(), .02); rng = np.random.default_rng(3)
-        c.P(lambda x, y, z: smax(ell(x, y, z, (0, .02, .98), (.60, .36, .36)) - .016 * np.abs(noise(x, y, z, 55)) - .010 * noise(x, y, z, 23), .97 - z, .01), lambda x, y, z: mix(paint(len(x), 0xF8E8B8), 0xE0B050, .55 * ss(noise(x, y, z, 48), .1, .9)), (-.55, .55, -.31, .33, .96, 1.40), .006)
+        c.P(lambda x, y, z: smax(ell(x, y, z, (-.17, .02, .98), (.41, .33, .34)) - .016 * np.abs(noise(x, y, z, 55)) - .010 * noise(x, y, z, 23), .97 - z, .01), lambda x, y, z: mix(paint(len(x), 0xF8E8B8), 0xE0B050, .55 * ss(noise(x, y, z, 48), .1, .9)), (-.55, .55, -.31, .33, .96, 1.40), .006)
         c.rod((0, .0, 1.76), (0, .0, 1.60), .02, IRON); c.lathe([(0, 1.44), (.13, 1.44), (.17, 1.62), (0, 1.62)], 0xA8ACAE, r=.015)
         for x in (-.52, .52): c.box((x, -.30, 1.0), (.02, .02, .7), gold(), .005)
         c.P(lambda x, y, z: smax((np.abs(x) - .78 * (1 - (z - 1.86) / .75)), np.maximum(np.maximum(1.86 - z, z - 2.36), np.abs(y) - .52 * (1 - (z - 1.86) / 1.0)), .03), lambda x, y, z: np.where((np.floor((x + 5) / .19) % 2 == 0)[:, None], rgb(RED), rgb(WHITE)), (-.80, .80, -.54, .54, 1.84, 2.40), .01)
@@ -289,10 +289,12 @@ if KEY == 'stalls':
     @part('DuckGold', 1.1, 900, .0034)
     def _(c): duck(c, 0xD8A018, 0xFFE48A, RED); c.ball((-.10, 0, .445), (.05, .02, .02), RED, .004); c.slab([(-.16, .43), (-.15, .52), (-.125, .47), (-.10, .54), (-.075, .47), (-.05, .52), (-.04, .43)], .03, GOLD, r=.006)
     @part('Plush', 1.0, 1500, .0036)
-    def _(c):   # a bear on a string, its loop at the origin
+    def _(c):   # a moose plush on a string (the arcade's prize too), its loop at the origin
         f = lumpy(0xB07C4C, 0x8A5A34, .5, 60); c.rod((0, 0, 0), (0, .01, -.12), .006, WHITE); c.ball((0, 0, -.22), (.10, .09, .092), f, .01); c.ball((0, 0, -.42), (.115, .10, .135), f, .02); c.ball((0, -.082, -.24), (.045, .035, .035), 0xE8CFA0, .004); c.ball((0, -.115, -.228), (.014, .010, .011), 0x2A1C18, .001); c.ball((0, -.075, -.42), (.075, .04, .09), 0xE8CFA0, .01)
         for g in (-1, 1): c.ball((g * .075, 0, -.145), (.036, .025, .036), f, .008); c.ball((g * .037, -.082, -.205), .011, 0x2A1C18, .001); c.ball((g * .125, -.02, -.37), (.038, .045, .080), f, .012); c.ball((g * .065, -.05, -.54), (.050, .070, .050), f, .012); c.ball((g * .032, -.085, -.315), (.035, .018, .026), RED, .003)
-        c.ball((0, -.09, -.315), .014, RED2, .002)
+        c.ball((0, -.09, -.315), .014, RED2, .002); c.ball((0, -.115, -.262), (.052, .050, .042), 0xD9B485, .012)
+        for g in (-1, 1):   # felt antlers
+            c.rod((g * .045, 0, -.150), (g * .125, 0, -.105), .015, 0xE8CFA0); c.ball((g * .155, 0, -.090), (.052, .014, .030), 0xE8CFA0, .008); [c.ball((g * x, 0, z), (.014, .012, .026), 0xE8CFA0, .008) for x, z in ((.125, -.062), (.155, -.055), (.188, -.062))]
 
     # ------------------------------------------------------------ what stands about
     @part('Pole', 3, 700, .0034)

@@ -5,10 +5,10 @@ class_name Fair
 const CLAY := preload("res://shaders/clay_vista.gdshader")
 const BULB := preload("res://shaders/fair_bulb.gdshader")
 const PRIORITY := -2          ## after the night fog's quad, like the fishing village: seen from afar
-const NIGHT := 2.6            ## the bulbs' level after dark
+const NIGHT := 1.9            ## the bulbs' level after dark
 const DAY := 0.75
 const OPEN := 9.0             ## sky hours the staff and the visitors are about: 9 AM...
-const CLOSE := 23.0           ## ...to 11 PM
+const CLOSE := 24.0           ## ...to midnight
 
 static var _clay := {}        ## a glb's own material -> ours
 static var bulbs: ShaderMaterial

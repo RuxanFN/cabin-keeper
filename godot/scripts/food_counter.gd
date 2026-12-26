@@ -11,7 +11,7 @@ const FAIR := ["fair", "popcart"]   ## the carnival's (carnival.gd), whose board
 const LIES := {
 	"diner": [Vector3(-0.2, 1.654, -4.36), 0.0], "cafe": [Vector3(0.3, 1.421, -5.12), 0.0], "bakery": [Vector3(-0.185, 1.341, -3.3), 0.0],
 	"icecream": [Vector3(-0.05, 1.421, -5.2), 0.0], "burger": [Vector3(-0.7, 1.117, -5.55), 0.0], "pizza": [Vector3(2.04, 1.357, -6.12), 0.0],
-	"fair": [Vector3(0.55, 1.10, 1.22), 0.0], "popcart": [Vector3(0.3, 0.985, 0.52), 0.0],
+	"fair": [Vector3(0.55, 1.10, 1.22), 0.0], "popcart": [Vector3(0.405, 0.985, 0.03), 0.0],
 	"cinema": [Vector3(3.52, 1.116, -2.75), -PI / 2], "gas": [Vector3(-2.6, 1.266, -2.1), PI / 2]}
 const PAGE := Rect2(-0.098, -0.088, 0.196, 0.236)   ## build_food.py's PAGE on the board, x across and z down it
 const PAGE_UP := 0.0132      ## just over the board's blank page

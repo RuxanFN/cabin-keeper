@@ -7,16 +7,16 @@ global uniform vec2 ck_fog_drive;
 uniform float level = 1.0;     // by the hour (fair.gd)
 uniform float chase = 0.35;    // how far a bulb dims as the wave goes by
 uniform float speed = 0.35;    // waves a second: slow, nothing flashes
-uniform float grow = 0.0011;   // m a bulb gains for every metre away
+uniform float grow = 0.0020;   // m a bulb gains for every metre away
 
 void vertex() {
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	VERTEX += NORMAL * min(max(d - 25.0, 0.0) * grow, 0.32);
+	VERTEX += NORMAL * min(max(d - 25.0, 0.0) * grow, 0.45);
 }
 
 void fragment() {
 	float wave = 0.5 + 0.5 * cos(TAU * (COLOR.a - TIME * speed));
-	ALBEDO = COLOR.rgb * level * (1.0 - chase * wave);
+	ALBEDO = pow(COLOR.rgb, vec3(1.7)) * level * (1.0 - chase * wave);
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * 0.10 * length(VERTEX);

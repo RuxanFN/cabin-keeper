@@ -127,6 +127,10 @@ func _ride_front(k: String, lib: Node) -> void:
 				Fair.block(_solid, c + Vector3(-2.28, 0.6, z), Vector3(2.64, 1.0, 0.12))
 			Fair.block(_solid, c + Vector3(-0.93, 0.6, 0), Vector3(0.1, 1.0, 3.4))   # nobody walks off the deck under a car
 			_lamps.append(Fair.lamp(self, c + Vector3(-3.0, 4.0, 0), 2.4, 12.0))
+			var hub := Fair.lamp(self, c + Vector3(-5.0, 11.75, 0), 4.5, 17.0)   # the whole wheel aglow, seen from the road
+			hub.distance_fade_begin = 260.0
+			hub.distance_fade_length = 60.0
+			_lamps.append(hub)
 		"carousel":
 			for q in [[5.95, 0.2], [5.35, 3.4]]:
 				var cs := CollisionShape3D.new()
@@ -137,6 +141,7 @@ func _ride_front(k: String, lib: Node) -> void:
 				cs.position = c + Vector3.UP * q[1] / 2.0
 				_solid.add_child(cs)
 			_lamps.append(Fair.lamp(self, c + Vector3(0, 3.0, 0), 3.0, 10.0))
+			_lamps.append(Fair.lamp(self, c + Vector3(1.6, 3.0, 7.2), 2.2, 8.0))   # the front: the horses going by, and Percival
 		"swing":
 			Fair.block(_solid, c, Vector3(3.0, 4.0, 3.0))
 			_lamps.append(Fair.lamp(self, c + Vector3(0, 5.2, 0), 3.2, 12.0))
@@ -168,12 +173,14 @@ func _stalls(lib: Node) -> void:
 		_block(x, -11.0, Vector3(0.14, 2.8, 2.7))
 	_block(-10.0, -12.3, Vector3(4.8, 2.8, 0.14))
 	_lamps.append(Fair.lamp(self, stand.position + Vector3(0, 2.3, 0.4), 2.6, 7.5))
+	_lamps.append(Fair.lamp(self, stand.position + Vector3(0, 3.4, 3.2), 1.6, 5.0))   # and one on its sign
 	var cart := _put(lib, "PopCart", 0.8, -8.0)
 	_block(0.8, -8.0, Vector3(1.5, 2.2, 0.85))
 	_lamps.append(Fair.lamp(self, cart.position + Vector3(0, 1.5, 0.9), 1.4, 5.0))
 	_booth = _put(lib, "WaterBooth", -9.0, 12.2, PI)
 	_block(-9.0, 12.2, Vector3(6.0, 3.2, 3.6))
 	_lamps.append(Fair.lamp(self, _booth.position + Vector3(0, 2.5, -0.9), 2.6, 7.0))
+	_lamps.append(Fair.lamp(self, _booth.position + Vector3(0, 3.6, -3.6), 1.6, 5.0))
 	water = FairWater.new(lib)
 	_booth.add_child(water)
 	for i in 6:   # what there is to win
@@ -266,16 +273,16 @@ func _crowd() -> void:
 			["The ducks don't mind. They've told me so."]]}]
 	var out := TownFolk.OUTFITS
 	people.walkers = [
-		{"look": FairPeople.look("hugo"), "name": "Hugo Fenn", "role": "Visitor", "path": [Vector2(-14.5, 1.6), Vector2(-9.4, -8.0), Vector2(-6.6, -2.0), Vector2(1.0, -5.6), Vector2(-5.0, 1.0)],
+		{"look": FairPeople.look("hugo"), "name": "Hugo Fenn", "role": "Visitor", "path": [Vector2(-14.5, 1.6), Vector2(-10.6, -8.0), Vector2(-5.2, -1.6), Vector2(1.4, -6.3), Vector2(2.0, 1.0)],
 			"stops": {1: [PI, 9.0], 3: [PI, 7.0]}, "say": [["I came for the wheel, and I've had three funnel cakes.", "I'll ride it tomorrow."], ["Is there sugar on my chin? There is, isn't there."]]},
-		{"look": FairPeople.look("georgie"), "kid": true, "speed": 1.15, "name": "Georgie", "role": "Six and three quarters", "path": [Vector2(4.6, -5.2), Vector2(9.6, -11.5), Vector2(10.4, 0.0), Vector2(7.6, 9.6), Vector2(-2.0, 2.2)],
+		{"look": FairPeople.look("georgie"), "kid": true, "speed": 1.15, "name": "Georgie", "role": "Six and three quarters", "path": [Vector2(10.8, -2.0), Vector2(9.8, -11.2), Vector2(10.4, 0.0), Vector2(7.6, 9.6), Vector2(5.6, 2.2)],
 			"stops": {1: [-PI * 0.75, 8.0], 3: [-PI / 4, 6.0]}, "say": [["I've been on the deer FOUR times. It's not a horse, it's a DEER."], ["If you hit the gold duck it goes PLOP. I've seen it."]]},
 		{"look": FairPeople.look("sunny"), "name": "Sunny Lark", "role": "Visitor", "path": [Vector2(-13.0, -1.6), Vector2(-8.0, 8.4), Vector2(-1.6, 2.6), Vector2(1.4, 9.9), Vector2(2.0, 1.4)],
 			"stops": {1: [0.0, 9.0], 3: [0.0, 7.0]}, "say": [["Listen, you can hear the organ all the way from the road. We just followed it."], ["Thirty-one at Splash Alley. I'm not leaving till I get my moose."]]},
 		{"look": FairPeople.look("wilhelmina"), "speed": 0.7, "name": "Wilhelmina Ash", "role": "Visitor", "path": [Vector2(-3.0, -1.5), Vector2(15.4, -1.8), Vector2(12.0, 1.6)],
 			"stops": {1: [PI / 2, 14.0]}, "say": [["My husband asked me to marry him at the top of that wheel. A different wheel. The same squeak."], ["You keep the little inn up the road, don't you? I can tell by the wood smoke."]]},
 		{"look": out[2], "path": [Vector2(-14.8, -2.0), Vector2(9.4, 1.8), Vector2(-3.0, 2.0)], "stops": {1: [0.0, 5.0]}},
-		{"look": out[8], "path": [Vector2(12.0, -2.4), Vector2(-11.2, -7.9), Vector2(-6.4, -3.0)], "stops": {1: [PI, 10.0]}}]
+		{"look": out[8], "path": [Vector2(12.0, -2.4), Vector2(-4.6, -3.0), Vector2(-9.6, -8.0), Vector2(-12.4, -4.4), Vector2(-4.0, -1.0)], "stops": {2: [PI, 10.0]}}]
 	people.sitters = []
 	for s in [["wheel", 1, 4], ["wheel", 8, 9], ["carousel", 2, 1], ["carousel", 6, 10], ["carousel", 12, 5], ["swing", 1, 11], ["swing", 3, 7], ["swing", 8, 0]]:
 		people.sitters.append({"look": out[s[2]], "on": rides[s[0]].seats[s[1]], "astride": s[0] == "carousel"})

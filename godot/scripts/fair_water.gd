@@ -179,7 +179,7 @@ func step(dt: float) -> void:
 			leave()
 	elif player:
 		left -= dt
-		hud.line("%d   %d" % [score, ceili(maxf(left, 0.0))])
+		hud.line("score %d   time %d" % [score, ceili(maxf(left, 0.0))])
 		if left <= 0.0:
 			_finish()
 		elif not GameState.ui_open and Input.is_action_just_pressed("interact"):

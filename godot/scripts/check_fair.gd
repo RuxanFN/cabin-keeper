@@ -95,7 +95,7 @@ static func _rides(road: Node3D, p: CharacterBody3D) -> String:
 		for i in 300:
 			r.step(DT)
 		r.get_off()   # early
-		if p.seated or r.rider or not p.hands.visible:
+		if p.seated or r.rider or not p.hands._layer.visible:
 			return "getting off the %s early went wrong" % k
 	return ""
 
@@ -113,9 +113,14 @@ static func _food(road: Node3D, p: CharacterBody3D) -> String:
 		shop.counter = Vector3(0.0, 0.1, 2.2)
 		c.add_child(shop)
 		shop.global_transform = stand.global_transform
-		stand.reparent(shop)
+		for mi: MeshInstance3D in stand.find_children("*", "MeshInstance3D", true, false):   # what the menu lies on
+			if not counter.is_ancestor_of(mi):
+				var m := MeshInstance3D.new()
+				m.mesh = mi.mesh
+				m.visible = false
+				shop.add_child(m)
+				m.global_transform = mi.global_transform
 		var why: String = await CheckTownFood._place(shop, k, p)
-		stand.reparent(c)
 		shop.queue_free()
 		if why != "":
 			return "%s: %s" % [k, why]

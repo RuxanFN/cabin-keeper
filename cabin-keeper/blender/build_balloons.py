@@ -72,9 +72,11 @@ def tone_(c, t): return sum(int(max(0, min(255, ((c >> s) & 255) * t))) << s for
 def _(c):   # the round boards a basket stands on, trodden clear; its target painted on; top at .10
     def col(x, y, z): r = np.hypot(x, y); q = woody(paint(len(x), 0xA87A4C), x, y, z); q = np.where((np.abs(r - 1.85) < .13)[:, None], rgb(RED), q); return np.where((np.abs((y / .26) % 1 - .5) > .47)[:, None], q * .55, q)
     c.P(lambda x, y, z: smax(np.hypot(x, y) - 2.25, np.abs(z + .10) - .20, .03), col, (-2.3, 2.3, -2.3, 2.3, -.3, .1), .01)
-    for i in range(18): a = i * tau / 18; c.ball((2.36 * math.cos(a), 2.36 * math.sin(a), .0), (.42, .42, .13 + .04 * math.sin(i * 7)), snowy, .10)
+    for i in range(18): a = i * tau / 18; c.ball((2.56 * math.cos(a), 2.56 * math.sin(a), .0), (.46, .46, .06 + .02 * math.sin(i * 7)), snowy, .10)
 @part('Stake', 1.4, 380, .0034)
 def _(c): c.rod((0, 0, -.2), (0, 0, .42), .045, oak(2), .040); c.torus((0, 0, .32), .052, .016, 0xC9A66A); c.torus((0, 0, .35), .052, .016, 0xC9A66A); c.ball((0, 0, .0), (.16, .14, .06), snowy, .03)
+@part('Guy', 2.6, 260, .0034)
+def _(c): c.rod((0, 0, 0), (0, 2.3, 0), .017, 0xC9A66A)   # a line from a stake to the basket, 2.3 long along +Y (Godot -Z)
 @part('WindPole', 4.2, 700, .0034)
 def _(c): c.rod((0, 0, -.3), (0, 0, 5.6), .070, cream(), .045); c.ball((0, 0, 5.68), .10, RED); c.cyl((0, 0, -.2), .24, .30, stony(0x8E8880, 0x6C6862), .05); c.ball((0, 0, .06), (.32, .30, .08), snowy, .05)
 @part('Sock', 2, 500, .0034)
@@ -103,6 +105,6 @@ def _(c):   # a spare bag rolled up in its canvas, straps round it
     c.P(lambda x, y, z: rbox(x, y, z, (0, 0, .30), (.75, .42, .30), .24) - .018 * noise(x, y, z, 9), lambda x, y, z: np.where((np.abs(x) > .62)[:, None], np.where((np.sin(np.arctan2(z - .3, y) * 5) > 0)[:, None], rgb(RED), rgb(GOLD)), lumpy(0xCDB98C, 0xA08A5E, .5, 9)(x, y, z)), (-.80, .80, -.48, .48, -.02, .64), .01); [c.P(lambda x, y, z, g=g: np.maximum(np.abs(rbox(x, y, z, (0, 0, .30), (.75, .42, .30), .24) - .012) - .018, np.abs(x - g * .36) - .035), 0x6A4526, (g * .36 - .05, g * .36 + .05, -.48, .48, -.04, .66), .004) for g in (-1, 1)]; c.ball((-.1, .04, .60), (.46, .28, .07), snowy, .05)
 @part('Step', 1.4, 500, .0036)
 def _(c): c.box((0, 0, 0), (.80, .62, .24), oak(0), .02); c.box((0, .15, .24), (.80, .32, .24), oak(0), .02)
-AT.update({'Envelope_Sunrise': (0, 0, MOUTH + .1), 'Basket': (0, 0, .1), 'Envelope_Pines': (13, 0, 2), 'Envelope_Quilt': (26, 0, 2), 'Envelope_Stars': (39, 0, 2), 'Mat': (0, 0, 0), 'Stake': (3, -3, 0), 'WindPole': (6, -14, 0), 'Sock': (6.05, -14, 5.2), 'Hut': (10, -14, 0), 'Crate': (13.5, -14, 0), 'Folded': (15.5, -14, 0), 'Step': (0, -1.0, .1), 'Flame': (0, 0, 2.6)})
+AT.update({'Envelope_Sunrise': (0, 0, MOUTH + .1), 'Basket': (0, 0, .1), 'Envelope_Pines': (13, 0, 2), 'Envelope_Quilt': (26, 0, 2), 'Envelope_Stars': (39, 0, 2), 'Mat': (0, 0, 0), 'Stake': (3, -3, 0), 'Guy': (3, -3.5, 0), 'WindPole': (6, -14, 0), 'Sock': (6.05, -14, 5.2), 'Hut': (10, -14, 0), 'Crate': (13.5, -14, 0), 'Folded': (15.5, -14, 0), 'Step': (0, -1.0, .1), 'Flame': (0, 0, 2.6)})
 K.extra = {'Flame': flames}
 K.build('carnival_balloons', 2048, {'all': ((14, -46, 12), (18, 0, 7)), 'basket': ((-2.8, -3.8, 2.5), (0, 0, 1.4)), 'in': ((0, .5, 1.75), (0, -1, 3.2)), 'hut': ((8, -20, 2), (10, -14, 1.6)), 'props': ((14, -18, 1.6), (13, -14, .6)), 'stars': ((39, -18, 5), (39, 0, 8.5))})

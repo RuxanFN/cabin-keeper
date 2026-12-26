@@ -1213,3 +1213,26 @@ Christian: whatever you buy to eat is really in your hands, and you order it off
 - **Eating** (`town_food.gd`): F takes a bite or a sip, three to finish. `g.food` holds what is left to eat and `g.togo` the boxes to carry home, both saved. **Boxes fill the pantry when you put them in it** (E at the pantry, `visitors.gd`), not when you pay. The firehouse chili, the police station's donuts and the doctor's lollipops keep their shop panel (`"food": true` in `shop.gd` `EAST`) and come into your hands the same way.
 - **Models:** `blender/build_food.py -- food` and `-- menus`, then `bash tools/tripo/vram.sh`. `<id>_0`, `_1`, `_2` are the whole thing and each bite; a cup is `_0` and `<id>_fill`, which sinks. Then `python tools/bake_food_icons.py <blender.exe>` for the menus' and hotbar's pictures (`assets/px/fd_*.png`).
 - **Pictures:** `-- --inn --qa-food <dir>` (`QA_FOOD=hold|menus`, `QA_ONLY=diner,pie`). **Check:** `-- --inn --check --only food` orders and finishes everything on every menu.
+
+## The carnival and the balloon field (Christian, 2026-12-25)
+Two places off the road outside town, on the land `data/map_sites.json` keeps for them (`MapSites`, `carnival` and `balloons`). Both are built by
+`Fair.prepare` on the road's worker thread and started by `Fair.open`; `mountain_road.gd` has only those two calls.
+- **Code:** `fair.gd` (materials, lamps by the hour, opening hours 9 AM to midnight), `carnival.gd` (the layout), `fair_ride.gd` (the three
+  rides), `fair_water.gd` (Splash Alley), `balloon_field.gd`, `fair_people.gd` (staff, visitors, riders; extends `RoadPeople`), `fair_hud.gd`.
+- **Models:** `cabin-keeper/blender/build_carnival.py -- rides|stalls`, `build_balloons.py`, both on `fair_kit.py`; the food is
+  `build_food.py -- fair`. Then import and `tools/tripo/vram.sh`. A wheel or carousel is one slice, sculpted once and turned round.
+- **People:** thirteen of their own, `tools/tripo/sculpt_carnival.py` (`carnival_<name>`): Clementine, Percival, Zeke, Bertie, Milo and Delphine
+  work the carnival, Amelie, Rufus and Tamsin the balloons, Hugo, Georgie, Sunny and Wilhelmina visit.
+- **Rides:** Sky Wheel (2 coins), carousel (1), chair swing (2). Every run is a fixed list of `legs`, so a ride always stops where the keeper got
+  on; the screen blinks dark for getting on and off, and E gets off early. A ride moves in `_physics_process` after the player (priority 10).
+- **Food:** `PLACES.fair` and `PLACES.popcart` in `data/menus.gd`, through the town's `FoodCounter` and `TownFood`. Popcorn is the cinema's.
+- **Splash Alley:** 40 s for a coin. Each 2 points is an arcade ticket, 40 points wins a moose plush (`g.prizes`). Best score: `g.carnBest`.
+- **Balloons:** four, each with its own quarter of the sky, so no two routes come near each other. The pilots take one up every 35-90 s,
+  never more than two at once, so one is always free. The keeper's flight (5 coins, `g.ballRides`) is 2 min 40 s and lands on its own mat. No
+  flights in a storm (`Planes.weather()`) or from 10:30 PM to 6 AM. `BalloonField.aloft` keeps the planes above them.
+- **Bulbs:** material `FairBulb`, `shaders/fair_bulb.gdshader`: colour per bulb, its place in the slow chase in alpha; it grows with distance so the
+  wheel shows from the road. Lit by the hour in `Fair.light`.
+- **Check:** `-- --road --check --only fair` (`check_fair.gd`): every ride to its end, every food bought and eaten, a round of the water game,
+  everyone's lines and walks, and a whole balloon flight, clear of the hills, the wheel, the viaduct and each other.
+- **Pictures:** `-- --road --fair-shots <dir>` (`tools/qa_fair.gd`; `FAIR_ONLY`, `FAIR_HOURS`, `FAIR_EVENT=fog`, `FAIR_PERF=1` for frame times,
+  `FAIR_HIDE=1` for the same views without either place).

@@ -118,14 +118,20 @@ func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
 	var body := StaticBody3D.new()   # the basket's own: it goes up with it
 	craft.add_child(body)
 	Fair.block(body, Vector3.ZERO, Vector3(1.75, 1.15, 1.45))
+	var ropes: Array = []
 	for i in 4:   # the lines that hold it down, only while it is on its mat
-		var c := i * TAU / 4.0 + PI / 4.0
+		var c := i * TAU / 4.0 + PI / 4.0 + craft.rotation.y
 		var st := _put(lib, "Stake", m.x + sin(c) * 3.1, m.y + cos(c) * 3.1, c)
-		st.name = "Stake%d" % i
+		var rim := craft.transform * Vector3(0.80 * signf(sin(c - craft.rotation.y)), 1.06, 0.66 * signf(cos(c - craft.rotation.y)))
+		var rope := Fair.piece(lib, "Guy")
+		add_child(rope)
+		rope.look_at_from_position(st.position + Vector3.UP * 0.33, rim)
+		rope.scale.z = rope.position.distance_to(rim) / 2.3
+		ropes.append(rope)
 	var step := _put(lib, "Step", m.x - way.x * 1.35, m.y - way.y * 1.35, craft.rotation.y)
 	step.position.y += FLOOR * 0.5
 	var b := {"name": spec[0], "craft": craft, "cloth": mis, "mat": sm, "flame": flame, "lamp": lamp, "body": body, "way": way, "far": float(spec[2]),
-		"home": craft.position, "yaw": craft.rotation.y, "top": UP, "t": -1.0, "who": "", "burn": 0.0, "wait": 0.0, "use": null, "crew": []}
+		"home": craft.position, "yaw": craft.rotation.y, "top": UP, "t": -1.0, "who": "", "burn": 0.0, "wait": 0.0, "use": null, "crew": [], "ropes": ropes}
 	for i in 60:   # over whatever stands highest under its round
 		var q := _round(b, i / 60.0)
 		var g: float = ground_at(q)
@@ -337,11 +343,13 @@ func _fly(b: Dictionary, dt: float) -> void:
 	var flick: float = b.burn * (0.9 + 0.1 * sin(_t * 31.0))
 	b.flame.visible = b.burn > 0.03
 	b.flame.scale = Vector3(1.0, 0.35 + 0.75 * flick, 1.0)
-	b.lamp.visible = b.burn > 0.03
-	b.lamp.light_energy = 2.2 * flick
 	var night := Fair.dusk(_hour)
+	b.lamp.light_energy = 2.2 * flick + 0.7 * night   # after dark a lantern hangs by the burner
+	b.lamp.visible = b.lamp.light_energy > 0.03
+	for r: Node3D in b.ropes:
+		r.visible = b.t < 0.0
 	for mi: MeshInstance3D in b.cloth:
-		mi.set_instance_shader_parameter("burn", lerpf(0.25, 1.0, night) * flick + 0.10 * night)
+		mi.set_instance_shader_parameter("burn", lerpf(0.25, 1.0, night) * flick + 0.16 * night)
 
 
 ## The keeper in the basket: a step to each side to look over the rim, the burner under a click. Returns how the burner burns.

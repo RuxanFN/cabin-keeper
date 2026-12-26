@@ -177,12 +177,14 @@ func _carry(dt: float) -> void:
 	rider.rotation.y += wrapf(yaw - _yaw, -PI, PI)
 	_yaw = yaw
 	var k: float = turned(clampf(t, 0.0, _run))[1]
+	if kind == "carousel":
+		rider.cam.position.x = 0.17   # past the brass pole, not into it
 	if not rider.blending():
 		var bob := float(GameState.settings.get("bob", 1.0))
 		var right := rider.global_basis.x
 		rider.cam.rotation.z = -asin(clampf(s.basis.y.dot(right), -1.0, 1.0)) * 0.6 * bob
 		if kind == "swing":
-			rider.cam.fov += 7.0 * k * bob
+			rider.cam.fov = float(GameState.settings.get("fov", 68.0)) + 7.0 * k * bob
 	_creak -= dt * k
 	if _creak <= 0.0:
 		_creak = randf_range(3.0, 6.0)
@@ -246,6 +248,7 @@ func get_off() -> void:
 func _off() -> void:
 	if is_instance_valid(rider):
 		rider.cam.rotation.z = 0.0
+		rider.cam.position.x = 0.0
 		rider.hands.set_shown(true)
 	rider = null
 	if kind == "wheel":
