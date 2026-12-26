@@ -438,8 +438,12 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Measured windowed with the town in: texture memory 4.6 GB at first, 3.8 GB with the people and animals done, 2.4 GB with the rest (all video memory
     4.5 GB to 3.1 GB in that last step).
   - Forgetting it fills the card (2026-12-25): the station, coach and map stand went in uncompressed, 960 MB instead of 240, and Main menu then New game on a
-    16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps. The curtain takes 1.7 GB of the
-    card, since `loading_train.gd` reaches 224 scripts and the village models they preload.
+    16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps.
+- **One copy of the game at a time on a 16 GB card (2026-12-25):** a copy needs about 11 GB of it, so with two open buffers fail (`VkResult error -2`), and Godot
+  or AMD's driver then crashes, often with no message (exit 0xc0000409). Before debugging a windowed crash, look for a second copy.
+- **The curtain's process loads as little as it can (2026-12-25):** its train (`loading_train.gd`) reaches 219 scripts, and everything they `preload` goes on the
+  card a second time, for as long as the game runs. The road's heavy models are therefore in `road_models.gd`, on a node of `mountain_road.tscn`: 454 MB for
+  the curtain instead of 2.1 GB. Preload no big model in a script with a `class_name`. `--title --check` fails if the village cliffs come in with it.
 - **Particles only on the main thread (2026-12-25):** Godot 4.7.2 crashes when two threads give an emitter a new kind of `ParticleProcessMaterial` at once (8 of 8
   in a bare scene; 12 of 12 fine one at a time). It crashed about half of all New games from the menu: the falls' spray was made on the worker that builds the
   zone, while the inn's fire and smoke were made on the main thread. Nothing in `prepare`, `prepare_zone` or `_dress` may set `process_material`; do it on

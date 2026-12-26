@@ -81,6 +81,11 @@ func _ready() -> void:
 		get_tree().create_timer(1.0).timeout.connect(func(): load("res://scripts/loading_train.gd").warm())
 	get_tree().create_timer(1.3).timeout.connect(GameState.load_ahead)   # the fade is over
 	if _check:
+		load("res://scripts/loading_view.gd")   # what the curtain's process loads: none of the zones' heavy models with it (road_models.gd)
+		if ResourceLoader.has_cached("res://assets/models/village_cliffs.glb"):
+			push_error("CHECK FAILED: the loading screen's scripts bring in the road's models, which cost the card 2 GB (road_models.gd)")
+			get_tree().quit(1)
+			return
 		Engine.time_scale = 4.0
 		_run_check.call_deferred()
 	elif "--ui-shots" in _args:   # UI parity pass: tools/ui_ref.mjs's title shots
