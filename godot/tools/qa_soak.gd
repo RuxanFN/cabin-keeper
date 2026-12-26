@@ -1,7 +1,7 @@
 extends Node
 ## Dev helper: `godot_console --path godot -- --inn --qa-soak <cycles>` plays inn -> Main menu -> Continue <cycles> times and prints the
 ## node, object, orphan, draw and memory counts after each trip, so growth between trips (leaks) shows. Added by MountainInn with the flag.
-## It saves the game each trip: run it on a copy of your save.
+## It saves the game each trip: run it on a copy of your save. `--qa-new`: a New game each time instead of Continue, once the road and town are in.
 
 var cycles := 5
 
@@ -18,7 +18,7 @@ func _ready() -> void:
 
 
 func _row(tag: String) -> void:
-	print("SOAK %s nodes=%d objects=%d orphans=%d res=%d mem=%.0fMB vram=%.0fMB draws=%d fps=%d" % [tag,
+	print("SOAK %s %s nodes=%d objects=%d orphans=%d res=%d mem=%.0fMB vram=%.0fMB draws=%d fps=%d" % [Time.get_time_string_from_system(), tag,
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
 		Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
@@ -36,8 +36,15 @@ func _wait_scene(name_part: String, secs := 40.0) -> bool:
 	return false
 
 
+func _world_in() -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 180000 and (LoadingScreen.covering or not get_tree().current_scene.get_node("World").settled()):
+		await get_tree().process_frame
+
+
 func run() -> void:
 	await get_tree().create_timer(4.0).timeout
+	await _world_in()
 	_row("start")
 	if cycles == 0:   # `--qa-soak 0`: stay in the inn at 4x speed for 150 s, guests and cars coming, counts every 15 s
 		Engine.time_scale = 4.0
@@ -60,11 +67,15 @@ func run() -> void:
 			print("SOAK ORPHANS BEGIN %d" % i)
 			print_orphan_nodes()
 			print("SOAK ORPHANS END")
-		get_tree().current_scene._on_start()
+		if "--qa-new" in OS.get_cmdline_user_args():
+			get_tree().current_scene._begin_new("f")
+		else:
+			get_tree().current_scene._on_start()
 		if not await _wait_scene("mountain_inn", 60.0):
 			print("SOAK FAIL: no inn after trip ", i)
 			get_tree().quit(1)
 			return
+		await _world_in()
 		await get_tree().create_timer(4.0).timeout
 		_row("inn%d" % i)
 	print("SOAK DONE")

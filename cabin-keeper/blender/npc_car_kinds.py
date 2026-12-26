@@ -87,6 +87,20 @@ def mascot(c):   # a chrome dart on the bonnet, a bead behind it
     p = c.on_top([(0, 1.66)])[0][0]; c.add(sweep('Mascot', [p + [0, .10, .014], p + [0, .04, .030], p + [0, -.06, .036], p + [0, -.15, .012]], [UP] * 4, oval(.022, .030, 8), CHROME))
     c.band('top', [(0, y) for y in np.linspace(1.48, .72, 10)], 1, .022, .010, CHROME, closed=False, step=.2)
 
+TAXI = material('TaxiLamp', 0xFFE3AE, .3)   # the game lights it (taxi.gd)
+def cab(c):   # a taxi: a checker band on each door, a lit sign on the roof
+    for sg, D in DOORS:
+        for i in range(22):
+            for j in (0, 1):
+                p, n = c.on_side([(.095 - i * .040, .784 + j * .040)], sg); R = Vector(n[0]).to_track_quat('X', 'Z').to_matrix()
+                c.add(bar('Check', (.010, .0404, .0404), Vector(p[0]), TRIM, 0x1E1B1C if (i + j) % 2 else 0xF6EBCF, .001, R), to=D)
+    top = c.on_top([(0, -.36)])[0][0][2]
+    c.add(bar('SignFoot', (.50, .13, .035), Vector((0, -.36, top + .008)), TRIM, 0x1E1B1C, .010), bar('SignLamp', (.44, .105, .125), Vector((0, -.36, top + .085)), TAXI, None, .026),
+          bar('SignCap', (.46, .12, .018), Vector((0, -.36, top + .152)), CHROME, None, .007))
+    for g in (-1, 1):
+        R = Matrix.Rotation(math.pi / 2, 4, 'X') if g < 0 else Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        c.add(lettering('SignWord', 'TAXI', .150, Matrix.Translation((0, -.36 + g * .0525, top + .083)) @ R, 0x1E1B1C, th=.002))
+
 def bed(c):   # the pickup's load bed: a steel floor, posts, slats, a chained tailgate, and what is on it
     y0, y1, w, z0, z1 = -.93, -2.00, .60, .52, 1.02; ym = (y0 + y1) / 2; cols = (ASH, 0xB98A52, 0xC4955A)
     c.add(bar('BedFloor', (2 * w + .04, y0 - y1, .04), Vector((0, ym, z0)), PAINT, None, .01), bar('BedHead', (2 * w + .06, .035, .42), Vector((0, y0, z0 + .20)), PAINT, None, .01), bar('Frame', (.70, y0 - y1 + .1, .14), Vector((0, ym, z0 - .10)), TRIM, 0x121213, .02))
@@ -180,3 +194,6 @@ CARS = {
         gutter=[(-.08, 1.473), (-.40, 1.492), (-.90, 1.48), (-1.12, 1.425)], seams=[(2, mirror([(1.80, 0), (1.74, .40), (1.2, .50), (.76, .58), (.74, 0)]), .07), (1, [(-.46, .52), (.46, .52), (.54, .74), (.52, .95), (-.52, .95), (-.54, .74)], .08), FLAP(-1.60, .72)],
         grille=[(-.24, .56), (.24, .56), (.31, .63), (.24, .70), (-.24, .70), (-.31, .63)], grille_r=.06, bars=('h', 3), lamp=(.640, .700, .108), blink=(.44, .60), tail=(.66, .66, .046), snow=[(-.48, .48, -1.28, -.08, 1.38), (-.56, .56, .60, .92, .86)]),
 }
+# The station's taxi (godot/scripts/taxi.gd): the saloon at work. Not one of the four the game picks from (npc_car_model.gd). You ride in it,
+# so its pillars are lined inside, where the others' are painted.
+CARS['taxi'] = dict(CARS['sedan'], plate='CAB 7', lined=True, seat=(0x3A2E2A, 0xE7C265, 0x3A2E2A), inside=[], extras=[visor, cab], snow=[(-.42, .42, -1.82, -1.36, .78)])

@@ -410,7 +410,18 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_night.gd").new())
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
-	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
+	var world := World.new(car, player)
+	add_child(world)   # the road and the town, streamed in (world.gd)
+	if GameState.arriving or "--arrival" in args:   # a new game: the train into Maplewood Falls first
+		add_child(Arrival.new(world))
+	if "--opening-shots" in args:   # pictures all through it (tools/opening_shots.gd)
+		var cut: Node = load("res://tools/opening_shots.gd").new()
+		cut.dir = args[args.find("--opening-shots") + 1]
+		add_child(cut)
+	if "--taxi-shots" in args:   # and of the map stand and the taxi after it (tools/taxi_shots.gd)
+		var ride: Node = load("res://tools/taxi_shots.gd").new()
+		ride.dir = args[args.find("--taxi-shots") + 1]
+		add_child(ride)
 	is_built = true
 	built.emit()
 	if "--bake-colliders" in args:

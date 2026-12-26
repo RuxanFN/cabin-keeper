@@ -40,6 +40,8 @@ static func wrong(road: Node3D) -> String:
 		var s := vista.find_child(n + "Spray", true, false) as FallsSpray
 		if s == null or s.find_children("*", "GPUParticles3D", true, false).size() < 4:
 			return "falls: %s does not splash" % n
+		if s.find_children("*", "GPUParticles3D", true, false).any(func(p): return p.process_material == null):
+			return "falls: %s has spray with no material (FallsSpray._puffs gives it on ready)" % n
 		roar += int(s.voice != null and s.voice.stream != null)
 	if roar != 2:
 		return "falls: %d of the 2 roars outside the town" % roar
