@@ -1373,7 +1373,7 @@ vista.append(shore)
 # here they become a fine grid, decimated on export into clean low-poly facets that keep their detail on the ridges.
 sys.path.insert(0, HERE)
 import build_mountains as MT
-def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0, base=None):
+def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0, base=None, clear=None):
     # Vertex colour: R = concavity (0 gully, .5 flat, 1 crest), G = height / H, B = snow field (snow above .5), A = deep snow
     # (1) or wind-scoured (0): read by vista.gdshader.
     rr = random.Random(seed)
@@ -1393,7 +1393,9 @@ def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.
     Z, gl, gf = MT.gullies(Z, WX, WZ, H, cell, t_dir, n_dir, ds_x, ds_y, closed, seed)
     env = sm(-.9 * H, -.3 * H, Y) * sm(1.5 * H, 1.15 * H, Y)             # front and back roll down under the haze
     if not closed: env = env * sm(0, H * 1.2, X) * sm(L, L - H * 1.2, X)
+    if clear: env = env * sm(clear['r'] + 8, clear['r'] + 60, np.hypot(WX - clear['x'], WZ - clear['z']))   # off a levelled lot
     Z = Z * env - (1 - env) * H * .3
+    Z -= 70 * sm(SITES['mine']['r'] + 26, SITES['mine']['r'] + 14, np.hypot(WX - SITES['mine']['x'], WZ - SITES['mine']['z']))   # and under the mine's cavern, 30 m down
     field, deep, conc = MT.snow(Z, gl, gf, H, ds_x, ds_y, closed, WX, WZ, t_dir, n_dir, seed, H * snow_line, H * .1, bias)
     R = np.clip(.5 + .35 * gl - .25 * conc, 0, 1)
     Zw = Z if base is None else Z + base(WX, WZ)                            # set on the ground under it (the pass's peaks)
@@ -1438,7 +1440,7 @@ vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('M
 # the high pass's peaks (PEAK_R): a horn over the north side, two summits over the south, set on the flank (height_at)
 _hb = np.vectorize(lambda x, z: height_at(float(x), float(z))[0])
 vista.append(massif('Vista_ridgeQ', PASS_SADDLE, PEAK_R, PEAK_A[0], PEAK_A[1], PEAK_H, 22, mat('MassifQ', 0x4A566C, .95), False,
-                    [(193, 'horn'), (350, 'twin')], .3, .22, base=lambda X, Z: _hb(X, Z) - 2.0))
+                    [(193, 'horn'), (350, 'twin')], .3, .22, base=lambda X, Z: _hb(X, Z) - 2.0, clear=SITES['mine']))
 # the mine's mountain: a wall of rock round the south and west of its lot, over where the ground sinks into the haze
 MINE_R, MINE_A, MINE_H = 98.0, (232.0, 392.0), 72.0
 vista.append(massif('Vista_ridgeM', (SITES['mine']['x'], SITES['mine']['z']), MINE_R, MINE_A[0], MINE_A[1], MINE_H, 27, mat('MassifM', 0x4A566C, .95), False,

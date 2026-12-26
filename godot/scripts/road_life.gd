@@ -218,35 +218,6 @@ func _chips(at: Vector3) -> CPUParticles3D:
 
 # ------------------------------------------------------------------------------------------------------------- shared posing
 
-## Lift or drop the person so their lowest sole rests on the flat plane at `y` (the ice, a cleared yard: no terrain probe there).
-func _plant(r: Dictionary, y: float) -> void:
-	var low = INF
-	for w: Vector3 in _soles(r):
-		low = minf(low, w.y)
-	if low < INF:
-		(r.root as Node3D).global_position.y += y - low
-
-
-## Put a held thing in hand `i`, its long way (+Y) along `up`, its front (+Z) turned toward `front`.
-func _hold(item: Node3D, r: Dictionary, i: int, up: Vector3, front: Vector3) -> void:
-	var y = up.normalized()
-	var x = y.cross(front).normalized()
-	if x.length() < 0.1:
-		x = y.cross(Vector3.FORWARD).normalized()
-	item.global_transform = Transform3D(Basis(x, y, x.cross(y)), _hand(r, i))
-
-
-## The way the forearm `i` points out of the fist (elbow to hand).
-func _fore(r: Dictionary, i: int) -> Vector3:
-	return -((r.elbows[i] as Node3D).global_basis.y).normalized()
-
-
-func _face(r: Dictionary, at: Vector3, fwd: Vector3) -> void:
-	var root: Node3D = r.root
-	root.global_position = global_transform * at
-	root.global_rotation = Vector3(0, atan2(fwd.x, fwd.z), 0)
-
-
 func _turn_to_car(r: Dictionary, s: Dictionary, dt: float) -> void:   ## while talking, turn the head-on yaw to the car
 	if not s.get("talk", false):
 		return

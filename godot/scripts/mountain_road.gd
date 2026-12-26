@@ -50,6 +50,7 @@ var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on 
 var _flames: Array[OmniLight3D] = []
 var _probe: ReflectionProbe
 var village: FishingVillage
+var mine: CrystalMine
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -79,6 +80,10 @@ func prepare_zone() -> void:
 	village.build(props_at)
 	_draw_distances(village)
 	add_child(village)
+	mine = CrystalMine.new()   # Glimmer Hollow and the yeti's den (crystal_mine.gd)
+	mine.build(props_at)
+	_draw_distances(mine)
+	add_child(mine)
 	_scatter_scenery()
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
@@ -705,6 +710,7 @@ func finish_zone() -> void:
 	_apply_weather()
 	_light_props()
 	village.open()
+	mine.open()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
@@ -802,7 +808,7 @@ func _light_props() -> void:
 		var lamp_scene: Node = m.get_parent()
 		while lamp_scene and not lamp_scene.has_method("lit"):
 			lamp_scene = lamp_scene.get_parent()
-		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m)):
+		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m) or mine.is_ancestor_of(m)):
 			continue   # streetlight.tscn brings its own light (lamp.gd lights it at dusk); the far village's porch lamps glow without one
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
