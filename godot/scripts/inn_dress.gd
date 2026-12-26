@@ -977,3 +977,4 @@ func _tree_glow() -> void:
 				mat.emission = Color("FFB830") if n == "Star" else mat.albedo_color
 				mat.emission_energy_multiplier = k
 				m.set_surface_override_material(i, mat)
+	tree.add_child(XmasTree.new())

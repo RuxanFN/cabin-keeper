@@ -15,6 +15,7 @@ var SPOTS := {
 	"porch": [Vector3(-1.0, 1.5, 8.2), Vector3(-0.6, 2.2, 5.3), 50.0, func(): Swing.knock(get_tree(), _at(-0.6, 2.2, 5.3), Vector3(0, 0, 1.0), 4.0)],
 	"chimes": [Vector3(3.0, 1.7, 6.0), Vector3(3.5, 2.2, 4.55), 35.0, func(): Swing.knock(get_tree(), _at(3.5, 2.2, 4.55), Vector3(0.7, 0, 0.3), 1.0)],
 	"pot": [Vector3(0.5, 1.25, -0.9), Vector3(0.38, 0.8, -2.5), 45.0, func(): Swing.knock(get_tree(), _at(0.38, 0.6, -2.5), Vector3(0.9, 0, 0.3), 1.0)],
+	"tree": [Vector3(2.3, 1.4, 1.5), Vector3(3.2, 1.0, 2.25), 40.0, func(): _brush_tree()],
 	"dock": [], "lane": [], "board": [], "sauna": []}
 
 
@@ -128,3 +129,9 @@ func _lantern() -> void:
 	await get_tree().create_timer(0.08).timeout
 	tiles.append(await _tile())
 	_save("lantern", tiles)
+
+
+func _brush_tree() -> void:
+	var x: XmasTree = _inn.find_child("Item_xmastree", true, false).get_children().filter(func(c): return c is XmasTree)[0]
+	for i in 20:
+		x.brush(_at(2.5 + i * 0.03, 0, 1.7 + i * 0.02), "shot", 1.8, 1.0 / 60.0)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## `--check` for what hangs (swing.gd): a hook that sets off leaves its lantern behind, it swings past when the hook stops and comes to
-## rest, a board on chains swings one way only, nothing leans past its stop, wind holds it out, a knock reaches only what is near.
+## rest, a board on chains swings one way only, nothing leans past its stop, wind holds it out, a knock reaches only what is near. And the cloth on people (cloth_sway.gd).
 
 
 func run(tree: SceneTree) -> String:
@@ -61,4 +61,40 @@ func _run(tree: SceneTree, g: Node3D) -> String:
 		return "a 4 m/s wind leans it %.3f" % sum
 	(board.get_parent() as Node3D).position = Vector3(6, 0, 0)
 	Swing.knock(tree, Vector3(0, -0.2, 0), Vector3(1, 0, 0), 1.0)
-	return "" if blown._kick.x > 0.5 and board._kick == Vector3.ZERO else "a knock went astray (%s, %s)" % [blown._kick, board._kick]
+	if blown._kick.x <= 0.5 or board._kick != Vector3.ZERO:
+		return "a knock went astray (%s, %s)" % [blown._kick, board._kick]
+	return _cloth(g)
+
+
+## A coat trails its wearer, swings on when they stop and hangs true again; the scarf never goes into the chest; every scarf has its own bone.
+func _cloth(g: Node3D) -> String:
+	for key: String in ClothSway.TAILS.keys() + ClothSway.TIPS.keys():
+		if not ResourceLoader.exists("res://assets/models/tripo/%s.glb" % key):
+			return "no one is called %s" % key
+	var who := Guest.new()
+	who.data = {"look": {"tripo": "pip", "coat": 0x8E3B35}, "key": "pip", "name": "pip"}
+	g.add_child(who)
+	who.build()
+	var c: ClothSway = null
+	for n in who.find_children("*", "", true, false):
+		if n is TripoSkin:
+			c = n.sway
+	if c == null or c._scarf < 0 or c._tip < 0 or c._hems.size() != 2:
+		return "Pip has no loose scarf, hem or bobble"
+	var z := 0.0
+	var back := 0.0
+	var fore := 0.0
+	for i in 240:   # walks off toward +z for a second, then stands
+		z += 1.2 / 60.0 if i < 60 else 0.0
+		c._swing(Transform3D(Basis.IDENTITY, Vector3(0, 0, z)), 1.0 / 60.0)
+		if i < 60:
+			back = minf(back, c.hem.y)
+		else:
+			fore = maxf(fore, c.hem.y)
+		if c.hem.length() > 0.17 or c.tail.length() > 0.14 or c.tip.length() > 0.51:
+			return "cloth swung past its stop: hem %s, scarf %s, bobble %s" % [c.hem, c.tail, c.tip]
+	if back > -0.05 or fore < 0.01:
+		return "the coat hardly moves: %.3f walking, %.3f on stopping" % [back, fore]
+	if c.hem.length() + c.tip.length() + c.tail.length() > 0.02:
+		return "3 s later the cloth still leans: hem %s, scarf %s, bobble %s" % [c.hem, c.tail, c.tip]
+	return ""
