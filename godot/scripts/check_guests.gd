@@ -280,6 +280,15 @@ func _run(gs: Guests, player: Node3D) -> String:
 	await get_tree().create_timer(1.0).timeout
 	if a.needs.food.t >= t0:
 		return "patience did not run down (%.2f)" % a.needs.food.t
+	t0 = a.needs.food.t
+	a.update_needs(1.0, 0.0)
+	var full: float = t0 - a.needs.food.t
+	GameState.settings["gentle"] = true
+	t0 = a.needs.food.t
+	a.update_needs(1.0, 0.0)
+	GameState.settings["gentle"] = false
+	if absf((t0 - a.needs.food.t) - full * Guest.GENTLE) > 0.01:
+		return "gentle mode took %.2f of patience, not a quarter of %.2f" % [t0 - a.needs.food.t, full]
 	# half the wait gone and no bowl: their tummy growls, and not before
 	Sfx.played.erase("tummy")
 	a._rumble(100.0, 0.6)

@@ -14,7 +14,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -115,6 +115,8 @@ func _build_pane(t: Array) -> void:
 					Quality.display()))
 			"#invy":
 				pane.add_child(_toggle_row("Invert look", func(): return GameState.settings.get("invY", false), func(on): GameState.settings["invY"] = on))
+			"#gentle":
+				pane.add_child(_toggle_row("Patient guests", func(): return GameState.settings.get("gentle", false), func(on): GameState.settings["gentle"] = on))
 			"#keeper":
 				pane.add_child(_toggle_row("Keeper", func(): return GameState.g.get("keeper", "f") == "m", func(on): GameState.g["keeper"] = "m" if on else "f"))
 			_:
