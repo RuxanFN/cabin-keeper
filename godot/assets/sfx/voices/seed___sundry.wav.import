@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://doxgy4y1oi05v"
+path="res://.godot/imported/seed___sundry.wav-460b964b26d8d5a8143742f15b4beb02.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/seed___sundry.wav"
+dest_files=["res://.godot/imported/seed___sundry.wav-460b964b26d8d5a8143742f15b4beb02.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0

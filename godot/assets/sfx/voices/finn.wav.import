@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://lr2dg24050v6"
+path="res://.godot/imported/finn.wav-020b7918a1b515fa3f129cb1ea8707b9.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/finn.wav"
+dest_files=["res://.godot/imported/finn.wav-020b7918a1b515fa3f129cb1ea8707b9.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0

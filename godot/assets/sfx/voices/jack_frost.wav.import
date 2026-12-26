@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://r1v141ng4ihf"
+path="res://.godot/imported/jack_frost.wav-ee2d3aeafc431b4aa5c8272e9092b82d.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/jack_frost.wav"
+dest_files=["res://.godot/imported/jack_frost.wav-ee2d3aeafc431b4aa5c8272e9092b82d.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0

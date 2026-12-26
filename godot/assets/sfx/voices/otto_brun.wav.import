@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://c5wqim8a8fxl4"
+path="res://.godot/imported/otto_brun.wav-67e028c0790bf11bc62e68600d66c831.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/otto_brun.wav"
+dest_files=["res://.godot/imported/otto_brun.wav-67e028c0790bf11bc62e68600d66c831.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0

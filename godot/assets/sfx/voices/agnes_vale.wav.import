@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://sv68y7eyi2mk"
+path="res://.godot/imported/agnes_vale.wav-244ae8e19478f3ed8ce724b352b47db9.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/agnes_vale.wav"
+dest_files=["res://.godot/imported/agnes_vale.wav-244ae8e19478f3ed8ce724b352b47db9.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0

@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://cs65qtwkiacs5"
+path="res://.godot/imported/dutch_lindqvist.wav-8933117d5bc9dbc9f3cc57ac1ad38b2e.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/dutch_lindqvist.wav"
+dest_files=["res://.godot/imported/dutch_lindqvist.wav-8933117d5bc9dbc9f3cc57ac1ad38b2e.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0

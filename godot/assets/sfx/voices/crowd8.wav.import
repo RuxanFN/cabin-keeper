@@ -2,7 +2,23 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://nk1lmk4oaqu4"
+path="res://.godot/imported/crowd8.wav-41f79c28b7e91a29d5207d19dd6a13cc.sample"
+
+[deps]
+
+source_file="res://assets/sfx/voices/crowd8.wav"
+dest_files=["res://.godot/imported/crowd8.wav-41f79c28b7e91a29d5207d19dd6a13cc.sample"]
 
 [params]
 
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
 compress/mode=0
