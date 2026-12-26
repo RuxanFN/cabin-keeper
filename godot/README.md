@@ -437,6 +437,13 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Reading a map on the CPU needs `Image.decompress()` first, as `TripoSkin.smooth_eyes` and `tripo_lids.gd` do.
   - Measured windowed with the town in: texture memory 4.6 GB at first, 3.8 GB with the people and animals done, 2.4 GB with the rest (all video memory
     4.5 GB to 3.1 GB in that last step).
+  - Forgetting it fills the card (2026-12-25): the station, coach and map stand went in uncompressed, 960 MB instead of 240, and Main menu then New game on a
+    16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps. The curtain takes 1.7 GB of the
+    card, since `loading_train.gd` reaches 224 scripts and the village models they preload.
+- **Particles only on the main thread (2026-12-25):** Godot 4.7.2 crashes when two threads give an emitter a new kind of `ParticleProcessMaterial` at once (8 of 8
+  in a bare scene; 12 of 12 fine one at a time). It crashed about half of all New games from the menu: the falls' spray was made on the worker that builds the
+  zone, while the inn's fire and smoke were made on the main thread. Nothing in `prepare`, `prepare_zone` or `_dress` may set `process_material`; do it on
+  `ready`, as `FallsSpray._puffs` does. To repeat the trip: `godot --path godot -- --inn --qa-soak 2 --arrival --qa-new`.
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).
