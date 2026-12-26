@@ -61,6 +61,8 @@ static func top(k: String) -> String:
 
 
 static func _name(k: String) -> String:
+	if k == "togo" and top(k) == "groceries":
+		return "Bag of groceries"
 	return Menus.item(top(k)).get("name", {"chili": "Station chili", "lolly": "Lollipop"}.get(top(k), ""))
 
 
@@ -173,7 +175,7 @@ func _build_food(hands: Hands) -> Node3D:
 
 
 func _build_togo(hands: Hands) -> Node3D:
-	return _build(hands, top("togo"))
+	return ShopBasket.hold_bag(hands) if top("togo") == "groceries" else _build(hands, top("togo"))
 
 
 ## The cafe's hot chocolate is the inn's: its marshmallows are loose, so they float about (liquids.gd). food.glb's are one piece with the drink.
