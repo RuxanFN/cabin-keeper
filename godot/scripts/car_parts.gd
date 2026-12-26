@@ -67,6 +67,7 @@ var _tilt_v := Vector2.ZERO
 var _last_v := Vector3.ZERO
 var _slot: Node3D
 var _roof: Array[Node3D] = []
+var _loose: Loose                ## what lets them shift
 var _plates: Array[Label3D] = []
 var _light_t := 0.0
 var _name_panel: CanvasLayer
@@ -406,6 +407,20 @@ func dust(amt: float, only: Pane = null) -> void:
 	_stats()
 
 
+## Snow slides down over the windscreen (SnowSlide): it sticks in patches, never deeper than `amt`, thickest at the foot.
+func slump(amt: float) -> void:
+	var p: Pane = _panes[0]
+	var at := randf() * 100.0
+	for i in p.depth.size():
+		var x := i % p.res.x
+		var y := i / p.res.x
+		var n := Drifts.g_noise(x * 0.045 + at, y * 0.03) + 0.25 * float(y) / p.res.y
+		p.depth[i] = maxf(p.depth[i], amt * smoothstep(0.42, 0.8, n))
+	p.dirty = true
+	p.upload()
+	_stats()
+
+
 ## Shots: the blades stopped part way up their sweep (0..1), the snow scraped to there.
 func sweep_to(k: float) -> void:
 	for p in _panes:
@@ -710,6 +725,9 @@ func place_roof() -> void:
 		m.rotation.y = 0.12 * (1 - 2 * (i % 2))   # stacked a little askew, as you'd sling them up
 		y += _height(m)
 		_roof.append(m)
+	if _loose:
+		_loose.free()
+	_loose = Loose.fill(_slot, _roof, {"flat": true, "give": 0.055, "grip": 0.8, "spring": 38.0, "damp": 3.6, "tilt": 0.03, "ranks": [0.35, 0.7, 1.0, 1.0], "knock": "wood"}) if _roof else null   # they shift against the rack
 
 
 static func _height(n: Node3D) -> float:

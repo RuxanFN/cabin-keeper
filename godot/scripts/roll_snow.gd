@@ -132,7 +132,7 @@ func _physics_process(dt: float) -> void:
 				_gone(b)
 		save()
 	var p := _balls._keeper
-	for car: Node3D in get_tree().get_nodes_in_group("rolled_over_by"):
+	for car: Node3D in get_tree().get_nodes_in_group("player_car"):
 		_run_over(car)
 	for b in balls:
 		if b.lift >= 0.0:
