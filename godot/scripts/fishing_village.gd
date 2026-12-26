@@ -118,6 +118,11 @@ func _harbour(m: Node3D, xf: Transform3D, props_at: Dictionary) -> void:
 	add_child(boat)
 
 
+## The trawler moored at the pier, bobbing (title_drone.gd puts someone on her bow).
+func trawler() -> Node3D:
+	return _afloat[0][0]
+
+
 ## The piles that stand in the water: the lake's waves come back off them.
 func posts() -> PackedVector4Array:
 	var out := PackedVector4Array()

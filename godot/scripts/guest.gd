@@ -1338,7 +1338,7 @@ func _bowl_at(h: float) -> void:   # h: the seat's height
 	var sy := scale.y
 	var sz := scale.z
 	person.add_child(lap)
-	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz)
+	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz) * (Treats.IN_LAP if plated else 1.0)
 	lap.position = Vector3(0, (h + 0.2) / sy, 0.3 / sz)
 	var col: int = D.DISHES.get(dish_key, D.DISHES.soup).color
 	lap_soup = Hands.tint_soup(lap, c(col))
@@ -1525,7 +1525,7 @@ func _eating(dt: float, t: float) -> void:
 		hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
 		lap.position = Vector3(hand.x * 0.8, hand.y + 0.045 / scale.y, hand.z)   # on top of a Tripo mitten
 		if plated:   # flat on the mitten, so out from the coat
-			lap.position.z += 0.045 / scale.z
+			lap.position.z += 0.045 * Treats.IN_LAP / scale.z
 		lap.rotation.x = 0.0
 	else:
 		if E.from == null:
@@ -1557,7 +1557,7 @@ func _eating(dt: float, t: float) -> void:
 		if lap_soup:
 			soup_w = lap_soup.to_global(lap_soup.mesh.get_aabb().get_center())   # the surface mesh's origin is not at the bowl: use its centre
 		elif plated:
-			soup_w += upv * 0.025   # the food stands on the china
+			soup_w += upv * 0.025 * Treats.IN_LAP   # the food stands on the china
 		var sc: float = seg_.call(0.0, 0.26)   # one loop through the soup, back to where it began: down, across, up
 		var low := soup_w + rgt * (0.012 + 0.012 * cos(sc * TAU)) + fwd * (-0.014 * sin(sc * TAU)) + upv * (0.032 - 0.036 * sin(sc * PI) ** 2)
 		var lips: Vector3 = (head as Node3D).to_global(mouth_off) + fwd * (0.055 * (1.0 - seg_.call(bt0 - 0.07, bt0)) if hot else 0.0)

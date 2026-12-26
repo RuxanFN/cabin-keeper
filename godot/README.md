@@ -62,6 +62,13 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   and not until the splash's camera has landed. The pause menu shows one too (`stay`), on its first page only, not over Settings or the Guide: it names the night's
   music or the record (`Sfx.now_playing`) and follows a change of song; the car radio and the jukebox fall silent when paused, so they have none. Art: `song_record` in `tools/bake_ui_art.py`.
 - `-- --title --shot <png>` saves a title screenshot and quits (`screenshots/title.png`).
+- Drone shots (2.0, Kevin 2026-12-25, `scripts/title_drone.gd`): behind the menu the inn, the train on the viaduct, the town square, the northern lights over the
+  valley lake, the falls and the train close by follow each other, always at night; away from the inn it is always clear with the lights out, whatever the inn's weather.
+  It is the real road and town: a `World` with no car streams them in once `GameState.load_ahead` has read them (some frames of 0.1 s meanwhile, the camera never jumps),
+  and `leave()` frees them as a game loads. `SHOTS` holds each path; the menu covers the left third, and the town's empty lots (PLACEHOLDER) must stay out of view.
+  Elias fishes off the trawler's bow in the lights' shot (`_man_the_bow`, only on the menu), a lantern before him.
+  The title's exposure is 1.35, brighter than play. Pictures: `-- --title --drone-shots <dir>` (start, middle and end of each). `--title --check` tests every path against
+  the colliders, the hour, the lights and the train.
 - Main menu extras (2.0, Kevin 2026-12-12): Continue shows a save card under it (thumbnail, slot, keeper, playtime). Saves has three
   slots (`GameState.SLOTS`; slot 1 is the old `user://save.json`, others `save-N.json`, the slot is `settings.slot`; checks use
   `check-save*.json`). `g.playtime` counts seconds off the title. Each save also writes `<save>.png`, a 320 px picture of the
@@ -552,7 +559,7 @@ Kneaded dough rises for `RISE` seconds while the fire goes (`n.bread` "", rising
 `cozy_coffee`, and `cozy_pick` for the choice. Each holds its rules and its picture, so it runs without the inn; `treat_pads.gd` shows the one that is up.
 Paint what does not change through `kept()`: a pad has about 7 ms a frame.
 **Models:** `treats.glb` (`blender/build_treats.py`). A plate's helpings are children `_p1`, `_p2`..., so `Treats.plate(k, left)` shows what is left. A guest
-eats a plate in the lap with `Treat_eatfork` (`Guest.plated`).
+eats a plate in the lap with `Treat_eatfork` (`Guest.plated`). Its size is `Treats.IN_HAND` in your hands and `Treats.IN_LAP` in a guest's. Pictures: `QA_FOOD=treats` with `--qa-food <dir>`.
 Check: `check_treats.gd` (after the cocoa check; alone: `-- --check --only treats`). Its `hand()` plays every pad and also plays the frame strips:
 `godot_console --headless --path godot --script tools/run_late.gd -- treat_strips.gd <out dir> [skillet fish bread ...]`.
 
@@ -1180,6 +1187,7 @@ One course of water, all of it in `blender/falls_course.py` (Godot x, z and heig
 - **Curtains:** the drapes wear `curtain.gdshader` (`curtain_stir.gd`), which Decorate used to skip, so only the valance changed colour. `Decor.apply` now sets the finish on that shader too.
 - **Checks:** `check_decor.gd` `_every_finish` tries every finish of every category and stops if a colour lands on nothing, a surface shows the wrong colour or pattern, or a surface loses its clay. Pictures of all of them: `godot --path godot -- --inn --shots <dir> --all-up --decorated --finishes`.
 - After a rebuild: import (textures VRAM compressed, as for the stores), then `-- --inn --bake-colliders`.
+- **The yard snowman** (Kevin, 2026-12-26): `blender/build_snowman.py` (35 s, then `tools/tripo/vram.sh` and the colliders) makes `clay_snowman.glb`: big head, knitted hat, scarf and mittens, no base. `clay_look.gd` leaves his snow as painted, or his cheeks get a pale ring. Pictures: `--item-shots` (`snowman*.png`).
 - Still 1.0's models: the loft, chest, tree, books, plants, gramophone and other small props, and the town homes.
 
 ## The rest of the town in clay (Christian, 2026-12-22)

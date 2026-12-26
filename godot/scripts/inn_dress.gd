@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
 const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
 const U := Vector3.ONE
@@ -46,7 +46,7 @@ const PLACES := [
 	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
 	["cabin:Item_rocker", Vector3(-1.8, 0, -0.7), 2.3562, U, "", true],
 	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
-	["furniture:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (1.0 collider 3.4-4.3 x 7.05-7.95); the yard is at -.06 here and his bottom ball sits ~9 cm into it, packed, not perched
+	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched
 	["cabin:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],

@@ -421,15 +421,15 @@ def cheesetoast():
 
 
 def sausages():
-    P = plated(0xB4603F); N = [[at(sausage(.75), .0, -.018 + k * .036, .0225, .35 - k * .12, 0, 0, 1.12)] for k in range(2)]
-    P.append(at(soft([(0, .0045), (.010, .0040), (.017, .0015), (.018, 0)], lambda v, up: rgb(0xD9A02C), 16, .18, 1, 1, 0, 2), .056, .030, .0135)); return served('Treat_sausage', P, N)
+    P = plated(0xB4603F); N = [[at(sausage(.75), .0, -.024 + k * .048, .0264, .35 - k * .12, 0, 0, 1.4)] for k in range(2)]
+    P.append(at(soft([(0, .0045), (.010, .0040), (.017, .0015), (.018, 0)], lambda v, up: rgb(0xD9A02C), 16, .18, 1, 1, 0, 2), -.012, .064, .0125)); return served('Treat_sausage', P, N)
 
 
 def mallows():
     P = plated(); N = []
     for k in range(2):
-        y = -.022 + k * .044; N.append([at(mallow(.72, k * 9.0), -.012 + k * .012, y, .0285, .15 - k * .3, math.pi / 2, 0, 1.18)]); d = .15 - k * .3
-        N[-1].append(bar([(-.060 + k * .012, y - d * .05, .0285), (.112 + k * .012, y + d * .118, .0300)], .0026, PINE, 7))
+        y = -.030 + k * .060; N.append([at(mallow(.72, k * 9.0), -.012 + k * .012, y, .0362, .15 - k * .3, math.pi / 2, 0, 1.65)]); d = .15 - k * .3
+        N[-1].append(bar([(-.060 + k * .012, y - d * .05, .0362), (.112 + k * .012, y + d * .118, .0377)], .0026, PINE, 7))
     return served('Treat_mallow', P, N)
 
 

@@ -107,6 +107,9 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back
 		Engine.max_fps = 480
 		_unseen = true
+	if get_tree().current_scene and get_tree().current_scene.has_method("leave"):   # the title's drone shots: their road and town go first
+		get_viewport().disable_3d = true
+		get_tree().current_scene.leave()
 	if target.ends_with("/mountain_inn.tscn"):
 		GameState.load_ahead()
 		SledRun.line()   # shared by the threads below: filled before two of them ask at once
