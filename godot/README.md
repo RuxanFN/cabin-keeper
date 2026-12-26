@@ -685,7 +685,7 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
   In your arms she fills both hands: `Hands.cat_in_arms()` keeps every tool away, and the hotbar and the prompt are hers alone
   (`Cat.arms_prompt`, `use_arms`).
   **Carried (Christian, 2026-12-26):** her brain is off while you hold her (it walked, hopped and washed her out of your arms). `Cat._ride` keeps her against your
-  chest in the `held` pose (`ARMS_AT`, from the drawn camera) and puts your two real arms round her in the world: the right comes round behind her to her far side, the left
+  chest in the `held` pose (`ARMS_AT`, from the drawn camera) and puts your two real arms round her in the world: the right comes over her hip to her far side, the left
   under her chest (`CRADLE`, in her own space). They are the `cradle` mittens of `keeper_arms.py`, written to `cat_arms.glb` by `blender/build_cat_arms.py`.
   Pictures: `CAT_ONLY=carried godot --path godot -- --inn --cat-shots <dir>`.
   Her mouth (grown-up Biscuit only) is `pose_mouth(open, out)`: `build_cat_rigged.py` cuts her lips along the painted line, and a
