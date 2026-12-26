@@ -455,38 +455,3 @@ func _ankle(p: Vector3, turn: Basis, t: float) -> Vector3:
 # ---------------------------------------------------------------- ankles
 
 const ANKLE := 0.2          ## the ankle's height, as a share of the leg's length
-
-
-## The ankles of a body built from separate parts (people.gltf): a joint under each knee that the boot moves onto; the
-## shin and the boot's cuff stay with the knee. Only the parts that show, so call it once the costume is on. A Tripo body
-## gets its ankles from TripoSkin.
-static func rigid_feet(knees: Array, shin: float, leg_len: float) -> Dictionary:
-	var up := ANKLE * leg_len
-	var out := {"nodes": [], "ankle": up, "heel": INF, "toe": -INF}
-	for kn: Node3D in knees:
-		var f := Node3D.new()
-		f.name = "Foot" + String(kn.name).right(1)
-		var parts := []
-		for mi: MeshInstance3D in kn.find_children("*", "MeshInstance3D", true, false):
-			var x := Transform3D.IDENTITY
-			var n: Node3D = mi
-			var seen := true
-			while n != kn:
-				x = n.transform * x
-				seen = seen and n.visible
-				n = n.get_parent()
-			var box := x * mi.get_aabb()
-			if seen and box.get_center().y < up + 0.015 - shin:
-				parts.append([mi, x])
-				if box.position.y < 0.03 - shin:
-					out.heel = minf(out.heel, box.position.z)
-					out.toe = maxf(out.toe, box.end.z)
-		kn.add_child(f)
-		f.position = Vector3(0, up - shin, 0)
-		for p in parts:
-			(p[0] as Node3D).get_parent().remove_child(p[0])
-			f.add_child(p[0])
-			(p[0] as Node3D).transform = f.transform.affine_inverse() * p[1]
-		out.nodes.append(f)
-	assert(out.toe > out.heel, "no boots found under the knees")
-	return out

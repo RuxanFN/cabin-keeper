@@ -166,8 +166,6 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 	if b.mouth:
 		var talking: bool = s.do == "talk" or s.say > 0.0
 		b.mouth.visible = talking
-		for m in b.smile:
-			m.visible = not talking
 		if talking:
 			b.mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
 

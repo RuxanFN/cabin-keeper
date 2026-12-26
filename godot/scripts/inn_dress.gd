@@ -61,7 +61,7 @@ const PLACES := [
 	["decor:Decor_plantTall", Vector3(-3.55, 0, 2.55), 0.6, U, "plants", false],
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.75), -PI / 2, U, "paintings", false],
-	["decor:Decor_frame", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
+	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
 	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "gift_record", false],
 	["extras:Item_slowpot", Vector3(-0.44, 0.3, -2.58), 0.0, U, "pot2", false],
 	["extras:Up_window", Vector3(-1.7, 1.525, 2.97), PI, U, "windows", false],
@@ -272,7 +272,7 @@ static func mat_name(m: MeshInstance3D, surf: int) -> String:
 
 func clone(spec: String) -> Node3D:
 	var p := spec.split(":")
-	if p[1] in Hands.OWN:
+	if p[1] in Hands.OWN or Hands.clay_file(p[1]) != "":
 		return Hands.clone_item(p[1])
 	var src: Node = _libs[p[0]].get_node_or_null(p[1])
 	if src == null:
@@ -423,10 +423,8 @@ func _table_things() -> void:
 		model.add_child(mg)
 		for m in meshes(mg):
 			for s in m.mesh.get_surface_count():
-				if mat_name(m, s) == "MugRed":
-					var mat := m.mesh.surface_get_material(s).duplicate() as StandardMaterial3D
-					mat.albedo_color = spots[i][1]
-					m.set_surface_override_material(s, mat)
+				if mat_name(m, s) == "MugRedClay":
+					ClayLook.tint(m, s, spots[i][1])
 			if m.name == "CocoaTop" and i > 0:
 				m.visible = false
 

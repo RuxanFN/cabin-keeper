@@ -507,8 +507,8 @@ func _eat(dt: float, p: Node3D, u: Dictionary) -> void:
 			food.position = rest.lerp(Vector3(0, mouth.y - 0.07, mouth.z + 0.02), up * 0.92)   # on his centre line, so the arms mirror
 			food.rotation = Vector3(-tip * (1.0 - down), 0, 0)
 			# each hand round the side of the bowl, palm on the curve under the rim
-			g.reach_arm(0, food.to_global(Vector3(0.125, 0.035, 0)), host.hand_off(g, 0))
-			g.reach_arm(1, food.to_global(Vector3(-0.125, 0.035, 0)), host.hand_off(g, 1))
+			g.reach_arm(0, food.to_global(Vector3(0.125, 0.035, 0)), g.hand_offs[0])
+			g.reach_arm(1, food.to_global(Vector3(-0.125, 0.035, 0)), g.hand_offs[1])
 		g.head.rotation.x = -tip * 0.32 * (1.0 - down)
 		if v.has("soup") and is_instance_valid(v.soup):
 			v.soup.position.y = v.soup_y - tip * 0.03

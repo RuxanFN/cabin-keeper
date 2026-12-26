@@ -173,7 +173,7 @@ func _ab() -> void:
 			await get_tree().process_frame
 			var t0 := Time.get_ticks_usec()
 			if mode == "instantiate only":
-				Guest.PEOPLE.instantiate().free()
+				(load(Guest.tripo_path(look)) as PackedScene).instantiate().free()
 			else:
 				var g := Guest.new()
 				g.data = {"look": look}

@@ -36,7 +36,6 @@ func _guest(gs: Guests, seat: int, carry) -> Guest:
 	d.look.h = 1.0
 	d.look.w = 1.0
 	d.look.backpack = false
-	d.look.erase("tripo")   # this check moves the face; Tripo people's faces are painted on (_tripo checks those)
 	var g := gs.add_guest(d, seat)
 	g.avoid = null
 	g.needs = {"food": g.needs.food, "cocoa": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
@@ -75,12 +74,10 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 
 ## A whole meal on several builds: the spoon never moves in the mitten, every spoonful reaches the lips and none of it snaps.
 func _meal(gs: Guests) -> String:
-	for meal in [["", "soup"], ["chef", "soup"], ["musician", "soup"], ["santa", "soup"], ["granddaughter", "soup"], ["", "pancakes"], ["chef", "pancakes"]]:
+	for meal in [["chef", "soup"], ["musician", "soup"], ["santa", "soup"], ["granddaughter", "soup"], ["chef", "pancakes"]]:
 		var key: String = meal[0]
 		var g := Guest.new()
-		g.data = {"look": {"coat": 0x3F5E4A}, "key": "meal", "name": key}
-		if key != "":
-			g.data.look.tripo = key
+		g.data = {"look": {"tripo": key}, "key": "meal", "name": key}
 		gs.add_child(g)
 		g.build()
 		g.set_process(false)
@@ -115,7 +112,7 @@ func _meal(gs: Guests) -> String:
 			why = "%d spoonfuls of 5, the spoon left in the bowl %s" % [bites, g.eat.put]
 		g.free()
 		if why != "":
-			return "eating (%s): %s" % [key if key != "" else "people.gltf", why]
+			return "eating (%s): %s" % [key, why]
 	return ""
 
 
@@ -140,7 +137,7 @@ func _tripo(gs: Guests) -> String:
 		g.build()
 		var why := ""
 		var skin := g.person.find_children("*", "TripoSkin", true, false)
-		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 14 or (skin[0] as TripoSkin).fingers.has(null):
+		if skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 14 or (skin[0] as TripoSkin).fingers.has(null):
 			why = "%s: not a skinned Tripo person" % f
 		elif g.hand_offs[0].y > -0.1 or g.hand_offs[0].x <= 0.0:
 			why = "%s: left mitten at %s, wanted below and outside the elbow" % [f, g.hand_offs[0]]
@@ -172,14 +169,38 @@ func _tripo(gs: Guests) -> String:
 	return ""
 
 
+## Everyone who can turn up has a model: the old dressed-up body is gone, so a look without one would be a stranger.
+func _bodies(gs: Guests) -> String:
+	for r in NbContent.roster():
+		if r.animal == "" and not Guest.has_body(r.look):
+			return "%s is in the logbook without a model" % r.name
+	for look in TownFolk.OUTFITS:
+		if not Guest.has_body(look):
+			return "a crowd outfit has no model: %s" % look
+	var keep: Array = [GameState.g, GameState.n]
+	GameState.g = keep[0].duplicate(true)
+	GameState.n = keep[1].duplicate(true)
+	var why := ""
+	for i in 30:   # nobody without one is ever sent up the road
+		GameState.g.night = 9 + i
+		gs.reset_guests()
+		for g: Guest in gs.guests:
+			if not Guest.has_body(g.data.look):
+				why = "%s came to the inn without a model" % g.data.name
+	gs.clear_guests()
+	GameState.g = keep[0]
+	GameState.n = keep[1]
+	return why
+
+
 ## The walk (Gait): round a corner and to a stop, a flat foot never slides, the legs reach the ground, the last step ends in a stand,
-## and everyone has a style that exists. One body built from parts, one Tripo skin.
+## and everyone has a style that exists.
 func _walks(gs: Guests) -> String:
 	for w in Gait.WHO:
 		if not Gait.STYLES.has(Gait.WHO[w]):
 			return "%s walks like '%s', which is no style" % [w, Gait.WHO[w]]
-	for look in [{"coat": 0x3F5E4A}, {"coat": 0x3F5E4A, "tripo": "farmer"}]:
-		var who: String = look.get("tripo", "parts")
+	for who in ["farmer", "crowd1"]:
+		var look := {"tripo": who}
 		var g := Guest.new()
 		g.data = {"look": look, "key": who}
 		gs.add_child(g)
@@ -234,7 +255,10 @@ func _tripo_eyes(f: String, g: Guest, ts: TripoSkin) -> String:
 
 
 func _run(gs: Guests, player: Node3D) -> String:
-	var tw := _tripo(gs)
+	var tw := _bodies(gs)
+	if tw != "":
+		return tw
+	tw = _tripo(gs)
 	if tw != "":
 		return tw
 	tw = _walks(gs)
@@ -273,7 +297,7 @@ func _run(gs: Guests, player: Node3D) -> String:
 			return "%s faces %.2f, the seat faces %.2f" % [g.data.name, g.rotation.y, s.ry]
 	if a.carry.get_parent() != gs or a.carry.position.distance_to(Vector3(gs.seat(1).p.x, 0, gs.seat(1).p.z)) > 1.2:
 		return "the suitcase was not set down by the seat (at %s)" % a.carry.position
-	if a.mouth == null or a.face.rig == null:
+	if a.mouth == null or a.lids.is_empty():
 		return "the guest has no face to move"
 	# patience runs down; the wish bubble is up
 	var t0: float = a.needs.food.t

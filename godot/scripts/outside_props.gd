@@ -61,10 +61,10 @@ func put(prop: String, x: float, z: float, ry := 0.0, sc := 1.0, y := 0.0) -> No
 	if _src == null:
 		_src = LIB.instantiate()   # once: the whole library for every prop was ~100 ms of a frame
 	var src_n := _src.get_node_or_null(prop) as Node3D
-	if src_n == null:
+	var n: Node3D = Hands.clone_item(prop) if Hands.clay_file(prop) != "" else src_n.duplicate() if src_n else null
+	if n == null:
 		push_error("OutsideProps: no model " + prop)
 		return null
-	var n := src_n.duplicate() as Node3D
 	n.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * sc), Vector3(x, y, z))
 	add_child(n)
 	placed[prop + "@%.2f,%.2f" % [x, z]] = n

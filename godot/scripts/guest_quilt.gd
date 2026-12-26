@@ -41,15 +41,6 @@ static func _tris(g, roots: Array, frame: Node3D) -> Array:
 
 
 static func _top_of_scarf(g) -> float:
-	var scarf := g.person.find_child("Scarf", true, false) as MeshInstance3D
-	if scarf and scarf.mesh and g.shown(scarf):
-		var inv: Transform3D = g.torso.global_transform.affine_inverse()
-		var xf := inv * scarf.global_transform
-		var bb := scarf.mesh.get_aabb()
-		var top := -INF
-		for i in 8:
-			top = maxf(top, (xf * bb.get_endpoint(i)).y)
-		return top
 	return (g.torso.to_local(g.head.global_position)).y - 0.17
 
 
@@ -61,7 +52,7 @@ static func wrap(g) -> MeshInstance3D:
 	var torso: Node3D = g.torso
 	# shortcut: a Tripo body is one skinned mesh and get_faces gives its rest pose (standing, arms down), which is close
 	# enough for the shoulders; read the skinned pose if the shawl ever floats off a leaning Tripo guest
-	var tris := _tris(g, [g.person] if g.get("tripo") else [torso] + g.arms, torso)
+	var tris := _tris(g, [g.person], torso)
 	var s_top := _top_of_scarf(g)
 	var y0 := s_top + 0.01
 	var y1 := s_top - 0.5
@@ -169,7 +160,7 @@ static func _lap(g) -> void:
 					first = false
 				else:
 					box = box.expand(q)
-	if first and g.get("tripo") and g.get("legs") and g.get("knees"):
+	if first and g.get("legs") and g.get("knees"):
 		# a Tripo body is one skinned mesh, with no thigh meshes to measure: the box from the seated hip and knee joints
 		var r := 0.085   # shortcut: a typical Tripo thigh's radius, not measured; measure the leg-weighted vertices if a lap quilt floats or sinks
 		for i in 2:

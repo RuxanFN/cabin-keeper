@@ -233,7 +233,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	for n in inn.get_node("Model").get_children():
 		if String(n.name).begins_with("Decor_frame"):
 			var cv := n.find_child("DecorCanvas", true, false) as MeshInstance3D
-			if cv and cv.get_surface_override_material(0) is StandardMaterial3D and (cv.get_surface_override_material(0) as StandardMaterial3D).albedo_texture:
+			if cv and cv.mesh.surface_get_material(0).albedo_texture:
 				painted += 1
 	if painted != 2:
 		return "%d of the two paintings have a picture" % painted

@@ -932,6 +932,13 @@ func _scatter_scenery() -> void:
 	maple_src.free()
 	var clutter := sc.clutter()
 	for kind in clutter:
+		if kind == "Prop_mailbox":   # the inn's own clay one, no letter in it
+			for xf in clutter[kind]:
+				var box := Hands.clone_item(kind)
+				box.transform = xf
+				(box.find_child("Envelope", true, false) as Node3D).hide()
+				look.add_child(box)
+			continue
 		_multi(look, props, kind, clutter[kind], false)
 	props.free()
 	wildlife = RoadWildlife.new()

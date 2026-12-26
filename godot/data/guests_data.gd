@@ -1242,27 +1242,6 @@ const CARRY_SPOT = [
 	]
 ]
 
-const PERSON_HATS = {
-	"beanie": "Hat_beanie",
-	"cap": "Hat_cap",
-	"earflap": "Hat_earflap",
-	"brim": "Hat_brim",
-	"hood": "Hat_hood",
-	"scarfhead": "Hat_kerchief",
-	"santa": "Hat_santa",
-	"wizard": "Hat_wizard",
-	"helmet": "Hat_helmet",
-	"crown": "Hat_crown",
-	"ranger": "Hat_ranger",
-	"hardhat": "Hat_hardhat"
-}
-
-const HAIR_UNDER_HATS = [
-	"long",
-	"pony",
-	"braid"
-]
-
 const LOFT = {
 	"foot": [
 		1.74,

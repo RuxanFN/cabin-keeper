@@ -12,7 +12,17 @@ const HARD := ["CabinLog", "CabinLogDark", "LogEnd", "LogHoney", "LogHoneyDark",
 const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Sidewalk", "SidewalkBed", "Curb", "Flagstone"]   ## of those, the stone; metal is left plain, the rest is wood
 const PLAIN := ["RoofTin"]
 const INN := "res://assets/models/clay_cabin.glb"   ## never dressed: decor.gd recolours its StandardMaterials, and its LogEnd shares a name with the road cabins'
+const TINTED := ["MugRedClay", "CarryTintClay"]   ## a mug's colour, a bag's: `tint` gives each copy its own
+const NOT_SNOW := ["RodClay", "FishClay", "SnowmanClay", "PantryClay", "RoomClay", "BagsClay", "KeepsClay", "MugRedClay", "CarryTintClay"]   ## cork, cream lines, pale bellies, china and paper; the snowman's cheeks fade into his
 var dressed := 0
+
+
+## This copy of a TINTED surface in its own colour. Call it before the model enters the tree.
+func tint(mi: MeshInstance3D, surf: int, col: Color) -> void:
+	var m := mi.mesh.surface_get_material(surf).duplicate() as StandardMaterial3D
+	m.remove_meta("clay")
+	m.albedo_color = col
+	mi.set_surface_override_material(surf, m)
 
 
 func _ready() -> void:
@@ -24,8 +34,9 @@ func _added(n: Node) -> void:
 	if mi == null or mi.mesh == null or mi.material_override != null:
 		return
 	for i in mi.mesh.get_surface_count():
-		var src := mi.mesh.surface_get_material(i) as StandardMaterial3D
-		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD and not src.resource_path.begins_with(INN)) or mi.get_surface_override_material(i) != null:
+		var over := mi.get_surface_override_material(i)
+		var src := (over if over and over.resource_name in TINTED else mi.mesh.surface_get_material(i)) as StandardMaterial3D
+		if src == null or not (src.resource_name.ends_with("Clay") and src.albedo_texture or src.resource_name in HARD and not src.resource_path.begins_with(INN)) or over != null and over != src:
 			continue
 		if not src.has_meta("clay"):
 			var m := ShaderMaterial.new()
@@ -39,7 +50,7 @@ func _added(n: Node) -> void:
 			m.set_shader_parameter("rough", src.roughness)
 			m.set_shader_parameter("metal", src.metallic)
 			m.set_shader_parameter("vertex_tint", src.vertex_color_use_as_albedo or src.resource_name == "Flagstone")   # the import leaves it off
-			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and src.resource_name not in ["RodClay", "FishClay", "SnowmanClay"] and not _indoors(mi))   # Ada's rod and the fish: cork, cream line and pale bellies are not snow; the snowman's cheeks fade into his
+			m.set_shader_parameter("snowy", src.resource_name.ends_with("Clay") and src.resource_name not in NOT_SNOW and not _indoors(mi))
 			src.set_meta("clay", m)
 		mi.set_surface_override_material(i, src.get_meta("clay"))
 		dressed += 1

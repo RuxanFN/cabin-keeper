@@ -1,12 +1,11 @@
 class_name Faces
 extends RefCounted
 ## Faces and body language (1.0 "Faces and body language": EXPR, emote, faceRig, moodOf, liveFace, bodyLanguage).
-## One per guest. The face's own parts keep their rest transforms and every expression is an offset from them.
+## One per guest. The faces are painted on: an expression is the lids (TripoSkin) and the open mouth.
 
 const D := preload("res://data/guests_data.gd")
 
 var g: Guest
-var rig = null            ## null when the model has no face to move (a costume with its own)
 var blink_t := 1.0
 var blink := 0.0
 var cur := {}
@@ -21,53 +20,16 @@ func _init(guest: Guest) -> void:
 	cur = D.EXPR.neutral.duplicate()
 	cur.asym = 0.0
 	cur.round = 0.0
-	rig = _find_rig()
 
 
-func _part(n: String):
-	var o := g.person.find_child(n, true, false) as Node3D
-	if o == null or not g.shown(o):
-		return null
-	return {"o": o, "p": o.position, "s": o.scale, "r": o.rotation.z}
-
-
-func _find_rig():
-	var eyes := []
-	for n in ["EyeWL", "EyeWR", "IrisL", "IrisR", "GlintL", "GlintR"]:
-		eyes.append(_part(n))
-	var smile := [_part("SmileEndL"), _part("SmileEndR"), _part("SmileMid")]
-	var coal := []   # a costume's own eyes (the snowman's coal, the Yeti's): they close in sleep too
-	for o in g.person.find_children("*", "MeshInstance3D", true, false):
-		var s := String(o.name)
-		if (s.begins_with("SnowEye") or s.begins_with("YetiEye")) and g.shown(o):
-			coal.append({"o": o, "p": o.position, "s": o.scale, "r": o.rotation.z})
-	if eyes[0] == null and coal.is_empty() and g.lids.is_empty():
-		return null
-	return {"lids": g.lids, "brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")], "coal": coal}
-
-
-## Rebuild the rig once a costume has hidden what it replaces (it was found before the costume went on).
-func refresh() -> void:
-	rig = _find_rig()
-
-
-## Sleep: the eyes close slowly (k 0 open .. 1 shut) to a thin line, the glints go, and the face eases to calm.
+## Sleep: the eyes close slowly (k 0 open .. 1 shut) and the face eases to calm.
 func doze(dt: float, k: float) -> void:
-	if rig == null:
+	if g.lids.is_empty():
 		return
 	var calm := 1.0 - exp(-dt * 2.0)
 	for key in ["brow", "tilt", "smile", "open", "blush"]:
 		cur[key] = lerpf(cur[key], float(D.EXPR.neutral[key]), calm)
 	var sy := lerpf(maxf(0.06, cur.eye), 0.07, k)
-	for i in rig.eyes.size():
-		var e = rig.eyes[i]
-		if e == null:
-			continue
-		e.o.scale.y = e.s.y * sy
-		if i >= 4:
-			e.o.visible = sy > 0.35
-	for e in rig.coal:
-		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, k)
 	_lids(k)
 
 
@@ -109,7 +71,7 @@ func mood_of() -> String:
 
 
 func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
-	if rig == null:
+	if g.lids.is_empty():
 		return
 	var want: Dictionary = D.EXPR.get(mood_of(), D.EXPR.neutral)
 	var k := 1.0 - exp(-dt * 7.0)
@@ -125,59 +87,19 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 	if blink > 0.0:
 		blink -= dt
 		shut = sin(clampf(1.0 - blink / 0.15, 0.0, 1.0) * PI)
-	var bl = rig.brows[0]
-	var br = rig.brows[1]
-	if bl:
-		bl.o.position.y = bl.p.y + cur.brow + cur.asym
-		bl.o.rotation.z = bl.r - cur.tilt * 0.5
-	if br:
-		br.o.position.y = br.p.y + cur.brow
-		br.o.rotation.z = br.r + cur.tilt * 0.5
 	var sy := maxf(0.06, cur.eye * (1.0 - shut * 0.94))
-	for i in rig.eyes.size():
-		var e = rig.eyes[i]
-		if e == null:
-			continue
-		e.o.scale.y = e.s.y * sy
-		if i >= 4:
-			e.o.visible = sy > 0.35
-	for e in rig.coal:
-		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, shut)
 	_lids(1.0 - sy)
-	# the eyes follow you a little when you are close
-	var pl := g.mgr.player_local()
-	var dx: float = pl.x - g.position.x
-	var dz: float = pl.z - g.position.z
-	var look := clampf(atan2(dx, dz) - g.rotation.y - g.head.rotation.y, -1.0, 1.0)
-	for i in [2, 3]:
-		var e = rig.eyes[i]
-		if e:
-			e.o.position.x = e.p.x + clampf(sin(look), -1.0, 1.0) * 0.006 * (1.0 if Vector2(dx, dz).length() < 5.0 else 0.0)
-	var sl = rig.smile[0]
-	var sr = rig.smile[1]
-	var sm = rig.smile[2]
-	if sl:
-		sl.o.position.y = sl.p.y + cur.smile * 0.0065
-	if sr:
-		sr.o.position.y = sr.p.y + cur.smile * 0.0065
-	if sm:
-		sm.o.position.y = sm.p.y - cur.smile * 0.0018
-	for ch in rig.cheeks:
-		if ch:
-			ch.o.scale = ch.s * cur.blush
 	# an open mouth for surprise, delight and disgust, unless talking or eating drives it already
 	if g.mouth and not talking and not busy_mouth:
 		var open: bool = cur.open > 0.12
 		g.mouth.visible = open
-		for m in g.smile:
-			m.visible = not open
 		if open:
 			g.mouth.scale = Vector3(lerpf(0.95, 0.55, cur.round), 0.25 + cur.open * 0.9, 0.4)
 
 
 ## Seated body language: each hand eases toward where the mood puts it (torso space) and the arm follows by IK.
 func body_language(dt: float, t: float, talking: bool) -> void:
-	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or (g.shawl and g.skin == null) or g.hearth or g.anim != "" or g.knock_anim > 0.0:
+	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or g.hearth or g.anim != "" or g.knock_anim > 0.0:
 		hands = null
 		return
 	var mood := mood_of()
@@ -231,7 +153,7 @@ func body_language(dt: float, t: float, talking: bool) -> void:
 
 func _want(spec, t: float) -> Vector3:
 	if spec is Array:
-		if g.skin and spec[1] < 0.8 and not g.shawl:   # a hand in the lap rests on its own thigh: these points, made for people.gltf, sat between a Tripo body's legs with the arms pressed in
+		if spec[1] < 0.8 and not g.shawl:   # a hand in the lap rests on its own thigh: these points, made for a slimmer body, sat between a Tripo body's legs with the arms pressed in
 			var i := 0 if spec[0] > 0.0 else 1
 			return g.torso.to_local(g._on_thigh(i)) + Vector3(spec[0] - (0.13 if i == 0 else -0.13), spec[1] - 0.72, spec[2] - 0.24) * 0.5
 		return Vector3(spec[0], spec[1], spec[2] + (g.lap_fwd if spec[1] < 0.8 else 0.0))
