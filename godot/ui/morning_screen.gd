@@ -13,7 +13,7 @@ signal restart
 
 const LEFT := 212      ## art pixels: the guests' column
 const RIGHT := 196     ## art pixels: the notes' column
-const MARGIN := 6      ## art pixels kept clear round the page, above its heading board too
+const MARGIN := 3      ## art pixels kept clear round the page, above its heading board too; more, and the largest text scrolls at 720p
 const STAR_W := 49     ## art pixels: five stars, so the column lines up
 const TIP_W := 28
 const LEAD := {"Guest book": "slip", "Cat": "paw", "Bonus": "coin_small", "Passed by": "house"}   ## a picture before a news line

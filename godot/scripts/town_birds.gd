@@ -126,6 +126,9 @@ func _ground_spot(near := Vector3.INF) -> Vector3:
 	return Vector3.INF
 
 
+var _coo := 4.0   ## s to the next coo
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_t += dt
@@ -140,6 +143,12 @@ func _process(dt: float) -> void:
 	var here := about(NightClock.sky_hour())
 	for b in birds:
 		_step(b, dt, here)
+	_coo -= dt
+	if _coo <= 0.0:
+		_coo = _rng.randf_range(5.0, 14.0)
+		var down := birds.filter(func(b): return not b.crow and b.st in ["ground", "perch"])
+		if not down.is_empty():
+			Sfx.play("pigeon_coo", (down[_rng.randi() % down.size()].g as Node3D).global_position, 1.0, 1.0, "SFX", 4.0)
 
 
 ## The keeper, on foot or driving, and the passers-by.
@@ -178,6 +187,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 ## The whole flock goes up, one just after another.
 func scatter() -> void:
 	flushes += 1
+	Sfx.play("pigeon_burst", to_global(SQUARE), 1.0, 1.0, "SFX", 8.0)
 	for b in birds:
 		if not b.crow and b.st == "ground" and b.alarm < 0.0:
 			b.alarm = _rng.randf() * 0.35

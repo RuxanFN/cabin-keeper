@@ -407,7 +407,7 @@ func read_mail() -> void:
 		get_tree().call_group("hud", "note", "Nothing in the mailbox tonight. Hob's sled tracks run on past it.")
 		return
 	var l := take_mail()
-	Sfx.play("pickup")
+	Sfx.play("pick_paper")
 	var mgr := get_tree().get_first_node_in_group("guests_mgr")
 	var conv: Conversations = mgr.convo if mgr else null
 	if conv == null or not conv.start_voice(String(l[0]), "a letter", l[1]):

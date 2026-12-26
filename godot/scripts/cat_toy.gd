@@ -101,7 +101,13 @@ func _fly(a: Vector3, b: Vector3, arc: float, air: float) -> void:
 	_t = 0.0
 	st = "fly"
 	at = a
+	if not _by_you:
+		Sfx.play("toy_squeak", _world(a), 1.0, 1.0, "SFX", 2.5)
 	_show()
+
+
+func _world(p: Vector3) -> Vector3:
+	return (cat.get_parent() as Node3D).to_global(p)
 
 
 func drop(p: Vector3) -> void:
@@ -126,5 +132,6 @@ func update(dt: float) -> void:
 		rotation = Vector3(0, rotation.y + dt * 9.0, 0)
 		if _t >= 1.0:
 			drop(_to)
+			Sfx.play("toy_toss", _world(_to), 1.0, 1.0, "SFX", 2.5)
 			cat.chase(_by_you)
 	global_position = inn.to_global(at)

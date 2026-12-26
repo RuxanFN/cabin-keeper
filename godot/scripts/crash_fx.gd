@@ -58,7 +58,8 @@ static func _stuff(tint: Color, rough: float, gloss: float) -> ShaderMaterial:
 func _warm() -> void:
 	for s in ["light", "medium", "hard", "glass"]:
 		for i in 3:
-			_sounds.append(load("res://assets/sfx/baked/crash_%s_%d.wav" % [s, i]))
+			if i < int(Sfx.index.get("crash_" + s, 0)):
+				_sounds.append(load(Sfx.file("crash_" + s, i)))
 	_snow(Vector3(0, 0.4, 0), Vector3.FORWARD, 0.2)
 	_throw(_pieces(6, 0.3, _shard, _glass, Vector2(0.004, 0.008)), Vector3(0, 0.4, 0), Vector3.FORWARD, 0.1, 0.05)
 	for stage in [1, 2, 3]:   # and the broken glass, which reads the screen: drawn first in a crash it held a frame too

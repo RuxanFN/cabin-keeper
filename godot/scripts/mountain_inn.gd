@@ -402,6 +402,8 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_click.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
+	if "--qa-voices" in args and not by_car:   # sit people down and hear them talk (tools/qa_voices.gd)
+		add_child(load("res://tools/qa_voices.gd").new())
 	if "--qa-input" in args and not by_car:
 		add_child(load("res://tools/qa_input.gd").new())
 	if "--qa-night" in args and not by_car:   # plays whole nights unattended (tools/qa_night.gd)

@@ -301,6 +301,18 @@ func _label() -> String:
 	return "%s wants %s" % [cap, WANT[v.K.wants][0]]
 
 
+var _say_in := 0.0   ## s to its next sound at the steps
+
+
+## A huff, a snort or a shy rumble from whoever waits, and the reindeer's harness bells.
+func _call() -> void:
+	_say_in = randf_range(9.0, 20.0)
+	var deer: bool = v.K.get("animal", "") == "reindeer"
+	Sfx.play("yeti_hum" if v.kind == "yeti" else ("deer_snort" if deer else "bear_huff"), v.p.global_position + Vector3.UP * 1.2)
+	if deer:
+		Sfx.play("deer_bells", v.p.global_position + Vector3.UP * 1.2)
+
+
 func arrive() -> void:
 	v.ph = "wait"
 	v.wait = 0.0
@@ -310,6 +322,7 @@ func arrive() -> void:
 	else:
 		(v.p as Guest).stand_still()
 	host.note(v.K.arrive)
+	_call()
 	host.logbook_meet(v.kind, v.K.name, true)
 
 
@@ -438,6 +451,9 @@ func tick(dt: float) -> void:
 				(p as Guest).gait(v.W, dt, v.v)
 		"wait":
 			v.wait += dt
+			_say_in -= dt
+			if _say_in <= 0.0:
+				_call()
 			p.rotation.y += ang_diff(PI, p.rotation.y) * minf(1.0, dt * 3.0)   # face the door
 			if v.K.has("animal"):   # looks about, sniffs, shifts a paw now and then
 				var wt: float = v.wait
@@ -478,6 +494,9 @@ func _eat(dt: float, p: Node3D, u: Dictionary) -> void:
 		var bites := 4.0
 		var in_bite := clampf((v.t - t0 - 0.6) / (t1 - t0 - 0.6), 0.0, 1.0) * bites
 		var bk := fmod(in_bite, 1.0)
+		if in_bite > 0.0 and in_bite < bites and int(in_bite) != int(v.get("bit", -1)):
+			v["bit"] = int(in_bite)
+			Sfx.play("critter_nibble", p.global_position + Vector3.UP * 0.4)
 		var bite := pow(sin(bk * PI), 2.0)
 		var chewing: bool = v.t > t0 + 0.6 and v.t < t1
 		quad_stoop(p, down, S.th, S.hang - (bite * 0.14 if chewing else 0.0))
