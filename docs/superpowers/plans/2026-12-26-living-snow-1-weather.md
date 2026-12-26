@@ -16,4 +16,4 @@
   - Ripple strength, scoured area, grain and print edges from the state. Veils on ground snow only, stronger where it faces the wind, skipped when `snow_cheap`.
 - [x] **3. Pictures** (`tools/snow_weather_shots.gd`, `--snow-weather <dir>`): all weathers in one run, noon and night, yard and road, and a series of frames of the veils. Tune.
 - [x] **4. Frame time:** `--perf-spots` before and after.
-- [ ] **5. Finish:** `--inn --check` once, README system note, pull request with pictures for Christian.
+- [x] **5. Finish:** `--inn --check` once, README system note, pull request with pictures for Christian.
