@@ -10,7 +10,7 @@ var guide: GuideScreen
 var sliders: Dictionary:
 	get:
 		return settings_panel._sliders
-var _song: SongSign   ## what is playing, hung at the top right of the first page
+var _song: SongSign   ## what is playing, at the top right of the first page
 var _main: Control
 var _settings: Control
 var _kick: Label

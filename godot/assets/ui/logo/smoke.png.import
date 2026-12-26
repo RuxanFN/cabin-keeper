@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8qupwf6rchcs"
-path="res://.godot/imported/arrow_b.png-bab22a992b33c307c158197027b13c96.ctex"
+uid="uid://bwsr258kjkyuq"
+path="res://.godot/imported/smoke.png-e2bf1efe3daec19672f6ec08fd7357e6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/arrow_b.png"
-dest_files=["res://.godot/imported/arrow_b.png-bab22a992b33c307c158197027b13c96.ctex"]
+source_file="res://assets/ui/logo/smoke.png"
+dest_files=["res://.godot/imported/smoke.png-e2bf1efe3daec19672f6ec08fd7357e6.ctex"]
 
 [params]
 

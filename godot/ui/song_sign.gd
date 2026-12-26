@@ -1,19 +1,21 @@
 class_name SongSign
 extends Control
-## The title's "now playing": a small snowy board let down on two ropes from the top right of the screen, three notes hopping
-## beside the song's name. On the title it hangs a few seconds, is drawn up again and frees itself; with `stay` (the pause menu)
-## it hangs until its owner frees it. On the art grid of the screen it is on (`k()`), and moves by whole art pixels. The art is `song_board`, `song_note`, `rope` from tools/bake_ui_art.py.
+## "Now playing": a small record turning beside the song's name, floating over the scene at the top right of the screen like the
+## HUD, no board behind it (Kevin, 2026-12-25). On the title it slides in, stays a few seconds, slides out again and frees itself;
+## with `stay` (the pause menu) it is there until its owner frees it. On the UI's art grid (`PixelUi.px()`), and moves by
+## whole art pixels. The art is `song_record` from tools/bake_ui_art.py.
 
-const TALL := 22         ## the board's art: 4 rows of snow, 17 of wood, its shadow
-const HANG := 13.0       ## how far down it hangs, art pixels
-const RIGHT := 24        ## clear of the screen's edge, and of the FPS counter in the corner
-const NOTES_X := 12
-const WORDS_X := 42
-const HOLD := 6.0        ## s it stays down
+const RECORD := 17       ## the record's art, square: TURNS of them side by side
+const TURNS := 8
+const RPM := 33.3
+const WORDS_X := RECORD + 6
+const SLIDE := 14.0      ## how far it comes in from the right
+const HOLD := 6.0        ## s it stays
 
 var text := ""
+var margin := Vector2(24, 12)   ## from the right and the top of the screen, art pixels; clear of the FPS counter. The title gives the logo's own
 var _stay := false
-var _down := -float(TALL)   ## the board's top edge, art pixels below the screen's
+var _in := 0.0           ## 0 gone, 1 in place
 var _t := 0.0
 
 
@@ -22,7 +24,6 @@ func _init(song: String, stay := false) -> void:
 	_stay = stay
 	accessibility_name = "Now playing: " + song
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the rope's twist
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -31,18 +32,12 @@ func _ready() -> void:
 	var tw := create_tween()
 	if not _stay:
 		tw.tween_interval(0.8)   # the title is still fading in
-	tw.tween_property(self, "_down", HANG, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_callback(PixelUi._shed.bind(self)).set_delay(0.45)   # the ropes pull tight
+	tw.tween_property(self, "_in", 1.0, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if _stay:
 		return
 	tw.tween_interval(HOLD)
-	tw.tween_property(self, "_down", -float(TALL), 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "_in", 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_callback(queue_free)
-
-
-## Screen pixels an art pixel: the signpost's on the title, the panels' on the pause menu.
-func k() -> int:
-	return PixelUi.px() if _stay else TrailBtn.k()
 
 
 func _process(dt: float) -> void:
@@ -52,24 +47,16 @@ func _process(dt: float) -> void:
 
 
 func _place() -> void:
-	var p := k()
+	var p := PixelUi.px()
 	var words := PixelUi.pixel_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8 * p).x
-	size = Vector2(WORDS_X + ceilf(words / p) + 13, TALL) * p
-	position = Vector2(floorf(get_tree().root.size.x / float(p)) - RIGHT - size.x / p, roundf(_down)) * p
+	size = Vector2(WORDS_X + ceilf(words / p) + 1, RECORD) * p
+	position = Vector2(floorf(get_tree().root.size.x / float(p)) - margin.x - size.x / p + roundf((1.0 - _in) * SLIDE), margin.y) * p
+	modulate.a = _in
 
 
 func _draw() -> void:
-	var p := k()
-	var wide := size.x / p
-	PixelUi.box_at("song_board", 8, 21, 9, 1, p).draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
-	var up := position.y / p + 10.0   # from the iron eyes to the top of the screen
-	if up > 0.0:
-		var rope := PixelUi.icon("rope")
-		for x in [3.0, wide - 8.0]:
-			draw_texture_rect_region(rope, Rect2(x * p, (10.0 - up) * p, 4 * p, up * p), Rect2(0, 0, rope.get_width(), up * PixelUi.px()))
-	var note := PixelUi.icon("song_note")
-	for i in 3:
-		var hop := roundf(sin(_t * 5.0 - i * 1.1))
-		draw_texture_rect(note, Rect2(Vector2(NOTES_X + i * 9, 8 + hop) * p, Vector2(8, 9) * p), false)
-	for d in [[1, PixelUi.WOOD_LO], [0, PixelUi.CREAM]]:
-		draw_string(PixelUi.pixel_font(), Vector2(WORDS_X, 15 + d[0]) * p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8 * p, d[1])
+	var p := PixelUi.px()
+	var side := RECORD * PixelUi.px()
+	draw_texture_rect_region(PixelUi.icon("song_record"), Rect2(Vector2.ZERO, Vector2(RECORD, RECORD) * p), Rect2(int(_t * RPM / 60.0 * TURNS) % TURNS * side, 0, side, side))
+	for d in [Vector2(0, 2), Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1), Vector2.ZERO]:   # a dark edge, as the HUD's words have
+		draw_string(PixelUi.pixel_font(), (Vector2(WORDS_X, 11) + d) * p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8 * p, PixelUi.CREAM if d == Vector2.ZERO else PixelUi.OUTLINE)
