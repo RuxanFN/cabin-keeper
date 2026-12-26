@@ -22,6 +22,7 @@ const KINDS := {
 	"cocoa_fill": {"r": 0.0402, "free": 0.0142, "deep": 0.068, "wall": 0.05, "damp": 0.06, "y": -0.0064, "rough": 0.24},
 	"CoffeeTop1": {"r": 0.0353, "free": 0.0135, "deep": 0.043, "wall": 0.02, "damp": 0.045, "rough": 0.12},   # the tray of two (Treat_coffee)
 	"CoffeeTop2": {"r": 0.0353, "free": 0.0135, "deep": 0.043, "wall": 0.02, "damp": 0.045, "rough": 0.12},
+	"PailWater": {"r": 0.131, "free": 0.05, "deep": 0.17, "wall": 0.12, "damp": 0.05, "y": 0.185, "rough": 0.08},   # the fish pail (fish_pail.gd)
 	"chili_fill": {"r": 0.053, "free": 0.010, "deep": 0.033, "wall": 0.5, "damp": 0.16, "hold": 0.1, "rough": 0.24},
 }
 const SPOON := [Vector2(0.0, 0.0075), Vector2(0.04, -0.011)]   ## where the bowl's spoon stands in the soup (build_clay_soup.py `tip`, `over`)
@@ -328,28 +329,29 @@ func cup_of(mi: Node) -> Cup:
 	return null
 
 
+## Where `n` really is in the world and which way is up as it is drawn, [Transform3D, Vector3]: what the keeper holds is drawn in the view's own
+## space and moves as the eye does. Empty when it is out of sight or past FAR.
+func ride(n: Node3D) -> Array:
+	var cam := get_tree().root.get_camera_3d()
+	if cam == null or not n.is_inside_tree() or not n.is_visible_in_tree():
+		return []
+	var eye := cam.get_global_transform_interpolated()
+	var xf := n.get_global_transform_interpolated()
+	if n.get_viewport().own_world_3d:
+		var player := get_tree().get_first_node_in_group("player")
+		var turn: Basis = player.hands._look if player and player.hands else Basis.IDENTITY   # held out level while you look down
+		return [eye.orthonormalized() * xf, eye.basis.orthonormalized() * (turn * Vector3.UP)]
+	return [] if xf.origin.distance_to(eye.origin) > FAR else [xf, Vector3.UP]
+
+
 func _process(dt: float) -> void:
 	if cups.is_empty() or dt <= 0.0:
 		return
 	cups = cups.filter(func(c): return is_instance_valid(c.mi))
-	var cam := get_tree().root.get_camera_3d()
-	if cam == null:
-		return
-	var eye := cam.get_global_transform_interpolated()
-	var player := get_tree().get_first_node_in_group("player")
 	for c in cups:
-		if not c.mi.is_inside_tree() or not c.mi.is_visible_in_tree():
+		var r := ride(c.mi)
+		if r.is_empty():
 			c.reset()
 			continue
-		var xf := c.mi.get_global_transform_interpolated()
-		var k := xf.basis.get_scale().y
-		var up := Vector3.UP
-		if c.mi.get_viewport().own_world_3d:   # in the keeper's hands, drawn in the view's own space: it moves as the eye does
-			var turn: Basis = player.hands._look if player and player.hands else Basis.IDENTITY   # held out level while you look down
-			up = eye.basis.orthonormalized() * (turn * Vector3.UP)
-			xf = eye.orthonormalized() * xf
-		elif xf.origin.distance_to(eye.origin) > FAR:
-			c.reset()
-			continue
-		c.step(xf, up, k, minf(dt, 0.05))
+		c.step(r[0], r[1], c.mi.global_basis.get_scale().y, minf(dt, 0.05))
 		c.draw()

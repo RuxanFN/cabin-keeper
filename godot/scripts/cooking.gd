@@ -701,6 +701,7 @@ func _build_basket(hands: Hands) -> Node3D:
 	o.position = Vector3(-0.42, -0.14, -0.04)   # in your left hand, so the right one is free to throw; by its handle, the basket in view (lower and it sits under the screen edge)
 	g.add_child(o)
 	var b := _basket()
+	var loose := []
 	for i in b.size():
 		var model = Recipes.ING[b[i]].model
 		var ing := Hands.clone_item(model) if model else null
@@ -710,6 +711,8 @@ func _build_basket(hands: Hands) -> Node3D:
 		ing.position = Vector3((i - 1) * 0.072, 0.106 + (0.004 if i == 1 else 0.0), (i % 2) * 0.035 - 0.015)
 		ing.rotation.y = i * 1.3
 		o.add_child(ing)
+		loose.append(ing)
+	Loose.fill(o, loose, {"give": 0.02, "grip": 0.5, "spring": 32.0, "damp": 3.0, "roll": true, "ranks": [0.85, 1.0, 0.9], "knock": "basket_pick"})
 	var S := {"part": "HandleCore", "top": true, "shoulder": Hands.SHOULDER_L}
 	var spec := hands._seat_spec(g, g, S)
 	if not spec.is_empty():

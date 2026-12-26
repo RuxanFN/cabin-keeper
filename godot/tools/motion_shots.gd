@@ -16,6 +16,7 @@ var SPOTS := {
 	"chimes": [Vector3(3.0, 1.7, 6.0), Vector3(3.5, 2.2, 4.55), 35.0, func(): Swing.knock(get_tree(), _at(3.5, 2.2, 4.55), Vector3(0.7, 0, 0.3), 1.0)],
 	"pot": [Vector3(0.5, 1.25, -0.9), Vector3(0.38, 0.8, -2.5), 45.0, func(): Swing.knock(get_tree(), _at(0.38, 0.6, -2.5), Vector3(0.9, 0, 0.3), 1.0)],
 	"tree": [Vector3(2.3, 1.4, 1.5), Vector3(3.2, 1.0, 2.25), 40.0, func(): _brush_tree()],
+	"pail": [Vector3(-2.75, 0.75, -1.85), Vector3(-3.25, 0.2, -2.28), 34.0, func(): _flap_pail()],
 	"dock": [], "lane": [], "board": [], "sauna": []}
 
 
@@ -135,3 +136,12 @@ func _brush_tree() -> void:
 	var x: XmasTree = _inn.find_child("Item_xmastree", true, false).get_children().filter(func(c): return c is XmasTree)[0]
 	for i in 20:
 		x.brush(_at(2.5 + i * 0.03, 0, 1.7 + i * 0.02), "shot", 1.8, 1.0 / 60.0)
+
+
+func _flap_pail() -> void:
+	for f in _inn.find_children("*", "Node3D", true, false):
+		if f is FishPail:
+			if f._fish.is_empty():
+				GameState.g["fishBag"] = ["perch", "trout", "whitefish"]
+				f.get_parent().get_parent().sync_pail()
+			f.flap(f._fish[0])
