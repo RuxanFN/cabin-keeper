@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cb3uca2gac4tm"
-path="res://.godot/imported/clay_coach_CoachClayNormal.webp-d456366179e1bc6938c68ba18ff77843.ctex"
+path.s3tc="res://.godot/imported/clay_coach_CoachClayNormal.webp-d456366179e1bc6938c68ba18ff77843.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a41430cb9759255d139bb4285f5838b4"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_coach_CoachClayNormal.webp"
-dest_files=["res://.godot/imported/clay_coach_CoachClayNormal.webp-d456366179e1bc6938c68ba18ff77843.ctex"]
+dest_files=["res://.godot/imported/clay_coach_CoachClayNormal.webp-d456366179e1bc6938c68ba18ff77843.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

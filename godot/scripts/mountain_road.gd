@@ -17,15 +17,9 @@ var props_at := {}              ## kind -> [Transform3D] from the model's PropAt
 const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadside.py: snowman, shrine, bench, cabins
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
-const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
-const VILLAGE := preload("res://assets/models/clay_village.glb")   ## build_falls_village.py
-const VILLAGE_CLIFFS := preload("res://assets/models/village_cliffs.glb")   ## build_village_cliffs.py
-const VILLAGE_BOWL := preload("res://assets/models/village_bowl.glb")   ## build_village_bowl.py: the same rock round the rest of the bowl
 const RIVER_SNOW := preload("res://assets/models/river_snow.glb")   ## tools/bake_river_snow.py: the snow along the rivers
-const VILLAGE_STONES := preload("res://assets/models/village_stones.glb")   ## build_village_stones.py: the village's paths
 const ROCK_TEX := preload("res://assets/models/mountain_rock.png")
 const ROCK_N := preload("res://assets/models/mountain_rock_Normal.png")
-const FALLS := preload("res://assets/models/maplewood_falls.glb")   ## build_falls.py
 const FALLS_WATER := preload("res://shaders/falls_water.gdshader")
 const MAPLES := preload("res://assets/models/road_maples.glb")   ## build_maples.py: the maples lining the way into town
 const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
@@ -49,6 +43,7 @@ var _hare_from: Transform3D
 var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
 var _flames: Array[OmniLight3D] = []
 var _probe: ReflectionProbe
+var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
@@ -60,6 +55,7 @@ func prepare_zone() -> void:
 	if _prepared:
 		return
 	_prepared = true
+	models = $Models
 	_read_path()
 	_bridge_deck()
 	var road_model: Node = $Ground/Road
@@ -76,7 +72,7 @@ func prepare_zone() -> void:
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
 	village = FishingVillage.new()   # the lakeside houses, the harbour, its boats and the bait shop (fishing_village.gd); first: it adds the spots of its people (road_life.gd)
-	village.build(props_at)
+	village.build(props_at, models)
 	_draw_distances(village)
 	add_child(village)
 	_scatter_scenery()
@@ -108,7 +104,7 @@ func prepare_zone() -> void:
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
 	var clutter := PROPS_ROAD.instantiate()
-	var clay := VILLAGE.instantiate()   # the fishing village in clay (build_falls_village.py V_<kind>): the bridges, the ice house, the stall, the rocks
+	var clay := (models.VILLAGE as PackedScene).instantiate()   # the fishing village in clay (build_falls_village.py V_<kind>): the bridges, the ice house, the stall, the rocks
 	var maples := MAPLES.instantiate()
 	for kind in props_at:
 		if kind.begins_with("wrock"):   # the wild rivers' rocks: one MultiMesh a kind
@@ -180,7 +176,7 @@ func prepare_zone() -> void:
 	maples.free()
 	_falls(far)
 	_spray(far)
-	var v := VISTA.instantiate()
+	var v := (models.VISTA as PackedScene).instantiate()
 	far.add_child(v)
 	var ridges := []
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
@@ -202,7 +198,7 @@ func prepare_zone() -> void:
 				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
 					mi.create_trimesh_collision()
 	v.find_child("Village_paths", true, false).free()   # stone now, laid along it (build_village_stones.py)
-	add_child(solid_ground(VILLAGE_STONES.instantiate()))
+	add_child(solid_ground(models.VILLAGE_STONES.instantiate()))
 	add_child(solid_ground(banks))
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
@@ -566,7 +562,7 @@ func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
 ## Maplewood Falls (Christian, 2026-12-22): the mountain behind the town with its two-step falls (build_falls.py), and the fishing village's cliffs,
 ## second falls and river (build_village_cliffs.py). Both models are in the zone's own space.
 func _falls(far: Node3D) -> void:
-	for sc: PackedScene in [FALLS, VILLAGE_CLIFFS, VILLAGE_BOWL]:
+	for sc: PackedScene in [models.FALLS, models.VILLAGE_CLIFFS, models.VILLAGE_BOWL]:
 		var model := sc.instantiate()
 		far.add_child(model)
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crebf2q25epbd"
-path="res://.godot/imported/clay_mapstand_MapStandClay.webp-37777290fe4c61c2af028c54621ad95e.ctex"
+path.bptc="res://.godot/imported/clay_mapstand_MapStandClay.webp-37777290fe4c61c2af028c54621ad95e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dee5a4e3f44c18e4ab3b3a148dd6eb25"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_mapstand_MapStandClay.webp"
-dest_files=["res://.godot/imported/clay_mapstand_MapStandClay.webp-37777290fe4c61c2af028c54621ad95e.ctex"]
+dest_files=["res://.godot/imported/clay_mapstand_MapStandClay.webp-37777290fe4c61c2af028c54621ad95e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
