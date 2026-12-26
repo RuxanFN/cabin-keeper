@@ -6,6 +6,7 @@ extends Control
 var kind := "tab"
 var text := ""
 var base := Color.WHITE
+var _shade: GradientTexture2D   ## held, or it is freed before the tab is rendered
 
 
 func _init(k := "tab", t := "", col := Color.WHITE) -> void:
@@ -42,6 +43,7 @@ func _draw() -> void:
 	gt.fill_to = Vector2(0, 1)
 	gt.width = 4
 	gt.height = 64
+	_shade = gt
 	draw_texture_rect(gt, Rect2(0, 0, w, h), false)
 	draw_line(Vector2(0, h * 0.8), Vector2(w, h * 0.8), Color(0.27, 0.16, 0.08, 0.28), 2.0)   # the crease
 	var fs := 28

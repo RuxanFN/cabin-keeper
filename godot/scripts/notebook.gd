@@ -12,8 +12,8 @@ extends Node
 
 signal turned(spread: int)
 
-const POSE_POS := Vector3(0, -0.038, -0.34)   ## NB_POSE: where it settles in front of the eyes
-const POSE_TILT := -0.6
+const POSE_POS := Vector3(0, -0.012, -0.3)   ## NB_POSE: where it settles in front of the eyes
+const POSE_TILT := -0.4
 const POSE_SCALE := 1.24
 const GRIP_IN := 0.0245                       ## NB_GRIP_IN: how far the mittens slide in toward the spine
 const PAGE_SIZE := Vector2(0.150, 0.210)      ## NB_PG: the model's page, in metres
@@ -217,7 +217,9 @@ func _build() -> void:
 		if nm == "NbPageL" or nm == "NbPageR":
 			var sd := 0 if nm.ends_with("L") else 1
 			_page_mesh[sd] = m
-			m.set_surface_override_material(0, _paper_mat(_vp[sd]))
+			var pm := _paper_mat(_vp[sd])
+			pm.set_shader_parameter("side", -1.0 if sd == 0 else 1.0)
+			m.set_surface_override_material(0, pm)
 		elif nm == "NbLabel":
 			_static_tex(m, NbArt.new("label"), Vector2i(256, 128), 1.0, 0.0)
 		elif nm.begins_with("NbTab") and nm.length() == 6:
@@ -269,6 +271,19 @@ func _bind_journal() -> void:
 		half.transform = _page_mesh[side].transform
 		_page_mesh[side].get_parent().add_child(half)
 	j.free()
+	# the halves meet in a ragged crack down the spine and the ribbon: a strip of the same dark leather behind it
+	var box: AABB = _page_mesh[1].get_parent().find_child("JournalR*", false, false).get_aabb()
+	var strip := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.012, box.size.y - 0.004)
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = Color("6E1A18")
+	leather.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material = leather
+	strip.mesh = q
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_page_mesh[1].get_parent().add_child(strip)
+	strip.transform = _page_mesh[1].transform * Transform3D(Basis(), Vector3(0, box.get_center().y + 0.001, box.position.z + 0.0005))
 
 
 ## A mesh whose paper is a small Control rendered once (a tab, the cover label).
@@ -417,9 +432,10 @@ func drop_photo(file: String) -> void:
 
 
 func portrait(r: Dictionary) -> Texture2D:
+	var key := "%s %s" % [r.get("key", ""), r.name]   # a generic guest's key can come round again on another night
 	if r.get("animal", "") != "":
-		return portraits.get_tex(r.key, "animal", r)
-	return portraits.get_tex(r.key, "person", r)
+		return portraits.get_tex(key, "animal", r)
+	return portraits.get_tex(key, "person", r)
 
 
 func fish_portrait(key: String) -> Texture2D:
@@ -512,7 +528,9 @@ func _tick_and_repaint(now: float) -> void:
 	if pl.kind == "jobs":
 		lists = [NbContent.jobs(), NbContent.guest_rows()]
 		var ticks: Dictionary = GameState.n.get_or_add("nbTicks", {})
-		var all: Array = lists[0] + lists[1]
+		var all: Array = lists[0].duplicate()
+		for e in lists[1]:
+			all.append_array(e.wishes)
 		if open and k > 0.9 and now - _last_tick > 320.0:
 			for e in all:
 				if e.get("state", "") == "done" and not ticks.has(e.key):
@@ -528,7 +546,7 @@ func _tick_and_repaint(now: float) -> void:
 	var g := GameState.g
 	var gl := NbContent._all()
 	var sig := hash([spread, lists, GameState.n.get("nbNotes") if pl.kind == "notes" else null,
-		gl.map(func(x): return [x.state, x.pending()]) if pl.kind in ["recipe", "cookies", "cocoa"] else null,
+		gl.map(func(x): return [x.state, x.pending()]) if pl.tab == 1 else null,
 		GameState.n.get("nbTicks"), g.get("stock"), GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
 		_sell_arm, pages.size(), g.get("night")])
 	if sig != _sig or (animating and now - _draw_t > 33.0):
