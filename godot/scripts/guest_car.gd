@@ -117,9 +117,20 @@ static func _looped(n: String) -> AudioStreamPlayer3D:
 func setup(drive_: Driveway, slot_: int, road: Node3D) -> void:
 	drive = drive_
 	slot = slot_
+	path = PackedVector3Array(way_in(drive, slot, road))
+	cum = PackedFloat32Array([0.0])
+	for i in range(1, path.size()):
+		cum.append(cum[i - 1] + path[i].distance_to(path[i - 1]))
+	total = cum[cum.size() - 1]
+	d = 0.0
+	_place(0.0)
+
+
+## Flat points from `from_s` m down the road (or the lane's mouth without one) to slot `slot_`, nose in.
+static func way_in(drive_: Driveway, slot_: int, road: Node3D, from_s := SPAWN_S) -> Array[Vector3]:
 	var pts: Array[Vector3] = []
 	if road and road.path.size() > 4:
-		var k := clampi(road.path_s.bsearch(SPAWN_S), 2, road.path.size() - 2)
+		var k := clampi(road.path_s.bsearch(from_s), 2, road.path.size() - 2)
 		for i in range(k, 0, -1):
 			var p: Vector3 = road.path[i] - road.path_r(i) * KEEP_RIGHT   # right of the way down to the inn
 			if p.z < Driveway.Z1 + 3.0 and absf(p.x - Driveway.DX) < 6.0:
@@ -127,7 +138,7 @@ func setup(drive_: Driveway, slot_: int, road: Node3D) -> void:
 			pts.append(Vector3(p.x, 0, p.z))
 	else:
 		pts.append(Vector3(Driveway.DX + KEEP_RIGHT, 0, Driveway.Z1 + 7.0))
-	var xf := drive.slot(slot)
+	var xf := drive_.slot(slot_)
 	var c := xf.origin
 	var n := -xf.basis.z            # the slot's nose-in direction (the car's forward)
 	var t := Vector3(-n.z, 0, n.x)  # along the lane toward the road end, the way it comes from
@@ -143,13 +154,7 @@ func setup(drive_: Driveway, slot_: int, road: Node3D) -> void:
 	for i in 15:   # a quadratic bend from the lane into the slot
 		var u := float(i) / 14.0
 		pts.append(p0 * (1.0 - u) * (1.0 - u) + p1 * 2.0 * (1.0 - u) * u + c * u * u)
-	path = PackedVector3Array(pts)
-	cum = PackedFloat32Array([0.0])
-	for i in range(1, path.size()):
-		cum.append(cum[i - 1] + path[i].distance_to(path[i - 1]))
-	total = cum[cum.size() - 1]
-	d = 0.0
-	_place(0.0)
+	return pts
 
 
 func at(s: float) -> Vector3:

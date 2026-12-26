@@ -95,6 +95,19 @@ func outside() -> bool:
 	return Fire.outside_at(q.x, q.z)
 
 
+## A new game starts at the station in town (arrival.gd): the taxi up to the inn (taxi.gd) while the keeper is far from it, else null.
+func taxi() -> Taxi:
+	var p := _player()
+	if p == null or inn.to_local(p.global_position).length() < 70.0:
+		return null
+	return get_tree().get_first_node_in_group("taxi")
+
+
+## Where the station's map stand is, for the marker.
+func map_stand() -> Vector3:
+	return inn.to_local((get_tree().get_first_node_in_group("station") as Node3D).to_global(Station.MAPS.origin + Vector3.UP * 2.1))
+
+
 func reading() -> bool:
 	return _t < reading_until or convo_on()
 
@@ -289,7 +302,8 @@ func _process(dt: float) -> void:
 
 func _visible() -> bool:
 	var f := get_tree().get_first_node_in_group("night_flow") as NightFlow
-	return not GameState.ui_open and not convo_on() and not (f != null and f.cine) and not bool(GameState.settings.get("hudOff", false))
+	var cab := get_tree().get_first_node_in_group("taxi") as Taxi
+	return not GameState.ui_open and not convo_on() and not (cab and cab.talking()) and not (f != null and f.cine) and not bool(GameState.settings.get("hudOff", false))
 
 
 func _input(e: InputEvent) -> void:
@@ -424,7 +438,7 @@ func _update_tutorial() -> bool:
 	var q := inn.to_local(p.global_position) if p else Vector3.ZERO
 	var far: bool = at != null and Vector2(q.x - at.x, q.z - at.z).length() > 3.2
 	view = {"head": "First night", "dots": [int(gg.tutStep), steps.size()], "goal": goal, "hint": hint, "fresh": _t - t0 < .6, "skip": true,
-		"lost": far and _t - maxf(t0, prog) > 30.0}
+		"lost": far and _t - maxf(t0, prog) > 30.0 and not _player().seated}
 	_point(at)
 	quiet = false
 	return true

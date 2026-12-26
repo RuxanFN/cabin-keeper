@@ -10,6 +10,7 @@ const SCENES := {
 	"pickup": preload("res://assets/models/npc_pickup.glb"),
 	"hatch": preload("res://assets/models/npc_hatch.glb"),
 }
+const TAXI := "res://assets/models/npc_taxi.glb"   ## the station's (taxi.gd): kind "taxi", never picked at random
 
 static var next_kind := ""   ## shots (tools/npc_car_shots.gd): the next car made is this kind
 
@@ -25,7 +26,7 @@ func _ready() -> void:
 func build() -> void:
 	if kind == "":
 		kind = next_kind if next_kind != "" else SCENES.keys()[randi() % SCENES.size()]
-	var m: Node = SCENES[kind].instantiate()
+	var m: Node = (load(TAXI) if kind == "taxi" else SCENES[kind]).instantiate()
 	add_child(m)
 	m.owner = self   # find_child's owned search (guest_car.gd, car.gd, road_traffic.gd) skips unowned nodes and all below them
 	assert(find_child("DoorR") and find_child("WheelBL") and find_child("DriverOut"), "npc car %s lacks its contract nodes" % kind)
