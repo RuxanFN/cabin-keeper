@@ -1,6 +1,6 @@
 # Living snow: design
 
-Kevin, 2026-12-26. Status: **draft, waiting for Kevin's approval.** Index: [[Home]]. Frame-time history: [[PERF]].
+Kevin, 2026-12-26. Status: **approved by Kevin, 2026-12-26; part 1 built.** Index: [[Home]]. Frame-time history: [[PERF]].
 
 ## Why
 

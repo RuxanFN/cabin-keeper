@@ -132,6 +132,14 @@ snow_cheap={
 "type": "float",
 "value": 0.0
 }
+snow_state={
+"type": "vec4",
+"value": Vector4(0.4, 0.3, 0, 0)
+}
+snow_blow={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 snow_ring={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
