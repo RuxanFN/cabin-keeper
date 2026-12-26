@@ -104,7 +104,7 @@ static func trinket(key: String) -> Node3D:
 			put.call("LampHeart", Transform3D(), crystal(Color("eab23c"), 0.45))
 			l.light_color = Color(1.0, 0.76, 0.42)
 		"Crystal_geode":
-			var up := Transform3D(Basis(Vector3.RIGHT, 0.95).scaled(Vector3.ONE * 1.6), Vector3(0, 0.07, 0))   # leaning back on its round side
+			var up := Transform3D(Basis(Vector3.RIGHT, -0.95).scaled(Vector3.ONE * 1.6), Vector3(0, 0.075, 0))   # leaning back on its round side, its hollow to the room
 			put.call("HalfClay", up, null)
 			put.call("GeodeHeart", up, crystal(Color("9a62d8"), 0.3))
 			l.light_color = Color(0.78, 0.60, 1.0)

@@ -89,6 +89,8 @@ func run(p: CharacterBody3D, m: CrystalMine) -> void:
 ## `--mine-bench`: the shop's panel, both games at the bench, and what the trader makes, down in the inn.
 func _bench_and_inn() -> void:
 	var g := GameState.g
+	await _shot("d2_mouth", Vector3(-18, 0, 1.0), Vector3(-32, 1.6, 7))
+	await _shot("d3_yeti", Vector3(-29.6, 0, 7.0), _m.den.position + Vector3.UP * 0.6)
 	g.coins = 90
 	g["geodes"] = 2
 	for k in ["amethyst", "emerald", "topaz", "garnet"]:
