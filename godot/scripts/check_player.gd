@@ -349,13 +349,18 @@ func _check_pixel_hud(hud: Node) -> String:
 	var top := hud._parts.get_child(0) as Control
 	var bars: Control = hud._foot[0]
 	var hot: Control = hud._foot[2]
-	for t in [0, 1, 2]:
+	var keep_hud = GameState.settings.get("hud", 1.0)
+	for at in [[0, 1.0], [1, 1.0], [2, 1.0], [0, 0.75], [0, 1.5]]:   # text size, HUD size
+		var t: int = at[0]
 		GameState.settings["text"] = t
+		GameState.settings["hud"] = at[1]
 		PixelUi.refresh()
 		for i in 4:
 			await get_tree().process_frame
 		var p := PixelUi.px()
-		var vp := get_viewport().get_visible_rect().size
+		var vp := PixelHud.area(top)
+		if not is_equal_approx(top.get_global_transform().get_scale().x, PixelHud.zoom()):
+			return "HUD size %d%% is drawn at %.2f, not %.2f" % [roundi(at[1] * 100.0), top.get_global_transform().get_scale().x, PixelHud.zoom()]
 		for c in [top, bars, hot]:
 			if int(c.position.x) % p != 0 or int(c.position.y) % p != 0:
 				GameState.settings["text"] = keep_text
@@ -371,6 +376,7 @@ func _check_pixel_hud(hud: Node) -> String:
 				if rects[i].intersects(rects[j]):
 					GameState.settings["text"] = keep_text
 					return "HUD blocks %d and %d overlap at text %d (%s, %s)" % [i, j, t, rects[i], rects[j]]
+	GameState.settings["hud"] = keep_hud
 	GameState.settings["text"] = keep_text
 	get_window().size = keep_size
 	PixelUi.refresh()

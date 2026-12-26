@@ -186,7 +186,7 @@ func _build() -> void:
 			b.pressed.connect(buy.bind(u.id))
 			var desc: String = u.desc
 			if b.text == "Locked":
-				desc += " Needs %s first." % UpgradesData.find(u.need).name
+				desc = "Needs %s first." % UpgradesData.find(u.need).name
 			elif cost != u.cost:
 				desc += " Was %d." % u.cost
 			_list.add_child(item(u.name, desc, b, own, icon_of(u.id)))

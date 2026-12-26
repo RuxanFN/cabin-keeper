@@ -27,7 +27,6 @@ const COSTUMES := {   ## 1.0 COSTUMES: `keep` shows only those base parts, `hide
 	"hockey": {"hide": "^(Scarf|Button\\d|CoatDetail|Hair_)"},
 	"farmer": {"hide": "^(Scarf|Button\\d|CoatDetail|BootCuff|BootLace)"},
 }   # 1.0 COSTUMES (all of them; only three had been ported)
-const SAY_FONT := preload("res://assets/fonts/nunito-latin-700-normal.woff2")
 
 var inn: Node3D
 var auto_start := true
@@ -254,11 +253,11 @@ static func supply_row(board: Node) -> Control:
 	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
-	var live := not GameState.n.is_empty()
-	var desc := "%d baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps%s. You have %d in the pantry%s%s." % [
-		CRATE_BASKETS, " in a minute or so" if live else " early tonight", int(GameState.g.get("stock", 0)),
-		(", %d crate%s by the steps" % [waiting, "s" if waiting > 1 else ""]) if waiting else "",
-		(", %d on the way" % coming) if coming else ""]
+	var desc := "%d baskets of food. You have %d." % [CRATE_BASKETS, int(GameState.g.get("stock", 0))]
+	if waiting:
+		desc = "%d crate%s waiting on the porch." % [waiting, "s" if waiting > 1 else ""]
+	elif coming:
+		desc = "Hob is bringing %d." % coming
 	b.pressed.connect(func():
 		if host.buy_crate():
 			board.call("_build"))
@@ -470,10 +469,10 @@ class Say extends Label3D:
 	var _left := 0.0
 
 	func _init() -> void:
-		font = SAY_FONT   # 1.0 speaks in 700 Nunito, like the guests' bubbles
-		font_size = 28
+		font = PixelUi.pixel_font()
+		font_size = 24   # three to each of its pixels
 		pixel_size = 0.0045
-		outline_size = 10
+		outline_size = 9
 		outline_modulate = Color("#2A1D17")
 		modulate = UiStyle.CREAM
 		billboard = BaseMaterial3D.BILLBOARD_ENABLED

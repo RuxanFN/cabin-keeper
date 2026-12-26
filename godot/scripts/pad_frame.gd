@@ -20,14 +20,14 @@ static func big(vp: Vector2, label_h: float, art_w: float) -> Dictionary:
 	return {"o": ((vp - Vector2(cw, cw * H / W + 6.0 + label_h)) * 0.5).round(), "k": cw / W, "cw": cw}
 
 
-## Draws the label under the pad (screen space) and returns its height, for the next frame's `layout`: cream Nunito with the
+## Draws the label under the pad (screen space) and returns its height, for the next frame's `layout`: cream Silkscreen with the
 ## HUD's dark outline, centred and wrapped, the word "E" on a key cap.
 static func label(ci: CanvasItem, lay: Dictionary, text: String) -> float:
 	var p := float(PixelUi.px())
 	var tp := float(PixelUi.text_px())
-	var f: Font = load(PixelUi.UI_800)
-	var fs := PixelUi.theme().get_font_size("font_size", "PxReply")
 	var pix := PixelUi.pixel_font()
+	var f := pix
+	var fs := roundi(8 * tp)
 	var cap := Vector2(ceilf((pix.get_string_size("E", HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(8 * tp)).x + 7 * p) / p), ceilf(5 * tp / p) + 8)   # art pixels
 	var gap := f.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var room := maxf(lay.cw, 210.0 * p)
@@ -50,7 +50,7 @@ static func label(ci: CanvasItem, lay: Dictionary, text: String) -> float:
 			var x0: float = lay.o.x + (lay.cw - widths[i]) * 0.5
 			var y := top + i * line_h
 			for word in lines[i]:
-				var at := Vector2(x0 + word[1], y + (line_h - f.get_height(fs)) * 0.5 + f.get_ascent(fs))
+				var at := Vector2(x0 + word[1], y + (line_h - f.get_height(fs)) * 0.5 + f.get_ascent(fs)).round()
 				if word[0] == "E":
 					if inked:
 						var c := Vector2(roundf((x0 + word[1]) / p), roundf((y + (line_h - cap.y * p) * 0.5) / p))
@@ -59,6 +59,5 @@ static func label(ci: CanvasItem, lay: Dictionary, text: String) -> float:
 				elif inked:
 					ci.draw_string(f, at, word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PixelUi.CREAM)
 				else:
-					ci.draw_string_outline(f, at + Vector2(0, p * 0.5), word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, roundi(p * 2.0), PixelUi.SHADOW)
-					ci.draw_string_outline(f, at, word[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, roundi(p * 1.6), PixelUi.OUTLINE)
+					PixelHud.rim(ci, at, word[0], fs, tp)
 	return lines.size() * line_h

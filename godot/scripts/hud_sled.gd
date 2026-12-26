@@ -41,7 +41,6 @@ func _init(run: SledRun) -> void:
 
 func _ready() -> void:
 	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = PixelUi.theme()
 	_root.visible = false
@@ -134,7 +133,7 @@ func _say(what: String, color: Color) -> void:
 	_pop.size = _pop_tex.get_size()
 	_pop.queue_redraw()
 	var p := PixelUi.px()
-	var vp := _root.get_viewport_rect().size
+	var vp := PixelHud.area(_root)
 	var left := roundf((vp.x - _pop.size.x) / 2.0 / p) * p
 	_pop.modulate.a = 1.0
 	if _pop.has_meta("tw"):
@@ -229,7 +228,8 @@ func _process(dt: float) -> void:
 		_big.clear()
 		_keys_for = ""
 	var p := PixelUi.px()
-	var vp := (_root.get_viewport_rect().size / p).floor()
+	PixelHud.fill(_root)
+	var vp := (PixelHud.area(_root) / p).floor()
 	var e := 1.0 - pow(1.0 - _drop, 3.0)
 	var hop := roundf(sin(_jolt * PI * 3.0) * _jolt * 3.0)
 	_put(_board, Vector2(roundf((vp.x - BOARD.x) / 2.0), roundf((e - 1.0) * (HANG + BOARD.y + 2.0)) + hop), Vector2(BOARD.x, HANG + BOARD.y))

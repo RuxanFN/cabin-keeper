@@ -38,8 +38,8 @@ need redrawing for every size; smooth `StyleBoxFlat` boxes cannot look like the 
   line `#E8D0A8`, ink `#4A2E24` and soft ink `#704A34`.
 - **Pixel size:** 2 screen pixels up to 1080p and on Steam Deck, 3 at 1440p, 4 at 4K (window height / 480, rounded down,
   at least 2; it was height / 360 until Kevin found it too big, 2026-12-21). Today the HUD is the same few pixels on every screen, so it is tiny at 1440p and above; this fixes that.
-- **Text:** Silkscreen, only at whole multiples of its 8-pixel grid, for titles, names, buttons, keys and numbers.
-  Nunito for sentences, in ink on paper and cream over the scene. Both grow with the pixel size.
+- **Text:** Silkscreen, only at whole multiples of its 8-pixel grid, for all text (Kevin, 2026-12-25;
+  sentences were Nunito until then), in ink on paper and cream over the scene. Both grow with the pixel size.
 - **Buttons:** a plank with a lit top edge, dark lower edge and drop shadow. Main buttons carry snow. Selected: lighter wood
   and gold letters. Pressed: drops one pixel and sheds a little snow. Disabled: pale, flat wood.
 - **Sliders, switches, tabs, scrollbars and key caps** are drawn from the same wood.

@@ -7,6 +7,7 @@ var _prompt: HBoxContainer
 var _prompt_text := ""
 var _note: PixelHud.Words
 var _note_t := 0.0
+var _board: Control   ## all of the HUD, at the size the settings say (PixelHud.fill); the menus are beside it
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
 var ui_off := false
 var drive_fp := false   ## driving in first person: no HUD but a prompt the keeper must act on
@@ -30,10 +31,13 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = load("res://ui/theme.tres")
 	add_child(root)
+	_board = Control.new()
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_board)
 	_parts = Control.new()
 	_parts.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_parts)
+	_board.add_child(_parts)
 	_parts.add_child(HudTop.new())   # night, weather, coins, guests (`.hud .clock`)
 	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
 	for c in _foot:
@@ -48,10 +52,10 @@ func _ready() -> void:
 		add_child(shots)
 	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_prompt)
+	_board.add_child(_prompt)
 	PixelHud.backing(_prompt)
 	_note = PixelHud.text("")
-	root.add_child(_note)
+	_board.add_child(_note)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
@@ -96,7 +100,7 @@ func show_prompt(text: String) -> void:
 	var p := PixelUi.px()
 	_prompt.add_theme_constant_override("separation", 4 * p)
 	if not text.begins_with("E: "):
-		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6"), true))
+		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6")))
 		return
 	var verb := text.substr(3)
 	var sub := ""
@@ -107,11 +111,11 @@ func show_prompt(text: String) -> void:
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
 	_prompt.add_child(PixelHud.picture("mouse"))
-	var act := PixelHud.column(1)
+	var act := PixelHud.column(4)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	act.add_child(PixelHud.text(verb.to_upper()))
 	if sub != "":
-		act.add_child(PixelHud.text(sub, Color("#F3E3CC"), true))
+		act.add_child(PixelHud.text(sub, Color("#F3E3CC")))
 	if text == "E: Hold" and bar:
 		bar.reparent(act, false)
 	_prompt.add_child(act)
@@ -124,9 +128,9 @@ func coin_fly(n: int) -> void:
 	var row := PixelHud.row(2)
 	row.add_child(PixelHud.text("+%d" % n, PixelUi.GOLD_HI))
 	row.add_child(PixelHud.picture("coin"))
-	_parts.get_parent().add_child(row)
+	_board.add_child(row)
 	row.reset_size()
-	var vp := row.get_viewport_rect().size
+	var vp := PixelHud.area(row)
 	var y := roundf(vp.y * 0.46 / p)
 	row.position = Vector2(roundf((vp.x - row.size.x) / 2.0 / p), y) * p
 	row.modulate.a = 0.0
@@ -154,7 +158,8 @@ func _process(dt: float) -> void:
 	if _note_t <= 0.0:
 		_note.text = ""
 	var p := PixelUi.px()
-	var vp := get_viewport().get_visible_rect().size
+	PixelHud.fill(_board)
+	var vp := _board.size
 	_prompt.reset_size()
 	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 12) * p
 	_note.reset_size()

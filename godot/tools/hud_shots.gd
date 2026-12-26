@@ -41,6 +41,8 @@ func run() -> void:
 	if "--text" in args:   # 0 Normal, 1 Large, 2 Largest
 		GameState.settings["text"] = int(args[args.find("--text") + 1])
 		PixelUi.refresh()
+	if "--hud" in args:   # HUD size, 0.75 to 1.5
+		GameState.settings["hud"] = float(args[args.find("--hud") + 1])
 	if "--car" in args:   # the chase view's HUD on the road (the bars are fed by hand: no car is driven)
 		await _car()
 		return
@@ -52,6 +54,9 @@ func run() -> void:
 		if t.get("_card"):
 			t._card.visible = false
 	_player.set_physics_process(false)
+	if "--words" in args:
+		await _words()
+		return
 	GameState.g["hasAxe"] = true
 	GameState.g["hasShovel"] = true
 	GameState.g["hasRod"] = true
@@ -59,7 +64,7 @@ func run() -> void:
 	GameState.n["wood"] = 3
 	GameState.n["sel"] = "axe"
 	GameState.n["handsFree"] = false
-	for snowy in [false, true]:
+	for snowy in ([true, false] if "--snow-first" in args else [false, true]):
 		var at := "snow_" if snowy else "dark_"
 		await _go(snowy)
 		GameState.n["fire"] = 70.0
@@ -126,7 +131,7 @@ func _states(at: String) -> void:
 		await get_tree().process_frame
 		card.reset_size()
 		var p := PixelUi.px()
-		var vp := get_viewport().get_visible_rect().size
+		var vp := PixelHud.area(card)
 		card.position = Vector2(vp.x - card.size.x - 6 * p, roundf((vp.y - card.size.y) * 0.4 / p) * p)
 		await _snap(at + "guest", 5)
 		card.visible = false
@@ -142,4 +147,56 @@ func _car() -> void:
 			await get_tree().process_frame
 			_hud._car_dials.show_at(s[1], s[2], 0.05)
 		await _snap(s[0], 1)
+	get_tree().quit()
+
+
+## `--words`: the places that draw their own letters: a long speech bubble, a pad's line, a menu, a conversation, the guitar, the HUD size.
+func _words() -> void:
+	await _go(false)
+	GameState.n["fire"] = 70.0
+	GameState.n["cabin"] = 70.0
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	var b := GuestBubble.new(mgr.guests[0])
+	add_child(b)
+	b.set_process(false)
+	b.speech_text = "My wife braided rugs every winter. Forty-one winters. I'd fish, she'd braid, and the house stayed warm from the floor up."
+	b.speech_shown = 999.0
+	b.speech_until = mgr.now + 999.0
+	b._sp.visible = true
+	b.global_position = _inn.to_global(Vector3(0.6, 1.5, -0.6))
+	b._pen.queue_redraw()
+	var pad := Control.new()
+	_hud.add_child(pad)
+	pad.draw.connect(func(): PadFrame.label(pad, {"o": Vector2(60, 60), "k": 3.0, "cw": 340.0}, "Hold E to stir in slow circles · let go when the soup is smooth"))
+	await _snap("speech_pad", 20)
+	b.queue_free()
+	pad.queue_free()
+	var x := 20.0
+	var pages := []
+	for id in load("res://data/menus.gd").PLACES:
+		var m := MenuPage.new(load("res://data/menus.gd").PLACES[id])
+		m.sel = 1 if pages.size() == 1 else -1
+		m.position = Vector2(x, 20)
+		x += MenuPage.W + 16
+		pages.append(m)
+		_hud.add_child(m)
+	await _snap("menus", 5)
+	for m in pages:
+		m.queue_free()
+	var convo := Conversations.new()
+	add_child(convo)
+	convo.start_voice("Hollis", "ice fisherman", ["My wife braided rugs every winter. Forty-one winters.", {"ask": [["Tell me about the lake.", []], ["Another bowl of stew before you go up?", []]]}])
+	await _snap("convo", 40)
+	convo.end()
+	convo.queue_free()
+	GameState.ui_open = false
+	GameState.n["convoOn"] = false
+	var guitar := get_tree().get_first_node_in_group("guitar") as Guitar
+	guitar.start(true)
+	guitar.song = 0
+	guitar._show()
+	await _snap("guitar", 60)
+	guitar.leave()
+	GameState.ui_open = false
+	await _snap("size", 40)
 	get_tree().quit()

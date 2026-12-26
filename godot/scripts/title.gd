@@ -49,7 +49,7 @@ var weather := ""     ## the title's weather this time: "" (steady snow), "blizz
 
 const CREDITS := [   ## picture, what, who
 	["lantern", "Engine", "Godot Engine, MIT license\n(c) the Godot Engine contributors"],
-	["letter", "Fonts", "Silkscreen by Jason Kottke\nNunito by Vernon Adams\nSIL Open Font License"],
+	["letter", "Fonts", "Silkscreen by Jason Kottke\nSIL Open Font License"],
 	["axe", "Models", "Built in Blender"],
 ]
 
@@ -578,7 +578,7 @@ func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
 		tag.add_child(word)
 		top.add_child(tag)
 	v.add_child(top)
-	v.add_child(PixelUi.label("Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)], "PxBody"))
+	v.add_child(PixelUi.label("Empty, start here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)], "PxBody"))
 	return b
 
 
