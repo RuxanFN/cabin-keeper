@@ -257,6 +257,10 @@ func _ready() -> void:
 		var its: Node = load("res://tools/item_shots.gd").new()
 		its.dir = args[args.find("--item-shots") + 1]
 		add_child(its)
+	if "--liquid-shots" in args:   # drinks and soup sloshing in the hand (tools/liquid_shots.gd)
+		var lqs: Node = load("res://tools/liquid_shots.gd").new()
+		lqs.dir = args[args.find("--liquid-shots") + 1]
+		add_child(lqs)
 	if "--upgrade-shots" in args:   # the remodelled furniture, tree and props in their places (tools/upgrade_shots.gd)
 		var ups: Node = load("res://tools/upgrade_shots.gd").new()
 		ups.dir = args[args.find("--upgrade-shots") + 1]

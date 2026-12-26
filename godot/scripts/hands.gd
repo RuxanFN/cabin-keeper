@@ -269,6 +269,11 @@ static func clone_item(name: String, extras := false) -> Node3D:
 	return o
 
 
+## A mug is carried a little low and tipped toward you, so you see the drink move in it (liquids.gd).
+const MUG_LOW := Vector3(0, -0.045, 0)
+const MUG_TIP := 0.2
+
+
 ## The soup in a bowl or on a spoon takes the dish's colour. Returns the last soup mesh found, or null.
 static func tint_soup(o: Node3D, col: Color) -> MeshInstance3D:
 	var soup: MeshInstance3D = null

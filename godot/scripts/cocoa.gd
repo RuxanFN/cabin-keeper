@@ -716,6 +716,8 @@ func _build_mug(hands: Hands) -> Node3D:
 	var arm := hands._make_arm(spec, false) if not spec.is_empty() else null
 	if arm:
 		g.add_child(arm)
+	g.position = Hands.MUG_LOW
+	g.rotation.x = Hands.MUG_TIP
 	_built["cup"] = "mug"
 	return g
 

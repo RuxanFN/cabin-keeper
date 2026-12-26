@@ -395,6 +395,9 @@ func _ladle_and_serve(tier: String) -> String:
 		return "the bowl did not come to hand (holding '%s')" % _hands.held_key
 	if _hands.held.find_children("*Mitt", "MeshInstance3D", true, false).is_empty():
 		return "no mitten under the bowl"
+	var c = Liquids.cup_of(_hands.held.find_child("SoupTop", true, false))
+	if c == null or c.p.size() < 15 or c.stew == null:
+		return "the soup in your hands does not slosh, or its vegetables are not loose"
 	var want: String = {"plain": "Plain", "good": "Good", "perfect": "Perfect"}[tier]
 	if not Hands.item_name("bowl").begins_with(want):
 		return "the hotbar calls a %s bowl '%s'" % [tier, Hands.item_name("bowl")]

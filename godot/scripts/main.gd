@@ -223,6 +223,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("player check ok")
+	bad = load("res://scripts/check_liquids.gd").new().run()
+	if bad != "":
+		return _use_fail(bad)
+	print("liquids check ok")
 	bad = await load("res://scripts/check_cooking.gd").new().run(self, player, inn)
 	if bad != "":
 		return _use_fail(bad)
