@@ -520,6 +520,8 @@ func do_act(nm: String, dur: float) -> void:
 	act = nm
 	act_t = 0.0
 	act_d = dur
+	if nm in ["yawn", "knead"]:
+		Sfx.play("cat_" + nm, global_position + Vector3(0, .2, 0), 1.0, 1.0, "SFX", 3.0)
 
 
 func meow(kind := "") -> void:
@@ -706,6 +708,7 @@ func chase(by_you := false) -> void:
 	go_to_point(p, {"pose": "crouch", "face_at": toy.at, "timer": 2.0, "pounce": true}, 2.0)
 	mood = "play"
 	mood_t = 8.0
+	Sfx.play("cat_chirp" if by_you else "toy_scamper", global_position, 1.0, 1.0, "SFX", 3.0)
 
 
 ## She has had her fun: with a friend she brings it back, else she leaves it lying and has a wash.

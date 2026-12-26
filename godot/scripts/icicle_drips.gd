@@ -162,6 +162,7 @@ func _process(dt: float) -> void:
 					d.hang = randf_range(5.0, 22.0)   # a slow drip: a few seconds to a few tens between drops
 					d.wet_t = 0.0
 					landed += 1
+					Sfx.play("drip_snow", wet.global_position if wet.is_inside_tree() and wet.visible else Vector3(d.tip.x, d.floor_y, d.tip.z), 1.0, 1.0, "SFX", 1.5)
 					wet.global_position = Vector3(d.tip.x, d.floor_y + 0.004, d.tip.z)
 					wet.visible = true
 		if d.wet_t < WET_FADE:

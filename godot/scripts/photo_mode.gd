@@ -409,7 +409,7 @@ func take() -> String:
 		return ""
 	(GameState.g.get_or_add("photos", []) as Array).append(_entry(file))
 	GameState.save_game()
-	Sfx.play("tick", null, 0.8)
+	Sfx.play("shutter")
 	_flash.color.a = 0.7
 	_say("In the album. %d so far." % GameState.g.photos.size())
 	return file

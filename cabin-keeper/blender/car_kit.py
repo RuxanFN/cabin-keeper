@@ -80,9 +80,10 @@ def join(name, obs):
     ck.only(*obs); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name
     o.data.color_attributes.active_color = o.data.color_attributes['Col']; return o
 
-def panel(name, f, bounds, vox, tris, look, mats):
+def panel(name, f, bounds, vox, tris, look, mats, cut=None):
     """f meshed inside bounds (x0, x1, y0, y1, z0, z1) and thinned to `tris`. look(p, n) gives each corner's material index and
-    colour. A corner's normal is f's own a little way into its face, so a flat face beside a tight edge stays flat."""
+    colour. A corner's normal is f's own a little way into its face, so a flat face beside a tight edge stays flat.
+    cut: a height to slice the faces at, where look() changes colour, for a straight edge."""
     B, V = 24, vox; LO = np.array(bounds[0::2], float) - 3 * V; N = np.ceil((np.array(bounds[1::2]) + 3 * V - LO) / V / B).astype(int) * B; G = np.empty(tuple(N), np.float32)
     def block(ijk):
         m = LO + (np.array(ijk) + B / 2) * V; r = B * V * .87; g = np.linspace(-.5, .5, 5) * B * V; s = tuple(slice(v, v + B) for v in ijk)
@@ -93,6 +94,8 @@ def panel(name, f, bounds, vox, tris, look, mats):
     grid = openvdb.FloatGrid(.05); grid.copyFromArray(G); pts, quads = grid.convertToQuads(isovalue=0.0); pts = pts * V + LO
     me = bpy.data.meshes.new(name); me.from_pydata(pts, [], quads); me.update(); o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); ck.only(o)
     m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / 2 / max(1, len(quads))); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d'); me = o.data
+    if cut is not None:
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-4, plane_co=(0, 0, cut), plane_no=(0, 0, 1)); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
     nv, nf = len(me.vertices), len(me.polygons); P = np.empty(nv * 3); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3); T = np.empty(nf * 3, np.int32); me.loops.foreach_get('vertex_index', T); T = T.reshape(-1, 3)
     for _ in range(2): P -= grad(f, P) * np.clip(f(*P.T), -.003, .003)[:, None]   # back onto the surface
     fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); c = P[T].mean(1)

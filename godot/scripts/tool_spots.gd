@@ -64,7 +64,7 @@ func _spot(at: Vector3, flag: String, tool: String, take: String, put: String, t
 			get_tree().call_group("hud", "note", back)
 		else:
 			GameState.g[flag] = true
-			Sfx.play("pickup")
+			Sfx.play("pick_metal")
 			get_tree().call_group("hud", "note", took)
 		GameState.save_game())
 	add_child(u)

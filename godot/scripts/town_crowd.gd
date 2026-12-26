@@ -361,6 +361,9 @@ func greet(w: Guest) -> void:
 func _physics_process(tick: float) -> void:
 	var life := _life()
 	var keeper := life._keeper()
+	var about := live.filter(func(w): return is_instance_valid(w) and w.global_position.distance_to(keeper.global_position) < 24.0).size() if keeper else 0
+	if about > 1 and not Sfx._roofed:
+		Sfx.hold("street", minf(about / 8.0, 1.0) * 0.7)
 	for w in live.duplicate():
 		if not _st.has(w):
 			continue   # freed with the one they came out with

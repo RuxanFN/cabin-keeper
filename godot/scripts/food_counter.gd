@@ -240,7 +240,7 @@ func order(i: int) -> bool:
 	if int(GameState.g.coins) < int(it.price):
 		page.sel = i
 		page.said = "Not enough coins for that"
-		Sfx.play("thud")
+		Sfx.play("ui_no")
 		_draw_page(RES)
 		return false
 	put_down()
@@ -253,6 +253,8 @@ func order(i: int) -> bool:
 func _hand_over(it: Dictionary) -> void:
 	GameState.g.coins = int(GameState.g.coins) - int(it.price)
 	Sfx.play("coins")
+	if place == Menus.PLACES.burger or place == Menus.PLACES.diner:
+		Sfx.play("order_bell")
 	if it.id == "popcorn":
 		Sfx.play("popcorn_scoop")
 	if it.has("watch"):   # the matinee: seen on the spot, nothing to hold

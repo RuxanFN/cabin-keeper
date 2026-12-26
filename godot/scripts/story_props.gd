@@ -310,7 +310,7 @@ func note_index() -> int:
 
 func read_note() -> void:
 	GameState.n.readNote = true
-	Sfx.play("pickup")
+	Sfx.play("pick_paper")
 	var conv: Conversations = mgr.convo if mgr else null
 	var lines: Array = SD.ADA_NOTES[note_index()]
 	if conv and conv.start_voice(SD.ADA.name, String(SD.ADA.get("role", "")), lines):   # 1.0 say(ADA, lines): the dialog box, one line per click

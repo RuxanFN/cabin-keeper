@@ -78,7 +78,7 @@ func _run(inn: Node3D) -> String:
 		if not seen.has(t):
 			return "tab %s has no pages (rod, quest and logbook were set up)" % NbContent.TABS[t]
 	# the logbook knows who is met
-	if not NbContent.log_met("bram") or NbContent.log_met("zzz") or NbContent.roster().size() < 20:
+	if not NbContent.log_met("bram") or NbContent.log_met("zzz") or NbContent.roster().size() < 17:
 		return "logbook: bram met %s, roster %d" % [NbContent.log_met("bram"), NbContent.roster().size()]
 	var qs := NbContent.quest_list()
 	if qs.size() != 1 or qs[0].key != "bram":

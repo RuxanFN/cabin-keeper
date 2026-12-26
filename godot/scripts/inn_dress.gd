@@ -642,7 +642,17 @@ func _string_lights() -> void:
 	for i in 49:
 		var t := i / 48.0
 		porch.append(Vector3(-4.4 + t * 8.8, 2.36 - sin(fmod(t * 12.0, 1.0) * PI) * 0.13, 5.32))
-	_strand(root, porch, bulb_out, mats_out, 1.0, wire, sock, true)
+	for k in 12:   # each scallop swings from its own two hooks
+		var hooks := Node3D.new()
+		hooks.name = "Scallop%d" % k
+		hooks.position = Vector3(-4.4 + (k + 0.5) * 8.8 / 12.0, 2.36, 5.32)
+		root.add_child(hooks)
+		var arc: Array[Vector3] = []
+		for i in 5:
+			arc.append(porch[k * 4 + i] - hooks.position)
+		_strand(hooks, arc, bulb_out, mats_out, 1.0, wire, sock, true, k * 4)
+		_one_mesh(hooks)
+		Swing.hang(hooks, {"length": 0.12, "damp": 1.2, "air": 0.35, "most": 0.7, "axis": Vector3.RIGHT})
 	# gable rakes up to the ridge and back down
 	var rise := 1.55 * 3.75 / 3.3
 	for sx in [-1, 1]:
@@ -653,8 +663,10 @@ func _string_lights() -> void:
 		_strand(root, rake, bulb_out, mats_out, 1.0, wire, sock, true)
 
 
-func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: float, wire: Material, sock: Material, with_wire: bool) -> void:
+func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: float, wire: Material, sock: Material, with_wire: bool, first := 0) -> void:
 	for i in pts.size():
+		if first > 0 and i == 0:
+			continue   # the last scallop's bulb hangs on this hook
 		var p := pts[i] + Vector3(0, 0.03 - (0.05 if with_wire else 0.0), 0)
 		var s := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
@@ -669,7 +681,7 @@ func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: flo
 		root.add_child(s)
 		var b := MeshInstance3D.new()
 		b.mesh = bulb
-		b.material_override = mats[i % mats.size()]
+		b.material_override = mats[(first + i) % mats.size()]
 		b.position = p - Vector3(0, 0.016 * sc, 0)
 		b.rotation.z = (_rng.randf() - 0.5) * 0.25
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -689,6 +701,23 @@ func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: flo
 			w.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
 			w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(w)
+
+
+## A strand that moves can't go in StaticBatch: its bulbs, sockets and wires as one mesh, a surface per material.
+func _one_mesh(n: Node3D) -> void:
+	var by := {}
+	for m: MeshInstance3D in n.get_children():
+		var st: SurfaceTool = by.get_or_add(m.material_override, SurfaceTool.new())
+		st.append_from(m.mesh, 0, m.transform)
+		m.free()
+	var out := ArrayMesh.new()
+	for mat in by:
+		by[mat].set_material(mat)
+		by[mat].commit(out)
+	var mi := MeshInstance3D.new()
+	mi.mesh = out
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
 
 
 ## Peg rail by the door with a striped scarf and a wool hat.
@@ -833,6 +862,9 @@ func _sign_lantern() -> void:
 	light.set_meta("flicker", light.light_energy)
 	light.add_to_group("flicker_light")
 	hook.add_child(light)
+	Swing.hang(hook, {"length": 0.24, "damp": 0.5, "air": 0.22, "free": 0.3})
+	var board := _gate_node("innsign").find_child("Board", true, false) as Node3D
+	Swing.hook(board, Vector3(0.545, 1.85, 0), {"length": 0.24, "damp": 0.7, "air": 0.2, "most": 0.5, "axis": Vector3.RIGHT, "free": 0.3})
 
 
 ## 1.0 stockPantry: a lantern on a small iron bracket on the wall (their lights are NightSky's PantryLight and EntryLight).
@@ -847,8 +879,11 @@ func _wall_lamp(nm: String, at: Vector3, yaw: float) -> void:
 		return
 	_glow_lantern(l, 0.9)
 	l.scale = Vector3.ONE * 0.85
+	var ring_at := Node3D.new()
+	g.add_child(ring_at)
 	l.position.y = -0.2445   # its bail through the ring
-	g.add_child(l)
+	ring_at.add_child(l)
+	Swing.hang(ring_at, {"length": 0.15, "damp": 0.8, "most": 0.35, "free": 0.3})
 	var iron := _std(Color("2B2826"), 0.5)
 	iron.metallic = 0.4
 	_box(g, Vector3(0.1, 0.014, 0.014), Vector3(-0.045, 0.04, 0.012), iron)
@@ -942,3 +977,4 @@ func _tree_glow() -> void:
 				mat.emission = Color("FFB830") if n == "Star" else mat.albedo_color
 				mat.emission_energy_multiplier = k
 				m.set_surface_override_material(i, mat)
+	tree.add_child(XmasTree.new())

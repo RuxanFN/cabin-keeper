@@ -261,6 +261,7 @@ func fly(b: Bird, to: Array, kind: String, fast: bool) -> void:
 	b.g.visible = true
 	b.hop_t = 1.0
 	b.peck_t = 1.0
+	Sfx.play("bird_flutter", b.g.global_position, 1.0 if fast else 0.6, 1.0, "SFX", 2.0)
 
 
 func flush(b: Bird) -> void:   # spooked: off somewhere well away, and the birds nearby go too
@@ -296,6 +297,9 @@ func wings(b: Bird, open: float, flap: float) -> void:   # open 0..1 lays the fo
 		w.basis = Basis(Quaternion(Vector3.BACK, -sd * flap) * Quaternion(Vector3.UP, sd * open * 1.3) * Quaternion(Vector3.BACK, sd * open * PI / 2.0))
 
 
+var _call := 6.0   ## s to the next chick-a-dee
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, .1)
 	t += dt
@@ -303,6 +307,12 @@ func _process(dt: float) -> void:
 	var pp := _player_pos()
 	for b in birds:
 		_update_bird(b, dt, s, pp)
+	_call -= dt
+	if _call <= 0.0:   # one of those sitting about calls
+		_call = rng.randf_range(9.0, 26.0)
+		var here := birds.filter(func(b): return b.st == "perch" or b.st == "ground")
+		if not here.is_empty():
+			Sfx.play("bird_dee", (here[rng.randi() % here.size()].g as Node3D).global_position, 1.0, 1.0, "SFX", 5.0)
 	_update_hare(dt, s, pp)
 
 
@@ -415,6 +425,7 @@ func _update_bird(b: Bird, dt: float, s: float, pp: Vector3) -> void:
 	if feeding and b.pause <= 0.0 and b.pecks > 0:
 		b.pecks -= 1
 		b.peck_t = 0.0
+		Sfx.play("bird_peck", b.g.global_position, 0.8, 1.0, "SFX", 1.2)
 		b.pause = .25 + rng.randf() * .25
 	elif b.pause <= 0.0:
 		var yaw := b.g.rotation.y

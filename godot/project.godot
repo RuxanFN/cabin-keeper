@@ -19,6 +19,7 @@ Boot="*res://scripts/boot.gd"
 GameState="*res://scripts/game_state.gd"
 Sfx="*res://scripts/audio.gd"
 ClayLook="*res://scripts/clay_look.gd"
+Liquids="*res://scripts/liquids.gd"
 
 [display]
 

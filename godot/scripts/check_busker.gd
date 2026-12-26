@@ -52,6 +52,8 @@ static func _run(life: TownLife, player: Node3D):
 		return bad
 	var k := life.busker
 	var f: Dictionary = life._folk["amos"]
+	if not TalkType.voice(f.name).known:
+		return "busker: he has no voice"
 	# his days
 	for v in [[1, 16.0, "bandstand"], [3, 16.0, f.home], [1, 13.5, f.home], [1, 22.0, f.home]]:
 		GameState.g.night = v[0]

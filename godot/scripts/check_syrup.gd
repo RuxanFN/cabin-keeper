@@ -57,6 +57,9 @@ static func _run(road: Node3D, player: CharacterBody3D) -> String:
 		await tree.process_frame
 	if m.folk.size() != 2:
 		return "%d people at work in the mill, want 2" % m.folk.size()
+	for who in [SyrupFolk.ODILE, SyrupFolk.PERCY]:
+		if not TalkType.voice(who.name).known:
+			return "%s has no voice" % who.name
 	var convo: Conversations = (tree.get_first_node_in_group("guests_mgr") as Guests).convo
 	convo.end()
 	m._talk()

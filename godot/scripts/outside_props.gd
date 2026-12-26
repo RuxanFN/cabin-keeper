@@ -3,7 +3,7 @@ extends Node3D
 ## 1.0's "The outside of the cabin" (OUT, placeProp): free scenery from props.gltf (build_props.py). The porch rocker, boot mat,
 ## porch icicles and wind chimes, shrubs hugging the cabin walls, boulders at the feet of trees, the signpost, dry grass tufts
 ## and fallen branches. Spots are the 1.0 ones; `half` is the collider half size (0: out past the fence, nothing to bump).
-## Add under the Inn node. The chimes sway with `Snowfall.wind`.
+## Add under the Inn node. The chimes swing in `Snowfall.wind` (Swing) and ring.
 
 const LIB := preload("res://assets/models/props.gltf")
 ## [prop, x, z, turn, scale, collider half-size]
@@ -36,6 +36,9 @@ func _ready() -> void:
 	add_child(IcicleDrips.new())   # slow drips off the icicles by the chimney and over the lit windows
 	put("Prop_bootmat", 2.0, 3.55, 0.0, 1.0, .07)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
+	Swing.hang(chimes, {"length": 0.3, "damp": 0.7, "air": 0.22, "most": 0.35, "free": 0.4})
+	for i in 5:   # and every tube on its own cord, so they knock about
+		Swing.hang(chimes.get_node("Chime%d" % i), {"length": 0.16 + i * 0.012, "damp": 0.5, "air": 0.3, "most": 0.3})
 	put("Prop_doghouse", 6.3, 0.6, -0.35)   # 2.0 only: a doghouse by the east wall, its door turned toward the front yard
 	_box(5.8, 6.8, 0.1, 1.1)
 	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
@@ -87,7 +90,6 @@ func _box(x0: float, x1: float, z0: float, z1: float) -> void:
 	add_child(b)
 
 
-## The chimes ring in wind: sway the whole piece a little with the gusts.
 ## The yard is Blender terrain (inn_yard.glb) a few cm under y 0, where 1.0's snow blanket rose a few cm over it, so a prop
 ## set at 0 hovered over the snow. Sink a ground prop onto the terrain under it, `sink` deep, as 1.0's sat in its blanket.
 static func settle(n: Node3D, sink := 0.02) -> void:
@@ -113,10 +115,7 @@ func _process(dt: float) -> void:
 		for n in _under_sauna:
 			n.visible = not hide
 	if chimes:
-		var t := Time.get_ticks_msec() / 1000.0
 		var w := Snowfall.wind.length()
-		chimes.rotation.z = sin(t * 3.1) * 0.03 * w
-		chimes.rotation.x = sin(t * 2.3 + 1.0) * 0.03 * w
 		_ring -= dt * w   # the harder it blows, the sooner they ring again
 		if _ring <= 0.0:
 			_ring = randf_range(9.0, 22.0)

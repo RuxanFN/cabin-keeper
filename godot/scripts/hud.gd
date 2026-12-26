@@ -263,6 +263,7 @@ func _buy(title: String, it: Dictionary) -> void:
 	if it.has("tickets"):   # the arcade's prize counter (arcade.gd)
 		var have := int(GameState.g.get("tickets", 0))
 		if have < int(it.tickets):
+			Sfx.play("ui_no")
 			_build_shop(title, "Not enough tickets (you have %d)" % have)
 			return
 		GameState.g.tickets = have - int(it.tickets)
@@ -274,6 +275,7 @@ func _buy(title: String, it: Dictionary) -> void:
 		_build_shop(title, "Won: %s. %d tickets left" % [it.name, GameState.g.tickets])
 		return
 	if GameState.g.coins < it.price:
+		Sfx.play("ui_no")
 		_build_shop(title, "Not enough coins")
 		return
 	var g := GameState.g
@@ -292,7 +294,7 @@ func _buy(title: String, it: Dictionary) -> void:
 	if it.has("drink"):   # done on the spot (a chapter read, a candle lit), and the keeper says so in the dialog box
 		GameState.save_game()
 		close_shop()
-		Sfx.play("pickup")
+		Sfx.play("book_page" if it.drink in ["read", "maps"] else "pickup")
 		var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
 		var line: String = it.line
 		if mgr == null or mgr.convo == null or not mgr.convo.start_voice("You", "", [{"you": line}]):
