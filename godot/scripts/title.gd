@@ -181,6 +181,7 @@ func _process(dt: float) -> void:
 		_song_shown = true
 		_song = SongSign.new(SONG)
 		_song.margin = _edge
+		_song.visible = _view == "main"
 		_ui.add_child(_song)
 		_ui.move_child(_song, _col.get_index())   # a page opens over it
 
@@ -204,7 +205,6 @@ func _build_ui() -> void:
 	_ui.add_child(shade)
 	var col := VBoxContainer.new()   # placed by _fit_column
 	col.add_theme_constant_override("separation", 0)
-	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
 	_col = col
 	_logo = BiscuitLogo.new()
@@ -606,8 +606,8 @@ func _keeper_pick(keeper: String) -> Button:
 	return b
 
 
-## Places the column. The main menu is the logo and the words under it, on one art grid; every other page has no logo, and a tall one
-## starts higher to keep clear of the bottom edge.
+## Places the column. The main menu is the logo and the words under it, on one art grid, at the left; every other page has
+## no logo and stands in the middle of the screen, its heading board counted in (Kevin, 2026-12-25).
 func _fit_column() -> void:
 	var vp := Vector2(get_tree().root.size)
 	var main := _view == "main"
@@ -618,13 +618,15 @@ func _fit_column() -> void:
 		b.fit()
 	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
 	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
-	var h := _col.get_combined_minimum_size().y
-	var y := (vp.y - h) * 0.36 if main else maxf(minf(vp.y * 0.5 - UiStyle.u() * 24.0, vp.y - 10.0 * k - h), 16.0)
-	_col.position = (Vector2(maxf(vp.x * (0.058 if main else 0.07), 24.0 * k if main else 32.0), y) / k).floor() * k
+	var s := _col.get_combined_minimum_size()
+	var at := Vector2(maxf(vp.x * 0.058, 24.0 * k), (vp.y - s.y) * 0.36) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading
+	_col.position = (at / k).floor() * k
 	_col.size = Vector2.ZERO   # shrink to the view that shows
+	if is_instance_valid(_song):   # it frees itself after a while
+		_song.visible = main   # a page in the middle would cut across it
 	if main:   # the song and the version keep the logo's margins (its picture has 2 empty pixels round it)
 		_edge = _col.position / k + Vector2(2, 2)
-		if _song:
+		if is_instance_valid(_song):
 			_song.margin = _edge
 		_ver.position = Vector2(vp.x - _edge.x * k - _ver.size.x, vp.y - UiStyle.u() * 2.9)
 
@@ -693,6 +695,13 @@ func _run_check() -> void:
 		var foot := _col.position.y + _col.get_combined_minimum_size().y
 		if not grid.is_equal_approx(grid.round()) or _col.position.y < 0.0 or foot > screen.y:
 			return _fail("the title's menu is off the art grid or the screen at %s: from %s, down to %d" % [screen, grid, foot])
+		for page in ["settings", "saves", "credits", "keeper", "confirm"]:
+			_show(page, "")
+			_fit_column()
+			var box := Rect2(_col.position, _col.get_combined_minimum_size()).grow_individual(0, -8.0 * PixelUi.px(), 0, 0)   # its heading board to its foot
+			if (box.get_center() - Vector2(screen) * 0.5).abs().x > PixelUi.px() or (box.get_center() - Vector2(screen) * 0.5).abs().y > PixelUi.px() or box.position.y < 0.0:
+				return _fail("the title's %s page is not in the middle of the screen at %s: %s" % [page, screen, box])
+		_show("main", "start")
 	win.size = was
 	_refresh_main()
 	_fit_column()
