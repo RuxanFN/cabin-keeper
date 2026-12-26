@@ -29,9 +29,4 @@ func _init() -> void:
 			box.size.x, box.size.z, j.call("ArmL").y, j.call("Head").y, j.call("LegL").y, j.call("KneeL").y, j.call("ElbowL").y,
 			j.call("HandL").y, j.call("HandL").x])
 		root.free()
-	var root2: Node3D = (load("res://assets/models/people.gltf") as PackedScene).instantiate()
-	var p2: Node3D = root2.get_node("Person")
-	var j2 := func(n: String) -> Vector3: return _rel(p2.find_child(n, true, false), p2).origin
-	print("people.gltf  shoulder %.2f head %.2f hip %.2f knee %.2f elbow %.2f" % [j2.call("ArmL").y, j2.call("Head").y, j2.call("LegL").y, j2.call("KneeL").y, j2.call("ElbowL").y])
-	root2.free()
 	quit()

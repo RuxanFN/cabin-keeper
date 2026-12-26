@@ -476,7 +476,7 @@ func _quests(x: NbInk) -> void:
 	var right := m.y
 	var L := NbContent.quest_list()
 	var done := L.filter(func(e): return e.Q.st == "done").size()
-	x.title("Quests", side, "%d of %d friends" % [done, NbContent.QD.QUESTS.size()])
+	x.title("Quests", side, "%d of %d friends" % [done, NbContent.friends_total()])
 	var list := L.slice(page.from, page.from + NbContent.QUEST_PER_PAGE)
 	if list.is_empty():
 		x.pencil("Room for more favours." if page.from else "Nobody has asked you for anything yet. The regulars will, once they know you.", left, right, 1)

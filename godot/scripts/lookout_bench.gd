@@ -15,7 +15,7 @@ const FLASK_AT := Vector3(-0.5, 0.535, 0.0) ## bench-local: the thermos stands o
 const SKETCH_AFTER := 20.0                 ## seconds sat before the note goes in
 const HIGH_Y := 15.0                       ## a bench this high (zone space) is up on the high pass (the road tops out at 11.6 m)
 const VIEW := Vector3(80, -13, 166)        ## where the eye eases to: the frozen lake (mountain_road.gd VALLEY), a little above
-const THIGH := 0.3                         ## people.gltf (car_cockpit.gd): hip to knee, knee to sole
+const THIGH := 0.3                         ## as car_cockpit.gd: hip to knee, knee to sole
 const SHIN := 0.34
 
 static var seated := false                 ## the keeper is on a bench now (the cup is in their mittens)
