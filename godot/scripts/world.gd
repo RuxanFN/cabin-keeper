@@ -102,7 +102,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	stop()
+	if car:   # the title's (title_drone.gd) leaves what is still being built to the inn's World
+		stop()
 
 
 ## End the zones still being built (loading_screen.gd calls it too: quitting before there is a World).
@@ -125,6 +126,8 @@ static func build_ahead() -> void:
 		if _tasks.has(p):
 			if not WorkerThreadPool.is_task_completed(_tasks[p]):
 				return   # one at a time
+		elif _built.has(p):   # the title's World left it ready
+			continue
 		elif ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)), true)
 			return
@@ -136,6 +139,9 @@ func _stream(p: String) -> void:
 		return
 	if _tasks.has(p):   # under way already (build_ahead)
 		_pending[p] = "instancing"
+		return
+	if _built.has(p):   # the title's World left it ready
+		_pending[p] = "ready"
 		return
 	_pending[p] = "loading"
 	var _whole: Resource = load(p) if DisplayServer.get_name() == "headless" else null   # the headless renderer crashes when two threads make meshes at once, so a check loads the zone here first
@@ -388,7 +394,7 @@ func _process(_dt: float) -> void:
 		_stream(TOWN)
 	elif road:   # ...it shows past about half the road and hides back by the inn
 		if _resident:
-			var f: float = road.progress(car.global_position)
+			var f: float = road.progress(car.global_position) if car else 1.0   # no car on the title
 			if _town_wanted() and town == null:
 				_show_town(true)
 			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown

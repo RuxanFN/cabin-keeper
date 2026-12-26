@@ -24,7 +24,7 @@ const HEEL := [Vector3(0.25, 0.45, -0.16), Vector3(0.47, 0.45, -0.16)]   ## car-
 const LAP := [Vector3(0.27, 0.73, 0.2), Vector3(0.45, 0.73, 0.2)]        ## car-local: the mittens rest on the thighs
 const DOOR := Vector3(1.6, 0.0, 0.55)    ## car-local: where they stand to climb in and out, behind the open door's edge (drive_car.get_out, mirrored)
 const BENCH := Transform3D(Basis(Vector3.UP, -0.12) * Basis(Vector3.RIGHT, -PI / 2.0), Vector3(-0.3, 0.675, 1.22))   ## the sign, on the back seat behind the driver (car_cabin.py folds a blanket on the other side)
-const THIGH := 0.3            ## people.gltf (Guest.leg_ik)
+const THIGH := 0.3            ## hip to knee (Guest.leg_ik)
 const SHIN := 0.33
 const PAY := Vector2i(3, 6)
 
@@ -134,9 +134,10 @@ func plan(force := false) -> void:
 	if not force and (rng.randf() >= CHANCE or int(GameState.g.get("liftDay", -1)) == DriveSeed.day()):
 		return
 	var met: Dictionary = GameState.g.get("met", {})
-	var pool: Array = RIDES.keys().filter(func(k): return int(met.get(k, 0)) > 0)   # somebody you know, if you know anybody
+	var here := QD.UNIQUES.filter(func(u): return RIDES.has(u.key) and Guest.has_body(u.look)).map(func(u): return u.key)
+	var pool: Array = here.filter(func(k): return int(met.get(k, 0)) > 0)   # somebody you know, if you know anybody
 	if pool.is_empty():
-		pool = RIDES.keys()
+		pool = here
 	var key: String = pool[rng.randi() % pool.size()]
 	for u in QD.UNIQUES:
 		if u.key == key:
@@ -275,8 +276,6 @@ func _spawn() -> void:
 	add_child(person)
 	person.build()
 	person.remove_from_group("guests")   # a body, not a guest: no seat, needs or patience
-	if look.get("costume", "") != "":
-		Visitors.apply_costume(person, look.costume)
 	person.stand_still()
 	person.global_position = _ground(_at(s, VERGE))
 	var t: Vector3 = road.tangent(s)

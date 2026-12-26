@@ -1,8 +1,8 @@
 class_name SleepZ
 extends Sprite3D
 ## 1.0 spawnZ/updateZ: a soft cream "z" with a dark brown rim that drifts up and sideways with a little sway, grows, fades in
-## fast and out slowly over 2.8 s. The texture is 1.0's own zTex (bold Nunito 46px, stroke 8 #33241F, fill #FFF6E8 on a 64px
-## canvas), drawn by 1.0's canvas code at 4x into assets/sleep_z.png. Biscuit's are .65 the size of a guest's.
+## fast and out slowly over 2.8 s. The texture is a pixel z in 1.0's colours (rim #33241F, fill #FFF6E8,
+## 16 px a pixel), assets/sleep_z.png. Biscuit's are .65 the size of a guest's.
 ## (A Label3D with an outline drew no rim, so this is a sprite like 1.0's.)
 
 const LIFE := 2.8

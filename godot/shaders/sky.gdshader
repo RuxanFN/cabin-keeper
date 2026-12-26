@@ -39,28 +39,52 @@ vec3 falling(vec3 v, vec4 a, vec4 b) {
 	return mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.8), s) * body * sin(a.w * PI) * b.w * 1.6;
 }
 
-float hash1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+float hash1(float x) { x = fract(x * 0.1031); x *= x + 33.33; x *= x + x; return fract(x); }   // no sin: its rounding left hard seams between cells
 float noise1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash1(i), hash1(i + 1.0), f); }
 
-// Northern lights: curtains hung in the north (behind the cabin, -Z, where the stars' pole is), drawn on a sky plane so they
-// fold away toward the horizon; bright green at the curtain's foot, fading violet up its rays, the folds slowly wandering.
+// Northern lights in the north (behind the cabin, -Z, where the stars' pole is). Each curtain is a tall sheet standing on the
+// line `foot` (the tangent of its height above the horizon, all along the compass), so h is how far up its rays a pixel is,
+// 1 at the foot. Worked out per pixel, not marched: no steps, no grain. Where a sheet swings toward or away from you it is seen
+// along its length and burns brighter. Green, as over snow country: only the tips of the rays turn teal, then faintly violet.
+float drift(float x) { return noise1(x) * 0.65 + noise1(x * 2.17 + 31.0) * 0.35; }
+
+// Here and there a fold sweeps up toward you, 0 to 1 (never on the lowest sheet).
+float aurora_curl(float a, float fi, float t) {
+	return fi < 0.5 ? 0.0 : smoothstep(0.5, 1.0, noise1(a * 2.2 + fi * 23.0 - t * 0.014 + 5.0));
+}
+
+float aurora_foot(float a, float fi, float t) {
+	float f = 0.2 + fi * 0.13 + 0.16 * (drift(a * (1.5 + fi * 0.3) + fi * 17.0 + t * 0.011) - 0.5) + 0.05 * sin(a * 4.2 - t * 0.03 + fi * 2.4);
+	return max(f, 0.07) + 0.35 * aurora_curl(a, fi, t);
+}
+
 vec3 aurora(vec3 v, float t) {
-	if (v.y < 0.01 || v.z > 0.25) return vec3(0.0);
-	vec2 q = v.xz / (v.y + 0.08);
-	float n = -q.y;   // how far north on the plane
-	vec3 sum = vec3(0.0);
-	for (int i = 0; i < 2; i++) {
+	float a = atan(v.x, -v.z);   // 0 is north
+	float side = smoothstep(2.1, 1.0, abs(a)) * smoothstep(-0.15, 0.03, v.y) * smoothstep(0.85, 0.45, v.y);
+	if (side <= 0.0) return vec3(0.0);
+	float up = v.y / length(v.xz);
+	vec3 sum = vec3(0.01, 0.075, 0.06) * exp(-up * 1.9) * (0.5 + drift(a * 1.3 + t * 0.02));   // the air between them glows too
+	for (int i = 0; i < 3; i++) {
 		float fi = float(i);
-		float w0 = 2.1 + fi * 1.1 + 0.55 * sin(q.x * (0.32 + fi * 0.1) + t * 0.021 + fi * 2.0) + 0.22 * sin(q.x * 1.05 - t * 0.037 + fi);
-		float d = n - w0;
-		float foot = smoothstep(0.35, 0.0, d) * exp(-max(-d, 0.0) / (0.5 + fi * 0.2));   // sharp foot on the far side, rays fading up
-		float rays = 0.45 + 0.55 * noise1(q.x * 7.0 + t * 0.06 + fi * 9.0) * (0.6 + 0.4 * noise1(q.x * 2.3 - t * 0.03));
-		float sweep = 0.55 + 0.45 * sin(q.x * 0.5 - t * 0.09 + fi * 3.0);
-		vec3 c = mix(vec3(0.05, 0.9, 0.42), vec3(0.55, 0.2, 0.8), smoothstep(0.0, -1.3, d));
-		sum += c * foot * rays * sweep * (1.0 - fi * 0.45);
+		float foot = aurora_foot(a, fi, t);
+		float bend = (aurora_foot(a + 0.02, fi, t) - foot) / (0.02 * foot);
+		float h = up / foot - 1.0;
+		float s = a * 9.0 + foot * 14.0 + fi * 41.0;   // along the sheet: the rays bunch up in its folds
+		float ray = noise1(s * 0.8 + t * 0.05) * 0.55 + noise1(s * 2.3 - t * 0.09) * 0.3 + noise1(s * 6.1 + t * 0.16) * 0.15;
+		float tall = noise1(a * 3.1 + fi * 7.0 + t * 0.025);
+		float reach = 0.2 + 1.3 * tall * tall * tall * (0.4 + ray);   // how high the rays go
+		float soft = 0.1 + 0.25 * noise1(a * 2.3 + fi * 11.0 - t * 0.02);
+		float body = smoothstep(-soft, soft * 0.7, h) * exp(-max(h, 0.0) / reach);
+		float streak = mix(1.0, 0.3 + 2.2 * ray * ray, smoothstep(-0.1, 0.8, h) * 0.65 + 0.1);   // an even foot, breaking into rays above
+		float glow = 0.09 * exp(-abs(h) * 1.7);
+		float lit = smoothstep(0.32, 0.85, drift(a * 1.25 - t * 0.03 + fi * 13.0));   // bright stretches wander along it
+		float way = mod(fi, 2.0) < 0.5 ? bend : -bend;
+		lit *= mix(1.0, smoothstep(-2.0, 1.2, way), smoothstep(0.0, 0.45, aurora_curl(a, fi, t)));   // a curl thins out past its top: a hook, not a tent
+		vec3 c = mix(vec3(0.16, 0.92, 0.36), vec3(0.08, 0.6, 0.46), smoothstep(0.1, 1.3, h));
+		c = mix(c, vec3(0.3, 0.25, 0.6), smoothstep(1.0, 2.8, h) * 0.6);
+		sum += c * (body * streak * min(sqrt(1.0 + bend * bend * 0.12), 2.2) + glow) * lit * (1.0 - fi * 0.14);
 	}
-	float side = smoothstep(0.25, -0.2, v.z) * smoothstep(0.0, 0.1, v.y) * smoothstep(0.75, 0.35, v.y);
-	return sum * side * 0.22;
+	return sum * side * 0.17;
 }
 
 
@@ -215,7 +239,7 @@ void sky() {
 		vec3 Lcol = mix(moonC, sunC * 1.05, day);
 		vec3 shade = mix(skyA, shadeDay, day);   // at night the clouds take the sky's own colour: no dark outline
 		vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
-		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3, 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
+		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3 * (1.0 - uAurora), 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
 		col = col * (1.0 - cl.a) + cl.rgb;
 		COLOR = col;
 	}

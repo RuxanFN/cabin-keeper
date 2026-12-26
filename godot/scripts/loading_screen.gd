@@ -87,6 +87,7 @@ var _frames: Array[float] = []   ## seconds each took, for the line printed at t
 var _warmed := false
 var _came := Time.get_ticks_msec()   ## when the screen came up
 var _task := -1              ## the worker thread making the new scene
+const UNSEEN_SCALE := 0.25    ## under the curtain the finished scene's first draws are small: at full size they held up the card, and the train with it
 static var _unseen := false  ## the curtain is up: nobody sees how long a frame takes
 
 
@@ -106,6 +107,9 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back
 		Engine.max_fps = 480
 		_unseen = true
+	if get_tree().current_scene and get_tree().current_scene.has_method("leave"):   # the title's drone shots: their road and town go first
+		get_viewport().disable_3d = true
+		get_tree().current_scene.leave()
 	if target.ends_with("/mountain_inn.tscn"):
 		GameState.load_ahead()
 		SledRun.line()   # shared by the threads below: filled before two of them ask at once
@@ -299,6 +303,8 @@ func _leave(packed: PackedScene) -> void:
 	_goal = 0.95
 	if is_instance_valid(_next_cam):
 		_next_cam.make_current()
+	if _unseen:
+		get_viewport().scaling_3d_scale = UNSEEN_SCALE
 	get_viewport().disable_3d = false
 	await _reveal()
 	_goal = 0.98
@@ -325,6 +331,7 @@ func _leave(packed: PackedScene) -> void:
 		_frames.filter(func(f): return f > 0.1).size(), _frames.max() * 1000.0])
 	if _curtain:
 		visible = false
+		get_viewport().scaling_3d_scale = Quality.scale()   # full size again
 		Quality.display()
 		await _steady()   # the game draws under the curtain first, or its first frames would show through the fade
 		await _curtain.lift({"do": "arrive", "secs": ARRIVE})

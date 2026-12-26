@@ -239,8 +239,7 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 			g.stand_still()
 		"face":
 			g.stand_still()
-			if g.face.rig:
-				g.face._lids(1.0 if u > 0.3 and u < 0.65 else 0.0)
+			g.face._lids(1.0 if u > 0.3 and u < 0.65 else 0.0)
 			if g.mouth:
 				g.mouth.visible = u >= 0.65
 				g.mouth.scale = Vector3(0.85, 0.9, 0.4)

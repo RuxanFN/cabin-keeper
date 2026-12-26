@@ -7,12 +7,6 @@ const PERSON := preload("res://scenes/person.tscn")
 const CHECK_TIMEOUT := 540.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
-const OUTFITS := [
-	{"coat": Color("#3D5A80"), "scarf": Color("#C0392B"), "hat": "Hat_beanie", "hat_color": Color("#8E3B35"),
-		"hair": "Hair_short", "hair_color": Color("#5A3720"), "skin": Color("#E0AC85"), "pants": Color("#3B3A4A")},
-	{"coat": Color("#7A4E2D"), "scarf": Color("#E2C28A"), "hat": "Hat_earflap", "hat_color": Color("#4F6B5A"),
-		"hair": "Hair_long", "hair_color": Color("#2B1D1A"), "skin": Color("#A8724F"), "pants": Color("#2E2A28")},
-]
 
 var _taken := {}            ## bay x -> the guest car parked (or arriving) there
 var _arrivals: Array = []   ## bays where a guest got inside, for --check
@@ -114,7 +108,6 @@ func _on_parked(car: Node3D, x: float) -> void:
 	var p := PERSON.instantiate()
 	add_child(p)
 	p.global_position = car.driver_out()
-	p.dress(OUTFITS.pick_random())
 	p.walk_to(inn.inside())
 	p.arrived.connect(_on_arrived.bind(p, car, x))
 

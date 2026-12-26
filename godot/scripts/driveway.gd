@@ -8,7 +8,7 @@ extends Node3D
 ## - orange-tipped plow markers on both banks every 6 m;
 ## - the MOUNTAIN INN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
 ##   lamp on its crossbar lighting the board at dusk;
-## - the mailbox (props.gltf Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
+## - the mailbox (clay_yard.glb Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
 ##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;
 ## - a lean-to woodshed beside the wagon's bay, a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
 ## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
@@ -52,7 +52,6 @@ var guest_cars: Array = []   ## GuestCar, one per slot in use
 var drive_snow: DriveSnow
 var hoof_prints := 0
 var _src: Node
-var _props: Node
 var _lit := -1
 
 
@@ -86,7 +85,6 @@ func _ready() -> void:
 	for f in 2:
 		await get_tree().physics_frame   # the yard's colliders are in
 	_src = LIB.instantiate()
-	_props = OutsideProps.LIB.instantiate()
 	_lanterns()
 	_markers()
 	_sign()
@@ -100,20 +98,19 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for s in [_src, _props]:
-			if s:
-				s.free()
+		if _src:
+			_src.free()
 
 
 # ---------------------------------------------------------------- placing
 
-## A copy of a model from driveway.glb (or props.gltf), at lane-relative (x, z), turned ry, seated on the yard's ground.
-func _put(prop: String, x: float, z: float, ry := 0.0, sink := 0.03, lib: Node = null) -> Node3D:
-	var src_n := (lib if lib else _src).get_node_or_null(prop) as Node3D
-	if src_n == null:
+## A copy of a model from driveway.glb (or the clay mailbox), at lane-relative (x, z), turned ry, seated on the yard's ground.
+func _put(prop: String, x: float, z: float, ry := 0.0, sink := 0.03) -> Node3D:
+	var src_n := _src.get_node_or_null(prop) as Node3D
+	var n: Node3D = Hands.clone_item(prop) if Hands.clay_file(prop) != "" else src_n.duplicate() if src_n else null
+	if n == null:
 		push_error("Driveway: no model " + prop)
 		return null
-	var n := src_n.duplicate() as Node3D
 	n.position = Vector3(x, 0.0, z)
 	n.rotation.y = ry
 	n.name = prop
@@ -226,7 +223,7 @@ func _sign() -> void:
 
 func _mailbox() -> void:
 	var z := 51.3
-	mailbox = _put("Prop_mailbox", cx(z) + DW / 2.0 + 1.0, z, 0.0, 0.05, _props)
+	mailbox = _put("Prop_mailbox", cx(z) + DW / 2.0 + 1.0, z, 0.0, 0.05)
 	if mailbox == null:
 		return
 	_post(mailbox.global_position, 0.07, 1.1)

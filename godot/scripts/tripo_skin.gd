@@ -1,7 +1,7 @@
 class_name TripoSkin
 extends Node
 ## A Tripo person (assets/models/tripo/*.glb, built by tools/tripo/stage3.py) is one skinned mesh. Guest still poses the
-## plain joint nodes people.gltf has (Torso, Head, ArmL, ElbowL, LegL, KneeL...); this copies them onto the bones
+## plain joint nodes (Torso, Head, ArmL, ElbowL, LegL, KneeL...); this copies them onto the bones
 ## (b_Torso...) after Guest has moved them each frame.
 
 var skel: Skeleton3D
@@ -16,7 +16,7 @@ static var _bodies := {}  ## original mesh -> its measured body (below)
 var drawn := false        ## the joints are posed on physics frames (KeeperBody; a guest's `gaiter.in_physics` says so itself)
 var posed := false        ## someone else places the arms and hands (CarCockpit); the face still blinks
 var guest: Node = null    ## the Guest wearing this body: its hands are kept out of the body each frame
-## Measured from the model at rest, in the torso's space, so poses written for people.gltf's slim body fit this one:
+## Measured from the model at rest, in the torso's space, so poses written for a slim body fit this one:
 ## `zf`/`zb`: the torso's front and back (z) per GRID cell of x and y, `hand_r`: the mitten's size, `mouth`: the front of
 ## the face at the mouth, in the head's space.
 var body := {}

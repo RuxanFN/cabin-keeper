@@ -5,15 +5,12 @@ extends RefCounted
 ## tools/bake_ui_art.py (assets/ui/pixel/*.png), one pixel per art pixel, and scaled up here by `px()`, a whole number, so
 ## pixels are one size on every screen. The boxes and fonts live in one shared Theme (`theme()`) under type variations;
 ## `refresh()` refills it when the window or the text size changes, and open menus follow.
-## Variations: Label PxHead, PxText (Silkscreen), PxName, PxBody (Nunito), all ink on paper; Button Plank, PlankSnow,
+## Variations: Label PxHead, PxText, PxName, PxBody..., all Silkscreen in ink on paper; Button Plank, PlankSnow,
 ## PlankSmall, PxTab, PxTabOn, PxCard; PanelContainer PxPaper, PxPhoto, PxTag, PxKey.
 
-const PIXEL := "res://assets/fonts/silkscreen-latin-400-normal.woff2"   ## titles, names, buttons, keys and numbers
-const UI_800 := "res://assets/fonts/nunito-latin-800-normal.woff2"      ## sentences
-const UI_800_I := "res://assets/fonts/nunito-latin-800-italic.woff2"
-const UI_700 := "res://assets/fonts/nunito-latin-700-normal.woff2"
+const PIXEL := "res://assets/fonts/silkscreen-latin-400-normal.woff2"   ## every word in the game but the notebook's and the letters' handwriting (Kevin, 2026-12-25)
 
-# the logo's palette (assets/cabin-logo.svg), and the paper
+# the logo's palette of 1.0 (cabin-keeper/cabin-logo.svg), and the paper
 const OUTLINE := Color("#2E1E1A")
 const WOOD := Color("#8A5A3C")
 const WOOD_HI := Color("#A87650")
@@ -33,7 +30,7 @@ const PAPER := Color("#FAECD0")
 const PAPER_LINE := Color("#E8D0A8")
 const INK := Color("#4A2E24")
 const INK_SOFT := Color("#704A34")
-# The logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in assets/cabin-logo.svg;
+# The logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in cabin-keeper/cabin-logo.svg;
 # C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match). The title's menu and every heading use it.
 const BIG := {
 	"A": [".####.", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
@@ -163,17 +160,13 @@ static func _fill() -> void:
 	_label_type(t, "PxHead", pix, 8 * tp, INK_SOFT)
 	_label_type(t, "PxText", pix, 8 * tp, INK)
 	_label_type(t, "PxBig", pix, 16 * tp, INK)   # a station's name, a name being typed
-	_label_type(t, "PxTerm", pix, 8 * tp, INK)   # a word set beside a Nunito line: lifted so both stand on one baseline
-	var lift := StyleBoxEmpty.new()
-	lift.content_margin_bottom = 2 * tp
-	t.set_stylebox("normal", "PxTerm", lift)
-	_label_type(t, "PxName", load(UI_800), roundi(7.5 * p * _text_k()), INK)
-	_label_type(t, "PxBody", load(UI_700), roundi(6.5 * p * _text_k()), INK_SOFT)
-	_label_type(t, "PxSay", load(UI_800), roundi(8 * p * _text_k()), INK)   # a spoken line, the biggest sentence on paper
-	_label_type(t, "PxGoal", load(UI_800), roundi(11 * p * _text_k()), INK)   # the tutorial's goal, big
-	_label_type(t, "PxSayYou", load(UI_800_I), roundi(8 * p * _text_k()), INK_SOFT)
-	_label_type(t, "PxReply", load(UI_800), roundi(7 * p * _text_k()), INK)
-	_label_type(t, "PxReplyOn", load(UI_800), roundi(7 * p * _text_k()), GOLD_HI)
+	_label_type(t, "PxName", pix, 8 * tp, INK)
+	_label_type(t, "PxBody", pix, 8 * tp, INK_SOFT)
+	_label_type(t, "PxSay", pix, 8 * tp, INK)   # a spoken line
+	_label_type(t, "PxGoal", pix, 16 * tp, INK)   # the tutorial's goal, big
+	_label_type(t, "PxSayYou", pix, 8 * tp, INK_SOFT)
+	_label_type(t, "PxReply", pix, 8 * tp, INK)
+	_label_type(t, "PxReplyOn", pix, 8 * tp, GOLD_HI)
 	_panel_type(t, "PxNote", _box("card", 3, 7, 8, 3, Vector4(7, 5, 9, 5)))   # a slip with a folded corner, pinned to the page
 	_panel_type(t, "PxNoteCard", _box("note_card", 3, 7, 8, 4, Vector4(11, 8, 12, 9)))   # a note floating over the scene
 	_panel_type(t, "PxRowOn", _box("row_lit", 8, 5, 9, 5, Vector4(6, 3, 7, 4)))   # picked: lit wood under gold words
@@ -438,6 +431,37 @@ static func letters(text: String, lit := false) -> Texture2D:
 	return _icons[id]
 
 
+## The logo's lettering twice as tall, its corners rounded on the art grid, `hi` on its top half, with an edge of `rim` all round.
+static func big_letters(t: String, color: Color, hi: Color, rim: Color) -> Texture2D:
+	t = t.to_upper().replace("0", "O")   # the logo's nought has a bar through it: at this size it reads as an 8
+	var w := width(t)
+	var src := []
+	for y in 7:
+		var row := ""
+		for ch in t:
+			row += (BIG[ch][y] as String) + "."
+		src.append(row)
+	var on := func(x: int, y: int) -> bool: return y >= 0 and y < 7 and x >= 0 and x < w and src[y][x] == "#"
+	var img := Image.create(w * 2 + 2, 17, false, Image.FORMAT_RGBA8)
+	var ink := {}
+	for y in 7:
+		for x in w:
+			var e: bool = on.call(x, y)
+			for q in 4:   # a corner is cut, or filled in, where both its neighbours differ from it
+				var dx := 1 if q % 2 else -1
+				var dy := 1 if q > 1 else -1
+				var h: bool = on.call(x + dx, y)
+				var v: bool = on.call(x, y + dy)
+				if h if h == v and h != on.call(x - dx, y) and v != on.call(x, y - dy) else e:
+					ink[Vector2i(1 + x * 2 + q % 2, 1 + y * 2 + q / 2)] = true
+	for at: Vector2i in ink:
+		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(0, 2)]:
+			img.set_pixelv((at + d).clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE), rim)
+	for at: Vector2i in ink:
+		img.set_pixelv(at, hi if at.y < 8 else color)
+	return _scaled(img)
+
+
 ## `<name>.png` from assets/ui/pixel or assets/px, scaled to art pixels, its empty border trimmed.
 static func icon(name: String) -> Texture2D:
 	if px() != _icon_px:
@@ -529,7 +553,7 @@ static func wire(b: Button) -> void:
 		if b.is_visible_in_tree():
 			Sfx.play("ui_hover", null, 1.0, 1.0, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
 	b.button_down.connect(func():   # a Button draws its focus box over the pressed one
-		if not b.has_theme_stylebox_override("focus"):   # a button that draws itself (TrailBtn) has its own, and keeps it
+		if not b.has_theme_stylebox_override("focus"):   # a button that draws itself (MenuWord) has its own, and keeps it
 			b.add_theme_stylebox_override("focus", b.get_theme_stylebox("pressed"))
 		_shed(b))
 	b.button_up.connect(func():
@@ -555,7 +579,7 @@ static func _shed(b: Control, n := 10, life := 0.6) -> void:
 		s.spread = 70.0
 		s.color = SNOW_LO if falls else SNOW   # it shows on cream paper too
 		b.add_child(s, false, Node.INTERNAL_MODE_FRONT if falls else Node.INTERNAL_MODE_DISABLED)   # internal: a panel's first child stays its page
-	var p: int = (b as SongSign).k() if b is SongSign else TrailBtn.k() if b is TrailBtn else px()
+	var p := px()
 	s.position = Vector2(b.size.x * 0.5, p)
 	s.emission_rect_extents = Vector2(b.size.x * 0.45, p)
 	s.initial_velocity_min = 12.0 * p

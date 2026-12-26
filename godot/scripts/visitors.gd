@@ -10,25 +10,6 @@ const CRATE_COST := 12
 const CRATE_MAX := 3
 const CRATE_SPOTS := [[3.5, 0.0, 5.95, 0.2], [4.12, 0.0, 6.05, -0.15], [3.55, 0.38, 5.97, 0.35]]   ## beside the porch steps; the third sits on the first
 const PANTRY_FRONT := Vector3(-3.1, 0.0, -2.15)
-const COSTUMES := {   ## 1.0 COSTUMES: `keep` shows only those base parts, `hide` takes away what the costume replaces
-	"snowman": {"keep": "^(Scarf|ScarfTail)$"},
-	"yeti": {"keep": "^$"},
-	"nutcracker": {"hide": "^(Hair_|Beard|Scarf|Button\\d|CoatDetail|BootCuff|Brow|Cheek|Smile)"},   # 2.0: + Smile, his jaw talks (NutJaw)
-	"elf": {"hide": "^(Ear[LR]$|CoatHemBand|CoatBelt|CoatBuckle|Scarf|Button\\d|Boot[LR]$|Sole[LR]|BootCuff|BootLace)"},
-	"jackfrost": {"hide": "^(Hair_|Scarf|Button\\d|CoatDetail|BootCuff|Brow)"},
-	"toymaker": {"hide": "^(Scarf|Button\\d|CoatDetail)"},
-	"hiker": {"hide": "^(Scarf|Backpack)"},
-	"mailman": {"hide": "^(Button\\d|CoatPlacket)"},
-	"fisherman": {"hide": "^(Hair_|Scarf|Button\\d|BootCuff)"},
-	"musician": {"hide": "^(Hair_)"},
-	"doctor": {"hide": "^(Scarf|Button\\d)", "lap": 0.1},   # lap: her lab coat's skirt hangs straight when she sits, so her mittens rest in front of it
-	"chef": {"hide": "^(Hair_|Scarf|Button\\d|CoatDetail)"},
-	"detective": {"hide": "^(Scarf|Button\\d|CoatDetail|Hair_)"},
-	"hockey": {"hide": "^(Scarf|Button\\d|CoatDetail|Hair_)"},
-	"farmer": {"hide": "^(Scarf|Button\\d|CoatDetail|BootCuff|BootLace)"},
-}   # 1.0 COSTUMES (all of them; only three had been ported)
-const SAY_FONT := preload("res://assets/fonts/nunito-latin-700-normal.woff2")
-
 var inn: Node3D
 var auto_start := true
 var prints: NpcPrints
@@ -254,11 +235,11 @@ static func supply_row(board: Node) -> Control:
 	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
-	var live := not GameState.n.is_empty()
-	var desc := "%d baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps%s. You have %d in the pantry%s%s." % [
-		CRATE_BASKETS, " in a minute or so" if live else " early tonight", int(GameState.g.get("stock", 0)),
-		(", %d crate%s by the steps" % [waiting, "s" if waiting > 1 else ""]) if waiting else "",
-		(", %d on the way" % coming) if coming else ""]
+	var desc := "%d baskets of food. You have %d." % [CRATE_BASKETS, int(GameState.g.get("stock", 0))]
+	if waiting:
+		desc = "%d crate%s waiting on the porch." % [waiting, "s" if waiting > 1 else ""]
+	elif coming:
+		desc = "Hob is bringing %d." % coming
 	b.pressed.connect(func():
 		if host.buy_crate():
 			board.call("_build"))
@@ -295,7 +276,7 @@ func make_person(look: Dictionary, key: String, costume := "") -> Guest:
 	var g := Guest.new()
 	look = look.duplicate()
 	if not look.has("coat"):
-		look["coat"] = 0x3F5E4A   # Guest._dress wants one; a costume that hides the coat never shows it
+		look["coat"] = 0x3F5E4A
 	if costume != "":
 		look["costume"] = costume   # Guest.gait and NpcPrints read it (hop, bare-foot prints)
 	g.data = {"look": look, "key": key, "name": key}
@@ -303,72 +284,7 @@ func make_person(look: Dictionary, key: String, costume := "") -> Guest:
 	add_child(g)
 	g.build()
 	g.remove_from_group("guests")
-	if costume != "":
-		apply_costume(g, costume)
 	return g
-
-
-## 1.0 makePersonGLB's costume step: its own groups shown, the base parts it replaces hidden.
-static func apply_costume(g: Guest, costume: String) -> void:
-	if g.tripo:   # a Tripo model is the costume already
-		g.lap_fwd = float(COSTUMES.get(costume, {}).get("lap", 0.0))
-		return
-	for n in g.person.find_children("Costume_*", "Node3D", true, false):
-		var s := String(n.name)
-		n.visible = s == "Costume_" + costume or s.begins_with("Costume_" + costume + "_")
-	var C: Dictionary = COSTUMES.get(costume, {})
-	var keep_re := RegEx.create_from_string(C.keep) if C.has("keep") else null
-	var hide_re := RegEx.create_from_string(C.hide) if C.has("hide") else null
-	for mi in g.person.find_children("*", "MeshInstance3D", true, false):
-		var mine := false
-		var keep := false
-		var drop := false
-		var a: Node = mi
-		while a != null and a != g.person:
-			if String(a.name).begins_with("Costume_"):
-				mine = true
-			if keep_re and keep_re.search(String(a.name)):
-				keep = true
-			if hide_re and hide_re.search(String(a.name)):
-				drop = true
-			a = a.get_parent()
-		if mine:
-			continue
-		if (not keep) if keep_re else drop:
-			(mi as MeshInstance3D).visible = false
-	# the talking/eating mouth and the face rig were made before the costume: a costume that took the plain mouth away (the
-	# snowman's coal smile, the nutcracker's jaw) must not get it back when they talk or eat
-	var mid := g.person.find_child("SmileMid", true, false) as Node3D
-	if mid and not mid.visible:
-		if g.mouth:
-			g.mouth.queue_free()
-			g.mouth = null
-		g.smile = []
-	g.lap_fwd = float(C.get("lap", 0.0))
-	g.jaw = g.person.find_child("NutJaw", true, false) as Node3D if costume == "nutcracker" else null
-	if g.jaw:
-		g.jaw_y = g.jaw.position.y
-	if g.face:
-		g.face.refresh()
-
-
-## Where a character's hand really is (the Yeti's paws hang lower and wider than a mitten): found once, from the hand's mesh.
-func hand_off(g: Guest, i: int) -> Vector3:
-	var key := "hand_off_%d" % i
-	if g.has_meta(key):
-		return g.get_meta(key)
-	if g.tripo:
-		return g.hand_offs[i]
-	var el: Node3D = g.elbows[i]
-	var found := Guest.HAND_OFF
-	for mi in el.find_children("*", "MeshInstance3D", true, false):
-		var s := String(mi.name)
-		if mi.visible and (s.contains("Hand") or s.contains("Mitt")):
-			var box: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
-			found = el.to_local(box.get_center())
-			break
-	g.set_meta(key, found)
-	return found
 
 
 ## 1.0 logbookMeet(): the notebook's logbook entry fills in the first time you meet someone (G.logbook[key] = the night).
@@ -471,10 +387,10 @@ class Say extends Label3D:
 	var _left := 0.0
 
 	func _init() -> void:
-		font = SAY_FONT   # 1.0 speaks in 700 Nunito, like the guests' bubbles
-		font_size = 28
+		font = PixelUi.pixel_font()
+		font_size = 24   # three to each of its pixels
 		pixel_size = 0.0045
-		outline_size = 10
+		outline_size = 9
 		outline_modulate = Color("#2A1D17")
 		modulate = UiStyle.CREAM
 		billboard = BaseMaterial3D.BILLBOARD_ENABLED

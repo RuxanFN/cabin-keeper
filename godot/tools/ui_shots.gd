@@ -56,6 +56,7 @@ func run() -> void:
 			t._card.visible = false
 	if pl:
 		pl.set_physics_process(false)
+		pl.global_position = (get_tree().get_first_node_in_group("fire") as Node3D).to_global(Vector3(0.6, 0.1, 1.4))   # in the cabin, or the HUD has no meters
 		pl.set_process(false)
 	_hud = get_tree().get_first_node_in_group("hud")
 	_hud.show_prompt("")

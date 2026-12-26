@@ -202,6 +202,6 @@ func _process(dt: float) -> void:
 	pitch_scale = 1.0 + (sin(_wow * 0.9) * 0.004 + sin(_wow * 7.3) * 0.0015 if tape_on else 0.0)   # the tape's wow and flutter
 	var p := PixelUi.px()
 	_banner.reset_size()
-	_banner.position = Vector2(roundf((_banner.get_viewport_rect().size.x - _banner.size.x) / 2.0 / p), 30) * p   # under the key caps
+	_banner.position = Vector2(roundf((_banner.get_viewport_rect().size.x - _banner.size.x) / 2.0 / p), 30) * p
 	_show = maxf(_show - dt, 0.0)
 	_banner.modulate.a = clampf(_show / FADE_T, 0.0, 1.0)

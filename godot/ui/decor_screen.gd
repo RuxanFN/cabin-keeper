@@ -42,7 +42,7 @@ static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
 			board.set_process_unhandled_input(true)
 			board.visible = true
 			board._build()))
-	list.add_child(UpgradeBoard.item("Decorate the cabin", "Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.", b, false, "up_decorate"))
+	list.add_child(UpgradeBoard.item("Decorate the cabin", "Change the walls, floors and more.", b, false, "up_decorate"))
 
 
 func _init(p_inn: Node3D = null) -> void:

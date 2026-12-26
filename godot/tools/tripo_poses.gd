@@ -1,7 +1,7 @@
 extends Node3D
 ## Dev helper: `godot --path godot res://tools/tripo_poses.tscn -- <existing dir> [keys,...]` poses every Tripo person
-## (assets/models/tripo/*.glb) with Guest's own pose code (stand, walk, sit, eat, knock, climb, lie) beside a people.gltf
-## guest, and saves `pose_<key>.png` (three-quarter front) and `pose_<key>_side.png`, then `lineup.png` / `lineup_side.png`:
+## (assets/models/tripo/*.glb) with Guest's own pose code (stand, walk, sit, eat, knock, climb, lie),
+## and saves `pose_<key>.png` (three-quarter front) and `pose_<key>_side.png`, then `lineup.png` / `lineup_side.png`:
 ## everyone standing at their in-game scale, to compare sizes. Clipping and sizing hunt for the Tripo bodies.
 
 const POSES := ["stand", "walk", "sit", "eat", "knock", "climb", "lie"]
@@ -43,7 +43,6 @@ func _ready() -> void:
 	await get_tree().process_frame
 	for k in keys:
 		await _sheet(BASE.merged({"tripo": k}), k)
-	await _sheet(BASE, "people")
 	await _lineup(keys)
 	get_tree().quit()
 
@@ -118,14 +117,13 @@ func _lineup(keys: Array) -> void:
 	var looks := []
 	for k in keys:
 		looks.append(BASE.merged({"tripo": k}))
-	looks.append(BASE)   # people.gltf, plain
 	var made := []
 	for i in looks.size():
 		var g := _guest(looks[i], Vector3((i - (looks.size() - 1) / 2.0) * 0.95, 0, 0))
 		g.stand_still()
 		made.append(g)
 		var l := Label3D.new()
-		l.text = keys[i] if i < keys.size() else "people"
+		l.text = keys[i]
 		l.font_size = 40
 		l.position = g.position + Vector3(0, 2.35, 0)
 		add_child(l)

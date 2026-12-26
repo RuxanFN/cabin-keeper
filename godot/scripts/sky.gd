@@ -171,9 +171,13 @@ func _shots(dir: String) -> void:
 		["sky_midnight.png", 24.0, Vector3(9, 2.2, 17), Vector3(1, 3.5, 4)],
 		["sky_dawn.png", 29.6, Vector3(9, 2.2, 17), Vector3(1, 2.5, 4)],
 		["sky_midnight_stars.png", 26.0, Vector3(3, 1.6, 12), Vector3(-6, 12, -10)],
+		["sky_aurora.png", 24.0, Vector3(9, 1.7, 14), Vector3(5, 7.0, -10)],
 		["sky_inn_midnight.png", 24.0, Vector3(0.6, 1.6, 0.6), Vector3(-2.5, 1.9, -2.9)],
 	]
+	var args := OS.get_cmdline_user_args()
 	for v in views:
+		if "--event" in args:   # `--event fog`; every time, the night sets up its own
+			GameState.n["event"] = args[args.find("--event") + 1]
 		NightClock.hold = v[1]
 		cam.look_at_from_position(v[2], v[3])
 		for i in 6:
@@ -326,7 +330,7 @@ func update_sky(t: float) -> void:
 	top = c[0]
 	hor = c[1]
 	var cam := get_viewport().get_camera_3d()
-	if cam != null and not on_title:
+	if cam != null:
 		road_k = smoothstep(ROAD_NEAR, ROAD_FAR, cam.global_position.distance_to((inn if inn else host_node()).global_position))
 	var sy := sun_direction(h).y
 	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k

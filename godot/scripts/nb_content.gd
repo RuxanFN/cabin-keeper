@@ -300,12 +300,17 @@ static func roster() -> Array:
 	all.append({"key": "mailman", "name": MailCarrier.NAME, "role": "Mail carrier", "look": {"costume": "mailman", "coat": 0x22355E, "pants": 0x3B4A63, "boots": 0x1C1616, "mitt": 0x22355E,
 		"scarf": 0xB8322A, "skin": 0xD9A47E, "hair": 0x5A3720, "hairStyle": "short", "mustache": true, "scale": 1.0}, "animal": "", "red": false})
 	var seen := {}
-	_roster = all.filter(func(r):
-		if seen.has(r.key):
+	_roster = all.filter(func(r):   # nobody without a model (Guest.has_body): they do not come by yet
+		if seen.has(r.key) or (r.animal == "" and not Guest.has_body(r.look)):
 			return false
 		seen[r.key] = true
 		return true)
 	return _roster
+
+
+## How many friends there are to make: those whose guest can come by (Guest.has_body), and any made before.
+static func friends_total() -> int:
+	return QD.UNIQUES.filter(func(u): return QD.QUESTS.has(u.key) and (Guest.has_body(u.look) or GameState.g.get("friends", {}).has(u.key))).size()
 
 
 static func log_met(key: String) -> bool:

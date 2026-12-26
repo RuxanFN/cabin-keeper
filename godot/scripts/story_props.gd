@@ -352,70 +352,7 @@ func hang_painting() -> void:
 	_painting = _clone("Prop_painting")
 	if _painting == null:
 		return
-	var cv := _painting.find_child("PaintingCanvas", true, false) as MeshInstance3D
-	if cv:
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = paint_cabin_scene()
-		m.roughness = 0.85
-		for s in cv.mesh.get_surface_count():
-			cv.set_surface_override_material(s, m)
 	_painting.position = PAINTING_AT
 	_painting.rotation.y = -PI / 2.0
 	_painting.scale = Vector3.ONE * 1.2
 	add_child(_painting)
-
-
-## Inge's painting: a starry dusk, two snowy ridges, pines, and the cabin with its windows lit (1.0 paintCabinScene, in blocks of
-## colour: the brush strokes are a few hundred short strokes over it).
-static func paint_cabin_scene() -> ImageTexture:
-	const W := 512
-	const H := 368
-	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
-	var seed_ := 7
-	var rnd := func() -> float:
-		seed_ = (seed_ * 16807) % 2147483647
-		return seed_ / 2147483647.0
-	for y in H:
-		var t := clampf(y / (H * 0.62), 0.0, 1.0)
-		var c := Color("#0F1B3A").lerp(Color("#24406B"), clampf(t / 0.7, 0.0, 1.0)).lerp(Color("#4D6E8E"), clampf((t - 0.7) / 0.3, 0.0, 1.0))
-		if y > H * 0.62:
-			c = Color("#C9D8E8").lerp(Color("#EEF3F8"), (y - H * 0.62) / (H * 0.38))
-		img.fill_rect(Rect2i(0, y, W, 1), c)
-	for i in 70:
-		var s := int(1.5 + rnd.call() * 1.5)
-		img.fill_rect(Rect2i(int(rnd.call() * W), int(rnd.call() * H * 0.45), s, s), Color(1.0, 0.97, 0.88, 1.0))
-	for ridge in [[0.52, 70.0, Color("#5B6F8C")], [0.6, 40.0, Color("#3E5470")]]:
-		for x in W:
-			var y: float = ridge[0] * H - ridge[1] * (0.5 + 0.5 * sin(x * 0.013 + ridge[0] * H)) - rnd.call() * 2.0
-			img.fill_rect(Rect2i(x, int(y), 1, int(H * 0.64 - y)), ridge[2])
-	var cx := 256
-	var cy := int(H * 0.78)
-	var wood := Color("#6B3F24")
-	img.fill_rect(Rect2i(cx - 95, cy - 86, 190, 86), wood)
-	for y in range(cy - 76, cy, 11):
-		img.fill_rect(Rect2i(cx - 95, y, 190, 2), Color("#4E2D19"))
-	for r in 62:   # the snowy roof, a triangle
-		var half := int((r + 1) / 62.0 * 113.0)
-		img.fill_rect(Rect2i(cx - half, cy - 86 - 62 + r + 4, half * 2, 1), Color("#ECF2F8"))
-	for wx in [cx - 72, cx + 38]:
-		img.fill_rect(Rect2i(wx, cy - 60, 34, 30), Color("#F2A64A"))
-		img.fill_rect(Rect2i(wx + 6, cy - 54, 22, 18), Color("#FFE7A8"))
-		img.fill_rect(Rect2i(wx + 16, cy - 60, 3, 30), Color("#3A2414"))
-		img.fill_rect(Rect2i(wx, cy - 46, 34, 3), Color("#3A2414"))
-	img.fill_rect(Rect2i(cx - 14, cy - 52, 28, 52), Color("#4A2A18"))
-	img.fill_rect(Rect2i(cx - 9, cy - 44, 7, 7), Color("#FFD27A"))
-	img.fill_rect(Rect2i(cx - 101, cy - 6, 202, 8), Color("#E9EFF6"))
-	for p in [[40, 0.7, 70], [92, 0.66, 54], [440, 0.69, 76], [486, 0.73, 60], [395, 0.66, 46]]:
-		var py := int(H * p[1])
-		for k in 3:
-			var s2: float = p[2] * (1.0 - k * 0.28)
-			for r in int(s2 * 0.55):
-				var hw := int(r * (0.28 + k * 0.08) * s2 / (s2 * 0.55))
-				img.fill_rect(Rect2i(p[0] - hw, py - int(s2) + r + k * 4, hw * 2 + 1, 1), Color("#1F3B2E"))
-	for i in 2600:   # short strokes in the colours already there
-		var x := int(rnd.call() * W)
-		var y2 := int(rnd.call() * H)
-		var c2 := img.get_pixel(x, y2)
-		var j: float = (rnd.call() - 0.5) * 0.1
-		img.fill_rect(Rect2i(x, y2, 3 + int(rnd.call() * 6), 2), Color(c2.r + j, c2.g + j, c2.b + j))
-	return ImageTexture.create_from_image(img)

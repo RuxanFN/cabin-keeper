@@ -11,14 +11,15 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"music": ["Music", 0.0, 1.0, 0.05, "pct"], "amb": ["Ambience", 0.0, 1.0, 0.05, "pct"], "sfx": ["Effects", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
-	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
+	"hud": ["HUD size", 0.75, 1.5, 0.05, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
-	["Game", [["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo mode"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]]]
+	["Game", [["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo mode"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]],
+	["Driving", [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]]]
 
 var tab := "audio"
 var show_keeper := true   ## the Keeper row only exists on the title in 1.0's Graphics tab (it is there in both; the pause menu keeps it)
@@ -146,7 +147,7 @@ func _key_columns() -> Control:
 		col.add_child(grid)
 		for k in group[1]:
 			grid.add_child(PixelUi.fit(PixelUi.key(k[0]), Vector2(36, 0), -1, true))
-			var l := PixelUi.label(k[1], "PxBody")
+			var l := PixelUi.label(k[1], "PxText")
 			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(l)
 	return cols

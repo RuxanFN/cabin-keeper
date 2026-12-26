@@ -7,15 +7,13 @@ var _prompt: HBoxContainer
 var _prompt_text := ""
 var _note: PixelHud.Words
 var _note_t := 0.0
+var _board: Control   ## all of the HUD, at the size the settings say (PixelHud.fill); the menus are beside it
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
-var _keys: HudKeys
-var _car_keys: HudKeys   ## the car's keys, shown instead of everything else while driving in first person
 var ui_off := false
-var drive_fp := false   ## driving in first person: no HUD but the car's key buttons, and a prompt the keeper must act on
-var drive_chase := false   ## driving in the chase view: the car's HUD (fuel, speed, its keys) instead of the keeper's
+var drive_fp := false   ## driving in first person: no HUD but a prompt the keeper must act on
+var drive_chase := false   ## driving in the chase view: the car's HUD (fuel, speed) instead of the keeper's
 var sledding := false      ## on the sled run: its own HUD instead (hud_sled.gd)
 var _car_dials: HudDials
-var _chase_keys: HudKeys
 var _foot: Array[Control] = []   ## the keeper's own parts the car HUD replaces: meters, hands, guest card
 var pause_menu: PauseMenu
 var _shop: Control          ## a town shop's counter: a paper panel over the wash
@@ -33,10 +31,13 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = load("res://ui/theme.tres")
 	add_child(root)
+	_board = Control.new()
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_board)
 	_parts = Control.new()
 	_parts.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_parts)
+	_board.add_child(_parts)
 	_parts.add_child(HudTop.new())   # night, weather, coins, guests (`.hud .clock`)
 	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
 	for c in _foot:
@@ -44,14 +45,6 @@ func _ready() -> void:
 	_car_dials = HudDials.new()   # in the car's chase view: speedometer and fuel gauge where the meters were
 	_car_dials.modulate.a = 0.0
 	_parts.add_child(_car_dials)
-	_keys = HudKeys.new()
-	root.add_child(_keys)
-	_car_keys = HudKeys.new(HudKeys.CAR)
-	_car_keys.visible = false
-	root.add_child(_car_keys)
-	_chase_keys = HudKeys.new(HudKeys.CAR_CHASE)
-	_chase_keys.visible = false
-	root.add_child(_chase_keys)
 	var args := OS.get_cmdline_user_args()
 	if "--hud-shots" in args:   # dev helper: normal, low and hidden
 		var shots: Node = load("res://tools/hud_shots.gd").new()
@@ -59,10 +52,10 @@ func _ready() -> void:
 		add_child(shots)
 	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_prompt)
+	_board.add_child(_prompt)
 	PixelHud.backing(_prompt)
 	_note = PixelHud.text("")
-	root.add_child(_note)
+	_board.add_child(_note)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
@@ -85,7 +78,6 @@ func _ready() -> void:
 func _cover() -> void:
 	var menu: bool = pause_menu.visible or GameState.ui_open and not GameState.n.get("convoOn", false) and not GameState.n.get("nbOpen", false)
 	_parts.visible = not menu
-	_keys.visible = not (drive_fp or drive_chase or sledding or menu)
 
 
 ## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
@@ -108,7 +100,7 @@ func show_prompt(text: String) -> void:
 	var p := PixelUi.px()
 	_prompt.add_theme_constant_override("separation", 4 * p)
 	if not text.begins_with("E: "):
-		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6"), true))
+		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6")))
 		return
 	var verb := text.substr(3)
 	var sub := ""
@@ -119,11 +111,11 @@ func show_prompt(text: String) -> void:
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
 	_prompt.add_child(PixelHud.picture("mouse"))
-	var act := PixelHud.column(1)
+	var act := PixelHud.column(4)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	act.add_child(PixelHud.text(verb.to_upper()))
 	if sub != "":
-		act.add_child(PixelHud.text(sub, Color("#F3E3CC"), true))
+		act.add_child(PixelHud.text(sub, Color("#F3E3CC")))
 	if text == "E: Hold" and bar:
 		bar.reparent(act, false)
 	_prompt.add_child(act)
@@ -136,9 +128,9 @@ func coin_fly(n: int) -> void:
 	var row := PixelHud.row(2)
 	row.add_child(PixelHud.text("+%d" % n, PixelUi.GOLD_HI))
 	row.add_child(PixelHud.picture("coin"))
-	_parts.get_parent().add_child(row)
+	_board.add_child(row)
 	row.reset_size()
-	var vp := row.get_viewport_rect().size
+	var vp := PixelHud.area(row)
 	var y := roundf(vp.y * 0.46 / p)
 	row.position = Vector2(roundf((vp.x - row.size.x) / 2.0 / p), y) * p
 	row.modulate.a = 0.0
@@ -166,19 +158,20 @@ func _process(dt: float) -> void:
 	if _note_t <= 0.0:
 		_note.text = ""
 	var p := PixelUi.px()
-	var vp := get_viewport().get_visible_rect().size
+	PixelHud.fill(_board)
+	var vp := _board.size
 	_prompt.reset_size()
 	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 12) * p
 	_note.reset_size()
 	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 34) * p
 	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp or sledding else 1.0, dt / 0.35)   # `.hud` fades over .35s
 	var k := dt / 0.35
+	var fire := get_tree().get_first_node_in_group("fire") as Fire   # none on the road or in town
+	var away := fire == null or fire.keeper_outside()   # the meters are the cabin's: only while you are in it
 	for c in _foot:
-		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase else 1.0, k)
+		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase or away and c is HudBars else 1.0, k)
 	_car_dials.modulate.a = move_toward(_car_dials.modulate.a, 1.0 if drive_chase else 0.0, k)
 	_cover()
-	_car_keys.visible = drive_fp and not GameState.ui_open
-	_chase_keys.visible = drive_chase and not drive_fp and not GameState.ui_open
 
 
 ## Called every frame while driving (drive_car.gd), and with `false, false` on the way out.
@@ -187,10 +180,9 @@ func set_drive_ui(fp: bool, chase := false) -> void:
 	drive_chase = chase
 
 
-## H (1.0 `toggleHud`): hide or show the whole HUD but the prompt and the key buttons.
+## H (1.0 `toggleHud`): hide or show the whole HUD but the prompt.
 func toggle_ui(force = null) -> void:
 	ui_off = (not ui_off) if force == null else bool(force)
-	_keys.set_hidden_ui(ui_off)
 
 
 func open_shop(title: String, items: Array) -> void:

@@ -165,7 +165,7 @@ func odd_guest(o: Dictionary) -> Dictionary:
 	d.isStory = false
 	d.unique = true
 	d.visits = 0
-	d.look.coat = d.look.get("coat", 0x3F5E4A)   # Guest._dress wants one; a costume hides it
+	d.look.coat = d.look.get("coat", 0x3F5E4A)
 	return d
 
 
@@ -303,13 +303,6 @@ func seat_groups() -> void:
 func forget_unmet(d: Dictionary) -> void:
 	if d.get("special", false) and not _g().visitGifts.has(d.key):
 		_g().visitMet.erase(d.key)
-
-
-## Dress the guest's body for a costume (the snowman, the nutcracker...): called by add_guest right after build.
-func dress(g: Guest) -> void:
-	var look: Dictionary = g.data.look
-	if look.get("costume", "") != "":
-		Visitors.apply_costume(g, look.costume)
 
 
 # ---------------------------------------------------------------- talking and eating

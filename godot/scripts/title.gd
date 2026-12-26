@@ -1,6 +1,6 @@
 extends Node3D
-## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the hanging
-## sign logo, menu music, and New game / Continue / Saves / Settings / Credits / Quit.
+## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the
+## Biscuit logo, menu music, and New game / Continue / Saves / Settings / Credits / Quit.
 ## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), plays the pixel opening and
 ## only then replaces the save. Continue loads it. Both go on to the mountain inn.
 ## `-- --title --check` plays the splash, then this, then presses New game, skips the intro and passes once the inn is up.
@@ -9,10 +9,7 @@ extends Node3D
 const INN_SCENE := "res://scenes/mountain_inn.tscn"
 const YARD := preload("res://assets/models/inn_yard.glb")
 const INN := preload("res://scenes/inn.tscn")
-const LOGO := preload("res://assets/cabin-logo.svg")
 const INTRO := preload("res://scenes/intro.tscn")
-const SONG := "One More by the Fire"   ## the menu's music (Sfx.RECORDS), and what the song sign says
-const LOGO_AT := Vector2(18, 7)   ## where the logo hangs beside the post, in TrailBtn's art pixels
 const CREAM := Color("#FFF6E8")
 const AMBER := Color("#F2C14E")
 const INK := Color(0.18, 0.12, 0.1, 0.95)
@@ -28,27 +25,33 @@ var _gap: Control      ## between the logo and the view
 var _confirm_text: Label
 var _view := "main"
 var _music: AudioStreamPlayer
-var _song: SongSign    ## what is playing, let down on ropes once as the music starts
-var _song_shown := false
+var _songs: Array = Sfx.RECORDS.keys().filter(func(s): return Sfx.RECORDS[s].begins_with("ost/"))   ## the menu's music: the whole soundtrack in order, round and round
+var _track := -1
+var _song: SongSign    ## what is playing, shown as each song starts
+var _song_shown := false   ## for the song playing now
+var _edge := Vector2(24, 12)   ## the logo's left and top, art pixels
 var _keeper := "f"
 var _saved := false
 var _busy := false
 var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
-var _start_btn: TrailBtn
+var _start_btn: MenuWord
 var _new_btn: Button
 var _settings_btn: Button
-var _logo: Control     ## the signpost: the post, the logo on its iron arm; the menu's boards are nailed on under it
+var _menu: Array[MenuWord] = []
+var _ver: Label
+var _logo: BiscuitLogo   ## over the menu, on the main view only
 var _col: VBoxContainer
 var _family: CenterContainer   ## the credits' photo
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
+var _drone: Node      ## title_drone.gd, once there is more than the inn to show
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
 const CREDITS := [   ## picture, what, who
 	["lantern", "Engine", "Godot Engine, MIT license\n(c) the Godot Engine contributors"],
-	["letter", "Fonts", "Silkscreen by Jason Kottke\nNunito by Vernon Adams\nSIL Open Font License"],
+	["letter", "Fonts", "Silkscreen by Jason Kottke\nSIL Open Font License"],
 	["axe", "Models", "Built in Blender"],
 ]
 
@@ -64,14 +67,10 @@ func _ready() -> void:
 	_build_ui()
 	Boot.pump()
 	_music = AudioStreamPlayer.new()
-	var m = load(Sfx.record_path(SONG))
-	if m:
-		m = m.duplicate()   # Only the menu loops. Vinyl shares the cached original.
-		m.loop = true
-		_music.stream = m
-		add_child(_music)
-		_apply_volume()
-		_music.play()
+	add_child(_music)
+	_apply_volume()
+	_music.finished.connect(_next_song)
+	_next_song()
 	_fade = ColorRect.new()   # the scene comes up out of the dark, like 1.0
 	_fade.color = Color(0.04, 0.06, 0.1, 1)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -125,12 +124,12 @@ func _build_world() -> void:
 	var ns := NightSky.new()
 	ns.on_title = true
 	add_child(ns)
+	we.environment.tonemap_exposure = 1.35   # brighter than play: moonlit snow reads behind the menu
 	add_child(SnowLook.new())
 	var tune := PerfTune.new()
 	tune.batching = false   # the menu is quick enough, and merging would make it stutter
 	add_child(tune)
 	_cam = Camera3D.new()
-	_cam.fov = 68.0
 	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it moves every frame, not every physics tick
 	add_child(_cam)
 	_cam.make_current()
@@ -149,20 +148,45 @@ func _pick_weather() -> void:
 	NightSky.cloud_hold = 0.0 if weather == "clear" else -1.0
 
 
-## 1.0's title camera: a slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu.
+## A slow drift in front of the cabin, between the pines beside the gate, aimed left of it so the cabin sits right of the menu.
+const LOOK := Vector3(-4.5, 4.2, 0.0)
 func _drift(t: float) -> void:
-	var a := sin(t) * 0.45
-	var r := 12.5
-	_cam.global_position = Vector3(sin(a) * r, 3.2 + sin(t * 0.7) * 0.3, 3.0 + cos(a) * r)
-	_cam.look_at(Vector3(-cos(a) * 3.4, 2.0, sin(a) * 3.4), Vector3.UP)
+	_cam.global_position = Vector3(3.8 + sin(t) * 1.6, 3.3 + sin(t * 0.7) * 0.25, 16.6 - sin(t * 1.3) * 0.9)
+	_cam.look_at(LOOK, Vector3.UP)
+	_cam.fov = 52.0
 
 
 ## Flying in from the splash: straight on toward the cabin, slowing down into the drift (splash.gd).
 func _fly_in() -> void:
 	_cam.global_position += Vector3(0.0, 1.5, 13.0) * far
-	var on := Vector3(-cos(sin(_t) * 0.45) * 3.4, 2.0, sin(sin(_t) * 0.45) * 3.4)   # where the drift looks: eased into, or the view snaps at the end
-	_cam.look_at(on.lerp(Vector3(-3.4, 2.0, 0.0), smoothstep(0.0, 0.5, far)), Vector3.UP)
-	_cam.fov = 68.0 + 10.0 * far
+	_cam.look_at(LOOK, Vector3.UP)
+	_cam.fov = 52.0 + 10.0 * far
+
+
+## The road and the town have been read (GameState.load_ahead). Headless reads them here (world.gd), and only for the check.
+func _loaded() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return _check
+	return ["res://scenes/mountain_road.tscn", "res://scenes/town.tscn"].all(func(p): return ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED)
+
+
+## The game is loading over this (loading_screen.gd).
+func leave() -> void:
+	if _drone:
+		_drone.leave()
+
+
+func _start_drone() -> void:
+	var dark := ColorRect.new()   # the dip between two shots, under the menu
+	dark.color = Color(0.02, 0.03, 0.06, 0.0)
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(dark)
+	_ui.move_child(dark, 0)
+	_drone = load("res://scripts/title_drone.gd").new(self, _cam, dark)
+	add_child(_drone)
+	if "--drone-shots" in _args:
+		_drone.shoot(_args[_args.find("--drone-shots") + 1])
 
 
 func _exit_tree() -> void:
@@ -171,14 +195,20 @@ func _exit_tree() -> void:
 
 
 func _process(dt: float) -> void:
-	_t += dt * 0.07
-	if not _going:
+	_t += minf(dt, 0.034) * 0.07   # no jump after a slow frame, while the road and town come in (title_drone.gd)
+	if _drone == null and far <= 0.0 and not _busy and _ui.visible and _loaded():
+		_start_drone()
+	if not _going and (_drone == null or _drone.at == 0):
 		_drift(_t)
 		if far > 0.0:
 			_fly_in()
 	if not _song_shown and far <= 0.0 and _ui.visible and _music.playing and _music.volume_db > -80.0 and not _busy:   # the splash has landed, and there is music to hear
 		_song_shown = true
-		_song = SongSign.new(SONG)
+		if is_instance_valid(_song):
+			_song.queue_free()
+		_song = SongSign.new(_songs[_track])
+		_song.margin = _edge
+		_song.visible = _view == "main"
 		_ui.add_child(_song)
 		_ui.move_child(_song, _col.get_index())   # a page opens over it
 
@@ -202,24 +232,19 @@ func _build_ui() -> void:
 	_ui.add_child(shade)
 	var col := VBoxContainer.new()   # placed by _fit_column
 	col.add_theme_constant_override("separation", 0)
-	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
 	_col = col
-	_logo = Control.new()
-	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_logo.draw.connect(_draw_signpost)
+	_logo = BiscuitLogo.new()
 	col.add_child(_logo)
 	Boot.pump()
 	_gap = Control.new()
 	col.add_child(_gap)
 	# main
 	var main := _view_box(col, "main")
-	PixelUi.fit(main, Vector2.ZERO, 0)   # the boards keep their own distance, on their own grid
-	var at := 0
+	PixelUi.fit(main, Vector2.ZERO, 0)   # the words keep their own distance (MenuWord.step)
 	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", _on_credits], ["Quit", func(): get_tree().quit()]]:
-		var b := TrailBtn.new(e[0], at)
-		at += 1
+		var b := MenuWord.new(e[0])
+		_menu.append(b)
 		b.pressed.connect(func():
 			if not _busy:
 				e[1].call())
@@ -392,6 +417,8 @@ func _refresh_main() -> void:
 	_start_btn.text = "Continue" if _saved else "New game"
 	_start_btn.note = "NIGHT %d" % int(GameState.g.night) if _saved else ""
 	_start_btn.coins = int(GameState.g.coins)
+	_start_btn.fit()
+	_start_btn.queue_redraw()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -405,6 +432,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		"settings":
 			GameState.save_settings()
 			_show("main", "settings")
+
+
+## The next song of the soundtrack, the first again after the last; `_process` hangs its sign.
+func _next_song() -> void:
+	_track = (_track + 1) % _songs.size()
+	_music.stream = load(Sfx.record_path(_songs[_track]))
+	_music.play()
+	_song_shown = false
 
 
 func _apply_volume() -> void:
@@ -464,7 +499,7 @@ func _go() -> void:
 	t.tween_property(_music, "volume_db", -60.0, 0.6)
 	_going = true   # the camera leans in toward the door while the screen fades
 	var inn := get_node_or_null("Inn") as Node3D
-	if inn and not _check:
+	if inn and not _check and (_drone == null or _drone.at == 0):   # not from the far end of the valley
 		var door: Vector3 = inn.inside()
 		var cam := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		cam.tween_property(_cam, "global_position", _cam.global_position.lerp(door + Vector3(0, 0.6, 0), 0.4), 1.6)
@@ -571,7 +606,7 @@ func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
 		tag.add_child(word)
 		top.add_child(tag)
 	v.add_child(top)
-	v.add_child(PixelUi.label("Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)], "PxBody"))
+	v.add_child(PixelUi.label("Empty, start here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)], "PxBody"))
 	return b
 
 
@@ -606,34 +641,29 @@ func _keeper_pick(keeper: String) -> Button:
 	return b
 
 
-## Places the column. The main menu is the signpost, all of it on TrailBtn's grid; every other page has no logo, and a tall one
-## starts higher to keep clear of the bottom edge.
+## Places the column. The main menu is the logo and the words under it, on one art grid, at the left; every other page has
+## no logo and stands in the middle of the screen, its heading board counted in (Kevin, 2026-12-25).
 func _fit_column() -> void:
 	var vp := Vector2(get_tree().root.size)
 	var main := _view == "main"
-	var k := TrailBtn.k() if main else PixelUi.px()
+	var k := PixelUi.px()
 	_logo.visible = main
-	_logo.custom_minimum_size = Vector2(LOGO_AT.x + 116, LOGO_AT.y + 90) * k   # the logo is 58x45 of its own pixels, two of ours each
-	_gap.custom_minimum_size.y = (4.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
-	var h := _col.get_combined_minimum_size().y
-	var y := (vp.y - h) * 0.42 if main else minf(vp.y * 0.5 - UiStyle.u() * 24.0, vp.y - 10.0 * k - h)
-	_col.position = (Vector2(maxf(vp.x * 0.07, 32.0), maxf(y, 16.0)) / k).floor() * k
+	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
+	for b in _menu:
+		b.fit()
+	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
+	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
+	var s := _col.get_combined_minimum_size()
+	var at := Vector2(maxf(vp.x * 0.058, 24.0 * k), (vp.y - s.y) * 0.36) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading
+	_col.position = (at / k).floor() * k
 	_col.size = Vector2.ZERO   # shrink to the view that shows
-	_logo.queue_redraw()
-
-
-## The post from above the logo down past the bottom of the screen, the logo hung from it by its own iron arm. Everything stays
-## level and on whole pixels: turned even a little, unsmoothed pixel art tears into steps (Kevin, 2026-12-24).
-func _draw_signpost() -> void:
-	var k := TrailBtn.k()
-	var ci := _logo.get_canvas_item()
-	var foot := ceilf((_logo.get_viewport_rect().size.y - _logo.global_position.y) / k)
-	PixelUi.box_at("post", 1, 6, 1, 2, k).draw(ci, Rect2(TrailBtn.POST_X * k, 0, 10 * k, foot * k))
-	var src := LOGO.get_width() / 58.0   # the picture's pixels per logo pixel
-	var arm := LOGO_AT.y + 6.0           # the arm's top: row 3 of the logo
-	_logo.draw_texture_rect(LOGO, Rect2(LOGO_AT * k, Vector2(116, 90) * k), false)
-	_logo.draw_texture_rect_region(LOGO, Rect2((TrailBtn.POST_X + 5) * k, arm * k, (LOGO_AT.x + 3 - TrailBtn.POST_X) * k, 8 * k), Rect2(8.25 * src, 3 * src, src * 0.5, 4 * src))   # a slice of it, drawn out to the post
-	PixelUi.box_at("bracket", 0, 0, 0, 0, k).draw(ci, Rect2((TrailBtn.POST_X - 2) * k, (arm - 1) * k, 30 * k, 27 * k))
+	if is_instance_valid(_song):   # it frees itself after a while
+		_song.visible = main   # a page in the middle would cut across it
+	if main:   # the song and the version keep the logo's margins (its picture has 2 empty pixels round it)
+		_edge = _col.position / k + Vector2(2, 2)
+		if is_instance_valid(_song):
+			_song.margin = _edge
+		_ver.position = Vector2(vp.x - _edge.x * k - _ver.size.x, vp.y - UiStyle.u() * 2.9)
 
 
 ## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
@@ -643,6 +673,7 @@ func _build_footer(vp: Vector2, u: float) -> void:
 	ver.position = Vector2(vp.x * 0.6, vp.y - u * 2.9)
 	ver.size.x = vp.x * 0.4 - u * 2.0
 	_ui.add_child(ver)
+	_ver = ver
 
 
 ## The menu comes up as the splash's camera lands (splash.gd hid it).
@@ -653,7 +684,7 @@ func show_menu() -> void:
 	_fade_in(_views.main, 0.0)
 
 
-## The menu comes up one piece at a time: the sign, then each button 80 ms apart.
+## The menu comes up one piece at a time: the logo, then each button 80 ms apart.
 func _fade_in(main: Control, wait := 0.5) -> void:
 	var pieces: Array = [_logo]
 	pieces.append_array(main.get_children())   # the menu's buttons, one by one
@@ -679,21 +710,47 @@ func _run_check() -> void:
 	while not _song_shown and Time.get_ticks_msec() < till:
 		await get_tree().process_frame
 	if not _song_shown:
-		return _fail("no sign named the song as the menu's music started")
-	var at := _song.position / TrailBtn.k()
-	if _song.text != SONG or not at.is_equal_approx(at.round()) or _song.size.x > 300 * TrailBtn.k() or _song.position.x + _song.size.x > get_tree().root.size.x:
+		return _fail("nothing named the song as the menu's music started")
+	var at := _song.position / PixelUi.px()
+	if _song.text != _songs[0] or not at.is_equal_approx(at.round()) or _song.size.x > 300 * PixelUi.px() or _song.position.x + _song.size.x > get_tree().root.size.x:
 		return _fail("the song sign is off the art grid or the screen: %s, %s wide, reading '%s'" % [at, _song.size.x, _song.text])
+	for i in range(1, _songs.size() + 1):   # every song in turn, each with its own sign, then the first again
+		_music.finished.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var want: String = _songs[i % _songs.size()]
+		if not _music.playing or _music.stream.loop or _music.stream.resource_path != Sfx.record_path(want) or not _song_shown or _song.text != want:
+			return _fail("song %d of the menu should be '%s': playing %s, the sign reads '%s'" % [i, want, _music.stream.resource_path, _song.text])
 	if not (_start_btn.visible and _start_btn.text == "New game" and _start_btn.note == "" and not _new_btn.visible):   # --check uses its own scratch save, so there is none
-		return _fail("expected the first board to read New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
-	for b in _views.main.get_children():
-		if TrailBtn.WORD_X + PixelUi.width(b.text) + 12 > TrailBtn.BOARD:
-			return _fail("'%s' does not fit on its signpost board" % b.text)
-	if _view == "main" and not (_col.position / TrailBtn.k()).is_equal_approx((_col.position / TrailBtn.k()).round()):
-		return _fail("the title's signpost is off the art grid")
+		return _fail("expected the first word to be New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
+	for b in _menu:
+		if not PixelUi.spells(b.text) or PixelUi.width(b.text) * 2 + 24 > MenuWord.PLANK:
+			return _fail("'%s' has a letter the logo's alphabet lacks, or does not fit on its plank" % b.text)
+	var win := get_tree().root
+	var was := win.size   # headless: 64x64
+	for screen in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]:
+		win.size = screen
+		_start_btn.note = "NIGHT 12"   # the tallest it gets: a run to continue, and all six words
+		_new_btn.visible = true
+		_fit_column()
+		var grid := _col.position / PixelUi.px()
+		var foot := _col.position.y + _col.get_combined_minimum_size().y
+		if not grid.is_equal_approx(grid.round()) or _col.position.y < 0.0 or foot > screen.y:
+			return _fail("the title's menu is off the art grid or the screen at %s: from %s, down to %d" % [screen, grid, foot])
+		for page in ["settings", "saves", "credits", "keeper", "confirm"]:
+			_show(page, "")
+			_fit_column()
+			var box := Rect2(_col.position, _col.get_combined_minimum_size()).grow_individual(0, -8.0 * PixelUi.px(), 0, 0)   # its heading board to its foot
+			if (box.get_center() - Vector2(screen) * 0.5).abs().x > PixelUi.px() or (box.get_center() - Vector2(screen) * 0.5).abs().y > PixelUi.px() or box.position.y < 0.0:
+				return _fail("the title's %s page is not in the middle of the screen at %s: %s" % [page, screen, box])
+		_show("main", "start")
+	win.size = was
+	_refresh_main()
+	_fit_column()
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
 	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:
-		return _fail("a signpost board shows Godot's focus outline after a click")
+		return _fail("a menu word shows Godot's focus outline after a click")
 	_on_credits()
 	await get_tree().process_frame
 	var page: Vector2 = _views.credits.get_combined_minimum_size() / PixelUi.px()
@@ -706,6 +763,11 @@ func _run_check() -> void:
 	await get_tree().process_frame
 	if _logo.visible:
 		return _fail("the logo shows over a page; only the main menu has it")
+	while _drone == null:
+		await get_tree().process_frame
+	var bad: String = await _drone.check()
+	if bad != "":
+		return _fail(bad)
 	_begin_new("m")
 	var watch := Node.new()   # outlives this scene
 	watch.set_script(load("res://scripts/title_check.gd"))
@@ -744,7 +806,7 @@ func _ui_shots(dir: String) -> void:
 	await get_tree().create_timer(7.0).timeout
 	_settings_btn.button_down.emit()
 	_settings_btn.button_up.emit()
-	_settings_btn.grab_focus()   # a picked board, after a click
+	_settings_btn.grab_focus()   # a picked word, after a click
 	await get_tree().create_timer(0.6).timeout
 	await _snap_to(dir, "title_picked")
 	_start_btn.grab_focus()

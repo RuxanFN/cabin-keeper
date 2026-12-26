@@ -22,7 +22,7 @@ const SEATS := [
 	{"p": Vector3(-3.42, 0, -0.15), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.0, 0, 0.3), Vector3(-2.85, 0, -0.15)]},
 	{"p": Vector3(-1.7, 0, 2.5), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.3, 0, 1.9)]},
 	{"p": Vector3(-2.75, 0, 0.95), "h": 0.47, "ry": 0.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.55), Vector3(-1.6, 0, 0.75)],
-		"front": Vector3(-2.15, 0, 0.95), "noPack": true},   # the loft guest eats at the table
+		"front": Vector3(-2.15, 0, 0.95)},   # the loft guest eats at the table
 ]
 
 signal event(kind: String, g: Guest)   ## "seated", "fed", "asleep", "left"
@@ -350,12 +350,12 @@ func reset_guests() -> void:
 	if n >= 3 and not story.reunion() and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
 		var seen: Dictionary = GameState.g.get("metNight", {})
 		var tier := rep_tier()
-		var pool: Array = QD.UNIQUES.filter(func(u): return n >= int(u.from) and tier >= int(u.get("minTier", 0)) 			and not list.any(func(x): return x.key == u.key) 			and n - int(seen.get(u.key, -9)) >= (7 if u.get("rare", false) else (2 if Quests.pull(u.key) else 3)) 			and (not u.has("partner") or seats - list.size() >= 2) and (not u.get("rare", false) or randf() < 0.5))
+		var pool: Array = QD.UNIQUES.filter(func(u): return Guest.has_body(u.look) and n >= int(u.from) and tier >= int(u.get("minTier", 0)) 			and not list.any(func(x): return x.key == u.key) 			and n - int(seen.get(u.key, -9)) >= (7 if u.get("rare", false) else (2 if Quests.pull(u.key) else 3)) 			and (not u.has("partner") or seats - list.size() >= 2) and (not u.get("rare", false) or randf() < 0.5))
 		pool.append_array(pool.filter(func(u): return Quests.pull(u.key)))   # a step to hear about: they come round more often
 		if not pool.is_empty():
 			var u: Dictionary = pool.pick_random()
 			list.append(unique_guest(u))
-			if u.has("partner") and QD.PARTNERS.has(u.partner):
+			if u.has("partner") and QD.PARTNERS.has(u.partner) and Guest.has_body(QD.PARTNERS[u.partner].look):
 				list.append(unique_guest(QD.PARTNERS[u.partner]))
 	story.extras(list, want)   # Dot or Inge, an oddball, a special visitor
 	while list.size() < want:
@@ -435,7 +435,6 @@ func add_guest(data: Dictionary, seat_i: int) -> Guest:
 	g.visible = false
 	add_child(g)
 	g.build()
-	story.dress(g)   # a costume: the snowman, the nutcracker...
 	g.bubble = GuestBubble.new(g)
 	add_child(g.bubble)
 	var u := Usable.new()

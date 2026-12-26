@@ -31,7 +31,7 @@ static func rows() -> Array:
 	var stock: Array = SHOP.STOCK.arcade
 	return [
 		["Guests met", R.filter(func(r): return NbContent.log_met(r.key)).size(), R.size()],
-		["Friends made", QD.QUESTS.keys().filter(func(k): return quests.get(k, {}).get("st", "") == "done").size(), QD.QUESTS.size()],
+		["Friends made", QD.QUESTS.keys().filter(func(k): return quests.get(k, {}).get("st", "") == "done").size(), NbContent.friends_total()],
 		["Recipes", Recipes.unlocked_recipes().size(), Recipes.RECIPES.size()],
 		["Fish", FishData.ORDER.filter(func(k): return int(caught.get(k, 0)) > 0).size(), FishData.ORDER.size()],
 		["Stars", Scope.found_count(), Scope.CONSTS.size()],

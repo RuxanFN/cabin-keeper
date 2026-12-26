@@ -184,8 +184,6 @@ func _walk(key: String, look: Dictionary, draw: bool) -> void:
 	stage.add_child(g)
 	g.build()
 	g.visible = true
-	if look.has("costume"):
-		Visitors.apply_costume(g, look.costume)
 	g.set_process(false)
 	if g.skin:
 		g.skin.set_process(false)

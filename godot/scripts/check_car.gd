@@ -479,7 +479,7 @@ func _parts_run(rider: Node3D) -> String:
 		var hud := get_tree().get_first_node_in_group("hud")
 		if hud and not hud.drive_fp:
 			return "the HUD still shows while driving in first person"
-	# the chase view swaps the keeper's HUD for the car's: fuel and speed, the car's keys
+	# the chase view swaps the keeper's HUD for the car's: fuel and speed
 	var was_fp: bool = _car.view_fp
 	_car._set_view(false)
 	await _secs(0.8)
@@ -487,7 +487,7 @@ func _parts_run(rider: Node3D) -> String:
 	if hud2:
 		var dials: HudDials = hud2._car_dials
 		var fuel_word: String = dials.fuel_word.text
-		if not hud2.drive_chase or dials.modulate.a < 0.9 or hud2._foot[0].modulate.a > 0.1 or not hud2._chase_keys.visible or fuel_word == "" or not dials.speed_word.text.ends_with("mph"):
+		if not hud2.drive_chase or dials.modulate.a < 0.9 or hud2._foot[0].modulate.a > 0.1 or fuel_word == "" or not dials.speed_word.text.ends_with("mph"):
 			return "the chase view did not show the car HUD (fuel '%s', alpha %.2f)" % [fuel_word, dials.modulate.a]
 		var args := OS.get_cmdline_user_args()
 		if "--car-hud-shot" in args:   # dev: `--road --check --car-hud-shot <png>` (not headless) saves the chase view with its HUD

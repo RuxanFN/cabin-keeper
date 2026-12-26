@@ -166,8 +166,8 @@ func _ledger_row(r: Dictionary) -> void:
 	tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not none:
 		tip.add_child(_icon("coin_small", 7))
-	var t := PixelUi.label("0" if none else "+%d" % r.tip, "PxTerm", HORIZONTAL_ALIGNMENT_RIGHT)
-	PixelUi.fit(t, Vector2(15, 0))   # room for "+99": every coin stands in one column
+	var t := PixelUi.label("0" if none else "+%d" % r.tip, "PxText", HORIZONTAL_ALIGNMENT_RIGHT)
+	PixelUi.fit(t, Vector2(20, 0))   # room for "+99": every coin stands in one column
 	t.add_theme_color_override("font_color", PixelUi.INK_SOFT if none else PixelUi.LEAF)
 	tip.add_child(t)
 	_left.add_child(PixelUi.gap(2))
@@ -233,7 +233,7 @@ func _purse(items: Array, wait := 0.0) -> void:
 		h.add_child(a)
 		if it.size() > 2 and it[2] != "":
 			h.add_child(_icon(it[2], 9 if it[2] == "star" else 16))
-		var b := PixelUi.label(it[1], "PxTerm")
+		var b := PixelUi.label(it[1], "PxText")
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
 		_left.add_child(PixelUi.gap(2))
@@ -294,7 +294,7 @@ func show_tally(t: Dictionary) -> void:
 	if not t.news.is_empty():
 		_section("News")
 		for n in t.news:
-			var lead: Control = _icon(LEAD[n[0]], 12) if LEAD.has(n[0]) else PixelUi.label(String(n[0]).to_upper(), "PxTerm")
+			var lead: Control = _icon(LEAD[n[0]], 12) if LEAD.has(n[0]) else PixelUi.label(String(n[0]).to_upper(), "PxText")
 			lead.tooltip_text = n[0]
 			_entry(lead, n[1])
 	if t.forecast != "":

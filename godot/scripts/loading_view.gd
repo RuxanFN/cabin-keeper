@@ -8,7 +8,6 @@ extends Control
 const FOLLOW := 2.2           ## how quickly the engine closes on the real progress (per second), easing in
 const TIP_SECS := 7.0
 const TIP_COLOR := Color("#F8E9CF")
-const TIP_K := 1.2            ## the tip's words, against the HUD's
 const TIPS := [
 	"Your notebook (J) keeps the night's jobs, recipes and notes.",
 	"Stir the soup in steady circles, then season it: salt first, herbs after.",
@@ -95,8 +94,7 @@ func _build_ui() -> void:
 	_ui.add_child(tip_box)
 	tip_box.add_child(PixelHud.text("KEEPER'S TIP", PixelUi.GOLD))
 	_tip_i = randi() % TIPS.size()
-	_tip = PixelHud.text(TIPS[_tip_i], TIP_COLOR, true)
-	_tip.k = TIP_K
+	_tip = PixelHud.text(TIPS[_tip_i], TIP_COLOR)
 	_tip.wrap = mini(300, int((_ui.get_viewport_rect().size.x - _margin().x * 2.0) / k - LoadingRail.art_size().x - 24.0))   # art pixels: up to the railway on a narrow screen
 	tip_box.add_child(_tip)
 
