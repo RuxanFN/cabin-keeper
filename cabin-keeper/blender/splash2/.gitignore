@@ -1,5 +1,6 @@
 frames/
 preview/
+__pycache__/
 *.blend
 *.blend1
 snow.pc2

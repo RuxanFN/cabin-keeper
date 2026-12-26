@@ -1,6 +1,7 @@
 """KC Interactive splash, second version: the game's own room, cat, cabin and pines. Run inside Blender: builds the whole scene.
 Heights are metres, as in the game. The camera looks along +Y; the globe stands at x 0, y 0 on the table."""
 import bpy, json, math, random, os
+import numpy as np
 from mathutils import Vector, Matrix, noise
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(HERE + '/../../..'); M = ROOT + '/godot/assets/models/'
 sc = bpy.context.scene; sc.timeline_markers.clear(); R = random.Random(7)
@@ -28,6 +29,9 @@ def mesh(n, v, f, m, k, smooth=False):
 def bevel(o, w, seg=2, ang=40):
     b = o.modifiers.new('Bevel', 'BEVEL'); b.width = w; b.segments = seg; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(ang); return o
 def par(o, p): o.parent = p; return o
+def curves(o):
+    """Its own animation curves."""
+    a = o.animation_data; return [c for l in a.action.layers for st in l.strips for c in st.channelbag(a.action_slot).fcurves]
 
 # ------------------------------------------------------------ the game's models, kept once in the library
 LIB = {}
@@ -44,7 +48,7 @@ def lib(f, want):
     for r in set(keep.values()): LIB[r.name.split('.')[0]] = r
 lib('clay_cabin.glb', ['Cabin_porch', 'Cabin_shell', 'Cabin_skirt', 'Cabin_shelter', 'Cabin_window_w130', 'Cabin_window_w100', 'Item_door'])
 lib('clay_furniture.glb', ['Item_table', 'Decor_curtains', 'Item_chair'])
-lib('items.gltf', ['Item_mug']); lib('decor.gltf', ['Decor_books']); lib('tripo_items.glb', ['Item_lantern'])
+lib('items.gltf', ['Item_mug']); lib('decor.gltf', ['Decor_books', 'Decor_frame', 'Decor_candleM', 'Decor_candleS', 'Decor_flame']); lib('tripo_items.glb', ['Item_lantern'])
 lib('pines_tripo.glb', ['Tree_pine1', 'Tree_pine2', 'Tree_pine3', 'Tree_pine4', 'Tree_pine5', 'Tree_young']); lib('furniture.gltf', ['Item_snowman'])
 def put(name, k, mw, parent=None, skip=(), tag=''):
     """A linked copy of a library model: same mesh, its own place."""
@@ -64,5 +68,5 @@ def dress(top, k, inside):
     """The cabin as the game stands it: shell, porch, door, windows."""
     for n in ('Cabin_shell', 'Cabin_porch', 'Cabin_skirt'): put(n, k, Matrix(), top)
     put('Item_door', k, game(2.0, 0, 3.1), top)
-exec(open(HERE + '/room.py').read()); exec(open(HERE + '/globe.py').read()); exec(open(HERE + '/biscuit.py').read()); exec(open(HERE + '/shot.py').read())
+exec(open(HERE + '/room.py').read()); exec(open(HERE + '/globe.py').read()); exec(open(HERE + '/cozy.py').read()); exec(open(HERE + '/biscuit.py').read()); exec(open(HERE + '/shot.py').read())
 C['90 Library'].hide_render = True; bpy.context.view_layer.layer_collection.children['90 Library'].exclude = True
