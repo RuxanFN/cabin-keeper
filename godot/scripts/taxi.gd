@@ -1,6 +1,6 @@
 class_name Taxi
 extends TownTraffic
-## The taxi at Maplewood Falls Station that takes a new keeper up to Ada's inn (Christian, 2026-12-25). Get in on the passenger side and it drives itself: round the
+## The taxi at Maplewood Falls Station that takes a new keeper up to Ada's inn (Christian, 2026-12-25). Get in the back, on the right, and it drives itself: round the
 ## turnaround, down the right-hand lane through town and up the mountain road, on TownTraffic's own rules (red lights, stop signs, people, other cars, slow round bends).
 ## It noses into the inn's lay-by like any guest's car, lets the keeper out, backs onto the lane and goes home to town.
 ## arrival.gd adds it to the World at a new game's start. Its node is the town's space, though it is no part of the town: that hides once it is up the road.
@@ -14,16 +14,16 @@ const SLOW := 1.6
 const SPARE := 3.0            ## m each way out carries on past where it starts and ends, so the car has a heading there
 const SLOT := 0               ## the lay-by's nearest the inn
 const HOME := 130.0           ## m down the road it fades out, on its way back
-const SEAT := Vector3(0.33, 0.12, 0.33)   ## car space: the keeper's feet, by the front passenger seat
+const SEAT := Vector3(0.235, 0.12, 1.33)  ## car space: the keeper's feet, by the right-hand back seat
 const CUSHION := 0.455        ## and how far over them its top is
 const EYE := 1.14
-const SMALL := 0.85          ## and how much smaller they are drawn there, or the hat goes through the roof (as CarRider.seat)
-const DOOR := Vector3(1.55, 0.0, 0.5)      ## where you get in and out
+const SMALL := 0.79          ## and how much smaller they are drawn there, or the hat goes through the roof (as CarRider.seat)
+const DOOR := Vector3(1.55, 0.0, 1.45)     ## where you get in and out
 const NAME := "Taxi driver"
 const CPS := 28.0
 const LINES := [[0.0, "Evening! You'll be Ada's family. Hop in, I'll run you up to the cabin."],
 	[0.09, "It's a fair way up. Sit back, have a look around."],
-	[0.40, "Ada always rode up front too. Never once let me take that last bend in peace."],
+	[0.40, "Ada always sat right there too. Never once let me take that last bend in peace."],
 	[0.74, "Nearly there. She'd be glad the lights are going back on."]]   ## [how much of the ride is done, words]
 const BYE := "Here we are, straight up the lane. No charge, not tonight. Go and get that fire lit!"
 
@@ -40,6 +40,7 @@ var _yaw := 0.0
 var _sitter: KeeperBody
 var _door: Node3D
 var _snd: AudioStreamPlayer3D   ## the door
+var _radio: CarRadio          ## on the jazz station while the keeper is in
 
 
 func _init(world_: World) -> void:
@@ -59,7 +60,7 @@ func _ready() -> void:
 	car["lay"] = ways.taxi
 	var n: Node3D = car.node
 	add_child(n)
-	_door = n.find_child("DoorR", true, false)
+	_door = n.find_child("DoorBR", true, false)
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):   # you look out through it, at night
 		for i in m.mesh.get_surface_count():
 			var g := m.get_active_material(i) as BaseMaterial3D
@@ -76,7 +77,7 @@ func _ready() -> void:
 	dome.light_color = Color(1, 0.8, 0.55)
 	dome.light_energy = 0.14
 	dome.omni_range = 1.7
-	dome.position = Vector3(0, 1.12, -0.12)
+	dome.position = Vector3(0, 1.12, 0.35)
 	n.add_child(dome)
 	for l in car.lights:
 		l.visible = true
@@ -85,6 +86,12 @@ func _ready() -> void:
 	_snd.unit_size = 5.0
 	_snd.volume_db = -4.0
 	_door.add_child(_snd)
+	_radio = CarRadio.new()
+	n.add_child(_radio)
+	var hull := n.get_node("Hull") as CollisionShape3D   # 40 cm longer behind than the other cars
+	hull.shape = hull.shape.duplicate()
+	(hull.shape as BoxShape3D).size.z += 0.4
+	hull.position.z += 0.2
 	_place(car)
 	n.reset_physics_interpolation()
 	car.look.head.emission_energy_multiplier = 2.5
@@ -96,7 +103,7 @@ func _ready() -> void:
 	use.pick_radius = 1.1
 	use.label = func(): return "Take the taxi to the inn" if state == "wait" else ""
 	use.used.connect(func(_p): _go("board"))
-	use.position = Vector3(0.9, 0.9, -0.1)
+	use.position = Vector3(0.9, 0.9, 1.08)
 	n.add_child(use)
 	var layer := CanvasLayer.new()
 	layer.layer = 45
@@ -113,6 +120,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Snowfall.dry.erase(self)
+	if _sitter:
+		Sfx.radio_off = false
 	if car.react:
 		_forget()
 
@@ -306,7 +315,7 @@ func _sound(n: String) -> void:
 	_snd.play()
 
 
-## The keeper in the seat beside the driver: free to look round, and theirs again when it stops.
+## The keeper in the back seat: free to look round, and theirs again when it stops.
 func _sit() -> void:
 	var n: Node3D = car.node
 	_yaw = n.global_rotation.y
@@ -316,6 +325,8 @@ func _sit() -> void:
 	n.add_child(_sitter)
 	_sitter.transform = Transform3D(Basis.from_scale(Vector3.ONE * SMALL), SEAT + Vector3(0, CUSHION - 0.64 * SMALL, 0))
 	LookoutBench.pose_seated(_sitter, CUSHION, -0.35)
+	Sfx.radio(-1)
+	_radio.tune(CarRadio.STATIONS.find_custom(func(s): return s.genre == "Jazz") + 1)
 
 
 func _carry() -> void:
@@ -326,12 +337,14 @@ func _carry() -> void:
 	_yaw = yaw
 	keeper.hands.stow = 1.0   # nothing passing by the window can be used...
 	keeper.hands.set_shown(GameState.n.get("nbOpen", false))   # ...or held up to it, but the map and the notebook
-	Snowfall.dry[self] = [n.global_transform.translated_local(Vector3(0, 1.0, 0.1)).affine_inverse(), Vector3(0.8, 0.5, 1.15)]
+	Snowfall.dry[self] = [n.global_transform.translated_local(Vector3(0, 1.0, 0.3)).affine_inverse(), Vector3(0.8, 0.5, 1.35)]
 
 
 func _stand() -> void:
 	_sitter.queue_free()
 	_sitter = null
+	_radio.off()
+	Sfx.radio_off = false   # the night's music comes back
 	Snowfall.dry.erase(self)
 	keeper.hands.stow = 0.0
 	keeper.hands.set_shown(true)
@@ -383,6 +396,8 @@ func check_ride() -> String:
 			return "after 10 minutes it is only %.0f m along (waiting for '%s')" % [car.s, car.why]
 		if state != "ride":
 			continue
+		if not _radio.playing or not Sfx.radio_off or _radio.stream.resource_path not in CarRadio.STATIONS[-1].tracks:
+			return "its radio is not on the jazz station"
 		var w: Dictionary = car.lay
 		for q in w.stops.slice(0, -1):
 			var d: float = q.s - NOSE - car.s
@@ -405,13 +420,15 @@ func check_ride() -> String:
 			var lat: float = (at - road.path[k]).dot(road.tangent(s).cross(Vector3.UP))
 			if lat > -0.4 or lat < -2.6 or absf(at.y - road.path[k].y) > 0.6 or car.node.global_basis.y.y < 0.85:
 				return "at %.0f m of the road it is %.1f m off the middle, %.1f m over it" % [s, lat, at.y - road.path[k].y]
-		if keeper.global_position.distance_to(car.node.global_position) > 1.0:
+		if keeper.global_position.distance_to(car.node.global_transform * SEAT) > 0.3:
 			return "the keeper fell out %.0f m along" % car.s
 	if stood.is_empty():
 		return "it stopped nowhere on the way"
 	print("taxi: %.0f m in %.0f s, stood at %d of %d signs and lights" % [car.s, secs, stood.size(), ways.taxi.stops.size() - 1])
 	while state == "drop":
 		step(0.05)
+	if _radio.playing or Sfx.radio_off:
+		return "its radio did not hand the music back to the night"
 	var off := road.to_local(keeper.global_position)
 	if keeper.seated or absf(off.y) > 1.5 or off.distance_to(Vector3(Driveway.cx(44.0), off.y, 44.0)) > 12.0:
 		return "it left the keeper at %s" % off
