@@ -13,6 +13,7 @@ const LOOK := 4.0
 
 var kind := ""
 var body: Guest = null
+var job: Node = null     ## has the body for now (ring_up.gd): no swaying, no going home
 var closing := false    ## walking out (or waiting to go): a meal break, or home
 var _entering := false   ## walking in from the door
 var _t := 0.0
@@ -60,6 +61,8 @@ func _physics_process(dt: float) -> void:
 	var d := keeper.global_position.distance_to(body.global_position)
 	if d > FREE and not _seen():
 		_free()
+		return
+	if is_instance_valid(job):
 		return
 	if not due and not closing:
 		closing = true

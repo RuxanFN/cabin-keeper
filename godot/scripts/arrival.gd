@@ -378,7 +378,7 @@ func _letter(dt: float) -> void:
 		sub.say("Grandma Ada", LETTER[_line][1])
 	if _line < 0:
 		return
-	sub.type(dt, CPS)
+	sub.type(dt, CPS, TalkType.voice("Grandma Ada"))
 	var words: String = LETTER[_line][1]
 	sub.modulate.a = clampf((float(LETTER[_line][0]) + TalkType.secs(words, CPS) + 2.8 + words.length() * 0.012 - t) * 3.0, 0.0, 1.0)
 

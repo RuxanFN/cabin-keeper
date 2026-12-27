@@ -13,6 +13,7 @@ CAST = {
     'Inspector Moss': (56, M, 'dry, each vowel cut off'), 'Ivy Renner': (50, W, 'grainy, steady'), 'Nora Finch': (47, W, 'bright, eager'), 'Chef Auguste': (217, M, 'French, nasal, firm'),
     'Dr. Ilse Brandt': (67, W, 'brisk checklists'), 'Mara Lind': (73, W, 'a teacher, clear'), 'Elias Brandt': (19, M, 'thin, dry, spaced'), 'Hazel Moss': (212, W, 'warm, slow'),
     'Otto Brun': (65, G, 'gravel, long pauses'), 'Pip Pruitt': (101, W, 'airy, dreamy'), 'Bram Holt': (36, G, 'roomy, tired'), 'Hob': (181, G, 'wheezy, easy'),
+    'Taxi driver': (1107, M, 'warm low gravel, an easy neighbourly cadence'),   # 107 in the list of 2026-12-26, which is numbered anew: go by the id
     # those who come to the inn
     'Hollis': (224, G, 'low, gritty'), 'Wren': (219, W, 'springy'), 'Opal': (16, W, 'over eighty, lively creak'), 'Teodor': (142, M, 'weathered, roomy, warm'), 'Pip': (34, K, 'tight and bright'),
     'Barty': (225, M, 'quick, grainy'), 'Linnea': (211, W, 'a planetarium guide'), 'Mags': (78, W, 'a cook in her seventies, fluty'), 'Tobin': (77, M, 'buoyant, seventies'),

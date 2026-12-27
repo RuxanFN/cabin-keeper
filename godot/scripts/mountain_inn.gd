@@ -64,6 +64,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
+	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
@@ -402,6 +403,10 @@ func _ready() -> void:
 		var flag := "--qa-town" if "--qa-town" in args else "--qa-town-life"
 		qt.dir = args[args.find(flag) + 1]
 		add_child(qt)
+	if "--wake-shots" in args:   # the first night's jobs, one after another (tools/wake_shots.gd)
+		var wk: Node = load("res://tools/wake_shots.gd").new()
+		wk.dir = args[args.find("--wake-shots") + 1]
+		add_child(wk)
 	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
 		var qd: Node = load("res://tools/qa_food.gd").new()
 		qd.dir = args[args.find("--qa-food") + 1]

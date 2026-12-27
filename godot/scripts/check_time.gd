@@ -24,7 +24,10 @@ static func run(tree: SceneTree, train: ValleyTrain) -> String:
 	NightClock.hold = -1.0
 	GameState.ui_open = false
 	GameState.n.merge({"live": true, "over": false, "open": false, "event": ""}, true)
+	var step := int(GameState.g.tutStep)
+	GameState.g.tutStep = maxi(1, step)   # in from the station: before that the clock stands (night_clock.gd)
 	var why := _wrong(ch, train, gm, struck, dawns)
+	GameState.g.tutStep = step
 	GameState.hour_struck.disconnect(on_hour)
 	GameState.dawn.disconnect(on_dawn)
 	if flow:

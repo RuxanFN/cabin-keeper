@@ -51,8 +51,8 @@ func run() -> void:
 	GameState.g["night"] = 1
 	for t in get_tree().get_nodes_in_group("tutorial"):
 		t.set_process(false)
-		if t.get("_card"):
-			t._card.visible = false
+		if t.get("helper"):
+			t.helper.visible = false
 	_player.set_physics_process(false)
 	if "--words" in args:
 		await _words()
