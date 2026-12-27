@@ -47,7 +47,11 @@ NUDGE = {'Rosie Albrecht': 1.09, 'June Okafor': 1.09, 'Gus Brennan': 1.09, 'Winn
 SAME = {'From the kitchen': 'Dot Kessler', 'From the back room': 'June Okafor', 'From the ovens': 'Rosie Albrecht', 'From the grill': 'Nora Finch', 'From the oven': 'Chef Auguste',
         'From the projection booth': 'Winnie Crane', 'From the storeroom': 'Ray Hollis', 'Hob Larkin': 'Hob', 'the Yeti': 'The Yeti',
         # borrowed from inn guests until they are recorded
-        'Amos Fenn': 'Henrik', 'Odile Marchand': 'Dagny', 'Percy Marchand': 'Ravi'}
+        'Amos Fenn': 'Henrik', 'Odile Marchand': 'Dagny', 'Percy Marchand': 'Ravi',
+        # the carnival and the balloon field: lent by guests of the inn until they are recorded
+        'Clementine Rook': 'Clementine', 'Percival Thistle': 'Cyril', 'Zeke Marlowe': 'Kofi', 'Bertie Crumb': 'Jonas', 'From the fryer': 'Jonas',
+        'Milo Pocket': 'Pim', 'From the kettle': 'Pim', 'Delphine Waters': 'Priya', 'Captain Amelie Voss': 'Odette', 'Rufus Gale': 'Lars',
+        'Tamsin Breeze': 'Signe', 'Hugo Fenn': 'Felix', 'Georgie': 'kid Wren', 'Sunny Lark': 'Fern', 'Wilhelmina Ash': 'Wilhelmina'}
 
 
 def slug(name):

@@ -80,6 +80,7 @@ func prepare_zone() -> void:
 	syrup.build()
 	add_child(syrup)
 	_scatter_scenery()
+	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
 	var solid := Node3D.new()
@@ -706,6 +707,7 @@ func finish_zone() -> void:
 	_light_props()
 	village.open()
 	syrup.open()
+	Fair.open(self)
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])

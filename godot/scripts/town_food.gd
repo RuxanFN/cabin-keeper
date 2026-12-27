@@ -7,8 +7,9 @@ extends Node
 ## a cup is `_0` with its drink, `<id>_fill`, which sinks as you sip.
 
 const MODELS := "res://assets/models/food.glb"
+const FAIR := "res://assets/models/carnival_food.glb"   ## the carnival's own food (carnival.gd)
 const MOUTHFULS := 3
-const EAT := {"popcorn": "eat_crunch", "fries": "eat_crunch", "cone": "eat_crunch", "lolly": "eat_crunch", "chili": "eat_soup",
+const EAT := {"popcorn": "eat_crunch", "kettlecorn": "eat_crunch", "corndog": "eat_crunch", "candyapple": "eat_crunch", "fries": "eat_crunch", "cone": "eat_crunch", "lolly": "eat_crunch", "chili": "eat_soup",
 	"slush": "eat_straw", "soda": "eat_straw", "shake": "eat_straw", "float": "eat_straw"}   ## its sound; the rest are "eat_drink" or "eat_soft"
 const MOUTH := Vector3(-0.13, 0.1, 0.2)   ## how far what you hold comes up to your mouth
 ## How each thing is held: "mug" by its handle, "two" between both palms, "palm" on one open hand, "fist" by its stick.
@@ -28,6 +29,8 @@ const HOLD := {
 	"cookies": {"by": "two", "k": 0.9, "tip": 0.45}, "loaf": {"by": "two", "k": 0.9, "tip": 0.3}, "pint": {"by": "two", "k": 1.15}, "sack": {"by": "two", "k": 1.1},
 	"pizzabox": {"by": "two", "k": 0.75, "tip": 0.55}, "pizzaboxes": {"by": "two", "k": 0.7, "tip": 0.3}, "caramels": {"by": "two", "k": 1.3, "tip": 0.45},
 	"snackbag": {"by": "two", "k": 1.15},
+	"corndog": {"by": "fist", "k": 1.25, "at": 0.04}, "cottoncandy": {"by": "fist", "k": 1.0, "at": 0.06}, "candyapple": {"by": "fist", "k": 1.25, "at": 0.04},
+	"funnelcake": {"by": "palm", "k": 1.1}, "pretzel": {"by": "palm", "k": 1.15}, "cider": {"by": "two", "k": 1.15, "sip": true}, "kettlecorn": {"by": "two", "k": 1.1},
 }
 
 static var inst: TownFood
@@ -67,6 +70,7 @@ static func _name(k: String) -> String:
 static func model(part: String) -> Node3D:
 	if _lib == null:
 		_lib = (load(MODELS) as PackedScene).instantiate()
+		_lib.add_child((load(FAIR) as PackedScene).instantiate())
 		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(func(): _lib.free())   # never in the tree, as Hands._roots
 	var src := _lib.find_child(part, true, false)
 	return src.duplicate() as Node3D if src else null
