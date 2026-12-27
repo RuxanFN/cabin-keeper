@@ -16,7 +16,7 @@ const SKY_KEYS := [
 	[33.0, 0x7fb0e0, 0xdfe8ee], [38.0, 0x6f9fd3, 0xd8e4ee]]   ## 2.0: 38 is 2 PM again, so the morning blends into the afternoon
 const MOON_LIGHT := Color(0x9db5e6ff)
 const SUN_LOW := Color(0xffb784ff)
-const SUN_HIGH := Color(0xfff1dcff)
+const SUN_HIGH := Color(0xfff2e0ff)
 ## Out on the road (seamless world step 3): the inn keeps 1.0's look, and by ~110 m from it the fog thins and the light lifts so
 ## far views read. Golden hour (sun low in the east) turns the sky, fog and peaks warm pink over blue.
 const ROAD_NEAR := 40.0       ## metres from the inn where the road look starts...
@@ -26,11 +26,19 @@ const GOLD_LIGHT := Color(0xff8f4cff)
 const GOLD_SKY := Color(0xf58a78ff)    ## the horizon at golden hour
 const GOLD_TOP := Color(0x6a62b4ff)    ## pink-blue high up
 const HEMI_NIGHT := Color(0x34446aff)
-const HEMI_DAY := Color(0xa8c0deff)
+const HEMI_DAY := Color(0x93b4e6ff)
 const HEMI_GROUND := Color(0x1b120cff)
 ## Godot light energy per three.js intensity: a Godot light gives energy * albedo, a three.js r160 light intensity * albedo / PI
 ## (ambient the same). Omni falloff is three's exactly with range = distance and attenuation = decay. tools/render_calib.gd measures it.
 const I2E := 1.0 / PI
+const EXPOSURE := 1.25
+## The hour's light, in three.js intensities (times I2E): the moon, the sun, and the sky's own from above by night and by day.
+const MOON := 1.0
+const SUN := 4.9
+const SKY_NIGHT := 0.85
+const SKY_DAY := 1.05
+const SNOW_BOUNCE := 0.5      ## of what falls on the snow, how much comes back up: without it every bough and eave was black underneath
+const WINDOWS := [Vector3(-1.7, 1.55, 2.7), Vector3(-3.7, 1.55, 0.3), Vector3(3.7, 1.55, -1.9)]   ## daylight stands just inside each (snow_core.gdshaderinc has the panes)
 const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's space
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 const PORCH_AT := Vector3(2.85, 1.9, 4.4)     ## 1.0 porchLight (z 3.7), as inn.tscn's: half a metre off the logs it striped them hot
@@ -62,6 +70,11 @@ var _candle: OmniLight3D
 var _tree: OmniLight3D
 var _pantry: OmniLight3D
 var _entry: OmniLight3D
+var _daylight: Array[OmniLight3D] = []   ## one at each window of WINDOWS
+var day := 0.0      ## 0 night .. 1 full day
+var hemi_top := Color.BLACK      ## the sky's light from above and the snow's from below, linear (the mittens take the same: hands.gd)
+var hemi_ground := Color.BLACK
+var _in_k := 0.0    ## 1 while the camera is in the cabin, eased: no snow under its floor
 var _fog_density := 0.03
 var road_k := 0.0   ## 0 at the inn, 1 well out on the road (by the camera's distance from the inn)
 var gold := 0.0     ## golden-hour amount (the sun low), 0 to 1
@@ -86,14 +99,14 @@ func _ready() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	three_look(env)
+	tone(env)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY   # 1.0's hemisphere light, from the sky's radiance pass
 	env.ambient_light_energy = 1.0
 	env.ambient_light_sky_contribution = 1.0
 	env.fog_enabled = false   # 1.0's FogExp2 is the quad below
 	add_child(fog_quad())
 	sun.directional_shadow_max_distance = 40.0   # 1.0's moon shadow covers 32 m round the cabin
-	grade(env, sun)   # 2.0's own on top of 1.0's calibrated light: contact shade, bounce, split shadows, light halos
+	grade(env, sun)   # contact shade, bounce, split shadows, light halos
 	if not on_title:
 		GameState.n["live"] = true
 	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
@@ -106,7 +119,7 @@ func _ready() -> void:
 		_shots.call_deferred(args[args.find("--sky-shots") + 1])
 
 
-## 2.0 on top of 1.0's calibrated light (three_look): what Godot adds that three.js could not do. Contact shade (SSAO) and
+## What Godot adds that three.js could not do. Contact shade (SSAO) and
 ## screen-space bounce (SSIL) ground every prop; SDFGI carries the hearth's light round the room and the moonlit snow's
 ## onto the porch's underside; the moon or sun shadow is soft-edged and sharp near you (2 slices, PERF.md); and a faint volumetric
 ## haze that only the lamps light (no extra fog: the fog quad is 1.0's), so lanterns and the porch lamp get a halo.
@@ -188,21 +201,24 @@ func _shots(dir: String) -> void:
 	get_tree().quit()
 
 
-## 1.0's renderer: ACES at exposure .9, UnrealBloomPass (strength .34, radius .55, threshold .9), no environment reflections.
-## Godot's ACES scales by 1.8 where three's divides by .6, and divides by its white point, so exposure 1.5 / 1.8 with a far white
-## gives three's curve (tools/render_calib.gd). Every light's specular is three's full one, not Godot's default half.
-static func three_look(e: Environment) -> void:
-	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.5 / 1.8
-	e.tonemap_white = 16.0
+## How light becomes a picture (relit 2026-12-27). AgX, not 1.0's ACES: that turned every firelit stone yellow and crushed whatever was not lit to
+## black; AgX keeps a hue as it brightens and holds the snow's highlights. The world, the mittens, the car's mirror and the loading screen's train
+## all share it. Every light's specular is three's full one, not Godot's default half.
+static func tone(e: Environment) -> void:
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX
+	e.tonemap_exposure = EXPOSURE
+	e.tonemap_agx_white = 12.0
+	e.tonemap_agx_contrast = 1.42
+	e.adjustment_enabled = true   # (the Brightness slider's too: Quality.env)
+	e.adjustment_saturation = 1.08   # AgX pales strong colours a little: the knitted reds and the pines' green back
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.ssao_enabled = false
 	e.ssil_enabled = false
 	e.sdfgi_enabled = false
 	e.glow_enabled = true
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	e.glow_hdr_threshold = 0.9
-	e.glow_hdr_scale = 0.01
+	e.glow_hdr_threshold = 3.0   # only lamps, flames and lit glass: never the snow at noon
+	e.glow_hdr_scale = 0.5
 	e.glow_bloom = 0.0
 	e.glow_strength = 1.0
 	e.glow_normalized = false
@@ -364,10 +380,10 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uAurora", aurora_tonight() * smoothstep(-0.15, -0.3, sun_dir.y) * (1.0 - cl))
 	env.fog_light_color = hor.linear_to_srgb()   # still read by the pond water (uSky)
 	# the key light: the moon by night, the sun from first light
-	var day := smoothstep(-0.12, 0.3, sun_dir.y)
+	day = smoothstep(-0.12, 0.3, sun_dir.y)
 	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
-	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
-	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7)   # a stronger low sun: long, crisp shadows across the snow
+	var m_i := MOON * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
+	var s_i := SUN * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7)   # a stronger low sun: long, crisp shadows across the snow
 	var use_sun := s_i > m_i
 	var dir := sun_dir if use_sun else moon_dir
 	if dir.y < 0.08:
@@ -388,9 +404,14 @@ func update_sky(t: float) -> void:
 		_room_air.density = 0.05 * low + 0.035 * _moon_beam
 		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
 		_motes.emitting = _room_fv.visible
-	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
+	var hemi := lerpf(SKY_NIGHT, SKY_DAY, day) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5) * hemi
-	var hg := HEMI_GROUND.srgb_to_linear() * hemi
+	# from below: the light on the snow all round, back up. In the cabin there are floorboards
+	_in_k = move_toward(_in_k, 1.0 if indoors else 0.0, get_process_delta_time() * 2.0)
+	var on_snow := ht + sun.light_color.srgb_to_linear() * (sun.light_energy * maxf(dir.y, 0.0))
+	var hg := (on_snow * SNOW_BOUNCE).lerp(HEMI_GROUND.srgb_to_linear() * hemi, _in_k)
+	hemi_top = ht
+	hemi_ground = hg
 	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))
 	_mat.set_shader_parameter("uHemiGround", Vector3(hg.r, hg.g, hg.b))
 	# falling snow is unshaded: give it the hour's light, squeezed (snow still reads at night), never darker than a moonless grey-blue
@@ -399,9 +420,9 @@ func update_sky(t: float) -> void:
 	snow_light = Color(maxf(0.4, minf(1.0, pow(lit.r, 0.45))), maxf(0.46, minf(1.0, pow(lit.g, 0.45))), maxf(0.6, minf(1.0, pow(lit.b, 0.45))))
 
 
-## 1.0's firelight flicker factor (~0.82 +/- 0.15), for the fire's own light.
+## The firelight's flicker factor (0.82 +/- 0.09), for the fire's own light.
 static func fire_flicker(t: float) -> float:
-	return 0.82 + sin(t * 11.3) * 0.06 + sin(t * 7.1 + 1.0) * 0.07 + sin(t * 23.7) * 0.03 + (randf() - 0.5) * 0.06
+	return 0.82 + sin(t * 5.3) * 0.035 + sin(t * 3.1 + 1.0) * 0.04 + sin(t * 11.7) * 0.015   # 2.0: slow and even. The old one jittered with a random step every tick
 
 
 # ---------- the inn: clock hands, window light ----------
@@ -440,7 +461,7 @@ func _build_room_air() -> void:
 	rp.origin_offset = Vector3(0, 0.2, 0)
 	rp.intensity = 0.6
 	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
-	rp.cull_mask = 1 | PerfTune.FAR_LAYER
+	rp.cull_mask = 1 | PerfTune.FAR_LAYER | Fire.FURNITURE_LAYER
 	inn.add_child(rp)
 
 
@@ -518,7 +539,13 @@ func _build_inn_lights() -> void:
 		gl.global_position = glass.global_position + out * 0.15
 		gl.global_basis = glass.global_basis if out.dot(glass.global_basis.z) > 0.0 else glass.global_basis.rotated(Vector3.UP, PI)
 	_spill = _omni("WindowSpill", 0xff9a50, 6.5, 2.0, SPILL_AT)
-	_fill = _omni("RoomFill", 0xffb37a, 9.0, 2.0, FILL_AT)
+	_fill = _omni("RoomFill", 0xffc79a, 9.0, 1.2, FILL_AT)
+	for at: Vector3 in WINDOWS:
+		var l := _omni("Daylight", 0xffffff, 5.5, 1.1, at)
+		l.light_cull_mask &= ~Fire.SNOW_LAYER   # it has no shadow: the yard gets its day from the sun
+		l.light_volumetric_fog_energy = 0.0
+		l.light_specular = 0.2
+		_daylight.append(l)
 	_fill.light_volumetric_fog_energy = 0.0   # no lamp hangs there: the haze drew a glowing ball in the middle of the room
 	_candle = _omni("CandleLight", 0xffc27a, 4.0, 2.0, CANDLE_AT)
 	_tree = _omni("TreeLight", 0xffc27a, 4.5, 2.0, TREE_AT)
@@ -549,7 +576,12 @@ func _update_inn(t: float) -> void:
 	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
 	var pw := Wake.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
-	_fill.light_energy = (0.45 + fire * 1.5) * I2E
+	_fill.light_energy = (0.5 + fire * 1.3 * (1.0 - day * 0.6) + day * 1.2) * I2E
+	_fill.light_color = Color(1.0, 0.82, 0.68).lerp(Color(0.86, 0.92, 1.0), day * 0.8)
+	for l in _daylight:
+		l.visible = day > 0.01
+		l.light_color = snow_light
+		l.light_energy = day * 6.0 * (1.0 - clampf(cloud(), 0.0, 1.0) * 0.4) * I2E
 	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() else 1.0)
 	_tree.light_energy = (1.4 + sin(t * 2.1) * 0.2) * pw * I2E
 	_pantry.light_energy = 1.3 * pw * I2E

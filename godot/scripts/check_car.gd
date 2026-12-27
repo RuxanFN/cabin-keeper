@@ -288,7 +288,7 @@ func _drive() -> String:
 	Input.action_release("left")
 	if _car._puffs == null or not _car._puffs.emitting:
 		return "the tailpipe gave no exhaust puffs with the engine running"
-	if (ck._mirror_vp == null and DisplayServer.get_name() != "headless") or (ck._mirror_vp and ck.cam.current and ck._mirror_vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS):
+	if (ck._mirror_vp == null and DisplayServer.get_name() != "headless") or (ck._mirror_vp and ck.cam.current and ck._mirror_vp.render_target_update_mode != SubViewport.UPDATE_ONCE):
 		return "the rear-view mirror is missing or not rendering from the driver's seat"
 	if _max_roll < 2.0:
 		return "the body leaned only %.1f degrees on full lock at speed" % _max_roll

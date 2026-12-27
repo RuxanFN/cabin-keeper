@@ -11,7 +11,7 @@ shader_type spatial;
 uniform vec4 base_color : source_color = vec4(1.0);
 uniform bool use_vertex_color = true;
 // Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the ground snow anywhere in the world (the yard, the
-// road's hillside, banks and lane, the town's ground and drifts: cut out under the ring, trails shaded out to 40 m), 2 the fine
+// road's hillside, banks and lane, the town's ground and drifts: cut out under the ring, trails shaded out to 80 m), 2 the fine
 // ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the shovelable cells: dents as
 // deep as the snow, never through to the boards).
 uniform int mode = 0;

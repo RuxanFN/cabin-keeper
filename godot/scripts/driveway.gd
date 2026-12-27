@@ -427,7 +427,7 @@ func read_mail() -> void:
 # ---------------------------------------------------------------- the deer's crossing
 
 ## A deer crossed the lane before dawn: a walking line of paired hoof prints from the woods on one side to the other, a new
-## line each night (`night` seeds it). Kept to z 36..42 so its trail texels (25.6 m tiles) land past the yard's own tracks.
+## line each night (`night` seeds it). Kept to z 36..42, past the yard's own tracks.
 func _hoof_line(night: int) -> void:
 	var tr := SnowTrails.inst
 	if tr == null:

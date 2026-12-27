@@ -88,8 +88,10 @@ static func _tripo_mesh(kind: String) -> Mesh:
 
 
 ## `near` with the far pine (1,300 triangles for 7,000) as its simpler version: the importer could make none for these. Godot swaps it in by
-## size on screen and the Detail setting: at 1080p from about 120 m on High, 50 m on Med and 20-30 m on Low.
-const FAR_EDGE := 0.085
+## size on screen and the Detail setting: at 1080p from about 200 m on High (at 120 m you saw them change shape), 50 m on Med and 20-30 m on Low.
+## shortcut: read when the pines are first planted, so a change of Detail in the menu moves it only after the next load.
+static func far_edge() -> float:
+	return 0.05 if Quality.pick("q_lod") == 2 else 0.085
 static func _with_far(near: Mesh, far: Mesh) -> ArrayMesh:
 	var a := near.surface_get_arrays(0)
 	var b := far.surface_get_arrays(0)
@@ -110,7 +112,7 @@ static func _with_far(near: Mesh, far: Mesh) -> ArrayMesh:
 	for i in b[Mesh.ARRAY_INDEX]:
 		idx.append(i + n)
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {FAR_EDGE: idx})
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {far_edge(): idx})
 	m.surface_set_material(0, near.surface_get_material(0))
 	return m
 
@@ -156,7 +158,7 @@ static func dress_node(n: Node) -> void:
 ## and its detailed pines are visibility children of that far cluster, so the two crossfade (FADE) instead of popping.
 ## `lod_of(cell_centre) -> float`, if given, overrides `lod` per cluster (a cluster sitting in the fade band shimmers).
 const CELL := 40.0
-const FADE := 12.0
+const FADE := 30.0
 
 
 static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0, lod_of: Callable = Callable()) -> void:

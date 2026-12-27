@@ -509,9 +509,10 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 
 
 ## The far village, groves and roadside dressing are 1,900 meshes, all drawn wherever they were in view (through the inn's
-## door, 2,400 draw calls a pass). Each is now drawn only within DRAW_K times its size (a reed 60 m, a cabin 500 m), fading out
-## over the last 15% so nothing pops. Meshes with their own range (the LOD pines) and the huge far terrain keep theirs.
-const DRAW_K := 70.0
+## door, 2,400 draw calls a pass). Each is now drawn only within DRAW_K times its size (a reed 90 m, a cabin 700 m), fading out
+## over the last 30% so nothing pops. Meshes with their own range (the LOD pines) and the huge far terrain keep theirs.
+const DRAW_K := 100.0
+const DRAW_MIN := 80.0   ## m: at 40 the snow clumps and stakes by the road came up in front of the car
 
 static func _draw_distances(root: Node) -> void:
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
@@ -527,8 +528,8 @@ static func _draw_distances(root: Node) -> void:
 		var r := maxf(size.x * sc.x, maxf(size.y * sc.y, size.z * sc.z)) * DRAW_K
 		if r > 1500.0:
 			continue   # the ranges, the far terrain, the lake: always drawn
-		g.visibility_range_end = maxf(r, 40.0)
-		g.visibility_range_end_margin = g.visibility_range_end * 0.15
+		g.visibility_range_end = maxf(r, 40.0 if g is GPUParticles3D else DRAW_MIN)   # the falls' spray has no buffers the first frame it is drawn (an engine error each): not from the yard
+		g.visibility_range_end_margin = g.visibility_range_end * 0.3
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
@@ -693,7 +694,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 ## about 80 m keep their colour, and capped so the far ranges keep only a light haze (fog.gdshader, vista.gdshader).
 const DRIVE_FOG := Vector2(0.16, 0.7)
 const VALLEY_LOD := 150.0   ## the valley's tree clusters (seen only from the lookout, 75-115 m off)
-const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
+const TREE_LOD := 120.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
 
 
 func _ready() -> void:
@@ -970,27 +971,26 @@ func _scatter_scenery() -> void:
 		look.add_child(mi)
 
 
-## One MultiMesh of a road_props.glb prop (its mesh node's own offset applied), at each transform.
+## A road_props.glb prop (its mesh node's own offset applied) at each transform: a MultiMesh for every Pines.CELL metres of the world. One for the
+## whole road was drawn or not as a whole, by how far its middle was: every birch along the road came up at once.
 func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool) -> void:
 	if xfs.is_empty():
 		return
 	var mi: MeshInstance3D = props.find_child(kind + "Mesh", true, false)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i] * mi.transform)
-	var inst := MultiMeshInstance3D.new()
-	inst.name = kind
-	inst.multimesh = mm
-	if not shadows:
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:   # birches: fade out (not pop) past the distance the fog hides them
-		inst.visibility_range_end = 170.0
-		inst.visibility_range_end_margin = 25.0
-		inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	parent.add_child(inst)
+	var mesh := Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
+	var cells := {}
+	for xf: Transform3D in xfs:
+		cells.get_or_add(Vector2i(floori(xf.origin.x / Pines.CELL), floori(xf.origin.z / Pines.CELL)), []).append(xf * mi.transform)
+	for c: Vector2i in cells:
+		var inst := Pines._mmi(mesh, cells[c])
+		inst.name = "%s_%d_%d" % [kind, c.x, c.y]
+		if not shadows:
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:   # birches and maples: fade out, not pop
+			inst.visibility_range_end = 320.0
+			inst.visibility_range_end_margin = 80.0
+			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		parent.add_child(inst)
 
 
 func _dist_to_path(p: Vector3) -> float:
@@ -1292,7 +1292,7 @@ func _clutter_shots() -> Array:
 	var out := []
 	var i := 0
 	for n in ["Prop_branch1", "Prop_woodpile", "Prop_mailbox", "Prop_sledhay", "Prop_sledwood", "Prop_fencepost1", "Prop_fencepost2", "Tree_birch1", "Tree_birch2"]:
-		var mm := get_node_or_null("Clutter/" + n) as MultiMeshInstance3D
+		var mm := get_node("Clutter").find_child(n + "_*", false, false) as MultiMeshInstance3D
 		if mm == null:
 			continue
 		var p := mm.multimesh.get_instance_transform(0).origin

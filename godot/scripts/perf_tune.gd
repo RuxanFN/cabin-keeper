@@ -59,8 +59,8 @@ func apply(root: Node) -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cut += 1
 	var inn := root.get_node_or_null("Inn") as Node3D
-	if inn:   # inside the log walls only the moon (through a window) and the porch light (through the door) would draw these
-		var to_inn := inn.global_transform.affine_inverse()   # shadows: the hearth casts from its wall box alone (fire.gd)
+	if inn:   # inside the log walls the moon (through a window) and the porch light (through the door) do not draw these: only
+		var to_inn := inn.global_transform.affine_inverse()   # the hearth does, and only what stands clear of the floor (fire.gd)
 		for mi in inn.find_children("*", "MeshInstance3D", true, false):
 			await _breathe()
 			if not is_instance_valid(mi) or not mi.is_inside_tree():
@@ -68,8 +68,12 @@ func apply(root: Node) -> void:
 			var m := mi as MeshInstance3D
 			if m.mesh == null or m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
 				continue
-			if ROOM.encloses(to_inn * m.global_transform * m.get_aabb()):
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var box := to_inn * m.global_transform * m.get_aabb()
+			if ROOM.encloses(box):
+				if box.size.y > 0.15 and box.position.y < 1.2 and m.layers == 1:   # not the rug, nor what hangs on the walls
+					m.layers = Fire.FURNITURE_LAYER
+				else:
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				cut += 1
 	for l in root.find_children("*", "Light3D", true, false):   # lamps past FAR m fade out: the clustered pass stops shading them
 		if l is DirectionalLight3D:

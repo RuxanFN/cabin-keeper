@@ -46,6 +46,7 @@ const DAY_FILL := Vector2(0.07, 0.42)   ## energy of the daylight in the cabin: 
 const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
 const MIRROR_SIZE := Vector2(0.198, 0.044)   ## m, just inside car_cabin.py's RearMirrorGlass (.205 x .048)
 const MIRROR_PX := Vector2i(360, 80)
+const MIRROR_HZ := 20.0          ## a second look at the whole world, so not at every frame
 const MIRROR_FOV := 11.0         ## degrees tall: a little wider than a real mirror's, so the road reads
 const CABIN_LAYER := 1 << 15     ## what the daylight in the cabin falls on (`_day`), so it never spills onto the snow outside
 const MIRROR_LAYER := 1 << 19    ## the mirror's own picture, kept out of its own camera
@@ -94,6 +95,7 @@ var _jolt_v := Vector3.ZERO
 var _mirror_view: Node3D         ## MirrorView: on the glass, local +Z toward the driver
 var _mirror_vp: SubViewport
 var _mirror_cam: Camera3D
+var _mirror_t := 0.0             ## s to the mirror's next picture
 
 
 func _ready() -> void:
@@ -175,7 +177,8 @@ func _mirror() -> void:
 	_mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mirror_cam.fov = MIRROR_FOV
 	_mirror_cam.near = 2.4   # starts past the rear glass and the spare: the back seats and the snowy pane filled it, and at 1.9 the head bob clipped the pane in and out
-	_mirror_cam.far = 160.0
+	_mirror_cam.far = 120.0
+	_mirror_vp.mesh_lod_threshold = 4.0   # 80 pixels tall: nobody can tell a far pine from a near one
 	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER
 	_mirror_vp.add_child(_mirror_cam)
 	var q := QuadMesh.new()
@@ -195,14 +198,33 @@ func _mirror() -> void:
 	_mirror_view.add_child(mi)
 
 
+## The world's sky and tone without its costly effects: bounce light, haze and reflections were worked out a second time for a strip of glass.
+static func mirror_env(world: Environment) -> Environment:
+	var e := Environment.new()
+	NightSky.tone(e)
+	e.glow_enabled = false
+	e.background_mode = Environment.BG_SKY
+	e.sky = world.sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_sky_contribution = 1.0
+	return e
+
+
 ## The mirror camera sits on the glass and looks where the driver's eye line bounces off it.
-func _aim_mirror() -> void:
-	var on := cam.current
-	var mode := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-	if _mirror_vp.render_target_update_mode != mode:
-		_mirror_vp.render_target_update_mode = mode
-	if not on:
+func _aim_mirror(dt: float) -> void:
+	if not cam.current:
+		_mirror_t = 0.0
 		return
+	_mirror_t -= dt
+	if _mirror_t > 0.0:
+		return
+	_mirror_t = maxf(_mirror_t + 1.0 / MIRROR_HZ, 0.0)
+	if _mirror_cam.environment == null:
+		var world := cam.get_world_3d().environment
+		if world == null or world.sky == null:
+			return
+		_mirror_cam.environment = mirror_env(world)
+	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# from the car's interpolated transform, like the driver's head: the raw physics one put the mirror camera a tick
 	# off from the drawn car every frame, so the picture flickered
 	var xf := car.get_global_transform_interpolated()
@@ -442,7 +464,7 @@ func _process(dt: float) -> void:
 		driver.person.skin.eyes.visible = not own
 	_swing_freshener(dt)
 	if _mirror_vp:
-		_aim_mirror()
+		_aim_mirror(dt)
 	var running: bool = car._engine_on > 0.0
 	var mph := absf(car.forward_speed()) * 2.23694
 	_speed_k = lerpf(_speed_k, clampf(mph / DIAL_MPH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))

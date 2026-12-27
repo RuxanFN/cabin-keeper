@@ -148,7 +148,7 @@ static func guest_rows() -> Array:
 		var id := "%s%d" % [g.data.get("key", "g"), _all().find(g)]
 		return {"key": id, "name": g.data.name, "who": _all().find(g),
 			"state": "coming in" if g.state == "arriving" else "asleep" if g.state == "asleep" else "bickering" if g.arguing \
-				else "eating" if g.state == "fed" and g.eat_t > 0.0 else "",
+				else "eating" if g.state == "fed" and g.eat != null else "",
 			"wishes": g.needs.keys().map(func(k): return {"key": "%s:%s:%s" % [id, k, g.data.name], "text": wish(g, k),
 				"state": "done" if g.needs[k].done else "failed" if g.needs[k].failed else "todo"})})
 

@@ -98,6 +98,7 @@ var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ign
 var _lens := {}
 var _puffs: ChimneySmoke   ## exhaust breath in the cold, lit by the tail lights
 var _chug := 0.0
+const WARM := 12   ## looks round the cabin while it is warmed
 var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last press
 var _track_s: Array[float] = [0.0, 0.0, 0.0, 0.0]   ## how far each tyre has rolled on snow (its tread bars run on from there)
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local
@@ -257,6 +258,27 @@ func forward_speed() -> float:
 	return -global_basis.z.dot(linear_velocity)
 
 
+## The driver's view drawn all the way round, mirror and mittens and all, while the loading screen covers it (loading_screen.gd): the graphics
+## driver builds what it needs for a new view the first time it is drawn, and that was a freeze of over a second on getting in.
+func warm(p: Node3D) -> void:
+	var was := get_viewport().get_camera_3d()
+	if driving or was == null:
+		return
+	cockpit.build_arms(p)
+	cockpit.set_shown(true)
+	_shade_cabin(true)
+	cockpit.cam.make_current()
+	for i in WARM:
+		cockpit.cam.global_transform = cockpit.head(global_transform, Vector2.ZERO).rotated_local(Vector3.UP, TAU * i / WARM)
+		cockpit._mirror_t = 0.0
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree() or not is_instance_valid(was):
+			return
+	_shade_cabin(false)
+	cockpit.set_shown(false)
+	was.make_current()
+
+
 func interact(p: Node3D) -> void:
 	if trip.door_stuck():
 		return
@@ -389,8 +411,13 @@ func _set_view(fp: bool) -> void:
 		_cam_pos = global_position
 		_arm = 1.0
 	(cockpit.cam if fp else cam).make_current()
-	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # from inside, the roof and doors shade the cabin
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shade_cabin(fp)
+
+
+## From inside, the roof and doors shade the cabin.
+func _shade_cabin(on: bool) -> void:
+	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The driver's door swings open and shuts again behind the keeper.

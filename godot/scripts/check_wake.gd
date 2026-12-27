@@ -61,6 +61,17 @@ static func fits(what: String, at: Callable, half: Vector2, lean: float, floor_y
 	return why
 
 
+## How far the broom by the door goes into the front wall, m (it stood 10 cm in it for weeks).
+static func broom_in_wall() -> float:
+	var out := -INF
+	for m: MeshInstance3D in Wake.inst._broom.find_children("*", "MeshInstance3D", true, false):
+		var x: Transform3D = Wake.inst._broom.transform * Hands._rel(m, Wake.inst._broom)
+		for s in m.mesh.get_surface_count():
+			for v: Vector3 in m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				out = maxf(out, (x * v).z - Wake.WALL_Z)
+	return out
+
+
 static func _reload(tree: SceneTree, inn: Node3D) -> void:
 	if Wake.inst and Wake.inst.has_meta("check"):
 		Wake.inst.free()
@@ -201,6 +212,9 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 					return "wake: the hand stays on Biscuit"
 			if job in ["swept", "envelope"]:   # T with the thing on its way to your hand
 				if job == "swept":
+					var deep := broom_in_wall()
+					if deep > 0.0:
+						return "wake: the broom is %.3f m into the logs" % deep
 					Wake.inst.take_broom()
 				else:
 					Wake.inst.open_envelope()

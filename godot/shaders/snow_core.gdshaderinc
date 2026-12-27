@@ -2,7 +2,7 @@
 // clay.gdshader and clay_vista.gdshader the snow painted into a clay model's map (`clay_snow`), so there is one snow whatever it lies on.
 global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door (SnowLook sets it once a frame)
 global uniform mat4 snow_inn_inv;                  // world -> the inn's own coordinates (the windows are in them)
-global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
+global uniform sampler2DArray snow_trail;   // 64 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
 global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
 global uniform sampler2D snow_ground_col;   // the same window: rgb = the snow's own colour (linear) * mask, a = mask
@@ -90,13 +90,15 @@ vec3 snow_spill(vec3 p) {
 	return vec3(1.0, 0.5, 0.2) * (w * snow_lit.x + dr * snow_lit.y * 1.3) * 0.55;   // was 1.9: in Godot's light the pools read as pale patches on the snow
 }
 
+const vec2 TRAIL_FADE = vec2(50.0, 80.0);   // m from the eye: tracks thin out between these. It was 30 to 40, and they came up out of the snow ahead of you
+
 // one texel of the trail map, faded by its age: 0 if it was written for another tile (the map wraps over the world)
 float trail_texel(vec2 cell, inout float any) {
 	float n = snow_trail_info.w;
 	vec2 tile = floor(cell / n);
 	float id = mod(tile.x, 32.0) + mod(tile.y, 32.0) * 32.0;
 	ivec2 c = ivec2(mod(cell, n));
-	vec2 v = texelFetch(snow_trail, ivec3(c.x % 256, c.y % 256, c.y / 256 * 4 + c.x / 256), 0).rg;
+	vec2 v = texelFetch(snow_trail, ivec3(c.x % 256, c.y % 256, c.y / 256 * 8 + c.x / 256), 0).rg;
 	float sid = floor(v.r);
 	if (abs(sid - id) > 0.5) return 0.0;
 	float f = clamp(1.0 - (snow_trail_info.y - v.g) / snow_trail_info.z, 0.0, 1.0);
@@ -252,7 +254,7 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	td = 0.0;
 	vec3 tg = vec3(0.0);
 	if (trails) {
-		float far = 1.0 - smoothstep(30.0, 40.0, distance(w, eye));
+		float far = 1.0 - smoothstep(TRAIL_FADE.x, TRAIL_FADE.y, distance(w, eye));
 		if (far > 0.0) {
 			vec2 rx = w.xz;
 			if (!cheap) rx += (1.0 - 0.6 * crusted) * ((vec2(s_noise(w.xz * 7.0), s_noise(w.xz * 7.0 + 19.0)) - 0.5) * 0.035
@@ -260,7 +262,7 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 			float any = 0.0;
 			td = trail_at(rx, any);
 			if (any > 0.0) {
-				float e = 0.025;
+				float e = clamp(length(fwidth(w.xz)) * 0.5, 0.025, 0.12);   // far off a pixel is wider than a texel: a wider look, or the tracks sparkle
 				float tx = trail_at(rx + vec2(e, 0.0), any) - td;
 				float tz = trail_at(rx + vec2(0.0, e), any) - td;
 				tg = vec3(-tx / e, 0.0, -tz / e) * far * (1.0 + 0.35 * crusted);
@@ -309,7 +311,7 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 		alb = mix(alb, SNOW * 1.2, v * 0.9);
 		tilt *= 1.0 - v * 0.7;   // it hangs over the ripples and hides them
 	}
-	td *= 1.0 - smoothstep(30.0, 40.0, distance(w, eye));
+	td *= 1.0 - smoothstep(TRAIL_FADE.x, TRAIL_FADE.y, distance(w, eye));
 }
 
 // The snow's own faint cold light, the window spill and the sky's bounce in the shade. up: the finished normal's world y
