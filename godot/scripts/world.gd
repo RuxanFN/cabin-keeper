@@ -467,6 +467,9 @@ func _start_autopilot() -> void:
 			CheckRun.fail("tourist map: %s" % bad)
 		else:
 			print("tourist map: ok")
+	if "--check" in args and "--mine" in args:
+		_to_mine()
+		return
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
 		if CheckRun.TOWN.any(CheckRun.wants) or CheckRun.wants("train") or CheckRun.wants("highway"):
 			_to_town()
@@ -626,6 +629,28 @@ func _to_town() -> void:
 		CheckRun.finish(get_tree(), "")
 		return
 	_town_checks("the town, without the drive")
+
+
+## `--road --mine --check`: Glimmer Hollow (check_mine.gd), without the drive; with `--mine-play <dir>` its photos instead (tools/mine_play.gd).
+func _to_mine() -> void:
+	player.global_position = road.mine.global_position + Vector3(28, 1.0, -2)
+	var until := Time.get_ticks_msec() + 120000
+	while (not settled() or not Guest.warmed) and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		player.global_position = road.mine.global_position + Vector3(28, 1.0, -2)
+	for _k in 90:
+		await get_tree().physics_frame
+	if "--mine-play" in args:
+		var mp: Node = load("res://tools/mine_play.gd").new()
+		mp.dir = args[args.find("--mine-play") + 1]
+		add_child(mp)
+		await mp.run(player, road.mine)
+		get_tree().quit()
+		return
+	var bad: String = await load("res://scripts/check_mine.gd").new().run(player, road.mine)
+	if bad != "":
+		CheckRun.fail(bad)
+	CheckRun.finish(get_tree(), "borrowed a pick, rode down, mined, rode up, cracked, cut and sold at Glimmer Hollow")
 
 
 ## `--village --only village`: the same by the village's signpost, then its walk.

@@ -380,19 +380,22 @@ SPUR_W, SPUR_GRADE, PAD_R = 2.6, .12, 7.0
 def _main_pt(s, lat): i = int(s); return tuple(C[i, :2] + R[i] * lat)
 SPUR_DEF = [   # name, Godot (x, z) waypoints, pad at the start, pad at the end; through roads first (the stems end on them)
     ('hollow', [(-46, 104), (-41, 116), (-33, 129), (-24, 142), (-19, 154), (-23, 167), (-31, 181), (-33, 196), (-40, 210)], True, True),
-    ('birch', [(18, 398), (31, 400), (45, 404), (58, 405), (70, 412), (74, 428), (67, 444), (57, 458), (48, 470)], True, True),
+    ('birch', [(18, 398), (31, 400), (45, 404), (58, 405), (70, 412), (74, 428), (67, 444), (57, 458), (48, 470),   # past the old farm, the syrup mill's lot, then west and up to the mine
+               (34, 477), (14, 477), (-10, 482), (-45, 490), (-85, 496), (-125, 499), (-155, 503), (-176, 506)], True, True),
     ('stemA', [_main_pt(110, 1.5), _main_pt(110, 7.0), (8, 162), (-5, 158), 'hollow'], False, False),
     ('stemB', [_main_pt(385, 1.5), _main_pt(385, 7.0), (65, 391), 'birch'], False, False),
-    ('sauna', [_main_pt(330, -1.5), _main_pt(330, -7.0), (30, 338), (44, 332), (58, 328), (70, 322), (80, 316)], False, True),
+    # the carnival's road (it was the roadside sauna's): past the fairground's gate to the balloon field
+    ('fair', [_main_pt(330, -1.5), _main_pt(330, -7.0), (30, 338), (44, 332), (58, 328), (74, 324), (92, 325), (112, 332), (130, 346), (140, 364), (143, 384), (143, 404), (145, 424), (148, 442), (152, 456)], False, True),
     # the high pass: west off the road 20 m after the bridge, then four switchback legs up the mountain's flank (mount()) to the saddle
     ('pass', [_main_pt(280, 1.5), _main_pt(280, 7.0), (-30, 314), (-47, 319), (-61, 328), (-70, 347), (-74, 368),   # north of the creek (z 291-296 here)
               (-80, 378), (-90, 376), (-94, 364), (-96, 340), (-104, 300), (-110, 276),
               (-118, 266), (-128, 268), (-132, 280), (-136, 305), (-142, 340),
               (-150, 352), (-160, 350), (-164, 338), (-168, 320), (-174, 308)], False, True),
 ]
+SITES = json.load(open(os.path.join(HERE, '..', '..', 'godot', 'data', 'map_sites.json'), encoding='utf8'))['sites']   # levelled lots off the side roads
 PULLOUTS = {'pass': [95.0, 205.0]}   # s along a side road: a level pull-out off its downhill side, for the view
 GALLERY = (290.0, 318.0)             # s along the pass road: a timber snow gallery (avalanche shed) over a straight stretch
-SPUR_SIGN = {'stemA': ('PINE HOLLOW', 'TRAILHEAD', 'CABINS'), 'stemB': ('BIRCH HILL', 'RIDGE VIEW', 'FARM'), 'sauna': ('SAUNA',), 'pass': ('HIGH PASS',)}
+SPUR_SIGN = {'stemA': ('PINE HOLLOW', 'TRAILHEAD', 'CABINS'), 'stemB': ('BIRCH HILL', 'RIDGE VIEW', 'MINE'), 'fair': ('CARNIVAL',), 'pass': ('HIGH PASS',)}
 SPURS = {}
 _h_main = height_at
 def _smooth_heights(P, s_):
@@ -468,6 +471,15 @@ def pad_into(sp, k_):   # the way you drive into pad k_ (a pull-out: sideways of
 def pad_gap(sp, k_):   # degrees each side of the way in that the pad's bank stays open
     if k_ >= int(sp['pad0']) + int(sp['pad1']): return 80.0   # a pull-out opens along the road
     return math.degrees(math.asin(min(1.0, (SPUR_W + 2.4) / PAD_R)))
+# a site's lot: level with its road where they meet, and the road's bank open along the lot's front
+for nm_, st in SITES.items():
+    sp = SPURS[st['road']]; q = np.array((st['x'], st['z'])); d_ = np.linalg.norm(sp['C'][:, :2] - q, axis=1); j = int(np.argmin(d_))
+    st['h'] = float(sp['C'][j, 2]); st['s'] = float(sp['S'][j]); sd = 1 if (q - sp['C'][j, :2]) @ sp['R'][j] > 0 else -1
+    st['pad'] = sp['C'][-1, :2] if j > len(d_) - 12 else None   # it opens off the road's turnaround
+    if st['pad'] is None: sp['mouths'].append((st['s'], sd))
+    print('site %s: height %.1f, %.1f m from its road (s %.0f), ground there %.1f' % (nm_, st['h'], d_[j] - st['r'], st['s'], _h_main(*q)[0]))
+LOT_EASE = 26.0   # metres a lot's ground takes to ease back to the hillside
+def site_near(x, z): return min(((math.hypot(x - st['x'], z - st['z']) - st['r'], st['h'], SPURS[st['road']]) for st in SITES.values()), key=lambda t: t[0])
 def spur_near(x, z):   # (distance past its edge, height there, spur, sample) for the nearest side road or turnaround
     best = (1e9, 0.0, None, 0); lo = 1e9
     for sp in SPURS.values():
@@ -478,6 +490,8 @@ def spur_near(x, z):   # (distance past its edge, height there, spur, sample) fo
             d = math.hypot(x - c[0], z - c[1]) - PAD_R
             if d < best[0]: best = (d, hp, sp, -1)
             lo = min(lo, hp) if d < 4 else lo
+    d, hp, sp = site_near(x, z)
+    if d < best[0]: best = (d, hp, sp, -2)   # -2: a lot
     # where two roads meet, the ground lies under the lower one (the joining road dips onto it), never up through the asphalt
     return (best[0], min(best[1], lo), best[2], best[3])
 _lane_near0 = lane_near
@@ -491,7 +505,9 @@ def height_at(x, z):
     d, sh, sp, j = spur_near(x, z)
     if abs(lat) <= edge:   # the road and its shoulders keep their own ground, but never up through a side road's asphalt
         return (min(h, sh - .08) if sp is not None and d < 1.0 and abs(lat) > edge - 2.6 else h), lat, i
-    if sp is None or d > 16: return h, lat, i
+    if sp is None or d > (LOT_EASE if j == -2 else 16): return h, lat, i
+    if j == -2:   # a lot: level inside, a long soft slope round it
+        k = float(sm(LOT_EASE, .6, d)) * float(sm(edge, edge + 6, abs(lat))); return h * (1 - k) + (sh - .08) * k, lat, i
     if sp['start_main']:   # across the main road from a side road's mouth: the ground as it was
         if 'side' not in sp:
             q = sp['C'][8, :2]; m = int(np.argmin(((C[:, :2] - q) ** 2).sum(1))); sp['side'] = 1.0 if (q - C[m, :2]) @ R[m] > 0 else -1.0
@@ -736,7 +752,10 @@ for name, sp in SPURS.items():
         def rprof(i, hp=hp, RS=RS):
             bh = .6 * bank_h(RS[i] + 40, 1)
             return [(.1 + o, dz * bh - .06) for o, dz in BERM]
-        objs.append(sweep('Road_spurberm_%spad%d' % (name, k_), rprof, SNOW, cl=(RC, RR, RS), skip=lambda s_, RS=RS, gap=gap: math.degrees(s_ / PAD_R) < gap or math.degrees(s_ / PAD_R) > 360 - gap))
+        lots = [np.array((st['x'], st['z'])) - c for st in SITES.values() if st['pad'] is not None and np.linalg.norm(st['pad'] - c) < 1]
+        def to_lot(s_, ang=ang, lots=lots):   # the side of the turnaround a lot opens off
+            a = a0 - s_ / PAD_R; return any(math.cos(a) * q[0] + math.sin(a) * q[1] > .6 * np.linalg.norm(q) for q in lots)
+        objs.append(sweep('Road_spurberm_%spad%d' % (name, k_), rprof, SNOW, cl=(RC, RR, RS), skip=lambda s_, RS=RS, gap=gap, a0=a0, to_lot=to_lot: math.degrees(s_ / PAD_R) < gap or math.degrees(s_ / PAD_R) > 360 - gap or to_lot(s_)))
 objs += [mesh_of('Road_spurmarks', dv_, df_, DASH), mesh_of('Road_spurstop', wv_, wf_, EDGE)]
 
 # ------------------------------------------------------------ guardrail, posts, signs: oriented boxes merged into one mesh each
@@ -1354,7 +1373,7 @@ vista.append(shore)
 # here they become a fine grid, decimated on export into clean low-poly facets that keep their detail on the ridges.
 sys.path.insert(0, HERE)
 import build_mountains as MT
-def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0, base=None):
+def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0, base=None, clear=None):
     # Vertex colour: R = concavity (0 gully, .5 flat, 1 crest), G = height / H, B = snow field (snow above .5), A = deep snow
     # (1) or wind-scoured (0): read by vista.gdshader.
     rr = random.Random(seed)
@@ -1374,7 +1393,9 @@ def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.
     Z, gl, gf = MT.gullies(Z, WX, WZ, H, cell, t_dir, n_dir, ds_x, ds_y, closed, seed)
     env = sm(-.9 * H, -.3 * H, Y) * sm(1.5 * H, 1.15 * H, Y)             # front and back roll down under the haze
     if not closed: env = env * sm(0, H * 1.2, X) * sm(L, L - H * 1.2, X)
+    if clear: env = env * sm(clear['r'] + 8, clear['r'] + 60, np.hypot(WX - clear['x'], WZ - clear['z']))   # off a levelled lot
     Z = Z * env - (1 - env) * H * .3
+    Z -= 70 * sm(SITES['mine']['r'] + 26, SITES['mine']['r'] + 14, np.hypot(WX - SITES['mine']['x'], WZ - SITES['mine']['z']))   # and under the mine's cavern, 30 m down
     field, deep, conc = MT.snow(Z, gl, gf, H, ds_x, ds_y, closed, WX, WZ, t_dir, n_dir, seed, H * snow_line, H * .1, bias)
     R = np.clip(.5 + .35 * gl - .25 * conc, 0, 1)
     Zw = Z if base is None else Z + base(WX, WZ)                            # set on the ground under it (the pass's peaks)
@@ -1419,7 +1440,11 @@ vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('M
 # the high pass's peaks (PEAK_R): a horn over the north side, two summits over the south, set on the flank (height_at)
 _hb = np.vectorize(lambda x, z: height_at(float(x), float(z))[0])
 vista.append(massif('Vista_ridgeQ', PASS_SADDLE, PEAK_R, PEAK_A[0], PEAK_A[1], PEAK_H, 22, mat('MassifQ', 0x4A566C, .95), False,
-                    [(193, 'horn'), (350, 'twin')], .3, .22, base=lambda X, Z: _hb(X, Z) - 2.0))
+                    [(193, 'horn'), (350, 'twin')], .3, .22, base=lambda X, Z: _hb(X, Z) - 2.0, clear=SITES['mine']))
+# the mine's mountain: a wall of rock round the south and west of its lot, over where the ground sinks into the haze
+MINE_R, MINE_A, MINE_H = 98.0, (232.0, 392.0), 72.0
+vista.append(massif('Vista_ridgeM', (SITES['mine']['x'], SITES['mine']['z']), MINE_R, MINE_A[0], MINE_A[1], MINE_H, 27, mat('MassifM', 0x4A566C, .95), False,
+                    [(285, 'horn'), (345, 'twin')], .3, .16, base=lambda X, Z: np.maximum(_hb(X, Z), SITES['mine']['h'] - 6.0) - 2.0))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
 for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20, 70), (470, -30, 16))):   # the last: thin haze past the treeline   # low: haze at the ranges' feet only
     vs, fs = [], []
@@ -1459,8 +1484,6 @@ for s, lat, kind in CABINS:
 PLACES = {('hollow', 0): [('bench', 0, 12.5, 1), ('firepit', 38, 12.5, 1), ('signpost', -34, 12.2, 1), ('outcropB', 75, 16, 1), ('bench', -68, 12.5, 1)],   # the trailhead
           ('hollow', 1): [('cabinC', 0, 14.5, 1), ('shed', 58, 13, 1), ('sawhorse', -42, 12.3, 1), ('barrels', -70, 12.3, 1)],                     # the cabins
           ('birch', 0): [('bench', 0, 12.3, -1), ('shrine', 42, 12.5, 1), ('outcropA', -55, 16, 1), ('bench', -22, 12.3, -1)],                       # the ridge view
-          ('birch', 1): [('cabinD', 0, 14.5, 1), ('smokehouse', 62, 13, 1), ('well', -40, 12.5, 1), ('barrels', -75, 12.3, 1)],                    # the farm
-          ('sauna', 0): [('sauna', 0, 13.5, 1), ('outhouse', 68, 13, 1), ('firepit', -40, 12.5, 1), ('lantern', -78, 12.3, 1)],                   # the sauna
           ('pass', 0): [('passhut', 0, 16.0, 1), ('summitcross', 64, 13.5, 1), ('bench', 128, 12.4, -1), ('bench', -128, 12.4, -1),                # the summit:
                         ('lantern', -52, 12.4, 1), ('outcropB', -80, 16, 1), ('outcropC', 100, 15, 1)],                                         # benches look back down the valley
           ('pass', 1): [('bench', 0, 11.6, -1), ('outcropC', 48, 14.5, 1)],                                                                       # the first pull-out

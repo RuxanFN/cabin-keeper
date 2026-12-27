@@ -6,7 +6,7 @@ const ROAD := preload("res://shaders/road.gdshader")
 const PAINT := preload("res://shaders/road_paint.gdshader")
 const GRAIN := preload("res://assets/roads/grain.png")
 const EDGES := [preload("res://assets/roads/edge_mountain.png"), preload("res://assets/roads/edge_town.png")]
-const RECTS := [Rect2(-183, 50, 298, 498), Rect2(-22, -75, 223, 185)]   ## what tools/bake_road_maps.py printed
+const RECTS := [Rect2(-184, 50, 345, 498), Rect2(-22, -75, 223, 185)]   ## what tools/bake_road_maps.py printed
 const ASPHALTS := ["RoadAsphalt", "Asphalt"]
 const PAINTS := ["RoadDash", "EdgeLine", "LaneDash", "ParkPaint"]
 
