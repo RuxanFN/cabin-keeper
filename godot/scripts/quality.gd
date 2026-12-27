@@ -58,6 +58,7 @@ static func follow_preset() -> void:
 ## The world environment's effects. NightSky.grade sets their looks; this only says which run, and how fine.
 static func env(e: Environment) -> void:
 	var b := float(GameState.settings.get("bright", 1.0))   # the Brightness slider, on top of the sky's own exposure
+	e.adjustment_enabled = not is_equal_approx(b, 1.0)
 	e.adjustment_brightness = b
 	e.ssao_enabled = pick("q_ssao") > 0
 	e.ssil_enabled = pick("q_ssil") > 0
@@ -80,6 +81,7 @@ static func hands(vp: SubViewport, e: Environment) -> void:
 	vp.scaling_3d_scale = scale()
 	e.ssao_enabled = false   # a full-screen pass for shade nobody could see on the mittens
 	var b := float(GameState.settings.get("bright", 1.0))   # the mittens brighten with the world
+	e.adjustment_enabled = not is_equal_approx(b, 1.0)
 	e.adjustment_brightness = b
 
 

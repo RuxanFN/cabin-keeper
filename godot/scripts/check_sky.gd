@@ -46,18 +46,17 @@ func run(host: Node) -> String:
 		return "NightSky.grade did not set up SSAO, SDFGI, volumetric fog, glow and 2-split shadows"
 	var keep_q = GameState.settings.get("gfx", 2)   # the Quality setting: Low drops GI, haze and contact shade, High brings them back
 	var qe := Environment.new()
-	NightSky.tone(qe)
 	GameState.settings.gfx = 0
 	Quality.env(qe)
 	var low_ok := not (qe.sdfgi_enabled or qe.ssao_enabled or qe.ssil_enabled or qe.volumetric_fog_enabled)
 	GameState.settings.gfx = 2
-	var keep_b = GameState.settings.get("bright", 1.0)   # the Brightness slider turns the environment's adjustment
+	var keep_b = GameState.settings.get("bright", 1.0)   # the Brightness slider turns the environment's adjustment on, and off again at 100%
 	GameState.settings.bright = 1.2
 	Quality.env(qe)
 	var bright_ok := qe.adjustment_enabled and is_equal_approx(qe.adjustment_brightness, 1.2)
 	GameState.settings.bright = 1.0
 	Quality.env(qe)
-	bright_ok = bright_ok and is_equal_approx(qe.adjustment_brightness, 1.0)
+	bright_ok = bright_ok and not qe.adjustment_enabled
 	GameState.settings.bright = keep_b
 	GameState.settings.q_ssr = 0   # one effect changed by hand shows as Custom; picking a preset again drops it
 	Quality.env(qe)

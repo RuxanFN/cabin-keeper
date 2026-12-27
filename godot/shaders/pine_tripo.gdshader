@@ -54,11 +54,10 @@ void fragment() {
 		}
 	}
 	v_snow = lying;
-	c *= mix(vec3(1.7, 1.95, 1.6), vec3(1.0), lying);   // the needles were painted almost black: no light could show them
 	ALBEDO = mix(c * v_tone, bough_snow(shade), lying);   // his painted snow was pinker than the ground's
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.2 * (1.0 - lying);
-	EMISSION = mix(ALBEDO * vec3(0.05, 0.08, 0.13), snow_glow(ALBEDO, vec3(1000.0), normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y), lying);
+	EMISSION = mix(ALBEDO * vec3(0.04, 0.06, 0.1), snow_glow(ALBEDO, vec3(1000.0), normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y), lying);
 }
 
 void light() {
