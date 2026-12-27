@@ -12,21 +12,23 @@ signal paid(kinds: Array)
 const SIDE := {"at": Vector3(0.07, 0.10, 0.0), "along": Vector3.DOWN, "pose": "flat", "back": Vector3.RIGHT}   ## a palm on its right side
 const GOODS := {
 	"potatoes": {"name": "potatoes", "price": 5, "model": "Ing_potato", "many": 3, "at": Vector3(-2.85, 0.73, -0.62), "turn": 0.4, "loose": true,
-		"lie": Vector3(-0.055, 0.075, 0.03), "lean": Vector3(0, 0.5, 0), "k": 1.0, "hand": {"at": Vector3(0.01, -0.008, 0.01), "along": Vector3.RIGHT, "pose": "flat", "palm_up": true}},
+		"lie": Vector3(0.072, 0.012, 0.056), "lean": Vector3.ZERO, "k": 0.85, "near": true, "hand": {"at": Vector3(0.01, -0.008, 0.01), "along": Vector3.RIGHT, "pose": "flat", "palm_up": true}},
 	"carrots": {"name": "carrots", "price": 5, "model": "Grocery_carrots", "at": Vector3(2.98, 0.80, -0.62), "turn": 0.35, "loose": true,
-		"lie": Vector3(0.0, 0.135, -0.035), "lean": Vector3(0, 0.25, 0.12), "k": 0.85, "hand": {"at": Vector3(0.03, 0.03, 0.03), "along": Vector3.RIGHT}},
+		"lie": Vector3(-0.108, 0.09, 0.056), "lean": Vector3(0, 0, -PI / 2.0), "k": 0.8, "near": true, "hand": {"at": Vector3(0.03, 0.03, 0.03), "along": Vector3.RIGHT}},
 	"flour": {"name": "flour", "price": 5, "model": "Grocery_flour", "at": Vector3(-1.362, 1.51, -2.411), "turn": PI / 2.0,
-		"lie": Vector3(0.07, 0.07, -0.01), "lean": Vector3(0.12, 0.35, -0.1), "k": 0.85, "hand": SIDE},
+		"lie": Vector3(-0.068, 0.009, -0.058), "lean": Vector3.ZERO, "k": 0.85, "hand": SIDE},
 	"oats": {"name": "oats", "price": 5, "model": "Grocery_oats", "at": Vector3(-1.365, 1.51, -3.229), "turn": PI / 2.0,
-		"lie": Vector3(-0.06, 0.07, -0.02), "lean": Vector3(0.1, -0.3, 0.08), "k": 0.85, "hand": SIDE},
+		"lie": Vector3(0.066, 0.009, -0.058), "lean": Vector3.ZERO, "k": 0.85, "hand": SIDE},
 }
 const LIST := ["potatoes", "carrots", "flour", "oats"]
-const STACK := Vector3(-2.1, 0.62, -0.52)       ## the top basket's foot
+const PACK := ["potatoes", "flour", "oats", "carrots"]   ## into the paper bag in this order (the carrots stand on the potatoes), and out of it the other way round
+const STACK := Vector3(-2.1, 0.50, -0.52)       ## the top basket's foot
 const CRATE := Vector3(3.0, 0.35, -0.62)        ## the crate of carrots by the window
-const ON_COUNTER := Vector3(0.13, 1.34, -5.1)
-const BAG_AT := Vector3(0.49, 1.34, -5.0)
-const HOLD := Vector3(-0.42, -0.16, -0.06)      ## the basket in the left hand, under Hands._hand
-const K := 1.15
+const ON_COUNTER := Vector3(0.06, 1.34, -5.1)
+const BAG_AT := Vector3(0.42, 1.34, -5.0)
+const HOLD := Vector3(-0.42, -0.135, -0.06)      ## the basket in the left hand, under Hands._hand
+const K := 1.0
+const NEAR := Vector3(0.2, 0.04, 0.16)         ## to the near side of the basket a thing goes round its right end, not through the handle
 const BAG_HOLD := Vector3(-0.42, -0.17, -0.1)
 
 var taken: Array = []        ## kinds in the basket
@@ -35,6 +37,7 @@ var busy := false
 var _shown := {}             ## kind -> the one on the shelf
 var _held: Node3D            ## the basket in the hands
 var _uses := {}
+var _top: Node3D             ## the basket on the stack
 var _packed: Node3D          ## the bag on the counter
 var _down: Node3D            ## the basket on the counter
 
@@ -55,6 +58,9 @@ func _ready() -> void:
 			add_child(m)
 			_shown[k] = m
 		_uses[k] = _usable(G.at + Vector3.UP * 0.1, 1.5, 0.22, _label.bind(k), _use.bind(k))
+	_top = Hands.clone_item("Grocery_basket")   # the one on top of the stack is the one you take
+	_top.transform = on_stack()
+	add_child(_top)
 	_uses.stack = _usable(STACK + Vector3.UP * 0.1, 1.5, 0.35, _stack_label, _use_stack)
 
 
@@ -80,12 +86,51 @@ func _open() -> bool:
 	return not get_parent().has_method("open_now") or get_parent().open_now()
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_talk(dt)
 	if not have or busy:
 		return
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p and to_local(p.global_position).distance_to(Vector3(0, 0.4, -3.6)) > 5.6:   # out of the door with it
 		put_back()
+
+
+const CPS := 30.0
+var _sub: Subtitle           ## what Walt says
+var _who: Guest
+var _hush := 0.0
+
+## Walt says it, along the bottom of the screen like everyone else.
+func tell(b: Guest, words: String) -> void:
+	if _sub == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 4
+		add_child(layer)
+		var root := Control.new()
+		root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.theme = PixelUi.theme()
+		layer.add_child(root)
+		_sub = Subtitle.new()
+		_sub.modulate.a = 0.0
+		root.add_child(_sub)
+	_who = b
+	_hush = 2.6
+	_sub.say(TownFolk.CLERKS.grocery.name, words)
+
+
+func _talk(dt: float) -> void:
+	if _sub == null:
+		return
+	_sub.type(dt, CPS, TalkType.voice(TownFolk.CLERKS.grocery.name))
+	var on := not _sub.typed()
+	if not on:
+		_hush -= dt
+	_sub.modulate.a = move_toward(_sub.modulate.a, 1.0 if _hush > 0.0 else 0.0, dt * 4.0)
+	if is_instance_valid(_who) and _who.mouth:
+		_who.mouth.visible = on
+		if on:
+			_who.mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(_sub.shown * 0.9)), 0.4)
 
 
 # ---------------------------------------------------------------- the things
@@ -98,8 +143,8 @@ static func thing(kind: String) -> Node3D:
 	var g := Node3D.new()
 	for i in int(G.many):
 		var o := Hands.clone_item(G.model)
-		o.position = [Vector3(-0.036, 0, 0.012), Vector3(0.037, 0, 0.018), Vector3(0.002, 0.047, -0.004)][i]
-		o.rotation.y = i * 2.1 + 0.3
+		o.position = [Vector3(-0.042, 0, 0.0), Vector3(0.042, 0, 0.004), Vector3(0.0, 0.056, 0.0)][i]
+		o.rotation.y = [1.45, 1.75, 0.5][i]
 		g.add_child(o)
 	return g
 
@@ -146,13 +191,19 @@ func take_basket() -> void:
 	if have or busy:
 		return
 	busy = true
-	var m := Hands.clone_item("Item_basket")
+	var m := Hands.clone_item("Grocery_basket")
 	Sfx.play("basket_pick", to_global(STACK))
-	HandMove.go(_hands(), m, HandMove.world(func(): return global_transform * Transform3D(Basis.IDENTITY, STACK)), hold_at.bind(_hands(), HOLD, K),
-		{"left": true, "keep": true, "at": _handle(m), "move_t": 0.55, "put": func():
+	HandMove.go(_hands(), m, HandMove.world(func(): return global_transform * on_stack()), hold_at.bind(_hands(), HOLD, K),
+		{"left": true, "keep": true, "at": _handle(m), "move_t": 0.6, "arc": 0.12,
+		"taken": func(): _top.visible = false,
+		"put": func():
 			busy = false
 			have = true
 			_select("shopbasket")})
+
+
+static func on_stack() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(8.0)), STACK)
 
 
 ## The top of its handle.
@@ -180,7 +231,7 @@ func _select(key: String) -> void:
 
 func _build(h: Hands) -> Node3D:
 	var g := Node3D.new()
-	var o := Hands.clone_item("Item_basket")
+	var o := Hands.clone_item("Grocery_basket")
 	o.scale = Vector3.ONE * K
 	o.position = HOLD
 	g.add_child(o)
@@ -255,7 +306,7 @@ func take(kind: String) -> void:
 	var G: Dictionary = GOODS[kind]
 	var h := _hands()
 	HandMove.go(h, thing(kind), HandMove.world(func(): return global_transform * spot(kind)), _in_basket.bind(kind),
-		G.hand.merged({"drop": 0.12, "arc": 0.1,
+		G.hand.merged({"drop": 0.17, "arc": 0.08, "round": NEAR if G.get("near", false) else Vector3.ZERO,
 		"taken": func():
 			Sfx.play("pickup", to_global(G.at))
 			if _shown.has(kind):
@@ -296,6 +347,8 @@ func _in_basket(kind: String) -> Transform3D:
 ## The basket goes back on the stack and everything in it on its shelf.
 func put_back() -> void:
 	have = false
+	if _top:
+		_top.visible = true
 	taken = []
 	for k in _shown:
 		_shown[k].visible = true
@@ -338,10 +391,10 @@ func pay() -> void:
 		return
 	busy = true
 	var h := _hands()
-	var kinds := taken.duplicate()
+	var kinds := PACK.filter(func(k): return k in taken)
 	h.select_slot("shopbasket")
 	h._process(0.0)
-	var bk := Hands.clone_item("Item_basket")
+	var bk := Hands.clone_item("Grocery_basket")
 	bk.position = ON_COUNTER
 	for k in kinds:
 		var m := thing(k)
@@ -357,7 +410,7 @@ func pay() -> void:
 	add_child(_packed)
 	Sfx.play("bag_open", to_global(BAG_AT))
 	_packed.create_tween().tween_property(_packed, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var going := Hands.clone_item("Item_basket")
+	var going := Hands.clone_item("Grocery_basket")
 	for k in kinds:
 		var m := thing(k)
 		m.transform = lie(k)
@@ -370,8 +423,18 @@ func pay() -> void:
 		{"left": true, "at": _handle(going), "out_t": 0.01, "move_t": 0.5, "arc": 0.05,
 		"put": func():
 			bk.visible = true
+			_fold(bk)
 			Sfx.play("basket_down", to_global(ON_COUNTER)),
 		"gone": _to_walt.bind(bk, kinds) if _clerk() else _pack.bind(bk, kinds, kinds.duplicate())})
+
+
+## Set down, its handle swings over to the back and lies there, out of the way of whoever unpacks it.
+static func _fold(bk: Node3D) -> void:
+	for h: Node3D in bk.find_children("*HandleCore*", "", true, false):
+		var rest := h.transform
+		var pin := Transform3D(Basis.IDENTITY, Vector3(0, 0.11, 0))
+		h.create_tween().tween_method(func(a: float): h.transform = pin * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * pin.affine_inverse() * rest, 0.0, -1.3, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		return
 
 
 var till: RingUp         ## Walt at work on your basket
@@ -412,9 +475,12 @@ func _to_walt(bk: Node3D, kinds: Array) -> void:
 	if get_parent().get("_clerk"):
 		get_parent()._clerk.job = till
 	till.over.connect(_clear_counter)   # you walked out: unpaid, it all goes back; paid, the bag is yours
-	till.paid.connect(func():
+	till.paid.connect(func():   # Walt slides it off his counter and sets it down behind
 		if is_instance_valid(bk):
-			bk.queue_free())
+			var tw := bk.create_tween().set_trans(Tween.TRANS_SINE)
+			tw.tween_property(bk, "position", ON_COUNTER + Vector3(0, 0.03, -0.62), 0.5).set_ease(Tween.EASE_IN_OUT)
+			tw.tween_property(bk, "position", ON_COUNTER + Vector3(0, -0.6, -0.62), 0.35).set_ease(Tween.EASE_IN)
+			tw.tween_callback(bk.queue_free))
 	till.tree_exiting.connect(_settle_up)
 	add_child(till)
 
@@ -442,6 +508,7 @@ func let_go() -> void:
 		_clear_counter()
 	for k in _shown:
 		_shown[k].visible = not k in taken
+	_top.visible = not have
 
 
 func _spend(kinds: Array) -> void:
@@ -481,7 +548,7 @@ func _pack(bk: Node3D, left: Array, kinds: Array) -> void:
 	if left.is_empty():
 		_ring_up(bk, kinds)
 		return
-	var k: String = left.pop_back()   # the last one in lies on top
+	var k: String = left.pop_front()
 	var G: Dictionary = GOODS[k]
 	var i := kinds.size() - 1 - left.size()
 	HandMove.go(_hands(), thing(k), HandMove.world(func(): return bk.global_transform * lie(k)), HandMove.world(func(): return _packed.global_transform * in_bag(k)),
@@ -497,8 +564,8 @@ func _pack(bk: Node3D, left: Array, kinds: Array) -> void:
 
 ## How each stands in the bag: the tall ones at the back, the carrots' tops out over the rim.
 static func in_bag(kind: String) -> Transform3D:
-	var P: Array = {"potatoes": [Vector3(0.0, 0.02, 0.012), Vector3.ZERO, 0.62], "flour": [Vector3(-0.045, 0.07, -0.02), Vector3(0, 0.15, 0.05), 0.95],
-		"oats": [Vector3(0.05, 0.10, -0.02), Vector3(0, -0.2, -0.06), 0.95], "carrots": [Vector3(-0.055, 0.235, 0.034), Vector3(0, 0.0, -1.75), 0.9]}[kind]
+	var P: Array = {"potatoes": [Vector3(0.0, 0.011, 0.043), Vector3.ZERO, 0.68], "flour": [Vector3(-0.064, 0.009, -0.043), Vector3.ZERO, 0.88],
+		"oats": [Vector3(0.064, 0.009, -0.043), Vector3.ZERO, 0.88], "carrots": [Vector3(0.05, 0.185, 0.012), Vector3(0, -PI / 2.0, -PI / 2.0), 0.82]}[kind]
 	return Transform3D(Basis.from_euler(P[1]).scaled(Vector3.ONE * P[2]), P[0])
 
 
@@ -556,9 +623,10 @@ static func give_all() -> void:
 	var g := GameState.g
 	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("shop_basket"):
 		c.put_back()
-	for k in LIST:
+	for k in PACK:
 		if not got(k):
 			g.bag.append(k)
+	g.bag.sort_custom(func(a, b): return PACK.find(a) < PACK.find(b))
 	if not g.bag.is_empty() and not "groceries" in TownFood.pile("togo"):
 		TownFood.pile("togo").append("groceries")
 
@@ -598,8 +666,12 @@ static func unpack() -> void:
 	var k: String = bag[-1]
 	var G: Dictionary = GOODS[k]
 	var held := h.held.get_node("Bag") as Node3D
-	HandMove.go(h, thing(k), func(): return (held.global_transform if is_instance_valid(held) else hold_at(h, BAG_HOLD, 1.0)) * in_bag(k), HandMove.world(cook.shelf_spot.bind(k)),
-		G.hand.merged({"arc": 0.1,
+	# the hand takes everything by its top, at the rim: an arm down in the bag would come through the paper. They are out of sight below it, so they start there
+	var grip: Dictionary = {"flour": {"at": Vector3(0.0, 0.235, 0.0)}, "oats": {"at": Vector3(0.0, 0.215, 0.0)}, "potatoes": {"at": Vector3(0.0, 0.11, 0.0)},
+		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD}}[k]
+	var up := Transform3D(Basis.IDENTITY, {"flour": Vector3(0.128, 0.05, 0), "oats": Vector3(0, 0.07, 0), "potatoes": Vector3(0.06, 0.17, -0.06), "carrots": Vector3.ZERO}[k])
+	HandMove.go(h, thing(k), func(): return (held.global_transform if is_instance_valid(held) else hold_at(h, BAG_HOLD, 1.0)) * up * in_bag(k), HandMove.world(cook.shelf_spot.bind(k)),
+		grip.merged({"lift": 0.14 if k == "potatoes" else 0.24, "over": Vector3(0.6, -0.4, -0.05), "out_t": 0.32, "move_t": 0.75,
 		"taken": func():
 			if is_instance_valid(held):
 				held.get_node(NodePath(k)).visible = false

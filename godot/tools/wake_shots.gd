@@ -2,6 +2,7 @@ extends Node
 ## Dev helper: the first night's jobs in the inn, done one after another and filmed ten pictures a second.
 ## `godot --path godot -- --inn --wake-shots <out dir>`; then `town` for the grocery, `town late` for home again to the first guest. With `keys` (or `keys town`)
 ## nothing is called by name: it looks at each thing and presses E or the left button, and prints `KEYS ok / FAIL` for each.
+## `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
 
 var dir := ""
 var _n := 0
@@ -19,7 +20,8 @@ func _process(dt: float) -> void:
 		_n += 1
 		await RenderingServer.frame_post_draw
 		var im := get_viewport().get_texture().get_image()
-		im.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+		if "big" not in OS.get_cmdline_user_args():
+			im.resize(640, 360, Image.INTERPOLATE_BILINEAR)
 		im.save_jpg(dir.path_join(name_))
 
 
@@ -63,6 +65,10 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
 	var w := Wake.inst
+	if "unpack" in OS.get_cmdline_user_args():
+		await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
+		await _unpack()
+		return
 	_rec = "a"
 	await stand(Vector3(2.0, 0.0, 4.4), Vector3(1.8, 1.0, 0.0), 0.3)
 	inn.get_node("Fire").set_door(true)
@@ -96,6 +102,10 @@ func _ready() -> void:
 	await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
 	w.open_envelope()
 	await idle()
+	await _unpack()
+
+
+func _unpack() -> void:
 	ShopBasket.give_all()
 	player.hands.select_slot("togo")
 	_rec = "f"

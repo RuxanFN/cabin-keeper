@@ -9,17 +9,26 @@ signal over
 
 const FLOOR := 0.35
 const BEHIND := -5.92                       ## Walt's z, up against the counter
-const X_BASKET := -0.02
+const X_BASKET := -0.08
 const X_TILL := 0.88
 const TILL := Vector3(1.30, 1.34, -5.2)     ## the register's foot (glb_holes.py moved it here, beside where he bags)
 const KEYS := Vector3(1.27, 1.59, -5.34)
-const FLAG := Vector3(1.30, 1.83, -5.10)
+const FLAG := Vector3(1.16, 1.90, -5.06)
 const COINS := Vector3(0.68, 1.34, -4.915)
 const GO := 0.5
 const TAKE := 0.28
 const BACK := 0.5
 const KEY := 0.5
 const BAG := 0.48
+## What Walt says: one of each, never the same twice running.
+const HELLO := ["Evening. Find everything?", "Back again! Let's see what you've got.", "Set it right there. I'll ring you up."]
+const SAYS := {
+	"potatoes": ["Good potatoes, these. Made for soup.", "Potatoes. You can't go wrong with those."],
+	"flour": ["Flour. Mind the corner, it leaks.", "Flour. Baking something?"],
+	"oats": ["Oats. My breakfast for forty years.", "Oats. They'll keep all winter."],
+	"carrots": ["And carrots. Fresh this morning.", "Carrots. The cat won't eat them. I've tried."],
+}
+const BYE := ["Here you go. Drive safe, the road's icy.", "All yours. Keep warm up there.", "Thank you kindly. Say hello to Biscuit."]
 
 var cart: ShopBasket
 var body: Guest
@@ -48,6 +57,7 @@ var _coins: Node3D
 func _ready() -> void:
 	name = "RingUp"
 	_left = kinds.duplicate()
+	_left.reverse()   # the first to go in the bag is popped first
 	var at := _shop().to_local(body.global_position)
 	_x = at.x
 	_x0 = at.x
@@ -69,7 +79,21 @@ func _ready() -> void:
 	_num.position = Vector3(0, 0.118, 0.0085)
 	_num.shaded = true
 	_flag.add_child(_num)
+	if Wake.on():
+		cart.tell(body, "So you're Ada's %s! She said you'd come." % ("grandson" if GameState.g.get("keeper", "f") == "m" else "granddaughter"))
+	else:
+		cart.tell(body, _one("hello", HELLO))
 	_next()
+
+
+static var _last := {}
+
+static func _one(what: String, of: Array) -> String:
+	var i := randi() % of.size()
+	if i == _last.get(what, -1):
+		i = (i + 1) % of.size()
+	_last[what] = i
+	return of[i]
 
 
 func _shop() -> Node3D:
@@ -88,8 +112,9 @@ func _next() -> void:
 	if _left.is_empty():
 		state = "pay"
 		_k = ""
+		cart.tell(body, "That's %d coins, please." % total)
 		return
-	_k = _left.pop_back()   # the last one in lies on top
+	_k = _left.pop_back()
 
 
 func _physics_process(dt: float) -> void:
@@ -125,13 +150,16 @@ func _physics_process(dt: float) -> void:
 			var q := smoothstep(0.35, 0.8, _t)
 			bag.position = ShopBasket.BAG_AT + Vector3(0, 0, 0.05 * q)
 			for i in 2:
-				hand[i] = bag.position + Vector3(0.13 if i == 0 else -0.13, 0.17, -0.09) if _t < 0.95 else null
+				hand[i] = bag.position + Vector3(0.155 if i == 0 else -0.155, 0.17, -0.10) if _t < 0.95 else null
 			want_x = 0.55
 			if _t > 1.15:
 				state = "take"
+				cart.tell(body, "Now go light that kitchen up. Drive safe!" if Wake.on() else _one("bye", BYE))
 				paid.emit()
 		"take":
 			want_x = 0.55
+			if _t < 0.8 and is_instance_valid(basket):
+				hand[1] = basket.position + Vector3(0.17, 0.16, -0.02)
 	_x = lerpf(_x, want_x, 1.0 - exp(-dt * 7.0))
 	var at := Vector3(_x, _y, lerpf(_z0, BEHIND, smoothstep(0.0, 1.0, minf(1.0, absf(_x - _x0) * 3.0 + _t + float(kinds.size() - _left.size() - 1)))))
 	var par := body.get_parent() as Node3D
@@ -144,7 +172,10 @@ func _physics_process(dt: float) -> void:
 		var to: Vector3 = body.to_local(cart.to_global(hand[i])) if hand[i] != null else Vector3(0.27 if i == 0 else -0.27, 0.74, 0.08)
 		TownHold._reach(body, _s, i, to, dt)
 	if _in_hand and is_instance_valid(_item):
-		_item.global_transform = Transform3D(cart.global_basis, _palm(1) - cart.global_basis.y * _hang(_k) + cart.global_basis.z * 0.05)
+		var a := ShopBasket.lie(_k).basis
+		var b := ShopBasket.in_bag(_k).basis
+		var how := Basis(a.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), _turn)).scaled(a.get_scale().lerp(b.get_scale(), _turn))
+		_item.global_transform = Transform3D(cart.global_basis * how, _palm(1) - cart.global_basis.y * _hang(_k) + cart.global_basis.z * 0.05)
 	_pop = move_toward(_pop, 1.0 if total > 0 else 0.0, dt * 5.0)
 	var e := 1.0 - pow(1.0 - _pop, 3.0)
 	_flag.scale = Vector3(1, maxf(0.01, e * (1.0 + 0.25 * sin(_pop * PI))), 1)
@@ -153,6 +184,7 @@ func _physics_process(dt: float) -> void:
 
 
 var _bump := 0.0
+var _turn := 0.0       ## the thing in his hand: 0 as it lay in the basket .. 1 as it goes in the bag
 
 ## One thing: out of the basket, keyed in, into the bag. Where he should stand.
 func _ring(hand: Array) -> float:
@@ -160,11 +192,14 @@ func _ring(hand: Array) -> float:
 	var into := bag.position + ShopBasket.in_bag(_k).origin + Vector3(0, _hang(_k), 0)
 	var chest := Vector3(_x - 0.12, 1.60, BEHIND + 0.56)
 	var t := _t
+	_turn = smoothstep(0.0, BAG * 0.5, t - GO - TAKE - BACK - KEY)
 	if t < GO + TAKE:
 		hand[1] = from + Vector3(0, 0.1 * (1.0 - smoothstep(GO - 0.15, GO + TAKE - 0.06, t)), 0)
 		return X_BASKET
 	if not _in_hand and _keyed == 0:
 		_in_hand = true
+		if _left.size() < kinds.size() - 1:   # over the first he is still saying hello
+			cart.tell(body, _one(_k, SAYS[_k]))
 		_item = ShopBasket.thing(_k)
 		cart.add_child(_item)
 		basket.get_node(NodePath(_k)).visible = false
@@ -204,7 +239,7 @@ func _ring(hand: Array) -> float:
 
 
 func _hang(k: String) -> float:
-	return {"flour": 0.12, "oats": 0.11, "carrots": 0.05, "potatoes": 0.06}[k]
+	return {"flour": 0.12, "oats": 0.11, "carrots": 0.07, "potatoes": 0.06}[k]
 
 
 func _palm(i: int) -> Vector3:

@@ -32,6 +32,36 @@ static func _frames(tree: SceneTree, k := 3) -> void:
 
 
 ## Saved, loaded, and the inn built again from it.
+## Nothing in Pruitt's basket or his paper bag goes through a neighbour, the walls or the floor. `half`: half the floor inside, `lean`: how much wider a metre up.
+static func fits(what: String, at: Callable, half: Vector2, lean: float, floor_y: float, wall: float) -> String:
+	var B := {}
+	var why := ""
+	for k in ShopBasket.LIST:
+		var o := ShopBasket.thing(k)
+		var box := AABB()
+		var first := true
+		for m: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+			var x: Transform3D = (at.call(k) as Transform3D) * Hands._rel(m, o)
+			for s in m.mesh.get_surface_count():
+				for v: Vector3 in m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+					var p := x * v
+					box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+					first = false
+					if p.y < floor_y - 0.002 or p.y < wall and (absf(p.x) > half.x + lean * p.y or absf(p.z) > half.y + lean * p.y):
+						why = "%s: %s goes through it at %s" % [what, k, p]
+		o.free()
+		B[k] = box
+	for a in B:
+		for b in B:
+			if a < b:
+				var c: AABB = B[a].intersection(B[b])
+				if c.size.x > 0.002 and c.size.y > 0.002 and c.size.z > 0.002:
+					why = "%s: the %s and the %s are %s in each other" % [what, a, b, c.size]
+	if why != "":
+		print("FITS ", what, " ", B)
+	return why
+
+
 static func _reload(tree: SceneTree, inn: Node3D) -> void:
 	if Wake.inst and Wake.inst.has_meta("check"):
 		Wake.inst.free()
@@ -54,6 +84,11 @@ static func _until(tree: SceneTree, secs: float, ok: Callable) -> bool:
 
 
 static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
+	var fit := fits("the basket", ShopBasket.lie, Vector2(0.153, 0.105), 0.16, 0.008, 0.13)
+	if fit == "":
+		fit = fits("the paper bag", ShopBasket.in_bag, Vector2(0.131, 0.086), 0.02, 0.007, 0.26)
+	if fit != "":
+		return "wake: " + fit
 	var tut := tree.get_first_node_in_group("tutorial") as Tutorial
 	await _reload(tree, inn)
 	var g := GameState.g
@@ -196,6 +231,8 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 			continue
 		if not await _until(tree, 25.0, func(): return c.till.state == "pay"):
 			return "wake: Walt never asked for the money (%s)" % c.till.state
+		if c._sub == null or not c._sub.text.contains("20 coins"):
+			return "wake: Walt says %s when it is time to pay" % [c._sub.text if c._sub else "nothing"]
 		if c.till.total != 20 or int(GameState.g.coins) != Wake.COINS:
 			return "wake: the till says %s, you have %s coins" % [c.till.total, GameState.g.coins]
 		c.pay()

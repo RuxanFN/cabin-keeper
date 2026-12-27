@@ -11,6 +11,7 @@ writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The ki
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_props_lib import *
+from build_shop_props import market_basket
 from mathutils import Vector
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
@@ -778,16 +779,19 @@ def sword(p):   # a knight's own, on two iron hooks over an oak board
 
 # ================================================================ the first night (docs/superpowers/specs/2026-12-26-first-night-design.md): what you buy at Pruitt's, and what wakes the inn
 def wheat_(c, p): [c.ball((p[0] + s * .008, p[1], p[2] + k * .013), (.0065, .005, .010), 0xD9A23C) for s in (-1, 1) for k in (-1, 0, 1)]; c.rod((p[0], p[1], p[2] - .03), (p[0], p[1], p[2] + .024), .003, 0xB07C2A)
+def inked(col, txt, at, size, ink, up=False):   # letters printed flat on what they stand on, never raised (Kevin, 2026-12-26); at: their middle, on the front (or lying, on top)
+    f = word(txt, size, os.path.join(HERE, 'fonts', FONTS['round'])); base = col if callable(col) else (lambda x, y, z: paint(len(x), col))
+    return lambda x, y, z: mix(base(x, y, z), ink, ((z > at[2]) if up else (y < at[1])) * (1 - ss(f(x - at[0], (y - at[1]) if up else (z - at[2])), -.0003, .0005)))
 @prop('groceries', 'Grocery_flour', .0018)
 def flour_sack(p):   # build_grocery_inside.py's shelf sack, on its own
     c = p.part('Sack', 1100); col = lumpy(0xF1EAD8, 0xD2C6A8, .5, 14); top = lumpy(0xF1EAD8, 0xCBBE9C, .6, 14)
-    c.P(lambda x, y, z: rbox(x, y, z, (0, 0, .100), (.066, .042, .100), .020) - .0035 * noise(x, y, z, 48), col, (-.072, .072, -.048, .048, 0, .205), .004); c.rod((-.052, 0, .204), (.052, 0, .204), .017, top, k=.008)
-    c.line([(-.050, -.017, .208), (0, -.019, .204), (.050, -.017, .208)], .0022, 0xC9BB98); wheat_(c, (0, -.044, .118)); c.text('FLOUR', (0, -.042, .058), .022, 0x3E6E9E, th=.0065)
+    c.P(lambda x, y, z: rbox(x, y, z, (0, 0, .100), (.066, .042, .100), .020) - .0035 * noise(x, y, z, 48), inked(col, 'FLOUR', (0, -.030, .058), .022, 0x3E6E9E), (-.072, .072, -.048, .048, 0, .205), .004); c.rod((-.052, 0, .204), (.052, 0, .204), .017, top, k=.008)
+    c.line([(-.050, -.017, .208), (0, -.019, .204), (.050, -.017, .208)], .0022, 0xC9BB98); wheat_(c, (0, -.044, .118))
 @prop('groceries', 'Grocery_oats', .0018)
 def oats_box(p):
     c = p.part('Box', 1000); w, d, h = .130, .080, .205; blue = lumpy(0x3E6E9E, 0x2C5278, .4, 14)
-    c.box((0, 0, 0), (w, d, h), blue, .010, .002, .001); c.box((0, 0, h - .030), (w + .003, d + .003, .012), 0x2C5278, .004); c.box((0, -d / 2, h * .36), (w - .030, .010, h * .40), CREAM, .006); c.box((0, d / 2, h * .20), (w - .034, .008, h * .50), CREAM, .006)
-    q = (0, -d / 2 - .006, h * .56); c.slab([(-.030, .012), (-.022, -.014), (.022, -.014), (.030, .012)], .012, 0x3E6E9E, q, .003); c.ball((q[0], q[1], q[2] + .014), (.026, .007, .010), 0xE9C98A); c.text('OATS', (0, -d / 2 + .001, h * .20), .030, CREAM, th=.0065)
+    c.box((0, 0, 0), (w, d, h), inked(blue, 'OATS', (0, -d / 2 + .010, h * .20), .030, CREAM), .010, .002, .001); c.box((0, 0, h - .030), (w + .003, d + .003, .012), 0x2C5278, .004); c.box((0, -d / 2, h * .36), (w - .030, .010, h * .40), CREAM, .006); c.box((0, d / 2, h * .20), (w - .034, .008, h * .50), CREAM, .006)
+    q = (0, -d / 2 - .006, h * .56); c.slab([(-.030, .012), (-.022, -.014), (.022, -.014), (.030, .012)], .012, 0x3E6E9E, q, .003); c.ball((q[0], q[1], q[2] + .014), (.026, .007, .010), 0xE9C98A)
 def carrot_(c, a, yaw, pitch, L=.150, r=.0165, tops=True, seed=0):   # one carrot, its shoulder at a, its tip away along yaw (down by pitch); leaves the other way
     with c.at(a, ay=pitch, az=yaw):
         def d(x, y, z): t = np.clip(x / L, 0, 1); return smax(np.hypot(y, z) - (r * (1 - t) ** .62 + .0018) + .0009 * (np.sin(x * 300 + 2 * np.sin(np.arctan2(y, z) * 2 + seed)) > .82), np.abs(x - L / 2) - L / 2 - .002, .008)
@@ -814,10 +818,12 @@ def carrot_crate(p):   # the shop's crate of them, tipped to the shop on two fee
         c.box((0, 0, .02), (W - .03, D - .03, .055), lumpy(STRAW, STRAW_D, .8, 60), .010, sag=.004)
         for lay in range(2):
             for i in range(7 - lay): carrot_(c, ((i - (6 - lay) / 2) * .068 + rng.uniform(-.006, .006), .055 + rng.uniform(-.012, .012), .102 + lay * .036), -90 + rng.uniform(-9, 9), 2, .185, .024, True, i + lay * 3)
-        c.box((0, -D / 2 - .012, .035), (.20, .010, .075), CREAM, .008); c.text('CARROTS', (0, -D / 2 - .018, .073), .028, 0xB9531A, th=.005)
+        c.box((0, -D / 2 - .012, .035), (.20, .010, .075), inked(CREAM, 'CARROTS', (0, -D / 2 - .012, .073), .028, 0xB9531A), .008)
+@prop('groceries', 'Grocery_basket', .0019)
+def shop_basket(p): market_basket(p.part('Basket', 5200), p.part('HandleCore', 1500, .0018))   # the shop's own (Kevin, 2026-12-26); the stack by its door is props_grocery's
 @prop('groceries', 'Grocery_bag', .0016)
 def paper_bag(p):   # brown paper, open, its rim pinked; two string handles that meet in the hand
-    c = p.part('Bag', 2600); W, D, H = .115, .072, .270; pa, pd = 0xC89B64, 0x9A7040
+    c = p.part('Bag', 2600); W, D, H = .137, .092, .270; pa, pd = 0xC89B64, 0x9A7040
     def d(x, y, z):
         q = .0010 * noise(x, y, z, 18); x, y = x + q + .0030 * np.sign(x) * np.exp(-(y / .012) ** 2) * (np.abs(x) > W * .8), y + q; w = 1 + .05 * z / H   # creased and dented, both faces together
         out = np.maximum(np.maximum(np.abs(x) - W * w, np.abs(y) - D * w), -z); inn = np.maximum(np.maximum(np.abs(x) - W * w + .0062, np.abs(y) - D * w + .0062), .008 - z)
@@ -845,7 +851,7 @@ def matchbox(p):   # lying flat, its drawer comes out along +x
     c = p.part('Sleeve', 900); W, D, H = .140, .062, .030; red = lumpy(0xB5432F, 0x86301F, .4, 30)
     c.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, H / 2), (W / 2, D / 2, H / 2), .004), -rbox(x, y, z, (0, 0, H / 2), (W, D / 2 - .0034, H / 2 - .0034), .002), .001), red, (-W / 2, W / 2, -D / 2, D / 2, 0, H))
     [c.box((0, s * D / 2, .006), (W - .010, .0024, H - .012), 0x3A2A26, .001) for s in (1, -1)]
-    with c.at((0, 0, H)): c.flat([(-.052, -.021), (.052, -.021), (.052, .021), (-.052, .021)], .0012, CREAM); c.text('ADA', (-.020, .000, .0018), .024, 0x86301F, th=.0016, up=True); c.ball((.034, 0, .001), (.009, .013, .0030), 0xE9963A); c.ball((.032, -.001, .003), (.005, .008, .0024), 0xF6D070)
+    with c.at((0, 0, H)): c.flat([(-.052, -.021), (.052, -.021), (.052, .021), (-.052, .021)], .0012, inked(CREAM, 'ADA', (-.016, .000, -.001), .021, 0x86301F, up=True)); c.ball((.034, 0, .001), (.009, .013, .0030), 0xE9963A); c.ball((.032, -.001, .003), (.005, .008, .0024), 0xF6D070)
     e = p.part('Drawer', 700, pivot=('DrawerAt', (0, 0, 0))); w = W / 2 - .001
     e.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, H / 2 - .001), (w, D / 2 - .0050, H / 2 - .0055), .002), -rbox(x, y, z, (0, 0, H / 2 + .008), (w - .004, D / 2 - .0085, H / 2 - .002), .002), .001), lumpy(0xEAD9B2, 0xC7AE7C, .5, 40), (-w, w, -D / 2, D / 2, 0, H))
     for i in range(6): y = (i - 2.5) * .0078; e.box((-.004, y, .010 + .003 * (i % 2)), (.108, .0046, .0046), 0xE8CE9C, .001); e.ball((.054, y, .0125 + .003 * (i % 2)), (.0058, .0040, .0042), 0xB5342A)

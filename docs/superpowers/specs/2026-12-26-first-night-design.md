@@ -120,6 +120,9 @@ No furniture covers, no fail states, no new town places, no new guest models, no
 
 - **Walt rings you up (Kevin, 2026-12-26):** you put the basket on the counter, Walt lifts out each thing, keys it into the till and bags it, the flag shows the sum, you pay, Walt takes the coins and hands you the bag.
 - The bag's print is flat on the paper, like a real bag (Kevin, 2026-12-26).
+- All lettering on the shop's things is flat, nothing sticks out (Kevin, 2026-12-26).
+- Pruitt's has its own market basket, not the inn's (Kevin, 2026-12-26).
+- Walt talks while ringing you up: a hello, a word about the things, the sum, a goodbye (Kevin, 2026-12-26).
 - Each thing costs 5 coins. On the first night the four fill eight pantry baskets, later one each.
 - The prompt stays under the crosshair, not on the thing.
 - The pointer over the thing is there from the start; the bubble and the arrow come at 25 s, the real Biscuit at 70 s.

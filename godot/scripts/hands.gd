@@ -239,7 +239,7 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
-	"groceries": ["Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 }
 
 
@@ -516,8 +516,9 @@ func _light_it() -> void:
 	_fill.light_color = Color("8fa6d8") if out else Color("d98a52")
 	_fill.light_energy = 0.25 * NightSky.I2E
 	if out and p and get_tree().get_nodes_in_group("shop_basket").any(func(c): return c.indoors(p.global_position)):   # the grocery's lamps, not the moon
+		var shop_cam := get_viewport().get_camera_3d()
 		_light.light_color = Color("ffe0b4")
-		_light.basis = Basis.looking_at((get_viewport().get_camera_3d().global_basis.inverse() * Vector3(0.25, -1.0, -0.35)).normalized())
+		_light.basis = Basis.looking_at((shop_cam.global_basis.inverse() * Basis(Vector3.UP, shop_cam.global_rotation.y) * Vector3(0.3, -1.0, -0.9)).normalized())   # from over your shoulder, whichever way you face: a label is never black
 		_light.light_energy *= 1.7
 		_fill.light_color = Color("d9a672")
 		_fill.light_energy *= 3.0

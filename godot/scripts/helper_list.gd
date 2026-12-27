@@ -128,6 +128,7 @@ func _step(dt: float) -> void:
 		_stamp(dt * (2.0 if _rush else 1.0))
 	elif not _queue.is_empty() and _in >= 1.0 and _f <= 0.05:
 		_now = _queue.pop_front()
+		_say_t = 99.0   # what Biscuit said was about this job
 		_rush = _still < 0.1 and _rush   # the last of a few done together is as quick as the others
 		_st = 0.0
 		_from = _at

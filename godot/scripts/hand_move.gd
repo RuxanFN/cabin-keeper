@@ -22,6 +22,9 @@ var out_t := 0.26       ## s to reach it, ...
 var move_t := 0.5       ## ... to bring it over, ...
 var back_t := 0.24      ## ... and to go away again
 var arc := 0.06         ## m the way over bulges up
+var round := Vector3.ZERO   ## m the way over swings out: right, up, toward you
+var lift := 0.0         ## m it goes straight up before it goes over: out of a bag, not through its side
+var over = null         ## where the arm comes from while it reaches in (null: SHOULDER): over the rim of a bag
 var drop := 0.0         ## m it falls at the end, let go of
 var in_hand := false    ## the hand is on it from the start: `out_t` is how long it is held first
 var keep := false       ## the hand stays on it at the end (what you hold from now on takes over)
@@ -101,7 +104,11 @@ func _process(dt: float) -> void:
 		var a: Transform3D = from.call()
 		var b: Transform3D = to.call()
 		b.origin.y += drop
-		x = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), e)).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), e)), a.origin.lerp(b.origin, e) + Vector3.UP * sin(q * PI) * arc)
+		var bulge := (Vector3.UP * arc + round) * sin(q * PI)
+		if lift > 0.0:
+			e = smoothstep(0.35, 1.0, q)
+			bulge = Vector3.UP * lift * smoothstep(0.0, 0.4, q) * (1.0 - e)
+		x = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), e)).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), e)), a.origin.lerp(b.origin, e) + bulge)
 		if q >= 1.0:
 			_s = 3 if keep else 2
 			_t = 0.0
@@ -112,7 +119,7 @@ func _process(dt: float) -> void:
 	if _s == 2:   # let go: it falls the last bit, and the hand is off
 		x = to.call()
 		k = 1.0 - smoothstep(0.0, 1.0, _t / back_t)
-		var fall := minf(1.0, _t / 0.13) if drop > 0.0 else 1.0
+		var fall := minf(1.0, _t / sqrt(drop * 0.2)) if drop > 0.0 else 1.0
 		var held := x.translated(Vector3.UP * drop)
 		model.global_transform = x.translated(Vector3.UP * drop * (1.0 - fall * fall))
 		if fall >= 1.0 and put.is_valid():
@@ -134,4 +141,8 @@ func _hand(x: Transform3D, k: float) -> void:
 	var side := Vector3(-1, 1, 1) if left else Vector3.ONE
 	var grip: Vector3 = x * at
 	var p := (REST * side).lerp(grip, k)
-	hands._aim_arm(arm, p, SHOULDER * side - p, x.basis.orthonormalized() * along, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else null)
+	var from_at := SHOULDER
+	if over != null and _s < 2:
+		p += Vector3(0.2, 0.16, 0.0) * sin(k * PI)   # round the bag's edge, not through its front
+		from_at = (over as Vector3).lerp(SHOULDER, smoothstep(0.3, 0.9, _t / move_t) if _s == 1 else 1.0 - k)
+	hands._aim_arm(arm, p, from_at * side - p, x.basis.orthonormalized() * along, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else null)
