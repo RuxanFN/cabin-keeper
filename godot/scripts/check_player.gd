@@ -417,7 +417,10 @@ func _keys(player: Node3D, hud: Node) -> String:
 		player._unhandled_input(e)
 	var why := ""
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	GameState.n["clickUsed"] = false
+	GameState.n["clickUsed"] = true   # a tool swept while E was held
+	key.call(false)
+	if GameState.n.clickUsed:
+		why = "after a tool held by E the next click is swallowed"
 	player._target = u
 	for hold in [false, true]:
 		u.label = func(): return "Hold E: try" if hold else "E: try"
