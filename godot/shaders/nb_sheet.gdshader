@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, unshaded;
+render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 // The notebook's paper (1.0 nbPaperMat, nbBend). Static pages show one texture. The turning sheet is a 24-segment strip
 // that is bent here, every frame, from `k` (0..1) and `dir` (1.0 nbBend): it pivots at the gutter and its far edge lags
 // behind, so it curls over; it hugs the curved page block at both ends. Its front face shows `front_tex`, its back `back_tex`.
@@ -9,12 +9,17 @@ render_mode cull_disabled, unshaded;
 uniform sampler2D front_tex : source_color, filter_linear;
 uniform sampler2D back_tex : source_color, filter_linear;
 uniform bool is_sheet = false;
+uniform float side = 1.0;   // a still page: -1 left, 1 right
 uniform bool swap_faces = true;
 uniform float k = 0.0;
 uniform float dir = 1.0;
 uniform float sheet = 1.0;   // NB_SHEET
-// Unshaded: the hands' lights and cool sky ambient turned the cream paper grey-lavender and changed it from room to room.
-uniform vec3 tone : source_color = vec3(0.9, 0.81, 0.64);   // under 1.0 so the paper does not blow out
+// Lit by the hands' key light (the hearth indoors, the moon or sun outside), with two things a page needs that a prop does not:
+// `glow`, so it can be read in the dark or with the fire behind it, and less of the light's colour (`tint`): full strength,
+// the moon turned the paper lavender. The sky ambient is off for the same reason.
+uniform vec3 tone : source_color = vec3(1.0, 0.98, 0.93);
+uniform float glow = 0.34;
+uniform float tint = 0.7;
 
 const int N = 24;
 const float G0 = 0.003;
@@ -60,6 +65,9 @@ void vertex() {
 		float h = (rise(u * sheet) + 0.0008) * max(onR, onL) + 0.002 * lift;
 		VERTEX = vec3(px, UV.y > 0.5 ? -PH / 2.0 : PH / 2.0, pz + h);
 		NORMAL = vec3(-sin(a), 0.0, cos(a));
+	} else {   // the page block's own curve: the mesh's normals are flat strips, which show as bands
+		float u = side > 0.0 ? UV.x : 1.0 - UV.x;
+		NORMAL = normalize(vec3(-side * (rise(u + 0.01) - rise(max(0.0, u - 0.01))) / (0.02 * PW), 0.0, 1.0));
 	}
 }
 
@@ -82,7 +90,15 @@ void fragment() {
 	} else {
 		c = paper(front_tex, UV);
 	}
-	// the turning sheet keeps a little shade as it stands up, so it still reads as curling
-	float shade = is_sheet ? mix(0.8, 1.0, abs(dot(normalize(NORMAL), VIEW))) : 1.0;
-	ALBEDO = c * tone * shade;
+	if (dot(NORMAL, VIEW) < 0.0) {
+		NORMAL = -NORMAL;   // either face of the sheet is lit from its own side
+	}
+	ALBEDO = c * tone;
+	EMISSION = ALBEDO * glow;
+}
+
+void light() {
+	float lum = dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11));
+	float d = clamp((dot(NORMAL, LIGHT) + 0.35) / 1.35, 0.0, 1.0);   // paper lets some light through
+	DIFFUSE_LIGHT += mix(vec3(lum), LIGHT_COLOR, tint) * d * mix(0.45, 1.0, ATTENUATION) / PI * 1.45;
 }

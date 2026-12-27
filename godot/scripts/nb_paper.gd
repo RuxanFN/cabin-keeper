@@ -1,9 +1,10 @@
 class_name NbPaper
 extends Control
-## The paper itself, drawn once per side (1.0 nbPaper): warm cream, mottling, fibre and speckle, yellowed toward the edges,
-## the gutter shadow, ruled lines and the margin. Sits under the writing in each page's SubViewport.
+## The paper itself, drawn once per side: a sketchbook's unruled grey cream, mottling, fibre and speckle, worn toward the
+## edges, falling into shadow at the gutter. Sits under the writing in each page's SubViewport.
 
 var side := 0
+var _keep: Array = []   ## the gradients of the one draw: freed any sooner, they never reach the page
 static var _blob: GradientTexture2D
 
 
@@ -43,23 +44,26 @@ func _draw() -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = 31 + side
 	var full := Rect2(0, 0, NbInk.W, NbInk.H)
-	draw_rect(full, Color("F6EBD4"))
+	draw_rect(full, Color("E6DFCB"))
 	if _blob == null:
 		_blob = _radial(Color.WHITE, Color(1, 1, 1, 0), Vector2(0.5, 0.5), Vector2(1.0, 0.5))
 	for i in 46:   # soft, uneven mottling, the way old paper takes the light
 		var p := Vector2(rr.randf() * NbInk.W, rr.randf() * NbInk.H)
 		var r := 60.0 + rr.randf() * 180.0
-		var k := Color(180 / 255.0, 140 / 255.0, 80 / 255.0) if rr.randf() < 0.6 else Color(1, 0.99, 0.94)
+		var k := Color(0.5, 0.47, 0.36) if rr.randf() < 0.6 else Color(1, 0.99, 0.94)
 		k.a = 0.03 + rr.randf() * 0.03
 		draw_texture_rect(_blob, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), false, k)
 	# the page curving down into the gutter, and a little worn at the outer edge
-	var gx := _linear([[0.0, Color(110 / 255.0, 78 / 255.0, 40 / 255.0, 0.3)], [0.04, Color(110 / 255.0, 78 / 255.0, 40 / 255.0, 0.14)], [0.16, Color(110 / 255.0, 78 / 255.0, 40 / 255.0, 0.0)], [1.0, Color(0, 0, 0, 0)]],
+	var gx := _linear([[0.0, Color(0.2, 0.18, 0.14, 0.62)], [0.04, Color(0.2, 0.18, 0.14, 0.32)], [0.2, Color(0.2, 0.18, 0.14, 0.0)], [1.0, Color(0, 0, 0, 0)]],
 		Vector2(0, 0.5) if side == 1 else Vector2(1, 0.5), Vector2(1, 0.5) if side == 1 else Vector2(0, 0.5))
+	_keep = [gx]
 	draw_texture_rect(gx, full, false)
-	var ox := _linear([[0.0, Color(150 / 255.0, 105 / 255.0, 55 / 255.0, 0.2)], [40.0 / NbInk.W, Color(150 / 255.0, 105 / 255.0, 55 / 255.0, 0.0)], [1.0, Color(0, 0, 0, 0)]],
+	var ox := _linear([[0.0, Color(0.38, 0.35, 0.27, 0.2)], [40.0 / NbInk.W, Color(0.38, 0.35, 0.27, 0.0)], [1.0, Color(0, 0, 0, 0)]],
 		Vector2(1, 0.5) if side == 1 else Vector2(0, 0.5), Vector2(0, 0.5) if side == 1 else Vector2(1, 0.5))
+	_keep.append(ox)
 	draw_texture_rect(ox, full, false)
-	var v := _radial(Color(200 / 255.0, 160 / 255.0, 90 / 255.0, 0.0), Color(185 / 255.0, 135 / 255.0, 65 / 255.0, 0.2), Vector2(0.5, 0.5), Vector2(1.0, 1.0))   # age at the corners
+	var v := _radial(Color(0.42, 0.39, 0.29, 0.0), Color(0.42, 0.39, 0.29, 0.22), Vector2(0.5, 0.5), Vector2(1.0, 1.0))   # age at the corners
+	_keep.append(v)
 	draw_texture_rect(v, full, false)
 	for i in 2600:   # fibre and speckle
 		var k := Color(120 / 255.0, 95 / 255.0, 60 / 255.0) if rr.randf() < 0.5 else Color(1, 0.98, 0.94)
@@ -71,9 +75,3 @@ func _draw() -> void:
 		draw_line(p, p + Vector2(cos(a), sin(a)) * (6 + rr.randf() * 18), Color(140 / 255.0, 110 / 255.0, 70 / 255.0, 0.07), 1.0)
 	for i in 4:   # a few foxing spots
 		draw_circle(Vector2(rr.randf() * NbInk.W, rr.randf() * NbInk.H), 1.5 + rr.randf() * 3.0, Color(150 / 255.0, 100 / 255.0, 50 / 255.0, 0.09))
-	var rule := Color(110 / 255.0, 140 / 255.0, 170 / 255.0, 0.26)
-	for k in NbInk.ROWS + 1:   # ruled lines
-		var y: float = NbInk.TOP + k * NbInk.LH
-		draw_line(Vector2(26, y), Vector2(NbInk.W - 26, y), rule, 2.0, true)
-	var mx := 104.0 if side == 1 else NbInk.W - 64.0   # the margin
-	draw_line(Vector2(mx, 30), Vector2(mx, NbInk.H - 30), Color(190 / 255.0, 90 / 255.0, 80 / 255.0, 0.3), 2.0, true)
