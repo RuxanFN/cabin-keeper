@@ -175,7 +175,7 @@ func label() -> String:
 		"pour":
 			if lvl > HIGH:
 				return "Let it drip through a moment"
-			return "Hold click to pour · move round over the grounds"
+			return "Hold E or click to pour · move round over the grounds"
 	return ""
 
 

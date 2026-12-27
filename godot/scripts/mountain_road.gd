@@ -45,8 +45,8 @@ var _flames: Array[OmniLight3D] = []
 var _probe: ReflectionProbe
 var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
-var syrup: SyrupMill
 var mine: CrystalMine
+var syrup: SyrupMill
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -77,13 +77,13 @@ func prepare_zone() -> void:
 	village.build(props_at, models)
 	_draw_distances(village)
 	add_child(village)
-	syrup = SyrupMill.new()   # the maple syrup mill on the mine's road (syrup_mill.gd)
-	syrup.build()
-	add_child(syrup)
 	mine = CrystalMine.new()   # Glimmer Hollow and the yeti's den (crystal_mine.gd)
 	mine.build(props_at)
 	_draw_distances(mine)
 	add_child(mine)
+	syrup = SyrupMill.new()   # the maple syrup mill on the mine's road (syrup_mill.gd)
+	syrup.build()
+	add_child(syrup)
 	_scatter_scenery()
 	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
@@ -711,9 +711,9 @@ func finish_zone() -> void:
 	_apply_weather()
 	_light_props()
 	village.open()
+	mine.open()
 	syrup.open()
 	Fair.open(self)
-	mine.open()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])

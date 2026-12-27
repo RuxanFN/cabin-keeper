@@ -6,7 +6,8 @@ extends VBoxContainer
 
 const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
-	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl", "guitar": "it_guitar"}
+	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl", "guitar": "it_guitar",
+	"broom": "it_broom", "shopbasket": "basket"}
 const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew"}
 
 var _slots: HBoxContainer
@@ -34,7 +35,7 @@ static func describe(k: String) -> Array:
 		"log", "cup", "blanket", "dough", "lantern", "crate", "vinyl":
 			count = "1x"
 		"food", "togo":
-			icon = "fd_" + TownFood.top(k)
+			icon = "fd_" + TownFood.top(k) if TownFood.top(k) != "groceries" else "fd_sack"
 			count = "%dx" % TownFood.pile(k).size()
 		"wood":
 			count = "%dx" % int(n.get("wood", 0))   # 1.0 INV.wood: the three-log icon and how many you carry

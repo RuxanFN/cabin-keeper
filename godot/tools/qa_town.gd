@@ -323,6 +323,8 @@ func run() -> void:
 		await get_tree().process_frame
 	if "--event" in OS.get_cmdline_user_args():   # tonight's weather, e.g. `--event fog`
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
+		for l in w.find_children("*", "Node", true, false).filter(func(x): return x is SnowLook):
+			l.settle()   # and the snow already looks like it
 	if "--perf-town" in OS.get_cmdline_user_args():
 		await _perf_town(w)
 		get_tree().quit(0)

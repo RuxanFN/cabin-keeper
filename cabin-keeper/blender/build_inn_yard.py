@@ -14,7 +14,6 @@ Writes <out_dir>/inn_yard.glb. Godot coordinates in the comments (the cabin sits
   Yard_grime    grey, dirtier snow churned up along the wheel tracks (DriveGrime)
   Yard_path     the trampled footpath from the bay to the yard gate (YardPath); the game lays stepping stones on it
   Yard_berm     plowed snow along both sides of the drive: rounded, smooth-shaded, tapering in and out
-  Yard_spill    chunks of plow spill thrown up on the berm tops (Snow: the props' pile look)
 """
 import bpy, math, os, sys
 import numpy as np
@@ -133,27 +132,6 @@ for sd in (-1, 1):
         o = grid('Yard_berm', xs2, zs2, lambda x, z, a=a, b=b, sd=sd, edge=edge: berm_h(abs(x - edge), z, a, b, sd * 1.7), SNOW, True)
         for p in o.data.polygons: p.use_smooth = True
         objs.append(o)
-        # plow spill: soft lumps the blade threw up, resting on the crest (tops of the berm), a few tumbled down the face
-        crng = np.random.default_rng(57 + sd)
-        z = a + 2.5
-        chunks = []
-        while z < b - 2.5:
-            o_ = float(crng.uniform(.45, 1.1)); hh = berm_h(o_, z, a, b, sd * 1.7)
-            r_ = float(crng.uniform(.09, .2))
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r_, location=B(edge + sd * o_ + cx(z) - DX, z, hh - r_ * .1),
-                                                  rotation=tuple(float(v) for v in crng.uniform(0, 6.28, 3)))
-            c_ = bpy.context.active_object; c_.scale = tuple(float(v) for v in crng.uniform(.7, 1.4, 3)) ; c_.scale[2] *= .55   # half sunk in the crest, flattened: lumps, not blocks
-            chunks.append(c_)
-            z += float(crng.uniform(.6, 2.2))
-        if chunks:
-            bpy.ops.object.select_all(action='DESELECT')
-            for c_ in chunks: c_.select_set(True)
-            bpy.context.view_layer.objects.active = chunks[0]; bpy.ops.object.join()
-            j = bpy.context.active_object; j.name = 'Yard_spill'
-            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-            j.data.materials.clear(); j.data.materials.append(mat('Snow', 0xEEF2F8, .9))
-            for p in j.data.polygons: p.use_smooth = True
-            objs.append(j)
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     shd = sc.display.shading; shd.light = 'STUDIO'; shd.color_type = 'MATERIAL'

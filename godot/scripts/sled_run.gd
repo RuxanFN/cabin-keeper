@@ -579,6 +579,7 @@ func _exit_tree() -> void:
 		Sfx.hold("ice", 0.0)
 
 
+var _down := false   ## E or the left button was down last frame
 func _physics_process(dt: float) -> void:
 	if not built:
 		return
@@ -591,7 +592,10 @@ func _physics_process(dt: float) -> void:
 			home()   # left at the bottom: it is back at the top for next time
 		return
 	_sat += dt
-	if _sat > 0.3 and v < 0.6 and not GameState.ui_open and Input.is_action_just_pressed("interact"):
+	var down := Usable.held()
+	var tapped := down and not _down
+	_down = down
+	if _sat > 0.3 and v < 0.6 and not GameState.ui_open and tapped:
 		if done:
 			_hud.blink(again.bind(_keeper))
 		else:

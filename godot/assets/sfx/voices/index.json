@@ -704,6 +704,31 @@
   1.18,
   "m"
  ],
+ "Taxi driver": [
+  "taxi_driver",
+  1.32,
+  "m"
+  ],
+ "Beryl Ashdown": [
+  "ottilie",
+  1.28,
+  "f"
+ ],
+ "Corin Slate": [
+  "arvid",
+  1.32,
+  "m"
+ ],
+ "Old Dunstan": [
+  "benedikt",
+  1.32,
+  "m"
+ ],
+ "Tamsin Reed": [
+  "nadia",
+  1.28,
+  "f"
+  ],
  "Amos Fenn": [
   "henrik",
   1.32,
@@ -718,7 +743,7 @@
   "ravi",
   1.32,
   "m"
- ],
+  ],
  "Clementine Rook": [
   "clementine",
   1.28,
@@ -791,26 +816,6 @@
  ],
  "Wilhelmina Ash": [
   "wilhelmina",
-  1.28,
-  "f"
- ],
- "Beryl Ashdown": [
-  "ottilie",
-  1.28,
-  "f"
- ],
- "Corin Slate": [
-  "arvid",
-  1.32,
-  "m"
- ],
- "Old Dunstan": [
-  "benedikt",
-  1.32,
-  "m"
- ],
- "Tamsin Reed": [
-  "nadia",
   1.28,
   "f"
  ]

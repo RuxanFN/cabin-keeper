@@ -102,6 +102,7 @@ var clerk: Guest:
 var closing: bool:
 	get: return _clerk != null and _clerk.closing
 var _clerk: TownClerk
+var cart: ShopBasket        ## the grocery's: a basket, and things off the shelves
 var food: FoodCounter       ## a food place's counter, with its menu
 var _lights := {}           ## OmniLight3D -> its open energy
 var _was_open := true
@@ -124,6 +125,9 @@ func _ready() -> void:
 	if Menus.PLACES.has(kind):
 		food = FoodCounter.new(kind)
 		add_child(food)
+	if kind == "grocery":
+		cart = ShopBasket.new()
+		add_child(cart)
 	if sign:
 		sign.set_meta("moves", true)   # it turns over at closing time (StaticBatch)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
@@ -209,6 +213,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
 	if food:
 		return food.prompt()
+	if cart and cart.counter_prompt() != "":
+		return cart.counter_prompt().strip_edges()
 	if kind == "clothing":
 		return "E: try something on"
 	if PROMPTS.has(kind):
@@ -225,7 +231,10 @@ func prompt_for(player: Node3D) -> String:
 
 
 func interact(_player: Node3D) -> void:
-	if not open_now():
+	if not open_now() and not (cart and cart.paying()):
+		return
+	if cart and cart.counter_prompt() != "":
+		cart.pay()
 		return
 	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
 	var life := get_parent().get_node_or_null("Life") as TownLife

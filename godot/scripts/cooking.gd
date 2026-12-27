@@ -109,7 +109,7 @@ func _usable(at: Vector3, radius: float, pick_r: float, pick_h: float) -> Usable
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	var head: String = p[0] if p[2] else ("Hold E: " if p.size() > 3 else "E: ") + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
 	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
@@ -234,7 +234,7 @@ func serve(g: Node) -> bool:
 
 # ---------------------------------------------------------------- the pantry (1.0 stockPantry) and ingredients
 
-func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shelf: Node3D = null) -> void:
+func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shelf: Node3D = null, goods := "") -> void:
 	var o := Hands.clone_item(model)
 	if o == null:
 		return
@@ -242,13 +242,18 @@ func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shel
 	o.scale = Vector3.ONE * s
 	o.rotation.y = ry
 	shelf.add_child(o)
-	if model.begins_with("Ing_") and model != "Ing_cocoa":   # cocoa is the kettle's: it is only stocked here
-		var k := model.trim_prefix("Ing_")
+	var kind := goods if goods != "" else "rest"
+	o.set_meta("goods", kind)
+	if goods != "" and not _spots.has(goods):
+		_spots[goods] = o
+	var cook := model.trim_prefix("Ing_") if model.begins_with("Ing_") else ("carrot" if goods == "carrots" else "")
+	if cook != "" and cook != "cocoa":   # cocoa is the kettle's: it is only stocked here
+		var k := cook
 		var u := Usable.new()
 		u.position = Vector3(x, y + 0.03, z)
 		u.radius = 1.7
 		u.pick_radius = 0.055
-		u.label = func(): return _fmt(ing_prompt(k))
+		u.label = func(): return _fmt(ing_prompt(k)) if on_shelf(kind) else ""
 		u.used.connect(func(_p): _use_ing(k))
 		shelf.add_child(u)
 		if not ing_use.has(k):
@@ -261,6 +266,7 @@ func _stock_pantry() -> void:
 	sh.name = "PantryStock"
 	sh.position = PANTRY_AT
 	add_child(sh)
+	add_to_group("cooking")
 	var S1 := 0.139
 	var S2 := 0.639
 	var S3 := 1.139
@@ -270,7 +276,7 @@ func _stock_pantry() -> void:
 	var grid := func(name: String, z: float, cols: int, rows: int, s: float, y: float, dx := 0.07, dz := 0.075) -> void:
 		for i in cols:
 			for j in rows:
-				_put(name, y, z + (j - (rows - 1) / 2.0) * dz, s, 0.4 if (i + j) % 2 else -0.3, -0.02 + (i - (cols - 1) / 2.0) * dx, sh)
+				_put(name, y, z + (j - (rows - 1) / 2.0) * dz, s, 0.4 if (i + j) % 2 else -0.3, -0.02 + (i - (cols - 1) / 2.0) * dx, sh, "potatoes" if name == "Ing_potato" and i == 1 else "")
 	for zc in [-0.48, -0.16, 0.16, 0.48]:
 		_put("Item_crate", S1, zc, 1.0, 0.0, -0.02, sh)
 	grid.call("Ing_potato", -0.48, 2, 3, 0.9, S1 + F)
@@ -282,8 +288,7 @@ func _stock_pantry() -> void:
 	# second shelf, fresh things: milk at one end, cream at the other, carrots and corn in between
 	_put("Ing_milk", S2, -0.52, 1, 0.3, -0.04, sh)
 	_put("Ing_milk", S2, -0.38, 1, -0.4, -0.04, sh)
-	for k in 4:
-		_put("Ing_carrot", S2, -0.2 + k * 0.048, 1, (k - 1.5) * 0.12, -0.04, sh)
+	_put("Grocery_carrots", S2, -0.13, 1, PI, -0.02, sh, "carrots")
 	_put("Ing_corn", S2, 0.1, 1, 0.06, -0.04, sh)
 	_put("Ing_corn", S2, 0.19, 1, -0.05, -0.04, sh)
 	_put("Ing_corn", S2 + 0.05, 0.145, 1, 0.01, -0.045, sh)
@@ -292,7 +297,7 @@ func _stock_pantry() -> void:
 	# third shelf, the dry stores: a sack at each end, cocoa and honey lined up in the middle
 	_put("Ing_oats", S3, -0.47, 0.95, 0.3, -0.06, sh)
 	_put("Ing_barley", S3, 0.47, 0.95, -0.4, -0.06, sh)
-	_put("Ing_cocoa", S3, -0.25, 1, 0.2, -0.05, sh)
+	_put("Grocery_oats", S3, -0.26, 0.9, PI / 2.0 + 0.1, -0.05, sh, "oats")
 	for k in 3:
 		_put("Ing_honey", S3, -0.11 + k * 0.11, 1, k * 0.9, -0.05, sh)
 	_put("Ing_cocoa", S3, 0.25, 1, -0.3, -0.05, sh)
@@ -314,11 +319,33 @@ func _stock_pantry() -> void:
 		sh.add_child(m)
 		for c in m.find_children("CocoaTop", "Node3D", true, false):
 			c.visible = false
-	_put("Ing_honey", S4, 0.15, 1, 0.4, -0.05, sh)
-	_put("Ing_honey", S4, 0.26, 1, 1.1, -0.05, sh)
+	_put("Grocery_flour", S4, 0.2, 0.9, PI / 2.0 - 0.1, -0.05, sh, "flour")
 	_put("Ing_cocoa", S4, 0.44, 1, 0.3, -0.04, sh)
 	_put("Ing_cocoa", S4, 0.55, 1, -0.2, -0.06, sh)
 	_put("Ing_cocoa", S4 + 0.11, 0.495, 1, 0.6, -0.05, sh)
+
+
+	show_shelves()
+
+
+var _spots := {}   ## groceries kind -> the one that marks its place on the shelves
+
+## The first night the pantry starts bare, and only what you have put away stands in it (`g.shelves`; null: stocked as always).
+static func on_shelf(kind: String) -> bool:
+	var s = GameState.g.get("shelves")
+	return s == null or kind in s
+
+
+func show_shelves() -> void:
+	for o in get_node("PantryStock").get_children():
+		if o.has_meta("goods"):
+			o.visible = on_shelf(o.get_meta("goods"))
+
+
+## Where a kind of groceries goes (ShopBasket.unpack), in the world.
+func shelf_spot(kind: String) -> Transform3D:
+	var o: Node3D = _spots[kind]
+	return (get_node("PantryStock") as Node3D).global_transform * (o.transform if kind != "potatoes" else Transform3D(Basis.IDENTITY, Vector3(-0.02, o.position.y, -0.48)))
 
 
 ## 1.0 promptFor 'ing_*': [title, sub line, blocked].
@@ -402,12 +429,12 @@ func pot_prompt() -> Array:
 	if st == "cooking":
 		if float(n.get("fire", 100.0)) < 25.0:
 			return ["Too cold to simmer", "Feed the fire", true]
-		return ["Stir the pot", "%d%%" % int(float(n.cook) * 100.0), false]
+		return ["Stir the pot", "%d%%" % int(float(n.cook) * 100.0), false, true]
 	if n.get("veg"):
 		if not n.get("cutUp"):
 			return ["Chop it all up first", "On the block by the hearth", true]
 		var solid := _basket().filter(func(k): return not k in PrepGame.POURED)
-		return ["Brush the board into the pot" if not solid.is_empty() else "Pour in the " + Recipes.ING[_basket()[0]].word, "", false]
+		return ["Brush the board into the pot" if not solid.is_empty() else "Pour in the " + Recipes.ING[_basket()[0]].word, "", false, true]
 	if not _basket().is_empty():
 		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
 	return ["Only broth in the pot", "Fill a basket at the pantry", true]

@@ -179,12 +179,15 @@ func _nights(host: Node) -> String:
 		return "night 4: four scoops should clear the drift"
 	n.time = GameState.NIGHT_LEN - 0.3
 	n.open = true
+	GameState.g.shelves = ["oats"]   # a first night's bare pantry, and dawn comes before bed
 	_serve_all()
 	served = _gs.guests.size()
 	guests_before = GameState.g.guestsServed
 	await get_tree().create_timer(0.6).timeout   # the clock runs out by itself and `dawn` ends the night
 	if not n.over or not _nf.morning.visible:
 		return "night 4: the clock ran out but the morning did not open (over %s)" % n.over
+	if GameState.g.shelves != null:
+		return "night 4: dawn left the pantry with only %s" % [GameState.g.shelves]
 	why = _morning_ok(4, served, guests_before)
 	if why != "" or GameState.n.bonusWon != 0:
 		return why if why != "" else "night 4: nobody petted the cat, so no bonus"

@@ -195,8 +195,8 @@ func _out(key: String) -> Vector3:
 func _use(_p: Node3D, key: String) -> void:
 	if _key != "" or _why(key) != "":
 		return
-	if not Input.is_action_pressed("interact"):   # a click lands on release: there is nothing left to hold
-		get_tree().call_group("hud", "note", "Hold E to pump")
+	if not Usable.held():
+		get_tree().call_group("hud", "note", "Hold E or left click to pump")
 		return
 	_key = key
 	_car = get_tree().get_first_node_in_group("player_car") as Node3D
@@ -221,7 +221,7 @@ func _process(dt: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var room := (1.0 - _fuel()) * TANK_L
 	var stop := ""
-	if not Input.is_action_pressed("interact") or not is_instance_valid(_car) or _car.driving:
+	if not Usable.held() or not is_instance_valid(_car) or _car.driving:
 		stop = "done"
 	elif _car.to_global(FILLER).distance_to(_start) > 0.3 or (player and player.global_position.distance_to(u.global_position) > 3.5):
 		stop = "done"

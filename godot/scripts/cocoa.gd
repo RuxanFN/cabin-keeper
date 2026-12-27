@@ -105,7 +105,7 @@ func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	var head: String = p[0] if p[2] else ("Hold E: " if p.size() > 3 else "E: ") + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
 	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
@@ -174,7 +174,7 @@ func kettle_prompt() -> Array:
 		if float(n.get("fire", 100.0)) < 20.0:
 			return ["The kettle needs a hotter fire", "Feed the fire", true]
 		return ["Heating up", "%d%%" % int(float(n.kheat) * 100.0), true]
-	return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Pour a mug of hot cocoa", "with marshmallows", false]
+	return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Pour a mug of hot cocoa", "with marshmallows", false, true]
 
 
 func _use_kettle() -> void:

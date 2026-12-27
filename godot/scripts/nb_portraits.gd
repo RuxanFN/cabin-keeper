@@ -63,8 +63,8 @@ func _shoot(job: Dictionary) -> Image:
 		return null
 	var fish: bool = job.kind == "fish"
 	var animal: bool = job.kind == "animal"
-	var W := 280 if fish else 240
-	var H := 130 if fish else 320
+	var W := 840 if fish else 480
+	var H := 390 if fish else 640
 	var vp := SubViewport.new()
 	vp.size = Vector2i(W, H)
 	vp.own_world_3d = true
