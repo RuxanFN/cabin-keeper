@@ -467,6 +467,8 @@ func _start_autopilot() -> void:
 			CheckRun.fail("tourist map: %s" % bad)
 		else:
 			print("tourist map: ok")
+		if player.cam.environment != null or player.cam.far < 1000.0:   # the crystal mine once left the inn in the cave's dark
+			CheckRun.fail("the keeper's own camera has lost the sky and the mountains (sees %d m)" % player.cam.far)
 	if "--check" in args and "--mine" in args:
 		_to_mine()
 		return

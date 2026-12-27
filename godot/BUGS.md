@@ -292,3 +292,11 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [ ] The hidden train still sets its lights and moves its smoke's wind every frame (cost not measured)
 - [ ] `check_train.gd` passes with a silent whistle, does not look at the late flag, and compares the hours with `SLOTS` itself
 - [ ] The settings files of both models and their palettes (`valley_train*.import`, `valley_viaduct*.import`, the two `*_palette.png`) were never committed, so `-- --check` fails in a fresh worktree until `tools/tripo/vram.sh` has run
+
+## Main menu: `Parameter "uniform_set" is null` (Kevin, 2026-12-26; for Christian's Claude)
+- [ ] The log fills with `ERROR: Parameter "uniform_set" is null` (`draw_list_bind_uniform_set`, `rendering_device.cpp`) while the menu is up: 39,136 of them in one of Kevin's sessions.
+  - Seen: they began right after "world: the town shows", on the second visit to the menu, and stopped before the next game was in. The first visit in that session had none. A run that stayed on its first menu had 3,432, also after the town showed. Two short menu visits that left before the town came in had none.
+  - So look first at the menu's flying shots (`scripts/title_drone.gd`) and what its town and road zones draw there. Not known: which thing fails to draw, and whether anything is missing on screen.
+  - An earlier case with the same error was a leftover `Snow` particles node in `player.tscn` (`docs/PERF.md`, "The menu start"). It cost about 4 ms a frame.
+  - To see it: start the real game in a window, stay on the menu for over a minute, and count the lines in the log. The headless checks never draw, so they cannot show it.
+  - It is not the black night sky at the inn: that was the crystal mine, fixed in #449.

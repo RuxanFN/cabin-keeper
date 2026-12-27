@@ -394,12 +394,17 @@ func _process(dt: float) -> void:
 	var at := to_local(p.global_position)
 	if GameState.g.get("hasPick", false) and at.length() > REACH:
 		_return_pick(true)
-	if _down and _ride.is_empty() and at.y > -4.0:   # carried off some other way (a new morning, Unstuck): the cage comes back up by itself
+	if _down and _ride.is_empty() and not _below(at):   # carried off some other way (a new morning, Unstuck): the cage comes back up by itself
 		_down = false
 		_set_cage(0.0)
 		_gate.position = _gate.get_meta("shut") + Vector3.UP * GATE_UP
 	cave.visible = _down or not _ride.is_empty()
-	_breathe(p, -at.y)
+	_breathe(p, -at.y if cave.visible else 0.0)   # the inn and the town lie lower than the lot too
+
+
+## Is `at` (from the lot's middle) under the lot, and not just somewhere lower down the mountain?
+static func _below(at: Vector3) -> bool:
+	return at.y < -4.0 and at.length() < 80.0
 
 
 func _physics_process(dt: float) -> void:
@@ -459,7 +464,7 @@ func _tick_ride(dt: float) -> void:
 
 
 func _land(p: Node3D, ok: bool) -> void:
-	_down = _ride.down if ok else is_instance_valid(p) and to_local(p.global_position).y < -4.0
+	_down = _ride.down if ok else is_instance_valid(p) and _below(to_local(p.global_position))
 	_set_cage(1.0 if _down else 0.0)
 	_gate.position = _gate.get_meta("shut") + Vector3.UP * GATE_UP
 	var off: Vector3 = _ride.off
