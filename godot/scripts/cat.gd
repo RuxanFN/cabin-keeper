@@ -39,6 +39,7 @@ const FIND_LINES := [
 	["a dried flower from the window box. She seems to think it is for you", "flower"],
 	["a shiny fish scale from the bucket", ""],
 ]
+const PAT := {"stand": Vector3(0.02, 0.36, 0), "sit": Vector3(0.07, 0.44, 0), "loaf": Vector3(0.0, 0.27, 0), "sleep": Vector3(0.0, 0.24, 0), "crouch": Vector3(0.0, 0.29, 0)}   ## where the hand pats her
 const PET_LINES := [" purrs like a tiny engine.", " leans into your hand.", " does a slow blink at you.", " stretches one paw toward the fire."]
 
 const BOND := [.3, .55, .8]    ## g.trust at which she warms to you, is a friend, is family (bond() counts them)
@@ -953,6 +954,7 @@ func pet() -> String:
 	n.petted = true
 	n.petCount = int(n.get("petCount", 0)) + 1
 	var r := petted()
+	PatHand.pat(_player(), HandMove.world(func(): return global_transform.translated_local(PAT[pose if pose in PAT else "stand"])))
 	if r == "huff":
 		toast(cat_name() + " flicks her tail and hops away. Enough pets for now.")
 		return r

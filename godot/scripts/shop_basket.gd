@@ -3,6 +3,7 @@ extends Node3D
 ## Shopping off the shelves at Pruitt's (the first night, and any day after: docs/superpowers/specs/2026-12-26-first-night-design.md). A basket from the
 ## stack by the door hangs in your left hand; your right takes a thing off its shelf and drops it in, or puts it back. At the counter you pack it all in a
 ## paper bag and Walt rings it up. The bag (TownFood "groceries", its things in `g.bag`) rides home and is unpacked at the pantry (visitors.gd).
+## What is in it lies loose, as real bodies (basket_box.gd). On the first night Walt waits until all of Ada's list is in it (`missing`).
 ## The basket is not saved: leave the shop with it and it is back on the stack, the things on their shelves.
 
 signal took(kind: String)
@@ -25,10 +26,11 @@ const PACK := ["potatoes", "flour", "oats", "carrots"]   ## into the paper bag i
 const STACK := Vector3(-2.1, 0.50, -0.52)       ## the top basket's foot
 const CRATE := Vector3(3.0, 0.35, -0.62)        ## the crate of carrots by the window
 const ON_COUNTER := Vector3(0.06, 1.34, -5.1)
-const BAG_AT := Vector3(0.42, 1.34, -5.0)
+const BAG_AT := Vector3(0.42, 1.34, -5.28)
 const HOLD := Vector3(-0.42, -0.135, -0.06)      ## the basket in the left hand, under Hands._hand
 const K := 1.0
 const NEAR := Vector3(0.2, 0.04, 0.16)         ## to the near side of the basket a thing goes round its right end, not through the handle
+const LET_GO := 0.19                           ## m over the basket's floor a thing is let go of: clear of what stands in there
 const BAG_HOLD := Vector3(-0.42, -0.17, -0.1)
 
 var taken: Array = []        ## kinds in the basket
@@ -36,6 +38,7 @@ var have := false            ## the basket is yours for now
 var busy := false
 var _shown := {}             ## kind -> the one on the shelf
 var _held: Node3D            ## the basket in the hands
+var box: BasketBox           ## and what lies in it
 var _uses := {}
 var _top: Node3D             ## the basket on the stack
 var _packed: Node3D          ## the bag on the counter
@@ -46,6 +49,8 @@ func _ready() -> void:
 	name = "ShopBasket"
 	add_to_group("shop_basket")
 	Hands.carried["shopbasket"] = {"has": func(): return have, "build": _build, "name": func(): return "Shopping basket"}
+	box = BasketBox.new()
+	add_child(box)
 	var crate := Hands.clone_item("Grocery_crate")
 	crate.position = CRATE
 	crate.rotation.y = PI
@@ -149,6 +154,11 @@ static func thing(kind: String) -> Node3D:
 	return g
 
 
+## Where it is let go of over the basket, in the basket's space.
+static func over(kind: String) -> Transform3D:
+	return Transform3D(lie(kind).basis, Vector3(GOODS[kind].lie.x, LET_GO, GOODS[kind].lie.z))
+
+
 ## Where it is in the shop, in this node's space.
 static func spot(kind: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, GOODS[kind].turn), GOODS[kind].at)
@@ -236,9 +246,7 @@ func _build(h: Hands) -> Node3D:
 	o.position = HOLD
 	g.add_child(o)
 	_held = o
-	for k in taken:
-		_lay(k)
-	_settle()
+	box.draw_in(o)
 	left_arm(h, g)
 	return g
 
@@ -251,28 +259,6 @@ static func left_arm(h: Hands, g: Node3D) -> void:
 		var arm := h._make_arm(spec, true)
 		g.add_child(arm)
 		h._seat_contact(g, arm, S)
-
-
-func _lay(kind: String) -> Node3D:
-	var m := thing(kind)
-	m.name = kind
-	m.transform = lie(kind)
-	_held.add_child(m)
-	return m
-
-
-## What lies in it shifts a little as you walk.
-func _settle() -> void:
-	for c in _held.get_children():
-		if c is Loose:
-			c.free()
-	var L := []
-	for k in taken:
-		var m := _held.get_node_or_null(NodePath(k))
-		if m:
-			L.append(m)
-	if not L.is_empty():
-		Loose.fill(_held, L, {"give": 0.006, "grip": 0.6, "spring": 40.0, "damp": 4.0, "knock": "basket_pick"})
 
 
 # ---------------------------------------------------------------- off the shelf and back
@@ -305,17 +291,15 @@ func take(kind: String) -> void:
 	busy = true
 	var G: Dictionary = GOODS[kind]
 	var h := _hands()
-	HandMove.go(h, thing(kind), HandMove.world(func(): return global_transform * spot(kind)), _in_basket.bind(kind),
-		G.hand.merged({"drop": 0.17, "arc": 0.08, "round": NEAR if G.get("near", false) else Vector3.ZERO,
+	HandMove.go(h, thing(kind), HandMove.world(func(): return global_transform * spot(kind)), func(): return _basket_at() * over(kind),
+		G.hand.merged({"arc": 0.08, "round": NEAR if G.get("near", false) else Vector3.ZERO,
 		"taken": func():
 			Sfx.play("pickup", to_global(G.at))
 			if _shown.has(kind):
 				_shown[kind].visible = false,
 		"put": func():
 			taken.append(kind)
-			if is_instance_valid(_held):
-				_lay(kind)
-				_settle()
+			box.add(kind, over(kind))
 			Sfx.play("basket_drop"),
 		"gone": func():
 			busy = false
@@ -327,12 +311,16 @@ func give_back(kind: String) -> void:
 		return
 	busy = true
 	var G: Dictionary = GOODS[kind]
-	HandMove.go(_hands(), thing(kind), _in_basket.bind(kind), HandMove.world(func(): return global_transform * spot(kind)),
-		G.hand.merged({"arc": 0.08,
+	var m := thing(kind)
+	var last := [box.mid(kind)]
+	HandMove.go(_hands(), m, func():
+			if box.has(kind):
+				last[0] = box.mid(kind)
+			return _basket_at() * last[0], HandMove.world(func(): return global_transform * spot(kind)),
+		G.hand.merged({"arc": 0.08, "lift": 0.16,
 		"taken": func():
 			taken.erase(kind)
-			_held.get_node(NodePath(kind)).free()
-			_settle(),
+			box.lift_out(kind, m, 0.3),
 		"put": func():
 			if _shown.has(kind):
 				_shown[kind].visible = true
@@ -340,8 +328,8 @@ func give_back(kind: String) -> void:
 		"gone": func(): busy = false}))
 
 
-func _in_basket(kind: String) -> Transform3D:
-	return (_held.global_transform if is_instance_valid(_held) else hold_at(_hands(), HOLD, K)) * lie(kind)
+func _basket_at() -> Transform3D:
+	return _held.global_transform if is_instance_valid(_held) else hold_at(_hands(), HOLD, K)
 
 
 ## The basket goes back on the stack and everything in it on its shelf.
@@ -350,6 +338,7 @@ func put_back() -> void:
 	if _top:
 		_top.visible = true
 	taken = []
+	box.clear()
 	for k in _shown:
 		_shown[k].visible = true
 
@@ -367,9 +356,20 @@ func counter_prompt() -> String:
 		return " "
 	if not have or taken.is_empty():
 		return ""
+	if not missing().is_empty():
+		return "Still need " + _and(missing())
 	if can_pay() and _clerk() != null:
 		return "E: put the basket down"
 	return "E: pay %d coins" % sum() if can_pay() else "%d coins, you have %d" % [sum(), int(GameState.g.coins)]
+
+
+## What is on Ada's list and not in the basket yet: the first night Walt waits for all of it. Any later day you buy what you like.
+func missing() -> Array:
+	return LIST.filter(func(k): return not k in taken and not got(k)) if Wake.on() and not Wake.did("bought") else []
+
+
+static func _and(kinds: Array) -> String:
+	return kinds[0] if kinds.size() == 1 else ", ".join(kinds.slice(0, -1)) + " and " + kinds[-1]
 
 
 func can_pay() -> bool:
@@ -387,7 +387,13 @@ func pay() -> void:
 		elif till.state == "take":
 			_take_bag()
 		return
-	if busy or taken.is_empty() or not can_pay():
+	if busy or taken.is_empty():
+		return
+	if not missing().is_empty():
+		if _clerk():
+			tell(_clerk(), "Ada's list says %s too. I'll wait." % _and(missing()))
+		return
+	if not can_pay():
 		return
 	busy = true
 	var h := _hands()
@@ -396,11 +402,6 @@ func pay() -> void:
 	h._process(0.0)
 	var bk := Hands.clone_item("Grocery_basket")
 	bk.position = ON_COUNTER
-	for k in kinds:
-		var m := thing(k)
-		m.name = k
-		m.transform = lie(k)
-		bk.add_child(m)
 	bk.visible = false
 	add_child(bk)
 	_down = bk
@@ -411,18 +412,16 @@ func pay() -> void:
 	Sfx.play("bag_open", to_global(BAG_AT))
 	_packed.create_tween().tween_property(_packed, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var going := Hands.clone_item("Grocery_basket")
-	for k in kinds:
-		var m := thing(k)
-		m.transform = lie(k)
-		going.add_child(m)
 	var start := _held.global_transform
 	have = false
 	h.held_key = "~"
 	h._process(0.0)
+	box.draw_in(going)
 	HandMove.go(h, going, func(): return start, HandMove.world(func(): return bk.global_transform),
 		{"left": true, "at": _handle(going), "out_t": 0.01, "move_t": 0.5, "arc": 0.05,
 		"put": func():
 			bk.visible = true
+			box.draw_in(bk)
 			_fold(bk)
 			Sfx.play("basket_down", to_global(ON_COUNTER)),
 		"gone": _to_walt.bind(bk, kinds) if _clerk() else _pack.bind(bk, kinds, kinds.duplicate())})
@@ -475,11 +474,11 @@ func _to_walt(bk: Node3D, kinds: Array) -> void:
 	if get_parent().get("_clerk"):
 		get_parent()._clerk.job = till
 	till.over.connect(_clear_counter)   # you walked out: unpaid, it all goes back; paid, the bag is yours
-	till.paid.connect(func():   # Walt slides it off his counter and sets it down behind
+	till.paid.connect(func():   # Walt lifts it off his counter and sets it down behind (his hand goes with it: RingUp._farewell)
 		if is_instance_valid(bk):
-			var tw := bk.create_tween().set_trans(Tween.TRANS_SINE)
-			tw.tween_property(bk, "position", ON_COUNTER + Vector3(0, 0.03, -0.62), 0.5).set_ease(Tween.EASE_IN_OUT)
-			tw.tween_property(bk, "position", ON_COUNTER + Vector3(0, -0.6, -0.62), 0.35).set_ease(Tween.EASE_IN)
+			var tw := bk.create_tween().set_trans(Tween.TRANS_SINE).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			tw.tween_property(bk, "position", Vector3(RingUp.AWAY.x, 1.42, RingUp.AWAY.z), 0.4).set_ease(Tween.EASE_IN_OUT).set_delay(0.5)
+			tw.tween_property(bk, "position", RingUp.AWAY, 0.35).set_ease(Tween.EASE_IN)
 			tw.tween_callback(bk.queue_free))
 	till.tree_exiting.connect(_settle_up)
 	add_child(till)
@@ -494,7 +493,10 @@ func _settle_up() -> void:
 
 func _clear_counter() -> void:
 	_settle_up()
-	for x in [_down, _packed, till]:
+	if is_instance_valid(till):
+		till.finish()
+		till = null
+	for x in [_down, _packed]:
 		if is_instance_valid(x) and not x.is_queued_for_deletion():
 			x.queue_free()
 	_packed = null
@@ -538,7 +540,8 @@ func _take_bag() -> void:
 		"put": func():
 			busy = false
 			_packed.queue_free()
-			till.queue_free()
+			till.finish()
+			till = null
 			_select("togo")
 			put_back()   # Walt fills the gaps
 			paid.emit(kinds)})
@@ -551,13 +554,18 @@ func _pack(bk: Node3D, left: Array, kinds: Array) -> void:
 	var k: String = left.pop_front()
 	var G: Dictionary = GOODS[k]
 	var i := kinds.size() - 1 - left.size()
-	HandMove.go(_hands(), thing(k), HandMove.world(func(): return bk.global_transform * lie(k)), HandMove.world(func(): return _packed.global_transform * in_bag(k)),
+	var m := thing(k)
+	var last := [box.mid(k)]
+	HandMove.go(_hands(), m, HandMove.world(func():
+			if box.has(k):
+				last[0] = box.mid(k)
+			return bk.global_transform * last[0]), HandMove.world(func(): return _packed.global_transform * in_bag(k)),
 		G.hand.merged({"out_t": 0.2, "move_t": 0.42, "back_t": 0.16, "arc": 0.17, "drop": 0.06,
-		"taken": func(): bk.get_node(NodePath(k)).visible = false,
+		"taken": func(): box.lift_out(k, m, 0.25),
 		"put": func():
-			var m := thing(k)
-			m.transform = in_bag(k)
-			_packed.add_child(m)
+			var o := thing(k)
+			o.transform = in_bag(k)
+			_packed.add_child(o)
 			Sfx.play("bag_in", to_global(BAG_AT), 1.0, 1.0 + 0.05 * i),
 		"gone": _pack.bind(bk, left, kinds)}))
 

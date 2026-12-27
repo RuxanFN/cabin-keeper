@@ -12,9 +12,7 @@ const PAINT := {"wagon": Color("2F5E4E"), "sedan": Color("7FA3A8"), "pickup": Co
 const NOSE := 2.15         ## m from its middle to the front bumper
 const AXLE := 1.3
 const WHEEL_R := 0.34
-const ACCEL := 1.6
 const BRAKE := 4.0
-const LOOK := 14.0         ## m ahead of its nose it watches
 const STAND_OFF := 1.8     ## m short of anyone it stands
 const HALF := 1.0          ## half its width, and a little air
 const WAIT_TOOT := 4.0     ## s kept waiting by the keeper before a polite toot
@@ -26,6 +24,8 @@ const LIGHT_E := 4.0
 
 var pool: Array = []       ## the four: {node, model, look, wheels, lights, engine, react, out, way, s, v, ...}
 var step_m := 0.5
+var accel := 1.6
+var watch := 14.0          ## m ahead of its nose it watches
 var ways := {}             ## name -> {pts, v, stops} in town space; `flat` until _lay has found the ground
 var next := 4.0            ## s to the next one setting off
 var clock := -1.0          ## the check's own seconds for the traffic lights (-1: the real ones)
@@ -303,7 +303,7 @@ func _drive(c: Dictionary, dt: float) -> void:
 	else:
 		c.gap -= c.v * dt
 	want = minf(want, _halt(c.gap - STAND_OFF, 2.6))
-	if c.v < 0.1 and want < 0.1 and c.gap < LOOK:
+	if c.v < 0.1 and want < 0.1 and c.gap < watch:
 		c.wait += dt
 		c.waited = maxf(c.waited, c.wait)
 		if c.wait > WAIT_TOOT and not c.tooted and c.why == "keeper":
@@ -313,7 +313,7 @@ func _drive(c: Dictionary, dt: float) -> void:
 		c.wait = 0.0
 		c.tooted = false
 	var braking: bool = want < c.v - 0.1
-	c.v = move_toward(c.v, want, (ACCEL if want > c.v else BRAKE) * dt)
+	c.v = move_toward(c.v, want, (accel if want > c.v else BRAKE) * dt)
 	c.s += c.v * dt
 	# out at the far end; or behind one of the mountain road's cars, which stand still while the keeper is out of the car
 	if not c.get("fare", false):   # never with the keeper in it (taxi.gd)
@@ -395,7 +395,7 @@ func _look(c: Dictionary, w: Dictionary) -> float:
 		if not g.is_visible_in_tree() or manual and g != stand_in:
 			continue
 		var p := to_local(g.global_position)
-		if _flat(p, here) < LOOK + 5.0:   # someone out on the road may be about to cross its lane
+		if _flat(p, here) < watch + 5.0:   # someone out on the road may be about to cross its lane
 			who.append([p, HALF + (1.6 if life and life.react._on_road(g.global_position) else 0.35), "someone"])
 	for o in _about():
 		if o == c:
@@ -411,12 +411,12 @@ func _look(c: Dictionary, w: Dictionary) -> float:
 			for o in t.cars:
 				if is_instance_valid(o.node):
 					who.append([to_local(o.node.global_position), HALF + 1.6, "road"])
-	who = who.filter(func(q): return _flat(q[0], here) < LOOK + 6.0)
+	who = who.filter(func(q): return _flat(q[0], here) < watch + 6.0)
 	c.why = ""
 	if who.is_empty():
 		return INF
 	var k := 0.0
-	while k < LOOK:
+	while k < watch:
 		var p := at(w, c.s + NOSE + k)
 		for q in who:
 			if _flat(p, q[0]) < q[1] and absf(p.y - q[0].y) < 2.5:

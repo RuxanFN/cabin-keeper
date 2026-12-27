@@ -29,6 +29,7 @@ const INSIDE := 8.5            ## s of that seen from the seat
 const BRAKE_M := 22.0        ## m: it starts with the keeper's coach at the tunnel's mouth
 const DOOR := 0.9              ## s it takes to slide open
 const WALK := 0.95             ## m/s
+const EASE := 0.7              ## s to get walking, and to come to a stand
 const INTO := 1.7              ## s the view takes to go into the keeper's eyes
 const STEPS_SHOT := 4.6        ## s of the first view of the platform walk
 const COACH_X := -1.2          ## where the keeper's coach stands, along the platform (station space)
@@ -194,7 +195,7 @@ func stopped() -> float:
 
 ## When the keeper has walked to the end of WAY.
 func ends() -> float:
-	return stopped() + 1.0 + DOOR * 0.6 + _way_len / WALK
+	return stopped() + 1.0 + DOOR * 0.6 + _way_len / WALK + EASE
 
 
 func _move(was: float) -> void:
@@ -266,7 +267,10 @@ func _stop_u() -> float:
 
 func _walk() -> void:
 	body.visible = true
-	var s := clampf((t - stopped() - 1.0 - DOOR * 0.6) * WALK, 0.0, _way_len)
+	var all := _way_len / WALK + EASE
+	var u := clampf(t - stopped() - 1.0 - DOOR * 0.6, 0.0, all)
+	var pace := WALK * minf(1.0, minf(u, all - u) / EASE)
+	var s := pace * u * 0.5 if u < EASE else _way_len - pace * (all - u) * 0.5 if u > all - EASE else WALK * (u - EASE * 0.5)
 	var at := _station * _along(s)
 	var to := _along(minf(s + 0.35, _way_len)) - _along(maxf(0.0, minf(s, _way_len - 0.35)))
 	body.global_position = at
@@ -275,7 +279,7 @@ func _walk() -> void:
 	var dt := get_process_delta_time()
 	for j: Node3D in _rest:
 		j.quaternion = _rest[j]
-	body.person._gaiter().walk(dt, WALK if s > 0.0 and s < _way_len else 0.0)
+	body.person._gaiter().walk(dt, pace)
 	var tuck := clampf((_off_steps() + 0.6 - s) / 0.5, 0.0, 1.0)   # the way out is 0.8 m wide: arms in until they are down
 	if tuck > 0.0:
 		for i in 2:

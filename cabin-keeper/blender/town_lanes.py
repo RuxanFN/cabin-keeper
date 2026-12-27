@@ -12,7 +12,7 @@ import json, math, os, sys, random as _r
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); GODOT = os.path.join(HERE, '..', '..', 'godot')
 src = open(os.path.join(HERE, 'town_map.py'), encoding='utf-8').read(); exec(src[:src.index('def plaza_sd')])   # the plan: roads and helpers
-STEP, LANE, TOP, SIDE, BRAKE = .5, 1.55, 7.0, 1.3, 1.6   # m; m right of the middle; m/s; m/s2 sideways and braking
+STEP, LANE = .5, 1.55   # m; m right of the middle
 
 def lane(r, a, b, off=LANE):
     """Road r's right-hand lane from s = a to b (either way; a loop may run past its end)."""
@@ -57,10 +57,12 @@ for name, parts in {**ROUTES, 'taxi': TAXI}.items():
     S = np.arange(0, s[-1], STEP); P = np.stack([np.interp(S, s, P[:, 0]), np.interp(S, s, P[:, 1])], 1)
     for _ in range(6): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4   # the joins' last kinks
     T = np.gradient(P, axis=0); a = np.unwrap(np.arctan2(T[:, 1], T[:, 0])); k = np.abs(np.gradient(a)) / STEP; k = np.convolve(k, np.ones(7) / 7, 'same')
+    TOP, SIDE, BRAKE = (11.0, 2.4, 2.6) if name == 'taxi' else (7.0, 1.3, 1.6)   # m/s; m/s2 sideways and braking (taxi.gd's own): its driver knows the way
     v = np.minimum(TOP, np.sqrt(SIDE / np.maximum(k, 1e-4))); v = np.maximum(v, 2.0)
     for i in range(len(v) - 2, -1, -1): v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2 * BRAKE * STEP))
     stops = []
     for sig in json.load(open(os.path.join(GODOT, 'data', 'town_layout.json'), encoding='utf-8'))['signals']:   # a light stands beside its own approach's lane, on the right
+        if sig.get('far'): continue   # nobody stops there, it is only to be seen from the line
         d = np.hypot(P[:, 0] - sig['x'], P[:, 1] - sig['z'])
         for i in np.where((d < 3.4) & (d <= np.roll(d, 1)) & (d < np.roll(d, -1)))[0]:
             t = T[i] / np.hypot(*T[i]); q = np.array([sig['x'], sig['z']]) - P[i]

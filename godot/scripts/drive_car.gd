@@ -110,12 +110,17 @@ var _patches: Node                 ## RoadPatches on the road, while it is strea
 var _spray: Array[GPUParticles3D] = []   ## one per wheel: slush and water thrown up from the tyre   ## material name -> the duplicated lens materials that glow
 
 
+## The first night they still hang by the door (wake.gd).
+static func no_keys() -> bool:
+	return Wake.on() and not Wake.did("keys")
+
+
 func _ready() -> void:
 	add_to_group("player_car")
 	seat = Usable.new()
 	seat.radius = 3.4
-	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "E: drive")   # you can't see the road past an open hood
-	seat.used.connect(func(p): if not CarBrush.in_hand(): interact(p))
+	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "The car keys are by the door" if no_keys() else "E: drive")   # you can't see the road past an open hood
+	seat.used.connect(func(p): if not CarBrush.in_hand() and not no_keys(): interact(p))
 	add_child(seat)
 	seat.cover(self, AABB(Vector3(-1.02, 0.15, -0.6), Vector3(2.04, 1.47, 2.15)))   # the doors, windows and roof, either side
 	cam.add_to_group("chase_cam")

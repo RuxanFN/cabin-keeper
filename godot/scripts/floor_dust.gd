@@ -300,6 +300,7 @@ func sweep(p: Vector3, dir: Vector2, far: float, dt: float) -> float:
 			_d[j + 2] = minf(MOST, _d[j + 2] + move * fx * (1.0 - fy))
 			_d[j + RES.x * 2] = minf(MOST, _d[j + RES.x * 2] + move * (1.0 - fx) * fy)
 			_d[j + RES.x * 2 + 2] = minf(MOST, _d[j + RES.x * 2 + 2] + move * fx * fy)
+	_rub(Vector2(p.x, p.z), dir, HALF_D + far * 0.5)
 	_changed = true
 	var load_ := clampf(took / 40.0, 0.0, 1.0)
 	_puff.position = p + Vector3(dir.x * 0.14, 0.05, dir.y * 0.14)
@@ -543,6 +544,23 @@ func _step(who: Node3D, stride: float, half: float, _yaw: float, paw: bool) -> v
 		return
 	var dir := go.normalized()
 	_stamp(at + Vector2(-dir.y, dir.x) * half * foot, dir, paw)
+
+
+## The prints where the broom's head has just been are gone too, or they would show again in the next bank of dust.
+func _rub(at: Vector2, dir: Vector2, deep: float) -> void:
+	var dot := FLOOR.size.x / PRINT.x
+	var side := Vector2(-dir.y, dir.x)
+	var c := (at - FLOOR.position) / dot
+	var n := int(HALF_W / dot) + 2
+	var any := false
+	for y in range(maxi(0, int(c.y) - n), mini(PRINT.y, int(c.y) + n + 1)):
+		for x in range(maxi(0, int(c.x) - n), mini(PRINT.x, int(c.x) + n + 1)):
+			var o := Vector2(x + 0.5 - c.x, y + 0.5 - c.y) * dot
+			if absf(o.dot(dir)) < deep and absf(o.dot(side)) < HALF_W and _prints.get_pixel(x, y).r > 0.0:
+				_prints.set_pixel(x, y, Color.BLACK)
+				any = true
+	if any:
+		_ptex.update(_prints)
 
 
 ## A boot (sole and heel) or a paw (a pad and four toes) pressed into the dust.
