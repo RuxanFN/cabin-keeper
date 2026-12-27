@@ -86,6 +86,7 @@ var played := {}                      ## name -> count, for the checks
 var last := ""
 var hush := false                     ## guitar.gd: the record waits while you play
 var _hush := 0.0
+var busking := ""                     ## the song the old man in the bandstand plays near you (town_busker.gd)
 
 
 func _ready() -> void:
@@ -494,6 +495,8 @@ func track_name() -> String:
 
 ## The song you can hear now, or "": nothing plays, or the music is turned down to 0.
 func now_playing() -> String:
+	if busking != "":
+		return busking
 	return track_name() if _music.playing and float(GameState.settings.get("music", 0.55)) > 0.0 else ""
 
 

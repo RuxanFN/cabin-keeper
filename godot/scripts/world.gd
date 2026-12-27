@@ -692,6 +692,7 @@ func _town_checks(ok: String) -> void:
 		var gas = await town.get_node("Gas").check(car, player)
 		Engine.time_scale = pace
 		return gas)
+	await CheckRun.part("syrup", func(): return await CheckSyrup.run(road, player))   # syrup_mill.gd: in at the door, a batch, the counter
 	await CheckRun.part("roads", func(): return RoadLook.check(road, road.path, town))   # the asphalt and paint, and their baked maps still fit the models
 	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
 	await CheckRun.part("water", func(): return await _water_wrong())   # it runs downstream, its banks are solid snow
@@ -702,6 +703,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("react", func(): return await CheckTownReact.run(town.get_node("Life"), player))   # the horn, kerbs, stepping aside, storms
 	await CheckRun.part("hold", func(): return await CheckTownHold.run(town.get_node("Life"), player))   # the rod, the knitting, cups and shopping bags
 	await CheckRun.part("meet", func(): return await CheckTownMeet.run(town.get_node("Life"), player))   # regulars stopping to talk
+	await CheckRun.part("busker", func(): return await CheckBusker.run(town.get_node("Life"), player))   # town_busker.gd: Amos walks up, sits, plays, goes home
 	await CheckRun.part("homes", func(): return await CheckTownHome.run(town.get_node("Life"), player))   # house 12: the door, the room, bedtime
 	await CheckRun.part("crowd", func(): return await CheckTownLife.crowd(self, player))   # the background crowd: size by hour, out of view, the cap
 	await CheckRun.part("hall", func(): return await town.get_node("TownHall").walk_in_check(player))   # shop.gd: in through the town hall's door, the clerk's panel

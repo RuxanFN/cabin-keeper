@@ -53,6 +53,15 @@ static func hand(pad: CozyTreat, t: float) -> void:
 			pad.spout = CozyCoffee.F + Vector2(cos(t * 3.0) * r * 46.0, sin(t * 3.0) * r * 20.0)
 			pad.press(pad.lvl < (0.68 if pad.pouring else 0.5))
 
+	elif pad is CozySyrup:
+		if pad.phase == "fire":
+			if pad.hot + pad._push < 0.60:
+				pad.press(true)
+		elif pad.phase == "color":
+			if pad.shade > 0.54 and pad._wait <= 0.0:
+				pad.press(true)
+		elif pad.at < 3:
+			pad.press(pad.fill[pad.at] < CozySyrup.LINE - 0.04)
 
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
@@ -162,6 +171,7 @@ func _run() -> String:
 		return "the skillet over a dead fire says '%s'" % _prompt("skillet")
 	n["fire"] = 70.0
 	g["stock"] = 5
+	g["syrupBottles"] = 2
 	g["fishBag"] = []
 	_t.uses.skillet.interact(_player)
 	_player.global_position = _inn.to_global(Vector3(-2.7, 0.1, 2.0))
@@ -171,6 +181,8 @@ func _run() -> String:
 	var bad := await _make("skillet", "E: cook in the skillet")
 	if bad == "":
 		bad = _plate("pancakes", 3)
+	if bad == "" and SyrupMill.bottles() != 1:   # syrup_mill.gd: one of the two bottles went over them
+		bad = "pancakes left %d of 2 bottles of syrup" % SyrupMill.bottles()
 	if bad == "" and g.stock != 4:
 		bad = "pancakes left the pantry at %d of 5" % g.stock
 	if bad == "":
