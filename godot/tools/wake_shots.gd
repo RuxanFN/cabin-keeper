@@ -2,19 +2,20 @@ extends Node
 ## Dev helper: the first night's jobs in the inn, done one after another and filmed ten pictures a second.
 ## `godot --path godot -- --inn --wake-shots <out dir>`; then `town` for the grocery, `town late` for home again to the first guest. With `keys` (or `keys town`)
 ## nothing is called by name: it looks at each thing and presses E or the left button, and prints `KEYS ok / FAIL` for each.
-## `sweep` films the whole of the sweeping, walked and looked at like a player would. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
+## `pet` films Biscuit petted instead. `hearth` stops after the fire and the car keys. `sweep` films the whole of the sweeping, walked and looked at like a player would. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
 
 var dir := ""
 var _n := 0
 var _rec := ""
 var _a := 0.0
+var _every := 0.095
 var player: CharacterBody3D
 var inn: Node3D
 
 
 func _process(dt: float) -> void:
 	_a += dt
-	if _rec != "" and _a > 0.095:
+	if _rec != "" and _a > _every:
 		_a = 0.0
 		var name_ := "%s%03d.jpg" % [_rec, _n]
 		_n += 1
@@ -52,10 +53,53 @@ func press(down: bool) -> void:
 		Input.action_release("interact")
 
 
+## Biscuit patted as she stands, sits, loafs and sleeps, twice in a row the last time.
+func _pet() -> void:
+	var c := get_tree().get_first_node_in_group("cat") as Cat
+	Wake.inst.do_for_you("fire")
+	await wait(3.0)
+	for pose in ["stand", "sit", "loaf", "sleep"]:
+		c.set_process(false)
+		c.path = []
+		c.position = Vector3(0.6, 0.0, 0.4)
+		await stand(Vector3(0.75, 0.05, 1.5), Vector3(0.6, 0.35, 0.4))
+		c.face = 0.6
+		c.rotation.y = 0.6
+		c.pose = pose
+		c.timer = 30.0
+		c.set_process(true)
+		await wait(1.0)
+		_rec = "p_" + pose
+		c.pet()
+		await wait(1.0)
+		if pose == "sleep":
+			c.pet()
+			await wait(1.4)
+		await wait(1.2)
+		_rec = ""
+	var car := get_tree().get_first_node_in_group("player_car")   # and on the seat beside you
+	GameState.g.carCat = true
+	NightClock.hold = 13.0
+	GameState.g.wake.keys = true
+	player.set_physics_process(true)
+	car.interact(player)
+	await wait(2.0)
+	_rec = "p_car"
+	car.cat.pet()
+	for i in 180:   # looking at her, as the mouse would
+		car._look = Vector2(-1.3, 0.6)
+		await get_tree().process_frame
+	_rec = ""
+
+
 func _ready() -> void:
 	inn = get_parent().get_node("Inn")
 	player = get_parent().get_node("Player")
 	await wait(3.0)
+	if "pet" in OS.get_cmdline_user_args():
+		await _pet()
+		get_tree().quit()
+		return
 	if "keys" in OS.get_cmdline_user_args():
 		await _keys()
 		return
@@ -65,6 +109,18 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
 	var w := Wake.inst
+	if "envelope" in OS.get_cmdline_user_args():   # with the broom in hand: it goes down out of the way
+		w.do_for_you("fire")
+		await wait(3.0)
+		w.take_broom()
+		await idle()
+		await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
+		_rec = "e"
+		w.open_envelope()
+		await idle()
+		await wait(0.8)
+		get_tree().quit()
+		return
 	if "unpack" in OS.get_cmdline_user_args():
 		await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
 		await _unpack()
@@ -80,11 +136,22 @@ func _ready() -> void:
 	inn.get_node("Fire").set_door(false)
 	_rec = "b"
 	await stand(Vector3(0.75, 0.0, -0.75), Vector3(0.6, 0.35, -2.2), 0.5)
+	w.take_log()
+	await idle()
+	await wait(0.5)
+	await stand(Vector3(0.45, 0.0, -0.45), Vector3(0.0, 0.5, -2.6), 0.5)
 	w.use_hearth()
 	await idle()
 	w.use_hearth()
 	await idle()
 	await wait(1.2)
+	_rec = "k"
+	await stand(Vector3(2.4, 0.0, 1.75), Wake.HOOK_AT, 1.0)
+	w.take_keys()
+	await idle()
+	if "hearth" in OS.get_cmdline_user_args():
+		get_tree().quit()
+		return
 	_rec = "c"
 	await stand(Vector3(0.2, 0.0, 2.2), Vector3(0.0, 0.7, -2.4), 1.5)
 	_rec = "d"
@@ -125,10 +192,27 @@ func _sweep_film() -> void:
 			press(false)
 			await wait(0.4)
 		print("WAKE: webs left %d, frame %d" % [w.webs.left(), _n])
+	# up to a wall, held and swept; then let go of at three moments of a stroke
+	await stand(Vector3(-0.6, 0.0, 2.5), Vector3(-0.6, 0.9, 3.4), 0.8)
+	print("WAKE: at the wall, held, frame %d, short %s" % [_n, w._short])
+	press(true)
+	await wait(1.6)
+	print("WAKE: at the wall, swept, frame %d, short %s" % [_n, w._short])
+	press(false)
+	await wait(0.8)
+	await stand(Vector3(0.6, 0.0, 2.2), Vector3(0.5, 0.0, 0.9), 0.5)
+	_every = 0.03
+	for secs in [0.75, 1.0, 1.2]:
+		print("WAKE: let go after %.2f s, frame %d" % [secs, _n])
+		press(true)
+		await wait(secs)
+		press(false)
+		await wait(1.0)
+	_every = 0.095
 	press(true)
 	var t0 := Time.get_ticks_msec()
-	var at := Vector3(1.6, 0.0, 2.2)
-	var look := Vector3(1.45, 0.0, 1.2)
+	var at := Vector3(0.7, 0.0, 1.1)
+	var look := Vector3(1.4, 0.0, 1.7)
 	var last := 0
 	while not Wake.did("swept") and Time.get_ticks_msec() - t0 < 60000:
 		var dt := get_process_delta_time()
@@ -184,7 +268,7 @@ func _town() -> void:
 		await get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
-	for j in ["hello", "fire", "swept", "envelope"]:
+	for j in ["hello", "fire", "swept", "keys", "envelope"]:
 		Wake.inst.do_for_you(j)
 	GameState.g.tutStep = 1
 	await wait(3.0)
@@ -301,7 +385,8 @@ func _keys() -> void:
 		var cat: Node3D = get_tree().get_first_node_in_group("cat")
 		var c0 := inn.to_local(cat.global_position)
 		await _do("pet Biscuit", c0 + Vector3(0.9, 0.05 - c0.y, -0.3), c0 + Vector3.UP * 0.25, func(): return Wake.did("hello"))
-		await _do("the log", Vector3(0.9, 0.05, -0.5), Wake.LOG_AT, func(): return w.log_in())
+		await _do("the log", Vector3(0.9, 0.05, -0.5), Wake.LOG_AT, func(): return int(GameState.n.wood) == 1 and not w.busy)
+		await _do("the throw", Vector3(0.0, 0.05, -0.9), Vector3(0.0, 0.5, -2.6), func(): return w.log_in())
 		await _do("the match", Vector3(0.0, 0.05, -1.1), Vector3(0.0, 0.5, -2.6), func(): return Wake.did("fire"))
 		await _do("the broom", Vector3(2.2, 0.05, 1.9), Wake.BROOM_AT + Vector3.UP * 0.9, func(): return GameState.n.get("broom", false))
 		var dirt := w.dirt_left()
@@ -311,11 +396,12 @@ func _keys() -> void:
 		w._clean_up()
 		await idle()
 		await wait(1.5)
+		await _do("the car keys", Vector3(2.4, 0.05, 1.75), Wake.HOOK_AT, func(): return Wake.did("keys"))
 		await _do("the envelope", Vector3(-2.5, 0.05, -1.75), shelf, func(): return Wake.did("envelope"))
 		print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
 		get_tree().quit()
 		return
-	for j in ["hello", "fire", "swept", "envelope"]:
+	for j in ["hello", "fire", "swept", "keys", "envelope"]:
 		w.do_for_you(j)
 	var W: World = get_parent().get_node("World")
 	while W.road == null:

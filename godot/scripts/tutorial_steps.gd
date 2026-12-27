@@ -41,11 +41,13 @@ static func ada(T) -> Array:
 	var n: Dictionary = T.n()
 	return [
 		_row("hello", "paw", "Say hello", "Hello! It's me!", "Down here! Pet me!", func(): return T.cat_at(.75), func(): return Wake.did("hello")),
-		_row("fire", "flame", "Light the fire", func(): return "Now a match!" if Wake.inst.log_in() else "Brr! One log left", "Look at the hearth",
-			func(): return HEARTH_AT if Wake.inst.log_in() else Wake.LOG_AT + Vector3.UP * 0.35, func(): return Wake.did("fire")),
+		_row("fire", "flame", "Light the fire", func(): return "Now a match!" if Wake.inst.log_in() else ("Throw it in!" if int(n.wood) > 0 else "Brr! One log left"),
+			func(): return "Look at the hearth" if Wake.inst.log_in() or int(n.wood) > 0 else "Pick the log up",
+			func(): return HEARTH_AT if Wake.inst.log_in() or int(n.wood) > 0 else Wake.LOG_AT + Vector3.UP * 0.35, func(): return Wake.did("fire")),
 		_row("swept", "it_broom", func(): return "Sweep up %d/%d" % [Wake.inst.dust.done(), FloorDust.DRIFTS.size()] if Wake.inst.dust and Wake.inst.dust.done() else "Sweep up", func(): return "Hold and sweep!" if n.get("broom", false) else "So much dust!", func(): return "Sweep where it's dusty" if n.get("broom", false) else "Broom's by the door",
 			func(): return Wake.inst.dusty() if n.get("broom", false) else Wake.BROOM_AT + Vector3.UP * 1.45, func(): return Wake.did("swept")),
-		_row("bought", "basket", "Buy groceries", func(): return "Is there any food?" if not Wake.did("envelope") else ("Off to town!" if not T.in_town() else "Walt's shop is open"),
+		_row("keys", "carkeys", "Take the car keys", "We need food. To town!", "Keys by the door", func(): return Wake.HOOK_AT + Vector3(0, 0.25, -0.1), func(): return Wake.did("keys")),
+		_row("bought", "basket", "Buy groceries", func(): return "Ada left us money!" if not Wake.did("envelope") else ("Off to town!" if not T.in_town() else "Walt's shop is open"),
 			func(): return "Look in the pantry" if not Wake.did("envelope") else ("Take the car outside" if not T.in_town() else "Follow the arrow"),
 			func(): return PANTRY_AT if not Wake.did("envelope") else T.to_town(), func(): return Wake.did("bought")),
 		_row("stocked", "pantry", "Fill the pantry", func(): return "Home, with food!" if T.in_town() else "On the shelves!", func(): return "Drive us home" if T.in_town() else "Bag to the pantry",

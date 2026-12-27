@@ -31,8 +31,7 @@ static func _frames(tree: SceneTree, k := 3) -> void:
 		await tree.process_frame
 
 
-## Saved, loaded, and the inn built again from it.
-## Nothing in Pruitt's basket or his paper bag goes through a neighbour, the walls or the floor. `half`: half the floor inside, `lean`: how much wider a metre up.
+## Nothing in Pruitt's paper bag goes through a neighbour, the walls or the floor. `half`: half the floor inside, `lean`: how much wider a metre up.
 static func fits(what: String, at: Callable, half: Vector2, lean: float, floor_y: float, wall: float) -> String:
 	var B := {}
 	var why := ""
@@ -97,10 +96,22 @@ static func _dust(tree: SceneTree, inn: Node3D) -> String:
 	var front := func() -> float: return d._amount(at + Vector3(0, 0, -0.36))
 	var was: float = all.call()
 	var ahead: float = front.call()
+	var boot := Vector2(at.x, at.z - 0.1)
+	d._stamp(boot, Vector2(0, -1), false)
+	var pressed := func() -> int:   # how much of a footprint there is
+		var c := 0
+		for y in range(-12, 13):
+			for x in range(-8, 9):
+				var q := Vector2i((boot + Vector2(x, y) * 0.02 - FloorDust.FLOOR.position) / FloorDust.FLOOR.size.x * FloorDust.PRINT.x)
+				c += int(d._prints.get_pixel(q.x, q.y).r > 0.0)
+		return c
+	var trod: int = pressed.call()
 	for i in 6:
 		d.sweep(at + Vector3(0, 0, -0.04 * i), Vector2(0, -1), 0.04, 0.02)
 	var why := ""
-	if all.call() > was or all.call() < was * 0.97:
+	if trod < 20 or pressed.call() > trod / 4:
+		why = "the broom went over a footprint and left %d of %d of it" % [pressed.call(), trod]
+	elif all.call() > was or all.call() < was * 0.97:
 		why = "a push turned %.0f of dust into %.0f" % [was, all.call()]
 	elif front.call() <= ahead or d._amount(at + Vector3(0, 0, -0.1)) > 0.15:
 		why = "a push left %.2f behind it and %.2f ahead (was %.2f)" % [d._amount(at + Vector3(0, 0, -0.1)), front.call(), ahead]
@@ -146,7 +157,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	var dirt := await _dust(tree, inn)
 	if dirt != "":
 		return dirt
-	var fit := fits("the basket", ShopBasket.lie, Vector2(0.153, 0.105), 0.16, 0.008, 0.13)
+	var fit := await _rolls(tree, inn)
 	if fit == "":
 		fit = fits("the paper bag", ShopBasket.in_bag, Vector2(0.131, 0.086), 0.02, 0.007, 0.26)
 	if fit != "":
@@ -171,7 +182,23 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			var bad := await _shop(tree, inn, player, tut)
 			if bad != "":
 				return bad
+		elif job == "fire":
+			var bad := await _fire(tree)
+			if bad != "":
+				return bad
+		elif job == "keys":
+			var bad := await _keys(tree, tut)
+			if bad != "":
+				return bad
 		else:
+			if job == "hello":   # your hand comes over to pat her, and goes
+				var cat: Cat = tree.get_first_node_in_group("cat")
+				cat.pet()
+				await _frames(tree)
+				if not is_instance_valid(PatHand.one):
+					return "wake: no hand pats Biscuit"
+				if not await _until(tree, 6.0, func(): return not is_instance_valid(PatHand.one)):
+					return "wake: the hand stays on Biscuit"
 			if job in ["swept", "envelope"]:   # T with the thing on its way to your hand
 				if job == "swept":
 					Wake.inst.take_broom()
@@ -204,7 +231,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 		for j in Wake.JOBS.size():
 			if Wake.did(Wake.JOBS[j]) != (j <= i):
 				return "wake: after '%s', a save and a load, '%s' is %s" % [job, Wake.JOBS[j], Wake.did(Wake.JOBS[j])]
-		if (w.log_ == null) != Wake.did("fire") or (w.dust == null) != Wake.did("swept") or (w.envelope == null) != Wake.did("envelope"):
+		if (w.log_ == null) != Wake.did("fire") or (w.dust == null) != Wake.did("swept") or (w.envelope == null) != Wake.did("envelope") or (w.keys == null) != Wake.did("keys"):
 			return "wake: the inn loaded after '%s' does not look it" % job
 		if Wake.did("fire") and (Wake.power() != 1.0 or GameState.n.fire <= 0.0):
 			return "wake: loaded after '%s' with power %s and fire %s" % [job, Wake.power(), GameState.n.fire]
@@ -245,6 +272,79 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	return ""
 
 
+## The log: nothing happens at the hearth without it; into your hand, onto the hearth, and only then the match.
+static func _fire(tree: SceneTree) -> String:
+	var w := Wake.inst
+	var idle := func(): return not w.busy and HandMove.running == 0
+	w.use_hearth()
+	await _frames(tree, 5)
+	if w.busy or w.log_in():
+		return "wake: the hearth could be used with no log in hand"
+	w.take_log()
+	if not await _until(tree, 6.0, idle) or w._hands().held_key_now() != "wood" or w.log_.visible or int(GameState.n.wood) != 1:
+		return "wake: the log is not in your hand (%s, %s logs)" % [w._hands().held_key_now(), GameState.n.wood]
+	w.use_hearth()
+	await _frames(tree, 2)
+	if w.log_in():
+		return "wake: the log was on the hearth before you threw it"
+	if not await _until(tree, 6.0, func(): return w.log_in() and idle.call()) or int(GameState.n.wood) != 0 or Wake.did("fire"):
+		return "wake: the log thrown in: on the hearth %s, %s in hand, lit %s" % [w.log_in(), GameState.n.wood, Wake.did("fire")]
+	w.use_hearth()
+	if not await _until(tree, 12.0, func(): return Wake.did("fire") and idle.call()):
+		return "wake: the match lit nothing"
+	return ""
+
+
+## The car keys: on the slip, and no driving off without them.
+static func _keys(tree: SceneTree, tut: Tutorial) -> String:
+	var car = tree.get_first_node_in_group("player_car")
+	if tut and not TutorialSteps.ada(tut).any(func(r): return r.key == "keys" and not r.done.call()):
+		return "wake: the car keys are not on the slip"
+	if car:
+		if not car.seat.label.call().contains("keys"):
+			return "wake: without the keys the car says '%s'" % car.seat.label.call()
+		car.seat.used.emit(tree.get_first_node_in_group("player"))
+		if car.driving:
+			return "wake: you drove off without the keys"
+	Wake.inst.take_keys()
+	if not await _until(tree, 8.0, func(): return Wake.did("keys") and not Wake.inst.busy and HandMove.running == 0):
+		return "wake: the keys never reached your pocket"
+	if car and car.seat.label.call() != "E: drive":
+		return "wake: with the keys in your pocket the car says '%s'" % [car.seat.label.call() if car else ""]
+	return ""
+
+
+## What lies in the basket really rolls when it is pushed about, and nothing leaves it.
+static func _rolls(tree: SceneTree, inn: Node3D) -> String:
+	var b := BasketBox.new()
+	inn.add_child(b)
+	b.push = Vector3.DOWN * 9.8
+	for k in ShopBasket.LIST:
+		b.add(k, ShopBasket.over(k))
+		for i in 36:   # steps, not seconds: a headless run is slow
+			await tree.physics_frame
+	var out := 0.0   # m through the floor or a side
+	var far := 0.0
+	for g in [Vector3(7, -9.8, 0), Vector3(-7, -9.8, 0), Vector3(0, -9.8, 7), Vector3(0, -9.8, -7), Vector3.DOWN * 9.8]:
+		var was: Array = b.where("potatoes")
+		b.push = g
+		for i in 60:
+			await tree.physics_frame
+		for i in was.size():
+			far = maxf(far, was[i].origin.distance_to(b.where("potatoes")[i].origin))
+		for k in ShopBasket.LIST:
+			for piece in b._of[k]:
+				for c: CollisionShape3D in piece.body.find_children("*", "CollisionShape3D", false, false):
+					for v in (c.shape as ConvexPolygonShape3D).points:
+						var p: Vector3 = piece.body.transform * v / BasketBox.BIG
+						out = maxf(out, maxf(BasketBox.FLOOR - p.y, maxf(absf(p.x) - BasketBox.HALF.x, absf(p.z) - BasketBox.HALF.y) - BasketBox.LEAN * p.y))
+	print("wake: a potato rolled %.0f cm in the basket, nothing more than %.1f mm into its sides" % [far * 100.0, out * 1000.0])
+	b.queue_free()
+	if out > 0.004:   # Jolt lets bodies sink in a little
+		return "something in the basket went %.3f m through its sides" % out
+	return "" if far > 0.04 else "a hard push moved a potato in the basket %.3f m" % far
+
+
 static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -> String:
 	var c := tree.get_first_node_in_group("shop_basket") as ShopBasket
 	if c == null:
@@ -270,6 +370,10 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 			c.take(k)
 			if not await _until(tree, 8.0, func(): return not c.busy and k in c.taken):
 				return "wake: %s did not land in the basket (%s)" % [k, c.taken]
+			if k != ShopBasket.LIST[-1]:   # Walt waits for the whole list
+				c.pay()
+				if c.busy or c.paying() or not c.counter_prompt().begins_with("Still need"):
+					return "wake: with only %s in the basket the counter says '%s', paying %s" % [c.taken, c.counter_prompt(), c.paying()]
 			await _frames(tree, 2)
 			if tut and not tut.view.rows[1 + ShopBasket.LIST.find(k)].done:
 				return "wake: %s in the basket is not ticked off (%s)" % [k, tut.view]
@@ -323,7 +427,7 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 	if GameState.g.bag.size() != 4 or not "groceries" in GameState.g.togo:
 		return "wake: the bag holds %s, you carry %s" % [GameState.g.bag, GameState.g.togo]
 	var s = c.get_parent().get("_clerk")
-	if s and is_instance_valid(s.job):
+	if s and not await _until(tree, 5.0, func(): return not is_instance_valid(s.job)):
 		return "wake: Walt is still busy with you"
 	player.global_position = inn.to_global(Vector3(0, 0.1, 0.5))
 	return ""

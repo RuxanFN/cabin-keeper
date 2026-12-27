@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -869,6 +869,29 @@ def dry_leaf(p):   # a dry maple leaf blown in, curled; lying flat
     for a, r in ((-90, .012), (-62, .026), (-40, .020), (-15, .044), (8, .024), (28, .046), (50, .024), (90, .056)): P.append((r * math.cos(math.radians(a)), r * math.sin(math.radians(a))))
     P = np.array(P + [(-x, y) for x, y in P[1:-1][::-1]]); up = lambda x, y: .012 * (x / .045) ** 2 + .010 * (y / .05) ** 2 * (y > 0) + .003 * np.sin(x * 90)
     c.P(lambda x, y, z: smax(poly2(x, y, P) - .002, np.abs(z - up(x, y) - .002) - .0020, .001), lambda x, y, z: mix(lumpy(0xC2702E, 0x8E4420, .7, 40)(x, y, z), 0x6E3418, .7 * (np.minimum(np.abs(x), np.abs(np.abs(x) - np.abs(y) * .9)) < .0016)), (-.052, .052, -.016, .060, -.004, .034)); c.line([(0, -.008, .002), (.004, -.026, .003), (.002, -.040, .008)], .0018, 0x6E3418)
+
+
+@prop('keys', 'Wake_keys', .0008)
+def car_keys(p):   # the wagon's, hanging from the top of their ring (Christian, 2026-12-26): two keys and Ada's carved cat on a loop of red wool
+    c = p.part('Keys', 2400); brass = lumpy(0xE0B04E, 0xA67A28, .5, 130); steel = lumpy(0xC9D0D6, 0x8E989F, .4, 120); R = .0165
+    c.torus((0, 0, -R), R, .0017, steel, axis=1)
+    def key(ang, y, col, L, teeth):
+        with c.at((0, y, -2 * R + .002), ay=ang):
+            c.P(lambda x, y, z: smax(smax(np.hypot(x, z + .0125) - .0125, np.abs(y) - .0017, .001), .0042 - np.hypot(x, z + .0065), .0008), col, (-.014, .014, -.003, .003, -.027, .001))
+            c.box((0, 0, -.024 - L), (.0062, .0032, L + .002), col, .0010)
+            for i, w in enumerate(teeth): c.box((.0042, 0, -.024 - L + .003 + i * .0062), (w, .0030, .0036), col, .0006)
+    key(30, -.0035, brass, .042, (.007, .005, .008, .005, .007)); key(-30, .0035, steel, .036, (.005, .008, .006, .008))
+    c.rod((0, -.001, -2 * R + .002), (.001, -.008, -.046), .0015, 0xB4402E)
+    wood_ = lumpy(0xC98F52, 0x8A5A2C, .6, 60); y = -.0125   # the cat: a round head with ears and two dots for eyes
+    k = .80; F = lambda z: (z + .058) / k   # the head's own height, from its middle
+    c.P(lambda x, yy, z: smin(smax(np.hypot(x / k * .92, F(z)) - .0165, np.abs(yy - y) - .0040, .003), smax(np.abs(np.abs(x / k) - .0100) + (F(z) - .0120) * .55 - .0056, np.maximum(np.abs(yy - y) - .0036, .0095 - F(z)), .002), .002), wood_, (-.018, .018, y - .006, y + .006, -.076, -.034))
+    [c.ball((s * .0046, y - .0042, -.0568), (.0017, .0012, .0021), 0x2A1C14, .0004) for s in (1, -1)]; c.ball((0, y - .0044, -.0615), (.0018, .0012, .0013), 0xB4402E, .0004)
+@prop('keys', 'Wake_keyhook', .0014)
+def key_hook(p):   # the board by the door they hang on, its back flat on the wall at y 0; a hook in the middle, 24 mm out
+    c = p.part('Hook', 1500); W, H, T = .105, .062, .016; brass = lumpy(0xD9A648, 0x94701F, .5, 120)
+    c.box((0, -T / 2, -H * .30), (2 * W, T, H), inked(walnut(0), 'CAR', (0, -T * .8, H * .36), .021, CREAM), .007)
+    for x in (-.066, 0, .066):
+        c.ball((x, -T, -.0005), (.0085, .0040, .0085), brass, .001); c.line([(x, -T, -.0005), (x, -T - .010, -.0050), (x, -T - .018, -.0040), (x, -T - .021, .0050)], .0027, brass, .0022)
 
 
 # ================================================================ build

@@ -31,6 +31,8 @@ var keep := false       ## the hand stays on it at the end (what you hold from n
 var at := Vector3.ZERO  ## where on the thing the hand closes, in its own space, ...
 var along := Vector3.RIGHT   ## ... and what runs across the palm there
 var pose := "grip"
+var tip = null           ## where in the hand's own space it holds: between finger and thumb (null: the palm)
+var clear := false       ## what you hold already is lowered out of the way meanwhile
 var palm_up := false
 var back = null          ## the way the back of the hand faces, in the thing's space (null: up)
 var taken := Callable()    ## it is in the hand now
@@ -86,6 +88,8 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if clear and _s < 2:
+		hands.stow = maxf(hands.stow, 1.0 if in_hand or _s == 1 else smoothstep(0.0, 1.0, _t / out_t))   # cooking.gd raises them again
 	var x: Transform3D
 	var k := 1.0   ## 0 the hand at rest .. 1 on the thing
 	if _s == 0:
@@ -146,3 +150,5 @@ func _hand(x: Transform3D, k: float) -> void:
 		p += Vector3(0.2, 0.16, 0.0) * sin(k * PI)   # round the bag's edge, not through its front
 		from_at = (over as Vector3).lerp(SHOULDER, smoothstep(0.3, 0.9, _t / move_t) if _s == 1 else 1.0 - k)
 	hands._aim_arm(arm, p, from_at * side - p, x.basis.orthonormalized() * along, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else null)
+	if tip != null:
+		arm.position = p - arm.basis * (tip as Vector3)

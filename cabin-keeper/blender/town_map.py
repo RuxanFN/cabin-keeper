@@ -1267,6 +1267,9 @@ YP.out('DashCentre', DASH, gr, road_mesh); WP.out('DashStopLines', PARK, gr, roa
 for kind, p, F in SIGNS:   # clay (build_square.py square); here is the post you bump into
     g = frame('Sign_' + kind, gr); solids(g, 'SignPost', [((0, .045, 1.25), (.08, .08, 2.6))]); place(g, p[0], p[1], math.atan2(F[0], F[1]), .14); prop('Sign_' + kind, p[0], p[1], math.atan2(F[0], F[1]), .14)
 LAYOUT['signals'] = [{'x': round(float(p[0]), 3), 'z': round(float(p[1]), 3), 'yaw': round(math.atan2(F[0], F[1]), 4), 'group': g_} for p, F, g_ in SIGNALS]
+# and each one's fellow beyond its junction, turned the same way: the near one stands level with the stop line, over the roof of whoever is waiting at it
+FAR_SIGNALS = ((58, -11.3), (46, -9.8), (51.5, -.8), (142.2, -17.2), (143.5, -7.6), (124.5, -9.0), (134.3, -7.2))
+LAYOUT['signals'] += [{**s, 'x': x, 'z': z, 'far': True} for s, (x, z) in zip(LAYOUT['signals'], FAR_SIGNALS, strict=True)]
 print('TOWN_MARKS', len(YP.F), 'yellow and', len(WP.F), 'white faces,', len(SIGNS), 'signs,', len(SIGNALS), 'traffic lights')
 
 LAYOUT['place']['SquareTree'] = {'x': TREE_AT[0], 'z': TREE_AT[1], 'yaw': 0.0, 'y': .6}

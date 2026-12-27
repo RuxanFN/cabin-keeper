@@ -79,7 +79,10 @@ func _ready() -> void:
 		cart.take(k)
 		await idle()
 	if "till" in a:   # straight to the counter
-		cart.taken = ShopBasket.LIST.duplicate()
+		for k in ShopBasket.LIST:
+			cart.taken.append(k)
+			cart.box.add(k, ShopBasket.over(k))
+			await get_tree().create_timer(0.4).timeout
 		cart._select("shopbasket")
 	await stand(Vector3(0.5, 0.35, -4.05), Vector3(0.55, 1.5, -5.2))
 	cart.pay()
@@ -90,7 +93,7 @@ func _ready() -> void:
 	cart.pay()
 	while cart.till and cart.till.state != "take":
 		await get_tree().process_frame
-	await get_tree().create_timer(0.4).timeout
+	await get_tree().create_timer(3.6).timeout   # he stows the basket and waves
 	cart.pay()
 	await idle()
 	await stand(Vector3(0.0, 0.35, -3.0), Vector3(0.0, 1.5, -0.2))

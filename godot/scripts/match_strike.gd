@@ -1,7 +1,12 @@
 class_name MatchStrike
 extends Node3D
 ## Lighting the hearth by hand (wake.gd): the matchbox comes up in your left hand and a match in your right, a stroke along its side, it flares, and you
-## reach it out to the log. Lives in the hands' view space, like HandMove.
+## reach it out to the log. The match is held between finger and thumb, the box with the fingers on top and the thumb under it. Lives in the hands' view space, like HandMove.
+
+## The mittens for it (blender/keeper_arms.py, 'pinch' and 'clamp'), in their own space: where what they hold is, and which way the matchstick points.
+const PINCH := Vector3(-0.015, -0.031, -0.0105)
+const STICK := Vector3(-0.85, -0.35, -0.4)
+const CLAMP := Vector3(-0.012, -0.0158, -0.009)
 
 signal caught   ## the log has taken
 signal done     ## both hands are away again
@@ -38,8 +43,8 @@ func _ready() -> void:
 	_match = Hands.clone_item("Wake_match")
 	add_child(_box)
 	add_child(_match)
-	_al = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "flat"}, true)
-	_ar = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "grip"}, false)
+	_al = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "clamp"}, true)
+	_ar = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "pinch"}, false)
 	add_child(_al)
 	add_child(_ar)
 	_fire = Fx.flames(7, Vector2(0.004, 0.004), 0.075)
@@ -70,8 +75,8 @@ func _process(dt: float) -> void:
 	_box.transform = Transform3D(Basis.from_euler(Vector3(0.55, 0.35, 0.0)).scaled(Vector3.ONE * K), box)
 	# the match lies its head on the near side of the box, runs along it, and swings up burning
 	var lean := Basis.from_euler(Vector3(-0.35, 0.0, 0.75))
-	var side := _box.transform * Vector3(0.05, 0.018, 0.036)
-	var end := _box.transform * Vector3(-0.055, 0.018, 0.036)
+	var side := _box.transform * Vector3(-0.012, 0.015, 0.037)   # clear of the fingers on its other end
+	var end := _box.transform * Vector3(0.066, 0.015, 0.037)
 	var head := side.lerp(end, _on(DRAW, FLARE))
 	var at := M_LOW.lerp(head - lean * Vector3(0, 0.122 * K, 0), _on(0.05, DRAW - 0.05))
 	var show_ := Vector3(0.05, -0.12, -0.4)
@@ -98,10 +103,27 @@ func _process(dt: float) -> void:
 	var burn := _on(FLARE - 0.06, FLARE + 0.05) * (1.0 - _on(LIT, LIT + 0.15))
 	_glow.light_energy = burn * (0.5 + 0.2 * exp(-maxf(0.0, _t - FLARE) * 7.0) + 0.08 * sin(_t * 31.0))
 	_fire.scale = Vector3.ONE * (1.0 + 0.9 * exp(-maxf(0.0, _t - FLARE) * 6.0))
-	var lp := _box.transform * Vector3(-0.055, -0.046, 0.022)   # under it, so that the box shows
-	hands._aim_arm(_al, lp, Vector3(-0.5, -0.8, 0.0) - lp, _box.basis.orthonormalized() * Vector3.RIGHT, true, Hands.ARM_SCALE, null)
-	var rp := _match.transform * Vector3(0, 0.012, 0)
-	hands._aim_arm(_ar, rp, Vector3(0.52, -0.8, -0.08) - rp, _match.basis.orthonormalized() * Vector3.UP, false, Hands.ARM_SCALE, null)
+	# the left hand has the box by its end, from below left: its fingers point along it, a little away from you
+	var flat := _box.basis.orthonormalized() * Basis(Vector3.UP, -PI / 2.0 + 0.55)
+	_put(_al, flat, _box.transform * Vector3(-0.058, 0.015, 0.0), CLAMP * Vector3(-1, 1, 1))
+	# the right pinches the match near its foot, the forearm away to your side as far as the stick's slant in the mitten lets it
+	var stick := _match.basis.y.normalized()
+	var foot := _match.transform * Vector3(0, 0.02, 0)
+	_put(_ar, _frame(stick, Vector3(0.52, -0.8, -0.08) - foot) * _frame(STICK, Vector3.BACK).inverse(), foot, PINCH)
 	if _t >= END:
 		done.emit()
 		queue_free()
+
+
+## Turned to `x` first, and to `z` as far as that leaves it.
+static func _frame(x: Vector3, z: Vector3) -> Basis:
+	var a := x.normalized()
+	var b := (z - a * z.dot(a)).normalized()
+	return Basis(a, b, a.cross(b))
+
+
+## The mitten turned `rot`, with `held` (its own space) at `at`.
+static func _put(arm: Node3D, rot: Basis, at: Vector3, held: Vector3) -> void:
+	var k := Hands.ARM_SCALE
+	arm.basis = rot * Basis.from_scale(Vector3(-k if arm.basis.determinant() < 0.0 else k, k, k))
+	arm.position = at - rot * held * k

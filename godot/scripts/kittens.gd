@@ -86,6 +86,7 @@ func pet() -> void:
 	else:
 		cat.toast(k.name + " " + line_for(k) + ".")
 	k.hop = .45
+	PatHand.pat(cat._player(), HandMove.world(func(): return k.o.global_transform.translated(Vector3.UP * .26)))
 	k.wait = 2.5
 	Sfx.play("kitten_mew", to_global(k.o.position), 1.0, 1.0, "SFX", 3.0)
 	Sfx.play("kitten_purr", to_global(k.o.position), 1.0, 1.0, "SFX", 2.0)
