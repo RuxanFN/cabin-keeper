@@ -240,6 +240,7 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 }
 
 
@@ -254,7 +255,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.ends_with("_cradle") else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -517,7 +518,16 @@ func _light_it() -> void:
 	_light.light_energy = 1.5 * NightSky.I2E
 	_fill.light_color = Color("8fa6d8") if out else Color("d98a52")
 	_fill.light_energy = 0.25 * NightSky.I2E
-	_follow_world(p, out)
+	if out and p and get_tree().get_nodes_in_group("shop_basket").any(func(c): return c.indoors(p.global_position)):   # the grocery's lamps, not the moon
+		var shop_cam := get_viewport().get_camera_3d()
+		_light.light_color = Color("ffe0b4")
+		_light.basis = Basis.looking_at((shop_cam.global_basis.inverse() * Basis(Vector3.UP, shop_cam.global_rotation.y) * Vector3(0.3, -1.0, -0.9)).normalized())   # from over your shoulder, whichever way you face: a label is never black
+		_light.light_energy *= 1.7
+		_fill.light_color = Color("d9a672")
+		_fill.light_energy *= 3.0
+		_hemi_mat.set_shader_parameter("uHemiTop", Vector3(1.0, 0.76, 0.55) * 1.7 * NightSky.I2E)
+	else:
+		_follow_world(p, out)
 	var cam := get_viewport().get_camera_3d()
 	if held_key == "lantern" and cam:
 		if _carry_light == null:

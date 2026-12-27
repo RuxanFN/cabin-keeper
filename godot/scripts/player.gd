@@ -59,10 +59,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		# 1.0: a left click uses what the crosshair is on, like E. Only a click whose press nobody else took (a minigame, the shovel) counts.
 		if e.pressed:
 			_lmb_down = true
-		elif _lmb_down:
+			if _target is Usable and _target.takes_press() and not GameState.n.get("clickUsed", false) and not Hands.cat_in_arms():
+				_lmb_down = false   # a job you hold the button for (the pump, the pot) begins now, as with E
+				get_viewport().set_input_as_handled()
+				_target.interact(self)
+			return
+		var used: bool = GameState.n.get("clickUsed", false)   # the shovel dug or the axe rose on this press (1.0 shovelPress/chopPress)
+		GameState.n["clickUsed"] = false
+		if _lmb_down:
 			_lmb_down = false
-			var used: bool = GameState.n.get("clickUsed", false)   # the shovel dug or the axe rose on this press (1.0 shovelPress/chopPress)
-			GameState.n["clickUsed"] = false
 			var cat := Hands.cat_in_arms()
 			if cat and not used:
 				get_viewport().set_input_as_handled()
@@ -80,9 +85,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k * (-1.0 if GameState.settings.get("invY", false) else 1.0), -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
-	elif e.is_action_pressed("interact") and _target:
-		get_viewport().set_input_as_handled()   # so a car that takes you in doesn't see this same E and put you out
-		_target.interact(self)
+	elif e.is_action_released("interact"):
+		e_tool = false
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			GameState.n["clickUsed"] = false   # a tool held by E used no click: the next one counts
+	elif e.is_action_pressed("interact"):
+		e_tool = _target == null or CarBrush.in_hand()
+		if _target:
+			get_viewport().set_input_as_handled()   # so a car that takes you in doesn't see this same E and put you out
+			_target.interact(self)
 
 
 func sit(at: Vector3, yaw: float, eye: float) -> void:
@@ -169,6 +180,7 @@ func _physics_process(dt: float) -> void:
 
 
 var _lmb_down := false
+var e_tool := false   ## E is down for the tool in hand, not for something it was pressed on (Usable.tool_held)
 var qa_clicks := 0   ## left-click interactions done, for tools/qa_click.gd
 var _snow: Node = null
 var sink := 0.0                 ## how deep the legs stand in the yard's deep snow: the eye and the body drop by it (KeeperBody)

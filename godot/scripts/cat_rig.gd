@@ -11,6 +11,7 @@ const POSES := {
 	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
 	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": .80, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "ta": .5, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
 	"loaf": {"y": 0.108, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": -.22, "bl": .98, "legS": .40, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.12, "tz": -.15, "tc": -.12, "ty": .38, "ta": .6, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
+	"held": {"y": 0.13, "rz": .26, "hz": -.2, "hy": 0.0, "fl": .3, "bl": .45, "legS": .7, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .75, "tz": -.12, "tc": -.10, "ty": -.25, "ta": -.5, "sy": 0.0, "sz": 0.0, "eyes": 0.0},   # in your arms
 	"sleep": {"y": 0.112, "rz": 0.0, "hz": -0.22, "hy": 0.42, "fl": -.22, "bl": .98, "legS": .40, "hdx": .003, "hdy": -0.06, "hdz": 0.0, "tb": 0.86, "tz": -.10, "tc": -.06, "ty": -0.33, "ta": -0.6, "sy": 0.82, "sz": -0.21, "eyes": 1.0},
 	"crouch": {"y": 0.14, "rz": -.06, "hz": .16, "hy": 0.0, "fl": -.12, "bl": 0.05, "legS": 0.55, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
 	"knead": {"y": .235, "rz": -.05, "hz": .06, "hy": 0.0, "fl": .22, "bl": -.08, "legS": .9, "hdx": 0.0, "hdy": -.005, "hdz": 0.0, "tb": -.7, "tz": .1, "tc": -.3, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": -.05, "eyes": 0.0},
@@ -549,9 +550,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		legs[i].position.y = ly
 		legs[i].position.z = leg_z[i] + lz
 		if chest:
-			var up := maxf(airborne, gesture if i == 0 and act in ["groom", "bat"] else 0.0)   # off the floor: the paw follows its leg
+			var up := 1.0 if c.carried else maxf(airborne, gesture if i == 0 and act in ["groom", "bat"] else 0.0)   # off the floor: the paw follows its leg
 			set_paw(i, 1.0 - up, .8 * lc.y * gait_w + .45 * airborne + (gesture * lerpf(.5, .9, wash) if i == 0 and act == "groom" else 0.0) + (.5 * knead * maxf(0.0, sin(t * 7.0 + i * PI)) if act == "knead" and front else 0.0))
-		if not paw_points.is_empty() and airborne < 1.0:
+		if not paw_points.is_empty() and airborne < 1.0 and not c.carried:
 			var clearance := paw_height(i)
 			var adjust := clampf(-clearance, -.05, .08)
 			if adjust < 0.0:
@@ -571,7 +572,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		var yaw_to := atan2(-d.z, d.x)
 		lyaw = clampf(angle_difference(c.rotation.y, yaw_to), -1.15, 1.15)
 		lpit = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.45, .75)
-		if absf(angle_difference(c.rotation.y, yaw_to)) > 1.6 and not c.busy() and c.pose != "loaf":
+		if absf(angle_difference(c.rotation.y, yaw_to)) > 1.6 and not c.busy() and c.pose not in ["loaf", "held"]:
 			c.face = yaw_to   # turn the body round to see
 	var lk := 1.0 - exp(-dt * 5.0)
 	look.x = lerpf_(look.x, lyaw, lk)
@@ -604,7 +605,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	head.basis = xyz(hx - rx * .8, hy, hz)
 	head.position = head_base + Vector3(p.hdx, p.hdy, p.hdz)
 	# eyes: blinks at their own pace (now and then two in a row, long heavy ones when she loafs), closed when content
-	var drowsy: bool = c.pose == "loaf" and act == ""
+	var drowsy: bool = c.pose in ["loaf", "held"] and act == ""
 	var slow := act == "slowblink" and a_k > .15 and a_k < .65
 	var content: bool = sleeping or c.pet_t > 0.0 or slow or (act == "groom" and a_k < .55) or act == "yawn" \
 		or (act == "wake" and a_t > 1.6) or act == "knead"
@@ -671,6 +672,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	elif walking:
 		wa = .14
 		wf = 2.4
+	elif c.carried:   # at ease in your arms: only the tip stirs
+		wa = .08
+		wf = 1.2
 	elif c.inside() and c.dist_player() < 1.8:
 		wa = .4
 		wf = 2.3

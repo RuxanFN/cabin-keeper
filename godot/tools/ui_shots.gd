@@ -52,8 +52,8 @@ func run() -> void:
 	GameState.n["handsFree"] = true
 	for t in get_tree().get_nodes_in_group("tutorial"):
 		t.set_process(false)
-		if t.get("_card"):
-			t._card.visible = false
+		if t.get("helper"):
+			t.helper.visible = false
 	if pl:
 		pl.set_physics_process(false)
 		pl.global_position = (get_tree().get_first_node_in_group("fire") as Node3D).to_global(Vector3(0.6, 0.1, 1.4))   # in the cabin, or the HUD has no meters

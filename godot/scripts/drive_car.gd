@@ -114,8 +114,8 @@ func _ready() -> void:
 	add_to_group("player_car")
 	seat = Usable.new()
 	seat.radius = 3.4
-	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else "E: drive"   # you can't see the road past an open hood
-	seat.used.connect(interact)
+	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "E: drive")   # you can't see the road past an open hood
+	seat.used.connect(func(p): if not CarBrush.in_hand(): interact(p))
 	add_child(seat)
 	seat.cover(self, AABB(Vector3(-1.02, 0.15, -0.6), Vector3(2.04, 1.47, 2.15)))   # the doors, windows and roof, either side
 	cam.add_to_group("chase_cam")
@@ -615,8 +615,8 @@ func _physics_process(dt: float) -> void:
 		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
 		say = RoadLift.prompt(self, say)   # stopped beside a hitchhiker (road_lift.gd)
 		if trip.stalled:   # from the seat nothing else shows the engine is dead (car_trip.gd: a night stall)
-			say = "Hold W to crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
-		get_tree().call_group("hud", "show_prompt", say)
+			say = "Hold W: crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
+		get_tree().call_group("hud", "show_prompt", say, false)   # a click in the seat is a sip from the thermos
 		get_tree().call_group("hud", "set_drive_ui", view_fp, not view_fp)
 	else:
 		_set_engine(0.0)

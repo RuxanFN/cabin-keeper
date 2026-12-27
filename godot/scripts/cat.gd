@@ -6,7 +6,7 @@ extends Node3D
 ## (route), hops up to the bed, window and rocker, sits by guests, follows you, rubs your legs, climbs in your lap, does the
 ## zoomies, and brings you finds. E pets her; hold E to pick her up (the timing bar), E on a guest introduces her. Her body
 ## is cat_rig.gd, the kittens are kittens.gd. She writes `GameState.n.cat_pos` (world) every frame for Guests.
-## shortcut: no meow/purr sounds (audio PR), no arms under her when carried (she rides in front of the camera), no
+## shortcut: no meow/purr sounds (audio PR), no
 ## "Quests.event("pet")` yet (quests.gd lands in PR 12: the TODO is in `petted()`), kittens come from `GameState.g.kittens`
 ## (the night-flow PR sets it on night 13) and `sync_kittens()` makes them.
 
@@ -18,6 +18,17 @@ const BASKET_AT := Vector3(2.62, 0, -2.47)   ## Decor_catbed (InnDress.PLACES), 
 const BASKET_YAW := -.5
 const DOOR_LOOK := Vector3(1.75, .9, 3.0)
 const GRACE := .22     ## hold E: nothing shows for this long (a tap pets her)
+## In your arms: where she is from your eyes (right, up, back), then the two mittens in her own space (x: her nose, to your left;
+## z: away from you): the middle of the palm, the way the fingers point, the way the back of the hand faces
+## and, from your eyes, the way the elbow bends.
+const ARMS_AT := Vector3(.09, -.59, -.12)
+const ARMS_TURN := .5   ## rad her nose points away from you, so her bottom is tucked in under your right arm
+const CRADLE := [
+	{"at": Vector3(-.01, .20, .11), "fingers": Vector3(1, -.25, .15), "back": Vector3(0, .35, 1), "elbow": Vector3(1, .3, 0)},   # the right comes over her hip, nearly straight, and holds her to you by her far side
+	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2), "elbow": Vector3(-.8, -.8, .1)},   # the left is under her chest
+]
+const CRADLE_SCALE := 1.5
+const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 const HOLD := .75      ## ... then the bar fills and she is lifted
 const FIND_LINES := [
 	["a coin she found under the bed", "coin"],
@@ -83,6 +94,7 @@ var follow_route := false
 var wag_boost := 0.0
 var carried := false
 var _hands_were_free := false
+var _arms: Array = []           ## your two arms round her while she is carried: [the arm, its FpArm]
 var pet_count := 0
 var last_trust := -99.0
 var chat_t := 0.0
@@ -133,6 +145,7 @@ func _ready() -> void:
 	usable.radius = 1.7
 	usable.pick_radius = .4
 	usable.label = _prompt
+	usable.hold = true   # a tap pets, a hold picks up
 	usable.used.connect(func(_p): press())
 	add_child(usable)
 	var cl := CanvasLayer.new()
@@ -1437,7 +1450,7 @@ func _prompt() -> String:
 	if carried or GameState.ui_open:
 		return ""
 	var nm := cat_name()
-	return "E: pet " + nm if not wants_cat() else "E: pick up " + nm
+	return "E: pet %s (hold to pick up)" % nm if not wants_cat() else "E: pick up " + nm
 
 
 ## E pressed on her: a guest who wants to meet her makes it a pick-up at once; else tap = pet, hold = pick up.
@@ -1458,12 +1471,15 @@ func pick_up() -> void:
 	hop = {}
 	act = ""
 	following = false
-	pose = "loaf"
+	pose = "held"
+	mood = "calm"
+	look_to = "player"
+	look_t = 3.0
 	dyn = {}
 	_hold = -1.0
 	_bar.visible = false
 	get_tree().create_timer(.25).timeout.connect(meow.bind("mrrp"))
-	toast("You scoop up " + cat_name() + ". She tolerates it. Press E on a guest to introduce her, beside the car to take her for a ride, or anywhere else to set her down.")
+	toast("You scoop up " + cat_name() + ". She tolerates it. E or click on a guest to introduce her, beside the car to take her for a ride, or anywhere else to set her down.")
 
 
 func put_down(near = null) -> void:
@@ -1536,26 +1552,55 @@ func use_arms() -> void:
 		put_down()
 
 
+## Lying across your arms, below your eyes, her head to your left; the arms run from your shoulders to the CRADLE holds.
+func _ride() -> void:
+	var pl := _player()
+	if _arms.is_empty():
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # she keeps up with the drawn camera
+		for i in 2:
+			var a: Node3D = pl.hands._make_arm({"pose": "cradle", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": CRADLE_SCALE}, i == 1)
+			add_child(a)
+			_arms.append([a, FpArm.make(a)])
+	var eye: Transform3D = pl.cam.get_global_transform_interpolated()
+	var yaw := Basis(Vector3.UP, eye.basis.get_euler().y)
+	top_level = true
+	global_position = eye.origin + yaw * ARMS_AT
+	face = yaw.get_euler().y + PI - ARMS_TURN
+	rotation.y = face
+	pose = "held"
+	speed = 0.0
+	for i in 2:
+		var arm: Node3D = _arms[i][0]
+		var side := 1.0 - 2.0 * i
+		var h: Dictionary = CRADLE[i]
+		var z: Vector3 = -(h.fingers as Vector3).normalized()
+		var x: Vector3 = (h.back as Vector3).cross(z).normalized()
+		arm.transform = Transform3D(Basis(x * side, z.cross(x), z) * CRADLE_SCALE, h.at)
+		var sh := eye.origin + yaw * (SHOULDER * Vector3(side, 1, 1))
+		var wrist := arm.global_transform * Vector3(0, 0, FpArm.WRIST)
+		_arms[i][1].reach(FpArm.elbow_at(wrist, sh, yaw * (h.elbow as Vector3), CRADLE_SCALE), sh)
+
+
+func _let_go() -> void:
+	for a in _arms:
+		a[0].queue_free()
+	_arms = []
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	reset_physics_interpolation()
+
+
 # ---------------------------------------------------------------- frame
 
 func _process(dt: float) -> void:
 	_clock += dt
 	var playing := not GameState.ui_open and Engine.get_physics_frames() > 3   # the floor grid needs the colliders in
 	_shadow.visible = not carried
-	if carried:   # in your arms, just below eye level
-		var pl := _player()
-		var cam: Camera3D = pl.cam
-		var fwd := -cam.global_basis.z
-		fwd.y = 0.0
-		fwd = fwd.normalized()
-		top_level = true
-		global_position = cam.global_position + fwd * .55 - Vector3.UP * .74
-		face = pl.global_rotation.y + PI   # across your arms, head to the left
-		rotation.y = face
-		pose = "loaf"
-		speed = 0.0
+	if carried:
+		_ride()
+	elif not _arms.is_empty():
+		_let_go()
 	_hold_step(dt)
-	if playing:
+	if playing and not carried:   # in your arms she stays put: her brain sent her walking, hopping and washing there
 		brain(dt, _clock)
 	update_find()
 	var walking := false
@@ -1664,7 +1709,7 @@ func _publish() -> void:
 func _hold_step(dt: float) -> void:
 	if _hold < 0.0:
 		return
-	if Input.is_action_pressed("interact") and not GameState.ui_open:
+	if Usable.held() and not GameState.ui_open:
 		_hold += dt
 		if _hold >= HOLD:
 			pick_up()

@@ -64,6 +64,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
+	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
@@ -249,6 +250,18 @@ func _ready() -> void:
 		var sl: Node = load("res://tools/snow_shots.gd").new()
 		sl.dir = args[args.find("--snow-look-shots") + 1]
 		add_child(sl)
+	if "--snow-weather" in args:   # the snow in every weather (tools/snow_weather_shots.gd)
+		var sw: Node = load("res://tools/snow_weather_shots.gd").new()
+		sw.dir = args[args.find("--snow-weather") + 1]
+		add_child(sw)
+	if "--snow-melt" in args:   # the bonfire's bowl, the chimney, the lanterns (tools/snow_melt_shots.gd)
+		var sm: Node = load("res://tools/snow_melt_shots.gd").new()
+		sm.dir = args[args.find("--snow-melt") + 1]
+		add_child(sm)
+	if "--snow-heap" in args:   # the snow lying on things as the night goes on (tools/snow_heap_shots.gd)
+		var hs: Node = load("res://tools/snow_heap_shots.gd").new()
+		hs.dir = args[args.find("--snow-heap") + 1]
+		add_child(hs)
 	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
@@ -273,6 +286,10 @@ func _ready() -> void:
 		var rms: Node = load("res://tools/room_shots.gd").new()
 		rms.dir = args[args.find("--room-shots") + 1]
 		add_child(rms)
+	if "--trailer-shots" in args:   # the Steam trailer's footage (tools/trailer_shots.gd)
+		var trs: Node = load("res://tools/trailer_shots.gd").new()
+		trs.dir = args[args.find("--trailer-shots") + 1]
+		add_child(trs)
 	if "--vinyl-shots" in args:   # the record shelf and the player (tools/vinyl_shots.gd)
 		var vs: Node = load("res://tools/vinyl_shots.gd").new()
 		vs.dir = args[args.find("--vinyl-shots") + 1]
@@ -386,6 +403,10 @@ func _ready() -> void:
 		var flag := "--qa-town" if "--qa-town" in args else "--qa-town-life"
 		qt.dir = args[args.find(flag) + 1]
 		add_child(qt)
+	if "--wake-shots" in args:   # the first night's jobs, one after another (tools/wake_shots.gd)
+		var wk: Node = load("res://tools/wake_shots.gd").new()
+		wk.dir = args[args.find("--wake-shots") + 1]
+		add_child(wk)
 	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
 		var qd: Node = load("res://tools/qa_food.gd").new()
 		qd.dir = args[args.find("--qa-food") + 1]
@@ -400,6 +421,8 @@ func _ready() -> void:
 		add_child(qe)
 	if "--qa-click" in args and not by_car:
 		add_child(load("res://tools/qa_click.gd").new())
+	if "--qa-keys" in args and not by_car:
+		add_child(load("res://tools/qa_keys.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
 	if "--qa-voices" in args and not by_car:   # sit people down and hear them talk (tools/qa_voices.gd)
@@ -486,6 +509,17 @@ func _check_dress() -> void:
 	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
 	if bad != "":
 		CheckRun.fail("snow dress: " + bad)
+	for l in get_children():
+		if l is SnowLook:
+			bad = l.check()
+			if bad != "":
+				CheckRun.fail("snow weather: " + bad)
+	bad = ($Inn/Bonfire as Bonfire).check()
+	if bad != "":
+		CheckRun.fail("bonfire snow: " + bad)
+	bad = (car.brush as CarBrush).check()
+	if bad != "":
+		CheckRun.fail("car snow: " + bad)
 	bad = ($Inn/Winter as Winter).check()
 	if bad != "":
 		CheckRun.fail("winter: " + bad)

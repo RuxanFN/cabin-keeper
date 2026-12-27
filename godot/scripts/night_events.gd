@@ -90,4 +90,4 @@ static func challenge_done(guests: Array) -> bool:
 ## 1.0 powerOn(): false while the iced line is down.
 static func power_on() -> bool:
 	var o = GameState.n.get("outage")
-	return not (o is Dictionary and o.out)
+	return not (o is Dictionary and o.out) and not Wake.asleep()

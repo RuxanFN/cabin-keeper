@@ -6,10 +6,12 @@ extends Node3D
 ## keeper says the order aloud and the food is in their hands (town_food.gd). This node is where the menu lies.
 
 const BOARDS := preload("res://assets/models/menus.glb")
+const FAIR := ["fair", "popcart"]   ## the carnival's (carnival.gd), whose boards are in its own TownFood.FAIR
 ## Where each menu lies, in the shop's own space: clear of the till and whatever else is on that counter (`wrong`).
 const LIES := {
 	"diner": [Vector3(-0.2, 1.654, -4.36), 0.0], "cafe": [Vector3(0.3, 1.421, -5.12), 0.0], "bakery": [Vector3(-0.185, 1.341, -3.3), 0.0],
 	"icecream": [Vector3(-0.05, 1.421, -5.2), 0.0], "burger": [Vector3(-0.7, 1.117, -5.55), 0.0], "pizza": [Vector3(2.04, 1.357, -6.12), 0.0],
+	"fair": [Vector3(0.55, 1.10, 1.22), 0.0], "popcart": [Vector3(0.405, 0.985, 0.03), 0.0],
 	"cinema": [Vector3(3.52, 1.116, -2.75), -PI / 2], "gas": [Vector3(-2.6, 1.266, -2.1), PI / 2]}
 const PAGE := Rect2(-0.098, -0.088, 0.196, 0.236)   ## build_food.py's PAGE on the board, x across and z down it
 const PAGE_UP := 0.0132      ## just over the board's blank page
@@ -61,7 +63,7 @@ func _ready() -> void:
 
 
 func _make_board(paper: Material) -> Node3D:
-	var all := BOARDS.instantiate()
+	var all: Node = (load(TownFood.FAIR) if kind in FAIR else BOARDS).instantiate()
 	var b := all.find_child("Menu_" + kind, true, false) as Node3D
 	b.get_parent().remove_child(b)
 	b.owner = null

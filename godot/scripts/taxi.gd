@@ -101,7 +101,7 @@ func _ready() -> void:
 	use = Usable.new()
 	use.radius = 2.2
 	use.pick_radius = 1.1
-	use.label = func(): return "Take the taxi to the inn" if state == "wait" else ""
+	use.label = func(): return "E: take the taxi to the inn" if state == "wait" else ""
 	use.used.connect(func(_p): _go("board"))
 	use.position = Vector3(0.9, 0.9, 1.08)
 	n.add_child(use)
@@ -365,7 +365,7 @@ func _talk(dt: float) -> void:
 	if state == "ride" and _said + 1 < LINES.size() and car.s / float(ways.taxi.stops[-1].s) > LINES[_said + 1][0]:
 		_said += 1
 		_say(LINES[_said][1])
-	sub.type(dt, CPS)
+	sub.type(dt, CPS, TalkType.voice(NAME))
 	if sub.typed():
 		_hush -= dt
 	sub.modulate.a = move_toward(sub.modulate.a, 1.0 if _hush > 0.0 else 0.0, dt * 3.0)

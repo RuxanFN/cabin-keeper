@@ -105,6 +105,9 @@ const REGULARS: Array[Dictionary] = [
 	{"key": "bram", "name": "Bram Holt", "role": "Snowplough driver", "trait": "tired", "home": "home_house01",
 		"look": {"tripo": "bram", "coat": 0xD08A2A, "trim": 0x3A3A3A, "pants": 0x34343E, "boots": 0x2A2420, "skin": 0x9A6A4A, "hair": 0x1E1612, "hairStyle": "short", "mustache": true, "hat": "beanie", "hatColor": 0x2E3A5A, "scale": 1.08},
 		"day": [[5.0, "home_house01", "bed"], [10.0, "home_house01", "up"], [10.5, "home_house01", "breakfast"], [12.0, "bakery_counter", "buy"], [14.0, "home_house01", "home"], [16.45, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"], [28.0, "home_house01", "bed"]]},
+	{"key": "amos", "name": "Amos Fenn", "role": "Plays in the bandstand", "trait": "tuneful", "home": "home_house01",   # only some days: `where`
+		"look": {"tripo": "syrup_amos", "coat": 0x9C5432, "trim": 0xD29A34, "pants": 0x4E5566, "boots": 0x6E4A30, "skin": 0xE3B28E, "hair": 0xE2DED6, "hairStyle": "short", "mustache": true, "scale": 0.98},
+		"day": [[5.0, "home_house01", "bed"], [7.0, "home_house01", "up"], [7.5, "home_house01", "breakfast"], [9.0, "bandstand", "play"], [12.5, "home_house01", "home"], [14.25, "bandstand", "play"], [20.75, "home_house01", "home"], [25.0, "home_house01", "bed"]]},
 ]
 
 
@@ -207,6 +210,8 @@ static func where(f: Dictionary, hour: float, walk_hours: Callable) -> Dictionar
 		return {"place": "garage_clerk", "walking": false, "from": "garage_clerk", "to": "garage_clerk", "t": 1.0}
 	if f.has("guest") and staying(f.guest):
 		return {"place": f.home, "walking": false, "from": f.home, "to": f.home, "t": 1.0}
+	if f.key == TownBusker.KEY and not TownBusker.out():
+		return {"place": f.home, "walking": false, "from": f.home, "to": f.home, "t": 1.0}
 	var day: Array = f.day
 	var i := -1
 	while i + 1 < day.size() and float(day[i + 1][0]) <= hour:
@@ -254,6 +259,10 @@ const LINES := {
 		"stranger": ["Mm? Sorry. Long night of ploughing."],
 		"hello": ["Road's clear up to yours. Mostly."],
 		"known": ["{name}. I'd shake your hand, but mine's still thawing.", "I'm {doing}. Then bed. Probably."]},
+	"tuneful": {
+		"stranger": ["Evening, friend. Pull up a bit of railing.", "I play most days, when my fingers agree to it and the wind doesn't."],
+		"hello": ["Back again? Then I must be doing something right.", "Any you'd like to hear, just hum it. I know the old ones."],
+		"known": ["{name} Fenn, forty years on the river boats and never once in tune with the whistle.", "This old thing has crossed more mountains than your car has.", "I'm {doing}. Stay for the next one."]},
 }
 
 ## What a regular says about the snow when stopped with the shovel in their hands, by trait: [any morning, after a blizzard].
@@ -277,7 +286,7 @@ const DOING := {
 	"parts": ["off to the hardware shop", "after a part for the plough"], "fuel": ["off to the gas station", "fuelling up"],
 	"work": ["off to work", "working"], "lunch": ["off for a bite", "having a bite to eat"],
 	"up": ["getting up", "just up"], "breakfast": ["heading home for breakfast", "having breakfast"],
-	"bed": ["off to bed", "asleep"],
+	"bed": ["off to bed", "asleep"], "play": ["off to the bandstand", "playing a few old songs"],
 	"shovel": ["off to clear the walk", "clearing the walk"], "sweep": ["off to work", "sweeping the step"],
 }
 

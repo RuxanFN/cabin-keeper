@@ -52,9 +52,13 @@ func _ready() -> void:
 	pantry.radius = 1.7
 	pantry.pick_radius = 0.9
 	pantry.pick_height = 1.0
-	pantry.label = func(): return "E: unpack the crate" if GameState.n.get("crate") else ("" if TownFood.pile("togo").is_empty() else "E: put away the food from town")
+	pantry.label = func(): return "E: unpack the crate" if GameState.n.get("crate") else ShopBasket.unpack_label() if "groceries" in TownFood.pile("togo") else (Wake.pantry_label() if Wake.on() else "") if TownFood.pile("togo").is_empty() else ("" if TownFood.pile("togo").is_empty() else "E: put away the food from town")
 	pantry.used.connect(func(_p):
-		if not unpack_crate() and not TownFood.pile("togo").is_empty():
+		if Wake.on() and not Wake.did("envelope") and TownFood.pile("togo").is_empty():
+			Wake.inst.open_envelope()
+		elif not GameState.n.get("crate") and "groceries" in TownFood.pile("togo"):
+			ShopBasket.unpack()
+		elif not unpack_crate() and not TownFood.pile("togo").is_empty():
 			Sfx.play("wood")
 			_stocked(TownFood.stock_up()))
 	add_child(pantry)

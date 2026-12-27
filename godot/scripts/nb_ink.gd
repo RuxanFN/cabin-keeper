@@ -1,7 +1,7 @@
 class_name NbInk
 extends RefCounted
 ## Pen and paper for the notebook's pages (1.0 "The keeper's notebook": the canvas helpers nbRule, nbWrap, nbBox, nbTick,
-## nbSprite, nbTitle, nbHead...). One NbInk wraps the CanvasItem a page is drawn on; all numbers are 1.0's, in page
+## nbTitle, nbHead...). One NbInk wraps the CanvasItem a page is drawn on; all numbers are 1.0's, in page
 ## pixels (768 x 1076, rendered at RES x). Text is written from its baseline, like canvas fillText.
 
 const W := 768
@@ -10,15 +10,15 @@ const RES := 2
 const TOP := 158
 const LH := 62
 const ROWS := 13
-const FS := {"title": 54, "head": 42, "body": 37, "small": 28}   ## NB_FS
-const INK := Color("1F2642")
-const BROWN := Color("4A2C1C")
-const PENCIL := Color(56.0 / 255.0, 50.0 / 255.0, 46.0 / 255.0, 0.95)
-const RED := Color("A23A30")
-## NB_FONT: 1.0 asks for a handwriting face. SystemFont takes the first of these the machine has, else Godot's default.
-const FACES := ["Segoe Print", "Ink Free", "Bradley Hand", "Comic Sans MS"]
-
-static var _fonts := {}
+const FS := {"title": 68, "head": 50, "body": 44, "small": 36}
+const INK := Color("2B2925")       ## graphite, pressed hard
+const BROWN := Color("1F1D1A")     ## titles and names
+const PENCIL := Color("57534A")    ## the lighter hand: asides and counts
+const FAINT := Color("57534A", 0.4)
+const RED := Color("9C3A26")       ## only for what needs you now
+## Kalam (OFL). Preloaded, not load()ed per call: a font nobody holds is freed with its glyphs, and pages drawn once show blocks.
+const FACE := preload("res://assets/fonts/kalam-latin-400-normal.woff2")
+const FACE_BOLD := preload("res://assets/fonts/kalam-latin-700-normal.woff2")
 
 var c: CanvasItem
 var alpha := 1.0   ## a line being written in fades up (1.0 clips it left to right)
@@ -29,16 +29,10 @@ func _init(canvas_item: CanvasItem) -> void:
 
 
 static func font(bold := false) -> Font:
-	if not _fonts.has(bold):
-		var f := SystemFont.new()
-		f.font_names = PackedStringArray(FACES)
-		f.font_weight = 600 if bold else 400
-		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-		_fonts[bold] = f
-	return _fonts[bold]
+	return FACE_BOLD if bold else FACE
 
 
-## nbRule(k): the baseline for writing on row k (row 0 is the second ruled line: the first is left clear under the title).
+## nbRule(k): the baseline for writing on row k (row 0 is clear of the title).
 static func rule(k: int) -> float:
 	return TOP + (k + 1) * LH - 10
 
@@ -51,8 +45,8 @@ static func wob(key: String) -> float:
 	return float(h % 1000) / 1000.0
 
 
-static func margins(side: int) -> Vector2:   ## nbMargins: a wide outer margin, where the thumbs rest
-	return Vector2(114, W - 80) if side == 0 else Vector2(124, W - 96)
+static func margins(side: int) -> Vector2:   ## nbMargins: a wider outer margin, where the thumbs rest
+	return Vector2(96, W - 70) if side == 0 else Vector2(74, W - 92)
 
 
 static func tw(s: String, size: float, bold := false) -> float:
@@ -103,21 +97,15 @@ static func quad(a: Vector2, m: Vector2, b: Vector2, n := 14) -> PackedVector2Ar
 	return p
 
 
-## The page's title above the first ruled line, underlined once by hand; an aside in pencil on the right (nbTitle).
+## The page's title, underlined once by hand; an aside in pencil on the right (nbTitle).
 func title(s: String, side: int, sub := "") -> void:
 	var m := margins(side)
 	var w := wob(s)
-	text(s, m.x, 120, FS.title, BROWN, true)
+	text(s, m.x, 116, FS.title, BROWN, true)
 	var t := tw(s, FS.title, true)
-	poly(quad(Vector2(m.x, 134), Vector2(m.x + t / 2, 140 + w * 4), Vector2(m.x + t + 10, 131)), Color(0.29, 0.17, 0.11, 0.6), 3)
+	poly(quad(Vector2(m.x, 134), Vector2(m.x + t / 2, 141 + w * 4), Vector2(m.x + t + 10, 131)), PENCIL, 3)
 	if sub != "":
-		text(sub, m.y, 120, FS.small, PENCIL, false, 2)
-
-
-func head(s: String, left: float, y: float, w: float) -> void:   ## nbHead
-	text(s, left, y, FS.head, BROWN, true)
-	var t := tw(s, FS.head, true)
-	line(Vector2(left - 2, y + 7), Vector2(left + t + 6, y + 5 + w * 3), Color(0.29, 0.17, 0.11, 0.45), 2.5)
+		text(sub, m.y, 116, FS.small, PENCIL, false, 2)
 
 
 ## nbBox: a hand-drawn square, never quite square.
@@ -143,24 +131,8 @@ func tick(cx: float, cy: float, k: float, sc := 1.0) -> void:
 	poly(p, INK, 5 * maxf(sc, 0.6))
 
 
-func arrow(cx: float, cy: float) -> void:   ## nbArrow
-	poly(quad(Vector2(cx - 14, cy + 1), Vector2(cx - 4, cy - 2), Vector2(cx + 10, cy), 8), RED, 3)
-	poly(PackedVector2Array([Vector2(cx + 2, cy - 7), Vector2(cx + 11, cy), Vector2(cx + 2, cy + 7)]), RED, 3)
-
-
-func snowflake(cx: float, cy: float, r: float) -> void:   ## nbSnowflake
-	var k := Color(80 / 255.0, 110 / 255.0, 150 / 255.0, 0.55)
-	for i in 6:
-		var a := i * PI / 3.0
-		var e := Vector2(cx, cy) + Vector2(cos(a), sin(a)) * r
-		line(Vector2(cx, cy), e, k, 2.5)
-		var m := Vector2(cx, cy) + Vector2(cos(a), sin(a)) * r * 0.6
-		line(m, m + Vector2(cos(a + 0.7), sin(a + 0.7)) * r * 0.3, k, 2.5)
-		line(m, m + Vector2(cos(a - 0.7), sin(a - 0.7)) * r * 0.3, k, 2.5)
-
-
 func pine(cx: float, cy: float, h: float) -> void:   ## nbPine
-	var k := Color(70 / 255.0, 110 / 255.0, 70 / 255.0, 0.55)
+	var k := FAINT
 	var p := PackedVector2Array([
 		Vector2(cx, cy - h), Vector2(cx - h * .32, cy - h * .45), Vector2(cx - h * .12, cy - h * .48), Vector2(cx - h * .45, cy),
 		Vector2(cx + h * .45, cy), Vector2(cx + h * .12, cy - h * .48), Vector2(cx + h * .32, cy - h * .45), Vector2(cx, cy - h)])
@@ -168,79 +140,48 @@ func pine(cx: float, cy: float, h: float) -> void:   ## nbPine
 	line(Vector2(cx, cy), Vector2(cx, cy + h * .22), k, 2.5)
 
 
-## nbSprite: a pixel sprite from the game's own set (assets/px), a whole number of paper pixels per sprite pixel so it stays crisp.
-## A sprite as a texture made in code: the page canvases are drawn once inside a SubViewport, where an imported texture that has
-## not been on screen yet can draw as a blank white square (the carrot, turnip and barley on the Recipes page).
-static var _sprites := {}
+## A pixel icon from the game's own set (assets/px), a whole number of paper pixels per sprite pixel. Drawn from a texture made
+## in code, enlarged there so it stays crisp: an imported one that has not been on screen yet can draw as a blank square here.
+static var _icons := {}
 
 
-static func _sprite_tex(path: String) -> Texture2D:
-	if not _sprites.has(path):
-		_sprites[path] = ImageTexture.create_from_image((load(path) as Texture2D).get_image())
-	return _sprites[path]
+func icon(name: String, cx: float, cy: float, size: float, faded := false) -> void:
+	var img := (load("res://assets/px/%s.png" % name) as Texture2D).get_image()
+	var s := int(maxf(1.0, roundf(size / img.get_width()))) * img.get_width()
+	var key := "%s %d" % [name, s]
+	if not _icons.has(key):
+		img = img.duplicate()   # headless, get_image() is the texture's own image, not a copy
+		if img.is_compressed():
+			img.decompress()
+		img.resize(s * RES, s * RES * img.get_height() / img.get_width(), Image.INTERPOLATE_NEAREST)
+		_icons[key] = ImageTexture.create_from_image(img)
+	var sz := Vector2(_icons[key].get_size()) / RES
+	c.draw_texture_rect(_icons[key], Rect2((Vector2(cx, cy) - sz / 2).round(), sz), false, Color(0.78, 0.74, 0.7, 0.5) if faded else Color.WHITE)
 
 
-func sprite(name: String, cx: float, cy: float, size: float, faded := false) -> void:
-	var path := "res://assets/px/%s.png" % name
-	if not ResourceLoader.exists(path):
-		return
-	var t := _sprite_tex(path)
-	var s: float = maxf(1.0, roundf(size / t.get_width())) * t.get_width()
-	var tint := Color(0.78, 0.74, 0.7, 0.5) if faded else Color.WHITE   # 1.0: .5 alpha, grayscale + sepia
-	tint.a *= alpha
-	c.draw_texture_rect(t, Rect2(roundf(cx - s / 2), roundf(cy - s / 2), s, s), false, tint)
+## A line or more of writing from baseline `y`, wrapped to `w`, at most `maxl` lines. Returns the baseline after it.
+func para(s: String, x: float, y: float, w: float, size: float, k: Color, maxl := 3, bold := false) -> float:
+	for l in wraps(s, w, size, bold).slice(0, maxl):
+		text(l, x, y, size, k, bold)
+		y += size * 1.25
+	return y
 
 
-## nbSteps: numbered steps, one ruled line each (a long one runs on); smaller writing if they would run off the page.
-func steps(list: Array, left: float, right: float, row: int) -> int:
-	var fs: float = FS.body * 0.86
-	while fs > 22 and row + list.reduce(func(n, st): return n + wraps(st, right - left - 44, fs, true).size(), 0) > ROWS:
-		fs -= 1
+## Numbered steps (nbSteps), a clear gap between them.
+func steps(list: Array, left: float, y: float, right: float) -> float:
 	for i in list.size():
-		var lines: Array = wraps(list[i], right - left - 44, fs, true)
-		text("%d." % (i + 1), left, rule(row), fs, BROWN, true)
-		for j in lines.size():
-			text(lines[j], left + 40, rule(row + j), fs, INK, true)
-		row += lines.size()
-	return row
-
-
-func red_note(s: String, left: float, right: float, row: int) -> int:   ## nbRedNote
-	var l: Array = wraps(s, right - left, FS.small)
-	for i in l.size():
-		text(l[i], left, rule(row + i), FS.small, RED)
-	return row + l.size()
-
-
-func pencil(s: String, left: float, right: float, row: int, maxl := 3) -> int:   ## nbPencil
-	var l: Array = wraps(s, right - left, FS.small).slice(0, maxl)
-	for i in l.size():
-		text(l[i], left, rule(row + i), FS.small, PENCIL)
-	return row + l.size()
-
-
-func locked(s: String, left: float, right: float, row: int) -> int:   ## nbLocked: "not learned yet" in a dashed box
-	var l: Array = wraps(s, right - left - 30, FS.small)
-	var top := rule(row) - 34
-	var h: float = l.size() * LH - 4.0
-	var r := Rect2(left - 6, top, right - left + 6, h)
-	var k := Color(0.29, 0.17, 0.11, 0.55)
-	c.draw_dashed_line(r.position, Vector2(r.end.x, r.position.y), col(k), 2.5, 9.0)
-	c.draw_dashed_line(Vector2(r.end.x, r.position.y), r.end, col(k), 2.5, 9.0)
-	c.draw_dashed_line(r.end, Vector2(r.position.x, r.end.y), col(k), 2.5, 9.0)
-	c.draw_dashed_line(Vector2(r.position.x, r.end.y), r.position, col(k), 2.5, 9.0)
-	for i in l.size():
-		text(l[i], left + 12, rule(row + i), FS.small, BROWN)
-	return row + l.size()
+		text("%d" % (i + 1), left, y, FS.head, PENCIL, true)
+		y = para(list[i], left + 52, y, right - left - 52, FS.body, INK) + 24
+	return y
 
 
 ## A button: an inked box with a label, right edge at `cx`. Returns its rect (page pixels) for the click map.
 func button(label: String, cx: float, cy: float, armed: bool) -> Rect2:
 	var w := tw(label, FS.small, true) + 30
-	var r := Rect2(cx - w, cy - 32, w, 44)
-	c.draw_rect(r, col(Color(0.635, 0.227, 0.188, 0.12) if armed else Color(0.47, 0.35, 0.2, 0.08)))
+	var r := Rect2(cx - w, cy - 38, w, 54)
+	c.draw_rect(r, col(Color(RED, 0.12) if armed else Color(INK, 0.06)))
 	var k := RED if armed else INK
 	poly(PackedVector2Array([r.position + Vector2(2, 0), Vector2(r.end.x, r.position.y + 1), Vector2(r.end.x - 1, r.end.y),
 		Vector2(r.position.x, r.end.y - 1), r.position + Vector2(2, 0)]), k, 2.5)
-	text(label, r.position.x + 15, r.position.y + 31, FS.small, k, true)
+	text(label, r.position.x + 15, r.position.y + 39, FS.small, k, true)
 	return r

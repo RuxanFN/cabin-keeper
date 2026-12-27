@@ -1,7 +1,7 @@
 class_name TreatPads
 extends Control
 ## Shows the one CozyTreat pad that is up (skillet, bread, toast, pie, coffee, or the choice before one) and gives it the mouse.
-## Treats (treats.gd) starts one with `open` and is called back with its result. Walk away and it is put down, nothing used up.
+## Its host (treats.gd, syrup_mill.gd) starts one with `open` and is called back with its result. Walk away and it is put down, nothing used up.
 
 const HOLD := 0.55          ## a finished pad stays up this long
 
@@ -10,7 +10,7 @@ var _at := Vector3.ZERO     ## the place it is played at, in the inn's coordinat
 var _done: Callable
 var _hold := 0.0
 var _lh := 38.0
-var tr: Treats
+var host: Node3D             ## who has it (treats.gd, syrup_mill.gd): its `near` and `note`
 
 
 func _ready() -> void:
@@ -53,9 +53,9 @@ func _process(dt: float) -> void:
 				if not p is CozyPick:
 					Sfx.play("pad_close")
 				_done.call(p)   # may open the next one
-		elif not tr.near(_at, 2.6):
+		elif not host.near(_at, 2.6):
 			close()
-			tr.note("You leave it for later.")
+			host.note("You leave it for later.")
 	queue_redraw()
 
 

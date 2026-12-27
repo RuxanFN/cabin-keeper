@@ -5,7 +5,7 @@ extends RefCounted
 
 const D := preload("res://data/guests_data.gd")
 const QD := preload("res://data/quests_data.gd")
-const LOG_PER_PAGE := 3
+const LOG_PER_PAGE := 4
 const QUEST_PER_PAGE := 2
 const FISH_PER_PAGE := 2
 const PHOTOS_PER_PAGE := 2
@@ -57,7 +57,7 @@ static func recipe_keys() -> Array:
 ## nbBookPages(): every page, two to a spread, each with the tab it belongs to. `n` is the page number.
 static func book_pages() -> Array:
 	var P := [{"tab": 0, "kind": "jobs"}, {"tab": 0, "kind": "guests"}]
-	var R := []
+	var R := [{"tab": 1, "kind": "cooking"}]   # how to cook, once; the recipes only say what goes in
 	for k in recipe_keys():
 		R.append({"tab": 1, "kind": "recipe", "k": k})
 	R.append({"tab": 1, "kind": "cookies"})
@@ -112,7 +112,7 @@ static func _can_sleep() -> bool:
 	return nf != null and nf.can_sleep()
 
 
-## nbJobs(): tonight's jobs, { key, text, sub?, kind: head|task|guest|need|note|next, state: todo|done|failed }.
+## nbJobs(): tonight's jobs, { key, text, kind: next|task|extra, state: todo|done, coins? }. The first is what to do now.
 static func jobs() -> Array:
 	var n: Dictionary = GameState.n
 	var L := []
@@ -120,50 +120,50 @@ static func jobs() -> Array:
 	var ch: Dictionary = n.get("chores", {})
 	var job := func(key: String, text: String, done: bool) -> void:
 		L.append({"key": key, "text": text, "kind": "task", "state": "done" if done else "todo"})
-	L.append({"key": "h-tonight", "text": "Tonight", "kind": "head"})
-	job.call("open", "Turn the door sign to Open", bool(n.get("open", false)))
+	job.call("open", "Open the inn", bool(n.get("open", false)))
 	job.call("fire", "Keep the fire going", bool(ch.get("fire", false)))
-	job.call("door", "Let the first guest in", bool(ch.get("door", false)))
-	job.call("soup", "Cook a pot of something hot", bool(ch.get("soup", false)))
-	job.call("guest", "See every guest fed", bool(ch.get("guest", false)))
-	job.call("cocoa", "Have a mug of cocoa yourself", bool(ch.get("cocoa", false)))
+	job.call("door", "Let a guest in", bool(ch.get("door", false)))
+	job.call("soup", "Cook something hot", bool(ch.get("soup", false)))
+	job.call("guest", "Feed every guest", bool(ch.get("guest", false)))
+	job.call("cocoa", "Drink a cocoa", bool(ch.get("cocoa", false)))
 	if ch.get("cookies", false) or _all().any(func(g): return g.needs.has("sweet")):
-		job.call("cookies", "Bake a tray of cookies", bool(ch.get("cookies", false)))
+		job.call("cookies", "Bake cookies", bool(ch.get("cookies", false)))
 	var chal = n.get("challenge")
 	if chal != null and chal != "" and NightEvents.CHALLENGES.has(chal):
 		var C: Dictionary = NightEvents.CHALLENGES[chal]
-		L.append({"key": "h-challenge", "text": "Challenge", "kind": "head"})
-		L.append({"key": "ch-" + chal, "text": String(C.text).replace("the cat", cat), "sub": "+%d coins at the end of the night" % C.bonus,
-			"kind": "task", "state": "done" if NightEvents.challenge_done(_all()) else "todo"})
-	var nx = next_job(_here())
-	if _can_sleep():
-		L.append({"key": "n-sleep", "text": "Everyone is settled. Sleep when you are ready.", "kind": "next"})
-	elif nx != null:
-		L.append({"key": "n-next", "text": "Next: " + nx, "kind": "next"})
+		L.append({"key": "ch-" + chal, "text": String(C.text).replace("the cat", cat), "coins": int(C.bonus),
+			"kind": "extra", "state": "done" if NightEvents.challenge_done(_all()) else "todo"})
+	var nx = "Sleep when you are ready" if _can_sleep() else next_job(_here())
+	if nx == null:
+		nx = "Listen for a knock" if n.get("open", false) else "Turn the door sign to Open"
+		if not _here().is_empty():
+			nx = "All quiet. Mind the fire"
+	L.push_front({"key": "n-next", "text": nx, "kind": "next"})
 	return L
 
 
-## nbGuests(): who is in, what they want.
+## nbGuests(): who is in and what they want: { key, name, who, state, wishes: [{key, text, state}] }.
 static func guest_rows() -> Array:
-	var R := []
-	var n: Dictionary = GameState.n
-	var here := _here()
-	if here.is_empty():
-		R.append({"key": "g-none", "text": "No one yet. Listen for a knock." if n.get("open", false) else "No one yet. The sign still says Closed.", "kind": "note"})
-	for g in here:
+	return _here().map(func(g):
 		var id := "%s%d" % [g.data.get("key", "g"), _all().find(g)]
-		var st := "coming in" if g.state == "arriving" else "asleep" if g.state == "asleep" else "bickering, talk to them" if g.arguing \
-			else "eating" if g.state == "fed" and g.eat_t > 0.0 else ""
-		R.append({"key": id, "text": g.data.name, "sub": st, "kind": "guest"})
-		for k in g.needs:
-			var v: Dictionary = g.needs[k]
-			var info := need_info(g, k)
-			var state := "done" if v.done else "failed" if v.failed else "todo"
-			R.append({"key": "%s:%s:%s" % [id, k, g.data.name], "text": info.title, "sub": info.how if state == "todo" else "", "kind": "need", "state": state})
-	var road := _all().filter(func(g): return g.state == "none").size()
-	if road:
-		R.append({"key": "g-road", "text": "One more traveler on the road." if road == 1 else "%d more on the road." % road, "kind": "note"})
-	return R
+		return {"key": id, "name": g.data.name, "who": _all().find(g),
+			"state": "coming in" if g.state == "arriving" else "asleep" if g.state == "asleep" else "bickering" if g.arguing \
+				else "eating" if g.state == "fed" and g.eat_t > 0.0 else "",
+			"wishes": g.needs.keys().map(func(k): return {"key": "%s:%s:%s" % [id, k, g.data.name], "text": wish(g, k),
+				"state": "done" if g.needs[k].done else "failed" if g.needs[k].failed else "todo"})})
+
+
+## A wish in two or three words. How to grant it is on the guest's own card (need_info) and in the Next line.
+static func wish(g, k: String) -> String:
+	if k == "food":
+		return Recipes.RECIPES[g.data.likes].name + (", no " + g.avoid.word if g.avoid else "")
+	return {"cold": "A warm quilt", "cocoa": "Hot cocoa", "company": "Some company", "sweet": "Something sweet", "music": "Some music",
+		"cat": "To meet " + String(GameState.g.get("catName", "Biscuit"))}.get(k, k)
+
+
+## The first thought of a longer text: up to its first full stop, or to a ", so ...".
+static func brief(t: String) -> String:
+	return t.get_slice(". ", 0).get_slice(", so ", 0).trim_suffix(".") + "."
 
 
 ## needInfo(g, k): the title and "how" of a wish.

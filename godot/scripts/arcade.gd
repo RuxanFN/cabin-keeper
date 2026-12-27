@@ -431,6 +431,7 @@ func check(player: Node3D) -> String:
 	g.coins = keep.coins
 	g.tickets = keep.tickets
 	g.prizes = keep.prizes
+	(get_tree().get_first_node_in_group("guests_mgr") as Guests).convo.end()   # its last thought, or the next part's talks can't start
 	player.global_position = at
 	return why
 

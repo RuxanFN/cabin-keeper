@@ -179,6 +179,7 @@ var homes := TownHome.new()      ## who is indoors at home, seen through the win
 var chores := TownChores.new(self)   ## the morning's shovelling and sweeping
 var react := TownReact.new(self)   ## the keeper's car: kerbs, stepping aside
 var meets := TownMeet.new(self)    ## regulars stopping to talk
+var busker := TownBusker.new(self)   ## the old man in the bandstand: his guitar, his songs
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
 var talking := ""          ## the regular the keeper is talking to (PR 4): they stop, and the timetable waits
 var events: Array = []     ## the last spawns and frees: {key, what, dist, seen} (check_town_life.gd)
@@ -198,6 +199,7 @@ func _ready() -> void:
 	add_child(crowd)
 	add_child(homes)
 	add_child(chores)
+	add_child(busker)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
 	NavigationServer3D.map_changed.connect(_map_changed)
