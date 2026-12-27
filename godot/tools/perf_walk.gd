@@ -25,11 +25,13 @@ const SPOTS := [
 ]
 
 
-## Windowed only (headless draws nothing): vsync off, 240 frames per spot after a settle, prints mean/p95/worst frame ms,
+## Windowed only (headless draws nothing): vsync off, 600 frames per spot after a settle, prints mean/p95/worst frame ms,
 ## draw calls, objects and primitives, one `PERF spot` line each.
 func _spots() -> void:
 	while GameState.get_children().any(func(c): return c is LoadingScreen):   # `--title --check --perf-spots`: the way a player starts
 		await get_tree().create_timer(3.0).timeout
+	while get_tree().current_scene.get_node("World")._resident == null:   # the town still loading in and merging (StaticBatch)
+		await get_tree().create_timer(1.0).timeout
 	Engine.time_scale = 1.0   # the title's check runs at 4x: everything on a timer came four times as often
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
@@ -54,20 +56,25 @@ func _spots() -> void:
 		var gpu := 0.0
 		var cpu := 0.0
 		var last := Time.get_ticks_usec()
-		for i in 480:
-			await RenderingServer.frame_post_draw   # as the picture is done: `process_frame` comes after the physics tick, late every other frame
+		RenderingServer.viewport_set_measure_render_time(vp, false)
+		for i in 600:   # timed alone: with a render thread, asking the renderer anything makes the frame wait for it
+			await RenderingServer.frame_pre_draw   # as the frame goes to the renderer; `process_frame` comes after the physics tick, late every other frame
 			var now := Time.get_ticks_usec()
-			ts.append((now - last) / 1000.0)
+			if i > 0:
+				ts.append((now - last) / 1000.0)
 			last = now
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		for i in 120:
+			await RenderingServer.frame_post_draw
 			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 		print("PERF spot %-24s %s | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms | render cpu %.2f gpu %.2f" % [
-			sp[0], spread(ts), calls / ts.size(),
+			sp[0], spread(ts), calls / 120,
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
-			cpu / ts.size(), gpu / ts.size()])
+			cpu / 120, gpu / 120])
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
 	get_tree().quit(0)

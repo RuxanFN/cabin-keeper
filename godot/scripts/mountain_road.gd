@@ -564,6 +564,7 @@ func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
 		mm.set_instance_transform(i, props_at[kind][i])
 	_vista(src, 0.15)
 	var inst := MultiMeshInstance3D.new()
+	inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 	inst.name = "Wild_" + kind
 	inst.multimesh = mm
 	inst.material_override = src.get_surface_override_material(0)

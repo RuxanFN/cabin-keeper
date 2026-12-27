@@ -55,6 +55,8 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # the logo stands still, and the loading waits for a frame at every read (loading_screen.gd)
+	Engine.max_fps = 480
 	RenderingServer.set_default_clear_color(Boot.NIGHT)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
@@ -115,7 +117,7 @@ func _wait() -> void:
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
 		var guest: GDScript = load("res://scripts/guest.gd")
 		var robe: GDScript = load("res://scripts/wardrobe.gd")
-		_job = WorkerThreadPool.add_task(func():
+		_job = Job.start(func():
 			for k in robe.OWN:
 				guest.warm({"tripo": robe.model(k, {}), "coat": robe.OWN[k].coat}))
 	var dress: GDScript = load("res://scripts/inn_dress.gd")
@@ -130,6 +132,7 @@ func _wait() -> void:
 
 
 func _show() -> void:
+	Quality.display()
 	var volume: float = Sfx._db(float(GameState.settings.get("sfx", 0.8)) / 0.8)
 	if Boot.curtain:   # the title is built and first drawn behind the still Godot screen: its first frames keep the graphics card from the curtain too
 		_state = "build"
@@ -218,11 +221,11 @@ func _tick(_n: Node) -> void:
 func _join() -> void:
 	if _job == -1:
 		return
-	while not WorkerThreadPool.is_task_completed(_job):
+	while not Job.done(_job):
 		Boot.pump()
 		RenderingServer.force_sync()
 		OS.delay_msec(2)
-	WorkerThreadPool.wait_for_task_completion(_job)
+	Job.finish(_job)
 	_job = -1
 
 

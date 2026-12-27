@@ -139,6 +139,7 @@ func _build_viaduct() -> void:
 	m.set_shader_parameter("size_px", 3.5)
 	m.set_shader_parameter("halo_m", 1.6)
 	bridge_lights = MultiMeshInstance3D.new()
+	bridge_lights.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 	bridge_lights.multimesh = mm
 	bridge_lights.material_override = m
 	bridge_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -81,6 +81,7 @@ func _ready() -> void:
 		mm.mesh = _geo(PADS[k], 11 + i * 17)
 		mm.instance_count = N
 		var node := MultiMeshInstance3D.new()
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		node.multimesh = mm
 		node.material_override = _mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

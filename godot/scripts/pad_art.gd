@@ -240,7 +240,7 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	if _tex == null:
 		_tex = ImageTexture.create_from_image(img)
 	else:
-		_tex.update(img)
+		_tex.update(img.duplicate())   # a copy: the render thread reads it while this one is painted on
 	var sz := Vector2(W, H) * float(lay.k)
 	ci.draw_texture_rect(_tex, Rect2(o + Vector2(0, 4), sz), false, Color(0, 0, 0, 0.25 * a))   # drop-shadow(0 4px 14px), roughly
 	var it := _cozy_item(ci)   # the pad itself goes through the cozy shader, layer by layer

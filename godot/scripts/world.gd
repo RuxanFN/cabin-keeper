@@ -36,7 +36,7 @@ var car: VehicleBody3D
 var player: CharacterBody3D
 var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
 static var _built := {}        ## path -> the instanced zone, waiting to be added on the main thread
-static var _tasks := {}        ## path -> WorkerThreadPool task instancing it; shared, as the loading screen starts them before there is a World (build_ahead)
+static var _tasks := {}        ## path -> the Job instancing it; shared, as the loading screen starts them before there is a World (build_ahead)
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in (hidden)
 var _road_pieces: Array = []   ## the same for the road, fed before the town's
@@ -109,10 +109,10 @@ func _exit_tree() -> void:
 ## End the zones still being built (loading_screen.gd calls it too: quitting before there is a World).
 static func stop() -> void:
 	for t in _tasks.values():   # quitting while a zone is still being built on a worker thread crashed on exit
-		while not WorkerThreadPool.is_task_completed(t):
+		while not Job.done(t):
 			RenderingServer.force_sync()   # the task's mesh reads wait on the main thread's rendering queue
 			OS.delay_msec(2)
-		WorkerThreadPool.wait_for_task_completion(t)
+		Job.finish(t)
 	_tasks.clear()
 	for z in _built.values():
 		z.free()
@@ -124,12 +124,12 @@ static func stop() -> void:
 static func build_ahead() -> void:
 	for p in [ROAD, TOWN]:
 		if _tasks.has(p):
-			if not WorkerThreadPool.is_task_completed(_tasks[p]):
+			if not Job.done(_tasks[p]):
 				return   # one at a time
 		elif _built.has(p):   # the title's World left it ready
 			continue
 		elif ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)), true)
+			_tasks[p] = Job.start(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)))
 			return
 
 
@@ -387,9 +387,9 @@ func _process(_dt: float) -> void:
 		elif _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_pending[p] = "instancing"
 			var packed := ResourceLoader.load_threaded_get(p) as PackedScene
-			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, packed))
-		elif _pending[p] == "instancing" and WorkerThreadPool.is_task_completed(_tasks[p]):
-			WorkerThreadPool.wait_for_task_completion(_tasks.get(p))
+			_tasks[p] = Job.start(_instance_on_thread.bind(p, packed))
+		elif _pending[p] == "instancing" and Job.done(_tasks[p]):
+			Job.finish(_tasks.get(p))
 			_tasks.erase(p)
 			_pending[p] = "ready"
 		elif _pending[p] == "ready" and (p == ROAD or road):   # the town goes where the whole road says

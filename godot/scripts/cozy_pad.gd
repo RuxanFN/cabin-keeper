@@ -543,7 +543,7 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 		if _tex == null:
 			_tex = ImageTexture.create_from_image(img)
 		else:
-			_tex.update(img)
+			_tex.update(img.duplicate())   # a copy: the render thread reads it while this one is painted on
 	if _stop_next > 0.0:
 		_stop = _stop_next
 		_stop_next = 0.0

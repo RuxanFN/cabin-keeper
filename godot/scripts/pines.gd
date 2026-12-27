@@ -214,6 +214,7 @@ static func _mmi(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
 	for i in xfs.size():
 		mm.set_instance_transform(i, xfs[i])
 	var mi := MultiMeshInstance3D.new()
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 	mi.multimesh = mm
 	return mi
 
