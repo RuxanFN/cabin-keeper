@@ -122,7 +122,7 @@ func _run(host: Node) -> String:
 	_c._tick(20.0)
 	if n.kettle != "ready":
 		return "the kettle is '%s' after 20 s on a fire" % n.kettle
-	bad = _use(_c.kettle_use, "E: pour a mug")
+	bad = _use(_c.kettle_use, "Hold E: pour a mug")
 	if bad != "":
 		return bad
 	var P: Dictionary = _c.pads.pour

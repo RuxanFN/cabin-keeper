@@ -37,7 +37,7 @@ const GUIDE = [
 	],
 	[
 		"Frosty windows",
-		"On cold nights, take the wool cloth from the front sill, look at a window and drag with the left button to wipe it clear.",
+		"On cold nights, take the wool cloth from the front sill, look at a window and hold {E} or click, then move the mouse to wipe it clear.",
 		[
 			"frost"
 		]
@@ -159,7 +159,7 @@ const GUIDE = [
 	],
 	[
 		"Snow and supplies",
-		"Hold left click with the shovel to clear the porch and path. {B} opens the shop.",
+		"Hold {E} or click with the shovel to clear the porch and path. {B} opens the shop.",
 		[
 			"snow",
 			"shop"

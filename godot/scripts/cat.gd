@@ -145,6 +145,7 @@ func _ready() -> void:
 	usable.radius = 1.7
 	usable.pick_radius = .4
 	usable.label = _prompt
+	usable.hold = true   # a tap pets, a hold picks up
 	usable.used.connect(func(_p): press())
 	add_child(usable)
 	var cl := CanvasLayer.new()
@@ -1449,7 +1450,7 @@ func _prompt() -> String:
 	if carried or GameState.ui_open:
 		return ""
 	var nm := cat_name()
-	return "E: pet " + nm if not wants_cat() else "E: pick up " + nm
+	return "E: pet %s (hold to pick up)" % nm if not wants_cat() else "E: pick up " + nm
 
 
 ## E pressed on her: a guest who wants to meet her makes it a pick-up at once; else tap = pet, hold = pick up.
@@ -1478,7 +1479,7 @@ func pick_up() -> void:
 	_hold = -1.0
 	_bar.visible = false
 	get_tree().create_timer(.25).timeout.connect(meow.bind("mrrp"))
-	toast("You scoop up " + cat_name() + ". She tolerates it. Press E on a guest to introduce her, beside the car to take her for a ride, or anywhere else to set her down.")
+	toast("You scoop up " + cat_name() + ". She tolerates it. E or click on a guest to introduce her, beside the car to take her for a ride, or anywhere else to set her down.")
 
 
 func put_down(near = null) -> void:
@@ -1708,7 +1709,7 @@ func _publish() -> void:
 func _hold_step(dt: float) -> void:
 	if _hold < 0.0:
 		return
-	if Input.is_action_pressed("interact") and not GameState.ui_open:
+	if Usable.held() and not GameState.ui_open:
 		_hold += dt
 		if _hold >= HOLD:
 			pick_up()

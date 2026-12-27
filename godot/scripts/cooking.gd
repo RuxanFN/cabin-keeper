@@ -109,7 +109,7 @@ func _usable(at: Vector3, radius: float, pick_r: float, pick_h: float) -> Usable
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	var head: String = p[0] if p[2] else ("Hold E: " if p.size() > 3 else "E: ") + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
 	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
@@ -402,12 +402,12 @@ func pot_prompt() -> Array:
 	if st == "cooking":
 		if float(n.get("fire", 100.0)) < 25.0:
 			return ["Too cold to simmer", "Feed the fire", true]
-		return ["Stir the pot", "%d%%" % int(float(n.cook) * 100.0), false]
+		return ["Stir the pot", "%d%%" % int(float(n.cook) * 100.0), false, true]
 	if n.get("veg"):
 		if not n.get("cutUp"):
 			return ["Chop it all up first", "On the block by the hearth", true]
 		var solid := _basket().filter(func(k): return not k in PrepGame.POURED)
-		return ["Brush the board into the pot" if not solid.is_empty() else "Pour in the " + Recipes.ING[_basket()[0]].word, "", false]
+		return ["Brush the board into the pot" if not solid.is_empty() else "Pour in the " + Recipes.ING[_basket()[0]].word, "", false, true]
 	if not _basket().is_empty():
 		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
 	return ["Only broth in the pot", "Fill a basket at the pantry", true]

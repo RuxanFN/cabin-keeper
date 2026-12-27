@@ -80,13 +80,16 @@ func _cover() -> void:
 	_parts.visible = not menu
 
 
-## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
+## 1.0 `#prompt`: something you can use shows its key and a little mouse with the left button lit, the action in pixel caps and a small line
 ## under it; something you cannot use yet is one dim line saying why. Usables hand over "E: verb (detail)" or a plain reason.
-func show_prompt(text: String) -> void:
+## "Hold E: verb" is a job you hold the button for. `click`: the left button does it too (not in the driver's seat).
+func show_prompt(text: String, click := true) -> void:
 	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
 	if text == "" and bar and bar.want and not GameState.ui_open:
-		text = "E: Hold"   # 1.0: shovelling shows HOLD with the clearing bar when nothing usable is under the crosshair
-	var key := "%s|%s" % [text, PixelHud.sizes()] if text != "" else ""
+		text = "Hold E: dig"   # 1.0: shovelling shows HOLD with the clearing bar when nothing usable is under the crosshair
+	if text.begins_with("Hold ") and Engine.get_process_frames() - CozyPad.drawn <= 2:
+		text = ""   # the pad beside it says the same
+	var key := "%s|%s|%s" % [text, PixelHud.sizes(), click] if text != "" else ""
 	if key == _prompt_text:
 		return
 	_prompt_text = key
@@ -99,10 +102,12 @@ func show_prompt(text: String) -> void:
 		return
 	var p := PixelUi.px()
 	_prompt.add_theme_constant_override("separation", 4 * p)
-	if not text.begins_with("E: "):
+	var hold := text.begins_with("Hold ")
+	var say := text.trim_prefix("Hold ")
+	if say.substr(1, 2) != ": ":
 		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6")))
 		return
-	var verb := text.substr(3)
+	var verb := ("hold to " if hold else "") + say.substr(3)
 	var sub := ""
 	var i := verb.find("  (")
 	if i < 0:
@@ -110,13 +115,15 @@ func show_prompt(text: String) -> void:
 	if i >= 0 and verb.ends_with(")"):
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
-	_prompt.add_child(PixelHud.picture("mouse"))
+	_prompt.add_child(PixelHud.key(say[0]))
+	if click and say[0] == "E":
+		_prompt.add_child(PixelHud.picture("mouse"))
 	var act := PixelHud.column(4)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	act.add_child(PixelHud.text(verb.to_upper()))
 	if sub != "":
 		act.add_child(PixelHud.text(sub, Color("#F3E3CC")))
-	if text == "E: Hold" and bar:
+	if text == "Hold E: dig" and bar:
 		bar.reparent(act, false)
 	_prompt.add_child(act)
 
