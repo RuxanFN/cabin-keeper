@@ -95,9 +95,9 @@ func _process(dt: float) -> void:
 		_said = 4
 		_fire.emitting = false
 	var burn := _on(FLARE - 0.06, FLARE + 0.05) * (1.0 - _on(LIT, LIT + 0.15))
-	_glow.light_energy = burn * (0.8 + 0.8 * exp(-maxf(0.0, _t - FLARE) * 7.0) + 0.08 * sin(_t * 31.0))
+	_glow.light_energy = burn * (0.5 + 0.2 * exp(-maxf(0.0, _t - FLARE) * 7.0) + 0.08 * sin(_t * 31.0))
 	_fire.scale = Vector3.ONE * (1.0 + 0.9 * exp(-maxf(0.0, _t - FLARE) * 6.0))
-	var lp := _box.transform * Vector3(-0.02, -0.004, 0.0)
+	var lp := _box.transform * Vector3(-0.055, -0.046, 0.022)   # under it, so that the box shows
 	hands._aim_arm(_al, lp, Vector3(-0.5, -0.8, 0.0) - lp, _box.basis.orthonormalized() * Vector3.RIGHT, true, Hands.ARM_SCALE, null)
 	var rp := _match.transform * Vector3(0, 0.012, 0)
 	hands._aim_arm(_ar, rp, Vector3(0.52, -0.8, -0.08) - rp, _match.basis.orthonormalized() * Vector3.UP, false, Hands.ARM_SCALE, null)

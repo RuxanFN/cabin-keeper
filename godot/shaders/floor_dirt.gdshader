@@ -13,9 +13,9 @@ void vertex() {
 void fragment() {
 	float d = texture(map, UV).r;
 	float big = texture(noise, at.xz * 0.45).r;
-	float fine = texture(noise, at.xz * 2.7 + 0.37).r;
-	float a = smoothstep(0.12, 0.75, d * (0.55 + 0.9 * big)) * (0.62 + 0.38 * fine);
-	ALBEDO = mix(vec3(0.33, 0.30, 0.27), vec3(0.58, 0.545, 0.50), smoothstep(0.3, 0.75, fine * 0.6 + big * 0.4));
+	float fine = texture(noise, at.xz * 1.3 + 0.37).r;
+	float a = smoothstep(0.12, 0.75, d * (0.55 + 0.9 * big)) * (0.8 + 0.2 * fine);
+	ALBEDO = mix(vec3(0.42, 0.39, 0.355), vec3(0.54, 0.505, 0.465), smoothstep(0.25, 0.8, fine * 0.4 + big * 0.6));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 	ALPHA = a * 0.86 * fade;

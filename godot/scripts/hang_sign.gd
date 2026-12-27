@@ -7,6 +7,7 @@ const H := 40.0
 const CHAIN := 36.0
 const STAY := 3.4
 
+static var up: HangSign   ## the one on screen: Biscuit waits with a bubble until it is gone
 var _text := ""
 var _t := 0.0
 var _root: Control
@@ -16,6 +17,7 @@ static func drop(from: Node, text: String) -> HangSign:
 	var s := HangSign.new()
 	s._text = text
 	from.add_child(s)
+	up = s
 	return s
 
 
