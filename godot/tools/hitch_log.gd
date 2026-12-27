@@ -93,21 +93,27 @@ func _summary() -> void:
 		s.filter(func(t): return t > 40.0).size()])
 
 
-## `-- --inn --hitch-bisect`: the keeper on Main Street at 5 PM with the town in; per script (every node running it at
+## `-- --inn --hitch-bisect`: the keeper on Main Street at 5 PM with the town in (QA_AT=yard: by the car, the town hidden); per script (every node running it at
 ## once), its _process and _physics_process switched off for a while: the drop in mean frame, scripts and physics ms, and in
 ## frames whose scripts took over 8 ms. Biggest first.
 func _bisect() -> void:
 	var w: World = _world
 	while w.road == null:
 		await get_tree().process_frame
-	w.keep_town = true
-	w._stream(World.TOWN)
-	while w.town == null:
-		await get_tree().process_frame
 	var keeper := get_tree().get_first_node_in_group("player") as CharacterBody3D
 	NightClock.hold = 17.0
-	keeper.global_position = w.town.to_global(Vector3(26, 1.0, 3))
-	keeper.rotation.y = atan2(-1.0, 0.0)
+	if OS.get_environment("QA_AT") == "yard":   # by the car, as `--qa-light` stands
+		while not w.settled():
+			await get_tree().process_frame
+		keeper.global_position = w.car.global_position + Vector3(2.4, 0.1, 0.0)
+		keeper.rotation.y = PI * 0.5
+	else:
+		w.keep_town = true
+		w._stream(World.TOWN)
+		while w.town == null:
+			await get_tree().process_frame
+		keeper.global_position = w.town.to_global(Vector3(26, 1.0, 3))
+		keeper.rotation.y = atan2(-1.0, 0.0)
 	await get_tree().create_timer(10.0).timeout
 	var base := await _measure(600)
 	print("BISECT base: frame %.2f ms, scripts %.2f, physics %.2f, frames with scripts over 8 ms %d / 600" % base)
@@ -116,6 +122,7 @@ func _bisect() -> void:
 		if n.get_script() and n != self and n != _late and (n.is_processing() or n.is_physics_processing()):
 			by.get_or_add(n.get_script().resource_path, []).append(n)
 	var rows := []
+	print("BISECT %d scripts, render cpu %.2f ms, setup %.2f" % [by.size(), RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()), RenderingServer.get_frame_setup_time_cpu()])
 	for k in by:
 		var was := []
 		for n in by[k]:
@@ -125,12 +132,14 @@ func _bisect() -> void:
 			n.set_process(false)
 			n.set_physics_process(false)
 		await get_tree().create_timer(0.3).timeout
-		var m := await _measure(300)
+		var m := await _measure(90)
 		for e in was:
 			if is_instance_valid(e[0]):
 				e[0].set_process(e[1])
 				e[0].set_physics_process(e[2])
-		rows.append([k, by[k].size(), base[0] - m[0], base[1] - m[1], base[2] - m[2], base[3] / 2.0 - m[3]])
+		rows.append([k, by[k].size(), base[0] - m[0], base[1] - m[1], base[2] - m[2], base[3] / 6.7 - m[3]])
+		if rows[-1][3] + rows[-1][4] > 0.12:   # as it goes: the whole list takes ten minutes
+			print("BISECT part %-39s x%-4d frame -%.2f ms, scripts -%.2f, physics -%.2f, spikes -%.0f" % rows[-1])
 	rows.sort_custom(func(a, b): return a[3] + a[4] > b[3] + b[4])
 	for r in rows.slice(0, 25):
 		print("BISECT %-44s x%-4d frame -%.2f ms, scripts -%.2f, physics -%.2f, spikes -%.0f" % r)

@@ -131,7 +131,7 @@ func _ready() -> void:
 	vp.handle_input_locally = false
 	cont.add_child(vp)
 	_env = Environment.new()
-	NightSky.three_look(_env)
+	NightSky.tone(_env)
 	_env.glow_enabled = false   # the world's glow pass already blooms what is behind; the mittens are never that bright
 	_hemi_mat = ShaderMaterial.new()
 	_hemi_mat.shader = load("res://shaders/sky.gdshader")   # only its radiance pass (uHemiTop / uHemiGround) is used here
@@ -539,6 +539,7 @@ func _light_it() -> void:
 			_carry_light.top_level = true
 			_carry_light.shadow_enabled = true   # it swings, and the shadows with it
 			_carry_light.shadow_bias = 0.06
+			_carry_light.shadow_caster_mask &= ~(KeeperBody.LAYER | Guest.FACE_LAYER)   # it hangs at your chest: your own body would black out all behind it
 			_carry_light.light_cull_mask &= ~LAMP_LAYER
 			add_child(_carry_light)
 		_carry_light.visible = true
@@ -574,6 +575,12 @@ func _follow_world(p: Node3D, out: bool) -> void:
 	elif _sky and _sky.sun:
 		dir = -_sky.sun.global_basis.z
 		_light.light_color = _sky.sun.light_color
+		_light.light_energy = maxf(_light.light_energy, _sky.sun.light_energy)   # by day the mittens are out in the same sun as the snow
+		if _sky.day > 0.0:
+			var t := _sky.hemi_top
+			var g := _sky.hemi_ground
+			_hemi_mat.set_shader_parameter("uHemiTop", Vector3(t.r, t.g, t.b))
+			_hemi_mat.set_shader_parameter("uHemiGround", Vector3(g.r, g.g, g.b))
 	if dir.length() < 0.5:
 		return
 	var local := (to_cam * dir).normalized()

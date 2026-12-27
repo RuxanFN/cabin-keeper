@@ -13,8 +13,9 @@ const FIREBOX := Vector3(-0.12, 0.33, -2.62)
 const ENVELOPE_AT := Vector3(-3.66, 1.14, -2.12)    ## on the pantry's third shelf
 const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the tree
 const KEYS_K := 1.6                                ## a little larger than life, or nobody sees them
-const BROOM_AT := Vector3(2.98, 0.0, 2.9)
-const BROOM_LEAN := Vector3(0.09, -0.5, 0.0)
+const BROOM_AT := Vector3(2.89, 0.0, 2.735)   ## its handle's tip rests on the logs (their faces are at z WALL_Z), its head clear of the door frame
+const BROOM_LEAN := Vector3(0.12, 0.0, 0.0)
+const WALL_Z := 2.947
 const REACH := 1.45
 const STROKE := 0.92                                ## s for one push of the broom and back
 const PUSH := 0.46                                  ## the part of it going forward, ...
@@ -712,7 +713,8 @@ func _sweep(dt: float) -> void:
 		var far := _reach_of(_stroke).x
 		if not _down or before > _stroke:
 			_was_far = far
-			dust.flew.clear()
+			if dust:   # swept clean for good: later nights have the broom but no dust
+				dust.flew.clear()
 			Sfx.play("broom_push", _foot(), 0.75, randf_range(0.95, 1.06))
 		var step := maxf(0.0, far - _was_far)
 		_was_far = far

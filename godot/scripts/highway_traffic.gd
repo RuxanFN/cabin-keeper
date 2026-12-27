@@ -92,6 +92,7 @@ func _many(mesh: Mesh, most: int, mat: Material, box: AABB, colours := false) ->
 	mm.visible_instance_count = 0
 	mm.custom_aabb = box
 	var n := MultiMeshInstance3D.new()
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed on drawn frames (_process)
 	n.multimesh = mm
 	n.material_override = mat
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

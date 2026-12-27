@@ -322,6 +322,8 @@ func _leave(packed: PackedScene) -> void:
 		smooth = smooth + 1 if dt < 0.05 else 0
 	for tune: PerfTune in _next.get_children().filter(func(n): return n is PerfTune):
 		await tune.batch(budget(12000))
+	if world and world.car and world.player:
+		await world.car.warm(world.player)
 	_goal = 1.0
 	if _view:
 		_view.done()

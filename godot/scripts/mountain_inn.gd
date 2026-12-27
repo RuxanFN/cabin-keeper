@@ -385,6 +385,10 @@ func _ready() -> void:
 		ps.dir = args[args.find("--pond-shots") + 1]
 		add_child(ps)
 	add_child(PerfTune.new())
+	if "--qa-light" in args:   # the light by the fire, round the yard and in the car, from the keeper's eyes (tools/qa_light.gd)
+		var ql: Node = load("res://tools/qa_light.gd").new()
+		ql.dir = args[args.find("--qa-light") + 1]
+		add_child(ql)
 	if "--perf-tris" in args:
 		add_child(load("res://tools/perf_tris.gd").new())
 	if "--perf-walk" in args or "--perf-draw" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args or "--perf-ablate" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)

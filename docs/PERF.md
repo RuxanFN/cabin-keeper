@@ -219,3 +219,27 @@ Tools: `--qa-presets` with `--perf-spots` or `--perf-town` measures the presets 
 Do not limit the game to a few processor threads to imitate a weak processor: the frame times jumped about and meant nothing.
 Left: the town and the road on a weak chip (the town run did not finish loading in time), a real low-end PC or Steam Deck, and what is left on
 Low: mountains (0.5 million triangles) and the inn itself.
+
+## The wagon's freeze, pop-in and the relight, 2026-12-27
+Ryzen 7 5800X, RX 6800 XT, 1920x1080, High, vsync off, `QA_LIGHT=car -- --inn --qa-light <dir>` (`tools/qa_light.gd`):
+
+| | Before, mean ms | After | Worst before | After |
+|---|---|---|---|---|
+| on foot by the car | 14.3 | 14.6-16.4 | | |
+| getting into the driver's seat | | | 1115 | 33-41 |
+| at the wheel, parked | 19.8 | 18.2-18.7 | | |
+| driving off | 23.6 | 18.4-19.6 | | |
+
+1. **The freeze** was 217 graphics pipelines compiled in the first frame of the cockpit view. `drive_car.warm()` draws that view all the way round behind the loading screen.
+2. **The mirror** drew the whole world again every frame (4,200 draws against 1,900). It is redrawn 20 times a second, to 120 m, with simpler models and no screen effects.
+3. **Pop-in.** The road's birches and maples were one MultiMesh each, shown or hidden as a whole: now one per 40 m (`mountain_road.gd _multi`). Roadside things draw to 80 m at least, tracks to 80 m (were 40), the trail map
+   covers 51 m before it wraps (was 25.6), and pines change to the far model at about 200 m on High.
+4. Particles keep a 40 m range in `_draw_distances`: a system has no buffers on the first frame it is drawn, an engine error each.
+
+Left: the processor is the limit at the inn (about 5 ms of scripts in 152 of them, none over 0.7 ms, 2.3 of physics, 5.7 of render setup; the graphics card needs 8). `--hitch-bisect` with `QA_AT=yard` lists them.
+Only a leaner scene or fewer scripts running at once would bring much more.
+
+On foot nothing got faster: at the seven `--perf-spots` this and the version before it are level (14.5-25 ms, the same build differs by 20% from one start to the next on this PC, so always compare by turns).
+`--perf-ablate` by the hearth: 9 ms of the frame is the processor preparing the 3D picture, 10 ms scripts and physics, one after the other; no effect or shader is worth more than about 1 ms.
+Tried and left off: `--render-thread separate`. 25-30% faster outdoors (14.6 to 10.8 ms in the yard), but the slowest frames were slower (p95 indoors 23 to 39 ms) and 262 `buffer_update can only be called from the render thread` errors:
+some script writes to a rendering buffer directly. Finding those is the next big step.

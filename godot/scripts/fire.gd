@@ -8,6 +8,8 @@ extends Node3D
 ## Not here yet: drafts (1.0 switched them off), the fire pit and brazier (outside PR), the cat's fire warning, events.
 
 const LOGS_X := -0.12      ## the logs lie this far left of the hearth's middle, clear of the pot's belly
+const EMBER := Color(1.0, 0.70, 0.48)          ## the hearth's light, burnt low and roaring: warm, but white wool still reads as white in it
+const BLAZE := Color(1.0, 0.83, 0.65)
 const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
 const HEARTH_USE := Vector3(0.2, 0, -2.45)   ## in the firebox: aim at the fire, not the floor by the rug
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (clay_cabin.glb)
@@ -26,13 +28,15 @@ var _door_block: StaticBody3D
 var _door_swing: DoorSwing
 var _t := 0.0
 var _last_hour := -1
-var _light_home := Vector3.ZERO   ## the hearth light's rest spot; it sways round it so the room's shadows dance
 
 
 ## The fire's light stops at the cabin walls. Unshadowed (as in 1.0) it shone through them and lit the sauna, snow and pines
 ## out back orange. The walls, mantel and chimney are one mesh, so instead of letting it all cast (the mantel then hid the
-## chimney stones) the light's only shadow caster is an invisible box just outside the log walls: the room looks the same.
-const WALL_LAYER := 1 << 19
+## chimney stones) it is stopped by an invisible box just outside the log walls, and what stands in the room (PerfTune puts the
+## furniture on FURNITURE_LAYER; Guest) throws a shadow. Never the keeper: a step from the fire theirs blacked out half the room.
+## Each layer its own bit: the box once shared the painted faces' (Guest.FACE_LAYER), and so the keeper cast after all.
+const WALL_LAYER := 1 << 13
+const FURNITURE_LAYER := 1 << 12   ## only the hearth draws these into its shadow map (every other light skips them: `_box_unseen`)
 const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alone stops the porch light (Quality.lamp)
 const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
@@ -58,9 +62,11 @@ func _keep_light_in() -> void:
 	inner.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	get_parent().add_child.call_deferred(inner)
 	_light.shadow_enabled = true
-	_light.shadow_caster_mask = WALL_LAYER
+	_light.shadow_caster_mask = WALL_LAYER | FURNITURE_LAYER
+	_light.shadow_opacity = 0.8   # the room's own bounce: a shadow is never black
+	Quality.lamp(_light)
 	_light.light_cull_mask &= ~SNOW_LAYER   # the hearth hugs the back wall, so its light slipped past the box onto the yard snow
-	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
+	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six
 	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
 	_box_unseen.call_deferred()
 
@@ -70,7 +76,7 @@ func _keep_light_in() -> void:
 func _box_unseen() -> void:
 	for d in get_tree().root.find_children("*", "Light3D", true, false):
 		if d != _light:
-			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER)
+			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER | FURNITURE_LAYER)
 			Quality.lamp(d)
 
 
@@ -78,7 +84,6 @@ func _ready() -> void:
 	add_to_group("fire")
 	_light = get_parent().get_node("Hearth")
 	_keep_light_in()
-	_light_home = _light.position
 	_build_flames()
 	_build_embers()
 	_build_sparks()
@@ -315,29 +320,13 @@ func _show(dt := 0.0) -> void:
 			_embers.restart()
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
-	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
+	# 1.0 fireLight's intensity, (2.2 + fire * 7.2) * flicker
 	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
-	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
-	# the flames lick sideways and up: move the shadow-casting light a few cm, more the bigger the fire (no extra cost)
+	_light.light_color = EMBER.lerp(BLAZE, f)
 	var k := 0
 	for l in get_tree().get_nodes_in_group("flicker_light"):   # the stove and the sign lantern: each its own phase
 		k += 1
 		(l as Light3D).light_energy = float(l.get_meta("flicker")) * NightSky.fire_flicker(_t + k * 3.7) / 0.82
-	var sway := 0.02 + f * 0.07
-	_light.position = _light_home + Vector3(sin(_t * 5.3) * 0.6 + sin(_t * 13.1 + 2.0) * 0.4, (sin(_t * 9.7) * 0.5 + 0.5) * 0.8, sin(_t * 4.1 + 1.0) * 0.3) * sway
-
-
-## three.js Color.setHSL(h, 1, l) (r152+: the result is linear).
-static func _hsl_full(h: float, l: float) -> Color:
-	var q := 1.0   # l >= .5 with s = 1
-	var p := 2.0 * l - q
-	var ch := func(t: float) -> float:
-		t = fposmod(t, 1.0)
-		if t < 1.0 / 6.0: return p + (q - p) * 6.0 * t
-		if t < 0.5: return q
-		if t < 2.0 / 3.0: return p + (q - p) * 6.0 * (2.0 / 3.0 - t)
-		return p
-	return Color(ch.call(h + 1.0 / 3.0), ch.call(h), ch.call(h - 1.0 / 3.0))
 
 
 ## A burst when the fire takes a piece, and a few at a time when a log crackles; they skip on the hearthstone.
