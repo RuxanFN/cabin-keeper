@@ -69,7 +69,7 @@ Before: 27 frames over 40 ms, worst 246 ms. After: about 7, worst 89-96 ms (head
 Left: the diner's `DinerMesh` collider is one 105k-triangle trimesh (68 ms on its own, the worst frame left); the post
 office's two garlands are 20k-triangle trimeshes. Simpler collision meshes in Blender (or `NoCol` on the garlands) would
 remove the last spikes. Spikes at 100-120 m and 260 m along the road (40-50 ms) are not explained yet.
-Tried and reverted: a separate render thread (`buffer_update` errors; on since 2026-12-27, see "The render thread"), physics on its own thread (scripts query the
+Tried and reverted: a separate render thread (`buffer_update` errors; see "The render thread"), physics on its own thread (scripts query the
 space in `_process`), warming shaders and shapes ahead (no gain).
 
 ## Town life, 2026-12-13 (RTX 4080 SUPER, windowed, `-- --inn --qa-town x --perf-town`)
@@ -244,7 +244,12 @@ On foot nothing got faster: at the seven `--perf-spots` this and the version bef
 The render thread was left off here for its errors and slow frames; the next section has both causes.
 
 ## The render thread, 2026-12-27 (RX 6800 XT, Ryzen 5800X, 1920x1080, High)
-`rendering/driver/threads/thread_model=2`: Godot prepares the picture on a second thread while the scripts work on the next frame. `--render-thread safe` turns it off for one start, to compare.
+**Off again since later that day (Kevin): it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
+loading: 246 and 264 with it, 73 and 73 without. Probably `snow_trails.gd` `_gather_one`, which reads one mesh from the renderer each frame until the ground is in (rule 4 below); the shops' `_build_sign` and
+`Hands.clone_item` do it too as the town is built. Once that was over it ran at 6-7 ms with it. One session on that card also logged 19,763 `uniform_set is null` errors, not seen again and not explained.
+Move those reads off the main thread before turning it on again, and measure on both cards.
+
+`rendering/driver/threads/thread_model=2` in `project.godot`: Godot prepares the picture on a second thread while the scripts work on the next frame. `--render-thread separate` turns it on for one start, to compare.
 Two runs each way by turns, nothing else open, ms:
 
 | | Mean off | On | p95 off | On | Worst off | On |
