@@ -98,7 +98,8 @@ void fragment() {
 	if (mode == 2 && cabin) discard;
 	vec3 alb, tilt;
 	float pressed, td;
-	snow_surface(bc * vc, v_w, v_sw, CAMERA_POSITION_WORLD, mode > 0, ripple, alb, tilt, pressed, td);
+	float expose = clamp(0.5 - (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).x * 1.2, 0.0, 1.0);   // the wind is about +x
+	snow_surface(bc * vc, v_w, v_sw, CAMERA_POSITION_WORLD, mode > 0, ripple, expose, alb, tilt, pressed, td);
 	if (wear && td + (s_noise(v_w.xz * 11.0) - 0.5) * 0.045 < mix(-0.095, -0.05, smoothstep(52.0, 55.5, v_sw.z))) discard;   // thinner and thinner: a tyre or a heel goes through to the road
 	if (wear) {   // the mesh ends in a row of spikes: stop short of them, sooner in the two wheel tracks, along a soft ragged edge
 		float lat = abs(v_sw.x - 3.0) - 1.35;   // inn space: the road starts at x 3, z 52

@@ -9,7 +9,7 @@ void clay_to_snow(float k, vec3 w, bool ground, vec3 eye, inout vec3 c, inout ve
 	vec3 sw = (snow_inn_inv * vec4(w, 1.0)).xyz;
 	vec3 alb, tilt;
 	float pressed, td;
-	snow_surface(SNOW * mix(1.0, clamp(c.b / 0.9387, 0.0, 1.0), 0.6), w, sw, eye, ground, 1.0, alb, tilt, pressed, td);
+	snow_surface(SNOW * mix(1.0, clamp(c.b / 0.9387, 0.0, 1.0), 0.6), w, sw, eye, ground, 1.0, 0.5, alb, tilt, pressed, td);
 	n = normalize(n + tilt * k * (ground ? 1.0 : 0.35));   // the ground's wind ripples would fold a roof like cloth
 	glow = snow_glow(alb, sw, n.y) * k;
 	c = mix(c, alb, k);
