@@ -237,5 +237,12 @@
  "till_ding": 1,
  "sign_drop": 3,
  "sparkle": 2,
- "till_key": 2
+ "till_key": 2,
+ "broom_push": 7,
+ "broom_leaves": 4,
+ "broom_grit": 2,
+ "broom_tap": 3,
+ "sweep_clear": 2,
+ "dust_out": 2,
+ "cat_sneeze": 4
 }

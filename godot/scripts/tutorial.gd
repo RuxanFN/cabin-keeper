@@ -305,7 +305,7 @@ func _show(key: String, title: String, rows: Array, cat := true) -> void:
 		var ok := row_done(rows[i])
 		if not ok and cur < 0:
 			cur = i
-		out.append({"icon": rows[i].icon, "text": rows[i].text, "done": ok})
+		out.append({"icon": rows[i].icon, "text": str(_call(rows[i].text)), "done": ok})
 	view = {"key": key, "title": title, "rows": out, "cur": maxi(cur, 0) if cur >= 0 else rows.size() - 1, "say": "", "cat": cat, "lost": false}
 	if cur < 0 or helper.stamping():
 		_since = _t

@@ -13,40 +13,45 @@ const FIREBOX := Vector3(-0.12, 0.33, -2.62)
 const ENVELOPE_AT := Vector3(-3.66, 1.14, -2.12)    ## on the pantry's third shelf
 const BROOM_AT := Vector3(2.98, 0.0, 2.9)
 const BROOM_LEAN := Vector3(0.09, -0.5, 0.0)
-const FLOOR := Rect2(-4.0, -2.9, 8.0, 5.9)          ## x, z, and how far
-const RES := Vector2i(160, 118)
-## Where the dust lies thick: the open floor the cat walks too (cat.gd WP). [x, z, radius]
-const PATCHES := [[0.2, 0.55, 0.72], [1.45, 1.75, 0.62], [-0.95, 1.25, 0.6], [2.2, -0.15, 0.55], [-0.85, -0.35, 0.55]]
-const BROOM_R := 0.42
-const REACH := 1.55
-const CLEAN := 0.14                                 ## this much left goes by itself
+const REACH := 1.45
+const STROKE := 0.92                                ## s for one push of the broom and back
+const PUSH := 0.5                                   ## the part of it on the floor
+const LONG := 0.62                                  ## m the broom is pushed
+const NOTES := [1.0, 1.125, 1.25, 1.5, 1.667]       ## each drift done rings a little higher
 
 static var inst: Wake
 var inn: Node3D
 var broom_use: Usable
 var envelope: Node3D
 var log_: Node3D
-var leaves: Array = []            ## [{n: Node3D, v: Vector3 or null, t: float}]
 var busy := false
 var _power := 1.0
 var _was_dark := false
 var _said_fire := false
 var _blink := -1.0                ## s since the lights began to come back
 var _log_in := false
-var _map := PackedFloat32Array()
-var _all := 1.0                   ## how much thick dust there was
-var _img: Image
-var _tex: ImageTexture
-var _floor: MeshInstance3D
-var _dirty := false
+var dust: FloorDust              ## null once it is swept
+var webs: Cobwebs
+var _web := -1                    ## the cobweb the broom is up at, ...
+var _high := 0.0                  ## ... and how far up it is (0 on the floor, 1 there)
+var _web_at := Vector3.ZERO       ## its middle, in the world
 var _broom: Node3D                ## by the door
 var _held: Node3D                 ## in your hands
 var _arm_r: Node3D
 var _arm_l: Node3D
-var _last := Vector3.INF
-var _stroke := 0.0
+var _stroke := 0.0                ## 0-1 through a push, ...
+var _pushes := 0                  ## ... and how many so far
+var _lane := 0.0                  ## m beside where you look this push goes, ...
+var _yaw := 0.0                   ## ... and which way it is turned
+var _down := false                ## the straw is on the floor
+var _was_far := 0.0
+var _more := 0.0                 ## m this push starts further out than the last
 var _work := 0.0
-var _puff: GPUParticles3D
+var _straw: Array[ShaderMaterial] = []
+var _bend := 0.0
+var _bend_v := 0.0
+var _cat_play := 0.0
+var _swing: DoorSwing             ## the front door, while the gust holds it open
 var _leaving := false
 var _cat_t := 0.0
 var _cat_near := false
@@ -98,6 +103,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if busy:
 		HandMove.cancel()
+	if is_instance_valid(_swing) and not GameState.n.get("doorOpen", false):   # in the middle of the gust
+		_swing.keeper_open = false
 	if inst == self:
 		inst = null
 	if Hands.carried.get("broom", {}).get("build", Callable()).get_object() == self:
@@ -255,7 +262,6 @@ func _process(dt: float) -> void:
 	_watch()
 	_cat(dt)
 	_sweep(dt)
-	_blow(dt)
 
 
 ## The jobs done elsewhere: the shopping, the shelves, the pot.
@@ -274,21 +280,9 @@ func _watch() -> void:
 		HangSign.drop(self, "The fire is lit")
 
 
-## Where the dust lies thickest.
+## What is left to sweep, nearest to you.
 func dusty():
-	var best := -1.0
-	var at = null
-	for q in PATCHES:
-		var c := _cell(q[0], q[1])
-		var s := 0.0
-		for y in range(-8, 9, 2):
-			for x in range(-8, 9, 2):
-				var i := clampi(int(c.y) + y, 0, RES.y - 1) * RES.x + clampi(int(c.x) + x, 0, RES.x - 1)
-				s += _map[i] if _map.size() > i else 0.0
-		if s > best:
-			best = s
-			at = Vector3(q[0], 0.25, q[1])
-	return at
+	return dust.nearest(inn.to_local(_player().global_position)) if dust else null
 
 
 func _player() -> Node3D:
@@ -413,55 +407,14 @@ func _blink_on(dt: float) -> void:
 
 # ---------------------------------------------------------------- the dust and the broom
 
-func _cell(x: float, z: float) -> Vector2:
-	return Vector2((x - FLOOR.position.x) / FLOOR.size.x * RES.x, (z - FLOOR.position.y) / FLOOR.size.y * RES.y)
-
-
 func _build_dirt() -> void:
-	_map.resize(RES.x * RES.y)
-	var drift := FastNoiseLite.new()   # ragged drifts, not round spots
-	drift.seed = 3
-	drift.frequency = 0.9
-	for y in RES.y:
-		for x in RES.x:
-			var p := Vector2(FLOOR.position.x + (x + 0.5) / RES.x * FLOOR.size.x, FLOOR.position.y + (y + 0.5) / RES.y * FLOOR.size.y)
-			var v := 0.27   # a film of dust everywhere, ...
-			for q in PATCHES:   # ... and thick where the wind came in under the door
-				v = maxf(v, smoothstep(1.3, 0.6, p.distance_to(Vector2(q[0], q[1])) / float(q[2]) + 0.9 * drift.get_noise_2d(p.x, p.y)))
-			var edge := minf(minf(x, RES.x - 1 - x), minf(y, RES.y - 1 - y)) / 6.0
-			_map[y * RES.x + x] = v * clampf(edge, 0.0, 1.0)
-	_all = _thick()
-	_img = Image.create_empty(RES.x, RES.y, false, Image.FORMAT_RF)
-	_img.set_data(RES.x, RES.y, false, Image.FORMAT_RF, _map.to_byte_array())
-	_tex = ImageTexture.create_from_image(_img)
-	_floor = MeshInstance3D.new()
-	_floor.name = "Dust"
-	var pm := PlaneMesh.new()
-	pm.size = FLOOR.size
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/floor_dirt.gdshader")
-	m.set_shader_parameter("map", _tex)
-	m.set_shader_parameter("noise", Fx.noise())
-	pm.material = m
-	_floor.mesh = pm
-	_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_floor.position = Vector3(FLOOR.get_center().x, 0.012, FLOOR.get_center().y)
-	add_child(_floor)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for q in PATCHES:
-		for i in 6:
-			var o := Hands.clone_item("Wake_leaf")
-			var r := sqrt(rng.randf()) * float(q[2]) * 0.95
-			var a := rng.randf() * TAU
-			o.position = Vector3(q[0] + cos(a) * r, 0.016, q[1] + sin(a) * r)
-			o.rotation = Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12))
-			o.scale = Vector3.ONE * rng.randf_range(0.75, 1.15)
-			add_child(o)
-			leaves.append({"n": o, "v": null, "t": 0.0})
-	_puff = Fx.vapor(26, 0.9, 0.34, Color(0.62, 0.54, 0.45, 0.4), 2.2)
-	_puff.emitting = false
-	add_child(_puff)
+	dust = FloorDust.new()
+	add_child(dust)
+	webs = Cobwebs.new()
+	add_child(webs)
+	dust.drift_done.connect(func(i: int, at: Vector3):
+		if dust.done() < FloorDust.DRIFTS.size():
+			Sfx.play("sweep_clear", inn.to_global(at), 0.8, NOTES[clampi(dust.done() - 1, 0, NOTES.size() - 1)]))
 	_broom = (load("res://assets/models/broom.glb") as PackedScene).instantiate()
 	_broom.position = BROOM_AT
 	_broom.rotation = BROOM_LEAN
@@ -476,16 +429,8 @@ func _build_dirt() -> void:
 	add_child(broom_use)
 
 
-## The thick dust still there.
-func _thick() -> float:
-	var s := 0.0
-	for v in _map:
-		s += maxf(0.0, v - 0.3)
-	return s
-
-
 func dirt_left() -> float:
-	return 0.0 if _floor == null else _thick() / _all
+	return dust.left() if dust else 0.0
 
 
 func take_broom() -> void:
@@ -499,6 +444,7 @@ func take_broom() -> void:
 		"put": func():
 			busy = false
 			GameState.n.broom = true
+			Sfx.play("broom_tap", null, 0.6)
 			var h := _hands()
 			h._last_inv = h.inv_items()
 			h.select_slot("broom")
@@ -511,6 +457,7 @@ func _build_held(h: Hands) -> Node3D:
 	var g := Node3D.new()
 	_held = (load("res://assets/models/broom.glb") as PackedScene).instantiate()
 	g.add_child(_held)
+	_dress_straw()
 	_arm_r = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip"}, false)
 	_arm_l = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip"}, true)
 	g.add_child(_arm_r)
@@ -518,26 +465,65 @@ func _build_held(h: Hands) -> Node3D:
 	return g
 
 
-## The broom in the hands' view: its foot on the floor ahead while `work` is 1, across your body at rest.
+## The straw gives: it drags behind a push and springs back after it (broom_straw.gdshader).
+func _dress_straw() -> void:
+	_straw.clear()
+	for mi: MeshInstance3D in _held.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var was := mi.mesh.surface_get_material(i)
+			if was is BaseMaterial3D and (was.resource_name.contains("Straw") or was.resource_name.contains("Twine")):
+				var m := ShaderMaterial.new()
+				m.shader = preload("res://shaders/broom_straw.gdshader")
+				m.set_shader_parameter("color", (was as BaseMaterial3D).albedo_color)
+				mi.set_surface_override_material(i, m)
+				_straw.append(m)
+
+
+## Where in its push the broom is: [m ahead of the spot you look at, m off the floor].
+func _reach_of(q: float) -> Vector2:
+	if q < PUSH:
+		var u := q / PUSH
+		return Vector2(lerpf(-0.36, LONG - 0.36, u * u * (3.0 - 2.0 * u)), 0.10 * pow(maxf(0.0, u - 0.86) / 0.14, 2.0) + 0.05 * (1.0 - smoothstep(0.0, 0.1, u)))
+	var b := (q - PUSH) / (1.0 - PUSH)
+	return Vector2(lerpf(LONG - 0.36, -0.36, smoothstep(0.0, 1.0, b)), 0.05 + 0.05 * (1.0 - b) + 0.09 * sin(b * PI))
+
+
+## Ahead and to the side of you, along the floor, this push's turn in it.
+func _ways() -> Array:
+	var ahead := -get_viewport().get_camera_3d().global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized().rotated(Vector3.UP, _yaw)
+	return [ahead, ahead.cross(Vector3.UP)]
+
+
+## The broom's foot on the floor, in the world, without the lift.
+func _foot() -> Vector3:
+	var w := _ways()
+	return aim() + w[0] * (_reach_of(_stroke).x + _more) + w[1] * _lane
+
+
+## The broom in the hands' view: pushed over the floor ahead while `work` is 1, across your body at rest.
 func broom_pose(work: float) -> Transform3D:
 	var cam := get_viewport().get_camera_3d()
 	var v := cam.get_global_transform_interpolated().affine_inverse()
 	var foot_rest := Vector3(0.62, -0.95, -1.05)
 	var top_rest := Vector3(0.06, 0.12, -0.62)
-	var spot := aim()
-	var side := cam.global_basis.x
-	side.y = 0.0
-	side = side.normalized()
-	var ahead := -cam.global_basis.z
-	ahead.y = 0.0
-	ahead = ahead.normalized()
-	var k := sin(_stroke)
-	var foot: Vector3 = v * (spot + side * k * 0.26 + Vector3.UP * (0.01 + 0.05 * maxf(0.0, cos(_stroke)) * 0.6))
-	var top: Vector3 = v * (cam.global_position + ahead * 0.2 + side * (0.34 + k * 0.05) + Vector3.UP * -0.5)
+	var w := _ways()
+	var r := _reach_of(_stroke)
+	var foot: Vector3 = v * (_foot() + Vector3.UP * (0.006 + r.y))
+	var top: Vector3 = v * (cam.global_position + w[0] * (0.02 + 0.3 * (r.x + 0.05)) + w[1] * (0.3 + _lane * 0.35) + Vector3.UP * (-0.72 - 0.06 * r.x))
 	foot = foot_rest.lerp(foot, work)
 	top = top_rest.lerp(top, work)
+	if _high > 0.0:   # up at a cobweb, wiped from side to side; on the way the head goes out ahead of you, or the broom would turn over in your face
+		var up := smoothstep(0.0, 1.0, _high)
+		var wipe := sin(_stroke * TAU)
+		var foot_up := v * _web_at + Vector3(0.17 * wipe, 0.05 * cos(_stroke * TAU * 2.0) + 0.02, 0.1)
+		var top_up := Vector3(0.24 + 0.05 * wipe, -0.62, -0.12)
+		foot = foot.lerp(Vector3(0.1, -0.9, -1.9), up).lerp(Vector3(0.1, -0.9, -1.9).lerp(foot_up, up), up)
+		top = top.lerp(Vector3(0.28, -0.95, -0.25), up).lerp(Vector3(0.28, -0.95, -0.25).lerp(top_up, up), up)
 	var y := (top - foot).normalized()
-	var z := (Vector3.BACK - y * y.z).normalized()
+	var face: Vector3 = Vector3.BACK.lerp(v.basis * -(w[0] as Vector3), work)   # flat on to the way it goes
+	var z := (face - y * y.dot(face)).normalized()
 	return Transform3D(Basis(y.cross(z).normalized(), y, z), foot)
 
 
@@ -560,90 +546,113 @@ func sweeping() -> bool:
 
 
 func _sweep(dt: float) -> void:
+	_cat_play -= dt
 	if not GameState.n.get("broom", false) or not is_instance_valid(_held) or _leaving:
 		return
 	var h := _hands()
 	var on_it := h.held_key_now() == "broom" and not GameState.ui_open and Usable.tool_held(get_tree())
-	_work = move_toward(_work, 1.0 if on_it else 0.0, dt * 5.0)
-	_stroke += dt * 7.5 * _work
+	# let go of in the middle of a push, it is finished first: a stroke never stops dead
+	var busy_push := _work > 0.9 and _stroke < PUSH and _stroke > 0.05
+	_work = move_toward(_work, 1.0 if on_it or busy_push else 0.0, dt * 4.5)
+	if _work == 0.0:
+		_stroke = 0.0
+	if not (webs and _web >= 0 and _high == 1.0 and webs.webs[_web].torn and _stroke < 0.85):   # a wipe is finished, web or no web
+		_web = webs.looked_at(get_viewport().get_camera_3d(), _web) if webs and on_it else -1
+	if _web >= 0:
+		_web_at = inn.to_global(webs.webs[_web].mid)
+	var was_high := _high
+	_high = move_toward(_high, 1.0 if _web >= 0 else 0.0, dt * 2.6)
+	if _high == 1.0 and was_high < 1.0:
+		_stroke = 0.0
+		Sfx.play("broom_push", _web_at, 0.5, randf_range(1.15, 1.25))
+	var before := _stroke
+	if _high == 1.0 and _stroke > 0.3:
+		webs.tear(_web, inn.to_local(get_viewport().get_camera_3d().global_transform * _held.global_transform * Vector3(0, 0.12, 0)))
+		Sfx.play("broom_leaves", _web_at, 0.4, 1.3)
+	if _work > 0.85:
+		_stroke += dt / STROKE
+		if _stroke >= 1.0:
+			_stroke -= 1.0
+			before = 0.0
+			_pushes += 1
+	if _stroke > PUSH:   # on the way back it swings over to the next lane
+		var want := [0.14, -0.14, 0.0][_pushes % 3] as float
+		_more = move_toward(_more, [0.05, -0.04, 0.0, -0.07, 0.03][_pushes % 5], dt * 0.3)
+		_lane = move_toward(_lane, want, dt * 0.7)
+		_yaw = move_toward(_yaw, want * -1.6, dt * 0.8)
 	var x := broom_pose(smoothstep(0.0, 1.0, _work))
 	_held.global_transform = x.translated(Vector3.DOWN * (1.0 - h._swap) * 0.5)
-	for a in [[_arm_r, 0.86, Vector3(0.5, -0.75, -0.05)], [_arm_l, 1.13, Vector3(-0.5, -0.7, -0.05)]]:
+	for a in [[_arm_r, 1.2, Vector3(0.62, -0.75, 0.05)], [_arm_l, 0.88, Vector3(-0.42, -0.75, -0.05)]]:
 		var at: Vector3 = _held.global_transform * Vector3(0, a[1], 0)
 		h._aim_arm(a[0], (a[0].get_parent() as Node3D).global_transform.affine_inverse() * at, (a[0].get_parent() as Node3D).global_basis.inverse() * (a[2] - at),
 			(a[0].get_parent() as Node3D).global_basis.inverse() * _held.global_basis.y, false, Hands.ARM_SCALE, null)
-	if _work < 0.9 or not on_it:
-		_last = Vector3.INF
-		return
-	GameState.n["clickUsed"] = true
-	var side := get_viewport().get_camera_3d().global_basis.x
-	var p := inn.to_local(aim() + Vector3(side.x, 0, side.z) * sin(_stroke) * 0.26)
-	if _last != Vector3.INF:
-		var v := (p - _last) / maxf(dt, 0.001)
-		_brush(p, v, dt)
-	_last = p
-
-
-func _brush(p: Vector3, v: Vector3, dt: float) -> void:
-	var c := _cell(p.x, p.z)
-	var r := BROOM_R / FLOOR.size.x * RES.x
-	var took := 0.0
-	for y in range(maxi(0, int(c.y - r)), mini(RES.y, int(c.y + r) + 1)):
-		for x in range(maxi(0, int(c.x - r)), mini(RES.x, int(c.x + r) + 1)):
-			var d := Vector2(x + 0.5 - c.x, y + 0.5 - c.y).length() / r
-			if d < 1.0:
-				var i := y * RES.x + x
-				var to := maxf(0.0, _map[i] - 9.0 * dt * (1.0 - d * d))
-				took += _map[i] - to
-				_map[i] = to
-	_dirty = true
-	_puff.position = p + Vector3(0, 0.05, 0)
-	_puff.emitting = took > 1.0
-	if absf(cos(_stroke)) > 0.97 and Engine.get_process_frames() % 3 == 0:
-		Sfx.play("broom", inn.to_global(p), 0.6, randf_range(0.94, 1.06))
-	for L in leaves:
-		if L.v == null and Vector2(L.n.position.x - p.x, L.n.position.z - p.z).length() < BROOM_R * 0.9:
-			var f := -get_viewport().get_camera_3d().global_basis.z
-			L.v = Vector3(clampf(v.x, -1.5, 1.5) * 0.5 + f.x * 0.9, randf_range(1.0, 1.7), clampf(v.z, -1.5, 1.5) * 0.5 + f.z * 0.9)
-	if dirt_left() < CLEAN:
+	if on_it:   # not while a push plays out after you let go, or it would swallow your next click
+		GameState.n["clickUsed"] = true
+	var down := _work > 0.85 and _stroke < PUSH * 0.93 and _high < 0.05
+	var speed := 0.0
+	if down:
+		var w := _ways()
+		var dir := inn.global_basis.inverse() * (w[0] as Vector3)
+		var far := _reach_of(_stroke).x
+		if not _down or before > _stroke:
+			_was_far = far
+			dust.flew.clear()
+			Sfx.play("broom_push", _foot(), 0.75, randf_range(0.95, 1.06))
+		var step := maxf(0.0, far - _was_far)
+		_was_far = far
+		speed = step / maxf(dt, 0.001)
+		if step > 0.0005:
+			var most := 0.05   # a slow frame goes over the floor in several steps, so no strip is left out
+			var n := ceili(step / most)
+			for i in n:
+				if dust and not dust.gone:
+					dust.sweep(inn.to_local(_foot()) - dir * step * (1.0 - float(i + 1) / n), Vector2(dir.x, dir.z).normalized(), step / n, dt / n)
+	elif _down and dust:
+		dust.lift()
+		if int(dust.flew.get(FloorDust.LEAF, 0)) > 0:
+			Sfx.play("broom_leaves", _foot(), 0.7, randf_range(0.94, 1.08))
+		if int(dust.flew.get(FloorDust.CRUMB, 0)) > 4:
+			Sfx.play("broom_grit", _foot(), 0.5, randf_range(0.94, 1.08))
+		_cat_joins()
+	_down = down
+	# the straw, on a spring
+	var want := clampf(speed * 0.055, 0.0, 0.1) if down else 0.0
+	_bend_v += ((want - _bend) * 420.0 - _bend_v * 15.0) * minf(dt, 0.033)
+	_bend = clampf(_bend + _bend_v * minf(dt, 0.033), -0.08, 0.13)
+	for m in _straw:
+		m.set_shader_parameter("bend", _bend)
+		m.set_shader_parameter("press", clampf(_bend * 9.0, 0.0, 1.0))
+	if dust and not dust.gone and dust.done() == FloorDust.DRIFTS.size() and not _down:   # the push that did it is played out
 		_clean_up()
 
 
-## Leaves on their way: a hop, a tumble, and gone.
-func _blow(dt: float) -> void:
-	for L in leaves:
-		if L.v == null:
-			continue
-		L.t += dt
-		var n: Node3D = L.n
-		L.v.y -= 4.5 * dt
-		n.position += L.v * dt
-		n.rotation += Vector3(5.0, 3.0, 4.0) * dt
-		n.scale = n.scale.normalized() * 1.6 * maxf(0.02, 1.0 - smoothstep(0.25, 0.75, L.t))
-	for L in leaves.filter(func(l): return l.t > 0.75):
-		L.n.queue_free()
-		leaves.erase(L)
-	if _dirty and _img:
-		_dirty = false
-		_img.set_data(RES.x, RES.y, false, Image.FORMAT_RF, _map.to_byte_array())
-		_tex.update(_img)
+## Biscuit goes for a leaf that flies by, or sneezes in the dust.
+func _cat_joins() -> void:
+	var c := get_tree().get_first_node_in_group("cat") as Cat
+	if c == null or c.carried or _cat_play > 0.0 or c.act != "":
+		return
+	var leaf := dust.last_leaf
+	var at := inn.to_local(_foot())
+	if at.distance_to(c.position) < 1.3:
+		_cat_play = 9.0
+		c.pose = "sit"   # nobody sleeps through this
+		c.do_act("startle", 0.8)
+		Sfx.play("cat_sneeze", c.global_position + Vector3.UP * 0.2)
+	elif c.awake() and leaf != Vector3.INF and leaf.distance_to(c.position) < 3.0 and c.path.is_empty():
+		_cat_play = 7.0
+		c.face = Cat._face_to(at.x - c.position.x, at.z - c.position.z)
+		c.do_act("bat", 1.4)
 
 
-## Nearly there: the rest goes by itself, and the broom back to its corner.
+## All swept: a gust takes it out of the door, and the broom goes back to its corner.
 func _clean_up() -> void:
 	finish("swept")
-	Sfx.play("sparkle", null, 0.6)
-	for L in leaves:
-		if L.v == null:
-			L.v = Vector3(randf_range(-0.4, 0.4), randf_range(1.0, 1.8), randf_range(-0.4, 0.4))
-	var floor_ := _floor
-	_floor = null
-	if _puff:
-		_puff.emitting = false
-	if floor_:
-		var tw := floor_.create_tween()
-		tw.tween_method(func(v: float): ((floor_.mesh as PlaneMesh).material as ShaderMaterial).set_shader_parameter("fade", v), 1.0, 0.0, 1.4)
-		tw.tween_callback(floor_.queue_free)
+	if dust:
+		dust.away()
+		dust = null
+		webs.away()
+		webs = null
+		_gust()
 	if not GameState.n.get("broom", false):
 		return
 	var h := _hands()
@@ -658,6 +667,22 @@ func _clean_up() -> void:
 			_broom.visible = true
 			_leaving = false
 			Sfx.play("wood", _broom.global_position, 0.4)})
+
+
+## The door swings open for the wind and shuts behind it. Only the door you see: to the night it stays as it was.
+func _gust() -> void:
+	Sfx.play("dust_out", inn.to_global(FloorDust.DOOR + Vector3.UP), 0.9)
+	var tw := create_tween()
+	for c in inn.get_children():
+		if c is DoorSwing and not c.keeper_open:
+			_swing = c
+	if _swing:
+		_swing.keeper_open = true
+		tw.tween_callback(func():
+			if not GameState.n.get("doorOpen", false):
+				_swing.keeper_open = false
+			_swing = null).set_delay(3.2)
+	tw.tween_callback(func(): Sfx.play("sparkle", null, 0.6)).set_delay(0.1)
 
 
 # ---------------------------------------------------------------- Ada's envelope, in the empty pantry
