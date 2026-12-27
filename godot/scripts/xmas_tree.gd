@@ -15,6 +15,8 @@ var _quiet := 0.0
 
 func _ready() -> void:
 	var tree := get_parent() as Node3D
+	if not tree.is_node_ready():   # behind the loading screen it enters with the whole inn, and no hook can go in until then
+		await tree.ready
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/ornament.gdshader")
 	for o in tree.find_children("Orn*", "MeshInstance3D", true, false):

@@ -25,6 +25,16 @@ func _put(p: CharacterBody3D, at: Vector3) -> void:
 	p.velocity = Vector3.ZERO
 
 
+## Ride to the end: on a busy PC that takes longer than the lift's own seconds.
+func _lift(p: CharacterBody3D, m: CrystalMine) -> void:
+	m.ride(p)
+	for i in 80:
+		await _wait(0.5)
+		if m._ride.is_empty():
+			break
+	await _wait(0.5)
+
+
 func _all(p: CharacterBody3D, m: CrystalMine) -> String:
 	var g := GameState.g
 	for k in ["gemBag", "geodes", "gems", "crystalDecor", "mineDay", "hasPick"]:
@@ -47,8 +57,7 @@ func _all(p: CharacterBody3D, m: CrystalMine) -> String:
 	await _wait(0.6)
 	if CrystalMine.deep(p.global_position):
 		return "the mine: the keeper fell down the shaft past the cage"
-	m.ride(p)
-	await _wait(CrystalMine.RIDE + CrystalMine.GATE * 2.0 + 1.0)
+	await _lift(p, m)
 	if not m.is_down() or not CrystalMine.deep(p.global_position) or p.seated:
 		return "the mine: the lift did not take the keeper down (y %.1f)" % m.to_local(p.global_position).y
 	if p.cam.environment == null:
@@ -68,13 +77,21 @@ func _all(p: CharacterBody3D, m: CrystalMine) -> String:
 	m.mining.refresh()
 	if not m.mining.veins[0].left.is_empty():
 		return "the mine: a mined vein grew back the same day"
+	# carried off home from down there: the inn lies 30 m lower than the lot, and has its sky (it once was black there, all winter)
+	var inn: Node3D = _tree.get_first_node_in_group("night_sky").inn
+	_put(p, inn.to_global(Vector3(3, 0.4, 9)))
+	await _wait(0.3)
+	if m._down or p.cam.environment != null or p.cam.far < 1000.0:
+		return "the mine: at the inn the keeper still has the cave's dark (down %s, sees %d m)" % [m._down, p.cam.far]
+	_put(p, m.cage.global_position)
+	await _wait(0.5)
+	await _lift(p, m)
 	# up again
 	_put(p, m.cage.global_position)
 	await _wait(0.5)
-	m.ride(p)
-	await _wait(CrystalMine.RIDE + CrystalMine.GATE * 2.0 + 1.0)
+	await _lift(p, m)
 	if m._down or CrystalMine.deep(p.global_position) or p.cam.environment != null:
-		return "the mine: the lift did not bring the keeper up into daylight (y %.1f)" % m.to_local(p.global_position).y
+		return "the mine: the lift did not bring the keeper up into daylight (y %.1f, down %s, cave air %s)" % [m.to_local(p.global_position).y, m._down, p.cam.environment != null]
 	# the bench: both games open, step and end
 	g["geodes"] = 1
 	for what in ["crack", "cut"]:
