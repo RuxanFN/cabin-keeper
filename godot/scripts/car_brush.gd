@@ -149,7 +149,7 @@ func _process(dt: float) -> void:
 	if _dirty:
 		_dirty = false
 		_img.set_data(RES.x, RES.y, false, Image.FORMAT_RF, map.to_byte_array())
-		_tex.update(_img)
+		_tex.update(_img.duplicate())   # a copy: the render thread reads it while this one is painted on
 
 
 ## A hundredth at a time, ROWS rows of the map a frame, sent to the shader once a pass.

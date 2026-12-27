@@ -179,6 +179,7 @@ func _scatter() -> void:
 		mm.instance_count = MANY[k]
 		_mm.append(mm)
 		var n := MultiMeshInstance3D.new()
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		n.multimesh = mm
 		n.custom_aabb = AABB(Vector3(-5, -0.1, -4), Vector3(10, 3, 9))
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k == LEAF else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -466,7 +467,7 @@ func _process(dt: float) -> void:
 	if _changed:
 		_changed = false
 		_img.set_data(RES.x, RES.y, false, Image.FORMAT_RGF, _d.to_byte_array())
-		_tex.update(_img)
+		_tex.update(_img.duplicate())   # a copy: the render thread reads it while this one is painted on
 
 
 ## A leaf rocks down through the air, a crumb hops and rolls, a twig turns over once or twice.
@@ -560,7 +561,7 @@ func _rub(at: Vector2, dir: Vector2, deep: float) -> void:
 				_prints.set_pixel(x, y, Color.BLACK)
 				any = true
 	if any:
-		_ptex.update(_prints)
+		_ptex.update(_prints.duplicate())
 
 
 ## A boot (sole and heel) or a paw (a pad and four toes) pressed into the dust.
@@ -584,4 +585,4 @@ func _stamp(at: Vector2, dir: Vector2, paw: bool) -> void:
 				if not paw:   # the tread
 					deep *= 0.72 + 0.28 * float(sin(u.x * 330.0) > -0.3)
 				_prints.set_pixel(x, y, Color.WHITE * maxf(deep, _prints.get_pixel(x, y).r))
-	_ptex.update(_prints)
+	_ptex.update(_prints.duplicate())

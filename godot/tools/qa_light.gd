@@ -207,13 +207,11 @@ func _car() -> void:
 
 func _frames(what: String, secs: float) -> void:
 	var ts: Array = []
-	var gpu := 0.0
 	var until := Time.get_ticks_msec() + secs * 1000.0
-	var vp := get_viewport().get_viewport_rid()
 	while Time.get_ticks_msec() < until:
 		var last := Time.get_ticks_usec()
-		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_pre_draw   # and nothing asked of the renderer in between: with a render thread, that waits for it
 		ts.append((Time.get_ticks_usec() - last) / 1000.0)
-		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
-	print("QA %-28s %s | gpu %.1f | draws %d | slow frames %s" % [what, load("res://tools/perf_walk.gd").spread(ts), gpu / ts.size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())   # the last frame's
+	print("QA %-28s %s | gpu %.1f | draws %d | slow frames %s" % [what, load("res://tools/perf_walk.gd").spread(ts), gpu, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		ts.filter(func(t): return t > 25.0).map(func(t): return roundi(t))])

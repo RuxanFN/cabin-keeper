@@ -31,7 +31,7 @@ func _looks() -> Array:
 
 func _exit_tree() -> void:
 	if _warm >= 0:
-		WorkerThreadPool.wait_for_task_completion(_warm)
+		Job.finish(_warm)
 		_warm = -1
 
 
@@ -53,14 +53,14 @@ func crowd(dt: float, at: Vector3) -> void:
 				_leave(e)
 		return
 	if _warm < 0 and not _any():
-		_warm = WorkerThreadPool.add_task(func():
+		_warm = Job.start(func():
 			for l in _looks():
 				Guest.warm(l))
 		return
 	if _warm >= 0:
-		if not WorkerThreadPool.is_task_completed(_warm):
+		if not Job.done(_warm):
 			return
-		WorkerThreadPool.wait_for_task_completion(_warm)
+		Job.finish(_warm)
 		_warm = -1
 	for e in all():
 		if e.get("rig") == null:

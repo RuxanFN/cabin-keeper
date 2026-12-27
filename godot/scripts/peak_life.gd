@@ -51,7 +51,7 @@ func _ready() -> void:
 	if meshes.is_empty():
 		return
 	var path: Array[Vector3] = road.path
-	_task = WorkerThreadPool.add_task(func():
+	_task = Job.start(func():
 		for e in meshes:
 			_index(e[0], e[1])
 		_find_summits(path)
@@ -60,7 +60,7 @@ func _ready() -> void:
 
 ## Once the scan is done: the clouds and the lights (main thread, cheap).
 func _build() -> void:
-	WorkerThreadPool.wait_for_task_completion(_task)
+	Job.finish(_task)
 	_task = -1
 	var rng := DriveSeed.rng("peaks")
 	_build_caps(rng)

@@ -185,6 +185,7 @@ func _maples(parent: Node3D) -> void:
 		for i in by_kind[kind].size():
 			mm.set_instance_transform(i, by_kind[kind][i] * mi.transform)
 		var inst := MultiMeshInstance3D.new()
+		inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		inst.name = "%s_%d_%d" % kind
 		inst.multimesh = mm
 		parent.add_child(inst)
@@ -199,6 +200,7 @@ func _maples(parent: Node3D) -> void:
 			var l: Array = spots[i]
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(l[3])).scaled(Vector3.ONE * float(l[4])), Vector3(float(l[0]), float(l[1]), float(l[2]))))
 		var inst := MultiMeshInstance3D.new()
+		inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		inst.name = "Litter%d" % (k + 1)
 		inst.multimesh = mm
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

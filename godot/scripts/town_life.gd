@@ -188,7 +188,7 @@ var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h
 var _paths := {}           ## "from|to" -> walk path in town space
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
-static var _job := -1            ## the worker threads' group task building them
+static var _job := -1            ## the Job building them
 static var _leaving := false
 static var _warming := false
 var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
@@ -243,14 +243,14 @@ static func warm_ahead() -> void:
 			await tree.process_frame
 	else:
 		for batch: Array in [[looks.pop_back()], looks]:   # the first alone: it makes the textures they all share
-			_job = WorkerThreadPool.add_group_task(func(i: int) -> void:
+			_job = Job.start(func(i: int) -> void:
 				if not _leaving:
-					Guest.warm(batch[i]), batch.size(), maxi(1, OS.get_processor_count() - 4), true)   # not all: the inn and the road are built on these threads too
-			while not WorkerThreadPool.is_group_task_completed(_job):
+					Guest.warm(batch[i]), batch.size(), maxi(1, OS.get_processor_count() - 4))   # not all: the inn and the road are built on these threads too
+			while not Job.done(_job):
 				await tree.process_frame
 				if _leaving or run != _run:
 					return   # _exit_tree has ended the job
-			WorkerThreadPool.wait_for_group_task_completion(_job)
+			Job.finish(_job)
 			_job = -1
 	if run != _run:
 		return
@@ -267,10 +267,10 @@ static func stop() -> void:
 	_leaving = true
 	_warming = false
 	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
-		while not WorkerThreadPool.is_group_task_completed(_job):
+		while not Job.done(_job):
 			RenderingServer.force_sync()
 			OS.delay_msec(2)
-		WorkerThreadPool.wait_for_group_task_completion(_job)
+		Job.finish(_job)
 		_job = -1
 
 

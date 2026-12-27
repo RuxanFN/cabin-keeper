@@ -95,6 +95,7 @@ func _build() -> void:
 	m.set_shader_parameter("size_px", 4.0)
 	m.set_shader_parameter("halo_m", 2.6)
 	lanterns = MultiMeshInstance3D.new()
+	lanterns.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 	lanterns.multimesh = mm
 	lanterns.material_override = m
 	lanterns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

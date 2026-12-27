@@ -148,7 +148,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Job.finish(_task)
 		_task = -1
 	if inst == self:
 		inst = null
@@ -313,7 +313,7 @@ func _eye() -> Vector3:
 
 
 func _start() -> void:
-	_task = WorkerThreadPool.add_task(_run.bind(_jobs.pop_front()), false, "snow ground map")
+	_task = Job.start(_run.bind(_jobs.pop_front()))
 
 
 ## The worker: one surface into the raw tiles it touches (nearest the camera first), then those tiles finished as images.
@@ -428,7 +428,7 @@ func _finish(r: PackedFloat32Array, ox: int, oz: int, fields := true) -> Array:
 
 
 func _take() -> void:
-	WorkerThreadPool.wait_for_task_completion(_task)
+	Job.finish(_task)
 	_task = -1
 	for key: Vector2i in _out:
 		tiles[key] = _out[key]
@@ -507,9 +507,9 @@ func _upload() -> void:
 	# corrupts its texture RIDs on ImageTexture.update (pond.gd shows the errors too) until a later update crashed the drive
 	# check. Upload there too once the dummy renderer is fixed.
 	if _win_dirty and DisplayServer.get_name() != "headless":
-		_win_h_tex.update(_win_h)
-		_win_c_tex.update(_win_c)
-		_bank_tex.update(_bank_h)
+		_win_h_tex.update(_win_h.duplicate())   # a copy: the render thread reads it while this one is painted on
+		_win_c_tex.update(_win_c.duplicate())
+		_bank_tex.update(_bank_h.duplicate())
 		_win_dirty = false
 
 
@@ -521,7 +521,7 @@ func _globals(centre: Vector2, live: bool) -> void:
 func _process(dt: float) -> void:
 	# trails fill in as fast as it snows: slowly on a clear night, many times faster in a storm (Snowfall.amt is about .4 on an ordinary night)
 	clock += dt * (0.25 + 1.9 * Snowfall.amt) * (1.0 + 3.0 * float(GameState.n.get("storm", 0.0)))
-	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
+	if _task != -1 and Job.done(_task):
 		_take()
 	if _task == -1:
 		_join_fields()
@@ -561,7 +561,7 @@ func _process(dt: float) -> void:
 	_up += dt
 	if not _dirty.is_empty() and _up >= 1.0 / 30.0:
 		for layer in _dirty:
-			tex.update_layer(chunks[layer], layer)
+			tex.update_layer(chunks[layer].duplicate(), layer)
 		_dirty.clear()
 		_up = 0.0
 

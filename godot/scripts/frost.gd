@@ -78,7 +78,7 @@ func _draw(F: Dictionary) -> void:
 			sum += c
 			F.img.set_pixel(i, N_CELLS - 1 - j, Color(c, 0, 0))   # row 0 of the picture is the top of the glass
 	F.level = sum / float(F.f.size())
-	F.tex.update(F.img)
+	F.tex.update(F.img.duplicate())   # a copy: the render thread reads it while this one is painted on
 	F.dirty = false
 
 

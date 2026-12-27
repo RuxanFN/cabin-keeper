@@ -69,7 +69,7 @@ Before: 27 frames over 40 ms, worst 246 ms. After: about 7, worst 89-96 ms (head
 Left: the diner's `DinerMesh` collider is one 105k-triangle trimesh (68 ms on its own, the worst frame left); the post
 office's two garlands are 20k-triangle trimeshes. Simpler collision meshes in Blender (or `NoCol` on the garlands) would
 remove the last spikes. Spikes at 100-120 m and 260 m along the road (40-50 ms) are not explained yet.
-Tried and reverted: a separate render thread (`buffer_update` errors, no gain), physics on its own thread (scripts query the
+Tried and reverted: a separate render thread (`buffer_update` errors; on since 2026-12-27, see "The render thread"), physics on its own thread (scripts query the
 space in `_process`), warming shaders and shapes ahead (no gain).
 
 ## Town life, 2026-12-13 (RTX 4080 SUPER, windowed, `-- --inn --qa-town x --perf-town`)
@@ -241,5 +241,27 @@ Only a leaner scene or fewer scripts running at once would bring much more.
 
 On foot nothing got faster: at the seven `--perf-spots` this and the version before it are level (14.5-25 ms, the same build differs by 20% from one start to the next on this PC, so always compare by turns).
 `--perf-ablate` by the hearth: 9 ms of the frame is the processor preparing the 3D picture, 10 ms scripts and physics, one after the other; no effect or shader is worth more than about 1 ms.
-Tried and left off: `--render-thread separate`. 25-30% faster outdoors (14.6 to 10.8 ms in the yard), but the slowest frames were slower (p95 indoors 23 to 39 ms) and 262 `buffer_update can only be called from the render thread` errors:
-some script writes to a rendering buffer directly. Finding those is the next big step.
+The render thread was left off here for its errors and slow frames; the next section has both causes.
+
+## The render thread, 2026-12-27 (RX 6800 XT, Ryzen 5800X, 1920x1080, High)
+`rendering/driver/threads/thread_model=2`: Godot prepares the picture on a second thread while the scripts work on the next frame. `--render-thread safe` turns it off for one start, to compare.
+Two runs each way by turns, nothing else open, ms:
+
+| | Mean off | On | p95 off | On | Worst off | On |
+|---|---|---|---|---|---|---|
+| by the hearth | 23 | 12.2 | 28 | 14-15 | 57-65 | 20-21 |
+| yard | 15.5 | 8.6 | 19 | 10.8 | 24 | 13-15 |
+| woods | 17.6 | 9.4 | 21.5 | 11.2 | | |
+| getting into the car | 18.5 | 9.5 | | | 33-35 | 21-22 |
+| driving off | 17.3 | 9.6 | 22 | 12.8 | 27-72 | 19-21, 57 once in a third run |
+| the drive to town | 28 | 20 | 48-51 | 41.5 | 692-709 | 317-325 |
+
+The cost: the loading screen into the inn takes about 18 s, was 16, and the curtain over it has 9-16 frames over 25 ms (2-3 without), the worst 43-90 ms.
+
+Rules, or it is slower than without:
+1. **MultiMeshes have physics interpolation off.** Godot 4.7.2 interpolates them on the main thread: that was the 262 `buffer_update` errors, not a script (godotengine/godot issue 124798).
+2. **A picture that is redrawn and sent again is sent as a copy** (`tex.update(img.duplicate())`): the render thread reads it later, while the script already draws on.
+3. **Long work goes through `Job`, not `WorkerThreadPool`.** The render thread is itself one of the pool's workers and takes on queued jobs while it waits in mid-frame: building the townsfolk froze the picture for 11.7 s.
+4. **Don't read from the renderer in play** (`surface_get_arrays`, `SurfaceTool.append_from`, render times): each read waits for a frame. `static_batch.gd` does its reads on the render thread; joining the town took 60-226 s without that, 2-3 s with it.
+
+Left: up to 8 `p_image.is_null()` errors at the start and one `finalize` error at the end. Both also come up in a nearly empty project, so they are the engine's.

@@ -46,10 +46,10 @@ func _ready() -> void:
 		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3(1.2, 1.25, 1.2)), Vector3(gx, _ground(gx, FZ1), FZ1)))
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
 	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen or the splash
-		var task := WorkerThreadPool.add_task(_merge)
-		while not WorkerThreadPool.is_task_completed(task):
+		var task := Job.start(_merge)
+		while not Job.done(task):
 			await get_tree().process_frame
-		WorkerThreadPool.wait_for_task_completion(task)
+		Job.finish(task)
 		if not is_inside_tree():
 			return
 	else:

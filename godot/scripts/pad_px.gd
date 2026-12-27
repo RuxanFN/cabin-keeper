@@ -82,5 +82,5 @@ func draw(ci: CanvasItem, o: Vector2, k: float) -> void:
 	if _tex == null:
 		_tex = ImageTexture.create_from_image(img)
 	else:
-		_tex.update(img)
+		_tex.update(img.duplicate())   # a copy: the render thread reads it while this one is painted on
 	ci.draw_texture_rect(_tex, Rect2(o, Vector2(112, 80) * k), false)

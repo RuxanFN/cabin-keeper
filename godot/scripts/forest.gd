@@ -113,6 +113,7 @@ func _plant_shrubs() -> void:
 		for i in shrubs.size():
 			mm.set_instance_transform(i, shrubs[i] * rel)
 		var inst := MultiMeshInstance3D.new()
+		inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		inst.name = "Shrubs"
 		inst.multimesh = mm
 		add_child(inst)
@@ -181,6 +182,7 @@ func _ready() -> void:
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
 		var mi := MultiMeshInstance3D.new()
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if parts[1] == "true" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
