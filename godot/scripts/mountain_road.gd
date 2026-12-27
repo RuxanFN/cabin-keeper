@@ -45,6 +45,7 @@ var _flames: Array[OmniLight3D] = []
 var _probe: ReflectionProbe
 var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
+var syrup: SyrupMill
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -75,6 +76,9 @@ func prepare_zone() -> void:
 	village.build(props_at, models)
 	_draw_distances(village)
 	add_child(village)
+	syrup = SyrupMill.new()   # the maple syrup mill on the mine's road (syrup_mill.gd)
+	syrup.build()
+	add_child(syrup)
 	_scatter_scenery()
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
@@ -195,7 +199,7 @@ func prepare_zone() -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # hundreds of metres off, past the 45 m the shadows reach; their boxes put them in every shadow map
 				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
-				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
+				if li in ["Q", "M"]:   # the high pass's and the mine's mountains; the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
 					mi.create_trimesh_collision()
 	v.find_child("Village_paths", true, false).free()   # stone now, laid along it (build_village_stones.py)
 	add_child(solid_ground(models.VILLAGE_STONES.instantiate()))
@@ -372,7 +376,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	var rh := PackedFloat32Array()
 	rh.resize(n)
 	rh.fill(NAN)
-	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeP", "Vista_ridgeQ"]):
+	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeP", "Vista_ridgeQ", "Vista_ridgeM"]):
 		var rxf := _local_xf(rm)
 		var rmesh := (rm as MeshInstance3D).mesh
 		for si in rmesh.get_surface_count():
@@ -539,7 +543,7 @@ func _local_xf(n: Node3D) -> Transform3D:
 	return xf
 
 
-const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0, "Q": 80.0}   ## each range's height (build_road.py massif)
+const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0, "Q": 80.0, "M": 72.0}   ## each range's height (build_road.py massif)
 const MASSIF_TINT := {"1": 0.15, "2": 0.33, "3": 0.5}   ## each range's haze toward the sky
 
 ## Rocks along the wild rivers' banks (build_road.py PropAt_wrock1..3), one MultiMesh a kind.
@@ -660,8 +664,8 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("massif", 1.0)
 					m.set_shader_parameter("massif_h", h)
 					_clay_rock(m)
-					m.set_shader_parameter("foot_lo", 10.0 if li != "Q" else 30.0)   # the pass's peaks stand on its flank, 15-40 m up
-					m.set_shader_parameter("foot_hi", h * 0.45 if li != "Q" else 55.0)
+					m.set_shader_parameter("foot_lo", 10.0 if li not in ["Q", "M"] else 30.0)   # the pass's peaks stand on its flank, 15-40 m up
+					m.set_shader_parameter("foot_hi", h * 0.45 if li not in ["Q", "M"] else 55.0)
 					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
 				if src.albedo_texture:   # baked clay
 					m.set_shader_parameter("clay", 1.0)
@@ -701,6 +705,7 @@ func finish_zone() -> void:
 	_apply_weather()
 	_light_props()
 	village.open()
+	syrup.open()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])

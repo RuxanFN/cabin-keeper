@@ -45,7 +45,9 @@ NUDGE = {'Rosie Albrecht': 1.09, 'June Okafor': 1.09, 'Gus Brennan': 1.09, 'Winn
          'Rosa': .95, 'Ilse': 1.09, 'Emeric': .95, 'Kofi': .91, 'Jonas': .91, 'crowd5': .91, 'crowd10': 1.09, 'crowd12': 1.05, 'crowd13': 1.09,
          'Nils': .91, 'Maplewood Falls Council': .91, 'Old Mrs. Penn': .95}
 SAME = {'From the kitchen': 'Dot Kessler', 'From the back room': 'June Okafor', 'From the ovens': 'Rosie Albrecht', 'From the grill': 'Nora Finch', 'From the oven': 'Chef Auguste',
-        'From the projection booth': 'Winnie Crane', 'From the storeroom': 'Ray Hollis', 'Hob Larkin': 'Hob', 'the Yeti': 'The Yeti'}
+        'From the projection booth': 'Winnie Crane', 'From the storeroom': 'Ray Hollis', 'Hob Larkin': 'Hob', 'the Yeti': 'The Yeti',
+        # borrowed from inn guests until they are recorded
+        'Amos Fenn': 'Henrik', 'Odile Marchand': 'Dagny', 'Percy Marchand': 'Ravi'}
 
 
 def slug(name):

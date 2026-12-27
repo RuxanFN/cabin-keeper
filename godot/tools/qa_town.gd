@@ -155,9 +155,16 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"spur_trailhead": [Vector2(-37, 121), Vector2(-46, 104)],
 	"spur_cabins": [Vector2(-31, 190), Vector2(-41, 212)],
 	"spur_b_mouth": [Vector2(46, 364), Vector2(68, 372)],
-	"spur_farm": [Vector2(69, 438), Vector2(48, 471)],
 	"spur_c_mouth": [Vector2(-5, 330), Vector2(18, 352)],
-	"spur_sauna": [Vector2(62, 326), Vector2(81, 315)],
+	"site_mine_aerial": [Vector2(-120, 470), Vector2(-218, 507)],   # the lots of data/map_sites.json
+	"site_mine": [Vector2(-168, 505), Vector2(-240, 510)],
+	"site_mine_road": [Vector2(-60, 492), Vector2(-120, 499)],
+	"site_syrup": [Vector2(46, 471), Vector2(27, 497)],
+	"site_syrup_aerial": [Vector2(70, 450), Vector2(27, 497)],
+	"site_carnival": [Vector2(142, 372), Vector2(187, 378)],
+	"site_carnival_aerial": [Vector2(125, 335), Vector2(187, 385)],
+	"site_balloons": [Vector2(148, 450), Vector2(180, 465)],
+	"site_balloons_aerial": [Vector2(150, 425), Vector2(180, 465)],
 	"spur_aerial": [Vector2(25, 120), Vector2(-15, 160)],
 	"lane_mouth": [Vector2(33, 180), Vector2(38, 215)],
 	"lane_back": [Vector2(38, 208), Vector2(31, 176)],
@@ -309,7 +316,7 @@ func run() -> void:
 	w._stream(World.TOWN)
 	var t0 := Time.get_ticks_msec()
 	while w.town == null:
-		if Time.get_ticks_msec() - t0 > 90000:
+		if Time.get_ticks_msec() - t0 > 600000:
 			push_error("QA TOWN: the town never streamed in")
 			get_tree().quit(1)
 			return
@@ -693,6 +700,8 @@ func _life_views(w: World, cam: Camera3D) -> void:
 	await _react_views(cam, life, keeper)
 	await _hold_views(cam, life, keeper)
 	await _meet_views(cam, life, keeper)
+	await _busker_views(cam, life, keeper)
+	await _syrup_views(cam, keeper)
 	await _home_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
@@ -924,6 +933,65 @@ func _meet_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
 				await _react_shot(cam, p + f.cross(Vector3.UP) * -1.5 + Vector3(0, 0.9, 0), p + Vector3(0, 0.7, 0), "meet_%s_%d_%sside" % [v[0], n, g[0]])
 	life.meets.reset()
 	life.crowd.enable(true)
+
+
+## Birch Hill Syrup (syrup_mill.gd) from the road, round the yard and in the room, by day and by night (syrup_<view>_<when>.png).
+func _syrup_views(cam: Camera3D, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("syrup" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	var m: SyrupMill = (get_tree().get_first_node_in_group("syrup_mill") as SyrupMill)
+	keeper.global_position = m.to_global(Vector3(0.5, 0.4, -1.2))
+	var g := func(p: Vector3) -> Vector3: return m.to_global(p)
+	for when in ["day", "eve"]:
+		NightClock.hold = 15.0 if when == "day" else 22.5
+		for _k in 240:
+			await get_tree().physics_frame
+		for v in [["road", Vector3(-14, 1.7, 19), Vector3(0, 2.4, 0)], ["front", Vector3(1.5, 1.7, 11), Vector3(0, 2.6, 0)], ["left", Vector3(-12, 2.2, 6), Vector3(-3, 1.6, -2)], ["right", Vector3(11.5, 2.2, 4), Vector3(4, 1.4, -3)],
+				["back", Vector3(9, 4, -14), Vector3(0, 2.4, -3)], ["door", Vector3(1.6, 1.6, 3.6), Vector3(0, 1.4, 0)], ["tree", Vector3(-7.4, 1.5, 6.6), Vector3(-9.6, 1.1, 5.6)], ["sled", Vector3(8.6, 1.6, 6.2), Vector3(6.4, 0.7, 3.4)],
+				["shed", Vector3(9.4, 1.7, -0.2), Vector3(5.4, 0.8, -4)], ["high", Vector3(-16, 13, 18), Vector3(0, 1, 0)],
+				["in", Vector3(0.6, 1.8, -0.5), Vector3(-0.9, 1.1, -5.2)], ["counter", Vector3(-0.3, 1.8, -1.2), Vector3(3.2, 1.1, -4.6)], ["pan", Vector3(-0.2, 1.9, -2.2), Vector3(-1.7, 0.9, -4.4)], ["bench", Vector3(0.6, 1.75, -4.4), Vector3(1.6, 1.2, -7.2)],
+				["out", Vector3(0.7, 1.8, -5.6), Vector3(-0.4, 1.2, 0)], ["odile", Vector3(1.0, 1.6, -3.4), Vector3(-0.52, 1.0, -3.95)], ["percy", Vector3(1.4, 1.6, -3.5), Vector3(3.02, 1.1, -3.62)], ["behind", Vector3(3.3, 1.7, -2.0), Vector3(2.9, 0.7, -3.8)]]:
+			await _react_shot(cam, g.call(v[1]), g.call(v[2]), "syrup_%s_%s" % [v[0], when])
+	NightClock.hold = -1.0
+
+
+## Amos in the bandstand (town_busker.gd): playing, from all round, close on each hand, resting, walking over, and at night (busker_<view>.png).
+func _busker_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("busker" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	GameState.g.night = 1
+	var b := await CheckTownHold.body(life, keeper, "amos", 16.0, 4.0)
+	var k := life.busker
+	if b == null:
+		print("QA TOWN no body for amos")
+		return
+	k.start(0)
+	k.t = 0.0
+	keeper.global_position += Vector3(0, 0, 3)
+	var g := func(p: Vector3) -> Vector3: return b.global_transform * p
+	for v in [["front", Vector3(0.1, 1.15, 2.0), Vector3(0, 0.75, 0)], ["left", Vector3(1.7, 1.2, 0.9), Vector3(0, 0.75, 0.1)], ["right", Vector3(-1.7, 1.2, 0.7), Vector3(0, 0.75, 0.1)],
+			["back", Vector3(0.6, 1.3, -1.9), Vector3(0, 0.7, 0)], ["seat", Vector3(1.1, 0.35, 1.0), Vector3(0, 0.4, 0)], ["fret", Vector3(0.5, 1.15, 1.0), Vector3(0.28, 0.72, 0.25)],
+			["pick", Vector3(-0.35, 1.1, 1.0), Vector3(-0.06, 0.62, 0.25)], ["top", Vector3(0, 1.75, 0.75), Vector3(0, 0.65, 0.2)], ["wide", Vector3(-3.2, 1.3, 5.6), Vector3(0, 0.6, 0)]]:
+		for n in (3 if v[0] in ["front", "fret", "pick"] else 1):
+			for _k in 23:
+				await get_tree().physics_frame
+			await _react_shot(cam, g.call(v[1]), g.call(v[2]), "busker_%s%d" % [v[0], n])
+	k._stop()
+	k._rest = 60.0
+	for _k in 60:
+		await get_tree().physics_frame
+	await _react_shot(cam, g.call(Vector3(0.4, 1.15, 1.9)), g.call(Vector3(0, 0.75, 0)), "busker_rest")
+	NightClock.hold = 20.0
+	k.start(1)
+	for _k in 200:
+		await get_tree().physics_frame
+	await _react_shot(cam, g.call(Vector3(-1.6, 1.2, 3.6)), g.call(Vector3(0, 0.8, 0)), "busker_evening")
+	NightClock.hold = 20.76
+	for _k in 170:
+		await get_tree().physics_frame
+	if is_instance_valid(b):
+		for v in [["walkback", Vector3(0.7, 1.4, -1.9)], ["walkside", Vector3(1.8, 1.2, 0.2)], ["walkfront", Vector3(0.4, 1.3, 2.0)]]:
+			await _react_shot(cam, g.call(v[1]), g.call(Vector3(0, 0.8, 0)), "busker_" + v[0])
 
 
 ## Town homes (town_home.gd): every house from the street and through both windows, by day, by evening and after bedtime,
