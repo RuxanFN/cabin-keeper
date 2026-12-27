@@ -82,6 +82,11 @@ func shown() -> bool:
 	return _in > 0.0 and _root.visible
 
 
+## Is this list the one on the screen, all the way in?
+func showing(key: String) -> bool:
+	return _v != null and _v.key == key and _in >= 1.0 and _root.visible
+
+
 ## Biscuit says a few words in a bubble.
 func say(text: String) -> void:
 	if text == "" or text == _say and _say_t < SAY:
@@ -266,6 +271,8 @@ func _text(c: Control, s: String, x: float, y: float, col: Color) -> void:
 
 
 func _draw_slip() -> void:
+	if _v == null:
+		return
 	var k := _k()
 	var sz := _size_now()
 	_slip.draw_style_box(PixelUi.theme().get_stylebox("panel", "PxNoteCard"), Rect2(Vector2.ZERO, sz * k))
@@ -303,6 +310,8 @@ func _draw_slip() -> void:
 
 
 func _draw_over() -> void:
+	if _v == null:
+		return
 	var k := _k()
 	var rh := _row_h()
 	var y: float = _top() + _at * rh - _scroll()
@@ -374,6 +383,10 @@ func _bubble(x: float, y: float) -> void:
 
 ## The arrow's art turned a whole number of quarter turns: diagonal art for the odd eighths.
 func _draw_arrow() -> void:
+	if _turn == 2:   # over the thing itself: the little snowy pointer
+		var here := _pic("helper_here")
+		_arrow.draw_texture(here, ((_arrow.size - here.get_size()) * 0.5).round())
+		return
 	var t := PixelUi.icon("point_se" if _turn % 2 else "point_e")
 	_arrow.draw_set_transform(_arrow.size * 0.5, (_turn / 2) * PI / 2.0, Vector2.ONE)
 	_arrow.draw_texture(t, -t.get_size() * 0.5)
@@ -405,9 +418,12 @@ func _point(marker: Node3D, cam: Camera3D, lost: bool) -> void:
 			return
 		var a := atan2(-y * view.y, x * view.x)
 		turn = posmod(roundi(a / (PI / 4.0)), 8)
+		turn = 3 if turn == 2 else turn   # straight down is the other picture
 		var m := 32.0 * k
 		var r := minf((view.x / 2 - m) / maxf(absf(cos(a)), 1e-6), (view.y / 2 - m) / maxf(absf(sin(a)), 1e-6))
 		at = Vector2(clampf(view.x / 2 + cos(a) * r, m, view.x - m), clampf(view.y / 2 + sin(a) * r, view.y * .24, view.y * .7))   # kept off the corners, where the clock and meters sit
+		if _v != null and at.x > _over.position.x - 24.0 * k and at.y < _over.position.y + _size_now().y * k + 20.0 * k:   # below the slip, not on it
+			at.y = _over.position.y + _size_now().y * k + 20.0 * k
 		_arrow.modulate.a = .75 + .25 * (.5 + .5 * cos(_t * TAU))
 	if turn != _turn:
 		_turn = turn

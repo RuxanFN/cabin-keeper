@@ -473,8 +473,8 @@ func _pack(bk: Node3D, left: Array, kinds: Array) -> void:
 
 ## How each stands in the bag: the tall ones at the back, the carrots' tops out over the rim.
 static func in_bag(kind: String) -> Transform3D:
-	var P: Array = {"potatoes": [Vector3(0.03, 0.05, 0.025), Vector3.ZERO, 0.8], "flour": [Vector3(-0.045, 0.07, -0.02), Vector3(0, 0.15, 0.05), 0.95],
-		"oats": [Vector3(0.05, 0.10, -0.02), Vector3(0, -0.2, -0.06), 0.95], "carrots": [Vector3(0.0, 0.245, 0.032), Vector3(0, 0.0, -1.35), 0.95]}[kind]
+	var P: Array = {"potatoes": [Vector3(0.0, 0.02, 0.012), Vector3.ZERO, 0.62], "flour": [Vector3(-0.045, 0.07, -0.02), Vector3(0, 0.15, 0.05), 0.95],
+		"oats": [Vector3(0.05, 0.10, -0.02), Vector3(0, -0.2, -0.06), 0.95], "carrots": [Vector3(-0.055, 0.235, 0.034), Vector3(0, 0.0, -1.75), 0.9]}[kind]
 	return Transform3D(Basis.from_euler(P[1]).scaled(Vector3.ONE * P[2]), P[0])
 
 

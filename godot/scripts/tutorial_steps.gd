@@ -28,7 +28,7 @@ static func _row(key: String, icon: String, text: String, say, help, at: Callabl
 ## From the platform to the inn's front door.
 static func arrive(T) -> Array:
 	return [
-		_row("map", "note", "Take a town map", "", "", func(): return T.map_stand() if T.taxi() else null, func(): return T.g().hasMap or T.taxi() == null),
+		_row("map", "map", "Take a town map", "", "", func(): return T.map_stand() if T.taxi() else null, func(): return T.g().hasMap or T.taxi() == null),
 		_row("taxi", "taxi", "Take the taxi", "", "", func():
 				var x: Taxi = T.taxi()
 				return T.inn.to_local(x.use.global_position + Vector3.UP * 1.3) if x and x.state == "wait" else null, func(): return T.taxi() == null),
@@ -51,7 +51,7 @@ static func ada(T) -> Array:
 		_row("stocked", "pantry", "Fill the pantry", func(): return "Home, with food!" if T.in_town() else "On the shelves!", func(): return "Drive us home" if T.in_town() else "Bag to the pantry",
 			func(): return T.to_home() if T.in_town() else PANTRY_AT, func(): return Wake.did("stocked")),
 		_soup_row(T, func(): return Wake.did("cooked")),
-		_row("open", "house", "Open the inn", "Turn the door sign!", "It's on the front door", func(): return SIGN_AT, func(): return Wake.did("open")),
+		_row("open", "house", "Open the inn", func(): return "Turn the door sign!" if T.outside() else "Out to the porch!", "Outside, on the door", func(): return SIGN_AT if T.outside() else DOOR_AT, func(): return Wake.did("open")),
 	]
 
 
@@ -97,7 +97,7 @@ static func guest(T, again := false) -> Array:
 		func():
 			var g = T.guest()
 			return g.state in ["fed", "asleep"] or (g.talked and g.speech == null and not T.reading())))
-	out.append(_row("soup_out", "it_bowl", "Bring the soup", func():
+	out.append(_row("soup_out", "bowl", "Bring the soup", func():
 			if n.bowl:
 				return "For %s!" % nm.call()
 			return "Fill a bowl!" if n.pot == "ready" else ("Almost cooked" if n.pot == "cooking" and n.fire >= 25.0 else ("More wood, please" if n.pot == "cooking" else "We need more soup")),
@@ -124,7 +124,7 @@ static func wish(T, g, k: String) -> Array:
 				bring.call("chat", "Wrap up " + nm)]
 		"cocoa":
 			return [_row("kettle", "cocoa", "Put the kettle on", "Cocoa for %s!" % nm, "Left of the fire", func(): return KETTLE_AT, func(): return n.kettle != "empty" or n.cup or over.call()),
-				_row("pour", "it_cup", "Pour the cocoa", "Wait for the whistle", "Hold, stop at gold", func(): return KETTLE_AT, func(): return n.cup or over.call()),
+				_row("pour", "cocoa", "Pour the cocoa", "Wait for the whistle", "Hold, stop at gold", func(): return KETTLE_AT, func(): return n.cup or over.call()),
 				bring.call("chat", "Bring it to " + nm)]
 		"company":
 			return [_row("sit", "chat", "Sit with " + nm, "%s is lonely" % nm, "Take a chair nearby", at, over)]
@@ -134,7 +134,7 @@ static func wish(T, g, k: String) -> Array:
 		"sweet":
 			return [_row("roll", "dough", "Roll out dough", "Something sweet!", "Counter by the pantry", func(): return Vector3(-3.03, 1.2, -2.65), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("bake", "cookie", "Bake the cookies", "Into the oven!", "The pot on the hearth", func(): return OVEN_AT, func(): return n.oven != "empty" or int(n.cookies) > 0 or over.call()),
-				_row("out", "it_cookies", "Take them out", "Wait for the ding", "Wait for the ding", func(): return OVEN_AT, func(): return int(n.cookies) > 0 or over.call()),
+				_row("out", "cookie", "Take them out", "Wait for the ding", "Wait for the ding", func(): return OVEN_AT, func(): return int(n.cookies) > 0 or over.call()),
 				bring.call("chat", "A cookie for " + nm)]
 		"music":
 			return [_row("play", "record", "Play a record", "%s loves music" % nm, "Shelf by the player", func(): return Vector3(3.55, 1.2, -2.35), over)]
@@ -159,18 +159,25 @@ static func lessons(T) -> Array:
 	return [
 		L.call("bed", "moon", "Go to bed", "All fed. Sleepy?", func(): return T.can_sleep() and not T.any_knocking(), func(): return bool(n.slept), 300.0, func(): return BED_AT),
 		L.call("warm", "flame", "Warm up", "Cold paws! Inside!", func(): return T.outside() and float(n.body) < 45.0, func(): return not T.outside(), 90.0, func(): return DOOR_AT if T.outside() else null),
+		L.call("wood", "axe", "Split firewood", func(): return ("Hold, stop at gold!" if n.blockLog else ("Onto the block!" if n.log else "A log from the pile")) if g.hasAxe else "Axe is on the block", func(): return int(n.wood) == 0 and float(n.fire) < 55.0 and not T.any_knocking(),
+			func(): return n.chopped or int(n.wood) > 0, 180.0, func(): return DOOR_AT if not T.outside() else (Vector3(.9, 1.3, 6.6) if not g.hasAxe or n.log or n.blockLog else Vector3(-3.1, 1.6, 4.55))),
 		L.call("quest", "chat", "Help someone out", "! means a favour", func(): return T.guests.guests.any(func(x): return Quests.mark(x) != ""),
 			func(): return T.convo_on() or not T.guests.guests.any(func(x): return Quests.mark(x) != ""), 90.0,
 			func():
 				var q = T.guests.guests.filter(func(x): return Quests.mark(x) != "")
 				return T.guest_at(q[0], 2.15) if not q.is_empty() else null),
-		L.call("fishing", "it_rod", "Catch a fish", "Cast off the dock", func(): return g.hasRod and int(g.fish.total) == 0 and T.outside() and T.near_pond(9.0), func(): return int(g.fish.total) > 0, 240.0, func(): return Vector3(Pond.DOCK_X, 1.1, Pond.DOCK0)),
-		L.call("notebook", "note", "Open your notebook", "Press J", func(): return time.call() > 25.0, func(): return learned.call("notebook"), 40.0),
+		L.call("fishing", "rod", "Catch a fish", "Cast off the dock", func(): return g.hasRod and int(g.fish.total) == 0 and T.outside() and T.near_pond(9.0), func(): return int(g.fish.total) > 0, 240.0, func(): return Vector3(Pond.DOCK_X, 1.1, Pond.DOCK0)),
+		L.call("notebook", "book", "Open your notebook", "Press J", func(): return time.call() > 25.0, func(): return learned.call("notebook"), 40.0),
 		L.call("shop", "coin", "Spend your tips", "B opens the shop", func(): return int(g.night) >= 2 and time.call() > 8.0 and int(g.coins) > 0, func(): return learned.call("shopOpened"), 40.0),
 		L.call("fishpage", "fish", "Look at your fish", "Press J, then 6", func(): return int(g.fish.total) >= 2 and time.call() > 15.0, func(): return learned.call("fishSeen"), 40.0),
-		L.call("lanterndown", "it_lantern", "Set the lantern down", "Press G", func(): return n.lantern and n.get("sel") == "lantern" and T.outside() and time.call() > 10.0, func(): return learned.call("lanternDown"), 30.0),
-		L.call("decor", "up_decorate", "Decorate the inn", "B, then Decorate", func(): return int(g.night) >= 3 and learned.call("shopOpened") and int(g.coins) >= 30 and time.call() > 20.0, func(): return learned.call("decorated"), 40.0),
-		L.call("decomove", "up_plants", "Move a plant", "G sets it down", func(): return GameState.has_up("plants") and int(g.night) >= 2 and time.call() > 30.0 and not T.outside(), func(): return learned.call("decoMoved"), 40.0),
-		L.call("logbook", "note", "Read the logbook", "Press J, then 4", func(): return g.logbook.size() >= 3 and time.call() > 30.0, func(): return learned.call("logbookSeen"), 40.0),
-		L.call("snow", "it_shovel", "Shovel the path", func(): return "Hold and dig!" if g.hasShovel else "Shovel's by the door", func(): return T.snowed_in() > .25, func(): return T.clear_frac() > .7, 70.0, func(): return DOOR_AT if not g.hasShovel else null),
+		L.call("lanterndown", "lantern", "Set the lantern down", "Press G", func(): return n.lantern and n.get("sel") == "lantern" and T.outside() and time.call() > 10.0, func(): return learned.call("lanternDown"), 30.0),
+		L.call("decor", "paint", "Decorate the inn", "B, then Decorate", func(): return int(g.night) >= 3 and learned.call("shopOpened") and int(g.coins) >= 30 and time.call() > 20.0, func(): return learned.call("decorated"), 40.0),
+		L.call("decomove", "plant", "Move a plant", "G sets it down", func(): return GameState.has_up("plants") and int(g.night) >= 2 and time.call() > 30.0 and not T.outside(), func(): return learned.call("decoMoved"), 40.0),
+		L.call("frost", "w_coldsnap", "Wipe a window", "Hold and wipe!", func(): return not T.outside() and T.frosty() != null, func(): return learned.call("frost"), 60.0, func(): return T.frosty()),
+		L.call("porch", "paw", "Feed the visitor", "Somebody's outside!", func(): return T.porch_guest() != null, func(): return learned.call("porch") or T.porch_guest() == null, 90.0, func(): return DOOR_AT if not T.outside() else T.porch_guest()),
+		L.call("mail", "basket", "Carry in the crate", "Hob brought it!", func(): return T.crate_at() != null, func(): return n.get("crate", false) or T.crate_at() == null, 90.0, func(): return DOOR_AT if not T.outside() else T.crate_at()),
+		L.call("potty", "house", "Scrub the porta-potty", "Eww, flies!", func(): return T.outside() and T.potty_at() != null, func(): return learned.call("potty") or T.potty_at() == null, 90.0, func(): return T.potty_at()),
+		L.call("sauna", "flame", "Light the sauna", "Put a log in it", func(): return GameState.has_up("sauna") and T.outside(), func(): return learned.call("sauna"), 90.0, func(): return Vector3(-6.5, 2.6, -6.0) + Vector3(0, 0, 1.2)),
+		L.call("logbook", "book", "Read the logbook", "Press J, then 4", func(): return g.logbook.size() >= 3 and time.call() > 30.0, func(): return learned.call("logbookSeen"), 40.0),
+		L.call("snow", "shovel", "Shovel the path", func(): return "Hold and dig!" if g.hasShovel else "Shovel's by the door", func(): return T.snowed_in() > .25, func(): return T.clear_frac() > .7, 70.0, func(): return DOOR_AT if not g.hasShovel else null),
 	]

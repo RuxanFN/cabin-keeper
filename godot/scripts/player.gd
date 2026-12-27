@@ -87,6 +87,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
 	elif e.is_action_released("interact"):
 		e_tool = false
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			GameState.n["clickUsed"] = false   # a tool held by E used no click: the next one counts
 	elif e.is_action_pressed("interact"):
 		e_tool = _target == null or CarBrush.in_hand()
 		if _target:

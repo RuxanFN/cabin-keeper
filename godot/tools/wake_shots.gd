@@ -1,6 +1,7 @@
 extends Node
 ## Dev helper: the first night's jobs in the inn, done one after another and filmed ten pictures a second.
-## `godot --path godot -- --inn --wake-shots <out dir>`
+## `godot --path godot -- --inn --wake-shots <out dir>`; then `town` for the grocery, `town late` for home again to the first guest. With `keys` (or `keys town`)
+## nothing is called by name: it looks at each thing and presses E or the left button, and prints `KEYS ok / FAIL` for each.
 
 var dir := ""
 var _n := 0
@@ -53,13 +54,19 @@ func _ready() -> void:
 	inn = get_parent().get_node("Inn")
 	player = get_parent().get_node("Player")
 	await wait(3.0)
+	if "keys" in OS.get_cmdline_user_args():
+		await _keys()
+		return
+	if "town" in OS.get_cmdline_user_args():
+		await _town()
+		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
 	var w := Wake.inst
 	_rec = "a"
 	await stand(Vector3(2.0, 0.0, 4.4), Vector3(1.8, 1.0, 0.0), 0.3)
 	inn.get_node("Fire").set_door(true)
-	await wait(2.6)
+	await wait(3.6)
 	get_tree().get_first_node_in_group("cat").pet()
 	inn.get_node("Fire").set_door(false)
 	_rec = "b"
@@ -99,4 +106,179 @@ func _ready() -> void:
 	await wait(0.3)
 	_rec = ""
 	print("WAKE: %s stock %d coins %d shelves %s togo %s frames %d" % [GameState.g.wake, GameState.g.stock, GameState.g.coins, GameState.g.shelves, GameState.g.togo, _n])
+	get_tree().quit()
+
+
+## The other half, from the envelope on: the grocery in the real town with the real Walt, home, the pot, the sign, the first guest.
+func _town() -> void:
+	var W: World = get_parent().get_node("World")
+	while W.road == null:
+		await get_tree().process_frame
+	W.keep_town = true
+	W._stream(World.TOWN)
+	while W.town == null:
+		await get_tree().process_frame
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	player.set_physics_process(false)
+	for j in ["hello", "fire", "swept", "envelope"]:
+		Wake.inst.do_for_you(j)
+	GameState.g.tutStep = 1
+	await wait(3.0)
+	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
+	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
+	if "late" not in OS.get_cmdline_user_args():
+		await _shop(c, at)
+		print("WAKE: %s step %d stock %d coins %d togo %s frames %d; list %s" % [GameState.g.wake, GameState.g.tutStep, GameState.g.stock, GameState.g.coins, GameState.g.togo, _n, get_parent().get_node("Tutorial").view])
+		get_tree().quit()
+		return
+	Wake.inst.do_for_you("bought")
+	await _home()
+
+
+func _shop(c: ShopBasket, at: Callable) -> void:
+	_rec = "a"
+	await stand(at.call(Vector3(-1.75, 0.35, -1.15)), at.call(Vector3(-2.1, 0.75, -0.52)), 1.5)
+	c.take_basket()
+	await done(c)
+	for k in ShopBasket.LIST:
+		await stand(at.call({"potatoes": Vector3(-2.7, 0.35, -1.45), "carrots": Vector3(2.6, 0.35, -1.45), "flour": Vector3(-0.35, 0.35, -2.5), "oats": Vector3(-0.35, 0.35, -3.2)}[k]), at.call(ShopBasket.GOODS[k].at))
+		c.take(k)
+		await done(c)
+	_rec = "b"
+	await stand(at.call(Vector3(0.5, 0.35, -4.05)), at.call(Vector3(0.55, 1.5, -5.2)), 1.0)
+	print("WAKE: Walt %s, prompt '%s'" % [c._clerk(), c.counter_prompt()])
+	c.pay()
+	await done(c)
+	while c.till and c.till.state == "ring":
+		await get_tree().process_frame
+	await wait(0.5)
+	c.pay()
+	while c.till and c.till.state != "take":
+		await get_tree().process_frame
+	c.pay()
+	await done(c)
+	_rec = "c"
+	await stand(at.call(Vector3(0.0, 0.35, -3.0)), at.call(Vector3(0.0, 1.5, -0.2)), 1.0)
+
+
+func _home() -> void:
+	_rec = "c"
+	await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 1.5)
+	for i in 4:
+		ShopBasket.unpack()
+		await idle()
+	await wait(1.0)
+	Wake.inst.do_for_you("cooked")
+	_rec = "d"
+	await stand(Vector3(2.0, 0.0, 4.6), Vector3(2.0, 1.5, 3.0), 2.5)
+	(get_tree().get_first_node_in_group("night_flow") as NightFlow).open_for_the_night()
+	await wait(7.0)
+	await stand(Vector3(0.6, 0.0, 0.8), Vector3(2.0, 1.4, 3.0), 0.5)
+	inn.get_node("Fire").set_door(true)
+	await wait(5.0)
+	_rec = ""
+	print("WAKE: %s step %d stock %d coins %d togo %s frames %d; list %s" % [GameState.g.wake, GameState.g.tutStep, GameState.g.stock, GameState.g.coins, GameState.g.togo, _n, get_parent().get_node("Tutorial").view])
+	get_tree().quit()
+
+
+func done(c: ShopBasket) -> void:
+	await get_tree().process_frame
+	while c.busy:
+		await get_tree().process_frame
+	await wait(0.25)
+
+
+var _fails := 0
+var _click := false
+
+
+## A press of E and of the left button in turn, as the player's own.
+func _tap(secs := 0.08) -> void:
+	for down in [true, false]:
+		var e: InputEvent
+		if _click:
+			e = InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		else:
+			e = InputEventKey.new()
+			e.physical_keycode = KEY_E
+			e.keycode = KEY_E
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(secs if down else 0.05)
+	_click = not _click
+
+
+## Look at `look` from `at`, press, and wait for `ok`.
+func _do(what: String, at: Vector3, look: Vector3, ok: Callable, secs := 12.0) -> void:
+	await stand(at, look, 0.35)
+	var by := "click" if _click else "E"
+	var hud := player._target as Usable
+	var says: String = hud.label.call() if hud else "nothing"
+	await _tap()
+	var t0 := Time.get_ticks_msec()
+	while not ok.call() and Time.get_ticks_msec() - t0 < secs * 1000.0:
+		await get_tree().process_frame
+	if not ok.call():
+		_fails += 1
+	print("KEYS %s %s by %s: '%s'" % ["ok" if ok.call() else "FAIL", what, by, says])
+	await idle()
+
+
+func _keys() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	GameState.g.tutStep = 1
+	GameState.g.hasMap = true
+	var w := Wake.inst
+	var shelf := Vector3(-3.7, 1.15, -2.15)
+	if "town" not in OS.get_cmdline_user_args():
+		await stand(Vector3(1.2, 0.05, -0.2), Vector3(0.7, 0.4, 0.5), 2.5)
+		var cat: Node3D = get_tree().get_first_node_in_group("cat")
+		var c0 := inn.to_local(cat.global_position)
+		await _do("pet Biscuit", c0 + Vector3(0.9, 0.05 - c0.y, -0.3), c0 + Vector3.UP * 0.25, func(): return Wake.did("hello"))
+		await _do("the log", Vector3(0.9, 0.05, -0.5), Wake.LOG_AT, func(): return w.log_in())
+		await _do("the match", Vector3(0.0, 0.05, -1.1), Vector3(0.0, 0.5, -2.6), func(): return Wake.did("fire"))
+		await _do("the broom", Vector3(2.2, 0.05, 1.9), Wake.BROOM_AT + Vector3.UP * 0.9, func(): return GameState.n.get("broom", false))
+		var dirt := w.dirt_left()
+		await stand(Vector3(0.45, 0.05, 1.5), Vector3(0.45, 0.0, 0.55), 0.3)
+		await _tap(1.6)
+		print("KEYS %s a stroke of the broom: %.2f of the dust to %.2f" % ["ok" if w.dirt_left() < dirt else "FAIL", dirt, w.dirt_left()])
+		w._clean_up()
+		await idle()
+		await wait(1.5)
+		await _do("the envelope", Vector3(-2.5, 0.05, -1.75), shelf, func(): return Wake.did("envelope"))
+		print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
+		get_tree().quit()
+		return
+	for j in ["hello", "fire", "swept", "envelope"]:
+		w.do_for_you(j)
+	var W: World = get_parent().get_node("World")
+	while W.road == null:
+		await get_tree().process_frame
+	W.keep_town = true
+	W._stream(World.TOWN)
+	while W.town == null:
+		await get_tree().process_frame
+	player.set_physics_process(true)
+	await wait(3.0)
+	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
+	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
+	await _do("a basket", at.call(Vector3(-1.75, 0.4, -1.3)), at.call(ShopBasket.STACK), func(): return c.have and not c.busy)
+	for k in ShopBasket.LIST:
+		await _do(k, at.call({"potatoes": Vector3(-2.7, 0.4, -1.45), "carrots": Vector3(2.6, 0.4, -1.45), "flour": Vector3(-0.35, 0.4, -2.5), "oats": Vector3(-0.35, 0.4, -3.2)}[k]), at.call(ShopBasket.GOODS[k].at), func(): return k in c.taken and not c.busy)
+	var front: Vector3 = at.call(Vector3(0.5, 0.4, -4.05))
+	var walt: Vector3 = at.call(Vector3(0.55, 1.5, -5.2))
+	await _do("the basket on the counter", front, walt, func(): return c.till != null and c.till.state == "pay", 25.0)
+	await _do("paying", front, walt, func(): return c.till.state == "take")
+	await _do("the bag", front, walt, func(): return not c.busy and Wake.did("bought"))
+	await wait(1.0)
+	for i in 4:
+		var had: int = GameState.g.bag.size()
+		await _do("unpacking", Vector3(-2.5, 0.05, -1.75), shelf, func(): return GameState.g.bag.size() < had)
+	await wait(0.6)
+	print("KEYS %s the pantry: %s, stock %d" % ["ok" if Wake.did("stocked") else "FAIL", GameState.g.shelves, GameState.g.stock])
+	w.do_for_you("cooked")
+	await _do("the sign", Vector3(2.0, 0.25, 4.5), Vector3(2.0, 1.5, 3.2), func(): return Wake.did("open"))
+	print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
 	get_tree().quit()

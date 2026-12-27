@@ -518,7 +518,9 @@ func _light_it() -> void:
 	if out and p and get_tree().get_nodes_in_group("shop_basket").any(func(c): return c.indoors(p.global_position)):   # the grocery's lamps, not the moon
 		_light.light_color = Color("ffe0b4")
 		_light.basis = Basis.looking_at((get_viewport().get_camera_3d().global_basis.inverse() * Vector3(0.25, -1.0, -0.35)).normalized())
+		_light.light_energy *= 1.7
 		_fill.light_color = Color("d9a672")
+		_fill.light_energy *= 3.0
 		_hemi_mat.set_shader_parameter("uHemiTop", Vector3(1.0, 0.76, 0.55) * 1.7 * NightSky.I2E)
 	else:
 		_follow_world(p, out)

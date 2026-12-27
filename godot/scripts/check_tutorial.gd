@@ -1,8 +1,7 @@
 extends Node
-## `--check` for port PR 20: the first night's tutorial completes by scripted game actions (each flag the real systems set),
-## shows its card and the edge arrow, T taps skip one step and a held T skips the whole tutorial; a guest wish is walked through
-## once; a lesson that times out comes back and is dropped after three tries, "Show me again" resets it, and a lesson whose
-## system is not ported yet is skipped; the Guide page lists every card. Called by main.gd after the guests check.
+## `--check`: Biscuit's slip (check_helper.gd), the first night's lists by the flags the real systems set (the inn's own jobs are check_wake.gd's), the pointer
+## and the arrow at the screen's edge, T for one job and held for all; a guest wish is walked through once; a lesson that times out comes back and is
+## dropped after three tries, "Show me again" resets it; the Guide lists every card. Called by main.gd after the guests check.
 
 
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
@@ -45,70 +44,56 @@ func _tap_t(hold: float) -> void:
 	await _frames()
 
 
-## Wait for step `i` to be the shown one.
-func _at_step(tut: Tutorial, i: int) -> bool:
-	for k in 30:
-		await _frames(1)
-		if int(GameState.g.tutStep) == i and tut.view != null and tut.praise == null:
-			return true
-	return false
-
-
 func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) -> String:
 	var g := GameState.g
 	var n := GameState.n
-	if not GameState.tut_active() or tut.steps.size() != 10:
-		return "tutorial: %d steps, active %s" % [tut.steps.size(), GameState.tut_active()]
+	var bad: String = await load("res://scripts/check_helper.gd").new().run(host)
+	if bad != "":
+		return bad
 	var guest := gs.add_guest(gs.generic_guest(), 0)
 	guest.state = "none"
 	guest.knock_at = INF
-	# step 1: outside with the door open, then in with it shut
+	# outside with the door behind you, then in
 	player.global_position = inn.to_global(Vector3(2, 0.1, 5))
-	player.rotation.y = 0.0   # looking away from the door: the marker is behind, so the edge arrow shows
+	player.rotation.y = PI
 	n.doorOpen = true
-	if not await _at_step(tut, 0):
-		return "tutorial: no first step shown"
-	if tut.view.goal != "Go inside" or tut.view.head != "First night" or not tut.view.skip:
-		return "tutorial: first card is %s" % [tut.view]
-	if not tut.marker.visible or not tut._card._card.visible:
-		return "tutorial: no marker or card on the first step"
-	if not tut._card._arrow.visible:
-		return "tutorial: no edge arrow with the door behind the keeper"
-	player.global_position = inn.to_global(Vector3(0, 0.1, 0))
-	n.doorOpen = false
+	await _frames(4)
+	if tut.view == null or tut.view.key != "arrive" or tut.view.cur != 2 or not tut.marker.visible:
+		return "tutorial: at the door the slip shows %s" % [tut.view]
+	if tut.helper._arrow.visible:
+		return "tutorial: an arrow at the edge before you are lost"
+	tut._since -= Tutorial.HELP_T + 1.0
 	await _frames(2)
-	if tut.praise == null or not tut.view.get("ok", false) or int(g.tutStep) != 1:
-		return "tutorial: step 1 did not tick off (step %d)" % int(g.tutStep)
-	# steps 2 to 7: the flags the real systems set
-	var acts := [
-		func(): n.readNote = true,
-		func(): n.petted = true,
-		func(): n.fedFire = true,
-		func(): g.hasAxe = true; n.splits = 2,
-		func(): n.pot = "cooking",
-		func(): n.stirred = true,
-	]
-	for i in acts.size():
-		tut.praise = null
-		if not await _at_step(tut, i + 1):
-			return "tutorial: step %d never shown (step %d)" % [i + 2, int(g.tutStep)]
-		acts[i].call()
-		await _frames(2)
-		if int(g.tutStep) != i + 2:
-			return "tutorial: step %d did not complete (step %d, hint %s)" % [i + 2, int(g.tutStep), tut.view]
-	# T tap skips the waiting-for-a-traveler step; the knock was scheduled by its start()
-	tut.praise = null
-	if not await _at_step(tut, 7):
-		return "tutorial: waiting step not shown"
+	if not tut.helper._arrow.visible:
+		return "tutorial: no arrow at the edge with the door behind you for a while"
+	player.global_position = inn.to_global(Vector3(0, 0.1, 0))
+	await _frames(4)
+	if int(g.tutStep) != 2 or tut.view.key != "guest":   # no first night in this inn (check_wake.gd has one): on to the guest
+		return "tutorial: indoors at list %s, %s" % [g.tutStep, tut.view]
 	if guest.knock_at == INF:
 		return "tutorial: the first traveler was never told to knock"
+	guest.state = "arriving"
+	await _frames(2)
+	if not tut.view.rows[0].done or tut.view.cur != 1:
+		return "tutorial: a guest came in and the slip shows %s" % [tut.view]
+	for i in 200:   # its stamp first
+		if not tut.helper.stamping() and tut.helper.shown():
+			break
+		await _frames(1)
 	await _tap_t(0.1)
-	if int(g.tutStep) != 8:
-		return "tutorial: a T tap left the step at %d" % int(g.tutStep)
-	# a held T skips the rest
-	guest.state = "sitting"
-	tut.praise = null
+	if not tut.view.rows[1].done or tut.view.rows[2].done:
+		return "tutorial: a T tap left %s" % [tut.view]
+	guest.state = "fed"
 	await _frames(3)
+	if not g.tutDone or GameState.tut_active():
+		return "tutorial: the soup is out and it is not over (list %s)" % g.tutStep
+	# replayed on a later night: soup and a guest, nothing of the inn undone; a held T ends it
+	g.night = 4
+	tut.replay()
+	guest.state = "none"
+	await _frames(3)
+	if tut.view == null or tut.view.rows.size() != 4 or tut.view.cur != 0 or int(g.stock) != int(GameState.fresh_game().stock):
+		return "tutorial: replayed it shows %s" % [tut.view]
 	await _tap_t(1.0)
 	if not g.tutDone or GameState.tut_active() or tut.view != null:
 		return "tutorial: a held T did not end it (done %s)" % g.tutDone
@@ -127,12 +112,14 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	guest.state = "sitting"
 	guest.needs = {"cold": {"t": 60.0, "max": 60.0, "done": false, "failed": false}}
 	await _frames(4)
-	if tut.wish == null or tut.view == null or tut.view.head != "Guest wishes":
+	if tut.wish == null or tut.view == null or not String(tut.view.key).begins_with("wish_"):
 		return "tutorial: no wish walk-through (view %s)" % [tut.view]
-	tut.wish.i = 1   # the intro "look at them" step needs aim: skip it
-	await _frames(2)
-	if not String(tut.view.goal).contains("freezing"):
+	if tut.view.cur != 0 or not String(tut.view.say).contains("freezing"):
 		return "tutorial: wish step is %s" % [tut.view]
+	n.blanket = true
+	await _frames(2)
+	if tut.view.cur != 1:
+		return "tutorial: with the quilt in hand the wish is at %s" % [tut.view]
 	guest.needs.cold.done = true
 	await _frames(4)
 	if tut.wish != null or not g.wishTaught.get("cold", false) or not g.wishTutDone:
@@ -153,8 +140,8 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 		await _frames(3)
 		if tut.lesson == null or tut.lesson.L.key != "shop":
 			return "tutorial: expected the shop lesson, got %s" % [tut.lesson.L.key if tut.lesson else "none"]
-		if tut.view.head != "New":
-			return "tutorial: lesson card head %s" % tut.view.head
+		if tut.view.key != "new_shop":
+			return "tutorial: lesson card head %s" % tut.view.key
 		tut.lesson.t0 -= 1000.0
 		await _frames(2)
 	if not g.learned.get("shop", false) or int(g.learnTries.shop) != 3 or tut.lesson != null:
@@ -165,16 +152,21 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	tut.remind(["shop"])
 	if g.learned.has("shop") or g.learnTries.has("shop"):
 		return "tutorial: Show me again left the lesson learned"
-	# the Guide page lists every card, and the cards with lessons have the button
+	# the Guide: every card on some page, and the ones with lessons have the button
 	var guide := GuideScreen.new()
 	host.add_child(guide)
 	guide.open()
-	await _frames(2)
-	var cards: int = guide._grid.get_child_count()
+	var cards := 0
 	var reminds := 0
-	for d in tut.D.GUIDE:
-		reminds += 1 if d.size() > 2 else 0
-	if cards != tut.D.GUIDE.size() or reminds < 5 or guide._grid.find_children("Remind_*", "Button", true, false).size() != reminds:
+	for i in GuideScreen.pages():
+		guide.show_page(i)
+		await _frames(2)
+		cards += guide._grid.get_child_count()
+		reminds += guide._grid.find_children("Remind_*", "Button", true, false).size()
+	if cards != tut.D.GUIDE.size() or reminds != tut.D.GUIDE.filter(func(d): return d.size() > 3).size():
 		return "tutorial: guide has %d cards (want %d), %d remind buttons" % [cards, tut.D.GUIDE.size(), reminds]
+	for d in tut.D.GUIDE:
+		if not ResourceLoader.exists("res://assets/px/%s.png" % d[0]):
+			return "tutorial: guide card '%s' has no picture %s" % [d[1], d[0]]
 	guide.queue_free()
 	return ""

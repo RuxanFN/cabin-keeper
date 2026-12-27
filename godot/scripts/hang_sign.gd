@@ -4,7 +4,7 @@ extends CanvasLayer
 ## and up again after a few seconds. `HangSign.drop(node, text)`. In art pixels at the HUD's size, like helper_list.gd.
 
 const H := 40.0
-const CHAIN := 26.0
+const CHAIN := 36.0
 const STAY := 3.4
 
 var _text := ""
@@ -53,7 +53,7 @@ func _draw_sign() -> void:
 	var words := f.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / k
 	var w := ceilf(words) + 52.0
 	var mid := floorf(_root.size.x / k * 0.5)
-	var y := roundf(-H - CHAIN + _down() * (H + CHAIN) + CHAIN * 0.5)
+	var y := roundf(-H - CHAIN + _down() * (H + CHAIN) + 16.0)
 	var sway := roundf(sin(_t * 3.2) * 3.0 * exp(-_t * 0.8))
 	var x := mid - floorf(w * 0.5) + sway
 	for cx in [x + 14.0, x + w - 16.0]:   # chains: links, long and short by turns
@@ -66,7 +66,7 @@ func _draw_sign() -> void:
 				_root.draw_rect(Rect2((link.position + Vector2(1, 1)) * k, Vector2(1, 2) * k), PixelUi.GOLD)
 			cy -= 3.0
 			i += 1
-	PixelUi.draw_art(_root, "plank_snow", Rect2(Vector2(x, y) * k, Vector2(w, H) * k), 8, 9, 8, 7)
+	PixelUi.draw_art(_root, "plank_snow", Rect2(x, y, w, H), 8, 9, 8, 7)
 	var lit := clampf((_t - 0.8) / 0.5, 0.0, 1.0)
 	var pic := PixelUi.icon("house")
 	_root.draw_texture_rect(pic, Rect2((Vector2(x + 12, y + 12) * k).round(), pic.get_size()), false, Color(0.35, 0.36, 0.5).lerp(Color.WHITE, lit))

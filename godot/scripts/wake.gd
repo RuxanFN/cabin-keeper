@@ -49,6 +49,7 @@ var _work := 0.0
 var _puff: GPUParticles3D
 var _leaving := false
 var _cat_t := 0.0
+var _cat_near := false
 var _moon: Array = []             ## cold blue light in the dark room, gone once the fire burns
 
 
@@ -125,7 +126,13 @@ func _build() -> void:
 		log_.position = LOG_AT
 		log_.rotation.y = 0.5
 		add_child(log_)
-		for m in [[Vector3(-0.6, 2.5, 0.9), 0.85, 9.0], [Vector3(2.0, 2.3, 4.7), 0.5, 5.0]]:
+		var u := Usable.new()   # the log itself, not only the hearth: it is what the list points at
+		u.radius = 2.4
+		u.pick_radius = 0.35
+		u.label = func(): return "" if _log_in else hearth_label()
+		u.used.connect(func(_p): use_hearth())
+		log_.add_child(u)
+		for m in [[Vector3(-0.6, 2.5, 0.9), 1.3, 9.0], [Vector3(2.0, 2.2, 2.7), 1.1, 5.0]]:
 			var l := OmniLight3D.new()
 			l.position = m[0]
 			l.light_color = Color("#7FA2E8")
@@ -167,6 +174,8 @@ func do_for_you(job: String) -> void:
 					envelope.queue_free()
 					envelope = null
 		"bought":
+			if not did("bought"):
+				g.coins = maxi(0, int(g.coins) - ShopBasket.sum_of(ShopBasket.LIST.filter(func(k): return not ShopBasket.got(k))))
 			ShopBasket.give_all()
 		"stocked":
 			ShopBasket.give_all()
@@ -270,7 +279,12 @@ func _cat(dt: float) -> void:
 	if c == null or p == null or c.carried:
 		return
 	var q := inn.to_local(p.global_position)
-	if not GameState.n.doorOpen and Fire.outside_at(q.x, q.z) or q.length() > 12.0:
+	var shut: bool = not GameState.n.doorOpen and Fire.outside_at(q.x, q.z)
+	if shut and q.length() < 40.0 and not _cat_near:   # asleep close by, so the way to the door is short
+		_cat_near = true
+		c.path = []
+		c.position = Vector3(0.7, 0.0, 0.5)
+	if shut or q.length() > 12.0:
 		return
 	c.timer = maxf(c.timer, 5.0)
 	c.look_to = "player"
@@ -279,7 +293,7 @@ func _cat(dt: float) -> void:
 	if _cat_t > 0.0 or not c.path.is_empty():
 		return
 	_cat_t = 1.0
-	var spot := Vector3(1.55, 0, 1.7)
+	var spot := Vector3(1.95, 0, 1.45)
 	if Vector2(c.position.x - spot.x, c.position.z - spot.z).length() > 0.45:
 		c.go_to_point(spot, {"pose": "sit", "face_at": q, "timer": 30.0}, 1.5)
 		c.meow("mrrp")
@@ -367,12 +381,15 @@ func _cell(x: float, z: float) -> Vector2:
 
 func _build_dirt() -> void:
 	_map.resize(RES.x * RES.y)
+	var drift := FastNoiseLite.new()   # ragged drifts, not round spots
+	drift.seed = 3
+	drift.frequency = 0.9
 	for y in RES.y:
 		for x in RES.x:
 			var p := Vector2(FLOOR.position.x + (x + 0.5) / RES.x * FLOOR.size.x, FLOOR.position.y + (y + 0.5) / RES.y * FLOOR.size.y)
 			var v := 0.27   # a film of dust everywhere, ...
 			for q in PATCHES:   # ... and thick where the wind came in under the door
-				v = maxf(v, smoothstep(1.25, 0.65, p.distance_to(Vector2(q[0], q[1])) / float(q[2])))
+				v = maxf(v, smoothstep(1.3, 0.6, p.distance_to(Vector2(q[0], q[1])) / float(q[2]) + 0.9 * drift.get_noise_2d(p.x, p.y)))
 			var edge := minf(minf(x, RES.x - 1 - x), minf(y, RES.y - 1 - y)) / 6.0
 			_map[y * RES.x + x] = v * clampf(edge, 0.0, 1.0)
 	_all = _thick()
@@ -545,7 +562,7 @@ func _brush(p: Vector3, v: Vector3, dt: float) -> void:
 	_puff.position = p + Vector3(0, 0.05, 0)
 	_puff.emitting = took > 1.0
 	if absf(cos(_stroke)) > 0.97 and Engine.get_process_frames() % 3 == 0:
-		Sfx.play("broom_%d" % randi_range(1, 3), inn.to_global(p), 0.6, randf_range(0.94, 1.06))
+		Sfx.play("broom", inn.to_global(p), 0.6, randf_range(0.94, 1.06))
 	for L in leaves:
 		if L.v == null and Vector2(L.n.position.x - p.x, L.n.position.z - p.z).length() < BROOM_R * 0.9:
 			var f := -get_viewport().get_camera_3d().global_basis.z

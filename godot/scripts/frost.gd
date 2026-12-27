@@ -196,12 +196,20 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()   # the view holds still while you rub
 
 
+## Seen from indoors: is a curtain over this pane, drawn shut or hanging where you look?
 func _curtained(F: Dictionary) -> bool:
 	var shut: Array = GameState.g.get("curtains", [])
+	var cam: Camera3D = get_tree().get_first_node_in_group("player").cam
 	for i in shut.size():
 		var c := get_parent().find_child("Curtains%d" % i, true, false) as Node3D
-		if shut[i] and c and c.global_position.distance_to(F.m.global_position) < 1.5:
+		if c == null or c.global_position.distance_to(F.m.global_position) >= 1.5:
+			continue
+		if shut[i]:
 			return true
+		for side in ["CurtL", "CurtR"]:
+			var panel := c.find_child(side, true, false) as Node3D
+			if panel and Decor._local_box(panel).intersects_ray(panel.to_local(cam.global_position), panel.global_basis.inverse() * -cam.global_basis.z) != null:
+				return true
 	return false
 
 

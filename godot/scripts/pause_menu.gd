@@ -14,6 +14,7 @@ var _song: SongSign   ## what is playing, at the top right of the first page
 var _main: Control
 var _settings: Control
 var _kick: Label
+var _skip_tip: KbdLine   ## only while the first night's list is up
 var _resume: MenuBtn
 var _settings_btn: MenuBtn
 
@@ -47,10 +48,13 @@ func _ready() -> void:
 		close()
 		GameState.save_game()
 		get_tree().change_scene_to_file("res://scenes/title.tscn"))
+	_skip_tip = KbdLine.new("PxBody")
+	_skip_tip.set_text("{T} skip a job · hold {T} skip the first night")
 	_btn(col, MenuBtn.quiet("Quit game")).pressed.connect(func():
 		close()
 		GameState.save_game()
 		get_tree().quit())
+	col.add_child(_skip_tip)
 	_settings = _view("Settings")
 	settings_panel = SettingsPanel.new()
 	_column(_settings).add_child(settings_panel)
@@ -120,6 +124,7 @@ func open() -> void:
 	GameState.ui_open = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_skip_tip.visible = GameState.tut_active()
 	show_main()
 
 

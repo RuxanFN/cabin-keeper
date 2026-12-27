@@ -365,7 +365,7 @@ func _talk(dt: float) -> void:
 	if state == "ride" and _said + 1 < LINES.size() and car.s / float(ways.taxi.stops[-1].s) > LINES[_said + 1][0]:
 		_said += 1
 		_say(LINES[_said][1])
-	sub.type(dt, CPS)
+	sub.type(dt, CPS, TalkType.voice(NAME))
 	if sub.typed():
 		_hush -= dt
 	sub.modulate.a = move_toward(sub.modulate.a, 1.0 if _hush > 0.0 else 0.0, dt * 3.0)

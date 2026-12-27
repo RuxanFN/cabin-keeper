@@ -98,7 +98,10 @@ func _pages(host: Node, inn: Node3D) -> String:
 		PixelUi.refresh()
 		guide.open()
 		await _frames()
-		fail = _all_placed("the guide", guide, t)
+		for i in GuideScreen.pages():
+			guide.show_page(i)
+			await _frames()
+			fail = _all_placed("the guide, page %d" % (i + 1), guide, t) if fail == "" else fail
 		guide.close()
 		if fail == "":
 			cheats._open()

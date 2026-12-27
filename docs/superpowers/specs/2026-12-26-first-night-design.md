@@ -1,6 +1,6 @@
 # The first night: wake the inn
 
-Design for the new tutorial, 2026-12-26. Replaces the ten-step card tutorial. Owner: Kevin. **Waiting for Kevin's approval; nothing of it is built yet.** Start page: [[Home]]. UI look: [[2026-12-20-pixel-ui-design]].
+Design for the new tutorial, 2026-12-26. Replaces the ten-step card tutorial. Owner: Kevin. **Approved ("Build it") and built the same day; what came out differently is under "As built".** Start page: [[Home]]. UI look: [[2026-12-20-pixel-ui-design]].
 
 ## Why
 
@@ -51,7 +51,7 @@ They are drawn over real screenshots. In the first, Biscuit still lies with the 
 2. The second list, "Groceries", replaces Ada's list: potatoes, carrots, flour, oats. Each has its own spot on the real shelves with a soft glow.
 3. E or click on one: the right hand reaches out, closes on it, lifts it over the basket and lets go. It drops in and stays visible there. The row is stamped.
 4. At the counter you set the basket down. Walt takes the things out one by one, the till rings, the coins go. He hands you a paper bag, the basket stays.
-5. The bag rides on the passenger seat. At the inn you carry it in.
+5. The bag comes with you. At the inn you carry it in.
 
 Outside the first night you can shop the same way: the basket fills with whatever you take, and the counter shows the sum. The old menu at the counter stays for crates and cocoa.
 
@@ -115,6 +115,18 @@ No furniture covers, no fail states, no new town places, no new guest models, no
 - The list folds away after six seconds.
 - Shopping from the shelves stays in the game after the first night.
 - Fire before sweeping, so you sweep in warm light.
+
+## As built
+
+- **Walt rings you up (Kevin, 2026-12-26):** you put the basket on the counter, Walt lifts out each thing, keys it into the till and bags it, the flag shows the sum, you pay, Walt takes the coins and hands you the bag.
+- The bag's print is flat on the paper, like a real bag (Kevin, 2026-12-26).
+- Each thing costs 5 coins. On the first night the four fill eight pantry baskets, later one each.
+- The prompt stays under the crosshair, not on the thing.
+- The pointer over the thing is there from the start; the bubble and the arrow come at 25 s, the real Biscuit at 70 s.
+- The bag rides along with you, not on the passenger seat.
+- "Replay the tutorial" is soup and a guest: it never takes your things away.
+- The old lessons on splitting wood and reading Ada's note left the first night. Wood has its own lesson, when you run out.
+- Porch snow has no lesson of its own beyond "Snow"; an animal at the steps, a crate, a frosty window, flies and the sauna do.
 
 ## For the builder
 

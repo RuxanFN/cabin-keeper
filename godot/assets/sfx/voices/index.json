@@ -703,5 +703,10 @@
   "the_yeti",
   1.18,
   "m"
+ ],
+ "Taxi driver": [
+  "taxi_driver",
+  1.32,
+  "m"
  ]
 }

@@ -11,6 +11,7 @@ const D := preload("res://data/tutorial_data.gd")
 const WISH_KINDS := ["cold", "cocoa", "company", "cat", "sweet", "music"]
 const FEATURES := {"notebook": "notebook.gd", "lantern": "lantern.gd"}   ## lessons that wait for a system (see TutorialSteps.NEED)
 const HOLD_T := 0.7   ## hold T this long: the whole tutorial
+const ALWAYS := ["bed", "warm", "wood"]   ## lessons that never wait for another night; of the rest one a night
 const HELP_T := 25.0
 const LEAD_T := 70.0
 
@@ -34,6 +35,7 @@ var _on := ""                   ## the row and words last on show, for the clock
 var _since := 0.0
 var _helped := 0                ## times helped with this one
 var _led := false
+var _new := [0, ""]            ## the night and key of the newest lesson
 
 
 func _init(the_inn: Node3D = null) -> void:
@@ -174,6 +176,35 @@ func can_sleep() -> bool:
 	return f != null and f.can_sleep()
 
 
+## The frostiest window, an animal waiting at the steps, a crate Hob left: where, or null.
+func frosty():
+	var best = null
+	for f in get_tree().get_nodes_in_group("frost"):
+		for F in f.panes:
+			if float(F.level) > 0.35 and (best == null or F.level > best.level):
+				best = F
+	return inn.to_local(best.m.global_position) if best else null
+
+
+func porch_guest():
+	var v := get_tree().get_first_node_in_group("visitors") as Visitors
+	return inn.to_local(v.porch.v.p.global_position) + Vector3.UP * 1.6 if v and v.porch.v != null and v.porch.v.ph == "wait" else null
+
+
+## A porta-potty that wants a scrub.
+func potty_at():
+	if is_instance_valid(Potties.inst):
+		for P in Potties.inst.booths:
+			if Potties.inst.on(P) and Potties.inst.dirty(P):
+				return inn.to_local(P.node.global_position) + Vector3.UP * 2.0
+	return null
+
+
+func crate_at():
+	var v := get_tree().get_first_node_in_group("visitors") as Visitors
+	return inn.to_local(v.crates[0].global_position) + Vector3.UP * 0.8 if v and not v.crates.is_empty() else null
+
+
 ## The grocery's own shelves, while the town is there.
 func cart() -> ShopBasket:
 	return get_tree().get_first_node_in_group("shop_basket") as ShopBasket
@@ -287,7 +318,7 @@ func _show(key: String, title: String, rows: Array, cat := true) -> void:
 		_since = _t
 		_helped = 0
 		_led = false
-		if cat and helper.shown():
+		if cat and helper.showing(key):
 			helper.say(view.say)
 	var at = _call(R.at)
 	if at != null:
@@ -454,6 +485,8 @@ func _update_first_night() -> bool:
 			if Wake.on() and not Wake.did("open"):   # a save from before: the inn comes first
 				gg.tutStep = 1
 				return true
+			if guests.guests.is_empty():
+				return false
 			first_knock()
 			_show("guest", "First guest", TutorialSteps.guest(self, gg.tutReplay))
 		_:
@@ -543,6 +576,8 @@ func _update_lessons() -> bool:
 		for L in lessons:
 			if gg.learned.get(L.key, false) or _t < float(snooze.get(L.key, 0.0)):
 				continue
+			if _new[0] == int(gg.night) and L.key != _new[1] and not L.key in ALWAYS:
+				continue
 			var need: String = TutorialSteps.NEED.get(L.key, "")
 			if need != "" and not have(need):
 				continue   # its system is not ported yet
@@ -552,6 +587,8 @@ func _update_lessons() -> bool:
 		if found == null:
 			return false
 		lesson = {"L": found, "t0": _t}
+		if not found.key in ALWAYS:
+			_new = [int(gg.night), found.key]
 	var L: Dictionary = lesson.L
 	if L.done.call():
 		_show("new_" + L.key, "New", [L])
