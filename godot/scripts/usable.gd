@@ -40,6 +40,25 @@ func pick_point() -> Vector3:
 	return global_position + Vector3.UP * pick_height
 
 
+## True for a job you hold the button for: a click begins it on the press. Everything else is used as the button comes up.
+var hold := false
+func takes_press() -> bool:
+	return hold or label.is_valid() and String(label.call()).begins_with("Hold ")
+
+
+## E or the left mouse button is down: every job you hold a button for asks this, so both always work.
+static func held() -> bool:
+	return Input.is_action_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+## The same for the tool in your hands (shovel, snow brush). E counts only if it was not pressed to use something (player.gd `e_tool`).
+static func tool_held(tree: SceneTree) -> bool:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return false
+	var p := tree.get_first_node_in_group("player")
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or p != null and p.get("e_tool") == true and Input.is_action_pressed("interact")
+
+
 func interact(p: Node3D) -> void:
 	used.emit(p)
 

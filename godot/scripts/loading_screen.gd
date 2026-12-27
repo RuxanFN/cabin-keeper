@@ -57,7 +57,7 @@ func _warm_shaders() -> void:
 		await get_tree().process_frame
 	# the built-in material variants the inn's systems make in code: each compiled as it was first used, 60-160 ms a time
 	var hands := Hands.new()
-	for n: Node3D in [Tutorial.make_gem(), hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
+	for n: Node3D in [hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
 		if n == null:
 			continue
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):

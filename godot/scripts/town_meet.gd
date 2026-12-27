@@ -21,9 +21,9 @@ const LINES := {
 }
 ## For a pair with nothing of their own: each says their trait's opening, the other their trait's answer.
 const OPENERS := {"chatty": "Have you heard about the drifts?", "quiet": "Evening.", "kind": "Are you keeping warm, love?",
-	"gruff": "Snow again.", "dreamy": "Did you see the stars?", "tired": "Long night?"}
+	"gruff": "Snow again.", "dreamy": "Did you see the stars?", "tired": "Long night?", "tuneful": "Any requests?"}
 const ANSWERS := {"chatty": "Oh, I've heard. I told everyone!", "quiet": "Mm.", "kind": "Warmer for seeing you.",
-	"gruff": "Hm. Could be worse.", "dreamy": "Sorry, I was miles away.", "tired": "Ask me after I've slept."}
+	"gruff": "Hm. Could be worse.", "dreamy": "Sorry, I was miles away.", "tired": "Ask me after I've slept.", "tuneful": "There's a song in that."}
 
 static var done := {}     ## "a|b" -> the night they last talked (static: the town streams in again; nothing is saved)
 

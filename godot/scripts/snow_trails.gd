@@ -64,7 +64,7 @@ const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "
 ## and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out. The drifts in the clay
 ## models' maps come in by SnowLook._clay_drifts.
 const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Road_spurberm*", "Ground", "Ground_*", "InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*",
-	"WalkDrift*", "Yard_spill*", "Look_cutdrift*"]
+	"WalkDrift*", "Look_cutdrift*"]
 ## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
 ## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
 ## the end, where the collider does not).
@@ -78,7 +78,7 @@ const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "Bay
 	"HallStepTex": true, "HallLimestoneTex": true}   # the post office's and gas station's forecourts, the town hall's steps and portico
 ## Drifts too narrow for the ground map's 25 cm: the ring would drape a torn, faceted skin over them (Christian). They keep their own surface and
 ## dent that (snow.gdshader `narrow`, clay.gdshader); their heights lie in tiles of their own, LAYER away, that feet and tyres read and the ring never sees.
-const NARROW := ["RiverBank*", "WalkDrift*", "Yard_spill*", "Look_cutdrift*", "Road_*_mesh"]
+const NARROW := ["RiverBank*", "WalkDrift*", "Look_cutdrift*", "Road_*_mesh"]
 const LAYER := Vector2i(1 << 16, 0)
 const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
 const BANK_CELL := 0.125        ## the spacing of theirs, as fine as they are modelled: a ring of their own lies on it (snow.gdshader `bank`)

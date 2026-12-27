@@ -1,5 +1,5 @@
 """Draws the town food's pictures for the menus and the hotbar: assets/px/fd_<id>.png, from the clay models in
-assets/models/food.glb. Blender renders each whole thing (with its drink in), then it is shrunk to the 26x26 grid the other
+assets/models/food.glb and carnival_food.glb. Blender renders each whole thing (with its drink in), then it is shrunk to the 26x26 grid the other
 icons use, held to a few colours, and given their dark outline and shadow (bake_item_icons.py's Pen).
 Run from godot/ after blender/build_food.py: python tools/bake_food_icons.py <blender.exe> [preview.png]   (needs Pillow)"""
 import subprocess, sys, tempfile, os, glob
@@ -12,7 +12,7 @@ import bpy, sys, os
 from mathutils import Vector
 out = sys.argv[-1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath='assets/models/food.glb')
+for f in ('food', 'carnival_food'): bpy.ops.import_scene.gltf(filepath='assets/models/%s.glb' % f)
 sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'TEXTURE'
 sc.render.film_transparent = True; sc.render.resolution_x = sc.render.resolution_y = 416; sc.view_settings.view_transform = 'Standard'
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'

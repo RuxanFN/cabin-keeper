@@ -74,6 +74,7 @@ var fresh := false          ## walked since the feet were last set
 var in_physics := false
 var down := DOWN            ## less for the keeper, who walks and runs faster than anyone in town
 var ahead := AHEAD
+var _out := 0.0              ## m, how far from under its hip the legs must reach a foot
 var squat := 0.0            ## m the hips are lowered, crouching
 var quiet := false          ## no prints or footsteps of its own: the keeper has KeeperPrints and the player's
 var _hip0 := []             ## the hip joints at rest
@@ -135,6 +136,7 @@ func reset() -> void:
 	v = 0.0
 	k = 0.0
 	hips = Vector3.ZERO
+	_out = 0.0
 	fresh = false
 
 
@@ -166,8 +168,8 @@ func walk(dt: float, vel: float, upper := true) -> void:
 	# the hips: lowest as a foot lands, highest over it, across toward the foot that stands
 	var tilt := _ankle(Vector3.ZERO, Basis.IDENTITY, UP * st.roll * big)   # the ankle of a foot landing on its heel
 	var full: float = leg() - ankle
-	var reach: float = s * 2.0 * ahead * k + tilt.z
-	var low: float = minf(tilt.y + sqrt(maxf(0.01, full * full - reach * reach)) - g.hip_y, 0.0) - 0.022 * st.bob * big
+	_out = maxf(s * 2.0 * ahead * k + tilt.z, move_toward(_out, maxf(_reach(0), _reach(1)) / sc, dt))
+	var low: float = minf(tilt.y + sqrt(maxf(0.01, full * full - _out * _out)) - g.hip_y, 0.0) - 0.022 * st.bob * big
 	hips.y = lerpf(low, minf(low + 0.026 * st.bob * big, -0.002 * k), 0.5 + 0.5 * cos(TAU * 2.0 * (ph - 0.28))) - 0.004 * st.crouch * big - squat
 	var side := sin(TAU * (ph - 0.06))   # +1 over the left foot, -1 over the right
 	var left := signf(_hip0[0].x) if _hip0[0].x != 0.0 else 1.0
@@ -280,6 +282,14 @@ func land() -> void:
 
 func _far(i: int) -> float:
 	return 0.0 if _at.is_empty() else _home(i).distance_to(_at[i])
+
+
+## How far out foot `i` holds the hips down: slowing to a stop, the stride shortens but a foot already down in front stays put,
+## and would hang in the air if they rose before the last step is in. A foot behind comes up on its toes instead.
+func _reach(i: int) -> float:
+	if not _go or _at.is_empty():
+		return _far(i)
+	return maxf(0.0, (_at[i] - _home(i) as Vector3).dot(body.global_basis.z.normalized())) if _sw[i] < 0.0 else 0.0
 
 
 ## Where foot `i` stands at rest, on the ground under its hip, world.

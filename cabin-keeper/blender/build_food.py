@@ -2,9 +2,9 @@
 What the town's food places sell, in clay, and the menus on their counters (Christian, 2026-12-25). The look is the shops':
 clay_kit.py makes it. scripts/town_food.gd puts it in the keeper's hands; data/menus.gd says who sells what.
 
-  blender.exe -b --factory-startup --python build_food.py -- food|menus [--only pie,burger] [--preview <file.png>] [--out <dir>]
+  blender.exe -b --factory-startup --python build_food.py -- food|menus|fair [--only pie,burger] [--preview <file.png>] [--out <dir>]
 
-Writes <out>/food.glb or menus.glb (default godot/assets/models), then import and tools/tripo/vram.sh.
+Writes <out>/food.glb, menus.glb or carnival_food.glb (default godot/assets/models), then import and tools/tripo/vram.sh.
 food.glb: a node a thing, its base on its origin, its front -Y (Godot +Z). `<id>_0`, `_1`, `_2` are a thing whole and after each
 bite. A drink is `<id>_0` with `<id>_fill`, which town_food.gd lowers a sip at a time.
 menus.glb: `Menu_<shop>`, lying face up, its top edge toward +Y. The list itself is drawn by menu_page.gd on PAGE.
@@ -368,14 +368,63 @@ def _(c):   # a number plate, bolted to a board
     [c.ball((x, y, TH + .004), (.0045, .0045, .0028), STEEL, k=.0008) for x in (-.095, .095) for y in (.145, .103)]
 
 
+# ---------------------------------------------------------------- the carnival's (`fair`: carnival_food.glb, food and menus in one)
+HAVE = len(MAKE), len(MENUS)
+@piece('corndog', 1500, stages=3)
+def _(c, s):
+    z1 = (.196, .158, .124)[s]; c.rod((0, 0, 0), (0, 0, z1 - .012), .0036, 0xE8D2A0); c.P(lambda x, y, z: smax(cap(x, y, z, (0, 0, .096), (0, 0, .180), .0200, .0205) - .0012 * noise(x, y, z, 120), z - z1, .003), lambda x, y, z: np.where((z > z1 - .0022)[:, None] & (s > 0), np.where((np.hypot(x, y) < .0125)[:, None], rgb(0xC0563A), rgb(CRUMB)), lumpy(0xCF8A40, 0x9A5C28, .6, 70)(x, y, z)), (-.024, .024, -.024, .024, .074, .204), .002)
+    P = [((.011 if i % 2 else -.011), -.0185, .092 + i * .0135) for i in range(8)]; P = [p for p in P if p[2] < z1 - .006]; c.line(P, .0030, 0xEAB02E)
+@piece('funnelcake', 3400, stages=3)
+def _(c, s):
+    c.lathe([(0, 0), (.066, 0), (.088, .012), (.086, .014), (.064, .003), (0, .003)], WHITE, r=.0014, ribs=30, rib=.0016); rng = random.Random(6)
+    for k, (z, R) in enumerate(((.011, .062), (.020, .052), (.028, .038))):
+        L = [((R * (.62 + .38 * math.sin(i * 1.9 + k))) * math.cos(i * .74 + k), (R * (.62 + .38 * math.sin(i * 1.9 + k))) * math.sin(i * .74 + k), z + .003 * math.sin(i * 2.3)) for i in range(26)]; c.line(L, .0062, lumpy(0xDE9E48, 0xAE6A2C, .6, 90), n=3, k=.002)
+    dust = lambda col: lambda x, y, z: mix(col(x, y, z), 0xFFFAF0, .85 * ss(noise(x, y, z, 95) + (z - .02) * 34, .05, .6))
+    c.parts = c.parts[:1] + [(d, dust(col), b, k) for d, col, b, k in c.parts[1:]]
+    for x, y in ((-.012, .006), (.012, -.004), (.002, .018)): c.ball((x, y, .040), (.0085, .0085, .010), 0xC22230, k=.001); c.ball((x, y, .049), (.006, .006, .0022), LEAF, k=.0006)
+    if s: head_ = c.parts[0]; c.parts = c.parts[1:]; bite(c, [((-.034, -.060, .02), .036), ((.014, -.066, .02), .034)] + ([((-.050, -.030, .02), .046), ((.010, -.030, .02), .042), ((.052, -.030, .02), .034)] if s == 2 else [])); c.parts.insert(0, head_)
+@piece('cottoncandy', 1900, stages=3)
+def _(c, s):
+    c.lathe([(0, 0), (.0030, 0), (.0125, .115), (0, .115)], lambda x, y, z: np.where((np.sin(np.arctan2(y, x) + z * 90) > .2)[:, None], rgb(RED), rgb(WHITE)), r=.001); fl = lambda x, y, z: mix(paint(len(x), 0xF4A8C0), 0xF9D2DE, ss(noise(x, y, z, 46), -.3, .8))
+    for (x, y, z), r in ((((0, 0, .150), .050), ((-.018, .006, .186), .042), ((.020, -.004, .182), .040), ((.002, 0, .216), .032)), (((0, 0, .146), .044), ((.014, 0, .172), .034)), (((0, 0, .134), .028),))[s]: c.P(lambda X, Y, Z, x=x, y=y, z=z, r=r: ell(X, Y, Z, (x, y, z), (r, r, r * .92)) - .0034 * noise(X, Y, Z, 85) - .0014 * noise(X, Y, Z, 210), fl, (x - r - .005, x + r + .005, y - r - .005, y + r + .005, z - r, z + r), .010)
+@piece('candyapple', 1500, stages=3)
+def _(c, s):
+    c.rod((0, 0, 0), (0, 0, .088), .0038, 0xE8D2A0); c.P(lambda x, y, z: ell(x, y, z, (0, 0, .112), (.0375, .0375, .0335)) - .0035 * np.cos(np.arctan2(y, x) * 5) * ss(z, .112, .144), lambda x, y, z: mix(lumpy(0xBE1822, 0x8A0E16, .5, 40)(x, y, z), 0xF0707A, .75 * np.exp(-(((x + .015) / .009) ** 2 + ((z - .128) / .009) ** 2)) * (y < 0)), (-.042, .042, -.042, .042, .074, .150), .002)
+    if s: bite(c, [((-.012, -.044, .11), .022), ((.014, -.044, .11), .021)] + ([((-.036, -.018, .11), .027), ((.036, -.022, .11), .026), ((0, -.022, .11), .020)] if s == 2 else []), 0xF8F0D4); c.rod((0, 0, 0), (0, 0, .106), .0038, 0xE8D2A0)
+@piece('pretzel', 2400, stages=3)
+def _(c, s):
+    c.box((0, 0, 0), (.150, .120, .003), check(WHITE, 0xC8463A, .018), .0012); L = [(-.020, -.040, .013), (.012, -.012, .022), (.046, .022, .014), (.052, .046, .013), (.020, .052, .013), (0, .036, .013), (-.020, .052, .013), (-.052, .046, .013), (-.046, .022, .014), (-.012, -.012, .014), (.020, -.040, .013)]
+    n = len(c.parts); c.line(L, .0105, lumpy(0xA85E26, 0x7A3E16, .6, 70), n=6, k=.002); rng = random.Random(4)
+    for p in curve(L, 4)[3:-3]: c.box((p[0] + rng.uniform(-.004, .004), p[1] + rng.uniform(-.004, .004), p[2] + .0092), (.0032, .0030, .0026), WHITE, .0008, k=.0004)
+    if s: keep = c.parts[:n]; c.parts = c.parts[n:]; bite(c, [((-.034, -.052, .015), .026), ((.022, -.054, .015), .022)] + ([((-.058, .012, .015), .034), ((-.030, .050, .015), .030), ((0, -.016, .015), .036)] if s == 2 else []), 0xF0DCAE); c.parts = keep + c.parts
+@piece('cider', 1800)
+def _(c):
+    c.cup((0, 0, 0), .041, .096, lambda x, y, z: np.where((np.abs(z - .048) < .020)[:, None], rgb(0xC23A2E), rgb(CREAM)), wall=.0040, r0=.030); printed(c, 'CIDER', .048, .0125, WHITE, cone_(.0300, .0410, .096)); c.rod((.008, .012, .02), (.028, .024, .128), .0052, lumpy(0x9A5428, 0x6A3416, .6, 120))
+@fill('cider', 700)
+def _(c): pool(c, .0345, .076, lumpy(0xC98A34, 0xA8661E, .4, 60)); c.ball((-.010, -.006, .0815), (.013, .013, .0022), 0xF0C86A, k=.001); c.torus((-.010, -.006, .0820), .0125, .0014, 0xC8382A)
+@piece('kettlecorn', 3200, stages=3)
+def _(c, s):
+    rng = random.Random(21); top = (.120, .098, .056)[s]
+    c.lathe([(0, 0), (.036, 0), (.050, .112), (.046, .112), (.034, .006), (0, .006)], lambda x, y, z: np.where((np.sin(np.arctan2(y, x) * 8) > 0)[:, None], rgb(0x3E7F86), rgb(WHITE)), r=.0016); c.cyl((0, 0, .006), .034 + .10 * (top - .02) * .12, top - .016, 0xD89A44, .004)
+    for i in range((46, 30, 22)[s]):
+        a = i * 2.4; q = (.043, .038, .033)[s] * math.sqrt((i + .5) / (46, 30, 22)[s]); z = top + (.022 * (1 - (q / .043) ** 2) if s == 0 else 0) + rng.uniform(-.003, .003); r = rng.uniform(.0068, .0086)
+        x, y = q * math.cos(a), q * math.sin(a); k = rng.choice((0xE8B04E, 0xF2CE7C, 0xC88436)); c.ball((x, y, z), r, k, k=.001); c.ball((x + rng.uniform(-.006, .006), y + rng.uniform(-.006, .006), z + .004), r * .66, k, k=.001)
+@menu('fair')
+def _(c):   # red and cream stripes, bulbs along the top
+    backing(c, stripes(WHITE, RED, .0288)); page(c); c.box((0, .124, TH - .002), (W + .010, .062, .006), 0x3E7F86, .005); head(c, 'FAIR FOOD', .132, 0xF4E9D2, .200, .020, .0085); head(c, 'HOT, SWEET, ON A STICK', .107, 0xF6C84E, .170, .009, .0070); [c.ball((-.104 + i * .0231, .160, TH + .003), .0050, 0xF6C84E, k=.0008) for i in range(10)]
+@menu('popcart')
+def _(c): backing(c, lumpy(0xB8322A, 0x8A2019, .3, 40)); page(c); c.box((0, .124, TH - .002), (.208, .060, .006), 0xF2E6C8, .010); head(c, 'POPCORN', .131, 0xB3271E, .180, .021, .0085); head(c, 'POPPED WHILE YOU WAIT', .106, INK, .160, .009, .0070); [c.ball((x, y, TH + .004), (.0085, .0085, .006), 0xFBF0CC, k=.002) for x, y in ((-.098, .150), (-.090, .157), (-.101, .160), (.098, .150), (.090, .157), (.101, .160))]
+FAIR = {**{k: MAKE.pop(k) for k in list(MAKE)[HAVE[0]:]}, **{k: MENUS.pop(k) for k in list(MENUS)[HAVE[1]:]}}
+
+
 # ---------------------------------------------------------------- build
 def sheet(his, path):   # every piece side by side, before the bake
     from mathutils import Vector
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'VERTEX'; sc.render.resolution_x, sc.render.resolution_y = 1900, 1100
-    n = math.ceil(math.sqrt(len(his) * 1.7)); d = .30 if A[0] == 'food' else .30; rows = math.ceil(len(his) / n); dy = d * (.95 if A[0] == 'food' else 1.5)
-    for i, o in enumerate(his): k = min(1.6, .24 / max(o.dimensions)) if A[0] == 'food' else 1; o.scale = (k,) * 3; o.location = ((i % n) * d, -(i // n) * dy, 0)
+    n = math.ceil(math.sqrt(len(his) * 1.7)); d = .30 if A[0] != 'menus' else .30; rows = math.ceil(len(his) / n); dy = d * (.95 if A[0] != 'menus' else 1.5)
+    for i, o in enumerate(his): k = min(1.6, .24 / max(o.dimensions)) if A[0] != 'menus' else 1; o.scale = (k,) * 3; o.location = ((i % n) * d, -(i // n) * dy, 0)
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'
-    e = Vector((0, -.75, 1)) if A[0] == 'food' else Vector((0, -.05, 1)); mid = Vector(((n - 1) * d / 2, -(rows - 1) * dy / 2, .04)); cam.location = mid + e * 3; cam.rotation_euler = (-e).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = max(n * d * 1.03, rows * dy * 1.9)
+    e = Vector((0, -.75, 1)) if A[0] != 'menus' else Vector((0, -.05, 1)); mid = Vector(((n - 1) * d / 2, -(rows - 1) * dy / 2, .04)); cam.location = mid + e * 3; cam.rotation_euler = (-e).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = max(n * d * 1.03, rows * dy * 1.9)
     sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 def crumbs(o):   # a mouthful can cut a scrap loose: it goes too
     import bmesh
@@ -391,7 +440,7 @@ def crumbs(o):   # a mouthful can cut a scrap loose: it goes too
         lots.append(lot)
     most = max(map(len, lots)); bmesh.ops.delete(bm, geom=[v for l in lots if len(l) < most * .15 for v in l], context='VERTS'); bm.to_mesh(o.data); bm.free()
 bpy.ops.wm.read_factory_settings(use_empty=True)
-t0 = time.time(); foods = A[0] == 'food'; todo = MAKE if foods else MENUS; only_ = opt('--only'); his, tris = [], []
+t0 = time.time(); foods = A[0] != 'menus'; todo = {'food': MAKE, 'menus': MENUS, 'fair': FAIR}[A[0]]; only_ = opt('--only'); his, tris = [], []
 for n, (f, vox, tr) in todo.items():
     if only_ and not any(n.replace('Menu_', '').startswith(w) for w in only_.split(',')): continue
     c = Clay(n, vox, tr); f(c); o = sculpt(c)
@@ -399,10 +448,10 @@ for n, (f, vox, tr) in todo.items():
     his.append(o); tris.append(tr); print('sculpted %-18s %7d faces %4.0fs' % (n, len(o.data.polygons), time.time() - t0), flush=True)
 if opt('--preview'): sheet(his, opt('--preview')); sys.exit(0)
 low = {o.name: o['low'] for o in his}
-los = bake(his, tris, 2048, 'Food' if foods else 'Menus')
+los = bake(his, tris, 2048, {'food': 'Food', 'menus': 'Menus', 'fair': 'FairFood'}[A[0]])
 for name, o in los.items():
     for v in o.data.vertices: v.co.z += low[name]   # sculpt() stands a thing on the ground: back to its own origin
     o.name = o.data.name = name
 only(*los.values())
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, ('food' if foods else 'menus') + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_cameras=False, export_lights=False, export_image_format='WEBP', export_animations=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, {'food': 'food', 'menus': 'menus', 'fair': 'carnival_food'}[A[0]] + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_cameras=False, export_lights=False, export_image_format='WEBP', export_animations=False)
 print('FOOD OK: %d things, %d triangles, %.0f s' % (len(los), sum(len(o.data.polygons) for o in los.values()), time.time() - t0))

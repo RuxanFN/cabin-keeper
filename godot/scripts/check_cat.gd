@@ -371,6 +371,20 @@ func _run(host: Node) -> String:
 		return "carried, she is %.2f m from your eyes" % _cat.global_position.distance_to(_player.cam.global_position)
 	if _cat._bar.visible or not _cat.carried:
 		return "the bar stayed up or she dropped when E was let go"
+	# she stays put in your arms, whatever would send her off, with both mittens on her and their arms reaching back to you
+	_cat.timer = 0.0
+	_cat.idle_t = 0.0
+	_cat.energy = .9
+	_cat.follow_t = 9.0
+	var held_at: Vector3 = _cat.global_position - _player.cam.global_position
+	for i in 90:
+		await get_tree().process_frame
+		if not _cat.path.is_empty() or not _cat.hop.is_empty() or _cat.act != "" or _cat.following or _cat.pose != "held" or _cat.speed > 0.0:
+			return "she tries to get out of your arms (pose %s, act '%s', path %d)" % [_cat.pose, _cat.act, _cat.path.size()]
+	if (_cat.global_position - _player.cam.global_position).distance_to(held_at) > .05:
+		return "she slid %.2f m in your arms" % (_cat.global_position - _player.cam.global_position).distance_to(held_at)
+	if _cat._arms.size() != 2 or _cat._arms.any(func(a): return not a[0].is_visible_in_tree() or a[0].position.length() > .4):
+		return "your two mittens are not on her"
 	# both hands are full of her: no tool comes out, whatever is pressed or handed over, and it is back once she is down
 	var hands: Hands = _player.hands
 	var had = [GameState.g.get("hasAxe", false), GameState.n.get("sel"), _cat._hands_were_free]
@@ -388,6 +402,9 @@ func _run(host: Node) -> String:
 	_cat.use_arms()
 	if _cat.carried:
 		return "setting her down left her carried"
+	await _frames(3)
+	if not _cat._arms.is_empty():
+		return "she is down, and your arms still hold her shape"
 	GameState.n["sel"] = "axe"
 	await _frames(3)
 	if hands.held_key != "axe":

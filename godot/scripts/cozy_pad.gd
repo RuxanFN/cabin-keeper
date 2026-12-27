@@ -498,12 +498,14 @@ var bump := 0.0        ## a downward knock (an axe landing), decays on its own
 var tug := Vector2.ZERO  ## a pull on the whole pad, in screen pixels (a bolting fish)
 var layers: Array = []   ## textures drawn straight over the pad this frame, moving and flashing with it
 var big := false             ## large and in the middle: nothing behind it to watch
+static var drawn := -9     ## the last frame any pad was on screen: the prompt under the crosshair steps aside (hud.gd)
 var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
 
 
 ## Puts the pad on screen where PadFrame puts 1.0's, with its label; returns the label height for the next layout.
 ## Squash and stretch about the pad's bottom: it pops in tall and settles wide; a hit squashes it, then it springs back.
 func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
+	drawn = Engine.get_process_frames()
 	var held := _stop > 0.0
 	_stop = maxf(0.0, _stop - dt)
 	if held:

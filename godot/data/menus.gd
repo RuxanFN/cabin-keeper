@@ -64,6 +64,20 @@ const PLACES := {
 			{"id": "slush", "name": "Cherry slush", "price": 1, "desc": "Same as the weather, but red", "say": "A cherry slush, please. I know, I know.", "line": "Brain freeze in a snowstorm. Worth it."},
 			{"id": "hotdog", "name": "Hot dog", "price": 2, "desc": "Off the roller, mustard on", "say": "One hot dog, please. Mustard's fine.", "line": "I won't ask how long it was on the roller. It was good."},
 			{"id": "snackbag", "name": "Road snacks", "price": 4, "desc": "A big bag, for the inn", "say": "A bag of road snacks, please.", "stock": 1}]},
+	"fair": {"motto": "Eat it before the wheel, not on it", "ask": "What'll it be? Everything's hot but the apples.", "served": "There you are. Mind the drips!", "off": "the fryer",
+		"paper": 0xF6EBD0, "ink": 0x4A2220, "accent": 0xB3382C,
+		"items": [
+			{"id": "corndog", "name": "Corn dog", "price": 3, "desc": "Dipped, fried, mustard on", "say": "One corn dog, please.", "line": "Crisp outside, hot all the way in. Fairs were invented for this."},
+			{"id": "funnelcake", "name": "Funnel cake", "price": 4, "desc": "Buried in powdered sugar", "say": "A funnel cake, please. All the sugar.", "line": "I look like I walked through a snowdrift. A delicious one."},
+			{"id": "cottoncandy", "name": "Cotton candy", "price": 2, "desc": "A pink cloud on a stick", "say": "A cotton candy, please.", "line": "One bite and it's gone, like it was never there. So I had another."},
+			{"id": "candyapple", "name": "Candy apple", "price": 2, "desc": "Red, shiny, very loud", "say": "A candy apple, please.", "line": "It took a while to get in. Worth the work."},
+			{"id": "pretzel", "name": "Soft pretzel", "price": 2, "desc": "Warm, with big salt", "say": "One of the pretzels, please.", "line": "Warm, chewy and salty. My mittens smell wonderful."},
+			{"id": "cider", "name": "Hot cider", "price": 2, "desc": "Apple, cinnamon, steam", "say": "A hot cider, please.", "line": "Apple and cinnamon, right down to the toes."}]},
+	"popcart": {"motto": "Listen for the pop", "ask": "Butter or sugar? Two kinds, both the best.", "served": "Straight out of the kettle.", "off": "the kettle",
+		"paper": 0xF6EBD0, "ink": 0x4A1E28, "accent": 0x8A2433,
+		"items": [
+			{"id": "popcorn", "name": "Tub of popcorn", "price": 4, "desc": "Buttered to the bottom", "say": "A tub of popcorn, please.", "line": "Buttered to the very bottom. That's how you know they care."},
+			{"id": "kettlecorn", "name": "Kettle corn", "price": 3, "desc": "Sweet, salty, still warm", "say": "The kettle corn, please.", "line": "Sweet, then salty, then all gone."}]},
 }
 
 

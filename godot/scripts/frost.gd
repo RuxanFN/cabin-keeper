@@ -51,15 +51,20 @@ func _ready() -> void:
 		_draw(F)
 
 
-## The prompt for a frosty pane (1.0: 'Hold and drag to wipe the frost'); the wipe itself is left click.
+## The prompt for a frosty pane (1.0: 'Hold and drag to wipe the frost'); E or left click, held.
 func _add_hint(F: Dictionary, wi: int) -> void:
 	var u := Usable.new()
 	u.radius = 2.4
 	u.pick_radius = 0.7
+	u.priority = 1   # over the curtains hanging beside the glass, as long as there is frost on it
 	u.label = func():
 		if not _wipe.is_empty() or float(F.level) <= 0.03:
 			return ""
-		return "Hold click: wipe the frost"
+		var hit := pane_under_aim()
+		if hit.get("wi", -1) != wi or hit.mirror and _curtained(F):   # drawn curtains hide it from indoors
+			return ""
+		return "Hold E: wipe the frost"
+	u.used.connect(func(_p): _begin())
 	F.m.add_child(u)
 
 
@@ -183,16 +188,40 @@ func _input(e: InputEvent) -> void:
 	if _wipe.is_empty():
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not GameState.ui_open and not Hands.cat_in_arms() \
 				and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _busy():
-			var hit := pane_under_aim()
-			if not hit.is_empty():
-				start_wipe(hit)
+			if _begin():
 				get_viewport().set_input_as_handled()
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_move(e.relative)
 		get_viewport().set_input_as_handled()   # the view holds still while you rub
-	elif e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		_end_wipe()
+
+
+## Seen from indoors: is a curtain over this pane, drawn shut or hanging where you look?
+func _curtained(F: Dictionary) -> bool:
+	var shut: Array = GameState.g.get("curtains", [])
+	var cam: Camera3D = get_tree().get_first_node_in_group("player").cam
+	for i in shut.size():
+		var c := get_parent().find_child("Curtains%d" % i, true, false) as Node3D
+		if c == null or c.global_position.distance_to(F.m.global_position) >= 1.5:
+			continue
+		if shut[i]:
+			return true
+		for side in ["CurtL", "CurtR"]:
+			var panel := c.find_child(side, true, false) as Node3D
+			if panel and Decor._local_box(panel).intersects_ray(panel.to_local(cam.global_position), panel.global_basis.inverse() * -cam.global_basis.z) != null:
+				return true
+	return false
+
+
+## Puts the cloth to the pane you look at.
+func _begin() -> bool:
+	if not _wipe.is_empty() or _busy():
+		return false
+	var hit := pane_under_aim()
+	if hit.is_empty() or hit.mirror and _curtained(panes[hit.wi]):
+		return false
+	start_wipe(hit)
+	return true
 
 
 func _busy() -> bool:
@@ -260,7 +289,7 @@ func _update_wipe() -> void:
 	var F: Dictionary = panes[_wipe.wi]
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	var wp: Vector3 = F.m.global_position
-	if not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or qa_hold) or GameState.ui_open or p == null \
+	if not (Usable.held() or qa_hold) or GameState.ui_open or p == null \
 			or Vector2(p.global_position.x - wp.x, p.global_position.z - wp.z).length() > 2.6:
 		_end_wipe()
 		return

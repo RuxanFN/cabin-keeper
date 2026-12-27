@@ -1,6 +1,6 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --tutorial-shots <existing dir>` saves the first tutorial card, the edge arrow (the
-## door behind the keeper) and the Guide page. Added by Tutorial when the flag is given.
+## Dev helper: `godot --path godot -- --inn --tutorial-shots <existing dir>` saves the slip at the front door, the arrow at the
+## screen's edge (the door behind the keeper) and the Guide's pages. Added by Tutorial when the flag is given.
 
 var dir := ""
 
@@ -31,6 +31,7 @@ func run() -> void:
 	await _snap("tut_card")
 	player.rotation.y = PI * 0.8
 	await get_tree().create_timer(0.5).timeout
+	get_parent()._since -= 30.0
 	await _snap("tut_arrow")
 	get_tree().call_group("hud", "show")
 	var hud := get_tree().get_first_node_in_group("hud")
@@ -40,5 +41,7 @@ func run() -> void:
 		if c is GuideScreen:
 			guide = c
 	guide.open()
-	await _snap("tut_guide")
+	for i in GuideScreen.pages():
+		guide.show_page(i)
+		await _snap("tut_guide%d" % (i + 1))
 	get_tree().quit()

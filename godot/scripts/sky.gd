@@ -547,10 +547,10 @@ func _update_inn(t: float) -> void:
 	var fire := 0.7 if on_title else clampf(float(GameState.n.get("fire", 0.0)) / 100.0, 0.0, 1.0)
 	var soft := 0.86 + sin(t * 2.3) * 0.05 + sin(t * 5.1 + 1.3) * 0.035 + sin(t * 0.63) * 0.05   # from outside the windows breathe slowly
 	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
-	var pw := 1.0 if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
+	var pw := Wake.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
 	_fill.light_energy = (0.45 + fire * 1.5) * I2E
-	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E
+	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() else 1.0)
 	_tree.light_energy = (1.4 + sin(t * 2.1) * 0.2) * pw * I2E
 	_pantry.light_energy = 1.3 * pw * I2E
 	_entry.light_energy = 1.3 * pw * I2E

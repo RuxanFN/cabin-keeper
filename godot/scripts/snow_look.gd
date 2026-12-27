@@ -20,6 +20,82 @@ var mat_by_name := {}      ## original material name -> its ShaderMaterial
 var inn: Node3D
 var swapped := 0
 var _t := 0.0
+
+## The night's weather on the snow (snow_core.gdshaderinc `snow_state`): x fresh and soft, y scoured by the wind, z crusted by the cold, w the
+## powder veils blowing over it. A night starts at MIDDLE and eases to its weather, EASE seconds for the whole way (a night is 360).
+const MIDDLE := Vector4(0.4, 0.3, 0.0, 0.0)
+const EASE := 90.0
+var state := MIDDLE
+var _night := -1
+var _stack := 0.0   ## how warm the hearth has made the chimney: the roof snow draws back from it (snow.gdshader)
+var _blow := Vector2.ZERO   ## how far the wind has carried the veils, summed up: a turn of the wind never makes them jump
+
+
+static func weather(ev: String) -> Vector4:
+	match ev:
+		"blizzard": return Vector4(0.5, 0.9, 0.0, 1.0)
+		"wind", "drift": return Vector4(0.1, 1.0, 0.2, 0.9)
+		"clear", "coldsnap": return Vector4(0.1, 0.25, 1.0, 0.0)
+		"calm", "fog": return Vector4(1.0, 0.0, 0.0, 0.0)
+		"outage": return Vector4(0.1, 0.0, 1.0, 0.0)   # freezing rain
+	return Vector4(0.9, 0.15, 0.0, 0.3)
+
+
+func _weather(dt: float) -> void:
+	if int(GameState.g.get("night", 1)) != _night:
+		_night = int(GameState.g.get("night", 1))
+		state = MIDDLE
+		_stack = 0.0
+	_stack = move_toward(_stack, clampf(float(GameState.n.get("fire", 70.0)) / 60.0, 0.0, 1.0), dt / EASE)
+	var to := weather(str(GameState.n.get("event", "")))
+	to.w *= clampf(float(GameState.settings.get("snow", 1.0)), 0.0, 1.0)
+	for i in 4:
+		state[i] = move_toward(state[i], to[i], dt / EASE)
+	_blow += Snowfall.wind * 1.3 * dt
+	var gust := clampf(Snowfall.wind.length() / maxf(Snowfall.speed, 0.1) - 1.0, 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("snow_state", Vector4(state.x, state.y, state.z, state.w * (0.55 + 0.45 * gust)))
+	RenderingServer.global_shader_parameter_set("snow_blow", _blow)
+
+
+## Straight to tonight's weather (pictures).
+func settle() -> void:
+	_weather(0.0)
+	_weather(EASE)
+
+
+## `--inn --check`: "" or why.
+func check() -> String:
+	var ev = GameState.n.get("event", "")
+	var night = GameState.g.get("night", 1)
+	var fall = GameState.settings.get("snow", 1.0)
+	var why := ""
+	GameState.settings["snow"] = 1.0
+	for e: String in [""] + NightEvents.EVENTS.keys():
+		GameState.n["event"] = e
+		_night = -1
+		_weather(1.0)
+		if (state - MIDDLE).length() > 0.05:
+			why = "'%s' changes the snow at once (%s)" % [e, state]
+		_weather(EASE)
+		if not state.is_equal_approx(weather(e)):
+			why = "'%s' left the snow at %s" % [e, state]
+		if e in ["clear", "coldsnap", "calm", "fog", "outage"] and state.w > 0.0:
+			why = "powder blows on a '%s' night" % e
+	GameState.n["event"] = "blizzard"
+	GameState.settings["snow"] = 0.0
+	settle()
+	if state.w > 0.0:
+		why = "powder blows with the Snowfall setting at 0"
+	GameState.settings["snow"] = fall
+	GameState.g["night"] = int(night) + 1
+	_weather(0.0)
+	if state != MIDDLE:
+		why = "a new night did not start from the middle"
+	GameState.g["night"] = night
+	GameState.n["event"] = ev
+	_night = -1
+	_weather(0.0)
+	return why
 var _live := false   ## the first sweep is done: from now on each mesh is seen as it enters the tree
 
 
@@ -157,6 +233,7 @@ func _swap_many(mm: MultiMeshInstance3D) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_weather(dt)
 	_feed()
 
 
@@ -164,7 +241,7 @@ func _feed() -> void:
 	var fire := clampf(float(GameState.n.get("fire", 70.0)) / 100.0, 0.0, 1.0)
 	var soft := 0.86 + sin(_t * 2.3) * 0.05 + sin(_t * 5.1 + 1.3) * 0.035 + sin(_t * 0.63) * 0.05
 	var door := 1.0 if GameState.n.get("doorOpen", false) else 0.0
-	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, 0, 0)   # 1.0 SNOWU.uSpill
+	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, _stack, 0)   # 1.0 SNOWU.uSpill
 	var inv := Transform3D.IDENTITY if inn == null else inn.global_transform.affine_inverse()
 	RenderingServer.global_shader_parameter_set("snow_lit", spill)   # global uniforms: no walk over every snow material
 	RenderingServer.global_shader_parameter_set("snow_inn_inv", Projection(inv))

@@ -220,5 +220,22 @@
  "laugh_f": 3,
  "laugh_m": 3,
  "mmm_m": 3,
- "order_bell": 3
+ "order_bell": 3,
+ "helper_meow": 4,
+ "paw_stamp": 5,
+ "matchbox": 4,
+ "match_strike": 3,
+ "fire_catch": 1,
+ "broom": 7,
+ "basket_drop": 4,
+ "basket_down": 2,
+ "bag_open": 2,
+ "bag_in": 3,
+ "shelf_put": 2,
+ "paper": 3,
+ "till": 1,
+ "till_ding": 1,
+ "sign_drop": 3,
+ "sparkle": 2,
+ "till_key": 2
 }

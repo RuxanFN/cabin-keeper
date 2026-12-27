@@ -587,11 +587,15 @@ func _hood_label() -> String:
 	var t: String = car.trip.hood_label() if car.trip else ""
 	if t != "":
 		return t
+	if CarBrush.in_hand():
+		return CarBrush.SWEEP
 	return "E: shut the hood" if hood_open else "E: open the hood"
 
 
 func toggle_hood() -> void:
 	if car.trip and car.trip.hood_use():
+		return
+	if CarBrush.in_hand():
 		return
 	set_hood(not hood_open)
 

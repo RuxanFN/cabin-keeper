@@ -296,6 +296,41 @@ def hardhat():   # high-visibility puffer, yellow helmet, knee pads
     for s in (1, -1): P(lambda x, y, z, s=s: ell(x, y, z, (s * LX, -.0560, .2500), (.0360, .0200, .0420)), cl(0x343A6C), (s * LX - .05, s * LX + .05, -.09, -.02, .19, .31), .006)
     shoes(0x8A5432, lace=0x5E3822); build(room=True)
 
+def lamphat(col):   # a miner's hard hat, its brass lamp on the front
+    c = cl(col, .30, 45); dome(c, .9020, .1220, .0980); P(lambda x, y, z: smax(ell(x, y - .004, z, (0, 0, .902), (.1290, .1270, .1060)), smax(np.abs(x) - .0170, .915 - z, .006), .006), c, (-.04, .04, -.14, .14, .90, 1.02), .006)
+    brim(c, .9000, .1370, .1420, lambda u, v: -.004 * v * v, .0060); n = len(PARTS); q = np.array([0, -.1230, .9450]); f = np.array([0, -1., .10]); f /= np.linalg.norm(f)
+    round_(q, f, .0290, .0170, GOLD); hoop(q + f * .0180, f, .0270, .0056, GOLD); metal(n, .35); round_(q + f * .0170, f, .0220, .0030, 0xFFF0B8); lift(0, .95)
+
+def minerold():   # white-bearded, a red shirt under worn dungarees, a kerchief
+    H, G = who(0xE8AC8A, 0xE2E0DA, seed=61, nose=(.0200, .0225, .0170), brow=0xE8E6E0, bw=.0095); short(H, G, thick=.0105, hat=1); beard(H, G, chin=(.0660, .0500, .0480), cz=.7400, full=.0050, tache=1.3, gap=1.2); burns(H, G, -20); lamphat(0x9A5A32)
+    red = cl(0xA8322E, .42, 60); B = torso(1.06); C = coat(B, red, hem=.40, rs=(.0680, .0640, .0610, .0600, .0620, .0600)); cuffs(0xA8322E, .3400, .0540, .0160); P(lambda x, y, z: np.hypot(np.hypot(x / 1.05, y - .003) - .0600, (z - .7000 + np.where(y < 0, .18, .02) * (y + .03)) / 1.4) - .0145, cl(0x3C5A84, .4, 60), (-.10, .10, -.10, .10, .65, .74), .002)
+    den = cl(0x4A4438, .5, 42); D = [(z, a + .008, b + .008, c) for z, a, b, c in B]
+    P(lambda x, y, z: smax(smax(loft(x, y, z, D), np.where(z > .500, np.abs(x) - np.interp(z, [.50, .54, .63], [.150, .080, .066]), -.05), .006), np.maximum(.385 - z, z - np.where(y < 0, .628, .655)), .006), den, (-.18, .18, -.16, .16, .37, .67), .001); pouch(lambda x, y, z: loft(x, y, z, D), 0, .5650, .0360, .0290, den)
+    for s in (1, -1): strip([(s * .0560, front(C, s * .056, .625) - .012, .6200), (s * .0600, -.0720, .6980), (s * .0620, -.0200, .7400), (s * .0580, .0350, .7480), (s * .0480, behind(C, s * .048, .650) + .008, .6480)], [.0120] * 5, .38, den, lambda p: (p[0] * .4, p[1], .5 * (p[2] > .7)), k=.001); n = len(PARTS); blob((s * .0560, front(C, s * .056, .62) - .0190, .6200), (.0100, .0050, .0100), GOLD, .001); metal(n, .35)
+    mitts(0x8A6238); trousers(den, w=1.06, rs=(.0610, .0600, .0580, .0580, .0600)); shoes(0x5E3E2C, lace=0x2E1E18); build(room=True)
+
+def minergirl():   # a teal canvas jacket, a yellow helmet and a black plait
+    H, G = who(0xB87C54, 0x241A1C, her=1, seed=67); combed(H, G, thick=.0120); fringe(H, G); burns(H, G, -14); plait(G, [(-.0900, .0280, .7560), (-.1040, -.0270, .7340), (-.0980, -.0840, .6960), (-.0880, -.1200, .6350), (-.0800, -.1270, .5750)], 0xE0A030, .0215); lamphat(0xDFA828)
+    T_ = 0x2F6E70; c = cl(T_, .42, 42); B = body(1.02, .37); C = coat(B, c, hem=.390, flap=.0130, rs=(.0670, .0630, .0600, .0590, .0610, .0590)); lapels(C, cl(0xE8D4A4, .5, 140), z0=.655, w=.0230); buttons(C, (.5900, .5250, .4600), GOLD, x=.004, r=.0080); cuffs(0xE8D4A4, .3400, .0540, .0150, furry=1)
+    P(lambda x, y, z: smax(loft(x, y, z, B) - .0060, np.maximum(np.abs(x) - .60 * (z - .650), .650 - z), .004), cl(0xC8563A), (-.09, .09, -.14, -.02, .64, .74), .001)
+    for s in (1, -1): pouch(C, s * .0820, .4650, .0300, .0280, c)
+    mitts(0x8E5A34); trousers(cl(0x4C4038, .45, 42)); boots(cl(0x6A4230, .45, 40), cl(0x3A281E), 0x3A2018, lace=0xE0A030); build(room=True)
+
+def mineryard():   # the yard hand: a tweed cap, a leather waistcoat over rolled cream sleeves, a dark moustache
+    H, G = who(0x8A5636, 0x1E1614, seed=71, nose=(.0190, .0205, .0165)); short(H, G, thick=.0100, hat=1); tache(G, 1.1, 1.25)
+    tw = lambda x, y, z: mix(cl(0x59606A, .5, 90)(x, y, z), 0x7E8894, .4 * (np.sin(x * 420 + z * 300) > .5)); P(lambda x, y, z: smax(ell(x, y + .010, z, (0, 0, .9080), (.1240, .1330, .0600)) - .0016 * np.sin(np.arctan2(x, y) * 34), .8950 - z, .010), tw, (-.15, .15, -.17, .15, .88, .99), .004)
+    P(lambda x, y, z: smax(cyl(x, y + .040, .0900, .1180), np.abs(z - .8980 - .28 * (y + .10)) - .0070, .006), tw, (-.12, .12, -.18, -.06, .85, .92), .006); lift(0, .95)
+    cr = cl(0xDCCBA2, .4, 55); B = torso(1.05); C = coat(B, cr, hem=.40, rs=(.0680, .0650, .0630, .0620, .0650, .0620)); cuffs(0xDCCBA2, .3400, .0550, .0170); lea = cl(0x74452C, .5, 45); D = [(z, a + .009, b + .009, c_) for z, a, b, c_ in B]
+    P(lambda x, y, z: smax(smax(loft(x, y, z, D), np.abs(x) - np.interp(z, [.40, .56, .62, .72], [.200, .128, .108, .100]), .006), np.maximum(np.maximum(.400 - z, z - .738), np.where(y < 0, np.interp(z, [.40, .56, .74], [-.050, .004, .062]) - np.abs(x), -.05)), .006), lea, (-.18, .18, -.16, .16, .38, .76), .001); furcollar(cl(0xC9A878, .5, 150), r=.0660, w=.0190, z0=.7050)
+    belt(B, .4150, cl(0x3A2820), GOLD); mitts(0xB88444); trousers(cl(0x39424E, .45, 42), bottom=.235); tall(0x4A3226, .260, .0580, .0640); build(room=True)
+
+def gemtrader():   # a plum velvet coat and a cream scarf, silver hair swept into a bun, a jeweller's loupe on its cord, a great green brooch
+    H, G = who(0xF0C4A4, 0xD4D2D6, her=1, seed=73, brow=0x9A989E); KN = np.array([0, .60, .80]); K = HC + KN * .1060; updo(H, G, K); parted(H, G); bun(G, K, KN, 1.15, tie=cl(0x2E9A78)); glasses(H, 0xB98A34)
+    V = 0x5C2F62; c = cl(V, .42, 45); B = body(1.0, .24, 1.08); C = coat(B, c, hem=.2700, flap=.0140, rs=(.0660, .0630, .0620, .0640, .0690, .0690)); cuffs(0xD8B45A, .3400, .0590, .0100); lapels(C, cl(dk(V, .75)), z0=.6000, w=.0270); buttons(C, (.5450, .4750, .4050), GOLD, x=.006, r=.0095)
+    scarf(cl(0xEADFC4, .35, 60), tail=False, fold=.0190); n = len(PARTS); y = front(C, .060, .610) - .014; blob((.0600, y, .6100), (.0200, .0080, .0240), GOLD, .001); blob((.0600, y - .006, .6100), (.0140, .0080, .0180), 0x2FA878, .001); metal(n, .28)
+    lx, lz = -.0330, .5250; y = front(C, lx, lz) - .012; strip([(-.0560, front(C, -.056, .67) - .010, .6700), (-.0480, front(C, -.048, .60) - .008, .6000), (lx, y, lz + .020)], [.0035] * 3, 1.0, 0x2E2220, fwd, k=.001); n = len(PARTS); round_((lx, y, lz), (0, -1, 0), .0170, .0120, 0x2A2628); hoop((lx, y - .010, lz), (0, -1, 0), .0165, .0045, GOLD); metal(n, .35)
+    mitts(0x2E7A66); tights(cl(0x3A3044, .3, 60), 1.06); tall(0x3E2A2A, .235, .0550, .0580); build(room=True)
+
 def hiker():   # an old man of the hills: tweed cap, mustard coat, and a house of a pack on his back
     H, G = who(0xE9A98A, 0x54382C, seed=25, nose=(.0190, .0215, .0155), brow=0x3A241C); short(H, G, thick=.0105, hat=1); tache(G, 1.0, 1.2)
     tw = lambda x, y, z: mix(cl(0x6E4E38, .5, 90)(x, y, z), 0x8E6C50, .4 * (np.sin(x * 420 + z * 300) > .5)); P(lambda x, y, z: smax(ell(x, y + .010, z, (0, 0, .9080), (.1240, .1330, .0600)) - .0016 * np.sin(np.arctan2(x, y) * 34), .8950 - z, .010), tw, (-.15, .15, -.17, .15, .88, .99), .004)
