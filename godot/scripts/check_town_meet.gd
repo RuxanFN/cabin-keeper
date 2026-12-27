@@ -1,6 +1,7 @@
 class_name CheckTownMeet
 ## Regulars stopping to talk (town_meet.gd), part of `-- --inn --check`, on the real timetables: Elias and Hazel on their
-## square benches at 10 PM, then Bram and Pip passing at the corner by the post office about 4:45 PM with the clock running.
+## square benches at 10 PM, then Bram and Pip passing at the corner by the post office about 4:42 PM with the clock running:
+## Pip comes off the crossing as Bram reaches it, so Bram has to wait for Pip to be clear of the road.
 
 
 static func run(life: TownLife, player: Node3D) -> String:
@@ -25,11 +26,11 @@ static func run(life: TownLife, player: Node3D) -> String:
 
 
 ## Fresh regulars at `hour`, the keeper 10 m off `spot` looking away from it.
-static func _set_up(life: TownLife, player: Node3D, hour: float, spot: Vector3, away: Vector3) -> void:
+static func _set_up(life: TownLife, player: Node3D, hour: float, spot: Vector3, away: Vector3, settle := 60) -> void:
 	CheckTownLife.clear(life)
 	NightClock.hold = hour
 	CheckTownLife._stand_off(player, spot, 10.0, away)
-	for _k in 60:
+	for _k in settle:
 		await player.get_tree().physics_frame
 	life.meets.reset()   # whoever got talking while they settled: from the top
 	for _k in 6:   # they look round every 0.2 s, which is three frames here
@@ -101,12 +102,13 @@ static func _run(life: TownLife, player: Node3D):
 	(tree.get_first_node_in_group("guests_mgr") as Guests).convo.end()
 
 	# two passing in the street, the clock running: they stop, then make it up
-	await _set_up(life, player, 16.7, life.to_global(Vector3(9.4, 0.2, -14.0)), Vector3(0.7, 0, 0.7))   # off Pip's crossing: people wait for a keeper in their way
+	var hour := 16.68   # Pip has just set off
+	# hardly any settling: they walk on while the clock is held, and TownLife then puts one back for a second pass
+	await _set_up(life, player, hour, life.to_global(Vector3(9.4, 0.2, -14.0)), Vector3(0.7, 0, 0.7), 6)   # off Pip's crossing: people wait for a keeper in their way
 	var bram: Guest = life.bodies.get("bram")
 	var pip: Guest = life.bodies.get("pip")
 	if bram == null or pip == null:
-		return "town meet: the check wants Bram and Pip out at 4:42 PM (%s)" % [life.bodies.keys()]
-	var hour := 16.7
+		return "town meet: the check wants Bram and Pip out at 4:41 PM (%s)" % [life.bodies.keys()]
 	var stopped := 0
 	var moved := 0.0
 	var from := Vector3.ZERO
@@ -120,7 +122,7 @@ static func _run(life: TownLife, player: Node3D):
 			bram = life.bodies.get("bram")
 			from = bram.global_position if bram else Vector3.ZERO
 		pip = life.bodies.get("pip")
-		if bram and pip and life.meets.with("bram") == "pip":
+		if bram and pip and life.meets.live.any(func(m): return m.a == "bram" and m.b == "pip" and m.coming == ""):
 			if stopped == 0:
 				for m in life.meets.live:
 					if m.a == "bram" and m.b == "pip":
