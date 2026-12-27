@@ -5,7 +5,7 @@ extends Node
 ## Falls Station slide past and it stops; they step down and walk along the platform, the view goes into their eyes and the game is theirs. "Paws in the Snow" plays
 ## through it all.
 ## title.gd sets GameState.arriving; mountain_inn.gd adds this. Esc goes straight to the platform.
-## The train is a ValleyTrain of its own (`show_only`), its three coaches changed for clay_coach.glb (blender/build_coach.py), which you see into; the dark
+## The train is a ValleyTrain of its own (`show_only`), its three coaches changed for clay_coach.glb (blender/build_coach.py), which you see into, except in the views from OUTSIDE; the dark
 ## of a tunnel hides its moves from the viaduct's line to the snowfield's and on to the station's. Dev: `-- --inn --arrival`, with `--opening-shots <dir>` a picture every few seconds.
 
 signal over
@@ -20,6 +20,7 @@ const LETTER := [[3.5, "My dear,"], [7.5, "If you're reading this, then the cabi
 	[84.0, "I spent forty winters up here, keeping the fire going for whoever the snow sent my way."],
 	[90.6, "They were the happiest years of my life, and I hope the place brings you as much happiness as it brought me."]]   ## [s in, words]: the last as they walk off, into the game (Christian)
 const SHOTS := [0.0, 10.0, 21.0, 34.0, 47.0, 58.0, 66.0]   ## when each view of the ride starts: from the valley, at the window, inside, through the window, to the tunnel, then at the window again at dusk, and inside
+const OUTSIDE := [0, 4]        ## the SHOTS of the whole train: its own coaches there, lit and shaded as its other cars
 const RIDE := 58.0             ## s on the viaduct
 const OPEN := 16.0             ## s across the snowfields, then the station
 const FIELD := [Vector3(596, 47.2, 50), Vector3(540, 44.8, 50), Vector3(500, 41.9, 50), Vector3(460, 38.9, 50), Vector3(420, 36.3, 50), Vector3(380, 34.9, 50), Vector3(330, 32.9, 50), Vector3(300, 31.4, 50)]   ## the way over them, on the upland behind the station's mountain (station space). shortcut: no rails there, so the views stay at the window
@@ -45,6 +46,7 @@ var body: KeeperBody
 var cam: Camera3D
 var sub: Subtitle
 var _coach: Node3D             ## the keeper's
+var _coaches: Array = []       ## [the train's own coach, the one you see into]
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
 var _layer: CanvasLayer
@@ -110,8 +112,8 @@ func _make_train() -> void:
 	world.road.add_child(train)
 	for i in range(2, 5):   # baggage first, then the three coaches
 		var v: Node3D = train.cars[i].node
-		(v.find_child("Coach*Body", true, false) as Node3D).visible = false
 		var c := COACH.instantiate()
+		_coaches.append([v.find_child("Coach*Body", true, false), c])
 		v.add_child(c)
 		for mi: MeshInstance3D in c.find_children("*Glass", "MeshInstance3D", true, false):
 			var m := StandardMaterial3D.new()
@@ -332,8 +334,12 @@ func _view() -> void:
 	var till: float = SHOTS[i + 1] if i + 1 < SHOTS.size() else pull_in()
 	var k := clampf((t - from) / (till - from), 0.0, 1.0)
 	var dark := clampf(1.0 - t / 2.0, 0.0, 1.0)
+	var outside := i in OUTSIDE
+	for pair in _coaches:
+		pair[0].visible = outside
+		pair[1].visible = not outside
 	if t < pull_in():
-		body.visible = i != 3
+		body.visible = i != 3 and not outside
 		match i:
 			0:   # over the valley, the train on the viaduct
 				_look(_beside(RIDE_FROM + 95.0, 62.0 - 10.0 * k, 7.0), _coach.global_position + Vector3.UP * 1.0, 46.0)
@@ -402,6 +408,7 @@ func skip() -> void:
 		return
 	t = ends()
 	_move(t)
+	_view()   # the coaches you see into, whichever view it was
 	finish()
 	_black.color.a = 1.0
 	create_tween().tween_property(_black, "color:a", 0.0, 0.8)
