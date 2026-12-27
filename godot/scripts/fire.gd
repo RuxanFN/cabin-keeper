@@ -8,8 +8,6 @@ extends Node3D
 ## Not here yet: drafts (1.0 switched them off), the fire pit and brazier (outside PR), the cat's fire warning, events.
 
 const LOGS_X := -0.12      ## the logs lie this far left of the hearth's middle, clear of the pot's belly
-const EMBER := Color(1.0, 0.70, 0.48)          ## the hearth's light, burnt low and roaring: warm, but white wool still reads as white in it
-const BLAZE := Color(1.0, 0.83, 0.65)
 const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
 const HEARTH_USE := Vector3(0.2, 0, -2.45)   ## in the firebox: aim at the fire, not the floor by the rug
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (clay_cabin.glb)
@@ -320,13 +318,26 @@ func _show(dt := 0.0) -> void:
 			_embers.restart()
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
-	# 1.0 fireLight's intensity, (2.2 + fire * 7.2) * flicker
+	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
 	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
-	_light.light_color = EMBER.lerp(BLAZE, f)
+	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
 	var k := 0
 	for l in get_tree().get_nodes_in_group("flicker_light"):   # the stove and the sign lantern: each its own phase
 		k += 1
 		(l as Light3D).light_energy = float(l.get_meta("flicker")) * NightSky.fire_flicker(_t + k * 3.7) / 0.82
+
+
+## three.js Color.setHSL(h, 1, l) (r152+: the result is linear).
+static func _hsl_full(h: float, l: float) -> Color:
+	var q := 1.0   # l >= .5 with s = 1
+	var p := 2.0 * l - q
+	var ch := func(t: float) -> float:
+		t = fposmod(t, 1.0)
+		if t < 1.0 / 6.0: return p + (q - p) * 6.0 * t
+		if t < 0.5: return q
+		if t < 2.0 / 3.0: return p + (q - p) * 6.0 * (2.0 / 3.0 - t)
+		return p
+	return Color(ch.call(h + 1.0 / 3.0), ch.call(h), ch.call(h - 1.0 / 3.0))
 
 
 ## A burst when the fire takes a piece, and a few at a time when a log crackles; they skip on the hearthstone.

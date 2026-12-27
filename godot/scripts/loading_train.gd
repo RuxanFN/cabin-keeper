@@ -54,7 +54,7 @@ func _ready() -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
 	var e := Environment.new()
-	NightSky.tone(e)
+	NightSky.three_look(e)
 	e.glow_enabled = false   # it would light the see-through part
 	e.background_mode = Environment.BG_CLEAR_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

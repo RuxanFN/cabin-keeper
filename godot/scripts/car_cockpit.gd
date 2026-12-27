@@ -201,7 +201,7 @@ func _mirror() -> void:
 ## The world's sky and tone without its costly effects: bounce light, haze and reflections were worked out a second time for a strip of glass.
 static func mirror_env(world: Environment) -> Environment:
 	var e := Environment.new()
-	NightSky.tone(e)
+	NightSky.three_look(e)
 	e.glow_enabled = false
 	e.background_mode = Environment.BG_SKY
 	e.sky = world.sky
