@@ -59,7 +59,8 @@ void vertex() {
 		vec4 gc = ground_col(wp.xz);
 		v_col = gc.rgb / max(gc.a, 0.001);
 		float lift = 0.012 * (1.0 - smoothstep(0.75, 1.0, ground_raw(wp.xz).y));   // where the snow beside it did not sink
-		float y = ground_near(wp.xz) + trail_at(wp.xz, any) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		float mk;
+		float y = ground_near(wp.xz) + trail_at(wp.xz, any) + melt_at(wp.xz, mk) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.25;
@@ -96,6 +97,13 @@ void fragment() {
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
 	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck
 	if (mode == 2 && cabin) discard;
+	float bare = 0.0;   // how near the melted edge round the chimney this is
+	if (mode == 0 && snow_lit.z > 0.0 && v_sw.y > 3.0) {   // the roof snow draws back from the warm stack (inn space, ChimneySmoke.CHIMNEY)
+		vec2 q = max(abs(v_sw.xz - vec2(0.0, -3.45)) - vec2(0.66, 0.3), 0.0);
+		float edge = length(q) + (s_noise(v_sw.xz * 5.0) - 0.5) * 0.16 - 0.24 * snow_lit.z + 0.4 * smoothstep(-3.2, -3.4, v_sw.z);   // not out over the eave: you saw through the snow there
+		if (edge < 0.0) discard;
+		bare = 1.0 - smoothstep(0.0, 0.14, edge);
+	}
 	vec3 alb, tilt;
 	float pressed, td;
 	float expose = clamp(0.5 - (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).x * 1.2, 0.0, 1.0);   // the wind is about +x
@@ -109,6 +117,8 @@ void fragment() {
 		if (edge < 0.0) discard;
 		alb *= mix(vec3(0.3, 0.33, 0.38), vec3(1.0), smoothstep(0.0, 0.2, edge));   // wet and grey where it thins out to the road
 	}
+	alb *= mix(vec3(1.0), vec3(0.6, 0.68, 0.8), bare);
+	pressed = max(pressed, bare);
 	ALBEDO = alb;
 	ROUGHNESS = mix(1.0, 0.5, pressed);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz);

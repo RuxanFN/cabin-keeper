@@ -15,6 +15,7 @@ global uniform vec4 snow_ring;              // centre x, z, half size, 1 while t
 global uniform float snow_cheap;             // 1 on Low (Quality.renderer): one noise for the drifts of colour, no ripples or grain; trails stay
 
 global uniform vec4 snow_state;             // the weather on it (SnowLook.weather): x fresh, y scoured, z crusted, w powder veils
+global uniform vec4 snow_fire;              // the bonfire (Bonfire): world x, z, how far the snow round it has melted, how wet it is
 global uniform vec2 snow_blow;              // metres the wind has carried the veils so far
 
 const vec3 SNOW = vec3(0.7913, 0.8308, 0.8963);   // SnowLook.SNOW, linear
@@ -113,6 +114,19 @@ float trail_at(vec2 xz, inout float any) {
 	float d = trail_texel(b + vec2(0.0, 1.0), any);
 	float e = trail_texel(b + vec2(1.0), any);
 	return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
+}
+
+// The bowl a burning bonfire melts, metres down (<= 0); k: 1 on its floor .. 0 past its ragged edge. No deeper than the fire's stones reach
+// into the snow, and shallower under its spare logs, which lie on top: they would float.
+const float MELT_DEEP = 0.045;
+float melt_at(vec2 xz, out float k) {
+	k = 0.0;
+	vec2 d = xz - snow_fire.xy;
+	if (snow_fire.z <= 0.0 || dot(d, d) > 5.0) return 0.0;
+	float r = length(d) + (s_noise(xz * 2.3 + 5.0) - 0.5) * 0.5 + (s_noise(xz * 7.0) - 0.5) * 0.12;
+	k = 1.0 - smoothstep(mix(0.5, 1.08, snow_fire.z), mix(0.6, 1.42, snow_fire.z), r);
+	float logs = 1.0 - smoothstep(0.35, 0.6, distance(d, vec2(0.46, -0.8)));
+	return -MELT_DEEP * k * snow_fire.z * (1.0 - 0.6 * logs);
 }
 
 vec4 ground_raw(vec2 xz) {
@@ -260,6 +274,21 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 			}
 		}
 	}
+	float mk = 0.0;
+	if (trails) {
+		float m = melt_at(w.xz, mk);
+		if (mk > 0.0) {
+			float u;
+			tg += vec3(m - melt_at(w.xz + vec2(0.04, 0.0), u), 0.0, m - melt_at(w.xz + vec2(0.0, 0.04), u)) / 0.04;
+			mk *= snow_fire.w;
+			alb *= mix(vec3(1.0), vec3(0.42, 0.47, 0.56), smoothstep(0.35, 0.9, mk));   // slush on the floor
+			// and bare wet earth by the stones, with crumbs of snow left on it
+			float r = distance(w.xz, snow_fire.xy) + (s_noise(w.xz * 3.7 + 9.0) - 0.5) * 0.42 + (s_noise(w.xz * 13.0) - 0.5) * 0.16;
+			float earth = (1.0 - smoothstep(0.0, 0.07, r - 0.98 * snow_fire.z)) * snow_fire.w;
+			alb = mix(alb, vec3(0.075, 0.052, 0.036) * (0.7 + 0.6 * s_noise(w.xz * 31.0)), earth);
+			pressed = max(pressed, mk);
+		}
+	}
 	// wind: scoured fields (bigger relief, a little greyer-blue, crests whiter) next to soft deep powder
 	float fw = length(fwidth(w.xz));
 	float fine = cheap ? 0.0 : 1.0 - smoothstep(0.04, 0.16, fw);
@@ -276,7 +305,7 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	vec2 sl = -(relief * 0.12 + gn.yz * 0.022 * gfine * (1.2 - 0.5 * fresh + 0.5 * crusted)) * smooth_t;
 	tilt = vec3(sl.x, 0.0, sl.y) + tg;
 	if (trails && !cheap && snow_state.w > 0.01) {
-		float v = snow_veil(w.xz, expose, fw) * (1.0 - smoothstep(60.0, 110.0, distance(w, eye)));
+		float v = snow_veil(w.xz, expose, fw) * (1.0 - smoothstep(60.0, 110.0, distance(w, eye))) * (1.0 - mk);   // none settles on the melted ground
 		alb = mix(alb, SNOW * 1.2, v * 0.9);
 		tilt *= 1.0 - v * 0.7;   // it hangs over the ripples and hides them
 	}

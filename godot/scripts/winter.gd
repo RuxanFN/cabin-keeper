@@ -27,6 +27,7 @@ var _grown: Array[Node3D] = []   ## the grown snow and ice, made again when the 
 var _sills := {}                 ## window snow -> its own scale
 var _out: Array[Node3D] = []     ## one per stage
 var _t := 0.0
+var _melt := 3.0   ## s to the next time the lanterns' hollows are pressed again, before the snow fills them
 
 
 static func amount(of := -1) -> float:
@@ -93,7 +94,12 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
+	_melt -= 1.0
+	if _melt <= 0.0:
+		_melt = 30.0
+		hollows()
 	if int(GameState.g.get("night", 1)) != night:
+		_melt = 0.0
 		var was := night
 		refresh()
 		for s in STAGES:
@@ -130,6 +136,24 @@ func refresh() -> void:
 				mi.set_meta("fence_snow", true)   # SnowLook gives it another material
 				_grow(mi, 0, deeper.bind(RAIL * k, -0.6))
 	get_tree().call_group("icicle_drips", "again")
+
+
+## The ice lanterns that are out. They stand 3 cm in the snow.
+func _lanterns() -> Array:
+	var out := []
+	for i in STAGES.size():
+		if _out[i].visible:
+			for j in STAGES[i][2].size():
+				if STAGES[i][2][j][0] == "icelantern":
+					out.append(_out[i].get_child(j))
+	return out
+
+
+## Each lit lantern melts a small hollow round its foot.
+func hollows() -> void:
+	if SnowTrails.inst:
+		for n: Node3D in _lanterns():
+			SnowTrails.inst._dent(n.global_position.x, n.global_position.z, 0.3, 0.3, 1.0, 0.0, 0.028)
 
 
 func _grow(mi: MeshInstance3D, surface: int, how: Callable) -> void:
@@ -236,6 +260,13 @@ func check() -> String:
 				var now: AABB = o.mesh.get_aabb()
 				if now.end.y < from.end.y + 0.08 and now.position.y > from.position.y - 0.08:
 					why = "%s is no deeper than on the first night" % nm
+	GameState.g.night = 21
+	refresh()
+	hollows()
+	for n: Node3D in _lanterns():
+		var d := SnowTrails.inst.depth_at(n.global_position.x, n.global_position.z)
+		if d > -0.02 or d < -0.03:
+			why = "the lantern at %s stands in a hollow %.3f deep" % [_inn.to_local(n.global_position), d]
 	for i in _out.size():
 		for m in _out[i].get_children():
 			var p: Vector3 = _inn.to_local(m.global_position)

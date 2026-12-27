@@ -27,6 +27,7 @@ const MIDDLE := Vector4(0.4, 0.3, 0.0, 0.0)
 const EASE := 90.0
 var state := MIDDLE
 var _night := -1
+var _stack := 0.0   ## how warm the hearth has made the chimney: the roof snow draws back from it (snow.gdshader)
 var _blow := Vector2.ZERO   ## how far the wind has carried the veils, summed up: a turn of the wind never makes them jump
 
 
@@ -44,6 +45,8 @@ func _weather(dt: float) -> void:
 	if int(GameState.g.get("night", 1)) != _night:
 		_night = int(GameState.g.get("night", 1))
 		state = MIDDLE
+		_stack = 0.0
+	_stack = move_toward(_stack, clampf(float(GameState.n.get("fire", 70.0)) / 60.0, 0.0, 1.0), dt / EASE)
 	var to := weather(str(GameState.n.get("event", "")))
 	to.w *= clampf(float(GameState.settings.get("snow", 1.0)), 0.0, 1.0)
 	for i in 4:
@@ -238,7 +241,7 @@ func _feed() -> void:
 	var fire := clampf(float(GameState.n.get("fire", 70.0)) / 100.0, 0.0, 1.0)
 	var soft := 0.86 + sin(_t * 2.3) * 0.05 + sin(_t * 5.1 + 1.3) * 0.035 + sin(_t * 0.63) * 0.05
 	var door := 1.0 if GameState.n.get("doorOpen", false) else 0.0
-	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, 0, 0)   # 1.0 SNOWU.uSpill
+	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, _stack, 0)   # 1.0 SNOWU.uSpill
 	var inv := Transform3D.IDENTITY if inn == null else inn.global_transform.affine_inverse()
 	RenderingServer.global_shader_parameter_set("snow_lit", spill)   # global uniforms: no walk over every snow material
 	RenderingServer.global_shader_parameter_set("snow_inn_inv", Projection(inv))
