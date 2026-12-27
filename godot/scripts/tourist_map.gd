@@ -266,16 +266,21 @@ func anchors() -> Array:
 	var world := func(P): return P.map(func(p): return road.to_global(p))
 	var way: Array = world.call(road.path)
 	var town: Transform3D = road.global_transform * road.town_at
-	# the drive in three stretches, so its two turnings sit where they are drawn
-	var cut := [0, _near(way, road.to_global(road.lane_path[0])), _near(way, road.to_global(road.pass_path[0])), _near(way, town * Vector3(_data.street[0][0], 0, 0))]
+	# the drive in stretches, so its four turnings sit where they are drawn
+	var cut := [0, _near(way, road.to_global(road.lane_path[0])), _near(way, road.to_global(road.pass_path[0])),
+		_near(way, road.to_global(Vector3(_data.fair_at[0][0], 0, _data.fair_at[0][1]))), _near(way, road.to_global(Vector3(_data.birch_at[0][0], 0, _data.birch_at[0][1]))), _near(way, town * Vector3(_data.street[0][0], 0, 0))]
 	var drawn: Array = _data.drive
 	var pts := drawn.map(func(q): return Vector3(q[0], 0, q[1]))
 	var turn := func(q): return _near(pts, Vector3(q[0], 0, q[1]))
-	var at := [0, turn.call(_data.village[0]), turn.call(_data["pass"][0]), drawn.size() - 1]
-	for i in 3:
-		_line(out, way.slice(cut[i], cut[i + 1] + 1), drawn.slice(at[i], at[i + 1] + 1), 14)
+	var at := [0, turn.call(_data.village[0]), turn.call(_data["pass"][0]), turn.call(_data.fair[0]), turn.call(_data.birch[0]), drawn.size() - 1]
+	for i in 5:
+		_line(out, way.slice(cut[i], cut[i + 1] + 1), drawn.slice(at[i], at[i + 1] + 1), 9)
 	_line(out, world.call(road.lane_path), _data.village, 10)
 	_line(out, world.call(road.pass_path), _data["pass"], 16)
+	for k in ["fair", "birch"]:   # the carnival's road, and the one past the syrup mill to the mine
+		_line(out, _data[k + "_at"].map(func(q): return road.to_global(Vector3(q[0], 0, q[1]))), _data[k], 10)
+	for k in _data.lots:
+		_know(out, road.to_global(Vector3(MapSites.at(k).x, 0, MapSites.at(k).y)), _uv(_data.lots[k]))
 	_know(out, road.to_global(road.VALLEY), _uv(_data.lake))
 	for q in _data.street:
 		_know(out, town * Vector3(q[0], 0, 0), Vector2(q[1], q[2]))
