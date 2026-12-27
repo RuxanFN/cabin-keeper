@@ -231,7 +231,7 @@ func prompt_for(player: Node3D) -> String:
 
 
 func interact(_player: Node3D) -> void:
-	if not open_now():
+	if not open_now() and not (cart and cart.paying()):
 		return
 	if cart and cart.counter_prompt() != "":
 		cart.pay()

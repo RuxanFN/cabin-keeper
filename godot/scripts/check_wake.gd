@@ -59,6 +59,14 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	var g := GameState.g
 	if not Wake.asleep() or Wake.power() != 0.0 or int(g.stock) != 0 or g.shelves != [] or GameState.n.fire != 0.0 or GameState.n.open:
 		return "wake: a new game's inn is not cold, dark, empty and closed (power %s, stock %s, shelves %s, fire %s)" % [Wake.power(), g.stock, g.shelves, GameState.n.fire]
+	var nf := tree.get_first_node_in_group("night_flow") as NightFlow
+	nf.open_for_the_night()
+	if GameState.n.open or Wake.did("open"):
+		return "wake: the sign can be turned on a cold, empty inn"
+	if tut:
+		tut.replay()
+		if g.tutReplay:
+			return "wake: the tutorial can be replayed in the middle of the first night"
 	g.tutStep = 1
 	for i in Wake.JOBS.size():
 		var job: String = Wake.JOBS[i]
@@ -67,7 +75,23 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			if bad != "":
 				return bad
 		else:
+			if job in ["swept", "envelope"]:   # T with the thing on its way to your hand
+				if job == "swept":
+					Wake.inst.take_broom()
+				else:
+					Wake.inst.open_envelope()
+				await tree.create_timer(0.4).timeout
+			var prep := (tree.get_first_node_in_group("cooking") as Cooking).prep
+			if job == "cooked":   # T with the knife in your hand
+				GameState.n.basket = ["potato", "carrot"]
+				GameState.n.veg = "soup"
+				prep.start_chop()
 			Wake.inst.do_for_you(job)
+			if not prep.chop.is_empty():
+				return "wake: the soup was cooked for you and the chopping goes on"
+			await tree.create_timer(1.6 if job in ["swept", "envelope"] else 0.0).timeout
+			if GameState.n.get("broom", false) or HandMove.running != 0 or Wake.inst.busy or int(g.coins) not in [0, Wake.COINS]:
+				return "wake: T in the middle of '%s' left broom %s, %d moves, busy %s, %s coins" % [job, GameState.n.get("broom"), HandMove.running, Wake.inst.busy, g.coins]
 		await _frames(tree)
 		if not Wake.did(job):
 			return "wake: '%s' was done for you and is not done" % job
@@ -95,6 +119,19 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 		await _reload(tree, inn)
 		if Wake.on() or Wake.power() != 1.0 or Wake.inst._floor or int(GameState.g.stock) != int(GameState.fresh_game().stock):
 			return "wake: %s sees the first night" % [later]
+	# a first night that ended with bare shelves does not leave them bare
+	GameState.g = GameState.fresh_game().merged({"night": 2, "tutDone": true, "shelves": ["oats"]}, true)
+	await _reload(tree, inn)
+	if GameState.g.shelves != null:
+		return "wake: on night 2 the pantry still holds only %s" % [GameState.g.shelves]
+	# replaying on a later night: nothing in the shop is free
+	GameState.g = GameState.fresh_game().merged({"night": 6, "tutReplay": true, "tutStep": 2, "coins": 0, "wake": {"begun": true, "bought": true, "stocked": true, "open": true}}, true)
+	var c := tree.get_first_node_in_group("shop_basket") as ShopBasket
+	c.taken = ["oats"]
+	var free := c.can_pay()
+	c.taken = []
+	if free:
+		return "wake: with no coins you can shop on night 6 while the tutorial is replayed"
 	# holding T at the start
 	GameState.g = GameState.fresh_game()
 	await _reload(tree, inn)
@@ -117,7 +154,12 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 	c.take("potatoes")
 	if not c.taken.is_empty():
 		return "wake: groceries without a basket"
-	for round_ in 2:   # the first time you walk off before paying
+	for round_ in 4:   # you walk off before paying; T while Walt rings you up; you walk off with your coins on the counter; and all the way
+		if round_ >= 2:   # as before the shopping
+			GameState.g.wake.erase("bought")
+			GameState.g.coins = Wake.COINS
+			GameState.g.bag = []
+			GameState.g.togo = []
 		c.take_basket()
 		if not await _until(tree, 8.0, func(): return not c.busy and c.have):
 			return "wake: no basket in hand"
@@ -125,6 +167,9 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 			c.take(k)
 			if not await _until(tree, 8.0, func(): return not c.busy and k in c.taken):
 				return "wake: %s did not land in the basket (%s)" % [k, c.taken]
+			await _frames(tree, 2)
+			if tut and not tut.view.rows[1 + ShopBasket.LIST.find(k)].done:
+				return "wake: %s in the basket is not ticked off (%s)" % [k, tut.view]
 		var walt := c._clerk() != null
 		c.pay()
 		if not walt:
@@ -143,11 +188,27 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 			player.global_position = c.to_global(Vector3(0.4, 0.4, -4.2))
 			await _frames(tree, 10)
 			continue
+		if round_ == 1:
+			Wake.inst.do_for_you("bought")
+			await tree.create_timer(6.0).timeout
+			if GameState.g.bag.size() != 4 or int(GameState.g.coins) != 0 or c.paying() or c.busy or c.have or HandMove.running != 0:
+				return "wake: T while Walt rang you up left bag %s, %s coins, at the counter %s, busy %s, basket %s" % [GameState.g.bag, GameState.g.coins, c.paying(), c.busy, c.have]
+			continue
 		if not await _until(tree, 25.0, func(): return c.till.state == "pay"):
 			return "wake: Walt never asked for the money (%s)" % c.till.state
 		if c.till.total != 20 or int(GameState.g.coins) != Wake.COINS:
 			return "wake: the till says %s, you have %s coins" % [c.till.total, GameState.g.coins]
 		c.pay()
+		if round_ == 2:
+			await _until(tree, 8.0, func(): return c.till.state == "coins")
+			player.global_position = c.to_global(Vector3(0.0, 0.4, 14.0))
+			await _until(tree, 8.0, func(): return not is_instance_valid(c.till))
+			await _frames(tree, 5)
+			if GameState.g.bag.size() != 4 or int(GameState.g.coins) != 0 or c.paying():
+				return "wake: paid and walked off with bag %s and %s coins" % [GameState.g.bag, GameState.g.coins]
+			player.global_position = c.to_global(Vector3(0.4, 0.4, -4.2))
+			await _frames(tree, 10)
+			continue
 		if not await _until(tree, 15.0, func(): return c.till.state == "take"):
 			return "wake: Walt kept the bag (%s)" % c.till.state
 		c.pay()

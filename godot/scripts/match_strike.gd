@@ -32,6 +32,7 @@ var _said := 0
 
 func _ready() -> void:
 	HandMove.running += 1
+	add_to_group("hand_move")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_box = Hands.clone_item("Wake_matchbox")
 	_match = Hands.clone_item("Wake_match")

@@ -93,11 +93,13 @@ func _next() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if state == "done":
+		return
 	if not is_instance_valid(body):   # the town has gone to sleep around you
 		_give_up()
 		return
 	var p := get_tree().get_first_node_in_group("player") as Node3D
-	if state != "take" and p and cart.to_local(p.global_position).distance_to(Vector3(0, FLOOR, -4.4)) > 9.0:
+	if p and cart.to_local(p.global_position).distance_to(Vector3(0, FLOOR, -4.4)) > 9.0:
 		_give_up()
 		return
 	_t += dt
@@ -212,8 +214,9 @@ func _palm(i: int) -> Vector3:
 ## Your coins, across the counter.
 func pay(h: Hands) -> void:
 	state = "wait"
+	var c := cart   # not this node's own: you may walk off with the hand still on its way back
 	HandMove.go(h, Hands.clone_item("Grocery_coins"), func(): return (h.view_camera() as Node3D).global_transform * Transform3D(Basis.IDENTITY, Vector3(0.25, -0.45, -0.35)),
-		HandMove.world(func(): return cart.global_transform * Transform3D(Basis.IDENTITY, COINS)), {"in_hand": true, "out_t": 0.15, "at": Vector3(0, -0.006, 0.01), "pose": "flat", "palm_up": true, "drop": 0.03, "arc": 0.03,
+		HandMove.world(func(): return c.global_transform * Transform3D(Basis.IDENTITY, COINS)), {"in_hand": true, "out_t": 0.15, "at": Vector3(0, -0.006, 0.01), "pose": "flat", "palm_up": true, "drop": 0.03, "arc": 0.03,
 		"put": func():
 			_coins = Hands.clone_item("Grocery_coins")
 			_coins.position = COINS
@@ -225,7 +228,5 @@ func pay(h: Hands) -> void:
 
 
 func _give_up() -> void:
-	if state in ["push", "take", "coins"]:
-		paid.emit()
 	over.emit()
 	queue_free()

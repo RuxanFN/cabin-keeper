@@ -114,12 +114,14 @@ func show_view(view, marker: Node3D, cam: Camera3D, dt: float, hide := false) ->
 
 
 func _step(dt: float) -> void:
-	var same: bool = _v != null and _next != null and _v.key == _next.key
+	var same: bool = _v != null and _next != null and _v.key == _next.key and _v.rows.size() == _next.rows.size()   # replayed, the guest list has the soup in it too
 	if same:
 		for i in _next.rows.size():
 			if _next.rows[i].done and _done[i] == 0.0 and not i in _queue and not (_st >= 0.0 and i == _now):
 				_queue.append(i)
 				_queue.sort()
+			elif not _next.rows[i].done and _done[i] > 0.0 and _st < 0.0:   # put back on its shelf
+				_done[i] = 0.0
 		_v = _next
 	if _st >= 0.0:
 		_rush = _rush or not _queue.is_empty()
@@ -146,7 +148,7 @@ func _step(dt: float) -> void:
 		_say_t = 99.0
 		if _v.get("say", "") != "":
 			say.call_deferred(_v.say)
-	if _v != null and same:
+	if _v != null and (same or stamping()):   # all the way in for its last stamp, also when the next list is already there
 		_in = move_toward(_in, 1.0, dt / 0.45)
 		if _in >= 1.0 and _v.get("cat", false):
 			_cat_in = move_toward(_cat_in, 1.0, dt / 0.5)

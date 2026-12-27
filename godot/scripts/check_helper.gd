@@ -29,9 +29,12 @@ func go(v, secs: float) -> void:
 
 func run(host: Node) -> String:
 	host.add_child(self)
+	var win := get_window().size
+	get_window().size = Vector2i(1280, 720)   # a headless run's window is 64x64
 	h = HelperList.new()
 	host.add_child(h)
 	var why := await _run()
+	get_window().size = win
 	h.queue_free()
 	queue_free()
 	return why
@@ -50,6 +53,10 @@ func _run() -> String:
 	await go(view([0, 1, 2], 3), 3.0)
 	if h.stamping() or not is_equal_approx(h.row_shown(), 3.0):
 		return "helper: two jobs at once are not stamped in 3 s (row %.2f)" % h.row_shown()
+	await go(view([0, 1], 2), 0.6)   # one undone (put back on its shelf): its row is open again
+	if h._done[2] != 0.0 or not is_equal_approx(h.row_shown(), 2.0):
+		return "helper: an undone job stays stamped"
+	await go(view([0, 1, 2], 3), 3.0)
 	await go(view([0, 1, 2], 3), HelperList.FOLD + 0.5)
 	if not h.folded:
 		return "helper: the slip did not fold"
@@ -67,6 +74,12 @@ func _run() -> String:
 	await go(view([], 0, "b"), 3.5)
 	if h._v == null or h._v.key != "b" or h.row_shown() != 0.0:
 		return "helper: the next list did not follow"
+	await go(view([], 0, "c"), 0.4)   # its only job is done and the next list is there while it still slides in
+	await go(view([], 0, "c"), 0.2)
+	await go(view([0], 0, "c"), 0.04)
+	await go(view([], 0, "b"), 4.5)
+	if h._v == null or h._v.key != "b" or h.stamping():
+		return "helper: a list finished while it slid in is stuck on the screen"
 	var keep = GameState.settings.get("text", 1)
 	for t in [0, 1, 2]:
 		GameState.settings["text"] = t

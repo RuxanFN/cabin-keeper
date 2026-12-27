@@ -31,6 +31,14 @@ func _frames(k := 3) -> void:
 
 
 ## Press and release T `hold` seconds apart (the tap/hold test).
+## The last list is stamped and away, and this one is in, its own stamps made.
+func _settled(tut: Tutorial, key: String) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 12000 and not (tut.view != null and tut.helper.showing(key) and not tut.helper.stamping() and is_equal_approx(tut.helper.row_shown(), tut.view.cur)):
+		await _frames(1)
+	await _frames(2)
+
+
 func _tap_t(hold: float) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = KEY_T
@@ -55,7 +63,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	guest.knock_at = INF
 	# outside with the door behind you, then in
 	player.global_position = inn.to_global(Vector3(2, 0.1, 5))
-	player.rotation.y = PI
+	player.global_rotation.y = inn.global_rotation.y + PI   # the core scene has the inn turned round
 	n.doorOpen = true
 	await _frames(4)
 	if tut.view == null or tut.view.key != "arrive" or tut.view.cur != 2 or not tut.marker.visible:
@@ -76,10 +84,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	await _frames(2)
 	if not tut.view.rows[0].done or tut.view.cur != 1:
 		return "tutorial: a guest came in and the slip shows %s" % [tut.view]
-	for i in 200:   # its stamp first
-		if not tut.helper.stamping() and tut.helper.shown():
-			break
-		await _frames(1)
+	await _settled(tut, "guest")
 	await _tap_t(0.1)
 	if not tut.view.rows[1].done or tut.view.rows[2].done:
 		return "tutorial: a T tap left %s" % [tut.view]
@@ -114,6 +119,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	await _frames(4)
 	if tut.wish == null or tut.view == null or not String(tut.view.key).begins_with("wish_"):
 		return "tutorial: no wish walk-through (view %s)" % [tut.view]
+	await _settled(tut, tut.view.key)
 	if tut.view.cur != 0 or not String(tut.view.say).contains("freezing"):
 		return "tutorial: wish step is %s" % [tut.view]
 	n.blanket = true

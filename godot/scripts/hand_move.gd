@@ -49,6 +49,14 @@ static func go(h: Hands, m: Node3D, a: Callable, b: Callable, S := {}) -> HandMo
 	return o
 
 
+## Every move on the way is broken off, its thing gone: nothing it would have done still happens. Whoever began it puts things right (Wake.let_go).
+static func cancel() -> void:
+	for o in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("hand_move"):
+		o.set_process(false)
+		o.visible = false
+		o.queue_free()
+
+
 ## Where a spot in the world is in the hands' view.
 static func world(xf: Callable) -> Callable:
 	return func() -> Transform3D:
@@ -60,6 +68,7 @@ static func world(xf: Callable) -> Callable:
 
 func _ready() -> void:
 	running += 1
+	add_to_group("hand_move")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(model)
 	model.visible = false

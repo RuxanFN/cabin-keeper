@@ -71,6 +71,11 @@ static func power() -> float:
 	return inst._power if inst else 1.0
 
 
+## Is there something to do before the sign is turned? Opening a cold, empty inn would leave the list without an end.
+static func not_ready() -> bool:
+	return on() and not JOBS.all(func(j): return j == "open" or did(j))
+
+
 static func finish(job: String) -> void:
 	if did(job) or not on():
 		return
@@ -91,6 +96,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if busy:
+		HandMove.cancel()
 	if inst == self:
 		inst = null
 	if Hands.carried.get("broom", {}).get("build", Callable()).get_object() == self:
@@ -100,6 +107,8 @@ func _exit_tree() -> void:
 ## A new game: the inn as Ada left it. A night left halfway: as it was. Anything else: nothing at all.
 func begin() -> void:
 	var g := GameState.g
+	if not GameState.tut_active():
+		g.shelves = null   # stocked as always, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
 		return
 	if not g.wake.get("begun", false):
@@ -151,8 +160,29 @@ func _build() -> void:
 
 # ---------------------------------------------------------------- the jobs, done for you (T)
 
+## What the hands were in the middle of is dropped, and each thing stands where it was before.
+func let_go() -> void:
+	HandMove.cancel()
+	busy = false
+	_leaving = false
+	if log_:
+		log_.visible = not _log_in
+	if _broom and not GameState.n.get("broom", false):
+		_broom.visible = true
+	if envelope:
+		envelope.visible = true
+		if did("envelope"):
+			envelope.queue_free()
+			envelope = null
+	for c in get_tree().get_nodes_in_group("shop_basket"):
+		c.let_go()
+	var h := _hands()
+	h.held_key = "~"   # built again, with what is still in it
+
+
 ## Skipping a job does its work, so the next one always finds the inn as it should be.
 func do_for_you(job: String) -> void:
+	let_go()
 	var n := GameState.n
 	var g := GameState.g
 	match job:
@@ -174,6 +204,8 @@ func do_for_you(job: String) -> void:
 					envelope.queue_free()
 					envelope = null
 		"bought":
+			if not did("envelope"):   # her coins pay for it
+				do_for_you("envelope")
 			if not did("bought"):
 				g.coins = maxi(0, int(g.coins) - ShopBasket.sum_of(ShopBasket.LIST.filter(func(k): return not ShopBasket.got(k))))
 			ShopBasket.give_all()
@@ -181,6 +213,10 @@ func do_for_you(job: String) -> void:
 			ShopBasket.give_all()
 			ShopBasket.stock_all()
 		"cooked":
+			var cook := get_tree().get_first_node_in_group("cooking") as Cooking
+			if cook and cook.prep:   # in the middle of chopping, or of tipping it in
+				cook.prep.chop = {}
+				cook.prep.release()
 			if n.pot == "empty":
 				n.basket = []
 				n.veg = null
@@ -200,7 +236,7 @@ func do_for_you(job: String) -> void:
 
 ## Holding T: a clean, warm, stocked and open inn.
 func all_for_you() -> void:
-	if not on():
+	if not on() or GameState.g.tutReplay:
 		return
 	for j in JOBS:
 		if not did(j):
@@ -340,6 +376,8 @@ func log_in() -> bool:
 
 ## The fire takes: the flames climb, and a moment later the lights blink on, one after another.
 func _catch() -> void:
+	if did("fire"):
+		return
 	var n := GameState.n
 	n.fire = 6.0
 	n.fedFire = true

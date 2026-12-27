@@ -25,6 +25,9 @@ spreadsheet-tycoon.html
 .claude/settings.local.json
 .claude/worktrees/
 
+# Python leftovers
+__pycache__/
+
 # OS clutter
 Thumbs.db
 desktop.ini

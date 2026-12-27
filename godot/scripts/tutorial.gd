@@ -434,6 +434,8 @@ func skip_step() -> void:
 ## The pause menu's "Replay the tutorial": a pot of soup and a guest. It never undoes the inn.
 func replay() -> void:
 	var gg := g()
+	if Wake.on() and not Wake.did("open"):   # you are in the middle of it
+		return
 	gg.tutDone = false
 	gg.tutStep = 2
 	gg.tutReplay = true
@@ -493,6 +495,7 @@ func _update_first_night() -> bool:
 			gg.tutDone = true
 			gg.tutReplay = false
 			gg.shelves = null
+			get_tree().call_group("cooking", "show_shelves")
 			GameState.save_game()
 			_toast("Ada would be proud. Sleep once everyone is fed.")
 			return false

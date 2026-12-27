@@ -36,6 +36,7 @@ var _shown := {}             ## kind -> the one on the shelf
 var _held: Node3D            ## the basket in the hands
 var _uses := {}
 var _packed: Node3D          ## the bag on the counter
+var _down: Node3D            ## the basket on the counter
 
 
 func _ready() -> void:
@@ -58,6 +59,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if busy or paying():   # the town went to sleep with something on its way
+		HandMove.cancel()
 	if Hands.carried.get("shopbasket", {}).get("build", Callable()).get_object() == self:
 		Hands.carried.erase("shopbasket")
 
@@ -304,7 +307,7 @@ func put_back() -> void:
 func counter_prompt() -> String:
 	if is_instance_valid(till) and not busy:
 		if till.state == "pay":
-			return "E: pay %d coins" % sum_of(till.kinds)
+			return "E: pay %d coins" % sum() if can_pay() else "%d coins, you have %d" % [sum(), int(GameState.g.coins)]
 		if till.state == "take":
 			return "E: take the bag"
 	if busy or is_instance_valid(_packed):
@@ -317,13 +320,15 @@ func counter_prompt() -> String:
 
 
 func can_pay() -> bool:
-	return int(GameState.g.coins) >= sum() or GameState.tut_active()   # the first night Ada has paid Walt already, if her coins went on something else
+	return int(GameState.g.coins) >= sum() or Wake.on() and not Wake.did("bought")   # the first night Ada has paid Walt already, if her coins went on something else
 
 
 ## The basket goes down on the counter, each thing into a paper bag, and the bag into your hand.
 func pay() -> void:
 	if is_instance_valid(till) and not busy:
 		if till.state == "pay":
+			if not can_pay():
+				return
 			_spend(till.kinds)
 			till.pay(_hands())
 		elif till.state == "take":
@@ -345,6 +350,7 @@ func pay() -> void:
 		bk.add_child(m)
 	bk.visible = false
 	add_child(bk)
+	_down = bk
 	_packed = Hands.clone_item("Grocery_bag")
 	_packed.position = BAG_AT
 	_packed.scale = Vector3.ONE * 0.01
@@ -405,19 +411,37 @@ func _to_walt(bk: Node3D, kinds: Array) -> void:
 	till.kinds = kinds
 	if get_parent().get("_clerk"):
 		get_parent()._clerk.job = till
-	till.over.connect(func():   # you walked out: unpaid, it all goes back; paid, the bag is yours
-		if is_instance_valid(bk):
-			bk.queue_free()
-		if is_instance_valid(_packed):
-			_packed.queue_free()
-		put_back())
+	till.over.connect(_clear_counter)   # you walked out: unpaid, it all goes back; paid, the bag is yours
 	till.paid.connect(func():
 		if is_instance_valid(bk):
 			bk.queue_free())
-	till.tree_exiting.connect(func():
-		if is_instance_valid(_packed) and not _packed.is_queued_for_deletion() and till and till.state in ["take", "push", "coins", "wait"]:
-			_yours(till.kinds))
+	till.tree_exiting.connect(_settle_up)
 	add_child(till)
+
+
+## What is paid for is yours, also if you never took the bag.
+func _settle_up() -> void:
+	if is_instance_valid(till) and till.state in ["wait", "coins", "push", "take"]:
+		till.state = "done"
+		_yours(till.kinds)
+
+
+func _clear_counter() -> void:
+	_settle_up()
+	for x in [_down, _packed, till]:
+		if is_instance_valid(x) and not x.is_queued_for_deletion():
+			x.queue_free()
+	_packed = null
+	put_back()
+
+
+## The hands were stopped short (Wake.let_go): the counter is cleared, and what was on its way to or from the basket is where it was.
+func let_go() -> void:
+	busy = false
+	if paying():
+		_clear_counter()
+	for k in _shown:
+		_shown[k].visible = not k in taken
 
 
 func _spend(kinds: Array) -> void:
@@ -588,7 +612,7 @@ static func _put_away(k: String, cook: Cooking) -> void:
 	g.bag.erase(k)
 	if g.get("shelves") is Array and not k in g.shelves:
 		g.shelves.append(k)
-	g.stock = int(g.get("stock", 0)) + (2 if GameState.tut_active() else 1)
+	g.stock = int(g.get("stock", 0)) + (2 if Wake.on() and not Wake.did("stocked") else 1)
 	cook.show_shelves()
 	Sfx.play("shelf_put", cook.shelf_spot(k).origin)
 	if g.bag.is_empty():
