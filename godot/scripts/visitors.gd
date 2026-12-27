@@ -35,6 +35,7 @@ func _ready() -> void:
 	mail = MailCarrier.new(self)
 	add_child(mail)
 	porch = PorchVisitors.new(self)
+	porch.add_to_group("porch_visitors")   # the Yeti's den asks whether he is out (mine_people.gd)
 	add_child(porch)
 	Hands.carried["crate"] = {"has": func(): return GameState.n.get("crate", false) == true, "build": _build_crate, "name": "Supply crate"}
 	for i in CRATE_SPOTS.size():

@@ -21,7 +21,7 @@ const HOUSES := {
 ## person key (TownFolk.everyone()) -> [seat in their house's layout, what they hold there (TownHold kind)]. When they
 ## are home, and when they go to bed, is their timetable's (data/town_folk.gd): nothing here says an hour.
 const PEOPLE := {
-	"bram": ["right", "mug"],
+	"bram": ["right", "mug"], "amos": ["left", "mug"],
 	"pip": ["left", "mug"], "grocery_clerk": ["right", "mug"],
 	"post_clerk": ["left", "knit"],
 	"hardware_clerk": ["right", "mug"], "music_clerk": ["left", "mug"],

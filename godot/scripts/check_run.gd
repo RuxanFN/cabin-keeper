@@ -2,7 +2,7 @@ class_name CheckRun
 ## The parts of `--inn --check` and `--road --check` (world.gd): which ones run (`--only town`, `--only meet,crowd`), how long
 ## each takes, and every failure, listed together at the end instead of stopping at the first.
 
-const TOWN := ["gas", "roads", "streets", "water", "props", "life", "clerks", "regulars", "react", "hold", "meet", "homes", "crowd", "hall", "clothing", "east", "food", "arcade", "batch", "church", "air", "traffic", "routines", "time", "unstuck", "guitar"]
+const TOWN := ["syrup", "gas", "roads", "streets", "water", "props", "life", "clerks", "regulars", "react", "hold", "meet", "busker", "homes", "crowd", "hall", "clothing", "east", "food", "arcade", "batch", "church", "air", "traffic", "routines", "time", "unstuck", "guitar", "fair"]
 const PARTS := ["inn", "drive", "train", "highway"] + TOWN   ## and "town": all of TOWN
 
 static var failures: Array[String] = []

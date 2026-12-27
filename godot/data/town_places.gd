@@ -89,6 +89,12 @@ const PLACES := {
 	"bench_square_1": {"pos": Vector3(58.10, 0.20, -17.50), "yaw": 1.57, "pose": "sit", "shop": "", "hood": "square"},
 	"bench_square_2": {"pos": Vector3(70.04, 0.20, -15.32), "yaw": -1.95, "pose": "sit", "shop": "", "hood": "square"},
 	"bench_square_3": {"pos": Vector3(62.20, 0.20, -22.60), "yaw": 0.38, "pose": "sit", "shop": "", "hood": "square"},
+	# the bandstand: the spot before Amos's stool on its boards, and where people stand to hear him (town_busker.gd)
+	"bandstand": {"pos": Vector3(64.00, 0.73, -17.05), "yaw": 0.00, "pose": "sit", "shop": "", "hood": "square"},
+	"listen_1": {"pos": Vector3(60.40, 0.20, -13.20), "yaw": 2.44, "pose": "stand", "shop": "", "hood": "square"},
+	"listen_2": {"pos": Vector3(62.40, 0.20, -12.10), "yaw": 2.86, "pose": "stand", "shop": "", "hood": "square"},
+	"listen_3": {"pos": Vector3(65.90, 0.20, -12.20), "yaw": -2.81, "pose": "stand", "shop": "", "hood": "square"},
+	"listen_4": {"pos": Vector3(67.70, 0.20, -13.40), "yaw": -2.41, "pose": "stand", "shop": "", "hood": "square"},
 	"bench_overlook_1": {"pos": Vector3(57.09, 0.20, -73.33), "yaw": -2.25, "pose": "sit", "shop": "", "hood": "north"},
 	"bench_dock_1": {"pos": Vector3(57.12, 0.30, 25.75), "yaw": -1.57, "pose": "stand", "water": -0.45, "shop": "", "hood": "lake"},
 	"bridge_rail": {"pos": Vector3(33.90, 0.80, 3.02), "yaw": 0.24, "pose": "lean", "shop": "", "hood": "main"},
