@@ -4,12 +4,17 @@ extends Node3D
 ## on the roofs, the sills, the fence and the banks (SnowDress), the icicles grow, and every third night the inn puts something
 ## out for the solstice (STAGES, models: solstice.glb, blender/build_solstice.py). Only the look: no slower walking, no chores.
 ## The deeper snow and longer ice are grown over the cabin's own surfaces, so its model stays as it is. Added under the Inn.
+## Within a night it builds up as well (`heap()`): each grown vertex holds how far it rises by the end of the night, and the shader raises it.
 
 const SOLSTICE := 21
 const MODEL := preload("res://assets/models/solstice.glb")
 const ROOF := 0.24        ## m of snow the last night has over the first
 const PORCH := 0.16
 const RAIL := 0.05
+const HEAP := 0.1         ## m more by the end of a snowy night: the roofs (living snow, part 3)
+const HEAP_RACK := 0.07   ## the woodpile's shelter
+const HEAP_RAIL := 0.03   ## the fence
+const HEAP_SILL := 0.7    ## the windows' snow, of its own height
 const ICICLE := 0.8       ## and how much longer the icicles are
 const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on the snow]]]
 	[3, "Two ice lanterns are lit by the gate. Ada froze hers in a bucket.", [["icelantern", Vector3(1.28, 0, 11.75), 0.4, 1.0, true], ["icelantern", Vector3(3.72, 0, 11.75), 2.1, 1.05, true]]],
@@ -27,12 +32,33 @@ var _grown: Array[Node3D] = []   ## the grown snow and ice, made again when the 
 var _sills := {}                 ## window snow -> its own scale
 var _out: Array[Node3D] = []     ## one per stage
 var _t := 0.0
+var _mat := SnowLook.make()   ## the grown snow's: only it rises with the night
 var _melt := 3.0   ## s to the next time the lanterns' hollows are pressed again, before the snow fills them
 
 
 static func amount(of := -1) -> float:
 	var n: int = of if of > 0 else int(GameState.g.get("night", 1))
 	return clampf((n - 1.0) / (SOLSTICE - 1.0), 0.0, 1.0)
+
+
+## How much snow the night has laid down so far: 1 is a whole ordinary night's. Off the night clock, so it stands still when the clock
+## does and a new night starts from nothing.
+static func fallen() -> float:
+	return float(GameState.n.get("time", 0.0)) / GameState.NIGHT_LEN * rate(str(GameState.n.get("event", "")))
+
+
+## The same for the snow lying on things, which is as deep as it gets at 1.
+static func heap() -> float:
+	return minf(fallen(), 1.0)
+
+
+static func rate(ev: String) -> float:
+	match ev:
+		"blizzard": return 1.6
+		"wind", "drift": return 0.7
+		"outage": return 0.3   # freezing rain
+		"clear", "coldsnap", "calm", "fog": return 0.15
+	return 1.0
 
 
 func _init(inn: Node3D) -> void:
@@ -94,6 +120,7 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
+	_rise()
 	_melt -= 1.0
 	if _melt <= 0.0:
 		_melt = 30.0
@@ -118,24 +145,36 @@ func refresh() -> void:
 	for w in _inn.find_children("WinSnow*", "Node3D", true, false):
 		if not _sills.has(w):
 			_sills[w] = w.scale
-		w.scale = _sills[w] * Vector3(1.0, 1.0 + 0.7 * k, 1.0 + 0.12 * k)
-	if k <= 0.0:
-		return
+	_rise()
 	for part in [["Cabin_shell", ROOF], ["Cabin_porch", PORCH]]:
 		for mi in InnDress.meshes(_inn.find_child(part[0], true, false)):
 			for s in mi.mesh.get_surface_count():
 				match InnDress.mat_name(mi, s):
 					"Snow":
-						_grow(mi, s, deeper.bind(float(part[1]) * k))
-					"Ice":
+						_grow(mi, s, deeper.bind(float(part[1]) * k, HEAP))
+					"Ice" when k > 0.0:
 						_grow(mi, s, longer.bind(ICICLE * k))
+	var rack := _inn.find_child("RackSnow", true, false) as MeshInstance3D
+	if rack:
+		_grow(rack, 0, deeper.bind(0.0, HEAP_RACK))
 	var fence := _inn.get_node_or_null("YardFence")
 	if fence:
 		for mi in fence.find_children("*", "MeshInstance3D", true, false):
 			if mi.material_override and mi.material_override.resource_name == "FenceSnow" or mi.has_meta("fence_snow"):
-				mi.set_meta("fence_snow", true)   # SnowLook gives it another material
-				_grow(mi, 0, deeper.bind(RAIL * k, -0.6))
+				if not mi.has_meta("fence_snow"):
+					mi.set_meta("fence_snow", true)
+					mi.material_override = SnowLook.make()   # the same snow as what grows on it
+				_grow(mi, 0, deeper.bind(RAIL * k, HEAP_RAIL, -0.6, 1.8))
 	get_tree().call_group("icicle_drips", "again")
+
+
+## The night's snow so far, on the roofs, the shelter, the fence and the windows.
+func _rise() -> void:
+	var h := heap()
+	var k := amount()
+	_mat.set_shader_parameter("heap", h)
+	for w in _sills:
+		w.scale = _sills[w] * Vector3(1.0, 1.0 + 0.7 * k + HEAP_SILL * h, 1.0 + 0.12 * k)
 
 
 ## The ice lanterns that are out. They stand 3 cm in the snow.
@@ -160,13 +199,17 @@ func _grow(mi: MeshInstance3D, surface: int, how: Callable) -> void:
 	var arrays := mi.mesh.surface_get_arrays(surface)
 	how.call(arrays)
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var snow := arrays[Mesh.ARRAY_CUSTOM0] != null
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if snow else 0)
 	var o := MeshInstance3D.new()
 	o.name = "Grown_%s_%d" % [mi.name, surface]
 	o.mesh = m
 	var own := mi.material_override if mi.material_override else mi.get_surface_override_material(surface)
 	m.surface_set_material(0, mi.mesh.surface_get_material(surface))
-	if own:
+	if snow:
+		o.set_surface_override_material(0, _mat)
+		o.extra_cull_margin = HEAP
+	elif own:
 		o.set_surface_override_material(0, own)   # SnowLook has been round already
 	o.layers = mi.layers
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # what it grew on casts one
@@ -185,20 +228,25 @@ static func _weld(vs: PackedVector3Array) -> PackedInt32Array:
 	return ids
 
 
-## Snow `h` deeper: what faces up rises, the edges round out a little. `from`: how far down the sides rise with it (a post's cap
-## is a few big faces, and rises whole).
-static func deeper(arrays: Array, h: float, from := 0.0) -> void:
+## Snow `h` deeper, and `rise` more by the end of the night (CUSTOM0, for the shader): what faces up rises, the edges
+## round out a little. `from`: how far down the sides rise with it, `over`: how gently that tapers off (a post's cap is a few big faces: its sides
+## rise about half as far as its top, or it wears a box).
+static func deeper(arrays: Array, h: float, rise: float, from := 0.0, over := 0.6) -> void:
 	var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var ids := _weld(vs)
 	var sum := {}
+	var more := PackedFloat32Array()
 	for i in vs.size():
 		sum[ids[i]] = sum.get(ids[i], Vector3.ZERO) + ns[i]
 	for i in vs.size():
 		var n: Vector3 = (sum[ids[i]] as Vector3).normalized()
 		var lump := 0.8 + 0.4 * Drifts.g_noise(vs[i].x * 1.3 + 9.0, vs[i].z * 1.3)
-		vs[i] += Vector3(n.x * 0.3, smoothstep(from, from + 0.6, n.y), n.z * 0.3) * h * lump
+		var up := Vector3(n.x * 0.3, smoothstep(from, from + over, n.y), n.z * 0.3) * lump
+		vs[i] += up * maxf(h, 0.004)   # never in the very place of what it grew on: the two would flicker
+		more.append_array([up.x * rise, up.y * rise, up.z * rise])
 	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_CUSTOM0] = more
 
 
 ## Icicles longer by the share `k`, and stouter: each hangs from its own top.
@@ -234,6 +282,35 @@ func ice() -> Array:
 	return _grown.filter(func(o): return InnDress.mat_name(o, 0) == "Ice")
 
 
+## A blizzard buries things, a clear night hardly dusts them, and a new night starts again.
+func _check_heap() -> String:
+	var was := [GameState.n.get("time", 0.0), GameState.n.get("event", "")]
+	var why := ""
+	var sill: Node3D = _sills.keys()[0]
+	var got := {}
+	for c in [["blizzard", 0.0], ["blizzard", 0.7], ["", 0.5], ["clear", 1.0]]:
+		GameState.n["event"] = c[0]
+		GameState.n["time"] = GameState.NIGHT_LEN * c[1]
+		_rise()
+		got[c] = [float(_mat.get_shader_parameter("heap")), sill.scale.y]
+	var g: Array = got.values()
+	if g[0][0] != 0.0 or g[1][0] != 1.0 or absf(g[2][0] - 0.5) > 0.01 or g[3][0] > 0.2 or g[1][1] <= g[0][1]:
+		why = "the night's snow lies %s deep (and the sill's)" % [g]
+	for o in _grown:
+		if ice().has(o):
+			continue
+		var top := 0.0
+		var up: PackedFloat32Array = o.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+		for i in range(1, up.size(), 3):
+			top = maxf(top, up[i])
+		if top < HEAP_RAIL * 0.7 or top > HEAP * 1.3:
+			why = "%s rises %.3f m in a night" % [o.name, top]
+	GameState.n["time"] = was[0]
+	GameState.n["event"] = was[1]
+	_rise()
+	return why
+
+
 ## `--inn --check`: "" or why. Every stage by its night, and the snow and ice of the solstice against the first night's.
 func check() -> String:
 	var keep: int = GameState.g.night
@@ -245,8 +322,10 @@ func check() -> String:
 		var want := STAGES.filter(func(s): return n >= s[0]).size()
 		if shown != want:
 			why = "night %d shows %d of the solstice things, not %d" % [n, shown, want]
-		if (n == 1) != _grown.is_empty():
-			why = "night %d has %d pieces of grown snow" % [n, _grown.size()]
+		if _grown.size() - ice().size() < 4 or (n == 1) != ice().is_empty():   # the roof, the porch's, the shelter and the fence
+			why = "night %d has %d pieces of grown snow and %d of ice" % [n, _grown.size() - ice().size(), ice().size()]
+	if why == "":
+		why = _check_heap()
 	if why == "" and ice().size() < 2:
 		why = "%d of the cabin's two rows of icicles grew" % ice().size()
 	if why == "":
