@@ -83,7 +83,69 @@ static func _until(tree: SceneTree, secs: float, ok: Callable) -> bool:
 	return ok.call()
 
 
+## The dust: a push carries it ahead and makes none, every drift can be finished, what is left never goes up again, and the way to the next spot is always
+## to one still dirty.
+static func _dust(tree: SceneTree, inn: Node3D) -> String:
+	var d := FloorDust.new()
+	inn.add_child(d)
+	var all := func() -> float:
+		var s := 0.0
+		for i in FloorDust.RES.x * FloorDust.RES.y:
+			s += d._d[i * 2]
+		return s
+	var at := Vector3(0.2, 0.0, 0.8)
+	var front := func() -> float: return d._amount(at + Vector3(0, 0, -0.36))
+	var was: float = all.call()
+	var ahead: float = front.call()
+	for i in 6:
+		d.sweep(at + Vector3(0, 0, -0.04 * i), Vector2(0, -1), 0.04, 0.02)
+	var why := ""
+	if all.call() > was or all.call() < was * 0.97:
+		why = "a push turned %.0f of dust into %.0f" % [was, all.call()]
+	elif front.call() <= ahead or d._amount(at + Vector3(0, 0, -0.1)) > 0.15:
+		why = "a push left %.2f behind it and %.2f ahead (was %.2f)" % [d._amount(at + Vector3(0, 0, -0.1)), front.call(), ahead]
+	elif not d._bits.any(func(b): return b.on):
+		why = "a push sent nothing flying"
+	var pushes := 0
+	var left := d.left()
+	while why == "" and d.done() < FloorDust.DRIFTS.size():
+		var to = d.nearest(Vector3.ZERO)
+		if to == null or d._of[d._next] == 0:
+			why = "%d drifts done and nowhere to go on" % d.done()
+			break
+		for i in 12:
+			d.sweep(Vector3(to.x, 0.0, to.z + 0.25 - 0.04 * i), Vector2(0, -1), 0.04, 0.02)
+		pushes += 1
+		if d.left() > left:
+			why = "what is left went up"
+		elif pushes > 120:
+			why = "after 120 pushes only %d drifts are done" % d.done()
+		left = d.left()
+	print("wake: the floor swept in %d pushes" % pushes)
+	if why == "" and d.nearest(Vector3.ZERO) != null:
+		why = "all done and still somewhere to sweep"
+	d.queue_free()
+	# the cobwebs: each clear of the floor space, down once and for good, and the gust takes them all
+	var c := Cobwebs.new()
+	inn.add_child(c)
+	for w in c.webs:
+		if w.mid.y < 1.9 or absf(w.mid.x) > 3.9 or absf(w.mid.z) > 2.9:
+			why = "a cobweb hangs at %s" % w.mid
+	c.tear(0, Vector3.UP)
+	c.tear(0, Vector3.UP)
+	if c.left() != c.webs.size() - 1:
+		why = "one swipe left %d of %d cobwebs" % [c.left(), c.webs.size()]
+	c.away()
+	if not await _until(tree, 8.0, func(): return not is_instance_valid(c)):
+		why = "the gust left the cobwebs"
+	await _frames(tree, 1)
+	return "" if why == "" else "wake: the dust: " + why
+
+
 static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
+	var dirt := await _dust(tree, inn)
+	if dirt != "":
+		return dirt
 	var fit := fits("the basket", ShopBasket.lie, Vector2(0.153, 0.105), 0.16, 0.008, 0.13)
 	if fit == "":
 		fit = fits("the paper bag", ShopBasket.in_bag, Vector2(0.131, 0.086), 0.02, 0.007, 0.26)
@@ -125,6 +187,12 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			if not prep.chop.is_empty():
 				return "wake: the soup was cooked for you and the chopping goes on"
 			await tree.create_timer(1.6 if job in ["swept", "envelope"] else 0.0).timeout
+			if job == "swept":   # the gust: the door opens for it, and shuts again
+				var door: DoorSwing = inn.get_children().filter(func(c): return c is DoorSwing)[0]
+				if not door.keeper_open or GameState.n.get("doorOpen", false):
+					return "wake: the door did not open for the dust"
+				if not await _until(tree, 4.0, func(): return not door.keeper_open) or not await _until(tree, 3.0, func(): return Wake.inst.find_children("*", "FloorDust", true, false).is_empty() and Wake.inst.find_children("*", "Cobwebs", true, false).is_empty()):
+					return "wake: the door stands open, or there is still dust, after the gust"
 			if GameState.n.get("broom", false) or HandMove.running != 0 or Wake.inst.busy or int(g.coins) not in [0, Wake.COINS]:
 				return "wake: T in the middle of '%s' left broom %s, %d moves, busy %s, %s coins" % [job, GameState.n.get("broom"), HandMove.running, Wake.inst.busy, g.coins]
 		await _frames(tree)
@@ -136,7 +204,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 		for j in Wake.JOBS.size():
 			if Wake.did(Wake.JOBS[j]) != (j <= i):
 				return "wake: after '%s', a save and a load, '%s' is %s" % [job, Wake.JOBS[j], Wake.did(Wake.JOBS[j])]
-		if (w.log_ == null) != Wake.did("fire") or (w._floor == null) != Wake.did("swept") or (w.envelope == null) != Wake.did("envelope"):
+		if (w.log_ == null) != Wake.did("fire") or (w.dust == null) != Wake.did("swept") or (w.envelope == null) != Wake.did("envelope"):
 			return "wake: the inn loaded after '%s' does not look it" % job
 		if Wake.did("fire") and (Wake.power() != 1.0 or GameState.n.fire <= 0.0):
 			return "wake: loaded after '%s' with power %s and fire %s" % [job, Wake.power(), GameState.n.fire]
@@ -152,7 +220,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	for later in [{"night": 2}, {"tutDone": true}, {"tutDone": false, "tutReplay": true, "night": 6}]:
 		GameState.g = GameState.fresh_game().merged(later, true)
 		await _reload(tree, inn)
-		if Wake.on() or Wake.power() != 1.0 or Wake.inst._floor or int(GameState.g.stock) != int(GameState.fresh_game().stock):
+		if Wake.on() or Wake.power() != 1.0 or Wake.inst.dust or int(GameState.g.stock) != int(GameState.fresh_game().stock):
 			return "wake: %s sees the first night" % [later]
 	# a first night that ended with bare shelves does not leave them bare
 	GameState.g = GameState.fresh_game().merged({"night": 2, "tutDone": true, "shelves": ["oats"]}, true)

@@ -21,7 +21,7 @@ static func soup_need(T) -> Array:
 	return SOUP_CORE.filter(func(k): return not b.has(k))
 
 
-static func _row(key: String, icon: String, text: String, say, help, at: Callable, done: Callable) -> Dictionary:
+static func _row(key: String, icon: String, text, say, help, at: Callable, done: Callable) -> Dictionary:
 	return {"key": key, "icon": icon, "text": text, "say": say, "help": help, "at": at, "done": done}
 
 
@@ -43,7 +43,7 @@ static func ada(T) -> Array:
 		_row("hello", "paw", "Say hello", "Hello! It's me!", "Down here! Pet me!", func(): return T.cat_at(.75), func(): return Wake.did("hello")),
 		_row("fire", "flame", "Light the fire", func(): return "Now a match!" if Wake.inst.log_in() else "Brr! One log left", "Look at the hearth",
 			func(): return HEARTH_AT if Wake.inst.log_in() else Wake.LOG_AT + Vector3.UP * 0.35, func(): return Wake.did("fire")),
-		_row("swept", "it_broom", "Sweep up", func(): return "Hold and sweep!" if n.get("broom", false) else "So much dust!", func(): return "Sweep where it's dusty" if n.get("broom", false) else "Broom's by the door",
+		_row("swept", "it_broom", func(): return "Sweep up %d/%d" % [Wake.inst.dust.done(), FloorDust.DRIFTS.size()] if Wake.inst.dust and Wake.inst.dust.done() else "Sweep up", func(): return "Hold and sweep!" if n.get("broom", false) else "So much dust!", func(): return "Sweep where it's dusty" if n.get("broom", false) else "Broom's by the door",
 			func(): return Wake.inst.dusty() if n.get("broom", false) else Wake.BROOM_AT + Vector3.UP * 1.45, func(): return Wake.did("swept")),
 		_row("bought", "basket", "Buy groceries", func(): return "Is there any food?" if not Wake.did("envelope") else ("Off to town!" if not T.in_town() else "Walt's shop is open"),
 			func(): return "Look in the pantry" if not Wake.did("envelope") else ("Take the car outside" if not T.in_town() else "Follow the arrow"),

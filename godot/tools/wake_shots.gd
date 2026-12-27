@@ -2,7 +2,7 @@ extends Node
 ## Dev helper: the first night's jobs in the inn, done one after another and filmed ten pictures a second.
 ## `godot --path godot -- --inn --wake-shots <out dir>`; then `town` for the grocery, `town late` for home again to the first guest. With `keys` (or `keys town`)
 ## nothing is called by name: it looks at each thing and presses E or the left button, and prints `KEYS ok / FAIL` for each.
-## `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
+## `sweep` films the whole of the sweeping, walked and looked at like a player would. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
 
 var dir := ""
 var _n := 0
@@ -21,7 +21,7 @@ func _process(dt: float) -> void:
 		await RenderingServer.frame_post_draw
 		var im := get_viewport().get_texture().get_image()
 		if "big" not in OS.get_cmdline_user_args():
-			im.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+			im.resize(960, 540, Image.INTERPOLATE_BILINEAR)
 		im.save_jpg(dir.path_join(name_))
 
 
@@ -69,6 +69,9 @@ func _ready() -> void:
 		await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
 		await _unpack()
 		return
+	if "sweep" in OS.get_cmdline_user_args():
+		await _sweep_film()
+		return
 	_rec = "a"
 	await stand(Vector3(2.0, 0.0, 4.4), Vector3(1.8, 1.0, 0.0), 0.3)
 	inn.get_node("Fire").set_door(true)
@@ -89,7 +92,7 @@ func _ready() -> void:
 	w.take_broom()
 	await idle()
 	press(true)
-	for q in Wake.PATCHES:
+	for q in FloorDust.DRIFTS:
 		for s in [[0.25, 1.0], [-0.25, 0.75]]:
 			if not Wake.did("swept"):
 				await stand(Vector3(q[0] + s[0], 0.0, minf(q[1] + s[1], 2.6)), Vector3(q[0] + s[0], 0.0, q[1]), 0.9)
@@ -103,6 +106,57 @@ func _ready() -> void:
 	w.open_envelope()
 	await idle()
 	await _unpack()
+
+
+func _sweep_film() -> void:
+	var w := Wake.inst
+	w.do_for_you("hello")
+	w.do_for_you("fire")
+	await wait(1.5)
+	_rec = "s"
+	await stand(Vector3(2.0, 0.0, 1.9), Vector3(2.95, 0.7, 2.9), 0.3)
+	w.take_broom()
+	await idle()
+	for q in [[Vector3(2.75, 0.0, -1.75), 0], [Vector3(-2.7, 0.0, 1.6), 1], [Vector3(-2.4, 0.0, -1.7), 5]]:   # a look at a cobweb, then a swipe
+		await stand(q[0], w.webs.webs[q[1]].mid, 0.8)
+		if q[1] != 5:
+			press(true)
+			await wait(1.5)
+			press(false)
+			await wait(0.4)
+		print("WAKE: webs left %d, frame %d" % [w.webs.left(), _n])
+	press(true)
+	var t0 := Time.get_ticks_msec()
+	var at := Vector3(1.6, 0.0, 2.2)
+	var look := Vector3(1.45, 0.0, 1.2)
+	var last := 0
+	while not Wake.did("swept") and Time.get_ticks_msec() - t0 < 60000:
+		var dt := get_process_delta_time()
+		var to = w.dusty()
+		if to != null:
+			look = look.move_toward(Vector3(to.x, 0.0, to.z), dt * 1.1)
+			var back := at - look
+			back.y = 0.0
+			var want := look + back.normalized() * 1.15
+			want = Vector3(clampf(want.x, -3.4, 3.4), 0.0, clampf(want.z, -1.9, 2.6))
+			at = at.move_toward(want, dt * 1.6)
+			player.global_position = inn.to_global(at)
+			var d := look - at + Vector3.DOWN * 1.62
+			player.rotation.y = atan2(-d.x, -d.z)
+			player.cam.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+		if w.dust and w.dust.done() != last:
+			last = w.dust.done()
+			print("WAKE: drift %d done after %.1f s, frame %d" % [last, (Time.get_ticks_msec() - t0) / 1000.0, _n])
+		await get_tree().process_frame
+	print("WAKE: swept %s after %.1f s, frame %d, %d fps" % [Wake.did("swept"), (Time.get_ticks_msec() - t0) / 1000.0, _n, Engine.get_frames_per_second()])
+	press(false)
+	var up := create_tween()   # look up at the door, where it all goes
+	up.tween_property(player.cam, "rotation:x", -0.35, 0.6)
+	var d := FloorDust.DOOR - at
+	up.parallel().tween_property(player, "rotation:y", player.rotation.y + angle_difference(player.rotation.y, atan2(-d.x, -d.z)), 0.6)
+	await wait(5.0)
+	print("WAKE: broom %s, dust %s" % [GameState.n.get("broom", false), w.dust])
+	get_tree().quit()
 
 
 func _unpack() -> void:

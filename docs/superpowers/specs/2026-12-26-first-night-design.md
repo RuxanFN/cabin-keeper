@@ -33,7 +33,7 @@ The clock stands at 8 PM until the sign is turned, so nobody can be late and the
 | Arrive | Train, platform, taxi, as today | Take the map, get in the taxi | The taxi leaves you at the inn. Lights off, frost, no smoke |
 | 1 Say hello | Biscuit trots to the door as you open it and sits facing you | Pet Biscuit | The list unrolls and the helper hops onto it |
 | 2 Light the fire | One log by the cold hearth | Put it in, light it | Light spreads over the room, the string lights blink on, blue turns to amber |
-| 3 Sweep up | Dust and leaves on the floor, a broom by the door | Take the broom, hold and sweep | The floor comes clean where you brush, with little puffs. Clean at 90%, the rest goes by itself |
+| 3 Sweep up | Dust and leaves on the floor, a broom by the door | Take the broom, hold and sweep | The broom pushes the dust ahead in a soft bank, leaves and crumbs fly. Three small patches, not the whole floor (Kevin: "so it's not much of a chore"), each with its own note; cobwebs in the corners come down with a swipe if you like; then the door swings open and a gust takes it all out (Kevin, 2026-12-26: "way more satisfying") |
 | 4 Buy groceries | Empty shelves, Ada's envelope with 20 coins, car outside | Drive to town, take a basket, fill it, pay Walt | See "The shop" |
 | 5 Fill the pantry | Your paper bag | Put each thing on its shelf | The shelves fill up one by one |
 | 6 Cook soup | Potato and carrot | Chop, into the pot, stir | Steam, and the window glows |

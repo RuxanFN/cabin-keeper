@@ -254,6 +254,16 @@ WORLD = {
     'pick_paper': (3, .5, 'a paper letter picked up off a table, one short light rustle'),
 }
 
+SWEEP = {   # the broom, waking the inn
+    'broom_push': (6, .9, 'one long firm stroke of a big straw broom pushed forward over dry wooden floorboards, many soft bristles whisking, fine dust sliding along, swelling and then ending in a light flick'),
+    'broom_leaves': (5, .9, 'a few dry autumn leaves pushed along a wooden floor by a broom, light papery scraping and tumbling'),
+    'broom_grit': (4, .8, 'a small handful of crumbs and grit skittering over wooden floorboards and coming to rest, tiny light dry ticks'),
+    'broom_tap': (3, .7, 'the bristles of a straw broom knocked twice on a wooden floor to shake the dust out, two soft dull thumps'),
+    'sweep_clear': (3, 1.8, 'one single soft warm note on a wooden kalimba, gently plucked, ringing out'),
+    'dust_out': (2, 4.0, 'a winter gust rushing across a wooden room and out through an open door, carrying dry leaves with it, airy swell with papery leaves tumbling, then fading away outside'),
+    'cat_sneeze': (3, .7, 'a tiny kitten sneezing once, small and cute'),
+}
+
 # Takes Codex heard a fault in, by their place in the clip: left out by cut.py.
 FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's basket and till
     'helper_meow': (4, .7, 'a small friendly young cat giving one short soft curious mew, sweet and quiet'),
@@ -278,7 +288,7 @@ DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps m
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
         'arc_over': [1, 2], 'arc_print': [1], 'arc_hop': [1]}
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

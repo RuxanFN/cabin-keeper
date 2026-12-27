@@ -239,5 +239,12 @@
  "ui_press": -32,
  "yawn_f": -31,
  "yawn_m": -31,
- "yeti_hum": -27
+ "yeti_hum": -27,
+ "broom_push": -24,
+ "broom_leaves": -27,
+ "broom_grit": -32,
+ "broom_tap": -26,
+ "sweep_clear": -27,
+ "dust_out": -24,
+ "cat_sneeze": -29
 }
