@@ -51,7 +51,9 @@ SAME = {'From the kitchen': 'Dot Kessler', 'From the back room': 'June Okafor', 
         # the carnival and the balloon field: lent by guests of the inn until they are recorded
         'Clementine Rook': 'Clementine', 'Percival Thistle': 'Cyril', 'Zeke Marlowe': 'Kofi', 'Bertie Crumb': 'Jonas', 'From the fryer': 'Jonas',
         'Milo Pocket': 'Pim', 'From the kettle': 'Pim', 'Delphine Waters': 'Priya', 'Captain Amelie Voss': 'Odette', 'Rufus Gale': 'Lars',
-        'Tamsin Breeze': 'Signe', 'Hugo Fenn': 'Felix', 'Georgie': 'kid Wren', 'Sunny Lark': 'Fern', 'Wilhelmina Ash': 'Wilhelmina'}
+        'Tamsin Breeze': 'Signe', 'Hugo Fenn': 'Felix', 'Georgie': 'kid Wren', 'Sunny Lark': 'Fern', 'Wilhelmina Ash': 'Wilhelmina',
+        # Glimmer Hollow: lent by guests of the inn until they are recorded
+        'Beryl Ashdown': 'Ottilie', 'Corin Slate': 'Arvid', 'Old Dunstan': 'Benedikt', 'Tamsin Reed': 'Nadia'}
 
 
 def slug(name):

@@ -46,6 +46,7 @@ var _probe: ReflectionProbe
 var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
 var syrup: SyrupMill
+var mine: CrystalMine
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -79,6 +80,10 @@ func prepare_zone() -> void:
 	syrup = SyrupMill.new()   # the maple syrup mill on the mine's road (syrup_mill.gd)
 	syrup.build()
 	add_child(syrup)
+	mine = CrystalMine.new()   # Glimmer Hollow and the yeti's den (crystal_mine.gd)
+	mine.build(props_at)
+	_draw_distances(mine)
+	add_child(mine)
 	_scatter_scenery()
 	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
@@ -708,6 +713,7 @@ func finish_zone() -> void:
 	village.open()
 	syrup.open()
 	Fair.open(self)
+	mine.open()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
@@ -805,7 +811,7 @@ func _light_props() -> void:
 		var lamp_scene: Node = m.get_parent()
 		while lamp_scene and not lamp_scene.has_method("lit"):
 			lamp_scene = lamp_scene.get_parent()
-		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m)):
+		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m) or mine.is_ancestor_of(m)):
 			continue   # streetlight.tscn brings its own light (lamp.gd lights it at dusk); the far village's porch lamps glow without one
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
