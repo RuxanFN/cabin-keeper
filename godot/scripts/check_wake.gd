@@ -84,12 +84,13 @@ static func _reload(tree: SceneTree, inn: Node3D) -> void:
 	await _frames(tree, 2)
 
 
+## `secs` of the frames' own time, not the clock's: a frame that hangs for 10 s moves the game on by 0.13 s.
 static func _until(tree: SceneTree, secs: float, ok: Callable) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < secs * 1000.0:
+	while secs > 0.0:
 		if ok.call():
 			return true
 		await tree.process_frame
+		secs -= tree.root.get_process_delta_time() / Engine.time_scale
 	return ok.call()
 
 
@@ -330,6 +331,8 @@ static func _keys(tree: SceneTree, tut: Tutorial) -> String:
 
 ## What lies in the basket really rolls when it is pushed about, and nothing leaves it.
 static func _rolls(tree: SceneTree, inn: Node3D) -> String:
+	var pace := Engine.time_scale
+	Engine.time_scale = 1.0   # the game's own physics step: at the checks' 4x a thing sinks up to 9 cm into the sides, in play it never stays in
 	var b := BasketBox.new()
 	inn.add_child(b)
 	b.push = Vector3.DOWN * 9.8
@@ -354,6 +357,7 @@ static func _rolls(tree: SceneTree, inn: Node3D) -> String:
 						out = maxf(out, maxf(BasketBox.FLOOR - p.y, maxf(absf(p.x) - BasketBox.HALF.x, absf(p.z) - BasketBox.HALF.y) - BasketBox.LEAN * p.y))
 	print("wake: a potato rolled %.0f cm in the basket, nothing more than %.1f mm into its sides" % [far * 100.0, out * 1000.0])
 	b.queue_free()
+	Engine.time_scale = pace
 	if out > 0.004:   # Jolt lets bodies sink in a little
 		return "something in the basket went %.3f m through its sides" % out
 	return "" if far > 0.04 else "a hard push moved a potato in the basket %.3f m" % far
