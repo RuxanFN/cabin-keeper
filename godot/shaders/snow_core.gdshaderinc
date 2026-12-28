@@ -10,7 +10,8 @@ global uniform vec4 snow_ground_info;       // the window's origin x, z, 1 / wid
 global uniform sampler2D snow_bank;         // the rivers' banks round the camera, like snow_ground but every 12.5 cm
 global uniform vec4 snow_bank_info;
 global uniform sampler2D snow_noise : filter_nearest, repeat_enable;
-global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
+global uniform vec4 snow_ring;              // centre x, z, half size with its apron, 1 while the ring is out
+const float RING = 8.0;                     // the half size of the fine ring itself, and of the banks' (SnowTrails.HALF)
 
 global uniform float snow_cheap;             // 1 on Low (Quality.renderer): one noise for the drifts of colour, no ripples or grain; trails stay
 

@@ -91,7 +91,6 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.24, 0.10, eyes), 0.42, max(milky, froth * 0.7));
 	SPECULAR = 0.55;
-	EMISSION = col * 0.16;                                           // firelight soaked up all through it
 
 	float z = texture(depth_tex, SCREEN_UV).r;                       // the broth is cloudy: what lies in it fades out over a centimetre
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);

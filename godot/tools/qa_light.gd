@@ -3,6 +3,10 @@ extends Node
 ## QA_LIGHT picks the parts (all by default, comma-separated):
 ## `hearth`: stand by the fire and turn all the way round: prints how bright each view is (a light that drops out shows as a step);
 ## `shadow`: stand still with your back to the fire: how much the picture moves from frame to frame, and the most in one spot;
+## `windows`: out of each window from several spots, with occlusion culling on and off: prints how many pixels only the culling takes away;
+## `pop`: what stops being drawn with distance while it is still big on the screen, and every lamp's fade;
+## `split`: which part of the shown town costs the most to prepare, from the road and from its street;
+## `lane`: the drive's tracks under the night's snow; `lamps`: what lights the bed and the soup; `reveal`: what is not drawn yet along the road;
 ## `looks`: the inn, yard, road and town at set hours; `walk`: along the drive, a picture every 2 m; `car`: getting in and driving off, every slow frame.
 
 const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0}
@@ -10,6 +14,13 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["room_hearth", Vector3(1.6, 1.6, 1.9), Vector3(-0.4, 1.1, -2.6), ["night", "noon"]],
 	["room_table", Vector3(1.0, 1.65, -1.2), Vector3(-3.0, 1.0, 1.6), ["night", "noon"]],
 	["room_bed", Vector3(-1.2, 1.65, 0.6), Vector3(3.3, 0.9, 0.2), ["night"]],
+	["bed_top", Vector3(2.0, 1.7, 0.4), Vector3(3.4, 0.5, 0.5), ["night", "noon"]],
+	["bed_foot", Vector3(2.6, 1.5, 2.3), Vector3(3.4, 0.5, 0.3), ["night", "noon"]],
+	["pot", Vector3(0.5, 1.6, -1.5), Vector3(0.38, 0.75, -2.45), ["night", "noon"]],
+	["pot_in", Vector3(0.45, 1.45, -2.0), Vector3(0.38, 0.75, -2.45), ["night", "noon"]],
+	["tracks_far", Vector3(3.0, 1.7, 9.5), Vector3(3.0, 0.0, 24.0), ["noon", "night"]],
+	["tracks_mid", Vector3(3.0, 1.7, 13.0), Vector3(3.0, 0.0, 24.0), ["noon", "night"]],
+	["tracks_near", Vector3(3.0, 1.7, 17.0), Vector3(3.0, 0.0, 24.0), ["noon", "night"]],
 	["broom", Vector3(2.0, 1.5, 1.7), Vector3(2.9, 1.0, 2.9), ["night"]],
 	["broom_top", Vector3(2.45, 1.75, 2.35), Vector3(2.89, 1.3, 2.93), ["night"]],
 	["porch", Vector3(-2.5, 1.7, 9.5), Vector3(2, 1.4, 3.5), ["night", "dusk"]],
@@ -52,10 +63,32 @@ func _go() -> void:
 		await _hearth()
 	if _wants("shadow"):
 		await _shadow()
+	if _wants("windows"):
+		await _windows(inn)
 	if _wants("looks"):
 		await _looks(inn)
 	if _wants("walk"):
 		await _walk()
+	if _cam == null:
+		_cam = Camera3D.new()
+		_cam.fov = 70
+		add_child(_cam)
+	if _wants("lane"):
+		await _lane()
+	if _wants("ruts"):
+		await _ruts()
+	if _wants("lamps"):
+		await _lamps(inn)
+	if _wants("spray"):
+		await _spray(w[0])
+	if _wants("split"):
+		await _split(w[0])
+	if _wants("reveal"):
+		await _reveal(w[0])
+	if _wants("swap"):
+		await _swap(w[0])
+	if _wants("pop"):
+		_pop()
 	if _wants("car"):
 		await _car()
 	get_tree().quit()
@@ -136,6 +169,58 @@ func _shadow() -> void:
 		print("QA shadow %s: moves %.5f on the whole, at most %.3f in one spot" % [v[0], sum / 12.0 / (96 * 54), most])
 
 
+func _windows(inn: Node3D) -> void:
+	_cam = Camera3D.new()
+	_cam.fov = 70
+	add_child(_cam)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		c.visible = false   # the film grain too: only the culling may differ
+	NightClock.hold = 12.0
+	NightSky.cloud_hold = 0.1
+	var steady := func():
+		_cam.make_current()
+		for f in 12:
+			await get_tree().process_frame
+		var img := await _shot()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(480, 270, Image.INTERPOLATE_TRILINEAR)
+		return img
+	var root := get_viewport()
+	for w in InnDress.WINDOWS:
+		var x_axis: bool = w[0] == "x"
+		var side := signf(w[1])
+		var where := "front" if x_axis else ("left" if side < 0 else "right")
+		if not where.begins_with(OS.get_environment("QA_WIN")):   # `QA_WIN=left`: only that wall's
+			continue
+		var mid := Vector3(w[2], (w[4] + w[5]) / 2.0, w[1]) if x_axis else Vector3(w[1], (w[4] + w[5]) / 2.0, w[2])
+		var out := Vector3(0, 0, side) if x_axis else Vector3(side, 0, 0)
+		var along := Vector3(1, 0, 0) if x_axis else Vector3(0, 0, 1)
+		for a in [-0.9, -0.45, 0.0, 0.45, 0.9]:
+			for back in [0.5, 1.4]:
+				var eye: Vector3 = mid - out * back + along * a * back
+				eye.y = 1.62
+				_cam.look_at_from_position(inn.to_global(eye), inn.to_global(mid))
+				root.use_occlusion_culling = true
+				await get_tree().create_timer(0.3).timeout
+				var on: Image = await steady.call()
+				var on2: Image = await steady.call()
+				root.use_occlusion_culling = false
+				var off: Image = await steady.call()
+				root.use_occlusion_culling = true
+				var lost := 0
+				var noise := 0
+				for py in 270:
+					for px in 480:
+						var c := on.get_pixel(px, py).get_luminance()
+						lost += int(absf(c - off.get_pixel(px, py).get_luminance()) > 0.08)
+						noise += int(absf(c - on2.get_pixel(px, py).get_luminance()) > 0.08)
+				var name := "win_%s_%+.0f_%.0f" % [where, a * 100, back * 100]
+				on.save_png(dir.path_join(name + "_on.png"))
+				off.save_png(dir.path_join(name + "_off.png"))
+				print("QA %s: culling changes %d pixels of 129600 (two pictures with it on: %d)" % [name, lost, noise])
+	NightClock.hold = -1.0
+
+
 func _looks(inn: Node3D) -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 70
@@ -146,7 +231,7 @@ func _looks(inn: Node3D) -> void:
 			c.visible = false
 	NightSky.cloud_hold = 0.1
 	for l in LOOKS:
-		if not l[0].begins_with(OS.get_environment("QA_LOOK")):   # `QA_LOOK=yard`: only those
+		if not Array(OS.get_environment("QA_LOOK").split(",")).any(func(k): return l[0].begins_with(k)):   # `QA_LOOK=yard,bed`: only those
 			continue
 		for h in l[3]:
 			NightClock.hold = HOURS[h]
@@ -157,6 +242,310 @@ func _looks(inn: Node3D) -> void:
 			await _shot("look_%s_%s" % [l[0], h])
 			print("QA look %s %s" % [l[0], h])
 	NightClock.hold = -1.0
+
+
+func _spray(world: World) -> void:
+	var road := world.road as Node3D
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	NightClock.hold = 12.0
+	var falls := road.find_child("VFallsWaterSpray", true, false) as Node3D
+	_cam.look_at_from_position(falls.global_position + Vector3(0, 60, 60), falls.global_position)
+	print("QA spray village falls: %.1f ms" % await _cpu())
+	var s: float = road.path_s[-1] * 0.6
+	_cam.look_at_from_position(road.to_global(road._path_at(s) + Vector3.UP * 1.5), road.to_global(road._path_at(s + 25.0) + Vector3.UP * 1.5))
+	print("QA spray hidden: %.1f ms" % await _cpu())
+	world.keep_town = true
+	world._show_town(true)
+	while not world._reveal.is_empty():
+		await get_tree().process_frame
+	await get_tree().create_timer(2.0).timeout
+	var sp := world.town.find_child("TownFallsSpray", true, false) as Node3D
+	print("QA spray shown: %.1f ms, process %s, %s" % [await _cpu(), sp.can_process(), sp.global_transform])
+	var gps := sp.find_children("*", "GPUParticles3D", true, false)
+	var tries := {
+		"set_process off": func(): for g in gps: g.set_process_internal(false),
+		"set_physics off": func(): for g in gps: g.set_physics_process_internal(false),
+		"interpolation off": func(): for g in gps: g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF,
+		"restart": func(): for g in gps: g.restart(),
+		"hide": func(): sp.visible = false,
+		"show": func(): sp.visible = true,
+		"material again": func(): for g in gps: g.process_material = g.process_material.duplicate(),
+		"no collision": func(): for g in gps: g.process_material.collision_mode = ParticleProcessMaterial.COLLISION_DISABLED,
+		"no collider": func(): for n in sp.get_children(): if n is GPUParticlesCollisionBox3D: n.free(),
+		"no preprocess": func(): for g in gps: g.preprocess = 0.0,
+		"mesh again": func(): for g in gps: g.draw_pass_1 = g.draw_pass_1.duplicate(),
+		"amount": func(): for g in gps: g.amount += 1,
+	}
+	for k in tries:
+		tries[k].call()
+		print("QA spray after %s: %.1f ms" % [k, await _cpu()])
+	world.keep_town = false
+	world._show_town(false)
+	NightClock.hold = -1.0
+
+
+func _split(world: World) -> void:
+	var road := world.road as Node3D
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	NightClock.hold = 12.0
+	for f in [0.6, 0.99]:
+		var s: float = road.path_s[-1] * f
+		_cam.look_at_from_position(road.to_global(road._path_at(s) + Vector3.UP * 1.5), road.to_global(road._path_at(s + (25.0 if f < 0.9 else -25.0)) + Vector3.UP * 1.5))
+		print("QA split at %.2f, town hidden: %.1f ms" % [f, await _cpu()])
+		world.keep_town = true
+		world._show_town(true)
+		while not world._reveal.is_empty():
+			await get_tree().process_frame
+		await get_tree().create_timer(2.0).timeout
+		print("QA split at %.2f, town shown: %.1f ms, draws %d" % [f, await _cpu(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		var at: Node = world.town
+		for depth in 5:
+			var base: float = await _cpu()
+			var rows := []
+			for n in at.get_children():
+				if not n is Node3D or not n.visible:
+					continue
+				n.visible = false
+				rows.append([base - await _cpu(), n])
+				n.visible = true
+			rows.sort_custom(func(a, b): return a[0] > b[0])
+			print("QA split %s %.1f ms: %s" % [at.get_path(), base, rows.slice(0, 8).map(func(r): return "%s %.1f" % [r[1].name, r[0]])])
+			if rows.is_empty() or rows[0][0] < 2.0:
+				break
+			at = rows[0][1]
+		world.keep_town = false
+		world._show_town(false)
+	NightClock.hold = -1.0
+
+
+## The median of what preparing one picture costs the processor, ms.
+func _cpu() -> float:
+	var ts := []
+	for i in 14:
+		_cam.make_current()
+		await RenderingServer.frame_post_draw
+		if i > 3:
+			ts.append(RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()))
+	ts.sort()
+	return ts[ts.size() / 2]
+
+
+## From the road, how much of the picture is only not there yet: the town, the lamps past their fade, what is past its draw distance.
+func _reveal(world: World) -> void:
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		c.visible = false
+	NightSky.cloud_hold = 0.1
+	var road := world.road as Node3D
+	var lamps := get_tree().root.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D and l.distance_fade_enabled)
+	var ranged := get_tree().root.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g.visibility_range_end > 0.0 and g.visibility_range_end < 1900.0 and g.visibility_range_end_margin > 0.0 and g.visibility_range_begin == 0.0 and g.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF)
+	var ends := ranged.map(func(g): return g.visibility_range_end)
+	for h in ["noon", "night"]:
+		NightClock.hold = HOURS[h]
+		for f in [0.03, 0.15, 0.3, 0.4, 0.5, 0.56, 0.7, 0.85]:
+			var s: float = road.path_s[-1] * f
+			_cam.look_at_from_position(road.to_global(road._path_at(s) + Vector3.UP * 1.5), road.to_global(road._path_at(s + 25.0) + Vector3.UP * 1.5))
+			var take := func(n: String) -> Image:
+				for k in 45:
+					_cam.make_current()
+					await get_tree().process_frame
+				return await _shot("reveal_%s_%02d_%s" % [h, f * 100, n])
+			world.keep_town = f > World.TOWN_LOAD
+			world._show_town(f > World.TOWN_LOAD)
+			var all: Image = await take.call("game")
+			var out := {}
+			if f < World.TOWN_LOAD:
+				world.keep_town = true
+				world._show_town(true)
+				for k in 60:
+					await get_tree().process_frame
+				out["town"] = await take.call("town")
+				world.keep_town = false
+				world._show_town(false)
+			if h == "night":
+				for l in lamps:
+					l.distance_fade_enabled = false
+				out["lamps"] = await take.call("lamps")
+				for l in lamps:
+					l.distance_fade_enabled = true
+			else:
+				for g in ranged:
+					g.visibility_range_end = 0.0
+				out["ranges"] = await take.call("ranges")
+				for i in ranged.size():
+					ranged[i].visibility_range_end = ends[i]
+			var line := ""
+			for n in out:
+				var px := 0
+				for y in range(0, 1080, 4):
+					for x in range(0, 1920, 4):
+						px += int(absf(all.get_pixel(x, y).get_luminance() - out[n].get_pixel(x, y).get_luminance()) > 0.08)
+				line += "  %s %d" % [n, px]
+			print("QA reveal %s %.2f, pixels of 129600 not there yet:%s" % [h, f, line])
+	NightClock.hold = -1.0
+
+
+## The drive with a little, some and much of the night's snow in it, from three steps on: its tracks must look the same from each.
+func _lane() -> void:
+	NightClock.hold = 12.0
+	var ds := get_tree().root.find_children("*", "", true, false).filter(func(n): return n is DriveSnow)[0] as DriveSnow
+	var plain := StandardMaterial3D.new()   # as it was: it hid the tracks from afar
+	plain.vertex_color_use_as_albedo = true
+	plain.roughness = 1.0
+	var snow := ds.material_override
+	for l in [0.0, 0.04, 0.08, 0.16, 0.4]:
+		var lv := ds.lv.duplicate()
+		lv.fill(l)
+		ds.lv = lv   # its own `lv.fill()` from here fills a copy
+		ds._rebuild()
+		for z in [14.0, 20.0, 26.0]:
+			_cam.look_at_from_position(Vector3(Driveway.cx(z), 1.7, z), Vector3(Driveway.cx(34.0), 0.0, 34.0))
+			for k in ["plain", "snow"]:
+				ds.material_override = plain if k == "plain" else snow
+				for f in 20:
+					_cam.make_current()
+					await get_tree().process_frame
+				await _shot("lane_%02d_%.0f_%s" % [l * 100, z, k])
+	ds.lv = PackedFloat32Array(range(ds.lv.size()).map(func(_i): return 0.0))
+	NightClock.hold = -1.0
+
+
+## The wagon's tracks from 12 m off, as they look from there (`far`) and with the ring round the keeper laid over them (`near`): what pops in as you walk up.
+func _ruts() -> void:
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		c.visible = false
+	var st := SnowTrails.inst
+	var ds := get_tree().root.find_children("*", "", true, false).filter(func(n): return n is DriveSnow)[0] as DriveSnow
+	var fov := _cam.fov
+	_cam.fov = 28.0
+	for l in [0.0, 0.1, 0.4]:
+		var lv := ds.lv.duplicate()
+		lv.fill(l)
+		ds.lv = lv
+		ds._rebuild()
+		for z in 40:
+			for x in [-0.8, 0.8]:
+				var a := 14.0 + z * 0.5
+				st.press_tyre(Vector2(Driveway.cx(a) + x, a), Vector2(Driveway.cx(a + 0.5) + x, a + 0.5), z * 0.5, maxf(ds.level_at(a) * DriveSnow.DEPTH - 0.05, 0.0))
+		var eye := Vector3(Driveway.cx(12.0), 1.7, 12.0)
+		var at := Vector3(Driveway.cx(24.0), 0.0, 24.0)
+		var top := -9.0
+		for v in ds.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if absf(v.z - 24.0) < 0.3:
+				top = maxf(top, (ds.global_transform * v).y)
+		print("QA ruts level %.2f: the ground %.3f, the fill's top %.3f, shown %s" % [l, st.ground_at(at.x, at.z), top, ds.is_visible_in_tree()])
+		for h in ["noon", "night"]:
+			NightClock.hold = HOURS[h]
+			for k in ["far", "near"]:
+				st.set_process(true)
+				_cam.look_at_from_position(eye, at)
+				for f in 40:
+					_cam.make_current()
+					await get_tree().process_frame
+				if k == "near":
+					st.set_process(false)
+					st.ring.global_position = Vector3(at.x, st.ring.global_position.y, at.z).snappedf(SnowTrails.STEP)
+					st._globals(Vector2(st.ring.global_position.x, st.ring.global_position.z), true)
+					for f in 5:
+						await get_tree().process_frame
+				await _shot("ruts_%02d_%s_%s" % [l * 100, h, k])
+	st.set_process(true)
+	_cam.fov = fov
+	ds.lv = PackedFloat32Array(range(ds.lv.size()).map(func(_i): return 0.0))
+	NightClock.hold = -1.0
+
+
+## The bed and the soup with one lamp at a time taken away, to see what lights them.
+func _lamps(inn: Node3D) -> void:
+	NightClock.hold = 23.0
+	var names := ["", "Hearth", "RoomFill", "TreeLight", "CandleLight", "EntryLight", "PantryLight", "WindowSpill", "PorchLight", "gi", "rim"]
+	var env: Environment = get_viewport().world_3d.environment
+	for l in LOOKS.filter(func(x): return x[0] in ["bed_top", "pot_in"]):
+		for n in names:
+			var lamp := inn.get_node_or_null(n) as Light3D if n else null
+			if lamp:
+				lamp.visible = false
+			if n == "gi" and env:
+				env.sdfgi_enabled = false
+			if n == "rim":
+				for mi: MeshInstance3D in inn.find_children("*", "MeshInstance3D", true, false):
+					for i in mi.get_surface_override_material_count():
+						var m := mi.get_active_material(i) as BaseMaterial3D
+						if m:
+							m.rim_enabled = false
+			_cam.look_at_from_position(inn.to_global(l[1]), inn.to_global(l[2]))
+			for f in 40:
+				_cam.make_current()
+				await get_tree().process_frame
+			await _shot("lamp_%s_no_%s" % [l[0], n])
+			if lamp:
+				lamp.visible = true
+			if n == "gi" and env:
+				env.sdfgi_enabled = true
+	NightClock.hold = -1.0
+
+
+## The bridges' near and far models from where one takes over from the other: how much of the picture jumps.
+func _swap(world: World) -> void:
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		c.visible = false
+	NightClock.hold = 12.0
+	for kind in ["Highway", "Viaduct"]:
+		for near: MeshInstance3D in world.road.find_children(kind + "N*", "MeshInstance3D", true, false):
+			var fars: Array = world.road.find_children(kind + "F*", "MeshInstance3D", true, false)
+			var mid := near.global_transform * near.get_aabb().get_center()
+			var end := near.visibility_range_end
+			var begins := fars.map(func(f): return f.visibility_range_begin)
+			var eye := mid + (Vector3(0, 40, 0) - mid * Vector3(1, 0, 1)).normalized() * end
+			eye.y = maxf(eye.y, mid.y + 10.0)
+			var pics := []
+			for k in 2:
+				near.visibility_range_end = 5000.0 if k == 0 else 1.0
+				for f in fars:
+					f.visibility_range_begin = 5000.0 if k == 0 else 0.0
+				_cam.look_at_from_position(eye, mid)
+				for f in 30:
+					_cam.make_current()
+					await get_tree().process_frame
+				pics.append(await _shot("swap_%s_%s" % [near.name, ["near", "far"][k]]))
+			near.visibility_range_end = end
+			for i in fars.size():
+				fars[i].visibility_range_begin = begins[i]
+			var px := 0
+			for y in range(0, 1080, 4):
+				for x in range(0, 1920, 4):
+					var a: Color = pics[0].get_pixel(x, y)
+					var b: Color = pics[1].get_pixel(x, y)
+					px += int(absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.3)
+			print("QA swap %s at %.0f m: %d of 129600 pixels jump" % [near.name, end, px])
+	NightClock.hold = -1.0
+
+
+## Every draw distance in the world, by how tall the thing still is on a 1080 screen (70 degrees) where it goes, worst first.
+func _pop() -> void:
+	var rows := {}
+	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if g.visibility_range_end <= 0.0 or g is GPUParticles3D or g is CPUParticles3D:
+			continue
+		var size := (g.global_transform.basis.get_scale().abs() * g.get_aabb().size)
+		if g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh and g.multimesh.instance_count:
+			size = g.multimesh.mesh.get_aabb().size * g.multimesh.get_instance_transform(0).basis.get_scale().abs()
+		var px := size[size.max_axis_index()] / g.visibility_range_end * 771.0
+		var key := "%s/%s" % [g.get_parent().name, String(g.name).rstrip("0123456789")]
+		if not rows.has(key) or rows[key][0] < px:
+			rows[key] = [px, "%4.0f px at %3.0f m (margin %.0f, mode %d, %.1f m) %s" % [px, g.visibility_range_end, g.visibility_range_end_margin, g.visibility_range_fade_mode, size[size.max_axis_index()], g.get_path()]]
+	var list := rows.values()
+	list.sort_custom(func(a, b): return a[0] > b[0])
+	for r in list.slice(0, 70):
+		print("QA pop ", r[1])
+	var lamps := {}
+	for l: Light3D in get_tree().root.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D:
+			continue
+		var key := "%s fade %s %.0f+%.0f shadow %s %.0f range %.0f energy %.1f" % [String(l.get_path()).get_slice("/", 4), l.distance_fade_enabled, l.distance_fade_begin, l.distance_fade_length,
+			l.shadow_enabled, l.distance_fade_shadow, l.omni_range if l is OmniLight3D else l.spot_range, l.light_energy]
+		lamps[key] = lamps.get(key, 0) + 1
+	for k in lamps:
+		print("QA lamp %d x %s" % [lamps[k], k])
 
 
 ## Down the drive from the yard, a picture every 2 m of the same stretch ahead.

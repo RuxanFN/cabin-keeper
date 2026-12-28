@@ -320,8 +320,8 @@ func _light(on: Node3D, at: Vector3, energy: float, reach: float, always := fals
 	l.light_specular = 0.6
 	l.light_energy = energy
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = 70.0
-	l.distance_fade_length = 25.0
+	l.distance_fade_begin = PerfTune.FAR
+	l.distance_fade_length = PerfTune.FAR
 	l.set_meta("full", energy)
 	on.add_child(l)
 	if energy > 0.0 and not always:
