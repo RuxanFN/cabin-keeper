@@ -166,7 +166,7 @@ func _wipers(car: VehicleBody3D) -> void:
 	var cam := Camera3D.new()
 	cam.fov = 40
 	car.add_child(cam)
-	cam.position = Vector3(0.6, 1.8, -2.3)
+	cam.position = Vector3(0.6, 2.0, -2.3)
 	cam.look_at(car.to_global(Vector3(0, 1.2, -0.6)))
 	cam.make_current()
 	parts.dust(1.0)
@@ -186,7 +186,7 @@ func _wipers(car: VehicleBody3D) -> void:
 func _at_inn(car: VehicleBody3D) -> void:
 	await get_tree().create_timer(3.0).timeout
 	var pl: Node3D = get_tree().get_first_node_in_group("player")
-	pl.global_position = car.to_global(Vector3(-1.6, 0.15, 0.55))
+	pl.global_position = car.to_global(Vector3(-1.6, 0.15, 0.75))
 	await get_tree().physics_frame
 	car.interact(pl)
 	for i in 8:
@@ -246,11 +246,11 @@ func _mitts(car: VehicleBody3D) -> void:
 		_steer = st
 		for f in 8:
 			await get_tree().physics_frame
-		var views := [["seat", car.to_global(ck.eye), w], ["left", car.to_global(Vector3(-0.85, 1.15, 0.05)), w], ["right", car.to_global(Vector3(0.15, 1.2, 0.05)), w], ["front", car.to_global(Vector3(-0.36, 1.25, -0.42)), w]]
+		var views := [["seat", car.to_global(ck.eye), w], ["left", car.to_global(Vector3(-0.85, 1.36, 0.05)), w], ["right", car.to_global(Vector3(0.15, 1.41, 0.05)), w], ["front", car.to_global(Vector3(-0.36, 1.46, -0.42)), w]]
 		if st == 0.0:   # the seated keeper: your lap, from the passenger seat, the feet at the pedals, the door side
-			views += [["lap", car.to_global(ck.eye), car.to_global(Vector3(-0.36, 0.55, -0.05))], ["passenger", car.to_global(Vector3(0.36, 1.2, 0.35)), car.to_global(Vector3(-0.36, 0.85, 0.15))],
-				["feet", car.to_global(Vector3(0.05, 0.78, 0.2)), car.to_global(Vector3(-0.36, 0.5, -0.12))], ["console", car.to_global(Vector3(0.2, 1.15, 0.2)), car.to_global(Vector3(0, 0.55, 0.3))],
-				["door", car.to_global(Vector3(-0.1, 1.2, 0.45)), car.to_global(Vector3(-0.75, 0.72, 0.05))], ["chase_side", car.to_global(Vector3(-2.2, 1.4, 0.3)), car.to_global(Vector3(-0.36, 1.0, 0.3))]]
+			views += [["lap", car.to_global(ck.eye), car.to_global(Vector3(-0.36, 0.76, -0.05))], ["passenger", car.to_global(Vector3(0.36, 1.41, 0.35)), car.to_global(Vector3(-0.36, 1.06, 0.15))],
+				["feet", car.to_global(Vector3(0.05, 0.99, 0.2)), car.to_global(Vector3(-0.36, 0.71, -0.12))], ["console", car.to_global(Vector3(0.2, 1.36, 0.2)), car.to_global(Vector3(0, 0.76, 0.3))],
+				["door", car.to_global(Vector3(-0.1, 1.41, 0.45)), car.to_global(Vector3(-0.75, 0.93, 0.05))], ["chase_side", car.to_global(Vector3(-2.2, 1.61, 0.3)), car.to_global(Vector3(-0.36, 1.21, 0.3))]]
 		for v in views:
 			cam.look_at_from_position(v[1], v[2])
 			cam.current = true

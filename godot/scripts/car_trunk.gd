@@ -1,16 +1,16 @@
 class_name CarTrunk
 extends Node3D
-## The keeper's car's tail door and cargo bay (a child of drive_car, made in its `_ready`). E at the back opens or shuts
-## the door (the model's `Gate` pivot swings out on its hinges). With it open, E in the bay puts what you hold in (the axe,
+## The keeper's pickup's tailgate and bed (a child of drive_car, made in its `_ready`). E at the back drops or shuts
+## the gate (the model's `Gate` pivot, hinged along its foot). With it down, E in the bed puts what you hold in (the axe,
 ## the shovel, the fishing rod, a log, your firewood) and, with empty hands, takes the last thing out again. They lie on
-## the bay floor at the model's TrunkSlot0..3 empties, long things across the car and shrunk to fit. Saved in
+## the bed's floor at the model's TrunkSlot0..3 empties, long things across the car and shrunk to fit. Saved in
 ## `g.carTrunk` (a list of keys, firewood as "wood:<n>"). A tool in the trunk is neither in your hands nor at its home
-## spot (tool_spots.gd and pond.gd ask `away`). The snow brush clipped inside the door is car_brush.gd's.
+## spot (tool_spots.gd and pond.gd ask `away`). The snow brush clipped inside the gate is car_brush.gd's.
 
-const OPEN := 1.75               ## rad the door swings out (Godot +Y: away from the hinge side)
+const OPEN := PI / 2.0 - 0.03     ## rad the gate drops (Godot +X), nearly level with the bed
 const SWING := 0.7               ## s to open or shut
 const SLOTS := 4
-const FIT := 1.08                ## m, the longest thing laid across the bay
+const FIT := 1.4                 ## m, the longest thing laid across the bed
 const TOOLS := {"axe": "hasAxe", "shovel": "hasShovel", "rod": "hasRod"}
 const MODELS := {"axe": "Item_axe", "shovel": "Item_shovel", "rod": "Item_rod", "log": "Item_log", "wood": "Item_firewood"}
 
@@ -45,23 +45,22 @@ func _ready() -> void:
 			_slots.append(s)
 	var door := Usable.new()
 	door.radius = 3.4
-	door.label = func(): return "" if car.driving or GameState.ui_open else ("E: shut the trunk" if open else "E: open the trunk")
+	door.label = func(): return "" if car.driving or GameState.ui_open else ("E: shut the tailgate" if open else "E: open the tailgate")
 	door.used.connect(func(_p): toggle())
 	add_child(door)
-	door.cover(car, AABB(Vector3(-0.97, 0.15, 1.55), Vector3(1.94, 1.47, 0.55)))   # the whole back of the car, rear window and bumper too
+	door.cover(car, AABB(Vector3(-0.97, 0.3, 2.25), Vector3(1.94, 0.93, 0.3)))   # the whole tail, bumper too
 	if gate:
-		door.cover(car, AABB(Vector3(-0.54, 0.45, 1.75), Vector3(1.08, 0.62, 0.18)), gate)   # and the door where it has swung to,
-		door.cover(car, AABB(Vector3(-0.36, 0.44, 1.93), Vector3(0.72, 0.66, 0.25)), gate)   # with the spare on its back (apart, so neither hides the brush inside)
+		door.cover(car, AABB(Vector3(-0.78, 0.66, 2.34), Vector3(1.56, 0.56, 0.12)), gate)   # and the gate where it has dropped to
 	var bay := Usable.new()
 	bay.radius = 3.4
 	bay.label = _bay_label
 	bay.used.connect(func(_p): bay_use())
 	add_child(bay)
-	bay.cover(car, AABB(Vector3(-0.6, 0.4, 1.55), Vector3(1.2, 0.65, 0.57)))   # just proud of the back of the car round it, so it comes first
+	bay.cover(car, AABB(Vector3(-0.78, 0.66, 0.9), Vector3(1.56, 0.63, 1.67)))   # just proud of the tail round it, so it comes first
 	_snd = AudioStreamPlayer3D.new()
 	_snd.bus = "SFX"
 	_snd.unit_size = 6.0
-	_snd.position = Vector3(0, 0.9, 2.0)
+	_snd.position = Vector3(0, 0.9, 2.4)
 	add_child(_snd)
 	_show.call_deferred()
 
@@ -86,11 +85,11 @@ func _bay_label() -> String:
 		return ""
 	var h := _held()
 	if h != "" and items().size() < SLOTS:
-		return "E: put the %s in the trunk" % Hands.NAMES[h].to_lower()
+		return "E: put the %s in the truck" % Hands.NAMES[h].to_lower()
 	if h == "" and not items().is_empty():
 		return "E: take the %s" % Hands.NAMES[_key(items()[-1])].to_lower()
 	if h != "":
-		return "The trunk is full"
+		return "The bed is full of gear"
 	return ""
 
 
@@ -115,7 +114,7 @@ func bay_use() -> void:
 			n["wood"] = 0
 		n["sel"] = null
 		n["handsFree"] = true
-		Sfx.play("wood", car.global_position + car.global_basis * Vector3(0, 0.6, 1.6), 0.5)
+		Sfx.play("wood", car.global_position + car.global_basis * Vector3(0, 0.8, 1.6), 0.5)
 	elif h == "" and not a.is_empty():
 		var e: String = a.pop_back()
 		var k := _key(e)
@@ -125,14 +124,14 @@ func bay_use() -> void:
 			n["log"] = true
 		else:
 			n["wood"] = int(n.get("wood", 0)) + int(e.get_slice(":", 1))
-		Sfx.play("pickup", car.global_position + car.global_basis * Vector3(0, 0.6, 1.6), 0.5)
+		Sfx.play("pickup", car.global_position + car.global_basis * Vector3(0, 0.8, 1.6), 0.5)
 	else:
 		return
 	GameState.save_game()
 	_show()
 
 
-## Lay what is in the trunk on its slots: each laid flat, its long side across the car, shrunk to fit the bay.
+## Lay what is in the trunk on its slots: each laid flat, its long side across the car, shrunk to fit the bed.
 func _show() -> void:
 	for o in _shown:
 		o.queue_free()
@@ -193,6 +192,6 @@ func _process(dt: float) -> void:
 		var e := _k * _k * (3.0 - 2.0 * _k)
 		if not open:
 			e = 1.0 - pow(1.0 - _k, 2.2)   # shut, it falls to with a little speed
-		gate.basis = _gate_rest * Basis(Vector3.UP, OPEN * e)
+		gate.basis = _gate_rest * Basis(Vector3.RIGHT, OPEN * e)
 	if open and car.driving:   # you drove off with it open: it bangs shut on the first bump
 		toggle()

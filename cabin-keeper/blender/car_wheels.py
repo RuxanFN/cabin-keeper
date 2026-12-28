@@ -1,6 +1,5 @@
-# The keeper's car's wheels: all-terrain tyres with a cut tread and lettered sidewalls, on dished eight-window steel wheels.
+# The keeper's pickup's wheels: all-terrain tyres with a cut tread, on cream steel wheels with satin dog-dish caps.
 # exec'd by build_car.py inside its globals (WW, WR, mats, mesh, lathe, boolean, join...). Built at the origin, outer face +X.
-LETTER = mat('TyreLetter', 0xD9D2BE, .85)
 # the carcass from the bead out to the middle of the crown: (x, r). The tread blocks stand on it; it is the grooves' floor
 TYRE_SEC = [(.108, .232), (.119, .238), (.126, .250), (.134, .272), (.1385, .296), (.1375, .318), (.131, .338), (.119, .354), (.100, .3625), (.06, .3665), (0, .368)]
 
@@ -24,8 +23,8 @@ def tread_block(poly, ang, ease=.0022):
     fs = [tuple(range(2 * n, 3 * n))] + [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(2) for i in range(n)]
     return vs, fs
 
-def tyre_parts(nm, letters=True):
-    ps = tyre_wide(nm, letters)
+def tyre_parts(nm):
+    ps = tyre_wide(nm)
     for o in ps: narrow(o)
     return ps
 
@@ -33,7 +32,7 @@ def narrow(o):
     """The shapes here are drawn for a .28 tyre: squeeze them to the car's."""
     o.data.transform(o.matrix_world); o.matrix_world = Matrix(); o.data.transform(Matrix.Diagonal((WW / .28, 1, 1, 1)))
 
-def tyre_wide(nm, letters):
+def tyre_wide(nm):
     ps = []; seg = 72
     sec = TYRE_SEC + [(-x, r) for (x, r) in TYRE_SEC[-2::-1]] + [(-.100, .226), (.100, .226)]
     q = len(sec); vs = [(x, math.cos(k / seg * math.tau) * r, math.sin(k / seg * math.tau) * r) for k in range(seg) for (x, r) in sec]
@@ -54,45 +53,21 @@ def tyre_wide(nm, letters):
     for s in (-1, 1):
         for x, r, w in ((.1265, .249, .0022), (.1385, .312, .0020)):          # a rim guard and a mould line
             ps.append(torus(nm + 'Rib', r, w, (s * x, 0, 0), TIRE, rot=(0, math.pi / 2, 0), seg=72, ring=6))
-    if letters:
-        # the garage's own brand (Hollis Oil & Gas, godot/scripts/garage.gd): the family name over the model's
-        for txt, at, size in (('HOLLIS', math.pi / 2, .050), ('FROSTBITER', -math.pi / 2, .034)): ps.append(side_text(nm + 'Letters', txt, at, size))
     return ps
 
-def side_text(name, txt, at, size):
-    """Raised letters round the outer sidewall, centred at angle `at` (0 is +Y, a quarter turn is up), tops outward."""
-    cu = bpy.data.curves.new(name, 'FONT'); cu.body = txt; cu.size = size; cu.align_x = 'CENTER'; cu.space_character = 1.12
-    cu.resolution_u = 2; cu.extrude = .0012; cu.offset = .0007
-    t = bpy.data.objects.new(name, cu); coll().objects.link(t); bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t, do_unlink=True)
-    P = TYRE_SEC[:7]
-    for v in me.vertices:   # seen from outside (+X) with up up, +Y is to the right, so reading order runs with falling angle
-        r = .281 - .33 * size + v.co.y; a = at - v.co.x / .281
-        x = next(x0 + (x1 - x0) * (r - r0) / (r1 - r0) for (x0, r0), (x1, r1) in zip(P, P[1:]) if r <= r1)
-        v.co = (x + v.co.z + .0004, math.cos(a) * r, math.sin(a) * r)
-    me.materials.clear(); me.materials.append(LETTER)
-    o = bpy.data.objects.new(name, me); coll().objects.link(o); return o
-
 def rim_parts(nm):
-    """A pressed steel wheel: a rolled lip and an open barrel, a dished centre with eight windows cut through it, five lug
-    nuts and a small domed chrome cap. The brake drum seen through the windows belongs to the axle (car_chassis.py)."""
-    bar = lathe(nm + 'Barrel', (0, 0, 0), (1, 0, 0), [(.110, .238), (.122, .243), (.129, .240), (.128, .233), (.112, .224), (.070, .211), (.0, .207), (-.085, .214), (-.108, .226), (-.118, .234),
-                                                      (-.114, .241), (-.106, .238), (-.09, .224), (0, .216), (.09, .224), (.110, .238)], STEEL, seg=56)
-    c = (-.018, 0, 0)                   # the centre sits this far in from the lip
-    disc = lathe(nm + 'Disc', c, (1, 0, 0), [(.052, 0), (.052, .06), (.046, .10), (.064, .145), (.062, .175), (.040, .2095), (.056, .2115), (.076, .180), (.078, .145), (.060, .108),
-                                                     (.064, .096), (.074, .088), (.076, .0)], STEEL, seg=56)
+    """A pressed steel wheel: a rolled lip and an open barrel, a stepped cream dish, and a big satin cap with eight slots round
+    a domed centre. The brake drum behind belongs to the axle (car_chassis.py)."""
+    ps = [lathe(nm + 'Barrel', (0, 0, 0), (1, 0, 0), [(.108, .236), (.122, .240), (.130, .236), (.131, .229), (.122, .222), (.104, .216), (.086, .213), (.0, .207), (-.085, .214), (-.108, .226), (-.118, .234),
+                                                      (-.114, .241), (-.106, .238), (-.09, .224), (0, .216), (.09, .226), (.108, .236)], STEEL, seg=64),
+          lathe(nm + 'Dish', (0, 0, 0), (1, 0, 0), [(.050, 0), (.050, .10), (.050, .213), (.088, .213), (.094, .206), (.092, .196), (.084, .186), (.082, .176), (.088, .166), (.090, .156), (.088, .148), (.084, 0)], STEEL, seg=64)]
+    cap = lathe(nm + 'Cap', (0, 0, 0), (1, 0, 0), [(.080, 0), (.080, .150), (.090, .152), (.096, .149), (.098, .143), (.100, .136), (.110, .124), (.116, .108), (.1165, .082), (.112, .070), (.108, .064), (.110, .060),
+                                                   (.124, .056), (.134, .049), (.139, .036), (.141, .018), (.1415, 0)], SATIN, seg=64)
     cutters = []
     for k in range(8):
-        a = (k + .5) / 8 * math.tau
-        pts = rounded([(math.cos(a + d) * r, math.sin(a + d) * r) for (d, r) in ((-.25, .131), (.25, .131), (.275, .187), (-.275, .187))], .014, 4); n = len(pts)
-        cutters.append(mesh('Window', [(-.02, y, z) for (y, z) in pts] + [(.12, y, z) for (y, z) in pts],
-                            [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], STEEL))
-    cut = join('Windows', cutters); boolean(disc, cut); kill(cut)
-    ps = [bar, disc, lathe(nm + 'Cap', c, (1, 0, 0), [(.07, 0), (.07, .047), (.082, .047), (.088, .044), (.092, .038), (.104, .032), (.112, .020), (.115, .008), (.1155, 0)], CHROME, seg=32),
-          lathe(nm + 'Stripe', (0, 0, 0), (1, 0, 0), [(.121, .2325), (.1300, .2335), (.1302, .2365), (.125, .2385), (.121, .2325)], PAINT, seg=56)]
-    for k in range(5):
-        a = k / 5 * math.tau + .3
-        ps.append(lathe('Nut', (c[0] + .073, math.cos(a) * .068, math.sin(a) * .068), (1, 0, 0), [(0, 0), (0, .0115), (.004, .0115), (.0045, .0088), (.016, .0085), (.020, .005), (.0205, 0)], CHROME, seg=6))
-    ps.append(turned('Valve', (.108, .214, 0), (.134, .205, 0), [(0, .0035), (.7, .0035), (1, .0025)], DARK, seg=6))
+        a = (k + .5) / 8 * math.tau; pts = rounded([(math.cos(a + d) * r, math.sin(a + d) * r) for (d, r) in ((-.165, .108), (.165, .108), (.165, .133), (-.165, .133))], .006, 3); n = len(pts)
+        cutters.append(mesh('Slot', [(.0965, y, z) for (y, z) in pts] + [(.16, y, z) for (y, z) in pts], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], RECESS))
+    cut = join('Slots', cutters); boolean(cap, cut); kill(cut); ps.append(cap)
+    ps.append(turned('Valve', (.090, .205, 0), (.118, .200, 0), [(0, .0035), (.7, .0035), (1, .0025)], DARK, seg=6))
     for o in ps: narrow(o)
     return ps

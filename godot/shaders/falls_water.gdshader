@@ -8,6 +8,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 #include "res://shaders/run_water.gdshaderinc"
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "mist.gdshaderinc"
 uniform vec4 deep : source_color = vec4(0.08, 0.16, 0.21, 1.0);      // town_water.gdshader's
 uniform vec4 shallow : source_color = vec4(0.32, 0.46, 0.52, 1.0);
 uniform int kind = 0;               // 0 still, 1 a river, 2 falls
@@ -110,5 +111,5 @@ void fragment() {
 	ALPHA = alpha;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
-	FOG = vec4(fogc, min(1.0 - exp(-k * k), haze_max));
+	FOG = misted(vec4(fogc, min(1.0 - exp(-k * k), haze_max)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
 }
