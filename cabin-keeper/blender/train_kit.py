@@ -31,6 +31,8 @@ def mat(n):
     if e: b.inputs['Emission Color'].default_value = lin(h); b.inputs['Emission Strength'].default_value = e
     return m
 
+def rounder(n): return n if n <= 6 else min(n * 3, 48)   # how many sides a round thing gets: the scripts' own counts showed as flat faces close by (Kevin, 2026-12-28); bolts and thin rods keep theirs
+
 def swatch(me, f, uv, i, n):
     """Face f takes colour i of an n-colour palette strip: a tiny patch of it, not one point. With one point it has no tangent, and the game's shader burned white."""
     c = f.center; z = f.normal; x = (Vector((0, 0, 1)) if abs(z.z) < .9 else Vector((1, 0, 0))).cross(z).normalized(); y = z.cross(x); P = [me.vertices[v].co - c for v in f.vertices]; k = .06 / max(max(p.length for p in P), 1e-6)
@@ -60,13 +62,13 @@ class Part:
         (a, b, c), (d, e, f) = [min(p, q) for p, q in zip(lo, hi)], [max(p, q) for p, q in zip(lo, hi)]
         V = [(x, y, z) for x in (a, d) for y in (b, e) for z in (c, f)]
         return s.solid(V, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m, bevel, M)
-    def prism(s, pts, lo, hi, m, axis='X', bevel=.012, M=None):   # an outline pushed along an axis: (y, z) for X, (x, z) for Y, (x, y) for Z
+    def prism(s, pts, lo, hi, m, axis='X', bevel=.012, M=None, seg=1):   # an outline pushed along an axis: (y, z) for X, (x, z) for Y, (x, y) for Z
         put = {'X': lambda u, v, w: (w, u, v), 'Y': lambda u, v, w: (u, w, v), 'Z': lambda u, v, w: (u, v, w)}[axis]; n = len(pts)
         V = [put(u, v, w) for w in (lo, hi) for u, v in pts]
-        return s.solid(V, [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m, bevel, M)
+        return s.solid(V, [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m, bevel, M, seg)
     def lathe(s, prof, m, axis='Z', c=(0, 0, 0), n=10, bevel=0.0, turn=.5, M=None):   # prof: (radius, along) from one end to the other
         put = {'X': lambda a, r, t: (t, r * math.cos(a), r * math.sin(a)), 'Y': lambda a, r, t: (r * math.cos(a), t, r * math.sin(a)), 'Z': lambda a, r, t: (r * math.cos(a), r * math.sin(a), t)}[axis]
-        V, R, F = [], [], []; c = Vector(c)
+        n = rounder(n); V, R, F = [], [], []; c = Vector(c)
         for r, t in prof:
             if r < 1e-5: R.append([len(V)]); V.append(c + Vector(put(0, 0, t)))
             else: R.append(list(range(len(V), len(V) + n))); V += [c + Vector(put((i + turn) / n * math.tau, r, t)) for i in range(n)]
@@ -78,7 +80,7 @@ class Part:
             if len(e) > 1: F.append(e)
         return s.solid(V, F, m, bevel, M)
     def ring(s, r0, r1, t0, t1, m, axis='X', c=(0, 0, 0), n=20, turn=.5, bevel=0.0):   # a flat hoop
-        V, F = [], []; c = Vector(c); put = {'X': lambda a, r, t: (t, r * math.cos(a), r * math.sin(a)), 'Y': lambda a, r, t: (r * math.cos(a), t, r * math.sin(a)), 'Z': lambda a, r, t: (r * math.cos(a), r * math.sin(a), t)}[axis]
+        n = rounder(n); V, F = [], []; c = Vector(c); put = {'X': lambda a, r, t: (t, r * math.cos(a), r * math.sin(a)), 'Y': lambda a, r, t: (r * math.cos(a), t, r * math.sin(a)), 'Z': lambda a, r, t: (r * math.cos(a), r * math.sin(a), t)}[axis]
         for i in range(n):
             a = (i + turn) / n * math.tau; V += [c + Vector(put(a, r, t)) for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))]
         for i in range(n):
@@ -120,6 +122,12 @@ class Part:
     def done(s):
         me = bpy.data.meshes.new(s.name); s.bm.normal_update(); bmesh.ops.translate(s.bm, verts=s.bm.verts, vec=-s.at); s.bm.to_mesh(me); s.bm.free()
         for m in s.mats: me.materials.append(mat(m))
+        me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(32))   # round things round, corners crisp
+        soft = {i for i, m in enumerate(s.mats) if m == 'Snow'}; hard = {}   # snow has no corners but its rim
+        for f in me.polygons:
+            for l in f.loop_indices: hard.setdefault(me.loops[l].edge_index, []).append(f)
+        for e, fs in hard.items():
+            if len(fs) == 2 and all(f.material_index in soft for f in fs) and fs[0].normal.angle(fs[1].normal, 0) < 1.2: me.edges[e].use_edge_sharp = False
         o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); o.location = s.at
         if s.parent: o.parent = s.parent; o.matrix_parent_inverse = Matrix.Identity(4); o.location = s.at - s.parent.matrix_world.translation
         return o

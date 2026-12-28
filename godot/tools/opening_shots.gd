@@ -18,6 +18,26 @@ func _ready() -> void:
 			await get_tree().process_frame
 		a.t = maxf(a.t, float(from))
 	var every := float(OS.get_environment("ARRIVAL_EVERY")) if OS.get_environment("ARRIVAL_EVERY") != "" else 2.5
+	var at := OS.get_environment("ARRIVAL_AT")   # `ARRIVAL_AT=5,15,38`: only those moments of the ride, one after another
+	if at != "":
+		a.set_process(false)
+		var vp := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		for s in at.split(","):
+			a.t = float(s)
+			for f in 45:   # the bounce light and the haze settle
+				a.t = float(s)
+				a._process(0.0)
+				await get_tree().process_frame
+			var gpu := []
+			for f in 20:
+				await get_tree().process_frame
+				gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+			gpu.sort()
+			print("QA ride %s s: gpu %.1f ms" % [s, gpu[10]])
+			await _save("cut_%04.1f" % a.t)
+		get_tree().quit()
+		return
 	var next := a.t
 	while not a.done:
 		if a.t >= next:

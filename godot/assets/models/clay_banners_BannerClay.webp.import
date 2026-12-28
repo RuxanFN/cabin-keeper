@@ -2,25 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bn04rmatoo2b"
-path.bptc="res://.godot/imported/keeper_car_CarBayCarpetTex.png-ea675aa1aa6976ed7b62263a1fd5f60e.bptc.ctex"
+uid="uid://diaberjkuq3n2"
+path="res://.godot/imported/clay_banners_BannerClay.webp-4add6c230b2f6b1c34cc925a5aceeb12.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "01478d803c2d5c43d12ba9c2393fdc79"
+"md5": "a38e33d5092a40e9ff6cdd18f8a80b8a"
 }
 
 [deps]
 
-source_file="res://assets/models/keeper_car_CarBayCarpetTex.png"
-dest_files=["res://.godot/imported/keeper_car_CarBayCarpetTex.png-ea675aa1aa6976ed7b62263a1fd5f60e.bptc.ctex"]
+source_file="res://assets/models/clay_banners_BannerClay.webp"
+dest_files=["res://.godot/imported/clay_banners_BannerClay.webp-4add6c230b2f6b1c34cc925a5aceeb12.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

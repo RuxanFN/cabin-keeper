@@ -7,9 +7,10 @@ extends Node
 ## `pop`: what stops being drawn with distance while it is still big on the screen, and every lamp's fade;
 ## `split`: which part of the shown town costs the most to prepare, from the road and from its street;
 ## `lane`: the drive's tracks under the night's snow; `lamps`: what lights the bed and the soup; `reveal`: what is not drawn yet along the road;
+## `far`: the haze and the fog: over the valley, the yard and up the road, by hour and weather, in one sheet (`far.png`);
 ## `looks`: the inn, yard, road and town at set hours; `walk`: along the drive, a picture every 2 m; `car`: getting in and driving off, every slow frame.
 
-const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0}
+const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0, "three": 15.0}
 const LOOKS := [   # name, eye, target (the inn's space), hours
 	["room_hearth", Vector3(1.6, 1.6, 1.9), Vector3(-0.4, 1.1, -2.6), ["night", "noon"]],
 	["room_table", Vector3(1.0, 1.65, -1.2), Vector3(-3.0, 1.0, 1.6), ["night", "noon"]],
@@ -24,8 +25,8 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["broom", Vector3(2.0, 1.5, 1.7), Vector3(2.9, 1.0, 2.9), ["night"]],
 	["broom_top", Vector3(2.45, 1.75, 2.35), Vector3(2.89, 1.3, 2.93), ["night"]],
 	["porch", Vector3(-2.5, 1.7, 9.5), Vector3(2, 1.4, 3.5), ["night", "dusk"]],
-	["yard", Vector3(9, 1.9, 17), Vector3(1, 1.9, 4), ["night", "dusk", "dawn", "noon"]],
-	["woods", Vector3(-3, 1.7, 12), Vector3(-16, 3.0, 22), ["night", "dusk", "noon"]],
+	["yard", Vector3(9, 1.9, 17), Vector3(1, 1.9, 4), ["night", "dusk", "dawn", "noon", "three"]],
+	["woods", Vector3(-3, 1.7, 12), Vector3(-16, 3.0, 22), ["night", "dusk", "noon", "three"]],
 	["drive", Vector3(3, 1.7, 14), Vector3(5, 1.0, 40), ["night", "dusk", "noon"]],
 ]
 
@@ -67,6 +68,8 @@ func _go() -> void:
 		await _windows(inn)
 	if _wants("looks"):
 		await _looks(inn)
+	if _wants("far"):
+		await _far(inn)
 	if _wants("walk"):
 		await _walk()
 	if _cam == null:
@@ -519,6 +522,43 @@ func _pop() -> void:
 		lamps[key] = lamps.get(key, 0) + 1
 	for k in lamps:
 		print("QA lamp %d x %s" % [lamps[k], k])
+
+
+
+
+func _far(inn: Node3D) -> void:
+	_cam = Camera3D.new()
+	_cam.fov = 65
+	add_child(_cam)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if not c is Film:
+			c.visible = false
+	var views := [[Vector3(228, 47, 0), Vector3(190, 14, 380)], [inn.to_global(Vector3(9, 1.9, 17)), inn.to_global(Vector3(-6, 6, -14))],
+		[Vector3(Driveway.cx(46.0), 2.2, 46.0), Vector3(Driveway.cx(46.0) + 60.0, 6.0, 130.0)]]
+	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+	var rows := [[13.0, "clear"], [13.0, "fog"], [17.6, "clear"], [23.0, "clear"], [23.0, "fog"], [23.0, "blizzard"]]
+	if OS.get_environment("QA_ROWS") != "":   # `QA_ROWS=9:clear,15:fog`: only these
+		rows = Array(OS.get_environment("QA_ROWS").split(",")).map(func(r): return [float(r.get_slice(":", 0)), r.get_slice(":", 1)])
+	var sheet := Image.create(640 * views.size(), 360 * rows.size(), false, Image.FORMAT_RGB8)
+	for r in rows.size():
+		NightClock.hold = rows[r][0]
+		for v in views.size():
+			GameState.n["event"] = rows[r][1]
+			_cam.look_at_from_position(views[v][0], views[v][1])
+			_cam.make_current()
+			await get_tree().process_frame
+			for k in 40:
+				sky._fog_step(0.2)   # it eases in over seconds
+			for f in 40:
+				_cam.make_current()
+				await get_tree().process_frame
+			var img := await _shot()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i(v * 640, r * 360))
+	sheet.save_png(dir.path_join("far.png"))
+	print("QA far done")
+	NightClock.hold = -1.0
 
 
 ## Down the drive from the yard, a picture every 2 m of the same stretch ahead.

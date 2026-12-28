@@ -30,7 +30,7 @@ const STEER_OUT := 5.0         ## 1/s: letting go, the wheel comes back a little
 const STEER_EASE := 7.0        ## 1/s: the wheel slows as it nears where it is going, instead of stopping dead
 const A_LAT := 6.5             ## m/s2 the snow tyres hold in a bend: at speed the lock shrinks to what they can carry
 const YAW_K := 3.5             ## 1/s how firmly the stability assist pulls the turn to what the front wheels ask
-const I_YAW := 1550.0          ## kg m2, the body's turning inertia (1100 kg over 3.7 x 1.7 m)
+const I_YAW := 1900.0          ## kg m2, the body's turning inertia (1100 kg over 4.4 x 1.9 m)
 const THR_UP := 1.8            ## 1/s the throttle opens (a key is all or nothing; the foot is not)
 const THR_DOWN := 5.0
 const BRAKE_UP := 4.0          ## 1/s the brake bites in
@@ -40,7 +40,7 @@ var wheel_prev := 0.0          ## wheel at the last physics tick: the cabin draw
 var _steer_in := 0.0
 var _thr := 0.0                ## the pedals as the foot has them, eased from the keys
 var _back := 0.0
-const WHEELBASE := 2.4
+const WHEELBASE := 2.9
 const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts helping
 const ANTI_ROLL := [14000.0, 16000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
@@ -77,7 +77,7 @@ var dents: CarDents            ## crash damage and what a crash throws about (ca
 var trip: CarTrip              ## horn, radio, rattles, sticky door, breakdowns (car_trip.gd)
 var cockpit: CarCockpit        ## the driver's seat: wheel, mittens, dials, the first-person head (car_cockpit.gd)
 var lamps: CarLamps            ## F headlights, Z/C indicators (car_lamps.gd)
-var trunk: CarTrunk            ## the tail door and what is in the bay (car_trunk.gd)
+var trunk: CarTrunk            ## the tailgate and what is in the bed (car_trunk.gd)
 var brush: CarBrush            ## the snow brush on the door, and the car's snow it sweeps (car_brush.gd)
 var thermos: CarThermos        ## the cocoa thermos in the cup holders (car_thermos.gd)
 var cat: CarCat                ## Biscuit when she rides along (car_cat.gd)
@@ -123,7 +123,7 @@ func _ready() -> void:
 	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "The car keys are by the door" if no_keys() else "E: drive")   # you can't see the road past an open hood
 	seat.used.connect(func(p): if not CarBrush.in_hand() and not no_keys(): interact(p))
 	add_child(seat)
-	seat.cover(self, AABB(Vector3(-1.02, 0.15, -0.6), Vector3(2.04, 1.47, 2.15)))   # the doors, windows and roof, either side
+	seat.cover(self, AABB(Vector3(-1.0, 0.3, -0.58), Vector3(2.0, 1.5, 1.44)))   # the doors, windows and roof, either side
 	cam.add_to_group("chase_cam")
 	for w in _wheels:
 		_mounts.append(w.position)
@@ -327,7 +327,7 @@ func get_out() -> void:
 		for i in 7:
 			get_tree().create_timer(at).timeout.connect(func():
 				if not driving:
-					Sfx.play("engine_tick", to_global(Vector3(0, 0.7, -1.6)), 1.0 - i * 0.1, 1.0, "SFX", 1.5))
+					Sfx.play("engine_tick", to_global(Vector3(0, 0.9, -1.4)), 1.0 - i * 0.1, 1.0, "SFX", 1.5))
 			at += 0.7 + i * 0.6
 	driving = false
 	trip.on_get_out()
@@ -339,7 +339,7 @@ func get_out() -> void:
 	lamps.off()
 	_swing_door()   # the engine fades out in _engine_sound
 	var p := player
-	p.global_position = to_global(Vector3(-1.6, 0.15, 0.55))   # beside the driver's door, behind its open edge
+	p.global_position = to_global(Vector3(-1.6, 0.15, 0.75))   # beside the driver's door, behind its open edge
 	p.rotation.y = global_rotation.y
 	p.velocity = Vector3.ZERO
 	_clear_t = 0.0
@@ -594,13 +594,13 @@ func unstuck() -> bool:
 		return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.9, 0.7, 4.0)
+	box.size = Vector3(1.95, 0.7, 4.6)
 	q.shape = box
 	q.collision_mask = collision_mask
 	q.exclude = [get_rid(), player.get_rid()] if player else [get_rid()]
 	var pick := 0
 	for i in range(_trail.size() - 1, 0, -1):
-		q.transform = _trail[i].translated(Vector3.UP * 1.1)
+		q.transform = _trail[i].translated_local(Vector3(0, 1.1, 0.25))
 		if _trail[i].origin.distance_to(global_position) > 5.0 and get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 			pick = i
 			break

@@ -7,7 +7,7 @@ const SPOTS := {
 	"porch": Vector3(2, 0, 4.4), "entry": Vector3(2, 0, 2.0), "hearth": Vector3(0.4, 0, -1.5),
 	"armchair": Vector3(1.0, 0, -0.2), "bed": Vector3(2.4, 0, 0.55), "dining": Vector3(-2.0, 0, 1.7),
 	"pantry": Vector3(-3.0, 0, -1.8), "nook": Vector3(-2.7, 0, -0.15), "chest": Vector3(0.4, 0, 2.1),
-	"woodpile": Vector3(-3.1, 0, 5.4), "block": Vector3(0.9, 0, 7.4), "shovel": Vector3(2.95, 0, 4.2),
+	"woodpile": Vector3(-2.5, 0, 4.1), "block": Vector3(0.9, 0, 7.4), "shovel": Vector3(2.95, 0, 4.2),
 }
 
 

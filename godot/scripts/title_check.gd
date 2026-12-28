@@ -76,6 +76,9 @@ func _opening(inn: Node, dt: float) -> String:
 				return "the first line reads '%s: %s'" % [a.sub.who.text, a.sub.line.text]
 			if not GameState.ui_open or a.player.visible:
 				return "the player has the controls during it"
+			var up := a.sky.check()
+			if up != "":
+				return up
 			a.skip()
 		return "wait"
 	_landed += dt

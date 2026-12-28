@@ -7,41 +7,39 @@ var dir := ""
 ## name: [eye (car-local, Godot axes: +X right, +Y up, -Z forward), look-at (car-local), fov]
 const VIEWS := {
 	"out_snow": [Vector3(-2.2, 2.2, -3.2), Vector3(0, 0.9, -0.6), 45.0],   # the roof and hood snow from outside
-	"fwd": [Vector3(-0.36, 1.27, 0.36), Vector3(-0.36, 1.05, -1.0), 72.0],
-	"left_door": [Vector3(-0.36, 1.27, 0.36), Vector3(-1.0, 0.9, 0.25), 72.0],
-	"right": [Vector3(-0.36, 1.27, 0.36), Vector3(0.9, 0.9, 0.2), 72.0],
-	"console": [Vector3(-0.36, 1.27, 0.36), Vector3(0.0, 0.55, 0.1), 72.0],
-	"pedals": [Vector3(-0.36, 1.27, 0.36), Vector3(-0.36, 0.45, -0.35), 72.0],
-	"roof": [Vector3(-0.36, 1.27, 0.36), Vector3(0.0, 1.5, -0.4), 72.0],
-	"from_pass": [Vector3(0.36, 1.25, 0.36), Vector3(-0.5, 0.95, -0.2), 72.0],
-	"glovebox": [Vector3(0.3, 1.15, 0.1), Vector3(0.36, 0.85, -0.45), 60.0],
-	"rear_fwd": [Vector3(0.0, 1.25, 1.35), Vector3(0.0, 0.95, -0.6), 72.0],
-	"back": [Vector3(-0.2, 1.3, 0.3), Vector3(0.0, 0.7, 1.6), 80.0],
-	"cargo": [Vector3(0.0, 1.35, 1.2), Vector3(0.0, 0.5, 2.0), 80.0],
-	"dials": [Vector3(-0.36, 1.12, 0.05), Vector3(-0.36, 0.92, -0.3), 45.0],
-	"radio": [Vector3(-0.05, 1.1, 0.0), Vector3(0.0, 0.85, -0.3), 50.0],
-	"cups": [Vector3(0.15, 1.05, 0.3), Vector3(0.0, 0.55, 0.1), 55.0],
-	"mitt_side": [Vector3(0.1, 1.1, 0.2), Vector3(-0.4, 1.0, -0.05), 55.0],
-	"door_open": [Vector3(-1.8, 1.4, 0.6), Vector3(-0.3, 0.9, 0.0), 65.0],
-	"stalk": [Vector3(-0.05, 1.08, 0.15), Vector3(-0.3, 0.98, -0.1), 50.0],
-	"hip": [Vector3(0.3, 1.0, 0.0), Vector3(-0.25, 0.7, 0.2), 60.0],
-	"hip2": [Vector3(0.05, 1.3, 0.75), Vector3(-0.2, 0.65, 0.1), 60.0],
-	"floor_back": [Vector3(0.0, 1.2, 0.6), Vector3(0.0, 0.42, 1.3), 75.0],
+	"fwd": [Vector3(-0.36, 1.48, 0.36), Vector3(-0.36, 1.26, -1.0), 72.0],
+	"left_door": [Vector3(-0.36, 1.48, 0.36), Vector3(-1.0, 1.11, 0.25), 72.0],
+	"right": [Vector3(-0.36, 1.48, 0.36), Vector3(0.9, 1.11, 0.2), 72.0],
+	"console": [Vector3(-0.36, 1.48, 0.36), Vector3(0.0, 0.76, 0.1), 72.0],
+	"pedals": [Vector3(-0.36, 1.48, 0.36), Vector3(-0.36, 0.66, -0.35), 72.0],
+	"roof": [Vector3(-0.36, 1.48, 0.36), Vector3(0.0, 1.71, -0.4), 72.0],
+	"from_pass": [Vector3(0.36, 1.46, 0.36), Vector3(-0.5, 1.16, -0.2), 72.0],
+	"glovebox": [Vector3(0.3, 1.36, 0.1), Vector3(0.36, 1.06, -0.45), 60.0],
+	"back": [Vector3(-0.2, 1.51, 0.3), Vector3(0.0, 0.91, 1.6), 80.0],
+	"cargo": [Vector3(0.0, 2.1, 3.6), Vector3(0.0, 0.75, 1.6), 55.0],
+	"dials": [Vector3(-0.36, 1.33, 0.05), Vector3(-0.36, 1.13, -0.3), 45.0],
+	"radio": [Vector3(-0.05, 1.31, 0.0), Vector3(0.0, 1.06, -0.3), 50.0],
+	"cups": [Vector3(0.15, 1.26, 0.3), Vector3(0.0, 0.76, 0.1), 55.0],
+	"mitt_side": [Vector3(0.1, 1.31, 0.2), Vector3(-0.4, 1.21, -0.05), 55.0],
+	"door_open": [Vector3(-1.8, 1.61, 0.6), Vector3(-0.3, 1.11, 0.0), 65.0],
+	"stalk": [Vector3(-0.05, 1.29, 0.15), Vector3(-0.3, 1.19, -0.1), 50.0],
+	"hip": [Vector3(0.3, 1.21, 0.0), Vector3(-0.25, 0.91, 0.2), 60.0],
+	"hip2": [Vector3(0.05, 1.51, 0.75), Vector3(-0.2, 0.86, 0.1), 60.0],
 	# underneath: `--lift` holds the car up off the ground, `--lift flex` with a wheel up, a wheel down and the steering over
 	"u_front": [Vector3(-0.9, -0.25, -2.6), Vector3(0.0, 0.35, -1.1), 55.0],
 	"u_mid": [Vector3(-0.3, -0.75, 0.6), Vector3(0.0, 0.35, 0.0), 75.0],
-	"u_rear": [Vector3(0.9, -0.3, 2.7), Vector3(0.0, 0.35, 1.2), 55.0],
+	"u_rear": [Vector3(0.9, -0.3, 3.2), Vector3(0.0, 0.35, 1.7), 55.0],
 	"u_wheel": [Vector3(-2.0, 0.75, -1.9), Vector3(-0.75, 0.5, -1.15), 40.0],
-	"u_wheel_rear": [Vector3(-2.0, 0.75, 1.9), Vector3(-0.75, 0.5, 1.15), 40.0],
+	"u_wheel_rear": [Vector3(-2.0, 0.75, 2.4), Vector3(-0.75, 0.5, 1.65), 40.0],
 	"u_side": [Vector3(-3.4, 0.5, 0.0), Vector3(0.0, 0.7, 0.0), 65.0],
 	# the cockpit extras (`--extras` puts them all in): the thermos, Biscuit, the dash trinket, the tape deck
-	"x_thermos": [Vector3(-0.2, 0.95, 0.45), Vector3(0.0, 0.66, 0.27), 50.0],
-	"x_cat": [Vector3(0.05, 1.3, 1.25), Vector3(0.36, 0.7, 0.3), 55.0],
-	"x_cat_side": [Vector3(-0.05, 1.0, -0.05), Vector3(0.36, 0.72, 0.35), 60.0],
-	"x_trinket": [Vector3(-0.36, 1.27, 0.36), Vector3(0.16, 1.07, -0.36), 40.0],
-	"x_trinket_close": [Vector3(0.05, 1.12, -0.1), Vector3(0.16, 1.07, -0.36), 45.0],
-	"x_tape": [Vector3(0.3, 0.8, 0.05), Vector3(0.12, 0.685, -0.2), 45.0],
-	"x_driver": [Vector3(-0.36, 1.27, 0.36), Vector3(0.0, 0.85, -0.6), 72.0],
+	"x_thermos": [Vector3(-0.2, 1.16, 0.45), Vector3(0.0, 0.87, 0.27), 50.0],
+	"x_cat": [Vector3(0.0, 1.55, 0.62), Vector3(0.36, 0.91, 0.3), 55.0],
+	"x_cat_side": [Vector3(-0.05, 1.21, -0.05), Vector3(0.36, 0.93, 0.35), 60.0],
+	"x_trinket": [Vector3(-0.36, 1.48, 0.36), Vector3(0.16, 1.28, -0.36), 40.0],
+	"x_trinket_close": [Vector3(0.05, 1.33, -0.1), Vector3(0.16, 1.28, -0.36), 45.0],
+	"x_tape": [Vector3(0.3, 1.01, 0.05), Vector3(0.12, 0.895, -0.2), 45.0],
+	"x_driver": [Vector3(-0.36, 1.48, 0.36), Vector3(0.0, 1.06, -0.6), 72.0],
 }
 var _cam: Camera3D
 var _sheet: Image
@@ -60,7 +58,7 @@ func _ready() -> void:
 		GameState.g.gifts.tapes = true
 		car.trinkets.show_id(xa[xa.find("--extras") + 1] if xa.find("--extras") + 1 < xa.size() and not xa[xa.find("--extras") + 1].begins_with("--") else "moose")
 	var pl: Node3D = get_tree().get_first_node_in_group("player")
-	pl.global_position = car.to_global(Vector3(-1.6, 0.15, 0.55))
+	pl.global_position = car.to_global(Vector3(-1.6, 0.15, 0.75))
 	await get_tree().physics_frame
 	car.interact(pl)
 	await get_tree().create_timer(3.0).timeout
@@ -88,7 +86,7 @@ func _ready() -> void:
 		car.add_child(fill)
 		if xa[(xa.find("--lift") + 1) % xa.size()] == "flex":
 			var hubs: Array[Transform3D] = []
-			for v in [Vector3(-0.83, 0.42, -1.2), Vector3(0.83, 0.27, -1.2), Vector3(-0.83, 0.25, 1.2), Vector3(0.83, 0.43, 1.2)]:
+			for v in [Vector3(-0.81, 0.42, -1.2), Vector3(0.81, 0.27, -1.2), Vector3(-0.81, 0.25, 1.7), Vector3(0.81, 0.43, 1.7)]:
 				hubs.append(Transform3D(Basis(Vector3.UP, 0.6 if v.z < 0.0 else 0.0), v))
 			car.chassis.fit(hubs, 0.6, 0.0, 0.0)
 			for i in 4:

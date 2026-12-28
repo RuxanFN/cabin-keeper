@@ -1,8 +1,8 @@
 class_name CarParts
 extends Node3D
 ## The keeper's car's working parts (PR 147), a child of drive_car made in its `_ready`: headlights that come on at dusk,
-## snow settling on the glass and the wipers clearing it, the hood (the engine under it is `car_engine.py`), the firewood
-## crate rocking on the springs, supply crates on the roof rack, the name on the plates, and the paint (Decor's `car` and
+## snow settling on the glass and the wipers clearing it, the hood (the engine under it is `car_engine.py`), supply
+## crates in the bed, the name on the plates, and the paint (Decor's `car` and
 ## `cartrim` categories). The snow on the windscreen and the rear glass is simulated (`Pane`): flakes land one by one
 ## (more at speed), and each blade scrapes the cells it sweeps and pushes the snow ahead of it as a bank that piles up at
 ## the ends of its stroke, clods of it flying off over the roof. The shader (car_glass.gdshader) draws the depth map. The horn, rattles, radio, sticky door and breakdowns are car_trip.gd.
@@ -12,7 +12,6 @@ const HOOD_TIME := 0.7
 const STROKE := 1.5              ## s for one wiper stroke, up and back
 const FRONT_SPAN := deg_to_rad(100.0)   ## rad the driver's blade sweeps (the front pivots turn the negative way): flat, past upright to stand along the driver's pillar
 const FAR_SPAN := deg_to_rad(133.0)     ## ...and the passenger's: on over the middle, so no wedge of snow is left between the two fans
-const REAR_SPAN := 2.5
 const CELL := 0.005              ## m: one cell of the snow map on the glass
 const FOG_CELL := 0.012          ## m: one cell of the breath-mist map (where a mitten has wiped)
 const FLAKES := 1400.0           ## flakes per m2 per second on parked glass at Snowfall.amt 1
@@ -61,12 +60,8 @@ var _panes: Array[Pane] = []
 const CRACKS := [preload("res://assets/car/windshield_crack_1.png"), preload("res://assets/car/windshield_crack_2.png"), preload("res://assets/car/windshield_crack_3.png")]
 var _crack := ShaderMaterial.new()   ## the windshield's break, see crack()
 var _stat_t := 0.0
-var _cargo: Node3D
-var _tilt := Vector2.ZERO        ## the cargo crate's pitch, roll (rad)
-var _tilt_v := Vector2.ZERO
-var _last_v := Vector3.ZERO
 var _slot: Node3D
-var _roof: Array[Node3D] = []
+var _crates: Array[Node3D] = []
 var _plates: Array[Label3D] = []
 var _light_t := 0.0
 var _name_panel: CanvasLayer
@@ -76,35 +71,34 @@ func _ready() -> void:
 	car = get_parent()
 	model = car.get_node("Model")
 	hood = model.find_child("Hood")
-	_cargo = model.find_child("Cargo")
 	_slot = model.find_child("CargoSlot")
-	var front := [["WiperL", -1.0, FRONT_SPAN], ["WiperR", -1.0, FAR_SPAN], ["WiperRear", 1.0, REAR_SPAN]]
+	var front := [["WiperL", -1.0, FRONT_SPAN], ["WiperR", -1.0, FAR_SPAN]]
 	for w in front:
 		var n: Node3D = model.find_child(w[0])
 		if n:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # turned every frame: smoothed, the blades trailed the snow they push
 			_wipers.append({"node": n, "rest": n.basis, "sign": w[1], "span": w[2]})
 	# build_car.py's numbers: the hubs on the cowl 3 cm under the glass, the rubber from-to out and how far over the arm is cranked
-	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.235, -0.03), Vector2(0.66, -0.03)], [Vector3(0.07, 0.575, 0.085), Vector3(0.12, 0.575, 0.055)], [FRONT_SPAN, FAR_SPAN], 1.0)
-	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], [Vector3(0.012, 0.372, 0.0)], [REAR_SPAN], 0.45)
+	_glass("Windshield", Vector2(1.28, 0.625), [Vector2(0.235, -0.03), Vector2(0.66, -0.03)], [Vector3(0.07, 0.575, 0.085), Vector3(0.12, 0.575, 0.055)], [FRONT_SPAN, FAR_SPAN], 1.0)
+	_glass("RearGlass", Vector2(1.24, 0.401), [], [], [], 0.45)   # no wiper: it thaws, or you brush it
 	_crack.shader = preload("res://shaders/windshield_crack.gdshader")
 	_crack.render_priority = 1   # over the glass
 	_crack.set_shader_parameter("snow_map", _panes[0].tex)
 	_wiper_fx()
 	var h := _use(0, _hood_label, func(_p): toggle_hood())
-	h.cover(car, AABB(Vector3(-1.0, 0.15, -2.1), Vector3(2.0, 1.0, 1.5)))   # the whole nose, wings and grille
+	h.cover(car, AABB(Vector3(-1.0, 0.3, -2.1), Vector3(2.0, 0.94, 1.5)))   # the whole nose, wings and grille
 	if hood:
-		h.cover(car, AABB(Vector3(-0.77, 0.86, -1.76), Vector3(1.54, 0.17, 1.18)), hood)   # and the hood itself, up in the air too
-	_use(1, _rack_label, func(_p): rack()).cover(car, AABB(Vector3(-0.77, 1.5, 0.0), Vector3(1.54, 0.65, 1.75)))
+		h.cover(car, AABB(Vector3(-0.77, 1.08, -1.86), Vector3(1.54, 0.18, 1.28)), hood)   # and the hood itself, up in the air too
+	_use(1, _crate_label, func(_p): crate_use()).cover(car, AABB(Vector3(-0.98, 0.66, 0.9), Vector3(1.96, 0.75, 1.4)))
 	var plates := _use(1, func(): return "" if car.driving or GameState.ui_open else "E: name the car", func(_p): ask_name())
-	plates.cover(car, AABB(Vector3(-0.28, 0.14, 1.9), Vector3(0.56, 0.26, 0.22)))
-	plates.cover(car, AABB(Vector3(-0.28, 0.28, -2.16), Vector3(0.56, 0.24, 0.2)))
+	plates.cover(car, AABB(Vector3(-0.28, 0.34, 2.46), Vector3(0.56, 0.27, 0.14)))
+	plates.cover(car, AABB(Vector3(-0.28, 0.34, -2.13), Vector3(0.56, 0.28, 0.16)))
 	for k in ["PlateTextF", "PlateTextR"]:
 		var m: Node3D = model.find_child(k)
 		if m:
 			_plate(m, k == "PlateTextF")
 	set_plate()
-	place_roof()
+	place_crates()
 	get_tree().call_group.call_deferred("decor", "apply")   # the paint, now the car is in its group
 
 
@@ -529,7 +523,7 @@ func _wiper_fx() -> void:
 		p.bus = "SFX"
 		p.unit_size = 2.0   # small: a big one hits max_db at the seat, and every stroke plays as loud as the next
 		add_child(p)
-		p.global_position = car.to_global(Vector3(0, 1.1, -0.6))
+		p.global_position = car.to_global(Vector3(0, 1.3, -0.6))
 	var bead := SphereMesh.new()
 	bead.radius = 0.007
 	bead.height = 0.011
@@ -636,22 +630,7 @@ func crack(stage: int) -> void:
 		_crack.set_shader_parameter("crack_map", CRACKS[stage - 1])
 
 
-# --- the cargo crate on its springs -------------------------------------------------------------------------------
-
-func _rock(dt: float) -> void:
-	if _cargo == null or dt <= 0.0:
-		return
-	var v := car.linear_velocity
-	var acc := car.global_basis.inverse() * ((v - _last_v) / dt)
-	_last_v = v
-	# the crate leans back as the car pulls away (+Z is back) and out of a turn; a stiff, well damped spring
-	var want := Vector2(clampf(acc.z * 0.012, -0.08, 0.08), clampf(-acc.x * 0.012, -0.08, 0.08))
-	_tilt_v += ((want - _tilt) * 140.0 - _tilt_v * 9.0) * dt
-	_tilt += _tilt_v * dt
-	_cargo.rotation = Vector3(_tilt.x, 0, _tilt.y)
-
-
-# --- supply crates on the roof ------------------------------------------------------------------------------------
+# --- supply crates in the bed ------------------------------------------------------------------------------------
 
 func cargo() -> int:
 	return int(GameState.g.get("carCargo", 0))
@@ -661,22 +640,22 @@ func _visitors() -> Node:
 	return get_tree().get_first_node_in_group("visitors")
 
 
-func _rack_label() -> String:
+func _crate_label() -> String:
 	if car.driving or GameState.ui_open:
 		return ""
 	var holding: bool = GameState.n.get("crate", false) == true
 	if holding:
-		return "E: load the crate on the roof" if cargo() < CARGO_MAX else "The roof rack is full"
+		return "E: load the crate in the back" if cargo() < CARGO_MAX else "No room for more crates"
 	if cargo() > 0:
 		var v := _visitors()
 		if v and v.carrying_anything():
-			return "Crates on the roof · your hands are full"
-		return "E: lift a crate down"
+			return "Crates in the back · your hands are full"
+		return "E: lift a crate out"
 	return ""
 
 
-## E at the back: a crate in your arms goes up on the rack, otherwise one comes down into them.
-func rack() -> bool:
+## E at the bed: a crate in your arms goes in the back, otherwise one comes out into them.
+func crate_use() -> bool:
 	var n := GameState.n
 	if n.get("crate", false) == true:
 		if cargo() >= CARGO_MAX:
@@ -694,14 +673,14 @@ func rack() -> bool:
 	else:
 		return false
 	GameState.save_game()
-	place_roof()
+	place_crates()
 	return true
 
 
-func place_roof() -> void:
-	for c in _roof:
+func place_crates() -> void:
+	for c in _crates:
 		c.queue_free()
-	_roof.clear()
+	_crates.clear()
 	if _slot == null:
 		return
 	var y := 0.0
@@ -713,7 +692,7 @@ func place_roof() -> void:
 		m.position = Vector3(0, y, 0)
 		m.rotation.y = 0.12 * (1 - 2 * (i % 2))   # stacked a little askew, as you'd sling them up
 		y += _height(m)
-		_roof.append(m)
+		_crates.append(m)
 
 
 static func _height(n: Node3D) -> float:
@@ -821,10 +800,6 @@ func name_car(t: String) -> void:
 
 
 # --- every frame --------------------------------------------------------------------------------------------------
-
-func _physics_process(dt: float) -> void:
-	_rock(dt)
-
 
 func _process(dt: float) -> void:
 	_wipe(dt)

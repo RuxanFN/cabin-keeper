@@ -9,7 +9,7 @@ extends Node3D
 const SOLSTICE := 21
 const MODEL := preload("res://assets/models/solstice.glb")
 const ROOF := 0.24        ## m of snow the last night has over the first
-const PORCH := 0.16
+const PORCH := 0.05       ## the caps on the porch posts' stone feet
 const RAIL := 0.05
 const HEAP := 0.1         ## m more by the end of a snowy night: the roofs (living snow, part 3)
 const HEAP_RACK := 0.07   ## the woodpile's shelter
@@ -19,9 +19,9 @@ const ICICLE := 0.8       ## and how much longer the icicles are
 const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on the snow]]]
 	[3, "Two ice lanterns are lit by the gate. Ada froze hers in a bucket.", [["icelantern", Vector3(1.28, 0, 11.75), 0.4, 1.0, true], ["icelantern", Vector3(3.72, 0, 11.75), 2.1, 1.05, true]]],
 	[6, "The oat sheaf is up in the yard. That one is for the birds.", [["sheaf", Vector3(5.0, 0, 6.5), -0.8, 1.0, true]]],
-	[9, "The spruce garlands hang along the porch.", [["garland", Vector3(-2.83, 2.3, 5.29), 0.0, 1.0, false], ["garland", Vector3(0.0, 2.3, 5.29), 0.0, 1.0, false], ["garland", Vector3(2.84, 2.3, 5.29), 0.0, 1.0, false]]],
-	[12, "Straw stars hang in the windows.", [["strawstar", Vector3(-1.7, 2.02, 2.9), 0.0, 1.0, false], ["strawstar", Vector3(-3.92, 2.02, 0.3), PI / 2, 1.0, false], ["strawstar", Vector3(3.92, 1.92, -1.9), PI / 2, 0.9, false]]],
-	[15, "The candle arches are lit on the sills.", [["candlearch", Vector3(-1.7, 1.02, 2.87), PI, 1.0, false], ["candlearch", Vector3(3.88, 1.12, -1.9), -PI / 2, 0.9, false]]],
+	[9, "The spruce garlands hang along the porch.", [["garland", Vector3(-2.83, 2.3, 5.2), 0.0, 1.0, false], ["garland", Vector3(0.0, 2.3, 5.2), 0.0, 1.0, false], ["garland", Vector3(2.84, 2.3, 5.2), 0.0, 1.0, false]]],
+	[12, "Straw stars hang in the windows.", [["strawstar", Vector3(-2.05, 2.02, 2.9), 0.0, 1.0, false], ["strawstar", Vector3(-3.92, 2.02, 0.3), PI / 2, 1.0, false], ["strawstar", Vector3(3.92, 1.92, -1.9), PI / 2, 0.9, false]]],
+	[15, "The candle arches are lit on the sills.", [["candlearch", Vector3(-2.05, 1.02, 2.87), PI, 1.0, false], ["candlearch", Vector3(3.88, 1.12, -1.9), -PI / 2, 0.9, false]]],
 	[18, "Ice lanterns are lit all the way up the path.", [["icelantern", Vector3(0.75, 0, 9.55), 1.0, 0.95, true], ["icelantern", Vector3(4.0, 0, 9.0), 3.0, 1.0, true], ["icelantern", Vector3(0.75, 0, 7.9), 5.0, 1.0, true], ["icelantern", Vector3(4.0, 0, 6.1), 0.2, 0.95, true]]],
 	[21, "The star is up on the roof. It is the longest night.", [["star", Vector3(-2.3, 4.62, 0.0), 0.0, 1.25, false]]],
 ]
@@ -146,12 +146,12 @@ func refresh() -> void:
 		if not _sills.has(w):
 			_sills[w] = w.scale
 	_rise()
-	for part in [["Cabin_shell", ROOF], ["Cabin_porch", PORCH]]:
+	for part in [["Cabin_shell", ROOF, HEAP], ["Cabin_porch", PORCH, HEAP_RAIL]]:
 		for mi in InnDress.meshes(_inn.find_child(part[0], true, false)):
 			for s in mi.mesh.get_surface_count():
 				match InnDress.mat_name(mi, s):
 					"Snow":
-						_grow(mi, s, deeper.bind(float(part[1]) * k, HEAP))
+						_grow(mi, s, deeper.bind(float(part[1]) * k, part[2]))
 					"Ice" when k > 0.0:
 						_grow(mi, s, longer.bind(ICICLE * k))
 	var rack := _inn.find_child("RackSnow", true, false) as MeshInstance3D
@@ -243,7 +243,9 @@ static func deeper(arrays: Array, h: float, rise: float, from := 0.0, over := 0.
 		var n: Vector3 = (sum[ids[i]] as Vector3).normalized()
 		var lump := 0.8 + 0.4 * Drifts.g_noise(vs[i].x * 1.3 + 9.0, vs[i].z * 1.3)
 		var up := Vector3(n.x * 0.3, smoothstep(from, from + over, n.y), n.z * 0.3) * lump
-		vs[i] += up * maxf(h, 0.004)   # never in the very place of what it grew on: the two would flicker
+		if vs[i].y > 5.2:
+			up *= 0.25   # the small caps on the chimney: as deep as the roof's they stood up like boxes
+		vs[i] += up * maxf(h, 0.016 if vs[i].y > 5.2 else 0.004)   # never in the very place of what it grew on: the two would flicker
 		more.append_array([up.x * rise, up.y * rise, up.z * rise])
 	arrays[Mesh.ARRAY_VERTEX] = vs
 	arrays[Mesh.ARRAY_CUSTOM0] = more

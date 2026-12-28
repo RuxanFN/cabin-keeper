@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_always, shadows_disabled;
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "mist.gdshaderinc"
 uniform float level = 1.0;     // by the hour (fair.gd)
 uniform float chase = 0.35;    // how far a bulb dims as the wave goes by
 uniform float speed = 0.35;    // waves a second: slow, nothing flashes
@@ -20,5 +21,5 @@ void fragment() {
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * 0.10 * length(VERTEX);
-	FOG = vec4(fogc, min(1.0 - exp(-haze * haze), 0.6));
+	FOG = misted(vec4(fogc, min(1.0 - exp(-haze * haze), 0.6)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
 }

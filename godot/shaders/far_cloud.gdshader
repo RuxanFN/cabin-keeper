@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 global uniform vec4 ck_alpen;
+global uniform vec4 ck_mist;
 uniform int kind = 0;
 uniform float amount = 1.0;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -56,5 +57,5 @@ void fragment() {
 	vec3 col = tint;
 	col += vec3(1.0, 0.46, 0.5) * ck_alpen.w * glow_k * 0.55;
 	ALBEDO = col;
-	ALPHA = clamp(a * amount, 0.0, 1.0);
+	ALPHA = clamp(a * amount, 0.0, 1.0) * (1.0 - ck_mist.a);   // lost in the fog
 }

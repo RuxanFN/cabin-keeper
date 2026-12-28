@@ -11,7 +11,7 @@ const KICK_MAX := 0.08
 const SPRING := 190.0     ## the view's way back: a stiff spring, damped so it is still again in half a second
 const DAMP := 17.0
 const GONE := 4.0         ## s until a burst is cleared away
-const LAMPS := {"left": Vector3(-0.62, 0.71, -1.98), "right": Vector3(0.62, 0.71, -1.98), "rear_left": Vector3(-0.66, 0.8, 1.96), "rear_right": Vector3(0.66, 0.8, 1.96)}
+const LAMPS := {"left": Vector3(-0.73, 0.93, -1.92), "right": Vector3(0.73, 0.93, -1.92), "rear_left": Vector3(-0.86, 0.87, 2.48), "rear_right": Vector3(0.86, 0.87, 2.48)}
 
 var car: VehicleBody3D
 var _sounds: Array = []   ## held, so the first crash reads none from disk
@@ -31,7 +31,7 @@ func _ready() -> void:
 	for mi: MeshInstance3D in car.get_node("Model").find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
-			if m and m.resource_name == "CarPaintMustard" and _paint.is_empty():
+			if m and m.resource_name == "CarPaintBlue" and _paint.is_empty():
 				_paint = [mi, i]
 	if _glass == null:
 		_glass = _stuff(Color(0.8, 0.93, 0.93, 0.6), 0.06, 0.9)
@@ -89,7 +89,7 @@ static func _splinter(rim: Array, thick: float) -> ArrayMesh:
 	return st.commit()
 
 
-## A knock of `speed` m/s at `at` (car-local). `broke`: lamps (LAMPS), "windshield" or a door's "wood" that gave way in it;
+## A knock of `speed` m/s at `at` (car-local). `broke`: lamps (LAMPS), "windshield" or a door's "trim" that gave way in it;
 ## `hurt`: it marked the car, so paint flew. Softer knocks only shake the snow off and thump.
 func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 	var k := clampf(speed / 15.0, 0.2, 1.2)
@@ -109,8 +109,8 @@ func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 		var col: Color = (_paint[0] as MeshInstance3D).get_active_material(_paint[1]).albedo_color if _paint else Color.WHITE
 		var mat := _stuff(col, 0.4, 0.5)
 		_throw(_pieces(int(60 * k), 1.5, _chip, mat, Vector2(0.012, 0.045)), at, away, 2.2 + 3.2 * k, 0.15)
-	if broke == ["wood"]:   # a door's panels splinter
-		_throw(_pieces(40, 1.5, _shard, _stuff(Color("b98a55"), 0.8, 0.2), Vector2(0.02, 0.07)), at, away, 2.0 + 2.4 * k, 0.2)
+	if broke == ["trim"]:   # a door's moulding snaps
+		_throw(_pieces(24, 1.5, _shard, _stuff(Color("2a2826"), 0.7, 0.3), Vector2(0.02, 0.07)), at, away, 2.0 + 2.4 * k, 0.2)
 		Sfx.play("fell_crack", here, 0.6, randf_range(1.1, 1.25))
 	elif broke:
 		Sfx.play("crash_glass", here, 1.0, randf_range(0.95, 1.05))
@@ -146,7 +146,7 @@ func _throw(p: GPUParticles3D, at: Vector3, away: Vector3, speed: float, spot: f
 
 ## Snow off the roof and hood, and a cloud where she struck.
 func _snow(at: Vector3, away: Vector3, k: float) -> void:
-	for spot in [[at + away * 0.1, int(40 * k), 0.42], [Vector3(0, 1.65, 0), int(28 * k), 0.36]]:
+	for spot in [[at + away * 0.1, int(40 * k), 0.42], [Vector3(0, 1.85, 0.4), int(28 * k), 0.36]]:
 		var p := Fx.powder(maxi(4, spot[1]), 1.5, spot[2], 0.55)
 		var pm := p.process_material as ParticleProcessMaterial
 		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX

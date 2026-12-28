@@ -2,25 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmfi0jer1onlp"
-path.bptc="res://.godot/imported/keeper_car_CarWoodPanelTex.png-67624f5c756d040a077e06f70137b7d5.bptc.ctex"
+uid="uid://dark74demeprr"
+path="res://.godot/imported/clay_banners_BannerClayNormal.webp-26e7f74b89ddc6e83eccbe593a7bc868.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "111096c736161bdec0a7812eb46f5f6e"
+"md5": "b15d88eb60dea3813bb699b6e105456e"
 }
 
 [deps]
 
-source_file="res://assets/models/keeper_car_CarWoodPanelTex.png"
-dest_files=["res://.godot/imported/keeper_car_CarWoodPanelTex.png-67624f5c756d040a077e06f70137b7d5.bptc.ctex"]
+source_file="res://assets/models/clay_banners_BannerClayNormal.webp"
+dest_files=["res://.godot/imported/clay_banners_BannerClayNormal.webp-26e7f74b89ddc6e83eccbe593a7bc868.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

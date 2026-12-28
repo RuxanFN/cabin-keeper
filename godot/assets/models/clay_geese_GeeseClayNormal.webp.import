@@ -2,25 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3pgdm1rr2uwe"
-path.bptc="res://.godot/imported/keeper_car_CarAshTex.png-31843648a88b9a287568bfe82dbde44e.bptc.ctex"
+uid="uid://dra2cp6t755wu"
+path="res://.godot/imported/clay_geese_GeeseClayNormal.webp-86ca44c89be28a054d5727f8a74acd23.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "ad6a4bbb5e6ea10e9903d1854b62fd97"
+"md5": "edcb1aed86dac11389c398db9a6aa7f4"
 }
 
 [deps]
 
-source_file="res://assets/models/keeper_car_CarAshTex.png"
-dest_files=["res://.godot/imported/keeper_car_CarAshTex.png-31843648a88b9a287568bfe82dbde44e.bptc.ctex"]
+source_file="res://assets/models/clay_geese_GeeseClayNormal.webp"
+dest_files=["res://.godot/imported/clay_geese_GeeseClayNormal.webp-86ca44c89be28a054d5727f8a74acd23.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -11,6 +11,10 @@ Unlike the stores (one baked material each), every surface keeps the 1.0 materia
 decor.gd repaints the cabin by those names. A material is its plain colour times a shared grey map (`...Clay`: grain, creases,
 thumb marks) plus a shared normal map, so a bought colour or pattern keeps the clay under it.
 Blender's axes, the cabin's own space: x right, z up, the front door faces -Y (the game's z is -y).
+
+The outside was redesigned on 2026-12-28 (Kevin; cabin_rough.py is the plain study of it): a 2 m front window, three square posts
+on fieldstone feet, a timber gable over the door, green trim, a mended place in the roof, snow the wind has shaped and a taller
+chimney that leans. Footprint, log rows, floor, roof slopes, door and side windows are as they were.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,7 +36,8 @@ def woodtone(axis=0, f=26, amt=.42, seed=0.0):
     return c
 def mottle(f=9, amt=.3, dark=(.62, .58, .55)): return lambda x, y, z: tone(len(x), dark, amt * ss(noise(x, y, z, f), -.1, 1))
 SNOWTONE = lambda x, y, z: tone(len(x), (.80, .86, .94), .45 * ss(noise(x, y, z, 5), 0, 1))
-WOODS = ('LogA', 'LogB', 'LogC', 'LogEnd', 'Floor1', 'Floor2', 'Floor3', 'Plank', 'Plank2', 'Beam', 'Wood', 'WoodLight', 'WoodDark', 'DoorWood', 'DoorWood2')
+WOODS = ('LogA', 'LogB', 'LogC', 'LogEnd', 'Floor1', 'Floor2', 'Floor3', 'Plank', 'Plank2', 'Beam', 'Wood', 'WoodLight', 'WoodDark', 'DoorWood', 'DoorWood2',
+         'RoofA', 'RoofB', 'DeckA', 'DeckB', 'Timber', 'TrimGreen', 'DoorGreen', 'DoorGreen2')
 
 
 class Part(Big):
@@ -71,7 +76,7 @@ rng = np.random.default_rng(11)
 def any_of(*s): return s[int(rng.integers(len(s)))]
 
 H, ROW, R = 2.8, .28, .150
-WIN_FRONT, DOOR, WIN_LEFT, WIN_RIGHT = (-1.7, 1.3, 1.0, 2.05), (2.0, 1.1, 0, 2.15), (.3, 1.3, 1.0, 2.05), (-1.9, 1.0, 1.1, 1.95)   # centre, width, y0, y1 along the game's x or z: build_cabin.py, inn_dress.gd WINDOWS
+WIN_FRONT, DOOR, WIN_LEFT, WIN_RIGHT = (-2.05, 2.0, 1.0, 2.05), (2.0, 1.1, 0, 2.15), (.3, 1.3, 1.0, 2.05), (-1.9, 1.0, 1.1, 1.95)   # centre, width, y0, y1 along the game's x or z: build_cabin.py, inn_dress.gd WINDOWS
 
 def log(c, L, r, seed, ends=.03):   # a rolled log along x: lumps, thumb dents, a few knots
     q = np.random.default_rng(int(seed * 1000)); K = [(q.uniform(-L / 2 + .3, L / 2 - .3), q.choice([-1, 1]) * q.uniform(.7, 1.3) + (0 if q.random() < .5 else pi), q.uniform(.030, .045)) for _ in range(max(1, int(L / 1.1)))]
@@ -115,13 +120,9 @@ wall('x', 3.1, -4.2, 4.2, [WIN_FRONT, DOOR], True); wall('x', -3.1, -4.2, 4.2, [
 wall('z', -4.1, -3.0, 3.0, [WIN_LEFT], False); wall('z', 4.1, -3.0, 3.0, [WIN_RIGHT], False)
 for bx in (-2.6, 0, 2.6): lay('Cabin_shell', 'z', bx, 2.73, -3.05, 3.05, .1, (False, False))
 lay('Cabin_shell', 'x', 0, 4.16, -4.3, 4.3, .11)
-lay('Cabin_porch', 'x', 5.1, 2.45, -4.4, 4.4, .1)
 for (L, r), P in LOGS.items():
     n = min(3, (len(P) + 3) // 4)
     for v in range(n): piece('shell' if P[0][0] == 'Cabin_shell' else 'porch', 'log%d_%d_%d' % (L * 1000, r * 1000, v), 70 + 120 * L, P[v::n])(lambda c, L=L, r=r, v=v: log(c, L, r, v * 3.3 + L + r * 10))
-@piece('porch', 'post', 420, [('Cabin_porch', AT(x, -5.1, 1.285) @ RZ(t), s) for x, t, s in ((-4.25, 0, 'LogA'), (-1.4, 2, 'LogB'), (1.4, 4, 'LogA'), (4.25, 1, 'LogB'))])
-def _(c):
-    with c.at((0, 0, 0), ay=90): log(c, 2.43, .092, 5.5)
 @piece('shell', 'logend', 300, ENDS, S=1.5)
 def _(c):   # the sawn end, its rings a rolled string
     c.P(lambda x, y, z: smax(np.hypot(y, z) - .122 - .004 * noise(x, y, z, 9), np.abs(x - .002) - .013, .012), ('LogEnd', mottle(20, .25)), (-.02, .02, -.14, .14, -.14, .14))
@@ -145,7 +146,7 @@ def floor(node, group, tag, x0, rows, w, z0, top, t, runs, slots, lengths, tris)
     for (L, v), pl in P.items():
         if pl: piece(group, '%s%d_%d' % (tag, L * 100, v), tris * L, pl, S=2.4)(lambda c, L=L, v=v: board(c, L - .010, w - .010, t, L + v * 5))
 floor('Cabin_shell', 'shell', 'board', -4.2, 20, .32, -3.2, -.001, .05, [(2.8, 2.8, 2.8), (1.4, 2.8, 2.1, 2.1), (2.1, 2.8, 2.1, 1.4), (2.8, 1.4, 1.4, 2.8), (1.4, 2.1, 2.1, 2.8)], ('Floor1', 'Floor2', 'Floor3'), (1.4, 2.1, 2.8), 40)
-floor('Cabin_porch', 'porch', 'deck', -4.4, 7, .28, 3.22, .075, .055, [(4.4, 4.4), (2.2, 4.4, 2.2), (4.4, 2.2, 2.2)], ('Floor1', 'Floor2', 'Plank'), (2.2, 4.4), 40)
+floor('Cabin_porch', 'porch', 'deck', -4.4, 7, .28, 3.22, .075, .055, [(4.4, 4.4), (2.2, 4.4, 2.2), (4.4, 2.2, 2.2)], ('DeckA', 'DeckB', 'DeckA'), (2.2, 4.4), 40)
 piece('shell', 'subfloor', 40, [('Cabin_shell', AT(0, 0, -.13), None)], S=8)(lambda c: c.box((0, 0, .005), (8.4, 6.4, .08), 'FloorDark', .02))
 piece('porch', 'subdeck', 40, [('Cabin_porch', AT(0, -4.2, 0), None)], S=8)(lambda c: c.box((0, 0, -.04), (8.8, 2.0, .06), 'FloorDark', .02))
 
@@ -159,15 +160,52 @@ PEAK, RUN = H + 1.55, 3.75
 RISE = 1.55 * RUN / 3.3; SL, ANG = math.hypot(RUN, RISE) + .12, math.atan2(RISE, RUN)
 SLOPE = lambda front, up=0: AT(0, -RUN / 2 if front else RUN / 2, PEAK - RISE / 2 + .08 + up) @ RX(ANG if front else -ANG)   # a slope's own frame: y up the roof (or down it), z out of it
 def planks(node, group, tag, L, w, t, frames, n=3):
-    P = [(node, F @ AT(-4.5 + (i + .5) * .75, 0, 0) @ RZ(pi / 2 + pi * int(rng.integers(2))), any_of('Plank', 'Plank2')) for F in frames for i in range(12)]
-    for v in range(n): piece(group, '%s%d' % (tag, v), 260 if L > 3 else 160, P[v::n])(lambda c, v=v: board(c, L, w, t, v * 4.1 + L, 'Plank', .5, .035))
+    P = [(node, F @ AT(-4.5 + (i + .5) * .75, 0, 0) @ RZ(pi / 2 + pi * int(rng.integers(2))), any_of('RoofA', 'RoofB')) for F in frames for i in range(12)]
+    for v in range(n): piece(group, '%s%d' % (tag, v), 260 if L > 3 else 160, P[v::n])(lambda c, v=v: board(c, L, w, t, v * 4.1 + L, 'RoofA', .5, .035))
 planks('Cabin_shell', 'shell', 'roofplank', SL, .738, .14, [SLOPE(True), SLOPE(False)])
 piece('shell', 'roofdeck', 30, [('Cabin_shell', SLOPE(f), None) for f in (True, False)], S=8)(lambda c: c.box((0, 0, -.03), (9.0, SL - .02, .07), 'Plank2', .01))
 def snowroof(c, lx, ly, th, roll, up=1):   # up: which end of y is the eave
     e = up * (ly / 2 - .03)
     c.P(lambda x, y, z: smin(rbox(x, y, z, (0, 0, 0), (lx / 2, ly / 2, th / 2), th * .48), cap(x, y, z, (-lx / 2 + roll, e, .01), (lx / 2 - roll, e, .01), roll, roll), .12) - .032 * noise(x, y, z * 0, 1.5) - .012 * noise(x + 3, y, z * 0, 4.3), 'Snow', (-lx / 2 - .06, lx / 2 + .06, -ly / 2 - roll - .06, ly / 2 + roll + .06, -th / 2 - roll, th / 2 + roll + .05), .02)
 piece('shell', 'snowback', 2600, [('Cabin_shell', SLOPE(False, .19), None)], S=5)(lambda c: snowroof(c, 9.2, SL + .10, .24, .17))
-piece('shell', 'snowfront', 1800, [('Cabin_shell', SLOPE(True, .19), None)], S=5)(lambda c: snowroof(c, 9.2, SL + .10, .24, .11, -1))
+
+# ---- the front of the roof: one height for boards and snow (main slope, porch roof, gable)
+SL_, PT = 1.55 / 3.3, math.tan(.18)
+GX, GHALF, GEAVE, GP, GFRONT = 2.0, 2.55, 2.50, math.tan(math.radians(23.5)), -5.50   # the gable: middle (the door's), half width, eave, slope, front edge
+POSTS, POST_Y = (-4.25, -.25, 4.25), -4.98   # the two right ones stand evenly either side of the door
+porch_top = lambda y: 2.681 + PT * (y + 4.25)
+under = lambda y: np.maximum(4.507 - SL_ * np.abs(y), porch_top(y))   # the boards' top without the gable
+gable_top = lambda x: GEAVE + (GHALF - np.abs(x - GX)) * GP
+BARE = ((-1.62, -3.30, .92, .50),)   # x, y, half sizes: the mended place, where the snow slid off
+def snow_depth(x, y):   # the wind comes from the right: thin there, banked up over the left eave
+    d = .205 - .020 * x + .060 * noise(x, y * 1.4, 0 * x, 1.1) + .028 * noise(x + 5, y, 0 * x, 2.9) + .010 * noise(x, y + 3, 0 * x, 7) + .10 * ss(-y, 3.0, 4.6) * ss(-x, .8, 2.4)
+    for bx, by, a, b in BARE:
+        e = np.hypot((x - bx) / a, (y - by) / b) + .30 * noise(x, y, 0 * x, 2.3) + .14 * noise(x + 2, y, 0 * x, 6); d = np.minimum(d, d * ss(e, .90, 1.5) - .07 * (1 - ss(e, .80, 1.05)))
+    edge = np.minimum(4.62 - np.abs(x), y + 5.42 + .11 * ss(x, -.75, -.45))
+    return np.where(d > 0, d * np.sqrt(np.clip(edge / .15, 0, 1)), d)
+def snowfront(c):
+    def d(x, y, z):
+        base = np.maximum(under(y), gable_top(x)); top = smax(under(y), gable_top(x), .42) + snow_depth(x, y)
+        return np.maximum(np.maximum((z - top) * .88, (base - .035 - z) * .88), np.maximum(np.maximum(np.abs(x) - 4.62, y - .14), -5.42 - .11 * ss(x, -.75, -.45) - y))
+    c.P(d, 'Snow', (-4.64, 4.64, -5.56, .16, 2.30, 4.95))
+piece('shell', 'snowfront', 5200, [('Cabin_shell', Matrix.Identity(4), None)], S=5)(snowfront)
+def bar(c, p, q, w, h, col, r=.022, up=(0, -1, 0), sag=.002):   # a squared timber from p to q: h thick along `up`, w across
+    p, q = Vector(p), Vector(q); X = (q - p).normalized(); Y = Vector(up); Y = (Y - X * Y.dot(X)).normalized(); L = (q - p).length; old = c.R, c.t
+    c.t = c.R @ (np.array((p + q) / 2) / c.S) + c.t; c.R = c.R @ np.array(Matrix((X, Y, X.cross(Y))).transposed())
+    c.box((0, 0, -w / 2), (L, h, w), col, r, .003, sag); c.R, c.t = old
+TRIM = lambda i: ('TrimGreen', woodtone(0, 34, .34, i * 2.3))
+@piece('shell', 'rakes', 900, [('Cabin_shell', Matrix.Identity(4), None)], S=3)
+def _(c):   # green boards up the roof's ends
+    for g in (-1, 1):
+        for i, y in enumerate((-3.80, 3.80)): bar(c, (g * 4.545, 0, 4.375), (g * 4.545, y, 4.375 - 3.80 * SL_), .25, .075, TRIM(i + g), up=(1, 0, 0))
+        c.box((g * 4.555, 0, 4.225), (.09, .20, .26), TRIM(5), .03)   # the peak's block
+    bar(c, (-4.54, 3.84, 4.385 - 3.8 * SL_), (4.54, 3.84, 4.385 - 3.8 * SL_), .20, .06, TRIM(7))
+@piece('shell', 'mended', 420, [('Cabin_shell', AT(-1.75, 0, 0), None)], S=2)
+def _(c):   # three odd boards nailed over a leak
+    for k, (dx, l, a) in enumerate(((-.05, 1.02, 1.6), (.06, .88, -2.0), (-.02, 1.0, 1.0))):
+        y = -3.45 + k * .245
+        with c.at((dx, y, 4.507 + SL_ * y + .024), ax=math.degrees(math.atan(SL_))):
+            with c.at(az=a): c.box((0, 0, -.024), (l, .215, .048), ('Timber', woodtone(0, 34, .55, k * 3.1)), .016, .002, .003); [c.ball((g * (l / 2 - .07), e, .026), .013, 'Iron') for g in (-1, 1) for e in (-.055, .055)]
 piece('shell', 'rafter', 60, [('Cabin_shell', AT(-3.9 + i * 1.56, -g * 3.25, PEAK - RISE + .0) @ RZ(0 if g > 0 else pi), None) for i in range(6) for g in (1, -1)], S=1.5)(lambda c: c.box((0, 0, -.07), (.13, .42, .13), ('Beam', woodtone(1, 40)), .03))
 def icicle(c, L, r):   # a fat drip with a waist, its root in the eave
     c.lathe([(0, .05), (r * 1.5, .05), (r * 1.15, -.02), (r * .82, -L * .35), (r * .62, -L * .62), (r * .25, -L * .92), (0, -L)], ('Ice', mottle(14, .2, (.75, .84, .92))), r=.006)
@@ -197,10 +235,12 @@ piece('shell', 'hearth', 1500, [('Cabin_shell', AT(0, 2.5, 0), None)], S=2.5, hi
 def _(c):   # the piers, the lintel course and the chimney breast; its back is against the wall
     for a, b in ((-1.2, -.71), (.71, 1.2)): stones(c, a, b, .13, 1.14, -.32, .32, .2, int(a * 10) + 40)
     stones(c, -1.2, 1.2, 1.14, 1.5, -.32, .32, .18, 8); stones(c, -.95, .95, 1.6, 2.86, -.22, .32, .21, 9)
-@piece('shell', 'chimney', 4200, [('Cabin_shell', AT(0, 3.45, 0), None)], S=3)
-def _(c):
-    stones(c, -.65, .65, -.1, 5.6, -.25, .25, .285, 12, back=.035)
-    c.box((0, 0, 5.54), (1.56, .74, .20), 'Stone3', .07, .004, .010); c.P(lambda x, y, z: np.maximum(rbox(x, y, z, (0, 0, 5.77), (.70, .30, .085), .075) + .02 * noise(x, y, z, 5), .07 - rbox(x, y, z * 0, (0, 0, 0), (.30, .13, 1), .05)), 'Snow', (-.74, .74, -.34, .34, 5.68, 5.88), .01); c.box((0, 0, 5.70), (.64, .30, .05), 'Soot', .02)
+@piece('shell', 'chimney', 5200, [('Cabin_shell', AT(0, 3.45, -.1), None)], S=3)
+def _(c):   # taller than 1.0's (5.6 m), so it shows over the roof from the path; it leans a little. chimney_smoke.gd CHIMNEY is its mouth
+    with c.at(ay=1.3):
+        stones(c, -.65, .65, 0, 6.30, -.25, .25, .29, 12, back=.035)
+        c.box((0, 0, 6.24), (1.52, .74, .17), ('Stone3', mottle(8, .7, (.42, .38, .36))), .07, .004, .012); c.box((0, 0, 6.38), (.74, .42, .13), 'Soot', .04)
+        for g in (-1, 1): c.P(lambda x, y, z, g=g: smax(ell(x, y, z, (g * .56, 0, 6.42), (.25, .40, .13)) - .02 * noise(x + g, y, z, 6), 6.40 - z, .02), 'Snow', (g * .56 - .28, g * .56 + .28, -.42, .42, 6.38, 6.58))
 @piece('shell', 'mantel', 700, [('Cabin_shell', AT(0, 2.59, 0), None)], S=2)
 def _(c):
     g = ('WoodDark', woodtone(0, 30, .4, 2)); c.box((0, 0, 1.49), (2.94, .84, .13), g, .045, .004, .006)
@@ -209,43 +249,80 @@ def _(c):
 def _(c): c.box((0, 2.965, .13), (1.44, .05, 1.02), 'Soot', .01); c.box((0, 2.66, .12), (1.44, .58, .04), 'Soot', .01)
 @piece('shell', 'doorframe', 700, [('Cabin_shell', AT(2.0, -3.1, 0), None)], S=2)
 def _(c):   # fat posts and a lintel over the logs' cut ends; the leaf's own opening stays 1.1 m
-    for g in (-1, 1): c.box((g * .6175, 0, -.01), (.145, .37, 2.20), ('Beam', woodtone(2, 30, .4, g)), .035, .003, .004)
-    c.box((0, 0, 2.140), (1.52, .41, .178), ('Beam', woodtone(0, 30, .4, 3)), .045, .003, .005)
+    for g in (-1, 1): c.box((g * .6175, -.10, -.01), (.150, .19, 2.20), ('TrimGreen', woodtone(2, 30, .34, g)), .035, .003, .004); c.box((g * .6175, .09, -.01), (.145, .20, 2.20), ('Beam', woodtone(2, 30, .4, g)), .035, .003, .004)
+    c.box((0, -.105, 2.140), (1.58, .22, .185), TRIM(3), .045, .003, .005); c.box((0, .095, 2.140), (1.52, .22, .178), ('Beam', woodtone(0, 30, .4, 3)), .045, .003, .005)
 
 # ---- the porch roof
-PORCH = lambda up, z=4.25: AT(0, -z, up) @ RX(.18)
-planks('Cabin_porch', 'porch', 'porchplank', 2.3, .738, .12, [PORCH(2.62)])
-piece('porch', 'snowporch', 1800, [('Cabin_porch', PORCH(2.775, 4.27), None)], S=5)(lambda c: snowroof(c, 9.1, 2.34, .19, .105, -1))
-ice_run('Cabin_porch', 'porch', 'pice', -4.35, 4.35, -5.42, 2.565, .2)
+for x0, x1, y0, n in ((-4.5, -.45, -5.38, 6), (-.45, 4.5, -4.80, 7)):   # under the gable the boards stop behind its truss
+    w = (x1 - x0) / n; L = round((-3.12 - y0) / math.cos(.18), 3)
+    P = [('Cabin_porch', AT(x0 + (i + .5) * w, (y0 - 3.12) / 2, porch_top((y0 - 3.12) / 2) - .061) @ RX(.18) @ RZ(pi / 2 + pi * int(rng.integers(2))), any_of('RoofA', 'RoofB')) for i in range(n)]
+    for v in range(2): piece('porch', 'porchplank%d_%d' % (n, v), 170, P[v::2])(lambda c, v=v, w=w, L=L: board(c, L, w - .012, .12, v * 4.1 + L, 'RoofA', .5, .035))
+g_in = lambda x: float(gable_top(x)) - .11   # the gable roof's underside
+@piece('porch', 'gableroof', 1500, [('Cabin_porch', Matrix.Identity(4), None)], S=3)
+def _(c):   # boards running down each side, trimmed where they meet the roof behind
+    for g in (-1, 1):
+        def d(x, y, z, g=g):
+            t = (z - gable_top(x) + .055) * math.cos(math.atan(GP)); e = np.abs(t) - .055 + .010 * bump(np.abs((y / .26) % 1 - .5) * .26, .13, .010)
+            return np.maximum(np.maximum(np.maximum(e, (under(y) - .09 - z) * .9), np.maximum(GFRONT - y, y + .6)), np.maximum(-g * (x - GX) - .01, np.abs(x - GX) - GHALF))
+        c.P(d, ('RoofA' if g < 0 else 'RoofB', woodtone(0, 34, .5, g)), (min(GX, GX + g * GHALF), max(GX, GX + g * GHALF), GFRONT, -.6, 2.35, 3.65))
+@piece('porch', 'gabletrim', 700, [('Cabin_porch', Matrix.Identity(4), None)], S=2.5)
+def _(c):
+    for g in (-1, 1): bar(c, (GX - g * .02, GFRONT - .025, float(gable_top(GX)) - .075), (GX + g * (GHALF + .03), GFRONT - .025, GEAVE - .085), .215, .07, TRIM(g))
+    c.box((GX, GFRONT - .035, float(gable_top(GX)) - .27), (.20, .09, .27), TRIM(4), .03)
+    z = porch_top(-5.38) - .055; bar(c, (-4.56, -5.405, z), (GX - GHALF + .06, -5.405, z), .19, .065, TRIM(6))
+    for g, y in ((-1, -5.42), (1, -4.95)): bar(c, (g * 4.545, -3.45, porch_top(-3.45) - .06), (g * 4.545, y, porch_top(y) - .06), .19, .07, TRIM(8 + g), up=(1, 0, 0))
+T = lambda i, ax=0: ('Timber', woodtone(ax, 30, .48, i * 1.7))
+def peg(c, x, z, y=POST_Y - .115): c.rod((x, y + .03, z), (x, y - .012, z), .017, 'LogEnd', .014)
+@piece('porch', 'truss', 5200, [('Cabin_porch', Matrix.Identity(4), None)], S=2.4)
+def _(c):   # the beams the posts carry, and the open gable on them
+    bar(c, (-4.47, POST_Y, 2.34), (-.30, POST_Y, 2.34), .20, .18, T(1), .03, sag=.005); bar(c, (GX - 2.40, POST_Y, 2.34), (GX + 2.40, POST_Y, 2.34), .22, .22, T(2), .03, sag=.005)
+    for i, (x, g) in enumerate(((-4.25, 1), (-.25, -1), (-.25, 1), (4.25, -1))): bar(c, (x + g * .06, POST_Y, 1.80), (x + g * .50, POST_Y, 2.28), .11, .11, T(3 + i), .022, sag=.003); peg(c, x + g * .16, 1.91, POST_Y - .06); peg(c, x + g * .42, 2.20, POST_Y - .06)
+    for i, x in enumerate((-4.12, -.25, 4.12)): bar(c, (x, -3.10, 2.35), (x, -4.95, 2.35), .14, .13, T(8 + i), .025, up=(0, 0, 1))
+    for g in (-1, 1):
+        bar(c, (GX - g * .04, POST_Y, g_in(GX) - .08), (GX + g * 2.38, POST_Y, g_in(GX + 2.38) - .08), .17, .18, T(12 + g), .028, sag=.004)
+        bar(c, (GX + g * .74, POST_Y, 2.42), (GX + g * 1.16, POST_Y, g_in(GX + 1.16) - .13), .12, .12, T(15 + g), .022, sag=.003); peg(c, GX + g * .74, 2.36); peg(c, GX + g * 2.15, 2.36)
+    bar(c, (GX, POST_Y, 2.42), (GX, POST_Y, g_in(GX) - .02), .20, .20, T(18), .03, sag=.004); peg(c, GX - .045, 2.35); peg(c, GX + .045, 2.35)
+    for i in range(17):   # the gable's back boards
+        x = GX - 2.24 + i * .28; h = g_in(GX + abs(x - GX) + .14) + .05 - 2.36
+        if h > .04: c.box((x, -4.865, 2.36), (.274, .05, h), ('RoofB', woodtone(2, 34, .5, i * 1.3)), .012, .002, .002)
+@piece('porch', 'post', 620, [('Cabin_porch', AT(x, POST_Y, 0) @ RZ(t), None) for x, t in zip(POSTS, (0, pi, pi / 2))], S=2)
+def _(c): c.box((0, 0, .50), (.20, .20, 1.75), T(21, 2), .03, .003, .006)
+@piece('porch', 'foot', 1500, [('Cabin_porch', AT(x, POST_Y, .07) @ RZ(t), None) for x, t in zip(POSTS, (0, pi / 2, pi))], S=1.6)
+def _(c):   # fieldstones laid round the post's foot, snow on their shoulders
+    c.box((0, 0, 0), (.32, .32, .45), ('Mortar', mottle(20, .3)), .04)
+    for k, (a, z, w, h, R0) in enumerate(((.35, .13, .40, .27, .135), (2.10, .10, .34, .21, .145), (3.55, .14, .39, .28, .130), (5.05, .11, .36, .23, .145),   # four big ones, no two alike
+                                          (1.15, .335, .39, .22, .118), (2.80, .315, .31, .25, .125), (4.10, .345, .36, .19, .115), (5.70, .320, .34, .24, .125))):
+        with c.at((R0 * math.cos(a), R0 * math.sin(a), z), ax=(-7, 5, -3, 8)[k % 4], ay=(5, -8, 9, -4, -6, 7, -3, 10)[k], az=math.degrees(a) + 90): c.P(lambda x, y, z, w=w, h=h, k=k: rbox(x, y, z, (0, 0, 0), (w / 2, .10, h / 2), .052) - .022 * noise(x + k * 3, y, z + k, 6) - .006 * noise(x + k, y, z, 19), (STONE[(k * 3 + k // 4) % 4], mottle(11, .5)), (-w / 2 - .03, w / 2 + .03, -.13, .13, -h / 2 - .03, h / 2 + .03))
+    c.P(lambda x, y, z: np.maximum(ell(x, y, z, (0, 0, .43), (.225, .215, .095)) - .014 * noise(x, y, z, 14), .425 - z), 'Snow', (-.25, .25, -.24, .24, .41, .55))
+ice_run('Cabin_porch', 'porch', 'pice', -4.4, -3.2, -5.415, porch_top(-5.38) - .135, .17); ice_run('Cabin_porch', 'porch', 'gice', -1.6, -.62, -5.415, porch_top(-5.38) - .135, .17)
 
 # ---- the front door: hinge at x 0, spans +x, its outside faces -Y
 @piece('door', 'door', 5200, [('Item_door', Matrix.Identity(4), None)], S=1.1, vox=.0034)
 def _(c):
-    W, DH = 1.1, 2.15
-    for i in range(5): c.box(((i + .5) * W / 5, 0, .004), (W / 5 - .004, .072, DH - .01), (('DoorWood', 'DoorWood2')[i % 2], woodtone(2, 60, .45, i * 2.1)), .018, .0015, .002)
-    c.box((W / 2, .002, .015), (W - .03, .034, DH - .04), 'DoorWood', .005)   # no light between the boards
-    g = ('DoorWood2', woodtone(0, 60, .45, 4))
+    W, DH = 1.1, 2.15; worn = lambda i: (lambda x, y, z: woodtone(2, 60, .38, i * 2.1)(x, y, z) * tone(len(x), (.62, .55, .46), .8 * ss(noise(x + i, y, z, 21) + 1.0 - z / .16, .1, .9)))   # boots have scuffed its foot
+    for i in range(5): c.box(((i + .5) * W / 5, 0, .004), (W / 5 - .004, .072, DH - .01), (('DoorGreen', 'DoorGreen2')[i % 2], worn(i)), .018, .0015, .002)
+    c.box((W / 2, .002, .015), (W - .03, .034, DH - .04), 'DoorGreen', .005)   # no light between the boards
+    g = ('DoorGreen2', woodtone(0, 60, .38, 4))
     for z in (.45, 1.65): c.box((W / 2, .050, z - .065), (1.0, .036, .13), g, .015)
     with c.at((W / 2, .049, 1.05), ay=-math.degrees(math.atan2(1.08, .95))): c.box((0, 0, -.05), (1.30, .030, .10), g, .014)
-    for z in (.45, 1.65):
+    for z in (.45, 1.985):
         c.rod((.03, -.040, z), (.50, -.040, z), .024, 'Iron', .016); c.torus((.55, -.040, z), .036, .012, 'Iron', axis=1); [c.ball((x, -.062, z), .015, 'Iron') for x in (.08, .26, .42)]
     c.box((W - .125, -.042, .93), (.11, .022, .16), 'Iron', .010); c.ball((W - .12, -.078, 1.0), .042, 'Brass'); c.ball((W - .12, .070, 1.0), .042, 'Brass'); c.rod((W - .12, -.07, 1.0), (W - .12, .06, 1.0), .018, 'Brass')
-    r = np.random.default_rng(3)
-    with c.at((W / 2, -.075, 1.62)):
-        q = ('Wreath', mottle(60, .45)); c.torus((0, 0, 0), .20, .042, q, axis=1)
-        for i in range(120): a = i * tau / 120; e = a + r.uniform(.5, 1.3) * (1 if i % 2 else -1); p = (.20 * math.cos(a), -.014, .20 * math.sin(a)); l = r.uniform(.05, .085); c.rod(p, (p[0] + l * math.cos(e), -.014 - r.uniform(0, .05), p[2] + l * math.sin(e)), .015, q, .006, k=.003)
-        for i in range(9): a = i * tau / 9 + .3; c.ball((.20 * math.cos(a), -.062, .20 * math.sin(a)), .020, 'Berry')
-        for g in (-1, 1): c.ball((g * .052, -.066, -.205), (.055, .022, .034), 'Bow', .006); c.rod((g * .012, -.06, -.22), (g * .055, -.058, -.33), .017, 'Bow', .022)
-        c.ball((0, -.078, -.205), .022, 'Bow')
+    with c.at((W / 2, 0, 1.62), ay=45):   # a small pane, set through the boards
+        for g in (-1, 1): c.box((g * .145, 0, -.170), (.05, .165, .34), ('TrimGreen', woodtone(2, 60, .3, g)), .014); c.box((0, 0, g * .145 - .025), (.34, .165, .05), ('TrimGreen', woodtone(0, 60, .3, g)), .014)
+        c.box((0, 0, -.125), (.25, .125, .25), 'DoorGlow', .004); c.box((0, 0, -.125), (.022, .145, .25), 'TrimGreen', .006); c.box((0, 0, -.011), (.25, .145, .022), 'TrimGreen', .006)
 
 # ---- window frames: origin at the middle of the opening's foot, in the wall's middle, the outside to -Y (inn_dress.gd _windows)
-for tag, w, h in (('w130', 1.3, 1.05), ('w100', 1.0, .85)):
-    def _(c, w=w, h=h):
-        g, u = ('Beam', woodtone(0, 34, .4, w)), ('Beam', woodtone(2, 34, .4, w))
-        c.box((0, 0, -.07), (w + .22, .31, .10), g, .032, .003, .003); c.box((0, 0, h - .025), (w + .22, .31, .10), g, .032, .003, .003); c.box((0, 0, h / 2 - .032), (w, .26, .064), g, .024)
-        for x in (-w / 2 - .025, w / 2 + .025): c.box((x, 0, -.05), (.095, .29, h + .10), u, .030, .003, .003)
-        c.box((0, 0, 0), (.072, .26, h), u, .026); c.box((0, .215, -.032), (w + .32, .21, .042), g, .018)
-    piece('windows', 'frame_' + tag, 1500, [('Cabin_window_' + tag, Matrix.Identity(4), None)], S=1.4)(_)
+# lo, hi: how far its sill and lintel reach past the opening, to the logs' cut rows (inn_dress.gd HEAD_AT)
+for tag, w, h, bars, lo, hi in (('w200', 2.0, 1.05, 3, .17, .20), ('w130', 1.3, 1.05, 2, .07, .075), ('w100', 1.0, .85, 2, .07, .075)):
+    def _(c, w=w, h=h, bars=bars, lo=lo, hi=hi):
+        b, u = ('Beam', woodtone(0, 34, .4, w)), ('Beam', woodtone(2, 34, .4, w)); G, U = ('TrimGreen', woodtone(0, 34, .34, w)), ('TrimGreen', woodtone(2, 34, .34, w))
+        for y, d, a, e in ((-.085, .17, G, .26), (.075, .16, b, .20)): c.box((0, y, -lo), (w + e, d, lo + .03), a, .032, .003, .003); c.box((0, y, h - .025), (w + e, d, hi + .025), a, .032, .003, .003)
+        c.box((0, 0, h / 2 - .022), (w, .10, .044), G, .018)
+        for x in (-w / 2 - .025, w / 2 + .025): c.box((x, -.08, -.05), (.10, .15, h + .10), U, .030, .003, .003); c.box((x, .07, -.05), (.095, .15, h + .10), u, .030, .003, .003)
+        for i in range(1, bars): c.box((-w / 2 + w * i / bars, 0, 0), (.066, .16, h), U, .024)
+        c.box((0, .215, -.032), (w + .32, .21, .042), b, .018)
+    piece('windows', 'frame_' + tag, 2000 if w > 1.5 else 1500, [('Cabin_window_' + tag, Matrix.Identity(4), None)], S=1.4)(_)
 
 @piece('small', 'pegrail', 3000, [('Cabin_pegrail', Matrix.Identity(4), None)], S=.6, vox=.0032)
 def _(c):   # the rail by the door (facing -Y here), Ada's scarf and a wool hat
@@ -261,16 +338,18 @@ def _(c):   # the rail by the door (facing -Y here), Ada's scarf and a wool hat
 def _(c):
     t = lambda a: ('WoodDark', woodtone(a, 20)); c.box((0, -5.2, -.19), (8.9, .10, .26), t(0), .035, .003, .006); [c.box((g * 4.42, -4.2, -.19), (.10, 2.05, .26), t(1), .035, .003, .006) for g in (-1, 1)]
 @piece('small', 'slats', 1300, [('Cabin_shelter', Matrix.Identity(4), None)], S=1.6)
-def _(c):   # the woodpile's sides, its middle on the origin
+def _(c):   # the woodpile's sides, its middle on the origin: narrower than 1.0's, it stands across the porch's end (inn_dress.gd WOODPILE_AT)
     for k in range(4):
         z = .22 + k * .27; a, b = ('Plank', 'Plank2') if k % 2 else ('Plank2', 'Plank')
-        c.box((0, .5, z - .07), (1.88, .040, .14), (a, woodtone(0, 40, .45, k)), .017); [c.box((g * .94, .02, z - .07), (.040, .97, .14), (b, woodtone(1, 40, .45, k)), .017) for g in (-1, 1)]
+        c.box((0, .43, z - .07), (1.30, .040, .14), (a, woodtone(0, 40, .45, k)), .017); [c.box((g * .665, .0, z - .07), (.040, .86, .14), (b, woodtone(1, 40, .45, k)), .017) for g in (-1, 1)]
 
 
 # ---------------------------------------------------------------- build
 VIEWS = {'out': ((9, -15, 4.5), (0, 0, 1.6)), 'porch': ((-2.5, -9.5, 1.7), (1.5, -3.5, 1.4)), 'back': ((-8, 11, 5), (0, 0, 2)), 'in': ((2.5, -2.4, 1.7), (-.8, 2.6, 1.1)), 'hearth': ((.4, -.6, 1.6), (.1, 2.7, 1.0)),
          'indoor': ((-1.0, 1.6, 1.6), (1.6, -2.9, 1.2)), 'door': ((2.0, -6.3, 1.5), (2.0, -3.1, 1.2)), 'corner': ((6.6, -5.4, 1.8), (4.2, -3.0, 1.3)), **{'f%d' % i: ((12.5 + 5.1 * i + 1.7, -3.4, 1.7), (12.5 + 5.1 * i + 1.7, 0, .55)) for i in range(9)}, 'small': ((10.2, -2.2, .6), (10.2, 0, .1))}
-NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95)}   # the peg rail's wool, which 1.0 built in code
+NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95),
+       'RoofA': (0x5F4A3A, .85), 'RoofB': (0x6B5442, .85), 'DeckA': (0x85735F, .85), 'DeckB': (0x776653, .85), 'Timber': (0xA8743F, .8), 'TrimGreen': (0x35523C, .8),   # the outside of 2026-12-28
+       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6)}   # the peg rail's wool, which 1.0 built in code
 
 def source_colours():   # name -> (linear rgb, roughness, metallic), read off the 1.0 models: one place holds the colours
     out = {k: (tuple(rgb(h)), r, 0.0) for k, (h, r) in NEW.items()}
@@ -350,7 +429,7 @@ def export(file, nodes, COL, pivots, t0):
     tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in all_ if o.type == 'MESH'}
     only(*all_); path = os.path.join(OUT, file + '.glb'); bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
     b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]; j = json.loads(b[20:20 + n]); rest = b[20 + n:]   # the slot's colour multiplies the shared map: the exporter only writes one or the other
-    for m in j['materials']: q = m['name'].split('@')[0]; m['name'] = q.split(':')[-1]; m['pbrMetallicRoughness']['baseColorFactor'] = [*COL[q][0], 1]
+    for m in j['materials']: q = m['name'].split('@')[0]; m['name'] = q.split(':')[-1]; m['pbrMetallicRoughness']['baseColorFactor'] = [*COL[q][0], 1]; m.update({'emissiveFactor': [.95, .50, .16]} if q == 'DoorGlow' else {})
     s = json.dumps(j, separators=(',', ':')).encode(); s += b' ' * (-len(s) % 4); open(path, 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 20 + len(s) + len(rest), len(s), 0x4E4F534A) + s + rest)
     print('CABIN CLAY OK: %s, %d nodes, %d triangles %s, %.0f s' % (file, len(nodes), sum(tris.values()), {k: v for k, v in tris.items() if '/' not in k and v > 4000}, time.time() - t0), flush=True)
 

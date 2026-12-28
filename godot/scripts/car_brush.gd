@@ -1,15 +1,15 @@
 class_name CarBrush
 extends Node
-## The snow brush clipped inside the car's tail door (build_car.py `SnowBrush` on the `Gate`), a child of drive_car. Open
-## the trunk and E takes it (a carried thing, `n.brush`: Hands holds a copy of the model by its foam grip). Hold E or left click
-## on the car to sweep: the snow on the roof, hood, wings and bumpers (meshes with the material 'Snow') goes where the brush
+## The snow brush clipped inside the pickup's tailgate (build_car.py `SnowBrush` on the `Gate`), a child of drive_car. Drop
+## the tailgate and E takes it (a carried thing, `n.brush`: Hands holds a copy of the model by its foam grip). Hold E or left click
+## on the car to sweep: the snow on the roof, hood and bed (meshes with the material 'Snow') goes where the brush
 ## passes, through a top-down map in car-local x/z (car_snow.gdshader), and so does the snow on any pane of glass it
-## crosses (CarParts.brush_glass). E at the open door clips it back. The swept map is the night's: a new night's snow
+## crosses (CarParts.brush_glass). E at the open tailgate clips it back. The swept map is the night's: a new night's snow
 ## covers the car again,
 ## and through the night it slowly snows on what was swept while the car stands (Winter.fallen).
 
-const BOX := Vector4(-1.0, -2.3, 2.0, 4.6)   ## car-local x0, z0, width, depth the map covers
-const RES := Vector2i(80, 184)               ## 2.5 cm cells
+const BOX := Vector4(-1.0, -2.1, 2.0, 4.7)   ## car-local x0, z0, width, depth the map covers
+const RES := Vector2i(80, 188)               ## 2.5 cm cells
 const SWEEP := "Hold E: brush the snow off"
 const REACH := 2.4                           ## m from the eye
 const R := 0.13                              ## m, half the brush head's sweep
@@ -23,7 +23,7 @@ var swept := 0                    ## cells swept, for the check
 var _img: Image
 var _tex: ImageTexture
 var _dirty := false
-var _model_brush: Node3D          ## the one on the door
+var _model_brush: Node3D          ## the one on the tailgate
 var _held_pivot: Node3D
 var _t := 0.0
 var _stroke_in := 0.0
@@ -68,7 +68,7 @@ func _ready() -> void:
 		u.label = _label
 		u.used.connect(func(_p): _take_or_clip())
 		car.add_child.call_deferred(u)   # this is a plain Node: under it the prompt would sit at the world's origin
-		u.cover(car, AABB(Vector3(-0.27, 0.52, 1.62), Vector3(0.62, 0.33, 0.14)), _model_brush)
+		u.cover(car, AABB(Vector3(-0.28, 0.88, 2.17), Vector3(0.62, 0.28, 0.17)), _model_brush)
 	Hands.carried["brush"] = {"has": func(): return GameState.n.get("brush", false) == true, "build": _build_held, "name": "Snow brush"}
 
 

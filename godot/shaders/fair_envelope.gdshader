@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_always;
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "mist.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float day = 0.0;
@@ -26,5 +27,5 @@ void fragment() {
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * 0.12 * length(VERTEX);
-	FOG = vec4(fogc, min(1.0 - exp(-haze * haze), 0.65));
+	FOG = misted(vec4(fogc, min(1.0 - exp(-haze * haze), 0.65)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
 }

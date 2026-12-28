@@ -2,25 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmbkgg243a888"
-path.bptc="res://.godot/imported/keeper_car_Cabin_cloth_n80.png-096db15ad571b62dae8cee68e55b0457.bptc.ctex"
+uid="uid://p42nccyr2h1s"
+path="res://.godot/imported/clay_geese_GeeseClay.webp-8621cb5d274746a44b0961d1805d2a0f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "291cffc8aa5c93902182b61f3a2e925f"
+"md5": "0e445f5797d2830bd574c1c24e9211be"
 }
 
 [deps]
 
-source_file="res://assets/models/keeper_car_Cabin_cloth_n80.png"
-dest_files=["res://.godot/imported/keeper_car_Cabin_cloth_n80.png-096db15ad571b62dae8cee68e55b0457.bptc.ctex"]
+source_file="res://assets/models/clay_geese_GeeseClay.webp"
+dest_files=["res://.godot/imported/clay_geese_GeeseClay.webp-8621cb5d274746a44b0961d1805d2a0f.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
