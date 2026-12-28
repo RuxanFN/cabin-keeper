@@ -13,6 +13,7 @@ static func run(inn: Node3D, player: Node3D) -> String:
 	var keep_w := Wake.inst
 	GameState.g = GameState.fresh_game()
 	GameState.n = GameState.fresh_night()
+	(inn.get_node("PorchSnow") as PorchSnow).reset_snow()   # an earlier part may have shovelled it
 	var why := await _run(tree, inn, player)
 	Engine.time_scale = keep_speed
 	if Wake.inst and Wake.inst != keep_w:
@@ -20,6 +21,7 @@ static func run(inn: Node3D, player: Node3D) -> String:
 	Wake.inst = keep_w
 	GameState.g = keep_g
 	GameState.n = keep_n
+	(inn.get_node("PorchSnow") as PorchSnow).reset_snow()
 	player.global_position = keep_at
 	tree.call_group("cooking", "show_shelves")
 	tree.call_group("night_flow", "_apply_power")
@@ -198,6 +200,10 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			var bad := await _fire(tree)
 			if bad != "":
 				return bad
+		elif job == "shoveled":
+			var bad := await _shovel(tree, inn, tut)
+			if bad != "":
+				return bad
 		elif job == "keys":
 			var bad := await _keys(tree, tut)
 			if bad != "":
@@ -250,6 +256,9 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			return "wake: the inn loaded after '%s' does not look it" % job
 		if Wake.did("fire") and (Wake.power() != 1.0 or GameState.n.fire <= 0.0):
 			return "wake: loaded after '%s' with power %s and fire %s" % [job, Wake.power(), GameState.n.fire]
+	var kept := await _broom(tree, inn)
+	if kept != "":
+		return "wake: " + kept
 	if int(g.coins) != 0 or int(g.stock) != 8 or g.shelves.size() != 4 or not g.bag.is_empty() or "groceries" in g.togo:
 		return "wake: the shopping ended with %s coins, stock %s, shelves %s, bag %s, carried %s" % [g.coins, g.stock, g.shelves, g.bag, g.togo]
 	# an old save halfway the old tutorial: its inn is warm and stocked, the rest is still to do
@@ -307,6 +316,67 @@ static func _fire(tree: SceneTree) -> String:
 	w.use_hearth()
 	if not await _until(tree, 12.0, func(): return Wake.did("fire") and idle.call()):
 		return "wake: the match lit nothing"
+	return ""
+
+
+## The snow: a few bites do not do it, the slip goes from the porch to the path, and with enough of both dug it is done, and stays known.
+static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
+	var ps := inn.get_node("PorchSnow") as PorchSnow
+	var said := []
+	for i in 400:
+		var area := Wake.inst.snow_left()
+		if area == "":
+			break
+		if area not in said:
+			said.append(area)
+			if tut and not TutorialSteps.ada(tut).any(func(r): return r.key == "shoveled" and String(r.text).contains(area) and not r.done.call()):
+				return "wake: with the %s to shovel the slip says %s" % [area, TutorialSteps.ada(tut).filter(func(r): return r.key == "shoveled")]
+		if Wake.did("shoveled"):
+			return "wake: the shovelling was done with the %s still under snow" % area
+		var at := ps.deepest(area)
+		ps.shovel_at(at, i * 0.7)
+		if i % 10 == 0:
+			await _frames(tree, 1)
+	await _frames(tree)
+	print("wake: shovelled in %d bites, porch %.2f, path %.2f" % [int(GameState.n.get("scoops", 0)), ps.clear_area.porch, ps.clear_area.path])
+	if said != ["porch", "path"] or not Wake.did("shoveled") or not GameState.g.learned.get("snow", false):
+		return "wake: shovelled %s, done %s, known %s" % [said, Wake.did("shoveled"), GameState.g.learned.get("snow")]
+	return ""
+
+
+## The broom, once all is swept: it comes into your hands without a jump, its sleeves end outside the picture, it stays there, and it rubs out wet prints.
+static func _broom(tree: SceneTree, inn: Node3D) -> String:
+	var w := Wake.inst
+	var h := w._hands()
+	var was := Transform3D(Basis.from_euler(Vector3(0.3, 0.5, 0.2)).scaled(Vector3.ONE * Hands.ARM_SCALE), Vector3(0.1, -0.1, -0.5))
+	GameState.n["broom"] = true
+	h.hand_over("broom", was)
+	var arm := w._arm_r
+	if arm.global_position.distance_to(was.origin) > 0.01 or arm.global_basis.orthonormalized().get_rotation_quaternion().angle_to(was.basis.orthonormalized().get_rotation_quaternion()) > 0.05:
+		return "the hand jumped from %s to %s as it took the broom" % [was.origin, arm.global_position]
+	if not await _until(tree, 2.0, func(): return arm.find_children("*", "HandEase", false, false).is_empty()):
+		return "the hand never settles on the broom"
+	await _frames(tree)
+	for a: Node3D in [w._arm_r, w._arm_l]:
+		var joints := a.get_node(^"Joints") as FpArm
+		var end := joints.global_transform * joints.get_bone_global_pose(FpArm.AT.size() - 1) * Vector3(0, 0, FpArm.END - FpArm.ELBOW)
+		var tall := tan(deg_to_rad(h._cam.fov) * 0.5) * absf(end.z)
+		if end.z < 0.0 and absf(end.y) < tall and absf(end.x) < tall * h._cam.get_viewport().get_visible_rect().size.aspect():
+			return "the sleeve on the broom ends in the picture at %s" % end
+	var wet: WetPrints = NpcPrints._inst.wet
+	for i in 40:
+		wet.mark("boot", WetPrints.DOOR.x, WetPrints.DOOR.z - 0.4, 0.0)
+	var count := func() -> int: return wet._decals.filter(func(d): return d.visible).size()
+	var before: int = count.call()
+	for i in 12:   # one push over them
+		wet.wipe(Vector3(WetPrints.DOOR.x, 0, WetPrints.DOOR.z - 0.6 + 0.04 * i), Vector2(0, 1), 0.04)
+	if before == 0 or count.call() > before / 4:
+		return "the broom went over %d wet prints and left %d" % [before, count.call()]
+	if w.dust != null or h.held_key_now() != "broom" or not GameState.n.broom:
+		return "the broom did not stay in hand (%s, dust %s)" % [h.held_key_now(), w.dust]
+	w.put_back()
+	if not await _until(tree, 4.0, func(): return HandMove.running == 0) or not w._broom.visible or GameState.n.broom:
+		return "the broom did not go back to its corner"
 	return ""
 
 

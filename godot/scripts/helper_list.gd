@@ -156,8 +156,7 @@ func _step(dt: float) -> void:
 	if not stamping() and _v != null and same and absf(_at - _v.cur) > 0.001:   # skipped, or another job came first
 		_at = move_toward(_at, _v.cur, dt / SLIDE)
 	_still += dt
-	if not is_instance_valid(HangSign.up):
-		_say_t += dt
+	_say_t += dt
 	_open_t = maxf(0.0, _open_t - dt)
 	folded = _v != null and _v.rows.size() > 1 and _still > FOLD and not stamping() and _open_t <= 0.0
 	_f = move_toward(_f, 1.0 if folded else 0.0, dt / 0.3)
@@ -338,7 +337,7 @@ func _draw_over() -> void:
 	var i: int = pose[0]
 	var fr := FRAME * k
 	_over.draw_texture_rect_region(_pic("helper_cat"), Rect2(at * k, fr), Rect2(Vector2(i % 10, i / 10) * fr, fr), Color(1, 1, 1, minf(1.0, _cat_in * 3.0)))
-	if _say_t < SAY and _cat_in >= 1.0 and not is_instance_valid(HangSign.up):
+	if _say_t < SAY and _cat_in >= 1.0:
 		_bubble(-37.0, maxf(3.0 - Y, foot - 40.0 - pose[1]))
 
 

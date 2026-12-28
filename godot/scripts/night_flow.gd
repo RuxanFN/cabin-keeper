@@ -349,7 +349,6 @@ func open_for_the_night() -> void:
 		return
 	GameState.n.open = true
 	if Wake.on() and not Wake.did("open"):
-		HangSign.drop(self, "The inn is open")
 		Wake.finish("open")
 	Sfx.play("wood")
 	if not GameState.tut_active(): _toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")

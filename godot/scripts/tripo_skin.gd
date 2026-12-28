@@ -178,6 +178,9 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 		a.ra = du[int(du.size() * 0.85)] if du.size() > 8 else 0.08
 		a.rm = maxf(a.ra, dm[int(dm.size() * 0.85)] if dm.size() > 8 else 0.08)
 	var neck_y := (person.find_child("Head", true, false) as Node3D).position.y
+	var hair: Image = (src.surface_get_material(0) as BaseMaterial3D).albedo_texture.get_image() if String(src.resource_path).contains(LONG_HAIR) else null
+	if hair and hair.is_compressed():
+		hair.decompress()
 	var out := ArrayMesh.new()
 	var ankle: float = foot.ankle
 	var soles := []
@@ -240,6 +243,8 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			if a.a >= 0 and a.el >= 0:
 				_soften(vs, arr[Mesh.ARRAY_INDEX], bo, we, per, xf, a.s, a.ra, [a.a, a.el], idx.Torso)
 		_ease(vs, arr[Mesh.ARRAY_INDEX], bo, we, per)
+		if hair:
+			_long_hair(vs, arr[Mesh.ARRAY_INDEX], arr[Mesh.ARRAY_TEX_UV], hair, bo, we, per, xf, idx, neck_y)
 		if sway:
 			sway.loosen(vs, xf, bo, we, per, hang, idx)
 		arr[Mesh.ARRAY_BONES] = bo
@@ -328,6 +333,53 @@ func _arm_bones(idx: Dictionary) -> Array:
 		var hd := el + (person.find_child("Hand" + k, true, false) as Node3D).position
 		out.append({"s": sh, "e": el, "h": hd, "a": idx.get("Arm" + k, -1), "el": idx.get("Elbow" + k, -1), "ra": 0.0, "rm": 0.0})
 	return out
+
+
+## Hair that hangs past the shoulders: stage3 gave it to the head above the neck and to the body below, so a turned head wrung
+## all of it within a hand's breadth, and it opened into holes. It turns less and less from the cheeks down to its tips instead,
+## evenly along its own surface: it is grown together with the coat and the scarf, and a turn by height alone tore it off them.
+## The coat (green, as every keeper with long hair is built) and the face stay as they are.
+const LONG_HAIR := "granddaughter"
+static func _long_hair(vs: PackedVector3Array, ix: PackedInt32Array, uv: PackedVector2Array, im: Image, bo: PackedInt32Array, we: PackedFloat32Array, per: int, xf: Transform3D, idx: Dictionary, neck_y: float) -> void:
+	var at := {}   # position -> node: the vertices either side of a texture seam move as one
+	var node := PackedInt32Array()
+	node.resize(vs.size())
+	var on := PackedFloat32Array()   # a node's share of the head, ...
+	var free := PackedByteArray()    # ... and whether it is to be found
+	for v in vs.size():
+		var p := xf * vs[v]
+		var c := im.get_pixel(posmod(int(uv[v].x * im.get_width()), im.get_width()), posmod(int(uv[v].y * im.get_height()), im.get_height()))
+		var loose := p.y > neck_y - 0.24 and p.y < neck_y + 0.14 and not (c.h > 0.2 and c.h < 0.6) and not (p.z > 0.0 and absf(p.x) < 0.12 and p.y > neck_y - 0.03)
+		var key := vs[v].snapped(Vector3.ONE * 0.0005)
+		if not at.has(key):
+			at[key] = on.size()
+			on.append(smoothstep(neck_y - 0.24, neck_y + 0.14, p.y))
+			free.append(1)
+		node[v] = at[key]
+		if not loose:
+			free[node[v]] = 0
+			on[node[v]] = 0.0
+			for k in per:
+				if bo[v * per + k] == idx.Head:
+					on[node[v]] += we[v * per + k]
+	var nb := {}
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var a := node[ix[t + e]]
+			for b: int in [node[ix[t + (e + 1) % 3]], node[ix[t + (e + 2) % 3]]]:
+				if free[a] and a != b:
+					if not nb.has(a):
+						nb[a] = {}
+					nb[a][b] = true
+	for _r in 30:   # in place, so each round already uses the round's own new values
+		for a: int in nb:
+			var sum := 0.0
+			for b: int in nb[a]:
+				sum += on[b]
+			on[a] = sum / nb[a].size()
+	for v in vs.size():
+		if free[node[v]]:
+			_write({idx.Head: on[node[v]], idx.Torso: 1.0 - on[node[v]]}, bo, we, v, per)
 
 
 ## stage3 weights the arm by its span across the T-pose, so hair, a collar or a pack strap sitting by the shoulder moved

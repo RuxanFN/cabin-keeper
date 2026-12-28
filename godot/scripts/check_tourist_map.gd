@@ -68,4 +68,7 @@ func _run(m: TouristMap) -> String:
 		return "M did not fold the map away (open %s, k %.2f)" % [m.open, m.k]
 	if GameState.ui_open or m.rig.visible:
 		return "the map is down but the game still thinks it is up"
+	m.open_map(true)   # off the stand: a look, and it is put away
+	if not await _until(func(): return m.k >= 1.0) or not await _until(func(): return not m.open and m.k <= 0.0) or GameState.ui_open:
+		return "the first map did not go away by itself (open %s, k %.2f)" % [m.open, m.k]
 	return ""

@@ -265,7 +265,9 @@ func _serve() -> void:
 			v.note("The porch can't take another crate yet." if v.crates_owed() >= Visitors.CRATE_MAX else "Not enough coins for a crate.")
 		return
 	if kind == "clothing":
-		add_child(WardrobeScreen.new())
+		var ws := WardrobeScreen.new()
+		ws.shop = true
+		add_child(ws)
 		return
 	get_tree().call_group("hud", "open_shop", title, EAST[kind] if EAST.has(kind) else STOCK.get(kind, ITEMS))
 

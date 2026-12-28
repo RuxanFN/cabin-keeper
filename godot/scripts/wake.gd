@@ -6,7 +6,8 @@ extends Node3D
 ## comes back as it was after the last finished one. Every other night, and in an old save, `on()` is false and nothing here is there.
 ## The list on the screen is tutorial.gd's; the shopping is shop_basket.gd's.
 
-const JOBS := ["hello", "fire", "swept", "keys", "envelope", "bought", "stocked", "cooked", "open"]
+const JOBS := ["hello", "fire", "swept", "shoveled", "keys", "envelope", "bought", "stocked", "cooked", "open"]
+const SHOVELED := 0.7                               ## how much of the porch and of the path has to be clear
 const COINS := 20                                   ## Ada's envelope: exactly the four groceries
 const LOG_AT := Vector3(1.02, 0.07, -1.62)          ## the last log, on the floor by the hearth
 const FIREBOX := Vector3(-0.12, 0.33, -2.62)
@@ -21,6 +22,7 @@ const STROKE := 0.92                                ## s for one push of the bro
 const PUSH := 0.46                                  ## the part of it going forward, ...
 const DOWN := Vector2(0.03, 0.42)                   ## ... and the part of it on the floor: the head goes round in one loop
 const HEAD := Vector2(0.17, 0.12)                   ## m the broom's head is to each side and ahead
+const GRIP_R := 1.2                                 ## m up its handle your right hand is
 const LONG := 0.62                                  ## m the broom is pushed
 const NOTES := [1.0, 1.125, 1.25, 1.5, 1.667]       ## each drift done rings a little higher
 
@@ -32,8 +34,6 @@ var keys: Node3D                 ## on their hook, until you take them
 var log_: Node3D
 var busy := false
 var _power := 1.0
-var _was_dark := false
-var _said_fire := false
 var _blink := -1.0                ## s since the lights began to come back
 var _log_in := false
 var dust: FloorDust              ## null once it is swept
@@ -57,7 +57,6 @@ var _work_v := 0.0                ## ... on a spring, so it never starts or stop
 var _was := Vector3.ZERO          ## this push's _more, _lane and _yaw, ...
 var _next := Vector3.ZERO         ## ... and the next one's
 var _short := Vector2.ZERO        ## m the head and the top hand are held back from a wall
-var _tidy := false                ## all swept: back to its corner once the stroke has come to rest
 var _straw: Array[ShaderMaterial] = []
 var _bend := 0.0
 var _bend_v := 0.0
@@ -106,7 +105,7 @@ func _init(the_inn: Node3D = null) -> void:
 
 func _ready() -> void:
 	inst = self
-	Hands.carried["broom"] = {"has": func(): return GameState.n.get("broom", false) == true, "build": _build_held, "name": func(): return "Broom"}
+	Hands.carried["broom"] = {"has": func(): return GameState.n.get("broom", false) == true, "build": _build_held, "pose": _sweep.bind(0.0), "name": func(): return "Broom"}
 	if "--check" not in OS.get_cmdline_user_args():
 		begin()
 
@@ -132,7 +131,7 @@ func begin() -> void:
 		return
 	if not g.wake.get("begun", false):
 		if int(g.tutStep) > 0:   # a save from the middle of the old tutorial: its pantry is full and its fire was lit
-			g.wake = {"begun": true, "hello": int(g.tutStep) > 2, "fire": true, "swept": true, "keys": true, "envelope": true, "bought": true, "stocked": true, "cooked": int(g.tutStep) > 6}
+			g.wake = {"begun": true, "hello": int(g.tutStep) > 2, "fire": true, "swept": true, "shoveled": true, "keys": true, "envelope": true, "bought": true, "stocked": true, "cooked": int(g.tutStep) > 6}
 			g.tutStep = 1
 		else:
 			g.wake = {"begun": true}
@@ -151,7 +150,6 @@ func _build() -> void:
 		n.cabin = 22.0
 		n.wood = 0
 		_power = 0.0
-		_was_dark = true
 		log_ = Hands.clone_item("Item_firewood")
 		log_.position = LOG_AT
 		log_.rotation.y = 0.5
@@ -225,7 +223,9 @@ func do_for_you(job: String) -> void:
 		"swept":
 			if not did("swept"):
 				_clean_up()
-				put_back()
+		"shoveled":
+			_knows_snow()
+			_snow().clear_all()
 		"keys":
 			if keys:
 				keys.queue_free()
@@ -304,9 +304,26 @@ func _watch() -> void:
 		finish("stocked")
 	if not did("cooked") and (n.pot == "ready" or n.pot == "cooking" and n.get("stirred", false)):
 		finish("cooked")
-	if did("fire") and _blink < 0.0 and not _said_fire and _power >= 1.0 and _was_dark:
-		_said_fire = true
-		HangSign.drop(self, "The fire is lit")
+	if not did("shoveled") and int(n.get("scoops", 0)) > 0 and snow_left() == "":
+		_knows_snow()
+		finish("shoveled")
+
+
+## What still wants shovelling: "porch", then "path", "" once enough of both is clear.
+func snow_left() -> String:
+	for a in ["porch", "path"]:
+		if _snow().clear_area[a] < SHOVELED:
+			return a
+	return ""
+
+
+func _snow() -> PorchSnow:
+	return inn.get_node("PorchSnow")
+
+
+## You know how to shovel: the later lesson about it (TutorialSteps.lessons) is not needed.
+func _knows_snow() -> void:
+	GameState.g.learned["snow"] = true
 
 
 ## What is left to sweep, nearest to you.
@@ -385,21 +402,11 @@ func take_log() -> void:
 		"taken": func():
 			log_.visible = false
 			Sfx.play("pickup", log_.global_position),
-		"put": func():
+		"put": func(was: Transform3D):
 			busy = false
 			GameState.n.wood = 1
 			h._last_inv = h.inv_items()
-			_in_hand("wood")})
-
-
-## Into the hands without rising into view again: the hand is there already.
-func _in_hand(key: String) -> void:
-	var h := _hands()
-	h.select_slot(key)
-	h.held_key = "~"
-	h._process(0.0)
-	h._swap = 1.0
-	h.stow = 0.0
+			h.hand_over("wood", was)})
 
 
 func use_hearth() -> void:
@@ -414,8 +421,10 @@ func use_hearth() -> void:
 			_log_in = true
 			_puff())
 		t.done.connect(func(): busy = false)
-		_hands().view_root().add_child(t)
+		t.from = LogToss.held(t.hands)
 		GameState.n.wood = 0
+		t.was = t.hands.hand_off()
+		_hands().view_root().add_child(t)
 		return
 	var s := MatchStrike.new()
 	s.hands = _hands()
@@ -513,15 +522,15 @@ func take_broom() -> void:
 	busy = true
 	Sfx.play("pickup", _broom.global_position)
 	var m := (load("res://assets/models/broom.glb") as PackedScene).instantiate() as Node3D
-	HandMove.go(_hands(), m, HandMove.world(func(): return _broom.global_transform), func(): return broom_pose(0.0), {"at": Vector3(0, 0.95, 0), "along": Vector3.UP, "keep": true, "arc": 0.02, "move_t": 0.6,
+	HandMove.go(_hands(), m, HandMove.world(func(): return _broom.global_transform), func(): return broom_pose(0.0).translated(Vector3.UP * _hands().stow * 0.9), {"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "keep": true, "arc": 0.02, "move_t": 0.6, "clear": true,
 		"taken": func(): _broom.visible = false,
-		"put": func():
+		"put": func(was: Transform3D):
 			busy = false
 			GameState.n.broom = true
 			Sfx.play("broom_tap", null, 0.6)
 			var h := _hands()
 			h._last_inv = h.inv_items()
-			_in_hand("broom")})
+			h.hand_over("broom", was)})
 
 
 func _build_held(h: Hands) -> Node3D:
@@ -652,12 +661,10 @@ func sweeping() -> bool:
 
 func _sweep(dt: float) -> void:
 	_cat_play -= dt
-	if _tidy and (_work < 0.02 or not is_instance_valid(_held)) and HandMove.running == 0:
-		put_back()
 	if not GameState.n.get("broom", false) or not is_instance_valid(_held) or _leaving:
 		return
 	var h := _hands()
-	var on_it := h.held_key_now() == "broom" and not GameState.ui_open and Usable.tool_held(get_tree()) and not _tidy
+	var on_it := h.held_key_now() == "broom" and not GameState.ui_open and Usable.tool_held(get_tree())
 	# let go of in the middle of a push, it is finished first, and the way back carries on into how you hold it at rest
 	var to := 1.0 if on_it or _stroke > 0.05 and _stroke < DOWN.y else 0.0
 	var k := 130.0 if to > _work else 60.0
@@ -698,10 +705,11 @@ func _sweep(dt: float) -> void:
 		var m := _too_far(eye * (e[i] as Vector3), HEAD if i == 0 else Vector2(0.05, 0.12)) * (1.0 - _high)
 		_short[i] = lerpf(_short[i], m, 1.0 - exp(-dt * (40.0 if m > _short[i] else 7.0)))
 	_held.global_transform = broom_pose(_work).translated(Vector3.DOWN * (1.0 - h._swap) * 0.5)
-	for a in [[_arm_r, 1.2, Vector3(0.62, -0.75, 0.05)], [_arm_l, 0.88, Vector3(-0.42, -0.75, -0.05)]]:
+	for a in [[_arm_r, GRIP_R, Vector3(0.62, -0.75, 0.05)], [_arm_l, 0.88, Vector3(-0.42, -0.75, -0.05)]]:
 		var at: Vector3 = _held.global_transform * Vector3(0, a[1], 0)
 		h._aim_arm(a[0], (a[0].get_parent() as Node3D).global_transform.affine_inverse() * at, (a[0].get_parent() as Node3D).global_basis.inverse() * (a[2] - at),
 			(a[0].get_parent() as Node3D).global_basis.inverse() * _held.global_basis.y, false, Hands.ARM_SCALE, null)
+		h.sleeve(a[0])
 	if on_it:   # not while a push plays out after you let go, or it would swallow your next click
 		GameState.n["clickUsed"] = true
 	var down := _work > 0.9 and _stroke > DOWN.x * 0.5 and _stroke < DOWN.y and _high < 0.05
@@ -764,7 +772,7 @@ func _cat_joins() -> void:
 		c.do_act("bat", 1.4)
 
 
-## All swept: a gust takes it out of the door, and the broom goes back to its corner.
+## All swept: a gust takes it out of the door. The broom stays in your hands: your boots leave wet marks for it all night.
 func _clean_up() -> void:
 	finish("swept")
 	if dust:
@@ -773,22 +781,19 @@ func _clean_up() -> void:
 		webs.away()
 		webs = null
 		_gust()
-	_tidy = GameState.n.get("broom", false)
 
 
 ## The broom goes back to its corner.
 func put_back() -> void:
-	_tidy = false
 	if not GameState.n.get("broom", false) or HandMove.running > 0:
 		return
 	var h := _hands()
 	var from := broom_pose(_work)
 	_leaving = true
 	GameState.n.broom = false
-	h.held_key = "~"
-	h._process(0.0)
+	var was := h.hand_off()
 	HandMove.go(h, (load("res://assets/models/broom.glb") as PackedScene).instantiate(), func(): return from, HandMove.world(func(): return _broom.global_transform),
-		{"at": Vector3(0, 0.95, 0), "along": Vector3.UP, "in_hand": true, "out_t": 0.05, "move_t": 0.8, "arc": 0.03,
+		{"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "in_hand": true, "was": was, "out_t": 0.05, "move_t": 0.8, "arc": 0.03,
 		"put": func():
 			_broom.visible = true
 			_leaving = false
@@ -843,7 +848,7 @@ func take_keys() -> void:
 		"taken": func():
 			keys.visible = false
 			Sfx.play("trinket", keys.global_position),
-		"put": func():
+		"put": func(_was):
 			var m := Hands.clone_item("Wake_keys")
 			HandMove.go(h, m, func():   # they swing to a stop under the hand
 				var s: float = m.get_meta("t", 0.0)
@@ -884,12 +889,12 @@ func open_envelope() -> void:
 	var h := _hands()
 	var seen := func() -> Transform3D: return (h.view_camera() as Node3D).global_transform * Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0.02, -0.14, -0.42))
 	var pocket := func() -> Transform3D: return (h.view_camera() as Node3D).global_transform * Transform3D(Basis(Vector3.RIGHT, -0.9), Vector3(0.22, -0.7, -0.35))
-	var hand := {"at": Vector3(0.062, 0.03, 0.0), "along": Vector3.RIGHT, "pose": "pinch", "tip": MatchStrike.PINCH, "back": Vector3.FORWARD, "clear": true}   # by its edge, the thumb in front
+	var hand := {"at": Vector3(0.078, 0.008, 0.0), "along": Vector3.RIGHT, "pose": "pinch", "tip": MatchStrike.PINCH, "back": Vector3.FORWARD, "clear": true}   # by its corner, the thumb in front: any further in, it goes through the paper
 	var from := HandMove.world(func(): return envelope.global_transform if is_instance_valid(envelope) else global_transform)
 	Sfx.play("paper", envelope.global_position)
 	HandMove.go(h, Hands.clone_item("Wake_envelope"), from, seen, hand.merged({"keep": true, "arc": 0.03,
 		"taken": func(): envelope.visible = false,
-		"put": func():
+		"put": func(_was):
 			var m := Hands.clone_item("Wake_envelope")
 			var flap := m.find_child("FlapAt", true, false) as Node3D
 			HandMove.go(h, m, seen, pocket, hand.merged({"in_hand": true, "out_t": 1.5, "move_t": 0.45, "back_t": 0.05, "arc": 0.0, "gone": func():

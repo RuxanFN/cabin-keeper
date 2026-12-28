@@ -6,6 +6,10 @@ extends Node
 ## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
 var MIGRATIONS: Array[Callable] = [
 	func(s: Dictionary): s.hasMap = true,   # 2: the map came to be picked up at the station; whoever was here already has it
+	func(s: Dictionary):   # 3: the first night came to have shovelling on its list; whoever was past it goes on where they were
+		var w: Dictionary = s.get("wake", {})
+		if w.get("keys", false):
+			w.shoveled = true,
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,

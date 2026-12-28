@@ -33,7 +33,7 @@ static func make(arm: Node3D) -> FpArm:
 			mi.set_surface_override_material(i, own[i])
 		mi.skin = skin
 		mi.skeleton = mi.get_path_to(s)
-		mi.custom_aabb = AABB(Vector3.ONE * -0.6, Vector3.ONE * 1.2)
+		mi.custom_aabb = AABB(Vector3.ONE * -1.5, Vector3.ONE * 3.0)
 	return s
 
 
@@ -87,6 +87,14 @@ func reach(elbow: Vector3, sh: Vector3) -> void:
 	_pose(2, fore, w)
 	_pose(3, fore.slerp(up, 0.5), at)
 	_pose(4, up, at)
+
+
+## Held straight, the sleeve drawn out until it ends `to` along the arm. The hand and its cuff stay as they are.
+func stretch(to: float) -> void:
+	var k := (to - WRIST) / (END - WRIST)
+	for i in range(1, AT.size()):
+		_pose(i, Quaternion.IDENTITY, Vector3(0, 0, WRIST + (AT[i] - WRIST) * k))
+		set_bone_pose_scale(i, Vector3(1, 1, 1.0 if i == 1 else k))
 
 
 func _pose(i: int, q: Quaternion, at: Vector3) -> void:

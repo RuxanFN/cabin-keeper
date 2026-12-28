@@ -78,6 +78,21 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		if gait.air >= 0.0 or absf(kb._low()) > 0.03:
 			return "keeper body (%s): the boots are %.3f m off the ground after a jump" % [who, kb._low()]
 		GameState.settings.fov = fov
+		var ahead := 0.0
+		for way in [["ahead", Vector2(0, -1)], ["right", Vector2(1, 0)], ["left", Vector2(-1, 0)], ["back", Vector2(0, 1)]]:   # the lean must not skew or stretch the boots, whichever way you walk
+			kb._back = 0.0
+			for i in 90:
+				player.bob += (2.2 + 2.4 * 3.8) / 60.0
+				kb.update(1.0 / 60.0, way[1], false, 2.4)
+			if _edge_shows(kb, player):
+				return "keeper body (%s): looking down walking %s you can see into the legs" % [who, way[0]]
+			if way[0] == "ahead":
+				ahead = kb._back
+			if kb._back * absf(sin(kb._yaw)) > 0.32 or kb._back > ahead * 1.35:
+				return "keeper body (%s): walking %s the boots lean %.2f, %.2f of it across themselves (%.2f straight ahead)" % [who, way[0], kb._back, kb._back * absf(sin(kb._yaw)), ahead]
+		for i in 90:
+			kb.update(1.0 / 60.0, Vector2.ZERO, false)
+		kb._yaw = 0.0
 		kb._back = 0.0   # settled: the lean eases back over seconds, wherever you look
 		kb.update(1.0 / 60.0, Vector2.ZERO, false)
 		var was := []   # looking up and down moves nothing below you
