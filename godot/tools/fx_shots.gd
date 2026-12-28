@@ -50,7 +50,7 @@ func _ready() -> void:
 		await _shot("hearth_near", Vector3(-0.35, 0.75, -1.75), Vector3(0.15, 0.5, -2.9))
 		GameState.n["fire"] = 6.0
 		await _shot("hearth_low", Vector3(0.3, 1.0, -0.9), Vector3(0.1, 0.5, -2.7), 1.5)
-		fire.set_process(false)
+		fire.process_mode = Node.PROCESS_MODE_DISABLED
 		for n in fire._hearth_wood + [fire._flames, fire._sparks, fire._light, fire._bed, fire._bounce]:
 			n.visible = false
 		await _shot("hearth_cold", Vector3(0.3, 1.0, -0.9), Vector3(0.1, 0.5, -2.7), 1.5)
