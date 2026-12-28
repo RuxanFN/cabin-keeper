@@ -195,7 +195,8 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 ## --check: E at a dining chair sits the keeper down and again stands them up; the hearth is check_fire.gd.
 func _check_inn_use() -> void:
 	var player: Node = $Player
-	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"])]:   # quick retries: only one, not the whole chain
+	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
+			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"])]:   # quick retries: only one, not the whole chain
 		var why: String = await load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new().run(self, player, inn)
 		if why != "":
 			return _use_fail(why)
