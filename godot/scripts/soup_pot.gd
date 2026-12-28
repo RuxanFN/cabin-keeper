@@ -30,6 +30,7 @@ const MILKY := {"porridge": 1.0, "chowder": 0.7, "fishstew": 0.35}
 class Piece:
 	var node: MeshInstance3D
 	var kind := ""
+	var from_board := false
 	var r := 0.01
 	var p := Vector3.ZERO
 	var v := Vector3.ZERO
@@ -54,6 +55,7 @@ var radius := 0.2                  ## m, the pot's inside there
 var omega := PackedFloat32Array()  ## rad/s of each ring, the way rotation.y counts
 var pieces: Array[Piece] = []
 var splashes := 0                  ## drops thrown so far (the check reads it)
+var _splash_wait := 0.0
 var _model: Node3D
 var _spoon: Node3D
 var _mat: ShaderMaterial
@@ -270,6 +272,7 @@ func drop(kind: String, at: Vector3, v: Vector3) -> void:
 	q.r = float(PIECES[kind][1])
 	q.p = at
 	q.v = v
+	q.from_board = true
 	q.yaw = _rng.randf() * TAU
 	q.spin = _rng.randf_range(-6, 6)
 	pieces.append(q)
@@ -463,11 +466,18 @@ func _step_waves() -> void:
 
 
 func _step_pieces() -> void:
+	_splash_wait -= STEP
 	var L := _ladle_at()
 	var Lv := Vector2(L.y, -L.x) * _ladle_w
 	for q in pieces:
 		var at := Vector2(q.p.x, q.p.z)
 		var top := level + height_at(at)
+		# One landing per handful, including pieces that enter below the rising surface.
+		if q.from_board and q.p.y <= top + q.r * 0.6:
+			q.from_board = false
+			if _splash_wait <= 0.0:
+				Sfx.play("soup_heavy" if q.kind in ["potato", "turnip", "fish"] else "soup_light")
+				_splash_wait = 0.18
 		if q.p.y > top + q.r * 0.6:                      # still falling in
 			q.v.y -= 9.8 * STEP
 			q.p += q.v * STEP

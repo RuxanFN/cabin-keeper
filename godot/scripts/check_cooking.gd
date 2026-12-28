@@ -255,6 +255,7 @@ func _brush_in() -> String:
 		return "E at the pot did not raise the board"
 	if g.bits.size() != want:
 		return "%d pieces on the board, not %d" % [g.bits.size(), want]
+	var sweeps := int(Sfx.played.get("veg_sweep", 0))
 	for lane in 9:
 		g.move(Vector2(-400, 0))
 		g.move(Vector2(lane * 24.0, 0))
@@ -263,6 +264,8 @@ func _brush_in() -> String:
 			g.move(Vector2(0, -10))
 		if g.bits.is_empty():
 			break
+	if want > 0 and Sfx.played.get("veg_sweep", 0) != sweeps + 1:
+		return "audio: rapid passes should produce a single board sweep"
 	if not g.bits.is_empty():
 		return "%d pieces would not leave the board" % g.bits.size()
 	for i in 2:

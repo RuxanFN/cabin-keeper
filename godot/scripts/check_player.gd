@@ -175,7 +175,12 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	if hands.held_key != "":
 		return "hotbar: X left '%s' in the hands" % hands.held_key
+	hands._next_swap_sound = 0
+	var swaps := int(Sfx.played.get("slot_cloth", 0))
 	hands.select_slot("axe")
+	hands.select_slot("axe")
+	if Sfx.played.get("slot_cloth", 0) != swaps + 1:
+		return "hotbar: selecting the same axe twice should sound once"
 	await get_tree().process_frame
 	if hands.held_key != "axe":
 		return "hotbar: selecting the axe gave '%s'" % hands.held_key

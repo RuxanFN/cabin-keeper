@@ -282,11 +282,14 @@ func _run(gs: Guests, player: Node3D) -> String:
 	if ua.label.call() != "E: let %s in" % a.data.name:
 		return "the door prompt was '%s'" % ua.label.call()
 	a.knock_anim = 1.0   # the door opens mid-knock: their hands must still come to rest once they sit
+	var seats_heard := int(Sfx.played.get("chair_settle", 0))
 	ua.interact(player)
 	if a.state != "arriving" or b.state != "arriving":
 		return "letting them in left %s and %s" % [a.state, b.state]
 	if not await _until(gs, func(): return a.state == "sitting" and b.state == "sitting", 60.0):
 		return "the guests never sat down (%s, %s)" % [a.state, b.state]
+	if Sfx.played.get("chair_settle", 0) != seats_heard + 2:
+		return "expected one seat sound for each arriving guest"
 	for g: Guest in [a, b]:
 		var s: Dictionary = gs.seat(g.seat)
 		if g.position.distance_to(Vector3(s.p.x, 0.02, s.p.z)) > 0.05:
@@ -327,6 +330,7 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "no wish bubble over a seated guest"
 	if ua.label.call() != "E: talk to %s" % a.data.name:
 		return "the talk prompt was '%s'" % ua.label.call()
+	var sips := int(Sfx.played.get("soup_finish", 0))
 	# serving: a bowl, a bad second bowl, the cocoa
 	if not a.receive("soup", {"dish": "soup", "tier": "good", "ings": []}):
 		return "a seated guest refused a bowl"
@@ -346,6 +350,8 @@ func _run(gs: Guests, player: Node3D) -> String:
 	# they finish, and go to sleep: the first on the cot, the second up the ladder
 	if not await _until(gs, func(): return a.state == "asleep" and a.lying and b.state == "asleep" and b.in_loft, 120.0):
 		return "sleep: a %s lying %s anim '%s', b %s loft %s anim '%s' phase %s" % [a.state, a.lying, a.anim, b.state, b.in_loft, b.anim, b.loft.ph if b.loft else "-"]
+	if Sfx.played.get("soup_finish", 0) != sips + 2:
+		return "expected one finishing sip per bowl"
 	if a.position.distance_to(Vector3(-3.55, 0.43 + 0.16, 0.72)) > 0.1 or absf(a.rotation.x + PI / 2.0) > 0.01:
 		return "the cot sleeper is at %s turned %s" % [a.position, a.rotation]
 	if b.position.y < 2.4 or absf(b.position.x - 3.52) > 0.1:

@@ -1143,6 +1143,7 @@ func _arriving(dt: float) -> void:
 	var s: Dictionary = mgr.seat(seat)
 	if sit_a == null:
 		sit_a = {"k": 0.0, "from": position, "ry0": rotation.y, "ph": 0.0}
+		Sfx.play("guest_coat", global_position + Vector3.UP * 0.8, 0.55)
 	var A: Dictionary = sit_a
 	A.k = minf(1.0, A.k + dt / 1.5)
 	var k1 := _smooth01(A.k / 0.5)
@@ -1159,7 +1160,7 @@ func _arriving(dt: float) -> void:
 	sit_a = null
 	torso.rotation = Vector3.ZERO
 	state = "sitting"
-	Sfx.play("guest_coat", global_position + Vector3.UP * 0.8, 0.8)
+	Sfx.play("chair_settle", global_position + Vector3.UP * float(s.h), 0.9, 1.0, "SFX", 2.5)
 	if arrive_snow > 0.1:
 		Sfx.play("drip_snow", global_position, 0.35)
 	knock_anim = 0.0   # let in mid-knock: left running, it kept their hands off their lap all evening
@@ -1517,6 +1518,9 @@ func _eating(dt: float, t: float) -> void:
 		if E.drink >= 1.0:
 			E.hold += dt
 		if E.hold > 0.2 and E.hold < 1.5:
+			if not plated and not E.has("sipped"):
+				E.sipped = true
+				Sfx.play("soup_finish", head.global_position, 0.87, 1.0, "SFX", 1.8)
 			mouth_open = 0.32
 	var drink_k := (_smoother01((E.drink - 0.35) / 0.65) * (maxf(0.0, 1.0 - (E.hold - 1.5) / 0.8) if E.hold > 1.5 else 1.0)) if last else 0.0
 	# the head bows to the bowl, comes up to meet the spoon and nods with the chewing; the shoulders lean in a little for it

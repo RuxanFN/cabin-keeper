@@ -89,6 +89,15 @@ func run(host: Node, _player: Node3D) -> String:
 	Sfx.step(Vector3(0, 0, 1.0))
 	if not Sfx.played.has("step_in") and not Sfx.played.has("step_out") and not Sfx.played.has("step_boards"):
 		return "audio: a step made no sound call"
+	var boot_at := Vector3(0, 0, 1.0)
+	var surface := Sfx.underfoot(boot_at)
+	Sfx.step(boot_at, false, true)
+	if not Sfx.played.has("run_" + surface):
+		return "audio: running still uses the walking clip"
+	Sfx.jump(boot_at)
+	Sfx.land(boot_at, 4.0)
+	if not Sfx.played.has("boot_push") or not Sfx.played.has("land_" + surface):
+		return "audio: missing takeoff or landing"
 	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_walk_steps.py)
 		return "audio: snow steps not baked: %s / %s" % [Sfx.index.get("step_out"), Sfx.index.get("step_deep")]
 	for kind in ["step_out", "step_deep", "step_in", "step_boards", "step_dock", "step_road", "step_walk", "step_water"]:   # in sync: each clip hits as the boot lands
@@ -175,11 +184,23 @@ func run(host: Node, _player: Node3D) -> String:
 		if not ResourceLoader.exists(Sfx.PADS + sound + ".wav"):
 			return "audio: no " + sound
 	for sound in ["knock_shy", "knock_loud", "knock_tune", "crash_hard", "fry_basket", "laugh_f", "laugh_m", "ui_press",
+			"crouch_down", "stand_up", "boot_push", "land_in", "land_out", "land_deep", "land_boards", "land_dock",
+			"land_walk", "land_road", "land_water", "land_ice",
+			"run_in", "run_out", "run_deep", "run_boards", "run_dock", "run_walk", "run_road", "run_water", "run_ice",
+			"eat_crunch", "eat_soft", "eat_straw", "eat_drink", "eat_soup",
+			"slot_cloth", "upgrade_fit", "chair_settle", "soup_finish", "veg_sweep", "soup_light", "soup_heavy", "perfect_hit", "perfect_run",
 			"dash_relay", "seat_sink", "gear_catch", "dash_switch", "dash_bump", "door_frost",
 			"ui_switch", "ui_dial", "ui_card", "ui_book", "ui_wood", "ui_stop", "cup_wave", "cup_set", "cup_lift", "cup_spill",
 			"warm_hands", "wool_move", "warm_sigh", "cool_spoon", "ledger_pay", "extra_tip", "friend_bell", "ledger_sign", "bear_huff", "yeti_hum"]:
 		if int(Sfx.index.get(sound, 0)) < 2:
 			return "audio: %s has %d takes" % [sound, int(Sfx.index.get(sound, 0))]
+	var pad := CozyPad.new()
+	var singles := int(Sfx.played.get("perfect_hit", 0))
+	var streaks := int(Sfx.played.get("perfect_run", 0))
+	for grade in ["perfect", "good", "perfect", "perfect", "perfect", "miss"]:
+		pad.burst(50, 50, grade)
+	if Sfx.played.get("perfect_hit", 0) != singles + 3 or Sfx.played.get("perfect_run", 0) != streaks + 1:
+		return "audio: perfect hits or streaks sounded out of order"
 	Sfx.bed("fryer", Vector3.ZERO)
 	if not Sfx._holds.has("bed_fryer"):
 		return "audio: the fryer makes no sound"

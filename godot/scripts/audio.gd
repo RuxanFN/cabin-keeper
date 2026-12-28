@@ -65,7 +65,6 @@ const FOLEY := {
 	"quilt": 3,
 	"snow_pack": 3,
 	"step_ice": 3,
-	"land_ice": 1,
 	"ice_echo": 1,
 	"key_ring": 1,
 	"latch": 1,
@@ -393,22 +392,23 @@ func _sound(st: AudioStream, pos, vol: float, pitch: float, bus: String, size: f
 
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
-## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
-## Every step is a real recording (tools/bake_walk_steps.py), cut to start on its impact; deep porch/path snow and the deep drifts wade (`step_deep`).
+## the crouch and NPC volume scales. Someone else's foot plays from where it lands.
+## Walking uses bake_walk_steps.py. Running has shorter impacts to fit the faster stride.
 ## Every step varies in pitch (±8%) and level (±15%), and the two boots differ a little, so a walk never loops.
 ## shortcut: no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
 	for c in get_tree().get_nodes_in_group("player_car"):   # the keeper's own boots stay quiet while the wagon drives
 		if c.driving and not npc and vol == 1.0:
 			return
-	var kind := "step_" + underfoot(at)
-	if kind == "step_ice" and not npc and _ice_in <= 0.0:
+	var surface := underfoot(at)
+	var kind := ("run_" if run else "step_") + surface
+	if surface == "ice" and not npc and _ice_in <= 0.0:
 		_ice_in = randf_range(24.0, 55.0)
 		play("ice_echo", at + Vector3(4, 0, -5), 0.28, 1.0, "Ambience")
 	_foot = -_foot
-	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0) * randf_range(0.85, 1.15) * (1.0 if _foot > 0 else 0.9)
+	var v := vol * (0.45 if soft else 1.0) * randf_range(0.85, 1.15) * (1.0 if _foot > 0 else 0.9)
 	play(kind, at if npc or vol != 1.0 else null, v, randf_range(0.92, 1.08) * (1.0 if _foot > 0 else 0.97))
-	if (kind == "step_dock" and randf() < 0.2) or (kind == "step_in" and not npc and vol == 1.0 and randf() < 0.08):
+	if (surface == "dock" and randf() < 0.2) or (surface == "in" and not npc and vol == 1.0 and randf() < 0.08):
 		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
 
 
@@ -500,12 +500,15 @@ static func _porch_deep(porch: Node3D, at: Vector3) -> bool:
 
 ## Off the ground: the push of the boots on whatever they stood on.
 func jump(at: Vector3) -> void:
-	play("step_" + underfoot(at), null, 0.6)
+	play("step_" + underfoot(at), null, 0.34)
+	play("boot_push")
 
 
 ## Down again, both boots, on whatever they land on (Christian, 2026-12-24: it was snow everywhere outdoors).
-func land(at: Vector3) -> void:
-	play("land_" + underfoot(at))
+func land(at: Vector3, speed := 3.3) -> void:
+	# Give small drops less weight than a jump, and cap hard falls.
+	var weight := smoothstep(2.0, 5.0, speed)
+	play("land_" + underfoot(at), null, lerpf(0.58, 1.15, weight), lerpf(1.04, 0.92, weight))
 
 
 func _inn() -> Node3D:

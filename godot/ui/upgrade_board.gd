@@ -143,7 +143,7 @@ func buy(id: String) -> bool:
 		return false
 	GameState.g.coins = int(GameState.g.coins) - cost
 	GameState.g.up[id] = 1
-	Sfx.play("ledger_sign" if Recipes.RECIPES.has(id) else "ui_wood")
+	Sfx.play("ledger_sign" if Recipes.RECIPES.has(id) else "upgrade_fit")
 	if Recipes.RECIPES.has(id):
 		GameState.g["recipe"] = id
 	GameState.save_game()

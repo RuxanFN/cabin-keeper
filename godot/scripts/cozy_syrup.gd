@@ -116,7 +116,7 @@ func _fill(dt: float) -> void:
 			if at == 3:
 				var q: String = result().q
 				if Sfx.is_node_ready() and q == "perfect":
-					Sfx.jackpot()
+					Sfx.play("perfect_run")
 				phase = "end"
 				_wait = 1.2
 		return

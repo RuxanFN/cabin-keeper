@@ -92,6 +92,7 @@ var _hemi_mat: ShaderMaterial    ## 1.0 vmHemi, as the hands' sky ambient
 var _last_inv: Array = []
 var _last_keeper := ""
 var _swap := 1.0
+var _next_swap_sound := 0
 var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, prev}
 var _axe_turn := AXE_TURN   ## how far the resting axe is turned in the fist (rad, eased to 0 for a swing)
 var _float := 0.0
@@ -350,6 +351,9 @@ func select_slot(k) -> void:
 	var n: Dictionary = GameState.n
 	if k == n.get("sel") and not n.get("handsFree", false):
 		return
+	if k != null and k != n.get("sel") and Time.get_ticks_msec() >= _next_swap_sound:
+		_next_swap_sound = Time.get_ticks_msec() + 175
+		Sfx.play("slot_cloth")
 	n["sel"] = k
 	n["handsFree"] = k == null
 

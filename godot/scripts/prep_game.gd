@@ -34,7 +34,8 @@ var _lift := 0.0
 var _at := Vector3.ZERO     ## where the sweeping mitten is, on the board
 var _lh := 38.0
 var _dt := 0.0
-var _plop := 0.0
+var _sweep_wait := 0.0
+var _sweeping := false
 var _board: Node3D          ## board, pieces and both mittens, in the pot's space
 var _arms: Node3D          ## both arms and their light, in world space
 var _hold_arm: Node3D
@@ -140,8 +141,6 @@ func _land() -> void:
 		Sfx.play("knife_board")
 		return
 	Sfx.play(CUT_SOUND[C.kind])
-	if grade == "perfect":
-		Sfx.play("cut_perfect", null, 0.6)
 	C.res.append(grade)
 	art.chips(C.x, C.kind)
 	art.burst(C.x, CozyChop.CY - CozyChop._height(C.kind) - 4.0, grade)
@@ -226,6 +225,8 @@ func grab() -> void:
 	lay_out()
 	tip = {"k": 0.0}
 	hand = Vector2(-0.13, 0.0)
+	_sweeping = false
+	_sweep_wait = 0.0
 	tilt = 0.0
 	_build()
 	_pick()
@@ -372,12 +373,20 @@ func move(rel: Vector2) -> void:
 	hand.y = clampf(hand.y + rel.x * 0.0011 * _sens(), -0.09, 0.09)
 	var go := hand.x - was.x
 	_lift = 1.0 if go < -0.0003 else (0.0 if go > 0.0003 else _lift)   # drawn back it is lifted over them
+	if go < -0.0003:
+		_sweeping = false
 	if go <= 0.0:
 		return
 	var off := []
 	for q in bits:
 		if absf(q.l - hand.y) > 0.052 + q.r * 0.5 or q.s < was.x - 0.01 or q.s > hand.x + 0.030 + q.r:
 			continue
+		# The first piece touched starts the stroke. Pulling the mitten back is silent.
+		if not _sweeping:
+			_sweeping = true
+			if _sweep_wait <= 0.0:
+				Sfx.play("veg_sweep")
+				_sweep_wait = 0.30
 		q.s = hand.x + 0.030 + q.r + randf() * 0.004
 		q.l = clampf(q.l + randf_range(-0.002, 0.002), -0.1, 0.1)
 		q.yaw += go * 30.0 * (0.5 if int(q.l * 1000.0) % 2 else -0.5)
@@ -389,9 +398,6 @@ func move(rel: Vector2) -> void:
 		cook.pot.drop(q.kind, from, Vector3(sin(YAW), 0, -cos(YAW)) * randf_range(0.10, 0.26) + Vector3(randf_range(-0.04, 0.04), -0.1, 0))
 		if q.node:
 			q.node.queue_free()
-		if _plop <= 0.0:
-			_plop = 0.07
-			get_tree().create_timer(0.16).timeout.connect(Sfx.play.bind("plop_heavy" if q.kind in ["potato", "turnip", "fish"] else "plop_light"))
 		if not bits.any(func(b): return b.kind == q.kind):
 			_in(q.kind)
 
@@ -408,7 +414,7 @@ func _in(k: String) -> void:
 
 func _step_tip(dt: float) -> void:
 	tip.k = minf(1.0, tip.k + dt * (2.0 if jug == "" else 3.0))
-	_plop -= dt
+	_sweep_wait -= dt
 	var k: float = tip.k * tip.k * (3.0 - 2.0 * tip.k)
 	if _board:
 		_board.visible = jug == ""

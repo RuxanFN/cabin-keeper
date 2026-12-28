@@ -86,7 +86,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k * (-1.0 if GameState.settings.get("invY", false) else 1.0), -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
-		Sfx.play("coat_swish", null, 0.18)
+		Sfx.play("crouch_down" if crouching else "stand_up")
 	elif e.is_action_released("interact"):
 		e_tool = false
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -133,11 +133,12 @@ func _physics_process(dt: float) -> void:
 		_pick_target()
 		_camera(dt, false)
 		return
+	var landed := is_on_floor() and _fall < -2.0
 	if not is_on_floor():
 		velocity.y -= _gravity * dt
 		_fall = minf(_fall, velocity.y)
-	elif _fall < -2.0:   # 1.0: a landing harder than 2 m/s thumps
-		Sfx.land(global_position)
+	elif landed:   # 1.0: a landing harder than 2 m/s thumps
+		Sfx.land(global_position, -_fall)
 		_dip_v = minf(-_fall, 6.0) * 0.75
 		_fall = 0.0
 	else:
@@ -146,7 +147,6 @@ func _physics_process(dt: float) -> void:
 		velocity.y = Gait.JUMP   # 1.0 Space
 		_dip_v = 0.7
 		Sfx.jump(global_position)
-		Sfx.play("coat_swish", null, 0.22)
 	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
 	var sdt := minf(dt, 1.0 / 30.0)   # sped-up time takes steps so long that the spring would blow up
 	_dip_v += (-DIP_K * dip - DIP_C * _dip_v) * sdt
@@ -174,12 +174,10 @@ func _physics_process(dt: float) -> void:
 		bob += dt * (2.2 + speed * 3.8)   # Guest.stride's step rate, so the body's boots land with each step
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
-			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
+			if is_on_floor() and _fall >= -2.0 and not landed:   # the landing already accounts for both boots
 				Sfx.step(global_position, crouch > 0.5, running)
 				if running:
 					_run_steps += 1
-					if _run_steps % 5 == 1:
-						Sfx.play("coat_swish", null, 0.11)
 					if _run_steps % 12 == 9 and Sfx.outdoors():
 						Sfx.play("cold_breath", null, 0.17)
 	else:   # settle to the nearest rest phase (2 TAU, where sin(bob) and cos(bob / 2) repeat); decaying to 0 replayed every step of a long walk

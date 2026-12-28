@@ -214,6 +214,8 @@ static func _down(owner: Node3D, kind: String, at: Vector3, yaw: float, i: int, 
 		return
 	_inst.print_at(kind, at.x, at.z, yaw, -1.0 if i % 2 else 1.0, sc)
 	if owner.is_visible_in_tree():
+		if owner is Guest and owner.mgr != null:
+			amp *= 1.19   # about 1.5 dB for inn guests, before distance and crowd attenuation
 		_inst.step(at, amp * maxf(owner.scale.y, 0.5))
 
 

@@ -67,6 +67,7 @@ func begin() -> void:
 
 
 func hide() -> void:
+	_perfect_chain = 0
 	shown = false
 	fx.clear()
 	parts.clear()
@@ -333,6 +334,7 @@ const F3 := {"P": "110101110100100", "E": "111100110100111", "R": "1101011101011
 
 var splash := Color(0, 0, 0, 0)   ## a pad over liquid sets its colour: a hit there splashes the broth instead of ringing
 var _stop := 0.0                  ## hit-stop: the picture holds this long on a hit's first frame
+var _perfect_chain := 0
 var _stop_next := 0.0
 
 
@@ -340,6 +342,9 @@ var _stop_next := 0.0
 ## pad. Good: a smaller star, a few sage sparkles and NICE!. Miss: a soft grey cloud puffs up, OOPS wobbles, the pad shakes.
 ## Over liquid (`splash`), a hit also throws a crown of drops and leaves a broken ripple in the broth's own colour.
 func burst(x: float, y: float, grade: String) -> void:
+	_perfect_chain = _perfect_chain + 1 if grade == "perfect" else 0
+	if _perfect_chain > 0 and Sfx.is_node_ready():
+		Sfx.play("perfect_run" if _perfect_chain % 3 == 0 else "perfect_hit")
 	for f in fx:
 		f.hush = true   # one word at a time: the newest hit's
 	fx.append({"x": x, "y": y, "t": 0.0, "g": grade, "sp": splash, "hush": false})

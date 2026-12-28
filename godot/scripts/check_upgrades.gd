@@ -74,12 +74,16 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	g.coins = 5000
 	for u in UpgradesData.UPGRADES:
 		var before := int(g.coins)
+		var cue := "ledger_sign" if Recipes.RECIPES.has(u.id) else "upgrade_fit"
+		var sounded := int(Sfx.played.get(cue, 0))
 		if not board.buy(u.id):
 			return "could not buy %s" % u.id
 		if not GameState.has_up(u.id) or before - int(g.coins) != int(u.cost):
 			return "%s cost %d, not %d" % [u.id, before - int(g.coins), u.cost]
 		if board.buy(u.id):
 			return "bought %s twice" % u.id
+		if Sfx.played.get(cue, 0) != sounded + 1:
+			return "expected one %s for %s" % [cue, u.id]
 		var pieces := dress._gated.filter(func(x): return x.gate == u.id)
 		for p in pieces:
 			if not p.node.visible:

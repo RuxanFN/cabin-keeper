@@ -104,10 +104,6 @@ func _grade(g: String, x: float, y: float) -> void:
 	stars_ = roundi(got)
 	n += 1
 	_wait = 0.35
-	if g != "miss":
-		snd("combo%d" % mini(14, n * 2 + (2 if g == "perfect" else 0)), 0.7)
-	if n >= (TURNS if mode == "crack" else FACETS):
-		snd("chime", 0.9)
 
 
 func result() -> Dictionary:
