@@ -24,7 +24,7 @@ var _gap: Control      ## between the logo and the view
 var _confirm_text: Label
 var _view := "main"
 var _music: AudioStreamPlayer
-var _songs: Array = Sfx.RECORDS.keys().filter(func(s): return Sfx.RECORDS[s].begins_with("ost/"))   ## the menu's music: the whole soundtrack in order, round and round
+var _songs: Array = Sfx.RECORDS.keys()   ## the menu's music: the whole soundtrack in order, round and round
 var _track := -1
 var _song: SongSign    ## what is playing, shown as each song starts
 var _song_shown := false   ## for the song playing now
