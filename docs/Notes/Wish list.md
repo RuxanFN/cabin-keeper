@@ -10,9 +10,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 
 ## Outside
 - [ ] Improve the mountain textures and match their snow to the ground snow
-- [ ] Remodel the birds in clay and make them land on things properly
-- [ ] Remove the log holder outside the fence, and the stump there
-- [ ] Replace the front yard snowman with something natural that doesn't look alive
 
 ## Cars and radio
 - [ ] Redo the whole radio UI to be more like GTA: a logo for every station, scrolling through them, and a cute look
@@ -39,7 +36,7 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 - [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle, chopping board, knife
 - [ ] **Cabin, small things:** visitors' gift shelf, corkboard, hanging herbs, plaque, open/closed sign, supply crates, garland, candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
-- [ ] **Driveway:** sign, markers, stones, woodshed
+- [ ] **Driveway:** sign, markers, stones
 - [ ] **Pond:** dock, reeds, stump, brazier, drying rack
 - [ ] **Things you hold:** logs, axe, shovel, broom, fish bucket, thermos, notebook, town map
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations

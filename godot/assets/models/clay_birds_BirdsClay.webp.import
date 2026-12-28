@@ -2,25 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qkytse6pylt"
-path.bptc="res://.godot/imported/crow_Tex.webp-062118f4f78c60a57a365bfb8075aae6.bptc.ctex"
+uid="uid://dal4tpghiw1jo"
+path="res://.godot/imported/clay_birds_BirdsClay.webp-e989389699331ce7164b80ad2438372d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "1efeb0eb53bd940c6ab5ae71184e6a34"
+"md5": "aee641d1bb3f97cdce7afe2eb4ca2850"
 }
 
 [deps]
 
-source_file="res://assets/models/animals/crow_Tex.webp"
-dest_files=["res://.godot/imported/crow_Tex.webp-062118f4f78c60a57a365bfb8075aae6.bptc.ctex"]
+source_file="res://assets/models/clay_birds_BirdsClay.webp"
+dest_files=["res://.godot/imported/clay_birds_BirdsClay.webp-e989389699331ce7164b80ad2438372d.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

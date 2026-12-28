@@ -10,7 +10,7 @@ extends Node3D
 ##   lamp on its crossbar lighting the board at dusk;
 ## - the mailbox (clay_yard.glb Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
 ##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;
-## - a lean-to woodshed beside the wagon's bay, a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
+## - a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
 ## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
 ## - a deer's line of hoof prints across the lane each dawn (SnowTrails, seeded by the night);
 ## - DriveSnow: the lane fills in on snowy nights and the wagon or the shovel clears it.
@@ -89,7 +89,6 @@ func _ready() -> void:
 	_markers()
 	_sign()
 	_mailbox()
-	_leanto()
 	_rowans()
 	_stones()
 	_hoof_line(int(GameState.g.get("night", 1)))
@@ -251,21 +250,6 @@ func _mailbox() -> void:
 	u.label = func(): return "E: check the mail" if has_mail() else "E: look in the mailbox"
 	u.used.connect(func(_p): read_mail())
 	mailbox.add_child(u)
-
-
-func _leanto() -> void:
-	var n := _put("Drive_leanto", 11.6, 17.4, -PI / 2.0, 0.04)   # open side to the bay
-	if n == null:
-		return
-	var b := StaticBody3D.new()
-	var c := CollisionShape3D.new()
-	var s := BoxShape3D.new()
-	s.size = Vector3(1.3, 1.8, 2.75)
-	c.shape = s
-	b.add_child(c)
-	b.position = Vector3(11.6, n.global_position.y + 0.9, 17.4)
-	add_child(b)
-	_post(n.to_global(Vector3(1.75, 0, -0.9)), 0.22, 0.5)   # the chopping stump
 
 
 func _rowans() -> void:

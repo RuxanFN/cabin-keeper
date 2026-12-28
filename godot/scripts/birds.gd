@@ -8,7 +8,10 @@ extends Node3D
 ## to the yard edge now and then, grazes and slips off (and bolts if you come close). Sounds wait for the audio PR.
 ## Add under the Inn node (inn coordinates).
 
-const PERCHES := [[.9, .6, 6.6], [1.05, 1.42, 10.85], [1.64, 1.3, 11.2], [3.28, 1.3, 11.2], [-.85, 1.21, 3.82], [-7.7, 2.2, -3.4]]
+## The tops they stand on, measured on the models (`check_perches` holds them to it): the stump beside its axe, the yard's boulder, the gate's posts, the
+## porch rocker's rail, the signpost. A fourth number 2 is snow that deepens over the winter.
+const PERCHES := [[.76, .475, 6.6], [3.9, .5, 7.7], [1.64, 1.21, 11.2, 2], [3.28, 1.21, 11.2, 2], [-.85, 1.195, 3.82], [-7.7, 2.14, -3.4]]
+const YARD := -.06             ## the yard's own height, where no snow is mapped
 const ROCKER := 4              ## index of the porch rocker's top rail: not while you sit in it
 const FEEDER_AT := Vector2(-1.6, 6.8)
 const FEEDER_PERCHES := [[-1.72, 1.47, 6.8, 1], [-1.48, 1.47, 6.8, 1]]
@@ -83,7 +86,7 @@ func _ready() -> void:
 		b.wait = 3.0 + rng.randf() * 10.0
 		var p: Array = [PERCHES[0], PERCHES[1], PERCHES[3], PERCHES[5]][i]
 		b.spot = p
-		b.g.position = Vector3(p[0], p[1], p[2])
+		b.g.position = Vector3(p[0], top(p), p[2])
 		b.g.rotation.y = rng.randf() * TAU
 		birds.append(b)
 	var hm := Hands.clone_item("Prop_hare")
@@ -157,8 +160,20 @@ func _ground_spot(b: Bird, min_from: float) -> Array:
 			x = b.g.position.x + cos(a) * r
 			z = b.g.position.z + sin(a) * r
 		if _ground_ok(x, z) and Vector2(x - pp.x, z - pp.z).length() > min_from:
-			return [x, .02, z]
+			return [x, _snow(x, z), z]
 	return []
+
+
+## The top of the snow at x, z.
+func _snow(x: float, z: float) -> float:
+	var w := to_global(Vector3(x, 0, z))
+	var h := SnowTrails.inst.ground_at(w.x, w.z) if SnowTrails.inst else NAN
+	return YARD if is_nan(h) or absf(to_local(Vector3(w.x, h, w.z)).y - YARD) > .6 else to_local(Vector3(w.x, h, w.z)).y
+
+
+## Where a perch's top is tonight.
+static func top(p: Array) -> float:
+	return p[1] + (Winter.RAIL * Winter.amount() + Winter.HEAP_RAIL * Winter.heap() if p.size() > 3 and p[3] == 2 else 0.0)
 
 
 func _pick_perch(b: Bird, min_from: float) -> Array:
@@ -223,7 +238,7 @@ static func path_at(path: PackedVector3Array, u: float) -> Array:   ## [point, t
 
 func fly(b: Bird, to: Array, kind: String, fast: bool) -> void:
 	var p0 := b.g.position
-	var p3 := Vector3(to[0], to[1], to[2])
+	var p3 := Vector3(to[0], top(to), to[2])
 	var pts: Array = [p0]
 	var from: Vector3
 	if _under_porch(p0):
@@ -442,7 +457,7 @@ func _update_bird(b: Bird, dt: float, s: float, pp: Vector3) -> void:
 				nx = pos.x + sin(dir) * ln
 				nz = pos.z + cos(dir) * ln
 			if _ground_ok(nx, nz):
-				b.hop_to = Vector3(nx, pos.y, nz)
+				b.hop_to = Vector3(nx, _snow(nx, nz), nz)
 				b.yaw1 = yaw + wrapf(dir - yaw, -PI, PI)
 				b.hop_t = 0.0
 			b.pecks = 1 + rng.randi() % 3 if rng.randf() < .75 else 0
@@ -525,3 +540,32 @@ func _update_hare(dt: float, s: float, pp: Vector3) -> void:
 		hare.rotation.y = atan2(cos(a), sin(a))
 		_hare_hop(cos(a), sin(a), .5 + rng.randf() * .4, .42)
 		hare_pause = 1.2 + rng.randf() * 3.0
+
+
+## For the check: every perch must be the top of something you can see, within 2 cm, with nothing over it. `inn`: the real one. "" or what is wrong.
+static func check_perches(inn: Node3D) -> String:
+	var inv := inn.global_transform.affine_inverse()
+	var best := []
+	for p in PERCHES:
+		best.append(-INF)
+	for m: MeshInstance3D in inn.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.is_visible_in_tree() or m.find_parent("Birds"):
+			continue
+		var xf := inv * m.global_transform
+		var box := xf * m.mesh.get_aabb()
+		var tm: TriangleMesh = null
+		for i in PERCHES.size():
+			var p: Array = PERCHES[i]
+			var hi: float = p[1] + .25   # the bird's own height
+			if p[0] < box.position.x or p[0] > box.end.x or p[2] < box.position.z or p[2] > box.end.z or box.end.y < p[1] - .5 or box.position.y > hi:
+				continue
+			if tm == null:
+				tm = m.mesh.generate_triangle_mesh()
+			var back := xf.affine_inverse()
+			var hit := tm.intersect_segment(back * Vector3(p[0], hi, p[2]), back * Vector3(p[0], p[1] - .5, p[2])) if tm else {}
+			if not hit.is_empty():
+				best[i] = maxf(best[i], (xf * (hit.position as Vector3)).y)
+	for i in PERCHES.size():
+		if absf(best[i] - top(PERCHES[i])) > .02:
+			return "bird perch %d at %s: its feet are %.3f, the top under them %.3f" % [i, PERCHES[i], top(PERCHES[i]), best[i]]
+	return ""

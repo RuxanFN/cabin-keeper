@@ -248,6 +248,8 @@ const CLAY := {
 	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
 	"plant": ["Item_bigplant"],
+	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],
+	"berry": ["Item_berryrock"],
 }
 
 
@@ -261,7 +263,7 @@ static func clay_file(name: String) -> String:
 
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
-	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
+	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
 	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp"] else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene

@@ -2,30 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0qem1etfyuq7"
-path.s3tc="res://.godot/imported/clay_snowman_SnowmanClayNormal.webp-0208fe21b8cd73136dc33adb072c5894.s3tc.ctex"
+uid="uid://q4p85x5pnvuk"
+path="res://.godot/imported/clay_birds_BirdsClayNormal.webp-0ed0281fa48f43ee4ec485c72a74f47b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "7dc94020f0529161f1f8387f33054f41"
+"md5": "506c80d7c6124c652220624d10dc990e"
 }
 
 [deps]
 
-source_file="res://assets/models/clay_snowman_SnowmanClayNormal.webp"
-dest_files=["res://.godot/imported/clay_snowman_SnowmanClayNormal.webp-0208fe21b8cd73136dc33adb072c5894.s3tc.ctex"]
+source_file="res://assets/models/clay_birds_BirdsClayNormal.webp"
+dest_files=["res://.godot/imported/clay_birds_BirdsClayNormal.webp-0ed0281fa48f43ee4ec485c72a74f47b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

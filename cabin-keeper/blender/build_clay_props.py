@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, berry. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'berry': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -914,6 +914,84 @@ def big_plant(p):   # a fig as tall as a guest, broad leaves up three stems, in 
             b = q + np.array([math.cos(y) * .046, math.sin(y) * .046, .022]); g.rod(q, b, .0062, 0x7E9A4A, .0050); young = t > .86
             leaf(g, b, yaw, up, L, L * .36, 0x74A84C if young else 0x3E7A40 if rs.random() < .6 else 0x558F48, 0x3E7236 if young else 0x22502C, .34, .0062, roll=rs.uniform(-12, 12))
         for k in range(3): leaf(g, T[-1], az + 120 * k + 40, 66, .13, .036, 0x8ABA58, 0x4E8038, .12, .0060)   # the new ones at the tip
+
+
+# ================================================================ the birds (Christian, 2026-12-27: "remodel the birds in clay")
+def fowl(p, body, head, neck, wing, tail, leg, beak, eye, cols, feet, tris):
+    """A rolled body, a ball of a head, pinched beak, pressed-in feathers. Facing -Y, its feet on z 0. The pivots are the ones birds.gd and town_birds.gd turn:
+    Head, Tail, WingL (-X), WingR. body/head: (middle, radii); neck/wing/tail: where they pivot; wing also its size; beak: (length, thickness)."""
+    (BC, BR), (HC, HR) = body, head; (WX, WY, WZ), (WL, WH) = wing; bodyc, headc, wingc, tailc = cols
+    c = p.part('Body', tris)
+    def d(x, y, z):
+        e = smin(ell(x, y, z, BC, BR), cap(x, y, z, (0, BC[1] + BR[1] * .55, BC[2] + BR[2] * .05), (0, tail[1] + .01, tail[2]), BR[0] * .55, BR[0] * .26), BR[0] * .5)   # the rump runs into the tail
+        return smin(e, cap(x, y, z, (0, BC[1] - BR[1] * .45, BC[2] + BR[2] * .3), (0, (neck[1] + HC[1]) / 2, (neck[2] + HC[2]) / 2 - HR[2] * .25), BR[0] * .62, HR[0] * .74), BR[0] * .5) - BR[0] * .022 * noise(x, y, z, 1.2 / BR[0])
+    m = BR[0] * .5; c.P(d, bodyc, (-BR[0] - m, BR[0] + m, HC[1] - m, tail[1] + m, BC[2] - BR[2] - m, HC[2] + m))
+    for g in (-1, 1):   # legs of wire, three toes forward and one back
+        x = g * leg[0]; f = (x * 1.15, leg[1] - .1 * leg[2], leg[3] * 1.1); c.rod((x, leg[1], leg[2]), f, leg[3], feet, k=.001)
+        for a in (-32, 0, 32, 180): r = math.radians(a); L = leg[4] * (.7 if a == 180 else 1); c.rod(f, (f[0] + math.sin(r) * L, f[1] - math.cos(r) * L, leg[3] * .8), leg[3] * .95, feet, leg[3] * .6, k=.001)
+    h = p.part('HeadClay', tris // 2, pivot=('Head', neck)); h.P(lambda x, y, z: ell(x, y, z, HC, HR) - HR[0] * .02 * noise(x, y, z, 1.5 / HR[0]), headc, (-HR[0] * 1.2, HR[0] * 1.2, HC[1] - HR[1] * 1.2, HC[1] + HR[1] * 1.2, HC[2] - HR[2] * 1.2, HC[2] + HR[2] * 1.2))
+    y = HC[1] - HR[1] * .86; z = HC[2] - HR[2] * .10; h.line([(0, y + beak[0] * .25, z), (0, y - beak[0] * .45, z - beak[1] * .05), (0, y - beak[0], z - beak[1] * .55)], beak[1], beak[2], beak[1] * .30, k=beak[1] * .25)
+    for g in (-1, 1):
+        q = np.array([g * .74, -.60, .22]); q = q / np.linalg.norm(q); e = tuple(np.array(HC) + q * np.array(HR) * .92); h.ball(e, (eye, eye, eye), 0x17110F, .0004); w = tuple(np.array(e) + np.array([g * .55, -.55, .62]) * eye * .82); h.ball(w, (eye * .30,) * 3, 0xFFF8EA, .0002)
+    t = p.part('TailClay', tris // 5, pivot=('Tail', tail)); TL, TW = p.tail_size
+    def fan(x, y, z): u = (y - tail[1]) / TL; w = TW * (.62 + .38 * np.clip(u, 0, 1)); q = tail[2] - .30 * (y - tail[1]); return smax(smax(np.abs(x) - w, np.abs(y - tail[1] - TL * .42) - TL * .58, TW * .5), np.abs(z - q) - TW * .20 - TW * .05 * np.cos(x / TW * 3 * pi), TW * .12)
+    t.P(fan, tailc, (-TW * 1.4, TW * 1.4, tail[1] - TL * .3, tail[1] + TL * 1.1, tail[2] - TL * .5, tail[2] + TL * .25))
+    for g, n in ((-1, 'L'), (1, 'R')):   # a folded wing: a flat teardrop, its tip to the tail, the feathers' edges pressed in
+        w = p.part('Wing%sClay' % n, tris // 3, pivot=('Wing' + n, (g * WX, WY, WZ)))
+        def leafw(x, y, z, g=g):
+            u = np.clip((y - WY + WL * .28) / WL, 0, 1); half = WH * np.sin(pi * np.clip(.10 + .86 * u, 0, 1)) ** .7 * (1 - .35 * u); mid = WZ - WH * .30 - WL * .10 * u; X = g * x - WX + .10 * WL * u ** 2 - BR[0] * .02
+            v = (z - mid) / WH; groove = WH * .035 * ss(u, .30, .45) * (np.cos((v * 2.6 + u * 1.2) * tau) > .80)
+            return smax(smax(np.abs(z - mid) - half, np.abs(y - WY - WL * .22) - WL * .5, WH * .3), np.abs(X) - WH * .24 + groove, WH * .22)
+        w.P(leafw, lambda x, y, z: wingc(x, y, z, np.clip((y - WY + WL * .28) / WL, 0, 1), (z - WZ + WH * .3) / WH), tuple(sorted((g * (WX - WL * .22 - WH * .5), g * (WX + WH * .6)))) + (WY - WL * .36, WY + WL * .80, WZ - WH * 1.7, WZ + WH * .9))
+@prop('birds', 'Prop_bird', .0013)
+def chickadee(p):   # black cap and bib, white cheeks, buff sides
+    HC, HR = (0, -.046, .117), (.0345, .0345, .0325); p.tail_size = (.062, .0125)
+    def headc(x, y, z):
+        a = lumpy(0x2B2A2E, 0x1B1A1E, .4, 90)(x, y, z); u = (z - HC[2]) / HR[2]; return mix(a, 0xF4F1EA, ss(.16 - u, 0, .10) * ss(u, -.62, -.52) * ss(np.abs(x) / HR[0], .22, .36))
+    def bodyc(x, y, z): return mix(mix(mix(lumpy(0x8B939C, 0x6F7883, .5, 60)(x, y, z), 0xE9D3AE, ss(.078 - z, -.006, .012)), 0xF6EEDF, ss(.024 - np.abs(x), 0, .012) * ss(.070 - z, 0, .012)), 0x2B2A2E, ss(-y, .038, .046) * ss(z, .072, .080))
+    def wingc(x, y, z, u, v): return mix(lumpy(0x6E7884, 0x4E5762, .5, 80)(x, y, z), 0xDDE2E6, .8 * (np.abs(u - .42) < .035) + .5 * (u > .5) * (np.abs(v + .55) < .10))
+    fowl(p, ((0, .004, .063), (.0405, .053, .0395)), (HC, HR), (0, -.04, .10), ((.040, 0, .09), (.092, .0215)), (0, .06, .06), (.016, .004, .034, .0026, .017), (.017, .0062, 0x3A3436), .0062, (bodyc, headc, wingc, lumpy(0x5F6873, 0x454D57, .5, 90)), 0x4A4348, 3000)
+@prop('birds', 'Prop_pigeon', .0022)
+def pigeon(p):   # blue-grey, a green and plum neck, two dark bars on the wing
+    HC, HR = (0, -.108, .236), (.0325, .0365, .0325); p.tail_size = (.125, .030)
+    sheen = lambda x, y, z: mix(paint(len(x), 0x4E8C74), 0x8A5A8C, ss(np.sin(z * 90 + x * 25), -.5, .6))
+    headc = lambda x, y, z: mix(lumpy(0x66738A, 0x515C72, .5, 60)(x, y, z), 0x4E8C74, .7 * ss(.214 - z, 0, .010))
+    bodyc = lambda x, y, z: np.where((ss(-y, .055, .080) * ss(z, .135, .160) > .5)[:, None], sheen(x, y, z), lumpy(0x9BA6B6, 0x7F8A9C, .5, 40)(x, y, z))
+    wingc = lambda x, y, z, u, v: mix(mix(lumpy(0xB4BDC9, 0x98A2B1, .5, 45)(x, y, z), 0x3B414D, 1.0 * ((np.abs(u - .50 + .10 * v) < .035) | (np.abs(u - .66 + .10 * v) < .035))), 0x4A515E, ss(u, .84, .90))
+    fowl(p, ((0, .004, .128), (.066, .100, .064)), (HC, HR), (0, -.084, .212), ((.060, -.03, .155), (.235, .050)), (0, .11, .132), (.027, .006, .070, .0052, .034), (.030, .0082, 0x4A4550), .0068, (bodyc, headc, wingc, lambda x, y, z: mix(lumpy(0x8994A4, 0x707B8C, .5, 50)(x, y, z), 0x3B414D, ss(y, .200, .206))), 0xC4604E, 3400)
+@prop('birds', 'Prop_crow', .0026)
+def crow(p):   # black with a blue light in it, a heavy bill
+    HC, HR = (0, -.142, .292), (.041, .050, .0405); p.tail_size = (.165, .034); ink = lumpy(0x2C2F3A, 0x1D1F28, .5, 40)
+    fowl(p, ((0, .006, .172), (.071, .122, .070)), (HC, HR), (0, -.108, .268), ((.066, -.04, .212), (.315, .058)), (0, .15, .184), (.030, .010, .110, .0062, .044), (.066, .0145, 0x24242B), .0075, (ink, ink, lambda x, y, z, u, v: mix(lumpy(0x343A4C, 0x20232E, .5, 40)(x, y, z), 0x4B5570, .5 * (np.cos((v * 2.6 + u * 1.2) * tau) > .45)), ink), 0x2A282C, 3400)
+
+
+# ================================================================ the front yard's boulder and winterberry (Christian, 2026-12-27: "something natural that doesn't look alive" for the snowman)
+@prop('berry', 'Item_berryrock', .0062)
+def berryrock(p):   # its foot goes 12 cm into the yard
+    c = p.part('Boulder', 4200)
+    def rock(x, y, z):
+        e = smin(ell(x, y, z, (-.10, .04, .20), (.52, .40, .36)), ell(x, y, z, (.34, -.10, .10), (.27, .25, .22)), .06); n = noise(x, y, z, 2.6)
+        for a, t, o in ((.5, .55, .36), (2.3, .35, .34), (3.9, .60, .36), (5.0, .20, .30), (4.4, 1.05, .30)): e = smax(e, (x + .10) * math.cos(a) * math.cos(t) + (y - .04) * math.sin(a) * math.cos(t) + (z - .20) * math.sin(t) - o, .05)   # split faces, their edges worn round
+        return e - .034 * n - .016 * noise(x, y, z, 6) - .006 * noise(x, y, z, 17)
+    def stone(x, y, z): k = lumpy(0x8E8B88, 0x6A6765, .6, 9)(x, y, z); k = mix(k, 0xA9A39A, .5 * (noise(x, y, z, 24) > .45)); return mix(k, 0x6E7F45, .80 * ss(noise(x + 3, y, z, 6) + .35 * noise(x, y, z, 21) + .55 * ss(.30 - z, 0, .30), .42, .66))   # moss low down and on its back
+    c.P(rock, stone, (-.70, .68, -.46, .52, -.14, .66), .01)
+    top = lambda x, y, z: smax(rock(x, y, z - .035) - .010, .385 - z + .05 * noise(x, y, z * 0, 4) + .10 * ss(np.abs(x + .10), .25, .5), .05)
+    c.P(top, snow(), (-.62, .50, -.42, .50, .24, .74), .02)
+    for x, y, r in ((.62, -.30, .075), (-.60, -.28, .060), (.10, -.47, .050)): c.P(lambda X, Y, Z, x=x, y=y, r=r: ell(X, Y, Z, (x, y, .02), (r * 1.3, r, r * .8)) - .01 * noise(X, Y, Z, 14), stone, (x - r * 1.6, x + r * 1.6, y - r * 1.5, y + r * 1.5, -.08, .12), .01)
+    b = p.part('NoColBush', 9000, vox=.0042); rs = np.random.default_rng(8); bark = lumpy(0x5B4438, 0x3B2A22, .6, 60)
+    def twig(q, d, L, r, depth):
+        pts = [q]; d = d / np.linalg.norm(d)
+        for i in range(4): d = d + rs.uniform(-.16, .16, 3) + np.array([0, 0, .05]); d = d / np.linalg.norm(d); pts.append(pts[-1] + d * L / 4)
+        b.line(pts, r, bark, r * .55, k=.004)
+        if depth < 2:
+            for i in (1, 2, 3, 4):
+                if depth or i > 1: twig(pts[i], d + rs.uniform(-.95, .95, 3) * np.array([1, 1, .45]), L * rs.uniform(.42, .60), r * .62, depth + 1)
+        if depth:
+            for i in range(2, 5):
+                for k in range(1 if depth == 1 else 2):   # berries close to the wood, as winterberry has them
+                    v = rs.normal(size=3); v /= np.linalg.norm(v); R = rs.uniform(.0125, .0165); b.ball(tuple(pts[i] + v * (R + r * .5)), (R, R, R), lumpy(0xC4302B, 0x94201F, .5, 60), .002, .0006, 60)
+    for k in range(6): a = k * tau / 6 + rs.uniform(-.3, .3); twig(np.array([.44 + .05 * math.cos(a), .24 + .05 * math.sin(a), -.06]), np.array([.50 * math.cos(a) + .10, .50 * math.sin(a), 1.0]), rs.uniform(.62, .84), .0135, 0)
+    b.P(lambda x, y, z: ell(x, y, z, (.44, .24, -.02), (.24, .22, .075)) - .012 * noise(x, y, z, 10), snow(), (.16, .72, -.02, .50, -.10, .09), .02)
 
 
 # ================================================================ build

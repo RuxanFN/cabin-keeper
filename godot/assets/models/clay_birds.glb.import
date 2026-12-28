@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://buy43mma5rsko"
-path="res://.godot/imported/crow.glb-3bae80abcb94119f6331b4701e2539f7.scn"
+uid="uid://b5r3sreac7npv"
+path="res://.godot/imported/clay_birds.glb-eeaedd87dbf71016024fc0d64d2a8b52.scn"
 
 [deps]
 
-source_file="res://assets/models/animals/crow.glb"
-dest_files=["res://.godot/imported/crow.glb-3bae80abcb94119f6331b4701e2539f7.scn"]
+source_file="res://assets/models/clay_birds.glb"
+dest_files=["res://.godot/imported/clay_birds.glb-eeaedd87dbf71016024fc0d64d2a8b52.scn"]
 
 [params]
 

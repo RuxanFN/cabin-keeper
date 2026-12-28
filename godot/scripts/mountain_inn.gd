@@ -557,6 +557,8 @@ func _check_dress() -> void:
 	if bad != "":
 		CheckRun.fail("car snow: " + bad)
 	bad = InnDress.check_outside($Inn/Model)
+	if bad == "":
+		bad = Birds.check_perches($Inn)
 	if bad != "":
 		CheckRun.fail("cabin outside: " + bad)
 	bad = ($Inn/Winter as Winter).check()
