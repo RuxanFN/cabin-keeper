@@ -242,7 +242,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   bobblehead 30, snow globe 35, carved owl 25) on `TrinketSpot`. The moose's head (`Bob`) wobbles on a spring with the car's
   pull and bumps, and a jolt stirs the globe's flakes. **Tape deck** (`car_radio.gd`): an under-dash cassette player in
   `car_cabin.py` (`Cassette`, lamp material `TapeLamp`). The record shop sells "Winter mixtape for the car" (20, `g.gifts.tapes`),
-  which adds a stop after the stations on R. It plays on from where it stopped (`g.tapePos`), with a little wow and flutter.
+  which adds a stop after the stations on R. It plays on from where it stopped (`g.tapePos`), with a little wow and flutter. R or the mouse wheel slides a strip of station logos along the top (`CarRadio._draw_strip`; art: `tools/bake_radio_logos.py`).
   Checked in `check_car.gd` `_extras` (`-- --check`) and `check_decor.gd` (the dash). Shots: `godot --path godot -- --inn --hour 13
   --car-inspect <dir> --extras moose|globe|owl --only x_thermos,x_cat_side,x_trinket,x_tape,x_driver`, and `--sip` for the
   driver's view mid-sip.

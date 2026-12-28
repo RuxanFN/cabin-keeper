@@ -12,7 +12,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Improve the mountain textures and match their snow to the ground snow
 
 ## Cars and radio
-- [ ] Redo the whole radio UI to be more like GTA: a logo for every station, scrolling through them, and a cute look
 - [ ] Overhaul all the car models: your car, other people's cars, the taxi
 - [ ] Fix the bad car reflections
 

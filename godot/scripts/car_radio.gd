@@ -1,9 +1,9 @@
 class_name CarRadio
 extends AudioStreamPlayer
-## The car radio (car_trip.gd: R next station, Shift+R back). Each station is always on the air: its playlist loops on
+## The car radio (car_trip.gd: R or the wheel for the next station, Shift+R or the wheel back for the one before). Each station is always on the air: its playlist loops on
 ## the real clock, so tuning in lands wherever the song is right now, often mid-song, as on a real radio, and coming
-## back later finds it further on. Changing station crackles with static and shows the station's name at the top of
-## the screen for a moment. The radio only sounds while you drive; getting out turns the night's music back on.
+## back later finds it further on. Changing station crackles with static and slides a strip of the stations' logos
+## (tools/bake_radio_logos.py) along the top of the screen for a moment, the one you are on in the middle. The radio only sounds while you drive; getting out turns the night's music back on.
 ## Each station has three 1990s instrumentals of its own; the taxi's jazz station plays the soundtrack's swung tunes.
 ## The tape deck (Kevin's pick, 2026-12-13): once the keeper buys the winter mixtape at the record shop (`g.gifts.tapes`),
 ## the dial has one more stop after the stations: the cassette in the under-dash deck (car_cabin.py `Cassette`, its amber
@@ -11,31 +11,36 @@ extends AudioStreamPlayer
 ## wow and flutter.
 
 const STATIONS := [
-	{"name": "HEARTH FM", "dial": "104.9", "genre": "Cozy", "tracks": [
+	{"name": "HEARTH FM", "logo": "hearth", "dial": "104.9", "genre": "Cozy", "tracks": [
 		"res://assets/music/radio/cozy_1.mp3", "res://assets/music/radio/cozy_2.mp3", "res://assets/music/radio/cozy_3.mp3"]},
-	{"name": "POWDER 101", "dial": "101.3", "genre": "Pop", "tracks": [
+	{"name": "POWDER 101", "logo": "powder", "dial": "101.3", "genre": "Pop", "tracks": [
 		"res://assets/music/radio/pop_4.mp3", "res://assets/music/radio/pop_5.mp3", "res://assets/music/radio/pop_6.mp3"]},
-	{"name": "BLACK ICE", "dial": "94.7", "genre": "Hip-Hop", "tracks": [
+	{"name": "BLACK ICE", "logo": "ice", "dial": "94.7", "genre": "Hip-Hop", "tracks": [
 		"res://assets/music/radio/hiphop_4.mp3", "res://assets/music/radio/hiphop_5.mp3", "res://assets/music/radio/hiphop_6.mp3"]},
-	{"name": "AVALANCHE", "dial": "88.1", "genre": "Rock", "tracks": [
+	{"name": "AVALANCHE", "logo": "avalanche", "dial": "88.1", "genre": "Rock", "tracks": [
 		"res://assets/music/radio/rock_3.mp3", "res://assets/music/radio/rock_4.mp3", "res://assets/music/radio/rock_5.mp3"]},
-	{"name": "PINE HOLLER", "dial": "97.5", "genre": "Country", "tracks": [
+	{"name": "PINE HOLLER", "logo": "pine", "dial": "97.5", "genre": "Country", "tracks": [
 		"res://assets/music/radio/country_4.mp3", "res://assets/music/radio/country_5.mp3", "res://assets/music/radio/country_6.mp3"]},
-	{"name": "BLUE SPRUCE", "dial": "91.9", "genre": "Jazz", "tracks": [   # the taxi's (taxi.gd): the soundtrack's swung tunes
+	{"name": "BLUE SPRUCE", "logo": "spruce", "dial": "91.9", "genre": "Jazz", "tracks": [   # the taxi's (taxi.gd): the soundtrack's swung tunes
 		"res://assets/music/ost/07-Cocoa-Rings.mp3", "res://assets/music/ost/20-Four-Oclock-Local.mp3",
 		"res://assets/music/ost/10-Maple-Stack.mp3", "res://assets/music/ost/01-One-More-by-the-Fire.mp3",
 		"res://assets/music/ost/13-Whiskers-in-the-Flour.mp3", "res://assets/music/ost/14-Second-Helpings.mp3"]},
 ]
-const TAPE := {"name": "WINTER MIX", "dial": "SIDE A", "genre": "Cassette", "tracks": ["res://assets/music/radio/cozy_2.mp3",
+const TAPE := {"name": "WINTER MIX", "logo": "tape", "dial": "SIDE A", "genre": "Cassette", "tracks": ["res://assets/music/radio/cozy_2.mp3",
 	"res://assets/music/radio/country_5.mp3", "res://assets/music/radio/pop_4.mp3", "res://assets/music/radio/cozy_3.mp3",
 	"res://assets/music/radio/rock_3.mp3", "res://assets/music/radio/cozy_1.mp3"]}
 const SHOW_T := 2.6        ## s the station's name stays up
 const FADE_T := 0.6
+const LOGO := 40           ## art pixels: a logo, and from one to the next on the strip
+const PITCH := 46
 
 var station := 0           ## 0 off, else STATIONS[station - 1]
 static var _streams := {}  ## path -> AudioStreamMP3, shared by the car radio and the diner's jukebox
 static var _requested := {}   ## paths warm() asked the loader for, on its threads
-var _banner: PanelContainer   ## a slip of paper: genre, station, place on the dial
+var _banner: PanelContainer   ## a slip of paper: the logos, genre, station, place on the dial
+var _strip: Control
+var _at := 0.0                ## the stop in the middle of the strip, on its way to `_to`; both run on past the ends of the dial
+var _to := 0.0
 var _kick: Label
 var _name: Label
 var _dial: Label
@@ -73,6 +78,12 @@ func _ready() -> void:
 	layer.add_child(_banner)
 	var col := PixelUi.fit(VBoxContainer.new(), Vector2(120, 0), 1)
 	_banner.add_child(col)
+	_strip = PixelUi.fit(Control.new(), Vector2(PITCH * 5, LOGO + 6))
+	_strip.clip_contents = true
+	_strip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_strip.draw.connect(_draw_strip)
+	col.add_child(_strip)
 	_kick = PixelUi.label("", "PxHead", HORIZONTAL_ALIGNMENT_CENTER)
 	_name = PixelUi.label("", "PxBig", HORIZONTAL_ALIGNMENT_CENTER)
 	_dial = PixelUi.label("", "PxText", HORIZONTAL_ALIGNMENT_CENTER)
@@ -96,7 +107,11 @@ func is_tape() -> bool:
 ## Turns the dial to station i (wraps; 0 is off) and plays it from where it is on the air now (the tape: where it stopped).
 func tune(i: int) -> void:
 	_keep_tape()
-	station = posmod(i, dials() + 1)
+	var stops := dials() + 1
+	_to += wrapi(i - station, -(stops / 2), stops - stops / 2)   # the short way round
+	if _show <= 0.0:   # just out: the last stop is still in the middle
+		_at = _to - clampf(_to - _at, -1.0, 1.0)
+	station = posmod(i, stops)
 	if is_tape():
 		Sfx.play("thock", null, 0.7, 0.9)   # the cassette door clunks shut and the capstan bites
 	_play_live()
@@ -199,3 +214,24 @@ func _process(dt: float) -> void:
 	_banner.position = Vector2(roundf((_banner.get_viewport_rect().size.x - _banner.size.x) / 2.0 / p), 30) * p
 	_show = maxf(_show - dt, 0.0)
 	_banner.modulate.a = clampf(_show / FADE_T, 0.0, 1.0)
+	if _show > 0.0:
+		_at = lerpf(_at, _to, 1.0 - exp(-14.0 * dt))
+		_strip.queue_redraw()
+
+
+## The logo of stop `i` on the dial, 0 off.
+static func logo(i: int) -> String:
+	return "radio_" + ("off" if i == 0 else str(TAPE.logo if i > STATIONS.size() else STATIONS[i - 1].logo))
+
+
+## Every logo sits on whole art pixels and is full size: the one you are on stands higher and bright, the others wait their turn.
+func _draw_strip() -> void:
+	var p := PixelUi.px()
+	var stops := dials() + 1
+	for k in range(floori(_at) - 3, ceili(_at) + 4):
+		var off := k - _at
+		var near := clampf(1.0 - absf(off), 0.0, 1.0)
+		var x := roundf(PITCH * 2.5 - LOGO / 2.0 + off * PITCH)
+		var i := posmod(station + k - roundi(_to), stops)
+		_strip.draw_texture_rect(PixelUi.icon(logo(i)), Rect2(Vector2(x, roundf(6.0 - 5.0 * near)) * p, Vector2.ONE * LOGO * p), false,
+			Color(1, 1, 1, lerpf(0.4, 1.0, near)))
