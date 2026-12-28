@@ -254,6 +254,7 @@ const CLAY := {
 	"lamps": ["Item_lantern", "Drive_lantern"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
 	"tools": ["Item_broom", "Item_fishbucket", "Item_thermos", "Item_thermoscup"],
+	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
 	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
 }
 

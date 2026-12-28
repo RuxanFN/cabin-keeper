@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, berry, wood, lamps, parlour, tools, drive. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, berry, wood, lamps, parlour, tools, drive, pond. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'berry': 2048, 'wood': 2048, 'lamps': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'berry': 2048, 'wood': 2048, 'lamps': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1243,7 +1243,7 @@ def drive_sign(p):   # the inn's board at the road end, readable from both sides
     def log(q, l, r, f): return q - r + .008 * ss(np.sin(f[0] * 9 + np.sin(l * 9) + 1.5 * f[1]), .1, .9)
     for sx in (-1, 1):
         def post(x, y, z, sx=sx): u = x - sx * .95 - .008 * np.sin(z * 3); return smax(log(np.hypot(u, y), z, .084 + .022 * ss(.3 - z, 0, .3), (np.arctan2(y, u), noise(x, y, z * .3, 12))), np.abs(z - 1.13) - 1.24, .014)
-        c.P(post, bark, (sx * .95 - .13, sx * .95 + .13, -.13, .13, -.11, 2.37)); c.ball((sx * .95, 0, 2.385), (.100, .098, .048), snow(), .012, .006, 18); c.ball((sx * .95, 0, 0), (.25, .23, .095), snow(), .03, .012, 9)
+        c.P(post, bark, (sx * .95 - .13, sx * .95 + .13, -.13, .13, -.11, 2.37)); c.ball((sx * .95, 0, 2.385), (.100, .098, .048), snow(), .012, .006, 18)
     def bar(x, y, z): return smax(log(np.hypot(y, z - 2.2), x, .074, (np.arctan2(z - 2.2, y), noise(x * .3, y, z, 12))), np.abs(x) - 1.255, .012)
     c.P(bar, lambda x, y, z: np.where((np.abs(x) > 1.246)[:, None], mix(paint(len(x), END), 0x9A683A, .7 * ss(np.sin(np.hypot(y, z - 2.2) * 420), .2, .9)), bark_tone('', x, y, z)), (-1.262, 1.262, -.082, .082, 2.118, 2.282))
     c.P(lambda x, y, z: smax(np.hypot(y * .9, z - 2.2) - .096 - .014 * np.sin(x * 9 + 1) - .006 * noise(x, y, z, 14), 2.236 + .012 * np.sin(x * 13) - z, .02) + 9 * np.maximum(np.abs(x) - 1.20, 0), snow(), (-1.21, 1.21, -.12, .12, 2.21, 2.32), .012)
@@ -1274,7 +1274,7 @@ def drive_sign(p):   # the inn's board at the road end, readable from both sides
 def drive_marker(p):   # a snow stake: a peeled pole with an orange top and a white band
     c = p.part('Marker', 620); wd = grain(0x9A6B40, 0x6A4526, 2)
     def tone(x, y, z): z = z + .004 * np.sin(np.arctan2(y, x) * 3); return np.where((z > 1.25)[:, None], np.where((np.abs(z - 1.365) < .045)[:, None], lumpy(0xF6EEDC, 0xDCCDB0, .4, 60)(x, y, z), lumpy(0xE8702A, 0xB94E16, .45, 40)(x, y, z)), wd(x, y, z))
-    c.P(lambda x, y, z: smax(np.hypot(x - .006 * np.sin(z * 4), y) - .0175 - .004 * (z > 1.25) - .0016 * noise(x, y, z * .4, 30), np.abs(z - .77) - .83, .012), tone, (-.034, .034, -.034, .034, -.06, 1.60)); c.ball((.004, 0, 1.600), (.027, .026, .016), snow(), .008); c.ball((0, 0, 0), (.095, .085, .040), snow(), .02, .006, 20)
+    c.P(lambda x, y, z: smax(np.hypot(x - .006 * np.sin(z * 4), y) - .0175 - .004 * (z > 1.25) - .0016 * noise(x, y, z * .4, 30), np.abs(z - .77) - .83, .012), tone, (-.034, .034, -.034, .034, -.06, 1.60)); c.ball((.004, 0, 1.600), (.027, .026, .016), snow(), .008)
 def flagstone(name, seed):
     @prop('drive', name, .0048)
     def stone(p):   # a slab of the path: its top at .045 (driveway.gd beds it 2.5 cm in)
@@ -1282,6 +1282,99 @@ def flagstone(name, seed):
         top = lambda x, y: .043 + .006 * noise(x + w, y, x * 0, 9) - .010 * ss(poly2(x, y, P), -.05, 0)
         c.P(lambda x, y, z: smax(poly2(x, y, P) - .012 - .006 * noise(x + w, y, z, 14), smax(z - top(x, y), -.040 - z, .006), .022), lambda x, y, z: mix(paint(len(x), (0xA39B8F, 0x8F8A84, 0xB0A28C)[seed - 1]) * stone_tone_(x + w, y, z, 1.6)[:, None], 0x7F8A55, .45 * ss(noise(x + w, y, z, 11) + .6 * noise(x, y, z, 45), .7, 1.2)), (-.23, .23, -.20, .20, -.042, .056))
 for _i in (1, 2, 3): flagstone('Drive_stone%d' % _i, _i)
+
+
+# ================================================================ the pond
+@prop('pond', 'Pond_dock2', .0068)
+def dock(p):   # origin at the shore end, out along +Y for 1.8 m, its deck's top at .19 (you stand on it: pond.gd). Names starting Dock sound like boards (audio.gd)
+    L, TOP = 1.8, .19; c = p.part('DockBody', 9000); rs = np.random.default_rng(5); beam = grain(0x6E4A30, 0x46301F, 0); beamz = lambda x, y, z: bark_tone('', z, x, y)
+    for i in range(11):
+        y0 = .06 + i * .162; w = .067 + rs.uniform(-.003, .003); a, b = -.485 + rs.uniform(-.026, .026), .485 + rs.uniform(-.026, .026); h, d = ((0xA9784C, 0x6F4828), (0x9A6A42, 0x623E24), (0xB48558, 0x7C5432))[(i * 2 + i // 3) % 3]; s = rs.uniform(0, 9); t = rs.uniform(-.012, .012)
+        def plank(x, y, z, y0=y0, w=w, a=a, b=b, s=s, t=t): return rbox(x, y - t * x, z, ((a + b) / 2, y0, TOP - .020), ((b - a) / 2 + .006 * np.sin(y * 90 + s), w, .020), .011) + .0022 * ss(np.sin((y - y0) * 210 + 2.2 * np.sin(x * 5 + s)), .3, 1)
+        c.P(plank, grain(h, d, 0, 90, .6), (a - .012, b + .012, y0 - w - .012, y0 + w + .012, TOP - .042, TOP + .004), .002)
+        for sx in (-.36, .36):
+            for dy in (-.036, .036): c.ball((sx + rs.uniform(-.006, .006), y0 + dy, TOP - .001), (.0080, .0080, .0042), 0x3A3E40, .001)
+    for y in (.02, .90, 1.74): c.box((0, y, .058), (1.10, .085, .072), beam, .014)
+    for sx in (-.36, .36): c.box((sx, L / 2, .080), (.078, L + .04, .072), grain(0x6E4A30, 0x46301F, 1), .014)
+    for y, h in ((.02, .315), (.90, .150), (1.74, .315)):
+        for sx in (-1, 1):
+            X, Y = sx * .500 + rs.uniform(-.008, .008), y + rs.uniform(-.008, .008)
+            c.P(lambda x, y_, z, X=X, Y=Y, h=h: smax(np.hypot(x - X, y_ - Y) - .058 + .005 * ss(np.sin(np.arctan2(y_ - Y, x - X) * 7 + 2 * np.sin(z * 9)), .1, .9) - .003 * noise(x, y_, z, 14), np.maximum(z - h, -.29 - z), .012), beamz, (X - .068, X + .068, Y - .068, Y + .068, -.29, h + .002))
+            if h > .2:
+                c.ball((X, Y, h + .014), (.074, .072, .034), snow(), .008, .005, 20)
+                for k in range(3): c.torus((X, Y, .235 + k * .0145), .0600, .0082, lumpy(0xD9BF8E, 0xA98A58, .5, 90))
+            c.ball((X, Y, .012), (.112, .106, .030), snow(), .02, .010, 16)
+    for sx in (-1, 1):   # snow the wind left along the edges; the middle is trodden clear
+        def drift(x, y, z, sx=sx): w = .058 + .040 * np.sin(y * 7 + sx * 2) + .020 * np.sin(y * 17 + sx); near = np.minimum(np.abs(y - .05), np.abs(y - 1.74)); w = w + .045 * (1 - ss(near, .04, .22)); return np.hypot((x - sx * .480) / np.maximum(w, .012), (z - TOP) / .026) * .022 - .022 + .05 * np.maximum(.022 - w, 0) + 9 * np.maximum(np.maximum(-.01 - y, y - 1.80), 0)
+        c.P(drift, snow(), (sx * .478 - .15, sx * .478 + .15, -.012, 1.802, TOP - .030, TOP + .032), .004)
+    q = p.part('DockRope', 900, .0040); rope = lumpy(0xD9BF8E, 0xA98A58, .5, 120)
+    for k in range(4): q.torus((.27 + .004 * (k % 2), 1.50, TOP + .010 + k * .0135), .072 - .007 * k, .0098, rope)
+    q.line([(.335, 1.50, TOP + .012), (.350, 1.60, TOP + .010), (.310, 1.69, TOP + .012), (.300, 1.71, TOP + .034)], .0092, rope); q.box((.30, 1.70, TOP), (.030, .030, .026), 0x3A3E40, .006); q.box((.30, 1.70, TOP + .022), (.135, .030, .020), 0x3A3E40, .009)
+    m = p.part('LampPole', 1300, .0046)   # the crooked pole the lantern hangs from (pond.gd): its hook over (.33, 1.795), 1.34 up
+    m.line([(.545, 1.740, .06), (.552, 1.745, .60), (.545, 1.750, 1.10), (.520, 1.752, 1.34), (.455, 1.765, 1.445), (.385, 1.782, 1.440), (.335, 1.794, 1.395)], .0270, beamz, .0150, .004); m.ball((.333, 1.795, 1.388), .0170, 0xA9784C, .003)
+    m.torus((.330, 1.795, 1.355), .0150, .0040, 0x3A3E40, axis=1); m.P(lambda x, y, z: ell(x, y, z, (.432, 1.771, 1.470), (.074, .026, .017)) - .004 * noise(x, y, z, 24), snow(), (.35, .515, 1.74, 1.80, 1.445, 1.495), .006)
+    for z in (.225, .240, .255, .285): m.torus((.528, 1.742, z), .0560, .0078, rope)
+    p.node('DockLamp', (.33, 1.795, 1.17))
+def shore(name, seed, size):
+    @prop('pond', name, .0052)
+    def stone(p):   # half under the snow, its own cap on
+        c = p.part('StoneBody', 1100); r = np.random.default_rng(seed); w = seed * 2.3; cuts = [(r.uniform(0, tau), r.uniform(.2, 1.1), r.uniform(.62, .80)) for _ in range(6)]; sx, sy, sz = size
+        def rock(x, y, z):
+            u, v, t = x / sx, y / sy, (z - .035) / sz; e = np.sqrt(u * u + v * v + t * t) - 1
+            for a, b, o in cuts: e = smax(e, u * math.cos(a) * math.cos(b) + v * math.sin(a) * math.cos(b) + t * math.sin(b) - o, .16)
+            return e * min(size) * .9 - .008 * noise(x + w, y, z, 7) - .003 * noise(x + w, y, z, 24)
+        def tone(x, y, z): k = lumpy((0x8E8B88, 0x9A9287, 0x84878A)[seed % 3], 0x65625F, .6, 14)(x + w, y, z); return mix(k, 0x6E7F45, .75 * ss(noise(x + w, y, z, 9) + .35 * noise(x, y, z, 30) + .5 * ss(.10 - z, 0, .10), .45, .75))
+        c.P(rock, tone, (-sx * 1.1, sx * 1.1, -sy * 1.1, sy * 1.1, -.11, sz * 1.1 + .05), .008)
+        c.P(lambda x, y, z: smax(rock(x, y, z - .016) - .006, sz * .60 + .035 + .016 * noise(x + w, y, z * 0, 11) - z, .02), snow(), (-sx * 1.1, sx * 1.1, -sy * 1.1, sy * 1.1, sz * .3, sz * 1.15 + .08), .008)
+shore('Pond_stone1', 11, (.225, .180, .165)); shore('Pond_stone2', 12, (.185, .165, .155)); shore('Pond_stone3', 13, (.272, .192, .150))
+def reeds(name, seed, n, lo, hi, tails, tris):
+    @prop('pond', name, .0036)
+    def clump(p):   # frozen reeds: stems, some snapped, dry leaves curling over, fat cattails with snow on their heads
+        c = p.part('Reeds', tris); r = np.random.default_rng(seed); dry, dark = lumpy(0xC9A667, 0x97743E, .5, 60), lumpy(0xA5824A, 0x71552C, .5, 60)
+        for k in range(n):
+            a, d = r.uniform(0, tau), r.uniform(.01, .13); b = np.array([d * math.cos(a), d * math.sin(a), -.02]); h = r.uniform(lo, hi); l = np.array([r.uniform(-.10, .10), r.uniform(-.10, .10), 0]); up = np.array([0, 0, 1.0]); col = dry if k % 3 else dark
+            if k % 4 == 3: c.line([b, b + l * .3 + up * h * .5, b + l * 1.5 + up * (h * .5 - .01), b + l * 2.0 + up * (h * .5 - .13)], .0076, col, .0050, .003); continue
+            top = b + l + up * h; c.line([b, b + l * .25 + up * h * .45, b + l * .7 + up * h * .8, top], .0080, col, .0046, .003)
+            if tails and k % 3 == 0:
+                e = top - b - l * .7 - up * h * .8; e /= np.linalg.norm(e); c.rod(top - e * .125, top - e * .030, .0185, lumpy(0x7A4A28, 0x51301A, .6, 160), .0170, .003); c.ball(top - e * .012, (.0200, .0200, .0140), snow(), .004)
+            elif k % 2:
+                m = b + l * .8 + up * h * .55; s = np.array([l[1], -l[0], 0]); s = s / (np.linalg.norm(s) + 1e-6); q = b + l * 2.1 + up * h * .42; c.line([b, m, m + (q - m) * .5 + up * .03, q], .0082, dark if k % 4 == 1 else dry, .0034, .003)
+        c.P(lambda x, y, z: ell(x, y, z, (0, 0, -.03), (.150, .135, .045)) - .012 * noise(x + seed, y, z, 13), snow(), (-.19, .19, -.17, .17, -.07, .045), .012)
+reeds('Pond_reedsA', 3, 13, .42, .74, True, 1300); reeds('Pond_reedsB', 8, 10, .18, .34, False, 700)
+@prop('pond', 'Pond_stump', .0056)
+def pond_stump(p):   # a sawn round to sit on by the brazier: .38 high, the front half of its top swept clear
+    H, R = .38, .195; c = p.part('StumpBody', 2400); roots = ((.5, .10), (2.0, .08), (3.4, .11), (4.9, .09))
+    def d(x, y, z): a = np.arctan2(y, x); low = ss(.17 - z, 0, .19); e = np.hypot(x, y) - R - low * (.02 + sum(L * np.exp(-(np.angle(np.exp(1j * (a - b))) / .33) ** 2) for b, L in roots)) + .010 * ss(np.sin(a * 13 + np.sin(z * 14) + 1.5 * noise(x, y, z * .4, 9)), .1, .9) - .005 * noise(x, y, z, 10); return smax(e * .9, z - H + .004, .010)
+    c.P(d, lambda x, y, z: bark_tone('', z, x, y), (-.34, .34, -.34, .34, -.05, H), .006)
+    c.P(lambda x, y, z: smax(np.hypot(x, y) - R + .016 - .006 * noise(x, y, z * 0, 9), np.abs(z - H + .010) - .010, .004), lambda x, y, z: rings(x, y, 0xD3A56E, 0x9A683A, .024, ((.4, .9), (3.0, .75)), R), (-R, R, -R, R, H - .022, H + .002))
+    c.P(lambda x, y, z: ell(x, y, z, (-.01, .105, H), (.165, .080, .046)) - .010 * noise(x, y, z, 15), snow(), (-.19, .17, .02, .20, H - .03, H + .062), .008)
+@prop('pond', 'Pond_rack', .0048)
+def rod_rack(p):   # Ada's rod rack at the dock's head: the rod leans between two pegs (pond.gd _build_rack sets it at RackRod)
+    c = p.part('RackPost', 2600); wd = lambda x, y, z: bark_tone('', z, x, y)
+    for s in (-1, 1):
+        c.P(lambda x, y, z, s=s: smax(np.hypot(x - s * .22 - .006 * np.sin(z * 6), y) - .034 + .003 * ss(np.sin(np.arctan2(y, x - s * .22) * 7 + 2 * np.sin(z * 9)), .1, .9), np.abs(z - .46) - .49, .010), wd, (s * .22 - .046, s * .22 + .046, -.046, .046, -.03, .952)); c.ball((s * .22, 0, .958), (.048, .046, .026), snow(), .006, .003, 24)
+        for k in range(3): c.torus((s * .22 + (k - 1) * .013, 0, .782), .0410, .0070, lumpy(0xD9BF8E, 0xA98A58, .5, 90), axis=0)
+    c.rod((-.262, 0, .782), (.262, 0, .782), .0265, grain(0x8E6240, 0x5C3C24, 0))
+    for x in (-.092, -.036): c.rod((x, -.010, .785), (x, -.066, .797), .0088, 0xC08E58)
+    b = p.part('TackleBox', 1500, .0034); red = lumpy(0xA8412F, 0x7A2B1E, .5, 40); X = .08
+    b.box((X, -.02, 0), (.244, .134, .096), red, .012); b.box((X, -.02, .096), (.252, .142, .028), lumpy(0x8E3425, 0x642217, .5, 40), .011)
+    for x in (X - .078, X + .078): b.box((x, -.0905, .070), (.022, .010, .040), 0xD8A441, .003)
+    b.line([(X - .040, -.02, .122), (X - .034, -.02, .146), (X + .034, -.02, .146), (X + .040, -.02, .122)], .0062, 0x3A3E40); b.P(lambda x, y, z: ell(x, y, z, (X + .06, .010, .124), (.070, .046, .014)) - .003 * noise(x, y, z, 28), snow(), (X - .02, X + .14, -.045, .065, .112, .144), .004)
+    p.node('RackRod', (-.325, -.085, .045))
+@prop('pond', 'Pond_brazier', .0050)
+def brazier(p):   # a hammered iron bowl on three legs, split logs on a bed of coals; the fire itself is the game's, at BrazierFlames
+    c = p.part('BrazierBowl', 3400); iron = lumpy(0x3B4042, 0x24282A, .55, 28)
+    prof = np.array([(0, .505), (.14, .512), (.22, .560), (.28, .660), (.302, .735), (.290, .738), (.268, .670), (.208, .580), (.132, .536), (0, .530)])
+    c.lathe(prof, iron, r=.0060); c.torus((0, 0, .737), .300, .0120, iron)
+    for i in range(12): a = i * tau / 12; c.ball((.294 * math.cos(a), .294 * math.sin(a), .692), .0115, 0x5A6163, .002)
+    for i in range(3):
+        a = i * tau / 3; k, s = math.cos(a), math.sin(a); c.line([(k * .13, s * .13, .530), (k * .185, s * .185, .260), (k * .235, s * .235, .030), (k * .275, s * .275, .012)], .0185, iron, .0150, .008)
+    c.torus((0, 0, .245), .185, .0085, iron)
+    q = p.part('BrazierCoals', 1800, .0055); r = np.random.default_rng(4)
+    for i in range(38): a, d = r.uniform(0, tau), .215 * r.uniform(0, 1) ** .5; h = r.uniform(.022, .034); q.ball((d * math.cos(a), d * math.sin(a), .600 + r.uniform(0, .018)), (h, h * .9, h * .75), (0x2C2726, 0x3A3231, 0x231F1E, 0x6E2C16)[i % 4], .006)
+    for i, (a, t) in enumerate(((10, 7), (75, -6), (132, 9))):
+        with q.at((0, 0, .655 + i * .022), az=a, ay=t): q.rod((-.150, 0, 0), (.150, 0, 0), .0330, lambda x, y, z: mix(bark_tone('', x, y, z), 0x1E1918, .80 * ss(.11 - np.abs(x), 0, .07)), .0350, .004)
+    p.node('BrazierFlames', (0, 0, .68))
 
 
 # ================================================================ build

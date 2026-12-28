@@ -68,6 +68,8 @@ func _exit_tree() -> void:
 
 ## A named node from a synced 1.0 model file (1.0 pondClone / extraClone), its own transform cleared.
 func clone(file: String, name: String) -> Node3D:
+	if Hands.clay_file(name) != "":
+		return Hands.clone_item(name)
 	if not _libs.has(file):
 		_libs[file] = (load("res://assets/models/%s.gltf" % file) as PackedScene).instantiate()
 	var src: Node3D = _libs[file].find_child(name, true, false)
@@ -308,23 +310,15 @@ func _build_dock() -> void:
 	d.position = Vector3(DOCK_X, 0, DOCK0)
 	d.name = "Dock"
 	add_child(d)
-	var old := d.find_child("DockLantern", true, false) as Node3D   # Kevin's lantern on the post's hook, for the one baked into the dock
-	if old:
-		old.visible = false
-		var cap := d.find_child("LampSnow", true, false) as Node3D   # the old lid's snow: it would sit inside this one
-		if cap:
-			cap.visible = false
-		var own := Hands.clone_item("Item_lantern")
-		own.position = Vector3(0.33, 1.10, -1.795)
-		own.scale = Vector3.ONE * 0.82
-		old.get_parent().add_child(own)
-		Hands.glow_lantern(own, 1.8)
-		var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
-		var glow := d.find_child("DockLamp", true, false) as Node3D
-		if glow:
-			glow.reparent(sw.get_parent())   # its light swings with it
-	var l := d.find_child("DockLamp", true, false)
+	var own := Hands.clone_item("Item_lantern")   # the same storm lantern you carry, on the pole's hook
+	own.position = Vector3(0.33, 1.10, -1.795)
+	own.scale = Vector3.ONE * 0.82
+	d.add_child(own)
+	Hands.glow_lantern(own, 1.8)
+	var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
+	var l := d.find_child("DockLamp", true, false) as Node3D
 	if l:
+		l.reparent(sw.get_parent())   # its light swings with it
 		lamp = OmniLight3D.new()
 		lamp.light_color = Color("FFB566")
 		lamp.light_energy = 3.2 * NightSky.I2E
@@ -339,9 +333,8 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	var rk := clone("extras", "Pond_rack")
 	if rk == null:
 		return
-	var stand := rk.find_child("RackRod", true, false) as Node3D   # the old rod's meshes go, the clay one leans where they did
-	for m in stand.get_children():
-		m.free()
+	var stand := rk.find_child("RackRod", true, false) as Node3D
+	stand.quaternion = Quaternion(-0.1318, -0.6298, -0.1095, 0.7576).normalized()   # leaning between the pegs, its reel to the front
 	stand.add_child(Hands.clone_item("Item_rod"))
 	rack_rod.append(stand)
 	rk.position = Vector3(DOCK_X + 0.95, -0.07, DOCK0 + 0.35)   # the snow lies 6 cm below the yard's zero here
@@ -426,7 +419,7 @@ func _build_bucket() -> void:   # tonight's catch waits here for the pot
 	bucket = Node3D.new()
 	bucket.position = BUCKET_AT
 	add_child(bucket)
-	var m := Hands.clone_item("Item_fishbucket")
+	var m := clone("extras", "Item_fishbucket")
 	if m:
 		bucket.add_child(m)
 	bucket_in = FishPail.new()
