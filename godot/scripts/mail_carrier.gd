@@ -409,7 +409,7 @@ func feed() -> void:
 	var b := Hands.clone_item("Item_bowl")
 	if b == null:
 		return
-	Hands.tint_soup(b, Recipes.color(dish if dish else "soup"))
+	Hands.fill_soup(b, dish)
 	b.position = Vector3(0, 1.12, 0.26)
 	p.add_child(b)
 	bowl = b

@@ -24,7 +24,7 @@ var _gap: Control      ## between the logo and the view
 var _confirm_text: Label
 var _view := "main"
 var _music: AudioStreamPlayer
-var _songs: Array = Sfx.RECORDS.keys().filter(func(s): return Sfx.RECORDS[s].begins_with("ost/"))   ## the menu's music: the whole soundtrack in order, round and round
+var _songs: Array = Sfx.RECORDS.keys()   ## the menu's music: the whole soundtrack in order, round and round
 var _track := -1
 var _song: SongSign    ## what is playing, shown as each song starts
 var _song_shown := false   ## for the song playing now
@@ -245,7 +245,7 @@ func _build_ui() -> void:
 	# main
 	var main := _view_box(col, "main")
 	PixelUi.fit(main, Vector2.ZERO, 0)   # the words keep their own distance (MenuWord.step)
-	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", _on_credits], ["Quit", func(): get_tree().quit()]]:
+	for e in [["Continue", _on_start], ["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", _on_credits], ["Quit", func(): _show("quit", "")]]:
 		var b := MenuWord.new(e[0])
 		_menu.append(b)
 		b.pressed.connect(func():
@@ -273,6 +273,11 @@ func _build_ui() -> void:
 	var pair := _pair(confirm)
 	_button(pair, "Keep my save", func(): _show("main", "start"))
 	_button(pair, "Start over", _ask_keeper)
+	# quit
+	var quit := _paper_box(col, "quit", "")
+	_words(quit, "Are you sure you want to quit?")
+	quit.add_child(PixelUi.gap(4))
+	_button(quit, "Quit", func(): get_tree().quit())
 	# keeper
 	var keeper := _paper_box(col, "keeper", "Who keeps the inn?")
 	_words(keeper, "Grandma Ada left her cabin to her grandchild. That's you.")
@@ -438,7 +443,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	match _view:
 		"confirm":
 			_show("main", "start")
-		"keeper", "saves", "credits":
+		"keeper", "saves", "credits", "quit":
 			_show("main", "start")
 		"settings":
 			GameState.save_settings()
@@ -737,7 +742,7 @@ func _run_check() -> void:
 		var foot := _col.position.y + _col.get_combined_minimum_size().y
 		if not grid.is_equal_approx(grid.round()) or _col.position.y < 0.0 or foot > screen.y:
 			return _fail("the title's menu is off the art grid or the screen at %s: from %s, down to %d" % [screen, grid, foot])
-		for page in ["settings", "saves", "credits", "keeper", "confirm"]:
+		for page in ["settings", "saves", "credits", "keeper", "confirm", "quit"]:
 			_show(page, "")
 			_fit_column()
 			var box := Rect2(_col.position, _col.get_combined_minimum_size()).grow_individual(0, -8.0 * PixelUi.px(), 0, 0)   # its heading board to its foot
@@ -751,6 +756,9 @@ func _run_check() -> void:
 	_settings_btn.button_up.emit()
 	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:
 		return _fail("a menu word shows Godot's focus outline after a click")
+	_menu[-1].pressed.emit()
+	if _menu[-1].text != "Quit" or not _views.quit.visible:
+		return _fail("Quit did not ask if you are sure")
 	_on_credits()
 	await get_tree().process_frame
 	var page: Vector2 = _views.credits.get_combined_minimum_size() / PixelUi.px()
@@ -818,6 +826,8 @@ func _ui_shots(dir: String) -> void:
 		await _snap_to(dir, "title_settings_" + t)
 	_show("keeper", "")
 	await _snap_to(dir, "title_keeper")
+	_show("quit", "")
+	await _snap_to(dir, "title_quit")
 	_on_credits()
 	await _snap_to(dir, "title_credits")
 	GameState.save_game()   # slot 1 (scratch) with a picture

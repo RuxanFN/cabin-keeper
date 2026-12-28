@@ -39,10 +39,7 @@ const RECORDS := {
 	"Borrowed Skates": "ost/19-Borrowed-Skates.mp3",
 	"Four O’Clock Local": "ost/20-Four-Oclock-Local.mp3",
 	"Lamp in the Loft": "ost/21-Lamp-in-the-Loft.mp3",
-	"Until the Kettle Sings": "ost/22-Until-the-Kettle-Sings.mp3",
-	"Cozy winter": "cozy-winter.mp3",
-	"Lofi winter": "lofi-winter.mp3",
-	"Winter morning": "winter-morning.mp3"
+	"Until the Kettle Sings": "ost/22-Until-the-Kettle-Sings.mp3"
 }
 var _titles := RECORDS.keys()
 const BUSES := ["Music", "Ambience", "SFX", "Voice", "UI"]
@@ -611,9 +608,9 @@ func _score_pool() -> Array:
 	if town and town.is_visible_in_tree() and cam and cam.global_position.distance_to(town.global_position) < 180.0:
 		return ["Mittens on Main Street", "Red Sled", "Save Me a Seat"]
 	if n.get("over", false) or hour >= 26.0:
-		return ["Tucked In Upstairs", "Last Ember", "Lofi winter"]
+		return ["Tucked In Upstairs", "Last Ember"]
 	if _outside():
-		return ["Paws in the Snow", "Red Sled", "Winter morning"] if hour < 17.0 else ["Paws in the Snow", "Cozy winter", "Last Ember"]
+		return ["Paws in the Snow", "Red Sled"] if hour < 17.0 else ["Paws in the Snow", "Last Ember"]
 	if n.get("pot", "") == "cooking" or n.get("pot2", {}).get("state", "") == "cooking":
 		return ["Soup for Six", "Maple Stack"]
 	if cam:
@@ -621,10 +618,10 @@ func _score_pool() -> Array:
 			if cat is Node3D and cat.is_visible_in_tree() and cam.global_position.distance_to(cat.global_position) < 3.0:
 				return ["Biscuit on Tiptoe", "Paws in the Snow", "Cocoa Rings"]
 	if hour < 10.0:
-		return ["Maple Stack", "Cocoa Rings", "Winter morning"]
+		return ["Maple Stack", "Cocoa Rings"]
 	if hour < 17.0:
-		return ["Biscuit on Tiptoe", "Cocoa Rings", "Lofi winter", "One More by the Fire"]
-	return ["Soup for Six", "Save Me a Seat", "One More by the Fire", "Last Ember", "Cozy winter"]
+		return ["Biscuit on Tiptoe", "Cocoa Rings", "One More by the Fire"]
+	return ["Soup for Six", "Save Me a Seat", "One More by the Fire", "Last Ember"]
 
 
 func start_music() -> void:

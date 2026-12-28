@@ -64,7 +64,7 @@ func _press(action: String) -> void:
 
 func _run(g: Dictionary, n: Dictionary) -> String:
 	var titles: Array = Sfx.RECORDS.keys()
-	if _v.sleeves.size() != titles.size() or titles.size() != 25:
+	if _v.sleeves.size() != titles.size() or titles.size() != 22:
 		return "%d sleeves for %d songs" % [_v.sleeves.size(), titles.size()]
 	var top := Vector3(0, 0.262, 0)   # the middle of a sleeve's top edge
 	for i in titles.size() - 1:   # 3 mm between sleeves: neighbours never touch, standing or sliding out (still in the row up to k .38)

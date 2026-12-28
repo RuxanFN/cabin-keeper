@@ -3,8 +3,8 @@ extends Node
 ## peddler's 40% off), refuses a locked, owned or too dear one, shows its prop in the inn and moves its number. Called by
 ## main.gd; run() returns "" or why it failed. It puts the keeper's coins and upgrades back as it found them.
 
-const COUNT := 45   ## 1.0 has 41: the ice-fishing hut is not in 2.0, five for the treats are new (treats.gd)
-const PRICE_SUM := 2245   ## 1.0's UPGRADES added up (2130) less the ice hut (90), and the treats (205)
+const COUNT := 48   ## 1.0 has 41: the ice-fishing hut is not in 2.0, five for the treats (treats.gd) and three soups are new
+const PRICE_SUM := 2405   ## 1.0's UPGRADES added up (2130) less the ice hut (90), the treats (205) and the three new soups (160)
 
 
 func run(host: Node, _player: Node3D, inn: Node3D) -> String:
@@ -95,7 +95,7 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 		return "the sharp axe left %d swings per log and %d per tree" % [Chopping.chops_needed(), Felling.tree_hp()]
 	if cook.carry_slots() != slots0 + 2:
 		return "the rucksacks carry %d, not %d" % [cook.carry_slots(), slots0 + 2]
-	if Recipes.unlocked_recipes().size() != recipes0 + 4 or g.recipe != "fishstew":
+	if Recipes.unlocked_recipes().size() != recipes0 + 7 or g.recipe != "fishstew":
 		return "the recipes unlocked %d (now cooking %s)" % [Recipes.unlocked_recipes().size(), g.recipe]
 	if not (_burn(fire, n) < burn0 * 0.8):
 		return "the bigger hearth burns %.3f, was %.3f" % [_burn(fire, n), burn0]

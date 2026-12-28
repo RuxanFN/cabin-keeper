@@ -1,7 +1,7 @@
 """
-The covers of the 25 records on the inn's shelf (vinyl.gd): flat winter prints in a few inks on toothy card, a little worn at the edges.
-Writes record_covers.png beside this script, 4 x 7 cells of 512 px (2048 x 3584): the covers in vinyl order (Sfx.RECORDS) in cells 0..24,
-then the spines one under the other, 15 to a cell, in cells 25 and 26. build_vinyl_shelf.py (ATLAS_W, ATLAS_H) maps the sleeves onto it.
+The covers of the 22 records on the inn's shelf (vinyl.gd): flat winter prints in a few inks on toothy card, a little worn at the edges.
+Writes record_covers.png beside this script, 4 x 6 cells of 512 px (2048 x 3072): the covers in vinyl order (Sfx.RECORDS) in cells 0..21,
+then the spines one under the other, 15 to a cell, in cells 22 and 23. build_vinyl_shelf.py (ATLAS_W, ATLAS_H) maps the sleeves onto it.
 
     python cabin-keeper/blender/record_covers.py [out.png]
 """
@@ -354,27 +354,6 @@ def c22():   # Until the Kettle Sings: the red kettle on the hob, its steam turn
     a.steam(84, 38, 10, CREAM, 1.3); a.steam(87, 30, 8, '#E8F0EE', 1)
     for x, y in ((72, 24), (86, 16), (60, 14)): note(a, x, y, '#F8E6AA')
     a.text('UNTIL THE KETTLE', 50, 82, 8.4, '#F8D27A'); a.text('Sings', 50, 92.6, 10.5, CREAM); return a
-def c23():   # Cozy winter: the inn under the snow
-    a = Art(NIGHT); a.oval(20, 24, 8, '#F8EBC2'); a.oval(23.4, 22, 7, NIGHT); [a.pine(x, 72, h, '#2A5148', '#E8EEF4') for x, h in ((10, 40), (24, 28), (80, 34), (93, 46))]
-    a.blob([(-20, 72), (20, 68), (50, 71), (80, 67), (120, 72), (120, 130), (-20, 130)], '#E8EEF4'); a.poly([(57, 76), (65, 76), (82, 100), (44, 100)], '#CBD8E6'); cabin(a, 51, 77, 20)
-    for k, (x, y, r) in enumerate(((64, 38, 3.4), (67, 31, 4.4), (72, 24, 5.4))): a.oval(x, y, r, ('#8C98B4', '#77849F', '#5F6C8C')[k])
-    a.flakes(13, 70, '#FFFFFF', (0, 0, 100, 90)); a.text('Cozy winter', 50, 90.5, 12, '#2B3F66'); return a
-def c24():   # Lofi winter: a snowman in headphones
-    a = Art('#C9A2B8'); [a.rect(0, y, 100, y + 4, '#C197AF') for y in range(0, 80, 8)]; a.oval(50, 45, 36, '#E9C6B8'); a.rect(0, 80, 100, 100, '#F6F4F6')
-    a.oval(50, 78, 25, '#DCE2EE', 20); a.oval(48.6, 77, 23.6, '#FBFBFD', 19); a.oval(50, 45, 18, '#DCE2EE'); a.oval(49, 44.4, 16.9, '#FBFBFD')
-    a.arc(50, 44, 21, 188, 352, 3.6, '#4A3A5C')
-    for x in (29.4, 70.6): a.rect(x - 4.8, 37, x + 4.8, 55, '#4A3A5C', 4); a.rect(x - 2, 40, x + 2, 52, '#E5A93F', 2)
-    a.arc(43, 43, 3, 200, 340, 1.3, INK); a.arc(57, 43, 3, 200, 340, 1.3, INK); a.poly([(49, 46), (50, 50), (63, 50.4)], '#E27C35'); [a.oval(43 + k * 3.4, 54.4 + (1.2 if k in (1, 2, 3) else 0), .9, INK) for k in range(5)]
-    a.rect(33, 58.6, 67, 65.6, '#3F7F7A', 3); a.rect(56, 62, 63, 81, '#3F7F7A', 1.4); a.rect(56, 75, 63, 77.4, '#F3E6CB'); a.oval(48, 74, 1.4, INK); a.oval(48, 82, 1.4, INK)
-    for x, y in ((14, 30), (84, 24)): a.oval(x, y, 2.6, '#4A3A5C', 2); a.line([(x + 2.1, y), (x + 2.1, y - 10), (x + 6, y - 7.6)], 1, '#4A3A5C')
-    a.text('LOFI WINTER', 50, 93, 9.5, '#4A3A5C', f='Bungee'); return a
-def c25():   # Winter morning: the sun over the range
-    a = Art('#F6C9A0')
-    for r, c in ((46, '#F8D3A8'), (36, '#FADCB0'), (27, '#FCE6BA')): a.oval(50, 54, r, c)
-    a.oval(50, 52, 17, '#F2894B'); a.poly([(-5, 70), (18, 36), (30, 52), (44, 40), (66, 70)], '#8E9CBC'); a.poly([(40, 72), (64, 44), (76, 55), (88, 38), (110, 72)], '#7586AC')
-    for p in ([(11.6, 45.4), (18, 36), (24.8, 45), (20, 43.6), (17, 48), (14.6, 44)], [(37, 46), (44, 40), (50.6, 48.6), (46, 47), (43, 50), (40.6, 46)], [(57.6, 51.4), (64, 44), (70.6, 50), (66, 50.6), (62.6, 54)], [(81.4, 47.6), (88, 38), (94.4, 47.8), (90, 46.4), (87, 50), (84.6, 46)]): a.poly(p, '#FBF3EA')
-    a.blob([(-20, 70), (20, 64), (50, 69), (80, 63), (120, 70), (120, 140), (-20, 140)], '#F4EDEE'); a.blob([(-20, 82), (25, 86), (60, 78), (120, 84), (120, 140), (-20, 140)], '#E0DCEA'); [a.pine(x, y, h, '#3F6470', '#FBF3EA') for x, y, h in ((10, 80, 22), (20, 83, 16), (84, 81, 26), (94, 84, 18))]
-    a.text('WINTER', 50, 12, 14, '#B4502E'); a.text('morning', 50, 92.6, 9, '#4F6288'); return a
 
 
 COVERS = [('One More by the Fire', c1, '#7E3D31', '#F8D27A'), ('All My Love, Ada', c2, '#A9BFB8', '#8E2C22'), ('Biscuit on Tiptoe', c3, '#2C4A5C', '#F6E2BE'), ('Soup for Six', c4, '#D9A441', '#2E3440'),
@@ -384,8 +363,7 @@ COVERS = [('One More by the Fire', c1, '#7E3D31', '#F8D27A'), ('All My Love, Ada
           ('The Missing Mitten', c15, '#9CC7A8', INK), ('Table by the Window', c16, '#D6A15E', INK),
           ('Pocketful of Stamps', c17, '#EBD9B4', NIGHT), ('The Butter Dish', c18, '#A9C4D6', NIGHT),
           ('Borrowed Skates', c19, '#4F7A86', CREAM), ('Four O’Clock Local', c20, '#4A3A5C', CREAM),
-          ('Lamp in the Loft', c21, NIGHT, GOLD), ('Until the Kettle Sings', c22, RED, CREAM),
-          ('Cozy winter', c23, NIGHT, '#F4F0E6'), ('Lofi winter', c24, '#C9A2B8', '#4A3A5C'), ('Winter morning', c25, '#F2894B', '#FFF3DC')]
+          ('Lamp in the Loft', c21, NIGHT, GOLD), ('Until the Kettle Sings', c22, RED, CREAM)]
 SPINE = CELL // 15   # 34 px a spine
 
 
@@ -400,7 +378,7 @@ def aged(im, seed, edge):
     return Image.fromarray(np.clip(px, 0, 255).astype(np.uint8))
 
 
-atlas = Image.new('RGB', (CELL * 4, CELL * 7), '#D8C6A0')
+atlas = Image.new('RGB', (CELL * 4, CELL * 6), '#D8C6A0')
 for i, (title, fn, bg, fg) in enumerate(COVERS):
     atlas.paste(aged(fn().im.resize((CELL, CELL), Image.LANCZOS), i, True), (i % 4 * CELL, i // 4 * CELL))
     s = Image.new('RGB', (CELL * SS, SPINE * SS), bg); d = ImageDraw.Draw(s); f = ImageFont.truetype(os.path.join(FONTS, 'Ultra-Regular.ttf'), 21 * SS)
