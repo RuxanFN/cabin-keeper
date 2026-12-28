@@ -571,12 +571,36 @@ func _ranges(far: Node3D) -> void:
 			m.set_shader_parameter("foot_lo", 30.0 if close else 10.0)
 			m.set_shader_parameter("foot_hi", 55.0 if close else 90.0)
 			m.set_shader_parameter("far_tint", 0.3 if back else 0.0)
-			if kind.begins_with("Peak_"):
-				m.set_shader_parameter("mapped", true)
-				m.set_shader_parameter("peak_tex", load(PEAK_MAPS % kind.trim_prefix("Peak_")))
-				m.set_shader_parameter("peak_n", load(PEAK_MAPS % (kind.trim_prefix("Peak_") + "_n")))
+			var map := kind.trim_prefix("Peak_") if kind.begins_with("Peak_") else "hill"
+			m.set_shader_parameter("mapped", map != "hill")
+			m.set_shader_parameter("painted", n == "Vista_pine_low")
+			m.set_shader_parameter("peak_tex", load(PEAK_MAPS % map))
+			m.set_shader_parameter("peak_n", load(PEAK_MAPS % (map + "_n")))
 			mats[key] = m
+		if n == "Vista_pine_low":
+			_hill_pines(far, mi.mesh, mats[key])
+			mi.queue_free()
+			continue
 		mi.set_surface_override_material(0, mats[key])
+
+## Kevin's own pines on the near hills (build_ranges.py `forest` says where), one kind to a grove of HILL_CELL metres and a second mixed in.
+const HILL_CELL := 80.0
+func _hill_pines(far: Node3D, low: Mesh, mat: ShaderMaterial) -> void:
+	var kinds := []
+	for k in ["Tree_pine1", "Tree_pine2", "Tree_pine5", "Tree_pine6", "Tree_pine4", "Tree_pine7"]:
+		kinds.append(Pines.hill_mesh(k, low, mat))
+	var cells := {}
+	for s: Array in JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/peaks/pines.json")):
+		var c := Vector2i(floori(s[0] / HILL_CELL), floori(s[2] / HILL_CELL))
+		var k := posmod(c.x * 7 + c.y * 3 + (2 if fposmod(s[4] * 7.0, 1.0) < 0.35 else 0), kinds.size())
+		var up: float = s[3] / (kinds[k] as Mesh).get_aabb().end.y
+		cells.get_or_add([c, k], []).append(Transform3D(Basis(Vector3.UP, s[4]).scaled(Vector3(up * (0.9 + 0.25 * fposmod(s[4] * 3.0, 1.0)), up, up)), Vector3(s[0], s[1], s[2])))
+	for c in cells:
+		var mi := Pines._mmi(kinds[c[1]], cells[c])
+		mi.name = "Hill_pines_%d_%d_%d" % [c[0].x, c[0].y, c[1]]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = PerfTune.FAR_LAYER
+		far.add_child(mi)
 
 ## Rocks along the wild rivers' banks (build_road.py PropAt_wrock1..3), one MultiMesh a kind.
 func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
@@ -1175,6 +1199,15 @@ func shot_list() -> Array:
 			add.call("pass_s", t + up * 1.7, t + Vector3(-50, 26, 90))
 			add.call("pass_e", t + up * 1.7, t + Vector3(100, 8, 0))
 			add.call("pass_far", path[160] + up * 1.8, t + up * 25.0)
+		var pines: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/peaks/pines.json"))
+		for i in 2:   # the hills' pines, from 40 and 150 m
+			var s: Array = pines[[0, 700][i]]
+			var q := Vector3(s[0], s[1], s[2])
+			var off: Vector3 = (Vector3(50, 0, 330) - q).slide(up).normalized() * [40.0, 150.0][i]
+			add.call("hill%d" % i, q + off + up * [30.0, 60.0][i], q + up * 5.0)
+		for i in 3:   # the snow underfoot, at eye level
+			var s: Vector3 = path[[70, 95, 150][i]] + tangent([140.0, 190.0, 300.0][i]).cross(up) * [9.0, -9.0, 9.0][i]
+			add.call("snow%d" % i, s + up * 1.7, s + Vector3([1, -1, 0][i], 0, [1, 1, 1][i]) * 14.0)
 		add.call("mine", Vector3(-185, 34, 480), Vector3(-300, 60, 540))
 		add.call("high", Vector3(60, 180, 250), Vector3(500, 120, 560))
 		return out

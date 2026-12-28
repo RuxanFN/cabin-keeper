@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d3yffpnlv7yqp"
+path.bptc="res://.godot/imported/steps.png-fbfbe66054dc2909ea364c2d2eb73342.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/steps.png"
+dest_files=["res://.godot/imported/steps.png-fbfbe66054dc2909ea364c2d2eb73342.bptc.ctex"]
 
 [params]
 

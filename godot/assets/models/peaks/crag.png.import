@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://db8g8cnln64al"
+path.bptc="res://.godot/imported/crag.png-cd50265d8ace1ee2f1cbc0a8ffe2ef00.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/crag.png"
+dest_files=["res://.godot/imported/crag.png-cd50265d8ace1ee2f1cbc0a8ffe2ef00.bptc.ctex"]
 
 [params]
 

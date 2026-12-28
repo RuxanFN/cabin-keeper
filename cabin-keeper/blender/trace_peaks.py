@@ -73,5 +73,23 @@ def trace(kind):
     print(kind, on.shape, 'H', H, 'depth %.0f .. %.0f' % (v[on].min(), v[on].max())); return v, on, nrm
 
 
+def tile(N=1024):
+    """The same rock as a tile that repeats, for the hills under the peaks (build_ranges.py `ground`): leaning splinters, each a flat face of its own, thin joints
+    between. peaks/hill.png: R, B its tone, G its hollows; peaks/hill_n.png: its facing, right and up the picture."""
+    v, u = np.meshgrid(np.arange(N) / N, np.arange(N) / N, indexing='ij'); fr = lambda i, j, s: (lambda q: q - np.floor(q))(np.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453)
+    def cells(nu, nv, lean, s):
+        x, y = (u + lean * v) * nu, v * nv; ci, cj = np.floor(x), np.floor(y); f1 = np.full(u.shape, 9.); f2 = f1.copy(); Z = np.zeros(u.shape); T = Z.copy()
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                i, j = ci + a, cj + b; w = i - np.floor(j / nv) * lean * nu; wi, wj = w % nu, j % nv; ox, oy = x - i - .1 - .8 * fr(wi, wj, s), y - j - .1 - .8 * fr(wi, wj, s + 1); d = ox * ox + oy * oy; m = d < f1
+                Z = np.where(m, (fr(wi, wj, s + 2) - .5) * .8 + 1.5 * (fr(wi, wj, s + 3) - .5) * ox + .8 * (fr(wi, wj, s + 4) - .4) * oy, Z); T = np.where(m, fr(wi, wj, s + 5), T); f2 = np.where(m, f1, np.minimum(f2, d)); f1 = np.where(m, d, f1)
+        return Z, T, np.clip((np.sqrt(f2) - np.sqrt(f1)) / .10, 0, 1)
+    z1, t1, e1 = cells(7, 3, 1, 5); z2, t2, e2 = cells(17, 7, 1, 11); z = nd.gaussian_filter(z1 * 30 + z2 * 9 - 7 * (1 - e1) - 2 * (1 - e2), 1.3, mode='wrap')
+    gx, gy = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / 2, (np.roll(z, -1, 0) - np.roll(z, 1, 0)) / 2; n = np.stack([-gx * 1.6, gy * 1.6, np.ones_like(z)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    tone = .5 + .16 * (t1 - .5) + .10 * (t2 - .5) - .16 * (1 - e1) - .05 * (1 - e2); img = np.clip(np.stack([tone, .55 + .45 * e1, tone], -1), 0, 1)
+    Image.fromarray((img * 255).astype(np.uint8)).save(os.path.join(OUT, 'hill.png')); Image.fromarray(((n * .5 + .5) * 255).round().astype(np.uint8)).save(os.path.join(OUT, 'hill_n.png'))
+
+
 if __name__ == '__main__':
+    tile()
     from concurrent.futures import ProcessPoolExecutor; ex = ProcessPoolExecutor(5); list(ex.map(trace, sys.argv[1:] or PEAKS)); ex.shutdown()

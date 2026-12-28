@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://8wo5xdoshxuh"
+path.bptc="res://.godot/imported/twin.png-405fcb7449332f58fc064fc803cb63d0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/twin.png"
+dest_files=["res://.godot/imported/twin.png-405fcb7449332f58fc064fc803cb63d0.bptc.ctex"]
 
 [params]
 

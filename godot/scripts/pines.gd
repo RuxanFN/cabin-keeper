@@ -117,6 +117,46 @@ static func _with_far(near: Mesh, far: Mesh) -> ArrayMesh:
 	return m
 
 
+## Kevin's pine `kind` for the hills half a kilometre off (mountain_road.gd `_hill_pines`): the whole tree near by, his far pine from about 150 m,
+## `low` (build_ranges.py) from about 350, on `mat`, which hazes it with the hill it stands on.
+static func hill_mesh(kind: String, low: Mesh, mat: ShaderMaterial) -> ArrayMesh:
+	var m := _tripo_mesh(kind) as ArrayMesh
+	var a := m.surface_get_arrays(0)
+	a[Mesh.ARRAY_TANGENT] = null   # for the near pine only, and nothing here uses it
+	var far := {}
+	var src := TRIPO.instantiate()
+	var near := (src.find_child(kind + "Mesh", true, false) as MeshInstance3D).mesh
+	var fm := (src.find_child("Tree_farMesh", true, false) as MeshInstance3D).mesh
+	var at: int = near.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+	var idx := PackedInt32Array()
+	for i in fm.surface_get_arrays(0)[Mesh.ARRAY_INDEX]:
+		idx.append(i + at)
+	src.free()
+	far[0.02] = idx
+	var b := low.surface_get_arrays(0)
+	var n: int = a[Mesh.ARRAY_VERTEX].size()
+	var size := near.get_aabb().size / low.get_aabb().size
+	size.x = (size.x + size.z) * 0.5
+	size.z = size.x
+	a[Mesh.ARRAY_VERTEX] = a[Mesh.ARRAY_VERTEX] + Transform3D(Basis.from_scale(size), Vector3.ZERO) * (b[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var normals: PackedVector3Array = b[Mesh.ARRAY_NORMAL]
+	for i in normals.size():
+		normals[i] = (normals[i] / size).normalized()
+	a[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL] + normals
+	a[Mesh.ARRAY_TEX_UV] = a[Mesh.ARRAY_TEX_UV] + Transform2D(0.0, Vector2(4.0, 0.0)) * (b[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+	var li := PackedInt32Array()
+	for i in b[Mesh.ARRAY_INDEX]:
+		li.append(i + n)
+	far[0.045] = li
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], far)
+	var sm := mat.duplicate() as ShaderMaterial
+	sm.set_shader_parameter("tex", _tripo[kind].surface_get_material(0).get_shader_parameter("tex"))
+	sm.set_shader_parameter("rock_tex", _tripo[kind].surface_get_material(0).get_shader_parameter("tex_far"))
+	out.surface_set_material(0, sm)
+	return out
+
+
 static func look(kind: String, mesh: Mesh) -> Mesh:
 	var own := _tripo_mesh(kind)
 	if own:

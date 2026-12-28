@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c2mstiig81gyy"
+path.bptc="res://.godot/imported/towers.png-c96c6d88553f136801d71c29ab994830.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/towers.png"
+dest_files=["res://.godot/imported/towers.png-c96c6d88553f136801d71c29ab994830.bptc.ctex"]
 
 [params]
 

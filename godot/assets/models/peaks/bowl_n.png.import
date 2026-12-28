@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://j88vc3xg3bp1"
+path.bptc="res://.godot/imported/bowl_n.png-baefae17bfee7915fb5e7f725c4f1130.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/bowl_n.png"
+dest_files=["res://.godot/imported/bowl_n.png-baefae17bfee7915fb5e7f725c4f1130.bptc.ctex"]
 
 [params]
 

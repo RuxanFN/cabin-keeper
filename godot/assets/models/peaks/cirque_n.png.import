@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cx8oh6dotrxj6"
+path.bptc="res://.godot/imported/cirque_n.png-f2b6ad792b4e102a615a042dbedb8e0a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/cirque_n.png"
+dest_files=["res://.godot/imported/cirque_n.png-f2b6ad792b4e102a615a042dbedb8e0a.bptc.ctex"]
 
 [params]
 

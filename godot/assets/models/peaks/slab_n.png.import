@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cx2hsxxwwimox"
+path.bptc="res://.godot/imported/slab_n.png-00112c6ae069d06d7b429eaba11ee992.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/slab_n.png"
+dest_files=["res://.godot/imported/slab_n.png-00112c6ae069d06d7b429eaba11ee992.bptc.ctex"]
 
 [params]
 

@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cddk0ry4qcun1"
+path.bptc="res://.godot/imported/horn.png-cf935cdb08743d5e9f9129cb9d25f568.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/horn.png"
+dest_files=["res://.godot/imported/horn.png-cf935cdb08743d5e9f9129cb9d25f568.bptc.ctex"]
 
 [params]
 

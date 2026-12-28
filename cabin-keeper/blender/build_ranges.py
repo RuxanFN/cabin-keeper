@@ -6,12 +6,12 @@ stands them round the drive (LAYOUT), and lays the snowy ground they rise from. 
 
 Writes <out_dir>/ranges.glb in the road's own space (Godot metres; Blender x, -z, y): Vista_peak_<kind>_<n> (one mesh a kind, shared), Vista_ridge0 (the
 near hills; the apron's collider climbs them), Vista_ridgeQ and Vista_ridgeM (the ground under the high pass's and the mine's peaks) and Vista_ridgeG
-(the snowfields between the rows). Within KEEP metres of the highway and the train's line the old slopes stand to the centimetre (peaks/kept.npz):
+(the snowfields between the rows), Vista_pine_low (the pine far off; where they stand: peaks/pines.json). Within KEEP metres of the highway and the train's line the old slopes stand to the centimetre (peaks/kept.npz):
 their arches and tunnel mouths are built onto them.
 """
 import bpy, json, math, os, sys
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, '..', '..')
+HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, '..', '..'); PINES = os.path.join(REPO, 'godot/assets/models/peaks/pines.json')
 RW = (50.0, 330.0)      # the valley's middle: between the inn, the road and the town
 KEEP, EASE = 30.0, 130.0
 SITES = json.load(open(os.path.join(REPO, 'godot/data/map_sites.json')))['sites']
@@ -67,8 +67,12 @@ def peak(kind, back=False):
     cols = np.flatnonzero(top >= 0); cols = np.arange(cols.min(), cols.max() + 1); t = np.interp(cols, np.flatnonzero(top >= 0), top[top >= 0])
     q = np.pad(t, 3, mode='edge'); t = sum(q[3 + o:len(q) - 3 + o] * g for o, g in ((-1, .22), (0, .56), (1, .22)))   # the skyline without its pixels' steps
     M = 330; f = np.linspace(0, 1, M)[None, :]; rows = t[:, None] + (h - 1.01 - t[:, None]) * f; cc = np.repeat(cols[:, None], M, 1).astype(float); dv = bil(v, rows, cc); base = np.median(foot[cols]) - .02 * H
+    # where the drawing stops its slope runs on down into the ground: it ended in a straight cut edge
+    u = np.linspace(0, 1, len(cols)); sink = 0
+    for e, k in ((0, u), (-1, 1 - u)): tall = max((base - t[e]) / H, 0); sink = sink + (tall + .06) * np.clip(1 - k / min(.1 + .8 * tall, .45), 0, 1) ** 1.7   # the taller it stood there, the longer the slope
+    sink = sink[:, None] * H
     def side(back):
-        y = dv if not back else 2 * dv[:, :1] - dv; z = base - rows - .12 * dv   # the drawings look a little down on them
+        y = dv if not back else 2 * dv[:, :1] - dv; z = base - rows - .12 * dv - sink   # the drawings look a little down on them
         co = np.stack([(cc - w / 2) / H, y / H, z / H], -1).reshape(-1, 3); uv = np.stack([(cc + .5) / w, 1 - (rows + .5) / h], -1).reshape(-1, 2); F = grid(len(cols), M); F = F if back else F[:, ::-1]
         return thin(mesh(kind, co, F, uv, np.tile([1. if back else 0., 0, 0, 1], (len(co), 1))), BACK if back else FRONT)
     me = side(False)
@@ -101,7 +105,7 @@ def ground(name, X, Z, Y, wrap, tris):
     n, m = X.shape; e = np.hypot(np.gradient(X, axis=0), np.gradient(Z, axis=0)) + 1e-6; g = np.hypot(np.gradient(X, axis=1), np.gradient(Z, axis=1)) + 1e-6
     S = Y.copy()
     for _ in range(3): P = np.pad(S, 1, mode='edge'); S = (P[1:-1, 1:-1] * 2 + P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]) / 6
-    sl = np.hypot(np.gradient(S, axis=0) / e, np.gradient(S, axis=1) / g); f = np.clip(.5 + (1.02 - sl) * .9 + (noise(X / 26, Z / 26, 9) - .5) * .35 + (S - Y) * .12, 0, 1)
+    sl = np.hypot(np.gradient(S, axis=0) / e, np.gradient(S, axis=1) / g); f = np.clip(.5 + (1.32 - sl) * .8 + (noise(X / 26, Z / 26, 9) - .5) * .35 + (S - Y) * .12, 0, 1)
     co = np.stack([X, -Z, Y], -1).reshape(-1, 3); col = np.stack([f, np.clip(1 - np.clip(S - Y, 0, None) * .25, .4, 1), .4 + .2 * noise(X / 9, Z / 9, 4), np.ones_like(f)], -1).reshape(-1, 4)
     me = thin(mesh(name, co, grid(n, m, wrap), None, col), tris); me.materials.clear(); me.materials.append(mat('PeakGround')); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
 
@@ -109,8 +113,28 @@ def polar(ctr, a0, a1, r0, r1, cell, wrap=False):
     n = int(math.radians(a1 - a0) * (r0 + r1) / 2 / cell); a = np.radians(np.linspace(a0, a1, n, endpoint=not wrap))[:, None]; r = np.linspace(r0, r1, int((r1 - r0) / cell))[None, :]; return ctr[0] + np.sin(a) * r, ctr[1] + np.cos(a) * r, r, a
 
 def near_hills():
-    X, Z, r, a = polar(RW, 0, 360, 447, 800, 3.2, True); Y = plain(X, Z) - 45 * sm(545, 447, r) - 30 * sm(760, 800, r); o = old('r0', X, Z); w = sm(EASE, KEEP, off_lines(X, Z)) * ~np.isnan(o)
-    return ground('Vista_ridge0', X, Z, Y * (1 - w) + np.nan_to_num(o) * w, True, 90000)
+    X, Z, r, a = polar(RW, 0, 360, 447, 800, 3.2, True); Y = plain(X, Z) - 45 * sm(545, 447, r) - 30 * sm(760, 800, r); o = old('r0', X, Z); d = off_lines(X, Z); w = sm(EASE, KEEP, d) * ~np.isnan(o)
+    Y = Y * (1 - w) + np.nan_to_num(o) * w; forest(X, Z, Y, r, d); return ground('Vista_ridge0', X, Z, Y, True, 90000)
+
+def forest(X, Z, Y, r, d):
+    """Where the pines on the near hills stand: groves, thinning uphill, off the steep ground and clear of the highway, the train and the falls' mountain.
+    -> peaks/pines.json, rows of x, y, z, height, turn; the trees are Kevin's own (mountain_road.gd `_hill_pines`)."""
+    import random, json
+    rr = random.Random(7); sl = np.hypot(np.gradient(Y, axis=0) / 3.2, np.gradient(Y, axis=1) / 3.2); grove = .62 * noise(X / 95, Z / 95, 21) + .38 * noise(X / 32, Z / 32, 22)
+    ok = (sl < .5) & (d > 26) & (r > 492) & (r < 742) & (grove > .40 + .16 * sm(560, 742, r)) & ~(np.hypot(X - 470, Z - 643) < 150); at = np.argwhere(ok); idx = list(range(len(at))); rr.shuffle(idx); taken, spots = {}, []
+    for k in idx:
+        i, j = at[k]; x, z = X[i, j] + rr.uniform(-1.5, 1.5), Z[i, j] + rr.uniform(-1.5, 1.5); gap = 6.5 if grove[i, j] > .5 else 13.0; c = (int(x // 13), int(z // 13))
+        if any((x - p) ** 2 + (z - q) ** 2 < gap * gap for a in (-1, 0, 1) for b in (-1, 0, 1) for p, q in taken.get((c[0] + a, c[1] + b), ())): continue
+        taken.setdefault(c, []).append((x, z)); spots.append([round(float(v), 2) for v in (x, Y[i, j] - .5, z, rr.uniform(7, 14), rr.uniform(0, 6.28))])
+    json.dump(spots, open(PINES, 'w'), separators=(',', ':')); print('pines', len(spots))
+
+def low_pine():
+    """Kevin's far pine at a quarter of its triangles, for the hills half a kilometre off."""
+    was = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(PINES), '..', 'pines_tripo.glb')); new = [o for o in bpy.data.objects if o not in was]
+    o = next(o for o in new if o.name.startswith('Tree_farMesh')); bpy.context.view_layer.objects.active = o; m = o.modifiers.new('low', 'DECIMATE'); m.ratio = 330 / len(o.data.polygons); dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.transform(o.matrix_world); me.materials.clear(); me.materials.append(mat('PinePaint')); me.name = 'Vista_pine_low'; low = bpy.data.objects.new('Vista_pine_low', me); bpy.context.scene.collection.objects.link(low)
+    for q in new: bpy.data.objects.remove(q)
+    print('low pine', len(me.polygons))
 def far_fields():
     X, Z, r, a = polar(RW, 0, 360, 740, 1900, 15, True); return ground('Vista_ridgeG', X, Z, plain(X, Z) - 14 * sm(790, 740, r) - 120 * sm(1700, 1900, r), True, 14000)
 def rows():
@@ -120,14 +144,14 @@ def horseshoe(ctr, L, which, tag, a0, a1):
     """The pass's and the mine's: a low skirt of snow where the old range stood, and the peaks on it."""
     R = L[0][2]; X, Z, r, a = polar(ctr, a0, a1, 62 if tag == 'M' else 78, R + 95, 2.2); o = old(which, X, Z); g = old('g', X, Z); g = np.where(np.isnan(g), np.nanmedian(g), g)
     lot = float(old('g', np.array([[ctr[0]]]), np.array([[ctr[1]]]))[0, 0]); b = np.fmax(g, lot - 6) if tag == 'M' else g; lo = sm(-1, 1.5, r - (R - 42)) * sm(R + 95, R + 55, r) * sm(a.min(), a.min() + .22, a) * sm(a.max(), a.max() - .22, a)
-    Y = b + (10 + 5 * noise(X / 30, Z / 30, 8)) * lo * sm(R - 42, R - 5, r) - 6 * (1 - lo) - 1.0; ground('Vista_ridge' + tag, X, Z, Y, False, 9000)
+    Y = b + (9 + 5 * noise(X / 30, Z / 30, 8)) * lo * sm(R - 22, R + 8, r) - 6 * (1 - sm(R - 26, R - 16, r) * lo); ground('Vista_ridge' + tag, X, Z, Y, False, 9000)
     for kind, an, R_, H, fl in L:
         t = math.radians(an); x, z = ctr[0] + math.sin(t) * R_, ctr[1] + math.cos(t) * R_; s = np.array([[x + dx for dx in (-15, 0, 15)] for dz in (-15, 0, 15)]); y = np.nanmin(old('g', s, np.array([[z + dz] * 3 for dz in (-15, 0, 15)]))); y = lot - 6 if np.isnan(y) else max(y, lot - 8) if tag == 'M' else y
         stand(kind, x, z, y + 3, H, fl, an + 180, True, tag)
 
 def build():
     for o in [o for o in bpy.data.objects if o.name.startswith('Vista_')]: bpy.data.objects.remove(o)
-    _kit.clear(); _n.clear(); near_hills(); far_fields(); rows(); horseshoe(SADDLE, PASS, 'Q', 'Q', 165, 375); horseshoe(MINE, MINES, 'M', 'M', 232, 392)
+    _kit.clear(); _n.clear(); near_hills(); low_pine(); far_fields(); rows(); horseshoe(SADDLE, PASS, 'Q', 'Q', 165, 375); horseshoe(MINE, MINES, 'M', 'M', 232, 392)
     print({o.name: len(o.data.polygons) for o in bpy.data.objects if o.name.startswith('Vista_')})
 
 def export(out):

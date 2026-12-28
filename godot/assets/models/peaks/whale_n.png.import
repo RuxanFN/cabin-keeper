@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bhoyf62ww8o4b"
+path.bptc="res://.godot/imported/whale_n.png-4d25ea18439489709d6a5a1f16fbf506.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/models/peaks/whale_n.png"
+dest_files=["res://.godot/imported/whale_n.png-4d25ea18439489709d6a5a1f16fbf506.bptc.ctex"]
 
 [params]
 
