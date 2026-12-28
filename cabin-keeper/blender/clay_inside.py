@@ -149,15 +149,6 @@ def _(c):   # Ada's dresser: dark wood, an arched crown, a painted flower on it.
         z = 1.945 + .014 * math.sin(x * 21)
         for b in np.arange(8) * tau / 8: c.ball((x + .027 * k * math.cos(b), -.297, z + .027 * k * math.sin(b)), (.0135 * k, .006, .0135 * k), 'China')
         c.ball((x, -.300, z), (.0155 * k, .009, .0155 * k), many(lambda u, v, w: paint(len(u), GOLD_)))
-@piece('inside', 'dresserplates', 4200, [('Item_shelf', RZ(pi / 2), None)], S=1.6, vox=.0028)
-def _(c):   # Ada's plates, stood up along the back behind the food, so the shelves look lived in before you stock them
-    q = np.random.default_rng(6)
-    for z, r, xs in ((S2, .125, (-.50, -.25, 0, .25, .50)), (S3, .115, (-.52, -.26, 0, .26, .52))):
-        for i, x in enumerate(xs):
-            rim = (CLAY_RED, OLIVE, BLUE_)[(i + (z == S3)) % 3]
-            with c.at((x, .222 - r * .20, z + r * .985), ax=102):
-                def dye(u, v, w, r=r, rim=rim): d = np.hypot(u, v) / r; a = np.arctan2(v, u); return mix(mix(paint(len(u), CREAM_), rim, 1.0 * (np.abs(d - .88) < .055)), rim, 1.0 * (np.hypot(d - .26 - .10 * np.cos(a * 5), 0) < .06) * (d < .42))
-                c.P(lambda u, v, w, r=r: np.maximum(np.hypot(u, v) - r, np.abs(w - .020 * ss(np.hypot(u, v) / r, .55, .95)) - .0065) * .8, many(dye), (-r - .01, r + .01, -r - .01, r + .01, -.012, .032), .002)
 @piece('inside', 'dressertop', 2200, [('Item_shelf', RZ(pi / 2) @ AT(0, 0, 2.070), None)], S=1.2, vox=.0030)
 def _(c):   # crocks on top
     for x, r, h, k in ((-.42, .100, .175, 1.7), (-.17, .078, .135, 1.3)): jar(c, x, .02, 0, r, h, ('Paint', lambda u, v, w, x=x, k=k, h=h: mix(paint(len(u), CREAM_), OLIVE, sprig(x, h * .5, k)(u, w))))

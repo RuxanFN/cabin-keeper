@@ -301,25 +301,10 @@ func _stock_pantry() -> void:
 	for k in 3:
 		_put("Ing_honey", S3, -0.11 + k * 0.11, 1, k * 0.9, -0.05, sh)
 	_put("Ing_cocoa", S3, 0.25, 1, -0.3, -0.05, sh)
-	# top shelf, the spares: a basket, a stack of mugs for cocoa nights, spare honey, a stack of cocoa tins
-	var bk := Hands.clone_item("Item_basket")
-	if bk:
-		bk.position = Vector3(-0.03, S4, -0.47)
-		bk.scale = Vector3.ONE * 0.7
-		bk.rotation.y = 1.2
-		sh.add_child(bk)
-	for i in 3:   # the third mug balanced on the first two, rim down
-		var mz: float = [-0.17, -0.06, -0.115][i]
-		var up := i == 2
-		var m := Hands.clone_item("Item_mug")
-		if m == null:
-			continue
-		m.position = Vector3(-0.03, S4 + 0.21 if up else S4, mz)
-		m.rotation = Vector3(PI if up else 0.0, i * 1.4 + 0.3, 0)
-		sh.add_child(m)
-		for c in m.find_children("CocoaTop", "Node3D", true, false):
-			c.visible = false
-	_put("Grocery_flour", S4, 0.2, 0.9, PI / 2.0 - 0.1, -0.05, sh, "flour")
+	# top shelf, the spares: honey, flour, a stack of cocoa tins. Only food stands in here (Kevin, 2026-12-28)
+	for k in 3:
+		_put("Ing_honey", S4, -0.52 + k * 0.12, 1, k * 1.1 + 0.4, -0.05, sh)
+	_put("Grocery_flour", S4, 0.05, 0.9, PI / 2.0 - 0.1, -0.05, sh, "flour")
 	_put("Ing_cocoa", S4, 0.44, 1, 0.3, -0.04, sh)
 	_put("Ing_cocoa", S4, 0.55, 1, -0.2, -0.06, sh)
 	_put("Ing_cocoa", S4 + 0.11, 0.495, 1, 0.6, -0.05, sh)
@@ -328,6 +313,7 @@ func _stock_pantry() -> void:
 	show_shelves()
 
 
+var _bare := false   ## what the shelves show now (show_shelves)
 var _spots := {}   ## groceries kind -> the one that marks its place on the shelves
 
 ## The first night the pantry starts bare, and only what you have put away stands in it (`g.shelves`; null: stocked as always).
@@ -336,10 +322,16 @@ static func on_shelf(kind: String) -> bool:
 	return s == null or kind in s
 
 
+## The last food is gone: no baskets left, and none being filled (its other parts still come off the shelves).
+func _is_bare() -> bool:
+	return int(GameState.g.get("stock", 10)) <= 0 and _basket().is_empty()
+
+
 func show_shelves() -> void:
+	_bare = _is_bare()
 	for o in get_node("PantryStock").get_children():
 		if o.has_meta("goods"):
-			o.visible = on_shelf(o.get_meta("goods"))
+			o.visible = not _bare and on_shelf(o.get_meta("goods"))
 
 
 ## Where a kind of groceries goes (ShopBasket.unpack), in the world.
@@ -883,6 +875,8 @@ func _pot_view(p: Node3D, dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_tick(dt)
+	if _bare != _is_bare():   # stock comes and goes in many scripts
+		show_shelves()
 	_look(dt)
 	_lean_in(dt)
 	_guest_usables()

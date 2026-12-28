@@ -21,6 +21,8 @@
 
 **Coziness first (Kevin, 2026-12-28).** The room is lit warm: the hearth, amber string lights, a lamp at the rocker, one over the bed, and a soft glow over the table and by the door. No dark corners, no coloured bulbs indoors.
 
+**The pantry holds only food (Kevin, 2026-12-28).** No plates, mugs or baskets on its shelves, and nothing at all when the last basket of food is used up (`cooking.gd` `show_shelves`).
+
 **With and without upgrades.** A gate starting with `!` in `InnDress.PLACES` means "until that is bought": the plain rug, the log holder, the pouf and the wool basket each keep a place that an upgrade or a gift later takes. Look at the room both ways after any change.
 
 - Places are in `InnDress.PLACES`. What you press E on has its own constant: `Cocoa.KIT_AT`, `Treats.*_AT`, `Cooking.BLOCK_AT`, `InnDress.PANTRY_AT`, `Vinyl.AT`, `Pond.BUCKET_AT`, `Cat.BASKET_AT`. Guests' ways round the furniture are `Guests.SEATS`, `Guest.SNOW_VIA` and `Potties.start`.
