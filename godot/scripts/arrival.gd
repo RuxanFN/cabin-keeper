@@ -21,9 +21,11 @@ const LETTER := [[3.5, "My dear,"], [7.5, "If you're reading this, then the cabi
 	[90.6, "They were the happiest years of my life, and I hope the place brings you as much happiness as it brought me."]]   ## [s in, words]: the last as they walk off, into the game (Christian)
 const SHOTS := [0.0, 10.0, 21.0, 34.0, 47.0, 58.0, 66.0]   ## when each view of the ride starts: from the valley, at the window, inside, through the window, to the tunnel, then at the window again at dusk, and inside
 const OUTSIDE := [0, 4]        ## the SHOTS of the whole train: its own coaches there, lit and shaded as its other cars
+const SHADOW := [420.0, 60.0, 60.0, 900.0, 260.0, 45.0, 45.0]   ## m the sun's shadows reach in each of the SHOTS
 const RIDE := 58.0             ## s on the viaduct
 const OPEN := 16.0             ## s across the snowfields, then the station
 const FIELD := [Vector3(596, 47.2, 50), Vector3(540, 44.8, 50), Vector3(500, 41.9, 50), Vector3(460, 38.9, 50), Vector3(420, 36.3, 50), Vector3(380, 34.9, 50), Vector3(330, 32.9, 50), Vector3(300, 31.4, 50)]   ## the way over them, on the upland behind the station's mountain (station space). shortcut: no rails there, so the views stay at the window
+const WOODS := 330            ## tries at a tree or a rock at each of the points the woods line (_plant_woods)
 const RIDE_FROM := 235.0       ## m along the line at the start
 const BRAKE := 13.0            ## s from the tunnel to a stand
 const INSIDE := 8.5            ## s of that seen from the seat
@@ -47,6 +49,12 @@ var cam: Camera3D
 var sub: Subtitle
 var _coach: Node3D             ## the keeper's
 var _coaches: Array = []       ## [the train's own coach, the one you see into]
+var _lamps: Array[OmniLight3D] = []   ## the coaches' ceiling lamps, all round
+var _pools: Array[SpotLight3D] = []   ## and what the keeper's throw down
+var _windows: Array[OmniLight3D] = [] ## daylight just inside its windows
+var _reach := -1.0             ## how far the sun's shadows reached before the ride
+var _side: OmniLight3D         ## outside the keeper's window
+var _woods: Node3D             ## pines on the open snow along the way, for the ride only
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
 var _layer: CanvasLayer
@@ -104,6 +112,99 @@ func _ready() -> void:
 	_station = world.road.town_at * Station.AT
 	player.global_transform = Transform3D(_station.basis * Basis(Vector3.UP, PI / 2.0), _station * WAY[-1])   # and the town shows, as it does whenever they are there (world.gd)
 	_make_train()
+	_plant_woods()
+
+
+## The open snow under the bridge and along the snowfields, filled: groves of pines, big in the middle and small at the edge, with glades between
+## them; birches in stands of their own, a few red maples, young pines straying out into the open, and snowy boulders.
+func _plant_woods() -> void:
+	_woods = Node3D.new()
+	_woods.name = "RideWoods"
+	world.road.add_child(_woods)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var line: Array[Vector3] = []   # what they line, in the world
+	for i in 46:
+		line.append(train.to_global(train.point(RIDE_FROM + i * 15.0)))
+	var valley := line.size()
+	for i in range(1, FIELD.size()):
+		for k in 3:
+			line.append(_station * FIELD[i - 1].lerp(FIELD[i], k / 3.0))
+	var space: PhysicsDirectSpaceState3D = world.road.get_world_3d().direct_space_state
+	var back := world.road.global_transform.affine_inverse()
+	var keep: Array[AABB] = []   # none in the carnival or among the balloons
+	for nm in ["Carnival", "BalloonField"]:
+		var box := AABB()
+		for mi: MeshInstance3D in world.road.get_node(nm).find_children("*", "MeshInstance3D", true, false):
+			var b := mi.global_transform * mi.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+		keep.append(box.grow(7.0))
+	var grove := FastNoiseLite.new()   # where the woods are thick
+	grove.seed = 7
+	grove.frequency = 0.011
+	var sort := FastNoiseLite.new()    # and what grows there
+	sort.seed = 21
+	sort.frequency = 0.017
+	var pines := {}
+	var others := {}   ## a mesh's name -> [Transform3D]
+	var stand := {}    ## 4 m cells taken, so no two trunks touch
+	for i in line.size():
+		for _n in WOODS:
+			var turn := rng.randf() * TAU
+			var at := line[i] + Vector3(cos(turn), 0, sin(turn)) * (rng.randf_range(26.0, 260.0) if i < valley else rng.randf_range(26.0, 170.0))
+			var thick := grove.get_noise_2d(at.x, at.z) + 0.5   # about 0.2 to 0.8
+			if rng.randf() > lerpf(0.07, 1.0, smoothstep(0.38, 0.56, thick)):
+				continue
+			var flat := Vector2(at.x, at.z)
+			var cell := Vector2i(floori(at.x / 4.0), floori(at.z / 4.0))
+			var crowded := false
+			for cx in [-1, 0, 1]:
+				for cz in [-1, 0, 1]:
+					crowded = crowded or flat.distance_to(stand.get(cell + Vector2i(cx, cz), Vector2.INF)) < 3.6
+			if crowded or stand.has(cell) or line.any(func(p: Vector3): return flat.distance_to(Vector2(p.x, p.z)) < 24.0):
+				continue
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 120.0, at + Vector3.DOWN * 150.0))
+			if hit.is_empty() or not (String(hit.collider.name).contains("terrain") or String(hit.collider.name).begins_with("Road_apron")) or hit.normal.y < 0.8 or (i < valley and hit.position.y > line[i].y - 2.0) or keep.any(func(b: AABB): return b.has_point(hit.position)):
+				continue
+			stand[cell] = flat
+			var deep := smoothstep(0.45, 0.68, thick)   # 0 at a grove's edge, 1 in its middle
+			var what := sort.get_noise_2d(at.x, at.z)
+			var size := lerpf(0.55, 1.35, deep) * rng.randf_range(0.8, 1.25)
+			var roll := rng.randf()
+			var kind := ""
+			if roll < 0.06 and deep < 0.6:
+				kind = "V_rock%d" % rng.randi_range(1, 3)
+				size = rng.randf_range(0.8, 2.4)
+			elif what > 0.24 and roll < 0.75:
+				kind = "Tree_snowbirch%d" % rng.randi_range(1, 2)
+				size = rng.randf_range(0.85, 1.5)
+			elif what < -0.36 and roll < 0.25:
+				kind = "Maple_%d" % rng.randi_range(1, 3)
+				size = rng.randf_range(0.8, 1.15)
+			var xf := back * Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), hit.position + Vector3.DOWN * 0.25)
+			if kind != "":
+				others.get_or_add(kind, []).append(xf)
+			else:
+				pines.get_or_add("Tree_young" if deep < 0.25 and roll > 0.6 else rng.randi_range(1, 4), []).append(xf)
+	Pines.plant(_woods, pines, Callable(), 85.0)
+	var road = world.road   # mountain_road.gd
+	var trees := Pines.TREES.instantiate()
+	var maples := (load("res://assets/models/road_maples.glb") as PackedScene).instantiate()
+	Pines.maple_leaves(maples)
+	var clay := (road.models.VILLAGE as PackedScene).instantiate()
+	for kind: String in others:
+		if kind.begins_with("V_rock"):   # the wild rivers' rocks (mountain_road.gd _wild_rocks)
+			var src := clay.find_child(kind, false, false).find_child("*Clay", true, false) as MeshInstance3D
+			road._vista(src, 0.15)
+			var rocks := Pines._mmi(src.mesh, others[kind])
+			rocks.material_override = src.get_surface_override_material(0)
+			_woods.add_child(rocks)
+		else:
+			road._multi(_woods, trees if kind.begins_with("Tree_") else maples, kind, others[kind], true)
+	trees.free()
+	maples.free()
+	clay.free()
+	print("arrival: %d pines, %s, clear of %s" % [pines.values().reduce(func(a, v): return a + v.size(), 0), others.keys().map(func(k): return "%d %s" % [others[k].size(), k]), keep])
 
 
 func _make_train() -> void:
@@ -120,23 +221,54 @@ func _make_train() -> void:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color = Color(0.81, 0.89, 0.92, 0.07)
 			m.roughness = 0.05
+			m.metallic_specular = 0.0   # or the lamps' reflections hang in the sky like two suns
 			mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for z in [-2.32, 0.0, 2.32]:
 			var o := OmniLight3D.new()
-			o.light_color = Color(1, 0.78, 0.5)
-			o.light_energy = 0.7
+			o.light_color = Color(1, 0.74, 0.44)
 			o.omni_range = 3.4
-			o.position = Vector3(0, 3.1, z)
+			o.position = Vector3(0, 2.75, z)   # well under the ceiling: up by the lamp it burned the boards white
 			c.add_child(o)
+			_lamps.append(o)
+			if i > 2:
+				continue   # the keeper's coach only, from here
+			var s := SpotLight3D.new()   # what the shade throws down: a pool on the seats and the aisle, with shadows
+			s.light_color = Color(1, 0.72, 0.42)
+			s.spot_range = 3.2
+			s.spot_angle = 62.0
+			s.spot_angle_attenuation = 0.8
+			s.shadow_enabled = true
+			s.shadow_blur = 2.0
+			s.position = Vector3(0, 3.26, z)
+			s.rotation.x = -PI / 2.0
+			c.add_child(s)
+			_pools.append(s)
+		if i == 2:
+			for x in [-0.95, 0.95]:   # the day in at the windows, cool off the snow
+				for z in [-2.0, 0.0, 2.0]:
+					var w := OmniLight3D.new()
+					w.light_color = Color(0.66, 0.83, 1.0)
+					w.omni_range = 2.2
+					w.position = Vector3(x, 2.35, z)
+					c.add_child(w)
+					w.light_specular = 0.0
+					_windows.append(w)
 	_coach = train.cars[2].node
 	_leaf = _coach.find_child("CoachDoor", true, false)
 	var glow := OmniLight3D.new()   # the lamp by the keeper's seat: their face shows through the window
 	glow.light_color = Color(1, 0.8, 0.56)
-	glow.light_energy = 0.9
+	glow.light_energy = 0.6
 	glow.omni_range = 2.0
-	glow.position = Vector3(0.62, 2.75, -1.05)
+	glow.position = Vector3(0.86, 2.7, -1.2)
 	_coach.add_child(glow)
+	_side = OmniLight3D.new()   # the snowfields' light on the coach's shaded side, for the view in at the window
+	_side.light_color = Color(0.9, 0.94, 1.0)
+	_side.omni_range = 9.0
+	_side.position = Vector3(5.0, 1.2, -1.6)
+	_side.visible = false
+	_coach.add_child(_side)
+	_side.light_specular = 0.0   # after it is in: NightSky gives every new light its full specular
 	body = KeeperBody.new(null)
 	body.keeper = GameState.g.keeper
 	_coach.add_child(body)
@@ -182,8 +314,8 @@ func _process(dt: float) -> void:
 ## The late afternoon over the valley, dusk over the snowfields; 8 PM, the first night's hour, at the station.
 func _hour() -> float:
 	if t < RIDE:
-		return lerpf(15.6, 16.6, clampf(t / RIDE, 0.0, 1.0))
-	return 17.4 if t < pull_in() else 20.0
+		return lerpf(14.6, 15.6, clampf(t / RIDE, 0.0, 1.0))
+	return 17.9 if t < pull_in() else 20.0
 
 
 ## Out of the hill at the station.
@@ -335,6 +467,23 @@ func _view() -> void:
 	var k := clampf((t - from) / (till - from), 0.0, 1.0)
 	var dark := clampf(1.0 - t / 2.0, 0.0, 1.0)
 	var outside := i in OUTSIDE
+	var by_day := smoothstep(0.05, 0.25, NightSky.sun_direction(NightClock.sky_hour()).y)   # the lamps carry the coach at dusk, the windows by day
+	for l in _lamps:
+		l.light_energy = lerpf(0.36, 0.2, by_day)
+	for l in _pools:
+		l.light_energy = lerpf(1.7, 1.1, by_day)
+	for l in _windows:
+		l.light_energy = lerpf(0.08, 0.5, by_day)
+	_side.visible = i in [1, 5]
+	_side.light_energy = 1.3 if i == 1 else 0.4   # by day, and at dusk
+	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+	if sky:
+		if _reach < 0.0:
+			_reach = sky.sun.directional_shadow_max_distance   # the Shadows setting's own
+		sky.sun.directional_shadow_max_distance = SHADOW[i] if t < RIDE and Quality.pick("q_shadow") > 0 else _reach
+	RenderingServer.global_shader_parameter_set("snow_dunes", 1.0 if t < pull_in() else 0.0)
+	if _woods:
+		_woods.visible = t < pull_in()
 	for pair in _coaches:
 		pair[0].visible = outside
 		pair[1].visible = not outside
@@ -443,7 +592,13 @@ func finish() -> void:
 func _exit_tree() -> void:
 	Snowfall.dry.erase(self)
 	if not done:   # quit or left half way
+		var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+		if sky and _reach >= 0.0:
+			sky.sun.directional_shadow_max_distance = _reach
 		NightClock.hold = -1.0
 		GameState.arriving = false
+	RenderingServer.global_shader_parameter_set("snow_dunes", 0.0)
+	if is_instance_valid(_woods):
+		_woods.queue_free()
 	if is_instance_valid(train):
 		train.queue_free()

@@ -116,6 +116,15 @@ static func _lights(life: TownLife, player: CharacterBody3D) -> String:
 		return "routines: street lamps lit at noon, 8 PM and 9 AM: %d, %d, %d of %d" % [counts[0], counts[5], counts[7], lamps.size()]
 	if not counts.slice(1, 5).any(func(c): return c > 0 and c < lamps.size()):
 		return "routines: the street lamps all come on at once (%s of %d)" % [counts, lamps.size()]
+	var fronts: Array = life.get_tree().get_nodes_in_group("wall_lights")   # the lights on the buildings' fronts (town.gd WALL_LIGHTS)
+	var town = life.get_parent()   # untyped: town.gd
+	var want: int = town.WALL_LIGHTS.values().reduce(func(a, v): return a + v.size(), 0)
+	var bright := []
+	for h in [12.0, 20.0]:
+		NightClock.hold = h
+		bright.append(fronts.filter(func(l): return l.lit()).size())
+	if fronts.size() != want or bright != [0, want]:
+		return "routines: of %d lights on the fronts there are %d; lit at noon and 8 PM: %s" % [want, fronts.size(), bright]
 	var homes := life.homes
 	var dusk := homes.rooms.keys().map(func(k): return [16.5, 16.75, 17.0, 17.25, 17.5, 17.75].map(func(h): return int(homes.dusk(k, h))).count(1))
 	if dusk.max() == dusk.min():

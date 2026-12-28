@@ -18,7 +18,7 @@ LINE = json.load(open(os.path.join(REPO, 'godot', 'data', 'highway_line.json')))
 V.PTS[:] = [Vector((p[0], -p[2], p[1])) for p in LINE['pts']]; V.ACC[:] = [0.0]; V._fr.clear()
 for a, b in zip(V.PTS, V.PTS[1:]): V.ACC.append(V.ACC[-1] + (b - a).length)
 V.GR = json.load(open(os.path.join(HERE, 'highway_ground.json')))
-V.PAL.update(Asphalt='6A6870', Rut='5B5961', Yellow='D9A93F', White='D8D5CC', Rail='7A5138', RailDark='5E3C2A'); V.NAMES[:] = list(V.PAL)
+V.PAL.update(Asphalt='6A6870', Rut='64626A', Yellow='D9A93F', White='D8D5CC', Rail='8A6446', RailDark='6E4D37'); V.NAMES[:] = list(V.PAL)
 
 HALF = V.HALF = 5.0                       # half the deck: two lanes of 3.7 m, the cars being 1.6 times life size, and the snow at the edges
 V.PIER = 2.1; V.CROWN = -1.9; V.STRING_X = HALF + 1.0; V.PLATE = HALF + .40; V.FX = 6.2; V.SINK = 6.5; V.ROCKS = 0
@@ -76,8 +76,43 @@ def road(M, s0, s1, dark=False):
 V.track = road
 V.drift = lambda *a: None   # no snow of its own at the feet: the mountain's is lit by another shader, and a drift lay on it as a blue patch
 
+def rod(M, P, R, m, n, a0=0.0, a1=math.tau, shift=0.0):
+    """A round timber along the world points P, R its thickness at each: rounded by its own normals. a0..a1: only that much of the way round
+    (0 is up, or along the road for a post). A ring of no thickness closes an end."""
+    full = a1 - a0 > 6.2; k = n if full else n + 1; rings = []
+    for i, (p, r) in enumerate(zip(P, R)):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); u = (UP - t * t.z) if abs(t.z) < .9 else Vector((1, 0, 0)); u.normalize(); v = t.cross(u); row = []
+        for j in range(k):
+            a = a0 + (a1 - a0) * j / n; d = u * math.cos(a) + v * math.sin(a); slope = (R[min(i + 1, len(P) - 1)] - R[max(i - 1, 0)]) / max((P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).length, .01)
+            M.N[len(M.V)] = (d - t * slope).normalized(); row.append(len(M.V)); M.V.append(p + d * r + UP * shift)
+        rings.append(row)
+    for A, B in zip(rings, rings[1:]):
+        for j in range(n): M.F.append((A[j], A[(j + 1) % k], B[(j + 1) % k], B[j])); M.M.append(m)
+
+def fence(M, s0, s1, sd):
+    """The guardrail: peeled log posts, two log rails bolted to them on the road's side under iron straps, snow lying on all of it."""
+    k = max(1, round((s1 - s0) / 3.4)); near = M.near; n = 8 if near else 5; x = sd * (HALF + .02); xr = x - sd * .29; U = M.rng.uniform
+    at = [s0 + (s1 - s0) * i / k for i in range(k + 1)]
+    for c in at[:-1] + ([s1] if s1 > EAST - .5 else []):
+        f = pt((c, x, 0)); lean = Vector((U(-.02, .02), U(-.02, .02), 0)) if near else Vector((0, 0, 0)); up = lambda y: f + UP * y + lean * y; r = U(.16, .185)
+        rod(M, [up(-.1), up(.7), up(1.36), up(1.44), up(1.44)] if near else [up(-.1), up(1.44)], [r * 1.06, r, r * .97, r * .8, 0] if near else [r, r], 'RailDark', n)
+        h = U(.12, .2); rod(M, [up(y) for y in (1.34, 1.37, 1.42 + h * .45, 1.42 + h * .8, 1.42 + h)], [r * .99, r + .03, r + .02, r * .62, 0], 'Snow', n)
+        if near:
+            for y, q in ((1.08, .13), (.62, .115)):
+                a, b = pt((c - .06, xr, y)), pt((c + .06, xr, y)); rod(M, [a, a, b, b], [q, q + .016, q + .016, q], 'Iron', n)
+                for g in (-.085, .085):   # the bolts' heads, toward the road
+                    e, o = pt((c, xr - sd * (q * .75), y + g)), pt((c, xr - sd * (q + .045), y + g * 1.05)); rod(M, [e, o, o], [.026, .024, 0], 'Steel', 6)
+    for a, b in zip(at, at[1:]):
+        for y, q in ((1.08, .13), (.62, .115)):
+            j = 4 if near else 1; d = [U(-.018, .018) if near else 0 for _ in range(j + 1)]; ss = [a + .008 + (b - a - .016) * i / j for i in range(j + 1)]
+            P = [pt((s, xr, y + e)) for s, e in zip(ss, d)]; R = [q * (U(.93, 1.05) if near else 1) for _ in ss]
+            rod(M, [P[0]] + P + [P[-1]], [0] + R + [0], M.rng.choice(('Rail', 'Rail', 'RailDark')) if y > 1 else 'Rail', n)
+            if near or y > 1:   # snow along it, thick and thin, blown off here and there
+                i = 8 if near else 2; ss = [a + (b - a) * e / i for e in range(i + 1)]; T = [max(.004, (wave(s, y * 3 + sd) - .30) * .19) if near else .06 for s in ss]
+                rod(M, [pt((s, xr, y + d[min(j, round(e / i * j))])) for e, s in enumerate(ss)], [q * .97 + t for t in T], 'Snow', 5 if near else 3, -1.0, 1.0)
+
 def edge(M, s0, s1):
-    """What shows from the town: the cornice on its corbels, the kerb with its snow, a low open timber guardrail."""
+    """What shows from the town: the cornice on its corbels, the kerb with its snow, the log guardrail."""
     C = V.CORNICE; m = max(2, round((s1 - s0) / 1.7))
     for sd in (-1, 1):
         for i in range(m):
@@ -87,11 +122,7 @@ def edge(M, s0, s1):
             if M.near:
                 c = (a + b) / 2; M.box((c - .2, sd * HALF, C - .36), (c + .2, sd * (HALF + .33), C), M.rng.choice(TRIM), skip=('+y',))
         sheet(M, s0, s1, sd, lambda s: [(HALF + .26, C + .44 + .05 * wave(s, 9 + sd)), (HALF + .37, C + .40 + .05 * wave(s, 11 + sd)), (HALF + .47, C + .32), (HALF + .41, C + .29)])
-        x = sd * (HALF + .02); k = max(1, round((s1 - s0) / 3.4))
-        for i in range(k):   # the posts stand clear above the planks' snow, each with its own
-            c = s0 + (s1 - s0) * (i + .5) / k; M.box((c - .14, x - .13, .1), (c + .14, x + .13, 1.46), 'RailDark'); M.box((c - .17, x - .16, 1.45), (c + .17, x + .16, 1.54), 'Snow')
-            a, b = s0 + (s1 - s0) * i / k, s0 + (s1 - s0) * (i + 1) / k; f = sorted((x - sd * .13, x - sd * .23)); M.box((a, f[0], .84), (b, f[1], 1.18), M.rng.choice(('Rail', 'Rail', 'RailDark')), 'Snow')
-            M.box((a, x - sd * .125, 1.17), (b, x - sd * .25, 1.235), 'Snow', skip=('-s', '+s'))   # as straight as the plank it lies on
+        fence(M, s0, s1, sd)
         if M.near:
             for _ in range(int((s1 - s0) / 2.2)): M.ice((M.rng.uniform(s0, s1), sd * (HALF + .40), C), M.rng.uniform(.25, 1.0), .07)
 
@@ -173,7 +204,7 @@ def solid():
     for s0, s1, _ in SPANS:
         for j in range(3):
             a, b = s0 + (s1 - s0) * j / 3, s0 + (s1 - s0) * (j + 1) / 3; g = min(ground(s, x) for s in (a, b) for x in (-HALF, HALF)) - 2; M.box((a, -HALF - .3, min(g, -2)), (b, HALF + .3, 0), 'S0')
-            for sd in (-1, 1): M.box((a, sd * (HALF - .25), 0), (b, sd * (HALF + .3), 1.3), 'S0')
+            for sd in (-1, 1): M.box((a, sd * (HALF - .42), 0), (b, sd * (HALF + .3), 1.3), 'S0')
     for a, b in ((WEST - 24, WEST), (EAST, EAST + 24)): g = min(ground(s, x) for s in (a, b) for x in (-7, 0, 7)) - 2; M.box((a, -V.BW, max(g, -45)), (b, V.BW, V.TOP + .5), 'S0')
     M.done()
 

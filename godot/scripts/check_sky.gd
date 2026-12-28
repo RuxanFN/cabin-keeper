@@ -40,6 +40,28 @@ func run(host: Node) -> String:
 		return "morning sky colours should wrap onto the dawn and the 2 PM keys"
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
+	# the daylight (2026-12-28): a stronger sun out of doors, the rooms left as they were; the fog comes with the foggy event and goes again
+	var hold := NightClock.hold
+	var event = GameState.n.get("event", "")
+	NightClock.hold = 13.0
+	GameState.n.event = "clear"
+	var suns := []
+	for yard in [0.0, 1.0]:
+		sky._yard = yard
+		sky.update_sky(0.0)
+		suns.append([sky.day_k, sky.sun.light_energy])
+	var mists := []
+	for ev in ["clear", "fog", "clear"]:
+		GameState.n.event = ev
+		for i in 60:
+			sky._fog_step(0.2)
+		mists.append(sky._mist)
+	NightClock.hold = hold
+	GameState.n.event = event
+	if suns[0][0] != 0.0 or suns[1][0] < 0.5 or suns[1][1] < suns[0][1] * 1.2:
+		return "the daylight should be stronger out of doors and leave the rooms alone (day_k, sun: %s)" % [suns]
+	if mists[0] > 0.01 or mists[1] < 0.9 or mists[2] > 0.01:
+		return "the fog should come on a foggy night only (clear, fog, clear: %s)" % [mists]
 	# 2.0 render look on top of 1.0's light: contact shade, bounce, lamp haze and split moon shadows are on; pines get the needle shader
 	var e := sky.env
 	if not (e.ssao_enabled and e.sdfgi_enabled and e.volumetric_fog_enabled and e.glow_enabled) or sky.sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
