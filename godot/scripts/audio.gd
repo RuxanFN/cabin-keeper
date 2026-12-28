@@ -326,7 +326,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 			if sound in ["ui_press", "ui_no", "ui_back"]:
 				vol *= 0.64
 	elif sound in ["perfect_hit", "perfect_run", "upgrade_fit", "ledger_pay", "extra_tip", "friend_bell"]:
-		vol *= db_to_linear(3.0)
+		vol *= db_to_linear(6.0)
 	elif sound in ["cool_spoon", "warm_sigh", "warm_hands"]:
 		if Time.get_ticks_msec() < _next_breath:
 			return
