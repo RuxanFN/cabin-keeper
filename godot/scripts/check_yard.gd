@@ -75,6 +75,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	far.add_child(woods)
 	if woods.decor.size() < 250 or woods.decor.any(func(t): return absf(t.x) < 8.0 and t.z > -13.0 and t.z < 11.0):
 		return "forest: %d trees (want ~313), some inside the yard" % woods.decor.size()
+	if woods.get_children().any(func(n): return n is MultiMeshInstance3D and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF):
+		return "forest: some trees throw no shadow and float on the snow by day"
 	var drifts := Drifts.new()
 	far.add_child(drifts)
 	if drifts.heaps.size() < 8:

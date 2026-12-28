@@ -484,6 +484,18 @@ func _parts_run(rider: Node3D) -> String:
 			return "the HUD still shows while driving in first person"
 	# the chase view swaps the keeper's HUD for the car's: fuel and speed
 	var was_fp: bool = _car.view_fp
+	var was_sun := NightSky.sun_now   # it throws a shadow by day, and from outside none under the low moon
+	var was_in: bool = _car._shade_in
+	var body: MeshInstance3D = _car.get_node("Model").find_children("*", "MeshInstance3D", true, false)[0]
+	var threw := []
+	for y in [0.6, -0.5]:
+		NightSky.sun_now.y = y
+		_car._shade_cabin(false)
+		threw.append(body.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	NightSky.sun_now = was_sun
+	_car._shade_cabin(was_in)
+	if threw != [true, false]:
+		return "the car should throw a shadow by day and none by night (day, night: %s)" % [threw]
 	_car._set_view(false)
 	await _secs(0.8)
 	var hud2 := get_tree().get_first_node_in_group("hud")

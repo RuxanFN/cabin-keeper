@@ -7,7 +7,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
 ## Inside the cabin
-- [ ] Make the fireplace better: replace the plain blackness with more detail, including some ash and a proper back
 - [ ] Fill the holes underneath the windows
 - [ ] Replace the Christmas tree with a tall leafy plant, to avoid heavy Christmas vibes
 - [ ] Remodel the window frost

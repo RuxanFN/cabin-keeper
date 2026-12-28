@@ -512,6 +512,11 @@ ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carr
 `n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
 `Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The pot, its crane, the ladle and
 the floating pieces are in `kitchen.glb` (`blender/build_kitchen.py`; placed by `inn_dress.gd` as `kitchen:Item_cauldron`).
+**The fireplace** (Kevin, 2026-12-28; `clay_firebox.glb`, its own map: `build_cabin_clay.py -- --set firebox`, 2 minutes): brick back, cheeks and floor (no ash, he tried it),
+sooted except right behind the flames, and the logs, coals and firedogs. The cracks in the burnt wood are painted a red nothing else has; `shaders/hearth.gdshader` finds them by it and
+makes them glow. Two lights: `Hearth` hangs out in the room and skips the firebox and the pot (`Fire.FIREBOX_LAYER`); `HearthBed`, in the flames, lights only those, with the pot's
+shadow; `HearthBounce` is a weak fill. Pictures, lit, low and out: `FX_HEARTH=1 godot --path godot -- --inn --mute --fx-shots <dir>`.
+
 `scripts/soup_pot.gd` (`SoupPot`) moves the soup: ten rings of broth that the ladle drags round and that drag each other (it takes a
 turn to get going, spins on after you let go, hollows in the middle), a 28 x 28 sheet of waves (the ladle's wake, bubbles, plops,
 splashes back off the iron), and the pieces of `n.potIngs`, which float, bump and get shoved. `THICK` and `MILKY` set each dish's body,
@@ -1053,6 +1058,8 @@ Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's 
   - **Intro:** it rides from 2:36 to 3:36 PM. The global `snow_dunes` puts drifts on its open snow, and `arrival.gd _plant_woods` plants its pines; both go when the train pulls in.
   - **Pictures:** `tools/sky_lab.tscn` draws only the sky, every hour in one sheet (`-- --sky-lab <dir>`). `QA_LIGHT=far -- --inn --qa-light <dir>` does the haze and fog, `QA_LIGHT=looks` the cabin, yard and road.
   - **Shadows by day** reach `NightSky.day_reach` 120 m on High (45 m at night, on the title and in the intro): about 0.1 ms on the GPU at 1080p, up to 0.3 ms on the CPU.
+  - **What throws a shadow:** every yard tree out to the far ring (`forest.gd`; past 20 m they threw none and floated), and the keeper's car while the sun is up (`drive_car.gd _shadow_step`; the low moon stretched it into a black trail). Shadows for things under 30 cm (`PerfTune.SMALL`) cost about 1 ms and nobody could see them.
+  - **Contact shade (SSAO)** on High is Ultra at full resolution: at half it was a smudge, for 0.1 to 0.5 ms at 1080p. `ssao_light_affect` 0.6 makes it show in sun and lamplight; at 0.15 the picture looked the same without it.
   - **The mountains by day** (`vista.gdshader`, the massif branch): bluer and darker snow, crisper faces, a blue veil with distance. Nights are as they were.
   - **Lights on the town's fronts** (`town.gd` `WALL_LIGHTS`): a small light without shadows in front of each lantern or sign lamp the clay models already have, on at dusk with the street lamps (`lamp.gd`), gone past 75 m. A new building with a lamp on its front gets a line there. Check: `routines`.
   - **The intro's woods** (`arrival.gd` `_plant_woods`): groves with glades between them, birches, a few red maples, young pines and boulders; `WOODS` is how many tries, and they are freed after the ride. **Its snow:** `s_dunes` in `snow_core.gdshaderinc`, only while `snow_dunes` is on.
