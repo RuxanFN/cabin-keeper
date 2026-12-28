@@ -489,9 +489,11 @@ func _tint_log(kind) -> void:
 			mi.set_meta("birch", (birch.get_child(0) as MeshInstance3D).mesh)
 			birch.free()
 		mi.mesh = mi.get_meta("birch" if kind == "birch" else "pine")
-		var m := mi.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+		var src := mi.mesh.surface_get_material(0)
+		var m: Material = src.get_meta("clay", src)   # as ClayLook dressed it
 		if kind == "knot":
-			m.albedo_color = Color(0.72, 0.68, 0.66)
+			m = m.duplicate()
+			m.set("shader_parameter/tint" if m is ShaderMaterial else "albedo_color", Color(0.72, 0.68, 0.66))
 		mi.set_surface_override_material(0, m)
 
 
