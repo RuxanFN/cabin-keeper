@@ -12,7 +12,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Remodel the window frost
 
 ## Outside
-- [ ] Improve the mountain textures and match their snow to the ground snow
 - [ ] Remodel the birds in clay and make them land on things properly
 - [ ] Remove the log holder outside the fence, and the stump there
 - [ ] Replace the front yard snowman with something natural that doesn't look alive

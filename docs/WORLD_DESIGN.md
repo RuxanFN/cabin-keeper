@@ -34,13 +34,8 @@ Built (step 2): the road is about 580 m (`build_road.py` CTRL; with the driveway
 Beats in metres along the road: woods 0-100, lookout 112-160 (pull-out, log fence, benches, the valley with its frozen lake and a
 village of nine cabins), guardrail and snowman 194-234, hare at 232, bridge at 260, shrine at 300, ridge 340-450, cabins 488-556
 and two town lamps. Far scenery (lake, village, ridges, fog bands) uses `shaders/vista.gdshader`, its own haze over the night fog.
-Mountains: four full rings (`Vista_ridge0..3`, radius 520-1450 m round (50, 330)) plus the postcard ridge for beat 4
-(`Vista_ridgeP`). Crests are midpoint displacement plus skewed massifs; each column is a seven-row face where summits push spurs out toward
-the viewer and cols cut back, so every peak has a lit and a shaded flank. One row sits on the jagged snow line: snow above,
-rock below. `vista.gdshader` lights ridges as toon facets (`facet` = how much light a face turned away keeps: rock .12,
-snow .55), and shaded snow gets a sky-tinted glow (`sky_glow`), so the crest, not the snow line, is the silhouette even when
-the range is backlit (before, grey snow melted into the haze and the jagged snow line read as rows of pyramids). Ridges
-haze to at most .7, so the far rings never fade out. Near rings darker and finer, far ones paler and smoother.
+Mountains: solid models traced from Kevin's drawings, in two rows round the valley's middle (50, 330), composed on the lookout's and the drive's
+views (`build_ranges.py`; godot/README.md, "The mountains").
 The valley floor round the lake and the village is vista snow too (`Vista_shore` runs 38 m out, sunk under the walls), so
 the cabins stand on snow instead of floating in the fog; valley crags stay in the fog. The road verges have grass and
 branches only (1.0's holly shrub read as bare green boxes).
@@ -82,9 +77,7 @@ A second look for the same drive (golden-hour sky, long warm light, pink-blue pe
 ## Models
 Every new prop is modelled properly in Blender (real effort, no placeholder shapes): snowman, wooden bridge, shrine/lantern,
 lookout rail, hare, ridge silhouettes, cabins for the town edge. Low-poly, cozy, readable at 10 m/s.
-- Far mountains: `massif()` in build_road.py, ridged-fractal polar heightfields in four rings plus a near range
-  (`RING`, `Vista_ridgeP`). `vista.gdshader` snows them by slope above a snow line, lit by the sun or moon, with only
-  a thin haze at the feet and an aerial tint on the far rings (`far_tint`); no fog over the peaks.
+- Far mountains: `trace_peaks.py` and `build_ranges.py`, on `vista.gdshader` with only a thin haze at the feet and an aerial tint on the back row.
 - Roadside dressing (build_road.py, after the signposts): plowed snowbanks with loose chunks (`BERM`, `Look_chunks`),
   red-tipped marker poles every 15 m, wooden guardrails on the ridge and tight bends (`rail_runs`), rock cuts with
   icicles (`CUTS`), telephone poles with sagging wires (`POLES`). Everything named `Look_*` is moved out of Ground,
