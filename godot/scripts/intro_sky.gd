@@ -12,11 +12,10 @@ const AD := "WELCOME TO MAPLEWOOD FALLS"
 ## The balloons do not come along (Kevin, 2026-12-28): each hangs far off, where it was from the coach as the view began, and the train goes by it.
 const VIEWS := [
 	{"plane": [Vector3(9, 15, 34), Vector3(9, 14, -34)], "balloons": [], "geese": [Vector3(6, 11, -12), Vector3(4, 9, -26)], "birds": INF},
-	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-21, 9, -8), Vector3(-23, 9, -4)], "birds": INF},   # the engine's cab
 	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-26, 2, 8), Vector3(-26, 2, 0)], "birds": INF},
 	{"plane": [Vector3(100, -6, -26), Vector3(100, -5, -90)], "balloons": [Vector3(330, -22, -210), Vector3(270, 7, -120), Vector3(150, 12, -150), Vector3(240, -26, -60)], "geese": [Vector3(34, -5, -5), Vector3(34, -5, -13)], "birds": INF},
 	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)], "geese": [Vector3(27, 1, -20), Vector3(27, 2, -4)], "birds": [Vector3(9, 1.0, -7), Vector3(9, 1.2, -1)]}]
-const ONE_SIDE := [1, 2]                  ## the views that look away from the valley: the plane and the balloons keep to its side (Kevin, 2026-12-28), so they are not in these
+const ONE_SIDE := [1]                     ## the view that looks away from the valley: the plane and the balloons keep to its side (Kevin, 2026-12-28), so they are not in it
 const KINDS := ["Sunrise", "Quilt", "Pines", "Stars", "Sunrise"]   ## of the balloons
 const WIND := 0.8                          ## m/s they drift
 const SKEIN := 9                           ## geese
