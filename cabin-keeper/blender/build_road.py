@@ -573,6 +573,10 @@ def dig(x, z, h):
     if not low and d < w + 14 and bd > 79:   # behind the cliff's face: nearer, this ground stood out through the rock
          h = max(h, y + .3 - max(d - w - 4.5, 0) * .5)
     h = h * (1 - k) + min(h, bed) * k
+    e = math.hypot(x - FC_.SPRING_AT[0], z - FC_.SPRING_AT[1]) / FC_.SPRING_W   # the spring the brook under the bridge comes out of
+    if e < 1.6: h = min(h, FC_.SPRING_Y + .3 + max(e - 1.1, 0) * 3); k = float(sm(1.08, .8, e)); h = h * (1 - k) + min(h, FC_.SPRING_Y - .8) * k
+    e = math.hypot(x - FC_.FARM_AT[0], z - FC_.FARM_AT[1])   # the farm by it lies level
+    if e < 20: k = float(sm(20, 13, e)) * float(sm(w + .5, w + 3, d)); h = h * (1 - k) + FC_.FARM_Y * k
     e = math.hypot((x - 373) / 21, (z - 643) / 23)   # the great falls' pool (build_falls.py FallsPool): its bed, and a shore all round but where the rivers leave
     if e < 1.5:
         if e > 1.04 and d > w + 1: h = max(h, FC_.POOL_Y + .35 - max(e - 1.15, 0) * 11)
@@ -642,7 +646,7 @@ from mathutils.bvhtree import BVHTree as _BVH
 _gt = [_BVH.FromPolygons([tuple(v) for v in vv], ff) for vv, ff in ((verts, faces + far + valley), (_uv, _uf))]
 def _gy(x, z): return max([r_[0].z for r_ in (t_.ray_cast(Vector(B(x, z, 200)), Vector((0, 0, -1))) for t_ in _gt) if r_[0]] or [-1e9])
 _bv, _bf = [], []
-for _P, _w in FC_.RUNS[:2]:
+for _P, _w in FC_.WILD:
     _t = np.gradient(_P[:, :2], axis=0); _t /= np.linalg.norm(_t, axis=1)[:, None]; _n = np.stack([-_t[:, 1], _t[:, 0]], 1)
     for sd in (-1, 1):
         b0 = len(_bv)
@@ -651,7 +655,12 @@ for _P, _w in FC_.RUNS[:2]:
             for lat, dy in ((_w - .25 + wb, -.35), (_w - .1 + wb, .10), (_w + .45 + wb, .42 + .12 * math.sin(k * .9)), (_w + 1.5, .5 + .14 * math.sin(k * .5 + 2)), (_w + 3.0, .55), (_w + 5.0, None), (_w + 6.4, -9)):
                 q = p[:2] + _n[k] * sd * lat; g = _gy(q[0], q[1]); y = p[2] + dy if dy is not None and dy > -1 else (max(g, p[2] + .2) + .06 if dy is None else g - .5)
                 _bv.append(B(q[0], q[1], y))
+        _others = [(Q, w_) for Q, w_ in FC_.WILD if Q is not _P]
+        def _open(k):   # where one runs into another, neither has a bank across the water
+            q = _P[k, :2] + _n[k] * sd * (_w + 1.0); return any(((Q[:, :2] - q) ** 2).sum(1).min() < (w_ + 1.6) ** 2 for Q, w_ in _others)
+        _gap = [_open(k) for k in range(len(_P))]
         for k in range(len(_P) - 1):
+            if _gap[k] or _gap[k + 1]: continue
             for c in range(6): a = b0 + k * 7 + c; _bf.append((a, a + 1, a + 8, a + 7))
 objs.append(_up(mesh_of('Look_runbanks', _bv, _bf, ground)))
 for p_ in objs[-1].data.polygons: p_.use_smooth = True
@@ -1708,8 +1717,9 @@ for i, s_, d_ in ((6, 1, 3.3), (10, -1, 3.0), (11, -1, 3.7), (17, 1, 3.1), (18, 
     if i + 1 >= len(_P): continue
     t_ = _P[i + 1, :2] - _P[i, :2]; t_ = t_ / np.linalg.norm(t_); x, z = _P[i, 0] - t_[1] * s_ * d_, _P[i, 1] + t_[0] * s_ * d_
     if abs(math.hypot(x - BASIN[0], z - BASIN[1]) - 39) > 3.2: prop_at('vreeds', x, z, (math.sin(i * 3.7), math.cos(i * 3.7)), float(_P[i, 2]) + .28, .85 + .05 * (i % 7))
+prop_at('fvfarm', *FC_.FARM_FRONT, -FC_.FARM_N, FC_.FARM_Y)
 # rocks along the wild rivers (mountain_road.gd draws each kind as one MultiMesh)
-for _P, _w in FC_.RUNS[:2]:
+for _P, _w in FC_.WILD:
     for i in range(4, len(_P) - 6):
         t_ = _P[i + 1, :2] - _P[i, :2]; t_ = t_ / np.linalg.norm(t_)
         for s_ in (-1, 1):
@@ -1967,7 +1977,7 @@ for _ in range(4000):
     if nwild >= 110: break
     if _ % 9 == 0: _c = (_wr.uniform(150, 430), _wr.uniform(480, 720))
     x, z = _c[0] + _wr.gauss(0, 9), _c[1] + _wr.gauss(0, 9); lx, lz = town_local(x, z)
-    if not (9 < run_d(x, z) < 70) or math.hypot((x - 373) / 21, (z - 643) / 23) < 1.35 or (TOWN_X[0] - 6 < lx < TOWN_X[1] + 6 and TOWN_Z[0] - 6 < lz < TOWN_Z[1] + 6) or any(math.hypot(x - tx, z - tz) < 3.6 for tx, tz in treespots): continue
+    if math.hypot(x - FC_.FARM_AT[0], z - FC_.FARM_AT[1]) < 17 or not (9 < run_d(x, z) < 70) or math.hypot((x - 373) / 21, (z - 643) / 23) < 1.35 or (TOWN_X[0] - 6 < lx < TOWN_X[1] + 6 and TOWN_Z[0] - 6 < lz < TOWN_Z[1] + 6) or any(math.hypot(x - tx, z - tz) < 3.6 for tx, tz in treespots): continue
     h = upland(x, z) if x > _ux0 else height_at(x, z)[0]
     e = empty('TreeAt_%d_g%03d' % (_wr.randint(1, 4), ng), B(x, z, h - .25)); e.rotation_euler = (0, 0, _wr.uniform(0, 6.28)); e.scale = (_wr.uniform(.8, 1.4),) * 3; treespots.append((x, z)); ng += 1; nwild += 1
 print('wild pines', nwild)

@@ -30,6 +30,7 @@ var _lamps: Array[ShaderMaterial] = []
 var _lights: Array[OmniLight3D] = []
 var _embers: Array = []            ## [material, light]
 var _afloat: Array = []            ## [node, transform at rest, LakeHull]
+var _farm: Node3D                  ## the carrot farm by the brook under the train's bridge
 var _hour := -1.0
 var _t := 0.0
 
@@ -50,6 +51,10 @@ func build(props_at: Dictionary, models: Node) -> void:
 		var key := kind.trim_prefix("fv")
 		for xf: Transform3D in props_at[kind]:
 			if _models.has(key):
+				if key == "farm":   # not of the village: it keeps its own hours, and counts none of theirs up
+					_farm = _put(key, xf, 1)
+					props_at["fvfarmer"] = [xf * Transform3D(Basis.IDENTITY, Vector3(1.8, 0, 4.47))]   # between two rows of carrots (road_life.gd)
+					continue
 				var m := _put(key, xf, n)
 				n += 1
 				if key == "harbour":
@@ -200,6 +205,7 @@ func open() -> void:
 	u.label = func(): return "" if boat.aboard else "E: Bait & Tackle"
 	u.used.connect(func(_p): open_shop())
 	add_child(u)
+	_farm.find_child("Smoke_0", true, false).add_child(ChimneySmoke.make_puffs(6.5, 4.5, 0.8, 0.9, 0.75))
 	for e in find_children("Fire_*", "Node3D", true, false):
 		e.add_child(ChimneySmoke.make_puffs(5.0, 3.5, 0.5, 0.7))   # a texture: on the main thread
 

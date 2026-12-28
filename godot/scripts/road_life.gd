@@ -3,6 +3,7 @@ extends RoadPeople
 ## Life along the drive (Kevin 2026-12-13: "fill the drive up with life"), at the spots build_road.py leaves for build_roadside.py's
 ## life props. Every spot has its people at work, near or far, each in a little loop of their own:
 ##   vclerk     the bait shop's keeper at the hatch (fishing_village.gd)
+##   fvfarmer   the carrot farmer under the train's bridge, pulling carrots along a row (arrival.gd pins them in for the ride)
 ##   vfirepit   two villagers at the village's fire ring, warming their hands, stamping their feet
 ##   vfishstall the fishmonger behind the village's stall, a customer choosing; vnetrack: a villager mending the nets (build_village.py's props)
 ##   chop       a woodcutter by the fourth cabin: lift, swing, the round splits with a chop and a spray of chips, set the next one
@@ -51,7 +52,7 @@ func setup(road_: Node3D) -> void:
 	_side_src = SIDE.instantiate()
 	var rng = DriveSeed.rng("life")
 	var at: Dictionary = road.props_at
-	for kind in ["vfirepit", "vclerk", "vfishstall", "vnetrack", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
+	for kind in ["vfirepit", "vclerk", "vfishstall", "vnetrack", "chop", "mailboxes", "cocoa", "feeder", "brokencar", "fvfarmer"]:
 		for xf: Transform3D in at.get(kind, []):
 			var s = {"kind": kind, "xf": xf, "on": false, "rigs": [], "nodes": [], "said": false, "t": rng.randf() * 10.0,
 				"seed": rng.randi(), "looks": []}
@@ -101,11 +102,11 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	var cam = get_tree().get_first_node_in_group("chase_cam") as Node3D
-	if cam == null or road == null or not Guest.warmed:
+	if (cam == null and pin == null) or road == null or not Guest.warmed:
 		return
 	var car = get_tree().get_first_node_in_group("player_car") as Node3D
 	var keeper = get_tree().get_first_node_in_group("player") as Node3D
-	var at: Vector3 = car.global_position if car and car.driving else (keeper.global_position if keeper else cam.global_position)
+	var at: Vector3 = car.global_position if car and car.driving else (keeper.global_position if keeper else (cam.global_position if cam else Vector3.ZERO))
 	if pin != null:
 		at = global_transform * (pin as Vector3)
 	var stopped: bool = car != null and car.driving and absf(car.forward_speed()) < car.EXIT_SPEED
@@ -138,7 +139,7 @@ func _spawn_spot(s: Dictionary) -> void:
 		"vfirepit", "vfishstall":
 			for k in 2:
 				s.rigs.append(_person(s.looks[k], false))
-		"vclerk", "vnetrack":
+		"vclerk", "vnetrack", "fvfarmer":
 			s.rigs.append(_person(s.looks[0], false))
 		"chop":
 			var r = _person(s.looks[0], false)
@@ -270,6 +271,23 @@ func _tick_netrack(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
 	_face(r, s.xf.origin - z * 0.62 + s.xf.basis.x.normalized() * (stop - 1.5) * 0.75, z)
 	_pose(r, [walk, -walk], [absf(walk), absf(walk)], [-1.25 + 0.12 * sin(s.t * 3.1), -1.15 + 0.12 * sin(s.t * 3.1 + 1.5)], [-0.4, -0.5])
 	_plant(r, (global_transform * s.xf.origin).y + 0.05)
+
+
+## The carrot farmer under the train's bridge: along a row and back, stooping at every stop to pull one.
+func _tick_fvfarmer(s: Dictionary, _dt: float, _d: float, _fast: bool) -> void:
+	var r: Dictionary = s.rigs[0]
+	var u := fmod(s.t, 36.0) / 6.0
+	var step := smoothstep(0.72, 1.0, fmod(u, 1.0))
+	var stop := absf(floorf(u) - 3.0) + step * (1.0 if u >= 3.0 else -1.0)
+	var on := sin(PI * step)   # on their way to the next
+	var walk := sin(s.t * 8.0) * 0.4 * on
+	var bend := smoothstep(0.05, 0.2, fmod(u, 1.0)) * (1.0 - smoothstep(0.5, 0.68, fmod(u, 1.0)))
+	var tug := 0.1 * sin(s.t * 9.0) * bend
+	var way: Vector3 = s.xf.basis.x.normalized() * (1.0 if u >= 3.0 else -1.0)
+	_face(r, s.xf.origin + s.xf.basis.x.normalized() * (stop - 1.5) * 1.1, s.xf.basis.z.normalized().slerp(way, 0.85 * on))
+	_pose(r, [walk - 0.25 * bend, -walk - 0.25 * bend], [absf(walk) + 0.35 * bend, absf(walk) + 0.35 * bend], [-0.95 * bend - walk + tug, -0.95 * bend + walk + tug], [-0.25, -0.25])
+	_torso(r, Vector3(0.95 * bend, 0, 0))
+	_plant(r, (global_transform * s.xf.origin).y)
 
 
 ## The bait shop's keeper behind the hatch (fishing_village.gd): forearms on the counter, watching the lake; you come up and they look at you
@@ -502,7 +520,7 @@ func _held(r: Dictionary, item: String, i: int) -> float:
 
 
 func _check_life() -> String:
-	for want in ["vfirepit", "vclerk", "vfishstall", "vnetrack", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
+	for want in ["vfirepit", "vclerk", "vfishstall", "vnetrack", "chop", "mailboxes", "cocoa", "feeder", "brokencar", "fvfarmer"]:
 		if not spots.any(func(s): return s.kind == want):
 			return "life: no %s spot on the road (build_road.py)" % want
 	for s in spots:

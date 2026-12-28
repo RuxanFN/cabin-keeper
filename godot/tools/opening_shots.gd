@@ -36,6 +36,8 @@ func _ready() -> void:
 			gpu.sort()
 			print("QA ride %s s: gpu %.1f ms" % [s, gpu[10]])
 			await _save("cut_%04.1f" % a.t)
+		if OS.get_environment("ARRIVAL_FARM") != "":
+			await _farm(a)
 		get_tree().quit()
 		return
 	var next := a.t
@@ -68,3 +70,22 @@ func _save(n: String) -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join(n + ".png"))
+
+
+## `ARRIVAL_FARM=1` after ARRIVAL_AT: the brook and the carrot farm under the bridge from close by, by day and after dark (the farm's space, +Z to the brook).
+func _farm(a: Arrival) -> void:
+	var at: Transform3D = a.world.road.global_transform * a._farm
+	a._woods.visible = true
+	a.cam.fov = 60.0
+	for hour in [-1.0, 21.0]:
+		if hour > 0.0:
+			NightClock.hold = hour
+		for v in [["front", Vector3(3, 7, 24), Vector3(0, 0.5, 3)], ["side", Vector3(-15, 4, 9), Vector3(0, 0.8, 4)], ["field", Vector3(6.5, 2.2, 10.5), Vector3(1.5, 0.7, 4)],
+				["door", Vector3(-4.6, 1.8, 7.5), Vector3(-1.0, 1.2, 0)], ["back", Vector3(9, 5, -11), Vector3(0, 1, 2)], ["join", Vector3(30, 9, 12), Vector3(41, -1, -8)],
+				["spring", Vector3(-168, 20, 78), Vector3(-187, 12.5, 62)], ["under", Vector3(-20, 4, 20), Vector3(-40, 6, 34)], ["top", Vector3(-4, 60, 45), Vector3(-10, 0, 10)]]:
+			if hour > 0.0 and v[0] not in ["front", "side"]:
+				continue
+			a.cam.look_at_from_position(at * v[1], at * v[2])
+			for f in 40:
+				await get_tree().process_frame
+			await _save("%s_%s" % ["night" if hour > 0.0 else "farm", v[0]])
