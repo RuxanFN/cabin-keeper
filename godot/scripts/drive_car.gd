@@ -43,6 +43,7 @@ var _back := 0.0
 const WHEELBASE := 2.9
 const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts helping
 const ANTI_ROLL := [14000.0, 16000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
+const SHINES := ["Body", "Door?Panel", "Door?Frame", "Door?Trim*", "Handle*", "SidePane*", "Windshield", "RearGlass", "Hood*", "Gate*", "Bumper*", "Grille*", "Head*", "Lamp?", "Tail*", "Wheel??Mesh", "Broken*", "Mount*", "PlateDent*"]   ## the model's outside, which mirrors the sky (CarShine): never the cabin
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
 const ENTER_T := 1.1             ## s for the camera to climb in (the door's open-and-shut takes 1.1)
@@ -140,6 +141,7 @@ func _ready() -> void:
 				mi.set_surface_override_material(s, m)
 				_lens.get_or_add(m.resource_name, []).append(m)
 	_set_lights(false)
+	CarShine.on($Model, func(mi): return SHINES.any(func(p): return mi.name.match(p)))
 	chassis = CarChassis.new(self, $Model)
 	parts = CarParts.new()
 	add_child(parts)

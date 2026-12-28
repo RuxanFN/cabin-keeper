@@ -35,6 +35,9 @@ func _hour(h: float) -> void:
 func _process(_dt: float) -> void:   # held every frame: the night's start resets the clock's hold
 	NightClock.hold = _h
 	GameState.n["day"] = minf(_h, 20.0)
+	var args := OS.get_cmdline_user_args()
+	if "--event" in args:   # `--event fog`; every frame, the night sets up its own
+		GameState.n["event"] = args[args.find("--event") + 1]
 
 
 func _drive_shots() -> void:
