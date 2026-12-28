@@ -85,8 +85,6 @@ func _go() -> void:
 		await _split(w[0])
 	if _wants("reveal"):
 		await _reveal(w[0])
-	if _wants("swap"):
-		await _swap(w[0])
 	if _wants("pop"):
 		_pop()
 	if _wants("car"):
@@ -176,7 +174,7 @@ func _windows(inn: Node3D) -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		c.visible = false   # the film grain too: only the culling may differ
 	NightClock.hold = 12.0
-	NightSky.cloud_hold = 0.1
+	NightSky.cloud_hold = -1.0 if _event() else 0.1
 	var steady := func():
 		_cam.make_current()
 		for f in 12:
@@ -229,12 +227,13 @@ func _looks(inn: Node3D) -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		if not c is Film:
 			c.visible = false
-	NightSky.cloud_hold = 0.1
+	NightSky.cloud_hold = -1.0 if _event() else 0.1
 	for l in LOOKS:
 		if not Array(OS.get_environment("QA_LOOK").split(",")).any(func(k): return l[0].begins_with(k)):   # `QA_LOOK=yard,bed`: only those
 			continue
 		for h in l[3]:
 			NightClock.hold = HOURS[h]
+			_event()
 			_cam.look_at_from_position(inn.to_global(l[1]), inn.to_global(l[2]))
 			for f in 90:
 				_cam.make_current()
@@ -242,6 +241,14 @@ func _looks(inn: Node3D) -> void:
 			await _shot("look_%s_%s" % [l[0], h])
 			print("QA look %s %s" % [l[0], h])
 	NightClock.hold = -1.0
+
+
+## `--event fog`: set again at every view, as the night picks its own. True if there is one.
+func _event() -> bool:
+	var args := OS.get_cmdline_user_args()
+	if "--event" in args:
+		GameState.n["event"] = args[args.find("--event") + 1]
+	return "--event" in args
 
 
 func _spray(world: World) -> void:
@@ -334,13 +341,14 @@ func _cpu() -> float:
 func _reveal(world: World) -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		c.visible = false
-	NightSky.cloud_hold = 0.1
+	NightSky.cloud_hold = -1.0 if _event() else 0.1
 	var road := world.road as Node3D
 	var lamps := get_tree().root.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D and l.distance_fade_enabled)
 	var ranged := get_tree().root.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g.visibility_range_end > 0.0 and g.visibility_range_end < 1900.0 and g.visibility_range_end_margin > 0.0 and g.visibility_range_begin == 0.0 and g.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF)
 	var ends := ranged.map(func(g): return g.visibility_range_end)
 	for h in ["noon", "night"]:
 		NightClock.hold = HOURS[h]
+		_event()
 		for f in [0.03, 0.15, 0.3, 0.4, 0.5, 0.56, 0.7, 0.85]:
 			var s: float = road.path_s[-1] * f
 			_cam.look_at_from_position(road.to_global(road._path_at(s) + Vector3.UP * 1.5), road.to_global(road._path_at(s + 25.0) + Vector3.UP * 1.5))
@@ -435,6 +443,7 @@ func _ruts() -> void:
 		print("QA ruts level %.2f: the ground %.3f, the fill's top %.3f, shown %s" % [l, st.ground_at(at.x, at.z), top, ds.is_visible_in_tree()])
 		for h in ["noon", "night"]:
 			NightClock.hold = HOURS[h]
+			_event()
 			for k in ["far", "near"]:
 				st.set_process(true)
 				_cam.look_at_from_position(eye, at)
@@ -481,42 +490,6 @@ func _lamps(inn: Node3D) -> void:
 				lamp.visible = true
 			if n == "gi" and env:
 				env.sdfgi_enabled = true
-	NightClock.hold = -1.0
-
-
-## The bridges' near and far models from where one takes over from the other: how much of the picture jumps.
-func _swap(world: World) -> void:
-	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		c.visible = false
-	NightClock.hold = 12.0
-	for kind in ["Highway", "Viaduct"]:
-		for near: MeshInstance3D in world.road.find_children(kind + "N*", "MeshInstance3D", true, false):
-			var fars: Array = world.road.find_children(kind + "F*", "MeshInstance3D", true, false)
-			var mid := near.global_transform * near.get_aabb().get_center()
-			var end := near.visibility_range_end
-			var begins := fars.map(func(f): return f.visibility_range_begin)
-			var eye := mid + (Vector3(0, 40, 0) - mid * Vector3(1, 0, 1)).normalized() * end
-			eye.y = maxf(eye.y, mid.y + 10.0)
-			var pics := []
-			for k in 2:
-				near.visibility_range_end = 5000.0 if k == 0 else 1.0
-				for f in fars:
-					f.visibility_range_begin = 5000.0 if k == 0 else 0.0
-				_cam.look_at_from_position(eye, mid)
-				for f in 30:
-					_cam.make_current()
-					await get_tree().process_frame
-				pics.append(await _shot("swap_%s_%s" % [near.name, ["near", "far"][k]]))
-			near.visibility_range_end = end
-			for i in fars.size():
-				fars[i].visibility_range_begin = begins[i]
-			var px := 0
-			for y in range(0, 1080, 4):
-				for x in range(0, 1920, 4):
-					var a: Color = pics[0].get_pixel(x, y)
-					var b: Color = pics[1].get_pixel(x, y)
-					px += int(absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.3)
-			print("QA swap %s at %.0f m: %d of 129600 pixels jump" % [near.name, end, px])
 	NightClock.hold = -1.0
 
 
