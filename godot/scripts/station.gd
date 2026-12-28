@@ -47,8 +47,8 @@ func _ready() -> void:
 		o.omni_range = 7.5
 		o.omni_attenuation = 1.2
 		o.distance_fade_enabled = true
-		o.distance_fade_begin = 60.0
-		o.distance_fade_length = 15.0
+		o.distance_fade_begin = PerfTune.FAR
+		o.distance_fade_length = PerfTune.FAR
 		l.add_child(o)
 		l.set_script(LAMP_SCRIPT)
 		l.position = at
