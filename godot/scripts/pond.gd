@@ -426,7 +426,7 @@ func _build_bucket() -> void:   # tonight's catch waits here for the pot
 	bucket = Node3D.new()
 	bucket.position = BUCKET_AT
 	add_child(bucket)
-	var m := clone("extras", "Item_fishbucket")
+	var m := Hands.clone_item("Item_fishbucket")
 	if m:
 		bucket.add_child(m)
 	bucket_in = FishPail.new()

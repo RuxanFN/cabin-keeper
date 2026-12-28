@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, berry, wood, lamps, parlour. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, berry, wood, lamps, parlour, tools, drive. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'berry': 2048, 'wood': 2048, 'lamps': 2048, 'parlour': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'berry': 2048, 'wood': 2048, 'lamps': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1178,6 +1178,110 @@ def chest(p):   # what it holds shows: the corner of a quilt and the end of a sc
     def wool(x, y, z): return mix(mix(lumpy(0x3F6B55, 0x2A4A3A, .5, 90)(x, y, z), 0xF0E4CE, .95 * (np.abs((z - H + .135) % .045 - .022) < .0065) * (z < H - .07)), 0x24382E, .25 * (np.sin((x + z) * 900) > .6))
     k.P(lambda x, y, z: smax(smax(np.abs(y - f - .003 * np.sin(x * 60 + z * 30)) - .0075, np.abs(x - .165 - .012 * np.sin(z * 22)) - .036, .005), H - .165 - z, .004), wool, (.105, .225, f - .014, f + .012, H - .168, H + .012), .003)
     for i in range(7): x = .137 + i * .0105; k.rod((x, f, H - .160), (x + .002, f - .002, H - .190), .0036, 0xF0E4CE, .0026)
+
+
+# ================================================================ things you hold
+@prop('tools', 'Item_broom', .0030)
+def broom(p):   # Inge's flat broom: a peeled stick, straw fanned out and stitched, a cord loop to hang by. It stands on its straw at 0; the straw is a part of its own, it bends as you sweep (wake.gd _dress_straw)
+    c = p.part('Broom', 1500); q = p.part('BroomStraw', 3900, mat='BroomStraw'); wd = grain(0xB98552, 0x86572F, 2)
+    c.P(lambda x, y, z: smax(np.hypot(x - .004 * np.sin(z * 5), y - .002 * np.sin(z * 7 + 1)) - .0155 - .0016 * noise(x, y, z * .3, 40), np.abs(z - .825) - .465, .008), wd, (-.024, .024, -.024, .024, .355, 1.292))
+    half = lambda z: np.interp(z, [0, .10, .20, .30, .37, .43], [.156, .150, .136, .105, .062, .034]); deep = lambda z: np.interp(z, [0, .22, .34, .43], [.040, .034, .032, .028])
+    def straw(x, y, z): u = x / half(z); return np.sin(u * 46 + 2.2 * np.sin(z * 9 + u * 5) + 3 * np.sign(y)), u
+    def head(x, y, z):
+        s, u = straw(x, y, z); e = (np.hypot(x / half(z), y / deep(z)) - 1) * deep(z) * .8 + .0026 * ss(s, -.2, .9)
+        return smax(e, np.maximum(z - .432, .004 + .010 * ss(np.sin(u * 23 + 1.3) + .6 * np.sin(u * 61), 0, 1.4) - z), .005)
+    def tone(x, y, z): s, u = straw(x, y, z); return mix(mix(lumpy(0xDDB765, 0xBE9142, .5, 45)(x, y, z), 0x9A6F2E, .75 * ss(s, .1, .95)), 0xF0D48C, .55 * ss(np.sin(u * 17 + 2) - z * 1.6, .35, 1))
+    q.P(head, tone, (-.162, .162, -.046, .046, 0, .436))
+    for z in (.225, .268, .308):   # three rows of red stitching through the straw
+        def row(x, y, zz, z=z): w, t = half(z), deep(z); h = np.hypot(x / w, y / t) + 1e-6; q = (h - 1) * h / (np.hypot(x / w ** 2, y / t ** 2) + 1e-6); return np.hypot(q, (zz - z - .003 * np.sin(x * 95)) * 1.0) - .0052
+        q.P(row, lumpy(0xB5432F, 0x842A1C, .5, 120), (-.165, .165, -.048, .048, z - .012, z + .012), .0015)
+    for k in range(6): c.torus((.001, 0, .378 + k * .0115), .040 - .0036 * k + .012 * (k == 0), .0062, lumpy(0xB5432F, 0x842A1C, .5, 120), flat=1.0)
+    c.torus((.004, 0, 1.180), .0165, .0042, 0x8A5A32); c.line([(0, -.014, 1.262), (.016, -.030, 1.275), (.012, -.036, 1.252), (-.012, -.036, 1.250), (-.016, -.030, 1.274), (0, -.014, 1.264)], .0036, lumpy(0xE9D6AE, 0xC4A674, .5, 200))
+@prop('tools', 'Item_fishbucket', .0026)
+def fish_pail(p):   # the catch waits in it: its hollow is the old pail's, for the water and the fish (FishPail)
+    c = p.part('FishPail', 3600); blue = lumpy(0x4F7F8C, 0x335A68, .5, 28); cream = lumpy(0xF3E8D0, 0xD9C6A0, .4, 40)
+    def shell(x, y, z): return mix(mix(blue(x, y, z), 0xF3E8D0, 1.0 * (np.hypot(x, y) < np.interp(z, [.018, .258], [.1105, .1360]))), 0x6A4A32, .55 * ss(noise(x, y, z, 22) + .5 * noise(x, y, z, 70), .95, 1.25))   # enamel, chipped here and there
+    c.lathe([(0, .004), (.110, .004), (.116, .014), (.141, .250), (.133, .256), (.108, .018), (0, .016)], shell, r=.0022); c.torus((0, 0, .256), .1385, .0070, lumpy(0x2F4F5C, 0x1F3843, .4, 60))
+    c.torus((0, 0, .012), .1130, .0055, lumpy(0x2F4F5C, 0x1F3843, .4, 60))
+    fish = np.array([(-.050, 0), (-.034, .017), (-.006, .023), (.022, .013), (.034, .004), (.056, .021), (.051, 0), (.056, -.021), (.034, -.004), (.022, -.013), (-.006, -.023), (-.034, -.017)])
+    for turn in (0, 180):   # a cream fish on two sides
+        def mark(x, y, z, a=math.radians(turn)): u, v = x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a); q = np.hypot(x, y); arc = np.arctan2(u, -v) * .13; return smax(smax(poly2(arc, z - .140, fish) - .002, np.abs(q - np.interp(z, [.014, .250], [.1175, .1430])) - .0030, .0012), v, .001)
+        c.P(mark, lambda x, y, z: mix(cream(x, y, z), 0x2B2320, .95 * (np.hypot(np.abs(np.arctan2(x, -y)) % pi * .13 * np.sign(x) + .036, z - .146) < .0042)), (-.150, .150, -.150, .150, .108, .172), .001)
+    for s in (1, -1): c.ball((s * .146, 0, .238), (.010, .017, .017), 0x3A4448, .003)
+    c.line([(.150, 0, .240), (.146, 0, .300), (.105, 0, .352), (.040, 0, .369), (-.040, 0, .369), (-.105, 0, .352), (-.146, 0, .300), (-.150, 0, .240)], .0042, lumpy(0x3A4448, 0x23292C, .5, 60)); c.rod((-.036, 0, .370), (.036, 0, .370), .0125, grain(0xA9713F, 0x74481F, 0))
+@prop('tools', 'Item_thermos', .0016)
+def thermos(p):   # the green flask: hammered paint, a cream band with a pine, steel shoulders, a carrying handle on -X
+    c = p.part('ThermosBody', 2600); steel = lumpy(0xB9BDB8, 0x8A908C, .4, 60); green = lumpy(0x3F6B4C, 0x284A34, .55, 55)
+    c.lathe([(0, .002), (.042, .002), (.0455, .006), (.0455, .018), (0, .018)], steel, r=.0014); c.lathe([(0, .016), (.0455, .016), (.0460, .120), (.0455, .226), (0, .226)], green, r=.0012)
+    c.torus((0, 0, .0175), .0456, .0030, steel); c.torus((0, 0, .227), .0452, .0024, steel); c.lathe([(0, .224)] + turned([(.0450, .228), (.0430, .246), (.0350, .262), (.0305, .270), (.0300, .290)]) + [(0, .290)], steel, r=.0014); c.torus((0, 0, .274), .0312, .0016, 0x8A908C); c.torus((0, 0, .283), .0312, .0016, 0x8A908C)
+    c.torus((0, 0, .092), .0468, .0026, 0xB5432F); c.torus((0, 0, .150), .0468, .0026, 0xB5432F); c.lathe([(.040, .092), (.0474, .092), (.0474, .150), (.040, .150)], lumpy(0xF1E4C6, 0xD8C49A, .4, 60), r=.0008)
+    def pine(x, y, z): a = np.arctan2(x, -y) * .0474; u = np.abs((a / .0330 + .5) % 1 - .5) * .0330; return smax(np.min([smax(u - .0105 * np.clip(1 - (z - .103 - o) / .016, 0, 1), np.abs(z - .103 - o - .0075) - .0080, .0008) for o in (0, .0105, .0210)], 0), np.abs(np.hypot(x, y) - .0480) - .0016, .0006)
+    c.P(pine, lumpy(0x3F6B4C, 0x284A34, .4, 90), (-.051, .051, -.051, .051, .098, .146), .0006)
+    c.line([(-.044, 0, .206), (-.060, 0, .204), (-.066, 0, .180), (-.066, 0, .070), (-.060, 0, .040), (-.044, 0, .037)], .0048, 0x6E4527, k=.002)
+    for z in (.206, .037): c.ball((-.047, 0, z), (.0070, .0095, .0095), steel)
+    s = p.part('ThermosStopper', 500); s.cyl((0, 0, .284), .0270, .0290, lumpy(0xB5432F, 0x842A1C, .45, 90), .006)
+    for i in range(12): a = i * tau / 12; s.rod((.0265 * math.cos(a), .0265 * math.sin(a), .291), (.0265 * math.cos(a), .0265 * math.sin(a), .306), .0022, 0x9A3524)
+@prop('tools', 'Item_thermoscup', .0013)
+def thermos_cup(p):   # its lid turned over. The coffee stands at .058, .0395 wide (Liquids CupTea); the mitten holds CupHandle (lookout_bench.gd)
+    c = p.part('CupBody', 1500); green = lumpy(0x3F6B4C, 0x284A34, .55, 70); steel = lumpy(0xC3C7C1, 0x959B96, .4, 80)
+    c.lathe([(0, .002), (.036, .002), (.0425, .007), (.0440, .020), (.0440, .072), (.0410, .072), (.0402, .012), (.036, .007), (0, .007)], lambda x, y, z: np.where((np.hypot(x, y) < .0425)[:, None], steel(x, y, z), np.where((np.minimum(np.abs(z - .017), np.abs(z - .056)) < .0032)[:, None], paint(len(x), 0xF1E4C6), green(x, y, z))), r=.0009)
+    c.torus((0, 0, .0725), .0425, .0024, steel);
+    h = p.part('CupHandle', 500); h.line([(.0430, 0, .062), (.0580, 0, .0635), (.0670, 0, .050), (.0660, 0, .028), (.0570, 0, .015), (.0430, 0, .016)], .0044, 0x6E4527, n=6)
+    def tea():
+        n = 32; me = bpy.data.meshes.new('g'); me.from_pydata([(0, 0, 0)] + [(.0398 * math.cos(k * tau / n), .0398 * math.sin(k * tau / n), 0) for k in range(n)], [], [(0, k + 1, (k + 1) % n + 1) for k in range(n)]); me.update()
+        o = bpy.data.objects.new('g', me); bpy.context.collection.objects.link(o); return moved(o, (0, 0, .058))
+    p.glass('CupTea', tea, (.115, .058, .028), 1.0, 'ThermosCoffee')
+
+
+# ================================================================ the driveway
+def chain(c, x, z0, z1, col, r=.017):   # links from z1 down to z0
+    n = max(1, round((z1 - z0) / .032))
+    for i in range(n): z = z1 - (i + .5) * (z1 - z0) / n; c.P(lambda x_, y, z_, z=z, i=i: np.hypot(np.hypot((x_ - x) if i % 2 else y, np.maximum(np.abs(z_ - z) - .012, 0)) - .0110, y if i % 2 else (x_ - x)) - .0048, col, (x - .02, x + .02, -.02, .02, z - .034, z + .034), .001)
+@prop('drive', 'Drive_sign', .0075)
+def drive_sign(p):   # the inn's board at the road end, readable from both sides. SPost* and Lamp* stand still, the rest swings (driveway.gd _sign)
+    bark = lambda x, y, z: bark_tone('', z, x, y); iron = lumpy(0x2F3437, 0x1E2224, .5, 50); c = p.part('SPosts', 5200); END = 0xD8AE74
+    def log(q, l, r, f): return q - r + .008 * ss(np.sin(f[0] * 9 + np.sin(l * 9) + 1.5 * f[1]), .1, .9)
+    for sx in (-1, 1):
+        def post(x, y, z, sx=sx): u = x - sx * .95 - .008 * np.sin(z * 3); return smax(log(np.hypot(u, y), z, .084 + .022 * ss(.3 - z, 0, .3), (np.arctan2(y, u), noise(x, y, z * .3, 12))), np.abs(z - 1.13) - 1.24, .014)
+        c.P(post, bark, (sx * .95 - .13, sx * .95 + .13, -.13, .13, -.11, 2.37)); c.ball((sx * .95, 0, 2.385), (.100, .098, .048), snow(), .012, .006, 18); c.ball((sx * .95, 0, 0), (.25, .23, .095), snow(), .03, .012, 9)
+    def bar(x, y, z): return smax(log(np.hypot(y, z - 2.2), x, .074, (np.arctan2(z - 2.2, y), noise(x * .3, y, z, 12))), np.abs(x) - 1.255, .012)
+    c.P(bar, lambda x, y, z: np.where((np.abs(x) > 1.246)[:, None], mix(paint(len(x), END), 0x9A683A, .7 * ss(np.sin(np.hypot(y, z - 2.2) * 420), .2, .9)), bark_tone('', x, y, z)), (-1.262, 1.262, -.082, .082, 2.118, 2.282))
+    c.P(lambda x, y, z: smax(np.hypot(y * .9, z - 2.2) - .096 - .014 * np.sin(x * 9 + 1) - .006 * noise(x, y, z, 14), 2.236 + .012 * np.sin(x * 13) - z, .02) + 9 * np.maximum(np.abs(x) - 1.20, 0), snow(), (-1.21, 1.21, -.12, .12, 2.21, 2.32), .012)
+    for sx in (-1, 1):   # rope lashings where the bar crosses
+        for d in (-.022, 0, .022): c.torus((sx * .95 + d, 0, 2.2), .080, .011, lumpy(0xD9BF8E, 0xA98A58, .5, 80), axis=0)
+    c.line([(0, 0, 2.27), (0, .02, 2.45), (0, -.12, 2.62), (0, -.30, 2.655), (0, -.42, 2.62), (0, -.462, 2.56)], .0150, iron); c.box((0, 0, 2.262), (.10, .10, .03), iron, .008)
+    L = p.part('LampShade', 1400, .0042); T = 35; green = lumpy(0x2F6B4B, 0x1D4A33, .4, 40)
+    with L.at((0, -.47, 2.52), ax=T):
+        L.P(lambda x, y, z: smax(np.abs(np.hypot(x, y) - np.interp(z, [-.05, .02, .05], [.104, .062, .026])) * .8 - .0065, np.abs(z) - .052, .005), lambda x, y, z: np.where((np.hypot(x, y) < np.interp(z, [-.05, .02, .05], [.104, .062, .026]))[:, None], paint(len(x), 0xF6EAD0), green(x, y, z)), (-.115, .115, -.115, .115, -.055, .055))
+        L.torus((0, 0, -.050), .105, .0080, 0xE0B455); L.ball((0, 0, .052), (.030, .030, .022), green)
+    L.ball((0, -.505, 2.585), (.062, .046, .024), snow(), .008, .004, 30)
+    p.glass('LampBulb', lambda: moved(flame(.056, .028, -.028), (0, -.482, 2.503)), (1.0, .88, .62), 1.0, 'LampGlass'); p.node('SignLightAt', (0, -.499, 2.479))
+    BZ = 1.68; b = p.part('SBoard', 5600, .0042); O = [(-.75, -.215), (-.71, -.235), (.71, -.235), (.75, -.215), (.75, .150), (.70, .185), (.42, .200), (.24, .245), (0, .262), (-.24, .245), (-.42, .200), (-.70, .185), (-.75, .150)]; Q = np.array(O)
+    b.slab(O, .060, grain(0x9C6438, 0x6A3E20, 0), (0, 0, BZ), .006); b.P(lambda x, y, z: smax(np.abs(poly2(x, z - BZ, Q) + .016) - .013, np.abs(y) - .043, .007), walnut(0), (-.77, .77, -.046, .046, BZ - .25, BZ + .28))
+    cream = lumpy(0xF6E4B4, 0xD2B06C, .4, 40)
+    for turn in (0, 180):
+        with b.at((0, 0, BZ), az=turn):
+            b.text('MOUNTAIN INN', (0, -.030, .038), .116, cream, .0120, 'slab'); b.text('ROOMS   SOUP   A WARM FIRE', (0, -.030, -.118), .056, cream, .0085, 'round')
+            b.line([(-.52, -.032, -.040), (-.26, -.034, -.054), (0, -.034, -.040), (.26, -.034, -.054), (.52, -.032, -.040)], .0062, 0xE0B455)
+    b.P(lambda x, y, z: smax(np.abs(y) - .040, np.abs(poly2(x, z - BZ, Q) - .012) - .017 - .006 * np.sin(x * 24), .014) + 9 * np.maximum(BZ + .165 - z, 0), snow(), (-.77, .77, -.056, .056, BZ + .16, BZ + .31), .008)
+    for x in (-.55, .55): b.torus((x, 0, BZ + .200), .016, .0055, iron, axis=0); chain(b, x, BZ + .205, 2.140, iron)
+    for x in (-.30, .30): b.torus((x, 0, BZ - .248), .015, .0050, iron, axis=0); chain(b, x, BZ - .335, BZ - .250, iron)
+    for nm, w, h, d in (('SignOpen', 'OPEN', 0x4D8152, 0x2F5A38), ('SignClosed', 'CLOSED', 0xB4402E, 0x842A1E)):   # only one of the two shows
+        q = p.part(nm, 1700, .0036); q.box((0, 0, BZ - .525), (.78, .044, .200), of(lumpy(h, d, .45, 26)), .016)
+        for turn in (0, 180):
+            with q.at((0, 0, BZ - .425), az=turn): q.text(w, (0, -.022, 0), .120, cream, .0085, 'slab')
+@prop('drive', 'Drive_marker', .0046)
+def drive_marker(p):   # a snow stake: a peeled pole with an orange top and a white band
+    c = p.part('Marker', 620); wd = grain(0x9A6B40, 0x6A4526, 2)
+    def tone(x, y, z): z = z + .004 * np.sin(np.arctan2(y, x) * 3); return np.where((z > 1.25)[:, None], np.where((np.abs(z - 1.365) < .045)[:, None], lumpy(0xF6EEDC, 0xDCCDB0, .4, 60)(x, y, z), lumpy(0xE8702A, 0xB94E16, .45, 40)(x, y, z)), wd(x, y, z))
+    c.P(lambda x, y, z: smax(np.hypot(x - .006 * np.sin(z * 4), y) - .0175 - .004 * (z > 1.25) - .0016 * noise(x, y, z * .4, 30), np.abs(z - .77) - .83, .012), tone, (-.034, .034, -.034, .034, -.06, 1.60)); c.ball((.004, 0, 1.600), (.027, .026, .016), snow(), .008); c.ball((0, 0, 0), (.095, .085, .040), snow(), .02, .006, 20)
+def flagstone(name, seed):
+    @prop('drive', name, .0048)
+    def stone(p):   # a slab of the path: its top at .045 (driveway.gd beds it 2.5 cm in)
+        c = p.part(name + 'Mesh', 620); r = np.random.default_rng(seed); n = 7; a = [(k + r.uniform(-.22, .22)) * tau / n for k in range(n)]; P = np.array([(r.uniform(.162, .200) * 1.02 * math.cos(t), r.uniform(.140, .172) * math.sin(t)) for t in a]); w = seed * 3.7
+        top = lambda x, y: .043 + .006 * noise(x + w, y, x * 0, 9) - .010 * ss(poly2(x, y, P), -.05, 0)
+        c.P(lambda x, y, z: smax(poly2(x, y, P) - .012 - .006 * noise(x + w, y, z, 14), smax(z - top(x, y), -.040 - z, .006), .022), lambda x, y, z: mix(paint(len(x), (0xA39B8F, 0x8F8A84, 0xB0A28C)[seed - 1]) * stone_tone_(x + w, y, z, 1.6)[:, None], 0x7F8A55, .45 * ss(noise(x + w, y, z, 11) + .6 * noise(x, y, z, 45), .7, 1.2)), (-.23, .23, -.20, .20, -.042, .056))
+for _i in (1, 2, 3): flagstone('Drive_stone%d' % _i, _i)
 
 
 # ================================================================ build

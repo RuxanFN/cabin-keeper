@@ -253,6 +253,8 @@ const CLAY := {
 	"wood": ["Item_log", "Item_birchlog", "Item_split", "Item_birchsplit", "Item_firewood", "Item_stump"],
 	"lamps": ["Item_lantern", "Drive_lantern"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
+	"tools": ["Item_broom", "Item_fishbucket", "Item_thermos", "Item_thermoscup"],
+	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
 }
 
 
