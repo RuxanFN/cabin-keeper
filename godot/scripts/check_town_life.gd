@@ -39,12 +39,8 @@ static func run(life: TownLife) -> String:
 	var why := homes()
 	if why != "":
 		return why
-	var t := Time.get_ticks_msec()
 	why = sidewalks(life)
-	print("TMP sidewalks %d ms" % (Time.get_ticks_msec() - t))
-	t = Time.get_ticks_msec()
-	if why != "":
-		return why
+	return why if why != "" else timetables(life)
 	why = timetables(life)
 	print("TMP timetables %d ms" % (Time.get_ticks_msec() - t))
 	return why
