@@ -21,6 +21,7 @@ const LETTER := [[3.5, "My dear,"], [7.5, "If you're reading this, then the cabi
 	[90.6, "They were the happiest years of my life, and I hope the place brings you as much happiness as it brought me."]]   ## [s in, words]: the last as they walk off, into the game (Christian)
 const SHOTS := [0.0, 10.0, 21.0, 34.0, 47.0, 58.0, 66.0]   ## when each view of the ride starts: from the valley, at the window, inside, through the window, to the tunnel, then at the window again at dusk, and inside
 const OUTSIDE := [0, 4]        ## the SHOTS of the whole train: its own coaches there, lit and shaded as its other cars
+const SHADOW := [420.0, 60.0, 60.0, 900.0, 260.0, 45.0, 45.0]   ## m the sun's shadows reach in each of the SHOTS
 const RIDE := 58.0             ## s on the viaduct
 const OPEN := 16.0             ## s across the snowfields, then the station
 const FIELD := [Vector3(596, 47.2, 50), Vector3(540, 44.8, 50), Vector3(500, 41.9, 50), Vector3(460, 38.9, 50), Vector3(420, 36.3, 50), Vector3(380, 34.9, 50), Vector3(330, 32.9, 50), Vector3(300, 31.4, 50)]   ## the way over them, on the upland behind the station's mountain (station space). shortcut: no rails there, so the views stay at the window
@@ -47,6 +48,7 @@ var cam: Camera3D
 var sub: Subtitle
 var _coach: Node3D             ## the keeper's
 var _coaches: Array = []       ## [the train's own coach, the one you see into]
+var _side: OmniLight3D         ## outside the keeper's window
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
 var _layer: CanvasLayer
@@ -120,6 +122,7 @@ func _make_train() -> void:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color = Color(0.81, 0.89, 0.92, 0.07)
 			m.roughness = 0.05
+			m.metallic_specular = 0.0   # or the lamps' reflections hang in the sky like two suns
 			mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for z in [-2.32, 0.0, 2.32]:
@@ -137,6 +140,13 @@ func _make_train() -> void:
 	glow.omni_range = 2.0
 	glow.position = Vector3(0.62, 2.75, -1.05)
 	_coach.add_child(glow)
+	_side = OmniLight3D.new()   # the snowfields' light on the coach's shaded side, for the view in at the window
+	_side.light_color = Color(0.72, 0.86, 1.0)
+	_side.omni_range = 9.0
+	_side.position = Vector3(5.0, 1.2, -1.6)
+	_side.visible = false
+	_coach.add_child(_side)
+	_side.light_specular = 0.0   # after it is in: NightSky gives every new light its full specular
 	body = KeeperBody.new(null)
 	body.keeper = GameState.g.keeper
 	_coach.add_child(body)
@@ -182,8 +192,8 @@ func _process(dt: float) -> void:
 ## The late afternoon over the valley, dusk over the snowfields; 8 PM, the first night's hour, at the station.
 func _hour() -> float:
 	if t < RIDE:
-		return lerpf(15.6, 16.6, clampf(t / RIDE, 0.0, 1.0))
-	return 17.4 if t < pull_in() else 20.0
+		return lerpf(16.4, 17.2, clampf(t / RIDE, 0.0, 1.0))
+	return 17.6 if t < pull_in() else 20.0
 
 
 ## Out of the hill at the station.
@@ -335,6 +345,11 @@ func _view() -> void:
 	var k := clampf((t - from) / (till - from), 0.0, 1.0)
 	var dark := clampf(1.0 - t / 2.0, 0.0, 1.0)
 	var outside := i in OUTSIDE
+	_side.visible = i in [1, 5]
+	_side.light_energy = 1.6 if i == 1 else 0.45   # by day, and at dusk
+	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+	if sky:
+		sky.sun.directional_shadow_max_distance = SHADOW[i] if t < RIDE else 45.0
 	for pair in _coaches:
 		pair[0].visible = outside
 		pair[1].visible = not outside

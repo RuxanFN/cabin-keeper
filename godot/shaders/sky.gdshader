@@ -88,7 +88,7 @@ vec3 aurora(vec3 v, float t) {
 }
 
 
-// Clouds, day and night. A cumulus slab 1.4 to 2.8 km up, raymarched in 16 steps (capped at 6 km of slab, so low rays
+// Clouds, day and night. A cumulus slab 1.4 to 2.8 km up, raymarched in 16 steps, finer inside a cloud (capped at 6 km of slab, so low rays
 // never smear into streaks). Where the clouds are: wide clusters times single 2 km clouds, domain-warped so they never line
 // up, with a little extra cover overhead so looking up always finds some. The billows are carved out of that cover by a
 // warped 3-octave noise (rounded lobes, flat bases, big clouds tower), and the finest octaves fray the edges. Each step is
@@ -136,13 +136,30 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 	if (v.y < 0.012 || vis <= 0.0) return vec4(0.0);
 	float t0 = CB / v.y, t1 = min(CT / v.y, t0 + 6000.0);
 	float dt = (t1 - t0) / 16.0;
+	float s = t0 + dt * jit, st = dt;
+	bool inside = false;
 	float trans = 1.0;
 	vec3 light = vec3(0.0);
 	float cs = dot(v, L);
 	float phase = 0.6 + hg(cs, 0.5) * 1.2 + hg(cs, -0.2) * 0.4;   // soft forward glow round the light, a little back-scatter
-	for (int i = 0; i < 16; i++) {
-		vec3 p = v * (t0 + dt * (float(i) + jit));
+	for (int i = 0; i < 32 && s < t1; i++) {
+		vec3 p = v * s;
 		float d = cloud_density(p, t, 2);
+		if (d > 0.01 && !inside) {   // the first touch: back to the cloud's own surface, or each pixel's dither shows as hatching
+			inside = true;
+			float lo = max(s - dt, t0), hi = s;
+			for (int k = 0; k < 5; k++) {
+				float mid = (lo + hi) * 0.5;
+				if (cloud_density(v * mid, t, 2) > 0.01) hi = mid; else lo = mid;
+			}
+			st = dt * 0.25;
+			s = hi + st * 0.5;
+			p = v * s;
+			d = cloud_density(p, t, 2);
+		} else if (d <= 0.01) {
+			inside = false;
+			st = dt;
+		}
 		if (d > 0.01) {
 			float sh = 0.0;
 			for (int k = 1; k < 5; k++) sh += cloud_density(p + L * (float(k) * 130.0), t, 1);
@@ -151,11 +168,12 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 			float powder = 1.0 - exp(-d * 4.0);
 			float h = clamp((p.y - CB) / (CT - CB), 0.0, 1.0);
 			vec3 sc = Lcol * beer * phase * mix(1.0, powder, 0.35) * mix(0.55, 1.0, h) + mix(shade, amb, h * h) * mix(0.75, 1.0, powder) * (1.0 - 0.3 * d * (1.0 - h));   // cool shade underneath, sky light on top
-			float a = 1.0 - exp(-d * dt * 0.009);
+			float a = 1.0 - exp(-d * st * 0.009);
 			light += trans * a * sc;
 			trans *= 1.0 - a;
 			if (trans < 0.02) break;
 		}
+		s += st;
 	}
 	// wisps high above: patchy, warped, only gently drawn out along the wind, never long streaks
 	vec2 cq = (v.xz * (8000.0 / v.y) + vec2(t * 9.0, t * 3.0)) * 0.00016;

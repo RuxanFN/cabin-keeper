@@ -1,0 +1,32 @@
+# Daylight and the intro's light
+
+Design, 2026-12-28. Owner: Kevin. **Approved ("Yep, go ahead").** Start page: [[Home]].
+
+## Why
+
+Kevin: the lighting is "really bad right now, especially during the day", and the intro "looks terrible and cheap". The train ride is the first thing a new player sees.
+
+## What looks cheap
+
+- The clouds show a hatched line pattern.
+- Sunlit and shaded snow are almost the same grey-lilac, and shadows stop at 45 m, so the train, the viaduct and the valley cast none.
+- The outside of the coach is nearly black.
+- Two glowing dots like suns hang in the sky through the coach window.
+- Film grain and dark corners make the day look dirty.
+- In the yard by day the snow is grey and the pines are nearly black.
+
+## Approaches
+
+1. **Daylight and the intro (picked).** Everything new fades out with the sun.
+2. The intro only. Safest, but normal days stay as they are.
+3. The whole game. The relight of 2026-12-27 (PR 452) did that and was taken out the same day: the cabin was evenly lit and pink, and noon washed out.
+
+## The design
+
+- A low golden sun over the valley, blue shade on the snow, long shadows, clouds with no pattern, light on the train and the pines.
+- Less grain and lighter corners, by day only.
+- Order: the intro first, before/after pictures to Kevin, then the normal day.
+
+## Must not change
+
+The cabin at night, the hearth, the yard at night, foggy nights, the tonemap (ACES). Noon must not wash out. The far trees must not turn orange and no haze may glow like a wall (Kevin, 2026-12-11).
