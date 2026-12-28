@@ -47,7 +47,8 @@ func _ready() -> void:
 		planes.send(eye, Planes.ADS[i], Planes.KINDS[i])
 		planes.flying.at = Planes.REACH - 10.0
 		planes._fly(0.0)
-		var mid: Vector3 = planes.flying.letters[planes.flying.letters.size() / 2][0].global_position
+		var ends: Array[Vector3] = planes.flying.plane.ends()
+		var mid := ends[0].lerp(ends[1], 0.5)
 		cam.look_at_from_position(eye, mid.lerp(planes.flying.plane.global_position, 0.5))
 		cam.make_current()
 		await _save("plane_%d" % i, 12)
@@ -61,7 +62,7 @@ func _ready() -> void:
 		planes._fly(0.0)
 		planes.send(eye, "", Planes.KINDS[i])
 		planes.flying.at = Planes.REACH - 10.0
-		planes._t = 0.0
+		planes.flying.plane._t = 0.0
 		planes._fly(0.0)
 		planes.set_process(false)   # held at the beacon's flash
 		cam.look_at(planes.flying.plane.global_position)

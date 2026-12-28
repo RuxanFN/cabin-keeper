@@ -617,8 +617,8 @@ func _outside() -> void:
 		for k in range(-10, 330):
 			if planes.flying.is_empty():
 				break
-			var l: Array = planes.flying.letters
-			var mid: Vector3 = l[l.size() / 2][0].global_position if l.size() > 0 else planes.flying.plane.global_position
+			var ends: Array[Vector3] = planes.flying.plane.ends()
+			var mid := ends[0].lerp(ends[1], 0.5)
 			cam.look_at_from_position(eye, mid.lerp(planes.flying.plane.global_position, 0.6))
 			if k >= 0:
 				await _save("plane", k, 330)
