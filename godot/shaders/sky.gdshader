@@ -10,6 +10,7 @@ uniform vec3 uGlow = vec3(0.0);
 uniform float uStars = 1.0;
 uniform float uPhase = 3.14159;
 uniform float uCloud = 0.0;
+uniform float uDay = 0.0;   // the day look (sky.gd) with the sun high: fair-weather clouds, pale underneath
 uniform float uTimeS = 0.0;
 uniform float uRot = 0.0;
 uniform float uMoonK = 1.0;
@@ -252,6 +253,7 @@ void sky() {
 		float dusk = 1.0 - smoothstep(0.02, 0.3, sy);
 		vec3 skyA = mix(uTop, uHor, 0.5);
 		vec3 shadeDay = mix(skyA * 0.55 + vec3(0.03, 0.04, 0.06), vec3(0.36, 0.3, 0.5) * (0.4 + 0.6 * day), dusk);
+		shadeDay = mix(shadeDay, vec3(0.42, 0.5, 0.6), uDay);
 		vec3 moonC = vec3(0.1, 0.11, 0.18) * (0.35 + 0.65 * illum) * smoothstep(-0.05, 0.1, uMoon.y);
 		vec3 L = mix(uMoon, uSun, day);   // the light swings from moon to sun with no jump
 		vec3 Lcol = mix(moonC, sunC * 1.05, day);

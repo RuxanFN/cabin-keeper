@@ -35,7 +35,7 @@ func _process(dt: float) -> void:
 	var sky := get_parent() as NightSky
 	var night := 1.0 - smoothstep(-0.15, 0.12, sky.sun_dir.y) if sky else 1.0
 	_mat.set_shader_parameter("uNight", night)
-	_mat.set_shader_parameter("uDusk", maxf(sky.gold, clampf(1.0 - absf(sky.sun_dir.y - 0.02) * 6.0, 0.0, 1.0)) * (1.0 - sky.day_k) if sky else 0.0)   # its lilac shade is for after sunset
+	_mat.set_shader_parameter("uDusk", maxf(sky.gold, clampf(1.0 - absf(sky.sun_dir.y - 0.02) * 6.0, 0.0, 1.0)) * (1.0 - sky.ride_k) if sky else 0.0)   # its lilac shade is for after sunset
 	_mat.set_shader_parameter("uDay", sky.day_k if sky else 0.0)
 	_depth_of_field(dt, sky != null and sky.on_title)
 	_mat.set_shader_parameter("uCold", _cold)

@@ -163,12 +163,12 @@ func _make_train() -> void:
 	_leaf = _coach.find_child("CoachDoor", true, false)
 	var glow := OmniLight3D.new()   # the lamp by the keeper's seat: their face shows through the window
 	glow.light_color = Color(1, 0.8, 0.56)
-	glow.light_energy = 0.9
+	glow.light_energy = 0.6
 	glow.omni_range = 2.0
-	glow.position = Vector3(0.62, 2.75, -1.05)
+	glow.position = Vector3(0.86, 2.7, -1.2)
 	_coach.add_child(glow)
 	_side = OmniLight3D.new()   # the snowfields' light on the coach's shaded side, for the view in at the window
-	_side.light_color = Color(0.72, 0.86, 1.0)
+	_side.light_color = Color(0.9, 0.94, 1.0)
 	_side.omni_range = 9.0
 	_side.position = Vector3(5.0, 1.2, -1.6)
 	_side.visible = false
@@ -219,8 +219,8 @@ func _process(dt: float) -> void:
 ## The late afternoon over the valley, dusk over the snowfields; 8 PM, the first night's hour, at the station.
 func _hour() -> float:
 	if t < RIDE:
-		return lerpf(16.4, 17.2, clampf(t / RIDE, 0.0, 1.0))
-	return 17.6 if t < pull_in() else 20.0
+		return lerpf(14.6, 15.6, clampf(t / RIDE, 0.0, 1.0))
+	return 17.9 if t < pull_in() else 20.0
 
 
 ## Out of the hill at the station.
@@ -380,7 +380,7 @@ func _view() -> void:
 	for l in _windows:
 		l.light_energy = lerpf(0.08, 0.5, by_day)
 	_side.visible = i in [1, 5]
-	_side.light_energy = 1.6 if i == 1 else 0.45   # by day, and at dusk
+	_side.light_energy = 1.3 if i == 1 else 0.4   # by day, and at dusk
 	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
 	if sky:
 		if _reach < 0.0:
