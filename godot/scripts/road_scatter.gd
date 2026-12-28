@@ -175,7 +175,7 @@ func maples() -> Dictionary:
 
 
 ## Fallen maple leaves on the snow (build_maples.py MapleLitter_1..3, a leaf 1 m across): thick under each maple of the avenue, a few blown
-## further along the road. Returns {kind: [Transform3D]}.
+## up to 60 m on along the road (further off they were red specks with no tree in sight). Returns {kind: [Transform3D]}.
 func litter(under: Dictionary) -> Dictionary:
 	var rng := DriveSeed.rng("litter")
 	var out := {"MapleLitter_1": [], "MapleLitter_2": [], "MapleLitter_3": []}
@@ -195,9 +195,14 @@ func litter(under: Dictionary) -> Dictionary:
 				var a := rng.randf() * TAU
 				var r := 0.7 + 5.0 * pow(rng.randf(), 0.8)
 				add.call(xf.origin.x + cos(a) * r, xf.origin.z + sin(a) * r)
+	var trees := []
+	for kind in under:
+		trees.append_array((under[kind] as Array).map(func(xf: Transform3D): return xf.origin))
 	for k in 700:   # and the wind's
 		var i := rng.randi_range(int(road.path.size() * 0.35), road.path.size() - 2)
 		var c: Vector3 = road.path[i]
+		if not trees.any(func(t: Vector3): return Vector2(t.x - c.x, t.z - c.z).length() < 60.0):
+			continue
 		var side: Vector3 = road.path_r(i) * (rng.randf_range(6.0, 16.0) * (1.0 if rng.randf() < 0.5 else -1.0))
 		add.call(c.x + side.x, c.z + side.z)
 	return out
