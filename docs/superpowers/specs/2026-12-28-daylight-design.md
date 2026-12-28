@@ -30,3 +30,13 @@ Kevin: the lighting is "really bad right now, especially during the day", and th
 ## Must not change
 
 The cabin at night, the hearth, the yard at night, foggy nights, the tonemap (ACES). Noon must not wash out. The far trees must not turn orange and no haze may glow like a wall (Kevin, 2026-12-11).
+
+## As built
+
+Kevin added these on 2026-12-28:
+
+- The bridge has the town's stone, and the engine, carriages, coach and bridge are remodelled. The inside of the coach is relit.
+- The intro rides through a clear blue afternoon, not a low golden sun: the gold turned the snow beige.
+- The intro's open snow has drifts and pines.
+- The sky, the haze and the fog are redone, so foggy nights did change: "subtle and cozy", never overbearing.
+- The far mountains are as they were. Pushing them back is a separate task.

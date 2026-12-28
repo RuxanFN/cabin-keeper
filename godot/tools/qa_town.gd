@@ -447,7 +447,7 @@ func _shop_at(w: World, cam: Camera3D) -> void:
 			(get_tree().get_first_node_in_group("player") as Node3D).global_position = Vector3(eye.x, shop.global_position.y + 0.6, eye.z)
 			await get_tree().create_timer(2.0).timeout
 		cam.look_at_from_position(eye, shop.to_global(Vector3(l[0], l[1], l[2])), Vector3.UP)
-		for i in 12:
+		for i in 90:   # the daylight eases in and out at the door
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, f[0]])
 		print("QA TOWN saved ", f[0])
