@@ -61,6 +61,11 @@ float low_sun() {
 	return smoothstep(-0.03, 0.03, ck_alpen.y) * (1.0 - smoothstep(0.2, 0.42, ck_alpen.y));
 }
 
+// the same from the late afternoon on: the valley's floor loses the sun before the peaks do
+float late_sun() {
+	return smoothstep(-0.03, 0.03, ck_alpen.y) * (1.0 - smoothstep(0.42, 0.62, ck_alpen.y));
+}
+
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -249,6 +254,7 @@ void fragment() {
 			vec3 glow;
 			clay_to_snow(k_snow, wp, true, CAMERA_POSITION_WORLD, c, wn, r, glow);
 			ALBEDO = c;
+			if (rocky > 0.0) ALBEDO *= mix(vec3(1.0), mix(vec3(1.3, 1.1, 0.84), vec3(1.5, 1.14, 0.74), late_sun()), k_snow * smoothstep(0.0, 0.15, ck_alpen.y));   // by day the cliffs' ledges have only the sky's light: bright blue stripes
 			NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 			ROUGHNESS = r;
 			EMISSION += glow;
@@ -281,6 +287,7 @@ void light() {
 	if (massif > 0.0) {   // the far range's shadow climbs them as the sun goes down: warm tops over cold blue feet
 		float edge = 0.62 - 1.7 * ck_alpen.y;
 		k *= mix(1.0, mix(0.12, 1.0, smoothstep(edge - 0.2, edge + 0.2, clamp(wp.y / massif_h, 0.0, 1.0))), low_sun());
+		if (!mapped && clay == 0.0) shade *= mix(1.0, 0.3, late_sun());   // the near hills and their pines stand in the valley, like its cliffs: warm beside the shaded waterfall mountain
 	}
 	float dim = massif > 0.0 ? 1.0 - 0.15 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
 	DIFFUSE_LIGHT += mix(LIGHT_COLOR * shade * k * tint * dim / PI, snow_light(nl, shade, LIGHT_COLOR), v_snow);
