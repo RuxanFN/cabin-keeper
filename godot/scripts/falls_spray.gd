@@ -237,7 +237,7 @@ func _puffs(n: String, count: int, life: float, size: float, streak: float, alph
 	gp.ready.connect(func():
 		gp.process_material = pm
 		gp.fixed_fps = gp.fixed_fps,   # drops the buffers the renderer already made without a material. It only remade them on the first showing, and kept
-		CONNECT_ONE_SHOT)   # drawing from the freed ones: "uniform_set is null" for every emitter every frame, 10 ms each (BUGS.md, main menu)
+		CONNECT_ONE_SHOT)   # drawing from the freed ones: "uniform_set is null" for every emitter every frame (BUGS.md, main menu)
 	gp.draw_pass_1 = quad
 	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gp.visibility_aabb = AABB(Vector3(-half - height * 0.5 - 5.0, -height, -height * 0.5 - 5.0), Vector3(2.0 * half + height + 10.0, height * 2.0 + 6.0, height + 10.0))

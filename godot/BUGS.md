@@ -294,6 +294,6 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [ ] The settings files of both models and their palettes (`valley_train*.import`, `valley_viaduct*.import`, the two `*_palette.png`) were never committed, so `-- --check` fails in a fresh worktree until `tools/tripo/vram.sh` has run
 
 ## Main menu: `Parameter "uniform_set" is null` (Kevin, 2026-12-26)
-- [x] Fixed 2026-12-28. It was the spray of the town's waterfall (`falls_spray.gd`), wherever the town showed: on the menu, on the second half of the road and in the town itself. Six emitters, so six errors every frame, and they took
-  55-80 ms of it (12 frames a second in town). The town is built on another thread, so the renderer made the emitters' buffers before they had their material (it comes on `ready`, or Godot crashes). On the first showing it made them again for
+- [x] Fixed 2026-12-28. It was the spray of the town's waterfall (`falls_spray.gd`), wherever the town showed: on the menu, on the second half of the road and in the town itself. Six emitters, so six errors every frame. In a game
+  started from a terminal, printing them took 55-80 ms of it (12 frames a second in town); with no terminal they cost nothing to speak of (`docs/PERF.md`, 2026-12-28). The town is built on another thread, so the renderer made the emitters' buffers before they had their material (it comes on `ready`, or Godot crashes). On the first showing it made them again for
   the material and went on drawing from the freed ones. `_puffs` now drops the early buffers itself, right after the material. `QA_LIGHT=spray -- --inn --qa-light <dir>` times it; count the errors in that run's log (the headless checks draw nothing).
