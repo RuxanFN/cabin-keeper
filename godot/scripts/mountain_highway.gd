@@ -16,7 +16,6 @@ const BULB := preload("res://shaders/glass_bulb.gdshader")
 const PRIORITY := ValleyTrain.PRIORITY
 const NEAR := 190.0                         ## m: closer than this a stretch shows its raised stones, farther its flat ones
 const LAMPLIGHT := 1.5                      ## the lanterns' glow on the stone by night
-const TURNED := 0.42                        ## light on the stone in its own shade (clay_vista.gdshader): the side the town sees faces north
 const LANTERN := [0.4, 2.2]                 ## their glass, by day and by night
 
 var line := PackedVector3Array()            ## a point every 2 m
@@ -50,7 +49,6 @@ func _build() -> void:
 	clay.shader = CLAY
 	clay.render_priority = PRIORITY
 	clay.set_shader_parameter("haze_k", 0.0)   # no fog on it
-	clay.set_shader_parameter("turned", TURNED)
 	clay.set_shader_parameter("stone", 1.0)   # as on the train's bridge
 	clay.set_shader_parameter("stone_tex", ValleyTrain.STONE)
 	clay.set_shader_parameter("stone_n", ValleyTrain.STONE_N)
@@ -112,6 +110,7 @@ func _build() -> void:
 func _process(_dt: float) -> void:
 	var dark := smoothstep(0.02, -0.12, NightSky.sun_direction(NightClock.sky_hour()).y)
 	clay.set_shader_parameter("lamplight", dark * LAMPLIGHT)
+	clay.set_shader_parameter("turned", dark * 0.42)   # light on its shady side by night only, or it is black; by day it is as dark and cold as the railway bridge's (Kevin, 2026-12-28)
 	glass.set_shader_parameter("level", lerpf(LANTERN[0], LANTERN[1], dark))
 	bulbs.set_shader_parameter("level", dark)
 	lanterns.visible = dark > 0.01

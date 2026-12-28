@@ -118,7 +118,20 @@ void fragment() {
 			float bare = smoothstep(0.53, 0.56, rib) * smoothstep(0.80, 0.66, sn.y) * snow;
 			rk = vec4(mix(own, rk.rgb, bare), 0.0);
 			snow *= 1.0 - bare;
+			// from the road it is one more of Kevin's peaks (2026-12-28): their rock, laid on as on the hills, and broad snowfields with a crisp edge.
+			// Its own small stones and flecks of snow, busy beside them, are for the walk up to its pool
+			float as_peak = smoothstep(60.0, 140.0, length(VERTEX));
+			vec2 pa = wp.xy / vec2(64.0, -110.0);
+			vec2 pb = wp.zy / vec2(64.0, -110.0);
+			vec3 pt = mix(texture(peak_tex, pa).rgb, texture(peak_tex, pb).rgb, side);
+			float field = vnoise(vec2((wp.x + wp.z) * 0.021 + wp.y * 0.012, wp.y * 0.016)) * 0.6 + vnoise(vec2((wp.x - wp.z) * 0.045, wp.y * 0.03 + 9.0)) * 0.25;
+			float lies = field + 0.12 * sn.y + 0.12 * (pt.b - 0.5) + 0.10 * smoothstep(0.75, 1.0, high) - 0.48;   // hardly by its own bumps: they flecked it
+			float fa = max(fwidth(lies), 0.012);
+			snow = mix(snow, smoothstep(-fa, fa, lies), as_peak);
+			rk.rgb = mix(rk.rgb, rock_col * (0.35 + 1.3 * pt.b), as_peak);
+			open = mix(1.0, pt.g, as_peak * (1.0 - snow));
 			NORMAL_MAP = texture(ntex, UV).rgb;
+			NORMAL_MAP_DEPTH = 1.0 - 0.8 * as_peak;
 		} else {
 			rk = vec4(rock_col * (0.35 + 1.3 * map.b), 0.0);
 			if (painted) {
@@ -255,18 +268,22 @@ void fragment() {
 // peak reads as a lit flank and a shaded one even when the light is high or behind the range.
 void light() {
 	float nl = dot(NORMAL, LIGHT);
+	float shade = ATTENUATION;
 	float sw = clamp((ALBEDO.b - 0.45) / 0.35, 0.0, 1.0);   // massif: 0 rock, 1 snow
 	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
 	float day = massif > 0.0 ? smoothstep(0.1, 0.4, ck_alpen.y) : 0.0;
 	float ramp = massif > 0.0 ? smoothstep(mix(-0.12, 0.1, day), mix(0.42, 0.85, day), nl) : smoothstep(-0.05, 0.3, nl);   // massif: a gentler terminator
 	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, ramp) : max(nl, 0.0);
 	vec3 tint = massif > 0.0 ? mix(mix(vec3(0.62, 0.76, 1.16), vec3(0.68, 0.84, 1.14), day), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
+	if (massif == 0.0 && LIGHT_IS_DIRECTIONAL) {   // the cliffs down in the valley: the peaks have the low sun by then, and nothing throws their shadow this far. Unshaded, the village's glowed orange over blue snow
+		shade *= mix(1.0, 0.2, low_sun());
+	}
 	if (massif > 0.0) {   // the far range's shadow climbs them as the sun goes down: warm tops over cold blue feet
 		float edge = 0.62 - 1.7 * ck_alpen.y;
 		k *= mix(1.0, mix(0.12, 1.0, smoothstep(edge - 0.2, edge + 0.2, clamp(wp.y / massif_h, 0.0, 1.0))), low_sun());
 	}
 	float dim = massif > 0.0 ? 1.0 - 0.15 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
-	DIFFUSE_LIGHT += mix(LIGHT_COLOR * ATTENUATION * k * tint * dim / PI, snow_light(nl, ATTENUATION, LIGHT_COLOR), v_snow);
+	DIFFUSE_LIGHT += mix(LIGHT_COLOR * shade * k * tint * dim / PI, snow_light(nl, shade, LIGHT_COLOR), v_snow);
 	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks
 		float sh = pow(clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0), 6.0) * smoothstep(0.1, 0.5, nl);
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.08;
