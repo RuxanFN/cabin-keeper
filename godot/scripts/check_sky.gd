@@ -129,7 +129,10 @@ func run(host: Node) -> String:
 		return "sky.gdshader lost its volumetric clouds (or grew sparkle)"
 	if not sky_code.contains("aurora_foot(") or sky_code.contains("fract(sin("):
 		return "sky.gdshader lost its aurora curtains, or hashes with sin() again (hard vertical seams in the lights)"
-	for mi: MeshInstance3D in host.get_node("Inn").find_children("*", "MeshInstance3D", true, false):   # Godot's rim takes every lamp in range at full strength, through shadow and distance: the bed glowed
+	var room := host.get_node("Nav/Inn").find_children("*", "MeshInstance3D", true, false)
+	if room.is_empty():
+		return "the inn has no meshes to look for a rim light on"
+	for mi: MeshInstance3D in room:   # Godot's rim takes every lamp in range at full strength, through shadow and distance: the bed glowed
 		for i in mi.mesh.get_surface_count() if mi.mesh else 0:
 			var m := mi.get_active_material(i) as BaseMaterial3D
 			if m and m.rim_enabled and m.roughness > 0.8:
