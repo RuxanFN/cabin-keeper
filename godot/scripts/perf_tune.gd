@@ -5,7 +5,7 @@ extends Node
 ## shadow; nobody sees the shadow of a jar from the yard. Runs once, a moment after the scene has dressed itself.
 
 const SMALL := 0.3
-const FAR := 45.0
+const FAR := 90.0           ## m: a lamp starts to fade here and is out at twice that. 45 to 55 m was a switch as you drove up
 const ROOM := AABB(Vector3(-3.95, -0.2, -2.95), Vector3(7.9, 4.5, 5.9))   ## inside the cabin's log walls (x +-4.1, z +-3.1), the inn's space
 const FAR_LAYER := 1 << 14   ## the apron: one box round the whole map, so every lamp's shadow map drew all of it
 var cut := 0
@@ -84,4 +84,4 @@ func apply(root: Node) -> void:
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = FAR
 		l.distance_fade_shadow = FAR   # never before the light: the hearth's wall-box shadow must hold as long as it shines
-		l.distance_fade_length = 10.0
+		l.distance_fade_length = FAR

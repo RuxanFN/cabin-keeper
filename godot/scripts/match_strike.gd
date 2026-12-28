@@ -6,6 +6,10 @@ extends Node3D
 ## The mittens for it (blender/keeper_arms.py, 'pinch' and 'clamp'), in their own space: where what they hold is, and which way the matchstick points.
 const PINCH := Vector3(-0.015, -0.031, -0.0105)
 const STICK := Vector3(-0.85, -0.35, -0.4)
+const SWING := 0.45    ## s from the stroke to the lit match in front of you
+const ARM_DRAW := Vector3(0.1, -0.2, 1.0)     ## the way the right forearm runs as the match is struck, ...
+const ARM_SHOW := Vector3(0.85, -0.1, 0.5)    ## ... burns, ...
+const ARM_REACH := Vector3(0.85, -0.35, 0.25)   ## ... and is held to the wood
 const CLAMP := Vector3(-0.012, -0.0158, -0.009)
 
 signal caught   ## the log has taken
@@ -83,10 +87,10 @@ func _process(dt: float) -> void:
 	var tip := (to.call() as Transform3D).origin
 	var up := Basis.from_euler(Vector3(-0.5, 0.0, 0.2))
 	var reach := Basis.from_euler(Vector3(-1.05, 0.0, 0.15))
-	at = at.lerp(show_, _on(FLARE, FLARE + 0.3))
+	at = at.lerp(show_, _on(FLARE, FLARE + SWING))
 	at = at.lerp(tip - reach * Vector3(0, 0.12 * K, 0), _on(LOOK, OUT))
 	at = at.lerp(M_LOW, _on(LIT, END))
-	var q := Quaternion(lean).slerp(Quaternion(up), _on(FLARE, FLARE + 0.3)).slerp(Quaternion(reach), _on(LOOK, OUT))
+	var q := Quaternion(lean).slerp(Quaternion(up), _on(FLARE, FLARE + SWING)).slerp(Quaternion(reach), _on(LOOK, OUT))
 	_match.transform = Transform3D(Basis(q).scaled(Vector3.ONE * K), at)
 	if _said == 0 and _t >= DRAW:
 		_said = 1
@@ -106,10 +110,14 @@ func _process(dt: float) -> void:
 	# the left hand has the box by its end, from below left: its fingers point along it, a little away from you
 	var flat := _box.basis.orthonormalized() * Basis(Vector3.UP, -PI / 2.0 + 0.55)
 	_put(_al, flat, _box.transform * Vector3(-0.058, 0.015, 0.0), CLAMP * Vector3(-1, 1, 1))
-	# the right pinches the match near its foot, the forearm away to your side as far as the stick's slant in the mitten lets it
+	# the right pinches the match near its foot, its forearm as near to `arm` as the stick's slant in the mitten lets it. Not to the shoulder itself: the lit
+	# match points straight away from there, and the hand spun round it
+	var arm := ARM_DRAW.lerp(ARM_SHOW, _on(FLARE, FLARE + SWING)).lerp(ARM_REACH, _on(LOOK, OUT))
 	var stick := _match.basis.y.normalized()
 	var foot := _match.transform * Vector3(0, 0.02, 0)
-	_put(_ar, _frame(stick, Vector3(0.52, -0.8, -0.08) - foot) * _frame(STICK, Vector3.BACK).inverse(), foot, PINCH)
+	_put(_ar, _frame(stick, arm) * _frame(STICK, Vector3.BACK).inverse(), foot, PINCH)
+	hands.sleeve(_al)
+	hands.sleeve(_ar)
 	if _t >= END:
 		done.emit()
 		queue_free()

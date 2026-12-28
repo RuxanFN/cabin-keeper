@@ -2,13 +2,20 @@ class_name ValleyTrain
 extends Node3D
 ## The valley train (2.0, mountain_road.gd adds one beside PeakLife; docs/superpowers/specs/2026-12-24-valley-train-design.md):
 ## a steam train that crosses the valley at set hours. The line is data/valley_track.json, which the viaduct is built from too;
-## it is in the zone's own space, as this node is, and so is the bridge (valley_viaduct.glb, always there). The train's model (valley_train.glb) holds one top-level node a vehicle, in order,
-## front -Z, y 0 the rail top, its z its place in the train. Dev: `-- --train <seconds>` holds a crossing that far in;
+## it is in the zone's own space, as this node is, and so is the bridge (valley_viaduct.glb, always there). Two clay models: the engine with its wheels and rods, a carriage's axle and
+## the last one's tail (valley_train.glb, blender/build_train.py), and the carriage, inside and all, five times over (clay_coach.glb, build_coach.py). Front -Z, y 0 the rail top. Dev: `-- --train <seconds>` holds a crossing that far in;
 ## `-- --road --hour 22 --train-shots <dir>` takes pictures of the bridge.
 
 signal whistled(late: bool)   ## as it comes out of the first mouth
 
 const MODEL := preload("res://assets/models/valley_train.glb")
+const COACH := preload("res://assets/models/clay_coach.glb")
+const COACHES := 5
+const FIRST := 9.30                         ## m from the engine's middle to the first carriage's, and from one to the next
+const PITCH := 8.95
+const AXLES := [-3.25, -2.25, 2.25, 3.25]   ## under a carriage
+const DRIVER := "res://assets/models/riders/driver.scn"   ## at the open cab window (tools/bake_riders.gd)
+const DRIVER_AT := Vector3(0.83, 2.19, 3.08)   ## forward on the engine's right-hand seat, the face in the open window
 const VIADUCT := preload("res://assets/models/valley_viaduct.glb")   ## the bridge and both tunnel mouths (build_viaduct.py)
 const NEAR := 190.0                         ## m: closer than this a stretch of the bridge shows its raised stones, farther its flat ones
 const STONE := preload("res://assets/models/town_hardware_HwStoneTexAlbedo.webp")   ## the town buildings' stone, on the bridge's blocks
@@ -27,7 +34,7 @@ const SMOKE := [Color(0.37, 0.355, 0.37, 0.95), Color(0.86, 0.87, 0.92, 0.8)]   
 const WHISTLE := [120.0, 0.7]               ## m within which it is at its full level, and that level; past it, quieter with the distance
 const ROLL := [30.0, 0.8]
 const LAMPLIGHT := 1.5                      ## the string lights' glow on the bridge's stone by night
-const GLOWS := {"TrainWindow": [0.4, 1.3], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6], "ViaductLamp": [0.4, 2.2], "ViaductBulb": [0.0, 1.0]}   ## level by day, by night
+const GLOWS := {"CoachWindow": [0.4, 1.3], "CoachLamp": [0.55, 2.0], "TrainFire": [0.7, 1.6], "TrainLamp": [0.55, 2.6], "TrainTail": [0.55, 2.6], "ViaductLamp": [0.4, 2.2], "ViaductBulb": [0.0, 1.0]}   ## level by day, by night
 const CLEAR := 320.0                       ## m without haze, as fog.gdshader leaves the ground and the trees round the bridge: hazed any nearer, it went pale and see-through among them
 
 var track := PackedVector3Array()
@@ -54,6 +61,10 @@ var _whistle := false
 var _hold_at := -1.0                        ## --train
 var _glows := {}                            ## material name -> ShaderMaterial
 var _clays := {}                            ## source material -> ShaderMaterial
+var _glass: StandardMaterial3D              ## every window: see-through, with the lamplight in it by night
+var clear := false                          ## its windows stay clear at night: somebody looks in from close by (arrival.gd)
+var _coach_mats: Array = []                 ## [mesh, surface, material]: the carriages' on clay_vista
+var _near := false
 
 
 func _init() -> void:
@@ -150,12 +161,9 @@ func _build_viaduct() -> void:
 
 
 func _build() -> void:
-	var model := MODEL.instantiate()
-	add_child(model)
 	var back := -INF
 	front = INF
-	var vehicles := model.get_children()
-	vehicles.sort_custom(func(x, y): return x.position.z < y.position.z)   # engine first: the file holds them by name
+	var vehicles := _vehicles()
 	for v: Node3D in vehicles:
 		var box := AABB()
 		var wheels := []
@@ -178,6 +186,11 @@ func _build() -> void:
 		front = minf(front, v.position.z + box.position.z)
 		back = maxf(back, v.position.z + box.end.z)
 	length = back - front
+	var d := (load(DRIVER) as PackedScene).instantiate() as Node3D
+	d.position = DRIVER_AT
+	d.rotation.y = PI
+	d.scale = Vector3.ONE * 0.8   # as in the cars, or the cap is in the roof
+	cars[0].node.add_child(d)
 	steam = ChimneySmoke.make_puffs(7.5, 14.0, 1.8, 3.1, 0.8)   # one every 0.7 m at speed: a trail, not beads; big, to show from 230 m
 	steam.windy = true
 	steam.visibility_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0)   # the keeper is always inside: out of view it stops, and you would turn to a train with no trail
@@ -191,7 +204,44 @@ func _build() -> void:
 	roll.stream = loop
 
 
-## The lights on village_glow, anything painted on clay_vista; plain materials stay as they are until the model is baked.
+## The engine and the carriages behind it, each with its own wheels.
+func _vehicles() -> Array[Node3D]:
+	var model := MODEL.instantiate() as Node3D
+	model.name = "Engine"
+	add_child(model)
+	var kit := {}
+	for n in ["CoachAxle", "CoachTail", "TrainTail"]:
+		kit[n] = model.get_node(n)
+		model.remove_child(kit[n])
+	var out: Array[Node3D] = [model]
+	for k in COACHES:
+		var v := COACH.instantiate() as Node3D
+		v.name = "Coach%d" % k
+		v.position.z = FIRST + PITCH * k
+		add_child(v)
+		for i in AXLES.size():
+			var a: Node3D = kit.CoachAxle.duplicate()
+			a.name = "Axle%d" % i
+			a.position.z = AXLES[i]
+			v.add_child(a)
+		if k == COACHES - 1:
+			v.add_child(kit.CoachTail)
+			v.add_child(kit.TrainTail)
+		out.append(v)
+	kit.CoachAxle.free()
+	return out
+
+
+## The carriages as the clay of a room close by, for a look inside; else on clay_vista, which the valley's haze and the engine are drawn with.
+func close_up(on: bool) -> void:
+	if on == _near:
+		return
+	_near = on
+	for x in _coach_mats:
+		x[0].set_surface_override_material(x[1], null if on else x[2])
+
+
+## The lights on village_glow, the windows' glass, anything painted on clay_vista; plain materials stay as they are until the model is baked.
 func _dress(mi: MeshInstance3D) -> void:
 	mi.visibility_range_end = 2000.0   # set, so no size rule (mountain_road.gd _draw_distances) can hide a wheel from across the valley
 	for i in mi.mesh.get_surface_count():
@@ -200,6 +250,17 @@ func _dress(mi: MeshInstance3D) -> void:
 			continue
 		var m: ShaderMaterial
 		var key := src.resource_name
+		if key == "ClearGlass":
+			if _glass == null:
+				_glass = StandardMaterial3D.new()
+				_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				_glass.roughness = 0.05
+				_glass.emission_enabled = true
+				_glass.emission = Color(1.0, 0.62, 0.26)
+				_glass.render_priority = PRIORITY + 1
+			mi.set_surface_override_material(i, _glass)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
 		if GLOWS.has(key):
 			m = _glows.get(key)
 			if m == null:
@@ -221,6 +282,8 @@ func _dress(mi: MeshInstance3D) -> void:
 				_clays[src] = m
 		if m:
 			mi.set_surface_override_material(i, m)
+			if String(mi.name).contains("Coach") and mi.name != &"CoachTail":
+				_coach_mats.append([mi, i, m])
 
 
 func _mat(shader: Shader) -> ShaderMaterial:
@@ -425,6 +488,10 @@ func _light() -> void:
 	Fx.vapor_mat(steam).set_shader_parameter("tint", SMOKE[0].lerp(SMOKE[1], dark))
 	for key in _glows:
 		_glows[key].set_shader_parameter("level", lerpf(GLOWS[key][0], GLOWS[key][1], dark))
+	var lit := 0.0 if clear else dark
+	_glass.albedo_color = Color(0.81, 0.89, 0.92).lerp(Color(1.0, 0.62, 0.26), lit)
+	_glass.albedo_color.a = lerpf(0.07 if clear else 0.12, 0.42, lit)
+	_glass.emission_energy_multiplier = lit * 0.8
 	var fog: bool = GameState.n.get("event", "") == "fog"
 	for m: ShaderMaterial in _clays.values():   # a dim shape in fog
 		m.set_shader_parameter("haze_k", 0.0 if show_only else 0.36 if fog else 0.18)

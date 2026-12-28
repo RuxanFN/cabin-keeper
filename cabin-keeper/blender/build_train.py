@@ -1,291 +1,172 @@
 """
-The valley train (2.0, Kevin's reference picture, 2026-12-24; docs/superpowers/specs/2026-12-24-valley-train-design.md): a black
-ten-wheeler with a diamond stack, brass bands and a maple leaf on its nose, and five black carriages. No coal tender: Kevin had it
-replaced by a carriage like the others.
-Its shapes come from train_kit.py. Modelled live through the Blender MCP; this script is that model, run it there or alone:
-
-  blender.exe -b --factory-startup --python build_train.py -- <out_dir>
+The valley train in clay (Christian, 2026-12-27; docs/superpowers/specs/2026-12-24-valley-train-design.md): the black ten-wheeler with a diamond stack, brass bands
+and a maple leaf on its nose, laid out as Kevin's reference had it, now with a cab you see into and somebody can drive from. Its five carriages are all
+clay_coach.glb (build_coach.py), put behind it by godot/scripts/valley_train.gd; what they need beyond that is here: a wheelset, and the last one's lamps.
+Blender's axes: the rails' top is z 0, the train's front +Y (Godot -Z), its right side +X.
+    blender -b --factory-startup --python blender/build_train.py -- [--out dir] [--preview prefix --only a,b --views side]
+Writes valley_train.glb: NoColEngine (+Glow, Glass); Driver0-2, PilotWheels, SideRodL/R (they turn); CoachAxle, CoachTail and TrainTail (its lamps), which the game copies.
 """
-import bpy, math, os, random, sys
-from mathutils import Matrix, Vector
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import importlib, train_kit; importlib.reload(train_kit)
-from train_kit import *
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from clay_east import *
+from train_kit import Y, Z, LEAF                        # the reference picture's pixels, in metres
 
-BY, BR = Z(806), .74                    # the boiler's middle and radius
-DRIVE_R, DRIVE_Z = .765, .765
-DRIVERS = [Y(407), Y(535), Y(657)]
-CRANK = .27                             # how far out the rods are pinned
-GAUGE_X = .76                           # a wheel's middle
+BY, BR = Z(806), .74                                    # the boiler's middle and radius
+DRIVE_R, DRIVE_Z, CRANK, GAUGE = .735, .735, .27, .76   # the driving wheels, how far out their rods are pinned, a wheel's middle
+DRIVERS = [Y(407), Y(535), Y(663)]                      # their flanges just clear one another
+C0, C1, ZB, ZT, CW = Y(778), Y(602), Z(840), Z(694), 1.10   # the cab: its back and front, floor, eaves, half width
 SIDES = (-1, 1)
+SHOP = Shop('Engine'); piece, glows = SHOP.piece, SHOP.glows
+iron, edge, black, steel, red = wood(0x454049, 0x332F38, 5, .4), wood(0x5E5862, 0x474249, 6, .4), wood(0x322E36, 0x25222A, 6, .4), wood(0xB0A6A4, 0x8A817F, 8, .4), wood(0x96302E, 0x6E2224, 6, .4)
+brass, honey = wood(BRASS, 0x9C7030, 9, .45), grain(0xA8703F, 0x80502B, 2, 40, .5)
 
+# ---------------------------------------------------------------- shapes along the train, on top of Clay's
+def bx(c, lo, hi, col, r=.018):   # between two corners
+    a, b = np.minimum(lo, hi), np.maximum(lo, hi); c.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2]), tuple(b - a), col, r)
+def turned(c, prof, col, axis='Y', at=(0, 0, 0), r=.010):   # a lathe round any axis: prof is (radius, along) from one end to the other
+    P = np.array([(0, prof[0][1]), *prof, (0, prof[-1][1])], float); m = P[:, 0].max() + r; i = 'XYZ'.index(axis); j, k = [q for q in range(3) if q != i]; lo, hi = P[:, 1].min() - r, P[:, 1].max() + r; box = [0] * 6
+    for q in range(3): box[2 * q], box[2 * q + 1] = (at[q] + lo, at[q] + hi) if q == i else (at[q] - m, at[q] + m)
+    c.P(lambda x, y, z: (lambda p: poly2(np.hypot(p[j], p[k]), p[i], P) - r)((x - at[0], y - at[1], z - at[2])), col, tuple(box), .004)
+def hoop(c, r0, r1, t0, t1, col, axis='Y', at=(0, 0, 0), r=.008):
+    i = 'XYZ'.index(axis); j, k = [q for q in range(3) if q != i]; box = [0] * 6
+    for q in range(3): box[2 * q], box[2 * q + 1] = (at[q] + min(t0, t1), at[q] + max(t0, t1)) if q == i else (at[q] - r1, at[q] + r1)
+    c.P(lambda x, y, z: (lambda p: soft([np.abs(np.hypot(p[j], p[k]) - (r0 + r1) / 2) - (r1 - r0) / 2 + r, np.abs(p[i] - (t0 + t1) / 2) - abs(t1 - t0) / 2 + r], r))((x - at[0], y - at[1], z - at[2])), col, tuple(box), .004)
+def plate(c, pts, lo, hi, col, axis='X', r=.012):   # an outline pushed along an axis: (y, z) for X, (x, z) for Y, (x, y) for Z
+    P = np.array(pts, float); a, b = min(lo, hi), max(lo, hi); u0, v0 = P.min(0); u1, v1 = P.max(0); r = min(r, (b - a) * .45); i = 'XYZ'.index(axis); j, k = [q for q in range(3) if q != i]; box = [0] * 6
+    box[2 * i], box[2 * i + 1], box[2 * j], box[2 * j + 1], box[2 * k], box[2 * k + 1] = a, b, u0, u1, v0, v1
+    c.P(lambda x, y, z: (lambda p: soft([poly2(p[j], p[k], P) + r, np.abs(p[i] - (a + b) / 2) - (b - a) / 2 + r], r))((x, y, z)), col, tuple(box), .004)
+def pipe(c, pts, r, col): [c.rod(a, b, r, col) for a, b in zip(pts, pts[1:])]
+def rivets(c, pts, r=.014, col=edge): [c.ball(p, r, col, .002) for p in pts]
+def leafy(at, r): return [(at[0] + x * r, at[1] + z * r) for x, z in LEAF + [(-x, z) for x, z in reversed(LEAF[1:])]]
+def snowy_on(c, top, x0, x1, y0, y1, z0, z1, th=.10):   # a lumpy layer on a curved top(x)
+    w = lambda x, y: np.maximum(np.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + .05 + .04 * np.sin(y * 6 + x * 3), np.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + .05 + .03 * np.sin(x * 9))
+    c.P(lambda x, y, z: smax(np.abs(z - top(x) - th * .45 - .022 * np.sin(x * 6 + 1) - .018 * np.sin(y * 5)) - th * .55, w(x, y), .07), snowy, (x0, x1, y0, y1, z0, z1), .03)
+roof = lambda x: Z(703) + .37 * (1 - (x / 1.33) ** 2)
 
-def grab(p, at, z0, z1, wall):   # an upright brass handrail, held to the wall top and bottom
-    p.rod((*at, z0), (*at, z1), .02, 'Brass')
-    for z in (z0 + .05, z1 - .05): p.rod((*wall, z), (*at, z), .016, 'Brass', 5)
-
-def engine():
-    root = empty('Engine'); p = Part('EngineBody', parent=root); n = 16
-    # ---- frame and boiler
-    for s in SIDES: p.box((s * .50, Y(745), Z(905)), (s * .62, Y(200), Z(872)), 'IronDark'); p.box((s * .60, Y(756), Z(950)), (s * .67, Y(300), Z(936)), 'IronDark', .008)
-    p.box((-.5, Y(745), Z(896)), (.5, Y(230), Z(866)), 'IronDark')
-    p.lathe([(BR, Y(650)), (BR, Y(212))], 'Iron', 'Y', (0, 0, BY), n)
-    p.lathe([(BR + .05, Y(214)), (BR + .05, Y(168)), (BR - .01, Y(158))], 'Iron', 'Y', (0, 0, BY), n)                          # the smokebox
-    p.lathe([(BR - .10, Y(162)), (BR - .10, Y(152)), (BR - .15, Y(148)), (BR - .30, Y(147))], 'IronEdge', 'Y', (0, 0, BY), n)   # its door
-    p.lathe([(BR - .27, Y(150)), (BR - .27, Y(143)), (BR - .31, Y(140))], 'Iron', 'Y', (0, 0, BY), n)
-    maple(p, (0, Y(141), BY + .015), .27)
-    p.prism([(-.62, Z(878)), (.62, Z(878)), (.50, BY - .55), (-.50, BY - .55)], Y(262), Y(178), 'Iron', 'Y', .02)                                # the saddle it sits on
-    for i in range(14):
-        a = (i + .5) / 14 * math.tau; p.lathe([(.032, 0), (.032, .025), (.018, .04)], 'IronEdge', 'Y', (math.cos(a) * (BR - .035), Y(158), BY + math.sin(a) * (BR - .035)), 6)
-    for z in (.27, -.27): p.box((.40, Y(152), BY + z - .045), (.70, Y(140), BY + z + .045), 'IronEdge', .012)                  # the door's hinges
-    p.box((-.60, Y(149), BY - .035), (-.46, Y(136), BY + .035), 'IronEdge', .01)
-    for px in (287, 427, 580):
-        p.ring(BR - .02, BR + .028, Y(px + 7), Y(px - 7), 'Brass', 'Y', (0, 0, BY), n, bevel=.006)
-    p.prism([(Y(650), Z(872)), (Y(650), Z(800)), (Y(560), Z(800)), (Y(560), Z(872))], -.62, .62, 'Iron')                       # the firebox, down between the wheels
-    # ---- on top: stack, domes, bell, lamp
-    ST = Y(229)
-    p.lathe([(.44, BY + BR - .13), (.44, Z(742)), (.39, Z(735)), (.325, Z(733)), (.325, Z(700)), (.745, Z(651)), (.745, Z(647)), (.62, Z(626)), (.52, Z(626)), (.46, Z(640)), (0, Z(642))], 'Iron', 'Z', (0, ST, 0), 10)
-    p.lathe([(.36, Z(706)), (.36, Z(699))], 'IronEdge', 'Z', (0, ST, 0), 10)
-    for c, w, top in ((369, .43, 685), (538, .38, 692)):
-        p.lathe([(w + .05, BY + BR - .14), (w + .05, Z(741)), (w, Z(737)), (w, Z(top + 18)), (w + .035, Z(top + 16)), (w + .035, Z(top + 13)), (w * .95, Z(top + 9)), (w * .82, Z(top + 5)), (w * .60, Z(top + 2)), (w * .32, Z(top + .5)), (0, Z(top))], 'Iron', 'Z', (0, Y(c), 0), 10)
-        p.lathe([(.10, Z(top + 3)), (.10, Z(top - 5)), (.135, Z(top - 6)), (.135, Z(top - 11)), (.09, Z(top - 13)), (0, Z(top - 13))], 'Brass', 'Z', (0, Y(c), 0), 8)
-    B = Y(457)                                                                                                                 # the bell in its yoke
-    p.box((-.13, B - .40, BY + BR - .03), (.13, B + .40, BY + BR + .045), 'Iron')
-    p.pipe([(0, B - .34, BY + BR), (0, B - .27, Z(720)), (0, B - .16, Z(698)), (0, B, Z(693)), (0, B + .16, Z(698)), (0, B + .27, Z(720)), (0, B + .34, BY + BR)], .030, 'IronEdge')
-    p.lathe([(.215, Z(738)), (.215, Z(736)), (.165, Z(730)), (.135, Z(716)), (.10, Z(706)), (.045, Z(702)), (.045, Z(696)), (0, Z(695))], 'Brass', 'Z', (0, B, 0), 10)
-    p.lump((0, B, Z(740)), .05, 'IronDark', 0)
-    L = Z(722)                                                                                                                 # the headlamp
-    p.box((-.17, Y(196), BY + BR - .06), (.17, Y(152), L - .24), 'IronDark'); p.box((-.27, Y(188), L - .28), (.27, Y(150), L + .26), 'Iron', .05)
-    p.lathe([(.29, Y(152)), (.30, Y(136)), (.23, Y(135)), (.22, Y(141)), (0, Y(141))], 'Brass', 'Y', (0, 0, L), 12)
-    p.lathe([(.225, Y(142)), (.20, Y(136)), (.12, Y(133)), (0, Y(132))], 'TrainLamp', 'Y', (0, 0, L), 12)
-    p.lathe([(.14, L + .25), (.14, L + .30), (.09, L + .32), (.09, L + .38), (0, L + .39)], 'IronEdge', 'Z', (0, Y(168), 0), 8)
-    # ---- running boards, handrails, pipes
-    for s in SIDES:
-        a, b = s * .66, s * 1.16
-        p.box((a, Y(782), Z(840)), (b, Y(325), Z(828)), 'IronEdge'); p.box((s * 1.06, Y(782), Z(848)), (s * 1.13, Y(326), Z(838)), 'Iron', .006)
-        p.prism([(Y(332), Z(829)), (Y(332), Z(842)), (Y(318), Z(860)), (Y(212), Z(862)), (Y(206), Z(885)), (Y(194), Z(885)), (Y(202), Z(850)), (Y(314), Z(848))], a, b - s * .03, 'IronEdge')
-        p.pipe([(s * (BR + .09), Y(600), BY + .12), (s * (BR + .09), Y(300), BY + .12)], .022, 'IronEdge')
-        for px in (315, 400, 490, 595): p.rod((s * (BR - .06), Y(px), BY + .12), (s * (BR + .12), Y(px), BY + .12), .03, 'IronEdge')
-        p.pipe([(s * (BR + .10), Y(640), BY - .10), (s * (BR + .10), Y(566), BY - .10), (s * (BR + .10), Y(566), Z(832))], .035, 'Iron')
-        p.box((s * .78, Y(470), Z(828)), (s * 1.08, Y(395), Z(806)), 'Iron', .03)                                               # the air pump's tank and its straps
-        for px in (410, 455): p.box((s * .77, Y(px + 3), Z(828)), (s * 1.095, Y(px - 3), Z(805)), 'IronEdge', .01)
-        # the cylinder
-        p.prism([(s * 1.17, Z(886)), (s * 1.17, Z(914)), (s * 1.06, Z(925)), (s * .72, Z(925)), (s * .62, Z(912)), (s * .62, Z(872)), (s * 1.06, Z(872))], Y(346), Y(284), 'Iron', 'Y', .07, seg=4)
-        for px in (290, 340): p.prism([(s * 1.195, Z(884)), (s * 1.195, Z(916)), (s * 1.07, Z(928)), (s * .70, Z(928)), (s * .70, Z(869)), (s * 1.07, Z(869))], Y(px + 5), Y(px - 5), 'IronEdge', 'Y', .024, seg=3)
-        p.lathe([(.12, Y(284)), (.12, Y(279)), (.05, Y(276))], 'IronEdge', 'Y', (s * .97, 0, Z(900)), 8)
-        # the frame's end and steps under the cab
-        p.box((s * .70, Y(757), Z(920)), (s * 1.08, Y(722), Z(840)), 'Iron', .02); p.box((s * .78, Y(762), Z(936)), (s * 1.16, Y(716), Z(929)), 'IronEdge', .008); p.box((s * .82, Y(757), Z(930)), (s * .90, Y(722), Z(912)), 'IronDark', .008)
-    # ---- the front: red beam and cowcatcher
-    p.box((-1.13, Y(210), Z(911)), (1.13, Y(122), Z(881)), 'Red', .025); p.box((-.95, Y(205), Z(884)), (.95, Y(130), Z(876)), 'IronDark', .01)
-    for x in (-.62, .62): p.box((x - .085, Y(150), Z(914)), (x + .085, Y(114), Z(877)), 'IronEdge', .015); p.box((x - .05, Y(118), Z(902)), (x + .05, Y(111), Z(888)), 'Iron', .01)
-    p.lathe([(.07, Y(122)), (.07, Y(104)), (.11, Y(103)), (.11, Y(97)), (.05, Y(95))], 'IronEdge', 'Y', (0, 0, Z(897)), 8)      # the coupler's pocket
-    front = lambda x: Y(62) - abs(x) * .42                                                                                      # a blunt plough, not a flat rake
-    bot, top_ = Z(971), Z(909)
-    p.prism([(-.085, front(0) - .10), (0, front(0) + .05), (.085, front(0) - .10), (.085, front(0) - .2), (-.085, front(0) - .2)], bot - .025, bot + .13, 'IronEdge', 'Z', .012)   # the nose, over the two halves' joint
-    for s in SIDES:
-        V = [(0, front(0) + .02, bot - .02), (s * 1.12, front(1.12), bot - .02), (s * 1.12, front(1.12) - .17, bot - .02), (0, front(0) - .17, bot - .02)]
-        p.solid(V + [(x, y - .03, bot + .10) for x, y, _ in V], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'IronEdge', .012)
-        p.box((s * .02, Y(150), top_ - .02), (s * 1.05, Y(136), top_ + .05), 'IronDark', .01)
-        for i in range(8):
-            x0, x1 = i * .139, i * .150; w = .058; a = Vector((s * x0, Y(138), top_ + .02)); b = Vector((s * x1, front(x1) - .07, bot + .08)); V = []
-            for q in (a, b):
-                for dx, dy in ((-w, .0), (w, .0), (w, -.12), (-w, -.12)): V.append((q.x + dx, q.y + dy, q.z))
-            p.solid(V, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'IronEdge' if i % 2 else 'Iron', .008)
-        p.solid([(0, Y(142), top_), (s * 1.0, Y(142), top_), (s * 1.05, front(1.05) - .20, bot + .06), (0, front(0) - .20, bot + .06), (0, Y(146), top_), (s * 1.0, Y(146), top_), (s * 1.05, front(1.05) - .24, bot + .06), (0, front(0) - .24, bot + .06)], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'IronDark')
-        p.rod((s * .7, Y(190), Z(890)), (s * .8, front(.8) - .12, bot + .05), .035, 'IronDark')
-    # ---- the cab
-    c0, c1, zb, zt, W = Y(778), Y(602), Z(840), Z(694), 1.10
-    p.box((-W, c0 + .06, zb), (W, c1, zt), 'Iron', .015)
-    for s in SIDES:
-        x = s * W
-        for a, b in ((778, 768), (741, 734), (694, 685), (645, 638), (612, 602)): p.box((x - s * .02, Y(a), zb), (x + s * .035, Y(b), zt), 'IronEdge', .008)
-        for z in (840, 791, 724): p.box((x - s * .02, c0, Z(z)), (x + s * .042, c1, Z(z - 6)), 'IronEdge', .008)
-        for b in (694, 645):
-            p.box((x - s * .05, Y(b + 40), Z(785)), (x + s * .012, Y(b), Z(727)), 'TrainWindow', 0)
-        p.box((x - s * .02, Y(765), Z(720)), (x + s * .10, Y(615), Z(716)), 'IronEdge', .008)                                  # the windows' drip rail
-        p.box((s * .84, c1 - .02, Z(783)), (s * 1.02, c1 + .012, Z(729)), 'TrainWindow', 0)                                       # the front windows, beside the boiler
-        for q in ((.81, .845), (1.02, 1.055)): p.box((s * q[0], c1 - .02, Z(787)), (s * q[1], c1 + .035, Z(725)), 'IronEdge', .006)
-        for z in (787, 728): p.box((s * .81, c1 - .02, Z(z)), (s * 1.055, c1 + .035, Z(z - 4)), 'IronEdge', .006)
-        grab(p, (s * 1.17, c0 - .02), Z(834), Z(740), (s * 1.08, c0 + .08))
-    p.box((-.42, c0 - .02, zb), (.42, c0 + .1, Z(722)), 'IronDark', .01); p.box((-.36, c0 - .03, Z(815)), (.36, c0 + .0, Z(740)), 'TrainWindow', 0)   # open at the back: the fire's light
-    arch = lambda x, lift=0.0: Z(703) + .37 * (1 - (x / 1.33) ** 2) + lift
-    xs = [-1.33 + 2.66 * i / 8 for i in range(9)]
-    p.prism([(x, arch(x)) for x in xs] + [(x, arch(x) + .085) for x in reversed(xs)], Y(812), Y(588), 'Iron', 'Y', .012)
-    p.prism([(x * .82, min(arch(x * .82), 9)) for x in xs] + [(1.09, zt - .05), (-1.09, zt - .05)], c0 + .08, c1 - .01, 'Iron', 'Y', .0)
-    p.snow(lambda u, v: (u, v, arch(u, .08)), [-1.31 + 2.62 * i / 7 for i in range(8)], [Y(810) + (Y(592) - Y(810)) * i / 6 for i in range(7)], .30, 4, .03)
-    # ---- coupling to the first carriage
-    p.box((-.10, Y(826), Z(908)), (.10, Y(745), Z(890)), 'IronEdge', .02); p.box((-.30, Y(782), Z(920)), (.30, Y(755), Z(870)), 'IronDark', .02)
-    body = p.done()
-    # ---- what turns
-    for k, y in enumerate(DRIVERS):
-        w = Part('Driver%d' % k, (0, y, DRIVE_Z), root); w.rod((-GAUGE_X, y, DRIVE_Z), (GAUGE_X, y, DRIVE_Z), .09, 'IronDark', 8)
-        for s in SIDES:
-            spoked(w, s * GAUGE_X, s, DRIVE_R); w.rod((s * GAUGE_X, y, DRIVE_Z - CRANK), (s * 1.0, y, DRIVE_Z - CRANK), .06, 'Steel', 8)
-            w.box((s * (GAUGE_X + .04), y - .085, DRIVE_Z - CRANK - .09), (s * (GAUGE_X + .095), y + .085, DRIVE_Z + .1), 'Iron', .02)
-        w.done()
-    w = Part('PilotWheels', (0, Y(254), .47), root); w.rod((-GAUGE_X, Y(254), .47), (GAUGE_X, Y(254), .47), .07, 'IronDark', 8)
-    for s in SIDES: spoked(w, s * GAUGE_X, s, .47, spokes=10, weight=False, n=18)
-    w.done()
-    for s, nm in ((-1, 'L'), (1, 'R')):
-        zc = DRIVE_Z - CRANK; r = Part('SideRod' + nm, (0, DRIVERS[1], zc), root)   # its middle pin: it circles with the cranks and stays level
-        r.box((s * .885, DRIVERS[2], zc - .07), (s * .945, DRIVERS[0], zc + .07), 'Steel', .012)
-        for y in DRIVERS: r.lathe([(.155, .88), (.155, .955), (.11, .975)] if s > 0 else [(.11, -.975), (.155, -.955), (.155, -.88)], 'Steel', 'X', (0, y, zc), 6); r.lathe([(.07, .97), (.05, 1.0)] if s > 0 else [(.05, -1.0), (.07, -.97)], 'IronEdge', 'X', (0, y, zc), 6)
-        r.done()
-    return root
-
-
-def bogie(root, name, y, r=.355, half=.365):
-    """A four-wheel truck: its two wheelsets turn, its side frames do not."""
-    b = Part(name, (0, y, r), root)
-    for s in SIDES:
-        x = s * .90; b.box((x - .05, y - half - .20, r + .10), (x + .05, y + half + .20, r + .22), 'IronEdge', .015)
-        b.prism([(y - half - .08, r + .12), (y - half + .10, r - .14), (y + half - .10, r - .14), (y + half + .08, r + .12)], x - .04, x + .04, 'Iron', 'X', .012)
-        for q in (-half, half): b.box((x - .02, y + q - .10, r - .11), (x + s * .11, y + q + .10, r + .13), 'IronEdge', .02); b.box((x + s * .10, y + q - .055, r - .055), (x + s * .135, y + q + .055, r + .055), 'Steel', .01)
-        b.box((x - .03, y - .09, r - .12), (x + s * .07, y + .09, r + .27), 'IronDark', .02)
-    b.box((-.9, y - .13, r + .06), (.9, y + .13, r + .22), 'IronDark', .02); b.done()
-    for k, q in enumerate((half, -half)):
-        w = Part('%sAxle%d' % (name, k), (0, y + q, r), root); w.rod((-GAUGE_X, y + q, r), (GAUGE_X, y + q, r), .06, 'IronDark', 8)
-        for s in SIDES: spoked(w, s * GAUGE_X, s, r, spokes=8, weight=False, n=16)
-        w.done()
-
-
-ROOF_E, ROOF_C = 3.22, .44              # a carriage's eaves, and how far its roof rises over them
-def carriage(k, y0, kind, seed):
-    """A carriage 8.6 m long, its middle at y0. kind: 'coach', 'baggage' (a sliding door), 'saloon' (the last: an open balcony behind).
-    The engine's charcoal black (Kevin, 2026-12-24), brass lines, amber windows; the same roof, snow and garland as the engine's."""
-    rng = random.Random(seed); root = empty('Coach%d' % k, (0, y0, 0)); p = Part('Coach%dBody' % k, (0, y0, 0), root); W = 1.14; F0, WT = 1.10, ROOF_E
-    b0, b1 = y0 - (2.75 if kind == 'saloon' else 3.55), y0 + 3.55; e0, e1 = y0 - 4.25, y0 + 4.25                                                # the body's ends, the platforms' ends
-    at = lambda y: y0 + y
-    # ---- under the floor
-    p.box((-W - .05, e0, F0 - .14), (W + .05, e1, F0), 'IronEdge', .02); p.box((-.5, e0 + .1, F0 - .34), (.5, e1 - .1, F0 - .14), 'IronDark', .02)
-    for s in SIDES:
-        p.pipe([(s * .92, at(-1.75), F0 - .14), (s * .92, at(-1.0), .55), (s * .92, at(1.0), .55), (s * .92, at(1.75), F0 - .14)], .028, 'IronEdge')
-        for y in (-1.0, 1.0): p.box((s * .88, at(y) - .05, .55), (s * .96, at(y) + .05, F0 - .14), 'IronDark', .008)
-        p.box((s * .45, at(-.75), .52), (s * .84, at(.45), F0 - .14), 'Iron', .03); p.box((s * .84, at(-.68), .60), (s * .86, at(.38), F0 - .22), 'IronEdge', .008)      # the battery box
-    p.lathe([(.0, -.6), (.14, -.56), (.17, -.45), (.17, .45), (.14, .56), (0, .6)], 'IronEdge', 'Y', (0, at(1.05), .74), 10)                       # the brake's air tank
-    for e, t in ((e0, -1), (e1, 1)): p.box((-.09, e - t * .1, F0 - .26), (.09, e + t * .22, F0 - .10), 'IronEdge', .02); p.box((-1.0, e - t * .02, F0 - .16), (1.0, e + t * .05, F0 + .01), 'Red', .015)
-    # ---- the body: dark base boards, panels under the windows, a letter board over them
-    p.box((-W, b0, F0), (W, b1, WT), 'Coach', .02)
-    p.prism([(x, roof_z(x) - .01) for x in [-W + 2 * W * i / 8 for i in range(9)]] + [(W, WT - .04), (-W, WT - .04)], b0, b1, 'Coach', 'Y', 0)
-    win = {'coach': [-2.9 + 1.16 * i for i in range(6)], 'baggage': [-2.75, 2.75], 'saloon': [-2.1 + 1.24 * i for i in range(5)]}[kind]; hw, z0, z1 = .36, 1.96, 2.80
-    for s in SIDES:
-        x = s * W; o = lambda a, b, c, d, m, th, bv=.006, sink=.03: p.box((x - s * sink, a, c), (x + s * th, b, d), m, bv)
-        o(b0, b1, F0, F0 + .14, 'CoachDark', .035); o(b0, b1, 1.80, 1.86, 'CoachDark', .045); o(b0, b1, 1.865, 1.895, 'Brass', .030, .004); o(b0, b1, 2.93, 2.96, 'Brass', .030, .004); o(b0, b1, WT - .08, WT + .02, 'CoachDark', .05)
-        for y in (b0, b1): o(y - .05 * (y > y0) - .0, y + .05 * (y < y0), F0, WT, 'CoachDark', .04)
-        cuts = sorted([b0 + .05] + [at((a + b) / 2) for a, b in zip(win, win[1:])] + [b1 - .05])
-        for a, b in zip(cuts, cuts[1:]):                                                                                                              # raised panels under the windows
-            if kind == 'baggage' and b - a > 2: continue
-            for c, d in ((a + .07, (a + b) / 2 - .035), ((a + b) / 2 + .035, b - .07)): o(c, d, F0 + .20, 1.74, 'CoachDark', .018, .012); o(c + .05, d - .05, F0 + .25, 1.69, 'Coach', .03, .012)
-        for i, wy in enumerate(win):
-            a, b = at(wy) - hw, at(wy) + hw; o(a, b, z0, z1, 'TrainWindow', .010, 0)
-            for q in ((a - .055, a + .01), (b - .01, b + .055)): o(q[0], q[1], z0 - .05, z1 + .06, 'CoachDark', .04)
-            o(a - .055, b + .055, z1, z1 + .06, 'CoachDark', .04); o(a - .08, b + .08, z0 - .07, z0, 'CoachDark', .07); o(at(wy) - .018, at(wy) + .018, z0, z1, 'CoachDark', .03, 0); o(a, b, z1 - .24, z1 - .21, 'CoachDark', .03, 0)
-            p.snow(lambda u, v: (u, v, z0), [x + s * .02, x + s * .045, x + s * .075] if s > 0 else [x + s * .075, x + s * .045, x + s * .02], [a - .06, at(wy) - .1, at(wy) + .15, b + .06], .045, seed * 31 + i, .01)
-            for q, t in ((a, 1), (b, -1)): p.prism([(q, z1 - .21), (q + t * .17, z1 - .21), (q + t * .05, z0 + .30), (q, z0 + .22)], x + s * .0, x + s * .017, 'Shade', 'X', 0)   # curtains, tied back
-            if rng.random() < .62 and kind != 'baggage':                                                                                              # someone sitting by the window
-                y = at(wy) + rng.choice((-.18, .18)); h = rng.uniform(-.04, .05)
-                p.prism([(y - .14, z0), (y - .13, z0 + .20 + h), (y - .05, z0 + .27 + h), (y + .05, z0 + .27 + h), (y + .13, z0 + .20 + h), (y + .14, z0)], x, x + s * .014, 'Shade', 'X', 0)
-                p.prism([(y + .095 * math.cos(t), z0 + .36 + h + .11 * math.sin(t)) for t in [i_ / 8 * math.tau for i_ in range(8)]], x, x + s * .014, 'Shade', 'X', 0)
-                if rng.random() < .5: p.prism([(y - .15, z0 + .41 + h), (y + .15, z0 + .41 + h), (y + .08, z0 + .44 + h), (y + .07, z0 + .53 + h), (y - .07, z0 + .53 + h), (y - .08, z0 + .44 + h)], x, x + s * .0145, 'Shade', 'X', 0)   # with a hat
-        if kind == 'baggage':
-            o(at(-1.05), at(1.05), F0 + .06, 2.88, 'CoachDark', .05, .012); o(at(-2.1), at(1.25), 2.88, 2.95, 'IronEdge', .10, .01); o(at(-1.1), at(1.1), F0 - .0, F0 + .06, 'IronEdge', .10, .01)
-            for y in (-.98, -.04, .90): o(at(y), at(y + .08), F0 + .10, 2.84, 'Coach', .08, .01)
-            for z in (F0 + .10, 1.94, 2.76): o(at(-.98), at(.98), z, z + .08, 'Coach', .08, .01)
-            for q in (0, 1): p.solid([(x + s * t, at(y), z) for t in (.045, .072) for y, z in (((-.90, F0 + .20), (-.90, F0 + .28), (-.06, 1.92), (-.06, 1.84)) if q == 0 else ((.88, F0 + .20), (.88, F0 + .28), (.06, 1.92), (.06, 1.84)))], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'Coach', .006)
-            p.pipe([(x + s * .09, at(.80), 1.75), (x + s * .13, at(.80), 1.75), (x + s * .13, at(.80), 2.1), (x + s * .09, at(.80), 2.1)], .02, 'Brass')
-            wreath(p, x + s * .085, s, at(0), 2.40, .27, seed + s)
-        else:
-            c = (at(win[2]) + at(win[3])) / 2 if kind == 'coach' else at(win[2]); lo = 1.66
-            garland(p, x + s * .035, s, [(c + 1.5, 1.72), (c + .16, 1.74)], .15, seed + 5 + s, .22, .055); garland(p, x + s * .035, s, [(c - 1.5, 1.72), (c - .16, 1.74)], .15, seed + 9 + s, .22, .055); bow(p, x + s * .045, s, c, 1.74, .22)
-    # ---- the ends: door, its window, a lamp beside it; steps, railing
-    for e, end, t in ((b0, e0, -1), (b1, e1, 1)):
-        o = lambda a, b, c, d, m, th, bv=.006: p.box((a, e - t * .03, c), (b, e + t * th, d), m, bv)
-        o(-.40, .40, F0, 2.86, 'CoachDark', .03, .01); o(-.33, .33, F0 + .10, 1.85, 'Coach', .045, .012); o(-.27, .27, 1.98, 2.70, 'TrainWindow', .036, 0); o(-.02, .02, 1.98, 2.70, 'CoachDark', .05, 0)
-        for sx in SIDES: o(sx * .27, sx * .33, 1.92, 2.76, 'CoachDark', .055); o(sx * .92, sx * .60, 1.98, 2.70, 'TrainWindow', .012, 0); o(sx * .98, sx * .92, 1.92, 2.76, 'CoachDark', .035); o(sx * .60, sx * .54, 1.92, 2.76, 'CoachDark', .035); o(sx * .98, sx * .54, 1.90, 1.97, 'CoachDark', .05); o(sx * .98, sx * .54, 2.70, 2.76, 'CoachDark', .04)
-        o(-.33, .33, 1.92, 1.98, 'CoachDark', .055); o(-.33, .33, 2.70, 2.76, 'CoachDark', .055); p.lump((.25, e + t * .07, 1.88), .03, 'Brass', 0)
-        ye = end - t * .06
-        for sx in SIDES:
-            p.rod((sx * 1.08, ye, F0), (sx * 1.08, ye, roof_z(1.08) - .02), .035, 'Iron', 6)                                                        # the posts under the roof's end
-            p.box((sx * .74, end - t * .55, F0 - .30), (sx * 1.18, end - t * .10, F0 - .25), 'IronEdge', .01); p.box((sx * .84, end - t * .55, .50), (sx * 1.24, end - t * .10, .55), 'IronEdge', .01)
-            for q in (.52, .13): p.box((sx * .80, end - t * q - .02, .50), (sx * 1.2, end - t * q + .02, F0 - .10), 'IronDark', .008)
-            p.pipe([(sx * 1.08, ye, 1.95), (sx * .42, ye, 1.95), (sx * .42, ye, F0)], .028, 'Brass')
-            for i in range(4): p.rod((sx * (.55 + .13 * i), ye, F0), (sx * (.55 + .13 * i), ye, 1.95), .016, 'IronEdge', 5)
-            grab(p, (sx * 1.09, e + t * .09), F0 + .28, 2.35, (sx * 1.09, e - t * .02))
-        lamp(p, (-.72 if t > 0 else .72, e + t * .16, 2.96 - .12), t)
-    if kind == 'saloon':                                                                                                                              # the last carriage: a full railing, a leaf on it, red lamps
-        ye = e0 + .06; p.pipe([(-1.08, ye, 1.95), (1.08, ye, 1.95)], .032, 'Brass'); p.pipe([(-1.08, ye, 1.25), (1.08, ye, 1.25)], .02, 'IronEdge')
-        for i in range(7): p.rod((-.36 + .12 * i, ye, F0), (-.36 + .12 * i, ye, 1.95), .016, 'IronEdge', 5)
-        for sx in SIDES:
-            p.pipe([(sx * 1.08, ye, 1.95), (sx * 1.08, b0, 1.95)], .032, 'Brass')
-            for i in range(9): p.rod((sx * 1.08, ye + (b0 - ye) * (i + .5) / 9, F0), (sx * 1.08, ye + (b0 - ye) * (i + .5) / 9, 1.95), .016, 'IronEdge', 5)
-            p.box((sx * 1.0 - .09, ye - .16, 2.02), (sx * 1.0 + .09, ye + .02, 2.26), 'Iron', .02); p.lathe([(.075, -.0), (.075, -.02), (.05, -.05), (0, -.055)], 'TrainTail', 'Y', (sx * 1.0, ye - .16, 2.14), 8); p.lathe([(.07, 2.26), (.03, 2.33), (0, 2.34)], 'IronEdge', 'Z', (sx * 1.0, ye - .07, 0), 6)
-        p.lathe([(.36, 0), (.36, -.05), (.32, -.07)], 'Red', 'Y', (0, ye - .03, 1.58), 14); p.ring(.33, .38, ye - .115, ye - .03, 'Brass', 'Y', (0, 0, 1.58), 14); maple_back(p, (0, ye - .10, 1.58), .26)
-    # ---- roof: the engine cab's arch, a raised deck down its middle with little windows, stovepipes, snow
-    xs = [-1.30 + 2.60 * i / 10 for i in range(11)]; r0, r1 = e0 - .06, e1 + .06
-    p.prism([(x, roof_z(x)) for x in xs] + [(x, roof_z(x) + .08) for x in reversed(xs)], r0, r1, 'Iron', 'Y', .012)
-    d0, d1 = b0 + .25, b1 - .25; p.box((-.46, d0, ROOF_E + .30), (.46, d1, ROOF_E + .66), 'CoachDark', .015)
-    nd = 7 if kind != 'saloon' else 6
-    for s in SIDES:
-        for i in range(nd): c = d0 + (d1 - d0) * (i + .5) / nd; p.box((s * .44, c - .30, ROOF_E + .47), (s * .468, c + .30, ROOF_E + .60), 'TrainWindow', 0)
-    p.prism([(-.62, ROOF_E + .64), (-.36, ROOF_E + .73), (0, ROOF_E + .77), (.36, ROOF_E + .73), (.62, ROOF_E + .64), (.62, ROOF_E + .70), (.36, ROOF_E + .79), (0, ROOF_E + .83), (-.36, ROOF_E + .79), (-.62, ROOF_E + .70)], d0 - .14, d1 + .14, 'Iron', 'Y', .01)
-    n = 13; vs = [d0 - .10 + (d1 - d0 + .20) * i / (n - 1) for i in range(n)]
-    p.snow(lambda u, v: (u, v, ROOF_E + .82 - .13 * (abs(u) / .6) ** 1.6), [-.58, -.3, 0, .3, .58], vs, .17, seed, .03)
-    vs = [r0 + .05 + (r1 - r0 - .10) * i / 15 for i in range(16)]
-    for s in SIDES: us = [s * q for q in (.50, .74, 1.0, 1.26)]; p.snow(lambda u, v: (u, v, roof_z(u) + .075), us if s > 0 else us[::-1], vs, .15, seed + 40 + s, .03)
-    for e, end, t in ((d0, r0, -1), (d1, r1, 1)): p.snow(lambda u, v: (u, v, roof_z(u) + .075), [-.48, -.16, .16, .48], sorted([end - t * .06, (e + end) / 2, e + t * .16]), .15, seed + 50 + t, .03)
-    for x, y in (((-.80, 1.9),) if kind != 'baggage' else ((.80, 2.3),)):
-        p.lathe([(.085, roof_z(x)), (.085, ROOF_E + .98), (.10, ROOF_E + .98), (.10, ROOF_E + 1.0)], 'IronEdge', 'Z', (x, at(y), 0), 8); p.lathe([(.17, ROOF_E + 1.04), (.05, ROOF_E + 1.16), (0, ROOF_E + 1.17)], 'Iron', 'Z', (x, at(y), 0), 8)
-        for a in range(3): p.rod((x + .08 * math.cos(a * 2.1), at(y) + .08 * math.sin(a * 2.1), ROOF_E + .98), (x + .11 * math.cos(a * 2.1), at(y) + .11 * math.sin(a * 2.1), ROOF_E + 1.06), .012, 'IronEdge', 4)
-    p.done()
-    for nm, q in (('F', 2.75), ('B', -2.75)): bogie(root, 'Coach%dTruck%s' % (k, nm), at(q), .40, .50)
-    return root
-
-def roof_z(x): return ROOF_E - .06 + ROOF_C * (1 - (x / 1.30) ** 2)
-def lamp(p, c, t):   # a brass carriage lamp on its bracket, t: which way it looks (+Y or -Y)
-    x, y, z = c; p.box((x - .02, y - t * .16, z + .13), (x + .02, y + .02, z + .16), 'Brass', .004); p.lathe([(.045, z - .13), (.07, z - .11), (.07, z - .09)], 'Brass', 'Z', (x, y, 0), 6)
-    p.lathe([(.058, z - .09), (.066, z + .06)], 'TrainLamp', 'Z', (x, y, 0), 6); p.lathe([(.09, z + .06), (.03, z + .13), (0, z + .14)], 'Brass', 'Z', (x, y, 0), 6)
-def maple_back(p, c, r):   # the leaf on a face that looks back, along -Y
-    pts = LEAF + [(-x, z) for x, z in reversed(LEAF[1:])]; p.prism([(c[0] + x * r, c[2] + z * r) for x, z in pts], c[1] - .03, c[1], 'Brass', 'Y', bevel=.008)
-def wreath(p, x, sd, y, z, r, seed):
-    n = 14; P = [(y + r * math.cos(i / n * math.tau), z + r * math.sin(i / n * math.tau)) for i in range(n + 1)]; garland(p, x, sd, P, 0, seed, .20, .055); bow(p, x + sd * .06, sd, y, z - r * .95, .17)
-
-TRAIN = ['baggage', 'coach', 'coach', 'coach', 'saloon']
-def carriages(kinds=TRAIN):
-    y = -9.30                          # the first one's middle, close behind the cab
-    for k, kind in enumerate(kinds): carriage(k, y, kind, 100 + 17 * k); y -= 8.95
-
-
-def clear():
-    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    for d in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):
-        for x in list(d): d.remove(x)
-
-def build():
-    clear(); engine(); carriages(); bpy.context.view_layer.update()
-    print({o.name: len(o.data.loop_triangles) or sum(len(f.vertices) - 2 for f in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'})
-
-def pack():
-    """Fewer draw calls: the trucks' frames join their carriage's body, and every colour that is not a light goes into one palette texture."""
-    for o in [o for o in bpy.data.objects if 'Truck' in o.name and 'Axle' not in o.name]:
-        body = bpy.data.objects[o.name.split('Truck')[0] + 'Body']; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join()
-    names = [n for n in PAL if not n.startswith('Train')]; n, c = len(names), 16; im = bpy.data.images.new('train_palette', n * c, c); px = []
-    for _ in range(c):
-        for k in names: px += ([int(PAL[k][0][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1]) * c
-    im.pixels[:] = px; im.pack(); m = bpy.data.materials.new('Train'); m.use_nodes = True; nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
-    t = nt.nodes.new('ShaderNodeTexImage'); t.image = im; nt.links.new(t.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .62
-    for me in {o.data for o in bpy.data.objects if o.type == 'MESH'}:
-        old = [x.name for x in me.materials]; lights = [x for x in old if x.startswith('Train')]; uv = me.uv_layers.new(name='UVMap'); new = []
-        for f in me.polygons:
-            k = old[f.material_index]; new.append(1 + lights.index(k) if k in lights else 0)
-            if k not in lights: swatch(me, f, uv, names.index(k), n)
-        me.materials.clear()
-        for x in [m] + [bpy.data.materials[k] for k in lights]: me.materials.append(x)
-        me.polygons.foreach_set('material_index', new); me.update()
-
-def export(out):
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in bpy.data.objects: o.select_set(o.type in ('MESH', 'EMPTY'))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'valley_train.glb'), use_selection=True, export_yup=True, export_apply=True)
-
-
-if __name__ == '__main__' and '--' in sys.argv: build(); pack(); export(sys.argv[sys.argv.index('--') + 1])
+# ---------------------------------------------------------------- the boiler and what stands on it
+@piece('boiler', 4.6, 7600, (0, 0, 0, 0), vox=.0022)
+def _(c):
+    turned(c, [(BR, Y(612)), (BR, Y(212))], iron, 'Y', (0, 0, BY)); turned(c, [(BR + .03, Y(214)), (BR + .05, Y(208)), (BR + .05, Y(168)), (BR - .01, Y(158))], iron, 'Y', (0, 0, BY))   # the barrel, the smokebox
+    turned(c, [(BR - .10, Y(162)), (BR - .10, Y(152)), (BR - .15, Y(148)), (BR - .30, Y(146.5))], edge, 'Y', (0, 0, BY)); turned(c, [(BR - .27, Y(150)), (BR - .27, Y(143)), (BR - .31, Y(140))], iron, 'Y', (0, 0, BY))
+    plate(c, leafy((0, BY + .015), .27), Y(141), Y(141) + .035, brass, 'Y', .010)
+    rivets(c, [(math.cos(a) * (BR - .035), Y(157), BY + math.sin(a) * (BR - .035)) for a in np.arange(.5, 18) / 18 * tau], .024)
+    for z in (.27, -.27): bx(c, (.40, Y(152), BY + z - .045), (.70, Y(140), BY + z + .045), edge, .015)
+    bx(c, (-.60, Y(149), BY - .035), (-.46, Y(136), BY + .035), edge, .015)
+    for px in (287, 427, 580): hoop(c, BR - .02, BR + .030, Y(px + 7), Y(px - 7), brass, 'Y', (0, 0, BY))
+    for px in (227, 357, 505): rivets(c, [(math.cos(a) * BR, Y(px), BY + math.sin(a) * BR) for a in np.linspace(-.35, pi + .35, 26)], .016, iron)
+    plate(c, [(-.62, Z(878)), (.62, Z(878)), (.50, BY - .55), (-.50, BY - .55)], Y(262), Y(178), iron, 'Y', .03)   # the saddle it sits on
+@piece('ontop', 3.4, 7000, (0, 0, 0, 0), vox=.0024, hide=lambda x, y, z, n: z < BY + BR - .16)
+def _(c):   # the diamond stack, the two domes, the bell in its yoke
+    top = BY + BR; at = (0, Y(229), 0)
+    turned(c, [(.46, top - .14), (.45, Z(742)), (.39, Z(735)), (.325, Z(731)), (.325, Z(700)), (.745, Z(651)), (.745, Z(647)), (.62, Z(626)), (.52, Z(626)), (.46, Z(640))], iron, 'Z', at, .014); hoop(c, .30, .365, Z(706), Z(698), brass, 'Z', at); hoop(c, .70, .772, Z(652), Z(645), edge, 'Z', at)
+    for px, w, t in ((369, .43, 685), (538, .38, 692)):
+        q = (0, Y(px), 0); turned(c, [(w + .06, top - .16), (w + .05, Z(741)), (w, Z(736)), (w, Z(t + 18)), (w * .92, Z(t + 9)), (w * .62, Z(t + 2)), (.05, Z(t))], iron, 'Z', q, .012); hoop(c, w - .02, w + .038, Z(t + 21), Z(t + 15), brass, 'Z', q)
+        turned(c, [(.10, Z(t + 3)), (.10, Z(t - 5)), (.135, Z(t - 6)), (.135, Z(t - 11)), (.09, Z(t - 13))], brass, 'Z', q)
+    B = Y(457); bx(c, (-.13, B - .40, top - .05), (.13, B + .40, top + .045), iron)
+    c.line([(0, B - .34, top), (0, B - .27, Z(720)), (0, B - .13, Z(696)), (0, B, Z(692)), (0, B + .13, Z(696)), (0, B + .27, Z(720)), (0, B + .34, top)], .032, edge)
+    turned(c, [(.215, Z(738)), (.205, Z(734)), (.165, Z(729)), (.135, Z(716)), (.10, Z(706)), (.045, Z(702)), (.045, Z(696))], brass, 'Z', (0, B, 0)); c.ball((0, B, Z(740)), .05, black)
+@piece('headlamp', 1.6, 1900, (0, Y(168), Z(722), 0), vox=.003)
+def _(c):
+    c.box((0, .0, -.55), (.32, .42, .34), black, .03); c.box((0, 0, -.27), (.54, .46, .54), iron, .06); f = Y(150) - Y(168)
+    hoop(c, .205, .30, f, f + .17, brass, 'Y', r=.02); turned(c, [(.20, f - .02), (.20, f + .03)], CREAM, 'Y')
+    c.lathe([(0, .25), (.14, .25), (.14, .30), (.09, .32), (.09, .38), (0, .39)], edge, r=.01); rivets(c, [(x, f + .005, z) for x in (-.235, .235) for z in (-.235, .235)], .018, brass)
+glows('TrainLamp', 0xFFCF70, 1.6, 1, 220, (0, Y(148), Z(722), 0))(lambda c: c.ball((0, 0, 0), (.20, .07, .20), 0))
+# ---------------------------------------------------------------- running boards, handrails, pipes, cylinders
+def side(g):
+    @piece('side%s' % 'LR'[g > 0], 4.6, 7000, (0, 0, 0, 0), vox=.0021)
+    def _(c):
+        a, b = g * .66, g * 1.16; bx(c, (a, Y(770), Z(840)), (b, Y(325), Z(828)), edge); bx(c, (g * 1.06, Y(770), Z(850)), (g * 1.13, Y(326), Z(838)), iron)
+        plate(c, [(Y(332), Z(828)), (Y(332), Z(842)), (Y(318), Z(860)), (Y(212), Z(862)), (Y(206), Z(885)), (Y(194), Z(885)), (Y(202), Z(849)), (Y(314), Z(847))], a, b - g * .03, edge)
+        for q, z in ((.09, .12),): pipe(c, [(g * (BR + q), Y(600), BY + z), (g * (BR + q), Y(212), BY + z)], .022, brass); [c.rod((g * (BR - .06), Y(px), BY + z), (g * (BR + .10), Y(px), BY + z), .030, edge) for px in (240, 315, 400, 490, 595)]
+        pipe(c, [(g * (BR + .08), Y(612), BY - .10), (g * (BR + .08), Y(566), BY - .10), (g * (BR + .08), Y(566), Z(834))], .036, wood(0x9A5A38, 0x6E3D26, 9, .5)); pipe(c, [(g * (BR + .04), Y(420), BY - .16), (g * (BR + .06), Y(300), BY - .16), (g * (BR + .02), Y(290), Z(872))], .040, iron)
+        c.rod((g * .93, Y(468), Z(816)), (g * .93, Y(397), Z(816)), .145, iron); [hoop(c, .13, .162, Y(px) - .03, Y(px) + .03, brass, 'Y', (g * .93, 0, Z(816))) for px in (452, 412)]   # the air pump's tank and its straps
+        plate(c, [(g * 1.17, Z(886)), (g * 1.17, Z(914)), (g * 1.06, Z(925)), (g * .72, Z(925)), (g * .62, Z(912)), (g * .62, Z(872)), (g * 1.06, Z(872))], Y(346), Y(284), iron, 'Y', .04)     # the cylinder
+        for px in (289, 341): plate(c, [(g * 1.195, Z(884)), (g * 1.195, Z(916)), (g * 1.07, Z(928)), (g * .70, Z(928)), (g * .70, Z(869)), (g * 1.07, Z(869))], Y(px + 5), Y(px - 5), brass if px < 300 else edge, 'Y', .014)
+        turned(c, [(.13, Y(284)), (.12, Y(279)), (.05, Y(276))], edge, 'Y', (g * .97, 0, Z(900))); rivets(c, [(g * .95 + .20 * math.cos(t), Y(283), Z(898) + .20 * math.sin(t)) for t in np.arange(8) / 8 * tau], .018)
+        c.rod((g * .92, Y(346), Z(900)), (g * .92, Y(382), Z(900)), .035, steel); bx(c, (g * .84, Y(396), Z(894)), (g * 1.0, Y(376), Z(911)), steel, .02); [bx(c, (g * .87, Y(425), Z(z)), (g * .97, Y(343), Z(z - 3)), edge) for z in (916, 892)]   # the piston rod in its guides
+        bx(c, (g * .50, Y(745), Z(905)), (g * .62, Y(200), Z(872)), black)
+        bx(c, (g * .70, Y(764), Z(920)), (g * 1.08, Y(734), Z(840)), iron, .03); bx(c, (g * .78, Y(768), Z(938)), (g * 1.16, Y(730), Z(930)), edge); bx(c, (g * .82, Y(764), Z(932)), (g * .90, Y(734), Z(912)), black)   # the step under the cab
+        [snowcap(c, min(g * .80, g * 1.05), max(g * .80, g * 1.05), a, b, Z(828) - .01, .07, .05, .02, 7) for a, b in ((Y(395), Y(330)), (Y(600), Y(480)))]
+side(-1); side(1)
+@piece('frame', 4.6, 2600, (0, 0, 0, 0), vox=.0026)
+def _(c):
+    bx(c, (-.5, Y(745), Z(896)), (.5, Y(230), Z(866)), black, .03); plate(c, [(Y(612), Z(872)), (Y(612), Z(815)), (Y(560), Z(815)), (Y(560), Z(872))], -.62, .62, iron, 'X', .04)
+    bx(c, (-.10, Y(818), Z(908)), (.10, Y(745), Z(890)), edge, .03); bx(c, (-.30, Y(782), Z(920)), (.30, Y(755), Z(870)), black, .03)   # the coupling to the first carriage
+    for y in DRIVERS: bx(c, (-.60, y - .13, DRIVE_Z - .14), (.60, y + .13, DRIVE_Z + .16), black, .03)
+# ---------------------------------------------------------------- the front: red beam and cowcatcher
+front = lambda x: Y(62) - abs(x) * .42
+@piece('front', 2.9, 6400, (0, 0, 0, 0), vox=.0026)
+def _(c):
+    bx(c, (-1.13, Y(210), Z(911)), (1.13, Y(122), Z(881)), red, .035); bx(c, (-.95, Y(205), Z(884)), (.95, Y(130), Z(876)), black)
+    for x in (-.62, .62): bx(c, (x - .085, Y(150), Z(914)), (x + .085, Y(114), Z(877)), edge, .02); c.rod((x, Y(116), Z(896)), (x, Y(107), Z(896)), .035, brass)
+    turned(c, [(.07, Y(122)), (.07, Y(104)), (.11, Y(103)), (.11, Y(97)), (.05, Y(95))], edge, 'Y', (0, 0, Z(897))); bot, top = Z(971), Z(909)
+    for g in SIDES:
+        for z, r in ((bot + .045, .060), (bot + .13, .030)): c.rod((0, front(0) - .05, z), (g * 1.10, front(1.10) - .05, z), r, edge)
+        bx(c, (g * .02, Y(150), top - .02), (g * 1.05, Y(136), top + .05), black)
+        for i in range(8): c.rod((g * i * .139, Y(140), top + .02), (g * i * .150, front(i * .150) - .05, bot + .08), .046, edge if i % 2 else iron, .040)
+        c.rod((g * .7, Y(190), Z(890)), (g * .8, front(.8) - .16, bot + .08), .036, black)
+    snowcap(c, -1.04, 1.04, Y(203), Y(128), Z(876) - .02, .10, .06, .02, 5); c.rod((0, front(0) - .06, bot), (0, front(0) - .10, bot + .2), .06, edge)
+# ---------------------------------------------------------------- the cab: iron outside, honey boards and brass inside, its windows open to look in by
+WIN = [(Y(734), Y(694)), (Y(685), Y(645))]; W0, W1 = Z(785), Z(727)   # each side's two windows; their sill and top
+@piece('cab', 3.2, 12500, (0, 0, 0, 0), vox=.0024)
+def _(c):
+    th = .035
+    def d(x, y, z):   # a hollow box: side walls, a front beside the boiler, a low back with a wide opening over it
+        ax = np.abs(x); out = np.maximum(np.maximum(ax - CW, np.abs(y - (C0 + C1) / 2) - (C1 - C0) / 2), np.maximum(ZB - z, z - roof(x) - .02)); inn = np.maximum(np.maximum(ax - CW + th * 2, np.abs(y - (C0 + C1) / 2) - (C1 - C0) / 2 + th * 2), ZB + .07 - z)
+        hole = np.minimum.reduce([np.maximum(np.maximum(a - y, y - b), np.maximum(np.maximum(W0 - z, z - W1), .9 - ax)) for a, b in WIN]); hole = np.minimum(hole, np.maximum(np.maximum(np.abs(ax - .93) - .09, np.maximum(Z(783) - z, z - Z(729))), C1 - .2 - y)); hole = np.minimum(hole, np.maximum(np.maximum(ax - .80, y - C0 - .2), W0 - .35 - z)); hole = np.minimum(hole, np.maximum(np.maximum(ax - .42, y - C0 - .2), ZB + .07 - z))
+        return smax(np.maximum(out, -inn), -hole, .012)
+    def col(x, y, z): inside = (np.abs(x) < CW - th) & (y > C0 + th) & (y < C1 - th); return np.where(inside[:, None], honey(x, y, z), iron(x, y, z))
+    c.P(d, col, (-CW, CW, C0, C1, ZB, roof(0) + .03), .004)
+    for g in SIDES:
+        x = g * CW
+        for a, b in ((778, 768), (741, 734), (694, 685), (645, 638), (612, 602)): bx(c, (x - g * .02, Y(a), ZB), (x + g * .030, Y(b), ZT), edge, .010)
+        for z in (840, 791, 724): bx(c, (x - g * .02, C0, Z(z)), (x + g * .040, C1, Z(z - 6)), brass if z == 791 else edge, .012)
+        for a, b in WIN: bx(c, (x - g * .10, a - .01, W0 - .035), (x + g * .055, b + .01, W0 + .01), honey, .015)   # the arm rests
+        bx(c, (x - g * .02, Y(765), Z(720)), (x + g * .10, Y(615), Z(716)), edge, .012); rivets(c, [(x + g * .012, y, z) for z in (ZB + .13, W0 - .10) for y in np.linspace(Y(730), Y(650), 12)], .013, iron)
+        for q in ((.81, .845), (1.02, 1.055)): bx(c, (g * q[0], C1 - .02, Z(787)), (g * q[1], C1 + .03, Z(725)), edge, .010)
+        for z in (787, 728): bx(c, (g * .81, C1 - .02, Z(z)), (g * 1.055, C1 + .03, Z(z - 4)), edge, .010)
+        c.line([(g * 1.08, C0 + .06, Z(834)), (g * 1.17, C0 - .02, Z(830)), (g * 1.17, C0 - .02, Z(744)), (g * 1.08, C0 + .06, Z(740))], .020, brass)
+    c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(z - roof(x) - .045) - .040, np.abs(x) - 1.33), np.abs(y - (Y(812) + Y(588)) / 2) - (Y(588) - Y(812)) / 2), iron, (-1.33, 1.33, Y(812), Y(588), ZT - .1, roof(0) + .09), .008)
+    snowy_on(c, lambda x: roof(x) + .085, -1.31, 1.31, Y(810), Y(592), ZT - .1, roof(0) + .32, .20)
+@piece('backhead', 1.9, 5200, (0, C1 - .06, 0, 0), vox=.0026)
+def _(c):   # what the driver works with, facing -Y: the boiler's end, the fire door, gauges, the throttle and the brake; two seats
+    copper = wood(0xA8623C, 0x7A4128, 9, .5); z = ZB + .07
+    turned(c, [(.66, .02), (.66, -.10), (.60, -.14)], black, 'Y', (0, 0, BY + .02), .02); rivets(c, [(.61 * math.cos(a), -.145, BY + .02 + .61 * math.sin(a)) for a in np.arange(20) / 20 * tau], .018)
+    c.box((0, -.17, z + .16), (.44, .06, .36), iron, .04); c.box((.0, -.205, z + .20), (.36, .03, .27), edge, .03); [c.box((.20, -.21, z + q), (.10, .04, .05), edge, .012) for q in (.23, .40)]
+    for x, zz, r in ((-.20, .62, .095), (.06, .70, .115), (.30, .58, .080)):   # the dials
+        q = (x, 0, BY + zz - .36); turned(c, [(r, -.13), (r, -.185)], brass, 'Y', q); turned(c, [(r * .82, -.18), (r * .82, -.200)], CREAM, 'Y', q, .003); c.rod((x, -.205, q[2]), (x + r * .5, -.205, q[2] + r * .45), .008, 0x2A2420)
+    c.rod((-.34, -.19, BY + .12), (.46, -.27, BY + .20), .022, brass); c.ball((.46, -.27, BY + .20), .040, 0x9A2E2A); c.rod((.52, -.16, BY - .30), (.52, -.40, BY - .10), .018, brass); c.ball((.52, -.40, BY - .10), .032, 0x2A2420)
+    pipe(c, [(-.42, -.12, BY + .45), (-.42, -.22, BY + .30), (-.42, -.22, BY - .35), (-.42, -.12, BY - .45)], .020, copper); pipe(c, [(.42, -.12, BY + .45), (.42, -.20, BY + .38), (.42, -.20, BY - .02)], .016, copper); c.rod((-.33, -.20, BY + .05), (-.33, -.20, BY + .26), .020, ICE)
+    [turned(c, [(.045, -.22), (.045, -.24)], 0x9A2E2A, 'Y', (x, 0, BY + q)) for x, q in ((-.42, .10), (.42, .22), (-.42, -.15))]; c.line([(.66, -.30, ZT + .12), (.0, -.42, ZT + .10), (-.66, -.30, ZT + .12)], .010, 0x8A6A42); c.rod((.45, -.34, ZT + .10), (.45, -.34, ZT - .10), .009, 0x8A6A42); c.ball((.45, -.34, ZT - .12), .026, 0x9A2E2A)   # the whistle's cord
+    for g in SIDES: c.box((g * .78, -1.05, z), (.36, .40, .42), honey, .03); c.box((g * .78, -1.05, z + .40), (.42, .46, .09), wood(0x35604F, 0x24463A, 9, .45), .04)   # the seats: the driver's on the right
+    c.box((-.25, -1.62, z), (.62, .34, .44), honey, .03); [c.ball((-.25 + .13 * i - .20, -1.60 + .05 * (i % 2), z + .46), (.10, .09, .07), 0x2C282E) for i in range(4)]   # the coal box
+glows('TrainFire', 0xFF8A3A, 1.4, 1, 40, (0, C1 - .275, ZB + .30, 0))(lambda c: c.box((0, 0, 0), (.26, .012, .13), 0, .02))
+glows('TrainLamp', 0xFFCF70, 1.6, 1, 60, (.0, (C0 + C1) / 2, ZT + .17, 0))(lambda c: c.ball((0, 0, 0), (.06, .06, .05), 0))
+piece('cablamp', 1, 260, (0, (C0 + C1) / 2, ZT + .17, 0))(lambda c: (c.rod((0, 0, .03), (0, 0, .16), .012, BRASS), c.lathe([(0, .05), (.05, .05), (.12, -.01), (.11, -.02), (.04, .035), (0, .035)], BRASS, r=.006)))
+# ---------------------------------------------------------------- what turns: built about their own axles
+def tyre(c, x, g, r, spokes, weight=False, crank=False):   # g: which side its outer face looks to
+    w = .065; hoop(c, r * .80, r, x - w, x + w, edge, 'X', r=.012); hoop(c, r * .86, r * 1.05, x - g * (w + .03), x - g * (w - .012), black, 'X'); hoop(c, r * .74, r * .84, x - w * .7, x + w * .7, red if crank else iron, 'X'); turned(c, [(r * .15, x - w - .02), (r * .20, x - w + .02), (r * .20, x + w - .02), (r * .15, x + w + .02)], iron, 'X')
+    for i in range(spokes): t = (i + .5) / spokes * tau; c.rod((x, r * .14 * math.cos(t), r * .14 * math.sin(t)), (x, r * .80 * math.cos(t), r * .80 * math.sin(t)), r * .050, iron, r * .036)
+    if weight: plate(c, [(r * k * math.cos(t), r * k * math.sin(t)) for k, ts in ((.80, np.radians(np.arange(45, 136, 15))), (.52, np.radians(np.arange(135, 44, -15)))) for t in ts], x - w * .7, x + w * .7, iron, 'X')
+@piece('driver', 2.4, 2600, *[(0, y, DRIVE_Z, 0) for y in DRIVERS], vox=.0028)
+def _(c):
+    c.rod((-GAUGE, 0, 0), (GAUGE, 0, 0), .085, black)
+    for g in SIDES: tyre(c, g * GAUGE, g, DRIVE_R, 12, True, True); c.rod((g * GAUGE, 0, -CRANK), (g * 1.0, 0, -CRANK), .058, steel); plate(c, [(-.10, .11), (.10, .11), (.085, -CRANK - .09), (-.085, -CRANK - .09)], g * (GAUGE + .05), g * (GAUGE + .105), iron, 'X')
+@piece('pilot', 2.2, 1500, (0, Y(254), .47, 0), vox=.003)
+def _(c): c.rod((-GAUGE, 0, 0), (GAUGE, 0, 0), .065, black); [tyre(c, g * GAUGE, g, .47, 9) for g in SIDES]
+@piece('axle', 2.2, 1100, (0, 0, .355, 0), vox=.003)
+def _(c): c.rod((-GAUGE, 0, 0), (GAUGE, 0, 0), .055, black); [tyre(c, g * GAUGE, g, .355, 8) for g in SIDES]
+def rod_(g):
+    zc = DRIVE_Z - CRANK; m = DRIVERS[1]
+    @piece('rod%s' % 'LR'[g > 0], 3.2, 700, (0, m, zc, 0), vox=.0026)
+    def _(c): bx(c, (g * .885, DRIVERS[2] - m, -.065), (g * .945, DRIVERS[0] - m, .065), steel, .02); [(turned(c, [(.14, g * .875), (.14, g * .965)], steel, 'X', (0, y - m, 0)), turned(c, [(.06, g * .96), (.05, g * 1.0)], brass, 'X', (0, y - m, 0))) for y in DRIVERS]
+rod_(-1); rod_(1)
+@piece('tail', 2.6, 2000, (0, 0, 0, 0), vox=.003)
+def _(c):   # on the last carriage's back rail (its middle's space, looking back along -Y): a leaf in a brass ring, two lamps
+    y = -4.19; turned(c, [(.34, y - .02), (.34, y - .07), (.31, y - .09)], red, 'Y', (0, 0, 1.55)); hoop(c, .32, .38, y - .10, y, brass, 'Y', (0, 0, 1.55), .016); plate(c, leafy((0, 1.57), .24), y - .125, y - .085, brass, 'Y', .01)
+    for g in SIDES: bx(c, (g * 1.0 - .09, y - .12, 2.0), (g * 1.0 + .09, y + .05, 2.24), iron, .03); c.lathe([(0, 2.23), (.075, 2.23), (.03, 2.31), (0, 2.32)], edge, (g * 1.0, y - .035, 0), .008); hoop(c, .062, .084, y - .15, y - .11, brass, 'Y', (g * 1.0, 0, 2.12))
+glows('TrainTail', 0xFF3A2A, 1.6, 1, 120, *[(g * 1.0, -4.325, 2.12, 0) for g in SIDES])(lambda c: c.ball((0, 0, 0), (.058, .03, .058), 0))
+def glass(): return [boxes('G', [(g * (CW - .03), (a + b) / 2, W0 + .02, .008, (b - a) * .5, W1 - W0) for g in SIDES for a, b in (WIN[0],)] + [(g * .93, C1 - .035, Z(783), .18, .008, Z(729) - Z(783)) for g in SIDES])]
+VIEWS = {'side': ((9.5, 0, 2.2), (0, 0, 1.7)), 'front': ((3.6, 8.5, 2.6), (0, 2.6, 1.5)), 'nose': ((.6, 7.5, 2.0), (0, 3, 1.6)), 'cab': ((3.6, -2.6, 2.9), (0, -3.2, 2.5)), 'inside': ((-.1, -5.6, 3.0), (.1, -2.0, 2.3)), 'top': ((5, 4, 7), (0, 0, 2)), 'back': ((3.0, -8.0, 3.2), (0, -3.4, 2.2))}
+MOVE = {'driver': ['Driver0', 'Driver1', 'Driver2'], 'pilot': 'PilotWheels', 'axle': 'CoachAxle', 'rodL': 'SideRodL', 'rodR': 'SideRodR', 'tail': 'CoachTail', 'TrainTail': 'TrainTail'}
+if __name__ == '__main__': SHOP.build('valley_train', glass=glass, movers=MOVE, views=VIEWS, size=2048)

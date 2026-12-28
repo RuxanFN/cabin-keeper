@@ -259,7 +259,6 @@ FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's 
     'till': (2, 1.4, 'the cash drawer of an old brass shop till sliding open, a spring clunk with coins shifting'),
     'till_key': (3, .5, 'one key pressed on an old mechanical brass cash register, a chunky short clack'),
     'till_ding': (2, 1.4, 'one clear warm ring of the small bell inside an old brass cash register'),
-    'sign_drop': (2, 1.2, 'a small wooden sign dropping down on two short chains and stopping, a light chain rattle and a wooden knock'),
     'sparkle': (3, 1.4, 'a tiny gentle glassy shimmer, a few very soft small bells brushed once'),
 }
 DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)

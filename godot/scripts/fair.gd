@@ -58,8 +58,8 @@ static func lamp(on: Node3D, at: Vector3, energy: float, reach: float) -> OmniLi
 	l.light_specular = 0.5
 	l.shadow_enabled = false
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = 60.0
-	l.distance_fade_length = 25.0
+	l.distance_fade_begin = PerfTune.FAR
+	l.distance_fade_length = PerfTune.FAR
 	l.set_meta("full", energy)
 	on.add_child(l)
 	return l

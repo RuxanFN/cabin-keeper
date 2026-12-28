@@ -74,6 +74,7 @@ var fresh := false          ## walked since the feet were last set
 var in_physics := false
 var down := DOWN            ## less for the keeper, who walks and runs faster than anyone in town
 var ahead := AHEAD
+var back := false            ## walking backwards: the same step played in reverse, so a foot lands behind on its toes and leaves in front off its heel
 var _out := 0.0              ## m, how far from under its hip the legs must reach a foot
 var squat := 0.0            ## m the hips are lowered, crouching
 var quiet := false          ## no prints or footsteps of its own: the keeper has KeeperPrints and the player's
@@ -346,7 +347,7 @@ func plant() -> void:
 				_lift_off(i, 1.0)
 				_w0[i] = minf(w, 0.9)
 			_sw[i] = maxf(_sw[i], (w - _w0[i]) / (1.0 - _w0[i]))   # from wherever in the swing it was lifted
-			_swing(i, home + _vel * ((1.0 - _sw[i]) * (1.0 - down) + ahead) * stride_t, toes, dt)   # ahead of where the hip will be by then
+			_swing(i, home + _vel * ((1.0 - _sw[i]) * (1.0 - down) + (down - ahead if back else ahead)) * stride_t, toes, dt)   # ahead of where the hip will be by then
 		elif walking and _sw[i] >= 0.0:
 			_land(i)
 		elif not walking:
@@ -402,11 +403,11 @@ func _leg(i: int, u: float, walking: bool, X: Transform3D, dt: float) -> void:
 	var r: float = st.roll * k * clampf(step_len(v) / (0.7 * leg()), 0.0, 1.1)
 	var t := 0.0
 	if walking and _sw[i] < 0.0:
-		var a := u / down
+		var a := u / down if not back else 1.0 - u / down
 		t = UP * r * (1.0 - smoothstep(0.0, 0.2, a)) + OFF * r * pow(smoothstep(0.52, 1.0, a), 1.4)
 	elif _sw[i] >= 0.0:
 		var w: float = _sw[i]
-		t = lerpf(_t0[i] * (1.0 - smoothstep(0.0, 0.55, w)), UP * r if walking else 0.0, smoothstep(0.55, 1.0, w))
+		t = lerpf(_t0[i] * (1.0 - smoothstep(0.0, 0.55, w)), (OFF if back else UP) * r if walking else 0.0, smoothstep(0.55, 1.0, w))
 	t = move_toward(_tilt[i], t, dt * (9.0 if _go else 4.0))
 	_tilt[i] = t
 	_bend(i, t, X)
@@ -422,7 +423,7 @@ func _bend(i: int, t: float, X: Transform3D) -> void:
 	var full: float = leg() - ankle
 	var lift := p + Vector3(0, _lift[i], 0)
 	var lim := full * (0.999 - 0.01 * k)   # walking, the knee is let go a little before the leg is straight
-	var hi := 1.2   # a foot left too far behind comes up on its toes until the leg reaches
+	var hi := 1.2 if not back or p.z < 0.0 else -0.9   # a foot left too far behind comes up on its toes until the leg reaches, one too far in front on its heel
 	if _sw[i] < 0.0 and _ankle(lift, turn, t).distance_to(H) > lim and _ankle(lift, turn, hi).distance_to(H) < lim:
 		for _n in 10:
 			var m := (t + hi) / 2.0

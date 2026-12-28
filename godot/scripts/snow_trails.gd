@@ -20,7 +20,8 @@ extends Node3D
 ## - The ring: a 16 m square of snow at 8 cm a vertex round the camera, a little ahead of where it looks, moved in 40 cm
 ##   steps so its vertices stay on fixed world points. It sits on the ground map, takes each cell's snow colour, and dents
 ##   for real; under it the ground snow is cut out of the way, and its edge dips under the terrain so the seam does not show.
-##   Past the ring the ground snow only shades the trails (snow.gdshader mode 1, out to 80 m).
+##   Round it lies the apron, out to FAR at 10 cm a vertex, where the dents rise bit by bit as you come: when the ring was all there was, tracks
+##   stood up out of flat snow along a line 8 m ahead of you (Christian, 2026-12-28). Past it the ground snow only shades the trails (mode 1, to 80 m).
 
 const TILE := 51.2              ## was 25.6: new tracks at one end of the drive rubbed out the old ones 25 m on, in plain sight
 const RES := 2048
@@ -31,6 +32,7 @@ const CELL := 0.25              ## ground map spacing, metres
 const GT := 64                  ## ground tile side in cells (16 m)
 const WIN := 5                  ## the shaders' window: WIN x WIN tiles centred on the camera's tile (80 m)
 const HALF := 8.0               ## the ring reaches this far each way
+const FAR := 24.0               ## ...and the apron this far (not on Low): inside the shaders' window wherever the camera is in its tile
 const STEP := 0.4
 const AHEAD := 3.0
 const ON_SNOW := 0.05           ## a foot or a tyre this close to the ground snow's top stands on it
@@ -91,6 +93,7 @@ var clock := 0.0
 var chunks: Array[Image] = []
 var tex := Texture2DArray.new()
 var ring: Node3D
+var _apron: Array[MeshInstance3D] = []
 var inn: Node3D
 var deepest_tyre := 0.0         ## the deepest groove a tyre pressed so far (the --village check reads it)
 var _new_fields: Array = []    ## handed over while the worker reads `_fields`: they join once it is done
@@ -112,7 +115,8 @@ var _bank_near := false         ## any bank in its window
 var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
 var rush := false              ## the loading screen is up (world.gd settled): read meshes for up to 12 ms a frame
 var hold := false   ## no reading meshes back just now (world.gd settled)
-var _gather: Array = []         ## [Node3D, surface, linear colour, blocker, Mesh] still to read (main thread, one a frame)
+var _gather: Array = []         ## [Node3D, surface, linear colour, blocker, Mesh, narrow] still to read
+var _reading: Array = []        ## those the render thread has now (_gather_some)
 var _jobs: Array = []           ## surfaces read, waiting for the worker
 var _seen := {}                 ## surfaces already handed over (a zone that streams in again is not done twice)
 var _task := -1
@@ -183,6 +187,22 @@ func _make_ring() -> void:
 		tile.position = Vector3((i % TILES + 0.5) * side - HALF, 0.0, (i / TILES + 0.5) * side - HALF)
 		tile.custom_aabb = AABB(Vector3(-side / 2.0, -40.0, -side / 2.0), Vector3(side, 80.0, side))   # the vertex shader lifts it onto the ground
 		ring.add_child(tile)
+	var wide := PlaneMesh.new()
+	wide.size = Vector2.ONE * HALF * 2.0
+	wide.subdivide_width = int(HALF * 2.0 / 0.1) - 1   # every second vertex of the ring's edge: the shader closes the gaps between (ring_y)
+	wide.subdivide_depth = wide.subdivide_width
+	for i in 9:
+		if i == 4:
+			continue   # the ring
+		var tile := MeshInstance3D.new()
+		tile.mesh = wide
+		tile.material_override = mat
+		tile.layers = Fire.SNOW_LAYER
+		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tile.position = Vector3(i % 3 - 1, 0.0, i / 3 - 1) * HALF * 2.0
+		tile.custom_aabb = AABB(Vector3(-HALF, -40.0, -HALF), Vector3(HALF * 2.0, 80.0, HALF * 2.0))
+		ring.add_child(tile)
+		_apron.append(tile)
 	ring.visible = false
 	add_child(ring)
 
@@ -298,13 +318,41 @@ func _field_tile(key: Vector2i) -> void:
 		tiles[key] = [t[0], t[1]]
 
 
-func _gather_one() -> void:
-	var g: Array = _gather.pop_front()
-	if not is_instance_valid(g[0]) or not (g[0] as Node3D).is_inside_tree():
+## Read the meshes handed over, at least one and for up to `us`. On the render thread (unless `now`): read from any other, each waits for a
+## whole frame to be drawn (static_batch.gd _join), and one a frame made the first 20 s in the world stutter.
+func _gather_some(us: int, now := false) -> void:
+	_reading = _gather.filter(func(g): return is_instance_valid(g[0]) and (g[0] as Node3D).is_inside_tree())
+	_gather = []
+	if _reading.is_empty():
 		return
-	var arr := (g[4] as Mesh).surface_get_arrays(g[1])
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-	_jobs.append({"v": arr[Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": BANKS if String(g[0].name).begins_with("RiverBank") else LAYER if g[5] else Vector2i.ZERO, "eye": _eye()})
+	var list := _reading.map(func(g): return [g[4], g[1]])
+	if now:
+		_read(list, us, _have_read.bind(_reading))
+	else:
+		RenderingServer.call_on_render_thread(_read.bind(list, us, _have_read.bind(_reading).call_deferred))
+
+
+static func _read(list: Array, us: int, done: Callable) -> void:
+	var t0 := Time.get_ticks_usec()
+	var out := []
+	for m in list:
+		out.append((m[0] as Mesh).surface_get_arrays(m[1]))
+		if Time.get_ticks_usec() - t0 > us:
+			break
+	done.call(out)
+
+
+func _have_read(out: Array, reading: Array) -> void:
+	if not is_same(reading, _reading):
+		return   # flush() has read them since
+	for i in out.size():
+		var g: Array = reading[i]
+		if not is_instance_valid(g[0]) or not (g[0] as Node3D).is_inside_tree():
+			continue
+		var idx: PackedInt32Array = out[i][Mesh.ARRAY_INDEX] if out[i][Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		_jobs.append({"v": out[i][Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": BANKS if String(g[0].name).begins_with("RiverBank") else LAYER if g[5] else Vector2i.ZERO, "eye": _eye()})
+	_gather = reading.slice(out.size()) + _gather
+	_reading = []
 
 
 func _eye() -> Vector3:
@@ -484,7 +532,7 @@ func _compose_bank(first: Vector2i) -> void:
 ## Every surface handed over has been read (world.gd settled: the loading screen waits for the reads, which stall the
 ## main thread; rasterising them goes on in the worker).
 func gathered() -> bool:
-	return _gather.is_empty() and _new_fields.is_empty() and _lay.is_empty()
+	return _gather.is_empty() and _reading.is_empty() and _new_fields.is_empty() and _lay.is_empty()
 
 
 ## Rasterise everything handed over so far, now (the checks).
@@ -494,8 +542,8 @@ func flush() -> void:
 			_take()
 		_join_fields()
 		_lay_fields(1 << 40)
-		while not _gather.is_empty():
-			_gather_one()
+		_gather = _reading + _gather
+		_gather_some(1 << 40, true)
 		if _jobs.is_empty():
 			break
 		_start()
@@ -514,7 +562,7 @@ func _upload() -> void:
 
 
 func _globals(centre: Vector2, live: bool) -> void:
-	RenderingServer.global_shader_parameter_set("snow_ring", Vector4(centre.x, centre.y, HALF, 1.0 if live else 0.0))
+	RenderingServer.global_shader_parameter_set("snow_ring", Vector4(centre.x, centre.y, FAR if Quality.level() > 0 else HALF, 1.0 if live else 0.0))
 	RenderingServer.global_shader_parameter_set("snow_trail_info", Vector4(TILE, clock, FILL, RES))
 
 
@@ -527,11 +575,8 @@ func _process(dt: float) -> void:
 		_join_fields()
 		if not _lay.is_empty():
 			_lay_fields(6000)
-	var t0 := Time.get_ticks_usec()
-	while not _gather.is_empty() and not hold:
-		_gather_one()   # reading a mesh's arrays costs the main thread a little: one a frame, more under the loading screen (rush)
-		if not rush or Time.get_ticks_usec() - t0 > 12000:
-			break
+	if _reading.is_empty() and not _gather.is_empty() and not hold:
+		_gather_some(12000 if rush else 0)   # one a frame, more under the loading screen (rush)
 	if _task == -1 and not _jobs.is_empty():
 		_start()
 	var live := false
@@ -556,6 +601,8 @@ func _process(dt: float) -> void:
 		ring.visible = live
 		for t in _bank_tiles:
 			t.visible = _bank_near
+		for t in _apron:
+			t.visible = Quality.level() > 0
 		ring.global_position = Vector3(centre.x, roundf(cam.global_position.y), centre.y)
 	_globals(centre, live)
 	_up += dt
@@ -860,6 +907,8 @@ func check(at: Vector3) -> String:
 	flush()
 	if tiles.is_empty():
 		return "no ground snow reached the ground map"
+	if _apron.size() != 8 or FAR != HALF * 3.0 or FAR + AHEAD > (WIN - 1) / 2.0 * GT * CELL:
+		return "the denting snow has no apron out to %.0f m, or it reaches past the ground map's window: tracks pop up 8 m ahead" % FAR
 	var x := (floorf(at.x / CELL) + 0.5) * CELL   # a ground cell centre
 	var z := (floorf(at.z / CELL) + 0.5) * CELL
 	var h := ground_at(x, z)

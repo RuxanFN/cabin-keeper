@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot -- --road --check --hitch-log` drives the autopilot to town in real time (no 4x) with
-## vsync off and prints every frame over LIMIT ms (20, or QA_HITCH_MS): where along the road, the pipelines compiled that frame, the nodes
+## vsync off and prints, every 2 s, the frames over LIMIT ms (20, or QA_HITCH_MS): where along the road, the pipelines compiled that frame, the nodes
 ## added, and that frame's physics ticks, the previous frame's scripts (_process) and its render and sync. At the end, a
 ## `HITCH summary` line: frames over 16.7/25/40 ms. (`--inn` drives from the inn, but the autopilot hits the driveway's
 ## bend at 1x.) `-- --title --check --hitch-log` watches the inn's first 20 s after the loading screen. Also
@@ -9,6 +9,15 @@ extends Node
 var LIMIT := float(OS.get_environment("QA_HITCH_MS")) if OS.has_environment("QA_HITCH_MS") else 20.0   ## ms
 
 var _last := 0
+var _said := 0     ## PACE, every 2 s: the fixed loop takes the same time in every run unless the PC itself is slower
+var _sum := 0.0
+var _n := 0
+var _lines: PackedStringArray = []   ## printed with PACE: a line at every slow frame cost 14 ms, so one slow frame made the next one slow, and a drive at 16 ms was logged as 31 (2026-12-28)
+var _owns := false   ## --hitch-drive
+var _mine: Array = []
+var _skip := ""
+var _cost := {}   ## script -> us since the last PACE
+var _snow := [0.0, 0, 0.0, 0]   ## ms and frames with SnowTrails' worker busy, and without
 var _pipe := 0
 var _obj := 0
 var _ts: Array = []
@@ -35,6 +44,8 @@ func _ready() -> void:
 	add_child(_late)
 	if "--hitch-bisect" in OS.get_cmdline_user_args():
 		_bisect.call_deferred()
+	if "--hitch-drive" in OS.get_cmdline_user_args():
+		_owns = true
 	if "--hitch-ab" in OS.get_cmdline_user_args():
 		_ab.call_deferred()
 
@@ -68,13 +79,47 @@ func _process(_dt: float) -> void:
 			var along := ""
 			if w.road and w.car:
 				along = "%.2f" % w.road.progress(w.car.global_position)
-			var vp := get_viewport().get_viewport_rid()
-			print("HITCH %6.1f ms at %.1f s, road %s | pipelines +%d, nodes +%d | pieces %d | phys %.1f, last proc %.1f, render+sync %.1f (render cpu %.1f gpu %.1f)" % [
+			_lines.append("HITCH %6.1f ms at %.1f s, road %s | pipelines +%d, nodes +%d | pieces %d | phys %.1f, last proc %.1f, render+sync %.1f" % [
 				ms, Time.get_ticks_msec() / 1000.0, along, pipe - _pipe, obj - _obj, w._pieces.size(),
-				phys, _proc_ms, after, RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-				RenderingServer.viewport_get_measured_render_time_gpu(vp)])
+				phys, _proc_ms, after])
+	_sum += (now - _last) / 1000.0
+	_n += 1
+	var st := SnowTrails.inst
+	if st:
+		var i := 0 if st._task != -1 else 2
+		_snow[i] += (now - _last) / 1000.0
+		_snow[i + 1] += 1
+	if now - _said > 2000000:
+		var t0 := Time.get_ticks_usec()
+		var x := 0
+		for i in 20000:
+			x += i
+		print("PACE at %.0f s: frame %.1f ms, scripts %.1f, a fixed loop %.2f ms, window %s, snow job: %.1f ms over %d frames, none: %.1f over %d, waiting %d" % [now / 1000000.0, _sum / _n, _proc_ms, (Time.get_ticks_usec() - t0) / 1000.0, "in front" if get_window().has_focus() else "behind",
+			_snow[0] / maxf(1.0, _snow[1]), _snow[1], _snow[2] / maxf(1.0, _snow[3]), _snow[3], st._jobs.size() + st._gather.size() if st else 0])
+		if _owns:
+			var by := _cost.keys()
+			by.sort_custom(func(a, b): return _cost[a] > _cost[b])
+			print("COST ", ", ".join(by.slice(0, 7).map(func(k): return "%s %.2f" % [k.get_file(), _cost[k] / 1000.0 / _n])))
+			_cost.clear()
+			var skips := ("none," + OS.get_environment("QA_SKIP")).split(",", false)   # `QA_SKIP=car_parts.gd,car_cockpit.gd`: 2 s with none left out, 2 s without the first...
+			_skip = skips[(skips.find(_skip) + 1) % skips.size()]
+			print("SKIP ", _skip)
+			_own_all()
+		var vp := get_viewport().get_viewport_rid()
+		_lines.append("RENDER cpu %.1f gpu %.1f" % [RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vp)])
+		print("\n".join(_lines))
+		_lines.clear()
+		if "--hitch-kinds" in OS.get_cmdline_user_args():
+			_kinds()
+		_said = now
+		_sum = 0.0
+		_n = 0
+		_snow = [0.0, 0, 0.0, 0]
+		now = Time.get_ticks_usec()
 	_last = now
 	_phys0 = 0
+	if _owns:
+		_run_all(_dt)
 	(func(): _proc_ms = (int(_late.t) - now) / 1000.0).call_deferred()   # after every _process this frame
 	_pipe = pipe
 	_obj = obj
@@ -83,6 +128,7 @@ func _process(_dt: float) -> void:
 func _summary() -> void:
 	if _ts.is_empty():
 		return
+	print("\n".join(_lines))
 	var s := _ts.duplicate()
 	s.sort()
 	var sum := 0.0
@@ -144,6 +190,41 @@ func _bisect() -> void:
 	for r in rows.slice(0, 25):
 		print("BISECT %-44s x%-4d frame -%.2f ms, scripts -%.2f, physics -%.2f, spikes -%.0f" % r)
 	get_tree().quit(0)
+
+
+## `-- --road --check --hitch-log --hitch-drive`: what each script's _process costs while the car drives, measured: this node calls them
+## itself, in their order, with a clock round each. Printed with PACE, the dearest first. (A node that stops its own _process goes on.)
+func _own_all() -> void:
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n.get_script() and n.is_processing() and n.has_method("_process") and n != self and n != _late:
+			n.set_process(false)
+			_mine.append(n)
+	_mine = _mine.filter(func(n): return is_instance_valid(n))
+	_mine.sort_custom(func(a, b): return a.process_priority < b.process_priority or (a.process_priority == b.process_priority and a.is_inside_tree() and b.is_inside_tree() and b.is_greater_than(a)))
+
+
+func _run_all(dt: float) -> void:
+	for n in _mine:
+		if is_instance_valid(n) and n.is_inside_tree() and n.can_process() and n.get_script().resource_path.get_file() != _skip:
+			var t0 := Time.get_ticks_usec()
+			n._process(dt)
+			var k: String = n.get_script().resource_path if is_instance_valid(n) else "gone"
+			_cost[k] = _cost.get(k, 0) + Time.get_ticks_usec() - t0
+
+
+## `--hitch-kinds`: with PACE, how many nodes of each kind Godot itself works on every frame, and what is on screen.
+func _kinds() -> void:
+	var by := {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n.is_processing_internal() and n.can_process():
+			by[n.get_class()] = by.get(n.get_class(), 0) + 1
+			if n is AnimationPlayer and n.is_playing():
+				by["playing"] = by.get("playing", 0) + 1
+		elif n is AudioStreamPlayer3D and n.playing:
+			by["sounds"] = by.get("sounds", 0) + 1
+		elif n is SubViewport and n.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			by["viewports"] = by.get("viewports", 0) + 1
+	print("KINDS ", by, " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objects ", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), " nav ", snappedf(Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0, 0.1), " bodies ", Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), " pairs ", Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), " cam ", get_viewport().get_camera_3d())
 
 
 ## [mean frame ms, mean scripts ms, mean physics ms, frames whose scripts took over 8 ms] over n frames

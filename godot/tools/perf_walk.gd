@@ -36,7 +36,8 @@ func _spots() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(OS.get_environment("QA_FPS"))   # QA_FPS=120: does it hold a steady 120?
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
-	_census()
+	if "--perf-census" in OS.get_cmdline_user_args():   # it reads every mesh back from the graphics card: minutes, with the town in
+		_census()
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	for sp in SPOTS:

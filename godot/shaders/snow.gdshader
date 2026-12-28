@@ -28,6 +28,14 @@ varying vec3 v_sw;
 varying vec3 v_w;
 varying vec3 v_col;   // the ring: the colour of the snow it lies on
 
+// The ring and its apron: ground height, the dents, the bonfire's bowl, and an edge that dips under the terrain
+float ring_y(vec2 p) {
+	float any = 0.0, mk;
+	float lift = 0.012 * (1.0 - smoothstep(0.75, 1.0, ground_raw(p).y));   // where the snow beside it did not sink
+	float deep = 1.0 - smoothstep(RING * 1.5, RING * 2.75, ring_d(p));   // flat again by the apron's edge
+	return ground_near(p) + trail_at(p, any) * deep + melt_at(p, mk) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(p));
+}
+
 void vertex() {
 	if (mode == 0) VERTEX += CUSTOM0.xyz * heap;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -50,19 +58,21 @@ void vertex() {
 	} else if (mode == 2 && bank) {
 		float any = 0.0;
 		v_col = base_color.rgb;
-		float y = bank_near(wp.xz) + trail_at(wp.xz, any) - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		float y = bank_near(wp.xz) + trail_at(wp.xz, any) - 0.55 * smoothstep(RING - 0.8, RING - 0.1, ring_d(wp.xz));
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.125;
 		NORMAL = normalize(vec3(bank_near(wp.xz - vec2(e, 0.0)) - bank_near(wp.xz + vec2(e, 0.0)), 2.0 * e,
 			bank_near(wp.xz - vec2(0.0, e)) - bank_near(wp.xz + vec2(0.0, e))));
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
-		float any = 0.0;
 		vec4 gc = ground_col(wp.xz);
 		v_col = gc.rgb / max(gc.a, 0.001);
-		float lift = 0.012 * (1.0 - smoothstep(0.75, 1.0, ground_raw(wp.xz).y));   // where the snow beside it did not sink
-		float mk;
-		float y = ground_near(wp.xz) + trail_at(wp.xz, any) + melt_at(wp.xz, mk) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		float y = ring_y(wp.xz);
+		vec2 rel = wp.xz - snow_ring.xy;
+		if (abs(ring_d(wp.xz) - RING) < 0.01) {   // the ring's edge has a vertex between every two of the apron's: on the line between them, or the sky shows through
+			vec2 along = abs(rel.x) > abs(rel.y) ? vec2(0.0, 0.05) : vec2(0.05, 0.0);
+			if (abs(mod(rel.x + rel.y + 2.0 * RING + 0.025, 0.1) - 0.075) < 0.02) y = 0.5 * (ring_y(wp.xz - along) + ring_y(wp.xz + along));
+		}
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.25;
@@ -94,7 +104,7 @@ void fragment() {
 	// and never where it lies under the ring: that is hidden anyway, but along a road the ring stops in the air over the bank's
 	// lip, and looking in under it you saw the valley through the cut
 	if (mode == 1 && !narrow && !cabin && under_ring(v_w, 1000.0)) discard;
-	if (mode == 1 && bank && snow_ring.w > 0.5 && ring_d(v_w.xz) < snow_ring.z - 0.9 && bank_in(v_w.xz, 0.3) > 0.99) discard;   // the banks' ring draws it; their rim stays, and overlaps it (pinholes)
+	if (mode == 1 && bank && snow_ring.w > 0.5 && ring_d(v_w.xz) < RING - 0.9 && bank_in(v_w.xz, 0.3) > 0.99) discard;   // the banks' ring draws it; their rim stays, and overlaps it (pinholes)
 	if (mode == 2 && (bank ? bank_in(v_w.xz, 0.17) < 0.9 : ground_raw(v_w.xz).y < 0.5)) discard;   // no ground snow here (bare, or not rasterised yet)
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
 	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck

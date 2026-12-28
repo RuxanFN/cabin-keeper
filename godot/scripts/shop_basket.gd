@@ -204,12 +204,12 @@ func take_basket() -> void:
 	var m := Hands.clone_item("Grocery_basket")
 	Sfx.play("basket_pick", to_global(STACK))
 	HandMove.go(_hands(), m, HandMove.world(func(): return global_transform * on_stack()), hold_at.bind(_hands(), HOLD, K),
-		{"left": true, "keep": true, "at": _handle(m), "move_t": 0.6, "arc": 0.12,
+		{"left": true, "keep": true, "at": _handle(m), "move_t": 0.6, "arc": 0.12, "clear": true,
 		"taken": func(): _top.visible = false,
-		"put": func():
+		"put": func(was: Transform3D):
 			busy = false
 			have = true
-			_select("shopbasket")})
+			_hands().hand_over("shopbasket", was, true)})
 
 
 static func on_stack() -> Transform3D:
@@ -227,16 +227,7 @@ static func _handle(m: Node3D) -> Vector3:
 
 ## Held in the left hand, in the hands' view.
 static func hold_at(h: Hands, at: Vector3, k: float) -> Transform3D:
-	return h._hand.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * k), at)
-
-
-## Into the hands without rising into view again: the hand is there already.
-func _select(key: String) -> void:
-	var h := _hands()
-	h.select_slot(key)
-	h.held_key = "~"
-	h._process(0.0)
-	h._swap = 1.0
+	return h.hand_at() * Transform3D(Basis.from_scale(Vector3.ONE * k), at)
 
 
 func _build(h: Hands) -> Node3D:
@@ -414,11 +405,10 @@ func pay() -> void:
 	var going := Hands.clone_item("Grocery_basket")
 	var start := _held.global_transform
 	have = false
-	h.held_key = "~"
-	h._process(0.0)
+	var was := h.hand_off(true)
 	box.draw_in(going)
 	HandMove.go(h, going, func(): return start, HandMove.world(func(): return bk.global_transform),
-		{"left": true, "at": _handle(going), "out_t": 0.01, "move_t": 0.5, "arc": 0.05,
+		{"left": true, "was": was, "in_hand": true, "at": _handle(going), "out_t": 0.01, "move_t": 0.5, "arc": 0.05,
 		"put": func():
 			bk.visible = true
 			box.draw_in(bk)
@@ -535,14 +525,14 @@ func _take_bag() -> void:
 	var h := _hands()
 	h._last_inv = h.inv_items()   # it is on the counter yet: not into the hands by itself
 	HandMove.go(h, build_bag(kinds), HandMove.world(func(): return _packed.global_transform), hold_at.bind(h, BAG_HOLD, 1.0),
-		{"left": true, "keep": true, "at": _handle(_packed), "move_t": 0.6,
+		{"left": true, "keep": true, "at": _handle(_packed), "move_t": 0.6, "clear": true,
 		"taken": func(): _packed.visible = false,
-		"put": func():
+		"put": func(was: Transform3D):
 			busy = false
 			_packed.queue_free()
 			till.finish()
 			till = null
-			_select("togo")
+			h.hand_over("togo", was, true)
 			put_back()   # Walt fills the gaps
 			paid.emit(kinds)})
 
@@ -585,12 +575,12 @@ func _ring_up(bk: Node3D, kinds: Array) -> void:
 	var h := _hands()
 	h._last_inv = h.inv_items()   # it is on the counter yet: not into the hands by itself
 	HandMove.go(h, build_bag(kinds), HandMove.world(func(): return _packed.global_transform), hold_at.bind(h, BAG_HOLD, 1.0),
-		{"left": true, "keep": true, "at": _handle(_packed), "move_t": 0.6,
+		{"left": true, "keep": true, "at": _handle(_packed), "move_t": 0.6, "clear": true,
 		"taken": func(): _packed.visible = false,
-		"put": func():
+		"put": func(was: Transform3D):
 			busy = false
 			_packed.queue_free()
-			_select("togo")
+			h.hand_over("togo", was, true)
 			bk.queue_free()
 			for k in _shown:   # Walt fills the gaps
 				_shown[k].visible = true
@@ -699,8 +689,7 @@ static func _put_away(k: String, cook: Cooking) -> void:
 		TownFood.pile("togo").erase("groceries")
 		var h: Hands = cook.get_tree().get_first_node_in_group("player").hands
 		var empty := Hands.clone_item("Grocery_bag")
-		h.held_key = "~"
-		h._process(0.0)
+		var was := h.hand_off(true)
 		HandMove.go(h, empty, hold_at.bind(h, BAG_HOLD, 1.0), func(): return hold_at(h, BAG_HOLD + Vector3(-0.1, -0.6, 0.1), 1.0),
-			{"left": true, "at": _handle(empty), "out_t": 0.01, "back_t": 0.01, "arc": 0.0})
+			{"left": true, "was": was, "in_hand": true, "at": _handle(empty), "out_t": 0.01, "back_t": 0.01, "arc": 0.0})
 	GameState.save_game()

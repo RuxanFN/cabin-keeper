@@ -24,7 +24,12 @@ func _go() -> void:
 	p.global_position = inn.to_global(Vector3(0.7, 0.3, 1.5))
 	p.rotation.y = PI
 	await _snap("a_rail")
+	var home := WardrobeScreen.new()   # at home: what you own
+	add_child(home)
+	await _snap("b_home", 1.0)
+	home.close()
 	var ws := WardrobeScreen.new()
+	ws.shop = true
 	add_child(ws)
 	await _snap("b_open", 1.0)
 	var hats: Array = Wardrobe.HATS[Wardrobe.who()].keys()

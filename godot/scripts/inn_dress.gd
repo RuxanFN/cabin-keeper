@@ -480,7 +480,7 @@ func _occluders() -> void:
 			q.size = Vector2(r[1] - r[0], r[3] - r[2])
 			var a: float = (r[0] + r[1]) / 2
 			var y: float = (r[2] + r[3]) / 2
-			_occluder(occ, q, Transform3D(turn, Vector3(a, y, side[1]) if x_axis else Vector3(side[1], y, -a)))
+			_occluder(occ, q, Transform3D(turn, Vector3(a, y, side[1]) if x_axis else Vector3(side[1], y, a)))
 		if not x_axis:   # the gable over the side wall, up to the ridge
 			var g := PolygonOccluder3D.new()
 			g.polygon = PackedVector2Array([Vector2(-3.1, WALL_H), Vector2(3.1, WALL_H), Vector2(0, PEAK)])
@@ -492,6 +492,18 @@ func _occluders() -> void:
 		var bx := Vector3.RIGHT
 		var by := up.normalized()
 		_occluder(occ, q, Transform3D(Basis(bx, by, bx.cross(by)), Vector3(0, (PEAK + EAVE.y) / 2, sz * EAVE.x / 2)))
+
+
+## The check: no wall's occluder covers a window's middle (they once stood mirrored on the side walls, and the outhouse and the trees went missing).
+func window_blocked() -> String:
+	for w in WINDOWS:
+		var mid := Vector3(w[2], (w[4] + w[5]) / 2.0, signf(w[1]) * 3.1) if w[0] == "x" else Vector3(signf(w[1]) * 4.1, (w[4] + w[5]) / 2.0, w[2])
+		for o: OccluderInstance3D in model.get_node("Occluders").get_children():
+			var q := o.occluder as QuadOccluder3D
+			var at := o.transform.affine_inverse() * mid
+			if q and absf(at.x) < q.size.x / 2.0 and absf(at.y) < q.size.y / 2.0 and absf(at.z) < 0.3:
+				return "an occluder stands in the window at %s: what is outside it disappears" % mid
+	return ""
 
 
 func _occluder(parent: Node3D, shape: Occluder3D, xf: Transform3D) -> void:
@@ -593,11 +605,6 @@ func _curtains() -> void:
 	stir = CurtainStir.new(model, door)   # the draught when the front door opens
 	stir.name = "CurtainStir"
 	model.add_child(stir)
-	for mi in meshes(model):   # the room's wool gets the mittens' grazing-edge sheen
-		for i in (mi as MeshInstance3D).mesh.get_surface_count():
-			var wm := (mi as MeshInstance3D).mesh.surface_get_material(i) as BaseMaterial3D
-			if wm and wm.resource_name in Hands.WOOL:
-				Hands.wool(wm)
 
 
 ## 1.0's lathe-turned bulb (bulbGeo), the little socket, and a thin wire between bulbs.
@@ -740,9 +747,14 @@ func _peg_rail() -> void:
 	u.position = rail.position + Vector3(0, -0.15, -0.1)
 	u.radius = 1.9
 	u.pick_radius = 0.35
-	u.label = func(): return "" if GameState.ui_open else "E: change clothes"
+	u.label = func(): return "" if GameState.ui_open or _outside() else "E: change clothes"   # not through the wall
 	u.used.connect(func(_p): model.add_child(WardrobeScreen.new()))
 	model.add_child(u)
+
+
+func _outside() -> bool:
+	var p := model.to_local((model.get_tree().get_first_node_in_group("player") as Node3D).global_position)
+	return Fire.outside_at(p.x, p.z)
 
 
 ## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).

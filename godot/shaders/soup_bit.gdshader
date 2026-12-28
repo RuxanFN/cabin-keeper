@@ -18,5 +18,4 @@ void fragment() {
 	ALBEDO = mix(col, col * tint.rgb * 1.5, 0.28);
 	ROUGHNESS = 0.42;
 	SPECULAR = 0.5;
-	EMISSION = ALBEDO * 0.10;
 }

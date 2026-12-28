@@ -6,6 +6,8 @@ extends Node
 ## Hotbar: axe, shovel, rod and lantern, from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one and
 ## `n.handsFree` an empty-handed slot (1.0 invItems / syncSel / selectSlot). Wheel or Q cycles, X puts it away, 1-9 pick.
 
+const SLEEVE_R := 0.062   ## m a sleeve is thick, unscaled, ...
+const SLEEVE_MOST := 1.4   ## ... and the longest one gets, from the hand
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
@@ -70,6 +72,7 @@ const SHOULDER_L := Vector3(-0.55, -0.36, -0.12)
 var held_key := ""
 var extra := ""      ## a `carried` key held for a moment without being in the hotbar (snowballs.gd)
 var stow := 0.0      ## cooking.gd: 0..1, lowered out of view while your hands are at work over the pot
+var _stowed := 0.0             ## and as `_hand` stands now: `stow` may have changed since
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
@@ -128,6 +131,7 @@ func _ready() -> void:
 	var vp := SubViewport.new()
 	vp.transparent_bg = true
 	vp.own_world_3d = true
+	vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # all in here is posed every frame: smoothed too, a thing changing hands was drawn where it had been
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.handle_input_locally = false
 	cont.add_child(vp)
@@ -367,6 +371,66 @@ func select_slot(k) -> void:
 	n["handsFree"] = k == null
 
 
+## The hand as it is with nothing lowering it (`stow`): where a thing on its way into it is going.
+func hand_at() -> Transform3D:
+	return _hand.global_transform.translated(Vector3.UP * _stowed * 0.5)
+
+
+## What a HandMove has brought over is held from this very frame on, just where it is: `was` is how that hand was drawn, and it eases into its grip. A second hand comes up to it.
+func hand_over(key: String, was: Transform3D, left := false) -> void:
+	select_slot(key)
+	held_key = "~"
+	_process(0.0)
+	_swap = 1.0
+	stow = 0.0
+	_process(0.0)
+	_pose_held()
+	for arm in _held_arms():
+		HandEase.into(self, arm, was if (arm.name == &"armL") == left else arm.global_transform.translated(HandEase.LOW))
+
+
+## What you hold goes on in a HandMove: gives how the arm that takes it was drawn, for that one's `was`, and the other arm sinks away.
+## Call it once the thing is no longer yours (inv_items), and what else you carry comes up instead.
+func hand_off(left := false) -> Transform3D:
+	var was := Transform3D.IDENTITY
+	for arm in _held_arms():
+		if (arm.name == &"armL") == left:
+			was = arm.global_transform
+		else:
+			HandEase.off(self, arm)
+	held_key = "~"
+	_process(0.0)
+	return was
+
+
+func _held_arms() -> Array:
+	return held.find_children("arm?", "Node3D", true, false).filter(func(a): return a.visible) if held else []
+
+
+## Things posed every frame by whoever they belong to (the broom): at once, not first at the hands' middle for a frame.
+func _pose_held() -> void:
+	if carried.has(held_key) and carried[held_key].has("pose"):
+		carried[held_key].pose.call()
+
+
+## The sleeve of an arm just placed goes on until its end is out of the picture: up or across, it is seen to stop in the air. `arm` stands in the hands' view.
+func sleeve(arm: Node3D) -> void:
+	var j := arm.get_node_or_null(^"Joints") as FpArm
+	if j == null:
+		j = FpArm.make(arm)
+	var x := arm.global_transform
+	var k := x.basis.z.length()
+	var d := x.basis.z / k
+	var tall := tan(deg_to_rad(_cam.fov) * 0.5)
+	var wide := tall * _cam.get_viewport().get_visible_rect().size.aspect()
+	var far := INF
+	for n: Vector3 in [Vector3(1, 0, wide), Vector3(-1, 0, wide), Vector3(0, 1, tall), Vector3(0, -1, tall), Vector3(0, 0, 1)]:
+		n = n.normalized()
+		if n.dot(d) > 0.05:
+			far = minf(far, (SLEEVE_R * k - n.dot(x.origin)) / n.dot(d))
+	j.stretch(clampf(far / k, FpArm.END, SLEEVE_MOST))
+
+
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
 func toggle_hands() -> void:
 	if cat_in_arms():
@@ -465,6 +529,7 @@ func _process(dt: float) -> void:
 			if held:
 				_hand.add_child(held)
 				_dress(held, key)
+				_pose_held()
 	_swap = minf(1.0, _swap + dt * 4.0)
 	var ease := 1.0 - pow(1.0 - _swap, 3.0)
 	var yaw := _player_yaw()
@@ -482,6 +547,7 @@ func _process(dt: float) -> void:
 	var vy: float = p.velocity.y if p is CharacterBody3D and not p.is_on_floor() else 0.0
 	_float = lerpf(_float, clampf(vy / Gait.JUMP, -1.0, 1.0) * -0.03, 1.0 - exp(-dt * 11.0))   # in a jump they are left behind a little, then carried up
 	_hand.position.y += (_float - (float(p.dip) if "dip" in p else 0.0) * 0.4) * bob_amt
+	_stowed = stow
 	_hand.position.y -= drop + stow * 0.5
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
@@ -911,17 +977,6 @@ static func _rel(n: Node3D, top: Node3D) -> Transform3D:
 ## normal map at full strength so the stitches catch the key light, and anisotropic filtering so the knit stays sharp
 ## along the forearm. Leather (no texture) gets a soft waxy highlight instead.
 const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "CuffCream", "CuffStripeRed", "CuffDark", "SleeveWoolRed"]
-
-
-## The room's wool (quilts, rugs, cushions, linen): the same grazing-edge sheen as the mittens, a little softer.
-const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "QuiltTrim", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
-	"CotBlanket", "Stripe", "Canvas"]
-
-
-static func wool(c: BaseMaterial3D) -> void:
-	c.rim_enabled = true
-	c.rim = 0.3
-	c.rim_tint = 0.7
 
 
 static func cloth(c: BaseMaterial3D) -> void:

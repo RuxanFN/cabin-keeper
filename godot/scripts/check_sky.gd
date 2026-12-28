@@ -153,10 +153,14 @@ func run(host: Node) -> String:
 		return "sky.gdshader lost its volumetric clouds (or grew sparkle)"
 	if not sky_code.contains("aurora_foot(") or sky_code.contains("fract(sin("):
 		return "sky.gdshader lost its aurora curtains, or hashes with sin() again (hard vertical seams in the lights)"
-	var q3 := StandardMaterial3D.new()
-	Hands.wool(q3)
-	if not q3.rim_enabled or q3.rim >= mitt.rim or not Hands.WOOL.has("Q3") or not Hands.WOOL.has("RugA"):
-		return "the room's wool has no subtle sheen (rim %.2f against the mittens' %.2f)" % [q3.rim, mitt.rim]
+	var room := host.get_node("Nav/Inn").find_children("*", "MeshInstance3D", true, false)
+	if room.is_empty():
+		return "the inn has no meshes to look for a rim light on"
+	for mi: MeshInstance3D in room:   # Godot's rim takes every lamp in range at full strength, through shadow and distance: the bed glowed
+		for i in mi.mesh.get_surface_count() if mi.mesh else 0:
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m and m.rim_enabled and m.roughness > 0.8:
+				return "%s has a rim light again: it shines however dark its corner is" % mi.name
 	var snow_code := (load("res://shaders/snow.gdshader") as Shader).code + (load("res://shaders/snow_core.gdshaderinc") as ShaderInclude).code
 	if not snow_code.contains("contact shade") or snow_code.contains("SPECULAR"):
 		return "snow.gdshader lost its footprint contact shade, or grew a specular term"
