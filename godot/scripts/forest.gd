@@ -184,7 +184,6 @@ func _ready() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		mi.multimesh = mm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if parts[1] == "true" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_tree_mms.append([mm, owners[key]])
 		if parts[1] == "true" and parts[0] != "Tree_young":

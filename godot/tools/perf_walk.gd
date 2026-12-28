@@ -179,7 +179,7 @@ static func ablate(tr: SceneTree) -> void:
 	plain.code = "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.5); }"
 	for sh in by_shader:
 		steps["shader " + sh] = func(on): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else plain)
-	steps["ssao medium"] = func(on): RenderingServer.environment_set_ssao_quality(3 if on else 2, true, 0.5, 2, 50.0, 300.0)
+	steps["ssao high, half size"] = func(on): RenderingServer.environment_set_ssao_quality(4 if on else 3, not on, 0.5, 2, 50.0, 300.0)
 	steps["ssil low"] = func(on): RenderingServer.environment_set_ssil_quality(2 if on else 1, true, 0.5, 4, 50.0, 300.0)
 	steps["gi half res"] = func(on): RenderingServer.gi_set_use_half_resolution(not on)
 	steps["sun map 4096"] = func(on): RenderingServer.directional_shadow_atlas_set_size(8192 if on else 4096, true)

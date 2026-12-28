@@ -70,6 +70,8 @@ func run(host: Node) -> String:
 	var qe := Environment.new()
 	GameState.settings.gfx = 0
 	Quality.env(qe)
+	if e.ssao_light_affect < 0.5:
+		return "contact shade should show in sunlight too (ssao_light_affect %.2f)" % e.ssao_light_affect
 	var low_ok := not (qe.sdfgi_enabled or qe.ssao_enabled or qe.ssil_enabled or qe.volumetric_fog_enabled)
 	GameState.settings.gfx = 2
 	var keep_b = GameState.settings.get("bright", 1.0)   # the Brightness slider turns the environment's adjustment on, and off again at 100%

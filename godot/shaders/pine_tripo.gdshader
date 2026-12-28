@@ -63,4 +63,8 @@ void fragment() {
 void light() {
 	float wrap = clamp((dot(NORMAL, LIGHT) + 0.45) / 1.45, 0.0, 1.0);
 	DIFFUSE_LIGHT += mix(wrap * ATTENUATION * LIGHT_COLOR / PI, snow_light(dot(NORMAL, LIGHT), ATTENUATION, LIGHT_COLOR), v_snow);
+	if (LIGHT_IS_DIRECTIONAL) {   // the sun (or the moon) through the needles: the side turned away from it was a black hole by day
+		float through = 0.10 + 0.30 * pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 4.0);
+		DIFFUSE_LIGHT += through * (0.4 + 0.6 * ATTENUATION) * LIGHT_COLOR / PI * mix(vec3(0.75, 1.0, 0.9), vec3(0.6, 0.76, 1.0), v_snow);
+	}
 }

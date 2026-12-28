@@ -245,8 +245,37 @@ def _(c):   # taller than 1.0's (5.6 m), so it shows over the roof from the path
 def _(c):
     g = ('WoodDark', woodtone(0, 30, .4, 2)); c.box((0, 0, 1.49), (2.94, .84, .13), g, .045, .004, .006)
     for x in (-1.05, 1.05): c.box((x, -.17, 1.29), (.15, .26, .22), g, .05); c.ball((x, -.26, 1.33), (.075, .08, .075), g, .03)
-@piece('shell', 'soot', 60, [('Cabin_shell', AT(0, 0, 0), None)], S=2)
-def _(c): c.box((0, 2.965, .13), (1.44, .05, 1.02), 'Soot', .01); c.box((0, 2.66, .12), (1.44, .58, .04), 'Soot', .01)
+# the firebox (Kevin, 2026-12-28): old brick, scorched up the middle where the fire burns, with ash drifted into its corners. The fire's own logs and coals are build_kitchen.py's
+def scorch(x, y, z, seed=0.0):   # 0 clean brick, 1 black: a plume over the fire that spreads as it climbs, ragged at its edge
+    up = np.clip((z - .14) / 1.0, 0, 1); w = .30 + .42 * up; ragged = .16 * noise(x + seed, y, z, 5) + .06 * noise(x, y + seed, z, 17)
+    return np.clip(1.05 - ss(np.abs(x) / w + ragged, .55, 1.35) + .75 * ss(up, .55, 1), 0, 1)
+def sooty(seed, amt=.90): return lambda x, y, z: tone(len(x), (.60, .52, .50), .45 * ss(noise(x + seed, y, z, 13), -.1, 1)) * (1 - amt * scorch(x, y, z, seed))[:, None]
+@piece('shell', 'firebox', 3600, [('Cabin_shell', AT(0, 0, 0), None)], S=1.5)
+def _(c):
+    q = np.random.default_rng(31); H = .072; L = .205; g = .010
+    def brick(C, h, s): c.P(lambda x, y, z: rbox(x, y, z, C, h, .012) - .004 * noise(x + s, y, z, 21), (str(q.choice(['Brick', 'Brick', 'Brick2'])), sooty(s)), sum(((C[i] - h[i] - .006, C[i] + h[i] + .006) for i in range(3)), ()), .0015)
+    joint = ('Mortar', sooty(4.0, .86))
+    c.box((0, 2.975, .13), (1.44, .05, 1.03), joint, .01)
+    for m in (-1, 1): c.box((m * .715, 2.68, .13), (.04, .60, 1.03), joint, .01)
+    for k in range(14):
+        z = .14 + (k + .5) * H; e = -.70 - (k % 2) * L / 2
+        while e < .70:   # the back, in running bond
+            a, b = max(e, -.70), min(e + L, .70); e += L
+            if b - a > .05: brick(((a + b) / 2, 2.952 - q.uniform(0, .010), z), ((b - a - g) / 2, .022, (H - g) / 2), q.uniform(0, 9))
+        for m in (-1, 1):   # and the two cheeks
+            e = 2.40 - (1 - k % 2) * L / 2
+            while e < 2.93:
+                a, b = max(e, 2.40), min(e + L, 2.93); e += L
+                if b - a > .05: brick((m * (.699 - q.uniform(0, .007)), (a + b) / 2, z), (.016, (b - a - g) / 2, (H - g) / 2), q.uniform(0, 9))
+    c.box((0, 2.66, 1.115), (1.44, .60, .04), 'Soot', .01)   # the throat
+    c.box((0, 2.66, .115), (1.42, .58, .04), ('Mortar', mottle(9, .8, (.30, .27, .26))), .008)
+    def ash(x, y, z):   # a bed under the fire, banked against the back and the cheeks, thin at the front
+        bank = .040 * ss(y, 2.72, 2.95) + .030 * ss(np.abs(x), .46, .69) + .022 * np.exp(-(x / .42) ** 2 - ((y - 2.66) / .20) ** 2)
+        top = .150 + bank + .010 * noise(x, y, 0 * z, 9) + .004 * noise(x, y, 0 * z, 31) - .022 * ss(-y, -2.47, -2.38)
+        return np.maximum((z - top) * .8, np.maximum(np.abs(x) - .69, np.abs(y - 2.665) - .285))
+    c.P(ash, ('Ash', lambda x, y, z: tone(len(x), (.36, .33, .33), np.clip(.75 * np.exp(-(x / .40) ** 2 - ((y - 2.68) / .17) ** 2) + .55 * ss(noise(x, y, z, 12), .15, .9), 0, 1))), (-.69, .69, 2.38, 2.95, .125, .26), .004)
+    for x, y, r in ((-.60, 2.86, .020), (-.52, 2.90, .014), (.57, 2.88, .022), (.63, 2.78, .013), (-.63, 2.62, .012), (.50, 2.91, .012), (.62, 2.55, .010), (-.56, 2.50, .009)):   # burnt-out ends rolled to the sides
+        z = .158 + .040 * float(ss(np.array([y]), 2.72, 2.95)[0]) + .030 * float(ss(np.array([abs(x)]), .46, .69)[0]); c.ball((x, y, z), (r * 1.5, r, r * .8), ('Soot', mottle(30, .3)), .002, .003, 40)
 @piece('shell', 'doorframe', 700, [('Cabin_shell', AT(2.0, -3.1, 0), None)], S=2)
 def _(c):   # fat posts and a lintel over the logs' cut ends; the leaf's own opening stays 1.1 m
     for g in (-1, 1): c.box((g * .6175, -.10, -.01), (.150, .19, 2.20), ('TrimGreen', woodtone(2, 30, .34, g)), .035, .003, .004); c.box((g * .6175, .09, -.01), (.145, .20, 2.20), ('Beam', woodtone(2, 30, .4, g)), .035, .003, .004)
@@ -349,7 +378,8 @@ VIEWS = {'out': ((9, -15, 4.5), (0, 0, 1.6)), 'porch': ((-2.5, -9.5, 1.7), (1.5,
          'indoor': ((-1.0, 1.6, 1.6), (1.6, -2.9, 1.2)), 'door': ((2.0, -6.3, 1.5), (2.0, -3.1, 1.2)), 'corner': ((6.6, -5.4, 1.8), (4.2, -3.0, 1.3)), **{'f%d' % i: ((12.5 + 5.1 * i + 1.7, -3.4, 1.7), (12.5 + 5.1 * i + 1.7, 0, .55)) for i in range(9)}, 'small': ((10.2, -2.2, .6), (10.2, 0, .1))}
 NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95),
        'RoofA': (0x5F4A3A, .85), 'RoofB': (0x6B5442, .85), 'DeckA': (0x85735F, .85), 'DeckB': (0x776653, .85), 'Timber': (0xA8743F, .8), 'TrimGreen': (0x35523C, .8),   # the outside of 2026-12-28
-       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6)}   # the peg rail's wool, which 1.0 built in code
+       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6),
+       'Brick': (0x96604A, .92), 'Brick2': (0x7F4E3E, .92), 'Ash': (0xA8A29C, 1.0)}   # the firebox   # the peg rail's wool, which 1.0 built in code
 
 def source_colours():   # name -> (linear rgb, roughness, metallic), read off the 1.0 models: one place holds the colours
     out = {k: (tuple(rgb(h)), r, 0.0) for k, (h, r) in NEW.items()}

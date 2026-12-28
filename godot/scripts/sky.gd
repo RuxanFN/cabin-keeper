@@ -131,10 +131,10 @@ func _ready() -> void:
 static func grade(e: Environment, key: DirectionalLight3D) -> void:
 	e.ssao_enabled = true
 	e.ssao_radius = 0.9
-	e.ssao_intensity = 1.8
-	e.ssao_power = 1.4
-	e.ssao_detail = 0.6
-	e.ssao_light_affect = 0.15
+	e.ssao_intensity = 3.0
+	e.ssao_power = 1.5
+	e.ssao_detail = 0.8
+	e.ssao_light_affect = 0.6   # in sun and lamplight too: at 0.15 it hardly showed by day
 	e.ssil_enabled = true
 	e.ssil_radius = 3.0
 	e.ssil_intensity = 0.7
