@@ -569,6 +569,8 @@ func _pop() -> void:
 		print("QA lamp %d x %s" % [lamps[k], k])
 
 
+
+
 func _far(inn: Node3D) -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 65

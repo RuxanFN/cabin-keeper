@@ -6,10 +6,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Do first
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
-## Cars and radio
-- [ ] Overhaul all the car models: your car, other people's cars, the taxi
-- [ ] Fix the bad car reflections
-
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
