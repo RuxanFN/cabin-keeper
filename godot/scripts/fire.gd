@@ -12,13 +12,15 @@ const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
 const HEARTH_USE := Vector3(0.2, 0, -2.45)   ## in the firebox: aim at the fire, not the floor by the rug
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (clay_cabin.glb)
 const OUT_MAX := 2.2 * 1.01 / PI              ## the most the hearth light gives with the fire out (1.0 fireLight, flicker <= 1.01)
+const BED := 0.5                              ## the light in the flames, against the one out in the room
 const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
 
-var _light: OmniLight3D
+var _light: OmniLight3D        ## what the fire throws into the room: it hangs out in front of the hearth
+var _bed: OmniLight3D          ## and into its own firebox, from the middle of the flames
+var _bounce: OmniLight3D
 var _flames: GPUParticles3D
 var _pop := 3.0   ## s to the next crackle
-var _glow: StandardMaterial3D   ## the hot coals
-var _logs: ShaderMaterial       ## the logs, glowing in their cracks
+var _logs: ShaderMaterial       ## the logs and the coals, glowing in their cracks
 var _embers: GPUParticles3D
 var _hearth_wood: Array = []   ## the logs and the coals
 var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
@@ -36,6 +38,7 @@ var _last_hour := -1
 const WALL_LAYER := 1 << 13
 const FURNITURE_LAYER := 1 << 12   ## only the hearth draws these into its shadow map (every other light skips them: `_box_unseen`)
 const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alone stops the porch light (Quality.lamp)
+const FIREBOX_LAYER := 1 << 11   ## the brick the fire burns in and the pot over it: lit from the flames (`_bed`), not from out in the room
 const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
 func _keep_light_in() -> void:
@@ -74,14 +77,49 @@ func _keep_light_in() -> void:
 func _box_unseen() -> void:
 	for d in get_tree().root.find_children("*", "Light3D", true, false):
 		if d != _light:
-			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER | FURNITURE_LAYER)
+			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER | FURNITURE_LAYER | (0 if d == _bed else FIREBOX_LAYER))
 			Quality.lamp(d)
+
+
+## The room's light hangs 0.8 m out from the logs, so it lit the back of the hearth flat, from the front, and the pot on the side away from
+## the fire. The firebox has a light of its own in the flames instead: brightest on the brick behind them, dying away up the soot and along
+## the cheeks, with the pot's shadow on the one behind it.
+func _light_firebox() -> void:
+	_light.light_cull_mask &= ~FIREBOX_LAYER
+	_bed = OmniLight3D.new()
+	_bed.name = "HearthBed"
+	_bed.position = Vector3(LOGS_X, 0.56, -2.70)
+	_bed.omni_range = 1.7
+	_bed.omni_attenuation = 1.4
+	_bed.light_cull_mask = FIREBOX_LAYER
+	_bed.shadow_caster_mask = FIREBOX_LAYER
+	_bed.shadow_enabled = Quality.pick("q_shadow") > 0
+	_bed.shadow_blur = 2.0
+	_bed.shadow_opacity = 0.75
+	_bed.light_specular = 0.3
+	_bed.light_volumetric_fog_energy = 0.0
+	get_parent().add_child.call_deferred(_bed)
+	_bounce = OmniLight3D.new()   # and what comes back off the hearthstone and the room: without it the pot's front was blue
+	_bounce.name = "HearthBounce"
+	_bounce.position = _light.position
+	_bounce.omni_range = 2.5
+	_bounce.light_cull_mask = FIREBOX_LAYER
+	_bounce.light_specular = 0.0
+	_bounce.light_volumetric_fog_energy = 0.0
+	get_parent().add_child.call_deferred(_bounce)
+	if not get_parent().is_built:
+		await get_parent().built
+	for n in ["Cabin_firebox", "Item_cauldron"]:
+		for m in InnDress.meshes(get_parent().get_node("Model/" + n)):
+			m.layers = FIREBOX_LAYER
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "Cabin_firebox" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _ready() -> void:
 	add_to_group("fire")
 	_light = get_parent().get_node("Hearth")
 	_keep_light_in()
+	_light_firebox()
 	_build_flames()
 	_build_embers()
 	_build_sparks()
@@ -316,7 +354,6 @@ func _show(dt := 0.0) -> void:
 		heat = 0.0
 	for m in _hearth_wood:
 		m.visible = not cold or Wake.inst != null and Wake.inst.log_in() and m.name.begins_with("Hearth_logs")
-	_glow.emission_energy_multiplier = heat
 	_logs.set_shader_parameter("glow", heat * 1.6)
 	_flames.scale = Vector3(0.62 + f * 0.43, 0.3 + f * 0.85, 0.62 + f * 0.43)
 	if on:
@@ -330,6 +367,10 @@ func _show(dt := 0.0) -> void:
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
 	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
 	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
+	_bed.light_energy = _light.light_energy * BED
+	_bed.light_color = _light.light_color
+	_bounce.light_energy = _light.light_energy * 0.22
+	_bounce.light_color = _light.light_color
 	var k := 0
 	for l in get_tree().get_nodes_in_group("flicker_light"):   # the stove and the sign lantern: each its own phase
 		k += 1
@@ -375,33 +416,29 @@ func _build_sparks() -> void:
 
 ## The flames on the logs, scaled by how high the fire is.
 func _build_flames() -> void:
-	_flames = Fx.flames(30, Vector2(0.2, 0.06), 0.6)
+	_flames = Fx.flames(20, Vector2(0.17, 0.05), 0.6)
+	((_flames.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("bright", 0.62)   # so many licks in so small a place burned out to cream and hid the logs
 	_flames.position = Vector3(LOGS_X, 0.30, -2.67)
 	_flames.visible = false
 	add_child(_flames)
 	_build_logs()
 
 
-## The wood on the fire and the coals under it (kitchen.glb, build_kitchen.py `hearth`); the glowing faces breathe with the fire.
+## The wood on the fire, the coals under it and the firedogs (clay_firebox.glb, build_cabin_clay.py `firewood`); the cracks in it glow with the fire.
 func _build_logs() -> void:
-	var lib := (load("res://assets/models/kitchen.glb") as PackedScene).instantiate()
+	var lib := (load("res://assets/models/clay_firebox.glb") as PackedScene).instantiate()
 	for part in ["Hearth_logs", "Hearth_coals"]:
 		var m := (lib.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
 		m.position = Vector3(LOGS_X, 0.235, -2.68)
 		_hearth_wood.append(m)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
-			mat.vertex_color_use_as_albedo = true   # the import leaves it off
-			if mat.resource_name == "HearthWood":
+			if _logs == null:
+				var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
 				_logs = ShaderMaterial.new()
 				_logs.shader = preload("res://shaders/hearth.gdshader")
-				m.set_surface_override_material(i, _logs)
-			if mat.resource_name == "HearthEmber":
-				if _glow == null:
-					_glow = mat.duplicate()
-					_glow.emission_enabled = true
-					_glow.emission = Color8(0xff, 0x4a, 0x12)
-				m.set_surface_override_material(i, _glow)
+				_logs.set_shader_parameter("tex", mat.albedo_texture)
+				_logs.set_shader_parameter("bumps", mat.normal_texture)
+			m.set_surface_override_material(i, _logs)
 		add_child(m)
 	lib.free()

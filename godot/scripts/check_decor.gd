@@ -32,6 +32,8 @@ func _tripo_items() -> String:
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
 	var lost := _tripo_items()
+	if lost == "":
+		lost = _firebox(inn)
 	if lost:
 		return lost
 	var g: Dictionary = GameState.g
@@ -53,6 +55,19 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	Input.mouse_mode = mouse
 	GameState.ui_open = false
 	return fail
+
+
+## The firebox and the pot are lit from the flames, and not by the light that hangs out in the room.
+func _firebox(inn: Node3D) -> String:
+	var room := inn.get_node("Hearth") as OmniLight3D
+	var bed := inn.get_node_or_null("HearthBed") as OmniLight3D
+	if bed == null or bed.position.distance_to(Vector3(Fire.LOGS_X, 0.55, -2.68)) > 0.2:
+		return "no light stands in the hearth's flames"
+	for n in ["Cabin_firebox", "Item_cauldron"]:
+		for m in InnDress.meshes(inn.get_node("Model/" + n)):
+			if m.layers & room.light_cull_mask or not m.layers & bed.light_cull_mask:
+				return "%s is lit from out in the room, not from the fire" % n
+	return ""
 
 
 func _shell_mat(inn: Node3D, mat_name: String) -> Material:

@@ -512,6 +512,11 @@ ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carr
 `n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
 `Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The pot, its crane, the ladle and
 the floating pieces are in `kitchen.glb` (`blender/build_kitchen.py`; placed by `inn_dress.gd` as `kitchen:Item_cauldron`).
+**The fireplace** (Kevin, 2026-12-28; `clay_firebox.glb`, its own map: `build_cabin_clay.py -- --set firebox`, 2 minutes): brick back, cheeks and floor (no ash, he tried it),
+sooted except right behind the flames, and the logs, coals and firedogs. The cracks in the burnt wood are painted a red nothing else has; `shaders/hearth.gdshader` finds them by it and
+makes them glow. Two lights: `Hearth` hangs out in the room and skips the firebox and the pot (`Fire.FIREBOX_LAYER`); `HearthBed`, in the flames, lights only those, with the pot's
+shadow; `HearthBounce` is a weak fill. Pictures, lit, low and out: `FX_HEARTH=1 godot --path godot -- --inn --mute --fx-shots <dir>`.
+
 `scripts/soup_pot.gd` (`SoupPot`) moves the soup: ten rings of broth that the ladle drags round and that drag each other (it takes a
 turn to get going, spins on after you let go, hollows in the middle), a 28 x 28 sheet of waves (the ladle's wake, bubbles, plops,
 splashes back off the iron), and the pieces of `n.potIngs`, which float, bump and get shoved. `THICK` and `MILKY` set each dish's body,

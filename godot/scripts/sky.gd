@@ -597,7 +597,8 @@ func _update_inn(t: float) -> void:
 	if _porch_col.a < 0.0:
 		_porch_col = _porch.light_color
 	_clear_warm = lerpf(_clear_warm, 1.0 if GameState.n.get("snowClear", false) else 0.0, 0.02)
-	_porch.light_energy = 7.0 * (1.0 + 0.22 * _clear_warm) * pw * I2E
+	var by_day := smoothstep(0.05, 0.3, sun_now.y)   # a lamp hardly shows in daylight: at full it dyed the porch's snow pink
+	_porch.light_energy = 7.0 * (1.0 + 0.22 * _clear_warm) * (1.0 - 0.8 * by_day) * pw * I2E
 	_porch.light_color = _porch_col.lerp(Color(1.0, 0.58, 0.28), _clear_warm * 0.35)
 	var hours := NightClock.sky_hour() - 12.0
 	if _min_hand:

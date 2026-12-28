@@ -3,6 +3,7 @@ extends "res://scripts/static_collision.gd"
 ## 1.0 game by inn_dress.gd (every piece dressCabin places, at the 1.0 positions).
 
 const KEEP := ["Cabin_shell", "Cabin_porch", "Item_door"]
+const FIREBOX := preload("res://assets/models/clay_firebox.glb")   ## the brick and the ash the fire burns in (fire.gd lights it)
 const DOOR_HINGE := Vector3(1.45, 0, 3.08)   ## DOOR in cabin-keeper.html: centre x 2.0, width 1.1, front wall z 3.08
 const INSIDE := Vector3(2, 0, 1.0)           ## where a guest heads once through the door, in the inn's own space
 
@@ -22,6 +23,12 @@ func prepare(split := false) -> void:
 	for c in model.get_children():
 		if String(c.name) not in KEEP:
 			c.free()                           # the model's own loose furniture: InnDress places each piece again
+	var hearth := FIREBOX.instantiate()
+	var box := hearth.get_node("Cabin_firebox")
+	hearth.remove_child(box)
+	box.owner = null
+	model.add_child(box)
+	hearth.free()
 	dress = InnDress.new(self, model)
 	dress.build(true)                          # pieces that block the keeper, before static_collision builds colliders
 	var hinge := Node3D.new()

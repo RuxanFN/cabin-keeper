@@ -46,6 +46,17 @@ func _ready() -> void:
 	var fire: Fire = inn.get_node("Fire")
 	await _shot("hearth", Vector3(0.3, 1.0, -0.9), Vector3(0.1, 0.5, -2.7), 0.6, 3)
 	await _shot("hearth_room", Vector3(0.9, 1.6, 1.6), Vector3(0.1, 0.8, -2.7))
+	if OS.get_environment("FX_HEARTH") != "":   # `FX_HEARTH=1`: the fireplace alone, lit, burning low and cold with nothing in it
+		await _shot("hearth_near", Vector3(-0.35, 0.75, -1.75), Vector3(0.15, 0.5, -2.9))
+		GameState.n["fire"] = 6.0
+		await _shot("hearth_low", Vector3(0.3, 1.0, -0.9), Vector3(0.1, 0.5, -2.7), 1.5)
+		fire.set_process(false)
+		for n in fire._hearth_wood + [fire._flames, fire._sparks, fire._light, fire._bed, fire._bounce]:
+			n.visible = false
+		await _shot("hearth_cold", Vector3(0.3, 1.0, -0.9), Vector3(0.1, 0.5, -2.7), 1.5)
+		await _shot("hearth_cold_near", Vector3(-0.35, 0.75, -1.75), Vector3(0.15, 0.5, -2.9))
+		get_tree().quit()
+		return
 	GameState.n["wood"] = 1
 	fire.feed()
 	await _shot("hearth_feed", Vector3(0.3, 1.0, -0.9), Vector3(0.1, 0.5, -2.7), 0.2, 2)
