@@ -88,6 +88,8 @@ func _exit_tree() -> void:
 		GameState.dawn.disconnect(_on_dawn)
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
+	if is_instance_valid(_sign):   # it hangs on the door, not on this: left behind, its prompt would call what is gone
+		_sign.queue_free()
 
 
 func _toast(text: String) -> void:
