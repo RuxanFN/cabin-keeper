@@ -443,6 +443,10 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Your own eyes' legs are the same legs slanted back from the boots (`_slant`), so the cut tops stay out of view. Nothing below you depends on where
     you look (`check_player.gd` tests it): never pose the body by the camera's pitch. The cut edge is measured as posed each frame (`_edge`), not guessed:
     a guess showed you the inside of a thigh in mid-stride. The check looks for it at the widest view, walking and jumping.
+  - The slant shears the boots a little. Along the boot it reads as the angle you look from; across it, the boots look stretched. So in a sidestep
+    the legs turn only `TURN` from where you look, and the feet pass `WIDE` apart. Backwards, `Gait.back` plays the step in reverse (toes down
+    behind, heel off in front), which keeps the reach, and so the slant, what it is walking forward.
+  - Her long hair turns by height alone between the coat and the cheeks (`TripoSkin._long_hair`). Smoothing it along its surface tore its folds open.
   - At the wheel, in your own eyes, the head and the forearms are shrunk away (`CarCockpit.GONE`: the body is one skinned surface) and the first-person
     mittens hold the rim. From any other camera (`_own`) those are hidden and the body's own arms reach for it, sat a little further forward.
   - Pictures: `-- --inn --keeper-shots <dir> [--grandson]` (`tools/keeper_shots.gd`).

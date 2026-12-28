@@ -39,7 +39,7 @@ func _walk_film() -> void:
 	player.set_physics_process(true)
 	for pitch in [-1.0, -1.3]:
 		for way in [["fwd", ["forward"]], ["right", ["right"]], ["left", ["left"]], ["back", ["back"]], ["diag", ["back", "right"]]]:
-			player.global_position = inn.to_global(Vector3(-2, 0.3, 14.0 if way[0] in ["fwd", "right", "left"] else 10.5))
+			player.global_position = inn.to_global(Vector3(-2, 0.3, 19.0 if way[0] == "back" else 14.0))
 			player.rotation.y = PI
 			player.cam.rotation.x = pitch
 			player.body._back = 0.0
@@ -81,6 +81,18 @@ func _hair_film() -> void:
 			await wait(0.2)
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(dir.path_join("hair_%s_%d_%d.png" % [v[0], roundi(turn.x * 100), roundi(turn.y * 100)]))
+	for hat in Wardrobe.HATS[Wardrobe.who()]:   # each hat is a model of its own
+		player.body.wear = {"hat": hat}
+		player.body.redress()
+		for v in [["left", Vector3(-1.9, 1.5, -0.2)], ["behind", Vector3(0.5, 1.6, 1.9)]]:
+			cam.look_at_from_position(player.to_global(v[1]), player.to_global(Vector3(0, 1.32, 0)))
+			await wait(0.3)
+			player.body.head.rotation = Vector3(0, -0.75, 0)
+			await wait(0.2)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("hat_%s_%s.png" % [hat if hat != "" else "own", v[0]]))
+	player.body.wear = null
+	player.body.redress()
 	player.body.head.rotation = Vector3.ZERO
 	player.body.qa_whole = false
 	player.hands.set_shown(true)
