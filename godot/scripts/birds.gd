@@ -286,7 +286,7 @@ func go_away(b: Bird, fast: bool) -> void:   # into the trees past the fence, on
 	fly(b, [b.away_at.x, b.away_at.y, b.away_at.z], "away", fast)
 
 
-func wings(b: Bird, open: float, flap: float) -> void:   # open 0..1 lays the folded wing flat and swings it out; flap > 0 raises it
+static func wings(b: Bird, open: float, flap: float) -> void:   # open 0..1 lays the folded wing flat and swings it out; flap > 0 raises it
 	b.open = open
 	b.flap = flap
 	for pair in [[b.wl, 1.0], [b.wr, -1.0]]:

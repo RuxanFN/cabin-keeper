@@ -28,6 +28,7 @@ Two people build this game, each with their own Claude. The shared copy is the p
 - Keep pull requests small and merge them soon. Long-lived branches end in merge conflicts.
 - Handing off mid-task (usage ran out, end of day): commit the work in progress to the branch, push it, and say in the PR description what is done and what is left.
 - Anything the other person's Claude must know goes in this file. Personal Claude memory does not sync between machines.
+- **The wish list (Christian, 2026-12-27): `docs/Notes/Wish list.md`** is the current to-do list. Read it at the start of a session. Delete an item in the same pull request that finishes it, and say so in the description, so the other Claude knows it is done. New requests go on it too.
 - Never commit build output (`dist/`), `node_modules/`, save backups, or secrets.
 
 ## Roadmap
