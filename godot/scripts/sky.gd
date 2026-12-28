@@ -23,7 +23,6 @@ const ROAD_NEAR := 40.0       ## metres from the inn where the road look starts.
 const ROAD_FAR := 110.0       ## ...and where it is full
 const ROAD_FOG := 0.16        ## fog density factor out on the road
 const GOLD_LIGHT := Color(0xff8f4cff)
-const GOLD_SKY := Color(0xf58a78ff)    ## the horizon at golden hour
 const GOLD_TOP := Color(0x6a62b4ff)    ## pink-blue high up
 const HEMI_NIGHT := Color(0x34446aff)
 const HEMI_DAY := Color(0xa8c0deff)
@@ -350,13 +349,13 @@ func update_sky(t: float) -> void:
 	var sy := sun_direction(h).y
 	ride_k = 1.0 if GameState.arriving else 0.0
 	day_k = smoothstep(0.0, 0.18, sy) * ride_k
-	var high := day_k * smoothstep(0.15, 0.45, sy)
+	var high := smoothstep(0.15, 0.45, sy)
 	top = top.lerp(DAY_TOP.srgb_to_linear(), high)
 	hor = hor.lerp(DAY_HOR.srgb_to_linear(), high)
 	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k
 	if gold > 0.0:   # warm horizon, pink-blue overhead (fog and far peaks take the horizon colour)
-		hor = hor.lerp(GOLD_SKY.srgb_to_linear().lerp(DAY_GOLD_SKY.srgb_to_linear(), ride_k) * 1.05, gold * 0.5)
-		top = top.lerp(GOLD_TOP.srgb_to_linear().lerp(DAY_GOLD_TOP.srgb_to_linear(), ride_k), gold * 0.45)
+		hor = hor.lerp(DAY_GOLD_SKY.srgb_to_linear() * 1.05, gold * 0.5)
+		top = top.lerp(DAY_GOLD_TOP.srgb_to_linear(), gold * 0.45)
 	if road_k > 0.0:   # night: the horizon lifts a little so ridges read against it
 		hor = hor.lerp(hor * 1.9 + Color(0.02, 0.03, 0.06, 0.0), road_k * (1.0 - gold) * (1.0 - smoothstep(0.0, 0.3, sy)))
 	# overcast: the sky goes to a flat grey of the same brightness

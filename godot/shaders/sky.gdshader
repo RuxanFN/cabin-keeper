@@ -89,7 +89,7 @@ vec3 aurora(vec3 v, float t) {
 }
 
 
-// Clouds, day and night. A cumulus slab 1.4 to 2.8 km up, raymarched in 16 steps, finer inside a cloud (capped at 6 km of slab, so low rays
+// Clouds, day and night. A cumulus slab 1.4 to 2.8 km up, raymarched in 28 steps, finer inside a cloud (capped at 6 km of slab, so low rays
 // never smear into streaks). Where the clouds are: wide clusters times single 2 km clouds, domain-warped so they never line
 // up, with a little extra cover overhead so looking up always finds some. The billows are carved out of that cover by a
 // warped 3-octave noise (rounded lobes, flat bases, big clouds tower), and the finest octaves fray the edges. Each step is
@@ -105,29 +105,32 @@ float vnoise3(vec3 p) {
 const float CB = 1400.0;   // cloud base and top, m
 const float CT = 2800.0;
 
+float puff(vec3 p) { return abs(vnoise3(p) * 2.0 - 1.0); }   // round lobes with creases between them
+
 float cloud_density(vec3 p, float t, int oct) {
 	vec3 w = vec3(t * 4.0, -t * 0.5, t * 1.6);   // drift with the wind, and boil slowly
+	p.x += 37000.0;   // the noise is the same with x and z swapped: keep that mirror line far from the valley
 	vec2 g = p.xz + w.xz;
 	g += (vec2(vnoise3(vec3(g * 0.0002, 1.0)), vnoise3(vec3(g * 0.0002, 7.0))) - 0.5) * 900.0;   // warp: no rows, no grid
 	float clump = vnoise3(vec3(g * 0.00011, 3.0));
 	float cell = vnoise3(vec3(g * 0.00048, 11.0)) * 0.7 + vnoise3(vec3(g * 0.0011, 17.0)) * 0.3;
-	float cov = cell * 0.7 + clump * 0.5 + (1.0 - smoothstep(600.0, 3200.0, length(p.xz))) * 0.05;   // a little more overhead
+	float cov = cell * 0.7 + clump * 0.5 + (1.0 - smoothstep(600.0, 3200.0, length(p.xz - vec2(37000.0, 0.0)))) * 0.05;   // a little more overhead
 	float lo = 0.84 - uCover * 0.3;
 	cov = smoothstep(lo, lo + 0.18, cov);   // gaps of clear sky between them
 	if (cov <= 0.0) return 0.0;
 	float h = clamp((p.y - CB) / (CT - CB), 0.0, 1.0);
 	float top = 0.28 + 0.72 * cov;   // big clouds tower, small ones stay flat puffs
 	float shape = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(top * 0.4, top, h));
-	vec3 q = (p + w) * 0.0011;
+	vec3 q = (p + w) * 0.0015;
 	q += (vec3(vnoise3(q * 1.3 + 4.0), vnoise3(q * 1.3 + 9.0), vnoise3(q * 1.3 + 15.0)) - 0.5) * 0.35;
-	float b = vnoise3(q) * 0.5 + vnoise3(q * 2.3 + 5.1) * 0.35 + vnoise3(q * 5.1 + 1.7) * 0.15;   // lumpy lobes on the outline
-	b = smoothstep(0.2, 0.8, b);
-	float d = cov * shape - (1.0 - b) * 0.75;   // the noise carves rounded lobes out of the cover
+	float b = puff(q) * 0.5 + puff(q * 2.1 + 5.1) * 0.32 + puff(q * 4.3 + 1.7) * 0.18;   // cauliflower heads, big and small
+	b = smoothstep(0.02, 0.6, b);
+	float d = cov * shape - (1.0 - b) * 0.6;   // the noise carves rounded lobes out of the cover
 	if (oct > 1 && d > 0.0) {   // fray the edges, never the cores
 		float e = vnoise3(q * 6.0 + 2.0) * 0.65 + vnoise3(q * 13.0 + 7.3) * 0.35;
 		d -= e * 0.16 * (1.0 - clamp(d * 5.0, 0.0, 1.0));
 	}
-	return clamp((d - 0.04) * 8.0, 0.0, 1.0);   // no thin veils: a cloud or clear sky
+	return clamp((d - 0.03) * 3.5, 0.0, 1.0);   // no thin veils: a cloud or clear sky
 }
 
 float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.0796; }
@@ -136,14 +139,14 @@ float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * 
 vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis, float jit) {
 	if (v.y < 0.012 || vis <= 0.0) return vec4(0.0);
 	float t0 = CB / v.y, t1 = min(CT / v.y, t0 + 6000.0);
-	float dt = (t1 - t0) / 16.0;
+	float dt = (t1 - t0) / 28.0;
 	float s = t0 + dt * jit, st = dt;
 	bool inside = false;
 	float trans = 1.0;
 	vec3 light = vec3(0.0);
 	float cs = dot(v, L);
 	float phase = 0.6 + hg(cs, 0.5) * 1.2 + hg(cs, -0.2) * 0.4;   // soft forward glow round the light, a little back-scatter
-	for (int i = 0; i < 32 && s < t1; i++) {
+	for (int i = 0; i < 44 && s < t1; i++) {
 		vec3 p = v * s;
 		float d = cloud_density(p, t, 2);
 		if (d > 0.01 && !inside) {   // the first touch: back to the cloud's own surface, or each pixel's dither shows as hatching
@@ -153,7 +156,7 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 				float mid = (lo + hi) * 0.5;
 				if (cloud_density(v * mid, t, 2) > 0.01) hi = mid; else lo = mid;
 			}
-			st = dt * 0.25;
+			st = dt * 0.4;
 			s = hi + st * 0.5;
 			p = v * s;
 			d = cloud_density(p, t, 2);
@@ -163,9 +166,8 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 		}
 		if (d > 0.01) {
 			float sh = 0.0;
-			for (int k = 1; k < 5; k++) sh += cloud_density(p + L * (float(k) * 130.0), t, 1);
-			float beer = exp(-sh * 2.4);
-			beer = mix(beer, smoothstep(0.12, 0.6, beer), 0.5);   // a firmer light/shade line: painted, not airbrushed
+			for (int k = 1; k < 5; k++) sh += cloud_density(p + L * (float(k * k) * 40.0), t, 1);
+			float beer = max(exp(-sh * 1.3), 0.45 * exp(-sh * 0.35));   // what goes in comes out again elsewhere: no black holes
 			float powder = 1.0 - exp(-d * 4.0);
 			float h = clamp((p.y - CB) / (CT - CB), 0.0, 1.0);
 			vec3 sc = Lcol * beer * phase * mix(1.0, powder, 0.35) * mix(0.55, 1.0, h) + mix(shade, amb, h * h) * mix(0.75, 1.0, powder) * (1.0 - 0.3 * d * (1.0 - h));   // cool shade underneath, sky light on top
@@ -177,11 +179,11 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 		s += st;
 	}
 	// wisps high above: patchy, warped, only gently drawn out along the wind, never long streaks
-	vec2 cq = (v.xz * (8000.0 / v.y) + vec2(t * 9.0, t * 3.0)) * 0.00016;
-	cq += (vec2(vnoise3(vec3(cq * 1.7, 40.0)), vnoise3(vec3(cq * 1.7, 47.0))) - 0.5) * 1.1;
+	vec2 cq = (v.xz * (8000.0 / v.y) + vec2(t * 9.0, t * 3.0)) * 0.00016 + vec2(9.0, 0.0);
+	cq += (vec2(vnoise3(vec3(cq * 1.7, 40.0)), vnoise3(vec3(cq * 1.7, 47.0))) - 0.5) * 0.55;
 	float pk = smoothstep(0.55, 0.75, vnoise3(vec3(cq * 0.35, 50.0)));
-	float ci = vnoise3(vec3(cq.x * 1.2, cq.y * 2.2, 20.0)) * 0.65 + vnoise3(vec3(cq.x * 3.1, cq.y * 5.3, 31.0)) * 0.35;
-	ci = smoothstep(0.52, 0.8, ci) * pk * 0.32 * smoothstep(0.03, 0.3, v.y);
+	float ci = vnoise3(vec3(cq.x * 1.2, cq.y * 2.2, 20.0)) * 0.5 + vnoise3(vec3(cq.x * 3.1, cq.y * 7.3, 31.0)) * 0.3 + vnoise3(vec3(cq.x * 6.0, cq.y * 17.0, 12.0)) * 0.2;
+	ci = smoothstep(0.52, 0.8, ci) * pk * 0.2 * smoothstep(0.03, 0.3, v.y);
 	light += trans * ci * (Lcol * 0.5 + amb * 0.75);
 	trans *= 1.0 - ci;
 	float far = (1.0 - smoothstep(7000.0, 19000.0, t0)) * smoothstep(0.012, 0.1, v.y) * vis;   // into the haze with distance
@@ -249,14 +251,14 @@ void sky() {
 		float day = smoothstep(-0.12, 0.08, sy);
 		vec3 sunC = mix(vec3(1.0, 0.98, 0.95), vec3(1.0, 0.9, 0.78), 1.0 - smoothstep(0.25, 0.75, sy));
 		sunC = mix(sunC, vec3(1.0, 0.62, 0.52), 1.0 - smoothstep(0.0, 0.22, sy));
-		sunC = mix(sunC, vec3(0.8, 0.42, 0.62), 1.0 - smoothstep(-0.1, 0.0, sy));
+		sunC = mix(sunC, vec3(0.9, 0.46, 0.42), 1.0 - smoothstep(-0.1, 0.0, sy));
 		float dusk = 1.0 - smoothstep(0.02, 0.3, sy);
 		vec3 skyA = mix(uTop, uHor, 0.5);
-		vec3 shadeDay = mix(skyA * 0.55 + vec3(0.03, 0.04, 0.06), vec3(0.36, 0.3, 0.5) * (0.4 + 0.6 * day), dusk);
+		vec3 shadeDay = mix(skyA * 0.55 + vec3(0.03, 0.04, 0.06), vec3(0.33, 0.35, 0.5) * (0.4 + 0.6 * day), dusk);
 		shadeDay = mix(shadeDay, vec3(0.42, 0.5, 0.6), uDay);
 		vec3 moonC = vec3(0.1, 0.11, 0.18) * (0.35 + 0.65 * illum) * smoothstep(-0.05, 0.1, uMoon.y);
 		vec3 L = mix(uMoon, uSun, day);   // the light swings from moon to sun with no jump
-		vec3 Lcol = mix(moonC, sunC * 1.05, day);
+		vec3 Lcol = mix(moonC, sunC * mix(1.05, 1.7, uDay), day);
 		vec3 shade = mix(skyA, shadeDay, day);   // at night the clouds take the sky's own colour: no dark outline
 		vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
 		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3 * (1.0 - uAurora), 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
