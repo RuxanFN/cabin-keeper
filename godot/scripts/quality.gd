@@ -97,8 +97,9 @@ static func renderer(root: Viewport) -> void:
 	root.positional_shadow_atlas_size = size
 	var fog: int = [48, 48, 64, 96][pick("q_fog")]
 	RenderingServer.environment_set_volumetric_fog_volume_size(fog, fog)
-	# High matches project.godot: SSAO High, SSIL Medium (the arguments after the first are the engine defaults)
-	RenderingServer.environment_set_ssao_quality(maxi(pick("q_ssao"), 1), true, 0.5, 2, 50.0, 300.0)
+	# High matches project.godot: SSAO Ultra at full resolution (at half it was a smudge), SSIL Medium (the last arguments are the engine defaults)
+	var ao := pick("q_ssao")
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_ULTRA if ao == 3 else maxi(ao, 1), ao < 3, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(pick("q_ssil") - 1, 0), true, 0.5, 4, 50.0, 300.0)
 	var aa := pick("q_aa")
 	root.msaa_3d = Viewport.MSAA_4X if aa == 2 else Viewport.MSAA_DISABLED   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
