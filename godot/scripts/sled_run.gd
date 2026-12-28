@@ -270,8 +270,8 @@ func _light(color: Color, energy: float, reach: float) -> OmniLight3D:
 	light.omni_range = reach
 	light.omni_attenuation = 1.4
 	light.distance_fade_enabled = true
-	light.distance_fade_begin = 55.0
-	light.distance_fade_length = 15.0
+	light.distance_fade_begin = PerfTune.FAR
+	light.distance_fade_length = PerfTune.FAR
 	return light
 
 

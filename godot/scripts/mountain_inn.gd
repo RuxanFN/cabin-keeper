@@ -573,6 +573,8 @@ func _check_pass2() -> void:
 	if sills != 3 or heads != 3:
 		bad = "window snow: %d sills, %d lintels (want 3 and 3)" % [sills, heads]
 	if bad == "":
+		bad = inn.dress.window_blocked()
+	if bad == "":
 		bad = _models_missing()
 	if bad == "":
 		bad = _yard.get_script().check_slices()

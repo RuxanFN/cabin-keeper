@@ -913,17 +913,6 @@ static func _rel(n: Node3D, top: Node3D) -> Transform3D:
 const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "CuffCream", "CuffStripeRed", "CuffDark", "SleeveWoolRed"]
 
 
-## The room's wool (quilts, rugs, cushions, linen): the same grazing-edge sheen as the mittens, a little softer.
-const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "QuiltTrim", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
-	"CotBlanket", "Stripe", "Canvas"]
-
-
-static func wool(c: BaseMaterial3D) -> void:
-	c.rim_enabled = true
-	c.rim = 0.3
-	c.rim_tint = 0.7
-
-
 static func cloth(c: BaseMaterial3D) -> void:
 	c.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if c.resource_name in CLOTH:

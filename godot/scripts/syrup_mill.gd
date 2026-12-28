@@ -209,8 +209,8 @@ func _light(at: Vector3, energy: float, reach: float, c := Color(1.0, 0.80, 0.55
 	l.light_energy = energy
 	l.omni_range = reach
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = 60.0
-	l.distance_fade_length = 15.0
+	l.distance_fade_begin = PerfTune.FAR
+	l.distance_fade_length = PerfTune.FAR
 	add_child(l)
 	return l
 

@@ -24,7 +24,6 @@ static func swap_pillows(root: Node3D, mat_name: String, spots: Array) -> void:
 	pm.vertex_color_use_as_albedo = true
 	pm.vertex_color_is_srgb = true
 	pm.roughness = 1.0
-	Hands.wool(pm)
 	for s in spots:
 		var pl := MeshInstance3D.new()
 		pl.name = "PuffedPillow"
