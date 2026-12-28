@@ -188,7 +188,6 @@ func prepare_zone() -> void:
 	_spray(far)
 	var v := (models.VISTA as PackedScene).instantiate()
 	far.add_child(v)
-	var ridges := []
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
 		if mi.name.begins_with("Vista_fog") or mi.name.begins_with("Vista_bay"):   # the glowing haze bands read as a wall in the distance (Kevin, 2026-12-11): gone
 			mi.free()
@@ -201,12 +200,7 @@ func prepare_zone() -> void:
 			add_child(Lake.new(lm, mi.mesh, village.posts()))   # its waves (lake.gd)
 		else:
 			_vista(mi, 0.05)
-			if mi.name.begins_with("Vista_ridge"):
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # hundreds of metres off, past the 45 m the shadows reach; their boxes put them in every shadow map
-				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
-				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
-				if li in ["Q", "M"]:   # the high pass's and the mine's mountains; the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
-					mi.create_trimesh_collision()
+	_ranges(far)
 	v.find_child("Village_paths", true, false).free()   # stone now, laid along it (build_village_stones.py)
 	add_child(solid_ground(models.VILLAGE_STONES.instantiate()))
 	add_child(solid_ground(banks))
@@ -231,7 +225,7 @@ func prepare_zone() -> void:
 ## outside them (and outside the town's ground) takes the height of the nearest terrain edge (a flood out from the edge,
 ## so the gaps beside the yard, round the town and round the corners fill too), rising APRON_RISE per metre toward
 ## the ranges, with drifts and dunes growing in over the first DUNE_IN m. It runs on under the nearest ring of ranges
-## (Vista_ridge0, the postcard range P and the pass's peaks Q); its collider climbs their slopes: the keeper walks out to real mountains, never to an edge or an invisible wall. Its edge vertices tuck UNDER m under the
+## (Vista_ridge0 and the snow under the pass's and the mine's peaks); its collider climbs their slopes: the keeper walks out to real mountains, never to an edge or an invisible wall. Its edge vertices tuck UNDER m under the
 ## terrain's own so no crack shows. HillSnow material (SnowLook's ground look), a heightmap collider, and SnowTrails
 ## fields for it and the far hillside, so they take prints. Built on the worker thread; the fields go in at _ready.
 const APRON_GR := 8.0
@@ -382,7 +376,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	var rh := PackedFloat32Array()
 	rh.resize(n)
 	rh.fill(NAN)
-	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeP", "Vista_ridgeQ", "Vista_ridgeM"]):
+	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeQ", "Vista_ridgeM"]):
 		var rxf := _local_xf(rm)
 		var rmesh := (rm as MeshInstance3D).mesh
 		for si in rmesh.get_surface_count():
@@ -550,8 +544,39 @@ func _local_xf(n: Node3D) -> Transform3D:
 	return xf
 
 
-const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0, "Q": 80.0, "M": 72.0}   ## each range's height (build_road.py massif)
-const MASSIF_TINT := {"1": 0.15, "2": 0.33, "3": 0.5}   ## each range's haze toward the sky
+const PEAK_MAPS := "res://assets/models/peaks/%s.png"   ## trace_peaks.py: each kind's snow, hollows and rock, and (_n) which way it faces
+const FAR_ROW := 1150.0   ## metres from the valley's middle: the mountains past this stand in the second row, hazed toward the sky
+
+## The mountains (build_ranges.py): one mesh and one set of maps a kind, and the snowfields between them. Only the high pass's (Q) and the
+## mine's (M) are solid: you can walk to those. The apron's collider climbs the near hills (Vista_ridge0).
+func _ranges(far: Node3D) -> void:
+	var r: Node3D = models.RANGES.instantiate()
+	far.add_child(r)
+	var mats := {}
+	for mi: MeshInstance3D in r.find_children("Vista_*", "MeshInstance3D", true, false):
+		var n := String(mi.name)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # hundreds of metres off, past the 45 m the shadows reach; their boxes put them in every shadow map
+		var close := n.begins_with("Vista_peakQ") or n.begins_with("Vista_peakM") or n.begins_with("Vista_ridgeQ") or n.begins_with("Vista_ridgeM")
+		if close:
+			mi.create_trimesh_collision()
+		var kind := mi.mesh.surface_get_material(0).resource_name
+		var back := Vector2(mi.position.x - 50.0, mi.position.z - 330.0).length() > FAR_ROW
+		var key := [kind, close, back]
+		if not mats.has(key):
+			var m := ShaderMaterial.new()
+			m.shader = VISTA_SHADER
+			m.render_priority = VISTA_PRIORITY
+			m.set_shader_parameter("massif", 1.0)
+			m.set_shader_parameter("massif_h", 90.0 if close else (600.0 if back else 420.0))
+			m.set_shader_parameter("foot_lo", 30.0 if close else 10.0)
+			m.set_shader_parameter("foot_hi", 55.0 if close else 90.0)
+			m.set_shader_parameter("far_tint", 0.3 if back else 0.0)
+			if kind.begins_with("Peak_"):
+				m.set_shader_parameter("mapped", true)
+				m.set_shader_parameter("peak_tex", load(PEAK_MAPS % kind.trim_prefix("Peak_")))
+				m.set_shader_parameter("peak_n", load(PEAK_MAPS % (kind.trim_prefix("Peak_") + "_n")))
+			mats[key] = m
+		mi.set_surface_override_material(0, mats[key])
 
 ## Rocks along the wild rivers' banks (build_road.py PropAt_wrock1..3), one MultiMesh a kind.
 func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
@@ -636,7 +661,7 @@ func _spray(far: Node3D) -> void:
 	FallsSpray.on(by.call("VFallsWater"), by.call("VPool"), 1.0, 7.0, 95.0, -5.0, true)
 
 
-## The clay rock every mountain is made of (build_mountain_rock.py).
+## The clay rock of the falls' mountain's bare ribs (build_mountain_rock.py).
 func _clay_rock(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("rock_tex", ROCK_TEX)
 	m.set_shader_parameter("rock_n", ROCK_N)
@@ -666,15 +691,6 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("fade", 1.0)
 				elif src.resource_name == "TrailSnow":
 					m.set_shader_parameter("fade", 2.0)
-				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow baked in Blender (build_mountains.py), no night fog, haze only at the feet
-					var li := src.resource_name.trim_prefix("Massif")
-					var h: float = MASSIF_H[li]
-					m.set_shader_parameter("massif", 1.0)
-					m.set_shader_parameter("massif_h", h)
-					_clay_rock(m)
-					m.set_shader_parameter("foot_lo", 10.0 if li not in ["Q", "M"] else 30.0)   # the pass's peaks stand on its flank, 15-40 m up
-					m.set_shader_parameter("foot_hi", h * 0.45 if li not in ["Q", "M"] else 55.0)
-					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
 				if src.albedo_texture:   # baked clay
 					m.set_shader_parameter("clay", 1.0)
 					m.set_shader_parameter("tex", src.albedo_texture)
@@ -1133,13 +1149,35 @@ func shot_list() -> Array:
 			["p_hut.png", hut + Vector3(-5.5, 2.2, -6.5), hut + up * 1.6, 4.2],
 			["p_hut_door.png", hut + (top - hut).normalized() * 4.0 + up * 1.4, hut + up * 1.3, 4.5],
 			["p_cross.png", cross + (top - cross).normalized() * 4.0 + up * 1.8, cross + up * 1.6, 4.8],
-			["p_peaks.png", top + up * 1.7, top + Vector3(-100.0, 30.0, 0.0), 4.9],   # the peaks round the saddle (Vista_ridgeQ)
+			["p_peaks.png", top + up * 1.7, top + Vector3(-100.0, 30.0, 0.0), 4.9],   # the peaks round the saddle (Vista_peakQ_*)
 		]
 		for i in pass_views.size():
 			var v: Array = view.call(i, -1.0 if i == pass_views.size() - 1 else 1.0)   # the saddle's empty faces on along the road: its view is back down
 			shots.append(["p_view%d.png" % i, v[0], v[1], 5.1 + i * 0.3])
 		shots.append(["p_from_road.png", path[160] + up * 1.8, top + up * 10.0, 6.2])   # the mountain from the main road
 		return shots
+	if "--ranges" in OS.get_cmdline_user_args():   # the mountains (build_ranges.py): over the lake, along the drive, all the way round from the inn and the road, and up close
+		var out := []
+		var add := func(n: String, from: Vector3, to: Vector3) -> void: out.append(["g_%s.png" % n, from, to, 1.5 + out.size() * 0.2])
+		add.call("lake", bench.origin + up * 1.7, bench.origin + Vector3(100.0, 16.0, -4.0))
+		add.call("falls", path[128] + up * 1.8, Vector3(500, 130, 660))
+		add.call("falls2", path[170] + up * 1.8, Vector3(520, 130, 640))
+		for i in 4:
+			var d := Vector3(sin(i * PI / 2.0), 0.12, cos(i * PI / 2.0))
+			add.call("inn%d" % i, Vector3(0, 9, 14), Vector3(0, 9, 14) + d * 100.0)
+			add.call("mid%d" % i, path[150] + up * 9.0, path[150] + up * 9.0 + d * 100.0)
+		add.call("town", town_at * Vector3(-20, 3, 0), town_at * Vector3(60, 14, 0))
+		add.call("town_back", town_at * Vector3(20, 3, 0), town_at * Vector3(-60, 14, 0))
+		if not pass_path.is_empty():
+			var t: Vector3 = pass_path[pass_path.size() - 1]
+			add.call("pass_w", t + up * 1.7, t + Vector3(-100, 30, 0))
+			add.call("pass_n", t + up * 1.7, t + Vector3(-60, 26, -80))
+			add.call("pass_s", t + up * 1.7, t + Vector3(-50, 26, 90))
+			add.call("pass_e", t + up * 1.7, t + Vector3(100, 8, 0))
+			add.call("pass_far", path[160] + up * 1.8, t + up * 25.0)
+		add.call("mine", Vector3(-185, 34, 480), Vector3(-300, 60, 540))
+		add.call("high", Vector3(60, 180, 250), Vector3(500, 120, 560))
+		return out
 	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
 		var pl := get_node_or_null("PeakLife") as PeakLife
 		var peaks := []

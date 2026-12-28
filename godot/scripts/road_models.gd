@@ -2,7 +2,8 @@ extends Node
 ## The road's heavy models, on a node of its scene. Preload none of them in a script with a class_name: the curtain's own process
 ## (curtain_show.gd) reaches most of those through the loading screen's train, and held 2 GB of the card it never drew.
 
-const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
+const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake and its shore
+const RANGES := preload("res://assets/models/ranges.glb")     ## build_ranges.py: the mountains, and the snowfields they stand in
 const VILLAGE := preload("res://assets/models/clay_village.glb")   ## build_falls_village.py
 const VILLAGE_CLIFFS := preload("res://assets/models/village_cliffs.glb")   ## build_village_cliffs.py
 const VILLAGE_BOWL := preload("res://assets/models/village_bowl.glb")   ## build_village_bowl.py: the same rock round the rest of the bowl
