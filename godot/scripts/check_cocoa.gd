@@ -181,7 +181,7 @@ func _run(host: Node) -> String:
 		return "F did not drink the cocoa (cup=%s body=%s)" % [n.cup, n.body]
 	n["body"] = b0
 	# ---- the cookies: roll the dough out, cut six (one a star), bake, take them out golden, ice them
-	_stand(Cocoa.KIT_AT + Vector3(1.0, -0.76, 0))
+	_stand(Cocoa.KIT_AT + Vector3(0.3, -0.76, 1.1))
 	_player.rotation.y = PI / 2
 	bad = _use(_c.dough_use, "E: make cookie dough")
 	if bad != "":
@@ -264,7 +264,7 @@ func _run(host: Node) -> String:
 		return "the stars did not come out of the oven as stars (%s)" % n.get("cookieShapes")
 	_hold("cookies")
 	n.cookieShapes[2] = Cocoa.cookie_shape(_guest)   # the one the stub guest loves, to be iced
-	_stand(Cocoa.KIT_AT + Vector3(1.0, -0.76, 0))
+	_stand(Cocoa.KIT_AT + Vector3(0.3, -0.76, 1.1))
 	_player.rotation.y = PI / 2
 	bad = _use(_c.dough_use, "E: ice the cookies")
 	if bad != "":

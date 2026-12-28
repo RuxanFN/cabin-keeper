@@ -7,9 +7,9 @@ extends Node3D
 
 const SKILLET_AT := Vector3(-0.25, 0.135, -2.17)
 const FORK_AT := Vector3(1.30, 0.135, -2.17)
-const BREAD_AT := Vector3(-3.60, 0.86, -2.32)
-const BOWL_AT := Vector3(-3.535, 0.882, -2.32)   ## where the dough rises, clear of the rolling pin
-const PIE_AT := Vector3(-3.55, 0.86, -2.05)
+const BREAD_AT := Vector3(-3.13, 0.86, -2.47)
+const BOWL_AT := Vector3(-3.13, 0.882, -2.405)   ## where the dough rises, clear of the rolling pin
+const PIE_AT := Vector3(-3.55, 0.86, -2.25)
 const COFFEE_AT := Vector3(-3.70, 0.86, -2.70)
 const RISE := 25.0            ## seconds for the dough to rise by a going fire
 const IN_HAND := 1.0          ## a plate's size in your hands (held things are near the eye)

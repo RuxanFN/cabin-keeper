@@ -25,9 +25,9 @@ const PLACES := [
 	["inside:In_mugshelf", Vector3(-3.46, 1.36, -2.95), 0.0, Vector3(0.88, 1, 1), "", false],
 	["inside:In_panrail", Vector3(-3.95, 1.68, -2.32), PI / 2, U, "", false],
 	["inside:In_rugrunner", Vector3(-2.72, 0, -1.45), PI / 2, U, "", false],
-	["treats:Treat_breadset", Treats.BREAD_AT, PI / 2, U, "bread", false],
+	["treats:Treat_breadset", Treats.BREAD_AT, 0.0, U, "bread", false],
 	["treats:Treat_pieset", Treats.PIE_AT, PI / 2, U, "pie", false],
-	["treats:Treat_cookieset", Cocoa.KIT_AT, PI / 2, U, "cookies", false],
+	["treats:Treat_cookieset", Cocoa.KIT_AT, 0.0, U, "cookies", false],
 	["treats:Treat_mill", Treats.COFFEE_AT + Vector3(-0.06, 0, -0.08), 0.6, U, "coffee", false],
 	["treats:Treat_drip", Treats.COFFEE_AT + Vector3(0.12, 0, 0.06), 0.8, U, "coffee", false],
 	# the hearth: the fire, the rug and the two chairs share one middle line, x 0

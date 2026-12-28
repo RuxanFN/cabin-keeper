@@ -241,7 +241,7 @@ func _add(k: String) -> String:
 ## Chops the basket at the block (`well`: on every notch), as the mouse and clicks do.
 func _chop(well := true) -> String:
 	var n: Dictionary = GameState.n
-	_stand(Cooking.BLOCK_AT + Vector3(0.25, -0.76, 1.0))
+	_stand(Cooking.BLOCK_AT + Vector3(1.0, -0.76, 0))
 	var p := _c.block_use.prompt_for(_player)
 	if not p.begins_with("E: chop the ingredients"):
 		return "no chop prompt at the block (got '%s')" % p

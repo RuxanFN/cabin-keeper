@@ -13,7 +13,7 @@ const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
 const STIR_ROCK := 0.35   ## m/s2 the ladle leans on the hanging pot
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
-const BLOCK_AT := Vector3(-3.20, 0.86, -2.60)   ## the chopping board, on the counter beside the pantry
+const BLOCK_AT := Vector3(-3.50, 0.86, -1.83)   ## the chopping board, on the counter between the sink and the tea towel (Kevin, 2026-12-28)
 const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
 const VIEW_FOV := 40.0
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
@@ -57,12 +57,12 @@ func _ready() -> void:
 	block_use.label = func(): return _fmt(block_prompt())
 	block_use.used.connect(func(_p): _use_block())
 	_block_board = kitchen_part("Kitchen_board")
-	_block_board.position = BLOCK_AT + Vector3(0.05, 0, 0.02)
-	_block_board.rotation.y = 0.12
+	_block_board.position = BLOCK_AT + Vector3(-0.04, 0, -0.06)
+	_block_board.rotation.y = PI / 2 + 0.05
 	add_child(_block_board)
 	var knife := kitchen_part("Kitchen_knife")
-	knife.position = BLOCK_AT + Vector3(0.0, 0.0, 0.165)
-	knife.rotation.y = 0.06
+	knife.position = BLOCK_AT + Vector3(0.125, 0, 0)
+	knife.rotation.y = PI / 2 + 0.03
 	add_child(knife)
 	prep = PrepGame.new()
 	prep.cook = self
@@ -967,7 +967,7 @@ func _soup_shots(dir: String) -> void:
 		n["basket"] = list.duplicate()
 		n["veg"] = "soup" if "carrot" in list else "porridge"   # known or not
 		n["sel"] = "veg"
-		p.global_position = to_global(BLOCK_AT + Vector3(0.25, -0.76, 0.95))
+		p.global_position = to_global(BLOCK_AT + Vector3(0.95, -0.76, 0))
 		var bk: Vector3 = to_global(BLOCK_AT) - p.global_position
 		p.rotation.y = atan2(-bk.x, -bk.z)
 		p.cam.rotation.x = -0.75
