@@ -81,7 +81,7 @@ void fragment() {
 		ALPHA = band * smoothstep(0.0, 0.4, t) * smoothstep(1.0, 0.5, t);
 	} else if (massif > 0.0) {
 		// low-poly facets: light from the true face normal; snow from the smooth one, so it lies in fields and couloirs
-		vec3 fn = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+		vec3 fn = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)) + vec3(0.0, 0.0, 1e-12));   // never of length 0: that is NaN
 		fn = dot(fn, VERTEX) > 0.0 ? -fn : fn;
 		// light mostly from the facet, partly from the landform: flat-shaded, but one face of a mountain reads as one face
 		vec3 wf = normalize((INV_VIEW_MATRIX * vec4(fn, 0.0)).xyz);
@@ -89,7 +89,7 @@ void fragment() {
 		float day = smoothstep(0.1, 0.4, ck_alpen.y);   // the day look (Kevin, 2026-12-28: "super bright"): dimmer than the snow you stand on, a sunny and a blue side
 		float nz = vnoise(wp.xz * sc * 1.6) * 0.65 + vnoise(wp.xz * sc * 6.0) * 0.35;
 		float high = clamp(wp.y / massif_h, 0.0, 1.0);
-		vec3 map = mapped ? texture(peak_tex, UV).rgb : mc0.rgb;
+		vec3 map = mapped ? texture(peak_tex, UV).rgb : clamp(mc0.rgb, 0.0, 1.0);   // MSAA extrapolates it below 0 on sliver edges, pow() then gives NaN and the glow made a white star of that pixel
 		float open = clay > 0.0 ? 1.0 : map.g;
 		vec3 sn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		float side = smoothstep(0.35, 0.65, abs(sn.x) / (abs(sn.x) + abs(sn.z) + 1e-4));
@@ -138,7 +138,7 @@ void fragment() {
 			}
 			NORMAL = normalize((VIEW_MATRIX * vec4(wf, 0.0)).xyz);
 		}
-		vec3 rock = pow(rk.rgb, vec3(lift)) * (0.9 + 0.12 * vnoise(wp.xz * sc * 5.0));   // a little bluer up high
+		vec3 rock = pow(max(rk.rgb, vec3(0.0)), vec3(lift)) * (0.9 + 0.12 * vnoise(wp.xz * sc * 5.0));   // a little bluer up high
 		rock = mix(rock * vec3(1.0, 0.99, 1.01), rock * vec3(0.95, 0.99, 1.07), high);   // cool grey-blue, never tan
 		// wind-packed snow: long faint drifts across the prevailing wind (from the west)
 		vec2 wd = vec2(0.94, 0.34);

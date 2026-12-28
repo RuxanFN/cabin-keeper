@@ -16,7 +16,7 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
   Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head"),
   Prop_telescope ("ScopeEye" at the eyepiece), Prop_sauna ("SaunaDoor" hinge pivot, "SaunaSmoke", "SaunaSteam", "SaunaLamp"), Prop_doghouse, Prop_barrelsauna (2.0's sauna: the same named parts as Prop_sauna).
 """
-import bpy, math, os, sys, random
+import bpy, bmesh, math, os, sys, random
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'build_models.py'), encoding='utf8').read()
@@ -650,17 +650,29 @@ for sx in (-1, 1):
 # ---- natural detail for the yard: dry grass tufts poking up through the snow, and a fallen branch half buried.
 #      Each blade is a thin three-sided spike leaning out from the clump's middle; a low snow mound hides the base.
 GRASS, GRASSD, GRASSH = mat('GrassDry', 0xC2A564, .95), mat('GrassDryDark', 0x8C7442, .95), mat('GrassSeed', 0xD9C590, .9)
+def blade(name, base, a, lean, h, r, m):
+    """A dry grass blade: rises almost straight, then bows over outward (angle a) and thins to a point."""
+    out, side = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0)); vs, fs, p, seg = [], [], Vector(base), 5
+    for i in range(seg):
+        k = i / seg; t = lean * (.35 + 1.9 * k * k); w = r * (1 - .8 * k); d = out * math.sin(t) + Vector((0, 0, math.cos(t))); n = out * math.cos(t) - Vector((0, 0, math.sin(t)))
+        vs += [tuple(p + side * w), tuple(p + n * w * .45), tuple(p - side * w)]; p = p + d * (h / seg)
+        if i: b = 3 * i; fs += [(b - 3 + j, b - 3 + (j + 1) % 3, b + (j + 1) % 3, b + j) for j in range(3)]
+    vs.append(tuple(p)); b = 3 * (seg - 1); fs += [(b + j, b + (j + 1) % 3, 3 * seg) for j in range(3)]
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update(); me.materials.append(m)
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    return o, p
 def grass_tuft(name, x, n, h0, seed):
     gt = item(name, x); rnd = random.Random(seed)
     put(blob(name + 'Mound', [{'co': (x, 0, .0), 'r': .14, 'size': (1.3, 1.1, .35)}], SNOWW, res=.02, ratio=.45), gt)
     for i in range(n):
         a = i / n * 2 * math.pi + rnd.uniform(-.3, .3); t = rnd.uniform(.15, .55); h = h0 * rnd.uniform(.6, 1.15)
-        d = Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t))); base = Vector((x + math.cos(a) * .05, math.sin(a) * .05, .02))
-        put(cone('GrassBlade', .019, 0, h, base + d * (h / 2), GRASS if i % 3 else GRASSD, verts=3, rot=(0, t, a)), gt)
-        if i % 4 == 0: put(ico('GrassSeedHead', .012, base + d * (h + .01), GRASSH, scale=(1, 1, 2.2), sub=1, rot=(0, t, a)), gt)
+        k = rnd.uniform(.01, .06); base = Vector((x + math.cos(a) * k, math.sin(a) * k, .02))
+        b, tip = blade('GrassBlade', base, a, t, h * 1.12, .012, GRASS if i % 3 else GRASSD); put(b, gt)
+        if i % 5 == 0: put(ico('GrassSeedHead', .010, tip, GRASSH, scale=(1, 1, 2.2), sub=1, rot=(0, t, a)), gt)
     return gt
-grass_tuft('Prop_grassA', 43, 14, .32, 3)
-grass_tuft('Prop_grassB', 45, 9, .22, 7)
+grass_tuft('Prop_grassA', 43, 26, .32, 3)
+grass_tuft('Prop_grassB', 45, 17, .22, 7)
 x = 47
 br = item('Prop_branch', x)   # a fallen pine branch half in the snow, two side twigs and a few needle tufts
 BRK, NEED = mat('BranchBark', 0x4A3626, .95), mat('BranchNeedle', 0x2E4A34, .95)
