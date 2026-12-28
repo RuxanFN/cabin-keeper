@@ -23,7 +23,16 @@ TOWN_RUN = _falling(_line([(358, 640), (338, 634), (318, 640), (296, 634), (272,
 VILLAGE_RUN = _falling(_line([(364, 626), (350, 606), (338, 575), (320, 548), (308, 510), (286, 476), (280, 436), (262, 398), (258, 352), (240, 312), (232, 268), (210, 236), (203, 200), (194, 168), (176, 141), polar(V_ANG, 84), polar(V_ANG, 72.5)]), POOL_Y, V_LIP, .9)
 V_POOL, V_POOL_Y = (61.0, 7.0), -16.35              # the pool under the cliff: how far out from the lake's middle, its radius, its height
 VILLAGE_RIVER = _falling(_line([polar(V_ANG, 62), polar(V_ANG + 1.5, 53), polar(V_ANG - 1.5, 46), polar(V_ANG, 39), polar(V_ANG + 1.5, 32), polar(V_ANG - .5, 26.5), polar(V_ANG - 1, 22.5)], 1.0), V_POOL_Y, BASIN_FLOOR + .10, .85)
-RUNS = [(TOWN_RUN, 2.5), (VILLAGE_RUN, 2.8), (VILLAGE_RIVER, 2.0)]   # half widths at the waterline
+# the brook under the train's bridge (Kevin, 2026-12-28): from a spring at the foot of the eastern mountains, down the dip the land has there,
+# between two piers near the bridge's middle, into the river to the village. Its heights lie just under the land's own.
+SPRING_AT, SPRING_W, SPRING_Y = (476.0, 297.0), 4.6, 32.6
+_B = _line([(476, 297), (458, 290), (436, 284), (412, 281), (388, 272), (362, 262), (341, 268.5), (322.5, 281), (306, 291), (290, 288.5), (272, 284), (254, 287), (243, 292), (237.4, 295.5)])
+BRIDGE_RUN = np.column_stack([_B, np.interp(np.arange(len(_B)) / (len(_B) - 1), [0, .06, .2, .36, .5, .62, .72, .80, .90, 1], [32.6, 31.6, 29.3, 27.0, 25.2, 21.9, 20.2, 19.35, 18.95, 18.68])])
+# the carrot farm (build_village.py farm) by the river the brook runs into, where the ride's window has it in the middle for 8 s: its field and front to the train
+FARM_AT, FARM_Y, FARM_F = np.array([277.0, 365.0]), 22.2, np.array([.69, -.724])   # the middle of its level ground, that ground's height, the way it faces
+FARM_FRONT = FARM_AT - FARM_F * 2   # the house's front wall
+RUNS = [(TOWN_RUN, 2.5), (VILLAGE_RUN, 2.8), (BRIDGE_RUN, 2.0), (VILLAGE_RIVER, 2.0)]   # half widths at the waterline
+WILD = RUNS[:3]   # those with banks and rocks of build_road.py's
 def run_near(x, z):
     """(distance from the nearest wild river's middle, its water's height there, its half width)"""
     best = (1e9, 0.0, 1.0)

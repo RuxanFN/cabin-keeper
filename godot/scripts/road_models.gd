@@ -12,6 +12,7 @@ const HARBOUR := {
 	"harbour": preload("res://assets/models/village_harbour.glb"), "bait": preload("res://assets/models/village_bait.glb"),
 	"boat": preload("res://assets/models/village_boat.glb"), "netloft": preload("res://assets/models/village_netloft.glb"),
 	"smoke": preload("res://assets/models/village_smoke.glb"), "sauna": preload("res://assets/models/village_sauna.glb"),
+	"farm": preload("res://assets/models/village_farm.glb"),   ## the carrot farm under the train's bridge
 	"cota": preload("res://assets/models/village_cota.glb"), "cotb": preload("res://assets/models/village_cotb.glb"),
 	"cotc": preload("res://assets/models/village_cotc.glb"), "cotd": preload("res://assets/models/village_cotd.glb"),
 	"fire": preload("res://assets/models/village_fire.glb"), "trawler": preload("res://assets/models/village_trawler.glb"),

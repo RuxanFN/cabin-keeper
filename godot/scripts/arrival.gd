@@ -54,6 +54,7 @@ var _pools: Array[SpotLight3D] = []   ## and what the keeper's throw down
 var _windows: Array[OmniLight3D] = [] ## daylight just inside its windows
 var _reach := -1.0             ## how far the sun's shadows reached before the ride
 var _side: OmniLight3D         ## outside the keeper's window
+var _farm: Transform3D         ## the carrot farm by the river, in the road's space
 var _woods: Node3D             ## pines on the open snow along the way, for the ride only
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
@@ -113,6 +114,7 @@ func _ready() -> void:
 	player.global_transform = Transform3D(_station.basis * Basis(Vector3.UP, PI / 2.0), _station * WAY[-1])   # and the town shows, as it does whenever they are there (world.gd)
 	_make_train()
 	_plant_woods()
+	world.road.get_node("Life").pin = _farm.origin   # the farmer is out among the carrots as the train comes over
 
 
 ## The open snow under the bridge and along the snowfields, filled: groves of pines, big in the middle and small at the edge, with glades between
@@ -139,6 +141,8 @@ func _plant_woods() -> void:
 			var b := mi.global_transform * mi.get_aabb()
 			box = b if box.size == Vector3.ZERO else box.merge(b)
 		keep.append(box.grow(7.0))
+	_farm = world.road.props_at["fvfarm"][0]   # nor on the carrot farm, nor close before it, where they would hide it from the train
+	keep.append((world.road.global_transform * _farm) * AABB(Vector3(-15, -12, -13), Vector3(30, 40, 43)))
 	var grove := FastNoiseLite.new()   # where the woods are thick
 	grove.seed = 7
 	grove.frequency = 0.011
@@ -148,6 +152,10 @@ func _plant_woods() -> void:
 	var pines := {}
 	var others := {}   ## a mesh's name -> [Transform3D]
 	var stand := {}    ## 4 m cells taken, so no two trunks touch
+	for mi: MeshInstance3D in world.road.find_children("FallsRiver*", "MeshInstance3D", true, false):   # nor in the water
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var w := mi.global_transform * v
+			stand[Vector2i(floori(w.x / 4.0), floori(w.z / 4.0))] = Vector2(w.x, w.z)
 	for i in line.size():
 		for _n in WOODS:
 			var turn := rng.randf() * TAU
@@ -598,6 +606,8 @@ func _exit_tree() -> void:
 		NightClock.hold = -1.0
 		GameState.arriving = false
 	RenderingServer.global_shader_parameter_set("snow_dunes", 0.0)
+	if is_instance_valid(world.road):
+		world.road.get_node("Life").pin = null
 	if is_instance_valid(_woods):
 		_woods.queue_free()
 	if is_instance_valid(train):

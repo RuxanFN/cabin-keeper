@@ -272,6 +272,76 @@ if KEY in COTS:
         def _(c): leaf_wreath(c, .17)
 
 
+# ---------------------------------------------------------------- the carrot farm by the brook under the train's bridge (falls_course.py FARM_*)
+if KEY == 'farm':   # a red farmhouse, five rows of carrots before it, what they are pulled and carted with
+    W2, D, FL, H, SIZE = 2.9, 4.8, .45, 2.5, 4096; CARROT, CARROT2, TOPS = 0xF07F22, 0xC95A14, (0x4E8A3A, 0x3A7030, 0x6BA548)
+    wall, RIDGE, TOP = hut(S_, W2, D, H, FL, 47, FALU, 0x4E4540, (-1.3, 1.0, 2.05), [('x', 1.2, 0, 1.25, 1.4, 1.15), ('x', 0, 0, 3.45, .8, .9), ('y', 1.5, -1, 1.3, .85, 1.1), ('y', 3.4, -1, 1.3, .85, 1.1), ('y', 2.4, 1, 1.3, .85, 1.1), ('b', 0, 0, 1.3, .85, 1.1)], curtain=0xE0A62C, sills=('plant', 'cat', 'lamp', 'jar'), chim=(1.35, 3.3), doorcol=0x5F8C5A)
+    def carrot(c, at=(0, 0, 0), l=.42, r=.085, ax=0, az=0, tops=True):   # lying along its own -Z, its crown on `at`
+        with c.at(at, ax=ax, az=az):
+            c.lathe([(0, -l), (r * .28, -l * .86), (r * .72, -l * .45), (r, -.05), (r * .82, 0), (0, .015)], lambda x, y, z: mix(paint(len(x), CARROT), CARROT2, .6 * ss(np.sin(z * 95 + 1.5 * np.sin(np.arctan2(y, x) * 2)), .55, 1)), r=.012)
+            if tops: [c.line([(0, 0, 0), (.05 * math.cos(a), .05 * math.sin(a), .13), (.13 * math.cos(a), .13 * math.sin(a), .24)], .018, TOPS[i % 3], .008, n=3) for i, a in enumerate(np.linspace(0, 5, 5))]
+    X0, X1, ROWS = -2.4, 6.0, [-2.9 - 1.05 * k for k in range(5)]; rng = np.random.default_rng(12)
+    @piece('bed', 6, 1500, *[((X0 + X1) / 2, y, 0, 180 * (i % 2)) for i, y in enumerate(ROWS)])
+    def _(c):   # a ridge of dark earth, crumbly, snow left along its foot
+        L = (X1 - X0) / 2; h = lambda x, y: .22 * np.exp(-(y / .27) ** 2) * ss(L - np.abs(x), .0, .45) + .02 + .025 * noise(x, y, x * 0, 5) + .012 * noise(x, y, x * 0, 16)
+        c.P(lambda x, y, z: smax(smax(np.maximum(z - h(x, y), -.14 - z), np.abs(x) - L, .10), np.abs(y) - .47, .06), lambda x, y, z: mix(mix(paint(len(x), 0x5A3D29), 0x3E291B, ss(noise(x, y, z, 9), -.2, .9)), SNOW, .95 * ss(np.abs(y) + .06 * noise(x, y, z * 0, 3), .33, .40)), (-L - .05, L + .05, -.5, .5, -.15, .36), .02)
+    grown = [(x + rng.uniform(-.07, .07), y + rng.uniform(-.03, .03), .20, rng.uniform(0, 360), rng.uniform(.85, 1.25)) for k, y in enumerate(ROWS) for x in np.arange(X0 + .35, X1 - .2, .46) if not (k == 4 and x > 3.4)]   # the last row is being pulled
+    @piece('carrot', 1.2, 300, *grown)
+    def _(c):   # a fat orange shoulder out of the earth under its feathery top
+        c.ball((0, 0, .0), (.105, .105, .085), CARROT, .01)
+        for i in range(9):
+            a = i * 2.4; q = .10 + .12 * (i % 3) / 2; h = .46 - .07 * (i % 3); c.line([(0, 0, .06), (q * .4 * math.cos(a), q * .4 * math.sin(a), h * .55), (q * math.cos(a), q * math.sin(a), h)], .017, TOPS[i % 3], .012, n=3)
+            for t in (.62, .82, 1): c.ball((q * t * math.cos(a), q * t * math.sin(a), h * t), (.050, .050, .032), TOPS[(i + 1) % 3], .01)
+    @piece('pulled', 2, 2600, (4.7, ROWS[4], .0, 0))
+    def _(c):   # the bare end of that row: a heap just out of the ground, the fork stood in the earth
+        for i in range(9): carrot(c, (-.75 + .19 * i, .02 * (i % 3), .31 + .05 * (i % 2)), .40, .08, 78 + 6 * (i % 2), 14 * math.sin(i * 5))
+        c.rod((1.05, .05, .05), (1.12, .05, 1.10), .022, oak(2)); c.rod((1.02, .05, 1.10), (1.22, .05, 1.10), .022, oak(0)); c.box((1.05, .05, .24), (.24, .03, .04), IRON, .01); [c.rod((1.05 + g * .09, .05, .26), (1.04 + g * .09, .05, .06), .012, IRON) for g in (-1, 0, 1)]
+    @piece('scarecrow', 2.6, 4200, (1.6, -5.52, .05, -8))
+    def _(c):
+        sh_ = lambda x, y, z: mix(mix(paint(len(x), 0x4F6F88), 0x34506A, .8 * (np.sin(x * 46) > .3)), 0xE8DCC0, .55 * (np.sin(z * 46) > .7)); straw = lambda x, y, z: mix(paint(len(x), 0xE2BE68), 0xB98F3E, ss(noise(x * 3, y * 3, z, 24), -.2, .8))
+        c.rod((0, 0, -.2), (0, 0, 1.75), .045, oak(2)); c.rod((-.72, .02, 1.36), (.72, .02, 1.36), .034, oak(0))
+        c.lathe([(0, .74), (.24, .74), (.20, 1.05), (.17, 1.40), (.09, 1.47), (0, 1.47)], sh_, r=.03, k=.02); [c.rod((g * .12, 0, 1.37), (g * .54, 0, 1.33), .085, sh_, .095, k=.03) for g in (-1, 1)]
+        for g in (-1, 1): [c.rod((g * .56, 0, 1.33), (g * (.70 + .02 * k), .05 * (k - 1), 1.27 + .04 * (k % 2)), .020, straw, .008) for k in range(4)]
+        for k in range(9): a = k * .7; c.rod((.18 * math.cos(a), .18 * math.sin(a), .78), (.23 * math.cos(a), .23 * math.sin(a), .60 - .04 * (k % 2)), .024, straw, .010)
+        c.ball((0, -.01, 1.66), (.17, .16, .19), 0xDCC292, .02); c.torus((0, 0, 1.47), .125, .050, 0xB8433A); c.box((.09, -.14, 1.12), (.11, .05, .34), 0xB8433A, .02)
+        [c.ball((g * .06, -.155, 1.70), .021, 0x2A2320) for g in (-1, 1)]; c.rod((0, -.15, 1.655), (0, -.30, 1.63), .028, CARROT, .008); c.line([(-.07, -.145, 1.59), (0, -.165, 1.565), (.07, -.145, 1.59)], .009, 0x2A2320)
+        c.lathe([(0, 1.79), (.32, 1.75), (.32, 1.78), (.17, 1.82), (.14, 1.99), (0, 2.02)], straw, r=.012); c.torus((0, 0, 1.83), .165, .022, 0xB8433A); c.ball((0, 0, 2.01), (.13, .13, .05), snowy, .02)
+    @piece('cart', 3, 6200, (-4.0, -3.4, 0, 24), block=True)
+    def _(c):   # a two-wheeled handcart heaped with carrots
+        q = grain(0x6E8F6A, 0x4C6B4A, 0, 28, .4)
+        c.box((0, 0, .52), (1.30, .82, .06), q, .02); [c.box((0, g * .40, .56), (1.34, .06, .30), q, .02) for g in (-1, 1)]; [c.box((g * .65, 0, .56), (.06, .82, .30), q, .02) for g in (-1, 1)]
+        for g in (-1, 1):
+            c.torus((.12, g * .52, .42), .37, .040, oak(), axis=1); c.cyl((.12, g * .52, .37), .07, .10, IRON, .02); [c.rod((.12, g * .52, .42), (.12 + .36 * math.cos(a), g * .52, .42 + .36 * math.sin(a)), .021, oak(2)) for a in np.arange(8) * tau / 8]
+            c.rod((-.6, g * .30, .60), (-1.50, g * .27, .74), .030, oak())
+        c.rod((.12, -.55, .42), (.12, .55, .42), .035, IRON); c.rod((-1.45, -.30, .74), (-1.45, .30, .74), .028, oak(1)); c.rod((-.55, 0, .02), (-.55, 0, .54), .035, oak(2))
+        c.ball((0, 0, .74), (.60, .36, .17), CARROT2, .02); r_ = np.random.default_rng(3)
+        for i in range(30): x, y = r_.uniform(-.50, .50), r_.uniform(-.28, .28); carrot(c, (x, y, .93 - .35 * x * x - .8 * y * y + .02 * (i % 3)), .36, .075, 90 + r_.uniform(-14, 14), r_.uniform(0, 360), i % 3 == 0)
+    @piece('crates', 2.6, 5200, (.35, -.62, 0, 0), block=True)
+    def _(c):   # by the step, washed and bunched, and the rain barrel
+        for i, (x, z, a) in enumerate(((0, 0, 3), (.72, 0, -5), (.32, .36, 6))):
+            crate(c, (x, 0, z), (.62, .46, .34), yaw=a); [carrot(c, (x - .22 + .11 * k, .14, z + .36 + .02 * (k % 2)), .34, .06, 82, 5 * math.sin(k * 3 + i)) for k in range(5) if i > 0 or k < 1]
+        barrel(c, (1.75, .08, 0))
+    @piece('carrotsign', 2.6, 2600, (0, -.05, TOP + 2.05, 0))
+    def _(c):   # carved in the gable
+        with c.at((0, -.05, 0), ay=58): c.slab([(0, -.62), (.07, -.48), (.17, -.02), (.19, .16), (.12, .27), (-.12, .27), (-.19, .16), (-.17, -.02), (-.07, -.48)], .10, CARROT, r=.03); [c.box((.04 * g, -.055, z), (.12, .02, .022), CARROT2, .006) for g, z in ((1, .10), (-1, -.06), (1, -.22))]; [c.rod((0, 0, .24), (.17 * g, 0, .56 - .07 * abs(g)), .045, TOPS[g % 3], .028) for g in (-1, 0, 1)]
+    F_ = [(x, -8.05, 0, 0) for x in np.arange(-1.35, 7, 2.1)] + [(7.05, y, 0, 90) for y in np.arange(-7.0, -1, 2.1)]
+    @piece('fence', 3.6, 900, *F_)
+    def _(c):   # two rails between posts, snow along the top one
+        for x in (-1.05, 1.05): c.box((x, 0, -.5), (.13, .13, 1.32), weathered(2), .03); c.ball((x, 0, .84), (.09, .09, .05), snowy, .02)
+        for z, k in ((.28, .02), (.60, -.02)): c.rod((-1.08, -.02, z + k), (1.08, -.02, z - k), .050, weathered(0))
+        c.rod((-.95, -.02, .665), (.95, -.02, .640), .040, snowy, k=.03)
+    @piece('frame', 3, 2600, (-4.6, -6.3, 0, 90), (-6.4, -6.3, 0, 90))
+    def _(c):   # a cold frame for the seedlings: a plank box, its glass lid sloping to the sun
+        q = oak(); [c.box((0, g * .55, -.1), (1.9, .07, .42 + .14 * (g > 0)), q, .02) for g in (-1, 1)]; [c.box((g * .93, 0, -.1), (.07, 1.1, .46), q, .02) for g in (-1, 1)]
+        with c.at((0, 0, .41), ax=7):
+            c.box((0, 0, -.01), (1.84, 1.10, .025), lambda x, y, z: mix(mix(paint(len(x), 0xBFDCE0), 0x7FAE74, .75 * ss(noise(x, y, z * 0, 7), -.1, .5)), 0xE8F4F4, .5 * ss(np.sin((x + y) * 5), .75, 1)), .008)
+            [c.box((x, 0, 0), (.055, 1.16, .05), cream, .015) for x in (-.93, -.31, .31, .93)]; [c.box((0, y, 0), (1.92, .06, .05), cream, .015) for y in (-.56, .56)]
+        snowcap(c, -.90, .90, .32, .56, .50, .07, .03, .015, 5)
+    for x, y, _, a in F_: SOLID.append((x, y, -.5, *((2.2, .16) if not a else (.16, 2.2)), 1.35))
+    SOLID.append((1.6, -5.52, 0, .4, .3, 1.9)); SOLID.extend((x, -6.3, 0, 1.2, 1.95, .5) for x in (-4.6, -6.4))
+    VIEWS = {'front': ((1.5, -21, 9), (0, -2, 1)), 'field': ((4.5, -10.5, 2.4), (1, -4, .6)), 'left': ((-10, -9, 4), (0, -2, 1.4)), 'close': ((-1.6, -6.6, 1.9), (-3.8, -3.0, .7)), 'door': ((1.5, -4.6, 2.0), (0, 0, 1.5))}
+
+
 # ---------------------------------------------------------------- the net loft, the smokehouse, the sauna
 if KEY == 'netloft':
     W2, D, FL, H = 3.0, 5.0, .45, 4.7

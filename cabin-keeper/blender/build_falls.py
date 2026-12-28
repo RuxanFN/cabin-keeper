@@ -43,8 +43,8 @@ if __name__ == '__main__':
     a = np.linspace(0, 1, 5); wat = [waterfall('FallsWaterHi', [(0, 2, LIP + 7), (0, -20, LIP + 3), (0, -41, LIP), (0, -47.5, LIP - 4), (0, -51, LIP - 22), (0, -52.5, LEDGE - .3)], 12, 17, 2.4, 9, 60, 1),
          waterfall('FallsWaterLo', [(0, -52, LEDGE + .3), (0, -66, LEDGE - .3), (0, -74.5, LEDGE - .8), (0, -80, LEDGE - 5), (0, -83, LEDGE - 24), (0, -84, POOL_Y - .6)], 17, 25, 3.0, 11, 60, 4), disc('FallsPool', (0, -97, POOL_Y), (23, 21))]
     W = Matrix.Translation((MX, -MZ, 0)) @ Matrix.Rotation(-pi / 2, 4, 'Z')
-    rivers = []
-    for n, P, w in (('FallsRiverTown', TOWN_RUN, 5.0), ('FallsRiverVillage', VILLAGE_RUN, 5.6)): rivers.append(ribbon(n, [(p[0], -p[1], p[2]) for p in P], w))
+    rivers = [disc('FallsPoolSpring', (SPRING_AT[0], -SPRING_AT[1], SPRING_Y), (SPRING_W * 1.05,) * 2)]   # the spring the brook under the train's bridge comes out of
+    for n, P, w in (('FallsRiverTown', TOWN_RUN, 5.0), ('FallsRiverVillage', VILLAGE_RUN, 5.6), ('FallsRiverBridge', BRIDGE_RUN, 4.4)): rivers.append(ribbon(n, [(p[0], -p[1], p[2]) for p in P], w))
     if prev:
         for o in wat: looks(o, 'w', 0xBFE0EE)
         for o in wat:
