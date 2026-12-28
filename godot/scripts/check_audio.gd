@@ -162,12 +162,14 @@ func run(host: Node, _player: Node3D) -> String:
 	if at_comma < 0.15 or at_stop < at_comma + 0.15 or TalkType.rest(said, 3) != 0.0:
 		return "audio: talk rests %.2f s at a comma, %.2f at a full stop, %.2f after Mr." % [at_comma, at_stop, TalkType.rest(said, 3)]
 	# the babble: every letter of every voice is there, nobody shares one, everybody who speaks has their own
+	var from := Time.get_ticks_msec()
 	for i in 30:
 		TalkType.syllable("Good evening", i % 4, null, TalkType.voice("Hob"))
 		OS.delay_msec(10)
 	var heard := int(Sfx.played.get("say", 0))
-	if heard < 3 or heard > 5:
-		return "audio: %d syllables in 0.3 s, one every %d ms at the most" % [heard, TalkType.GAP]
+	var took := Time.get_ticks_msec() - from   # 0.3 s, or more on a busy machine
+	if heard < 3 or heard > took / TalkType.GAP + 1:
+		return "audio: %d syllables in %d ms, one every %d ms at the most" % [heard, took, TalkType.GAP]
 	TalkType.step("*nods*", 0.0, 1.0, 38.0, null, TalkType.voice("Opal"))
 	if int(Sfx.played.say) != heard:
 		return "audio: what somebody does was read out"

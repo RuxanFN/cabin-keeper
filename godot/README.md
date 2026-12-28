@@ -1153,7 +1153,7 @@ All pines in 2.0 (forest, yard, road, town, the square's big one) are grown from
 
 ### Kevin's Tripo items (2026-12-19)
 The axe, lantern, shovel, Biscuit's basket and the notebook's covers are Kevin's Tripo Studio models, in `tripo_items.glb`. `blender.exe -b --factory-startup --python cabin-keeper/blender/build_tripo_items.py -- godot/assets/models` (from the repo root) builds it from `cabin-keeper/blender/tripo/raw/*.glb`; then run `godot_console --path godot --headless --import`.
-- **Where they swap in:** `Hands.OWN` lists them, and `Hands.clone_item` (also used by `InnDress.clone`) takes those from `tripo_items.glb` instead of 1.0's `items.gltf`. `check_decor.gd` checks that each has the parts the code looks up by name.
+- **Where they swap in:** `Hands.OWN` lists them (the lantern is clay since 2026-12-28, `clay_lamps.glb`), and `Hands.clone_item` (also used by `InnDress.clone`) takes those from `tripo_items.glb` instead of 1.0's `items.gltf`. `check_decor.gd` checks that each has the parts the code looks up by name.
 - **Lanterns** render on `Hands.LAMP_LAYER`. The light that stands for a lantern's flame must go through `Hands.lamp_light(light)`, or it sits inside the metal and burns it white.
 - **Notebook:** the live pages (`NbPageL/R`) are still drawn by the game; the Tripo paper is bent to lie just under them. If the page size or its curve changes in `notebook.gd`, change the constants in `build_tripo_items.py` too.
 - **Biscuit's basket:** lying in it, her tail takes its own curl (`nest` in `cat_rig.gd`), worked out to stay inside the wicker. If the basket or her spot moves, check the tail again with `--cat-shots`.

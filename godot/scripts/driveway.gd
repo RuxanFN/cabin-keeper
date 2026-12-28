@@ -179,7 +179,7 @@ func _lanterns() -> void:
 		light.shadow_enabled = false
 		var at := n.find_child("LightAt", true, false) as Node3D
 		(at if at else n).add_child(light)
-		_hang(n, Vector3(-0.56, 1.88, 0), ["LBail", "LBase", "LCandle", "LCap", "LCorner", "LFlame", "LPane", "LightAt"], {"length": 0.26, "damp": 0.5, "air": 0.22, "free": 0.3})
+		_hang(n, Vector3(-0.56, 1.88, 0), ["Lamp", "LightAt"], {"length": 0.26, "damp": 0.5, "air": 0.22, "free": 0.3})
 		lamps.append({"light": light, "mats": _glow_mats(n, "LampGlass") + _glow_mats(n, "LuminFlame")})
 
 

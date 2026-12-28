@@ -53,11 +53,11 @@ const SEATS_FP := {
 	"pick": {"part": "PickClay", "grip": Vector3(0, 0.0, 0)},      # the miners' pick (mining.gd): one mesh, so the grip is given
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
 	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
-	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
+	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood
 }
 
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
-const OWN := ["Item_axe", "Item_lantern", "Item_shovel", "Item_journal", "Decor_catbed"]
+const OWN := ["Item_axe", "Item_shovel", "Item_journal", "Decor_catbed"]
 
 const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
 const LAMP_THROW := 0.55   ## m its light moves for a lantern swung level
@@ -250,6 +250,9 @@ const CLAY := {
 	"plant": ["Item_bigplant"],
 	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],
 	"berry": ["Item_berryrock"],
+	"wood": ["Item_log", "Item_birchlog", "Item_split", "Item_birchsplit", "Item_firewood", "Item_stump"],
+	"lamps": ["Item_lantern", "Drive_lantern"],
+	"parlour": ["Decor_gramophone", "Item_chest"],
 }
 
 
