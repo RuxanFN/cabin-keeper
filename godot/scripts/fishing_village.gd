@@ -30,7 +30,7 @@ var _lamps: Array[ShaderMaterial] = []
 var _lights: Array[OmniLight3D] = []
 var _embers: Array = []            ## [material, light]
 var _afloat: Array = []            ## [node, transform at rest, LakeHull]
-var _farm: Node3D                  ## the carrot farm by the brook under the train's bridge
+var _farm: Node3D                  ## the carrot farm by the river, for the ride's window
 var _hour := -1.0
 var _t := 0.0
 

@@ -34,7 +34,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 			gpu.sort()
-			print("QA ride %s s: gpu %.1f ms" % [s, gpu[10]])
+			print("QA ride %s s: gpu %.1f ms, camera %s, fov %.1f" % [s, gpu[10], a.world.road.global_transform.affine_inverse() * a.cam.global_transform, a.cam.fov])
 			await _save("cut_%04.1f" % a.t)
 		if OS.get_environment("ARRIVAL_FARM") != "":
 			await _farm(a)
@@ -72,17 +72,23 @@ func _save(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png(dir.path_join(n + ".png"))
 
 
-## `ARRIVAL_FARM=1` after ARRIVAL_AT: the brook and the carrot farm under the bridge from close by, by day and after dark (the farm's space, +Z to the brook).
+## `ARRIVAL_FARM=1` after ARRIVAL_AT: the brook and the carrot farm under the bridge from close by, by day and after dark (in the farm's space, +Z its front).
 func _farm(a: Arrival) -> void:
 	var at: Transform3D = a.world.road.global_transform * a._farm
 	a._woods.visible = true
 	a.cam.fov = 60.0
+	var road: Transform3D = a.world.road.global_transform
+	for v in [["join", Vector3(249, 28, 285), Vector3(237, 18.7, 296)], ["bend", Vector3(268, 27, 270), Vector3(285, 19, 288)], ["under", Vector3(303, 23, 284), Vector3(324, 25, 281)],
+			["up", Vector3(346, 34, 285), Vector3(375, 25, 266)], ["over", Vector3(300, 60, 240), Vector3(290, 19, 290)], ["spring", Vector3(452, 41, 280), Vector3(474, 33, 297)]]:
+		a.cam.look_at_from_position(road * v[1], road * v[2])
+		for f in 40:
+			await get_tree().process_frame
+		await _save("brook_%s" % v[0])
 	for hour in [-1.0, 21.0]:
 		if hour > 0.0:
 			NightClock.hold = hour
 		for v in [["front", Vector3(3, 7, 24), Vector3(0, 0.5, 3)], ["side", Vector3(-15, 4, 9), Vector3(0, 0.8, 4)], ["field", Vector3(6.5, 2.2, 10.5), Vector3(1.5, 0.7, 4)],
-				["door", Vector3(-4.6, 1.8, 7.5), Vector3(-1.0, 1.2, 0)], ["back", Vector3(9, 5, -11), Vector3(0, 1, 2)], ["join", Vector3(30, 9, 12), Vector3(41, -1, -8)],
-				["spring", Vector3(-168, 20, 78), Vector3(-187, 12.5, 62)], ["under", Vector3(-20, 4, 20), Vector3(-40, 6, 34)], ["top", Vector3(-4, 60, 45), Vector3(-10, 0, 10)]]:
+				["door", Vector3(-4.6, 1.8, 7.5), Vector3(-1.0, 1.2, 0)], ["back", Vector3(9, 5, -11), Vector3(0, 1, 2)], ["top", Vector3(-4, 60, 45), Vector3(-10, 0, 10)]]:
 			if hour > 0.0 and v[0] not in ["front", "side"]:
 				continue
 			a.cam.look_at_from_position(at * v[1], at * v[2])

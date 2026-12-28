@@ -283,8 +283,8 @@ if KEY == 'farm':   # a red farmhouse, five rows of carrots before it, what they
     X0, X1, ROWS = -2.4, 6.0, [-2.9 - 1.05 * k for k in range(5)]; rng = np.random.default_rng(12)
     @piece('bed', 6, 1500, *[((X0 + X1) / 2, y, 0, 180 * (i % 2)) for i, y in enumerate(ROWS)])
     def _(c):   # a ridge of dark earth, crumbly, snow left along its foot
-        L = (X1 - X0) / 2; h = lambda x, y: .20 * np.exp(-(y / .27) ** 2) - .02 + .025 * noise(x, y, x * 0, 5) + .012 * noise(x, y, x * 0, 16)
-        c.P(lambda x, y, z: smax(smax(np.abs(z - h(x, y)) - .05, np.abs(x) - L, .10), np.abs(y) - .47, .06), lambda x, y, z: mix(mix(paint(len(x), 0x5A3D29), 0x3E291B, ss(noise(x, y, z, 9), -.2, .9)), SNOW, .95 * ss(np.abs(y) + .06 * noise(x, y, z * 0, 3), .33, .40)), (-L - .05, L + .05, -.5, .5, -.15, .36), .02)
+        L = (X1 - X0) / 2; h = lambda x, y: .22 * np.exp(-(y / .27) ** 2) * ss(L - np.abs(x), .0, .45) + .02 + .025 * noise(x, y, x * 0, 5) + .012 * noise(x, y, x * 0, 16)
+        c.P(lambda x, y, z: smax(smax(np.maximum(z - h(x, y), -.14 - z), np.abs(x) - L, .10), np.abs(y) - .47, .06), lambda x, y, z: mix(mix(paint(len(x), 0x5A3D29), 0x3E291B, ss(noise(x, y, z, 9), -.2, .9)), SNOW, .95 * ss(np.abs(y) + .06 * noise(x, y, z * 0, 3), .33, .40)), (-L - .05, L + .05, -.5, .5, -.15, .36), .02)
     grown = [(x + rng.uniform(-.07, .07), y + rng.uniform(-.03, .03), .20, rng.uniform(0, 360), rng.uniform(.85, 1.25)) for k, y in enumerate(ROWS) for x in np.arange(X0 + .35, X1 - .2, .46) if not (k == 4 and x > 3.4)]   # the last row is being pulled
     @piece('carrot', 1.2, 300, *grown)
     def _(c):   # a fat orange shoulder out of the earth under its feathery top

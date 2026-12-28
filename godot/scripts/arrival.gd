@@ -54,7 +54,7 @@ var _pools: Array[SpotLight3D] = []   ## and what the keeper's throw down
 var _windows: Array[OmniLight3D] = [] ## daylight just inside its windows
 var _reach := -1.0             ## how far the sun's shadows reached before the ride
 var _side: OmniLight3D         ## outside the keeper's window
-var _farm: Transform3D         ## the carrot farm by the brook, in the road's space
+var _farm: Transform3D         ## the carrot farm by the river, in the road's space
 var _woods: Node3D             ## pines on the open snow along the way, for the ride only
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
@@ -141,7 +141,7 @@ func _plant_woods() -> void:
 			var b := mi.global_transform * mi.get_aabb()
 			box = b if box.size == Vector3.ZERO else box.merge(b)
 		keep.append(box.grow(7.0))
-	_farm = world.road.props_at["fvfarm"][0]   # nor on the carrot farm, nor between it and the train
+	_farm = world.road.props_at["fvfarm"][0]   # nor on the carrot farm, nor close before it, where they would hide it from the train
 	keep.append((world.road.global_transform * _farm) * AABB(Vector3(-15, -12, -13), Vector3(30, 40, 43)))
 	var grove := FastNoiseLite.new()   # where the woods are thick
 	grove.seed = 7

@@ -79,7 +79,7 @@ const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "Bay
 	"HallStepTex": true, "HallLimestoneTex": true}   # the post office's and gas station's forecourts, the town hall's steps and portico
 ## Drifts too narrow for the ground map's 25 cm: the ring would drape a torn, faceted skin over them (Christian). They keep their own surface and
 ## dent that (snow.gdshader `narrow`, clay.gdshader); their heights lie in tiles of their own, LAYER away, that feet and tyres read and the ring never sees.
-const NARROW := ["RiverBank*", "WalkDrift*", "Look_cutdrift*", "Road_*_mesh"]
+const NARROW := ["RiverBank*", "Look_runbanks", "WalkDrift*", "Look_cutdrift*", "Road_*_mesh"]
 const LAYER := Vector2i(1 << 16, 0)
 const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
 const BANK_CELL := 0.125        ## the spacing of theirs, as fine as they are modelled: a ring of their own lies on it (snow.gdshader `bank`)

@@ -568,7 +568,7 @@ def dig(x, z, h):
         if e - pw < d - w: d, y, w = e, FC_.V_POOL_Y, pw
         if bd < 24.5: return h
     bank = y + .28 + max(d - w - .7, 0) * (.30 if low else .42)
-    bed = y - .75; k = float(sm(w + .9, w - .4, d))
+    bed = y - .75; k = float(sm(w + 5, w + 3.2, d) if w == 2.0 and not low else sm(w + .9, w - .4, d))   # the brook is narrower than the ground's 4 m grid: dug wide, its banks cover the rest
     h = min(h, bank)
     if not low and d < w + 14 and bd > 79:   # behind the cliff's face: nearer, this ground stood out through the rock
          h = max(h, y + .3 - max(d - w - 4.5, 0) * .5)
@@ -576,7 +576,7 @@ def dig(x, z, h):
     e = math.hypot(x - FC_.SPRING_AT[0], z - FC_.SPRING_AT[1]) / FC_.SPRING_W   # the spring the brook under the bridge comes out of
     if e < 1.6: h = min(h, FC_.SPRING_Y + .3 + max(e - 1.1, 0) * 3); k = float(sm(1.08, .8, e)); h = h * (1 - k) + min(h, FC_.SPRING_Y - .8) * k
     e = math.hypot(x - FC_.FARM_AT[0], z - FC_.FARM_AT[1])   # the farm by it lies level
-    if e < 20: k = float(sm(20, 13, e)) * float(sm(w + .5, w + 3, d)); h = h * (1 - k) + FC_.FARM_Y * k
+    if e < 34: k = float(sm(34, 12, e)) * float(sm(w + .5, w + 3, d)); h = h * (1 - k) + FC_.FARM_Y * k
     e = math.hypot((x - 373) / 21, (z - 643) / 23)   # the great falls' pool (build_falls.py FallsPool): its bed, and a shore all round but where the rivers leave
     if e < 1.5:
         if e > 1.04 and d > w + 1: h = max(h, FC_.POOL_Y + .35 - max(e - 1.15, 0) * 11)
@@ -652,15 +652,13 @@ for _P, _w in FC_.WILD:
         b0 = len(_bv)
         for k, p in enumerate(_P):
             wb = .35 * math.sin(k * .55 + sd) + .2 * math.sin(k * 1.27)
-            for lat, dy in ((_w - .25 + wb, -.35), (_w - .1 + wb, .10), (_w + .45 + wb, .42 + .12 * math.sin(k * .9)), (_w + 1.5, .5 + .14 * math.sin(k * .5 + 2)), (_w + 3.0, .55), (_w + 5.0, None), (_w + 6.4, -9)):
-                q = p[:2] + _n[k] * sd * lat; g = _gy(q[0], q[1]); y = p[2] + dy if dy is not None and dy > -1 else (max(g, p[2] + .2) + .06 if dy is None else g - .5)
+            far_ = 2.5 if _P is FC_.BRIDGE_RUN else 0   # over the wider bed
+            for lat, dy in ((_w - .25 + wb, -.35), (_w - .1 + wb, .10), (_w + .45 + wb, .42 + .12 * math.sin(k * .9)), (_w + 1.5, .5 + .14 * math.sin(k * .5 + 2)), (_w + 3.0, .55), (_w + 5.0 + far_, None), (_w + 6.4 + far_, -9)):
+                q = p[:2] + _n[k] * sd * lat; g = _gy(q[0], q[1]); y = p[2] + dy if dy is not None and dy > -1 else (max(g, p[2] + .2) + .06 if dy is None else max(g, p[2] - 9) - .5)   # no ground there (_gy -1e9): one such point made the game snap the whole mesh to 15 km steps
+                for Q, w_ in FC_.WILD:   # where the brook runs into another, the banks slope down into the water
+                    if Q is not _P and (Q is FC_.BRIDGE_RUN or _P is FC_.BRIDGE_RUN): f = float(sm(-.3, 2.6, math.sqrt(((Q[:, :2] - q) ** 2).sum(1).min()) - w_)); y = y * f + min(y, p[2] - .6) * (1 - f)
                 _bv.append(B(q[0], q[1], y))
-        _others = [(Q, w_) for Q, w_ in FC_.WILD if Q is not _P]
-        def _open(k):   # where one runs into another, neither has a bank across the water
-            q = _P[k, :2] + _n[k] * sd * (_w + 1.0); return any(((Q[:, :2] - q) ** 2).sum(1).min() < (w_ + 1.6) ** 2 for Q, w_ in _others)
-        _gap = [_open(k) for k in range(len(_P))]
         for k in range(len(_P) - 1):
-            if _gap[k] or _gap[k + 1]: continue
             for c in range(6): a = b0 + k * 7 + c; _bf.append((a, a + 1, a + 8, a + 7))
 objs.append(_up(mesh_of('Look_runbanks', _bv, _bf, ground)))
 for p_ in objs[-1].data.polygons: p_.use_smooth = True
@@ -1717,7 +1715,7 @@ for i, s_, d_ in ((6, 1, 3.3), (10, -1, 3.0), (11, -1, 3.7), (17, 1, 3.1), (18, 
     if i + 1 >= len(_P): continue
     t_ = _P[i + 1, :2] - _P[i, :2]; t_ = t_ / np.linalg.norm(t_); x, z = _P[i, 0] - t_[1] * s_ * d_, _P[i, 1] + t_[0] * s_ * d_
     if abs(math.hypot(x - BASIN[0], z - BASIN[1]) - 39) > 3.2: prop_at('vreeds', x, z, (math.sin(i * 3.7), math.cos(i * 3.7)), float(_P[i, 2]) + .28, .85 + .05 * (i % 7))
-prop_at('fvfarm', *FC_.FARM_FRONT, -FC_.FARM_N, FC_.FARM_Y)
+prop_at('fvfarm', *FC_.FARM_FRONT, FC_.FARM_F, FC_.FARM_Y)
 # rocks along the wild rivers (mountain_road.gd draws each kind as one MultiMesh)
 for _P, _w in FC_.WILD:
     for i in range(4, len(_P) - 6):

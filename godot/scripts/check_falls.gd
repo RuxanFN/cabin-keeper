@@ -26,9 +26,12 @@ static func wrong(road: Node3D) -> String:
 	for n in ["FallsWaterHi", "FallsWaterLo", "FallsRiverTown", "FallsRiverVillage", "FallsRiverBridge", "VFallsWater", "VRiverWater"]:
 		if _runs(mesh[n], Vector3.DOWN) < 0.7:
 			return "falls: %s does not run downhill (%.2f)" % [n, _runs(mesh[n], Vector3.DOWN)]
+	var banks := vista.find_child("Look_runbanks", true, false) as MeshInstance3D   # one stray point far off and the game snaps every other to coarse steps: walls of snow
+	if banks == null or banks.mesh.get_aabb().size.y > 100.0:
+		return "falls: the rivers' banks are %s" % ["gone" if banks == null else "%.0f m tall" % banks.mesh.get_aabb().size.y]
 	var space := road.get_world_3d().direct_space_state
-	var farm: Transform3D = road.global_transform * (road.props_at["fvfarm"][0] as Transform3D)   # the carrot farm by the brook: on level, dry ground, its chimney smoking
-	for c in [Vector3(-7, 0, 7), Vector3(7, 0, 8), Vector3(0, 0, 8), Vector3(-4, 0, -5), Vector3(4, 0, -5)]:
+	var farm: Transform3D = road.global_transform * (road.props_at["fvfarm"][0] as Transform3D)   # the carrot farm by the river: on level, dry ground, its chimney smoking
+	for c in [Vector3(-3.2, 0, 7), Vector3(5, 0, 10), Vector3(0, 0, 10), Vector3(-4, 0, -5), Vector3(4, 0, -5)]:
 		var spot: Vector3 = farm * c
 		var under := space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.6, spot + Vector3.DOWN * 3.0))
 		if under.is_empty() or absf(under.position.y - spot.y) > 0.15:

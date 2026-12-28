@@ -1035,10 +1035,11 @@ Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's 
 - The snow under the camera's fine snow (`snow.gdshader`, 2026-12-21): the ground is cut out pixel by pixel, no longer sunk, and only where it lies level with or above the fine snow. Along a road the fine snow stops in the air over the bank's lip; cut the bank behind it and you see the valley under the world.
 - Water fogs itself (`pond_water`, `lake_water`): their fair-weather haze has its own 320 m clear distance, and their fog comes from `mist.gdshaderinc` like everything else's.
 - The brook and the carrot farm under the train's bridge (Kevin, 2026-12-28; design `docs/superpowers/specs/2026-12-28-bridge-brook-farm-design.md`):
-  the course, the spring and the farm's spot are `cabin-keeper/blender/falls_course.py` (`BRIDGE_RUN`, `SPRING_*`, `FARM_*`); `build_road.py` digs the
+  the course, the spring and the farm's spot (by the river the brook joins, in the middle of the ride's window from 34 to 42 s) are `cabin-keeper/blender/falls_course.py` (`BRIDGE_RUN`, `SPRING_*`, `FARM_*`); `build_road.py` digs the
   bed and levels the farm, `build_falls.py` lays the water (`FallsRiverBridge`), `build_village.py farm` is the farm (`village_farm.glb`), set down by
   `fishing_village.gd` at `PropAt_fvfarm`. The farmer is `road_life.gd`'s `fvfarmer`; `arrival.gd` pins them in for the ride and keeps its woods off
   the water and the farm. After changing the course, build all three models again and bake the colliders.
+  Every point of `Look_runbanks` must be near the ground: one at -1e9 made the game snap the whole mesh to 15 km steps (walls of snow; `check_falls.gd` looks).
 - Daylight, haze and fog (Kevin, 2026-12-28; design `docs/superpowers/specs/2026-12-28-daylight-design.md`):
   - **Daylight:** `sky.gd` `day_k` is 0 by night and up to 1 with the sun up: a stronger sun, bluer shade, light bounced off the snow, and less grain and vignette. It works out of doors only (`_yard`: not in the cabin, nor under a town roof), because the same light turned the cabin pink and even (PR 452). `DAY_NOON` holds the noon sun back so flat snow does not wash out.
   - **Haze:** `fog.gdshader`, fair weather: from 160 m out, never more than 22%.

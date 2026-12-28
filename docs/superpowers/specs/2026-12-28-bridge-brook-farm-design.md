@@ -9,7 +9,7 @@ Kevin, 2026-12-28: "add like a little river that flows in the middle of the trai
 
 ## What is built
 - **Course** (`cabin-keeper/blender/falls_course.py`, `BRIDGE_RUN`): 255 m, 32.6 m high at the spring down to 18.7 m, always falling. It passes between two piers near the bridge's middle, 8 m from each.
-- **Farm** (`build_village.py farm`): a red farmhouse with a carved carrot in its gable, five rows of carrots, a scarecrow, a cart heaped with carrots, crates, two cold frames, a rail fence. It stands on the bank away from the train, field and front to the water, so the ride looks down on all of it.
+- **Farm** (`build_village.py farm`): a red farmhouse with a carved carrot in its gable, five rows of carrots, a scarecrow, a cart heaped with carrots, crates, two cold frames, a rail fence. It stands by the river the brook joins, field and front to the train. Beside the brook itself it was too close under the bridge: the window never showed it. Here it is in the middle of the view from 34 to 42 s.
 - **Farmer** (`road_life.gd`, `fvfarmer`): goes along a row and pulls carrots.
 
 ## Left out
