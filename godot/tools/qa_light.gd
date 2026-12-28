@@ -44,6 +44,11 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["tower_s", Vector3.ZERO, Vector3(0, -8, 100), ["noon"]],
 	["tower_w", Vector3.ZERO, Vector3(-100, -8, 0), ["noon", "dusk"]],
 	["rock", Vector3(1.9, 1.5, 9.9), Vector3(3.9, 0.35, 7.7), ["noon", "night"]],
+	["clay_block", Vector3(2.0, 1.45, 8.2), Vector3(0.9, 0.35, 6.6), ["noon", "night"]],
+	["clay_pile", Vector3(-1.4, 1.5, 6.4), Vector3(-3.4, 0.6, 4.2), ["noon"]],
+	["clay_gram", Vector3(2.55, 1.5, -1.25), Vector3(3.55, 0.85, -2.35), ["noon", "night"]],
+	["clay_chest", Vector3(0.4, 1.35, 1.2), Vector3(0.38, 0.3, 2.68), ["noon", "night"]],
+	["clay_lamp", Vector3(3.2, 1.6, 13.6), Vector3(1.3, 1.5, 16.0), ["noon", "night"]],
 	["rock_porch", Vector3(2.0, 1.6, 4.9), Vector3(3.9, 0.4, 7.7), ["noon"]],
 	["bay", Vector3(5.0, 1.7, 21.0), Vector3(12.0, 0.8, 16.5), ["noon"]],
 	["bird_stump", Vector3(0.45, 0.95, 7.3), Vector3(0.76, 0.6, 6.6), ["noon"]],   # the birds sit still for these
