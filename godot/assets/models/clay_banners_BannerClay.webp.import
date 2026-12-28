@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diaberjkuq3n2"
-path="res://.godot/imported/clay_banners_BannerClay.webp-4add6c230b2f6b1c34cc925a5aceeb12.ctex"
+path.bptc="res://.godot/imported/clay_banners_BannerClay.webp-4add6c230b2f6b1c34cc925a5aceeb12.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a38e33d5092a40e9ff6cdd18f8a80b8a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_banners_BannerClay.webp"
-dest_files=["res://.godot/imported/clay_banners_BannerClay.webp-4add6c230b2f6b1c34cc925a5aceeb12.ctex"]
+dest_files=["res://.godot/imported/clay_banners_BannerClay.webp-4add6c230b2f6b1c34cc925a5aceeb12.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
