@@ -1,13 +1,13 @@
 class_name Garage
 extends Node3D
 ## The mechanic's bay at Hollis Oil and Gas (a child of gas_station.gd; the room and the door's panels are
-## blender/gas_station.py): the sectional door runs up for the wagon or the keeper, you park inside, get out and press E at
+## blender/gas_station.py): the sectional door runs up for the wagon, or with E when you are on foot, you park inside, get out and press E at
 ## Dell Hollis, who puts the crash damage right for coins (car_dents.gd) and sells the car's paint, trim and dash
 ## trinkets (ui/decor_screen.gd, garage mode). Open all night, like the pumps.
 
 const PANELS := 5
 const CAR_OPENS := 9.0     ## m from the doorway a driven wagon opens it
-const KEEPER_OPENS := 4.5
+const UNDER := 0.8         ## m either side of the door it won't come down on the keeper
 const CLEAR := 2.4         ## m of the doorway's middle that a parked wagon holds it open, so it never comes down on her
 const SPEED := 1.6         ## m/s the door runs
 const INSIDE := Vector2(0.9, 1.3)   ## how far off the spot's middle still counts as parked (across, along)
@@ -17,6 +17,7 @@ var lift := 0.0            ## m the door is up
 var clerk: Guest:
 	get: return _clerk.body if _clerk else null
 var working := false
+var keeper_open := false   ## you ran it up with E: it stays up until you run it down
 var qa_open := false       ## tools/qa_town.gd holds the door up for its pictures
 var _clerk: TownClerk
 var _panels: Array = []    ## [node, its height when shut]
@@ -54,6 +55,30 @@ func _init(model: Node3D = null) -> void:
 	u.label = func(): return "" if working or GameState.ui_open or clerk == null else "E: talk to the mechanic"
 	u.used.connect(func(_p): talk())
 	model.find_child("GarageMechanic", true, false).add_child(u)
+	var d := Usable.new()   # the door: aim at any panel, overhead too once it is up
+	d.position = _door * Vector3(1, 0, 1)
+	d.radius = 2.4
+	d.label = func(): return "" if working or _car_holds() else "E: shut the garage door" if is_up() else "E: open the garage door"
+	d.used.connect(func(_p): swing())
+	for p in _panels:
+		d.boxes.append([p[0], _box(p[0])])
+	add_child(d)
+
+
+static func _box(n: Node3D) -> AABB:
+	var b := AABB()
+	for m: MeshInstance3D in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
+		var c := Hands._rel(m, n) * m.get_aabb()
+		b = b.merge(c) if b.has_volume() else c
+	return b
+
+
+func is_up() -> bool:
+	return lift > _full * 0.5
+
+
+func swing() -> void:
+	keeper_open = not is_up()
 
 
 func _ready() -> void:
@@ -74,13 +99,19 @@ func parked() -> bool:
 	return absf(d.x) < INSIDE.x and absf(d.z) < INSIDE.y and absf(d.y) < 1.5
 
 
-func _wanted() -> bool:
-	var at := to_global(Vector3(_door.x, 0.0, _door.z))
+func _car_holds() -> bool:
 	var car := _car()
-	if car and car.global_position.distance_to(at) < (CAR_OPENS if car.driving else CLEAR):
+	return car != null and car.global_position.distance_to(to_global(Vector3(_door.x, 0.0, _door.z))) < (CAR_OPENS if car.driving else CLEAR)
+
+
+func _wanted() -> bool:
+	if keeper_open or _car_holds():
 		return true
 	var keeper := get_tree().get_first_node_in_group("player") as Node3D
-	return keeper != null and not (car and car.driving) and keeper.global_position.distance_to(at) < KEEPER_OPENS
+	if keeper == null or lift == 0.0:
+		return false
+	var d := to_local(keeper.global_position) - _door
+	return absf(d.z) < UNDER and absf(d.x) < 2.5
 
 
 func _physics_process(dt: float) -> void:
@@ -182,7 +213,7 @@ func repair() -> void:
 
 
 ## --road --check (from gas_station.gd check): the door opens for the wagon, it drives in under its own power to the spot
-## without a scratch, the door shuts behind it and opens for the keeper; the repair costs what it should, mends
+## without a scratch, the door shuts behind it, stays shut for the keeper and opens on E; the repair costs what it should, mends
 ## everything, and too few coins or a wagon outside change nothing.
 func check(car: VehicleBody3D, player: Node3D) -> String:
 	var tree := get_tree()
@@ -254,8 +285,14 @@ func check(car: VehicleBody3D, player: Node3D) -> String:
 	player.global_position = to_global(Vector3(_door.x, 0.6, _door.z + 1.5))
 	for _k in 150:
 		await tree.physics_frame
+	if why == "" and lift > 0.01:
+		why = "the garage door opened by itself for the keeper"
+	swing()
+	for _k in 150:
+		await tree.physics_frame
 	if why == "" and lift < _full - 0.01:
-		why = "the garage door did not open for the keeper"
+		why = "the garage door did not open when the keeper pressed E"
+	keeper_open = false
 	if why == "" and not NpcPrints.under_ceiling(get_world_3d(), clerk.global_position + Vector3.UP * 1.6, [], false):
 		why = "it snows in the garage (no ceiling over the mechanic)"
 	if why == "":

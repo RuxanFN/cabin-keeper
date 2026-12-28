@@ -1,14 +1,17 @@
 class_name DoorSwing
 extends Node
-## Swings a door's hinge open while anyone in the "walkers" group is close, and shut once they have gone.
+## A door on its hinge. The keeper opens and shuts it with E, looking anywhere at it (Christian, 2026-12-27: no automatic doors);
+## anyone else in the "walkers" group opens it by walking up, and it shuts once they have gone.
 ## It starts open, so the navmesh is baked with the doorway clear.
 
 const REACH := 2.0
 const OPEN := 1.5   ## radians; positive swings the door into the building, for the inn and the shop alike
 
 var hinge: Node3D
-var manual := false        ## the inn's door: the keeper opens and shuts it with E (`keeper_open`); guests still open it by walking up
+var manual := false        ## the inn's door: fire.gd offers the E, and the night knows if it stands open
 var keeper_open := false
+var use: Usable            ## the E on any other door
+var _pushed := false       ## you are shutting it: it goes, though you stand by it
 var locked := false        ## a shop after hours (shop.gd): shut for everyone outside; it still opens for anyone inside (the keeper, the clerk leaving)
 var kind := "shop"       ## its sounds: "shop", or "door" for the inn's
 var bell := false          ## a little brass bell over it rings as it opens (shops and food places)
@@ -23,6 +26,30 @@ func _init(h: Node3D = null) -> void:
 
 func _ready() -> void:
 	hinge.rotation.y = OPEN
+	if kind == "door":
+		return
+	var box := AABB()
+	for m: MeshInstance3D in hinge.find_children("*", "MeshInstance3D", true, false) + ([hinge] if hinge is MeshInstance3D else []):
+		var b := Hands._rel(m, hinge) * m.get_aabb()
+		box = b if not box.has_volume() else box.merge(b)
+	use = Usable.new()
+	use.label = func():
+		var p := get_tree().get_first_node_in_group("player") as Node3D
+		return "" if locked and not (p and inside(p.global_position)) else "E: close the door" if is_open() else "E: open the door"
+	use.used.connect(func(_p): swing())
+	use.boxes = [[hinge, box]]
+	use.radius = 1.8
+	hinge.add_child(use)
+
+
+func is_open() -> bool:
+	return hinge.rotation.y > OPEN * 0.5
+
+
+## Your hand on it: open if it is shut, shut if it is open. It stays as you leave it.
+func swing() -> void:
+	keeper_open = not is_open()
+	_pushed = not keeper_open
 
 
 ## The sounds of a door that turned from `was` to `now` (radians, 0 shut): the latch as it leaves the frame, the thump as it is home.
@@ -46,7 +73,7 @@ func inside(p: Vector3) -> bool:
 func _physics_process(dt: float) -> void:
 	var near := false
 	for w in get_tree().get_nodes_in_group("walkers"):
-		if manual and w.is_in_group("player"):
+		if w.is_in_group("player") and (manual or _pushed or not is_open()):   # yours to open; standing open, it never shuts on you
 			continue
 		if locked and not inside((w as Node3D).global_position):
 			continue
@@ -54,7 +81,11 @@ func _physics_process(dt: float) -> void:
 			near = true
 			break
 	var was := hinge.rotation.y
-	hinge.rotation.y = move_toward(was, OPEN if near or (manual and keeper_open) else 0.0, dt * 2.5)
+	if locked and not manual:
+		var p := get_tree().get_first_node_in_group("player") as Node3D
+		keeper_open = keeper_open and p != null and inside(p.global_position)
+	hinge.rotation.y = move_toward(was, OPEN if near or keeper_open else 0.0, dt * 2.5)
+	_pushed = _pushed and hinge.rotation.y > 0.0
 	if _settled and was != hinge.rotation.y:   # its draught, and the thud as it shuts, stir what hangs close by
 		var thud := is_zero_approx(hinge.rotation.y)
 		Swing.knock(get_tree(), hinge.global_position + Vector3.UP * 1.8, hinge.global_basis.z * (0.9 if thud else 0.02), 3.5)

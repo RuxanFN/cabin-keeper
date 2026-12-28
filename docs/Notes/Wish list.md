@@ -15,16 +15,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Overhaul all the car models: your car, other people's cars, the taxi
 - [ ] Fix the bad car reflections
 
-## Grocery store and doors
-- [ ] Make the text on every labeled item a flat 2D label, not 3D letters poking out
-- [ ] Make the barrel's contents look like what they're supposed to be
-- [ ] Make the store less cramped
-- [ ] Make every door in the game open manually, with no automatic doors
-- [ ] Stop NPCs standing in the doorway staring at the cashier
-- [ ] Clean up the cashier's animation so it's clearer and doesn't clip through the basket, keeping the same design
-- [ ] Throw your coins onto the counter when you pay, and have them actually appear there
-- [ ] Remove the cashier's money counter and have the cashier say the amount
-
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").

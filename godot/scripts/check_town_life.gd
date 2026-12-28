@@ -824,6 +824,8 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 	var out := life.to_world("bakery_door_out")
 	player.global_position = life.to_world("bakery_counter") + Vector3(0, 0.3, 0)
 	await tree.physics_frame
+	if not bakery.door.is_open():
+		bakery.door.swing()
 	var p := life.path(player.global_position, out)
 	var i := 1
 	Input.action_press("forward")

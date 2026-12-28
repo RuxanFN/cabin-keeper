@@ -1,7 +1,8 @@
 class_name RingUp
 extends Node
-## Walt at the till (shop_basket.gd): he draws your basket to his side of the counter, takes each thing out of it, keys it in with the other hand (the
-## price flag climbs), and lowers it into a paper bag he holds open; you pay, he puts the coins in the till, slides the bag over and stows the basket.
+## Walt at the till (shop_basket.gd): he draws your basket to his side of the counter, tips it toward him, takes each thing out of it, keys it in with
+## the other hand, and lowers it into a paper bag he holds open; he says what it comes to, you toss the coins on the counter, he sweeps
+## them up into the till, slides the bag over and stows the basket.
 ## Everything is in the shop's own space. While this runs it has the clerk's body (TownClerk.job): he shifts from foot to foot with the gait's own
 ## steps, leans from the hips, and his head goes to what he is at. Each hand is sent somewhere (`_send`), and what happens when is a list (`_at`).
 ## Walk off before you have paid and it all goes back; after, and the bag is yours all the same.
@@ -10,17 +11,17 @@ signal paid
 signal over
 
 const FLOOR := 0.35
-const BEHIND := -5.80                       ## Walt's z, up against the counter (its edge is at -5.53)
+const BEHIND := -5.85                       ## Walt's z, up against the counter (its edge is at -5.53)
 const PULLED := Vector3(0.06, 1.34, -5.36)  ## the basket once he has drawn it in
 const AWAY := Vector3(-0.16, 0.7, -5.68)    ## and under the counter
-const X_BASKET := 0.40                      ## where he stands for what
+const X_BASKET := 0.47                      ## where he stands for what
 const X_TILL := 0.82
 const X_BAG := 0.52
 const TILL := Vector3(1.30, 1.34, -5.2)     ## the register's foot (glb_holes.py moved it here, beside where he bags)
 const KEYS := Vector3(1.24, 1.59, -5.36)
 const DRAWER := Vector3(1.16, 1.46, -5.42)
-const FLAG := Vector3(1.16, 1.90, -5.06)
-const COINS := Vector3(0.70, 1.34, -5.17)
+const COINS := Vector3(0.60, 1.34, -5.10)     ## in front of the bag, clear of the bell
+const TIP := 0.38                           ## rad the basket leans to him, its near rim down out of the way of his arm
 const PUSHED := 0.2                         ## m the bag goes over to you
 const RIM := 0.33                           ## m over the counter his hand stays above the open bag: he lets go there
 const PACE := 0.75                          ## m/s along the counter
@@ -54,16 +55,13 @@ var _z := 0.0
 var _y := 0.0
 var _want_x := X_BASKET
 var _hand := [{}, {}]    ## left (the till's side), right: {from, to (null: down by his side), t, secs, arc}
+var _lift := [1.2, 1.2]  ## rad each elbow is out from hanging: high as he reaches into the basket, so the forearm comes down over the rim
 var _lean := Vector3.ZERO    ## the torso: forward, turned, tipped
 var _want_lean := Vector3.ZERO
 var _look = null         ## what he looks at, in the shop (null: you)
 var _head := Vector2.ZERO
 var _item: Node3D
 var _hold := {}          ## how the thing in his hand came out of the basket
-var _flag: Node3D
-var _num: Label3D
-var _pop := 0.0
-var _bump := 0.0
 var _coins: Node3D
 var _coins_held := false
 var _wave := 0.0
@@ -83,19 +81,6 @@ func _ready() -> void:
 	_head = Vector2(body.head.rotation.x, body.head.rotation.y)
 	for i in 2:
 		_hand[i] = {"from": cart.to_local(_palm(i)), "to": null, "t": 0.0, "secs": 0.3, "arc": 0.0}
-	_flag = Hands.clone_item("Till_flag")
-	_flag.position = FLAG
-	_flag.scale = Vector3(1, 0.01, 1)
-	cart.add_child(_flag)
-	_num = Label3D.new()
-	_num.font = load(UiStyle.PIXEL)
-	_num.font_size = 64
-	_num.pixel_size = 0.0012
-	_num.outline_size = 0
-	_num.modulate = Color("#7A2A1E")
-	_num.position = Vector3(0, 0.118, 0.0085)
-	_num.shaded = true
-	_flag.add_child(_num)
 	if Wake.on():
 		cart.tell(body, "So you're Ada's %s! She said you'd come." % ("grandson" if GameState.g.get("keeper", "f") == "m" else "granddaughter"))
 	else:
@@ -114,7 +99,7 @@ static func _one(what: String, of: Array) -> String:
 
 
 func _exit_tree() -> void:
-	for x in [_flag, _item, _coins]:
+	for x in [_item, _coins]:
 		if is_instance_valid(x):
 			x.queue_free()
 
@@ -170,7 +155,16 @@ func _draw_in() -> void:
 		basket.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_method(func(q: float): basket.position = at.lerp(PULLED, q * q * q * (10.0 + q * (6.0 * q - 15.0))), 0.0, 1.0, 0.55)
 		for i in 2:
 			_send(i, PULLED + rim * Vector3(1.0 if i == 0 else -1.0, 1, 1), 0.55))
-	_at(1.45, _next)
+	_at(1.45, _tip.bind(TIP))
+	_at(1.7, _next)
+
+
+## The basket leans toward him by `to` rad, on its near bottom edge.
+func _tip(to: float) -> void:
+	var a := -basket.rotation.x
+	basket.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_method(func(r: float):
+		basket.rotation.x = -r
+		basket.position = PULLED + Vector3(0, 0.1 * sin(r), 0), a, to, 0.28).set_trans(Tween.TRANS_SINE)
 
 
 ## The next thing: out of the basket, keyed in, into the bag.
@@ -189,13 +183,13 @@ func _next() -> void:
 	cart.add_child(_item)
 	_look = PULLED + Vector3(0, 0.1, 0)
 	_want_x = X_BASKET
-	_bow(0.34, 0.14, 0.05)
+	_bow(0.08, 0.10, 0.05)   # over it and no nearer: his arm only folds so far, and the hand would come out past the far rim
 	_send(0, _rest_on(0, X_BASKET), 0.45, 0.05)
-	_send(1, PULLED + Vector3(0, 0.3, 0), 0.32)
+	_send(1, PULLED + Vector3(0, 0.3, 0), 0.32, 0.12)
 	_at(0.30, func():   # down on it, wherever it has rolled to
 		var x := basket.transform * cart.box.mid(k)
 		var b := x * box
-		grab[0] = Vector3(b.get_center().x, maxf(b.end.y - 0.03, PULLED.y + 0.07), b.get_center().z)
+		grab[0] = Vector3(b.get_center().x, maxf(b.end.y - 0.03, PULLED.y + 0.15), minf(b.get_center().z, PULLED.z - 0.06))   # his mitten reaches on past it: never over the far rim
 		_look = grab[0]
 		_send(1, grab[0], 0.26))
 	_at(0.64, func():
@@ -218,7 +212,7 @@ func _next() -> void:
 	_at(1.3, func():
 		_look = KEYS
 		_bow(0.16, -0.22, -0.05))
-	for i in 2:   # two keys, each a short stab, and the flag jumps
+	for i in 2:   # two keys, each a short stab
 		var key := KEYS + Vector3(-0.03 + 0.07 * i, 0, 0)
 		_at(1.46 + 0.28 * i, func(): _send(0, key, 0.09))
 		_at(1.56 + 0.28 * i, func():
@@ -226,9 +220,7 @@ func _next() -> void:
 			_send(0, key + Vector3(0.035, 0.07, 0), 0.15))
 	_at(1.92, func():
 		total += int(ShopBasket.GOODS[k].price)
-		_num.text = str(total)
-		_bump = 1.0
-		_look = FLAG
+		_look = null
 		Sfx.play("till_ding", cart.to_global(TILL), 1.0, 1.0 + 0.04 * (kinds.size() - _left.size())))
 	var into := bag.position + ShopBasket.in_bag(k).origin + Vector3(0, _hang(k), -OUT)
 	into.y = maxf(into.y, bag.position.y + RIM)
@@ -263,7 +255,8 @@ func _ask() -> void:
 	_look = null
 	_bow(0.03, 0.0, 0.0)
 	_send(1, _rest_on(1, X_BAG), 0.45, 0.05)
-	_send(0, Vector3(1.0, 1.70, -5.36), 0.5, 0.03)   # there it stands, on the flag
+	_tip(0.0)
+	_send(0, COINS + Vector3(0.04, 0.16, -0.06), 0.5, 0.03)   # there, on the counter
 	cart.tell(body, "That's %d coins, please." % total)
 	_at(1.3, func(): _send(0, _rest_on(0, X_BAG), 0.5, 0.04))
 
@@ -273,9 +266,10 @@ func _take_coins() -> void:
 	_begin()
 	_look = COINS
 	_want_x = X_BAG
-	_bow(0.30, -0.2, 0.0)
-	_send(0, COINS + Vector3(0, 0.045, 0), 0.42, 0.06)
-	_at(0.5, func():
+	_bow(0.42, -0.35, 0.0)
+	_send(0, COINS + Vector3(0, 0.06, -0.03), 0.42, 0.08)
+	_at(0.3, _gather)
+	_at(0.55, func():
 		_coins_held = true
 		_look = DRAWER
 		_want_x = X_TILL
@@ -351,7 +345,6 @@ func finish() -> void:
 	_bow(0.0, 0.0, 0.0)
 	for i in 2:
 		_send(i, null, 0.5)
-	_at(0.8, func(): _flag.visible = false)
 	_at(1.4, queue_free)
 
 
@@ -383,16 +376,14 @@ func _physics_process(dt: float) -> void:
 		if i == 1 and state == "take" and is_instance_valid(basket) and _t > 0.5 and _t < 1.1:
 			to = basket.position + Vector3(0.16, 0.13, -0.02)
 			_hand[1].from = to
-		body.reach_arm(i, cart.to_global(to))
+		var over := i == 1 and state == "ring" and to.x < PULLED.x + 0.22 and _k != ""
+		_lift[i] = lerpf(_lift[i], 2.3 if over or i == 0 and state == "coins" else 1.2, 1.0 - exp(-dt * 9.0))
+		body.reach_held(i, cart.to_global(to), body.hand_offs[i], 0.0, _lift[i])
+		body._reached[i] = true
 	if not _hold.is_empty() and is_instance_valid(_item):
 		_carry(dt)
 	if _coins_held and is_instance_valid(_coins):
 		_coins.position = cart.to_local(_palm(0)) - Vector3(0, 0.035, 0)
-	_pop = move_toward(_pop, 1.0 if total > 0 else 0.0, dt * 5.0)
-	var e := 1.0 - pow(1.0 - _pop, 3.0)
-	_flag.scale = Vector3(1, maxf(0.01, e * (1.0 + 0.25 * sin(_pop * PI))), 1)
-	_bump = move_toward(_bump, 0.0, dt * 4.0)
-	_flag.position.y = FLAG.y + 0.012 * _bump
 
 
 ## Along the counter in real steps, the torso leaning from the hips, the head on what he is at.
@@ -450,15 +441,56 @@ func _palm(i: int) -> Vector3:
 	return body.to_global(TownHold._hand(body, i))
 
 
-## Your coins, across the counter.
+## Every coin leaves your hand on its own, hops twice on the wood and lies where it stops: `from` and all else in the shop's space.
+func _toss(from: Vector3) -> void:
+	_coins = Node3D.new()
+	_coins.position = COINS
+	cart.add_child(_coins)
+	for i in total:
+		var c := Hands.clone_item("Grocery_coin")
+		var out := 0.021 * sqrt(i + 0.3)   # sunflower seeds: none lies on another
+		var home := Vector3(cos(i * 2.4) * out, 0, sin(i * 2.4) * out)
+		var at := from - COINS + Vector3(randf_range(-0.03, 0.03), randf_range(-0.01, 0.02), randf_range(-0.02, 0.02))
+		var about := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		var turn := randf() * TAU
+		_coins.add_child(c)
+		c.position = at
+		var fly := func(t: float):   # s since it left the hand
+			var k := clampf(t / 0.58, 0.0, 1.0)
+			var p := at.lerp(home, 1.0 - (1.0 - k) * (1.0 - k))
+			if t < 0.30:
+				var q := t / 0.30
+				p.y = lerpf(at.y, 0.0, q * q) + 0.05 * 4.0 * q * (1.0 - q)
+			elif t < 0.46:
+				p.y = 0.030 * sin(PI * (t - 0.30) / 0.16)
+			else:
+				p.y = 0.009 * sin(PI * minf((t - 0.46) / 0.12, 1.0))
+			c.position = p
+			c.basis = Basis(about, TAU * 2.0 * pow(1.0 - k, 1.5)) * Basis(Vector3.UP, turn)
+		c.create_tween().tween_method(fly, 0.0, 0.58, 0.58).set_delay(0.014 * i)
+	cart.get_tree().create_timer(0.28).timeout.connect(func():
+		if is_instance_valid(cart):
+			Sfx.play("coins", cart.to_global(COINS)))
+
+
+## His palm sweeps them into little stacks under it.
+func _gather() -> void:
+	if not is_instance_valid(_coins):
+		return
+	for i in _coins.get_child_count():
+		var c := _coins.get_child(i) as Node3D
+		c.create_tween().tween_property(c, "position", Vector3(0.017 * (1 if i % 2 else -1), 0.0052 * floorf(i / 4.0), 0.017 * (1 if i % 4 > 1 else -1)), 0.22).set_trans(Tween.TRANS_SINE)
+
+
+## Your coins, tossed on the counter.
 func pay(h: Hands) -> void:
 	state = "wait"
 	var c := cart   # not this node's own: you may walk off with the hand still on its way back
+	var from := COINS + Vector3(0.02, 0.17, 0.16)
 	HandMove.go(h, Hands.clone_item("Grocery_coins"), func(): return (h.view_camera() as Node3D).global_transform * Transform3D(Basis.IDENTITY, Vector3(0.25, -0.45, -0.35)),
-		HandMove.world(func(): return c.global_transform * Transform3D(Basis.IDENTITY, COINS)), {"in_hand": true, "out_t": 0.15, "at": Vector3(0, -0.006, 0.01), "pose": "flat", "palm_up": true, "drop": 0.03, "arc": 0.03,
+		HandMove.world(func(): return c.global_transform * Transform3D(Basis.IDENTITY, from)), {"in_hand": true, "out_t": 0.15, "move_t": 0.42, "at": Vector3(0, -0.006, 0.01), "pose": "flat", "palm_up": true, "arc": 0.05,
 		"put": func():
-			_coins = Hands.clone_item("Grocery_coins")
-			_coins.position = COINS
-			cart.add_child(_coins)
-			Sfx.play("coins", cart.to_global(COINS))
-			_take_coins()})
+			if state != "wait":
+				return
+			_toss(from)
+			_at(_t + 1.25, _take_coins)})

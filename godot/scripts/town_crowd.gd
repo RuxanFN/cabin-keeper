@@ -73,8 +73,15 @@ func spots(hour: float) -> Array:
 	for n in TownPlaces.PLACES:
 		var P: Dictionary = TownPlaces.PLACES[n]
 		var s := {"name": n, "pos": P.pos, "yaw": P.yaw, "pose": "sit" if P.pose == "sit" else "stand", "shop": P.shop}
-		if n.begins_with("bench_") or n == "square" or n == "bridge_rail" or n.ends_with("_door_in"):
+		if n.begins_with("bench_") or n == "square" or n == "bridge_rail":
 			pass
+		elif n.ends_with("_door_in"):   # at the shelves to one side, their back to the way in: they stood in the doorway and stared at the till (Christian, 2026-12-27)
+			if not _browse.has(n):
+				_browse[n] = _aside(P)
+			if _browse[n].is_empty():
+				continue
+			s.pos = _browse[n].pos
+			s.yaw = _browse[n].yaw
 		elif n.begins_with("listen_"):   # round the bandstand, while there is something to hear
 			if not _life().busker.playing():
 				continue
@@ -90,6 +97,19 @@ func spots(hour: float) -> Array:
 			continue
 		out.append(s)
 	return out
+
+
+## A spot in the shop well off the line from its door to its counter, facing the side wall: {pos, yaw}, {} where there is no room for one.
+func _aside(P: Dictionary) -> Dictionary:
+	var ahead := Vector3(sin(P.yaw), 0, cos(P.yaw))
+	for side in [1.0, -1.0]:
+		var out: Vector3 = Vector3(ahead.z, 0, -ahead.x) * side
+		for far in [2.0, 1.6, 1.3]:
+			var p := _on_mesh(P.pos + out * far + ahead * 0.5)
+			var d: Vector3 = p - P.pos
+			if absf(d.y) < 0.3 and d.dot(out) > 1.0 and d.dot(ahead) > 0.1:
+				return {"pos": p, "yaw": atan2(out.x, out.z)}
+	return {}
 
 
 func _on_mesh(p: Vector3) -> Vector3:

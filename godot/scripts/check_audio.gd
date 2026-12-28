@@ -82,6 +82,10 @@ func run(host: Node, _player: Node3D) -> String:
 	door.hinge.rotation.y = 0.0
 	door.bell = true
 	door._settled = true
+	door._physics_process(0.1)
+	if door.hinge.rotation.y != 0.0:
+		return "audio: a shop door opened by itself for the keeper"
+	door.swing()
 	Sfx.played.clear()
 	door._physics_process(0.1)
 	var rang := int(Sfx.played.get("shop_bell", 0))
