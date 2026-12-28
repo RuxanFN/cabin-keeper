@@ -3,7 +3,7 @@ extends Node3D
 ## The record shelf and the gramophone (Kevin, 2026-12-25). E at the shelf leans in: A/D (or the wheel) slides one sleeve after
 ## another out and turns its cover to you, E takes it, Esc leans back. The record is then in your hands (`n.vinyl`), and E at the
 ## gramophone puts it on; the one that was on comes back to your hands. The sleeve of the record that is on (`g.platter`) stands on top of
-## the shelf. Both are there once the keeper owns the player (`g.gifts.record`). Models: blender/build_vinyl_shelf.py. Added by inn.gd,
+## the shelf. Both are in the cabin from the first night. Models: blender/build_vinyl_shelf.py. Added by inn.gd,
 ## in the inn's own space. Leaning in is a menu to the rest of the game (`GameState.ui_open`): the clock waits.
 
 const MODEL := preload("res://assets/models/vinyl_shelf.glb")
@@ -77,10 +77,6 @@ func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
 
 # ---------------------------------------------------------------- what is where
 
-static func has_player() -> bool:
-	return bool(GameState.g.get("gifts", {}).get("record", false)) or "--all-up" in OS.get_cmdline_user_args()
-
-
 ## The record on the player, "" for none. A save from before the shelf, or one that names a song that is gone, has the first.
 static func platter() -> String:
 	var t := str(GameState.g.get("platter", FIRST))
@@ -98,13 +94,13 @@ func _on_shelf(i: int) -> bool:
 # ---------------------------------------------------------------- the prompts and E
 
 func shelf_prompt() -> String:
-	if not has_player() or browsing or deck.open or _view > 0.0:
+	if browsing or deck.open or _view > 0.0:
 		return ""
 	return "E: put the record back (%s)" % in_hand() if in_hand() != "" else "E: choose a record"
 
 
 func player_prompt() -> String:
-	if not has_player() or browsing or deck.open or _view > 0.0:
+	if browsing or deck.open or _view > 0.0:
 		return ""
 	if in_hand() != "":
 		return "E: put the record on (%s)" % in_hand()
@@ -220,11 +216,6 @@ func flip_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
-	var own := has_player()
-	shelf.visible = own
-	_body.disabled = not own
-	if not own:
-		return
 	_place_sleeves(dt)
 	_lean(dt)
 	_hint()

@@ -62,7 +62,7 @@ const PLACES := [
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.75), -PI / 2, U, "paintings", false],
 	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
-	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "gift_record", false],
+	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "", false],
 	["extras:Item_slowpot", Vector3(-0.44, 0.3, -2.58), 0.0, U, "pot2", false],
 	["extras:Up_window", Vector3(-1.7, 1.525, 2.97), PI, U, "windows", false],
 	["extras:Up_window", Vector3(-3.97, 1.525, 0.3), PI / 2, U, "windows", false],

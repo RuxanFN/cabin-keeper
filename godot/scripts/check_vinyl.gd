@@ -1,5 +1,5 @@
 extends Node
-## `--check` for the record shelf (vinyl.gd): no shelf without the player; every record can be chosen, taken, slid out, put on
+## `--check` for the record shelf (vinyl.gd): the shelf and player are ready from night one; every record can be chosen, taken, slid out, put on
 ## and heard, but only once the needle is down; the old one comes back; leaning in never leaves the keeper stuck; a song that ends leaves the record on. Called by main.gd.
 
 const FAST := 5.0   ## the moves at the player take some 8 s a record
@@ -81,9 +81,11 @@ func _run(g: Dictionary, n: Dictionary) -> String:
 	g.gifts = {}
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if _v.shelf.visible or not _v._body.disabled or _v.shelf_prompt() != "" or _v.player_prompt() != "":
-		return "a shelf without the player"
-	g.gifts = {"record": true}
+	var gram := _v.get_parent().find_child("Decor_gramophone", true, false) as Node3D
+	if not gram or not gram.is_visible_in_tree() or not _v.shelf.is_visible_in_tree() or _v._body.disabled:
+		return "the record corner is missing before Teodor visits"
+	if _v.shelf_prompt().is_empty() or _v.player_prompt().is_empty():
+		return "the record corner cannot be used without gifts"
 	n["vinyl"] = ""
 	# an old save, and one with a song that is gone
 	g.erase("platter")

@@ -362,7 +362,7 @@ func fed(g: Guest) -> bool:
 			_g().gifts[d.gift.id] = true
 			var inn := get_tree().current_scene.get_node_or_null("Inn")
 			if inn and inn.get("dress"):
-				inn.dress.refresh()   # the rug and the record show once given (1.0 applyUpgrades)
+				inn.dress.refresh()   # show the traveler’s gift (1.0 applyUpgrades)
 			toast(d.gift.name + ": " + d.gift.effect)
 			if is_instance_valid(g):
 				g.eat_total = 18.0 + randf() * 8.0

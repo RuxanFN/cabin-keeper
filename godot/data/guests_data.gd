@@ -143,15 +143,15 @@ const TRAVELERS = [
 		],
 		"story": [
 			"Ahh. Now that is a song. A soup with a melody.",
-			"I carry a little record player for the long nights. Honestly, it plays better than I do.",
-			"Keep it. A cabin should have music in it. I hear Ada always hummed."
+			"See this little rug? My mother used to tap her feet on it while I played.",
+			"Keep it by the record player. I hear Ada used to hum along, too."
 		],
 		"gift": {
 			"id": "record",
-			"name": "Teodor's record player",
-			"effect": "A shelf of records for the cabin. Choose one and put it on."
+			"name": "Teodor's round rug",
+			"effect": "A warm spot by the record player."
 		},
-		"note": "The record on top was my mother's favorite. Play it loud. — T."
+		"note": "My mother always said a good tune starts in the toes. — T."
 	},
 	{
 		"key": "pip",

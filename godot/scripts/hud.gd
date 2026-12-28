@@ -311,12 +311,8 @@ func _buy(title: String, it: Dictionary) -> void:
 		FishData.add_bait(g, it.bait)
 	elif it.has("stock"):   # the grocery: pantry baskets
 		g.stock = int(g.get("stock", 0)) + int(it.stock)
-	elif it.has("gift"):   # the record shop: records for Teodor's player (Vinyl.has_player)
+	elif it.has("gift"):
 		g.gifts[it.gift] = true
-		if it.gift == "record":
-			var inn := get_tree().current_scene.get_node_or_null("Inn")
-			if inn and inn.get("dress"):
-				inn.dress.refresh()   # Show the gramophone alongside the newly unlocked shelf.
 	else:
 		g.up[it.id] = int(g.up.get(it.id, 0)) + 1   # 1.0 keeps upgrades as `up[id] = 1`; a count still reads as owned
 	GameState.save_game()

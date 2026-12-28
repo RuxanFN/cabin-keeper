@@ -11,7 +11,7 @@ const ITEMS := [
 ## What cooks behind a counter, and where it stands (cabin-keeper/blender/build_*_inside.py): Sfx.bed loops, while it is open and you are in.
 const COOKING := {"burger": {"fryer": Vector3(0.35, 1.0, -8.4), "grill": Vector3(-1.6, 1.0, -8.4)}, "diner": {"grill": Vector3(-2.4, 1.56, -6.5)}, "bakery": {"bakery": Vector3(0, 1.2, -5.9)}}
 ## The food places (diner, coffee shop, bakery...) sell off a menu instead: data/menus.gd, food_counter.gd.
-## hud._buy: "stock" adds pantry baskets (g.stock), "food" goes in the keeper's hands (town_food.gd), "gift" sets g.gifts[...] (the record player plays once you own records)
+## hud._buy: "stock" adds pantry baskets (g.stock), "food" goes in the keeper's hands (town_food.gd), "gift" sets g.gifts[...]
 const STOCK := {
 	"grocery": [
 		{"id": "basket", "name": "Pantry basket", "price": 6, "stock": 1},
@@ -19,7 +19,6 @@ const STOCK := {
 		{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
 	],
 	"records": [
-		{"id": "records", "name": "Record player + records", "price": 30, "gift": "record"},
 		{"id": "tapes", "name": "Winter mixtape for the car", "price": 20, "gift": "tapes"},   # car_radio.gd: the tape deck
 	],
 	"library": [   # free: read on the spot (hud._buy's "drink" path), the keeper says a line
