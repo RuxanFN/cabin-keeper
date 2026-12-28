@@ -1,7 +1,7 @@
 class_name FloorDust
 extends Node3D
-## The dust, leaves and crumbs on the inn's floor on the first night (wake.gd has the broom). The broom does not rub them out, it pushes them: what
-## it takes off the boards it lays down ahead of itself, so a soft bank builds up and rolls along in front. Crumbs, twigs and dry leaves skitter off.
+## The dust, cat hair and leaves on the inn's floor on the first night (wake.gd has the broom). The broom does not rub them out, it pushes them: what
+## it takes off the boards it lays down ahead of itself, so a soft bank builds up and rolls along in front. Dust balls, tufts of Biscuit's hair and dry leaves skitter off.
 ## Boots and paws leave prints in it. A drift counts as swept once the broom has been all over it, wherever the dust went: `away()` blows the rest out
 ## of the door.
 
@@ -9,7 +9,8 @@ signal drift_done(i: int, at: Vector3)
 
 const FLOOR := Rect2(-4.0, -2.9, 8.0, 5.9)          ## x, z, and how far
 const RES := Vector2i(240, 177)
-## Where it lies: x, z, radius. By the door, in the middle, by the armchair; the rest is clean (Kevin, 2026-12-26: not a chore)
+## It lies over the whole floor (Christian, 2026-12-28: not in patches). What has to be swept: x, z, radius. By the door, in the middle, by the
+## armchair (Kevin, 2026-12-26: not a chore); the gust takes the rest
 const DRIFTS := [[1.5, 1.8, 0.55], [0.0, 0.7, 0.56], [2.15, -0.1, 0.48]]
 const DOOR := Vector3(2.0, 0.0, 3.08)
 const HALF_W := 0.23         ## half the broom's width on the floor, ...
@@ -18,9 +19,9 @@ const MOST := 2.4            ## a bank gets no higher than this, it spills to th
 const SWEPT := 0.84          ## this much of a drift brushed over, and it is done
 const PRINT := Vector2i(1000, 738)     ## the prints' picture: 8 mm to a dot
 const LEAF := 0
-const CRUMB := 1
-const TWIG := 2
-const MANY := [27, 90, 21]
+const BALL := 1         ## a ball of dust: fluff and hair in a tangle
+const HAIR := 2         ## one of Biscuit's hairs
+const MANY := [10, 40, 340]
 
 var gone := false
 var _d := PackedFloat32Array()     ## per cell: how much dust, and when the broom was last there (s, below 0 never)
@@ -57,7 +58,7 @@ func _init() -> void:
 func _ready() -> void:
 	_lay()
 	_scatter()
-	_puff = Fx.vapor(40, 1.1, 0.3, Color(0.62, 0.54, 0.45, 0.34), 2.4)
+	_puff = Fx.vapor(40, 1.1, 0.3, Color(0.56, 0.60, 0.68, 0.34), 2.4)
 	var pm := _puff.process_material as ParticleProcessMaterial
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(HALF_W, 0.01, 0.05)
@@ -102,7 +103,8 @@ func _lay() -> void:
 						v = a
 						who = k + 1 if a > 0.5 else 0
 			var i := y * RES.x + x
-			_d[i * 2] = v * clampf(minf(minf(x, RES.x - 1 - x), minf(y, RES.y - 1 - y)) / 9.0, 0.0, 1.0)
+			var film := 0.62 + 0.5 * ragged.get_noise_2d(p.x * 0.6 + 40.0, p.y * 0.6)   # everywhere, thicker here and there
+			_d[i * 2] = maxf(film, 0.8 * v) * clampf(minf(minf(x, RES.x - 1 - x), minf(y, RES.y - 1 - y)) / 9.0, 0.0, 1.0)
 			_d[i * 2 + 1] = -100.0
 			_of[i] = who
 			if who:
@@ -149,28 +151,37 @@ func _bit_mesh(k: int) -> Mesh:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
-	var out: PrimitiveMesh
-	if k == CRUMB:
-		var b := SphereMesh.new()
-		b.radius = 0.0065
-		b.height = 0.009
-		b.radial_segments = 6
-		b.rings = 3
-		out = b
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if k == BALL:
+		for i in 30:   # a loose tangle, flattened: curls on a ball, thinner outside
+			var r := 0.034 * pow(_rng.randf(), 0.7)
+			var on := Quaternion(Vector3(_rng.randf() - 0.5, _rng.randf() - 0.5, _rng.randf() - 0.5).normalized(), _rng.randf() * TAU)
+			_strand(st, func(t: float) -> Vector3: return (on * Vector3(cos(t * 3.6) * r, 0.004 * sin(t * 9.0 + i), sin(t * 3.6) * r)) * Vector3(1.0, 0.4, 1.0), 0.0015)
 	else:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.0012
-		c.bottom_radius = 0.0026
-		c.height = 0.05
-		c.radial_segments = 5
-		c.rings = 0
-		out = c
-	out.material = mat
-	return out
+		_strand(st, func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.09, 0, 0.02 * sin(t * 3.4) + 0.006 * sin(t * 8.0)), 0.002)   # `_show` bends each its own way
+	st.set_material(mat)
+	return st.commit()
+
+
+## One hair along `at`(0..1), tapering to its ends, lit as the floor is.
+static func _strand(st: SurfaceTool, at: Callable, wide: float) -> void:
+	const N := 7
+	for i in N:
+		var a: Vector3 = at.call(float(i) / N)
+		var b: Vector3 = at.call(float(i + 1) / N)
+		var side := (b - a).cross(Vector3.UP).normalized() * wide * 0.5
+		var wa := sin(PI * (0.08 + 0.84 * i / N))
+		var wb := sin(PI * (0.08 + 0.84 * (i + 1) / N))
+		for p: Vector3 in [a - side * wa, b - side * wb, b + side * wb, a - side * wa, b + side * wb, a + side * wa]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p)
 
 
 func _scatter() -> void:
-	var tints := [[Color("ffffff"), Color("ffd9a0"), Color("e2a48c")], [Color("4b3a2c"), Color("8a6f52"), Color("2e2723"), Color("a68a63")], [Color("5b4430"), Color("77593a")]]
+	var tints := [[Color("ffffff"), Color("ffd9a0"), Color("e2a48c")], [Color("5c6679"), Color("4d576a"), Color("6d778b")], [Color("ff9a55"), Color("fff0e2"), Color("f58a45"), Color("e3e8f2")]]
 	for k in 3:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -188,7 +199,10 @@ func _scatter() -> void:
 			var q: Array = DRIFTS[i % DRIFTS.size()]
 			var r := sqrt(_rng.randf()) * float(q[2]) * 1.0
 			var a := _rng.randf() * TAU
-			var b := {"k": k, "i": i, "p": Vector3(q[0] + cos(a) * r, 0.0, q[1] + sin(a) * r), "v": Vector3.ZERO, "w": Vector3.ZERO, "on": false,
+			var at := Vector3(q[0] + cos(a) * r, 0.0, q[1] + sin(a) * r)
+			if i % 4:   # most of it anywhere on the floor
+				at = Vector3(_rng.randf_range(-3.7, 3.7), 0.0, _rng.randf_range(-2.4, 2.8))
+			var b := {"k": k, "i": i, "p": at, "v": Vector3.ZERO, "w": Vector3.ZERO, "on": false,
 				"yaw": _rng.randf() * TAU, "s": _rng.randf_range(0.7, 1.15) if k == LEAF else _rng.randf_range(0.55, 1.5)}
 			b.q = _flat(b)
 			b.p.y = _rest(b)
@@ -199,8 +213,7 @@ func _scatter() -> void:
 
 ## How it lies when it is still.
 func _flat(b: Dictionary) -> Quaternion:
-	var q := Quaternion(Vector3.UP, b.yaw)
-	return q * Quaternion(Vector3.RIGHT, PI / 2.0) if b.k == TWIG else q
+	return Quaternion(Vector3.UP, b.yaw)
 
 
 func _amount(p: Vector3) -> float:
@@ -210,11 +223,14 @@ func _amount(p: Vector3) -> float:
 
 ## The top of the dust, where a bit comes to lie.
 func _rest(b: Dictionary) -> float:
-	return 0.014 + 0.018 * maxf(0.0, _amount(b.p) - 0.35) + [0.002, 0.003, 0.002][b.k]
+	return 0.014 + 0.018 * maxf(0.0, _amount(b.p) - 0.35) + [0.002, 0.009, 0.001][b.k]
 
 
 func _show(b: Dictionary) -> void:
-	_mm[b.k].set_instance_transform(b.i, Transform3D(Basis(b.q as Quaternion).scaled(Vector3.ONE * b.s), b.p))
+	var size: Vector3 = Vector3(b.s, b.s, b.s * 1.6 * sin(b.i * 2.4)) if b.k == HAIR else Vector3.ONE * b.s   # curled one way, straight, or the other
+	if b.s > 0.0 and absf(size.z) < 0.1:
+		size.z = 0.1
+	_mm[b.k].set_instance_transform(b.i, Transform3D(Basis(b.q as Quaternion) * Basis.from_scale(size), b.p))
 
 
 ## Specks of dust hanging in the firelight where you have been sweeping.
@@ -407,7 +423,7 @@ func away() -> void:
 	gone = true
 	_wind = 0.0
 	lift()
-	_gust = Fx.vapor(90, 1.0, 0.42, Color(0.66, 0.58, 0.49, 0.3), 2.0)
+	_gust = Fx.vapor(90, 1.0, 0.42, Color(0.60, 0.64, 0.72, 0.3), 2.0)
 	_gust.position = Vector3(0.0, 0.12, -0.3)
 	var to := (DOOR - _gust.position).normalized()
 	var pm := _gust.process_material as ParticleProcessMaterial
@@ -470,12 +486,12 @@ func _process(dt: float) -> void:
 		_tex.update(_img.duplicate())   # a copy: the render thread reads it while this one is painted on
 
 
-## A leaf rocks down through the air, a crumb hops and rolls, a twig turns over once or twice.
+## A leaf rocks down through the air, a dust ball floats down, hair hangs in the air a while.
 func _fly(e: Dictionary, dt: float) -> void:
 	var v: Vector3 = e.v
 	var low := _rest(e)
 	if not gone:
-		v.y -= (3.4 if e.k == LEAF else 9.8) * dt
+		v.y -= [3.4, 2.2, 1.6][e.k] * dt
 	if e.k == LEAF and e.p.y > low + 0.02:
 		var drag := exp(-1.6 * dt)
 		v.x *= drag
@@ -499,7 +515,7 @@ func _fly(e: Dictionary, dt: float) -> void:
 		e.q = (Quaternion(spin.normalized(), spin.length() * dt) * (e.q as Quaternion)).normalized()
 	if p.y <= low:
 		p.y = low
-		v.y = -v.y * (0.12 if e.k == LEAF else 0.34)
+		v.y = -v.y * [0.12, 0.1, 0.0][e.k]
 		if v.y < 0.12:
 			v.y = 0.0
 		var flat := Vector2(v.x, v.z)

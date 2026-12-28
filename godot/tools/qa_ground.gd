@@ -47,12 +47,12 @@ func _ready() -> void:
 			var gp: Vector3 = e.global_position
 			print("QA GROUND %-16s (%.1f, %.1f) base %.3f ground %.3f gap %+.3f" % [extra, gp.x, gp.z, gp.y, _ground(gp, []), gp.y - _ground(gp, [])])
 	var vis_l := get_parent().get_children().filter(func(c): return c is Visitors)
-	if not vis_l.is_empty():   # the boulder and the supply crates: their lowest point against the ground under it
+	if not vis_l.is_empty():   # the snowman and the supply crates: their lowest point against the ground under it
 		GameState.g["crates"] = 3
 		vis_l[0].place_crates()
 		await get_tree().physics_frame
 		var low_list: Array = vis_l[0].crates.duplicate()
-		var sm := inn.find_child("Item_berryrock", true, false)
+		var sm := inn.find_child("Item_snowman", true, false)
 		if sm:
 			low_list.append(sm)
 		for n in low_list:
@@ -577,7 +577,7 @@ func _ready() -> void:
 			print("QA CLUMP at %s scale %.2f visible %s meshes %d T %.2f" % [inn.to_local(cn.global_position), cn.scale.x, cn.is_visible_in_tree(), cn.find_children("*", "MeshInstance3D", true, false).size(), c.T])
 		await _snap("shovel_throw_side.png")
 		pl.cam.make_current()
-		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d, bar word '%s'" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0, ps.bar.word])
+		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0])
 		await get_tree().create_timer(0.3).timeout
 		await _snap("shovel_done.png")
 		get_tree().quit()

@@ -498,6 +498,8 @@ func _gaiter() -> Gait:
 func _process(_dt: float) -> void:
 	if gaiter and gaiter.fresh and not gaiter.in_physics:
 		gaiter.plant()
+	if shawl:
+		GuestQuilt.follow(self)
 
 
 func _physics_process(_dt: float) -> void:
@@ -1740,7 +1742,7 @@ func go_to_sleep() -> void:
 	mgr.toast(data.name + " yawns and heads for the guest cot.")
 
 
-## The snowman's way to bed: across the room, out of the front door (it opens and shuts for him) and round to the yard's boulder.
+## The snowman's way to bed: across the room, out of the front door (it opens and shuts for him) and round to the yard snowman's side.
 const SNOW_VIA := {1: Vector3(-1.6, 0, 0.3), 2: Vector3(-0.6, 0, 0.9)}   ## round the furniture, as Potties.start
 const SNOW_BED := [Vector3(2.25, 0, 5.75), Vector3(4.6, 0, 6.2), Vector3(5.05, 0, 7.3)]
 var _snow_door := {"opened": false}

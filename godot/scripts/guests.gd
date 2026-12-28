@@ -62,6 +62,11 @@ func _ready() -> void:
 		qs.dir = args[args.find("--quest-shots") + 1]
 		add_child(qs)
 		return
+	if "--ice-shots" in args:
+		var ic: Node = load("res://tools/ice_shots.gd").new()
+		ic.dir = args[args.find("--ice-shots") + 1]
+		add_child(ic)
+		return
 	if "--story-shots" in args:
 		var ss: Node = load("res://tools/story_shots.gd").new()
 		ss.dir = args[args.find("--story-shots") + 1]
@@ -472,7 +477,7 @@ func _label(g: Guest) -> String:
 		"asleep":
 			return "%s is asleep" % nm
 		"sitting", "fed":
-			return "E: talk to %s" % nm
+			return "E: give %s the ice pick back" % nm if story.wants_pick(g) else "E: talk to %s" % nm
 	return ""
 
 
@@ -523,6 +528,8 @@ const CAR_LINES := ["Is that %s parked out front? What a dear old car.", "I saw 
 func talk(g: Guest) -> void:
 	story.logbook_meet(g.data.key, g.data.name, true)
 	if story.mediate(g):
+		return
+	if story.halvard(g):
 		return
 	if Quests.talk(g):
 		return

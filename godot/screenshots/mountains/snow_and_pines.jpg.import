@@ -2,32 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb8vsud5am1w5"
-path.bptc="res://.godot/imported/clay_berry_BerryClay.webp-cf0943179180868d96068eb43ad7581a.bptc.ctex"
+uid="uid://b1rxwifg40o70"
+path="res://.godot/imported/snow_and_pines.jpg-47d5752eaaf9ed4d7e8cdb5334402889.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
-generator_parameters={
-"md5": "159bb8183d23014f823d2b48c6c6382d"
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/clay_berry_BerryClay.webp"
-dest_files=["res://.godot/imported/clay_berry_BerryClay.webp-cf0943179180868d96068eb43ad7581a.bptc.ctex"]
+source_file="res://screenshots/mountains/snow_and_pines.jpg"
+dest_files=["res://.godot/imported/snow_and_pines.jpg-47d5752eaaf9ed4d7e8cdb5334402889.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

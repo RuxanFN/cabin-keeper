@@ -10,6 +10,12 @@ var MIGRATIONS: Array[Callable] = [
 		var w: Dictionary = s.get("wake", {})
 		if w.get("keys", false):
 			w.shoveled = true,
+	func(s: Dictionary):   # 4: the pond came to be frozen over; whoever has fished in it, or has the rod for it, finds it open
+		if s.get("hasRod", false) or int((s.get("fish", {}) as Dictionary).get("total", 0)) > 0:
+			s.ice = 3
+			s.icePick = "back"
+			if s.get("learned") is Dictionary:
+				s.learned.ice = true,
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
@@ -80,7 +86,7 @@ func fresh_game() -> Dictionary:
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
 		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",
-		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
+		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "ice": 0, "icePick": "", "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
 		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,

@@ -4,7 +4,7 @@ extends AudioStreamPlayer
 ## the real clock, so tuning in lands wherever the song is right now, often mid-song, as on a real radio, and coming
 ## back later finds it further on. Changing station crackles with static and slides a strip of the stations' logos
 ## (tools/bake_radio_logos.py) along the top of the screen for a moment, the one you are on in the middle. The radio only sounds while you drive; getting out turns the night's music back on.
-## Each station has three 1990s instrumentals of its own; the taxi's jazz station plays the soundtrack's swung tunes.
+## Each station has three 1990s instrumentals of its own; the jazz station plays the soundtrack's swung tunes.
 ## The tape deck (Kevin's pick, 2026-12-13): once the keeper buys the winter mixtape at the record shop (`g.gifts.tapes`),
 ## the dial has one more stop after the stations: the cassette in the under-dash deck (car_cabin.py `Cassette`, its amber
 ## PLAY lamp `TapeLamp`). Unlike a station it plays from where you stopped it (`g.tapePos`), side to side, with a little
@@ -21,7 +21,7 @@ const STATIONS := [
 		"res://assets/music/radio/rock_3.mp3", "res://assets/music/radio/rock_4.mp3", "res://assets/music/radio/rock_5.mp3"]},
 	{"name": "PINE HOLLER", "logo": "pine", "dial": "97.5", "genre": "Country", "tracks": [
 		"res://assets/music/radio/country_4.mp3", "res://assets/music/radio/country_5.mp3", "res://assets/music/radio/country_6.mp3"]},
-	{"name": "BLUE SPRUCE", "logo": "spruce", "dial": "91.9", "genre": "Jazz", "tracks": [   # the taxi's (taxi.gd): the soundtrack's swung tunes
+	{"name": "BLUE SPRUCE", "logo": "spruce", "dial": "91.9", "genre": "Jazz", "tracks": [   # the soundtrack's swung tunes
 		"res://assets/music/ost/07-Cocoa-Rings.mp3", "res://assets/music/ost/20-Four-Oclock-Local.mp3",
 		"res://assets/music/ost/10-Maple-Stack.mp3", "res://assets/music/ost/01-One-More-by-the-Fire.mp3",
 		"res://assets/music/ost/13-Whiskers-in-the-Flour.mp3", "res://assets/music/ost/14-Second-Helpings.mp3"]},
@@ -37,13 +37,11 @@ const PITCH := 46
 var station := 0           ## 0 off, else STATIONS[station - 1]
 static var _streams := {}  ## path -> AudioStreamMP3, shared by the car radio and the diner's jukebox
 static var _requested := {}   ## paths warm() asked the loader for, on its threads
-var _banner: PanelContainer   ## a slip of paper: the logos, genre, station, place on the dial
+var _banner: VBoxContainer    ## on the picture itself, no paper (Christian, 2026-12-28): the logos and the station's name
 var _strip: Control
 var _at := 0.0                ## the stop in the middle of the strip, on its way to `_to`; both run on past the ends of the dial
 var _to := 0.0
-var _kick: Label
 var _name: Label
-var _dial: Label
 var _show := 0.0
 var _cassette: Node3D
 var _lamp_mats: Array = []
@@ -70,25 +68,19 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
-	_banner = PanelContainer.new()
+	_banner = PixelUi.fit(VBoxContainer.new(), Vector2(120, 0), 1)
 	_banner.theme = PixelUi.theme()
-	_banner.theme_type_variation = "PxNoteCard"
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.modulate.a = 0.0
 	layer.add_child(_banner)
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2(120, 0), 1)
-	_banner.add_child(col)
 	_strip = PixelUi.fit(Control.new(), Vector2(PITCH * 5, LOGO + 6))
 	_strip.clip_contents = true
 	_strip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strip.draw.connect(_draw_strip)
-	col.add_child(_strip)
-	_kick = PixelUi.label("", "PxHead", HORIZONTAL_ALIGNMENT_CENTER)
-	_name = PixelUi.label("", "PxBig", HORIZONTAL_ALIGNMENT_CENTER)
-	_dial = PixelUi.label("", "PxText", HORIZONTAL_ALIGNMENT_CENTER)
-	for l in [_kick, _name, _dial]:
-		col.add_child(l)
+	_banner.add_child(_strip)
+	_name = PixelUi.label("", "PxStation", HORIZONTAL_ALIGNMENT_CENTER)
+	_banner.add_child(_name)
 
 
 static func has_tapes() -> bool:
@@ -116,11 +108,7 @@ func tune(i: int) -> void:
 		Sfx.play("thock", null, 0.7, 0.9)   # the cassette door clunks shut and the capstan bites
 	_play_live()
 	var st: Dictionary = TAPE if is_tape() else (STATIONS[station - 1] if station > 0 else {})
-	_kick.text = st.genre.to_upper() if station > 0 else ""
 	_name.text = st.name if station > 0 else "RADIO OFF"
-	_dial.text = (st.dial if is_tape() else st.dial + " FM") if station > 0 else ""
-	_kick.visible = station > 0
-	_dial.visible = station > 0
 	_show = SHOW_T + FADE_T
 
 
@@ -211,7 +199,7 @@ func _process(dt: float) -> void:
 	pitch_scale = 1.0 + (sin(_wow * 0.9) * 0.004 + sin(_wow * 7.3) * 0.0015 if tape_on else 0.0)   # the tape's wow and flutter
 	var p := PixelUi.px()
 	_banner.reset_size()
-	_banner.position = Vector2(roundf((_banner.get_viewport_rect().size.x - _banner.size.x) / 2.0 / p), 30) * p
+	_banner.position = Vector2(roundf((_banner.get_viewport_rect().size.x - _banner.size.x) / 2.0 / p), 6) * p
 	_show = maxf(_show - dt, 0.0)
 	_banner.modulate.a = clampf(_show / FADE_T, 0.0, 1.0)
 	if _show > 0.0:

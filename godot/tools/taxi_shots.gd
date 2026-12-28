@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --arrival --mute --taxi-shots <dir>` skips the opening and saves pictures of what comes after it: the map stand, the
-## map as it opens, the taxi waiting, its driver, its inside, the ride as it is filmed, the lay-by and it leaving. Then quits. `TAXI_EVENT=fog` for a foggy night, `TAXI_PERF=1` for frame times.
+## map as it opens, the taxi waiting, its driver, the look up to the sky, the taxi coming in at the inn, the lay-by and it leaving. Then quits. `TAXI_EVENT=fog` for a foggy night.
 
 var dir := ""
 
@@ -40,51 +40,11 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _save("b5_prompt")
 	x.use.interact(p)
-	await get_tree().create_timer(1.0).timeout
-	await _save("b6_door")
-	await get_tree().create_timer(1.2).timeout
-	x.manual = true
-	for v in [["c1_seat", Vector3(0.33, 1.22, 1.05), Vector3(0.0, 1.05, -1.0)], ["c2_left", Vector3(0.45, 1.25, 0.9), Vector3(-0.8, 0.7, 0.2)], ["c3_dash", Vector3(0.1, 1.2, 0.2), Vector3(0.0, 0.8, -0.8)],
-			["c4_rear", Vector3(0.0, 1.25, 0.15), Vector3(0.1, 0.8, 1.4)], ["c5_through", Vector3(0.9, 1.5, -3.2), Vector3(0.1, 1.0, 0.2)], ["c6_mirror", Vector3(-1.05, 1.25, 0.75), Vector3(-0.9, 1.12, 0.0)]]:
-		await _from(v[0], n.global_transform, v[1], v[2])
-	x.manual = false
-	if OS.get_environment("TAXI_PERF") != "":   # frame times standing still in the shot with all three mirrors in it: as it is, without the mirrors, and without the inside too
-		x.manual = true
-		Engine.max_fps = 0
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		x.view._cut(2)
-		for what in ["all of it", "no mirrors", "no inside", "all again"]:
-			x.view._next = 1e9 if what in ["no mirrors", "no inside"] else 0.0
-			(n.find_child("Inside", true, false) as Node3D).visible = what != "no inside"
-			for i in 30:
-				await get_tree().process_frame
-			var t0 := Time.get_ticks_usec()
-			for i in 300:
-				x.view._t = 1.0
-				await get_tree().process_frame
-			print("TAXI perf, %s: %.2f ms a frame, %d draw calls" % [what, (Time.get_ticks_usec() - t0) / 300000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
-		x.view._cut(0)
-		x.manual = false
-	var shot := -1
-	var k := 0
-	var at := 0.0
-	var stood := -9.0
-	var frames := Engine.get_process_frames()
-	var ms := Time.get_ticks_msec()
-	while x.state != "drop":   # in real time: every shot of the film near its start and its end, and wherever it stands
-		if x.view.shot != shot:
-			shot = x.view.shot
-			k += 1
-			at = 1.0
-		if x.view._t >= at:
-			await _save("d%02d_%02d_%.0f" % [k, shot, at])
-			at += 4.0
-		if x.car.v < 0.05 and absf(x.car.s - stood) > 3.0:
-			stood = x.car.s
-			print("TAXI stands %.1f m along for '%s', next stop %s" % [stood, x.car.why, x.car.lay.stops[mini(x.car.stop, x.car.lay.stops.size() - 1)]])
-			await _save("s%03d_stopped" % int(stood))
+	for i in 24:   # the look up, the black, and in at the inn
+		await get_tree().create_timer(0.4).timeout
+		await _save("d%02d_%s" % [i, x.state])
+	while x.state != "drop":
 		await get_tree().process_frame
-	print("TAXI there: %d cars met, mirrors looked %d times, %.1f fps with the pictures" % [x.meets.passed, x.view.looks, (Engine.get_process_frames() - frames) * 1000.0 / (Time.get_ticks_msec() - ms)])
 	await _save("e0_there")
 	await _from("e1_slot", n.global_transform, Vector3(5.0, 5.0, 6.0), Vector3(0, 0.5, 0))
 	await get_tree().create_timer(4.0).timeout

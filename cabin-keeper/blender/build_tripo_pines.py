@@ -17,7 +17,7 @@ how much snow each carries is Pines.TRIPO_SNOW (pine_tripo.gdshader).
   Tree_pine2  tall and slender             Tree_pine6  twin-topped
   Tree_pine3  short and wide               Tree_pine7  wind-swept
   Tree_pine4  old: a bare, crooked trunk   Tree_pine8  squat, its boughs weighed down with snow
-  Tree_young  a sapling                    Tree_far    the distant stand-in
+  Tree_young  a sapling                    Tree_far    the distant stand-in; Tree_pine1_far to 8: the same, grown into each kind
 """
 import bpy, bmesh, os, sys, math
 import numpy as np
@@ -167,32 +167,36 @@ def joined(a, b):
 
 def family(base):
     """[(node, height in metres, mesh object in the 1 m tree)]"""
-    P = np.empty(len(base.data.vertices) * 3); base.data.vertices.foreach_get('co', P); P = P.reshape(-1, 3)
-    r = np.hypot(P[:, 0], P[:, 1]); z = P[:, 2]
-    m = lambda name, **k: mesh_of(base, name + 'Mesh', grow(P, **k))
-    out = [
-        ('Tree_pine1', 4.8, m('Tree_pine1')),
-        ('Tree_pine2', 5.9, m('Tree_pine2', rad=lambda u: .60 + .1 * u, trunk=.72, twist=(.9, 9, .4), uneven=.16, seed=2)),
-        ('Tree_pine3', 3.8, m('Tree_pine3', rad=lambda u: 1.5 - .15 * u, trunk=1.2, twist=(-.8, 7, 1.1), uneven=.14, seed=3, droop=.06)),
-        ('Tree_pine4', 5.6, m('Tree_pine4', rad=lambda u: .92, trunk=.95, lift=.22, twist=(.8, 8, 2.0), uneven=.22, seed=4, crook=.035)),
-        ('Tree_pine5', 4.6, m('Tree_pine5', rad=lambda u: .92 + .75 * np.sin(np.pi * np.clip(u, 0, 1)) ** 1.2, trunk=1.0, twist=(.45, 11, .2), uneven=.08, seed=5)),
-        ('Tree_pine7', 4.7, m('Tree_pine7', rad=lambda u: .95, twist=(-.5, 8, .9), uneven=.12, seed=7, wind=.6, bend=.2)),
-        ('Tree_pine8', 3.3, m('Tree_pine8', rad=lambda u: 1.6 + .2 * u, trunk=1.4, twist=(.8, 6, 2.6), uneven=.12, seed=8, droop=.24)),
+    full = mesh_of(base, 'full'); full.data.materials[0] = base.data.materials[0].copy()   # bake() rewires its material
+    far = light(full, 'Tree_far', FAR_TRIS); bake(full, far, 'far', 512); bpy.data.objects.remove(full)
+    points = lambda o: np.array([v.co for v in o.data.vertices], np.float64)
+    KINDS = [
+        ('Tree_pine1', 4.8, dict()),
+        ('Tree_pine2', 5.9, dict(rad=lambda u: .60 + .1 * u, trunk=.72, twist=(.9, 9, .4), uneven=.16, seed=2)),
+        ('Tree_pine3', 3.8, dict(rad=lambda u: 1.5 - .15 * u, trunk=1.2, twist=(-.8, 7, 1.1), uneven=.14, seed=3, droop=.06)),
+        ('Tree_pine4', 5.6, dict(rad=lambda u: .92, trunk=.95, lift=.22, twist=(.8, 8, 2.0), uneven=.22, seed=4, crook=.035)),
+        ('Tree_pine5', 4.6, dict(rad=lambda u: .92 + .75 * np.sin(np.pi * np.clip(u, 0, 1)) ** 1.2, trunk=1.0, twist=(.45, 11, .2), uneven=.08, seed=5)),
+        ('Tree_pine7', 4.7, dict(rad=lambda u: .95, twist=(-.5, 8, .9), uneven=.12, seed=7, wind=.6, bend=.2)),
+        ('Tree_pine8', 3.3, dict(rad=lambda u: 1.6 + .2 * u, trunk=1.4, twist=(.8, 6, 2.6), uneven=.12, seed=8, droop=.24)),
     ]
-    # twin-topped: the crown's upper half again, smaller, leaning out of the main one's shoulder
-    Q = grow(P, rad=lambda u: 1.0, twist=(1.0, 8, 3.1), uneven=.12, seed=6, bend=-.05)
-    top = z > .50; k = .70; T = grow(P, twist=(-1.0, 10, .5), uneven=.15, seed=16)
-    T = np.stack([T[:, 0] * k, T[:, 1] * k, (T[:, 2] - .50) * k], 1)
-    T = np.stack([T[:, 0] + T[:, 2] * .22 + .10, T[:, 1] + .02, T[:, 2] + .44], 1)
-    out.append(('Tree_pine6', 5.0, joined(mesh_of(base, 'Tree_pine6Mesh', Q), mesh_of(base, 'twin', T, top))))
+    # every kind as it is near by, and its distant stand-in: the light tree (Tree_far) grown by the same recipe, so it keeps its shape as you come closer
+    out = []
+    for src, end in ((base, ''), (far, '_far')):
+        P = points(src)
+        out += [(name + end, h, mesh_of(src, name + end + 'Mesh', grow(P, **k))) for name, h, k in KINDS]
+        # twin-topped: the crown's upper half again, smaller, leaning out of the main one's shoulder
+        Q = grow(P, rad=lambda u: 1.0, twist=(1.0, 8, 3.1), uneven=.12, seed=6, bend=-.05)
+        top = P[:, 2] > .50; k = .70; T = grow(P, twist=(-1.0, 10, .5), uneven=.15, seed=16)
+        T = np.stack([T[:, 0] * k, T[:, 1] * k, (T[:, 2] - .50) * k], 1)
+        T = np.stack([T[:, 0] + T[:, 2] * .22 + .10, T[:, 1] + .02, T[:, 2] + .44], 1)
+        out.append(('Tree_pine6' + end, 5.0, joined(mesh_of(src, 'Tree_pine6%sMesh' % end, Q), mesh_of(src, 'twin' + end, T, top))))
+    P = points(base); r = np.hypot(P[:, 0], P[:, 1]); z = P[:, 2]
     # a sapling: the top few tiers of the tree, on a short thin trunk of its own
     cut = .56; Y = grow(P, rad=lambda u: 1.12, twist=(.6, 12, 1.7), uneven=.2, seed=9)
     Y = np.stack([Y[:, 0], Y[:, 1], Y[:, 2] - cut + .07], 1)
     S = np.stack([P[:, 0] * .42, P[:, 1] * .42, z * .62], 1)
     stem = (z < .30) & (r < np.where(z < .06, .2, .062))
     out.append(('Tree_young', 2.0, joined(mesh_of(base, 'Tree_youngMesh', Y, z > cut), mesh_of(base, 'stem', S, stem))))
-    full = mesh_of(base, 'full'); full.data.materials[0] = base.data.materials[0].copy()   # bake() rewires its material
-    far = light(full, 'Tree_far', FAR_TRIS); bake(full, far, 'far', 512); bpy.data.objects.remove(full)
     out.append(('Tree_far', 4.8, far))
     return out
 

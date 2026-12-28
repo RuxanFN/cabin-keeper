@@ -25,7 +25,7 @@ const LIST := ["potatoes", "carrots", "flour", "oats"]
 const PACK := ["potatoes", "flour", "oats", "carrots"]   ## into the paper bag in this order (the carrots stand on the potatoes), and out of it the other way round
 const STACK := Vector3(-2.1, 0.50, -0.52)       ## the top basket's foot
 const CRATE := Vector3(3.0, 0.35, -0.62)        ## the crate of carrots by the window
-const ON_COUNTER := Vector3(0.06, 1.34, -5.1)
+const ON_COUNTER := Vector3(0.06, 1.34, -5.34)
 const BAG_AT := Vector3(0.42, 1.34, -5.28)
 const HOLD := Vector3(-0.42, -0.135, -0.06)      ## the basket in the left hand, under Hands._hand
 const K := 1.0
@@ -417,12 +417,13 @@ func pay() -> void:
 		"gone": _to_walt.bind(bk, kinds) if _clerk() else _pack.bind(bk, kinds, kinds.duplicate())})
 
 
-## Set down, its handle swings over to the back and lies there, out of the way of whoever unpacks it.
-static func _fold(bk: Node3D) -> void:
+## Set down, its handle swings over to the back and lies there, out of the way of whoever unpacks it; `up`: and stands again, to be taken by.
+static func _fold(bk: Node3D, up := false) -> void:
 	for h: Node3D in bk.find_children("*HandleCore*", "", true, false):
-		var rest := h.transform
+		var rest: Transform3D = h.get_meta("rest", h.transform)
+		h.set_meta("rest", rest)
 		var pin := Transform3D(Basis.IDENTITY, Vector3(0, 0.11, 0))
-		h.create_tween().tween_method(func(a: float): h.transform = pin * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * pin.affine_inverse() * rest, 0.0, -1.3, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		h.create_tween().tween_method(func(a: float): h.transform = pin * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * pin.affine_inverse() * rest, -1.3 if up else 0.0, 0.0 if up else -1.3, 0.4 if up else 0.55).set_trans(Tween.TRANS_SINE if up else Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		return
 
 
@@ -464,11 +465,12 @@ func _to_walt(bk: Node3D, kinds: Array) -> void:
 	if get_parent().get("_clerk"):
 		get_parent()._clerk.job = till
 	till.over.connect(_clear_counter)   # you walked out: unpaid, it all goes back; paid, the bag is yours
-	till.paid.connect(func():   # Walt lifts it off his counter and sets it down behind (his hand goes with it: RingUp._farewell)
+	till.paid.connect(func():   # Walt takes it by the handle, lifts it off his counter and sets it down behind (his hand goes with it: RingUp._farewell)
 		if is_instance_valid(bk):
-			var tw := bk.create_tween().set_trans(Tween.TRANS_SINE).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-			tw.tween_property(bk, "position", Vector3(RingUp.AWAY.x, 1.42, RingUp.AWAY.z), 0.4).set_ease(Tween.EASE_IN_OUT).set_delay(0.5)
-			tw.tween_property(bk, "position", RingUp.AWAY, 0.35).set_ease(Tween.EASE_IN)
+			_fold(bk, true)
+			var tw := bk.create_tween().set_trans(Tween.TRANS_SINE).set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_speed_scale(RingUp.SLOW)
+			tw.tween_property(bk, "position", Vector3(RingUp.AWAY.x, 1.44, RingUp.AWAY.z), 0.6).set_ease(Tween.EASE_IN_OUT).set_delay(RingUp.GRAB)
+			tw.tween_property(bk, "position", RingUp.AWAY, 0.6).set_ease(Tween.EASE_IN_OUT)
 			tw.tween_callback(bk.queue_free))
 	till.tree_exiting.connect(_settle_up)
 	add_child(till)
@@ -669,7 +671,7 @@ static func unpack() -> void:
 		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD}}[k]
 	var up := Transform3D(Basis.IDENTITY, {"flour": Vector3(0.128, 0.05, 0), "oats": Vector3(0, 0.07, 0), "potatoes": Vector3(0.06, 0.17, -0.06), "carrots": Vector3.ZERO}[k])
 	HandMove.go(h, thing(k), func(): return (held.global_transform if is_instance_valid(held) else hold_at(h, BAG_HOLD, 1.0)) * up * in_bag(k), HandMove.world(cook.shelf_spot.bind(k)),
-		grip.merged({"lift": 0.14 if k == "potatoes" else 0.24, "over": Vector3(0.6, -0.4, -0.05), "out_t": 0.32, "move_t": 0.75,
+		grip.merged({"lift": 0.14 if k == "potatoes" else 0.24, "steady": Vector3(0.85, -0.42, 0.35), "out_t": 0.32, "move_t": 0.75,
 		"taken": func():
 			if is_instance_valid(held):
 				held.get_node(NodePath(k)).visible = false

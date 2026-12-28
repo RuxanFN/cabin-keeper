@@ -60,6 +60,57 @@ func _until(cond: Callable, secs: float) -> bool:
 	return cond.call()
 
 
+## Frozen over until Old Halvard's pick: no water, no cast; three hits with it, the cracks further each time, and it is open and stays so.
+## What the ice itself offers from the dock (the rack's rod is in reach there too).
+func _ice_offer(dock: Vector3) -> Array:
+	_stand(dock)
+	return [_p.ice.use.prompt_for(_player), _p.ice.use]
+
+
+func _ice(dock: Vector3) -> String:
+	var g := GameState.g
+	var o := _ice_offer(dock)
+	if o[0] != "Frozen solid" or _p.water.visible or _p.is_open() or _p.wet.size() < 12:
+		return "the pond is not frozen over (prompt '%s', water shown %s, %d things in it)" % [o[0], _p.water.visible, _p.wet.size()]
+	g.hasRod = true
+	o = _ice_offer(dock)
+	_f.press_or_cast()
+	if o[0] != "Frozen solid" or _f.on:
+		return "you can cast through the ice (prompt '%s')" % o[0]
+	g.hasRod = false
+	g.icePick = "lent"
+	await _frames(3)
+	if _player.hands.held_key != "icepick" or _player.hands.held.find_child("IcePick*", true, false) == null:
+		return "the lent ice pick is not in your hand (held %s)" % _player.hands.held_key
+	var far := 0.0
+	for k in 3:
+		o = _ice_offer(dock)
+		if o[0] != "E: break the ice":
+			return "no prompt for hit %d (got '%s')" % [k + 1, o[0]]
+		o[1].interact(_player)
+		o[1].interact(_player)   # a second press in the same swing is not a second hit
+		if not await _until(func(): return _p.ice._swing < 0.0, 4.0) or PondIce.hits() != k + 1:
+			return "hit %d left %d" % [k + 1, PondIce.hits()]
+		await get_tree().create_timer(0.25).timeout
+		var run: float = _p.ice_mat.get_shader_parameter("uCrack")
+		if run <= far + 0.2 or _p.water.visible != (k == 2):
+			return "after hit %d the cracks have run %.2f (%.2f before), water shown %s" % [k + 1, run, far, _p.water.visible]
+		far = run
+	if not _p.is_open() or not _p.ice.broke or float(_p.ice_mat.get_shader_parameter("uOpen")) < 1.0:
+		return "three hits did not open the ice"
+	g.icePick = "back"
+	await _frames(3)
+	if _player.hands.held_key == "icepick":
+		return "the ice pick given back is still in your hand"
+	var old := {"hasRod": true, "learned": {}}
+	GameState.MIGRATIONS[2].call(old)
+	var fresh := {"hasRod": false, "fish": {"total": 0}}
+	GameState.MIGRATIONS[2].call(fresh)
+	if old.get("ice") != 3 or fresh.has("ice"):
+		return "an old save: with a rod its pond is %s, without %s" % [old.get("ice"), fresh.get("ice")]
+	return ""
+
+
 ## The catch hangs from the tip, comes along as you walk off, waits while another tool is out, and only looked at does E take it.
 func _on_the_line(line: LineCatch, dock: Vector3) -> String:
 	await _until(func(): return line._age > 2.0, 4.0)
@@ -99,6 +150,10 @@ func _run() -> String:
 	await _frames(3)
 	if _p.water_mat == null or _p.ice_mat == null or _p.lamp == null or _p.flames == null or _p.rack_rod.is_empty():
 		return "the pond is missing its water, ice, dock lantern, brazier or rod rack"
+	var dock := Vector3(Pond.DOCK_X, 0.1, Pond.DOCK1 + 0.4)
+	var iced := await _ice(dock)
+	if iced != "":
+		return iced
 	# the rack: E takes Ada's rod, and the rod on the rack goes
 	var rack := Vector3(Pond.DOCK_X + 0.95, 0.1, Pond.DOCK0 + 1.2)
 	var o := _offer(rack)
@@ -109,7 +164,6 @@ func _run() -> String:
 	if not GameState.g.hasRod or _p.rack_rod[0].visible or _player.hands.held_key != "rod":
 		return "taking the rod: hasRod %s, rack rod shown %s, held %s" % [GameState.g.hasRod, _p.rack_rod[0].visible, _player.hands.held_key]
 	# the dock: E at the water casts
-	var dock := Vector3(Pond.DOCK_X, 0.1, Pond.DOCK1 + 0.4)
 	o = _offer(dock)
 	if o[0] != "E: cast your line":
 		return "no cast prompt on the dock (got '%s')" % o[0]

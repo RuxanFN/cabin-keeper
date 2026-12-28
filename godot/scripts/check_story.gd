@@ -82,6 +82,33 @@ func _run(gs: Guests) -> String:
 	if cubbies != 1:
 		return "%d gifts on the visitors' shelf, wanted 1" % cubbies
 	gs.clear_guests()
+	# Old Halvard, night 2: first at the door, his pick for the pond, and his ship in a bottle once he has it back
+	G_.night = 2
+	gs.reset_guests()
+	var hal: Guest = gs.guests[0]
+	if hal.data.key != "fisherman" or gs.guests.size() > gs.available_seats().size():
+		return "night 2 starts with %s" % [gs.guests.map(func(x): return x.data.key)]
+	hal.state = "sitting"
+	hal.visible = true
+	gs.talk(hal)
+	if not gs.convo.on:
+		return "Old Halvard has nothing to say about the ice"
+	for i in 60:
+		gs.convo.advance()
+	if gs.convo.on or G_.icePick != "lent" or gs._label(hal).contains("pick"):
+		return "Old Halvard's talk: still on %s, the pick '%s', label '%s'" % [gs.convo.on, G_.icePick, gs._label(hal)]
+	if S.pick_due(3) or not S.pick_due(4):
+		return "with his pick out Halvard should come again after two nights, not one"
+	G_.ice = 3
+	if gs._label(hal) != "E: give Old Halvard the ice pick back":
+		return "with the ice open his prompt is '%s'" % gs._label(hal)
+	gs.talk(hal)
+	for i in 60:
+		gs.convo.advance()
+	if G_.icePick != "back" or S.pick_due(9) or not await _until(func(): return G_.visitGifts.has("fisherman"), 30.0):
+		return "the pick is '%s', his gift given %s" % [G_.icePick, G_.visitGifts.has("fisherman")]
+	G_.visitGifts.erase("fisherman")
+	gs.clear_guests()
 	# Dot's arc: stage 0 due on night 4, moves on a stage once she was in the inn
 	G_.night = 4
 	if S.arc_due(4) != "dot":

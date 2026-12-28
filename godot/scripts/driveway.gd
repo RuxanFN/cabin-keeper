@@ -6,7 +6,7 @@ extends Node3D
 ## dress, the autopilot and this node all follow it. Along it (models from driveway.glb, build_driveway.py):
 ## - lantern posts about 7 m apart, alternating sides, lit at dusk like the town's lamps (LAMP_ON_BELOW);
 ## - orange-tipped plow markers on both banks every 6 m;
-## - the MOUNTAIN INN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
+## - the ADA'S CABIN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
 ##   lamp on its crossbar lighting the board at dusk;
 ## - the mailbox (clay_yard.glb Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
 ##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;

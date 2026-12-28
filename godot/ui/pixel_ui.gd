@@ -168,7 +168,7 @@ static func _fill() -> void:
 	_label_type(t, "PxReply", pix, 8 * tp, INK)
 	_label_type(t, "PxReplyOn", pix, 8 * tp, GOLD_HI)
 	for sub in [["PxSubName", pix, 8 * tp, UiStyle.GOLD], ["PxSub", pix, 8 * tp, UiStyle.CREAM], ["PxSubOwn", pix, 8 * tp, UiStyle.CREAM_2],
-			["PxSubReply", pix, 8 * tp, UiStyle.CREAM_DIM], ["PxSubReplyOn", pix, 8 * tp, UiStyle.GOLD]]:
+			["PxStation", pix, 16 * tp, UiStyle.CREAM], ["PxSubReply", pix, 8 * tp, UiStyle.CREAM_DIM], ["PxSubReplyOn", pix, 8 * tp, UiStyle.GOLD]]:
 		_label_type(t, sub[0], sub[1], sub[2], sub[3])   # subtitles, on the picture itself (subtitle.gd): a soft dark glow behind the letters
 		t.set_color("font_outline_color", sub[0], Color(0.12, 0.07, 0.05, 0.75))
 		t.set_constant("outline_size", sub[0], maxi(2, 2 * p))

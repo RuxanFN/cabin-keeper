@@ -2,30 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8chih1rjeviu"
-path.s3tc="res://.godot/imported/clay_berry_BerryClayNormal.webp-e0aa3977e0343c81788e85ace17904ae.s3tc.ctex"
+uid="uid://bx6eo8nlury8l"
+path.bptc="res://.godot/imported/hill.png-edd73a7ec3b59f8583b8e87e83a6f31a.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "c834bf3329e859ff58dfe26a3b60fcb1"
-}
 
 [deps]
 
-source_file="res://assets/models/clay_berry_BerryClayNormal.webp"
-dest_files=["res://.godot/imported/clay_berry_BerryClayNormal.webp-e0aa3977e0343c81788e85ace17904ae.s3tc.ctex"]
+source_file="res://assets/models/peaks/hill.png"
+dest_files=["res://.godot/imported/hill.png-edd73a7ec3b59f8583b8e87e83a6f31a.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

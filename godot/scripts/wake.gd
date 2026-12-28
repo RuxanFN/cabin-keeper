@@ -740,8 +740,6 @@ func _sweep(dt: float) -> void:
 		dust.lift()
 		if int(dust.flew.get(FloorDust.LEAF, 0)) > 0:
 			Sfx.play("broom_leaves", _foot(), 0.7, randf_range(0.94, 1.08))
-		if int(dust.flew.get(FloorDust.CRUMB, 0)) > 4:
-			Sfx.play("broom_grit", _foot(), 0.5, randf_range(0.94, 1.08))
 		_cat_joins()
 	_down = down
 	# the straw, on a spring

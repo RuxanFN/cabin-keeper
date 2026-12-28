@@ -128,9 +128,9 @@ func _hands() -> Hands:
 	return p.hands if p and "hands" in p else null
 
 
-## A part of kitchen.glb, ready to add.
-func kitchen_part(part: String) -> MeshInstance3D:
-	return (_kitchen.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
+## A part of the kitchen, ready to add: the clay one, or kitchen.glb's.
+func kitchen_part(part: String) -> Node3D:
+	return Hands.clone_item(part) if Hands.clay_file(part) != "" else _kitchen.find_child(part, true, false).duplicate()
 
 
 func near(at: Vector3, r: float) -> bool:
@@ -244,6 +244,9 @@ func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shel
 	shelf.add_child(o)
 	var kind := goods if goods != "" else "rest"
 	o.set_meta("goods", kind)
+	if model != "Item_crate":   # the crates stay when what was in them is gone
+		_goods.get_or_add(model, []).append(o)
+		o.set_meta("moves", true)   # comes and goes with the stock: StaticBatch leaves it alone
 	if goods != "" and not _spots.has(goods):
 		_spots[goods] = o
 	var cook := model.trim_prefix("Ing_") if model.begins_with("Ing_") else ("carrot" if goods == "carrots" else "")
@@ -253,7 +256,7 @@ func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shel
 		u.position = Vector3(x, y + 0.03, z)
 		u.radius = 1.7
 		u.pick_radius = 0.055
-		u.label = func(): return _fmt(ing_prompt(k)) if on_shelf(kind) else ""
+		u.label = func(): return _fmt(ing_prompt(k)) if on_shelf(kind) and (o.visible or _left() == 0) else ""
 		u.used.connect(func(_p): _use_ing(k))
 		shelf.add_child(u)
 		if not ing_use.has(k):
@@ -328,6 +331,9 @@ func _stock_pantry() -> void:
 	show_shelves()
 
 
+const FULL := 10   ## baskets in the pantry when its shelves are full (a new game's)
+var _goods := {}   ## model -> its pieces on the shelves, the first the last to go
+var _shown := -1   ## the baskets the shelves were last laid out for
 var _spots := {}   ## groceries kind -> the one that marks its place on the shelves
 
 ## The first night the pantry starts bare, and only what you have put away stands in it (`g.shelves`; null: stocked as always).
@@ -336,10 +342,26 @@ static func on_shelf(kind: String) -> bool:
 	return s == null or kind in s
 
 
+## The baskets of food left. While you fill the last one, there is still something to put in it.
+func _left() -> int:
+	var filling: bool = not _basket().is_empty() and _basket().size() < 3 and not _n().get("cutUp")
+	return maxi(int(GameState.g.get("stock", FULL)), 1 if filling else 0)
+
+
+## Only what you have stands there: every kind thins out as the baskets go, and at none the shelves are bare.
+## The first night's few groceries show whole.
 func show_shelves() -> void:
+	_shown = _left()
 	for o in get_node("PantryStock").get_children():
 		if o.has_meta("goods"):
 			o.visible = on_shelf(o.get_meta("goods"))
+	var part := clampf(float(_shown) / FULL, 0.0, 1.0)
+	if GameState.g.get("shelves") is Array and _shown > 0:
+		part = 1.0
+	for model in _goods:
+		var all: Array = _goods[model]
+		for i in all.size():
+			all[i].visible = all[i].visible and i < ceili(all.size() * part)
 
 
 ## Where a kind of groceries goes (ShopBasket.unpack), in the world.
@@ -887,6 +909,8 @@ func _process(dt: float) -> void:
 	_lean_in(dt)
 	_guest_usables()
 	_refresh_held()
+	if _left() != _shown:
+		show_shelves()
 
 
 # ---------------------------------------------------------------- dev: screenshots
@@ -907,6 +931,10 @@ func _shots(dir: String) -> void:
 	n["handsFree"] = true
 	await snap.call("cook_pantry.png", Vector3(-2.4, 0.1, -1.7), PI / 2 + 0.25, 0.0)
 	await snap.call("cook_crates.png", Vector3(-2.75, 0.1, -1.65), PI / 2 + 0.3, -0.85)
+	for left in [3, 0]:
+		GameState.g["stock"] = left
+		await snap.call("cook_pantry_%d.png" % left, Vector3(-2.4, 0.1, -1.7), PI / 2 + 0.25, 0.0)
+	GameState.g["stock"] = 10
 	n["basket"] = ["potato", "carrot", "onion"]
 	n["veg"] = "soup"
 	await snap.call("cook_basket.png", Vector3(-0.6, 0.1, -0.2), 0.0, -0.1)

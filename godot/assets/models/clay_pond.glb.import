@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://domc3y1qjxkea"
-path="res://.godot/imported/clay_berry.glb-fedc1f81dc358f376da80d22c50569cd.scn"
+uid="uid://dgwrgpbc4r0pt"
+path="res://.godot/imported/clay_pond.glb-fdb8fa23b26c4e226f5e30ce7133c129.scn"
 
 [deps]
 
-source_file="res://assets/models/clay_berry.glb"
-dest_files=["res://.godot/imported/clay_berry.glb-fedc1f81dc358f376da80d22c50569cd.scn"]
+source_file="res://assets/models/clay_pond.glb"
+dest_files=["res://.godot/imported/clay_pond.glb-fdb8fa23b26c4e226f5e30ce7133c129.scn"]
 
 [params]
 

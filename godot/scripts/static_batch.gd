@@ -186,7 +186,7 @@ func look_all() -> void:
 
 
 ## The check: most of the inn is merged, and a piece with a part moved goes back to its own meshes, with its merged ones gone.
-func check(least := 45) -> String:
+func check(least := 22) -> String:   # 26 of the inn since the clay models: most are one surface already
 	if not _done or pieces.size() < least:
 		return "only %d pieces merged (done %s)" % [pieces.size(), _done]
 	var piece: Node3D = pieces.keys()[-1]

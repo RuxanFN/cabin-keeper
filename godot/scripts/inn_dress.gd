@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
 const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
 const U := Vector3.ONE
@@ -46,7 +46,7 @@ const PLACES := [
 	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
 	["cabin:Item_rocker", Vector3(-1.8, 0, -0.7), 2.3562, U, "", true],
 	["plant:Item_bigplant", Vector3(3.36, 0, 2.38), 0.0, U, "", true],   # a tall fig, not a Christmas tree (Christian, 2026-12-27)
-	["berry:Item_berryrock", Vector3(3.9, -0.06, 7.7), -1.6, U, "", true],   # a boulder and a winterberry where the snowman stood (Christian, 2026-12-27: natural, not alive); its foot is 12 cm in the yard
+	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and its foot sits ~9 cm into it, packed, not perched
 	["cabin:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
@@ -90,7 +90,7 @@ const WINDOWS := [
 ]
 const HEAD_AT := {"w200": 0.19, "w130": 0.065, "w100": 0.065}   ## the lintel's top over the opening, for its snow (build_cabin_clay.py `hi`)
 const WOODPILE_AT := Vector3(-3.78, 0, 4.0)   ## its open side faces +x, along the porch
-const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile * 4 of them show
+const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile of them show
 const STRING_COLS := [0xFFB347, 0xFF7B5C, 0xF7E27C, 0x9FD9A0, 0x8EC5FF]
 const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
 
@@ -519,6 +519,10 @@ func _windows() -> void:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.roughness = 0.1
 	glass.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # the hearth light showed as a glowing orb on every pane from inside
+	for m in meshes(model.find_child("Item_door", true, false)):   # the front door's small pane
+		for i in m.mesh.get_surface_count():
+			if mat_name(m, i) == "DoorGlass":
+				m.set_surface_override_material(i, glass)
 	var shader := load("res://shaders/frost.gdshader") as Shader
 	for w in WINDOWS:
 		var x_axis: bool = w[0] == "x"
@@ -756,7 +760,7 @@ func _outside() -> bool:
 	return Fire.outside_at(p.x, p.z)
 
 
-## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).
+## Real bark logs in the pile: 5 rows of 7 - row, as many showing as you have, N.pile (the rest are hidden by refresh()).
 func _pile_logs() -> void:
 	var i := 0
 	for row in 5:
@@ -968,7 +972,7 @@ func refresh() -> void:
 		g.node.visible = on
 		for b in g.node.find_children("*", "StaticBody3D", true, false):
 			(b as StaticBody3D).collision_layer = 1 if on else 0
-	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)) * 4)
+	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)))
 	for i in _pile.size():
 		_pile[i].visible = i < show
 
@@ -976,7 +980,7 @@ func refresh() -> void:
 ## The check of the cabin's outside (build_cabin_clay.py): its own colours are there, the wide window fills its hole, and
 ## the woodpile stands clear of the glass. "" or what is wrong.
 static func check_outside(cabin: Node) -> String:
-	var need := {"Cabin_porch": ["Timber", "TrimGreen", "DeckA", "RoofA"], "Cabin_shell": ["Snow", "TrimGreen"], "Item_door": ["DoorGreen", "DoorGlow"]}
+	var need := {"Cabin_porch": ["Timber", "TrimGreen", "DeckA", "RoofA"], "Cabin_shell": ["Snow", "TrimGreen"], "Item_door": ["DoorGreen", "DoorGlass"]}
 	for piece in need:
 		var node := cabin.find_child(piece, true, false)
 		if node == null:

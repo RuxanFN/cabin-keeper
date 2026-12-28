@@ -6,12 +6,15 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Do first
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
+## New, from playing on 2026-12-28
+- [ ] Town: make it run like butter (smooth, no stutter)
+
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
 
 - [ ] **Cabin, built in:** loft, upgraded windows, fireplace log holders (firedogs), record shelf
-- [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle, chopping board, knife
+- [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle
 - [ ] **Cabin, small things:** visitors' gift shelf, corkboard, hanging herbs, plaque, open/closed sign, supply crates, garland, candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Things you hold:** axe, shovel (both Kevin's own painted models), notebook, town map

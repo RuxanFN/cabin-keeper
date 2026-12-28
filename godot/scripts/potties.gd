@@ -227,9 +227,6 @@ func start(g, P: Dictionary) -> void:
 	g.walk = null
 	g.rise = true
 	g.rise_h = seat.h
-	var lq = g.get_meta("lap_quilt") if g.has_meta("lap_quilt") else null
-	if lq:
-		lq.visible = false
 	if randf() < 0.5 and g.mgr.player_local().distance_to(g.position) < 6.0:
 		g.say(_pick(["Is that the sauna I smell? I am going out for a steam.", "A sauna! Back when I am pink.", "Nothing like a steam on a night like this."]
 			if P.sauna else ["Excuse me a moment.", "Back in a minute. Nature calls.", "Where is the... ah, I see it."]))
@@ -348,9 +345,6 @@ func _walk(g, dt: float) -> void:
 				g.pose_sit(true, seat.h)
 				g.loo = null
 				g.loo_done = true
-				var lq = g.get_meta("lap_quilt") if g.has_meta("lap_quilt") else null
-				if lq:
-					lq.visible = true
 
 
 func _exit_tree() -> void:

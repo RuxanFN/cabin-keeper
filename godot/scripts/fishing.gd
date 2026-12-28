@@ -139,7 +139,7 @@ func _shots(dir: String) -> void:
 
 
 func _label() -> String:
-	if on:
+	if on or not pond.is_open():   # the ice has its own prompt (pond_ice.gd)
 		return ""
 	if pond is LakePond and not (pond as LakePond).aimed:
 		return ""
@@ -159,6 +159,8 @@ func _note(text: String) -> void:
 func press_or_cast() -> void:
 	if on:
 		press()
+		return
+	if not pond.is_open():
 		return
 	if not GameState.g.get("hasRod"):
 		_note(pond.no_rod())
@@ -516,6 +518,11 @@ func _announce(text: String) -> void:
 		_note(text))
 
 
+func splash_at(where: Vector3) -> void:
+	_splash.position = where
+	_splash.restart()
+
+
 func _make_splash() -> GPUParticles3D:
 	var p := Fx.crumbs(60, 0.95, 0.014, Fx.water_drop(), 2.2)
 	var pm := p.process_material as ParticleProcessMaterial
@@ -530,8 +537,7 @@ func _make_splash() -> GPUParticles3D:
 
 ## Out of the water with a splash and up onto the line, where it stays till you take it (line_catch.gd).
 func _haul(what: String) -> void:
-	_splash.position = at
-	_splash.restart()
+	splash_at(at)
 	Sfx.play("fish_splash")
 	if not what.begins_with("find:"):
 		Sfx.later(0.7, "fish_flap")

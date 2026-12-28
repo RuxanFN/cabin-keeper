@@ -8,9 +8,9 @@ extends Node3D
 ## to the yard edge now and then, grazes and slips off (and bolts if you come close). Sounds wait for the audio PR.
 ## Add under the Inn node (inn coordinates).
 
-## The tops they stand on, measured on the models (`check_perches` holds them to it): the stump beside its axe, the yard's boulder, the gate's posts, the
+## The tops they stand on, measured on the models (`check_perches` holds them to it): the stump beside its axe, the snowman's hat, the gate's posts, the
 ## porch rocker's rail, the signpost. A fourth number 2 is snow that deepens over the winter.
-const PERCHES := [[.76, .475, 6.6], [3.9, .525, 7.7], [1.64, 1.21, 11.2, 2], [3.28, 1.21, 11.2, 2], [-.85, 1.195, 3.82], [-7.7, 2.14, -3.4]]
+const PERCHES := [[.76, .475, 6.6], [3.82, 1.435, 7.54], [1.64, 1.21, 11.2, 2], [3.28, 1.21, 11.2, 2], [-.85, 1.195, 3.82], [-7.7, 2.14, -3.4]]
 const YARD := -.06             ## the yard's own height, where no snow is mapped
 const ROCKER := 4              ## index of the porch rocker's top rail: not while you sit in it
 const FEEDER_AT := Vector2(-1.6, 6.8)

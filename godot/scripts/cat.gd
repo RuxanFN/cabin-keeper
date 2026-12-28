@@ -441,7 +441,7 @@ func spots() -> Dictionary:
 	var fire := float(n.get("fire", 70.0))
 	return {
 		"rug": {"p": Vector3(-.2, 0, -1.25), "pose": "sleep", "face": .6, "w": 3.0 if fire > 30.0 else 0.0},
-		"bed": {"p": Vector3(3.25, .62, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
+		"bed": {"p": Vector3(3.25, .565, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
 		"window": {"p": Vector3(-3.87, 1.01, .35), "approach": Vector3(-3.2, 0, .35), "pose": "sit", "face": PI / 2.0, "w": 1.3},
 		"tree": {"p": Vector3(2.4, 0, 1.9), "pose": "sit", "face": -.75, "w": 1.3},
 		"rocker": {"p": Vector3(-1.8, .5, -.7), "approach": Vector3(-1.2, 0, 0), "pose": "sleep", "face": fire_face(-1.8, -.7), "w": .8},

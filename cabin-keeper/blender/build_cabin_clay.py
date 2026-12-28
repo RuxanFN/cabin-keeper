@@ -411,12 +411,14 @@ def _(c):
     g = ('DoorGreen2', woodtone(0, 60, .38, 4))
     for z in (.45, 1.65): c.box((W / 2, .050, z - .065), (1.0, .036, .13), g, .015)
     with c.at((W / 2, .049, 1.05), ay=-math.degrees(math.atan2(1.08, .95))): c.box((0, 0, -.05), (1.30, .030, .10), g, .014)
+    pane = lambda x, z: .135 - np.maximum(np.abs(x - W / 2 + z - 1.62), np.abs(x - W / 2 - z + 1.62)) * .7071   # the pane is a hole through all of that: you see through it (Christian, 2026-12-28); parts are asked in the piece's S = 1.1
+    c.parts = [(lambda x, y, z, d=d: np.maximum(d(x, y, z), pane(x * 1.1, z * 1.1) / 1.1), *rest) for d, *rest in c.parts]
     for z in (.45, 1.985):
         c.rod((.03, -.040, z), (.50, -.040, z), .024, 'Iron', .016); c.torus((.55, -.040, z), .036, .012, 'Iron', axis=1); [c.ball((x, -.062, z), .015, 'Iron') for x in (.08, .26, .42)]
     c.box((W - .125, -.042, .93), (.11, .022, .16), 'Iron', .010); c.ball((W - .12, -.078, 1.0), .042, 'Brass'); c.ball((W - .12, .070, 1.0), .042, 'Brass'); c.rod((W - .12, -.07, 1.0), (W - .12, .06, 1.0), .018, 'Brass')
     with c.at((W / 2, 0, 1.62), ay=45):   # a small pane, set through the boards
         for g in (-1, 1): c.box((g * .145, 0, -.170), (.05, .165, .34), ('TrimGreen', woodtone(2, 60, .3, g)), .014); c.box((0, 0, g * .145 - .025), (.34, .165, .05), ('TrimGreen', woodtone(0, 60, .3, g)), .014)
-        c.box((0, 0, -.125), (.25, .125, .25), 'DoorGlow', .004); c.box((0, 0, -.125), (.022, .145, .25), 'TrimGreen', .006); c.box((0, 0, -.011), (.25, .145, .022), 'TrimGreen', .006)
+        c.box((0, 0, -.125), (.25, .010, .25), 'DoorGlass', .004); c.box((0, 0, -.125), (.022, .145, .25), 'TrimGreen', .006); c.box((0, 0, -.011), (.25, .145, .022), 'TrimGreen', .006)
 
 # ---- window frames: origin at the middle of the opening's foot, in the wall's middle, the outside to -Y (inn_dress.gd _windows)
 # lo, hi: how far its sill and lintel reach past the opening, to the logs' cut rows (inn_dress.gd HEAD_AT)
@@ -455,7 +457,7 @@ VIEWS = {'out': ((9, -15, 4.5), (0, 0, 1.6)), 'porch': ((-2.5, -9.5, 1.7), (1.5,
          'indoor': ((-1.0, 1.6, 1.6), (1.6, -2.9, 1.2)), 'door': ((2.0, -6.3, 1.5), (2.0, -3.1, 1.2)), 'corner': ((6.6, -5.4, 1.8), (4.2, -3.0, 1.3)), **{'f%d' % i: ((12.5 + 5.1 * i + 1.7, -3.4, 1.7), (12.5 + 5.1 * i + 1.7, 0, .55)) for i in range(9)}, 'small': ((10.2, -2.2, .6), (10.2, 0, .1))}
 NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95),
        'RoofA': (0x5F4A3A, .85), 'RoofB': (0x6B5442, .85), 'DeckA': (0x85735F, .85), 'DeckB': (0x776653, .85), 'Timber': (0xA8743F, .8), 'TrimGreen': (0x35523C, .8),   # the outside of 2026-12-28
-       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6),
+       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlass': (0x9EB8D6, .1),
        'Brick': (0x96604A, .92), 'Brick2': (0x7F4E3E, .92), 'LogWood': (0xFFFFFF, .9)}   # the firebox   # the peg rail's wool, which 1.0 built in code
 
 def source_colours():   # name -> (linear rgb, roughness, metallic), read off the 1.0 models: one place holds the colours
@@ -536,7 +538,7 @@ def export(file, nodes, COL, pivots, t0):
     tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in all_ if o.type == 'MESH'}
     only(*all_); path = os.path.join(OUT, file + '.glb'); bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
     b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]; j = json.loads(b[20:20 + n]); rest = b[20 + n:]   # the slot's colour multiplies the shared map: the exporter only writes one or the other
-    for m in j['materials']: q = m['name'].split('@')[0]; m['name'] = q.split(':')[-1]; m['pbrMetallicRoughness']['baseColorFactor'] = [*COL[q][0], 1]; m.update({'emissiveFactor': [.95, .50, .16]} if q == 'DoorGlow' else {})
+    for m in j['materials']: q = m['name'].split('@')[0]; m['name'] = q.split(':')[-1]; m['pbrMetallicRoughness']['baseColorFactor'] = [*COL[q][0], 1]
     s = json.dumps(j, separators=(',', ':')).encode(); s += b' ' * (-len(s) % 4); open(path, 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 20 + len(s) + len(rest), len(s), 0x4E4F534A) + s + rest)
     print('CABIN CLAY OK: %s, %d nodes, %d triangles %s, %.0f s' % (file, len(nodes), sum(tris.values()), {k: v for k, v in tris.items() if '/' not in k and v > 4000}, time.time() - t0), flush=True)
 
