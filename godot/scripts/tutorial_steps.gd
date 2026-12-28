@@ -162,7 +162,7 @@ static func lessons(T) -> Array:
 		L.call("bed", "moon", "Go to bed", "All fed. Sleepy?", func(): return T.can_sleep() and not T.any_knocking(), func(): return bool(n.slept), 300.0, func(): return BED_AT),
 		L.call("warm", "flame", "Warm up", "Cold paws! Inside!", func(): return T.outside() and float(n.body) < 45.0, func(): return not T.outside(), 90.0, func(): return DOOR_AT if T.outside() else null),
 		L.call("wood", "axe", "Split firewood", func(): return ("Hold, stop at gold!" if n.blockLog else ("Onto the block!" if n.log else "A log from the pile")) if g.hasAxe else "Axe is on the block", func(): return int(n.wood) == 0 and float(n.fire) < 55.0 and not T.any_knocking(),
-			func(): return n.chopped or int(n.wood) > 0, 180.0, func(): return DOOR_AT if not T.outside() else (Vector3(.9, 1.3, 6.6) if not g.hasAxe or n.log or n.blockLog else Vector3(-3.1, 1.6, 4.55))),
+			func(): return n.chopped or int(n.wood) > 0, 180.0, func(): return DOOR_AT if not T.outside() else (Vector3(.9, 1.3, 6.6) if not g.hasAxe or n.log or n.blockLog else Vector3(-3.5, 1.6, 4.0))),
 		L.call("quest", "chat", "Help someone out", "! means a favour", func(): return T.guests.guests.any(func(x): return Quests.mark(x) != ""),
 			func(): return T.convo_on() or not T.guests.guests.any(func(x): return Quests.mark(x) != ""), 90.0,
 			func():

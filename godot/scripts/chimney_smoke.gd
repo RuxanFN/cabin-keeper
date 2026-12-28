@@ -4,7 +4,7 @@ extends GPUParticles3D
 ## leave, swelling and thinning as they climb, curling on a little turbulence. With `windy` the whole column leans with
 ## `Snowfall.wind` and answers each gust.
 
-const CHIMNEY := Vector3(0, 5.72, -3.45)   ## 1.0 emit() spot, in the inn's coordinates
+const CHIMNEY := Vector3(0.15, 6.45, -3.45)   ## the leaning chimney's mouth (build_cabin_clay.py), in the inn's coordinates
 
 var windy := false
 

@@ -12,7 +12,7 @@ extends Node3D
 
 const BLOCK := Vector3(0.9, 0.0, 6.6)
 const LOG_Y := 0.78                      ## the log on the block: centre height, .45 long, on the stump's top at .555 (_settle)
-const PILE_AT := Vector3(-3.1, 0.0, 4.55)
+const PILE_AT := InnDress.WOODPILE_AT
 const AXE_GRAIN := [-0.26, -0.13, 0.0]
 const AXE_SPOT := [-10.0, -5.0, 5.0, 10.0]
 const AXE_START := Vector2(56, 40)       ## the raised blade always starts over the middle of the log (pad units)
@@ -50,7 +50,7 @@ var _kick := 0.0                         ## (felling.gd's blows and falls add to
 
 func _ready() -> void:
 	_rng.randomize()
-	_pile_use = _usable(PILE_AT + Vector3(0, 0, 0.9), 1.9, 0.55)
+	_pile_use = _usable(PILE_AT + Vector3(0.7, 0, 0), 1.9, 0.55)
 	_pile_use.pick_height = 0.6
 	_pile_use.pick_radius = 0.9
 	_pile_use.label = _pile_label

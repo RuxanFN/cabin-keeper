@@ -184,7 +184,7 @@ func _ready() -> void:
 			["in_window_left.png", Vector3(0.0, 1.6, 0.3), Vector3(-4.0, 1.5, 0.3), 4.3],
 			["in_lights.png", Vector3(2.0, 1.7, 1.0), Vector3(-2.5, 2.2, -2.0), 4.6],
 			["out_block.png", Vector3(-0.5, 1.7, 9.5), Vector3(0.9, 0.5, 6.6), 4.9],
-			["out_woodpile.png", Vector3(-0.5, 1.6, 7.5), Vector3(-3.1, 0.8, 4.55), 5.2],
+			["out_woodpile.png", Vector3(-0.9, 1.6, 6.4), Vector3(-3.7, 0.7, 4.0), 5.2],
 			["inn_drive.png", Vector3(10, 4, 4), Vector3(3, 0.5, 30), 5.5],
 			["out_pines.png", Vector3(-0.5, 2.0, 13.0), Vector3(-5.5, 1.2, 7.5), 6.0],
 			["out_block_log.png", Vector3(-0.5, 1.7, 9.0), Vector3(0.9, 0.8, 6.6), 6.3],
@@ -206,6 +206,34 @@ func _ready() -> void:
 		if "--decorated" in args:   # port PR 19: the decorated cabin
 			shots.shots = Decor.shots()
 		add_child(shots)
+	if "--cabin-shots" in args:   # the cabin's outside (blender/build_cabin_clay.py), from the path, close up and from the road; --event fog, --hour 15, --night 21
+		$Inn/Fire.set_fire(70.0)
+		GameState.g["tutDone"] = true   # past the first night's cold, dark start: the lamps are on
+		if Wake.inst:
+			Wake.inst._power = 1.0
+		if "--hour" in args:
+			NightClock.hold = float(args[args.find("--hour") + 1])
+		if "--night" in args:
+			GameState.g["night"] = int(args[args.find("--night") + 1])
+		var cbs: Node = load("res://tools/shots.gd").new()
+		cbs.dir = args[args.find("--cabin-shots") + 1]
+		cbs.shots = [
+			["cabin_path.png", Vector3(5.6, 1.65, 13.0), Vector3(0.3, 2.0, 3.6), 6.0],
+			["cabin_front.png", Vector3(0.6, 1.65, 12.0), Vector3(0.2, 2.2, 4.0), 7.0],
+			["cabin_left.png", Vector3(-7.0, 1.65, 9.5), Vector3(-1.5, 1.8, 3.0), 8.0],
+			["cabin_porch.png", Vector3(3.6, 1.65, 6.6), Vector3(0.6, 1.8, 3.4), 9.0],
+			["cabin_along.png", Vector3(3.9, 1.6, 4.4), Vector3(-3.5, 1.3, 4.1), 10.0],
+			["cabin_pile.png", Vector3(-1.7, 1.6, 4.4), Vector3(-3.7, 0.7, 3.9), 11.0],
+			["cabin_gable.png", Vector3(1.4, 1.65, 7.6), Vector3(2.0, 2.75, 5.0), 12.0],
+			["cabin_door.png", Vector3(1.6, 1.65, 5.0), Vector3(2.0, 1.35, 3.1), 13.0],
+			["cabin_window.png", Vector3(-1.6, 1.6, 5.6), Vector3(-2.05, 1.5, 3.1), 14.0],
+			["cabin_inside.png", Vector3(0.3, 1.6, -0.6), Vector3(-1.6, 1.5, 3.0), 15.0],
+			["cabin_ceiling.png", Vector3(-1.0, 1.6, 4.3), Vector3(1.6, 2.7, 4.9), 16.0],
+			["cabin_roof.png", Vector3(-5.5, 7.0, 11.0), Vector3(-0.4, 3.0, 2.0), 17.0],
+			["cabin_back.png", Vector3(-8.0, 2.0, -9.0), Vector3(0, 2.6, -2.0), 18.0],
+			["cabin_road.png", Vector3(9, 2.2, 25), Vector3(0.5, 2.0, 4), 19.0],
+		]
+		add_child(cbs)
 	if "--tree-shots" in args:   # the pines (blender/build_trees.py): the woods from the yard, the gate, behind the cabin, above, close
 		var ts: Node = load("res://tools/shots.gd").new()
 		ts.dir = args[args.find("--tree-shots") + 1]
@@ -524,6 +552,9 @@ func _check_dress() -> void:
 	bad = (car.brush as CarBrush).check()
 	if bad != "":
 		CheckRun.fail("car snow: " + bad)
+	bad = InnDress.check_outside($Inn/Model)
+	if bad != "":
+		CheckRun.fail("cabin outside: " + bad)
 	bad = ($Inn/Winter as Winter).check()
 	if bad != "":
 		CheckRun.fail("winter: " + bad)

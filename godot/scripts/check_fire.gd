@@ -34,7 +34,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	# the woodpile: take a log, carry it to the block, set it down
 	n["pile"] = 2
 	n["log"] = false
-	var pile := inn.to_global(Chopping.PILE_AT + Vector3(0, 0.1, 1.0))
+	var pile := inn.to_global(Chopping.PILE_AT + Vector3(1.5, 0.1, 0))
 	o = _offer(player, pile)
 	if not o[0].begins_with("E: take a log"):
 		return "woodpile prompt was '%s'" % o[0]
