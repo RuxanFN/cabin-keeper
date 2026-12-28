@@ -45,6 +45,7 @@ var train: ValleyTrain
 var body: KeeperBody
 var cam: Camera3D
 var sub: Subtitle
+var sky: IntroSky              ## the plane and its banner, the balloons and the birds outside
 var _coach: Node3D             ## the keeper's
 var _coaches: Array = []       ## [the train's own coach, the one you see into]
 var _leaf: Node3D              ## its front door
@@ -146,6 +147,8 @@ func _make_train() -> void:
 	body.person.pose_sit(true, 0.5)
 	train.u = RIDE_FROM
 	train.show_at()
+	sky = IntroSky.new(self)
+	add_child(sky)
 	_view()
 
 
@@ -172,6 +175,7 @@ func _process(dt: float) -> void:
 	NightClock.hold = _hour()
 	_move(was)
 	_view()
+	sky.step(dt)
 	_letter(dt)
 	_skip_t = maxf(0.0, _skip_t - dt)
 	_skip.modulate.a = clampf(_skip_t * 2.0, 0.0, 1.0)
@@ -325,11 +329,17 @@ func _look(eye: Vector3, at: Vector3, fov: float) -> void:
 	cam.fov = fov
 
 
-func _view() -> void:
-	var c := _coach.global_transform
+## Which of SHOTS it is.
+func shot() -> int:
 	var i := SHOTS.size() - 1
 	while i > 0 and t < SHOTS[i]:
 		i -= 1
+	return i
+
+
+func _view() -> void:
+	var c := _coach.global_transform
+	var i := shot()
 	var from: float = SHOTS[i]
 	var till: float = SHOTS[i + 1] if i + 1 < SHOTS.size() else pull_in()
 	var k := clampf((t - from) / (till - from), 0.0, 1.0)
@@ -420,6 +430,7 @@ func finish() -> void:
 	GameState.arriving = false
 	NightClock.hold = -1.0
 	body.queue_free()
+	sky.queue_free()
 	Snowfall.dry.erase(self)
 	sub.create_tween().tween_property(sub, "modulate:a", 0.0, 0.5)
 	_skip.visible = false

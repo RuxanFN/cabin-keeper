@@ -79,19 +79,12 @@ func _put(lib: Node, part: String, x: float, z: float, yaw: float) -> Node3D:
 	return n
 
 
-func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
-	var a := deg_to_rad(spec[1])
-	var way := Vector2(sin(a), -cos(a))
-	var m := way * OUT
-	var mat := _put(lib, "Mat", m.x, m.y, 0.0)
-	mat.position.y -= 0.05
+## A balloon by itself, basket, cloth and flame, out of a dressed `lib`: {craft, cloth, mat, flame}. The opening's sky has some too (intro_sky.gd).
+static func craft_of(lib: Node, kind: String) -> Dictionary:
 	var craft := Node3D.new()
-	craft.name = spec[0]
-	add_child(craft)
-	craft.position = mat.position + Vector3.UP * FLOOR
-	craft.rotation.y = atan2(way.x, way.y)
+	craft.name = kind
 	craft.add_child(Fair.piece(lib, "Basket"))
-	var cloth := Fair.piece(lib, "Envelope_" + String(spec[0]))
+	var cloth := Fair.piece(lib, "Envelope_" + kind)
 	cloth.position.y = MOUTH
 	craft.add_child(cloth)
 	var mis := cloth.find_children("*", "MeshInstance3D", true, false)
@@ -108,6 +101,20 @@ func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
 	var flame := Fair.piece(lib, "Flame")
 	flame.visible = false
 	craft.add_child(flame)
+	return {"craft": craft, "cloth": mis, "mat": sm, "flame": flame}
+
+
+func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
+	var a := deg_to_rad(spec[1])
+	var way := Vector2(sin(a), -cos(a))
+	var m := way * OUT
+	var mat := _put(lib, "Mat", m.x, m.y, 0.0)
+	mat.position.y -= 0.05
+	var made := craft_of(lib, spec[0])
+	var craft: Node3D = made.craft
+	add_child(craft)
+	craft.position = mat.position + Vector3.UP * FLOOR
+	craft.rotation.y = atan2(way.x, way.y)
 	var lamp := OmniLight3D.new()
 	lamp.position.y = 2.9
 	lamp.light_color = Color(1.0, 0.66, 0.34)
@@ -131,7 +138,7 @@ func _make(spec: Array, lib: Node, solid: StaticBody3D) -> void:
 		ropes.append(rope)
 	var step := _put(lib, "Step", m.x - way.x * 1.35, m.y - way.y * 1.35, craft.rotation.y)
 	step.position.y += FLOOR * 0.5 - 0.05
-	var b := {"name": spec[0], "craft": craft, "cloth": mis, "mat": sm, "flame": flame, "lamp": lamp, "body": body, "way": way, "far": float(spec[2]),
+	var b := {"name": spec[0], "craft": craft, "cloth": made.cloth, "mat": made.mat, "flame": made.flame, "lamp": lamp, "body": body, "way": way, "far": float(spec[2]),
 		"home": craft.position, "yaw": craft.rotation.y, "top": UP, "t": -1.0, "who": "", "burn": 0.0, "wait": 0.0, "use": null, "crew": [], "ropes": ropes}
 	for i in 60:   # over whatever stands highest under its round
 		var q := _round(b, i / 60.0)
