@@ -23,8 +23,8 @@ const CUSHION := 0.455        ## and how far over them its top is
 const EYE := 1.14
 const SMALL := 0.79          ## and how much smaller they are drawn there, or the hat goes through the roof (as CarRider.seat)
 const DOOR := Vector3(1.55, 0.0, 1.45)     ## where you get in and out
-const CLEAR := 5.5             ## m from its middle the keeper must be before it backs out
-const BESIDE := 3.4           ## and nearer than this it stands still on its way out
+const CLEAR := 12.0            ## m from its middle the keeper must be before it backs out: it backs toward the inn, the way they walk
+const BESIDE := 3.8           ## and nearer than this it stands still on its way out
 const NAME := "Taxi driver"
 const CPS := 28.0
 const LINES := [[0.0, "Evening! You'll be Ada's family. Hop in, I'll run you up to the cabin."],
@@ -87,8 +87,8 @@ func _ready() -> void:
 				m.set_surface_override_material(i, g)
 	var dome := OmniLight3D.new()   # the little light in its roof, or the driver is a voice in the dark
 	dome.light_color = Color(1, 0.8, 0.55)
-	dome.light_energy = 0.14
-	dome.omni_range = 1.7
+	dome.light_energy = 0.32
+	dome.omni_range = 2.2
 	dome.position = Vector3(0, 1.12, 0.35)
 	n.add_child(dome)
 	for l in car.lights:
@@ -457,7 +457,7 @@ func _stand() -> void:
 
 ## Somebody else has the bottom of the screen (tutorial.gd puts its card away).
 func talking() -> bool:
-	return _hush > 0.0 or not sub.typed()
+	return _hush > 0.0 or not sub.typed() or view.rolling()   # nor over the film
 
 
 func _talk(dt: float) -> void:

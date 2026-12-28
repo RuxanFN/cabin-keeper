@@ -356,7 +356,7 @@ func _floor(p: Vector3) -> float:
 	var skip: Array[RID] = []
 	for _k in 4:
 		ray.exclude = skip
-		var hit: Dictionary = world.get_world_3d().direct_space_state.intersect_ray(ray)
+		var hit: Dictionary = train.get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit.is_empty():
 			break
 		if hit.collider is StaticBody3D and not hit.collider is AnimatableBody3D:

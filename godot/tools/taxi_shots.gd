@@ -43,9 +43,11 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _save("b6_door")
 	await get_tree().create_timer(1.2).timeout
+	x.manual = true
 	for v in [["c1_seat", Vector3(0.33, 1.22, 1.05), Vector3(0.0, 1.05, -1.0)], ["c2_left", Vector3(0.45, 1.25, 0.9), Vector3(-0.8, 0.7, 0.2)], ["c3_dash", Vector3(0.1, 1.2, 0.2), Vector3(0.0, 0.8, -0.8)],
 			["c4_rear", Vector3(0.0, 1.25, 0.15), Vector3(0.1, 0.8, 1.4)], ["c5_through", Vector3(0.9, 1.5, -3.2), Vector3(0.1, 1.0, 0.2)], ["c6_mirror", Vector3(-1.05, 1.25, 0.75), Vector3(-0.9, 1.12, 0.0)]]:
 		await _from(v[0], n.global_transform, v[1], v[2])
+	x.manual = false
 	if OS.get_environment("TAXI_PERF") != "":   # frame times standing still in the shot with all three mirrors in it: as it is, without the mirrors, and without the inside too
 		x.manual = true
 		Engine.max_fps = 0
@@ -89,7 +91,7 @@ func _ready() -> void:
 	await _save("e2_out")
 	await get_tree().create_timer(5.0).timeout
 	await _from("e3_waits", n.global_transform, Vector3(5.0, 3.0, 6.0), Vector3(0, 0.5, 0))
-	p.global_position += Vector3(-6.0, 0.3, -9.0)
+	p.global_position += Vector3(-9.0, 0.3, -14.0)
 	for i in 5:
 		await get_tree().create_timer(2.0).timeout
 		await _from("e%d_leaves" % (4 + i), Transform3D(Basis(), Vector3(Driveway.cx(38.0), n.global_position.y, 42.0)), Vector3(-7.0, 6.0, -6.0), Vector3(2.0, 0, 5.0))

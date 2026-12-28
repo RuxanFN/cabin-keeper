@@ -91,6 +91,9 @@ func _opening(inn: Node, dt: float) -> String:
 	var off := a._riders.filter(func(q): return q.g != null and q.s > 0.3)
 	if off.size() < 4:
 		return "only %d of the others aboard are getting off" % off.size()
+	for p: Vector3 in Arrival.TO_TOWN.slice(2):   # and there is ground to walk on, all the way into town
+		if absf(a._floor(p) - p.y) < 0.0001 or absf(a._floor(p) - p.y) > 1.0:
+			return "no ground under the others' way into town at %s" % p
 	if absf(at.y - Station.DECK) > 0.1 or at.distance_to(Arrival.WAY[-1]) > 0.5:
 		return "it left the keeper at %s on the station, not on its platform" % at
 	if GameState.ui_open or GameState.arriving or not a.player.cam.current or not a.player.can_process():

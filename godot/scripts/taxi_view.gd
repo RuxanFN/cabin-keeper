@@ -6,7 +6,7 @@ extends Node3D
 
 const MIRROR_HZ := 24.0       ## looks a second, all three together
 const FAR := 90.0             ## m a mirror sees
-const MIRRORS := [["", Vector3(0, 1.432, -0.1355), Vector2(0.236, 0.060), Vector2i(236, 60), 13.0, 2.75], ["MirrorL", Vector3.ZERO, Vector2(0.142, 0.142), Vector2i(112, 112), 26.0, 0.12],
+const MIRRORS := [["", Vector3(0, 1.432, -0.1245), Vector2(0.236, 0.060), Vector2i(236, 60), 13.0, 2.75], ["MirrorL", Vector3.ZERO, Vector2(0.142, 0.142), Vector2i(112, 112), 26.0, 0.12],
 	["MirrorR", Vector3.ZERO, Vector2(0.142, 0.142), Vector2i(112, 112), 26.0, 0.12]]   ## the car's node it is at, or where, its size (m, px), how tall it sees (degrees), and from how far
 const GLASS := "shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
@@ -19,7 +19,7 @@ void fragment() {
 ## [s, kind, eye from, eye to, look from, look to, fov]. Kinds: "car" (all in the car's space), "track" (behind it on its own way: x aside, y up, z m back; it looks that far ahead),
 ## "pass" (standing by the road ahead as it comes by: x aside, y up, z m ahead of it at the start).
 const SHOTS := [
-	[7.0, "stand", Vector3(3.6, 1.55, 2.9), Vector3(3.6, 1.55, 2.9), Vector3(0.3, 0.9, 0.3), Vector3(0.3, 0.9, -0.6), 48.0],
+	[5.5, "stand", Vector3(3.6, 1.55, 2.9), Vector3(3.6, 1.55, 2.9), Vector3(0.3, 0.9, 0.3), Vector3(0.3, 0.9, -0.6), 48.0],
 	[9.0, "car", Vector3(0.36, 1.20, -0.22), Vector3(0.28, 1.22, -0.28), Vector3(0.02, 1.06, 1.0), Vector3(-0.04, 1.07, 1.0), 62.0],
 	[9.0, "car", Vector3(-0.10, 1.27, 1.42), Vector3(-0.16, 1.25, 1.26), Vector3(0.0, 1.16, -0.4), Vector3(0.02, 1.16, -0.4), 60.0],
 	[8.0, "car", Vector3(-2.3, 2.35, -5.6), Vector3(-2.0, 2.3, -4.6), Vector3(0.1, 0.8, 0.0), Vector3(0.1, 0.9, 0.0), 44.0],
@@ -28,7 +28,7 @@ const SHOTS := [
 	[8.0, "car", Vector3(1.75, 1.50, 0.35), Vector3(1.62, 1.42, 0.75), Vector3(0.24, 1.17, 1.32), Vector3(0.24, 1.17, 1.32), 44.0],
 	[7.0, "car", Vector3(0.16, 1.27, 0.62), Vector3(0.12, 1.29, 0.50), Vector3(0.0, 1.36, -0.14), Vector3(0.0, 1.36, -0.14), 36.0],
 	[9.0, "pass", Vector3(1.9, 2.0, 34.0), Vector3(1.9, 2.0, 34.0), Vector3(0, 0.8, 0), Vector3(0, 0.8, 0), 40.0],
-	[8.0, "car", Vector3(0.20, 1.20, 1.36), Vector3(0.20, 1.20, 1.36), Vector3(1.2, 1.12, 0.7), Vector3(1.2, 1.12, 0.1), 60.0],
+	[8.0, "car", Vector3(-0.42, 1.18, 0.62), Vector3(-0.36, 1.20, 0.70), Vector3(0.45, 1.14, 1.22), Vector3(0.50, 1.14, 1.12), 50.0],
 ]
 const AGAIN := 3              ## after the last, on from this one
 const LAST := [[62.0, "track", Vector3(0.0, 2.7, 7.5), Vector3(0.0, 3.6, 8.5), Vector3(0, 0.9, 12.0), Vector3(0, 1.4, 14.0), 52.0],
@@ -72,6 +72,7 @@ func _ready() -> void:
 		var on := car.find_child(m[0], true, false) as Node3D if m[0] else car
 		on.add_child(quad)
 		quad.position = m[1]
+		quad.visible = false   # plain glass until its first look: an undrawn picture is noise
 		var out := {"quad": quad, "vp": null, "cam": null}
 		_mirrors.append(out)
 		if DisplayServer.get_name() == "headless":   # as car_cockpit.gd: nothing to see, and it crashed there
@@ -222,5 +223,6 @@ func _reflect(dt: float) -> void:
 		r.y = -0.02
 		c.global_transform = Transform3D(Basis.looking_at(car.basis * r.normalized(), car.basis.y), g.origin)
 		m.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		m.quad.visible = true
 		looks += 1
 		return
