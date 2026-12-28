@@ -54,11 +54,12 @@ piece('backdoor', 1.7, 1600, (0, -END + .115, FL + .015, 0))(door_)
 def _(c):
     def col(x, y, z): q = honey(x, y, z); q = mix(mix(q, HONEY2, .55), 0x3E2616, .8 * (1 - ss(np.abs((x / .13) % 1 - .5) * .13, .003, .009))); r = np.abs(x); return np.where((r < .235)[:, None], mix(paint(len(x), 0x8E2F2C), 0x6E2220, .5 * hash2(np.floor(x / .02), np.floor(y / .02))), np.where((r < .27)[:, None], rgb(0xD9A84E), q))
     c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(x) - W + .01, np.abs(y) - PITCH / 2), np.maximum(z - FL - .014 * (np.abs(x) < .27), FL - .14 - z)), of(col), (-W, W, -PITCH / 2, PITCH / 2, FL - .14, FL + .02), .004)
-@piece('ceiling', 2.8, 1500, *[(0, y, 0, 0) for y in WINS], vox=.0028, hide=lambda x, y, z, n: np.abs(n[:, 1]) > .95)
-def _(c):   # cream boards on the arch, a honey rib between the windows
+@piece('ceiling', 2.8, 2500, *[(0, y, 0, 0) for y in WINS], vox=.0028, hide=lambda x, y, z, n: np.abs(n[:, 1]) > .95)
+def _(c):   # cream boards on the arch
     a = lambda x: arch(x) - .03
     c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(z - a(x)) - .022 + .008 * (1 - ss(np.abs((x / .14) % 1 - .5) * .14, .003, .012)), np.abs(y) - PITCH / 2), np.abs(x) - W + .01), wood(0xEADFC4, 0xD8C9A6, 5, .4), (-W, W, -PITCH / 2, PITCH / 2, EV - .1, EV + .40), .004)
-    for g in (-1, 1): c.P(lambda x, y, z, g=g: np.maximum(np.maximum(np.abs(z - a(x) + .045) - .035, np.abs(y - g * PITCH / 2) - .035), np.abs(x) - W + .05), honey, (-W, W, min(g * PITCH / 2 - .04, g * PITCH / 2), g * PITCH / 2 if g > 0 else -PITCH / 2 + .04, EV - .15, EV + .40), .008)
+@piece('rib', 2.2, 1800, *[(0, WINS[0] + PITCH * (i - .5), 0, 0) for i in range(7)], vox=.0028)
+def _(c): c.P(lambda x, y, z: soft([np.abs(z - arch(x) + .075) - .035, np.abs(y) - .035, np.abs(x) - W + .05], .008), honey, (-W, W, -.04, .04, EV - .15, EV + .40), .008)   # one timber over the joint: as two halves, one on each length, they left a ragged gap
 @piece('bench', 2.0, 2600, *[(g * .67, y - .30, FL, 0) for g in (1, -1) for y in WINS], vox=.0026)
 def _(c):   # looks forward (+Y): plush in a honey frame, a brass grip at the aisle
     b = lambda z: -.13 - .16 * (z - .40)
@@ -73,10 +74,11 @@ def curtain_(c):   # tied back at the sides, a pelmet over them
 piece('curtain', 1.6, 900, *[(g * (W - .125), y, Z0, 90 * g) for g in (1, -1) for y in WINS])(curtain_)
 @piece('rack', 2.6, 2000, *[(g * W, y, 0, 90 * g) for g in (1, -1) for y in WINS])
 def _(c):   # a brass luggage rack over the window
-    for k in range(5): c.rod((-PITCH / 2, .12 + k * .06, 3.035 + k * .012), (PITCH / 2, .12 + k * .06, 3.035 + k * .012), .008, BRASS)
+    for k in range(5): c.rod((-PITCH / 2, .12 + k * .06, 3.075), (PITCH / 2, .12 + k * .06, 3.075), .008, BRASS)
     c.rod((-PITCH / 2, .37, 3.12), (PITCH / 2, .37, 3.12), .012, BRASS); c.line([(.50, .08, 2.93), (.50, .22, 2.99), (.50, .37, 3.09), (.50, .37, 3.13)], .014, BRASS)
-@piece('bags', 1.8, 1400, (.86, .56, 3.075, 90), (-.86, -1.72, 3.075, -90), (-.86, 1.80, 3.075, -84), vox=.0028)
-def _(c): q = wood(0x9A6238, 0x6E4023, 9, .5); c.box((0, 0, 0), (.62, .26, .17), q, .03); [c.box((x, 0, -.002), (.045, .27, .178), 0x4A2E1C, .008) for x in (-.18, .18)]; c.line([(-.07, -.13, .09), (0, -.16, .085), (.07, -.13, .09)], .010, 0x4A2E1C)
+BAGX, BAGZ = W - .235, 3.084   # on the rack's rods, between the wall and the front rail (.358 from W): deeper, or turned, they went through it
+@piece('bags', 1.8, 1400, (BAGX, .56, BAGZ, -90), (-BAGX, -1.72, BAGZ, 90), (-BAGX, 1.80, BAGZ, 90), vox=.0028)
+def _(c): q = wood(0x9A6238, 0x6E4023, 9, .5); c.box((0, 0, 0), (.62, .21, .17), q, .03); [c.box((x, 0, 0), (.045, .22, .176), 0x4A2E1C, .008) for x in (-.18, .18)]; c.line([(-.07, -.105, .09), (0, -.135, .085), (.07, -.105, .09)], .010, 0x4A2E1C)
 LAMPS = [(0, y, 3.55, 0) for y in (-2.32, 0, 2.32)]
 piece('lamp', 1.2, 900, *LAMPS)(lambda c: (c.lathe([(0, 0), (.09, 0), (.07, -.03), (0, -.03)], BRASS, r=.006), c.rod((0, 0, 0), (0, 0, -.16), .012, BRASS), c.lathe([(0, -.14), (.05, -.14), (.125, -.24), (.125, -.255), (.04, -.165), (0, -.16)], BRASS, r=.006)))
 glows('CoachLamp', 0xFFCE85, 1.9, 1.2, 160, *LAMPS)(lambda c: c.ball((0, 0, -.235), (.075, .075, .06), 0))

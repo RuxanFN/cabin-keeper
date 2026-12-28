@@ -104,7 +104,7 @@ class Mesh:
             else: swatch(me, f, uv, NAMES.index(m), len(NAMES))
         glow = me.uv_layers.new(name='Lamplight'); uv = me.uv_layers['UVMap']; uv.active = uv.active_render = True
         for f in me.polygons:
-            for l, v in zip(f.loop_indices, f.vertices): glow.data[l].uv = (lit(s.V[v], f.normal), 0)
+            for l, v in zip(f.loop_indices, f.vertices): glow.data[l].uv = (lit(s.V[v], s.N.get(v, f.normal)), 0)
         me.update()
         if s.N:
             for f in me.polygons: f.use_smooth = True

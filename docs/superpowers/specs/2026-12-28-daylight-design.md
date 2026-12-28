@@ -37,6 +37,9 @@ Kevin added these on 2026-12-28:
 
 - The bridge has the town's stone, and the engine, carriages, coach and bridge are remodelled. The inside of the coach is relit.
 - The intro rides through a clear blue afternoon, not a low golden sun: the gold turned the snow beige.
-- The intro's open snow has drifts and pines.
+- The intro's open snow has drifts, swells and fresh fields, and groves of pines, birches and a few red maples, with boulders.
 - The sky, the haze and the fog are redone, so foggy nights did change: "subtle and cozy", never overbearing.
-- The far mountains are as they were. Pushing them back is a separate task.
+- The far mountains are relit by day. A remodel in Blender is a separate task, one peak first.
+- The sun's shadows reach 120 m on High, not 45 m.
+- The town's fronts are lit after dark, by the lanterns and sign lamps they already had.
+- The highway has the train bridge's stone, and asphalt.

@@ -451,6 +451,8 @@ func _shop_at(w: World, cam: Camera3D) -> void:
 			await get_tree().process_frame
 		for r in OS.get_environment("QA_REACH").split_floats(",", false):   # the sun's shadows at each reach: a picture and what it costs
 			NightSky.day_reach = r
+			for wl in get_tree().get_nodes_in_group("wall_lights"):   # reach 0: without the lights on the fronts (town.gd)
+				wl.visible = r > 0.0
 			var rid := get_viewport().get_viewport_rid()
 			RenderingServer.viewport_set_measure_render_time(rid, true)
 			for i in 60:

@@ -86,7 +86,12 @@ vec2 s_dunes(vec2 xz, out vec3 tone) {
 	tone = mix(vec3(1.0), vec3(0.7, 0.81, 0.96), crust * (0.6 + 0.4 * streak));
 	tone *= mix(vec3(1.0), vec3(0.72, 0.83, 0.98), lee * on) * (1.0 + 0.07 * crest * on);
 	tone *= 0.91 + 0.18 * streak;
-	return WIND * up + across * (up * side * 12.0) + roll.yz * 0.6;
+	// the land under it, 60-150 m across: swells that catch the sun, blue hollows between them, and here and there a field of fresh snow
+	vec3 swell = s_noise_d(xz * 0.0085 + 11.0);
+	tone *= mix(vec3(0.78, 0.87, 1.0), vec3(1.05, 1.03, 1.0), smoothstep(0.3, 0.68, swell.x));
+	float fresh_k = smoothstep(0.6, 0.72, s_noise(xz * 0.013 + 140.0));
+	tone = mix(tone, vec3(1.06, 1.05, 1.03), fresh_k * 0.7);
+	return (WIND * up + across * (up * side * 12.0)) * (1.0 - 0.8 * fresh_k) + roll.yz * 0.6 + swell.yz * 0.55;
 }
 
 float win_lit(vec3 p, vec3 L, float wall, float c, float hw, float y0, float y1, float along_x, float bars) {

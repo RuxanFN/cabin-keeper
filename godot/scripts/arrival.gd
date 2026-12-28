@@ -25,6 +25,7 @@ const SHADOW := [420.0, 60.0, 60.0, 900.0, 260.0, 45.0, 45.0]   ## m the sun's s
 const RIDE := 58.0             ## s on the viaduct
 const OPEN := 16.0             ## s across the snowfields, then the station
 const FIELD := [Vector3(596, 47.2, 50), Vector3(540, 44.8, 50), Vector3(500, 41.9, 50), Vector3(460, 38.9, 50), Vector3(420, 36.3, 50), Vector3(380, 34.9, 50), Vector3(330, 32.9, 50), Vector3(300, 31.4, 50)]   ## the way over them, on the upland behind the station's mountain (station space). shortcut: no rails there, so the views stay at the window
+const WOODS := 330            ## tries at a tree or a rock at each of the points the woods line (_plant_woods)
 const RIDE_FROM := 235.0       ## m along the line at the start
 const BRAKE := 13.0            ## s from the tunnel to a stand
 const INSIDE := 8.5            ## s of that seen from the seat
@@ -114,7 +115,8 @@ func _ready() -> void:
 	_plant_woods()
 
 
-## Clumps of pines on the bare snow under the bridge and along the snowfields.
+## The open snow under the bridge and along the snowfields, filled: groves of pines, big in the middle and small at the edge, with glades between
+## them; birches in stands of their own, a few red maples, young pines straying out into the open, and snowy boulders.
 func _plant_woods() -> void:
 	_woods = Node3D.new()
 	_woods.name = "RideWoods"
@@ -137,25 +139,72 @@ func _plant_woods() -> void:
 			var b := mi.global_transform * mi.get_aabb()
 			box = b if box.size == Vector3.ZERO else box.merge(b)
 		keep.append(box.grow(7.0))
-	var spots := {}
-	var stand: Array[Vector2] = []
+	var grove := FastNoiseLite.new()   # where the woods are thick
+	grove.seed = 7
+	grove.frequency = 0.011
+	var sort := FastNoiseLite.new()    # and what grows there
+	sort.seed = 21
+	sort.frequency = 0.017
+	var pines := {}
+	var others := {}   ## a mesh's name -> [Transform3D]
+	var stand := {}    ## 4 m cells taken, so no two trunks touch
 	for i in line.size():
-		for side in 6:
+		for _n in WOODS:
 			var turn := rng.randf() * TAU
-			var mid := line[i] + Vector3(cos(turn), 0, sin(turn)) * (rng.randf_range(35.0, 230.0) if i < valley else rng.randf_range(32.0, 130.0))
-			for n in rng.randi_range(1, 11):
-				var at := mid + Vector3(rng.randfn(0.0, 9.0), 0, rng.randfn(0.0, 9.0))
-				var flat := Vector2(at.x, at.z)
-				if line.any(func(p: Vector3): return flat.distance_to(Vector2(p.x, p.z)) < 24.0) or stand.any(func(p: Vector2): return flat.distance_to(p) < 3.4):
-					continue
-				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 120.0, at + Vector3.DOWN * 150.0))
-				if hit.is_empty() or not (String(hit.collider.name).contains("terrain") or String(hit.collider.name).begins_with("Road_apron")) or hit.normal.y < 0.8 or keep.any(func(b: AABB): return b.has_point(hit.position)):
-					continue
-				stand.append(flat)
-				var size := rng.randf_range(0.75, 1.45)
-				spots.get_or_add(rng.randi_range(1, 4), []).append(back * Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), hit.position + Vector3.DOWN * 0.25))
-	Pines.plant(_woods, spots, Callable(), 110.0)
-	print("arrival: %d pines, clear of %s" % [stand.size(), keep])
+			var at := line[i] + Vector3(cos(turn), 0, sin(turn)) * (rng.randf_range(26.0, 260.0) if i < valley else rng.randf_range(26.0, 170.0))
+			var thick := grove.get_noise_2d(at.x, at.z) + 0.5   # about 0.2 to 0.8
+			if rng.randf() > lerpf(0.07, 1.0, smoothstep(0.38, 0.56, thick)):
+				continue
+			var flat := Vector2(at.x, at.z)
+			var cell := Vector2i(floori(at.x / 4.0), floori(at.z / 4.0))
+			var crowded := false
+			for cx in [-1, 0, 1]:
+				for cz in [-1, 0, 1]:
+					crowded = crowded or flat.distance_to(stand.get(cell + Vector2i(cx, cz), Vector2.INF)) < 3.6
+			if crowded or stand.has(cell) or line.any(func(p: Vector3): return flat.distance_to(Vector2(p.x, p.z)) < 24.0):
+				continue
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 120.0, at + Vector3.DOWN * 150.0))
+			if hit.is_empty() or not (String(hit.collider.name).contains("terrain") or String(hit.collider.name).begins_with("Road_apron")) or hit.normal.y < 0.8 or (i < valley and hit.position.y > line[i].y - 2.0) or keep.any(func(b: AABB): return b.has_point(hit.position)):
+				continue
+			stand[cell] = flat
+			var deep := smoothstep(0.45, 0.68, thick)   # 0 at a grove's edge, 1 in its middle
+			var what := sort.get_noise_2d(at.x, at.z)
+			var size := lerpf(0.55, 1.35, deep) * rng.randf_range(0.8, 1.25)
+			var roll := rng.randf()
+			var kind := ""
+			if roll < 0.06 and deep < 0.6:
+				kind = "V_rock%d" % rng.randi_range(1, 3)
+				size = rng.randf_range(0.8, 2.4)
+			elif what > 0.24 and roll < 0.75:
+				kind = "Tree_snowbirch%d" % rng.randi_range(1, 2)
+				size = rng.randf_range(0.85, 1.5)
+			elif what < -0.36 and roll < 0.25:
+				kind = "Maple_%d" % rng.randi_range(1, 3)
+				size = rng.randf_range(0.8, 1.15)
+			var xf := back * Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), hit.position + Vector3.DOWN * 0.25)
+			if kind != "":
+				others.get_or_add(kind, []).append(xf)
+			else:
+				pines.get_or_add("Tree_young" if deep < 0.25 and roll > 0.6 else rng.randi_range(1, 4), []).append(xf)
+	Pines.plant(_woods, pines, Callable(), 85.0)
+	var road = world.road   # mountain_road.gd
+	var trees := Pines.TREES.instantiate()
+	var maples := (load("res://assets/models/road_maples.glb") as PackedScene).instantiate()
+	Pines.maple_leaves(maples)
+	var clay := (road.models.VILLAGE as PackedScene).instantiate()
+	for kind: String in others:
+		if kind.begins_with("V_rock"):   # the wild rivers' rocks (mountain_road.gd _wild_rocks)
+			var src := clay.find_child(kind, false, false).find_child("*Clay", true, false) as MeshInstance3D
+			road._vista(src, 0.15)
+			var rocks := Pines._mmi(src.mesh, others[kind])
+			rocks.material_override = src.get_surface_override_material(0)
+			_woods.add_child(rocks)
+		else:
+			road._multi(_woods, trees if kind.begins_with("Tree_") else maples, kind, others[kind], true)
+	trees.free()
+	maples.free()
+	clay.free()
+	print("arrival: %d pines, %s, clear of %s" % [pines.values().reduce(func(a, v): return a + v.size(), 0), others.keys().map(func(k): return "%d %s" % [others[k].size(), k]), keep])
 
 
 func _make_train() -> void:
