@@ -53,6 +53,7 @@ var _pools: Array[SpotLight3D] = []   ## and what the keeper's throw down
 var _windows: Array[OmniLight3D] = [] ## daylight just inside its windows
 var _reach := -1.0             ## how far the sun's shadows reached before the ride
 var _side: OmniLight3D         ## outside the keeper's window
+var _woods: Node3D             ## pines on the open snow along the way, for the ride only
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
 var _layer: CanvasLayer
@@ -110,6 +111,51 @@ func _ready() -> void:
 	_station = world.road.town_at * Station.AT
 	player.global_transform = Transform3D(_station.basis * Basis(Vector3.UP, PI / 2.0), _station * WAY[-1])   # and the town shows, as it does whenever they are there (world.gd)
 	_make_train()
+	_plant_woods()
+
+
+## Clumps of pines on the bare snow under the bridge and along the snowfields.
+func _plant_woods() -> void:
+	_woods = Node3D.new()
+	_woods.name = "RideWoods"
+	world.road.add_child(_woods)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var line: Array[Vector3] = []   # what they line, in the world
+	for i in 46:
+		line.append(train.to_global(train.point(RIDE_FROM + i * 15.0)))
+	var valley := line.size()
+	for i in range(1, FIELD.size()):
+		for k in 3:
+			line.append(_station * FIELD[i - 1].lerp(FIELD[i], k / 3.0))
+	var space: PhysicsDirectSpaceState3D = world.road.get_world_3d().direct_space_state
+	var back := world.road.global_transform.affine_inverse()
+	var keep: Array[AABB] = []   # none in the carnival or among the balloons
+	for nm in ["Carnival", "BalloonField"]:
+		var box := AABB()
+		for mi: MeshInstance3D in world.road.get_node(nm).find_children("*", "MeshInstance3D", true, false):
+			var b := mi.global_transform * mi.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+		keep.append(box.grow(7.0))
+	var spots := {}
+	var stand: Array[Vector2] = []
+	for i in line.size():
+		for side in 6:
+			var turn := rng.randf() * TAU
+			var mid := line[i] + Vector3(cos(turn), 0, sin(turn)) * (rng.randf_range(35.0, 230.0) if i < valley else rng.randf_range(32.0, 130.0))
+			for n in rng.randi_range(1, 11):
+				var at := mid + Vector3(rng.randfn(0.0, 9.0), 0, rng.randfn(0.0, 9.0))
+				var flat := Vector2(at.x, at.z)
+				if line.any(func(p: Vector3): return flat.distance_to(Vector2(p.x, p.z)) < 24.0) or stand.any(func(p: Vector2): return flat.distance_to(p) < 3.4):
+					continue
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 120.0, at + Vector3.DOWN * 150.0))
+				if hit.is_empty() or not (String(hit.collider.name).contains("terrain") or String(hit.collider.name).begins_with("Road_apron")) or hit.normal.y < 0.8 or keep.any(func(b: AABB): return b.has_point(hit.position)):
+					continue
+				stand.append(flat)
+				var size := rng.randf_range(0.75, 1.45)
+				spots.get_or_add(rng.randi_range(1, 4), []).append(back * Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), hit.position + Vector3.DOWN * 0.25))
+	Pines.plant(_woods, spots, Callable(), 110.0)
+	print("arrival: %d pines, clear of %s" % [stand.size(), keep])
 
 
 func _make_train() -> void:
@@ -386,6 +432,9 @@ func _view() -> void:
 		if _reach < 0.0:
 			_reach = sky.sun.directional_shadow_max_distance   # the Shadows setting's own
 		sky.sun.directional_shadow_max_distance = SHADOW[i] if t < RIDE and Quality.pick("q_shadow") > 0 else _reach
+	RenderingServer.global_shader_parameter_set("snow_dunes", 1.0 if t < pull_in() else 0.0)
+	if _woods:
+		_woods.visible = t < pull_in()
 	for pair in _coaches:
 		pair[0].visible = outside
 		pair[1].visible = not outside
@@ -499,5 +548,8 @@ func _exit_tree() -> void:
 			sky.sun.directional_shadow_max_distance = _reach
 		NightClock.hold = -1.0
 		GameState.arriving = false
+	RenderingServer.global_shader_parameter_set("snow_dunes", 0.0)
+	if is_instance_valid(_woods):
+		_woods.queue_free()
 	if is_instance_valid(train):
 		train.queue_free()
