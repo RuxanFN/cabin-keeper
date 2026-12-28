@@ -48,6 +48,10 @@ var cam: Camera3D
 var sub: Subtitle
 var _coach: Node3D             ## the keeper's
 var _coaches: Array = []       ## [the train's own coach, the one you see into]
+var _lamps: Array[OmniLight3D] = []   ## the coaches' ceiling lamps, all round
+var _pools: Array[SpotLight3D] = []   ## and what the keeper's throw down
+var _windows: Array[OmniLight3D] = [] ## daylight just inside its windows
+var _reach := -1.0             ## how far the sun's shadows reached before the ride
 var _side: OmniLight3D         ## outside the keeper's window
 var _leaf: Node3D              ## its front door
 var _black: ColorRect
@@ -127,11 +131,34 @@ func _make_train() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for z in [-2.32, 0.0, 2.32]:
 			var o := OmniLight3D.new()
-			o.light_color = Color(1, 0.78, 0.5)
-			o.light_energy = 0.7
+			o.light_color = Color(1, 0.74, 0.44)
 			o.omni_range = 3.4
-			o.position = Vector3(0, 3.1, z)
+			o.position = Vector3(0, 2.75, z)   # well under the ceiling: up by the lamp it burned the boards white
 			c.add_child(o)
+			_lamps.append(o)
+			if i > 2:
+				continue   # the keeper's coach only, from here
+			var s := SpotLight3D.new()   # what the shade throws down: a pool on the seats and the aisle, with shadows
+			s.light_color = Color(1, 0.72, 0.42)
+			s.spot_range = 3.2
+			s.spot_angle = 62.0
+			s.spot_angle_attenuation = 0.8
+			s.shadow_enabled = true
+			s.shadow_blur = 2.0
+			s.position = Vector3(0, 3.26, z)
+			s.rotation.x = -PI / 2.0
+			c.add_child(s)
+			_pools.append(s)
+		if i == 2:
+			for x in [-0.95, 0.95]:   # the day in at the windows, cool off the snow
+				for z in [-2.0, 0.0, 2.0]:
+					var w := OmniLight3D.new()
+					w.light_color = Color(0.66, 0.83, 1.0)
+					w.omni_range = 2.2
+					w.position = Vector3(x, 2.35, z)
+					c.add_child(w)
+					w.light_specular = 0.0
+					_windows.append(w)
 	_coach = train.cars[2].node
 	_leaf = _coach.find_child("CoachDoor", true, false)
 	var glow := OmniLight3D.new()   # the lamp by the keeper's seat: their face shows through the window
@@ -345,11 +372,20 @@ func _view() -> void:
 	var k := clampf((t - from) / (till - from), 0.0, 1.0)
 	var dark := clampf(1.0 - t / 2.0, 0.0, 1.0)
 	var outside := i in OUTSIDE
+	var by_day := smoothstep(0.05, 0.25, NightSky.sun_direction(NightClock.sky_hour()).y)   # the lamps carry the coach at dusk, the windows by day
+	for l in _lamps:
+		l.light_energy = lerpf(0.36, 0.2, by_day)
+	for l in _pools:
+		l.light_energy = lerpf(1.7, 1.1, by_day)
+	for l in _windows:
+		l.light_energy = lerpf(0.08, 0.5, by_day)
 	_side.visible = i in [1, 5]
 	_side.light_energy = 1.6 if i == 1 else 0.45   # by day, and at dusk
 	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
 	if sky:
-		sky.sun.directional_shadow_max_distance = SHADOW[i] if t < RIDE else 45.0
+		if _reach < 0.0:
+			_reach = sky.sun.directional_shadow_max_distance   # the Shadows setting's own
+		sky.sun.directional_shadow_max_distance = SHADOW[i] if t < RIDE and Quality.pick("q_shadow") > 0 else _reach
 	for pair in _coaches:
 		pair[0].visible = outside
 		pair[1].visible = not outside
@@ -458,6 +494,9 @@ func finish() -> void:
 func _exit_tree() -> void:
 	Snowfall.dry.erase(self)
 	if not done:   # quit or left half way
+		var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+		if sky and _reach >= 0.0:
+			sky.sun.directional_shadow_max_distance = _reach
 		NightClock.hold = -1.0
 		GameState.arriving = false
 	if is_instance_valid(train):

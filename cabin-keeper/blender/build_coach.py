@@ -65,7 +65,8 @@ def _(c):   # looks forward (+Y): plush in a honey frame, a brass grip at the ai
     c.box((0, .08, .30), (.78, .50, .10), honey, .02); c.box((0, .10, .38), (.74, .48, .12), plush, .05); [c.ball((x, .30, .455), (.12, .08, .035), plush, .06) for x in (-.24, 0, .24)]
     c.P(lambda x, y, z: soft([np.abs(x) - .36, np.abs(y - b(z)) - .055 + .018 * (1 - ss(np.hypot((np.abs(x) - .17), (z - .66) % .2 - .1), .01, .06)), np.abs(z - .74) - .34], .03), plush, (-.37, .37, -.30, -.02, .40, 1.10), .01)
     for g in (-1, 1): c.line([(g * .385, .28, 0), (g * .385, .30, .34), (g * .385, .22, .60), (g * .385, .02, .62)], .026, honey); c.line([(g * .385, -.10, 0), (g * .385, b(.5), .5), (g * .385, b(1.12), 1.12)], .030, honey)
-    c.rod((-.385, b(1.12), 1.12), (.385, b(1.12), 1.12), .032, honey); c.box((0, b(.75) - .07, .42), (.74, .03, .66), honey, .015); [c.line([(s * .33, b(1.12), 1.13), (s * .36, b(1.12), 1.20), (s * .40, b(1.12), 1.13)], .014, BRASS) for s in (-1, 1)]
+    c.rod((-.385, b(1.12), 1.12), (.385, b(1.12), 1.12), .032, honey); c.P(lambda x, y, z: soft([np.abs(x) - .37, np.abs(y - b(z) + .068) - .020, np.abs(z - .75) - .33], .010), honey, (-.38, .38, -.38, -.06, .41, 1.09), .008);   # leans with the plush, or the plush came through it
+    [c.line([(s * .33, b(1.12), 1.13), (s * .36, b(1.12), 1.20), (s * .40, b(1.12), 1.13)], .014, BRASS) for s in (-1, 1)]
 def curtain_(c):   # tied back at the sides, a pelmet over them
     for g in (-1, 1): c.P(lambda x, y, z, g=g: soft([np.abs(x - g * (HW + .02 - .10 * ss(z, .28, .95))) - .035 - .085 * ss(np.abs(z - .28), .02, .75), np.abs(y) - .016 - .010 * np.sin(x * 95), np.abs(z - .46) - .52], .010), wood(0xA33A32, 0x7A2622, 20, .4), (min(g * .22, g * .56), max(g * .22, g * .56), -.04, .04, -.08, 1.0), .003); c.torus((g * (HW + .02), 0, .28), .045, .012, BRASS, axis=2)
     c.rod((-HW - .10, 0, .985), (HW + .10, 0, .985), .012, BRASS)
@@ -88,7 +89,7 @@ def _(c):   # over each door, inside
 @piece('roof', 4.6, 3000, *[(0, y, 0, 0) for y in (-3.225, -1.075, 1.075, 3.225)], vox=.0026, hide=lambda x, y, z, n: (np.abs(n[:, 1]) > .95) & (np.abs(y) > 1.06))
 def _(c):
     c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(z - arch(x) - .045) - .035, np.abs(x) - 1.30), np.abs(y) - 1.08), 0x413B44, (-1.30, 1.30, -1.08, 1.08, EV - .10, EV + .48), .01)
-    c.P(lambda x, y, z: smax(np.abs(z - arch(x) - .13 - .02 * np.sin(x * 6 + 1) - .015 * np.sin(y * tau / 2.15 * 2)) - .06, np.maximum(np.abs(np.abs(x) - .87) - .37 - .03 * np.sin(y * tau / 2.15 * 3), np.abs(y) - 1.08), .05), snowy, (-1.30, 1.30, -1.08, 1.08, EV - .05, EV + .60), .03)
+    c.P(lambda x, y, z: smax(np.abs(z - arch(x) - .13 - .02 * np.sin(x * 6 + 1) - .015 * np.sin(y * tau / 2.15 * 2)) - .075, np.maximum(np.abs(np.abs(x) - .915) - .465 - .025 * np.sin(y * tau / 2.15 * 3), np.abs(y) - 1.14), .05), snowy, (-1.45, 1.45, -1.17, 1.17, EV - .16, EV + .60), .03)   # and each length runs into the next: end to end, their rounded ends drew a line across   # out over the eaves' edge: short of it, it thinned into the roof in black scribbles
 @piece('deck', 4.6, 3400, (0, -1.65, 0, 0), (0, 1.65, 0, 180), vox=.0026, hide=lambda x, y, z, n: y > 1.64)
 def _(c):
     c.box((0, 0, EV + .42), (.92, 3.30, .24), dark, .02); c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(z - EV - .73 + .18 * x * x) - .03, np.abs(x) - .62), np.abs(y - 0) - 1.78 * (y < 0) - 1.66 * (y >= 0)), 0x413B44, (-.62, .62, -1.78, 1.65, EV + .55, EV + .78), .01)
