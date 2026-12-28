@@ -7,7 +7,7 @@ extends Node3D
 
 const MODELS := preload("res://assets/models/car_trinkets.glb")
 const NODES := {"moose": "Trinket_moose", "globe": "Trinket_globe", "owl": "Trinket_owl"}
-const SPOT := Vector3(0.16, 1.034, -0.36)   ## car-local fallback for TrinketSpot
+const SPOT := Vector3(0.16, 1.244, -0.36)   ## car-local fallback for TrinketSpot
 const BOB_K := 150.0                        ## the bobblehead's spring (about 2 Hz) and damping
 const BOB_C := 3.2
 const BOB_MAX := 0.5                        ## rad

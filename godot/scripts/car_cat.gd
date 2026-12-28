@@ -7,8 +7,8 @@ extends Cat
 ## trots back inside: the inn's own Biscuit (cat.gd) comes back to her spot, and is hidden while she is out riding.
 ## Her body is Biscuit's own rig (cat_rig.gd): this is a Cat with only the parts the rig reads, none of her inn brain.
 
-const SEAT := Vector3(0.36, 0.61, 0.34)      ## car-local fallback for CatSeat
-const BACK := Vector3(0.28, 0.66, 1.12)      ## car-local: the folded blanket on the back seat (car_cabin.py Blanket)
+const SEAT := Vector3(0.36, 0.82, 0.34)      ## car-local fallback for CatSeat
+const BACK := Vector3(0.0, 0.94, 0.5)       ## car-local: the padded lid of the armrest between the seats, while a rider has hers
 const SCALE := 0.85                          ## the passenger seat is a little smaller than the inn's rug
 const BOARD_R := 3.2                         ## m from the car the keeper can be to put her in
 

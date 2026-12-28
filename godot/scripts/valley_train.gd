@@ -18,6 +18,8 @@ const DRIVER := "res://assets/models/riders/driver.scn"   ## at the open cab win
 const DRIVER_AT := Vector3(0.83, 2.19, 3.08)   ## forward on the engine's right-hand seat, the face in the open window
 const VIADUCT := preload("res://assets/models/valley_viaduct.glb")   ## the bridge and both tunnel mouths (build_viaduct.py)
 const NEAR := 190.0                         ## m: closer than this a stretch of the bridge shows its raised stones, farther its flat ones
+const STONE := preload("res://assets/models/town_hardware_HwStoneTexAlbedo.webp")   ## the town buildings' stone, on the bridge's blocks
+const STONE_N := preload("res://assets/models/town_hardware_HwStoneTexNormal.webp")
 const TRACK := "res://data/valley_track.json"
 const CLAY := preload("res://shaders/clay_vista.gdshader")
 const GLOW := preload("res://shaders/village_glow.gdshader")
@@ -273,6 +275,10 @@ func _dress(mi: MeshInstance3D) -> void:
 				m.set_shader_parameter("albedo_tex", src.albedo_texture)
 				m.set_shader_parameter("normal_tex", src.normal_texture)
 				m.set_shader_parameter("rough", src.roughness)
+				if key == "Viaduct":
+					m.set_shader_parameter("stone", 1.0)
+					m.set_shader_parameter("stone_tex", STONE)
+					m.set_shader_parameter("stone_n", STONE_N)
 				_clays[src] = m
 		if m:
 			mi.set_surface_override_material(i, m)

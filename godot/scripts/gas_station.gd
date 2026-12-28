@@ -10,7 +10,7 @@ extends "res://scripts/static_collision.gd"
 const TANK_L := 50.0     ## litres in a full tank (g.carFuel 1.0)
 const FLOW := 4.0        ## litres a second: empty to full in about 12 s
 const PER_COIN := 2.0    ## litres a coin buys
-const FILLER := Vector3(0.9, 0.88, 1.56)   ## the wagon's filler cap in car space (right rear quarter; car +X is its outside)
+const FILLER := Vector3(0.95, 0.815, 1.05)   ## the wagon's filler cap in car space (ahead of the right rear wheel; car +X is its outside)
 const HOSE := 2.6        ## how far the hose reaches from the pump to the filler, in metres
 const SIDE := {"A": 1.0, "B": -1.0}   ## which way each pump's hose hangs (model x)
 
@@ -164,7 +164,7 @@ func _prompt(key: String) -> String:
 	if _key != "":
 		return ""
 	var why := _why(key)
-	return why if why != "" else "Hold E: fill up the wagon (1 coin per %d L)" % int(PER_COIN)
+	return why if why != "" else "Hold E: fill up the truck (1 coin per %d L)" % int(PER_COIN)
 
 
 ## Why this pump can't fill the wagon now, or "" if it can.
@@ -175,9 +175,9 @@ func _why(key: String) -> String:
 	var out := _out(key)
 	var f := car.to_global(FILLER)
 	if Vector2(f.x - out.x, f.z - out.z).length() > HOSE:
-		return "Pull the wagon up beside the pump"
+		return "Pull the truck up beside the pump"
 	if car.global_basis.x.dot(out - f) < 0.0:
-		return "The filler is on the wagon's right side: turn it round"
+		return "The filler is on the truck's right side: turn it round"
 	if absf(car.forward_speed()) > 0.3:
 		return ""
 	if _fuel() >= 0.995:

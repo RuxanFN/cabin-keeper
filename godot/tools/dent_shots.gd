@@ -1,15 +1,15 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --dent-shots <existing dir>` saves the wagon's crash damage (car_dents.gd) at the
+## Dev helper: `godot --path godot -- --inn --dent-shots <existing dir>` saves the pickup's crash damage (car_dents.gd) at the
 ## inn: every zone at levels 1 to 3 as dent_<zone>.png (three across), the fallen bumper, an open dented door, and the
 ## driver's view with the nose wrecked. Then it quits. It runs on your save's scratch copy of g.dents only.
 
 var dir := ""
 var _hour := 13.0
 const VIEWS := {
-	"front": [Vector3(1.9, 1.3, -4.4), Vector3(0, 0.6, -1.5)], "rear": [Vector3(-1.9, 1.3, 4.4), Vector3(0, 0.6, 1.5)],
-	"left": [Vector3(-2.7, 1.2, -3.7), Vector3(-0.6, 0.6, -1.5)], "right": [Vector3(2.7, 1.2, -3.7), Vector3(0.6, 0.6, -1.5)],
-	"side_left": [Vector3(-3.3, 1.2, -0.9), Vector3(-0.8, 0.65, 0)], "side_right": [Vector3(3.3, 1.2, -0.9), Vector3(0.8, 0.65, 0)],
-	"rear_left": [Vector3(-2.8, 1.2, 3.6), Vector3(-0.6, 0.6, 1.5)], "rear_right": [Vector3(2.8, 1.2, 3.6), Vector3(0.6, 0.6, 1.5)]}
+	"front": [Vector3(1.9, 1.5, -4.6), Vector3(0, 0.75, -1.5)], "rear": [Vector3(-1.9, 1.5, 5.1), Vector3(0, 0.75, 2.0)],
+	"left": [Vector3(-2.8, 1.4, -3.8), Vector3(-0.6, 0.75, -1.5)], "right": [Vector3(2.8, 1.4, -3.8), Vector3(0.6, 0.75, -1.5)],
+	"side_left": [Vector3(-3.4, 1.4, -0.9), Vector3(-0.8, 0.8, 0.1)], "side_right": [Vector3(3.4, 1.4, -0.9), Vector3(0.8, 0.8, 0.1)],
+	"rear_left": [Vector3(-2.9, 1.4, 4.3), Vector3(-0.6, 0.75, 2.0)], "rear_right": [Vector3(2.9, 1.4, 4.3), Vector3(0.6, 0.75, 2.0)]}
 
 
 func _process(_dt: float) -> void:

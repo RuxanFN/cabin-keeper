@@ -10,6 +10,7 @@ render_mode cull_back;
 #include "res://shaders/water.gdshaderinc"
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "mist.gdshaderinc"
 const int WAVES = 8;
 const int LONG = 4;                 // lake.gd LONG: these lift the coarse mesh too
 instance uniform float fine = 0.0;
@@ -191,5 +192,5 @@ void fragment() {
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * max(dist - 320.0, 0.0);   // clear up close, like fog.gdshader
 	// the haze takes the sky's colour only partly: a pink dusk must not turn the dark water pink
 	vec3 fc = mix(ck_fog.rgb, vec3(0.02, 0.04, 0.07) + vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * 0.35, 0.65);
-	FOG = vec4(fc, min(1.0 - exp(-k * k), haze_max));
+	FOG = misted(vec4(fc, min(1.0 - exp(-k * k), haze_max)), wp, length(VERTEX), CAMERA_POSITION_WORLD.y);
 }

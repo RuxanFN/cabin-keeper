@@ -104,7 +104,7 @@ class Mesh:
             else: swatch(me, f, uv, NAMES.index(m), len(NAMES))
         glow = me.uv_layers.new(name='Lamplight'); uv = me.uv_layers['UVMap']; uv.active = uv.active_render = True
         for f in me.polygons:
-            for l, v in zip(f.loop_indices, f.vertices): glow.data[l].uv = (lit(s.V[v], f.normal), 0)
+            for l, v in zip(f.loop_indices, f.vertices): glow.data[l].uv = (lit(s.V[v], s.N.get(v, f.normal)), 0)
         me.update()
         if s.N:
             for f in me.polygons: f.use_smooth = True
@@ -161,7 +161,7 @@ def pier(M, k):
     if heavy: buttress(M, c, foot, k)
 
 def drift(M, c, a, b):   # snow blown up round a foot
-    n = 22 if M.near else 10; R = []
+    n = 32 if M.near else 10; R = []; v0, f0 = len(M.V), len(M.F)
     for i in range(n):
         t = i / n * math.tau; cs, sn = math.cos(t), math.sin(t); k = (cs ** 4 + sn ** 4) ** -.25; r = []
         for f, h in ((.88, .55), (1.3, .26), (1.75, .06), (2.3, -.35)):
@@ -169,6 +169,12 @@ def drift(M, c, a, b):   # snow blown up round a foot
         R.append(r)
     for p, q in zip(R, R[1:] + R[:1]):
         for j in (0, 1, 2): M.poly([p[j], q[j], q[j + 1], p[j + 1]], 'Snow', Vector((0, 0, 1)))
+    if M.near:   # soft: each point looks the way its faces do on average
+        key = lambda v: tuple(round(x, 3) for x in M.V[v]); sums = {}
+        for f in M.F[f0:]:
+            a, b, c_, d = (M.V[v] for v in f); m = (c_ - a).cross(d - b)
+            for v in f: sums[key(v)] = sums.get(key(v), Vector((0, 0, 0))) + m
+        for v in range(v0, len(M.V)): M.N[v] = sums[key(v)].normalized()
 
 def buttress(M, c, foot, k):
     """Every sixth pier: a buttress up each side to a refuge beside the track."""
