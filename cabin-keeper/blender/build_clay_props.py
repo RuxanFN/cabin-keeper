@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, berry, wood, lamps, parlour. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lamps, parlour. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'berry': 2048, 'wood': 2048, 'lamps': 2048, 'parlour': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lamps': 2048, 'parlour': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -963,35 +963,6 @@ def pigeon(p):   # blue-grey, a green and plum neck, two dark bars on the wing
 def crow(p):   # black with a blue light in it, a heavy bill
     HC, HR = (0, -.142, .292), (.041, .050, .0405); p.tail_size = (.165, .034); ink = lumpy(0x2C2F3A, 0x1D1F28, .5, 40)
     fowl(p, ((0, .006, .172), (.071, .122, .070)), (HC, HR), (0, -.108, .268), ((.066, -.04, .212), (.315, .058)), (0, .15, .184), (.030, .010, .110, .0062, .044), (.066, .0145, 0x24242B), .0075, (ink, ink, lambda x, y, z, u, v: mix(lumpy(0x343A4C, 0x20232E, .5, 40)(x, y, z), 0x4B5570, .5 * (np.cos((v * 2.6 + u * 1.2) * tau) > .45)), ink), 0x2A282C, 3400)
-
-
-# ================================================================ the front yard's boulder and winterberry (Christian, 2026-12-27: "something natural that doesn't look alive" for the snowman)
-@prop('berry', 'Item_berryrock', .0062)
-def berryrock(p):   # its foot goes 12 cm into the yard
-    c = p.part('Boulder', 4200)
-    def rock(x, y, z):
-        e = smin(ell(x, y, z, (-.10, .04, .20), (.52, .40, .36)), ell(x, y, z, (.34, -.10, .10), (.27, .25, .22)), .06); n = noise(x, y, z, 2.6)
-        for a, t, o in ((.5, .55, .36), (2.3, .35, .34), (3.9, .60, .36), (5.0, .20, .30), (4.4, 1.05, .30)): e = smax(e, (x + .10) * math.cos(a) * math.cos(t) + (y - .04) * math.sin(a) * math.cos(t) + (z - .20) * math.sin(t) - o, .05)   # split faces, their edges worn round
-        return e - .034 * n - .016 * noise(x, y, z, 6) - .006 * noise(x, y, z, 17)
-    def stone(x, y, z): k = lumpy(0x8E8B88, 0x6A6765, .6, 9)(x, y, z); k = mix(k, 0xA9A39A, .5 * (noise(x, y, z, 24) > .45)); return mix(k, 0x6E7F45, .80 * ss(noise(x + 3, y, z, 6) + .35 * noise(x, y, z, 21) + .55 * ss(.30 - z, 0, .30), .42, .66))   # moss low down and on its back
-    c.P(rock, stone, (-.70, .68, -.46, .52, -.14, .66), .01)
-    top = lambda x, y, z: smax(rock(x, y, z - .035) - .010, .385 - z + .05 * noise(x, y, z * 0, 4) + .10 * ss(np.abs(x + .10), .25, .5), .05)
-    c.P(top, snow(), (-.62, .50, -.42, .50, .24, .74), .02)
-    for x, y, r in ((.62, -.30, .075), (-.60, -.28, .060), (.10, -.47, .050)): c.P(lambda X, Y, Z, x=x, y=y, r=r: ell(X, Y, Z, (x, y, .02), (r * 1.3, r, r * .8)) - .01 * noise(X, Y, Z, 14), stone, (x - r * 1.6, x + r * 1.6, y - r * 1.5, y + r * 1.5, -.08, .12), .01)
-    b = p.part('NoColBush', 9000, vox=.0042); rs = np.random.default_rng(8); bark = lumpy(0x5B4438, 0x3B2A22, .6, 60)
-    def twig(q, d, L, r, depth):
-        pts = [q]; d = d / np.linalg.norm(d)
-        for i in range(4): d = d + rs.uniform(-.16, .16, 3) + np.array([0, 0, .05]); d = d / np.linalg.norm(d); pts.append(pts[-1] + d * L / 4)
-        b.line(pts, r, bark, r * .55, k=.004)
-        if depth < 2:
-            for i in (1, 2, 3, 4):
-                if depth or i > 1: twig(pts[i], d + rs.uniform(-.95, .95, 3) * np.array([1, 1, .45]), L * rs.uniform(.42, .60), r * .62, depth + 1)
-        if depth:
-            for i in range(2, 5):
-                for k in range(1 if depth == 1 else 2):   # berries close to the wood, as winterberry has them
-                    v = rs.normal(size=3); v /= np.linalg.norm(v); R = rs.uniform(.0125, .0165); b.ball(tuple(pts[i] + v * (R + r * .5)), (R, R, R), lumpy(0xC4302B, 0x94201F, .5, 60), .002, .0006, 60)
-    for k in range(6): a = k * tau / 6 + rs.uniform(-.3, .3); twig(np.array([.44 + .05 * math.cos(a), .24 + .05 * math.sin(a), -.06]), np.array([.50 * math.cos(a) + .10, .50 * math.sin(a), 1.0]), rs.uniform(.62, .84), .0135, 0)
-    b.P(lambda x, y, z: ell(x, y, z, (.44, .24, -.02), (.24, .22, .075)) - .012 * noise(x, y, z, 10), snow(), (.16, .72, -.02, .50, -.10, .09), .02)
 
 
 # ================================================================ the firewood and the chopping block (Christian, 2026-12-27)

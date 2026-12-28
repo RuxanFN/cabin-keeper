@@ -47,12 +47,12 @@ func _ready() -> void:
 			var gp: Vector3 = e.global_position
 			print("QA GROUND %-16s (%.1f, %.1f) base %.3f ground %.3f gap %+.3f" % [extra, gp.x, gp.z, gp.y, _ground(gp, []), gp.y - _ground(gp, [])])
 	var vis_l := get_parent().get_children().filter(func(c): return c is Visitors)
-	if not vis_l.is_empty():   # the boulder and the supply crates: their lowest point against the ground under it
+	if not vis_l.is_empty():   # the snowman and the supply crates: their lowest point against the ground under it
 		GameState.g["crates"] = 3
 		vis_l[0].place_crates()
 		await get_tree().physics_frame
 		var low_list: Array = vis_l[0].crates.duplicate()
-		var sm := inn.find_child("Item_berryrock", true, false)
+		var sm := inn.find_child("Item_snowman", true, false)
 		if sm:
 			low_list.append(sm)
 		for n in low_list:

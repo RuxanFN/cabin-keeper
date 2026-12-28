@@ -499,7 +499,7 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   and a forearm keeps a flared cuff. A wide cuff needs the elbow joint above it (stage3's `elbow`). Seated, an elbow resting against the body's side is not counted as sunk in (`TripoSkin.sink`), and a short arm's hand
   rests higher on the belly instead of locking straight (`Guest.clear_hands`). `godot --path godot res://tools/tripo_underarm.tscn --
   --people-shots <dir> [key ...]` photographs it and prints the smeared cloth in cm2. The snowman goes out of the front door to sleep
-  beside the yard's boulder (`Guest._to_snow`, `outside`); pictures: `GS_SNOW=1` with `--guest-shots`.
+  beside the yard's snowman (`Guest._to_snow`, `outside`); pictures: `GS_SNOW=1` with `--guest-shots`.
 - **Pose sheets:** `godot --path godot res://tools/tripo_poses.tscn -- <dir> [key,...]` poses each model with Guest's own code
   (stand, walk, sit, eat, knock, climb, lie) front and side (`pose_<key>.png`), then `lineup.png`
   and `lineup_ortho.png` (everyone side by side, for sizes). `godot_console --headless --path godot -s tools/tripo_measure.gd`
@@ -1286,7 +1286,7 @@ One course of water, all of it in `blender/falls_course.py` (Godot x, z and heig
 - **New outside** (Kevin, 2026-12-28): a 2 m front window, a timber gable over the door on square posts with fieldstone feet, green trim and door (its small pane is `DoorGlow`, always lit), wind-shaped snow with a bare, mended place, and a taller chimney that leans. `blender/cabin_rough.py` is the plain study it came from (run it in an open Blender). The footprint, log rows and roof slopes did not change. The roof's front snow is one height field (`snow_depth` in `build_cabin_clay.py`; `BARE` is the mended place).
   - Placed to match, by hand: `WINDOWS`, `HEAD_AT` and `WOODPILE_AT` (`inn_dress.gd`; the pile stands across the porch's left end so it does not cover the window), the string lights and garlands on the porch beam (`winter.gd`), `CHIMNEY` (`chimney_smoke.gd`). A new window width needs a frame in the clay script and a `Sill_`/`Head_` pair in `build_window_snow.py`.
   - Check: `InnDress.check_outside`. Pictures: `-- --inn --cabin-shots <dir>` (`--event fog`, `--all-up`).
-- **The yard's boulder and winterberry** (Christian, 2026-12-27, in the snowman's place; Kevin's clay snowman of 2026-12-28, `build_snowman.py` and `clay_snowman.glb`, is kept but not placed): `Item_berryrock`, `build_clay_props.py -- berry`. **The birds** (`-- birds`): chickadee, pigeon and crow in clay, on the pivots `birds.gd` and `town_birds.gd` turn. `Birds.PERCHES` are measured tops: `check_perches` fails if a perch is more than 2 cm off what is under it. On the snow they stand on `SnowTrails.ground_at`.
+- **The birds** (`-- birds`): chickadee, pigeon and crow in clay, on the pivots `birds.gd` and `town_birds.gd` turn. `Birds.PERCHES` are measured tops: `check_perches` fails if a perch is more than 2 cm off what is under it. On the snow they stand on `SnowTrails.ground_at`.
 - Still 1.0's models: the loft, chest, tree, books, plants, gramophone and other small props, and the town homes.
 
 ## The rest of the town in clay (Christian, 2026-12-22)
