@@ -969,6 +969,10 @@ func check_inside() -> String:
 			for m in meshes(piece):
 				if String(m.name).begins_with("NoCol"):
 					continue
+				if m.name == "In_counter":   # an L: its two runs, not the box round them (it ends just short of the dresser's crown, which is higher up)
+					for run: Rect2 in [Rect2(-3.95, -2.95, 0.95, 0.6), Rect2(-3.95, -2.95, 0.65, 2.0)]:
+						parts.append([piece, PackedVector2Array([run.position, Vector2(run.end.x, run.position.y), run.end, Vector2(run.position.x, run.end.y)]), 0.0, 0.9])
+					continue
 				var bb := m.get_aabb().grow(-0.02)
 				var xf := Hands._rel(m, model)
 				var foot := PackedVector2Array()
@@ -978,6 +982,9 @@ func check_inside() -> String:
 				parts.append([piece, foot, h.position.y, h.end.y])
 		for i in parts.size():
 			for j in range(i + 1, parts.size()):
+				var pair := "%s %s" % [parts[i][0].name, parts[j][0].name]
+				if pair.begins_with("Item_table In_stool"):   # the stools tuck in under the table's edge
+					continue
 				if parts[i][0] != parts[j][0] and parts[i][2] < parts[j][3] and parts[j][2] < parts[i][3] and not Geometry2D.intersect_polygons(parts[i][1], parts[j][1]).is_empty():
 					return "%s stands in %s (%s upgrades)" % [parts[i][0].name, parts[j][0].name, "all" if all_up else "no"]
 	return ""

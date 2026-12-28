@@ -29,3 +29,5 @@
 **What each upgrade adds:** the cot under the left window, the window seat under the front one, the loft on the bed's posts, the stove where the log holder was, the baking things on the counter, and the small decorations in places kept free for them. A guest's gift rug takes the plain rug's place.
 
 **How:** `cabin-keeper/blender/clay_inside.py` holds the sculpts, built by `build_cabin_clay.py -- --set inside` into `clay_inside.glb`. Places are in `InnDress.PLACES`.
+
+**Added the same day (Kevin):** nothing of the old look stays. Coziness first, as in the reference: warm light with no dark corners. The room's own wood (dark joints, narrow red-brown boards, a boarded ceiling), a fireplace of round fieldstone, new window frames and curtains, and wooden sashes for the window upgrade, never white. The beds, window seat, loft and curtains are in `clay_beds.glb` (`--set beds`).
