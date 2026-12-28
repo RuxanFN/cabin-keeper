@@ -16,8 +16,8 @@ const GRIPS := [150.0, 30.0]     ## degrees round the rim from three o'clock: th
 const UPPER := 0.3               ## m shoulder to elbow; the forearm is the mitten arm's sleeve (FORE * ARM_K)
 const FORE := 0.42               ## keeper_arms.py: the sleeve runs .44 back from the mitten (a little of it tucks into the upper arm)
 const POLE := [Vector3(-0.55, -1, 0.25), Vector3(0.55, -1, 0.25)]   ## which way each elbow bends: down, out from the body, a touch back
-const HIP := Vector3(-0.36, 0.66, 0.42)   ## car-local: the driver's hips, sunk into the seat cushion (car_cabin.py's seat at y -.30)
-const HEEL := [Vector3(-0.47, 0.45, -0.1), Vector3(-0.25, 0.45, -0.08)]   ## car-local: heels on the floor, the soles on the clutch and the throttle (PED_Y .24)
+const HIP := Vector3(-0.36, 0.87, 0.42)   ## car-local: the driver's hips, sunk into the seat cushion (car_cabin.py's seat at y -.30)
+const HEEL := [Vector3(-0.47, 0.66, -0.1), Vector3(-0.25, 0.66, -0.08)]   ## car-local: heels on the floor, the soles on the clutch and the throttle (PED_Y .24)
 const GONE := Vector3.ONE * 0.01  ## the scale of a joint whose part of the one skinned body is not to be seen
 const TORSO_K := 0.7             ## the guests' person has long legs for a short body: the seated torso is drawn smaller so the eye fits under the roof
 const RECLINE := -0.2            ## rad the torso leans back into the seat, clear of your own eyes
@@ -40,7 +40,7 @@ const HEAD_C := 16.0
 const HEAD_G := Vector3(0.3, 0.22, 0.4)   ## how far the head lags each axis of acceleration
 const HEAD_MAX := 0.045          ## m
 const FOV := 72.0
-const VIA := Vector3(-1.2, 1.3, 0.2)   ## car-local: in through the side window, behind the open door, on the way to the seat
+const VIA := Vector3(-1.2, 1.5, 0.35)   ## car-local: in through the side window, behind the open door, on the way to the seat
 const AMBER := Color(1.0, 0.62, 0.28)
 const DAY_FILL := Vector2(0.07, 0.42)   ## energy of the daylight in the cabin: deep night, full day
 const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
@@ -55,7 +55,7 @@ var car: VehicleBody3D
 var model: Node3D
 var wheel: Node3D
 var cam: Camera3D
-var eye := Vector3(-0.36, 1.27, 0.36)   ## car-local, from DriverEye
+var eye := Vector3(-0.36, 1.48, 0.36)   ## car-local, from DriverEye
 var arms: Array[Node3D] = []
 var _shoulders: Array[Vector3] = []
 var driver: KeeperBody           ## the keeper sat at the wheel: the on-foot body, seated (in first person no head, and the mittens on the wheel for forearms: `_own`)
@@ -145,10 +145,10 @@ func _ready() -> void:
 	_dome_lamp.light_color = Color(1, 0.86, 0.62)
 	_dome_lamp.omni_range = 1.6
 	_dome_lamp.light_energy = 0.0
-	_dome_lamp.position = Vector3(0, 1.38, 0.62)
+	_dome_lamp.position = Vector3(0, 1.59, 0.5)
 	add_child(_dome_lamp)
 	_day = OmniLight3D.new()
-	_day.position = Vector3(0, 1.2, 0.3)
+	_day.position = Vector3(0, 1.41, 0.3)
 	_day.omni_range = 2.6
 	_day.omni_attenuation = 0.5    # soft and even, not a bulb
 	_day.light_specular = 0.05
@@ -176,7 +176,7 @@ func _mirror() -> void:
 	_mirror_cam.top_level = true
 	_mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mirror_cam.fov = MIRROR_FOV
-	_mirror_cam.near = 2.4   # starts past the rear glass and the spare: the back seats and the snowy pane filled it, and at 1.9 the head bob clipped the pane in and out
+	_mirror_cam.near = 2.4   # starts past the rear glass and the bed: the snowy pane filled it
 	_mirror_cam.far = 120.0
 	_mirror_vp.mesh_lod_threshold = 4.0   # 80 pixels tall: nobody can tell a far pine from a near one
 	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER

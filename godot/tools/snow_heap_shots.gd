@@ -34,7 +34,7 @@ func _ready() -> void:
 		if car and heap == 0.0:   # half its roof and its hood swept as the night starts
 			for z in range(-40, 10):
 				for x in range(-16, 1):
-					car._paint(Vector3(x * 0.05, 1.6, z * 0.05))
+					car._paint(Vector3(x * 0.05, 1.82, z * 0.05))
 		await get_tree().create_timer(2.5).timeout
 		for hour in [12.0, 23.0]:
 			NightClock.hold = hour

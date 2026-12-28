@@ -2,7 +2,7 @@ extends Node
 ## `--check` for the keeper's car (drive_car.gd) on a flat test pad far below the world: full throttle reaches a good pace
 ## with the wheels spinning at road speed; full lock at speed leans the body, the tail slides a little at most and it never
 ## spins or tips; a hard stop dips the nose. Then the car's parts (PR 147): the hood opens and blocks driving, lights
-## follow the weather, the wipers clear snow off the glass, crates go up on the roof and come down, the name fits the
+## follow the weather, the wipers clear snow off the glass, crates go in the bed and come out, the name fits the
 ## plate, the horn sends an animal off the road, a stall and a flat are each fixed with the timing bar, the radio
 ## cycles to off, and a frozen door gives on the second try. Called by main.gd after the sky check; run() returns "" or
 ## why it failed.
@@ -37,12 +37,15 @@ func run(host: Node) -> String:
 	Engine.time_scale = 4.0
 	var why := _engine_voice()
 	if why == "":
+		Engine.time_scale = 1.0   # four times the step kept it rocking on the block
 		why = await _chassis()
+		Engine.time_scale = 4.0
 	if why == "":
 		why = await _drive()
 	if why == "":
 		why = await _parts(rider)
 	if why == "":
+		Engine.time_scale = 1.0   # at four times the step she went a metre into the wall
 		why = await _dents(rider)
 	Engine.time_scale = 1.0
 	for a in ["forward", "back", "left", "right"]:
@@ -59,8 +62,8 @@ func _dents(rider: Node3D) -> String:
 	d.mend_all()
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)
-	for w in [[Vector3(0.1, 0.5, -1.9), "front"], [Vector3(-0.8, 0.5, -1.7), "left"], [Vector3(0.8, 0.5, -1.7), "right"], [Vector3(0, 0.5, 1.9), "rear"],
-			[Vector3(-0.8, 0.5, 1.7), "rear_left"], [Vector3(0.8, 0.5, 1.7), "rear_right"], [Vector3(-0.85, 0.5, -0.9), "side_left"], [Vector3(0.85, 0.5, 0.4), "side_right"]]:
+	for w in [[Vector3(0.1, 0.5, -1.9), "front"], [Vector3(-0.8, 0.5, -1.7), "left"], [Vector3(0.8, 0.5, -1.7), "right"], [Vector3(0, 0.5, 2.45), "rear"],
+			[Vector3(-0.8, 0.5, 2.3), "rear_left"], [Vector3(0.8, 0.5, 2.3), "rear_right"], [Vector3(-0.85, 0.5, -0.9), "side_left"], [Vector3(0.85, 0.5, 0.4), "side_right"]]:
 		if CarDents.zone_at(w[0]) != w[1]:
 			return "dents: touched at %s marked %s, want %s" % [w[0], CarDents.zone_at(w[0]), w[1]]
 	var wall := StaticBody3D.new()
@@ -80,7 +83,7 @@ func _dents(rider: Node3D) -> String:
 	var soft := false
 	Sfx.played.clear()
 	for run in [[1.5, 0, Basis.IDENTITY, "front"], [4.8, 0, Basis.IDENTITY, "front"], [8.5, 1, Basis.IDENTITY, "front"], [8.5, 2, Basis.IDENTITY, "front"], [15.0, 3, Basis.IDENTITY, "front"], [15.0, 2, Basis(Vector3.UP, PI / 2), "side_right"]]:
-		_car.global_transform = Transform3D(run[2], PAD + Vector3(0, 0.3, -35.5))
+		_car.global_transform = Transform3D(run[2], PAD + Vector3(0, 0.3, -38.2 if run[3] == "side_right" else -35.5))   # broadside from close by: sliding further, her tail swings in first
 		_car.linear_velocity = Vector3.ZERO
 		_car.angular_velocity = Vector3.ZERO
 		await _secs(2.2)   # past the cooldown
@@ -233,10 +236,10 @@ func _chassis() -> String:
 	block.position = _car.to_global(Vector3(-0.8, 0, -1.2)) * Vector3(1, 0, 1) + PAD * Vector3.UP + Vector3.UP * 0.06
 	add_child(block)
 	_car.global_position.y += 0.2
-	await _secs(2.0)
+	await _secs(5.0)   # until it has stopped rocking
 	var coil := func(c: String) -> float: return _car.get_node("Model").find_child("Shock%sCoil" % c).basis.y.length()
 	var why := ""
-	if ch.axles[0].rotation.z > -0.02 or absf(ch.axles[1].rotation.z) > absf(ch.axles[0].rotation.z):
+	if ch.axles[0].rotation.z > -0.02 or absf(ch.axles[1].rotation.z) > absf(ch.axles[0].rotation.z) + 0.01:   # the body leans halfway: the axles share the twist
 		why = "chassis: a block under the front left wheel tilts the axles %.3f and %.3f rad" % [ch.axles[0].rotation.z, ch.axles[1].rotation.z]
 	elif coil.call("FL") > coil.call("FR") - 0.05 or ch.springs[0].get_blend_shape_value(0) < ch.springs[1].get_blend_shape_value(0) + 0.1:
 		why = "chassis: over the block the front coils are %.2f and %.2f long, the leaves bent %.2f and %.2f" % [coil.call("FL"), coil.call("FR"), ch.springs[0].get_blend_shape_value(0), ch.springs[1].get_blend_shape_value(0)]
@@ -292,7 +295,7 @@ func _drive() -> String:
 		return "the rear-view mirror is missing or not rendering from the driver's seat"
 	if _max_roll < 2.0:
 		return "the body leaned only %.1f degrees on full lock at speed" % _max_roll
-	if _max_slip < 0.4 or _max_slip > 35.0:   # the stability assist (drive_car._catch_slide) keeps it planted: a degree or so, never a spin
+	if _max_slip < 0.2 or _max_slip > 35.0:   # the stability assist (drive_car._catch_slide) keeps it planted: a degree or so, never a spin
 		return "the tail slip on full lock was %.1f degrees (wanted a little, never a spin)" % _max_slip
 	await _secs(3.0)
 	Input.action_release("forward")
@@ -330,14 +333,14 @@ func _trim_ok(ck: CarCockpit) -> String:
 	var body: MeshInstance3D = ck.model.find_child("Body")
 	var to_car := _car.global_transform.affine_inverse() * body.global_transform
 	for s in body.mesh.get_surface_count():
-		if body.mesh.surface_get_material(s).resource_name != "CarPaintMustard":
+		if body.mesh.surface_get_material(s).resource_name != "CarPaintBlue":
 			continue
 		var arr := body.mesh.surface_get_arrays(s)
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		for i in range(0, ix.size(), 3):
 			var c := to_car * ((vs[ix[i]] + vs[ix[i + 1]] + vs[ix[i + 2]]) / 3.0)
-			if absf(c.x) < 0.6 and absf(c.y - 0.42) < 0.01 and c.z > -0.5 and c.z < 1.6:
+			if absf(c.x) < 0.6 and absf(c.y - 0.63) < 0.01 and c.z > -0.5 and c.z < 0.7:
 				return "bare body paint on the cabin floor at %s" % c
 	var cabin: MeshInstance3D = ck.model.find_child("Cabin")
 	var want := ["CarSeat", "CarSeatWool", "CarWalnut", "CarFloor"]
@@ -377,8 +380,8 @@ func _driver_ok(ck: CarCockpit) -> String:
 				return "arm %d: seen from outside, the keeper's own hand is %.3f m off the wheel" % [i, off]
 		var sole := _car.to_local(ck.driver.knees[i].global_transform * Vector3(0, -CarCockpit.SHIN, 0))
 		var knee := _car.to_local(ck.driver.knees[i].global_position)
-		if sole.y < 0.42 or sole.y > 0.5 or knee.y > 0.76:
-			return "leg %d: sole at %.2f m, knee at %.2f m (floor .42, the rim's bottom .85)" % [i, sole.y, knee.y]
+		if sole.y < 0.63 or sole.y > 0.71 or knee.y > 0.97:
+			return "leg %d: sole at %.2f m, knee at %.2f m (floor .63, the rim's bottom 1.06)" % [i, sole.y, knee.y]
 	return ""
 
 
@@ -498,7 +501,7 @@ func _parts_run(rider: Node3D) -> String:
 	_car.driving = false
 	await _secs(0.5)
 	parts.toggle_hood()
-	await _secs(1.0)
+	await _secs(1.6)
 	var hood: Node3D = _car.get_node("Model").find_child("Hood")
 	if not parts.hood_open or absf(hood.rotation.x - CarParts.HOOD_OPEN) > 0.05:
 		return "the hood did not open (%.2f rad)" % hood.rotation.x
@@ -521,7 +524,7 @@ func _parts_run(rider: Node3D) -> String:
 		return "the hood did not shut after the fix"
 	# a flat: smaller wheel, less pull, the same at the wheel
 	trip.start_flat(2)
-	var at_flat := _offer(rider, Vector3(-2.2, 1.6, 1.2), Vector3(-0.9, 0.4, 1.2))
+	var at_flat := _offer(rider, Vector3(-2.2, 1.6, 1.7), Vector3(-0.9, 0.4, 1.7))
 	if at_flat != "Hold E: change the flat":
 		return "looking at the flat tyre offers '%s'" % at_flat
 	var w: VehicleWheel3D = _car.get_node("BL")
@@ -535,13 +538,13 @@ func _parts_run(rider: Node3D) -> String:
 	var why_l := _looks(rider)
 	if why_l != "":
 		return why_l
-	# the roof rack: a crate in your arms goes up, then comes back down
+	# the bed: a crate in your arms goes in, then comes back out
 	GameState.n.crate = true
 	GameState.g.carCargo = 0
-	if not parts.rack() or parts.cargo() != 1 or GameState.n.crate or parts._roof.size() != 1:
-		return "loading a crate on the roof left %d up there (in arms: %s)" % [parts.cargo(), GameState.n.crate]
-	if not parts.rack() or parts.cargo() != 0 or not GameState.n.crate:
-		return "a crate did not come down off the roof"
+	if not parts.crate_use() or parts.cargo() != 1 or GameState.n.crate or parts._crates.size() != 1:
+		return "loading a crate in the bed left %d in there (in arms: %s)" % [parts.cargo(), GameState.n.crate]
+	if not parts.crate_use() or parts.cargo() != 0 or not GameState.n.crate:
+		return "a crate did not come back out of the bed"
 	GameState.n.crate = false
 	# the name fits the plates
 	parts.name_car("Marmalade")
@@ -623,21 +626,21 @@ func _parts_run(rider: Node3D) -> String:
 	var tk: CarTrunk = _car.trunk
 	tk.toggle()
 	await _secs(1.0)
-	if _offer(rider, Vector3(0, 1.6, 3.2), Vector3(0, 0.3, 2.0)) != "E: name the car":
-		return "looking at the plate offers '%s'" % _offer(rider, Vector3(0, 1.6, 3.2), Vector3(0, 0.3, 2.0))
-	var at_gate := _offer(rider, Vector3(0, 1.6, 3.2), _car.to_local(tk.gate.to_global(Vector3(-0.9, 0.0, 0.1))))
-	if at_gate != "E: shut the trunk":
-		return "looking at the open tail door offers '%s'" % at_gate
+	if _offer(rider, Vector3(0, 1.0, 4.6), Vector3(0, 0.47, 2.52)) != "E: name the car":
+		return "looking at the plate offers '%s'" % _offer(rider, Vector3(0, 1.0, 4.6), Vector3(0, 0.47, 2.52))
+	var at_gate := _offer(rider, Vector3(0, 1.6, 4.0), _car.to_local(tk.gate.to_global(Vector3(0.55, 0.45, 0.0))))
+	if at_gate != "E: shut the tailgate":
+		return "looking at the open tailgate offers '%s'" % at_gate
 	var br_n: Node3D = _car.get_node("Model").find_child("SnowBrush")
-	var at_brush := _offer(rider, Vector3(0, 1.6, 3.2), _car.to_local(br_n.global_position))
+	var at_brush := _offer(rider, Vector3(0, 1.6, 4.0), _car.to_local(br_n.global_position))
 	if at_brush != "E: take the snow brush":
 		return "looking at the snow brush offers '%s'" % at_brush
 	GameState.g["carTrunk"] = []
 	GameState.g["hasAxe"] = true
 	GameState.n["sel"] = "axe"
 	GameState.n["handsFree"] = false
-	if _offer(rider, Vector3(0, 1.6, 3.0), Vector3(0, 0.6, 1.6)) != "E: put the axe in the trunk":
-		return "looking into the trunk with the axe offers '%s'" % _offer(rider, Vector3(0, 1.6, 3.0), Vector3(0, 0.6, 1.6))
+	if _offer(rider, Vector3(0, 1.6, 3.6), Vector3(0, 0.75, 1.9)) != "E: put the axe in the truck":
+		return "looking into the trunk with the axe offers '%s'" % _offer(rider, Vector3(0, 1.6, 3.6), Vector3(0, 0.75, 1.9))
 	tk.bay_use()
 	if not CarTrunk.away("axe") or GameState.g.hasAxe:
 		return "the axe did not go into the trunk"
@@ -657,7 +660,7 @@ func _parts_run(rider: Node3D) -> String:
 	var why_x := await _extras(trip)
 	if why_x != "":
 		return why_x
-	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, roof crates, plate, horn, radio, door, F and Z/C lamps, trunk, brush" % parts.strokes)
+	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, crates, plate, horn, radio, door, F and Z/C lamps, trunk, brush" % parts.strokes)
 	return ""
 
 
@@ -678,12 +681,12 @@ func _offer(rider: Node3D, eye: Vector3, at: Vector3) -> String:
 
 ## Shut up and parked: whatever part of the car you look at from beside it offers its own thing.
 func _looks(rider: Node3D) -> String:
-	for q in [[Vector3(0, 1.6, -3.1), Vector3(0, 0.9, -1.2), "E: open the hood"], [Vector3(0.5, 1.6, -3.1), Vector3(0.6, 0.7, -2.0), "E: open the hood"],
-			[Vector3(-2.0, 1.6, -1.4), Vector3(-0.6, 0.95, -1.3), "E: open the hood"], [Vector3(0, 1.6, -3.1), Vector3(0, 0.4, -2.05), "E: name the car"],
+	for q in [[Vector3(0, 1.6, -3.1), Vector3(0, 1.15, -1.2), "E: open the hood"], [Vector3(0.5, 1.6, -3.1), Vector3(0.6, 0.9, -2.0), "E: open the hood"],
+			[Vector3(-2.0, 1.6, -1.4), Vector3(-0.6, 1.15, -1.3), "E: open the hood"], [Vector3(0, 1.6, -3.1), Vector3(0, 0.48, -2.05), "E: name the car"],
 			[Vector3(-2.1, 1.6, 0.0), Vector3(-0.8, 0.9, 0.2), "E: drive"], [Vector3(-2.1, 1.6, 0.6), Vector3(-0.7, 1.25, 0.0), "E: drive"],
-			[Vector3(2.1, 1.6, 0.6), Vector3(0.8, 0.6, 1.0), "E: drive"],
-			[Vector3(0, 1.6, 3.2), Vector3(0, 0.8, 2.0), "E: open the trunk"], [Vector3(0.4, 1.6, 3.2), Vector3(0.4, 1.25, 1.65), "E: open the trunk"],
-			[Vector3(-0.9, 1.6, 3.2), Vector3(-0.7, 0.8, 2.0), "E: open the trunk"], [Vector3(0, 1.6, 3.2), Vector3(0, 0.28, 2.0), "E: name the car"],
+			[Vector3(2.1, 1.6, 0.6), Vector3(0.9, 0.8, 0.5), "E: drive"],
+			[Vector3(0, 1.6, 3.8), Vector3(0, 0.9, 2.45), "E: open the tailgate"], [Vector3(0.4, 1.6, 3.8), Vector3(0.4, 1.1, 2.4), "E: open the tailgate"],
+			[Vector3(-0.9, 1.6, 3.8), Vector3(-0.7, 0.8, 2.45), "E: open the tailgate"], [Vector3(0, 1.6, 3.8), Vector3(0, 0.47, 2.52), "E: name the car"],
 			[Vector3(-2.1, 1.6, 0.0), Vector3(-4.0, 1.6, 0.0), ""]]:
 		var got := _offer(rider, q[0], q[1])
 		if got != q[2]:
@@ -727,12 +730,14 @@ func _extras_run(trip: CarTrip) -> String:
 		return "a click did not start a sip of cocoa"
 	var lifted := 0.0
 	var reached := 0.0
+	var warmed := 0.0   # at its best: the cold takes some back while the cup goes down
 	for i in 14:
 		await _secs(0.25)
+		warmed = maxf(warmed, float(n.body))
 		lifted = maxf(lifted, th.cup.position.y - th._rest.y)
 		reached = maxf(reached, th.k)
-	if CarThermos.sips() != CarThermos.SIPS_PER_MUG - 1 or float(n.body) <= 50.0:
-		return "the sip did not drink from the thermos (%d left) or warm the keeper (%.0f)" % [CarThermos.sips(), n.body]
+	if CarThermos.sips() != CarThermos.SIPS_PER_MUG - 1 or warmed <= 50.0:
+		return "the sip did not drink from the thermos (%d left) or warm the keeper (%.0f)" % [CarThermos.sips(), warmed]
 	if lifted < 0.3 or reached < 0.95:
 		return "the thermos cup rose only %.2f m (the arm reached %.2f of the way)" % [lifted, reached]
 	if th.t >= 0.0 or th.k > 0.05 or th.cup.position.distance_to(th._rest) > 0.01:

@@ -15,23 +15,24 @@ const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the
 	"Crystal_lamp": "the crystal lamp", "Crystal_geode": "the geode", "Crystal_cluster": "the crystal cluster"}   ## the last three once the gem trader has set them (crystal_mine.gd)
 const CRYSTAL_HOME := {"Crystal_lamp": Vector3(-0.3, 0.0, 2.6), "Crystal_geode": Vector3(-0.75, 0.0, 2.6), "Crystal_cluster": Vector3(-1.2, 0.0, 2.6)}   ## m, in the model
 const OPEN_K := 0.24   ## a curtain panel's width when drawn back
-## The keeper's car, sold by the mechanic (garage.gd) and not in the inn's Decorate: its paint and its cream trim (roof and wheels). Plain colours only, as the
+## The keeper's car, sold by the mechanic (garage.gd) and not in the inn's Decorate: its paint and its cream trim (sides and wheels). Plain colours only, as the
 ## pattern shader draws in the inn's space. `car: true` marks them; their `view` is car-local (the car faces -Z).
 const PAINT_CATS := [
-	{"key": "car", "name": "Paint", "car": true, "view": [[2.1, 1.8, 3.0], [0.8, 0.7, -0.5]], "mats": "^CarPaintMustard$", "opts": [
-		{"id": "ada", "name": "Mustard", "cost": 0, "desc": "The colour she came in."},
-		{"id": "barn", "name": "Barn red", "cost": 40, "desc": "Like the old barns down the valley.", "cols": {"CarPaintMustard": 0xA23B2C}},
-		{"id": "spruce", "name": "Spruce green", "cost": 40, "desc": "Deep green, at home under the pines.", "cols": {"CarPaintMustard": 0x3D5E46}},
-		{"id": "fjord", "name": "Fjord blue", "cost": 45, "desc": "A cold, clear blue.", "cols": {"CarPaintMustard": 0x5E87A8}},
-		{"id": "cream", "name": "Buttermilk", "cost": 35, "desc": "Soft cream all over.", "cols": {"CarPaintMustard": 0xE4D6B4}},
-		{"id": "plum", "name": "Sugarplum", "cost": 50, "desc": "A dusky purple for the brave.", "cols": {"CarPaintMustard": 0x6C3B54}},
+	{"key": "car", "name": "Paint", "car": true, "view": [[2.1, 1.8, 3.0], [0.8, 0.7, -0.5]], "mats": "^CarPaintBlue$", "opts": [
+		{"id": "ada", "name": "Valley blue", "cost": 0, "desc": "The colour she came in."},
+		{"id": "mustard", "name": "Mustard", "cost": 40, "desc": "Warm yellow, easy to spot in the snow.", "cols": {"CarPaintBlue": 0xC9962E}},
+		{"id": "barn", "name": "Barn red", "cost": 40, "desc": "Like the old barns down the valley.", "cols": {"CarPaintBlue": 0xA23B2C}},
+		{"id": "spruce", "name": "Spruce green", "cost": 40, "desc": "Deep green, at home under the pines.", "cols": {"CarPaintBlue": 0x3D5E46}},
+		{"id": "fjord", "name": "Fjord blue", "cost": 45, "desc": "Deep and cold, like the lake in January.", "cols": {"CarPaintBlue": 0x2F5573}},
+		{"id": "cream", "name": "Buttermilk", "cost": 35, "desc": "Soft cream all over.", "cols": {"CarPaintBlue": 0xE4D6B4}},
+		{"id": "plum", "name": "Sugarplum", "cost": 50, "desc": "A dusky purple for the brave.", "cols": {"CarPaintBlue": 0x6C3B54}},
 	]},
-	{"key": "cartrim", "name": "Trim", "car": true, "view": [[2.3, 1.5, 2.3], [0.7, 0.7, -0.7]], "mats": "^(CarRoofCream|CarWheelCream)$", "opts": [
-		{"id": "ada", "name": "Cream", "cost": 0, "desc": "Cream roof, cream wheels."},
-		{"id": "snow", "name": "Snow white", "cost": 20, "desc": "Bright as fresh snow.", "cols": {"CarRoofCream": 0xF7F6F0, "CarWheelCream": 0xF2F1EA}},
-		{"id": "coal", "name": "Coal black", "cost": 25, "desc": "Smart and dark.", "cols": {"CarRoofCream": 0x2C2A2A, "CarWheelCream": 0x34312F}},
-		{"id": "rust", "name": "Rust red", "cost": 25, "desc": "Warm red-brown.", "cols": {"CarRoofCream": 0x8E4B32, "CarWheelCream": 0x96513A}},
-		{"id": "sage", "name": "Sage", "cost": 25, "desc": "A quiet grey-green.", "cols": {"CarRoofCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
+	{"key": "cartrim", "name": "Trim", "car": true, "view": [[2.3, 1.5, 2.3], [0.7, 0.7, -0.7]], "mats": "^(CarBandCream|CarWheelCream)$", "opts": [
+		{"id": "ada", "name": "Cream", "cost": 0, "desc": "Cream sides, cream wheels."},
+		{"id": "snow", "name": "Snow white", "cost": 20, "desc": "Bright as fresh snow.", "cols": {"CarBandCream": 0xF7F6F0, "CarWheelCream": 0xF2F1EA}},
+		{"id": "coal", "name": "Coal black", "cost": 25, "desc": "Smart and dark.", "cols": {"CarBandCream": 0x2C2A2A, "CarWheelCream": 0x34312F}},
+		{"id": "rust", "name": "Rust red", "cost": 25, "desc": "Warm red-brown.", "cols": {"CarBandCream": 0x8E4B32, "CarWheelCream": 0x96513A}},
+		{"id": "sage", "name": "Sage", "cost": 25, "desc": "A quiet grey-green.", "cols": {"CarBandCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
 	]},
 	# a trinket on the dash top (car_trinkets.gd shows it; no materials to repaint), seen from the driver's seat
 	{"key": "cardash", "name": "Dash", "car": true, "view": [[-0.36, 1.27, 0.36], [0.16, 1.05, -0.36]], "mats": "^TrinketNone$", "opts": [

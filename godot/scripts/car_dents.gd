@@ -10,23 +10,25 @@ const ZONES := ["front", "rear", "left", "right", "side_left", "side_right", "re
 ## Scratched paint, projected onto the crumpled surface: zone -> [car-local spot, the way the panel faces, width, tilt, the
 ## node it rides on ("" the car)]. The first shows from level 1, the next from level 2 and so on.
 const SCRATCHES := {
-	"front": [[Vector3(-0.05, 0.86, -1.78), Vector3(0, 0.5, -1), 0.55, 0.12, ""], [Vector3(-0.56, 0.52, -1.84), Vector3(0, 0, -1), 0.34, -0.3, ""]],
-	"rear": [[Vector3(-0.62, 0.66, 1.82), Vector3(0, 0, 1), 0.42, 0.3, ""], [Vector3(0.6, 0.6, 1.82), Vector3(0, 0, 1), 0.36, -0.2, ""]],
-	"left": [[Vector3(-0.8, 0.6, -1.76), Vector3(-1, 0, -0.2), 0.34, 0.18, ""]],
-	"right": [[Vector3(0.8, 0.6, -1.76), Vector3(1, 0, -0.2), 0.34, -0.18, ""]],
-	"side_left": [[Vector3(-0.86, 0.62, -0.05), Vector3(-1, 0, 0), 0.62, 0.08, "DoorL"], [Vector3(-0.86, 0.72, 0.25), Vector3(-1, 0, 0), 0.5, -0.15, "DoorL"]],
-	"side_right": [[Vector3(0.86, 0.62, 0.0), Vector3(1, 0, 0), 0.62, -0.08, "DoorR"], [Vector3(0.86, 0.72, 0.28), Vector3(1, 0, 0), 0.5, 0.15, "DoorR"]],
-	"rear_left": [[Vector3(-0.8, 0.68, 1.76), Vector3(-1, 0, 0.2), 0.34, -0.18, ""], [Vector3(-0.8, 0.55, 1.78), Vector3(-1, 0, 0.2), 0.3, 0.12, ""]],
-	"rear_right": [[Vector3(0.8, 0.68, 1.76), Vector3(1, 0, 0.2), 0.34, 0.18, ""], [Vector3(0.8, 0.55, 1.78), Vector3(1, 0, 0.2), 0.3, -0.12, ""]],
+	"front": [[Vector3(-0.05, 1.1, -1.7), Vector3(0, 1, -0.4), 0.55, 0.12, ""], [Vector3(-0.56, 0.62, -1.84), Vector3(0, 0, -1), 0.34, -0.3, ""]],
+	"rear": [[Vector3(-0.5, 0.82, 2.42), Vector3(0, 0, 1), 0.42, 0.3, "Gate"], [Vector3(0.45, 1.1, 2.42), Vector3(0, 0, 1), 0.36, -0.2, "Gate"]],
+	"left": [[Vector3(-0.92, 0.86, -1.72), Vector3(-1, 0, -0.2), 0.34, 0.18, ""]],
+	"right": [[Vector3(0.92, 0.86, -1.72), Vector3(1, 0, -0.2), 0.34, -0.18, ""]],
+	"side_left": [[Vector3(-0.94, 0.84, 0.05), Vector3(-1, 0, 0), 0.62, 0.08, "DoorL"], [Vector3(-0.94, 0.74, 0.35), Vector3(-1, 0, 0), 0.5, -0.15, "DoorL"]],
+	"side_right": [[Vector3(0.94, 0.84, 0.1), Vector3(1, 0, 0), 0.62, -0.08, "DoorR"], [Vector3(0.94, 0.74, 0.38), Vector3(1, 0, 0), 0.5, 0.15, "DoorR"]],
+	"rear_left": [[Vector3(-0.92, 0.84, 2.24), Vector3(-1, 0, 0.2), 0.34, -0.18, ""], [Vector3(-0.92, 1.1, 2.28), Vector3(-1, 0, 0.2), 0.3, 0.12, ""]],
+	"rear_right": [[Vector3(0.92, 0.84, 2.24), Vector3(1, 0, 0.2), 0.34, 0.18, ""], [Vector3(0.92, 1.1, 2.28), Vector3(1, 0, 0.2), 0.3, -0.12, ""]],
 }
 ## zone -> [its bumper, the plate lettering on it, the end it hangs from (car-local), rad it hangs]
 const BUMPERS := {
-	"front": ["BumperF", "PlateTextF", Vector3(0.7, 0.45, -1.8), 0.13],
-	"rear": ["BumperR", "PlateTextR", Vector3(0.7, 0.4, 1.8), 0.1],
+	"front": ["BumperF", "PlateTextF", Vector3(0.75, 0.49, -1.95), 0.13],
+	"rear": ["BumperR", "PlateTextR", Vector3(0.75, 0.48, 2.45), 0.1],
 }
 ## The middle of each zone's face, car-local.
-const SPOTS := {"front": Vector3(0, 0.6, -1.95), "rear": Vector3(0, 0.6, 1.95), "left": Vector3(-0.74, 0.65, -1.85), "right": Vector3(0.74, 0.65, -1.85),
-	"side_left": Vector3(-0.9, 0.62, 0), "side_right": Vector3(0.9, 0.62, 0), "rear_left": Vector3(-0.74, 0.65, 1.85), "rear_right": Vector3(0.74, 0.65, 1.85)}
+const SPOTS := {"front": Vector3(0, 0.7, -1.98), "rear": Vector3(0, 0.7, 2.5), "left": Vector3(-0.8, 0.75, -1.88), "right": Vector3(0.8, 0.75, -1.88),
+	"side_left": Vector3(-0.96, 0.8, 0.1), "side_right": Vector3(0.96, 0.8, 0.1), "rear_left": Vector3(-0.8, 0.75, 2.42), "rear_right": Vector3(0.8, 0.75, 2.42)}
+const LOOSE := ["SnowBrush", "SpareWheel"]   ## what sits close behind the tail: a dented one shoves them forward
+const SHOVE := 0.06       ## m a level
 const HIT := 6.0          ## m/s lost or gained across the ground within HISTORY ticks of touching something: one level
 const HARD := 11.0        ## two levels
 const SOFT := 3.0         ## a knock from here to HIT only thumps and shakes snow off
@@ -40,7 +42,7 @@ const LOST := 60.0        ## m from the car that a fallen bumper is cleared away
 var car: VehicleBody3D
 var _marks := {}          ## zone -> its scratch decals
 var _keys: Array = []     ## [mesh, blend shape index, zone, the level it is for]
-var _broken: Array = []   ## [a broken part, zone, the level it shows at]: Broken_left_2, Grille_front_1, Mount_rear_3, DoorLWood_3
+var _broken: Array = []   ## [a broken part, zone, the level it shows at]: Broken_left_2, Grille_front_1, Mount_rear_3, DoorLTrim_3
 var _rest := {}           ## node -> its own transform, for the bumpers and plates
 var _smoke: ChimneySmoke
 var _fallen: Array[RigidBody3D] = []
@@ -66,11 +68,13 @@ func _ready() -> void:
 				var k: int = mi.find_blend_shape_by_name("%s_%d" % [z, l])
 				if k >= 0:
 					_keys.append([mi, k, z, l])
-				if String(mi.name) in ["Broken_%s_%d" % [z, l], "Grille_%s_%d" % [z, l], "Mount_%s_%d" % [z, l], "Door%sWood_%d" % ["L" if z == "side_left" else "R", l] if z.begins_with("side") else ""]:
+				if String(mi.name) in ["Broken_%s_%d" % [z, l], "Grille_%s_%d" % [z, l], "Mount_%s_%d" % [z, l], "Door%sTrim_%d" % ["L" if z == "side_left" else "R", l] if z.begins_with("side") else ""]:
 					_broken.append([mi, z, l])
 	for z in BUMPERS:
 		for n in BUMPERS[z].slice(0, 2):
 			_rest[n] = (model.find_child(n) as Node3D).transform
+	for n in LOOSE:
+		_rest[n] = (model.find_child(n) as Node3D).transform
 	var tex := scratches()
 	for z in SCRATCHES:
 		_marks[z] = []
@@ -82,16 +86,14 @@ func _ready() -> void:
 			d.size = Vector3(m[2], 0.7 if m[4] == "" else 0.4, m[2] * 0.5)   # deep enough to reach the panel before and after it folds
 			d.texture_albedo = tex[_marks[z].size() % 2]
 			d.normal_fade = 0.25
-			if z.begins_with("side"):
-				d.modulate = Color("c79a62")   # scraped wood, not metal
 			var on: Node3D = model.find_child(m[4]) if m[4] != "" else car
-			if on != car:   # the doors are shut here: car-local to hinge-local
+			if on != car:   # the doors and the gate are shut here: car-local to hinge-local
 				d.transform = (car.global_transform.affine_inverse() * on.global_transform).affine_inverse() * d.transform
 			on.add_child.call_deferred(d)
 			_marks[z].append(d)
 	_smoke = ChimneySmoke.make_puffs(2.2, 7.0, 0.5, 0.4, 0.34)
 	_smoke.name = "HoodSmoke"
-	_smoke.position = Vector3(0.25, 0.95, -1.75)
+	_smoke.position = Vector3(0.25, 1.12, -1.75)
 	_smoke.emitting = false
 	car.add_child.call_deferred(_smoke)
 	_show.call_deferred()
@@ -129,7 +131,7 @@ func mend_all() -> void:
 
 ## The zone of a point touched, in the car's space (-Z is the nose).
 static func zone_at(p: Vector3) -> String:
-	if absf(p.z) < 1.1:
+	if p.z > -1.1 and p.z < 1.6:
 		return "side_left" if p.x < 0.0 else "side_right"
 	var nose := p.z < 0.0
 	if absf(p.x) < 0.45:
@@ -146,7 +148,7 @@ func hit(z: String, n := 1, at := Vector3.INF, speed := 8.0) -> void:
 	if CrashFx.LAMPS.has(z) and was < 2 and now >= 2:
 		broke = [z]
 	elif z.begins_with("side") and now > was and now >= 2:
-		broke = ["wood"]
+		broke = ["trim"]
 	elif z == "front" and now > was and now >= 2:   # at 1 the glass only has a chip
 		broke = ["windshield"]
 	fx.burst(at if at.is_finite() else SPOTS[z], speed, true, broke)
@@ -233,13 +235,16 @@ func _show() -> void:
 	model.find_child("Grille").visible = level("front") == 0
 	for z in _marks:
 		for i in _marks[z].size():
-			_marks[z][i].visible = level(z) > i and not (z.begins_with("side") and level(z) == 3)   # there the wood itself is gone
+			_marks[z][i].visible = level(z) > i
 	for side in {"left": "L", "right": "R"}:   # what the broken parts take the place of
 		var s := "L" if side == "left" else "R"
 		model.find_child("HeadLens" + s).visible = level(side) < 2
 		model.find_child("HeadRing" + s).visible = level(side) < 3
 		model.find_child("TailLens" + s).visible = level("rear_" + side) < 3
-		model.find_child("Door%sWood" % s).visible = level("side_" + side) < 2
+		model.find_child("Door%sTrim" % s).visible = level("side_" + side) < 2
+	var tail: int = ["rear", "rear_left", "rear_right"].map(level).max()
+	for n in LOOSE:
+		model.find_child(n).transform = _rest[n].translated(Vector3(0, 0, -SHOVE * tail))
 	for z in BUMPERS:
 		var bumper: Node3D = model.find_child(BUMPERS[z][0])
 		var plate: Node3D = model.find_child(BUMPERS[z][1])
