@@ -9,7 +9,7 @@ const CRATE_BASKETS := 4
 const CRATE_COST := 12
 const CRATE_MAX := 3
 const CRATE_SPOTS := [[3.5, 0.0, 5.95, 0.2], [4.12, 0.0, 6.05, -0.15], [3.55, 0.38, 5.97, 0.35]]   ## beside the porch steps; the third sits on the first
-const PANTRY_FRONT := Vector3(-3.1, 0.0, -2.15)
+const PANTRY_FRONT := Vector3(-2.21, 0.0, -2.0)
 var inn: Node3D
 var auto_start := true
 var prints: NpcPrints

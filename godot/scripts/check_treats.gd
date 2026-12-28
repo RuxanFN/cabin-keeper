@@ -92,7 +92,7 @@ func _frames(k: int) -> void:
 
 
 func _stand(at: Vector3) -> void:
-	_player.global_position = _inn.to_global(Vector3(at.x, 0.1, at.z + 1.0))
+	_player.global_position = _inn.to_global(Vector3(at.x + 1.0, 0.1, maxf(at.z, -1.9)) if at.x < -3.3 else Vector3(at.x, 0.1, at.z + 1.0))   # the counter on the left wall, or the hearth
 
 
 func _prompt(k: String) -> String:

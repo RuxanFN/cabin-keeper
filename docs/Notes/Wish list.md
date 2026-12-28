@@ -8,7 +8,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 
 ## Inside the cabin
 - [ ] Fill the holes underneath the windows
-- [ ] Replace the Christmas tree with a tall leafy plant, to avoid heavy Christmas vibes
 - [ ] Remodel the window frost
 
 ## Outside
@@ -35,11 +34,11 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
 
-- [ ] **Asked for by name:** firewood (held and on the ground), chopping block, gramophone, quilt and scarf chest
+- [ ] **Asked for by name:** firewood (held and on the ground), chopping block
 - [ ] **Lanterns:** driveway lantern posts, hanging lanterns (including the one you carry)
-- [ ] **Cabin, built in:** loft, upgraded windows, fireplace log holders (firedogs), record shelf
-- [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle, chopping board, knife
-- [ ] **Cabin, small things:** visitors' gift shelf, corkboard, hanging herbs, plaque, open/closed sign, supply crates, garland, candle, Biscuit's basket
+- [ ] **Cabin, built in:** record shelf
+- [ ] **Cabin, kitchen:** treat-making tools, cauldron, ladle, chopping board, knife
+- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Driveway:** sign, markers, stones, woodshed
 - [ ] **Pond:** dock, reeds, stump, brazier, drying rack

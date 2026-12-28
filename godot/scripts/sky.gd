@@ -48,10 +48,11 @@ const DAY_BOUNCE := Color(0.26, 0.295, 0.35)                 ## of the light tha
 const SPILL_AT := Vector3(-1.9, 1.35, 4.0)   ## the front window's light on the porch, in the inn's space (1.0 windowSpill)
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 const PORCH_AT := Vector3(2.85, 1.9, 4.4)     ## 1.0 porchLight (z 3.7), as inn.tscn's: half a metre off the logs it striped them hot
-const CANDLE_AT := Vector3(-2.6, 1.05, 1.75)  ## 1.0 candleLight, over the table
-const TREE_AT := Vector3(3.05, 1.3, 2.1)      ## 1.0 treeLight
+const CANDLE_AT := Vector3(-2.6, 1.05, 1.95)  ## 1.0 candleLight, over the table
+const TABLE_AT := Vector3(-2.5, 2.3, 1.7)      ## the same, over the table and the window seat
+const CORNER_AT := Vector3(2.8, 2.3, 1.5)    ## under the string lights by the bed: their glow on it, the plant and the door (1.0's tree lit that corner)
 const ENTRY_AT := Vector3(0.17, 1.95, 2.5)   ## the lantern over the quilt chest (InnDress EntryLamp)
-const PANTRY_AT := Vector3(-3.27, 1.4, -2.54) ## 1.0 pantryLight (pantryLamp + its offset)
+const PANTRY_AT := Vector3(-3.10, 1.55, -1.70) ## 1.0 pantryLight (pantryLamp + its offset)
 
 var on_title := false   ## the title screen: no night clock, the fire held at 1.0's .7, the moon dimmed by passing cloud (titleCloud)
 static var cloud_hold := -1.0   ## 1.0 SKY.cloud: >= 0 overrides the weather (tests, the title)
@@ -73,7 +74,8 @@ var _porch: OmniLight3D
 var _clear_warm := 0.0                   ## eases to 1 while the porch and path are all clear
 var _porch_col := Color(0, 0, 0, -1.0)   ## the lamp's own colour, read on the first frame
 var _candle: OmniLight3D
-var _tree: OmniLight3D
+var _corner: OmniLight3D
+var _table: OmniLight3D
 var _pantry: OmniLight3D
 var _entry: OmniLight3D
 var _fog_density := 0.03
@@ -560,7 +562,8 @@ func _build_inn_lights() -> void:
 	_fill = _omni("RoomFill", 0xffb37a, 9.0, 2.0, FILL_AT)
 	_fill.light_volumetric_fog_energy = 0.0   # no lamp hangs there: the haze drew a glowing ball in the middle of the room
 	_candle = _omni("CandleLight", 0xffc27a, 4.0, 2.0, CANDLE_AT)
-	_tree = _omni("TreeLight", 0xffc27a, 4.5, 2.0, TREE_AT)
+	_corner = _omni("CornerLight", 0xffb469, 5.0, 1.8, CORNER_AT)
+	_table = _omni("TableLight", 0xffb469, 4.6, 1.8, TABLE_AT)
 	_pantry = _omni("PantryLight", 0xffb86a, 3.2, 1.8, PANTRY_AT)
 	Hands.lamp_light(_pantry)
 	_entry = _omni("EntryLight", 0xffb86a, 3.6, 1.8, ENTRY_AT)
@@ -588,11 +591,16 @@ func _update_inn(t: float) -> void:
 	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
 	var pw := Wake.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
-	_fill.light_energy = (0.45 + fire * 1.5) * I2E
+	_fill.light_energy = (0.45 + fire * 2.7) * I2E
 	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() else 1.0)
-	_tree.light_energy = (1.4 + sin(t * 2.1) * 0.2) * pw * I2E
-	_pantry.light_energy = 1.3 * pw * I2E
+	_corner.light_energy = 3.2 * pw * I2E
+	_table.light_energy = 2.8 * pw * I2E
+	_pantry.light_energy = 1.9 * pw * I2E
 	_entry.light_energy = 1.3 * pw * I2E
+	for l: OmniLight3D in get_tree().get_nodes_in_group("mains_lamp"):   # the toadstool lamp and the one over the bed (InnDress._dress)
+		l.light_energy = 0.9 * pw * I2E
+		if l.has_meta("shade"):
+			l.get_meta("shade").emission_energy_multiplier = l.get_meta("glow") * pw
 	# 2.0: with the porch and path all clear the porch lamp burns a little warmer and brighter (porch_snow.gd's ALL CLEAR)
 	if _porch_col.a < 0.0:
 		_porch_col = _porch.light_color

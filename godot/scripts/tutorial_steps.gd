@@ -10,7 +10,7 @@ const SIGN_AT := Vector3(2, 1.9, 3.3)
 const KETTLE_AT := Vector3(-1.02, .75, -2.18)
 const POT_AT := Vector3(.38, 1.1, -2.5)
 const HEARTH_AT := Vector3(0, 1.0, -2.5)
-const PANTRY_AT := Vector3(-3.7, 1.35, -2.15)
+const PANTRY_AT := Vector3(-2.21, 1.35, -2.5)
 const OVEN_AT := Vector3(1.02, .6, -2.18)
 const BED_AT := Vector3(3.35, 1.15, .55)
 const SOUP_CORE := ["potato", "carrot"]   # 1.0 RECIPE_PARTS.soup.core
@@ -136,7 +136,7 @@ static func wish(T, g, k: String) -> Array:
 			return [_row("lift", "paw", "Pick up " + T.cat_name(), "%s wants me!" % nm, "Hold on me!", func(): return T.cat_at(.7), func(): return T.cat_carried() or over.call()),
 				bring.call("chat", "Over to " + nm)]
 		"sweet":
-			return [_row("roll", "dough", "Roll out dough", "Something sweet!", "Counter by the pantry", func(): return Vector3(-3.03, 1.2, -2.65), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
+			return [_row("roll", "dough", "Roll out dough", "Something sweet!", "By the sink", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("bake", "cookie", "Bake the cookies", "Into the oven!", "The pot on the hearth", func(): return OVEN_AT, func(): return n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("out", "cookie", "Take them out", "Wait for the ding", "Wait for the ding", func(): return OVEN_AT, func(): return int(n.cookies) > 0 or over.call()),
 				bring.call("chat", "A cookie for " + nm)]

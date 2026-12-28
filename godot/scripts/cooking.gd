@@ -13,10 +13,9 @@ const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
 const STIR_ROCK := 0.35   ## m/s2 the ladle leans on the hanging pot
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
-const BLOCK_AT := Vector3(-1.80, 0.80, -2.60)   ## the chopping block's top, between the pantry and the hearth
+const BLOCK_AT := Vector3(-3.20, 0.86, -2.60)   ## the chopping board, on the counter beside the pantry
 const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
 const VIEW_FOV := 40.0
-const PANTRY_AT := Vector3(-3.72, 0.0, -2.15)
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
 
@@ -264,7 +263,8 @@ func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shel
 func _stock_pantry() -> void:
 	var sh := Node3D.new()
 	sh.name = "PantryStock"
-	sh.position = PANTRY_AT
+	sh.position = InnDress.PANTRY_AT
+	sh.rotation.y = InnDress.PANTRY_YAW
 	add_child(sh)
 	add_to_group("cooking")
 	var S1 := 0.139
@@ -905,8 +905,8 @@ func _shots(dir: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join(file))
 	n["handsFree"] = true
-	await snap.call("cook_pantry.png", Vector3(-2.4, 0.1, -1.7), PI / 2 + 0.25, 0.0)
-	await snap.call("cook_crates.png", Vector3(-2.75, 0.1, -1.65), PI / 2 + 0.3, -0.85)
+	await snap.call("cook_pantry.png", Vector3(-2.0, 0.1, -1.1), 0.1, 0.0)
+	await snap.call("cook_crates.png", Vector3(-2.15, 0.1, -1.6), 0.1, -0.85)
 	n["basket"] = ["potato", "carrot", "onion"]
 	n["veg"] = "soup"
 	await snap.call("cook_basket.png", Vector3(-0.6, 0.1, -0.2), 0.0, -0.1)
@@ -973,7 +973,7 @@ func _soup_shots(dir: String) -> void:
 		n["basket"] = list.duplicate()
 		n["veg"] = "soup" if "carrot" in list else "porridge"   # known or not
 		n["sel"] = "veg"
-		p.global_position = to_global(BLOCK_AT + Vector3(0.1, -0.7, 0.95))
+		p.global_position = to_global(BLOCK_AT + Vector3(0.25, -0.76, 0.95))
 		var bk: Vector3 = to_global(BLOCK_AT) - p.global_position
 		p.rotation.y = atan2(-bk.x, -bk.z)
 		p.cam.rotation.x = -0.75
