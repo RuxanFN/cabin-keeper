@@ -82,7 +82,12 @@ func run(host: Node, _player: Node3D) -> String:
 	door.hinge.rotation.y = 0.0
 	door.bell = true
 	door._settled = true
+	var others := get_tree().get_nodes_in_group("walkers").filter(func(w): return not w.is_in_group("player"))
+	for w: Node in others:   # a passer-by at the door would open it
+		w.remove_from_group("walkers")
 	door._physics_process(0.1)
+	for w: Node in others:
+		w.add_to_group("walkers")
 	if door.hinge.rotation.y != 0.0:
 		return "audio: a shop door opened by itself for the keeper"
 	door.swing()
