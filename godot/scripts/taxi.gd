@@ -139,10 +139,19 @@ func _cab_loop(p: AudioStreamPlayer3D, kind: String) -> void:
 	p.play()
 
 
+# Inside, keep the motor centred even when the passenger looks out a side window.
+func _cab_inside(inside: bool) -> void:
+	for p: AudioStreamPlayer3D in [car.engine, _cruise]:
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED if inside else AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p.panning_strength = 0.0 if inside else 0.45
+		p.max_db = 0.0 if inside else -6.0
+	_motor_mix(car)
+
+
 func _motor_mix(c: Dictionary) -> void:
 	var speed := clampf(c.v / ROAD_TOP, 0.0, 1.0)
 	var blend := smoothstep(0.04, 0.82, speed)
-	var gain := float(c.fade) * lerpf(0.27, 0.39, speed)
+	var gain := float(c.fade) * (lerpf(0.56, 0.68, speed) if _sitter else lerpf(0.18, 0.23, speed))
 	c.engine.volume_db = linear_to_db(maxf(0.0001, gain * sqrt(1.0 - blend)))
 	_cruise.volume_db = linear_to_db(maxf(0.0001, gain * sqrt(blend)))
 	c.engine.pitch_scale = 0.98 + speed * 0.15
@@ -356,6 +365,7 @@ func _sit() -> void:
 	keeper.cam.rotation.x = -0.04
 	Sfx.play("seat_sink", null, 0.88)
 	_sitter = KeeperBody.new(keeper)
+	_cab_inside(true)
 	n.add_child(_sitter)
 	_sitter.transform = Transform3D(Basis.from_scale(Vector3.ONE * SMALL), SEAT + Vector3(0, CUSHION - 0.64 * SMALL, 0))
 	LookoutBench.pose_seated(_sitter, CUSHION, -0.35)
@@ -377,6 +387,7 @@ func _carry() -> void:
 func _stand() -> void:
 	_sitter.queue_free()
 	_sitter = null
+	_cab_inside(false)
 	_radio.off()
 	Sfx.radio_off = false   # the night's music comes back
 	Snowfall.dry.erase(self)
@@ -455,7 +466,9 @@ func check_ride() -> String:
 					return "it ran the stop sign %.0f m along" % q.s
 				if q.light >= 0 and TrafficSignal.phase(q.light, clock) == "Red":
 					return "it ran a red light %.0f m along" % q.s
-		if car.v > 8.0 and (_cruise.volume_db < -14.0 or car.engine.volume_db > -65.0):
+		if _cruise.attenuation_model != AudioStreamPlayer3D.ATTENUATION_DISABLED or maxf(_cruise.volume_db, car.engine.volume_db) < -9.0:
+			return "the motor is too quiet from the back seat"
+		if car.v >= ROAD_TOP * 0.82 and (_cruise.volume_db < -5.0 or car.engine.volume_db > -65.0):
 			return "the taxi is not cruising on the open road"
 		if car.v > ROAD_TOP + 0.1:
 			return "it goes %.1f m/s" % car.v
@@ -476,6 +489,8 @@ func check_ride() -> String:
 	print("taxi: %.0f m in %.0f s, stood at %d of %d signs and lights" % [car.s, secs, stood.size(), ways.taxi.stops.size() - 1])
 	while state == "drop":
 		step(0.05)
+	if _cruise.attenuation_model != AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE:
+		return "the taxi still sounds close after getting out"
 	if _radio.playing or Sfx.radio_off:
 		return "its radio did not hand the music back to the night"
 	var off := road.to_local(keeper.global_position)
