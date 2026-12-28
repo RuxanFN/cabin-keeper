@@ -739,9 +739,14 @@ func _peg_rail() -> void:
 	u.position = rail.position + Vector3(0, -0.15, -0.1)
 	u.radius = 1.9
 	u.pick_radius = 0.35
-	u.label = func(): return "" if GameState.ui_open else "E: change clothes"
+	u.label = func(): return "" if GameState.ui_open or _outside() else "E: change clothes"   # not through the wall
 	u.used.connect(func(_p): model.add_child(WardrobeScreen.new()))
 	model.add_child(u)
+
+
+func _outside() -> bool:
+	var p := model.to_local((model.get_tree().get_first_node_in_group("player") as Node3D).global_position)
+	return Fire.outside_at(p.x, p.z)
 
 
 ## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).

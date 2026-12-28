@@ -209,6 +209,21 @@ func snowed_in() -> float:
 	return a / cells.size()
 
 
+## Where in `area` the most is left to dig.
+func deepest(area: String) -> Vector3:
+	var here := cells.filter(func(c): return c.area == area)
+	var best: Dictionary = here.reduce(func(a, b): return b if b.ground - b.bare > a.ground - a.bare else a)
+	return Vector3(best.x, 0.6, best.z)
+
+
+## The first night's shovelling done for you (Wake.do_for_you).
+func clear_all() -> void:
+	for c in cells:
+		set_cell_level(c, SNOW_BARE)
+	GameState.n["snowClear"] = true
+	_milestones()
+
+
 func cell_at(x: float, z: float) -> Variant:
 	for c in cells:
 		if absf(x - c.x) < c.w / 2.0 and absf(z - c.z) < c.d / 2.0:

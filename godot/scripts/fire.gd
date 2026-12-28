@@ -119,6 +119,15 @@ func _ready() -> void:
 		if c is DoorSwing:
 			_door_swing = c
 			c.manual = true
+			var leaf := Usable.new()   # and the open leaf itself, wherever you look on it: what is behind it (the wardrobe) is not offered through it
+			leaf.name = "DoorLeaf"
+			leaf.position = d.position
+			leaf.radius = d.radius
+			leaf.label = func(): return d.label.call() if GameState.n.get("doorOpen", false) else ""
+			leaf.used.connect(func(_p): toggle_door())
+			add_child(leaf)
+			for m: MeshInstance3D in c.hinge.find_children("*", "MeshInstance3D", true, false):
+				leaf.cover(m, m.get_aabb(), c.hinge)
 	set_door(GameState.n.get("doorOpen", false))
 
 

@@ -27,7 +27,7 @@ var lift := 0.0         ## m it goes straight up before it goes over: out of a b
 var over = null         ## where the arm comes from while it reaches in (null: SHOULDER): over the rim of a bag
 var drop := 0.0         ## m it falls at the end, let go of
 var in_hand := false    ## the hand is on it from the start: `out_t` is how long it is held first
-var keep := false       ## the hand stays on it at the end (what you hold from now on takes over)
+var keep := false       ## the hand stays on it at the end: `put` gets how it was drawn last, for Hands.hand_over
 var at := Vector3.ZERO  ## where on the thing the hand closes, in its own space, ...
 var along := Vector3.RIGHT   ## ... and what runs across the palm there
 var pose := "grip"
@@ -35,9 +35,11 @@ var tip = null           ## where in the hand's own space it holds: between fing
 var clear := false       ## what you hold already is lowered out of the way meanwhile
 var palm_up := false
 var back = null          ## the way the back of the hand faces, in the thing's space (null: up)
+var was = null         ## how the arm was drawn while it still held the thing (Hands.hand_off): it eases on from there
 var taken := Callable()    ## it is in the hand now
 var put := Callable()      ## it is where it goes
 var gone := Callable()     ## the hand is away again
+var _up = null         ## the way the back of the hand faced last: the hand never turns over on the way
 var _t := 0.0
 var _s := 0
 
@@ -80,6 +82,8 @@ func _ready() -> void:
 	arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose}, left)
 	add_child(arm)
 	_process(0.0)
+	if was != null:
+		HandEase.into(hands, arm, was)
 
 
 func _exit_tree() -> void:
@@ -117,7 +121,8 @@ func _process(dt: float) -> void:
 			_s = 3 if keep else 2
 			_t = 0.0
 			if keep:
-				put.call()
+				_hand(x, 1.0)
+				put.call(arm.global_transform)
 				queue_free()
 				return
 	if _s == 2:   # let go: it falls the last bit, and the hand is off
@@ -149,6 +154,8 @@ func _hand(x: Transform3D, k: float) -> void:
 	if over != null and _s < 2:
 		p += Vector3(0.2, 0.16, 0.0) * sin(k * PI)   # round the bag's edge, not through its front
 		from_at = (over as Vector3).lerp(SHOULDER, smoothstep(0.3, 0.9, _t / move_t) if _s == 1 else 1.0 - k)
-	hands._aim_arm(arm, p, from_at * side - p, x.basis.orthonormalized() * along, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else null)
+	hands._aim_arm(arm, p, from_at * side - p, x.basis.orthonormalized() * along, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else _up)
+	_up = arm.basis.y
 	if tip != null:
 		arm.position = p - arm.basis * (tip as Vector3)
+	hands.sleeve(arm)

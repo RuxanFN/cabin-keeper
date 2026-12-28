@@ -19,6 +19,7 @@ const HOLD := 0.012                 ## how far over the fold the mittens hold it
 const HELD := -0.048                ## and open, clear of Home
 const OPEN_SECS := 2.0
 const SHUT_SECS := 1.0
+const LOOK_SECS := 1.0              ## how long the first one, off the stand, stays unfolded
 
 var hands: Hands
 var open := false
@@ -30,6 +31,7 @@ var _turn: Node3D
 var _mat: ShaderMaterial
 var _arms: Array = []
 var _t := 0.0
+var _glance := INF                  ## s until it folds itself away
 var _heard := 0
 var _data := {}
 var _folds := []                    ## how far each of the five panels stands, radians
@@ -52,7 +54,8 @@ func _notebook() -> Notebook:
 	return get_tree().get_first_node_in_group("notebook") as Notebook
 
 
-func open_map() -> void:
+## `glance`: a look at it, and it goes away by itself.
+func open_map(glance := false) -> void:
 	if open or not GameState.g.hasMap or GameState.ui_open or _notebook() == null or _notebook().busy():
 		return
 	if rig == null:
@@ -60,6 +63,7 @@ func open_map() -> void:
 	if rig == null:
 		return
 	open = true
+	_glance = LOOK_SECS if glance else INF
 	_heard = 0
 	Sfx.play("page_up")
 	pin_uv = locate()
@@ -144,6 +148,10 @@ func _process(dt: float) -> void:
 		close()   # the night ended under it
 	if k <= 0.0 and not open or rig == null:
 		return
+	if open and k >= 1.0:
+		_glance -= dt
+		if _glance <= 0.0:
+			close()
 	k = clampf(k + (minf(dt, 1.0 / 30.0) / OPEN_SECS if open else -dt / SHUT_SECS), 0.0, 1.0)   # capped steps, so a slow frame cannot make it jump
 	var nb := _notebook()
 	hands.drop = maxf(Notebook._smoother(clampf(k * 3.0, 0.0, 1.0)), maxf(FoodCounter.held, Notebook._smoother(nb.k) if nb else 0.0)) * 0.5
