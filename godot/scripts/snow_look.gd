@@ -241,7 +241,7 @@ func _feed() -> void:
 	var fire := clampf(float(GameState.n.get("fire", 70.0)) / 100.0, 0.0, 1.0)
 	var soft := 0.86 + sin(_t * 2.3) * 0.05 + sin(_t * 5.1 + 1.3) * 0.035 + sin(_t * 0.63) * 0.05
 	var door := 1.0 if GameState.n.get("doorOpen", false) else 0.0
-	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, _stack, 0)   # 1.0 SNOWU.uSpill
+	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, _stack, smoothstep(0.05, 0.3, NightSky.sun_now.y))   # 1.0 SNOWU.uSpill; w: daylight
 	var inv := Transform3D.IDENTITY if inn == null else inn.global_transform.affine_inverse()
 	RenderingServer.global_shader_parameter_set("snow_lit", spill)   # global uniforms: no walk over every snow material
 	RenderingServer.global_shader_parameter_set("snow_inn_inv", Projection(inv))

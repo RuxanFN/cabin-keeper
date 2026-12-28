@@ -1,6 +1,6 @@
 // The one snow: how every snow surface outdoors is coloured, lit and dented. snow.gdshader draws the snow that is its own mesh with it,
 // clay.gdshader and clay_vista.gdshader the snow painted into a clay model's map (`clay_snow`), so there is one snow whatever it lies on.
-global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door (SnowLook sets it once a frame)
+global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door, w: daylight 0..1 (SnowLook sets it once a frame)
 global uniform mat4 snow_inn_inv;                  // world -> the inn's own coordinates (the windows are in them)
 global uniform sampler2DArray snow_trail;   // 64 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
@@ -272,6 +272,7 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	float grain = gn.x;
 	float fresh = snow_state.x, wind_k = snow_state.y, crusted = snow_state.z;
 	rip_k *= 0.95 - 0.75 * fresh * (1.0 - wind_k) + 1.1 * wind_k * wind_k + 0.7 * crusted;   // new snow buries the ripples, wind cuts them again
+	rip_k *= 1.0 + 0.8 * snow_lit.w * (1.0 - 0.6 * wind_k);   // the sun is so bright that the moon's ripples do not show under it: the ground was one flat white
 	// 1.0's snow textures (snowTextures): sRGB .9-1 crust tinted (.97, .985, 1), or .93-1 powder; in linear light about .85
 	vec3 crust = (0.9 + grain * 0.1) * vec3(0.97, 0.985, 1.0);
 	crust = pow((crust + 0.055) / 1.055, vec3(2.4));
@@ -359,7 +360,7 @@ vec3 snow_glow(vec3 alb, vec3 sw, float up) {
 vec3 snow_light(float nl, float atten, vec3 color) {
 	float wrap = clamp((nl + 0.3) / 1.3, 0.0, 1.0);   // the terminator sinks into the snow
 	float core = clamp(nl, 0.0, 1.0);
-	vec3 into = mix(vec3(0.6, 0.76, 1.0), vec3(1.02, 1.0, 0.97), core);   // where it only wraps, the light comes back cold blue; full on, a hair warm
+	vec3 into = mix(vec3(0.6, 0.76, 1.0), mix(vec3(1.02, 1.0, 0.97), vec3(1.05, 0.99, 0.9), snow_lit.w), core);   // where it only wraps, the light comes back cold blue; full on, a hair warm, by day more: the shade beside it is blue
 	return wrap * 0.82 * into * atten * color / PI;   // the wrap adds light at grazing angles: keep the moonlit yard as dim as 1.0
 }
 
