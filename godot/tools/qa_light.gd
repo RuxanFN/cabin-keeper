@@ -6,7 +6,7 @@ extends Node
 ## `far`: the haze and the fog: over the valley, the yard and up the road, by hour and weather, in one sheet (`far.png`);
 ## `looks`: the inn, yard, road and town at set hours; `walk`: along the drive, a picture every 2 m; `car`: getting in and driving off, every slow frame.
 
-const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0}
+const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0, "three": 15.0}
 const LOOKS := [   # name, eye, target (the inn's space), hours
 	["room_hearth", Vector3(1.6, 1.6, 1.9), Vector3(-0.4, 1.1, -2.6), ["night", "noon"]],
 	["room_table", Vector3(1.0, 1.65, -1.2), Vector3(-3.0, 1.0, 1.6), ["night", "noon"]],
@@ -14,8 +14,8 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["broom", Vector3(2.0, 1.5, 1.7), Vector3(2.9, 1.0, 2.9), ["night"]],
 	["broom_top", Vector3(2.45, 1.75, 2.35), Vector3(2.89, 1.3, 2.93), ["night"]],
 	["porch", Vector3(-2.5, 1.7, 9.5), Vector3(2, 1.4, 3.5), ["night", "dusk"]],
-	["yard", Vector3(9, 1.9, 17), Vector3(1, 1.9, 4), ["night", "dusk", "dawn", "noon"]],
-	["woods", Vector3(-3, 1.7, 12), Vector3(-16, 3.0, 22), ["night", "dusk", "noon"]],
+	["yard", Vector3(9, 1.9, 17), Vector3(1, 1.9, 4), ["night", "dusk", "dawn", "noon", "three"]],
+	["woods", Vector3(-3, 1.7, 12), Vector3(-16, 3.0, 22), ["night", "dusk", "noon", "three"]],
 	["drive", Vector3(3, 1.7, 14), Vector3(5, 1.0, 40), ["night", "dusk", "noon"]],
 ]
 

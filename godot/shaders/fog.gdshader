@@ -23,7 +23,7 @@ void fragment() {
 	// hour the haze toward the sun scatters its warm light, so the sunset glow is a soft gradient and not a flat brown wash
 	float thin = mix(1.0, exp(-max(wp.y - 3.0, 0.0) * 0.012), 0.8);
 	// fair weather: only air, from 160 m on and never much, so the valley's far side sits back a little and nothing near you greys
-	float air = min(1.0 - exp(-pow(max(-vp.z - 160.0, 0.0) / 620.0, 1.4)), 0.34) * thin;
+	float air = min(1.0 - exp(-pow(max(-vp.z - 160.0, 0.0) / 620.0, 1.4)), 0.22) * thin;
 	float gold = clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0);
 	vec3 col = ck_fog.rgb;
 	float l = dot(col, vec3(0.3, 0.55, 0.15));

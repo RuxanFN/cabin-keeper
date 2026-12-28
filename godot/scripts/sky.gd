@@ -32,6 +32,7 @@ const HEMI_GROUND := Color(0x1b120cff)
 const I2E := 1.0 / PI
 ## The day look: how much more sun, how much of the sky's fill is left, and its colour. All of it fades out with the sun (`day_k`).
 const DAY_SUN := 2.4
+const DAY_NOON := 1.7                   ## less of it with the sun overhead, or flat snow washes out
 const DAY_FILL := 1.0
 const DAY_SHADE := Color(0x94c0e8ff)   ## greener than HEMI_DAY: a warm sun and a violet-blue sky add up to pink snow
 const DAY_LOW := Color(0xffdca6ff)      ## SUN_LOW by the day look
@@ -75,7 +76,7 @@ var _tree: OmniLight3D
 var _pantry: OmniLight3D
 var _entry: OmniLight3D
 var _fog_density := 0.03
-var _yard := 0.0    ## 1 with the camera out of doors, eased
+var _yard := 0.0    ## 1 with the camera out of doors (not in the cabin, nor under a town roof), eased
 var _mist := 0.0    ## the weather's fog (mist.gdshaderinc), 0 to 1, eased
 var road_k := 0.0   ## 0 at the inn, 1 well out on the road (by the camera's distance from the inn)
 var ride_k := 0.0   ## 1 on the ride in: its dusk is blue and peach, not violet and pink
@@ -268,7 +269,7 @@ func _fog_step(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var cam := get_viewport().get_camera_3d()
 	var out: bool = on_title or n.is_empty() or n.get("doorOpen", false) or (cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z))
-	_yard = lerpf(_yard, 1.0 if cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z) else 0.0, 1.0 - pow(0.05, dt))
+	_yard = lerpf(_yard, 1.0 if cam != null and not Sfx._roofed and Fire.outside_at(cam.global_position.x, cam.global_position.z) else 0.0, 1.0 - pow(0.05, dt))
 	var foggy: bool = n.get("event", "") == "fog"
 	var tgt := (0.025 * lerpf(1.0, ROAD_FOG, road_k) + Fire.storm() * 0.055 * lerpf(1.0, 0.5, road_k) + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
 	_fog_density = lerpf(_fog_density, tgt, 1.0 - pow(0.05, dt))
@@ -358,7 +359,7 @@ func update_sky(t: float) -> void:
 		road_k = smoothstep(ROAD_NEAR, ROAD_FAR, cam.global_position.distance_to((inn if inn else host_node()).global_position))
 	var sy := sun_direction(h).y
 	ride_k = 1.0 if GameState.arriving else 0.0
-	day_k = smoothstep(0.0, 0.18, sy) * ride_k
+	day_k = smoothstep(0.0, 0.18, sy) * maxf(ride_k, _yard * (1.0 - cl * 0.7))   # out of doors only: the snow's light must not flood the rooms
 	var high := smoothstep(0.15, 0.45, sy)
 	top = top.lerp(DAY_TOP.srgb_to_linear(), high)
 	hor = hor.lerp(DAY_HOR.srgb_to_linear(), high)
@@ -397,7 +398,7 @@ func update_sky(t: float) -> void:
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)
 	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
 	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
-	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7) * lerpf(1.0, DAY_SUN, day_k)   # a stronger low sun: long, crisp shadows across the snow
+	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7) * lerpf(1.0, lerpf(DAY_SUN, DAY_NOON, smoothstep(0.6, 0.9, sy)), day_k)   # a stronger low sun: long, crisp shadows across the snow
 	var use_sun := s_i > m_i
 	var dir := sun_dir if use_sun else moon_dir
 	if dir.y < 0.08:

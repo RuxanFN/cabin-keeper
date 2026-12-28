@@ -264,7 +264,7 @@ void sky() {
 		vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
 		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3 * (1.0 - uAurora), 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
 		col = col * (1.0 - cl.a) + cl.rgb;
-		col = mix(col, uMist.rgb, uMist.a * mix(0.86, 0.98, exp(-max(v.y - 0.04, 0.0) * 4.5)));
+		col = mix(col, uMist.rgb, uMist.a * mix(0.62, 0.8, exp(-max(v.y - 0.04, 0.0) * 4.5)));
 		COLOR = col;
 	}
 }
