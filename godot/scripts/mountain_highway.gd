@@ -7,6 +7,7 @@ extends Node3D
 ## Pictures: `-- --road --highway-shots <dir>`, with --hour and --event fog.
 
 const MODEL := preload("res://assets/models/mountain_highway.glb")
+const ASPHALT := preload("res://assets/models/town_ground_AsphaltAlbedo.webp")
 const LINE := "res://data/highway_line.json"
 const CLAY := preload("res://shaders/clay_vista.gdshader")
 const GLOW := preload("res://shaders/village_glow.gdshader")
@@ -50,6 +51,11 @@ func _build() -> void:
 	clay.render_priority = PRIORITY
 	clay.set_shader_parameter("haze_k", 0.0)   # no fog on it
 	clay.set_shader_parameter("turned", TURNED)
+	clay.set_shader_parameter("stone", 1.0)   # as on the train's bridge
+	clay.set_shader_parameter("stone_tex", ValleyTrain.STONE)
+	clay.set_shader_parameter("stone_n", ValleyTrain.STONE_N)
+	clay.set_shader_parameter("asphalt_tex", ASPHALT)
+	clay.set_shader_parameter("palette", 24.0)
 	glass.shader = GLOW
 	glass.render_priority = PRIORITY
 	bulbs.shader = BULB
@@ -138,6 +144,7 @@ func _shots(dir: String) -> void:
 		["e_spur.png", side.call(299, 48.0, 8.0), side.call(320, 0.0, 0.0), 14.0],
 		["e_traffic.png", side.call(120, 42.0, 9.0), side.call(150, 0.0, 0.0), 15.0],
 		["f_edge.png", side.call(150, 9.0, 2.2), side.call(153, 5.0, 0.3), 16.0],
+		["h_fence.png", side.call(150, 2.4, 1.7), side.call(152, 5.0, 0.8), 17.0],
 		["g_deck.png", side.call(150, 0.0, 3.0), side.call(166, 0.0, 1.0), 18.0],
 	]
 	add_child(shots)

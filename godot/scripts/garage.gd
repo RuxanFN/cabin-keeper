@@ -8,7 +8,7 @@ extends Node3D
 const PANELS := 5
 const CAR_OPENS := 9.0     ## m from the doorway a driven wagon opens it
 const UNDER := 0.8         ## m either side of the door it won't come down on the keeper
-const CLEAR := 2.4         ## m of the doorway's middle that a parked wagon holds it open, so it never comes down on her
+const CLEAR := 2.8         ## m of the doorway's middle that a parked wagon holds it open, so it never comes down on her
 const SPEED := 1.6         ## m/s the door runs
 const INSIDE := Vector2(0.9, 1.3)   ## how far off the spot's middle still counts as parked (across, along)
 const WORK := 2.2          ## s the screen is dim while Dell works

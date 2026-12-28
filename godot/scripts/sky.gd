@@ -23,7 +23,6 @@ const ROAD_NEAR := 40.0       ## metres from the inn where the road look starts.
 const ROAD_FAR := 110.0       ## ...and where it is full
 const ROAD_FOG := 0.16        ## fog density factor out on the road
 const GOLD_LIGHT := Color(0xff8f4cff)
-const GOLD_SKY := Color(0xf58a78ff)    ## the horizon at golden hour
 const GOLD_TOP := Color(0x6a62b4ff)    ## pink-blue high up
 const HEMI_NIGHT := Color(0x34446aff)
 const HEMI_DAY := Color(0xa8c0deff)
@@ -31,6 +30,21 @@ const HEMI_GROUND := Color(0x1b120cff)
 ## Godot light energy per three.js intensity: a Godot light gives energy * albedo, a three.js r160 light intensity * albedo / PI
 ## (ambient the same). Omni falloff is three's exactly with range = distance and attenuation = decay. tools/render_calib.gd measures it.
 const I2E := 1.0 / PI
+## The day look: how much more sun, how much of the sky's fill is left, and its colour. All of it fades out with the sun (`day_k`).
+const DAY_SUN := 2.4
+const DAY_NOON := 1.7                   ## less of it with the sun overhead, or flat snow washes out
+static var day_reach := 120.0            ## m the sun's shadows reach out of doors by day, on High: past the last one, trees and houses float on the snow
+const DAY_FILL := 1.0
+const DAY_SHADE := Color(0x94c0e8ff)   ## greener than HEMI_DAY: a warm sun and a violet-blue sky add up to pink snow
+const DAY_LOW := Color(0xffdca6ff)      ## SUN_LOW by the day look
+const DAY_GOLD := Color(0xffb866ff)     ## the low sun: honey, not the road's orange
+const DAY_GOLD_SKY := Color(0xffc894ff) ## and its horizon, peach where GOLD_SKY is pink
+const DAY_GOLD_TOP := Color(0x5f8fd0ff) ## and blue overhead where GOLD_TOP is violet
+const DAY_TOP := Color(0x3f86d0ff)       ## a clear winter sky while the sun is high
+const DAY_HOR := Color(0xbcdcf4ff)       ## and its horizon, which the far haze takes: tan there turned the mountains beige
+const DAY_HIGH := Color(0xffe6bcff)      ## SUN_HIGH by the day look: warm against the blue shade
+const RIDE_DUSK := Color(0xc8c4c8ff)     ## HEMI_NIGHT at the ride's dusk: in its deep blue the snowfields looked like a lake
+const DAY_BOUNCE := 0.3                 ## of the light that falls on the snow, how much comes back up: without it the train was black
 const SPILL_AT := Vector3(-1.9, 1.35, 4.0)   ## the front window's light on the porch, in the inn's space (1.0 windowSpill)
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 const PORCH_AT := Vector3(2.85, 1.9, 4.4)     ## 1.0 porchLight (z 3.7), as inn.tscn's: half a metre off the logs it striped them hot
@@ -63,7 +77,11 @@ var _corner: OmniLight3D
 var _pantry: OmniLight3D
 var _entry: OmniLight3D
 var _fog_density := 0.03
+var _yard := 0.0    ## 1 with the camera out of doors (not in the cabin, nor under a town roof), eased
+var _mist := 0.0    ## the weather's fog (mist.gdshaderinc), 0 to 1, eased
 var road_k := 0.0   ## 0 at the inn, 1 well out on the road (by the camera's distance from the inn)
+var ride_k := 0.0   ## 1 on the ride in: its dusk is blue and peach, not violet and pink
+var day_k := 0.0    ## the day look (2026-12-28), 0 by night to 1 with the sun up: a stronger sun, bluer shade, a cleaner picture
 var gold := 0.0     ## golden-hour amount (the sun low), 0 to 1
 var _hour_hand: Node3D
 var _min_hand: Node3D
@@ -252,10 +270,18 @@ func _fog_step(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var cam := get_viewport().get_camera_3d()
 	var out: bool = on_title or n.is_empty() or n.get("doorOpen", false) or (cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z))
+	_yard = lerpf(_yard, 1.0 if cam != null and not Sfx._roofed and Fire.outside_at(cam.global_position.x, cam.global_position.z) else 0.0, 1.0 - pow(0.05, dt))
 	var foggy: bool = n.get("event", "") == "fog"
 	var tgt := (0.025 * lerpf(1.0, ROAD_FOG, road_k) + Fire.storm() * 0.055 * lerpf(1.0, 0.5, road_k) + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
 	_fog_density = lerpf(_fog_density, tgt, 1.0 - pow(0.05, dt))
 	RenderingServer.global_shader_parameter_set("ck_fog", Vector4(hor.r, hor.g, hor.b, _fog_density))
+	var thick := 0.0 if on_title else maxf(1.0 if foggy else 0.0, smoothstep(0.6, 1.0, Fire.storm()) * 0.55)
+	_mist = lerpf(_mist, thick, 1.0 - pow(0.05, dt))
+	var grey := hor.r * 0.3 + hor.g * 0.55 + hor.b * 0.15   # the hour's own light with the colour washed out: never a glowing wall
+	var night := 1.0 - smoothstep(-0.2, 0.1, sun_dir.y)   # by night it holds the moonlight: a dim blue, a little paler than the woods in it
+	var m := Vector4(grey * 0.78 + 0.013 * night, grey * 0.85 + 0.024 * night, grey * 0.97 + 0.062 * night, _mist if _mist > 0.004 else 0.0)
+	RenderingServer.global_shader_parameter_set("ck_mist", m)
+	_mat.set_shader_parameter("uMist", m)
 
 
 func _process(dt: float) -> void:
@@ -333,10 +359,15 @@ func update_sky(t: float) -> void:
 	if cam != null:
 		road_k = smoothstep(ROAD_NEAR, ROAD_FAR, cam.global_position.distance_to((inn if inn else host_node()).global_position))
 	var sy := sun_direction(h).y
+	ride_k = 1.0 if GameState.arriving else 0.0
+	day_k = smoothstep(0.0, 0.18, sy) * maxf(ride_k, _yard * (1.0 - cl * 0.7))   # out of doors only: the snow's light must not flood the rooms
+	var high := smoothstep(0.15, 0.45, sy)
+	top = top.lerp(DAY_TOP.srgb_to_linear(), high)
+	hor = hor.lerp(DAY_HOR.srgb_to_linear(), high)
 	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k
 	if gold > 0.0:   # warm horizon, pink-blue overhead (fog and far peaks take the horizon colour)
-		hor = hor.lerp(GOLD_SKY.srgb_to_linear() * 1.05, gold * 0.5)
-		top = top.lerp(GOLD_TOP.srgb_to_linear(), gold * 0.45)
+		hor = hor.lerp(DAY_GOLD_SKY.srgb_to_linear() * 1.05, gold * 0.5)
+		top = top.lerp(DAY_GOLD_TOP.srgb_to_linear(), gold * 0.45)
 	if road_k > 0.0:   # night: the horizon lifts a little so ridges read against it
 		hor = hor.lerp(hor * 1.9 + Color(0.02, 0.03, 0.06, 0.0), road_k * (1.0 - gold) * (1.0 - smoothstep(0.0, 0.3, sy)))
 	# overcast: the sky goes to a flat grey of the same brightness
@@ -354,7 +385,8 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uGlow", Vector3(1.0, 0.55, 0.32) * glow)
 	_mat.set_shader_parameter("uPhase", NightClock.moon_phase())
 	_mat.set_shader_parameter("uCloud", cl)
-	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.4)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
+	_mat.set_shader_parameter("uDay", high * (1.0 - cl))
+	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.75)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
 	_mat.set_shader_parameter("uTimeS", t)
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
 	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
@@ -367,32 +399,39 @@ func update_sky(t: float) -> void:
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)
 	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
 	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
-	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7)   # a stronger low sun: long, crisp shadows across the snow
+	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7) * lerpf(1.0, lerpf(DAY_SUN, DAY_NOON, smoothstep(0.6, 0.9, sy)), day_k)   # a stronger low sun: long, crisp shadows across the snow
 	var use_sun := s_i > m_i
 	var dir := sun_dir if use_sun else moon_dir
 	if dir.y < 0.08:
 		dir = Vector3(dir.x, 0.08, dir.z).normalized()   # never quite along the ground: the shadows stay sane
 	sun.look_at_from_position(dir * 30.0, Vector3.ZERO, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 	# three.js lerps its colours in linear light
-	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear(), gold).linear_to_srgb() if use_sun else MOON_LIGHT
+	sun.light_color = SUN_LOW.srgb_to_linear().lerp(DAY_LOW.srgb_to_linear(), day_k).lerp(SUN_HIGH.srgb_to_linear().lerp(DAY_HIGH.srgb_to_linear(), day_k), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear().lerp(DAY_GOLD.srgb_to_linear(), day_k), gold).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
 	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E * (1.0 if use_sun else 1.0 + road_k * 0.7)   # the moon is brighter out on the road
+	if not on_title and not GameState.arriving and Quality.pick("q_shadow") == 2:   # those two set their own
+		var far := lerpf(45.0, day_reach, day_k if use_sun else 0.0)
+		sun.directional_shadow_max_distance = far
+		sun.directional_shadow_split_1 = lerpf(8.1, 16.0, inverse_lerp(45.0, 120.0, far)) / far   # the sharp part near you stays near you
 	# a low sun through the windows draws shafts in the room's dust; high sun draws none. By night a bright moon draws faint
 	# cold beams, only while the keeper is inside (lit, the yard's thin haze would turn milky)
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
 	var indoors := inn != null and cam != null and not Fire.outside_at(inn.to_local(cam.global_position).x, inn.to_local(cam.global_position).z)
 	var beam_to := 0.0 if use_sun or not indoors else m_up * (1.0 - cl) * (0.4 + 0.6 * NightClock.moon_illum())
 	_moon_beam = move_toward(_moon_beam, beam_to, get_process_delta_time() * 0.5)
-	sun.light_volumetric_fog_energy = low * 4.0 + _moon_beam * 3.0
+	sun.light_volumetric_fog_energy = low * lerpf(4.0, 1.0, _yard) + _moon_beam * 3.0   # shafts for the room; outdoors that much turned the near pines tan
 	if _room_air:
 		_room_air.density = 0.05 * low + 0.035 * _moon_beam
 		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
 		_motes.emitting = _room_fv.visible
-	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
-	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5) * hemi
+	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9) * lerpf(1.0, DAY_FILL, day_k)
+	var ht := HEMI_NIGHT.srgb_to_linear().lerp(RIDE_DUSK.srgb_to_linear(), ride_k * smoothstep(-0.2, 0.0, sun_dir.y)).lerp(HEMI_DAY.srgb_to_linear().lerp(DAY_SHADE.srgb_to_linear(), day_k), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5 * (1.0 - ride_k)) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
+	var fall := sun.light_color.srgb_to_linear() * (sun.light_energy * maxf(sun_dir.y, 0.0)) + ht   # what falls on flat snow
+	hg = hg.lerp(fall * DAY_BOUNCE, day_k)
 	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))
 	_mat.set_shader_parameter("uHemiGround", Vector3(hg.r, hg.g, hg.b))
+	env.glow_hdr_threshold = lerpf(0.9, 2.5, day_k)   # sunlit snow is not a lamp
 	# falling snow is unshaded: give it the hour's light, squeezed (snow still reads at night), never darker than a moonless grey-blue
 	var key := sun.light_color.srgb_to_linear() * sun.light_energy * 0.55
 	var lit := Color(ht.r + key.r, ht.g + key.g, ht.b + key.b) * (1.0 / 0.8)

@@ -293,6 +293,9 @@ Left: up to 8 `p_image.is_null()` errors at the start and one `finalize` error a
 
 The old code with the render thread was as fast (after loading 13.4 and 13.1, 71 and 69 frames over 25 ms).
 
+The merged round of 2026-12-28 (train, taxi, keeper and these fixes together), one run each, off / on: hearth 25.9 / 14.5 (the first spot measured, worst frames 81 / 61; the same view on a snowy night 18.6 / 11.9), table 12.0 / 8.0, porch 13.1 / 8.1,
+yard 12.3 / 8.1, woods 14.2 / 8.9; the first minute of a new game, train and taxi included, median 15.4 / 9.2, frames over 25 ms 109 / 93.
+
 **Turning it on for one PC:** make `godot/override.cfg` (not in git) with these lines; Godot reads it at every start. Take it away to turn it off.
 ```
 [rendering]

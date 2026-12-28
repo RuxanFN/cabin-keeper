@@ -14,7 +14,7 @@ const STALK_TILT := 0.13         ## rad the stalk clicks over
 const ARM := 0.25                ## share of full lock the wheel must reach before the stalk can cancel itself
 const CANCEL := 0.07             ## ... and how near the middle it comes back to cancel
 const AMBER := Color(1.0, 0.58, 0.16)
-const CORNERS := [Vector3(-0.66, 0.5, -1.92), Vector3(0.66, 0.5, -1.92), Vector3(-0.66, 0.62, 1.94), Vector3(0.66, 0.62, 1.94)]   ## car-local, front then back
+const CORNERS := [Vector3(-0.73, 0.74, -1.98), Vector3(0.73, 0.74, -1.98), Vector3(-0.86, 0.8, 2.52), Vector3(0.86, 0.8, 2.52)]   ## car-local, front then back
 
 var car: VehicleBody3D
 var signal_dir := 0              ## -1 left, 0 off, 1 right

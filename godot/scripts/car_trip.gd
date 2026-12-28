@@ -2,7 +2,7 @@ class_name CarTrip
 extends Node
 ## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like, which also stops the
 ## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), rattles over bumps and at speed, a door that freezes shut now and then at night, the
-## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (under the hood) and a flat (at the wheel or the spare), each
+## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (under the hood) and a flat (at the wheel), each
 ## put right where you stand by holding E for FIX_T (letting go starts it over), so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
 ## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out, and
 ## the F9 cheat "Break down the car" stalls her on the spot.
@@ -63,9 +63,7 @@ func _ready() -> void:
 	spare.label = func(): return _fix_label("flat", "Hold E: change the flat") if flat >= 0 and not car.driving and not GameState.ui_open else ""
 	spare.used.connect(func(_p): start_fix("flat"))
 	car.add_child.call_deferred(spare)
-	var gate: Node3D = car.get_node("Model").find_child("Gate")
-	spare.cover(car, AABB(Vector3(-0.36, 0.44, 1.95), Vector3(0.72, 0.66, 0.25)), gate)   # the spare on the tail door; the flat itself too (start_flat)
-	_spare = spare
+	_spare = spare   # it covers the flat wheel (start_flat)
 
 
 func _horn_player(n: String) -> AudioStreamPlayer3D:
@@ -74,7 +72,7 @@ func _horn_player(n: String) -> AudioStreamPlayer3D:
 	p.bus = "SFX"
 	p.unit_size = 14.0
 	p.max_db = 0.0
-	p.position = Vector3(0, 0.7, -1.9)   # behind the grille
+	p.position = Vector3(0, 0.88, -1.8)   # behind the grille
 	car.add_child.call_deferred(p)
 	return p
 
@@ -201,7 +199,7 @@ func start_flat(i := -1) -> void:
 	w.wheel_radius = FLAT_RADIUS   # its grip: drive_car's _surfaces takes FLAT_SLIP off it while flat
 	_refresh()
 	Sfx.play("thud", w.global_position, 1.0, 0.7)
-	_note("Thump, thump, thump... a flat tyre. The spare's on the back.")
+	_note("Thump, thump, thump... a flat tyre. The spare's under the bed.")
 
 
 func _thump(dt: float) -> void:
@@ -250,7 +248,7 @@ func _fix(dt: float) -> void:
 	else:
 		var w: VehicleWheel3D = car._wheels[flat]
 		w.wheel_radius = _flat_keep.r
-		_spare.boxes.resize(1)
+		_spare.boxes.clear()
 		flat = -1
 		Sfx.play("thud", w.global_position, 0.6, 1.1)
 		_note("Spare's on. Good as new, nearly.")
