@@ -20,6 +20,7 @@ uniform vec4 uRocks = vec4(0.0, -50.0, 0.0, -50.0);
 uniform vec2 uRockR = vec2(0.1, 0.1);
 uniform vec4 uRings[6];
 global uniform vec4 ck_fog;   // 1.0 WATER_MAT has fog:true; transparent, so it fogs itself (see fog.gdshader)
+#include "mist.gdshaderinc"
 varying vec3 vW;
 varying vec3 vCam;   // the camera in the pond's own space (the cabin's coordinates)
 
@@ -112,6 +113,7 @@ void fragment() {
 	col *= mix(0.55, 1.0, smoothstep(0.0, 0.14, rd));
 	col = mix(col, vec3(0.09, 0.11, 0.13), (1.0 - smoothstep(0.0, 0.025, abs(rd - 0.01))) * 0.5);
 	float fk = ck_fog.a * max(-VERTEX.z - 320.0, 0.0);   // clear up close, like fog.gdshader: a foggy night greyed the water out
-	ALBEDO = mix(col, ck_fog.rgb, 1.0 - exp(-fk * fk));
+	vec4 veil = misted(vec4(ck_fog.rgb, 1.0 - exp(-fk * fk)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
+	ALBEDO = mix(col, veil.rgb, veil.a);
 	ALPHA = mix(0.86, 1.0, max(F, lip));
 }

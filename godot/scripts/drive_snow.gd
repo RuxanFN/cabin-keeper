@@ -136,7 +136,7 @@ func _fall(dt: float) -> void:
 		cleared_paid = false
 		if not n.get("driveNote", false):
 			n["driveNote"] = true
-			get_tree().call_group("hud", "note", "Snow is filling in the lane. Plow it with the wagon, or dig it out with the shovel.")
+			get_tree().call_group("hud", "note", "Snow is filling in the lane. Plow it with the truck, or dig it out with the shovel.")
 
 
 ## Take `amount` off the length at z (and half off its neighbours when `spread`).

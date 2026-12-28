@@ -16,6 +16,7 @@ global uniform float snow_cheap;             // 1 on Low (Quality.renderer): one
 
 global uniform vec4 snow_state;             // the weather on it (SnowLook.weather): x fresh, y scoured, z crusted, w powder veils
 global uniform vec4 snow_fire;              // the bonfire (Bonfire): world x, z, how far the snow round it has melted, how wet it is
+global uniform float snow_dunes;            // 1 on the train ride (arrival.gd): the open fields in drifts you can see from far off
 global uniform vec2 snow_blow;              // metres the wind has carried the veils so far
 
 const vec3 SNOW = vec3(0.7913, 0.8308, 0.8963);   // SnowLook.SNOW, linear
@@ -63,6 +64,34 @@ vec2 s_relief(vec2 xz, float scour, float fine, out float rip) {
 		slope += (2.0 * rip * dr * (0.35 + 0.9 * scour) + ds * 0.8 * scour) * fine;
 	}
 	return slope;
+}
+
+// The open fields' big shapes, for the views from the train, where the ripples are too small to see: drifts 25 m apart that climb
+// slowly and drop off sharply in the lee, coming and going in patches; wind-scoured crust between them; long streaks downwind.
+// Gives the slope along x and z, and the snow's colour there.
+vec2 s_dunes(vec2 xz, out vec3 tone) {
+	vec2 across = vec2(-WIND.y, WIND.x);
+	vec2 wr = vec2(dot(xz, WIND), dot(xz, across));
+	vec3 w1 = s_noise_d(wr * vec2(0.011, 0.016) + 21.0);
+	vec3 w2 = s_noise_d(wr * vec2(0.035, 0.05) + 47.0);
+	float f = fract(wr.x * 0.04 + w1.x * 3.2 + w2.x * 0.55);
+	float lee = smoothstep(0.66, 0.76, f) * (1.0 - smoothstep(0.9, 1.0, f));   // the short steep side
+	float crest = smoothstep(0.4, 0.66, f) * (1.0 - smoothstep(0.66, 0.74, f));
+	float on = smoothstep(0.38, 0.62, s_noise(wr * vec2(0.014, 0.021) + 80.0));
+	float side = w1.z * 0.016 * 3.2 + w2.z * 0.05 * 0.55;   // how the crest line bends
+	float up = (0.24 * smoothstep(0.0, 0.3, f) * (1.0 - smoothstep(0.6, 0.7, f)) - 1.0 * lee) * on;
+	vec3 roll = s_noise_d(xz * 0.022 + 60.0);
+	float crust = smoothstep(0.52, 0.6, s_noise(wr * vec2(0.018, 0.045) + 5.0) * 0.7 + s_noise(wr * vec2(0.09, 0.26) + 33.0) * 0.3);
+	float streak = s_noise(wr * vec2(0.05, 0.55) + 14.0) * 0.6 + s_noise(wr * vec2(0.14, 1.3) + 70.0) * 0.4;
+	tone = mix(vec3(1.0), vec3(0.7, 0.81, 0.96), crust * (0.6 + 0.4 * streak));
+	tone *= mix(vec3(1.0), vec3(0.72, 0.83, 0.98), lee * on) * (1.0 + 0.07 * crest * on);
+	tone *= 0.91 + 0.18 * streak;
+	// the land under it, 60-150 m across: swells that catch the sun, blue hollows between them, and here and there a field of fresh snow
+	vec3 swell = s_noise_d(xz * 0.0085 + 11.0);
+	tone *= mix(vec3(0.78, 0.87, 1.0), vec3(1.05, 1.03, 1.0), smoothstep(0.3, 0.68, swell.x));
+	float fresh_k = smoothstep(0.6, 0.72, s_noise(xz * 0.013 + 140.0));
+	tone = mix(tone, vec3(1.06, 1.05, 1.03), fresh_k * 0.7);
+	return (WIND * up + across * (up * side * 12.0)) * (1.0 - 0.8 * fresh_k) + roll.yz * 0.6 + swell.yz * 0.55;
 }
 
 float win_lit(vec3 p, vec3 L, float wall, float c, float hw, float y0, float y1, float along_x, float bars) {
@@ -306,6 +335,12 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	float smooth_t = 1.0 - pressed * 0.8;
 	vec2 sl = -(relief * 0.12 + gn.yz * 0.022 * gfine * (1.2 - 0.5 * fresh + 0.5 * crusted)) * smooth_t;
 	tilt = vec3(sl.x, 0.0, sl.y) + tg;
+	if (snow_dunes > 0.0) {
+		vec3 tone;
+		vec2 du = s_dunes(xz, tone);
+		tilt -= vec3(du.x, 0.0, du.y) * snow_dunes;
+		alb *= mix(vec3(1.0), tone, snow_dunes);
+	}
 	if (trails && !cheap && snow_state.w > 0.01) {
 		float v = snow_veil(w.xz, expose, fw) * (1.0 - smoothstep(60.0, 110.0, distance(w, eye))) * (1.0 - mk);   // none settles on the melted ground
 		alb = mix(alb, SNOW * 1.2, v * 0.9);

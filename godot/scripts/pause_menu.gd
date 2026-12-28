@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends Control
 ## Esc: freezes the game and shows the pause menu on a paper panel (ui/pixel_ui.gd) over a dark wash: "Night N · 10:00 PM",
-## "The fire will wait.", Resume, Settings, Photo mode, Unstuck (unstuck.gd), Guide, Main menu and Quit game. Settings is the shared `SettingsPanel`, every value reading and
+## "The fire will wait.", Resume, Settings, Photo mode, Unstuck (unstuck.gd), Guide, Main menu and Quit game (which asks first). Settings is the shared `SettingsPanel`, every value reading and
 ## writing `GameState.settings`, saved when you resume. Built by the HUD.
 
 var is_open := false
@@ -13,10 +13,12 @@ var sliders: Dictionary:
 var _song: SongSign   ## what is playing, at the top right of the first page
 var _main: Control
 var _settings: Control
+var _quit: Control   ## "Are you sure you want to quit?"
 var _kick: Label
 var _skip_tip: KbdLine   ## only while the first night's list is up
 var _resume: MenuBtn
 var _settings_btn: MenuBtn
+var _quit_btn: MenuBtn   ## the one that really quits
 
 
 func _ready() -> void:
@@ -50,10 +52,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	_skip_tip = KbdLine.new("PxBody")
 	_skip_tip.set_text("{T} skip a job · hold {T} skip the first night")
-	_btn(col, MenuBtn.quiet("Quit game")).pressed.connect(func():
-		close()
-		GameState.save_game()
-		get_tree().quit())
+	_btn(col, MenuBtn.quiet("Quit game")).pressed.connect(_ask_quit)
 	col.add_child(_skip_tip)
 	_settings = _view("Settings")
 	settings_panel = SettingsPanel.new()
@@ -61,6 +60,15 @@ func _ready() -> void:
 	settings_panel.back.connect(show_main)
 	settings_panel.settings_changed.connect(func(_k): pass)
 	_settings_btn.pressed.connect(func(): show_tab("audio"))
+	_quit = _view("")
+	var ask := _column(_quit)
+	ask.add_child(PixelUi.label("Are you sure you want to quit?", "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
+	ask.add_child(PixelUi.gap(4))
+	_quit_btn = _btn(ask, MenuBtn.quiet("Quit"))
+	_quit_btn.pressed.connect(func():
+		close()
+		GameState.save_game()
+		get_tree().quit())
 	show_main()
 	for b in find_children("*", "BaseButton", true, false):   # every button in the menu, Settings and Guide clicks
 		_clicky(b)
@@ -104,7 +112,14 @@ func _btn(col: Control, b: MenuBtn) -> MenuBtn:
 func show_main() -> void:
 	_main.visible = true
 	_settings.visible = false
+	_quit.visible = false
 	_resume.grab_focus.call_deferred()
+
+
+func _ask_quit() -> void:
+	_main.visible = false
+	_quit.visible = true
+	_quit_btn.grab_focus.call_deferred()
 
 
 func show_tab(name: String) -> void:
@@ -159,7 +174,7 @@ func close() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not e.is_action_pressed("ui_cancel"):
 		return
-	if is_open and _settings.visible:
+	if is_open and (_settings.visible or _quit.visible):
 		Sfx.play("ui_back")
 		show_main()
 	elif is_open:

@@ -12,6 +12,7 @@ uniform vec2 uRes = vec2(1280.0, 720.0);
 // and deepens them a touch; a soft S-curve for all. No frost on the screen (Kevin, 2026-12-11).
 uniform float uDusk = 0.0;
 uniform float uNight = 0.0;
+uniform float uDay = 0.0;   // the day look (sky.gd day_k): hardly any grain, light corners, clean colour
 
 float hash(vec2 p) {
 	p = fract(p * vec2(443.897, 441.423));
@@ -22,7 +23,7 @@ void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - 0.5;
 	float r = dot(c, c);
-	vec2 off = c * r * 0.006;
+	vec2 off = c * r * 0.006 * (1.0 - uDay);
 	vec3 col = vec3(texture(screen_tex, uv + off).r, texture(screen_tex, uv).g, texture(screen_tex, uv - off).b);
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, col * vec3(1.06, 0.98, 0.88), uWarm * (1.0 - l) * 0.6);
@@ -36,8 +37,8 @@ void fragment() {
 	vec3 sc = clamp(col, 0.0, 1.0);
 	col = mix(col, sc * sc * (3.0 - 2.0 * sc), 0.12);
 	col = max(col, vec3(0.018, 0.014, 0.016));
-	col *= 1.0 - uVignette * smoothstep(0.12, 0.62, r * 1.6);
+	col *= 1.0 - uVignette * (1.0 - uDay * 0.7) * smoothstep(0.12, 0.62, r * 1.6);
 	float g = hash(floor(uv * uRes / 1.0) + fract(uTime * 7.31) * 91.7) - 0.5;
-	col += g * uGrain * (1.15 - l * 0.6);
+	col += g * uGrain * (1.0 - uDay * 0.8) * (1.15 - l * 0.6);
 	COLOR = vec4(col, 1.0);
 }

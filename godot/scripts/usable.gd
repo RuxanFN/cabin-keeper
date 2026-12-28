@@ -5,7 +5,7 @@ extends Node3D
 ## The player picks by look ray first (1.0 "Interaction"): the Usable whose point (this node, `pick_height` above it) the
 ## crosshair passes within `pick_radius` of wins, so a hearth, a mug and a head can sit close together; nothing aimed
 ## at falls back to the nearest one in range.
-## Something big (the car's hood, its tail door) covers boxes instead (`cover`): looking anywhere on them picks it, nearest first.
+## Something big (the car's hood, its tailgate) covers boxes instead (`cover`): looking anywhere on them picks it, nearest first.
 
 signal used(player: Node3D)
 

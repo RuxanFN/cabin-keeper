@@ -262,6 +262,16 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	menu.settings_panel.back.emit()
 	if Sfx.played.get("ui_press", 0) - ticks0 < 1 or nbtn < 4:
 		return "pause menu click: %d ticks for Settings, %d buttons" % [Sfx.played.get("ui_press", 0) - ticks0, nbtn]
+	var quit_btn: Array = menu._main.find_children("*", "BaseButton", true, false).filter(func(b): return b.text == "Quit game")
+	quit_btn[0].pressed.emit()
+	if not menu._quit.visible or menu._main.visible:
+		return "Quit game did not ask if you are sure"
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	menu._unhandled_input(esc)
+	if menu._quit.visible or not menu._main.visible or not menu.is_open:
+		return "Esc on the quit question did not go back to the pause menu"
 	menu.sliders["sens"].value = 1.7
 	menu.sliders["fov"].value = 80.0
 	menu.sliders["bob"].value = 0.25

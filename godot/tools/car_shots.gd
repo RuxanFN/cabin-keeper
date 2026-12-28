@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --car-shots <existing dir>` saves close-ups of the keeper's car parked at the inn:
-## a turnaround by day, the wheels in their arches, the roof rack, the interior through the glass, the driver's door open
+## a turnaround by day, the wheels in their arches, the bed, the interior through the glass, the driver's door open
 ## as the keeper gets out, and the headlights at night. Writes car_sheet.png (all at half size), then quits.
 ## With `--road --shots <dir2>` as well, it only holds a late-afternoon sky and adds three side shots of the car on the move
 ## (leaning into a bend, on the straight, braking for the bay) while world.gd's road shots run and quit.
@@ -72,35 +72,35 @@ func _ready() -> void:
 	cam.fov = 50
 	add_child(cam)
 	await _shot(cam, car, Vector3(3.6, 1.5, -4.8), Vector3(0, 0.75, 0), "car_front34.png", 1.0)
-	await _shot(cam, car, Vector3(-6.4, 1.1, 0.2), Vector3(0, 0.8, 0.2), "car_side.png")
+	await _shot(cam, car, Vector3(6.4, 1.1, 0.2), Vector3(0, 0.8, 0.2), "car_side.png")
 	await _shot(cam, car, Vector3(-3.6, 2.0, 4.8), Vector3(0, 0.8, 0), "car_rear34.png")
 	await _shot(cam, car, Vector3(3.0, 5.2, 2.6), Vector3(0, 1.0, 0), "car_top.png")
 	await _shot(cam, car, Vector3(-2.0, 0.55, -2.6), Vector3(-0.8, 0.45, -1.2), "car_wheel_front.png")
-	await _shot(cam, car, Vector3(2.2, 0.55, 2.3), Vector3(0.8, 0.45, 1.2), "car_wheel_rear.png")
-	await _shot(cam, car, Vector3(1.6, 2.5, 0.8), Vector3(0, 1.65, 0.6), "car_roof.png")
-	await _shot(cam, car, Vector3(-2.0, 1.35, 0.1), Vector3(0, 1.1, 0.1), "car_interior.png")
-	# PR 147: the engine under the open hood, snow on the glass mid-wipe, crates on the roof, the name on the plate
+	await _shot(cam, car, Vector3(2.2, 0.55, 2.8), Vector3(0.8, 0.45, 1.7), "car_wheel_rear.png")
+	await _shot(cam, car, Vector3(1.9, 2.5, 3.4), Vector3(0, 0.9, 1.5), "car_bed.png")
+	await _shot(cam, car, Vector3(-2.0, 1.6, 0.0), Vector3(0, 1.2, 0.2), "car_interior.png")
+	# PR 147: the engine under the open hood, snow on the glass mid-wipe, crates in the bed, the name on the plate
 	var parts: CarParts = car.parts
 	parts.set_hood(true, true)
-	await _shot(cam, car, Vector3(0.75, 1.75, -2.25), Vector3(0, 0.72, -1.12), "car_engine.png", 1.0)
-	await _shot(cam, car, Vector3(-1.1, 1.35, -1.6), Vector3(0, 0.7, -1.15), "car_engine_side.png")
-	await _shot(cam, car, Vector3(0.42, 1.2, -1.6), Vector3(0.05, 0.74, -1.05), "car_engine_close.png")
+	await _shot(cam, car, Vector3(0.75, 1.95, -2.35), Vector3(0, 0.92, -1.12), "car_engine.png", 1.0)
+	await _shot(cam, car, Vector3(-1.1, 1.6, -1.6), Vector3(0, 0.9, -1.15), "car_engine_side.png")
+	await _shot(cam, car, Vector3(0.42, 1.4, -1.6), Vector3(0.05, 0.94, -1.05), "car_engine_close.png")
 	parts.set_hood(false, true)
 	parts.dust(0.75)
 	parts.sweep_to(0.55)
 	set_process(false)
 	parts.set_process(false)
-	await _shot(cam, car, Vector3(0.7, 2.1, -3.4), Vector3(0, 1.2, -0.6), "car_wipers.png")
-	await _shot(cam, car, Vector3(-0.6, 1.9, 3.3), Vector3(0, 1.2, 1.5), "car_rearwiper.png")
+	await _shot(cam, car, Vector3(0.7, 2.3, -3.4), Vector3(0, 1.4, -0.6), "car_wipers.png")
+	await _shot(cam, car, Vector3(-0.6, 2.1, 3.0), Vector3(0, 1.4, 0.8), "car_rearglass.png")
 	parts.set_process(true)
 	set_process(true)
 	GameState.g.carCargo = 2
-	parts.place_roof()
-	await _shot(cam, car, Vector3(1.8, 2.7, 2.9), Vector3(0, 1.7, 1.0), "car_roof_crates.png")
+	parts.place_crates()
+	await _shot(cam, car, Vector3(1.8, 2.4, 3.6), Vector3(0, 0.9, 1.6), "car_crates.png")
 	parts.name_car("Biscuit")
-	await _shot(cam, car, Vector3(0.5, 0.75, 3.3), Vector3(0, 0.5, 1.9), "car_plate.png")
+	await _shot(cam, car, Vector3(0.5, 0.8, 3.9), Vector3(0, 0.5, 2.5), "car_plate.png")
 	await _shot(cam, car, Vector3(-0.4, 0.75, -3.4), Vector3(0, 0.5, -1.9), "car_plate_front.png")
-	await _shot(cam, car, Vector3(-2.3, 1.6, -1.3), Vector3(-0.7, 1.25, -0.1), "car_door_shut.png")   # the door's window frame meets the A-pillar and gutter
+	await _shot(cam, car, Vector3(-2.3, 1.6, -1.3), Vector3(-0.7, 1.4, 0.0), "car_door_shut.png")   # the door's window frame meets the A-pillar and the roof
 	# getting out: the door swings open, the keeper steps out beside it
 	pl.process_mode = Node.PROCESS_MODE_INHERIT
 	car.interact(pl)
@@ -110,7 +110,7 @@ func _ready() -> void:
 	pl.process_mode = Node.PROCESS_MODE_DISABLED
 	var door: Node3D = car.get_node("Model").find_child("DoorL")
 	await get_tree().create_timer(0.3).timeout
-	var tip := door.global_transform * Vector3(0, 0, 0.84)
+	var tip := door.global_transform * Vector3(0, 0, 1.1)
 	print("CAR exit: keeper %.2f m from the open door's edge, %.2f m from the car's centre" % [Vector2(pl.global_position.x - tip.x, pl.global_position.z - tip.z).length(), pl.global_position.distance_to(car.global_position)])
 	await _shot(cam, car, Vector3(-3.4, 1.7, -2.8), Vector3(-0.8, 0.9, 0.2), "car_door.png", 0.05)
 	await _shot(cam, car, Vector3(-2.3, 1.6, -1.3), Vector3(-0.7, 1.25, -0.1), "car_door_frame.png", 0.02)   # its frame swings with it
@@ -119,6 +119,6 @@ func _ready() -> void:
 	car.interact(pl)   # lights on
 	pl.process_mode = Node.PROCESS_MODE_DISABLED
 	await _shot(cam, car, Vector3(3.8, 1.4, -6.5), Vector3(0, 0.7, -1.0), "car_night.png", 1.5)
-	await _shot(cam, car, Vector3(-2.6, 1.3, 5.6), Vector3(0, 0.8, 1.0), "car_night_rear.png", 0.3)
+	await _shot(cam, car, Vector3(-2.6, 1.5, 6.2), Vector3(0, 0.8, 1.2), "car_night_rear.png", 0.3)
 	_sheet.save_png(dir.path_join("car_sheet.png"))
 	get_tree().quit()

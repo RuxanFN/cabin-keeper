@@ -1,12 +1,13 @@
-# The keeper's car's cabin, built to be sat in (the first-person drive, drive_car.gd / car_cockpit.gd): the lower body
+# The keeper's pickup's cabin, built to be sat in (the first-person drive, drive_car.gd / car_cockpit.gd): the lower body
 # is hollowed into a footwell tub with a carpeted floor, so the seats sit low and the eye lands at a real driver's height
 # behind a painted steel dash (the body's mustard, like old wagons) with a padded leather roll that lifts into a brow over
 # the dials, a walnut fascia, a cream bakelite banjo wheel on its own pivot, a push-button radio, vents, switches, a
-# glovebox, pedals and a gear lever. Cognac leather seats with pleated plaid wool centres and piping, door cards with a
+# glovebox, pedals and a gear lever. A taupe leather bench with pleated plaid wool centres and piping, door cards with a
 # walnut strip, a plaid insert, an armrest, a map pocket and a speaker, a cream cloth headliner, visors, a mirror and a pine
 # air freshener. Soft parts are real rounded surfaces (soft, loft, tube), and leather, wool, walnut, carpet and cloth have
 # painted textures (cabin_tex.py), laid on by cabin_uv. exec'd by build_car.py inside its globals (body, doors, root, cabin,
-# mats, BELT, TOP, HW, DRV, g_front, helpers). Front is +Y.
+# mats, BELT, TOP, HW, DRV, g_front, helpers). Front is +Y. Heights here are the cab's own: build_car.py lowers the truck by CAB
+# while this runs and the engine is put in, then lifts it all onto the frame.
 #
 # Node contract (car_cockpit.gd):
 #   SteerWheel            pivot at the wheel's centre; its local Z (Godot Y) is the column axis, toward the driver.
@@ -81,13 +82,14 @@ CHROME.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value =
 CARPET = textured(mat('CarFloor', 0x5C4636, .95), 'carpet', .22, 1.4, col=0x5C4636)
 textured(LINING, 'cloth', .11, .15, col=0xE0D0B0)
 DASH_PAD = textured(mat('CarDashPad', 0x5E4231, .55), 'leather', .17, .55, col=0x6A4B38)   # dark brown leather
-textured(SEAT, 'leather', .15, .5, col=0xA0633D)                                            # cognac leather
+textured(SEAT, 'leather', .15, .5, col=0x8B7461)                                            # taupe leather
 SEAT.node_tree.nodes.get('Principled BSDF').inputs['Roughness'].default_value = .55
 VINYL = textured(mat('CarDoorCard', 0x8C5433, .6), 'leather', .17, .5, col=0x955A37)
 INSERT = textured(mat('CarSeatWool', 0x9C4A36, .95), 'plaid', .17, 1.0)                       # the seats' and doors' plaid wool
 WALNUT = textured(mat('CarWalnut', 0x7E4C2B, .3), 'walnut', .5, .25, col=0x9A6039, dark=0x54321E)
 MATR = mat('CarMat', 0x2E2A28, .85)
 BAKELITE = mat('CarBakelite', 0xEDD9B0, .28)
+WHEELBLK = mat('CarWheelBlack', 0x1D1B1A, .42)   # the steering wheel's rim and horn hub
 FACE = mat('GaugeFace', 0xF1E4C0, .5)
 NEEDLE = mat('GaugeNeedle', 0xD2482A, .4)
 TICK = mat('GaugeTick', 0x2A2220, .6)
@@ -239,25 +241,20 @@ def strap(name, a, b, w, t, m, n):
     return o
 
 # ---------------------------------------------------------------- the tub: a footwell and floor inside the lower body
-# Narrower behind the doors, so the rear wheel wells (inner face x .66) stay closed.
-for (x, y0, y1) in ((.78, -.70, .56), (.62, -1.70, -.69)):   # they overlap: cuts that only met left a wall across the floor
+REAR_IN = -.776                  # the cab's back wall, inside
+for (x, y0, y1) in ((.78, REAR_IN, .56),):
     c = box('TubCut', (2 * x, y1 - y0, BELT + .2 - FLOOR), (0, (y0 + y1) / 2, (FLOOR + BELT + .2) / 2), None)
     boolean(body, c); kill(c)
-# the cargo bay behind the rear bench, back to the tail door's frame (BAY_Y), under a 5 cm deck that carries the rear glass
-BAY_Y = -1.765
-c = box('BayCut', (1.24, -1.69 - BAY_Y, BELT - .05 - FLOOR), (0, (BAY_Y - 1.69) / 2, (FLOOR + BELT - .05) / 2), None)
-boolean(body, c); kill(c)
-def in_tub(c, n): return abs(c.x) < .785 and BAY_Y - .005 < c.y < .565 and FLOOR - .01 < c.z < BELT + .01
+def in_tub(c, n): return abs(c.x) < .785 and REAR_IN - .005 < c.y < .565 and FLOOR - .01 < c.z < BELT + .01
 def tub_paint():   # build_car.py calls it again after its last cut into the body: a cut mixes up the material slots
-    paint(body, [(CARPET, lambda c, n: n.z > .9 and abs(c.z - FLOOR) < .01 and in_tub(c, n)), (INT, lambda c, n: in_tub(c, n) and not (n.z > .9 and c.z > BELT - .004 and (abs(c.x) > .74 or c.y < GB[2] + .02)))])
+    paint(body, [(CARPET, lambda c, n: n.z > .9 and abs(c.z - FLOOR) < .01 and in_tub(c, n)), (INT, lambda c, n: in_tub(c, n) and not (n.z > .9 and c.z > BELT - .004 and (abs(c.x) > .74 or c.y < REAR_IN)))])
 tub_paint()
 # carpet laid over the floor, up the toe board and the firewall, and over the gearbox tunnel
-cabin.append(box('Carpet', (1.55, 1.25, .006), (0, -.07, FLOOR + .003), CARPET))
-cabin.append(box('CarpetRear', (1.23, .99, .006), (0, -1.193, FLOOR + .003), CARPET))
+cabin.append(box('Carpet', (1.55, .555 - REAR_IN, .006), (0, (.555 + REAR_IN) / 2, FLOOR + .003), CARPET))
 cabin.append(box('ToeBoard', (1.55, .2, .012), (0, .49, FLOOR + .06), CARPET, rot=(math.radians(48), 0, 0)))
 cabin.append(box('Firewall', (1.55, .012, .32), (0, .551, .58), CARPET))
 tun = [(.155 * math.copysign(abs(math.cos(a)) ** .55, math.cos(a)), .1 * math.sin(a) ** .6) for a in (math.pi * k / 18 for k in range(19))]
-cabin.append(loft('Tunnel', [[(x, y, FLOOR + .002 + z * k) for (x, z) in tun] for (y, k) in ((-.68, .6), (-.6, .95), (-.4, 1), (0, 1), (.4, 1.04), (.545, 1.12))], CARPET))
+cabin.append(loft('Tunnel', [[(x, y, FLOOR + .002 + z * k) for (x, z) in tun] for (y, k) in ((-.77, .9), (-.6, .95), (-.4, 1), (0, 1), (.4, 1.04), (.545, 1.12))], CARPET))
 # rubber mats: a raised border, a ribbed field, a heel pad on the driver's
 for x in (DRV - .03, -DRV + .03):
     def ribs(p):
@@ -421,9 +418,9 @@ def rim_loop(a):   # shallow finger grips along the back of the rim, none where 
         lp.append(tuple(u * (RIM_R + math.cos(t) * q) + Vector((0, 0, math.sin(t) * q))))
     return lp
 RS = 200; loops = [rim_loop(k / RS * math.tau) for k in range(RS)]
-wp = [mesh('Rim', [p for lp in loops for p in lp], [(a * 16 + k, a * 16 + (k + 1) % 16, (a + 1) % RS * 16 + (k + 1) % 16, (a + 1) % RS * 16 + k) for a in range(RS) for k in range(16)], BAKELITE),
+wp = [mesh('Rim', [p for lp in loops for p in lp], [(a * 16 + k, a * 16 + (k + 1) % 16, (a + 1) % RS * 16 + (k + 1) % 16, (a + 1) % RS * 16 + k) for a in range(RS) for k in range(16)], WHEELBLK),
       lathe('Hub', (0, 0, 0), (0, 0, 1), [(-.06, 0), (-.06, .028), (-.03, .032), (-.012, .039), (.004, .0415), (.011, .040), (.013, .036), (.013, 0)], CHROME, seg=40),
-      lathe('Horn', (0, 0, 0), (0, 0, 1), [(.01, 0), (.01, .035), (.017, .0345), (.024, .031), (.029, .025), (.031, .0195), (.031, 0)], BAKELITE, seg=40),
+      lathe('Horn', (0, 0, 0), (0, 0, 1), [(.01, 0), (.01, .035), (.017, .0345), (.024, .031), (.029, .025), (.031, .0195), (.031, 0)], WHEELBLK, seg=40),
       torus('HornRing', .0345, .0022, (0, 0, .014), PAINT, seg=40, ring=6),
       lathe('Badge', (0, 0, 0), (0, 0, 1), [(.029, 0), (.029, .0185), (.0325, .018), (.034, .012), (.0345, 0)], STRAP, seg=32),
       torus('BadgeRing', .0185, .0018, (0, 0, .032), BRASS, seg=32, ring=6)]
@@ -457,7 +454,7 @@ cabin += stalk('WiperStalk', WC - N * .13 + Vector((.045, 0, 0)), 1)
 # ---------------------------------------------------------------- seats
 # Bucket seats: a cognac leather shell with raised bolsters, a pleated plaid centre let into it with cream piping round the
 # edge, a shaped back, a headrest close on its posts, chrome runners, a recline lever and a map pocket behind.
-BASE_ROT, BACK_ROT = (math.radians(4), 0, 0), (math.radians(-14), 0, 0)
+BASE_ROT, BACK_ROT = (math.radians(4), 0, 0), (math.radians(6), 0, 0)   # the backs stand nearly upright, a touch back from the wheel
 def seat_base(p):
     q = p.copy(); u, w = p.x / .25, p.y / .25
     if p.z > 0: q.z += .024 * ease((abs(u) - .55) / .3) - .012 * ease((.72 - abs(u)) / .2) - .016 * ease((w - .45) / .55)   # bolsters, the well, the front rolls over
@@ -495,7 +492,7 @@ for x in (DRV, -DRV):
     ps.append(cord('SeatPiping', .334, .438, .03, lambda a, b: (a, b - .015, .0635)))
     ps.append(tube('SeatWelt', [seat_base(Vector((a, b, .02))) for (a, b) in rounded_dense(.503, .503, .05)], .004, PIPING, seg=8, closed=True))
     cabin.extend(placed(ps, MB))
-    MK = euler_m((x, -.59, FLOOR + .43), BACK_ROT)
+    MK = euler_m((x, -.625, FLOOR + .43), BACK_ROT)
     ps = [soft('SeatBack', (.50, .13, .60), (0, 0, 0), SEAT, r=.05, res=.022, fn=seat_back, arc=5)]
     centre = pleated(.30, 5, .014, (1, 1))
     def back_centre(p):
@@ -506,53 +503,36 @@ for x in (DRV, -DRV):
     ps.append(soft('BackPocket', (.34, .022, .22), (0, -.068, -.10), DASH_PAD, r=.01, res=.03, fn=lambda p: Vector((p.x, p.y - .014 * ease((p.z + .02) / .1), p.z)), arc=3))
     ps.append(tube('PocketWelt', flow([(-.166, -.078, .008), (-.08, -.092, .004), (.08, -.092, .004), (.166, -.078, .008)], 6), .0045, SEAT, seg=8))
     cabin.extend(placed(ps, MK))
-    hr_ = lambda p: Vector((p.x * (1 - .14 * ease((p.z + .02) / .1)), p.y + .008 * (1 - (p.x / .14) ** 2), p.z))
-    cabin.append(soft('Headrest', (.28, .095, .15), (x, -.705, 1.237), SEAT, r=.036, res=.022, fn=hr_, rot=(math.radians(-6), 0, 0), arc=5))
-    cabin += placed([tube('HeadrestPiping', [hr_(Vector((a, .034, b))) + Vector((0, .006, 0)) for (a, b) in rounded_dense(.235, .105, .035)], .0034, PIPING, seg=6, closed=True)], euler_m((x, -.705, 1.237), (math.radians(-6), 0, 0)))
-    for sx in (-1, 1):
-        cabin.append(turned('HeadrestPost', (x + sx * .06, -.705, 1.19), (x + sx * .06, -.685, 1.09), [(0, .006), (1, .006)], CHROME, seg=12))
+    # the headrest rides on two chrome posts in the back's own frame, so it always follows its lean
+    hr_ = lambda p: Vector((p.x * (1 - .14 * ease((p.z + .02) / .1)), p.y + .008 * (1 - (p.x / .14) ** 2), p.z)); up = Vector((0, -.004, .402))
+    def hr_at(p): return hr_(p) + up
+    ps = [soft('Headrest', (.28, .095, .15), (0, 0, 0), SEAT, r=.036, res=.022, fn=hr_at, arc=5),
+          tube('HeadrestPiping', [hr_at(Vector((a, .034, b))) + Vector((0, .006, 0)) for (a, b) in rounded_dense(.235, .105, .035)], .0034, PIPING, seg=6, closed=True)]
+    for hx in (-.06, .06): ps += [turned('HeadrestPost', (hx, -.004, .27), (hx, -.004, .36), [(0, .006), (1, .006)], CHROME, seg=12), lathe('HeadrestCollar', (hx, -.004, .292), (0, 0, 1), [(0, 0), (0, .013), (.008, .012), (.011, .008), (.011, 0)], DASH_PAD, seg=16)]
+    cabin.extend(placed(ps, MK))
     lv0 = Vector((x + out * .235, -.16, FLOOR + .06))
     cabin.append(tube('ReclineLever', flow([lv0, lv0 + Vector((out * .024, .03, 0)), lv0 + Vector((out * .03, .13, -.005))], 5), .0055, CHROME, seg=8))
     cabin.append(tube('ReclineKnob', [lv0 + Vector((out * .03, .12, -.005)), lv0 + Vector((out * .03, .155, -.006))], .0105, BAKELITE, seg=12))
     # the belt: webbing down the door pillar from a chrome D-ring, its buckle on a stalk by the console
-    top, low = (out * .70, -.50, 1.30), (out * .71, -.60, FLOOR + .14)
+    top, low = (out * .668, -.722, 1.30), (out * .735, -.725, FLOOR + .14)
     cabin.append(strap('Belt', top, low, .045, .003, WEB, (-out, 0, 0)))
     cabin.append(torus('BeltRing', .024, .004, top, CHROME, rot=(0, math.pi / 2, 0), seg=24, ring=8))
-    cabin.append(lathe('BeltAnchor', (out * .708, top[1], top[2] + .03), (-out, 0, 0), [(-.012, 0), (-.012, .017), (.004, .015), (.008, .009), (.009, 0)], DASH_PAD, seg=20))
-    cabin.append(soft('BeltTongue', (.009, .036, .052), (out * .705, -.585, .74), CHROME, r=.004, res=.1, arc=2))
+    cabin.append(lathe('BeltAnchor', (out * .674, top[1], top[2] + .03), (-out, 0, 0), [(-.012, 0), (-.012, .017), (.004, .015), (.008, .009), (.009, 0)], DASH_PAD, seg=20))
+    cabin.append(soft('BeltTongue', (.009, .036, .052), (out * .722, -.720, .74), CHROME, r=.004, res=.1, arc=2))
     bk = (x - out * .262, -.47, FLOOR + .2)
     cabin.append(turned('BuckleStalk', (bk[0], bk[1] - .03, FLOOR + .06), bk, [(0, .012), (1, .01)], DARK, seg=12))
     cabin.append(soft('Buckle', (.02, .034, .065), (bk[0], bk[1], bk[2] + .03), DARK, r=.007, res=.1, arc=3))
     cabin.append(soft('BuckleButton', (.014, .02, .012), (bk[0], bk[1], bk[2] + .06), STRAP, r=.003, res=.1, arc=2))
-# the rear bench: one leather shell, two pleated plaid seats either side of a plain middle, piped like the front
-REAR_BACK_ROT = (math.radians(-10), 0, 0)
-cabin.append(soft('RearSeatFrame', (1.16, .42, .08), (0, -1.14, FLOOR + .045), DARK, r=.012, res=.4, arc=2))
-MB, MK = euler_m((0, -1.14, FLOOR + .13)), euler_m((0, -1.45, FLOOR + .41), REAR_BACK_ROT)
-def bench_base(p):
+# the bench's middle: the same back carried across behind the console, so from outside it reads as one seat
+MK = euler_m((0, -.625, FLOOR + .43), BACK_ROT)
+def mid_back(p):
     q = p.copy()
-    if p.z > 0: q.z -= .010 * max(ease((.17 - abs(abs(p.x) - .32)) / .04), 0) + .014 * ease((p.y / .24 - .45) / .55)
+    if p.y > 0: q.y += .012 * (pillow((p.x + .13) / .26 * 3) - .4) - .004
     return q
-ps = [soft('RearBase', (1.19, .48, .13), (0, 0, 0), SEAT, r=.045, res=.025, fn=bench_base, arc=5)]
-pk = [soft('RearBack', (1.19, .13, .56), (0, 0, 0), SEAT, r=.045, res=.03, arc=5)]
-for sc in (-.32, .32):
-    ps.append(soft('RearCentre', (.38, .40, .05), (sc, -.01, .047), INSERT, r=.018, res=(.0065, .03, .03), fn=pleated(.38, 6, .015, (2, 1)), arc=3))
-    ps.append(cord('RearPiping', .389, .409, .03, lambda a, b, sc=sc: (sc + a, b - .01, .0625)))
-    pk.append(soft('RearBackCentre', (.38, .04, .38), (sc, .056, -.015), INSERT, r=.016, res=(.0065, .03, .03), fn=pleated(.38, 6, .014, (1, 1)), arc=3))
-    pk.append(cord('RearBackPiping', .389, .389, .03, lambda a, b, sc=sc: (sc + a, .0665, b - .015)))
-pk.append(tube('RearTopPiping', [(-.555, .045, .267), (.555, .045, .267)], .0042, PIPING, seg=8))
-pk.append(stitch('RearBackStitchTop', [(-.54, .065, .212), (.54, .065, .212)], (0, 1, 0), lift=.003, w=.002))
-cabin.extend(placed(ps, MB)); cabin.extend(placed(pk, MK))
-# two belt buckles poking up between the cushion and the back
-for bx in (-.05, .05):
-    cabin.append(strap('RearBeltStub', (bx, -1.36, FLOOR + .16), (bx, -1.33, FLOOR + .245), .03, .004, WEB, (0, 1, 0)))
-    cabin.append(soft('RearBuckle', (.028, .016, .05), (bx, -1.33, FLOOR + .27), CHROME, r=.005, res=.1, arc=2))
-# a folded wool blanket: three layers with round folds, a cream stripe and a fringe
-BLANKET = textured(mat('CarBlanket', 0x3E6B55, .95), 'cloth', .1, .8, col=0x49654F)
-wob = lambda s, x0=0: (lambda p: Vector((p.x, p.y, p.z + .004 * math.sin((p.x + x0) * 13 + s) * math.cos(p.y * 11 + s) - .010 * ease((abs(p.x + x0) / .25 - .6) / .4))))
-bl = [soft('Blanket', (.48 - k * .012, .34 - k * .01, .019), (0, k * .003, k * .0165), BLANKET, r=.0085, res=.03, fn=wob(k), arc=3) for k in range(3)]
-bl += [soft('BlanketStripe', (.022, .325, .0195), (sx, .006, .0342), PIPING, r=.0085, res=.03, fn=wob(2, sx), arc=3) for sx in (-.15, -.11)]
-bl += [tube('BlanketFringe', [(-.228 + k * .0152, -.158, .034), (-.228 + k * .0152 + .002 * math.sin(k * 5), -.185, .026)], .0022, PIPING, seg=5) for k in range(31)]
-cabin.extend(placed(bl, euler_m((.28, -1.12, FLOOR + .203), (0, 0, .25))))
+cabin.extend(placed([soft('MidBack', (.26, .122, .585), (0, -.004, .006), SEAT, r=.045, res=(.008, .03, .03), fn=mid_back, arc=5)], MK))
+# the back wall: a leather panel under the rear glass, a padded sill over it
+cabin.append(plate('BackWall', (1.50, .012, .56), (0, REAR_IN + .007, .705), VINYL, r=.02, rot=(0, 0, math.pi), bev=.003))
+cabin.append(soft('BackSill', (1.50, .050, .040), (0, REAR_IN + .020, .995), DASH_PAD, r=.016, res=.08, arc=4))
 
 # ---------------------------------------------------------------- centre console: gear lever, handbrake, cups, armrest box
 GL0 = (0, .14, FLOOR + .1)
@@ -638,8 +618,7 @@ for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
     # the inside handle: a lever on an oval plate at the front of the insert
     A = Vector((xi(.022), .165, .80))
     dp += [plate('HandlePlate', (.05, .008, .036), A, CHROME, r=.0175, rot=RZ_, bev=.002),
-           tube('HandleLever', flow([A + Vector((-side * .004, 0, 0)), A + Vector((-side * .02, -.008, 0)), A + Vector((-side * .021, -.05, .002)), A + Vector((-side * .014, -.095, .004))], 6), lambda t: .0065 - .001 * t, CHROME, seg=10),
-           turned('LockKnob', (side * .80, -.33, .985), (side * .80, -.33, 1.03), [(0, .007), (.8, .007), (1, .004)], CHROME, seg=12)]
+           tube('HandleLever', flow([A + Vector((-side * .004, 0, 0)), A + Vector((-side * .02, -.008, 0)), A + Vector((-side * .021, -.05, .002)), A + Vector((-side * .014, -.095, .004))], 6), lambda t: .0065 - .001 * t, CHROME, seg=10)]
     # a gathered map pocket
     dp += [soft('DoorPocket', (.03, .42, .165), (xi(.012), -.14, .555), VINYL, r=.012, res=.02, arc=3,
                 fn=lambda p: Vector((p.x - side * (.016 * ease((p.z + .06) / .12) * (1 - (p.y / .21) ** 4) + .0015 * math.sin(p.y * 150) * ease((p.z - .01) / .06)) * (1 if p.x * side < 0 else 0), p.y, p.z))),
@@ -651,22 +630,21 @@ for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
     dp += [torus('SpeakerRib', r_, .0016, S_ + Vector((-side * .005, 0, 0)), CHROME, rot=(0, PI2, 0), seg=30, ring=5) for r_ in (.013, .023, .033, .043)]
     dp += [box('SpeakerBar', (.0025, .11, .003), S_ + Vector((-side * .0045, 0, 0)), CHROME, rot=(a, 0, 0)) for a in (0, PI2)]
     dp.append(stitch('CardStitch', [(xi(.009), .02 + a, .705 + b) for (a, b) in rounded_dense(.755, .495, .04) + rounded_dense(.755, .495, .04)[:1]], n_in, w=.002))
-    o = join(nm + 'Card', dp); smooth_by_angle(o, 38); cabin_uv(o); parent_keep(o, doors[nm])
+    o = join(nm + 'Card', dp)
+    for v in o.data.vertices:   # the door is longer than these were drawn for: from the crank back they are drawn out to its rear edge
+        w_ = o.matrix_world @ v.co
+        if w_.y < .10: w_.y = .10 + (w_.y - .10) * (.10 - DOOR[1] - .024) / (.10 + .376); v.co = o.matrix_world.inverted() @ w_
+    smooth_by_angle(o, 38); cabin_uv(o); parent_keep(o, doors[nm])
 
-# the sides behind the doors: leather quarter panels with a plaid insert, padded sills under the windows
-for sx in (-1, 1):
-    RQ = (0, 0, -sx * PI2)
-    cabin.append(plate('Quarter', (.94, .012, .55), (sx * .612, -1.19, .705), VINYL, r=.02, rot=RQ, bev=.003))
-    cabin.append(plate('PillarLow', (.27, .012, .55), (sx * .770, -.555, .705), VINYL, r=.012, rot=RQ, bev=.003))
-    cabin.append(plate('QuarterEnd', (.15, .012, .55), (sx * .698, -.692, .705), VINYL, r=.008, rot=(0, 0, math.pi), bev=.002))
-    cabin.append(soft('QuarterSill', (.14, .97, .035), (sx * .672, -1.185, .992), DASH_PAD, r=.015, res=.08, arc=4))
-    cabin.append(tube('QuarterBead', [(sx * .604, -1.62, .945), (sx * .604, -.73, .945)], .003, CHROME, seg=8))
+# the pillars behind the doors
+for sx in (-1, 1): cabin.append(plate('PillarLow', (.115, .012, .55), (sx * .770, (DOOR[1] + REAR_IN) / 2, .705), VINYL, r=.012, rot=(0, 0, -sx * PI2), bev=.003))
 
 # a rubber weatherstrip round each front door's opening, on the body: it closes the shut line, which let daylight in
-def strip_x(z): return .757 if z < BELT else g_side(z) - t - .001
+def strip_x(z): return .757 if z < BELT else g_side(z) - .046   # just inside the shell's wall
 for sx in (-1, 1):
-    zt_ = GH_ZT + .002; ring = [(-.396, .445), (-.396, .7), (-.396, .985), (-.396, 1.03), (-.396, 1.2), (-.396, zt_ - .02), (-.376, zt_), (-.2, zt_), (gh_front(zt_) - .02, zt_), (gh_front(zt_ - .02), zt_ - .02),
-                                (gh_front(1.2), 1.2), (gh_front(1.03), 1.03)]
+    zt_ = GH_ZT + .002; yr = DOOR[1] + .004
+    ring = [(yr, .445), (yr, .7), (yr, .985), (yr, 1.03), (yr, 1.2), (yr, zt_ - .02), (yr + .02, zt_), (-.2, zt_), (gh_front(zt_) - .02, zt_), (gh_front(zt_ - .02), zt_ - .02),
+            (gh_front(1.2), 1.2), (gh_front(1.03), 1.03)]
     cabin.append(tube('DoorStrip', [(sx * strip_x(z), y, z) for (y, z) in ring], .0095, SEAL, seg=10))
 
 # ---------------------------------------------------------------- roof: rear-view mirror, sun visors, dome light
@@ -695,10 +673,10 @@ cabin.append(box('VisorStrap', (.022, .172, .003), (DRV + .1, -.095, ROOF_IN - .
 for k in range(3):   # its folds
     cabin.append(box('VisorMap', (.15 - k * .004, .1, .0014), (DRV + .07, -.1 + k * .002, ROOF_IN - .0345 - k * .0015), mat('CarMap', 0xE9DDBE, .9), rot=(0, 0, .08)))
 cabin.append(box('VisorMapRoad', (.004, .1, .0008), (DRV + .05, -.1, ROOF_IN - .0386), mat('CarMapRoad', 0xB0452E, .8), rot=(0, 0, .3)))
-cabin.append(lathe('DomeRim', (0, -.62, ROOF_IN + .002), (0, 0, -1), [(0, 0), (0, .066), (.006, .065), (.01, .058), (.008, .054), (.004, 0)], CHROME, seg=36))
-cabin.append(lathe('DomeLight', (0, -.62, ROOF_IN + .002), (0, 0, -1), [(.004, 0), (.004, .0535), (.012, .05), (.019, .036), (.0225, .018), (.0232, 0)], DOME, seg=36))
+cabin.append(lathe('DomeRim', (0, -.56, ROOF_IN + .002), (0, 0, -1), [(0, 0), (0, .066), (.006, .065), (.01, .058), (.008, .054), (.004, 0)], CHROME, seg=36))
+cabin.append(lathe('DomeLight', (0, -.56, ROOF_IN + .002), (0, 0, -1), [(.004, 0), (.004, .0535), (.012, .05), (.019, .036), (.0225, .018), (.0232, 0)], DOME, seg=36))
 # the headliner's bows: a rolled seam across the cloth over each hoop, and leather grab handles over the doors
-for y in (-.21, -.45, -.80, -1.15, -1.45):
+for y in (-.21, -.45, -.70):
     cabin.append(tube('LiningBow', [(-.6, y, ROOF_IN + .0005), (.6, y, ROOF_IN + .0005)], .0034, LINING, seg=8))
     cabin.append(stitch('LiningSeam', [(-.6, y + .009, ROOF_IN - .0005), (.6, y + .009, ROOF_IN - .0005)], (0, 0, -1), m=mat('CarLiningSeam', 0xA89A80, .9), step=.014, w=.002))
 for sx in (-1, 1):
@@ -739,21 +717,7 @@ tell('TellL', (TX - .0135, face_y(.922) - .023, .922), TURN_TELL[-1], arrow=1)
 tell('TellR', (TX + .0135, face_y(.922) - .023, .922), TURN_TELL[1], arrow=-1)
 tell('TellBeam', (TX, face_y(.95) - .023, .95), BEAM_TELL)
 
-# ---------------------------------------------------------------- the cargo bay behind the rear bench (the trunk)
-# Carpeted floor and side trims, a chrome scuff plate on the sill, four tie-down rings, and the keeper's snow brush lying
-# along the back. TrunkSlot0..3 are where the game lays what you put in (long things lie across the car, +X).
-BAYC = textured(mat('CarBayCarpet', 0x4A3A2E, .95), 'carpet', .22, 1.4, col=0x4A3A2E)
-cabin.append(plump('BayFloor', (1.2, .25, .018), (0, BAY_Y + .005 + .125, FLOOR + .009), BAYC, crown=.002, bevel=.006, cuts=1))
-for sx in (-1, 1):
-    cabin.append(plump('BayTrim', (.025, .25, BELT - .06 - FLOOR - .02), (sx * .604, BAY_Y + .13, (FLOOR + BELT - .06) / 2 + .01), BAYC, crown=.004, bevel=.008, cuts=1))
-    cabin.append(box('BayLight', (.012, .05, .025), (sx * .59, BAY_Y + .2, BELT - .1), DOME, bevel=.004))
-    for ry in (BAY_Y + .05, BAY_Y + .21):
-        cabin.append(box('TieBase', (.03, .022, .006), (sx * .5, ry, FLOOR + .02), CHROME, bevel=.002))
-        cabin.append(torus('TieRing', .014, .0028, (sx * .5, ry, FLOOR + .03), CHROME, rot=(0, math.pi / 2, 0), seg=10, ring=4))
-cabin.append(box('BayDeckLip', (1.22, .05, .02), (0, BAY_Y + .02, BELT - .06), INT, bevel=.005))
-for k in range(4):
-    empty('TrunkSlot%d' % k, ((-.02 if k % 2 == 0 else .02), BAY_Y + (.19 if k < 2 else .115), FLOOR + .02 + (0 if k % 2 == 0 else .07)), root)   # front row (.19), back row (.115, clear of the brush on the door), each with one on top
-
+# ---------------------------------------------------------------- the snow brush
 # the snow brush: a turned beech handle with a ribbed foam grip, a red head with rows of black bristle tufts, and an
 # amber ice scraper on the other end. Its own node (SnowBrush) with named parts, so the game can hide it and hold a copy
 # (BrushGrip is where the mitten closes, toward BrushHead). Built along +X from the scraper end.
@@ -777,7 +741,7 @@ n_ = len(sc_)
 bp.append(mesh('BrushScraper', vs, [tuple(range(n_ - 1, -1, -1)), tuple(range(n_, 2 * n_))] + [(i, (i + 1) % n_, n_ + (i + 1) % n_, n_ + i) for i in range(n_)], BSCR))
 bp.append(turned('BrushCollar', (-.002, 0, 0), (.03, 0, 0), [(0, .016), (1, .014)], BSCR, seg=10))
 for o in bp: parent_keep(o, brush)
-# build_car.py clips it to the inside of the tail door (Gate), so it swings out with the door
+# build_car.py clips it to the inside of the tailgate (Gate), so it drops with it
 
 empty('DriverEye', tuple(EYE), root)
 # ---------------------------------------------------------------- an under-dash tape deck (car_tapes.gd)

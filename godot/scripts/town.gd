@@ -18,6 +18,23 @@ const FALLS_WATER := preload("res://shaders/falls_water.gdshader")
 
 ## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
 const UPLIGHT := Color(1, 0.8, 0.55)
+## The light of the lanterns and sign lamps modelled on the fronts (clay_*.glb: BakeryLamp, PorchFlame...), in each building's own space, its
+## front at z 0: a step out from the wall, so it falls on the wall, the sign and the ground. A pair of lamps shares one. The cinema, the
+## arcade, the gas station, the station and the inn have their own.
+const WALL_LIGHTS := {
+	"Bakery": [Vector3(0, 4.1, 1.2)], "Cafe": [Vector3(0, 4.1, 1.2)], "Burger": [Vector3(-2.3, 2.4, 1.2), Vector3(2.3, 2.4, 1.2)],
+	"Church": [Vector3(-1.4, 2.7, 0.9), Vector3(1.4, 2.7, 0.9)], "Clothing": [Vector3(0, 2.8, 1.3)],
+	"Diner": [Vector3(-3.0, 2.7, 1.2), Vector3(2.5, 2.7, 1.2)], "Doctor": [Vector3(0.9, 2.2, 1.1)],
+	"Fire": [Vector3(-4.0, 2.7, 1.2), Vector3(2.2, 2.5, 1.2)], "Grocery": [Vector3(0, 2.5, 1.4), Vector3(0, 3.9, 1.5)],
+	"Hardware": [Vector3(0, 2.5, 1.0)], "Library": [Vector3(-1.45, 2.6, 1.0), Vector3(1.45, 2.6, 1.0)],
+	"Music": [Vector3(0.2, 4.8, 1.2), Vector3(3.5, 2.3, 1.0)], "Pets": [Vector3(-2.6, 2.6, 1.3), Vector3(2.6, 2.6, 1.3)],
+	"Pizza": [Vector3(0.9, 2.2, 1.1)], "Police": [Vector3(-2.0, 2.6, 2.0), Vector3(2.0, 2.6, 2.0)], "Post": [Vector3(-1.7, 2.1, 1.0)],
+	"Records": [Vector3(0, 2.5, 1.0)], "TownHall": [Vector3(-1.45, 3.1, 1.0), Vector3(1.45, 3.1, 1.0)],
+	"mill": [Vector3(-0.95, 2.1, 0.8)], "boathouse": [Vector3(1.9, 2.5, 0.8)],
+	"house01": [PORCH], "house02": [PORCH], "house03": [PORCH], "house04": [PORCH], "house06": [PORCH],
+	"house08": [PORCH], "house09": [PORCH], "house12": [PORCH], "house14": [PORCH], "house15": [PORCH],
+}
+const PORCH := Vector3(0.85, 2.1, 0.8)   ## the lantern by a house's front door
 
 var zone := false   ## set by world.gd
 var layout := {}
@@ -80,11 +97,41 @@ func _dress() -> void:
 		bl.set_script(LAMP_SCRIPT)
 		bl.late = 0.1
 		e.add_child(bl)
+	_wall_lights()
 	for l in layout.get("signals", []):   # the traffic lights where Main Street meets the square (traffic_signal.gd)
 		var sg := SIGNAL.instantiate()
 		sg.group = int(l.group)
 		sg.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.14, float(l.z)))
 		add_child(sg)
+
+
+## On at dusk with the street lamps (lamp.gd). No shadows, and gone past 75 m, where only the glowing glass shows.
+func _wall_lights() -> void:
+	for k in WALL_LIGHTS:
+		var house := find_child(k, true, false) as Node3D
+		for at: Vector3 in WALL_LIGHTS[k]:
+			var w := Node3D.new()
+			w.name = "WallLight"
+			var model := Node3D.new()
+			model.name = "Model"
+			w.add_child(model)
+			var o := OmniLight3D.new()
+			o.name = "Light"
+			o.light_color = Color(1, 0.76, 0.48)
+			o.light_energy = 1.1
+			o.omni_range = 5.5
+			o.omni_attenuation = 1.2
+			o.light_specular = 0.2
+			o.light_volumetric_fog_energy = 0.4
+			o.distance_fade_enabled = true
+			o.distance_fade_begin = 55.0
+			o.distance_fade_length = 20.0
+			w.add_child(o)
+			w.set_script(LAMP_SCRIPT)
+			w.late = clampf(remap(house.position.x, -20.0, 190.0, 0.0, 0.4), 0.0, 0.4)   # with the street lamps beside it
+			w.add_to_group("wall_lights")
+			w.position = at
+			house.add_child(w)
 
 
 ## A spotlight in each Uplight empty, aimed at the sign's text (both are children of the model's root, so local maths
