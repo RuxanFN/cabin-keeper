@@ -64,7 +64,7 @@ func build(gram: Node3D) -> void:
 	_view = Transform3D(Basis.looking_at(LOOK - EYE), EYE)
 	_disc = gram.find_child("Record", true, false)
 	var label := _disc.find_child("GramDiscLabel*", true, false) as MeshInstance3D
-	_label_mat = (label.get_active_material(0) as StandardMaterial3D).duplicate()
+	_label_mat = label.mesh.surface_get_material(0).duplicate()   # its own plain one: ClayLook has put the shared clay on it
 	label.set_surface_override_material(0, _label_mat)
 	_arm = Node3D.new()
 	_arm.name = "ToneArm"

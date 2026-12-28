@@ -556,6 +556,9 @@ func _check_dress() -> void:
 	bad = (car.brush as CarBrush).check()
 	if bad != "":
 		CheckRun.fail("car snow: " + bad)
+	bad = $Inn.dress.check_inside()
+	if bad != "":
+		CheckRun.fail("cabin inside: " + bad)
 	bad = InnDress.check_outside($Inn/Model)
 	if bad != "":
 		CheckRun.fail("cabin outside: " + bad)
@@ -583,9 +586,9 @@ func _check_stars() -> void:
 
 ## The Blender models (blender/upgrades.py) still carry the nodes and materials the game takes hold of by name.
 func _models_missing() -> String:
-	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
-			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
-			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
+	for w in [["cabin", "Item_kettle", "KettleBody", "Enamel"], ["beds", "Item_bed", "NoColCurtains", "Curtain"], ["beds", "Prop_loft", "LoftLadder", ""], ["beds", "Decor_curtains", "CurtL", "Curtain"], ["beds", "Decor_curtains", "TieL", "Valance"],
+			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["clay_parlour", "Decor_gramophone", "Record", ""],
+			["clay_plant", "Item_bigplant", "NoColLeaves", ""],
 			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
 		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)
@@ -614,7 +617,7 @@ func _check_pass2() -> void:
 	if bad == "":
 		bad = _yard.get_script().check_slices()
 	var stir: CurtainStir = inn.dress.stir
-	if bad == "" and (stir == null or stir.mats.size() != 4 or stir.door == null):   # cloth and dark folds, for the windows and for the loft's own
+	if bad == "" and (stir == null or stir.mats.size() != 2 or stir.door == null):   # the cloth and its darker hem, shared by the windows and the bed
 		bad = "the curtains have no draught shader or no door to watch"
 	if bad == "":
 		var open := stir.door.hinge.rotation.y

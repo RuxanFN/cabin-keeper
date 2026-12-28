@@ -12,8 +12,8 @@ extends Node3D
 
 const HUB := Vector3(.2, 0, .45)
 const BOUNDS := Rect2(-3.62, -2.45, 7.24, 5.3)
-const WP := [Vector3(.2, 0, .45), Vector3(1.25, 0, 1.55), Vector3(-.9, 0, 1.2), Vector3(2.25, 0, -.1), Vector3(-.8, 0, -.2),
-	Vector3(2.45, 0, .55), Vector3(-2.6, 0, .35), Vector3(1.0, 0, -.75)]
+const WP := [Vector3(.2, 0, .45), Vector3(1.25, 0, 1.55), Vector3(-.9, 0, 1.2), Vector3(2.25, 0, -.1), Vector3(-.45, 0, .1),
+	Vector3(2.45, 0, .55), Vector3(-2.6, 0, .35), Vector3(0, 0, -1.4)]
 const BASKET_AT := Vector3(2.62, 0, -2.47)   ## Decor_catbed (InnDress.PLACES), between the stove and the gramophone
 const BASKET_YAW := -.5
 const DOOR_LOOK := Vector3(1.75, .9, 3.0)
@@ -441,10 +441,10 @@ func spots() -> Dictionary:
 	var fire := float(n.get("fire", 70.0))
 	return {
 		"rug": {"p": Vector3(-.2, 0, -1.25), "pose": "sleep", "face": .6, "w": 3.0 if fire > 30.0 else 0.0},
-		"bed": {"p": Vector3(3.25, .62, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
+		"bed": {"p": Vector3(3.25, .64, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
 		"window": {"p": Vector3(-3.87, 1.01, .35), "approach": Vector3(-3.2, 0, .35), "pose": "sit", "face": PI / 2.0, "w": 1.3},
-		"tree": {"p": Vector3(2.4, 0, 1.9), "pose": "sit", "face": -.75, "w": 1.3},
-		"rocker": {"p": Vector3(-1.8, .5, -.7), "approach": Vector3(-1.2, 0, 0), "pose": "sleep", "face": fire_face(-1.8, -.7), "w": .8},
+		"plant": {"p": Vector3(2.4, 0, 1.9), "pose": "sit", "face": -.75, "w": 1.3},
+		"rocker": {"p": Vector3(-1.25, .5, -.6), "approach": Vector3(-.62, 0, .05), "pose": "sleep", "face": fire_face(-1.25, -.6), "w": .8},
 		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
 		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else (5.0 if (bond() >= 2 and not inside()) else 0.0)},
 		"catbed": {"p": BASKET_AT + Vector3(-.02, .222, .14).rotated(Vector3.UP, BASKET_YAW), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},

@@ -206,7 +206,7 @@ func _check_inn_use() -> void:
 			return _use_fail(why)
 		print("CHECK OK (only %s)" % CheckRun.only()[0])
 		return get_tree().quit(0)
-	var chair := inn.to_global(Vector3(-2.75, 0.0, 0.95))
+	var chair := inn.to_global(Vector3(-2.5, 0.0, 0.93))
 	var o := _offer(player, chair + Vector3(0, 0.1, -0.4))
 	if o[0] != "E: sit down":
 		return _use_fail("no sit prompt at the chair (got '%s')" % o[0])

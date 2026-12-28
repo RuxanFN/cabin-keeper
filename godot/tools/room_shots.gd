@@ -20,6 +20,15 @@ func _ready() -> void:
 	GameState.n["handsFree"] = true
 	GameState.g["fishBag"] = ["perch", "trout"]   # the pail stands there only with fish in it
 	inn.find_children("*", "", true, false).filter(func(x): return x.has_method("sync_pail")).map(func(x): x.sync_pail())
+	if not "--asleep" in OS.get_cmdline_user_args():   # the lit, swept room; --asleep: as the first night finds it
+		for j in Wake.JOBS:
+			Wake.inst.do_for_you(j)
+		await get_tree().create_timer(6.0).timeout
+		GameState.n["fire"] = 95.0
+		GameState.g.shelves = null   # every food, not only the first night's
+		get_tree().call_group("cooking", "show_shelves")
+	if "--bare" in OS.get_cmdline_user_args():   # nothing left to cook
+		GameState.g.stock = 0
 	player.global_position = inn.to_global(Vector3(2.0, 0.1, 5.0))
 	player.hands.set_shown(false)
 	for h in get_tree().root.find_children("*", "CanvasLayer", true, false):

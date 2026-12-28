@@ -19,7 +19,7 @@ const DOCK0 := -6.4
 const DOCK1 := -8.05
 const BRAZIER_AT := Vector2(-2.25, -6.7)
 const HUT_AT := Vector2(-1.5, -12.35)   ## the ice-fishing hut upgrade (inn_dress.gd)
-const BUCKET_AT := Vector3(-3.25, 0.0, -2.28)
+const BUCKET_AT := Vector3(-1.60, 0.0, -2.12)
 
 var water: MeshInstance3D
 var water_mat: ShaderMaterial
