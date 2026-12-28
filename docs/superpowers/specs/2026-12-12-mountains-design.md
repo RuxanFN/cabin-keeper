@@ -1,5 +1,7 @@
 # Higher-quality mountains (2.0) — short design
 
+**Replaced 2026-12-28** by mountains traced from Kevin's drawings: godot/README.md, "The mountains".
+
 **Why.** Kevin, 2026-12-12: the far mountains look low quality. Today (before shots, `--road --shots --mtn`): soft white blobs
 with no structure, big smeared facets up close (`m_close`), the snow guessed per pixel by `vista.gdshader` so it smears, and
 a tan/brown cast at golden hour. Keep the cozy low-poly indie vibe; quality over quantity; model them in Blender.

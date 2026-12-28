@@ -4,7 +4,7 @@ extends Node3D
 ## spindrift streaming off the crests in the wind, a fire lookout's lamp, far
 ## cabin windows and a car's lights crawling up a switchback after dark, and now and then an avalanche on a far face, its rumble
 ## arriving late. Alpenglow on the snow is vista.gdshader (ck_alpen), the northern lights sky.gdshader (both set in sky.gd).
-## Everything is placed on the range meshes themselves (road_vista.glb Vista_ridge*), so a rebuilt range carries it along.
+## Everything is placed on the range meshes themselves (ranges.glb), so a rebuilt range carries it along.
 ## Dev: `-- --road --mtn --shot <dir> [--hour 18.3] [--aurora] [--avalanche]` (mountain_road.gd shot_list).
 
 const CLOUD := preload("res://shaders/far_cloud.gdshader")
@@ -45,8 +45,8 @@ func _init(road_: Node3D) -> void:
 
 func _ready() -> void:
 	var meshes := []   # [mesh, transform in road space]: read here, scanned on a worker thread (about 100 ms of vertices)
-	for mi in road.find_children("Vista_ridge*", "MeshInstance3D", true, false):
-		if mi.name in [&"Vista_ridgeP", &"Vista_ridge0", &"Vista_ridge1"]:
+	for mi: MeshInstance3D in road.find_children("Vista_*", "MeshInstance3D", true, false):   # the near hills and the first row
+		if mi.name == &"Vista_ridge0" or (mi.name.begins_with("Vista_peak_") and Vector2(mi.position.x - 50.0, mi.position.z - 330.0).length() < road.FAR_ROW):
 			meshes.append([mi.mesh, road.global_transform.affine_inverse() * mi.global_transform])
 	if meshes.is_empty():
 		return

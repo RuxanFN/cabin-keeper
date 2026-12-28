@@ -25,8 +25,8 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
                         (see 'the high pass'), its snow gallery, its centreline every 2 m and its two pull-outs and summit
   PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot);
                         pond<name> are 1.0 pond.gltf Pond_<name> (shore reeds, stones), cover<name> 1.0 Prop_<name> (verge grass, branches)
-Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rings of 3D low-poly ranges round the whole drive, built from landforms; the shader snows them by slope and gullies),
-Vista_ridgeP (beat 4's closer postcard ridge), Vista_ridgeQ (the high pass's peaks, set on its flank; collider in the game), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
+Also writes <out_dir>/road_vista.glb: Vista_lake (the mountains are build_ranges.py's),
+Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
 import bpy, json, math, os, sys, random
 import numpy as np
@@ -83,7 +83,7 @@ PASS_SADDLE = (-215.0, 310.0)
 def mount(x, z):   # metres the mountain adds to the ground here: the flank, up to the saddle
     return _bump(x, z, PASS_SADDLE[0], PASS_SADDLE[1], 27, 205, 25)
 # its peaks (Kevin, 2026-12-13: "make the mountains match the other mountains"): not terrain bumps (smooth snow domes) but a
-# massif like the far ranges (Vista_ridgeQ, build_mountains.py): a horseshoe of rock and snow round the saddle's west side,
+# ring of them like the far ones (build_ranges.py PASS): a horseshoe of rock and snow round the saddle's west side,
 # PEAK_R out, from bearing PEAK_A[0] round to PEAK_A[1] (x = sin a, z = cos a), set on the flank; mountain_road.gd gives it a collider
 PEAK_R, PEAK_A, PEAK_H = 125.0, (165.0, 375.0), 80.0
 def in_peaks(x, z, pad=0.0):   # under the peaks' massif (its front rises from about PEAK_R - .45 PEAK_H out)
@@ -1368,83 +1368,8 @@ shore = face_up(mesh_of('Vista_shore', sv, sf, mat('ShoreIce', 0xB9D0E2, .3)))
 shore.data.materials.append(ground)
 for p_, m_ in zip(shore.data.polygons, sm_): p_.material_index = m_; p_.use_smooth = True
 vista.append(shore)
-# Far mountains: four rings of real 3D ranges round the whole drive (road and town) plus the closer postcard range for beat 4.
-# Heights and snow come from build_mountains.py (landforms, then ribs and gullies down the fall line, then the snow per vertex);
-# here they become a fine grid, decimated on export into clean low-poly facets that keep their detail on the ridges.
-sys.path.insert(0, HERE)
-import build_mountains as MT
-def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0, base=None, clear=None):
-    # Vertex colour: R = concavity (0 gully, .5 flat, 1 crest), G = height / H, B = snow field (snow above .5), A = deep snow
-    # (1) or wind-scoured (0): read by vista.gdshader.
-    rr = random.Random(seed)
-    cell = H / 45                                          # about 2.8 m on the near ring: ribs and gullies down to ~7 m
-    L = math.radians(a1 - a0) * rad                       # the ring's length along its crest line
-    cols, rows = int(round(L / cell)), int(round(2.4 * H / cell))
-    angs = np.linspace(a0, a1, cols, endpoint=not closed)
-    X = np.radians(angs - a0)[:, None] * rad * np.ones((1, rows))           # along the crest line
-    Y = (np.linspace(-.9, 1.5, rows) * H)[None, :] * np.ones((cols, 1))     # across it: + is further away
-    A_ = np.radians(angs)[:, None]; WX = ctr[0] + np.sin(A_) * (rad + Y); WZ = ctr[1] + np.cos(A_) * (rad + Y)
-    ds_x, ds_y = L / (cols if closed else cols - 1), 2.4 * H / (rows - 1)
-    t_dir = np.stack([np.cos(A_) * np.ones_like(Y), -np.sin(A_) * np.ones_like(Y)], -1)   # along the ring, world (x, z)
-    n_dir = np.stack([np.sin(A_) * np.ones_like(Y), np.cos(A_) * np.ones_like(Y)], -1)    # outward
-    hs = [(math.radians(((a - a0) % 360) if closed else a - a0) * rad, kind) for a, kind in heroes]
-    Z = MT.heights(X, Y, MT.landforms(rr, H, L, closed, hs), H, L, closed, seed)
-    Z += MT.ridged(WX, WZ, H, seed, Z, cell)
-    Z, gl, gf = MT.gullies(Z, WX, WZ, H, cell, t_dir, n_dir, ds_x, ds_y, closed, seed)
-    env = sm(-.9 * H, -.3 * H, Y) * sm(1.5 * H, 1.15 * H, Y)             # front and back roll down under the haze
-    if not closed: env = env * sm(0, H * 1.2, X) * sm(L, L - H * 1.2, X)
-    if clear: env = env * sm(clear['r'] + 8, clear['r'] + 60, np.hypot(WX - clear['x'], WZ - clear['z']))   # off a levelled lot
-    Z = Z * env - (1 - env) * H * .3
-    Z -= 70 * sm(SITES['mine']['r'] + 26, SITES['mine']['r'] + 14, np.hypot(WX - SITES['mine']['x'], WZ - SITES['mine']['z']))   # and under the mine's cavern, 30 m down
-    field, deep, conc = MT.snow(Z, gl, gf, H, ds_x, ds_y, closed, WX, WZ, t_dir, n_dir, seed, H * snow_line, H * .1, bias)
-    R = np.clip(.5 + .35 * gl - .25 * conc, 0, 1)
-    Zw = Z if base is None else Z + base(WX, WZ)                            # set on the ground under it (the pass's peaks)
-    vs = np.stack([WX, -WZ, Zw], -1).reshape(-1, 3)                          # Godot (x, z) -> Blender (x, -z); B()
-    cs = np.stack([R, np.clip(Z / H, 0, 1), field, deep], -1).reshape(-1, 4)
-    k = np.arange(cols if closed else cols - 1)[:, None]; j = np.arange(rows - 1)[None, :]
-    k2 = (k + 1) % cols
-    q0, q1, q2, q3 = k * rows + j, k * rows + j + 1, k2 * rows + j + 1, k2 * rows + j
-    zf = Zw.reshape(-1)
-    hi = (zf[q0] + zf[q2] >= zf[q1] + zf[q3])[..., None]                     # split along the higher diagonal: crests stay one fold
-    t1 = np.where(hi, np.stack([q0, q1, q2], -1), np.stack([q0, q1, q3], -1)).reshape(-1, 3)
-    t2 = np.where(hi, np.stack([q0, q2, q3], -1), np.stack([q1, q2, q3], -1)).reshape(-1, 3)
-    me = bpy.data.meshes.new(name); me.from_pydata(vs.tolist(), [], np.concatenate([t1, t2]).tolist()); me.update()
-    o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(rock)
-    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))      # smooth normals carry the land; the shader facets the light
-    ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-    ca.data.foreach_set('color', cs.astype(np.float32).ravel())
-    me.color_attributes.active_color = ca
-    d = o.modifiers.new('Facets', 'DECIMATE'); d.ratio = .55; d.use_collapse_triangulate = True   # applied on export
-    print('%s: %d x %d grid, %d heroes' % (name, cols, rows, len(hs)))
-    return o
-def aim(ctr, rad, p, d):
-    # the angle round a ring (x = cx + sin a * r, z = cz + cos a * r) where a view from p along d meets it
-    px, pz, dx, dz = p[0] - ctr[0], p[1] - ctr[1], d[0], d[1]; n = math.hypot(dx, dz); dx, dz = dx / n, dz / n
-    b = px * dx + pz * dz; t = -b + math.sqrt(b * b - (px * px + pz * pz - rad * rad))
-    return math.degrees(math.atan2(px + dx * t, pz + dz * t)) % 360
+# The mountains round the drive are build_ranges.py's (ranges.glb); in_peaks() above keeps this ground clear of the pass's.
 RW = (50.0, 330.0)   # the ring's centre: between the inn, the road and the town
-# radius, height, seed, rock colour: near ranges darker, far ones paler (aerial perspective)
-RING = [(560, 125, 11, 0x4F5A6E), (800, 290, 12, 0x5A6680), (1100, 450, 13, 0x67758F), (1500, 680, 14, 0x808EA8)]
-# Hero peaks where the player looks: the lookout's view over the lake, the ridge beat (none on the near ring by the inn:
-# it passes about 230 m behind it, where a hero stands as a wall over the yard)
-look_d = (BASIN[0] - LOOK[0], BASIN[1] - LOOK[1])
-la0 = aim(RW, 560, LOOK, look_d); la1 = aim(RW, 800, LOOK, look_d)
-ra = aim(RW, 800, C[400, :2], C[404, :2] - C[396, :2])
-print('hero aims: lookout %.0f / %.0f, ridge %.0f' % (la0, la1, ra))
-HERO = {0: [(la0, 'horn'), (la0 - 15, 'twin'), (la0 + 16, 'fin')], 1: [(la1 - 28, 'dome'), (ra, 'horn')]}
-SNOWL = {2: .46, 3: .54}   # tall far rings: rock below, or they read as flat white cutouts
-for li, (rad, H, seed, rc) in enumerate(RING):
-    vista.append(massif('Vista_ridge%d' % li, RW, rad, 0, 360, H, seed, mat('Massif%d' % li, rc, .95), True,
-                        HERO.get(li, ()), SNOWL.get(li, .32), .04 if li == 0 else 0.0))
-vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('MassifP', 0x4A566C, .95), False, [(80, 'dome')], .32, .22))   # well snowed: it is seen close
-# the high pass's peaks (PEAK_R): a horn over the north side, two summits over the south, set on the flank (height_at)
-_hb = np.vectorize(lambda x, z: height_at(float(x), float(z))[0])
-vista.append(massif('Vista_ridgeQ', PASS_SADDLE, PEAK_R, PEAK_A[0], PEAK_A[1], PEAK_H, 22, mat('MassifQ', 0x4A566C, .95), False,
-                    [(193, 'horn'), (350, 'twin')], .3, .22, base=lambda X, Z: _hb(X, Z) - 2.0, clear=SITES['mine']))
-# the mine's mountain: a wall of rock round the south and west of its lot, over where the ground sinks into the haze
-MINE_R, MINE_A, MINE_H = 98.0, (232.0, 392.0), 72.0
-vista.append(massif('Vista_ridgeM', (SITES['mine']['x'], SITES['mine']['z']), MINE_R, MINE_A[0], MINE_A[1], MINE_H, 27, mat('MassifM', 0x4A566C, .95), False,
-                    [(285, 'horn'), (345, 'twin')], .3, .16, base=lambda X, Z: np.maximum(_hb(X, Z), SITES['mine']['h'] - 6.0) - 2.0))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
 for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20, 70), (470, -30, 16))):   # the last: thin haze past the treeline   # low: haze at the ranges' feet only
     vs, fs = [], []
