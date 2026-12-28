@@ -10,11 +10,10 @@ for (const name of ['cabin', 'trees', 'furniture', 'decor', 'extras', 'items', '
   fs.copyFileSync(path.join(from, name + '.json'), path.join(to, name + '.gltf'));
   console.log('copied', name + '.gltf');
 }
-// Music tracks and the fireplace loop (title, splash crackle) go to godot/assets/music and godot/assets/sfx.
-for (const [dir, files] of [['music', ['cozy-winter.mp3', 'lofi-winter.mp3', 'winter-morning.mp3']], ['sfx', ['fireplace.mp3']]]) {
-  fs.mkdirSync(path.join(here, '..', 'assets', dir), { recursive: true });
-  for (const f of files) {
-    fs.copyFileSync(path.join(from, dir, f), path.join(here, '..', 'assets', dir, f));
-    console.log('copied', dir + '/' + f);
-  }
-}
+// The fireplace loop (title, splash crackle) goes to godot/assets/sfx.
+fs.mkdirSync(path.join(here, '..', 'assets', 'sfx'), { recursive: true });
+fs.copyFileSync(path.join(from, 'sfx', 'fireplace.mp3'), path.join(here, '..', 'assets', 'sfx', 'fireplace.mp3'));
+console.log('copied', 'sfx/fireplace.mp3');
+// 1.0's three songs are gone from 2.0; the copies this script used to make are gitignored and would still be exported.
+for (const f of ['cozy-winter.mp3', 'lofi-winter.mp3', 'winter-morning.mp3'])
+  for (const ext of ['', '.import']) fs.rmSync(path.join(here, '..', 'assets', 'music', f + ext), { force: true });

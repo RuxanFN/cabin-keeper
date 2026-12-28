@@ -9,7 +9,7 @@ extends Node3D
 const MODEL := preload("res://assets/models/vinyl_shelf.glb")
 const AT := Vector3(2.92, 1.45, -2.93)          ## the shelf's middle on the back wall, over Biscuit's basket
 const PLAYER_AT := Vector3(3.55, 0, -2.35)      ## the gramophone (InnDress.PLACES)
-const FIRST := "Cozy winter"                    ## the record that comes with the player
+const FIRST := "Cocoa Rings"                    ## the record that comes with the player
 const PITCH := 0.0204                           ## from one record to the next (build_vinyl_shelf.py): 3 mm between 17.4 mm sleeves
 const HALF := 0.131                             ## half a sleeve
 const EYE := Vector3(0, 0.30, 1.2)              ## where you lean in to, from the shelf
@@ -250,7 +250,7 @@ func _build_shelf() -> void:
 	var body := StaticBody3D.new()   # its own, not in the baked colliders: only there with the player
 	_body = CollisionShape3D.new()
 	_body.shape = BoxShape3D.new()
-	_body.shape.size = Vector3(0.6, 0.5, 0.32)
+	_body.shape.size = Vector3(0.54, 0.5, 0.32)
 	_body.position = AT + Vector3(0, 0.12, 0.16)
 	body.add_child(_body)
 	add_child(body)
