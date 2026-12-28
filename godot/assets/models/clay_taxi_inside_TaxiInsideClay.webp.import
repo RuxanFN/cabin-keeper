@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw047bko24y2a"
-path.bptc="res://.godot/imported/valley_train_train_palette.png-5c68f1185dc62069b929387b7b239c9b.bptc.ctex"
+uid="uid://clhc6eflh64p4"
+path.bptc="res://.godot/imported/clay_taxi_inside_TaxiInsideClay.webp-9f2cfc07cbcd55d70669dbd86a7ac757.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b04975e56e8e9c1fcf3da383ab7122e7"
+"md5": "e147eebf8ea17b57ae3cadd786697f67"
 }
 
 [deps]
 
-source_file="res://assets/models/valley_train_train_palette.png"
-dest_files=["res://.godot/imported/valley_train_train_palette.png-5c68f1185dc62069b929387b7b239c9b.bptc.ctex"]
+source_file="res://assets/models/clay_taxi_inside_TaxiInsideClay.webp"
+dest_files=["res://.godot/imported/clay_taxi_inside_TaxiInsideClay.webp-9f2cfc07cbcd55d70669dbd86a7ac757.bptc.ctex"]
 
 [params]
 

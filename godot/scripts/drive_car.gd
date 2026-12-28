@@ -265,7 +265,7 @@ func forward_speed() -> float:
 ## driver builds what it needs for a new view the first time it is drawn, and that was a freeze of over a second on getting in.
 func warm(p: Node3D) -> void:
 	var was := get_viewport().get_camera_3d()
-	if driving or was == null:
+	if driving or was == null or DisplayServer.get_name() == "headless":   # nothing is drawn there, and the wait for it never ends
 		return
 	cockpit.build_arms(p)
 	cockpit.set_shown(true)

@@ -111,6 +111,7 @@ def wheel(kind):
 
 # ---------------------------------------------------------------- the cabin
 def cabin(c, k):
+    if k.get('bare'): return   # it has an inside of its own (build_taxi_inside.py)
     main, pipe, lin = k['seat']; b = c.belt; q = Clay('Cabin', .011 if DRAFT else .007); n = k.get('pleats', 5)
     def pleated(h): return lambda x, y, z: ck.rbox(x, y, z, (0, 0, h[2]), h, .05) + .007 * (1 - np.abs(np.sin(x / h[0] * n * math.pi / 2)))
     def seat(x, y, w, back=.54, z=.42):
@@ -156,9 +157,9 @@ def build(name, **k):
             c.add(pane('SideGlass', o.pts, 0, sg, c.outer, .25, 1.05, .014), to=to); c.band('side', grown(o, .004), sg, .020, .005, TRIM, RUBBER, to); c.band('side', grown(o, .015), sg, .009, .0065, CHROME, None, to)
         p, n = c.on_side([(k.get('edge', -.80) + .14 + d, b - .112 - abs(d) * .04) for d in (.075, .04, 0, -.04, -.075)], sg); lift = np.array([.006, .026, .030, .026, .006])[:, None]
         c.add(sweep('Handle', p + n * lift, n, oval(.020, .012), CHROME), *(turn('HandleFoot', p[i] - n[i] * .004, n[i], [(0, .017), (.007, .015), (.009, 0)], CHROME, None, 12) for i in (0, 4)), to=D)
-        m, mn = c.on_side([(.05, b + .025)], sg); m = m[0]; e = m + np.array([sg * .085, .012, .085])
-        c.add(sweep('MirrorArm', [m, m + (e - m) * .45 + np.array([0, 0, -.012]), e], [mn[0]] * 3, oval(.014, .014, 8), CHROME), turn('MirrorHead', e + np.array([0, -.014, 0]), (0, 1, 0), [(0, .056), (.006, .062), (.020, .056), (.034, .034), (.040, 0)], CHROME, None, 20),
-              turn('MirrorGlass', e + np.array([0, -.0135, 0]), (0, -1, 0), [(0, .054), (.002, .052), (.0025, 0)], TRIM, 0x8FA0AC, 20), bar('Armrest', (.05, .36, .045), Vector((sg * (abs(m[0]) - .085), -.34, b - .27)), TRIM, k['seat'][1], .018), to=D)
+        m, mn = c.on_side([(.05, b + .025)], sg); m = m[0]; u = k.get('mirror', 1); e = m + np.array([sg * .085 * u, .012, .085 * u]); disc = lambda P: [(y, r * u) for y, r in P]; c.k.setdefault('glass_at', {})[sg] = e + np.array([0, -.0165, 0])
+        c.add(sweep('MirrorArm', [m, m + (e - m) * .45 + np.array([0, 0, -.012]), e], [mn[0]] * 3, oval(.014, .014, 8), CHROME), turn('MirrorHead', e + np.array([0, -.014, 0]), (0, 1, 0), disc([(0, .056), (.006, .062), (.020, .056), (.034, .034), (.040, 0)]), CHROME, None, 20),
+              turn('MirrorGlass', e + np.array([0, -.0135, 0]), (0, -1, 0), disc([(0, .054), (.002, .052), (.0025, 0)]), TRIM, 0x8FA0AC, 20), *([] if k.get('bare') else [bar('Armrest', (.05, .36, .045), Vector((sg * (abs(m[0]) - .085), -.34, b - .27)), TRIM, k['seat'][1], .018)]), to=D)
         if two:   # the belt moulding, cut at the door
             for y0, y1, to in ((k['beltline'][0], HINGE + .012, 'Body'), (HINGE - .012, k.get('edge', -.80) + .015, D), (k.get('edge', -.80) - .015, k['beltline'][1], 'Body')): c.band('side', [(y, b) for y in np.linspace(y0, y1, 16)], sg, .030, .012, CHROME, None, to, closed=False, step=.2)
         p, n = c.on_side(dense(grown(c.door, .004), .05), sg); c.add(sweep('Seal', p - n * .024, n, oval(.018, .018, 8), TRIM, RUBBER, True))   # the door's rubber
@@ -227,6 +228,7 @@ def build(name, **k):
     for n, x, y in (('WheelFL', -WX, WY), ('WheelFR', WX, WY), ('WheelBL', -WX, c.ry), ('WheelBR', WX, c.ry)):
         o = src.copy(); o.name = n + 'Mesh'; bpy.context.collection.objects.link(o); o.parent = node(n, (x, y, WR)); o.rotation_euler = (0, 0, 0 if x > 0 else math.pi)
     bpy.data.objects.remove(src); node('DriverOut', (1.4, .1, 0)); node('SeatL', (-.33, -.38, .575)); node('SeatR', (.33, -.38, .575))
+    if k.get('bare'): node('MirrorL', c.k['glass_at'][-1]); node('MirrorR', c.k['glass_at'][1])   # where the game puts a picture on them (taxi.gd)
     return root
 
 def stage():   # Cycles, a low winter sun, snow
