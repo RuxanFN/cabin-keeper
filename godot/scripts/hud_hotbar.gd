@@ -8,7 +8,8 @@ const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "shovel": 
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
 	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl", "guitar": "it_guitar",
 	"broom": "it_broom", "shopbasket": "basket"}
-const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew"}
+const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew",
+	"mushsoup": "it_mushsoup", "carrotsoup": "it_carrotsoup", "onionsoup": "it_onionsoup"}
 
 var _slots: HBoxContainer
 var _key := ""

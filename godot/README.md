@@ -398,7 +398,11 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   model there replaces a 1.0 one. Parts the game moves keep their 1.0 names (`PottyDoor`, `Flag`, `Envelope`, `ScopeEye`, `LanternR`, `CocoaTop`).
   `ClayLook.tint` colours one copy of a tinted part (`MugRedClay`, `CarryTintClay`). `--preview <png>` draws a sheet of the sculpts without baking.
 - **Bowl, soup and spoon in clay:** `clay_soup.glb`, `cabin-keeper/blender/build_clay_soup.py` (1 minute, then `tools/tripo/vram.sh`). `Hands.clone_item`
-  gives `Item_bowl` and `Item_spoon` from it; `Hands.tint_soup` colours the soup per dish (its map is nearly white).
+  gives `Item_bowl` and `Item_spoon` from it; the bowl's own soup is only a stand-in:
+- **A soup for every dish** (Christian, 2026-12-27): `soups.glb`, `cabin-keeper/blender/build_soups.py` (3 minutes, then `tools/tripo/vram.sh`) holds `Soup_<dish>`
+  (the surface) and its child `Bits_<dish>` (what floats). `Hands.fill_soup(bowl, dish)` puts them in place of `SoupTop`'s and `SoupBits`' meshes, on the same disc, so
+  `Liquids` moves them all alike; a spoonful only takes the dish's colour. A bowl never shows the recipe's optional ingredient (a guest may not be able to eat it).
+  Three soups are 2.0's own: mushroom, carrot and onion, each bought at the store; guests only wish for them once you can cook them.
 - **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
 - **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): `bash conv.sh <key> --sculpt [options]`. Every body is sculpted here (next
   entry); `conv.sh <key> "<model>.glb"` still takes a downloaded one (`stage1.py` imports and welds it). `stage2.py` decimates a copy to 60k, gives it

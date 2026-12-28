@@ -257,7 +257,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp"] else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp"] else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -282,8 +282,17 @@ const MUG_LOW := Vector3(0, -0.045, 0)
 const MUG_TIP := 0.2
 
 
-## The soup in a bowl or on a spoon takes the dish's colour. Returns the last soup mesh found, or null.
-static func tint_soup(o: Node3D, col: Color) -> MeshInstance3D:
+## A bowl gets the dish's own soup and what floats in it (soups.glb), in the place of the model's; a spoonful takes its colour. Returns the soup's
+## mesh, or null. In the frame `o` is made: Liquids takes it over at the end of that.
+static func fill_soup(o: Node3D, dish) -> MeshInstance3D:
+	var top := o.find_child("SoupTop", true, false) as MeshInstance3D
+	if top:
+		var own := clone_item("Soup_" + (str(dish) if Recipes.RECIPES.has(dish) else "soup")) as MeshInstance3D
+		top.mesh = own.mesh
+		(top.get_child(0) as MeshInstance3D).mesh = (own.get_child(0) as MeshInstance3D).mesh
+		own.free()
+		return top
+	var col := Recipes.color(dish)
 	var soup: MeshInstance3D = null
 	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():

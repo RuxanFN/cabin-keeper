@@ -205,7 +205,7 @@ func generic_guest() -> Dictionary:
 	var role: String = free_roles.pick_random() if not free_roles.is_empty() else G_.roles[i % G_.roles.size()]
 	_used[nm] = true
 	_used[role] = true
-	var dishes: Array = D.DISHES.keys().filter(func(k): return k != "fishstew" or is_u("fishstew"))
+	var dishes: Array = D.DISHES.keys().filter(func(k): return k in ["soup", "stew", "porridge", "chowder"] or is_u(k))   # the rest only once you can cook them
 	var likes: String = dishes.pick_random()
 	var cat_lover := randf() < 0.45
 	var col := func(): return G_.coats.pick_random()

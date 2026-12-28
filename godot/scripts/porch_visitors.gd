@@ -340,7 +340,7 @@ func feed() -> bool:
 		GameState.g["served"] = int(GameState.g.get("served", 0)) + 1
 		food = Hands.clone_item("Item_bowl")
 		if food:
-			var soup := Hands.tint_soup(food, Recipes.color(v.dish if v.dish else "soup"))
+			var soup := Hands.fill_soup(food, v.dish)
 			if soup:
 				v["soup"] = soup
 				v["soup_y"] = soup.position.y
