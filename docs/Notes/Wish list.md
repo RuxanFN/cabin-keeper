@@ -14,9 +14,8 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 - [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle, chopping board, knife
 - [ ] **Cabin, small things:** visitors' gift shelf, corkboard, hanging herbs, plaque, open/closed sign, supply crates, garland, candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
-- [ ] **Driveway:** sign, markers, stones
 - [ ] **Pond:** dock, reeds, stump, brazier, drying rack
-- [ ] **Things you hold:** axe, shovel, broom, fish bucket, thermos, notebook, town map
+- [ ] **Things you hold:** axe, shovel (both Kevin's own painted models), notebook, town map
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
 
 ## Unclear, ask Christian
