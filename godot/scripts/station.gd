@@ -33,7 +33,7 @@ func _ready() -> void:
 	use.label = func(): return "" if GameState.g.hasMap else "E: take a town map"
 	use.used.connect(func(_p):
 		GameState.g.hasMap = true
-		get_tree().call_group("tourist_map", "open_map"))   # it unfolds in your mittens, as M does from now on
+		get_tree().call_group("tourist_map", "open_map", true))   # it unfolds in your mittens, as M does from now on
 	stand.add_child(use)
 	for at: Vector3 in LAMPS + PENDANTS:
 		var l := Node3D.new()
@@ -47,8 +47,8 @@ func _ready() -> void:
 		o.omni_range = 7.5
 		o.omni_attenuation = 1.2
 		o.distance_fade_enabled = true
-		o.distance_fade_begin = 60.0
-		o.distance_fade_length = 15.0
+		o.distance_fade_begin = PerfTune.FAR
+		o.distance_fade_length = PerfTune.FAR
 		l.add_child(o)
 		l.set_script(LAMP_SCRIPT)
 		l.position = at

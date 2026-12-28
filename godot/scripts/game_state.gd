@@ -6,6 +6,10 @@ extends Node
 ## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
 var MIGRATIONS: Array[Callable] = [
 	func(s: Dictionary): s.hasMap = true,   # 2: the map came to be picked up at the station; whoever was here already has it
+	func(s: Dictionary):   # 3: the first night came to have shovelling on its list; whoever was past it goes on where they were
+		var w: Dictionary = s.get("wake", {})
+		if w.get("keys", false):
+			w.shoveled = true,
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
@@ -17,7 +21,7 @@ const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
-var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots") or a in ["--cat-motion", "--cat-film", "--car-inspect", "--arrival"])   ## parity, QA and screenshot runs start from a fresh game and never write a real save
+var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.begins_with("--perf") or a.contains("shots") or a in ["--cat-motion", "--cat-film", "--car-inspect", "--arrival"])   ## parity, QA, timing and screenshot runs start from a fresh game and never write a real save
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 

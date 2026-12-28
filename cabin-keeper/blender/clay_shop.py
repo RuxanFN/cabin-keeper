@@ -48,7 +48,7 @@ class Shop:
     def build(s, file, glass=None, solids=None, door=None, views=None, movers={}, size=4096):
         """Writes <file>.glb: NoCol<name> (one baked material), NoCol<name>Glow, NoCol<name>Glass, `solids()` for what you walk
         into, Block_ hulls. door: (hinge, pane from, pane to, leaf from, leaf to): the piece 'door' hangs on ShopDoor (pane None, None: a solid one).
-        movers: piece -> node name: a piece the game moves, its own mesh with its origin at its place."""
+        movers: piece -> node name: a piece the game moves, its own mesh with its origin at its place; a list of names, one a place, shares it. A glow's material -> node name: that glow by itself."""
         t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); only_ = opt('--only'); want = only_.split(',') if only_ else None; prev = opt('--preview'); his, tris, info = [], [], {}
         for n, (f, S, tr, places, vox, hide, block) in s.pieces.items():
             if want and not any(n.startswith(w) for w in want): continue
@@ -79,14 +79,17 @@ class Shop:
             near = [hinge, leaf, *pane, wall]
         all_ = []
         for n, node in movers.items():
-            S, low, places = info[n]; o = spread(los.pop(n), n)[0]; o.data = o.data.copy(); only(o); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-            at = places[0][:3]; o.data.transform(Matrix.Translation([-v for v in at])); o.location = at; o.name = o.data.name = node; near.append(o)
+            if n in mats: continue
+            S, low, places = info[n]; o, *more = spread(los.pop(n), n); [bpy.data.objects.remove(q) for q in more]; o.data = o.data.copy(); only(o); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); names = [node] if isinstance(node, str) else node
+            at = places[0][:3]; o.data.transform(Matrix.Translation([-v for v in at])); o.location = at; o.name = o.data.name = names[0]; near.append(o)
+            for p, m in zip(places[1:], names[1:]): q = o.copy(); bpy.context.collection.objects.link(q); q.name = m; q.location = p[:3]; near.append(q)   # the same mesh, not turned
         for n, o in list(los.items()):
             q = spread(o, n)
             if s.pieces[n][6]:
                 from build_shop_props import hull
                 for p in q: only(p); p.data = p.data.copy(); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); p.name = n; b = hull(p); b.name = 'Block_%s-convcolonly' % n; blocks.append(b)
             all_ += q
+        for o in [o for o in glow if o.data.materials[0].name in movers]: glow.remove(o); n = movers[o.data.materials[0].name]; near.append(join(spread(o, o.name), n))   # a glow the game moves
         out = ([join(all_, 'NoCol' + s.name)] if all_ else []) + ([join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)] if glow else [])
         if glass: g = glass(); [o.data.materials.append(clearglass()) for o in g]; out.append(join(g, 'NoCol%sGlass' % s.name))
         more = solids() if solids else []   # one object, or a list (build_village.py)

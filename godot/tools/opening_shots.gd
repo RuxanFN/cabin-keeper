@@ -13,7 +13,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	var from := OS.get_environment("ARRIVAL_FROM")
 	if from != "":
-		if float(from) >= Arrival.RIDE:   # past the tunnel: in at the station
+		if float(from) >= Arrival.RIDE:   # in at the station
 			a.t = Arrival.RIDE
 			await get_tree().process_frame
 		a.t = maxf(a.t, float(from))

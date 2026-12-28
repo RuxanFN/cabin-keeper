@@ -16,7 +16,8 @@ const GRIP := Vector3(0, 0.05, 0)
 var hands: Hands
 var to: Callable       ## where it comes to lie, in the world
 var _t := 0.0
-var _from: Transform3D
+var from: Transform3D   ## where the log was held, ...
+var was: Transform3D    ## ... and how the arm was drawn (Hands.hand_off)
 var _model: Node3D     ## in the hand
 var _log: Node3D       ## in the air
 var _start: Transform3D
@@ -27,19 +28,19 @@ var _down := false
 ## The firewood as the hands hold it (hands.gd "wood"), under Hands._hand.
 static func held(h: Hands) -> Transform3D:
 	var b := Basis.from_euler(Vector3(0.35, 0.95, 0.3), EULER_ORDER_XYZ)
-	return h._hand.global_transform * Transform3D(b.scaled(Vector3.ONE * 0.6), Vector3(0.02, -0.04, 0.05))
+	return h.hand_at() * Transform3D(b.scaled(Vector3.ONE * 0.6), Vector3(0.02, -0.04, 0.05))
 
 
 func _ready() -> void:
 	HandMove.running += 1
 	add_to_group("hand_move")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_from = held(hands)
 	_model = Hands.clone_item("Item_firewood")
 	add_child(_model)
 	_arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "grip"}, false)
 	add_child(_arm)
 	_process(0.0)
+	HandEase.into(hands, _arm, was)
 
 
 func _exit_tree() -> void:
@@ -55,7 +56,7 @@ func _swing(t: float) -> Transform3D:
 	f = f * f * (1.6 - 0.6 * f)   # fastest as it lets go
 	var on := 1.0 - exp(-maxf(0.0, t - BACK - THROW) * 9.0)
 	var at := Vector3(0.05, -0.11, 0.13) * b * (1.0 - f) + Vector3(-0.16, 0.13, -0.24) * f + Vector3(-0.03, 0.02, -0.10) * on
-	return Transform3D(Basis(Vector3.RIGHT, 0.45 * b * (1.0 - f) - 0.5 * f - 0.3 * on) * _from.basis, _from.origin + at)
+	return Transform3D(Basis(Vector3.RIGHT, 0.45 * b * (1.0 - f) - 0.5 * f - 0.3 * on) * from.basis, from.origin + at)
 
 
 func _process(dt: float) -> void:
@@ -77,6 +78,7 @@ func _process(dt: float) -> void:
 	var away := smoothstep(go + 0.08, go + HAND, _t)
 	var p := (x * GRIP).lerp(HandMove.REST, away)
 	hands._aim_arm(_arm, p, HandMove.SHOULDER - p, x.basis.orthonormalized() * Vector3.RIGHT, false, Hands.ARM_SCALE, null)
+	hands.sleeve(_arm)
 	if _down and _t > go + HAND:
 		done.emit()
 		queue_free()

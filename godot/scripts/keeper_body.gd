@@ -14,7 +14,8 @@ const MODEL := {"f": "granddaughter", "m": "grandson"}
 const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
 const HIP_X := 0.16        ## each hip's offset from the middle
 const HEM := 0.675         ## m: just under the coat's hem (keeper_kit.py HEM); below it the model is jeans and boots, all round
-const TURN := 0.8          ## rad: the legs turn toward a sideways walk, at most this far from where you look
+const TURN := 0.35         ## rad: the legs turn toward a sideways walk, at most this far from where you look: turned further, the lean (`_slant`) goes across the boots and skews them
+const WIDE := 0.06        ## m further out each foot goes in a sidestep, so they pass each other
 const BACK := 0.08         ## m: the body stands this far behind the eye
 const LOOK_DOWN := 1.3     ## rad: as far down as the player looks (player.gd)
 const RIM := 12             ## points kept of each leg's cut edge (`_slant` holds them all out of view)
@@ -210,8 +211,10 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	_off = 0.0 if player.is_on_floor() else _off + dt
 	var flying: bool = _off > AIR or _off > 0.0 and player.velocity.y > 1.0
 	var going := speed * minf(1.0, moving.length()) if moving.length() > 0.05 and not flying else 0.0
+	var side := 0.0
 	if moving.length() > 0.05:   # the legs face the way you walk; backing up they step backwards
 		var a := atan2(-moving.x, -moving.y)
+		side = absf(sin(a))
 		_dir = 1.0 if absf(a) <= PI * 0.6 else -1.0
 		if _dir < 0.0:
 			a = wrapf(a + PI, -PI, PI)
@@ -227,7 +230,9 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	gait.ahead = lerpf(Gait.AHEAD, 0.17, fast)
 	gait.squat = 0.2 * crouch + float(player.dip)
 	gait.lean = 0.25 * crouch
-	gait.st.roll = 1.0 if _dir > 0.0 else 0.3   # backing up there is no heel to land on first
+	gait.back = _dir < 0.0
+	gait.st.roll = lerpf(1.0, 0.3, side)   # sideways a foot comes down flat
+	gait.st.wide = lerpf(gait.st.wide, WIDE * side, 1.0 - exp(-dt * 8.0))
 	if flying:
 		gait.fly(dt, player.velocity.y, clampf(Vector2(player.velocity.x, player.velocity.z).length() / 3.6, 0.0, 1.0))
 		_slant(dt)

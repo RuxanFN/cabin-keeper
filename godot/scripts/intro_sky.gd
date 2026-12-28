@@ -6,19 +6,17 @@ extends Node3D
 
 const GEESE := "res://assets/models/clay_geese.glb"
 const KIND := "Plane_bipe"                 ## the one whose pilot sits out in the weather
-const ADS := ["WELCOME TO MAPLEWOOD FALLS", "COME IN FOR COCOA"]   ## over the valley, and at dusk over the snowfields
+const AD := "WELCOME TO MAPLEWOOD FALLS"
 ## For each of Arrival.SHOTS: [from, to] over the view, in metres from the keeper's coach: x to the right, y over the rails, z back along the train. The plane's place is
 ## its nose's, and its banner runs some 75 m back from there. INF: not in that view.
 ## The balloons do not come along (Kevin, 2026-12-28): each hangs far off, where it was from the coach as the view began, and the train goes by it.
 const VIEWS := [
 	{"plane": [Vector3(9, 15, 34), Vector3(9, 14, -34)], "balloons": [], "geese": [Vector3(6, 11, -12), Vector3(4, 9, -26)], "birds": INF},
+	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-21, 9, -8), Vector3(-23, 9, -4)], "birds": INF},   # the engine's cab
 	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-26, 2, 8), Vector3(-26, 2, 0)], "birds": INF},
 	{"plane": [Vector3(100, -6, -26), Vector3(100, -5, -90)], "balloons": [Vector3(330, -22, -210), Vector3(270, 7, -120), Vector3(150, 12, -150), Vector3(240, -26, -60)], "geese": [Vector3(34, -5, -5), Vector3(34, -5, -13)], "birds": INF},
-	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)], "geese": [Vector3(27, 1, -20), Vector3(27, 2, -4)], "birds": [Vector3(9, 1.0, -7), Vector3(9, 1.2, -1)]},
-	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-14, 9, -38), Vector3(-14, 11, -46)], "birds": INF},
-	{"plane": [Vector3(45, 9.5, -18), Vector3(45, 10, -50)], "balloons": [], "geese": [Vector3(-26, 7, 8), Vector3(-26, 7, 0)], "birds": INF},
-	{"plane": [Vector3(45, 9.5, -18), Vector3(45, 10, -50)], "balloons": [Vector3(90, 7, -90)], "geese": [Vector3(26, 1.5, -4), Vector3(26, 1.5, -9)], "birds": INF}]
-const ONE_SIDE := [1, 4, 5]               ## the views that look away from the valley: the plane and the balloons keep to its side (Kevin, 2026-12-28), so they are not in these
+	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)], "geese": [Vector3(27, 1, -20), Vector3(27, 2, -4)], "birds": [Vector3(9, 1.0, -7), Vector3(9, 1.2, -1)]}]
+const ONE_SIDE := [1, 2]                  ## the views that look away from the valley: the plane and the balloons keep to its side (Kevin, 2026-12-28), so they are not in these
 const KINDS := ["Sunrise", "Quilt", "Pines", "Stars", "Sunrise"]   ## of the balloons
 const WIND := 0.8                          ## m/s they drift
 const SKEIN := 9                           ## geese
@@ -30,7 +28,6 @@ var plane: AdPlane
 var balloons: Array = []                   ## BalloonField.craft_of()
 var geese: Array = []                      ## {root, wings: [[wing, tip, side]], off, beat}
 var birds: Array = []                      ## Birds.Bird
-var _planes: Array[AdPlane] = []           ## one for each of ADS
 var _skein := Node3D.new()
 var _a: Arrival
 var _t := 0.0
@@ -42,13 +39,11 @@ func _init(a: Arrival) -> void:
 
 
 func _ready() -> void:
-	for ad: String in ADS:
-		var p := AdPlane.new(KIND, ad)
-		p.sound.max_distance = 300.0
-		p.sound.volume_db = -14.0          # under Grandma Ada's letter
-		add_child(p)
-		p.visible = false
-		_planes.append(p)
+	plane = AdPlane.new(KIND, AD)
+	plane.sound.max_distance = 300.0
+	plane.sound.volume_db = -14.0          # under Grandma Ada's letter
+	add_child(plane)
+	plane.visible = false
 	var lib := BalloonField.MODEL.instantiate()
 	Fair.dress(lib)
 	var fire := StandardMaterial3D.new()
@@ -111,16 +106,14 @@ func place(what: String, i: int, k: float) -> Vector3:
 
 func step(dt: float) -> void:
 	_t += dt
-	var riding := _a.t < _a.pull_in()
+	var riding := _a.t < Arrival.RIDE
 	visible = riding
 	var i := _a.shot()
-	plane = _planes[0 if _a.t < Arrival.RIDE else 1]
-	for p in _planes:
-		p.visible = riding and p == plane
-		p.sound.stream_paused = not p.visible
+	plane.visible = riding
+	plane.sound.stream_paused = not riding
 	if not riding:
 		return
-	var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else _a.pull_in()
+	var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else Arrival.RIDE
 	var k := clampf((_a.t - Arrival.SHOTS[i]) / (till - Arrival.SHOTS[i]), 0.0, 1.0)
 	var on := _along()
 	var ahead := on.basis * Basis(Vector3.UP, PI)   # the models' noses are +Z
@@ -189,7 +182,7 @@ func _flit(b: Birds.Bird, on: Transform3D, mid: Vector3) -> void:
 func check() -> String:
 	var bad := PackedStringArray()
 	for i in Arrival.SHOTS.size():
-		var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else _a.pull_in()
+		var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else Arrival.RIDE
 		var far_off: bool = VIEWS[i].balloons.is_empty()   # a balloon seen: once a view is enough
 		for k: float in [0.15, 0.5, 0.85]:
 			_a.t = lerpf(Arrival.SHOTS[i], till, k)

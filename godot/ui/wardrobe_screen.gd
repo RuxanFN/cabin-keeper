@@ -1,17 +1,17 @@
 class_name WardrobeScreen
 extends CanvasLayer
 ## The wardrobe (2.0), E at the peg rail: a mirror with the keeper in it, and a row each for the coat, the hat, its wool and the mittens.
-## Picking anything tries it on in the mirror; the plank at the foot pays for what is new and puts it on (Wardrobe.put_on). Built
-## when opened, gone when closed.
+## Picking anything tries it on in the mirror; the plank at the foot puts it on (Wardrobe.put_on). At home there is only what you own. The clothing
+## store opens the same screen as `shop`, with everything, and there the plank also pays for what is new. Built when opened, gone when closed.
 
 const ROWS := [["coat", "Coat"], ["hat", "Hat"], ["wool", "Hat colour"], ["mitts", "Mittens"]]
 
+var shop := false        ## in the store: everything is there, to be bought
 var wear := {}            ## what is tried on
 var _mirror: KeeperBody
 var _words := {}          ## part -> the label with what is picked
 var _picks := {}          ## [part, id] -> its button
 var _go: MenuBtn
-var _coins: Label
 var _turn := 0.35
 var _job := -1            ## the other hats' models being made ready, so trying one on does not hang for a second
 
@@ -44,12 +44,12 @@ func _ready() -> void:
 	var col := PixelUi.fit(VBoxContainer.new(), Vector2(196, 0), 3) as VBoxContainer
 	sides.add_child(col)
 	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
-	var l := PixelUi.label("Pay once, wear it whenever.", "PxBody")
+	var l := PixelUi.label("Pay once, wear it whenever." if shop else "New clothes are sold in town.", "PxBody")
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purse.add_child(l)
-	purse.add_child(PixelUi.icon_rect("coin"))
-	_coins = PixelUi.label(str(int(GameState.g.coins)), "PxText")
-	purse.add_child(_coins)
+	if shop:
+		purse.add_child(PixelUi.icon_rect("coin"))
+		purse.add_child(PixelUi.label(str(int(GameState.g.coins)), "PxText"))
 	col.add_child(purse)
 	for r in ROWS:
 		col.add_child(_row(r[0], r[1]))
@@ -122,6 +122,8 @@ func _row(part: String, title: String) -> Control:
 	var line := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
 	box.add_child(line)
 	for id in Wardrobe.HATS[Wardrobe.who()] if part == "hat" else [""] + Wardrobe.DYES.keys():
+		if not shop and not Wardrobe.owned(part, id):
+			continue
 		var b := Button.new()
 		if part == "hat":
 			b.text = String(Wardrobe.HATS[Wardrobe.who()][id]).get_slice(" ", 0).to_upper()

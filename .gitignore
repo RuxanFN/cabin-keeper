@@ -68,3 +68,6 @@ godot/screenshots/parity/ui/new/
 docs/.obsidian/workspace*.json
 docs/.obsidian/cache
 docs/.trash/
+
+# Project settings for this PC only, such as the render thread (docs/PERF.md)
+godot/override.cfg

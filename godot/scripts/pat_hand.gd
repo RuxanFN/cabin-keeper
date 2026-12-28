@@ -64,3 +64,4 @@ func _process(dt: float) -> void:
 	_p = _p.lerp(spot, 1.0 - exp(-dt * 14.0)) if _t > IN else spot   # she moves under it, a little behind
 	var at := HandMove.REST.lerp(_p + Vector3.UP * (h * LIFT + (1.0 - k) * 0.1), k)
 	hands._aim_arm(_arm, at, HandMove.SHOULDER - at + Vector3.DOWN * (h * TIP), Vector3.RIGHT, false, Hands.ARM_SCALE * 0.88, Vector3.UP)
+	hands.sleeve(_arm)

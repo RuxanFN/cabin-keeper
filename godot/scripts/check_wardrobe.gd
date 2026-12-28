@@ -1,5 +1,5 @@
 extends Node
-## `--check`: the wardrobe (Wardrobe, ui/wardrobe_screen.gd). Trying on pays nothing, buying pays once, and the body, its texture and
+## `--check`: the wardrobe (Wardrobe, ui/wardrobe_screen.gd). At home it has only what you own. Trying on pays nothing, buying pays once, and the body, its texture and
 ## the first-person arms all take it; every hat of both keepers has its model and dye masks. run() returns "" or why it failed.
 
 
@@ -39,9 +39,18 @@ func _run(player: Node3D) -> String:
 	g["coins"] = 30
 	var arm: Node3D = player.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)
 	add_child(arm)
+	var home := WardrobeScreen.new()   # at the inn: only what is owned, and nothing to pay
+	add_child(home)
+	await get_tree().process_frame
+	if home._picks.size() != 4 or not home._picks.keys().all(func(k): return k[1] == "") or home._go.disabled or home._go.text != "Wear it":
+		return "the wardrobe at home offers %s and '%s' with nothing bought" % [home._picks.keys(), home._go.text]
+	home.close()
 	var ws := WardrobeScreen.new()
+	ws.shop = true
 	add_child(ws)
 	await get_tree().process_frame
+	if ws._picks.size() < 20:
+		return "the clothing store sells only %d things" % ws._picks.size()
 	ws.pick("hat", "muffs")
 	ws.pick("coat", "blue")
 	ws.pick("mitts", "gold")
@@ -64,6 +73,12 @@ func _run(player: Node3D) -> String:
 			seen[m.resource_name.left(6)] = m.albedo_color
 	if not seen.get("Sleeve", Color.BLACK).is_equal_approx(Guest.c(Wardrobe.DYES.blue[1])) or not seen.get("MittKn", seen.get("MittLe", Color.BLACK)).is_equal_approx(Guest.c(Wardrobe.DYES.gold[1])):
 		return "the first-person arm did not take the dyes: %s" % seen
+	home = WardrobeScreen.new()
+	add_child(home)
+	await get_tree().process_frame
+	if home._picks.size() != 7 or not home._picks.has(["coat", "blue"]) or not home._picks.has(["hat", "muffs"]) or not home._picks.has(["mitts", "gold"]):
+		return "the wardrobe at home does not have what was bought: %s" % [home._picks.keys()]
+	home.close()
 	if not Wardrobe.put_on({"coat": "", "hat": "", "wool": "", "mitts": ""}, get_tree()) or g.coins != 3 or player.body._key.contains("_"):
 		return "going back to the old clothes cost something, or did not happen"
 	if not Wardrobe.put_on({"coat": "blue", "hat": "muffs", "wool": "", "mitts": ""}, get_tree()) or g.coins != 3:

@@ -83,6 +83,12 @@ func _ready() -> void:
 		_shots.call_deferred(args[args.find("--night-shots") + 1])
 
 
+## The sign hangs on the door, not under this node: left behind, its prompt would ask a freed night (the check builds and frees one).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_sign):
+		_sign.queue_free()
+
+
 func _exit_tree() -> void:
 	if GameState.dawn.is_connected(_on_dawn):
 		GameState.dawn.disconnect(_on_dawn)
@@ -349,7 +355,6 @@ func open_for_the_night() -> void:
 		return
 	GameState.n.open = true
 	if Wake.on() and not Wake.did("open"):
-		HangSign.drop(self, "The inn is open")
 		Wake.finish("open")
 	Sfx.play("wood")
 	if not GameState.tut_active(): _toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")

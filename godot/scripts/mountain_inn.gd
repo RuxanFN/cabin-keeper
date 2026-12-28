@@ -439,6 +439,10 @@ func _ready() -> void:
 		var wk: Node = load("res://tools/wake_shots.gd").new()
 		wk.dir = args[args.find("--wake-shots") + 1]
 		add_child(wk)
+	if "--keeper-film-shots" in args:   # the keeper's own body and hands, filmed (tools/keeper_films.gd)
+		var kf: Node = load("res://tools/keeper_films.gd").new()
+		kf.dir = args[args.find("--keeper-film-shots") + 1]
+		add_child(kf)
 	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
 		var qd: Node = load("res://tools/qa_food.gd").new()
 		qd.dir = args[args.find("--qa-food") + 1]
@@ -603,6 +607,8 @@ func _check_pass2() -> void:
 	var heads := inn.find_children("WinSnowHead", "Node3D", true, false).size()
 	if sills != 3 or heads != 3:
 		bad = "window snow: %d sills, %d lintels (want 3 and 3)" % [sills, heads]
+	if bad == "":
+		bad = inn.dress.window_blocked()
 	if bad == "":
 		bad = _models_missing()
 	if bad == "":

@@ -12,6 +12,33 @@ func _edge_shows(kb: KeeperBody, player: Node3D) -> bool:
 		return at.z + KeeperBody.BACK < (player.eye_now - at.y) * past)
 
 
+## Triangles at the back of the neck that a turned head would pull open: one corner the head's, another the body's.
+func _torn_hair(kb: KeeperBody) -> int:
+	var n := 0
+	for mi: MeshInstance3D in kb.find_children("*", "MeshInstance3D", true, false):
+		if not mi.skin or mi == kb._legs:
+			continue
+		var heads := []
+		for i in mi.skin.get_bind_count():
+			if mi.skin.get_bind_name(i) in ["b_Head", "b_Tip"]:   # Tip: the bobble on the hat
+				heads.append(i)
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var per: int = arr[Mesh.ARRAY_BONES].size() / vs.size()
+			var on := PackedFloat32Array()
+			on.resize(vs.size())
+			for k in vs.size() * per:
+				if arr[Mesh.ARRAY_BONES][k] in heads:
+					on[k / per] += arr[Mesh.ARRAY_WEIGHTS][k]
+			var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			for t in range(0, ix.size(), 3):
+				var w := [on[ix[t]], on[ix[t + 1]], on[ix[t + 2]]]
+				if maxf(vs[ix[t]].z, maxf(vs[ix[t + 1]].z, vs[ix[t + 2]].z)) < 0.0 and w.max() - w.min() > 0.5:
+					n += 1
+	return n
+
+
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
 	var hud: Node = get_tree().get_first_node_in_group("hud")
@@ -43,6 +70,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		if absf(hip.y - 0.64) > 0.01 or absf(kb.knees[0].position.y + 0.3) > 0.01 or absf(hip.x - KeeperBody.HIP_X) > 0.01:
 			return "keeper body (%s): hips at %.2f m, %.2f m out, knees %.2f m under them; the car, the benches and the prints want .64, %.2f and .30" % [
 				who, hip.y, hip.x, -kb.knees[0].position.y, KeeperBody.HIP_X]
+		var torn := _torn_hair(kb) if who == "f" else 0
+		print("keeper body (%s): %d triangles torn between the head and the body" % [who, torn])
+		if torn > 80:   # about 200 as stage3 made her, about 30 as TripoSkin._long_hair has it
+			return "keeper body (%s): her long hair opens into holes when she turns her head (%d triangles)" % [who, torn]
 		var bob: float = player.bob
 		var fov: float = GameState.settings.get("fov", 68.0)
 		GameState.settings.fov = 95.0   # as far as the settings go: the hardest to hide the legs' cut edge from
@@ -78,6 +109,21 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		if gait.air >= 0.0 or absf(kb._low()) > 0.03:
 			return "keeper body (%s): the boots are %.3f m off the ground after a jump" % [who, kb._low()]
 		GameState.settings.fov = fov
+		var ahead := 0.0
+		for way in [["ahead", Vector2(0, -1)], ["right", Vector2(1, 0)], ["left", Vector2(-1, 0)], ["back", Vector2(0, 1)]]:   # the lean must not skew or stretch the boots, whichever way you walk
+			kb._back = 0.0
+			for i in 90:
+				player.bob += (2.2 + 2.4 * 3.8) / 60.0
+				kb.update(1.0 / 60.0, way[1], false, 2.4)
+			if _edge_shows(kb, player):
+				return "keeper body (%s): looking down walking %s you can see into the legs" % [who, way[0]]
+			if way[0] == "ahead":
+				ahead = kb._back
+			if kb._back * absf(sin(kb._yaw)) > 0.32 or kb._back > ahead * 1.35:
+				return "keeper body (%s): walking %s the boots lean %.2f, %.2f of it across themselves (%.2f straight ahead)" % [who, way[0], kb._back, kb._back * absf(sin(kb._yaw)), ahead]
+		for i in 90:
+			kb.update(1.0 / 60.0, Vector2.ZERO, false)
+		kb._yaw = 0.0
 		kb._back = 0.0   # settled: the lean eases back over seconds, wherever you look
 		kb.update(1.0 / 60.0, Vector2.ZERO, false)
 		var was := []   # looking up and down moves nothing below you

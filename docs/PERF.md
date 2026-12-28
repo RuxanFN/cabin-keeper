@@ -245,8 +245,8 @@ The render thread was left off here for its errors and slow frames; the next sec
 
 ## The render thread, 2026-12-27 (RX 6800 XT, Ryzen 5800X, 1920x1080, High)
 **Off again since later that day (Kevin): it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
-loading: 246 and 264 with it, 73 and 73 without. Probably `snow_trails.gd` `_gather_one`, which reads one mesh from the renderer each frame until the ground is in (rule 4 below); the shops' `_build_sign` and
-`Hands.clone_item` do it too as the town is built. Once that was over it ran at 6-7 ms with it. One session on that card also logged 19,763 `uniform_set is null` errors, not seen again and not explained.
+loading: 246 and 264 with it, 73 and 73 without. Probably `snow_trails.gd` `_gather_one` (off the main thread since 2026-12-28, `_gather_some`), which read one mesh from the renderer each frame until the ground is in (rule 4 below); the shops' `_build_sign` and
+`Hands.clone_item` do it too as the town is built. Once that was over it ran at 6-7 ms with it. One session on that card also logged 19,763 `uniform_set is null` errors (explained since: the town's waterfall spray, next section).
 Move those reads off the main thread before turning it on again, and measure on both cards.
 
 `rendering/driver/threads/thread_model=2` in `project.godot`: Godot prepares the picture on a second thread while the scripts work on the next frame. `--render-thread separate` turns it on for one start, to compare.
@@ -270,3 +270,49 @@ Rules, or it is slower than without:
 4. **Don't read from the renderer in play** (`surface_get_arrays`, `SurfaceTool.append_from`, render times): each read waits for a frame. `static_batch.gd` does its reads on the render thread; joining the town took 60-226 s without that, 2-3 s with it.
 
 Left: up to 8 `p_image.is_null()` errors at the start and one `finalize` error at the end. Both also come up in a nearly empty project, so they are the engine's.
+
+## "The game runs terribly", 2026-12-28 (RX 6800 XT, Ryzen 5800X, 1920x1080 windowed, High, vsync off)
+**What helps is the render thread, and it is still off in the project.** It takes a third to a half off the frame everywhere. Nothing else tried moved these numbers.
+"Before" is `328a37b2`, "after" the same day's fixes (below). By turns, two runs each except the town with the thread, started without a terminal. Mean ms:
+
+| | Before | After | After, render thread on |
+|---|---|---|---|
+| by the hearth | 17.1, 16.8 | 16.9, 17.1 | 8.8, 8.8 |
+| at the table | 11.0, 10.9 | 10.9, 11.0 | 6.1, 6.2 |
+| porch | 12.1, 11.8 | 11.8, 11.8 | 6.4, 6.4 |
+| yard | 11.4, 11.0 | 11.1, 11.2 | 7.8, 7.8 |
+| yard, looking at the woods | 13.3, 13.2 | 13.1, 13.7 | 8.5, 8.6 |
+| night, snow, indoors | 17.1, 16.9 | 17.1, 17.1 | 8.9, 8.5 |
+| night, snow, yard | 11.4, 11.2 | 11.3, 11.1 | 8.0, 8.0 |
+| the drive to town (`--road --check --hitch-log`, loading included) | 17.5, 17.6 | 17.4, 17.4 | 11.3, 11.2 |
+| ...frames over 25 ms | 715, 695 | 663, 555 | 198, 176 |
+| ...worst frame | 653, 634 | 684, 663 | 299, 303 |
+| first 20 s after loading (`--title --check --hitch-log`) | 18.0, 18.2 | 18.0, 18.3 | 13.5, 13.5 |
+| ...frames over 25 ms | 68, 67 | 71, 73 | 58, 59 |
+| Main Street with 21 people (`--perf-town`) | 17.9, 17.9 | 17.5, 17.1 | 10.4 |
+
+The old code with the render thread was as fast (after loading 13.4 and 13.1, 71 and 69 frames over 25 ms).
+
+The merged round of 2026-12-28 (train, taxi, keeper and these fixes together), one run each, off / on: hearth 25.9 / 14.5 (the first spot measured, worst frames 81 / 61; the same view on a snowy night 18.6 / 11.9), table 12.0 / 8.0, porch 13.1 / 8.1,
+yard 12.3 / 8.1, woods 14.2 / 8.9; the first minute of a new game, train and taxi included, median 15.4 / 9.2, frames over 25 ms 109 / 93.
+
+**Turning it on for one PC:** make `godot/override.cfg` (not in git) with these lines; Godot reads it at every start. Take it away to turn it off.
+```
+[rendering]
+
+driver/threads/thread_model=2
+```
+It stays off for everyone until it is measured again on the RTX 4080 SUPER, where it stuttered on 2026-12-27. Here it did not: fewer slow frames in every run, before the snow's reads were moved too, so that move is not proven to be the cure there.
+
+**What was fixed besides:**
+1. **`uniform_set is null`, six errors a frame wherever the town shows** (BUGS.md, main menu): the town's waterfall spray drew from freed buffers. About 9,500 in one drive, 60,000 in a town run, none now. They cost
+   nothing to speak of without a terminal, but **a game started from a terminal has to print them**: there the town ran at 95-110 ms a frame (about 10 fps) and runs at 16-17 now, and the last stretch of the drive at 100-180.
+2. `snow_trails.gd` reads its meshes on the render thread. No difference measured, see above.
+3. The snow that dents reaches 24 m, not 8 (tracks popped up): up to 0.4 ms outdoors with the render thread, not on Low. Lamps fade between 90 and 180 m, not 45 and 55: not measurable.
+
+**The measuring tool was wrong.** `tools/hitch_log.gd` wrote a line for every slow frame, and that made the next frame slow as well: one frame over 20 ms and it stayed at 31, on a drive that runs at 16. It writes every 2 s now, with a
+`PACE` line that also times a fixed loop (if that changes between runs, the PC did). **Numbers from it before today are too high**, the render thread's "drive to town" above included. Also new: `--hitch-drive` (what each script's `_process`
+costs, measured), `--hitch-kinds` (what Godot itself works on). Measure errors' cost, or anything that prints, with `godot`, not `godot_console`.
+
+**Where the time goes now:** on the drive 5 ms scripts (151 of them, none over 0.6 ms but the wagon's glass, about 1 ms), 3 ms physics, the rest preparing the picture; the graphics card needs 9. The slowest part is the last stretch, once the
+town shows: 23-28 ms, with 3,500 draws. Physics interpolation is not it (0.5 ms).

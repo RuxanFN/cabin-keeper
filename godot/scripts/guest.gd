@@ -223,7 +223,7 @@ func _tripo_face(fc: Dictionary) -> void:
 	var inv := skin._rel(head).affine_inverse()
 	var tk0: String = data.look.get("tripo", data.look.get("costume", ""))
 	mouth_guard = 0.06 if tk0 == "hockey" else 0.0
-	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4)   # his white coat is the white of his beard
+	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4, tk0.begins_with("granddaughter"))   # his white coat is the white of his beard
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
 			mi.layers |= FACE_LAYER | Fire.FURNITURE_LAYER   # the hearth throws their shadow (fire.gd); only the body takes the painted lids and mouth (not a spoon passing the mouth)

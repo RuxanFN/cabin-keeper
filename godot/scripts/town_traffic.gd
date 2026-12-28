@@ -246,7 +246,7 @@ func _lay(w: Dictionary) -> void:
 
 ## `w` is `pts` and `v` from now on, on the ground: `in_town` of them after `lead` are flat, the rest know about how high they are.
 func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead: int, in_town: int) -> void:
-	var y := 0.0
+	var y := pts[0].y   # the taxi's ways out of the inn start far below the town
 	for i in pts.size():
 		if i < lead or i >= lead + in_town:   # out on the mountain road, which knows its own height
 			y = pts[i].y

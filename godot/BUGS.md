@@ -273,7 +273,8 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [ ] The general store and the spike's stand-in inn stay in `main.tscn` (the check harness) only.
 - [ ] `-- --inn --check` crashed once (exit 139) while the mountain road streamed in, right after `Attempting to initialize the wrong RID`; the same code passed on the rerun (2026-12-20, 1 crash in 3 runs, headless at idle priority). Perhaps a race with `world.gd` instancing scenes off the main thread. Not yet known whether main does the same.
 - [ ] A `--ui-shots` run of the inn crashed on quit (exit 139, 2026-12-20), seconds after the road finished streaming in and with every shot saved: `BUG, indexing did not unpair geometries from light` (also printed twice on every menu start, when the loading screen frees the title's `Hearth` light, 2026-12-23; harmless there) from Godot's renderer, then the segfault during cleanup. Seen once in several runs; not tried on main, where `world.gd` is the same.
-- [ ] `-- --road --check` passed every time but crashed with signal 11 while quitting in 2 of 4 runs (after `CHECK OK`, no symbols in the backtrace). Not yet known whether main does the same.
+- [ ] `-- --road --check` passed every time but crashed with signal 11 while quitting in 2 of 4 runs (after `CHECK OK`, no symbols in the backtrace). Not yet known whether main does the same. The full `--inn --check` did it once too (2026-12-28, after `CHECK OK`); 8 short ones (`--only guitar`) quit cleanly.
+- [ ] `-- --road --check` in a window (not headless) fails in the same two places every time, on `main` (`292a843c`) as well as after the 2026-12-28 merge: the car stops 3.0 to 3.1 m from the town's bay (the check wants under 3.0), and "a walker appeared 28 m off in the keeper's view". Headless both pass. The 280 to 300 s frame in its `--hitch-log` is `check part life` itself, one long loop, not the game.
 - [ ] The game crashed (exit 139, 2026-12-28) in a window about 50 s into the second train ride of one session: ride, play, main menu, New game. The first ride was fine. The last errors in the log were `BUG, indexing did not unpair geometries from light` from `loading_screen.gd` `_clear`, some 50 s earlier; there was no script error. Cause not known. It was on the branch that put the plane, balloons and geese over the ride (`intro_sky.gd`), so try those steps with and without it.
 
 ## Town checks (found by the pixel UI PR 3, 2026-12-20; town, Christian)
@@ -284,20 +285,15 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 
 ## Valley train (Codex review of PR 374, 2026-12-24; checked against the code and the models, Kevin: fix later)
 - [ ] East tunnel mouth: icicles 0.85 m off the middle hang to 4.16 and 4.24 m over the rail, the carriage stovepipes reach 4.39 m, so they pass through the ice (`build_viaduct.py`, `portal`)
-- [ ] The engine's driving wheels cut into each other: 12 cm between the second and third, 5 cm between the first and second (`build_train.py`, `DRIVERS`, `DRIVE_R`)
 - [ ] The rolling sound goes on at full level while the train stands still for a keeper on the line (`valley_train.gd`, `_sound`)
 - [ ] The 1 AM train has the same whistle as the day trains; the design wants one long late one and short day ones (`_late` is only passed to `whistled`)
 - [ ] The whistle and the rolling start at once; the design has them arrive at the speed of sound, as the avalanche's rumble does (`peak_life.gd`, `SOUND`)
-- [ ] The carriages' trucks stop 13 cm under the floor frame with nothing between (`build_train.py`, `bogie`)
 - [ ] The black wall at the end of each tunnel has no collider (`build_viaduct.py`, `solid`; not tried whether the keeper can get there)
 - [ ] The hidden train still sets its lights and moves its smoke's wind every frame (cost not measured)
 - [ ] `check_train.gd` passes with a silent whistle, does not look at the late flag, and compares the hours with `SLOTS` itself
 - [ ] The settings files of both models and their palettes (`valley_train*.import`, `valley_viaduct*.import`, the two `*_palette.png`) were never committed, so `-- --check` fails in a fresh worktree until `tools/tripo/vram.sh` has run
 
-## Main menu: `Parameter "uniform_set" is null` (Kevin, 2026-12-26; for Christian's Claude)
-- [ ] The log fills with `ERROR: Parameter "uniform_set" is null` (`draw_list_bind_uniform_set`, `rendering_device.cpp`) while the menu is up: 39,136 of them in one of Kevin's sessions.
-  - Seen: they began right after "world: the town shows", on the second visit to the menu, and stopped before the next game was in. The first visit in that session had none. A run that stayed on its first menu had 3,432, also after the town showed. Two short menu visits that left before the town came in had none.
-  - So look first at the menu's flying shots (`scripts/title_drone.gd`) and what its town and road zones draw there. Not known: which thing fails to draw, and whether anything is missing on screen.
-  - An earlier case with the same error was a leftover `Snow` particles node in `player.tscn` (`docs/PERF.md`, "The menu start"). It cost about 4 ms a frame.
-  - To see it: start the real game in a window, stay on the menu for over a minute, and count the lines in the log. The headless checks never draw, so they cannot show it.
-  - It is not the black night sky at the inn: that was the crystal mine, fixed in #449.
+## Main menu: `Parameter "uniform_set" is null` (Kevin, 2026-12-26)
+- [x] Fixed 2026-12-28. It was the spray of the town's waterfall (`falls_spray.gd`), wherever the town showed: on the menu, on the second half of the road and in the town itself. Six emitters, so six errors every frame. In a game
+  started from a terminal, printing them took 55-80 ms of it (12 frames a second in town); with no terminal they cost nothing to speak of (`docs/PERF.md`, 2026-12-28). The town is built on another thread, so the renderer made the emitters' buffers before they had their material (it comes on `ready`, or Godot crashes). On the first showing it made them again for
+  the material and went on drawing from the freed ones. `_puffs` now drops the early buffers itself, right after the material. `QA_LIGHT=spray -- --inn --qa-light <dir>` times it; count the errors in that run's log (the headless checks draw nothing).

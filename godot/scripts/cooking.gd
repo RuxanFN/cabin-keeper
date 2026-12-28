@@ -803,6 +803,8 @@ func _hang_pot() -> void:
 	var iron := get_parent().find_child("Item_cauldron", true, false) as Node3D
 	if iron == null:
 		return
+	for mi: MeshInstance3D in iron.find_children("*", "MeshInstance3D", true, false) + ([iron] if iron is MeshInstance3D else []):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the hearth light is barely over the rim: it drew a hard line across the soup
 	var hook := Node3D.new()
 	hook.name = "PotHook"
 	hook.position = POT_AT + Vector3(0, 0.6, 0)   # the top of its bail
