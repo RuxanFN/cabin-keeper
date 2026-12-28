@@ -151,7 +151,7 @@ def hand(p):   # an empty mitten: knitted red wool with a snowflake, thumb out, 
 
 ITEMS = {"axe": axe, "guitar": guitar, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
          "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "vinyl": vinyl, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
-         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "pancakes": pancakes, "panfish": panfish,
+         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "mushsoup": mushsoup, "carrotsoup": carrotsoup, "onionsoup": onionsoup, "brush": brush, "thermos": thermos, "pancakes": pancakes, "panfish": panfish,
          "cheesetoast": cheesetoast, "sausage": sausages, "mallow": mallow, "bread": it_bread, "pie": it_pie, "coffee": mug, "hand": hand, "cat": cat}
 
 # ---- the small ones, placed pixel by pixel
@@ -170,8 +170,17 @@ def small(rows):
             if k != ".": im.putpixel((x, y), tuple(int(KEY[k][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
     return im
 
+# ---- the 16x16 dishes of the guests' bubbles and the notebook: 1.0's d_chowder with another soup in its bowl (its two rows of soup)
+DISH16 = {"mushsoup": ("cWcbWcccWc", "ccbWccgccbWc"), "carrotsoup": ("oyoogoyyoo", "ooyyoooogoyo"), "onionsoup": ("ayyKaawaga", "aKyyyKawaaga")}
+DISH16_KEY = {"c": "#C9B596", "W": "#FFF9EE", "b": "#8A5A3C", "g": "#78AC52", "o": "#E8741E", "y": "#FFD074", "a": "#9A5218", "K": "#B57C3E", "w": "#F2D290"}
+def dish16(k):
+    im = Image.open("assets/px/d_chowder.png").convert("RGBA")
+    for x0, y, row in ((3, 7, DISH16[k][0]), (2, 8, DISH16[k][1])):
+        for i, q in enumerate(row): im.putpixel((x0 + i, y), tuple(int(DISH16_KEY[q][j:j + 2], 16) for j in (1, 3, 5)) + (255,))
+    return im
+
 if __name__ == "__main__":
-    ims = {}
+    ims = {"d_" + k: dish16(k) for k in DISH16}
     for n, f in ITEMS.items():
         p = Pen(); f(p); ims["it_" + n] = p.done()
     ims.update({n: small(r) for n, r in SMALL.items()})

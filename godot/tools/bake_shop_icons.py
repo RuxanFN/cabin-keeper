@@ -90,6 +90,12 @@ def chowder(p):
     bowl(p, G1, G2, G3, "#F4DFA0", C0); p.r(7, 9, 2, 2, Y2).t(Y1, (7, 9)).r(12, 8, 2, 2, Y2).t(Y1, (12, 8)).r(16, 10, 2, 2, Y2).t(Y1, (16, 10)).r(9, 11, 3, 2, C0).r(9, 12, 3, 1, C2).t(G2, (14, 11), (15, 8), (11, 10)).t(Y2, (14, 12))
 def fishstew(p):
     bowl(p, B1, B2, B3, "#D9703C", "#EF9A60"); p.e(9, 3, 9, 8, "#8FA6B5").e(10, 4, 5, 5, "#C4D4DC").p([(15, 4), (21, 1), (20, 8)], "#8FA6B5").l([(17, 4), (20, 3)], "#C4D4DC").r(8, 9, 11, 2, "#D9703C").t(INK, (11, 6)).r(6, 10, 3, 2, C1).r(6, 10, 3, 1, C0).t(G1, (16, 12), (12, 11), (19, 10)).r(13, 11, 2, 2, "#F7B86C")
+def mushsoup(p):   # a slice of mushroom standing in it
+    bowl(p, C1, C2, C3, "#C9B596", "#E2D3BA"); p.l([(6, 11), (9, 12), (15, 12), (19, 10)], C0).p([(9, 7), (10, 3), (13, 1), (16, 1), (19, 3), (20, 7)], W3).p([(11, 6), (12, 3), (17, 3), (18, 6)], C1).r(13, 6, 4, 6, C1).r(16, 6, 1, 6, C2).r(10, 7, 3, 1, W4).r(17, 7, 3, 1, W4).l([(11, 4), (13, 2)], W0).t(G2, (7, 9), (20, 11), (11, 12)).r(6, 10, 2, 1, K2)
+def carrotsoup(p):   # honey running off its dipper
+    bowl(p, Y1, Y2, Y3, "#E8741E", "#F59A4A"); p.l([(7, 10), (10, 11), (15, 11), (18, 9), (14, 8), (10, 9)], Y1).e(5, 9, 4, 3, "#F7B86C").t(Y3, (6, 10)).t(G1, (12, 12), (18, 11), (8, 8)).l([(17, 5), (22, 0)], W2, 2).l([(17, 4), (21, 0)], W0).e(12, 3, 6, 6, Y2).l([(13, 4), (16, 7)], Y3).l([(14, 3), (17, 6)], Y0).l([(14, 8), (14, 10)], Y1)
+def onionsoup(p):   # the cheese toast afloat
+    bowl(p, N1, N2, N3, "#8E4A14", "#C07A2C"); p.p([(6, 8), (9, 4), (17, 3), (20, 6), (18, 10), (9, 11)], N3).p([(7, 7), (10, 3), (16, 2), (19, 5), (17, 8), (9, 9)], K2).p([(8, 7), (10, 4), (16, 3), (18, 5), (16, 7), (13, 7), (13, 10), (11, 10), (11, 8)], Y1).l([(10, 5), (15, 4)], Y0).t(Y3, (12, 6), (15, 5)).l([(5, 10), (6, 12), (8, 12)], C1).l([(18, 11), (20, 10), (20, 9)], C1).t(G1, (15, 12), (7, 10))
 def cakes(p, y=0):   # three pancakes, butter on top, syrup running down
     for d in (12, 8, 4): p.e(3, y + d, 19, 9, K3).e(3, y + d - 1, 19, 8, "#F6DFAE").e(3, y + d - 2, 19, 8, K2).e(4, y + d - 2, 14, 5, K1)
     p.e(5, y + 2, 15, 6, Y3).e(6, y + 2, 11, 4, Y2).r(6, y + 6, 3, 6, Y3).r(6, y + 6, 1, 5, Y2).r(16, y + 7, 2, 9, Y3).r(12, y + 7, 2, 4, Y3)
@@ -270,7 +276,7 @@ def decorate(p):
     p.p([(4, 9), (20, 9), (19, 23), (5, 23)], C1).p([(4, 9), (7, 9), (8, 23), (5, 23)], C0).p([(17, 9), (20, 9), (19, 23), (16, 23)], C2).r(5, 22, 14, 1, C3).e(3, 5, 19, 7, S2).e(3, 5, 19, 6, S0).e(5, 6, 15, 5, B3).e(5, 7, 14, 4, B2).l([(7, 8), (11, 8)], B0)
     p.r(6, 11, 4, 6, B2).r(6, 11, 1, 6, B0).r(7, 17, 2, 2, B2).r(9, 11, 1, 5, B3).r(13, 11, 3, 3, B2).r(15, 11, 1, 3, B3).l([(15, 8), (22, 1)], W3, 3).l([(14, 7), (20, 1)], W0).l([(13, 9), (15, 7)], S2, 3).l([(12, 8), (14, 6)], S0)
 
-ALL = [insul, windows, hearth, stove, bigpot, pot2, spices, stew, porridge, chowder, cookies, sugarcookie, snickerdoodle, gingerbread, fishstew, kettle2, skillet, toastfork, bread, pie, coffee, cot, bench, loft, potty2, nookfire, nookquiet,
+ALL = [insul, windows, hearth, stove, bigpot, pot2, spices, stew, porridge, chowder, mushsoup, carrotsoup, onionsoup, cookies, sugarcookie, snickerdoodle, gingerbread, fishstew, kettle2, skillet, toastfork, bread, pie, coffee, cot, bench, loft, potty2, nookfire, nookquiet,
        nookview, quilts, innsign, feeder, telescope, sauna, backpack, backpack2, axe, path, rod, bait, sled, candles, plants, paintings, garland, catbed, crate, decorate]
 
 if __name__ == "__main__":
@@ -278,7 +284,7 @@ if __name__ == "__main__":
     for f in ALL:
         p = Pen(); f(p); ims.append(p.done())
     if len(sys.argv) > 1:   # a contact sheet instead of the PNGs
-        sheet = Image.new("RGB", (9 * 170, 5 * 180), "#FAECD0")
+        sheet = Image.new("RGB", (9 * 170, 6 * 180), "#FAECD0")
         for i, im in enumerate(ims): b = im.resize((156, 162), 0); sheet.paste(b, (i % 9 * 170 + 7, i // 9 * 180 + 6), b)
         sheet.save(sys.argv[1]); sys.exit()
     for f, im in zip(ALL, ims): im.save(f"assets/px/up_{f.__name__}.png")

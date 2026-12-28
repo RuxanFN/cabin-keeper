@@ -496,7 +496,10 @@ const LIKE_LINES = {
 	"stew": "Something hearty would fix me right up. Stew, if you have it.",
 	"porridge": "I'm simple. Honey porridge and I'm yours forever.",
 	"chowder": "Back home we'd have corn chowder on nights like this.",
-	"fishstew": "Is there a pond nearby? I'd give anything for a fisherman's stew."
+	"fishstew": "Is there a pond nearby? I'd give anything for a fisherman's stew.",
+	"mushsoup": "I could smell mushrooms from the gate. Tell me there is mushroom soup.",
+	"carrotsoup": "Carrot soup with honey. It is the color of a good morning.",
+	"onionsoup": "Onion soup, please. The kind with the cheese toast floating in it."
 }
 
 const THANKS = {
@@ -770,14 +773,17 @@ const AVOID = [
 		"key": "onion",
 		"word": "onions",
 		"dishes": [
-			"soup"
+			"soup",
+			"mushsoup",
+			"onionsoup"
 		]
 	},
 	{
 		"key": "mushroom",
 		"word": "mushrooms",
 		"dishes": [
-			"stew"
+			"stew",
+			"mushsoup"
 		]
 	},
 	{
@@ -785,7 +791,10 @@ const AVOID = [
 		"word": "milk or cream",
 		"dishes": [
 			"porridge",
-			"chowder"
+			"chowder",
+			"mushsoup",
+			"carrotsoup",
+			"onionsoup"
 		]
 	},
 	{
@@ -856,7 +865,10 @@ const DISH_PX = {
 	"stew": "d_stew",
 	"porridge": "porridge",
 	"chowder": "d_chowder",
-	"fishstew": "d_fishstew"
+	"fishstew": "d_fishstew",
+	"mushsoup": "d_mushsoup",
+	"carrotsoup": "d_carrotsoup",
+	"onionsoup": "d_onionsoup"
 }
 
 const EXPR = {
@@ -1298,5 +1310,23 @@ const DISHES = {
 		"short": "Fish stew",
 		"color": 14201994,
 		"up": "fishstew"
+	},
+	"mushsoup": {
+		"name": "Creamy mushroom soup",
+		"short": "Mushroom soup",
+		"color": 12165764,
+		"up": "mushsoup"
+	},
+	"carrotsoup": {
+		"name": "Honeyed carrot soup",
+		"short": "Carrot soup",
+		"color": 15234078,
+		"up": "carrotsoup"
+	},
+	"onionsoup": {
+		"name": "Cheesy onion soup",
+		"short": "Onion soup",
+		"color": 10902038,
+		"up": "onionsoup"
 	}
 }

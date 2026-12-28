@@ -1,5 +1,5 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --liquid-shots <existing dir> [--of bowl,cup]` holds each drink and the soup while the keeper walks, stops, turns, lands
+## Dev helper: `godot --path godot -- --inn --liquid-shots <existing dir> [--of bowl,cup,stew]` holds each drink and the soup while the keeper walks, stops, turns, lands
 ## and looks down, and saves a strip of close-ups of each, with how high the wave ran in the log. Added by mountain_inn.gd.
 
 var dir := ""
@@ -19,14 +19,14 @@ func _ready() -> void:
 			h.visible = false
 	GameState.n["fire"] = 95.0
 	var args := OS.get_cmdline_user_args()
-	for w in HELD.filter(func(h): return "--of" not in args or h[1] in args[args.find("--of") + 1].split(",")):
+	for w in (HELD + Recipes.RECIPES.keys().map(func(k): return ["bowl", k])).filter(func(h): return "--of" not in args or h[1] in args[args.find("--of") + 1].split(",")):
 		await _strip(w[0], w[1])
 	get_tree().quit()
 
 
 func _strip(key: String, id: String) -> void:
 	GameState.n["bowl"] = key == "bowl"
-	GameState.n["bowlDish"] = "soup"
+	GameState.n["bowlDish"] = id if Recipes.RECIPES.has(id) else "soup"
 	GameState.n["cup"] = key == "cup"
 	GameState.g["food"] = [{"id": id, "left": 3, "line": ""}] if key == "food" else []
 	GameState.n["treat"] = {"k": id, "left": 2, "q": "good"} if key == "treat" else null
