@@ -45,17 +45,17 @@ SOLVERS = [i.identifier for i in bpy.types.BooleanModifier.bl_rna.properties['so
 SOLVER = 'EXACT' if 'EXACT' in SOLVERS else SOLVERS[0]
 
 # ---------------------------------------------------------------- materials
-PAINT = mat('CarPaintBlue', 0x5B8CAA, .5)
-CREAM = mat('CarBandCream', 0xEFE4CE, .55)
+PAINT = mat('CarPaintBlue', 0x5B8CAA, .26)
+CREAM = mat('CarBandCream', 0xEFE4CE, .28)
 DARK = mat('CarRubber', 0x2A2826, .85)
 UNDER = mat('CarUnder', 0x1C1B1C, .95)
 RECESS = mat('CarRecess', 0x2B2C2F, .8)   # the dark pockets round the lamps
 BAYM = mat('CarBay', 0x4A4541, .8)     # engine bay and hood underside: dark grey paint, not a black hole when the hood is up
-CHROME = mat('CarChrome', 0xCDCAC4, .3)
-SATIN = mat('CarSatin', 0xB9B4AA, .42)   # bumpers, grille, mirrors, rails: brushed, not mirror bright
+CHROME = mat('CarChrome', 0xCDCAC4, .16)
+SATIN = mat('CarSatin', 0xB9B4AA, .26)   # bumpers, grille, mirrors, rails: they mirror the sky softly (godot/scripts/car_shine.gd)
 MIRROR = mat('CarMirrorGlass', 0x9FB4C2, .12)
 TIRE = mat('Tire', 0x232226, .92)
-STEEL = mat('CarWheelCream', 0xEDE0C8, .5)
+STEEL = mat('CarWheelCream', 0xEDE0C8, .3)
 INT = mat('CarInterior', 0x3B2E28, .9)
 LINING = mat('CarLining', 0xCFC3A8, .9)
 SEAT = mat('CarSeat', 0x8B7461, .8)
@@ -80,7 +80,7 @@ IRON = mat('CarIron', 0x3A3633, .55)         # dark painted steel
 _pb = PAINT.node_tree.nodes.get('Principled BSDF')
 for k, v in (('Coat Weight', .2), ('Coat Roughness', .2)):
     if k in _pb.inputs: _pb.inputs[k].default_value = v
-for m_, v_ in ((IRON, .5), (CHROME, .7), (SATIN, .55), (MIRROR, .7)): m_.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = v_
+for m_, v_ in ((IRON, .5), (CHROME, .9), (SATIN, .8), (MIRROR, .7)): m_.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = v_
 
 # ---------------------------------------------------------------- shapes
 def mesh(name, verts, faces, m):

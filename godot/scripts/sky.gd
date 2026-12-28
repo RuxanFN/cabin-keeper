@@ -92,6 +92,7 @@ func _ready() -> void:
 	env.ambient_light_sky_contribution = 1.0
 	env.fog_enabled = false   # 1.0's FogExp2 is the quad below
 	add_child(fog_quad())
+	add_child(CarShine.new(self))   # the cars alone mirror the sky
 	sun.directional_shadow_max_distance = 40.0   # 1.0's moon shadow covers 32 m round the cabin
 	grade(env, sun)   # 2.0's own on top of 1.0's calibrated light: contact shade, bounce, split shadows, light halos
 	if not on_title:

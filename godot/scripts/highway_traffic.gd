@@ -54,6 +54,7 @@ func _ready() -> void:
 	clay.render_priority = MountainHighway.PRIORITY
 	clay.set_shader_parameter("haze_k", 0.0)
 	clay.set_shader_parameter("turned", MountainHighway.TURNED)
+	clay.set_shader_parameter("shine", 1.0)
 	var box := AABB(line[0], Vector3.ZERO)
 	for p in line:
 		box = box.expand(p)
@@ -67,7 +68,9 @@ func _ready() -> void:
 		var k: Dictionary = data[String(mi.name)]
 		for part in ["front", "rear", "beacon"]:
 			k[part] = k[part].map(func(p): return Vector3(p[0], p[1], p[2]))
-		k.mm = _many(mi.mesh, MANY, clay, box).multimesh
+		var many := _many(mi.mesh, MANY, clay, box)
+		many.layers |= CarShine.LAYER
+		k.mm = many.multimesh
 		kinds[String(mi.name)] = k
 	model.free()
 	var glow := ShaderMaterial.new()

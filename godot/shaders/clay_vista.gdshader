@@ -9,6 +9,7 @@ global uniform vec2 ck_fog_drive;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rough = 0.8;
+uniform float shine = 0.0;   // 1: car paint that mirrors the sky (highway_traffic.gd, car_shine.gd), but not the snow on it
 uniform float haze_k = 0.18;
 uniform float haze_max = 0.7;
 uniform float haze_from = 0.0;   // m from the eye that stay clear
@@ -52,8 +53,8 @@ void fragment() {
 	}
 	EMISSION += col * lamp_color * (UV2.x * lamplight);
 	ALBEDO = col;
-	ROUGHNESS = r;
-	SPECULAR = 0.35;
+	ROUGHNESS = mix(r, 0.3, shine * (1.0 - k));
+	SPECULAR = mix(0.35, 0.6, shine * (1.0 - k));
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * haze_k * max(length(VERTEX) - haze_from, 0.0);

@@ -37,6 +37,8 @@ func run(host: Node) -> String:
 	Engine.time_scale = 4.0
 	var why := _engine_voice()
 	if why == "":
+		why = _shine()
+	if why == "":
 		Engine.time_scale = 1.0   # four times the step kept it rocking on the block
 		why = await _chassis()
 		Engine.time_scale = 4.0
@@ -52,6 +54,17 @@ func run(host: Node) -> String:
 		Input.action_release(a)
 	queue_free()
 	return why
+
+
+## The body mirrors the sky (car_shine.gd), and nothing in the cabin does.
+func _shine() -> String:
+	var parts := {"Body": true, "DoorLPanel": true, "Windshield": true, "Cabin": false, "SteerWheel": false}
+	for part in parts:
+		var want: bool = parts[part]
+		for mi: MeshInstance3D in _car.get_node("Model").find_children(part, "MeshInstance3D", true, false):
+			if (mi.layers & CarShine.LAYER != 0) != want:
+				return "%s %s the sky" % [part, "does not mirror" if want else "mirrors"]
+	return ""
 
 
 ## Crash damage (car_dents.gd): a jolt and a nudge leave the car whole; a knock marks the zone that touched, a harder one
