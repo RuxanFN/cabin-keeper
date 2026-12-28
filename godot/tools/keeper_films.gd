@@ -292,6 +292,7 @@ func _bag_film() -> void:
 	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
 	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
 	await stand(at.call(Vector3(-1.75, 0.35, -1.15)), at.call(Vector3(-2.1, 0.75, -0.52)), 1.5)
+	GameState.g.coins = maxi(int(GameState.g.coins), 60)   # the envelope's, if that film was left out
 	_rec = "basket"
 	c.take_basket()
 	await done(c)
