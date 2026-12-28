@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
-// Frost on a window pane, as 1.0 draws it (makeFrost/frostPattern/drawFrost): each pane has its own fern pattern
-// (assets/frost_ferns.png, three 128 px patterns side by side, baked from 1.0's own canvas code by tools/frost_ferns.html:
-// fine branching ferns grown in from the frame over a faint .35 haze), shown where `cells` says there is frost.
+// Frost on a window pane: each pane has its own pattern of feathery fronds (assets/frost_ferns.png, three side by side, drawn by
+// tools/frost_ferns.py), shown where `cells` says there is frost. Its grey is how thick the ice is: the thickest shows first, so
+// the fronds grow into the glass sharp-edged and the haze between them comes last.
 // `cells` is the 40x40 coverage map frost.gd keeps per window (grown from the frame, wiped under the cloth).
 // `level` is only for a pane with no map: 0 = clear glass, 1 = frozen over.
 
-uniform sampler2D ferns : filter_linear_mipmap, repeat_disable;   // grey = 1.0's canvas alpha, read raw
+uniform sampler2D ferns : filter_linear_mipmap, repeat_disable;   // read raw
 uniform sampler2D cells : filter_linear, repeat_disable;
 uniform bool use_cells = false;
 uniform int pat = 0;
@@ -22,6 +22,9 @@ void fragment() {
 		cover = clamp((level - edge * 0.9) * 3.0, 0.0, 1.0);
 	}
 	vec2 uv = vec2((clamp(UV.x, 0.002, 0.998) + float(pat % 3)) / 3.0, UV.y);
-	ALBEDO = tint;
-	ALPHA = texture(ferns, uv).r * min(1.0, cover * 1.4);
+	float ice = texture(ferns, uv).r;
+	float from = 1.0 - min(1.0, cover * 1.3);
+	float a = smoothstep(from, from + 0.45, ice) * smoothstep(0.0, 0.12, cover);
+	ALBEDO = mix(tint * 0.86, mix(tint, vec3(1.0), 0.55), smoothstep(0.45, 0.95, ice));   // thin ice blue, thick ice white
+	ALPHA = a * mix(0.55, 0.95, ice);
 }

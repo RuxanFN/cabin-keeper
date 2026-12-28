@@ -35,7 +35,6 @@ const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's s
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 const PORCH_AT := Vector3(2.85, 1.9, 4.4)     ## 1.0 porchLight (z 3.7), as inn.tscn's: half a metre off the logs it striped them hot
 const CANDLE_AT := Vector3(-2.6, 1.05, 1.75)  ## 1.0 candleLight, over the table
-const TREE_AT := Vector3(3.05, 1.3, 2.1)      ## 1.0 treeLight
 const ENTRY_AT := Vector3(0.17, 1.95, 2.5)   ## the lantern over the quilt chest (InnDress EntryLamp)
 const PANTRY_AT := Vector3(-3.27, 1.4, -2.54) ## 1.0 pantryLight (pantryLamp + its offset)
 
@@ -59,7 +58,6 @@ var _porch: OmniLight3D
 var _clear_warm := 0.0                   ## eases to 1 while the porch and path are all clear
 var _porch_col := Color(0, 0, 0, -1.0)   ## the lamp's own colour, read on the first frame
 var _candle: OmniLight3D
-var _tree: OmniLight3D
 var _pantry: OmniLight3D
 var _entry: OmniLight3D
 var _fog_density := 0.03
@@ -521,7 +519,6 @@ func _build_inn_lights() -> void:
 	_fill = _omni("RoomFill", 0xffb37a, 9.0, 2.0, FILL_AT)
 	_fill.light_volumetric_fog_energy = 0.0   # no lamp hangs there: the haze drew a glowing ball in the middle of the room
 	_candle = _omni("CandleLight", 0xffc27a, 4.0, 2.0, CANDLE_AT)
-	_tree = _omni("TreeLight", 0xffc27a, 4.5, 2.0, TREE_AT)
 	_pantry = _omni("PantryLight", 0xffb86a, 3.2, 1.8, PANTRY_AT)
 	Hands.lamp_light(_pantry)
 	_entry = _omni("EntryLight", 0xffb86a, 3.6, 1.8, ENTRY_AT)
@@ -551,7 +548,6 @@ func _update_inn(t: float) -> void:
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
 	_fill.light_energy = (0.45 + fire * 1.5) * I2E
 	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() else 1.0)
-	_tree.light_energy = (1.4 + sin(t * 2.1) * 0.2) * pw * I2E
 	_pantry.light_energy = 1.3 * pw * I2E
 	_entry.light_energy = 1.3 * pw * I2E
 	# 2.0: with the porch and path all clear the porch lamp burns a little warmer and brighter (porch_snow.gd's ALL CLEAR)

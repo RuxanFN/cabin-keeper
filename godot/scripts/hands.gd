@@ -247,6 +247,7 @@ const CLAY := {
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
 	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
+	"plant": ["Item_bigplant"],
 }
 
 

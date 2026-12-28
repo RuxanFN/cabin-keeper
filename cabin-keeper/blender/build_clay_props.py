@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -892,6 +892,28 @@ def key_hook(p):   # the board by the door they hang on, its back flat on the wa
     c.box((0, -T / 2, -H * .30), (2 * W, T, H), inked(walnut(0), 'CAR', (0, -T * .8, H * .36), .021, CREAM), .007)
     for x in (-.066, 0, .066):
         c.ball((x, -T, -.0005), (.0085, .0040, .0085), brass, .001); c.line([(x, -T, -.0005), (x, -T - .010, -.0050), (x, -T - .018, -.0040), (x, -T - .021, .0050)], .0027, brass, .0022)
+
+
+# ================================================================ the tall plant by the bed
+@prop('plant', 'Item_bigplant', .0050)
+def big_plant(p):   # a fig as tall as a guest, broad leaves up three stems, in a woven basket (Christian, 2026-12-27: instead of the Christmas tree)
+    c = p.part('Basket', 3200, .0042); H, ROW = .36, .030; R = lambda z: .172 + .046 * np.sin(pi * np.clip(z / H, 0, 1) * .82)
+    def weave(x, y, z): k = np.floor(z / ROW); return np.sin(np.arctan2(y, x) * 20 + pi * k) * np.cos(pi * (z / ROW - k - .5))
+    c.P(lambda x, y, z: smax(np.abs(np.hypot(x, y) - R(z)) - .011 - .0055 * weave(x, y, z), np.abs(z - H / 2) - H / 2, .008),
+        lambda x, y, z: mix(mix(lumpy(0xC79A5C, 0x9A6C38, .5, 30)(x, y, z), 0xE6C68C, .55 * ss(weave(x, y, z), .1, 1)), 0x5E3E20, .55 * ss(-weave(x, y, z), .2, 1)), (-.24, .24, -.24, .24, 0, H + .01))
+    c.torus((0, 0, H), .197, .016, grain(0xB98A4E, 0x7E5630, 0)); c.cyl((0, 0, 0), .172, .020, 0x7E5630, .006)
+    for g in (-1, 1): c.line(curve([(g * .196, -.055, H - .05), (g * .232, -.045, H + .035), (g * .236, 0, H + .062), (g * .232, .045, H + .035), (g * .196, .055, H - .05)], 4), .0105, grain(0xB98A4E, 0x7E5630, 0))
+    c.P(lambda x, y, z: smax(np.hypot(x, y) - .20, np.abs(z - .305) - .014 - .004 * noise(x, y, z, 70), .004), lumpy(0x4A3020, 0x2A190E, .7, 120), (-.20, .20, -.20, .20, .28, .335))
+    for i in range(20): a = i * 2.4; r = .05 + .12 * ((i * 7) % 10) / 10; c.ball((r * math.cos(a), r * math.sin(a), .320), (.019, .014, .010), grain(0x8A5C38, 0x5A3820, 0), .002)
+    g = p.part('NoColLeaves', 20000, .0046); rs = random_.Random(12)
+    for s, (lean, az, top, n) in enumerate(((.05, 70, 1.80, 25), (.17, 200, 1.50, 20), (.18, 325, 1.22, 17))):
+        a = math.radians(az); u = np.array([math.cos(a), math.sin(a), 0]); T = curve([u * .030 + (0, 0, .30), u * (.03 + lean * .35) + (.012, -.010, .30 + (top - .30) * .35), u * (.03 + lean * .75) + (-.010, .012, .30 + (top - .30) * .70), u * (.03 + lean) + (0, 0, top)], 10)
+        g.line(T[::4], .0185, grain(0x8A6A48, 0x5A4028, 2), .0095)
+        for i in range(n):
+            t = .24 + .76 * (i + .4) / n; q = T[int(t * (len(T) - 1))]; yaw = az + i * 137.5 + rs.uniform(-14, 14); L = .330 * (1.06 - .34 * t) * rs.uniform(.90, 1.10); up = 8 + 50 * t ** 2 + rs.uniform(-6, 6); y = math.radians(yaw)
+            b = q + np.array([math.cos(y) * .046, math.sin(y) * .046, .022]); g.rod(q, b, .0062, 0x7E9A4A, .0050); young = t > .86
+            leaf(g, b, yaw, up, L, L * .36, 0x74A84C if young else 0x3E7A40 if rs.random() < .6 else 0x558F48, 0x3E7236 if young else 0x22502C, .34, .0062, roll=rs.uniform(-12, 12))
+        for k in range(3): leaf(g, T[-1], az + 120 * k + 40, 66, .13, .036, 0x8ABA58, 0x4E8038, .12, .0060)   # the new ones at the tip
 
 
 # ================================================================ build

@@ -155,6 +155,7 @@ def gable(c, odd):
         a = -3.25 + i * .26; top = 1.55 * (1 - abs(a + .13) / 3.3)
         if i % 2 == odd and top > .05: c.box((a + .125, 0, -.03), (.252, .18, top + .03), ('Plank2' if odd else 'Plank', woodtone(2, 24, .45, i * 1.3)), .03, .003, .004)
 for odd in (0, 1): piece('shell', 'gable%d' % odd, 1000, [('Cabin_shell', AT(g * 4.1, 0, H) @ RZ(g * pi / 2), None) for g in (-1, 1)])(lambda c, odd=odd: gable(c, odd))
+piece('shell', 'gableback', 60, [('Cabin_shell', AT(g * 4.1, 0, H) @ RZ(g * pi / 2), None) for g in (-1, 1)], S=3)(lambda c: c.P(lambda x, y, z: smax(poly2(x, z, ((-3.2, -.03), (3.2, -.03), (0, 1.50))), np.abs(y) - .035, .01), 'Plank2', (-3.25, 3.25, -.05, .05, -.05, 1.55)))   # behind the boards: daylight came through between them
 PEAK, RUN = H + 1.55, 3.75
 RISE = 1.55 * RUN / 3.3; SL, ANG = math.hypot(RUN, RISE) + .12, math.atan2(RISE, RUN)
 SLOPE = lambda front, up=0: AT(0, -RUN / 2 if front else RUN / 2, PEAK - RISE / 2 + .08 + up) @ RX(ANG if front else -ANG)   # a slope's own frame: y up the roof (or down it), z out of it
@@ -181,6 +182,12 @@ def ice_run(node, group, tag, x0, x1, y, z, base):
     for k, L in enumerate((1.25, .8, .55, .38)): piece(group, '%s%d' % (tag, k), 64, P[k], S=1.2, vox=.0032)(lambda c, L=L: icicle(c, base * L, .017 + .014 * L))
 ice_run('Cabin_shell', 'shell', 'ice', -4.4, 4.4, 3.80, PEAK - RISE - .03, .26)
 
+# ---- clay pressed into what the logs leave open: under the eaves, and over and under a window whose frame falls short of the next log
+def fill(name, axis, fixed, c0, w, y0, y1):
+    piece('shell', name, 90, [('Cabin_shell', AT(c0, -fixed, y0) if axis == 'x' else AT(fixed, -c0, y0) @ RZ(pi / 2), None)], S=2)(lambda c: c.box((0, 0, 0), (w, .19, y1 - y0), ('Chink', mottle(12, .35)), .03, .003, .005))
+for g in (-1, 1): fill('eave%d' % g, 'x', g * 3.1, 0, 8.5, 2.78, 2.90)
+fill('sillfront', 'x', 3.1, WIN_FRONT[0], WIN_FRONT[1] + .30, .81, .91); fill('headfront', 'x', 3.1, WIN_FRONT[0], WIN_FRONT[1] + .30, 2.10, 2.27); fill('headright', 'z', 4.1, WIN_RIGHT[0], WIN_RIGHT[1] + .30, 2.00, 2.12)
+
 # ---- the fireplace: plump fieldstones in mortar
 STONE = ('Stone1', 'Stone2', 'Stone3', 'Stone4')
 def stones(c, x0, x1, z0, z1, y0, y1, row, seed, flat=False, back=0):   # y0 the face (toward -Y), y1 the back; `back` stands its stones proud there too
@@ -205,8 +212,37 @@ def _(c):
 def _(c):
     g = ('WoodDark', woodtone(0, 30, .4, 2)); c.box((0, 0, 1.49), (2.94, .84, .13), g, .045, .004, .006)
     for x in (-1.05, 1.05): c.box((x, -.17, 1.29), (.15, .26, .22), g, .05); c.ball((x, -.26, 1.33), (.075, .08, .075), g, .03)
-@piece('shell', 'soot', 60, [('Cabin_shell', AT(0, 0, 0), None)], S=2)
-def _(c): c.box((0, 2.965, .13), (1.44, .05, 1.02), 'Soot', .01); c.box((0, 2.66, .12), (1.44, .58, .04), 'Soot', .01)
+# the firebox (Christian, 2026-12-27: "the plain blackness"): brick on its back and sides, black where the smoke goes up, an iron plate behind the fire and a bed of ash
+def sooted(t): return lambda x, y, z: t(x, y, z) * tone(len(x), (.10, .085, .08), .30 + .62 * np.exp(-((x + .12) / (.20 + .34 * np.clip(z, 0, 1.1))) ** 2) * ss(z, .02, .55) + .45 * ss(z, .55, 1.05))
+def bricks(c, u0, u1, h, place, seed):   # courses in a running bond; place(u, z, du, dz, out) -> the brick's middle and size
+    q = np.random.default_rng(seed); n = round(h / .072); dz = h / n
+    for k in range(n):
+        e = u0 - (.095 if k % 2 else 0)
+        while e < u1 - .01:
+            a, b = max(e, u0), min(e + .19, u1); e += .19
+            if b - a < .025: continue
+            C, S = place((a + b) / 2, (k + .5) * dz, b - a - .010, dz - .010, q.uniform(0, .010)); sd = q.uniform(0, 9)
+            c.P(lambda x, y, z, C=C, S=S, sd=sd: rbox(x, y, z, C, S, .009) - .0025 * noise(x + sd, y, z, 26), (str(q.choice(('BrickA', 'BrickA', 'BrickB'))), sooted(mottle(24, .45))), (C[0] - S[0] - .008, C[0] + S[0] + .008, C[1] - S[1] - .008, C[1] + S[1] + .008, C[2] - S[2] - .008, C[2] + S[2] + .008), .002)
+@piece('shell', 'firebox', 4200, [('Cabin_shell', AT(0, 2.68, .142), None)], S=1.6)
+def _(c):   # its floor on z 0, the room toward -Y
+    m = ('Mortar', sooted(mottle(20, .3))); h = 1.02
+    c.box((0, .285, -.01), (1.44, .05, h + .02), m, .01); bricks(c, -.69, .69, h, lambda u, z, du, dz, o: ((u, .262 - o / 2, z), (du / 2, .020 + o / 2, dz / 2)), 5)
+    for g in (-1, 1):
+        c.box((g * .712, .02, -.01), (.030, .56, h + .02), m, .008); bricks(c, -.24, .24, h, lambda u, z, du, dz, o, g=g: ((g * (.700 - o / 2), u, z), (.014 + o / 2, du / 2, dz / 2)), 7 + g)
+    c.box((0, 0, h - .045), (1.44, .60, .05), 'Soot', .01); c.box((0, .02, -.012), (1.42, .58, .014), m, .004)
+    iron = ('Iron', mottle(30, .5)); arch = lambda x, z, w, r: np.maximum(np.where(z > r, np.hypot(x, z - r), np.abs(x)) - w, -z)   # the plate: an arch with a pine on it
+    F = lambda x, z: arch(x + .12, z - .03, .235, .30)
+    c.P(lambda x, y, z: smax(F(x, z), np.abs(y - .222) - .016, .006), iron, (-.37, .13, .20, .245, .02, .58))
+    c.P(lambda x, y, z: smax(np.abs(F(x, z) + .020) - .010, np.abs(y - .204) - .010, .006), iron, (-.37, .13, .19, .22, .02, .58), .004)
+    for k in range(3): c.P(lambda x, y, z, k=k: smax(poly2(x + .12, z, ((-.125 + .028 * k, .16 + .085 * k), (.125 - .028 * k, .16 + .085 * k), (0, .30 + .085 * k))) - .006, np.abs(y - .203) - .011, .006), iron, (-.26, .02, .188, .218, .14, .50), .004)
+    c.box((-.12, .203, .105), (.034, .022, .065), iron, .006)
+@piece('shell', 'ash', 1500, [('Cabin_shell', AT(0, 2.68, .142), None)], S=1.2)
+def _(c):   # a drift of ash, deepest under the fire and against the back, with charcoal in it
+    top = lambda x, y: .012 + .034 * np.exp(-((x + .12) / .30) ** 2 - ((y - .06) / .20) ** 2) + .022 * ss(y, .02, .24) * (1 - .5 * ss(np.abs(x), .4, .68)) + .006 * noise(x, y, x * 0, 13) + .003 * noise(x, y, x * 0, 41)
+    c.P(lambda x, y, z: smax(z - top(x, y) + .5 * np.maximum(ss(np.abs(x), .60, .70), ss(-y, .15 + .03 * np.sin(x * 11), .24)) * .06, -z - .004, .003), ('Ash', lambda x, y, z: tone(len(x), (.34, .31, .30), .75 * ss(noise(x, y, z, 17) + .5 * noise(x, y, z, 47), .25, .9))), (-.69, .69, -.26, .25, -.006, .085))
+    q = np.random.default_rng(21)
+    for i in range(34):
+        x, y = q.uniform(-.60, .60), q.uniform(-.17, .20); r = q.uniform(.009, .021); c.ball((x, y, float(top(np.array([x]), np.array([y]))[0]) + r * .25), (r * q.uniform(.9, 1.5), r, r * .7), ('Char', mottle(60, .4)), .002, .004, 50)
 @piece('shell', 'doorframe', 700, [('Cabin_shell', AT(2.0, -3.1, 0), None)], S=2)
 def _(c):   # fat posts and a lintel over the logs' cut ends; the leaf's own opening stays 1.1 m
     for g in (-1, 1): c.box((g * .6175, 0, -.01), (.145, .37, 2.20), ('Beam', woodtone(2, 30, .4, g)), .035, .003, .004)
@@ -270,7 +306,7 @@ def _(c):   # the woodpile's sides, its middle on the origin
 # ---------------------------------------------------------------- build
 VIEWS = {'out': ((9, -15, 4.5), (0, 0, 1.6)), 'porch': ((-2.5, -9.5, 1.7), (1.5, -3.5, 1.4)), 'back': ((-8, 11, 5), (0, 0, 2)), 'in': ((2.5, -2.4, 1.7), (-.8, 2.6, 1.1)), 'hearth': ((.4, -.6, 1.6), (.1, 2.7, 1.0)),
          'indoor': ((-1.0, 1.6, 1.6), (1.6, -2.9, 1.2)), 'door': ((2.0, -6.3, 1.5), (2.0, -3.1, 1.2)), 'corner': ((6.6, -5.4, 1.8), (4.2, -3.0, 1.3)), **{'f%d' % i: ((12.5 + 5.1 * i + 1.7, -3.4, 1.7), (12.5 + 5.1 * i + 1.7, 0, .55)) for i in range(9)}, 'small': ((10.2, -2.2, .6), (10.2, 0, .1))}
-NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95)}   # the peg rail's wool, which 1.0 built in code
+NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95), 'BrickA': (0x8A4B36, .95), 'BrickB': (0x74402F, .95), 'Ash': (0xA39C94, 1.0), 'Char': (0x221D1B, .95)}   # the peg rail's wool, which 1.0 built in code
 
 def source_colours():   # name -> (linear rgb, roughness, metallic), read off the 1.0 models: one place holds the colours
     out = {k: (tuple(rgb(h)), r, 0.0) for k, (h, r) in NEW.items()}

@@ -11,7 +11,7 @@ extends RefCounted
 
 const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman"]
 const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
-const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
+const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
 const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
 const U := Vector3.ONE
 
@@ -45,7 +45,7 @@ const PLACES := [
 	["treats:Treat_fork", Vector3(1.30, 0.135, -2.17), 0.0, U, "toastfork", false],
 	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
 	["cabin:Item_rocker", Vector3(-1.8, 0, -0.7), 2.3562, U, "", true],
-	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
+	["plant:Item_bigplant", Vector3(3.36, 0, 2.38), 0.0, U, "", true],   # a tall fig, not a Christmas tree (Christian, 2026-12-27)
 	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched
 	["cabin:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
@@ -153,7 +153,6 @@ func build(solid: bool) -> void:
 	var loft := model.find_child("Prop_loft", true, false)
 	if loft:   # 2.0: the loft's pillow too, so every pillow in the cabin is the one shape
 		BedQuilt.swap_pillows(loft, "LoftPillow", [])
-	_tree_glow()
 	Boot.pump()
 	_string_lights()
 	Boot.pump()
@@ -965,28 +964,3 @@ func refresh() -> void:
 		_pile[i].visible = i < show
 
 
-## 1.0 lights the tree: Bulb* and Star materials emit their own colour, ornaments and garland a faint .18 of it.
-func _tree_glow() -> void:
-	var tree := model.find_child("Item_xmastree", true, false)
-	if tree == null:
-		return
-	for m in meshes(tree):
-		for i in m.mesh.get_surface_count():
-			var n := mat_name(m, i)
-			var src := m.mesh.surface_get_material(i) as StandardMaterial3D
-			if src == null:
-				continue
-			var k := 0.0
-			if n.begins_with("Bulb"):
-				k = 1.8
-			elif n == "Star":
-				k = 2.0
-			elif n.begins_with("Orn") or n == "Garland":
-				k = 0.18
-			if k > 0.0:
-				var mat := src.duplicate() as StandardMaterial3D
-				mat.emission_enabled = true
-				mat.emission = Color("FFB830") if n == "Star" else mat.albedo_color
-				mat.emission_energy_multiplier = k
-				m.set_surface_override_material(i, mat)
-	tree.add_child(XmasTree.new())

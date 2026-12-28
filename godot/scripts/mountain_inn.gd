@@ -554,7 +554,7 @@ func _check_stars() -> void:
 func _models_missing() -> String:
 	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
-			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
+			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["clay_plant", "Item_bigplant", "NoColLeaves", ""],
 			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
 		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)
