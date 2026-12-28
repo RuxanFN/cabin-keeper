@@ -24,7 +24,6 @@ uniform float band_hi = 1.0;
 // deeper on the lee faces); no night fog, a light haze low at the feet (foot_lo..foot_hi) and a fixed aerial-perspective
 // tint toward the sky's horizon colour (far_tint, the far rings).
 uniform float massif = 0.0;
-uniform vec3 snow_col : source_color = vec3(0.95, 0.97, 1.0);
 uniform float foot_lo = -20.0;
 uniform float foot_hi = 40.0;
 uniform float far_tint = 0.0;
@@ -38,6 +37,7 @@ uniform bool ringed = false;   // its snow is in the ground map, so the ring dra
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
 uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
 uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
+const float ROCK_G = 0.158;   // rock_tex's middle green, linear
 uniform float massif_h = 150.0;   // the range's height: scales its rock bands and snow noise
 varying vec3 wp;
 varying vec3 wn_;   // its normal in the world
@@ -56,6 +56,11 @@ float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+// The mountains' rock laid on from the two sides, `side` how much of the second, `k` tiles a metre
+vec4 on_sides(sampler2D t, vec3 p, float k, float side) {
+	return mix(texture(t, p.xy * vec2(1.0, -1.0) * k), texture(t, p.zy * vec2(1.0, -1.0) * k), side);
 }
 
 void fragment() {
@@ -93,7 +98,10 @@ void fragment() {
 		float ts = 1.0 / max(massif_h * 0.42, 60.0);
 		vec3 sn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		float side = smoothstep(0.35, 0.65, abs(sn.x) / (abs(sn.x) + abs(sn.z) + 1e-4));
-		vec4 rk = mix(texture(rock_tex, wp.xy * vec2(1.0, -1.0) * ts), texture(rock_tex, wp.zy * vec2(1.0, -1.0) * ts), side);
+		vec4 rk = on_sides(rock_tex, wp, ts, side);
+		// the same rock again, much bigger (pale and dark walls, so the tile never shows) and smaller (broken stone in the blocks, up close)
+		float near = 1.0 - smoothstep(250.0, 900.0, length(VERTEX));
+		rk.rgb *= mix(1.0, on_sides(rock_tex, wp + 31.0, ts * 0.23, side).g / ROCK_G, 0.55) * mix(1.0, on_sides(rock_tex, wp, ts * 4.3, side).g / ROCK_G, 0.5 * near);
 		if (clay > 0.0) {
 			vec3 own = texture(tex, UV).rgb;
 			snow = smoothstep(0.34, 0.62, own.g);
@@ -106,6 +114,8 @@ void fragment() {
 		} else {
 			vec2 na = texture(rock_n, wp.xy * vec2(1.0, -1.0) * ts).xy * 2.0 - 1.0;
 			vec2 nb = texture(rock_n, wp.zy * vec2(1.0, -1.0) * ts).xy * 2.0 - 1.0;
+			na += (texture(rock_n, wp.xy * vec2(1.0, -1.0) * ts * 4.3).xy * 2.0 - 1.0) * 0.6 * near;
+			nb += (texture(rock_n, wp.zy * vec2(1.0, -1.0) * ts * 4.3).xy * 2.0 - 1.0) * 0.6 * near;
 			vec3 bump = mix(vec3(na.x, na.y, 0.0), vec3(0.0, nb.y, nb.x), side);
 			snow = max(snow, rk.a * smoothstep(0.30, 0.46, field) * 0.95);
 			vec3 cn = normalize(mix(wf, sn, mix(0.55, 0.82, snow)) + bump * 0.85 * (1.0 - snow));
@@ -119,15 +129,15 @@ void fragment() {
 		// wind-packed snow: long faint drifts across the prevailing wind (from the west), and the crests' cornices a touch brighter
 		vec2 wd = vec2(0.94, 0.34);
 		float streak = vnoise(vec2(dot(wp.xz, wd) * sc * 3.0, dot(wp.xz, vec2(-wd.y, wd.x)) * sc * 26.0));
-		vec3 sc_ = snow_col * (1.0 - gully * 0.1) * (0.95 + 0.07 * streak) * (1.0 + crest * clamp(mc.g * 1.5 - 0.3, 0.0, 1.0) * 0.07);
-		vec3 thin = sc_ * vec3(0.8, 0.85, 0.95);   // scoured snow: cooler and dimmer, but still clean snow, never mud
+		vec3 sc_ = bough_snow(1.0) * (1.0 - gully * 0.1) * (0.95 + 0.07 * streak) * (1.0 + crest * clamp(mc.g * 1.5 - 0.3, 0.0, 1.0) * 0.07);
+		vec3 thin = sc_ * vec3(0.90, 0.93, 0.98);   // scoured snow: a little cooler and dimmer, as on the ground
 		// ambient occlusion by landform: the lower slopes and the gullies sit darker, so each formation stands off the next
 		float ao = mix(0.8, 1.0, smoothstep(0.05, 0.55, mc.g)) * (1.0 - gully * 0.1);
-		ALBEDO = mix(rock, mix(thin, sc_, deep), snow) * ao;
+		ALBEDO = mix(rock * ao, mix(thin, sc_, deep) * mix(ao, 1.0, 0.6), snow);
+		v_snow = snow;   // the one snow (Christian, 2026-12-27): the ground's colour, light and glow
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
-		// moonlit snow glows softly, the faces that look up the most; nothing by day next to the sun
-		EMISSION = sc_ * snow * deep * (0.006 + 0.014 * clamp(wf.y, 0.0, 1.0)) * ao;   // toned down: it read as a glow
+		EMISSION = snow_glow(sc_, vec3(1e4), wf.y) * snow;   // far from the windows' light
 		// alpenglow: once the sun is down, the high snow keeps a rose light that sinks up the peaks as the earth's shadow rises
 		if (ck_alpen.w > 0.0) {
 			float sline = clamp(0.25 - ck_alpen.y * 5.0, 0.05, 0.98);
@@ -209,15 +219,10 @@ void fragment() {
 // peak reads as a lit flank and a shaded one even when the light is high or behind the range.
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float sw = clamp((ALBEDO.b - 0.45) / 0.35, 0.0, 1.0);   // massif: 0 rock, 1 snow
-	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
+	float lo = massif > 0.0 ? 0.3 : facet;   // shaded faces stay dark blue
 	float ramp = massif > 0.0 ? smoothstep(-0.12, 0.42, nl) : smoothstep(-0.05, 0.3, nl);   // massif: a gentler terminator
 	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, ramp) : max(nl, 0.0);
 	vec3 tint = massif > 0.0 ? mix(vec3(0.62, 0.76, 1.16), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
 	float dim = massif > 0.0 ? 1.0 - 0.35 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
-	DIFFUSE_LIGHT += mix(LIGHT_COLOR * ATTENUATION * k * tint * dim / PI, snow_light(nl, ATTENUATION, LIGHT_COLOR), v_snow);
-	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks
-		float sh = pow(clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0), 6.0) * smoothstep(0.1, 0.5, nl);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.08;
-	}
+	DIFFUSE_LIGHT += mix(LIGHT_COLOR * ATTENUATION * k * tint * dim / PI, snow_light(nl, ATTENUATION, LIGHT_COLOR) * dim, v_snow);
 }

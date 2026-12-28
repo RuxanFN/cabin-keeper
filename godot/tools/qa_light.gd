@@ -34,6 +34,14 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["gable_right", Vector3(-0.5, 1.6, -1.2), Vector3(4.1, 2.5, -1.4), ["noon"]],
 	["front_wall", Vector3(-1.2, 1.6, -0.8), Vector3(-1.4, 1.6, 3.1), ["noon"]],
 	["back_wall", Vector3(-0.5, 1.6, 1.6), Vector3(-1.5, 2.6, -3.1), ["noon"]],
+	["peaks_n", Vector3(3, 2.5, 48), Vector3(3, 14, -52), ["noon", "night", "dusk"]],   # the ranges over the lane
+	["peaks_e", Vector3(3, 2.5, 48), Vector3(103, 14, 48), ["noon"]],
+	["peaks_s", Vector3(3, 2.5, 48), Vector3(3, 14, 148), ["noon"]],
+	["peaks_w", Vector3(3, 2.5, 48), Vector3(-97, 14, 48), ["noon"]],
+	["tower_n", Vector3.ZERO, Vector3(0, -8, -100), ["noon", "night"]],   # these from the lookout tower's roof, the target from there
+	["tower_e", Vector3.ZERO, Vector3(100, -8, 0), ["noon"]],
+	["tower_s", Vector3.ZERO, Vector3(0, -8, 100), ["noon"]],
+	["tower_w", Vector3.ZERO, Vector3(-100, -8, 0), ["noon", "dusk"]],
 	["rock", Vector3(1.9, 1.5, 9.9), Vector3(3.9, 0.35, 7.7), ["noon", "night"]],
 	["rock_porch", Vector3(2.0, 1.6, 4.9), Vector3(3.9, 0.4, 7.7), ["noon"]],
 	["bay", Vector3(5.0, 1.7, 21.0), Vector3(12.0, 0.8, 16.5), ["noon"]],
@@ -263,6 +271,10 @@ func _looks(inn: Node3D) -> void:
 			NightClock.hold = HOURS[h]
 			_event()
 			_cam.look_at_from_position(inn.to_global(l[1]), inn.to_global(l[2]))
+			if l[0].begins_with("tower"):
+				var lt := get_tree().root.find_child("LookoutTowers", true, false) as LookoutTower
+				var top: Vector3 = lt.global_transform * lt.towers[0] * Vector3(0, 21, 0)
+				_cam.look_at_from_position(top, top + l[2])
 			for f in 90:
 				_cam.make_current()
 				await get_tree().process_frame
