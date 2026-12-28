@@ -205,13 +205,12 @@ CARS = {
 # The station's taxi (godot/scripts/taxi.gd), after the old Checker cabs (Christian's photos): upright and slab-sided, a tall roof, twin headlamps, a wide
 # chrome grille over a deep bumper, four doors and four seats. Its rear axle is 40 cm further back than the others'. Not one of the four the game picks
 # from (npc_car_model.gd). You ride in it, so its pillars are lined inside, where the others' are painted.
-def rear_doors(c):   # their handles and armrests
+def rear_doors(c):   # their handles
     for sg, D in ((-1, 'DoorBL'), (1, 'DoorBR')):
         p, n = c.on_side([(-1.34 + d, c.belt - .112 - abs(d) * .04) for d in (.075, .04, 0, -.04, -.075)], sg); lift = np.array([.006, .026, .030, .026, .006])[:, None]
         c.add(sweep('Handle', p + n * lift, n, oval(.020, .012), CHROME), *(turn('HandleFoot', p[i] - n[i] * .004, n[i], [(0, .017), (.007, .015), (.009, 0)], CHROME, None, 12) for i in (0, 4)), to=D)
-        m, _ = c.on_side([(-1.05, c.belt + .025)], sg); c.add(bar('Armrest', (.05, .30, .045), Vector((sg * (abs(m[0][0]) - .085), -1.05, c.belt - .27)), TRIM, 0xE7C265, .018), to=D)
-CARS['taxi'] = dict(belt=1.0, top=1.60, edge=-.64, back=-1.68, axle=-1.70, plate='CAB 7', wheel='thin', lined=True, seat=(0x3A2E2A, 0xE7C265, 0x3A2E2A), four=1, rear=-1.36, extras=[cab, rear_doors], tail_y=-2.45, nose_y=2.05, len=(2.13, -2.56),
-    blend=.015, crown=.035, r=.06, bump_h=1.45, pad=(.39, .10), wheel_y=.09,
+CARS['taxi'] = dict(belt=1.0, top=1.60, edge=-.64, back=-1.68, axle=-1.70, plate='CAB 7', wheel='thin', lined=True, seat=(0x3A2E2A, 0xE7C265, 0xCDBE9C), bare=1, mirror=1.35, extras=[cab, rear_doors], tail_y=-2.45, nose_y=2.05, len=(2.13, -2.56),
+    blend=.015, crown=.035, r=.06, bump_h=1.45,
     side=[(-2.36, .29), (1.95, .29), (2.02, .42), (2.04, .84), (1.97, .955), (1.3, .985), (.62, 1.0), (.2, 1.01), (-1.75, 1.01), (-2.22, .98), (-2.39, .92), (-2.43, .72), (-2.41, .42)],
     plan=[(2.05, 0), (2.03, .52), (1.95, .78), (1.5, .84), (.9, .85), (-1.5, .85), (-2.0, .84), (-2.33, .77), (-2.42, .52), (-2.44, 0)], sec=[(.74, .25), (.83, .30), (.853, .46), (.856, .80), (.835, .92), (.79, 1.02), (.70, 1.35)],
     wings=[([(2.05, .36), (2.07, .60), (2.05, .85), (1.93, .945), (1.3, .962), (.75, .93), (.45, .80), (.40, .36)], .69, .166, .07), ([(-1.05, .36), (-1.10, .78), (-1.35, .925), (-2.1, .945), (-2.36, .88), (-2.45, .66), (-2.43, .36)], .69, .166, .07)],

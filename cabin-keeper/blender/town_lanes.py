@@ -49,7 +49,7 @@ ROUTES = {
     'mill': [*TO_EAST, lane(EMAIN, 7, eM - 7), lane(MILL, 7, mS - 6), lane(CEDAR, mc - 6, sh + 7), lane(SHORE, sS - 7, 5.5), *HOME],
 }
 (BX, BZ), BR = (191, -46), 5.6; eS = EMAIN.S[-1]   # the taxi stands on the turnaround's far side, by the station's steps, and goes round it the way everyone does
-TAXI = [np.array([(BX + BR, BZ + 6 - k) for k in range(6)] + [(BX + BR * math.cos(a), BZ - BR * math.sin(a)) for a in np.linspace(0, math.pi, 19)]),
+TAXI = [np.array([(BX + BR * math.cos(a), BZ - BR * math.sin(a)) for a in np.linspace(-1.25, math.pi, 27)]),   # from before where it stands, so all of it is on the round (taxi.gd WAITS)
     lane(EMAIN, eS - 9, 7), lane(CHURCH, e0 - 6, 6), ring(ch - ccw * 5, sw + ccw * 5, -ccw), MOUT, OUT]
 out = {}
 for name, parts in {**ROUTES, 'taxi': TAXI}.items():
@@ -67,7 +67,7 @@ for name, parts in {**ROUTES, 'taxi': TAXI}.items():
         for i in np.where((d < 3.4) & (d <= np.roll(d, 1)) & (d < np.roll(d, -1)))[0]:
             t = T[i] / np.hypot(*T[i]); q = np.array([sig['x'], sig['z']]) - P[i]
             if q @ np.array([-t[1], t[0]]) > 0 : stops.append({'i': int(i), 'light': sig['group']})
-    for road, s0 in ((MAPLE, 6.5), (LAKE, 7.5), (SHORE, 7), (SHORE, sS - 7), (MILL, mS - 7), (CHURCH, 7)):   # the stop signs, at their side roads' ends
+    for road, s0 in ((MAPLE, 6.5), (LAKE, 7.5), (SHORE, 7), (SHORE, sS - 7), (MILL, mS - 7), (CHURCH, 7), (EMAIN, 7)):   # the stop signs, at their side roads' ends
         i0 = int(np.argmin(abs(road.S - s0))); q = road.P[i0]; t = road.T[i0] * (1 if s0 > road.S[-1] / 2 else -1)
         d = np.hypot(P[:, 0] - q[0], P[:, 1] - q[1])
         for i in np.where((d < 2.2) & (d <= np.roll(d, 1)) & (d < np.roll(d, -1)))[0]:

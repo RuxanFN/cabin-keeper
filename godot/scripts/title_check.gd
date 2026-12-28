@@ -23,7 +23,7 @@ func _process(dt: float) -> void:
 			_train.y = maxf(_train.y, absf(ls._view.train.train.u - _train.x))
 	if cur != null and cur.name == "MountainInn" and cur.is_built and not GameState.get_children().any(func(c): return c is LoadingScreen):   # built, and the loading screen gone
 		var why := _opening(cur, dt)
-		if why == "wait" and _t < 160.0:
+		if why == "wait" and _t < 480.0:
 			return
 		if why != "":
 			push_error("CHECK FAILED: the opening: " + why)
@@ -61,7 +61,7 @@ func _process(dt: float) -> void:
 				set_process(false)
 				return
 			get_tree().quit(0)
-	elif _t > 160.0:   # (at 4x: 40 s) the loading screen also waits for the road and the town (world.gd settled)
+	elif _t > 480.0:   # (at 4x: 2 min, for a PC with other games running) the loading screen also waits for the road and the town (world.gd settled)
 		push_error("CHECK FAILED: the title never got to the mountain inn")
 		get_tree().quit(1)
 
@@ -82,6 +82,15 @@ func _opening(inn: Node, dt: float) -> String:
 	if _landed < 2.0:   # long enough to fall through a platform that is not there
 		return "wait"
 	var at: Vector3 = a._station.affine_inverse() * a.player.global_position
+	if a.train.cars.size() != 1 + ValleyTrain.COACHES or a.train.cars.any(func(c): return (c.node as Node).find_children("*Glass", "MeshInstance3D", true, false).is_empty()):
+		return "a vehicle of the train has no windows to see through"
+	for i in Arrival.LETTER.size():   # every line of it has the time to be written out, and to be read
+		var next: float = Arrival.LETTER[i + 1][0] if i + 1 < Arrival.LETTER.size() else a.ends()
+		if float(Arrival.LETTER[i][0]) + TalkType.secs(Arrival.LETTER[i][1], Arrival.CPS) + 0.6 > next:
+			return "no time to read '%s'" % Arrival.LETTER[i][1]
+	var off := a._riders.filter(func(q): return q.g != null and q.s > 0.3)
+	if off.size() < 4:
+		return "only %d of the others aboard are getting off" % off.size()
 	if absf(at.y - Station.DECK) > 0.1 or at.distance_to(Arrival.WAY[-1]) > 0.5:
 		return "it left the keeper at %s on the station, not on its platform" % at
 	if GameState.ui_open or GameState.arriving or not a.player.cam.current or not a.player.can_process():
