@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://p42nccyr2h1s"
-path="res://.godot/imported/clay_geese_GeeseClay.webp-8621cb5d274746a44b0961d1805d2a0f.ctex"
+path.bptc="res://.godot/imported/clay_geese_GeeseClay.webp-8621cb5d274746a44b0961d1805d2a0f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0e445f5797d2830bd574c1c24e9211be"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_geese_GeeseClay.webp"
-dest_files=["res://.godot/imported/clay_geese_GeeseClay.webp-8621cb5d274746a44b0961d1805d2a0f.ctex"]
+dest_files=["res://.godot/imported/clay_geese_GeeseClay.webp-8621cb5d274746a44b0961d1805d2a0f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

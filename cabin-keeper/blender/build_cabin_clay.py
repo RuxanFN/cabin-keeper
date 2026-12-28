@@ -1,10 +1,10 @@
 """
 The mountain inn in clay (Christian, 2026-12-22): the 1.0 cabin on the same measurements, modelled the way the town's stores are.
 
-  blender.exe -b --factory-startup --python blender/build_cabin_clay.py -- --set shell   (and --set furn, side by side: 3 to 4 minutes)
+  blender.exe -b --factory-startup --python blender/build_cabin_clay.py -- --set shell   (and --set furn, side by side: 4 to 10 minutes; --set firebox: 1)
   a look without baking: --only porch,door,Item_bed --preview <path> --views porch,f0
 
-Writes godot/assets/models/clay_cabin.glb (shell) and clay_furniture.glb (furn). The shell, porch, door, window frames, peg rail, skirt and woodpile slats are
+Writes godot/assets/models/clay_cabin.glb (shell), clay_furniture.glb (furn) and clay_firebox.glb (firebox: a map of its own, you look at it from close by). The shell, porch, door, window frames, peg rail, skirt and woodpile slats are
 sculpted here (clay_kit.py); the furniture (clay_furniture.py) is resculpted part by part from the 1.0 models.
 
 Unlike the stores (one baked material each), every surface keeps the 1.0 material NAME (LogA, Floor1, WoodDark, RugC...), because
@@ -252,37 +252,107 @@ def _(c):   # taller than 1.0's (5.6 m), so it shows over the roof from the path
 def _(c):
     g = ('WoodDark', woodtone(0, 30, .4, 2)); c.box((0, 0, 1.49), (2.94, .84, .13), g, .045, .004, .006)
     for x in (-1.05, 1.05): c.box((x, -.17, 1.29), (.15, .26, .22), g, .05); c.ball((x, -.26, 1.33), (.075, .08, .075), g, .03)
-# the firebox (Christian, 2026-12-27: "the plain blackness"): brick on its back and sides, black where the smoke goes up, an iron plate behind the fire and a bed of ash
-def sooted(t): return lambda x, y, z: t(x, y, z) * tone(len(x), (.10, .085, .08), .30 + .62 * np.exp(-((x + .12) / (.20 + .34 * np.clip(z, 0, 1.1))) ** 2) * ss(z, .02, .55) + .45 * ss(z, .55, 1.05))
-def bricks(c, u0, u1, h, place, seed):   # courses in a running bond; place(u, z, du, dz, out) -> the brick's middle and size
-    q = np.random.default_rng(seed); n = round(h / .072); dz = h / n
-    for k in range(n):
-        e = u0 - (.095 if k % 2 else 0)
-        while e < u1 - .01:
-            a, b = max(e, u0), min(e + .19, u1); e += .19
-            if b - a < .025: continue
-            C, S = place((a + b) / 2, (k + .5) * dz, b - a - .010, dz - .010, q.uniform(0, .010)); sd = q.uniform(0, 9)
-            c.P(lambda x, y, z, C=C, S=S, sd=sd: rbox(x, y, z, C, S, .009) - .0025 * noise(x + sd, y, z, 26), (str(q.choice(('BrickA', 'BrickA', 'BrickB'))), sooted(mottle(24, .45))), (C[0] - S[0] - .008, C[0] + S[0] + .008, C[1] - S[1] - .008, C[1] + S[1] + .008, C[2] - S[2] - .008, C[2] + S[2] + .008), .002)
-@piece('shell', 'firebox', 4200, [('Cabin_shell', AT(0, 2.68, .142), None)], S=1.6)
-def _(c):   # its floor on z 0, the room toward -Y
-    m = ('Mortar', sooted(mottle(20, .3))); h = 1.02
-    c.box((0, .285, -.01), (1.44, .05, h + .02), m, .01); bricks(c, -.69, .69, h, lambda u, z, du, dz, o: ((u, .262 - o / 2, z), (du / 2, .020 + o / 2, dz / 2)), 5)
-    for g in (-1, 1):
-        c.box((g * .712, .02, -.01), (.030, .56, h + .02), m, .008); bricks(c, -.24, .24, h, lambda u, z, du, dz, o, g=g: ((g * (.700 - o / 2), u, z), (.014 + o / 2, du / 2, dz / 2)), 7 + g)
-    c.box((0, 0, h - .045), (1.44, .60, .05), 'Soot', .01); c.box((0, .02, -.012), (1.42, .58, .014), m, .004)
-    iron = ('Iron', mottle(30, .5)); arch = lambda x, z, w, r: np.maximum(np.where(z > r, np.hypot(x, z - r), np.abs(x)) - w, -z)   # the plate: an arch with a pine on it
-    F = lambda x, z: arch(x + .12, z - .03, .235, .30)
-    c.P(lambda x, y, z: smax(F(x, z), np.abs(y - .222) - .016, .006), iron, (-.37, .13, .20, .245, .02, .58))
-    c.P(lambda x, y, z: smax(np.abs(F(x, z) + .020) - .010, np.abs(y - .204) - .010, .006), iron, (-.37, .13, .19, .22, .02, .58), .004)
-    for k in range(3): c.P(lambda x, y, z, k=k: smax(poly2(x + .12, z, ((-.125 + .028 * k, .16 + .085 * k), (.125 - .028 * k, .16 + .085 * k), (0, .30 + .085 * k))) - .006, np.abs(y - .203) - .011, .006), iron, (-.26, .02, .188, .218, .14, .50), .004)
-    c.box((-.12, .203, .105), (.034, .022, .065), iron, .006)
-@piece('shell', 'ash', 1500, [('Cabin_shell', AT(0, 2.68, .142), None)], S=1.2)
-def _(c):   # a drift of ash, deepest under the fire and against the back, with charcoal in it
-    top = lambda x, y: .012 + .034 * np.exp(-((x + .12) / .30) ** 2 - ((y - .06) / .20) ** 2) + .022 * ss(y, .02, .24) * (1 - .5 * ss(np.abs(x), .4, .68)) + .006 * noise(x, y, x * 0, 13) + .003 * noise(x, y, x * 0, 41)
-    c.P(lambda x, y, z: smax(z - top(x, y) + .5 * np.maximum(ss(np.abs(x), .60, .70), ss(-y, .15 + .03 * np.sin(x * 11), .24)) * .06, -z - .004, .003), ('Ash', lambda x, y, z: tone(len(x), (.34, .31, .30), .75 * ss(noise(x, y, z, 17) + .5 * noise(x, y, z, 47), .25, .9))), (-.69, .69, -.26, .25, -.006, .085))
-    q = np.random.default_rng(21)
-    for i in range(34):
-        x, y = q.uniform(-.60, .60), q.uniform(-.17, .20); r = q.uniform(.009, .021); c.ball((x, y, float(top(np.array([x]), np.array([y]))[0]) + r * .25), (r * q.uniform(.9, 1.5), r, r * .7), ('Char', mottle(60, .4)), .002, .004, 50)
+# the firebox (Kevin, 2026-12-28): old brick, scorched up the middle where the fire burns. A node of its own, so the room's light can skip it (fire.gd). The logs and coals are build_kitchen.py's
+def scorch(x, y, z, seed=0.0):   # 0 clean brick, 1 black: a plume over the fire that spreads as it climbs, ragged at its edge
+    up = np.clip((z - .14) / 1.0, 0, 1); w = .36 + .50 * up; ragged = .16 * noise(x + seed, y, z, 5) + .06 * noise(x, y + seed, z, 17)
+    clean = np.exp(-((x + .12) / .30) ** 2 - ((z - .44) / .25) ** 2)   # right behind the flames the heat burns the soot off again
+    return np.clip(1.05 - ss(np.abs(x) / w + ragged, .55, 1.35) + .75 * ss(up, .55, 1), 0, 1) * (1 - .9 * clean)
+def sooty(seed, amt=.80): return lambda x, y, z: tone(len(x), (.60, .52, .50), .45 * ss(noise(x + seed, y, z, 13), -.1, 1)) * (1 - amt * scorch(x, y, z, seed))[:, None]
+@piece('firebox', 'brickwork', 9000, [('Cabin_firebox', AT(0, 0, 0), None)], S=1.5)
+def _(c):
+    q = np.random.default_rng(31); H = .0915; L = .270; g = .013
+    def brick(C, h, s): c.P(lambda x, y, z: rbox(x, y, z, C, h, .017) - .006 * noise(x + s, y, z, 17), (str(q.choice(['Brick', 'Brick', 'Brick2'])), sooty(s)), sum(((C[i] - h[i] - .006, C[i] + h[i] + .006) for i in range(3)), ()), .0015)
+    joint = ('Mortar', sooty(4.0, .86))
+    c.box((0, 2.958, .13), (1.44, .06, 1.03), joint, .01)   # (its face well clear of the log wall behind, or that shows in the joints)
+    for m in (-1, 1): c.box((m * .715, 2.68, .13), (.04, .60, 1.03), joint, .01)
+    for k in range(11):
+        z = .14 + (k + .5) * H; e = -.70 - (k % 2) * L / 2
+        while e < .70:   # the back, in running bond
+            a, b = max(e, -.70), min(e + L, .70); e += L
+            if b - a > .05: brick(((a + b) / 2, 2.932 - q.uniform(0, .010), z), ((b - a - g) / 2, .022, (H - g) / 2), q.uniform(0, 9))
+        for m in (-1, 1):   # and the two cheeks
+            e = 2.40 - (1 - k % 2) * L / 2
+            while e < 2.93:
+                a, b = max(e, 2.40), min(e + L, 2.93); e += L
+                if b - a > .05: brick((m * (.699 - q.uniform(0, .007)), (a + b) / 2, z), (.016, (b - a - g) / 2, (H - g) / 2), q.uniform(0, 9))
+    c.box((0, 2.66, 1.115), (1.44, .60, .04), 'Soot', .01)   # the throat
+@piece('firebox', 'hearthfloor', 2600, [('Cabin_firebox', AT(0, 0, 0), None)], S=1.0, vox=.0032)
+def _(c):   # its floor: the same brick laid flat, blackened under the fire (Kevin, 2026-12-28: no ash, "just keep a brick on the bottom")
+    q = np.random.default_rng(8); W = .0975; L = .20
+    black = lambda x, y, z: np.clip(.25 + .85 * np.exp(-((x + .08) / .42) ** 2 - ((y - 2.70) / .20) ** 2) + .16 * noise(x, y, 0 * z, 11) + .3 * ss(y, 2.80, 2.95), 0, 1)
+    soot = lambda amt: lambda x, y, z: (1 - amt * black(x, y, z))[:, None] * np.ones((len(x), 3))
+    c.box((0, 2.66, .105), (1.42, .60, .036), ('Mortar', soot(.86)), .006)
+    for r in range(6):
+        y0 = 2.372 + r * W; e = -.70 - (r % 2) * L / 2
+        while e < .70:
+            a, b = max(e, -.70), min(e + L, .70); e += L
+            if b - a < .05: continue
+            C = ((a + b) / 2, y0 + W / 2, .130 + q.uniform(-.003, .002)); h = ((b - a) / 2 - .005, W / 2 - .005, .024); sd = q.uniform(0, 9)
+            c.P(lambda x, y, z, C=C, h=h, sd=sd: rbox(x, y, z, C, h, .010) - .004 * noise(x + sd, y, z, 21), (str(q.choice(['Brick', 'Brick', 'Brick2'])), soot(.80)), (a, b, y0, y0 + W, .10, .165), .0015)
+# the fire's wood (Kevin, 2026-12-28), laid on the firedogs, its origin the middle of the two lower logs. One slot, 'LogWood', plain white: the whole colour is painted here.
+# The burnt part's cracks are painted a red nothing else has (EMBER): godot/shaders/hearth.gdshader finds them by it and makes them glow.
+EMBER = np.array((1.0, .06, .0))
+def cells(p, seed=0.0):   # the two nearest of a scatter of points, one a cell: f2 - f1 is 0 on the cracks between them; and a number of its own for each
+    i = [np.floor(v) for v in p]; f1 = np.full(p[0].shape, 9.0); f2 = f1.copy(); own = np.zeros(p[0].shape)
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for g in (-1, 0, 1):
+                q = (i[0] + a, i[1] + b, i[2] + g); n = q[0] * 127.1 + q[1] * 311.7 + q[2] * 74.7 + seed * 13.3
+                r = [(np.sin(n + k) * 43758.5453) % 1 * .8 + .1 for k in (0, 37.2, 91.7)]; d = np.sqrt(sum((q[k] + r[k] - p[k]) ** 2 for k in range(3))); m = d < f1
+                f2 = np.where(m, f1, np.minimum(f2, d)); f1 = np.where(m, d, f1); own = np.where(m, r[0], own)
+    return f1, f2, own
+def firewood(c, at, L, R, turn, burn, seed, split=None, bark=0x5A4030, wood=0xB98A56):
+    """A log along x. turn: degrees about x, y and z. burn: (where along it, how far each way) it is charred. split: the angles it was split at, its bark side left round."""
+    def burnt(x, y, z): return 1 - ss(np.abs(x - burn[0]) / burn[1] + .22 * noise(x + seed, y, z, 21) + .10 * noise(x, y + seed, z, 55), .72, 1.12)
+    def bend(x): return .10 * R * np.sin(x * 9 + seed), .08 * R * np.sin(x * 7 + seed * 2)
+    def cut(x, y, z):   # how far inside the split faces (negative: inside the wood)
+        e = np.full(x.shape, -9.0)
+        for a in split or (): a = math.radians(a); e = np.maximum(e, y * math.cos(a) + z * math.sin(a) - .10 * R - .0035 * noise(x * .18, y, z, 150) - .0045 * noise(x, y + seed, z, 12))
+        return e
+    def d(x, y, z):
+        o, u = bend(x); y, z = y - o, z - u; r = np.hypot(y, z) + 1e-6; k = burnt(x, y, z); near = np.abs(r - R) < .02
+        f1, f2, own = cells((x / .085, y / .021, z / .021), seed); plates = (.0055 * ss(f2 - f1, .02, .30) + .0025 * own) * near   # bark: long plates with furrows between
+        g1, g2, _ = cells((x / .027, y / .019, z / .019), seed + 5); scales = .0060 * ss(g2 - g1, .02, .26)   # charred wood breaks into blocks
+        body = r - R * (1 + .05 * noise(x, 0 * y, 0 * z, 13)) - plates * (1 - k) - (scales - .004) * k + .006 * k
+        e = np.maximum(body, np.abs(x + .010 * noise(x * 0, y + seed, z, 30)) - L / 2 - .004 * noise(x * 0, y, z, 90)); s_ = cut(x, y, z)
+        return smax(e, s_ - (scales - .003) * k, .005) if split else e
+    def col(x, y, z):
+        o, u = bend(x); y, z = y - o, z - u; r = np.hypot(y, z); n = len(x); k = burnt(x, y, z); s_ = cut(x, y, z)
+        f1, f2, own = cells((x / .085, y / .021, z / .021), seed); C = mix(paint(n, bark), 0x2B1C15, 1 - ss(f2 - f1, .02, .28)); C = mix(C, 0x8A6B50, .45 * ss(own, .55, .9) * ss(f2 - f1, .2, .5)) * (1 + .12 * noise(x * .3, y, z, 160))[:, None]
+        rings = .5 + .5 * np.sin(r / .0042 + 1.6 * noise(x * 0, y, z, 40)); rays = ss(np.sin(np.arctan2(z, y) * 7 + seed + 2 * noise(x * 0, y, z, 30)), .955, .995) * ss(r / R, .25, .6)
+        end = mix(paint(n, wood), 0x8D6238, .55 * rings); end = mix(end, 0x3A2417, rays); C = np.where((np.abs(x) > L / 2 - .010)[:, None] & (r < R * .93)[:, None], end, C)
+        if split:   # the split face: long fibres, paler where they stand up
+            fib = .5 + .3 * noise(x * .10, y + seed, z, 210) + .3 * noise(x * .16, y, z, 95); face = mix(paint(n, wood), 0x6E4522, 1.25 * fib); face = mix(face, 0xD9B27C, .5 * ss(noise(x * .2, y, z + seed, 60), .3, .9)); C = np.where((s_ > -.007)[:, None] & (np.abs(x) < L / 2 - .008)[:, None], face, C)
+        g1, g2, gid = cells((x / .027, y / .019, z / .019), seed + 5); crack = g2 - g1
+        C = mix(C, 0x3A2216, .85 * ss(k, .02, .35)); char = np.array((.020, .017, .016)) * (1 + 1.1 * gid)[:, None]; char = char + np.array((.10, .095, .09)) * (.8 * ss(crack, .30, .62) * ss(gid, .45, .9))[:, None]   # scorched brown, then black, greyed on the proudest blocks
+        t = ss(k, .28, .62)[:, None]; C = C * (1 - t) + char * t
+        patch = ss(.75 * noise(x + seed, y, z, 19) + .45 * noise(x, y + seed, z, 47) - .35 * y / R * math.copysign(1, at[1]) , -.05, .55); hot = (1 - ss(crack, .02, .05 + .10 * patch)) * ss(k, .70, .92) * patch   # only the cracks, only in patches, most on the side toward the middle of the fire
+        return np.where((hot > .30)[:, None], EMBER * (.5 + .5 * hot)[:, None], C)
+    m = R * 1.25 + .012
+    with c.at(at, *turn): c.P(d, ('LogWood', col), (-L / 2 - .02, L / 2 + .02, -m, m, -m, m), .001)
+@piece('firebox', 'logs', 11000, [('Hearth_logs', AT(0, 0, 0), None)], S=1.0, vox=.0028)
+def _(c):   # two on the firedogs, one across them, a branch on top; all clear of the pot, which hangs from x .30 on
+    firewood(c, (.0, -.095, .040), .50, .058, (15, 0, 2), (.0, .17), 1.3)
+    firewood(c, (-.02, .085, .044), .47, .064, (-20, 0, -4), (.03, .19), 4.1, split=(60,), bark=0x4E382B)
+    firewood(c, (-.02, -.015, .122), .43, .062, (150, -4, 27), (.02, .16), 7.7, split=(20, 118), bark=0x614536, wood=0xC4935C)
+    firewood(c, (-.045, .035, .196), .37, .034, (0, 9, -33), (.05, .13), 9.2, bark=0x6B5140)
+@piece('firebox', 'coals', 5200, [('Hearth_coals', AT(0, 0, 0), None)], S=1.0, vox=.0028)
+def _(c):   # the firedogs, and what has dropped through onto the brick
+    iron = ('LogWood', lambda x, y, z: paint(len(x), 0x2A2628) * (1 + .5 * ss(noise(x, y, z, 45), 0, 1))[:, None])
+    for x in (-.165, .165):
+        c.line([(x, .18, -.080), (x, .175, -.045), (x, .14, -.032), (x, -.12, -.032), (x, -.185, -.032)], .0095, iron); c.line([(x, -.188, -.080), (x, -.186, -.02), (x, -.186, .045)], .0105, iron); c.ball((x, -.186, .062), .020, iron, .003)
+        for y in (-.188, .18): c.ball((x, y, -.078), (.018, .018, .008), iron, .004)
+    c.line([(-.165, -.186, -.004), (0, -.190, -.010), (.165, -.186, -.004)], .007, iron)
+    q = np.random.default_rng(12); put = []
+    while len(put) < 30:
+        a, k = q.uniform(0, tau), math.sqrt(q.random()); r = q.uniform(.013, .027) * (1.15 - .4 * k); x, y = math.cos(a) * k * .25, .01 + math.sin(a) * k * .115
+        if any(math.hypot(x - u, y - v) < (r + w) * .82 for u, v, w in put): q.random(); r *= .6; 
+        put.append((x, y, r)); sd = q.uniform(0, 9); h = (r * q.uniform(.95, 1.35), r * q.uniform(.8, 1.05), r * q.uniform(.6, .85)); cold = k > q.uniform(.55, 1.2)
+        def coal(u, v, w, h=h, sd=sd): g1, g2, _ = cells((u / .015, v / .015, w / .015), sd); return rbox(u, v, w, (0, 0, 0), h, min(h) * .55) - .0030 * noise(u + sd, v, w, 70) - .0022 * ss(g2 - g1, .02, .3)
+        def tint(u, v, w, h=h, sd=sd, cold=cold):
+            g1, g2, gid = cells((u / .015, v / .015, w / .015), sd); C = np.array((.022, .019, .018)) * (1 + 1.2 * gid)[:, None] + np.array((.09, .085, .08)) * (ss(w / h[2], .4, 1) * ss(gid, .4, .9))[:, None]
+            return C if cold else np.where((g2 - g1 < .13)[:, None], EMBER * (1 - 3 * (g2 - g1).clip(0, .13))[:, None], C)
+        with c.at((x, y, -.081 + h[2] * .85), q.uniform(-20, 20), q.uniform(-20, 20), q.uniform(0, 180)): c.P(coal, ('LogWood', tint), sum(((-v - .005, v + .005) for v in h), ()), .001)
 @piece('shell', 'doorframe', 700, [('Cabin_shell', AT(2.0, -3.1, 0), None)], S=2)
 def _(c):   # fat posts and a lintel over the logs' cut ends; the leaf's own opening stays 1.1 m
     for g in (-1, 1): c.box((g * .6175, -.10, -.01), (.150, .19, 2.20), ('TrimGreen', woodtone(2, 30, .34, g)), .035, .003, .004); c.box((g * .6175, .09, -.01), (.145, .20, 2.20), ('Beam', woodtone(2, 30, .4, g)), .035, .003, .004)
@@ -381,12 +451,12 @@ def _(c):   # the woodpile's sides, its middle on the origin: narrower than 1.0'
 
 
 # ---------------------------------------------------------------- build
-VIEWS = {'out': ((9, -15, 4.5), (0, 0, 1.6)), 'porch': ((-2.5, -9.5, 1.7), (1.5, -3.5, 1.4)), 'back': ((-8, 11, 5), (0, 0, 2)), 'in': ((2.5, -2.4, 1.7), (-.8, 2.6, 1.1)), 'hearth': ((.4, -.6, 1.6), (.1, 2.7, 1.0)),
+VIEWS = {'out': ((9, -15, 4.5), (0, 0, 1.6)), 'porch': ((-2.5, -9.5, 1.7), (1.5, -3.5, 1.4)), 'back': ((-8, 11, 5), (0, 0, 2)), 'in': ((2.5, -2.4, 1.7), (-.8, 2.6, 1.1)), 'hearth': ((.4, -.6, 1.6), (.1, 2.7, 1.0)), 'fire': ((-.35, 1.55, .95), (.1, 2.9, .45)), 'logs': ((-.25, -.72, .42), (0, 0, .05)), 'logs2': ((.45, -.55, .30), (0, 0, .06)),
          'indoor': ((-1.0, 1.6, 1.6), (1.6, -2.9, 1.2)), 'door': ((2.0, -6.3, 1.5), (2.0, -3.1, 1.2)), 'corner': ((6.6, -5.4, 1.8), (4.2, -3.0, 1.3)), **{'f%d' % i: ((12.5 + 5.1 * i + 1.7, -3.4, 1.7), (12.5 + 5.1 * i + 1.7, 0, .55)) for i in range(9)}, 'small': ((10.2, -2.2, .6), (10.2, 0, .1))}
 NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (0x8E3B35, .95),
-       'BrickA': (0x8A4B36, .95), 'BrickB': (0x74402F, .95), 'Ash': (0xA39C94, 1.0), 'Char': (0x221D1B, .95),   # the fireplace
        'RoofA': (0x5F4A3A, .85), 'RoofB': (0x6B5442, .85), 'DeckA': (0x85735F, .85), 'DeckB': (0x776653, .85), 'Timber': (0xA8743F, .8), 'TrimGreen': (0x35523C, .8),   # the outside of 2026-12-28
-       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6)}   # the peg rail's wool, which 1.0 built in code
+       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6),
+       'Brick': (0x96604A, .92), 'Brick2': (0x7F4E3E, .92), 'LogWood': (0xFFFFFF, .9)}   # the firebox   # the peg rail's wool, which 1.0 built in code
 
 def source_colours():   # name -> (linear rgb, roughness, metallic), read off the 1.0 models: one place holds the colours
     out = {k: (tuple(rgb(h)), r, 0.0) for k, (h, r) in NEW.items()}
@@ -399,18 +469,18 @@ def source_colours():   # name -> (linear rgb, roughness, metallic), read off th
 def matte(name, rough): name = name.split(':')[-1]; return .30 if name == 'Ice' else .5 if name in ('Brass', 'Nail') else max(rough, .74)   # clay, not plastic
 
 def main():
-    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); prev = opt('--preview'); want = opt('--only'); want = want.split(',') if want else None; which = opt('--set', 'shell,furn')
+    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); prev = opt('--preview'); want = opt('--only'); want = want.split(',') if want else None; which = opt('--set', 'shell,furn,firebox')
     COL = source_colours(); mats, nodes = {}, {}
-    sets = {'CabinShell': [], 'CabinFurn': []}   # his, tris, places: each set shares one pair of maps
+    sets = {'CabinShell': [], 'CabinFurn': [], 'CabinFirebox': []}   # his, tris, places: each set shares one pair of maps
     from clay_furniture import furniture, PIVOTS
     for n, (group, f, S, vox, tris, places, hide) in PIECES.items():
-        if 'shell' not in which or want and group not in want and n not in want or not places: continue
+        if ('firebox' if group == 'firebox' else 'shell') not in which or want and group not in want and n not in want or not places: continue
         c = Part(n, S, vox, tris); f(c); slots = [q or places[0][2] for q in c.slots]; c.slots = slots; obs = sculpt_slots(c)
         areas = [sum(p.area for p in o.data.polygons) for _, o in obs]; print('%-14s %7d faces x%-3d %4.0fs' % (n, sum(len(o.data.polygons) for _, o in obs), len(places), time.time() - t0), flush=True)
         for (slot, o), a in zip(obs, areas):
             low = o['low'] * S
             if hide: cull(o, lambda q, nn: hide(q[:, 0] * S, q[:, 1] * S, q[:, 2] * S + low, nn))
-            sets['CabinShell'].append((o, max(24, tris * (a / sum(areas)) ** .8), [(node, M @ AT(0, 0, low) @ Matrix.Scale(S, 4), s or slot) for node, M, s in places]))
+            sets['CabinFirebox' if group == 'firebox' else 'CabinShell'].append((o, max(24, tris * (a / sum(areas)) ** .8), [(node, M @ AT(0, 0, low) @ Matrix.Scale(S, 4), s or slot) for node, M, s in places]))
     if 'furn' in which and (not want or any(w.startswith(('Item_', 'Decor_')) for w in want)): sets['CabinFurn'] = furniture(want, nodes); print('furniture %.0fs' % (time.time() - t0), flush=True)
     def material(slot, key, img=None):
         k = slot + '@' + key
@@ -433,7 +503,7 @@ def main():
                 bpy.data.objects.remove(o)
             continue
         for i, q in enumerate(L): q[0].name = 'p%03d' % i
-        lo = bake([q[0] for q in L], [q[1] for q in L], 4096, key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[key + 'Clay']
+        lo = bake([q[0] for q in L], [q[1] for q in L], 2048 if key == 'CabinFirebox' else 4096, key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[key + 'Clay']
         for i, (_, _, pl) in enumerate(L): spread(lo['p%03d' % i], pl, key, img)
     if prev:
         row = sorted({n.partition('/')[0] for n in nodes if n.startswith(('Item_', 'Decor_')) and n != 'Item_door'})
@@ -441,7 +511,7 @@ def main():
             for o in obs: o.location.x += 10.2 if n == 'Cabin_pegrail' else 12.5 + 1.7 * row.index(n.partition('/')[0]) if n.partition('/')[0] in row else 0
         for o in nodes.get('Item_door', []): o.location += Vector((1.45, -3.08, 0))
         return preview([o for q in nodes.values() for o in q], [], prev, VIEWS)
-    for file, mine in (('clay_cabin', lambda n: n.startswith('Cabin_') or n == 'Item_door'), ('clay_furniture', lambda n: n.startswith(('Item_', 'Decor_')) and n != 'Item_door')):
+    for file, mine in (('clay_cabin', lambda n: n.startswith('Cabin_') and n != 'Cabin_firebox' or n == 'Item_door'), ('clay_firebox', lambda n: n == 'Cabin_firebox' or n.startswith('Hearth_')), ('clay_furniture', lambda n: n.startswith(('Item_', 'Decor_')) and n != 'Item_door')):
         part = {n: o for n, o in nodes.items() if mine(n)}
         if part: export(file, part, COL, PIVOTS, t0)
 

@@ -85,6 +85,8 @@ var trinkets: CarTrinkets      ## the dash trinket (car_trinkets.gd)
 var view_fp := true            ## from the driver's seat (V swaps to the chase camera)
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
+var _shade_in := false         ## seen from inside: it shades its own cabin
+var _casts := false            ## its meshes throw shadows now
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
 var _engine: EngineSynth          ## the engine and the wind: rev loops blended by rpm (engine_synth.gd)
 var _one: AudioStreamPlayer3D      ## the doors
@@ -131,7 +133,7 @@ func _ready() -> void:
 	cam.top_level = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the low moon stretched its shadow into a black trail behind the car; SSAO still sets it on the road
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # by day it throws one (_shadow_step)
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # imported meshes default to static GI: SDFGI baked the moving car in as a dark blot that trailed it at night
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
@@ -423,6 +425,16 @@ func _set_view(fp: bool) -> void:
 
 ## From inside, the roof and doors shade the cabin.
 func _shade_cabin(on: bool) -> void:
+	_shade_in = on
+	_shadow_step()
+
+
+## By day the car throws a shadow. By night only from inside: the low moon stretched it into a black trail behind the car.
+func _shadow_step() -> void:
+	var on := _shade_in or NightSky.sun_now.y > 0.25
+	if on == _casts:
+		return
+	_casts = on
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -848,6 +860,7 @@ func _tracks() -> void:
 ## mouse turns it round that point 1:1, with no lag. Let go of the mouse and it eases back behind the car the short way round.
 ## It stays level, so the body's lean and dive show against the horizon, and it pulls in rather than go into a bank or a hill.
 func _process(dt: float) -> void:
+	_shadow_step()
 	var want_dome: bool = cockpit.dome_on or (_blend and CarParts.want_lights())   # switched on (L), or while you climb in or out after dark
 	cockpit.dome = move_toward(cockpit.dome, 1.0 if want_dome else 0.0, dt * 3.0)
 	if _blend and _blend.out:

@@ -131,10 +131,10 @@ func _ready() -> void:
 static func grade(e: Environment, key: DirectionalLight3D) -> void:
 	e.ssao_enabled = true
 	e.ssao_radius = 0.9
-	e.ssao_intensity = 1.8
-	e.ssao_power = 1.4
-	e.ssao_detail = 0.6
-	e.ssao_light_affect = 0.15
+	e.ssao_intensity = 3.0
+	e.ssao_power = 1.5
+	e.ssao_detail = 0.8
+	e.ssao_light_affect = 0.6   # in sun and lamplight too: at 0.15 it hardly showed by day
 	e.ssil_enabled = true
 	e.ssil_radius = 3.0
 	e.ssil_intensity = 0.7
@@ -597,7 +597,8 @@ func _update_inn(t: float) -> void:
 	if _porch_col.a < 0.0:
 		_porch_col = _porch.light_color
 	_clear_warm = lerpf(_clear_warm, 1.0 if GameState.n.get("snowClear", false) else 0.0, 0.02)
-	_porch.light_energy = 7.0 * (1.0 + 0.22 * _clear_warm) * pw * I2E
+	var by_day := smoothstep(0.05, 0.3, sun_now.y)   # a lamp hardly shows in daylight: at full it dyed the porch's snow pink
+	_porch.light_energy = 7.0 * (1.0 + 0.22 * _clear_warm) * (1.0 - 0.8 * by_day) * pw * I2E
 	_porch.light_color = _porch_col.lerp(Color(1.0, 0.58, 0.28), _clear_warm * 0.35)
 	var hours := NightClock.sky_hour() - 12.0
 	if _min_hand:
