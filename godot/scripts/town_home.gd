@@ -216,6 +216,7 @@ func _take(key: String, house: String, b: Guest) -> Dictionary:
 	if u:
 		u.remove_from_group("interactables")
 	_shadows(b, false)
+	rooms[house].still = false
 	inside[key] = {"body": b, "house": house, "todo": [], "idle": idle, "door": "", "spot": "", "sit_k": 0.0, "out_y": b.position.y}
 	return inside[key]
 
@@ -293,7 +294,7 @@ func _physics_process(dt: float) -> void:
 		_at_t = 0.25
 		_at = life.at_home(h)
 	for house in rooms:   # near by every tick, the far ones (a glow in the window) four times a second
-		if due or rooms[house].root.visible:
+		if due or (rooms[house].root.visible and not rooms[house].get("still", false)):
 			_show(house, dt if rooms[house].root.visible else 0.25, keeper, h)
 
 
@@ -418,3 +419,5 @@ func _show(house: String, dt: float, keeper: Node3D, h: float) -> void:
 	_glass(house, "BedDark", room.lit if dark and (upstairs or cast_up) else null)
 	_upstairs[house] = dark and (upstairs or cast_up)
 	room.glow = not near and awake and dark
+	room.still = not someone and room.full == (1.0 if dark else 0.0) and room.door.rotation.y == 0.0 and room.inner.rotation.y == 0.0 \
+		and room.curtains.all(func(c): return is_equal_approx(c.scale.x, 1.0 if room.closed else DRAWN))   # nobody in and nothing moving: four looks a second

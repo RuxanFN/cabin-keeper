@@ -17,6 +17,7 @@ var kind := "shop"       ## its sounds: "shop", or "door" for the inn's
 var bell := false          ## a little brass bell over it rings as it opens (shops and food places)
 var inside_test := Callable()   ## (world point) -> bool, for `locked`
 
+var _rest := 0.0
 var _settled := false      ## shut once since it was built: that first closing, as the place loads, is silent
 
 
@@ -71,6 +72,11 @@ func inside(p: Vector3) -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	if _settled and not keeper_open and not _pushed and hinge.rotation.y == 0.0:   # shut: a look at who is coming twenty times a second will do
+		_rest -= dt
+		if _rest > 0.0:
+			return
+		_rest = 0.05
 	var near := false
 	for w in get_tree().get_nodes_in_group("walkers"):
 		if w.is_in_group("player") and (manual or _pushed or not is_open()):   # yours to open; standing open, it never shuts on you

@@ -234,16 +234,20 @@ func _can_appear(at: Vector3, keeper: Node3D) -> bool:
 func _on_the_way(home: Vector3, to: Vector3, keeper: Node3D) -> Vector3:
 	var life := _life()
 	var p := life.path(home, to)
+	_way = []
 	for i in range(1, p.size()):
 		var n := ceili(p[i - 1].distance_to(p[i]))
 		for k in n:
 			var q := p[i - 1].lerp(p[i], float(k) / n)
 			if _can_appear(q, keeper) and _on_mesh(life.to_local(q)).distance_to(life.to_local(q)) < 0.3:
+				_way = Array(p.slice(i)).map(life.to_local)
 				return q
 	return Vector3.INF
 
 
 var _try := 0
+var _way := []       ## the rest of the walk from where _on_the_way found room, town space
+var _plan := {}      ## who is to come out next and where to, while a thread looks for the route: {cast, home, door, to}
 
 func _spawn(keeper: Node3D, dog: bool) -> void:
 	var life := _life()
@@ -253,21 +257,34 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 		return
 	# those whose own door will do first, then a few others, met on their way from home; one a look (TICK): four at once,
 	# each with its routes, froze the drive into town for 30 ms a time
+	_way = []
 	var at_door := free.filter(func(i): return _can_appear(life.to_world(TownFolk.CAST[i].home), keeper))
 	var cast := -1
 	var start := Vector3.ZERO
 	var spot := {}
 	var order := (at_door + free.filter(func(i): return not at_door.has(i))).slice(0, 4)
-	_try += 1
-	for i in [order[_try % order.size()]]:
+	if not _plan.is_empty() and (_plan.dog != dog or not free.has(_plan.cast)):
+		_plan = {}
+	if _plan.is_empty():
+		_try += 1
+	for i in [order[_try % order.size()] if _plan.is_empty() else _plan.cast]:
 		var home := life.to_world(TownFolk.CAST[i].home)
 		var door: bool = at_door.has(i)
-		var to := _pick_spot(null, home if door else keeper.global_position, h, dog)
+		var to: Dictionary = _pick_spot(null, home if door else keeper.global_position, h, dog) if _plan.is_empty() else _plan.to
 		if to.is_empty():
 			continue
-		var from := home if door else _on_the_way(home, life.to_global(to.pos), keeper)
+		var plan := _plan
+		if not plan.has("other") and not life.ask(home, life.to_global(to.pos)):   # come back next look, the route is on its way
+			_plan = {"cast": i, "to": to, "dog": dog}
+			return
+		_plan = {}
+		var from := home if door else (Vector3.INF if plan.has("other") else _on_the_way(home, life.to_global(to.pos), keeper))
 		if from == Vector3.INF:   # their way from home is all in view: met between two errands instead
-			from = _on_the_way(life.to_global(spots(h).pick_random().pos), life.to_global(to.pos), keeper)
+			var other: Vector3 = plan.other if plan.has("other") else life.to_global(spots(h).pick_random().pos)
+			if not life.ask(other, life.to_global(to.pos)):
+				_plan = {"cast": i, "to": to, "dog": dog, "other": other}
+				return
+			from = _on_the_way(other, life.to_global(to.pos), keeper)
 		if from == Vector3.INF:
 			continue
 		cast = i
@@ -280,7 +297,7 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 	w.position = life.to_local(start)
 	live.append(w)
 	_st[w] = {"phase": "walk", "spot": spot, "t": 0.0, "wave": 0.0, "sit_k": -1.0, "speed": randf_range(0.72, 1.12), "idle": TownIdle.fresh()}
-	_walk(w, spot.pos)
+	_walk(w, spot.pos, _way)
 	var n: Vector3 = w.path[1] - w.path[0] if w.path.size() > 1 else Vector3.FORWARD
 	w.rotation.y = atan2(n.x, n.z)
 	w.position.y = life._ground(w)
@@ -293,11 +310,8 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 
 ## A cast member's body: their outfit, the town groups, E to say hi.
 func _body(cast := 0) -> Guest:
-	var w := Guest.new()
 	_n += 1
-	w.data = {"look": TownFolk.OUTFITS[cast], "key": "crowd_%d" % _n, "name": "", "role": "", "cast": cast}
-	add_child(w)
-	w.build(true)
+	var w := Guest.come({"look": TownFolk.OUTFITS[cast], "key": "crowd_%d" % _n, "name": "", "role": "", "cast": cast}, self)
 	w.remove_from_group("guests")
 	w.add_to_group("townfolk")
 	w.add_to_group("walkers")
@@ -341,12 +355,11 @@ func _pick_spot(me: Guest, at: Vector3, h: float, dog: bool) -> Dictionary:
 	return {} if ok.is_empty() else (hear if hear and randf() < 0.5 else ok).pick_random()
 
 
-func _walk(w: Guest, to: Vector3) -> void:
+func _walk(w: Guest, to: Vector3, way := []) -> void:
 	var life := _life()
 	var st: Dictionary = _st[w]
 	var p := [w.position]
-	for q in life.path(w.global_position, life.to_global(to)):
-		p.append(life.to_local(q))
+	p.append_array(way if way else Array(life.path(w.global_position, life.to_global(to))).map(life.to_local))
 	if p.size() < 2:
 		p.append(to)
 	w.path = p
@@ -532,6 +545,8 @@ func _arrive(w: Guest, st: Dictionary) -> void:
 		return
 	st.phase = "linger"
 	st.t = randf_range(20.0, 60.0)
+	if w.data.has("cast"):
+		_life().ask(w.global_position, _life().to_world(TownFolk.CAST[w.data.cast].home))   # the way home, for when they go
 	if st.spot.pose != "sit":
 		return
 	var life := _life()

@@ -1593,8 +1593,12 @@ func _let_go() -> void:
 
 # ---------------------------------------------------------------- frame
 
+const AWAY := 120.0   ## m: with the keeper this far off she stays as she is, nobody can see her
+
 func _process(dt: float) -> void:
 	_clock += dt
+	if not carried and _arms.is_empty() and _player() and _player().global_position.distance_squared_to(global_position) > AWAY * AWAY:
+		return   # her brain and her routes were 0.5 ms a frame, and 17 at once now and then, with you in town
 	var playing := not GameState.ui_open and Engine.get_physics_frames() > 3   # the floor grid needs the colliders in
 	_shadow.visible = not carried
 	if carried:

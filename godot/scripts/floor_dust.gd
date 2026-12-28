@@ -465,6 +465,9 @@ func _blow(dt: float) -> void:
 # ---------------------------------------------------------------- the frame
 
 func _process(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_squared_to(global_position) > 6400.0:
+		return   # nobody within 80 m to see it
 	_t += dt
 	_mat.set_shader_parameter("now", _t)
 	if _ring >= 0.0:
