@@ -4,10 +4,10 @@ Snow for the Godot 2.0 inn's three windows, and the bead for the icicle drips (g
   blender.exe -b --factory-startup --python build_window_snow.py -- <out_dir>
 
 Writes <out_dir>/window_snow.glb:
-  Sill_w130, Sill_w100  a soft snow cap on a window's outer sill board, piled against the glass and banked up the jambs in
+  Sill_w200, _w130, _w100  a soft snow cap on a window's outer sill board, piled against the glass and banked up the jambs in
                         the two frame corners, its front lip rolling over the board's edge. Origin: the middle of the sill
                         board's top at the wall plane; the window's width along X, outward +Z (glTF).
-  Head_w130, Head_w100  a thin cap on the lintel board above the window (origin the middle of its top, same axes).
+  Head_w200, _w130, _w100  a thin cap on the lintel board above the window (origin the middle of its top, same axes).
   Drip_bead             a drop of meltwater hanging from an icicle: a rounded teardrop, 1.8 cm tall. Origin: its top.
 Snow uses the material name OutSnow (SnowLook.PROP_SNOW gives it the shared snow look in game). Blender outward is -Y.
 """
@@ -112,7 +112,7 @@ def drop(name):
 
 
 objs = []
-for w, tag in ((1.3, 'w130'), (1.0, 'w100')):
+for w, tag in ((2.0, 'w200'), (1.3, 'w130'), (1.0, 'w100')):
     objs.append(cap('Sill_' + tag, w / 2 + .02, .18, .06, w * 3, .1))
     objs.append(cap('Head_' + tag, w / 2 + .1, .18, .035, w * 5, 0.0))
 objs.append(drop('Drip_bead'))

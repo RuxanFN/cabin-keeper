@@ -28,7 +28,7 @@ const PLACES := [
 	["kitchen:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
 	["kitchen:Kitchen_block", Vector3(-1.80, 0, -2.60), 0.0, U, "", true],   # Cooking.BLOCK_AT, with its board and knife
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
-	["cabin:Item_woodrack", Vector3(-3.1, 0, 4.55), 0.0, Vector3(1.06, 1, 1.18), "", true],
+	["cabin:Item_woodrack", WOODPILE_AT, PI / 2, Vector3(0.72, 1, 1), "", true],   # across the porch's left end, clear of the front window
 	["cabin:Item_cot", Vector3(-3.55, 0, -0.15), 0.0, U, "cot", true],
 	["cabin:Item_bench", Vector3(-1.7, 0, 2.62), 0.0, U, "bench", true],
 	["cabin:Item_stove", Vector3(1.86, 0, -2.55), 0.0, U, "stove", true],
@@ -64,13 +64,13 @@ const PLACES := [
 	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
 	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "", false],
 	["extras:Item_slowpot", Vector3(-0.44, 0.3, -2.58), 0.0, U, "pot2", false],
-	["extras:Up_window", Vector3(-1.7, 1.525, 2.97), PI, U, "windows", false],
+	["extras:Up_window", Vector3(-2.05, 1.525, 2.97), PI, Vector3(2.0 / 1.3, 1, 1), "windows", false],
 	["extras:Up_window", Vector3(-3.97, 1.525, 0.3), PI / 2, U, "windows", false],
 	["extras:Up_window", Vector3(3.97, 1.525, -1.9), -PI / 2, Vector3(1 / 1.3, 0.85 / 1.05, 1), "windows", false],
 	["extras:Up_firedogs", Vector3(0, 0.15, -2.52), 0.0, U, "hearth", false],
 	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
-	["extras:Deco_sign", Vector3(0, 2.4, 5.1), 0.0, U, "tier1", false],
-	["extras:Deco_corkboard", Vector3(-0.63, 1.58, 2.97), PI, U, "cork", false],
+	["extras:Deco_sign", Vector3(2.0, 3.06, 5.13), 0.0, U, "tier1", false],   # in the porch's gable, over the door
+	["extras:Deco_corkboard", Vector3(-0.5, 1.58, 2.97), PI, U, "cork", false],
 	["extras:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
 	["extras:Deco_plaque", Vector3(2.9, 1.45, 3.22), 0.0, U, "tier3", false],
 	["props:Prop_feeder", Vector3(-1.6, 0, 6.8), 0.0, U, "feeder", true],
@@ -84,11 +84,12 @@ const PLACES := [
 ]
 ## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw
 const WINDOWS := [
-	["x", 3.1, -1.7, 1.3, 1.0, 2.05, Vector3(-1.7, 2.15, 2.74), PI],
+	["x", 3.1, -2.05, 2.0, 1.0, 2.05, Vector3(-2.05, 2.15, 2.74), PI],
 	["z", -4.1, 0.3, 1.3, 1.0, 2.05, Vector3(-3.74, 2.15, 0.3), PI / 2],
 	["z", 4.1, -1.9, 1.0, 1.1, 1.95, Vector3(3.74, 2.05, -1.9), -PI / 2],
 ]
-const WOODPILE_AT := Vector3(-3.1, 0, 4.55)
+const HEAD_AT := {"w200": 0.19, "w130": 0.065, "w100": 0.065}   ## the lintel's top over the opening, for its snow (build_cabin_clay.py `hi`)
+const WOODPILE_AT := Vector3(-3.78, 0, 4.0)   ## its open side faces +x, along the porch
 const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile * 4 of them show
 const STRING_COLS := [0xFFB347, 0xFF7B5C, 0xF7E27C, 0x9FD9A0, 0x8EC5FF]
 const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
@@ -175,7 +176,7 @@ func build(solid: bool) -> void:
 ## no UVs: long along x and z, so the log walls, beams and planks all run with it, plus a faint bumped relief and a
 ## little roughness play. The colours stay the models' (the texture only darkens by a few percent), and Decor copies
 ## these materials, so a bought paint keeps the grain under it.
-const WOOD_RX := "^(Log[ABC]|Floor[123]|Plank2?|Beam|Wood|WoodLight|WoodDark|DoorWood2?)$"
+const WOOD_RX := "^(Log[ABC]|Floor[123]|Plank2?|Beam|Wood|WoodLight|WoodDark|DoorWood2?|Roof[AB]|Deck[AB]|Timber|TrimGreen|DoorGreen2?)$"
 static var _grain_tex: NoiseTexture2D
 static var _grain_nrm: NoiseTexture2D
 static var _wear_tex: NoiseTexture2D   ## big soft patches: hands, smoke and years darken some boards and logs more than others
@@ -338,6 +339,13 @@ func _dress(piece: Node3D, spec: String) -> void:
 					m.set_surface_override_material(i, _pane())
 				else:
 					m.visible = false                   # the curtains on every window replace its tied-back pair
+	if spec == "extras:Up_window" and piece.scale.x > 1.2:   # the wide front window: three panes, its bars on the frame's own
+		piece.find_child("CurtainRod*", true, false).visible = false   # it would run into the corkboard
+		var bar := piece.find_child("SashBar_005", true, false) as Node3D
+		var other := bar.duplicate() as Node3D
+		bar.get_parent().add_child(other)
+		bar.position.x = 1.3 / 6.0
+		other.position.x = -1.3 / 6.0
 
 
 func _glow(src: Material, col: Color, k: float) -> Material:
@@ -528,7 +536,7 @@ func _windows() -> void:
 		# pos(a, y, off): a runs along the wall, off goes out through it
 		var at := func(a: float, y: float, off: float) -> Vector3:
 			return Vector3(a, y, wall + off) if x_axis else Vector3(wall + off, y, a)
-		var tag := "w130" if ww > 1.15 else "w100"   # the sill's and lintel's snow (build_window_snow.py), banked in the frame's corners
+		var tag := "w200" if ww > 1.65 else ("w130" if ww > 1.15 else "w100")   # the sill's and lintel's snow (build_window_snow.py), banked in the frame's corners
 		var turn := 0.0 if x_axis else (-PI / 2 if wall < 0 else PI / 2)
 		var frame := clone("shell:Cabin_window_" + tag)   # the clay frame, its bars and the deep sill board inside
 		frame.position = at.call(c, y0, 0.0)
@@ -540,7 +548,7 @@ func _windows() -> void:
 			sn.get_parent().remove_child(sn)
 			sn.owner = null
 			sn.name = "WinSnow" + part
-			sn.position = at.call(c, y0 + 0.03 if part == "Sill" else y1 + 0.065, 0.0)
+			sn.position = at.call(c, y0 + 0.03 if part == "Sill" else y1 + HEAD_AT[tag], 0.0)
 			sn.rotation.y = turn
 			root.add_child(sn)
 		lib.free()
@@ -587,7 +595,7 @@ func _curtains() -> void:
 		g.rotation.y = w[7]
 		model.add_child(g)
 		var m := clone("cabin:Decor_curtains")
-		m.scale = Vector3(w[3] / 1.3, drop / 1.22, 1)
+		m.scale = Vector3(minf(w[3] / 1.3, 1.25), drop / 1.22, 1)   # the wide one's end short of the corkboard
 		g.add_child(m)
 	var door: DoorSwing
 	for c in inn.get_children():
@@ -643,15 +651,15 @@ func _string_lights() -> void:
 			var t := i / 26.0
 			pts.append(Vector3(-3.85 + t * 7.7, 2.65 - sin(t * PI) * 0.32, z))
 		_strand(root, pts, bulb_in, mats_in, 0.75, wire, sock, false)
-	# porch roof edge: scallops between hooks
+	# along the porch's beams: scallops between hooks
 	var porch: Array[Vector3] = []
 	for i in 49:
 		var t := i / 48.0
-		porch.append(Vector3(-4.4 + t * 8.8, 2.36 - sin(fmod(t * 12.0, 1.0) * PI) * 0.13, 5.32))
+		porch.append(Vector3(-4.4 + t * 8.8, 2.36 - sin(fmod(t * 12.0, 1.0) * PI) * 0.13, 5.15))
 	for k in 12:   # each scallop swings from its own two hooks
 		var hooks := Node3D.new()
 		hooks.name = "Scallop%d" % k
-		hooks.position = Vector3(-4.4 + (k + 0.5) * 8.8 / 12.0, 2.36, 5.32)
+		hooks.position = Vector3(-4.4 + (k + 0.5) * 8.8 / 12.0, 2.36, 5.15)
 		root.add_child(hooks)
 		var arc: Array[Vector3] = []
 		for i in 5:
@@ -755,9 +763,9 @@ func _pile_logs() -> void:
 		for k in 7 - row:
 			var l := clone("items:Item_log")
 			l.name = "PileLog%d" % i
-			var yaw := PI / 2 + (i % 3 - 1) * 0.06
-			l.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1.78, 0.95, 0.95)),
-				WOODPILE_AT + Vector3(-0.66 + k * 0.22 + row * 0.11, 0.12 + row * 0.19, 0))
+			var yaw := (i % 3 - 1) * 0.05
+			l.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1.7, 0.75, 0.75)),
+				WOODPILE_AT + Vector3(0, 0.16 + row * 0.147, 0.51 - k * 0.17 - row * 0.085))
 			model.add_child(l)
 			_pile.append(l)
 			i += 1
@@ -766,6 +774,7 @@ func _pile_logs() -> void:
 func _woodpile_shelter() -> void:
 	var slats := clone("shell:Cabin_shelter")
 	slats.position = WOODPILE_AT
+	slats.rotation.y = PI / 2
 	model.add_child(slats)
 
 
@@ -964,3 +973,22 @@ func refresh() -> void:
 		_pile[i].visible = i < show
 
 
+## The check of the cabin's outside (build_cabin_clay.py): its own colours are there, the wide window fills its hole, and
+## the woodpile stands clear of the glass. "" or what is wrong.
+static func check_outside(cabin: Node) -> String:
+	var need := {"Cabin_porch": ["Timber", "TrimGreen", "DeckA", "RoofA"], "Cabin_shell": ["Snow", "TrimGreen"], "Item_door": ["DoorGreen", "DoorGlow"]}
+	for piece in need:
+		var node := cabin.find_child(piece, true, false)
+		if node == null:
+			return "no %s" % piece
+		var has := {}
+		for m in meshes(node):
+			for i in m.mesh.get_surface_count():
+				has[m.mesh.surface_get_material(i).resource_name] = true
+		for mat in need[piece]:
+			if not has.has(mat):
+				return "%s has no %s" % [piece, mat]
+	for w in WINDOWS:
+		if w[0] == "x" and WOODPILE_AT.x + 0.6 > w[2] - w[3] / 2.0:
+			return "the woodpile stands in front of the window"
+	return ""

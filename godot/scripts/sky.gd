@@ -31,7 +31,7 @@ const HEMI_GROUND := Color(0x1b120cff)
 ## Godot light energy per three.js intensity: a Godot light gives energy * albedo, a three.js r160 light intensity * albedo / PI
 ## (ambient the same). Omni falloff is three's exactly with range = distance and attenuation = decay. tools/render_calib.gd measures it.
 const I2E := 1.0 / PI
-const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's space
+const SPILL_AT := Vector3(-1.9, 1.35, 4.0)   ## the front window's light on the porch, in the inn's space (1.0 windowSpill)
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 const PORCH_AT := Vector3(2.85, 1.9, 4.4)     ## 1.0 porchLight (z 3.7), as inn.tscn's: half a metre off the logs it striped them hot
 const CANDLE_AT := Vector3(-2.6, 1.05, 1.75)  ## 1.0 candleLight, over the table
@@ -513,7 +513,7 @@ func _build_inn_lights() -> void:
 		gl.material_override = _glow
 		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		w.add_child(gl)
-		gl.global_position = glass.global_position + out * 0.15
+		gl.global_position = glass.global_position + out * 0.03   # behind the window bars, so they stand dark against it
 		gl.global_basis = glass.global_basis if out.dot(glass.global_basis.z) > 0.0 else glass.global_basis.rotated(Vector3.UP, PI)
 	_spill = _omni("WindowSpill", 0xff9a50, 6.5, 2.0, SPILL_AT)
 	_fill = _omni("RoomFill", 0xffb37a, 9.0, 2.0, FILL_AT)
