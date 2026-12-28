@@ -75,6 +75,8 @@ var _tree: OmniLight3D
 var _pantry: OmniLight3D
 var _entry: OmniLight3D
 var _fog_density := 0.03
+var _yard := 0.0    ## 1 with the camera out of doors, eased
+var _mist := 0.0    ## the weather's fog (mist.gdshaderinc), 0 to 1, eased
 var road_k := 0.0   ## 0 at the inn, 1 well out on the road (by the camera's distance from the inn)
 var ride_k := 0.0   ## 1 on the ride in: its dusk is blue and peach, not violet and pink
 var day_k := 0.0    ## the day look (2026-12-28), 0 by night to 1 with the sun up: a stronger sun, bluer shade, a cleaner picture
@@ -266,10 +268,18 @@ func _fog_step(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var cam := get_viewport().get_camera_3d()
 	var out: bool = on_title or n.is_empty() or n.get("doorOpen", false) or (cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z))
+	_yard = lerpf(_yard, 1.0 if cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z) else 0.0, 1.0 - pow(0.05, dt))
 	var foggy: bool = n.get("event", "") == "fog"
 	var tgt := (0.025 * lerpf(1.0, ROAD_FOG, road_k) + Fire.storm() * 0.055 * lerpf(1.0, 0.5, road_k) + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
 	_fog_density = lerpf(_fog_density, tgt, 1.0 - pow(0.05, dt))
 	RenderingServer.global_shader_parameter_set("ck_fog", Vector4(hor.r, hor.g, hor.b, _fog_density))
+	var thick := 0.0 if on_title else maxf(1.0 if foggy else 0.0, smoothstep(0.6, 1.0, Fire.storm()) * 0.55)
+	_mist = lerpf(_mist, thick, 1.0 - pow(0.05, dt))
+	var grey := hor.r * 0.3 + hor.g * 0.55 + hor.b * 0.15   # the hour's own light with the colour washed out: never a glowing wall
+	var night := 1.0 - smoothstep(-0.2, 0.1, sun_dir.y)   # by night it holds the moonlight: a dim blue, a little paler than the woods in it
+	var m := Vector4(grey * 0.78 + 0.013 * night, grey * 0.85 + 0.024 * night, grey * 0.97 + 0.062 * night, _mist if _mist > 0.004 else 0.0)
+	RenderingServer.global_shader_parameter_set("ck_mist", m)
+	_mat.set_shader_parameter("uMist", m)
 
 
 func _process(dt: float) -> void:
@@ -374,7 +384,7 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uPhase", NightClock.moon_phase())
 	_mat.set_shader_parameter("uCloud", cl)
 	_mat.set_shader_parameter("uDay", high * (1.0 - cl))
-	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.4)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
+	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.75)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
 	_mat.set_shader_parameter("uTimeS", t)
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
 	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
@@ -403,7 +413,7 @@ func update_sky(t: float) -> void:
 	var indoors := inn != null and cam != null and not Fire.outside_at(inn.to_local(cam.global_position).x, inn.to_local(cam.global_position).z)
 	var beam_to := 0.0 if use_sun or not indoors else m_up * (1.0 - cl) * (0.4 + 0.6 * NightClock.moon_illum())
 	_moon_beam = move_toward(_moon_beam, beam_to, get_process_delta_time() * 0.5)
-	sun.light_volumetric_fog_energy = low * 4.0 + _moon_beam * 3.0
+	sun.light_volumetric_fog_energy = low * lerpf(4.0, 1.0, _yard) + _moon_beam * 3.0   # shafts for the room; outdoors that much turned the near pines tan
 	if _room_air:
 		_room_air.density = 0.05 * low + 0.035 * _moon_beam
 		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night

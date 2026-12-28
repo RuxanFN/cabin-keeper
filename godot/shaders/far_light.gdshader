@@ -9,12 +9,15 @@ uniform float size_px = 5.0;
 uniform float halo_m = 0.0;   // close by, where this is wider than size_px, a soft halo this many metres across round the light
 uniform float halo = 0.2;     // and how much of the energy it has
 uniform float over_m = 0.0;   // from far off, drawn as if this many metres nearer: over a guardrail that would hide it (the highway's cars)
+#include "mist.gdshaderinc"
 varying float near;
+varying float seen;           // through the fog
 varying float wide;           // the quad, in lights
 
 void vertex() {
 	vec3 at = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float px = halo_m * PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(-at.z, 0.01);   // the halo's height on the screen
+	seen = 1.0 - 0.85 * mist_at((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, length(at), CAMERA_POSITION_WORLD.y);
 	near = smoothstep(1.0, 3.0, px / size_px);
 	wide = max(1.0, px / size_px);
 	if (halo_m > 0.0) {
@@ -28,6 +31,6 @@ void vertex() {
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float d = r * wide;
-	ALBEDO = color * energy * COLOR.rgb;   // COLOR: a light's own, in a MultiMesh with colours (highway_traffic.gd); white otherwise
+	ALBEDO = color * energy * seen * COLOR.rgb;   // COLOR: a light's own, in a MultiMesh with colours (highway_traffic.gd); white otherwise
 	ALPHA = min(1.0, smoothstep(1.0, 0.0, d) * (0.35 + 0.65 * smoothstep(0.5, 0.0, d)) + near * halo * pow(max(1.0 - r, 0.0), 2.0));
 }

@@ -10,6 +10,7 @@ uniform vec3 uGlow = vec3(0.0);
 uniform float uStars = 1.0;
 uniform float uPhase = 3.14159;
 uniform float uCloud = 0.0;
+uniform vec4 uMist = vec4(0.0);   // the fog along the horizon and thinly overhead (ck_mist)
 uniform float uDay = 0.0;   // the day look (sky.gd) with the sun high: fair-weather clouds, pale underneath
 uniform float uTimeS = 0.0;
 uniform float uRot = 0.0;
@@ -263,6 +264,7 @@ void sky() {
 		vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
 		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3 * (1.0 - uAurora), 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
 		col = col * (1.0 - cl.a) + cl.rgb;
+		col = mix(col, uMist.rgb, uMist.a * mix(0.86, 0.98, exp(-max(v.y - 0.04, 0.0) * 4.5)));
 		COLOR = col;
 	}
 }

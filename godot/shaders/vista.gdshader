@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "mist.gdshaderinc"
 #include "clay_detail.gdshaderinc"
 #include "clay_snow.gdshaderinc"   // the snow on the clay you can walk up to (the village's cliffs, banks and bowl)
 global uniform vec4 ck_alpen;   // sky.gd: xyz the sun's direction, w alpenglow (0 to 1, after the sun has set behind the yard)
@@ -151,6 +152,7 @@ void fragment() {
 		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
 		// toned down (Kevin, 2026-12-11): the feet melt into the near fog at about a third of the old strength, a little dimmer, never a glowing wall
 		FOG = vec4(fogc * 0.85, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.3 + far_tint * 0.5, 0.2 + 0.2 * (1.0 - ht)));
+		FOG = misted(FOG, wp, length(VERTEX), CAMERA_POSITION_WORLD.y);
 	} else {
 		ALBEDO = albedo.rgb;
 		float k_snow = 0.0;
@@ -201,7 +203,7 @@ void fragment() {
 		} else if (fade > 0.5) {
 			ALPHA = smoothstep(0.08, 0.92, UV.x + 0.25 * (vnoise(wp.xz * 0.6) - 0.5) * (1.0 - UV.x));
 		}
-		FOG = vec4(fogc, haze);
+		FOG = misted(vec4(fogc, haze), wp, length(VERTEX), CAMERA_POSITION_WORLD.y);
 	}
 }
 

@@ -3,6 +3,7 @@ extends Node
 ## QA_LIGHT picks the parts (all by default, comma-separated):
 ## `hearth`: stand by the fire and turn all the way round: prints how bright each view is (a light that drops out shows as a step);
 ## `shadow`: stand still with your back to the fire: how much the picture moves from frame to frame, and the most in one spot;
+## `far`: the haze and the fog: over the valley, the yard and up the road, by hour and weather, in one sheet (`far.png`);
 ## `looks`: the inn, yard, road and town at set hours; `walk`: along the drive, a picture every 2 m; `car`: getting in and driving off, every slow frame.
 
 const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0}
@@ -54,6 +55,8 @@ func _go() -> void:
 		await _shadow()
 	if _wants("looks"):
 		await _looks(inn)
+	if _wants("far"):
+		await _far(inn)
 	if _wants("walk"):
 		await _walk()
 	if _wants("car"):
@@ -156,6 +159,39 @@ func _looks(inn: Node3D) -> void:
 				await get_tree().process_frame
 			await _shot("look_%s_%s" % [l[0], h])
 			print("QA look %s %s" % [l[0], h])
+	NightClock.hold = -1.0
+
+
+func _far(inn: Node3D) -> void:
+	_cam = Camera3D.new()
+	_cam.fov = 65
+	add_child(_cam)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if not c is Film:
+			c.visible = false
+	var views := [[Vector3(228, 47, 0), Vector3(190, 14, 380)], [inn.to_global(Vector3(9, 1.9, 17)), inn.to_global(Vector3(-6, 6, -14))],
+		[Vector3(Driveway.cx(46.0), 2.2, 46.0), Vector3(Driveway.cx(46.0) + 60.0, 6.0, 130.0)]]
+	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+	var rows := [[13.0, "clear"], [13.0, "fog"], [17.6, "clear"], [23.0, "clear"], [23.0, "fog"], [23.0, "blizzard"]]
+	var sheet := Image.create(640 * views.size(), 360 * rows.size(), false, Image.FORMAT_RGB8)
+	for r in rows.size():
+		NightClock.hold = rows[r][0]
+		for v in views.size():
+			GameState.n["event"] = rows[r][1]
+			_cam.look_at_from_position(views[v][0], views[v][1])
+			_cam.make_current()
+			await get_tree().process_frame
+			for k in 40:
+				sky._fog_step(0.2)   # it eases in over seconds
+			for f in 40:
+				_cam.make_current()
+				await get_tree().process_frame
+			var img := await _shot()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i(v * 640, r * 360))
+	sheet.save_png(dir.path_join("far.png"))
+	print("QA far done")
 	NightClock.hold = -1.0
 
 

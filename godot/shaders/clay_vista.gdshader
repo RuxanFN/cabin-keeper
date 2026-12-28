@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_back, depth_draw_always;
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+#include "mist.gdshaderinc"
 #include "clay_detail.gdshaderinc"
 #include "clay_snow.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
@@ -75,6 +76,7 @@ void fragment() {
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * haze_k * max(length(VERTEX) - haze_from, 0.0);
 	FOG = vec4(fogc, min(1.0 - exp(-haze * haze), haze_max));
+	if (haze_k > 0.0) FOG = misted(FOG, w_at, length(VERTEX), CAMERA_POSITION_WORLD.y);   // 0: the highway, clear in every weather (Kevin)
 }
 
 void light() {
