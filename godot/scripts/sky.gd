@@ -33,6 +33,7 @@ const I2E := 1.0 / PI
 ## The day look: how much more sun, how much of the sky's fill is left, and its colour. All of it fades out with the sun (`day_k`).
 const DAY_SUN := 2.4
 const DAY_NOON := 1.7                   ## less of it with the sun overhead, or flat snow washes out
+static var day_reach := 120.0            ## m the sun's shadows reach out of doors by day, on High: past the last one, trees and houses float on the snow
 const DAY_FILL := 1.0
 const DAY_SHADE := Color(0x94c0e8ff)   ## greener than HEMI_DAY: a warm sun and a violet-blue sky add up to pink snow
 const DAY_LOW := Color(0xffdca6ff)      ## SUN_LOW by the day look
@@ -408,6 +409,10 @@ func update_sky(t: float) -> void:
 	sun.light_color = SUN_LOW.srgb_to_linear().lerp(DAY_LOW.srgb_to_linear(), day_k).lerp(SUN_HIGH.srgb_to_linear().lerp(DAY_HIGH.srgb_to_linear(), day_k), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear().lerp(DAY_GOLD.srgb_to_linear(), day_k), gold).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
 	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E * (1.0 if use_sun else 1.0 + road_k * 0.7)   # the moon is brighter out on the road
+	if not on_title and not GameState.arriving and Quality.pick("q_shadow") == 2:   # those two set their own
+		var far := lerpf(45.0, day_reach, day_k if use_sun else 0.0)
+		sun.directional_shadow_max_distance = far
+		sun.directional_shadow_split_1 = lerpf(8.1, 16.0, inverse_lerp(45.0, 120.0, far)) / far   # the sharp part near you stays near you
 	# a low sun through the windows draws shafts in the room's dust; high sun draws none. By night a bright moon draws faint
 	# cold beams, only while the keeper is inside (lit, the yard's thin haze would turn milky)
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0

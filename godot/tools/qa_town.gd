@@ -431,7 +431,7 @@ func run() -> void:
 	get_tree().quit(0)
 
 
-## `QA_SHOP_AT="name|Grocery|x,y,z|x,y,z;..."`: any eye and look-at in a shop's own space, at 5 PM (or `QA_SHOP_HOUR`), as name.png. The keeper
+## `QA_SHOP_AT="name|Grocery|x,y,z|x,y,z;..."`: any eye and look-at in a shop's own space, at 5 PM (or `QA_SHOP_HOUR`), as name.png (`QA_REACH=45,120`: with the sun's shadows to each). The keeper
 ## stands at the first eye of each shop, so its clerk is at work.
 func _shop_at(w: World, cam: Camera3D) -> void:
 	NightClock.hold = float(OS.get_environment("QA_SHOP_HOUR")) if OS.get_environment("QA_SHOP_HOUR") != "" else 17.0
@@ -449,6 +449,20 @@ func _shop_at(w: World, cam: Camera3D) -> void:
 		cam.look_at_from_position(eye, shop.to_global(Vector3(l[0], l[1], l[2])), Vector3.UP)
 		for i in 90:   # the daylight eases in and out at the door
 			await get_tree().process_frame
+		for r in OS.get_environment("QA_REACH").split_floats(",", false):   # the sun's shadows at each reach: a picture and what it costs
+			NightSky.day_reach = r
+			var rid := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(rid, true)
+			for i in 60:
+				await get_tree().process_frame
+			var gpu := 0.0
+			var cpu := 0.0
+			for i in 120:
+				await get_tree().process_frame
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid) / 120.0
+				cpu += RenderingServer.viewport_get_measured_render_time_cpu(rid) / 120.0
+			print("QA REACH %s %d m: gpu %.2f ms, render cpu %.2f ms" % [f[0], int(r), gpu, cpu])
+			get_viewport().get_texture().get_image().save_png("%s/%s_%03d.png" % [dir, f[0], int(r)])
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, f[0]])
 		print("QA TOWN saved ", f[0])
 

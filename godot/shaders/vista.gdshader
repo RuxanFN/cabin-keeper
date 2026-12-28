@@ -77,6 +77,7 @@ void fragment() {
 		// light mostly from the facet, partly from the landform: flat-shaded, but one face of a mountain reads as one face
 		vec3 wf = normalize((INV_VIEW_MATRIX * vec4(fn, 0.0)).xyz);
 		float sc = 1.0 / massif_h;
+		float day = smoothstep(0.1, 0.4, ck_alpen.y);   // the day look (Kevin, 2026-12-28: "super bright"): dimmer than the snow you stand on, a sunny and a blue side
 		float nz = vnoise(wp.xz * sc * 1.6) * 0.65 + vnoise(wp.xz * sc * 6.0) * 0.35;
 		float fine = vnoise(wp.xz * sc * 30.0 + wp.y * sc * 6.0);
 		vec4 mc = mc0;
@@ -109,7 +110,7 @@ void fragment() {
 			vec2 nb = texture(rock_n, wp.zy * vec2(1.0, -1.0) * ts).xy * 2.0 - 1.0;
 			vec3 bump = mix(vec3(na.x, na.y, 0.0), vec3(0.0, nb.y, nb.x), side);
 			snow = max(snow, rk.a * smoothstep(0.30, 0.46, field) * 0.95);
-			vec3 cn = normalize(mix(wf, sn, mix(0.55, 0.82, snow)) + bump * 0.85 * (1.0 - snow));
+			vec3 cn = normalize(mix(wf, sn, mix(0.55, mix(0.82, 0.6, day), snow)) + bump * 0.85 * (1.0 - snow));
 			NORMAL = normalize((VIEW_MATRIX * vec4(cn, 0.0)).xyz);
 		}
 		float deep = clamp(mc.a, 0.0, 1.0);   // within the snow: wind-scoured (cooler, thinner) or deep fields
@@ -125,6 +126,9 @@ void fragment() {
 		// ambient occlusion by landform: the lower slopes and the gullies sit darker, so each formation stands off the next
 		float ao = mix(0.8, 1.0, smoothstep(0.05, 0.55, mc.g)) * (1.0 - gully * 0.1);
 		ALBEDO = mix(rock, mix(thin, sc_, deep), snow) * ao;
+		float back = 1.0 - exp(-max(length(VERTEX) - 90.0, 0.0) / 700.0);   // 0 close by, 1 far off
+		ALBEDO *= mix(vec3(1.0), mix(vec3(0.9, 0.93, 0.97), vec3(0.74, 0.81, 0.92), back), day);
+		AO = 1.0 - 0.4 * day;   // the valley's bounce does not reach up there: without this the shaded sides came out white
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 		// moonlit snow glows softly, the faces that look up the most; nothing by day next to the sun
@@ -152,6 +156,8 @@ void fragment() {
 		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
 		// toned down (Kevin, 2026-12-11): the feet melt into the near fog at about a third of the old strength, a little dimmer, never a glowing wall
 		FOG = vec4(fogc * 0.85, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.3 + far_tint * 0.5, 0.2 + 0.2 * (1.0 - ht)));
+		// by day a blue veil of air, thicker low down and far off, so each range stands behind the last
+		FOG = mix(FOG, vec4(mix(ck_fog.rgb, vec3(0.3, 0.52, 0.86), 0.6) * 0.85, max(FOG.a, back * mix(0.45, 0.26, ht))), day);
 		FOG = misted(FOG, wp, length(VERTEX), CAMERA_POSITION_WORLD.y);
 	} else {
 		ALBEDO = albedo.rgb;
@@ -212,10 +218,11 @@ void fragment() {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float sw = clamp((ALBEDO.b - 0.45) / 0.35, 0.0, 1.0);   // massif: 0 rock, 1 snow
-	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
-	float ramp = massif > 0.0 ? smoothstep(-0.12, 0.42, nl) : smoothstep(-0.05, 0.3, nl);   // massif: a gentler terminator
+	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) * (1.0 - 0.5 * smoothstep(0.1, 0.4, ck_alpen.y)) : facet;   // shaded faces stay dark blue: snow a little paler than rock
+	float day = massif > 0.0 ? smoothstep(0.1, 0.4, ck_alpen.y) : 0.0;
+	float ramp = massif > 0.0 ? smoothstep(mix(-0.12, 0.1, day), mix(0.42, 0.85, day), nl) : smoothstep(-0.05, 0.3, nl);   // massif: a gentler terminator
 	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, ramp) : max(nl, 0.0);
-	vec3 tint = massif > 0.0 ? mix(vec3(0.62, 0.76, 1.16), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
+	vec3 tint = massif > 0.0 ? mix(mix(vec3(0.62, 0.76, 1.16), vec3(0.5, 0.74, 1.2), day), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
 	float dim = massif > 0.0 ? 1.0 - 0.35 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
 	DIFFUSE_LIGHT += mix(LIGHT_COLOR * ATTENUATION * k * tint * dim / PI, snow_light(nl, ATTENUATION, LIGHT_COLOR), v_snow);
 	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks

@@ -173,6 +173,8 @@ func _far(inn: Node3D) -> void:
 		[Vector3(Driveway.cx(46.0), 2.2, 46.0), Vector3(Driveway.cx(46.0) + 60.0, 6.0, 130.0)]]
 	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
 	var rows := [[13.0, "clear"], [13.0, "fog"], [17.6, "clear"], [23.0, "clear"], [23.0, "fog"], [23.0, "blizzard"]]
+	if OS.get_environment("QA_ROWS") != "":   # `QA_ROWS=9:clear,15:fog`: only these
+		rows = Array(OS.get_environment("QA_ROWS").split(",")).map(func(r): return [float(r.get_slice(":", 0)), r.get_slice(":", 1)])
 	var sheet := Image.create(640 * views.size(), 360 * rows.size(), false, Image.FORMAT_RGB8)
 	for r in rows.size():
 		NightClock.hold = rows[r][0]
