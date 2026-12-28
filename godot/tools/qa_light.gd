@@ -28,6 +28,8 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["yard", Vector3(9, 1.9, 17), Vector3(1, 1.9, 4), ["night", "dusk", "dawn", "noon", "three"]],
 	["woods", Vector3(-3, 1.7, 12), Vector3(-16, 3.0, 22), ["night", "dusk", "noon", "three"]],
 	["drive", Vector3(3, 1.7, 14), Vector3(5, 1.0, 40), ["night", "dusk", "noon"]],
+	["grass", Vector3(5.6, 1.2, 10.9), Vector3(6.8, 0.1, 9.8), ["noon"]],
+	["bend", Vector3(4.5, 1.7, 21), Vector3(1.5, 0.6, 38), ["noon", "night"]],
 	["fire_front", Vector3(0.0, 1.2, -0.9), Vector3(0.0, 0.55, -2.9), ["night", "noon"]],
 	["fire_side", Vector3(0.75, 0.75, -1.55), Vector3(-0.25, 0.4, -2.8), ["night", "noon"]],
 	["plant", Vector3(0.6, 1.6, 0.6), Vector3(3.4, 1.0, 2.4), ["night", "noon"]],
