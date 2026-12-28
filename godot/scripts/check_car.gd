@@ -600,10 +600,10 @@ func _parts_run(rider: Node3D) -> String:
 	_car.driving = true   # the wheel turns the dial, and leaves what you hold alone
 	var held = GameState.n.get("sel")
 	for b in [[MOUSE_BUTTON_WHEEL_DOWN, 0], [MOUSE_BUTTON_WHEEL_UP, n_st]]:
-		var w := InputEventMouseButton.new()
-		w.button_index = b[0]
-		w.pressed = true
-		get_viewport().push_input(w)
+		var turn := InputEventMouseButton.new()
+		turn.button_index = b[0]
+		turn.pressed = true
+		get_viewport().push_input(turn)
 		if trip.radio_i != b[1] or GameState.n.get("sel") != held:
 			_car.driving = false
 			return "the wheel left the radio on %d, not %d, and %s in hand" % [trip.radio_i, b[1], GameState.n.get("sel")]
