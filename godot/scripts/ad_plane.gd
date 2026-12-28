@@ -1,7 +1,7 @@
 class_name AdPlane
 extends Node3D
 ## One little clay plane, with somebody's cloth banner behind it or without: planes.gd sends them over the keeper, intro_sky.gd flies one along with the train.
-## The nose is +Z, and the banner reads from both sides. Whoever flies it calls pose() every frame. Models: clay_planes.glb and clay_banners.glb
+## The nose is +Z, and the banner reads from its left; the back is bare cloth (Kevin, 2026-12-28). Whoever flies it calls pose() every frame. Models: clay_planes.glb and clay_banners.glb
 ## (blender/build_planes.py, build_banners.py); cloth, letters and patches are sewn into one mesh here, and banner.gdshader makes it ripple.
 
 const PLANES := "res://assets/models/clay_planes.glb"
@@ -197,12 +197,9 @@ static func _sew(ad: String) -> Array:
 		tools[0].append_from(_piece("Ban_Mid"), 0, Transform3D(Basis(), Vector3(0, 0, -POLE - 2.0 - 2.0 * i)))
 	var end := POLE + 1.0 + 2.0 * mids
 	tools[0].append_from(_piece("Ban_Tail"), 0, Transform3D(Basis(), Vector3(0, 0, -end)))
-	var mid := -(from + x / 2.0)
-	var round_ := Transform3D(Basis(), Vector3(0, 0, mid)) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * Transform3D(Basis(), Vector3(0, 0, -mid))
 	for o in on:
 		var at := Transform3D(Basis(), Vector3(SKIN, 0, -(from + o[1]) - (o[0] as Mesh).get_aabb().get_center().z))
 		tools[o[2]].append_from(o[0], 0, at)
-		tools[o[2]].append_from(o[0], 0, round_ * at)   # and on the back, to read from there too
 	var mesh := ArrayMesh.new()
 	for s: SurfaceTool in tools:
 		s.commit(mesh)

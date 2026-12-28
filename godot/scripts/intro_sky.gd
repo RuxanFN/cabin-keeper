@@ -11,13 +11,14 @@ const ADS := ["WELCOME TO MAPLEWOOD FALLS", "COME IN FOR COCOA"]   ## over the v
 ## its nose's, and its banner runs some 75 m back from there. INF: not in that view.
 ## The balloons do not come along (Kevin, 2026-12-28): each hangs far off, where it was from the coach as the view began, and the train goes by it.
 const VIEWS := [
-	{"plane": [Vector3(-40, 19, -20), Vector3(-40, 14, -14)], "balloons": [Vector3(-150, 62, 120), Vector3(-210, 24, 30), Vector3(-120, 30, 180), Vector3(-240, 96, 90), Vector3(-300, 101, 60)], "geese": [Vector3(6, 11, -12), Vector3(4, 9, -26)], "birds": INF},
-	{"plane": [Vector3(-60, -1, 12), Vector3(-60, -1, -60)], "balloons": [Vector3(-240, 3, -60), Vector3(-150, 4, 90), Vector3(-180, -5, -90)], "geese": [Vector3(-26, 2, 8), Vector3(-26, 2, 0)], "birds": INF},
+	{"plane": [Vector3(9, 15, 34), Vector3(9, 14, -34)], "balloons": [], "geese": [Vector3(6, 11, -12), Vector3(4, 9, -26)], "birds": INF},
+	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-26, 2, 8), Vector3(-26, 2, 0)], "birds": INF},
 	{"plane": [Vector3(100, -6, -26), Vector3(100, -5, -90)], "balloons": [Vector3(330, -22, -210), Vector3(270, 7, -120), Vector3(150, 12, -150), Vector3(240, -26, -60)], "geese": [Vector3(34, -5, -5), Vector3(34, -5, -13)], "birds": INF},
 	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)], "geese": [Vector3(27, 1, -20), Vector3(27, 2, -4)], "birds": [Vector3(9, 1.0, -7), Vector3(9, 1.2, -1)]},
-	{"plane": [Vector3(-30, 13, -20), Vector3(-30, 14, -17)], "balloons": [Vector3(-150, -7, 120), Vector3(-210, -2, 60), Vector3(-150, 32, 30), Vector3(-240, 74, -90), Vector3(-210, 50, 150)], "geese": [Vector3(-14, 9, -38), Vector3(-14, 11, -46)], "birds": INF},
-	{"plane": [Vector3(-42, 7.3, 10), Vector3(-42, 8, -20)], "balloons": [], "geese": [Vector3(-26, 4.3, 8), Vector3(-26, 4.3, 0)], "birds": INF},
-	{"plane": [Vector3(45, 9.5, -18), Vector3(45, 10, -50)], "balloons": [Vector3(90, 7, -90)], "geese": [Vector3(26, -1.2, -4), Vector3(26, -1.2, -9)], "birds": INF}]
+	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-14, 9, -38), Vector3(-14, 11, -46)], "birds": INF},
+	{"plane": [Vector3(45, 9.5, -18), Vector3(45, 10, -50)], "balloons": [], "geese": [Vector3(-26, 7, 8), Vector3(-26, 7, 0)], "birds": INF},
+	{"plane": [Vector3(45, 9.5, -18), Vector3(45, 10, -50)], "balloons": [Vector3(90, 7, -90)], "geese": [Vector3(26, 1.5, -4), Vector3(26, 1.5, -9)], "birds": INF}]
+const ONE_SIDE := [1, 4, 5]               ## the views that look away from the valley: the plane and the balloons keep to its side (Kevin, 2026-12-28), so they are not in these
 const KINDS := ["Sunrise", "Quilt", "Pines", "Stars", "Sunrise"]   ## of the balloons
 const WIND := 0.8                          ## m/s they drift
 const SKEIN := 9                           ## geese
@@ -74,7 +75,10 @@ func _ready() -> void:
 		if i == SKEIN - 1:                 # the last of the short arm has gone over to the long one
 			row += 1
 			arm = -1.0
-		geese.append({"root": g, "off": Vector3(arm * row * 1.75 + sin(i * 2.4) * 0.2, sin(i * 1.7) * 0.25, row * 1.9 + cos(i * 3.1) * 0.25), "beat": i * 0.37,
+		var r := RandomNumberGenerator.new()
+		r.seed = 40 + i
+		geese.append({"root": g, "off": Vector3(arm * row * 2.5 + r.randf_range(-0.9, 0.9), arm * row * 0.6 + r.randf_range(-1.4, 1.4), row * 3.0 + r.randf_range(-1.3, 1.3)),
+			"beat": r.randf(), "rate": r.randf_range(0.88, 1.14), "own": r.randf_range(0.0, 50.0),
 			"wings": [[g.find_child("Goose_WingL", true, false), g.find_child("Goose_TipL", true, false), 1.0], [g.find_child("Goose_WingR", true, false), g.find_child("Goose_TipR", true, false), -1.0]]})
 	goose.free()
 	for i in FLOCK:
@@ -150,21 +154,29 @@ func step(dt: float) -> void:
 
 ## Down with the whole wing open, up with the hand folding; now and then one glides a moment.
 func _beat(g: Dictionary) -> void:
-	var p: float = _t * BEAT * TAU + g.beat * TAU
-	var push := 1.0 - 0.85 * smoothstep(0.75, 0.95, sin(_t * 0.5 + g.beat * 9.0))
+	var p: float = (_t * BEAT * g.rate + g.beat) * TAU
+	var push := 1.0 - 0.85 * smoothstep(0.55, 0.85, sin(_t * 0.5 * g.rate + g.own))
 	var up := (0.10 + 0.62 * sin(p)) * push + 0.10 * (1.0 - push)
 	var fold := -0.10 - 0.42 * maxf(0.0, cos(p)) * push + 0.18 * minf(0.0, cos(p)) * -push
-	g.root.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.5), g.off + Vector3(0.15 * sin(_t * 0.4 + g.beat * 5.0), 0.22 * sin(_t * 0.6 + g.beat * 7.0) - 0.05 * sin(p), 0.2 * sin(_t * 0.33 + g.beat * 3.0)))
+	var at := _wander(g.own + _t)
+	var to := _wander(g.own + _t + 0.4) - at   # it leans and turns the way it slides
+	var lean := Basis.from_euler(Vector3(-0.35 * to.y, PI - 0.45 * to.x, 0.7 * to.x))
+	g.root.transform = Transform3D(lean.scaled(Vector3.ONE * 1.5), g.off + at + Vector3(0, -0.07 * sin(p), 0))
 	for w in g.wings:
 		w[0].rotation.z = w[2] * up
 		w[1].rotation.z = w[2] * fold
+
+
+## How far one has strayed from its place in the skein.
+func _wander(t: float) -> Vector3:
+	return Vector3(0.9 * sin(t * 0.43) + 0.4 * sin(t * 0.97 + 1.0), 1.0 * sin(t * 0.55 + 2.0) + 0.3 * sin(t * 1.3), 1.1 * sin(t * 0.37 + 4.0) + 0.4 * sin(t * 0.83))
 
 
 ## The small ones bound along: a few quick beats up, wings shut, down again.
 func _flit(b: Birds.Bird, on: Transform3D, mid: Vector3) -> void:
 	var at := func(t: float) -> Vector3:
 		var p := b.fph
-		return mid + Vector3(1.8 * sin(t * 0.7 + p * 1.3), 0.9 * sin(t * 0.9 + p * 2.1) + 0.22 * sin(t * 5.2 + p), 3.2 * sin(t * 0.45 + p))
+		return mid + Vector3(3.0 * sin(t * 0.7 + p * 1.3), 1.5 * sin(t * 0.9 + p * 2.1) + 0.22 * sin(t * 5.2 + p), 6.0 * sin(t * 0.45 + p))
 	var here: Vector3 = at.call(_t)
 	var v: Vector3 = (at.call(_t + 0.05) - here) / 0.05 + Vector3(0, 0, -9.0)
 	b.g.global_transform = Transform3D((on.basis * Basis.looking_at(-v)).scaled(Vector3.ONE * 1.4), on * here)
@@ -190,8 +202,8 @@ func check() -> String:
 			var flock := geese.map(func(g): return g.root.global_position)
 			var bags := balloons.filter(func(b): return b.craft.visible).map(func(b): return b.craft.global_position + Vector3.UP * 9.0)
 			far_off = far_off or bags.any(func(p): return _hides(p) == "")
-			for q in [["plane", hull, 2.3], ["geese", flock, 0.8], ["balloon", bags, 9.0]]:   # [what, where, m it needs over the ground]
-				if q[0] != "balloon" and not q[1].any(func(p): return _hides(p) == ""):
+			for q in [["plane", [] if i in ONE_SIDE else hull, 2.3], ["geese", flock, 0.8], ["balloon", bags, 9.0]]:   # [what, where, m it needs over the ground]
+				if q[0] != "balloon" and q[1] and not q[1].any(func(p): return _hides(p) == ""):
 					bad.append("%s out of sight at %.1f s (%s)" % [q[0], _a.t, _hides(q[1][0])])
 				for p: Vector3 in q[1]:
 					var under := _hit(p + Vector3.UP * 300.0, p + Vector3.DOWN * q[2])
