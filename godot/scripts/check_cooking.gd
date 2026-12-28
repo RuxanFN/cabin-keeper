@@ -98,11 +98,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	bad = await _start_pot()
 	if bad != "":
 		return bad
-	var jack := int(Sfx.played.get("jackpot", 0))
 	bad = await _stir(5, true)
 	if bad != "":
 		return bad
-	if n.stirPerf != 5 or int(Sfx.played.get("jackpot", 0)) <= jack:
+	if n.stirPerf != 5 or Sfx.played.has("jackpot"):
 		return "five perfect turns in a row did not swirl gold (run %s)" % n.stirPerf
 	if n.potQ != 3 or n.seasonPts != 2.0:
 		return "perfect pot: %s stars, seasoning %s (wanted 3 and 2)" % [n.potQ, n.seasonPts]

@@ -110,12 +110,6 @@ SWEETS = {
     'pick_take': (3, .6, 'a small wooden kitchen thing picked up off a wooden board'),
     'pad_open': (2, .9, 'a small wooden board and a cloth laid out on a table, soft and welcoming'),
     'pad_close': (2, .8, 'a small wooden board and a cloth put away, soft'),
-    'aw': (3, 1.0, 'two soft low falling notes on a wooden kalimba, a kind little "aw, never mind"'),
-    'jackpot': (1, 2.5, 'a quick rising sparkle of five notes on a small music box in C major, joyful and warm, ringing out'),
-    'combo': (11, 1.4, 'single music box notes, one at a time, climbing the C major pentatonic scale from C5: C5, D5, E5, G5, A5, C6, D6, E6, G6, A6, C7; '
-              'each note rings alone, soft and round'),
-    'combop': (11, 1.4, 'single music box notes, each with a gentle high sparkle an octave above it, climbing the C major pentatonic scale from C5: '
-               'C5, D5, E5, G5, A5, C6, D6, E6, G6, A6, C7; each note rings alone'),
 }
 # Outside the minigames (Kevin, 2026-12-25): doors, the shop bell, the sled run, eating, water, wind chimes, the pond and the cinema's popcorn.
 LIFE = {
@@ -151,24 +145,8 @@ LIFE = {
 
 # The arcade's cabinets and claw (Kevin, 2026-12-25: "for the sounds, ask codex"): old arcade machine sounds, played by arcade.gd.
 ARCADE = {
-    'arc_start': (1, 1.6, 'a cheerful short fanfare of an old 1980s arcade game starting, six quick rising chip notes'),
-    'arc_over': (1, 1.8, 'a gentle game over tune of an old 1980s arcade game, five soft falling chip notes'),
     'arc_print': (1, 1.6, 'an arcade machine printing out a strip of paper tickets, a quick soft mechanical chatter'),
-    'arc_marsh': (4, .4, 'one soft bouncy chip plop, a marshmallow caught in a mug in an old arcade game'),
-    'arc_cane': (2, 0.6, 'two short bright retro console notes, the second higher than the first, ding-ding, and nothing after'),
-    'arc_ice': (2, 0.8, 'a brittle crunch of breaking ice as a coarse burst of retro console noise, with one low buzzing note falling under it'),
-    'arc_shatter': (3, 0.5, 'a small handful of ice crumbs scattering, as a very short light crackle of retro console noise'),
-    'arc_hop': (1, 0.5, 'one quick spring jump of a retro console hero: a single smooth tone sliding quickly upward from low to high, ending high'),
-    'arc_land': (4, .4, 'one short soft chip thump with a puff of noise, a sled landing on snow in an old arcade game'),
-    'arc_star': (4, .6, 'one sparkling chip chime of three very quick rising notes, a star collected in an old arcade game'),
-    'arc_crash': (2, 1.1, 'a retro console explosion: one rough burst of low crunchy noise that fades out. Noise only, no notes, no beeps'),
-    'arc_stack': (4, .4, 'one soft round chip plop, a pancake landing on a stack in an old arcade game'),
-    'arc_perfect': (2, 0.8, 'one happy bright chip chord with a little sparkle, a perfect move in an old arcade game'),
-    'arc_slip': (1, 0.9, 'one sliding falling chip whistle, something dropping off a tower in an old arcade game'),
-    'arc_zap': (2, 0.7, 'one harsh low electric buzz of a retro console, like a bug zapper, dropping in pitch as it fades. No beeps'),
-    'arc_comet': (2, 1.1, 'one soft airy whoosh passing by, filtered white noise rising then falling. Only rushing air, no tone, no notes'),
     'arc_drop': (2, .8, 'the button of a claw machine pressed, a plastic click and a small electric relay clunk'),
-    'arc_win': (1, 2.2, 'a joyful winning tune played fast on a retro game console: seven separate rising notes, then one bright held chord that rings out'),
     'loop_claw': (1, 12, 'a small electric gear motor already running at a steady speed, an even soft low whirr. It never starts, stops or clicks'),
 }
 
@@ -258,7 +236,7 @@ WORLD = {
 DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
-        'arc_over': [1, 2], 'arc_print': [1], 'arc_hop': [1]}
+        'arc_print': [1]}
 ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
@@ -281,10 +259,9 @@ def job(name):
     if name in ARCADE:
         return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
                 f'{many} Each one is: {what}. Clean, dry and warm, never harsh or shrill. No voices, no background ambience, no backing music.'}
-    music = '' if name in ('aw', 'jackpot', 'combo', 'combop') else 'No music, '
     return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
             f'{many} Each one is: {what}. Close, dry, natural recording for a cozy winter cabin game, warm and never harsh. '
-            f'{music}no voices, no background ambience.'.replace('harsh. no', 'harsh. No')}
+            'No music, no voices, no background ambience.'}
 
 
 if __name__ == '__main__':

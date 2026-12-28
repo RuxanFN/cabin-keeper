@@ -10,6 +10,7 @@ const WHEEL_R := 0.34
 @export var from := Vector3(-36, 0, 0.3)   ## the lane: clear of the parked cars (their sides reach z 1.35)
 @export var bay := Vector3(0, 0, 2.25)
 
+var _motor: TrafficMotor
 var _curve := Curve3D.new()
 var _d := 0.0
 var _done := false
@@ -27,6 +28,9 @@ func _ready() -> void:
 	_curve.add_point(bay, Vector3(-3, 0, 0))
 	global_position = from
 	look_at(from + Vector3.RIGHT)
+	_motor = TrafficMotor.new($Model.kind)
+	add_child(_motor)
+	_motor.play()
 
 
 func _physics_process(dt: float) -> void:
@@ -37,6 +41,9 @@ func _physics_process(dt: float) -> void:
 	var step := maxf(0.4, TOP_SPEED * clampf(left / 12.0, 0.0, 1.0)) * dt
 	if _departing:
 		step = minf(step, (0.4 + _d * 0.5) * dt)   # pulls away from standing
+	var speed := step / maxf(dt, 0.00001)
+	_motor.rev(speed, TOP_SPEED)
+	_motor.volume_db = lerpf(-16.0, -9.0, speed / TOP_SPEED)
 	_d = minf(total, _d + step)
 	global_position = _curve.sample_baked(_d)
 	var ahead := _curve.sample_baked(minf(total, _d + 0.6))
@@ -46,6 +53,7 @@ func _physics_process(dt: float) -> void:
 		w.rotate_x(-step / WHEEL_R)
 	if _d >= total:
 		_done = true
+		_motor.stop()
 		if _departing:
 			departed.emit(self)
 			queue_free()
@@ -68,5 +76,6 @@ func depart() -> void:
 	_d = 0.0
 	_done = false
 	_departing = true
+	_motor.play()
 	$HeadlightL.visible = true
 	$HeadlightR.visible = true

@@ -69,6 +69,7 @@ func _ready() -> void:
 func toggle() -> void:
 	open = not open
 	if open:
+		Sfx.play("strut", car.global_position, 0.28)
 		car._sound("trunk_open", -3.0, _snd)   # shutting, the slam comes as it lands (_process)
 
 

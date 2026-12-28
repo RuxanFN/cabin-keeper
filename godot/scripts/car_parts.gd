@@ -489,7 +489,7 @@ func _wipe(dt: float) -> void:
 
 func toggle_wipers() -> void:
 	wipers_on = not wipers_on
-	Sfx.play("knock", car.global_position + Vector3.UP, 0.25, 1.8)   # the dash switch clicks
+	Sfx.play("dash_switch", null, 0.82, 1.05)   # the dash switch clicks
 
 
 func _stroke() -> void:

@@ -20,6 +20,7 @@ func _ready() -> void:
 	layer = 3
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameState.ui_open = true
+	Sfx.play("hanger", null, 0.25)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var now: Dictionary = GameState.g.get("wear", {})
 	for r in ROWS:
@@ -102,6 +103,7 @@ func _process(dt: float) -> void:   # turning slowly from side to side, as you d
 
 func pick(part: String, id: String) -> void:
 	wear[part] = id
+	Sfx.play("coat_swish", null, 0.27)
 	if part == "hat":
 		wear["wool"] = ""   # each hat starts in its own wool
 		_finish()

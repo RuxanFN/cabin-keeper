@@ -90,7 +90,7 @@ var _engine: EngineSynth          ## the engine and the wind: rev loops blended 
 var _one: AudioStreamPlayer3D      ## the doors
 var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
-var _roll_snow: AudioStreamPlayer3D   ## the tyres crunching over packed snow (tools/bake_roll_sfx.py)
+var _roll_snow: AudioStreamPlayer3D   ## the tyres crunching over packed snow (tools/bake_eleven_sfx.py)
 var _roll_road: AudioStreamPlayer3D   ## ...and hissing on wet asphalt
 var _on_snow := 0.0               ## eased share of the wheels on snow (0 all on asphalt or boards, 1 all on snow)
 var _grounded := 0.0              ## eased share of the wheels touching anything
@@ -170,6 +170,9 @@ func _ready() -> void:
 	_engine.wagon = true
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
+	# The listener passes within a metre of these sources during the entry animation.
+	_one.max_db = -8.0
+	_key.max_db = -8.0
 	_brk = AudioStreamPlayer3D.new()
 	_brk.stream = load(SND + "brake.wav")
 	_brk.max_db = 8.0   # room above the 3 dB default cap for the quiet recording
@@ -279,11 +282,15 @@ func interact(p: Node3D) -> void:
 	_set_lights(CarParts.want_lights())
 	_swing_door()
 	trip.on_get_in()
+	get_tree().create_timer(0.5, false).timeout.connect(func():
+		if driving:
+			Sfx.play("seat_sink"))
 	thermos.on_get_in()
 	_engine_on = 0.0
 	get_tree().create_timer(1.2).timeout.connect(func():   # once the door has shut
 		if driving:
-			_sound("ignition", -2.0, _key)
+			_sound("ignition", -10.0, _key)
+			Sfx.play("key_ring", null, 0.31)
 			get_tree().create_timer(1.0).timeout.connect(func(): if driving and not trip.stalled: _engine_on = 0.01))   # it catches about here (a stall waits for the crank)
 
 
@@ -392,12 +399,12 @@ func _set_view(fp: bool) -> void:
 func _swing_door() -> void:
 	if not _door:
 		return
-	_sound("door_open", -4.0)
+	_sound("door_open", -9.0)
 	var tw := create_tween()
 	tw.tween_property(_door, "rotation:y", DOOR_OPEN, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.45)
 	tw.tween_property(_door, "rotation:y", 0.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): _sound("door_close", -2.0))
+	tw.tween_callback(func(): _sound("door_close", -12.0))
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -462,6 +469,8 @@ func _gearbox(v: float, thr: float, dt: float) -> float:
 	if gear < 3 and r > 0.93 and thr > 0.0:
 		gear += 1
 		_shift = SHIFT_TIME
+		if driving:
+			Sfx.play("gear_catch", null, 0.85 if view_fp else 0.38)
 	elif gear > 1 and v < GEAR_TOP[gear - 2] * 0.62:
 		gear -= 1
 	r = clampf(v / GEAR_TOP[gear - 1], 0.0, 1.0)

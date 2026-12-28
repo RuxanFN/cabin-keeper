@@ -149,8 +149,6 @@ func _pour(dt: float) -> void:
 	if brewed >= 1.0:
 		var q := cup()
 		hit(F.x, 130, word_of(q).replace("plain", "miss"), 5)
-		if Sfx.is_node_ready() and q >= 0.8:
-			Sfx.jackpot()
 		pouring = false
 		phase = "end"
 		_wait = 1.2

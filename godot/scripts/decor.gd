@@ -515,6 +515,7 @@ func set_down_at(at: Vector3, yaw: float) -> bool:
 	GameState.g.decoAt[_carry] = a
 	GameState.g.learned["decoMoved"] = true
 	Sfx.play("thud")
+	Sfx.play("chair_drag", null, 0.21)
 	_carry = ""
 	_place_plants()
 	GameState.save_game()

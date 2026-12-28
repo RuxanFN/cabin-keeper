@@ -145,8 +145,6 @@ func _land() -> void:
 	C.res.append(grade)
 	art.chips(C.x, C.kind)
 	art.burst(C.x, CozyChop.CY - CozyChop._height(C.kind) - 4.0, grade)
-	if grade != "miss":
-		Sfx.combo(C.res.filter(func(g): return g != "miss").size(), grade == "perfect")
 	if C.cuts.all(func(c): return c.done):
 		C.wait = 0.85
 

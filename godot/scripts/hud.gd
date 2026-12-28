@@ -271,7 +271,6 @@ func _buy(title: String, it: Dictionary) -> void:
 		pz[it.id] = int(pz.get(it.id, 0)) + 1
 		GameState.g.prizes = pz
 		GameState.save_game()
-		Sfx.play("gift")
 		_build_shop(title, "Won: %s. %d tickets left" % [it.name, GameState.g.tickets])
 		return
 	if GameState.g.coins < it.price:

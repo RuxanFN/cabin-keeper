@@ -577,7 +577,6 @@ func _tick(dt: float) -> void:
 			if n.has("chores"):
 				n.chores["soup"] = true
 			_note("The %s is ready. It smells like Ada's." % Recipes.RECIPES[n.potDish].name.to_lower())
-			Sfx.play("gift")
 	var P: Dictionary = n.get("pot2", {})
 	if GameState.has_up("pot2") and not P.is_empty():
 		if P.state == "cooking" and fire >= 25.0:
@@ -587,7 +586,6 @@ func _tick(dt: float) -> void:
 				P.readyT = 0.0
 				P.bowls = 3 if GameState.has_up("bigpot") else 2
 				_note("The slow pot of %s is ready." % Recipes.RECIPES[P.dish].name.to_lower())
-				Sfx.play("ding")
 		if P.state == "ready":
 			var was2 := float(P.readyT)
 			P.readyT = was2 + dt * (0.5 if fire > 50.0 else 1.0)
@@ -616,12 +614,10 @@ func _on_stir_result(grade: String, why: String) -> void:
 	if boil:
 		n["boilTamed"] = int(n.get("boilTamed", 0)) + 1
 	n["cook"] = minf(0.99, float(n.cook) + (0.07 if perfect else 0.04))
-	Sfx.combo(n.stirCombo, perfect)   # 1.0 comboNote: Good rings a fifth, Great an octave with a high shimmer, rising with the combo
 	var before := int(n.get("potQ", 0))
 	n["potQ"] = mini(3, int(n.stirPts) / 3)
 	if golden:
 		stir.pad.golden()
-		Sfx.jackpot()
 		_note("GOLDEN SWIRL! " + ("A three-star pot, guests will notice" if n.potQ >= 3 else "%d perfect circles in a row" % n.stirPerf))
 	elif n.potQ > before:
 		_note("CHEF'S TOUCH! A three-star pot, guests will notice" if n.potQ >= 3 else "POT %s%s  Keep that steady rhythm" % ["*".repeat(n.potQ), "-".repeat(3 - n.potQ)])
@@ -633,7 +629,6 @@ func _on_season_done(grade: String, kind: String) -> void:
 	var what := "salt" if kind == "salt" else "herbs"
 	match grade:
 		"perfect":
-			Sfx.combo(3 + int(_n().get("seasonN", 0)), true)   # 1.0 finishSeason: comboNote(3 + seasonN, true)
 			_note("JUST ENOUGH SALT. Now a pinch of herbs" if what == "salt" else "PERFECT HERBS. This pot is going to sing")
 		"good":
 			_note("A PINCH OF SALT. Nice, gold is even better" if what == "salt" else "A PINCH OF HERBS. Nice, gold is even better")

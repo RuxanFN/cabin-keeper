@@ -276,7 +276,6 @@ func _update_wipe() -> void:
 		var first: bool = not n.wiped.has(int(_wipe.wi))
 		n.wiped[int(_wipe.wi)] = true
 		get_tree().call_group("hud", "note", "CRYSTAL CLEAR! Not a speck of frost left" + (" (+2 coins)" if first else ""))
-		Sfx.jackpot()
 		if first:
 			GameState.g["coins"] = int(GameState.g.coins) + 2
 			GameState.g["earned"] = int(GameState.g.get("earned", 0)) + 2

@@ -204,8 +204,7 @@ func finish() -> void:
 		tw.tween_interval(0.22)
 		tw.tween_callback(func():
 			_stars[i].set_meta("px_icon", "star_big")
-			_stars[i].texture = PixelUi.icon("star_big")
-			Sfx.play("ding", null, 0.4, 1.0 + 0.14 * i))
+			_stars[i].texture = PixelUi.icon("star_big"))
 
 
 func _drop_card() -> void:

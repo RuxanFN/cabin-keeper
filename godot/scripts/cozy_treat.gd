@@ -56,14 +56,8 @@ func hum(name: String, vol: float, pitch := 1.0) -> void:
 		Sfx.hold(name, vol, pitch)
 
 
-func hit(x: float, y: float, grade: String, n := 0) -> void:
+func hit(x: float, y: float, grade: String, _n := 0) -> void:
 	burst(x, y, grade)
-	if not Sfx.is_node_ready():
-		return
-	if grade == "miss":
-		snd("aw", 0.7)
-	else:
-		Sfx.combo(n, grade == "perfect")
 
 
 # ---------------------------------------------------------------- shared painting

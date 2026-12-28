@@ -250,6 +250,11 @@ func _build_ui() -> void:
 		_menu.append(b)
 		b.pressed.connect(func():
 			if not _busy:
+				match b.text:
+					"Continue": Sfx.play("ui_wood")
+					"New game": Sfx.play("ui_no" if _saved else "ui_book")
+					"Settings": Sfx.play("ui_press")
+					_: Sfx.play("ui_card")
 				e[1].call())
 		main.add_child(b)
 		Boot.pump()
@@ -376,6 +381,7 @@ func _button(parent: Control, text: String, on_press: Callable) -> Button:
 	var b := MenuBtn.quiet(text)
 	b.pressed.connect(func():
 		if not _busy:
+			Sfx.play("ui_book" if text == "Start over" else "ui_back")
 			on_press.call())
 	parent.add_child(b)
 	return b
@@ -427,6 +433,8 @@ func _refresh_main() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if _busy or not (e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE):
 		return
+	if _view != "main":
+		Sfx.play("ui_back")
 	match _view:
 		"confirm":
 			_show("main", "start")
@@ -543,6 +551,7 @@ func _on_saves() -> void:
 		var b := _slot_card(i, g, here)
 		b.pressed.connect(func():
 			if not _busy:
+				Sfx.play("ui_card")
 				_pick_slot(i, g.is_empty()))
 		rows.add_child(b)
 		if here or first == null:   # the slot in use, else the first
@@ -627,6 +636,7 @@ func _keeper_pick(keeper: String) -> Button:
 	b.focus_exited.connect(func(): frame.modulate = Color(0.72, 0.72, 0.72))
 	b.pressed.connect(func():
 		if not _busy:
+			Sfx.play("ui_wood", null, 1.0, 0.92)
 			_begin_new(keeper))
 	return b
 

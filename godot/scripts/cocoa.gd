@@ -115,6 +115,7 @@ func _n() -> Dictionary:
 
 func _coins(k: int) -> void:
 	GameState.g["coins"] = int(GameState.g.coins) + k
+	Sfx.later(0.42, "extra_tip", 0.8)
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + k
 
 
@@ -207,6 +208,7 @@ func on_pour_done(P: Dictionary) -> void:
 	var pp: Vector2 = P.p
 	n["kettle"] = "empty"
 	n["cup"] = true
+	Sfx.play("cup_spill" if f > 1.0 else "cup_lift", null, 0.82)
 	if f > 1.0 or f < pg.x:
 		n["pourStreak"] = 0
 	if f > 1.0:
@@ -217,12 +219,10 @@ func on_pour_done(P: Dictionary) -> void:
 		n["pourStreak"] = int(n.get("pourStreak", 0)) + 1
 		var s := int(n.pourStreak)
 		_coins(mini(3, s))
-		Sfx.combo(s, true)
 		note(("FILLED TO THE BRIM!" if P.brim else "PERFECT POUR!") + (" x%d" % s if s > 1 else "") + " Now drop the marshmallows!")
 		pads.start_drop(randf() < 0.14)
 	elif f >= pg.x and f <= pg.y:
 		n["cupQ"] = "ok"
-		Sfx.combo(0)
 		note("NICE POUR. Hit the gold for marshmallows")
 	elif f < 0.5:
 		n["cupQ"] = "half"
@@ -240,18 +240,14 @@ func on_drop_done(D: Dictionary) -> void:
 		n["cupQ"] = "deluxe"
 		n["goldMallow"] = true
 		_coins(3)
-		Sfx.jackpot()
 		note("GOLDEN MARSHMALLOW! Whoever drinks this will talk about it all winter")
 	elif c >= 3:
 		n["cupQ"] = "deluxe"
 		_coins(3)
-		Sfx.jackpot()
 		note("DELUXE COCOA! All three, right in the mug")
 	elif c == 2:
-		Sfx.combo(2)
 		note("MARSHMALLOWS! Two in the mug")
 	else:
-		Sfx.play("aw")
 		note("PLIP. Only one made it in" if c else "PLOP. They all bounced off the rim")
 
 
@@ -302,7 +298,6 @@ func on_deco_done(D: Dictionary) -> void:
 	n["cookieDeco"] = deco.map(func(v): return v == true)
 	var iced: int = D.res.count("perfect") + D.res.count("good")
 	if D.res.count("perfect") == D.res.size():
-		Sfx.jackpot()
 		note("BEAUTIFULLY ICED! %d cookies · guests tip more for these" % iced)
 	elif iced > 0:
 		note("ICED. %d of %d came out nicely" % [iced, D.res.size()])
@@ -330,8 +325,6 @@ func on_dough_done(D: Dictionary) -> void:
 		shapes.append("round")
 	n["doughShapes"] = shapes.slice(0, n.doughMade)
 	Sfx.play("cookie_peel")
-	if perf >= 5:
-		Sfx.jackpot()
 	var nm: String = COOKIE[n.doughType].pl
 	if perf >= 5:
 		note("PERFECT CUTS! %s neat %s · bake them on the hearth" % ["Six" if n.doughMade == 6 else str(n.doughMade), nm])
@@ -418,9 +411,6 @@ func _take_cookies() -> void:
 	elif d <= 0.13:
 		n["cookies"] = made
 		n["cookieQ"] = "perfect" if int(n.get("ovenPerf", 0)) >= 4 else "good"
-		Sfx.combo(4, true)
-		if n.cookieQ == "perfect":
-			Sfx.jackpot()
 		pads.art.burst(206, 80, "perfect")
 		note(("GOLDEN AND PERFECT! %d %s · guests will love these" if n.cookieQ == "perfect" else "GOLDEN! %d warm %s") % [made, nm])
 	elif d <= 0.3:
@@ -483,7 +473,6 @@ func _tick(dt: float) -> void:
 		var was := float(n.get("ovenB", 0.0))
 		n["ovenB"] = minf(1.4, was + dt / 11.0)   # about four golden seconds in an eleven-second bake
 		if was < 0.37 and n.ovenB >= 0.37:
-			Sfx.play("ding")
 			var k: String = n.get("ovenType", "choc")
 			note("Ding! %s golden. Take it out!" % LOAVES[k].it if LOAVES.has(k) else "Ding! The %s are golden. Take them out!" % COOKIE[k].pl)
 	if n.get("kettle") == "heating" and fire >= 20.0:

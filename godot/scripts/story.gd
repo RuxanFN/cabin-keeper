@@ -363,7 +363,6 @@ func fed(g: Guest) -> bool:
 			var inn := get_tree().current_scene.get_node_or_null("Inn")
 			if inn and inn.get("dress"):
 				inn.dress.refresh()   # the rug and the record show once given (1.0 applyUpgrades)
-			Sfx.play("gift")
 			toast(d.gift.name + ": " + d.gift.effect)
 			if is_instance_valid(g):
 				g.eat_total = 18.0 + randf() * 8.0
@@ -430,7 +429,6 @@ func give_special_gift(d: Dictionary, live: bool) -> void:
 	G_.visitGifts[d.key] = night()
 	props.build_shelf()
 	if live:
-		Sfx.play("gift")
 		var g := _guest_of(d)
 		if g:
 			say_to(g, d.gift.line)

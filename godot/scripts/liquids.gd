@@ -36,6 +36,7 @@ const STEP := 1.0 / 120.0
 static var _mats := {}
 static var _pieces := {}   ## mesh: _split's answer
 var cups: Array[Cup] = []
+var _wave_wait := 0.0
 
 
 class Cup:
@@ -43,6 +44,7 @@ class Cup:
 	var bits: Array[MeshInstance3D] = []   ## drawn with the same waves
 	var K: Dictionary
 	var dev := Vector2.ZERO      ## the slosh, as a slope (x, z of the cup)
+	var sounding := false
 	var dev_v := Vector2.ZERO
 	var two := Vector2.ZERO      ## the two-sided wave and the ring, in m at the wall
 	var two_v := Vector2.ZERO
@@ -84,6 +86,7 @@ class Cup:
 		var b := xf.basis.orthonormalized()
 		if _fresh or xf.origin.distance_to(_was.origin) > 1.0:   # new in the hand, or moved by the game: nothing threw it
 			_fresh = false
+			sounding = false
 			_was = Transform3D(b, xf.origin)
 			_vel = Vector3.ZERO
 			dev = Vector2.ZERO
@@ -347,6 +350,7 @@ func ride(n: Node3D) -> Array:
 func _process(dt: float) -> void:
 	if cups.is_empty() or dt <= 0.0:
 		return
+	_wave_wait -= dt
 	cups = cups.filter(func(c): return is_instance_valid(c.mi))
 	for c in cups:
 		var r := ride(c.mi)
@@ -355,3 +359,13 @@ func _process(dt: float) -> void:
 			continue
 		c.step(r[0], r[1], c.mi.global_basis.get_scale().y, minf(dt, 0.05))
 		c.draw()
+		# Only the keeper's open drinks. A tray sounds once, and a sustained wobble stays quiet.
+		if c.mi.get_viewport().own_world_3d and c.K.r < 0.05:
+			var wave := c.show.length() * float(c.K.r) / float(c.K.free)
+			if wave < 0.15:
+				c.sounding = false
+			elif wave > 0.60 and not c.sounding:
+				c.sounding = true
+				if _wave_wait <= 0.0 and not GameState.ui_open:
+					_wave_wait = 1.35
+					Sfx.play("cup_wave", null, clampf(wave, 0.55, 0.9))

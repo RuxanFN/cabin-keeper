@@ -12,6 +12,14 @@ Ideas for more sound in 2.0, listed 2026-12-25. Part of [[Home]].
 
 Marks: **S** = that system's script plays no sound today (searched in the code, not checked by ear). **R** = a sound plays, but it is a shared or generic one. No mark = an extra idea; check what plays today before building it.
 
+## Mixing preference and latest additions
+
+Kevin wants a comfortable mix for long sessions. Keep repeated sounds gentle, leave room for voices, and audition transitions and rapid repeats at normal gameplay levels. Check a capture of the game mix for peaks and clipping. Generate new recordings with Sound.
+
+The Godot build now has 66 new one-shots and two engine loops. Menu sounds have their own trim under Audio and also follow Effects. The morning ledger pays once when counting starts, with an extra coin for a bonus or a tip of at least 25. The friendship bell marks the end of a quest line. Shy and sleepy guests have quieter reactions. A guest cools the second hot spoonful so the first reaction can be heard. Carried drinks respond to liquid motion, with one shared cooldown across the tray.
+
+The introductory taxi blends cab_idle and cab_road by speed. The other traffic keeps its own motors. The keeper's wagon has quieter door and ignition peaks plus new seat, frozen seal, shift and dashboard sounds.
+
 ## Already recorded, not used
 - Wind chimes (`windchime0-4`): on the porch in gusts. Only the lookout bench plays them now.
 - `nail`, `chime`, `shovel_bite`, `shovel_toss`, `fell_groan`, `fell_pull`, `fell_snow`: no script names them. Listen first; some were probably replaced by better takes.

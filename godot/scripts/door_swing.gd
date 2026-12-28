@@ -33,6 +33,9 @@ static func sound(door: Node3D, was: float, now: float, sounds: String, vol := 1
 	var cam := door.get_viewport().get_camera_3d()
 	if cam and cam.global_position.distance_to(door.global_position) < 20.0:
 		Sfx.play(sounds + ("_open" if opens else "_shut"), door.global_position, vol)
+		Sfx.play("latch", door.global_position, vol * 0.27, 1.1 if opens else 0.84)
+		if opens and sounds == "door" and Fire.storm() > 0.45:
+			Sfx.play("door_rush", door.global_position, 0.42, 1.0, "Ambience")
 
 
 ## Is `p` (world) on the inside of the doorway? `inside_test` says (shop.gd sets it from its door places); without one, never.

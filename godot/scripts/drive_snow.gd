@@ -243,7 +243,6 @@ func _paid_check() -> void:
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + 3
 	get_tree().call_group("hud", "coin_fly", 3)
 	get_tree().call_group("hud", "note", "The lane is clear again. Cars can make it up to the gate. (+3)")
-	Sfx.combo(8, true)
 
 
 ## Driveway.check: snow piles up, the wagon's pass and a shovel scoop each take some off, and the mesh follows.

@@ -346,7 +346,6 @@ func open_for_the_night() -> void:
 		return
 	GameState.n.open = true
 	Sfx.play("wood")
-	get_tree().create_timer(0.12).timeout.connect(func(): Sfx.play("ding"))
 	_toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
 	if float(GameState.n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and player and not skip_cine:
 		_start_open_lapse()
@@ -472,6 +471,9 @@ func end_night(bed: bool) -> void:
 	if skip_cine:
 		_morning()
 		return
+	if bed:
+		Sfx.play("quilt", null, 0.35)
+		Sfx.later(0.28, "mattress", 0.29)
 	for h in get_tree().get_nodes_in_group("hud"):
 		h.visible = false
 	_hands_visible(false)
@@ -568,6 +570,9 @@ func _cine_update(dt: float) -> void:
 		return
 	if c.cut < 3:   # dawn on the porch: the rocker, the yard going gold
 		c.cut = 3
+		Sfx.play("dawn_birds", null, 0.23, 1.0, "Ambience")
+		if c.bed:
+			Sfx.play("quilt", null, 0.2, 1.13)
 		_fade_to = 0.0
 		_hands_visible(true)
 	NightClock.hold = maxf(c.h0, minf(H_END + (t - tp) * 0.02, H_END + 0.4))

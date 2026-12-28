@@ -72,10 +72,7 @@ func _make(kind: String) -> Dictionary:
 	m.build()
 	CarRider.seat((load(CarRider.CABBIE) if kind == "taxi" else CarRider.made_up(_rng)).instantiate(), m)
 	var look := CarModel.paint(n, PAINT[kind])
-	var snd := GuestCar._looped("engine")
-	snd.bus = "SFX"
-	snd.unit_size = 4.0
-	snd.volume_db = -80.0
+	var snd := TrafficMotor.new(kind)
 	n.add_child(snd)
 	return {"node": n, "look": look, "wheels": ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(w): return m.find_child(w, true, false)),
 		"lights": [n.get_node("HeadlightL"), n.get_node("HeadlightR")], "engine": snd, "react": null, "out": false,
@@ -331,8 +328,12 @@ func _drive(c: Dictionary, dt: float) -> void:
 		l.light_energy = LIGHT_E * c.fade
 	c.look.head.emission_energy_multiplier = 2.5 if dark else 0.0
 	c.look.tail.emission_energy_multiplier = 3.0 if braking or c.v < 0.2 else (1.0 if dark else 0.0)
+	_motor_mix(c)
+
+
+func _motor_mix(c: Dictionary) -> void:
 	c.engine.volume_db = linear_to_db(maxf(0.0001, (0.35 + 0.4 * c.v / 7.0) * c.fade)) - 6.0
-	c.engine.pitch_scale = 0.75 + 0.4 * c.v / 7.0
+	c.engine.rev(c.v, 7.0)
 
 
 ## The speed from which it stops comfortably (`a` m/s2) in `d` metres.
@@ -445,7 +446,7 @@ func _place(c: Dictionary) -> void:
 
 
 func _toot(c: Dictionary) -> void:
-	Sfx.play("honk", c.node.global_position, 0.5, 1.18, "SFX", 14.0)
+	Sfx.play("honk", c.node.global_position, 0.5, c.engine.tone, "SFX", 14.0)
 
 
 ## The keeper's horn (car_trip.honk): the nearest within earshot toots back.

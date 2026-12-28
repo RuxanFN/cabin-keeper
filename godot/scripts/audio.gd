@@ -1,6 +1,6 @@
 extends Node
 ## Autoload `Sfx`: the audio pass (port PR 22), 1.0's "Audio" section.
-## Buses Master, Music, Ambience, SFX, Voice (volumes from `GameState.settings`, 0 is silent), the night's music tracks,
+## Buses Master, Music, Ambience, SFX, Voice, UI (volumes from `GameState.settings`, 0 is silent), the night's music tracks,
 ## the fireplace and wind beds, the ambient gusts, beams and owls, the wall clock's strike, and every 1.0 `SFX.*` sound,
 ## baked by tools/bake_sfx.mjs to assets/sfx/baked/ (index.json lists the variants of each name).
 ## Other scripts call `Sfx.play("chop")` or `Sfx.play("step_out", pos)` (a Vector3 plays it from that spot) and nothing else.
@@ -45,11 +45,11 @@ const RECORDS := {
 	"Winter morning": "winter-morning.mp3"
 }
 var _titles := RECORDS.keys()
-const BUSES := ["Music", "Ambience", "SFX", "Voice"]
+const BUSES := ["Music", "Ambience", "SFX", "Voice", "UI"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
 const REST := 6.0      ## s of quiet after a record
-## The mini-games' held-action loops. The icing is still tools/bake_pad_sfx.py's: no generated one sounded like a piping bag.
+## The mini-games' held-action loops. The piping bag has its own gain below.
 const HOLDS := {"ice": BAKED + "hold_ice.wav", "pour": PADS + "loop_pour.wav", "roll": PADS + "loop_roll.wav", "reel": PADS + "loop_reel.wav",
 	"heater": PADS + "loop_heater.wav", "street": PADS + "loop_street.wav", "sleet": PADS + "loop_sleet.wav",
 	"sizzle": PADS + "loop_sizzle.wav", "grind": PADS + "loop_grind.wav", "stir": PADS + "loop_stir.wav", "butter": PADS + "loop_butter.wav",
@@ -57,6 +57,58 @@ const HOLDS := {"ice": BAKED + "hold_ice.wav", "pour": PADS + "loop_pour.wav", "
 	"claw": PADS + "loop_claw.wav"}
 const HOLD_GAIN := 1.8   ## the pads' loops are levelled to sound right at a middling hold (about .55), not a full one
 
+signal record_finished
+
+const FOLEY := {
+	"cold_breath": 4,
+	"coat_swish": 3,
+	"quilt": 3,
+	"snow_pack": 3,
+	"step_ice": 3,
+	"land_ice": 1,
+	"ice_echo": 1,
+	"key_ring": 1,
+	"latch": 1,
+	"hanger": 1,
+	"belt": 1,
+	"sleeve": 1,
+	"needle": 1,
+	"lp_flip": 3,
+	"lp_take": 1,
+	"lp_return": 1,
+	"lp_cover": 2,
+	"lp_insert": 1,
+	"lp_spindle": 1,
+	"lp_seat": 1,
+	"lp_takeoff": 1,
+	"lp_unlock": 1,
+	"lp_park": 1,
+	"lp_lever": 1,
+	"lp_power": 1,
+	"lp_brake": 1,
+	"lp_lift": 1,
+	"lp_end": 1,
+	"strut": 1,
+	"powder_slide": 1,
+	"door_rush": 1,
+	"pine_groan": 1,
+	"window_air": 1,
+	"snow_taps": 1,
+	"window_rattle": 1,
+	"bed_turn": 1,
+	"throat": 1,
+	"murmur": 1,
+	"far_dog": 1,
+	"dawn_birds": 1,
+	"church_bell": 1,
+	"mattress": 1,
+	"chair_drag": 1,
+	"ember_hiss": 1,
+	"cabin_settle": 1,
+	"glass_hit": 1,
+}
+var _detail_in := 12.0
+var _ice_in := 0.0
 var index := {}                       ## name -> variants
 var pads := {}                        ## the ones of them in PADS
 var _cache := {}                      ## "name_i" -> AudioStream
@@ -113,6 +165,7 @@ func _ready() -> void:
 		if d is Dictionary:
 			pads = d
 			index.merge(pads, true)
+	index.merge(FOLEY)
 	# Load every baked variant on worker threads now, so the first chop or knock does not hitch on a disk read.
 	for name in index:
 		for i in int(index[name]):
@@ -151,6 +204,10 @@ func _ready() -> void:
 
 ## Where variant `i` of a sound is.
 func file(sound: String, i: int) -> String:
+	if sound in ["wind_loop", "wipe_loop"]:
+		return BAKED + sound + ".wav"
+	if FOLEY.has(sound):
+		return "res://assets/sfx/foley/%s_%d.wav" % [sound, i]
 	return "%s%s_%d.wav" % [PADS if pads.has(sound) else BAKED, sound, i]
 
 
@@ -215,6 +272,7 @@ static func _db(v: float) -> float:
 func apply_volumes() -> void:
 	var s: Dictionary = GameState.settings
 	var vols := {"Music": float(s.get("music", 0.55)) * 0.55 * (1.0 - _hush), "Ambience": float(s.get("amb", 0.8)),
+		"UI": float(s.get("menu_vol", 0.85)) * float(s.get("sfx", 0.8)),
 		"SFX": float(s.get("sfx", 0.8)), "Voice": float(s.get("sfx", 0.8))}
 	for b in BUSES:
 		var i := AudioServer.get_bus_index(b)
@@ -235,13 +293,9 @@ static func _silent_run() -> bool:
 var _log := OS.get_environment("SFX_LOG") != ""   ## dev: print every sound as it plays
 
 
-## 1.0 comboNote(n, perfect) and jackpotSound, baked by tools/bake_sfx.mjs; every minigame rings them.
-func combo(n: int, perfect := false) -> void:
-	play(("combop" if perfect else "combo") + str(clampi(n, 0, 10)))
-
-
-func jackpot() -> void:
-	play("jackpot")
+var _next_tick := 0
+var _menu_frame := -1
+var _next_breath := 0
 
 
 ## `play`, a moment from now.
@@ -253,6 +307,27 @@ func later(s: float, sound: String, vol := 1.0) -> void:
 ## +/- random pitch (1.0 varied a few sounds this way; the bake already has several variants each).
 ## `size` is the 3D player's unit size (how far the sound carries before it fades).
 func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", size := 4.0) -> void:
+	if sound.begins_with("ui_"):
+		bus = "UI"
+		var now := Time.get_ticks_msec()
+		if sound in ["ui_hover", "ui_dial"]:
+			if now < _next_tick:
+				return
+			_next_tick = now + 90
+			if sound == "ui_hover":
+				vol *= 0.83
+		else:
+			# A specific action (Back, tab, Resume) owns the click even in the pause menu.
+			if sound == "ui_press" and _menu_frame == Engine.get_process_frames():
+				return
+			_menu_frame = Engine.get_process_frames()
+			_next_tick = now + 145
+			if sound in ["ui_press", "ui_no", "ui_back"]:
+				vol *= 0.64
+	elif sound in ["cool_spoon", "warm_sigh", "warm_hands"]:
+		if Time.get_ticks_msec() < _next_breath:
+			return
+		_next_breath = Time.get_ticks_msec() + 2400
 	played[sound] = int(played.get(sound, 0)) + 1
 	last = sound
 	if _log:
@@ -268,7 +343,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 	if not _cache.has(key):
 		_cache[key] = load(file(sound, pick)) if ResourceLoader.exists(file(sound, pick)) else null
 	if _cache[key] != null:
-		_sound(_cache[key], pos, vol, pitch * (1.0 if _tuned(sound) else randf_range(0.97, 1.03)), bus, size)
+		_sound(_cache[key], pos, vol, pitch * (1.0 if sound == "shop_bell" else randf_range(0.97, 1.03)), bus, size)
 
 
 ## One syllable of a person's voice (TalkType): `voice` is their file in VOICES, 26 syllables of SYLLABLE seconds, a to z.
@@ -316,11 +391,6 @@ func _sound(st: AudioStream, pos, vol: float, pitch: float, bus: String, size: f
 	p.play()
 
 
-## The music-box notes stay in tune: a random detune on each made a run of them sound sour.
-static func _tuned(sound: String) -> bool:
-	return sound.begins_with("combo") or sound.begins_with("quarter") or sound == "jackpot" or sound == "ding" or sound == "shop_bell"
-
-
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
 ## Every step is a real recording (tools/bake_walk_steps.py), cut to start on its impact; deep porch/path snow and the deep drifts wade (`step_deep`).
@@ -331,6 +401,9 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 		if c.driving and not npc and vol == 1.0:
 			return
 	var kind := "step_" + underfoot(at)
+	if kind == "step_ice" and not npc and _ice_in <= 0.0:
+		_ice_in = randf_range(24.0, 55.0)
+		play("ice_echo", at + Vector3(4, 0, -5), 0.28, 1.0, "Ambience")
 	_foot = -_foot
 	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0) * randf_range(0.85, 1.15) * (1.0 if _foot > 0 else 0.9)
 	play(kind, at if npc or vol != 1.0 else null, v, randf_range(0.92, 1.08) * (1.0 if _foot > 0 else 0.97))
@@ -338,7 +411,7 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
 
 
-## What a boot at `at` (world) is on: in, out (snow), deep, boards, dock, road, walk or water. Steps, jumps and landings all ask this.
+## What a boot at `at` (world) is on: in, out (snow), deep, boards, dock, road, walk, ice or water. Steps, jumps and landings all ask this.
 func underfoot(at: Vector3) -> String:
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at
@@ -349,9 +422,20 @@ func underfoot(at: Vector3) -> String:
 	var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
 	if absf(q.x - _late("pond").DOCK_X) < 0.7 and q.z < _late("pond").DOCK0 + 0.3 and q.z > _late("pond").DOCK1 - 0.3:
 		return "dock"
+	var pond := _late("pond")
+	if inn and absf(q.y) < 0.65 and ((Vector2(q.x, q.z) - pond.C) / Vector2(pond.RX, pond.RZ)).length_squared() < 1.0:
+		return "ice"
 	if q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
 		return _porch_kind(porch, at).trim_prefix("step_")
 	var kind := _paved(at, "step_out")
+	if kind == "step_out":
+		var lake = _late("lake").inst
+		if lake:
+			var local: Vector3 = lake.get_parent().to_local(at)
+			if absf(local.y - lake.Y) < 0.28:
+				var shore: float = lake.shore(local)
+				if shore > 0.0 and shore <= lake.SHELF:
+					return "ice"
 	if kind == "step_out" and porch and _porch_deep(porch, at):   # the same depth that slows the walk (Player._wade)
 		return "deep"
 	return kind.trim_prefix("step_")
@@ -359,7 +443,7 @@ func underfoot(at: Vector3) -> String:
 
 ## Mesh names (build_town.py, build_road.py) that are hard ground: a boot on them sounds like asphalt or stone, not snow.
 const ROAD_MESH := ["Road", "Park", "Dash", "StallLine", "EdgeLine", "Manhole", "Drain"]
-const WALK_MESH := ["Sidewalk", "Curb", "Square", "Round", "Bridge", "LakeIce", "RiverIce", "RiverRock", "Planter"]
+const WALK_MESH := ["Sidewalk", "Curb", "Square", "Round", "Bridge", "RiverRock", "Planter"]
 const BOARD_MESH := ["Dock", "CB", "Gazebo", "PorchDeck", "BoatDock"]   ## wood underfoot: the docks, the covered bridge, the gazebo
 
 
@@ -381,6 +465,8 @@ func _paved(at: Vector3, kind: String) -> String:
 	var n := String((hit.collider as Node).get_parent().name)
 	if n.contains("terrain") or n.contains("berm") or n.contains("apron") or n == "Road_lane":   # snow too, just not in the ground map yet
 		return kind
+	if n.begins_with("LakeIce") or n.begins_with("RiverIce") or n.begins_with("Road_creekice"):
+		return "step_ice"
 	for k in ROAD_MESH:
 		if n.begins_with(k):
 			return "step_road"
@@ -419,15 +505,6 @@ func land(at: Vector3) -> void:
 	play("land_" + underfoot(at))
 
 
-## The wall clock: 1.0 clockStrike, a G note and its octave, once a second and a bit, `count` times.
-## Not heard in 2.0 (Christian, 2026-12-05): the bare sine G, repeated every hour and every ~40 s through the fast
-## afternoon, read as a lone creepy note. `GameState.hour_struck` still fires for everything else that listens.
-func clock_strike(count: int) -> void:
-	var v := (0.25 if _outside() else 1.0)
-	for i in count:
-		get_tree().create_timer(i * 1.1).timeout.connect(func(): play("strike", null, v))
-
-
 func _inn() -> Node3D:
 	return get_tree().current_scene.get_node_or_null("Inn") if get_tree().current_scene else null
 
@@ -441,6 +518,11 @@ func _through_wall(at: Vector3) -> bool:
 	var a := inn.to_local(at)
 	var b := inn.to_local(cam.global_position)
 	return _late("fire").outside_at(a.x, a.z) != _late("fire").outside_at(b.x, b.z)
+
+
+func outdoors() -> bool:
+	return not _roofed and _outside()
+
 
 
 func _outside() -> bool:
@@ -481,6 +563,7 @@ func record_part() -> float:
 
 func _song_over() -> void:
 	if _record:
+		record_finished.emit()
 		stop_music()   # the needle lifts before the night goes on
 	else:
 		start_music()
@@ -602,6 +685,47 @@ static func _late(script: String) -> GDScript:
 	return load("res://scripts/%s.gd" % script)
 
 
+## Space out incidental sounds. Choose only from sources near the listener.
+func _details(dt: float, out: bool, storm: float, fire: float, eye: Vector3, inn: Node3D) -> void:
+	_ice_in -= dt
+	_detail_in -= dt
+	if _detail_in > 0.0 or GameState.ui_open or _roofed:
+		return
+	_detail_in = randf_range(15.0, 36.0)
+	var choices := []
+	var hour := NightClock.sky_hour()
+	if out:
+		choices.append("pine_groan")
+		if hour >= 20.0 and hour < 29.0:
+			choices.append("far_dog")
+		if storm < 0.55:
+			choices.append("church_bell")
+		var nearby := 0
+		for person in get_tree().get_nodes_in_group("townfolk"):
+			if person.is_visible_in_tree() and eye.distance_squared_to(person.global_position) < 625.0:
+				nearby += 1
+				if nearby >= 2:
+					choices.append("murmur")
+					break
+	else:
+		choices.append("cabin_settle")
+		if fire > 0.06:
+			choices.append("ember_hiss")
+		if storm > 0.45:
+			choices.append_array(["window_air", "snow_taps", "window_rattle"])
+	if storm > 0.55 and eye.distance_to(inn.global_position) < 14.0:
+		choices.append("powder_slide")
+	var cue: String = choices.pick_random()
+	var pos = null
+	if cue == "ember_hiss":
+		pos = inn.to_global(HEARTH)
+	elif cue == "powder_slide":
+		pos = inn.to_global(Vector3(2, 4, 2))
+	elif not out:
+		pos = inn.to_global(Vector3(3.6 if randf() < 0.5 else -3.6, 1.7, 0))
+	play(cue, pos, 0.16 if out else 0.22, randf_range(0.94, 1.05), "Ambience", 5.0)
+
+
 func _process(dt: float) -> void:
 	_hush = move_toward(_hush, 1.0 if hush else 0.0, dt * 0.8)
 	apply_volumes()
@@ -637,6 +761,7 @@ func _process(dt: float) -> void:
 		_fire.global_position = inn.to_global(HEARTH)
 		var q := inn.to_local(cam.global_position)
 		fv = float(n.get("fire", 0)) / 100.0 * (1.0 / (1.0 + Vector2(q.x, q.z + 2.6).length() * 0.45)) * (0.3 if out else 1.0)
+		_details(dt, out, s, fv, cam.global_position, inn)
 	_fire_vol = lerpf(_fire_vol, clampf(fv * 1.6, 0.0, 1.2), 1.0 - exp(-dt / 0.3))
 	_set_loop(_wind, _wind_vol)
 	_set_loop(_fire, _fire_vol)
@@ -675,6 +800,8 @@ func _process(dt: float) -> void:
 ## Leaving the game for the title: stop the game's music, wind, fire and any sound still ringing, and stop the night's
 ## ambience (sky.gd sets live again when a scene with sky comes up). Without this the title's music played over them.
 func silence() -> void:
+	_detail_in = 12.0
+	_ice_in = 0.0
 	GameState.n["live"] = false
 	_music.stop()
 	_fire_vol = 0.0

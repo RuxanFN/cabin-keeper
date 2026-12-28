@@ -17,7 +17,7 @@ const PLUSH_CHANCE := 0.85     ## right over a plush; less the further off
 const KEYS := {"cocoa": "{A D} move", "sled": "{SPACE} hop", "pancake": "{SPACE} drop", "star": "{W A S D} fly",
 	"claw": "{W A S D} move the claw · {SPACE} drop it"}
 
-const SOUNDS := ["start", "over", "print", "marsh", "cane", "ice", "shatter", "hop", "land", "star", "crash", "stack", "perfect", "slip", "zap", "comet", "drop", "win"]   ## all of _beep's
+const SOUNDS := ["print", "drop"]
 
 var cabs := {}        ## game key -> {"game": ArcadeGames.Game, "vp": SubViewport, "use": Usable}
 var playing := ""     ## the game being played, "claw", or ""
@@ -133,7 +133,6 @@ func play(id: String) -> void:
 		_say("Not enough coins for a game.")
 		return
 	GameState.g.coins -= COST
-	Sfx.play("coins")
 	playing = id
 	_paid = false
 	_won = 0
@@ -164,7 +163,6 @@ func _again() -> void:
 	if int(GameState.g.coins) < COST:
 		return
 	GameState.g.coins -= COST
-	Sfx.play("coins")
 	_paid = false
 	_won = 0
 	cabs[id].game.reset()
@@ -269,11 +267,7 @@ func _build_ui() -> void:
 
 ## The cabinets' and the claw's sounds: assets/sfx/pads/arc_* (Codex's Sound generator, tools/pad_sounds).
 func _beep(s: String) -> void:
-	if s == "over":
-		Sfx.later(0.4, "arc_over")   # after the crash that ended it
-	elif s == "tick":   # the tickets counting up
-		Sfx.play("arc_marsh", null, 0.35, 1.3)
-	else:
+	if s in SOUNDS:
 		Sfx.play("arc_" + s)
 
 

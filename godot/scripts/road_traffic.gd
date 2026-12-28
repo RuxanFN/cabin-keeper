@@ -68,6 +68,8 @@ func _spawn(c: Dictionary) -> void:
 		mi.transparency = 1.0
 	c.look = look
 	c.node = n
+	c.engine = TrafficMotor.new("plow" if c.get("plow", false) else n.get_node("Model").kind)
+	n.add_child(c.engine)
 	if c.get("plow", false):
 		_fit_plow(n, c)
 	c.wheels = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(w): return n.get_node("Model").find_child(w))
@@ -101,6 +103,10 @@ func _process(dt: float) -> void:
 			continue
 		_drive(c, ds, keeper, dt)
 		_place(c, dt)
+		c.engine.rev(c.v, SPEED)
+		c.engine.volume_db = linear_to_db(maxf(c.fade * (0.18 + 0.25 * c.v / SPEED), 0.0001))
+		if not c.engine.playing:
+			c.engine.play()
 		_lights(c, ds, dark, dt)
 		if c.has("beacon"):   # the plow's amber beacon, turning
 			(c.beacon as OmniLight3D).light_energy = 3.0 * maxf(0.0, sin(Time.get_ticks_msec() / 1000.0 * 8.0))
@@ -187,7 +193,7 @@ func _toot(c: Dictionary, times: int) -> void:
 	for k in times:
 		get_tree().create_timer(0.22 * k).timeout.connect(func():
 			if is_instance_valid(c.node):
-				Sfx.play("honk", (c.node as Node3D).global_position, 0.6, 1.18, "SFX", 14.0))
+				Sfx.play("honk", (c.node as Node3D).global_position, 0.6, c.engine.tone, "SFX", 14.0))
 
 
 ## The keeper's horn (car_trip.honk): a car within earshot toots back.
@@ -221,6 +227,7 @@ func stage(s: float) -> void:
 	if c.node == null:
 		_spawn(c)
 	c.state = "staged"
+	c.engine.stop()
 	c.s = s
 	c.lat = LANE
 	c.fade = 0.0

@@ -37,6 +37,7 @@ var next := ""              ## the one to go on after it
 var aside := ""             ## the one that just came off for it: into your hands once the new one lies there
 var _queued := false        ## E pressed while something still moved: the next step follows at once
 var _spin := 0.0            ## rad/s now
+var _tracking := false      ## needle in the groove on the previous frame
 var _turned := 0.0
 var _groove := OUTER        ## where on the record the needle goes down, or came up
 var _breath := 0.0          ## what you hold is never quite still
@@ -58,6 +59,7 @@ func _init(shelf: Vinyl) -> void:
 
 ## Takes hold of the model's disc and hangs its tonearm on a pivot, so both can move.
 func build(gram: Node3D) -> void:
+	Sfx.record_finished.connect(_runout)
 	transform = _shelf.global_transform.affine_inverse() * gram.global_transform
 	_view = Transform3D(Basis.looking_at(LOOK - EYE), EYE)
 	_disc = gram.find_child("Record", true, false)
@@ -215,19 +217,27 @@ func _cues(was: float) -> void:
 	var up := func(at: float) -> bool: return was < at and t >= at
 	var down := func(at: float) -> bool: return was > at and t <= at
 	var here := global_transform * SEAT
-	if up.call(0.15) or down.call(0.6):
-		Sfx.play("page_up" if t > was else "page_down", here, 0.7)
-	if up.call(1.36) or down.call(1.72):
-		Sfx.play("flip", here, 0.8)
-	if up.call(1.72) or down.call(2.86):
-		Sfx.play("pickup", here, 0.6)
-	if up.call(2.86):
-		Sfx.play("wood", here, 0.55)
-	if up.call(3.24) or down.call(3.24):
-		Sfx.play("tick", here, 0.7)
-	if was > 4.0 and t <= 4.0:   # the needle leaves the groove
+	# Sleeve and disc move independently. Use the actual contact frames from _disc_at.
+	if up.call(0.15) or down.call(0.72):
+		Sfx.play("lp_cover", here, 0.28)
+	if up.call(1.08):
+		Sfx.play("sleeve", here, 0.45)
+	if down.call(1.74):
+		Sfx.play("lp_insert", here, 0.4, 1.0 if open else 1.42)
+	if up.call(2.05) or down.call(2.35):
+		Sfx.play("lp_cover", here, 0.18)
+	if up.call(2.74):
+		Sfx.play("lp_spindle", here, 0.24)
+	if up.call(2.93):
+		Sfx.play("lp_seat", here, 0.41)
+	if down.call(2.93):
+		Sfx.play("lp_takeoff", here, 0.34)
+	if up.call(3.24):
+		Sfx.play("lp_unlock", here, 0.29)
+	if up.call(3.76):
+		Sfx.play("lp_lever", here, 0.2)
+	if down.call(4.0):
 		Sfx.stop_music()
-		Sfx.play("tick", here, 0.5)
 	if up.call(3.0):
 		GameState.g["platter"] = title
 		GameState.n["vinyl"] = aside
@@ -243,7 +253,7 @@ func _cues(was: float) -> void:
 func _needle_down() -> void:
 	goal = 5.0
 	holding = false
-	Sfx.play("tick", global_transform * SEAT, 0.8)
+	Sfx.play("needle", global_transform * SEAT, 0.42)
 	Sfx.play_record(title)
 	get_tree().call_group("hud", "note", "Now playing: " + title)
 	for g in get_tree().get_nodes_in_group("guests"):
@@ -251,9 +261,20 @@ func _needle_down() -> void:
 			g.need_done("music")
 
 
+func _runout() -> void:
+	if _tracking:
+		Sfx.play("lp_end", global_transform * SEAT, 0.23)
+
+
+
 ## The disc turns while the arm is off its rest; the arm creeps in with the song and goes home by itself when it is over.
 func _turn(dt: float) -> void:
 	var on := Sfx.record_on()
+	var here := global_transform * SEAT
+	var moving := _swing > 0.0
+	if _tracking and not on:
+		Sfx.play("lp_lift", here, 0.28)
+	_tracking = on
 	if on:
 		_groove = lerpf(OUTER, INNER, Sfx.record_part())
 	if in_use() and t >= 3.0 and t < 4.0:
@@ -264,6 +285,16 @@ func _turn(dt: float) -> void:
 		_swing = move_toward(_swing, 1.0 if on else 0.0, dt / 1.4)
 	_spin = move_toward(_spin, SPIN if _swing > 0.0 else 0.0, dt * SPIN / 0.7)
 	_turned = fposmod(_turned - _spin * dt, TAU)
+	if not moving and _swing > 0.0:
+		Sfx.play("lp_power", here, 0.16)
+	elif moving and _swing == 0.0:
+		Sfx.play("lp_park", here, 0.3)
+		Sfx.play("lp_brake", here, 0.11)
+	# Both beds fade out on their own when playback stops or the deck leaves the tree.
+	if _spin > 0.0:
+		Sfx.bed("lp_motor", here, 0.055 * _spin / SPIN, 0.6)
+	if on:
+		Sfx.bed("lp_groove", here, 0.085, 0.8)
 
 
 # ---------------------------------------------------------------- where everything is, from `t`

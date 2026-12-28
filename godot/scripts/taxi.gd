@@ -40,6 +40,7 @@ var _yaw := 0.0
 var _sitter: KeeperBody
 var _door: Node3D
 var _snd: AudioStreamPlayer3D   ## the door
+var _cruise := AudioStreamPlayer3D.new()
 var _radio: CarRadio          ## on the jazz station while the keeper is in
 
 
@@ -84,7 +85,8 @@ func _ready() -> void:
 	_snd = AudioStreamPlayer3D.new()
 	_snd.bus = "SFX"
 	_snd.unit_size = 5.0
-	_snd.volume_db = -4.0
+	_snd.volume_db = -12.0
+	_snd.max_db = -8.0
 	_door.add_child(_snd)
 	_radio = CarRadio.new()
 	n.add_child(_radio)
@@ -96,8 +98,10 @@ func _ready() -> void:
 	n.reset_physics_interpolation()
 	car.look.head.emission_energy_multiplier = 2.5
 	car.look.tail.emission_energy_multiplier = 1.0
-	car.engine.volume_db = -15.0
-	car.engine.play()
+	n.add_child(_cruise)
+	_cab_loop(car.engine, "idle")
+	_cab_loop(_cruise, "road")
+	_motor_mix(car)
 	use = Usable.new()
 	use.radius = 2.2
 	use.pick_radius = 1.1
@@ -116,6 +120,32 @@ func _ready() -> void:
 	sub = Subtitle.new()
 	sub.modulate.a = 0.0
 	root.add_child(sub)
+
+
+# Keep both recordings running through stops. A short pitch range avoids the rising traffic whine.
+func _cab_loop(p: AudioStreamPlayer3D, kind: String) -> void:
+	var clip := (load("res://assets/sfx/car/cab_" + kind + ".wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	clip.loop_end = roundi(clip.get_length() * clip.mix_rate)
+	p.stream = clip
+	p.bus = "SFX"
+	p.unit_size = 2.0
+	p.max_distance = 55.0
+	p.max_db = -6.0
+	p.panning_strength = 0.45
+	p.volume_db = -80.0
+	p.play()
+
+
+func _motor_mix(c: Dictionary) -> void:
+	var speed := clampf(c.v / ROAD_TOP, 0.0, 1.0)
+	var blend := smoothstep(0.04, 0.82, speed)
+	var gain := float(c.fade) * lerpf(0.27, 0.39, speed)
+	c.engine.volume_db = linear_to_db(maxf(0.0001, gain * sqrt(1.0 - blend)))
+	_cruise.volume_db = linear_to_db(maxf(0.0001, gain * sqrt(blend)))
+	c.engine.pitch_scale = 0.98 + speed * 0.15
+	_cruise.pitch_scale = 0.89 + speed * 0.21
+
 
 
 func _exit_tree() -> void:
@@ -312,6 +342,7 @@ func _swing(open: float) -> void:
 
 func _sound(n: String) -> void:
 	_snd.stream = load(GuestCar.SND + n + ".wav")
+	_snd.pitch_scale = car.engine.tone
 	_snd.play()
 
 
@@ -321,6 +352,7 @@ func _sit() -> void:
 	_yaw = n.global_rotation.y
 	keeper.sit(n.global_transform * SEAT, _yaw, EYE)
 	keeper.cam.rotation.x = -0.04
+	Sfx.play("seat_sink", null, 0.88)
 	_sitter = KeeperBody.new(keeper)
 	n.add_child(_sitter)
 	_sitter.transform = Transform3D(Basis.from_scale(Vector3.ONE * SMALL), SEAT + Vector3(0, CUSHION - 0.64 * SMALL, 0))
@@ -380,6 +412,10 @@ func _say(words: String) -> void:
 
 ## The whole ride, stepped as fast as it goes: on the asphalt, on the right, no faster than it may, standing at every red light and stop sign, to the lay-by, and gone.
 func check_ride() -> String:
+	if not car.engine.playing or not _cruise.playing or car.engine.stream == _cruise.stream:
+		return "the taxi needs both engine recordings"
+	if car.engine.volume_db < -20.0 or _cruise.volume_db > -70.0:
+		return "the taxi is not idling at the station"
 	manual = true
 	clock = 0.0
 	use.interact(keeper)
@@ -408,6 +444,8 @@ func check_ride() -> String:
 					return "it ran the stop sign %.0f m along" % q.s
 				if q.light >= 0 and TrafficSignal.phase(q.light, clock) == "Red":
 					return "it ran a red light %.0f m along" % q.s
+		if car.v > 8.0 and (_cruise.volume_db < -14.0 or car.engine.volume_db > -65.0):
+			return "the taxi is not cruising on the open road"
 		if car.v > ROAD_TOP + 0.1:
 			return "it goes %.1f m/s" % car.v
 		if i % 10:

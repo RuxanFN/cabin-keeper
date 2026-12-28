@@ -99,7 +99,7 @@ func sit(p: Node3D, i: int) -> void:
 	get_tree().call_group("hud", "toggle_ui", true)
 	_seat_body(xf)
 	Sfx.play("creak_small", xf.origin + Vector3.UP * 0.5, 0.6)
-	_sting()
+	Sfx.play("gust_out", null, 0.45)
 
 
 func stand() -> void:
@@ -118,15 +118,6 @@ func stand() -> void:
 	get_tree().call_group("hud", "toggle_ui", _was.get("hud", false))
 	Sfx.play("creak_small", p.global_position if p else global_position, 0.5)
 	_bench = -1
-
-
-## A soft sting as you settle: a gust over the valley and four wind-chime notes, rising, far apart.
-func _sting() -> void:
-	Sfx.play("gust_out", null, 0.45)
-	for k in 4:
-		get_tree().create_timer(0.9 + k * 0.75).timeout.connect(func():
-			if seated:
-				Sfx.play("windchime%d" % [0, 2, 1, 4][k], null, 0.35, 0.92))
 
 
 func _process(dt: float) -> void:

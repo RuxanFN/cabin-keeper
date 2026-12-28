@@ -212,8 +212,7 @@ func _stamp() -> float:
 		tw.tween_callback(func():
 			s.modulate.a = 1.0
 			s.pivot_offset = s.size * 0.5
-			s.scale = Vector2(2, 2)
-			Sfx.play("tick", null, 0.35, 1.0 + 0.5 * i / _stars.size(), "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
+			s.scale = Vector2(2, 2))
 		tw.tween_interval(step)
 		tw.tween_callback(func(): s.scale = Vector2.ONE)
 	return 0.35 + step * _stars.size()
@@ -300,7 +299,19 @@ func show_tally(t: Dictionary) -> void:
 	if t.forecast != "":
 		_section("Tomorrow night")
 		_entry(_icon("w_snow", 16), t.forecast)
-	_purse([["Earned last night", "", "", [0, int(t.earned), "+%d"]], ["Coins", "", "coin", [maxi(0, int(t.coins) - int(t.earned)), int(t.coins), "%d"]]], _stamp())
+	var delay := _stamp()
+	if t.earned > 0:
+		var pay := _col.create_tween()
+		pay.tween_interval(delay)
+		pay.tween_callback(func():
+			if visible:
+				Sfx.play("ledger_pay"))
+		if GameState.n.get("bonusWon", 0) > 0 or t.rows.any(func(r): return r.tip >= 25):
+			pay.tween_interval(0.56)
+			pay.tween_callback(func():
+				if visible:
+					Sfx.play("extra_tip"))
+	_purse([["Earned last night", "", "", [0, int(t.earned), "+%d"]], ["Coins", "", "coin", [maxi(0, int(t.coins) - int(t.earned)), int(t.coins), "%d"]]], delay)
 	_button("Light the fire for night %d" % (t.night + 1), func(): next_night.emit())
 	if has_shop:
 		_button("Visit the shop", func(): shop.emit())
@@ -308,6 +319,7 @@ func show_tally(t: Dictionary) -> void:
 
 
 func show_ending() -> void:
+	Sfx.play("friend_bell")
 	_open()
 	var g: Dictionary = GameState.g
 	var avg := "%.1f" % (float(g.starSum) / g.ratings) if g.ratings else "0"

@@ -13,7 +13,6 @@ const LEAD := 4.0           ## m along: where the sled waits
 const RUNOUT := 17.0        ## m of flat past FINISH
 const HALF := 2.6           ## the packed lane's half width, to the banks' crests
 const BACK := 9.0           ## the samples start this far behind the line's first point
-const NOTES := [0, 2, 4, 7, 9, 12, 14, 16, 19, 24]   ## semitones: each bell rings higher than the last
 const BELLS := 10           ## sleigh bells hung over the ice, for the one star the clock does not give
 const REACH := 0.75         ## m off a bell still rings it
 const EYE := 0.94           ## over the snow
@@ -675,7 +674,6 @@ func _slide(dt: float, lean: float) -> void:
 			rung[i] = 0.0
 			v += 0.35
 			_hud.rang()
-			Sfx.play("ding", null, 0.5, pow(2.0, (NOTES[rung.size() - 1] - 7) / 12.0))
 	if time < 0.0 and s >= LEAD + 2.0:
 		time = 0.0
 	elif time >= 0.0 and not done:
@@ -722,7 +720,6 @@ func _finish() -> void:
 		g["sledBest"] = snappedf(time, 0.01)
 		g["sledSplits"] = _splits.duplicate()
 	GameState.save_game()
-	Sfx.play("ding", null, 0.6)
 	_hud.finish()
 	if g.sledRuns == 1:
 		get_tree().call_group("hud", "note", "First time down the sled run: %.1f seconds. Ride the blue ice and ring the bells over it." % time)

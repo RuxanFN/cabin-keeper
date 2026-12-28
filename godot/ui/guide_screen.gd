@@ -110,6 +110,7 @@ func _replay() -> void:
 
 
 func open() -> void:
+	Sfx.play("ui_book")
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
@@ -127,6 +128,7 @@ func open() -> void:
 
 
 func close() -> void:
+	Sfx.play("ui_card", null, 1.0, 0.88)
 	is_open = false
 	visible = false
 	for c in _covered:

@@ -84,6 +84,7 @@ func sip() -> bool:
 	if sips() <= 0:
 		_note("The thermos is empty. Bring a mug of cocoa out to the car to fill it.")
 		return false
+	Sfx.play("cup_wave", null, 0.75, 0.91)
 	t = 0.0
 	return true
 

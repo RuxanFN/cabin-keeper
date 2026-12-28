@@ -119,14 +119,14 @@ func use_shelf(p: Node3D) -> void:
 	if in_hand() != "":
 		_out[_titles.find(in_hand())] = 1.0   # from your hands: in front of the shelf, and in it goes
 		GameState.n["vinyl"] = ""
-		Sfx.play("page_down")
+		Sfx.play("lp_return", to_global(AT), 0.44)
 		return
 	browsing = true
 	_taken = -1
 	GameState.ui_open = true
 	if not _on_shelf(pick):
 		_step(1)
-	Sfx.play("page_up")
+	Sfx.play("lp_cover", to_global(AT), 0.31)
 	if "hands" in p:
 		p.hands.set_shown(false)
 
@@ -152,18 +152,20 @@ func _step(d: int) -> void:
 
 func flip(d: int) -> void:
 	_step(d)
-	Sfx.play("flip", null, 0.7)
+	Sfx.play("lp_flip", to_global(AT), 0.33, 1.04 if d > 0 else 0.94)
 
 
 func take() -> void:
 	GameState.n["vinyl"] = _titles[pick]
 	_taken = pick
 	_take_k = 0.0
-	Sfx.play("pick_paper")
+	Sfx.play("lp_take", to_global(AT), 0.43)
 	_close()
 
 
 func _close() -> void:
+	if browsing and _taken == -1:
+		Sfx.play("lp_return", to_global(AT), 0.29)
 	browsing = false
 	if deck.open:
 		deck.close()

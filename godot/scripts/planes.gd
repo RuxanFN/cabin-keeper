@@ -4,7 +4,7 @@ extends Node3D
 ## biplane or one on skis, and every other one tows somebody's advertisement in tall clay letters. The keeper is always on the plane's left,
 ## the side the letters read from. It crosses in a straight line, clear of the hills under it, and is gone. mountain_inn.gd adds this at the
 ## world root, so they fly over the road and the town too. By night they fly without a banner, under their lights: red on the left
-## wingtip, green on the right, white on the tail and a red beacon blinking under the belly. Models: clay_planes.glb (blender/build_planes.py), engine: tools/bake_guitar.py.
+## wingtip, green on the right, white on the tail and a red beacon blinking under the belly. Models: clay_planes.glb (blender/build_planes.py), engine: the propeller loop in assets/sfx/guitar/plane.wav.
 
 const MODEL := "res://assets/models/clay_planes.glb"
 const KINDS := ["Plane_cub", "Plane_bipe", "Plane_ski"]

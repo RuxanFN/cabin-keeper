@@ -23,6 +23,7 @@ var _dirty := false
 var _model_brush: Node3D          ## the one on the door
 var _held_pivot: Node3D
 var _t := 0.0
+var _stroke_in := 0.0
 var _last := Vector3.INF
 var _night := -1
 var _snow_mats: Array[ShaderMaterial] = []
@@ -112,6 +113,7 @@ func _build_held(hands: Hands) -> Node3D:
 
 
 func _process(dt: float) -> void:
+	_stroke_in -= dt
 	if _model_brush:
 		_model_brush.visible = not GameState.n.get("brush", false)
 	var night := int(GameState.g.get("night", 0))
@@ -147,7 +149,8 @@ func _sweep() -> void:
 	brushing = true
 	GameState.n["clickUsed"] = true   # this press swept: the door or the hood under the crosshair is not used as well
 	var p: Vector3 = hit.position
-	if _last.distance_to(p) > 0.03:
+	if _stroke_in <= 0.0 and _last.distance_to(p) > 0.03:
+		_stroke_in = 0.56
 		Sfx.play("wipe_loop" if randf() < 0.5 else "shovel_rec", p, 0.18, randf_range(1.6, 1.9))
 	# the stroke from the last point to this one, so a fast sweep leaves no gaps
 	var a := p if _last == Vector3.INF or _last.distance_to(p) > 0.6 else _last

@@ -250,16 +250,13 @@ func do_chop(grade: String) -> void:
 		n["cleanSplits"] = int(n.get("cleanSplits", 0)) + 1
 		n["axeStreak"] = int(n.get("axeStreak", 0)) + (1 if grade == "perfect" else 0)
 		var st: int = n.axeStreak
-		Sfx.combo(st, grade == "perfect")
 		if grade == "perfect":
 			var milestone: int = {3: 2, 5: 3, 8: 5, 12: 8}.get(st, 0)
 			if _rng.randf() < 0.1:
 				_coins(4)
-				Sfx.jackpot()
 				_note("HEARTWOOD! A perfect golden grain. +4 coins")
 			elif milestone > 0:
 				_coins(milestone)
-				Sfx.jackpot()
 				_note("%s %d perfect splits in a row. +%d coins" % ["LUMBERJACK!" if st >= 8 else ("ON FIRE!" if st >= 5 else "HOT STREAK!"), st, milestone])
 			else:
 				_note("PERFECT!" + (" x%d" % st if st > 1 else ""))
@@ -293,8 +290,6 @@ func do_chop(grade: String) -> void:
 	var add := mini((5 if GameState.has_up("sled") else 3) + (1 if clean else 0) + (2 if kind == "knot" else 0), wood_cap() - int(n.wood))
 	add = maxi(add, 0)
 	n["wood"] = int(n.wood) + add
-	if kind == "knot" and add > 0:
-		Sfx.jackpot()
 	if kind == "birch":
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
 	Sfx.play("split_" + ("pine" if kind == null else String(kind)))
@@ -421,7 +416,6 @@ func _update_split(dt: float) -> void:
 			if k >= 1.0:
 				P.done = true
 				p.visible = false
-				Sfx.play("tick")
 			continue
 		if P.hold > 0.0:   # the pieces ease apart before they fly
 			P.hold -= dt

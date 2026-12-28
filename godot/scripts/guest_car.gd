@@ -65,7 +65,7 @@ var _wheels: Array = []
 var _lights: Array = []
 var _tail: StandardMaterial3D = null
 var _head: StandardMaterial3D = null
-var _engine: AudioStreamPlayer3D
+var _engine: TrafficMotor
 var _roll: AudioStreamPlayer3D
 var _one: AudioStreamPlayer3D
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_meshes = look.meshes
 	_head = look.head
 	_tail = look.tail
-	_engine = _looped("engine")
+	_engine = TrafficMotor.new($Model.kind)
 	_roll = _looped("roll_snow")
 	_one = AudioStreamPlayer3D.new()
 	for p in [_engine, _roll, _one]:
@@ -248,7 +248,7 @@ func _drive(dt: float) -> void:
 		waited = maxf(waited, wait)
 		if wait > WAIT_TOOT and not tooted:
 			tooted = true
-			Sfx.play("honk", global_position, 0.5, 1.18, "SFX", 14.0)
+			Sfx.play("honk", global_position, 0.5, _engine.tone, "SFX", 14.0)
 		if wait > GIVE_UP:   # the keeper's left the wagon in the way: they walk from here
 			_stop()
 			return
@@ -356,7 +356,7 @@ func _sound(dt: float) -> void:
 	if run and not _engine.playing:
 		_engine.play()
 	_engine.volume_db = lerpf(_engine.volume_db, linear_to_db(maxf(vol, 0.0001)) - 6.0, 1.0 - exp(-dt * 4.0))
-	_engine.pitch_scale = 0.75 + 0.4 * clampf(v / SPEED, 0.0, 1.0)
+	_engine.rev(v, SPEED)
 	if not run and _engine.playing and _engine.volume_db < -50.0:
 		_engine.stop()
 	var roll := clampf(v / LANE_SPEED, 0.0, 1.0) * _fade if Driveway.on_lane(global_position.x, global_position.z, 4.0) or Driveway.in_layby(global_position.x, global_position.z) else 0.0
@@ -369,6 +369,7 @@ func _sound(dt: float) -> void:
 
 func _play(n: String, i: int) -> void:
 	_one.stream = load(SND + n + ".wav")
+	_one.pitch_scale = _engine.tone
 	if _doors[i]:
 		_one.global_position = (_doors[i] as Node3D).global_position
 	_one.play()

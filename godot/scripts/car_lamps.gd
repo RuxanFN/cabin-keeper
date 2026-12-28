@@ -74,7 +74,7 @@ func _ready() -> void:
 func toggle_headlights() -> void:
 	manual = true
 	car._set_lights(not car.lights_on)
-	Sfx.play("knock", car.global_position + Vector3.UP, 0.3, 1.5)   # the pull switch
+	Sfx.play("dash_switch", null, 0.86, 0.9)   # the pull switch
 
 
 ## Z or C: that indicator, or off if it was already on.
@@ -83,7 +83,7 @@ func indicate(dir: int) -> void:
 	_armed = false
 	_t = 0.0
 	blink_on = false
-	Sfx.play("thock", car.global_position + Vector3.UP, 0.35, 1.7)   # the stalk's detent
+	Sfx.play("dash_switch", null, 0.92)   # the stalk's detent
 	if signal_dir != 0:
 		_flash(true)
 	else:
@@ -105,7 +105,7 @@ func _flash(on: bool) -> void:
 	blink_on = on
 	if on:
 		flashes += 1
-	Sfx.play("tick", car.global_position + Vector3.UP, 0.32, 1.25 if on else 0.95)   # tick... tock
+	Sfx.play("dash_relay", null, 0.9, 1.08 if on else 0.92)   # tick... tock
 	_show(on)
 
 

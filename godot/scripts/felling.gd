@@ -48,7 +48,7 @@ const SWING := {
 var ch: Chopping
 var _trees: Array = []
 var _glogs: Array[Node3D] = []
-var _wind := {}                          ## the axe being drawn back: {t, i, by_key, ticked}
+var _wind := {}                          ## the axe being drawn back: {t, i, by_key}
 var _swing := {}                         ## {t, i, hit, over, aim, peak, from: the pose it starts in, up: s to get right back}
 var _finds: Array[Node3D] = []
 var _clean := 0                          ## blows at the peak in a row, for the rising notes
@@ -254,7 +254,7 @@ func wind_up(i: int, by_key: bool) -> void:
 	if T.state == "lie":
 		_swing = {"t": 0.0, "i": i, "hit": false, "over": true, "aim": [], "peak": false, "from": _pose("rest"), "up": 0.16}
 		return
-	_wind = {"t": 0.0, "i": i, "by_key": by_key, "ticked": false}
+	_wind = {"t": 0.0, "i": i, "by_key": by_key}
 
 
 ## Let go: the blow goes where the mark is. Its cut is worked out off the main thread while the axe is on its way.
@@ -376,8 +376,6 @@ func hit_tree(i: int, aim := [], peak := false) -> void:
 	if not good:
 		R["clean"] = false
 	_clean = _clean + 1 if good and peak else 0
-	if _clean > 0:
-		Sfx.combo(_clean, true)
 	var done := 1.0 - float(hp[i]) / tree_hp()
 	if float(hp[i]) > 0.0:
 		T.bole.mesh = TrunkCut.mesh(_worked_out(i, R.w, false))
@@ -446,7 +444,6 @@ func _reward(i: int) -> void:
 	var coins: int = STREAK[mini(st, STREAK.size() - 1)]
 	if coins > 0:
 		ch._coins(coins)
-		Sfx.jackpot()
 		ch._note("TIMBER! %d clean fells in a row. +%d coins" % [st, coins])
 	else:
 		ch._note("TIMBER! A clean fell: one extra log")
@@ -713,7 +710,6 @@ func _spawn_find(rec: Array) -> void:
 		_finds.erase(h)
 		h.queue_free()
 		ch._coins(what[2])
-		Sfx.play("coins")
 		ch._note("%s! +%d coins" % [(what[1] as String).substr(0, 1).to_upper() + (what[1] as String).substr(1), what[2]]))
 	h.add_child(u)
 
@@ -865,9 +861,6 @@ func _tick_wind(dt: float) -> void:
 		return
 	_wind.t += dt
 	var t: float = _wind.t
-	if t >= PEAK.x and not _wind.ticked:
-		_wind.ticked = true
-		Sfx.play("tick", null, 0.7, 1.25)
 	if hands:
 		_show(hands, _wind_pose(t), sin(clampf((t - PEAK.x) / (PEAK.y - PEAK.x), 0.0, 1.0) * PI))
 	if (_wind.by_key and not Input.is_physical_key_pressed(KEY_E)) or t > TIRED:

@@ -1160,6 +1160,8 @@ func _arriving(dt: float) -> void:
 	torso.rotation = Vector3.ZERO
 	state = "sitting"
 	Sfx.play("guest_coat", global_position + Vector3.UP * 0.8, 0.8)
+	if arrive_snow > 0.1:
+		Sfx.play("drip_snow", global_position, 0.35)
 	knock_anim = 0.0   # let in mid-knock: left running, it kept their hands off their lap all evening
 	seated_at = mgr.now
 	position = s.p
@@ -1175,6 +1177,7 @@ const GENTLE := 0.25   ## how fast patience runs down in gentle mode (Settings)
 
 
 ## 1.0 updateNeeds(): patience runs down at a rate that depends on the room; each wish can fail.
+var _throat_in := 45.0 + float(get_instance_id() % 76)
 var _brr_in := 3.0   ## s to their next shiver
 
 
@@ -1200,6 +1203,11 @@ func update_needs(dt: float, t: float) -> void:
 			mgr.toast(data.name + " " + D.NEED_FAIL[k])
 		elif k == "food" and rate > 0.0:
 			_rumble(dt, needs[k].t / needs[k].max)
+	if state == "sitting" and speech == null and not mgr.frozen:
+		_throat_in -= dt
+		if _throat_in <= 0.0:
+			_throat_in = randf_range(75.0, 160.0)
+			Sfx.play("throat", head.global_position, 0.14, randf_range(0.86, 1.15), "Voice")
 	_keep_company(dt)
 	if pending().has("cat") and cat_near:
 		cat_t += dt
@@ -1211,7 +1219,10 @@ func update_needs(dt: float, t: float) -> void:
 		_brr_in -= dt
 		if _brr_in <= 0.0:
 			_brr_in = randf_range(16.0, 32.0)
-			Sfx.person("sneeze" if randf() < 0.25 else "shiver", data, global_position + Vector3.UP * 1.1)
+			if data.get("trait", "") in ["shy", "worrier"] or randf() < 0.35:
+				Sfx.play("warm_hands", global_position + Vector3.UP, 0.9, 1.0, "SFX", 1.6)
+			else:
+				Sfx.person("sneeze" if randf() < 0.25 else "shiver", data, global_position + Vector3.UP * 1.1)
 	elif state == "sitting" and torso.rotation.z != 0.0:
 		torso.rotation.z = 0.0
 	if state == "fed" and wait_needs and pending().is_empty():
@@ -1256,7 +1267,9 @@ func need_done(k: String, quiet := false) -> bool:
 	GameState.g.needsMet = int(GameState.g.get("needsMet", 0)) + 1
 	if k != "food":
 		face.emote("happy", 3.0)
-		if k in ["company", "cat", "music"]:
+		if k == "cold" or (k in ["company", "cat", "music"] and data.get("trait", "") in ["sleepy", "shy"]):
+			Sfx.play("warm_sigh", head.global_position, 0.85, 0.95 if data.get("trait") == "sleepy" else 1.0, "Voice", 1.6)
+		elif k in ["company", "cat", "music"]:
 			Sfx.person("laugh", data, global_position + Vector3.UP * 1.1)
 		Quests.event("need", {"g": self, "k": k})
 	mgr.hearts(self, 6)
@@ -1276,6 +1289,7 @@ func receive(kind: String, dish = null) -> bool:
 			if cocoa:
 				return false
 			cocoa = true
+			Sfx.play("cup_set", global_position + Vector3.UP)
 			cocoa_perfect = dish is Dictionary and dish.get("tier", "") in ["perfect", "deluxe"]
 			face.emote("happy", 3.5)
 			need_done("cocoa", true)
@@ -1294,6 +1308,8 @@ func receive(kind: String, dish = null) -> bool:
 			if treats.has(dish.dish):
 				return false
 			treats.append(dish.dish)
+			if dish.dish == "coffee":
+				Sfx.play("cup_set", global_position + Vector3.UP)
 			treat_tip += 1 + int(dish.tip)
 			if dish.sweet:
 				need_done("sweet", true)
@@ -1303,6 +1319,7 @@ func receive(kind: String, dish = null) -> bool:
 			if not pending().has("cold"):
 				return false
 			shawl = true
+			Sfx.play("wool_move", global_position + Vector3.UP, 0.9)
 			need_done("cold")
 			face.emote("content", 4.0)
 			Quests.event("blanket", {"g": self})
@@ -1468,6 +1485,9 @@ func _eating(dt: float, t: float) -> void:
 				E.look = (-1.0 if randf() < 0.5 else 1.0) * (0.35 + randf() * 0.4)
 		up = seg_.call(0.15, 0.42) * (1.0 - seg_.call(bt1, bt1 + 0.27))
 		blow = hot and E.ph > 0.41 and E.ph < 0.53
+		if blow and E.bite == 1 and not E.has("cooled"):
+			E.cooled = true
+			Sfx.play("cool_spoon", head.global_position, 0.88, 1.0, "Voice", 1.4)
 		var taken: float = seg_.call(bt0 + 0.01, bt0 + 0.05)
 		if E.ph >= 0.11 and E.ph < 0.15:   # under the soup
 			if E.bite >= E.bites:
@@ -2076,6 +2096,8 @@ func _sleeping(dt: float, t: float) -> void:
 		mgr.zzz(head.global_position + Vector3(0.05, 0.2, 0))
 		if hash(String(data.name)) % 3 == 0 and randf() < 0.4:   # one in three snores, and not at every z
 			Sfx.person("snore", data, head.global_position, 0.8)
+		elif randf() < 0.025:
+			Sfx.play("bed_turn", head.global_position, 0.17)
 
 
 func free_extras() -> void:

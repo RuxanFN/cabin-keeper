@@ -16,7 +16,7 @@ const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
 const FIX_T := 3.0              ## s of holding E to get her going or change a tyre
 const HORN_MIN := 0.16          ## s, the shortest toot
-const HORN_LOOP := Vector2(1, 3)   ## s of horn.wav that repeat while H is held (tools/bake_horn.py)
+const HORN_LOOP := Vector2(1, 3)   ## seconds of the recorded horn that repeat while H is held
 
 var car: VehicleBody3D
 var stalled := false
@@ -110,6 +110,7 @@ func door_stuck() -> bool:
 			_note("The door's frozen to the frame. It won't budge.")
 			return true
 		"jolted":
+			Sfx.play("door_frost", car.global_position + Vector3.UP, 0.75)
 			n.carDoor = "fine"
 			_note("A hip-check, and it gives with a crack of ice.")
 	return false
@@ -280,8 +281,6 @@ func next_station(step := 1) -> String:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:   # hold: a mitten off the wheel to wipe the mist
 		car.cockpit.wiping = e.pressed and car.driving and not GameState.ui_open
-		if car.cockpit.wiping:
-			Sfx.play("wipe_loop", car.global_position + Vector3.UP, 0.25, 1.4)
 		return
 	if not car.driving or GameState.ui_open or not (e is InputEventKey and e.pressed and not e.echo):
 		return
@@ -303,10 +302,20 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.physical_keycode == KEY_L:   # the cabin light, as in a real car: stays on until switched off
 		get_viewport().set_input_as_handled()
 		car.cockpit.dome_on = not car.cockpit.dome_on
-		Sfx.play("tick", car.global_position, 0.5, 1.4)
+		Sfx.play("dash_switch", null, 0.8, 1.12)
+
+
+var _rub_in := 0.0
 
 
 func _process(dt: float) -> void:
+	if car.driving and car.cockpit.wiping:
+		_rub_in -= dt
+		if _rub_in <= 0.0:
+			_rub_in = 0.9
+			Sfx.play("wipe_loop", null, 0.22, randf_range(1.32, 1.46))
+	else:
+		_rub_in = 0.0
 	if fixing != "":
 		_fix(dt)
 	if not horn.playing:
@@ -337,8 +346,8 @@ func _physics_process(dt: float) -> void:
 	var spd := absf(car.forward_speed())
 	if absf(acc.y) > 9.0 and _bump_t <= 0.0 and spd > 2.0:   # a jolt through the springs
 		_bump_t = 1.2
-		Sfx.play("rattle", car.global_position, clampf(absf(acc.y) / 20.0, 0.4, 1.0), randf_range(0.9, 1.1))
-	_rattle_t -= dt if spd > 7.0 else 0.0
-	if _rattle_t <= 0.0:
+		Sfx.play("dash_bump", null, clampf(absf(acc.y) / 20.0, 0.4, 0.95), randf_range(0.9, 1.1))
+	_rattle_t -= dt if spd > 7.0 and _bump_t <= 0.0 else 0.0
+	if _rattle_t <= 0.0 and _bump_t <= 0.0:
 		_rattle_t = randf_range(8.0, 20.0)
 		Sfx.play("rattle", car.global_position, 0.45, randf_range(0.9, 1.1))

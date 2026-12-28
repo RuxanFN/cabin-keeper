@@ -189,8 +189,6 @@ func dough_cut(p: Vector2) -> void:
 	DoughSheet.cut(D.grid, p)   # the cutter takes the dough under it, good or not
 	art.burst(p.x, p.y, grade)
 	Sfx.play("cookie_cut")
-	if grade != "miss":
-		Sfx.combo(D.placed.filter(func(q): return q.grade != "miss").size(), grade == "perfect")   # 1.0 comboNote
 	if D.placed.size() >= 6:
 		D.done = true
 		pad_hold = 0.7
@@ -298,7 +296,8 @@ func update_deco(dt: float) -> void:
 		var grade := "perfect" if cov >= 0.85 and sf < 0.2 else ("good" if cov >= 0.5 else "miss")
 		D.res.append(grade)
 		art.burst(CozyCookie.DECO_AT.x, CozyCookie.DECO_AT.y - 20, grade)
-		Sfx.play("sprinkles" if grade != "miss" else "aw")
+		if grade != "miss":
+			Sfx.play("sprinkles")
 		D.at += 1
 		if D.at >= D.todo.size():
 			D.done = true

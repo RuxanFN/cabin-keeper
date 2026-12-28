@@ -29,40 +29,24 @@ const PX = { x: 0, z: 0 };
 const state = { snow: 0 };
 const LIST = [
   ['knock', 1, 1.2, S => S.SFX.knock()], ['creak', 1, 1.2, S => S.SFX.creak()], ['thud', 3, .8, S => S.SFX.thud()],
-  ['wood', 3, .5, S => S.SFX.wood()], ['tick', 2, .3, S => S.SFX.tick()], ['pickup', 2, .4, S => S.SFX.pickup()],
+  ['wood', 3, .5, S => S.SFX.wood()], ['pickup', 2, .4, S => S.SFX.pickup()],
   ['chop', 3, 1.2, S => S.SFX.chop()], ['split', 2, 1.4, S => S.SFX.split()], ['whoosh', 2, 1.4, S => S.SFX.whoosh()],
   ['plop', 3, .6, S => S.SFX.plop()], ['bubble', 5, .5, S => S.SFX.bubble()], ['ladle', 2, .8, S => S.SFX.ladle()],
-  ['sip', 1, 1.3, S => S.SFX.sip()], ['gift', 1, 2.6, S => S.SFX.gift()], ['nail', 2, 1.4, S => S.SFX.nail()],
+  ['sip', 1, 1.3, S => S.SFX.sip()], ['nail', 2, 1.4, S => S.SFX.nail()],
   // every step_* and land_* is a real recording now: tools/bake_walk_steps.py
-  ['serve', 1, 2, S => S.SFX.serve()], ['coins', 2, 3.5, S => S.SFX.coins()], ['jump', 2, .6, S => S.SFX.jump()],
+  ['serve', 1, 2, S => S.SFX.serve()], ['jump', 2, .6, S => S.SFX.jump()],
   ['gust_in', 2, 6.5, S => S.SFX.gust(1, true)], ['gust_out', 2, 6.5, S => S.SFX.gust(1, false)],
   ['beam', 3, 3.5, S => S.SFX.beam()], ['owl_near', 2, 3.5, S => S.SFX.owl(true)], ['owl_far', 2, 3.5, S => S.SFX.owl(false)],
   ['creak_small', 3, 1.2, S => S.SFX.creakSmall()], ['crackle', 10, .3, S => S.SFX.crackle(1)],
-  ['whistle', 1, 3.5, S => S.SFX.whistle()], ['chime', 1, 2.5, S => S.SFX.chime()], ['purr', 1, 5, S => S.SFX.purr()],
+  ['whistle', 1, 3.5, S => S.SFX.whistle()], ['purr', 1, 5, S => S.SFX.purr()],
   ['mrrp', 2, 1.5, S => S.SFX.meow('mrrp')], ['meow', 2, 1.8, S => S.SFX.meow('meow')], ['meow_long', 2, 2.4, S => S.SFX.meow('long')],
-  ['blip', 3, .4, S => S.SFX.voice(440)], ['ding', 1, 2.5, S => S.SFX.ding()], ['munch', 3, 1, S => S.SFX.munch()],
+  ['munch', 3, 1, S => S.SFX.munch()],
   ['scribble', 2, .8, S => S.SFX.scribble()], ['squeak', 3, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 2400 + Math.random() * 900, q: 1.6, vol: .045, buf: 'white', verb: .03 })],
 ['flip', 2, .8, S => S.SFX.flip()],
   ['page_up', 2, 1, S => S.SFX.page(false)], ['page_down', 2, 1, S => S.SFX.page(true)], ['faint', 1, 6, S => S.SFX.faint()],
   ['owl_hoot', 2, 3.5, S => S.owlHoot(1)], ['wolf', 2, 8.5, S => S.wolfHowl(1)],
-  ['strike', 1, 5, S => S.tone({ freq: 392, dur: 2.2, type: 'sine', vol: .045, verb: .55 }) || S.tone({ freq: 784, dur: 1.2, type: 'sine', vol: .045 * .3, verb: .55 })],
   ['lap', 3, 1.3, S => S.noiseHit({ dur: .25 + Math.random() * .2, type: 'lowpass', freq: 500 + Math.random() * 300, vol: .035, buf: 'brown', verb: .12 })],
 ];
-for (const [i, f] of [1568, 1760, 2093, 2349, 2637].entries())
-  LIST.push(['windchime' + i, 1, 3.5, S => S.tone({ freq: f, dur: 1.5, vol: .03, verb: .45, a: .002 })]);
-
-// The game-feel notes shared by every minigame: comboNote(n, perfect), jackpotSound, the shovel's toss and the clear-section
-// quarters. 2.0 rings them as a soft music box: 1.0 climbed in whole tones on a triangle with a fifth over it, which
-// Christian heard as creepy. Each combo climbs the C major pentatonic from C5 (capped two octaves up) as a sine bell with
-// a faint octave; a perfect adds a sparkle an octave up; the quarters ring C E G.
-const PENT = [0, 2, 4, 7, 9];
-for (let n = 0; n <= 14; n++) for (const perfect of [false, true])
-  LIST.push([(perfect ? 'combop' : 'combo') + n, 1, 1, S => { const k = Math.min(n, 10), f0 = 523.25 * Math.pow(2, (PENT[k % 5] + 12 * Math.floor(k / 5)) / 12);
-    S.tone({ freq: f0, dur: .42, type: 'sine', vol: .085, verb: .12, a: .003 }); S.tone({ freq: f0 * 2, dur: .2, type: 'sine', vol: .022, verb: .1, a: .002 });
-    if (perfect) S.tone({ t: .07, freq: f0 * 2, dur: .38, type: 'sine', vol: .04, verb: .2, a: .003 }); }]);
-LIST.push(['jackpot', 1, 1.2, S => [784, 988, 1175, 1568, 1976].forEach((fq, i) => S.tone({ t: i * .06, freq: fq, dur: .5, type: 'sine', vol: .07, verb: .3, a: .003 }))]);
-for (let q = 1; q <= 3; q++)
-  LIST.push(['quarter' + q, 1, 1, S => [523.25, 659.25, 784].slice(0, q).forEach((fq, i) => S.tone({ t: i * .07, freq: fq, dur: .4, type: 'sine', vol: .06, verb: .2, a: .003 }))]);
 LIST.push(['thock', 1, .4, S => S.tone({ freq: 150, to: 90, dur: .14, type: 'triangle', vol: .09 })]);
 LIST.push(['shovel_toss', 1, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 1200, q: .8, vol: .08, buf: 'white' })]);
 // 1.0 startScoop: the blade biting in (heavier in deep snow) and the steel edge scraping; deep = the snow level under the blade

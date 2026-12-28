@@ -17,7 +17,15 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var n: Dictionary = GameState.n
 	var was := {"gifts": g.gifts.duplicate(), "platter": g.get("platter"), "sel": n.get("sel"), "free": n.get("handsFree", false), "live": n.get("live", false)}
 	n["live"] = true
+	var before := Sfx.played.duplicate()
 	var fail: String = await _run(g, n)
+	if fail == "":
+		for cue in ["lp_cover", "lp_flip", "lp_take", "lp_return", "sleeve", "lp_insert", "lp_seat", "lp_spindle", "lp_takeoff",
+				"lp_unlock", "lp_lever", "needle", "lp_end", "lp_lift", "lp_park", "lp_power", "lp_brake",
+				"hold_bed_lp_motor", "hold_bed_lp_groove"]:
+			if int(Sfx.played.get(cue, 0)) <= int(before.get(cue, 0)):
+				fail = "missing record player sound: " + cue
+				break
 	Engine.time_scale = 1.0
 	if _v.browsing or _v.deck.open:
 		_v._close()
@@ -93,6 +101,8 @@ func _run(g: Dictionary, n: Dictionary) -> String:
 	_v.use_shelf(_p)
 	if not _v.browsing or not GameState.ui_open:
 		return "E at the shelf did not lean in"
+	_press("right")
+	_press("left")
 	for i in 3:
 		await get_tree().process_frame
 	_press("ui_cancel")

@@ -102,12 +102,9 @@ func _wish(eye: Basis) -> void:
 	falls.clear()
 	fall(-eye.z * 60.0 - eye.x * 16.0 * side + eye.y * 9.0, -eye.z * 60.0 + eye.x * 14.0 * side - eye.y * 4.0, 1.1, 2.6)
 	var text := grant()
-	for i in 3:
-		get_tree().create_timer(0.25 + i * 0.14).timeout.connect(func(): Sfx.play("ding", null, 0.3, [1.0, 1.335, 1.587][i], "Ambience"))
 	get_tree().create_timer(0.7).timeout.connect(func(): _note(text))
 	if int(GameState.g.starsSeen) == RECORD:
 		get_tree().create_timer(2.4).timeout.connect(func():
-			Sfx.play("gift")
 			_note("Ada's record! Fifteen shooting stars from the porch."))
 
 

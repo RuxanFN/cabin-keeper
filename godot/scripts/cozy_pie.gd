@@ -106,8 +106,6 @@ func press(down: bool) -> void:
 	if g != "miss":
 		hitm[int(near)] = 1
 		sparks(p.x, p.y, 6, 44.0, [P.gold, P.butter, P.white] if g == "perfect" else [P.sage, P.cream], 0.4)
-		if Sfx.is_node_ready():
-			Sfx.combo(mini(crimp.size(), 12), g == "perfect")
 
 
 func rim(ang: float, k: float) -> Vector2:

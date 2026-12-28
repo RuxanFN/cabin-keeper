@@ -78,7 +78,7 @@ static func give(it: Dictionary) -> void:
 	var k := "togo" if it.has("stock") else "food"
 	pile(k).append(it.id if k == "togo" else {"id": it.id, "left": MOUTHFULS, "line": it.line})
 	GameState.save_game()
-	Sfx.play("pickup")
+	Sfx.play("cup_lift" if HOLD[it.id].by == "mug" else "pickup")
 	var h := inst._hands()
 	h.select_slot(k)
 	h.held_key = "~"   # Hands._process sees a different key and builds again

@@ -20,7 +20,7 @@ func run(host: Node, _player: Node3D) -> String:
 	if mb < 0 or AudioServer.get_bus_send(mb) != "SFX":
 		return "audio: the Muffled bus is missing or does not feed SFX"
 	var keep: Dictionary = GameState.settings.duplicate()
-	for pair in [["music", "Music"], ["amb", "Ambience"], ["sfx", "SFX"]]:
+	for pair in [["music", "Music"], ["amb", "Ambience"], ["sfx", "SFX"], ["menu_vol", "UI"]]:
 		GameState.settings[pair[0]] = 0.0
 		Sfx.apply_volumes()
 		if not AudioServer.is_bus_mute(AudioServer.get_bus_index(pair[1])):
@@ -29,14 +29,38 @@ func run(host: Node, _player: Node3D) -> String:
 		Sfx.apply_volumes()
 		if AudioServer.is_bus_mute(AudioServer.get_bus_index(pair[1])):
 			return "audio: %s at .5 is muted" % pair[0]
+	GameState.settings.sfx = 0.0
+	Sfx.apply_volumes()
+	if not AudioServer.is_bus_mute(AudioServer.get_bus_index("UI")):
+		return "audio: effects mute must also silence the menus"
+	Sfx.play("ui_card", null, 0.0)
+	var clicks := int(Sfx.played.get("ui_press", 0))
+	Sfx.play("ui_press", null, 0.0)
+	if Sfx.played.get("ui_press", 0) != clicks:
+		return "audio: a tab and the pause menu clicked together"
 	GameState.settings = keep
 	Sfx.apply_volumes()
+	for retired in ["jackpot", "combo0", "combop0", "quarter1", "ding", "coins", "gift", "arc_win", "five_stars"]:
+		if Sfx.index.has(retired):
+			return "audio: retired reward sound " + retired
 	if Sfx.index.size() < 50:
 		return "audio: baked index has %d sounds" % Sfx.index.size()
 	for name in Sfx.index:
 		for i in int(Sfx.index[name]):
-			if not load(Sfx.file(name, i) if not String(name).ends_with("_loop") else Sfx.BAKED + name + ".wav") is AudioStream:
+			if not load(Sfx.file(name, i)) is AudioStream:
 				return "audio: %s_%d does not load" % [name, i]
+	for kind in ["sedan", "wagon", "pickup", "hatch", "taxi", "plow"]:
+		var motor := TrafficMotor.new(kind)
+		var clip := motor.stream as AudioStreamWAV
+		motor.rev(0.0, 7.0)
+		var idle := motor.pitch_scale
+		motor.rev(7.0, 7.0)
+		var faster := motor.pitch_scale > idle
+		motor.free()
+		if not clip or clip.loop_mode != AudioStreamWAV.LOOP_FORWARD or not faster:
+			return "audio: %s motor is missing, unlooped or flat" % kind
+	if not load("res://assets/sfx/car/motor_keeper.wav") is AudioStreamWAV:
+		return "audio: missing wagon exhaust"
 	if Sfx.pads.size() < 130:
 		return "audio: the generated sounds' index has %d" % Sfx.pads.size()
 	for h in Sfx.HOLDS:
@@ -150,7 +174,10 @@ func run(host: Node, _player: Node3D) -> String:
 	for sound in ["loop_bonfire", "loop_soup", "loop_fryer", "loop_grill", "loop_bakery", "loop_heater", "loop_street", "loop_sleet"]:
 		if not ResourceLoader.exists(Sfx.PADS + sound + ".wav"):
 			return "audio: no " + sound
-	for sound in ["knock_shy", "knock_loud", "knock_tune", "crash_hard", "fry_basket", "laugh_f", "laugh_m", "ui_press", "bear_huff", "yeti_hum"]:
+	for sound in ["knock_shy", "knock_loud", "knock_tune", "crash_hard", "fry_basket", "laugh_f", "laugh_m", "ui_press",
+			"dash_relay", "seat_sink", "gear_catch", "dash_switch", "dash_bump", "door_frost",
+			"ui_switch", "ui_dial", "ui_card", "ui_book", "ui_wood", "ui_stop", "cup_wave", "cup_set", "cup_lift", "cup_spill",
+			"warm_hands", "wool_move", "warm_sigh", "cool_spoon", "ledger_pay", "extra_tip", "friend_bell", "ledger_sign", "bear_huff", "yeti_hum"]:
 		if int(Sfx.index.get(sound, 0)) < 2:
 			return "audio: %s has %d takes" % [sound, int(Sfx.index.get(sound, 0))]
 	Sfx.bed("fryer", Vector3.ZERO)

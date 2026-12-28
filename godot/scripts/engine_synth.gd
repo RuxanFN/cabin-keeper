@@ -1,15 +1,15 @@
 class_name EngineSynth
 extends Node3D
 ## The engines of the keeper's wagon and the lake boat. The wagon (`wagon`): a 1980s V8, seven loops Kevin made in Codex
-## (car/wagon_<rpm>.wav, 2026-12-24), one per rev, so the throttle only changes how loud they are. The boat: a soft six,
-## synthesised offline by tools/bake_engine.py, steady loops at six revs, each on the throttle and off it
+## (car/wagon_<rpm>.wav) plus a throttle-sensitive exhaust layer. The outboard blends idle, cruise and high-speed
+## recordings into six loop pairs, each on the throttle and off it
 ## (car/eng_<rpm>_<on|off>.wav). The two loops nearest the real revs play, pitched by real rpm
 ## / loop rpm (so never past ~1.5x, no tape sound), crossfaded by rpm and by throttle. Wind (car/wind.wav) rises with
 ## speed. drive_car sets `rpm` (0 idle .. 1 redline), `thr`, `on` (0..1 running) and `speed` (m/s) each frame.
 ## shortcut: the loops are baked as heard from the cab; the chase view hears the same. Bake an outside set if it matters.
 
 const SND := "res://assets/sfx/car/"
-const RPM := [800.0, 1300.0, 2000.0, 2900.0, 4000.0, 5200.0]   ## must match LOOP_RPM in bake_engine.py
+const RPM := [800.0, 1300.0, 2000.0, 2900.0, 4000.0, 5200.0]   ## outboard loop speeds
 const WAGON := [700.0, 1050.0, 1500.0, 2000.0, 2600.0, 3400.0, 4500.0]
 const WAGON_DB := [[-7.5, -2.9], [-1.0, 1.3]]   ## idle, redline: [off, on] the throttle; as loud as the six was there
 const FAR := 6.0          ## unit size: how loud it carries to the chase camera, 7 m off
@@ -29,15 +29,19 @@ var inside := false:   ## heard from the driver's seat
 		for p in _on + _off:
 			p.unit_size = CAB_ENGINE if v else FAR
 		_wind.unit_size = CAB_NOISE if v else FAR
+		if _exhaust:
+			_exhaust.unit_size = CAB_NOISE if v else FAR
 
 var _on: Array[AudioStreamPlayer3D] = []
 var _off: Array[AudioStreamPlayer3D] = []
 var _wind: AudioStreamPlayer3D
+var _exhaust: AudioStreamPlayer3D
 var _t := 0.0
 
 
 func _ready() -> void:
 	if wagon:
+		_exhaust = _loop("motor_keeper")
 		for r in WAGON:
 			_on.append(_loop("wagon_%d" % int(r)))
 	else:
@@ -88,6 +92,8 @@ func _process(dt: float) -> void:
 			continue
 		_mix(_on[j], on * w[j] * sqrt(_t), pitch)
 		_mix(_off[j], on * w[j] * sqrt(1.0 - _t), pitch)
+	if wagon:
+		_mix(_exhaust, on * (0.14 + 0.25 * _t), lerpf(0.7, 1.62, up))
 	var sp := clampf(speed / 15.0, 0.0, 1.0)
 	_mix(_wind, sp * sp * 1.4, 1.0)
 

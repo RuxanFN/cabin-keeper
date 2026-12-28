@@ -202,7 +202,7 @@ func row_at(from: Vector3, dir: Vector3) -> int:
 func select(i: int) -> void:
 	page.sel = posmod(i, place.items.size())
 	page.said = ""
-	Sfx.play("tick")
+	Sfx.play("ui_hover")
 	_draw_page(RES)
 
 
@@ -252,7 +252,6 @@ func order(i: int) -> bool:
 
 func _hand_over(it: Dictionary) -> void:
 	GameState.g.coins = int(GameState.g.coins) - int(it.price)
-	Sfx.play("coins")
 	if place == Menus.PLACES.burger or place == Menus.PLACES.diner:
 		Sfx.play("order_bell")
 	if it.id == "popcorn":

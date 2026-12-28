@@ -97,7 +97,7 @@ func scoop() -> bool:
 	hold = 0.0
 	_let_go = false
 	_keeper.hands.extra = "snowball"
-	Sfx.play("shovel_scrape", null, 0.35, 1.7)
+	Sfx.play("snow_pack", null, 0.49)
 	return true
 
 
@@ -315,6 +315,17 @@ func _land(ray: Dictionary, b: Dictionary) -> void:
 		tr.plough(Vector2(at.x, at.z), Vector2(at.x, at.z), 0.05)   # snow on snow: only a dent
 	else:
 		_mark(ray.collider, at, normal, LASTS["in" if _indoors(at) else "out"])
+		var surface := String(ray.collider.get_path()).to_lower()
+		var glass := "glass" in surface or "window" in surface
+		for frost in get_tree().get_nodes_in_group("frost"):
+			for pane in frost.panes:
+				var local: Vector3 = pane.m.to_local(at)
+				if absf(local.z) < 0.24 and absf(local.x) < pane.w * 0.5 and absf(local.y) < pane.h * 0.5:
+					glass = true
+		if glass:
+			Sfx.play("glass_hit", at, 0.41)
+		elif _indoors(at) or "wood" in surface or "cabin" in surface or "door" in surface or "dock" in surface:
+			Sfx.play("wood", at, 0.34, 0.87)
 	if b.from == _keeper:
 		_cat(at)
 	elif is_instance_valid(b.from) and b.from is Guest and _rng.randf() < 0.5:
@@ -340,6 +351,7 @@ func _hit_person(p: Guest, at: Vector3, v: Vector3) -> void:
 	hit = {"on": "person", "at": at}
 	var n := -v.normalized()
 	_burst(at, n)
+	Sfx.play("coat_swish", at, 0.5, 0.78)
 	var core := p.global_position
 	var out := Vector3(at.x - core.x, 0, at.z - core.z).normalized()
 	_mark(p.torso, Vector3(core.x, at.y, core.z) + out * 0.17 * p.global_basis.get_scale().y, out if out != Vector3.ZERO else n, LASTS.body, 0.7)
@@ -378,6 +390,7 @@ func throw_back(p: Guest) -> void:
 
 
 func _hit_keeper(b: Dictionary) -> void:
+	Sfx.play("coat_swish", null, 0.48, 0.8)
 	hit = {"on": "keeper", "at": _keeper.global_position}
 	var cam: Camera3D = _keeper.cam
 	_burst(cam.global_position - cam.global_basis.z * 0.9 - Vector3.UP * 0.3, -(b.v as Vector3).normalized())

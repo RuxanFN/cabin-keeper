@@ -6,7 +6,6 @@ extends Node3D
 ## up. The constellations ride the turning sky with the stars (same pole and turn as shaders/sky.gdshader): swing one close in
 ## the eyepiece and it starts to show; hold it centred for 1.1 s and it is found (`g.consts[key]` = the night, saved), its lines
 ## draw in. Cloud hides them; so does daylight. The notebook's star pages are the notebook PR's.
-## shortcut: no found-it chime (the audio PR), the "whole sky" pop-up is a note; no `starPages` in the notebook until it exists.
 
 const AT := Vector3(-3.1, 0, 7.9)
 const FOV := 16.0                                 ## SCOPE_FOV

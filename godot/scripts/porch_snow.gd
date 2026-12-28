@@ -505,8 +505,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	_last_area = area
 	measure_clear()
 	var f: float = clear_area[area]
-	if f - f0 > 0.001:   # each bite that clears ground rings a little higher as the section comes clear (1.0 comboNote)
-		Sfx.combo(roundi(f * 8.0))
+	if f - f0 > 0.001:
 		bar.bump(f - f0)
 		_bite_t = Time.get_ticks_msec() / 1000.0
 	var ms := _milestones()
@@ -518,13 +517,11 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		ms[area] = q   # a quarter, half, three quarters of this section
 		_note("%s (%s %d%% clear)" % [["", "A quarter clear", "Halfway there", "Nearly done"][q], area.capitalize(), roundi(f * 100.0)])
 		bar.bump(0.0, ["", "A quarter clear", "Halfway there", "Nearly done"][q])
-		Sfx.play("quarter%d" % q)   # 1.0 rings 659, 784, 988 Hz, one note more per quarter
 	if q == 4 and int(ms[area]) < 4:
 		ms[area] = 4   # this section is done
 		_coins(2)
 		_note("The %s is clear. (100%%)" % area)
 		bar.bump(0.0, area.capitalize() + " clear!")
-		Sfx.combo(8, true)   # 1.0 comboNote(8, perfect), and the two coins fly up
 		for k in cells:
 			if k.area == area:
 				_fill(k, "lv", SNOW_BARE)   # the last specks go with it
@@ -537,7 +534,6 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		var first: bool = not n.get("clearPaid", false)
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
-		Sfx.jackpot()
 		bar.bump(0.0, "All clear")
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
 		Quests.event("clear")

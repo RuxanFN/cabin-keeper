@@ -124,12 +124,15 @@ static func talk(g: Guest) -> bool:
 		script = S.done.duplicate(true)
 		done = func():
 			GameState.g.coins = int(GameState.g.coins) + int(S.pay)
+			if S.pay > 0:
+				Sfx.play("ledger_pay", null, 0.85)
 			g.face.emote("happy", 4.0)
 			q.s = int(q.s) + 1
 			q.prog = 0
 			q.night = GameState.g.night
 			if q.s >= steps.size():
 				q.st = "done"
+				Sfx.later(0.58, "friend_bell")
 				GameState.g.get_or_add("friends", {})[key] = GameState.g.night
 				_note("QUESTLINE COMPLETE: %s. %s counts you as a friend now." % [Q.QUESTS[key].name, d.name])
 			else:

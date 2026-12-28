@@ -388,7 +388,6 @@ func _pay():
 	paid = randi_range(PAY.x, PAY.y)
 	GameState.g.coins += paid
 	GameState.g["liftDay"] = DriveSeed.day()
-	Sfx.play("coins")
 	get_tree().call_group("hud", "note", "+%d coins: a lift for %s." % [paid, who.name])
 	Quests.event("lift", {"key": who.key})
 	GameState.save_game()

@@ -25,6 +25,7 @@ var _fall := 0.0     ## fastest downward speed since leaving the floor
 var _space_held := false
 var dip := 0.0       ## m the knees give, springing off and landing: the body (KeeperBody), the view and the hands sink by it
 var _dip_v := 0.0
+var _run_steps := 0
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var still := false      ## feet planted: your hands are at work over the pot (Cooking._pot_view)
 var zoom := 1.0        ## closes the view in while something in hand needs a near look (Cooking._lean_in)
@@ -80,6 +81,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k * (-1.0 if GameState.settings.get("invY", false) else 1.0), -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
+		Sfx.play("coat_swish", null, 0.18)
 	elif e.is_action_pressed("interact") and _target:
 		get_viewport().set_input_as_handled()   # so a car that takes you in doesn't see this same E and put you out
 		_target.interact(self)
@@ -133,6 +135,7 @@ func _physics_process(dt: float) -> void:
 		velocity.y = Gait.JUMP   # 1.0 Space
 		_dip_v = 0.7
 		Sfx.jump(global_position)
+		Sfx.play("coat_swish", null, 0.22)
 	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
 	var sdt := minf(dt, 1.0 / 30.0)   # sped-up time takes steps so long that the spring would blow up
 	_dip_v += (-DIP_K * dip - DIP_C * _dip_v) * sdt
@@ -144,6 +147,8 @@ func _physics_process(dt: float) -> void:
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open or still else Input.get_vector("left", "right", "forward", "back")
 	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
+	if not running or dir == Vector2.ZERO:
+		_run_steps = 0
 	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
 	rotation.z = 0.0
@@ -160,6 +165,12 @@ func _physics_process(dt: float) -> void:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
 				Sfx.step(global_position, crouch > 0.5, running)
+				if running:
+					_run_steps += 1
+					if _run_steps % 5 == 1:
+						Sfx.play("coat_swish", null, 0.11)
+					if _run_steps % 12 == 9 and Sfx.outdoors():
+						Sfx.play("cold_breath", null, 0.17)
 	else:   # settle to the nearest rest phase (2 TAU, where sin(bob) and cos(bob / 2) repeat); decaying to 0 replayed every step of a long walk
 		var rest := snappedf(bob, TAU * 2.0)
 		bob = rest + (bob - rest) * pow(0.02, dt)

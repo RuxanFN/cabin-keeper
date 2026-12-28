@@ -12,7 +12,6 @@ const FLOW := 4.0        ## litres a second: empty to full in about 12 s
 const PER_COIN := 2.0    ## litres a coin buys
 const FILLER := Vector3(0.9, 0.88, 1.56)   ## the wagon's filler cap in car space (right rear quarter; car +X is its outside)
 const HOSE := 2.6        ## how far the hose reaches from the pump to the filler, in metres
-const GALLON := 3.785    ## the old pump dings each gallon
 const SIDE := {"A": 1.0, "B": -1.0}   ## which way each pump's hose hangs (model x)
 
 var _usable := {}        ## key -> Usable
@@ -242,9 +241,7 @@ func _process(dt: float) -> void:
 		_pumped += l
 		GameState.g["carFuel"] = minf(1.0, _fuel() + l / TANK_L)
 		if int(_pumped) > int(before):
-			Sfx.play("tick", _out(_key), 0.5)
-		if int(_pumped / GALLON) > int(before / GALLON):
-			Sfx.play("ding", _out(_key), 0.45)
+			Sfx.play("lp_lever", _out(_key), 0.5)
 		_show(_key, _pumped, _paid)
 	if stop != "":
 		_finish(stop)
@@ -255,8 +252,6 @@ func _finish(why: String) -> void:
 	_key = ""
 	_nozzle_home(key)
 	Sfx.play("thock", _out(key), 0.8)
-	if _paid > 0:
-		Sfx.play("coins", _out(key), 0.6)
 	var tail: String = {"full": " The tank is full.", "broke": " Out of coins."}.get(why, "")
 	get_tree().call_group("hud", "note", "Filled up: %.1f L for %d coin%s.%s" % [_pumped, _paid, "" if _paid == 1 else "s", tail])
 	qa_fills += 1

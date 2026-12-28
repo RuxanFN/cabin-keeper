@@ -110,9 +110,7 @@ func _fire(least: float) -> bool:
 
 func _give_me(k: String, left: int, q: String) -> void:
 	GameState.n["treat"] = {"k": k, "left": left, "q": q}
-	Sfx.play("pickup")
-	if q == "perfect":
-		Sfx.jackpot()
+	Sfx.play("cup_lift" if k == "coffee" else "pickup")
 
 
 func _head(q: String) -> String:
@@ -427,7 +425,6 @@ func _process(dt: float) -> void:
 		n["breadT"] = float(n.get("breadT", 0.0)) + dt / RISE
 		if n.breadT >= 1.0:
 			n["bread"] = "risen"
-			Sfx.play("ding")
 			note("The bread dough has doubled. Score it at the counter.")
 	var rising: bool = n.get("bread", "") != "" and GameState.has_up("bread")
 	if rising and _bowl == null:

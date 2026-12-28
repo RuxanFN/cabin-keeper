@@ -434,7 +434,6 @@ func _reel(dt: float) -> void:
 		failed.emit("snap")
 		return
 	if slack > 2.2:
-		Sfx.play("aw")
 		stop("SLIPPED THE HOOK. Keep your rod tip over the fish.")
 		failed.emit("slack")
 		return
@@ -513,7 +512,6 @@ func land_find() -> void:
 ## The name and the fanfare, once you have seen what it is.
 func _announce(text: String) -> void:
 	get_tree().create_timer(NAME_AFTER).timeout.connect(func():
-		Sfx.jackpot()
 		_note(text))
 
 

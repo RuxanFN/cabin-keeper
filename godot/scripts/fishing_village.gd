@@ -282,7 +282,6 @@ func sell_catch() -> void:
 	var c := Pond.pail_value(false)
 	Pond.bag().clear()
 	pond._sold(n, c)
-	Sfx.play("gift")
 	get_tree().call_group("hud", "note", "Sold %d fish at the hatch for %d coins." % [n, c])
 
 

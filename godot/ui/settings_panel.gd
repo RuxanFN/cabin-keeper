@@ -9,12 +9,13 @@ signal replay_tutorial
 
 const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"music": ["Music", 0.0, 1.0, 0.05, "pct"], "amb": ["Ambience", 0.0, 1.0, 0.05, "pct"], "sfx": ["Effects", 0.0, 1.0, 0.05, "pct"],
+	"menu_vol": ["Menu sounds", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 	"hud": ["HUD size", 0.75, 1.5, 0.05, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx", "menu_vol"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -47,7 +48,9 @@ func _init() -> void:
 		_build_pane(t)
 	add_child(PixelUi.gap(3))
 	_back_btn = MenuBtn.quiet("Back")
-	_back_btn.pressed.connect(func(): back.emit())
+	_back_btn.pressed.connect(func():
+		Sfx.play("ui_back")
+		back.emit())
 	add_child(_back_btn)
 	show_tab("audio")
 
@@ -85,7 +88,9 @@ func _build_tabs() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.theme_type_variation = "PxTab"
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.pressed.connect(show_tab.bind(t[0]))
+		b.pressed.connect(func():
+			Sfx.play("ui_card")
+			show_tab(t[0]))
 		row.add_child(b)
 		_tab_btns[t[0]] = b
 	add_child(PixelUi.gap(1))
@@ -183,6 +188,7 @@ func _text_row() -> Control:
 	show.call()
 	b.pressed.connect(func():
 		GameState.settings["text"] = (int(GameState.settings.get("text", 0)) + 1) % PixelUi.TEXT_SIZES.size()
+		Sfx.play("ui_wood")
 		show.call()
 		PixelUi.refresh()
 		settings_changed.emit("text"))
@@ -203,6 +209,7 @@ func _slider_row(key: String) -> Control:
 	_outputs[key] = out
 	_sliders[key] = s
 	s.changed.connect(func(v):
+		var changed_value := not is_equal_approx(float(v), _value(key))
 		GameState.settings[key] = roundi(v) if Quality.ITEMS.has(key) else v
 		if key == "gfx":
 			Quality.follow_preset()
@@ -215,7 +222,11 @@ func _slider_row(key: String) -> Control:
 			Quality.apply(get_tree())
 		elif key == "fps":
 			Quality.display()
-		settings_changed.emit(key))
+		settings_changed.emit(key)
+		if key in ["menu_vol", "sfx"]:
+			Sfx.apply_volumes()
+		if changed_value:
+			Sfx.play("ui_dial", null, 1.0, 0.92 + 0.16 * s._p()))
 	var row := _row(def[0], s, out)
 	_paint(key)
 	return row
@@ -265,7 +276,9 @@ func _paint(key: String) -> void:
 func _toggle_row(label: String, getter: Callable, setter: Callable) -> Control:
 	var t := TToggle.new()
 	t.on = getter.call()
-	t.toggled_to.connect(func(on): setter.call(on))
+	t.toggled_to.connect(func(on):
+		Sfx.play("ui_switch", null, 1.0, 1.08 if on else 0.89)
+		setter.call(on))
 	PixelUi.fit(t, Vector2(25, 11))
 	return _row(label, t)
 
@@ -361,6 +374,8 @@ class TSlider extends Control:
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if _drag and not e.pressed:
+				Sfx.play("ui_stop")
 			_drag = e.pressed
 			grab_focus()
 			if e.pressed:

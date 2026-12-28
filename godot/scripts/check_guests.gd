@@ -334,8 +334,11 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "a fed guest took a second bowl"
 	if a.state != "fed" or not a.needs.food.done or a.lap == null:
 		return "after a bowl: state %s, food done %s, bowl in lap %s" % [a.state, a.needs.food.done, a.lap]
+	var mugs := int(Sfx.played.get("cup_set", 0))
 	if not a.receive("cocoa") or not a.needs.cocoa.done:
 		return "the cocoa was not taken"
+	if a.receive("cocoa") or int(Sfx.played.get("cup_set", 0)) != mugs + 1:
+		return "cocoa should sound once, only when accepted"
 	b.avoid = {"key": "onion", "word": "onions", "dishes": ["soup"]}
 	if not b.receive("stew", {"dish": "stew", "tier": "plain", "ings": ["onion", "turnip"]}) or not b.allergic or b.liked:
 		return "the allergic guest: allergic %s liked %s" % [b.allergic, b.liked]

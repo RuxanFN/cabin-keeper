@@ -55,7 +55,6 @@ func _ready() -> void:
 	settings_panel = SettingsPanel.new()
 	_column(_settings).add_child(settings_panel)
 	settings_panel.back.connect(show_main)
-	settings_panel.back.connect(func(): Sfx.play("ui_back"))
 	settings_panel.settings_changed.connect(func(_k): pass)
 	_settings_btn.pressed.connect(func(): show_tab("audio"))
 	show_main()
@@ -115,6 +114,7 @@ func open() -> void:
 	if is_open:
 		return
 	is_open = true
+	Sfx.play("ui_book")
 	_kick.text = ("NIGHT %d · %s" % [int(GameState.g.get("night", 1)), NightClock.clock_text()]).to_upper()   # `Paused · ` + #clockT
 	visible = true
 	GameState.ui_open = true
@@ -143,6 +143,7 @@ func close() -> void:
 	if guide.is_open:   # the Guide page goes with the menu
 		guide.close()
 	is_open = false
+	Sfx.play("ui_stop", null, 1.1, 0.85)
 	visible = false
 	GameState.save_settings()
 	GameState.ui_open = false
@@ -154,6 +155,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not e.is_action_pressed("ui_cancel"):
 		return
 	if is_open and _settings.visible:
+		Sfx.play("ui_back")
 		show_main()
 	elif is_open:
 		close()
