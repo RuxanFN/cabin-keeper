@@ -148,7 +148,6 @@ func _ready() -> void:
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, b)
 			AudioServer.set_bus_send(i, "Master")
-	AudioServer.set_bus_volume_db(0, linear_to_db(0.9))   # 1.0's master gain
 	_room_buses()
 	if Boot.is_curtain():   # only the buses: the splash's sound and the train's whistle play on them
 		apply_volumes()
@@ -278,7 +277,9 @@ func apply_volumes() -> void:
 		var i := AudioServer.get_bus_index(b)
 		AudioServer.set_bus_mute(i, vols[b] <= 0.001)
 		AudioServer.set_bus_volume_db(i, _db(vols[b]))
-	AudioServer.set_bus_mute(0, _silent_run())   # dev runs (-- --mute, --qa-*, --shots, --perf-*) make no noise
+	var master := float(s.get("master_vol", 1.0))
+	AudioServer.set_bus_volume_db(0, _db(master * 0.9))   # Keep the original mix at 100%.
+	AudioServer.set_bus_mute(0, master <= 0.001 or _silent_run())   # dev runs (-- --mute, --qa-*, --shots, --perf-*) make no noise
 
 
 static func _silent_run() -> bool:

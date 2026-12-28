@@ -8,6 +8,7 @@ signal back
 signal replay_tutorial
 
 const SLIDERS := {   ## key: [label, min, max, step, kind]
+	"master_vol": ["Master", 0.0, 1.0, 0.05, "pct"],
 	"music": ["Music", 0.0, 1.0, 0.05, "pct"], "amb": ["Ambience", 0.0, 1.0, 0.05, "pct"], "sfx": ["Effects", 0.0, 1.0, 0.05, "pct"],
 	"menu_vol": ["Menu sounds", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
@@ -15,7 +16,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"hud": ["HUD size", 0.75, 1.5, 0.05, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx", "menu_vol"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -225,7 +226,7 @@ func _slider_row(key: String) -> Control:
 		elif key == "fps":
 			Quality.display()
 		settings_changed.emit(key)
-		if key in ["menu_vol", "sfx"]:
+		if key in ["master_vol", "menu_vol", "sfx"]:
 			Sfx.apply_volumes()
 		if changed_value:
 			Sfx.play("ui_dial", null, 1.0, 0.92 + 0.16 * s._p()))

@@ -20,6 +20,14 @@ func run(host: Node, _player: Node3D) -> String:
 	if mb < 0 or AudioServer.get_bus_send(mb) != "SFX":
 		return "audio: the Muffled bus is missing or does not feed SFX"
 	var keep: Dictionary = GameState.settings.duplicate()
+	GameState.settings.master_vol = 0.0
+	Sfx.apply_volumes()
+	if not AudioServer.is_bus_mute(0):
+		return "audio: master at zero should mute all sounds"
+	GameState.settings.master_vol = 0.5
+	Sfx.apply_volumes()
+	if AudioServer.is_bus_mute(0) != Sfx._silent_run() or not is_equal_approx(AudioServer.get_bus_volume_db(0), linear_to_db(0.45)):
+		return "audio: master at half should halve the original gain and respect muted runs"
 	for pair in [["music", "Music"], ["amb", "Ambience"], ["sfx", "SFX"], ["menu_vol", "UI"]]:
 		GameState.settings[pair[0]] = 0.0
 		Sfx.apply_volumes()
