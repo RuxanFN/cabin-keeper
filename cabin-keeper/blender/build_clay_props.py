@@ -1048,7 +1048,6 @@ def stump(p):   # the old round everything is split on. Its top is flat at .555:
     c.P(d, lambda x, y, z: mix(bark_tone('', z, x, y), 0x7F8A55, .5 * ss(noise(x, y, z, 7) + .6 * noise(x, y, z, 37) + .4 * noise(x, y, z, 90) + ss(.2 - z, 0, .3), .75, 1.15)), (-.55, .55, -.55, .55, -.06, T), .008)
     rs = np.random.default_rng(4)
     for k in range(9): a, r = rs.uniform(0, tau), rs.uniform(.42, .60); c.box((r * math.cos(a), r * math.sin(a), .0), (.055, .022, .012), 0xD9AE76, .004)   # chips on the snow
-    for a, w, r in ((.95, .20, .40), (3.5, .24, .41), (4.75, .15, .38)): c.P(lambda x, y, z, a=a, w=w, r=r: ell(x, y, z, (r * math.cos(a), r * math.sin(a), 0), (w * 1.15, w * .95, .060)) - .016 * noise(x, y, z, 8), snow(), (r * math.cos(a) - w * 1.3, r * math.cos(a) + w * 1.3, r * math.sin(a) - w * 1.1, r * math.sin(a) + w * 1.1, -.06, .09), .05)
     t = p.part('StumpTop', 900, vox=.0042); bites = ((.10, .06, .5, .085), (-.12, .05, 1.1, .07), (.02, -.14, .15, .095), (-.05, -.03, 2.2, .06), (.15, -.07, 2.7, .05))
     def cut(x, y): return np.max([ss(L - np.abs((x - a) * math.cos(b) + (y - e) * math.sin(b)), 0, .015) * ss(.011 - np.abs(-(x - a) * math.sin(b) + (y - e) * math.cos(b)), 0, .010) for a, e, b, L in bites], 0)   # axe bites
     def top(x, y, z): return smax(np.hypot(x, y) - R + .024 - .010 * noise(x, y, z * 0, 7), np.abs(z - T + .012) - .012 + .008 * cut(x, y), .004)
