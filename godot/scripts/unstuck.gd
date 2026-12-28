@@ -15,7 +15,7 @@ static func go(tree: SceneTree) -> String:
 		return ""
 	var car := tree.get_first_node_in_group("player_car")
 	if car and car.driving:
-		return "The wagon is back where it last drove well." if car.unstuck() else "Give the wagon a moment."
+		return "The truck is back where it last drove well." if car.unstuck() else "Give the truck a moment."
 	if p.seated:
 		p.stand(p.global_position)   # the sled, the boats, the benches and the telescope all notice and let go
 	var to := _spot(p, car)
@@ -47,7 +47,7 @@ static func _spot(p: CharacterBody3D, car: Node3D) -> Vector3:
 	var far: Array = p.trail.duplicate()
 	if car:
 		for x in [-1.6, 1.6]:
-			far.append(car.to_global(Vector3(x, 0.15, 0.55)))
+			far.append(car.to_global(Vector3(x, 0.15, 0.75)))
 	far.sort_custom(func(a, b): return _flat(a, at) < _flat(b, at))
 	for s in far:
 		var g := ground(p, s)

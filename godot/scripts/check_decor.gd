@@ -273,7 +273,7 @@ func _car_paint_on(d: Decor, g: Dictionary) -> String:
 	for mi in InnDress.meshes(d.car().get_node("Model")):
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_surface_override_material(i) as StandardMaterial3D
-			if m and mi.mesh.surface_get_material(i) and mi.mesh.surface_get_material(i).resource_name == "CarPaintMustard":
+			if m and mi.mesh.surface_get_material(i) and mi.mesh.surface_get_material(i).resource_name == "CarPaintBlue":
 				hits += 1 if m.albedo_color.is_equal_approx(want) else 0
 	if hits < 3:   # the body, the hood and both doors
 		return "barn-red paint reached only %d of the car's painted surfaces" % hits
