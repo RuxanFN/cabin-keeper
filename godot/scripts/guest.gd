@@ -1265,7 +1265,7 @@ func need_done(k: String, quiet := false) -> bool:
 	return true
 
 
-## What the cooking and cocoa PRs call. `kind` is a dish key (soup, stew, porridge, chowder, fishstew) or "food" for a bowl;
+## What the cooking and cocoa PRs call. `kind` is a dish key (Recipes.RECIPES) or "food" for a bowl;
 ## cocoa, cookie, blanket, cat, music for the other wishes. `dish` (bowls): {dish, tier, ings, cold}. False when the guest
 ## cannot take it (not seated, asleep, already fed).
 func receive(kind: String, dish = null) -> bool:
@@ -1363,8 +1363,7 @@ func _bowl_at(h: float) -> void:   # h: the seat's height
 	person.add_child(lap)
 	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz) * (Treats.IN_LAP if plated else 1.0)
 	lap.position = Vector3(0, (h + 0.2) / sy, 0.3 / sz)
-	var col: int = D.DISHES.get(dish_key, D.DISHES.soup).color
-	lap_soup = Hands.tint_soup(lap, c(col))
+	lap_soup = Hands.fill_soup(lap, dish_key)
 	var own := lap.find_child("Spoon", true, false) as Node3D
 	if own:
 		own.visible = false   # the bowl model's own spoon: the guest eats with a loose one
@@ -1381,7 +1380,7 @@ func _make_spoon() -> void:
 		_make_fork()
 	else:
 		spoon = Hands.clone_item("Item_spoon")
-		spoon_blob = Hands.tint_soup(spoon, c(D.DISHES.get(dish_key, D.DISHES.soup).color))
+		spoon_blob = Hands.fill_soup(spoon, dish_key)
 	(elbows[1] as Node3D).add_child(spoon)
 	spoon_blob.visible = false
 	hand_side = signf(person.to_local(arms[1].global_position).x)

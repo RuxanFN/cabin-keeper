@@ -33,6 +33,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(_guest)
 	_guest.global_position = inn.to_global(Vector3(-0.4, 0, -1.2))
 	await _frames(3)
+	var dish_bad := _every_dish()
+	if dish_bad != "":
+		return dish_bad
 	# the shelves: every ingredient has a Usable, and a mix that is no recipe is turned down
 	for k in ["potato", "carrot", "onion", "turnip", "barley", "mushroom", "oats", "honey", "milk", "corn", "cream"]:
 		if not _c.ing_use.has(k) or _c.ing_use[k].is_empty():
@@ -173,6 +176,44 @@ func _frames(k: int) -> void:
 func _stand(at: Vector3) -> void:
 	_player.global_position = _inn.to_global(at)
 	_player.rotation.y = 0.0
+
+
+## Every dish: its basket, its place in the tables, its icons, and its own soup in the bowl, on the disc and with the loose pieces liquids.gd wants.
+func _every_dish() -> String:
+	var D := preload("res://data/guests_data.gd")
+	var was = GameState.g.get("up")
+	GameState.g["up"] = {}
+	for k in Recipes.RECIPES:
+		GameState.g.up[k] = 1
+	var bad := ""
+	var seen := {}
+	for k in Recipes.RECIPES:
+		var P: Dictionary = Recipes.RECIPE_PARTS[k]
+		if Recipes.basket_dish(P.core) != k or Recipes.basket_dish(P.core + [P.extra]) != k or not Recipes.can_add_ing(P.core.slice(0, 1), P.core[1]):
+			bad = "its basket makes %s" % Recipes.basket_dish(P.core)
+		elif not D.DISHES.has(k) or D.DISHES[k].color != Recipes.RECIPES[k].color or not D.LIKE_LINES.has(k) or D.DISH_PX.get(k) != Recipes.DISH_PX.get(k):
+			bad = "guests_data.gd does not know it"
+		elif [Recipes.DISH_PX[k], HudHotbar.DISH.get(k, "?")].any(func(i): return not ResourceLoader.exists("res://assets/px/%s.png" % i)):
+			bad = "it has no icon"
+		else:
+			var o := Hands.clone_item("Item_bowl")
+			var top := Hands.fill_soup(o, k)
+			var bits := Liquids._split((top.get_child(0) as MeshInstance3D).mesh)
+			var r: float = Liquids.KINDS.SoupTop.r
+			var box := top.mesh.get_aabb()
+			if seen.has(top.mesh):
+				bad = "it is served as %s" % seen[top.mesh]
+			elif absf(box.size.x - 2.0 * r) > 0.003 or absf(box.size.z - 2.0 * r) > 0.003:
+				bad = "its soup is %.3f m across, not %.3f" % [box.size.x, 2.0 * r]
+			elif bits.mid.size() < 15 or bits.mid.size() > 24:
+				bad = "%d pieces float in it" % bits.mid.size()
+			seen[top.mesh] = k
+			o.free()
+		if bad != "":
+			bad = "%s: %s" % [k, bad]
+			break
+	GameState.g["up"] = was if was != null else {}
+	return bad
 
 
 func _basket_empty() -> bool:

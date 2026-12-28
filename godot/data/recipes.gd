@@ -1,5 +1,7 @@
 class_name Recipes
 extends RefCounted
+## The last three (mushsoup, carrotsoup, onionsoup) are 2.0's own (Christian, 2026-12-27). A new dish also needs: its soup in blender/build_soups.py,
+## its rows in guests_data.gd (LIKE_LINES, AVOID, DISH_PX, DISHES) and upgrades_data.gd, THICK in soup_pot.gd, and its icons (tools/bake_*_icons.py).
 ## 1.0's recipe tables ("The inn: recipes, guests, upgrades" and "First-person hands" in cabin-keeper.html), copied as
 ## data with the 1.0 names, plus the small helpers 1.0 keeps beside them (unlockedRecipes, basketDish, canAddIng, dishTier).
 
@@ -9,6 +11,9 @@ const RECIPES := {
 	"porridge": {"name": "Honey porridge", "short": "Porridge", "items": ["some oats", "a jar of honey", "a jug of milk"], "color": 0xE8D6A8, "up": "porridge"},
 	"chowder": {"name": "Corn chowder", "short": "Chowder", "items": ["some corn", "a potato", "a jug of cream"], "color": 0xEFD27A, "up": "chowder"},
 	"fishstew": {"name": "Fisherman's stew", "short": "Fish stew", "items": ["a fish from the pond", "a potato", "an onion"], "color": 0xD8B48A, "up": "fishstew"},
+	"mushsoup": {"name": "Creamy mushroom soup", "short": "Mushroom soup", "items": ["a mushroom", "a jug of cream", "an onion"], "color": 0xB9A284, "up": "mushsoup"},
+	"carrotsoup": {"name": "Honeyed carrot soup", "short": "Carrot soup", "items": ["a carrot", "a jar of honey", "a jug of cream"], "color": 0xE8741E, "up": "carrotsoup"},
+	"onionsoup": {"name": "Cheesy onion soup", "short": "Onion soup", "items": ["an onion", "a jug of milk", "some barley"], "color": 0xA65A16, "up": "onionsoup"},
 }
 ## You fill the basket by hand, one ingredient at a time, off the pantry shelves. Every recipe needs its two core
 ## ingredients; the third is an optional extra, which is how you cook around what a guest can't eat.
@@ -33,9 +38,11 @@ const RECIPE_INGS := {
 const RECIPE_PARTS := {
 	"soup": {"core": ["potato", "carrot"], "extra": "onion"}, "stew": {"core": ["turnip", "barley"], "extra": "mushroom"},
 	"porridge": {"core": ["oats", "honey"], "extra": "milk"}, "chowder": {"core": ["corn", "potato"], "extra": "cream"},
-	"fishstew": {"core": ["fish", "potato"], "extra": "onion"},
+	"fishstew": {"core": ["fish", "potato"], "extra": "onion"}, "mushsoup": {"core": ["mushroom", "cream"], "extra": "onion"},
+	"carrotsoup": {"core": ["carrot", "honey"], "extra": "cream"}, "onionsoup": {"core": ["onion", "milk"], "extra": "barley"},
 }
-const DISH_PX := {"soup": "d_soup", "stew": "d_stew", "porridge": "porridge", "chowder": "d_chowder", "fishstew": "d_fishstew"}
+const DISH_PX := {"soup": "d_soup", "stew": "d_stew", "porridge": "porridge", "chowder": "d_chowder", "fishstew": "d_fishstew",
+	"mushsoup": "d_mushsoup", "carrotsoup": "d_carrotsoup", "onionsoup": "d_onionsoup"}
 const TIER_WORD := {"plain": "Plain", "good": "Good", "perfect": "Perfect"}
 const TIER_LINES := {
 	"plain": ["Warm, at least. Thank you.", "It is... soup. Thank you.", "Hot food is hot food. I will not complain."],

@@ -22,9 +22,9 @@ const SPELL := 1.7                 ## s one of the two pattern spells lasts (sou
 ## how many pieces an ingredient makes, and how big one is across (m). Honey, milk and cream only colour it.
 const PIECES := {"potato": [4, 0.0145], "carrot": [5, 0.0165], "onion": [4, 0.0125], "turnip": [5, 0.0135], "mushroom": [4, 0.0145],
 	"barley": [13, 0.006], "oats": [13, 0.0075], "corn": [14, 0.0065], "fish": [4, 0.0155], "herb": [7, 0.0085]}
-const THICK := {"soup": 1.0, "stew": 1.5, "porridge": 2.8, "chowder": 2.0, "fishstew": 1.2}   ## how soon its motion dies away
+const THICK := {"soup": 1.0, "stew": 1.5, "porridge": 2.8, "chowder": 2.0, "fishstew": 1.2, "mushsoup": 1.8, "carrotsoup": 2.0, "onionsoup": 1.0}   ## how soon its motion dies away
 const BROTH := Color(0.80, 0.60, 0.30)   ## before anything is in it
-const MILKY := {"porridge": 1.0, "chowder": 0.7, "fishstew": 0.35}
+const MILKY := {"porridge": 1.0, "chowder": 0.7, "fishstew": 0.35, "mushsoup": 0.8, "carrotsoup": 0.6}
 
 
 class Piece:

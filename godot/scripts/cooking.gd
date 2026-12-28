@@ -708,7 +708,7 @@ func _build_bowl(hands: Hands) -> Node3D:
 	o.scale = Vector3.ONE * 1.25
 	o.position = Vector3(-0.06, -0.02, 0.05)
 	o.rotation.y = -0.4
-	Hands.tint_soup(o, Recipes.color(n.get("bowlDish")))
+	Hands.fill_soup(o, n.get("bowlDish"))
 	g.add_child(o)
 	var arm := hands._make_arm({"at": Vector3(0.0, -0.05, 0.07), "dir": Vector3(0.32, -0.35, 1.0), "roll": 3.34, "pose": "flat"}, false)
 	if arm:
@@ -926,12 +926,13 @@ func _shots(dir: String) -> void:
 	await snap.call("cook_ladle.png", Vector3(0.38, 0.1, -1.4), 0.0, -0.7)
 	stir.release()
 	n["bowl"] = true
-	n["bowlDish"] = "soup"
 	n["bowlQ"] = 3
 	n["bowlSp"] = 2.0
 	n["handsFree"] = false
 	n["sel"] = "bowl"
-	await snap.call("cook_bowl.png", Vector3(0.38, 0.1, -0.6), 0.0, -0.15)
+	for dish in Recipes.RECIPES:
+		n["bowlDish"] = dish
+		await snap.call("cook_bowl_%s.png" % dish, Vector3(0.38, 0.1, -0.6), 0.0, -0.15)
 	get_tree().quit()
 
 
@@ -1075,7 +1076,7 @@ func _soup_shots(dir: String) -> void:
 	await wait.call(2.0)
 	await snap.call("soup_6_boil.png")
 	n["boilT"] = 0.0
-	for dish in ["stew", "porridge", "chowder", "fishstew"]:
+	for dish in Recipes.RECIPES.keys().slice(1):
 		n["potDish"] = dish
 		n["potIngs"] = Recipes.RECIPE_PARTS[dish].core + [Recipes.RECIPE_PARTS[dish].extra]
 		await wait.call(1.6)
