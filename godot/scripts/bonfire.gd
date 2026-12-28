@@ -6,12 +6,19 @@ extends Node3D
 
 const AT := Vector3(5.9, 0, -5.9)
 const LIB := preload("res://assets/models/props.gltf")
+const CAP := preload("res://assets/models/seat_snow.glb")   ## the night's snow on a seat (blender/build_seat_snow.py)
+const SEAT_TOP := 0.422
+const DUSTING := 0.16   ## of the cap's depth, as the night starts
 
 var light: OmniLight3D
 var flames: GPUParticles3D
 var embers: GPUParticles3D
 var pops: GPUParticles3D   ## a log crackling: a small burst now and then
 var smoke: ChimneySmoke
+var melt := 0.0   ## how far the snow round it has gone down (snow_core.gdshaderinc `melt_at`), 0..1
+var wet := 0.0    ## and how wet its floor is
+var _caps: Array[Node3D] = []   ## one on each log seat
+var _night := -1
 var _pop := 2.0
 var _t := 0.0
 
@@ -25,6 +32,14 @@ func _ready() -> void:
 	src.free()
 	m.transform = Transform3D.IDENTITY
 	add_child(m)
+	for i in 3:
+		var cap := CAP.instantiate() as Node3D
+		cap.name = "SeatCap%d" % i
+		var a := deg_to_rad(120.0 + i * 120.0)   # build_props.py's PitSeat0..2
+		cap.position = Vector3(cos(a) * 1.5, SEAT_TOP, -sin(a) * 1.5)
+		cap.rotation.y = i * 2.3
+		add_child(cap)
+		_caps.append(cap)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -100,6 +115,7 @@ func _process(dt: float) -> void:
 	flames.emitting = lit
 	embers.emitting = lit
 	smoke.emitting = lit
+	_melt(dt, lit)
 	if lit:
 		Sfx.bed("bonfire", global_position + Vector3.UP * 0.4, 0.55, 3.0)
 		_pop -= dt
@@ -107,3 +123,63 @@ func _process(dt: float) -> void:
 			_pop = randf_range(1.5, 6.0)
 			pops.restart()
 			Sfx.play("fire_snow" if randf() < 0.12 else "fire_pop", global_position, randf_range(0.6, 1.0))
+
+
+## The snow gives way round a burning fire and drifts in again without one. A new night's snow lies whole.
+func _melt(dt: float, lit: bool) -> void:
+	if int(GameState.g.get("night", 1)) != _night:
+		_night = int(GameState.g.get("night", 1))
+		melt = 0.0
+		wet = 0.0
+	melt = move_toward(melt, 1.0 if lit else 0.0, dt / (60.0 if lit else 150.0))
+	wet = move_toward(wet, 1.0 if lit else 0.0, dt / (30.0 if lit else 60.0))
+	RenderingServer.global_shader_parameter_set("snow_fire", Vector4(global_position.x, global_position.z, melt, wet))
+	_snow_seats()
+
+
+## The seats are dusted as the night starts and under a soft cap by its end, unless the fire has melted it.
+func _snow_seats() -> void:
+	var h := lerpf(DUSTING, 1.0, Winter.heap()) * (1.0 - melt)
+	for i in _caps.size():
+		_caps[i].visible = h > 0.02
+		var wide := lerpf(0.84, 1.0, smoothstep(0.0, 0.6, h))
+		_caps[i].scale = Vector3(wide, maxf(h, 0.02) * (1.0 - 0.12 * i), wide)
+
+
+## `--inn --check`: "" or why.
+func check() -> String:
+	var pit = GameState.n.get("pit", false)
+	var night = GameState.g.get("night", 1)
+	var why := ""
+	_night = -1
+	_melt(100.0, false)
+	if melt > 0.0 or wet > 0.0:
+		why = "the snow melts round an unlit bonfire"
+	_melt(1.0, true)
+	if melt <= 0.0 or melt > 0.05:
+		why = "after a second of fire the snow is %.2f melted" % melt
+	_melt(60.0, true)
+	if melt < 1.0 or wet < 1.0:
+		why = "a minute of fire left the snow at %.2f" % melt
+	if _caps.any(func(c): return c.visible):
+		why = "the seats by the fire keep their snow"
+	GameState.g["night"] = int(night) + 1
+	_melt(0.0, false)
+	if melt > 0.0:
+		why = "a new night still has last night's bowl"
+	var was := [GameState.n.get("time", 0.0), GameState.n.get("event", "")]
+	GameState.n["time"] = 0.0
+	GameState.n["event"] = "blizzard"
+	_snow_seats()
+	var dust := _caps[0].scale.y
+	GameState.n["time"] = GameState.NIGHT_LEN * 0.7
+	_snow_seats()
+	if not _caps[0].visible or dust > 0.2 or _caps[0].scale.y < 0.99:
+		why = "a blizzard took the seats' snow from %.2f to %.2f" % [dust, _caps[0].scale.y]
+	GameState.n["time"] = was[0]
+	GameState.n["event"] = was[1]
+	GameState.g["night"] = night
+	GameState.n["pit"] = pit
+	_night = -1
+	_melt(0.0, pit)
+	return why

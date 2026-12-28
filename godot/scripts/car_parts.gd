@@ -295,17 +295,17 @@ class Pane:
 			return
 		dirty = false
 		img.set_data(res.x, res.y, false, Image.FORMAT_RF, depth.to_byte_array())
-		tex.update(img)
+		tex.update(img.duplicate())   # a copy: the render thread reads it while this one is painted on
 		if wdirty:
 			wdirty = false
 			wimg.set_data(res.x, res.y, false, Image.FORMAT_RF, wiped.to_byte_array())
-			wtex.update(wimg)
+			wtex.update(wimg.duplicate())
 
 	func upload_fog() -> void:
 		if fdirty and fimg:
 			fdirty = false
 			fimg.set_data(fres.x, fres.y, false, Image.FORMAT_RF, fog.to_byte_array())
-			ftex.update(fimg)
+			ftex.update(fimg.duplicate())
 
 
 func _glass(mesh: String, size: Vector2, pivots: Array, blades: Array, spans: Array, hit: float) -> void:   ## see Pane
@@ -587,11 +587,15 @@ func _hood_label() -> String:
 	var t: String = car.trip.hood_label() if car.trip else ""
 	if t != "":
 		return t
+	if CarBrush.in_hand():
+		return CarBrush.SWEEP
 	return "E: shut the hood" if hood_open else "E: open the hood"
 
 
 func toggle_hood() -> void:
 	if car.trip and car.trip.hood_use():
+		return
+	if CarBrush.in_hand():
 		return
 	set_hood(not hood_open)
 

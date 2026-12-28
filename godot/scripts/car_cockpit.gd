@@ -29,6 +29,7 @@ const FOLLOW := 0.45             ## share of the wheel's turn the mittens go rou
 const GRIP_ARC := Vector2(26.0, 154.0)   ## degrees: the mittens stay on the rim's top arc, clear of the spokes at three and nine
 const WRIST := 0.55              ## the rim runs straight along the fist's handle axis; the forearm points at the elbow as far as that allows
 const FIST := Vector3(0, -0.018, -0.004)   ## where the handle runs through the grip mitten (keeper_arms.mitt_grip C), arm-local at scale 1
+const PAT_AT := Vector3(-0.13, 0.33, -0.08)   ## car space, over Biscuit: where the hand pats her
 const ARM_K := 0.92              ## a slim forearm in the car (on foot they are 1.7 in the view layer; at 1.15 the sleeves filled the windscreen)
 const SPEED_SWEEP := -4.712389   ## rad (270 degrees clockwise) from 0 to DIAL_MPH
 const DIAL_MPH := 80.0
@@ -45,6 +46,7 @@ const DAY_FILL := Vector2(0.07, 0.42)   ## energy of the daylight in the cabin: 
 const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
 const MIRROR_SIZE := Vector2(0.198, 0.044)   ## m, just inside car_cabin.py's RearMirrorGlass (.205 x .048)
 const MIRROR_PX := Vector2i(360, 80)
+const MIRROR_HZ := 20.0          ## a second look at the whole world, so not at every frame
 const MIRROR_FOV := 11.0         ## degrees tall: a little wider than a real mirror's, so the road reads
 const CABIN_LAYER := 1 << 15     ## what the daylight in the cabin falls on (`_day`), so it never spills onto the snow outside
 const MIRROR_LAYER := 1 << 19    ## the mirror's own picture, kept out of its own camera
@@ -64,6 +66,10 @@ var frost := 1.0                 ## edge frost on the glass, 0..1 (a night parke
 var mist := 0.0                  ## breath on the inside of the windscreen, 0..1
 var heat := 0.0                  ## the heater, 0 cold to 1 warm: it takes a minute or so of running to come up
 var wiping := false              ## right mouse held: the left mitten leaves the wheel and rubs the windscreen
+var _palm: Node3D               ## the right mitten open, while it pats Biscuit (_pat)
+var _pat_k := 0.0                ## 0 on the wheel, 1 over her
+var _pat_t := 0.0
+var _hands: Hands
 var _wipe_k := 0.0               ## 0 on the wheel, 1 at the glass
 var _wipe_t := 0.0
 var _breath_t := 0.0
@@ -89,6 +95,7 @@ var _jolt_v := Vector3.ZERO
 var _mirror_view: Node3D         ## MirrorView: on the glass, local +Z toward the driver
 var _mirror_vp: SubViewport
 var _mirror_cam: Camera3D
+var _mirror_t := 0.0             ## s to the mirror's next picture
 
 
 func _ready() -> void:
@@ -170,7 +177,8 @@ func _mirror() -> void:
 	_mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mirror_cam.fov = MIRROR_FOV
 	_mirror_cam.near = 2.4   # starts past the rear glass and the spare: the back seats and the snowy pane filled it, and at 1.9 the head bob clipped the pane in and out
-	_mirror_cam.far = 160.0
+	_mirror_cam.far = 120.0
+	_mirror_vp.mesh_lod_threshold = 4.0   # 80 pixels tall: nobody can tell a far pine from a near one
 	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER
 	_mirror_vp.add_child(_mirror_cam)
 	var q := QuadMesh.new()
@@ -190,14 +198,33 @@ func _mirror() -> void:
 	_mirror_view.add_child(mi)
 
 
+## The world's sky and tone without its costly effects: bounce light, haze and reflections were worked out a second time for a strip of glass.
+static func mirror_env(world: Environment) -> Environment:
+	var e := Environment.new()
+	NightSky.three_look(e)
+	e.glow_enabled = false
+	e.background_mode = Environment.BG_SKY
+	e.sky = world.sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_sky_contribution = 1.0
+	return e
+
+
 ## The mirror camera sits on the glass and looks where the driver's eye line bounces off it.
-func _aim_mirror() -> void:
-	var on := cam.current
-	var mode := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-	if _mirror_vp.render_target_update_mode != mode:
-		_mirror_vp.render_target_update_mode = mode
-	if not on:
+func _aim_mirror(dt: float) -> void:
+	if not cam.current:
+		_mirror_t = 0.0
 		return
+	_mirror_t -= dt
+	if _mirror_t > 0.0:
+		return
+	_mirror_t = maxf(_mirror_t + 1.0 / MIRROR_HZ, 0.0)
+	if _mirror_cam.environment == null:
+		var world := cam.get_world_3d().environment
+		if world == null or world.sky == null:
+			return
+		_mirror_cam.environment = mirror_env(world)
+	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# from the car's interpolated transform, like the driver's head: the raw physics one put the mirror camera a tick
 	# off from the drawn car every frame, so the picture flickered
 	var xf := car.get_global_transform_interpolated()
@@ -216,6 +243,7 @@ func _aim_mirror() -> void:
 func build_arms(p: Node3D) -> void:
 	if not arms.is_empty() or wheel == null or not ("hands" in p) or p.hands == null:
 		return
+	_hands = p.hands
 	for i in 2:
 		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": ARM_K}, i == 0)
 		if a == null:
@@ -436,7 +464,7 @@ func _process(dt: float) -> void:
 		driver.person.skin.eyes.visible = not own
 	_swing_freshener(dt)
 	if _mirror_vp:
-		_aim_mirror()
+		_aim_mirror(dt)
 	var running: bool = car._engine_on > 0.0
 	var mph := absf(car.forward_speed()) * 2.23694
 	_speed_k = lerpf(_speed_k, clampf(mph / DIAL_MPH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
@@ -497,6 +525,30 @@ func _needle(n: String, a: float) -> void:
 ## Each mitten balled round the rim (the rim runs along the fist's handle axis, FIST), thumb along the rim toward twelve,
 ## the forearm re-aimed at an IK elbow (`_elbow`) and the parka's upper arm bridging to the shoulder (Hands._grip_frame, as the axe's arm does). The mittens go round with part of the
 ## wheel's turn and the rim slides through them for the rest, so an arm never hangs across the dials.
+## P: the right hand lets go of the wheel and pats Biscuit beside you, open instead of closed while it is over there (pat_hand.gd's beat).
+func _pat(to_wheel: Transform3D) -> void:
+	var cat: CarCat = car.cat
+	var on := cat != null and cat.visible and cat.pet_t > 0.0
+	_pat_t = _pat_t + get_process_delta_time() if on else 0.0
+	_pat_k = move_toward(_pat_k, 1.0 if on and cat.pet_t > 0.4 else 0.0, get_process_delta_time() * 3.0)
+	if _palm:
+		_palm.visible = _pat_k > 0.35 and _own() and driver.visible
+	if _pat_k <= 0.0:
+		return
+	if _palm == null:
+		_palm = _hands._make_arm({"pose": "flat", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": ARM_K}, false)
+		wheel.add_child(_palm)
+		_in_cabin(_palm)
+	var h := PatHand.up(_pat_t)
+	var hand := cat.position + PAT_AT + Vector3.UP * h * 0.06
+	var z := (_elbow(1, hand) - hand + Vector3.DOWN * h * 0.08).normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	var b := to_wheel.basis.orthonormalized() * Basis(x, z.cross(x), z)
+	var over := Transform3D(b * Basis.from_scale(Vector3.ONE * ARM_K), to_wheel * hand)
+	arms[1].transform = arms[1].transform.interpolate_with(over, _smooth(_pat_k))
+	_palm.transform = arms[1].transform
+
+
 func _grip() -> void:
 	if arms.is_empty():
 		return
@@ -521,7 +573,9 @@ func _grip() -> void:
 			arms[0].transform = arms[0].transform.interpolate_with(w, _smooth(_wipe_k))
 		if i == 1 and car.thermos and car.thermos.k > 0.001:   # the right mitten off to the cocoa (car_thermos.gd)
 			arms[1].transform = arms[1].transform.interpolate_with(car.thermos.arm_pose(self, to_wheel), car.thermos.k)
-		arms[i].visible = own and driver.visible
+		if i == 1:
+			_pat(to_wheel)
+		arms[i].visible = own and driver.visible and not (i == 1 and _palm and _palm.visible)
 		driver.elbows[i].scale = GONE if own else Vector3.ONE
 		if own:
 			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + arms[i].basis * Vector3(0, 0, FORE))))

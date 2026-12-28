@@ -42,7 +42,7 @@ func step(dt: float) -> void:
 
 
 func label() -> String:
-	return "%s · click to start" % NAMES[picked()]
+	return "%s · E or click to start" % NAMES[picked()]
 
 
 func _picture(kind: String) -> Image:

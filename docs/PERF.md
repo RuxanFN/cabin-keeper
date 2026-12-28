@@ -69,7 +69,7 @@ Before: 27 frames over 40 ms, worst 246 ms. After: about 7, worst 89-96 ms (head
 Left: the diner's `DinerMesh` collider is one 105k-triangle trimesh (68 ms on its own, the worst frame left); the post
 office's two garlands are 20k-triangle trimeshes. Simpler collision meshes in Blender (or `NoCol` on the garlands) would
 remove the last spikes. Spikes at 100-120 m and 260 m along the road (40-50 ms) are not explained yet.
-Tried and reverted: a separate render thread (`buffer_update` errors, no gain), physics on its own thread (scripts query the
+Tried and reverted: a separate render thread (`buffer_update` errors; see "The render thread"), physics on its own thread (scripts query the
 space in `_process`), warming shaders and shapes ahead (no gain).
 
 ## Town life, 2026-12-13 (RTX 4080 SUPER, windowed, `-- --inn --qa-town x --perf-town`)
@@ -219,3 +219,54 @@ Tools: `--qa-presets` with `--perf-spots` or `--perf-town` measures the presets 
 Do not limit the game to a few processor threads to imitate a weak processor: the frame times jumped about and meant nothing.
 Left: the town and the road on a weak chip (the town run did not finish loading in time), a real low-end PC or Steam Deck, and what is left on
 Low: mountains (0.5 million triangles) and the inn itself.
+
+## The wagon's freeze, pop-in and the relight, 2026-12-27
+Ryzen 7 5800X, RX 6800 XT, 1920x1080, High, vsync off, `QA_LIGHT=car -- --inn --qa-light <dir>` (`tools/qa_light.gd`):
+
+| | Before, mean ms | After | Worst before | After |
+|---|---|---|---|---|
+| on foot by the car | 14.3 | 14.6-16.4 | | |
+| getting into the driver's seat | | | 1115 | 33-41 |
+| at the wheel, parked | 19.8 | 18.2-18.7 | | |
+| driving off | 23.6 | 18.4-19.6 | | |
+
+1. **The freeze** was 217 graphics pipelines compiled in the first frame of the cockpit view. `drive_car.warm()` draws that view all the way round behind the loading screen.
+2. **The mirror** drew the whole world again every frame (4,200 draws against 1,900). It is redrawn 20 times a second, to 120 m, with simpler models and no screen effects.
+3. **Pop-in.** The road's birches and maples were one MultiMesh each, shown or hidden as a whole: now one per 40 m (`mountain_road.gd _multi`). Roadside things draw to 80 m at least, tracks to 80 m (were 40), the trail map
+   covers 51 m before it wraps (was 25.6), and pines change to the far model at about 200 m on High.
+4. Particles keep a 40 m range in `_draw_distances`: a system has no buffers on the first frame it is drawn, an engine error each.
+
+Left: the processor is the limit at the inn (about 5 ms of scripts in 152 of them, none over 0.7 ms, 2.3 of physics, 5.7 of render setup; the graphics card needs 8). `--hitch-bisect` with `QA_AT=yard` lists them.
+Only a leaner scene or fewer scripts running at once would bring much more.
+
+On foot nothing got faster: at the seven `--perf-spots` this and the version before it are level (14.5-25 ms, the same build differs by 20% from one start to the next on this PC, so always compare by turns).
+`--perf-ablate` by the hearth: 9 ms of the frame is the processor preparing the 3D picture, 10 ms scripts and physics, one after the other; no effect or shader is worth more than about 1 ms.
+The render thread was left off here for its errors and slow frames; the next section has both causes.
+
+## The render thread, 2026-12-27 (RX 6800 XT, Ryzen 5800X, 1920x1080, High)
+**Off again since later that day (Kevin): it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
+loading: 246 and 264 with it, 73 and 73 without. Probably `snow_trails.gd` `_gather_one`, which reads one mesh from the renderer each frame until the ground is in (rule 4 below); the shops' `_build_sign` and
+`Hands.clone_item` do it too as the town is built. Once that was over it ran at 6-7 ms with it. One session on that card also logged 19,763 `uniform_set is null` errors, not seen again and not explained.
+Move those reads off the main thread before turning it on again, and measure on both cards.
+
+`rendering/driver/threads/thread_model=2` in `project.godot`: Godot prepares the picture on a second thread while the scripts work on the next frame. `--render-thread separate` turns it on for one start, to compare.
+Two runs each way by turns, nothing else open, ms:
+
+| | Mean off | On | p95 off | On | Worst off | On |
+|---|---|---|---|---|---|---|
+| by the hearth | 23 | 12.2 | 28 | 14-15 | 57-65 | 20-21 |
+| yard | 15.5 | 8.6 | 19 | 10.8 | 24 | 13-15 |
+| woods | 17.6 | 9.4 | 21.5 | 11.2 | | |
+| getting into the car | 18.5 | 9.5 | | | 33-35 | 21-22 |
+| driving off | 17.3 | 9.6 | 22 | 12.8 | 27-72 | 19-21, 57 once in a third run |
+| the drive to town | 28 | 20 | 48-51 | 41.5 | 692-709 | 317-325 |
+
+The cost: the loading screen into the inn takes about 18 s, was 16, and the curtain over it has 9-16 frames over 25 ms (2-3 without), the worst 43-90 ms.
+
+Rules, or it is slower than without:
+1. **MultiMeshes have physics interpolation off.** Godot 4.7.2 interpolates them on the main thread: that was the 262 `buffer_update` errors, not a script (godotengine/godot issue 124798).
+2. **A picture that is redrawn and sent again is sent as a copy** (`tex.update(img.duplicate())`): the render thread reads it later, while the script already draws on.
+3. **Long work goes through `Job`, not `WorkerThreadPool`.** The render thread is itself one of the pool's workers and takes on queued jobs while it waits in mid-frame: building the townsfolk froze the picture for 11.7 s.
+4. **Don't read from the renderer in play** (`surface_get_arrays`, `SurfaceTool.append_from`, render times): each read waits for a frame. `static_batch.gd` does its reads on the render thread; joining the town took 60-226 s without that, 2-3 s with it.
+
+Left: up to 8 `p_image.is_null()` errors at the start and one `finalize` error at the end. Both also come up in a nearly empty project, so they are the engine's.

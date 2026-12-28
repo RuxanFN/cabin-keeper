@@ -499,6 +499,8 @@ func _input(e: InputEvent) -> void:
 		elif e is InputEventKey and not e.pressed and e.physical_keycode == KEY_E:
 			release()
 		elif e is InputEventMouseButton:
+			if not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				release()
 			get_viewport().set_input_as_handled()   # not the hotbar
 
 
@@ -512,7 +514,7 @@ func _draw() -> void:
 		art.hide()
 		return
 	if at_pot():
-		_hint("Mouse up tips the %s · let go of E to stop" % Recipes.ING[jug].word if jug != "" else "Sweep the mouse up to brush it into the pot")
+		_hint("Mouse up tips the %s · let go to stop" % Recipes.ING[jug].word if jug != "" else "Sweep the mouse up to brush it into the pot")
 	var live := not chop.is_empty()
 	if not live and _hold <= 0.0:
 		art.hide()

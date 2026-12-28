@@ -87,7 +87,7 @@ class Shop:
                 from build_shop_props import hull
                 for p in q: only(p); p.data = p.data.copy(); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); p.name = n; b = hull(p); b.name = 'Block_%s-convcolonly' % n; blocks.append(b)
             all_ += q
-        out = [join(all_, 'NoCol' + s.name)] + ([join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)] if glow else [])
+        out = ([join(all_, 'NoCol' + s.name)] if all_ else []) + ([join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)] if glow else [])
         if glass: g = glass(); [o.data.materials.append(clearglass()) for o in g]; out.append(join(g, 'NoCol%sGlass' % s.name))
         more = solids() if solids else []   # one object, or a list (build_village.py)
         only(*out, *near, *blocks, *(more if isinstance(more, list) else [more]))

@@ -737,8 +737,8 @@ class AxePad extends CanvasLayer:
 		var sway := ch.axe_sway(float(A.t)) if not A.is_empty() else Vector2.ZERO
 		art.draw_axe(_dt, S, A, ch._target, sway, ch._swing, n.get("logKind"), int(n.get("axeStreak", 0)), Chopping.axe_radii(), float(n.get("time", 0.0)))
 		var lk = n.get("logKind")
-		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % ("let go of E" if A.by_key else "let go of the mouse") if not A.is_empty()
-			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E to raise the axe over the log")
+		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % "let go" if not A.is_empty()
+			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E or click to raise the axe")
 		if S.split != null:
 			_lh = cozy.present_split(_c, _dt, art, S.split, int(n.get("axeStreak", 0)), float(n.get("time", 0.0)), text, _lh)
 		else:

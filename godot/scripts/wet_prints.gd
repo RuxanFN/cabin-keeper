@@ -2,7 +2,7 @@ class_name WetPrints
 extends Node3D
 ## 2.0: wet boot and paw marks on the cabin floor. Snow on boots melts into dark, shiny prints just inside the front door;
 ## the further from the door, the rarer (the boots are dry by then). A fixed pool of Decals (clustered, cheap in Forward+),
-## each drying over DRY seconds. NpcPrints.print_at calls `mark` for every footfall indoors, the keeper's and the guests'.
+## each drying over DRY seconds, sooner under the broom (`wipe`). NpcPrints.print_at calls `mark` for every footfall indoors, the keeper's and the guests'.
 
 const N := 36
 const DRY := 80.0
@@ -61,6 +61,16 @@ func mark(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := Vecto
 	placed += 1
 	set_process(true)
 	return true
+
+
+## The broom's head goes `far` m along `dir` over (x, z) of `p`, inn space: what is under it is rubbed out, all of it in about one push.
+func wipe(p: Vector3, dir: Vector2, far: float) -> void:
+	for d in _decals:
+		var o := Vector2(d.position.x - p.x, d.position.z - p.z)
+		if d.visible and absf(o.dot(dir)) < 0.24 and absf(o.cross(dir)) < 0.3:
+			var a := float(d.get_meta("a")) - far * 2.6
+			d.set_meta("a", a)
+			d.visible = a > 0.03
 
 
 func _process(dt: float) -> void:
@@ -131,4 +141,7 @@ func check() -> String:
 		mark("boot", -3.5, -2.8, 0.0)
 	if placed - far > 0:
 		return "wet prints: marks far from the door"
+	wipe(Vector3(DOOR.x, 0.0, DOOR.z - 0.4), Vector2(0, -1), 0.4)
+	if _decals.any(func(d): return d.visible):
+		return "wet prints: the broom left some"
 	return ""

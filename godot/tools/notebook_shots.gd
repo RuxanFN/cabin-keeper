@@ -1,9 +1,10 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --nb-shots <dir>` raises the notebook and saves a screenshot of every tab, a page
-## mid-turn and the closed book coming up, then quits. mountain_inn.gd adds it. Needs `dir` set before it enters the tree.
-## Add `--nb-busy` for a crowded night (guests with wishes, a challenge, a full pail, quests, the logbook filled in).
+## Dev helper: `godot --path godot -- --inn --nb-shots <dir>` raises the notebook with three guests in and saves a screenshot
+## of every spread, a page mid-turn, and the first spread in each kind of light (LIGHTS), then quits. mountain_inn.gd adds it.
+## Needs `dir` set before it enters the tree.
 
 var dir := ""
+const LIGHTS := {"fire_behind_you": [Vector3(0, 0, -0.6), 1.0], "fire_ahead": [Vector3(0, 0, -0.6), -1.0], "far_corner": [Vector3(3.2, 0, 2.2), -1.0], "outside": [Vector3(0, 0, 8), 1.0]}   ## [stand, 1: back to the hearth / -1: facing it]
 
 
 func _ready() -> void:
@@ -42,28 +43,32 @@ func _snap(name: String) -> void:
 
 
 func _go() -> void:
-	var nb: Notebook = get_parent().get_node("Inn/Notebook")
+	var inn: Node3D = get_parent().get_node("Inn")
+	var nb: Notebook = inn.get_node("Notebook")
+	for i in 3:
+		var gs := NbContent.guests.add_guest(NbContent.guests.traveler(i), i)
+		gs.state = "sitting"
+		gs.set_process(false)
+	NbContent.guests.guests[-1].needs.values()[0].done = true
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var hearth := get_tree().current_scene.find_child("Hearth", true, false) as Node3D
 	nb.open_book()
 	await get_tree().create_timer(0.25).timeout
 	await _snap("nb_rising")
-	await get_tree().create_timer(0.8).timeout
-	for t in NbContent.TABS.size():
-		nb.go_tab(t)
-		await get_tree().create_timer(1.4).timeout
-		await _snap("nb_tab%d_%s" % [t, NbContent.TABS[t].to_lower()])
-	for i in 3:   # the rest of the Collection
-		nb.go(nb.spread + 1)
-		await get_tree().create_timer(1.4).timeout
-		await _snap("nb_collection_%d" % (i + 2))
-	nb.go_tab(0)
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(2.0).timeout
+	for spot in LIGHTS:
+		player.global_position = LIGHTS[spot][0] + Vector3(0, player.global_position.y, 0)
+		var to: Vector3 = (hearth.global_position - player.global_position) * -LIGHTS[spot][1]
+		player.rotation.y = atan2(-to.x, -to.z)
+		await get_tree().create_timer(0.6).timeout
+		await _snap("light_" + spot)
+	player.global_position = LIGHTS.fire_behind_you[0] + Vector3(0, player.global_position.y, 0)
+	for i in NbContent.spreads():
+		nb.go(i)
+		await get_tree().create_timer(2.6).timeout   # the turn, and the photos being taken
+		var p: Dictionary = NbContent.book_pages()[i * 2]
+		await _snap("spread_%02d_%s" % [i, p.kind])
 	nb.go(1)
-	await get_tree().create_timer(0.3).timeout
-	await _snap("nb_turn_1")
-	await get_tree().create_timer(0.2).timeout
-	await _snap("nb_turn_2")
-	await get_tree().create_timer(1.0).timeout
-	nb.go_tab(1)
-	await get_tree().create_timer(1.4).timeout
-	await _snap("nb_recipes")
+	await get_tree().create_timer(0.4).timeout
+	await _snap("nb_turn")
 	get_tree().quit(0)

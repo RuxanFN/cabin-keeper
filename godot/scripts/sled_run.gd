@@ -230,7 +230,9 @@ func _course() -> void:
 			if SnowTrails.inst:
 				SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
 			continue
-		mi.visibility_range_end = 170.0
+		mi.visibility_range_end = 240.0
+		mi.visibility_range_end_margin = 50.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if String(mi.name).begins_with("Set_snow"):
 			_folk.append(mi)
 	_owl = lib.find_child("Set_owl", true, false)
@@ -578,6 +580,7 @@ func _exit_tree() -> void:
 		Sfx.hold("ice", 0.0)
 
 
+var _down := false   ## E or the left button was down last frame
 func _physics_process(dt: float) -> void:
 	if not built:
 		return
@@ -590,7 +593,10 @@ func _physics_process(dt: float) -> void:
 			home()   # left at the bottom: it is back at the top for next time
 		return
 	_sat += dt
-	if _sat > 0.3 and v < 0.6 and not GameState.ui_open and Input.is_action_just_pressed("interact"):
+	var down := Usable.held()
+	var tapped := down and not _down
+	_down = down
+	if _sat > 0.3 and v < 0.6 and not GameState.ui_open and tapped:
 		if done:
 			_hud.blink(again.bind(_keeper))
 		else:

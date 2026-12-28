@@ -79,11 +79,13 @@ def bank(x):
 def main(raw):
     out = HERE.parents[1] / 'assets' / 'sfx' / 'voices'
     out.mkdir(exist_ok=True)
-    bad, index = [], {}
+    bad = []
+    index = json.loads((out / 'index.json').read_text('utf8')) if (out / 'index.json').exists() else {}   # those not recorded this time stay
     for name, (_, speed, _) in CAST.items():
         p = raw / f'{slug(name)}.wav'
         if not p.exists():
-            bad.append(f'{name}: no recording')
+            if name not in index:
+                bad.append(f'{name}: no recording')
             continue
         x, n, hz = bank(read(p))
         if x is None:

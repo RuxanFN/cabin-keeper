@@ -180,13 +180,13 @@ func plow_pass(z: float, spd: float, dt: float) -> float:
 	return took
 
 
-## The shovel: hold left click with the shovel looking down at the lane's snow, a scoop every half second (the porch's own
+## The shovel: hold E or left click with the shovel looking down at the lane's snow, a scoop every half second (the porch's own
 ## scoop plays the arms and the sound: PorchSnow.start_scoop).
 func _dig(dt: float) -> void:
 	_dig_t -= dt
 	if _dig_t > 0.0 or GameState.ui_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or not GameState.g.get("hasShovel", false):
+	if not Usable.tool_held(get_tree()) or not GameState.g.get("hasShovel", false):
 		return
 	var at: Variant = aim()
 	if at == null or level_at(at.z) < 0.04:

@@ -42,12 +42,13 @@ const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) 
                                   ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
-const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "pick": "Pickaxe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
 	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
 	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.4, "wrist": 0.25},
+	"pick": {"part": "PickClay", "grip": Vector3(0, 0.0, 0)},      # the miners' pick (mining.gd): one mesh, so the grip is given
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
 	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
 	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
@@ -239,6 +240,8 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
+	"keys": ["Wake_keys", "Wake_keyhook"],
 }
 
 
@@ -253,7 +256,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp"] else "clay_soup.glb" if name in SOUP else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -299,6 +302,8 @@ func inv_items() -> Array:
 	var a := []
 	if g.get("hasAxe"):
 		a.append("axe")
+	if g.get("hasPick"):   # lent at the mine (crystal_mine.gd)
+		a.append("pick")
 	if g.get("hasShovel"):
 		a.append("shovel")
 	if g.get("hasRod"):
@@ -514,7 +519,16 @@ func _light_it() -> void:
 	_light.light_energy = 1.5 * NightSky.I2E
 	_fill.light_color = Color("8fa6d8") if out else Color("d98a52")
 	_fill.light_energy = 0.25 * NightSky.I2E
-	_follow_world(p, out)
+	if out and p and get_tree().get_nodes_in_group("shop_basket").any(func(c): return c.indoors(p.global_position)):   # the grocery's lamps, not the moon
+		var shop_cam := get_viewport().get_camera_3d()
+		_light.light_color = Color("ffe0b4")
+		_light.basis = Basis.looking_at((shop_cam.global_basis.inverse() * Basis(Vector3.UP, shop_cam.global_rotation.y) * Vector3(0.3, -1.0, -0.9)).normalized())   # from over your shoulder, whichever way you face: a label is never black
+		_light.light_energy *= 1.7
+		_fill.light_color = Color("d9a672")
+		_fill.light_energy *= 3.0
+		_hemi_mat.set_shader_parameter("uHemiTop", Vector3(1.0, 0.76, 0.55) * 1.7 * NightSky.I2E)
+	else:
+		_follow_world(p, out)
 	var cam := get_viewport().get_camera_3d()
 	if held_key == "lantern" and cam:
 		if _carry_light == null:
@@ -525,6 +539,7 @@ func _light_it() -> void:
 			_carry_light.top_level = true
 			_carry_light.shadow_enabled = true   # it swings, and the shadows with it
 			_carry_light.shadow_bias = 0.06
+			_carry_light.shadow_caster_mask &= ~(KeeperBody.LAYER | Guest.FACE_LAYER)   # it hangs at your chest: your own body would black out all behind it
 			_carry_light.light_cull_mask &= ~LAMP_LAYER
 			add_child(_carry_light)
 		_carry_light.visible = true
@@ -568,13 +583,13 @@ func _follow_world(p: Node3D, out: bool) -> void:
 
 
 func _animate(key: String) -> void:
-	if key == "axe":   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
+	if key in ["axe", "pick"]:   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
 		if axe_pose.has("left"):   # felling: it comes round with the arms, never on its own
 			_axe_turn = AXE_TURN * (1.0 - float(axe_pose.left))
 		else:
 			_axe_turn = lerpf(_axe_turn, AXE_TURN if axe_pose.is_empty() else 0.0, 1.0 - exp(-14.0 * get_process_delta_time()))
-		(pivot.get_child(0) as Node3D).rotation.y = PI / 2.0 + _axe_turn
+		(pivot.get_child(0) as Node3D).rotation.y = (PI / 2.0 if key == "axe" else PI) + _axe_turn
 		if axe_pose.is_empty():
 			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
 		else:
@@ -681,6 +696,19 @@ func _build(key: String) -> Node3D:
 			a.rotation.y = PI / 2.0
 			a.position = Vector3(0, -0.1, 0)
 			pivot.add_child(a)
+			g.position = Vector3(0, -0.02, 0.02)
+			pivot.rotation.x = 0.35
+		"pick":
+			var pivot := Node3D.new()
+			pivot.name = "pivot"
+			g.add_child(pivot)
+			var src := CrystalMine.GEMS.instantiate()
+			var pk := src.get_node("PickClay")
+			src.remove_child(pk)
+			src.free()
+			pk.scale = Vector3.ONE * 0.74
+			pk.position = Vector3(0, -0.12, 0)
+			pivot.add_child(pk)
 			g.position = Vector3(0, -0.02, 0.02)
 			pivot.rotation.x = 0.35
 		"shovel":
@@ -813,7 +841,7 @@ func _dress(g: Node3D, key: String) -> void:
 		var at: Vector3 = spec.at
 		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
 			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}, "joints": FpArm.make(arm)}
-		if key == "axe":   # the second hand, only on the handle for a felling swing
+		if key in ["axe", "pick"]:   # the second hand, only on the handle for a felling swing
 			var second := _make_arm(spec, true)
 			second.visible = false
 			host.add_child(second)
@@ -1010,6 +1038,9 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 			var out := c - _box(host, S.body).get_center()
 			out.y = 0.0
 			at += out.normalized() * sz.x * 0.32
+	elif S.has("grip"):
+		at = S.grip
+		along = Vector3.UP
 	elif S.has("toward"):
 		along = (_box(host, S.toward).get_center() - c).normalized()
 		at = c + along * (-(S.at - 0.5) * sz.length() * 0.5)
@@ -1035,7 +1066,7 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 		spec["back"] = back
 	if S.has("scale"):
 		spec["scale"] = S.scale
-	if S.has("toward"):
+	if S.has("toward") or S.has("grip"):
 		spec["to_head"] = true
 	return spec
 
@@ -1190,7 +1221,7 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	var fd := (elbow - hand).normalized()
 	var fix := 0.0   # 1: the forearm runs the way FORE_* says
 	var fixed := Vector3.ZERO
-	var axe := held_key == "axe"
+	var axe := held_key in ["axe", "pick"]
 	var fishing := held_key == "rod"
 	var two: float = smoothstep(0.0, 1.0, float(axe_pose.get("left", 0.0)))   # both hands on it: a felling swing
 	var over: bool = axe_pose.get("over", false)

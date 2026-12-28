@@ -194,9 +194,9 @@ func _input(e: InputEvent) -> void:
 		if e is InputEventMouseMotion:
 			move(e.relative)
 			get_viewport().set_input_as_handled()   # the view does not turn while you stir
-		elif e is InputEventKey and not e.pressed and e.physical_keycode == KEY_E and stir.by_key:
+		elif e is InputEventKey and not e.pressed and e.physical_keycode == KEY_E:
 			release()
-		elif e is InputEventMouseButton and e.pressed:
+		elif e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			release()
 			get_viewport().set_input_as_handled()
 	elif not season.is_empty():
@@ -212,12 +212,12 @@ func _pad_text() -> String:
 	var n: Dictionary = GameState.n
 	var boil := float(n.get("boilT", 0.0)) > 0.0
 	if not stir.is_empty():
-		return ("Boiling! Faster · " if boil else "") + "Stir circles with the mouse · keep the needle in the gold · let go of E to stop"
+		return ("Boiling! Faster · " if boil else "") + "Stir circles with the mouse · keep the needle in the gold · let go to stop"
 	if not season.is_empty() or _season_held():
 		if not season.is_empty() and season.fall == null:
 			return "A pinch of %s when the needle is in the gold · click or E" % season.kind
 		return "Seasoning"
-	return ("It's boiling over! " if boil else "") + "Hold E: stir"
+	return ("It's boiling over! " if boil else "") + "Hold E or click to stir"
 
 
 func _season_held() -> bool:

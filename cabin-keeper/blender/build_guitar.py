@@ -8,6 +8,7 @@ Writes clay_guitar.glb (default godot/assets/models): `Item_guitar`, its foot on
   GuitarString0..5    low E to high E, saddle to nut, with the shape key `Vib` (it bows sideways 1 cm in its middle). guitar.gd shakes it
   GuitarDot           a clay fingertip marker, its middle on the origin
   GuitarPick          the pick, its point down -Z on the origin
+`--amos` writes clay_guitar_amos.glb instead: the old man in the bandstand's own (town_busker.gd), the same size in dark, worn wood.
 """
 import bpy, math, os, sys
 from mathutils import Vector
@@ -19,7 +20,8 @@ OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..'
 SADDLE, NUT, YS, YN, WS, WN = .152, .86, -.0675, -.0650, .066 * .82, .054 * .78   # as clay_music.acoustic()'s neck; guitar.gd has them too
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-def guitar(c): M.acoustic(c, strings=False)
+AMOS = '--amos' in A
+def guitar(c): M.acoustic(c, *((0xB9713A, 0x5A2E1C, 0xE8D8B4, 0x3A1E16) if AMOS else ()), strings=False)
 def dot(c): c.ball((0, 0, 0), (.0078, .0050, .0078), 0xE8503C, .001)
 def pick(c): c.slab([(-.013, .030), (.013, .030), (.0035, .002), (-.0035, .002)], .0028, lumpy(0x2F7F80, 0x5FB8B4, .8, 160), r=.0014)
 his, tris = [], []
@@ -42,5 +44,5 @@ for i in range(6):
     o = bpy.data.objects.new(me.name, me); bpy.context.collection.objects.link(o); o.parent = root; o.shape_key_add(name='Basis'); s = o.shape_key_add(name='Vib'); s.value = 0
     for v in me.vertices: s.data[v.index].co = v.co + Vector((.010 * math.sin(math.pi * (v.index // k) / n), 0, 0))
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_guitar.glb'), export_format='GLB', use_selection=True, export_yup=True, export_morph=True, export_morph_normal=False, export_cameras=False, export_lights=False, export_image_format='WEBP', export_animations=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_guitar_amos.glb' if AMOS else 'clay_guitar.glb'), export_format='GLB', use_selection=True, export_yup=True, export_morph=True, export_morph_normal=False, export_cameras=False, export_lights=False, export_image_format='WEBP', export_animations=False)
 print('GUITAR OK')

@@ -6,6 +6,8 @@ extends Node
 ## once and stays so. Added by PerfTune.batch, after it has chosen who casts shadows,
 ## and by World once the hidden town is all in.
 
+signal joined(ms: float)   ## a stretch of merging is done
+
 const OWNERS := ["Model", "Cooking", "Pond", "OutsideProps", "Bonfire", "YardFence"]   ## under the Inn; each child is a piece
 const MOVING := ["Decor_clock", "Decor_gramophone", "DoorHinge", "GateLeaf"]   ## pieces with parts that swing: never merged
 const DRIVEN := ["ShopDoor", "HomeDoor", "HomeInner"]      ## parts a script moves, by how their name starts; or give the node the meta "moves"
@@ -16,7 +18,7 @@ const PER_FRAME := 12    ## parts looked at per frame for a change: all of them 
 var pieces := {}         ## piece -> {"parts": [part], "merged": [MeshInstance3D]}
 var dropped: Array[String] = []   ## why each piece went back (the check)
 var saved := 0
-var slowest := 0.0       ## ms, the longest stretch of merging in one frame
+var slowest := 0.0       ## ms, the longest stretch of merging in one frame (with a render thread, on that)
 var _budget := 4000      ## us of merging a frame
 var _t0 := 0
 var _parts: Array = []   ## [mesh, piece, its transform in the piece, mesh resource, materials, layers]
@@ -56,11 +58,11 @@ func merge(list: Array, budget: int) -> void:
 	print("static batch: %d pieces, %d surfaces fewer, %d ms, longest stretch %.0f ms" % [pieces.size(), saved, Time.get_ticks_msec() - began, slowest])
 
 
-## Wait a frame once this one has spent its budget. Inside a piece it may run `slack` times over: every extra frame is
+## Wait a frame once this one has spent its budget. The merging itself (_join) may run four times over: every extra frame is
 ## another whole render, and at one budget each the merge took twice as long.
-func _breathe(slack := 1) -> void:
+func _breathe() -> void:
 	var us := Time.get_ticks_usec() - _t0
-	if us > _budget * slack:
+	if us > _budget:
 		slowest = maxf(slowest, us / 1000.0)
 		await get_tree().process_frame
 		_t0 = Time.get_ticks_usec()
@@ -98,14 +100,14 @@ func _merge(piece: Node3D) -> void:
 	if surfaces - groups.size() < MIN_SAVED:
 		return
 	var by_node := {}   # [casts, layers, gi] -> ArrayMesh: one node with a surface per material
+	var todo := []   # [key, its surfaces]
 	for k in groups:
-		var st := SurfaceTool.new()
-		for g in groups[k]:
-			st.append_from(g[0], g[1], g[2])
-			await _breathe(4)   # the pantry's jars in one go were a 290 ms frame
-		st.set_material(k[0])
-		by_node[k.slice(2)] = st.commit(by_node.get(k.slice(2)))
-		await _breathe(4)
+		todo.append([k, groups[k].duplicate()])
+	var st := SurfaceTool.new()
+	while not todo.is_empty():
+		RenderingServer.call_on_render_thread(_join.bind(todo, by_node, st, _budget * 4, joined.emit))
+		slowest = maxf(slowest, await joined)
+	_t0 = Time.get_ticks_usec()
 	if not is_instance_valid(piece) or parts.values().any(func(p): return _changed(p) != ""):
 		return   # it moved, hid or left while it was being merged: not a still piece
 	var merged := []
@@ -125,6 +127,22 @@ func _merge(piece: Node3D) -> void:
 	piece.set_meta("batched", true)   # World shows and hides it whole
 	pieces[piece] = {"parts": parts.values(), "merged": merged}
 	saved += surfaces - groups.size()
+
+
+## Each group of surfaces as one, in `by_node`, for up to `us` at a time (the pantry's jars in one go were a 290 ms frame).
+## On the render thread: read from any other, each of the town's 1,900 surfaces waits for a whole frame to be drawn.
+static func _join(todo: Array, by_node: Dictionary, st: SurfaceTool, us: int, done: Callable) -> void:
+	var t0 := Time.get_ticks_usec()
+	while not todo.is_empty() and Time.get_ticks_usec() - t0 < us:
+		var k: Array = todo[0][0]
+		var g: Array = todo[0][1].pop_back()
+		st.append_from(g[0], g[1], g[2])
+		if todo[0][1].is_empty():
+			st.set_material(k[0])
+			by_node[k.slice(2)] = st.commit(by_node.get(k.slice(2)))
+			st.clear()
+			todo.pop_front()
+	done.call_deferred((Time.get_ticks_usec() - t0) / 1000.0)
 
 
 ## The meshes under `n` that nothing drives: not under a script, a moving body or an animation, nor hidden.

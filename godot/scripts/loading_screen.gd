@@ -57,7 +57,7 @@ func _warm_shaders() -> void:
 		await get_tree().process_frame
 	# the built-in material variants the inn's systems make in code: each compiled as it was first used, 60-160 ms a time
 	var hands := Hands.new()
-	for n: Node3D in [Tutorial.make_gem(), hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
+	for n: Node3D in [hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
 		if n == null:
 			continue
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -219,7 +219,7 @@ static func budget(us: int) -> int:
 func _exit_tree() -> void:
 	_unseen = false
 	if _building and covering:   # the game is closing: its worker threads wait on this one's rendering queue (world.gd stop)
-		while _task != -1 and not WorkerThreadPool.is_task_completed(_task):
+		while _task != -1 and not Job.done(_task):
 			RenderingServer.force_sync()
 			OS.delay_msec(2)
 	if _loading or _building and covering:
@@ -251,12 +251,12 @@ func _leave(packed: PackedScene) -> void:
 	if _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
 		make.call()
 	else:
-		_task = WorkerThreadPool.add_task(make, true)
-	while (_task != -1 and not WorkerThreadPool.is_task_completed(_task)) or not _warmed or Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
+		_task = Job.start(make)
+	while (_task != -1 and not Job.done(_task)) or not _warmed or Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
 		build_progress = move_toward(build_progress, 0.25, get_process_delta_time() * 0.1)
 		await get_tree().process_frame
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Job.finish(_task)
 		_task = -1
 	_next = made[0]
 	_next.process_mode = Node.PROCESS_MODE_DISABLED   # nothing moves, falls or thinks until it is shown; its bodies stay out of physics
@@ -322,6 +322,8 @@ func _leave(packed: PackedScene) -> void:
 		smooth = smooth + 1 if dt < 0.05 else 0
 	for tune: PerfTune in _next.get_children().filter(func(n): return n is PerfTune):
 		await tune.batch(budget(12000))
+	if world and world.car and world.player:
+		await world.car.warm(world.player)
 	_goal = 1.0
 	if _view:
 		_view.done()

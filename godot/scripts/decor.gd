@@ -11,7 +11,9 @@ extends Node3D
 const SHADER := preload("res://shaders/decor.gdshader")
 const CURTAIN := "res://shaders/curtain.gdshader"   ## what CurtainStir puts on the panels
 const CARRY_AT := Vector3(0.32, -0.62, -0.85)   ## where a carried plant rides on the camera, as 1.0
-const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the pothos"}
+const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the pothos",
+	"Crystal_lamp": "the crystal lamp", "Crystal_geode": "the geode", "Crystal_cluster": "the crystal cluster"}   ## the last three once the gem trader has set them (crystal_mine.gd)
+const CRYSTAL_HOME := {"Crystal_lamp": Vector3(-0.3, 0.0, 2.6), "Crystal_geode": Vector3(-0.75, 0.0, 2.6), "Crystal_cluster": Vector3(-1.2, 0.0, 2.6)}   ## m, in the model
 const OPEN_K := 0.24   ## a curtain panel's width when drawn back
 ## The keeper's car, sold by the mechanic (garage.gd) and not in the inn's Decorate: its paint and its cream trim (roof and wheels). Plain colours only, as the
 ## pattern shader draws in the inn's space. `car: true` marks them; their `view` is car-local (the car faces -Z).
@@ -76,7 +78,7 @@ func _ready() -> void:
 	add_to_group("decor")
 	model = inn.get_node("Model")
 	_find_curtains()
-	_find_plants()
+	show_crystals()
 	GameState.dawn.connect(func(): _carry = ""; _place_plants())
 	if "--decorated" in _args:   # screenshots: a finished look, not saved
 		GameState.g.decor = {"own": {}, "sel": {"walls": "white", "floor": "check", "furn": "sage", "fabric": "plaid", "cab": "blue", "top": "cherry", "soft": "pine", "curt": "saffron"}}
@@ -410,8 +412,22 @@ func curtain_scale(i: int) -> float:
 
 # --- movable plants ---------------------------------------------------------------------------------------------
 
+## What the gem trader has set for you joins the plants (GemData.DECOR); called again when one is made.
+func show_crystals() -> void:
+	for k: String in GemData.DECOR:
+		if not GameState.g.get("crystalDecor", {}).get(k, false) or model.has_node(k):
+			continue
+		var n := CrystalMine.trinket(k)
+		n.name = k
+		n.position = CRYSTAL_HOME[k]
+		model.add_child(n)
+	_find_plants()
+
+
 func _find_plants() -> void:
 	for n in PLANTS:
+		if _plants.has(n):
+			continue
 		var p := model.get_node_or_null(n) as Node3D
 		if p == null:
 			continue

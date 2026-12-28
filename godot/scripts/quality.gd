@@ -126,7 +126,10 @@ static func sun(l: DirectionalLight3D) -> void:
 static func lamp(l: Light3D) -> void:
 	var fire: GDScript = load("res://scripts/fire.gd")   # not by their class names: GameState needs this script first of all, and they pull in the whole game (5 s, see boot.gd)
 	var tune: GDScript = load("res://scripts/perf_tune.gd")
-	if not l is OmniLight3D or not l.shadow_enabled or l.shadow_caster_mask == fire.WALL_LAYER:
+	if not l is OmniLight3D or not l.shadow_enabled:
+		return
+	if l.shadow_caster_mask & fire.WALL_LAYER and l.name == "Hearth":   # the walls always; the furniture's shadows not on Low
+		l.shadow_caster_mask = fire.WALL_LAYER | (0 if pick("q_shadow") == 0 else fire.FURNITURE_LAYER)
 		return
 	if not l.has_meta("casters"):
 		l.set_meta("casters", l.shadow_caster_mask)

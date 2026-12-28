@@ -66,7 +66,7 @@ func _ready() -> void:
 		add_child(u)
 		uses[d[0]] = u
 	pads = TreatPads.new()
-	pads.tr = self
+	pads.host = self
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	layer.add_child(pads)
@@ -158,9 +158,13 @@ func _on_skillet(p: CozyTreat, k: String) -> void:
 		var pond := get_parent().get_node_or_null("Pond") as Pond
 		if pond:
 			pond.take_fish()
+	var sweet: bool = k == "pancakes" and SyrupMill.bottles() > 0   # a bottle from Birch Hill (syrup_mill.gd) makes any batch a step better
+	if sweet:
+		SyrupMill.give(-1)
+		r.q = {"plain": "good"}.get(r.q, "perfect")
 	_give_me(k, r.n, r.q)
 	var lost := int(r.get("lost", 0))
-	note(_head(r.q) + ("%s got what hit the floor. " % GameState.g.get("catName", "Biscuit") if lost > 0 else "") + "%s for the guests, or F to eat one." % KINDS[k].many)
+	note(_head(r.q) + ("%s got what hit the floor. " % GameState.g.get("catName", "Biscuit") if lost > 0 else "") + "%s for the guests, or F to eat one." % KINDS[k].many + (" Maple syrup over them, %d left." % SyrupMill.bottles() if sweet else ""))
 
 
 # ---------------------------------------------------------------- the toasting fork

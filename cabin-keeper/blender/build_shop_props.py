@@ -49,6 +49,36 @@ def basket(c, at, rx, ry, h, col=STRAW, dark=STRAW_D, rows=7, n=26, wall=.009, h
         T = [(rx * math.cos(a), ry * math.sin(a), h) for a in np.linspace(0, tau, 25)]
         c.line(T, .0085, lambda x, y, z: mix(paint(len(x), col), dark, .5 * ss(np.sin(np.arctan2(y, x) * n * 1.5 + z * 400), 0, 1)), n=1)
         if handle: c.line([(-rx, 0, h), (-rx * .8, 0, h + handle * .72), (0, 0, h + handle), (rx * .8, 0, h + handle * .72), (rx, 0, h)], .008, lambda x, y, z: mix(paint(len(x), col), dark, .6 * ss(np.sin(x * 260 + z * 260), 0, 1)))
+BW, BD, BH, BF = .152, .104, .130, .16   # Pruitt's basket inside: half its floor, how deep, how much the walls lean out (three stand in one another)
+def splint(x, y, z, s=.0217):   # flat strips woven over and under: how far this one stands out, which way it runs, how near its edge
+    side = np.abs(x) - BW > np.abs(y) - BD; u = np.where(side, y, x) / s; v = z / .0186; i, j = np.floor(u + .5), np.floor(v); over = (i + j) % 2 == 0
+    e = np.where(over, np.abs(v - j - .5), np.abs(u - i)) * 2; across = np.where(over, np.abs(u - i), np.abs(v - j - .5)) * 2; return np.cos(across * math.pi / 2), over, e, j
+def market_basket(c, h, lean=0):   # Pruitt's own (Kevin, 2026-12-26): a market basket of woven ash splints, a green band round it, a bent handle high over what lies in it. lean: its handle laid over to one side, degrees
+    RED = 0xA8412F; T = .0052; tone = [0xD9B177, 0xCDA164, 0xE0BC86, 0xC4975A]
+    def wall(x, y, z): g = BF * np.clip(z, 0, BH); q = np.hypot(np.maximum(np.abs(x) - (BW + g - .030), 0), np.maximum(np.abs(y) - (BD + g - .030), 0)); return q + np.minimum(np.maximum(np.abs(x) - (BW + g - .030), np.abs(y) - (BD + g - .030)), 0) - .030
+    name = word("PRUITT'S", .0190, os.path.join(HERE, 'fonts', FONTS['round']))   # painted flat on the side, nothing stands out (Kevin, 2026-12-26)
+    def sign(x, y, z): return (y < -BD) * ss(-rbox(x, np.zeros_like(x), z, (0, 0, .0560), (.066, 1, .0190), .006), -.0008, .0008)
+    def d(x, y, z):
+        w = splint(x, y, z)[0] * (1 - sign(x, y, z)); o = wall(x, y, z); fl = np.cos(((x / .0217 + .5) % 1 - .5) * math.pi) * .5 + np.cos(((y / .0217 + .5) % 1 - .5) * math.pi) * .5
+        shell = np.abs(o - T / 2) - T / 2 - .0014 * w; return smin(smax(shell, np.abs(z - BH / 2) - BH / 2, .001), smax(o - T * .6, np.abs(z - .004) - .0036 - .0010 * fl, .001), .002)
+    def col(x, y, z):
+        w, over, e, j = splint(x, y, z); k = (np.floor(np.where(over, z / .0186, x / .0217 + y / .0217)) % 4).astype(int); q = sum(paint(len(x), t) * (k == i).reshape(-1, 1) for i, t in enumerate(tone))
+        q = mix(q, 0x3E7A55, .92 * over * (j == 4)); f = np.where(z < .010, 0, 1); q = mix(mix(q, 0x7E5528, .75 * f * ss(e, .70, 1.0)), 0x9A6E3A, .35 * ss(noise(x * .3, y * .3, z * 2, 190), .1, 1))
+        t = sign(x, y, z); return mix(q * (1 - t[:, None]) + lumpy(CREAM, 0xDCCBA0, .4, 60)(x, y, z) * t[:, None], RED, t * (1 - ss(name(x, z - .0560), -.0003, .0005)))
+    c.P(d, col, (-.188, .188, -.140, .140, -.004, BH + .003), .001)
+    ash = lambda x, y, z: mix(lumpy(0xB98546, 0x8F6030, .5, 26)(x, y, z), 0x74491F, .3 * ss(noise(x * .4, y * .4, z * 3, 150), .1, 1))
+    c.P(lambda x, y, z: smax(np.abs(wall(x, y, np.full_like(z, BH - .008)) - T / 2) - .0068, np.abs(z - BH + .006) - .0088, .003), ash, (-.192, .192, -.144, .144, BH - .018, BH + .006), .001)   # the rim, one bent strip inside and one out
+    for s in (1, -1):   # and the lashing that holds the handle
+        for k in (-1, 1): c.rod((s * .1840, k * .016, BH - .020), (s * .1840, -k * .016, BH + .006), .0030, 0xE6D3A8)
+    A = [(.1862, .096), (.1885, .130), (.1930, .205), (.176, .262), (.132, .304), (.070, .326), (0, .332)]; line = np.array(curve([(x, z) for x, z in A] + [(-x, z) for x, z in A[-2::-1]], 6))
+    def hoop(x, y, z):
+        q = np.full(np.shape(x), 9.); P = np.stack([x, z], -1)
+        for a, b in zip(line[:-1], line[1:]): t = np.clip(((P - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); q = np.minimum(q, np.linalg.norm(P - a - t[..., None] * (b - a), axis=-1))
+        return smax(q - .0036, np.abs(y) - np.where(np.abs(x) < .066, .0080, .0115), .003)
+    up = lambda f: lambda x, y, z: f(x, y, z + .110)
+    with h.at((0, 0, .110), ax=lean):
+        h.P(up(hoop), up(ash), (-.202, .202, -.016, .016, -.024, .232), .001)
+        h.P(up(lambda x, y, z: smax(np.hypot(y, z - .332 + .0045 * (x / .055) ** 2) - .0122 - .0010 * np.abs(np.sin(x * 420)), np.abs(x) - .058, .003)), lumpy(0x3E7A55, 0x28573A, .5, 90), (-.062, .062, -.017, .017, .198, .240), .002)   # wound with green cord where you hold it
 def crate(c, at, w, d, h, slats=3, txt=None, ink=0x7A2E22, col=None):   # a slatted box, open on top; hollow above its floor
     t = .012; col = col or oak(0)
     with c.at(at):
@@ -183,12 +213,10 @@ def _(c):   # a braid of garlic, one of onions and one of red peppers, on a peg 
             if kind == 0: c.ball((x + s * .026, y, z), (.027, .026, .025), lumpy(0xF1E8DA, 0xCDB6C0, .5, 130)); c.rod((x + s * .024, y, z + .018), (x + s * .010, -.044, z + .046), .009, 0xE4DAC0, .004)
             elif kind == 1: c.ball((x + s * .027, y, z), (.029, .028, .025), lumpy(0xC27A34, 0x8C4A20, .6, 150)); c.rod((x + s * .024, y, z + .018), (x + s * .010, -.044, z + .048), .008, 0xC9A060, .003)
             else: c.line([(x + s * .006, -.046, z + .02), (x + s * .024, y, z), (x + s * .038, y - .006, z - .040)], .011, lumpy(0xB5281E, 0x7E1812, .4, 80), .003)
-@prop('shop_baskets', .0034, 4600)
-def _(c):   # the baskets by the door, stacked, one with a list left in it
-    for i in range(3): basket(c, (.006 * (-1) ** i, .004 * i, i * .075), .205, .150, .17, rows=6, n=22, col=(0xC79A5A, 0xBE8E4E, 0xCFA468)[i])
-    with c.at((0, .008, .15), ax=6): c.line([(-.20, 0, .165), (-.17, .0, .27), (0, 0, .325), (.17, 0, .27), (.20, 0, .165)], .009, 0x9A6C38)
-    with c.at((-.03, -.02, .245), az=24, ax=4): c.box((0, 0, 0), (.075, .12, .005), 0xF4ECD6, .002); [c.box((-.004, .036 - i * .018, .004), (.05 - .01 * (i % 2), .004, .003), 0x5A6A8A, .001) for i in range(5)]
-    c.box((-.03, -.02, .16), (.20, .13, .085), check(CREAM, 0xB33A2E, .035), .03)
+@prop('shop_baskets', .0026, 7000)
+def _(c):   # the baskets by the door, one in another, their handles laid down
+    for i in range(2):   # the third, on top, is the one you take (godot/scripts/shop_basket.gd)
+        with c.at((0, 0, i * .075)): market_basket(c, c, (72, -72)[i])
 @prop('unpacking', .0036, 2600)
 def _(c):   # a delivery half unpacked: straw, jars still in it, the crowbar on top
     crate(c, (0, 0, 0), .50, .36, .30, 3, 'FRAGILE')
@@ -817,7 +845,7 @@ def put(name, x, z, yaw=0, top=2.2, floor=False): return dict(name=name, x=x, z=
 def hang(name, wall, a, y): return dict(name=name, wall=wall, a=a, y=y)
 SHOPS = {
     'grocery': [put('leek_basket', -1.72, -3.35, 24, 2.3), put('egg_hen', -1.62, -2.60, -14, 2.3), put('squash_crate', 1.36, -2.95, -8, 2.3), put('radio', -1.66, -1.86, 6, 2.3), put('ivy', 1.36, -1.57, 0, 2.3),
-                put('walt_lunch', -.12, -5.12, 0, 1.9), put('shop_baskets', -2.10, -.52, 8, 1.2, True), put('unpacking', 3.45, -7.05, -12, 1.2, True), put('broom', -3.45, -5.60, 90, 1.0, True), hang('garlic_braids', 'x+', -5.45, 1.55)],
+                put('walt_lunch', -1.05, -5.385, 0, 1.9), put('shop_baskets', -2.10, -.52, 8, 1.2, True), put('unpacking', 3.45, -7.05, -12, 1.2, True), put('broom', -3.45, -5.60, 90, 1.0, True), hang('garlic_braids', 'x+', -5.45, 1.55)],
     'hardware': [put('gus_coffee', 1.42, -3.30, 6, 1.6), put('birdhouses', 1.62, -.53, 180, 1.0, True), put('winter_barrel', 2.40, -.62, -20, 1.0, True), put('salt_sack', 2.46, -1.08, -84, 1.0, True), put('paint_cans', .52, -4.60, 0, 1.0, True),
                  put('dog_corner', 2.40, -1.72, -84, 1.0, True), hang('trout', 'x+', -3.75, 1.75)],
     'records': [put('headphones', .50, -3.28, 12, 1.6), put('tapes', 2.32, -3.30, 0, 1.6), put('guitar', 2.44, -2.62, -62, 1.0, True), put('amp', -2.46, -4.55, 14, 1.0, True), put('bongos', 2.38, -2.14, -70, 1.0, True), hang('uke_wall', 'x+', -3.95, 1.45)],

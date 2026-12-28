@@ -196,7 +196,7 @@ func start() -> void:
 		Sfx.play("fish_bait")
 	if not GameState.g.get("fishTold"):
 		GameState.g["fishTold"] = true
-		_note("Wait for the bobber to dip, then press E to set the hook. Pressing early scares them off.")
+		_note("Wait for the bobber to dip, then press E or click to set the hook. Pressing early scares them off.")
 
 
 ## `wind`: the line is reeled in, not lost or on a fish.
@@ -267,7 +267,7 @@ func press() -> void:
 		ft = 0.0
 		vx = 1.0
 		Sfx.play("fish_rod")
-		_note("HOOKED! Follow it with the mouse, hold E to reel.")
+		_note("HOOKED! Follow it with the mouse, hold E or click to reel.")
 
 
 ## The fish has it: one less in the tin.
@@ -288,7 +288,8 @@ func reeling() -> bool:
 func _input(e: InputEvent) -> void:
 	if not on or GameState.ui_open:
 		return
-	if e.is_action_pressed("interact") and not e.is_echo():
+	if e.is_action_pressed("interact") and not e.is_echo() \
+			or e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		get_viewport().set_input_as_handled()
 		press()
 	elif phase == "reel" and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -347,7 +348,7 @@ func _process(dt: float) -> void:
 				Sfx.play("fish_nibble")
 				t = 0.0
 				fish = pick_fish()
-				_note("BITE! Press E now!")
+				_note("BITE! Press E or click now!")
 				_use_bait()
 				pond.ring(at.x, at.z, 1.2)
 			elif randf() < dt * 0.15:
@@ -671,6 +672,6 @@ class FishPad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _show:
 			return
-		var text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold E to reel"
+		var text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold E or click to reel"
 		art.draw(_c.get_process_delta_time(), f, f.band(), float(Time.get_ticks_msec()) / 1000.0)
 		_lh = art.present(_c, _c.get_process_delta_time(), text, _lh)

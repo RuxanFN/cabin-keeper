@@ -703,5 +703,120 @@
   "the_yeti",
   1.18,
   "m"
+ ],
+ "Taxi driver": [
+  "taxi_driver",
+  1.32,
+  "m"
+  ],
+ "Beryl Ashdown": [
+  "ottilie",
+  1.28,
+  "f"
+ ],
+ "Corin Slate": [
+  "arvid",
+  1.32,
+  "m"
+ ],
+ "Old Dunstan": [
+  "benedikt",
+  1.32,
+  "m"
+ ],
+ "Tamsin Reed": [
+  "nadia",
+  1.28,
+  "f"
+  ],
+ "Amos Fenn": [
+  "henrik",
+  1.32,
+  "m"
+ ],
+ "Odile Marchand": [
+  "dagny",
+  1.28,
+  "f"
+ ],
+ "Percy Marchand": [
+  "ravi",
+  1.32,
+  "m"
+  ],
+ "Clementine Rook": [
+  "clementine",
+  1.28,
+  "f"
+ ],
+ "Percival Thistle": [
+  "cyril",
+  1.32,
+  "m"
+ ],
+ "Zeke Marlowe": [
+  "kofi",
+  1.201,
+  "m"
+ ],
+ "Bertie Crumb": [
+  "jonas",
+  1.074,
+  "m"
+ ],
+ "From the fryer": [
+  "jonas",
+  1.074,
+  "m"
+ ],
+ "Milo Pocket": [
+  "pim",
+  1.32,
+  "m"
+ ],
+ "From the kettle": [
+  "pim",
+  1.32,
+  "m"
+ ],
+ "Delphine Waters": [
+  "priya",
+  1.28,
+  "f"
+ ],
+ "Captain Amelie Voss": [
+  "odette",
+  1.28,
+  "f"
+ ],
+ "Rufus Gale": [
+  "lars",
+  1.18,
+  "m"
+ ],
+ "Tamsin Breeze": [
+  "signe",
+  1.635,
+  "f"
+ ],
+ "Hugo Fenn": [
+  "felix",
+  1.32,
+  "m"
+ ],
+ "Georgie": [
+  "kid_wren",
+  1.5,
+  "f"
+ ],
+ "Sunny Lark": [
+  "fern",
+  1.28,
+  "f"
+ ],
+ "Wilhelmina Ash": [
+  "wilhelmina",
+  1.28,
+  "f"
  ]
 }

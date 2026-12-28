@@ -90,6 +90,8 @@ func _process(dt: float) -> void:
 	var cam := get_tree().root.get_camera_3d()
 	if cam == null:
 		return
+	if not _node.get_viewport().own_world_3d and _node.global_position.distance_squared_to(cam.global_position) > (FAR + 2.0) * (FAR + 2.0):   # most of the 77 are: before any of the sums below
+		return
 	var eye := cam.get_global_transform_interpolated().orthonormalized()
 	var frame := (_node.get_parent() as Node3D).get_global_transform_interpolated() if _node.get_parent() is Node3D else Transform3D.IDENTITY
 	var up := Vector3.UP

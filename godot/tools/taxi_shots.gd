@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --arrival --mute --taxi-shots <dir>` skips the opening and saves pictures of what comes after it: the map stand, the
-## map as it opens, the taxi waiting, its driver, the seat, the ride (from the seat and from outside, every STEP of the way), the lay-by and it leaving. Then quits.
+## map as it opens, the taxi waiting, its driver, the seat, the ride (from the seat and from outside, every STEP of the way), the lay-by and it leaving. Then quits. `TAXI_EVENT=fog` for a foggy night.
 
 const STEP := 0.07
 var dir := ""
@@ -12,6 +12,8 @@ func _ready() -> void:
 	while a.t < 0.0:
 		await get_tree().process_frame
 	a.skip()
+	if OS.get_environment("TAXI_EVENT") != "":
+		GameState.n.event = OS.get_environment("TAXI_EVENT")
 	await get_tree().create_timer(2.0).timeout
 	await _save("a0_start")
 	var x: Taxi = get_tree().get_first_node_in_group("taxi")
@@ -45,14 +47,25 @@ func _ready() -> void:
 	await _save("c0_in")
 	await get_tree().create_timer(1.2).timeout
 	x.manual = true
-	x.clock = 0.0
 	await _seat_views("c", x, p)
 	var next := 0.02
 	var k := 0
+	var lit := -9.0
 	while x.state != "drop":
 		x.step(1.0 / 60.0)
-		x.clock += 1.0 / 60.0
-		if x.car.wait > 0.0:   # for somebody in its way, who has to have the time to go
+		var st: Dictionary = x.car.lay.stops[x.car.stop] if x.car.stop < x.car.lay.stops.size() else {"s": INF, "light": -1}
+		while st.light >= 0 and st.s - x.car.s < 20.0 and st.s - x.car.s > 12.0 and TrafficSignal.phase(st.light, Time.get_ticks_msec() / 1000.0) != "Red":   # film it at red
+			await get_tree().process_frame
+		if x.car.v < 0.05 and x.car.why == "" and absf(x.car.s - lit) > 3.0 and x.car.s > 20.0:   # stood at a light or a sign: what you see of it from the seat
+			lit = x.car.s
+			await get_tree().create_timer(0.5).timeout
+			p.rotation.y = x.car.node.global_rotation.y
+			p.cam.rotation.x = -0.04
+			await _save("s%03d_stopped" % int(lit))
+			print("TAXI stopped %.1f m along, next stop %s, gap %.1f, may %.1f m/s" % [lit, x.car.lay.stops[x.car.stop], x.car.gap, x.car.lay.v[int(lit / x.step_m)]])
+		if x.car.v < 0.05:   # the lights keep real time
+			await get_tree().physics_frame
+		elif x.car.wait > 0.0:   # for somebody in its way, who has to have the time to go
 			await get_tree().physics_frame
 		if x.car.s / float(x.ways.taxi.stops[-1].s) >= next:
 			next += STEP

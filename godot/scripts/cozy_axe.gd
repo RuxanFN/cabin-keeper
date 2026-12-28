@@ -392,12 +392,12 @@ func present_split(ci: CanvasItem, dt: float, art: PadArt, SP: Dictionary, strea
 	img = _mid
 	img.fill(Color(0, 0, 0, 0))
 	_axe_fast(SP.axe.x, SP.axe.y, cos(T.a), sin(T.a), -3.0, 1.0)
-	_mid_tex.update(_mid)
+	_mid_tex.update(_mid.duplicate())   # a copy: the render thread reads it while this one is painted on
 	img = _top
 	img.fill(Color(0, 0, 0, 0))
 	_overlay(streak, t)
 	draw_fx(dt)
-	_top_tex.update(_top)
+	_top_tex.update(_top.duplicate())
 	img = pad
 	img.copy_from(_split_base)
 	layers = [art.gpu.tex(false), _mid_tex, art.gpu.tex(true), _top_tex]

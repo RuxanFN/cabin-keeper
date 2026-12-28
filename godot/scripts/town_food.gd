@@ -7,8 +7,9 @@ extends Node
 ## a cup is `_0` with its drink, `<id>_fill`, which sinks as you sip.
 
 const MODELS := "res://assets/models/food.glb"
+const FAIR := "res://assets/models/carnival_food.glb"   ## the carnival's own food (carnival.gd)
 const MOUTHFULS := 3
-const EAT := {"popcorn": "eat_crunch", "fries": "eat_crunch", "cone": "eat_crunch", "lolly": "eat_crunch", "chili": "eat_soup",
+const EAT := {"popcorn": "eat_crunch", "kettlecorn": "eat_crunch", "corndog": "eat_crunch", "candyapple": "eat_crunch", "fries": "eat_crunch", "cone": "eat_crunch", "lolly": "eat_crunch", "chili": "eat_soup",
 	"slush": "eat_straw", "soda": "eat_straw", "shake": "eat_straw", "float": "eat_straw"}   ## its sound; the rest are "eat_drink" or "eat_soft"
 const MOUTH := Vector3(-0.13, 0.1, 0.2)   ## how far what you hold comes up to your mouth
 ## How each thing is held: "mug" by its handle, "two" between both palms, "palm" on one open hand, "fist" by its stick.
@@ -28,6 +29,8 @@ const HOLD := {
 	"cookies": {"by": "two", "k": 0.9, "tip": 0.45}, "loaf": {"by": "two", "k": 0.9, "tip": 0.3}, "pint": {"by": "two", "k": 1.15}, "sack": {"by": "two", "k": 1.1},
 	"pizzabox": {"by": "two", "k": 0.75, "tip": 0.55}, "pizzaboxes": {"by": "two", "k": 0.7, "tip": 0.3}, "caramels": {"by": "two", "k": 1.3, "tip": 0.45},
 	"snackbag": {"by": "two", "k": 1.15},
+	"corndog": {"by": "fist", "k": 1.25, "at": 0.04}, "cottoncandy": {"by": "fist", "k": 1.0, "at": 0.06}, "candyapple": {"by": "fist", "k": 1.25, "at": 0.04},
+	"funnelcake": {"by": "palm", "k": 1.1}, "pretzel": {"by": "palm", "k": 1.15}, "cider": {"by": "two", "k": 1.15, "sip": true}, "kettlecorn": {"by": "two", "k": 1.1},
 }
 
 static var inst: TownFood
@@ -61,12 +64,15 @@ static func top(k: String) -> String:
 
 
 static func _name(k: String) -> String:
+	if k == "togo" and top(k) == "groceries":
+		return "Bag of groceries"
 	return Menus.item(top(k)).get("name", {"chili": "Station chili", "lolly": "Lollipop"}.get(top(k), ""))
 
 
 static func model(part: String) -> Node3D:
 	if _lib == null:
 		_lib = (load(MODELS) as PackedScene).instantiate()
+		_lib.add_child((load(FAIR) as PackedScene).instantiate())
 		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(func(): _lib.free())   # never in the tree, as Hands._roots
 	var src := _lib.find_child(part, true, false)
 	return src.duplicate() as Node3D if src else null
@@ -88,8 +94,8 @@ static func give(it: Dictionary) -> void:
 static func stock_up() -> int:
 	var n := 0
 	for id in pile("togo"):
-		n += int(Menus.item(id).stock)
-	GameState.g.togo = []
+		n += int(Menus.item(id).stock) if id != "groceries" else 0
+	GameState.g.togo = pile("togo").filter(func(id): return id == "groceries")   # that bag is unpacked a thing at a time (ShopBasket.unpack)
 	GameState.g.stock = int(GameState.g.get("stock", 0)) + n
 	GameState.save_game()
 	return n
@@ -153,7 +159,29 @@ func _show(left: int) -> void:
 		fill.scale = _parts.rest.basis.get_scale() * Vector3(1.0 - 0.05 * gone, 1, 1.0 - 0.05 * gone)   # cups narrow toward the foot
 
 
+var _seat: Node3D   ## the bag of groceries beside you as you drive
+
+func _seat_bag() -> void:
+	var car: Node3D = null
+	if "groceries" in pile("togo"):
+		for c in get_tree().get_nodes_in_group("player_car"):
+			if c.driving:
+				car = c
+	if car == null or is_instance_valid(_seat) and _seat.get_parent() != car:
+		if is_instance_valid(_seat):
+			_seat.queue_free()
+		_seat = null
+	if car and _seat == null:
+		_seat = ShopBasket.build_bag(GameState.g.get("bag", []))
+		car.add_child(_seat)
+		var at: Node3D = car.get_node("Model").find_child("CatSeat")
+		_seat.global_transform = Transform3D(car.global_basis * Basis(Vector3.UP, PI), at.global_position if at else car.to_global(CarCat.SEAT))
+	if _seat:
+		_seat.visible = car.cat == null   # Biscuit has the seat when she rides along: the bag is in the back
+
+
 func _process(_dt: float) -> void:
+	_seat_bag()
 	var h := _hands()
 	if h.held == null or h.held_key != "food":
 		return
@@ -173,7 +201,7 @@ func _build_food(hands: Hands) -> Node3D:
 
 
 func _build_togo(hands: Hands) -> Node3D:
-	return _build(hands, top("togo"))
+	return ShopBasket.hold_bag(hands) if top("togo") == "groceries" else _build(hands, top("togo"))
 
 
 ## The cafe's hot chocolate is the inn's: its marshmallows are loose, so they float about (liquids.gd). food.glb's are one piece with the drink.

@@ -66,7 +66,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		var who := Wardrobe.who()
 		var looks: Array = Wardrobe.HATS[who].keys().map(func(h): return {"tripo": Wardrobe.model(who, {"hat": h}), "coat": Wardrobe.OWN[who].coat})
-		_job = WorkerThreadPool.add_group_task(func(i: int) -> void: Guest.warm(looks[i]), looks.size())
+		_job = Job.start(func(i: int) -> void: Guest.warm(looks[i]), looks.size(), OS.get_processor_count() - 4)
 	_picks[["coat", wear.coat]].call_deferred("grab_focus")
 
 
@@ -77,10 +77,10 @@ func _exit_tree() -> void:
 func _finish() -> void:
 	if _job == -1:
 		return
-	while not WorkerThreadPool.is_group_task_completed(_job):
+	while not Job.done(_job):
 		RenderingServer.force_sync()   # the job waits on the main thread's rendering queue (TownLife._exit_tree)
 		OS.delay_msec(2)
-	WorkerThreadPool.wait_for_group_task_completion(_job)
+	Job.finish(_job)
 	_job = -1
 
 

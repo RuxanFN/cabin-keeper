@@ -33,6 +33,7 @@ func _ready() -> void:
 		mm.instance_count = EACH
 		mm.visible_instance_count = 0
 		var shown := MultiMeshInstance3D.new()
+		shown.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		shown.multimesh = mm
 		shown.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 14, 40))
 		add_child(shown)

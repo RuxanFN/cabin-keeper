@@ -171,7 +171,7 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] Porch and path (shovelable) snow dents the same way: footprints there stamp the trail map and the cells sink by it (snow.gdshader mode 3, never deeper than the snow); a shovel bite wipes the dents it scoops. That commit also left a stray brace in snow.gdshader, so the whole snow shader failed to compile (glitched snow, no prints): fixed, and rendered at dusk and night.
 - [x] Tyre tracks on the drive: every wheel on ground snow presses a treaded groove with a rim (`SnowTrails.press_tyre`, was the village lane's `lane_tracks.gd`).
 - [x] The whole world's snow dents like the yard's (2026-12-07): the ground map is 16 m tiles over the whole world, rasterised on a worker thread from every ground snow surface as it streams in (the yard; the road's hillside, valley, banks and the village lane; the town's ground, banks, gutters and drifts), with the bare surfaces (asphalt, street, sidewalks, kerbs, squares, decks, ice) taking the snow out where they lie on it. The ring lies on it anywhere and takes each cell's snow colour; feet and tyres dent any ground snow (`SnowTrails.is_snow`), and the road's and town's snow get the yard's shader. The lane's own track map and shader (`lane_tracks.gd`, `snow_road.gdshader`) are gone: its tracks now fill back in with the snow clock like the yard's.
-- [ ] Not done from the article: grooves along a swinging foot, fires melting snow, the middle and outer rings (past 8 m trails are shaded only).
+- [ ] Not done from the article: grooves along a swinging foot, the middle and outer rings (past 8 m trails are shaded only).
 - [ ] Flaky, not from this change: main `--check` failed once on "roof snow: the clump did not fall (3.31 to 3.02)" and passed on the next runs.
 - [x] Odd blue prints: off the yard terrain (drive, bay, tracks, berms) feet still placed the old print meshes, whose constant glow read bright blue at night. Now every yard snow surface goes into the ground map (highest wins, with its own colour) and dents the same way.
 - [x] Shovel: a bite now takes only the part of a print it lifts (the inner 70% of the blade's ellipse, `SnowTrails.clear_bite`); where it only thins the snow the dent shrinks with it. In `--inn --check` and rendered (`QA_TRAIL=1`).
@@ -292,3 +292,11 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [ ] The hidden train still sets its lights and moves its smoke's wind every frame (cost not measured)
 - [ ] `check_train.gd` passes with a silent whistle, does not look at the late flag, and compares the hours with `SLOTS` itself
 - [ ] The settings files of both models and their palettes (`valley_train*.import`, `valley_viaduct*.import`, the two `*_palette.png`) were never committed, so `-- --check` fails in a fresh worktree until `tools/tripo/vram.sh` has run
+
+## Main menu: `Parameter "uniform_set" is null` (Kevin, 2026-12-26; for Christian's Claude)
+- [ ] The log fills with `ERROR: Parameter "uniform_set" is null` (`draw_list_bind_uniform_set`, `rendering_device.cpp`) while the menu is up: 39,136 of them in one of Kevin's sessions.
+  - Seen: they began right after "world: the town shows", on the second visit to the menu, and stopped before the next game was in. The first visit in that session had none. A run that stayed on its first menu had 3,432, also after the town showed. Two short menu visits that left before the town came in had none.
+  - So look first at the menu's flying shots (`scripts/title_drone.gd`) and what its town and road zones draw there. Not known: which thing fails to draw, and whether anything is missing on screen.
+  - An earlier case with the same error was a leftover `Snow` particles node in `player.tscn` (`docs/PERF.md`, "The menu start"). It cost about 4 ms a frame.
+  - To see it: start the real game in a window, stay on the menu for over a minute, and count the lines in the log. The headless checks never draw, so they cannot show it.
+  - It is not the black night sky at the inn: that was the crystal mine, fixed in #449.

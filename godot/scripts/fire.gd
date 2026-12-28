@@ -20,18 +20,21 @@ var _pop := 3.0   ## s to the next crackle
 var _glow: StandardMaterial3D   ## the hot coals
 var _logs: ShaderMaterial       ## the logs, glowing in their cracks
 var _embers: GPUParticles3D
+var _hearth_wood: Array = []   ## the logs and the coals
 var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
 var _door_block: StaticBody3D
 var _door_swing: DoorSwing
 var _t := 0.0
 var _last_hour := -1
-var _light_home := Vector3.ZERO   ## the hearth light's rest spot; it sways round it so the room's shadows dance
 
 
 ## The fire's light stops at the cabin walls. Unshadowed (as in 1.0) it shone through them and lit the sauna, snow and pines
 ## out back orange. The walls, mantel and chimney are one mesh, so instead of letting it all cast (the mantel then hid the
-## chimney stones) the light's only shadow caster is an invisible box just outside the log walls: the room looks the same.
-const WALL_LAYER := 1 << 19
+## chimney stones) it is stopped by an invisible box just outside the log walls, and what stands in the room (PerfTune puts the
+## furniture on FURNITURE_LAYER; Guest) throws a shadow. Never the keeper: a step from the fire theirs blacked out half the room.
+## Each layer its own bit: the box once shared the painted faces' (Guest.FACE_LAYER), and so the keeper cast after all.
+const WALL_LAYER := 1 << 13
+const FURNITURE_LAYER := 1 << 12   ## only the hearth draws these into its shadow map (every other light skips them: `_box_unseen`)
 const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alone stops the porch light (Quality.lamp)
 const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
@@ -57,9 +60,11 @@ func _keep_light_in() -> void:
 	inner.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	get_parent().add_child.call_deferred(inner)
 	_light.shadow_enabled = true
-	_light.shadow_caster_mask = WALL_LAYER
+	_light.shadow_caster_mask = WALL_LAYER | FURNITURE_LAYER
+	_light.shadow_opacity = 0.8   # the room's own bounce: a shadow is never black
+	Quality.lamp(_light)
 	_light.light_cull_mask &= ~SNOW_LAYER   # the hearth hugs the back wall, so its light slipped past the box onto the yard snow
-	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
+	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six
 	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
 	_box_unseen.call_deferred()
 
@@ -69,7 +74,7 @@ func _keep_light_in() -> void:
 func _box_unseen() -> void:
 	for d in get_tree().root.find_children("*", "Light3D", true, false):
 		if d != _light:
-			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER)
+			(d as Light3D).shadow_caster_mask &= ~(WALL_LAYER | LAMP_LAYER | FURNITURE_LAYER)
 			Quality.lamp(d)
 
 
@@ -77,7 +82,6 @@ func _ready() -> void:
 	add_to_group("fire")
 	_light = get_parent().get_node("Hearth")
 	_keep_light_in()
-	_light_home = _light.position
 	_build_flames()
 	_build_embers()
 	_build_sparks()
@@ -87,7 +91,11 @@ func _ready() -> void:
 	h.pick_height = 0.4
 	h.pick_radius = 0.75
 	h.label = _fire_label
-	h.used.connect(func(_p): if _holding_wood(): feed())
+	h.used.connect(func(_p):
+		if Wake.asleep() and Wake.inst:
+			Wake.inst.use_hearth()
+		elif _holding_wood():
+			feed())
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -162,6 +170,8 @@ func _fire_label() -> String:
 	var p := get_tree().get_first_node_in_group("player")
 	if p != null and p.seated:
 		return ""
+	if Wake.asleep() and Wake.inst:
+		return Wake.inst.hearth_label()
 	var w: int = int(GameState.n.get("wood", 0))
 	if w > 0 and not _holding_wood():
 		return "Hold firewood to feed the fire"
@@ -231,6 +241,9 @@ func _physics_process(dt: float) -> void:
 func simulate(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var g: Dictionary = GameState.g
+	if Wake.asleep():   # cold and dark until you light it, but never dangerous
+		n["fire"] = 0.0
+		return
 	var s := storm()
 	var easy := GameState.tut_active()   # the tutorial night: a fire that never quite dies
 	var ev: String = n.get("event", "")
@@ -289,6 +302,11 @@ func _show(dt := 0.0) -> void:
 	var on: bool = f > 0.04
 	_flames.visible = on
 	var heat := (0.1 + f * 1.6) * (0.85 + 0.15 * sin(_t * 2.3))
+	var cold := Wake.asleep()
+	if cold:
+		heat = 0.0
+	for m in _hearth_wood:
+		m.visible = not cold or Wake.inst != null and Wake.inst.log_in() and m.name.begins_with("Hearth_logs")
 	_glow.emission_energy_multiplier = heat
 	_logs.set_shader_parameter("glow", heat * 1.6)
 	_flames.scale = Vector3(0.62 + f * 0.43, 0.3 + f * 0.85, 0.62 + f * 0.43)
@@ -301,15 +319,12 @@ func _show(dt := 0.0) -> void:
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
-	_light.light_energy = (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
+	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
 	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
-	# the flames lick sideways and up: move the shadow-casting light a few cm, more the bigger the fire (no extra cost)
 	var k := 0
 	for l in get_tree().get_nodes_in_group("flicker_light"):   # the stove and the sign lantern: each its own phase
 		k += 1
 		(l as Light3D).light_energy = float(l.get_meta("flicker")) * NightSky.fire_flicker(_t + k * 3.7) / 0.82
-	var sway := 0.02 + f * 0.07
-	_light.position = _light_home + Vector3(sin(_t * 5.3) * 0.6 + sin(_t * 13.1 + 2.0) * 0.4, (sin(_t * 9.7) * 0.5 + 0.5) * 0.8, sin(_t * 4.1 + 1.0) * 0.3) * sway
 
 
 ## three.js Color.setHSL(h, 1, l) (r152+: the result is linear).
@@ -364,6 +379,7 @@ func _build_logs() -> void:
 	for part in ["Hearth_logs", "Hearth_coals"]:
 		var m := (lib.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
 		m.position = Vector3(LOGS_X, 0.235, -2.68)
+		_hearth_wood.append(m)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D

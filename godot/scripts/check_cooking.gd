@@ -298,7 +298,7 @@ func _start_pot() -> String:
 	if _hands.held_key != "veg" or _hands.held == null or _hands.held.find_children("Kitchen_board*", "MeshInstance3D", true, false).is_empty():
 		return "the chopping board is not in the mittens (holding '%s')" % _hands.held_key
 	var p := _c.pot_use.prompt_for(_player)
-	if not p.begins_with("E: brush the board into the pot"):
+	if not p.begins_with("Hold E: brush the board into the pot"):
 		return "no brush prompt at the pot (got '%s')" % p
 	bad = await _set_view()
 	if bad != "":
@@ -309,7 +309,7 @@ func _start_pot() -> String:
 	n["stirPts"] = 0   # the stirring below is graded on its own
 	if n.pot != "cooking" or n.potCount != 3 or not _basket_empty():
 		return "the pot did not start (pot '%s', count %s)" % [n.pot, n.potCount]
-	if not _c.pot_use.prompt_for(_player).begins_with("E: stir the pot"):
+	if not _c.pot_use.prompt_for(_player).begins_with("Hold E: stir the pot"):
 		return "no stir prompt while cooking"
 	return ""
 

@@ -158,8 +158,8 @@ static func timetables(life: TownLife) -> String:
 		var now := TownLife._length(life.path(life.to_world(TownFolk.walk_from(ends[0])), life.to_world(TownFolk.walk_from(ends[1]))))
 		if absf(kept - now) > 0.5:
 			return "town life: the walk %s is kept at %.1f m, the map says %.1f m" % [k, kept, now]
-	if TownFolk.REGULARS.size() != 6:
-		return "town life: %d regulars, want 6" % TownFolk.REGULARS.size()
+	if TownFolk.REGULARS.size() != 7:
+		return "town life: %d regulars, want 7" % TownFolk.REGULARS.size()
 	var bad: Array[String] = []
 	var wh := life.walk_hours
 	var folk := TownFolk.everyone()

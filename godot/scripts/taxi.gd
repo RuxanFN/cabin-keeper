@@ -7,10 +7,10 @@ extends TownTraffic
 ## The way through town is `taxi` in data/town_lanes.json (blender/town_lanes.py); the rest is laid here. The car is npc_taxi.glb (build_npc_cars.py).
 
 const WAITS := 3.0            ## m along its way it stands at the station
-const ROAD_TOP := 9.0         ## m/s on the mountain road, as the cars there
-const LANE_TOP := 3.6         ## m/s up the inn's lane (GuestCar)
-const SIDE := 1.3             ## m/s2 sideways round a bend, and SLOW braking for it (town_lanes.py)
-const SLOW := 1.6
+const ROAD_TOP := 14.5        ## m/s on the mountain road: he knows every bend of it
+const LANE_TOP := 5.5         ## m/s up the inn's lane
+const SIDE := 2.4             ## m/s2 sideways round a bend, and SLOW braking for it (town_lanes.py)
+const SLOW := 2.6
 const SPARE := 3.0            ## m each way out carries on past where it starts and ends, so the car has a heading there
 const SLOT := 0               ## the lay-by's nearest the inn
 const HOME := 130.0           ## m down the road it fades out, on its way back
@@ -47,6 +47,8 @@ var _radio: CarRadio          ## on the jazz station while the keeper is in
 func _init(world_: World) -> void:
 	super(["taxi"], "taxi")
 	name = "Taxi"
+	accel = 2.6
+	watch = 34.0   # far enough ahead to stop from ROAD_TOP
 	world = world_
 	keeper = world_.player
 
@@ -105,7 +107,7 @@ func _ready() -> void:
 	use = Usable.new()
 	use.radius = 2.2
 	use.pick_radius = 1.1
-	use.label = func(): return "Take the taxi to the inn" if state == "wait" else ""
+	use.label = func(): return "E: take the taxi to the inn" if state == "wait" else ""
 	use.used.connect(func(_p): _go("board"))
 	use.position = Vector3(0.9, 0.9, 1.08)
 	n.add_child(use)
@@ -397,7 +399,7 @@ func _talk(dt: float) -> void:
 	if state == "ride" and _said + 1 < LINES.size() and car.s / float(ways.taxi.stops[-1].s) > LINES[_said + 1][0]:
 		_said += 1
 		_say(LINES[_said][1])
-	sub.type(dt, CPS)
+	sub.type(dt, CPS, TalkType.voice(NAME))
 	if sub.typed():
 		_hush -= dt
 	sub.modulate.a = move_toward(sub.modulate.a, 1.0 if _hush > 0.0 else 0.0, dt * 3.0)
@@ -419,6 +421,15 @@ func check_ride() -> String:
 	manual = true
 	clock = 0.0
 	use.interact(keeper)
+	for q in ways.taxi.stops:   # stopped at its line, there is a light of its own to see beyond the junction
+		if q.light >= 0:
+			var here := at(ways.taxi, q.s)
+			var on := (global_basis * (here - at(ways.taxi, q.s - 1.0))).normalized()
+			if not get_tree().get_nodes_in_group("traffic_signal").any(func(l):
+					return l.group == q.light and l.global_basis.z.dot(on) < -0.6 and l._halos.any(func(lamp):
+							var to: Vector3 = (lamp.global_position - to_global(here)) * Vector3(1, 0, 1)
+							return to.length() > 6.0 and to.length() < 40.0 and on.angle_to(to) < deg_to_rad(20.0))):
+				return "from the stop line %.0f m along no light of its own is in sight" % q.s
 	var road := world.road
 	var stood := {}
 	var secs := 0.0

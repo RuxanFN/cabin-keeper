@@ -3,13 +3,13 @@ extends Node3D
 ## Snow that really dents, everywhere in the world: the inn's yard, the mountain road's hillside, banks and village lane, and
 ## the town's ground, banks and drifts. After the Frost Kin snow system (80.lv, "Creating a Snow Deformation System for Large
 ## Terrains in Godot"). Three parts, all read by shaders/snow.gdshader through shader globals:
-## - The trail map: 1024x1024 at 2.5 cm a texel, wrapped over the world like a tiled floor (25.6 m tiles; each texel
+## - The trail map: 2048x2048 at 2.5 cm a texel, wrapped over the world like a tiled floor (51.2 m tiles; each texel
 ##   remembers which tile it was written for, so a trail never shows up again one tile over). A texel holds how deep it
 ##   was pressed (or how high the rim was pushed) and when, on the snow clock. The shader fades it from that time, so
 ##   trails fill back in over FILL seconds of snow clock (which runs faster in a storm) without ever being rewritten.
 ##   Feet stamp it on the CPU (NpcPrints.print_at wherever `is_snow` says the foot is on snow): a dent with a soft wall and a
 ##   raised rim; tyres press a groove with tread bars and a rim either side (`press_tyre`). A dent only ever deepens and a rim
-##   never fills a dent. It is 16 chunks of 256x256 (a Texture2DArray): only the chunks that changed are uploaded, at most
+##   never fills a dent. It is 64 chunks of 256x256 (a Texture2DArray): only the chunks that changed are uploaded, at most
 ##   30 times a second.
 ## - The ground map: the top of the ground snow every 25 cm and its colour, in 16 m tiles over the whole world. SnowLook hands
 ##   every ground snow surface over as it enters the tree (the yard first, then each zone as world.gd streams it in), and
@@ -20,11 +20,12 @@ extends Node3D
 ## - The ring: a 16 m square of snow at 8 cm a vertex round the camera, a little ahead of where it looks, moved in 40 cm
 ##   steps so its vertices stay on fixed world points. It sits on the ground map, takes each cell's snow colour, and dents
 ##   for real; under it the ground snow is cut out of the way, and its edge dips under the terrain so the seam does not show.
-##   Past the ring the ground snow only shades the trails (snow.gdshader mode 1, out to 40 m).
+##   Past the ring the ground snow only shades the trails (snow.gdshader mode 1, out to 80 m).
 
-const TILE := 25.6
-const RES := 1024
+const TILE := 51.2              ## was 25.6: new tracks at one end of the drive rubbed out the old ones 25 m on, in plain sight
+const RES := 2048
 const CHUNK := 256
+const ROW := RES / CHUNK        ## chunks side by side (snow_core.gdshaderinc has the same 8)
 const FILL := 600.0             ## seconds of snow clock for a trail to fill back in (Kevin: prints vanished before you looked back; ~4 min on a steady night)
 const CELL := 0.25              ## ground map spacing, metres
 const GT := 64                  ## ground tile side in cells (16 m)
@@ -64,7 +65,7 @@ const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "
 ## and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out. The drifts in the clay
 ## models' maps come in by SnowLook._clay_drifts.
 const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Road_spurberm*", "Ground", "Ground_*", "InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*",
-	"WalkDrift*", "Yard_spill*", "Look_cutdrift*"]
+	"WalkDrift*", "Look_cutdrift*"]
 ## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
 ## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
 ## the end, where the collider does not).
@@ -78,7 +79,7 @@ const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "Bay
 	"HallStepTex": true, "HallLimestoneTex": true}   # the post office's and gas station's forecourts, the town hall's steps and portico
 ## Drifts too narrow for the ground map's 25 cm: the ring would drape a torn, faceted skin over them (Christian). They keep their own surface and
 ## dent that (snow.gdshader `narrow`, clay.gdshader); their heights lie in tiles of their own, LAYER away, that feet and tyres read and the ring never sees.
-const NARROW := ["RiverBank*", "WalkDrift*", "Yard_spill*", "Look_cutdrift*", "Road_*_mesh"]
+const NARROW := ["RiverBank*", "WalkDrift*", "Look_cutdrift*", "Road_*_mesh"]
 const LAYER := Vector2i(1 << 16, 0)
 const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
 const BANK_CELL := 0.125        ## the spacing of theirs, as fine as they are modelled: a ring of their own lies on it (snow.gdshader `bank`)
@@ -126,7 +127,7 @@ func _ready() -> void:
 	inst = self
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	for i in 16:
+	for i in ROW * ROW:
 		var img := Image.create_empty(CHUNK, CHUNK, false, Image.FORMAT_RGF)
 		img.fill(EMPTY)
 		chunks.append(img)
@@ -147,7 +148,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Job.finish(_task)
 		_task = -1
 	if inst == self:
 		inst = null
@@ -312,7 +313,7 @@ func _eye() -> Vector3:
 
 
 func _start() -> void:
-	_task = WorkerThreadPool.add_task(_run.bind(_jobs.pop_front()), false, "snow ground map")
+	_task = Job.start(_run.bind(_jobs.pop_front()))
 
 
 ## The worker: one surface into the raw tiles it touches (nearest the camera first), then those tiles finished as images.
@@ -427,7 +428,7 @@ func _finish(r: PackedFloat32Array, ox: int, oz: int, fields := true) -> Array:
 
 
 func _take() -> void:
-	WorkerThreadPool.wait_for_task_completion(_task)
+	Job.finish(_task)
 	_task = -1
 	for key: Vector2i in _out:
 		tiles[key] = _out[key]
@@ -506,9 +507,9 @@ func _upload() -> void:
 	# corrupts its texture RIDs on ImageTexture.update (pond.gd shows the errors too) until a later update crashed the drive
 	# check. Upload there too once the dummy renderer is fixed.
 	if _win_dirty and DisplayServer.get_name() != "headless":
-		_win_h_tex.update(_win_h)
-		_win_c_tex.update(_win_c)
-		_bank_tex.update(_bank_h)
+		_win_h_tex.update(_win_h.duplicate())   # a copy: the render thread reads it while this one is painted on
+		_win_c_tex.update(_win_c.duplicate())
+		_bank_tex.update(_bank_h.duplicate())
 		_win_dirty = false
 
 
@@ -520,7 +521,7 @@ func _globals(centre: Vector2, live: bool) -> void:
 func _process(dt: float) -> void:
 	# trails fill in as fast as it snows: slowly on a clear night, many times faster in a storm (Snowfall.amt is about .4 on an ordinary night)
 	clock += dt * (0.25 + 1.9 * Snowfall.amt) * (1.0 + 3.0 * float(GameState.n.get("storm", 0.0)))
-	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
+	if _task != -1 and Job.done(_task):
 		_take()
 	if _task == -1:
 		_join_fields()
@@ -560,7 +561,7 @@ func _process(dt: float) -> void:
 	_up += dt
 	if not _dirty.is_empty() and _up >= 1.0 / 30.0:
 		for layer in _dirty:
-			tex.update_layer(chunks[layer], layer)
+			tex.update_layer(chunks[layer].duplicate(), layer)
 		_dirty.clear()
 		_up = 0.0
 
@@ -712,7 +713,7 @@ func press_tyre(a: Vector2, b: Vector2, s0: float, under := 0.0) -> void:
 func _texel(gx: int, gz: int) -> Array:
 	var cx := posmod(gx, RES)
 	var cz := posmod(gz, RES)
-	return [(cz / CHUNK) * 4 + cx / CHUNK, cx % CHUNK, cz % CHUNK, posmod(floori(float(gx) / RES), 32) + posmod(floori(float(gz) / RES), 32) * 32]
+	return [(cz / CHUNK) * ROW + cx / CHUNK, cx % CHUNK, cz % CHUNK, posmod(floori(float(gx) / RES), 32) + posmod(floori(float(gz) / RES), 32) * 32]
 
 
 ## What the shader shows at that texel now (0 for another tile's texel or a filled-in one).
@@ -727,7 +728,7 @@ func _now(t: Array) -> float:
 func _write(gx: int, gz: int, nd: float) -> void:
 	var cx := posmod(gx, RES)
 	var cz := posmod(gz, RES)
-	var layer := (cz / CHUNK) * 4 + cx / CHUNK
+	var layer := (cz / CHUNK) * ROW + cx / CHUNK
 	var id := posmod(floori(float(gx) / RES), 32) + posmod(floori(float(gz) / RES), 32) * 32
 	var img := chunks[layer]
 	var col := img.get_pixel(cx % CHUNK, cz % CHUNK)

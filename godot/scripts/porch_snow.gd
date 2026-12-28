@@ -5,7 +5,7 @@ extends Node3D
 ## A child of the inn: positions are the 1.0 cabin coordinates. Each cell is a lumpy heightfield (about 15 vertices a metre)
 ## and every vertex keeps its own snow level (`lv`, 0..1; a shovelled spot drops to SNOW_BARE below zero and fresh snow has to
 ## fill that in before any shows again). Everything is worked out from world position, so cells meet without seams.
-## Hold left click with the shovel and look down at snow: the blade digs, lifts and tosses (`scoop`), and the bite is carved
+## Hold E or left click with the shovel and look down at snow: the blade digs, lifts and tosses (`scoop`), and the bite is carved
 ## out where the blade went. `G.snow` keeps the levels (one base-36 character a vertex) for the next night; a blizzard buries
 ## the porch and path again.
 ## Shortcuts: plain vertex-coloured snow (1.0's `snowShader`, its powder grain and window light pooling come with the outside
@@ -588,10 +588,10 @@ func snow_under_aim() -> Variant:
 	return null
 
 
-## Hold left click with the shovel: it keeps digging wherever you look (1.0 holdShovel).
+## Hold E or left click with the shovel: it keeps digging wherever you look (1.0 holdShovel).
 func _hold_shovel() -> void:
 	var n: Dictionary = GameState.n
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or GameState.ui_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not Usable.tool_held(get_tree()) or GameState.ui_open:
 		return
 	if not GameState.g.get("hasShovel", false) or n.get("crate") or Hands.cat_in_arms():
 		return

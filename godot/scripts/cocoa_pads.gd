@@ -427,10 +427,10 @@ func _draw() -> void:
 				text = "%s · mouse left or right to choose · click or E to pick" % Cocoa.COOKIE[D.kinds[D.sel]].name
 			elif D.phase == "roll":
 				art.draw_roll(_dt, D, D.kinds[D.sel], Cocoa.COOKIE, t)
-				text = "Roll the dough out evenly with the mouse · click when it is flat"
+				text = "Roll the dough out evenly with the mouse · E or click when it is flat"
 			else:
 				art.draw_cut(_dt, D, live, D.kinds[D.sel], Cocoa.COOKIE, t)
-				text = ("%s cutter · wheel or right click swaps · click to cut (%d left)" % [Cocoa.SHAPE_NAME[Cocoa.SHAPES[D.shape]], 6 - D.placed.size()]) \
+				text = ("%s cutter · wheel or right click swaps · E or click to cut (%d left)" % [Cocoa.SHAPE_NAME[Cocoa.SHAPES[D.shape]], 6 - D.placed.size()]) \
 					if live and not D.done else "Six cookies cut"
 		"deco":
 			var live := not deco_state.is_empty()

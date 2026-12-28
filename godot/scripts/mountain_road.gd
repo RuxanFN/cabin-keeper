@@ -45,6 +45,8 @@ var _flames: Array[OmniLight3D] = []
 var _probe: ReflectionProbe
 var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
+var mine: CrystalMine
+var syrup: SyrupMill
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -75,7 +77,15 @@ func prepare_zone() -> void:
 	village.build(props_at, models)
 	_draw_distances(village)
 	add_child(village)
+	mine = CrystalMine.new()   # Glimmer Hollow and the yeti's den (crystal_mine.gd)
+	mine.build(props_at)
+	_draw_distances(mine)
+	add_child(mine)
+	syrup = SyrupMill.new()   # the maple syrup mill on the mine's road (syrup_mill.gd)
+	syrup.build()
+	add_child(syrup)
 	_scatter_scenery()
+	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
 	var solid := Node3D.new()
@@ -195,7 +205,7 @@ func prepare_zone() -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # hundreds of metres off, past the 45 m the shadows reach; their boxes put them in every shadow map
 				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
-				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
+				if li in ["Q", "M"]:   # the high pass's and the mine's mountains; the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
 					mi.create_trimesh_collision()
 	v.find_child("Village_paths", true, false).free()   # stone now, laid along it (build_village_stones.py)
 	add_child(solid_ground(models.VILLAGE_STONES.instantiate()))
@@ -372,7 +382,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	var rh := PackedFloat32Array()
 	rh.resize(n)
 	rh.fill(NAN)
-	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeP", "Vista_ridgeQ"]):
+	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeP", "Vista_ridgeQ", "Vista_ridgeM"]):
 		var rxf := _local_xf(rm)
 		var rmesh := (rm as MeshInstance3D).mesh
 		for si in rmesh.get_surface_count():
@@ -499,9 +509,10 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 
 
 ## The far village, groves and roadside dressing are 1,900 meshes, all drawn wherever they were in view (through the inn's
-## door, 2,400 draw calls a pass). Each is now drawn only within DRAW_K times its size (a reed 60 m, a cabin 500 m), fading out
-## over the last 15% so nothing pops. Meshes with their own range (the LOD pines) and the huge far terrain keep theirs.
-const DRAW_K := 70.0
+## door, 2,400 draw calls a pass). Each is now drawn only within DRAW_K times its size (a reed 90 m, a cabin 700 m), fading out
+## over the last 30% so nothing pops. Meshes with their own range (the LOD pines) and the huge far terrain keep theirs.
+const DRAW_K := 100.0
+const DRAW_MIN := 80.0   ## m: at 40 the snow clumps and stakes by the road came up in front of the car
 
 static func _draw_distances(root: Node) -> void:
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
@@ -517,8 +528,8 @@ static func _draw_distances(root: Node) -> void:
 		var r := maxf(size.x * sc.x, maxf(size.y * sc.y, size.z * sc.z)) * DRAW_K
 		if r > 1500.0:
 			continue   # the ranges, the far terrain, the lake: always drawn
-		g.visibility_range_end = maxf(r, 40.0)
-		g.visibility_range_end_margin = g.visibility_range_end * 0.15
+		g.visibility_range_end = maxf(r, 40.0 if g is GPUParticles3D else DRAW_MIN)   # the falls' spray has no buffers the first frame it is drawn (an engine error each): not from the yard
+		g.visibility_range_end_margin = g.visibility_range_end * 0.3
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
@@ -539,7 +550,7 @@ func _local_xf(n: Node3D) -> Transform3D:
 	return xf
 
 
-const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0, "Q": 80.0}   ## each range's height (build_road.py massif)
+const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0, "Q": 80.0, "M": 72.0}   ## each range's height (build_road.py massif)
 const MASSIF_TINT := {"1": 0.15, "2": 0.33, "3": 0.5}   ## each range's haze toward the sky
 
 ## Rocks along the wild rivers' banks (build_road.py PropAt_wrock1..3), one MultiMesh a kind.
@@ -553,6 +564,7 @@ func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
 		mm.set_instance_transform(i, props_at[kind][i])
 	_vista(src, 0.15)
 	var inst := MultiMeshInstance3D.new()
+	inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 	inst.name = "Wild_" + kind
 	inst.multimesh = mm
 	inst.material_override = src.get_surface_override_material(0)
@@ -660,8 +672,8 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("massif", 1.0)
 					m.set_shader_parameter("massif_h", h)
 					_clay_rock(m)
-					m.set_shader_parameter("foot_lo", 10.0 if li != "Q" else 30.0)   # the pass's peaks stand on its flank, 15-40 m up
-					m.set_shader_parameter("foot_hi", h * 0.45 if li != "Q" else 55.0)
+					m.set_shader_parameter("foot_lo", 10.0 if li not in ["Q", "M"] else 30.0)   # the pass's peaks stand on its flank, 15-40 m up
+					m.set_shader_parameter("foot_hi", h * 0.45 if li not in ["Q", "M"] else 55.0)
 					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
 				if src.albedo_texture:   # baked clay
 					m.set_shader_parameter("clay", 1.0)
@@ -683,7 +695,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 ## about 80 m keep their colour, and capped so the far ranges keep only a light haze (fog.gdshader, vista.gdshader).
 const DRIVE_FOG := Vector2(0.16, 0.7)
 const VALLEY_LOD := 150.0   ## the valley's tree clusters (seen only from the lookout, 75-115 m off)
-const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
+const TREE_LOD := 120.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
 
 
 func _ready() -> void:
@@ -701,6 +713,9 @@ func finish_zone() -> void:
 	_apply_weather()
 	_light_props()
 	village.open()
+	mine.open()
+	syrup.open()
+	Fair.open(self)
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
@@ -798,7 +813,7 @@ func _light_props() -> void:
 		var lamp_scene: Node = m.get_parent()
 		while lamp_scene and not lamp_scene.has_method("lit"):
 			lamp_scene = lamp_scene.get_parent()
-		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m)):
+		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m) or mine.is_ancestor_of(m)):
 			continue   # streetlight.tscn brings its own light (lamp.gd lights it at dusk); the far village's porch lamps glow without one
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
@@ -957,27 +972,26 @@ func _scatter_scenery() -> void:
 		look.add_child(mi)
 
 
-## One MultiMesh of a road_props.glb prop (its mesh node's own offset applied), at each transform.
+## A road_props.glb prop (its mesh node's own offset applied) at each transform: a MultiMesh for every Pines.CELL metres of the world. One for the
+## whole road was drawn or not as a whole, by how far its middle was: every birch along the road came up at once.
 func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool) -> void:
 	if xfs.is_empty():
 		return
 	var mi: MeshInstance3D = props.find_child(kind + "Mesh", true, false)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i] * mi.transform)
-	var inst := MultiMeshInstance3D.new()
-	inst.name = kind
-	inst.multimesh = mm
-	if not shadows:
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:   # birches: fade out (not pop) past the distance the fog hides them
-		inst.visibility_range_end = 170.0
-		inst.visibility_range_end_margin = 25.0
-		inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	parent.add_child(inst)
+	var mesh := Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
+	var cells := {}
+	for xf: Transform3D in xfs:
+		cells.get_or_add(Vector2i(floori(xf.origin.x / Pines.CELL), floori(xf.origin.z / Pines.CELL)), []).append(xf * mi.transform)
+	for c: Vector2i in cells:
+		var inst := Pines._mmi(mesh, cells[c])
+		inst.name = "%s_%d_%d" % [kind, c.x, c.y]
+		if not shadows:
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:   # birches and maples: fade out, not pop
+			inst.visibility_range_end = 320.0
+			inst.visibility_range_end_margin = 80.0
+			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		parent.add_child(inst)
 
 
 func _dist_to_path(p: Vector3) -> float:
@@ -1279,7 +1293,7 @@ func _clutter_shots() -> Array:
 	var out := []
 	var i := 0
 	for n in ["Prop_branch1", "Prop_woodpile", "Prop_mailbox", "Prop_sledhay", "Prop_sledwood", "Prop_fencepost1", "Prop_fencepost2", "Tree_birch1", "Tree_birch2"]:
-		var mm := get_node_or_null("Clutter/" + n) as MultiMeshInstance3D
+		var mm := get_node("Clutter").find_child(n + "_*", false, false) as MultiMeshInstance3D
 		if mm == null:
 			continue
 		var p := mm.multimesh.get_instance_transform(0).origin

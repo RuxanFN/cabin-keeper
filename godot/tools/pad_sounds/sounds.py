@@ -232,12 +232,41 @@ WORLD = {
     'pick_paper': (3, .5, 'a paper letter picked up off a table, one short light rustle'),
 }
 
+SWEEP = {   # the broom, waking the inn
+    'broom_push': (6, .9, 'one long firm stroke of a big straw broom pushed forward over dry wooden floorboards, many soft bristles whisking, fine dust sliding along, swelling and then ending in a light flick'),
+    'broom_leaves': (5, .9, 'a few dry autumn leaves pushed along a wooden floor by a broom, light papery scraping and tumbling'),
+    'broom_grit': (4, .8, 'a small handful of crumbs and grit skittering over wooden floorboards and coming to rest, tiny light dry ticks'),
+    'broom_tap': (3, .7, 'the bristles of a straw broom knocked twice on a wooden floor to shake the dust out, two soft dull thumps'),
+    'sweep_clear': (3, 1.8, 'one single soft warm note on a wooden kalimba, gently plucked, ringing out'),
+    'dust_out': (2, 4.0, 'a winter gust rushing across a wooden room and out through an open door, carrying dry leaves with it, airy swell with papery leaves tumbling, then fading away outside'),
+    'cat_sneeze': (3, .7, 'a tiny kitten sneezing once, small and cute'),
+}
+
 # Takes Codex heard a fault in, by their place in the clip: left out by cut.py.
+FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's basket and till
+    'helper_meow': (4, .7, 'a small friendly young cat giving one short soft curious mew, sweet and quiet'),
+    'paw_stamp': (4, .6, 'a rubber stamp pressed firmly once onto a sheet of paper on a wooden desk, a soft padded thump'),
+    'matchbox': (3, .8, 'a small cardboard matchbox slid open, a light papery slide with a few matches rattling'),
+    'match_strike': (3, 1.4, 'one wooden match struck on a matchbox, a quick scratch and a small soft flare of flame'),
+    'fire_catch': (2, 2.4, 'kindling in a stone fireplace catching light, a gentle breathy whoosh then a few cozy crackles'),
+    'broom': (5, .9, 'one stroke of a straw broom sweeping dust across a wooden floor, a dry soft brushing swish'),
+    'basket_drop': (4, .6, 'a small paper-wrapped grocery set down inside a wicker basket, a soft thud and a little creak'),
+    'basket_down': (3, .8, 'a full wicker basket set down on a wooden shop counter, a creak and a soft knock'),
+    'bag_open': (2, 1.0, 'a brown paper grocery bag shaken open once, crisp paper rustle'),
+    'bag_in': (4, .7, 'a small packet put into a brown paper grocery bag, a short soft paper crinkle'),
+    'shelf_put': (4, .6, 'a jar set down gently on a wooden pantry shelf, a small soft wooden tap'),
+    'paper': (3, .8, 'one sheet of thick letter paper unfolded by hand, a soft rustle'),
+    'till': (2, 1.4, 'the cash drawer of an old brass shop till sliding open, a spring clunk with coins shifting'),
+    'till_key': (3, .5, 'one key pressed on an old mechanical brass cash register, a chunky short clack'),
+    'till_ding': (2, 1.4, 'one clear warm ring of the small bell inside an old brass cash register'),
+    'sign_drop': (2, 1.2, 'a small wooden sign dropping down on two short chains and stopping, a light chain rattle and a wooden knock'),
+    'sparkle': (3, 1.4, 'a tiny gentle glassy shimmer, a few very soft small bells brushed once'),
+}
 DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
         'arc_print': [1]}
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

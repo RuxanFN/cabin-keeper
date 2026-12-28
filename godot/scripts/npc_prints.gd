@@ -81,6 +81,7 @@ func _ready() -> void:
 		mm.mesh = _geo(PADS[k], 11 + i * 17)
 		mm.instance_count = N
 		var node := MultiMeshInstance3D.new()
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		node.multimesh = mm
 		node.material_override = _mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -242,6 +243,8 @@ static func _on_shop(n: Node) -> bool:
 
 ## Is `from` under a building's ceiling (a shop, the post office, the diner)? `porch` false: a porch roof does not count.
 static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porch := true) -> bool:
+	if CrystalMine.deep(from):   # 27 m of mountain
+		return true
 	for i in 4:
 		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 9.5)   # the church's vault crowns 9.8 m over its floor
 		up.exclude = skip

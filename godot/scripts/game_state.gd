@@ -9,7 +9,7 @@ var MIGRATIONS: Array[Callable] = [
 ]
 
 const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
-	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "text": 0, "hud": 1.0, "gentle": false,   ## 2.0 extras: gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "text": 0, "hud": 1.0, "gentle": false, "helper": true,   ## 2.0 extras: gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
 	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": -1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset
 const SLOTS := 3
 const TITLE_SCENE := "res://scenes/title.tscn"
@@ -83,6 +83,7 @@ func fresh_game() -> Dictionary:
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
+		"wake": {}, "shelves": null, "bag": [],   # 2.0: the first night (wake.gd), and a bag of groceries on its way home (shop_basket.gd)
 		"food": [], "togo": [],   # 2.0: bought in town, in your hands and to carry home (town_food.gd)
 		"tickets": 0, "prizes": {}, "photos": [],   # 2.0: PhotoMode's album, and the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}

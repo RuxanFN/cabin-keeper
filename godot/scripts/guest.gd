@@ -226,7 +226,7 @@ func _tripo_face(fc: Dictionary) -> void:
 	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4)   # his white coat is the white of his beard
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
-			mi.layers |= FACE_LAYER   # only the body takes the painted lids and mouth (not a spoon passing the mouth)
+			mi.layers |= FACE_LAYER | Fire.FURNITURE_LAYER   # the hearth throws their shadow (fire.gd); only the body takes the painted lids and mouth (not a spoon passing the mouth)
 	# blinks paint over the painted eyes in the body's own texture (its detail layer, masked
 	# per model by tools/tripo_lids.gd): flat and exact, so no outline of an eye shows through a shut lid
 	var tk: String = data.look.get("tripo", data.look.get("costume", ""))

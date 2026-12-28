@@ -275,7 +275,7 @@ func let_go() -> void:
 	_drop_task()
 	var cut := {"i": i, "wounds": wounds, "through": float(GameState.n.treeHp[i]) <= work}
 	_ready_cut = cut
-	_task = WorkerThreadPool.add_task(func(): cut["arrays"] = _work_out(T.grid, wounds, cut.through))
+	_task = Job.start(func(): cut["arrays"] = _work_out(T.grid, wounds, cut.through))
 
 
 ## A tap: drawn back and let go in one.
@@ -330,7 +330,7 @@ func _worked_out(i: int, wounds: Array, through: bool) -> Array:
 
 func _drop_task() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Job.finish(_task)
 	_task = -1
 	_ready_cut = {}
 

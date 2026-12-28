@@ -1,7 +1,7 @@
 """
 Pictures of the game's own buildings for the tourist map (godot/tools/bake_tourist_map.py paints with them).
 
-  blender.exe -b --factory-startup --python map_sprites.py -- <godot/assets/models> <out_dir>
+  blender.exe -b --factory-startup --python map_sprites.py -- <godot/assets/models> <out_dir> [key ...]
 
 Two pictures each, on transparent: <key>_c.png is the plain colour with no light on it, <key>_l.png where the sun falls.
 """
@@ -16,6 +16,13 @@ WANT = [('home', 'clay_cabin', '', A), ('arcade', 'clay_arcade', '', A), ('gas',
        [('house%02d' % n, 'clay_house%02d' % n, '', (A, B)[i % 2]) for i, n in enumerate((1, 2, 3, 4, 6, 8, 9, 12, 14, 15))] + \
        [('hut', 'roadside', 'Road_passhut', A), ('tower', 'roadside', 'Road_tower', A), ('cocoa', 'roadside', 'Road_cocoa', A), ('bench', 'roadside', 'Road_bench', A), ('sled', 'sledrun', 'Run_sled', A), ('car', 'keeper_car', '', A)]
 
+RIM, N = 9.0, 10   # fair_ride.gd: the wheel's cars hang off its rim
+WHEEL = [('WheelFrame', (0, 0, 0)), ('Wheel', (0, 11.75, 0))] + [(('CarRed', 'CarTeal', 'CarGold', 'CarTeal')[i % 4], (0, 11.75 + RIM * math.cos(i * math.tau / N), RIM * math.sin(i * math.tau / N))) for i in range(N)]
+WANT += [('syrup', 'clay_syrup', '', A), ('minetower', 'mine_tower', '', B), ('mineshop', 'mine_shop', '', A), ('minecab', 'mine_caba', '', B), ('den', 'mine_den', [('NoColDenRock', (0, 0, 0)), ('NoColDenHome', (0, 0, 0))], A),
+         ('wheel', 'carnival_rides', WHEEL, 58), ('carousel', 'carnival_rides', [('CarouselBase', (0, 0, 0)), ('Carousel', (0, 0, 0))], A), ('stand', 'carnival_stalls', [('Stand', (0, 0, 0))], A), ('splash', 'carnival_stalls', [('WaterBooth', (0, 0, 0))], B)] + \
+        [('balloon%d' % i, 'carnival_balloons', [('Basket', (0, 0, 0)), ('Envelope_' + n, (0, 3.45, 0))], A) for i, n in enumerate(('Sunrise', 'Quilt', 'Stars'))]   # a list: these pieces, each at its place (Godot metres)
+
+WANT = [w for w in WANT if w[0] in sys.argv] or WANT   # name some to redo only those
 SIZES = {}
 for key, src, part, turn in WANT:
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -23,6 +30,12 @@ for key, src, part, turn in WANT:
     bpy.ops.import_scene.gltf(filepath=os.path.join(M, src + '.glb'))
     def chain(o):
         while o: yield o.name; o = o.parent
+    if isinstance(part, list):
+        src_ = {n: sc.objects[n] for n, _ in part}; put = []
+        for n, (x, y, z) in part: o = src_[n].copy(); o.parent = None; o.matrix_world = src_[n].matrix_world.copy(); o.location += Vector((x, -z, y)); put.append(o)
+        for o in list(sc.objects): bpy.data.objects.remove(o)
+        for o in put: sc.collection.objects.link(o)
+        bpy.context.view_layer.update(); part = ''
     for o in [o for o in sc.objects if o.type == 'MESH']:
         if 'colonly' in o.name or part and not any(n.startswith(part) for n in chain(o)): bpy.data.objects.remove(o)   # the colliders are not to be seen
     ms = [o for o in sc.objects if o.type == 'MESH']
@@ -58,4 +71,4 @@ for key, src, part, turn in WANT:
     rd.engine = 'BLENDER_EEVEE'; rd.filepath = os.path.join(OUT, key + '_l.png'); bpy.ops.render.render(write_still=True)
     SIZES[key] = 560 / cam.data.ortho_scale   # picture pixels a metre, so the map can draw them all to one scale
     print('SPR', key, flush=True)
-json.dump(SIZES, open(os.path.join(OUT, 'sizes.json'), 'w'))
+f = os.path.join(OUT, 'sizes.json'); json.dump((json.load(open(f)) if os.path.exists(f) else {}) | SIZES, open(f, 'w'))

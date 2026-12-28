@@ -23,7 +23,7 @@ func _ready() -> void:
 	if pl:
 		pl.process_mode = Node.PROCESS_MODE_DISABLED   # its camera would take the view back
 	get_tree().root.find_child("HUD", true, false).visible = false
-	for n in ["Hands", "Tutorial", "TutorialCard"]:
+	for n in ["Hands", "Tutorial", "HelperList"]:
 		var h := get_tree().root.find_child(n, true, false)
 		if h and "visible" in h:
 			h.visible = false

@@ -1,16 +1,19 @@
 class_name CarBrush
 extends Node
 ## The snow brush clipped inside the car's tail door (build_car.py `SnowBrush` on the `Gate`), a child of drive_car. Open
-## the trunk and E takes it (a carried thing, `n.brush`: Hands holds a copy of the model by its foam grip). Hold left click
+## the trunk and E takes it (a carried thing, `n.brush`: Hands holds a copy of the model by its foam grip). Hold E or left click
 ## on the car to sweep: the snow on the roof, hood, wings and bumpers (meshes with the material 'Snow') goes where the brush
 ## passes, through a top-down map in car-local x/z (car_snow.gdshader), and so does the snow on any pane of glass it
 ## crosses (CarParts.brush_glass). E at the open door clips it back. The swept map is the night's: a new night's snow
-## covers the car again.
+## covers the car again,
+## and through the night it slowly snows on what was swept while the car stands (Winter.fallen).
 
 const BOX := Vector4(-1.0, -2.3, 2.0, 4.6)   ## car-local x0, z0, width, depth the map covers
 const RES := Vector2i(80, 184)               ## 2.5 cm cells
+const SWEEP := "Hold E: brush the snow off"
 const REACH := 2.4                           ## m from the eye
 const R := 0.13                              ## m, half the brush head's sweep
+const ROWS := 4                              ## of the map that new snow falls on in a frame
 const SHADER := preload("res://shaders/car_snow.gdshader")
 
 var car: VehicleBody3D
@@ -26,6 +29,11 @@ var _t := 0.0
 var _stroke_in := 0.0
 var _last := Vector3.INF
 var _night := -1
+var _bare := false   ## some of it is swept
+var _seen := 0.0     ## Winter.fallen at the last look
+var _owed := 0.0     ## snow come down since the last pass over the map
+var _add := 0.0      ## what this pass lays down
+var _row := RES.y    ## and the row it is at
 var _snow_mats: Array[ShaderMaterial] = []
 
 
@@ -72,8 +80,13 @@ func _label() -> String:
 	return "E: take the snow brush"
 
 
-func _holding() -> bool:
+## In your hands: the cabin and the hood offer sweeping then, not driving or opening.
+static func in_hand() -> bool:
 	return GameState.n.get("sel") == "brush" and not GameState.n.get("handsFree", false)
+
+
+func _holding() -> bool:
+	return in_hand()
 
 
 func _take_or_clip() -> void:
@@ -88,7 +101,7 @@ func _take_or_clip() -> void:
 	else:
 		n["brush"] = true
 		Sfx.play("pickup", _model_brush.global_position, 0.5)
-		get_tree().call_group("hud", "note", "The snow brush. Hold left click on the car to sweep the snow off.")
+		get_tree().call_group("hud", "note", "The snow brush. Hold E or left click on the car to sweep the snow off.")
 
 
 ## The held brush: a copy of the door's, gripped at the foam with the head out ahead and a little up.
@@ -121,8 +134,12 @@ func _process(dt: float) -> void:
 		_night = night
 		map.fill(1.0)
 		_dirty = true
+		_bare = false
+		_row = RES.y
+		_owed = 0.0
+	_snow_on()
 	brushing = false
-	if _holding() and not car.driving and not GameState.ui_open and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _holding() and not car.driving and not GameState.ui_open and Usable.tool_held(get_tree()):
 		_sweep()
 	if not brushing:
 		_last = Vector3.INF
@@ -134,7 +151,30 @@ func _process(dt: float) -> void:
 	if _dirty:
 		_dirty = false
 		_img.set_data(RES.x, RES.y, false, Image.FORMAT_RF, map.to_byte_array())
-		_tex.update(_img)
+		_tex.update(_img.duplicate())   # a copy: the render thread reads it while this one is painted on
+
+
+## A hundredth at a time, ROWS rows of the map a frame, sent to the shader once a pass.
+func _snow_on() -> void:
+	var now := Winter.fallen()
+	if not car.driving:
+		_owed += maxf(now - _seen, 0.0)
+	_seen = now
+	if _row >= RES.y:
+		if not _bare:
+			_owed = 0.0   # what fell before the sweep is not owed after it
+		if _owed < 0.01:
+			return
+		_add = _owed
+		_owed = 0.0
+		_row = 0
+		_bare = false
+	for i in range(_row * RES.x, mini(_row + ROWS, RES.y) * RES.x):
+		if map[i] < 1.0:
+			map[i] = minf(map[i] + _add, 1.0)
+			_bare = true
+	_row += ROWS
+	_dirty = _dirty or _row >= RES.y
 
 
 func _sweep() -> void:
@@ -176,6 +216,7 @@ func _paint(l: Vector3) -> void:
 				if was > 0.4 and map[i] <= 0.4:
 					swept += 1
 	_dirty = true
+	_bare = true
 
 
 ## How much of the car's snow is still on it, 0..1 (the check).
@@ -184,6 +225,37 @@ func left() -> float:
 	for v in map:
 		s += v
 	return s / map.size()
+
+
+## `--inn --check`: "" or why. A swept car whitens again in a blizzard while it stands, hardly on a clear night, and not on the move.
+func check() -> String:
+	var was := [GameState.n.get("time", 0.0), GameState.n.get("event", ""), car.driving, map.duplicate()]
+	var got := []
+	for c in [["blizzard", false], ["clear", false], ["blizzard", true]]:
+		GameState.n["event"] = c[0]
+		GameState.n["time"] = 0.0
+		map.fill(1.0)
+		for z in 9:
+			_paint(Vector3(0, 1.6, z * 0.1))
+		_row = RES.y
+		_snow_on()
+		got.append(left())
+		car.driving = c[1]
+		GameState.n["time"] = GameState.NIGHT_LEN * 0.7
+		for i in RES.y / ROWS + 1:
+			_snow_on()
+		car.driving = was[2]
+		got.append(left())
+	GameState.n["time"] = was[0]
+	GameState.n["event"] = was[1]
+	map = was[3]
+	_bare = true   # looked over once more, then still
+	_seen = Winter.fallen()
+	_owed = 0.0
+	_dirty = true
+	if got[0] > 0.99 or got[1] < 1.0 or got[3] <= got[2] or got[3] > got[2] + 0.05 or got[5] != got[4]:
+		return "the car's snow, swept and at the night's end, in a blizzard, on a clear night and on the move: %s" % [got]
+	return ""
 
 
 func _exit_tree() -> void:

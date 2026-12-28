@@ -2,7 +2,7 @@
 // clay.gdshader and clay_vista.gdshader the snow painted into a clay model's map (`clay_snow`), so there is one snow whatever it lies on.
 global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door (SnowLook sets it once a frame)
 global uniform mat4 snow_inn_inv;                  // world -> the inn's own coordinates (the windows are in them)
-global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
+global uniform sampler2DArray snow_trail;   // 64 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
 global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
 global uniform sampler2D snow_ground_col;   // the same window: rgb = the snow's own colour (linear) * mask, a = mask
@@ -13,6 +13,10 @@ global uniform sampler2D snow_noise : filter_nearest, repeat_enable;
 global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
 
 global uniform float snow_cheap;             // 1 on Low (Quality.renderer): one noise for the drifts of colour, no ripples or grain; trails stay
+
+global uniform vec4 snow_state;             // the weather on it (SnowLook.weather): x fresh, y scoured, z crusted, w powder veils
+global uniform vec4 snow_fire;              // the bonfire (Bonfire): world x, z, how far the snow round it has melted, how wet it is
+global uniform vec2 snow_blow;              // metres the wind has carried the veils so far
 
 const vec3 SNOW = vec3(0.7913, 0.8308, 0.8963);   // SnowLook.SNOW, linear
 
@@ -53,7 +57,7 @@ vec2 s_relief(vec2 xz, float scour, float fine, out float rip) {
 		vec2 dr = 2.0 * (r.y * (1.7 * WIND + dw) + r.z * 0.32 * across);
 		float t = 2.0 * r.x - 1.0;
 		rip = 1.0 - abs(t);
-		dr *= -clamp(t / max(length(dr) * 0.025, 0.0001), -1.0, 1.0);   // the crest is a crease: rounded over 5 cm
+		dr *= -clamp(t / max(length(dr) * (0.025 + 0.12 * snow_state.y), 0.0001), -1.0, 1.0);   // the crest is a crease: rounded over 5 cm, wider where the wind builds it up, or it is a white thread
 		vec3 st = s_noise_d(vec2(wr.x * 0.22, wr.y * 1.9 + w.x * 0.5));
 		vec2 ds = st.y * 0.22 * WIND + st.z * (1.9 * across + 0.5 * dw);
 		slope += (2.0 * rip * dr * (0.35 + 0.9 * scour) + ds * 0.8 * scour) * fine;
@@ -86,13 +90,15 @@ vec3 snow_spill(vec3 p) {
 	return vec3(1.0, 0.5, 0.2) * (w * snow_lit.x + dr * snow_lit.y * 1.3) * 0.55;   // was 1.9: in Godot's light the pools read as pale patches on the snow
 }
 
+const vec2 TRAIL_FADE = vec2(50.0, 80.0);   // m from the eye: tracks thin out between these. It was 30 to 40, and they came up out of the snow ahead of you
+
 // one texel of the trail map, faded by its age: 0 if it was written for another tile (the map wraps over the world)
 float trail_texel(vec2 cell, inout float any) {
 	float n = snow_trail_info.w;
 	vec2 tile = floor(cell / n);
 	float id = mod(tile.x, 32.0) + mod(tile.y, 32.0) * 32.0;
 	ivec2 c = ivec2(mod(cell, n));
-	vec2 v = texelFetch(snow_trail, ivec3(c.x % 256, c.y % 256, c.y / 256 * 4 + c.x / 256), 0).rg;
+	vec2 v = texelFetch(snow_trail, ivec3(c.x % 256, c.y % 256, c.y / 256 * 8 + c.x / 256), 0).rg;
 	float sid = floor(v.r);
 	if (abs(sid - id) > 0.5) return 0.0;
 	float f = clamp(1.0 - (snow_trail_info.y - v.g) / snow_trail_info.z, 0.0, 1.0);
@@ -110,6 +116,19 @@ float trail_at(vec2 xz, inout float any) {
 	float d = trail_texel(b + vec2(0.0, 1.0), any);
 	float e = trail_texel(b + vec2(1.0), any);
 	return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
+}
+
+// The bowl a burning bonfire melts, metres down (<= 0); k: 1 on its floor .. 0 past its ragged edge. No deeper than the fire's stones reach
+// into the snow, and shallower under its spare logs, which lie on top: they would float.
+const float MELT_DEEP = 0.045;
+float melt_at(vec2 xz, out float k) {
+	k = 0.0;
+	vec2 d = xz - snow_fire.xy;
+	if (snow_fire.z <= 0.0 || dot(d, d) > 5.0) return 0.0;
+	float r = length(d) + (s_noise(xz * 2.3 + 5.0) - 0.5) * 0.5 + (s_noise(xz * 7.0) - 0.5) * 0.12;
+	k = 1.0 - smoothstep(mix(0.5, 1.08, snow_fire.z), mix(0.6, 1.42, snow_fire.z), r);
+	float logs = 1.0 - smoothstep(0.35, 0.6, distance(d, vec2(0.46, -0.8)));
+	return -MELT_DEEP * k * snow_fire.z * (1.0 - 0.6 * logs);
 }
 
 vec4 ground_raw(vec2 xz) {
@@ -194,9 +213,22 @@ float cliff_snow(vec3 c) {
 	return smoothstep(0.62, 0.67, c.r / b) * smoothstep(0.74, 0.78, c.g / b) * smoothstep(0.26, 0.4, c.b);
 }
 
+// Powder the wind drives low over the ground, 0..1: long thin streaks along it, in patches that pass like gusts. `expose`: how much the
+// ground faces the wind (0.5 on the flat), so it streams up a dune's long side to the crest. The pattern only ever travels: turned or
+// stretched by the wind of the moment it would swing about the world's middle.
+float snow_veil(vec2 xz, float expose, float fw) {
+	vec2 p = xz - snow_blow;
+	vec2 bend = (vec2(s_noise(p * 0.31 + 3.0), s_noise(p * 0.31 + 27.0)) - 0.5) * 1.6;
+	float gust = s_noise((xz - snow_blow * 0.8) * vec2(0.07, 0.11) + 13.0);
+	float a = s_noise((p + bend) * vec2(0.45, 2.3));
+	float b = mix(s_noise((xz - snow_blow * 1.25 + bend) * vec2(0.9, 5.5) + 41.0), 0.5, smoothstep(0.05, 0.2, fw));
+	float s = smoothstep(0.4, 0.72, a * 0.65 + b * 0.35 + (expose - 0.5) * 0.5);
+	return s * smoothstep(0.62 - 0.45 * snow_state.w, 0.95 - 0.35 * snow_state.w, gust + (expose - 0.5) * 0.6) * smoothstep(0.0, 0.3, snow_state.w);
+}
+
 // The snow at world point w (sw: the same in the inn's space), of colour bc. alb: its colour, tilt: what to add to the normal (world),
-// pressed: 0 loose .. 1 packed by a foot or a tyre, td: how deep the trail here is (0 without `trails` or far off). rip_k: how strong the wind's ripples are.
-void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, out vec3 alb, out vec3 tilt, out float pressed, out float td) {
+// pressed: 0 loose .. 1 packed by a foot or a tyre, td: how deep the trail here is (0 without `trails` or far off). rip_k: how strong the wind's ripples are. expose: see snow_veil.
+void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, float expose, out vec3 alb, out vec3 tilt, out float pressed, out float td) {
 	vec2 xz = sw.xz;
 	float n1 = s_noise(xz * 0.06 + 11.0);
 	bool cheap = snow_cheap > 0.5;
@@ -208,6 +240,8 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 		gn = s_noise_d(xz * 3.1 + 7.0) * vec3(0.5, 1.55, 1.55) + s_noise_d(xz * 7.3 - 2.0) * vec3(0.5, 3.65, 3.65);
 	}
 	float grain = gn.x;
+	float fresh = snow_state.x, wind_k = snow_state.y, crusted = snow_state.z;
+	rip_k *= 0.95 - 0.75 * fresh * (1.0 - wind_k) + 1.1 * wind_k * wind_k + 0.7 * crusted;   // new snow buries the ripples, wind cuts them again
 	// 1.0's snow textures (snowTextures): sRGB .9-1 crust tinted (.97, .985, 1), or .93-1 powder; in linear light about .85
 	vec3 crust = (0.9 + grain * 0.1) * vec3(0.97, 0.985, 1.0);
 	crust = pow((crust + 0.055) / 1.055, vec3(2.4));
@@ -220,18 +254,18 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	td = 0.0;
 	vec3 tg = vec3(0.0);
 	if (trails) {
-		float far = 1.0 - smoothstep(30.0, 40.0, distance(w, eye));
+		float far = 1.0 - smoothstep(TRAIL_FADE.x, TRAIL_FADE.y, distance(w, eye));
 		if (far > 0.0) {
 			vec2 rx = w.xz;
-			if (!cheap) rx += (vec2(s_noise(w.xz * 7.0), s_noise(w.xz * 7.0 + 19.0)) - 0.5) * 0.035
-				+ (vec2(s_noise(w.xz * 23.0 + 3.0), s_noise(w.xz * 23.0 - 8.0)) - 0.5) * 0.012;
+			if (!cheap) rx += (1.0 - 0.6 * crusted) * ((vec2(s_noise(w.xz * 7.0), s_noise(w.xz * 7.0 + 19.0)) - 0.5) * 0.035
+				+ (vec2(s_noise(w.xz * 23.0 + 3.0), s_noise(w.xz * 23.0 - 8.0)) - 0.5) * 0.012);   // a crust breaks clean
 			float any = 0.0;
 			td = trail_at(rx, any);
 			if (any > 0.0) {
-				float e = 0.025;
+				float e = clamp(length(fwidth(w.xz)) * 0.5, 0.025, 0.12);   // far off a pixel is wider than a texel: a wider look, or the tracks sparkle
 				float tx = trail_at(rx + vec2(e, 0.0), any) - td;
 				float tz = trail_at(rx + vec2(0.0, e), any) - td;
-				tg = vec3(-tx / e, 0.0, -tz / e) * far;
+				tg = vec3(-tx / e, 0.0, -tz / e) * far * (1.0 + 0.35 * crusted);
 				pressed = smoothstep(0.0, 0.03, -td) * far * smoothstep(0.0, 0.3, any);   // filling in: fresh snow over the packed bottom, only near the end
 				// a deep hole's steep walls are broken powder, not packed: only its floor is
 				pressed *= 1.0 - smoothstep(0.6, 2.0, length(tg)) * smoothstep(0.06, 0.12, -td);
@@ -242,21 +276,42 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 			}
 		}
 	}
+	float mk = 0.0;
+	if (trails) {
+		float m = melt_at(w.xz, mk);
+		if (mk > 0.0) {
+			float u;
+			tg += vec3(m - melt_at(w.xz + vec2(0.04, 0.0), u), 0.0, m - melt_at(w.xz + vec2(0.0, 0.04), u)) / 0.04;
+			mk *= snow_fire.w;
+			alb *= mix(vec3(1.0), vec3(0.42, 0.47, 0.56), smoothstep(0.35, 0.9, mk));   // slush on the floor
+			// and bare wet earth by the stones, with crumbs of snow left on it
+			float r = distance(w.xz, snow_fire.xy) + (s_noise(w.xz * 3.7 + 9.0) - 0.5) * 0.42 + (s_noise(w.xz * 13.0) - 0.5) * 0.16;
+			float earth = (1.0 - smoothstep(0.0, 0.07, r - 0.98 * snow_fire.z)) * snow_fire.w;
+			alb = mix(alb, vec3(0.075, 0.052, 0.036) * (0.7 + 0.6 * s_noise(w.xz * 31.0)), earth);
+			pressed = max(pressed, mk);
+		}
+	}
 	// wind: scoured fields (bigger relief, a little greyer-blue, crests whiter) next to soft deep powder
 	float fw = length(fwidth(w.xz));
 	float fine = cheap ? 0.0 : 1.0 - smoothstep(0.04, 0.16, fw);
-	float scour = cheap ? 0.18 : smoothstep(0.42, 0.72, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
+	float scour = cheap ? 0.18 : smoothstep(0.54 - 0.4 * wind_k, 0.84 - 0.4 * wind_k, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
 	float crest;
 	vec2 relief = s_relief(xz, scour, fine, crest) * rip_k;
-	alb *= mix(vec3(1.0), vec3(0.93, 0.95, 0.99), scour * 0.8);
-	alb *= 1.0 + (crest * crest - 0.35) * (0.04 + 0.08 * scour) * fine * (1.0 - pressed);
+	alb *= mix(vec3(1.0), mix(vec3(0.95, 0.965, 0.99), vec3(0.8, 0.86, 0.96), wind_k), scour * 0.8);
+	alb *= 1.0 + (crest * crest - 0.35) * (0.04 + 0.08 * scour) * min(rip_k, 1.0) * fine * (1.0 - pressed);
+	alb *= mix(vec3(1.0), vec3(0.8, 0.89, 1.0), crusted * 0.85) * (1.0 + 0.08 * (fresh - 0.4));
 	// grain as a bump too: crusty powder, not paint (fades sooner than the ripples, it is finer)
 	float gfine = 1.0 - smoothstep(0.012, 0.05, fw);
 	// the relief into the normal: the trails' own slope, the wind's ripples and the grain (packed trails are smooth)
 	float smooth_t = 1.0 - pressed * 0.8;
-	vec2 sl = -(relief * 0.12 + gn.yz * 0.022 * gfine) * smooth_t;
+	vec2 sl = -(relief * 0.12 + gn.yz * 0.022 * gfine * (1.2 - 0.5 * fresh + 0.5 * crusted)) * smooth_t;
 	tilt = vec3(sl.x, 0.0, sl.y) + tg;
-	td *= 1.0 - smoothstep(30.0, 40.0, distance(w, eye));
+	if (trails && !cheap && snow_state.w > 0.01) {
+		float v = snow_veil(w.xz, expose, fw) * (1.0 - smoothstep(60.0, 110.0, distance(w, eye))) * (1.0 - mk);   // none settles on the melted ground
+		alb = mix(alb, SNOW * 1.2, v * 0.9);
+		tilt *= 1.0 - v * 0.7;   // it hangs over the ripples and hides them
+	}
+	td *= 1.0 - smoothstep(TRAIL_FADE.x, TRAIL_FADE.y, distance(w, eye));
 }
 
 // The snow's own faint cold light, the window spill and the sky's bounce in the shade. up: the finished normal's world y

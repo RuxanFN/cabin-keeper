@@ -51,8 +51,8 @@ func run() -> void:
 	GameState.g["night"] = 1
 	for t in get_tree().get_nodes_in_group("tutorial"):
 		t.set_process(false)
-		if t.get("_card"):
-			t._card.visible = false
+		if t.get("helper"):
+			t.helper.visible = false
 	_player.set_physics_process(false)
 	if "--words" in args:
 		await _words()
@@ -100,7 +100,7 @@ func run() -> void:
 ## The HOLD prompt with the shovel bar, the cat's bar, a guest's card.
 func _states(at: String) -> void:
 	GameState.n["fire"] = 15.0
-	_hud.show_prompt("E: Hold")
+	_hud.show_prompt("Hold E: dig")
 	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
 	if bar:
 		bar.want = true

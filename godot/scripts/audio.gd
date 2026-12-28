@@ -138,6 +138,7 @@ var played := {}                      ## name -> count, for the checks
 var last := ""
 var hush := false                     ## guitar.gd: the record waits while you play
 var _hush := 0.0
+var busking := ""                     ## the song the old man in the bandstand plays near you (town_busker.gd)
 
 
 func _ready() -> void:
@@ -413,6 +414,8 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 
 ## What a boot at `at` (world) is on: in, out (snow), deep, boards, dock, road, walk, ice or water. Steps, jumps and landings all ask this.
 func underfoot(at: Vector3) -> String:
+	if _late("crystal_mine").deep(at):
+		return "walk"
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at
 	if not _late("fire").outside_at(q.x, q.z):
@@ -575,6 +578,8 @@ func track_name() -> String:
 
 ## The song you can hear now, or "": nothing plays, or the music is turned down to 0.
 func now_playing() -> String:
+	if busking != "":
+		return busking
 	return track_name() if _music.playing and float(GameState.settings.get("music", 0.55)) > 0.0 else ""
 
 

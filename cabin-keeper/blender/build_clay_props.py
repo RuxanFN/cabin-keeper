@@ -5,18 +5,19 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_props_lib import *
+from build_shop_props import market_basket
 from mathutils import Vector
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -774,6 +775,123 @@ def sword(p):   # a knight's own, on two iron hooks over an oak board
     s_.rod((-.252, Y, 0), (-.436, Y, 0), .0165, lambda x, y, z: mix(leather(0x6E3A26, 0x42200F)(x, y, z), 0xE8BE5C, .95 * (np.abs(((x * 1.0 + .010 * np.arctan2(y - Y, z) / pi) / .0200) % 1 - .5) < .09)), .0145)
     s_.P(lambda x, y, z: smax(np.hypot(x + .456, z) - .0300, np.abs(y - Y) - .0125, .006), gold, (-.488, -.424, Y - .014, Y + .014, -.031, .031)); s_.ball((-.456, Y - .0125, 0), (.0150, .0060, .0150), lambda x, y, z: mix(paint(len(x), 0xB42C34), 0xF08A8E, 1 - ss(np.hypot(x + .461, z - .005), .001, .005)))
     s_.line([(-.470, Y - .006, -.024), (-.480, Y - .010, -.060), (-.476, Y - .006, -.096)], .0036, 0xC03A32); s_.ball((-.476, Y - .006, -.098), .0088, 0xE8BE5C); s_.P(lambda x, y, z: smax(np.hypot(x + .476, y - Y + .006) - .0085 - .10 * (-.102 - z) - .0012 * np.sin(np.arctan2(y - Y + .006, x + .476) * 14), np.maximum(z + .102, -.150 - z), .002), stripes(0xC83E34, 0x8E2420, .004, 0), (-.492, -.460, Y - .024, Y + .012, -.150, -.100))
+
+
+# ================================================================ the first night (docs/superpowers/specs/2026-12-26-first-night-design.md): what you buy at Pruitt's, and what wakes the inn
+def wheat_(c, p): [c.ball((p[0] + s * .008, p[1], p[2] + k * .013), (.0065, .005, .010), 0xD9A23C) for s in (-1, 1) for k in (-1, 0, 1)]; c.rod((p[0], p[1], p[2] - .03), (p[0], p[1], p[2] + .024), .003, 0xB07C2A)
+def inked(col, txt, at, size, ink, up=False):   # letters printed flat on what they stand on, never raised (Kevin, 2026-12-26); at: their middle, on the front (or lying, on top)
+    f = word(txt, size, os.path.join(HERE, 'fonts', FONTS['round'])); base = col if callable(col) else (lambda x, y, z: paint(len(x), col))
+    return lambda x, y, z: mix(base(x, y, z), ink, ((z > at[2]) if up else (y < at[1])) * (1 - ss(f(x - at[0], (y - at[1]) if up else (z - at[2])), -.0003, .0005)))
+@prop('groceries', 'Grocery_flour', .0018)
+def flour_sack(p):   # build_grocery_inside.py's shelf sack, on its own
+    c = p.part('Sack', 1100); col = lumpy(0xF1EAD8, 0xD2C6A8, .5, 14); top = lumpy(0xF1EAD8, 0xCBBE9C, .6, 14)
+    c.P(lambda x, y, z: rbox(x, y, z, (0, 0, .100), (.066, .042, .100), .020) - .0035 * noise(x, y, z, 48), inked(col, 'FLOUR', (0, -.030, .058), .022, 0x3E6E9E), (-.072, .072, -.048, .048, 0, .205), .004); c.rod((-.052, 0, .204), (.052, 0, .204), .017, top, k=.008)
+    c.line([(-.050, -.017, .208), (0, -.019, .204), (.050, -.017, .208)], .0022, 0xC9BB98); wheat_(c, (0, -.044, .118))
+@prop('groceries', 'Grocery_oats', .0018)
+def oats_box(p):
+    c = p.part('Box', 1000); w, d, h = .130, .080, .205; blue = lumpy(0x3E6E9E, 0x2C5278, .4, 14)
+    c.box((0, 0, 0), (w, d, h), inked(blue, 'OATS', (0, -d / 2 + .010, h * .20), .030, CREAM), .010, .002, .001); c.box((0, 0, h - .030), (w + .003, d + .003, .012), 0x2C5278, .004); c.box((0, -d / 2, h * .36), (w - .030, .010, h * .40), CREAM, .006); c.box((0, d / 2, h * .20), (w - .034, .008, h * .50), CREAM, .006)
+    q = (0, -d / 2 - .006, h * .56); c.slab([(-.030, .012), (-.022, -.014), (.022, -.014), (.030, .012)], .012, 0x3E6E9E, q, .003); c.ball((q[0], q[1], q[2] + .014), (.026, .007, .010), 0xE9C98A)
+def carrot_(c, a, yaw, pitch, L=.150, r=.0165, tops=True, seed=0):   # one carrot, its shoulder at a, its tip away along yaw (down by pitch); leaves the other way
+    with c.at(a, ay=pitch, az=yaw):
+        def d(x, y, z): t = np.clip(x / L, 0, 1); return smax(np.hypot(y, z) - (r * (1 - t) ** .62 + .0018) + .0009 * (np.sin(x * 300 + 2 * np.sin(np.arctan2(y, z) * 2 + seed)) > .82), np.abs(x - L / 2) - L / 2 - .002, .008)
+        c.P(d, lambda x, y, z: mix(lumpy(0xE27A28, 0xB9531A, .4, 70)(x, y, z), 0xA3481A, .6 * (np.sin(x * 300 + 2 * np.sin(np.arctan2(y, z) * 2 + seed)) > .80)), (-.004, L + .004, -r - .004, r + .004, -r - .004, r + .004))
+        if tops:
+            for i, (yy, zz, l) in enumerate(((-.018, .010, .062), (.018, .012, .058), (.002, .026, .066))):
+                e = np.array([-l, yy, zz]); c.line([(0, 0, 0), e * .5 + (0, 0, .006), e], .0032, 0x5E8E3E, .0018)
+                for t in (.5, .72, .92, 1.08):
+                    for s in (1, -1): c.ball(e * t + np.array([0, s * .0070, .004]), (.0078, .0066, .0056), lumpy(0x6FA046, 0x40702C, .6, 150), .003)
+@prop('groceries', 'Grocery_carrots', .0016)
+def bunch(p):   # three, tied with string; lying along x, tops to -x
+    c = p.part('Bunch', 2600)
+    for i, (y, z, yaw, L) in enumerate(((-.020, .018, 7, .150), (.021, .018, -8, .158), (0, .047, 1, .146))): carrot_(c, (-.060, y, z), yaw, 4 if i == 2 else 0, L, seed=i * 2.1)
+    c.P(lambda x, y, z: np.hypot(np.hypot(np.maximum(np.abs(y) - .008, 0), z - .034) - .0335, x + .046) - .0030, lumpy(0xD9C7A0, 0xA98F5E, .5, 200), (-.054, -.038, -.060, .060, -.004, .072)); c.ball((-.046, -.012, .068), (.006, .009, .005), 0xD9C7A0); [c.line([(-.046, -.012, .068), (-.040 + s * .010, -.030, .066), (-.044 + s * .020, -.044, .054)], .0022, 0xD9C7A0) for s in (0, 1)]
+@prop('groceries', 'Grocery_crate', .0034)
+def carrot_crate(p):   # the shop's crate of them, tipped to the shop on two feet
+    c = p.part('Crate', 5200); W, D = .52, .40; rng = np.random.default_rng(4)
+    for x in (-W / 2 + .03, W / 2 - .03):
+        c.box((x, .14, 0), (.045, .045, .36), oak(2), .010); c.box((x, -.13, 0), (.045, .045, .24), oak(2), .010)
+    c.rod((-W / 2 + .03, -.13, .10), (W / 2 - .03, -.13, .10), .014, OAK_D)
+    with c.at((0, 0, .27), ax=20):
+        c.box((0, 0, 0), (W, D, .020), oak(), .006)
+        for k in range(2): [c.box((0, s * D / 2, .022 + k * .068), (W + .02, .018, .058), oak(), .006) for s in (1, -1)]; [c.box((s * W / 2, 0, .022 + k * .068), (.018, D, .058), oak(1), .006) for s in (1, -1)]
+        c.box((0, 0, .02), (W - .03, D - .03, .055), lumpy(STRAW, STRAW_D, .8, 60), .010, sag=.004)
+        for lay in range(2):
+            for i in range(7 - lay): carrot_(c, ((i - (6 - lay) / 2) * .068 + rng.uniform(-.006, .006), .055 + rng.uniform(-.012, .012), .102 + lay * .036), -90 + rng.uniform(-9, 9), 2, .185, .024, True, i + lay * 3)
+        c.box((0, -D / 2 - .012, .035), (.20, .010, .075), inked(CREAM, 'CARROTS', (0, -D / 2 - .012, .073), .028, 0xB9531A), .008)
+@prop('groceries', 'Grocery_basket', .0019)
+def shop_basket(p): market_basket(p.part('Basket', 5200), p.part('HandleCore', 1500, .0018))   # the shop's own (Kevin, 2026-12-26); the stack by its door is props_grocery's
+@prop('groceries', 'Grocery_bag', .0016)
+def paper_bag(p):   # brown paper, open, its rim pinked; two string handles that meet in the hand
+    c = p.part('Bag', 2600); W, D, H = .137, .092, .270; pa, pd = 0xC89B64, 0x9A7040
+    def d(x, y, z):
+        q = .0010 * noise(x, y, z, 18); x, y = x + q + .0030 * np.sign(x) * np.exp(-(y / .012) ** 2) * (np.abs(x) > W * .8), y + q; w = 1 + .05 * z / H   # creased and dented, both faces together
+        out = np.maximum(np.maximum(np.abs(x) - W * w, np.abs(y) - D * w), -z); inn = np.maximum(np.maximum(np.abs(x) - W * w + .0062, np.abs(y) - D * w + .0062), .008 - z)
+        return smax(smax(out, -inn, .002), z - H + .006 * np.abs(((x + y) / .018) % 1 - .5) * 2, .001)
+    font = os.path.join(HERE, 'fonts', FONTS['round']); name, kind = word("PRUITT'S", .029, font), word('GROCERY', .018, font)   # printed on, flat (Kevin, 2026-12-26)
+    def printed(x, y, z):
+        t, front = paper(x, y, z), y < -D * .9; ink = lambda f, z0: front * (1 - ss(f(x, z - z0), -.0004, .0006))
+        return mix(mix(t, RED, ink(name, .165)), 0x3F7050, ink(kind, .128))
+    paper = lambda x, y, z: mix(mix(lumpy(pa, pd, .5, 9)(x, y, z), 0xE0BC88, .4 * ss(noise(x, y, z, 26), .2, .9)), pd, .35 * (np.exp(-((z - H * .34) / .003) ** 2) + np.exp(-((np.abs(np.abs(x) - W) + np.abs(y)) / .004) ** 2)))
+    c.P(d, printed, (-W - .016, W + .016, -D - .014, D + .014, -.002, H + .002), .002)
+    h = p.part('HandleCore', 700, .0020)
+    for s in (1, -1): h.line([(-.050, s * D * 1.04, H - .035), (-.050, s * D * 1.02, H + .010), (-.040, s * .022, H + .075), (0, s * .0055, H + .092), (.040, s * .022, H + .075), (.050, s * D * 1.02, H + .010), (.050, s * D * 1.04, H - .035)], .0052, lumpy(0xE6D3A8, 0xB79C68, .7, 180), n=7)
+@prop('groceries', 'Grocery_coins', .0010)
+def coins(p):   # what you owe Walt, in a little heap
+    c = p.part('Coins', 420)
+    for x, y, z, r, k in ((0, 0, 0, .017, 0xD9A53C), (.026, .010, 0, .015, 0xC98A34), (-.022, .014, 0, .015, 0xE2B450), (.004, -.026, 0, .016, 0xC98A34), (.002, .002, .0056, .016, 0xE2B450), (.004, 0, .0112, .015, 0xD9A53C)): c.cyl((x, y, z), r, .0052, k, .0014, .0006); c.cyl((x, y, z + .0040), r * .62, .0020, 0xF0CC70, .0006, .0004)
+@prop('groceries', 'Till_flag', .0012)
+def till_flag(p):   # the card that pops up out of the till with what you owe (its number is the game's)
+    c = p.part('Card', 420); c.rod((0, 0, 0), (0, 0, .075), .0045, 0xC99A48); c.box((0, 0, .062), (.190, .0100, .112), 0xA63A2C, .008); c.box((0, -.0035, .070), (.172, .0060, .096), CREAM, .005)
+@prop('groceries', 'Wake_match', .0008)
+def match(p):   # a long fireside match, standing on its end
+    c = p.part('Match', 500); c.box((0, 0, 0), (.0056, .0056, .118), lumpy(0xE8CE9C, 0xC9A468, .5, 160), .0012); c.ball((0, 0, .121), (.0062, .0062, .0092), 0xB5342A, .002)
+@prop('groceries', 'Wake_matchbox', .0012)
+def matchbox(p):   # lying flat, its drawer comes out along +x
+    c = p.part('Sleeve', 900); W, D, H = .140, .062, .030; red = lumpy(0xB5432F, 0x86301F, .4, 30)
+    c.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, H / 2), (W / 2, D / 2, H / 2), .004), -rbox(x, y, z, (0, 0, H / 2), (W, D / 2 - .0034, H / 2 - .0034), .002), .001), red, (-W / 2, W / 2, -D / 2, D / 2, 0, H))
+    [c.box((0, s * D / 2, .006), (W - .010, .0024, H - .012), 0x3A2A26, .001) for s in (1, -1)]
+    with c.at((0, 0, H)): c.flat([(-.052, -.021), (.052, -.021), (.052, .021), (-.052, .021)], .0012, inked(CREAM, 'ADA', (-.016, .000, -.001), .021, 0x86301F, up=True)); c.ball((.034, 0, .001), (.009, .013, .0030), 0xE9963A); c.ball((.032, -.001, .003), (.005, .008, .0024), 0xF6D070)
+    e = p.part('Drawer', 700, pivot=('DrawerAt', (0, 0, 0))); w = W / 2 - .001
+    e.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, H / 2 - .001), (w, D / 2 - .0050, H / 2 - .0055), .002), -rbox(x, y, z, (0, 0, H / 2 + .008), (w - .004, D / 2 - .0085, H / 2 - .002), .002), .001), lumpy(0xEAD9B2, 0xC7AE7C, .5, 40), (-w, w, -D / 2, D / 2, 0, H))
+    for i in range(6): y = (i - 2.5) * .0078; e.box((-.004, y, .010 + .003 * (i % 2)), (.108, .0046, .0046), 0xE8CE9C, .001); e.ball((.054, y, .0125 + .003 * (i % 2)), (.0058, .0040, .0042), 0xB5342A)
+@prop('groceries', 'Wake_envelope', .0013)
+def envelope(p):   # standing, its back with the seal to the room; the flap folds up from the top edge
+    c = p.part('Envelope', 1100); W, H, T = .180, .118, .0075; cr = lumpy(0xF3E7CC, 0xDCC9A2, .5, 18)
+    c.box((0, 0, 0), (W, T, H), cr, .0030); [c.line([(s * W / 2 * .97, -T / 2 - .0002, .004), (0, -T / 2 - .0012, H * .50)], .0011, 0xCDB98E) for s in (1, -1)]; c.ball((0, .001, H * .55), (.062, .0072, .030), cr, .01)
+    f = p.part('Flap', 700, pivot=('FlapAt', (0, -T / 2, H)))
+    f.slab([(-W / 2 + .004, 0), (W / 2 - .004, 0), (.010, -H * .56), (-.010, -H * .56)], .0032, lumpy(0xEFE1C2, 0xD5C094, .5, 18), (0, -T / 2 - .0022, H - .002), .0016)
+    f.P(lambda x, y, z: smax(np.hypot(x, z - H * .47) - .0165 - .0014 * np.sin(np.arctan2(z - H * .47, x) * 7), np.abs(y + T / 2 + .0056) - .0030, .002), lumpy(0xB5342A, 0x7E2018, .5, 60), (-.020, .020, -T / 2 - .0092, -T / 2 - .0010, H * .47 - .020, H * .47 + .020))
+    [f.ball((x, -T / 2 - .0088, H * .47 + z), r, 0x8E2820) for x, z, r in ((0, -.0030, .0052), (-.0068, .0028, .0026), (-.0024, .0066, .0026), (.0024, .0066, .0026), (.0068, .0028, .0026))]   # pressed with a paw
+@prop('groceries', 'Wake_leaf', .0016)
+def dry_leaf(p):   # a dry maple leaf blown in, curled; lying flat
+    c = p.part('Leaf', 160); P = []
+    for a, r in ((-90, .012), (-62, .026), (-40, .020), (-15, .044), (8, .024), (28, .046), (50, .024), (90, .056)): P.append((r * math.cos(math.radians(a)), r * math.sin(math.radians(a))))
+    P = np.array(P + [(-x, y) for x, y in P[1:-1][::-1]]); up = lambda x, y: .012 * (x / .045) ** 2 + .010 * (y / .05) ** 2 * (y > 0) + .003 * np.sin(x * 90)
+    c.P(lambda x, y, z: smax(poly2(x, y, P) - .002, np.abs(z - up(x, y) - .002) - .0020, .001), lambda x, y, z: mix(lumpy(0xC2702E, 0x8E4420, .7, 40)(x, y, z), 0x6E3418, .7 * (np.minimum(np.abs(x), np.abs(np.abs(x) - np.abs(y) * .9)) < .0016)), (-.052, .052, -.016, .060, -.004, .034)); c.line([(0, -.008, .002), (.004, -.026, .003), (.002, -.040, .008)], .0018, 0x6E3418)
+
+
+@prop('keys', 'Wake_keys', .0008)
+def car_keys(p):   # the wagon's, hanging from the top of their ring (Christian, 2026-12-26): two keys and Ada's carved cat on a loop of red wool
+    c = p.part('Keys', 2400); brass = lumpy(0xE0B04E, 0xA67A28, .5, 130); steel = lumpy(0xC9D0D6, 0x8E989F, .4, 120); R = .0165
+    c.torus((0, 0, -R), R, .0017, steel, axis=1)
+    def key(ang, y, col, L, teeth):
+        with c.at((0, y, -2 * R + .002), ay=ang):
+            c.P(lambda x, y, z: smax(smax(np.hypot(x, z + .0125) - .0125, np.abs(y) - .0017, .001), .0042 - np.hypot(x, z + .0065), .0008), col, (-.014, .014, -.003, .003, -.027, .001))
+            c.box((0, 0, -.024 - L), (.0062, .0032, L + .002), col, .0010)
+            for i, w in enumerate(teeth): c.box((.0042, 0, -.024 - L + .003 + i * .0062), (w, .0030, .0036), col, .0006)
+    key(30, -.0035, brass, .042, (.007, .005, .008, .005, .007)); key(-30, .0035, steel, .036, (.005, .008, .006, .008))
+    c.rod((0, -.001, -2 * R + .002), (.001, -.008, -.046), .0015, 0xB4402E)
+    wood_ = lumpy(0xC98F52, 0x8A5A2C, .6, 60); y = -.0125   # the cat: a round head with ears and two dots for eyes
+    k = .80; F = lambda z: (z + .058) / k   # the head's own height, from its middle
+    c.P(lambda x, yy, z: smin(smax(np.hypot(x / k * .92, F(z)) - .0165, np.abs(yy - y) - .0040, .003), smax(np.abs(np.abs(x / k) - .0100) + (F(z) - .0120) * .55 - .0056, np.maximum(np.abs(yy - y) - .0036, .0095 - F(z)), .002), .002), wood_, (-.018, .018, y - .006, y + .006, -.076, -.034))
+    [c.ball((s * .0046, y - .0042, -.0568), (.0017, .0012, .0021), 0x2A1C14, .0004) for s in (1, -1)]; c.ball((0, y - .0044, -.0615), (.0018, .0012, .0013), 0xB4402E, .0004)
+@prop('keys', 'Wake_keyhook', .0014)
+def key_hook(p):   # the board by the door they hang on, its back flat on the wall at y 0; a hook in the middle, 24 mm out
+    c = p.part('Hook', 1500); W, H, T = .105, .062, .016; brass = lumpy(0xD9A648, 0x94701F, .5, 120)
+    c.box((0, -T / 2, -H * .30), (2 * W, T, H), inked(walnut(0), 'CAR', (0, -T * .8, H * .36), .021, CREAM), .007)
+    for x in (-.066, 0, .066):
+        c.ball((x, -T, -.0005), (.0085, .0040, .0085), brass, .001); c.line([(x, -T, -.0005), (x, -T - .010, -.0050), (x, -T - .018, -.0040), (x, -T - .021, .0050)], .0027, brass, .0022)
 
 
 # ================================================================ build

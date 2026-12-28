@@ -75,7 +75,7 @@ func send(eye: Vector3, ad := "", kind := "", heading := -1.0) -> void:
 	for i in 6 if heading < 0.0 else 1:
 		var d := Vector3.BACK.rotated(Vector3.UP, heading if heading >= 0.0 else randf() * TAU)
 		var near := eye - Vector3.UP.cross(d) * aside   # its left is up x forward: the eye is there
-		var y := maxf(eye.y + OVER, _hills(near, d) + CLEAR)
+		var y := maxf(maxf(eye.y + OVER, _hills(near, d) + CLEAR), BalloonField.aloft + 10.0)   # and over any balloon that is up
 		if y < low:
 			low = y
 			dir = d
