@@ -20,7 +20,7 @@ func _torn_hair(kb: KeeperBody) -> int:
 			continue
 		var heads := []
 		for i in mi.skin.get_bind_count():
-			if mi.skin.get_bind_name(i) == "b_Head":
+			if mi.skin.get_bind_name(i) in ["b_Head", "b_Tip"]:   # Tip: the bobble on the hat
 				heads.append(i)
 		for s in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(s)

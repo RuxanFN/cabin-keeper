@@ -268,7 +268,7 @@ func _town() -> void:
 		await get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
-	for j in ["hello", "fire", "swept", "keys", "envelope"]:
+	for j in ["hello", "fire", "swept", "shoveled", "keys", "envelope"]:
 		Wake.inst.do_for_you(j)
 	GameState.g.tutStep = 1
 	await wait(3.0)
@@ -394,6 +394,7 @@ func _keys() -> void:
 		await _tap(1.6)
 		print("KEYS %s a stroke of the broom: %.2f of the dust to %.2f" % ["ok" if w.dirt_left() < dirt else "FAIL", dirt, w.dirt_left()])
 		w._clean_up()
+		w.do_for_you("shoveled")
 		await idle()
 		await wait(1.5)
 		await _do("the car keys", Vector3(2.4, 0.05, 1.75), Wake.HOOK_AT, func(): return Wake.did("keys"))
@@ -401,7 +402,7 @@ func _keys() -> void:
 		print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
 		get_tree().quit()
 		return
-	for j in ["hello", "fire", "swept", "keys", "envelope"]:
+	for j in ["hello", "fire", "swept", "shoveled", "keys", "envelope"]:
 		w.do_for_you(j)
 	var W: World = get_parent().get_node("World")
 	while W.road == null:

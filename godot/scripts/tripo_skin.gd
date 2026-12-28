@@ -178,9 +178,6 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 		a.ra = du[int(du.size() * 0.85)] if du.size() > 8 else 0.08
 		a.rm = maxf(a.ra, dm[int(dm.size() * 0.85)] if dm.size() > 8 else 0.08)
 	var neck_y := (person.find_child("Head", true, false) as Node3D).position.y
-	var hair: Image = (src.surface_get_material(0) as BaseMaterial3D).albedo_texture.get_image() if String(src.resource_path).contains(LONG_HAIR) else null
-	if hair and hair.is_compressed():
-		hair.decompress()
 	var out := ArrayMesh.new()
 	var ankle: float = foot.ankle
 	var soles := []
@@ -243,8 +240,6 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			if a.a >= 0 and a.el >= 0:
 				_soften(vs, arr[Mesh.ARRAY_INDEX], bo, we, per, xf, a.s, a.ra, [a.a, a.el], idx.Torso)
 		_ease(vs, arr[Mesh.ARRAY_INDEX], bo, we, per)
-		if hair:
-			_long_hair(vs, arr[Mesh.ARRAY_TEX_UV], hair, bo, we, per, xf, idx, neck_y)
 		if sway:
 			sway.loosen(vs, xf, bo, we, per, hang, idx)
 		arr[Mesh.ARRAY_BONES] = bo
@@ -338,19 +333,28 @@ func _arm_bones(idx: Dictionary) -> Array:
 ## Hair that hangs past the shoulders: stage3 gave it to the head above the neck and to the body below, so a turned head wrung
 ## all of it within a hand's breadth, and it opened into holes. It turns less and less from the cheeks down to where it meets the
 ## coat instead, by height alone: two sides of a fold must turn alike or the fold tears.
-## The coat (green, as every keeper with long hair is built) and the face stay as they are.
-const LONG_HAIR := "granddaughter"
+## The coat (green, as every keeper with long hair is built), the face and the hats stay as they are.
 const HAIR_FROM := 0.12   ## m under the neck joint, where the hair lies on the coat and stays put
 const HAIR_TO := 0.14     ## m over it, from where the hair is all the head's
-static func _long_hair(vs: PackedVector3Array, uv: PackedVector2Array, im: Image, bo: PackedInt32Array, we: PackedFloat32Array, per: int, xf: Transform3D, idx: Dictionary, neck_y: float) -> void:
+static func _long_hair(arr: Array, xf: Transform3D, sk: Skin, im: Image, neck_y: float) -> void:
+	var idx := {}
+	for i in sk.get_bind_count():
+		idx[String(sk.get_bind_name(i))] = i
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bo.size() / vs.size()
 	for v in vs.size():
 		var p := xf * vs[v]
 		if p.y < neck_y - 0.3 or p.y > neck_y + HAIR_TO or p.z > 0.0 and absf(p.x) < 0.12 and p.y > neck_y - 0.03:
 			continue
 		var c := im.get_pixel(posmod(int(uv[v].x * im.get_width()), im.get_width()), posmod(int(uv[v].y * im.get_height()), im.get_height()))
-		if c.h < 0.2 or c.h > 0.6:
+		if (c.h < 0.2 or c.h > 0.9) and not (c.s < 0.5 and c.v > 0.6):   # nor skin, nor a hat's white fur
 			var on := smoothstep(neck_y - HAIR_FROM, neck_y + HAIR_TO, p.y)
-			_write({idx.Head: on, idx.Torso: 1.0 - on}, bo, we, v, per)
+			_write({idx.b_Head: on, idx.b_Torso: 1.0 - on}, bo, we, v, per)
+	arr[Mesh.ARRAY_BONES] = bo
+	arr[Mesh.ARRAY_WEIGHTS] = we
 
 
 ## stage3 weights the arm by its span across the T-pose, so hair, a collar or a pack strap sitting by the shoulder moved
@@ -721,7 +725,7 @@ var bearded := false   ## a beard over the chest: the head turns less (it twists
 ## Tripo sculpts each painted eye a little into the head, so a lid painted over it still showed the dent's rim. Under each
 ## eye ([x, y, w, h], person space) the surface is eased onto the curve of the face around it (a quadratic fitted to a
 ## ring outside the eye), once per model, in this body's mesh copy. The paint stays; only the dent goes.
-func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false, beard_drop := 0.4) -> void:   # beard_drop: how far under the chin a beard may reach
+func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false, beard_drop := 0.4, long_hair := false) -> void:   # beard_drop: how far under the chin a beard may reach
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null:
 			continue
@@ -823,6 +827,8 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 				_rigid_head(arr, xf, mi.skin, chin, half)
 				if im and _beard(arr, xf, mi.skin, chin, half, im, skin_col, float(mouth[1]), beard_drop):
 					bearded_m = true
+				if long_hair:   # after _rigid_head, which takes the hair beside the chin with the face
+					_long_hair(arr, xf, mi.skin, im, (person.find_child("Head", true, false) as Node3D).position.y)
 		var pipes := []   # the pipe's triangles, per surface, moved onto a surface of their own
 		for arr in arrs:
 			pipes.append(_pipe_cut(arr, xf, mouth, im, skin_col) if pipe and im and not mouth.is_empty() else [])

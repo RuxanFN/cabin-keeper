@@ -329,7 +329,7 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 			break
 		if area not in said:
 			said.append(area)
-			if tut and not TutorialSteps.ada(tut).any(func(r): return r.key == "shoveled" and String(r.text).contains(area) and not r.done.call()):
+			if tut and not TutorialSteps.ada(tut).any(func(r): return r.key == "shoveled" and String(r.text.call()).contains(area) and not r.done.call()):
 				return "wake: with the %s to shovel the slip says %s" % [area, TutorialSteps.ada(tut).filter(func(r): return r.key == "shoveled")]
 		if Wake.did("shoveled"):
 			return "wake: the shovelling was done with the %s still under snow" % area
