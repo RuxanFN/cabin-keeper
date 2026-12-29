@@ -124,7 +124,7 @@ func _fish() -> int:
 
 
 func _skillet_kinds() -> Array:
-	return (["pancakes"] if int(GameState.g.get("stock", 10)) > 0 else []) + (["panfish"] if _fish() > 0 else [])
+	return (["pancakes"] if Pantry.of("milk") > 0 else []) + (["panfish"] if _fish() > 0 else [])
 
 
 func _skillet_prompt() -> Array:
@@ -152,8 +152,8 @@ func _choose(kinds: Array, at: Vector3, start: Callable) -> void:
 
 func _on_skillet(p: CozyTreat, k: String) -> void:
 	var r := p.result()
-	if k == "pancakes":   # the batter is a basket from the pantry, as a pot of soup is
-		GameState.g["stock"] = maxi(0, int(GameState.g.get("stock", 10)) - 1)
+	if k == "pancakes":   # the batter takes a jug of milk from the pantry
+		Pantry.take("milk")
 	else:
 		var pond := get_parent().get_node_or_null("Pond") as Pond
 		if pond:

@@ -97,7 +97,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	tut.replay()
 	guest.state = "none"
 	await _frames(3)
-	if tut.view == null or tut.view.rows.size() != 4 or tut.view.cur != 0 or int(g.stock) != int(GameState.fresh_game().stock):
+	if tut.view == null or tut.view.rows.size() != 4 or tut.view.cur != 0 or g.pantry != Pantry.FULL:
 		return "tutorial: replayed it shows %s" % [tut.view]
 	await _tap_t(1.0)
 	if not g.tutDone or GameState.tut_active() or tut.view != null:

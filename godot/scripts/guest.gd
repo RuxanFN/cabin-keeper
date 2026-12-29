@@ -2145,10 +2145,13 @@ func _sleeping(dt: float, t: float) -> void:
 		if face.hands == null:
 			face.hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": torso.position.y}
 		var hk := 1.0 - exp(-dt * 1.2)
-		face.hands.L = face.hands.L.lerp(face._want([0.11, 0.69, 0.23], 0.0), hk)
-		face.hands.R = face.hands.R.lerp(face._want([-0.11, 0.69, 0.23], 0.0), hk)
+		var cross: bool = hash(String(data.name)) % 3 == 1 and carry_at != "lap"   # one in three folds their arms over their belly
+		face.hands.L = face.hands.L.lerp(Vector3(-0.07, 0.84, 0.25) if cross else face._want([0.09, 0.72, 0.22], 0.0), hk)
+		face.hands.R = face.hands.R.lerp(Vector3(0.07, 0.80, 0.27) if cross else face._want([-0.09, 0.72, 0.22], 0.0), hk)
+		elbow_side = 0.12   # the elbows hang by their sides: out wide they slept like gorillas (Christian)
 		reach_arm(0, torso.to_global(face.hands.L))
 		reach_arm(1, torso.to_global(face.hands.R))
+		elbow_side = 0.75
 	if doze_k < 0.6:
 		return   # the z's start once they are really asleep
 	z_t -= dt

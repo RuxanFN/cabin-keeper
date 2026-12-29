@@ -3,6 +3,9 @@ extends Node
 ## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her. run() returns "" or why it failed.
 
 
+var inn_: Node3D
+
+
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
 	var keep_g: Dictionary = GameState.g
@@ -23,6 +26,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	sn.mgr = gs   # these test ones are not in the groups it looks in
 	sn.flow = nf
 	Engine.time_scale = 4.0
+	inn_ = inn
 	var why := await _baking(gs, nf)
 	if why == "":
 		why = await _dark(gs, nf, sn, player, inn)
@@ -80,6 +84,14 @@ func _baking(gs: Guests, nf: NightFlow) -> String:
 	_talk_out(gs)
 	if gs.convo.on or StoryNights.no_recipe():
 		return "Tilly's talk did not hand over the recipe (on %s)" % gs.convo.on
+	if not await _until(func(): return GameState.n.get("tray") == "hand", 12.0):
+		return "Tilly never handed over her tray (%s)" % GameState.n.get("tray")
+	var cc := inn_.get_node("Cocoa") as Cocoa
+	if not cc.dough_prompt()[0].begins_with("Set Tilly"):
+		return "with the tray in hand the counter says %s" % [cc.dough_prompt()]
+	cc._use_dough()
+	if not await _until(func(): return GameState.n.get("tray") == "counter" and cc._tray != null, 8.0) or not cc.dough_prompt()[0].begins_with("Cut"):
+		return "the tray did not get onto the counter (%s, %s)" % [GameState.n.get("tray"), cc.dough_prompt()]
 	GameState.n.cookies = 6
 	if not await _until(func(): return gs.guests.size() == 2, 3.0) or not gs.guests[1].needs.has("sweet"):
 		return "the smell brought nobody in (%d guests)" % gs.guests.size()
@@ -96,9 +108,18 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	player.global_position = inn.to_global(Vector3(0.6, 0.1, 1.0))
 	var o: Guest = gs.guests.filter(func(g): return g != sn.wren)[0]
 	_seat(o)
+	if not o.needs.has("sweet"):
+		return "night 4's guest does not want a cookie (%s)" % [o.needs.keys()]
 	o.receive("soup", {"dish": "soup", "tier": "good", "ings": []})
-	if not await _until(func(): return StoryNights.stage() == StoryNights.Dark.OUT, 60.0):
-		return "the power never went out over dinner"
+	await _until(func(): return false, 12.0)
+	if StoryNights.stage() != StoryNights.Dark.NO:
+		return "the power went out before the cookie"
+	if nf.can_sleep():
+		return "the bed let you sleep with Wren still on the way"
+	if not o.receive("cookie", {"tip": 1}):
+		return "night 4's guest did not take the cookie"
+	if not await _until(func(): return StoryNights.stage() == StoryNights.Dark.OUT, 20.0):
+		return "the power never went out over the cookie"
 	var t0: float = GameState.n.time
 	NightClock.tick(5.0)
 	if NightEvents.power_on() or GameState.n.time != t0 or nf._bed_label() != "" or not sn._candle_label(0).begins_with("E"):
@@ -134,4 +155,11 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	_seat(sn.wren)
 	if not await _until(func(): return StoryNights.stage() == StoryNights.Dark.DONE, 5.0) or GameState.n.clockHeld or GameState.n.lantern or StoryNights.out_there():
 		return "with Wren by the fire the night did not go on (stage %d)" % StoryNights.stage()
+	if NightEvents.power_on() or nf.can_sleep():
+		return "Wren only sat down, and the power is %s, the bed %s" % [NightEvents.power_on(), nf._bed_label()]
+	sn.wren.state = "asleep"
+	if not await _until(func(): return NightEvents.power_on(), 12.0):
+		return "Wren is asleep and the power never came back"
+	if not nf.can_sleep():
+		return "all fed, and the bed says '%s'" % nf._bed_label()
 	return ""

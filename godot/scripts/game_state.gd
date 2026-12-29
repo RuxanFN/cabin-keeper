@@ -80,7 +80,7 @@ func _bind_keys() -> void:
 ## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).
 func fresh_game() -> Dictionary:
 	return {
-		"keepsakes": [], "journal": {}, "regulars": [], "stock": 10, "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
+		"keepsakes": [], "journal": {}, "regulars": [], "pantry": Pantry.FULL.duplicate(), "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
 		"catName": "Biscuit", "ended": false, "served": 0, "petted": 0, "keys": 0, "coins": 0, "up": {}, "recipe": "soup",
 		"earned": 0, "guestsServed": 0, "starSum": 0, "ratings": 0,
 		# set lazily in 1.0
@@ -231,6 +231,8 @@ func load_game() -> bool:
 	for k in saved:   # JSON reads every number back as a float: whole numbers go back to int where 1.0 starts an int
 		if fresh.get(k) is int and saved[k] is float:
 			saved[k] = int(saved[k])
+	if not saved.has("pantry"):   # from before it was counted thing by thing
+		saved["pantry"] = Pantry.from_stock(int(saved.get("stock", 10)))
 	fresh.merge(saved, true)
 	g = fresh
 	return true

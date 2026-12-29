@@ -126,7 +126,7 @@ func begin() -> void:
 	var g := GameState.g
 	_build_broom()   # every night: there is always another wet boot
 	if not GameState.tut_active():
-		g.shelves = null   # stocked as always, however that night ended
+		Pantry.open_all()   # stocked as always, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
 		return
 	if not g.wake.get("begun", false):
@@ -135,7 +135,7 @@ func begin() -> void:
 			g.tutStep = 1
 		else:
 			g.wake = {"begun": true}
-			g.stock = 0
+			g.pantry = {}
 			g.shelves = []
 	if did("bought"):   # shopped before there were keys to take
 		g.wake.keys = true
@@ -150,7 +150,7 @@ func _build() -> void:
 		n.cabin = 22.0
 		n.wood = 0
 		_power = 0.0
-		log_ = Hands.clone_item("Item_firewood")
+		log_ = LogToss.piece()
 		log_.position = LOG_AT
 		log_.rotation.y = 0.5
 		add_child(log_)
@@ -275,8 +275,7 @@ func all_for_you() -> void:
 	for j in JOBS:
 		if not did(j):
 			do_for_you(j)
-	GameState.g.shelves = null
-	GameState.g.stock = maxi(10, int(GameState.g.stock))
+	Pantry.open_all()
 	GameState.n.wood = maxi(4, int(GameState.n.wood))
 	get_tree().call_group("cooking", "show_shelves")
 
@@ -397,8 +396,8 @@ func take_log() -> void:
 		return
 	busy = true
 	var h := _hands()
-	HandMove.go(h, Hands.clone_item("Item_firewood"), HandMove.world(func(): return log_.global_transform), LogToss.held.bind(h),
-		{"at": LogToss.GRIP, "along": Vector3.RIGHT, "keep": true, "arc": 0.05, "move_t": 0.55, "clear": true,
+	HandMove.go(h, LogToss.piece(), HandMove.world(func(): return log_.global_transform), LogToss.held.bind(h),
+		{"at": LogToss.PALM, "along": Vector3.RIGHT, "pose": "log", "keep": true, "arc": 0.05, "move_t": 0.55, "clear": true,
 		"taken": func():
 			log_.visible = false
 			Sfx.play("pickup", log_.global_position),

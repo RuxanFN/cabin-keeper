@@ -277,7 +277,7 @@ func _run() -> String:
 	# the bucket feeds the cooking basket
 	g.fishBag = ["perch", "trout"]
 	_p.sync_pail()
-	g.stock = 5
+	g.pantry = Pantry.FULL.duplicate()
 	o = _offer(Pond.BUCKET_AT + Vector3(0.6, 0.1, 0.4))
 	if not String(o[0]).contains("add fish"):
 		return "no fish prompt at the bucket (got '%s')" % o[0]

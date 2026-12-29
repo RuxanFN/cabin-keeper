@@ -102,6 +102,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if o[0] != "E: add firewood":
 		return "hearth prompt holding wood was '%s'" % o[0]
 	o[1].interact(player)
+	for i in 600:   # it flies there first (log_toss.gd)
+		if HandMove.running == 0:
+			break
+		await get_tree().process_frame
 	if int(n.wood) != 3 or absf(float(n.fire) - 22.0) > 0.01:
 		return "feeding left wood %s, fire %.1f" % [n.wood, n.fire]
 	await get_tree().physics_frame   # _show runs in _physics_process

@@ -329,7 +329,7 @@ func _draw_slip() -> void:
 		if d > 0.0:
 			var paw := _pic("helper_paw")
 			var big := 1.0 + 1.3 * maxf(0.0, 1.0 - d * 5.0)   # pressed on from above, big then its own size
-			var ps := (Vector2(9, 9) * big).round() * k
+			var ps := (paw.get_size() * big).round()
 			_slip.draw_texture_rect(paw, Rect2(Vector2(14.5, mid + 0.5) * k - ps * 0.5, ps), false)
 		if d > 0.25:
 			_rect(_slip, 42, mid, roundf((_words_w(r.text) + 2.0) * minf(1.0, (d - 0.25) / 0.6)), 1, Color(PixelUi.CREAM_HI, 0.8))

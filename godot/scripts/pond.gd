@@ -399,7 +399,11 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 		if GameState.n.get("brazier"):
 			return "The brazier is lit"
 		return "E: light the brazier"
-	u.used.connect(func(_p): light_brazier())
+	u.used.connect(func(p):
+		if not GameState.n.get("brazier") and int(GameState.n.get("wood", 0)) > 0:
+			LogToss.throw(p.hands, func(): return b.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0)), light_brazier)
+		else:
+			light_brazier())
 
 
 func light_brazier() -> bool:

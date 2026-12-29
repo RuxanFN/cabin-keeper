@@ -48,7 +48,14 @@ func _ready() -> void:
 	u.pick_height = 1.0
 	u.pick_radius = 1.0
 	u.label = _prompt
-	u.used.connect(func(_p): use())
+	u.used.connect(func(p):
+		if not GameState.n.get("sauna", false) and GameState.has_up("sauna") and int(GameState.n.get("wood", 0)) > 0:   # in at the open door, onto the stove
+			booth.want = 1.0
+			LogToss.throw(p.hands, func(): return node.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0)), func():
+				use()
+				booth.want = 0.0)
+		else:
+			use())
 	add_child(u)
 	var c := Usable.new()   # the hole in the ice, while you are steaming
 	c.position = Vector3(Pond.HOLE.x, 0, Pond.HOLE.y)

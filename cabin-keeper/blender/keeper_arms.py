@@ -10,6 +10,7 @@ Two keepers, each in four poses:
   'book': open, palm resting on the notebook's edge, the thumb hooked down over the front of the page (the notebook only)
   'cradle': open and cupped round something soft and round under the palm, the thumb spread along it (Biscuit, carried:
           build_cat_arms.py writes these on their own, and the next two)
+  'log': the fist opened to go round a piece of split firewood
   'pinch', 'clamp': a matchstick between the tips of pocket and thumb, and a matchbox under the one and over the other
 
 Frame (kept from the old arms, the game depends on it): origin at the middle of the hand, fingers toward +Y, the
@@ -407,8 +408,27 @@ def mitt_grip(w, C=(.004, -.018), R=.0168):
             {'p': (.020 * w, C[0] - .003, C[1] + .002), 'w': R * .95 * w, 'tu': R * .95 * w, 'td': R * .95 * w, 'e': 2.2}]
     return body, (.006 * w, .008 * w), thumb, (.006 * w, .0075 * w), fill
 
+def mitt_log(w):
+    """Closed tight round a piece of split firewood along X: palm on its bark, the pocket over its far edge and the tip just down on its
+    face, the thumb round the near edge. No longer than the open mitten (mitt_flat), only bent: the wood (.027 across the palm, .021 thick,
+    its middle at y .0015, z -.021) fills the hollow (godot/scripts/log_toss.gd CUP)."""
+    body = [{'p': (0, -.058, -.004), 'w': .0255 * w, 'tu': .0215 * w, 'td': .0205 * w, 'e': 2.0},
+            {'p': (0, -.040, -.001), 'w': .0268 * w, 'tu': .0190 * w, 'td': .0170 * w, 'e': 2.1},
+            {'p': (-.0005, -.019, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0138 * w, 'e': 2.4},
+            {'p': (-.001, .002, .001), 'w': .0324 * w, 'tu': .0150 * w, 'td': .0126 * w, 'e': 2.55},
+            {'p': (-.0015, .0165, -.0045), 'w': .0318 * w, 'tu': .0138 * w, 'td': .0108 * w, 'e': 2.6},
+            {'p': (-.002, .0245, -.0155), 'w': .0308 * w, 'tu': .0128 * w, 'td': .0104 * w, 'e': 2.6},
+            {'p': (-.002, .0240, -.0285), 'w': .0296 * w, 'tu': .0120 * w, 'td': .0100 * w, 'e': 2.5},
+            {'p': (-.0015, .0125, -.0390), 'w': .0272 * w, 'tu': .0110 * w, 'td': .0096 * w, 'e': 2.3}]
+    thumb = [{'p': (-.010, -.038, -.008), 'w': .0138 * w, 'tu': .0126 * w, 'td': .0118 * w, 'e': 2.0},
+             {'p': (-.023, -.029, -.017), 'w': .0126 * w, 'tu': .0112 * w, 'td': .0106 * w, 'e': 2.0},
+             {'p': (-.028, -.0220, -.0285), 'w': .0116 * w, 'tu': .0104 * w, 'td': .0100 * w, 'e': 2.0},
+             {'p': (-.0265, -.0135, -.0380), 'w': .0108 * w, 'tu': .0098 * w, 'td': .0094 * w, 'e': 2.0},
+             {'p': (-.0235, -.0060, -.0405), 'w': .0100 * w, 'tu': .0092 * w, 'td': .0088 * w, 'e': 2.0}]
+    return body, (.006 * w, .0125 * w), thumb, (.006 * w, .0092 * w), []
+
 def mitten(name, w, m, pose, leather, seed=0):
-    body, bcap, thumb, tcap, fill = {'grip': mitt_grip, 'flat': mitt_flat, 'book': mitt_book, 'cradle': mitt_cradle, 'pinch': mitt_pinch, 'clamp': lambda w: mitt_pinch(w, 1.0)}[pose](w)
+    body, bcap, thumb, tcap, fill = {'grip': mitt_grip, 'flat': mitt_flat, 'book': mitt_book, 'cradle': mitt_cradle, 'log': mitt_log, 'pinch': mitt_pinch, 'clamp': lambda w: mitt_pinch(w, 1.0)}[pose](w)
     parts = [loft(name + 'B', body, n=48, ring=32, caps=bcap, u_rep=6, v_len=.022),
              loft(name + 'T', thumb, n=24, ring=20, caps=tcap, u_rep=2, v_len=.022, up=(.3, 0, 1))]
     if fill: parts.append(loft(name + 'F', fill, n=6, ring=16, caps=(.007, .007), up=(0, 0, 1)))
@@ -431,7 +451,7 @@ M['MittRibM'] = arm_mat('MittRibDark', 0x3E2A22, .96, 'knit', .5)
 def make_arm(name, x, fem, pose):
     root = item(name, x)
     w = .92 if fem else 1.0
-    seed = (1 if fem else 2) + {'grip': 0, 'flat': 10, 'book': 20, 'cradle': 30, 'pinch': 40, 'clamp': 50}[pose]
+    seed = (1 if fem else 2) + {'grip': 0, 'flat': 10, 'book': 20, 'cradle': 30, 'pinch': 40, 'clamp': 50, 'log': 60}[pose]
     if fem:
         parts = [sleeve(name, w, M['SleeveF'], seed), cuff(name, w, M['CuffF'], M['CuffStripeF'], seed), mitt_wrist(name, w, M['MittRibF'], seed)]
         mt, body = mitten(name, w, M['MittF'], pose, False, seed); parts.append(mt)

@@ -70,6 +70,6 @@ func _depth_of_field(dt: float, title: bool) -> void:
 		return
 	_attr.dof_blur_far_distance = 3.5
 	_attr.dof_blur_far_transition = 5.0
-	_dof = move_toward(_dof, 1.0 if GameState.ui_open and not title and not GameState.arriving else 0.0, dt * 3.0)
+	_dof = move_toward(_dof, 1.0 if GameState.ui_open and not title and not GameState.arriving and not StoryNights.scene_on() else 0.0, dt * 3.0)
 	_attr.dof_blur_far_enabled = _dof > 0.001
 	_attr.dof_blur_amount = 0.09 * _dof

@@ -207,7 +207,7 @@ func _have(i: String) -> bool:   ## nbHave: is this ingredient to hand right now
 	if i == "fish":
 		return int(GameState.n.get("fishStock", 0)) > 0
 	var basket = GameState.n.get("basket")
-	return int(GameState.g.get("stock", 10)) > 0 or (basket is Array and basket.size() > 0)
+	return Pantry.of(i) > 0 or basket is Array and i in basket
 
 
 func _recipe(x: NbInk, k: String, left: float, right: float) -> void:
@@ -285,16 +285,20 @@ func _treats(x: NbInk, left: float, right: float) -> void:   # the skillet, the 
 
 
 func _pantry(x: NbInk, left: float, right: float) -> void:
-	var st := int(GameState.g.get("stock", 10))
 	var fish := int(GameState.n.get("fishStock", 0))
 	x.title("The pantry", side)
 	x.icon("it_crate", (left + right) / 2, 350, 280)
-	x.text("%d" % st, left, 640, NbInk.FS.title, NbInk.RED if st <= 3 else NbInk.BROWN, true)
-	x.text("basket of food" if st == 1 else "baskets of food", left + 110, 640, NbInk.FS.body, NbInk.INK)
-	x.text("%d" % fish, left, 730, NbInk.FS.title, NbInk.BROWN, true)
-	x.text("fish in the bucket", left + 110, 730, NbInk.FS.body, NbInk.INK)
-	if st <= 3:
-		x.para("Running low. Order a crate at the store (B).", left, 830, right - left, NbInk.FS.body, NbInk.RED)
+	var low := false
+	var i := 0
+	for k in Pantry.FULL.keys() + ["fish"]:   # two columns: how many of each
+		var n := fish if k == "fish" else Pantry.of(k)
+		var at := Vector2(left + (right - left) * 0.5 * (i % 2), 530 + (i / 2) * 58)
+		low = low or k != "fish" and n <= Pantry.LOW
+		x.text(str(n), at.x, at.y, NbInk.FS.body, NbInk.RED if n <= Pantry.LOW else NbInk.BROWN, true)
+		x.text(k, at.x + 64, at.y, NbInk.FS.body, NbInk.INK)
+		i += 1
+	if low:
+		x.para("Running low. Order a crate at the store (B).", left, 900, right - left, NbInk.FS.small, NbInk.RED)
 
 
 # ---------------------------------------------------------------- notes

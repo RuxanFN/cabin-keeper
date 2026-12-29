@@ -1,20 +1,20 @@
 class_name StoryNights
 extends Node3D
 ## The two nights with a story of their own (Christian, 2026-12-28). A child of the inn, so every position is in the cabin's coordinates.
-## Night 3, baking night: Tilly, a long way from home for the first time, wants cookies like her grandmother's. She gives you the recipe, you bake,
+## Night 3, baking night: Tilly, a long way from home for the first time, wants cookies like her grandmother's. She gives you the tray of dough she carried here and the recipe, you bake,
 ## and the smell brings in somebody who was only skiing past.
-## Night 4, the power cut: halfway through dinner the line comes down in the storm. You light the candles with matches and build the fire up; then
+## Night 4, the power cut: the first guest wants a cookie, and as you hand it over the line comes down in the storm. You light the candles with matches and build the fire up; then
 ## Biscuit is at the window, meowing at a light in the trees. You take Ada's lantern, follow the footprints, and Wren walks home in its light.
-## `n.dark` is how far night 4 is (Dark); the task list is `rows` (tutorial.gd), and the night's clock waits from the cut until Wren is by the fire.
+## `n.dark` is how far night 4 is (Dark); the task list is `rows` (tutorial.gd), and the night's clock waits from the cut until Wren is by the fire. The lights come back once Wren is asleep.
 
 enum Dark { NO, OUT, WINDOW, LOST, HOME, DONE }
 
 const SILL := Vector3(-1.7, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
-const LAMP_AT := Vector3(1.12, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
-const WREN_AT := Vector3(-5.6, 0.0, 14.7)        ## between the pines (forest.gd), off the road
-const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(1.2, 0, 13.6), Vector3(-1.2, 0, 14.4), Vector3(-3.6, 0, 14.2), WREN_AT]
+const LAMP_AT := Vector3(1.48, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
+const WREN_AT := Vector3(-6.8, 0.0, 19.4)        ## back between the pines (forest.gd), off the road, where Biscuit's scene still sees the light
+const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(1.0, 0, 14.4), Vector3(-1.2, 0, 16.4), Vector3(-2.2, 0, 19.0), Vector3(-4.5, 0, 20.4), WREN_AT]
 const DOOR := [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), Vector3(2.0, 0, 4.35)]
-const CANDLES := [Vector3(-2.6, 0.8, 1.75), Vector3(-0.98, 1.01, 2.87), Vector3(0.95, 1.6, -2.36)]   ## the table (its own candle), the sill, the mantel
+const CANDLES := [Vector3(-2.6, 0.8, 1.75), Vector3(-2.4, 1.01, 2.84), Vector3(0.95, 1.6, -2.36)]   ## the table (its own candle), the sill, the mantel
 const WARM := 55.0        ## the fire is up again
 const CLOSE := 5.0        ## m: as far as your lantern lights her way
 const SCENE := 9.2        ## s Biscuit's scene lasts
@@ -39,6 +39,8 @@ var _busy := false
 var _print_t := 0.0
 var _far_t := 0.0
 var _dinner := 0.0
+var _sweet: Guest           ## night 4: who wants the cookie
+var _slept := 0.0           ## s Wren has been asleep
 var _smelled := false
 
 
@@ -71,10 +73,11 @@ static func prepare(m: Guests) -> void:
 		g.up["bench"] = 1
 		g.learned["benchGift"] = night
 		new = true
-	if night == 3 and not GameState.has_up("cookies"):
+	if not GameState.has_up("cookies"):
 		g.up["cookies"] = 1
-		g.learned["baking"] = false
 		new = true
+		if night == 3:
+			g.learned["baking"] = false
 	if new and m.inn and "dress" in m.inn and m.inn.dress:
 		m.inn.dress.refresh()
 
@@ -105,6 +108,11 @@ static func stage() -> int:
 	return int(GameState.n.get("dark", Dark.NO))
 
 
+## Biscuit's scene is on (film.gd leaves the far trees sharp).
+static func scene_on() -> bool:
+	return inst != null and inst._scene >= 0.0
+
+
 ## Nobody goes to bed with somebody lost outside, and the night waits for them.
 static func out_there() -> bool:
 	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME]
@@ -129,9 +137,9 @@ func talk(g: Guest) -> bool:
 		{"ask": [
 			["What does she bake?", ["Cookies. Chocolate ones, too big, burnt on one side. (She laughs.) They're perfect."]],
 			["You miss her.", ["(sad) I didn't think I would. Not over a cookie."]]]},
-		"I've got her recipe. I carry it about like a photograph. I can't bake it on a train.",
-		{"you": "There's a counter by the pantry, and the oven's warm."},
-		"(happy) Really? You'd do that? Here. Mind the edges, it's older than me.",
+		"I mixed her dough this morning, a whole tray of it. And then I was on a train, with a tray of dough and no oven.",
+		{"you": "There's an oven right here, and it's warm."},
+		"(happy) Really? You'd do that? Here, take the tray. Both hands. And her recipe. Mind the edges, it's older than me.",
 		{"do": _learn}])
 	return true
 
@@ -139,8 +147,22 @@ func talk(g: Guest) -> bool:
 func _learn() -> void:
 	GameState.g.learned["baking"] = true
 	Sfx.play("page_up")
-	mgr.toast("You learn to bake: Tilly's grandmother's cookies. Roll the dough at the counter by the pantry.")
 	GameState.save_game()
+
+
+## Out of Tilly's hands and into yours. You set it on the baking counter yourself (cocoa.gd).
+func _take_tray(g: Guest) -> void:
+	_busy = true
+	var h: Hands = mgr.player().hands
+	HandMove.go(h, Cocoa.dough_tray(), HandMove.world(func(): return g.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.82, 0.42))), func(): return h.hand_at() * Cocoa.TRAY_HELD,
+		{"at": Vector3(0.19, 0.0, 0.0), "along": Vector3.BACK, "keep": true, "clear": true, "move_t": 0.8, "out_t": 0.35,
+		"taken": func(): Sfx.play("pick_metal"),
+		"put": func(was: Transform3D):
+			_busy = false
+			GameState.n["tray"] = "hand"
+			h._last_inv = h.inv_items()
+			h.hand_over("tray", was)
+			mgr.toast("Tilly's tray of cookie dough. Set it on the counter by the pantry.")})
 
 
 func _found() -> void:
@@ -193,6 +215,8 @@ func _new_night() -> void:
 	_glow = null
 	wren = null
 	_dinner = 0.0
+	_slept = 0.0
+	_sweet = null
 	_smelled = false
 	_busy = false
 	_table_candle(true)
@@ -215,6 +239,10 @@ static func is_power_night() -> bool:
 
 func _baking() -> void:
 	var n := GameState.n
+	if not n.has("tray") and GameState.g.learned.get("baking", false) and not mgr.convo.on and not GameState.ui_open and HandMove.running == 0 and not _busy:
+		for g: Guest in mgr.guests:
+			if g.data.key == "tilly" and g.state in ["sitting", "fed"]:
+				_take_tray(g)
 	if int(n.get("cookies", 0)) > 0 and not _smelled and not n.get("smelled", false):
 		_smelled = true
 		n["smelled"] = true
@@ -290,6 +318,10 @@ func _set_out() -> void:
 	var rest: Array = mgr.guests.filter(func(g): return g != wren)
 	if not rest.is_empty():   # the first of the others does not wait for a turn that Wren no longer takes
 		rest[0].knock_at = minf(rest[0].knock_at, mgr.now + 40.0)
+		_sweet = rest[0]   # a cookie, and the night turns on it
+		if _sweet.state == "none":
+			_sweet.needs = {"food": _sweet.needs.food, "sweet": {"t": 900.0, "max": 900.0, "done": false, "failed": false}}
+			_sweet.data.hello = (_sweet.data.get("hello", []) as Array) + ["Is it true you bake? I've been thinking about a cookie since the bottom of the hill."]
 
 
 func _dark(dt: float) -> void:
@@ -301,11 +333,12 @@ func _dark(dt: float) -> void:
 	match stage():
 		Dark.NO:
 			if not n.has("outage"):
-				n.outage = {"at": INF, "out": false, "done": false}   # not by the clock (night_flow.gd): in the middle of dinner
-			var eating := mgr.guests.any(func(g): return g.state == "fed" and g.lap != null)
-			var waiting := mgr.guests.any(func(g): return g.state in ["sitting", "fed", "asleep"])
-			_dinner += dt if eating or waiting and float(n.time) > 150.0 else 0.0
-			if _dinner > 5.0 and mgr.player_inside() and not GameState.ui_open:
+				n.outage = {"at": INF, "out": false, "done": false}   # not by the clock (night_flow.gd): as the cookie is handed over
+			if is_instance_valid(_sweet) and _sweet in mgr.guests and _sweet.pending().has("sweet"):
+				n["clockHeld"] = float(n.time) > 180.0   # the night waits for the cookie
+				return
+			_dinner += dt if mgr.guests.any(func(g): return g.state in ["sitting", "fed", "asleep"]) or float(n.time) > 180.0 else 0.0
+			if _dinner > 1.6 and mgr.player_inside() and not GameState.ui_open:
 				_cut()
 		Dark.OUT:
 			if lit() == _candles.size() and float(n.fire) >= WARM and mgr.player_inside() and not GameState.ui_open and HandMove.running == 0 and not _busy:
@@ -313,6 +346,11 @@ func _dark(dt: float) -> void:
 				_start_scene()
 		Dark.LOST, Dark.HOME:
 			_wren(dt)
+		Dark.DONE:
+			if n.outage.out and (not is_instance_valid(wren) or not wren in mgr.guests or wren.state == "asleep"):
+				_slept += dt
+				if _slept > 4.0:
+					flow.power_back("Wren is fast asleep. And there, with a hum, the lights come back on.")
 
 
 func lit() -> int:
@@ -400,13 +438,16 @@ func _start_scene() -> void:
 	GameState.ui_open = true
 	flow._fade_to = 1.0
 	_shine()
-	if wren:
-		wren.visible = false   # only a light, from in here
 
 
 func _run_scene(dt: float) -> void:
 	_scene += dt
 	_bob(dt)
+	if is_instance_valid(wren) and is_instance_valid(_glow):   # the lantern held up high, waved for whoever sees it
+		wren.stand(dt)
+		_glow.position.y += 0.55
+		_glow.position.x += sin(_t * 2.6) * 0.16
+		wren.reach_arm(1, to_global(_glow.position + Vector3(0, 0.3, 0)))
 	if _scene < FADE:
 		return
 	var cat := _cat()
@@ -416,6 +457,9 @@ func _run_scene(dt: float) -> void:
 		_cam.make_current()
 		flow._hands_visible(false)
 		get_tree().call_group("hud", "set_visible", false)
+		for g: Guest in mgr.guests:   # whoever is on the bench sits right between you and the sill
+			if g.seat == 2 and g != wren:
+				g.visible = false
 		if cat:
 			if cat.carried:
 				cat.put_down()
@@ -454,8 +498,10 @@ func _run_scene(dt: float) -> void:
 
 func _end_scene() -> void:
 	_scene = -1.0
-	if is_instance_valid(wren):
-		wren.visible = true
+	if is_instance_valid(mgr):
+		for g: Guest in mgr.guests:
+			if g.seat == 2 and g.state in ["sitting", "fed", "asleep"]:
+				g.visible = true
 	GameState.ui_open = false
 	if is_instance_valid(_cam):
 		_cam.queue_free()
@@ -512,7 +558,7 @@ func _shine() -> void:
 	var halo := MeshInstance3D.new()
 	halo.name = "Halo"
 	var q := QuadMesh.new()
-	q.size = Vector2(1.5, 1.5)
+	q.size = Vector2(2.2, 2.2)
 	halo.mesh = q
 	var grad := Gradient.new()
 	grad.colors = PackedColorArray([Color(1.0, 0.72, 0.36, 0.9), Color(1.0, 0.55, 0.2, 0.22), Color(1.0, 0.5, 0.15, 0.0)])
@@ -528,6 +574,7 @@ func _shine() -> void:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.albedo_texture = tex
+	m.disable_fog = true   # it has to be seen from the window through the storm
 	halo.material_override = m
 	halo.position.y = 0.25
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -643,8 +690,10 @@ func _home() -> void:
 func rows(T) -> Array:
 	var n := GameState.n
 	var s := stage()
-	if not is_power_night() or s in [Dark.NO, Dark.WINDOW] or _candles.is_empty():
+	if not is_power_night() or s == Dark.WINDOW or _candles.is_empty():
 		return []
+	if s == Dark.NO:
+		return TutorialSteps.wish(T, _sweet, "sweet") if is_instance_valid(_sweet) and _sweet.state in ["sitting", "fed"] else []
 	var row := TutorialSteps._row
 	var past := func(k: int) -> Callable: return func(): return stage() > k
 	if s == Dark.OUT:
@@ -658,4 +707,5 @@ func rows(T) -> Array:
 	return [
 		row.call("lamp", "it_lantern", "Take Ada's lantern", "I saw a light!", "On the floor by the door", func(): return LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or stage() > Dark.LOST),
 		row.call("find", "paw", "Follow the footprints", "Somebody's out there!", "Out of the gate, then left", func(): return (TRAIL[1] + Vector3(0, 1.0, 0)) if T.outside() and mgr.player_local().z < 11.5 else (WREN_AT + Vector3(0, 2.1, 0) if T.outside() else TutorialSteps.DOOR_AT), past.call(Dark.LOST)),
-		row.call("home", "house", "Walk Wren home", "Slowly! They're cold", "Stay close to Wren", func(): return Vector3(2.0, 2.2, 3.4), func(): return stage() > Dark.HOME or wren != null and wren.state in ["arriving", "sitting", "fed", "asleep"])]
+		row.call("home", "house", "Walk Wren home", "Slowly! They're cold", "Stay close to Wren", func(): return Vector3(2.0, 2.2, 3.4), func(): return stage() > Dark.HOME or wren != null and wren.state in ["arriving", "sitting", "fed", "asleep"]),
+		row.call("supper", "bowl", "Give Wren supper", "They're starving!", "A bowl from the pot", func(): return T.guest_at(wren) if is_instance_valid(wren) else null, func(): return stage() == Dark.DONE and (not is_instance_valid(wren) or wren.state in ["fed", "asleep"]))]

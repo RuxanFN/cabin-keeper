@@ -634,7 +634,7 @@ static func give_all() -> void:
 static func stock_all() -> void:
 	var g := GameState.g
 	for k in g.bag:
-		g.stock = int(g.stock) + 2
+		Pantry.put(k)
 		if g.get("shelves") is Array and not k in g.shelves:
 			g.shelves.append(k)
 	g.bag = []
@@ -686,7 +686,7 @@ static func _put_away(k: String, cook: Cooking) -> void:
 	g.bag.erase(k)
 	if g.get("shelves") is Array and not k in g.shelves:
 		g.shelves.append(k)
-	g.stock = int(g.get("stock", 0)) + (2 if Wake.on() and not Wake.did("stocked") else 1)
+	Pantry.put(k)
 	cook.show_shelves()
 	Sfx.play("shelf_put", cook.shelf_spot(k).origin)
 	if g.bag.is_empty():

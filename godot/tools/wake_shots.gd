@@ -253,7 +253,7 @@ func _unpack() -> void:
 		await idle()
 	await wait(0.3)
 	_rec = ""
-	print("WAKE: %s stock %d coins %d shelves %s togo %s frames %d" % [GameState.g.wake, GameState.g.stock, GameState.g.coins, GameState.g.shelves, GameState.g.togo, _n])
+	print("WAKE: %s pantry %s coins %d shelves %s togo %s frames %d" % [GameState.g.wake, GameState.g.pantry, GameState.g.coins, GameState.g.shelves, GameState.g.togo, _n])
 	get_tree().quit()
 
 
@@ -276,7 +276,7 @@ func _town() -> void:
 	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
 	if "late" not in OS.get_cmdline_user_args():
 		await _shop(c, at)
-		print("WAKE: %s step %d stock %d coins %d togo %s frames %d; list %s" % [GameState.g.wake, GameState.g.tutStep, GameState.g.stock, GameState.g.coins, GameState.g.togo, _n, get_parent().get_node("Tutorial").view])
+		print("WAKE: %s step %d pantry %s coins %d togo %s frames %d; list %s" % [GameState.g.wake, GameState.g.tutStep, GameState.g.pantry, GameState.g.coins, GameState.g.togo, _n, get_parent().get_node("Tutorial").view])
 		get_tree().quit()
 		return
 	Wake.inst.do_for_you("bought")
@@ -325,7 +325,7 @@ func _home() -> void:
 	inn.get_node("Fire").set_door(true)
 	await wait(5.0)
 	_rec = ""
-	print("WAKE: %s step %d stock %d coins %d togo %s frames %d; list %s" % [GameState.g.wake, GameState.g.tutStep, GameState.g.stock, GameState.g.coins, GameState.g.togo, _n, get_parent().get_node("Tutorial").view])
+	print("WAKE: %s step %d pantry %s coins %d togo %s frames %d; list %s" % [GameState.g.wake, GameState.g.tutStep, GameState.g.pantry, GameState.g.coins, GameState.g.togo, _n, get_parent().get_node("Tutorial").view])
 	get_tree().quit()
 
 
@@ -428,7 +428,7 @@ func _keys() -> void:
 		var had: int = GameState.g.bag.size()
 		await _do("unpacking", Vector3(-2.5, 0.05, -1.75), shelf, func(): return GameState.g.bag.size() < had)
 	await wait(0.6)
-	print("KEYS %s the pantry: %s, stock %d" % ["ok" if Wake.did("stocked") else "FAIL", GameState.g.shelves, GameState.g.stock])
+	print("KEYS %s the shelves: %s, pantry %s" % ["ok" if Wake.did("stocked") else "FAIL", GameState.g.shelves, GameState.g.pantry])
 	w.do_for_you("cooked")
 	await _do("the sign", Vector3(2.0, 0.25, 4.5), Vector3(2.0, 1.5, 3.2), func(): return Wake.did("open"))
 	print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])

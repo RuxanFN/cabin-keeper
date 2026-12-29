@@ -20,6 +20,7 @@ var guests: Guests
 var lessons: Array
 var view = null                 ## what the slip shows (helper_list.gd): {key, title, rows, cur, say, cat, lost}
 var list: Array = []            ## the rows behind it
+var main_left := false          ## one of the night's own jobs is still open (night_flow.gd: no bed until then); the lessons do not count
 var lesson = null               ## {L, t0}
 var wish = null                 ## {g, k, i, steps}
 var snooze := {}
@@ -291,7 +292,9 @@ func _process(dt: float) -> void:
 			skip_all()
 	view = null
 	marker.visible = false
-	if not (_update_first_night() or _update_story() or _update_ice() or _update_wish()):
+	var main := _update_first_night() or _update_story() or _update_ice() or _update_wish()
+	main_left = main and view != null and not list.all(row_done)
+	if not main:
 		_update_lessons()
 	helper.show_view(view, marker, get_viewport().get_camera_3d(), dt, not _visible())
 
@@ -495,7 +498,7 @@ func _update_first_night() -> bool:
 		_:
 			gg.tutDone = true
 			gg.tutReplay = false
-			gg.shelves = null
+			Pantry.open_all()
 			get_tree().call_group("cooking", "show_shelves")
 			GameState.save_game()
 			_toast("Ada would be proud. Sleep once everyone is fed.")
@@ -586,7 +589,12 @@ func _update_story() -> bool:
 	var rows := StoryNights.inst.rows(self)
 	if rows.is_empty():
 		return false
-	var dark := StoryNights.stage() == StoryNights.Dark.OUT
+	var s := StoryNights.stage()
+	var dark := s == StoryNights.Dark.OUT
+	if s == StoryNights.Dark.NO:
+		view_was = ""
+		_show("cookie", "A cookie, please", rows)
+		return true
 	if StoryNights.stage() == StoryNights.Dark.DONE and (view_was != "lost" or not helper.stamping() and rows.all(row_done) and helper.row_shown() >= rows.size() - 1 and _t - _since > 3.0):
 		view_was = ""
 		return false

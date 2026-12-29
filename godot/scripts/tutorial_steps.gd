@@ -145,7 +145,9 @@ static func wish(T, g, k: String) -> Array:
 				bring.call("chat", "Over to " + nm)]
 		"sweet":
 			var ask := [_row("ask", "chat", "Ask what's wrong", "%s looks sad" % nm, "Walk up and talk", at, func(): return not StoryNights.no_recipe() or over.call())] if g.data.get("homesick", false) else []
-			return ask + [_row("roll", "dough", "Roll out dough", "Something sweet!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
+			if g.data.get("homesick", false) and T.g().learned.has("baking"):   # Tilly brought her own dough
+				ask.append(_row("tray", "it_dough", "Set the tray down", "Careful with it!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.get("tray") == "counter" or n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()))
+			return ask + [_row("roll", "dough", "Cut the cookies" if ask else "Roll out dough", "Something sweet!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("bake", "cookie", "Bake the cookies", "Into the oven!", "The pot on the hearth", func(): return OVEN_AT, func(): return n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("out", "cookie", "Take them out", "Wait for the ding", "Wait for the ding", func(): return OVEN_AT, func(): return int(n.cookies) > 0 or over.call()),
 				bring.call("chat", "A cookie for " + nm)]

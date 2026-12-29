@@ -133,7 +133,8 @@ func _ready() -> void:
 		if Wake.asleep() and Wake.inst:
 			Wake.inst.use_hearth()
 		elif _holding_wood():
-			feed())
+			var turn := Basis(Vector3.UP, randf_range(-0.3, 0.3))
+			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, Wake.FIREBOX), feed))
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)

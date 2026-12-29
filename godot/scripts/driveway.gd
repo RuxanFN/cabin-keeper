@@ -380,7 +380,7 @@ func take_mail() -> Array:
 		"coins":
 			return [m.from, [m.text], 4, ""]
 		"stock":
-			GameState.g["stock"] = int(GameState.g.get("stock", 0)) + 2
+			Pantry.add(2)
 			return [m.from, [m.text], 0, "A parcel came with it: two more baskets for the pantry."]
 	GameState.g.postcards.append({"from": m.from, "night": int(GameState.g.night)})
 	return [m.from, [m.text], 0, "A postcard came with it. You tuck it into your notebook."]
@@ -513,7 +513,7 @@ func _check_mail() -> String:
 	g.mail = []
 	for gift in MorningTally.LETTER_GIFTS:
 		g.mail.append({"from": "Hollis", "text": gift, "gift": gift})
-	var stock := int(g.stock)
+	var stock := Pantry.of("potato")
 	var cards: int = g.postcards.size()
 	var got: Array = []
 	while has_mail() and got.size() < 9:
@@ -521,7 +521,7 @@ func _check_mail() -> String:
 	var bad := ""
 	if got.size() != 4 or got[0][1] != ["coins"] or got[0][2] != 4 or got[3][0] != MAIL[1][0]:
 		bad = "the mailbox gave %s" % [got]
-	elif int(g.stock) != stock + 2 or g.postcards.size() != cards + 1:
+	elif Pantry.of("potato") != stock + 2 or g.postcards.size() != cards + 1:
 		bad = "a letter's parcel or postcard went missing"
 	g.clear()
 	g.merge(keep)
