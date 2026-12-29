@@ -3,23 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbsjt1npd11ub"
-path="res://.godot/imported/clay_cat_CatClay.webp-76a89954b466b105f62fec17e11578cd.ctex"
+path.bptc="res://.godot/imported/clay_cat_CatClay.webp-76a89954b466b105f62fec17e11578cd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "e51f46e29be7fac22a434a1556dbbe4f"
+"md5": "88e3367166733a8057ade9b922fea09c"
 }
 
 [deps]
 
 source_file="res://assets/models/clay_cat_CatClay.webp"
-dest_files=["res://.godot/imported/clay_cat_CatClay.webp-76a89954b466b105f62fec17e11578cd.ctex"]
+dest_files=["res://.godot/imported/clay_cat_CatClay.webp-76a89954b466b105f62fec17e11578cd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
