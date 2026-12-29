@@ -93,6 +93,15 @@ func reach(elbow: Vector3, sh: Vector3, draw_out := false) -> void:
 		set_bone_pose_scale(i, Vector3(1, 1, k))
 
 
+## Arm `a` (made with Hands._make_arm, a fist) with its hand round what is at `at`, the thumb toward `thumb`, and its sleeve drawn back to the shoulder
+## at `sh` (global), out of sight behind your eyes. For the back of the hand to be up, a thumb points inward, toward the other hand.
+static func hold(a: Node3D, at: Vector3, thumb: Vector3, sh: Vector3, k: float) -> void:
+	var side := -1.0 if a.name == &"armL" else 1.0
+	var b := Hands._grip_frame(thumb * side, sh - at, 1.0) * Basis.from_scale(Vector3(side, 1, 1) * k)
+	a.global_transform = Transform3D(b, at - b * (a.get_meta("cup") as Vector3))
+	(a.get_node(^"Joints") as FpArm).reach(a.global_transform * Vector3(0, 0, WRIST) * 0.5 + sh * 0.5, sh, true)
+
+
 ## Held straight, the sleeve drawn out until it ends `to` along the arm. The hand and its cuff stay as they are.
 func stretch(to: float) -> void:
 	var k := (to - WRIST) / (END - WRIST)
@@ -104,3 +113,11 @@ func stretch(to: float) -> void:
 func _pose(i: int, q: Quaternion, at: Vector3) -> void:
 	set_bone_pose_rotation(i, q)
 	set_bone_pose_position(i, at)
+
+
+## The checks: a hand you see from its palm's side, as nobody holds their own.
+static func palm_up(a: Node3D) -> bool:
+	if a == null or not a.is_visible_in_tree() or a.global_basis.orthonormalized().y.y > -0.35:
+		return false
+	var cam := a.get_viewport().get_camera_3d()
+	return cam != null and cam.is_position_in_frustum(a.global_position)

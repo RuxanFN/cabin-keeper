@@ -42,6 +42,7 @@ var _back := 0.0           ## how far the legs lean back, m a metre up
 var _off := 0.0            ## s off the floor
 var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
+var _eyes := false         ## `own_eyes`
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
 var keeper := ""           ## "f" or "m"; empty: the run's (`g.keeper`). The title's portraits set it.
 var wear = null            ## what it has on (Wardrobe); null: the run's, or what they came in for the title's portraits
@@ -170,9 +171,16 @@ func _held_shadow() -> void:
 			_held[i].global_transform = player.cam.get_global_transform_interpolated() * h._cam.global_transform.affine_inverse() * shown[i].global_transform
 
 
+## Another camera is your own eyes for a while (getting into the car, CarClimb): only the shadow is seen of you.
+func own_eyes(on: bool) -> void:
+	_eyes = on
+	_show()
+	_legs.visible = not on
+
+
 ## Only the legs for your own eyes, the whole keeper for any other camera.
 func _show() -> void:
-	var own: bool = player != null and player.cam.current and not qa_whole
+	var own: bool = player != null and (player.cam.current or _eyes) and not qa_whole
 	_legs.visible = own
 	_whole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if own else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	person.skin.eyes.visible = not own

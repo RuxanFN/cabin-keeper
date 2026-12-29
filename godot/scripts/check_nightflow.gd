@@ -209,16 +209,29 @@ func _nights(host: Node) -> String:
 	_serve_all()
 	served = _gs.guests.size()
 	guests_before = GameState.g.guestsServed
+	var bed: MeshInstance3D = _nf._bed_node()
+	var whole := bed.mesh
 	_nf.sleep()
 	await _frames()
 	if _nf.cine.is_empty() or not _nf._cam.current:
 		return "night 5: the bed did not start the cinematic"
+	var climb: BedClimb = _nf.bed
+	if climb == null:
+		return "night 5: you did not get into the bed"
+	var held := false
 	var t := 0.0
 	while not _nf.morning.visible and t < 60.0:
 		await get_tree().process_frame
-		t += 0.016
+		t += get_process_delta_time()
+		if is_instance_valid(climb):
+			for a in climb._arms:
+				held = held or a.visible
+				if FpArm.palm_up(a):
+					return "night 5: a hand turned palm up, getting into bed"
 		if _nf.cine.get("cut", 0) == 1 and NightClock.hold < 20.0:
 			return "night 5: the sky hour did not move during the time-lapse"
+	if not held or bed.mesh != whole or is_instance_valid(climb):
+		return "night 5: the bed was not put back as it was (hands on the quilt: %s)" % held
 	if not _nf.morning.visible:
 		return "night 5: the cinematic never reached the morning"
 	if NightClock.hold < NightFlow.H_END - 0.05:   # 5 AM: the next day starts there

@@ -298,7 +298,6 @@ def _(c):
     c.box((-.08, mid, .38), (1.24, L - .10, .19), ('Linen', mottle(9, .15)), .06, .003, .006)   # the mattress
     for x in (-.39, .23):
         with c.at((x, .86, .540), ax=9): cushion(c, (0, 0, 0), .58, .40, .165, cloth('Pillow', .16, 10), pipe=cloth('red:Cushion', .1), seed=x)
-    with c.at((-.07, .60, .565), ax=30): cushion(c, (0, 0, 0), .42, .32, .125, many(check(CREAM_, CLAY_RED, .062)), seed=2)
 @piece('inside', 'bedquilt', 7000, [('Item_bed', Matrix.Identity(4), None)], S=1.9, vox=.0032, hide=lambda x, y, z, n: (x > .57) | (z < .56) & (n[:, 2] < -.7))
 def _(c):
     quilted(c, -.715, .555, -.865, .42, .605, .040, many(patches(.158, 4)), .158, ((.20, .10), (.14, .0)))

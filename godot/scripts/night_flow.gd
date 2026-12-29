@@ -15,7 +15,6 @@ const SIGN_AT := Vector3(0.55, 1.24, 0.062)            ## in the door hinge's sp
 const BED_AT := Vector3(3.35, 0.5, 0.55)
 const DRIFT_AT := Vector3(2.0, 0.0, 3.45)
 const START_AT := Vector3(0.6, 0.0, 1.3)               ## where the keeper wakes each night
-const CINE_BED := Vector3(3.35, 0.82, -0.18)
 const CINE_YARD := Vector3(2.6, 1.6, 11.2)
 const CINE_PORCH := Vector3(-0.85, 1.15, 4.25)
 const H_END := 29.0                                    ## the hour the time-lapse ends on (5 AM: the next day starts there)
@@ -26,6 +25,7 @@ var inn: Node3D
 var guests: Guests
 var player: Node3D
 var morning: MorningScreen
+var bed: BedClimb                    ## getting into bed, while it plays
 var cine := {}                       ## empty when no cinematic; see _cine_update
 var tally := {}                      ## what the morning shows, for tests
 var skip_cine := false               ## tests: go straight from end_night() to the morning
@@ -427,6 +427,11 @@ func _build_bed() -> void:
 	u.label = _bed_label
 	u.used.connect(func(_p): sleep())
 	inn.add_child(u)
+	BedClimb.prepare(_bed_node())
+
+
+func _bed_node() -> MeshInstance3D:
+	return inn.find_child("Item_bed", true, false) as MeshInstance3D
 
 
 ## 1.0 canSleep(): everyone has been fed and it is past 9:30 PM.
@@ -473,7 +478,7 @@ func _on_dawn() -> void:
 
 
 ## 1.0 endNight(): stop the night and play the cinematic. The `over` flag stops the clock, `convoOn` freezes the guests.
-func end_night(bed: bool) -> void:
+func end_night(to_bed: bool) -> void:
 	var n: Dictionary = GameState.n
 	if cine or n.get("morningDone", false) or not n.get("planned", false):
 		return
@@ -493,12 +498,12 @@ func end_night(bed: bool) -> void:
 	if skip_cine:
 		_morning()
 		return
-	if bed:
-		Sfx.play("quilt", null, 0.35)
-		Sfx.later(0.28, "mattress", 0.29)
 	for h in get_tree().get_nodes_in_group("hud"):
 		h.visible = false
-	_hands_visible(false)
+	if to_bed and player and player.hands:
+		player.hands.set_shown(false, true)   # whatever you hold is put away
+	else:
+		_hands_visible(false)
 	if player and player.seated:
 		player.stand(player.global_position)
 	_cam = Camera3D.new()
@@ -507,10 +512,14 @@ func end_night(bed: bool) -> void:
 	_cam.global_transform = player.cam.global_transform if player else Transform3D.IDENTITY
 	_cam.make_current()
 	var cl := clampf(NightSky.cloud(), 0.0, 1.0)
-	cine = {"t": 0.0, "bed": bed, "h0": NightClock.sky_hour(), "fire0": float(n.fire), "cl0": cl, "p0": _cam.global_position, "q0": _cam.global_basis.get_rotation_quaternion(), "cut": 0}
+	cine = {"t": 0.0, "bed": to_bed, "h0": NightClock.sky_hour(), "fire0": float(n.fire), "cl0": cl, "p0": _cam.global_position, "q0": _cam.global_basis.get_rotation_quaternion(), "cut": 0}
 	NightClock.hold = cine.h0
 	NightSky.cloud_hold = cl
-	if not bed:
+	if to_bed:
+		get_tree().call_group("cat", "make_room")
+		bed = BedClimb.new()
+		bed.start(_bed_node(), player, _cam.global_transform)
+	else:
 		_fade_to = 1.0
 
 
@@ -522,6 +531,7 @@ func _hands_visible(on: bool) -> void:
 
 
 func end_cine() -> void:
+	_bed_done()
 	if _cam:
 		_cam.queue_free()
 		_cam = null
@@ -539,6 +549,12 @@ func end_cine() -> void:
 		h.visible = true
 
 
+func _bed_done() -> void:
+	if bed:
+		bed.stop()
+		bed = null
+
+
 static func _ease(k: float) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
@@ -547,30 +563,29 @@ func _look(target: Vector3) -> void:
 	_cam.look_at(inn.to_global(target), Vector3.UP)
 
 
-## 1.0 updateCine(): lie back and look at the ceiling, fade, the night goes by from the yard (the camera tilts over the roof,
+## 1.0 updateCine(): into bed (BedClimb) or a fade where you stand, the night goes by from the yard (the camera tilts over the roof,
 ## the stars wheel, the moon sets, the snow eases, the fire burns down), then dawn from the porch rocker.
 func _cine_update(dt: float) -> void:
 	var c := cine
+	if bed and c.cut < 1:
+		if not bed.step(dt, _cam):
+			return
+		_bed_done()   # your eyes are shut: the dark stays while the bed is put back
+		_fade.color.a = 1.0
+		_fade_to = 1.0
+		c.t = 2.2
+		return
 	c.t += dt
 	var t: float = c.t
 	var tl0 := 2.6
 	var tl1: float = tl0 + (11.0 if c.bed else 4.0)
 	var tp := tl1 + 0.9
 	var n := GameState.n
-	if t < 2.2:   # lying back: eyes to the ceiling, then sleep
-		if not c.bed:
-			return
-		var k := _ease(minf(1.0, t / 1.6))
-		_cam.global_position = c.p0.lerp(inn.to_global(CINE_BED), k)
-		_cam.global_basis = Basis(Quaternion(c.q0).slerp(Quaternion(Basis.from_euler(Vector3(1.45, PI, 0.0), EULER_ORDER_YXZ)), k))
-		if t > 1.0 and not c.get("dark", false):
-			c.dark = true
-			_fade_to = 1.0
+	if t < 2.2:
 		return
 	if t < tl1:   # the night from the yard
 		if c.cut < 1:
 			c.cut = 1
-			c.dark = false
 			_fade_to = 0.0
 		var k := clampf((t - tl0) / (tl1 - tl0), 0.0, 1.0)
 		var hk := _ease(k)

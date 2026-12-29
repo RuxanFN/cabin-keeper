@@ -93,7 +93,7 @@ func on_get_out() -> void:
 
 
 func pet() -> String:
-	if not riding() or not car.driving:
+	if not riding() or not car.driving or car._blend:
 		return ""
 	pet_t = 2.4
 	pose = "loaf"

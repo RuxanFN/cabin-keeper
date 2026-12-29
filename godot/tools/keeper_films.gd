@@ -737,3 +737,67 @@ func _snap(nm: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_dir().path_join(nm + ".png"))
 	print("saved ", nm)
+
+
+## Into the car and out again from the driver's side, as a player would (E), then the same by night. `--from x,z` (car space) stands you somewhere else.
+func _car_film() -> void:
+	var args := OS.get_cmdline_user_args()
+	for j in Wake.JOBS:
+		Wake.inst.do_for_you(j)
+	var car := get_tree().get_first_node_in_group("player_car") as VehicleBody3D
+	var from := Vector2(-1.7, 0.5)
+	if "--from" in args:
+		var s := args[args.find("--from") + 1].split(",")
+		from = Vector2(float(s[0]), float(s[1]))
+	for hour: float in ([float(args[args.find("--at") + 1])] if "--at" in args else [13.0, 22.0]):
+		NightClock.hold = hour
+		var at := inn.to_local(car.to_global(Vector3(from.x, 0.15, from.y)))
+		await stand(at, inn.to_local(car.to_global(Vector3(-0.9, 1.3, 0.2))), 1.0)
+		_n = 0
+		_rec = "" if "--window" in args else "car_%d_in_" % hour
+		car.interact(player)
+		await wait(0.1)
+		while car._blend:
+			await get_tree().process_frame
+		await wait(0.8)
+		_rec = ""
+		await wait(2.0)
+		if "--window" in args:   # wound down, a look along the car both ways, and up again
+			_n = 0
+			_rec = "win_%d_" % hour
+			car.window.toggle()
+			await wait(4.2)
+			for yaw: float in [2.5, 0.7, 0.0]:
+				var t := 0.0
+				var was: float = car._look.x
+				while t < 0.8:
+					await get_tree().process_frame
+					t += get_process_delta_time()
+					car._look = Vector2(lerpf(was, yaw, smoothstep(0.0, 0.8, t)), 0.04)
+					car._look_idle = 0.0
+				await wait(0.3)
+			car.window.toggle()
+			await wait(3.6)
+			_rec = ""
+			return
+		_n = 0
+		_rec = "car_%d_out_" % hour
+		car.get_out()
+		while car._blend:
+			await get_tree().process_frame
+		await wait(0.5)
+		_rec = ""
+		await wait(1.0)
+
+
+## Turning in for the night, up to the yard.
+func _bed_film() -> void:
+	var a := await _night(2)
+	await stand(Vector3(1.9, 0.05, 0.9), Vector3(3.3, 0.6, 0.3), 1.0)
+	_rec = "bed_"
+	a[0].end_night(true)
+	await wait(0.2)
+	while a[0].cine and a[0].cine.cut < 1:
+		await get_tree().process_frame
+	await wait(0.8)
+	_rec = ""

@@ -149,7 +149,7 @@ func _drive(keeper: Node3D) -> void:
 	await get_tree().create_timer(3.0).timeout
 	await _part("getting in", func():
 		w.car.interact(keeper)
-		await get_tree().create_timer(3.0).timeout)
+		await get_tree().create_timer(5.0).timeout)
 	if "--route-owners" in OS.get_cmdline_user_args():
 		await _owners()
 		return

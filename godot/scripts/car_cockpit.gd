@@ -38,7 +38,6 @@ const HEAD_C := 16.0
 const HEAD_G := Vector3(0.3, 0.22, 0.4)   ## how far the head lags each axis of acceleration
 const HEAD_MAX := 0.045          ## m
 const FOV := 72.0
-const VIA := Vector3(-1.2, 1.5, 0.35)   ## car-local: in through the side window, behind the open door, on the way to the seat
 const AMBER := Color(1.0, 0.62, 0.28)
 const DAY_FILL := Vector2(0.07, 0.42)   ## energy of the daylight in the cabin: deep night, full day
 const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
@@ -309,7 +308,7 @@ func _seat_driver(p: Node3D) -> void:
 func _sit(own: bool, reach := 0.0) -> void:
 	var hip := Vector3(0, 0.64, 0)
 	driver.torso.transform = Transform3D(Basis(Vector3.RIGHT, RECLINE if own else UPRIGHT).scaled(Vector3.ONE * TORSO_K),
-		hip + Vector3(0, 0, 0.0 if own else FORWARD + reach)) * Transform3D(Basis(), -hip)
+		hip + Vector3(0, 0, reach if own else FORWARD + reach)) * Transform3D(Basis(), -hip)
 
 
 ## The keeper changed clothes (Wardrobe.put_on).
@@ -357,9 +356,9 @@ func _own_arms() -> void:
 		driver.person.reach_arm(i, arms[i].to_global(FIST))
 
 
-## Whether it is the driver's own eyes looking: not the chase view or the photo camera, nor the way in through the door.
+## Whether it is the driver's own eyes looking (all the way in and out too): not the chase view or the photo camera.
 func _own() -> bool:
-	return cam.current and cam.global_position.distance_to(car.get_global_transform_interpolated() * eye) < 0.35
+	return cam.current and (car._blend or car.window.lean > 0.0) or cam.current and cam.global_position.distance_to(car.get_global_transform_interpolated() * eye) < 0.35
 
 
 ## Down an arm (-Y along `d`), its X as near `x` as it goes.
@@ -383,14 +382,21 @@ func head(xf: Transform3D, look: Vector2) -> Transform3D:
 	var b := level.slerp(xf.basis.orthonormalized(), STABLE)
 	var nod := clampf(-_acc.z * 0.004, -0.035, 0.035)      # a little forward under the brakes, back as she pulls away
 	var lean := clampf(_acc.x * 0.004, -0.03, 0.03)        # out of the turn
-	var yaw := clampf(look.x, -1.9, 1.9) + _steer() * 0.25   # a glance into the bend
-	var pitch := clampf(-look.y, -0.85, 0.35) + nod
-	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head))
+	var out: float = car.window.lean   # leaning out of the window you can look right back along the car
+	var yaw := clampf(look.x, -1.9, 1.9 + 0.9 * out) + _steer() * 0.25   # a glance into the bend
+	var pitch := clampf(-look.y, -0.85, 0.35 + 0.4 * out) + nod
+	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head + car.window.shift() + car.climb.thud(get_process_delta_time())))
 
 
 const HEAT_UP := 70.0             ## s of running from cold to warm
 const BREATH := 3.8               ## s between breaths
 const WIPE_R := 0.075             ## m, the mitten's rub
+
+## You get in warm: your breath settles on the cold glass, as thick as it will stay.
+func fog_up() -> void:
+	var chill := (1.0 - heat) * (1.0 if CarParts.want_lights() else 0.35)
+	create_tween().tween_property(self, "mist", maxf(mist, minf(0.8, 0.85 * chill)), 0.9)
+
 
 ## Cold out (after dusk) and the heater not warm yet: each breath mists the glass a little more.
 func _breathe(dt: float, running: bool) -> void:
@@ -442,6 +448,14 @@ func _wipe_pose(dt: float) -> Transform3D:
 	var b := Basis(q) * Basis.from_scale(Vector3(-ARM_K, ARM_K, ARM_K))
 	var gw: Vector3 = to_wheel * hand
 	return Transform3D(b, gw - b * FIST)
+
+
+## Mitten `i` closed round what is at `at`, the thumb toward `thumb` (both car-local).
+func _fist(i: int, at: Vector3, thumb: Vector3, to_wheel: Transform3D) -> Transform3D:
+	var side := -1.0 if i == 0 else 1.0
+	var q := Quaternion(Hands._grip_frame(to_wheel.basis * thumb * side, to_wheel.basis * (_elbow(i, at) - at), 1.0))
+	var b := Basis(q) * Basis.from_scale(Vector3(side * ARM_K, ARM_K, ARM_K))
+	return Transform3D(b, to_wheel * at - b * FIST)
 
 
 ## A knock through the wheel into the mittens (wheel-local metres): they jerk with it and spring back to the grip.
@@ -498,7 +512,7 @@ func _process(dt: float) -> void:
 	_day.light_energy = lerpf(DAY_FILL.x, DAY_FILL.y, day)
 	# the heater clears the frost and the mist; parked, the frost creeps back over a few minutes
 	frost = move_toward(frost, FROST_RUN if running else 1.0, dt / (40.0 if running else 300.0))
-	mist = move_toward(mist, 0.0, dt * heat * heat / 14.0)   # the heater clears it only once it has warmed up
+	mist = move_toward(mist, 0.0, dt * (heat * heat / 14.0 + car.window.down / 5.0))   # the heater clears it only once it has warmed up
 	_breathe(dt, running)
 	if car.parts:
 		for m in car.parts._mats:
@@ -561,11 +575,17 @@ func _pat(to_wheel: Transform3D) -> void:
 func _grip() -> void:
 	if arms.is_empty():
 		return
+	var climb: CarClimb = car.climb if car._blend else null
+	if climb:   # the body comes in and goes out under your eyes
+		driver.position = HIP - Vector3(0, 0.64, 0) + climb.slide()
+		driver.visible = climb.body_in()
+	else:
+		driver.position = HIP - Vector3(0, 0.64, 0)
 	_wipe_k = move_toward(_wipe_k, 1.0 if wiping and car.driving and cam.current and _ws.size != Vector3.ZERO else 0.0, get_process_delta_time() * 3.0)
 	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
 	var turn: float = _steer() / car.STEER_MAX * WHEEL_TURN
 	var own := _own()
-	_sit(own)
+	_sit(own, -climb.lean_away() if climb else 0.0)
 	for i in arms.size():
 		var a := deg_to_rad(clampf(GRIPS[i] - rad_to_deg(turn) * (1.0 - FOLLOW), GRIP_ARC.x, GRIP_ARC.y))
 		var g := Vector3(cos(a), 0, -sin(a)) * RIM_R   # the pivot's local axes: Blender's (x, y, z) are Godot's (x, -z, y)
@@ -584,9 +604,23 @@ func _grip() -> void:
 			arms[1].transform = arms[1].transform.interpolate_with(car.thermos.arm_pose(self, to_wheel), car.thermos.k)
 		if i == 1:
 			_pat(to_wheel)
-		arms[i].visible = own and driver.visible and not (i == 1 and _palm and _palm.visible)
+		if climb:   # at the door or the key
+			var h: Dictionary = climb.hold(i)
+			arms[i].transform = arms[i].transform.interpolate_with(_fist(i, h.at, h.thumb, to_wheel), h.k)
+		var far := climb != null and i == 0 and climb.far_left()
+		if i == 0 and not climb:   # at the window's crank, or on its sill
+			var w: Dictionary = car.window.hold()
+			if w:
+				arms[0].transform = arms[0].transform.interpolate_with(_fist(0, w.at, w.thumb, to_wheel), w.k)
+				far = own and car.climb.ready_left()
+		arms[i].visible = own and (climb.seen(i) if climb else driver.visible) and not far and not (i == 1 and _palm and _palm.visible)
 		driver.elbows[i].scale = GONE if own else Vector3.ONE
 		if own:
 			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + arms[i].basis * Vector3(0, 0, FORE))))
+		if i == 0 and not climb and not far and car.climb.ready_left():
+			car.climb._outer[0].visible = false
+		if far:
+			driver.arms[i].scale = GONE
+			car.climb.left_arm(arms[i].global_transform)
 	if not own:
 		_own_arms()
