@@ -29,7 +29,8 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   may not name `Driveway`, `Wake`, `CrystalMine`, `World`, `Cooking` or `Cheats`: any of them compiles most of the game and loads
   the mine's and the fair's models before the menu. Use the light class each is built on (`DriveLane`, `WakeState`, `CrystalLook`; `SkyLook` for
   what the curtain needs of `NightSky` and `Fire`), or `load("res://...")` at run time. The title's inn has `outside_only` set, which leaves
-  out what only the game needs. `--title --check` fails if one of them comes back. F9 is installed once the title is up (`GameState.load_ahead`).
+  out what only the game needs. `--title --check` fails if one of them comes back. The game's scripts are compiled once the title is up,
+  by one thread, before any scene is read (`GameState.load_ahead`, which also installs F9): two threads compiling scripts that name each other hang for good.
 - **The curtain** (Kevin, 2026-12-25: "zero freezing"; `scripts/curtain.gd`, `Curtain`, in the game; `scripts/curtain_show.gd` at the other end):
   on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key> <the game's process>`), in a see-through
   window laid over the game's. Building a scene holds the game's main thread for up to a second at a time in hundreds of places; the

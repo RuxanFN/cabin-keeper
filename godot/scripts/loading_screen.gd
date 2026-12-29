@@ -111,7 +111,7 @@ func _ready() -> void:
 		get_viewport().disable_3d = true
 		get_tree().current_scene.leave()
 	if target.ends_with("/mountain_inn.tscn"):
-		GameState.load_ahead()
+		await GameState.load_ahead()
 		load("res://scripts/sled_run.gd").line()   # shared by the threads below: filled before two of them ask at once
 		Fx.noise()
 		Fx.bumps()

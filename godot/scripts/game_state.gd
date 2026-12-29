@@ -23,6 +23,7 @@ const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
 var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.begins_with("--perf") or a.contains("shots") or a in ["--cat-motion", "--cat-film", "--car-inspect", "--arrival"])   ## parity, QA, timing and screenshot runs start from a fresh game and never write a real save
+var _compiled := false   ## the scripts of the whole game are in (load_ahead)
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 
@@ -304,15 +305,20 @@ func load_ahead() -> void:
 	if DisplayServer.get_name() == "headless":   # its renderer crashes when two threads make meshes at once
 		load(CHEATS).install(get_tree())
 		return
+	# F9 first, and alone: its scripts are most of the game's (so not before the title is up, boot.gd). Two threads compiling scripts
+	# that name each other wait for one another for good: the loading screen hung there. So it waits for this too.
+	if not _compiled:
+		load("res://scripts/loading_screen.gd")   # `travel` may want it meanwhile
+		if ResourceLoader.load_threaded_get_status(CHEATS) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(CHEATS)
+		while not _compiled and ResourceLoader.load_threaded_get_status(CHEATS) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		if not _compiled:
+			_compiled = true
+			(ResourceLoader.load_threaded_get(CHEATS) as GDScript).install(get_tree())
 	for p in ["res://scenes/mountain_inn.tscn", "res://scenes/mountain_road.tscn", "res://scenes/town.tscn"]:
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p, "PackedScene")
-	if get_tree().root.has_node("Cheats") or ResourceLoader.load_threaded_get_status(CHEATS) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return
-	ResourceLoader.load_threaded_request(CHEATS)   # F9: its scripts are most of the game's, so not before the title is up (boot.gd)
-	while ResourceLoader.load_threaded_get_status(CHEATS) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	(ResourceLoader.load_threaded_get(CHEATS) as GDScript).install(get_tree())
 
 
 func travel(scene: String) -> void:
