@@ -52,7 +52,7 @@ const NAMES := {A: "A", B: "B", X: "X", Y: "Y", LB: "LB", RB: "RB", LT: "LT", RT
 const NAMES_PS := {A: "Cross", B: "Circle", X: "Square", Y: "Triangle", LB: "L1", RB: "R1", LT: "L2", RT: "R2", START: "Options", BACK: "Create"}
 ## The caps the game writes that are not a key's own name.
 const CAPS := {"SPACE": KEY_SPACE, "Space": KEY_SPACE, "ESC": KEY_ESCAPE, "Esc": KEY_ESCAPE, "TAB": KEY_TAB, "Tab": KEY_TAB, "ENTER": KEY_ENTER,
-	"Enter": KEY_ENTER, "Shift": KEY_SHIFT, "SHIFT": KEY_SHIFT, "Ctrl": KEY_CTRL, "CTRL": KEY_CTRL, "Click": LMB, "LMB": LMB, "RMB": RMB, "F11": KEY_F11}
+	"Enter": KEY_ENTER, "Shift": KEY_SHIFT, "SHIFT": KEY_SHIFT, "Ctrl": KEY_CTRL, "CTRL": KEY_CTRL, "Click": LMB, "CLICK": LMB, "DRAG": LMB, "LMB": LMB, "RMB": RMB, "F11": KEY_F11}
 
 const STICK_DEAD := 0.18
 const LOOK := 1250.0   ## mouse pixels a second a stick pushed all the way is worth
@@ -483,7 +483,7 @@ func button(key: int, at := "") -> int:
 	for b in m:
 		if m[b] == key:
 			return b
-	return A if at == "menu" and key in [KEY_E, KEY_SPACE] else -1
+	return A if at == "menu" and key in [KEY_E, KEY_SPACE] or at == "record" and key == LMB else -1   # E does what you drag on the record player
 
 
 ## A button's name, as this controller has it printed.
