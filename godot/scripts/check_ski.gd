@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player)]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay]:
 		var why = await part.call()
 		if why == null:
 			why = "%s stopped on a script error" % part.get_method()
@@ -635,3 +635,204 @@ static func _later(road: Node3D, player: CharacterBody3D) -> String:
 	NightClock.hold = hold
 	hill.reset()
 	return "; ".join(bad)
+
+
+## Where the ski run lies: downhill all the way, its gates and jumps in order and apart, nothing standing in it.
+static func _run_line(road: Node3D) -> String:
+	var run: SkiRun = road.ski.run
+	var L := SkiRun.length()
+	if L < 165.0 or L > 195.0:
+		return "the ski run is %.0f m long" % L
+	var last := INF
+	for i in int((L - 25.0) / 5.0):
+		var p := SkiRun.along(i * 5.0)
+		var y := _ground(road, p.x, p.y)
+		if is_nan(y) or y > last + 0.05:
+			return "the ski run climbs from %.2f to %.2f %d m along" % [last, y, i * 5]
+		last = y
+	var on: Array = SkiRun.GATES + SkiRun.JUMPS
+	on.sort_custom(func(a, b): return a[0] < b[0])
+	if SkiRun.GATES.size() != 8 or SkiRun.JUMPS.size() != 3:
+		return "the ski run has %d gates and %d jumps" % [SkiRun.GATES.size(), SkiRun.JUMPS.size()]
+	for i in on.size():
+		if i > 0 and on[i][0] - on[i - 1][0] < 6.0 or on[i][0] < 10.0 or on[i][0] > L - SkiRun.RUNOUT - 5.0 or absf(on[i][1]) + 1.9 > SkiRun.LANE:
+			return "something on the ski run stands badly at %s" % [on[i]]
+	for j in SkiRun.JUMPS:   # nor do you fly up into a chair
+		for far in range(0, 11, 2):
+			var p := SkiRun.along(j[0] + far, j[1])
+			if SkiLine.near(p.x, p.y) < SkiLine.HALF + 1.2:
+				return "the jump %.0f m along flies you under the lift" % j[0]
+	for g in SkiRun.GATES:
+		for side in [-SkiRun.WIDE, SkiRun.WIDE]:
+			var p := SkiRun.along(g[0], g[1] + side)
+			if SkiLine.near(p.x, p.y) < SkiLine.HALF + 1.0:
+				return "a chair passes over a pole of the gate %.0f m along" % g[0]
+	var man := CapsuleShape3D.new()
+	man.radius = 0.35
+	man.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = man
+	q.collision_mask = 1
+	q.exclude = _land_bodies(road)
+	for i in range(3, int(L) - 1):
+		for x in [-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9]:
+			var off: float = x * SkiRun.reach(float(i))
+			var p := SkiRun.along(float(i), off)
+			q.transform = Transform3D(Basis(), Vector3(p.x, run.top(p) + 1.1, p.y))
+			for hit in road.get_world_3d().direct_space_state.intersect_shape(q, 2):
+				if hit.collider is CharacterBody3D:
+					continue
+				return "%s stands on the ski run %d m along, %.1f m off its middle" % [hit.collider.get_path(), i, off]
+	return ""
+
+
+## One way down: `how` is "steer" (through every gate), "tuck" (that, and low for speed), "" (nobody steers), "left" and "right" (hard over).
+static func _down(road: Node3D, player: CharacterBody3D, how: String) -> String:
+	var run: SkiRun = road.ski.run
+	run.begin(player)
+	if not run.riding or not player.seated:
+		return "the skis do not go on"
+	var t := 0.0
+	var trace := ""
+	while t < 90.0 and not (run.done and run.v < 0.01):
+		if int(t / DT) % 60 == 0:
+			trace += "%.0f:%.1f/%.1f " % [run.s, run.v, run.x]
+		run.auto = run.steer(how == "tuck") if how in ["steer", "tuck"] else {"": 0.0, "left": -1.0, "right": 1.0}[how]
+		run.tuck = how == "tuck" and absf(run.auto) < 0.55   # up again to turn
+		run._physics_process(DT)
+		t += DT
+		var p := Vector2(run.at.x, run.at.z)
+		if absf(run.x) > SkiRun.reach(run.s) + 0.05 or SkiLine.off_run(p.x, p.y) > 7.6:
+			return "the skier is %.1f m off the run's middle, %.0f m along" % [run.x, run.s]
+		var over := run.at.y - run.top(p)
+		if over < -0.02 or over > 2.2:
+			return "the skis are %.2f m over the snow %.0f m along" % [over, run.s]
+		if int(t / DT) % 10 == 0 and absf(run.top(p) - _ground(road, p.x, p.y)) > SkiRun.KH + 0.06:
+			return "the run's snow is %.2f off the ground %.0f m along" % [run.top(p) - _ground(road, p.x, p.y), run.s]
+	run.auto = INF
+	run.tuck = false
+	print("ski run, %s: %.1f s, %d gates, %d jumps, %d stars" % [how if how else "hands off", run.time, run.passed.size(), run.hops, run.stars])
+	if OS.has_environment("SKI_TRACE"):   # metres along : speed / metres off the middle, each second
+		print("    %s gates %s" % [trace, run.passed.keys()])
+	if not run.done:
+		return "after %.0f s the skier is %.0f m along" % [t, run.s]
+	return ""
+
+
+static func _ski(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var run := hill.run
+	var tree := road.get_tree()
+	var event := String(GameState.n.get("event", ""))
+	var hold := NightClock.hold
+	GameState.n.event = ""
+	NightClock.hold = 12.0
+	GameState.g.erase("ski")
+	hill.reset()
+	for n: Node in [hill, hill.lift, run]:
+		n.set_physics_process(false)
+	var why := await _ski_all(road, player, hill, run, tree)
+	run.auto = INF
+	run.tuck = false
+	for key in ["forward", "back"]:
+		Input.action_release(key)
+	run.get_off()
+	for n: Node in [hill, hill.lift, run]:
+		n.set_physics_process(true)
+	GameState.n.event = event
+	NightClock.hold = hold
+	return why
+
+
+static func _ski_all(road: Node3D, player: CharacterBody3D, hill: SkiHill, run: SkiRun, tree: SceneTree) -> String:
+	run.begin(player)
+	if run.riding or run._says() != "":
+		return "you can ski before the lift runs: '%s'" % run._says()
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true}, true)
+	hill.reset()
+	hill._fresh = false
+	if not run._says().begins_with("E: "):
+		return "with the lift running the gate says '%s'" % run._says()
+	GameState.n.event = "blizzard"
+	run.begin(player)
+	if run.riding:
+		return "you can ski in a blizzard"
+	GameState.n.event = ""
+	for how in ["", "left", "right", "steer", "tuck"]:
+		var why := _down(road, player, how)
+		if why != "":
+			return "skiing %s: %s" % [how if how else "hands off", why]
+		if how == "steer":
+			if run.passed.size() != 8 or run.hops < 3 or run.stars != 3:
+				return "skiing %s: %d gates, %d jumps, %.1f s, %d stars" % [how, run.passed.size(), run.hops, run.time, run.stars]
+			if run.time < 18.0 or run.time > 40.0:
+				return "skiing %s takes %.1f s" % [how, run.time]
+		if how == "tuck" and run.time > SkiRun.PAR - SkiRun.HAT:
+			return "even in a tuck the hat's time is out of reach: %.1f s" % run.time
+		if not run._hud.shown():
+			return "no card at the finish"
+		run.get_off()
+		if player.seated or run._hud.shown() or not player.hands._layer.visible:
+			return "after the run: seated %s, card up %s, hands %s" % [player.seated, run._hud.shown(), player.hands._layer.visible]
+	# stopped halfway, and off
+	run.begin(player)
+	run.auto = 0.0
+	while run.s < 60.0:
+		run._physics_process(DT)
+	run.auto = INF
+	Input.action_press("back")
+	for i in 60 * 6:
+		run._physics_process(DT)
+	Input.action_release("back")
+	if run.v > 0.01:
+		return "braking leaves the skier going %.1f m/s" % run.v
+	run.get_off()
+	for i in 40:
+		await tree.physics_frame
+	if not player.is_on_floor() or SkiLine.off_run(player.global_position.x, player.global_position.z) > 7.6:
+		return "off the skis halfway the keeper is at %.1v, on the ground %s" % [player.global_position, player.is_on_floor()]
+	# something else stands you up
+	run.begin(player)
+	player.stand(player.global_position + Vector3.UP * 0.1)
+	run._physics_process(DT)
+	if run.riding or not player.hands._layer.visible or tree.get_first_node_in_group("hud").sledding:
+		return "stood up by something else, the keeper still skis: %s, hands %s" % [run.riding, player.hands._layer.visible]
+	# another game
+	run.begin(player)
+	var g := GameState.g
+	GameState.g = GameState.fresh_game()
+	hill._physics_process(DT)
+	GameState.g = g
+	if run.riding or player.seated:
+		return "a new winter starts with the skis on"
+	hill.reset()
+	return ""
+
+
+## Coins for a star once a day each, and the prizes once each.
+static func _pay() -> String:
+	var g := GameState.g
+	g.erase("ski")
+	g["wardrobe"] = []
+	var night: int = g.night
+	var got := []
+	for run in [[1, 0], [3, 0], [3, 0], [3, 1], [2, 1]]:
+		g.night = night + run[1]
+		var had := int(g.coins)
+		got.append(SkiRun.pay(run[0]))
+		if int(g.coins) - had != got[-1]:
+			g.night = night
+			return "skiing says it pays %d and pays %d" % [got[-1], int(g.coins) - had]
+	g.night = night
+	if got != [3, 6, 0, 9, 0]:
+		return "three runs in a day and two the next pay %s" % [got]
+	g.erase("ski")
+	var won := [SkiRun.win(1, SkiRun.PAR + 9.0), SkiRun.win(3, SkiRun.PAR - 0.5), SkiRun.win(3, SkiRun.PAR - SkiRun.HAT - 0.1), SkiRun.win(3, SkiRun.PAR - SkiRun.HAT - 0.1)]
+	if won != [["poster"], ["skis"], ["hat"], []]:
+		return "the ski prizes came as %s" % [won]
+	if not Wardrobe.owned("hat", "ski") or Wardrobe.cost({"hat": "ski"}) != 0:
+		return "the ski hat won is not in the wardrobe: %s" % [g.wardrobe]
+	var kept = JSON.parse_string(JSON.stringify(SkiHill.book()))
+	if kept.won != SkiHill.book().won:
+		return "the ski prizes come back from a save as %s" % [kept.won]
+	return ""

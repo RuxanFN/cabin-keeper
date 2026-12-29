@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The sled run's own HUD, in place of the keeper's while you ride (hud.gd `sledding`): the clock on a snowy board hung by two ropes
 ## that jumps when you land, a tally of the bells you ring, a paper map of the run with your sled on it, and the keys that count just now. Passing a
 ## split says how you do against your best ride; past FINISH a card gives the time and one to three stars. Built by SledRun.
+## HudSki changes what is counted, the map and the words.
 ## Art: `board`, `star_big`, `bell`, `map_*` (tools/bake_ui_art.py), one size of pixel throughout.
 
 const BOARD := Vector2i(112, 38)   ## art pixels
@@ -14,7 +15,8 @@ const MAP_IN := Vector2i(7, 7)
 const GOOD := Color("#A9D98A")
 const LATE := PixelUi.BERRY_HI
 
-var _run: SledRun
+var _run: Node3D         ## the SledRun, or the SkiRun (hud_ski.gd)
+var _card_map := MAP      ## the map's size
 var _root: Control
 var _board: Control
 var _map: Control
@@ -34,7 +36,7 @@ var _keys_for := ""
 static var _big := {}
 
 
-func _init(run: SledRun) -> void:
+func _init(run: Node3D) -> void:
 	_run = run
 	layer = 2
 
@@ -75,8 +77,8 @@ func blink(then: Callable) -> void:
 ## A bell rung.
 func rang() -> void:
 	_ring = 1.0
-	if _run.rung.size() == SledRun.BELLS:
-		_say("All bells!", PixelUi.GOLD_HI)
+	if _got().size() == _many():
+		_say(_all(), PixelUi.GOLD_HI)
 
 
 func _area(painter: Callable) -> Control:
@@ -145,11 +147,55 @@ func _say(what: String, color: Color) -> void:
 	tw.tween_property(_pop, "modulate:a", 0.0, 0.35)
 
 
+# ---------------------------------------------------------------- what this run counts, and its words (HudSki has its own)
+
+func _many() -> int:
+	return SledRun.BELLS
+
+
+func _got() -> Dictionary:
+	return _run.rung
+
+
+func _icon(i: int) -> String:
+	return "bell" if i in _got() else "bell_off"
+
+
+func _all() -> String:
+	return "All bells!"
+
+
+func _missed() -> String:
+	return "ring every bell"
+
+
+func _par() -> float:
+	return SledRun.PAR
+
+
+func _best() -> float:
+	return float(GameState.g.get("sledBest", 0.0))
+
+
+## More lines on the card.
+func _extra() -> Array:
+	return []
+
+
+## The card's keys, and those under the board: waiting at the top, and on the way.
+func _after() -> Array:
+	return [["E", "Ride again"], ["W", "Get up"]]
+
+
+func _ways(at_top: bool) -> Array:
+	return [["W", "push off"], ["A D", "lean"], ["E", "get off"]] if at_top else [["A D", "lean: ride the blue ice, ring the bells"]]
+
+
 # ---------------------------------------------------------------- the result
 
 func finish() -> void:
 	_drop_card()
-	var better := _run.was_best > 0.0 and _run.time < _run.was_best
+	var better: bool = _run.was_best > 0.0 and _run.time < _run.was_best
 	_card = PixelUi.panel("New best!" if better else "Finish!")
 	_root.add_child(_card)
 	var col := PixelUi.fit(VBoxContainer.new(), Vector2(150, 0), 6) as VBoxContainer
@@ -179,19 +225,21 @@ func finish() -> void:
 	var bells := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
 	bells.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(bells)
-	for i in SledRun.BELLS:
-		bells.add_child(PixelUi.fit(PixelUi.icon_rect("bell" if i in _run.rung else "bell_off"), Vector2(9, 9)))
+	for i in _many():
+		bells.add_child(PixelUi.fit(PixelUi.icon_rect(_icon(i)), Vector2(9, 9)))
 	var more := []
-	if _run.time > SledRun.PAR:
-		more.append("beat %.1f" % SledRun.PAR)
-	if _run.rung.size() < SledRun.BELLS:
-		more.append("ring every bell")
+	if _run.time > _par():
+		more.append("beat %.1f" % _par())
+	if _got().size() < _many():
+		more.append(_missed())
 	if more:
 		col.add_child(PixelUi.label("For another star, %s." % " or ".join(more), "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
+	for line in _extra():
+		col.add_child(PixelUi.label(line, "PxText", HORIZONTAL_ALIGNMENT_CENTER))
 	var keys := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 12) as HBoxContainer
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(keys)
-	for k in [["E", "Ride again"], ["W", "Get up"]]:
+	for k in _after():
 		var pair := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
 		pair.add_child(PixelUi.key(k[0]))
 		pair.add_child(PixelUi.label(k[1], "PxText"))
@@ -232,10 +280,10 @@ func _process(dt: float) -> void:
 	var e := 1.0 - pow(1.0 - _drop, 3.0)
 	var hop := roundf(sin(_jolt * PI * 3.0) * _jolt * 3.0)
 	_put(_board, Vector2(roundf((vp.x - BOARD.x) / 2.0), roundf((e - 1.0) * (HANG + BOARD.y + 2.0)) + hop), Vector2(BOARD.x, HANG + BOARD.y))
-	var tally := SledRun.BELLS * 11 - 2
+	var tally := _many() * 11 - 2
 	_put(_bells, Vector2(roundf((vp.x - tally) / 2.0), _board.position.y / p + HANG + BOARD.y + 4), Vector2(tally, 9))
 	_bells.modulate.a = e
-	_put(_map, Vector2(6, vp.y - MAP.y - 6), Vector2(MAP))
+	_put(_map, Vector2(6, vp.y - _card_map.y - 6), Vector2(_card_map))
 	_map.modulate.a = 1.0 if _on else e
 	_hint(p, vp)
 	if _card:
@@ -258,13 +306,13 @@ func _hint(p: int, vp: Vector2) -> void:
 			_keys.remove_child(c)
 			c.queue_free()
 		_keys.add_theme_constant_override("separation", 9 * p)
-		for k in ([["W", "push off"], ["A D", "lean"], ["E", "get off"]] if want == "start" else [["A D", "lean: ride the blue ice, ring the bells"]]):
+		for k in (_ways(want == "start")):
 			var pair := PixelHud.row(3)
 			for one in String(k[0]).split(" "):
 				pair.add_child(PixelHud.key(one))
 			pair.add_child(PixelHud.text(k[1]))
 			_keys.add_child(pair)
-	var clear := want == "" or want == "lean" and _run.time > 2.5
+	var clear: bool = want == "" or want == "lean" and _run.time > 2.5
 	_keys.modulate.a = move_toward(_keys.modulate.a, 0.0 if clear else 1.0, get_process_delta_time() / 0.3)
 	_keys.reset_size()
 	_keys.position = Vector2(roundf((vp.x - _keys.size.x / p) / 2.0), HANG + BOARD.y + 18) * p
@@ -279,10 +327,10 @@ func _draw_board() -> void:
 			_board.draw_rect(Rect2(x * p, y * p, 4 * p, p), PixelUi.OUTLINE)
 			_board.draw_rect(Rect2((x + 1) * p, y * p, 2 * p, p), Color("#C9A87E") if y % 3 else Color("#8F725B"))
 	PixelUi.draw_art(_board, "board", Rect2(0, HANG, BOARD.x, BOARD.y), 16, 22, 18, 15)
-	var time := maxf(_run.time, 0.0)
+	var time := maxf(float(_run.time), 0.0)
 	var tex := _digits("%.1f" % time, PixelUi.GOLD_HI, PixelUi.CREAM_HI, PixelUi.OUTLINE)
 	_board.draw_texture(tex, Vector2(roundf((BOARD.x - tex.get_width() / float(p)) / 2.0), HANG + 8) * p)
-	var best := float(GameState.g.get("sledBest", 0.0))
+	var best := _best()
 	var f := PixelUi.pixel_font()
 	var s := 8 * PixelUi.text_px()
 	var line := "BEST %.1f" % best if best > 0.0 else "FIRST RUN"
@@ -295,11 +343,11 @@ func _draw_board() -> void:
 ## A bell for each on the run, in the order you pass them: gold once rung, the last one hopping.
 func _draw_bells() -> void:
 	var last := -1
-	for i in _run.rung:
+	for i in _got():
 		last = maxi(last, i)
-	for i in SledRun.BELLS:
+	for i in _many():
 		var up := roundf(_ring * 3.0) if i == last else 0.0
-		_bells.draw_texture(PixelUi.icon("bell" if i in _run.rung else "bell_off"), Vector2(i * 11, -up) * PixelUi.px())
+		_bells.draw_texture(PixelUi.icon(_icon(i)), Vector2(i * 11, -up) * PixelUi.px())
 
 
 ## Where inn-space (x, z) is on the card, in art pixels.
@@ -313,7 +361,7 @@ func _draw_map() -> void:
 	var l := SledRun.LEAD
 	var was := Vector2(-9, -9)
 	while l < _run.s:   # the way you have come: a dash every few pixels
-		var at := _run.at(l)
+		var at: Vector3 = _run.at(l)
 		var q := _on_map(at.x, at.z)
 		if q.distance_to(was) >= 3.0:
 			_map.draw_rect(Rect2((q - Vector2(1, 1)) * p, Vector2(3, 3) * p), Color(PixelUi.BERRY, 0.35))
@@ -322,9 +370,9 @@ func _draw_map() -> void:
 		l += 0.5
 	for i in SledRun.BELLS:
 		if not i in _run.rung:
-			var b := _run.at(SledRun.bell_at(i), SledRun.ice(SledRun.bell_at(i)))
+			var b: Vector3 = _run.at(SledRun.bell_at(i), SledRun.ice(SledRun.bell_at(i)))
 			_map.draw_texture(PixelUi.icon("map_bell"), (_on_map(b.x, b.z) - Vector2(2, 2)) * p)
-	var here := _run.at(_run.s, _run.x)
+	var here: Vector3 = _run.at(_run.s, _run.x)
 	_map.draw_texture(PixelUi.icon("map_sled"), (_on_map(here.x, here.z) - Vector2(4, 4)) * p)
 
 

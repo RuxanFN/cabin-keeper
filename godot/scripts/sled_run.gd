@@ -350,35 +350,9 @@ func _furniture() -> void:
 	_use.label = _label
 	_use.used.connect(_on_use)
 	sled.add_child(_use)
-	_spray = CPUParticles3D.new()
-	_spray.emitting = false
-	_spray.amount = 60
-	_spray.lifetime = 0.7
-	_spray.local_coords = false
-	_spray.mesh = SphereMesh.new()
-	_spray.mesh.radius = 0.02
-	_spray.mesh.height = 0.04
-	_spray.mesh.radial_segments = 6
-	_spray.mesh.rings = 3
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color(0.93, 0.96, 1.0)
-	white.roughness = 1.0
-	_spray.mesh.material = white
-	_spray.direction = Vector3(0, 0.8, -0.3)
-	_spray.spread = 50.0
-	_spray.initial_velocity_min = 0.8
-	_spray.initial_velocity_max = 2.2
-	_spray.scale_amount_min = 0.4
-	_spray.scale_amount_max = 1.2
-	_spray.position = Vector3(0, 0.05, -0.62)
+	_spray = snow_spray()
 	sled.add_child(_spray)
-	_puff = _spray.duplicate() as CPUParticles3D
-	_puff.one_shot = true
-	_puff.explosiveness = 0.95
-	_puff.direction = Vector3(0, 1, -0.4)
-	_puff.spread = 70.0
-	_puff.scale_amount_max = 2.0
-	_puff.position = Vector3(0, 0.05, -0.9)
+	_puff = snow_puff(_spray)
 	sled.add_child(_puff)
 	var arch := length() - RUNOUT
 	for side in [-1.0, 1.0]:   # paper thrown up ahead of you, where the run ends
@@ -697,6 +671,43 @@ func _slide(dt: float, lean: float) -> void:
 		Sfx.hold("sled", glide * lerpf(1.0, 0.45, blue), 0.8 + v * 0.03)
 		Sfx.hold("ice", glide * blue, 0.7 + v * 0.05)
 	_spray.emitting = air <= 0.0 and (absf(vx) > 0.7 or absf(x - ice(s)) > 0.7 or done) and v > 2.0
+
+
+## Snow thrown up behind a runner or a ski; and all at once, as you land.
+static func snow_spray() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = 60
+	p.lifetime = 0.7
+	p.local_coords = false
+	p.mesh = SphereMesh.new()
+	p.mesh.radius = 0.02
+	p.mesh.height = 0.04
+	p.mesh.radial_segments = 6
+	p.mesh.rings = 3
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.93, 0.96, 1.0)
+	white.roughness = 1.0
+	p.mesh.material = white
+	p.direction = Vector3(0, 0.8, -0.3)
+	p.spread = 50.0
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 2.2
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.2
+	p.position = Vector3(0, 0.05, -0.62)
+	return p
+
+
+static func snow_puff(spray: CPUParticles3D) -> CPUParticles3D:
+	var p := spray.duplicate() as CPUParticles3D
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.direction = Vector3(0, 1, -0.4)
+	p.spread = 70.0
+	p.scale_amount_max = 2.0
+	p.position = Vector3(0, 0.05, -0.9)
+	return p
 
 
 ## Snow thrown up round the runners, `k` times a landing's worth.

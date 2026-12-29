@@ -756,6 +756,23 @@ func press_tyre(a: Vector2, b: Vector2, s0: float, under := 0.0) -> void:
 	_count("tyre")
 
 
+## One ski gliding from a to b (world x, z): a shallow flat groove, a crisp edge either side.
+func press_ski(a: Vector2, b: Vector2) -> void:
+	var tpm := RES / TILE
+	var ab := b - a
+	var l2 := maxf(ab.length_squared(), 1e-8)
+	var reach := 0.11
+	var lo := a.min(b) - Vector2(reach, reach)
+	var hi := a.max(b) + Vector2(reach, reach)
+	for gz in range(floori(lo.y * tpm), floori(hi.y * tpm) + 1):
+		for gx in range(floori(lo.x * tpm), floori(hi.x * tpm) + 1):
+			var c := Vector2((gx + 0.5) / tpm, (gz + 0.5) / tpm)
+			var l := c.distance_to(a + ab * clampf((c - a).dot(ab) / l2, 0.0, 1.0))
+			if l < reach:
+				_write(gx, gz, -0.04 * (1.0 - smoothstep(0.04, 0.075, l)) + 0.01 * sin(PI * clampf((l - 0.06) / 0.05, 0.0, 1.0)))
+	_count("ski")
+
+
 ## The texel at global texel (gx, gz): [chunk, x, y, tile id].
 func _texel(gx: int, gz: int) -> Array:
 	var cx := posmod(gx, RES)
