@@ -41,9 +41,6 @@ static func run(life: TownLife) -> String:
 		return why
 	why = sidewalks(life)
 	return why if why != "" else timetables(life)
-	why = timetables(life)
-	print("TMP timetables %d ms" % (Time.get_ticks_msec() - t))
-	return why
 
 
 ## Town homes PR 2: everyone has a home and a whole day, 5 AM (5) to 5 AM (29): up, breakfast and bed (the sleep), one
