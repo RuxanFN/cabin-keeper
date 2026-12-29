@@ -241,9 +241,7 @@ func _process(dt: float) -> void:
 
 func _build_shelf() -> void:
 	var lib := MODEL.instantiate()
-	shelf = lib.get_node("VinylShelf")
-	shelf.owner = null
-	lib.remove_child(shelf)
+	shelf = InnDress.bit("VinylShelf")
 	shelf.position = AT
 	add_child(shelf)
 	for i in _titles.size():

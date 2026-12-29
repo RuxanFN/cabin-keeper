@@ -517,7 +517,7 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
 ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), then it is chopped, brushed in and poured by hand (below) and cooks (`n.pot`,
 `n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
 `Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The pot, its crane, the ladle and
-the floating pieces are in `kitchen.glb` (`blender/build_kitchen.py`; placed by `inn_dress.gd` as `kitchen:Item_cauldron`).
+the floating pieces are in `kitchen.glb` (`blender/build_kitchen.py`; placed by `inn_dress.gd` as `bits:Item_cauldron`: the clay one, see "The last cabin pieces").
 **The fireplace** (Kevin, 2026-12-28; `clay_firebox.glb`, its own map: `build_cabin_clay.py -- --set firebox`, 2 minutes): brick back, cheeks and floor (no ash, he tried it),
 sooted except right behind the flames, and the logs, coals and firedogs. The cracks in the burnt wood are painted a red nothing else has; `shaders/hearth.gdshader` finds them by it and
 makes them glow. Two lights: `Hearth` hangs out in the room and skips the firebox and the pot (`Fire.FIREBOX_LAYER`); `HearthBed`, in the flames, lights only those, with the pot's
@@ -1349,6 +1349,7 @@ One course of water, all of it in `blender/falls_course.py` (Godot x, z and heig
   - The fence's snow is a mesh of its own (`FenceSnow`): `winter.gd` heaps it. The rail is 1.8 m long (`YardFence.RAIL`) and only stretched to its gap. The sauna's panes are `SaunaWindowClay`, lit by `sauna.gd`. The path stones' tops stay under 3.5 cm, under the path snow.
   - The wood's edge draws the same shrub as a MultiMesh, which `ClayLook` does not watch: `forest.gd` asks it for the material.
   - `props.gltf` still has the old ones: the road takes its boulders from there. Pictures: `-- --inn --all-up --nohud --hour 13 --yard-shots <existing dir>`.
+- **The last cabin pieces** (2026-12-29): `blender/build_clay_cabinbits.py -- cabinbits` (3 min) makes `clay_cabinbits.glb`: record shelf, Kevin's cauldron (same profile: the soup touches its wall), supply crate, open/closed sign, plaque, mantel garland, table candle. `InnDress.bit("Item_shipcrate")` gives one to a script; `InnDress.PLACES` calls them `bits:`. The records and the tonearm's rest stay in `vinyl_shelf.glb`. The town's shop doors and night 4's two candles (`story_nights.gd`) still use the old sign and candle. Pictures: `-- --inn --all-up --nohud --hour 13 --bits-shots <existing dir>`.
 - **The birds** (`-- birds`): chickadee, pigeon and crow in clay, on the pivots `birds.gd` and `town_birds.gd` turn. `Birds.PERCHES` are measured tops: `check_perches` fails if a perch is more than 2 cm off what is under it. On the snow they stand on `SnowTrails.ground_at`.
 - Still 1.0's models: the loft, chest, tree, books, plants, gramophone and other small props, and the town homes.
 

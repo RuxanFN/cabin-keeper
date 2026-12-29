@@ -122,9 +122,7 @@ func spawn() -> void:
 	n = maxi(1, mini(Visitors.CRATE_MAX, ordered()))
 	crates = []
 	for k in n:
-		var c := Hands.clone_item("Item_shipcrate")
-		if c == null:
-			break
+		var c := InnDress.bit("Item_shipcrate")
 		c.scale = Vector3.ONE * 0.8
 		c.position = Vector3(0.0 if k == 2 else ((-0.1 if k else 0.1) * (1.0 if n > 1 else 0.0)), 0.17 + (0.3 if k == 2 else 0.0), -0.08 + (0.05 if k == 1 else 0.0))
 		if n > 1 and k < 2:

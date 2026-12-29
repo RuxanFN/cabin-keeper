@@ -155,9 +155,7 @@ func place_crates() -> void:
 	crates.clear()
 	var n := mini(CRATE_MAX, int(GameState.g.get("crates", 0)))
 	for i in n:
-		var m := Hands.clone_item("Item_shipcrate")
-		if m == null:
-			break
+		var m := InnDress.bit("Item_shipcrate")
 		var s: Array = crate_spot(i)
 		m.position = Vector3(s[0], s[1], s[2])
 		m.rotation.y = s[3]
@@ -258,9 +256,7 @@ static func supply_row(board: Node) -> Control:
 ## 1.0 HANDS.crate: carried by its sides, open palms flat on the side boards, thumbs along the top.
 func _build_crate(hands: Hands) -> Node3D:
 	var g := Node3D.new()
-	var o := Hands.clone_item("Item_shipcrate")
-	if o == null:
-		return null
+	var o := InnDress.bit("Item_shipcrate")
 	o.scale = Vector3.ONE * 0.62
 	o.position = Vector3(-0.2, -0.22, -0.12)
 	o.rotation = Vector3(0.12, 0.1, 0.0)

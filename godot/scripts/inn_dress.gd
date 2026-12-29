@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "porch"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "porch": "clay_porch.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "porch", "bits"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "porch": "clay_porch.glb", "bits": "clay_cabinbits.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
 const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
 const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
@@ -35,7 +35,7 @@ const PLACES := [
 	["treats:Treat_mill", COFFEE_AT + Vector3(-0.06, 0, -0.08), 0.6, U, "coffee", false],
 	["treats:Treat_drip", COFFEE_AT + Vector3(0.12, 0, 0.06), 0.8, U, "coffee", false],
 	# the hearth: the fire, the rug and the two chairs share one middle line, x 0
-	["kitchen:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
+	["bits:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
 	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
 	["treats:Treat_skillet", Vector3(-0.25, 0.135, -2.17), -0.35, U, "skillet", false],
@@ -93,7 +93,7 @@ const PLACES := [
 	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched
 	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["extras:Deco_sign", Vector3(2.0, 3.06, 5.13), 0.0, U, "tier1", false],   # in the porch's gable, over the door
-	["extras:Deco_plaque", Vector3(2.9, 1.45, 3.22), 0.0, U, "tier3", false],
+	["bits:Deco_plaque", Vector3(2.9, 1.45, 3.25), 0.0, U, "tier3", false],
 	["props:Prop_feeder", Vector3(-1.6, 0, 6.8), 0.0, U, "feeder", true],
 	["props:Prop_telescope", Vector3(-3.1, 0, 7.9), 0.0, U, "telescope", true],
 	["props:Prop_innsign", Vector3(3.62, 0, 10.92), 0.0, U, "innsign", true],
@@ -149,6 +149,17 @@ static func painted(lib: Node) -> void:
 
 static func lib_path(l: String) -> String:
 	return "res://assets/models/" + CLAY.get(l, l + ".gltf")
+
+
+## One of the last cabin pieces in clay (blender/build_clay_cabinbits.py), for whoever wants its own.
+static func bit(piece: String) -> Node3D:
+	var lib := (load(lib_path("bits")) as PackedScene).instantiate()
+	var n := lib.get_node(piece) as Node3D
+	n.owner = null
+	lib.remove_child(n)
+	lib.free()
+	n.transform = Transform3D.IDENTITY
+	return n
 
 
 ## Pass 1 places the pieces that get colliders, pass 2 everything else.
@@ -380,12 +391,12 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInst
 ## The candle and two mugs, round the vase on the table.
 func _table_things() -> void:
 	var table: Vector3 = (model.get_node("Item_table") as Node3D).position + Vector3(0, 0.801, 0)
-	var c := clone("items:Item_candle")
+	var c := clone("bits:Item_candle")
 	c.name = "TableCandle"
 	c.position = table + Vector3(-0.10, 0, 0.36)
 	c.scale = Vector3.ONE * 1.15
 	model.add_child(c)
-	var wick := Node3D.new()   # Item_candle's wick tip (build_items.py), where 1.0 sets its flame
+	var wick := Node3D.new()   # Item_candle's wick tip (build_clay_cabinbits.py), where 1.0 sets its flame
 	wick.position = Vector3(0.006, 0.168, 0)
 	c.add_child(wick)
 	_flame_on(wick)
@@ -774,7 +785,7 @@ func _small_lamps() -> void:
 		candles.add_child(cn)
 		_flame_on(cn.find_child("Wick*", true, false))   # Blender numbers the later ones Wick.001...
 	_gated.append({"node": candles, "gate": "candles"})
-	var garland := clone("decor:Decor_garland")   # build_decor.py: pine rope, bows, berries and pinecones along the mantel front
+	var garland := clone("bits:Decor_garland")   # build_clay_cabinbits.py: pine rope, bows, berries and pinecones along the mantel front
 	if garland:
 		garland.name = "Garland"
 		garland.position = Vector3(0, 1.47, -2.13)

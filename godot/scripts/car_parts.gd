@@ -685,9 +685,7 @@ func place_crates() -> void:
 		return
 	var y := 0.0
 	for i in mini(cargo(), CARGO_MAX):
-		var m := Hands.clone_item("Item_shipcrate")
-		if m == null:
-			return
+		var m := InnDress.bit("Item_shipcrate")
 		_slot.add_child(m)
 		m.position = Vector3(0, y, 0)
 		m.rotation.y = 0.12 * (1 - 2 * (i % 2))   # stacked a little askew, as you'd sling them up
