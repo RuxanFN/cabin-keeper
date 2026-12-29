@@ -88,7 +88,7 @@ static func _parts(road: Node3D) -> String:
 	for home: bool in [true, false]:
 		GameState.g.erase("ski")
 		GameState.g.coins = 20
-		car.global_transform = garage._spot.global_transform if home else car_at
+		car.global_transform = garage._spot.global_transform if home else garage._spot.global_transform.translated(Vector3.UP * 60.0)   # an earlier part may have left it in his bay
 		var bays: Array = garage.wares()
 		if home != garage.parked():
 			car.global_transform = car_at
