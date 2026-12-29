@@ -54,6 +54,7 @@ const UPGRADES := [
 	{"id": "plants", "cat": "Decor", "name": "Potted plants", "cost": 20, "desc": "Guests rate you a little higher."},
 	{"id": "paintings", "cat": "Decor", "name": "Paintings", "cost": 30, "desc": "Guests rate you a little higher."},
 	{"id": "garland", "cat": "Decor", "name": "Pine garland", "cost": 30, "desc": "Guests rate you a little higher."},
+	{"id": "lamps", "cat": "Decor", "name": "Three little lamps", "cost": 45, "desc": "Warm light in three dark corners."},
 	{"id": "catbed", "cat": "Decor", "name": "Cat bed", "cost": 25, "desc": "Cat lovers rate you higher."},
 ]
 
