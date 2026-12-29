@@ -602,7 +602,7 @@ Kneaded dough rises for `RISE` seconds while the fire goes (`n.bread` "", rising
 **Pads:** one class each on `CozyTreat` (`cozy_treat.gd`): `cozy_skillet`, `cozy_toast`, `cozy_bread` (kneading, and scoring with `new(true)`), `cozy_pie`,
 `cozy_coffee`, and `cozy_pick` for the choice. Each holds its rules and its picture, so it runs without the inn; `treat_pads.gd` shows the one that is up.
 Paint what does not change through `kept()`: a pad has about 7 ms a frame.
-**Models:** `treats.glb` (`blender/build_treats.py`). A plate's helpings are children `_p1`, `_p2`..., so `Treats.plate(k, left)` shows what is left. A guest
+**Models:** `treats.glb` (`blender/build_treats.py`). The tools and the soup ladle are clay, `clay_stove.glb` (`build_clay_props.py -- stove`); their moving parts (`PanAt`, `ForkAt`, `CrankAt`, `PinAt`) are nodes of their own. While its pad is up, the skillet, toasting fork or mill is in the keeper's mittens beside the pad and moves as the pad's does (`treat_hands.gd`). A plate's helpings are children `_p1`, `_p2`..., so `Treats.plate(k, left)` shows what is left. A guest
 eats a plate in the lap with `Treat_eatfork` (`Guest.plated`). Its size is `Treats.IN_HAND` in your hands and `Treats.IN_LAP` in a guest's. Pictures: `QA_FOOD=treats` with `--qa-food <dir>`.
 Check: `check_treats.gd` (after the cocoa check; alone: `-- --check --only treats`; `cocoa`, `guests`, `decor` and `car` work the same). Its `hand()` plays every pad and also plays the frame strips:
 `godot_console --headless --path godot --script tools/run_late.gd -- treat_strips.gd <out dir> [skillet fish bread ...]`.

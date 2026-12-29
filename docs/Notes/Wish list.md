@@ -23,7 +23,7 @@ Found by checking the model files on 2026-12-27, not by looking at each one in t
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
 
 - [ ] **Cabin, built in:** record shelf
-- [ ] **Cabin, kitchen:** treat-making tools, cauldron, ladle
+- [ ] **Cabin, kitchen:** cauldron
 - [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations

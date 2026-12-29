@@ -42,6 +42,7 @@ const FAV_LINES := ["My favourite! How did you know?", "Of all the things on the
 var pads: TreatPads
 var uses := {}                ## "skillet", "fork", "bread", "pie", "coffee" -> Usable
 var _bowl: Node3D             ## the dough rising on the counter
+var _tool := ""              ## which tool you have in hand for a pad
 var _built := ""
 
 
@@ -71,6 +72,7 @@ func _ready() -> void:
 	layer.layer = 3
 	layer.add_child(pads)
 	add_child(layer)
+	TreatHands.offer()
 	Hands.carried["treat"] = {"has": func(): return not held().is_empty(), "build": _build, "name": func(): return KINDS[held().k].many + " · F" if not held().is_empty() else ""}
 
 
@@ -423,6 +425,22 @@ static func _loose(o: Node3D, k: String, left: int) -> void:
 		Loose.fill(o, what, {"give": 0.009, "grip": 0.6, "ranks": ranks})
 
 
+## The skillet, the fork or the mill is in your mittens while its pad is up (treat_hands.gd).
+func _tool_in_hand(hands: Hands, dt: float) -> void:
+	var k := TreatHands.tool(pads.pad) if hands and pads.pad else ""
+	if k != _tool:
+		if _tool != "":
+			TreatHands.taken(get_parent(), _tool, false)
+			if hands and hands.extra == _tool:
+				hands.extra = ""
+		if k != "":
+			TreatHands.taken(get_parent(), k, true)
+			hands.extra = k
+		_tool = k
+	if k != "":
+		TreatHands.work(hands, pads.pad, dt)
+
+
 func _process(dt: float) -> void:
 	var n := GameState.n
 	if n.get("bread", "") == "rising" and _fire(15.0):
@@ -439,6 +457,7 @@ func _process(dt: float) -> void:
 		_bowl.queue_free()
 		_bowl = null
 	var hands := _cocoa()._hands()
+	_tool_in_hand(hands, dt)
 	var h := held()
 	if hands and hands.held_key == "treat" and not h.is_empty() and _built != "%s|%d" % [h.k, int(h.left)]:
 		hands.held_key = "~"   # built again with one less, as Cocoa._refresh_held

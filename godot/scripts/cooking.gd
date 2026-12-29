@@ -28,6 +28,8 @@ var ing_use := {}              ## ingredient key -> [Usable, ...]
 var stir: StirGame
 var soup: MeshInstance3D       ## the soup surface
 var pot_swing: Swing
+var _stir_arms: WorldArms
+var _stir_arm: Node3D
 var ladle: Node3D              ## the ladle's pivot, at the pot's middle
 var pot: SoupPot               ## the soup, what floats in it and how it all moves
 var _slow_soup: MeshInstance3D
@@ -808,6 +810,7 @@ func _look(dt: float) -> void:
 	elif not held:   # let go of, it drifts round with the broth
 		stir.stir_base = fmod(stir.stir_base + pot.spin_at(pot.reach) * 0.55 * dt, TAU)
 		ladle.rotation.y = stir.stir_base + sin(Time.get_ticks_msec() / 1000.0 * 0.7) * 0.06
+	_ladle_hand(held)
 	pot.look(n, dt, Vector2(stir.stir.cx, stir.stir.cy).length() / 26.0 if held else -1.0, near_pot(SoupPot.NEAR))
 	if _slow_soup == null:
 		_slow_soup = get_parent().find_child("SlowSoup", true, false) as MeshInstance3D
@@ -820,6 +823,21 @@ func _look(dt: float) -> void:
 			_slow_soup.material_override.albedo_color = Recipes.color(P.dish)
 
 
+## Your right mitten on the ladle's grip while you stir, thumb up, going round with it.
+func _ladle_hand(held: bool) -> void:
+	if held and _stir_arms == null:
+		_stir_arms = WorldArms.new(_hands(), pot.global_position + Vector3(-0.45, 0.75, 0.55))
+		pot.add_child(_stir_arms)
+		_stir_arm = _stir_arms.arm("grip", false, 0.014)
+	elif not held and _stir_arms:
+		_stir_arms.queue_free()
+		_stir_arms = null
+	if _stir_arms:
+		var cam := get_viewport().get_camera_3d()
+		var g := pot.spoon_at()
+		_stir_arms.reach(_stir_arm, g * SoupPot.GRIP, g.basis.y.normalized(), Vector3.ZERO, cam.global_basis.x if cam else null)
+
+
 ## With the ladle in hand you lean over the pot: the view turns to it (a little right of it, so the pad beside it hides nothing) and closes in.
 func _lean_in(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
@@ -827,7 +845,7 @@ func _lean_in(dt: float) -> void:
 		return
 	_pot_view(p, dt)
 	p.zoom = lerpf(p.zoom, 0.56 if stir.active() else 1.0, 1.0 - exp(-dt * 4.0))
-	p.hands.stow = move_toward(p.hands.stow, 1.0 if prep.at_pot() or not prep.chop.is_empty() else 0.0, dt * 5.0)
+	p.hands.stow = move_toward(p.hands.stow, 1.0 if prep.at_pot() or not prep.chop.is_empty() or not stir.stir.is_empty() else 0.0, dt * 5.0)
 	if absf(p.zoom - 1.0) < 0.001:
 		p.zoom = 1.0
 	if stir.stir.is_empty():   # the mouse is yours again

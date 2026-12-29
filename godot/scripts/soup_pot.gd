@@ -16,6 +16,7 @@ const STEP := 1.0 / 60.0
 const WAVE := 0.36                 ## m/s a ripple travels
 const HOLLOW_MAX := 0.036          ## m from the middle to the rim, however hard you stir
 const LEAN := 0.30                 ## the ladle leans out this far; more, and its end meets the bail
+const GRIP := Vector3(-0.030, 0.205, 0)   ## the middle of the ladle's round grip, in its own space (build_clay_props.py soup_ladle)
 const WALL := [Vector2(0.0, 0.208), Vector2(0.03, 0.2065), Vector2(0.078, 0.194)]   ## height, inner radius (build_kitchen.py INNER)
 const NEAR := 5.0                  ## m: past this nobody sees it move, and it stands still
 const SPELL := 1.7                 ## s one of the two pattern spells lasts (soup.gdshader)
@@ -136,7 +137,7 @@ func _ready() -> void:
 	ladle = Node3D.new()
 	ladle.name = "LadlePivot"
 	add_child(ladle)
-	_spoon = (_model.find_child("Kitchen_ladle", true, false) as Node3D).duplicate()
+	_spoon = Hands.clone_item("Kitchen_ladle")
 	ladle.add_child(_spoon)
 	_steam = Fx.steam(6, 2.6, 0.13, 0.17, 0.055)
 	(_steam.process_material as ParticleProcessMaterial).emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -617,6 +618,11 @@ func _place() -> void:
 
 
 ## The cup hangs under the surface; pulled through the broth, the handle tips over ahead of it.
+## The ladle as it stands, in the world.
+func spoon_at() -> Transform3D:
+	return _spoon.global_transform
+
+
 func _seat_ladle(dt: float) -> void:
 	var tip := clampf((_ladle_w - spin_at(reach)) * 0.022, -0.16, 0.16)
 	var was: float = _spoon.get_meta("tip", 0.0)
