@@ -654,6 +654,7 @@ func _set_off(e: Dictionary) -> void:
 		knots.append([m[0], clampf(x, 1.3 - SkiRun.reach(m[0]), SkiRun.reach(m[0]) - 1.3)])
 	knots.append([SkiRun.length(), clampf((e.n - 2) * 1.1, -2.2, 2.2)])
 	e["knots"] = knots
+	e.erase("off_was")
 	e["l"] = 1.0
 	e["v"] = 0.4
 	e["dodge"] = 0.0
@@ -695,17 +696,25 @@ func _tick_ski(e: Dictionary, dt: float) -> void:
 	var ahead: float = you.x - e.l
 	if ahead > -9.0 and ahead < 15.0:   # you: they go round, and stop if they cannot
 		var room := SkiRun.reach(e.l) - 0.9
-		if absf(off - you.y) < 2.4:
+		var meet: bool = absf(off - you.y) < 2.4 or (off + e.dodge - you.y) * (off - you.y) < 0.0   # now, or their own way lies on your other side, or it crosses you further on
+		for k in 6:
+			meet = meet or absf(_lane(e.knots, lerpf(e.l, maxf(you.x, e.l) + 2.0, k / 5.0)) - you.y) < 2.4
+		if meet:
 			var side := 1.0 if off + e.dodge >= you.y else -1.0
 			if absf(you.y + side * 2.6) > room:
 				side = -side
-			aside = you.y + side * 2.6 - off
+			aside = you.y + side * maxf(side * (off - you.y), 2.6) - off
 		if ahead > 0.0 and ahead < 3.0 + e.v * e.v / 8.0 and absf(off + e.dodge - you.y) < 1.8:   # room to stop from this speed
 			want = 0.0
 	for o in walkers:
 		if o != e and o.state == "ski" and o.l > e.l and o.l - e.l < 6.0:
 			want = minf(want, o.v * (0.7 if o.l - e.l < 3.5 else 0.95))
-	e.dodge = move_toward(e.dodge, aside, dt * lerpf(0.7, 2.6, clampf(e.v / 4.0, 0.0, 1.0)))   # standing, only a sidestep
+	var step: float = dt * lerpf(0.7, 3.4, clampf(e.v / 4.0, 0.0, 1.0))   # standing, only a sidestep
+	if aside != 0.0:   # by you: a line held from you, whatever their own way does meanwhile
+		e.dodge = move_toward(e.get("off_was", off) + e.dodge, off + aside, step) - off
+	else:
+		e.dodge = move_toward(e.dodge, 0.0, step)
+	e["off_was"] = off
 	var brake: float = e.v - want
 	e.v = move_toward(e.v, want, dt * (4.5 if want < e.v else 1.7))
 	e.l += e.v * dt

@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player), _late.bind(road, player)]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player), _pass.bind(road, player), _late.bind(road, player)]:
 		if OS.get_environment("SKI_PART") not in ["", part.get_method()]:   # one by itself, while working on it
 			continue
 		var why = await part.call()
@@ -670,8 +670,11 @@ static func _run_line(road: Node3D) -> String:
 			if SkiLine.near(p.x, p.y) < SkiLine.HALF + 1.0:
 				return "a chair passes over a pole of the gate %.0f m along" % g[0]
 	var stand := []
+	var lamps: Array = (road.ski as SkiHill).slope_lamps.map(func(l): return Vector2(l.node.global_position.x, l.node.global_position.z))   # outside the fence, at 9 m
 	for cell in road.scatter._taken.values():   # every tree and piece of clutter: x, z, radius
 		for q in cell:
+			if lamps.any(func(l): return l.distance_to(Vector2(q[0], q[1])) < 0.1):
+				continue
 			if SkiLine.off_run(q[0], q[1]) < 9.0 and SkiHill.off_lot(q[0], q[1]) > 0.0:
 				stand.append(Vector3(q[0], SkiLine.off_run(q[0], q[1]), q[1]).snapped(Vector3.ONE * 0.1))
 	if not stand.is_empty():
@@ -892,6 +895,55 @@ static func _pay() -> String:
 	if kept.won != SkiHill.book().won:
 		return "the ski prizes come back from a save as %s" % [kept.won]
 	return ""
+
+## One skier past you standing on the run, 300 ways down.
+static func _pass(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var who := hill.people
+	var hold := NightClock.hold
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true, "down": 1}, true)
+	NightClock.hold = 12.0
+	hill.reset()
+	who.set_process(false)
+	player.global_position = Vector3(-70, player.global_position.y, 128)
+	for i in 900:
+		who.crowd(1.0 / 30.0, player.global_position)
+		if who.walkers.all(func(e): return e.rig != null):
+			break
+		await road.get_tree().process_frame
+	var e: Dictionary = who.walkers[0]
+	for o in who.walkers:
+		if o != e:
+			who._hide(o)
+	var bad := []
+	var stuck := 0
+	for n in 300:
+		var l: float = [70.0, 35.0, 100.0, 130.0, 90.0][n % 5]
+		var mid := SkiRun.along(l, [0.0, 1.5, -1.5][n % 3])
+		who._car_pos = Vector3(mid.x, who._ground(mid.x, mid.y), mid.y)
+		who._set_off(e)
+		e.l = l - 24.0
+		e.v = e.pace
+		var trace := []
+		for i in 30 * 20:
+			who._tick_ski(e, 1.0 / 30.0)
+			var d: float = e.rig.root.global_position.distance_to(who._car_pos)
+			if d < 7.0:
+				trace.append("l %.1f lane %.1f dodge %.1f v %.1f d %.2f" % [e.l - l, SkiPeople._lane(e.knots, e.l), e.dodge, e.v, d])
+			if d < 1.2 and e.v > 0.3:
+				bad.append("%s at %.0f" % [trace.slice(-24), l])
+				break
+			if e.l > l + 5.0:
+				break
+		stuck += int(e.l < l)
+	NightClock.hold = hold
+	hill.reset()
+	who.set_process(true)
+	if not bad.is_empty():
+		return "%d of 300 skiers run into you: %s" % [bad.size(), bad[0]]
+	return "%d of 300 skiers never get past you" % stuck if stuck > 0 else ""
+
 
 ## The edges: nobody to come yet, the closed sign once the lamps are up, dusk while you wait at the gate, midnight while you are on the run.
 static func _late(road: Node3D, player: CharacterBody3D) -> String:
