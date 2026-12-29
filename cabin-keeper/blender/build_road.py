@@ -59,7 +59,16 @@ LOOK = (112.0, 160.0)    # the valley lookout: a pull-out on the left, a log fen
 STEEL = (194.0, 234.0)   # a guardrail on the left over a drop, a snowman beside it
 SNOWMAN_S, HARE_S, SHRINE_S = 206.0, 232.0, 300.0
 BRIDGE_S, BRIDGE_HALF = 260.0, 6.5   # a timber bridge over a frozen creek
-CABINS = [(488, 12.0, 'cabinA'), (503, -12.5, 'cabinB'), (522, 11.0, 'cabinB'), (540, -11.5, 'cabinA'), (550, 13.0, 'cabinA')]   # 550: clear of the gas station's lot (GAS_PAD)
+# The way into town (docs/superpowers/specs/2026-12-28-town-entrance-design.md): the homes of build_townway.py, (s, their front wall's
+# distance from the centreline, + right, key). A house's own +X runs back down the road on the right side and up it on the left.
+WAY = [(476, -12.0, 'barn'), (490, 13.4, 'farm'), (497, -12.0, 'gold'), (510, 12.0, 'teal'), (528, 12.0, 'slate'), (541, -13.6, 'rose'), (546.5, 12.0, 'sage')]
+WAY_GATE, WAY_STRINGS, WAY_YARD = 456, (501.5, 519.5, 536.5), (516.5, -12.5)   # the gate, the lights over the road, the fire ring in the open lot (s, lat)
+# drives and paths trodden through the bank to a house: (s where it leaves the road, side, half its width, (s, lat) it runs on to)
+WAY_DRIVES = [(476, -1, 3.6, [(476, -11.4)]), (497.5, 1, 1.5, [(497.6, 13), (497.2, 17.5)]), (489.2, 1, .75, [(489.25, 10.3)]), (505, -1, 1.5, [(505.1, -13), (504.8, -17)]),
+              (498.35, -1, .7, [(498.35, -10.9)]), (516.5, 1, 1.5, [(516.6, 13), (516.3, 17.5)]), (511.35, 1, .7, [(511.35, 10.9)]), (523.05, 1, 1.7, [(523.05, 12.8)]), (527, 1, .7, [(527.05, 10.9)]),
+              (516.5, -1, .8, [(516.5, -9.4)]), (549.5, -1, 1.5, [(549.5, -13), (549.2, -18)]), (541, -1, .7, [(541, -11.2)]), (548.05, 1, .7, [(548.05, 10.9)]), (554, 1, 1.4, [(554, 13), (554, 17)])]
+def in_drive(s, sd, pad): return any(abs(s - q[0]) < q[2] + pad and sd == q[1] for q in WAY_DRIVES)
+def way_bank(s, sd): return min((float(np.clip((abs(s - q[0]) - q[2] - .1) / 1.5, 0, 1)) for q in WAY_DRIVES if q[1] == sd), default=1.0)   # 0 in a drive's mouth, 1 where the bank is whole
 BASIN, FLOOR, BASIN_R = (80.0, 166.0), -19.0, 62.0   # the valley below the lookout: its centre, the lake's height, its rim
 # The lake's shore round BASIN, a = atan2(dx, dz): a round lake with a long arm south between the hills, room to take a boat out
 # (Kevin, 2026-12-22). lake_sink.gd lake_r is the same curve; the water's shader reads its distances from Vista_lake's UVs.
@@ -237,20 +246,20 @@ for sd in (-1, 1):
     def bprof(i, sd=sd):
         w = (wR(S[i]) if sd > 0 else wL(S[i])) + .15
         k = 1 - (railw(S[i]) if sd < 0 else 0)
-        bh = bank_h(S[i], sd) * (0.0 if in_mouth(S[i], sd, 9.5) else 1.0 - max((float(sm(sj - 17, sj - 9.5, S[i]) * sm(sj + 17, sj + 9.5, S[i])) for sj, sdj in MAIN_MOUTHS if sdj == sd), default=0.0))   # sunk at a side road's mouth
+        bh = bank_h(S[i], sd) * (0.0 if in_mouth(S[i], sd, 9.5) else 1.0 - max((float(sm(sj - 17, sj - 9.5, S[i]) * sm(sj + 17, sj + 9.5, S[i])) for sj, sdj in MAIN_MOUTHS if sdj == sd), default=0.0)) * way_bank(S[i], sd)   # sunk at a side road's mouth
         out = []
         for j, (o, dz) in enumerate(BERM if sd > 0 else BERM[::-1]):
             jit = .08 * math.sin(S[i] * 2.3 + j * 1.9 + sd) if 0 < j < len(BERM) - 1 else 0
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
     objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)
-                       or (sd > 0 and LEN - 20.0 < s) or (sd < 0 and LEN - 26.0 < s) or in_mouth(s, sd, 9.5)))   # the gas station's forecourt (GAS_PAD) and the arcade's court (ARC_PAD) meet the road there; side roads' mouths
+                       or (sd > 0 and LEN - 20.0 < s) or (sd < 0 and LEN - 26.0 < s) or in_mouth(s, sd, 9.5) or in_drive(s, sd, -.4)))   # the gas station's forecourt (GAS_PAD) and the arcade's court (ARC_PAD) meet the road there; side roads' mouths
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):
     i = int(s)
     for sd in (-1, 1):
-        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14) or in_mouth(s, sd, 13) or (sd < 0 and LEN - 26.0 < s): continue   # none on the arcade's court
+        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14) or in_mouth(s, sd, 13) or (sd < 0 and LEN - 26.0 < s) or in_drive(s, sd, .6): continue   # none on the arcade's court
         w = (wR(s) if sd > 0 else wL(s)) + .15
         o = crng.choice((crng.uniform(.25, .45), crng.uniform(1.6, 2.4)))   # tumbled down the inside foot, or off the back
         g = C[i, :2] + R[i] * sd * (w + o); bh = bank_h(s, sd)
@@ -548,6 +557,12 @@ def height_at(x, z):
 sys.path.insert(0, HERE)
 import falls_course as FC_
 import town_map_ridge as TMR
+_h_open = height_at
+def height_at(x, z):   # the lots along the way into town lie level with each other, a step above the road
+    h, lat, i = _h_open(x, z); s = float(S[i]); a = abs(lat)
+    if s < 460 or a > 34 or math.hypot(x - C[i, 0], z - C[i, 1]) > a + 3: return h, lat, i
+    k = float(sm(479, 485, s) if lat > 0 else sm(463, 469, s)) * float(sm(5.4, 8.2, a) * sm(32, 21, a))
+    return h * (1 - k) + (float(C[i, 2]) + .32 + .05 * math.sin(x * .8) * math.sin(z * .7)) * k, lat, i
 _h_dry = height_at
 _RUNP = np.concatenate([P[::2] for P, _w in FC_.RUNS])
 def run_d(x, z): return float(np.sqrt(((_RUNP[:, 0] - x) ** 2 + (_RUNP[:, 1] - z) ** 2).min()))   # how far the nearest wild river is
@@ -1401,9 +1416,6 @@ for k, (dx, dz, kind) in enumerate(((-6.5, -4.5, 'boulder1'), (7.2, 4.0, 'boulde
     prop_at(kind, x, z, (math.sin(k * 2.1), math.cos(k * 2.1)))
 for s, lat, kind in ((LOOK[0] - 6, -6.0, 'boulder3'), (LOOK[1] + 5, -6.2, 'boulder1')):
     i = int(s); g = C[i, :2] + R[i] * lat; prop_at(kind, g[0], g[1], (T[i, 0], T[i, 1]))
-for s, lat, kind in CABINS:
-    i = int(s); g = C[i, :2] + R[i] * lat; f = -R[i] * np.sign(lat)
-    prop_at(kind, g[0], g[1], f)
 # the places the side roads lead to, round their turnarounds (mountain_road.gd plants roadside.glb pieces at PropAt_*): angles
 # from straight ahead as you drive in, radius from the turnaround's centre, each facing the turnaround (or away, for a view)
 PLACES = {('hollow', 0): [('bench', 0, 12.5, 1), ('firepit', 38, 12.5, 1), ('signpost', -34, 12.2, 1), ('outcropB', 75, 16, 1), ('bench', -68, 12.5, 1)],   # the trailhead
@@ -1495,29 +1507,27 @@ for t, off in ((.5, 1.6), (1.0, 1.7)):   # lantern posts: halfway up, and at the
     e2 = prop_at('lantern', float(q[0]), float(q[1]), (float(-nn[0]), float(-nn[1])))
     if e2: PASS_PROPS.append(e2.name)
 # life along the drive (Kevin 2026-12-13: "fill the drive up with life"; build_roadside.py's life props, road_life.gd's people).
-# The cabins' stretch: mailboxes on the bank where the carrier stops, a woodcutter's yard by the fourth cabin, bird feeders in two
+# The cabins' stretch: mailboxes on the bank where the carrier stops, a woodcutter's yard, bird feeders in two
 # yards and by the lookout's benches, a hot cocoa stand on the lookout's pull-out, bunting across the road where the cabins begin,
 # lanterns along the cabins' verges. Up the pass: a cocoa stand at the second pull-out, a feeder by the hut, lanterns on the
 # switchbacks' outside, and a wagon broken down at the first pull-out with its driver waving.
 def _side(s, lat): i = int(s); g = C[i, :2] + R[i] * lat; return float(g[0]), float(g[1]), i
 x_, z_, i_ = _side(474, wR(474) + .9); prop_at('mailboxes', x_, z_, tuple(-R[i_]), C[i_, 2] - .05)
-x_, z_, i_ = _side(546, -7.9); prop_at('chop', x_, z_, tuple(R[i_]))
-for s_, lat in ((484, 8.6), (527, 8.0)):
+x_, z_, i_ = _side(530.5, -9.6); prop_at('chop', x_, z_, tuple(R[i_]))
+for s_, lat in ((484, 8.6), (532.5, 9.4)):
     x_, z_, i_ = _side(s_, lat); prop_at('feeder', x_, z_, tuple(-R[i_] * np.sign(lat)))
 x_, z_, i_ = _side(139.5, -(wL(139.5) - .3)); prop_at('feeder', x_, z_, tuple(R[i_]), C[i_, 2] - .05)
 x_, z_, i_ = _side(125, -(wL(125) - 1.4)); prop_at('cocoa', x_, z_, tuple(R[i_]), C[i_, 2] - .02)
 _bunt = []
-for s_ in list(range(458, 478)) + list(range(395, 412)):   # bunting: where both poles stand on ground near the road's height
-    if any(abs(s_ - cs) < 7 for cs, _l, _k in CABINS) or abs(s_ - 474) < 4: continue
+for s_ in range(395, 412):   # bunting past the shrine: where both poles stand on ground near the road's height
     i = int(s_); hs = [height_at(*(C[i, :2] + R[i] * sd * 8.0))[0] - C[i, 2] for sd in (-1, 1)]
     if all(-1.7 < h < 1.2 for h in hs): _bunt.append((max(abs(h) for h in hs), s_))
-for _far in (True, False):   # one where the cabins begin, one past the shrine (the first spot clear of side roads' mouths)
-    for _cost, s_ in sorted(b for b in _bunt if (b[1] > 450) == _far):
-        i = int(s_)
-        if prop_at('bunting', float(C[i, 0]), float(C[i, 1]), tuple(T[i]), C[i, 2] - .05): print('bunting at', s_, round(_cost, 2)); break
+for _cost, s_ in sorted(_bunt):
+    i = int(s_)
+    if prop_at('bunting', float(C[i, 0]), float(C[i, 1]), tuple(T[i]), C[i, 2] - .05): print('bunting at', s_, round(_cost, 2)); break
 for k, s_ in enumerate(range(452, 562, 21)):   # lanterns on the cabins' verges, alternating sides
     sd = 1 if k % 2 else -1
-    if any(abs(s_ - cs) < 5 for cs, _l, _k in CABINS) or abs(s_ - 474) < 5 or abs(s_ - 546) < 6: continue
+    if in_drive(s_, sd, 1.2) or abs(s_ - 474) < 5 or abs(s_ - WAY_GATE) < 8 or any(abs(s_ - q) < 2 for q in WAY_STRINGS): continue
     x_, z_, i_ = _side(s_, sd * ((wR(s_) if sd > 0 else wL(s_)) + .7)); prop_at('lantern', x_, z_, tuple(-R[i_] * sd), C[i_, 2] - .05)
 _ps = SPURS['pass']
 for (name_, k_), extra in ((('pass', 2), [('cocoa', 40, 11.8, 1)]), (('pass', 0), [('feeder', -28, 12.0, 1)])):
@@ -1553,6 +1563,53 @@ for s in np.arange(30.0, LEN - 30, 24.0):
         road_prop('lamp', s, wR(s) + 1.5, lambda i: R[i], dz=-.04)
     else:
         road_prop('lamp', s, -(wL(s) + 1.5), lambda i: -R[i], dz=-.04)
+# The way into town: PropAt_tw<key> is way_<key>.glb, PropAt_twy<name> a piece of way_yard.glb, PropAt_twcar<n> a parked car (godot/scripts/town_way.gd).
+WAY_OCC = []   # (x, z, r) the lots' things stand on: no pine and no tuft of grass comes nearer
+def way_near(x, z): return min(math.hypot(x - a, z - b) - r for a, b, r in WAY_OCC)
+def way_at(s, lat):
+    i = min(int(s), len(C) - 2); f = s - i; g = C[i, :2] * (1 - f) + C[i + 1, :2] * f + R[i] * lat; return float(g[0]), float(g[1]), i
+def way_prop(kind, s, lat, r, yaw_=0.0, y=None, sink=.0):   # yaw_ 0 faces the road, 180 away from it, + turns it left as you look at its front
+    x, z, i = way_at(s, lat); f = -R[i] * (1 if lat >= 0 else -1); a = math.atan2(f[0], f[1]) + math.radians(yaw_); WAY_OCC.append((x, z, r))
+    prop_at('tw' + kind, x, z, (math.sin(a), math.cos(a)), (height_at(x, z)[0] if y is None else y) - sink)
+for s, lat, key in WAY: way_prop(key, s, lat, 1.0); WAY_OCC.append((*way_at(s, lat + math.copysign(3.2, lat))[:2], 7.0))
+WAY_OCC.append((*way_at(523, 15)[:2], 4.0)); WAY_OCC.append((*way_at(542, 15)[:2], 4.0))   # the garage, the glasshouse
+for s, key in [(WAY_GATE, 'gate')] + [(q, 'string') for q in WAY_STRINGS]:
+    x, z, i = way_at(s, 0); prop_at('tw' + key, x, z, tuple(-T[i]), float(C[i, 2])); [WAY_OCC.append((*way_at(s, g * 6.2)[:2], 1.2)) for g in (-1, 1)]
+s, lat = WAY_YARD; way_prop('fire', s, lat, 3.4)
+for kind, s, lat, r, a in (('ysnowman', 522.6, -9.0, .7, 20), ('yfort', 521.5, -17.0, 2.2, 160), ('ytable', 511.4, -13.6, 1.5, 78), ('yhaybale', 513.6, -9.6, .7, 35), ('yhaybale', 519.6, -10.3, .7, -30), ('ysleds', 524.5, -14.0, .8, -30), ('ywoodpile', 513.2, -18.6, 1.3, 14),
+                           ('ypostred', 487.4, 5.7, .5, 0), ('ypostgreen', 500.6, -5.9, .5, 0), ('ypostblue', 513.2, 5.7, .5, 0), ('ypostred', 529, 5.7, .5, 0), ('ypostblue', 542.6, -5.7, .5, 0), ('ypostgreen', 549.6, 5.7, .5, 0),
+                           ('ywoodpile', 501.0, 20.0, 1.3, 90), ('ysnowman', 503.0, 11.0, .7, -15), ('ybirdhouse', 494.6, 8.4, .4, 0), ('ybirdhouse', 536.2, -9.2, .4, 25), ('ysleds', 519.0, 14.5, .8, 40), ('yhaybale', 484.2, -13.6, .7, 80), ('yhaybale', 484.5, -14.9, .7, 100)):
+    way_prop(kind, s, lat, r, a, sink=.03)
+for s0, s1, lat, turn in ((480.6, 486.6, -7.4, 0), (487.2, 493.2, -7.4, 0), (492.0, 495.0, 7.6, 0), (507.4, 513.4, -7.4, 0), (518.6, 524.6, -7.4, 0), (500.0, 506.0, 7.2, 0), (543.0, 546.0, -7.8, 0), (532.4, 535.4, -7.6, 0)):   # split rail, three metres a length
+    for k in range(round((s1 - s0) / 3)):
+        x, z, i = way_at(s0 + 1.5 + 3 * k, lat)
+        if in_drive(s0 + 1.5 + 3 * k, 1 if lat > 0 else -1, 1.3) or any(math.hypot(x - p[0], z - p[1]) < 1.9 for p in POLES): print('no fence at', s0 + 1.5 + 3 * k, lat); continue
+        way_prop('yfence', s0 + 1.5 + 3 * k, lat, 1.5)
+for n, (s, lat, a) in enumerate(((497.5, 14.6, 180), (516.5, 14.0, 180), (549.5, -14.5, 178), (554, 13.4, 3), (505, -13.6, 2))):   # nose to the garage end, or backed in
+    way_prop('car%d' % n, s, lat, 2.2, a)
+for s, sd, hw, to in WAY_DRIVES: x, z, i = way_at(s, sd * 8.0); prop_at('twdrive', x, z, tuple(-R[i] * sd), height_at(x, z)[0]); WAY_OCC.append((x, z, hw + .8))
+# PropAt_twmaple: a maple in a front yard, clear of the windows, doors and drives (road_scatter.gd plants it, with its fallen leaves).
+# PropAt_twhill: the lot kept for the children's sledding hill (road_people.gd), from its foot up.
+for s, lat in ((467.5, -9.2), (487.2, -10.0), (508.7, -9.8), (526.2, -9.6), (535.2, -12.2), (546.3, -10.4), (553.4, -9.6), (500.8, 10.0), (519.7, 9.8), (551.2, 8.8)): way_prop('maple', s, lat, 1.6)
+for lat in (13.0, 21.0): way_prop('hill', 537.5, lat, 4.0)
+# the trodden snow of the drives and paths, five points across like the village's paths
+_dv, _df = [], []; _drg = random.Random(12)
+for s, sd, hw, to in WAY_DRIVES:
+    lat0 = sd * ((wR(s) if sd > 0 else wL(s)) - .1); P_ = [np.array(way_at(s, lat0)[:2])] + [np.array(way_at(*q)[:2]) for q in to]; D_ = []
+    for a_, b_ in zip(P_, P_[1:]): n = max(2, int(np.linalg.norm(b_ - a_) / .5)); D_ += [a_ + (b_ - a_) * k / n for k in range(n)]
+    D_.append(P_[-1])
+    for k, q in enumerate(D_):
+        t_ = D_[min(k + 1, len(D_) - 1)] - D_[max(k - 1, 0)]; t_ = t_ / np.linalg.norm(t_); w_ = hw * (1 + .5 * max(0, 1 - k / 2.5)) * (.95 + .10 * _drg.random()) * (1 if k < len(D_) - 2 else .8)   # flared where it meets the road
+        for e_ in (-1, -.86, -.5, 0, .5, .86, 1):
+            px, pz = q[0] - t_[1] * e_ * w_, q[1] + t_[0] * e_ * w_; hh = max(h_[1].z for h_ in (o.ray_cast(Vector(B(px, pz, 80)), Vector((0, 0, -1))) for o in bpy.data.objects if o.name.startswith('Road_terrain') and o.type == 'MESH') if h_[0])
+            near = float(sm(6.0, 3.2, abs(height_at(px, pz)[1]))); hh = hh * (1 - near) + max(hh, float(C[way_at(s, 0)[2], 2]) - .035) * near   # up flush with the asphalt's edge
+            _dv.append(B(px, pz, hh + (.035 if abs(e_) < .9 else -.05) + (.025 if abs(e_) == .86 else 0)))
+        if k: m = len(_dv) - 14; _df.extend((m + j, m + j + 7, m + j + 8, m + j + 1) for j in range(6))
+_dr = mesh_of('Look_waydrives', _dv, _df, TRAIL)
+for p_ in _dr.data.polygons:
+    p_.use_smooth = True
+    if p_.normal.z < 0: p_.flip()
+objs.append(_dr)
 # the fishing village on the valley's east shore (docs/superpowers/specs/2026-12-22-fishing-village-design.md): clay models from
 # build_village.py, set down here because this file knows the ground. The harbour (angle 84) is one frame for the quay, the pier,
 # the bait shop and the boathouse; the land steps up behind it: gear and the fire ring, the shore row, the lane, the back row.
@@ -1708,7 +1765,11 @@ vista.append(face_up(mesh_of('Vista_drifts', dv_, df_, ground)))
 # granite outcrops on the hillsides (roadside.glb Road_outcropA/B/C): crags (B) where the road runs along a drop, scatters
 # (C) on the banks; a few on the valley's far slope. Never on the road's shoulder, the creek or the lake.
 orng = random.Random(23)
-spots = [(e.location.x, -e.location.y) for e in bpy.data.objects if e.name.startswith('PropAt_')]
+# the way into town was laid out after all this: the rocks, grass and pines are still drawn round what stood there before it (the log
+# cabins, a woodpile, a feeder, bunting, two lanterns), so nothing moves anywhere else along the road; what lands on its lots goes afterwards
+WAY_WAS = [(84.88, 513.05), (95.0, 449.74), (109.68, 503.71), (88.63, 483.89), (115.57, 469.85), (105.85, 509.46), (91.04, 489.51), (110.02, 429.33), (97.22, 477.68), (113.48, 416.13)]
+WAY_NEW = {e.name for e in bpy.data.objects if e.name.startswith(('PropAt_tw', 'PropAt_chop')) or (e.name.startswith('PropAt_feeder') and math.hypot(e.location.x - 89.23, -e.location.y - 494.61) < .1)}
+spots = [(e.location.x, -e.location.y) for e in bpy.data.objects if e.name.startswith('PropAt_') and e.name not in WAY_NEW] + WAY_WAS
 spots += [(x, z) for (x, z, h, i) in POLES]
 def clear_at(x, z, r): return all(math.hypot(x - a, z - b) > r for a, b in spots)
 placed = 0
@@ -1770,9 +1831,9 @@ te = empty('TownAt', B(TE[0], TE[1], TH)); te.rotation_euler = (0, 0, TROT)   # 
 rng = random.Random(7)
 treespots = []
 count = 0
-CAB = [tuple(C[int(s_), :2] + R[int(s_)] * l_) + (8,) for s_, l_, _k in CABINS] + [
+CAB = [
     (e.location.x, -e.location.y, 3.5 * e.scale.x if '_outcrop' in e.name else 8) for e in bpy.data.objects
-    if e.name.startswith('PropAt_') and not e.name.startswith(('PropAt_cover', 'PropAt_pond')) and e.name not in PASS_PROPS]
+    if e.name.startswith('PropAt_') and not e.name.startswith(('PropAt_cover', 'PropAt_pond')) and e.name not in WAY_NEW and e.name not in PASS_PROPS] + [(x, z, 8) for x, z in WAY_WAS]
 CAB += [(x, z, 2.6) for (x, z, h, i) in POLES]
 # the road's scatter runs exactly as it did before the high pass (the same draws, the same trees everywhere else); the trees it
 # puts on the pass road or round its props are taken away afterwards
@@ -1815,6 +1876,9 @@ for o in [o for o in bpy.data.objects if o.name.startswith('TreeAt_') and '_g' n
         bpy.data.objects.remove(o, do_unlink=True)
     elif x < -40 and lane_near(x, z)[0] < 20:   # its ground was the uncut hillside while the pass was set aside
         o.location.z = height_at(x, z)[0] - .05
+for o in [o for o in bpy.data.objects if o.name.startswith(('TreeAt_', 'PropAt_cover', 'PropAt_outcrop'))]:   # nothing wild left on the way into town's lots
+    h_, lat_, i_ = height_at(o.location.x, -o.location.y)
+    if 452 < S[i_] < 560 and abs(lat_) < (7.5 if 'cover' in o.name and S[i_] < 466 else 22.5) and way_near(o.location.x, -o.location.y) < 1.0: bpy.data.objects.remove(o, do_unlink=True)
 CAB += [(e.location.x, -e.location.y, 3.5 * e.scale.x if '_outcrop' in e.name else 8) for e in bpy.data.objects if e.name in PASS_PROPS]
 # groves round the far village, by hand: a big old pine leading each, younger ones round it, a few lone trees between the yards; the
 # lookout's line of sight over the lake stays open. Named TreeAt_<kind>_g<n>: road_scatter.gd plants these every day (no clearings).

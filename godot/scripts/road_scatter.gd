@@ -55,6 +55,11 @@ func _init(road_: Node3D) -> void:
 		if kind.begins_with("pond"):
 			continue
 		for xf: Transform3D in road.props_at[kind]:
+			if kind.begins_with("tw"):   # the way into town: a gate or a string of lights stands on both sides of the road
+				for off in ([-TownWay.POST, TownWay.POST] if kind in ["twgate", "twstring"] else [0.0]):
+					var q: Vector3 = xf.origin + xf.basis.x.normalized() * off
+					_prop_marks.append([Vector2(q.x, q.z), 2.4 if off else TownWay.room(kind)])
+				continue
 			var r := 1.5 if kind.begins_with("cover") else (8.0 if kind.contains("cabin") else 3.2 * maxf(xf.basis.get_scale().x, 1.0))
 			_prop_marks.append([Vector2(xf.origin.x, xf.origin.z), r])
 
@@ -145,7 +150,7 @@ const MAPLE_GAP := 11.0    ## ...this far apart along the road, each side offset
 
 ## The maples lining the way into Maplewood Falls (build_maples.py): its last MAPLE_RUN m, or from where its heading last
 ## turned more than a few degrees if that is further out. Spots must pass ground_ok (right up to the town's edge) and stay
-## out of the town and the gas station's lot; the roadside cabins keep them back by their own marks. Call it
+## out of the town and the gas station's lot; between the homes on the way in they stand at the marks left for them. Call it
 ## before trees(): the spots are taken, so the pines and the clutter keep clear of them. Returns {kind: [Transform3D]}.
 func maples() -> Dictionary:
 	var rng := DriveSeed.rng("maples")
@@ -164,12 +169,15 @@ func maples() -> Dictionary:
 			var i := clampi(ps.bsearch(ss) - 1, 0, n - 2)
 			var c: Vector3 = (road.path[i] as Vector3).lerp(road.path[i + 1], clampf((ss - ps[i]) / maxf(ps[i + 1] - ps[i], 0.01), 0.0, 1.0))
 			var g: Vector3 = c + (road.tangent(ss) as Vector3).cross(Vector3.UP) * side * (MAPLE_LAT + rng.randf_range(-0.4, 0.6))
-			if _maple_ok(g) and not _near_placed(g.x, g.z, 2.0) and not _in_town(road, g):
+			if not (ss > TownWay.FROM and ss < TownWay.TO) and _maple_ok(g) and not _near_placed(g.x, g.z, 2.0) and not _in_town(road, g):
 				g.y = probe.height(g.x, g.z) - 0.05
 				var kind := "Maple_%d" % (1 + rng.randi() % 3)
 				out[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.1)), g))
 				_take(g.x, g.z, 2.6)
 			s += MAPLE_GAP
+	for xf: Transform3D in road.props_at.get("twmaple", []):   # the front yards' own (town_way.gd)
+		out["Maple_%d" % (1 + rng.randi() % 3)].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.05)), Vector3(xf.origin.x, probe.height(xf.origin.x, xf.origin.z) - 0.05, xf.origin.z)))
+		_take(xf.origin.x, xf.origin.z, 2.6)
 	print_verbose("maples: %d along s %.0f..%.0f (from %s to %s)" % [out.values().reduce(func(a, v): return a + v.size(), 0), s0, ps[n - 1], road.path[i0], road.path[n - 1]])
 	return out
 
