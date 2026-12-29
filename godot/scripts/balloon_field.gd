@@ -75,6 +75,7 @@ func _put(lib: Node, part: String, x: float, z: float, yaw: float) -> Node3D:
 	var n := Fair.piece(lib, part)
 	n.position = _at(x, z)
 	n.rotation.y = yaw
+	Fair.cast(n)
 	add_child(n)
 	return n
 
@@ -98,6 +99,7 @@ static func craft_of(lib: Node, kind: String) -> Dictionary:
 		sm.set_shader_parameter(k, src.get_shader_parameter(k))
 	for mi: MeshInstance3D in mis:
 		mi.set_surface_override_material(0, sm)
+	Fair.cast(craft)   # before the flame: light has no shadow
 	var flame := Fair.piece(lib, "Flame")
 	flame.visible = false
 	craft.add_child(flame)

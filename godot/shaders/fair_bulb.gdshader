@@ -17,7 +17,9 @@ void vertex() {
 
 void fragment() {
 	float wave = 0.5 + 0.5 * cos(TAU * (COLOR.a - TIME * speed));
-	ALBEDO = pow(COLOR.rgb, vec3(1.7)) * level * (1.0 - chase * wave);
+	// never below 0: at the edge of a far-off flame the blend between its colours runs past the darkest one, pow() of that is NaN, and the bloom
+	// made a white flash of that one pixel, over the whole balloon (Kevin, 2026-12-28)
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)), vec3(1.7)) * level * (1.0 - chase * wave);
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * 0.10 * length(VERTEX);
