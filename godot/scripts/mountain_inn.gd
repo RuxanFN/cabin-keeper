@@ -239,6 +239,46 @@ func _ready() -> void:
 			["cabin_road.png", Vector3(9, 2.2, 25), Vector3(0.5, 2.0, 4), 19.0],
 		]
 		add_child(cbs)
+	if "--yard-shots" in args:   # the yard's clay pieces (blender/build_clay_outside.py); --hour 13 or --night 21, --all-up for the sauna
+		$Inn/Fire.set_fire(70.0)
+		GameState.g["tutDone"] = true
+		if Wake.inst:
+			Wake.inst._power = 1.0
+		if "--hour" in args:
+			NightClock.hold = float(args[args.find("--hour") + 1])
+		var ys: Node = load("res://tools/shots.gd").new()
+		ys.dir = args[args.find("--yard-shots") + 1]
+		ys.shots = [
+			["yard_gate.png", Vector3(4.2, 1.6, 14.6), Vector3(2.3, 0.6, 11.2), 5.0],
+			["yard_fence.png", Vector3(-4.6, 1.5, 8.6), Vector3(-7.6, 0.5, 11.0), 6.0],
+			["yard_rocker.png", Vector3(-1.9, 1.5, 6.0), Vector3(-0.85, 0.65, 4.1), 7.0],
+			["yard_mat.png", Vector3(2.5, 1.6, 5.0), Vector3(2.0, 0.05, 3.5), 8.0],
+			["yard_chimes.png", Vector3(3.0, 1.95, 5.3), Vector3(3.5, 2.22, 4.55), 9.0],
+			["yard_doghouse.png", Vector3(7.4, 1.4, 3.0), Vector3(6.3, 0.5, 0.7), 10.0],
+			["yard_signpost.png", Vector3(-6.3, 1.7, -0.9), Vector3(-7.7, 1.5, -3.4), 11.0],
+			["yard_path.png", Vector3(3.4, 1.6, 11.0), Vector3(2.3, 0.0, 8.0), 12.0],
+			["yard_boulder.png", Vector3(-3.6, 1.4, 8.6), Vector3(-2.1, 0.2, 10.5), 13.0],
+			["yard_boulders.png", Vector3(-4.4, 1.6, -7.8), Vector3(-6.5, 0.2, -10.2), 14.0],
+			["yard_shrub.png", Vector3(6.9, 1.4, 4.6), Vector3(5.2, 0.4, 2.5), 15.0],
+			["yard_branch.png", Vector3(8.9, 1.2, 2.2), Vector3(9.9, 0.0, 3.2), 16.0],
+			["yard_sauna.png", Vector3(-2.9, 1.7, -5.1), Vector3(-6.0, 1.5, -6.2), 17.0],
+			["yard_sauna_side.png", Vector3(-3.6, 1.7, -9.6), Vector3(-6.4, 1.2, -6.4), 18.0],
+			["yard_firepit.png", Vector3(3.6, 1.7, -3.7), Vector3(5.9, 0.3, -5.9), 19.0],
+			["yard_sled.png", Vector3(0.9, 1.4, 8.1), Vector3(-0.35, 0.2, 6.5), 20.0],
+			["yard_wide.png", Vector3(7.6, 3.2, 16.0), Vector3(0.0, 0.8, 4.0), 21.0],
+			["yard_path_clear.png", Vector3(3.3, 1.6, 11.6), Vector3(2.3, 0.0, 8.4), 22.0, func(): $Inn/PorchSnow.clear_all()],
+			["yard_gate_open.png", Vector3(2.4, 1.7, 14.8), Vector3(2.4, 0.4, 11.0), 24.0, func():
+				$Inn/YardFence.set_process(false)
+				$Inn/YardFence.gate.rotation.y = 1.45],
+			["yard_sauna_lit.png", Vector3(-3.0, 1.7, -5.2), Vector3(-6.0, 1.5, -6.2), 26.0, func():
+				GameState.g.up["sauna"] = 1
+				GameState.n["sauna"] = true
+				GameState.n["pit"] = true
+				$Inn/Sauna.booth.want = 1.0
+				await get_tree().create_timer(3.0).timeout],
+			["yard_firepit_lit.png", Vector3(4.2, 1.5, -4.2), Vector3(5.9, 0.3, -5.9), 28.0],
+		]
+		add_child(ys)
 	if "--tree-shots" in args:   # the pines (blender/build_trees.py): the woods from the yard, the gate, behind the cabin, above, close
 		var ts: Node = load("res://tools/shots.gd").new()
 		ts.dir = args[args.find("--tree-shots") + 1]
@@ -608,7 +648,8 @@ func _check_stars() -> void:
 func _models_missing() -> String:
 	for w in [["cabin", "Item_kettle", "KettleBody", "Enamel"], ["beds", "Item_bed", "NoColCurtains", "Curtain"], ["beds", "Prop_loft", "LoftLadder", ""], ["beds", "Decor_curtains", "CurtL", "Curtain"], ["beds", "Decor_curtains", "TieL", "Valance"],
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["clay_parlour", "Decor_gramophone", "Record", ""],
-			["clay_plant", "Item_bigplant", "NoColLeaves", ""],
+			["clay_plant", "Item_bigplant", "NoColLeaves", ""], ["clay_fence", "Prop_fencerail", "FenceRailSnow", "FenceSnow"], ["clay_porch", "Prop_chimes", "Chime4", ""], ["clay_porch", "Decor_woodsled", "WoodSled", "PorchClay"],
+			["clay_sauna", "Prop_barrelsauna", "SaunaDoor", ""], ["clay_sauna", "Prop_barrelsauna", "DoorPane", "SaunaWindowClay"], ["clay_sauna", "Prop_barrelsauna", "BackPane", "SaunaWindowClay"], ["clay_sauna", "Prop_barrelsauna", "SaunaLamp", ""], ["clay_sauna", "Prop_barrelsauna", "SaunaSmoke", ""], ["clay_sauna", "Prop_barrelsauna", "SaunaSteam", ""],
 			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
 		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)

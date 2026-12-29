@@ -81,7 +81,7 @@ func _try_place(d0: float, d1: float, n: int, kind: String, s0: float, s1: float
 		i += 1
 
 
-## Juniper clumps (props.gltf Prop_shrub, build_props.py) at the wood's edge: one to three together, between the pines.
+## Juniper clumps (clay_stones.glb Prop_shrub, build_clay_outside.py) at the wood's edge: one to three together, between the pines.
 var shrubs: Array[Transform3D] = []
 
 
@@ -104,7 +104,7 @@ func _shrubs(placed: Array) -> void:
 
 
 func _plant_shrubs() -> void:
-	var lib := (load("res://assets/models/props.gltf") as PackedScene).instantiate()
+	var lib := (load("res://assets/models/clay_stones.glb") as PackedScene).instantiate()
 	var shrub := lib.find_child("Prop_shrub", true, false) as Node3D
 	for mi in shrub.find_children("*", "MeshInstance3D", true, false):
 		var rel := _rel(shrub, mi)
@@ -117,6 +117,8 @@ func _plant_shrubs() -> void:
 		var inst := MultiMeshInstance3D.new()
 		inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # MultiMesh: see PERF.md, the render thread
 		inst.name = "Shrubs"
+		ClayLook._added(mi)   # it only watches single meshes
+		inst.material_override = (mi as MeshInstance3D).get_active_material(0)
 		inst.multimesh = mm
 		add_child(inst)
 		_shrub_mms.append([mm, rel])

@@ -24,7 +24,6 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 - [ ] **Cabin, built in:** record shelf
 - [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle
 - [ ] **Cabin, kitchen:** cauldron
-- [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
 
 ## Unclear, ask Christian
