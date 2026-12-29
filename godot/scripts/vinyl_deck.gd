@@ -568,8 +568,7 @@ func _hands(disc: Transform3D) -> void:
 		_fingers.visible = t > 3.0 and on > 0.0
 		if _fingers.visible:
 			var f := _on_lift(on)
-			_fingers.transform = Transform3D(f.basis * Basis.from_scale(Vector3.ONE * MITT), f.origin)
-			(_fingers.get_meta("joints") as FpArm).stretch(0.6)   # hand, wrist and forearm in one line, its end out of the picture
+			_set_hand(_fingers, Transform3D(f.basis * Basis.from_scale(Vector3.ONE * MITT), f.origin), false)
 	var there := _ease(1.08, 1.36, t) * (1.0 - _ease(2.86, 3.0, t))
 	_right.visible = there > 0.0
 	if there > 0.0:
@@ -577,12 +576,11 @@ func _hands(disc: Transform3D) -> void:
 		_set_hand(_right, Transform3D(m.basis * Basis.from_scale(Vector3.ONE * MITT), m.origin), false)
 
 
-## The hand there, its forearm to an elbow and on to a shoulder below your eyes.
+## The hand there, its arm straight back to your shoulder.
 func _set_hand(arm: Node3D, at: Transform3D, left: bool) -> void:
 	arm.transform = at
 	var m := Vector3(-1.0 if left else 1.0, 1.0, 1.0)
 	var eyes := global_transform * _view
-	var sh := eyes * (Vector3(0.24, -0.42, 0.10) * m)
-	var pole := eyes.basis * (Vector3(0.5, -0.9, 0.1) * m)
-	var wrist := arm.global_transform * Vector3(0, 0, FpArm.WRIST)
-	(arm.get_meta("joints") as FpArm).reach(FpArm.elbow_at(wrist, sh, pole, MITT), sh)
+	var sh := eyes * (Hands.SHOULDER * m)
+	Hands.point(arm, sh)
+	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)

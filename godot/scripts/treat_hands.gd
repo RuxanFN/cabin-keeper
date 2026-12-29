@@ -51,7 +51,7 @@ static func build(hands: Hands, k: String) -> Node3D:
 			var stick := Vector3(-0.1444, 0.9895, 0)
 			part.basis = Basis(Quaternion(stick, Vector3(0.10, 0.30, -1.0).normalized()))
 			part.position = -(part.basis * (stick * 0.105))
-			work.add_child(hands._make_arm({"at": Vector3.ZERO, "dir": Vector3(0.75, -1.0, 0.0), "along": Vector3(-0.10, -0.30, 1.0), "pose": "grip", "r": 0.0135}, false))
+			work.add_child(hands._make_arm({"at": Vector3.ZERO, "dir": Vector3(0.75, -1.0, 0.0), "along": Vector3(-0.10, -0.30, 1.0), "palm_up": true, "pose": "grip", "r": 0.0135}, false))
 		"mill":   # steadied by the left hand, the right one on the knob
 			part.position = Vector3(-0.08, -0.23, 0.0)
 			part.rotation.y = 0.25

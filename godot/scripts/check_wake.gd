@@ -365,6 +365,9 @@ static func _broom(tree: SceneTree, inn: Node3D) -> String:
 		var tall := tan(deg_to_rad(h._cam.fov) * 0.5) * absf(end.z)
 		if end.z < 0.0 and absf(end.y) < tall and absf(end.x) < tall * h._cam.get_viewport().get_visible_rect().size.aspect():
 			return "the sleeve on the broom ends in the picture at %s" % end
+		var sh := h._look * (Hands.SHOULDER * Vector3(-1.0 if a == w._arm_l else 1.0, 1, 1))   # and every arm runs straight to its shoulder
+		if a.global_basis.z.angle_to(sh - a.global_position) > 0.12 or joints.get_bone_global_pose(FpArm.AT.size() - 1).basis.z.angle_to(Vector3.BACK) > 0.01:
+			return "an arm on the broom is %.2f rad off its shoulder, or bent" % a.global_basis.z.angle_to(sh - a.global_position)
 	var wet: WetPrints = NpcPrints._inst.wet
 	for i in 40:
 		wet.mark("boot", WetPrints.DOOR.x, WetPrints.DOOR.z - 0.4, 0.0)
