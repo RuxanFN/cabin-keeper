@@ -642,6 +642,7 @@ func _falls(far: Node3D) -> void:
 				var river := n.contains("River")
 				m.set_shader_parameter("kind", 1 if river else (0 if n.contains("Pool") else 2))
 				m.set_shader_parameter("grain", 3.6 if big else 1.0)
+				m.set_shader_parameter("massif_h", 185.0 if big else 0.0)   # lit with its mountain, below
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
 				if river or n.contains("Pool"):

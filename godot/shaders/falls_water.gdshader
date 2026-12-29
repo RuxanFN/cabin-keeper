@@ -8,6 +8,8 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 #include "res://shaders/run_water.gdshaderinc"
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+global uniform vec4 ck_alpen;   // xyz: where the sun is (sky.gd)
+#include "low_sun.gdshaderinc"
 #include "mist.gdshaderinc"
 uniform vec4 deep : source_color = vec4(0.08, 0.16, 0.21, 1.0);      // town_water.gdshader's
 uniform vec4 shallow : source_color = vec4(0.32, 0.46, 0.52, 1.0);
@@ -19,10 +21,13 @@ uniform vec2 land_way = vec2(1.0, 0.0);   // which way the foot runs
 uniform vec3 win = vec3(0.0);       // a pool's simulated waves (falls_spray.gd): corner x, z, metres across; 0: none, it draws its own
 uniform sampler2D sim : filter_linear, repeat_disable, hint_default_black;   // lake_sim.glsl's texel
 uniform float tick = 1.0;
+uniform float massif_h = 0.0;        // the height of the mountain it runs down, as vista.gdshader's; 0: down in the valley
 uniform float haze_k = 0.08;
 uniform float haze_max = 0.3;
 varying vec3 wp;
 varying vec2 at;     // falls: across in metres, and the seconds this water has been falling
+varying float steep; // falls: 0 lying in its bed, 1 falling
+varying float v_spec;   // SPECULAR, for light()
 varying float clump; // how thick the water is just here, -0.5..0.5
 
 vec2 fall_at(vec2 p) { return vec2(p.x / (0.62 * grain), (p.y - TIME) * 5.0 / sqrt(grain)); }
@@ -32,6 +37,9 @@ void vertex() {
 	if (kind == 2) {
 		at = vec2(UV.x * 6.0, rw_time(rw_down(UV) * 6.0));
 		clump = wq_noise(fall_at(at)).x + 0.5 * wq_noise(fall_at(at) * vec2(0.45, 0.5) + 7.7).x;
+		steep = smoothstep(0.08, 0.55, 1.0 - abs(normalize(MODEL_NORMAL_MATRIX * NORMAL).y));
+		float lip = steep * (1.0 - smoothstep(0.12, 0.45, UV2.x));   // it goes over an uneven sill, not a ruler's edge
+		VERTEX.y += lip * grain * 1.1 * (wq_noise(vec2(at.x / (1.5 * grain), 4.3)).x + 0.4 * wq_noise(vec2(at.x / (0.5 * grain), 9.1)).x);
 		VERTEX += NORMAL * clump * grain * mix(0.03, 0.42, smoothstep(0.0, 0.5, UV2.x));
 	}
 }
@@ -55,15 +63,16 @@ void fragment() {
 		// it lies like the river at the lip, then stands up: ripples across it catch the sky and the lamps
 		NORMAL_MAP = normalize(vec3(-g.x, g.y * 0.55, 1.35)) * 0.5 + 0.5;
 		col = mix(deep.rgb, shallow.rgb, clamp(0.35 + body * 0.9, 0.0, 1.0));
-		col = mix(col, shallow.rgb * 1.25, 0.62 * smoothstep(0.02, 0.45, drop));   // the air in it: falling water has no dark holes
-		float white = smoothstep(0.34, -0.10, 0.42 - drop * 0.42 - body * 0.55 - (1.0 - edge) * 0.20 * drop);
-		col = mix(col, vec3(0.80, 0.88, 0.93), white * mix(0.12, 0.88, smoothstep(0.0, 0.4, drop)));
+		float air = max(0.85 * steep, smoothstep(0.0, 0.4, drop));   // it takes in air as it goes over, not only further down
+		col = mix(col, vec3(0.34, 0.50, 0.60) * (1.0 + 0.35 * body), 0.94 * air);   // falling water has no dark holes: pale blue between the white
+		float white = smoothstep(0.34, -0.10, 0.42 - 0.12 * steep - drop * 0.42 - body * 0.55 - (1.0 - edge) * 0.20 * drop);
+		col = mix(col, vec3(0.80, 0.88, 0.93), white * mix(0.12, 0.88, air));
 		ROUGHNESS = mix(0.07, 0.42, white);
 		SPECULAR = mix(0.6, 0.35, white);
 		BACKLIGHT = vec3(0.07, 0.11, 0.15) * smoothstep(0.0, 0.3, drop);   // light comes through it from behind
 		col *= 1.0 + 0.12 * smoothstep(0.0, 0.3, drop);
 		// torn at the edges, more the further it falls
-		float tear = edge * 3.4 + body * 1.3 - 0.25 - smoothstep(0.03, 0.8, drop) * 0.75;
+		float tear = edge * 3.4 + body * 1.3 - 0.25 - 0.35 * steep - smoothstep(0.03, 0.8, drop) * 0.75;
 		alpha = smoothstep(0.0, max(fwidth(tear), 0.05), tear);   // solid, only its rim soft: see-through layers of it would show in the wrong order
 		if (alpha < 0.03) {   // clear air has no shine on it
 			discard;
@@ -108,8 +117,42 @@ void fragment() {
 		}
 	}
 	ALBEDO = col;
+	v_spec = SPECULAR;
 	ALPHA = alpha;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
-	FOG = misted(vec4(fogc, min(1.0 - exp(-k * k), haze_max)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
+	float feet = massif_h > 0.0 ? 0.3 * (1.0 - smoothstep(26.0, 60.0, wp.y)) : 0.0;   // the haze at its mountain's feet (vista.gdshader, mountain_road.gd foot_lo, foot_hi)
+	FOG = misted(vec4(fogc, max(min(1.0 - exp(-k * k), haze_max), feet)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
+}
+
+// Lit as the rock it runs down (vista.gdshader light()): no shadow reaches this far, so in full evening sun its white went tan on a blue mountain.
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float l = max(nl, 0.0);
+	float shade = ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		shade *= massif_h > 0.0 ? ridge_shadow(wp.y / massif_h) : mix(1.0, 0.2, low_sun());
+	}
+	vec3 k = vec3(l);
+	if (kind == 2 && LIGHT_IS_DIRECTIONAL) {   // white water scatters light through itself: a soft terminator, cool on the shady side
+		float day = smoothstep(0.1, 0.4, ck_alpen.y);
+		float ramp = smoothstep(mix(-0.12, 0.1, day), mix(0.42, 0.85, day), nl);
+		k = mix(0.38, 1.0, ramp) * mix(mix(vec3(0.62, 0.76, 1.16), vec3(0.68, 0.84, 1.14), day), vec3(1.0), ramp);
+	}
+	vec3 sun = LIGHT_COLOR;
+	if (kind == 2 && LIGHT_IS_DIRECTIONAL) {   // white water takes half its light from the sky: never tan under a red sun, nor black where the sun has gone
+		vec3 sky = vec3(dot(sun, vec3(0.3, 0.59, 0.11))) * vec3(0.84, 0.90, 1.08);
+		sun = mix(sun, sky, 0.5 * low_sun());
+		DIFFUSE_LIGHT += sky * ATTENUATION * 0.3 * (1.0 - shade / max(ATTENUATION, 1e-4)) / PI;
+	}
+	DIFFUSE_LIGHT += sun * shade * (k + BACKLIGHT * (1.0 - l)) / PI;
+	// Godot's own highlight (GGX), which a light() of our own replaces
+	vec3 h = normalize(VIEW + LIGHT);
+	float nv = max(dot(NORMAL, VIEW), 1e-4);
+	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float a = ROUGHNESS * ROUGHNESS;
+	float d = a / max(1.0 - nh * nh + nh * nh * a * a, 1e-7);
+	float f0 = 0.16 * v_spec * v_spec;
+	float f = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(LIGHT, h), 0.0, 1.0), 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * shade * SPECULAR_AMOUNT * l * d * d / PI * f * 0.5 / max(mix(2.0 * l * nv, l + nv, a), 1e-4);
 }
