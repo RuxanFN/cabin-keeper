@@ -709,7 +709,10 @@ func _sweep(dt: float) -> void:
 		var at: Vector3 = _held.global_transform * Vector3(0, a[1], 0)
 		h._aim_arm(a[0], (a[0].get_parent() as Node3D).global_transform.affine_inverse() * at, (a[0].get_parent() as Node3D).global_basis.inverse() * (a[2] - at),
 			(a[0].get_parent() as Node3D).global_basis.inverse() * _held.global_basis.y, false, Hands.ARM_SCALE, null)
-		h.sleeve(a[0])
+		if not a[0].has_node(^"Joints"):
+			FpArm.make(a[0])
+		var pole := Vector3(0.7 * signf(a[2].x), -0.7, 0.0)   # square to the broom at the hand, the arm bends back to its shoulder: straight, the left one was a pole across the picture
+		(a[0].get_node(^"Joints") as FpArm).reach(FpArm.elbow_at(a[0].global_transform * Vector3(0, 0, FpArm.WRIST), a[2], pole, Hands.ARM_SCALE), a[2], true)
 	if on_it:   # not while a push plays out after you let go, or it would swallow your next click
 		GameState.n["clickUsed"] = true
 	var down := _work > 0.9 and _stroke > DOWN.x * 0.5 and _stroke < DOWN.y and _high < 0.05
