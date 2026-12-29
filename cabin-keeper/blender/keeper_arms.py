@@ -11,6 +11,7 @@ Two keepers, each in four poses:
   'cradle': open and cupped round something soft and round under the palm, the thumb spread along it (Biscuit, carried:
           build_cat_arms.py writes these on their own, and the next two)
   'log': the fist opened to go round a piece of split firewood
+  'round3' .. 'round13': closed round a handle that many mm thick to its middle (mitt_round): every tool, lantern, cup and wheel
   'pinch', 'clamp': a matchstick between the tips of pocket and thumb, and a matchbox under the one and over the other
 
 Frame (kept from the old arms, the game depends on it): origin at the middle of the hand, fingers toward +Y, the
@@ -26,7 +27,7 @@ attribute with soft variation and darker creases so nothing reads as flat plasti
 """
 import bpy, bmesh, math
 import numpy as np
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 
 
 # ------------------------------------------------------------------ lofting
@@ -408,27 +409,57 @@ def mitt_grip(w, C=(.004, -.018), R=.0168):
             {'p': (.020 * w, C[0] - .003, C[1] + .002), 'w': R * .95 * w, 'tu': R * .95 * w, 'td': R * .95 * w, 'e': 2.2}]
     return body, (.006 * w, .008 * w), thumb, (.006 * w, .0075 * w), fill
 
+def thumb_curl(w, cy, cz, q, x1, long=.033):
+    """A thumb off the heel and round the near side of what is held, whose middle is (cy, cz): one spiral, closing in evenly to `q` from the
+    middle, `long` m from root to tip whatever the handle, as on the open mitten: it lies on the near side, not round underneath. No straight run and then a corner (Christian, 2026-12-29: a smooth curve, not an L)."""
+    y0, z0 = -.040 - cy, -.007 - cz; q0 = math.hypot(y0, z0); a0 = math.atan2(-y0, z0); a1 = a0 + long / (q0 * .3 + q * .7)
+    keys = []; n = 7
+    for i in range(n):
+        t = i / (n - 1); e = 1 - (1 - t) ** 2.4; a = a0 + (a1 - a0) * t; u = q0 + (q - q0) * e
+        keys.append({'p': (-.010 + (x1 + .010) * e + .003 * t * t, cy - math.sin(a) * u, cz + math.cos(a) * u),
+                     'w': (.0138 - .0036 * t) * w, 'tu': (.0126 - .0034 * t) * w, 'td': (.0118 - .0030 * t) * w, 'e': 2.0})
+    return keys
+
 def mitt_log(w):
     """Closed tight round a piece of split firewood along X: palm on its bark, the pocket over its far edge and the tip just down on its
     face, the thumb round the near edge. No longer than the open mitten (mitt_flat), only bent: the wood (.027 across the palm, .021 thick,
     its middle at y .0015, z -.021) fills the hollow (godot/scripts/log_toss.gd CUP)."""
     body = [{'p': (0, -.058, -.004), 'w': .0255 * w, 'tu': .0215 * w, 'td': .0205 * w, 'e': 2.0},
             {'p': (0, -.040, -.001), 'w': .0268 * w, 'tu': .0190 * w, 'td': .0170 * w, 'e': 2.1},
-            {'p': (-.0005, -.019, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0138 * w, 'e': 2.4},
+            {'p': (-.0005, -.021, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0185 * w, 'e': 2.4},
             {'p': (-.001, .002, .001), 'w': .0324 * w, 'tu': .0150 * w, 'td': .0126 * w, 'e': 2.55},
             {'p': (-.0015, .0165, -.0045), 'w': .0318 * w, 'tu': .0138 * w, 'td': .0108 * w, 'e': 2.6},
             {'p': (-.002, .0245, -.0155), 'w': .0308 * w, 'tu': .0128 * w, 'td': .0104 * w, 'e': 2.6},
             {'p': (-.002, .0240, -.0285), 'w': .0296 * w, 'tu': .0120 * w, 'td': .0100 * w, 'e': 2.5},
             {'p': (-.0015, .0125, -.0390), 'w': .0272 * w, 'tu': .0110 * w, 'td': .0096 * w, 'e': 2.3}]
-    thumb = [{'p': (-.010, -.038, -.008), 'w': .0138 * w, 'tu': .0126 * w, 'td': .0118 * w, 'e': 2.0},
-             {'p': (-.023, -.029, -.017), 'w': .0126 * w, 'tu': .0112 * w, 'td': .0106 * w, 'e': 2.0},
-             {'p': (-.028, -.0220, -.0285), 'w': .0116 * w, 'tu': .0104 * w, 'td': .0100 * w, 'e': 2.0},
-             {'p': (-.0265, -.0135, -.0380), 'w': .0108 * w, 'tu': .0098 * w, 'td': .0094 * w, 'e': 2.0},
-             {'p': (-.0235, -.0060, -.0405), 'w': .0100 * w, 'tu': .0092 * w, 'td': .0088 * w, 'e': 2.0}]
+    thumb = thumb_curl(w, .0015, -.021, .0236, -.0275)
     return body, (.006 * w, .0125 * w), thumb, (.006 * w, .0092 * w), []
 
+def round_cup(r):
+    """The middle of the handle a mitt_round closes on, as (y, z): Hands.cup says the same in the game's axes."""
+    return .002, -.0125 - r
+
+def mitt_round(w, r):
+    """Closed round a handle of radius `r` along X: the palm on it, the pocket on over the far side and under, no longer than the open mitten
+    (REACH), only bent. On a thin handle the tip comes round to the palm. The thumb curls down over the near side."""
+    cy, cz = round_cup(r); REACH = .054; SKIN = .0108
+    R = r + SKIN * w                                       # the middle of the mitten's thickness, round the handle
+    turn = min(REACH / R, math.radians(205 if r < .005 else 215))   # how far round the pocket's last key is, from straight over the handle
+    def at(a, q=R): return (cy + math.sin(a) * q, cz + math.cos(a) * q)   # a: from over the handle, on toward the fingertips
+    def key(yz, x, wd, tu, td, e): return {'p': (x, yz[0], yz[1]), 'w': wd * w, 'tu': tu * w, 'td': td * w, 'e': e}
+    top = at(0, r + .0128 * w)
+    body = [key((-.058, -.004), 0, .0255, .0215, .0205, 2.0),
+            key((-.040, -.002), 0, .0268, .0190, .0186, 2.1),
+            key((-.022, top[1] * .5), -.0005, .0308, .0166, .0162 + min(.0060, r * .6), 2.4),   # the heel comes down behind the handle
+            key(top, -.001, .0322, .0148, .0124, 2.55)]
+    N = 5
+    for i in range(1, N + 1):
+        t = i / N; body.append(key(at(turn * t, R - .0010 * t), -.001 - .001 * math.sin(math.pi * t), .0320 - .0050 * t ** 1.5, .0140 - .0028 * t, .0106 - .0010 * t, 2.6 - .3 * t))
+    thumb = thumb_curl(w, cy, cz, r + .0105 * w, -.0280)
+    return body, (.006 * w, .0110 * w), thumb, (.006 * w, .0088 * w), []
+
 def mitten(name, w, m, pose, leather, seed=0):
-    body, bcap, thumb, tcap, fill = {'grip': mitt_grip, 'flat': mitt_flat, 'book': mitt_book, 'cradle': mitt_cradle, 'log': mitt_log, 'pinch': mitt_pinch, 'clamp': lambda w: mitt_pinch(w, 1.0)}[pose](w)
+    body, bcap, thumb, tcap, fill = {'grip': mitt_grip, 'flat': mitt_flat, 'book': mitt_book, 'cradle': mitt_cradle, 'log': mitt_log, 'pinch': mitt_pinch, 'clamp': lambda w: mitt_pinch(w, 1.0)}.get(pose, lambda w: mitt_round(w, int(pose[5:]) / 1000))(w)
     parts = [loft(name + 'B', body, n=48, ring=32, caps=bcap, u_rep=6, v_len=.022),
              loft(name + 'T', thumb, n=24, ring=20, caps=tcap, u_rep=2, v_len=.022, up=(.3, 0, 1))]
     if fill: parts.append(loft(name + 'F', fill, n=6, ring=16, caps=(.007, .007), up=(0, 0, 1)))
@@ -448,15 +479,25 @@ M['MittRibF'] = arm_mat('MittRibRed', 0x9E3B31, .96, 'knit', .5)
 M['MittM'] = mat('MittLeather', 0x5C3B28, .55)
 M['MittRibM'] = arm_mat('MittRibDark', 0x3E2A22, .96, 'knit', .5)
 
+SLEEVES = {}
+ROUNDS = (3, 6, 9, 11, 13, 17, 22)   # mm, on the arm's own scale (Hands.ROUNDS)
+
 def make_arm(name, x, fem, pose):
     root = item(name, x)
     w = .92 if fem else 1.0
-    seed = (1 if fem else 2) + {'grip': 0, 'flat': 10, 'book': 20, 'cradle': 30, 'pinch': 40, 'clamp': 50, 'log': 60}[pose]
-    if fem:
+    seed = (1 if fem else 2) + {'grip': 0, 'flat': 10, 'book': 20, 'cradle': 30, 'pinch': 40, 'clamp': 50, 'log': 60}.get(pose, 70)
+    if pose.startswith('round') and fem in SLEEVES:   # the same sleeve for every size, kept once in the file
+        parts = []
+        for o in SLEEVES[fem]: q = o.copy(); q.name = name + o.name[len(o['of']):]; bpy.context.scene.collection.objects.link(q); q.parent = None; q.matrix_world = Matrix(); parts.append(q)
+        mt, body = mitten(name, w, M['MittF' if fem else 'MittM'], pose, not fem, seed); parts.append(mt)
+    elif fem:
         parts = [sleeve(name, w, M['SleeveF'], seed), cuff(name, w, M['CuffF'], M['CuffStripeF'], seed), mitt_wrist(name, w, M['MittRibF'], seed)]
         mt, body = mitten(name, w, M['MittF'], pose, False, seed); parts.append(mt)
     else:
         parts = [sleeve(name, w, M['SleeveM'], seed, wool=True), cuff(name, w, M['CuffM'], None, seed), mitt_wrist(name, w, M['MittRibM'], seed)]
         mt, body = mitten(name, w, M['MittM'], pose, True, seed); parts.append(mt)
     for p in parts: put(place(p, x), root)
+    if pose.startswith('round') and fem not in SLEEVES:
+        SLEEVES[fem] = parts[:-1]
+        for o in parts[:-1]: o['of'] = name
     return root

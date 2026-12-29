@@ -28,7 +28,8 @@ const SHIN := 0.34
 const FOLLOW := 0.45             ## share of the wheel's turn the mittens go round with; the rest the rim slides through them (push-pull)
 const GRIP_ARC := Vector2(26.0, 154.0)   ## degrees: the mittens stay on the rim's top arc, clear of the spokes at three and nine
 const WRIST := 0.55              ## the rim runs straight along the fist's handle axis; the forearm points at the elbow as far as that allows
-const FIST := Vector3(0, -0.018, -0.004)   ## where the handle runs through the grip mitten (keeper_arms.mitt_grip C), arm-local at scale 1
+const RIM_T := 0.016             ## and its tube (car_cabin.py)
+const FIST := Vector3(0, -0.0295, -0.002)   ## where the rim runs through the mitten made to it (Hands "cup", keeper_arms.py round_cup(.017)), arm-local at scale 1
 const PAT_AT := Vector3(-0.13, 0.33, -0.08)   ## car space, over Biscuit: where the hand pats her
 const ARM_K := 0.92              ## a slim forearm in the car (on foot they are 1.7 in the view layer; at 1.15 the sleeves filled the windscreen)
 const SPEED_SWEEP := -4.712389   ## rad (270 degrees clockwise) from 0 to DIAL_MPH
@@ -245,7 +246,7 @@ func build_arms(p: Node3D) -> void:
 		return
 	_hands = p.hands
 	for i in 2:
-		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": ARM_K}, i == 0)
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": ARM_K, "r": RIM_T}, i == 0)
 		if a == null:
 			return
 		for mi in a.find_children("*", "MeshInstance3D", true, false):

@@ -1,7 +1,7 @@
 """
 The keeper's arms for carrying Biscuit in the Godot 2.0 game (godot/scripts/cat.gd, `_arms_step`): keeper_arms.py's 'cradle' mittens; and for
 striking a match (match_strike.gd), its 'pinch' and 'clamp'; and for firewood
-(log_toss.gd), its 'log'.
+(log_toss.gd), its 'log'; and its 'round' fists, one for each thickness of handle (hands.gd ROUNDS).
 
   blender.exe -b --factory-startup --python build_cat_arms.py -- [<out_dir>] [--preview <preview_dir>]
 
@@ -27,6 +27,8 @@ make_arm('Item_arm_f_cradle', 0, True, 'cradle')
 make_arm('Item_arm_m_cradle', .3, False, 'cradle')
 for i, pose in enumerate(('pinch', 'clamp', 'log')):
     make_arm('Item_arm_f_' + pose, .6 + .6 * i, True, pose); make_arm('Item_arm_m_' + pose, .9 + .6 * i, False, pose)
+for i, r in enumerate(ROUNDS):
+    for k, fem in (('f', True), ('m', False)): make_arm('Item_arm_%s_round%d' % (k, r), 2.4 + .6 * i + .3 * (not fem), fem, 'round%d' % r)
 
 if PREVIEW:
     sc = bpy.context.scene

@@ -31,6 +31,7 @@ var keep := false       ## the hand stays on it at the end: `put` gets how it wa
 var at := Vector3.ZERO  ## where on the thing the hand closes, in its own space, ...
 var along := Vector3.RIGHT   ## ... and what runs across the palm there
 var pose := "grip"
+var r := 0.0155           ## m a fist's handle is thick there, to its middle
 var tip = null           ## where in the hand's own space it holds: between finger and thumb (null: the palm)
 var clear := false       ## what you hold already is lowered out of the way meanwhile
 var steady = null        ## the way the forearm runs, all the way (null: to the shoulder): neither it nor the hand turns, whatever the thing does
@@ -81,7 +82,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(model)
 	model.visible = false
-	arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose}, left)
+	arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose, "r": r}, left)
 	add_child(arm)
 	_process(0.0)
 	if was != null:

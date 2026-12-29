@@ -278,9 +278,9 @@ func _build() -> void:
 	_arms.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cook.pot.add_child(_arms)
 	_arms.global_transform = Transform3D.IDENTITY
-	_hold_arm = _arm("grip", true)
+	_hold_arm = _arm("grip", true, 0.0135)
 	_brush = _arm("flat", false)
-	_pour_arm = _arm("grip", false)
+	_pour_arm = _arm("grip", false, 0.007)
 	var glow := OmniLight3D.new()   # a hand's breadth from the flames the hearth's own light burns wool white: this stands in for it
 	glow.light_cull_mask = Fire.SNOW_LAYER
 	glow.light_color = Color(1.0, 0.72, 0.45)
@@ -305,9 +305,9 @@ func _build() -> void:
 
 
 ## An arm with its joints, waiting out of sight.
-func _arm(pose: String, left_side: bool) -> Node3D:
+func _arm(pose: String, left_side: bool, r := 0.0) -> Node3D:
 	var h := cook._hands()
-	var a: Node3D = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose}, left_side) if h else null
+	var a: Node3D = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose, "r": r}, left_side) if h else null
 	if a:
 		a.set_meta("joints", FpArm.make(a))
 		a.visible = false
@@ -426,7 +426,7 @@ func _step_tip(dt: float) -> void:
 				q.node.rotation.y = q.yaw
 		var g := _board.global_transform
 		if jug == "":
-			_reach(_hold_arm, g * Vector3(-0.235, 0.004, 0.0), g.basis.z.normalized(), Vector3.ZERO, g.basis.y)
+			_reach(_hold_arm, g * Vector3(-0.232, 0.010, 0.0), g.basis.z.normalized(), Vector3.ZERO, g.basis.y)
 			var to := Vector3(hand.x - 0.030, TOP + 0.042 + (_lift + smoothstep(-0.08, -0.15, hand.x)) * 0.030, hand.y + 0.03)
 			_at = _at.lerp(to, 1.0 - exp(-dt * 30.0)) if tip.k > 0.05 else to
 			_reach(_brush, g * _at, g.basis.x.normalized(), g.basis.z.normalized() * 1.1, g.basis.y)

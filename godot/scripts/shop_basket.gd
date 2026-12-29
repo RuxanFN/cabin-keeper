@@ -243,8 +243,8 @@ func _build(h: Hands) -> Node3D:
 
 
 ## The left hand on the handle of what hangs in `g`.
-static func left_arm(h: Hands, g: Node3D) -> void:
-	var S := {"part": "HandleCore", "top": true, "shoulder": Hands.SHOULDER_L}
+static func left_arm(h: Hands, g: Node3D, r := 0.0128) -> void:
+	var S := {"part": "HandleCore", "top": true, "r": r, "shoulder": Hands.SHOULDER_L}
 	var spec := h._seat_spec(g, g, S)
 	if not spec.is_empty():
 		var arm := h._make_arm(spec, true)
@@ -607,7 +607,7 @@ static func hold_bag(h: Hands) -> Node3D:
 	o.name = "Bag"
 	o.position = BAG_HOLD
 	g.add_child(o)
-	left_arm(h, g)
+	left_arm(h, g, 0.0075)
 	return g
 
 
@@ -668,7 +668,7 @@ static func unpack() -> void:
 	var held := h.held.get_node("Bag") as Node3D
 	# it comes up over the rim to meet the hand, which has it by its right side with the arm straight up from below: down in the bag the arm would come through the paper
 	var grip: Dictionary = {"flour": {"at": Vector3(0.07, 0.17, 0.0)}, "oats": {"at": Vector3(0.066, 0.15, 0.0)}, "potatoes": {"at": Vector3(0.07, 0.06, 0.0)},
-		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD, "pose": "grip"}}[k]
+		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD, "pose": "grip", "r": 0.02}}[k]
 	var up := Transform3D(Basis.IDENTITY, {"flour": Vector3(0.128, 0.15, 0), "oats": Vector3(0, 0.15, 0), "potatoes": Vector3(0.06, 0.24, -0.03), "carrots": Vector3(0, 0.06, 0)}[k])
 	var peek := held.get_node(NodePath(k)) as Node3D
 	peek.create_tween().tween_property(peek, "transform", up * in_bag(k), 0.3).set_trans(Tween.TRANS_SINE)
