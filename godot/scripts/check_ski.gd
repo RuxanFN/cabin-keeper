@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road)]:
 		if OS.get_environment("SKI_PART") not in ["", part.get_method()]:   # one by itself, while working on it
 			continue
 		var why = await part.call()
@@ -892,6 +892,49 @@ static func _pay() -> String:
 	if kept.won != SkiHill.book().won:
 		return "the ski prizes come back from a save as %s" % [kept.won]
 	return ""
+
+## The slope lamps: not there until bought, then along the whole run, off it, on the snow, and lit only after dark while the hill is open.
+static func _lamps(road: Node3D) -> String:
+	var hill: SkiHill = road.ski
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true, "down": 1}, true)
+	hill.reset()
+	hill._fresh = false
+	if hill.slope_lamps.any(func(l): return l.node.visible):
+		return "the slope lamps stand there before they are bought"
+	SkiHill.book()["lamps"] = true
+	hill.reset()
+	var ls: Array = hill.slope_lamps
+	if ls.size() < 7:
+		return "only %d slope lamps" % ls.size()
+	var hold := NightClock.hold
+	var why := ""
+	for w in [[12.0, "", false], [21.0, "", true], [0.5, "", false], [21.0, "blizzard", false]]:
+		NightClock.hold = w[0]
+		GameState.n.event = w[1]
+		hill.lift.speed = 0.0   # run down after closing
+		hill._process(0.0)
+		for l in ls:
+			if not l.node.visible or l.light.visible != w[2]:
+				why = "a slope lamp at %.1f in '%s' is lit: %s" % [w[0], w[1], l.light.visible]
+	NightClock.hold = hold
+	GameState.n.event = ""
+	var last := -4.0
+	for l in ls:
+		var p: Vector3 = l.node.position
+		var h := _ground(road, p.x, p.z)
+		var off := SkiLine.off_run(p.x, p.z)
+		if absf(p.y - h) > 0.12:
+			return "the slope lamp at %.0v stands %.2f m off the snow" % [p, p.y - h]
+		if off < SkiRun.SIDE + 1.2 or off > 11.0 or SkiLine.near(p.x, p.z) < 4.0:
+			return "the slope lamp at %.0v is %.1f m from the run's middle, %.1f from the cable" % [p, off, SkiLine.near(p.x, p.z)]
+		if l.l - last > 30.0:
+			return "no slope lamp between %.0f and %.0f m along" % [last, l.l]
+		last = l.l
+	if SkiRun.length() - SkiRun.RUNOUT - last > 26.0:
+		return "the run's last %.0f m have no lamp" % (SkiRun.length() - last)
+	return why
+
 
 ## Part 3's money and hours: tickets each morning, the slope lamps, the night trophy, and skiers at the inn.
 static func _life_rules() -> String:

@@ -61,6 +61,7 @@ var _fire: OmniLight3D
 var _flames: Node3D
 var _smoke: Node3D
 var _fences: Array[MultiMeshInstance3D] = []
+var slope_lamps: Array[Dictionary] = []   ## node, mat, light, l (m along the run): bought (LAMPS)
 var _t := 0.0
 const CATCH := 5.0                     ## s: when the motor catches
 var _begun := -1.0                     ## s since the lever was thrown for the first time
@@ -174,6 +175,7 @@ func build(sc: RoadScatter, the_models: Node, roadside: PackedScene) -> void:
 	add_child(run)
 	var slope: Node = models.SKI.slope.instantiate()
 	run.build(slope, yard, sc, self)
+	_slope_lamps(slope, high, sc)
 	slope.free()
 	_trees(high, sc)
 	for n in [lib, halls, yard, side]:
@@ -390,6 +392,50 @@ func _top(lib: Node, halls: Node, side: Node, line: SkiLine, high: Callable) -> 
 		_fence(_beside(g), halls, high)
 
 
+## Down both sides by turns, outside the fence, each reaching its shade in over it.
+func _slope_lamps(slope: Node, high: Callable, sc: RoadScatter) -> void:
+	var g := 1.0
+	var l := 10.0
+	while l < SkiRun.length() - SkiRun.RUNOUT:
+		var p := Vector2.INF
+		for q in [[g, 0.0], [-g, 0.0], [g, 4.0], [-g, 4.0]]:   # a bend's inside or the cable is in the way: across from it, or a little on
+			var c := SkiRun.along(l + q[1], q[0] * 9.0)
+			if SkiLine.off_run(c.x, c.y) > 8.6 and SkiLine.near(c.x, c.y) > 4.4 and off_lot(c.x, c.y) > -26.0:
+				p = c
+				g = -q[0]
+				l += q[1]
+				break
+		if p != Vector2.INF:
+			var way := SkiRun.along(l) - p
+			var n := _put(slope.get_node("SlopeLamp"), Transform3D(Basis(Vector3.UP, atan2(way.x, way.y)), _at(p, high)))
+			var glass := slope.get_node("SlopeGlass").duplicate() as MeshInstance3D
+			n.add_child(glass)
+			var m := ShaderMaterial.new()
+			m.shader = Fair.BULB
+			m.set_shader_parameter("chase", 0.0)
+			glass.material_override = m
+			glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var o := OmniLight3D.new()
+			o.position = Vector3(0, 3.7, 1.5)
+			o.light_color = Color(1.0, 0.80, 0.54)
+			o.omni_range = 17.0
+			o.distance_fade_enabled = true
+			o.distance_fade_begin = PerfTune.FAR
+			o.distance_fade_length = PerfTune.FAR
+			n.add_child(o)
+			slope_lamps.append({"node": n, "mat": m, "light": o, "l": l})
+			sc._take(p.x, p.y, 1.5)
+		l += 21.0
+
+
+## There once they are bought.
+func _stand_lamps() -> void:
+	for l in slope_lamps:
+		l.node.visible = lit()
+		for b in l.node.find_children("*", "StaticBody3D", true, false):
+			b.collision_layer = 1 if lit() else 0
+
+
 func _at(p: Vector2, high: Callable) -> Vector3:
 	return Vector3(p.x, high.call(p.x, p.y), p.y)
 
@@ -570,6 +616,7 @@ func reset() -> void:
 			l.on = lift.going
 	_throw(b.runs)
 	_alive(b.runs)
+	_stand_lamps()
 	run.reset()
 
 
@@ -765,6 +812,11 @@ func _process(dt: float) -> void:
 	for l in _lights:
 		l[0].light_energy = l[1] * dusk if live else 0.0
 		l[0].visible = l[0].light_energy > 0.01
+	var on := dusk if lit() and (lift.speed > 0.0 or running()) else 0.0
+	for l in slope_lamps:
+		l.mat.set_shader_parameter("level", 0.05 + on)
+		l.light.light_energy = 3.2 * on
+		l.light.visible = on > 0.01
 	_fire.light_energy = lerpf(2.0, 5.0, dusk) * (1.0 + 0.16 * sin(_t * 7.3) + 0.1 * sin(_t * 17.1)) if live else 0.0
 	_fire.visible = live
 
