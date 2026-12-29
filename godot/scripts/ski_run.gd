@@ -21,6 +21,8 @@ const HAT := 5.0             ## s under it: the hat
 const STAR := 3              ## coins
 const EYE := 1.5
 const ARM_K := 0.92          ## the first-person sleeve and mitten, as in the car
+const GRIP_R := 0.0145   ## m: the pole's grip where the mitten closes (build_skihill.py `pole`)
+const WRIST := 0.5       ## how far the wrist bends, so the forearm points at the elbow though the pole trails (0 square to the pole)
 const UPPER := 0.34          ## m shoulder to elbow
 const TURN := 1.55           ## rad/s the skis come round
 const GRIP := 4.5            ## how fast the slide follows the skis
@@ -300,7 +302,7 @@ func begin(p: CharacterBody3D) -> void:
 			_sitter.person.skin.fingers[i].rotation.z = -1.25 if i == 0 else 1.25
 	for i in 2:
 		var g := -1.0 if i == 0 else 1.0
-		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(g * 0.31, 1.0, -0.5), "dir": Vector3.BACK, "scale": ARM_K}, i == 0)
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(g * 0.31, 1.0, -0.5), "dir": Vector3.BACK, "scale": ARM_K, "r": GRIP_R}, i == 0)
 		if a:
 			_skier.add_child(a)
 			_arms.append(a)
@@ -627,7 +629,7 @@ func _pose(dt: float) -> void:
 		var wedge := g * 0.17 * _wedge   # braking: tips in, heels out
 		_skis[i].transform = Transform3D(Basis(Vector3.UP, wedge) * Basis(Vector3.BACK, _tilt + lean * 0.22 + wedge * 0.5), Vector3(g * (0.16 + 0.04 * _wedge), g * 0.16 * tan(_tilt), -0.05 * in_turn))
 		var hand := Vector3(g * (0.33 - 0.10 * _low + 0.12 * _reach), (1.16 if own else 1.10) + (0.0 if own else -0.13) * _low - 0.26 * push + 0.05 * ahead - 0.04 * in_turn - _dip + 0.12 * _reach + breath, -0.60 - 0.04 * in_turn + 0.52 * push - 0.06 * ahead)
-		var back := 0.42 + 0.75 * _low + 0.62 * push - 0.40 * ahead - 0.30 * in_turn + 0.25 * _reach   # the shafts trail behind you
+		var back := (0.30 if own else 0.42) + (0.25 if own else 0.75) * _low + 0.62 * push - 0.40 * ahead - 0.30 * in_turn + 0.25 * _reach   # the shafts trail behind you
 		_hands[i] = hand if dt == 0.0 else (_hands[i] as Vector3).lerp(hand, 1.0 - exp(-dt * 12.0))
 		_backs[i] = back if dt == 0.0 else lerpf(_backs[i], back, 1.0 - exp(-dt * 12.0))
 		hand = _hands[i]
@@ -647,7 +649,7 @@ func _pose(dt: float) -> void:
 	_spray.position = Vector3(signf(-lean) * 0.2, 0.05, 0.35)
 
 
-## Your arm from the coat's shoulder to the mitten at `hand` on a pole along `shaft`: the elbow hangs down and out, the sleeve runs
+## Your arm from the coat's shoulder to the mitten at `hand` on a pole along `shaft`: the elbow is held out, the sleeve runs
 ## back to it, the coat's upper arm to the sleeve (car_cockpit.gd does the same at the wheel).
 func _own_arm(i: int, hand: Vector3, shaft: Vector3) -> void:
 	var from := _skier.to_local(_sitter.torso.to_global(_shoulders[i]))
@@ -656,9 +658,11 @@ func _own_arm(i: int, hand: Vector3, shaft: Vector3) -> void:
 	var n := d.normalized()
 	var l := clampf(d.length(), 0.05, UPPER + fore - 0.002)
 	var a := (UPPER * UPPER - fore * fore + l * l) / (2.0 * l)
-	var out := Vector3(-0.5 if i == 0 else 0.5, -1.0, 0.0)
+	var out := Vector3(-1.0 if i == 0 else 1.0, -0.25, 0.0)   # wide, as skiers hold them: the forearm lies across the pole, not along it
 	var elbow := from + n * a + (out - n * out.dot(n)).normalized() * sqrt(maxf(UPPER * UPPER - a * a, 0.0))
-	_keeper.hands._aim_arm(_arms[i], hand, elbow - hand, shaft, false, ARM_K, null)
+	var k := Vector3(-ARM_K if i == 0 else ARM_K, ARM_K, ARM_K)   # the left arm is a mirror
+	_arms[i].basis = Basis(Quaternion(Hands._grip_frame(-shaft if i == 0 else shaft, elbow - hand, WRIST))) * Basis.from_scale(k)
+	_arms[i].position = hand - _arms[i].basis * (_arms[i].get_meta("cup") as Vector3)
 	var end: Vector3 = _arms[i].transform * Vector3(0, 0, CarCockpit.FORE)
 	var rest: Vector3 = _sitter.elbows[i].position
 	var b := CarCockpit._arm_frame(end - from, Vector3.LEFT) * CarCockpit._arm_frame(rest, Vector3.RIGHT).inverse()
