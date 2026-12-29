@@ -3,8 +3,8 @@ extends Node
 ## peddler's 40% off), refuses a locked, owned or too dear one, shows its prop in the inn and moves its number. Called by
 ## main.gd; run() returns "" or why it failed. It puts the keeper's coins and upgrades back as it found them.
 
-const COUNT := 48   ## 1.0 has 41: the ice-fishing hut is not in 2.0, five for the treats (treats.gd) and three soups are new
-const PRICE_SUM := 2405   ## 1.0's UPGRADES added up (2130) less the ice hut (90), the treats (205) and the three new soups (160)
+const COUNT := 49   ## 1.0 has 41: the ice-fishing hut is not in 2.0, five for the treats (treats.gd) and three soups and the lamps are new
+const PRICE_SUM := 2450   ## 1.0's UPGRADES added up (2130) less the ice hut (90), the treats (205) and the three new soups (160), and the lamps (45)
 
 
 func run(host: Node, _player: Node3D, inn: Node3D) -> String:
@@ -35,7 +35,7 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	for u in UpgradesData.UPGRADES:
 		sum += int(u.cost)
 	if sum != PRICE_SUM:
-		return "the upgrade prices add up to %d, 1.0's to %d" % [sum, PRICE_SUM]
+		return "the upgrade prices add up to %d, not %d" % [sum, PRICE_SUM]
 	for u in UpgradesData.UPGRADES:
 		if not ResourceLoader.exists("res://assets/px/%s.png" % UpgradeBoard.icon_of(u.id)):
 			return "the shop has no icon for %s" % u.id

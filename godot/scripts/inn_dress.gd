@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
 const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
 const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
@@ -72,12 +72,15 @@ const PLACES := [
 	["inside:In_ruground", Vector3(3.36, 0, 2.38), 0.0, U * 0.95, "", false],
 	# small upgrades, each in a place kept free for it
 	["decor:Decor_spices", Vector3(-3.94, 1.30, -1.36), PI / 2, U, "spices", false],   # over the tap
-	["decor:Decor_books", Vector3(2.72, 1.50, -2.945), 0.0, U, "nookquiet", false],   # over Biscuit's bed, a step from the armchair
+	["decor:Decor_books", Vector3(3.60, 1.75, -2.945), 0.0, U, "nookquiet", false],   # over the gramophone, beside the record shelf
 	["decor:Decor_plantTall", Vector3(-3.58, 0, 2.58), 0.6, U * 0.9, "plants", false],
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.88), -PI / 2, U * 0.8, "paintings", false],
-	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.87), PI / 2, U * 0.72, "paintings", false],
+	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.82), PI / 2, U * 0.72, "paintings", false],
 	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
+	["lamps:Lamp_globe", Vector3(-3.30, 0, 1.90), 0.0, U, "lamps", false],
+	["lamps:Lamp_cottage", Vector3(3.88, 1.11, -1.9), -PI / 2, U * 0.72, "lamps", false],
+	["lamps:Lamp_acorn", Vector3(-1.70, 1.01, 2.88), PI, U, "lamps", false],
 	["inside:Deco_corkboard", Vector3(-0.60, 1.58, 2.925), PI, U * 0.8, "cork", false],
 	["inside:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
 	["inside:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
@@ -304,19 +307,24 @@ func _place(p: Array) -> Node3D:
 
 ## The little per-model fixes dressCabin makes.
 func _dress(piece: Node3D, spec: String) -> void:
-	for glow in {"inside:In_sidetable": [Vector3(-0.05, 0.62, -0.06)], "beds:Item_bed": [Vector3(0.30, 1.42, -0.90)]}.get(spec, []):   # the toadstool lamp, and the one over the bed
+	for glow in {"inside:In_sidetable": [Vector3(-0.05, 0.62, -0.06)], "beds:Item_bed": [Vector3(0.30, 1.42, -0.90)],
+			"lamps:Lamp_globe": [Vector3(0, 1.22, 0)], "lamps:Lamp_cottage": [Vector3(0, 0.13, 0)], "lamps:Lamp_acorn": [Vector3(0, 0.12, 0)]}.get(spec, []):   # the toadstool lamp, the one over the bed, and three you buy
 		var g := OmniLight3D.new()
 		g.light_color = Color("FFB45E")
 		g.light_energy = 0.9 * NightSky.I2E
 		g.omni_range = 1.9
 		g.omni_attenuation = 1.6
 		g.position = glow
+		if spec in ["lamps:Lamp_cottage", "lamps:Lamp_acorn"]:   # small ones
+			g.set_meta("k", 0.5)
 		g.add_to_group("mains_lamp")   # NightSky._update_inn: dark while the inn sleeps, and in a power cut
 		piece.add_child(g)
 		for m in meshes(piece):
 			for s in m.mesh.get_surface_count():
 				if mat_name(m, s) == "ShadeGlow":
 					var shade := m.get_active_material(s).duplicate() as StandardMaterial3D
+					if spec == "lamps:Lamp_globe":
+						shade.emission_energy_multiplier = 0.4   # so big a shade glares at full
 					m.set_surface_override_material(s, shade)
 					g.set_meta("shade", shade)
 					g.set_meta("glow", shade.emission_energy_multiplier)
