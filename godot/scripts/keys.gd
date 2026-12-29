@@ -62,7 +62,7 @@ const REPEAT := Vector2(0.4, 0.11)   ## s till a held arrow repeats in a menu, a
 const RUMBLE := {"axe_good": [0.4, 0.7, 0.16], "axe_perfect": [0.6, 0.9, 0.2], "axe_stuck": [0.5, 0.2, 0.14], "axe_miss": [0.2, 0.3, 0.1],
 	"fell_hit": [0.4, 0.8, 0.16], "fell_deep": [0.5, 1.0, 0.2], "fell_crash": [0.6, 1.0, 0.6, 15.0], "fish_nibble": [0.25, 0.0, 0.1], "fish_snap": [0.6, 0.4, 0.2],
 	"crash_light": [0.3, 0.4, 0.16, 15.0], "crash_medium": [0.5, 0.7, 0.25, 15.0], "crash_hard": [0.8, 1.0, 0.45, 15.0], "dash_bump": [0.2, 0.35, 0.12],
-	"purr": [0.12, 0.0, 0.5], "sled_land": [0.4, 0.7, 0.18], "shovel_scrape": [0.15, 0.2, 0.09]}   ## a fourth number: how far off it is still felt (m)
+	"purr": [0.12, 0.0, 0.5], "sled_land": [0.4, 0.7, 0.18], "ski_land": [0.4, 0.7, 0.18], "shovel_scrape": [0.15, 0.2, 0.09]}   ## a fourth number: how far off it is still felt (m)
 const NEAR := 4.0
 
 var pad := false        ## the controller was used last

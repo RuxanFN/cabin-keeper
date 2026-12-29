@@ -128,6 +128,16 @@ func top(p: Vector2) -> float:
 	return y
 
 
+## Lying on the slope at `l`, `off`, facing `z` along it: tilted sideways as the snow is `half` m either side.
+func _laid(l: float, off: float, z: Vector3, half: float) -> Basis:
+	var a := along(l, off - half)
+	var b := along(l, off + half)
+	var side := Vector3(b.x - a.x, _probe.height(b.x, b.y) - _probe.height(a.x, a.y), b.y - a.y).normalized()
+	if side.dot(Vector3.UP.cross(z)) < 0.0:
+		side = -side
+	return Basis(side, z.cross(side), z).orthonormalized()
+
+
 static func _face(d: Vector2) -> float:
 	return atan2(-d.x, -d.y)
 
@@ -145,7 +155,7 @@ func build(lib: Node, yard: Node, sc: RoadScatter, the_hill: SkiHill) -> void:
 	var put := func(key: String, xf: Transform3D, under: Node3D = self) -> Node3D:
 		var n := lib.get_node(key).duplicate() as Node3D
 		n.transform = xf
-		under.add_child(n)
+		under.add_child(n, true)
 		return n
 	for i in GATES.size():
 		var pair := []
@@ -159,9 +169,8 @@ func build(lib: Node, yard: Node, sc: RoadScatter, the_hill: SkiHill) -> void:
 		var b := along(j[0] + KL / 2.0, j[1])
 		var from := Vector3(a.x, _probe.height(a.x, a.y), a.y)
 		var to := Vector3(b.x, _probe.height(b.x, b.y), b.y)
-		var z := (to - from).normalized()   # laid on the slope, its lip downhill
-		var side := Vector3.UP.cross(z).normalized()
-		put.call("Kicker", Transform3D(Basis(side, z.cross(side), z), (from + to) / 2.0))
+		var z := (to - from).normalized()
+		put.call("Kicker", Transform3D(_laid(j[0], j[1], z, KW), (from + to) / 2.0))   # its lip downhill
 		var flat := Vector3(z.x, 0, z.z).normalized()
 		_jumps.append(Transform3D(Basis(Vector3.UP.cross(flat), Vector3.UP, flat), (from + to) / 2.0))
 	var end := length() - RUNOUT
@@ -187,7 +196,13 @@ func build(lib: Node, yard: Node, sc: RoadScatter, the_hill: SkiHill) -> void:
 	add_child(banks)
 	var by := SkiLine.put(Vector2(151.5, -8.3))   # the pairs you may borrow, by the gate
 	var rack := yard.get_node("SkiRack").duplicate() as Node3D
-	rack.transform = Transform3D(Basis(Vector3.UP, _face(by - SkiLine.put(Vector2(151.5, 0)))), Vector3(by.x, _probe.height(by.x, by.y), by.y))
+	var out := (by - SkiLine.put(Vector2(151.5, 0))).normalized()
+	var on := func(p: Vector2) -> Vector3: return Vector3(p.x, _probe.height(p.x, p.y), p.y)
+	var back: Vector3 = (on.call(by - out * 0.8) - on.call(by + out * 0.8)).normalized()
+	var across: Vector3 = (on.call(by - out.orthogonal() * 1.5) - on.call(by + out.orthogonal() * 1.5)).normalized()
+	if across.dot(Basis(Vector3.UP, _face(out)).x) < 0.0:
+		across = -across
+	rack.transform = Transform3D(Basis(across, back.cross(across), back).orthonormalized(), on.call(by) - Vector3(0, 0.07, 0))   # the hill is round there: its own snow would stick out
 	add_child(rack)
 	SkiHill.SOLID.build(rack)
 	if rack is MeshInstance3D:
@@ -270,7 +285,7 @@ func begin(p: CharacterBody3D) -> void:
 	_skier.add_child(_sitter)
 	for i in 2:
 		var g := -1.0 if i == 0 else 1.0
-		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(g * 0.31, 1.03, -0.44), "dir": Vector3(g * 0.12, 0.02, 1.0), "along": Vector3(0, 1, -0.25), "scale": 0.9}, i == 0)
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(g * 0.31, 1.09, -0.62), "dir": Vector3(g * 0.12, 0.02, 1.0), "along": Vector3(0, 1, -0.25), "scale": 0.9}, i == 0)
 		if a:
 			_skier.add_child(a)
 			_arms.append(a)
@@ -562,11 +577,12 @@ func _pose(dt: float) -> void:
 	_skier.position = at
 	var lean := _by * smoothstep(1.0, 7.0, v)
 	var push := sin(clampf(_push / 0.7, 0.0, 1.0) * PI)
+	var look := smoothstep(0.35, 1.1, -_keeper.cam.rotation.x) if _keeper else 0.0   # looking down, your hands come in to your sides: the sleeves' ends stay out of view
 	for i in 2:
 		var g := -1.0 if i == 0 else 1.0
 		var in_turn := maxf(-g * lean, 0.0)   # the inside hand goes forward
 		_skis[i].transform = Transform3D(Basis(Vector3.BACK, lean * 0.22), Vector3(g * 0.16, 0.0, -0.05 * in_turn))
-		var hand := Vector3(g * (0.31 - 0.10 * _low), 1.03 - 0.30 * _low - 0.16 * push - 0.04 * in_turn - _dip, -0.44 - 0.06 * in_turn + 0.22 * push)
+		var hand := Vector3(g * (0.31 - 0.10 * _low), 1.09 - 0.30 * _low - 0.16 * push - 0.04 * in_turn - _dip, -0.62 - 0.06 * in_turn + 0.22 * push + (0.62 + 1.1 * maxf(_skier.basis.z.y, 0.0)) * look)
 		if i < _arms.size():
 			_arms[i].position = _arms[i].position.lerp(hand, 1.0 if dt == 0.0 else 1.0 - exp(-dt * 12.0))
 			hand = _arms[i].position
@@ -574,8 +590,9 @@ func _pose(dt: float) -> void:
 		_poles[i].transform = Transform3D(Basis(Vector3.RIGHT, -back) * Basis(Vector3.BACK, g * 0.10), hand + Vector3(0, 0.05, 0))
 	if _sitter:
 		var bend := 0.10 + 0.20 * _low + _dip * 0.6 + 0.05 * push
-		_sitter.position = Vector3(0, 0.045 - bend, 0.06)
+		_sitter.position = Vector3(0, 0.045 - bend, KeeperBody.BACK)
 		LookoutBench.pose_seated(_sitter, 0.64 - bend, -0.05)
+		_sitter._slant(dt, bend - 0.045)
 	_spray.position = Vector3(signf(-lean) * 0.2, 0.05, 0.35)
 
 
@@ -609,6 +626,10 @@ func _finish() -> void:
 	GameState.save_game()
 	_burst(2.0)
 	Sfx.play("sled_stop", at, 0.8)
+	if coins > 0:   # hud_top.gd is hidden while you ski, and silent
+		Sfx.earn(coins)
+	if prizes:
+		Sfx.play("upgrade_fit")
 	_hud.finish()
 
 

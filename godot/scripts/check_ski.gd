@@ -667,6 +667,21 @@ static func _run_line(road: Node3D) -> String:
 			var p := SkiRun.along(g[0], g[1] + side)
 			if SkiLine.near(p.x, p.y) < SkiLine.HALF + 1.0:
 				return "a chair passes over a pole of the gate %.0f m along" % g[0]
+	var stand := []
+	for cell in road.scatter._taken.values():   # every tree and piece of clutter: x, z, radius
+		for q in cell:
+			if SkiLine.off_run(q[0], q[1]) < 9.0 and SkiHill.off_lot(q[0], q[1]) > 0.0:
+				stand.append(Vector3(q[0], SkiLine.off_run(q[0], q[1]), q[1]).snapped(Vector3.ONE * 0.1))
+	if not stand.is_empty():
+		return "%d trees or clutter stand on the ski run: %s" % [stand.size(), stand]
+	for q in [["Kicker", Vector2(2.5, 2.3), 0.16], ["SkiRack", Vector2(1.8, 1.1), 0.05]]:   # their own snow runs out under the hill's, all round
+		for n: Node3D in road.ski.run.find_children(q[0] + "*", "Node3D", false, false):
+			for i in 24:
+				var a := i * TAU / 24.0
+				var k := 1.0 / maxf(absf(cos(a)), absf(sin(a)))
+				var rim := n.global_transform * Vector3(cos(a) * k * q[1].x, -q[2], minf(sin(a) * k * q[1].y, q[1].y))
+				if rim.y > _ground(road, rim.x, rim.z) + 0.02:
+					return "%s's snow stands %.2f m off the hill at %.1v" % [n.name, rim.y - _ground(road, rim.x, rim.z), rim]
 	var man := CapsuleShape3D.new()
 	man.radius = 0.35
 	man.height = 1.5

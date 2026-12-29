@@ -264,14 +264,14 @@ func _edge() -> Array:
 ## Your own eyes' legs lean back from the boots, enough that all of their cut edge stays out of view however far down you look.
 ## The same wherever you look, so looking up and down never moves them; the boots stay where the whole keeper's (its shadow, its
 ## prints) are. It leans as far as the stride has needed, and eases back only slowly, so a step never rocks it.
-func _slant(dt: float) -> void:
-	var eye: float = player.eye_now + 0.035 * float(GameState.settings.get("bob", 1.0))   # at the top of its bob
+func _slant(dt: float, foot := 0.0) -> void:   # `foot`: m its soles are up from its own floor (on skis, knees bent)
+	var eye: float = player.eye_now + foot + 0.035 * float(GameState.settings.get("bob", 1.0))   # at the top of its bob
 	var view := tan(maxf(0.0, LOOK_DOWN + deg_to_rad(float(GameState.settings.get("fov", 68.0))) * 0.5 - PI / 2.0))   # the view's bottom edge, past straight down
 	var need := 0.0
 	for at: Vector3 in _edge():
-		need = maxf(need, ((eye - at.y) * view + SPARE - BACK - at.z) / maxf(at.y, 0.2))
+		need = maxf(need, ((eye - at.y) * view + SPARE - BACK - at.z) / maxf(at.y - foot, 0.2))
 	_back = maxf(need, lerpf(_back, need, 1.0 - exp(-dt * 0.6)))
 	var back := person.basis.inverse() * Vector3(0, 0, _back)
-	var slant := Transform3D(Basis(Vector3.RIGHT, Vector3.UP + back, Vector3.BACK), Vector3.ZERO)
+	var slant := Transform3D(Basis(Vector3.RIGHT, Vector3.UP + back, Vector3.BACK), -back * foot)
 	var up: Transform3D = person.skin._rel(_legs.get_parent())
 	_legs.transform = up.affine_inverse() * slant * up * _whole.transform

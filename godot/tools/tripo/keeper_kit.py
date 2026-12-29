@@ -44,4 +44,15 @@ def trapper():   # charcoal wool, a fleece brim turned up, its flaps down over t
 DYE, DYED = 0x3A5276, 0x22334E   # the wardrobe's own wool: a blue nothing near a head has, so tools/tripo/dye_masks.py finds it
 def bobble():
     c = lumpy(CREAM, SHADE, .50, 170); beanie(lumpy(DYE, DYED, .38, 60), lumpy(CREAM, SHADE, .40, 60), top=.0960, h=.0245); pompom((0, .0100, 1.0050), .0320, c)
-def hat(H, out=0): {'trapper': trapper, 'bobble': bobble, 'muffs': lambda: muffs(H, lumpy(DYE, DYED, .50, 170), CREAM, out)}[HAT]()
+def ski():   # a plain knitted hat, ski goggles pushed up on its cuff: won on the ski hill (ski_run.gd), never sold
+    beanie(lumpy(DYE, DYED, .38, 60), lumpy(CREAM, SHADE, .40, 60), top=.0930, h=.0250)
+    zc = lambda y: .8955 - .13 * y; out = lambda x, y: (np.hypot(x / .1125, (y - .004) / .1085) - 1) * .111; box_ = (-.15, .15, -.15, .15, .86, .96)
+    P(lambda x, y, z: smax(np.abs(out(x, y) - .0135) - .0032, np.abs(z - zc(y)) - .0100, .003), lambda x, y, z: mix(paint(len(x), INKD), 0xE2A63A, 1.0 * (np.abs(np.abs(z - zc(y)) - .0052) < .0013)), box_, .001)   # the strap, two gold lines round it
+    def pane(x, y, z, w, h):   # a rounded pane bent round the brow, notched over the nose
+        u, v = np.arctan2(x, -y) * .118, z - zc(y) - .0010; q = np.hypot(np.maximum(np.abs(u) - w + .016, 0), np.maximum(np.abs(v) - h + .016, 0)) - .016
+        return smax(np.where(y < .02, q, .1), .0110 - np.hypot(u, (v + h + .0040) * 1.0), .006)
+    P(lambda x, y, z: smax(np.abs(out(x, y) - .0170) - .0085, pane(x, y, z, .0720, .0265), .005), lumpy(CREAM, SHADE, .15, 60), box_, .001)
+    def lens(x, y, z):   # amber, lighter to the top, with a pale glint across
+        v = z - zc(y); u = np.arctan2(x, -y) * .118; c = mix(paint(len(x), 0xB9482A), 0xF0B040, ss(v, -.022, .020)); return mix(c, 0xFFF1C8, .85 * ((np.abs(u - v * .7 + .034) < .0050) | (np.abs(u - v * .7 + .022) < .0018)))
+    P(lambda x, y, z: smax(np.abs(out(x, y) - .0215) - .0070, pane(x, y, z, .0640, .0190), .004), lens, box_, .0006)
+def hat(H, out=0): {'trapper': trapper, 'bobble': bobble, 'ski': ski, 'muffs': lambda: muffs(H, lumpy(DYE, DYED, .50, 170), CREAM, out)}[HAT]()

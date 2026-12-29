@@ -1,6 +1,6 @@
 # The old ski hill
 
-Kevin, 2026-12-28. **Status:** approved by Kevin, 2026-12-28; nothing is built yet. Plan for part 1: [[2026-12-28-ski-hill-1-lift]]. On the [[Wish list]] as "Old ski lift". See [[WORLD_DESIGN]], [[PERF]].
+Kevin, 2026-12-28. **Status:** approved by Kevin, 2026-12-28. Part 1 (the lift) and part 2 (skiing) are built; part 3 is not. Plans: [[2026-12-28-ski-hill-1-lift]], [[2026-12-29-ski-hill-2-skiing]]. On the [[Wish list]] as "Old ski lift". See [[WORLD_DESIGN]], [[PERF]].
 
 ## Why
 The map feels empty: side roads end at benches, and some places give nothing to take home. Kevin wants landmarks and activities that are worth
