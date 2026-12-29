@@ -6,7 +6,7 @@ onto one map per shop, so a whole shop's props are one material.
 
 Metres, Blender's axes: Z up, a prop's front faces -Y, its base sits on z 0. Used by build_shop_props.py.
 """
-import bpy, math, os
+import bpy, math, os, sys
 import numpy as np
 import openvdb
 from concurrent.futures import ThreadPoolExecutor
@@ -286,6 +286,11 @@ def bake(his, tris, res, name, cage=.008):   # cage: how far out its rays start;
     only(*his); bpy.ops.object.join(); his = [bpy.context.view_layer.objects.active]   # one mesh: a bake looks through every object for every pixel
     v_ = np.empty(len(his[0].data.vertices) * 3, np.float32); his[0].data.vertices.foreach_get('co', v_); low = (v_.reshape(-1, 3) @ np.array(his[0].matrix_world)[:3, :3].T + np.array(his[0].matrix_world)[:3, 3]).min(0)   # (a fixed -1.6 threw away the river's last bends and the pond: their snow took a log's colour)
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = CPU
+    if '--gpu' in sys.argv:   # to try: not yet measured against the CPU
+        cp = bpy.context.preferences.addons['cycles'].preferences
+        cp.compute_device_type = 'OPTIX'; cp.get_devices()
+        for d in cp.devices: d.use = d.type == 'OPTIX'
+        sc.cycles.device = 'GPU'
     bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = cage; bk.max_ray_distance = .025
     one = []   # a copy of them all as one mesh: one bake for the shop (a bake costs about 10 s to start, however small)
     for lo in los: o = lo.copy(); o.data = lo.data.copy(); bpy.context.collection.objects.link(o); one.append(o)

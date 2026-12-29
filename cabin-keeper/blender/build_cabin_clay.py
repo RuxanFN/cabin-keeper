@@ -4,6 +4,10 @@ The mountain inn in clay (Christian, 2026-12-22): the 1.0 cabin on the same meas
   blender.exe -b --factory-startup --python blender/build_cabin_clay.py -- --set shell   (and --set furn, side by side: 4 to 10 minutes; --set firebox: 1)
   a look without baking: --only porch,door,Item_bed --preview <path> --views porch,f0
 
+Only what changed is made again (clay_cache.py): the shell is four maps, baked apart (map_of) and put in the one glb,
+so a change to a window bakes the windows' map alone. `--colours`: only the slots' colours, straight into the built glbs, in
+seconds. `--draft`: a quick coarse build into blender/draft/, never into the game. `--fresh`: ignore the cache. `--gpu`.
+
 Writes godot/assets/models/clay_cabin.glb (shell), clay_furniture.glb (furn) and clay_firebox.glb (firebox: a map of its own, you look at it from close by). The shell, porch, door, window frames, peg rail, skirt and woodpile slats are
 sculpted here (clay_kit.py); the furniture (clay_furniture.py) is resculpted part by part from the 1.0 models.
 
@@ -16,9 +20,10 @@ The outside was redesigned on 2026-12-28 (Kevin; cabin_rough.py is the plain stu
 on fieldstone feet, a timber gable over the door, green trim, a mended place in the roof, snow the wind has shaped and a taller
 chimney that leans. Footprint, log rows, floor, roof slopes, door and side windows are as they were.
 """
-import os, sys
+import json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+import clay_cache
 from mathutils import Matrix, Vector
 ASSETS = os.path.join(HERE, '..', 'assets')
 RX = lambda a: Matrix.Rotation(a, 4, 'X')
@@ -513,30 +518,80 @@ GLOWS = {'DoorGlow': [.95, .50, .16], 'ShadeGlow': [.80, .46, .15]}   # lit from
 def source_colours():   # name -> (linear rgb, roughness, metallic), read off the 1.0 models: one place holds the colours
     out = {k: (tuple(rgb(h)), r, 0.0) for k, (h, r) in NEW.items()}
     for f in ('cabin', 'furniture', 'decor', 'extras'):   # 'Wood' is the cabin's own, 'furniture:Wood' the armchair's
-        import json, struct
         b = open(os.path.join(ASSETS, f + '.glb'), 'rb').read(); j = json.loads(b[20:20 + struct.unpack_from('<I', b, 12)[0]])
         for m in j['materials']:
             p = m.get('pbrMetallicRoughness', {}); out[m['name'] if f == 'cabin' else f + ':' + m['name']] = (tuple(p.get('baseColorFactor', (1, 1, 1, 1))[:3]), p.get('roughnessFactor', 1), p.get('metallicFactor', 1))
     return out
 def matte(name, rough): name = name.split(':')[-1]; return .30 if name == 'Ice' else .5 if name in ('Brass', 'Nail') else max(rough, .74)   # clay, not plastic
 
-def main():
-    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); prev = opt('--preview'); want = opt('--only'); want = want.split(',') if want else None; which = opt('--set', 'shell,furn,firebox')
-    COL = source_colours(); mats, nodes = {}, {}
-    sets = {'CabinShell': [], 'CabinFurn': [], 'CabinFirebox': []}   # his, tris, places: each set shares one pair of maps
-    from clay_furniture import furniture, PIVOTS
-    room = which if which in ('inside', 'beds') else None   # the furniture of 2026-12-28 (clay_inside.py), in two files
-    if room: import clay_inside; PIECES.clear(); PIECES.update(clay_inside.pieces_of(room)); COL.update(clay_inside.slot_colours()); sets.update(Inside=[], InsideOld=[]); [PIVOTS.setdefault(p[0], Matrix.Identity(4)) for q in PIECES.values() for p in q[5]]
-    for n, (group, f, S, vox, tris, places, hide) in PIECES.items():
-        if not room and ('firebox' if group == 'firebox' else 'shell') not in which or want and group not in want and n not in want or not places: continue
-        c = Part(n, S, vox, tris); f(c); slots = [q or places[0][2] for q in c.slots]; c.slots = slots; obs = sculpt_slots(c)
+# ---------------------------------------------------------------- which map a piece is baked onto, and how big (bake() doubles it)
+DRAFT = '--draft' in sys.argv
+if DRAFT: OUT = os.path.join(HERE, 'draft')   # never the game's own folder
+MAP_RES = {'CabinShell': 4096, 'CabinWindows': 1024, 'CabinHearth': 2048, 'CabinRoom': 2048, 'CabinFirebox': 2048, 'Inside': 4096, 'Beds': 4096}
+def map_of(name, group, room):
+    if room: return 'Beds' if room == 'beds' else 'Inside'
+    if group == 'firebox': return 'CabinFirebox'
+    if group == 'windows': return 'CabinWindows'
+    if name in ('hearth', 'breast', 'mantel'): return 'CabinHearth'
+    if group == 'shell' and (name == 'subfloor' or name.startswith(('board', 'ceiling'))): return 'CabinRoom'   # the floor and ceiling indoors
+    return 'CabinShell'   # the outside
+
+def sculpted(n, c, S, vox, tris):
+    """sculpt_slots(c), from the cache where the piece is as it was."""
+    file = clay_cache.path('piece', n + ('-draft' if DRAFT else ''), clay_cache.digest(c.parts, c.slots, S, vox, tris, sculpt_slots), 'npz')
+    if not clay_cache.hit(file):
+        obs = sculpt_slots(c); clay_cache.save_meshes(file, obs); return obs
+    obs = clay_cache.load_meshes(file)
+    for slot, o in obs: o['clay'] = len(SCULPTED); SCULPTED.append([p for p, q in zip(c.parts, c.slots) if q == slot])
+    return obs
+
+def dense(todo, t0):
+    """Each slot of each piece: (dense mesh, its triangles, [(node, matrix, slot)])."""
+    out = []
+    for n, c, S, vox, tris, places, hide in todo:
+        obs = sculpted(n, c, S, vox, tris)
         areas = [sum(p.area for p in o.data.polygons) for _, o in obs]; print('%-14s %7d faces x%-3d %4.0fs' % (n, sum(len(o.data.polygons) for _, o in obs), len(places), time.time() - t0), flush=True)
         for (slot, o), a in zip(obs, areas):
             low = o['low'] * S
             if hide: cull(o, lambda q, nn: hide(q[:, 0] * S, q[:, 1] * S, q[:, 2] * S + low, nn))
-            sets['CabinFirebox' if group == 'firebox' else 'Inside' if room else 'CabinShell'].append((o, max(24, tris * (a / sum(areas)) ** .8), [(node, M @ AT(0, 0, low) @ Matrix.Scale(S, 4), s or slot) for node, M, s in places]))
-    if room == 'inside' and (not want or 'old' in want): sets['InsideOld'] = furniture(None, nodes)
-    if 'furn' in which and (not want or any(w.startswith(('Item_', 'Decor_')) for w in want)): sets['CabinFurn'] = furniture(want, nodes); print('furniture %.0fs' % (time.time() - t0), flush=True)
+            out.append((o, max(24, tris * (a / sum(areas)) ** .8), [(node, M @ AT(0, 0, low) @ Matrix.Scale(S, 4), s or slot) for node, M, s in places]))
+    return out
+
+def baked(key, todo, t0):
+    """A map's pieces, thinned and baked, each with where it goes: from the cache if none of them changed."""
+    res = MAP_RES[key] // (4 if DRAFT else 1)
+    file = clay_cache.path('map', key + ('-draft' if DRAFT else ''), clay_cache.digest([(n, c.parts, c.slots, S, vox, tris, places, hide) for n, c, S, vox, tris, places, hide in todo], res, sculpt_slots, sculpted, dense, bake, cull), 'blend')
+    if clay_cache.hit(file):
+        print('%s: unchanged, from the cache %.0fs' % (key, time.time() - t0), flush=True)
+        return [(o, [(node, Matrix(M), slot) for node, M, slot in json.loads(o['places'])]) for o in clay_cache.load_baked(file)]
+    L = dense(todo, t0)
+    area = sum(sum(p.area for p in o.data.polygons) * pl[0][1].to_scale()[0] ** 2 for o, _, pl in L)
+    for i, q in enumerate(L): q[0].name = 'p%03d' % i
+    lo = bake([q[0] for q in L], [q[1] for q in L], res, key)
+    out = []
+    for i, (_, _, places) in enumerate(L):
+        o = lo['p%03d' % i]; o['places'] = json.dumps([(node, [list(r) for r in M], slot) for node, M, slot in places]); out.append((o, places))
+    clay_cache.save_baked(file, [o for o, _ in out])
+    print('baked %s: %.0f m2 on a %d map, %.0f texels/m, %.0fs' % (key, area, min(res * 2, 8192), min(res * 2, 8192) / max(area, 1) ** .5, time.time() - t0), flush=True)
+    return out
+
+def main():
+    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); prev = opt('--preview'); want = opt('--only'); want = want.split(',') if want else None; which = opt('--set', 'shell,furn,firebox')
+    if '--check-cache' in A: return clay_cache.check()
+    COL = source_colours(); mats, nodes = {}, {}
+    from clay_furniture import furniture, PIVOTS
+    room = which if which in ('inside', 'beds') else None   # the furniture of 2026-12-28 (clay_inside.py), in two files
+    if room or '--colours' in A: import clay_inside; COL.update(clay_inside.slot_colours())
+    if '--colours' in A: return recolour(COL)
+    if room: PIECES.clear(); PIECES.update(clay_inside.pieces_of(room)); [PIVOTS.setdefault(p[0], Matrix.Identity(4)) for q in PIECES.values() for p in q[5]]
+    maps = {}   # map -> [(name, Part, S, vox, tris, places, hide)]
+    for n, (group, f, S, vox, tris, places, hide) in PIECES.items():
+        if not room and ('firebox' if group == 'firebox' else 'shell') not in which or want and group not in want and n not in want or not places: continue
+        if DRAFT: vox = vox * 2
+        c = Part(n, S, vox, tris); f(c); c.slots = [q or places[0][2] for q in c.slots]
+        maps.setdefault(map_of(n, group, room), []).append((n, c, S, vox, tris, places, hide))
+    old = furniture(None, nodes) if room == 'inside' and (not want or 'old' in want) else []
+    furn = furniture(want, nodes) if 'furn' in which and (not want or any(w.startswith(('Item_', 'Decor_')) for w in want)) else []
     def material(slot, key, img=None):
         k = slot + '@' + key
         if k not in mats:
@@ -548,33 +603,57 @@ def main():
             q = o.copy(); q.data = o.data.copy(); q.data.materials.clear(); q.data.materials.append(material(slot, key, img)); bpy.context.collection.objects.link(q); q.data.transform(M)
             q.matrix_world = Matrix.Identity(4); nodes.setdefault(node, []).append(q)
         bpy.data.objects.remove(o)
-    for key, L in sets.items():
-        if not L: continue
-        if prev:
+    plain = {'InsideOld': old, 'CabinFurn': furn}   # the 1.0 models resculpted: baked every time
+    if prev:
+        for key, L in [(k, dense(v, t0)) for k, v in maps.items()] + list(plain.items()):
             for o, _, pl in L:   # the colour itself, for Workbench
                 a = o.data.color_attributes['Col']; v = np.empty(len(o.data.vertices) * 4, np.float32); a.data.foreach_get('color', v); v = v.reshape(-1, 4)
                 by = {}; [by.setdefault(p[2], []).append(p) for p in pl]
                 for s, q in by.items(): d = o.copy(); d.data = o.data.copy(); bpy.context.collection.objects.link(d); w = v.copy(); w[:, :3] *= COL[s][0]; d.data.color_attributes['Col'].data.foreach_set('color', w.ravel()); spread(d, q, key)
                 bpy.data.objects.remove(o)
-            continue
-        for i, q in enumerate(L): q[0].name = 'p%03d' % i
-        lo = bake([q[0] for q in L], [q[1] for q in L], 2048 if key in ('CabinFirebox', 'InsideOld') or room == 'beds' else 4096, 'Beds' if room == 'beds' else key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[('Beds' if room == 'beds' else key) + 'Clay']
-        for i, (_, _, pl) in enumerate(L): spread(lo['p%03d' % i], pl, key, img)
-    if prev:
         if room: return clay_inside.sheet(nodes, prev)
         row = sorted({n.partition('/')[0] for n in nodes if n.startswith(('Item_', 'Decor_')) and n != 'Item_door'})
         for n, obs in nodes.items():
             for o in obs: o.location.x += 10.2 if n == 'Cabin_pegrail' else 12.5 + 1.7 * row.index(n.partition('/')[0]) if n.partition('/')[0] in row else 0
         for o in nodes.get('Item_door', []): o.location += Vector((1.45, -3.08, 0))
         return preview([o for q in nodes.values() for o in q], [], prev, VIEWS)
+    done = [(k, baked(k, v, t0)) for k, v in maps.items()]
+    for key, L in plain.items():
+        if not L: continue
+        for i, q in enumerate(L): q[0].name = 'p%03d' % i
+        lo = bake([q[0] for q in L], [q[1] for q in L], (2048 if key == 'InsideOld' else 4096) // (4 if DRAFT else 1), key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True)
+        done.append((key, [(lo['p%03d' % i], pl) for i, (_, _, pl) in enumerate(L)]))
+    for key, L in done:
+        for o, pl in L: spread(o, pl, key, o.data.materials[0])
     if room: return export('clay_' + room, nodes, COL, PIVOTS, t0)
     for file, mine in (('clay_cabin', lambda n: n.startswith('Cabin_') and n != 'Cabin_firebox' or n == 'Item_door'), ('clay_firebox', lambda n: n == 'Cabin_firebox' or n.startswith('Hearth_')), ('clay_furniture', lambda n: n.startswith(('Item_', 'Decor_')) and n != 'Item_door')):
         part = {n: o for n, o in nodes.items() if mine(n)}
         if part: export(file, part, COL, PIVOTS, t0)
 
+def glb_edit(path, edit):
+    """edit(json) on a glb's JSON chunk; the geometry and pictures stay byte for byte."""
+    b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]; j = json.loads(b[20:20 + n]); rest = b[20 + n:]
+    edit(j)
+    s = json.dumps(j, separators=(',', ':')).encode(); s += b' ' * (-len(s) % 4); open(path, 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 20 + len(s) + len(rest), len(s), 0x4E4F534A) + s + rest)
+
+def colour(m, q, COL):   # the slot's colour multiplies the shared map: the exporter only writes one or the other
+    p = m.setdefault('pbrMetallicRoughness', {}); p['baseColorFactor'] = [*COL[q][0], 1]; p['roughnessFactor'] = matte(q, COL[q][1])
+    if q in GLOWS: m['emissiveFactor'] = GLOWS[q]
+
+def recolour(COL):
+    """--colours: the built glbs take today's colours. A colour painted into a map ('Paint', and tones) needs a bake."""
+    for file in ('clay_cabin', 'clay_firebox', 'clay_furniture', 'clay_inside', 'clay_beds'):
+        path = os.path.join(OUT, file + '.glb')
+        if not os.path.exists(path): continue
+        def edit(j):
+            for m in j['materials']:
+                q = m.get('extras', {}).get('slot')
+                if q is None: sys.exit('%s.glb was built before --colours: build it once' % file)
+                colour(m, q, COL)
+        glb_edit(path, edit); print('CABIN CLAY COLOURS OK: ' + file)
+
 def export(file, nodes, COL, pivots, t0):
     """Joins each node ('Item_bed', or 'Item_bed/Post.001' for a part that keeps its own name and pivot) and writes the glb."""
-    import json, struct
     made, all_ = {}, []
     for n in sorted(nodes, key=lambda n: n.count('/')):   # parents first
         obs = nodes[n]; up, _, name = n.rpartition('/')
@@ -591,10 +670,10 @@ def export(file, nodes, COL, pivots, t0):
             if obs: o.data.transform(W.inverted()); o.data.name = name
             o.parent = made[up]; o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = pivots[n]
     tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in all_ if o.type == 'MESH'}
-    only(*all_); path = os.path.join(OUT, file + '.glb'); bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
-    b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]; j = json.loads(b[20:20 + n]); rest = b[20 + n:]   # the slot's colour multiplies the shared map: the exporter only writes one or the other
-    for m in j['materials']: q = m['name'].split('@')[0]; m['name'] = q.split(':')[-1]; m['pbrMetallicRoughness']['baseColorFactor'] = [*COL[q][0], 1]; m.update({'emissiveFactor': GLOWS[q]} if q in GLOWS else {})
-    s = json.dumps(j, separators=(',', ':')).encode(); s += b' ' * (-len(s) % 4); open(path, 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 20 + len(s) + len(rest), len(s), 0x4E4F534A) + s + rest)
+    only(*all_); os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, file + ('_DRAFT' if DRAFT else '') + '.glb'); bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
+    def edit(j):
+        for m in j['materials']: q = m['name'].split('@')[0]; m['name'] = q.split(':')[-1]; m['extras'] = {'slot': q}; colour(m, q, COL)
+    glb_edit(path, edit)
     print('CABIN CLAY OK: %s, %d nodes, %d triangles %s, %.0f s' % (file, len(nodes), sum(tris.values()), {k: v for k, v in tris.items() if '/' not in k and v > 4000}, time.time() - t0), flush=True)
 
 if __name__ == '__main__': main()
