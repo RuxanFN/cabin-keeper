@@ -115,7 +115,7 @@ func _process(dt: float) -> void:
 
 
 func _paint() -> void:
-	var speaking := speech_text != "" and speech_until > guest.mgr.now
+	var speaking: bool = speech_text != "" and speech_until > guest.mgr.now
 	if speaking:
 		_paint_speech()
 	else:

@@ -55,7 +55,6 @@ const CREDITS := [   ## picture, what, who
 
 
 func _ready() -> void:
-	Cheats.install(get_tree())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	GameState.ui_open = true
 	Sfx.silence()   # back from a game: its music and ambience must not play under the menu
@@ -80,6 +79,11 @@ func _ready() -> void:
 		get_tree().create_timer(1.0).timeout.connect(func(): load("res://scripts/loading_train.gd").warm())
 	get_tree().create_timer(1.3).timeout.connect(GameState.load_ahead)   # the fade is over
 	if _check:
+		for heavy in ["world", "driveway", "wake", "crystal_mine", "cooking", "cheats"]:
+			if ResourceLoader.has_cached("res://scripts/%s.gd" % heavy):
+				push_error("CHECK FAILED: something the title uses names %s.gd, which compiles most of the game before the menu (boot.gd)" % heavy)
+				get_tree().quit(1)
+				return
 		load("res://scripts/loading_view.gd")   # what the curtain's process loads: none of the zones' heavy models with it (road_models.gd)
 		if ResourceLoader.has_cached("res://assets/models/village_cliffs.glb"):
 			push_error("CHECK FAILED: the loading screen's scripts bring in the road's models, which cost the card 2 GB (road_models.gd)")
@@ -111,6 +115,7 @@ func _build_world() -> void:
 	Boot.pump()   # the splash moves on between the pieces (boot.gd)
 	var inn := INN.instantiate()
 	Boot.pump()
+	inn.outside_only = true
 	inn.prebuilt = true   # no colliders: nobody walks on the title, and building them held the splash up
 	add_child(inn)
 	Boot.pump()

@@ -19,18 +19,25 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
-  (`boot_splash` in `project.godot`), `splash.gd` holds it while a worker loads the title, plays the 4 s splash once with the title
-  built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
+  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 5 s. Then the splash's opening
+  half second goes round (`Boot.LOOP`) while a worker loads the title, plays on to the end once (`Boot.go`) with the title built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
   Remaking the frames, the sound and the logo screen: `cabin-keeper/blender/splash2/README.md`.
+- **What the title may name** (2026-12-29: the Godot screen went from about 21 s to 5): the scripts the title needs (`inn.gd`, `forest.gd`, `guest.gd`...)
+  may not name `Driveway`, `Wake`, `CrystalMine`, `World`, `Cooking` or `Cheats`: any of them compiles most of the game and loads
+  the mine's and the fair's models before the menu. Use the light class each is built on (`DriveLane`, `WakeState`, `CrystalLook`; `SkyLook` for
+  what the curtain needs of `NightSky` and `Fire`), or `load("res://...")` at run time. The title's inn has `outside_only` set, which leaves
+  out what only the game needs. `--title --check` fails if one of them comes back. The game's scripts are compiled once the title is up,
+  by one thread, before any scene is read (`GameState.load_ahead`, which also installs F9): two threads compiling scripts that name each other hang for good.
 - **The curtain** (Kevin, 2026-12-25: "zero freezing"; `scripts/curtain.gd`, `Curtain`, in the game; `scripts/curtain_show.gd` at the other end):
   on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key> <the game's process>`), in a see-through
   window laid over the game's. Building a scene holds the game's main thread for up to a second at a time in hundreds of places; the
   curtain has a main thread of its own, so its picture never waits for them. Boot starts it before the splash and it ends when the
   loading screen lifts; `title.gd` starts another when the menu comes back. They talk over a local socket, one JSON object a line.
-  - The title is now built and first drawn behind the still Godot screen, before the splash plays, not behind the splash.
+  - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain the
+    title is still built behind the Godot screen.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while

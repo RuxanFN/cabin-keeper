@@ -7,13 +7,13 @@ extends Node3D
 
 const SKILLET_AT := Vector3(-0.25, 0.135, -2.17)
 const FORK_AT := Vector3(1.30, 0.135, -2.17)
-const BREAD_AT := Vector3(-3.13, 0.86, -2.47)
+const BREAD_AT := InnDress.BREAD_AT
 const BOWL_AT := Vector3(-3.13, 0.882, -2.405)   ## where the dough rises, clear of the rolling pin
-const PIE_AT := Vector3(-3.55, 0.86, -2.25)
-const COFFEE_AT := Vector3(-3.70, 0.86, -2.70)
+const PIE_AT := InnDress.PIE_AT
+const COFFEE_AT := InnDress.COFFEE_AT
 const RISE := 25.0            ## seconds for the dough to rise by a going fire
 const IN_HAND := 1.0          ## a plate's size in your hands (held things are near the eye)
-const IN_LAP := 1.35          ## and in a guest's, whose mittens are big
+const IN_LAP := Guest.IN_LAP          ## and in a guest's, whose mittens are big
 const MOST := 2               ## extras one guest takes in a night
 ## `one`: what a guest is handed; `many`: the plate; `meal`: a supper; `sweet`: answers a sweet tooth; `dairy`; `body`: warmth from eating one.
 const KINDS := {

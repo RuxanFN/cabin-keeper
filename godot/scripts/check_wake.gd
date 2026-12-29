@@ -248,7 +248,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			return "wake: '%s' was done for you and is not done" % job
 		await _reload(tree, inn)
 		g = GameState.g
-		var w := Wake.inst
+		var w: Wake = Wake.inst
 		for j in Wake.JOBS.size():
 			if Wake.did(Wake.JOBS[j]) != (j <= i):
 				return "wake: after '%s', a save and a load, '%s' is %s" % [job, Wake.JOBS[j], Wake.did(Wake.JOBS[j])]
@@ -298,7 +298,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 
 ## The log: nothing happens at the hearth without it; into your hand, onto the hearth, and only then the match.
 static func _fire(tree: SceneTree) -> String:
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	var idle := func(): return not w.busy and HandMove.running == 0
 	w.use_hearth()
 	await _frames(tree, 5)
@@ -324,7 +324,7 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 	var ps := inn.get_node("PorchSnow") as PorchSnow
 	var said := []
 	for i in 400:
-		var area := Wake.inst.snow_left()
+		var area: String = Wake.inst.snow_left()
 		if area == "":
 			break
 		if area not in said:
@@ -346,7 +346,7 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 
 ## The broom, once all is swept: it comes into your hands without a jump, its sleeves end outside the picture, it stays there, and it rubs out wet prints.
 static func _broom(tree: SceneTree, inn: Node3D) -> String:
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	var h := w._hands()
 	var was := Transform3D(Basis.from_euler(Vector3(0.3, 0.5, 0.2)).scaled(Vector3.ONE * Hands.ARM_SCALE), Vector3(0.1, -0.1, -0.5))
 	GameState.n["broom"] = true

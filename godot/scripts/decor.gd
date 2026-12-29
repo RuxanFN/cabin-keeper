@@ -423,7 +423,7 @@ func show_crystals() -> void:
 	for k: String in GemData.DECOR:
 		if not GameState.g.get("crystalDecor", {}).get(k, false) or model.has_node(k):
 			continue
-		var n := CrystalMine.trinket(k)
+		var n := load("res://scripts/crystal_look.gd").trinket(k) as Node3D
 		n.name = k
 		n.position = CRYSTAL_HOME[k]
 		model.add_child(n)

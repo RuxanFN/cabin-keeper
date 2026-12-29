@@ -484,7 +484,7 @@ func _place() -> void:
 
 ## The lamps and windows by the hour, and the fog's haze: the bridge has them with no train on it too.
 func _light() -> void:
-	var dark := smoothstep(0.02, -0.12, NightSky.sun_direction(NightClock.sky_hour()).y)
+	var dark := smoothstep(0.02, -0.12, SkyLook.sun_direction(NightClock.sky_hour()).y)
 	Fx.vapor_mat(steam).set_shader_parameter("tint", SMOKE[0].lerp(SMOKE[1], dark))
 	for key in _glows:
 		_glows[key].set_shader_parameter("level", lerpf(GLOWS[key][0], GLOWS[key][1], dark))
