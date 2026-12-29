@@ -1656,9 +1656,10 @@ var _blink := 0.0
 
 const FULL := 8.0        ## m: always posed every frame
 const FAR := 20.0        ## m: posed 60 times a second at most
+const AFAR := 40.0       ## m: 30 times a second. A walker's step between two poses is under a pixel there
 const MARGIN := 4.0      ## m outside the view that still counts as in it: a shadow or a dog's lead reaches in
 
-## Seconds someone at `n` can go between poses: 0 (every frame) near by, 1/60 far off, 1/20 out of view.
+## Seconds someone at `n` can go between poses: 0 (every frame) near by, 1/60 and then 1/30 far off, 1/20 out of view.
 static func rest(n: Node3D) -> float:
 	var cam := n.get_viewport().get_camera_3d() if n.is_inside_tree() else null
 	if cam == null:
@@ -1670,7 +1671,8 @@ static func rest(n: Node3D) -> float:
 	var ahead := cam.global_position - cam.global_basis.z.normalized() * (p - cam.global_position).dot(-cam.global_basis.z.normalized())
 	if not cam.is_position_in_frustum(p.move_toward(ahead, MARGIN)):
 		return 0.05
-	return 1.0 / 60.0 if d * cam.fov > FAR * 75.0 else 0.0   # through the telescope far is near
+	d *= cam.fov / 75.0   # through the telescope far is near
+	return 1.0 / 30.0 if d > AFAR else 1.0 / 60.0 if d > FAR else 0.0
 
 
 var _since := randf() * 0.05   ## s since the last pose, so a crowd doesn't all take the same frame

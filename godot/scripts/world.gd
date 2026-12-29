@@ -109,9 +109,6 @@ func _exit_tree() -> void:
 ## End the zones still being built (loading_screen.gd calls it too: quitting before there is a World).
 static func stop() -> void:
 	for t in _tasks.values():   # quitting while a zone is still being built on a worker thread crashed on exit
-		while not Job.done(t):
-			RenderingServer.force_sync()   # the task's mesh reads wait on the main thread's rendering queue
-			OS.delay_msec(2)
 		Job.finish(t)
 	_tasks.clear()
 	for z in _built.values():

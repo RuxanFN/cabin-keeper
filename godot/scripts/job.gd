@@ -37,8 +37,11 @@ static func done(job: int) -> bool:
 	return not _jobs[job].any(func(t: Thread): return t.is_alive())
 
 
-## Waits for the job if it is still going.
+## Waits for the job if it is still going. Its mesh reads wait on the main thread's rendering queue, so that keeps running meanwhile.
 static func finish(job: int) -> void:
+	while not done(job):
+		RenderingServer.force_sync()
+		OS.delay_msec(2)
 	for t: Thread in _jobs[job]:
 		t.wait_to_finish()
 	_jobs.erase(job)

@@ -325,9 +325,6 @@ static func stop() -> void:
 	_leaving = true
 	_warming = false
 	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
-		while not Job.done(_job):
-			RenderingServer.force_sync()
-			OS.delay_msec(2)
 		Job.finish(_job)
 		_job = -1
 
@@ -703,17 +700,22 @@ func _hear(b: Guest, s: Dictionary, at: Vector3, first: bool, met: bool) -> void
 		s.word = HORN_WORDS.pick_random()
 
 
-func _physics_process(dt: float) -> void:
+func _physics_process(tick: float) -> void:
 	react.look()
-	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, dt)
+	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, tick)
 	var keeper := _keeper()
-	meets.tick(dt)
+	meets.tick(tick)
 	for key in bodies:
 		var b: Guest = bodies[key]
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			continue
 		var st: Dictionary = _st[key]
 		_hold(b, st)
+		var dt: float = st.get("since", randf() * 0.05) + tick   # far off or out of view they move a few ticks at a time, as the crowd does
+		st.since = dt
+		if dt < TripoSkin.rest(b):
+			continue
+		st.since = 0.0
 		var talk_to: bool = key == talking and keeper != null
 		if not talk_to and st.sit_k < 0.0 and not b.rise:
 			var dodge := react.dodge(b, st, dt)
