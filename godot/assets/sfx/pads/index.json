@@ -257,5 +257,12 @@
  "run_walk": 6,
  "run_road": 6,
  "run_ice": 6,
- "run_water": 6
+ "run_water": 6,
+ "shovel_dig": 8,
+ "shovel_toss": 4,
+ "shovel_scrape": 5,
+ "snow_thump": 6,
+ "squeak": 3,
+ "mitten_wipe": 3,
+ "snow_brush": 5
 }

@@ -200,7 +200,7 @@ func _ready() -> void:
 
 ## Where variant `i` of a sound is.
 func file(sound: String, i: int) -> String:
-	if sound in ["wind_loop", "wipe_loop"]:
+	if sound == "wind_loop":
 		return BAKED + sound + ".wav"
 	if FOLEY.has(sound):
 		return "res://assets/sfx/foley/%s_%d.wav" % [sound, i]
@@ -312,16 +312,14 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 			if now < _next_tick:
 				return
 			_next_tick = now + 90
-			if sound == "ui_hover":
-				vol *= 0.83
+			vol *= 3.2 if sound == "ui_hover" else 5.0   # recorded very soft; louder (Kevin, 2026-12-28)
 		else:
 			# A specific action (Back, tab, Resume) owns the click even in the pause menu.
 			if sound == "ui_press" and _menu_frame == Engine.get_process_frames():
 				return
 			_menu_frame = Engine.get_process_frames()
 			_next_tick = now + 145
-			if sound in ["ui_press", "ui_no", "ui_back"]:
-				vol *= 0.64
+			vol *= 1.8 if sound in ["ui_press", "ui_no", "ui_back"] else 3.2
 	elif sound in ["perfect_hit", "perfect_run", "upgrade_fit", "ledger_pay", "extra_tip", "friend_bell"]:
 		vol *= db_to_linear(6.0)
 	elif sound in ["cool_spoon", "warm_sigh", "warm_hands"]:

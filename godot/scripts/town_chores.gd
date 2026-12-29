@@ -108,7 +108,7 @@ func work(b: Guest, st: Dictionary, dt: float, keeper: Node3D) -> bool:
 		for k in [0.1, 0.6]:
 			if v < k and u >= k:
 				_puff(j, b.to_global(Vector3(0.0, 0.06, 0.65)), b.global_basis * Vector3(-0.7 if k > 0.5 else 0.5, 0.25, 0.5))
-				Sfx.play("shovel_scrape", b.global_position, 0.14, randf_range(2.1, 2.4))
+				Sfx.play("snow_brush", b.global_position, 0.4, randf_range(0.95, 1.1))
 	return true
 
 

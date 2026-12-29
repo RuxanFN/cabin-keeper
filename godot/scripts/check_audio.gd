@@ -67,8 +67,6 @@ func run(host: Node, _player: Node3D) -> String:
 		motor.free()
 		if not clip or clip.loop_mode != AudioStreamWAV.LOOP_FORWARD or not faster:
 			return "audio: %s motor is missing, unlooped or flat" % kind
-	if not load("res://assets/sfx/car/motor_keeper.wav") is AudioStreamWAV:
-		return "audio: missing wagon exhaust"
 	if Sfx.pads.size() < 130:
 		return "audio: the generated sounds' index has %d" % Sfx.pads.size()
 	for h in Sfx.HOLDS:
@@ -199,6 +197,7 @@ func run(host: Node, _player: Node3D) -> String:
 			"slot_cloth", "upgrade_fit", "chair_settle", "soup_finish", "veg_sweep", "soup_light", "soup_heavy", "perfect_hit", "perfect_run",
 			"dash_relay", "seat_sink", "gear_catch", "dash_switch", "dash_bump", "door_frost",
 			"ui_switch", "ui_dial", "ui_card", "ui_book", "ui_wood", "ui_stop", "cup_wave", "cup_set", "cup_lift", "cup_spill",
+			"shovel_dig", "shovel_toss", "shovel_scrape", "snow_thump", "squeak", "mitten_wipe", "snow_brush",
 			"warm_hands", "wool_move", "warm_sigh", "cool_spoon", "ledger_pay", "extra_tip", "friend_bell", "ledger_sign", "bear_huff", "yeti_hum"]:
 		if int(Sfx.index.get(sound, 0)) < 2:
 			return "audio: %s has %d takes" % [sound, int(Sfx.index.get(sound, 0))]

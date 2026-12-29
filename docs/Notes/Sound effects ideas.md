@@ -8,7 +8,7 @@ Ideas for more sound in 2.0, listed 2026-12-25. Part of [[Home]].
 
 **Dialogue:** everybody has their own babble voice, like Animal Crossing (`godot/tools/pad_sounds/cast.py`).
 
-**Rule (Kevin, 2026-12-25):** new sounds come from Codex's Sound generator. No sound made by code.
+**Rule (Kevin, 2026-12-25, again 2026-12-28):** new sounds come from Codex's Sound generator (Astra). Never, ever a sound made by code.
 
 Marks: **S** = that system's script plays no sound today (searched in the code, not checked by ear). **R** = a sound plays, but it is a shared or generic one. No mark = an extra idea; check what plays today before building it.
 
@@ -19,6 +19,15 @@ Kevin wants a comfortable mix for long sessions. Keep repeated sounds gentle, le
 The Godot build now has 66 new one-shots and two engine loops. Menu sounds have their own trim under Audio and also follow Effects. The morning ledger pays once when counting starts, with an extra coin for a bonus or a tip of at least 25. The friendship bell marks the end of a quest line. Shy and sleepy guests have quieter reactions. A guest cools the second hot spoonful so the first reaction can be heard. Carried drinks respond to liquid motion, with one shared cooldown across the tray.
 
 The introductory taxi blends cab_idle and cab_road by speed. The other traffic keeps its own motors. The keeper's wagon has quieter door and ignition peaks plus new seat, frozen seal, shift and dashboard sounds.
+
+## Still made by code: replace first (checked 2026-12-28)
+- Inn and hands: `knock`, `creak`, `creak_small`, `beam`, `thud`, `wood`, `thock`, `pickup`, `pinch`, `jump`
+- Paper: `page_up`, `page_down`, `flip`, `scribble`
+- Biscuit: `purr`, `mrrp`, `meow`, `meow_long`
+- Night: `owl_near`, `owl_far`, `owl_hoot`, `wolf`, `gust_in`, `gust_out`, `whistle`
+- Food: `serve`, `ladle`, `sip`, `bubble`, `plop`
+- Tools and the car: `chop`, `split`, `nail`, `wrench`, `static`
+- Outdoors: `whoosh`, `lap`, and `faint` when the keeper passes out
 
 ## Already recorded, not used
 - Wind chimes (`windchime0-4`): on the porch in gusts. Only the lookout bench plays them now.
@@ -190,6 +199,6 @@ Watch out for:
 - Save done: a tiny pencil scratch
 
 ## Rules for whichever we build
-- Real CC0 recordings, cut by a bake script like `tools/bake_fell_sfx.py`, not AI-generated.
+- Generated with Astra (Codex's Sound generator), cut by `tools/pad_sounds/cut.py`. Never made by code.
 - 3 to 6 takes of anything that repeats, with small pitch and level changes.
 - Little sounds stay quiet and close; a cap on how many play at once, so the inn stays cozy.

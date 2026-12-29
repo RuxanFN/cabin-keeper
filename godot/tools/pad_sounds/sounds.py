@@ -242,6 +242,16 @@ SWEEP = {   # the broom, waking the inn
     'cat_sneeze': (3, .7, 'a tiny kitten sneezing once, small and cute'),
 }
 
+SNOW_GLASS = {   # Kevin, 2026-12-28: the shovel and the wiping of windows, again
+    'shovel_dig': (8, .6, 'a shovel pushed once into deep fresh snow: a soft rounded crunch, dense and muffled like a boot sinking into snow. Only the push into the snow, no throw, no scrape, no metal'),
+    'shovel_toss': (5, .7, 'a shovelful of loose snow thrown off a shovel through the air, a short soft powdery whoosh. No impact, no metal'),
+    'shovel_scrape': (5, .6, 'the edge of a snow shovel scraped once over wooden porch boards under a thin layer of snow, a short dry rasp, not shrill'),
+    'snow_thump': (6, .6, 'a clump of loose snow dropping onto a snowbank, one soft powdery flump with a little snow scattering, each of a different size'),
+    'squeak': (6, .5, 'one short stroke of a folded fluffy towel brushed over a smooth tabletop, a soft fabric swish, only soft low and middle tones. No squeak, no squeal, no tap'),   # asking for glass squeals
+    'mitten_wipe': (3, .65, 'one stroke of a thick wool mitten wiping mist off the inside of a car window, a soft woolly rub that fades out by itself. No squeal, no tap, no pop at the end'),
+    'snow_brush': (5, .6, 'one stroke of a soft-bristled brush sweeping powdery snow off a car, bristles swishing through light snow'),
+}
+
 # Takes Codex heard a fault in, by their place in the clip: left out by cut.py.
 FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's basket and till
     'helper_meow': (4, .7, 'a small friendly young cat giving one short soft curious mew, sweet and quiet'),
@@ -264,8 +274,8 @@ FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's 
 DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
-        'arc_print': [1]}
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP}
+        'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3]}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

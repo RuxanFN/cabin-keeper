@@ -181,10 +181,10 @@ func _engine_voice() -> String:
 			if st == null or st.get_length() < 1.0:
 				return "engine: loop eng_%d_%s missing" % [int(r), l]
 	for r in EngineSynth.WAGON:
-		var st := load(EngineSynth.SND + "wagon_%d.wav" % int(r)) as AudioStreamWAV
+		var st := load(EngineSynth.SND + "wagon_%s.wav" % r) as AudioStreamWAV
 		if st == null or st.get_length() < 0.8:
-			return "engine: loop wagon_%d missing" % int(r)
-	for revs in [EngineSynth.RPM, EngineSynth.WAGON]:
+			return "engine: loop wagon_%s missing" % r
+	for revs in [EngineSynth.RPM, EngineSynth.WAGON_AT]:
 		for real in [700.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
 			var p := 0.0
 			for w in EngineSynth.weights(real, revs):

@@ -196,12 +196,12 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 func _check_inn_use() -> void:
 	var player: Node = $Player
 	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
-			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"])]:   # quick retries: only one, not the whole chain
+			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["audio"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
 			player.process_mode = Node.PROCESS_MODE_DISABLED   # it presses W/A/S
-		var why: String = await one.run(self) if car else await one.run(self, player, inn)
+		var why: String = await one.run(self) if car else await one.run(self, player) if CheckRun.only()[0] == "audio" else await one.run(self, player, inn)
 		if why != "":
 			return _use_fail(why)
 		print("CHECK OK (only %s)" % CheckRun.only()[0])

@@ -313,7 +313,7 @@ func _process(dt: float) -> void:
 		_rub_in -= dt
 		if _rub_in <= 0.0:
 			_rub_in = 0.9
-			Sfx.play("wipe_loop", null, 0.22, randf_range(1.32, 1.46))
+			Sfx.play("mitten_wipe", null, 0.8, randf_range(0.95, 1.05))
 	else:
 		_rub_in = 0.0
 	if fixing != "":
