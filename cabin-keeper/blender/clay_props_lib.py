@@ -25,7 +25,7 @@ class Prop:
         if under: s.under[name] = under   # a child of another part (hidden with it)
         return c
     def node(s, name, at): s.empty[name] = at   # an empty the game hangs something on
-    def glass(s, name, make, col, alpha=.28): s.plain.append((name, make, col, alpha))   # a clear thing: a plain smooth mesh
+    def glass(s, name, make, col, alpha=.28, mat=None): s.plain.append((name, make, col, alpha, mat))   # a clear thing: a plain smooth mesh; mat: its material's name, if the game looks for one
 
 
 # ---------------------------------------------------------------- shapes several props use

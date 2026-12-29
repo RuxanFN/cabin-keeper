@@ -16,8 +16,8 @@ varying vec2 at;
 
 // the map, blurred a little: soft fluff, not the crumbs of its cells
 float lies(vec2 uv) {
-	uv += (vec2(textureLod(noise, uv * 31.0, 0.0).r, textureLod(noise, uv * 31.0 + 0.5, 0.0).r) - 0.5) * 0.009;
-	vec2 c = 1.2 / vec2(textureSize(map, 0));
+	uv += 0.4 * (vec2(textureLod(noise, uv * 11.0, 0.0).r, textureLod(noise, uv * 11.0 + 0.5, 0.0).r) - 0.5) * 0.014;
+	vec2 c = 2.2 / vec2(textureSize(map, 0));
 	float s = textureLod(map, uv, 0.0).r * 2.0;
 	s += textureLod(map, uv + vec2(c.x, c.y), 0.0).r + textureLod(map, uv + vec2(-c.x, c.y), 0.0).r + textureLod(map, uv + vec2(c.x, -c.y), 0.0).r + textureLod(map, uv - c, 0.0).r;
 	c *= 1.9;
@@ -35,7 +35,7 @@ float dust(vec2 p) {
 float height(vec2 p) {
 	float d = dust(p);
 	float lump = textureLod(noise, p * 2.3, 0.0).r * 0.65 + textureLod(noise, p * 7.1 + 0.4, 0.0).r * 0.35;
-	return max(0.0, d - 0.3) * (0.008 + 0.02 * lump);
+	return max(0.0, d - 0.8) * (0.011 + 0.003 * lump);
 }
 
 void vertex() {
@@ -49,11 +49,13 @@ void fragment() {
 	float fine = texture(noise, at * 1.3 + 0.37).r;
 	float fluff = texture(noise, at * 5.5 + 0.11).r;
 	float print = texture(prints, at / size + 0.5).r * (1.0 - smoothstep(0.9, 1.5, d));
-	float a = smoothstep(0.1, 0.72, d * (0.55 + 0.75 * big + 0.25 * fluff)) * (0.8 + 0.2 * fine);
-	float bank = smoothstep(0.9, 2.0, d);
-	a = mix(a, min(1.0, a * 1.15), bank) * (1.0 - 0.72 * print);
-	vec3 c = mix(vec3(0.60, 0.56, 0.51), vec3(0.80, 0.765, 0.72), smoothstep(0.25, 0.8, fine * 0.4 + big * 0.6));
-	c = mix(c, vec3(0.74, 0.69, 0.63) * (0.7 + 0.5 * fluff), bank);
+	// dust, not sand (Christian, 2026-12-28; a cool grey, as the fire's light turned plain grey sandy): a film the boards show through, hairs in it, and loose fluff where it is banked up
+	float hair = max(smoothstep(0.035, 0.0, abs(texture(noise, at * vec2(1.9, 0.8) + big * 0.3).r - 0.5)), smoothstep(0.03, 0.0, abs(texture(noise, at.yx * vec2(2.3, 0.9) + fine * 0.2).r - 0.5)));
+	float a = smoothstep(0.03, 1.15, d * (0.7 + 0.45 * big + 0.15 * fluff)) * (0.60 + 0.12 * fine + 0.10 * hair);   // a soft even veil
+	float bank = smoothstep(0.8, 1.9, d);
+	a = mix(a, 0.80 + 0.08 * fluff, bank) * (1.0 - 0.72 * print);
+	vec3 c = mix(vec3(0.44, 0.51, 0.65), vec3(0.58, 0.67, 0.84), smoothstep(0.25, 0.8, fine * 0.4 + big * 0.6));
+	c = mix(c, vec3(0.53, 0.61, 0.77) * (0.92 + 0.12 * fluff), bank) + 0.07 * hair;
 
 	float e = 0.03;   // about a cell of the map, or its grid shows like a weave
 	float h = height(at);

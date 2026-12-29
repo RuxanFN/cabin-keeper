@@ -176,10 +176,23 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"spur_a_mouth": [Vector2(14, 126), Vector2(27, 158)],
 	"spur_a_stem": [Vector2(24, 158.5), Vector2(-19, 154)],
 	"spur_a_t": [Vector2(-6, 158), Vector2(-21, 154)],
-	"spur_trailhead": [Vector2(-37, 121), Vector2(-46, 104)],
+	"spur_trailhead": [Vector2(-46, 120), Vector2(-72, 128)],
 	"spur_cabins": [Vector2(-31, 190), Vector2(-41, 212)],
 	"spur_b_mouth": [Vector2(46, 364), Vector2(68, 372)],
 	"spur_c_mouth": [Vector2(-5, 330), Vector2(18, 352)],
+	"site_ski_aerial": [Vector2(-50, 95), Vector2(-110, 150)],
+	"site_ski": [Vector2(-70, 127), Vector2(-112, 152)],
+	"site_ski_in": [Vector2(-84, 135.5), Vector2(-118, 152)],
+	"site_ski_porch": [Vector2(-121.5, 143), Vector2(-124, 139)],
+	"site_ski_fell": [Vector2(-122, 170), Vector2(-126, 164)],
+	"site_ski_fire": [Vector2(-96, 146), Vector2(-122, 139)],
+	"site_ski_station": [Vector2(-108, 151), Vector2(-120, 164)],
+	"site_ski_yard": [Vector2(-116, 143), Vector2(-96, 160)],
+	"site_ski_up": [Vector2(-112, 176), Vector2(-150, 215)],
+	"site_ski_top": [Vector2(-215, 300), Vector2(-198, 290)],
+	"site_ski_deck": [Vector2(-204, 301), Vector2(-190, 296)],
+	"site_ski_gate": [Vector2(-200, 290), Vector2(-188, 280)],
+	"site_ski_down": [Vector2(-191, 283), Vector2(-160, 225)],
 	"site_mine_aerial": [Vector2(-120, 470), Vector2(-218, 507)],   # the lots of data/map_sites.json
 	"site_mine": [Vector2(-168, 505), Vector2(-240, 510)],
 	"site_mine_road": [Vector2(-60, 492), Vector2(-120, 499)],
@@ -349,6 +362,12 @@ func run() -> void:
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 		for l in w.find_children("*", "Node", true, false).filter(func(x): return x is SnowLook):
 			l.settle()   # and the snow already looks like it
+	if "--perf-route" in OS.get_cmdline_user_args():   # stood, walked and driven through
+		var route: Node = load("res://tools/perf_route.gd").new()
+		add_child(route)
+		await route.run(w)
+		get_tree().quit(0)
+		return
 	if "--perf-town" in OS.get_cmdline_user_args():
 		await _perf_town(w)
 		get_tree().quit(0)
@@ -365,6 +384,13 @@ func run() -> void:
 		return
 	if "--qa-town-life" in OS.get_cmdline_user_args():
 		await _life_views(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-ski" in OS.get_cmdline_user_args():
+		var ski: Node = load("res://tools/qa_ski.gd").new()
+		ski.dir = dir
+		add_child(ski)
+		await ski.run(w, cam)
 		get_tree().quit(0)
 		return
 	if "--qa-air" in OS.get_cmdline_user_args():
@@ -397,6 +423,9 @@ func run() -> void:
 		await _shop_at(w, cam)
 		get_tree().quit(0)
 		return
+	if OS.get_environment("QA_SKI") == "runs":   # the ski hill mended and running (ski_hill.gd)
+		SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true}, true)
+		w.road.ski.reset()
 	for hs in (OS.get_environment("QA_HOURS") if OS.get_environment("QA_HOURS") != "" else "17,21").split(","):
 		var h := float(hs)
 		NightClock.hold = h
@@ -1262,6 +1291,8 @@ func _perf_town(w: World) -> void:
 		keeper.global_position = w.town.to_global(Vector3(at[0], 1.0, at[1]))
 		keeper.rotation.y = w.town.global_rotation.y + at[2]
 		NightClock.hold = at[3]
+	if OS.has_environment("QA_PITCH"):   # looking up or down, radians
+		get_viewport().get_camera_3d().rotation.x = float(OS.get_environment("QA_PITCH"))
 	await get_tree().create_timer(12.0).timeout
 	for b in get_tree().get_nodes_in_group("townfolk"):
 		var at_b: Vector3 = b.global_position

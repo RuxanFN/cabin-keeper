@@ -2,7 +2,7 @@ class_name TouristMap
 extends Node
 ## The keeper's fold-out tourist map of Maplewood Falls (M), once they have taken one from the stand at the station (station.gd, `g.hasMap`). It comes up folded in both mittens, cover first, pleats out sideways,
 ## drops its lower half and a red pin lands where the keeper is; M or Esc folds it away. Held as the notebook is (notebook.gd): in the hands' own
-## world, the night going on behind it. The sheet and pin are build_tourist_map.py's, the picture bake_tourist_map.py's.
+## world, the night going on behind it. The clay sheet and pin are build_tourist_map.py's, the picture bake_tourist_map.py's, what stands up on it bake_map_relief.py's.
 ##
 ## The map is drawn, not to scale, so the pin goes by `anchors`: places known both in the world and on the paper. Near one it
 ## stands on it, between them it is weighed from all, nearest most.
@@ -122,6 +122,7 @@ func _build() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/tourist_map.gdshader")
 	_mat.set_shader_parameter("front_tex", load(ART + "tourist_map.png"))
+	_mat.set_shader_parameter("relief_tex", load(ART + "tourist_map_relief.png"))
 	_mat.set_shader_parameter("back_tex", load(ART + "tourist_map_back.png"))
 	sheet.material_override = _mat
 	sheet.lod_bias = 128.0   # the flat sheet's own simplified levels bend differently, and its layers cut through each other
@@ -199,7 +200,7 @@ func pose(x: float) -> void:
 		hands._aim_arm(a[1], g.at, g.dir, g.along, false, g.scale, g.back)
 	var land := _part(x, 0.88, 1.0)
 	pin.visible = land > 0.0
-	pin.position = fold(pin_uv) + Vector3(0, 0.02, 0.05) * (1.0 - land)
+	pin.position = fold(pin_uv) + Vector3(0, 0, 0.0009) + Vector3(0, 0.02, 0.05) * (1.0 - land)   # on the clay's face
 	pin.rotation = Vector3(-0.55, 0.30, 0)
 
 

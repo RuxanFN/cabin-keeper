@@ -87,6 +87,7 @@ var _blend := {}               ## the camera on its way in or out: {from, t, len
 var lights_on := false
 var _shade_in := false         ## seen from inside: it shades its own cabin
 var _casts := false            ## its meshes throw shadows now
+var _bulk: MeshInstance3D      ## the shadow of BULK
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
 var _engine: EngineSynth          ## the engine and the wind: rev loops blended by rpm (engine_synth.gd)
 var _one: AudioStreamPlayer3D      ## the doors
@@ -135,8 +136,11 @@ func _ready() -> void:
 	CarShine.dress(self, $Model, ["Cabin", "Lining", "DoorLCard", "DoorRCard", "SteerWheelMesh", "TurnStalkMesh"])   # before the lenses are copied below
 	CarShine.shade(self)
 	add_child(CarShine.new())
+	_make_bulk()
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # by day it throws one (_shadow_step)
+		if _named(mi, UNDER):
+			mi.layers = CarShine.UNDER
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # imported meshes default to static GI: SDFGI baked the moving car in as a dark blot that trailed it at night
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
@@ -290,6 +294,9 @@ func warm(p: Node3D) -> void:
 func interact(p: Node3D) -> void:
 	if trip.door_stuck():
 		return
+	for c in get_tree().get_nodes_in_group("cat"):
+		if c.carried:   # on your shoulder as you get in: she takes the seat beside you
+			load("res://scripts/car_cat.gd").try_board(c)
 	player = p
 	driving = true
 	_exempt_from(p)   # the keeper rides at the car's centre: their capsule must never meet the hull
@@ -432,13 +439,52 @@ func _shade_cabin(on: bool) -> void:
 	_shadow_step()
 
 
+const BULK := ["Body", "Cabin", "Chassis", "Lining"]   ## never move and never come off: one shadow between them, not 81 (one a surface, twice a frame)
+const SLIGHT := ["Brush", "Shock", "Spring", "Knuckle", "TieRod", "Shaft", "Speed", "Fuel", "Cassette", "Freshener", "TurnStalk", "HeadLens", "HeadRing", "TailLens", "GateClip", "WinSeal"]   ## small, or under it: inside its shadow anyway
+const UNDER := ["Axle", "Knuckle", "Shaft", "Shock", "Spring", "TieRod", "Chassis"]   ## the driver can't see them (CarCockpit)
+
+
+static func _named(mi: Node, names: Array) -> bool:
+	return names.any(func(n: String) -> bool: return String(mi.name).begins_with(n))
+
+
+## BULK's solid surfaces as one mesh that is only ever drawn into shadow maps.
+func _make_bulk() -> void:
+	var at := PackedVector3Array()
+	for n: String in BULK:
+		var mi := $Model.find_child(n) as MeshInstance3D
+		var xf := global_transform.affine_inverse() * mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if m == null or m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				var a := mi.mesh.surface_get_arrays(s)
+				var v: PackedVector3Array = xf * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+				for i: int in a[Mesh.ARRAY_INDEX]:
+					at.append(v[i])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_bulk = MeshInstance3D.new()
+	_bulk.name = "Bulk"
+	_bulk.mesh = mesh
+	_bulk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_bulk.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_bulk.visible = false
+	add_child(_bulk)
+
+
 ## While the sun is up the car throws a shadow. By night only from inside: the low moon stretched it into a black trail behind the car.
 func _shadow_step() -> void:
 	var on := _shade_in or NightSky.sun_now.y > 0.04
 	if on == _casts:
 		return
 	_casts = on
+	_bulk.visible = on
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name) in BULK or _named(mi, SLIGHT):
+			continue
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -625,6 +671,11 @@ func unstuck() -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	var near := get_tree().get_first_node_in_group("player") as Node3D   # `player` is only whoever is driving
+	if not driving and not freeze and near and near.global_position.distance_squared_to(global_position) > 3600.0 and linear_velocity.length_squared() < 0.09 and _grounded > 0.9:
+		if not sleeping:
+			sleeping = true   # parked and over 60 m off: no wheels to fit to the ground, nothing to hear. Setting the brake every tick kept her awake, creeping and simulated all day
+		return
 	_net(dt)
 	var v := forward_speed()
 	if driving and _engine_on > 0.0:
@@ -682,8 +733,6 @@ func _physics_process(dt: float) -> void:
 		_thr = 0.0
 		_back = 0.0
 		_steer_to(0.0, dt, v)
-		if linear_velocity.length_squared() < 0.0001 and player and player.global_position.distance_squared_to(global_position) > 3600.0:
-			return   # parked, still and over 60 m off: no wheels to fit to the ground, nothing to hear
 	_surfaces(dt, v)
 	_anti_roll()
 	_check_exempt()

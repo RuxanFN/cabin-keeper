@@ -41,6 +41,17 @@ const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alon
 const FIREBOX_LAYER := 1 << 11   ## the brick the fire burns in and the pot over it: lit from the flames (`_bed`), not from out in the room
 const SNOW_LAYER := SkyLook.SNOW_LAYER   ## the yard snow renders only on this layer, which the hearth light skips
 
+## Puts `g` on render layers `to`. Always this, not `g.layers = to`, for one already in the scene: Godot 4.7.2 leaves a lamp that lit it and
+## ignores the new layer (`light_cull_mask`) pointing at it for good, also after it is freed ("BUG, indexing did not unpair geometries from light").
+static func put_on(g: GeometryInstance3D, to: int) -> void:
+	if not g.is_inside_tree():
+		g.layers = to
+		return
+	RenderingServer.instance_set_scenario(g.get_instance(), RID())   # out of every lamp's list, and in again
+	g.layers = to
+	RenderingServer.instance_set_scenario(g.get_instance(), g.get_world_3d().scenario)
+
+
 func _keep_light_in() -> void:
 	var box := MeshInstance3D.new()
 	box.name = "HearthWalls"
@@ -111,7 +122,7 @@ func _light_firebox() -> void:
 		await get_parent().built
 	for n in ["Cabin_firebox", "Item_cauldron"]:
 		for m in InnDress.meshes(get_parent().get_node("Model/" + n)):
-			m.layers = FIREBOX_LAYER
+			put_on(m, FIREBOX_LAYER)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "Cabin_firebox" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
@@ -133,7 +144,8 @@ func _ready() -> void:
 		if WakeState.asleep() and WakeState.inst:
 			WakeState.inst.use_hearth()
 		elif _holding_wood():
-			feed())
+			var turn := Basis(Vector3.UP, randf_range(-0.3, 0.3))
+			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, WakeState.FIREBOX), feed))
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -287,6 +299,8 @@ func simulate(dt: float) -> void:
 	var easy := GameState.tut_active()   # the tutorial night: a fire that never quite dies
 	var ev: String = n.get("event", "")
 	var burn := (0.5 + s * 0.35) * 0.85 * (0.5 if n.get("fireMagic", false) else 1.0) * (0.75 if GameState.has_up("hearth") else 1.0)
+	if LostTrail.out():   # night 7: your guest minds the fire while you are out looking
+		burn = 0.0
 	burn *= 1.45 if ev == "blizzard" else (1.2 if ev == "wind" else (0.8 if ev == "calm" else 1.0))
 	n["fire"] = maxf(0.0, float(n.fire) - burn * dt)
 	if easy:

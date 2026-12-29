@@ -36,10 +36,11 @@ static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	player.global_position = m.to_global(Vector3(0, 0.5, 3.0))
 	player.velocity = Vector3.ZERO
 	player.rotation.y = m.global_rotation.y
-	for _k in 90:   # the door shuts behind whoever opened it at the start, then sees the keeper
+	for _k in 90:   # the door shuts as the place loads, and stays shut for the keeper
 		await tree.physics_frame
 	if absf(m.door.hinge.rotation.y) > 0.05:
-		return "the mill's door is open with nobody at it"
+		return "the mill's door is open and nobody opened it"
+	m.door.swing()
 	Input.action_press("forward")
 	for _k in 170:
 		await tree.physics_frame

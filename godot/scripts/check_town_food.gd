@@ -6,7 +6,7 @@ const AT := {"Diner": "diner", "Cafe": "cafe", "Bakery": "bakery", "IceCream": "
 
 
 static func run(town: Node3D, player: Node3D) -> String:
-	var was := {"at": player.global_position, "coins": GameState.g.coins, "stock": GameState.g.get("stock", 0), "food": TownFood.pile("food"), "togo": TownFood.pile("togo")}
+	var was := {"at": player.global_position, "coins": GameState.g.coins, "pantry": GameState.g.pantry.duplicate(), "food": TownFood.pile("food"), "togo": TownFood.pile("togo")}
 	GameState.g.food = []
 	GameState.g.togo = []
 	var why := ""
@@ -93,10 +93,10 @@ static func _have(id: String, k: String, hands: Hands) -> String:
 	if TownFood.pile(k).size() != 1 or TownFood.top(k) != id:
 		return "the %s did not survive a save and load" % id
 	if k == "togo":
-		var stock := int(GameState.g.stock)
+		var stock := Pantry.of("potato")
 		var n := int(Menus.item(id).stock)
-		if TownFood.stock_up() != n or int(GameState.g.stock) != stock + n or not TownFood.pile("togo").is_empty():
-			return "the %s put away added %d baskets, not %d" % [id, int(GameState.g.stock) - stock, n]
+		if TownFood.stock_up() != n or Pantry.of("potato") != stock + n or not TownFood.pile("togo").is_empty():
+			return "the %s put away added %d baskets, not %d" % [id, Pantry.of("potato") - stock, n]
 		return ""
 	var line: String = TownFood.pile("food")[-1].line
 	for left in [2, 1, 0]:

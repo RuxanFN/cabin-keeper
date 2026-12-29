@@ -4,7 +4,7 @@ extends Node3D
 
 const CAR := preload("res://scenes/car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
-const CHECK_TIMEOUT := 540.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
+const CHECK_TIMEOUT := 900.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
 
@@ -205,7 +205,7 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 func _check_inn_use() -> void:
 	var player: Node = $Player
 	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
-			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["audio"])]:   # quick retries: only one, not the whole chain
+			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
@@ -328,6 +328,10 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_nightflow.gd").new().run(self, player, inn)   # port PR 9
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_story_nights.gd").new().run(self, player, inn)   # baking night and the power cut
+	if bad != "":
+		return _use_fail(bad)
+	print("story nights check ok")
 	bad = await load("res://scripts/check_audio.gd").new().run(self, player)   # port PR 22
 	if bad != "":
 		return _use_fail(bad)

@@ -202,7 +202,7 @@ func _trees() -> void:
 	var woods := Node3D.new()
 	woods.name = "Woods"
 	add_child(woods)
-	Pines.plant(woods, spots, func(_xf): return true)
+	Pines.plant(woods, spots, func(_xf): return true, 120.0)   # past there a cluster is one plain tree many times over, as along the road (TREE_LOD)
 	_maples(woods)
 	var src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var tree := MeshInstance3D.new()   # the square's big pine

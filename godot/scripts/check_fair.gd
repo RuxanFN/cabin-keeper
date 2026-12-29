@@ -244,6 +244,7 @@ static func _flights(f: BalloonField, c: Carnival, p: CharacterBody3D) -> String
 					var d := q - f.at(o, j)
 					if Vector2(d.x, d.z).length() < 12.0 and absf(d.y) < BalloonField.TALL + 2.0:
 						return "the %s and the %s could meet (%.0f and %.0f s up)" % [b.name, o.name, i, j]
+	f._next = secs * 10.0   # no fresh pilot goes up by itself while the keeper flies
 	for i in 12:
 		f.send()
 	if f.up("npc").size() != 2 or f.balloons.filter(func(b): return b.t < 0.0).size() != 2:
@@ -291,4 +292,5 @@ static func _flights(f: BalloonField, c: Carnival, p: CharacterBody3D) -> String
 	for b in f.balloons:   # the pilots come home too
 		if b.t >= 0.0 and b.t < secs * 0.5:
 			return "a pilot has been up for only %.0f s of the keeper's whole flight" % b.t
+	f._next = BalloonField.EVERY.x
 	return ""

@@ -17,15 +17,13 @@ const WRIST_L := 0.8                             ## how far the left hand and it
 ## The way each forearm runs from the axe in the level swing, in the axe's own space (x: square to the swing, down; y: up the
 ## handle; z: away from the edge). They keep to it, so no hand rolls on the handle and no wrist bends.
 const FORE_L := Vector3(0.45, -0.27, 0.9)         ## nearly square to the handle, or it runs slantwise past the fist instead of through it
-const DEEP := 0.016                              ## m a fist on the axe is pushed on past the handle, so it lies down between thumb and fingers
 const FORE_R := Vector3(0.4, 0.1, 0.9)
 const FORE_OVER := Vector3(0.22, -0.92, 0.75)    ## the same for the blow from above, the right arm's (the left's is its mirror): axe and forearms come down as one piece
 const FORE_REST := Vector3(0.3, 0.0, 0.95)       ## and for the one hand that carries it: square to the handle, so the fist closes round it
 ## The rod's hammer grip, in view space (Christian, 2026-12-25: "the hand isn't holding it"). Left to follow the forearm the fist turned palm up,
 ## the cork running out along its fingers. The back of the hand is to the right, the thumb up the cork, the butt just clear below the fist.
-const HAND_ROD := Vector3(0.45, 0.05, 0.88)       ## the way the hand runs back from the cork
-const FORE_ROD := Vector3(0.45, -0.25, 0.85)      ## and its forearm
-const DEEP_ROD := 0.017                           ## m the fist is pushed on, so the cork goes through its middle
+const HAND_ROD := Vector3(0.45, 0.05, 0.88)       ## the way the hand and its forearm run back from the cork
+const HAND_ROD_LOW := Vector3(0.95, -0.1, 0.3)    ## and with the rod leaned out over the water: from the side, or the elbow rose into view
 const ELBOW_FIRM := 0.8                          ## how much of an elbow's bend a two-handed swing takes out (1: a straight arm)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
@@ -33,7 +31,6 @@ const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down a
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const CRANK_AWAY := Vector3(-0.3, -0.38, 0.12)   ## where the left hand comes from to the rod's crank
 const CRANK_SHOULDER := Vector3(-0.6, -0.42, -0.15)   ## well out to the side, or the sleeve hid the reel
-const CRANK_OFF := 0.042   ## m the mitten sits out along the knob
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
@@ -43,22 +40,28 @@ const CATCH_TURN := 0.5
 const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it sinks to the bottom of the view instead,
                                   ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
-const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
-const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "pick": "Pickaxe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+const CARRIED := ["bowl", "cup", "log", "veg", "dough", "tray", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
+const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "pick": "Pickaxe", "icepick": "Ice pick", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+## The fists, one for each thickness of handle: mm from its middle to its skin, on the arm's own scale (keeper_arms.py ROUNDS). A hold's `r` is its
+## handle's own, in metres as it is drawn; `_make_arm` takes the fist nearest to it and lays the handle where that one closes (`cup`).
+const ROUNDS := [3, 6, 9, 11, 13, 17, 22]
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
-## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
+## name prefixes, `up` how far up the part's own Y the fist is and `r` how thick the handle is there (both in the model's metres).
 const SEATS_FP := {
-	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
-	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.4, "wrist": 0.25},
-	"pick": {"part": "PickClay", "grip": Vector3(0, 0.0, 0)},      # the miners' pick (mining.gd): one mesh, so the grip is given
-	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
-	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
-	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
+	"axe": {"part": "Wrap", "up": 0.172, "r": 0.0275},      # the leather-wrapped grip, low on the handle
+	"rod": {"part": "RodCork", "up": 0.075, "r": 0.0275},
+	"pick": {"part": "PickClay", "up": 0.162, "r": 0.0195},      # the miners' pick (mining.gd)
+	"icepick": {"part": "IcePick", "up": 0.118, "r": 0.025},    # Old Halvard's (pond_ice.gd), held the same way
+	"lantern": {"part": "LanternBail", "top": true, "r": 0.0095, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
+	"wood": {"part": "SplitPiece", "side": true, "pose": "log"},   # one split piece (LogToss.piece); the hand is turned to it below, the wrist straight (Christian, 2026-12-28)
 }
 
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
-const OWN := ["Item_axe", "Item_lantern", "Item_shovel", "Item_journal", "Decor_catbed"]
+const OWN := ["Decor_catbed"]
 
+const LOG_AT := Vector3(-0.12, -0.05, 0.02)   ## a log to split, across you on both palms
+const LOG_R := 0.067
+const SWUNG := ["axe", "pick", "icepick"]
 const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
 const LAMP_THROW := 0.55   ## m its light moves for a lantern swung level
 const LAMP_LAYER := 1 << 16   ## the lanterns render here: the light inside one skips it (`lamp_light`), or its own metal burns out white
@@ -247,8 +250,19 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
-	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
+	"gifts": ["Gift_coin", "Gift_button", "Gift_bell", "Gift_marble", "Gift_feather", "Gift_scale", "Gift_flower", "Gift_thyme", "Gift_mitten", "Gift_sock", "Gift_dish"],
+	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],
+	"wood": ["Item_log", "Item_birchlog", "Item_split", "Item_birchsplit", "Item_firewood", "Item_stump"],
+	"lanterns": ["Item_lantern", "Drive_lantern"],
+	"tools": ["Item_broom", "Item_fishbucket", "Item_thermos", "Item_thermoscup"],
+	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
+	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
+	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
+	"stove": ["Kitchen_ladle", "Treat_cookieset", "Treat_breadset", "Treat_doughbowl", "Treat_pieset", "Treat_mill", "Treat_drip", "Treat_skillet", "Treat_fork", "Treat_eatfork"],
+	"held": ["Item_axe", "Item_shovel"], "journal": ["Item_journal"],
+	"ice": ["Item_icepick", "Ice_shard1", "Ice_shard2", "Ice_shard3"],
 }
 
 
@@ -262,8 +276,8 @@ static func clay_file(name: String) -> String:
 
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
-	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch", "Prop_pigeon", "Prop_crow"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp"] else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp", "log"] or name.get_slice("_", 3).begins_with("round") else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -320,6 +334,8 @@ func inv_items() -> Array:
 		a.append("axe")
 	if g.get("hasPick"):   # lent at the mine (crystal_mine.gd)
 		a.append("pick")
+	if g.get("icePick") == "lent":
+		a.append("icepick")
 	if g.get("hasShovel"):
 		a.append("shovel")
 	if g.get("hasRod"):
@@ -352,10 +368,10 @@ func _sync_sel() -> void:
 	_last_inv = a
 
 
-## Biscuit, while she is in the keeper's arms (null otherwise): both hands are full, so nothing else can be held.
+## Biscuit, while she is in the keeper's arms (null otherwise, also on your shoulder): both hands are full, so nothing else can be held.
 static func cat_in_arms() -> Node3D:
 	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("cat"):
-		if c.carried:
+		if c.carried and not c.perched:
 			return c
 	return null
 
@@ -664,7 +680,7 @@ func _follow_world(p: Node3D, out: bool) -> void:
 
 
 func _animate(key: String) -> void:
-	if key in ["axe", "pick"]:   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
+	if key in SWUNG:   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
 		if axe_pose.has("left"):   # felling: it comes round with the arms, never on its own
 			_axe_turn = AXE_TURN * (1.0 - float(axe_pose.left))
@@ -758,6 +774,11 @@ func _shovel_pose(push: float, dip: float, lift: float, sw: float, twist: float)
 			continue
 		var p: Vector3 = q * (spec.at as Vector3) + sp.position
 		_aim_arm(arm, p, (shoulders[i] as Vector3) - p, q * (spec.along as Vector3), false, ARM_SCALE, null)
+		if not arm.has_meta("joints"):
+			arm.set_meta("joints", FpArm.make(arm))
+		var sh := held.global_transform * (shoulders[i] as Vector3)   # the wrist and elbow bend back to it, so no sleeve ends in view
+		var pole := held.global_basis * Vector3(-0.7 if spec.left else 0.7, -0.7, 0.0)
+		(arm.get_meta("joints") as FpArm).reach(FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE), sh)
 
 
 # ---------------------------------------------------------------- building what you hold (1.0 buildHeld)
@@ -792,6 +813,18 @@ func _build(key: String) -> Node3D:
 			pivot.add_child(pk)
 			g.position = Vector3(0, -0.02, 0.02)
 			pivot.rotation.x = 0.35
+		"icepick":
+			var pivot := Node3D.new()
+			pivot.name = "pivot"
+			g.add_child(pivot)
+			var ip := clone_item("Item_icepick")
+			if ip == null:
+				return null
+			ip.scale = Vector3.ONE * 0.76
+			ip.position = Vector3(0, -0.09, 0)
+			pivot.add_child(ip)
+			g.position = Vector3(0, -0.02, 0.02)
+			pivot.rotation.x = 0.35
 		"shovel":
 			if not _build_shovel(g):
 				return null
@@ -812,18 +845,19 @@ func _build(key: String) -> Node3D:
 			if o == null:
 				return null
 			o.scale = Vector3.ONE * 0.62
-			o.rotation_order = EULER_ORDER_XYZ   # 1.0's rotation.set() is Three.js XYZ order; Godot's default YXZ turned it the wrong way
-			o.rotation = Vector3(0.3, 0.9, 0.25)
-			o.position = Vector3(0.02, -0.05, 0.02)
+			o.rotation = Vector3(0.0, 0.16, 0.05)
+			o.position = LOG_AT
 			g.add_child(o)
+			var specs := []
+			for s: float in [1.0, -1.0]:   # too thick for a fist: it lies on two open palms, the fingers up its far side
+				var d := Vector3(0.30 * s, -0.62, 1.0).normalized()
+				var n := (Vector3.UP - d * d.y).normalized()   # the way the palm faces
+				specs.append({"at": LOG_AT + o.basis.x.normalized() * 0.078 * s - n * (LOG_R + 0.038), "dir": d, "along": o.basis.x.normalized() * s, "palm_up": true, "pose": "cradle", "left": s < 0.0})
+			g.set_meta("arms", specs)
 		"wood":
-			var fw := clone_item("Item_firewood")
-			if fw == null:
-				return null
-			fw.scale = Vector3.ONE * 0.6
-			fw.rotation_order = EULER_ORDER_XYZ   # 1.0's rotation.set() is Three.js XYZ order; Godot's default YXZ turned it the wrong way
-			fw.rotation = Vector3(0.35, 0.95, 0.3)
-			fw.position = Vector3(0.02, -0.04, 0.05)
+			var fw := LogToss.piece()   # one, whatever you carry (Christian, 2026-12-28)
+			fw.name = "Piece"
+			fw.transform = LogToss.HOLD
 			g.add_child(fw)
 		"lantern":
 			var l := clone_item("Item_lantern")
@@ -893,8 +927,8 @@ func _build_shovel(g: Node3D) -> bool:
 	g.set_meta("shaft", d)
 	g.set_meta("shoulders", [sh_r, sh_l])
 	g.set_meta("arms", [
-		{"at": grip_at, "dir": sh_r - grip_at, "along": bar, "pose": "grip", "left": false},
-		{"at": low, "dir": sh_l - low, "along": d, "pose": "grip", "left": true}])
+		{"at": grip_at, "dir": sh_r - grip_at, "along": bar, "pose": "grip", "r": 0.019 * s, "left": false},
+		{"at": low, "dir": sh_l - low, "along": d, "pose": "grip", "r": 0.0205 * s, "left": true}])
 	return true
 
 
@@ -917,12 +951,14 @@ func _dress(g: Node3D, key: String) -> void:
 	if arm == null:
 		return
 	host.add_child(arm)
-	_seat_contact(host, arm, S)
+	if g.has_node("Piece"):   # the wood goes where the mitten closes, not the other way round
+		(g.get_node("Piece") as Node3D).transform = LogToss.in_hand(arm.transform)
+	else:
+		_seat_contact(host, arm, S)
 	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
 		var at: Vector3 = spec.at
-		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
-			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}, "joints": FpArm.make(arm)}
-		if key in ["axe", "pick"]:   # the second hand, only on the handle for a felling swing
+		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": 0.0, "prev": {}, "prev2": {}, "joints": FpArm.make(arm)}
+		if key in SWUNG:   # the second hand, only on the handle for a felling swing
 			var second := _make_arm(spec, true)
 			second.visible = false
 			host.add_child(second)
@@ -930,7 +966,7 @@ func _dress(g: Node3D, key: String) -> void:
 			_grip["joints2"] = FpArm.make(second)
 		elif key == "rod":   # and one for the reel's crank, while you wind
 			rod = RodAnim.new(host.get_node("heldRod"), host, at)
-			rod.hand = _make_arm(spec, true)
+			rod.hand = _make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "pinch"}, true)   # the knob between its fingertips
 			rod.hand.visible = false
 			g.add_child(rod.hand)
 			rod.joints = FpArm.make(rod.hand)
@@ -999,9 +1035,17 @@ static func cloth(c: BaseMaterial3D) -> void:
 
 func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 	var keeper := "m" if GameState.g.get("keeper", "f") == "m" else "f"
-	var m := clone_item("Item_arm_%s_%s" % [keeper, spec.pose])
+	var k: float = spec.get("scale", ARM_SCALE) if spec.get("scale") != null else ARM_SCALE
+	var pose: String = spec.pose
+	var r := 0.0
+	if pose == "grip":
+		r = round_for(spec.get("r", 0.009 * k), k)
+		pose = "round%d" % roundi(r * 1000.0)
+	var m := clone_item("Item_arm_%s_%s" % [keeper, pose])
 	if m == null:
 		return null
+	if r > 0.0:
+		m.set_meta("cup", Vector3(0, -0.0125 - r, -0.002))   # where its handle runs, along x (keeper_arms.py round_cup)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):   # both sides drawn: the left arm is a mirror
 		var inst := mi as MeshInstance3D
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1014,12 +1058,11 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()
-	var k: float = spec.get("scale", ARM_SCALE) if spec.get("scale") != null else ARM_SCALE
 	var at: Vector3 = spec.at
 	if spec.get("to_head", false):
 		var q := Quaternion(_grip_frame(spec.along, d, 0.0))
 		m.quaternion = q
-		m.position = at + (q * Vector3.UP) * 0.015 * k
+		m.position = at - q * ((m.get_meta("cup") as Vector3) * k)
 	elif spec.has("along"):
 		_aim_arm(m, at, d, spec.along, bool(spec.get("palm_up", false)), k, spec.get("back"))
 	else:
@@ -1030,9 +1073,22 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 	return m
 
 
-## A hand on a handle: the mitten at `at`, its forearm back along `dir`, the handle (`along`) across the palm.
+## The fist nearest to a handle `r` m thick to its middle, on an arm drawn `k` times its size: how thick its own is, unscaled.
+static func round_for(r: float, k: float) -> float:
+	var best: int = ROUNDS[0]
+	for n: int in ROUNDS:
+		if absf(n * 0.001 - r / k) < absf(best * 0.001 - r / k):
+			best = n
+	return best * 0.001
+
+
+## A hand on a handle: the mitten at `at`, its forearm back along `dir`, the handle (`along`) across the palm. A fist takes its handle square,
+## the arm swinging round to it: slanting, it would come out through the back of the mitten.
 func _aim_arm(m: Node3D, at: Vector3, dir: Vector3, along: Vector3, palm_up: bool, k: float, back) -> void:
 	var d := dir.normalized()
+	if m.has_meta("cup"):
+		var l := along.normalized()
+		d = (d - l * d.dot(l)).normalized()
 	var qq := Quaternion(Vector3.BACK, d)
 	var a := (along - d * along.dot(d)).normalized()
 	var x := qq * Vector3.RIGHT
@@ -1046,7 +1102,7 @@ func _aim_arm(m: Node3D, at: Vector3, dir: Vector3, along: Vector3, palm_up: boo
 	# The whole basis, scale included: on the mirrored left arm (scale.x < 0) setting `quaternion` made Godot re-read its
 	# scale as (-k, -k, -k), so every frame after the first the left mitten turned upside down off the shovel shaft.
 	m.basis = Basis(rot) * Basis.from_scale(Vector3(-k if m.basis.determinant() < 0.0 else k, k, k))
-	m.position = at + (rot * Vector3.UP) * (-0.01 if palm_up else 0.015) * k
+	m.position = at - m.basis * (m.get_meta("cup") as Vector3) if m.has_meta("cup") else at + (rot * Vector3.UP) * (-0.01 if palm_up else 0.015) * k
 
 
 ## A fist on a tool handle, thumb toward the working end, the handle straight through the curl, the forearm running back
@@ -1108,9 +1164,10 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 			var out := c - _box(host, S.body).get_center()
 			out.y = 0.0
 			at += out.normalized() * sz.x * 0.32
-	elif S.has("grip"):
-		at = S.grip
-		along = Vector3.UP
+	elif S.has("up"):   # the tool stands along its part's own Y
+		var own := _rel(_parts(host, S.part)[0], host)
+		at = own * Vector3(0, S.up, 0)
+		along = own.basis.y.normalized()
 	elif S.has("toward"):
 		along = (_box(host, S.toward).get_center() - c).normalized()
 		at = c + along * (-(S.at - 0.5) * sz.length() * 0.5)
@@ -1124,19 +1181,30 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 		if side:
 			at.x += 0.018   # the fist's middle just outside the bark, fingers round it
 			along = Vector3.UP if sz.y >= sz.z else Vector3.BACK
+			if g.has_node("Piece"):   # firewood slants across the hand: turned about the forearm to close round it, thumb up
+				var piece := (g.get_node("Piece") as Node3D).transform
+				along = piece.basis.x.normalized()
+				at = piece * LogToss.GRIP
+				back = Vector3.RIGHT
 		else:
 			along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
+			if S.has("r"):   # a bail, across its own X: the hit is on its skin
+				var own := _rel(_parts(host, S.part)[0], host)
+				at.y -= S.r * own.basis.y.length()
+				along = own.basis.x.normalized() if sz.x >= sz.z else own.basis.z.normalized()
 	else:
 		at = Vector3(c.x, B.position.y - 0.006, c.z)
 		along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
 	# In the held group's frame, as 1.0 (it dressed the group before parenting it); the group is already under the camera here.
 	var sh_pt: Vector3 = _rel(host, g.get_parent() as Node3D).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
-	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
+	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": S.get("pose", "grip"), "palm_up": false}
 	if back != null:
 		spec["back"] = back
 	if S.has("scale"):
 		spec["scale"] = S.scale
-	if S.has("toward") or S.has("grip"):
+	if S.has("r"):
+		spec["r"] = S.r * _rel(_parts(host, S.part)[0], host).basis.y.length()
+	if S.has("toward") or S.has("up"):
 		spec["to_head"] = true
 	return spec
 
@@ -1157,8 +1225,10 @@ func _ray_part(host: Node3D, prefix: String, from: Vector3, dir: Vector3):
 	return best
 
 
-## Last step: push the mitten straight at the part until it's touching (no gap, not sunk in).
+## Last step: push the mitten straight at the part until it's touching (no gap, not sunk in). A fist lies right already.
 func _seat_contact(host: Node3D, arm: Node3D, S: Dictionary) -> void:
+	if arm.has_meta("cup"):
+		return
 	var mitt: MeshInstance3D = null
 	for m in arm.find_children("*Mitt", "MeshInstance3D", true, false):
 		mitt = m
@@ -1234,13 +1304,13 @@ func _glint(k: float) -> void:
 		for mi in held.find_children("AxeHead*", "MeshInstance3D", true, false):
 			for i in mi.mesh.get_surface_count():
 				var m := mi.get_active_material(i) as StandardMaterial3D
-				if m and m.resource_name == "Edge":
+				if m and m.resource_name.begins_with("Edge"):
 					edge = m.duplicate()
 					edge.emission_enabled = true
 					edge.emission = Color(1.0, 0.86, 0.6)
 					mi.set_surface_override_material(i, edge)
-		held.set_meta("edge", edge)
-	var e: StandardMaterial3D = held.get_meta("edge")
+		held.set_meta("edge", edge if edge else false)   # a null would not be kept
+	var e = held.get_meta("edge")
 	if e:
 		e.emission_energy_multiplier = k * 3.0
 
@@ -1271,9 +1341,13 @@ func _crank_arm() -> void:
 		return
 	var sh := _look * CRANK_SHOULDER
 	var pole := _look * Vector3(-0.6, -0.8, 0)
-	var at := rod.knob.global_position - rod.spin.global_basis.x.normalized() * CRANK_OFF + _look * CRANK_AWAY * (1.0 - k)
+	var at := rod.knob.global_position + _look * CRANK_AWAY * (1.0 - k)
 	var inv := held.global_transform.affine_inverse()
-	_aim_arm(rod.hand, inv * at, inv.basis * (FpArm.elbow_at(at, sh, pole, ARM_SCALE) - at), inv.basis * rod.spin.global_basis.x, false, ARM_SCALE, null)
+	var z := (FpArm.elbow_at(at, sh, pole, ARM_SCALE) - at).normalized()
+	var y := _look * Vector3(0, 1, 0.4)   # the back of the hand, up and a little toward you
+	y = (y - z * y.dot(z)).normalized()
+	rod.hand.basis = inv.basis * Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
+	rod.hand.position = inv * at - rod.hand.basis * MatchStrike.PINCH
 	rod.joints.reach(FpArm.elbow_at(rod.hand.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE), sh)
 
 
@@ -1291,7 +1365,7 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	var fd := (elbow - hand).normalized()
 	var fix := 0.0   # 1: the forearm runs the way FORE_* says
 	var fixed := Vector3.ZERO
-	var axe := held_key in ["axe", "pick"]
+	var axe := held_key in SWUNG
 	var fishing := held_key == "rod"
 	var two: float = smoothstep(0.0, 1.0, float(axe_pose.get("left", 0.0)))   # both hands on it: a felling swing
 	var over: bool = axe_pose.get("over", false)
@@ -1302,19 +1376,17 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (way if left else FORE_REST.lerp(way, two))).normalized()
 	if fishing:   # the same however the rod swings: it turns in the wrist
 		fix = 1.0
-		fixed = (_look * HAND_ROD).normalized()
+		fixed = (_look * HAND_ROD.lerp(HAND_ROD_LOW, smoothstep(0.48, 0.62, -along.dot(_look.z)))).normalized()
 	var under := _look * Vector3(0, -0.5, 0) * (0.5 if left else pow(absf(fd.dot(along)), 8.0))   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
 	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
 		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under).lerp(fixed, fix), wrist, prev))
 		if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
 			q *= Quaternion(Vector3.BACK, PI)
 		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
-		arm.position = inv * hand + q * ((_grip.off as Vector3) * m - (Vector3(0, 0, DEEP * ARM_SCALE * (1.0 if left else 0.5)) if axe else Vector3(0, 0, DEEP_ROD * ARM_SCALE) if fishing else Vector3.ZERO))
+		arm.position = inv * hand - arm.basis * (arm.get_meta("cup") as Vector3)
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
-	if fishing:
-		elbow = arm.global_transform * Vector3(0, 0, FpArm.WRIST) + _look * FORE_ROD.normalized() * (FpArm.ELBOW - FpArm.WRIST) * ARM_SCALE
-	# no wrist bends on the axe (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
-	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if axe else 0.0)
+	# no wrist bends (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
+	elbow = arm.global_transform * Vector3(0, 0, FpArm.ELBOW)
 	if axe:   # the elbows give only a little, and none once the hands are across to the left or down: bent more, the upper arm bulged into view (Christian: "like you have no bones")
 		var out := smoothstep(-0.2, 0.1, -float(axe_pose.get("y", 0.0))) if over else smoothstep(-0.05, 0.25, -float(axe_pose.get("x", 0.0)))
 		var straight := lerpf(1.0 - fix, lerpf(ELBOW_FIRM, 1.0, out), two)

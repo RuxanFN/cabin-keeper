@@ -388,7 +388,7 @@ def height_at(x, z):
 SPUR_W, SPUR_GRADE, PAD_R = 2.6, .12, 7.0
 def _main_pt(s, lat): i = int(s); return tuple(C[i, :2] + R[i] * lat)
 SPUR_DEF = [   # name, Godot (x, z) waypoints, pad at the start, pad at the end; through roads first (the stems end on them)
-    ('hollow', [(-46, 104), (-41, 116), (-33, 129), (-24, 142), (-19, 154), (-23, 167), (-31, 181), (-33, 196), (-40, 210)], True, True),
+    ('hollow', [(-72, 128), (-60, 121), (-46, 120), (-33, 129), (-24, 142), (-19, 154), (-23, 167), (-31, 181), (-33, 196), (-40, 210)], True, True),
     ('birch', [(18, 398), (31, 400), (45, 404), (58, 405), (70, 412), (74, 428), (67, 444), (57, 458), (48, 470),   # past the old farm, the syrup mill's lot, then west and up to the mine
                (34, 477), (14, 477), (-10, 482), (-45, 490), (-85, 496), (-125, 499), (-155, 503), (-176, 506)], True, True),
     ('stemA', [_main_pt(110, 1.5), _main_pt(110, 7.0), (8, 162), (-5, 158), 'hollow'], False, False),
@@ -402,9 +402,10 @@ SPUR_DEF = [   # name, Godot (x, z) waypoints, pad at the start, pad at the end;
               (-150, 352), (-160, 350), (-164, 338), (-168, 320), (-174, 308)], False, True),
 ]
 SITES = json.load(open(os.path.join(HERE, '..', '..', 'godot', 'data', 'map_sites.json'), encoding='utf8'))['sites']   # levelled lots off the side roads
+LOT_LEVEL = {st['road']: st['level'] for st in SITES.values() if 'level' in st}   # a lot off a road's first turnaround may say how high that is (the ski hill's, so its slope is no wall)
 PULLOUTS = {'pass': [95.0, 205.0]}   # s along a side road: a level pull-out off its downhill side, for the view
 GALLERY = (290.0, 318.0)             # s along the pass road: a timber snow gallery (avalanche shed) over a straight stretch
-SPUR_SIGN = {'stemA': ('PINE HOLLOW', 'TRAILHEAD', 'CABINS'), 'stemB': ('BIRCH HILL', 'RIDGE VIEW', 'MINE'), 'fair': ('CARNIVAL',), 'pass': ('HIGH PASS',)}
+SPUR_SIGN = {'stemA': ('PINE HOLLOW', 'SKI HILL', 'CABINS'), 'stemB': ('BIRCH HILL', 'RIDGE VIEW', 'MINE'), 'fair': ('CARNIVAL',), 'pass': ('HIGH PASS',)}
 SPURS = {}
 _h_main = height_at
 def _smooth_heights(P, s_):
@@ -437,7 +438,7 @@ for name, pts, pad0, pad1 in SPUR_DEF:
     t_ = np.gradient(P2, axis=0); t_ /= np.linalg.norm(t_, axis=1)[:, None]; r_ = np.stack([-t_[:, 1], t_[:, 0]], axis=1)
     h = _smooth_heights(P2, s_); gh_ = h.copy(); L = s_[-1]
     pins = {}
-    if pad0: pins.update({k: float(gh_[:8].mean()) for k in range(8)})
+    if pad0: pins.update({k: LOT_LEVEL.get(name, float(gh_[:8].mean())) for k in range(8)})
     if pad1 and not end: pins.update({len(h) - 1 - k: float(gh_[-8:].mean()) for k in range(8)})
     if not pad0: pins.update({k: float(C[int(np.argmin(((C[:, :2] - P2[0]) ** 2).sum(1))), 2]) - .02 for k in range(4)})
     if not pad0 and pad1 and not end:   # a turnaround the grade cannot reach from the road (the pass's saddle): as high as it can
@@ -484,10 +485,15 @@ def pad_gap(sp, k_):   # degrees each side of the way in that the pad's bank sta
 for nm_, st in SITES.items():
     sp = SPURS[st['road']]; q = np.array((st['x'], st['z'])); d_ = np.linalg.norm(sp['C'][:, :2] - q, axis=1); j = int(np.argmin(d_))
     st['h'] = float(sp['C'][j, 2]); st['s'] = float(sp['S'][j]); sd = 1 if (q - sp['C'][j, :2]) @ sp['R'][j] > 0 else -1
-    st['pad'] = sp['C'][-1, :2] if j > len(d_) - 12 else None   # it opens off the road's turnaround
+    st['pad'] = sp['C'][-1, :2] if j > len(d_) - 12 else sp['C'][0, :2] if sp['pad0'] and j < 12 else None   # it opens off one of the road's turnarounds
     if st['pad'] is None: sp['mouths'].append((st['s'], sd))
     print('site %s: height %.1f, %.1f m from its road (s %.0f), ground there %.1f' % (nm_, st['h'], d_[j] - st['r'], st['s'], _h_main(*q)[0]))
-LOT_EASE = 26.0   # metres a lot's ground takes to ease back to the hillside
+LOT_EASE = 26.0   # metres a lot's ground takes to ease back to the hillside, unless map_sites.json gives it its own `ease` for the uphill side
+def lot_slope(x, z, h):   # the hillside above a lot with its own `ease`, cut to a long slope down to it; laid before the side roads, which may be nearer
+    for st in SITES.values():
+        d = math.hypot(x - st['x'], z - st['z']) - st['r']
+        if 'ease' in st and d < st['ease'] and h > st['h']: k = float(sm(st['ease'], .6, d)); h = h * (1 - k) + (st['h'] - .08) * k
+    return h
 def site_near(x, z): return min(((math.hypot(x - st['x'], z - st['z']) - st['r'], st['h'], SPURS[st['road']]) for st in SITES.values()), key=lambda t: t[0])
 def spur_near(x, z):   # (distance past its edge, height there, spur, sample) for the nearest side road or turnaround
     best = (1e9, 0.0, None, 0); lo = 1e9
@@ -514,6 +520,7 @@ def height_at(x, z):
     d, sh, sp, j = spur_near(x, z)
     if abs(lat) <= edge:   # the road and its shoulders keep their own ground, but never up through a side road's asphalt
         return (min(h, sh - .08) if sp is not None and d < 1.0 and abs(lat) > edge - 2.6 else h), lat, i
+    h = lot_slope(x, z, h)
     if sp is None or d > (LOT_EASE if j == -2 else 16): return h, lat, i
     if j == -2:   # a lot: level inside, a long soft slope round it
         k = float(sm(LOT_EASE, .6, d)) * float(sm(edge, edge + 6, abs(lat))); return h * (1 - k) + (sh - .08) * k, lat, i
@@ -1418,7 +1425,7 @@ for s, lat, kind in ((LOOK[0] - 6, -6.0, 'boulder3'), (LOOK[1] + 5, -6.2, 'bould
     i = int(s); g = C[i, :2] + R[i] * lat; prop_at(kind, g[0], g[1], (T[i, 0], T[i, 1]))
 # the places the side roads lead to, round their turnarounds (mountain_road.gd plants roadside.glb pieces at PropAt_*): angles
 # from straight ahead as you drive in, radius from the turnaround's centre, each facing the turnaround (or away, for a view)
-PLACES = {('hollow', 0): [('bench', 0, 12.5, 1), ('firepit', 38, 12.5, 1), ('signpost', -34, 12.2, 1), ('outcropB', 75, 16, 1), ('bench', -68, 12.5, 1)],   # the trailhead
+PLACES = {('hollow', 0): [('firepit', 95, 13.0, 1), ('bench', -95, 12.5, 1), ('outcropB', 125, 16, 1)],   # the ski hill: its lot opens straight ahead (ski_hill.gd)
           ('hollow', 1): [('cabinC', 0, 14.5, 1), ('shed', 58, 13, 1), ('sawhorse', -42, 12.3, 1), ('barrels', -70, 12.3, 1)],                     # the cabins
           ('birch', 0): [('bench', 0, 12.3, -1), ('shrine', 42, 12.5, 1), ('outcropA', -55, 16, 1), ('bench', -22, 12.3, -1)],                       # the ridge view
           ('pass', 0): [('passhut', 0, 16.0, 1), ('summitcross', 64, 13.5, 1), ('bench', 128, 12.4, -1), ('bench', -128, 12.4, -1),                # the summit:

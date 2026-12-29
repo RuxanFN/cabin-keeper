@@ -383,7 +383,7 @@ func _deepen_drifts() -> void:
 		i += 1
 		mi.material_override = _mat
 		mi.scale.y *= 1.45 * (1.0 + 0.4 * Winter.amount())   # 2.0: rounder hummocks, so the yard rolls
-		mi.layers = Fire.SNOW_LAYER
+		Fire.put_on(mi, Fire.SNOW_LAYER)
 		mi.create_trimesh_collision()
 		for c in mi.get_children():
 			c.name = mi.name + "_col"

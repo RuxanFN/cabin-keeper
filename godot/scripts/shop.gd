@@ -1,5 +1,5 @@
 extends "res://scripts/static_collision.gd"
-## A shop: its door swings for anyone close, and E at the counter opens the shop panel. The general store is the street's
+## A shop: its door opens with E (townsfolk just walk in), and E at the counter opens the shop panel. The general store is the street's
 ## (main.tscn); Maplewood Falls has a grocery (pantry stock), a hardware store (the upgrade board), a record shop, a library and the
 ## post office (a supply crate by mail: Hob brings it up to the inn, as the upgrade board's Supplies row does).
 
@@ -291,13 +291,22 @@ func walk_in_check(player: Node3D) -> String:
 	player.global_position = to_global(Vector3(door_x, 0.3 + counter.y, 2.2))   # on the step outside the door (local +z is out front)
 	player.rotation.y = global_rotation.y
 	await get_tree().physics_frame
+	for _k in 90:   # it stands open as the town loads
+		await get_tree().physics_frame
+	var others := get_tree().get_nodes_in_group("walkers").any(func(w): return w != player and (w as Node3D).global_position.distance_to(door.hinge.global_position) < DoorSwing.REACH + 1.5)
+	var why := "" if others or not door.is_open() else "%s: its door opened by itself" % title
+	if door.use.label.call() == "":
+		why = "%s: nothing to press at the door" % title
+	if not door.is_open():
+		door.swing()
 	Input.action_press("forward")
 	for _k in 150:
 		await get_tree().physics_frame
 	Input.action_release("forward")
 	var z := to_local(player.global_position).z
-	var why := ""
-	if z > -1.5:
+	if why != "":
+		pass
+	elif z > -1.5:
 		why = "%s: walking in from the door stopped %.2f m in (want past 1.5 m)" % [title, -z]
 	else:
 		player.global_position = to_global(counter) + Vector3(0, 0.3, 0)
@@ -321,5 +330,6 @@ func walk_in_check(player: Node3D) -> String:
 			why = "%s: E at the counter opened no panel" % title
 		else:
 			hud.close_shop()
+	door.keeper_open = false
 	player.global_position = at
 	return why

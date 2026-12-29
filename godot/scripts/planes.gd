@@ -18,10 +18,19 @@ const ASIDE := Vector2(36.0, 66.0)    ## m to the side at its nearest
 
 var flying := {}   ## {plane: AdPlane, at (m along), from, dir, text}
 var _next := 15.0
-
+var _sewing := -1      ## the job making the banners
+var _made := []
 
 func _ready() -> void:
 	name = "Planes"
+	if DisplayServer.get_name() != "headless":   # its renderer has only the one thread: there each is made as it comes
+		_sewing = Job.start(func(): _made = AdPlane.sew_all())
+
+
+func _exit_tree() -> void:
+	if _sewing >= 0:
+		Job.finish(_sewing)
+		_sewing = -1
 
 
 static func weather() -> bool:
@@ -34,6 +43,12 @@ static func day() -> bool:
 
 
 func _process(dt: float) -> void:
+	if _sewing >= 0:
+		if not Job.done(_sewing):
+			return
+		Job.finish(_sewing)
+		_sewing = -1
+		AdPlane.keep(_made)
 	if not flying.is_empty():
 		_fly(dt)
 		return

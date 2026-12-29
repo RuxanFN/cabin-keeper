@@ -41,6 +41,7 @@ func _init() -> void:
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--wid", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)), "--position", "-20000,-20000", "--resolution", "64x64",
 		"--log-file", ProjectSettings.globalize_path("user://logs/curtain.log")])
+	args.append_array(["--render-thread", "safe"])   # whatever the game uses: with a render thread of its own Godot 4.7.2 crashes where the curtain hides its window
 	if AudioServer.get_driver_name() == "Dummy":
 		args.append_array(["--audio-driver", "Dummy"])
 	args.append_array(["--", "--curtain", str(_server.get_local_port()), _key, str(OS.get_process_id())])

@@ -38,7 +38,7 @@ const AHEAD := 3.0
 const ON_SNOW := 0.05           ## a foot or a tyre this close to the ground snow's top stands on it
 const BLOCK_BELOW := -0.02      ## a blocker from just under the snow's top...
 const BLOCK_ABOVE := 0.4        ## ...to this far over it takes the snow away (a bench or a roof higher up does not)
-const DEPTH := {"boot": 0.06, "keeper": 0.065, "paw": 0.06, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
+const DEPTH := {"boot": 0.06, "keeper": 0.065, "paw": 0.06, "cat": 0.045, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
 const RIM := 0.012
 ## a tyre's groove (was lane_tracks.gd, the village lane's own): a floor with tread bars across it, soft walls, a low rim
 const TYRE_DEPTH := 0.07
@@ -567,6 +567,8 @@ func _globals(centre: Vector2, live: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if not _dig.is_empty():
+		_dig_some()
 	# trails fill in as fast as it snows: slowly on a clear night, many times faster in a storm (Snowfall.amt is about .4 on an ordinary night)
 	clock += dt * (0.25 + 1.9 * Snowfall.amt) * (1.0 + 3.0 * float(GameState.n.get("storm", 0.0)))
 	if _task != -1 and Job.done(_task):
@@ -828,6 +830,18 @@ func plough(a: Vector2, b: Vector2, depth := WADE_DRAG) -> void:
 				_write(gx, gz, nd)
 
 
+var _dig: Array[Callable] = []   ## rows of post-holes still to be pressed in, and the boots on their floors
+const DIG_US := 1500              ## a frame
+
+func _dig_some() -> void:
+	var t0 := Time.get_ticks_usec()
+	var i := 0
+	while i < _dig.size() and (Time.get_ticks_usec() - t0 < DIG_US or _dig.size() - i > 400):   # never far behind
+		_dig[i].call()
+		i += 1
+	_dig = _dig.slice(i)
+
+
 ## Super deep snow: one leg's post-hole at world (x, z), toe along `yaw` (NpcPrints' convention): an oval shaft `depth` deep with
 ## steep crumbly walls, the boot's sole and lugs pressed into its floor, and clods heaped round the mouth, most where the shin
 ## pushed forward.
@@ -838,7 +852,7 @@ func posthole(x: float, z: float, yaw: float, side := 1.0, depth := WADE, kind :
 	var a := 0.15 * sc.x   # across
 	var b := 0.24 * sc.y   # along
 	var reach := (b + 0.2) * 1.2
-	for gz in range(floori((z - reach) * tpm), floori((z + reach) * tpm) + 1):
+	var row := func(gz: int) -> void:
 		var dz := (gz + 0.5) / tpm - z
 		for gx in range(floori((x - reach) * tpm), floori((x + reach) * tpm) + 1):
 			var dx := (gx + 0.5) / tpm - x
@@ -855,7 +869,15 @@ func posthole(x: float, z: float, yaw: float, side := 1.0, depth := WADE, kind :
 				nd = 0.06 * fwd * clod * sin(PI * (q - 1.0))
 			if nd != 0.0:
 				_write(gx, gz, nd)
-	stamp(kind, NpcPrints.PADS[kind], x, z, yaw, side, sc, depth)   # the boot on the floor of the hole
+	var boot := func() -> void: stamp(kind, NpcPrints.PADS[kind], x, z, yaw, side, sc, depth)   # the boot on the floor of the hole
+	var rows := range(floori((z - reach) * tpm), floori((z + reach) * tpm) + 1)
+	if DisplayServer.get_name() == "headless":
+		rows.map(row)
+		boot.call()
+		return
+	for gz in rows:   # a whole hole at once is 10 ms, a jolt at every step: a few rows a frame, done before the boot is up again
+		_dig.append(row.bind(gz))
+	_dig.append(boot)
 
 
 ## The trail depth at world (x, z), nearest texel.

@@ -5,6 +5,7 @@ extends Node3D
 ## (blender/build_planes.py, build_banners.py); cloth, letters and patches are sewn into one mesh here, and banner.gdshader makes it ripple.
 
 const PLANES := "res://assets/models/clay_planes.glb"
+const ENGINE := "res://assets/sfx/guitar/plane.wav"
 const BANNERS := "res://assets/models/clay_banners.glb"
 const CLOTH := preload("res://shaders/banner.gdshader")
 const FAR_LIGHT := preload("res://shaders/far_light.gdshader")
@@ -36,6 +37,7 @@ const GAP := 0.55                     ## m between a patch and the words
 const SKIN := 0.15                    ## m from the cloth's middle to a letter's: half its thickness, so it does not come through on the other side
 
 static var _paint: StandardMaterial3D
+static var _kept: Array[Resource] = []   ## the planes and their sound, once warm
 static var _pieces := {}              ## name -> mesh, of clay_banners.glb
 static var _sewn := {}                ## words -> [mesh, back to the first letter, back to the end of the last, the tail's end]
 var text := ""
@@ -47,6 +49,21 @@ var banner: MeshInstance3D            ## null with none
 var words := Vector2.ZERO             ## m behind the plane's middle: the first letter's near edge and the last one's far edge
 var length := 4.0                     ## m from the plane's middle to the end of it all
 var _t := 0.0
+
+
+## On a thread (planes.gd): reads the models and sews every banner, 220 ms for the first plane of an evening on the main one. The result is for keep().
+static func sew_all() -> Array:
+	var pieces := _read()
+	var all := {}
+	for ad: String in LOOKS:
+		all[ad] = _sew(ad, pieces)
+	return [pieces, all, [load(PLANES), load(ENGINE)] as Array[Resource]]
+
+
+static func keep(made: Array) -> void:
+	_pieces = made[0]
+	_sewn = made[1]
+	_kept = made[2]
 
 
 func _init(kind: String, ad := "") -> void:
@@ -65,7 +82,7 @@ func _init(kind: String, ad := "") -> void:
 	disc.position = prop.position
 	_hang_lamps(kind)
 	sound = AudioStreamPlayer3D.new()
-	sound.stream = load("res://assets/sfx/guitar/plane.wav")
+	sound.stream = load(ENGINE)
 	sound.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	sound.stream.loop_end = int(roundf(sound.stream.get_length() * sound.stream.mix_rate))
 	sound.bus = "Ambience"
@@ -118,7 +135,8 @@ func _hang_lamps(kind: String) -> void:
 
 func _tow(tail: Vector3) -> void:
 	if not _sewn.has(text):
-		_sewn[text] = _sew(text)
+		_piece("")   # read
+		_sewn[text] = _sew(text, _pieces)
 	var s: Array = _sewn[text]
 	banner = MeshInstance3D.new()
 	banner.mesh = s[0]
@@ -158,19 +176,29 @@ func _tow(tail: Vector3) -> void:
 
 static func _piece(n: String) -> Mesh:
 	if _pieces.is_empty():
-		var lib := (load(BANNERS) as PackedScene).instantiate()
-		for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
-			_pieces[String(mi.name)] = mi.mesh
-		lib.free()
+		_pieces = _read()
 	return _pieces.get(n)
+
+
+static func _read() -> Dictionary:
+	var all := {}
+	var lib := (load(BANNERS) as PackedScene).instantiate()
+	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
+		all[String(mi.name)] = mi.mesh
+	lib.free()
+	return all
 
 
 ## null when nobody has cut that letter.
 static func glyph(c: String) -> Mesh:
-	return _piece("Let_" + {"+": "AND", "!": "BANG"}.get(c, c))
+	return _piece(_cut(c))
 
 
-static func _sew(ad: String) -> Array:
+static func _cut(c: String) -> String:
+	return "Let_" + {"+": "AND", "!": "BANG"}.get(c, c)
+
+
+static func _sew(ad: String, pieces: Dictionary) -> Array:
 	var on := []   ## [mesh, m behind the first patch's near edge, surface]
 	var x := PATCH + GAP
 	var first := x
@@ -178,12 +206,12 @@ static func _sew(ad: String) -> Array:
 		if c == " ":
 			x += 1.35
 			continue
-		var g := glyph(c)
+		var g: Mesh = pieces[_cut(c)]
 		on.append([g, x + g.get_aabb().size.z / 2.0, 1])
 		x += g.get_aabb().size.z + 0.30
 	var last := x - 0.30
 	x = last + GAP
-	var pic := _piece("Pic_" + LOOKS[ad][0])
+	var pic: Mesh = pieces["Pic_" + LOOKS[ad][0]]
 	on.append([pic, PATCH / 2.0, 2])
 	on.append([pic, x + PATCH / 2.0, 2])
 	x += PATCH
@@ -192,11 +220,11 @@ static func _sew(ad: String) -> Array:
 	var tools := [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]
 	for s: SurfaceTool in tools:
 		s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tools[0].append_from(_piece("Ban_Head"), 0, Transform3D(Basis(), Vector3(0, 0, -POLE)))
+	tools[0].append_from(pieces["Ban_Head"], 0, Transform3D(Basis(), Vector3(0, 0, -POLE)))
 	for i in mids:
-		tools[0].append_from(_piece("Ban_Mid"), 0, Transform3D(Basis(), Vector3(0, 0, -POLE - 2.0 - 2.0 * i)))
+		tools[0].append_from(pieces["Ban_Mid"], 0, Transform3D(Basis(), Vector3(0, 0, -POLE - 2.0 - 2.0 * i)))
 	var end := POLE + 1.0 + 2.0 * mids
-	tools[0].append_from(_piece("Ban_Tail"), 0, Transform3D(Basis(), Vector3(0, 0, -end)))
+	tools[0].append_from(pieces["Ban_Tail"], 0, Transform3D(Basis(), Vector3(0, 0, -end)))
 	for o in on:
 		var at := Transform3D(Basis(), Vector3(SKIN, 0, -(from + o[1]) - (o[0] as Mesh).get_aabb().get_center().z))
 		tools[o[2]].append_from(o[0], 0, at)

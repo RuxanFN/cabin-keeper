@@ -23,6 +23,8 @@ static func into(h: Hands, arm: Node3D, was: Transform3D) -> void:
 
 ## The arm lets go and sinks out of the picture.
 static func off(h: Hands, arm: Node3D) -> void:
+	for o in arm.find_children("*", "HandEase", false, false):   # still easing into its grip: let go of within SECS
+		o.free()
 	arm.reparent(h.view_root())
 	var o := HandEase.new()
 	o.hands = h

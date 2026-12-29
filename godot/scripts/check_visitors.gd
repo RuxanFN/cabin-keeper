@@ -91,9 +91,9 @@ func _run(vs: Visitors, player: Node3D, inn: Node3D) -> String:
 		return "a crate in your arms is not in Hands.carried"
 	if vs.take_crate():
 		return "a second crate was picked up with both arms full"
-	var stock := int(g.stock)
-	if not vs.unpack_crate() or int(g.stock) != stock + Visitors.CRATE_BASKETS or n.get("crate"):
-		return "unpacking: stock %d -> %d, n.crate %s" % [stock, g.stock, n.get("crate")]
+	var stock := Pantry.of("potato")
+	if not vs.unpack_crate() or Pantry.of("potato") != stock + Visitors.CRATE_BASKETS or n.get("crate"):
+		return "unpacking: stock %d -> %d, n.crate %s" % [stock, g.pantry, n.get("crate")]
 	print("crate check: picked up, carried, unpacked +%d baskets" % Visitors.CRATE_BASKETS)
 	# ---- Hob takes a bowl of soup
 	n["bowl"] = true

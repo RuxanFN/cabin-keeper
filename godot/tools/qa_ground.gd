@@ -577,7 +577,7 @@ func _ready() -> void:
 			print("QA CLUMP at %s scale %.2f visible %s meshes %d T %.2f" % [inn.to_local(cn.global_position), cn.scale.x, cn.is_visible_in_tree(), cn.find_children("*", "MeshInstance3D", true, false).size(), c.T])
 		await _snap("shovel_throw_side.png")
 		pl.cam.make_current()
-		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d, bar word '%s'" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0, ps.bar.word])
+		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0])
 		await get_tree().create_timer(0.3).timeout
 		await _snap("shovel_done.png")
 		get_tree().quit()

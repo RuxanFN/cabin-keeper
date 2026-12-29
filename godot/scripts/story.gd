@@ -188,6 +188,11 @@ func special_guest(o: Dictionary) -> Dictionary:
 func extras(list: Array, want: int) -> void:
 	var G_ := _g()
 	var n := night()
+	if n != 3 and pick_due(n) and not reunion() and not list.any(func(d): return d.key == "fisherman"):   # the only guest, or behind a story traveler: early on there is one chair
+		for o in SD.SPECIALS:
+			if o.key == "fisherman":
+				list.append(special_guest(o))
+				G_.visitMet[o.key] = n
 	var a := arc_due(n)
 	if a != "" and list.size() < want:
 		list.append(arc_guest(a))
@@ -208,6 +213,86 @@ func extras(list: Array, want: int) -> void:
 		if o != null:
 			list.append(special_guest(o))
 			G_.visitMet[o.key] = n
+
+
+# ---------------------------------------------------------------- Old Halvard's ice pick (Christian, 2026-12-28; the ice itself is pond_ice.gd)
+
+## He comes on night 2 with it (or the first night after), and again every other night while you still have it.
+func pick_due(n: int) -> bool:
+	var G_ := _g()
+	match G_.get("icePick", ""):
+		"":
+			return n >= 2 and not PondIce.open()
+		"lent":
+			return n - int(G_.visitMet.get("fisherman", -9)) >= 2
+	return false
+
+
+## The ice is open and he is here and awake: he can have his pick back.
+func wants_pick(g: Guest) -> bool:
+	return g.data.key == "fisherman" and PondIce.lent() and PondIce.open()
+
+
+## What he has to say about the ice, in place of the usual talk. False when there is nothing.
+func halvard(g: Guest) -> bool:
+	if g.data.key != "fisherman":
+		return false
+	var G_ := _g()
+	var taught := not GameState.has_up("fishstew")
+	if G_.get("icePick", "") == "" and not PondIce.open():
+		g.talked = true
+		var hi: Array = (g.data.hello as Array).slice(0, 1) if G_.visitGifts.has("fisherman") else (g.data.hello as Array).slice(0, 2)
+		mgr.convo.start(g, hi + [
+			"There's trout under that ice, you know. Fat ones. Ada and I pulled out forty in one winter.",
+			{"ask": [
+				["How do I get to them?", ["(happy) Ha. That's what she asked."]],
+				["Under all that ice?", ["(happy) It's only water that's stopped trying."]]]},
+			"Here. My ice pick. Off the end of the dock, three good hits, always in the same spot.",
+			{"do": _lend},
+			"Then Ada's rod, and patience. Bring me the pick back when you're through. It's older than you are.",
+			"And I'll have the first one in a stew. Fish, a potato, an onion if you've got it. Here, Ada wrote it down for me.",
+			{"do": _teach},
+			{"you": "I'll look after it."}])
+		return true
+	if taught:   # a game from before he brought the recipe
+		_teach()
+	if wants_pick(g):
+		g.talked = true
+		var fish: bool = int((G_.get("fish", {}) as Dictionary).get("total", 0)) > 0
+		mgr.convo.start(g, [
+			{"you": "Here's your ice pick back."},
+			{"do": _give_back},
+			"(happy) Not a chip on it. Good.",
+			"And a fish already! I saw the splash from the window. You've got the hands for it." if fish else "Water's open, then. Now sit still and wait. The trick is patience. And a thick hat.",
+			"She'll skin over at night, but she won't close on you again. Not this winter."],
+			func(): greeted(g))   # and his ship in a bottle, if you do not have it
+		return true
+	if PondIce.lent() and g.talked and not g.pending().any(func(k): return k != "food"):
+		g.say("Off the end of the dock. Three good hits, same spot. And bring my pick home.")
+		return true
+	return false
+
+
+func _lend() -> void:
+	_g()["icePick"] = "lent"   # hands.gd: it is in your hand
+	Sfx.play("pick_metal")
+	toast("Old Halvard lends you his ice pick. The pond is behind the cabin.")
+	GameState.save_game()
+
+
+## He is hungry for fish stew every time he comes (Christian, 2026-12-28), so he sees to it that you can cook it.
+func _teach() -> void:
+	if GameState.has_up("fishstew"):
+		return
+	_g().up["fishstew"] = 1
+	toast("New recipe: fisherman's stew. Old Halvard is hungry for it.")
+	GameState.save_game()
+
+
+func _give_back() -> void:
+	_g()["icePick"] = "back"
+	Sfx.play("pick_metal")
+	GameState.save_game()
 
 
 ## 1.0 makeGroup(): about a third of nights from night 3 two of the made-up travelers come together as a couple, a parent and
@@ -341,7 +426,7 @@ func greeted(g: Guest) -> void:
 	var d: Dictionary = g.data
 	if d.has("arc") and int(d.arcStage) == 2:
 		get_tree().create_timer(2.2).timeout.connect(func(): if mgr.guests.has(g): arc_payoff(d.arc, false))
-	if d.get("special", false) and not _g().visitGifts.has(d.key):
+	if d.get("special", false) and not _g().visitGifts.has(d.key) and not (d.key == "fisherman" and _g().get("icePick", "") == "lent"):   # his is for the pick's return
 		get_tree().create_timer(2.4).timeout.connect(func(): if mgr.guests.has(g) and not _g().visitGifts.has(d.key): give_special_gift(d, true))
 
 
@@ -499,7 +584,7 @@ func record_start() -> void:
 func record_guest(g: Guest, journal_visits: int) -> void:
 	var d: Dictionary = g.data
 	logbook_meet(d.key, d.name, false)
-	if d.get("special", false) and not _g().visitGifts.has(d.key):
+	if d.get("special", false) and not _g().visitGifts.has(d.key) and not (d.key == "fisherman" and _g().get("icePick", "") != "back"):
 		give_special_gift(d, false)
 	if d.key == "marit" and int(_g().met.get("marit", 0)) == 1 and g.stars >= 3.0:
 		if not _g().keepsakes.any(func(k): return k.kind == "adaphoto"):

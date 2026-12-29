@@ -383,34 +383,7 @@ func drifts() -> ArrayMesh:
 		var g: Vector3 = road.path[i] + tg.cross(Vector3.UP) * sd * (MARGIN - 0.6 + b + rng.randf_range(0.0, 3.0))
 		if _near_placed(g.x, g.z, a * 0.7) or not ground_ok(g.x, g.z, MARGIN - 0.4 + b, a * 0.5, 0.5):
 			continue
-		var rings := [1.0, 0.7, 0.4, 0.0]
-		var segs := 10
-		var grid: Array = []
-		for ri in rings.size():
-			var row: PackedVector3Array = []
-			for si in (1 if rings[ri] == 0.0 else segs):
-				var ang := TAU * si / segs
-				var f: float = rings[ri]
-				var lx := cos(ang) * a * f
-				var lz := sin(ang) * b * f
-				var px := g.x + tg.x * lx + tg.z * lz * -1.0
-				var pz := g.z + tg.z * lx + tg.x * lz
-				var h := probe.height(px, pz)
-				if is_nan(h):
-					h = g.y
-				row.append(Vector3(px, h + top * pow(1.0 - f * f, 0.8) - (0.12 if ri == 0 else 0.0), pz))
-			grid.append(row)
-		for ri in 3:
-			var n0: PackedVector3Array = grid[ri]
-			var n1: PackedVector3Array = grid[ri + 1]
-			for si in segs:
-				var sj := (si + 1) % segs
-				if ri == 2:
-					for v: Vector3 in [n0[si], n1[0], n0[sj]]:
-						st.add_vertex(v)
-				else:
-					for v: Vector3 in [n0[si], n1[si], n0[sj], n0[sj], n1[si], n1[sj]]:
-						st.add_vertex(v)
+		mound(st, g, tg, a, b, top)
 		_take(g.x, g.z, a * 0.7)
 		made += 1
 	if made == 0:
@@ -421,9 +394,41 @@ func drifts() -> ArrayMesh:
 	return mesh
 
 
+## One soft heap of snow at `g`, `a` long (half) along `tg`, `b` wide and `top` high, laid on the ground it stands on.
+func mound(st: SurfaceTool, g: Vector3, tg: Vector3, a: float, b: float, top: float) -> void:
+	var rings := [1.0, 0.7, 0.4, 0.0]
+	var segs := 10
+	var grid: Array = []
+	for ri in rings.size():
+		var row: PackedVector3Array = []
+		for si in (1 if rings[ri] == 0.0 else segs):
+			var ang := TAU * si / segs
+			var f: float = rings[ri]
+			var lx := cos(ang) * a * f
+			var lz := sin(ang) * b * f
+			var px := g.x + tg.x * lx + tg.z * lz * -1.0
+			var pz := g.z + tg.z * lx + tg.x * lz
+			var h := probe.height(px, pz)
+			if is_nan(h):
+				h = g.y
+			row.append(Vector3(px, h + top * pow(1.0 - f * f, 0.8) - (0.12 if ri == 0 else 0.0), pz))
+		grid.append(row)
+	for ri in 3:
+		var n0: PackedVector3Array = grid[ri]
+		var n1: PackedVector3Array = grid[ri + 1]
+		for si in segs:
+			var sj := (si + 1) % segs
+			if ri == 2:
+				for v: Vector3 in [n0[si], n1[0], n0[sj]]:
+					st.add_vertex(v)
+			else:
+				for v: Vector3 in [n0[si], n1[si], n0[sj], n0[sj], n1[si], n1[sj]]:
+					st.add_vertex(v)
+
+
 ## Inside Maplewood Falls (town_map.py TB, the town's own woods) or within a few metres of its edge.
 static func _in_town(road, g: Vector3) -> bool:
-	if MapSites.near(g.x, g.z) < 3.0:   # the mine's, the carnival's, the balloons' and the syrup mill's lots
+	if MapSites.near(g.x, g.z) < 3.0 or SkiLine.on_hill(g.x, g.z, 1.5):   # the mine's, the carnival's, the balloons' and the syrup mill's lots
 		return true
 	var q: Vector3 = road.town_at.affine_inverse() * g
 	return q.x > -26.0 and q.x < 214.0 and q.z > -102.0 and q.z < 126.0 or q.x > -45.0 and q.x < -18.0 and q.z > 2.0 and q.z < 32.0 or q.x > -48.0 and q.x < -18.0 and q.z > -27.0 and q.z < -2.0   # and the gas station's and the arcade's lots (build_road.py GAS_PAD, ARC_PAD)

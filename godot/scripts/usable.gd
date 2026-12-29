@@ -84,11 +84,11 @@ func box_hit(from: Vector3, fwd: Vector3) -> float:
 
 
 ## The covered part under the crosshair that has something to offer: [Usable or null, its prompt, metres along the ray].
-static func under(tree: SceneTree, p: Node3D, from: Vector3, fwd: Vector3) -> Array:
+static func under(tree: SceneTree, p: Node3D, from: Vector3, fwd: Vector3, among := []) -> Array:
 	var out := [null, "", INF]
 	var best := INF
-	for n in tree.get_nodes_in_group("interactables"):
-		if not n is Usable or n.boxes.is_empty():
+	for n in among if among else tree.get_nodes_in_group("interactables"):
+		if not is_instance_valid(n) or not n is Usable or n.boxes.is_empty():
 			continue
 		var along: float = n.box_hit(from, fwd)
 		if along - BOX_LEAD * n.priority >= best:

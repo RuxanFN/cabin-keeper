@@ -455,7 +455,7 @@ func _build_room_air() -> void:
 	rp.origin_offset = Vector3(0, 0.2, 0)
 	rp.intensity = 0.6
 	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
-	rp.cull_mask = 1 | PerfTune.FAR_LAYER | Fire.FURNITURE_LAYER
+	rp.cull_mask = 1 | CarCockpit.SUN_LAYER | PerfTune.FAR_LAYER | Fire.FURNITURE_LAYER
 	inn.add_child(rp)
 
 
@@ -566,7 +566,7 @@ func _update_inn(t: float) -> void:
 	var pw := WakeState.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
 	_fill.light_energy = (0.45 + fire * 2.7) * I2E
-	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if WakeState.asleep() else 1.0)
+	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if WakeState.asleep() or GameState.n.get("candleOut", false) else 1.0)
 	_corner.light_energy = 3.2 * pw * I2E
 	_table.light_energy = 2.8 * pw * I2E
 	_pantry.light_energy = 1.9 * pw * I2E

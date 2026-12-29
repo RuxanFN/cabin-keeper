@@ -7,6 +7,7 @@ extends ReflectionProbe
 
 const LAYER := 1 << 10   ## the outsides of cars, off layer 1, so the probe in the middle of one does not see it
 const INSIDE := 1 << 9   ## and what is in or on them: the cabin, the riders, the cat, the crates. Off layer 1 too, but they mirror nothing
+const UNDER := 1 << 7    ## what hangs under the keeper's car: as LAYER, but the driver's camera leaves it out
 const STEP := 6.0
 const EVERY := 2.0      ## s at least between two pictures: on the drive, this often costs nothing you can measure (RTX 4080 SUPER)
 const REACH := 80.0      ## m, the box round the probe in which cars take its picture
@@ -36,8 +37,8 @@ func _init() -> void:
 	max_distance = 1600.0   # the ranges
 	ambient_mode = AMBIENT_DISABLED
 	update_mode = UPDATE_ONCE   # moving it draws it again
-	reflection_mask = LAYER
-	cull_mask = 1 | Fire.SNOW_LAYER | PerfTune.FAR_LAYER
+	reflection_mask = LAYER | UNDER
+	cull_mask = 1 | Fire.SNOW_LAYER | PerfTune.FAR_LAYER | CarCockpit.SUN_LAYER
 	mesh_lod_threshold = 4.0   # 256 px a side
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
@@ -48,7 +49,7 @@ static func dress(car: Node3D, model: Node, inside := PackedStringArray()) -> vo
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if str(mi.name) in inside:
 			continue
-		mi.layers = mi.layers & ~1 | LAYER
+		Fire.put_on(mi, mi.layers & ~1 | LAYER)
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
 			if m == null or not FINISH.has(m.resource_name):
@@ -71,7 +72,7 @@ static func shade(car: Node3D, box := Vector2(1.95, 4.7), mid := 0.25) -> Decal:
 	d.position = Vector3(0, 0.05, mid)
 	d.upper_fade = 0.6
 	d.lower_fade = 0.6
-	d.cull_mask = 0xFFFFF & ~(LAYER | INSIDE | CarCockpit.CABIN_LAYER | KeeperBody.LAYER | Guest.FACE_LAYER)
+	d.cull_mask = 0xFFFFF & ~(LAYER | UNDER | INSIDE | CarCockpit.CABIN_LAYER | KeeperBody.LAYER | Guest.FACE_LAYER)
 	d.distance_fade_enabled = true
 	d.distance_fade_begin = 50.0
 	d.distance_fade_length = 15.0
@@ -114,7 +115,7 @@ func _process(dt: float) -> void:
 		p.y += 0.02   # only a move draws it again
 	for g: GeometryInstance3D in near.find_children("*", "GeometryInstance3D", true, false):   # whatever got in since the last time
 		if g.layers & 1:
-			g.layers = g.layers & ~1 | INSIDE
+			Fire.put_on(g, g.layers & ~1 | INSIDE)
 	_at = p
 	_hour = h
 	global_position = p

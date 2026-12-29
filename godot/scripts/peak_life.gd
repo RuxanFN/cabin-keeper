@@ -58,8 +58,16 @@ func _ready() -> void:
 		_build.call_deferred())   # deferred calls run even while the tree is paused (the shot runner pauses it)
 
 
+func _exit_tree() -> void:
+	if _task != -1:   # the scan reads this node's own lists
+		Job.finish(_task)
+		_task = -1
+
+
 ## Once the scan is done: the clouds and the lights (main thread, cheap).
 func _build() -> void:
+	if _task == -1:
+		return   # it left meanwhile
 	Job.finish(_task)
 	_task = -1
 	var rng := DriveSeed.rng("peaks")

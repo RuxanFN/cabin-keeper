@@ -62,6 +62,11 @@ func _ready() -> void:
 		qs.dir = args[args.find("--quest-shots") + 1]
 		add_child(qs)
 		return
+	if "--ice-shots" in args:
+		var ic: Node = load("res://tools/ice_shots.gd").new()
+		ic.dir = args[args.find("--ice-shots") + 1]
+		add_child(ic)
+		return
 	if "--story-shots" in args:
 		var ss: Node = load("res://tools/story_shots.gd").new()
 		ss.dir = args[args.find("--story-shots") + 1]
@@ -283,9 +288,15 @@ func make_needs(data: Dictionary) -> Dictionary:
 		list.append("cold")
 	if data.get("cocoaFan", false) and not list.has("cocoa"):
 		list.append("cocoa")
+	if data.get("homesick", false) or data.get("sweetTooth", false):
+		list = ["food", "sweet"]
 	var needs := {}
 	for k in list:
 		var p: float = D.NEEDS[k].patience * (1.25 if data.get("isStory", false) else 1.0) * (0.7 if data.get("impatient", false) else 1.0) * (1.1 if GameState.g.gifts.get("bell", false) else 1.0)
+		if k == "food" and data.get("key", "") == "fisherman":
+			p = 1500.0   # he waits while you catch it
+		if data.get("homesick", false):
+			p = 900.0   # and she while you learn to bake
 		needs[k] = {"t": p, "max": p, "done": false, "failed": false}
 	# a food they cannot eat: only when there is a choice of recipes, and never their favourite
 	var avoid = null
@@ -326,6 +337,7 @@ func reset_guests() -> void:
 	guest_seq = 0
 	_used.clear()
 	_helped = 0
+	StoryNights.prepare(self)
 	var seats := available_seats().size()
 	var n: int = GameState.g.night
 	var story_t = null
@@ -345,6 +357,9 @@ func reset_guests() -> void:
 	if seats > 3 and n >= 4 and want == 3 and randf() < 0.5:
 		want = 4   # with the loft, some nights a fourth traveler
 	var list: Array = [story_t] if story_t else []
+	if n == 3:   # baking night: Tilly, and whoever the smell brings in (story_nights.gd)
+		list = [StoryNights.tilly()]
+		want = 1
 	story.start_list(list, seats)   # the traveler's partner; on the solstice or a reunion, friends come back
 	# a familiar face: one of the mountain's residents drops in, never the same one two nights running (1.0 resetGuests)
 	if n >= 3 and not story.reunion() and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
@@ -471,8 +486,10 @@ func _label(g: Guest) -> String:
 			return "E: let %s in" % nm
 		"asleep":
 			return "%s is asleep" % nm
+		"lost":
+			return "E: call out" if StoryNights.stage() == StoryNights.Dark.LOST else ""
 		"sitting", "fed":
-			return "E: talk to %s" % nm
+			return "E: give %s the ice pick back" % nm if story.wants_pick(g) else "E: talk to %s" % nm
 	return ""
 
 
@@ -484,7 +501,7 @@ func act(g: Guest) -> void:
 		else:
 			let_in()
 		return
-	if g.state == "sitting" or g.state == "fed":
+	if g.state in ["sitting", "fed", "lost"]:
 		talk(g)
 
 
@@ -522,7 +539,11 @@ const CAR_LINES := ["Is that %s parked out front? What a dear old car.", "I saw 
 ## 1.0 talkToGuest() without the quest, fish and special branches (their PRs add them here).
 func talk(g: Guest) -> void:
 	story.logbook_meet(g.data.key, g.data.name, true)
+	if StoryNights.inst and StoryNights.inst.talk(g):
+		return
 	if story.mediate(g):
+		return
+	if story.halvard(g):
 		return
 	if Quests.talk(g):
 		return

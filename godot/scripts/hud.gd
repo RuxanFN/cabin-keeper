@@ -253,7 +253,7 @@ func _build_shop(_title: String, note: String) -> void:
 		b.pressed.connect(_buy.bind(_shop_title, it))
 		var desc := "You have %d." % owned if owned else ""
 		if it.has("stock"):
-			desc = "%d basket%s for the pantry." % [it.stock, "" if int(it.stock) == 1 else "s"]
+			desc = "%d more of everything in the pantry." % it.stock
 		var row := UpgradeBoard.item(it.name, desc, b, kept)
 		col.add_child(PixelUi.fit(row, Vector2(0, 23), 6))
 		rows.append(b)
@@ -310,7 +310,7 @@ func _buy(title: String, it: Dictionary) -> void:
 	if it.has("bait"):   # the fishing village's bait shop (fishing_village.gd)
 		FishData.add_bait(g, it.bait)
 	elif it.has("stock"):   # the grocery: pantry baskets
-		g.stock = int(g.get("stock", 0)) + int(it.stock)
+		Pantry.add(int(it.stock))
 	elif it.has("gift"):
 		g.gifts[it.gift] = true
 	else:

@@ -20,6 +20,39 @@ func _wait(s: float) -> void:
 	await get_tree().create_timer(s, true).timeout
 
 
+## `--extras`: every pose close up, then every frame and filter once, the logo on.
+func _extras(pm: PhotoMode, pl: CharacterBody3D) -> void:
+	if Wake.inst:   # night 1 starts cold and dark
+		Wake.inst.all_for_you()
+	GameState.g.tutStep = 3
+	GameState.n.fire = 80.0
+	if "--yard" not in OS.get_cmdline_user_args():
+		pl.global_position = Vector3(0.3, 0.1, 0.4)
+		pl.rotation.y = PI * 0.85
+	await _wait(3.0)
+	if not pm.open():
+		push_error("photo mode did not open: %s" % pm.blocked())
+		return
+	pm.blur = 0
+	pm.fov = 50.0
+	pm.keeper = true
+	var out := -pl.global_basis.z
+	for i in PhotoMode.POSES.size():
+		pm.cam.global_position = pl.global_position + out * 2.1 + Vector3(0.5, 1.45, 0)
+		pm.cam.look_at(pl.global_position + Vector3(0, 1.1, 0))
+		pm.pose = i
+		pm.filter = i + 1
+		pm.frame = i
+		pm.logo = i > 0
+		pm.row = 5 + i
+		pm._panel.visible = i == 0
+		pm._show_keeper()
+		pm._apply()
+		await _wait(0.4)
+		await _snap("extra_%d" % i)
+	pm.close()
+
+
 func _go() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--event" in args:
@@ -27,6 +60,10 @@ func _go() -> void:
 		await _wait(2.0)
 	var pm := get_tree().get_first_node_in_group("photo_mode") as PhotoMode
 	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if "--extras" in args:
+		await _extras(pm, pl)
+		get_tree().quit(0)
+		return
 	var i := 0
 	# [name, keeper at, keeper yaw, camera offset, look offset, frame, shape, focus, blur, light, fov]
 	for s in [["inside", pl.global_position, pl.rotation.y, Vector3(1.5, 1.5, -1.7), Vector3(0, 1.1, 0), 1, 1, 2.0, 5, 0, 60.0],

@@ -41,6 +41,7 @@ var _seed := randf() * 6.0
 var _t := 0.0
 var _pad: AxePad
 var _rng := RandomNumberGenerator.new()
+var _kind := ""                          ## the block log's, as last dressed (_tint_log)
 var _log_r := 0.06                       ## the block log's radius, from its model
 var _pieces: Array = []                  ## the split log's three wedges in flight (1.0 MG.split.pcs)
 var _piece_root: Node3D
@@ -309,91 +310,25 @@ func do_chop(grade: String) -> void:
 
 # ---------------------------------------------------------------- the log splits (1.0 startSplit / updateSplit)
 
-## One third of the log, cut along two radii: bark round the outside, the log's own end grain on the caps and the fresh
-## split faces, centred on its centroid so it tumbles about its middle. Local +X points out of the log.
-func _wedge(bark: Material, wood: Material) -> ArrayMesh:
-	var r := _log_r
-	var h := 0.45
-	var cx := 0.551 * r   # the centroid of a 120 degree sector
-	var am := ArrayMesh.new()
-	var seg := 8
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in seg:   # bark
-		var a0 := -PI / 3.0 + i * (TAU / 3.0) / seg
-		var a1 := a0 + (TAU / 3.0) / seg
-		var p0 := Vector3(r * cos(a0) - cx, 0, r * sin(a0))
-		var p1 := Vector3(r * cos(a1) - cx, 0, r * sin(a1))
-		var n0 := Vector3(cos(a0), 0, sin(a0))
-		var n1 := Vector3(cos(a1), 0, sin(a1))
-		for v in [[p0, n0, -1], [p1, n1, -1], [p1, n1, 1], [p0, n0, -1], [p1, n1, 1], [p0, n0, 1]]:
-			st.set_normal(v[1])
-			st.set_uv(Vector2(float(i) / seg, 0.5 + v[2] * 0.5))
-			st.add_vertex(v[0] + Vector3(0, v[2] * h * 0.5, 0))
-	st.set_material(bark)
-	st.commit(am)
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c := Vector3(-cx, 0, 0)
-	for side in [-1.0, 1.0]:   # end grain caps
-		for i in seg:
-			var a0 := -PI / 3.0 + i * (TAU / 3.0) / seg
-			var a1 := a0 + (TAU / 3.0) / seg
-			for v in [c, Vector3(r * cos(a0) - cx, 0, r * sin(a0)), Vector3(r * cos(a1) - cx, 0, r * sin(a1))]:
-				st.set_normal(Vector3(0, side, 0))
-				st.set_uv(Vector2(0.5 + (v.x + cx) / (2 * r), 0.5 + v.z / (2 * r)))
-				st.add_vertex(v + Vector3(0, side * h * 0.5, 0))
-	for a in [-PI / 3.0, PI / 3.0]:   # the two fresh split faces
-		var rim := Vector3(r * cos(a) - cx, 0, r * sin(a))
-		var nn := Vector3(-sin(a), 0, cos(a)) * signf(a)
-		for v in [[c, -1], [rim, -1], [rim, 1], [c, -1], [rim, 1], [c, 1]]:
-			st.set_normal(nn)
-			st.set_uv(Vector2((v[0] - c).length() / r, 0.5 + v[1] * 0.5))
-			st.add_vertex(v[0] + Vector3(0, v[1] * h * 0.5, 0))
-	st.set_material(wood)
-	st.commit(am)
-	return am
-
-
-func _log_materials() -> Array:
-	var bark: Material
-	var wood: Material
-	for mi in _log_mats:
-		for i in mi.mesh.get_surface_count():
-			var m := mi.get_surface_override_material(i)
-			if m == null:
-				m = mi.mesh.surface_get_material(i)
-			if m == null:
-				continue
-			if String(mi.mesh.surface_get_material(i).resource_name) == "Bark":
-				bark = m
-			elif wood == null:
-				wood = m
-	var out := []
-	for m in [bark if bark else wood, wood if wood else bark]:
-		var d: BaseMaterial3D = m.duplicate() if m is BaseMaterial3D else StandardMaterial3D.new()
-		d.cull_mode = BaseMaterial3D.CULL_DISABLED
-		out.append(d)
-	return out
-
-
 func _start_split() -> void:
 	for P in _pieces:
 		P.node.queue_free()
 	_pieces.clear()
-	var mats := _log_materials()
-	var mesh := _wedge(mats[0], mats[1])
+	var src := Hands.clone_item("Item_birchsplit" if _kind == "birch" else "Item_split")   # a third of the log, its bark out along +X
+	var piece := src.get_child(0) as MeshInstance3D
 	var base := _log.rotation.y
 	for i in 3:
 		var a := base + i / 3.0 * TAU + (_rng.randf() - 0.5) * 0.3
 		var sp := 1.0 + _rng.randf() * 0.5
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		mi.mesh = piece.mesh
+		mi.set_surface_override_material(0, _log_mats[0].get_surface_override_material(0))
 		mi.position = Vector3(cos(a) * 0.04, LOG_Y, sin(a) * 0.04)
 		mi.rotation = Vector3(0, -a, 0)
 		_piece_root.add_child(mi)
 		_pieces.append({"node": mi, "a": a, "v": Vector3(cos(a) * sp, 1.7 + _rng.randf() * 0.8, sin(a) * sp), "tilt": 0.0, "tv": -(6.0 + _rng.randf() * 4.0),
 			"spin": (_rng.randf() - 0.5) * 9.0, "rest": 0.0, "done": false, "fly": -1.0, "bounces": 0, "hold": 0.07, "from": Vector3.ZERO})
+	src.free()
 	_kick = maxf(_kick, 2.0)
 
 
@@ -544,22 +479,22 @@ func _aabb(n: Node3D) -> AABB:
 	return out
 
 
-## 1.0 tintLog: from each surface's own colour, darker and gnarled for a knot, pale for birch (bark paler than the wood).
+## 1.0 tintLog: a birch is its own model, a knotty log is darker.
 func _tint_log(kind) -> void:
+	_kind = str(kind)
 	for mi in _log_mats:
-		for i in mi.mesh.get_surface_count():
-			var base := mi.mesh.surface_get_material(i)
-			if not base is BaseMaterial3D:
-				continue
-			var c := base.duplicate() as BaseMaterial3D
-			var col: Color = base.albedo_color   # the log's real colour, kept from the model: never reset to white
-			if kind == "knot":
-				col = (col * 0.72).lerp(Color("4a3020"), 0.25)
-			elif kind == "birch":
-				var bark: bool = String(base.resource_name) == "Bark"
-				col = col.lerp(Color("e8e2d6") if bark else Color("f0ddb8"), 0.85 if bark else 0.4)
-			c.albedo_color = col
-			mi.set_surface_override_material(i, c)
+		if not mi.has_meta("pine"):
+			mi.set_meta("pine", mi.mesh)
+			var birch := Hands.clone_item("Item_birchlog")
+			mi.set_meta("birch", (birch.get_child(0) as MeshInstance3D).mesh)
+			birch.free()
+		mi.mesh = mi.get_meta("birch" if kind == "birch" else "pine")
+		var src := mi.mesh.surface_get_material(0)
+		var m: Material = src.get_meta("clay", src)   # as ClayLook dressed it
+		if kind == "knot":
+			m = m.duplicate()
+			m.set("shader_parameter/tint" if m is ShaderMaterial else "albedo_color", Color(0.72, 0.68, 0.66))
+		mi.set_surface_override_material(0, m)
 
 
 # ---------------------------------------------------------------- the frame

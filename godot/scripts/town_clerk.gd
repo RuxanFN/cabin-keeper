@@ -37,7 +37,14 @@ func _exit_tree() -> void:
 		life.held.erase(TownFolk.CLERKS[kind].key)
 
 
+var _look := randf() * 0.25   ## s until the next look at the clock while there is no body
+
 func _physics_process(dt: float) -> void:
+	if body == null:
+		_look -= dt
+		if _look > 0.0:
+			return
+		_look = 0.25
 	var life := _life()
 	var keeper := get_tree().get_first_node_in_group("player") as Node3D
 	if life == null or keeper == null:
@@ -85,10 +92,7 @@ func _physics_process(dt: float) -> void:
 func _spawn(life: TownLife) -> void:
 	var C: Dictionary = TownFolk.CLERKS[kind]
 	var P: Dictionary = TownPlaces.PLACES[kind + "_clerk"]
-	body = Guest.new()
-	body.data = {"look": C.look, "key": C.key, "name": C.name, "role": C.role}
-	life.add_child(body)
-	body.build(true)
+	body = Guest.come({"look": C.look, "key": C.key, "name": C.name, "role": C.role}, life)
 	body.remove_from_group("guests")
 	body.add_to_group("townfolk")
 	life.held[C.key] = true
