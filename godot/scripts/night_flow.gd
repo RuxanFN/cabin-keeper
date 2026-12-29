@@ -321,20 +321,14 @@ func _update_drift(dt: float) -> void:
 
 func _build_sign() -> void:
 	var hinge := inn.find_child("DoorHinge", true, false)
-	var lib := (load("res://assets/models/items.gltf") as PackedScene).instantiate()
-	var src := lib.get_node_or_null("Item_opensign")
-	if hinge == null or src == null:
-		push_error("NightFlow: no door hinge or Item_opensign model")
-		lib.free()
+	if hinge == null:
+		push_error("NightFlow: no door hinge")
 		return
 	_sign = Node3D.new()
 	_sign.name = "OpenSign"
 	_sign.position = SIGN_AT
 	hinge.add_child(_sign)
-	var m := src.duplicate()
-	m.transform = Transform3D.IDENTITY
-	_sign.add_child(m)
-	lib.free()
+	_sign.add_child(InnDress.bit("Item_opensign"))
 	_update_sign(1.0)
 	var u := Usable.new()
 	# on the board itself, riding the door (it was a fixed point mid-doorway, so the prompt only came when staring through the door)
