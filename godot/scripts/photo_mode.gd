@@ -65,7 +65,7 @@ func _ready() -> void:
 	_panel = PixelUi.panel("Photo")
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_panel)
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2(126, 0), 0) as VBoxContainer
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(126, 0), 0, true) as VBoxContainer
 	_panel.add_child(col)
 	for r in ROWS:
 		var line := PanelContainer.new()

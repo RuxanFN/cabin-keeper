@@ -18,7 +18,6 @@ PAL = {
 PAL = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for k, v in PAL.items()}
 PAL["~"] = (18, 10, 8, 140)   # the logo's drop shadow
 LIT = dict(zip("xlmwhH", "XLMWiI"))
-OFF = dict(zip("#xlmwhHnN", "UuuvvVVUV"))
 
 class Art:
     def __init__(s, w, h): s.im = Image.new("RGBA", (w, h)); s.w, s.h = w, h
@@ -113,34 +112,6 @@ def panel():
     snow(a, R + 2, top + 2, "233333210", "112222110"); snow(a, R - 1, top + 3, "222", "111")
     return a
 
-# ---- planks ------------------------------------------------------------------------------------------
-PW = 64   # plank drawn before it repeats, between two 8-pixel ends with a nail in each
-
-def plank(top, snowy, down=False, rows=17, nails=True, shift=0, grain=True):
-    w, h = 8 + PW + 9, top + rows + 1
-    a = Art(w, h); y = top + (1 if down else 0); bw = w - 1
-    if not down: a.rect(2, y + rows, bw - 1, 1, "~"); a.rect(bw, y + 2, 1, rows - 1, "~"); a.put(bw - 1, y + rows - 1, "~")   # and behind the rounded corner
-    a.rect(1, y, bw - 2, rows, "#"); a.rect(0, y + 1, bw, rows - 2, "#")
-    a.rect(1, y + 1, bw - 2, rows - 2, "w"); a.rect(1, y + 1, bw - 2, 1, "h"); a.rect(1, y + rows - 2, bw - 2, 1, "l"); a.rect(bw - 2, y + 2, 1, rows - 4, "m")
-    a.put(1, y + 1, "H"); a.rect(1, y + 2, 1, rows - 5, "h")
-    if rows > 10:
-        # the grain runs along the top and the foot of the board: the rows between are the letters', and a dark mark there reads as a stray dot
-        f = rows - 4
-        if grain: a.wrapmarks(8, y, PW, shift, [(2, 3, "mmmmmmm"), (6, 2, "mmm"), (15, 3, "hhhhhh"), (24, 2, "mmmm"), (28, 3, "mmmmmmmm"), (41, 3, "mmmm"), (48, 2, "hhh"), (49, 3, "mmmmm"), (57, 3, "hhhhh"),
-            (0, f, "mmmmmmmm"), (5, f + 1, "llll"), (12, f + 1, "mmmmm"), (19, f, "hhhhhh"), (28, f + 1, "mmmmmm"), (36, f, "mll"), (35, f + 1, "mlxlm"), (43, f, "hhhhhhh"), (50, f + 1, "mmmmmmm"), (59, f, "mmmm")])
-        a.marks(1, y, [(1, f - 1, "mmm"), (2, 3, "mm")]).marks(bw - 8, y, [(1, 3, "mmm"), (2, f, "mmmm")])
-        if nails:
-            for nx in (4, bw - 6): a.map(nx, y + rows // 2 - 1, ["Nn", "nn"])
-    else:
-        a.marks(4, y, [(3, 3, "mmmmm"), (14, 5, "mmmmmm"), (27, 3, "hhhhh"), (36, 5, "mmmm"), (47, 3, "mmmmmm"), (58, 5, "mmmm")])
-    if snowy:
-        snow(a, 1, y + 1, "1222222333332222111112222333333222211111222233322221111222333322221111222333222"[:bw - 2], "0111111122111111111111111223211111111111122111111111111111222111111111111211110"[:bw - 2])
-    return a
-
-def states(name, top, snowy, rows=17, nails=True, shift=0):
-    n = plank(top, snowy, False, rows, nails, shift)
-    n.save(name); n.recolour(LIT).save(name + "_lit"); plank(top, snowy, True, rows, nails, shift).recolour(LIT).save(name + "_down")
-    plank(top, False, False, rows, nails, shift).recolour(OFF).save(name + "_off")
 
 # ---- snow on its own ---------------------------------------------------------------------------------
 def drift():
@@ -150,11 +121,6 @@ def drift():
 
 
 # ---- small parts -------------------------------------------------------------------------------------
-def sign():
-    """The board a heading is lettered on, nailed over the top log."""
-    a = plank(4, True, False, 16)
-    for y in range(a.h): a.im.putpixel((a.w - 1, y), (0, 0, 0, 0))   # no shadow down its side: it would fall on the snow
-    return a
 
 def empty():
     """What hangs in an empty save slot's frame: the inn in the snow, only pencilled in."""
@@ -173,14 +139,6 @@ def photo(): return Art(17, 17).map(0, 0, [
     ".###############", "#hhhhhhhhhhhhhhw#", "#hwwwwwmmwwwwwml#", "#hw###########ml#", "#hw#rrrrrrrrr#ml#"] + ["#hw#ryyyyyyyy#ml#"] * 3 + ["#hm#ryyyyyyyy#ll#"] + ["#hw#ryyyyyyyy#ml#"] * 4 +
     ["#hw###########ml#", "#wmmmmllmmmmmmll#", "#lllllllllllllll#", ".###############."]).map(16, 0, ["."])
 
-def card(on):
-    e, f, b = ("#", "g", "y") if on else ("k", "q", "q")
-    a = Art(24, 20)
-    a.rect(1, 0, 22, 20, e).rect(0, 1, 24, 18, e).rect(1, 1, 22, 18, f).rect(2, 2, 20, 16, b)
-    a.map(17, 0, [e * 2 + ".....", f + e * 2 + "....", b + e + "r" + e + "...", b + e + "rr" + e + "..", b + e + "rrr" + e + ".", b + e * 6, b * 5 + f + e])   # a folded corner
-    for x in range(19, 24):
-        for y in range(0, x - 18): a.im.putpixel((x, y), (0, 0, 0, 0))
-    return a
 
 KNOB = ["..#####..", ".#hhhhl#.", "#hCCCccl#", "#hCdddcl#", "#hCdxdcl#", "#hcdddcl#", "#wccccll#", ".#lllll#.", "..#####.."]   # a slice of a small log
 
@@ -201,6 +159,69 @@ def switch(on):
 
 HOLLY = [".##.....##.", "#EE##.##EE#", "#eEEE#EEEe#", "#eeEe#eEee#", ".#ee###ee#.", "..##FfFf##.", "...#ff#ff#.", "....##.##.."]
 
+SMOKE = (13, 13, 26); LIGHT = (255, 241, 220); GLOW = (232, 185, 107)   # Biscuit's list (scripts/helper_list.gd): smoke, cream, buttery gold (#E8B96B; Kevin, 2026-12-29)
+SAGE = {"#": "#2B2F2A", "E": "#91AE78", "e": "#6E8A5B", "y": "#FFF8E6"}; BUTTER = {"#": "#3A2C22", "G": "#F6DFAE", "g": "#EFCB8C", "o": "#E8B96B", "O": "#BF9150"}
+def tint(a, m):
+    """`a` with the keys of `m` in other colours: soft ones the shared palette does not have."""
+    t = {PAL[k]: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for k, v in m.items()}
+    a.im.putdata([t.get(q, q) for q in a.im.getdata()]); return a
+def glass(w, h, fill, line=None, top=None, spare=1):
+    """A see-through slab with its corners cut, a line along its foot and one along its top. No pixel is laid over another, so each
+    keeps its own strength. `spare` clear pixels are left at the right and the foot, where the wooden boxes have their shadow."""
+    a = Art(w, h); W, H = w - spare, h - spare
+    for y in range(H):
+        for x in range(W):
+            if x in (0, W - 1) and y in (0, H - 1): continue
+            a.im.putpixel((x, y), line if line and y == H - 1 else top if top and y == 0 else fill)
+    return a
+def snow_line():
+    """Thin snow lying along the top of a page: two ends of 14 that taper off, 96 between them that repeat. Its foot is on row 5."""
+    drift = "001112222222" + "22" + "222222333332222111112222222211111222223333332222211111222222222111122222333222221111122222222222" + "22" + "222222111100"
+    a = Art(len(drift), 7)
+    for x, c in enumerate(drift):
+        n = int(c); left = int(drift[x - 1]) if x else 0; right = int(drift[x + 1]) if x + 1 < len(drift) else 0
+        for k in range(n + 1): a.put(x, 5 - k, "s" if k else "t")
+        if n < left or (n > 1 and n < right): a.put(x, 5 - n, "t")   # a step down sits in shade
+        if n > 1 and 30 < x < 95 and x % 23 < 5: a.put(x, 6, "b")   # it sags over the edge here and there
+    return a
+def glass_all():
+    a = glass(48, 48, SMOKE + (172,), spare=0)   # a page, with a faint light edge so it does not melt into a night sky
+    for i in range(48):
+        for x, y in ((i, 0), (i, 47), (0, i), (47, i)):
+            if x % 47 or y % 47: a.im.putpixel((x, y), (74, 71, 84, 170))
+    a.save("glass")
+    off = switch(False); a = off.im.copy(); lit = lambda x, y: 0 <= x < 25 and 0 <= y < 11 and a.getpixel((x, y))[3]
+    for y in range(11):   # the switch when off: smoke in a light edge
+        for x in range(25):
+            if lit(x, y): off.im.putpixel((x, y), SMOKE + (150,) if lit(x - 1, y) and lit(x + 1, y) and lit(x, y - 1) and lit(x, y + 1) else LIGHT + (92,))
+    off.save("switch_off")
+    a = Art(24, 13)   # a meter's trough: a light edge round rows 5 to 9, where the fill goes
+    for y in range(4, 11):
+        for x in range(4, 20):
+            rim = x in (4, 19) or y in (4, 10)
+            if not (x in (4, 19) and y in (4, 10)): a.im.putpixel((x, y), LIGHT + (115,) if rim else SMOKE + (175,))
+    for x in range(5, 19): a.im.putpixel((x, 11), SMOKE + (175,))   # its foot, which the icicles hang from
+    a.save("glass_bar")
+    glass(12, 12, SMOKE + (190,), LIGHT + (92,), LIGHT + (40,), 0).save("glass_field")   # where you type
+    snow_line().save("snow_line")
+    glass(24, 18, LIGHT + (26,), LIGHT + (92,)).save("glass_btn")
+    glass(24, 18, GLOW + (84,), GLOW + (225,)).save("glass_btn_lit")
+    glass(24, 18, GLOW + (120,), GLOW + (255,)).save("glass_btn_down")
+    glass(24, 18, LIGHT + (12,), LIGHT + (34,)).save("glass_btn_off")
+    glass(24, 18, LIGHT + (18,), LIGHT + (40,)).save("glass_card")
+    glass(24, 24, SMOKE + (236,), LIGHT + (92,), LIGHT + (60,), 0).save("glass_pop")   # a list dropped over a page: nearly solid
+    glass(9, 6, SMOKE + (150,), LIGHT + (60,), spare=0).save("glass_groove")
+    a = Art(7, 12)
+    for y in range(12): a.im.putpixel((3, y), LIGHT + (50,))
+    a.save("glass_slot")
+    a = Art(7, 17)
+    for y in range(17):
+        for x in range(2, 5):
+            if not (x != 3 and y in (0, 16)): a.im.putpixel((x, y), LIGHT + (165,))
+    a.save("glass_grip")
+    a = Art(8, 2)
+    for x in range(8): a.im.putpixel((x, 0), LIGHT + (77,))
+    a.save("glass_rule")
 def hud_tile(lit):
     """The hotbar's wooden square, 34 across and 35 high: one board, no inner frame round the icon."""
     a = Art(35, 36)
@@ -212,14 +233,6 @@ def hud_tile(lit):
     return a.recolour(LIT) if lit else a
 
 def key(): return Art(11, 12).map(0, 0, [".#########.", "#yyyyyyyyy#"] + ["#yppppppp" + "r#"] * 6 + ["#rrrrrrrrr#", "#kkkkkkkkk#", "#kkkkkkkkk#", ".#########."])
-def slot(): return Art(7, 12).map(0, 0, ["..kkk.."] + ["..rqr.."] * 10 + ["..kkk.."])
-def grip(): return Art(7, 17).map(0, 0, [".#####.", "#HhhhwL"[:6] + "#"] + ["#hwwml#"] * 4 + ["#lllll#", "#hhhhw#", "#lllll#", "#hhhhw#", "#lllll#", "#hhhhw#"] + ["#hwwml#"] * 3 + ["#mlllx#", ".#####."])
-def fade():
-    """Paper closing over a scrolled list's edge, in steps one art pixel deep."""
-    a = Art(4, 9)
-    for y, k in enumerate((255, 235, 205, 170, 135, 100, 68, 40, 18)):
-        for x in range(4): a.im.putpixel((x, y), PAL["p"][:3] + (k,))
-    return a
 def tag(): return Art(7, 11).map(0, 0, [".#####.", "#EEEEE#"] + ["#EEEEe#"] * 7 + ["#eeeee#", ".#####."])
 STAR = ["....#....", "...#G#...", "...#G#...", "####g####", "#GGgggoo#", ".#ggggo#.", "..#gog#..", ".#go#oo#.", ".##...##."]
 def star(half=False):
@@ -236,15 +249,6 @@ LETTER = ["###########", "##yyyyyyy##", "#y#yyyyy#y#", "#yy#yyy#yy#", "#yyy#F#yy
 # ---- over the scene: a guest's speech bubble, the tutorial's note, its arrow ----------------------------
 BUBBLE = ["..#######..", ".#ppppppp#.", "#ppppppppp#"] + ["#ppppppppp#"] * 5 + ["#ppppppppp#", ".#rrrrrrr#.", "..#######.."]
 TAIL = ["#ppppp#", "#rrrrr#", ".#rrr#.", "..#r#..", "...#..."]
-def note_card():
-    """A paper note to float over the scene: dark edged so it reads on snow, its corner folded, a drop shadow under it."""
-    a = Art(25, 21)
-    a.rect(2, 20, 23, 1, "~").rect(24, 2, 1, 18, "~")
-    a.rect(1, 0, 22, 20, "#").rect(0, 1, 24, 18, "#").rect(1, 1, 22, 18, "p").rect(1, 18, 22, 1, "r").rect(22, 2, 1, 16, "r")
-    a.map(17, 0, ["##.....", "p##....", "pr###..", "prkr##.", "prkkr##", "p######", "ppppp##"])   # a folded corner
-    for x in range(19, 24):
-        for y in range(0, x - 18): a.im.putpixel((x, y), (0, 0, 0, 0))
-    return a
 def pointer(turn):
     """The tutorial's arrow at the screen's edge (1.0's tutarrow path, M14 9 36 24 14 39 20 24 in 48), turned `turn` eighths."""
     import math
@@ -265,20 +269,6 @@ def pointer(turn):
     for y in range(24):
         for x in range(24):
             if (x, y) not in fill and any((x + dx, y + dy) in fill for dx in (-1, 0, 1) for dy in (-1, 0, 1)): a.put(x, y, "#")
-    return a
-def hud_bar():
-    """A HUD meter's frame, 40 across (16 kept at each end, 8 repeat) and 13 high: a hollowed log with a round cut end and a
-    nail at each side, snow lying on it. The hollow is rows 5-9, from 5 in at each side; PixelHud.log_bar fills it."""
-    a = Art(40, 13)
-    a.rect(2, 12, 37, 1, "~")
-    a.rect(1, 3, 38, 9, "#").rect(0, 4, 40, 7, "#")
-    a.rect(1, 4, 38, 7, "w").rect(2, 4, 36, 1, "h").rect(2, 10, 36, 1, "l")
-    a.marks(0, 10, [(7, 0, "mmm"), (19, 0, "mm"), (28, 0, "mmm")])
-    for x in (1, 36):   # the cut ends
-        a.map(x, 4, [".hH", "hcH", "hCc", "hcd", "hCd", "wdd", ".ll"] if x == 1 else ["hh.", "Hcw", "Ccw", "cdm", "Cdm", "ddl", "ll."])
-        a.put(x if x == 1 else 38, 4, "#"); a.put(x if x == 1 else 38, 10, "#")
-    a.rect(4, 5, 32, 5, "#").rect(5, 6, 30, 4, "x")
-    snow(a, 2, 3, "1122221111", "1121112111"); snow(a, 27, 3, "11122211", "11211121")
     return a
 
 TINY = {"0": "### #.# #.# #.# ###", "2": "### ..# ### #.. ###", "4": "#.# #.# ### ..# ..#", "6": "### #.. ### #.# ###", "8": "### #.# ### #.# ###", "E": "### #.. ##. #.. ###", "F": "### #.. ##. #.. #.."}
@@ -325,12 +315,6 @@ def big(a):
             for i, k in enumerate(q): b.im.putpixel((2 * x + i % 2, 2 * y + i // 2), k)
     return b
 def star_off(): return Art(9, 9).map(0, 0, [r.replace("G", "q").replace("g", "q").replace("o", "r").replace("#", "k") for r in STAR])
-def board():
-    """The clock's board, 33 rows under 4 of snow, with an iron eye at each end for its ropes."""
-    a = plank(4, True, False, 33, False)
-    a.marks(1, 4, [(2, 11, "mmmmmm"), (4, 12, "mmm"), (a.w - 14, 9, "mmmmmmm"), (a.w - 11, 10, "hhhh"), (3, 20, "hhhh"), (a.w - 13, 21, "mmmmm")])   # grain at the ends only: the middle is the clock's
-    for x in (9, a.w - 14): a.map(x, 6, [".nn.", "nNNn", "nNnn", ".nn."])
-    return a
 def song_record(turns=8, d=17):
     """The song sign's record, one frame a turn side by side: two glints and the gold mark on its red label go round, so the spin shows."""
     a = Art(d * turns, d); c = d // 2
@@ -381,7 +365,6 @@ def pad_stick(side):
 CURSOR = ["##........", "#y#.......", "#yy#......", "#yyy#.....", "#ygyy#....", "#yggyy#...", "#ygggyy#..", "#yyyyyyr#.", "#yyyyyyyr#", "#yyyyr####", "#yy#yr#...", "#r#.#yr#..", "##..#yr#..", ".....##..."]
 HAND = ["...##.........", "..#yy#........", "..#yr#........", "..#yr#........", "..#yr###......", "..#yr#yy###...", "###yr#yr#yy##.", "#yyyr#yr#yr#y#", "#ryyggyyyyyyr#", ".#rygyyyyyyyr#", "..#yyyyyyyyyr#", "..#ryyyyyyyr#.", "...#ryyyyyyr#.", "...#rrrrrrrr#.", "....########.."]
 
-def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 
 # the loading screen's railway (scripts/loading_rail.gd): the engine without its drivers, a driver in four turns, the halt with its signal
 ENGINE = ["..................#######...",
@@ -419,23 +402,22 @@ HALT = ["....ssss.............",
 
 if __name__ == "__main__":
     panel().save("panel")
-    states("plank", 0, False); states("plank_b", 0, False, shift=23); states("plank_c", 0, False, shift=45); states("plank_snow", 4, True); states("tab", 0, False, 15, False)
-    plank(0, False, False, 15, False, grain=False).recolour(LIT).save("row_lit")   # a picked line of words: its grain only at the ends, never behind them
+    glass_all()
     drift().save("drift")
-    sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
-    Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
-    groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
+    photo().save("photo")
+    for n, cols in {"knob": "#3A2C22 #D8B988 #A98A5E #A98A5E #EFDDBB #D8B988 #C4A273 #A98A5E", "knob_lit": "#3A2C22 #F6DFAE #E8B96B #BF9150 #FFF8E6 #F6DFAE #E8B96B #BF9150"}.items():
+        tint(Art(9, 9).map(0, 0, KNOB), dict(zip("#hwlCcdx", cols.split()))).save(n)
+    tint(groove(True), BUTTER).save("groove_fill"); tint(switch(True), SAGE).save("switch_on")
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
-    hud_bar().save("hud_bar")
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
     song_record().save("song_record")
-    board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
+    big(star()).save("star_big"); big(star_off()).save("star_big_off")
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")
     for n, f in {"a": "eEe", "b": "fFO", "x": "BbB", "y": "ogO"}.items(): pad_round(n, *f, "y").save("pad_" + n)
     for n, k in {"cross": "b", "circle": "F", "square": "P", "triangle": "E", "start": "y", "back": "y"}.items(): pad_round(n, "n", "D", "x", k).save("pad_" + n)
     for n in ["up", "down", "left", "right"]: pad_cross_way(n).save("pad_" + n)
     for n in "lr": pad_stick(n).save(f"pad_{n}s")
-    key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
+    key().save("key"); tint(tag(), SAGE).save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
     Art(28, 16).map(0, 0, ENGINE).save("rail_engine"); Art(21, 14).map(0, 0, HALT).save("rail_halt")
     for n, d in enumerate(DRIVER): Art(5, 5).map(0, 0, d).save(f"rail_driver_{n}")

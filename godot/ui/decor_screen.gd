@@ -18,7 +18,7 @@ var _prev_cam: Camera3D
 var _look := Vector3.ZERO
 var _tried := ""
 var _root: Control
-var _sheet: PanelContainer   ## the paper page on the right, its board naming the category
+var _sheet: PanelContainer   ## the page on the right, its title naming the category
 var _panel: VBoxContainer
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -63,7 +63,7 @@ func _ready() -> void:
 	# `.gm.side`: a dark wash from the right, transparent to 38%, .6 at 56%, .86 at the edge
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.38, 0.56, 1.0])
-	g.colors = PackedColorArray([Color(0.055, 0.035, 0.027, 0.0), Color(0.055, 0.035, 0.027, 0.0), Color(0.055, 0.035, 0.027, 0.6), Color(0.055, 0.035, 0.027, 0.86)])
+	g.colors = PackedColorArray([Color(0.055, 0.035, 0.027, 0.0), Color(0.055, 0.035, 0.027, 0.0), Color(0.055, 0.035, 0.027, 0.16), Color(0.055, 0.035, 0.027, 0.3)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.fill_from = Vector2(0, 0)
@@ -76,7 +76,7 @@ func _ready() -> void:
 	_root.add_child(wash)
 	_sheet = PixelUi.panel(" ")
 	_root.add_child(_sheet)
-	_panel = PixelUi.fit(VBoxContainer.new(), Vector2(WIDTH, 0), 3) as VBoxContainer
+	_panel = PixelUi.fit(VBoxContainer.new(), Vector2(WIDTH, 0), 3, true) as VBoxContainer
 	_sheet.add_child(_panel)
 	_sheet.minimum_size_changed.connect(_place)
 	_root.resized.connect(_place)
@@ -91,7 +91,7 @@ func _place() -> void:
 	var k := PixelUi.px()
 	var view := _root.size
 	_sheet.size = (_sheet.get_combined_minimum_size() / k).ceil() * k
-	_sheet.position = Vector2(view.x - _sheet.size.x - RIGHT * k, floorf((view.y - _sheet.size.y + PixelUi.SIGN_UP * k) * 0.5 / k) * k)
+	_sheet.position = Vector2(view.x - _sheet.size.x - RIGHT * k, floorf((view.y - _sheet.size.y ) * 0.5 / k) * k)
 
 
 func open(back: Callable) -> void:
@@ -256,11 +256,11 @@ func _fit_scroll() -> void:
 		return
 	var k := PixelUi.px()
 	var rest := _sheet.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
-	var room := _root.size.y - rest - (12 + PixelUi.SIGN_UP) * k
+	var room := _root.size.y - rest - 12 * k
 	_scroll.custom_minimum_size.y = floorf(maxf(0.0, minf(_list.get_combined_minimum_size().y, room)) / k) * k
 
 
-## A category's tab: lit wood with gold letters when it is the one open.
+## A category's tab: gold light and gold letters when it is the one open.
 func _tab(c: Dictionary) -> Button:
 	var t := Button.new()
 	t.text = String(c.name).split(" ")[0].to_upper()
@@ -273,7 +273,7 @@ func _tab(c: Dictionary) -> Button:
 	return t
 
 
-## A finish: its paint chip, the name over a line about it ("trying it" while it is on the cabin), and the plank to buy or use it.
+## A finish: its paint chip, the name over a line about it ("trying it" while it is on the cabin), and the button to buy or use it.
 func _row(o: Dictionary, sel: String) -> Button:
 	var own := decor.owned(cat, o.id)
 	var used: bool = sel == o.id
@@ -285,10 +285,10 @@ func _row(o: Dictionary, sel: String) -> Button:
 	var nm := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 0) as HBoxContainer
 	var n := PixelUi.label(o.name, "PxName")
 	if used:
-		n.add_theme_color_override("font_color", PixelUi.LEAF)
+		n.add_theme_color_override("font_color", PixelUi.DONE)
 	nm.add_child(n)
 	var tr := PixelUi.label(" · trying it", "PxName")
-	tr.add_theme_color_override("font_color", PixelUi.BERRY)
+	tr.add_theme_color_override("font_color", PixelUi.GOLD)
 	tr.visible = false
 	tr.name = "Trying"
 	nm.add_child(tr)

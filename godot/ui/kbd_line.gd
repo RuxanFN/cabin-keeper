@@ -11,7 +11,7 @@ func _init(variation := "PxBody") -> void:
 	_variation = variation
 	alignment = FlowContainer.ALIGNMENT_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PixelUi.fit(self, Vector2.ZERO, 2)
+	PixelUi.fit(self, Vector2.ZERO, 3, true)
 
 
 func set_color(c) -> void:

@@ -138,6 +138,14 @@ func _sheet(title: String) -> PanelContainer:
 	return t
 
 
+## The ticket is paper, not a see-through page: its words are in ink.
+func finish() -> void:
+	super()
+	for l: Label in _card.find_children("*", "Label", true, false):
+		l.add_theme_color_override("font_color", PixelUi.INK)
+		l.add_theme_constant_override("outline_size", 0)
+
+
 func _star_art() -> Array:
 	return ["stamp_star_off", "stamp_star", 23]
 

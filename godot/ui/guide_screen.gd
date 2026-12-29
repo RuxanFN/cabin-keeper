@@ -3,7 +3,7 @@ extends Control
 ## The pause menu's Guide page (1.0 `#btnGuide`, `GUIDE`, `.gm .journal.guide`, `.jcard`, `.jremind`): everything the tutorial
 ## taught, one card per job, with "Show me again" on the cards that have lessons and "Replay the tutorial". Opened from the
 ## pause menu (a child of it, so Esc closes this first).
-## On paper: eight picture cards a page, each a picture, a name and a line or two with keys on caps; planks turn the page, replay or go back.
+## On a see-through page: up to eight picture cards a page, each a picture, a name and a line or two with keys on caps; buttons turn the page, replay or go back.
 
 const D := preload("res://data/tutorial_data.gd")
 const CARD := Vector2(104, 114)   ## art pixels: four across, two down
@@ -21,10 +21,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = PixelUi.theme()
 	visible = false
-	var dim := ColorRect.new()
-	dim.color = Color(0.055, 0.035, 0.028, 0.86)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	add_child(UiStyle.veil())
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -69,7 +66,7 @@ var _back: Button
 
 ## Eight; four with larger text, which needs the room.
 static func per_page() -> int:
-	return 8 if PixelUi.text_px() == PixelUi.px() else 4
+	return 8 if PixelUi.page_px() == PixelUi.px() else 4
 
 
 static func pages() -> int:
@@ -78,7 +75,7 @@ static func pages() -> int:
 
 func show_page(i: int) -> void:
 	page = posmod(i, pages())
-	PixelUi.fit(_grid, Vector2(CARD.x * 4 + 12, CARD.y * (per_page() / 4) + per_page() / 2 - 4), 4)   # as tall on every page
+	PixelUi.fit(_grid, Vector2(CARD.x * 4 + 12, CARD.y * (per_page() / 4) + per_page() / 2 - 4), 4, true)   # as tall on every page
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
@@ -96,6 +93,7 @@ func _card(pic: String, head: String, text: String, keys) -> PanelContainer:
 	p.theme_type_variation = "PxNote"
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	PixelUi.fit(p, CARD)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 2) as VBoxContainer
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
