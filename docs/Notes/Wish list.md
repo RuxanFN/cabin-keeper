@@ -12,7 +12,6 @@ Not story or tutorial: someone else is on those. Big weather moments wait for a 
 - [ ] More of Biscuit: new sleeping spots, little gifts, riding on your shoulder
 - [ ] Music that follows the moment: softer when the inn sleeps, fuller when it is busy, tense in a storm
 - [ ] Photo mode: frames, filters, poses and a small logo in the corner
-- [ ] Last (Kevin): fix the known crashes in `godot/BUGS.md` (while quitting, and once while the road streamed in)
 
 ## Inside the cabin
 - [ ] Fill the holes underneath the windows

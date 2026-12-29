@@ -18,6 +18,13 @@ var open := 0.0
 var _sts := {}                  ## material -> SurfaceTool
 var _todo: Array = []   ## [prop, transform] to merge
 var _parts := {}                ## prop name -> [[mesh, transform], ...]
+var _task := -1                 ## the worker merging them
+
+
+func _exit_tree() -> void:
+	if _task != -1:   # it fills this node's own lists
+		Job.finish(_task)
+		_task = -1
 
 
 func _ready() -> void:
@@ -46,10 +53,11 @@ func _ready() -> void:
 		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3(1.2, 1.25, 1.2)), Vector3(gx, _ground(gx, FZ1), FZ1)))
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
 	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen or the splash
-		var task := Job.start(_merge)
-		while not Job.done(task):
+		_task = Job.start(_merge)
+		while not Job.done(_task):
 			await get_tree().process_frame
-		Job.finish(task)
+		Job.finish(_task)
+		_task = -1
 		if not is_inside_tree():
 			return
 	else:

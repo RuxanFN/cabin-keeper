@@ -247,6 +247,8 @@ func _leave(packed: PackedScene) -> void:
 		var n := packed.instantiate()
 		if n.has_method("prepare"):
 			n.prepare()
+		if OS.is_debug_build():
+			Job.check_queue(n)
 		made.append(n)
 	if _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
 		make.call()
