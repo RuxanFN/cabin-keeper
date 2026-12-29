@@ -7,7 +7,7 @@ extends Node3D
 ## (cast, bite, reel, the pad) is fishing.gd, which this node adds.
 ## State: `g.fishBag` (the pail, saved), `g.fish` ({total, caught, golden, sold, finds}), `g.hasRod`, `n.brazier`.
 ## shortcuts: no shore snow drifts or the pines round the garden (the snow and yard PR owns those), no steam puffs or
-## sounds (particles and audio PRs), the hole's rim has no thickness wall.
+## sounds (particles and audio PRs).
 
 const C := Vector2(-0.3, -9.6)          ## ice centre
 const RX := 3.8
@@ -39,8 +39,7 @@ var _t := 0.0
 var _bob_amp := 0.0
 var _rings := 0
 var _ring_data: PackedVector4Array
-var _shadows: Array[MeshInstance3D] = []
-var _shadow_ang: Array[float] = []
+var _fish_ang: Array[float] = []
 var _libs := {}
 var _rng := RandomNumberGenerator.new()
 
@@ -179,19 +178,25 @@ func _build_water() -> void:
 	# the vertices carry the cabin coordinates the shader reads, so the disc is shifted into place in its mesh
 	water = _mesh(_shifted(disc(HOLE_R * 1.09, 48), Vector3(HOLE.x, -0.015, HOLE.y)), water_mat, Vector3.ZERO)
 	water.name = "Water"
-	var bed := StandardMaterial3D.new()   # the deep water under the hole: black, so lit snow never shows through
-	bed.albedo_color = Color("01050B")
-	bed.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mesh(disc(HOLE_R * 1.12, 48), bed, Vector3(HOLE.x, -0.024, HOLE.y))
-	for i in 3:   # fish shadows turning slowly beneath
-		var sm := StandardMaterial3D.new()
-		sm.albedo_color = Color(0.02, 0.07, 0.1, 0.55)
-		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var s := _mesh(disc(0.09, 10), sm, Vector3(HOLE.x, -0.019, HOLE.y))
-		s.scale = Vector3(2.4, 1, 1)
-		_shadows.append(s)
-		_shadow_ang.append(_rng.randf() * 6.0)
+	for i in 3:
+		_fish_ang.append(_rng.randf() * 6.0)
+	# the hole's cut edge, from the sheet's top down into the water
+	var st0 := SurfaceTool.new()
+	st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 90:
+		var q := []
+		for j in 2:
+			var a := (i + j) * TAU / 90.0
+			var r := HOLE_R * (1.0 + sin(a * 5.0) * 0.06)
+			q.append([Vector3(HOLE.x + cos(a) * r, 0.0, HOLE.y + sin(a) * r), Vector3(-cos(a), 0.25, -sin(a)).normalized()])
+		for v in [[0, 0.02], [1, 0.02], [1, -0.02], [0, 0.02], [1, -0.02], [0, -0.02]]:
+			st0.set_normal(q[v[0]][1])
+			st0.add_vertex(q[v[0]][0] + Vector3(0, v[1], 0))
+	var cut := StandardMaterial3D.new()
+	cut.albedo_color = Color(0.62, 0.78, 0.88)
+	cut.roughness = 0.35
+	cut.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(st0.commit(), cut, Vector3.ZERO)
 	# the two stones breaking the water on the far side of the hole, half sunk
 	var rocks := [Vector4(0, -50, 0, -50), Vector2(0.1, 0.1)]
 	for i in 2:
@@ -217,24 +222,16 @@ func _build_water() -> void:
 			rocks[1].y = rr
 	water_mat.set_shader_parameter("uRocks", rocks[0])
 	water_mat.set_shader_parameter("uRockR", rocks[1])
-	for i in 9:   # broken ice floating round the hole
-		var a := _rng.randf() * TAU
-		var r := HOLE_R * (0.75 + _rng.randf() * 0.25)
-		var cm := StandardMaterial3D.new()
-		cm.albedo_color = Color(0.85, 0.91, 0.94, 0.9)
-		cm.roughness = 0.2
-		cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var ch := _mesh(_chunk(0.06 + _rng.randf() * 0.07), cm, Vector3(HOLE.x + cos(a) * r, -0.012, HOLE.y + sin(a) * r))
+	var bits := PondIce.plates()
+	for i in 9:   # broken ice floating round the hole: small pieces of the sheet
+		var a := (i + _rng.randf() * 0.7) * TAU / 9.0
+		var r := HOLE_R * (0.80 + _rng.randf() * 0.10)
+		var bit: PackedVector2Array = bits[i][1]
+		var k := 0.22 + _rng.randf() * 0.24
+		var at := Vector3(HOLE.x + cos(a) * r, -0.012, HOLE.y + sin(a) * r)
+		var ch := _mesh(PondIce._plate(PackedVector2Array(Array(bit).map(func(v): return v * k))), PondIce.look(self, at, -1000.0), at)
+		ch.rotation = Vector3(_rng.randf_range(-0.05, 0.05), _rng.randf() * TAU, _rng.randf_range(-0.05, 0.05))
 		ch.set_meta("float", _rng.randf() * 6.0)
-
-
-static func _chunk(r: float) -> Mesh:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 0.7
-	m.radial_segments = 6
-	m.rings = 2
-	return m
 
 
 func _shifted(m: ArrayMesh, by: Vector3) -> ArrayMesh:
@@ -599,11 +596,8 @@ func _process(dt: float) -> void:
 	water_mat.set_shader_parameter("uBobAmp", _bob_amp)
 	if bobbing:
 		water_mat.set_shader_parameter("uBob", fi.at)
-	water_mat.set_shader_parameter("uGlowAmt", (0.45 + sin(_t * 9.0) * 0.05) if lit else 0.0)
 	if lamp:
 		lamp.light_energy = (3.2 + sin(_t * 5.3) * 0.1 + sin(_t * 13.1) * 0.06) * NightSky.I2E   # a lantern flame, barely flickering
-		water_mat.set_shader_parameter("uLamp", to_local(lamp.global_position))
-	water_mat.set_shader_parameter("uBrz", Vector3(BRAZIER_AT.x, 1.0, BRAZIER_AT.y))
 	_sky_uniforms()
 	var wet_now := is_open()
 	if wet_now and randf() < dt * 0.25:   # a bubble rising now and then
@@ -614,14 +608,14 @@ func _process(dt: float) -> void:
 		var a := randf() * 6.0
 		var r := randf() * 0.7
 		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 1.0)
-	for i in _shadows.size():
+	var fish := PackedVector4Array()   # they circle down there (pond_water.gdshader draws them); one is on the line while you reel
+	for i in _fish_ang.size():
 		var reeled: bool = fi != null and fi.phase == "reel" and i == 0
-		_shadow_ang[i] += dt * (0.25 + i * 0.2 + 0.05) * (4.0 if reeled else 1.0)
-		var s := _shadows[i]
-		var rr := 0.25 + i * 0.2
-		s.position = Vector3(HOLE.x + cos(_shadow_ang[i]) * rr, -0.019, HOLE.y + sin(_shadow_ang[i]) * rr)
-		s.rotation.y = -(-_shadow_ang[i] - PI / 2.0)
-		s.visible = wet_now and not reeled
+		_fish_ang[i] += dt * (0.18 + i * 0.11 + 0.10 * sin(_t * 0.4 + i * 2.0)) * (4.0 if reeled else 1.0)
+		var a := _fish_ang[i]
+		var rr := 0.28 + i * 0.2
+		fish.append(Vector4(HOLE.x + cos(a) * rr, HOLE.y + sin(a) * rr, a + PI / 2.0, 0.0 if reeled or not wet_now else 1.0))
+	water_mat.set_shader_parameter("uFish", fish)
 	for c in get_children():
 		if c.has_meta("float"):
 			c.position.y = sin(_t * 1.4 + float(c.get_meta("float"))) * 0.006 - 0.0

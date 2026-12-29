@@ -222,22 +222,26 @@ func _power_cut() -> void:
 		n.outage = {"at": 80.0 + randf() * 90.0, "out": false, "done": false}
 	var o: Dictionary = n.outage
 	if not o.out and not o.done and float(n.time) >= o.at:
-		o.out = true
-		Sfx.play("lamp_out")
-		_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
-		if guests:
-			for g in guests.guests:
-				if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
-					g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
-					g.face.emote("cold", 4.0)
-		_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
-		_apply_power()
+		cut_power()
 	if o.out and NightClock.sky_hour() > 28.6:
 		o.out = false
 		o.done = true
 		Sfx.play("lamp_on")
 		_toast("The lights flicker back on. Someone must have been out on the line all night.")
 		_apply_power()
+
+
+func cut_power() -> void:
+	GameState.n.outage.out = true
+	Sfx.play("lamp_out")
+	_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
+	if guests:
+		for g in guests.guests:
+			if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
+				g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
+				g.face.emote("cold", 4.0)
+	_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
+	_apply_power()
 
 
 func _find_bulbs() -> void:
@@ -437,6 +441,8 @@ func can_sleep() -> bool:
 func _bed_label() -> String:
 	if cine or GameState.n.get("over", false) or Wake.on() and not Wake.did("open"):   # no sleep in a cold, empty inn
 		return ""
+	if StoryNights.out_there():
+		return ""
 	if can_sleep():
 		return "E: sleep until morning"
 	var gs: Array = guests.guests if guests else []
@@ -452,7 +458,7 @@ func _bed_label() -> String:
 
 ## 1.0 sleep(), but the bed works any time (Kevin, 2026-12-11), not only once everyone is fed after 9:30 PM.
 func sleep() -> void:
-	if cine or GameState.n.get("over", false):
+	if cine or GameState.n.get("over", false) or StoryNights.out_there():
 		return
 	var g := GameState.g
 	g.learned.bed = true

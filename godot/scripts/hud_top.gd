@@ -143,5 +143,5 @@ func _process(dt: float) -> void:
 	_guests_row.visible = gm != null and not gm.guests.is_empty()
 	if _guests_row.visible:
 		var all: int = gm.guests.size()
-		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and (g.state == "none" or g.state == "knocking")).size()
+		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and g.state in ["none", "knocking", "lost"]).size()
 		_guests.text = ("%d of %d guests to come" % [left, all]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests in" % all)

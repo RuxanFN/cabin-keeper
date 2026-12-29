@@ -24,6 +24,169 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## A night with a story, open and under way.
+func _night(k: int) -> Array:
+	GameState.g.night = k
+	GameState.g.plan = null
+	GameState.g["tutDone"] = true
+	for j in Wake.JOBS:
+		Wake.inst.do_for_you(j)
+	var nf := get_tree().get_first_node_in_group("night_flow") as NightFlow
+	var gs := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	nf.start_night(true)
+	GameState.n.open = true
+	GameState.n.day = 20.0
+	GameState.n.time = 60.0
+	GameState.n.fire = 75.0
+	await wait(1.0)
+	return [nf, gs]
+
+
+func _talk(gs: Guests) -> void:
+	var t0 := Time.get_ticks_msec()
+	while gs.convo.on and Time.get_ticks_msec() - t0 < 90000:
+		await wait(1.3)
+		gs.convo.advance()   # the letters, then the next line
+		if gs.convo.opts != null:
+			await wait(0.8)
+			gs.convo.choose(0)
+
+
+func _sit(g: Guest) -> void:
+	var t0 := Time.get_ticks_msec()
+	while g.state != "sitting" and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+
+
+## Night 3: Tilly, the recipe, the smell, and the one it brings in.
+func _baking_film() -> void:
+	_every = 0.24
+	var a := await _night(3)
+	var gs: Guests = a[1]
+	var t: Guest = gs.guests[0]
+	print("BAKE guests %s needs %s no recipe %s, counter %s" % [gs.guests.map(func(x): return x.data.key), t.needs.keys(), StoryNights.no_recipe(), inn.find_children("Cocoa", "", true, false).map(func(c): return c.dough_prompt())])
+	t.state = "knocking"
+	t.arrive_knocking(0)
+	t.visible = true
+	await _sit(t)
+	var h := inn.to_local(t.head.global_position)
+	await stand(Vector3(0.2, 0.05, 0.5), h, 1.5)
+	_rec = "n3a"
+	await wait(1.5)
+	gs.act(t)
+	await _talk(gs)
+	await stand(Vector3(-2.2, 0.05, -1.4), Vector3(-3.0, 1.1, -2.6), 3.0)
+	print("BAKE no recipe %s, list %s" % [StoryNights.no_recipe(), get_tree().get_first_node_in_group("tutorial").list.map(func(r): return r.key)])
+	GameState.n["cookies"] = 6
+	GameState.n["cookieType"] = "choc"
+	GameState.n["cookieDeco"] = []
+	await stand(Vector3(0.2, 0.05, 0.5), h, 2.0)
+	print("BAKE guests %s" % [gs.guests.map(func(x): return [x.data.name, x.knock_at - gs.now, x.needs.keys(), x.seat])])
+	print("BAKE given %s" % t.receive("cookie", {"tip": 2}))
+	await wait(14.0)
+	print("BAKE sugar cookies %s sweet done %s" % [GameState.has_up("sugarcookie"), t.needs.sweet.done])
+	var last: Guest = gs.guests[-1]
+	await stand(Vector3(2.0, 0.25, 5.2), Vector3(2.3, 1.2, 11.0), 0.5)
+	var t0 := Time.get_ticks_msec()
+	while last.state != "knocking" and Time.get_ticks_msec() - t0 < 60000:
+		await wait(0.5)
+	print("BAKE the second is %s after %.0f s" % [last.state, (Time.get_ticks_msec() - t0) / 1000.0])
+	await wait(2.0)
+
+
+## Night 4 from dinner to Wren by the fire.
+func _dark_film() -> void:
+	_every = 0.16
+	var a := await _night(4)
+	var gs: Guests = a[1]
+	var sn := StoryNights.inst
+	print("DARK event %s, guests %s, seats %s" % [GameState.n.event, gs.guests.map(func(x): return [x.data.key, x.knock_at - gs.now]), gs.available_seats()])
+	var o: Guest = gs.guests.filter(func(x): return x.data.key != "wren")[0]
+	o.state = "knocking"
+	o.arrive_knocking(0)
+	o.visible = true
+	await _sit(o)
+	await stand(Vector3(0.9, 0.05, 1.3), Vector3(-1.6, 1.0, 1.0), 1.0)
+	_rec = "n4a"
+	o.receive("soup", {"dish": "soup", "tier": "good", "ings": []})
+	var t0 := Time.get_ticks_msec()
+	while StoryNights.stage() == 0 and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	print("DARK cut after %.1f s, frame %d" % [(Time.get_ticks_msec() - t0) / 1000.0, _n])
+	await wait(4.0)
+	for v in [[Vector3(-1.7, 0.05, 1.3), 0], [Vector3(-0.6, 0.05, 2.0), 1], [Vector3(0.85, 0.05, -1.3), 2]]:
+		await stand(v[0], sn._candles[v[1]][0].position + Vector3(0, 0.15, 0), 0.6)
+		print("DARK candle %d prompt '%s' frame %d" % [v[1], player._target.label.call() if player._target else "", _n])
+		sn.light(v[1])
+		await wait(4.0)
+	await stand(Vector3(0.4, 0.05, 1.6), Vector3(-0.6, 1.1, -1.6), 2.0)
+	GameState.n.fire = 80.0
+	t0 = Time.get_ticks_msec()
+	while StoryNights.stage() < StoryNights.Dark.LOST and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	print("DARK scene over, frame %d, ui %s, camera %s" % [_n, GameState.ui_open, player.cam.current])
+	await stand(Vector3(1.0, 0.05, 1.5), StoryNights.LAMP_AT + Vector3(0, 0.2, 0), 1.0)
+	print("DARK lamp prompt '%s'" % [player._target.label.call() if player._target else ""])
+	sn.take_lamp()
+	await wait(5.0)
+	inn.get_node("Fire").set_door(true)
+	print("DARK lantern %s held %s" % [GameState.n.get("lantern"), player.hands.held_key])
+	for p in [Vector3(2.2, 0.3, 9.0), Vector3(2.4, 0.3, 12.0), Vector3(0.2, 0.3, 14.0), Vector3(-1.8, 0.3, 14.3), Vector3(-3.4, 0.3, 14.1)]:
+		var y: float = sn._ground(p)
+		await stand(Vector3(p.x, y + 0.05, p.z), sn.wren.position + Vector3(0, 0.5, 0), 2.5)
+	print("DARK wren label '%s', dist %.1f" % [gs._label(sn.wren), sn.wren.position.distance_to(inn.to_local(player.global_position))])
+	gs.act(sn.wren)
+	await _talk(gs)
+	t0 = Time.get_ticks_msec()
+	var at := inn.to_local(player.global_position)
+	while sn.wren.state == "lost" and Time.get_ticks_msec() - t0 < 120000:   # lead the way, looking back
+		var w: Vector3 = sn.wren.position
+		var way: Array = [Vector3(-3.6, 0, 14.2), Vector3(-1.2, 0, 14.4), Vector3(1.2, 0, 13.6), Vector3(2.46, 0, 12.2), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 7.0), Vector3(3.0, 0, 4.4)]
+		var to: Vector3 = way[0]
+		for q in way:
+			to = q
+			if q.z < w.z - 1.6 and w.distance_to(q) > 2.2:
+				break
+		at = at.move_toward(Vector3(to.x, at.y, to.z), get_process_delta_time() * 1.6)
+		at.y = Guest.porch_y(at.z, sn._ground(at)) + 0.05
+		await stand(at, w + Vector3(0, 1.1, 0), 0.01)
+	print("DARK wren %s after %.0f s, frame %d" % [sn.wren.state, (Time.get_ticks_msec() - t0) / 1000.0, _n])
+	gs.let_in()
+	await _sit(sn.wren)
+	await stand(Vector3(0.4, 0.05, 0.6), inn.to_local(sn.wren.head.global_position), 4.0)
+	print("DARK stage %d held %s lantern %s clock held %s needs %s" % [StoryNights.stage(), player.hands.held_key, GameState.n.lantern, GameState.n.clockHeld, sn.wren.needs.keys()])
+
+
+## The pines near the gate, for story_nights.gd's trail.
+func _trees_film() -> void:
+	for t in get_parent().find_children("*", "", true, false).filter(func(x): return x is Forest):
+		for d in t.decor:
+			if d.x > -13.0 and d.x < 3.0 and d.z > 11.0 and d.z < 25.0:
+				print("TREE %.2f %.2f %.2f %s" % [d.x, d.z, d.s, d.kind])
+
+
+## The real shop in town, by day and with the lamps on.
+func _grocery_film() -> void:
+	var W: World = get_parent().get_node("World")
+	while W.road == null:
+		await get_tree().process_frame
+	W.keep_town = true
+	W._stream(World.TOWN)
+	while W.town == null:
+		await get_tree().process_frame
+	await wait(3.0)
+	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
+	_every = 0.3
+	for h in [13.0, 21.0]:
+		NightClock.hold = h
+		for v in [[Vector3(0, 0.4, -0.7), Vector3(0, 1.3, -5.0)], [Vector3(-2.7, 0.4, -4.4), Vector3(-0.4, 1.0, -1.0)], [Vector3(2.7, 0.4, -4.4), Vector3(0.6, 1.0, -1.0)], [Vector3(0.0, 0.4, -4.3), Vector3(0.0, 1.1, -0.5)], [Vector3(-2.6, 0.4, -1.3), Vector3(-1.2, 1.0, -4.5)], [Vector3(2.6, 0.4, -1.3), Vector3(1.2, 1.0, -4.5)]]:
+			await stand(inn.to_local(c.to_global(v[0])), inn.to_local(c.to_global(v[1])), 1.5)
+			_rec = "g%d_" % h
+			await wait(0.35)
+			_rec = ""
+	NightClock.hold = -1.0
+
+
 func _job(j: String) -> void:
 	for k in Wake.JOBS:
 		if k == j:
@@ -118,6 +281,20 @@ func _pat_film() -> void:
 		player.cam.rotation.x = clampf(player.cam.rotation.x + v[1].y, -1.3, 1.3)
 		_n = 0
 		_rec = "p_%s_" % v[0]
+		c.pet()
+		await wait(1.9)
+		_rec = ""
+	for k in ["wood", "lantern", "togo", "shovel"]:   # with something held already: the other hand does it
+		GameState.n.wood = 2 if k == "wood" else 0
+		if k == "togo":
+			GameState.g.bag = []
+			ShopBasket.give_all()
+		player.hands.select_slot(k)
+		await wait(0.8)
+		await stand(Vector3(0.75, 0.05, 1.35), Vector3(0.6, 0.35, 0.4), 0.3)
+		print("PET holding ", player.hands.held_key_now())
+		_n = 0
+		_rec = "p_%s_" % k
 		c.pet()
 		await wait(1.9)
 		_rec = ""

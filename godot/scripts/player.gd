@@ -371,6 +371,9 @@ func _pick_target() -> void:
 	if cat:   # no hand left to use anything
 		get_tree().call_group("hud", "show_prompt", cat.arms_prompt())
 		return
+	if StoryNights.inst and StoryNights.inst._busy:   # a lit match in your hand
+		get_tree().call_group("hud", "show_prompt", "")
+		return
 	if hands.line.looked_at():   # what hangs on your line (line_catch.gd)
 		_target = hands.line
 		get_tree().call_group("hud", "show_prompt", "" if GameState.ui_open else hands.line.prompt())

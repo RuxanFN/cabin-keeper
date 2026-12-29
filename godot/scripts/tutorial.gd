@@ -291,7 +291,7 @@ func _process(dt: float) -> void:
 			skip_all()
 	view = null
 	marker.visible = false
-	if not (_update_first_night() or _update_ice() or _update_wish()):
+	if not (_update_first_night() or _update_story() or _update_ice() or _update_wish()):
 		_update_lessons()
 	helper.show_view(view, marker, get_viewport().get_camera_3d(), dt, not _visible())
 
@@ -579,6 +579,22 @@ func halvard() -> Guest:
 	return null
 
 
+## Night 4's own list (story_nights.gd).
+func _update_story() -> bool:
+	if GameState.tut_active() or StoryNights.inst == null:
+		return false
+	var rows := StoryNights.inst.rows(self)
+	if rows.is_empty():
+		return false
+	var dark := StoryNights.stage() == StoryNights.Dark.OUT
+	if StoryNights.stage() == StoryNights.Dark.DONE and (view_was != "lost" or not helper.stamping() and rows.all(row_done) and helper.row_shown() >= rows.size() - 1 and _t - _since > 3.0):
+		view_was = ""
+		return false
+	view_was = "" if dark else "lost"
+	_show("dark" if dark else "lost", "Lights out" if dark else "A light in the trees", rows)
+	return true
+
+
 ## The ice-fishing list: from the pick in your hands until he has it back. It makes way for a lesson already up and for the ones that never
 ## wait, and rests while only the pick is left to give and he is not here for it.
 func _update_ice() -> bool:
@@ -588,7 +604,7 @@ func _update_ice() -> bool:
 	if lessons.any(func(L): return L.key in ALWAYS and not gg.learned.get(L.key, false) and _t >= float(snooze.get(L.key, 0.0)) and L.when.call()):
 		return false
 	var rows := TutorialSteps.ice(self)
-	if halvard() == null and gg.icePick == "lent" and rows.slice(0, -1).all(row_done):
+	if halvard() == null and rows.slice(0, 5).all(row_done) and not rows.all(row_done):   # the fishing is done: the stew and the pick wait for him
 		return false
 	_show("ice", "Ice fishing", rows)
 	if list.all(row_done):   # shown once more, all done, for its last stamp

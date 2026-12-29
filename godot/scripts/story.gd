@@ -188,7 +188,7 @@ func special_guest(o: Dictionary) -> Dictionary:
 func extras(list: Array, want: int) -> void:
 	var G_ := _g()
 	var n := night()
-	if pick_due(n) and not reunion() and not list.any(func(d): return d.key == "fisherman"):   # the only guest, or behind a story traveler: early on there is one chair
+	if n != 3 and pick_due(n) and not reunion() and not list.any(func(d): return d.key == "fisherman"):   # the only guest, or behind a story traveler: early on there is one chair
 		for o in SD.SPECIALS:
 			if o.key == "fisherman":
 				list.append(special_guest(o))
@@ -238,6 +238,7 @@ func halvard(g: Guest) -> bool:
 	if g.data.key != "fisherman":
 		return false
 	var G_ := _g()
+	var taught := not GameState.has_up("fishstew")
 	if G_.get("icePick", "") == "" and not PondIce.open():
 		g.talked = true
 		var hi: Array = (g.data.hello as Array).slice(0, 1) if G_.visitGifts.has("fisherman") else (g.data.hello as Array).slice(0, 2)
@@ -249,8 +250,12 @@ func halvard(g: Guest) -> bool:
 			"Here. My ice pick. Off the end of the dock, three good hits, always in the same spot.",
 			{"do": _lend},
 			"Then Ada's rod, and patience. Bring me the pick back when you're through. It's older than you are.",
+			"And I'll have the first one in a stew. Fish, a potato, an onion if you've got it. Here, Ada wrote it down for me.",
+			{"do": _teach},
 			{"you": "I'll look after it."}])
 		return true
+	if taught:   # a game from before he brought the recipe
+		_teach()
 	if wants_pick(g):
 		g.talked = true
 		var fish: bool = int((G_.get("fish", {}) as Dictionary).get("total", 0)) > 0
@@ -272,6 +277,15 @@ func _lend() -> void:
 	_g()["icePick"] = "lent"   # hands.gd: it is in your hand
 	Sfx.play("pick_metal")
 	toast("Old Halvard lends you his ice pick. The pond is behind the cabin.")
+	GameState.save_game()
+
+
+## He is hungry for fish stew every time he comes (Christian, 2026-12-28), so he sees to it that you can cook it.
+func _teach() -> void:
+	if GameState.has_up("fishstew"):
+		return
+	_g().up["fishstew"] = 1
+	toast("New recipe: fisherman's stew. Old Halvard is hungry for it.")
 	GameState.save_game()
 
 

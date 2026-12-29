@@ -70,7 +70,7 @@ func _ice_offer(dock: Vector3) -> Array:
 func _ice(dock: Vector3) -> String:
 	var g := GameState.g
 	var o := _ice_offer(dock)
-	if o[0] != "Frozen solid" or _p.water.visible or _p.is_open() or _p.wet.size() < 12:
+	if o[0] != "Frozen solid" or _p.water.visible or _p.is_open() or _p.wet.size() < 11:
 		return "the pond is not frozen over (prompt '%s', water shown %s, %d things in it)" % [o[0], _p.water.visible, _p.wet.size()]
 	g.hasRod = true
 	o = _ice_offer(dock)

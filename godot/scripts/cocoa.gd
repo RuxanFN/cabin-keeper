@@ -261,6 +261,8 @@ func dough_prompt() -> Array:
 	var n := _n()
 	if not GameState.has_up("cookies") or not pads.dough.is_empty():
 		return []
+	if StoryNights.no_recipe():
+		return ["Ada's baking counter", "You have no recipe yet", true]
 	if n.get("dough"):
 		return ["You have something to bake", "Bake it in the Dutch oven on the hearth", true]
 	if int(n.get("cookies", 0)) > 0 and _hands() and _hands().held_key_now() == "cookies" and _plain() > 0:

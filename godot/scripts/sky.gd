@@ -589,7 +589,7 @@ func _update_inn(t: float) -> void:
 	var pw := Wake.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
 	_fill.light_energy = (0.45 + fire * 1.5) * I2E
-	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() else 1.0)
+	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() or GameState.n.get("candleOut", false) else 1.0)
 	_corner.light_energy = 1.4 * pw * I2E
 	_pantry.light_energy = 1.3 * pw * I2E
 	_entry.light_energy = 1.3 * pw * I2E

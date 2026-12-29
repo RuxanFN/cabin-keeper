@@ -113,7 +113,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	inn.add_child(pond)
 	g.icePick = "lent"
 	await _frames(3)
-	if tut.view == null or tut.view.key != "ice" or tut.view.rows.size() != 6 or tut.view.cur != 0 or tut.view.rows[0].text != "Break the ice 0/3":
+	if tut.view == null or tut.view.key != "ice" or tut.view.rows.size() != 8 or tut.view.cur != 0 or tut.view.rows[0].text != "Break the ice 0/3":
 		return "tutorial: with the ice pick lent it shows %s" % [tut.view]
 	g.ice = 3
 	g.hasRod = true

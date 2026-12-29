@@ -8,11 +8,11 @@ const HITS := 3
 const REACH := 2.6            ## m from the middle of the hole
 const RUN := [0.0, 0.42, 0.80, 1.18]   ## how far the cracks have run after each hit, in hole radii
 const F := preload("res://scripts/felling.gd")
+const SHARD := preload("res://shaders/pond_shard.gdshader")
 const RAISE := 0.40           ## s up over the shoulder
 const FALL := 0.15            ## s down
 const STUCK := 0.16           ## s the point stays in the ice
 
-static var _look: BaseMaterial3D
 var pond: Pond
 var use: Usable
 var broke := false            ## it went in this visit, for the check
@@ -49,7 +49,12 @@ func _ready() -> void:
 	use.label = _label
 	use.used.connect(func(_p): swing())
 	add_child(use)
-	_chips = Fx.crumbs(46, 0.9, 0.022, Fx.snow_crumb())
+	var ice := Fx.snow_crumb()   # splinters of the sheet, in its own pale blue
+	ice.albedo_color = Color(0.60, 0.74, 0.83)
+	ice.roughness = 0.2
+	ice.metallic_specular = 0.5
+	ice.emission = Color(0.05, 0.09, 0.14)
+	_chips = Fx.crumbs(46, 0.9, 0.022, ice)
 	var pm := _chips.process_material as ParticleProcessMaterial
 	pm.spread = 62.0
 	pm.initial_velocity_min = 1.2
@@ -120,19 +125,73 @@ func strike() -> void:
 	GameState.save_game()
 
 
-## The clay's own look with a little cold light in it: under the yellow lantern the blue ice went olive.
-static func _shard_look(m: MeshInstance3D) -> Material:
-	if _look == null:
-		_look = m.get_active_material(0).duplicate() as BaseMaterial3D
-		_look.emission_enabled = true
-		_look.emission_texture = _look.albedo_texture
-		_look.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		_look.emission = Color(0.16, 0.24, 0.40)
-		_look.albedo_color = Color(1.0, 1.0, 1.25)
-	return _look
+const PLATES := 15
+const THICK := 0.05           ## m
+const DEEP := 1.9             ## m they sink: gone in the dark by then
+
+## The lid over the hole cut into plates, each its corners round its own middle: [middle, corners].
+static func plates() -> Array:
+	var rim := PackedVector2Array()
+	for i in 60:
+		var a := i * TAU / 60.0
+		rim.append(Vector2(cos(a), sin(a)) * Pond.HOLE_R * (1.0 + sin(a * 5.0) * 0.06))   # pond_ice.gdshader's hole
+	var at := PackedVector2Array()
+	for i in PLATES:
+		var a := i * 2.4
+		at.append(Vector2(cos(a), sin(a)) * (0.25 * sqrt(float(i))) * Pond.HOLE_R)
+	var out := []
+	for i in PLATES:
+		var cell := rim
+		for j in PLATES:
+			if j != i:   # no nearer to that one than to this
+				var n := (at[j] - at[i]).normalized()
+				var m := (at[i] + at[j]) * 0.5
+				var t := n.orthogonal() * 4.0
+				var kept := Geometry2D.intersect_polygons(cell, PackedVector2Array([m + t, m - t, m - t - n * 4.0, m + t - n * 4.0]))
+				cell = kept[0] if not kept.is_empty() else PackedVector2Array()
+		var slim := Geometry2D.offset_polygon(cell, -0.008)
+		if slim.is_empty():
+			continue
+		var c := Vector2.ZERO
+		for v in slim[0]:
+			c += v / slim[0].size()
+		out.append([c, PackedVector2Array(Array(slim[0]).map(func(v): return v - c))])
+	return out
 
 
-## It gives way: the hole is there at once, under plates of ice that tip, bob and go down.
+## The ice of the sheet itself at `from`, for a piece of it; `top` is the world height of the water it may sink under.
+static func look(p: Pond, from: Vector3, top: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = SHARD
+	for u in ["uPond", "uHole"]:
+		mat.set_shader_parameter(u, p.ice_mat.get_shader_parameter(u))
+	mat.set_shader_parameter("uOpen", 0.0)
+	mat.set_shader_parameter("uFrom", from)
+	mat.set_shader_parameter("uTop", top)
+	mat.render_priority = 1   # after the water
+	return mat
+
+
+## One of them: the sheet's own top, its broken sides and its underside.
+static func _plate(corners: PackedVector2Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var idx := Geometry2D.triangulate_polygon(corners)
+	for y in [0.0, -THICK]:
+		st.set_normal(Vector3.UP if y == 0.0 else Vector3.DOWN)
+		for i in idx:
+			st.add_vertex(Vector3(corners[i].x, y, corners[i].y))
+	for i in corners.size():
+		var a := corners[i]
+		var b := corners[(i + 1) % corners.size()]
+		var o := (a + b).normalized()
+		st.set_normal(Vector3(o.x, 0, o.y))
+		for v in [[a, 0.0], [a, -THICK], [b, -THICK], [a, 0.0], [b, -THICK], [b, 0.0]]:
+			st.add_vertex(Vector3(v[0].x, v[1], v[0].y))
+	return st.commit()
+
+
+## It gives way: the hole is there at once, under the sheet's own plates, which tip, bob and sink away into the dark.
 func _break() -> void:
 	broke = true
 	show_ice()
@@ -141,27 +200,28 @@ func _break() -> void:
 	pond.fishing.splash_at(Vector3(Pond.HOLE.x, 0.0, Pond.HOLE.y))
 	for i in 3:
 		pond.ring(Pond.HOLE.x + randf_range(-0.3, 0.3), Pond.HOLE.y + randf_range(-0.3, 0.3), 1.3)
-	for i in 13:
-		var s := Hands.clone_item("Ice_shard%d" % (1 + i % 3))
-		if s == null:
-			continue
-		var a := i * 2.4
-		var r := 0.24 * sqrt(float(i))
-		for m: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
-			m.material_override = _shard_look(m)
+	for P: Array in plates():
+		var c := Vector3(P[0].x, 0.0, P[0].y)
+		var s := MeshInstance3D.new()
+		s.mesh = _plate(P[1])
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := look(pond, position + c, global_position.y - 0.031)   # a hair over the water (pond.gd)
+		mat.set_shader_parameter("uCrack", RUN[HITS])
+		s.material_override = mat
 		add_child(s)
-		s.position = Vector3(cos(a) * r, -0.045, sin(a) * r)
-		s.rotation.y = a * 1.7
-		var flat := s.quaternion
-		var tip := Quaternion(Vector3(sin(a), 0, -cos(a)), randf_range(0.25, 0.6)) * flat
-		var out := Vector3(cos(a), 0, sin(a)) * randf_range(0.03, 0.12)
+		s.position = c
+		var out := c.normalized() if c.length() > 0.05 else Vector3.RIGHT
+		var axis := Vector3(out.z, 0, -out.x)
+		var tip := randf_range(0.10, 0.24)
 		var tw := s.create_tween()
-		tw.tween_property(s, "quaternion", tip, 0.22).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(s, "position", s.position + out + Vector3(0, 0.07, 0), 0.22).set_ease(Tween.EASE_OUT)
-		tw.tween_property(s, "quaternion", flat, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(s, "position", s.position + out * 1.4 + Vector3(0, -0.005, 0), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(randf_range(0.3, 1.8))
-		tw.tween_property(s, "position:y", -0.22, randf_range(1.0, 1.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(s, "quaternion", Quaternion(axis, -tip), 0.20).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(s, "position", c + Vector3(0, 0.035, 0), 0.20).set_ease(Tween.EASE_OUT)
+		tw.tween_property(s, "quaternion", Quaternion(axis, tip * 0.35), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(s, "position", c + Vector3(0, -0.012, 0), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(randf_range(0.1, 1.6))
+		var down := randf_range(3.2, 4.6)   # one end first, slowly and then faster, turning as it goes, and in under the middle so the rim does not cut it off
+		tw.tween_property(s, "position", c * 0.55 + Vector3(0, -DEEP, 0), down).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.parallel().tween_property(s, "quaternion", Quaternion(Vector3.UP, randf_range(-0.6, 0.6)) * Quaternion(axis, randf_range(0.6, 1.1)), down).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 		tw.tween_callback(s.queue_free)
 	get_tree().call_group("hud", "note", "The ice gives way. Open water, and something moving in it.")
 
