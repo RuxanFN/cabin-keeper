@@ -294,5 +294,9 @@
  "wrench": -32,
  "yawn_f": -31,
  "yawn_m": -31,
- "yeti_hum": -27
+ "yeti_hum": -27,
+ "loop_lift": -31,
+ "ski_clunk": -28,
+ "ski_lever": -26,
+ "ski_cough": -26
 }

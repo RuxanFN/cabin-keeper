@@ -51,6 +51,19 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 - "The cat. Hold on, Claude": never finished
 - "Put the coins on the counter like Aura": who or what is "Aura"?
 
+## New places and things to do (Kevin, 2026-12-28)
+The map feels empty: several side roads end at benches, and some places give nothing to take home. Rule for all of these: you bring something back, and the inn visibly changes or guests react. They are also side incomes, so the player can earn from more than the inn (Kevin); the inn stays the main living. Each needs a short design in `docs/superpowers/specs/` first.
+
+- [ ] **Old ski hill, what is left** (the broken lift, the ride and the lookout are built): ski down from the gate at the top, and skiers come as new guests. Design: [[2026-12-28-ski-hill-design]]
+- [ ] **Restore the ski resort** (Kevin, 2026-12-28; after the ski hill's models): its broken sign hangs by one chain until you put it back up, and the lodge inside is in disorder for you to set right. Make restoring it fun. Design: [[2026-12-28-ski-hill-design]], "Restoring the resort"
+- [ ] **Mountain beacons** (summit, ridge view, Pine Hollow, lookout, village): bring firewood and relight five old beacons. Each stays lit and brings a new guest; all five give a big night scene
+- [ ] **Hot springs:** clear the snow, open the pools, soak under the stars. Bath salts for guests, who start asking for the springs
+- [ ] **Husky kennel** (`east_snowfield`): drive a dog sled, deliver parcels for coins, open new trails, and bond with a dog that visits the inn. Needs a road or trail out to it
+- [ ] **Ice cave** (High Pass): ring ice chimes to open chambers; glowing ice for lamps at the inn, and a rare find that changes daily
+- [ ] **Treasure maps** in fish, geodes and guests' letters: a sketch of a real spot, where you dig up a chest
+- [ ] **Sled run prizes:** coins for stars, new sleds for beating times
+- [ ] **Guest requests:** a guest wishes to see a place; take a photo there for a tip and a keepsake
+
 ## Ideas for a 2-hour demo
 The demo now ends around 15 minutes in, after Hollis comes in and you feed him the soup. These are suggestions, not decisions.
 - Make it about five nights: chores and town each morning, guests each evening

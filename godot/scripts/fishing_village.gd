@@ -244,7 +244,7 @@ func _by_hour(h: float) -> void:
 
 # ---------------------------------------------------------------- the bait shop
 
-func open_shop() -> void:
+func wares() -> Array:
 	var items: Array = []
 	for k in FishData.BAITS:
 		var b: Dictionary = FishData.BAITS[k]
@@ -255,7 +255,21 @@ func open_shop() -> void:
 	var n := Pond.bag().size()
 	if n > 0:
 		items.append({"id": "sell", "name": "Sell your %d fish for %d coins" % [n, Pond.pail_value(false)], "price": 0, "does": sell_catch})
-	get_tree().call_group("hud", "open_shop", "Bait & Tackle", items)
+	if not SkiHill.has("key"):
+		items.append({"id": "skikey", "name": "The key on the hook, for a fish", "price": 0, "does": swap_key})
+	return items
+
+
+func open_shop() -> void:
+	get_tree().call_group("hud", "open_shop", "Bait & Tackle", wares())
+
+
+## The ski lift's key (ski_hill.gd) for the cheapest fish in the pail.
+func swap_key() -> void:
+	if pond.take_fish() == null:
+		get_tree().call_group("hud", "note", "Bring any fish and the key is yours.")
+		return
+	SkiHill.give("key")
 
 
 ## A rod off the barrel, yours while you are at the lake.

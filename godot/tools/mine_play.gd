@@ -55,6 +55,9 @@ func run(p: CharacterBody3D, m: CrystalMine) -> void:
 	var c: Transform3D = m.cave.transform
 	var V := func(i: int) -> Transform3D: return c * (m.mining.veins[i].node as Node3D).transform
 	var at := func(x: float, z: float) -> Vector3: return c * Vector3(x, 0, z)
+	var gear: Transform3D = c * m.ski_gear.transform   # the ski lift's gear, frozen into the wall
+	await _shot("k1_gear", Vector3(0, c.origin.y, 0) + (gear * Vector3(0.4, 0, 1.7)) * Vector3(1, 0, 1), gear.origin)
+	await _shot("k2_gear", Vector3(0, c.origin.y, 0) + (gear * Vector3(1.5, 0, 4.5)) * Vector3(1, 0, 1), gear.origin)
 	await _air("s1_shaft_up", m.cage.position + up * 3.5, m.cage.position + up * 20.0 + Vector3(0.3, 0, 0))
 	await _air("s2_shaft_down", m.cage.position + up * 14.0, m.cage.position + Vector3(0.3, 0, 0))
 	await _air("c5_high", c * Vector3(-4, 7, 0), c * Vector3(20, 0, 0))

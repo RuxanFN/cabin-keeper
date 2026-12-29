@@ -25,4 +25,8 @@ const WAY := {   ## town_way.gd
 	"slate": preload("res://assets/models/way_slate.glb"), "rose": preload("res://assets/models/way_rose.glb"), "sage": preload("res://assets/models/way_sage.glb"),
 	"fire": preload("res://assets/models/village_fire.glb"),
 }
+const SKI := {   ## ski_hill.gd
+	"lift": preload("res://assets/models/clay_ski.glb"), "lodge": preload("res://assets/models/clay_ski_lodge.glb"),
+	"yard": preload("res://assets/models/clay_ski_yard.glb"), "map": preload("res://assets/models/ski_map.png"),
+}
 const WAY_YARD := preload("res://assets/models/way_yard.glb")

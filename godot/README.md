@@ -1405,3 +1405,14 @@ Two places off the road outside town, on the land `data/map_sites.json` keeps fo
   the six soundtrack tunes that swing the most (measured, not picked by ear); real jazz can go straight into its `tracks` in `car_radio.gd`.
 - **Subtitles** (`subtitle.gd`): the speaker's name and the words, no box. `conversations.gd` uses it too, with the replies under it.
 - **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the whole taxi ride (`Taxi.check_ride`: its side of the road, its speed, every light and sign, and a light in sight from each stop line, parked on the asphalt, every shot shown, three cars met, waiting for the keeper to be clear, and on the ground all the way out). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for the stand and the ride.
+
+### The old ski hill (2026-12-28)
+
+On the `ski` lot of `data/map_sites.json`, west of Pine Hollow. `SkiHill` (`ski_hill.gd`, `road.ski`) builds the lot, the top and the mending, and says when the lift runs; `SkiLift` (`ski_lift.gd`) moves the chairs and the rider.
+Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_ski_frost.glb` (the ice round the gear in the mine, loaded by `ski_gear.gd`), baked by `cabin-keeper/blender/build_skihill.py -- lift|lodge|yard|frost`, preloaded in `road_models.gd` (`SKI`), not by the class itself.
+- **Broken first:** `GameState.g.ski` (`SkiHill.book()`) holds what is found, fitted, hung and started. The belt is at the garage, the gear in Glimmer Hollow (`ski_gear.gd`), the key at the bait shop, and one chair lies by the station. Once started it stays mended.
+- **The line** (`ski_line.gd`): the cable, towers, ski run and fences come from the ground heights and a few constants, so if the land changes run `--road --check --only ski` before moving anything by hand.
+- **The chairs** (`ski_chair.gd`) are damped pendulums stepped at 120 Hz, not rigid bodies, which jitter on a moving cable. Pulls, wind, towers, boarding and the walk keys push them. Past 80 m from the camera they only follow the cable.
+- **Hours:** 7 AM to 8 PM and not in a blizzard, but it always brings a rider to the end first.
+- **Fences:** the top is closed all round by 2.2 m walls inside its fences. The check fills it with the keeper's capsule, standing and jumping, and fails on any way out.
+- **Check:** `--road --check --only ski`. **Pictures and frame cost:** `-- --inn --qa-town <dir> --qa-ski` (`tools/qa_ski.gd`), and the `site_ski*` views of `qa_town.gd`.

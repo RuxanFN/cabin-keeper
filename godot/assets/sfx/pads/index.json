@@ -304,5 +304,8 @@
  "gust_out": 2,
  "lap": 2,
  "static": 2,
- "ding": 1
+ "ding": 1,
+ "ski_clunk": 4,
+ "ski_lever": 3,
+ "ski_cough": 3
 }

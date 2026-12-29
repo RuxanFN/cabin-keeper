@@ -242,6 +242,13 @@ SWEEP = {   # the broom, waking the inn
     'cat_sneeze': (3, .7, 'a tiny kitten sneezing once, small and cute'),
 }
 
+SKI = {   # the old ski hill's chairlift (ski_hill.gd, ski_lift.gd)
+    'ski_clunk': (5, .7, 'a steel cable clamp rolling over the iron wheels of an old ski lift tower, one short double clunk, heavy and dull'),
+    'ski_lever': (3, .9, 'a big old iron lever on a machine pulled over and dropping into its notch, one solid heavy clack'),
+    'ski_cough': (3, 2.6, 'an old small tractor diesel engine trying to start: it turns over three or four times, coughs and dies'),
+    'loop_lift': (1, 14, 'an old small tractor diesel engine idling at an even slow chug, warm and low, with a big iron wheel turning quietly beside it'),
+}
+
 HOUSE = {   # Kevin, 2026-12-28: the last sounds made by code, all recorded again. Where a clip of several takes failed, one sound per clip worked
     'creak': (3, 1.0, 'an old heavy timber door creaking slowly on its hinge, low and woody'),
     'creak_small': (5, .6, 'one small short creak of an old wooden plank taking weight'),
@@ -328,7 +335,7 @@ DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps m
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
         'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3],
         'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2]}
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 
