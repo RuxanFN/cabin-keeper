@@ -557,6 +557,11 @@ func stop_music() -> void:
 	_quiet = REST
 
 
+## The night's own music waits its rest from now: called while a record is in your hands at the player.
+func rest_music() -> void:
+	_quiet = REST
+
+
 func record_on() -> bool:
 	return _record and _music.playing
 
