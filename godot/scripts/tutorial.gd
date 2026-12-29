@@ -344,7 +344,7 @@ func row_done(r: Dictionary) -> bool:
 ## The real Biscuit gets up and walks to it, if you are both indoors.
 func _lead(at: Vector3) -> void:
 	var c := cat_node() as Cat
-	if c == null or c.aloft() or outside() or Fire.outside_at(at.x, at.z) or absf(at.x) > 4.2 or at.z < -3.0 or Fire.outside_at(c.position.x, c.position.z):
+	if c == null or c.carried or outside() or Fire.outside_at(at.x, at.z) or absf(at.x) > 4.2 or at.z < -3.0 or Fire.outside_at(c.position.x, c.position.z):
 		return
 	var q := inn.to_local(_player().global_position)
 	var to := Vector3(at.x, 0, at.z)

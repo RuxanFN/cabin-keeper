@@ -28,7 +28,7 @@ func _ready() -> void:
 	usable.pick_radius = .35
 	usable.label = func():
 		var k = nearest()
-		if k == null or GameState.ui_open or cat.aloft():
+		if k == null or GameState.ui_open or cat.carried:
 			return ""
 		return "E: pet " + (k.name if k.name != "" else "the kitten")
 	usable.used.connect(func(_p): pet())
@@ -96,7 +96,7 @@ func pet() -> void:
 
 
 func _in_body(x: float, z: float, pad := 1.0) -> bool:
-	if cat.position.y > .2 or cat.aloft():
+	if cat.position.y > .2 or cat.carried:
 		return false
 	var f := cat.rotation.y
 	var dx := x - cat.position.x
@@ -116,13 +116,13 @@ func update(dt: float, t: float) -> void:
 	global_transform = cat.get_parent().global_transform
 	var bx := cat.position.x
 	var bz := cat.position.z
-	var up := cat.position.y > .2 or cat.aloft()
+	var up := cat.position.y > .2 or cat.carried
 	var f := cat.rotation.y
 	var fx := cos(f)
 	var fz := -sin(f)                                 # her forward axis; her side axis is (-fz, fx)
 	var sp: Dictionary = cat.spots().get(cat.spot, {})
 	var pl := cat.player_local()
-	var centre := Vector2(pl.x, pl.z) if cat.aloft() else (Vector2(sp.approach.x, sp.approach.z) if (up and sp.has("approach")) else (Vector2(bx + .6, bz) if up else Vector2(bx, bz)))
+	var centre := Vector2(pl.x, pl.z) if cat.carried else (Vector2(sp.approach.x, sp.approach.z) if (up and sp.has("approach")) else (Vector2(bx + .6, bz) if up else Vector2(bx, bz)))
 	var moving := not up and cat.speed > .08
 	var napping := cat.pose == "sleep" and not up and not moving
 	for i in list.size():

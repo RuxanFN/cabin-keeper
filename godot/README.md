@@ -715,11 +715,7 @@ you cannot run. Set down by the fire (her basket if you own it) they stay: `g.ki
   chest in the `held` pose (`ARMS_AT`, from the drawn camera) and puts your two real arms round her in the world: the right comes over her hip to her far side, the left
   under her chest (`CRADLE`, in her own space). They are the `cradle` mittens of `keeper_arms.py`, written to `cat_arms.glb` by `blender/build_cat_arms.py`.
   Pictures: `CAT_ONLY=carried godot --path godot -- --inn --cat-shots <dir>`.
-- **More places to sleep (2026-12-29):** her basket is woven clay (`Decor_catbasket`, set `cat` of `build_clay_props.py`), and `Cat.spots` has the lid of the quilt chest, the pouf (until the cot is there), the quilt
-  stack (with that upgrade) and the front window's sill, which she likes best by day; the sill is out while somebody sits on the bench under it. Each can become a habit she wakes on (`place_cat`).
-- **Gifts you can hold** (`scripts/cat_gifts.gd`, `CatGifts`): a find is carried over in her mouth, laid at your feet, and picked up with E; only then does it do its good. Pinecone, feather, bell, button, acorn, flower and fish scale
-  go into a dish on her window sill, one of each on show, counted in `g.catGifts`. What you leave lying is in its place the next night.
-- **On your shoulder:** once she is a friend (`bond()` 2), hold E while she is in your arms and she climbs up (`perch`, `perched`): both hands are free. Crouch, sit or get in the car and she is off. `aloft()` is either way of carrying her.
+- **Her basket** is woven clay (`Decor_catbasket`, set `cat` of `build_clay_props.py`); she hops into it as onto her other places.
   Her mouth (grown-up Biscuit only) is `pose_mouth(open, out)`: `build_cat_rigged.py` cuts her lips along the painted line, and a
   `Jaw` node and bone drop the chin, shape key `Level` flattens the lower lip as it leaves the notch, `MouthPocket` lines the opening
   and `Tongue`'s key `Out` laps it over the lip (paw-licking, a little in a yawn). `TeethUp` and `TeethLow` are her fangs. Shut, all of it is hidden.

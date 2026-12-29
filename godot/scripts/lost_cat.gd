@@ -199,7 +199,7 @@ func _before(dt: float) -> void:
 	if CarCat.riding() or seated.is_empty():
 		return
 	_wait += dt
-	if _wait < 6.0 or c.aloft() or c.spot == "lap" or GameState.ui_open or mgr.convo.on or _seen(c):
+	if _wait < 6.0 or c.carried or c.spot == "lap" or GameState.ui_open or mgr.convo.on or _seen(c):
 		return
 	GameState.n["lost"] = Lost.OUT
 	GameState.n["clockHeld"] = true

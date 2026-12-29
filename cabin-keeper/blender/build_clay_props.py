@@ -1421,7 +1421,7 @@ def ice_shard(p, R, seed):   # a plate of pond ice lying flat: clear blue throug
 for i_, (R_, s_) in enumerate(((.30, 4), (.23, 7), (.15, 12))): prop('ice', 'Ice_shard%d' % (i_ + 1), .0034)(lambda p, R=R_, s=s_: ice_shard(p, R, s))
 
 
-# ================================================================ Biscuit's basket, her little gifts and the dish they are kept in (2026-12-29)
+# ================================================================ Biscuit's basket, and your coat with her in it (2026-12-29)
 @prop('cat', 'Decor_catbasket', .0030)
 def cat_basket(p):   # woven willow, low at the front (-Y) where she steps in, a plaid cushion in it. Its cushion's middle is at .128 (cat.gd BASKET_LIE)
     c = p.part('CatBedBasket', 15000); A, B = .455, .425; tone = [0xB8864C, 0xA87540, 0xC89A5E, 0x9A6A38]
@@ -1461,95 +1461,6 @@ def cat_basket(p):   # woven willow, low at the front (-Y) where she steps in, a
         return mix(q, 0x3A1512, .16 * (np.sin((x + y) * 1500) > .4))
     m.P(pil, plaid, (-.42, .42, -.40, .40, .040, .160), .004)
     m.P(lambda x, y, z: np.hypot((np.sqrt((x / a_) ** 2 + (y / b_) ** 2) - 1) * .40, z - .104) - .0072 - .0010 * np.sin(np.arctan2(y, x) * 150), 0xF0E2C4, (-.43, .43, -.41, .41, .092, .116), .002)
-
-@prop('cat', 'Gift_pinecone', .0009)
-def g_pinecone(p):   # each lies on its side as she sets it down, about as big as it really is
-    c = p.part('Pinecone', 1500); c.ball((0, 0, .021), (.030, .016, .016), 0x4A2E1A, .002)
-    for i in range(9):
-        u = -.027 + i * .0065; r = .0185 * math.sin(pi * (i + 1.1) / 10.6) ** .7 + .002
-        for k in range(8):
-            a = k * tau / 8 + (i % 2) * tau / 16; q = np.array([u, r * math.cos(a), .021 + r * math.sin(a)])
-            c.P(lambda x, y, z, q=q, a=a: ell((x - q[0]) * .85 + ((y - q[1]) * math.cos(a) + (z - q[2]) * math.sin(a)) * .5, (y - q[1]) * -math.sin(a) + (z - q[2]) * math.cos(a), (y - q[1]) * math.cos(a) + (z - q[2]) * math.sin(a) - (x - q[0]) * .4, (0, 0, 0), (.0068, .0062, .0030)),
-                lambda x, y, z, q=q: mix(lumpy(0x9A6A40, 0x6A4122, .5, 200)(x, y, z), 0xD9B384, .7 * ss(np.hypot(y, z - .021), r + .0005, r + .0050)), (q[0] - .010, q[0] + .010, q[1] - .009, q[1] + .009, q[2] - .009, q[2] + .009), .0008)
-    c.rod((-.030, 0, .021), (-.040, .002, .019), .0030, 0x6A4122, .0022)
-@prop('cat', 'Gift_feather', .0008)
-def g_feather(p):   # a jay's: blue barred with black, white at the tip, down at the foot
-    c = p.part('Feather', 1400); L = .110
-    def mid(t): return .010 * np.sin(t * 2.4)
-    def d(x, y, z):
-        t = (x + L / 2) / L; w = .0155 * np.sin(pi * np.clip((t - .16) / .86, 0, 1) ** .72) ** .75 + .0007; v = y - mid(t); nick = .006 * np.exp(-((t - .56) / .018) ** 2) * (v > 0) + .005 * np.exp(-((t - .38) / .015) ** 2) * (v < 0)
-        return smax(smax(np.abs(z - .006 - .010 * (t - .5) ** 2 * 4 - .16 * np.abs(v)) - .0011 - .0003 * np.sin((x * 1.0 + np.abs(v) * 1.2) * 1500), np.abs(v) - w + nick, .001), np.abs(t - .5) * L - L * .49, .002)
-    def col(x, y, z):
-        t = (x + L / 2) / L; v = y - mid(t); q = mix(paint(len(x), 0x3F7FC4), 0x1B2440, .92 * ss(np.sin((t * L + np.abs(v) * .8) * 640), .25, .55) * (v > -.001)); q = mix(q, 0x58616E, .85 * (v < -.001)); q = mix(q, 0xF6F5F0, ss(t + .3 * np.abs(v) / .015 * .1, .90, .94)); return mix(q, 0xE6E4E0, 1 - ss(t, .20, .30))
-    c.P(d, col, (-.056, .056, -.022, .028, .002, .026), .0008); c.line([(-L / 2 - .014, -.006, .0050), (-L * .3, mid(.2), .0075), (0, mid(.5), .0072), (L * .42, mid(.92), .0140)], .0018, 0xF4EFE2, .0007, k=.0006)
-    for i in range(6): c.line([(-L * .36 + i * .003, .003, .007), (-L * .40 + i * .003, (.012 if i % 2 else -.010), .010)], .0011, 0xEDEBE6, .0006, k=.0006)
-@prop('cat', 'Gift_bell', .0008)
-def g_bell(p):   # a sleigh bell off somebody's harness, a scrap of red ribbon still on it
-    c = p.part('Bell', 1300); z0 = .0190
-    def d(x, y, z): q = np.sqrt(x * x + y * y + (z - z0) ** 2) - .0185; q = smin(q, np.hypot((np.hypot(x, y) - .0186), z - z0) - .0017, .002); slot = smax(np.abs(y) - .0016, (np.abs(x) - .0125), .001); hole = np.minimum(np.hypot(np.abs(x) - .0125, y) - .0032, slot); return smax(q, -np.maximum(hole, z - z0 + .003), .001)
-    c.P(d, lambda x, y, z: mix(mix(lumpy(0xD9A23C, 0xA8741E, .5, 120)(x, y, z), 0xF6DA8C, .6 * ss(z, .026, .036)), 0x1C1208, .92 * ((np.sqrt(x * x + y * y + (z - z0) ** 2) < .0166) | ((np.abs(y) < .0018) & (np.abs(x) < .0128) & (z < z0 - .003)))), (-.021, .021, -.021, .021, 0, .039))
-    c.torus((0, 0, .0405), .0048, .0014, 0xB8862C, axis=1)
-    for s in (-1, 1): c.P(lambda x, y, z, s=s: smax(np.abs(z - .0425 + .010 * ((x * s) / .030) + .003 * np.sin(x * 260)) - .0011, np.maximum(np.abs(y - .0015 * s) - .0052, np.maximum(-x * s, x * s - .030 - .3 * np.abs(y))), .0008), lumpy(0xB23A2E, 0x7A211C, .5, 160), (min(0, s * .033), max(0, s * .033), -.008, .008, .026, .050), .0008)
-    c.ball((0, 0, .0440), (.0055, .0062, .0042), 0xB23A2E, .001)
-@prop('cat', 'Gift_button', .0006)
-def g_button(p):   # a big horn coat button with a tail of thread
-    c = p.part('Button', 900); holes = lambda x, y: np.min([np.hypot(x - a, y - b) - .0021 for a in (-.0040, .0040) for b in (-.0040, .0040)], 0)
-    c.P(lambda x, y, z: smax(smax(np.hypot(x, y) - .0185, np.abs(z - .0036 - .0018 * ss(np.hypot(x, y), .011, .015)) - .0026, .0022), -holes(x, y), .0008), lambda x, y, z: mix(mix(lumpy(0x2F6E73, 0x1D4A50, .5, 160)(x, y, z), 0x77B0AC, .5 * ss(noise(x, y, z, 210), .1, .9)), 0x102628, .8 * (1 - ss(holes(x, y), 0, .0008))), (-.0195, .0195, -.0195, .0195, 0, .0090), .001)
-    c.line([(-.004, -.004, .0060), (0, 0, .0084), (.004, .004, .0060)], .0011, 0xF0E2C4, k=.0005); c.line([(.004, .004, .0062), (.014, .012, .0082), (.024, .010, .0016), (.034, .017, .0012)], .0010, 0xF0E2C4, .0006, k=.0005)
-@prop('cat', 'Gift_acorn', .0007)
-def g_acorn(p):
-    c = p.part('Acorn', 900)
-    with c.at((0, 0, .0122), ay=84):
-        c.lathe([(0, -.021)] + turned([(.0015, -.0205), (.0082, -.015), (.0105, -.004), (.0100, .008), (0, .009)]), lambda x, y, z: mix(lumpy(0xB9772E, 0x7E4A18, .5, 150)(x, y, z), 0xE4B468, .5 * ss(np.sin(np.arctan2(y, x) * 14), .5, 1)), r=.0008)
-        c.P(lambda x, y, z: smax(ell(x, y, z, (0, 0, .0065), (.0128, .0128, .0098)) - .0009 * np.sin(np.arctan2(y, x) * 14 + z * 900) * np.sin(z * 1100), .004 - z, .001), lumpy(0x7A5A3A, 0x4E3820, .7, 330), (-.015, .015, -.015, .015, .002, .018), .001)
-        c.line([(0, 0, .015), (.001, 0, .021), (.004, 0, .025)], .0019, 0x6A4A2C, .0014)
-@prop('cat', 'Gift_flower', .0008)
-def g_flower(p):   # dried: a strawflower on its stem
-    c = p.part('Flower', 1500); c.line([(-.060, .006, .003), (-.030, -.002, .0045), (.012, 0, .010)], .0019, 0x8E8A4E, .0016)
-    leaf(c, (-.034, 0, .0045), 150, 18, .030, .0070, 0x9A9A5C, 0x6A6E3C, .3, .0010); leaf(c, (-.022, 0, .0050), -140, 16, .026, .0062, 0x9A9A5C, 0x6A6E3C, .3, .0010)
-    with c.at((.016, 0, .0125), ay=62):
-        for ring, (n, r, tilt) in enumerate(((13, .019, 14), (11, .015, 34), (8, .010, 56))):
-            for i in range(n):
-                with c.at((0, 0, .001 * ring), az=360 / n * (i + .4 * ring)):
-                    with c.at((.002, 0, 0), ay=-tilt): c.ball((r * .55, 0, 0), (r * .52, .0036, .0011), (lambda x, y, z, r=r: mix(mix(paint(len(x), 0xD98A3A), 0xF0C070, ss(x, r * .4, r)), 0xA84F24, .5 * (1 - ss(x, 0, r * .4)))), .0006)
-        c.ball((0, 0, .0045), (.0068, .0068, .0040), lumpy(0x8A5420, 0x5A3210, .7, 700), .001)
-@prop('cat', 'Gift_scale', .0006)
-def g_scale(p):   # one of Halvard's giants: a fish scale as big as a coin, rainbow at its rim
-    c = p.part('Scale', 700)
-    c.P(lambda x, y, z: smax(np.hypot(x * .92, y) - .0165 + .0010 * np.cos(np.arctan2(y, x) * 5) * (x < 0), np.abs(z - .0022 - 9 * (x * x + y * y)) - .0009 - .0002 * np.sin(np.hypot(x + .008, y) * 2600), .0008), lambda x, y, z: mix(mix(mix(paint(len(x), 0xCFE4EC), 0x7FB7D6, ss(np.hypot(x + .006, y), .006, .013)), 0xD7A6D8, .8 * ss(np.hypot(x + .006, y), .013, .017)), 0xF6EDC4, .8 * ss(np.hypot(x + .006, y), .0175, .021)), (-.020, .020, -.019, .019, 0, .0070), .0006)
-@prop('cat', 'Gift_mitten', .0012)
-def g_mitten(p):   # small, grey-blue, a snowflake on its back; lost by a child
-    c = p.part('Mitten', 1700); knit = lambda x, y, z: np.sin(x * 900) * np.sin(y * 900 + 3 * np.abs(np.sin(x * 450)))
-    def d(x, y, z): b = ell(x, y, z, (.022, 0, .014), (.040, .027, .0125)); w = cap(x, y, z, (-.022, 0, .013), (.006, 0, .014), .0165, .020) ; w = smax(w, np.abs(z - .0135) - .0105, .008); t = cap(x, y, z, (-.002, -.018, .012), (.022, -.038, .012), .0092, .0085); return smin(smin(b, w, .012), t, .008) - .0006 * knit(x, y, z)
-    def col(x, y, z):
-        q = mix(lumpy(0x5F86A8, 0x44657F, .5, 60)(x, y, z), 0x36536B, .3 * (knit(x, y, z) < -.4)); u, v = x - .026, y; a = np.arctan2(v, u); r = np.hypot(u, v); fl = (r < .014) * ((np.abs(np.sin(a * 3)) * r < .0017) | ((np.abs(r - .009) < .0011) & (np.abs(np.sin(a * 3)) < .55))); return mix(q, 0xF6F2E8, .95 * fl * (z > .014))
-    c.P(d, col, (-.040, .064, -.050, .030, 0, .029), .002)
-    c.P(lambda x, y, z: smax(smax(np.sqrt((y / 1.35) ** 2 + (z - .0140) ** 2) - .0150 - .0012 * np.abs(np.sin(np.arctan2(z - .014, y) * 13)), np.abs(x + .032) - .0120, .003), -(np.sqrt((y / 1.5) ** 2 + (z - .014) ** 2) - .0085) - 9 * np.maximum(x + .034, 0), .002), stripes(0xF1E6D0, 0xB23A2E, .012, 0, .5), (-.046, -.018, -.024, .024, 0, .031), .002)
-@prop('cat', 'Gift_sock', .0014)
-def g_sock(p):   # yours: grey wool, red heel and toe, one good hole
-    c = p.part('Sock', 1900); L = curve([(-.085, .030, .016), (-.040, .026, .017), (.004, .012, .018), (.030, -.026, .017), (.036, -.068, .015)], 5); rib = lambda x, y, z: np.sin((y - x * .4) * 700)
-    def d(x, y, z):
-        e = np.full(x.shape, 1e9); rs = np.interp(np.linspace(0, 1, len(L)), [0, .4, .55, .8, 1], [.024, .023, .028, .023, .020])
-        for i in range(len(L) - 1): e = np.minimum(e, cap(x, y, z * 1.35, (L[i][0], L[i][1], L[i][2] * 1.35), (L[i + 1][0], L[i + 1][1], L[i + 1][2] * 1.35), rs[i], rs[i + 1]))
-        e = smax(e * .8, .001 - z, .004) - .0016 * noise(x, y, z, 80) - .0005 * np.sin(x * 800) * np.sin(y * 800); return smax(e, -(np.sqrt((x - .040) ** 2 + (y + .060) ** 2 + ((z - .036) * .8) ** 2) - .0105), .002)
-    def col(x, y, z): q = lumpy(0x9C9A98, 0x74726F, .5, 90)(x, y, z); q = mix(q, 0xB23A2E, .95 * np.maximum(ss(-y, .052, .056), 1 - ss(np.hypot(x - .020, y - .012), .021, .024))); q = mix(q, 0xF1E6D0, .9 * (np.abs(x + .066) < .005)); q = mix(q, 0xB23A2E, .9 * (np.abs(x + .078) < .004)); return mix(q, 0x2A1A16, .9 * (np.sqrt((x - .040) ** 2 + (y + .060) ** 2 + ((z - .036) * .8) ** 2) < .0112))
-    c.P(d, col, (-.114, .066, -.094, .062, 0, .042), .002)
-@prop('cat', 'Gift_thyme', .0008)
-def g_thyme(p):
-    c = p.part('Thyme', 2200)
-    for i, (yaw, L, z) in enumerate(((2, .090, .006), (18, .078, .009), (-15, .082, .008), (8, .066, .013), (-6, .060, .015))):
-        a = math.radians(yaw); at = lambda t: np.array([-.045 + L * t * math.cos(a), L * t * math.sin(a), z * (.4 + .9 * t) + .002 * math.sin(t * 6 + i)]); c.line([at(0), at(.35), at(.7), at(1)], .0013, 0x7A5A3A, .0008, k=.0006)
-        for k in range(9):
-            t = .22 + k * .092; q = at(min(t, 1))
-            for s in (-1, 1): c.ball(q + np.array([.001, s * .0042 * (1.15 - .4 * t), .0016]), (.0026, .0044 * (1.1 - .4 * t), .0013), lumpy(0x6E9450, 0x46673A, .7, 300), .0006)
-    c.torus((-.030, 0, .006), .0062, .0014, 0xE6D3A8, axis=0)
-@prop('cat', 'Gift_dish', .0014)
-def g_dish(p):   # a thumbed clay saucer, glazed cream over terracotta, blue paw prints round its rim; its floor is flat at .009 (cat_gifts.gd)
-    c = p.part('Dish', 2600)
-    def tone(x, y, z):
-        r = np.hypot(x, y); a = np.arctan2(y, x); q = mix(lumpy(0xEFE3CB, 0xD8C6A2, .5, 45)(x, y, z), 0xA8603A, 1 - ss(z, .004, .009)); u = ((a / tau * 7) % 1 - .5) * tau / 7 * r; v = r - .0830; paw_ = np.minimum(np.hypot(u / 1.2, v + .0030) - .0040, np.min([np.hypot(u - i, v - j) - .0021 for i, j in ((-.0062, .0028), (-.0021, .0054), (.0021, .0054), (.0062, .0028))], 0)); return mix(mix(q, 0x2F5F8A, .92 * (z > .012) * (1 - ss(paw_, -.0004, .0006))), 0xA8603A, .85 * ss(z, .0285, .0305))
-    c.lathe([(0, .0015), (.052, .0015), (.056, .004)] + turned([(.076, .012), (.094, .026), (.0975, .0310)]) + [(.0950, .0325)] + turned([(.0900, .0285), (.0740, .0150), (.0620, .0095)]) + [(0, .0090)], tone, r=.0014)
-
 
 @prop('cat', 'Coat_tuck', .0040)
 def coat_tuck(p):   # night 7: the front of your own coat with two cats inside it, seen from above. +Y is away from you, the opening's middle on the origin (lost_cat.gd). The wool is pale: the game dyes it

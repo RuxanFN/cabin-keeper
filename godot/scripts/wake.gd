@@ -755,7 +755,7 @@ func _sweep(dt: float) -> void:
 ## Biscuit goes for a leaf that flies by, or sneezes in the dust.
 func _cat_joins() -> void:
 	var c := get_tree().get_first_node_in_group("cat") as Cat
-	if c == null or c.aloft() or _cat_play > 0.0 or c.act != "":
+	if c == null or c.carried or _cat_play > 0.0 or c.act != "":
 		return
 	var leaf := dust.last_leaf
 	var at := inn.to_local(_foot())

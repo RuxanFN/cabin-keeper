@@ -169,14 +169,14 @@ func _mouse(at: Vector3, what: String) -> void:
 
 func _mouse_label(what: String) -> String:
 	var toy := _toy()
-	if toy == null or not toy.cat.is_visible_in_tree() or toy.cat.aloft():
+	if toy == null or not toy.cat.is_visible_in_tree() or toy.cat.carried:
 		return what
 	return "E: toss the knitted mouse for " + toy.cat.cat_name() if toy.st == "home" else ""
 
 
 func _toss_mouse() -> void:
 	var toy := _toy()
-	if toy and toy.st == "home" and toy.cat.is_visible_in_tree() and not toy.cat.aloft():
+	if toy and toy.st == "home" and toy.cat.is_visible_in_tree() and not toy.cat.carried:
 		toy.toss()
 
 

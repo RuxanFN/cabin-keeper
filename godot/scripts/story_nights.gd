@@ -473,7 +473,7 @@ func _run_scene(dt: float) -> void:
 			if g.seat == 2 and g != wren:
 				g.visible = false
 		if cat:
-			if cat.aloft():
+			if cat.carried:
 				cat.put_down()
 			cat.path = []
 			cat.hop = {}
