@@ -8,6 +8,7 @@ extends Node
 ## `split`: which part of the shown town costs the most to prepare, from the road and from its street;
 ## `lane`: the drive's tracks under the night's snow; `lamps`: what lights the bed and the soup; `reveal`: what is not drawn yet along the road;
 ## `far`: the haze and the fog: over the valley, the yard and up the road, by hour and weather, in one sheet (`far.png`);
+## `spot`: anywhere in the world: `QA_SPOT="13:228,47,0>190,14,380;17.6:..."` (hour, eye > target), `QA_HIDE=Road_apron,...` leaves those out (`spot_<n>.png`);
 ## `looks`: the inn, yard, road and town at set hours; `walk`: along the drive, a picture every 2 m; `car`: getting in and driving off, every slow frame.
 
 const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0, "three": 15.0}
@@ -72,6 +73,8 @@ func _go() -> void:
 		await _looks(inn)
 	if _wants("far"):
 		await _far(inn)
+	if OS.get_environment("QA_SPOT") != "":
+		await _spots()
 	if _wants("walk"):
 		await _walk()
 	if _cam == null:
@@ -560,6 +563,32 @@ func _far(inn: Node3D) -> void:
 			sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i(v * 640, r * 360))
 	sheet.save_png(dir.path_join("far.png"))
 	print("QA far done")
+	NightClock.hold = -1.0
+
+
+func _spots() -> void:
+	_cam = Camera3D.new()
+	_cam.fov = 65
+	add_child(_cam)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if not c is Film:
+			c.visible = false
+	for n in OS.get_environment("QA_HIDE").split(",", false):
+		for g in get_tree().root.find_children(n, "GeometryInstance3D", true, false):
+			g.visible = false
+	var spots := OS.get_environment("QA_SPOT").split(";", false)
+	for i in spots.size():
+		NightClock.hold = spots[i].get_slice(":", 0).to_float()
+		var ends := Array(spots[i].get_slice(":", 1).split(">")).map(func(e):
+			var f: PackedFloat64Array = e.split_floats(",")
+			return Vector3(f[0], f[1], f[2]))
+		_cam.look_at_from_position(ends[0], ends[1])
+		for f in 90:
+			_event()
+			_cam.make_current()
+			await get_tree().process_frame
+		await _shot("spot_%d" % i)
+	print("QA spots done")
 	NightClock.hold = -1.0
 
 

@@ -509,6 +509,8 @@ func _start_autopilot() -> void:
 		var shots: Node = load("res://tools/shots.gd").new()
 		shots.dir = args[args.find("--shots") + 1]
 		shots.shots = road.shot_list()
+		if OS.get_environment("QA_SHOTS") != "":   # `QA_SHOTS=p_sled,t_shore`: only those
+			shots.shots = shots.shots.filter(func(s): return String(s[0]).get_basename() in OS.get_environment("QA_SHOTS").split(","))
 		add_child(shots)
 
 
@@ -738,6 +740,8 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
 	await CheckRun.part("air", func():   # chimney smoke, pigeons and crows, gusts
 		var bad: String = town.get_node("Smoke").check()
+		if bad == "":
+			bad = town.get_node("Lots").check()
 		if bad == "":
 			bad = town.get_node("Gusts").check(TownBirds.SQUARE)
 		return bad if bad != "" else town.get_node("Birds").check(player))

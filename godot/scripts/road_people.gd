@@ -238,7 +238,7 @@ func _hill_mesh() -> void:
 	var mi = MeshInstance3D.new()
 	mi.name = "SledHill"
 	mi.mesh = st.commit()
-	mi.material_override = road.scatter._ground_mat
+	mi.mesh.surface_set_material(0, road.scatter._ground_mat)   # the ground's own snow (SnowLook, SnowTrails): an override kept it out of both
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	hill.node = mi

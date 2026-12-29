@@ -118,7 +118,7 @@ static func _lights(life: TownLife, player: CharacterBody3D) -> String:
 		return "routines: the street lamps all come on at once (%s of %d)" % [counts, lamps.size()]
 	var fronts: Array = life.get_tree().get_nodes_in_group("wall_lights")   # the lights on the buildings' fronts (town.gd WALL_LIGHTS)
 	var town = life.get_parent()   # untyped: town.gd
-	var want: int = town.WALL_LIGHTS.values().reduce(func(a, v): return a + v.size(), 0)
+	var want: int = town.WALL_LIGHTS.values().reduce(func(a, v): return a + v.size(), town.get_node("Lots").homes.size())   # and a lantern on each lot's house
 	var bright := []
 	for h in [12.0, 20.0]:
 		NightClock.hold = h

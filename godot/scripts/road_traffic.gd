@@ -258,7 +258,7 @@ func _fit_plow(n: Node3D, c: Dictionary) -> void:
 	l.omni_range = 9.0
 	l.position = bar.position + Vector3(0, 0.25, 0)
 	n.add_child(l)
-	var p := Fx.crumbs(60, 1.1, 0.05, Fx.snow_crumb())
+	var p := Fx.crumbs(90, 1.1, 0.03, Fx.snow_crumb())
 	var pw := Fx.powder(40, 1.8, 0.8, 0.5)   # the plume the clods fly in
 	for e: GPUParticles3D in [p, pw]:
 		var pm := e.process_material as ParticleProcessMaterial

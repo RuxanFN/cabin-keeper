@@ -144,8 +144,8 @@ static func crumbs(amount: int, life: float, radius: float, mat: Material, stret
 	var s := SphereMesh.new()
 	s.radius = radius
 	s.height = radius * 2.0 * stretch
-	s.radial_segments = 5
-	s.rings = 2
+	s.radial_segments = 10   # round: with 5 the plow's clods read as hexagons
+	s.rings = 5
 	s.material = mat
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3.UP

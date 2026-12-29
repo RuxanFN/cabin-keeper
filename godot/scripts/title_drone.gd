@@ -13,7 +13,6 @@ const EVERY := 0.04       ## s a frame may take to count as smooth
 ## name, seconds, whose space ("town": Main Street's; "line": m along the railway from the first tunnel, m out toward the inn,
 ## m up; "": the world's), the eye's way (a curve's three points), the gaze at the start and end, fov, and where the train is
 ## at the start (m out of the tunnel). The menu covers the left third, so what a shot shows stands in the middle and right.
-## Keep the town's gaze west of the church: the empty lots east of it still say PLACEHOLDER.
 const BOW := Vector3(0.34, 0.87, 2.42)   ## where he stands on the trawler (build_village.py: the foredeck, its bow +Z), beside the rope that runs down the middle to the stem
 const OVER := 0.0                        ## he faces straight out over the bow (Kevin)
 const LANTERN := Vector3(0.24, 0.87, 2.82)   ## on the deck before him: a dark coat on a dark lake does not read without it
