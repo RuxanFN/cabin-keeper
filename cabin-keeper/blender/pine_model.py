@@ -36,17 +36,17 @@ class Tree:
     def trunk(self, path, sides=9, roots=5, flare=1.0, seed=0):
         """path: [(x, y, z, radius)] from the ground up. Round the foot it spreads into `roots` toes."""
         g = random.Random(seed + 77); P = [np.array(p, float) for p in path]; self.trunks.append(P)
-        zs = [0, .07, .18, .36] if roots else [P[0][2]]
+        zs = [0, .09, .20, .36] if roots else [P[0][2]]
         z = zs[-1]; step = .8 if self.far else .42
         while z + step < P[-1][2]: z += step; zs.append(z)
-        zs.append(P[-1][2]); n = 6 if self.far else sides; turn = g.random() * 6; rings = []
+        zs.append(P[-1][2]); n = 6 if self.far else 3 * roots if roots > 2 else sides; turn = g.random() * 6; rings = []
         for z in zs:
             c, r = self.at(z); ring = []
             low = (1 - ease(0, .40, z)) if roots else 0
             for i in range(n):
-                a = i / n * math.tau + (g.random() - .5) * .18
-                toe = max(0, math.cos((a - turn) * roots / 1)) if roots else 0
-                q = r * (1 + (g.random() - .5) * .16) * (1 + low ** 1.6 * flare * (.45 + 1.5 * toe))
+                a = (i / n * math.tau + turn * bool(roots)) + (g.random() - .5) * .14
+                toe = max(0, math.cos((a - turn) * roots) * .5 + .5) ** .7 if roots else 0   # rounded, three corners to a toe
+                q = r * (1 + (g.random() - .5) * .16) * (1 + low ** 1.9 * flare * (.30 + 1.05 * toe))
                 ring.append(self.add((c[0] + math.cos(a) * q, c[1] + math.sin(a) * q, z)))
             rings.append(ring)
         for k in range(len(rings) - 1):
@@ -294,7 +294,7 @@ def pine6(far):
     # the left crown, the taller
     t.tier(2.08, [(118, 1.02), (172, 1.14, .05), (228, 1.06, -.03), (282, .84, .06)], .43, k=0, **kw)
     t.tier(2.66, [(84, .76), (150, .98, .05), (214, 1.04, -.04), (278, .84, .04)], .48, k=0, **kw)
-    t.tier(3.22, [(110, .78), (184, .86, .04), (256, .76), (20, .50, .06)], .51, k=0, **kw)
+    t.tier(3.22, [(110, .78), (184, .86, .04), (256, .76)], .51, k=0, **kw)
     t.tier(3.76, [(60, .52), (152, .60, .04), (236, .56, -.02), (322, .50, .03)], .54, k=0, **kw)
     t.tier(4.28, [(0, .27), (120, .29, .02), (240, .28)], .57, k=0, **kw)
     t.spire(4.52, 5.0, .145, n=5, snow=.6, k=0)
