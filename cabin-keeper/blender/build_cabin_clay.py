@@ -525,8 +525,8 @@ def main():
     COL = source_colours(); mats, nodes = {}, {}
     sets = {'CabinShell': [], 'CabinFurn': [], 'CabinFirebox': []}   # his, tris, places: each set shares one pair of maps
     from clay_furniture import furniture, PIVOTS
-    room = which if which in ('inside', 'beds') else None   # the furniture of 2026-12-28 (clay_inside.py), in two files
-    if room: import clay_inside; PIECES.clear(); PIECES.update(clay_inside.pieces_of(room)); COL.update(clay_inside.slot_colours()); sets.update(Inside=[], InsideOld=[]); [PIVOTS.setdefault(p[0], Matrix.Identity(4)) for q in PIECES.values() for p in q[5]]
+    room = which if which in ('inside', 'beds', 'lamps') else None   # the furniture of 2026-12-28 (clay_inside.py), in two files, and the lamps (clay_lamps.py)
+    if room: import clay_inside, clay_lamps; mod = clay_lamps if room == 'lamps' else clay_inside; PIECES.clear(); PIECES.update(mod.pieces_of(room)); COL.update(mod.slot_colours()); sets.update(Inside=[], InsideOld=[]); [PIVOTS.setdefault(p[0], Matrix.Identity(4)) for q in PIECES.values() for p in q[5]]
     for n, (group, f, S, vox, tris, places, hide) in PIECES.items():
         if not room and ('firebox' if group == 'firebox' else 'shell') not in which or want and group not in want and n not in want or not places: continue
         c = Part(n, S, vox, tris); f(c); slots = [q or places[0][2] for q in c.slots]; c.slots = slots; obs = sculpt_slots(c)
@@ -558,10 +558,10 @@ def main():
                 bpy.data.objects.remove(o)
             continue
         for i, q in enumerate(L): q[0].name = 'p%03d' % i
-        lo = bake([q[0] for q in L], [q[1] for q in L], 2048 if key in ('CabinFirebox', 'InsideOld') or room == 'beds' else 4096, 'Beds' if room == 'beds' else key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[('Beds' if room == 'beds' else key) + 'Clay']
+        lo = bake([q[0] for q in L], [q[1] for q in L], 2048 if key in ('CabinFirebox', 'InsideOld') or room in ('beds', 'lamps') else 4096, room.title() if room in ('beds', 'lamps') else key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[(room.title() if room in ('beds', 'lamps') else key) + 'Clay']
         for i, (_, _, pl) in enumerate(L): spread(lo['p%03d' % i], pl, key, img)
     if prev:
-        if room: return clay_inside.sheet(nodes, prev)
+        if room: return mod.sheet(nodes, prev)
         row = sorted({n.partition('/')[0] for n in nodes if n.startswith(('Item_', 'Decor_')) and n != 'Item_door'})
         for n, obs in nodes.items():
             for o in obs: o.location.x += 10.2 if n == 'Cabin_pegrail' else 12.5 + 1.7 * row.index(n.partition('/')[0]) if n.partition('/')[0] in row else 0

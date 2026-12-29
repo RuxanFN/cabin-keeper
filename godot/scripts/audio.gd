@@ -19,7 +19,6 @@ const SYLLABLE := 0.12
 ## In vinyl order. The first two records also score the menu and the opening.
 const RECORDS := {
 	"One More by the Fire": "ost/01-One-More-by-the-Fire.mp3",
-	"All My Love, Ada": "ost/02-All-My-Love-Ada.mp3",
 	"Biscuit on Tiptoe": "ost/03-Biscuit-on-Tiptoe.mp3",
 	"Soup for Six": "ost/04-Soup-for-Six.mp3",
 	"Mittens on Main Street": "ost/05-Mittens-on-Main-Street.mp3",
@@ -333,6 +332,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 		_next_breath = Time.get_ticks_msec() + 2400
 	played[sound] = int(played.get(sound, 0)) + 1
 	last = sound
+	Keys.feel(sound, pos)
 	if _log:
 		print("SFX %.1f %s vol %.2f bus %s" % [Time.get_ticks_msec() / 1000.0, sound, vol, bus])
 	var n: int = int(index.get(sound, 0))
@@ -566,6 +566,11 @@ func play_record(title: String) -> void:
 func stop_music() -> void:
 	_music.stop()
 	_record = false
+	_quiet = REST
+
+
+## The night's own music waits its rest from now: called while a record is in your hands at the player.
+func rest_music() -> void:
 	_quiet = REST
 
 

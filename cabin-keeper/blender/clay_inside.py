@@ -475,7 +475,7 @@ for side_, g_ in (('CurtL', 1), ('CurtR', -1)):
 # 1.0's small things, resculpted part by part as clay_furniture.py does (what is glass or a printed picture stays as it was)
 if opt('--set') == 'inside': clay_furniture.ROOTS = {'extras': ('Deco_corkboard', 'Deco_herbs', 'Deco_visitorShelf', 'Item_slowpot', 'Up_firedogs'), 'decor': ('Decor_candleL', 'Decor_candleM', 'Decor_candleS')}
 BEDS = ('Item_bed', 'Item_cot', 'Prop_loft', 'Item_bench', 'Decor_curtains')   # clay_beds.glb; the rest is clay_inside.glb
-def pieces_of(room): return {k: v for k, v in _ALL.items() if k not in _shell and v[5][0][0].startswith(BEDS) == (room == 'beds')}
+def pieces_of(room): return {k: v for k, v in _ALL.items() if k not in _shell and v[0] != 'lamps' and v[5][0][0].startswith(BEDS) == (room == 'beds')}
 
 def sheet(nodes, path, cols=4, px=460):
     """A look without baking: each root by itself from its front, three quarters on, in one picture."""

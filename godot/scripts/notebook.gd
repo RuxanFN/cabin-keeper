@@ -134,6 +134,7 @@ func close() -> void:
 
 ## The little messages that used to pop up at the top of the screen go into the notes (1.0 nbNote).
 func add_note(text: String) -> void:
+	text = Keys.say(text)
 	var n: Dictionary = GameState.n
 	if n.is_empty():
 		return

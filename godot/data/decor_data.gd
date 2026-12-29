@@ -426,9 +426,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 10695980,
 					"Cushion": 10695980,
-					"seat_arm:Cushion": 13190970,
 					"Throw": 14860938,
-					"ThrowStripe": 10695980
 				}
 			},
 			{
@@ -441,9 +439,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 4152904,
 					"Cushion": 4877138,
-					"seat_arm:Cushion": 14865592,
 					"Throw": 14865592,
-					"ThrowStripe": 4152904
 				}
 			},
 			{
@@ -456,9 +452,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 12619572,
 					"Cushion": 13146430,
-					"seat_arm:Cushion": 15786692,
 					"Throw": 15786692,
-					"ThrowStripe": 12619572
 				}
 			},
 			{
@@ -471,9 +465,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 5205894,
 					"Cushion": 5929616,
-					"seat_arm:Cushion": 14866110,
 					"Throw": 14866110,
-					"ThrowStripe": 5205894
 				}
 			}
 		]
@@ -682,8 +674,6 @@ const DECOR = [
 					"RugB": 14860938,
 					"RugC": 3100478,
 					"RugD": 15590348,
-					"RugE": 10699578,
-					"Runner": 4156245
 				}
 			},
 			{
@@ -696,8 +686,6 @@ const DECOR = [
 					"RugB": 15253600,
 					"RugC": 11032366,
 					"RugD": 15786692,
-					"RugE": 8280634,
-					"Runner": 13933114
 				}
 			},
 			{
@@ -710,8 +698,6 @@ const DECOR = [
 					"RugB": 13227740,
 					"RugC": 4086380,
 					"RugD": 15591128,
-					"RugE": 9206378,
-					"Runner": 5601932
 				}
 			},
 			{
@@ -724,8 +710,6 @@ const DECOR = [
 					"RugB": 14198448,
 					"RugC": 6963810,
 					"RugD": 15589596,
-					"RugE": 10128048,
-					"Runner": 9329274
 				}
 			}
 		]

@@ -511,6 +511,7 @@ var last_rect := Rect2()   ## where the pad went on screen this frame (for layer
 ## Squash and stretch about the pad's bottom: it pops in tall and settles wide; a hit squashes it, then it springs back.
 func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	drawn = Engine.get_process_frames()
+	label = Keys.say(label, true)
 	var held := _stop > 0.0
 	_stop = maxf(0.0, _stop - dt)
 	if held:

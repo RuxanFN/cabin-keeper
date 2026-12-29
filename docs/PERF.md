@@ -316,3 +316,15 @@ costs, measured), `--hitch-kinds` (what Godot itself works on). Measure errors' 
 
 **Where the time goes now:** on the drive 5 ms scripts (151 of them, none over 0.6 ms but the wagon's glass, about 1 ms), 3 ms physics, the rest preparing the picture; the graphics card needs 9. The slowest part is the last stretch, once the
 town shows: 23-28 ms, with 3,500 draws. Physics interpolation is not it (0.5 ms).
+
+## Video memory: the Textures setting, 2026-12-28 (RTX 4080 SUPER, 1920x1080 window)
+Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `--inn --qa-town` run each with the inn, road and town in, at the grocery:
+
+| Textures | everything else on High | the whole preset |
+|---|---|---|
+| High | 10.2 GB | 10.2 GB |
+| Med | 6.6 GB | not measured |
+| Low | 5.3 GB | 4.3 GB |
+
+It was up to 7.9 GB on 2026-12-23. The clay maps are 5.5 of the 7.2 GB of compressed textures in the project. Side by side Med looks like High; on Low the small
+lettering (price cards) goes soft. Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
