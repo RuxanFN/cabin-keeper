@@ -16,7 +16,31 @@ func run(host: Node, player: Node3D, _inn: Node3D) -> String:
 	return why
 
 
+## Every fist, right and left, for both keepers: its handle runs through the middle of its curl, square to the forearm.
+func _fists(hands: Hands) -> String:
+	var who = GameState.g.get("keeper", "f")
+	var why := ""
+	for k in ["f", "m"]:
+		GameState.g["keeper"] = k
+		for n: int in Hands.ROUNDS:
+			for left in [false, true]:
+				var at := Vector3(0.1, -0.2, 0.3)
+				var along := Vector3(0.3, 1.0, -0.4).normalized()
+				var a := hands._make_arm({"pose": "grip", "at": at, "along": along, "dir": Vector3(0.4, -0.5, 1.0), "r": n * 0.001 * Hands.ARM_SCALE}, left)
+				if a == null:
+					return "no mitten closed round %d mm (keeper %s)" % [n, k]
+				if (a.transform * (a.get_meta("cup") as Vector3)).distance_to(at) > 0.001 or absf(a.basis.x.normalized().dot(along)) < 0.999:
+					why = "the %d mm fist (keeper %s, left %s) misses its handle" % [n, k, left]
+				hands.add_child(a)   # freed out of the tree, the headless renderer logs an error for each
+				a.queue_free()
+	GameState.g["keeper"] = who
+	return why
+
+
 func _run(player: Node3D) -> String:
+	var miss := _fists(player.hands)
+	if miss != "":
+		return miss
 	for k in Wardrobe.HATS:
 		for h in Wardrobe.HATS[k]:
 			var key := Wardrobe.model(k, {"hat": h})

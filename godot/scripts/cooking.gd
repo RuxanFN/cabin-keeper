@@ -718,7 +718,7 @@ func _build_basket(hands: Hands) -> Node3D:
 		o.add_child(ing)
 		loose.append(ing)
 	Loose.fill(o, loose, {"give": 0.02, "grip": 0.5, "spring": 32.0, "damp": 3.0, "roll": true, "ranks": [0.85, 1.0, 0.9], "knock": "basket_pick"})
-	var S := {"part": "HandleCore", "top": true, "shoulder": Hands.SHOULDER_L}
+	var S := {"part": "HandleCore", "top": true, "r": 0.0115, "shoulder": Hands.SHOULDER_L}
 	var spec := hands._seat_spec(g, g, S)
 	if not spec.is_empty():
 		var arm := hands._make_arm(spec, true)
@@ -753,7 +753,7 @@ func _build_board(hands: Hands, g: Node3D) -> Node3D:
 			j.position = Vector3(0.115, PrepGame.TOP, -0.045 + i * 0.09)
 			o.add_child(j)
 			i += 1
-	var arm := hands._make_arm({"at": Vector3(-0.262, 0.005, 0.0), "dir": Vector3(-1.0, -0.6, -0.3), "along": Vector3.RIGHT, "pose": "grip"}, true)
+	var arm := hands._make_arm({"at": Vector3(-0.258, 0.010, 0.0), "dir": Vector3(0.0, -1.0, -0.35), "along": Vector3.RIGHT, "pose": "grip", "r": 0.0135}, true)
 	if arm:
 		o.add_child(arm)
 	_built["veg"] = _held_key()

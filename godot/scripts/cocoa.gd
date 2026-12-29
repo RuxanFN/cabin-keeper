@@ -758,7 +758,7 @@ func _build_mug(hands: Hands) -> Node3D:
 	o.rotation.y = 0.18   # handle to the right, across your forearm
 	g.add_child(o)
 	# 1.0 SEATS_FP.mug: the hold is worked out from the handle, so the fingers go through it
-	var spec := hands._seat_spec(g, g, {"part": "MugHandle", "upright": true, "body": "MugBody", "scale": 1.45,
+	var spec := hands._seat_spec(g, g, {"part": "MugHandle", "upright": true, "body": "MugBody", "scale": 1.45, "r": 0.0066,
 		"armDir": Vector3(0.62, -0.5, 0.6), "backDir": Vector3(1, 0.15, -0.55)})
 	var arm := hands._make_arm(spec, false) if not spec.is_empty() else null
 	if arm:

@@ -204,7 +204,7 @@ func _build_cup(hands: Hands) -> Node3D:
 	o.position = Vector3(-0.06, -0.02, 0.06)
 	o.rotation.y = 0.18   # handle to the right, across your forearm, as the dawn mug (cocoa.gd _build_mug)
 	g.add_child(o)
-	var spec := hands._seat_spec(g, g, {"part": "CupHandle", "upright": true, "body": "CupBody", "scale": 1.45,
+	var spec := hands._seat_spec(g, g, {"part": "CupHandle", "upright": true, "body": "CupBody", "scale": 1.45, "r": 0.0044,
 		"armDir": Vector3(0.62, -0.5, 0.6), "backDir": Vector3(1, 0.15, -0.55)})
 	var arm := hands._make_arm(spec, false) if not spec.is_empty() else null
 	if arm:

@@ -24,12 +24,12 @@ const HOLD := {
 	"pancakes": {"by": "palm", "k": 1.2}, "pieslice": {"by": "palm", "k": 1.25}, "cinnamonroll": {"by": "palm", "k": 1.3}, "muffin": {"by": "palm", "k": 1.3},
 	"croissant": {"by": "palm", "k": 1.3}, "donut": {"by": "palm", "k": 1.3}, "grilledcheese": {"by": "palm", "k": 1.15, "turn": PI},
 	"hotdog": {"by": "palm", "k": 1.2}, "slice": {"by": "palm", "k": 1.1}, "knots": {"by": "palm", "k": 1.2},
-	"cone": {"by": "fist", "k": 1.25, "at": 0.05}, "lolly": {"by": "fist", "k": 1.35, "at": 0.03},
+	"cone": {"by": "fist", "k": 1.25, "at": 0.05, "r": 0.0172}, "lolly": {"by": "fist", "k": 1.35, "at": 0.03},
 	"pie": {"by": "two", "k": 0.85, "tip": 0.45}, "pies": {"by": "two", "k": 0.75, "tip": 0.2}, "pastries": {"by": "two", "k": 0.9, "tip": 0.45},
 	"cookies": {"by": "two", "k": 0.9, "tip": 0.45}, "loaf": {"by": "two", "k": 0.9, "tip": 0.3}, "pint": {"by": "two", "k": 1.15}, "sack": {"by": "two", "k": 1.1},
 	"pizzabox": {"by": "two", "k": 0.75, "tip": 0.55}, "pizzaboxes": {"by": "two", "k": 0.7, "tip": 0.3}, "caramels": {"by": "two", "k": 1.3, "tip": 0.45},
 	"snackbag": {"by": "two", "k": 1.15},
-	"corndog": {"by": "fist", "k": 1.25, "at": 0.04}, "cottoncandy": {"by": "fist", "k": 1.0, "at": 0.06}, "candyapple": {"by": "fist", "k": 1.25, "at": 0.04},
+	"corndog": {"by": "fist", "k": 1.25, "at": 0.04}, "cottoncandy": {"by": "fist", "k": 1.0, "at": 0.06, "r": 0.0092}, "candyapple": {"by": "fist", "k": 1.25, "at": 0.04},
 	"funnelcake": {"by": "palm", "k": 1.1}, "pretzel": {"by": "palm", "k": 1.15}, "cider": {"by": "two", "k": 1.15, "sip": true}, "kettlecorn": {"by": "two", "k": 1.1},
 }
 
@@ -243,7 +243,7 @@ func _build(hands: Hands, id: String) -> Node3D:
 			o.position = Vector3(-0.06, -0.03, 0.06)
 			o.rotation.y = 0.18   # its handle to the right, across the forearm
 			var bar := o.transform * Vector3(box.end.x - 0.008, minf(box.size.y, 0.09) * 0.5, 0)
-			_arm(g, hands, {"at": bar, "dir": Vector3(0.62, -0.5, 0.6), "along": Vector3.UP, "back": Vector3(1, 0.15, -0.55), "pose": "grip", "scale": 1.45}, false)
+			_arm(g, hands, {"at": bar, "dir": Vector3(0.62, -0.5, 0.6), "along": Vector3.UP, "back": Vector3(1, 0.15, -0.55), "pose": "grip", "r": 0.007 * k, "scale": 1.45}, false)
 		"palm":
 			o.position = Vector3(-0.05, 0.0, 0.03)
 			o.rotation = Vector3(0.45, -0.35, 0)   # tipped toward you
@@ -251,7 +251,7 @@ func _build(hands: Hands, id: String) -> Node3D:
 		"fist":
 			o.position = Vector3(-0.05, -0.06, 0.04)
 			o.rotation = Vector3(-0.12, 0, 0.14)
-			_arm(g, hands, {"at": o.transform * Vector3(0, H.at, 0), "dir": Vector3(0.62, -0.5, 0.6), "along": Vector3.UP, "back": Vector3(1, 0.15, -0.55), "pose": "grip", "scale": 1.45}, false)
+			_arm(g, hands, {"at": o.transform * Vector3(0, H.at, 0), "dir": Vector3(0.62, -0.5, 0.6), "along": Vector3.UP, "back": Vector3(1, 0.15, -0.55), "pose": "grip", "r": H.get("r", 0.0033) * k, "scale": 1.45}, false)
 		"two":
 			o.position = Vector3(-0.2, -0.1, 0.0)
 			o.rotation.x = H.get("tip", 0.12)

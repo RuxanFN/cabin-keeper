@@ -117,7 +117,7 @@ func _build_held(hands: Hands) -> Node3D:
 	b.transform = Transform3D((Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.BACK, PI / 2.0)).scaled(Vector3.ONE * 0.8), Vector3(0, -0.12, 0))   # held like the axe: handle up from the fist, the head on top, bristles ahead
 	pivot.rotation.x = -0.55   # tipped forward, the bristles out ahead
 	pivot.add_child(b)
-	var spec := hands._seat_spec(g, pivot, {"part": "BrushGrip", "toward": "BrushHead", "at": 0.5})
+	var spec := hands._seat_spec(g, pivot, {"part": "BrushGrip", "toward": "BrushHead", "at": 0.5, "r": 0.0185})
 	var arm := hands._make_arm(spec, false) if not spec.is_empty() else null
 	if arm:
 		pivot.add_child(arm)

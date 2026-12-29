@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, ice, held. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1048,8 +1048,9 @@ def lantern(p):   # the storm lantern: its foot on 0, the top of its bail at .29
     c.lathe([(0, .142), (.032, .142), (.034, .148)] + turned([(.040, .152), (.043, .160), (.034, .170), (.026, .178), (.026, .196), (.036, .202), (.034, .210), (.018, .222), (.007, .231)]) + [(0, .236)], red, r=.0012)
     for i in range(8): a = i * tau / 8; c.ball((.0262 * math.cos(a), .0262 * math.sin(a), .187), (.0042, .0042, .0052), 0x2A1C18, .0008)                                         # vents
     c.torus((0, 0, .151), .0400, .0020, 0xD8A441); c.cyl((0, 0, .058), .0045, .010, 0xEFE4CC, .001)
-    b = p.part('LanternBail', 700); b.line([(-.0625, 0, .160), (-.066, 0, .200), (-.054, 0, .250), (-.026, 0, .283), (0, 0, .2905), (.026, 0, .283), (.054, 0, .250), (.066, 0, .200), (.0625, 0, .160)], .0023, IRON_, n=6)
-    b.rod((-.019, 0, .2875), (.019, 0, .2875), .0052, walnut(0)); [b.ball((s * .0625, 0, .160), .0048, 0xD8A441) for s in (1, -1)]
+    b = p.part('LanternBail', 700); b.line([(-.0625, 0, .160), (-.074, 0, .200), (-.078, 0, .246), (-.071, 0, .278), (-.052, 0, .2835), (.052, 0, .2835), (.071, 0, .278), (.078, 0, .246), (.074, 0, .200), (.0625, 0, .160)], .0023, IRON_, n=6)
+    b.rod((-.050, 0, .2835), (.050, 0, .2835), .0095, walnut(0));   # straight, and as wide as a mitten
+    [b.ball((s * .0625, 0, .160), .0048, 0xD8A441) for s in (1, -1)]
     p.glass('LanternGlobe', lambda: chimney([(.029, .059), (.037, .070), (.041, .088), (.040, .108), (.034, .128), (.029, .143)]), (1.0, .86, .62), .35, 'LanternGlass')
     p.glass('LanternFlameMesh', lambda: flame(.040, .0085, .067), (1.0, .85, .5), 1.0, 'LanternFlame')
 @prop('lanterns', 'Drive_lantern', .0052)
@@ -1149,6 +1150,104 @@ def chest(p):   # what it holds shows: the corner of a quilt and the end of a sc
     def wool(x, y, z): return mix(mix(lumpy(0x3F6B55, 0x2A4A3A, .5, 90)(x, y, z), 0xF0E4CE, .95 * (np.abs((z - H + .135) % .045 - .022) < .0065) * (z < H - .07)), 0x24382E, .25 * (np.sin((x + z) * 900) > .6))
     k.P(lambda x, y, z: smax(smax(np.abs(y - f - .003 * np.sin(x * 60 + z * 30)) - .0075, np.abs(x - .165 - .012 * np.sin(z * 22)) - .036, .005), H - .165 - z, .004), wool, (.105, .225, f - .014, f + .012, H - .168, H + .012), .003)
     for i in range(7): x = .137 + i * .0105; k.rod((x, f, H - .160), (x + .002, f - .002, H - .190), .0036, 0xF0E4CE, .0026)
+
+
+# ================================================================ the axe and the shovel, after Kevin's own painted ones: the same size and frame, a grip a mitten closes round
+def swept(at, a, b, n=2.4, lump=.0010):
+    """A stick along Z: its middle's (x, y) and its half widths across x and y at each height; n: how square (2 is round)."""
+    Z = np.array([q[0] for q in at]); S = curve([(q[1], q[2], q[0]) for q in at], 12); W = curve([(a_, b_, z) for z, a_, b_ in zip(Z, a, b)], 12)
+    def d(x, y, z):
+        cx, cy = np.interp(z, S[:, 2], S[:, 0]), np.interp(z, S[:, 2], S[:, 1]); A, B = np.interp(z, W[:, 2], W[:, 0]), np.interp(z, W[:, 2], W[:, 1])
+        q = (np.abs((x - cx) / A) ** n + np.abs((y - cy) / B) ** n) ** (1 / n); return (q - 1) * np.minimum(A, B) - lump * noise(x, y, z * .3, 60)
+    return d
+def dents(x, y, z, s=.044):   # a smith's hammer: round shallow dents, each cell's in a place of its own, 0 to 1
+    out = np.zeros(x.shape); i0, j0 = np.floor(x / s), np.floor(z / s)
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            i, j = i0 + di, j0 + dj; h = np.abs(np.sin(i * 12.9898 + j * 78.233 + (y > 0) * 3.1) * 43758.5453) % 1; g = np.abs(np.sin(i * 39.3 + j * 11.1 + (y > 0) * 5.7) * 24634.63) % 1
+            out = np.maximum(out, 1 - (np.hypot(x - (i + .2 + .6 * h) * s, z - (j + .2 + .6 * g) * s) / (s * (.34 + .24 * h))) ** 2)
+    return np.clip(out, 0, 1)
+@prop('journal', 'Item_journal', .0013)
+def the_journal(p):   # open, facing -Y, each half in the frame of the notebook's live page (build_notebook.py): the gutter at x 0, the paper just behind the live sheet
+    W, H, T = .1650, .1190, .0075; hide = lumpy(0x8A4430, 0x57271B, .5, 34); brass = lumpy(0xD9A648, 0xA87428, .45, 70)
+    def rise(x): u = np.clip((np.abs(x) - .003) / .150, 0, 1); a = np.minimum(1, u / .2); return T * (1 - (1 - a) ** 3) * (1 + .12 * np.sin(pi * u)) * (1 - .05 * u)
+    def paper(x, y, z): return mix(mix(lumpy(0xF1E2C2, 0xDDC59A, .4, 30)(x, y, z), 0xB99A6C, .55 * ss(np.sin(y * 4200 + 3 * noise(x, y, z, 20)), .2, .9) * np.maximum(ss(np.abs(x), .1530, .1550), ss(np.abs(z), .1050, .1066))), 0xB99A6C, .5 * (1 - ss(np.abs(x), .001, .010)))
+    def seam(x, z):   # waxed thread along the hem: how near a stitch, 0 to 1
+        ex, ez = np.abs(np.abs(x) - W + .0046), np.abs(np.abs(z) - H + .0046); long_ = np.abs(z) < H - .004; wide = np.abs(x) < W - .004
+        a = np.where(long_, np.hypot(ex, np.maximum(np.abs((z / .0090) % 1 - .5) - .30, 0) * .0090), 1); b = np.where(wide, np.hypot(ez, np.maximum(np.abs((x / .0090) % 1 - .5) - .30, 0) * .0090), 1); return np.minimum(a, b)
+    def half(name, s):   # a function, so each half keeps its own `s`
+        c = p.part(name, 5200); mine = lambda x: -s * x
+        def cover(x, y, z):
+            d = rbox(x, y, z, (0, .0042, 0), (W, .0036, H), .0034) + .0005 * soft_noise(x * 42, y * 42, z * 42)
+            hem = np.maximum(np.abs(x) - W, np.abs(z) - H); d -= .0007 * np.exp(-((hem + .0014) / .0016) ** 2)   # its edge turned over and pressed down
+            spine = np.abs(np.abs(x) - .0135); return smax(smin(d + .0009 * np.exp(-(spine / .0013) ** 2) * (y > .004), seam(x, z) + np.maximum(np.abs(y - .0042) - .0040, 0) - .0008, .0008), mine(x), .0004)
+        c.P(cover, lambda x, y, z: mix(mix(hide(x, y, z), 0xB36A4C, .4 * ss(np.maximum(np.abs(x) - W, np.abs(z) - H), -.0022, 0)), 0xEBD7A8, 1 - ss(seam(x, z), .0008, .0013)), ((0 if s > 0 else -W - .004), (W + .004 if s > 0 else 0), -.002, .011, -H - .004, H + .004), .0006)
+        def block(x, y, z):
+            w = .0008 * noise(x, y, z, 34); return smax(smax(smax(-y - rise(x) + .0007, y - .002, .001), rbox(x, y, z, (0, 0, 0), (.1562 + w, .05, .1076 + w), .0050), .0012), mine(x), .0004)
+        c.P(block, paper, ((0 if s > 0 else -.159), (.159 if s > 0 else 0), -.0105, .003, -.110, .110), .0006)
+        for t in (1, -1):   # brass over the corners, with a rivet
+            def tip(x, y, z, t=t):
+                a, b = W + .0014 - s * x, H + .0014 - t * z; o = np.minimum(np.minimum(a, b) * -1, 0); d = smax(smax(-a, -b, .004), a + b - .0300, .002); return smax(d, np.abs(y - .0042) - .0054, .0016)
+            c.P(tip, brass, (*sorted((s * (W + .003), s * (W - .031))), -.004, .012, *sorted((t * (H + .003), t * (H - .031)))), .0006)
+            for y in (-.0014, .0098): c.ball((s * (W - .0072), y, t * (H - .0072)), (.0026, .0012, .0026), 0xF0CB74, .0006)
+        if s > 0:
+            silk = lumpy(0xB93A33, 0x8A2423, .5, 40)   # the ribbon down the gutter, its end cut in a swallow's tail
+            def ribbon(x, y, z): m = .0036 + .0030 * ss(-z, .100, .134); off = m + .0008 * np.sin(z * 60); yy = -.0040 + .0024 * ss(-z, .108, .125); return smax(smax(np.abs(y - yy) - .0009, np.abs(x - off) - .0034 - .0014 * ss(-z, .108, .134), .0008), np.maximum(z - .1060, -z - .1360 + .9 * np.maximum(.0045 - np.abs(x - off), 0)), .0006)
+            c.P(ribbon, silk, (.0001, .014, -.007, .002, -.138, .108), .0004)
+            def tongue(x, y, z):   # the strap that shuts it, bent round from the back
+                q = np.stack([x, y], -1); pts = np.array([q_[:2] for q_ in curve([(W - .024, .0098, 0), (W + .004, .0100, 0), (W + .0170, .0068, 0), (W + .0185, .0010, 0), (W + .0120, -.0026, 0), (W + .0010, -.0026, 0)], 6)]); d = np.full(x.shape, 9.)
+                for a, b in zip(pts[:-1], pts[1:]): e = b - a; h = np.clip(((q - a) @ e) / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(q - a - h[..., None] * e, axis=-1))
+                return smax(d - .0016, np.abs(z - .004) - .0100, .0014)
+            c.P(tongue, lambda x, y, z: mix(hide(x, y, z), 0xEBD7A8, .9 * (np.abs(np.abs(z - .004) - .0076) < .0008) * (np.sin(x * 1000 + y * 1000) > -.3)), (W - .028, W + .022, -.006, .014, -.008, .016), .0006)
+            def frame(x, y, z): a = np.maximum(np.abs(x - W - .0095) - .0085, np.abs(z - .004) - .0135); return smax(np.hypot(a, y + .0046) - .0021, -9 * np.ones(x.shape), .001)
+            c.P(frame, brass, (W - .003, W + .022, -.008, -.001, -.013, .021), .0004); c.rod((W + .0010, -.0058, .004), (W + .0170, -.0060, .004), .0015, 0xF0CB74, k=.0004)
+    half('JournalL', -1); half('JournalR', 1)
+@prop('held', 'Item_axe', .0016)
+def the_axe(p):   # the butt at 0, the bit toward +X. `Wrap` is straight and even, .031 x .026: the mitten is made to it (Hands.SEATS_FP, keeper_arms.py mitt_round)
+    wd = grain(0xC0733A, 0x8A4A22, 2, 60, .55); hd = p.part('AxeHandle', 1500)
+    stick = swept([(0, .026, 0), (.035, .017, 0), (.080, .002, 0), (.170, 0, 0), (.265, .001, 0), (.400, .017, 0), (.520, .020, 0), (.640, .008, 0), (.750, .006, 0)],
+                  [.030, .0335, .0285, .0275, .0275, .0300, .0330, .0330, .0320], [.0225, .0255, .0225, .0225, .0225, .0225, .0225, .0200, .0180])
+    def body(x, y, z): return smax(smax(stick(x, y, z), z - .742, .008), .004 + .22 * (x - .02) - z, .010)
+    def tone(x, y, z): return mix(mix(wd(x, y, z), 0xE0A364, .55 * np.maximum(ss(z, .728, .738), ss(-z, -.012 - .22 * (x - .02), -.004 - .22 * (x - .02)))), 0x5E3219, .35 * ss(noise(x, y, z, 26), .5, 1.1))
+    hd.P(body, of(tone), (-.034, .062, -.032, .032, -.012, .744)); hd.box((.008, 0, .735), (.040, .0075, .010), 0x7A4A28, .002)   # the wedge
+    w = p.part('Wrap', 1300); lea = lumpy(0x6E3B26, 0x44210F, .5, 60)
+    def wrap(x, y, z):   # one strap wound round, each turn lying half over the last
+        t = ((z + .010 * np.arctan2(y, x) / pi) / .0200) % 1; return smax(stick(x, y, z) - .0022 - .0026 * t ** .7 + .0010 * (t > .96), np.abs(z - .172) - .092, .003)
+    w.P(wrap, lambda x, y, z: mix(lea(x, y, z), 0x2E150A, .7 * ss(np.abs(((z + .010 * np.arctan2(y, x) / pi) / .0200) % 1 - .5), .44, .5)), (-.040, .040, -.034, .034, .078, .266))
+    for z in (.083, .261): w.torus((.001, 0, z), .0275, .0042, lea, flat=1.0)
+    w.ball((.012, -.0265, .236), (.0060, .0040, .0060), GOLD, .001)   # a brass tack holds its end
+    iron = lambda x, y, z: mix(lumpy(0x5B6068, 0x3A3E46, .6, 34)(x, y, z), 0x868D96, .30 * ss(-dents(x, y, z) * ss(x, -.076, -.052), -.45, -.02) * ss(soft_noise(x * 24, y * 24, z * 24), -.6, .8))
+    h = p.part('AxeHead', 2800); O = [(-.076, .622), (-.076, .718)] + [tuple(q[:2]) for q in curve([(-.040, .722, 0), (.020, .725, 0), (.080, .737, 0), (.160, .760, 0)], 6)] + [tuple(q[:2]) for q in curve([(.180, .705, 0), (.183, .650, 0), (.174, .590, 0), (.150, .533, 0)], 6)] + [tuple(q[:2]) for q in curve([(.128, .546, 0), (.110, .590, 0), (.082, .620, 0), (.050, .627, 0), (.030, .612, 0), (.006, .592, 0), (-.018, .612, 0), (-.040, .624, 0)], 6)]
+    P_ = np.array(O); half = lambda x: np.interp(x, [-.074, -.030, .010, .045, .110, .180], [.030, .036, .038, .026, .0145, .0050])
+    def head(x, y, z): return smax(poly2(x, z, P_) - .003, np.abs(y) - half(x), .007) + .0014 * dents(x, y, z) * ss(x, -.076, -.052)
+    h.P(lambda x, y, z: smax(head(x, y, z), x - .1545 - .020 * np.cos((z - .650) * 11), .0015), iron, (-.082, .184, -.044, .044, .536, .766), .003)
+    for s in (1, -1): h.ball((-.050, s * .0325, .668), (.0085, .0040, .0085), 0x7D848D, .003)
+    e = p.part('AxeHeadEdge', 700, mat='Edge')   # the ground bit: a material of its own, it catches the light in a swing (Hands._glint)
+    R = lambda x, z: x - .1545 - .020 * np.cos((z - .650) * 11)
+    e.P(lambda x, y, z: smax(smax(smax(poly2(x, z, np.array([(.120, .545), (.120, .770), (.166, .764), (.183, .735), (.190, .700), (.1915, .650), (.187, .605), (.176, .565), (.160, .530)])) - .002, np.abs(y) - np.maximum(.0092 - .34 * np.maximum(R(x, z), 0), .0012), .003), -R(x, z) - .003, .001), z - .742 - .30 * (x - .10), .004),
+        lambda x, y, z: mix(lumpy(0xC7CED6, 0x9BA4AE, .4, 90)(x, y, z), 0xF3F6F8, .7 * ss(R(x, z), .006, .016)), (.118, .192, -.014, .014, .528, .772), .001)
+@prop('held', 'Item_shovel', .0026)
+def the_shovel(p):   # standing on its blade, the hollow toward -Y. The empties are the old one's: where the mittens, the ferrule and the snow go (hands.gd _build_shovel)
+    F, Y, G = np.array([0, .121, .354]), np.array([0, .191, .957]), np.array([0, .228, 1.218]); red = lumpy(0x9C3427, 0x6B1F17, .5, 24); iron = lumpy(0x5A5F66, 0x3B3F46, .55, 50); c = p.part('ShovelBody', 6500)
+    t = (Y - F) / np.linalg.norm(Y - F); wd = grain(0xD0A066, 0x97683A, 2, 60, .5); low = F - t * .05
+    c.rod(low, Y + t * .010, .0205, wd, .0205, .003)
+    # the blade: a pressed steel tray leaning with the shaft, its sides and back turned up, red paint worn to the metal at the lip
+    lean = math.degrees(math.atan2(t[1], t[2]))
+    with c.at((0, .014, 0), ax=-20):
+        half = lambda z: np.interp(z, [0, .06, .28, .345], [.146, .149, .140, .112]); dish = lambda x, z: .052 * (np.abs(x) / half(z)) ** 5 + .046 * ss(z, .235, .345) ** 1.5 
+        def tray(x, y, z): return smax(smax((np.abs(y + dish(x, z)) - .0050) * .62, np.abs(x) - half(z), .006), np.abs(z - .172 + .018 * (np.abs(x) / .14) ** 3 * ss(z, .2, .3)) - .172, .006) + .0009 * soft_noise(x * 30, y * 30, z * 30)
+        def paint_(x, y, z): worn = np.maximum(ss(.021 + .008 * np.sin(x * 47) * np.sin(x * 113 + 1) - z, 0, .010), .9 * ss(soft_noise(x * 45, y * 45, z * 45) - 5 * z, .55, .85)); return mix(mix(red(x, y, z), 0xC4604A, .45 * ss(soft_noise(x * 12, y * 12, z * 12), -.2, 1)), 0x9AA1A9, .85 * worn)
+        c.P(tray, paint_, (-.156, .156, -.115, .020, -.012, .352), .003)
+        c.line([(0, -.004, .355), (0, -.010, .27), (0, .002, .185), (0, .010, .14)], .0235, iron, .0090, k=.010)   # the socket's tongue, down the blade
+    c.rod(F - t * .045, F + t * .060, .0275, iron, .0270, .003); c.torus(F + t * .060, .0245, .0048, iron, k=.002)
+    for k in (-.010, .036):
+        for s in (1, -1): c.ball(F + t * k + np.array([s * .017, -.0215, 0]), .0052, 0x9198A0, .001)
+    # the D: two bent arms, a turned bar between them
+    for s in (1, -1): c.line([Y + (s * .012, 0, -.030), Y + (s * .021, .003, .030), Y + (s * .074, .016, .100), G + (s * .090, -.008, -.075), G + (s * .091, 0, .004)], .0140, grain(0xB98552, 0x86572F, 2, 60, .5), .0150, .004)
+    c.rod(Y + (-.034, 0, -.004), Y + (.034, 0, -.004), .0064, 0x7D848D, k=.001)
+    c.rod(G + (-.094, 0, 0), G + (.094, 0, 0), .0190, grain(0xD0A066, 0x97683A, 0, 60, .5), k=.003)
+    for s in (1, -1): c.ball(G + (s * .099, 0, 0), (.0085, .0150, .0150), 0x8A5A32, .002)
+    p.node('ShovelFerrule', tuple(F)); p.node('ShovelYoke', tuple(Y)); p.node('ShovelGripBar', tuple(G)); p.node('ShovelLoad', (0, -.025, -.024))   # (hands.gd turns the snow to lie in it)
 
 
 # ================================================================ things you hold
@@ -1388,12 +1487,12 @@ def chopping_block(p):
 def chopping_board(p):   # three staves, a neck and a round grip with a hole: its top stays flat at .020 (PrepGame.TOP)
     c = p.part('Kitchen_boardClay', 1500); PAL = np.array([rgb(h) for h in (0xC58F56, 0xDBAA6E, 0xBB844C)])
     def d(x, y, z):
-        q = rbox(x, y, z, (0, 0, .010), (.170, .105, .010), .006); g = smin(rbox(x, y, z, (-.195, 0, .010), (.055, .020, .010), .006), smax(np.hypot(x + .262, y) - .032, np.abs(z - .010) - .010, .006), .02)
-        s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return smax(smax(smin(q, g, .012), .0115 - np.hypot(x + .262, y), .004), np.abs(z - .010) - .010, .003) + .0014 * (1 - ss(s_, .0004, .0030)) * (np.abs(x) < .17)
+        q = rbox(x, y, z, (0, 0, .010), (.170, .105, .010), .006); g = smin(rbox(x, y, z, (-.238, 0, .010), (.088, .0165, .010), .008), smax(np.hypot(x + .318, y) - .0215, np.abs(z - .010) - .010, .006), .02)
+        s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return smax(smax(smin(q, g, .012), .0080 - np.hypot(x + .320, y), .004), np.abs(z - .010) - .010, .003) + .0014 * (1 - ss(s_, .0004, .0030)) * (np.abs(x) < .17)
     def col(x, y, z):
         i = np.clip(np.floor((y + .105) / .07), 0, 2).astype(int); o = np.where((x < -.172)[:, None], rgb(0xC9955E), PAL[i]); w = .004 * np.sin(x * 22 + i * 2) + .002 * np.sin(x * 55)
         o = mix(o, 0x8E5D34, .45 * ss(np.sin((y + w) * 520 + i * 2), .1, .95)); s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return mix(o, 0x6E4527, .6 * (1 - ss(s_, .0004, .0030)) * (x > -.17))
-    c.P(d, col, (-.296, .172, -.107, .107, -.001, .021))
+    c.P(d, col, (-.342, .172, -.107, .107, -.001, .021))
 @prop('kitchen', 'Kitchen_knife', .0011)
 def kitchen_knife(p):   # on its side
     c = p.part('Knife', 700); steel = lambda x, y, z: mix(lumpy(0xC6CAD2, 0x9BA1AD, .5, 60)(x, y, z), 0xEEF1F4, .8 * ss(-.0125 - y, 0, .003))
@@ -1408,7 +1507,7 @@ def kitchen_knife(p):   # on its side
 def icepick(p):   # held like the miners' pick: the handle along Z from the fist at 0, the long spike toward -Y
     c = p.part('IcePick', 3200); steel = lumpy(0x8FA0AC, 0x5C6C7A, .5, 45); bright = lambda x, y, z: mix(steel(x, y, z), 0xDCE8EF, .85 * ss(-y, .12, .27)); cloth = lumpy(0x2F5F86, 0x1F4262, .45, 90)
     c.line([(0, 0, -.045), (0, .006, .20), (0, -.004, .45), (0, 0, .735)], .0185, grain(0xC39A66, 0x8E6538, 2, 45, .5), .0205, n=5); c.ball((0, 0, -.050), (.027, .027, .022), grain(0xC39A66, 0x8E6538, 2, 45, .5), .008)
-    for i in range(11): c.torus((0, 0, -.018 + i * .0165), .0205, .0088, cloth, flat=1.0)   # Halvard's blue yarn round the grip
+    for i in range(18): c.torus((0, 0, -.018 + i * .0140), .0185, .0076, cloth, flat=1.0)   # Halvard's blue yarn round the grip
     c.line([(0, .018, -.045), (.012, .046, -.080), (0, .030, -.125), (-.012, .010, -.082), (0, -.012, -.050)], .0052, lumpy(0x8A4B32, 0x5E3020, .4, 90))   # a wrist loop
     c.box((0, 0, .675), (.058, .078, .085), steel, .014); c.cyl((0, 0, .752), .024, .012, 0x6B4526, .004)   # the socket, the handle's end in it
     c.line([(0, -.030, .722), (0, -.130, .728), (0, -.225, .706), (0, -.305, .655)], .0270, bright, .0055, k=.006)   # the spike, drooping to a point

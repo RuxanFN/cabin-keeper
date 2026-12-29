@@ -37,7 +37,7 @@ var _dt := 0.0
 var _sweep_wait := 0.0
 var _sweeping := false
 var _board: Node3D          ## board, pieces and both mittens, in the pot's space
-var _arms: Node3D          ## both arms and their light, in world space
+var _arms: WorldArms          ## both arms and their light, in world space
 var _hold_arm: Node3D
 var _brush: Node3D
 var _jug: Node3D
@@ -273,23 +273,12 @@ func _build() -> void:
 	for q in bits:
 		q.node = cook.pot.loose(q.kind)
 		_board.add_child(q.node)
-	_arms = Node3D.new()
-	_arms.top_level = true
-	_arms.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_arms = WorldArms.new(cook._hands(), cook.pot.global_position + Vector3(-0.45, 0.75, 0.55))
 	cook.pot.add_child(_arms)
-	_arms.global_transform = Transform3D.IDENTITY
-	_hold_arm = _arm("grip", true)
-	_brush = _arm("flat", false)
-	_pour_arm = _arm("grip", false)
-	var glow := OmniLight3D.new()   # a hand's breadth from the flames the hearth's own light burns wool white: this stands in for it
-	glow.light_cull_mask = Fire.SNOW_LAYER
-	glow.light_color = Color(1.0, 0.72, 0.45)
-	glow.light_energy = 0.55
-	glow.omni_range = 2.2
-	_arms.add_child(glow)
-	glow.global_position = cook.pot.global_position + Vector3(-0.45, 0.75, 0.55)
-	_soft(_arms)
-	_soft(_board)
+	_hold_arm = _arms.arm("grip", true, 0.0135)
+	_brush = _arms.arm("flat", false)
+	_pour_arm = _arms.arm("grip", false, 0.007)
+	WorldArms.soft(_board)
 	_run = MeshInstance3D.new()   # what runs out of a jug: a thread, thinner as it falls
 	var thread := CylinderMesh.new()
 	thread.top_radius = 0.0095
@@ -302,42 +291,6 @@ func _build() -> void:
 	_run.visible = false
 	_run.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cook.pot.add_child(_run)
-
-
-## An arm with its joints, waiting out of sight.
-func _arm(pose: String, left_side: bool) -> Node3D:
-	var h := cook._hands()
-	var a: Node3D = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose}, left_side) if h else null
-	if a:
-		a.set_meta("joints", FpArm.make(a))
-		a.visible = false
-		_arms.add_child(a)
-	return a
-
-
-## Lit by `glow`, not by the hearth.
-func _soft(host: Node3D) -> void:
-	for m: MeshInstance3D in host.find_children("*", "MeshInstance3D", true, false):
-		Fire.put_on(m, Fire.SNOW_LAYER)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## The mitten at `at`, `across` running across its palm, the arm bending at the elbow back to a shoulder just out of view.
-## `side`: which way the hand itself is turned from its forearm. All in world space.
-func _reach(arm: Node3D, at: Vector3, across: Vector3, side := Vector3.ZERO, back = null) -> void:
-	if arm == null:
-		return
-	var h := cook._hands()
-	var cam := get_viewport().get_camera_3d()
-	if h == null or cam == null:
-		return
-	var out := -1.0 if arm.name.begins_with("armL") else 1.0
-	var v := cam.global_transform
-	var sh := v * Vector3(0.40 * out, -0.44, -0.42)
-	var pole := v.basis * Vector3(0.7 * out, -0.7, 0.0)
-	h._aim_arm(arm, at, (FpArm.elbow_at(at, sh, pole, Hands.ARM_SCALE) - at).normalized() + side, across, false, Hands.ARM_SCALE, back)
-	(arm.get_meta("joints") as FpArm).reach(FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, Hands.ARM_SCALE), sh)
-	arm.visible = true
 
 
 ## From where they come up: out of sight under the view, as the pot sees it.
@@ -353,7 +306,7 @@ func _build_jug(k: String) -> Node3D:
 	var o := Hands.clone_item(Recipes.ING[k].model)
 	o.rotation.y = -PI / 2.0   # its handle is at +X
 	g.add_child(o)
-	_soft(g)
+	WorldArms.soft(g)
 	(_run.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.87, 0.55, 0.13) if k == "honey" else Color(0.95, 0.92, 0.85)
 	return g
 
@@ -426,10 +379,10 @@ func _step_tip(dt: float) -> void:
 				q.node.rotation.y = q.yaw
 		var g := _board.global_transform
 		if jug == "":
-			_reach(_hold_arm, g * Vector3(-0.235, 0.004, 0.0), g.basis.z.normalized(), Vector3.ZERO, g.basis.y)
+			_arms.reach(_hold_arm, g * Vector3(-0.258, 0.010, 0.0), g.basis.x.normalized(), (g.basis.y + g.basis.z).normalized() * -2.0, g.basis.y)   # its wrist down and to the left, clear of the brushing one
 			var to := Vector3(hand.x - 0.030, TOP + 0.042 + (_lift + smoothstep(-0.08, -0.15, hand.x)) * 0.030, hand.y + 0.03)
 			_at = _at.lerp(to, 1.0 - exp(-dt * 30.0)) if tip.k > 0.05 else to
-			_reach(_brush, g * _at, g.basis.x.normalized(), g.basis.z.normalized() * 1.1, g.basis.y)
+			_arms.reach(_brush, g * _at, g.basis.x.normalized(), g.basis.z.normalized() * 1.1, g.basis.y)
 		else:
 			for a in [_hold_arm, _brush]:
 				if a:
@@ -455,7 +408,7 @@ func _step_pour(dt: float, k: float) -> void:
 	var node := _jug
 	var b := Basis(Vector3.UP, 1.40) * Basis(Vector3.RIGHT, -tilt * 1.75 * k)   # its handle to your right, so you see it run
 	node.transform = Transform3D(b, LIP + _below() * (1.0 - k) - b * Vector3(0, size.y, -size.y * 0.27))
-	_reach(_pour_arm, node.global_transform * Vector3(0, size.y * 0.32, size.x + 0.020), node.global_basis.y.normalized())
+	_arms.reach(_pour_arm, node.global_transform * Vector3(0, size.y * 0.32, size.x + 0.020), node.global_basis.y.normalized())
 	var flow := pour(dt) if k > 0.95 else 0.0
 	if _run == null:
 		return

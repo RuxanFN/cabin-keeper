@@ -16,7 +16,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 
 ## New, from playing on 2026-12-28
-- [ ] NEXT: hands wrap round everything they hold, the way they do with the firewood (Christian: "that looks great"): axe, fishing rod, pickaxe, ice pick, shovel, lantern, log, broom and the rest. A mitten fitted to each handle: tight, normal finger length, nothing poking through, the wrist straight (firewood: `mitt_log` in `keeper_arms.py`, `in_hand` in `log_toss.gd`)
 - [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
 
 ## Remodel in clay
@@ -27,7 +26,6 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 - [ ] **Cabin, kitchen:** treat-making tools, cauldron, ladle
 - [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
-- [ ] **Things you hold:** axe, shovel (both Kevin's own painted models), notebook, town map
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
 
 ## Unclear, ask Christian

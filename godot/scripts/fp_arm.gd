@@ -75,18 +75,22 @@ static func elbow_at(w: Vector3, sh: Vector3, pole: Vector3, k: float) -> Vector
 	return w + ax * along + out * sqrt(maxf(0.0, fore * fore - along * along))
 
 
-## Bend to the elbow at `elbow` and on toward the shoulder at `sh` (global). The arm node itself is the hand.
-func reach(elbow: Vector3, sh: Vector3) -> void:
+## Bend to the elbow at `elbow` and on toward the shoulder at `sh` (global). The arm node itself is the hand. `draw_out`: a shoulder farther
+## than the arm is long draws the sleeve out to it, so its end never shows (the ladle, over an arm's length off).
+func reach(elbow: Vector3, sh: Vector3, draw_out := false) -> void:
 	var inv := (get_parent() as Node3D).global_transform.affine_inverse()
 	var w := Vector3(0, 0, WRIST)
 	var e := inv * elbow
 	var fore := Quaternion(Vector3.BACK, (e - w).normalized())
 	var up := Quaternion(fore * Vector3.BACK, (inv * sh - e).normalized()) * fore
-	var at := w + fore * Vector3(0, 0, ELBOW - WRIST)
+	var k := maxf(1.0, (inv * sh - w).length() / (END - WRIST)) if draw_out else 1.0
+	var at := w + fore * Vector3(0, 0, (ELBOW - WRIST) * k)
 	_pose(1, Quaternion.IDENTITY.slerp(fore, 0.5), w)
 	_pose(2, fore, w)
 	_pose(3, fore.slerp(up, 0.5), at)
 	_pose(4, up, at)
+	for i in [2, 3, 4]:
+		set_bone_pose_scale(i, Vector3(1, 1, k))
 
 
 ## Held straight, the sleeve drawn out until it ends `to` along the arm. The hand and its cuff stay as they are.

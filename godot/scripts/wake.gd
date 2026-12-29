@@ -501,7 +501,7 @@ func take_broom() -> void:
 	busy = true
 	Sfx.play("pickup", _broom.global_position)
 	var m := Hands.clone_item("Item_broom")
-	HandMove.go(_hands(), m, HandMove.world(func(): return _broom.global_transform), func(): return broom_pose(0.0).translated(Vector3.UP * _hands().stow * 0.9), {"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "keep": true, "arc": 0.02, "move_t": 0.6, "clear": true,
+	HandMove.go(_hands(), m, HandMove.world(func(): return _broom.global_transform), func(): return broom_pose(0.0).translated(Vector3.UP * _hands().stow * 0.9), {"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "r": 0.0165, "keep": true, "arc": 0.02, "move_t": 0.6, "clear": true,
 		"taken": func(): _broom.visible = false,
 		"put": func(was: Transform3D):
 			busy = false
@@ -520,8 +520,8 @@ func _build_held(h: Hands) -> Node3D:
 	_held = Hands.clone_item("Item_broom")
 	g.add_child(_held)
 	_dress_straw()
-	_arm_r = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip"}, false)
-	_arm_l = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip"}, true)
+	_arm_r = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip", "r": 0.0165}, false)
+	_arm_l = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip", "r": 0.0165}, true)
 	g.add_child(_arm_r)
 	g.add_child(_arm_l)
 	return g
@@ -689,7 +689,10 @@ func _sweep(dt: float) -> void:
 		var at: Vector3 = _held.global_transform * Vector3(0, a[1], 0)
 		h._aim_arm(a[0], (a[0].get_parent() as Node3D).global_transform.affine_inverse() * at, (a[0].get_parent() as Node3D).global_basis.inverse() * (a[2] - at),
 			(a[0].get_parent() as Node3D).global_basis.inverse() * _held.global_basis.y, false, Hands.ARM_SCALE, null)
-		h.sleeve(a[0])
+		if not a[0].has_node(^"Joints"):
+			FpArm.make(a[0])
+		var pole := Vector3(0.7 * signf(a[2].x), -0.7, 0.0)   # square to the broom at the hand, the arm bends back to its shoulder: straight, the left one was a pole across the picture
+		(a[0].get_node(^"Joints") as FpArm).reach(FpArm.elbow_at(a[0].global_transform * Vector3(0, 0, FpArm.WRIST), a[2], pole, Hands.ARM_SCALE), a[2], true)
 	if on_it:   # not while a push plays out after you let go, or it would swallow your next click
 		GameState.n["clickUsed"] = true
 	var down := _work > 0.9 and _stroke > DOWN.x * 0.5 and _stroke < DOWN.y and _high < 0.05
@@ -771,7 +774,7 @@ func put_back() -> void:
 	GameState.n.broom = false
 	var was := h.hand_off()
 	HandMove.go(h, Hands.clone_item("Item_broom"), func(): return from, HandMove.world(func(): return _broom.global_transform),
-		{"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "in_hand": true, "was": was, "out_t": 0.05, "move_t": 0.8, "arc": 0.03,
+		{"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "r": 0.0165, "in_hand": true, "was": was, "out_t": 0.05, "move_t": 0.8, "arc": 0.03,
 		"put": func():
 			_broom.visible = true
 			_leaving = false
