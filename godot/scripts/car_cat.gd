@@ -23,8 +23,7 @@ static func try_board(c: Cat) -> bool:
 	if not can_board(c):
 		return false
 	var car := c.get_tree().get_first_node_in_group("player_car") as VehicleBody3D
-	c.carried = false
-	c.n.handsFree = c._hands_were_free
+	c._free_hands()
 	GameState.g["carCat"] = true
 	_hide_inn_cat(c)
 	Sfx.play("mrrp", car.global_position)

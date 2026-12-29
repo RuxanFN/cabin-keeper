@@ -1,5 +1,5 @@
 class_name NightSky
-extends Node
+extends SkyLook
 ## 1.0's "The sky by the hour" (`updateSky`) and the light the inn gives off at night. Add one to a scene that has a
 ## `WorldEnvironment` and a `DirectionalLight3D` called "Sun" (mountain_inn, mountain_road): it swaps the environment's sky for
 ## shaders/sky.gdshader and each frame sets the hour's sky colours, the moon or sun light, ambient and fog from
@@ -30,6 +30,7 @@ const HEMI_GROUND := Color(0x1b120cff)
 ## Godot light energy per three.js intensity: a Godot light gives energy * albedo, a three.js r160 light intensity * albedo / PI
 ## (ambient the same). Omni falloff is three's exactly with range = distance and attenuation = decay. tools/render_calib.gd measures it.
 const I2E := 1.0 / PI
+const TWILIGHT := 0.5   ## how much more of the sky's light fills the shade outdoors round sunset and sunrise: streets and yards went black under a bright sky
 ## The day look: how much more sun, how much of the sky's fill is left, and its colour. All of it fades out with the sun (`day_k`).
 const DAY_SUN := 2.4
 const DAY_NOON := 1.7                   ## less of it with the sun overhead, or flat snow washes out
@@ -208,29 +209,6 @@ func _shots(dir: String) -> void:
 	get_tree().quit()
 
 
-## 1.0's renderer: ACES at exposure .9, UnrealBloomPass (strength .34, radius .55, threshold .9), no environment reflections.
-## Godot's ACES scales by 1.8 where three's divides by .6, and divides by its white point, so exposure 1.5 / 1.8 with a far white
-## gives three's curve (tools/render_calib.gd). Every light's specular is three's full one, not Godot's default half.
-static func three_look(e: Environment) -> void:
-	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.5 / 1.8
-	e.tonemap_white = 16.0
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	e.ssao_enabled = false
-	e.ssil_enabled = false
-	e.sdfgi_enabled = false
-	e.glow_enabled = true
-	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	e.glow_hdr_threshold = 0.9
-	e.glow_hdr_scale = 0.01
-	e.glow_bloom = 0.0
-	e.glow_strength = 1.0
-	e.glow_normalized = false
-	for i in 7:   # three's five mips start at a quarter of the screen (bloom.setSize(w / 2) halves again)
-		e.set_glow_level(i, 1.0 if i >= 1 and i <= 6 else 0.0)   # 2.0: one more, wider level, so the glow falls off smoothly
-	e.glow_intensity = 0.34 * 0.6
-
-
 ## A full-screen quad that draws 1.0's exp2 fog (shaders/fog.gdshader), first in the transparent pass.
 static func fog_quad() -> MeshInstance3D:
 	var q := QuadMesh.new()
@@ -298,11 +276,6 @@ func _process(dt: float) -> void:
 
 
 # ---------- the sky ----------
-
-static func sun_direction(h: float) -> Vector3:   # up at 6 on the left (east) of the yard, down at 6 on the right
-	var a := (h - 12.0) / 24.0 * TAU
-	return Vector3(sin(a), cos(a) * 0.9 + 0.02, 0.15).normalized()
-
 
 static func moon_direction(h: float) -> Vector3:   # rises about 7 PM, highest about 1 AM, sets about 7 AM
 	var k := clampf((h - 19.0) / 12.0, -0.1, 1.1)
@@ -427,6 +400,7 @@ func update_sky(t: float) -> void:
 		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
 		_motes.emitting = _room_fv.visible
 	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9) * lerpf(1.0, DAY_FILL, day_k)
+	hemi *= 1.0 + TWILIGHT * _yard * smoothstep(-0.16, -0.02, sun_dir.y) * (1.0 - smoothstep(0.1, 0.3, sun_dir.y))
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(RIDE_DUSK.srgb_to_linear(), ride_k * smoothstep(-0.2, 0.0, sun_dir.y)).lerp(HEMI_DAY.srgb_to_linear().lerp(DAY_SHADE.srgb_to_linear(), day_k), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5 * (1.0 - ride_k)) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
 	var fall := sun.light_color.srgb_to_linear() * (sun.light_energy * maxf(sun_dir.y, 0.0)) + ht   # what falls on flat snow
@@ -481,7 +455,7 @@ func _build_room_air() -> void:
 	rp.origin_offset = Vector3(0, 0.2, 0)
 	rp.intensity = 0.6
 	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
-	rp.cull_mask = 1 | PerfTune.FAR_LAYER | Fire.FURNITURE_LAYER
+	rp.cull_mask = 1 | CarCockpit.SUN_LAYER | PerfTune.FAR_LAYER | Fire.FURNITURE_LAYER
 	inn.add_child(rp)
 
 
@@ -589,10 +563,10 @@ func _update_inn(t: float) -> void:
 	var fire := 0.7 if on_title else clampf(float(GameState.n.get("fire", 0.0)) / 100.0, 0.0, 1.0)
 	var soft := 0.86 + sin(t * 2.3) * 0.05 + sin(t * 5.1 + 1.3) * 0.035 + sin(t * 0.63) * 0.05   # from outside the windows breathe slowly
 	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
-	var pw := Wake.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
+	var pw := WakeState.power() if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
 	_fill.light_energy = (0.45 + fire * 2.7) * I2E
-	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if Wake.asleep() else 1.0)
+	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E * (0.0 if WakeState.asleep() or GameState.n.get("candleOut", false) else 1.0)
 	_corner.light_energy = 3.2 * pw * I2E
 	_table.light_energy = 2.8 * pw * I2E
 	_pantry.light_energy = 1.9 * pw * I2E

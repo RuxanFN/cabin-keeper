@@ -64,6 +64,8 @@ func _run(pm: PhotoMode, player: Node3D, _inn: Node3D) -> String:
 		for i in 80:
 			pm.change(1)
 		pm.change(-1)
+	if int(Film.photo.look) != pm.filter or pm.filter >= PhotoMode.FILTERS.size() or pm.pose >= PhotoMode.POSES.size():
+		return "the filter is %d, the lens has %s" % [pm.filter, Film.photo]
 	if pm.fov < 15.0 or pm.blur != 9 or pm.light != 5 or Film.photo.is_empty():
 		return "settings ran off (fov %.0f, blur %d, light %d)" % [pm.fov, pm.blur, pm.light]
 	if not player.seated and not pm.keeper:
@@ -71,6 +73,25 @@ func _run(pm: PhotoMode, player: Node3D, _inn: Node3D) -> String:
 		pm.change(1)
 	if pm.can_show_keeper() and not (player.body.visible and player.body._whole.visible and not player.body._legs.visible):
 		return "the keeper does not show in the picture"
+	if pm.can_show_keeper():   # each pose is its own, and Stand is as before
+		var g: Guest = player.body.person
+		var seen := []
+		for i in PhotoMode.POSES.size():
+			pm.pose = i
+			pm._show_keeper()
+			var now := [g.arms[0].transform, g.arms[1].transform]
+			if now in seen:
+				return "the pose %s is not a pose" % PhotoMode.POSES[i]
+			seen.append(now)
+		pm.pose = 0
+		pm._show_keeper()
+		if not g.arms[1].transform.is_equal_approx(seen[0][1]):
+			return "the keeper's arm stays up after a pose"
+	for i in PhotoMode.FRAMES.size():   # drawn below, in a real frame each
+		pm.frame = i
+		pm.logo = true
+		pm._apply()
+		await get_tree().process_frame
 	pm.shape = PhotoMode.SHAPES.size() - 1
 	if not is_equal_approx(pm.crop().size.x, pm.crop().size.y):
 		return "the square is %s" % pm.crop().size

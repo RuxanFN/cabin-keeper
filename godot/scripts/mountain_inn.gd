@@ -64,6 +64,11 @@ func _ready() -> void:
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
+	if OS.get_environment("QA_WARM") != "":   # dev: pictures past the dark first night, the fire lit
+		GameState.g["tutDone"] = true
+		$Inn/Fire.set_fire(70.0)
+	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
+	$Inn.add_child(LostCat.new($Inn))   # night 7, and the old shed in the woods
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)
@@ -234,6 +239,75 @@ func _ready() -> void:
 			["cabin_road.png", Vector3(9, 2.2, 25), Vector3(0.5, 2.0, 4), 19.0],
 		]
 		add_child(cbs)
+	if "--yard-shots" in args:   # the yard's clay pieces (blender/build_clay_outside.py); --hour 13 or --night 21, --all-up for the sauna
+		$Inn/Fire.set_fire(70.0)
+		GameState.g["tutDone"] = true
+		if Wake.inst:
+			Wake.inst._power = 1.0
+		if "--hour" in args:
+			NightClock.hold = float(args[args.find("--hour") + 1])
+		var ys: Node = load("res://tools/shots.gd").new()
+		ys.dir = args[args.find("--yard-shots") + 1]
+		ys.shots = [
+			["yard_gate.png", Vector3(4.2, 1.6, 14.6), Vector3(2.3, 0.6, 11.2), 5.0],
+			["yard_fence.png", Vector3(-4.6, 1.5, 8.6), Vector3(-7.6, 0.5, 11.0), 6.0],
+			["yard_rocker.png", Vector3(-1.9, 1.5, 6.0), Vector3(-0.85, 0.65, 4.1), 7.0],
+			["yard_mat.png", Vector3(2.5, 1.6, 5.0), Vector3(2.0, 0.05, 3.5), 8.0],
+			["yard_chimes.png", Vector3(3.0, 1.95, 5.3), Vector3(3.5, 2.22, 4.55), 9.0],
+			["yard_doghouse.png", Vector3(7.4, 1.4, 3.0), Vector3(6.3, 0.5, 0.7), 10.0],
+			["yard_signpost.png", Vector3(-6.3, 1.7, -0.9), Vector3(-7.7, 1.5, -3.4), 11.0],
+			["yard_path.png", Vector3(3.4, 1.6, 11.0), Vector3(2.3, 0.0, 8.0), 12.0],
+			["yard_boulder.png", Vector3(-3.6, 1.4, 8.6), Vector3(-2.1, 0.2, 10.5), 13.0],
+			["yard_boulders.png", Vector3(-4.4, 1.6, -7.8), Vector3(-6.5, 0.2, -10.2), 14.0],
+			["yard_shrub.png", Vector3(6.9, 1.4, 4.6), Vector3(5.2, 0.4, 2.5), 15.0],
+			["yard_branch.png", Vector3(8.9, 1.2, 2.2), Vector3(9.9, 0.0, 3.2), 16.0],
+			["yard_sauna.png", Vector3(-2.9, 1.7, -5.1), Vector3(-6.0, 1.5, -6.2), 17.0],
+			["yard_sauna_side.png", Vector3(-3.6, 1.7, -9.6), Vector3(-6.4, 1.2, -6.4), 18.0],
+			["yard_firepit.png", Vector3(3.6, 1.7, -3.7), Vector3(5.9, 0.3, -5.9), 19.0],
+			["yard_sled.png", Vector3(0.9, 1.4, 8.1), Vector3(-0.35, 0.2, 6.5), 20.0],
+			["yard_wide.png", Vector3(7.6, 3.2, 16.0), Vector3(0.0, 0.8, 4.0), 21.0],
+			["yard_path_clear.png", Vector3(3.3, 1.6, 11.6), Vector3(2.3, 0.0, 8.4), 22.0, func(): $Inn/PorchSnow.clear_all()],
+			["yard_gate_open.png", Vector3(2.4, 1.7, 14.8), Vector3(2.4, 0.4, 11.0), 24.0, func():
+				$Inn/YardFence.set_process(false)
+				$Inn/YardFence.gate.rotation.y = 1.45],
+			["yard_sauna_lit.png", Vector3(-3.0, 1.7, -5.2), Vector3(-6.0, 1.5, -6.2), 26.0, func():
+				GameState.g.up["sauna"] = 1
+				GameState.n["sauna"] = true
+				GameState.n["pit"] = true
+				$Inn/Sauna.booth.want = 1.0
+				await get_tree().create_timer(3.0).timeout],
+			["yard_firepit_lit.png", Vector3(4.2, 1.5, -4.2), Vector3(5.9, 0.3, -5.9), 28.0],
+		]
+		add_child(ys)
+	if "--bits-shots" in args:   # the last cabin pieces in clay (blender/build_clay_cabinbits.py); --hour 13 or --night 21, --all-up for the garland and the plaque
+		$Inn/Fire.set_fire(70.0)
+		GameState.g["tutDone"] = true
+		GameState.g["crates"] = 3
+		if Wake.inst:
+			Wake.inst._power = 1.0
+		if "--hour" in args:
+			NightClock.hold = float(args[args.find("--hour") + 1])
+		var bs: Node = load("res://tools/shots.gd").new()
+		bs.dir = args[args.find("--bits-shots") + 1]
+		var table: Vector3 = ($Inn.find_child("TableCandle", true, false) as Node3D).position
+		var stack: Array = Visitors.CRATE_SPOTS[0]
+		bs.shots = [
+			["bits_shelf.png", Vector3(2.75, 1.75, -1.9), Vector3(2.92, 1.52, -2.93), 5.0],
+			["bits_shelf_side.png", Vector3(2.2, 1.9, -2.2), Vector3(2.95, 1.5, -2.85), 6.0],
+			["bits_pot.png", Vector3(0.1, 1.45, -1.3), Vector3(0.38, 0.55, -2.5), 7.0],
+			["bits_pot_close.png", Vector3(0.75, 1.05, -1.75), Vector3(0.42, 0.6, -2.5), 8.0],
+			["bits_garland.png", Vector3(0.2, 1.6, -0.6), Vector3(0.0, 1.4, -2.13), 9.0],
+			["bits_garland_close.png", Vector3(-0.5, 1.55, -1.45), Vector3(-0.35, 1.42, -2.13), 10.0],
+			["bits_candle.png", table + Vector3(-0.45, 0.35, 0.45), table + Vector3(0, 0.08, 0), 11.0],
+			["bits_sign.png", Vector3(1.95, 1.4, 4.0), Vector3(2.0, 1.12, 3.1), 12.0],
+			["bits_plaque.png", Vector3(2.95, 1.5, 3.95), Vector3(2.9, 1.45, 3.22), 13.0],
+			["bits_crates.png", Vector3(stack[0], stack[1], stack[2]) + Vector3(0.7, 0.9, 1.2), Vector3(stack[0], stack[1] + 0.2, stack[2]), 14.0],
+			["bits_room.png", Vector3(-1.2, 1.7, 1.6), Vector3(1.4, 1.0, -2.6), 15.0],
+			["bits_sign_open.png", Vector3(1.95, 1.4, 4.0), Vector3(2.0, 1.12, 3.1), 16.0, func():
+				GameState.n["open"] = true
+				await get_tree().create_timer(2.0).timeout],
+		]
+		add_child(bs)
 	if "--tree-shots" in args:   # the pines (blender/build_trees.py): the woods from the yard, the gate, behind the cabin, above, close
 		var ts: Node = load("res://tools/shots.gd").new()
 		ts.dir = args[args.find("--tree-shots") + 1]
@@ -298,6 +372,11 @@ func _ready() -> void:
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
 		add_child(cs)
+	if "--hold-shots" in args:   # both keepers' mittens round everything they hold (tools/hold_shots.gd)
+		var hos: Node = load("res://tools/hold_shots.gd").new()
+		hos.dir = args[args.find("--hold-shots") + 1]
+		hos.only = Array(args.slice(args.find("--hold-shots") + 2)).filter(func(a: String) -> bool: return not a.begins_with("--"))
+		add_child(hos)
 	if "--item-shots" in args:   # Kevin's Tripo props in the hand and in their places (tools/item_shots.gd)
 		var its: Node = load("res://tools/item_shots.gd").new()
 		its.dir = args[args.find("--item-shots") + 1]
@@ -568,6 +647,8 @@ func _check_dress() -> void:
 	if bad != "":
 		CheckRun.fail("cabin inside: " + bad)
 	bad = InnDress.check_outside($Inn/Model)
+	if bad == "":
+		bad = Birds.check_perches($Inn)
 	if bad != "":
 		CheckRun.fail("cabin outside: " + bad)
 	bad = ($Inn/Winter as Winter).check()
@@ -596,7 +677,9 @@ func _check_stars() -> void:
 func _models_missing() -> String:
 	for w in [["cabin", "Item_kettle", "KettleBody", "Enamel"], ["beds", "Item_bed", "NoColCurtains", "Curtain"], ["beds", "Prop_loft", "LoftLadder", ""], ["beds", "Decor_curtains", "CurtL", "Curtain"], ["beds", "Decor_curtains", "TieL", "Valance"],
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["clay_parlour", "Decor_gramophone", "Record", ""],
-			["clay_plant", "Item_bigplant", "NoColLeaves", ""],
+			["clay_plant", "Item_bigplant", "NoColLeaves", ""], ["clay_fence", "Prop_fencerail", "FenceRailSnow", "FenceSnow"], ["clay_porch", "Prop_chimes", "Chime4", ""], ["clay_porch", "Decor_woodsled", "WoodSled", "PorchClay"],
+			["clay_sauna", "Prop_barrelsauna", "SaunaDoor", ""], ["clay_sauna", "Prop_barrelsauna", "DoorPane", "SaunaWindowClay"], ["clay_sauna", "Prop_barrelsauna", "BackPane", "SaunaWindowClay"], ["clay_sauna", "Prop_barrelsauna", "SaunaLamp", ""], ["clay_sauna", "Prop_barrelsauna", "SaunaSmoke", ""], ["clay_sauna", "Prop_barrelsauna", "SaunaSteam", ""],
+			["bits", "Item_cauldron", "Cauldron", "CabinbitsClay"], ["bits", "VinylShelf", "Shelf", "CabinbitsClay"], ["bits", "Item_opensign", "OpenSign", "CabinbitsClay"],
 			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
 		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)

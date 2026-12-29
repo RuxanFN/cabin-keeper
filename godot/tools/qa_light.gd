@@ -8,6 +8,7 @@ extends Node
 ## `split`: which part of the shown town costs the most to prepare, from the road and from its street;
 ## `lane`: the drive's tracks under the night's snow; `lamps`: what lights the bed and the soup; `reveal`: what is not drawn yet along the road;
 ## `far`: the haze and the fog: over the valley, the yard and up the road, by hour and weather, in one sheet (`far.png`);
+## `spot`: anywhere in the world: `QA_SPOT="13:228,47,0>190,14,380;17.6:..."` (hour, eye > target), `QA_HIDE=Road_apron,...` leaves those out (`spot_<n>.png`);
 ## `looks`: the inn, yard, road and town at set hours; `walk`: along the drive, a picture every 2 m; `car`: getting in and driving off, every slow frame.
 
 const HOURS := {"dusk": 18.2, "night": 23.0, "dawn": 29.4, "noon": 12.0, "three": 15.0}
@@ -30,6 +31,41 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["drive", Vector3(3, 1.7, 14), Vector3(5, 1.0, 40), ["night", "dusk", "noon"]],
 	["grass", Vector3(5.6, 1.2, 10.9), Vector3(6.8, 0.1, 9.8), ["noon"]],
 	["bend", Vector3(4.5, 1.7, 21), Vector3(1.5, 0.6, 38), ["noon", "night"]],
+	["fire_front", Vector3(0.0, 1.2, -0.9), Vector3(0.0, 0.55, -2.9), ["night", "noon"]],
+	["fire_side", Vector3(0.75, 0.75, -1.55), Vector3(-0.25, 0.4, -2.8), ["night", "noon"]],
+	["plant", Vector3(0.6, 1.6, 0.6), Vector3(3.4, 1.0, 2.4), ["night", "noon"]],
+	["gable_left", Vector3(0.5, 1.6, 0.6), Vector3(-4.1, 2.7, 0.3), ["noon"]],
+	["gable_right", Vector3(-0.5, 1.6, -1.2), Vector3(4.1, 2.5, -1.4), ["noon"]],
+	["front_wall", Vector3(-1.2, 1.6, -0.8), Vector3(-1.4, 1.6, 3.1), ["noon"]],
+	["back_wall", Vector3(-0.5, 1.6, 1.6), Vector3(-1.5, 2.6, -3.1), ["noon"]],
+	["peaks_n", Vector3(3, 2.5, 48), Vector3(3, 14, -52), ["noon", "night", "dusk"]],   # the ranges over the lane
+	["peaks_e", Vector3(3, 2.5, 48), Vector3(103, 14, 48), ["noon"]],
+	["peaks_s", Vector3(3, 2.5, 48), Vector3(3, 14, 148), ["noon"]],
+	["peaks_w", Vector3(3, 2.5, 48), Vector3(-97, 14, 48), ["noon"]],
+	["tower_n", Vector3.ZERO, Vector3(0, -8, -100), ["noon", "night"]],   # these from the lookout tower's roof, the target from there
+	["tower_e", Vector3.ZERO, Vector3(100, -8, 0), ["noon"]],
+	["tower_s", Vector3.ZERO, Vector3(0, -8, 100), ["noon"]],
+	["tower_w", Vector3.ZERO, Vector3(-100, -8, 0), ["noon", "dusk"]],
+	["rock", Vector3(1.9, 1.5, 9.9), Vector3(3.9, 0.35, 7.7), ["noon", "night"]],
+	["clay_block", Vector3(2.0, 1.45, 8.2), Vector3(0.9, 0.35, 6.6), ["noon", "night"]],
+	["clay_pile", Vector3(-1.4, 1.5, 6.4), Vector3(-3.4, 0.6, 4.2), ["noon"]],
+	["clay_gram", Vector3(2.55, 1.5, -1.25), Vector3(3.55, 0.85, -2.35), ["noon", "night"]],
+	["clay_chest", Vector3(0.4, 1.35, 1.2), Vector3(0.38, 0.3, 2.68), ["noon", "night"]],
+	["clay_sign", Vector3(-0.6, 1.7, 54.6), Vector3(-2.0, 1.7, 50.6), ["noon", "night"]],
+	["clay_dock", Vector3(0.9, 1.7, -4.9), Vector3(-1.3, 0.3, -7.6), ["noon", "night"]],
+	["clay_shore", Vector3(-1.05, 1.6, -7.9), Vector3(-3.4, 0.2, -6.9), ["noon"]],
+	["clay_path", Vector3(2.6, 1.7, 12.0), Vector3(2.0, 0.0, 8.6), ["noon"]],
+	["clay_broom", Vector3(1.9, 1.4, 1.3), Vector3(2.89, 0.6, 2.73), ["noon"]],
+	["clay_lamp", Vector3(3.2, 1.6, 13.6), Vector3(1.3, 1.5, 16.0), ["noon", "night"]],
+	["rock_porch", Vector3(2.0, 1.6, 4.9), Vector3(3.9, 0.4, 7.7), ["noon"]],
+	["bay", Vector3(5.0, 1.7, 21.0), Vector3(12.0, 0.8, 16.5), ["noon"]],
+	["bird_stump", Vector3(0.45, 0.95, 7.3), Vector3(0.76, 0.6, 6.6), ["noon"]],   # the birds sit still for these
+	["bird_rock", Vector3(3.2, 0.95, 8.3), Vector3(3.9, 0.6, 7.7), ["noon"]],
+	["bird_gate", Vector3(2.7, 1.6, 11.8), Vector3(3.28, 1.33, 11.2), ["noon"]],
+	["bird_post", Vector3(-7.1, 2.5, -2.7), Vector3(-7.7, 2.28, -3.4), ["noon"]],
+	["frost_front", Vector3(-1.7, 1.55, 1.5), Vector3(-2.05, 1.5, 3.1), ["night", "noon"]],   # from here on every pane is frozen over
+	["frost_left", Vector3(-2.7, 1.55, 0.5), Vector3(-4.1, 1.5, 0.3), ["night", "noon"]],
+	["frost_out", Vector3(-2.6, 1.6, 6.4), Vector3(-2.05, 1.5, 3.1), ["night"]],
 ]
 
 var dir := ""
@@ -72,6 +108,8 @@ func _go() -> void:
 		await _looks(inn)
 	if _wants("far"):
 		await _far(inn)
+	if OS.get_environment("QA_SPOT") != "":
+		await _spots()
 	if _wants("walk"):
 		await _walk()
 	if _cam == null:
@@ -236,10 +274,25 @@ func _looks(inn: Node3D) -> void:
 	for l in LOOKS:
 		if not Array(OS.get_environment("QA_LOOK").split(",")).any(func(k): return l[0].begins_with(k)):   # `QA_LOOK=yard,bed`: only those
 			continue
+		if l[0].begins_with("bird"):
+			var bs := inn.get_node("Birds") as Birds
+			bs.set_process(false)
+			for i in 4:
+				var p: Array = [Birds.PERCHES[0], Birds.PERCHES[1], Birds.PERCHES[3], Birds.PERCHES[5]][i]
+				bs.birds[i].g.position = Vector3(p[0], Birds.top(p), p[2])
+				bs.birds[i].g.rotation = Vector3(0, [-0.4, -0.9, -0.8, 0.7][i], 0)
+				bs.birds[i].g.visible = true
+				bs.wings(bs.birds[i], 0.0, 0.0)
+		if l[0].begins_with("frost"):
+			get_tree().call_group("frost", "cheat")
 		for h in l[3]:
 			NightClock.hold = HOURS[h]
 			_event()
 			_cam.look_at_from_position(inn.to_global(l[1]), inn.to_global(l[2]))
+			if l[0].begins_with("tower"):
+				var lt := get_tree().root.find_child("LookoutTowers", true, false) as LookoutTower
+				var top: Vector3 = lt.global_transform * lt.towers[0] * Vector3(0, 21, 0)
+				_cam.look_at_from_position(top, top + l[2])
 			for f in 90:
 				_cam.make_current()
 				await get_tree().process_frame
@@ -560,6 +613,38 @@ func _far(inn: Node3D) -> void:
 			sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i(v * 640, r * 360))
 	sheet.save_png(dir.path_join("far.png"))
 	print("QA far done")
+	NightClock.hold = -1.0
+
+
+func _spots() -> void:
+	_cam = Camera3D.new()
+	_cam.fov = 65
+	add_child(_cam)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if not c is Film:
+			c.visible = false
+	for n in OS.get_environment("QA_HIDE").split(",", false):
+		for g in get_tree().root.find_children(n, "GeometryInstance3D", true, false):
+			g.visible = false
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var spots := OS.get_environment("QA_SPOT").split(";", false)
+	for i in spots.size():
+		NightClock.hold = spots[i].get_slice(":", 0).to_float()
+		var ends := Array(spots[i].get_slice(":", 1).split(">")).map(func(e):
+			var f: PackedFloat64Array = e.split_floats(",")
+			return Vector3(f[0], f[1], f[2]))
+		_cam.look_at_from_position(ends[0], ends[1])
+		var ms := Vector2.ZERO   # what the view costs to draw
+		for f in 90:
+			_event()
+			_cam.make_current()
+			await get_tree().process_frame
+			if f >= 60:
+				ms += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)) / 30.0
+		await _shot("spot_%d" % i)
+		print("QA spot %d: render cpu %.2f gpu %.2f ms, %d draw calls" % [i, ms.x, ms.y, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	print("QA spots done")
 	NightClock.hold = -1.0
 
 

@@ -170,21 +170,21 @@ func _run() -> String:
 	if not _prompt("skillet").begins_with("The skillet needs"):
 		return "the skillet over a dead fire says '%s'" % _prompt("skillet")
 	n["fire"] = 70.0
-	g["stock"] = 5
+	g["pantry"] = {"milk": 5}
 	g["syrupBottles"] = 2
 	g["fishBag"] = []
 	_t.uses.skillet.interact(_player)
 	_player.global_position = _inn.to_global(Vector3(-2.7, 0.1, 2.0))
 	_t.pads._process(DT)
-	if _t.pads.active() or g.stock != 5 or not Treats.held().is_empty():
-		return "walking away from the skillet: pad %s, stock %d, plate %s" % [_t.pads.active(), g.stock, Treats.held()]
+	if _t.pads.active() or Pantry.of("milk") != 5 or not Treats.held().is_empty():
+		return "walking away from the skillet: pad %s, stock %d, plate %s" % [_t.pads.active(), Pantry.of("milk"), Treats.held()]
 	var bad := await _make("skillet", "E: cook in the skillet")
 	if bad == "":
 		bad = _plate("pancakes", 3)
 	if bad == "" and SyrupMill.bottles() != 1:   # syrup_mill.gd: one of the two bottles went over them
 		bad = "pancakes left %d of 2 bottles of syrup" % SyrupMill.bottles()
-	if bad == "" and g.stock != 4:
-		bad = "pancakes left the pantry at %d of 5" % g.stock
+	if bad == "" and Pantry.of("milk") != 4:
+		bad = "pancakes left the pantry at %d of 5" % Pantry.of("milk")
 	if bad == "":
 		bad = await _shows("pancakes", 3)
 	if bad == "" and not _prompt("fork").begins_with("You still have pancakes"):

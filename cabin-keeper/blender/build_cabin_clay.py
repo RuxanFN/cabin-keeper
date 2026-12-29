@@ -159,6 +159,7 @@ def gable(c, odd):
         a = -3.25 + i * .26; top = 1.55 * (1 - abs(a + .13) / 3.3)
         if i % 2 == odd and top > .05: c.box((a + .125, 0, -.03), (.252, .18, top + .03), ('Plank2' if odd else 'Plank', woodtone(2, 24, .45, i * 1.3)), .03, .003, .004)
 for odd in (0, 1): piece('shell', 'gable%d' % odd, 1000, [('Cabin_shell', AT(g * 4.1, 0, H) @ RZ(g * pi / 2), None) for g in (-1, 1)])(lambda c, odd=odd: gable(c, odd))
+piece('shell', 'gableback', 60, [('Cabin_shell', AT(g * 4.1, 0, H) @ RZ(g * pi / 2), None) for g in (-1, 1)], S=3)(lambda c: c.P(lambda x, y, z: smax(poly2(x, z, ((-3.2, -.03), (3.2, -.03), (0, 1.50))), np.abs(y) - .035, .01), 'Plank2', (-3.25, 3.25, -.05, .05, -.05, 1.55)))   # behind the boards: daylight came through between them
 PEAK, RUN = H + 1.55, 3.75
 RISE = 1.55 * RUN / 3.3; SL, ANG = math.hypot(RUN, RISE) + .12, math.atan2(RISE, RUN)
 SLOPE = lambda front, up=0: AT(0, -RUN / 2 if front else RUN / 2, PEAK - RISE / 2 + .08 + up) @ RX(ANG if front else -ANG)   # a slope's own frame: y up the roof (or down it), z out of it
@@ -224,6 +225,12 @@ def ice_run(node, group, tag, x0, x1, y, z, base):
         x += rng.uniform(.34, .72)
     for k, L in enumerate((1.25, .8, .55, .38)): piece(group, '%s%d' % (tag, k), 64, P[k], S=1.2, vox=.0032)(lambda c, L=L: icicle(c, base * L, .017 + .014 * L))
 ice_run('Cabin_shell', 'shell', 'ice', -4.4, 4.4, 3.80, PEAK - RISE - .03, .26)
+
+# ---- clay pressed into what the logs leave open: under the eaves, and over and under a window whose frame falls short of the next log
+def fill(name, axis, fixed, c0, w, y0, y1):
+    piece('shell', name, 90, [('Cabin_shell', AT(c0, -fixed, y0) if axis == 'x' else AT(fixed, -c0, y0) @ RZ(pi / 2), None)], S=2)(lambda c: c.box((0, 0, 0), (w, .19, y1 - y0), ('Chink', mottle(12, .35)), .03, .003, .005))
+for g in (-1, 1): fill('eave%d' % g, 'x', g * 3.1, 0, 8.5, 2.78, 2.90)
+fill('headright', 'z', 4.1, WIN_RIGHT[0], WIN_RIGHT[1] + .30, 2.00, 2.12)
 
 # ---- the fireplace: plump fieldstones in mortar
 STONE = ('Stone1', 'Stone2', 'Stone3', 'Stone4')
@@ -445,12 +452,14 @@ def _(c):
     g = ('DoorGreen2', woodtone(0, 60, .38, 4))
     for z in (.45, 1.65): c.box((W / 2, .050, z - .065), (1.0, .036, .13), g, .015)
     with c.at((W / 2, .049, 1.05), ay=-math.degrees(math.atan2(1.08, .95))): c.box((0, 0, -.05), (1.30, .030, .10), g, .014)
+    pane = lambda x, z: .135 - np.maximum(np.abs(x - W / 2 + z - 1.62), np.abs(x - W / 2 - z + 1.62)) * .7071   # the pane is a hole through all of that: you see through it (Christian, 2026-12-28); parts are asked in the piece's S = 1.1
+    c.parts = [(lambda x, y, z, d=d: np.maximum(d(x, y, z), pane(x * 1.1, z * 1.1) / 1.1), *rest) for d, *rest in c.parts]
     for z in (.45, 1.985):
         c.rod((.03, -.040, z), (.50, -.040, z), .024, 'Iron', .016); c.torus((.55, -.040, z), .036, .012, 'Iron', axis=1); [c.ball((x, -.062, z), .015, 'Iron') for x in (.08, .26, .42)]
     c.box((W - .125, -.042, .93), (.11, .022, .16), 'Iron', .010); c.ball((W - .12, -.078, 1.0), .042, 'Brass'); c.ball((W - .12, .070, 1.0), .042, 'Brass'); c.rod((W - .12, -.07, 1.0), (W - .12, .06, 1.0), .018, 'Brass')
     with c.at((W / 2, 0, 1.62), ay=45):   # a small pane, set through the boards
         for g in (-1, 1): c.box((g * .145, 0, -.170), (.05, .165, .34), ('TrimGreen', woodtone(2, 60, .3, g)), .014); c.box((0, 0, g * .145 - .025), (.34, .165, .05), ('TrimGreen', woodtone(0, 60, .3, g)), .014)
-        c.box((0, 0, -.125), (.25, .125, .25), 'DoorGlow', .004); c.box((0, 0, -.125), (.022, .145, .25), 'TrimGreen', .006); c.box((0, 0, -.011), (.25, .145, .022), 'TrimGreen', .006)
+        c.box((0, 0, -.125), (.25, .010, .25), 'DoorGlass', .004); c.box((0, 0, -.125), (.022, .145, .25), 'TrimGreen', .006); c.box((0, 0, -.011), (.25, .145, .022), 'TrimGreen', .006)
 
 # ---- window frames: origin at the middle of the opening's foot, in the wall's middle, the outside to -Y (inn_dress.gd _windows)
 # lo, hi: how far its sill and lintel reach past the opening, to the logs' cut rows (inn_dress.gd HEAD_AT)
@@ -505,7 +514,7 @@ NEW = {'ScarfGreen': (0x3F6B55, .95), 'ScarfCream': (0xE8DCC7, .95), 'HatRed': (
        'RoofA': (0x5F4A3A, .85), 'RoofB': (0x6B5442, .85), 'DeckA': (0x85735F, .85), 'DeckB': (0x776653, .85), 'Timber': (0xA8743F, .8), 'TrimGreen': (0x35523C, .8),   # the outside of 2026-12-28
        'in:Stone1': (0x948A80, .9), 'in:Stone2': (0x847A71, .9), 'in:Stone3': (0xA4998D, .9), 'in:Stone4': (0x766E67, .9), 'in:Mortar': (0x453D36, .95), 'in:Beam': (0x70402A, .85), 'Sash': (0x9A6238, .85),
        'in:Chink': (0x4A2B1C, .95), 'in:Floor1': (0x814A31, .8), 'in:Floor2': (0x8A5136, .8), 'in:Floor3': (0x74402B, .8), 'in:Plank': (0x7C4D34, .85), 'in:Plank2': (0x6C422C, .85),   # the room of 2026-12-28
-       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlow': (0xFFB75A, .6),
+       'DoorGreen': (0x34503B, .8), 'DoorGreen2': (0x3C5A43, .8), 'DoorGlass': (0x9EB8D6, .1),
        'Brick': (0x96604A, .92), 'Brick2': (0x7F4E3E, .92), 'LogWood': (0xFFFFFF, .9)}   # the firebox   # the peg rail's wool, which 1.0 built in code
 
 GLOWS = {'DoorGlow': [.95, .50, .16], 'ShadeGlow': [.80, .46, .15]}   # lit from inside
@@ -525,8 +534,8 @@ def main():
     COL = source_colours(); mats, nodes = {}, {}
     sets = {'CabinShell': [], 'CabinFurn': [], 'CabinFirebox': []}   # his, tris, places: each set shares one pair of maps
     from clay_furniture import furniture, PIVOTS
-    room = which if which in ('inside', 'beds', 'lamps') else None   # the furniture of 2026-12-28 (clay_inside.py), in two files, and the lamps (clay_lamps.py)
-    if room: import clay_inside, clay_lamps; mod = clay_lamps if room == 'lamps' else clay_inside; PIECES.clear(); PIECES.update(mod.pieces_of(room)); COL.update(mod.slot_colours()); sets.update(Inside=[], InsideOld=[]); [PIVOTS.setdefault(p[0], Matrix.Identity(4)) for q in PIECES.values() for p in q[5]]
+    room = which if which in ('inside', 'beds', 'lamps', 'gifts') else None   # the furniture of 2026-12-28 (clay_inside.py), in two files, the lamps (clay_lamps.py) and Biscuit's gifts (clay_gifts.py)
+    if room: import clay_inside; mod = __import__('clay_' + room) if room in ('lamps', 'gifts') else clay_inside; PIECES.clear(); PIECES.update(mod.pieces_of(room)); COL.update(mod.slot_colours()); sets.update(Inside=[], InsideOld=[]); [PIVOTS.setdefault(p[0], Matrix.Identity(4)) for q in PIECES.values() for p in q[5]]
     for n, (group, f, S, vox, tris, places, hide) in PIECES.items():
         if not room and ('firebox' if group == 'firebox' else 'shell') not in which or want and group not in want and n not in want or not places: continue
         c = Part(n, S, vox, tris); f(c); slots = [q or places[0][2] for q in c.slots]; c.slots = slots; obs = sculpt_slots(c)
@@ -558,7 +567,7 @@ def main():
                 bpy.data.objects.remove(o)
             continue
         for i, q in enumerate(L): q[0].name = 'p%03d' % i
-        lo = bake([q[0] for q in L], [q[1] for q in L], 2048 if key in ('CabinFirebox', 'InsideOld') or room in ('beds', 'lamps') else 4096, room.title() if room in ('beds', 'lamps') else key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[(room.title() if room in ('beds', 'lamps') else key) + 'Clay']
+        lo = bake([q[0] for q in L], [q[1] for q in L], 2048 if key in ('CabinFirebox', 'InsideOld') or room in ('beds', 'lamps', 'gifts') else 4096, room.title() if room in ('beds', 'lamps', 'gifts') else key); print('baked %s %.0fs' % (key, time.time() - t0), flush=True); img = bpy.data.materials[(room.title() if room in ('beds', 'lamps', 'gifts') else key) + 'Clay']
         for i, (_, _, pl) in enumerate(L): spread(lo['p%03d' % i], pl, key, img)
     if prev:
         if room: return mod.sheet(nodes, prev)

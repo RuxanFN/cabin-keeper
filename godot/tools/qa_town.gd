@@ -362,6 +362,12 @@ func run() -> void:
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 		for l in w.find_children("*", "Node", true, false).filter(func(x): return x is SnowLook):
 			l.settle()   # and the snow already looks like it
+	if "--perf-route" in OS.get_cmdline_user_args():   # stood, walked and driven through
+		var route: Node = load("res://tools/perf_route.gd").new()
+		add_child(route)
+		await route.run(w)
+		get_tree().quit(0)
+		return
 	if "--perf-town" in OS.get_cmdline_user_args():
 		await _perf_town(w)
 		get_tree().quit(0)
@@ -423,8 +429,8 @@ func run() -> void:
 	for hs in (OS.get_environment("QA_HOURS") if OS.get_environment("QA_HOURS") != "" else "17,21").split(","):
 		var h := float(hs)
 		NightClock.hold = h
-		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road meshes by name prefix
-			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false):
+		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road and town meshes by name prefix
+			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false) + w.town.find_children(pre + "*", "MeshInstance3D", true, false):
 				mi.visible = false
 		for k in ROAD_VIEWS:
 			if OS.get_environment(ONLY_ENV) == "" or not (k in OS.get_environment(ONLY_ENV).split(",")):
@@ -451,11 +457,16 @@ func run() -> void:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
 			cam.look_at_from_position(w.town.to_global(VIEWS[k][0]), w.town.to_global(VIEWS[k][1]), Vector3.UP)
-			for i in 30:
+			var vp := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(vp, true)
+			var ms := Vector2.ZERO
+			for i in 60:
 				await get_tree().process_frame
+				if i >= 30:
+					ms += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)) / 30.0
 			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
-			print("QA TOWN saved ", path)
+			print("QA TOWN saved %s, render cpu %.2f gpu %.2f ms" % [path, ms.x, ms.y])
 		for k in SHOP_VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
@@ -1280,6 +1291,8 @@ func _perf_town(w: World) -> void:
 		keeper.global_position = w.town.to_global(Vector3(at[0], 1.0, at[1]))
 		keeper.rotation.y = w.town.global_rotation.y + at[2]
 		NightClock.hold = at[3]
+	if OS.has_environment("QA_PITCH"):   # looking up or down, radians
+		get_viewport().get_camera_3d().rotation.x = float(OS.get_environment("QA_PITCH"))
 	await get_tree().create_timer(12.0).timeout
 	for b in get_tree().get_nodes_in_group("townfolk"):
 		var at_b: Vector3 = b.global_position

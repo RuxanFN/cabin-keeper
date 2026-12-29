@@ -89,7 +89,7 @@ func busy() -> bool:
 			return true
 		if c is StirGame and c.active():
 			return true
-		if c is Cat and c.carried:
+		if c is Cat and c.carried and not c.perched:
 			return true
 	return false
 
@@ -256,7 +256,7 @@ func _left_tab(i: int) -> void:
 	_tabs.append({"mesh": m, "y": m.position.y, "lit": 0.0, "mat": mat})
 
 
-## Kevin's Tripo journal round the live pages: its two halves take the old covers' and page blocks' place, each riding its page.
+## The clay journal (build_clay_props.py) round the live pages: its two halves take the old covers' and page blocks' place, each riding its page.
 func _bind_journal() -> void:
 	var j := Hands.clone_item("Item_journal")
 	if j == null:
@@ -272,13 +272,13 @@ func _bind_journal() -> void:
 		half.transform = _page_mesh[side].transform
 		_page_mesh[side].get_parent().add_child(half)
 	j.free()
-	# the halves meet in a ragged crack down the spine and the ribbon: a strip of the same dark leather behind it
+	# each half leans a little toward you, which opens the spine behind them: a strip of the same leather closes it
 	var box: AABB = _page_mesh[1].get_parent().find_child("JournalR*", false, false).get_aabb()
 	var strip := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.012, box.size.y - 0.004)
 	var leather := StandardMaterial3D.new()
-	leather.albedo_color = Color("6E1A18")
+	leather.albedo_color = Color("6A3022")
 	leather.cull_mode = BaseMaterial3D.CULL_DISABLED
 	q.material = leather
 	strip.mesh = q
@@ -548,7 +548,7 @@ func _tick_and_repaint(now: float) -> void:
 	var gl := NbContent._all()
 	var sig := hash([spread, lists, GameState.n.get("nbNotes") if pl.kind == "notes" else null,
 		gl.map(func(x): return [x.state, x.pending()]) if pl.tab == 1 else null,
-		GameState.n.get("nbTicks"), g.get("stock"), GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
+		GameState.n.get("nbTicks"), g.pantry, GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
 		_sell_arm, pages.size(), g.get("night")])
 	if sig != _sig or (animating and now - _draw_t > 33.0):
 		_sig = sig

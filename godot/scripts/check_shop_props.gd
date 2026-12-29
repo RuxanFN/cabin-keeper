@@ -55,9 +55,9 @@ static func run(town: Node3D) -> String:
 			return "shop props: the town has lost its %s" % bit
 	for h in town.get_node("Houses").get_children():   # build_houses.py's, each over its shell, its front door on the hinge that swings
 		var key := String(h.name)
-		if h.get_node_or_null("NoCol" + key.capitalize().replace(" ", "")) == null:
+		if h.get_node_or_null("NoCol" + key.capitalize().replace(" ", "")) == null and not (key.begins_with("lot") and h.find_child("NoColHouse*", false, false)):
 			return "shop props: %s has lost its clay" % key
-		if key.begins_with("house"):
+		if key.begins_with("house") or key.begins_with("lot"):
 			var hinge := town.get_node("Buildings").find_child("Bld_" + key, true, false).find_child("HomeDoor*", false, false)
 			if hinge.find_children("HomeLeafClay*", "MeshInstance3D", true, false).is_empty():
 				return "shop props: %s has no clay front door on its hinge" % key

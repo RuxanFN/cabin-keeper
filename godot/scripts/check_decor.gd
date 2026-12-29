@@ -7,21 +7,20 @@ extends Node
 const COUNTS := {"walls": 7, "floor": 12, "furn": 5, "fabric": 5, "cab": 5, "top": 6, "soft": 5, "curt": 7}
 
 
-## The parts of Kevin's Tripo items that code looks up by name: grips, glow, the snow on the blade, the notebook's covers.
+## The parts of the held tools and the lantern that code looks up by name: grips, glow, the snow on the blade, the notebook's covers.
 const TRIPO_PARTS := {
 	"Item_axe": ["Wrap", "AxeHead", "AxeHandle"],
 	"Item_lantern": ["LanternBail", "LanternBody", "LanternGlobe", "LanternFlameMesh"],
 	"Item_shovel": ["ShovelBody", "ShovelFerrule", "ShovelYoke", "ShovelGripBar", "ShovelLoad"],
 	"Item_journal": ["JournalL", "JournalR"],
-	"Decor_catbed": ["CatBedBasket"],
 }
 
 
 func _tripo_items() -> String:
-	for id in Hands.OWN:
+	for id in TRIPO_PARTS:
 		var o := Hands.clone_item(id)
 		if o == null:
-			return "tripo_items.glb has no %s" % id
+			return "no model %s" % id
 		var missing: Array = TRIPO_PARTS[id].filter(func(p: String) -> bool: return o.find_child(p + "*", true, false) == null)
 		o.free()
 		if missing:

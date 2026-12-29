@@ -78,6 +78,8 @@ static func _reload(tree: SceneTree, inn: Node3D) -> void:
 	if Wake.inst and Wake.inst.has_meta("check"):
 		Wake.inst.free()
 	GameState.g = GameState.fresh_game().merged(JSON.parse_string(JSON.stringify(GameState.g)), true)
+	for k in GameState.g.pantry:   # as load_game does
+		GameState.g.pantry[k] = int(GameState.g.pantry[k])
 	GameState.n = GameState.fresh_night()
 	var w := Wake.new(inn)
 	w.set_meta("check", true)
@@ -179,8 +181,8 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	var tut := tree.get_first_node_in_group("tutorial") as Tutorial
 	await _reload(tree, inn)
 	var g := GameState.g
-	if not Wake.asleep() or Wake.power() != 0.0 or int(g.stock) != 0 or g.shelves != [] or GameState.n.fire != 0.0 or GameState.n.open:
-		return "wake: a new game's inn is not cold, dark, empty and closed (power %s, stock %s, shelves %s, fire %s)" % [Wake.power(), g.stock, g.shelves, GameState.n.fire]
+	if not Wake.asleep() or Wake.power() != 0.0 or not Pantry.bare() or g.shelves != [] or GameState.n.fire != 0.0 or GameState.n.open:
+		return "wake: a new game's inn is not cold, dark, empty and closed (power %s, stock %s, shelves %s, fire %s)" % [Wake.power(), g.pantry, g.shelves, GameState.n.fire]
 	var nf := tree.get_first_node_in_group("night_flow") as NightFlow
 	nf.open_for_the_night()
 	if GameState.n.open or Wake.did("open"):
@@ -248,7 +250,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			return "wake: '%s' was done for you and is not done" % job
 		await _reload(tree, inn)
 		g = GameState.g
-		var w := Wake.inst
+		var w: Wake = Wake.inst
 		for j in Wake.JOBS.size():
 			if Wake.did(Wake.JOBS[j]) != (j <= i):
 				return "wake: after '%s', a save and a load, '%s' is %s" % [job, Wake.JOBS[j], Wake.did(Wake.JOBS[j])]
@@ -259,19 +261,19 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	var kept := await _broom(tree, inn)
 	if kept != "":
 		return "wake: " + kept
-	if int(g.coins) != 0 or int(g.stock) != 8 or g.shelves.size() != 4 or not g.bag.is_empty() or "groceries" in g.togo:
-		return "wake: the shopping ended with %s coins, stock %s, shelves %s, bag %s, carried %s" % [g.coins, g.stock, g.shelves, g.bag, g.togo]
+	if int(g.coins) != 0 or g.pantry != {"potato": 3, "carrot": 4, "oats": 1} or g.shelves.size() != 4 or not g.bag.is_empty() or "groceries" in g.togo:
+		return "wake: the shopping ended with %s coins, stock %s, shelves %s, bag %s, carried %s" % [g.coins, g.pantry, g.shelves, g.bag, g.togo]
 	# an old save halfway the old tutorial: its inn is warm and stocked, the rest is still to do
 	GameState.g = GameState.fresh_game()
 	GameState.g.tutStep = 5
 	await _reload(tree, inn)
-	if Wake.asleep() or not Wake.did("stocked") or Wake.did("open") or int(GameState.g.stock) != int(GameState.fresh_game().stock) or GameState.g.shelves != null:
+	if Wake.asleep() or not Wake.did("stocked") or Wake.did("open") or GameState.g.pantry != Pantry.FULL or GameState.g.shelves != null:
 		return "wake: an old save halfway its tutorial woke to %s" % [GameState.g.wake]
 	# any later night: nothing of it
 	for later in [{"night": 2}, {"tutDone": true}, {"tutDone": false, "tutReplay": true, "night": 6}]:
 		GameState.g = GameState.fresh_game().merged(later, true)
 		await _reload(tree, inn)
-		if Wake.on() or Wake.power() != 1.0 or Wake.inst.dust or int(GameState.g.stock) != int(GameState.fresh_game().stock):
+		if Wake.on() or Wake.power() != 1.0 or Wake.inst.dust or GameState.g.pantry != Pantry.FULL:
 			return "wake: %s sees the first night" % [later]
 	# a first night that ended with bare shelves does not leave them bare
 	GameState.g = GameState.fresh_game().merged({"night": 2, "tutDone": true, "shelves": ["oats"]}, true)
@@ -291,14 +293,14 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	await _reload(tree, inn)
 	Wake.inst.all_for_you()
 	await _frames(tree)
-	if not Wake.JOBS.all(func(j): return Wake.did(j)) or int(GameState.g.stock) < 10 or GameState.g.shelves != null or not GameState.n.open:
-		return "wake: skipping the night left %s, stock %s, open %s" % [GameState.g.wake, GameState.g.stock, GameState.n.open]
+	if not Wake.JOBS.all(func(j): return Wake.did(j)) or GameState.g.pantry != Pantry.FULL or GameState.g.shelves != null or not GameState.n.open:
+		return "wake: skipping the night left %s, stock %s, open %s" % [GameState.g.wake, GameState.g.pantry, GameState.n.open]
 	return ""
 
 
 ## The log: nothing happens at the hearth without it; into your hand, onto the hearth, and only then the match.
 static func _fire(tree: SceneTree) -> String:
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	var idle := func(): return not w.busy and HandMove.running == 0
 	w.use_hearth()
 	await _frames(tree, 5)
@@ -324,7 +326,7 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 	var ps := inn.get_node("PorchSnow") as PorchSnow
 	var said := []
 	for i in 400:
-		var area := Wake.inst.snow_left()
+		var area: String = Wake.inst.snow_left()
 		if area == "":
 			break
 		if area not in said:
@@ -346,7 +348,7 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 
 ## The broom, once all is swept: it comes into your hands without a jump, its sleeves end outside the picture, it stays there, and it rubs out wet prints.
 static func _broom(tree: SceneTree, inn: Node3D) -> String:
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	var h := w._hands()
 	var was := Transform3D(Basis.from_euler(Vector3(0.3, 0.5, 0.2)).scaled(Vector3.ONE * Hands.ARM_SCALE), Vector3(0.1, -0.1, -0.5))
 	GameState.n["broom"] = true

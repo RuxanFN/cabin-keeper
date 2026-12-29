@@ -38,6 +38,7 @@ uniform bool ringed = false;   // its snow is in the ground map, so the ring dra
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
 uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
 uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
+uniform float ice = 0.0;   // 1: the lake's frozen shelf: cloudy, cracked, the snow blown over it in drifts
 uniform float massif_h = 150.0;   // the range's height: scales its rock bands and snow noise
 uniform bool painted = false;   // massif: the hills' pines (Pines.hill_mesh): `tex` Kevin's paint, `rock_tex` his far pine's, whose UVs start at 4
 uniform bool mapped = false;   // massif: a mountain with maps of its own (trace_peaks.py); else its vertices carry what peak_tex does
@@ -214,6 +215,17 @@ void fragment() {
 	} else {
 		ALBEDO = albedo.rgb;
 		float k_snow = 0.0;
+		if (ice > 0.0) {
+			vec2 at = wp.xz;
+			float near = 1.0 - smoothstep(25.0, 60.0, length(VERTEX));   // the cracks only where they can be seen: farther off they shimmer
+			float lies = vnoise(at * 0.45) * 0.55 + vnoise(at * 1.3 + 7.0) * 0.3 + vnoise(at * 4.1) * 0.15;
+			float split = abs(vnoise(at * 0.8 + 0.7 * vnoise(at * 1.9 + 3.0)) - 0.5);
+			ALBEDO *= mix(vec3(0.5, 0.68, 0.78), vec3(0.85, 0.95, 1.0), vnoise(at * 2.2 + 3.0));
+			ALBEDO = mix(ALBEDO, vec3(0.86, 0.93, 0.97), (1.0 - smoothstep(0.004, 0.02, split)) * 0.6 * near);
+			k_snow = smoothstep(0.38, 0.56, lies);
+			ALBEDO = mix(ALBEDO, SNOW, k_snow);
+			ROUGHNESS = 0.35;
+		}
 		if (clay > 0.0) {
 			vec3 own = texture(tex, UV).rgb;
 			k_snow = rocky > 0.0 ? cliff_snow(own) : clay_snow(own);

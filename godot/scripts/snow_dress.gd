@@ -267,7 +267,7 @@ func _put(mesh: Mesh, at: Vector3, ry: float, sc: Vector3, kind: String, mat: Ma
 func _clear_ways(x: float, z: float, r: float) -> bool:
 	if x + r > -YardFence.FX - 0.4 and x - r < YardFence.FX + 0.4 and z + r > YardFence.FZ0 - 0.4 and z - r < YardFence.FZ1 + 0.4:
 		return false   # the fenced yard: its own drifts
-	if Driveway.on_lane(x, z, 6.5 + r) or Driveway.in_layby(x, z, 1.5 + r):
+	if DriveLane.on_lane(x, z, 6.5 + r) or DriveLane.in_layby(x, z, 1.5 + r):
 		return false   # the driveway and the lay-by
 	if Vector2(x - 9.8, z - 17.0).length() < 7.0 + r:
 		return false   # the wagon's bay
@@ -383,7 +383,7 @@ func _deepen_drifts() -> void:
 		i += 1
 		mi.material_override = _mat
 		mi.scale.y *= 1.45 * (1.0 + 0.4 * Winter.amount())   # 2.0: rounder hummocks, so the yard rolls
-		mi.layers = Fire.SNOW_LAYER
+		Fire.put_on(mi, Fire.SNOW_LAYER)
 		mi.create_trimesh_collision()
 		for c in mi.get_children():
 			c.name = mi.name + "_col"

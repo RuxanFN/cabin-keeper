@@ -10,12 +10,13 @@ extends Node3D
 const D := preload("res://data/guests_data.gd")
 const TF := preload("res://data/tripo_faces.gd")
 const HAND_OFF := Vector3(0, -0.255, 0.05)
+const IN_LAP := 1.35                          ## how much larger a treat is in a guest's hands, whose mittens are big (Treats.IN_LAP)
 const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
 const DRIVE_S := 56.0                         ## ...or this early by car (GuestCar: up the road, park, out, up the lane)
 const LANE_WALK := 1.6                        ## m east of the lane's centre they walk up it from the lay-by
 const ING_AVOID := {"onion": "onion", "mushroom": "mushroom", "milk": "dairy", "cream": "dairy"}   ## 1.0 ING[i].avoid
 
-var mgr: Guests                 ## the manager
+var mgr: Node                 ## Guests: the manager
 var data: Dictionary           ## the traveler: key, name, role, likes, look, hello, trait, carry...
 var state := "none"            ## none, knocking, arriving, sitting, fed, asleep
 var seat := 0
@@ -24,7 +25,7 @@ var avoid = null               ## {key, word, dishes} or null
 var knock_at := 0.0
 var next_knock := 0.0
 var approach := false
-var car: GuestCar = null       ## the car they came up in (Driveway.ride), parked in the lay-by all night
+var car: Node3D = null       ## GuestCar: the car they came up in (Driveway.ride), parked in the lay-by all night
 var car_out := false
 var waited := false
 var t_arrive := 0.0            ## 1.0 g.t: counts up from a negative stagger once let in
@@ -396,8 +397,61 @@ static func warm(look: Dictionary) -> void:
 	g.free()
 
 
+## A townsperson under `under`: one built ahead on a thread if there is one (`make_ahead`), else built now, which is 10 ms, a dropped frame.
+static func come(who: Dictionary, under: Node) -> Guest:
+	var k := str(who.look)
+	var g: Guest = _ahead.get(k)
+	if g:
+		_ahead.erase(k)
+		g.data = who
+		under.add_child(g)
+	else:
+		g = Guest.new()
+		g.data = who
+		under.add_child(g)
+		g.build(true)
+	return g
+
+
+static var _ahead := {}      ## str(look) -> a Guest, built and off the tree
+static var _ahead_job := -1
+static var _ahead_new := []  ## what the job hands over: [key, Guest]
+
+## Call it now and then: keeps one of each look built, one at a time on a thread of its own. Not headless: its renderer has only the one.
+static func make_ahead(looks: Array) -> void:
+	if not warmed or DisplayServer.get_name() == "headless":
+		return
+	if _ahead_job != -1:
+		if not Job.done(_ahead_job):
+			return
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+		for e in _ahead_new:
+			_ahead[e[0]] = e[1]
+		_ahead_new = []
+	for look in looks:
+		var k := str(look)
+		if not _ahead.has(k):
+			var out := _ahead_new
+			_ahead_job = Job.start(func() -> void:
+				var g := Guest.new()
+				g.data = {"look": look}
+				g.build(true)
+				out.append([k, g]))
+			return
+
+
 ## Free the kept bare bodies (TownLife leaving with its town).
 static func drop_bare() -> void:
+	if _ahead_job != -1:
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+	for e in _ahead_new:
+		e[1].free()
+	_ahead_new = []
+	for g in _ahead.values():
+		g.free()
+	_ahead.clear()
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
@@ -456,7 +510,7 @@ func _ang_diff(a: float, b: float) -> float:
 ## One frame of walking at `v` m/s (0: come to a stand, or step round after a turn). The snowman hops; `W.ph` counts his hops.
 func gait(W: Dictionary, dt: float, v: float) -> void:
 	if data.get("look", {}).get("costume", "") == "snowman":
-		Visitors.hop_gait(self, W, dt, v)   # port PR 14: no legs, so he hops
+		load("res://scripts/visitors.gd").hop_gait(self, W, dt, v)   # port PR 14: no legs, so he hops
 		return
 	_gaiter().walk(dt, v)
 
@@ -498,6 +552,8 @@ func _gaiter() -> Gait:
 func _process(_dt: float) -> void:
 	if gaiter and gaiter.fresh and not gaiter.in_physics:
 		gaiter.plant()
+	if shawl:
+		GuestQuilt.follow(self)
 
 
 func _physics_process(_dt: float) -> void:
@@ -910,7 +966,7 @@ func approach_door(dt: float) -> void:
 		var k := _door_k()
 		approach = true
 		attach_carry()
-		var drive := get_tree().get_first_node_in_group("driveway") as Driveway
+		var drive := get_tree().get_first_node_in_group("driveway")
 		car = drive.ride(self, knock_at - mgr.now) if drive else null
 		if car:
 			visible = false   # in the car
@@ -930,7 +986,7 @@ func approach_door(dt: float) -> void:
 			_climb_out()
 		else:
 			return   # still on the way, or waiting for the door
-	var slow := 1.0 - mgr.snowed_in() * 0.45
+	var slow: float = 1.0 - mgr.snowed_in() * 0.45
 	var done := path_walk(dt, (1.25 if car else 0.95) * slow)   # brisk from the car: it is a long cold walk up
 	position.y = porch_y(position.z, _ground_y() if car else 0.0)
 	if not done and mgr.now < knock_at + (90.0 if car else 40.0):
@@ -971,7 +1027,7 @@ func _climb_out() -> void:
 	path = car.exit_path(i)
 	var z: float = path[path.size() - 1].z - 1.2
 	while z > 21.5:
-		path.append(Vector3(Driveway.cx(z) + LANE_WALK, 0, z))
+		path.append(Vector3(DriveLane.cx(z) + LANE_WALK, 0, z))
 		z -= 1.5
 	var k := _door_k()
 	path.append_array([Vector3(2.5, 0, 18.6), Vector3(2.46, 0, 12.0), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), _door_at(k)])
@@ -992,10 +1048,10 @@ static func porch_y(z: float, low: float) -> float:
 
 
 func _ground_y() -> float:
-	var drive := get_tree().get_first_node_in_group("driveway") as Driveway
+	var drive := get_tree().get_first_node_in_group("driveway")
 	if drive == null:
 		return 0.0
-	var w := mgr.to_global(position)
+	var w: Vector3 = mgr.to_global(position)
 	return mgr.to_local(Vector3(w.x, drive.ground_y(w.x, w.z), w.z)).y
 
 
@@ -1195,7 +1251,7 @@ func update_needs(dt: float, t: float) -> void:
 			rate *= 0.5
 		if GameState.settings.get("gentle", false):
 			rate *= GENTLE
-		if mgr.frozen:
+		if mgr.frozen or GameState.n.get("clockHeld", false):
 			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
 		needs[k].t -= dt * rate
 		if needs[k].t <= 0.0:
@@ -1372,14 +1428,15 @@ func receive(kind: String, dish = null) -> bool:
 
 
 func _bowl_at(h: float) -> void:   # h: the seat's height
-	plated = Treats.KINDS.has(dish_key)
-	lap = Treats.plate(dish_key, 1) if plated else Hands.clone_item("Item_bowl")
+	var treats: GDScript = load("res://scripts/treats.gd")
+	plated = treats.KINDS.has(dish_key)
+	lap = treats.plate(dish_key, 1) if plated else Hands.clone_item("Item_bowl")
 	if lap == null:
 		return
 	var sy := scale.y
 	var sz := scale.z
 	person.add_child(lap)
-	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz) * (Treats.IN_LAP if plated else 1.0)
+	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz) * (IN_LAP if plated else 1.0)
 	lap.position = Vector3(0, (h + 0.2) / sy, 0.3 / sz)
 	lap_soup = Hands.fill_soup(lap, dish_key)
 	var own := lap.find_child("Spoon", true, false) as Node3D
@@ -1571,7 +1628,7 @@ func _eating(dt: float, t: float) -> void:
 		hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
 		lap.position = Vector3(hand.x * 0.8, hand.y + 0.045 / scale.y, hand.z)   # on top of a Tripo mitten
 		if plated:   # flat on the mitten, so out from the coat
-			lap.position.z += 0.045 * Treats.IN_LAP / scale.z
+			lap.position.z += 0.045 * IN_LAP / scale.z
 		lap.rotation.x = 0.0
 	else:
 		if E.from == null:
@@ -1603,7 +1660,7 @@ func _eating(dt: float, t: float) -> void:
 		if lap_soup:
 			soup_w = lap_soup.to_global(lap_soup.mesh.get_aabb().get_center())   # the surface mesh's origin is not at the bowl: use its centre
 		elif plated:
-			soup_w += upv * 0.025 * Treats.IN_LAP   # the food stands on the china
+			soup_w += upv * 0.025 * IN_LAP   # the food stands on the china
 		var sc: float = seg_.call(0.0, 0.26)   # one loop through the soup, back to where it began: down, across, up
 		var low := soup_w + rgt * (0.012 + 0.012 * cos(sc * TAU)) + fwd * (-0.014 * sin(sc * TAU)) + upv * (0.032 - 0.036 * sin(sc * PI) ** 2)
 		var lips: Vector3 = (head as Node3D).to_global(mouth_off) + fwd * (0.055 * (1.0 - seg_.call(bt0 - 0.07, bt0)) if hot else 0.0)
@@ -2087,10 +2144,13 @@ func _sleeping(dt: float, t: float) -> void:
 		if face.hands == null:
 			face.hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": torso.position.y}
 		var hk := 1.0 - exp(-dt * 1.2)
-		face.hands.L = face.hands.L.lerp(face._want([0.11, 0.69, 0.23], 0.0), hk)
-		face.hands.R = face.hands.R.lerp(face._want([-0.11, 0.69, 0.23], 0.0), hk)
+		var cross: bool = hash(String(data.name)) % 3 == 1 and carry_at != "lap"   # one in three folds their arms over their belly
+		face.hands.L = face.hands.L.lerp(Vector3(-0.07, 0.84, 0.25) if cross else face._want([0.09, 0.72, 0.22], 0.0), hk)
+		face.hands.R = face.hands.R.lerp(Vector3(0.07, 0.80, 0.27) if cross else face._want([-0.09, 0.72, 0.22], 0.0), hk)
+		elbow_side = 0.12   # the elbows hang by their sides: out wide they slept like gorillas (Christian)
 		reach_arm(0, torso.to_global(face.hands.L))
 		reach_arm(1, torso.to_global(face.hands.R))
+		elbow_side = 0.75
 	if doze_k < 0.6:
 		return   # the z's start once they are really asleep
 	z_t -= dt

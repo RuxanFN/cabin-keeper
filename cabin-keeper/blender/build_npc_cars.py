@@ -44,7 +44,9 @@ class Car:
     def outer(s, x, y, z):
         ax = np.abs(x); k = s.k
         d = rmax(k.get('r', .07), s.side(y, z + k.get('crown', .035) * (ax / .8) ** 2), s.plan(y, x), s.sec(x, z))
-        for o, xc, hw, r in s.wings: d = rmin(k.get('blend', .07), d, rmax(r, o(y, z), np.abs(ax - xc) - hw))
+        for o, xc, hw, r in s.wings:   # each wing's end domed, not cut off flat
+            dome = k.get('dome', .15) * np.clip((ax - xc) / hw, -1.2, 1.2) ** 2; yw = y + dome * (ss(y, 1.45, 2.0) - ss(-y, -s.ry + .15, -s.ry + .70))
+            d = rmin(k.get('blend', .07), d, rmax(r, o(yw, z), np.abs(ax - xc) - hw))
         yb = y + k.get('bow', .10) * (ax / .7) ** 2 * np.clip((y - s.ym) / .35, -1, 1)
         d = rmin(.035, d, rmax(k.get('gr', .10), s.gs(yb, z), s.gc(x, z)))
         for sy in (WY, s.ry):   # a rolled lip round each arch
@@ -94,10 +96,10 @@ def grown(o, d):   # an outline, d further out
 def wheel(kind):
     w = .11; X = (1, 0, 0); O = (0, 0, 0)
     ps = [turn('Tyre', O, X, [(-w + .03, .18), (-w + .006, .20), (-w - .006, .255), (-w + .002, .305), (-w + .022, .328), (-.03, .334), (.03, .334), (w - .022, .328), (w - .002, .305), (w + .006, .255), (w - .006, .20), (w - .03, .18)], TRIM, RUBBER, 36, 60)]
-    for k in range(30):   # tread blocks in a herringbone
+    for k in range(46):   # tread blocks in a herringbone
         for sd in (-1, 1):
-            b = k / 30 * math.tau + (.105 if sd > 0 else 0); T = Matrix.Rotation(b, 4, 'X') @ Matrix.Translation((sd * .052, 0, .333)) @ Matrix.Rotation(sd * .45, 4, 'Z')
-            bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.082, .038, .016), verts=bm.verts); bmesh.ops.transform(bm, matrix=T, verts=bm.verts)
+            b = k / 46 * math.tau + (.068 if sd > 0 else 0); T = Matrix.Rotation(b, 4, 'X') @ Matrix.Translation((sd * .046, 0, .3325)) @ Matrix.Rotation(sd * .45, 4, 'Z')
+            bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.080, .024, .010), verts=bm.verts); bmesh.ops.transform(bm, matrix=T, verts=bm.verts)
             me = bpy.data.meshes.new('Tread'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('Tread', me); bpy.context.collection.objects.link(o); me.materials.append(TRIM); ps.append(tint(o, 0x2A292A))
     if kind == 'white': ps.append(turn('Whitewall', O, X, [(w - .002, .207), (w + .005, .215), (w + .0095, .255), (w + .006, .282), (w - .002, .288)], TRIM, 0xEFE9DC, 36, 60))
     if kind == 'thin': ps.append(turn('Whitewall', O, X, [(w - .002, .222), (w + .006, .226), (w + .009, .244), (w - .002, .250)], TRIM, 0xEFE9DC, 36, 60))
@@ -200,9 +202,10 @@ def build(name, **k):
     c.add(turn('Exhaust', (.46, ty + .10, .265), (0, -1, 0), [(-.2, .026), (.13, .026), (.145, .032), (.150, .030), (.145, .023), (.05, .022), (.05, 0)], CHROME, None, 16))
     # bumpers: a fluted bar that wraps the corners, with overriders, and the plate on it
     for sg, ye in ((1, k['nose_y']), (-1, -ty)):
-        w = k.get('bump_w', .90); zb = .43; bh = k.get('bump_h', 1); xs = np.concatenate([[-w - .012, -w], np.linspace(-w + .06, w - .06, 17), [w, w + .012]]); wrap = np.array([-.30, -.12] + [0] * 17 + [-.12, -.30]); at = lambda x: ye + .062 - .075 * (x / w) ** 2
-        p = [(x, sg * (at(x) + h), zb) for x, h in zip(xs, wrap)]; n = [(np.sign(x) * (.95 if h < -.2 else .7 if h else .15 * abs(x) / w), sg * (.25 if h < -.2 else .7 if h else 1), 0) for x, h in zip(xs, wrap)]
-        c.add(sweep('Bumper', p, n, [(u * bh, v) for u, v in ((-.066, -.018), (-.068, .004), (-.052, .022), (-.022, .026), (0, .019), (.022, .026), (.052, .022), (.068, .004), (.066, -.018))], CHROME, deg=35))
+        w = k.get('bump_w', .90); zb = .43; bh = k.get('bump_h', 1); at = lambda x: ye + .062 - .075 * (x / w) ** 2; rc = .13; turn_ = np.linspace(0, math.pi / 2, 7)   # round the corners, then back along the flanks
+        half = [(x, at(x), .15 * x / w, 1) for x in np.linspace(0, w - rc, 8)[1:]] + [(w - rc + rc * math.sin(a), at(w - rc) - rc + rc * math.cos(a), math.sin(a), math.cos(a) + .05) for a in turn_[1:]] + [(w, at(w - rc) - rc - .14, 1, .05)]
+        run = [(-x, y, -u, v) for x, y, u, v in reversed(half)] + [(0, at(0), 0, 1)] + half; p = [(x, sg * y, zb) for x, y, _, _ in run]; n = [(u, sg * v, 0) for _, _, u, v in run]
+        c.add(sweep('Bumper', p, n, [(u * bh, v) for u, v in ((-.052, -.018), (-.058, .000), (-.051, .018), (-.034, .032), (-.012, .038), (.012, .038), (.034, .032), (.051, .018), (.058, .000), (.052, -.018))], CHROME, deg=35))
         for x in (-.37, .37): c.add(bar('Overrider', (.055, .062, .205 * bh), Vector((x, sg * (at(x) + .022), zb + .012)), CHROME, None, .024), bar('Iron', (.05, .16, .05), Vector((x, sg * (at(x) - .09), zb)), TRIM, DARK, .01))
         yp = sg * (ye + .092); zp = zb - .012; R = Matrix.Rotation(math.pi / 2, 4, 'X') if sg < 0 else Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')
         c.add(bar('Plate', (.36, .010, .125), Vector((0, yp, zp)), TRIM, PLATE, .004), bar('PlateRim', (.38, .008, .145), Vector((0, yp - sg * .003, zp)), CHROME, None, .004),

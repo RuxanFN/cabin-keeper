@@ -12,6 +12,9 @@ const ctx = {};
 vm.runInNewContext(lines.slice(a, b + 1).join('\n').replace('const DECOR = ', 'globalThis.v = '), ctx);
 const pats = lines.find(l => l.startsWith('const DECOR_PATS = ')).replace('const DECOR_PATS = ', 'globalThis.p = ').replace(/;$/, '');
 vm.runInNewContext(pats, ctx);
+// what 1.0 repaints and the clay furniture (clay_inside.glb) does not have; check_decor.gd names them
+const GONE = { fabric: ['seat_arm:Cushion', 'ThrowStripe'], cab: ['Beam', 'WoodLight'], soft: ['RugE', 'Runner'] };
+for (const c of ctx.v) for (const o of c.opts) for (const k of GONE[c.key] ?? []) if (o.cols) delete o.cols[k];
 const json = v => JSON.stringify(v, (k, x) => Object.prototype.toString.call(x) === '[object RegExp]' ? x.source : x, '\t');
 const out = `class_name DecorData
 extends RefCounted

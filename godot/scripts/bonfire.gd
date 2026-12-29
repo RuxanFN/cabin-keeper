@@ -5,7 +5,7 @@ extends Node3D
 ## Add under the Inn node. Warming is read by the fire PR's body temperature through `near()`.
 
 const AT := Vector3(5.9, 0, -5.9)
-const LIB := preload("res://assets/models/props.gltf")
+const LIB := preload("res://assets/models/clay_stones.glb")
 const CAP := preload("res://assets/models/seat_snow.glb")   ## the night's snow on a seat (blender/build_seat_snow.py)
 const SEAT_TOP := 0.422
 const DUSTING := 0.16   ## of the cap's depth, as the night starts
@@ -35,7 +35,7 @@ func _ready() -> void:
 	for i in 3:
 		var cap := CAP.instantiate() as Node3D
 		cap.name = "SeatCap%d" % i
-		var a := deg_to_rad(120.0 + i * 120.0)   # build_props.py's PitSeat0..2
+		var a := deg_to_rad(120.0 + i * 120.0)   # build_clay_outside.py's PitSeat0..2
 		cap.position = Vector3(cos(a) * 1.5, SEAT_TOP, -sin(a) * 1.5)
 		cap.rotation.y = i * 2.3
 		add_child(cap)
@@ -81,7 +81,9 @@ func _ready() -> void:
 	u.radius = 2.3
 	u.pick_radius = 0.9
 	u.label = _label
-	u.used.connect(func(_p): light_it())
+	u.used.connect(func(p):
+		if not GameState.n.get("pit", false):
+			LogToss.throw(p.hands, func(): return global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), light_it))
 	add_child(u)
 	OutsideProps.settle(self)   # onto the yard terrain, not hovering over it
 

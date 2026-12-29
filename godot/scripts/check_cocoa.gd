@@ -4,7 +4,7 @@ extends Node
 ## fetch the quilt from the chest and tuck it round a real guest (the draped cloth appears on the torso). Each is held in the
 ## mittens and named on the hotbar. Called by main.gd after the cooking check; run() returns "" or why it failed.
 
-const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar data := {\"name\": \"Stub\", \"key\": \"stub\"}\nvar cocoa := false\nvar cookie := false\nvar shawl := false\nvar got := []\nfunc pending() -> Array:\n\treturn [\"cocoa\", \"sweet\"]\nfunc say(_t, _d = 3.4) -> void:\n\tpass\nfunc receive(kind, dish = null) -> bool:\n\tgot.append([kind, dish])\n\tif kind == \"cocoa\":\n\t\tcocoa = true\n\tif kind == \"cookie\":\n\t\tcookie = true\n\treturn true\n"
+const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar seat := -1\nvar data := {\"name\": \"Stub\", \"key\": \"stub\"}\nvar cocoa := false\nvar cookie := false\nvar shawl := false\nvar got := []\nfunc pending() -> Array:\n\treturn [\"cocoa\", \"sweet\"]\nfunc say(_t, _d = 3.4) -> void:\n\tpass\nfunc receive(kind, dish = null) -> bool:\n\tgot.append([kind, dish])\n\tif kind == \"cocoa\":\n\t\tcocoa = true\n\tif kind == \"cookie\":\n\t\tcookie = true\n\treturn true\n"
 
 var _player: Node3D
 var _inn: Node3D
@@ -299,6 +299,7 @@ func _run(host: Node) -> String:
 	_inn.get_parent().add_child(gs)
 	var g := gs.add_guest(gs.generic_guest(), 1)
 	g.state = "sitting"
+	g.pose_sit(true)
 	g.needs = {"cold": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
 	_stand(Cocoa.CHEST_AT + Vector3(0, 0, -1.0))
 	bad = _use(_c.chest_use, "E: take a quilt and scarf")
@@ -322,12 +323,20 @@ func _run(host: Node) -> String:
 	bad = _use(qu, "E: tuck the quilt around")
 	if bad != "":
 		return bad
-	var sh = g.get_meta("shawl_mesh") if g.has_meta("shawl_mesh") else null
-	if not g.shawl or n.blanket or sh == null or sh.get_parent() != g.torso:
-		return "the quilt did not go round the guest (shawl=%s, blanket=%s, mesh=%s)" % [g.shawl, n.blanket, sh]
+	await _frames(2)
+	var sh = g.get_meta("lap_quilt") if g.has_meta("lap_quilt") else null
+	if not g.shawl or n.blanket or sh == null or not sh.visible or not g.torso.find_children("GuestQuilt*", "MeshInstance3D", true, false).is_empty():
+		return "the quilt is not over the guest's knees, and only there (shawl=%s, blanket=%s, mesh=%s)" % [g.shawl, n.blanket, sh]
 	var bb: AABB = sh.mesh.get_aabb()
-	if bb.size.y < 0.3 or bb.size.y > 0.9 or bb.size.x < 0.2 or bb.size.x > 1.6 or not bb.size.is_finite():
+	if bb.size.y < 0.1 or bb.size.y > 0.6 or bb.size.x < 0.2 or bb.size.x > 1.6 or not bb.size.is_finite():
 		return "the draped quilt is %s big" % bb.size
+	g.lying = true
+	g.state = "asleep"
+	await _frames(2)
+	if sh.visible:
+		return "the guest carries the quilt on their lap to bed"
+	g.lying = false
+	g.state = "sitting"
 	if g.pending().has("cold"):
 		return "the guest is still cold after the quilt"
 	n["blanket"] = true

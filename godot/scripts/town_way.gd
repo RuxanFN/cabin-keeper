@@ -173,6 +173,8 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("level", 2.2 * f)
 	if _fire_light:
 		_fire_light.light_energy = lerpf(2.0, 5.0, _dusk) * f
+		var cam := get_viewport().get_camera_3d()   # faded out by then (distance_fade_shadow), its shadow map was drawn all the same: 180 draw calls from Main Street
+		_fire_light.shadow_enabled = cam != null and cam.global_position.distance_to(_fire_light.global_position) < _fire_light.distance_fade_shadow + _fire_light.distance_fade_length
 		_seat_light.light_energy = lerpf(0.3, 0.9, _dusk) * f
 
 

@@ -6,6 +6,8 @@ extends Node
 ## Nothing slow may run here while a picture is up: what the loading screen needs is loaded and drawn once, unseen, after the splash.
 
 const IDLE_FPS := 20
+const CUT := 120 / 30.0       ## splash.gd
+const ROOM := Vector2(0.12, 0.9)   ## seconds of splash.wav with only the room in them
 const VIEW := "res://scripts/loading_view.gd"
 
 var _link := StreamPeerTCP.new()
@@ -15,8 +17,10 @@ var _splash: Control
 var _load: Control            ## loading_view.gd
 var _dark: ColorRect
 var _sound: AudioStreamPlayer
+var _hush: AudioStreamPlayer  ## the room's sound, until the splash's own begins
 var _goal := 0.0
 var _fade := 1.0              ## the splash, going
+var _cut := false             ## the last frame has come
 var _landing := 0.0           ## seconds it takes to go; 0: not yet
 var _warmed := false
 var _met := false
@@ -105,6 +109,13 @@ func _process(_dt: float) -> void:
 	_last = now
 	if _part == "splash":
 		Boot.advance()
+		if _hush and not Boot.looping and Boot.time > 0.0:   # the round that goes on to the end
+			_sound.play(Boot.time)
+			_hush.queue_free()
+			_hush = null
+		if Boot.time >= CUT and not _cut:
+			_cut = true
+			_say("cut")
 		if _landing > 0.0:
 			_fade = maxf(0.0, _fade - dt / _landing)
 		_splash.queue_redraw()
@@ -129,10 +140,14 @@ func _do(msg: Variant) -> void:
 				_win.visible = msg.shown
 		"splash":
 			_play(msg.volume)
+		"go":
+			Boot.go()
 		"land":
 			_landing = msg.secs
 			if msg.quick:
-				create_tween().tween_property(_sound, "volume_db", -60.0, 0.4)
+				for p in [_sound, _hush]:
+					if p:
+						create_tween().tween_property(p, "volume_db", -60.0, 0.4)
 		"warm":
 			_warm()
 		"loading":
@@ -157,15 +172,27 @@ func _play(volume: float) -> void:
 		await get_tree().process_frame
 		smooth = smooth + 1 if Time.get_ticks_usec() - was < 15000 else 0
 	_part = "splash"
+	Boot.looping = true
 	Boot.play()
 	_sound.volume_db = volume
-	_sound.play()
+	_hush = AudioStreamPlayer.new()   # the room, round and round with the picture
+	var room: AudioStreamWAV = _sound.stream.duplicate()
+	room.loop_mode = AudioStreamWAV.LOOP_PINGPONG
+	room.loop_begin = int(ROOM.x * room.mix_rate)
+	room.loop_end = int(ROOM.y * room.mix_rate)
+	_hush.stream = room
+	_hush.volume_db = volume
+	add_child(_hush)
+	_hush.play()
 	_say("up")
 
 
 func _splash_over() -> void:
 	_idle()
 	_splash.queue_free()
+	if _hush:   # skipped before it began
+		_hush.queue_free()
+		_hush = null
 	Boot.finish()
 	_report("splash")
 	_say("gone")

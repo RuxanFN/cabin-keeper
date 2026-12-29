@@ -224,6 +224,9 @@ func flip_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_squared_to(global_position) > 6400.0:
+		return   # nobody within 80 m to see it
 	_place_sleeves(dt)
 	_lean(dt)
 	_hint()
@@ -238,9 +241,7 @@ func _process(dt: float) -> void:
 
 func _build_shelf() -> void:
 	var lib := MODEL.instantiate()
-	shelf = lib.get_node("VinylShelf")
-	shelf.owner = null
-	lib.remove_child(shelf)
+	shelf = InnDress.bit("VinylShelf")
 	shelf.position = AT
 	add_child(shelf)
 	for i in _titles.size():

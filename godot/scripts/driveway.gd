@@ -1,34 +1,21 @@
 class_name Driveway
-extends Node3D
+extends DriveLane
 ## 2.0: the lane from the mountain road up to the yard gate, and everything along it (Kevin, 2026-12-11, "do everything").
 ## The lane itself is in inn_yard.glb (build_inn_yard.py): from z ZA it swings BEND metres west and back to the road, so
 ## the cabin hides behind the pines on the bend's inside until you round it. `cx(z)` is that curve; the forest, drifts, snow
 ## dress, the autopilot and this node all follow it. Along it (models from driveway.glb, build_driveway.py):
 ## - lantern posts about 7 m apart, alternating sides, lit at dusk like the town's lamps (LAMP_ON_BELOW);
 ## - orange-tipped plow markers on both banks every 6 m;
-## - the MOUNTAIN INN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
+## - the ADA'S CABIN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
 ##   lamp on its crossbar lighting the board at dusk;
 ## - the mailbox (clay_yard.glb Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
 ##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;
-## - a lean-to woodshed beside the wagon's bay, a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
+## - a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
 ## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
 ## - a deer's line of hoof prints across the lane each dawn (SnowTrails, seeded by the night);
 ## - DriveSnow: the lane fills in on snowy nights and the wagon or the shovel clears it.
 ## Add under the mountain inn's root (world coordinates; the inn sits at the origin).
 
-const DX := 3.0               ## lane centre at the gate and the road (build_inn_yard.py DX)
-const DW := 5.5               ## lane width
-const Z0 := 12.5              ## the lane runs from the gate...
-const Z1 := 52.0              ## ...to the road
-const ZA := 20.0              ## the bend starts here...
-const ZB := 52.0              ## ...and is straight again here
-const BEND := -6.0            ## how far west it swings at its middle
-const LAYBY := [40.5, 50.0, 4.6]   ## the guests' pull-off east of the lane: z from, z to, depth (three cars nosed in: GuestCar)
-const BAY_OPEN := 26.0        ## the east bank is open from the gate to here (the wagon's bay; build_inn_yard.py BAY + 8.5)
-const PATH := [Vector2(2.4, 19.0), Vector2(2.4, 11.75)]   ## straight out from the gate, down the lane
-## Pines on the bend's inside that screen the cabin from the road end (Forest plants them with its own): [x, z, scale]
-## (three stand right on the sightline from the road end to the porch, at the berm's outer foot)
-const SCREEN := [[3.6, 31.5, 1.15], [5.2, 35.0, 1.3], [1.85, 33.6, 1.15], [1.9, 36.2, 1.2], [2.1, 38.0, 1.1], [5.4, 27.8, 0.95], [7.0, 32.2, 1.1]]
 const LIB := preload("res://assets/models/driveway.glb")
 const LAMP_COL := Color(1.0, 0.72, 0.42)
 const LAMP_ON_BELOW := 0.12   ## lamp.gd ON_BELOW: the sun's height under which lamps are lit
@@ -55,28 +42,6 @@ var _src: Node
 var _lit := -1
 
 
-## Where the lane's centre is at z (the bend: a sin² swell, so it leaves the gate and meets the road straight).
-static func cx(z: float) -> float:
-	var t := clampf((z - ZA) / (ZB - ZA), 0.0, 1.0)
-	return DX + BEND * pow(sin(PI * t), 2.0)
-
-
-## The lane's heading at z, as a yaw (0 runs along +Z).
-static func yaw_at(z: float) -> float:
-	return atan2(cx(z + 0.5) - cx(z - 0.5), 1.0)
-
-
-## Is (x, z) on the lane or within `margin` of its centre line? From the gate on out, along the road too (it runs on at DX).
-static func on_lane(x: float, z: float, margin: float) -> bool:
-	return z > 4.0 and absf(x - cx(clampf(z, Z0, Z1))) < margin
-
-
-## Is (x, z) in the lay-by (plus `margin`)?
-static func in_layby(x: float, z: float, margin := 0.0) -> bool:
-	var e := cx(z) + DW / 2.0
-	return z > LAYBY[0] - margin and z < LAYBY[1] + margin and x > e - margin and x < e + LAYBY[2] + margin
-
-
 func _ready() -> void:
 	name = "Driveway"
 	add_to_group("driveway")
@@ -89,7 +54,6 @@ func _ready() -> void:
 	_markers()
 	_sign()
 	_mailbox()
-	_leanto()
 	_rowans()
 	_stones()
 	_hoof_line(int(GameState.g.get("night", 1)))
@@ -180,7 +144,7 @@ func _lanterns() -> void:
 		light.shadow_enabled = false
 		var at := n.find_child("LightAt", true, false) as Node3D
 		(at if at else n).add_child(light)
-		_hang(n, Vector3(-0.56, 1.88, 0), ["LBail", "LBase", "LCandle", "LCap", "LCorner", "LFlame", "LPane", "LightAt"], {"length": 0.26, "damp": 0.5, "air": 0.22, "free": 0.3})
+		_hang(n, Vector3(-0.56, 1.88, 0), ["Lamp", "LightAt"], {"length": 0.26, "damp": 0.5, "air": 0.22, "free": 0.3})
 		lamps.append({"light": light, "mats": _glow_mats(n, "LampGlass") + _glow_mats(n, "LuminFlame")})
 
 
@@ -251,21 +215,6 @@ func _mailbox() -> void:
 	u.label = func(): return "E: check the mail" if has_mail() else "E: look in the mailbox"
 	u.used.connect(func(_p): read_mail())
 	mailbox.add_child(u)
-
-
-func _leanto() -> void:
-	var n := _put("Drive_leanto", 11.6, 17.4, -PI / 2.0, 0.04)   # open side to the bay
-	if n == null:
-		return
-	var b := StaticBody3D.new()
-	var c := CollisionShape3D.new()
-	var s := BoxShape3D.new()
-	s.size = Vector3(1.3, 1.8, 2.75)
-	c.shape = s
-	b.add_child(c)
-	b.position = Vector3(11.6, n.global_position.y + 0.9, 17.4)
-	add_child(b)
-	_post(n.to_global(Vector3(1.75, 0, -0.9)), 0.22, 0.5)   # the chopping stump
 
 
 func _rowans() -> void:
@@ -396,7 +345,7 @@ func take_mail() -> Array:
 		"coins":
 			return [m.from, [m.text], 4, ""]
 		"stock":
-			GameState.g["stock"] = int(GameState.g.get("stock", 0)) + 2
+			Pantry.add(2)
 			return [m.from, [m.text], 0, "A parcel came with it: two more baskets for the pantry."]
 	GameState.g.postcards.append({"from": m.from, "night": int(GameState.g.night)})
 	return [m.from, [m.text], 0, "A postcard came with it. You tuck it into your notebook."]
@@ -529,7 +478,7 @@ func _check_mail() -> String:
 	g.mail = []
 	for gift in MorningTally.LETTER_GIFTS:
 		g.mail.append({"from": "Hollis", "text": gift, "gift": gift})
-	var stock := int(g.stock)
+	var stock := Pantry.of("potato")
 	var cards: int = g.postcards.size()
 	var got: Array = []
 	while has_mail() and got.size() < 9:
@@ -537,7 +486,7 @@ func _check_mail() -> String:
 	var bad := ""
 	if got.size() != 4 or got[0][1] != ["coins"] or got[0][2] != 4 or got[3][0] != MAIL[1][0]:
 		bad = "the mailbox gave %s" % [got]
-	elif int(g.stock) != stock + 2 or g.postcards.size() != cards + 1:
+	elif Pantry.of("potato") != stock + 2 or g.postcards.size() != cards + 1:
 		bad = "a letter's parcel or postcard went missing"
 	g.clear()
 	g.merge(keep)

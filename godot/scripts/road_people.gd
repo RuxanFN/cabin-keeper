@@ -238,7 +238,7 @@ func _hill_mesh() -> void:
 	var mi = MeshInstance3D.new()
 	mi.name = "SledHill"
 	mi.mesh = st.commit()
-	mi.material_override = road.scatter._ground_mat
+	mi.mesh.surface_set_material(0, road.scatter._ground_mat)   # the ground's own snow (SnowLook, SnowTrails): an override kept it out of both
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	hill.node = mi
@@ -246,11 +246,15 @@ func _hill_mesh() -> void:
 
 # ------------------------------------------------------------------------------------------------------------- spawning
 
-func _person(look: Dictionary, kid: bool) -> Dictionary:
-	var g := Guest.new()
+## `g`: one already built on a thread (fair_people.gd).
+func _person(look: Dictionary, kid: bool, g: Guest = null) -> Dictionary:
+	var made := g != null
+	if not made:
+		g = Guest.new()
 	g.data = {"look": look, "key": "road", "name": ""}
 	add_child(g)
-	g.build(true)
+	if not made:
+		g.build(true)
 	g.remove_from_group("guests")   # a body, not a guest: no seat, needs or patience
 	if kid:
 		g.scale = Vector3.ONE * KID

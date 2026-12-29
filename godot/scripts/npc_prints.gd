@@ -16,6 +16,7 @@ const PADS := {   ## [centre x, centre z, half-width, half-length, sides, depth 
 	"paw": [[0, .04, .085, .07, 9], [-.085, -.06, .024, .028, 6], [-.045, -.088, .025, .03, 6], [0, -.098, .026, .031, 6],
 		[.045, -.088, .025, .03, 6], [.085, -.06, .024, .028, 6], [-.05, -.135, .008, .014, 5, .7], [0, -.148, .008, .014, 5, .7],
 		[.05, -.135, .008, .014, 5, .7]],
+	"cat": [[0, .022, .037, .032, 9], [-.044, -.014, .017, .021, 6], [-.016, -.042, .017, .022, 6], [.016, -.042, .017, .022, 6], [.044, -.014, .017, .021, 6]],   ## Biscuit's (lost_cat.gd): twice hers, so its toes show in the snow map (2.5 cm a texel)
 	"yeti": [[0, .085, .1, .125, 12], [0, -.06, .112, .09, 12, .85], [-.085, -.16, .027, .036, 7], [-.044, -.182, .025, .034, 7],
 		[0, -.186, .026, .034, 7], [.044, -.18, .026, .035, 7], [.088, -.158, .028, .038, 7]],
 	"hoof": [[-.024, -.01, .02, .05, 7], [.024, -.01, .02, .05, 7], [-.034, .07, .009, .011, 5, .6], [.034, .07, .009, .011, 5, .6]],
@@ -232,12 +233,13 @@ func _under_ceiling(x: float, z: float, base: float, skip: Array[RID]) -> bool:
 	return under_ceiling(get_world_3d(), Vector3(x, base + 0.3, z), skip)
 
 
-const SHOP_GD := preload("res://scripts/shop.gd")
+const SHOP := "res://scripts/shop.gd"
+static var deep := Callable()   ## is a point down in the mine? CrystalMine sets it while there is one
 
 
 static func _on_shop(n: Node) -> bool:
 	while n:
-		if n.get_script() == SHOP_GD:
+		if n.get_script() and n.get_script().resource_path == SHOP:
 			return true
 		n = n.get_parent()
 	return false
@@ -245,7 +247,7 @@ static func _on_shop(n: Node) -> bool:
 
 ## Is `from` under a building's ceiling (a shop, the post office, the diner)? `porch` false: a porch roof does not count.
 static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porch := true) -> bool:
-	if CrystalMine.deep(from):   # 27 m of mountain
+	if deep.is_valid() and deep.call(from):   # 27 m of mountain
 		return true
 	for i in 4:
 		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 9.5)   # the church's vault crowns 9.8 m over its floor

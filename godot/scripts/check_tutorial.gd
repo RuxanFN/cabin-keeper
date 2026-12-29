@@ -97,7 +97,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	tut.replay()
 	guest.state = "none"
 	await _frames(3)
-	if tut.view == null or tut.view.rows.size() != 4 or tut.view.cur != 0 or int(g.stock) != int(GameState.fresh_game().stock):
+	if tut.view == null or tut.view.rows.size() != 4 or tut.view.cur != 0 or g.pantry != Pantry.FULL:
 		return "tutorial: replayed it shows %s" % [tut.view]
 	await _tap_t(1.0)
 	if not g.tutDone or GameState.tut_active() or tut.view != null:
@@ -107,6 +107,28 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 			return "tutorial: skip left lesson %s unlearned" % L.key
 	if gs.guests[0].knock_at == INF:
 		return "tutorial: skip left the first guest waiting forever"
+	# the ice-fishing list: only while Halvard's pick is out, resting when it is all that is left and he is not here
+	g.learned = {"bed": true, "warm": true, "wood": true}
+	var pond := Pond.new()   # this test's inn has none of its own
+	inn.add_child(pond)
+	g.icePick = "lent"
+	await _frames(3)
+	if tut.view == null or tut.view.key != "ice" or tut.view.rows.size() != 8 or tut.view.cur != 0 or tut.view.rows[0].text != "Break the ice 0/3":
+		return "tutorial: with the ice pick lent it shows %s" % [tut.view]
+	g.ice = 3
+	g.hasRod = true
+	await _frames(3)
+	if tut.view.cur != 2:
+		return "tutorial: ice open and rod in hand, the list is at %s" % [tut.view]
+	g.fish.total = 1
+	await _frames(3)
+	if tut.view != null and tut.view.key == "ice":
+		return "tutorial: the ice list stays up with Halvard gone (%s)" % [tut.view]
+	g.icePick = "back"
+	await _frames(4)
+	if not g.learned.get("ice", false):
+		return "tutorial: the pick given back does not end the ice list"
+	pond.queue_free()
 	# a guest wish is walked through once
 	g.night = 2
 	g.learned = {}

@@ -4,7 +4,7 @@ extends Node
 ## seated guest who wants to meet her sets her down beside them and ticks the "cat" wish; a kitten is petted and named.
 ## Called by main.gd before the guests check; run() returns "" or why it failed.
 
-const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar lying := false\nvar pet_near := false\nvar data := {\"name\": \"Stub\"}\nvar done := []\nvar knock_at := INF\nfunc pending() -> Array:\n\treturn [] if done.has(\"cat\") else [\"cat\"]\nfunc need_done(k, _q := false) -> bool:\n\tdone.append(k)\n\treturn true\n"
+const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar seat := -1\nvar lying := false\nvar pet_near := false\nvar data := {\"name\": \"Stub\"}\nvar done := []\nvar knock_at := INF\nfunc pending() -> Array:\n\treturn [] if done.has(\"cat\") else [\"cat\"]\nfunc need_done(k, _q := false) -> bool:\n\tdone.append(k)\n\treturn true\n"
 
 var _player: Node3D
 var _inn: Node3D
@@ -207,7 +207,140 @@ func _games() -> String:
 	return ""
 
 
+## Her clay basket: she hops in, sleeps, and lies on its cushion, not in it or over it.
+func _basket() -> String:
+	var up: Dictionary = GameState.g.up.duplicate()
+	GameState.g.up["catbed"] = 1
+	_inn.dress.refresh()
+	_player.global_position = _inn.to_global(Vector3(1.5, 0.05, 1.8))
+	await _frames(3)
+	var s: Dictionary = _cat.spots().catbed
+	if absf(_top_under(s.p) - s.p.y) > .05:
+		return "she lies at %.3f in her basket, and its cushion is at %.3f" % [s.p.y, _top_under(s.p)]
+	if not _cat.is_free(s.approach.x, s.approach.z, .12):
+		return "there is no floor to hop from before her basket"
+	_cat.act = ""
+	_cat.pose = "sit"
+	_cat.energy = .1
+	_cat.go_to("catbed")
+	if not await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty() and _cat.pose == "sleep", 30.0) or _cat.position.distance_to(s.p) > .12:
+		return "she never fell asleep in her basket (at %s, %s)" % [_cat.position, _cat.pose]
+	GameState.g.up = up
+	_inn.dress.refresh()
+	_cat.position = Vector3(.6, 0, .5)
+	_cat.spot = "floor"
+	_cat.pose = "sit"
+	_cat.act = ""
+	return ""
+
+
+## How high the drawn furniture reaches under her at `p`, in the inn's space.
+func _top_under(p: Vector3) -> float:
+	var best := 0.0
+	for m: MeshInstance3D in _inn.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.is_visible_in_tree() or _cat.is_ancestor_of(m):
+			continue
+		var t := _inn.global_transform.affine_inverse() * m.global_transform
+		if not (t * m.get_aabb()).grow(.01).intersects(AABB(p + Vector3(-.1, -.4, -.1), Vector3(.2, .6, .2))):
+			continue
+		var inv := t.affine_inverse()
+		var f := m.mesh.get_faces()
+		for o: Vector3 in [Vector3.ZERO, Vector3(.09, 0, 0), Vector3(-.09, 0, 0), Vector3(0, 0, .09), Vector3(0, 0, -.09)]:
+			var from := inv * (p + o + Vector3(0, .15, 0))
+			var dir := (inv.basis * Vector3.DOWN).normalized()
+			for i in range(0, f.size(), 3):
+				var hit = Geometry3D.ray_intersects_triangle(from, dir, f[i], f[i + 1], f[i + 2])
+				if hit != null:
+					best = maxf(best, (t * (hit as Vector3)).y)
+	return best
+
+
 ## A stand-in guest at `at` in the cabin, who wants to meet her.
+## 2.0: a nap in each new place, a gift from her teeth to the dish, and a ride on your shoulder.
+func _more() -> String:
+	var up: Dictionary = GameState.g.get("up", {}).duplicate()
+	var beds: Array = ["chair", "cot", "wool"]
+	if GameState.has_up("quilts"):
+		beds.append("quilts")
+	for k in beds:
+		_cat.act = ""
+		_cat.next_ = ""
+		_cat.energy = .5
+		_cat.go_to(k)
+		_cat.max_sp = 1.6
+		var goal: Vector3 = _cat.spots()[k].p
+		if not await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty() and _cat.position.distance_to(goal) < .1, 25.0):
+			return "she never got up on the %s (at %s, wanted %s)" % [k, _cat.position, goal]
+		if not await _until(func(): return _cat.pose == "sleep", 8.0):
+			return "she does not lie down on the %s (%s, act '%s')" % [k, _cat.pose, _cat.act]
+	GameState.g.up = up
+	# a guest wants the armchair: she leaves it to them, and does not pick it again
+	_cat.position = _cat.spots().chair.p
+	_cat.spot = "chair"
+	_cat.path = []
+	_cat.act = ""
+	_cat.pose = "sit"
+	_cat.timer = 99.0
+	var who := _stub(get_tree().root, Vector3(1.19, 0, -.69))
+	who.state = "arriving"
+	who.set("seat", 0)
+	if float(_cat.spots().chair.w) > 0.0:
+		return "she still wants the armchair with a guest on the way to it"
+	if not await _until(func(): return _cat.spot != "chair" and _cat.position.y < .1, 12.0):
+		return "she keeps the armchair from a guest (on %s)" % _cat.spot
+	who.free()
+	# a gift: in her teeth, down at your feet, picked up, in the dish for good
+	_stand_by(Vector3(1.0, 0, .8))
+	await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty(), 10.0)
+	GameState.g.catGifts = []
+	GameState.g.trust = .5
+	for k in ["catFind", "catFound"]:
+		GameState.n.erase(k)
+	if not _cat.brings_find(100.0) or _cat.gift.st != "mouth":
+		return "she brought nothing"
+	_cat.gift.bring("button")
+	GameState.n.catFindT = GameState.n.get("time", 0.0)
+	if not await _until(func(): return _cat.gift.st == "floor", 15.0):
+		return "she never put the button down (at %s, path %d)" % [_cat.position, _cat.path.size()]
+	if _cat.gift._usable.label.call() != "E: pick up a big blue button":
+		return "the button on the floor says '%s'" % _cat.gift._usable.label.call()
+	_cat.gift.take()
+	if GameState.g.catGifts != ["button"] or _cat.gift._dish == null or "button" in CatGift.choices():
+		return "the button is not in the dish: %s" % [GameState.g.catGifts]
+	var coins := int(GameState.g.coins)
+	_cat.gift.bring("coin")
+	_cat.gift.drop()
+	_cat.gift.take()
+	if int(GameState.g.coins) <= coins or GameState.g.catGifts.size() != 1:
+		return "the coin she found was not worth anything"
+	for k in CatGift.ALL.keys() + ["dish"]:
+		var m := CatGift.model(k)
+		if m == null:
+			return "there is no model of the gift '%s'" % k
+		m.free()
+	# up on your shoulder: she goes where you go, your hands are free, G puts her down
+	var free = GameState.n.get("handsFree", false)
+	_cat.pick_up()
+	var g := InputEventKey.new()
+	g.physical_keycode = KEY_G
+	g.pressed = true
+	_cat._input(g)
+	await _frames(3)
+	if not _cat.perched or not _cat.carried or Hands.cat_in_arms() != null or GameState.n.get("handsFree", false) != free:
+		return "G did not put her on your shoulder with your hands free"
+	if not _cat._arms.is_empty():
+		return "she is on your shoulder and your arms still hold her"
+	_player.global_position += Vector3(.5, 0, .3)
+	await _frames(20)
+	if _cat.global_position.distance_to(_player.cam.global_position) > .9 or _cat.pose != "perch" or not _cat.path.is_empty():
+		return "she does not ride along (%.2f m off, %s)" % [_cat.global_position.distance_to(_player.cam.global_position), _cat.pose]
+	_cat._input(g)
+	await _frames(3)
+	if _cat.carried or _cat.perched or _cat.position.y > .05 or _cat.top_level or _cat.rig.root.scale != Vector3.ONE:
+		return "G did not let her down (y %.2f)" % _cat.position.y
+	return ""
+
+
 func _stub(host: Node, at: Vector3) -> Node3D:
 	var gs := GDScript.new()
 	gs.source_code = GUEST_SRC
@@ -349,6 +482,9 @@ func _run(host: Node) -> String:
 	var minds := await _minds(host)
 	if minds != "":
 		return minds
+	var more := await _more()
+	if more != "":
+		return more
 	var games := await _games()
 	if games != "":
 		return games
@@ -413,6 +549,9 @@ func _run(host: Node) -> String:
 	GameState.n["sel"] = had[1]
 	GameState.n["handsFree"] = had[2]
 	await _frames(3)
+	var basket := await _basket()
+	if basket != "":
+		return basket
 	# ---- a kitten
 	GameState.g.kittens = 1
 	_cat.sync_kittens()

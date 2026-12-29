@@ -173,7 +173,7 @@ func go_home() -> void:
 
 
 func _steer(dt: float, lake: Lake) -> void:
-	var fishing := village.pond.fishing.on
+	var fishing: bool = village.pond.fishing.on
 	var want := Vector2.ZERO
 	if aboard and not fishing and not GameState.ui_open:
 		want = Input.get_vector("left", "right", "forward", "back") * Vector2(1, -1) if auto == Vector2.INF else auto

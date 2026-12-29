@@ -7,13 +7,13 @@ extends Node3D
 
 const SKILLET_AT := Vector3(-0.25, 0.135, -2.17)
 const FORK_AT := Vector3(1.30, 0.135, -2.17)
-const BREAD_AT := Vector3(-3.13, 0.86, -2.47)
+const BREAD_AT := InnDress.BREAD_AT
 const BOWL_AT := Vector3(-3.13, 0.882, -2.405)   ## where the dough rises, clear of the rolling pin
-const PIE_AT := Vector3(-3.55, 0.86, -2.25)
-const COFFEE_AT := Vector3(-3.70, 0.86, -2.70)
+const PIE_AT := InnDress.PIE_AT
+const COFFEE_AT := InnDress.COFFEE_AT
 const RISE := 25.0            ## seconds for the dough to rise by a going fire
 const IN_HAND := 1.0          ## a plate's size in your hands (held things are near the eye)
-const IN_LAP := 1.35          ## and in a guest's, whose mittens are big
+const IN_LAP := Guest.IN_LAP          ## and in a guest's, whose mittens are big
 const MOST := 2               ## extras one guest takes in a night
 ## `one`: what a guest is handed; `many`: the plate; `meal`: a supper; `sweet`: answers a sweet tooth; `dairy`; `body`: warmth from eating one.
 const KINDS := {
@@ -42,6 +42,7 @@ const FAV_LINES := ["My favourite! How did you know?", "Of all the things on the
 var pads: TreatPads
 var uses := {}                ## "skillet", "fork", "bread", "pie", "coffee" -> Usable
 var _bowl: Node3D             ## the dough rising on the counter
+var _tool := ""              ## which tool you have in hand for a pad
 var _built := ""
 
 
@@ -71,12 +72,14 @@ func _ready() -> void:
 	layer.layer = 3
 	layer.add_child(pads)
 	add_child(layer)
+	TreatHands.offer()
 	Hands.carried["treat"] = {"has": func(): return not held().is_empty(), "build": _build, "name": func(): return KINDS[held().k].many + " · F" if not held().is_empty() else ""}
 
 
 func _exit_tree() -> void:
 	if Hands.carried.get("treat", {}).get("build", Callable()).get_object() == self:   # only ours, as cocoa.gd
 		Hands.carried.erase("treat")
+		TreatHands.withdraw()
 
 
 func _cocoa() -> Cocoa:
@@ -124,7 +127,7 @@ func _fish() -> int:
 
 
 func _skillet_kinds() -> Array:
-	return (["pancakes"] if int(GameState.g.get("stock", 10)) > 0 else []) + (["panfish"] if _fish() > 0 else [])
+	return (["pancakes"] if Pantry.of("milk") > 0 else []) + (["panfish"] if _fish() > 0 else [])
 
 
 func _skillet_prompt() -> Array:
@@ -152,8 +155,8 @@ func _choose(kinds: Array, at: Vector3, start: Callable) -> void:
 
 func _on_skillet(p: CozyTreat, k: String) -> void:
 	var r := p.result()
-	if k == "pancakes":   # the batter is a basket from the pantry, as a pot of soup is
-		GameState.g["stock"] = maxi(0, int(GameState.g.get("stock", 10)) - 1)
+	if k == "pancakes":   # the batter takes a jug of milk from the pantry
+		Pantry.take("milk")
 	else:
 		var pond := get_parent().get_node_or_null("Pond") as Pond
 		if pond:
@@ -423,6 +426,22 @@ static func _loose(o: Node3D, k: String, left: int) -> void:
 		Loose.fill(o, what, {"give": 0.009, "grip": 0.6, "ranks": ranks})
 
 
+## The skillet, the fork or the mill is in your mittens while its pad is up (treat_hands.gd).
+func _tool_in_hand(hands: Hands, dt: float) -> void:
+	var k := TreatHands.tool(pads.pad) if hands and pads.pad else ""
+	if k != _tool:
+		if _tool != "":
+			TreatHands.taken(get_parent(), _tool, false)
+			if hands and hands.extra == _tool:
+				hands.extra = ""
+		if k != "":
+			TreatHands.taken(get_parent(), k, true)
+			hands.extra = k
+		_tool = k
+	if k != "":
+		TreatHands.work(hands, pads.pad, dt)
+
+
 func _process(dt: float) -> void:
 	var n := GameState.n
 	if n.get("bread", "") == "rising" and _fire(15.0):
@@ -439,6 +458,7 @@ func _process(dt: float) -> void:
 		_bowl.queue_free()
 		_bowl = null
 	var hands := _cocoa()._hands()
+	_tool_in_hand(hands, dt)
 	var h := held()
 	if hands and hands.held_key == "treat" and not h.is_empty() and _built != "%s|%d" % [h.k, int(h.left)]:
 		hands.held_key = "~"   # built again with one less, as Cocoa._refresh_held

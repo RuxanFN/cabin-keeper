@@ -1,6 +1,6 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
-## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag,lost,tuck] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -22,6 +22,185 @@ func _ready() -> void:
 		_rec = ""
 	print("FILMS done")
 	get_tree().quit()
+
+
+## A night with a story, open and under way.
+func _night(k: int) -> Array:
+	GameState.g.night = k
+	GameState.g.plan = null
+	GameState.g["tutDone"] = true
+	for j in Wake.JOBS:
+		Wake.inst.do_for_you(j)
+	var nf := get_tree().get_first_node_in_group("night_flow") as NightFlow
+	var gs := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	nf.start_night(true)
+	GameState.n.open = true
+	GameState.n.day = 20.0
+	GameState.n.time = 60.0
+	GameState.n.fire = 75.0
+	await wait(1.0)
+	return [nf, gs]
+
+
+func _talk(gs: Guests) -> void:
+	var t0 := Time.get_ticks_msec()
+	while gs.convo.on and Time.get_ticks_msec() - t0 < 90000:
+		await wait(1.3)
+		gs.convo.advance()   # the letters, then the next line
+		if gs.convo.opts != null:
+			await wait(0.8)
+			gs.convo.choose(0)
+
+
+func _sit(g: Guest) -> void:
+	var t0 := Time.get_ticks_msec()
+	while g.state != "sitting" and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+
+
+## Night 3: Tilly, the recipe, the smell, and the one it brings in.
+func _baking_film() -> void:
+	_every = 0.24
+	var a := await _night(3)
+	var gs: Guests = a[1]
+	var t: Guest = gs.guests[0]
+	print("BAKE guests %s needs %s no recipe %s, counter %s" % [gs.guests.map(func(x): return x.data.key), t.needs.keys(), StoryNights.no_recipe(), inn.find_children("Cocoa", "", true, false).map(func(c): return c.dough_prompt())])
+	t.state = "knocking"
+	t.arrive_knocking(0)
+	t.visible = true
+	await _sit(t)
+	var h := inn.to_local(t.head.global_position)
+	await stand(Vector3(0.2, 0.05, 0.5), h, 1.5)
+	_rec = "n3a"
+	await wait(1.5)
+	gs.act(t)
+	await _talk(gs)
+	await wait(2.5)
+	print("BAKE tray %s held %s" % [GameState.n.get("tray"), player.hands.held_key])
+	await stand(Vector3(-2.55, 0.05, -1.35), Cocoa.KIT_AT, 1.0)
+	print("BAKE counter %s" % [inn.get_node("Cocoa").dough_prompt()])
+	inn.get_node("Cocoa")._use_dough()
+	await wait(2.5)
+	print("BAKE tray %s counter %s" % [GameState.n.get("tray"), inn.get_node("Cocoa").dough_prompt()])
+	GameState.n["tray"] = "used"
+	print("BAKE no recipe %s, list %s" % [StoryNights.no_recipe(), get_tree().get_first_node_in_group("tutorial").list.map(func(r): return r.key)])
+	GameState.n["cookies"] = 6
+	GameState.n["cookieType"] = "choc"
+	GameState.n["cookieDeco"] = []
+	await stand(Vector3(0.2, 0.05, 0.5), h, 2.0)
+	print("BAKE guests %s" % [gs.guests.map(func(x): return [x.data.name, x.knock_at - gs.now, x.needs.keys(), x.seat])])
+	print("BAKE given %s" % t.receive("cookie", {"tip": 2}))
+	await wait(14.0)
+	print("BAKE sugar cookies %s sweet done %s" % [GameState.has_up("sugarcookie"), t.needs.sweet.done])
+	var last: Guest = gs.guests[-1]
+	await stand(Vector3(2.0, 0.25, 5.2), Vector3(2.3, 1.2, 11.0), 0.5)
+	var t0 := Time.get_ticks_msec()
+	while last.state != "knocking" and Time.get_ticks_msec() - t0 < 60000:
+		await wait(0.5)
+	print("BAKE the second is %s after %.0f s" % [last.state, (Time.get_ticks_msec() - t0) / 1000.0])
+	await wait(2.0)
+
+
+## Night 4 from dinner to Wren by the fire.
+func _dark_film() -> void:
+	_every = 0.16
+	var a := await _night(4)
+	var gs: Guests = a[1]
+	var sn := StoryNights.inst
+	print("DARK event %s, guests %s, seats %s" % [GameState.n.event, gs.guests.map(func(x): return [x.data.key, x.knock_at - gs.now]), gs.available_seats()])
+	var o: Guest = gs.guests.filter(func(x): return x.data.key != "wren")[0]
+	o.state = "knocking"
+	o.arrive_knocking(0)
+	o.visible = true
+	await _sit(o)
+	await stand(Vector3(0.9, 0.05, 1.3), Vector3(-1.6, 1.0, 1.0), 1.0)
+	_rec = "n4a"
+	o.receive("soup", {"dish": "soup", "tier": "good", "ings": []})
+	await wait(3.0)
+	print("DARK before the cookie: stage %d, wants %s, list %s" % [StoryNights.stage(), o.needs.keys(), get_tree().get_first_node_in_group("tutorial").list.map(func(r): return r.key)])
+	o.receive("cookie", {"tip": 1})
+	var t0 := Time.get_ticks_msec()
+	while StoryNights.stage() == 0 and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	print("DARK cut after %.1f s, frame %d" % [(Time.get_ticks_msec() - t0) / 1000.0, _n])
+	await wait(4.0)
+	for v in [[Vector3(-1.7, 0.05, 1.3), 0], [Vector3(-0.6, 0.05, 2.0), 1], [Vector3(0.85, 0.05, -1.3), 2]]:
+		await stand(v[0], sn._candles[v[1]][0].position + Vector3(0, 0.15, 0), 0.6)
+		print("DARK candle %d prompt '%s' frame %d" % [v[1], player._target.label.call() if player._target else "", _n])
+		sn.light(v[1])
+		await wait(4.0)
+	await stand(Vector3(0.4, 0.05, 1.6), Vector3(-0.6, 1.1, -1.6), 2.0)
+	GameState.n.fire = 80.0
+	t0 = Time.get_ticks_msec()
+	while StoryNights.stage() < StoryNights.Dark.LOST and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	print("DARK list %s" % [get_tree().get_first_node_in_group("tutorial").list.map(func(r): return r.key)])
+	print("DARK scene over, frame %d, ui %s, camera %s" % [_n, GameState.ui_open, player.cam.current])
+	await stand(Vector3(1.0, 0.05, 1.5), StoryNights.LAMP_AT + Vector3(0, 0.2, 0), 1.0)
+	print("DARK lamp prompt '%s'" % [player._target.label.call() if player._target else ""])
+	sn.take_lamp()
+	await wait(5.0)
+	inn.get_node("Fire").set_door(true)
+	print("DARK lantern %s held %s" % [GameState.n.get("lantern"), player.hands.held_key])
+	for p in [Vector3(2.2, 0.3, 9.0), Vector3(2.4, 0.3, 12.0), Vector3(1.0, 0.3, 14.4), Vector3(-1.2, 0.3, 16.4), Vector3(-2.2, 0.3, 19.0), Vector3(-4.6, 0.3, 20.3)]:
+		var y: float = sn._ground(p)
+		await stand(Vector3(p.x, y + 0.05, p.z), sn.wren.position + Vector3(0, 0.5, 0), 2.5)
+	print("DARK wren label '%s', dist %.1f" % [gs._label(sn.wren), sn.wren.position.distance_to(inn.to_local(player.global_position))])
+	gs.act(sn.wren)
+	await _talk(gs)
+	t0 = Time.get_ticks_msec()
+	var at := inn.to_local(player.global_position)
+	while sn.wren.state == "lost" and Time.get_ticks_msec() - t0 < 120000:   # lead the way, looking back
+		var w: Vector3 = sn.wren.position
+		var way: Array = [Vector3(-4.5, 0, 20.4), Vector3(-2.2, 0, 19.0), Vector3(-1.2, 0, 16.4), Vector3(1.0, 0, 14.4), Vector3(2.46, 0, 12.2), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 7.0), Vector3(3.0, 0, 4.4)]
+		var to: Vector3 = way[0]
+		for q in way:
+			to = q
+			if q.z < w.z - 1.6 and w.distance_to(q) > 2.2:
+				break
+		at = at.move_toward(Vector3(to.x, at.y, to.z), get_process_delta_time() * 1.6)
+		at.y = Guest.porch_y(at.z, sn._ground(at)) + 0.05
+		await stand(at, w + Vector3(0, 1.1, 0), 0.01)
+	print("DARK wren %s after %.0f s, frame %d" % [sn.wren.state, (Time.get_ticks_msec() - t0) / 1000.0, _n])
+	gs.let_in()
+	await _sit(sn.wren)
+	await stand(Vector3(0.4, 0.05, 0.6), inn.to_local(sn.wren.head.global_position), 4.0)
+	print("DARK gets soup %s" % sn.wren.receive("soup", {"dish": "soup", "tier": "good", "ings": []}))
+	await wait(3.0)
+	sn.wren.go_to_sleep()
+	await wait(8.0)
+	print("DARK Wren asleep: power %s, bed '%s', left %s, list %s" % [NightEvents.power_on(), a[0]._bed_label(), a[0].still_to_do(), get_tree().get_first_node_in_group("tutorial").list.map(func(r): return [r.key, r.done.call() if r.done is Callable else r.done])])
+	print("DARK stage %d held %s lantern %s clock held %s needs %s" % [StoryNights.stage(), player.hands.held_key, GameState.n.lantern, GameState.n.clockHeld, sn.wren.needs.keys()])
+
+
+## The pines near the gate, for story_nights.gd's trail.
+func _trees_film() -> void:
+	for t in get_parent().find_children("*", "", true, false).filter(func(x): return x is Forest):
+		for d in t.decor:
+			if d.x > -32.0 and d.x < 4.0 and d.z > 10.0 and d.z < 45.0:
+				print("TREE %.2f %.2f %.2f %s" % [d.x, d.z, d.s, d.kind])
+
+
+## The real shop in town, by day and with the lamps on.
+func _grocery_film() -> void:
+	var W: World = get_parent().get_node("World")
+	while W.road == null:
+		await get_tree().process_frame
+	W.keep_town = true
+	W._stream(World.TOWN)
+	while W.town == null:
+		await get_tree().process_frame
+	await wait(3.0)
+	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
+	_every = 0.3
+	for h in [13.0, 21.0]:
+		NightClock.hold = h
+		for v in [[Vector3(0, 0.4, -0.7), Vector3(0, 1.3, -5.0)], [Vector3(-2.7, 0.4, -4.4), Vector3(-0.4, 1.0, -1.0)], [Vector3(2.7, 0.4, -4.4), Vector3(0.6, 1.0, -1.0)], [Vector3(0.0, 0.4, -4.3), Vector3(0.0, 1.1, -0.5)], [Vector3(-2.6, 0.4, -1.3), Vector3(-1.2, 1.0, -4.5)], [Vector3(2.6, 0.4, -1.3), Vector3(1.2, 1.0, -4.5)]]:
+			await stand(inn.to_local(c.to_global(v[0])), inn.to_local(c.to_global(v[1])), 1.5)
+			_rec = "g%d_" % h
+			await wait(0.35)
+			_rec = ""
+	NightClock.hold = -1.0
 
 
 func _job(j: String) -> void:
@@ -118,6 +297,20 @@ func _pat_film() -> void:
 		player.cam.rotation.x = clampf(player.cam.rotation.x + v[1].y, -1.3, 1.3)
 		_n = 0
 		_rec = "p_%s_" % v[0]
+		c.pet()
+		await wait(1.9)
+		_rec = ""
+	for k in ["wood", "lantern", "togo", "shovel"]:   # with something held already: the other hand does it
+		GameState.n.wood = 2 if k == "wood" else 0
+		if k == "togo":
+			GameState.g.bag = []
+			ShopBasket.give_all()
+		player.hands.select_slot(k)
+		await wait(0.8)
+		await stand(Vector3(0.75, 0.05, 1.35), Vector3(0.6, 0.35, 0.4), 0.3)
+		print("PET holding ", player.hands.held_key_now())
+		_n = 0
+		_rec = "p_%s_" % k
 		c.pet()
 		await wait(1.9)
 		_rec = ""
@@ -315,3 +508,232 @@ func _bag_film() -> void:
 	await done(c)
 	await wait(0.3)
 	_rec = ""
+
+
+## Every body asleep in a chair, close up from the front: arms at rest. Four a night.
+func _sleepers_film() -> void:
+	var a := await _night(6)
+	var gs: Guests = a[1]
+	GameState.g.up = {"bench": 1}
+	gs.inn.dress.refresh()
+	var all: Array = Guests.TRIPO_MALE + Guests.TRIPO_FEMALE
+	_every = 99.0
+	for k in range(0, 18, 3):
+		gs.clear_guests()
+		for s in 3:
+			var d := gs.generic_guest()
+			d.look.tripo = all[(k + s) * 5 % all.size()]
+			d.carry = null
+			var seat: int = [0, 2, 3][s]
+			var g := gs.add_guest(d, seat)
+			g.position = gs.seat(seat).p
+			g.rotation.y = gs.seat(seat).ry
+			g.visible = true
+			g.state = "fed"
+			g.lap = null
+			g.pose_sit(true, gs.seat(seat).h)
+			g.needs = {"food": {"t": 1.0, "max": 1.0, "done": true, "failed": false}}
+			g.go_to_sleep()
+		Engine.time_scale = 3.0
+		await wait(9.0)
+		Engine.time_scale = 1.0
+		for g: Guest in gs.guests:
+			var f: Vector3 = g.position + Basis(Vector3.UP, g.rotation.y) * Vector3(0.35, 0, 1.5)
+			f.x = clampf(f.x, -3.6, 3.6)
+			f.z = clampf(f.z, -2.2, 2.7)
+			await stand(Vector3(f.x, 0.05, f.z), g.position + Vector3(0, 0.75, 0), 0.4)
+			get_viewport().get_texture().get_image().save_jpg(_dir().path_join("sleep_%02d_%s_%s.jpg" % [k + gs.guests.find(g), g.data.look.tripo, "x" if hash(String(g.data.name)) % 3 == 1 else "lap"]))
+
+
+## The pantry with little, some and all of it, then wood in the hand and onto the fire.
+func _pantry_film() -> void:
+	await _night(5)
+	_every = 99.0
+	for p in [["full", Pantry.FULL.duplicate()], ["some", {"potato": 3, "carrot": 4, "oats": 1, "milk": 2, "onion": 7}], ["none", {}]]:
+		GameState.g.pantry = p[1]
+		await stand(InnDress.PANTRY_AT + Vector3(0.1, 0.05, 1.35), InnDress.PANTRY_AT + Vector3(0, 0.95, 0), 0.8)
+		get_viewport().get_texture().get_image().save_jpg(_dir().path_join("pantry_%s.jpg" % p[0]))
+	GameState.g.pantry = Pantry.FULL.duplicate()
+
+
+func _wood_film() -> void:
+	await _night(5)
+	GameState.n.wood = 3
+	GameState.n.sel = "wood"
+	GameState.n.handsFree = false
+	await stand(Vector3(0.0, 0.05, -0.9), Vector3(0, 0.45, -2.6), 1.5)
+	_every = 0.06
+	_rec = "wood"
+	await wait(0.4)
+	print("WOOD prompt %s" % [player._target.label.call() if player._target else ""])
+	player._target.interact(player)
+	await wait(2.6)
+	print("WOOD left %d, held %s" % [GameState.n.wood, player.hands.held_key])
+
+
+func _dir() -> String:
+	var args := OS.get_cmdline_user_args()
+	return args[args.find("--keeper-film-shots") + 1]
+
+
+## Biscuit's window scene alone, with what stands between the camera and Wren's light.
+func _scene_film() -> void:
+	await _night(4)
+	var sn := StoryNights.inst
+	sn._cut()
+	for i in 3:
+		sn._lit(i)
+	GameState.n.fire = 80.0
+	_every = 0.4
+	_rec = "sc"
+	while StoryNights.stage() < StoryNights.Dark.WINDOW:
+		await get_tree().process_frame
+	if OS.get_environment("SPOTS") != "":   # which spots in the wood the window sees
+		while sn._scene < 7.5:
+			await get_tree().process_frame
+		sn.set_process(false)
+		sn._cat().visible = false
+		for x in range(-14, 1):
+			for z in range(14, 24, 2):
+				var l := Label3D.new()
+				l.text = "%d,%d" % [x, z]
+				l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				l.shaded = false
+				l.pixel_size = 0.0004 * z
+				l.font_size = 40
+				l.modulate = [Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.MAGENTA, Color.WHITE, Color.ORANGE, Color.PINK][(z - 14) / 2]
+				inn.add_child(l)
+				l.position = Vector3(x, sn._ground(Vector3(x, 0, z)) + 1.0, z)
+		await wait(1.0)
+		for c in 3:
+			sn._cam.position.x = [-2.47, -2.38, -2.3][c]
+			sn._cam.fov = [28.0, 34.0, 40.0][c]
+			sn._cam.position.z = [1.9, 1.6, 1.3][c]
+			sn._cam.position.y = 1.52
+			sn._cam.look_at(sn.to_global(Vector3(-2.62, 1.38, 4.0)))
+			await wait(0.6)
+			get_viewport().get_texture().get_image().save_png(_dir().path_join("spots%d.png" % c))
+		return
+	for t in [3.0, 5.5, 8.4]:
+		while sn._scene < t and sn._scene >= 0.0:
+			await get_tree().process_frame
+		var cam := get_viewport().get_camera_3d()
+		var to := sn._glow.global_position + Vector3(0, 0.25, 0)
+		var q := PhysicsRayQueryParameters3D.create(cam.global_position, to)
+		var hits := []
+		for k in 6:
+			var h := cam.get_world_3d().direct_space_state.intersect_ray(q)
+			if h.is_empty():
+				break
+			hits.append([h.collider.name, inn.to_local(h.position)])
+			q.exclude = q.exclude + [h.rid]
+		print("SCENE t %.1f cam %s glow %s on screen %s of %s, Wren %s, in the way %s" % [t, inn.to_local(cam.global_position), inn.to_local(to), cam.unproject_position(to), get_viewport().get_visible_rect().size, sn.wren.visible, hits])
+	await wait(2.0)
+
+
+## Night 7 in stills, as you would walk it: the trail from the porch to the shed, Biscuit and the kitten in the hay, both in your coat, and home (lost_cat.gd).
+func _lost_film() -> void:
+	GameState.g.learned.erase("kitten")
+	GameState.g.up["catbed"] = 1
+	inn.dress.refresh()
+	var a := await _night(7)
+	var gs: Guests = a[1]
+	var lc := LostCat.inst
+	var g: Guest = gs.guests[0]
+	g.state = "knocking"
+	g.arrive_knocking(0)
+	g.visible = true
+	await _sit(g)
+	var t0 := Time.get_ticks_msec()
+	while LostCat.stage() == LostCat.Lost.NO and Time.get_ticks_msec() - t0 < 40000:
+		var c := inn.to_local(lc.cat().global_position)
+		var p := Vector3(0.2, 0.05, 0.9)
+		await stand(p, Vector3(2.0 * p.x - c.x, 1.0, 2.0 * p.z - c.z), 0.2)
+	print("LOST stage %d after %.0f s, ground %s" % [LostCat.stage(), (Time.get_ticks_msec() - t0) / 1000.0, [Vector3(0.2, 0, -24.3), Vector3(2.8, 0, -24.3), Vector3(0.2, 0, -22.1), Vector3(2.8, 0, -22.1)].map(func(q): return StoryNights.inst._ground(q))])
+	if OS.get_environment("GROUND") != "":   # how the snow lies where the shed is, 0.5 m apart
+		for z in range(-52, -39):
+			print("LOST z %.1f: %s" % [z / 2.0, range(-4, 12).map(func(x): return "%.2f" % StoryNights.inst._ground(Vector3(x / 2.0, 0, z / 2.0)))])
+		return
+	await stand(Vector3(0.6, 0.05, 1.0), inn.to_local(g.head.global_position), 4.0)
+	await _snap("lost_01_told")
+	lc.take_lamp()
+	await wait(4.0)
+	inn.get_node("Fire").set_door(true)
+	var list := get_tree().get_first_node_in_group("tutorial").list as Array
+	print("LOST list %s, lantern %s" % [list.map(func(r): return r.key), GameState.n.get("lantern")])
+	await wait(4.0)   # the prints go down a few a frame
+	for i in LostCat.TRAIL.size() - 1:
+		var p: Vector3 = LostCat.TRAIL[i]
+		var q: Vector3 = LostCat.TRAIL[i + 1]
+		var back := (p - q).normalized() * 1.2
+		var y: float = StoryNights.inst._ground(p + back)
+		await stand(Vector3(p.x + back.x, y + 0.08, p.z + back.z), p.lerp(q, 0.45) + Vector3(0, StoryNights.inst._ground(p.lerp(q, 0.45)), 0), 1.2)
+		await _snap("lost_02_trail%d" % i)
+	var sh: Node3D = lc._shed
+	for v in [["far", Vector3(1.2, 0.0, 9.0), Vector3(0, 1.2, 0)], ["front", Vector3(-0.4, 0.0, 4.2), Vector3(0, 1.1, 0)], ["side", Vector3(4.6, 0.0, 2.6), Vector3(0, 1.1, 0)], ["behind", Vector3(-3.6, 0.0, -3.4), Vector3(0, 1.1, 0)], ["left", Vector3(-4.4, 0.0, 1.6), Vector3(0, 1.0, 0)]]:
+		var w := inn.to_local(sh.to_global(v[1]))
+		await stand(Vector3(w.x, StoryNights.inst._ground(w) + 0.05, w.z), inn.to_local(sh.to_global(v[2])), 1.2)
+		await _snap("lost_03_shed_" + v[0])
+	var step := inn.to_local(sh.to_global(Vector3(-0.2, 0.1, 2.2)))
+	await stand(step, inn.to_local(sh.to_global(Vector3(-0.14, 1.0, 1.2))), 1.0)
+	print("LOST door prompt '%s'" % [player._target.label.call() if player._target else ""])
+	lc.open_door()
+	await wait(2.5)
+	await _snap("lost_04_open")
+	for v in [["in", Vector3(-0.1, 0.12, 0.75), Vector3(-0.55, 0.45, -0.45)], ["near", Vector3(-0.05, 0.12, 0.35), Vector3(-0.60, 0.40, -0.45)], ["junk", Vector3(-0.2, 0.12, 0.7), Vector3(1.0, 0.5, -0.5)]]:
+		await stand(inn.to_local(sh.to_global(v[1])), inn.to_local(sh.to_global(v[2])), 2.0)
+		await _snap("lost_05_" + v[0])
+	await stand(inn.to_local(sh.to_global(Vector3(-0.05, 0.12, 0.35))), inn.to_local(sh.to_global(LostCat.NEST + Vector3(0, 0.15, 0))), 0.6)
+	print("LOST nest prompt '%s'" % [player._target.label.call() if player._target else ""])
+	lc.tuck()
+	await wait(0.5)
+	await _snap("lost_06_lifting")
+	await wait(2.0)
+	for v in [["level", 0.0], ["down", -0.45], ["look", -0.95]]:
+		player.cam.rotation.x = v[1]
+		await wait(1.0)
+		await _snap("lost_07_coat_" + v[0])
+	for i in [9, 7, 5, 3]:
+		var p: Vector3 = LostCat.TRAIL[i]
+		var q: Vector3 = LostCat.TRAIL[i - 1]
+		await stand(Vector3(p.x, StoryNights.inst._ground(p) + 0.08, p.z), Vector3(q.x, 1.0, q.z), 1.5)
+		await _snap("lost_08_home%d" % i)
+	var bed: Vector3 = lc._bed().p
+	await stand(Vector3(1.3, 0.05, -1.2), bed + Vector3(0, 0.15, 0), 1.0)
+	print("LOST bed prompt '%s'" % [player._target.label.call() if player._target else ""])
+	lc.set_down()
+	await wait(2.5)
+	await stand(Vector3(1.7, 0.05, -1.5), bed + Vector3(-0.2, 0.15, 0.2), 1.0)
+	await _snap("lost_09_home")
+	await wait(6.0)
+	await _snap("lost_10_washed")
+	print("LOST stage %d, kittens %s, clock held %s, lantern %s" % [LostCat.stage(), GameState.g.kittens, GameState.n.clockHeld, GameState.n.lantern])
+
+
+## Into the coat and out of it, over and over, with the lantern lit: once a crash in the renderer (LostCat._layer).
+func _tuck_film() -> void:
+	GameState.g.learned.erase("kitten")
+	await _night(7)
+	var lc := LostCat.inst
+	GameState.n["lost"] = LostCat.Lost.OUT
+	GameState.n["lantern"] = true
+	lc._curl_up()
+	lc.open_door(true)
+	await stand(inn.to_local(lc._shed.to_global(Vector3(-0.05, 0.12, 0.35))), inn.to_local(lc._shed.to_global(LostCat.NEST)), 1.0)
+	await _snap("nest")
+	for i in 15:
+		lc.tuck()
+		await wait(1.6)
+		lc.set_down()
+		await wait(1.6)
+		print("TUCK %d, stage %d" % [i, LostCat.stage()])
+		GameState.n["lost"] = LostCat.Lost.OUT
+		lc._curl_up()
+		await wait(0.3)
+
+
+func _snap(nm: String) -> void:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_dir().path_join(nm + ".png"))
+	print("saved ", nm)

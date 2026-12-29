@@ -254,6 +254,9 @@ func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead
 		if hit:
 			y = to_local(hit.position).y
 		pts[i].y = y
+	for _k in 4:   # the ground's small bumps, which shook the car
+		for i in range(1, pts.size() - 1):
+			pts[i].y = (pts[i - 1].y + pts[i].y * 2.0 + pts[i + 1].y) / 4.0
 	w.pts = pts
 	w.v = v
 	w.laid = true

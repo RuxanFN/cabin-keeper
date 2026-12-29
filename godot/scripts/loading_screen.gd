@@ -69,7 +69,7 @@ func _warm_shaders() -> void:
 
 var target := ""
 var _args := OS.get_cmdline_user_args()
-var _view: LoadingView
+var _view: Control            ## LoadingView
 var _curtain: Node            ## curtain.gd: the view is drawn in its own process, so nothing here can make it stutter; null without one
 var _cam: Camera3D           ## stays current in the old scene, so the new one's can be held back (_keep_hidden)
 var _fade: ColorRect
@@ -111,8 +111,8 @@ func _ready() -> void:
 		get_viewport().disable_3d = true
 		get_tree().current_scene.leave()
 	if target.ends_with("/mountain_inn.tscn"):
-		GameState.load_ahead()
-		SledRun.line()   # shared by the threads below: filled before two of them ask at once
+		await GameState.load_ahead()
+		load("res://scripts/sled_run.gd").line()   # shared by the threads below: filled before two of them ask at once
 		Fx.noise()
 		Fx.bumps()
 		if DisplayServer.get_name() != "headless":
@@ -138,7 +138,7 @@ func _ready() -> void:
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
 	if not _curtain:
-		_view = LoadingView.new()
+		_view = load("res://scripts/loading_view.gd").new()
 		_view.with_train = host is Node3D
 		add_child(_view)
 	move_child(_fade, -1)
@@ -247,6 +247,8 @@ func _leave(packed: PackedScene) -> void:
 		var n := packed.instantiate()
 		if n.has_method("prepare"):
 			n.prepare()
+		if OS.is_debug_build():
+			Job.check_queue(n)
 		made.append(n)
 	if _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
 		make.call()

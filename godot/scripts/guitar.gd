@@ -374,7 +374,7 @@ func _build_rig(hands: Hands) -> void:
 	for a in [_right, _left]:
 		var left: bool = a == _left
 		# in the guitar's space: the strumming arm comes over its near edge, the other round behind the neck, thumb over the top
-		var arm := hands._make_arm({"pose": "grip", "at": Vector3(-0.026, -0.012, 0.052) if not left else Vector3(-0.008, 0.0, 0.012),
+		var arm := hands._make_arm({"pose": "grip", "at": Vector3(-0.026, -0.012, 0.052) if not left else Vector3(0.0, 0.0, 0.043), "r": 0.003 if not left else 0.0205,
 			"dir": Vector3(-0.72, -0.42, 0.42) if not left else Vector3(-0.9, 0.25, -0.35), "along": Vector3(0.5, 0.3, 1.0) if not left else Vector3.UP,
 			"back": Vector3(-0.2, 0.2, 1.0) if not left else Vector3(-0.3, 0, -1.0), "scale": 0.92 if not left else 0.88}, left)
 		a.add_child(arm)
@@ -389,7 +389,7 @@ func _build_held(hands: Hands) -> Node3D:
 	o.basis = Basis(Vector3.BACK, -0.42) * Basis(Vector3(0, 0.80, -0.60), Vector3.LEFT, Vector3(0, 0.60, 0.80))
 	o.position = Vector3(0.02, -0.15, 0.02) - o.basis * Vector3(0, PICK_AT, OFF.x)
 	g.add_child(o)
-	o.add_child(hands._make_arm({"pose": "grip", "at": Vector3(-0.008, 0.62, 0.012), "dir": Vector3(-0.9, -0.25, -0.35), "along": Vector3.UP, "back": Vector3(-0.3, 0, -1.0), "scale": 0.95}, true))
+	o.add_child(hands._make_arm({"pose": "grip", "r": 0.0205, "at": Vector3(0.0, 0.62, 0.043), "dir": Vector3(-0.9, -0.25, -0.35), "along": Vector3.UP, "back": Vector3(-0.3, 0, -1.0), "scale": 0.95}, true))
 	return g
 
 

@@ -223,7 +223,7 @@ func _course() -> void:
 			m.set_shader_parameter("ripple", 0.15)
 			m.resource_name = "DressSnow"
 			mi.material_override = m
-			mi.layers = Fire.SNOW_LAYER
+			Fire.put_on(mi, Fire.SNOW_LAYER)
 			mi.lod_bias = 12.0   # its slopes stay smooth from afar
 			for c in mi.get_children():
 				c.name = "SledRunSnow_col"
@@ -508,7 +508,7 @@ func sit(p: Node3D) -> void:
 	LookoutBench.pose_seated(_sitter, 0.24, -0.50)
 	p.hands.set_shown(false)
 	for i in 2:
-		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(-0.185 if i == 0 else 0.185, 0.50, -0.12), "dir": Vector3(-0.05 if i == 0 else 0.05, 0.42, 1.0), "along": Vector3(1, 0, 0.15 if i == 0 else -0.15), "scale": 0.8}, i == 0)
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "r": 0.0085, "at": Vector3(-0.185 if i == 0 else 0.185, 0.50, -0.12), "dir": Vector3(-0.05 if i == 0 else 0.05, 0.42, 1.0), "along": Vector3(1, 0, 0.15 if i == 0 else -0.15), "scale": 0.8}, i == 0)
 		if a:
 			sled.add_child(a)
 			_arms.append(a)

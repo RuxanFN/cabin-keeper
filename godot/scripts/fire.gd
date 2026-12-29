@@ -39,7 +39,18 @@ const WALL_LAYER := 1 << 13
 const FURNITURE_LAYER := 1 << 12   ## only the hearth draws these into its shadow map (every other light skips them: `_box_unseen`)
 const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alone stops the porch light (Quality.lamp)
 const FIREBOX_LAYER := 1 << 11   ## the brick the fire burns in and the pot over it: lit from the flames (`_bed`), not from out in the room
-const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
+const SNOW_LAYER := SkyLook.SNOW_LAYER   ## the yard snow renders only on this layer, which the hearth light skips
+
+## Puts `g` on render layers `to`. Always this, not `g.layers = to`, for one already in the scene: Godot 4.7.2 leaves a lamp that lit it and
+## ignores the new layer (`light_cull_mask`) pointing at it for good, also after it is freed ("BUG, indexing did not unpair geometries from light").
+static func put_on(g: GeometryInstance3D, to: int) -> void:
+	if not g.is_inside_tree():
+		g.layers = to
+		return
+	RenderingServer.instance_set_scenario(g.get_instance(), RID())   # out of every lamp's list, and in again
+	g.layers = to
+	RenderingServer.instance_set_scenario(g.get_instance(), g.get_world_3d().scenario)
+
 
 func _keep_light_in() -> void:
 	var box := MeshInstance3D.new()
@@ -111,7 +122,7 @@ func _light_firebox() -> void:
 		await get_parent().built
 	for n in ["Cabin_firebox", "Item_cauldron"]:
 		for m in InnDress.meshes(get_parent().get_node("Model/" + n)):
-			m.layers = FIREBOX_LAYER
+			put_on(m, FIREBOX_LAYER)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "Cabin_firebox" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
@@ -130,10 +141,11 @@ func _ready() -> void:
 	h.pick_radius = 0.75
 	h.label = _fire_label
 	h.used.connect(func(_p):
-		if Wake.asleep() and Wake.inst:
-			Wake.inst.use_hearth()
+		if WakeState.asleep() and WakeState.inst:
+			WakeState.inst.use_hearth()
 		elif _holding_wood():
-			feed())
+			var turn := Basis(Vector3.UP, randf_range(-0.3, 0.3))
+			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, WakeState.FIREBOX), feed))
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -171,17 +183,9 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- 1.0 helpers others read
 
-## 1.0 baseStorm() / storm(): how hard it blows tonight (0-1).
+## How hard it blows tonight (0-1).
 static func storm() -> float:
-	var night: int = GameState.g.night
-	var b := 0.25 if night == 1 else clampf(0.3 + minf(night, GameState.FINAL_NIGHT) * 0.025 + sin(night * 1.7) * 0.14, 0.25, 0.95)
-	match GameState.n.get("event", ""):
-		"blizzard": return maxf(0.9, b)
-		"calm": return minf(0.3, b)
-		"clear": return minf(0.2, b)
-		"fog": return minf(0.45, b)
-		"wind": return maxf(0.65, b)
-	return b
+	return SkyLook.storm()
 
 
 ## 1.0 skyHour(): 20 (8 PM) to 30 (6 AM). The night clock port (PR 4) may define `GameState.sky_hour()`; it wins when there.
@@ -217,8 +221,8 @@ func _fire_label() -> String:
 	var p := get_tree().get_first_node_in_group("player")
 	if p != null and p.seated:
 		return ""
-	if Wake.asleep() and Wake.inst:
-		return Wake.inst.hearth_label()
+	if WakeState.asleep() and WakeState.inst:
+		return WakeState.inst.hearth_label()
 	var w: int = int(GameState.n.get("wood", 0))
 	if w > 0 and not _holding_wood():
 		return "Hold firewood to feed the fire"
@@ -288,13 +292,15 @@ func _physics_process(dt: float) -> void:
 func simulate(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var g: Dictionary = GameState.g
-	if Wake.asleep():   # cold and dark until you light it, but never dangerous
+	if WakeState.asleep():   # cold and dark until you light it, but never dangerous
 		n["fire"] = 0.0
 		return
 	var s := storm()
 	var easy := GameState.tut_active()   # the tutorial night: a fire that never quite dies
 	var ev: String = n.get("event", "")
 	var burn := (0.5 + s * 0.35) * 0.85 * (0.5 if n.get("fireMagic", false) else 1.0) * (0.75 if GameState.has_up("hearth") else 1.0)
+	if LostTrail.out():   # night 7: your guest minds the fire while you are out looking
+		burn = 0.0
 	burn *= 1.45 if ev == "blizzard" else (1.2 if ev == "wind" else (0.8 if ev == "calm" else 1.0))
 	n["fire"] = maxf(0.0, float(n.fire) - burn * dt)
 	if easy:
@@ -349,11 +355,11 @@ func _show(dt := 0.0) -> void:
 	var on: bool = f > 0.04
 	_flames.visible = on
 	var heat := (0.1 + f * 1.6) * (0.85 + 0.15 * sin(_t * 2.3))
-	var cold := Wake.asleep()
+	var cold := WakeState.asleep()
 	if cold:
 		heat = 0.0
 	for m in _hearth_wood:
-		m.visible = not cold or Wake.inst != null and Wake.inst.log_in() and m.name.begins_with("Hearth_logs")
+		m.visible = not cold or WakeState.inst != null and WakeState.inst.log_in() and m.name.begins_with("Hearth_logs")
 	_logs.set_shader_parameter("glow", heat * 1.6)
 	_flames.scale = Vector3(0.62 + f * 0.43, 0.3 + f * 0.85, 0.62 + f * 0.43)
 	if on:
@@ -365,7 +371,7 @@ func _show(dt := 0.0) -> void:
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
-	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
+	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if WakeState.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
 	_light.light_color = _hsl_full(0.060 + f * 0.016, 0.60).linear_to_srgb()
 	_bed.light_energy = _light.light_energy * BED
 	_bed.light_color = _light.light_color

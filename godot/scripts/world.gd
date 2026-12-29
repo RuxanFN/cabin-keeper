@@ -109,9 +109,6 @@ func _exit_tree() -> void:
 ## End the zones still being built (loading_screen.gd calls it too: quitting before there is a World).
 static func stop() -> void:
 	for t in _tasks.values():   # quitting while a zone is still being built on a worker thread crashed on exit
-		while not Job.done(t):
-			RenderingServer.force_sync()   # the task's mesh reads wait on the main thread's rendering queue
-			OS.delay_msec(2)
 		Job.finish(t)
 	_tasks.clear()
 	for z in _built.values():
@@ -160,6 +157,8 @@ static func _instance_on_thread(p: String, packed: PackedScene) -> void:
 			c.free()
 	if z.has_method("prepare_zone"):
 		z.prepare_zone()
+	if OS.is_debug_build():
+		Job.check_queue(z)
 	for n in z.find_children("*", "Node3D", true, false):   # the colliders too, the slow part of a zone's _ready
 		if n.get_script() == SOLID or (n.get_script() and n.get_script().get_base_script() == SOLID):   # shop.gd too
 			SOLID.build(n)
@@ -509,6 +508,8 @@ func _start_autopilot() -> void:
 		var shots: Node = load("res://tools/shots.gd").new()
 		shots.dir = args[args.find("--shots") + 1]
 		shots.shots = road.shot_list()
+		if OS.get_environment("QA_SHOTS") != "":   # `QA_SHOTS=p_sled,t_shore`: only those
+			shots.shots = shots.shots.filter(func(s): return String(s[0]).get_basename() in OS.get_environment("QA_SHOTS").split(","))
 		add_child(shots)
 
 
@@ -575,6 +576,17 @@ func _physics_process(dt: float) -> void:
 		_judge(i, s, total, to_end, lat)
 
 
+## What the car could have hit: the bodies within 3 m of it.
+func _around() -> Array:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 3.0
+	q.shape = ball
+	q.transform.origin = car.global_position
+	q.exclude = [car.get_rid()]
+	return car.get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(h): return str(h.collider.get_path()))
+
+
 func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> void:
 	var p := car.global_position
 	var lat := absf(_lateral(p, i) - lat_aim)
@@ -591,8 +603,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		_fail("the car left the road (%.1f m off its line at %.0f m along, %.1f s, %.1f m/s)" % [lat, s, _t, car.linear_velocity.length()])
 	elif _worst_up < 0.5:
 		var tz: Node3D = town if town else _town_in
-		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s)" % [s, _worst_up, car.global_position,
-			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at])
+		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s), %.1f m off its line, %.1f m/s, by %s" % [s, _worst_up, car.global_position,
+			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at, lat, car.linear_velocity.length(), _around()])
 	elif _t > CHECK_SECONDS * (2.0 if "--pass" in args else 1.0):   # the pass's switchbacks are climbed slowly
 		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [_t, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
@@ -739,6 +751,8 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
 	await CheckRun.part("air", func():   # chimney smoke, pigeons and crows, gusts
 		var bad: String = town.get_node("Smoke").check()
+		if bad == "":
+			bad = town.get_node("Lots").check()
 		if bad == "":
 			bad = town.get_node("Gusts").check(TownBirds.SQUARE)
 		return bad if bad != "" else town.get_node("Birds").check(player))

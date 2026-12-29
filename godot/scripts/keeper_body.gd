@@ -45,6 +45,7 @@ var _dir := 1.0            ## 1 walking forward, -1 backing up
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
 var keeper := ""           ## "f" or "m"; empty: the run's (`g.keeper`). The title's portraits set it.
 var wear = null            ## what it has on (Wardrobe); null: the run's, or what they came in for the title's portraits
+var _held: Array = []      ## the shadows of what you hold (`_held_shadow`)
 var _key := ""             ## the model it is built from
 
 
@@ -118,6 +119,55 @@ func _build() -> void:
 
 func _process(_dt: float) -> void:
 	_show()
+	_held_shadow()
+
+
+## The keeper's hands (Hands), when they are this body's own to follow: on foot, seen through their own eyes.
+func _hands() -> Hands:
+	var h: Hands = player.hands if player != null and "hands" in player else null
+	return h if h != null and visible and player.cam.current and not qa_whole and h._layer.visible else null
+
+
+## From the mittens' own little world (Hands draws them over the picture) to the real one, by the eye both look through.
+func _from_hands(h: Hands) -> Transform3D:
+	return player.cam.global_transform * h._cam.global_transform.affine_inverse()
+
+
+## The shadow's arms go where your mittens are, so it carries, chops, digs and holds up the lantern as you do; its head tips as you look.
+func _reach_as_held() -> void:
+	var h := _hands()
+	if h == null:
+		return
+	head.rotation.x = clampf(-player.cam.rotation.x, -0.6, 0.6) * 0.7
+	if h.held == null or not h._hand.visible:
+		return
+	var to := _from_hands(h)
+	for arm: Node3D in h._held_arms():
+		person.reach_arm(0 if arm.name == &"armL" else 1, to * arm.global_position)
+
+
+## What you hold throws its shadow too: the same meshes, unseen, where they are held.
+func _held_shadow() -> void:
+	var h := _hands()
+	var shown := []
+	if h != null and h.held != null and h._hand.visible:
+		var arms_held := h._held_arms()
+		for m: MeshInstance3D in h.held.find_children("*", "MeshInstance3D", true, false):
+			if m.skin == null and m.mesh != null and m.is_visible_in_tree() and not arms_held.any(func(a): return a.is_ancestor_of(m)):
+				shown.append(m)
+	while _held.size() < shown.size():
+		var c := MeshInstance3D.new()
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		c.layers = LAYER | Guest.FACE_LAYER   # as the body: a held lantern's own light passes it
+		c.top_level = true
+		c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # posed every frame
+		add_child(c)
+		_held.append(c)
+	for i in _held.size():
+		_held[i].visible = i < shown.size()
+		if i < shown.size():
+			_held[i].mesh = shown[i].mesh
+			_held[i].global_transform = player.cam.get_global_transform_interpolated() * h._cam.global_transform.affine_inverse() * shown[i].global_transform
 
 
 ## Only the legs for your own eyes, the whole keeper for any other camera.
@@ -308,6 +358,7 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	gait.st.wide = lerpf(gait.st.wide, WIDE * side, 1.0 - exp(-dt * 8.0))
 	if flying:
 		gait.fly(dt, player.velocity.y, clampf(Vector2(player.velocity.x, player.velocity.z).length() / 3.6, 0.0, 1.0))
+		_reach_as_held()
 		_slant(dt)
 		return
 	if gait.air >= 0.0:
@@ -319,6 +370,7 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	gait.walk(dt, going)
 	if going > 0.0:
 		gait.ph = float(player.bob) / TAU
+	_reach_as_held()
 	gait.plant()   # now, so a print goes under the boot as it stands (KeeperPrints)
 	_slant(dt)
 

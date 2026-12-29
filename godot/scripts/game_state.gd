@@ -10,18 +10,26 @@ var MIGRATIONS: Array[Callable] = [
 		var w: Dictionary = s.get("wake", {})
 		if w.get("keys", false):
 			w.shoveled = true,
+	func(s: Dictionary):   # 4: the pond came to be frozen over; whoever has fished in it, or has the rod for it, finds it open
+		if s.get("hasRod", false) or int((s.get("fish", {}) as Dictionary).get("total", 0)) > 0:
+			s.ice = 3
+			s.icePick = "back"
+			if s.get("learned") is Dictionary:
+				s.learned.ice = true,
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
 	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true,   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
 	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
 const SLOTS := 3
+const CHEATS := "res://scripts/cheats.gd"
 const TITLE_SCENE := "res://scenes/title.tscn"
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
 var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.begins_with("--perf") or a.contains("shots") or a in ["--cat-motion", "--cat-film", "--car-inspect", "--arrival"])   ## parity, QA, timing and screenshot runs start from a fresh game and never write a real save
+var _compiled := false   ## the scripts of the whole game are in (load_ahead)
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 
@@ -62,13 +70,13 @@ func _process(dt: float) -> void:
 ## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).
 func fresh_game() -> Dictionary:
 	return {
-		"keepsakes": [], "journal": {}, "regulars": [], "stock": 10, "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
+		"keepsakes": [], "journal": {}, "regulars": [], "pantry": Pantry.FULL.duplicate(), "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
 		"catName": "Biscuit", "ended": false, "served": 0, "petted": 0, "keys": 0, "coins": 0, "up": {}, "recipe": "soup",
 		"earned": 0, "guestsServed": 0, "starSum": 0, "ratings": 0,
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
 		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",
-		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
+		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "ice": 0, "icePick": "", "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
 		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,
@@ -213,6 +221,10 @@ func load_game() -> bool:
 	for k in saved:   # JSON reads every number back as a float: whole numbers go back to int where 1.0 starts an int
 		if fresh.get(k) is int and saved[k] is float:
 			saved[k] = int(saved[k])
+	if not saved.has("pantry"):   # from before it was counted thing by thing
+		saved["pantry"] = Pantry.from_stock(int(saved.get("stock", 10)))
+	for k in saved.pantry:
+		saved.pantry[k] = int(saved.pantry[k])
 	fresh.merge(saved, true)
 	g = fresh
 	return true
@@ -301,10 +313,26 @@ func self_check() -> String:
 ## The title starts it, and the loading screen for whatever nobody has asked for yet; load_threaded_get takes them.
 func load_ahead() -> void:
 	if DisplayServer.get_name() == "headless":   # its renderer crashes when two threads make meshes at once
+		load(CHEATS).install(get_tree())
 		return
+	# F9 first, and alone: its scripts are most of the game's (so not before the title is up, boot.gd). Two threads compiling scripts
+	# that name each other wait for one another for good: the loading screen hung there. So it waits for this too.
+	if not _compiled:
+		load("res://scripts/loading_screen.gd")   # `travel` may want it meanwhile
+		if ResourceLoader.load_threaded_get_status(CHEATS) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(CHEATS)
+		while not _compiled and ResourceLoader.load_threaded_get_status(CHEATS) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		if not _compiled:
+			_compiled = true
+			(ResourceLoader.load_threaded_get(CHEATS) as GDScript).install(get_tree())
 	for p in ["res://scenes/mountain_inn.tscn", "res://scenes/mountain_road.tscn", "res://scenes/town.tscn"]:
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p, "PackedScene")
+
+
+func _exit_tree() -> void:
+	Job.finish_all()   # quitting; an autoload leaves after the scene
 
 
 func travel(scene: String) -> void:

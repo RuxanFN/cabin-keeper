@@ -157,7 +157,7 @@ func _physics_process(dt: float) -> void:
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open or still else Input.get_vector("left", "right", "forward", "back")
-	var running := Keys.held(KEY_SHIFT) and crouch < 0.4
+	var running := Keys.held(KEY_SHIFT) and crouch < 0.4 and not LostTrail.tucked()
 	if not running or dir == Vector2.ZERO:
 		_run_steps = 0
 	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
@@ -347,12 +347,32 @@ func _step_up(motion: Vector3) -> void:
 
 
 ## The Usable the crosshair is on (within its pick_radius of the look ray), else the nearest one in range.
+## The interactables close enough to matter within the next quarter second: the whole valley's (600 and more) asked twice a tick were 0.7 ms.
+const CLOSE_MORE := 6.0   ## m past a Usable's own reach
+var _close: Array = []
+var _close_t := 0          ## ms, when they were gathered
+var _close_n := -1         ## how many there were in all
+var _close_at := Vector3.INF
+
+func _close_ones() -> Array:
+	var n := get_tree().get_node_count_in_group("interactables")
+	if n != _close_n or Time.get_ticks_msec() - _close_t > 250 or _close_at.distance_squared_to(global_position) > 4.0:
+		_close_n = n
+		_close_t = Time.get_ticks_msec()
+		_close_at = global_position
+		_close = get_tree().get_nodes_in_group("interactables").filter(func(u): return not u is Usable or u.global_position.distance_to(_close_at) < u.radius * Usable.REACH + CLOSE_MORE)
+	return _close
+
+
 func _pick_target() -> void:
 	var prev := _target
 	_target = null
 	var cat := Hands.cat_in_arms()
 	if cat:   # no hand left to use anything
 		get_tree().call_group("hud", "show_prompt", cat.arms_prompt())
+		return
+	if StoryNights.inst and StoryNights.inst._busy:   # a lit match in your hand
+		get_tree().call_group("hud", "show_prompt", "")
 		return
 	if hands.line.looked_at():   # what hangs on your line (line_catch.gd)
 		_target = hands.line
@@ -367,13 +387,15 @@ func _pick_target() -> void:
 	var aimed := INF
 	var near := INF
 	var prio := -1
-	var part := Usable.under(get_tree(), self, from, fwd)   # the car's hood, doors, trunk...
+	var part := Usable.under(get_tree(), self, from, fwd, _close_ones())   # the car's hood, doors, trunk...
 	if part[0]:
 		_target = part[0]
 		text = part[1]
 		aimed = 0.2   # only something aimed at closer than this, or with a higher priority, is meant instead
 		prio = 0
-	for n in get_tree().get_nodes_in_group("interactables"):
+	for n in _close:
+		if not is_instance_valid(n) or not n.is_in_group("interactables"):
+			continue   # gone since they were gathered
 		if n is Usable and n.boxes:
 			continue
 		var t: String = n.prompt_for(self, Usable.REACH) if n is Usable else n.prompt_for(self)

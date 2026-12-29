@@ -203,7 +203,7 @@ func _swap(mi: MeshInstance3D) -> void:
 				mat_by_name[key].set_shader_parameter("wear", wear)
 				mat_by_name[key].set_shader_parameter("bank", bank)
 			mi.set_surface_override_material(i, mat_by_name[key])
-			mi.layers = Fire.SNOW_LAYER
+			Fire.put_on(mi, Fire.SNOW_LAYER)
 			swapped += 1
 			if trails and SnowTrails.rasterises(nm, mn):
 				trails.add_ground(mi, i, albedo, false, null, narrow)

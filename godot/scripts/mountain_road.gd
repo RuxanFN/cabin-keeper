@@ -460,6 +460,10 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Road_apron"
 	mi.mesh = st.commit()
+	_skirt(mi.mesh, mat, known, func(p: Vector2) -> bool:   # does the apron lie there?
+		var i := clampi(floori((p.x - o.x) / APRON_GR), 0, nx - 2)
+		var c := clampi(floori((p.y - o.y) / APRON_GR), 0, nz - 2) * nx + i
+		return out[c] == 1 or out[c + 1] == 1 or out[c + nx] == 1 or out[c + nx + 1] == 1)
 	mi.layers = PerfTune.FAR_LAYER
 	far.add_child(mi)
 	# the collider: the apron's heights; on the terrain (where its own colliders are) sunk well out of the way
@@ -582,9 +586,34 @@ func _ranges(far: Node3D) -> void:
 			mats[key] = m
 		if n == "Vista_pine_low":
 			_hill_pines(far, mi.mesh, mats[key])
-			mi.queue_free()
+			mi.free()   # not queue_free: on a worker thread the main one would free it under the worker (Job.check_queue)
 			continue
 		mi.set_surface_override_material(0, mats[key])
+
+## The apron tucks UNDER below the terrain's edge: from the low side you saw the sky through that step, a bright line across the snow. So the
+## edge hangs down past it, lit as the flat snow it belongs to. `known`: the terrain on its 2 m grid; `over`: is this spot the apron's?
+func _skirt(mesh: ArrayMesh, mat: Material, known: Dictionary, over: Callable) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(mat)
+	st.set_normal(Vector3.UP)
+	var drop := Vector3.DOWN * (UNDER + 1.0)
+	for k: Vector2i in known:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+			if not known.has(k + d):
+				continue
+			var side := Vector2i(d.y, d.x)
+			var one: bool = known.has(k + side) and known.has(k + d + side)
+			var two: bool = known.has(k - side) and known.has(k + d - side)
+			if one == two or not over.call(Vector2(2 * k + d) + Vector2(side) * (-1.0 if one else 1.0)):
+				continue
+			var a := Vector3(k.x * 2.0, known[k], k.y * 2.0)
+			var b := Vector3((k.x + d.x) * 2.0, known[k + d], (k.y + d.y) * 2.0)
+			for v: Vector3 in [a, b, b + drop, a, b + drop, a + drop, b, a, a + drop, b, a + drop, b + drop]:   # seen from both sides
+				st.set_uv(Vector2(v.x, v.z) * 0.05)
+				st.add_vertex(v)
+	st.commit(mesh)
+
 
 ## Kevin's own pines on the near hills (build_ranges.py `forest` says where), one kind to a grove of HILL_CELL metres and a second mixed in.
 const HILL_CELL := 80.0
@@ -718,6 +747,8 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 				if src.resource_name == "HillSnow":   # the valley floor round the lake: soft light, so it reads as one pale snowfield
 					m.set_shader_parameter("facet", 0.7)
 					m.set_shader_parameter("fade", 1.0)
+				elif src.resource_name == "ShoreIce":
+					m.set_shader_parameter("ice", 1.0)
 				elif src.resource_name == "TrailSnow":
 					m.set_shader_parameter("fade", 2.0)
 				if src.albedo_texture:   # baked clay

@@ -21,7 +21,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if _c == null:
 		return "no Cooking under the inn"
 	var n: Dictionary = GameState.n
-	GameState.g["stock"] = 10
+	GameState.g["pantry"] = Pantry.FULL.duplicate()
 	n["fire"] = 70.0
 	n["handsFree"] = true
 	var s := GDScript.new()
@@ -60,8 +60,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	bad = _add("onion")
 	if bad != "":
 		return bad
-	if int(GameState.g.stock) != 9:
-		return "a basket should cost one pantry stock, stock is %d" % GameState.g.stock
+	for k in ["potato", "carrot", "onion", "milk"]:
+		if Pantry.of(k) != Pantry.FULL[k] - (0 if k == "milk" else 1):
+			return "after a potato, a carrot and an onion the pantry has %d of %s" % [Pantry.of(k), k]
 	bad = await _bare_pantry()
 	if bad != "":
 		return bad
@@ -524,21 +525,23 @@ func _soup_moves() -> String:
 	return bad
 
 
-## Only food stands in the pantry, and none of it when there is none left.
+## Only food stands in the pantry (and its crates), and exactly as much of it as you have.
 func _bare_pantry() -> String:
-	var stock: int = GameState.g.stock
-	var basket: Array = GameState.n.basket
-	var goods := _c.get_node("PantryStock").get_children().filter(func(o): return not o is Usable)
-	if not goods.all(func(o): return o.has_meta("goods")):
-		return "something that is not food stands in the pantry"
-	for want: Array in [[0, [], 0], [0, basket, goods.size()], [1, [], goods.size()]]:   # empty; the last basket still being filled; one left
-		GameState.g.stock = want[0]
-		GameState.n.basket = want[1]
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var shown := goods.filter(func(o): return o.visible).size()
-		if shown != want[2]:
-			return "with %d baskets left and %s in hand the pantry shows %d of %d foods" % [want[0], want[1], shown, goods.size()]
-	GameState.g.stock = stock
-	GameState.n.basket = basket
+	var had: Dictionary = GameState.g.pantry
+	for want: Dictionary in [{}, {"potato": 1, "milk": 3, "barley": 5}, Pantry.FULL.duplicate(), {"carrot": 30}]:
+		GameState.g.pantry = want
+		await _frames(2)
+		for k in Pantry.FULL:
+			var shown: int = _c._goods[k].filter(func(o): return o.visible).size()
+			if shown != mini(int(want.get(k, 0)), Pantry.FULL[k]) or _c._goods[k].size() != Pantry.FULL[k]:
+				return "with %s the pantry shows %d of %s" % [want, shown, k]
+	GameState.g.pantry = {}
+	var basket: Array = GameState.n.get("basket", [])
+	GameState.n["basket"] = []
+	var none := _c.ing_prompt("onion")
+	GameState.n["basket"] = basket
+	if not none[0].begins_with("No onion"):
+		return "with no onions left the shelf says %s" % [none]
+	GameState.g.pantry = had
+	await _frames(2)
 	return ""

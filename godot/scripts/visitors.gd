@@ -155,9 +155,7 @@ func place_crates() -> void:
 	crates.clear()
 	var n := mini(CRATE_MAX, int(GameState.g.get("crates", 0)))
 	for i in n:
-		var m := Hands.clone_item("Item_shipcrate")
-		if m == null:
-			break
+		var m := InnDress.bit("Item_shipcrate")
 		var s: Array = crate_spot(i)
 		m.position = Vector3(s[0], s[1], s[2])
 		m.rotation.y = s[3]
@@ -201,14 +199,14 @@ func unpack_crate() -> bool:
 		return false
 	quest_event("crate")
 	GameState.n["crate"] = false
-	GameState.g["stock"] = int(GameState.g.get("stock", 0)) + CRATE_BASKETS
+	Pantry.add(CRATE_BASKETS)
 	GameState.save_game()
 	_stocked(CRATE_BASKETS)
 	return true
 
 
 func _stocked(n: int) -> void:
-	note("PANTRY STOCKED  +%d basket%s · %d in the pantry" % [n, "" if n == 1 else "s", int(GameState.g.stock)])
+	note("PANTRY STOCKED  +%d of everything" % n)
 
 
 ## Crates by the steps, in your arms and on order: the porch only has room for so many.
@@ -240,7 +238,7 @@ static func supply_row(board: Node) -> Control:
 	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
-	var desc := "%d baskets of food. You have %d." % [CRATE_BASKETS, int(GameState.g.get("stock", 0))]
+	var desc := "%d more of everything in the pantry." % CRATE_BASKETS
 	if waiting:
 		desc = "%d crate%s waiting on the porch." % [waiting, "s" if waiting > 1 else ""]
 	elif coming:
@@ -258,9 +256,7 @@ static func supply_row(board: Node) -> Control:
 ## 1.0 HANDS.crate: carried by its sides, open palms flat on the side boards, thumbs along the top.
 func _build_crate(hands: Hands) -> Node3D:
 	var g := Node3D.new()
-	var o := Hands.clone_item("Item_shipcrate")
-	if o == null:
-		return null
+	var o := InnDress.bit("Item_shipcrate")
 	o.scale = Vector3.ONE * 0.62
 	o.position = Vector3(-0.2, -0.22, -0.12)
 	o.rotation = Vector3(0.12, 0.1, 0.0)

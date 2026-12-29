@@ -31,14 +31,17 @@ var keep := false       ## the hand stays on it at the end: `put` gets how it wa
 var at := Vector3.ZERO  ## where on the thing the hand closes, in its own space, ...
 var along := Vector3.RIGHT   ## ... and what runs across the palm there
 var pose := "grip"
+var r := 0.0155           ## m a fist's handle is thick there, to its middle
 var tip = null           ## where in the hand's own space it holds: between finger and thumb (null: the palm)
 var clear := false       ## what you hold already is lowered out of the way meanwhile
+var steady = null        ## the way the forearm runs, all the way (null: to the shoulder): neither it nor the hand turns, whatever the thing does
 var palm_up := false
 var back = null          ## the way the back of the hand faces, in the thing's space (null: up)
 var was = null         ## how the arm was drawn while it still held the thing (Hands.hand_off): it eases on from there
 var taken := Callable()    ## it is in the hand now
 var put := Callable()      ## it is where it goes
 var gone := Callable()     ## the hand is away again
+var _across = null     ## `steady`: what ran across the palm at first
 var _up = null         ## the way the back of the hand faced last: the hand never turns over on the way
 var _t := 0.0
 var _s := 0
@@ -79,7 +82,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(model)
 	model.visible = false
-	arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose}, left)
+	arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose, "r": r}, left)
 	add_child(arm)
 	_process(0.0)
 	if was != null:
@@ -116,7 +119,7 @@ func _process(dt: float) -> void:
 		if lift > 0.0:
 			e = smoothstep(0.35, 1.0, q)
 			bulge = Vector3.UP * lift * smoothstep(0.0, 0.4, q) * (1.0 - e)
-		x = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), e)).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), e)), a.origin.lerp(b.origin, e) + bulge)
+		x = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), e)) * Basis.from_scale(a.basis.get_scale().lerp(b.basis.get_scale(), e)), a.origin.lerp(b.origin, e) + bulge)
 		if q >= 1.0:
 			_s = 3 if keep else 2
 			_t = 0.0
@@ -154,7 +157,9 @@ func _hand(x: Transform3D, k: float) -> void:
 	if over != null and _s < 2:
 		p += Vector3(0.2, 0.16, 0.0) * sin(k * PI)   # round the bag's edge, not through its front
 		from_at = (over as Vector3).lerp(SHOULDER, smoothstep(0.3, 0.9, _t / move_t) if _s == 1 else 1.0 - k)
-	hands._aim_arm(arm, p, from_at * side - p, x.basis.orthonormalized() * along, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else _up)
+	if _across == null or steady == null:
+		_across = x.basis.orthonormalized() * along
+	hands._aim_arm(arm, p, from_at * side - p if steady == null else (steady as Vector3) * side, _across, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else _up)
 	_up = arm.basis.y
 	if tip != null:
 		arm.position = p - arm.basis * (tip as Vector3)
