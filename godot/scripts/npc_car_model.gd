@@ -28,6 +28,8 @@ func build() -> void:
 		kind = next_kind if next_kind != "" else SCENES.keys()[randi() % SCENES.size()]
 	var m: Node = (load(TAXI) if kind == "taxi" else SCENES[kind]).instantiate()
 	add_child(m)
+	CarShine.dress(self, m)
+	CarShine.shade(self, Vector2(1.8, 4.3), 0.0)
 	m.owner = self   # find_child's owned search (guest_car.gd, car.gd, road_traffic.gd) skips unowned nodes and all below them
 	assert(find_child("DoorR") and find_child("WheelBL") and find_child("DriverOut"), "npc car %s lacks its contract nodes" % kind)
 

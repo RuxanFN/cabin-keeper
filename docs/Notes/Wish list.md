@@ -18,7 +18,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Cars and radio
 - [ ] Redo the whole radio UI to be more like GTA: a logo for every station, scrolling through them, and a cute look
 - [ ] Overhaul all the car models: your car, other people's cars, the taxi
-- [ ] Fix the bad car reflections
 
 ## Grocery store and doors
 - [ ] Make the text on every labeled item a flat 2D label, not 3D letters poking out
