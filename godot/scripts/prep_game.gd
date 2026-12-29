@@ -143,7 +143,7 @@ func _land() -> void:
 	Sfx.play(CUT_SOUND[C.kind])
 	C.res.append(grade)
 	art.chips(C.x, C.kind)
-	art.burst(C.x, CozyChop.CY - CozyChop._height(C.kind) - 4.0, grade)
+	art.burst(C.x, CozyChop.CY - CozyChop._height(C.kind) - 4.0, grade, false)   # no reward sound for a cut: the knife is enough (Kevin, 2026-12-28)
 	if C.cuts.all(func(c): return c.done):
 		C.wait = 0.85
 

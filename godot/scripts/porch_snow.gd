@@ -625,8 +625,6 @@ func start_scoop() -> void:
 		return
 	_scoop = {"t": 0.0, "at": scoop_aim(), "dug": false, "tossed": false}
 	_scoop["load"] = load_at(_scoop.at) if _scoop.at != null else 0.5
-	var deep := lvl_at(_scoop.at.x, _scoop.at.z) if _scoop.at != null else 1.0
-	Sfx.play("shovel_rec", null, 1.0 if deep > 0.6 else 0.75)   # a scoop from Christian's recording: the bite, the scrape and the throw
 
 
 ## 2.0: how full the blade comes up, 0 (a dusting) to 1 (a heavy shovelful): the mean snow height under the blade.
@@ -658,6 +656,7 @@ func _update_scoop(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if not _scoop.dug and _scoop.t > 0.14:
 		_scoop.dug = true
+		Sfx.play("shovel_dig", null, lerpf(0.7, 1.0, heavy))   # as the blade goes in; the throw has its own
 		if _scoop.at != null:
 			_snow_puff(Vector3(_scoop.at.x, 0.1, _scoop.at.z), 6 + roundi(lvl_at(_scoop.at.x, _scoop.at.z) * 10.0))
 	if not _scoop.tossed and _scoop.t > 0.42:
@@ -674,6 +673,7 @@ func _update_scoop(dt: float) -> void:
 			shovel_at(bite, p.rotation.y)
 			if _last_moved > 0.001:
 				_throw(bite, p, _last_moved)
+				Sfx.play("shovel_toss", null, lerpf(0.5, 1.0, heavy))
 				_scrape(bite, p.rotation.y, heavy)
 	if _scoop.t > 0.8:
 		_scoop = {}

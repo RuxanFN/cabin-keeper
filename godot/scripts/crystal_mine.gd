@@ -592,7 +592,6 @@ func sell() -> void:
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + c
 	GemData.book().sold = int(GemData.book().sold) + n
 	GameState.save_game()
-	Sfx.play("coins")
 	get_tree().call_group("hud", "note", "Sold %d stone%s for %d coins." % [n, "" if n == 1 else "s", c])
 
 

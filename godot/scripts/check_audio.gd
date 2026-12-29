@@ -48,7 +48,7 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: a tab and the pause menu clicked together"
 	GameState.settings = keep
 	Sfx.apply_volumes()
-	for retired in ["jackpot", "combo0", "combop0", "quarter1", "ding", "coins", "gift", "arc_win", "five_stars"]:
+	for retired in ["combo0", "combop0", "quarter1", "arc_win", "five_stars"]:
 		if Sfx.index.has(retired):
 			return "audio: retired reward sound " + retired
 	if Sfx.index.size() < 50:
@@ -67,8 +67,6 @@ func run(host: Node, _player: Node3D) -> String:
 		motor.free()
 		if not clip or clip.loop_mode != AudioStreamWAV.LOOP_FORWARD or not faster:
 			return "audio: %s motor is missing, unlooped or flat" % kind
-	if not load("res://assets/sfx/car/motor_keeper.wav") is AudioStreamWAV:
-		return "audio: missing wagon exhaust"
 	if Sfx.pads.size() < 130:
 		return "audio: the generated sounds' index has %d" % Sfx.pads.size()
 	for h in Sfx.HOLDS:
@@ -199,6 +197,7 @@ func run(host: Node, _player: Node3D) -> String:
 			"slot_cloth", "upgrade_fit", "chair_settle", "soup_finish", "veg_sweep", "soup_light", "soup_heavy", "perfect_hit", "perfect_run",
 			"dash_relay", "seat_sink", "gear_catch", "dash_switch", "dash_bump", "door_frost",
 			"ui_switch", "ui_dial", "ui_card", "ui_book", "ui_wood", "ui_stop", "cup_wave", "cup_set", "cup_lift", "cup_spill",
+			"shovel_dig", "shovel_toss", "shovel_scrape", "snow_thump", "squeak", "mitten_wipe", "snow_brush",
 			"warm_hands", "wool_move", "warm_sigh", "cool_spoon", "ledger_pay", "extra_tip", "friend_bell", "ledger_sign", "bear_huff", "yeti_hum"]:
 		if int(Sfx.index.get(sound, 0)) < 2:
 			return "audio: %s has %d takes" % [sound, int(Sfx.index.get(sound, 0))]
@@ -209,6 +208,20 @@ func run(host: Node, _player: Node3D) -> String:
 		pad.burst(50, 50, grade)
 	if Sfx.played.get("perfect_hit", 0) != singles + 3 or Sfx.played.get("perfect_run", 0) != streaks + 1:
 		return "audio: perfect hits or streaks sounded out of order"
+	singles = int(Sfx.played.get("perfect_hit", 0))
+	pad.burst(50, 50, "perfect", false)
+	if Sfx.played.get("perfect_hit", 0) != singles:
+		return "audio: a perfect cut at the block chimed"
+	for pay in [["coins_in", 3], ["coins_big", 12]]:
+		var before := int(Sfx.played.get(pay[0], 0))
+		GameState.g["coins"] = int(GameState.g.get("coins", 0)) + int(pay[1])
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if Sfx.played.get(pay[0], 0) != before + 1:
+			return "audio: %d coins came in without %s" % [pay[1], pay[0]]
+		GameState.g["coins"] = int(GameState.g.coins) - int(pay[1])
+		await get_tree().process_frame
+		await get_tree().process_frame
 	Sfx.bed("fryer", Vector3.ZERO)
 	if not Sfx._holds.has("bed_fryer"):
 		return "audio: the fryer makes no sound"

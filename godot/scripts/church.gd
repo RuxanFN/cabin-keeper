@@ -5,7 +5,7 @@ extends "res://scripts/shop.gd"
 
 const SWING := 0.45     ## how far the bell swings each way (radians)
 const PERIOD := 2.4     ## one swing there and back (s): a strike every 1.2 s
-const BELL := preload("res://assets/sfx/church_bell.wav")
+const BELL := preload("res://assets/sfx/pads/bell_strike_0.wav")
 const GLASS := preload("res://shaders/church_glass.gdshader")
 const GLASS_LIGHT := preload("res://assets/models/church_glass_light.png")   ## a nave window's colours (build_church_inside.py glass_light)
 const WINDOWS := 5                          ## a side; build_church_inside.py WINY, IX, and a window's middle

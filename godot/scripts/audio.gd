@@ -1,8 +1,8 @@
 extends Node
 ## Autoload `Sfx`: the audio pass (port PR 22), 1.0's "Audio" section.
 ## Buses Master, Music, Ambience, SFX, Voice, UI (volumes from `GameState.settings`, 0 is silent), the night's music tracks,
-## the fireplace and wind beds, the ambient gusts, beams and owls, the wall clock's strike, and every 1.0 `SFX.*` sound,
-## baked by tools/bake_sfx.mjs to assets/sfx/baked/ (index.json lists the variants of each name).
+## the fireplace and wind beds, the ambient gusts, beams and owls, the wall clock's strike, and every one-shot,
+## recordings in assets/sfx/pads/ and assets/sfx/baked/ (each index.json lists the variants of each name).
 ## Other scripts call `Sfx.play("chop")` or `Sfx.play("step_out", pos)` (a Vector3 plays it from that spot) and nothing else.
 ## Gains are 1.0's numbers: music bus = slider * .55, tracks +1.1x, fire loop clamp(fireVol * 1.6, 0, 1.2), wind as in the
 ## frame loop. Silent under the dummy audio driver; nothing here fails when a file is missing.
@@ -46,12 +46,17 @@ const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance 
 const POOL := 12
 const REST := 6.0      ## s of quiet after a record
 ## The mini-games' held-action loops. The piping bag has its own gain below.
-const HOLDS := {"ice": BAKED + "hold_ice.wav", "pour": PADS + "loop_pour.wav", "roll": PADS + "loop_roll.wav", "reel": PADS + "loop_reel.wav",
+const HOLDS := {"ice": PADS + "loop_icing.wav", "pour": PADS + "loop_pour.wav", "roll": PADS + "loop_roll.wav", "reel": PADS + "loop_reel.wav",
 	"heater": PADS + "loop_heater.wav", "street": PADS + "loop_street.wav", "sleet": PADS + "loop_sleet.wav",
 	"sizzle": PADS + "loop_sizzle.wav", "grind": PADS + "loop_grind.wav", "stir": PADS + "loop_stir.wav", "butter": PADS + "loop_butter.wav",
 	"sled": PADS + "loop_sled.wav", "toast": PADS + "loop_toast.wav", "cocoa": PADS + "loop_cocoa.wav", "coffee": PADS + "loop_coffee.wav",
 	"claw": PADS + "loop_claw.wav"}
 const HOLD_GAIN := 1.8   ## the pads' loops are levelled to sound right at a middling hold (about .55), not a full one
+
+## Rewards recorded softly, turned up (Kevin, 2026-12-28: louder).
+const REWARD_DB := {"perfect_hit": 12.0, "perfect_run": 12.0, "upgrade_fit": 12.0, "friend_bell": 20.0, "ledger_sign": 8.0, "sweep_clear": 5.0, "sparkle": 9.0,
+	"till_ding": 4.0}
+const STREAK := 5000   ## ms in which more money chimes a little higher each time
 
 signal record_finished
 
@@ -191,7 +196,7 @@ func _ready() -> void:
 	_fire.volume_db = -80.0
 	fp.queue_free()
 	add_child(_fire)
-	_wind = _loop_player(BAKED + "wind_loop.wav", "Ambience")
+	_wind = _loop_player(PADS + "loop_wind.wav", "Ambience")
 	for h in HOLDS:
 		_holds[h] = {"p": _loop_player(HOLDS[h], "SFX"), "vol": 0.0, "want": 0.0, "pitch": 1.0}
 	apply_volumes()
@@ -199,8 +204,6 @@ func _ready() -> void:
 
 ## Where variant `i` of a sound is.
 func file(sound: String, i: int) -> String:
-	if sound in ["wind_loop", "wipe_loop"]:
-		return BAKED + sound + ".wav"
 	if FOLEY.has(sound):
 		return "res://assets/sfx/foley/%s_%d.wav" % [sound, i]
 	return "%s%s_%d.wav" % [PADS if pads.has(sound) else BAKED, sound, i]
@@ -293,6 +296,8 @@ var _log := OS.get_environment("SFX_LOG") != ""   ## dev: print every sound as i
 var _next_tick := 0
 var _menu_frame := -1
 var _next_breath := 0
+var _streak := 0
+var _streak_until := 0
 
 
 ## `play`, a moment from now.
@@ -311,18 +316,16 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 			if now < _next_tick:
 				return
 			_next_tick = now + 90
-			if sound == "ui_hover":
-				vol *= 0.83
+			vol *= 3.2 if sound == "ui_hover" else 5.0   # recorded very soft; louder (Kevin, 2026-12-28)
 		else:
 			# A specific action (Back, tab, Resume) owns the click even in the pause menu.
 			if sound == "ui_press" and _menu_frame == Engine.get_process_frames():
 				return
 			_menu_frame = Engine.get_process_frames()
 			_next_tick = now + 145
-			if sound in ["ui_press", "ui_no", "ui_back"]:
-				vol *= 0.64
-	elif sound in ["perfect_hit", "perfect_run", "upgrade_fit", "ledger_pay", "extra_tip", "friend_bell"]:
-		vol *= db_to_linear(6.0)
+			vol *= 1.8 if sound in ["ui_press", "ui_no", "ui_back"] else 3.2
+	elif REWARD_DB.has(sound):
+		vol *= db_to_linear(REWARD_DB[sound])
 	elif sound in ["cool_spoon", "warm_sigh", "warm_hands"]:
 		if Time.get_ticks_msec() < _next_breath:
 			return
@@ -344,6 +347,14 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 		_cache[key] = load(file(sound, pick)) if ResourceLoader.exists(file(sound, pick)) else null
 	if _cache[key] != null:
 		_sound(_cache[key], pos, vol, pitch * (1.0 if sound == "shop_bell" else randf_range(0.97, 1.03)), bus, size)
+
+
+## Money came in: a handful of coins, or a shower of them, a step higher each time it keeps coming.
+func earn(amount: int) -> void:
+	var now := Time.get_ticks_msec()
+	_streak = mini(_streak + 1, 3) if now < _streak_until else 0
+	_streak_until = now + STREAK
+	play("coins_big" if amount >= 10 else "coins_in", null, 1.0, pow(2.0, _streak / 6.0))
 
 
 ## One syllable of a person's voice (TalkType): `voice` is their file in VOICES, 26 syllables of SYLLABLE seconds, a to z.
