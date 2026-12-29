@@ -19,7 +19,7 @@ const ROWS := ["Zoom", "Tilt", "Blur", "Focus", "Light", "Filter", "Shape", "Fra
 
 static var folder: String:
 	get:
-		return "user://check-photos" if GameState._scratch else "user://photos"
+		return GameState.dir + "photos"
 static var _small := {}    ## file -> its small copy as a texture
 
 var on := false

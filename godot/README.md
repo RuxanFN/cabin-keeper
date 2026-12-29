@@ -77,7 +77,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   the colliders, the hour, the lights and the train.
 - Main menu extras (2.0, Kevin 2026-12-12): Continue shows a save card under it (thumbnail, slot, keeper, playtime). Saves has three
   slots (`GameState.SLOTS`; slot 1 is the old `user://save.json`, others `save-N.json`, the slot is `settings.slot`; checks use
-  `check-save*.json`). `g.playtime` counts seconds off the title. Each save also writes `<save>.png`, a 320 px picture of the
+  a folder of their own, `check/<process id>/`, deleted as they end). `g.playtime` counts seconds off the title. Each save also writes `<save>.png`, a 320 px picture of the
   screen, at most every 20 s. Also Credits (`CREDITS` in title.gd), key hints and `config/version` at the bottom, the
   menu fades in piece by piece, Continue eases the camera toward the door, menu buttons tick on focus, and the night
   is random each time: steady snow, a blizzard or clear with the northern lights (`--weather steady|blizzard|clear` for shots).
@@ -925,7 +925,7 @@ P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Bisc
 - **Filters, frames, logo and poses (2.0, 2026-12-29):** a filter is a number in `Film.photo.look`, applied in `film.gdshader` (`uLook`; `FILTERS` has the names in order). Frames are drawn in whole art pixels in `_draw_frame`, with what each covers in `INSETS`, so the logo sits inside. A pose turns the keeper's arms and head in `_strike`; the joints go back when the pose changes or photo mode closes. Pictures: `-- --inn --photo-shots <dir> --extras`. Check: `-- --check --only photo`.
 - Film owns the camera attributes, so the blur, focus and light go through `Film.photo` (empty when photo mode is closed).
 - "Keeper: shown" stands `KeeperBody` whole where you were (`qa_whole`), posed once by hand because the tree is paused. Seated or driving there is no pose, so it stays hidden.
-- Pictures: PNG in `user://photos` (checks and shots: `user://check-photos`) with a 640 px `.small.jpg` beside it for the notebook. `g.photos` holds file, night, clock and place. "Take out" forgets the entry, never the file.
+- Pictures: PNG in `user://photos` (checks and shots: `user://check/<process id>/photos`) with a 640 px `.small.jpg` beside it for the notebook. `g.photos` holds file, night, clock and place. "Take out" forgets the entry, never the file.
 - Check: `check_photo.gd` in `-- --check`. Pictures: `-- --inn --photo-shots <dir> [--event fog]`.
 
 ## The first night, lessons and the guide (2.0, Kevin 2026-12-26)
