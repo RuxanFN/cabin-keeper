@@ -15,15 +15,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## New, from playing on 2026-12-28
 - [ ] NEXT: hands wrap round everything they hold, the way they do with the firewood (Christian: "that looks great"): axe, fishing rod, pickaxe, ice pick, shovel, lantern, log, broom and the rest. A mitten fitted to each handle: tight, normal finger length, nothing poking through, the wrist straight (firewood: `mitt_log` in `keeper_arms.py`, `in_hand` in `log_toss.gd`)
 - [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
-- [ ] Residents asleep: arms resting, hands on their laps (some cross their arms), not out like a gorilla's
-- [ ] Night 4: the candle on the window sill is hard to see
-- [ ] Night 4: the power comes back on once Wren is fed and asleep
-- [ ] No going to bed until everyone is fed and the night's main tasks are done (not the journal's)
-- [ ] Night 4: Wren deeper in the forest; the power goes out when you give the guest the cookie; no blur in Biscuit's scene, so the light shows
-- [ ] Night 3: the homesick guest hands you the tray of dough, and you put it on the counter yourself
-- [ ] Pantry shows exactly how much you have of each thing, like the log holder
-- [ ] Firewood in hand: one solid piece, thrown into the fire
-- [ ] Task list: bigger, and Biscuit's stamp looks like a paw print
 
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.

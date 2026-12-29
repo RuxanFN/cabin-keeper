@@ -426,9 +426,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 10695980,
 					"Cushion": 10695980,
-					"seat_arm:Cushion": 13190970,
-					"Throw": 14860938,
-					"ThrowStripe": 10695980
+					"Throw": 14860938
 				}
 			},
 			{
@@ -441,9 +439,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 4152904,
 					"Cushion": 4877138,
-					"seat_arm:Cushion": 14865592,
-					"Throw": 14865592,
-					"ThrowStripe": 4152904
+					"Throw": 14865592
 				}
 			},
 			{
@@ -456,9 +452,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 12619572,
 					"Cushion": 13146430,
-					"seat_arm:Cushion": 15786692,
-					"Throw": 15786692,
-					"ThrowStripe": 12619572
+					"Throw": 15786692
 				}
 			},
 			{
@@ -471,9 +465,7 @@ const DECOR = [
 				"cols": {
 					"Fabric": 5205894,
 					"Cushion": 5929616,
-					"seat_arm:Cushion": 14866110,
-					"Throw": 14866110,
-					"ThrowStripe": 5205894
+					"Throw": 14866110
 				}
 			}
 		]
@@ -511,8 +503,6 @@ const DECOR = [
 				"desc": "Creamy paint, worn edges.",
 				"cols": {
 					"WoodDark": 15129794,
-					"Beam": 14208176,
-					"WoodLight": 15722192,
 					"Plank": 13812900,
 					"Plank2": 13154712
 				}
@@ -527,8 +517,6 @@ const DECOR = [
 				"desc": "Herb green, cream back.",
 				"cols": {
 					"WoodDark": 8228716,
-					"Beam": 7241566,
-					"WoodLight": 9676162,
 					"Plank": 15129794,
 					"Plank2": 14471606
 				}
@@ -543,8 +531,6 @@ const DECOR = [
 				"desc": "Deep berry red.",
 				"cols": {
 					"WoodDark": 9319728,
-					"Beam": 8006696,
-					"WoodLight": 10699578,
 					"Plank": 15129794,
 					"Plank2": 14471606
 				}
@@ -559,8 +545,6 @@ const DECOR = [
 				"desc": "Dusky Norwegian blue.",
 				"cols": {
 					"WoodDark": 5007998,
-					"Beam": 4217966,
-					"WoodLight": 6192786,
 					"Plank": 14867659,
 					"Plank2": 14209470
 				}
@@ -681,9 +665,7 @@ const DECOR = [
 					"RugA": 4156245,
 					"RugB": 14860938,
 					"RugC": 3100478,
-					"RugD": 15590348,
-					"RugE": 10699578,
-					"Runner": 4156245
+					"RugD": 15590348
 				}
 			},
 			{
@@ -695,9 +677,7 @@ const DECOR = [
 					"RugA": 13666858,
 					"RugB": 15253600,
 					"RugC": 11032366,
-					"RugD": 15786692,
-					"RugE": 8280634,
-					"Runner": 13933114
+					"RugD": 15786692
 				}
 			},
 			{
@@ -709,9 +689,7 @@ const DECOR = [
 					"RugA": 5601932,
 					"RugB": 13227740,
 					"RugC": 4086380,
-					"RugD": 15591128,
-					"RugE": 9206378,
-					"Runner": 5601932
+					"RugD": 15591128
 				}
 			},
 			{
@@ -723,9 +701,7 @@ const DECOR = [
 					"RugA": 9329274,
 					"RugB": 14198448,
 					"RugC": 6963810,
-					"RugD": 15589596,
-					"RugE": 10128048,
-					"Runner": 9329274
+					"RugD": 15589596
 				}
 			}
 		]

@@ -294,6 +294,10 @@ func _run() -> String:
 	if o[0] != "E: light the brazier":
 		return "no brazier prompt (got '%s')" % o[0]
 	o[1].interact(_player)
+	for i in 600:   # the wood flies there first (log_toss.gd)
+		if HandMove.running == 0:
+			break
+		await get_tree().process_frame
 	GameState.n["body"] = 40.0
 	await get_tree().create_timer(1.0).timeout
 	if not GameState.n.brazier or GameState.n.wood != 1 or not _p.flames.visible or _p.brazier_light.light_energy < 0.5 or float(GameState.n.body) <= 41.0:

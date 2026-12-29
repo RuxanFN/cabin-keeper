@@ -233,6 +233,8 @@ func load_game() -> bool:
 			saved[k] = int(saved[k])
 	if not saved.has("pantry"):   # from before it was counted thing by thing
 		saved["pantry"] = Pantry.from_stock(int(saved.get("stock", 10)))
+	for k in saved.pantry:
+		saved.pantry[k] = int(saved.pantry[k])
 	fresh.merge(saved, true)
 	g = fresh
 	return true
