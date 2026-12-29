@@ -1,7 +1,7 @@
 class_name HudSki
 extends HudSled
-## The ski run's own HUD (ski_run.gd), its parts and places not the sled's: a cotton racing bib at the bottom left with the clock, how
-## many gates you are through and your best; the course down the right side on a strip of paper between two rods, each gate ticked
+## The ski run's own HUD (ski_run.gd), its parts and places not the sled's: a cotton racing bib at the bottom right with the clock, how
+## many gates you are through and your best; the course down the left side (the to-do card has the top right) on a strip of paper between two rods, each gate ticked
 ## as you pass it and you on your way down; and at the finish a lift ticket on its string, a star stamped on it for each you earned.
 ## Art: `ski_*`, `strip_*`, `stamp_star*`, `gate_*` (tools/bake_ski_hud.py).
 
@@ -60,8 +60,8 @@ func _ways(at_top: bool) -> Array:
 # ---------------------------------------------------------------- where it all goes
 
 func _lay(vp: Vector2, e: float, hop: float) -> void:
-	_put(_board, Vector2(8, vp.y - BIB.y * e - 6.0 * e + hop), Vector2(BIB))
-	_put(_map, Vector2(vp.x - (STRIP.x + 8.0) * (1.0 if _on else e), roundf((vp.y - STRIP.y) / 2.0)).round(), Vector2(STRIP))
+	_put(_board, Vector2(vp.x - BIB.x - 8, vp.y - BIB.y * e - 6.0 * e + hop), Vector2(BIB))
+	_put(_map, Vector2((STRIP.x + 8.0) * (1.0 if _on else e) - STRIP.x, roundf((vp.y - STRIP.y) / 2.0)).round(), Vector2(STRIP))
 	_map.visible = _card == null
 	_bells.visible = false   # the strip and the bib count the gates
 	_stamp = move_toward(_stamp, 0.0, get_process_delta_time() / 0.16)
