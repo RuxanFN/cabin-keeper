@@ -28,6 +28,7 @@ var _way := 0.0
 var _wheels: Array[Node3D] = []
 var _seat := -1
 var _from := 0.0                      ## the mark the ride began at
+var taken := {}                       ## chairs with a skier on them (ski_people.gd)
 var _wait: CharacterBody3D            ## stands at a mark for the next chair
 var _yaw := 0.0
 var _sitter: KeeperBody
@@ -132,6 +133,7 @@ func _cable() -> void:
 ## As the save has it: `up` whether the fallen chair is on the cable, `ran` whether the lift has ever run.
 func reset(up: bool, ran: bool) -> void:
 	get_off()
+	taken.clear()
 	speed = 0.0
 	going = false
 	for c in chairs:
@@ -184,7 +186,7 @@ func _physics_process(dt: float) -> void:
 	if _wait and (not is_instance_valid(_wait) or _wait.seated or _wait.global_position.distance_to(_mark(_from).origin) > 3.4):
 		_wait = null
 	var was := speed
-	speed = move_toward(speed, SPEED if going or rider or _wait and speed > 0.0 else 0.0, EASE * dt)
+	speed = move_toward(speed, SPEED if going or rider or taken or _wait and speed > 0.0 else 0.0, EASE * dt)
 	_way += speed * dt
 	for w in _wheels:
 		w.rotate_object_local(Vector3.UP, speed * dt / SkiLine.HALF)
@@ -211,7 +213,7 @@ func _pose(dt: float, pull: float) -> void:
 					if grip.origin.distance_squared_to(eye) < 900.0:
 						Sfx.play("ski_clunk", grip.origin, 0.5, randf_range(0.94, 1.06))
 			var w := grip.basis.inverse() * Vector3(Snowfall.wind.x, 0, Snowfall.wind.y)
-			var load := 1.0 if i == _seat else 0.0
+			var load := 1.0 if i == _seat or taken.has(i) else 0.0
 			var lean := Vector2.ZERO
 			var steady := minf(grip.origin.distance_to(line.foot), grip.origin.distance_to(line.top)) < STEADY
 			if i == _seat and not GameState.ui_open and not steady:
@@ -264,6 +266,27 @@ func board(p: CharacterBody3D, from_top: bool) -> bool:
 	p.global_position = _mark(_from).origin + Vector3.UP * 0.02
 	_wait = p
 	return true
+
+
+## May a skier have this chair?
+func vacant(i: int) -> bool:
+	return chairs[i].on and i != _seat and not taken.has(i)
+
+
+func take(i: int, on: bool) -> void:
+	if on:
+		taken[i] = true
+	else:
+		taken.erase(i)
+	chairs[i].swing.knock(0.8)
+
+
+## The free chair at the boarding mark this moment, or -1.
+func at_mark() -> int:
+	for i in chairs.size():
+		if vacant(i) and speed > 0.5 and fposmod(chairs[i].last, line.length()) < speed * 0.1 + 0.05:
+			return i
+	return -1
 
 
 func waiting() -> bool:
@@ -351,6 +374,6 @@ func _meet() -> void:
 	for i in chairs.size():
 		var c := chairs[i]
 		var by := fposmod(c.last - _from, line.length())
-		if c.on and by < speed * 0.1 + 0.05:
+		if vacant(i) and by < speed * 0.1 + 0.05:
 			_sit(_wait, i)
 			return

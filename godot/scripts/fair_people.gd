@@ -15,6 +15,7 @@ var walkers: Array = []    ## {look, name, role, say, kid, path: [Vector2...], s
 var sitters: Array = []    ## {look, on: Node3D, astride} -> rig: on a seat that faces +Z
 var _warm := -1            ## the worker task building them
 var _made: Array = []      ## what it hands over: a whole Guest for each of all(), null once taken
+var _built := false              ## asked for since the last _drop
 var _t := 0.0
 
 
@@ -43,6 +44,7 @@ func _drop() -> void:
 		if g:
 			g.free()
 	_made = []
+	_built = false
 
 
 func _process(dt: float) -> void:
@@ -55,16 +57,16 @@ func _process(dt: float) -> void:
 func crowd(dt: float, at: Vector3) -> void:
 	_t += dt
 	_car_pos = at
-	var d: float = _flat(place.global_position - at)
-	var want := d < (GO if _warm >= 0 or _any() else COME) and Fair.hours()
+	var want := _dist(at) < (GO if _built or _any() else COME) and _open()
 	if not want:
-		if _any():
+		if _any() or _built and _warm < 0:
 			for e in all():
 				_leave(e)
 			_drop()
 		return
-	if _warm < 0 and not _any():
+	if _warm < 0 and not _any() and not _built:   # once: someone may not want to come yet (ski_people.gd)
 		_drop()
+		_built = true
 		var looks := _looks()
 		var made := _made
 		var whole := DisplayServer.get_name() != "headless"   # its renderer has only the one thread
@@ -85,7 +87,7 @@ func crowd(dt: float, at: Vector3) -> void:
 		_warm = -1
 	var them := all()
 	for i in them.size():
-		if them[i].get("rig") == null:
+		if them[i].get("rig") == null and _want(them[i]):
 			var g: Guest = _made[i] if i < _made.size() else null
 			if g:
 				_made[i] = null
@@ -97,15 +99,32 @@ func crowd(dt: float, at: Vector3) -> void:
 		e["since"] = e.get("since", 0.0) + dt
 		if e.since < TripoSkin.rest(e.rig.root):   # out of view or far off: moved no oftener than their body is posed
 			continue
-		if e.has("path"):
-			_tick_walker(e, e.since)
-		else:
-			_tick_staff(e, e.since)
+		_tick(e, e.since)
 		e.since = 0.0
 	for e in sitters:   # a rider's joints never move: from afar only the seat does
 		if e.get("rig") != null:
 			e["sat"] = e.get("sat", 0.0) + dt
 			(e.rig.root as Guest).skin.set_process(e.sat < 2.0 or e.rig.root.global_position.distance_to(at) < SEEN)
+
+
+## How far off you are, whether anyone is about now, whether this one may come: a place of its own asks these its own way (ski_people.gd).
+func _dist(at: Vector3) -> float:
+	return _flat(place.global_position - at)
+
+
+func _open() -> bool:
+	return Fair.hours()
+
+
+func _want(_e: Dictionary) -> bool:
+	return true
+
+
+func _tick(e: Dictionary, dt: float) -> void:
+	if e.has("path"):
+		_tick_walker(e, dt)
+	else:
+		_tick_staff(e, dt)
 
 
 func _any() -> bool:

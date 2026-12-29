@@ -236,6 +236,17 @@ func generic_guest() -> Dictionary:
 		"catLover": cat_lover, "isStory": false, "carry": carry, "trait": trait_key, "look": look, "hello": hello}
 
 
+## A made-up traveler who comes in from the ski hill: cold, hungry and full of it.
+func skier_guest() -> Dictionary:
+	var d := generic_guest()
+	d.skier = true
+	d.role = ["Skier", "Weekend skier", "Ski racer"].pick_random()
+	d.carry = "skis"
+	d.hello = [_pick_line(["I skied until my knees gave up. Is that supper I smell?", "Somebody got the old lift running! I rode it nine times today.",
+		"I learned to ski on that hill. I never thought I'd see it open again.", "My gloves are frozen solid. Best day I've had all winter."]), d.hello[1]]
+	return d
+
+
 ## A story traveler from TRAVELERS, with what 1.0 adds after the table (vo, likes, isStory, catLover).
 func traveler(index: int) -> Dictionary:
 	var t: Dictionary = D.TRAVELERS[index].duplicate(true)
@@ -268,7 +279,7 @@ func make_needs(data: Dictionary) -> Dictionary:
 	var extra := 0
 	if night != 1:
 		extra = 2 if data.get("critic", false) else (1 if night <= 3 else (2 if randf() < 0.45 else 1))
-	if data.get("ranger", false):
+	if data.get("ranger", false) or data.get("skier", false):
 		pool.append_array(["cold", "cold", "cold"])
 	if data.get("kid", false):
 		pool = ["cat", "cocoa"]
@@ -373,6 +384,8 @@ func reset_guests() -> void:
 			if u.has("partner") and QD.PARTNERS.has(u.partner) and Guest.has_body(QD.PARTNERS[u.partner].look):
 				list.append(unique_guest(QD.PARTNERS[u.partner]))
 	story.extras(list, want)   # Dot or Inge, an oddball, a special visitor
+	if list.size() < want and SkiHill.guest_tonight(String(GameState.n.get("event", ""))):
+		list.append(skier_guest())
 	while list.size() < want:
 		var regs: Array = GameState.g.regulars.filter(func(r): return not list.any(func(x): return x.key == r.key))
 		if not regs.is_empty() and n >= 4 and randf() < 0.28:
@@ -721,6 +734,7 @@ func rate_guest(g: Guest) -> void:
 			G_.critics = float(G_.get("critics", 0)) + 0.5   # kids tell everyone: good for your reputation
 	if N_.get("event", "") == "solstice":
 		tip = roundf(tip * 1.3)
+	tip = roundf(tip * SkiHill.tip_share(g.data))
 	g.tip = int(tip) + group_tip   # a couple's evening, a happy kid
 
 

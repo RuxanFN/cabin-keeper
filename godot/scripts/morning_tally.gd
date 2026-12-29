@@ -63,6 +63,9 @@ static func run(guests: Guests) -> Dictionary:
 	earned += bonus
 	G_.coins += bonus
 	G_.earned += bonus
+	var skiers := SkiHill.tickets(String(N_.get("event", "")))
+	earned += skiers
+	G_.earned += skiers
 	var milestone := ""
 	for m in MILESTONES:
 		if before < m[0] and G_.guestsServed >= m[0]:
@@ -95,6 +98,8 @@ static func run(guests: Guests) -> Dictionary:
 		news.append(["Bonus", "%s +%d" % [String(ch.text).replace("the cat", G_.catName).to_lower(), bonus]] if bonus else ["Bonus", "Missed the bonus"])
 	if cat_news != "":
 		news.append(["Cat", cat_news])
+	if skiers:
+		news.append(["Ski hill", "Lift tickets +%d" % skiers])
 	news.append_array(N_.get("news", []))
 	if int(N_.turnedAway) > 0:
 		var t: int = N_.turnedAway

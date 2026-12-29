@@ -13,9 +13,7 @@ extends Node3D
 const RIM_R := 0.175             ## car_cabin.py RIM_R
 const WHEEL_TURN := 1.3          ## rad the wheel turns at full lock
 const GRIPS := [150.0, 30.0]     ## degrees round the rim from three o'clock: the left mitten at ten, the right at two
-const UPPER := 0.3               ## m shoulder to elbow; the forearm is the mitten arm's sleeve (FORE * ARM_K)
 const FORE := 0.42               ## keeper_arms.py: the sleeve runs .44 back from the mitten (a little of it tucks into the upper arm)
-const POLE := [Vector3(-0.55, -1, 0.25), Vector3(0.55, -1, 0.25)]   ## which way each elbow bends: down, out from the body, a touch back
 const HIP := Vector3(-0.36, 0.87, 0.42)   ## car-local: the driver's hips, sunk into the seat cushion (car_cabin.py's seat at y -.30)
 const HEEL := [Vector3(-0.47, 0.66, -0.1), Vector3(-0.25, 0.66, -0.08)]   ## car-local: heels on the floor, the soles on the clutch and the throttle (PED_Y .24)
 const GONE := Vector3.ONE * 0.01  ## the scale of a joint whose part of the one skinned body is not to be seen
@@ -27,7 +25,6 @@ const THIGH := 0.3               ## hip to knee, knee to the sole
 const SHIN := 0.34
 const FOLLOW := 0.45             ## share of the wheel's turn the mittens go round with; the rest the rim slides through them (push-pull)
 const GRIP_ARC := Vector2(26.0, 154.0)   ## degrees: the mittens stay on the rim's top arc, clear of the spokes at three and nine
-const WRIST := 0.55              ## the rim runs straight along the fist's handle axis; the forearm points at the elbow as far as that allows
 const RIM_T := 0.016             ## and its tube (car_cabin.py)
 const FIST := Vector3(0, -0.0295, -0.002)   ## where the rim runs through the mitten made to it (Hands "cup", keeper_arms.py round_cup(.017)), arm-local at scale 1
 const PAT_AT := Vector3(-0.13, 0.33, -0.08)   ## car space, over Biscuit: where the hand pats her
@@ -328,17 +325,10 @@ func _shoulder(i: int) -> Vector3:
 	return car.global_transform.affine_inverse() * (driver.torso.global_transform * _shoulders[i])
 
 
-## Where elbow `i` goes for a mitten at `hand` (car-local): two-bone IK, UPPER from the shoulder, the sleeve to the hand.
+## Where elbow `i` goes for a mitten at `hand` (car-local): where the sleeve ends on the way to the shoulder.
 func _elbow(i: int, hand: Vector3) -> Vector3:
 	var s := _shoulder(i)
-	var d := hand - s
-	var fl := FORE * ARM_K
-	var dl := clampf(d.length(), 0.05, UPPER + fl - 0.002)
-	var dn := d.normalized()
-	var a := (UPPER * UPPER - fl * fl + dl * dl) / (2.0 * dl)
-	var pole: Vector3 = POLE[i]
-	var pn := (pole - dn * pole.dot(dn)).normalized()
-	return s + dn * a + pn * sqrt(maxf(UPPER * UPPER - a * a, 0.0))
+	return hand + (s - hand).normalized() * minf(FORE * ARM_K, s.distance_to(hand) * 0.8)   # on the straight line to it: no arm bends
 
 
 ## The coat's upper arm from the shoulder to where the mitten's sleeve really ends (the wrist bends the forearm off the IK line).
@@ -448,7 +438,7 @@ func _wipe_pose(dt: float) -> Transform3D:
 		car.parts.rub_inside(Vector2(u, v), WIPE_R, dt * 6.0)
 	var el := _elbow(0, hand)
 	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
-	var q := Quaternion(Hands._grip_frame(-along, to_wheel.basis * (el - hand), WRIST))
+	var q := Quaternion(Hands._grip_frame(-along, to_wheel.basis * (el - hand), 1.0))
 	var b := Basis(q) * Basis.from_scale(Vector3(-ARM_K, ARM_K, ARM_K))
 	var gw: Vector3 = to_wheel * hand
 	return Transform3D(b, gw - b * FIST)
@@ -583,7 +573,7 @@ func _grip() -> void:
 		var hand: Vector3 = car.global_transform.affine_inverse() * (wheel.global_transform * g)
 		var el: Vector3 = to_wheel * _elbow(i, hand)
 		var left := i == 0
-		var q := Quaternion(Hands._grip_frame(-up if left else up, el - g, WRIST))   # thumbs toward twelve (the left arm is a mirror)
+		var q := Quaternion(Hands._grip_frame(-up if left else up, el - g, 1.0))   # thumbs toward twelve (the left arm is a mirror)
 		var b := Basis(q) * Basis.from_scale(Vector3(-ARM_K if left else ARM_K, ARM_K, ARM_K))
 		arms[i].basis = b
 		arms[i].position = g - b * FIST + _jolt * (1.0 if i == 0 else 0.8)
