@@ -48,6 +48,7 @@ var village: FishingVillage
 var mine: CrystalMine
 var way: TownWay
 var syrup: SyrupMill
+var ski: SkiHill
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
 
@@ -91,8 +92,8 @@ func prepare_zone() -> void:
 	add_child(way)
 	_scatter_scenery()
 	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
-	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
-	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
+	add_child(LookoutBench.new(props_at.get("bench", []) + [ski.bench]))   # sit at the lookout with the thermos (lookout_bench.gd)
+	add_child(LookoutTower.new(props_at.get("tower", []) + [ski.tower()]))   # climb the tower, the town through the binoculars (lookout_tower.gd)
 	var solid := Node3D.new()
 	solid.name = "Props"
 	solid.set_script(SOLID)
@@ -128,8 +129,8 @@ func prepare_zone() -> void:
 		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv") or kind.begins_with("tw"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village and the way into town build their own
 			continue
 		for xf in props_at[kind]:
-			if (kind.begins_with("outcrop") or kind.begins_with("cover")) and SledRun.on_run(xf.origin.x, xf.origin.z):
-				continue   # a rock or grass where the sled run's hill lies now
+			if (kind.begins_with("outcrop") or kind.begins_with("cover")) and (SledRun.on_run(xf.origin.x, xf.origin.z) or SkiLine.on_hill(xf.origin.x, xf.origin.z, 1.0)):
+				continue   # a rock or grass where the sled run's hill lies now, or on the ski hill
 			var down: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
 			var p: Node3D
 			var own: Node3D = clay.find_child("V_" + kind.trim_prefix("v").trim_prefix("x"), false, false) if kind.begins_with("v") else null
@@ -759,6 +760,7 @@ func finish_zone() -> void:
 	village.open()
 	mine.open()
 	syrup.open()
+	ski.open()
 	way.open()
 	Fair.open(self)
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
@@ -949,6 +951,9 @@ func progress(p: Vector3) -> float:
 func _scatter_scenery() -> void:
 	var sc := RoadScatter.new(self)
 	scatter = sc
+	ski = SkiHill.new()   # the old ski hill west of Pine Hollow (ski_hill.gd); before the trees, which keep off it
+	ski.build(sc, models, ROADSIDE)
+	add_child(ski)
 	var maples := sc.maples()   # first: the avenue into town takes its spots before the pines
 	var spots := sc.trees()
 	var birches: Array = spots["birch"]

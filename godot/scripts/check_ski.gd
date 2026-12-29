@@ -18,19 +18,30 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 	return why
 
 
-static func _run(road: Node3D, _player: CharacterBody3D) -> String:
-	var why := _swing()
-	if why == "":
-		why = _land(road)
-	if why == "":
-		why = _parts(road)
-	return why
+static func _run(road: Node3D, player: CharacterBody3D) -> String:
+	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player)]:
+		var why = await part.call()
+		if why == null:
+			why = "%s stopped on a script error" % part.get_method()
+		if why != "":
+			bad.append(why)
+	return "\n    ".join(bad)
 
 
 ## The ground's height at a world x, z; NAN where there is none.
 static func _ground(road: Node3D, x: float, z: float) -> float:
-	var hit := road.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 90, z), Vector3(x, -20, z), 1))
-	return NAN if hit.is_empty() else hit.position.y
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 90, z), Vector3(x, -20, z), 1)
+	var past: Array[RID] = []
+	for _k in 12:   # through what stands there
+		q.exclude = past
+		var hit := road.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return NAN
+		if String(hit.collider.name).begins_with("Road_terrain") or String(hit.collider.name).begins_with("Road_surface"):
+			return hit.position.y
+		past.append(hit.rid)
+	return NAN
 
 
 ## The lot is level and the Pine Hollow road runs on to it without a step.
@@ -218,3 +229,208 @@ static func _swing() -> String:
 static func _push(c: SkiChair, n: int, pull := 0.0, wind := Vector2.ZERO, load := 0.0, lean := Vector2.ZERO) -> void:
 	for _k in n:
 		c.step(DT, pull, wind, load, lean)
+
+
+static func _hours() -> String:
+	for w in [[6.9, "", false], [7.0, "", true], [19.9, "", true], [20.0, "", false], [29.0, "", false], [12.0, "blizzard", false], [12.0, "fog", true]]:
+		if SkiHill.open_at(w[0], w[1]) != w[2]:
+			return "at %.1f in '%s' the lift's hours say %s" % [w[0], w[1], not w[2]]
+	return ""
+
+
+## The cable: over the snow by a chair and 2.4 m, no jumps in it, its towers clear of the roads, the sled run, the ski run and the pass hut.
+static func _line(road: Node3D) -> String:
+	var L: SkiLine = road.ski.lift.line
+	var feet := [Vector2(L.foot.x, L.foot.z), Vector2(L.top.x, L.top.z)]
+	var last := L.at(0.0).origin
+	for i in range(1, int(L.length() * 2.0)):
+		var at := L.at(i * 0.5).origin
+		if at.distance_to(last) > 0.6:
+			return "the lift's cable jumps %.2f m at %.0f m" % [at.distance_to(last), i * 0.5]
+		last = at
+		var p := Vector2(at.x, at.z)
+		if minf(p.distance_to(feet[0]), p.distance_to(feet[1])) < 12.0:
+			continue
+		var over := at.y - _ground(road, at.x, at.z)
+		if is_nan(over) or over < 4.6:
+			return "the lift's cable is %.2f m over the snow at %.0f m, %.0v" % [over, i * 0.5, p]
+	if L.at(L.length()).origin.distance_to(L.at(0.0).origin) > 0.1 or L.at(20).basis.z.dot(L.top - L.foot) < 0.0:
+		return "the lift's cable does not close, or its uphill side is not first"
+	for t in L.towers():
+		var o := t.origin
+		if SledRun.on_run(o.x, o.z, 1.0) or road._dist_to_path(o) < 8.0 or SkiLine.off_run(o.x, o.z) < 8.5:
+			return "a lift tower stands in the way at %.0v" % o
+		if absf(o.y - _ground(road, o.x, o.z)) > SkiLine.RAISE + 0.05:
+			return "a lift tower's foot is %.2f m off the snow at %.0v" % [o.y - _ground(road, o.x, o.z), o]
+	for hut: Transform3D in road.props_at["passhut"]:
+		if Vector2(hut.origin.x, hut.origin.z).distance_to(feet[1]) < 8.0:
+			return "the lift's top crowds the pass hut"
+	return ""
+
+
+## Bodies the ground is made of, for the shape tests to look past.
+static func _land_bodies(road: Node3D) -> Array[RID]:
+	var out: Array[RID] = []
+	for b in road.find_children("Road_terrain*_col", "StaticBody3D", true, false) + road.find_children("Road_surface*_col", "StaticBody3D", true, false):
+		out.append(b.get_rid())
+	return out
+
+
+## The lot is never bare: something stands within 6 m of anywhere on it, but the run's end and the wagon's way in, which is open.
+static func _full(road: Node3D) -> String:
+	var space := road.get_world_3d().direct_space_state
+	var c := MapSites.at("ski")
+	var y := _ground(road, SkiHill.WAY[-1].x, SkiHill.WAY[-1].y)
+	var q := PhysicsShapeQueryParameters3D.new()
+	var near := CylinderShape3D.new()
+	near.radius = 6.0
+	near.height = 0.8
+	q.shape = near
+	q.exclude = _land_bodies(road)
+	var bare := 0
+	var at := Vector2.ZERO
+	for i in range(-17, 18):
+		for j in range(-17, 18):
+			var p := c + Vector2(i, j) * 2.0
+			if p.distance_to(c) > 34.0 or SkiHill.off_way(p) < 7.0 or SkiLine.off_run(p.x, p.y) < 7.0:
+				continue
+			q.transform = Transform3D(Basis(), Vector3(p.x, y + 0.9, p.y))
+			if space.intersect_shape(q, 1).is_empty():
+				bare += 1
+				at = p
+	if bare > 0:
+		return "the ski lot is bare in %d places, one at %.0v" % [bare, at]
+	var car := CylinderShape3D.new()
+	car.radius = 1.6
+	car.height = 1.0
+	q.shape = car
+	for k in SkiHill.WAY.size() - 1:
+		for t in 8:
+			var p: Vector2 = SkiHill.WAY[k].lerp(SkiHill.WAY[k + 1], t / 7.0)
+			q.transform = Transform3D(Basis(), Vector3(p.x, _ground(road, p.x, p.y) + 1.0, p.y))
+			for hit in space.intersect_shape(q, 4):
+				return "%s stands on the wagon's way into the ski lot at %.0v" % [hit.collider.get_path(), p]
+	var man := CapsuleShape3D.new()
+	man.radius = 0.35
+	man.height = 1.6
+	q.shape = man
+	for spot in road.ski.doors():
+		q.transform = Transform3D(Basis(), spot + Vector3.UP * 1.05)
+		for hit in space.intersect_shape(q, 4):
+			return "%s stands in a doorway of the ski lot at %.1v" % [hit.collider.get_path(), spot]
+	return ""
+
+
+## From where you get off, every place the keeper can reach on foot, jumping too: the deck, the gate and the way down the run, and nowhere else.
+static func _top(road: Node3D) -> String:
+	var space := road.get_world_3d().direct_space_state
+	var L: SkiLine = road.ski.lift.line
+	var off := L.at(L.top_s()).origin
+	var man := CapsuleShape3D.new()
+	man.radius = 0.28
+	man.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = man
+	var up := (Gait.JUMP * Gait.JUMP) / (2.0 * 9.8) + 0.1
+	var c0 := Vector2i(roundi(off.x * 2.0), roundi(off.z * 2.0))
+	var y0 := _stand(space, off.x, off.z, off.y)
+	var seen := {c0: y0}
+	var todo: Array[Vector2i] = [c0]
+	var far := 0.0
+	var deck := false
+	var gate := false
+	var down := false
+	var g: Vector3 = road.ski.gate.origin
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if seen.has(n):
+				continue
+			var x := n.x * 0.5
+			var z := n.y * 0.5
+			var y := _stand(space, x, z, seen[c] + up + 1.0)
+			if is_nan(y) or y > seen[c] + up:   # too high to jump on to
+				continue
+			var free := false
+			for lift in [0.12, up]:   # walking, or over it in a jump
+				q.transform = Transform3D(Basis(), Vector3(x, maxf(y, seen[c]) + lift + 0.75, z))
+				free = free or space.intersect_shape(q, 1).is_empty()
+			if not free:
+				continue
+			seen[n] = y
+			if SkiHill.off_lot(x, z) < 5.0:   # past the fences' ends
+				down = true
+				continue
+			var run := SkiLine.off_run(x, z)
+			var at_deck: Vector3 = road.ski.deck.affine_inverse() * Vector3(x, y, z)
+			var top := 0.0 if absf(at_deck.x) < 2.3 and absf(at_deck.z) < 1.6 else SkiLine.off_top(x, z)   # the deck stands out over the drop
+			if minf(run - 11.0, top) > 1.0:
+				return "from the top of the lift the keeper gets away at (%.0f, %.1f, %.0f): %.0f m off the run, %.0f m past the top's fence" % [x, y, z, run, top]
+			far = maxf(far, run if top > 1.0 else 0.0)
+			gate = gate or Vector2(x - g.x, z - g.z).length() < 0.6
+			deck = deck or Vector3(x, y, z).distance_to(road.ski.deck.origin) < 0.8
+			todo.append(n)
+			if seen.size() > 40000:
+				return "from the top of the lift the keeper can walk on and on"
+	if not (deck and gate and down):
+		return "from the top of the lift: the lookout %s, the gate %s, the lot at the bottom %s" % [deck, gate, down]
+	if SkiLine.off_run(road.ski.deck.origin.x, road.ski.deck.origin.z) < 6.0:
+		return "the lookout deck stands on the ski run"
+	for u: Vector3 in [road.ski.bench.origin, road.ski.viewer()]:
+		var found := false
+		for n in road.get_tree().get_nodes_in_group("interactables"):
+			if n is Usable and n.global_position.distance_to(u) < 1.8 and n.label.is_valid() and String(n.label.call()).begins_with("E: "):
+				found = true
+		if not found:
+			return "nothing to use on the lookout deck at %.1v" % u
+	return ""
+
+
+## The highest thing to stand on at x, z under `from`; NAN where there is none.
+static func _stand(space: PhysicsDirectSpaceState3D, x: float, z: float, from: float) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, from - 40.0, z), 1))
+	return NAN if hit.is_empty() else hit.position.y
+
+
+## Broken until it is mended by hand, then running for good.
+static func _broken(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var tree := road.get_tree()
+	player.global_position = hill.lever.global_position + Vector3(0, 0.3, 0)
+	for miss in ["", "belt", "gear", "key", "chair"]:   # "": everything
+		GameState.g.erase("ski")
+		for p in SkiHill.PARTS:
+			if miss != "" and p != miss:
+				SkiHill.give(p)
+		hill.reset()
+		hill.fit()
+		for p in SkiHill.PARTS:
+			if hill.fits[p].visible != (miss != "" and p != miss):
+				return "with the %s missing the lift's motor shows its %s %s" % [miss, p, hill.fits[p].visible]
+		if miss != "" and miss != "chair":
+			hill.hang(true)
+		if hill.lift.whole() != (miss != "" and miss != "chair"):
+			return "with the %s missing every chair on the cable is %s" % [miss, hill.lift.whole()]
+		hill.pull()
+		if SkiHill.book().runs or hill.lift.speed != 0.0:
+			return "the lift starts with the %s missing" % (miss if miss != "" else "belt, gear, key and a chair")
+		var says := hill.wrong()
+		if says.is_empty() or miss != "" and says != [SkiHill.NAMES[miss]]:
+			return "with the %s missing the lever says %s" % [miss, says]
+	hill.hang(true)   # the last thing wrong was the chair
+	if hill.lift.board(player, false):
+		return "a chair can be boarded before the lift runs"
+	var fired := [0]
+	hill.started.connect(func(): fired[0] += 1, CONNECT_ONE_SHOT)
+	hill.pull()
+	var t := 0.0
+	while t < 12.0 and not (hill.lift.speed >= SkiLift.SPEED and hill.lift.lit() == hill.lift.line.towers().size()):
+		await tree.physics_frame
+		t += tree.root.get_physics_process_delta_time()
+	if not SkiHill.book().runs or fired[0] != 1 or t >= 12.0:
+		return "12 s after the lever the lift runs %s at %.1f m/s with %d lamps lit" % [SkiHill.book().runs, hill.lift.speed, hill.lift.lit()]
+	hill.reset()   # as a loaded save comes back
+	if not hill.lift.whole() or not hill.wrong().is_empty() or not SkiHill.book().runs:
+		return "a mended lift comes back broken from a save: %s" % [hill.wrong()]
+	return ""

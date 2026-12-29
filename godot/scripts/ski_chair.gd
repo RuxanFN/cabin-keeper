@@ -21,8 +21,8 @@ var _left := 0.0
 
 
 ## `pull`: the grip's acceleration along the cable, m/s2. `wind`: along and across, m/s, in the chair's own space. `load`: 0 empty to 1.
-## `lean`: the walk keys, x across, y along.
-func step(dt: float, pull: float, wind: Vector2, load: float, lean: Vector2) -> void:
+## `lean`: the walk keys, x across, y along. `turn`: the pull of a bend toward its middle, m/s2, to the left positive.
+func step(dt: float, pull: float, wind: Vector2, load: float, lean: Vector2, turn := 0.0) -> void:
 	_left = minf(_left + dt, MOST)
 	var drag := 0.13 + 0.10 * load
 	var gust := wind * wind.abs() * 0.048 / LONG * (1.0 - 0.5 * load)
@@ -31,7 +31,7 @@ func step(dt: float, pull: float, wind: Vector2, load: float, lean: Vector2) -> 
 		var p := _swing(pitch, pitch_speed, -pull / LONG * cos(pitch) + gust.x + 0.30 * lean.y, PITCH, drag)
 		pitch = p.x
 		pitch_speed = p.y
-		var r := _swing(roll, roll_speed, gust.y + 0.30 * lean.x, ROLL, drag)
+		var r := _swing(roll, roll_speed, gust.y - turn / LONG * cos(roll) + 0.30 * lean.x, ROLL, drag)
 		roll = r.x
 		roll_speed = r.y
 		drop_speed += STEP * (-30.0 * (drop - DIP * load) - 3.0 * drop_speed)
@@ -57,6 +57,7 @@ func knock(k: float) -> void:
 	drop_speed += 0.4 * k
 
 
-## Where the chair's model goes; its front is +Z, the way it travels.
-func pose(grip: Transform3D) -> Transform3D:
-	return Transform3D(grip.basis * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll), grip.origin + Vector3.DOWN * drop)
+## Where the chair's model goes; its front is +Z, the way it travels. `give`: how much of the drop
+## shows, 0 where a tower holds the cable.
+func pose(grip: Transform3D, give := 1.0) -> Transform3D:
+	return Transform3D(grip.basis * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll), grip.origin + Vector3.DOWN * drop * give)
