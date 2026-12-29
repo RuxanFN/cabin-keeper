@@ -71,7 +71,7 @@ func apply(root: Node) -> void:
 			var box := to_inn * m.global_transform * m.get_aabb()
 			if ROOM.encloses(box):
 				if box.size.y > 0.15 and box.position.y < 1.2 and m.layers == 1:   # not the rug, nor what hangs on the walls
-					m.layers = Fire.FURNITURE_LAYER
+					Fire.put_on(m, Fire.FURNITURE_LAYER)
 				else:
 					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				cut += 1

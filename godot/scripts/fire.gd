@@ -41,6 +41,17 @@ const LAMP_LAYER := 1 << 16   ## a box just inside the log walls: on Low it alon
 const FIREBOX_LAYER := 1 << 11   ## the brick the fire burns in and the pot over it: lit from the flames (`_bed`), not from out in the room
 const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
+## Puts `g` on render layers `to`. Always this, not `g.layers = to`, for one already in the scene: Godot 4.7.2 leaves a lamp that lit it and
+## ignores the new layer (`light_cull_mask`) pointing at it for good, also after it is freed ("BUG, indexing did not unpair geometries from light").
+static func put_on(g: GeometryInstance3D, to: int) -> void:
+	if not g.is_inside_tree():
+		g.layers = to
+		return
+	RenderingServer.instance_set_scenario(g.get_instance(), RID())   # out of every lamp's list, and in again
+	g.layers = to
+	RenderingServer.instance_set_scenario(g.get_instance(), g.get_world_3d().scenario)
+
+
 func _keep_light_in() -> void:
 	var box := MeshInstance3D.new()
 	box.name = "HearthWalls"
@@ -111,7 +122,7 @@ func _light_firebox() -> void:
 		await get_parent().built
 	for n in ["Cabin_firebox", "Item_cauldron"]:
 		for m in InnDress.meshes(get_parent().get_node("Model/" + n)):
-			m.layers = FIREBOX_LAYER
+			put_on(m, FIREBOX_LAYER)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "Cabin_firebox" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 

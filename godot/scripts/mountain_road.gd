@@ -581,7 +581,7 @@ func _ranges(far: Node3D) -> void:
 			mats[key] = m
 		if n == "Vista_pine_low":
 			_hill_pines(far, mi.mesh, mats[key])
-			mi.queue_free()
+			mi.free()   # not queue_free: on a worker thread the main one would free it under the worker (Job.check_queue)
 			continue
 		mi.set_surface_override_material(0, mats[key])
 

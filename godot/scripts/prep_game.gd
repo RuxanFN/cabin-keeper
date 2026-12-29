@@ -318,7 +318,7 @@ func _arm(pose: String, left_side: bool) -> Node3D:
 ## Lit by `glow`, not by the hearth.
 func _soft(host: Node3D) -> void:
 	for m: MeshInstance3D in host.find_children("*", "MeshInstance3D", true, false):
-		m.layers = Fire.SNOW_LAYER
+		Fire.put_on(m, Fire.SNOW_LAYER)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

@@ -223,7 +223,7 @@ func _course() -> void:
 			m.set_shader_parameter("ripple", 0.15)
 			m.resource_name = "DressSnow"
 			mi.material_override = m
-			mi.layers = Fire.SNOW_LAYER
+			Fire.put_on(mi, Fire.SNOW_LAYER)
 			mi.lod_bias = 12.0   # its slopes stay smooth from afar
 			for c in mi.get_children():
 				c.name = "SledRunSnow_col"
