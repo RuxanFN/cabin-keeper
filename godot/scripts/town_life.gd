@@ -266,10 +266,7 @@ func _exit_tree() -> void:
 static func stop() -> void:
 	_leaving = true
 	_warming = false
-	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
-		while not Job.done(_job):
-			RenderingServer.force_sync()
-			OS.delay_msec(2)
+	if _job != -1:
 		Job.finish(_job)
 		_job = -1
 
