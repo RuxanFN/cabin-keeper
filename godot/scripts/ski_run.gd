@@ -28,7 +28,7 @@ const TURN := 1.55           ## rad/s the skis come round
 const GRIP := 4.5            ## how fast the slide follows the skis
 const DRAG := 0.0115
 const SPLITS := [0.25, 0.5, 0.75]
-const TAKES := {"poster": "A framed ski poster hangs in your inn.", "skis": "Your own painted skis wait at the gate.", "hat": "A ski hat is in your wardrobe."}
+const TAKES := {"poster": "A framed ski poster hangs in your inn.", "skis": "Your own painted skis wait at the gate.", "hat": "A ski hat is in your wardrobe.", "trophy": "The hill's old trophy stands in your inn."}
 
 static var _far := _measure()   ## m along at each point of SkiLine.run
 
@@ -45,6 +45,7 @@ var vy := 0.0
 var air := 0.0
 var time := -1.0
 var done := false
+var dark := false            ## the run began by lamplight
 var hops := 0
 var passed := {}             ## gate -> s since
 var stars := 0
@@ -320,6 +321,7 @@ func _home() -> void:
 	air = 0.0
 	time = -1.0
 	done = false
+	dark = SkiHill.lit() and (NightClock.sky_hour() >= 18.0 or NightClock.sky_hour() < 6.0)
 	hops = 0
 	stars = 0
 	coins = 0
@@ -697,7 +699,7 @@ func _finish() -> void:
 		b["best"] = snappedf(time, 0.01)
 		b["splits"] = _splits.duplicate()
 	coins = pay(stars)
-	prizes = win(stars, time)
+	prizes = win(stars, time, dark)
 	GameState.save_game()
 	_burst(2.0)
 	Sfx.play("sled_stop", at, 0.8)
@@ -721,12 +723,12 @@ static func pay(n: int) -> int:
 
 
 ## The prizes this run wins, each only once.
-static func win(n: int, t: float) -> Array:
+static func win(n: int, t: float, by_night := false) -> Array:
 	var b := SkiHill.book()
 	if not b.has("won"):
 		b["won"] = []
 	var out := []
-	for q in [["poster", true], ["skis", n == 3], ["hat", t <= PAR - HAT]]:
+	for q in [["poster", true], ["skis", n == 3], ["hat", t <= PAR - HAT], ["trophy", n == 3 and by_night]]:
 		if q[1] and not q[0] in b.won:
 			b.won.append(q[0])
 			out.append(q[0])

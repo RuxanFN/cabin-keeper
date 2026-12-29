@@ -19,6 +19,8 @@ const NAMES := {"belt": "the belt", "gear": "the gear", "key": "the key", "chair
 const PLACES := {"belt": "the garage", "gear": "Glimmer Hollow", "key": "the bait shop"}
 const OPENS := 7.0
 const SHUTS := 20.0
+const LATE := 24.0                      ## and once the slope lamps are lit
+const LAMPS := 80                       ## coins
 
 const HOUSE := Vector3(-127, 137, 1.75)                       ## the lodge: x, z, turn; its porch looks at the way in
 const WAY := [Vector2(-72, 128), Vector2(-80, 133.5), Vector2(-91, 140), Vector2(-97, 146)]   ## how the wagon comes in from the turnaround
@@ -72,6 +74,7 @@ var _lamp := 0
 
 ## `found`: parts carried, `fitted`: parts in the motor, `chair`: the fallen one hangs again, `runs`: it has been started, `read`: the trail map.
 ## Skiing (ski_run.gd) adds `down`: runs skied, `best` and `splits`: s, `paid`: [the day, stars paid for], `won`: prizes.
+## `lamps`: the slope lamps are bought.
 static func book() -> Dictionary:
 	if not GameState.g.has("ski"):
 		GameState.g["ski"] = {"found": [], "fitted": [], "chair": false, "runs": false, "read": false}
@@ -98,7 +101,46 @@ static func _note(t: String) -> void:
 ## The sky's hour runs on to 29.
 static func open_at(hour: float, event: String) -> bool:
 	hour = fmod(hour, 24.0)
-	return hour >= OPENS and hour < SHUTS and event != "blizzard"
+	return hour >= OPENS and hour < (LATE if lit() else SHUTS) and event != "blizzard"
+
+
+## The slope lamps are bought.
+static func lit() -> bool:
+	return book().get("lamps", false)
+
+
+## Someone has skied it, so others come too.
+static func opened() -> bool:
+	return book().runs and int(book().get("down", 0)) > 0
+
+
+## A morning's ticket money, paid; `event` is the night's that ended.
+static func tickets(event: String) -> int:
+	if not opened() or event == "blizzard":
+		return 0
+	var c := randi_range(6, 8) if lit() else randi_range(4, 6)
+	GameState.g.coins = int(GameState.g.coins) + c
+	return c
+
+
+## False if they are bought already or cost too much.
+static func buy_lamps() -> bool:
+	if lit() or int(GameState.g.coins) < LAMPS:
+		return false
+	GameState.g.coins = int(GameState.g.coins) - LAMPS
+	book()["lamps"] = true
+	return true
+
+
+## May one of tonight's made-up travelers be a skier? Some evenings have no made-up traveler, so it comes to about one in three.
+static func guest_tonight(event: String) -> bool:
+	return opened() and event != "blizzard" and randf() < 0.4
+
+
+## A skier tips more if you skied for three stars that day.
+static func tip_share(d: Dictionary) -> float:
+	var paid: Array = book().get("paid", [0, 0])
+	return 1.2 if d.get("skier", false) and int(paid[0]) == int(GameState.g.night) and int(paid[1]) >= 3 else 1.0
 
 
 ## Metres from the wagon's way in, and from the lot's edge (less than 0 on it).

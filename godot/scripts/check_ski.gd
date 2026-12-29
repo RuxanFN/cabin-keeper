@@ -20,7 +20,9 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules]:
+		if OS.get_environment("SKI_PART") not in ["", part.get_method()]:   # one by itself, while working on it
+			continue
 		var why = await part.call()
 		if why == null:
 			why = "%s stopped on a script error" % part.get_method()
@@ -889,4 +891,55 @@ static func _pay() -> String:
 	var kept = JSON.parse_string(JSON.stringify(SkiHill.book()))
 	if kept.won != SkiHill.book().won:
 		return "the ski prizes come back from a save as %s" % [kept.won]
+	return ""
+
+## Part 3's money and hours: tickets each morning, the slope lamps, the night trophy, and skiers at the inn.
+static func _life_rules() -> String:
+	var g := GameState.g
+	g.erase("ski")
+	var b := SkiHill.book()
+	b.runs = true
+	if SkiHill.opened() or SkiHill.lit():
+		return "the hill is open or lit before anyone has skied it"
+	for i in 50:
+		if SkiHill.tickets("") != 0 or SkiHill.guest_tonight(""):
+			return "tickets or a skier guest before the hill is open"
+	b["down"] = 1
+	for lit in [false, true]:
+		if lit:
+			b["lamps"] = true
+		for w in [[6.9, "", false], [12.0, "", true], [19.9, "", true], [21.0, "", lit], [23.9, "", lit], [24.5, "", false], [12.0, "blizzard", false], [21.0, "blizzard", false]]:
+			if SkiHill.open_at(w[0], w[1]) != w[2]:
+				return "with lamps %s, at %.1f in '%s' the lift's hours say %s" % [lit, w[0], w[1], not w[2]]
+		var seen := {}
+		for i in 200:
+			var had := int(g.coins)
+			var c := SkiHill.tickets("")
+			seen[c] = true
+			if int(g.coins) - had != c:
+				return "tickets say %d and pay %d" % [c, int(g.coins) - had]
+		var paid := seen.keys()
+		paid.sort()
+		if paid != ([6, 7, 8] if lit else [4, 5, 6]):
+			return "with lamps %s, a morning's tickets come to %s" % [lit, paid]
+		if SkiHill.tickets("blizzard") != 0:
+			return "tickets are paid after a blizzard"
+	b.erase("lamps")
+	for t in [[SkiHill.LAMPS - 1, false, SkiHill.LAMPS - 1], [SkiHill.LAMPS + 5, true, 5], [SkiHill.LAMPS + 5, false, SkiHill.LAMPS + 5]]:   # too few coins, enough, a second time
+		g.coins = t[0]
+		if SkiHill.buy_lamps() != t[1] or int(g.coins) != t[2]:
+			return "buying the lamps with %d coins leaves %d" % [t[0], int(g.coins)]
+	b["won"] = ["poster", "skis", "hat"]
+	var won := [SkiRun.win(3, 30.0), SkiRun.win(2, 30.0, true), SkiRun.win(3, 30.0, true), SkiRun.win(3, 30.0, true)]
+	if won != [[], [], ["trophy"], []]:
+		return "the night trophy came as %s" % [won]
+	var came := 0
+	for i in 3000:
+		came += int(SkiHill.guest_tonight(""))
+	if came < 1000 or came > 1400 or SkiHill.guest_tonight("blizzard"):
+		return "a skier may come on %d of 3000 evenings" % came
+	for t in [[true, 3, 0, 1.2], [true, 2, 0, 1.0], [true, 3, 1, 1.0], [false, 3, 0, 1.0]]:   # a skier?, stars, days since, the tip's share
+		b["paid"] = [int(g.night) - t[2], t[1]]
+		if not is_equal_approx(SkiHill.tip_share({"skier": true} if t[0] else {}), t[3]):
+			return "a guest's tip after %s is times %.2f" % [t, SkiHill.tip_share({"skier": true} if t[0] else {})]
 	return ""
