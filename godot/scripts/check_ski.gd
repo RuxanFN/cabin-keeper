@@ -20,7 +20,7 @@ static func _run(road: Node3D, _player: CharacterBody3D) -> String:
 	var why := _land(road)
 	if why != "":
 		return why
-	return ""
+	return _parts(road)
 
 
 ## The ground's height at a world x, z; NAN where there is none.
@@ -52,3 +52,100 @@ static func _land(road: Node3D) -> String:
 				return "the way into the ski lot steps from %.2f to %.2f at %.0v" % [last, h, q]
 			last = h
 	return ""
+
+
+## The motor's three parts, each its own errand (ski_hill.gd, garage.gd, fishing_village.gd, crystal_mine.gd), in any order.
+static func _parts(road: Node3D) -> String:
+	for order in [["belt", "gear", "key"], ["key", "gear", "belt"], ["gear", "belt", "key"]]:
+		GameState.g.erase("ski")
+		for p in order:
+			SkiHill.give(p)
+			SkiHill.give(p)   # twice is once
+		if SkiHill.book().found != order:
+			return "ski parts found in the order %s came out as %s" % [order, SkiHill.book().found]
+	var kept = JSON.parse_string(JSON.stringify(SkiHill.book()))
+	if kept != SkiHill.book():
+		return "the ski hill's book comes back from a save as %s, not %s" % [kept, SkiHill.book()]
+	# the belt, at the mechanic's, whether or not the wagon is in his bay
+	var garage := road.get_tree().root.find_children("*", "Garage", true, false)[0] as Garage
+	var car := garage._car()
+	var car_at := car.global_transform
+	for home: bool in [true, false]:
+		GameState.g.erase("ski")
+		GameState.g.coins = 20
+		car.global_transform = garage._spot.global_transform if home else car_at
+		var bays: Array = garage.wares()
+		if home != garage.parked():
+			car.global_transform = car_at
+			return "the garage has the wagon %s, the check wanted it %s" % [garage.parked(), home]
+		var belt := _item(bays, "skibelt")
+		if belt.is_empty() or belt.price != 15:
+			car.global_transform = car_at
+			return "with the wagon %s the garage does not sell the ski lift's belt for 15: %s" % ["in" if home else "away", bays]
+		if not home and bays.size() > 1:
+			car.global_transform = car_at
+			return "the garage works on a wagon that is not there: %s" % [bays]
+		_buy(road, belt)
+		if not SkiHill.has("belt") or GameState.g.coins != 5:
+			car.global_transform = car_at
+			return "the belt bought: found %s, %d coins left of 20" % [SkiHill.book().found, GameState.g.coins]
+		if not _item(garage.wares(), "skibelt").is_empty():
+			car.global_transform = car_at
+			return "the garage sells a second belt"
+	car.global_transform = car_at
+	# the key, for any fish
+	var bait: FishingVillage = road.village
+	GameState.g.erase("ski")
+	Pond.bag().clear()
+	_buy(road, _item(bait.wares(), "skikey"))
+	if SkiHill.has("key") or not Pond.bag().is_empty():
+		return "the bait shop gives its key away for an empty pail"
+	var fish: Array = FishData.TYPES.keys().slice(0, 2)
+	Pond.bag().append_array(fish)
+	_buy(road, _item(bait.wares(), "skikey"))
+	if not SkiHill.has("key") or Pond.bag().size() != 1:
+		return "the bait shop's key for a fish: found %s, %d of 2 fish left" % [SkiHill.book().found, Pond.bag().size()]
+	if not _item(bait.wares(), "skikey").is_empty():
+		return "the bait shop still has the key it gave"
+	Pond.bag().clear()
+	# the gear, frozen into the mine's wall
+	var mine: CrystalMine = road.mine
+	var gear: SkiGear = mine.ski_gear
+	GameState.g.erase("ski")
+	GameState.g.hasPick = false
+	if gear.global_position.distance_to(mine.cave.global_transform * Vector3(CrystalMine.CAGE.x, 0, CrystalMine.CAGE.y)) > 10.0:
+		return "the old gear is over 10 m from the mine's cage"
+	for V in mine.mining.veins:
+		if gear.global_position.distance_to(V.node.global_position) < 1.5:
+			return "the old gear crowds a vein"
+	var was_down := mine._down
+	mine._down = true
+	gear.refresh()
+	var bare := gear.prompt()
+	GameState.g.hasPick = true
+	GameState.n["sel"] = "pick"
+	GameState.n["handsFree"] = false
+	var ready := gear.prompt()
+	for i in 3:
+		if SkiHill.has("gear"):
+			mine._down = was_down
+			return "the old gear came free after %d blows" % i
+		gear.blow()
+	mine._down = was_down
+	if bare != "An old gear, frozen in. You need a pick" or ready != "E: chip it free":
+		return "the old gear says '%s' without a pick and '%s' with one" % [bare, ready]
+	if not SkiHill.has("gear") or gear.visible:
+		return "after three blows the old gear is %s and %s" % ["found" if SkiHill.has("gear") else "not found", "still there" if gear.visible else "gone"]
+	return ""
+
+
+static func _item(items: Array, id: String) -> Dictionary:
+	for it in items:
+		if it.id == id:
+			return it
+	return {}
+
+
+## Through the counter's own till.
+static func _buy(road: Node3D, it: Dictionary) -> void:
+	road.get_tree().get_first_node_in_group("hud")._buy("", it)

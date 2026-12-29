@@ -120,6 +120,9 @@ func talk() -> void:
 	var then := Callable()
 	if not parked():
 		lines.append("Pull her in, nose first, and hop out. Then we'll have a look.")
+		if not SkiHill.has("belt"):
+			lines.append("Oh, and there's an old ski lift belt in the back, if you've a use for it.")
+			then = _offer
 	elif _dents(_car()).cost() == 0:
 		lines.append("Not a mark on her. Fancy a new coat, or something for the dash?")
 		then = _offer
@@ -135,14 +138,24 @@ func talk() -> void:
 		get_tree().call_group("hud", "note", lines[-1])
 
 
-func _offer() -> void:
+## What he offers now: his work on the wagon only while it is in the bay.
+func wares() -> Array:
 	var items: Array = []
+	var belt := {"id": "skibelt", "name": "An old ski lift belt", "price": 15, "does": SkiHill.give.bind("belt")}
+	if not parked():
+		return [] if SkiHill.has("belt") else [belt]
 	var cost := _dents(_car()).cost()
 	if cost > 0:
 		items.append({"id": "repair", "name": "Put her right", "price": cost, "does": repair})
 	if get_tree().get_first_node_in_group("decor"):   # the finishes live with the inn's (decor.gd)
 		items.append({"id": "looks", "name": "Paint, trim and dash", "price": 0, "does": open_looks})
-	get_tree().call_group("hud", "open_shop", "Hollis Garage", items)
+	if not SkiHill.has("belt"):
+		items.append(belt)
+	return items
+
+
+func _offer() -> void:
+	get_tree().call_group("hud", "open_shop", "Hollis Garage", wares())
 
 
 func open_looks() -> DecorScreen:

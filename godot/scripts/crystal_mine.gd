@@ -27,6 +27,7 @@ const PRIORITY := -2         ## like the fishing village's (mountain_road.gd VIS
 const GROUND := 29.94        ## the levelled lot (build_road.py)
 const DECK := 0.46           ## the tower's boards over it
 const SHAFT := 27.3          ## m the lift goes down: the cavern's floor under the deck
+const SKI_GEAR := Transform3D(Basis(Vector3.UP, 2.588), Vector3(-13.22, 1.15, 9.82))   ## in the cavern's wall, facing out of it (found by rays from the cage)
 const CAGE := Vector2(-9.0, 4.0)   ## where the cage lands in the cavern's own space (build_mine.py CAGE, y turned)
 const RIDE := 8.5            ## s down or up
 const GATE := 0.9            ## s for the gate
@@ -52,6 +53,7 @@ var den: Node3D
 var hatch := Transform3D()   ## where you stand at the trader's counter, facing it
 var clerk := Transform3D()   ## where the trader stands
 var mining: Mining
+var ski_gear: SkiGear            ## the ski lift's gear, frozen into the wall
 var people: MinePeople
 var pads: GemBench
 var _clay := {}
@@ -188,6 +190,10 @@ func build(at: Dictionary) -> void:
 	mining = Mining.new(self)
 	cave.add_child(mining)
 	mining.setup(marks.call("Vein"), gems)
+	ski_gear = SkiGear.new(self)
+	ski_gear.transform = SKI_GEAR
+	cave.add_child(ski_gear)
+	_dress(ski_gear, 0)
 	gems.free()
 	people = MinePeople.new(self, marks.call("Digger")[0], marks.call("Rest")[0])
 	add_child(people)
