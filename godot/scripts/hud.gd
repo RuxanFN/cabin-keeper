@@ -89,7 +89,7 @@ func show_prompt(text: String, click := true) -> void:
 		text = "Hold E: dig"   # 1.0: shovelling shows HOLD with the clearing bar when nothing usable is under the crosshair
 	if text.begins_with("Hold ") and Engine.get_process_frames() - CozyPad.drawn <= 2:
 		text = ""   # the pad beside it says the same
-	var key := "%s|%s|%s" % [text, PixelHud.sizes(), click] if text != "" else ""
+	var key := "%s|%s|%s|%s" % [text, PixelHud.sizes(), click, Keys.pad] if text != "" else ""
 	if key == _prompt_text:
 		return
 	_prompt_text = key
@@ -116,7 +116,7 @@ func show_prompt(text: String, click := true) -> void:
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
 	_prompt.add_child(PixelHud.key(say[0]))
-	if click and say[0] == "E":
+	if click and say[0] == "E" and not Keys.pad:
 		_prompt.add_child(PixelHud.picture("mouse"))
 	var act := PixelHud.column(4)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -155,7 +155,7 @@ func note(text: String) -> void:
 	if get_tree().has_group("notebook"):   # port PR 18: the little messages are written into the notebook's Notes pages
 		get_tree().call_group("notebook", "add_note", text)
 		return
-	_note.text = text
+	_note.text = Keys.say(text)
 	_note_t = 4.0
 
 

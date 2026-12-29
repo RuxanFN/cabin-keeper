@@ -9,6 +9,8 @@ func run() -> String:
 		var mi := MeshInstance3D.new()
 		mi.position.y = Liquids.KINDS[k].get("y", 0.0)
 		var bad := _carry(k, mi)
+		if bad == "":
+			bad = _keys(k, mi)
 		mi.free()
 		if bad != "":
 			return "%s: %s" % [k, bad]
@@ -80,3 +82,32 @@ func _carry(k: String, mi: MeshInstance3D) -> String:
 			if c.p[i].distance_to(c.p[j]) < (c.rad[i] + c.rad[j]) * 0.85:
 				return "two things float in each other"
 	return ""
+
+
+## Setting off with W, at full speed from the first frame, is no harder on it than a quick turn of the mouse.
+func _keys(k: String, mi: MeshInstance3D) -> String:
+	var hand := Vector3(0.19, -0.21, -0.55)
+	var arm := Liquids.Arm.new()
+	var walk := _rush(_cup(k, mi), func(t):
+		var eye := Vector3(0, 0, -2.4 * t)
+		return Transform3D(Basis.IDENTITY, eye + arm.follow(eye, DT) + hand))
+	var turn := _rush(_cup(k, mi), func(t):
+		var b := Basis(Vector3.UP, 1.57 * smoothstep(0.0, 0.5, t))
+		return Transform3D(b, b * hand))
+	print("liquid %s: setting off %.0f mm/s, %d frames stuck at the rim; turning %.0f mm/s, %d frames" % [k, walk.x, walk.y, turn.x, turn.y])
+	if walk.x > turn.x or walk.y > 0:
+		return "setting off throws it at the rim"
+	return "" if walk.x > turn.x * 0.1 else "setting off hardly moves it"
+
+
+## The first half second: x: the fastest the wave runs up the wall, mm/s, y: the frames it is stuck as high as it goes.
+func _rush(c: Liquids.Cup, at: Callable) -> Vector2:
+	var most := 0.0
+	var stuck := 0
+	for i in 30:
+		var was := c.show
+		c.step(at.call(i * DT), Vector3.UP, 1.0, DT)
+		most = maxf(most, (c.show - was).length() * float(c.K.r) * 1000.0 / DT)
+		if c.dev.length() * float(c.K.r) > 1.7 * float(c.K.free):
+			stuck += 1
+	return Vector2(most, stuck)

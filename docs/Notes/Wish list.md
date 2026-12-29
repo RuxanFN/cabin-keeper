@@ -9,7 +9,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Quality for the demo (Kevin, 2026-12-28)
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 - [ ] Hide the PLACEHOLDER boards on the empty town lots: they can be read from in front of the grocery store (`town_map.py`, Christian's)
-- [ ] Controller support, key rebinding and rumble
 - [ ] Pause the game when its window loses focus
 - [ ] Free decorating: move furniture, rugs, lamps and wall art
 - [ ] More of Biscuit: new sleeping spots, little gifts, riding on your shoulder

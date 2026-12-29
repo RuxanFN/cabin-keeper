@@ -39,6 +39,7 @@ var _keys_text := ""
 
 
 func _ready() -> void:
+	add_to_group("arcade")
 	super()
 	for e in $Model.find_children("ArcScreen_*", "", true, false):
 		_screen(e as Node3D, String(e.name).trim_prefix("ArcScreen_"))
@@ -118,8 +119,8 @@ func _process(dt: float) -> void:
 
 
 func _input_now() -> Dictionary:
-	var k := func(a: Key, b: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
-	var sp := Input.is_physical_key_pressed(KEY_SPACE)
+	var k := func(a: Key, b: Key) -> float: return 1.0 if Keys.held(a) or Keys.held(b) else 0.0
+	var sp := Keys.held(KEY_SPACE)
 	var a := sp and not _a_was
 	_a_was = sp
 	return {"x": k.call(KEY_D, KEY_RIGHT) - k.call(KEY_A, KEY_LEFT), "y": k.call(KEY_S, KEY_DOWN) - k.call(KEY_W, KEY_UP), "a": a}

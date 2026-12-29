@@ -143,6 +143,15 @@ func _check_shop() -> void:
 		get_tree().quit(1)
 		return
 	print("save, version and settings check ok")
+	var ck := CheckKeys.new()
+	add_child(ck)
+	fail = ck.base()
+	ck.queue_free()
+	if fail != "":
+		push_error("CHECK FAILED: keys: " + fail)
+		get_tree().quit(1)
+		return
+	print("keys and controller check ok")
 	GameState.g = GameState.fresh_game()
 	GameState.g.coins = 10
 	var hud := get_tree().get_first_node_in_group("hud")
@@ -196,7 +205,7 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 func _check_inn_use() -> void:
 	var player: Node = $Player
 	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
-			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"])]:   # quick retries: only one, not the whole chain
+			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
@@ -228,6 +237,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("player check ok")
+	bad = await load("res://scripts/check_keys.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("controller play check ok")
 	bad = load("res://scripts/check_liquids.gd").new().run()
 	if bad != "":
 		return _use_fail(bad)
