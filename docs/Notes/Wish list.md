@@ -13,6 +13,7 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Nights 8, 9 and 10, no new lessons (suggestion): full house as the big test; Ada's locked box and the map; the night of lights as the finale
 
 ## New, from playing on 2026-12-28
+- [ ] NEXT: hands wrap round everything they hold, the way they do with the firewood (Christian: "that looks great"): axe, fishing rod, pickaxe, ice pick, shovel, lantern, log, broom and the rest. A mitten fitted to each handle: tight, normal finger length, nothing poking through, the wrist straight (firewood: `mitt_log` in `keeper_arms.py`, `in_hand` in `log_toss.gd`)
 - [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
 - [ ] Residents asleep: arms resting, hands on their laps (some cross their arms), not out like a gorilla's
 - [ ] Night 4: the candle on the window sill is hard to see

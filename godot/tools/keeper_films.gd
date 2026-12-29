@@ -593,23 +593,24 @@ func _scene_film() -> void:
 			await get_tree().process_frame
 		sn.set_process(false)
 		sn._cat().visible = false
-		for x in range(-24, 1):
-			for z in range(14, 26, 2):
+		for x in range(-14, 1):
+			for z in range(14, 24, 2):
 				var l := Label3D.new()
 				l.text = "%d,%d" % [x, z]
 				l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 				l.shaded = false
-				l.pixel_size = 0.0008 * z
+				l.pixel_size = 0.0004 * z
+				l.font_size = 40
 				l.modulate = [Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.MAGENTA, Color.WHITE, Color.ORANGE, Color.PINK][(z - 14) / 2]
 				inn.add_child(l)
 				l.position = Vector3(x, sn._ground(Vector3(x, 0, z)) + 1.0, z)
 		await wait(1.0)
 		for c in 3:
-			sn._cam.position.x = [-1.05, -1.0, -0.95][c]
-			sn._cam.fov = [34.0, 24.0, 52.0][c]
-			sn._cam.position.z = 2.0
-			sn._cam.position.y = 1.44
-			sn._cam.look_at(sn.to_global(Vector3(-2.04, 1.33, 4.0)))
+			sn._cam.position.x = [-2.47, -2.38, -2.3][c]
+			sn._cam.fov = [28.0, 34.0, 40.0][c]
+			sn._cam.position.z = [1.9, 1.6, 1.3][c]
+			sn._cam.position.y = 1.52
+			sn._cam.look_at(sn.to_global(Vector3(-2.62, 1.38, 4.0)))
 			await wait(0.6)
 			get_viewport().get_texture().get_image().save_png(_dir().path_join("spots%d.png" % c))
 		return

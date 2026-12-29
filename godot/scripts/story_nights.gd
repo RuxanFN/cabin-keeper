@@ -9,12 +9,12 @@ extends Node3D
 
 enum Dark { NO, OUT, WINDOW, LOST, HOME, DONE }
 
-const SILL := Vector3(-1.7, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
+const SILL := Vector3(-2.27, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
 const LAMP_AT := Vector3(1.48, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
-const WREN_AT := Vector3(-6.8, 0.0, 19.4)        ## back between the pines (forest.gd), off the road, where Biscuit's scene still sees the light
+const WREN_AT := Vector3(-6.3, 0.0, 19.4)        ## back between the pines (forest.gd), off the road, where Biscuit's scene still sees the light
 const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(1.0, 0, 14.4), Vector3(-1.2, 0, 16.4), Vector3(-2.2, 0, 19.0), Vector3(-4.5, 0, 20.4), WREN_AT]
 const DOOR := [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), Vector3(2.0, 0, 4.35)]
-const CANDLES := [Vector3(-2.6, 0.8, 1.75), Vector3(-2.4, 1.01, 2.84), Vector3(0.95, 1.6, -2.36)]   ## the table (its own candle), the sill, the mantel
+const CANDLES := [Vector3(-2.6, 0.8, 1.75), Vector3(-1.95, 1.01, 2.84), Vector3(0.95, 1.6, -2.36)]   ## the table (its own candle), the sill, the mantel
 const WARM := 55.0        ## the fire is up again
 const CLOSE := 5.0        ## m: as far as your lantern lights her way
 const SCENE := 9.2        ## s Biscuit's scene lasts
@@ -445,7 +445,8 @@ func _run_scene(dt: float) -> void:
 	_bob(dt)
 	if is_instance_valid(wren) and is_instance_valid(_glow):   # the lantern held up high, waved for whoever sees it
 		wren.stand(dt)
-		_glow.position.y += 0.55
+		_glow.position.y += 0.4
+		(_glow.get_node("Halo") as Node3D).scale = Vector3.ONE * 0.5
 		_glow.position.x += sin(_t * 2.6) * 0.16
 		wren.reach_arm(1, to_global(_glow.position + Vector3(0, 0.3, 0)))
 	if _scene < FADE:
@@ -477,9 +478,9 @@ func _run_scene(dt: float) -> void:
 		flow._fade_to = 0.0
 	var k := clampf((_scene - FADE) / (SCENE - FADE), 0.0, 1.0)
 	var e := smoothstep(0.0, 1.0, k)
-	_cam.position = Vector3(-0.95, 1.52, 0.9).lerp(Vector3(-1.05, 1.44, 2.0), e)
-	_cam.fov = lerpf(52.0, 34.0, e)
-	_cam.look_at(to_global(Vector3(-1.75, 1.22, 2.9).lerp(Vector3(-2.04, 1.33, 4.0), e)))
+	_cam.position = Vector3(-2.2, 1.56, 0.9).lerp(Vector3(-2.47, 1.44, 1.9), e)   # so high that the crossbar passes over Wren, not across
+	_cam.fov = lerpf(50.0, 28.0, e)
+	_cam.look_at(to_global(Vector3(-2.3, 1.24, 2.9).lerp(Vector3(-2.62, 1.38, 4.0), e)))
 	if cat:   # out at the light, then round to you
 		cat.look_to = WREN_AT + Vector3(0, 0.8, 0) if _scene < 5.9 else _cam.position
 	for c in [[1.0, "meow"], [2.7, "meow"], [4.6, "long"], [6.8, "mrrp"]]:
@@ -498,6 +499,10 @@ func _run_scene(dt: float) -> void:
 
 func _end_scene() -> void:
 	_scene = -1.0
+	if is_instance_valid(wren) and wren.state == "lost":
+		wren.stand_still()   # the lantern down again
+		if is_instance_valid(_glow):
+			(_glow.get_node("Halo") as Node3D).scale = Vector3.ONE
 	if is_instance_valid(mgr):
 		for g: Guest in mgr.guests:
 			if g.seat == 2 and g.state in ["sitting", "fed", "asleep"]:
@@ -573,8 +578,10 @@ func _shine() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
 	m.albedo_texture = tex
 	m.disable_fog = true   # it has to be seen from the window through the storm
+	m.render_priority = 5   # after the window glass, which covered it
 	halo.material_override = m
 	halo.position.y = 0.25
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -594,7 +601,8 @@ func _bob(_dt: float) -> void:
 	var h := _glow.get_node("Halo") as MeshInstance3D
 	var eye := get_viewport().get_camera_3d()
 	var far := smoothstep(4.0, 11.0, eye.global_position.distance_to(_glow.global_position)) if eye else 1.0
-	(h.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, clampf(gut, 0.0, 1.0) * far)
+	(h.material_override as StandardMaterial3D).albedo_color = Color(1.7, 1.7, 1.7, clampf(gut, 0.0, 1.0) * far)
+	h.position = Vector3(0, 0.25, 0) + (_glow.to_local(eye.global_position).normalized() * 0.6 * far if eye else Vector3.ZERO)   # in front of the lantern, not behind it
 
 
 ## Her footprints, from the gate she missed to where she stands: pressed into the real snow.

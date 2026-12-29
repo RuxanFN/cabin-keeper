@@ -260,7 +260,7 @@ static func cookie_kinds() -> Array:
 
 func dough_prompt() -> Array:
 	var n := _n()
-	if not GameState.has_up("cookies") or not pads.dough.is_empty():
+	if not GameState.has_up("cookies") or not pads.dough.is_empty() or n.get("tray") == "going":
 		return []
 	if n.get("tray") == "hand":
 		return ["Set Tilly's tray down", "", false]
