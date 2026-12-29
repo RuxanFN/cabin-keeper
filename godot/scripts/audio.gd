@@ -19,7 +19,6 @@ const SYLLABLE := 0.12
 ## In vinyl order. The first two records also score the menu and the opening.
 const RECORDS := {
 	"One More by the Fire": "ost/01-One-More-by-the-Fire.mp3",
-	"All My Love, Ada": "ost/02-All-My-Love-Ada.mp3",
 	"Biscuit on Tiptoe": "ost/03-Biscuit-on-Tiptoe.mp3",
 	"Soup for Six": "ost/04-Soup-for-Six.mp3",
 	"Mittens on Main Street": "ost/05-Mittens-on-Main-Street.mp3",
