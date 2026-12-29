@@ -49,7 +49,7 @@ def takes(name, x):
         return [t]
     e = envelope(x)
     on = np.flatnonzero(e > max(e.max() - 34, min(-64, e.max() - 14)))
-    quiet = 1.0 if name in ('pour_drips', 'crust_crackle') else .55   # seconds; these have rests inside one take
+    quiet = 1.0 if name in ('pour_drips', 'crust_crackle') else .1 if name == 'honk' else .55   # seconds; the first have rests inside one take, the toots come in pairs
     runs = np.split(on, np.flatnonzero(np.diff(on) * .005 > quiet) + 1)
     top = np.array([e[r].max() for r in runs])
     runs = [r for r, l in zip(runs, top) if l > np.median(top) - 14 and (len(r) > 3)]

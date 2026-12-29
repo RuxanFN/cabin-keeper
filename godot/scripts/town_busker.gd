@@ -4,7 +4,7 @@ extends Node3D
 ## place mornings and afternoons, home on every third day and in a storm); TownLife walks him there and sits him down like anyone. This node, its
 ## child, gives him the rest: the stool (busker_stool.glb, always there), his guitar on his back or in his lap, the open case, a song at a time
 ## out of data/busker_songs.gd with a rest and a word between them, and his hands on the notes as they sound. The sounds are the keeper's
-## guitar's own strings (guitar.gd, tools/bake_guitar.py), played from the bandstand, so they fade as you walk away; the game's music waits
+## guitar's own strings (guitar.gd, tools/cut_guitar.py), played from the bandstand, so they fade as you walk away; the game's music waits
 ## while you are near enough to listen (`Sfx.hush`), and the pause menu's song sign shows his (`Sfx.busking`).
 ## The crowd's walkers stop to listen at the `listen_*` places while he plays (TownCrowd.spots).
 

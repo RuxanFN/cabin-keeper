@@ -216,7 +216,7 @@ func _sound(n: String, db := 0.0, p: AudioStreamPlayer3D = null) -> void:
 	p.play()
 
 
-## The engine bed (EngineSynth: the V8's rev loops blended by rpm, louder on the throttle, and the wind),
+## The engine bed (EngineSynth: a four-cylinder's loops blended by rpm, louder on the throttle, and the wind),
 ## fading out when switched off. The brakes: the recorded soft stop plays while you brake from speed and fades when you let go.
 func _engine_sound(dt: float) -> void:
 	var want := 1.0 if driving and _engine_on > 0.0 else 0.0

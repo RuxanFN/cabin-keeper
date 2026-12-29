@@ -7,10 +7,10 @@
 #   hood_open.mp3  -> car/hood_open.wav (lever pop, safety catch), hood_close.mp3 -> car/hood_close.wav (the slam)
 #   brake.mp3      -> car/brake.wav: tyres crunching to a stop on snow, swelling; the halt at the end is cut (it never lines up)
 #   roll_snow.mp3, roll_road.mp3, wind.mp3 -> car/<same>.wav: crossfaded seamless loops
-#   crank.mp3      -> baked/crank_0.wav (five chugs, no start); the horn and the trunk are bake_horn.py's (run it after this),
+#   crank.mp3      -> baked/crank_0.wav (five chugs, no start); the trunk is bake_trunk.py's (run it after this),
 #   catch.mp3      -> baked/catch_0.wav (a second ignition take from the catch on), rattle_a/b/c -> baked/rattle_0..2.wav,
-#   (the wiper is bake_wiper_sfx.py's, from real recordings). The baked/ ones replace bake_sfx.mjs's synth versions (removed there) and are written
-#                     into baked/index.json, so run this again after a full `node bake_sfx.mjs`.
+#   (the wiper is bake_wiper_sfx.py's, from real recordings). The baked/ ones are written
+#                     into baked/index.json.
 # The engine itself stays EngineSynth's baked six (Kevin's pick): ElevenLabs engine loops had no steady pitch to follow the revs.
 # Run: python godot/tools/bake_eleven_sfx.py   (needs numpy, node and Edge or Chrome for tools/decode_mp3.mjs).
 import json, os, subprocess, tempfile, wave

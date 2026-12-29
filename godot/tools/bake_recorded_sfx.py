@@ -10,7 +10,7 @@
 #   shovel.mp3        -> baked/shovel_rec_0..2.wav: its three scoops, one per dig
 #   tree_fall.mp3     -> baked/tree_fall_0.wav (softened, quiet): from 1.65 s before the crash, so the crash lands as the pine hits the snow
 #                        (chopping.gd: .5 s creak + 1.15 s fall after the last blow)
-# The baked/ ones are added to baked/index.json (a full `node bake_sfx.mjs` rewrites it: run this again after).
+# The baked/ ones are added to baked/index.json.
 # Run: python godot/tools/bake_recorded_sfx.py   (needs numpy, node and Edge or Chrome for tools/decode_mp3.mjs).
 # The cut points come from each file's loudness (20-50 ms RMS); re-check them if a source recording is replaced.
 import json, os, subprocess, tempfile, wave

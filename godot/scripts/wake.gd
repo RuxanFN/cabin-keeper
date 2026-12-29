@@ -905,5 +905,4 @@ func open_envelope() -> void:
 			tw.tween_callback(func():
 				GameState.g.coins = int(GameState.g.coins) + COINS
 				finish("envelope")
-				Sfx.play("coins")
 				get_tree().call_group("hud", "coin_fly", COINS))}))

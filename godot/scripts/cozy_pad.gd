@@ -341,9 +341,9 @@ var _stop_next := 0.0
 ## A hit. Perfect: a white impact star, gold hearts and stars thrown up, a bouncy PERFECT!, a hit-stop and a squash of the
 ## pad. Good: a smaller star, a few sage sparkles and NICE!. Miss: a soft grey cloud puffs up, OOPS wobbles, the pad shakes.
 ## Over liquid (`splash`), a hit also throws a crown of drops and leaves a broken ripple in the broth's own colour.
-func burst(x: float, y: float, grade: String) -> void:
+func burst(x: float, y: float, grade: String, chime := true) -> void:
 	_perfect_chain = _perfect_chain + 1 if grade == "perfect" else 0
-	if _perfect_chain > 0 and Sfx.is_node_ready():
+	if chime and _perfect_chain > 0 and Sfx.is_node_ready():
 		Sfx.play("perfect_run" if _perfect_chain % 3 == 0 else "perfect_hit")
 	for f in fx:
 		f.hush = true   # one word at a time: the newest hit's

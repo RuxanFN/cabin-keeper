@@ -8,7 +8,7 @@ Ideas for more sound in 2.0, listed 2026-12-25. Part of [[Home]].
 
 **Dialogue:** everybody has their own babble voice, like Animal Crossing (`godot/tools/pad_sounds/cast.py`).
 
-**Rule (Kevin, 2026-12-25):** new sounds come from Codex's Sound generator. No sound made by code.
+**Rule (Kevin, 2026-12-25, again 2026-12-28):** new sounds come from Codex's Sound generator (Astra). Never, ever a sound made by code.
 
 Marks: **S** = that system's script plays no sound today (searched in the code, not checked by ear). **R** = a sound plays, but it is a shared or generic one. No mark = an extra idea; check what plays today before building it.
 
@@ -20,9 +20,11 @@ The Godot build now has 66 new one-shots and two engine loops. Menu sounds have 
 
 The introductory taxi blends cab_idle and cab_road by speed. The other traffic keeps its own motors. The keeper's wagon has quieter door and ignition peaks plus new seat, frozen seal, shift and dashboard sounds.
 
+**Done 2026-12-28:** every sound that code still made is a recording now (the inn, paper, Biscuit, night, food, tools, guitar, boat, fair, church bell, horns), and rewards and money are louder. Icing borrows the sled's soft snow hush: Astra has failed on an icing bag about ten times, so a real one is still wanted.
+
 ## Already recorded, not used
 - Wind chimes (`windchime0-4`): on the porch in gusts. Only the lookout bench plays them now.
-- `nail`, `chime`, `shovel_bite`, `shovel_toss`, `fell_groan`, `fell_pull`, `fell_snow`: no script names them. Listen first; some were probably replaced by better takes.
+- `chime`, `fell_groan`, `fell_pull`, `fell_snow`: no script names them. Listen first; some were probably replaced by better takes.
 
 ## Inn: hearth and room
 - Log set on the fire: bark scrape, ember burst, flare-up (R: `thud`)
@@ -190,6 +192,6 @@ Watch out for:
 - Save done: a tiny pencil scratch
 
 ## Rules for whichever we build
-- Real CC0 recordings, cut by a bake script like `tools/bake_fell_sfx.py`, not AI-generated.
+- Generated with Astra (Codex's Sound generator), cut by `tools/pad_sounds/cut.py`. Never made by code.
 - 3 to 6 takes of anything that repeats, with small pitch and level changes.
 - Little sounds stay quiet and close; a cap on how many play at once, so the inn stays cozy.
