@@ -13,6 +13,9 @@ uniform float metal = 0.0;
 uniform bool vertex_tint = false;
 uniform int stuff = 0;   // what a plain-coloured thing is made of: 1 wood, 2 stone. The baked models have theirs in their maps (clay_kit.py wood_tone, stone_tone_)
 uniform bool snowy = false;   // an outside model: the snow painted on it is real snow (ClayLook)
+uniform float repaint = 0.0;   // 1: whatever is painted paint_from is paint_to instead (TownLots: the same house in another colour)
+uniform vec3 paint_from : source_color = vec3(1.0);
+uniform vec3 paint_to : source_color = vec3(1.0);
 varying vec3 cp;   // the model's own space, in metres
 varying vec3 cn;
 varying vec3 w_at;
@@ -48,6 +51,11 @@ vec3 lines(vec2 p) {   // p: metres along, across (up a wall)
 void fragment() {
 	vec3 col = texture(albedo_tex, UV).rgb * tint.rgb * (vertex_tint ? COLOR.rgb : vec3(1.0));
 	float k = snowy ? clay_snow(col) : 0.0;
+	if (repaint > 0.0) {
+		vec3 grey = vec3(0.3, 0.59, 0.11);
+		float like = smoothstep(0.965, 0.985, dot(normalize(col + 1e-4), normalize(paint_from))) * (1.0 - k);
+		col = mix(col, paint_to * min(dot(col, grey) / dot(paint_from, grey), 1.6), like);
+	}
 	vec3 n = normalize(cn);
 	vec3 was = n;
 	clay_detail(cp, n, col, length(VERTEX), 1.0 - k);

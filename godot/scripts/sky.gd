@@ -30,6 +30,7 @@ const HEMI_GROUND := Color(0x1b120cff)
 ## Godot light energy per three.js intensity: a Godot light gives energy * albedo, a three.js r160 light intensity * albedo / PI
 ## (ambient the same). Omni falloff is three's exactly with range = distance and attenuation = decay. tools/render_calib.gd measures it.
 const I2E := 1.0 / PI
+const TWILIGHT := 0.5   ## how much more of the sky's light fills the shade outdoors round sunset and sunrise: streets and yards went black under a bright sky
 ## The day look: how much more sun, how much of the sky's fill is left, and its colour. All of it fades out with the sun (`day_k`).
 const DAY_SUN := 2.4
 const DAY_NOON := 1.7                   ## less of it with the sun overhead, or flat snow washes out
@@ -399,6 +400,7 @@ func update_sky(t: float) -> void:
 		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
 		_motes.emitting = _room_fv.visible
 	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9) * lerpf(1.0, DAY_FILL, day_k)
+	hemi *= 1.0 + TWILIGHT * _yard * smoothstep(-0.16, -0.02, sun_dir.y) * (1.0 - smoothstep(0.1, 0.3, sun_dir.y))
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(RIDE_DUSK.srgb_to_linear(), ride_k * smoothstep(-0.2, 0.0, sun_dir.y)).lerp(HEMI_DAY.srgb_to_linear().lerp(DAY_SHADE.srgb_to_linear(), day_k), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5 * (1.0 - ride_k)) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
 	var fall := sun.light_color.srgb_to_linear() * (sun.light_energy * maxf(sun_dir.y, 0.0)) + ht   # what falls on flat snow
