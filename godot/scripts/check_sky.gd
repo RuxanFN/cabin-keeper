@@ -97,9 +97,17 @@ func run(host: Node) -> String:
 		Quality.sun(qs)
 		Quality.lamp(ql)
 		made.append([qs.directional_shadow_max_distance, ql.shadow_caster_mask, Quality.crowd(), Quality.scale()])
+	var sides := []   # the Textures setting: a 4096 clay map whole on High, half on Med, a quarter on Low
+	for q in [2, 1, 0]:
+		GameState.settings.gfx = q
+		SmallTextures.use(2 - Quality.pick("q_tex"))
+		sides.append((ResourceLoader.load("res://assets/models/clay_grocery_GroceryClay.webp", "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D).get_width())
 	qs.free()
 	ql.free()
 	GameState.settings.gfx = keep_q
+	SmallTextures.use(2 - Quality.pick("q_tex"))
+	if sides != [4096, 2048, 1024]:
+		return "the Textures setting should load a 4096 map at 4096, 2048 and 1024 on High, Med and Low: %s" % [sides]
 	for i in [0, 2, 3]:
 		if not (made[0][i] < made[1][i] and made[1][i] < made[2][i]):
 			return "the Low, Medium and High presets do not each cut more than the next: %s" % [made]
