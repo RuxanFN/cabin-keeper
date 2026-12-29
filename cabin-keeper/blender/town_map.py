@@ -703,7 +703,6 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, door=0x8E2A26, 
     if kind == 'townhall': return townhall_bld(key, front, f, w, d, seed)
     if kind == 'arcade': return arcade_bld(key, front, f, w, d, seed)
     if kind == 'church': return church_bld(key, front, f, w, d, seed)
-    if kind == 'lot': return lot_bld(key, front, f, w, d, st, roof, seed)
     if kind == 'clothing': return clothing_bld(key, front, f, w, d, seed)
     look = HOUSES[key]; assert (look.w, look.d, look.st, look.roof, look.pitch, look.side, look.door, look.porch) == (w, d, st, roof, pitch, siding, door, porch), key + ': town_houses.py is out of step'
     r_ = _r.Random(seed)
@@ -747,41 +746,6 @@ def solid_bld(key, front, f, w, d, h):
     """What every building seen from outside only has: its box to bump into (town.gd _solids) and its footprint."""
     c = front - f * d / 2; LAYOUT['buildings'].append({'key': key, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'yaw': round(yaw_to(*f), 4), 'w': w, 'd': d, 'h': round(h, 2)})
     FOOT.append((key, c, (w / 2, d / 2), (np.array([f[1], -f[0]]), np.array(f))))
-_big = []   # PLACEHOLDER, cut once, a metre wide
-def lot_bld(key, front, f, w, d, st, roof, seed):
-    """A lot waiting for its building (LOTS_EAST): a plain house shape with PLACEHOLDER over its roof, read from the front and the back, and its
-    number by the door. To put a real one there, take its row out of LOTS_EAST and give the spot to SPEC."""
-    g = frame('Bld_' + key, bd); H = FND + st * 2.9; r_ = _r.Random(seed)
-    WALL_, ROOF_, DARK_, BIG_ = mat('LotWall%d' % (seed % 3), (0xB9B4AA, 0xA8AEB2, 0xBFB3A0)[seed % 3], .9), mat('LotRoof', 0x5A5450, .9), mat('LotDark', 0x3A3D42, .5), glow('LotText', 0xFF8A3C, .7, .5)
-    put(box('Core', (w, d, H + .8), (0, d / 2, (H - .8) / 2), WALL_), g)
-    D_ = Mesher(); D_.box((0, -.02, FND + 1.05), (1.05, .06, 2.1)); D_.box((0, -.45, FND / 2), (1.7, .9, FND))
-    for k in range(st):
-        for wx in (-w * .32, w * .32): D_.box((wx, -.02, FND + k * 2.9 + 1.6), (1.2, .06, 1.2))
-    D_.out('LotDoor', DARK_, g)
-    if roof == 'flat':
-        R_, S_ = Mesher(), Mesher(); R_.box((0, d / 2, H + .2), (w + .3, d + .3, .5)); S_.box((0, d / 2, H + .5), (w - .1, d - .1, .16)); R_.out('LotTop', ROOF_, g); S_.out('LotSnow', SNOW, g); top, ty = H + .55, .5
-    else:
-        along, across = (w, d) if roof == 'side' else (d, w); hs, rise = across / 2 + OV, (across / 2 + OV) * math.tan(math.radians(36)); z0 = H - OV * math.tan(math.radians(36))
-        P_ = (lambda a, b, z: (a, d / 2 + b, z)) if roof == 'side' else (lambda a, b, z: (b, d / 2 + a, z))   # a along the ridge, b across it
-        put(poly('LotGable', [P_(a, b, z) for a in (-along / 2, along / 2) for b, z in ((-across / 2, H - .01), (across / 2, H - .01), (0, H + across / 2 * math.tan(math.radians(36))))], [(0, 1, 2), (3, 5, 4)], WALL_), g)
-        for nm, m_, lo, hi, ov in (('LotTop', ROOF_, 0, .16, OV), ('LotSnow', SNOW, .16, .30, OV - .12)):
-            v = [P_(a, b, z + t) for a in (-along / 2 - ov, along / 2 + ov) for t in (lo, hi) for b, z in ((-hs, z0), (0, z0 + rise), (hs, z0))]
-            put(poly(nm, v, [(0, 1, 7, 6), (1, 2, 8, 7), (3, 9, 10, 4), (4, 10, 11, 5), (0, 6, 9, 3), (2, 5, 11, 8), (0, 3, 4, 1), (1, 4, 5, 2), (6, 7, 10, 9), (7, 8, 11, 10)], m_), g)
-        top, ty = z0 + rise + .28, d / 2
-    bpy.context.view_layer.update()
-    for o in g.children:   # both-ways faces all turned outward
-        if o.name.startswith(('LotTop', 'LotSnow', 'LotGable')): bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
-    if not _big:
-        o = letters('Big', 'PLACEHOLDER', 'Bungee-Regular.ttf', 1.0, .02, (0, 0, 0), BIG_, g, width=1.0, res=1); _big.append(o.data.copy()); bpy.data.objects.remove(o)
-    W_ = max(w * 1.05, 8.5); hh = W_ * max(v.co.z for v in _big[0].vertices)
-    for t in (0, math.pi):
-        me = _big[0].copy(); me.transform(Matrix.Translation((0, ty + (-.07 if t == 0 else .07), top + .35 + hh)) @ Matrix.Rotation(t, 4, 'Z') @ Matrix.Scale(W_, 4)); o = bpy.data.objects.new('Big', me); coll().objects.link(o); put(o, g)
-    PO = Mesher(); PO.box((0, ty, top + .35 + hh), (W_ + .5, .08, 2 * hh + .45))   # the board between the two, or each shows through the other
-    for sx in (-1, 1): PO.box((sx * w * .36, ty, top + .3), (.14, .10, 1.0))
-    PO.out('LotPosts', DARK_, g)
-    letters('LotNumber', 'LOT ' + str(int(key[3:])), 'Bungee-Regular.ttf', .4, .04, (0, -.06, FND + 2.45), BIG_, g, height=.32, res=1)
-    join_children(g, 'Bld_' + key + 'Mesh'); place(g, front[0], front[1], yaw_to(*f), .12)
-    solid_bld(key, front, f, w, d, top); return g
 
 # ---------------------------------------------------------------- the diner: a stainless streamliner (Christian's reference)
 def diner_inside(g, w, d, band, glassy, nodoor, vx, DOOR, DTOP, RC, BASE, WIN0, WIN1, H, CHR):
@@ -1089,8 +1053,9 @@ for k, (hx, hz) in enumerate(LOTS):
         st=hr.choice((1, 2, 2)), roof=hr.choice(('side', 'side', 'front')), siding=sid, roofc=hr.choice(ROOFS), door=hr.choice(DOORS),
         home=True, porch=hr.random() < .45, shutters=hr.choice((None, 0x2E4A3E, 0x3E2B23, 0x8E2A26, 0xEFE3C8)) if sid != 0xE6E0D2 else 0x2E4A3E,
         pitch=hr.choice((34, 38, 42)), seed=300 + k)))
-# the new side of town (Christian 2026-12-24): the clothing store, and a placeholder on every other lot: near (x, z), its setback, width, depth, storeys, roof
-SPEC.append(('clothing', 'clothing', at(126, -5, 1.2, ALLR), 9.0, 8.0, dict()))
+SPEC.append(('clothing', 'clothing', at(126, -5, 1.2, ALLR), 9.0, 8.0, dict()))   # the new side of town (Christian 2026-12-24)
+# its lots still to build on: near (x, z), its setback, width, depth, and the storeys and roof meant for it. Snow with a few young firs till
+# then (LOT_TREES, below). To build on one, take out its row and give the spot to SPEC.
 LOTS_EAST = [
     (108.1, -8.6, 2.6, 7.5, 6.5, 2, 'front'), (182.9, -14.7, 1.6, 9, 9, 1, 'flat'), (194.0, -22.1, 3.7, 7, 8, 2, 'front'),
     (109.4, -28.2, 4.3, 9, 6.5, 1, 'front'),
@@ -1108,9 +1073,10 @@ LOTS_EAST = [
     (123.4, 78.7, 4.5, 8, 8, 1, 'front'), (139.8, 89.1, 2.8, 7.5, 7, 1, 'side'), (153.8, 86.5, 3.3, 7.5, 8, 2, 'front'), (90.9, 54.9, 4.5, 8, 6.5, 1, 'front'),
 ]
 LOT_KEYS = ['lot%02d' % (k + 1) for k in range(len(LOTS_EAST))]
-for k_, (lx_, lz_, sb_, w_, d_, st_, rf_) in zip(LOT_KEYS, LOTS_EAST): SPEC.append((k_, 'lot', at(lx_, lz_, sb_, ALLR), w_, d_, dict(st=st_, roof=rf_, seed=int(k_[3:]))))
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
+for k_, (lx_, lz_, sb_, w_, d_, _, _) in zip(LOT_KEYS, LOTS_EAST):   # kept free of the forest, the lamps and the leaves
+    fr, fa = at(lx_, lz_, sb_, ALLR); FOOT.append((k_, fr - fa * d_ / 2, (w_ / 2, d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
 from east_shops import EAST   # the eight walk-in buildings of the new side (Town_cinema..Town_doctor, shop_cinema.tscn..): their shells here, their clay build_<key>.py
 for e_ in EAST.values(): clay_shell(e_.name, e_.X, e_.w, e_.d, .22, e_.FL, e_.CH, e_.RF, e_.FH, e_.panes, e_.door, (0, e_.d / 2, e_.CH - .4), (0, e_.d - 2, e_.FL), solid=e_.solid, steps=e_.steps, gaps=e_.gaps)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
@@ -1390,6 +1356,14 @@ for key_ in ('trees', 'maples'):
     n0 = len(LAYOUT[key_]); LAYOUT[key_] = [t for t in LAYOUT[key_] if tree_clear(t)]
     print('TREE_CLEARANCE %s: dropped %d of %d' % (key_, n0 - len(LAYOUT[key_]), n0))
 assert all(tree_clear(t) for k_ in ('trees', 'maples') for t in LAYOUT[k_])
+# LOT_TREES: a few firs, mostly young, on each lot nobody has built on yet, thicker toward its back
+lot_ = _r.Random(1229); n0 = len(LAYOUT['trees'])
+for k, c, (hw, hd), (ax, f_) in [q for q in FOOT if q[0] in LOT_KEYS]:
+    for _ in range(14):
+        u_, v_ = lot_.uniform(-hw, hw), lot_.triangular(-hd, hd, -hd); px, pz = c + ax * u_ + f_ * v_; young = lot_.random() < .7
+        if float(net_sd(px, pz)) < NET_WALK + 1.6 or near_(px, pz, ('trees',), 2.6) or near_(px, pz, ('maples',), 4.2): continue
+        LAYOUT['trees'].append({'kind': 'young' if young else lot_.randint(1, 4), 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3), 's': round(lot_.uniform(.7, 1.05) if young else lot_.uniform(.8, 1.1), 2), 'r': round(lot_.uniform(0, TAU_), 2)})
+print('LOT_TREES', len(LAYOUT['trees']) - n0)
 # fallen maple leaves on the snow (Christian 2026-12-22): thick under each maple, the rest blown all through the town. x, y, z, turn, size, which leaf
 def leaf_ok(px, pz): return TB[0] + 1 < px < TB[1] - 1 and TB[2] + 1 < pz < TB[3] - 1 and float(net_sd(px, pz)) > NET_WALK + .5 and float(paved_sd(px, pz)) > .7 and pdist([(px, pz)], RIVER)[0][0] > RW + 4.2 and lake_q(px, pz) > 1.6 and foot_d(px, pz) > .5 and not (px < 21 and abs(pz) < 7.5 + SPK) and math.hypot(px - POOL[0], pz - POOL[1]) > POOL[2] + 4
 lr_ = _r.Random(77); LAYOUT['litter'] = []
