@@ -58,6 +58,8 @@ func build(the_hill: SkiHill, booth: Transform3D) -> void:
 func reset() -> void:
 	for e in all():
 		_leave(e)
+	if _warm < 0:
+		_drop()
 
 
 # ---------------------------------------------------------------- FairPeople's questions
@@ -73,7 +75,9 @@ func _open() -> bool:
 func _want(e: Dictionary) -> bool:
 	if e == keeper:
 		return _unseen(e.at)
-	return SkiHill.opened() and _mapped()
+	if e.n == 0 and SkiHill.opened():   # one asks for all of them
+		_mapped()
+	return SkiHill.opened() and not _slots.is_empty()
 
 
 func _tick(e: Dictionary, dt: float) -> void:
@@ -299,7 +303,7 @@ func _start(e: Dictionary) -> void:
 	e["turn"] = 0.0
 	e["dodge"] = 0.0
 	e["pace"] = randf_range(5.4, 7.2)
-	if not _out(e):
+	if not _out(e) or not _unseen(_begins(e)):   # in view: they come up the road instead of out of the air
 		_hide(e)
 		return
 	match int(e.n):
@@ -313,7 +317,7 @@ func _start(e: Dictionary) -> void:
 			var lift := ski.lift
 			var best := -1
 			for i in lift.chairs.size():
-				if lift.vacant(i) and lift.chairs[i].last < lift.line.top_s() * 0.6 and (best < 0 or lift.chairs[i].last > lift.chairs[best].last):
+				if lift.vacant(i) and _unseen(lift.chairs[i].node.global_position) and lift.chairs[i].last < lift.line.top_s() * 0.6 and (best < 0 or lift.chairs[i].last > lift.chairs[best].last):
 					best = i
 			if best < 0:
 				e.state = "queue"
@@ -324,6 +328,19 @@ func _start(e: Dictionary) -> void:
 			_set_off(e)
 			e.l = SkiRun.length() * 0.35
 	_tick_skier(e, 0.0)
+
+
+func _begins(e: Dictionary) -> Vector3:
+	match int(e.n):
+		0, 4:
+			return _warmth[e.n]
+		1, 2:
+			return _mark("up")
+	return _on(SkiRun.along(SkiRun.length() * 0.35))
+
+
+func skiing() -> bool:
+	return walkers.any(func(e): return e.state in ["ski", "gate"])
 
 
 func _hide(e: Dictionary) -> void:
@@ -683,12 +700,12 @@ func _tick_ski(e: Dictionary, dt: float) -> void:
 			if absf(you.y + side * 2.6) > room:
 				side = -side
 			aside = you.y + side * 2.6 - off
-		if ahead > 0.0 and ahead < 5.5 and absf(off + e.dodge - you.y) < 1.7:
-			want = 0.0 if ahead < 3.0 else minf(want, 1.2)
+		if ahead > 0.0 and ahead < 3.0 + e.v * e.v / 8.0 and absf(off + e.dodge - you.y) < 1.8:   # room to stop from this speed
+			want = 0.0
 	for o in walkers:
 		if o != e and o.state == "ski" and o.l > e.l and o.l - e.l < 6.0:
 			want = minf(want, o.v * (0.7 if o.l - e.l < 3.5 else 0.95))
-	e.dodge = move_toward(e.dodge, aside, dt * 2.6)
+	e.dodge = move_toward(e.dodge, aside, dt * lerpf(0.7, 2.6, clampf(e.v / 4.0, 0.0, 1.0)))   # standing, only a sidestep
 	var brake: float = e.v - want
 	e.v = move_toward(e.v, want, dt * (4.5 if want < e.v else 1.7))
 	e.l += e.v * dt

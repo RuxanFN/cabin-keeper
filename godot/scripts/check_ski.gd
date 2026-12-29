@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player)]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player), _late.bind(road, player)]:
 		if OS.get_environment("SKI_PART") not in ["", part.get_method()]:   # one by itself, while working on it
 			continue
 		var why = await part.call()
@@ -893,6 +893,79 @@ static func _pay() -> String:
 		return "the ski prizes come back from a save as %s" % [kept.won]
 	return ""
 
+## The edges: nobody to come yet, the closed sign once the lamps are up, dusk while you wait at the gate, midnight while you are on the run.
+static func _late(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var hold := NightClock.hold
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true, "lamps": true}, true)
+	GameState.n.event = ""
+	NightClock.hold = 12.0
+	hill.reset()
+	hill._fresh = false
+	var why: String = await _late_all(player, hill, hill.people, road.get_tree())
+	NightClock.hold = hold
+	hill.reset()
+	return why
+
+
+static func _late_all(player: CharacterBody3D, hill: SkiHill, who: SkiPeople, tree: SceneTree) -> String:
+	who.set_process(false)
+	var booth: Vector3 = who.keeper.at
+	var cam := Camera3D.new()   # looking at the booth: he comes only while you look away
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	hill.add_child(cam)
+	cam.global_position = booth + Vector3(-9, 2, -9)
+	cam.look_at(booth + Vector3.UP)
+	var was := tree.root.get_camera_3d()
+	cam.current = true
+	var jobs := 0
+	var busy := false
+	for i in 200:
+		cam.make_current()   # the keeper's own takes it back
+		who.crowd(1.0 / 30.0, booth + Vector3(-9, 0, -9))
+		if who._warm >= 0 and not busy:
+			jobs += 1
+		busy = who._warm >= 0
+		await tree.process_frame
+	var came := who._any()
+	was.current = true
+	cam.free()
+	if came:
+		return "someone came while the booth was in view"
+	if jobs > 1:
+		return "with nobody to come yet the bodies were made %d times over" % jobs
+	who.set_process(true)
+	NightClock.hold = 2.0
+	hill.lift.going = false
+	hill.lift.speed = 0.0
+	if not "midnight" in hill._board_says():
+		return "with the lamps up the closed sign says '%s'" % hill._board_says()
+	var run := hill.run
+	NightClock.hold = 17.9
+	player.global_position = hill.gate.origin + Vector3.UP
+	run.set_physics_process(false)
+	run.begin(player)
+	NightClock.hold = 18.1
+	for i in 60 * 20:
+		if run.time >= 0.0:
+			break
+		run.auto = run.steer()
+		run._physics_process(1.0 / 60.0)
+	var dark := run.dark
+	NightClock.hold = 0.1
+	hill._process(0.0)
+	var on: bool = hill.slope_lamps[0].light.visible
+	run.auto = INF
+	run.get_off()
+	run.set_physics_process(true)
+	if not dark:
+		return "a run begun after 18:00 does not count as a night run"
+	if not on:
+		return "the lamps go out at midnight with you on the run"
+	return ""
+
+
 ## Skiers go round: six minutes of the hill at work, then you in their way, then closing time with someone on a chair.
 static func _people(road: Node3D, player: CharacterBody3D) -> String:
 	var hill: SkiHill = road.ski
@@ -965,6 +1038,7 @@ static func _people_all(_road: Node3D, player: CharacterBody3D, hill: SkiHill, w
 	var mid := SkiRun.along(70.0)
 	var here := Vector3(mid.x, who._ground(mid.x, mid.y), mid.y)
 	var past := 0
+	var close := who.walkers.filter(func(e): return e.state == "ski" and e.l < 72.0 and e.l > 58.0)   # no room to stop: you were put there in front of them
 	for i in 30 * 150:
 		var bad: String = step.call(here)
 		if bad != "":
@@ -972,7 +1046,9 @@ static func _people_all(_road: Node3D, player: CharacterBody3D, hill: SkiHill, w
 		for e in who.walkers:
 			if e.state == "ski":
 				past += int(absf(e.l - 70.0) < 0.2)
-				if e.v > 0.3 and e.rig.root.global_position.distance_to(here) < 1.2:
+				if i > 150:
+					close.clear()
+				if not e in close and e.v > 0.3 and e.rig.root.global_position.distance_to(here) < 1.2:
 					return "%s skis into you: %.2f m" % [e.name, e.rig.root.global_position.distance_to(here)]
 	if past == 0:
 		return "nobody gets past you standing on the run"

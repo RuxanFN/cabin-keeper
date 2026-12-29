@@ -15,6 +15,7 @@ var walkers: Array = []    ## {look, name, role, say, kid, path: [Vector2...], s
 var sitters: Array = []    ## {look, on: Node3D, astride} -> rig: on a seat that faces +Z
 var _warm := -1            ## the worker task building them
 var _made: Array = []      ## what it hands over: a whole Guest for each of all(), null once taken
+var _built := false              ## asked for since the last _drop
 var _t := 0.0
 
 
@@ -43,6 +44,7 @@ func _drop() -> void:
 		if g:
 			g.free()
 	_made = []
+	_built = false
 
 
 func _process(dt: float) -> void:
@@ -55,15 +57,16 @@ func _process(dt: float) -> void:
 func crowd(dt: float, at: Vector3) -> void:
 	_t += dt
 	_car_pos = at
-	var want := _dist(at) < (GO if _warm >= 0 or _any() else COME) and _open()
+	var want := _dist(at) < (GO if _built or _any() else COME) and _open()
 	if not want:
-		if _any():
+		if _any() or _built and _warm < 0:
 			for e in all():
 				_leave(e)
 			_drop()
 		return
-	if _warm < 0 and not _any():
+	if _warm < 0 and not _any() and not _built:   # once: someone may not want to come yet (ski_people.gd)
 		_drop()
+		_built = true
 		var looks := _looks()
 		var made := _made
 		var whole := DisplayServer.get_name() != "headless"   # its renderer has only the one thread

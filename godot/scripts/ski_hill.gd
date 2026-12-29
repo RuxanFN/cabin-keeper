@@ -111,6 +111,11 @@ static func lit() -> bool:
 	return book().get("lamps", false)
 
 
+## By lamplight, now.
+static func after_dark() -> bool:
+	return lit() and (NightClock.sky_hour() >= 18.0 or fmod(NightClock.sky_hour(), 24.0) < 6.0)
+
+
 ## Someone has skied it, so others come too.
 static func opened() -> bool:
 	return book().runs and int(book().get("down", 0)) > 0
@@ -767,7 +772,7 @@ func _board_says() -> String:
 		return ""
 	if lift.waiting():
 		return "The next chair is coming"
-	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to 8 PM"
+	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to %s" % ("midnight" if lit() else "8 PM")
 
 
 func _board(from_top: bool) -> void:
@@ -829,7 +834,7 @@ func _process(dt: float) -> void:
 	for l in _lights:
 		l[0].light_energy = l[1] * dusk if live else 0.0
 		l[0].visible = l[0].light_energy > 0.01
-	var on := dusk if lit() and (lift.speed > 0.0 or running()) else 0.0
+	var on := dusk if lit() and (lift.speed > 0.0 or running() or run.riding or people.skiing()) else 0.0
 	for l in slope_lamps:
 		l.mat.set_shader_parameter("level", 0.05 + on)
 		l.light.light_energy = 3.2 * on

@@ -329,7 +329,7 @@ func _home() -> void:
 	air = 0.0
 	time = -1.0
 	done = false
-	dark = SkiHill.lit() and (NightClock.sky_hour() >= 18.0 or NightClock.sky_hour() < 6.0)
+	dark = SkiHill.after_dark()
 	hops = 0
 	stars = 0
 	coins = 0
@@ -554,6 +554,7 @@ func _rise(dt: float, p: Vector2, f: Vector2) -> void:
 			_hud.rang()
 	if time < 0.0 and s >= START:
 		time = 0.0
+		dark = SkiHill.after_dark()
 	elif time >= 0.0 and not done:
 		time += dt
 		var end := length() - RUNOUT
