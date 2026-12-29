@@ -1,12 +1,12 @@
 """
-The record shelf by the inn's gramophone and its 22 records (godot/scripts/vinyl.gd).
+The record shelf by the inn's gramophone and its 21 records (godot/scripts/vinyl.gd).
 
     blender.exe -b --factory-startup --python build_vinyl_shelf.py -- <out_dir>
 
 Writes <out_dir>/vinyl_shelf.glb. Top-level nodes:
   VinylShelf          the wall shelf; its origin is on the wall, at the middle of the board the records stand on
   ArmRest             the stand the gramophone's tonearm lies on, in the gramophone's own space (vinyl_deck.gd PIVOT, PARKED, RESTING)
-  Sleeve_00..21      a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
+  Sleeve_00..20      a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
                       spine on -X, the disc's edge showing in the open side
 The covers and spines are record_covers.png (record_covers.py). Same sizes as the gramophone's disc (upgrades.py: 24 cm across).
 Run in an open Blender (exec with HERE set and OUT = None) it only builds, into the scene that is open.
@@ -19,9 +19,9 @@ from upgrades import *
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = globals().get('OUT', ARGS[0] if ARGS else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models'))
-SIZE, THICK, PITCH, COUNT = .262, .0174, .0204, 22   # 3 mm between sleeves (vinyl.gd _home keeps neighbours' leans close)
+SIZE, THICK, PITCH, COUNT = .262, .0174, .0204, 21   # 3 mm between sleeves (vinyl.gd _home keeps neighbours' leans close)
 HALF = COUNT * PITCH / 2 + .012   # the shelf's inside, from its middle
-ATLAS_W, ATLAS_H, SPINE = 2048, 3072, 34   # record_covers.py: 4 x 6 cells of 512 px, covers 0..21, the spines 15 to a cell from cell 22
+ATLAS_W, ATLAS_H, SPINE = 2048, 3072, 34   # record_covers.py: 4 x 6 cells of 512 px, covers 0..20, the spines 15 to a cell from cell 21
 DEEP, TOP = .306, .300            # how far the boards reach out, and the top board's upper face
 
 
