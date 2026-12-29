@@ -2,7 +2,7 @@ extends Node
 ## Dev helper: `godot --path godot -- --inn --qa-town x --perf-route`: Main Street at 5 PM, stood on, walked and driven with the real
 ## controls, vsync off. For each part: mean, median, 95th and 99th percentile, the worst frames, and what each slow one spent on physics ticks,
 ## scripts, drawing and new pipelines. qa_town.gd starts it. QA_ROUTE=stand,walk,drive: some of them; QA_ROUTE_MS=25: what counts as slow.
-## `--route-own`: every script is called from here with a clock round it, so a slow frame also names the scripts that took it (a little slower).
+## `--route-owners`: in the parked car, the draw calls of each part of the scene. `--route-own`: every script is called from here with a clock round it, so a slow frame also names the scripts that took it (a little slower).
 
 const WALK := [Vector2(-14, 6.4), Vector2(18, 6.4), Vector2(26, 3.0), Vector2(31, 0.6), Vector2(41, -3.0), Vector2(50, -8), Vector2(57, -10), Vector2(66, -13),
 	Vector2(74, -20), Vector2(67, -33), Vector2(57, -27), Vector2(50, -14), Vector2(40, -3), Vector2(29, 0.6), Vector2(14, -1.5), Vector2(-4, -1.5)]   ## town x, z: Main Street, over the bridge, round the square and back
@@ -22,12 +22,17 @@ var _pipe := 0
 var _nodes := 0
 var _spent := {}             ## script -> us this frame (--route-own)
 var _total := {}             ## script -> us in this part
+var _shine := Vector3.INF
+var _shone := 0
+var _mirror_was := 0.0
+var _extra := {}             ## [part, what was drawn besides the view] -> [frames, ms, ms of drawing, draws]
 var _procs: Array = []
 var _ticks: Array = []
 
 
 func run(world: World) -> void:
 	w = world
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -1000   # first in the frame
 	process_physics_priority = -1000
 	_late = load("res://tools/hitch_late.gd").new()   # last in it
@@ -45,6 +50,14 @@ func run(world: World) -> void:
 	var keeper := get_tree().get_first_node_in_group("player") as CharacterBody3D
 	_put(keeper, Vector2(26, 3.0), Vector2(60, 3.0))
 	await get_tree().create_timer(15.0).timeout   # the street fills up
+	if "west" in only:   # what of the scene is drawn from Main Street, looking back out of town
+		_put(keeper, Vector2(40, -3), Vector2(0, -1.5))
+		await get_tree().create_timer(2.0).timeout
+		get_tree().paused = true
+		print("ROUTE tree base %d" % await _draws())
+		for n in [get_tree().current_scene, w.road, w.town]:
+			await _tree(n, 0)
+		get_tree().paused = false
 	if only.is_empty() or "stand" in only:
 		await _part("stand", get_tree().create_timer(12.0).timeout)
 	if only.is_empty() or "walk" in only:
@@ -55,6 +68,9 @@ func run(world: World) -> void:
 		await _drive(keeper)
 	for p in rows:
 		_say(p)
+	for k in _extra:
+		var e: Array = _extra[k]
+		print("ROUTE %-10s frames with %-22s %5d, mean %.1f ms, drawing %.1f, draws %d" % [k[0], k[1], e[0], e[1] / e[0], e[2] / e[0], e[3] / e[0]])
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
 
@@ -122,7 +138,70 @@ func _drive(keeper: Node3D) -> void:
 	await _part("getting in", func():
 		w.car.interact(keeper)
 		await get_tree().create_timer(3.0).timeout)
+	if "--route-owners" in OS.get_cmdline_user_args():
+		await _owners()
+		return
 	await _part("drive", _steer.bind(traffic, pts))
+
+
+func _draws() -> int:
+	for _i in 3:
+		await RenderingServer.frame_post_draw
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
+
+## The draw calls of each child, and of theirs where there are many.
+func _tree(n: Node, deep: int) -> void:
+	var rows_ := []
+	var with := await _draws()
+	for c in n.get_children():
+		if is_instance_valid(c) and c is Node3D and c.visible:
+			c.visible = false
+			rows_.append([with - await _draws(), c])
+			c.visible = true
+	rows_.sort_custom(func(a, b): return a[0] > b[0])
+	for r in rows_.slice(0, 25):
+		if r[0] >= 12:
+			print("ROUTE tree %s%5d %s" % ["   ".repeat(deep), r[0], r[1].name])
+			if is_instance_valid(r[1]) and r[0] >= 60 and deep < 3 and r[1] != w.car:
+				await _tree(r[1], deep + 1)
+
+
+func _owners() -> void:
+	var rows_ := []
+	var list: Array = w.car.get_node("Model").get_children() + w.car.get_children() + w.road.get_children() + w.road.way.get_children() + w.town.get_children() + w.get_children() + get_tree().current_scene.get_children()
+	get_tree().paused = true
+	get_viewport().scaling_3d_scale = 0.25   # or the graphics card is what the frame waits for
+	for vp in get_tree().root.find_children("*", "SubViewport", true, false):
+		print("ROUTE viewport %s %s mode %d, %d draws, %d shadows" % [vp.get_path(), vp.size, vp.render_target_update_mode, vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	print("ROUTE owners, base %d draws, %d of them shadows" % [await _draws(), get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	var env := get_viewport().get_camera_3d().get_world_3d().environment
+	var toggles := {"nothing": func(_on): pass, "volumetric fog": func(on): env.volumetric_fog_enabled = on, "ssao": func(on): env.ssao_enabled = on, "ssr": func(on): env.ssr_enabled = on, "sdfgi": func(on): env.sdfgi_enabled = on,
+		"glow": func(on): env.glow_enabled = on, "sky": func(on): env.background_mode = Environment.BG_SKY if on else Environment.BG_COLOR,
+		"interpolation": func(on): get_tree().physics_interpolation = on, "2D": func(on): get_viewport().set_canvas_cull_mask_bit(0, on)}
+	for n in list:
+		if n is Node3D and n.visible and n != w.town:
+			toggles[str(n.get_path()).trim_prefix("/root/MountainInn/")] = func(on): n.visible = on
+	for k: String in toggles:
+		var ms := [[], []]
+		var draws := [0, 0]
+		for _r in 4:
+			for on in [1, 0]:
+				toggles[k].call(on == 1)
+				for _i in 3:
+					await RenderingServer.frame_post_draw
+				for _i in 10:
+					await RenderingServer.frame_post_draw
+					ms[on].append((Time.get_ticks_usec() - _pre) / 1000.0)
+				draws[on] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		toggles[k].call(true)
+		ms[0].sort()
+		ms[1].sort()
+		rows_.append([ms[1][20] - ms[0][20], ms[1][20], draws[1] - draws[0], k])
+	rows_.sort_custom(func(a, b): return a[0] > b[0])
+	for r in rows_.slice(0, 45):
+		print("ROUTE owner %6.2f ms of %5.2f, %5d draws  %s" % r)
+	get_tree().paused = false
 
 
 func _steer(traffic: TownTraffic, pts: PackedVector3Array) -> void:
@@ -207,13 +286,24 @@ func _frame() -> void:
 		var ms := (now - _post) / 1000.0
 		var vp := get_viewport().get_viewport_rid()
 		var row := [ms, (_proc0 - _phys0) / 1000.0 if _phys0 else 0.0, (int(_late.t) - _proc0) / 1000.0, (now - _pre) / 1000.0, RenderingServer.viewport_get_measured_render_time_gpu(vp), pipe - _pipe, nodes - _nodes,
-			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), ""]
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), "", w.town.to_local(get_viewport().get_camera_3d().global_position)]
 		if ms > slow:
 			var cam := get_viewport().get_camera_3d()
 			var by := _spent.keys()
 			by.sort_custom(func(x, y): return _spent[x] > _spent[y])
 			row[8] = "%s %s" % [w.town.to_local(cam.global_position).snapped(Vector3.ONE) if cam else "", ", ".join(by.slice(0, 4).map(func(k): return "%s %.1f" % [k, _spent[k] / 1000.0]))]
 		rows[part].append(row)
+		var shine := w.car.find_child("CarShine", false, false) as Node3D
+		if shine.global_position != _shine:   # the cars' reflections are taken again, a side a frame
+			_shine = shine.global_position
+			_shone = 7
+		_shone -= 1
+		var extra: Array = _extra.get_or_add([part, "the cars' reflections" if _shone >= 0 else "the mirror" if w.car.cockpit._mirror_t > _mirror_was else "neither"], [0, 0.0, 0.0, 0])
+		_mirror_was = w.car.cockpit._mirror_t
+		extra[0] += 1
+		extra[1] += ms
+		extra[2] += row[3]
+		extra[3] += row[7]
 	_spent.clear()
 	_post = now
 	_phys0 = 0
@@ -231,6 +321,10 @@ func _say(p: String) -> void:
 	var over := func(ms: float) -> int: return ts.filter(func(t): return t > ms).size()
 	print("ROUTE %-10s %5d frames, mean %.1f ms (%.0f fps), median %.1f, p95 %.1f, p99 %.1f, worst %.0f | over 25 ms %d, over 40 %d | physics %.1f, scripts %.1f, drawing %.1f, gpu %.1f, draws %d" % [p, r.size(), mean.call(0),
 		1000.0 / mean.call(0), ts[r.size() / 2], ts[int(r.size() * 0.95)], ts[int(r.size() * 0.99)], ts[-1], over.call(25.0), over.call(40.0), mean.call(1), mean.call(2), mean.call(3), mean.call(4), mean.call(7)])
+	for k in 16 if r.size() > 1600 else 0:   # where along the way it is slow
+		var bit := r.slice(r.size() * k / 16, r.size() * (k + 1) / 16)
+		var m := func(i: int) -> float: return bit.reduce(func(s, e): return s + e[i], 0.0) / bit.size()
+		print("ROUTE   %-6s from (%.0f, %.0f): mean %.1f ms, physics %.1f, scripts %.1f, drawing %.1f, gpu %.1f, draws %d" % [p, bit[0][9].x, bit[0][9].z, m.call(0), m.call(1), m.call(2), m.call(3), m.call(4), m.call(7)])
 	var worst := range(r.size())
 	worst.sort_custom(func(a, b): return r[a][0] > r[b][0])
 	for i in worst.slice(0, 12):

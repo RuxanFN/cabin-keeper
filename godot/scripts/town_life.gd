@@ -152,8 +152,9 @@ func steer(b: Guest, st: Dictionary, dt: float, keeper: Node3D, walking: bool, m
 	var want := Vector3.ZERO
 	var fwd := Vector3(sin(b.rotation.y), 0, cos(b.rotation.y))
 	var right := Vector3(-fwd.z, 0, fwd.x)
+	var here := b.global_position
 	for n in get_tree().get_nodes_in_group("townfolk"):
-		if n == b or n == mate or (n as Node).is_queued_for_deletion():
+		if n == b or n == mate or here.distance_squared_to((n as Node3D).global_position) > 16.0 or (n as Node).is_queued_for_deletion():
 			continue
 		var d: Vector3 = to_local((n as Node3D).global_position) - b.position
 		d.y = 0.0
@@ -740,6 +741,7 @@ func _physics_process(tick: float) -> void:
 				b.pause(dt)   # the keeper is in the way: wait, never walk through them
 				TownIdle.tick(b, st.idle, dt, "walk", keeper)
 				continue
+			var y := b.position.y   # path_walk leaves them at 0: steer looks for walkable ground near their feet
 			if b.path.size() < 2 or b.path_walk(dt, SPEED * (1.3 if st.get("late", false) else 1.0)):
 				b.rise = false
 				_arrive(key)
@@ -749,7 +751,7 @@ func _physics_process(tick: float) -> void:
 				b.position.y = st.leave.y
 			else:
 				st.erase("leave")
-				b.position.y = _ground(b)
+				b.position.y = y
 			if not st.has("leave"):
 				steer(b, st, dt, keeper, true)
 				b.position.y = _ground(b)

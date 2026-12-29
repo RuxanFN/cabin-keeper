@@ -48,7 +48,9 @@ const MIRROR_SIZE := Vector2(0.198, 0.044)   ## m, just inside car_cabin.py's Re
 const MIRROR_PX := Vector2i(360, 80)
 const MIRROR_HZ := 20.0          ## a second look at the whole world, so not at every frame
 const MIRROR_FOV := 11.0         ## degrees tall: a little wider than a real mirror's, so the road reads
+const TWIN_LAYER := 1 << 20      ## above what any other camera sees
 const CABIN_LAYER := 1 << 15     ## what the daylight in the cabin falls on (`_day`), so it never spills onto the snow outside
+const SUN_LAYER := 1 << 8        ## the sun and moon, once the mirror has its own copy without shadows (`_mirror_sun`)
 const MIRROR_LAYER := 1 << 19    ## the mirror's own picture, kept out of its own camera
 
 var car: VehicleBody3D
@@ -95,6 +97,8 @@ var _jolt_v := Vector3.ZERO
 var _mirror_view: Node3D         ## MirrorView: on the glass, local +Z toward the driver
 var _mirror_vp: SubViewport
 var _mirror_cam: Camera3D
+var _sun: DirectionalLight3D
+var _mirror_sun: DirectionalLight3D   ## the sun's twin that only the mirror sees: its shadows were 1,000 draw calls for a picture 80 pixels tall
 var _mirror_t := 0.0             ## s to the mirror's next picture
 
 
@@ -130,6 +134,7 @@ func _ready() -> void:
 				mi.set_surface_override_material(s, m)
 				_mats.get_or_add(m.resource_name, []).append(m)
 	cam = Camera3D.new()
+	cam.cull_mask = 0xFFFFF & ~CarShine.UNDER
 	cam.top_level = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every frame from the car's interpolated transform
 	cam.fov = FOV
@@ -179,7 +184,7 @@ func _mirror() -> void:
 	_mirror_cam.near = 2.4   # starts past the rear glass and the bed: the snowy pane filled it
 	_mirror_cam.far = 120.0
 	_mirror_vp.mesh_lod_threshold = 4.0   # 80 pixels tall: nobody can tell a far pine from a near one
-	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER
+	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER & ~SUN_LAYER | TWIN_LAYER
 	_mirror_vp.add_child(_mirror_cam)
 	var q := QuadMesh.new()
 	q.size = MIRROR_SIZE
@@ -224,6 +229,19 @@ func _aim_mirror(dt: float) -> void:
 		if world == null or world.sky == null:
 			return
 		_mirror_cam.environment = mirror_env(world)
+		_sun = get_tree().get_first_node_in_group("quality_sun")
+		_mirror_sun = DirectionalLight3D.new()
+		_mirror_sun.layers = TWIN_LAYER
+		_mirror_sun.top_level = true
+		_mirror_sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_mirror_sun)
+		_sun.layers = SUN_LAYER
+	_mirror_sun.global_basis = _sun.global_basis
+	_mirror_sun.light_color = _sun.light_color
+	_mirror_sun.light_energy = _sun.light_energy
+	_mirror_sun.light_specular = _sun.light_specular
+	_mirror_sun.light_cull_mask = _sun.light_cull_mask
+	_mirror_sun.visible = _sun.visible
 	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# from the car's interpolated transform, like the driver's head: the raw physics one put the mirror camera a tick
 	# off from the drawn car every frame, so the picture flickered

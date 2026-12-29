@@ -229,6 +229,9 @@ func _process(dt: float) -> void:
 	_feed_lights(cam_in, inn_xf)
 
 
+var _near_lights: Array = []
+var _near_t := 0   ## ms: when to look for them again
+
 func _light_in(n: Node) -> void:
 	if n is Light3D and not n is DirectionalLight3D:
 		_lights.append(n)
@@ -273,8 +276,12 @@ func _cam_in_car(car: Node3D, cam: Camera3D) -> bool:
 ## stay out (the walls hide them from the flakes).
 func _feed_lights(cam_in: Vector3, inn_xf: Transform3D) -> void:
 	var cand := []
-	for l in _lights:
-		if not is_instance_valid(l):   # a light freed since the list was gathered (an oncoming car gone, road_traffic.gd)
+	if Time.get_ticks_msec() > _near_t:   # there are hundreds: the far ones are asked again a few times a second
+		_near_t = Time.get_ticks_msec() + 250
+		var at := inn_xf.affine_inverse() * cam_in
+		_near_lights = _lights.filter(func(l) -> bool: return is_instance_valid(l) and l.is_visible_in_tree() and l.global_position.distance_to(at) < 45.0 + (l.omni_range if l is OmniLight3D else l.spot_range))
+	for l in _near_lights:
+		if not is_instance_valid(l) or not l.is_inside_tree():   # a light freed since the list was gathered (an oncoming car gone, road_traffic.gd)
 			continue
 		var lt := l as Light3D
 		if not lt.is_visible_in_tree() or lt.light_energy < 0.01:
