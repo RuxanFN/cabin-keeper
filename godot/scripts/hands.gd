@@ -23,6 +23,7 @@ const FORE_REST := Vector3(0.3, 0.0, 0.95)       ## and for the one hand that ca
 ## The rod's hammer grip, in view space (Christian, 2026-12-25: "the hand isn't holding it"). Left to follow the forearm the fist turned palm up,
 ## the cork running out along its fingers. The back of the hand is to the right, the thumb up the cork, the butt just clear below the fist.
 const HAND_ROD := Vector3(0.45, 0.05, 0.88)       ## the way the hand and its forearm run back from the cork
+const HAND_ROD_LOW := Vector3(0.95, -0.1, 0.3)    ## and with the rod leaned out over the water: from the side, or the elbow rose into view
 const ELBOW_FIRM := 0.8                          ## how much of an elbow's bend a two-handed swing takes out (1: a straight arm)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
@@ -30,7 +31,6 @@ const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down a
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const CRANK_AWAY := Vector3(-0.3, -0.38, 0.12)   ## where the left hand comes from to the rod's crank
 const CRANK_SHOULDER := Vector3(-0.6, -0.42, -0.15)   ## well out to the side, or the sleeve hid the reel
-const CRANK_OFF := 0.042   ## m the mitten sits out along the knob
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
@@ -964,7 +964,7 @@ func _dress(g: Node3D, key: String) -> void:
 			_grip["joints2"] = FpArm.make(second)
 		elif key == "rod":   # and one for the reel's crank, while you wind
 			rod = RodAnim.new(host.get_node("heldRod"), host, at)
-			rod.hand = _make_arm(spec, true)
+			rod.hand = _make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "pinch"}, true)   # the knob between its fingertips
 			rod.hand.visible = false
 			g.add_child(rod.hand)
 			rod.joints = FpArm.make(rod.hand)
@@ -1339,9 +1339,13 @@ func _crank_arm() -> void:
 		return
 	var sh := _look * CRANK_SHOULDER
 	var pole := _look * Vector3(-0.6, -0.8, 0)
-	var at := rod.knob.global_position - rod.spin.global_basis.x.normalized() * CRANK_OFF + _look * CRANK_AWAY * (1.0 - k)
+	var at := rod.knob.global_position + _look * CRANK_AWAY * (1.0 - k)
 	var inv := held.global_transform.affine_inverse()
-	_aim_arm(rod.hand, inv * at, inv.basis * (FpArm.elbow_at(at, sh, pole, ARM_SCALE) - at), inv.basis * rod.spin.global_basis.x, false, ARM_SCALE, null)
+	var z := (FpArm.elbow_at(at, sh, pole, ARM_SCALE) - at).normalized()
+	var y := _look * Vector3(0, 1, 0.4)   # the back of the hand, up and a little toward you
+	y = (y - z * y.dot(z)).normalized()
+	rod.hand.basis = inv.basis * Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
+	rod.hand.position = inv * at - rod.hand.basis * MatchStrike.PINCH
 	rod.joints.reach(FpArm.elbow_at(rod.hand.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE), sh)
 
 
@@ -1370,7 +1374,7 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (way if left else FORE_REST.lerp(way, two))).normalized()
 	if fishing:   # the same however the rod swings: it turns in the wrist
 		fix = 1.0
-		fixed = (_look * HAND_ROD).normalized()
+		fixed = (_look * HAND_ROD.lerp(HAND_ROD_LOW, smoothstep(0.48, 0.62, -along.dot(_look.z)))).normalized()
 	var under := _look * Vector3(0, -0.5, 0) * (0.5 if left else pow(absf(fd.dot(along)), 8.0))   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
 	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
 		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under).lerp(fixed, fix), wrist, prev))

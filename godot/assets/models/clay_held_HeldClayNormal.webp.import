@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://x0b5chworf0a"
-path="res://.godot/imported/clay_held_HeldClayNormal.webp-64988fa1f28d1d085be801142383cb97.ctex"
+path.s3tc="res://.godot/imported/clay_held_HeldClayNormal.webp-64988fa1f28d1d085be801142383cb97.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f46fc949f7532c33cb4197b863a81d2c"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_held_HeldClayNormal.webp"
-dest_files=["res://.godot/imported/clay_held_HeldClayNormal.webp-64988fa1f28d1d085be801142383cb97.ctex"]
+dest_files=["res://.godot/imported/clay_held_HeldClayNormal.webp-64988fa1f28d1d085be801142383cb97.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

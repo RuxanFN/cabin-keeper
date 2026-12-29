@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccbbm3511rbdq"
-path="res://.godot/imported/clay_journal_JournalClay.webp-41e41a4ee0b1a2289be9bad9248a6033.ctex"
+path.bptc="res://.godot/imported/clay_journal_JournalClay.webp-41e41a4ee0b1a2289be9bad9248a6033.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1437e87058ee5618203dbb1b2c8b2d8f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_journal_JournalClay.webp"
-dest_files=["res://.godot/imported/clay_journal_JournalClay.webp-41e41a4ee0b1a2289be9bad9248a6033.ctex"]
+dest_files=["res://.godot/imported/clay_journal_JournalClay.webp-41e41a4ee0b1a2289be9bad9248a6033.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

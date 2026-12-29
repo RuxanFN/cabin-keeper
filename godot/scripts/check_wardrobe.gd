@@ -31,7 +31,8 @@ func _fists(hands: Hands) -> String:
 					return "no mitten closed round %d mm (keeper %s)" % [n, k]
 				if (a.transform * (a.get_meta("cup") as Vector3)).distance_to(at) > 0.001 or absf(a.basis.x.normalized().dot(along)) < 0.999:
 					why = "the %d mm fist (keeper %s, left %s) misses its handle" % [n, k, left]
-				a.free()
+				hands.add_child(a)   # freed out of the tree, the headless renderer logs an error for each
+				a.queue_free()
 	GameState.g["keeper"] = who
 	return why
 

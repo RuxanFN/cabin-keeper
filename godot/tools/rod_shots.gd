@@ -17,6 +17,7 @@ func _ready() -> void:
 		if h.layer > 0 and not h is Fishing.FishPad:
 			h.visible = false
 	GameState.g["hasRod"] = true
+	GameState.g["ice"] = PondIce.HITS   # the pond starts frozen: no cast without this
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false
 	f.find_chance = 0.0
