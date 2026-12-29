@@ -16,7 +16,6 @@ const GOOD := Color("#A9D98A")
 const LATE := PixelUi.BERRY_HI
 
 var _run: Node3D         ## the SledRun, or the SkiRun (hud_ski.gd)
-var _card_map := MAP      ## the map's size
 var _root: Control
 var _board: Control
 var _map: Control
@@ -142,7 +141,7 @@ func _say(what: String, color: Color) -> void:
 		(_pop.get_meta("tw") as Tween).kill()
 	var tw := _pop.create_tween()
 	_pop.set_meta("tw", tw)
-	tw.tween_method(func(y: float): _pop.position = Vector2(left, roundf(HANG + BOARD.y + 9 + y) * p), 0.0, 9.0, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_method(func(y: float): _pop.position = Vector2(left, roundf(_word_y() + y) * p), 0.0, 9.0, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	tw.tween_interval(1.0)
 	tw.tween_property(_pop, "modulate:a", 0.0, 0.35)
 
@@ -196,7 +195,8 @@ func _ways(at_top: bool) -> Array:
 func finish() -> void:
 	_drop_card()
 	var better: bool = _run.was_best > 0.0 and _run.time < _run.was_best
-	_card = PixelUi.panel("New best!" if better else "Finish!")
+	_card = _sheet("New best!" if better else "Finish!")
+	var star := _star_art()
 	_root.add_child(_card)
 	var col := PixelUi.fit(VBoxContainer.new(), Vector2(150, 0), 6) as VBoxContainer
 	_card.add_child(col)
@@ -205,7 +205,7 @@ func finish() -> void:
 	col.add_child(row)
 	_stars.clear()
 	for i in 3:
-		var st := PixelUi.fit(PixelUi.icon_rect("star_big_off"), Vector2(18, 18)) as TextureRect
+		var st := PixelUi.fit(PixelUi.icon_rect(star[0]), Vector2(star[2], star[2])) as TextureRect
 		row.add_child(st)
 		_stars.append(st)
 	var clock := Control.new()
@@ -251,8 +251,19 @@ func finish() -> void:
 	for i in _run.stars:   # one after the other, each a little higher
 		tw.tween_interval(0.22)
 		tw.tween_callback(func():
-			_stars[i].set_meta("px_icon", "star_big")
-			_stars[i].texture = PixelUi.icon("star_big"))
+			_stars[i].set_meta("px_icon", star[1])
+			_stars[i].texture = PixelUi.icon(star[1])
+			_won(_stars[i]))
+
+
+## How far the card is pushed down just now.
+func _give() -> float:
+	return 0.0
+
+
+## A star just turned up on the card.
+func _won(_star: TextureRect) -> void:
+	pass
 
 
 func _drop_card() -> void:
@@ -279,16 +290,40 @@ func _process(dt: float) -> void:
 	var vp := (PixelHud.area(_root) / p).floor()
 	var e := 1.0 - pow(1.0 - _drop, 3.0)
 	var hop := roundf(sin(_jolt * PI * 3.0) * _jolt * 3.0)
+	_lay(vp, e, hop)
+	_hint(p, vp)
+	if _card:
+		_card.reset_size()
+		_card.position = Vector2(roundf((vp.x - _card.size.x / p) / 2.0), roundf((vp.y - _card.size.y / p) * 0.42 + _give())) * p
+
+
+## Where the pieces go: `vp` the view in art pixels, `e` how far in they are, `hop` the jolt of a landing.
+func _lay(vp: Vector2, e: float, hop: float) -> void:
+	var p := PixelUi.px()
 	_put(_board, Vector2(roundf((vp.x - BOARD.x) / 2.0), roundf((e - 1.0) * (HANG + BOARD.y + 2.0)) + hop), Vector2(BOARD.x, HANG + BOARD.y))
 	var tally := _many() * 11 - 2
 	_put(_bells, Vector2(roundf((vp.x - tally) / 2.0), _board.position.y / p + HANG + BOARD.y + 4), Vector2(tally, 9))
 	_bells.modulate.a = e
-	_put(_map, Vector2(6, vp.y - _card_map.y - 6), Vector2(_card_map))
+	_put(_map, Vector2(6, vp.y - MAP.y - 6), Vector2(MAP))
 	_map.modulate.a = 1.0 if _on else e
-	_hint(p, vp)
-	if _card:
-		_card.reset_size()
-		_card.position = Vector2(roundf((vp.x - _card.size.x / p) / 2.0), roundf((vp.y - _card.size.y / p) * 0.42)) * p
+
+
+## The words' and the keys' height, art pixels from the top.
+func _word_y() -> float:
+	return HANG + BOARD.y + 9
+
+
+func _keys_y(_vp: Vector2) -> float:
+	return HANG + BOARD.y + 18
+
+
+## The result's card, and a star on it before and after it is won.
+func _sheet(title: String) -> PanelContainer:
+	return PixelUi.panel(title)
+
+
+func _star_art() -> Array:
+	return ["star_big_off", "star_big", 18]
 
 
 func _put(c: Control, at: Vector2, size: Vector2) -> void:
@@ -315,7 +350,7 @@ func _hint(p: int, vp: Vector2) -> void:
 	var clear: bool = want == "" or want == "lean" and _run.time > 2.5
 	_keys.modulate.a = move_toward(_keys.modulate.a, 0.0 if clear else 1.0, get_process_delta_time() / 0.3)
 	_keys.reset_size()
-	_keys.position = Vector2(roundf((vp.x - _keys.size.x / p) / 2.0), HANG + BOARD.y + 18) * p
+	_keys.position = Vector2(roundf((vp.x - _keys.size.x / p) / 2.0), _keys_y(vp)) * p
 
 
 # ---------------------------------------------------------------- the pieces

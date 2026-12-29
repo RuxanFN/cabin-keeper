@@ -189,10 +189,10 @@ func _seat_body(xf: Transform3D) -> void:
 
 
 ## Bend a keeper's body to sit: the boots `seat` below the hips and `ahead` in front of them (-Z). lake_boat.gd sits them in the launch.
-static func pose_seated(sitter: KeeperBody, seat: float, ahead: float) -> void:
+static func pose_seated(sitter: KeeperBody, seat: float, ahead: float, up := 0.0) -> void:   # `up`: the right boot stands so far over the middle, the left under it
 	for i in 2:
 		var hip := Vector3(KeeperBody.HIP_X * (-1 if i == 0 else 1), 0.64, 0)
-		var heel := Vector3(hip.x * 1.3, 0.64 - seat + 0.04, ahead)   # boots on the snow, a little ahead of the knees
+		var heel := Vector3(hip.x * 1.3, 0.64 - seat + 0.04 + up * (-1 if i == 0 else 1), ahead)   # boots on the snow, a little ahead of the knees
 		var t := heel - hip
 		var fwd := -t.z
 		var d := clampf(Vector2(fwd, t.y).length(), 0.05, THIGH + SHIN - 0.001)

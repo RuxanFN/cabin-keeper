@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bftqaf682nvqd"
-path="res://.godot/imported/map_gate_blue.png-0b663233c9302c54d00f478882c6a9a6.ctex"
+uid="uid://dvs3e1eb33vef"
+path="res://.godot/imported/granddaughter_bare_dye_coat.png-6041a3b3171f1984d586b077bf3ed745.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/map_gate_blue.png"
-dest_files=["res://.godot/imported/map_gate_blue.png-0b663233c9302c54d00f478882c6a9a6.ctex"]
+source_file="res://assets/models/tripo/granddaughter_bare_dye_coat.png"
+dest_files=["res://.godot/imported/granddaughter_bare_dye_coat.png-6041a3b3171f1984d586b077bf3ed745.ctex"]
 
 [params]
 

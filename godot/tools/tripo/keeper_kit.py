@@ -3,7 +3,7 @@
 # from the model at the coat's hem, so nothing of theirs may hang below HEM.
 import os
 from clay import *
-HAT = os.environ.get("HAT", "own")   # the wardrobe's other hats: conv.sh grandson_muffs --sculpt
+HAT = os.environ.get("HAT", "own")   # the wardrobe's other hats: conv.sh grandson_muffs --sculpt; 'bare': her hair off her shoulders, the coat whole under it, for your own eyes on skis (ski_run.gd)
 HEM = .3920
 CREAM, SHADE, BRASS = 0xF3E8D0, 0xD2C09C, 0xD6A548
 JEAN, JDARK, JLIGHT, THREAD = 0x4F6480, 0x33445C, 0x7E92AC, 0xD9A24C

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dp2gwdr2jx8mq"
-path="res://.godot/imported/map_gate_red.png-99402bcbb2f36eedb8c6afa03897feeb.ctex"
+uid="uid://dugdgvrc73543"
+path="res://.godot/imported/ski_hole.png-82b326f1492203935de42d72d5c8a6c7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/map_gate_red.png"
-dest_files=["res://.godot/imported/map_gate_red.png-99402bcbb2f36eedb8c6afa03897feeb.ctex"]
+source_file="res://assets/ui/pixel/ski_hole.png"
+dest_files=["res://.godot/imported/ski_hole.png-82b326f1492203935de42d72d5c8a6c7.ctex"]
 
 [params]
 

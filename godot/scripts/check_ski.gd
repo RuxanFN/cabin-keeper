@@ -789,6 +789,43 @@ static func _ski_all(road: Node3D, player: CharacterBody3D, hill: SkiHill, run: 
 		run.get_off()
 		if player.seated or run._hud.shown() or not player.hands._layer.visible:
 			return "after the run: seated %s, card up %s, hands %s" % [player.seated, run._hud.shown(), player.hands._layer.visible]
+	# the tuck still held over the finish leaves the card up; let go, E puts you back at the gate, and W then takes the skis off
+	run.begin(player)
+	while not run.done:
+		run.auto = run.steer()
+		run._physics_process(DT)
+	run.auto = INF
+	Input.action_press("forward")
+	for i in 60 * 6:
+		run._physics_process(DT)
+	if not run.riding or not run._hud.shown():
+		return "W held over the finish takes the skis and the card away"
+	Input.action_release("forward")
+	run._physics_process(DT)
+	Input.action_press("interact")
+	hill.lift.speed = maxf(hill.lift.speed, 1.0)
+	run._physics_process(DT)
+	Input.action_release("interact")
+	Input.action_press("forward")   # already pushing off while the screen goes black
+	for i in 40:
+		await tree.physics_frame
+		run._physics_process(DT)
+	Input.action_release("forward")
+	if not run.riding or run.done or run.s > 20.0:
+		return "E at the finish does not start another run: on skis %s, %.0f m along" % [run.riding, run.s]
+	run.get_off()
+	run.begin(player)
+	while not (run.done and run.v < 0.01):
+		run.auto = run.steer()
+		run._physics_process(DT)
+	run.auto = INF
+	run._physics_process(DT)
+	Input.action_press("forward")
+	run._physics_process(DT)
+	Input.action_release("forward")
+	if run.riding:
+		return "W at the finish does not take the skis off"
+	var book := str(SkiHill.book(), GameState.g.coins)
 	# stopped halfway, and off
 	run.begin(player)
 	run.auto = 0.0
@@ -806,6 +843,8 @@ static func _ski_all(road: Node3D, player: CharacterBody3D, hill: SkiHill, run: 
 		await tree.physics_frame
 	if not player.is_on_floor() or SkiLine.off_run(player.global_position.x, player.global_position.z) > 7.6:
 		return "off the skis halfway the keeper is at %.1v, on the ground %s" % [player.global_position, player.is_on_floor()]
+	if str(SkiHill.book(), GameState.g.coins) != book:
+		return "a run left halfway changes the book: %s, was %s" % [str(SkiHill.book(), GameState.g.coins), book]
 	# something else stands you up
 	run.begin(player)
 	player.stand(player.global_position + Vector3.UP * 0.1)

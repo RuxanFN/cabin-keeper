@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxskog54bu66l"
-path="res://.godot/imported/map_ski.png-fee799a926f653b8bddd142dc1d4cf50.ctex"
+uid="uid://br7l6n8xla4w4"
+path="res://.godot/imported/ski_strip.png-0eafa6d1317ed9fa689cbd1de037fb7a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/pixel/map_ski.png"
-dest_files=["res://.godot/imported/map_ski.png-fee799a926f653b8bddd142dc1d4cf50.ctex"]
+source_file="res://assets/ui/pixel/ski_strip.png"
+dest_files=["res://.godot/imported/ski_strip.png-0eafa6d1317ed9fa689cbd1de037fb7a.ctex"]
 
 [params]
 

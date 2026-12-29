@@ -20,6 +20,8 @@ const PAR := 22.0            ## s: the clock's star
 const HAT := 5.0             ## s under it: the hat
 const STAR := 3              ## coins
 const EYE := 1.5
+const ARM_K := 0.92          ## the first-person sleeve and mitten, as in the car
+const UPPER := 0.34          ## m shoulder to elbow
 const TURN := 1.55           ## rad/s the skis come round
 const GRIP := 4.5            ## how fast the slide follows the skis
 const DRAG := 0.0115
@@ -58,6 +60,12 @@ var _skier: Node3D           ## what moves: skis, poles, arms, body
 var _skis: Array[Node3D] = []
 var _poles: Array[Node3D] = []
 var _arms: Array = []
+var _shoulders: Array = []
+var _hands := [Vector3.ZERO, Vector3.ZERO]
+var _backs := [0.0, 0.0]
+var _reach := 0.0            ## 0..1 arms out in the air
+var _wedge := 0.0            ## 0..1 skis in a plough
+var _let := false            ## the keys were let go after the finish
 var _keeper: CharacterBody3D
 var _sitter: KeeperBody
 var _spray: CPUParticles3D
@@ -65,6 +73,7 @@ var _puff: CPUParticles3D
 var _hud: HudSki
 var _seg := 0
 var _by := 0.0               ## the turn, eased
+var _tilt := 0.0             ## rad the skis roll further than you do, across a slope
 var _low := 0.0              ## how far down in a tuck, 0 to 1
 var _dip := 0.0
 var _push := 0.0             ## s left of a push with the poles
@@ -72,7 +81,7 @@ var _splits: Array = []
 var _sat := 0.0
 var _down := false
 var _track: Array = [null, null]
-var trail := PackedVector2Array()   ## the way you came, for the map
+var line := PackedVector2Array()   ## the way you came, m along and off the middle, for the course strip
 var _scrape := 0.0           ## s until a fence may sound again
 
 
@@ -283,9 +292,15 @@ func begin(p: CharacterBody3D) -> void:
 	p.hands.set_shown(false)
 	_sitter = KeeperBody.new(p)
 	_skier.add_child(_sitter)
+	_sitter.bare()   # your own eyes see the coat too: every sleeve ends in it
+	_sitter.person.skin.posed = true
+	_shoulders = [_sitter.arms[0].position, _sitter.arms[1].position]
+	for i in 2:
+		if _sitter.person.skin.fingers[i]:   # fists
+			_sitter.person.skin.fingers[i].rotation.z = -1.25 if i == 0 else 1.25
 	for i in 2:
 		var g := -1.0 if i == 0 else 1.0
-		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(g * 0.31, 1.09, -0.62), "dir": Vector3(g * 0.12, 0.02, 1.0), "along": Vector3(0, 1, -0.25), "scale": 0.9}, i == 0)
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3(g * 0.31, 1.0, -0.5), "dir": Vector3.BACK, "scale": ARM_K}, i == 0)
 		if a:
 			_skier.add_child(a)
 			_arms.append(a)
@@ -309,7 +324,7 @@ func _home() -> void:
 	prizes = []
 	passed.clear()
 	_splits.clear()
-	trail.clear()
+	line.clear()
 	_seg = 0
 	_by = 0.0
 	_low = 0.0
@@ -318,6 +333,9 @@ func _home() -> void:
 	_sat = 0.0
 	_track = [null, null]
 	_down = true   # the E that brought you here
+	_let = false
+	_wedge = 0.0
+	_reach = 0.0
 	var p := along(s)
 	at = Vector3(p.x, top(p), p.y)
 	skis = _face(way(s))
@@ -394,12 +412,14 @@ func _physics_process(dt: float) -> void:
 	var want := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
 	if auto != INF:
 		want = Vector2(auto, -1.0 if v < 1.0 or tuck else 0.0)
-	if done and v < 0.05 and want.length() > 0.3 and auto == INF:
+	if done and v < 0.05 and want.length() < 0.3:
+		_let = true
+	if _let and want.length() > 0.3 and auto == INF and _hud._black == null:   # a tuck still held over the line keeps the card up
 		get_off()   # walking takes them off
 		return
 	_ride(dt, want)
 	_pose(dt)
-	_keeper.global_position = at
+	_keeper.global_position = at + _skier.basis * Vector3(0, EYE, 0).rotated(Vector3.BACK, _sitter.rotation.z) - Vector3(0, EYE, 0)   # your eyes are where the head is, however the slope tips you
 	_dip = lerpf(_dip, 0.0, 1.0 - exp(-dt * 9.0))
 	if not _keeper.blending():
 		var bob := float(GameState.settings.get("bob", 1.0))
@@ -413,6 +433,7 @@ func _ride(dt: float, want: Vector2) -> void:
 	var brake := maxf(want.y, 0.0)
 	_low = move_toward(_low, clampf(-want.y, 0.0, 1.0) * smoothstep(2.5, 5.0, v), dt * 3.0)
 	_push = maxf(_push - dt, 0.0)
+	_wedge = move_toward(_wedge, float(air <= 0.0 and v > 0.3 and (brake > 0.3 or done)), dt * 4.0)
 	if want.y < -0.2 and v < 2.4 and not done and _push <= 0.0:
 		_push = 0.7
 		Sfx.play("sled_push", at, 0.6)
@@ -447,9 +468,9 @@ func _ride(dt: float, want: Vector2) -> void:
 	if s < START and v < 0.05 and want.y > -0.2 and _push <= 0.0:
 		v = 0.0   # waiting at the gate
 	p += f * v * dt
-	if trail.is_empty() or trail[-1].distance_squared_to(p) > 1.0:
-		trail.append(p)
 	_find(p)
+	if line.is_empty() or s > line[-1].x + 1.0:
+		line.append(Vector2(s, x))
 	var wide := reach(s)
 	if absf(x) > wide:   # the fence turns you along it
 		if _scrape <= 0.0 and v > 3.0:
@@ -565,35 +586,85 @@ func _wave(dt: float) -> void:
 			n.rotation.z = sin(passed[i] * 11.0) * 0.16 * exp(-passed[i] * 1.7) * (1.0 if g == 0 else -1.0)
 
 
-## Skis flat on the snow and turned the way they point; knees, hands and poles with what you do.
+## Skis flat on the snow and turned the way they point; knees, hands and poles with what you do. The mittens on the poles are the
+## first-person ones for your own eyes, their sleeves run into the coat's own upper arms; any other camera sees the keeper's two arms.
 func _pose(dt: float) -> void:
 	var p := Vector2(at.x, at.z)
 	var f := _to(skis)
 	var r := Vector2(-f.y, f.x)
 	var nose := (top(p + f * 0.6) - top(p - f * 0.6)) / 1.2 if air <= 0.0 else clampf(vy / maxf(v, 1.0), -0.4, 0.4) * 0.7
 	var tilt := (top(p + r * 0.3) - top(p - r * 0.3)) / 0.6 if air <= 0.0 else 0.0
-	var to := Basis(Vector3.UP, skis) * Basis(Vector3.RIGHT, atan(nose)) * Basis(Vector3.BACK, atan(tilt))
+	var to := Basis(Vector3.UP, skis) * Basis(Vector3.RIGHT, atan(nose)) * Basis(Vector3.BACK, atan(tilt) * 0.3)   # across a slope the skis lie on it, and you stand up
 	_skier.basis = to if dt == 0.0 else Basis(_skier.basis.get_rotation_quaternion().slerp(to.get_rotation_quaternion(), 1.0 - exp(-dt * 16.0)))
 	_skier.position = at
+	_tilt = atan(tilt) * 0.7 if dt == 0.0 else lerpf(_tilt, atan(tilt) * 0.7, 1.0 - exp(-dt * 16.0))
+	if air <= 0.0:   # up out of a hollow, such as a jump's foot: the tips and tails never dig in
+		var up := 0.0
+		for q: Vector2 in [Vector2(-0.16, -0.85), Vector2(0.16, -0.85), Vector2(-0.16, -0.45), Vector2(0.16, -0.45), Vector2(-0.16, 0.55), Vector2(0.16, 0.55)]:
+			var tip := _skier.transform * Vector3(q.x, 0, q.y)
+			up = maxf(up, top(Vector2(tip.x, tip.z)) - tip.y)
+		_skier.position.y += minf(up, 0.3)
+	var own: bool = _keeper != null and _keeper.cam.current
 	var lean := _by * smoothstep(1.0, 7.0, v)
-	var push := sin(clampf(_push / 0.7, 0.0, 1.0) * PI)
-	var look := smoothstep(0.35, 1.1, -_keeper.cam.rotation.x) if _keeper else 0.0   # looking down, your hands come in to your sides: the sleeves' ends stay out of view
+	var ph := 1.0 - clampf(_push / 0.7, 0.0, 1.0)   # a push: the hands reach ahead, plant, and draw back past the hips
+	var push := smoothstep(0.12, 0.62, ph) * (1.0 - smoothstep(0.68, 1.0, ph))
+	var ahead := smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.12, 0.45, ph))
+	_reach = lerpf(_reach, float(air > 0.12), 1.0 - exp(-dt * 9.0))   # arms out while you fly
+	var breath := sin(_sat * 1.7) * 0.006 * (1.0 - smoothstep(0.0, 2.0, v))
+	var bend := 0.10 + 0.20 * _low + _dip * 0.6 + 0.05 * push - 0.05 * _reach
+	if _sitter:
+		var who := _sitter.person
+		_sitter.position = Vector3(0, 0.045 - bend, KeeperBody.BACK)
+		_sitter.rotation.z = lean * 0.10
+		LookoutBench.pose_seated(_sitter, 0.64 - bend, -0.05, 0.16 * tan(_tilt))
+		var fold := (0.04 + 0.16 * _low if own else 0.16 + 0.55 * _low) + (0.06 if own else 0.34) * push + _dip * 0.5
+		var hip := Vector3(0, 0.64, 0)
+		who.torso.transform = Transform3D(Basis(Vector3.RIGHT, fold) * Basis(Vector3.BACK, -lean * 0.12), hip + Vector3(0, breath, 0)) * Transform3D(Basis(), -hip)
+		who.head.rotation.x = -fold * 0.7   # the face stays up
 	for i in 2:
 		var g := -1.0 if i == 0 else 1.0
 		var in_turn := maxf(-g * lean, 0.0)   # the inside hand goes forward
-		_skis[i].transform = Transform3D(Basis(Vector3.BACK, lean * 0.22), Vector3(g * 0.16, 0.0, -0.05 * in_turn))
-		var hand := Vector3(g * (0.31 - 0.10 * _low), 1.09 - 0.30 * _low - 0.16 * push - 0.04 * in_turn - _dip, -0.62 - 0.06 * in_turn + 0.22 * push + (0.62 + 1.1 * maxf(_skier.basis.z.y, 0.0)) * look)
-		if i < _arms.size():
-			_arms[i].position = _arms[i].position.lerp(hand, 1.0 if dt == 0.0 else 1.0 - exp(-dt * 12.0))
-			hand = _arms[i].position
-		var back := 0.42 + 0.75 * _low + 0.45 * push - 0.30 * in_turn   # the shafts trail behind you
-		_poles[i].transform = Transform3D(Basis(Vector3.RIGHT, -back) * Basis(Vector3.BACK, g * 0.10), hand + Vector3(0, 0.05, 0))
-	if _sitter:
-		var bend := 0.10 + 0.20 * _low + _dip * 0.6 + 0.05 * push
-		_sitter.position = Vector3(0, 0.045 - bend, KeeperBody.BACK)
-		LookoutBench.pose_seated(_sitter, 0.64 - bend, -0.05)
-		_sitter._slant(dt, bend - 0.045)
+		var wedge := g * 0.17 * _wedge   # braking: tips in, heels out
+		_skis[i].transform = Transform3D(Basis(Vector3.UP, wedge) * Basis(Vector3.BACK, _tilt + lean * 0.22 + wedge * 0.5), Vector3(g * (0.16 + 0.04 * _wedge), g * 0.16 * tan(_tilt), -0.05 * in_turn))
+		var hand := Vector3(g * (0.33 - 0.10 * _low + 0.12 * _reach), (1.16 if own else 1.10) + (0.0 if own else -0.13) * _low - 0.26 * push + 0.05 * ahead - 0.04 * in_turn - _dip + 0.12 * _reach + breath, -0.60 - 0.04 * in_turn + 0.52 * push - 0.06 * ahead)
+		var back := 0.42 + 0.75 * _low + 0.62 * push - 0.40 * ahead - 0.30 * in_turn + 0.25 * _reach   # the shafts trail behind you
+		_hands[i] = hand if dt == 0.0 else (_hands[i] as Vector3).lerp(hand, 1.0 - exp(-dt * 12.0))
+		_backs[i] = back if dt == 0.0 else lerpf(_backs[i], back, 1.0 - exp(-dt * 12.0))
+		hand = _hands[i]
+		var shaft := Basis(Vector3.RIGHT, -_backs[i]) * Basis(Vector3.BACK, g * (0.10 + 0.15 * _reach))
+		if _sitter:
+			_sitter.legs[i].rotation.y = wedge
+			if i < _arms.size():
+				_arms[i].visible = own
+			if own and i < _arms.size():
+				_own_arm(i, hand, shaft.y)
+			else:
+				_sitter.arms[i].transform = Transform3D(Basis(), _shoulders[i])
+				_sitter.elbows[i].rotation = Vector3.ZERO
+				_sitter.person.reach_arm(i, _skier.to_global(hand))
+				hand = _skier.to_local(_sitter.elbows[i].to_global(_sitter.person.hand_offs[i]))   # shorter arms than yours: the pole goes where they get to
+		_poles[i].transform = Transform3D(shaft, hand + shaft.y * 0.05)
 	_spray.position = Vector3(signf(-lean) * 0.2, 0.05, 0.35)
+
+
+## Your arm from the coat's shoulder to the mitten at `hand` on a pole along `shaft`: the elbow hangs down and out, the sleeve runs
+## back to it, the coat's upper arm to the sleeve (car_cockpit.gd does the same at the wheel).
+func _own_arm(i: int, hand: Vector3, shaft: Vector3) -> void:
+	var from := _skier.to_local(_sitter.torso.to_global(_shoulders[i]))
+	var fore := CarCockpit.FORE * ARM_K
+	var d := hand - from
+	var n := d.normalized()
+	var l := clampf(d.length(), 0.05, UPPER + fore - 0.002)
+	var a := (UPPER * UPPER - fore * fore + l * l) / (2.0 * l)
+	var out := Vector3(-0.5 if i == 0 else 0.5, -1.0, 0.0)
+	var elbow := from + n * a + (out - n * out.dot(n)).normalized() * sqrt(maxf(UPPER * UPPER - a * a, 0.0))
+	_keeper.hands._aim_arm(_arms[i], hand, elbow - hand, shaft, false, ARM_K, null)
+	var end: Vector3 = _arms[i].transform * Vector3(0, 0, CarCockpit.FORE)
+	var rest: Vector3 = _sitter.elbows[i].position
+	var b := CarCockpit._arm_frame(end - from, Vector3.LEFT) * CarCockpit._arm_frame(rest, Vector3.RIGHT).inverse()
+	_sitter.arms[i].global_transform = _skier.global_transform * Transform3D(b.scaled(Vector3.ONE * end.distance_to(from) / rest.length()), from)
+	var to: Vector3 = _sitter.arms[i].to_local(_skier.to_global(hand)) - rest   # the forearm only its shadow shows
+	_sitter.elbows[i].quaternion = Quaternion((_sitter.person.hand_offs[i] as Vector3).normalized(), to.normalized())
 
 
 # ---------------------------------------------------------------- the check's and the pictures' skier
