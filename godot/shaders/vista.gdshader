@@ -211,7 +211,7 @@ void fragment() {
 			AO = mix(AO, 1.0, v_snow);
 			NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(wn, 0.0)).xyz, v_snow));
 		}
-		FOG = misted(FOG, wp, length(VERTEX), CAMERA_POSITION_WORLD.y);
+		FOG = misted(FOG, wp, length(VERTEX), CAMERA_POSITION_WORLD);
 	} else {
 		ALBEDO = albedo.rgb;
 		float k_snow = 0.0;
@@ -274,7 +274,7 @@ void fragment() {
 		} else if (fade > 0.5) {
 			ALPHA = smoothstep(0.08, 0.92, UV.x + 0.25 * (vnoise(wp.xz * 0.6) - 0.5) * (1.0 - UV.x));
 		}
-		FOG = misted(vec4(fogc, haze), wp, length(VERTEX), CAMERA_POSITION_WORLD.y);
+		FOG = misted(vec4(fogc, haze), wp, length(VERTEX), CAMERA_POSITION_WORLD);
 	}
 }
 

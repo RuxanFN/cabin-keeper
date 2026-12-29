@@ -97,7 +97,7 @@ func _ready() -> void:
 		player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
 	else:
 		_stream(ROAD)
-	if ("--check" in args and "--title" not in args) or ("--shots" in args or "--cockpit-shots" in args or "--patch-shots" in args) and "--road" in args:
+	if ("--check" in args and "--title" not in args) or ("--shots" in args or "--cockpit-shots" in args or "--patch-shots" in args or "--qa-blizzard" in args) and "--road" in args:
 		_start_autopilot.call_deferred()
 
 

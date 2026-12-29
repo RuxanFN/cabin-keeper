@@ -500,7 +500,7 @@ func _label(g: Guest) -> String:
 		"asleep":
 			return "%s is asleep" % nm
 		"lost":
-			return "E: call out" if StoryNights.stage() == StoryNights.Dark.LOST else ""
+			return "E: call out" if StoryNights.stage() == StoryNights.Dark.LOST or StormLost.stage() == StormLost.Lost.OUT else ""
 		"sitting", "fed":
 			return "E: give %s the ice pick back" % nm if story.wants_pick(g) else "E: talk to %s" % nm
 	return ""

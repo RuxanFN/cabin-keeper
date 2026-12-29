@@ -31,7 +31,7 @@ void fragment() {
 	// golden hour: the horizon colour is orange, so the haze takes a cool grey-lilac of the same brightness instead
 	// (tinting the orange still lit the far trees orange, Kevin 2026-12-11)
 	col = mix(col, vec3(l) * vec3(0.86, 0.86, 1.12), gold * 0.85);
-	vec4 f = misted(vec4(col, air), wp, length(vp), CAMERA_POSITION_WORLD.y);
+	vec4 f = misted(vec4(col, air), wp, length(vp), CAMERA_POSITION_WORLD);
 	ALBEDO = f.rgb;
 	ALPHA = d > 0.0 ? f.a : 0.0;   // reverse z: the sky is at 0
 }

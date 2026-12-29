@@ -6,7 +6,8 @@ extends Node3D
 ## eases the weather: `Fire.storm()` and tonight's event set how much falls and how hard it blows, the Snowfall setting
 ## scales it. Add it under the Inn node (the cabin's no-flake box is in the inn's own coordinates).
 
-const SNOW_L := [140, 6500, 3200, 3000, 14]   ## flakes per layer: near, mid, far, wisps, lens
+const THICK := 1.8   ## a blizzard has this many times the flakes of a night that snows as hard as it can
+const SNOW_L := [140, int(6500 * THICK), int(3200 * THICK), 3000, 14]   ## flakes per layer: near, mid, far, wisps, lens
 const ROOMS := 10   ## as the shader's arrays
 const LIGHTS := 8   ## lamps handed to the shader (the nearest to the camera)
 
@@ -139,6 +140,25 @@ func _day_k() -> float:
 	return lerpf(1.0, DriveSeed.snow_mult(), clampf((to_local(cam.global_position).z - 25.0) / 35.0, 0.0, 1.0))
 
 
+var _squalling := false
+var _thick := 0.0   ## 1 with all of a blizzard's flakes out
+var _squall_in := 8.0   ## s until a blizzard's next squall, or until this one is over
+
+## A blizzard blows in squalls: 24 to 42 s you can see a little, then 4 to 6 s of whiteout.
+func _squall_step(dt: float, blizzard: bool) -> void:
+	_squall_in -= dt
+	if not blizzard:
+		_squalling = false
+		_squall_in = 8.0
+	elif StoryNights.watching():   # Wren's light has to be seen from the window
+		_squalling = false
+		_squall_in = maxf(_squall_in, 8.0)
+	elif _squall_in <= 0.0:
+		_squalling = not _squalling
+		_squall_in = randf_range(4.0, 6.0) if _squalling else randf_range(24.0, 42.0)
+	SkyLook.squall = move_toward(SkyLook.squall, 1.0 if _squalling else 0.0, dt / (2.2 if _squalling else 4.0))
+
+
 var _roofed := false   ## the camera is under a town building's ceiling (a shop, the diner, the coffee shop)
 var _roof_t := 0.0
 
@@ -148,19 +168,22 @@ func _process(dt: float) -> void:
 	_t += dt
 	var s := Fire.storm()
 	var ev: String = GameState.n.get("event", "") if GameState.n.get("event") != null else ""
+	_squall_step(dt, ev == "blizzard")
 	var a := 0.4 + s * 0.65   # light ~.5, steady ~.6, heavy all of the flakes
 	match ev:
 		"clear": a *= 0.22
 		"calm": a *= 0.5
 		"fog": a *= 0.7
 		"blizzard": a *= 1.15
-	a *= float(GameState.settings.get("snow", 1.0)) * _day_k()   # the day's weather on the road (drive_seed.gd)   # the day's weather (drive_seed.gd)
-	var wsp := maxf(0.15, 0.35 + s * 2.4 + (1.4 if ev == "wind" or ev == "drift" else (2.2 if ev == "blizzard" else 0.0)) - (0.3 if ev == "calm" or ev == "clear" else 0.0))
+	a *= float(GameState.settings.get("snow", 1.0)) * (1.0 if ev == "blizzard" else _day_k())   # the day's weather on the road (drive_seed.gd)   # the day's weather (drive_seed.gd)
+	var wsp := maxf(0.15, 0.35 + s * 2.4 + (1.4 if ev == "wind" or ev == "drift" else (3.2 if ev == "blizzard" else 0.0)) - (0.3 if ev == "calm" or ev == "clear" else 0.0))
 	var k := 1.0 - pow(0.6, dt)
 	amt += (a - amt) * k
 	speed += (wsp - speed) * k
 	var ang := sin(_t * 0.043) * 0.45 + sin(_t * 0.11 + 2.0) * 0.15   # the wind wanders slowly about its usual quarter
 	var gust := maxf(0.0, sin(_t * 0.37) * sin(_t * 0.151 + 1.3)) * (0.3 + minf(1.0, amt) * 1.4)
+	if ev == "blizzard":   # its gusts are the squalls, so the trees bend as the white comes down
+		gust = SkyLook.squall * 1.1
 	var w := speed * (1.0 + gust)
 	wind = Vector2(cos(ang) * w, sin(ang) * w)
 	SkyLook.wind = wind
@@ -181,7 +204,8 @@ func _process(dt: float) -> void:
 	var fall := 1.0 + s * 0.55
 	wind_acc += Vector3(wind.x, 0, wind.y) * dt
 	fall_acc += fall * dt
-	mat.set_shader_parameter("dens", dens)
+	_thick = move_toward(_thick, 1.0 if ev == "blizzard" else 0.0, dt / 3.0)
+	mat.set_shader_parameter("dens", dens * Vector3(1.0, lerpf(1.0 / THICK, 1.0, _thick), lerpf(1.0 / THICK, 1.0, _thick)))
 	mat.set_shader_parameter("t", _t)
 	mat.set_shader_parameter("wind_acc", wind_acc)
 	mat.set_shader_parameter("fall_acc", fall_acc)
@@ -198,6 +222,7 @@ func _process(dt: float) -> void:
 	var yard_k := 1.0 - smoothstep(40.0, 60.0, Vector2(cam_in.x, cam_in.z).length())
 	var car := _player_car()
 	var in_car: bool = car != null and (car.get("driving") == true or _cam_in_car(car, cam))
+	SkyLook.sheltered = in_car or _roofed
 	wisp = smoothstep(1.6, 3.4, speed) * clampf(amt, 0.0, 1.0) * yard_k
 	lens = 0.0
 	if cam and outside and not in_car:

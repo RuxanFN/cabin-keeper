@@ -110,13 +110,16 @@ static func stage() -> int:
 
 ## Nobody goes to bed with somebody lost outside, and the night waits for them.
 static func out_there() -> bool:
-	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME] or LostTrail.out()
+	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME] or LostTrail.out() or StormLost.out()
 
 
 # ---------------------------------------------------------------- the talk
 
 ## Tilly's and lost Wren's first words, in place of the usual talk (guests.gd `talk`, `act`). False when they have none.
 func talk(g: Guest) -> bool:
+	if StormLost.has(g):
+		StormLost.inst.found()
+		return true
 	if g.state == "lost":
 		if stage() == Dark.LOST:
 			_found()
@@ -227,7 +230,12 @@ func _new_night() -> void:
 
 ## Tonight is the power cut's own night (not a night 4 with other weather: an old save's plan, or the cheats).
 static func is_power_night() -> bool:
-	return int(GameState.g.night) == 4 and GameState.n.get("event", "") == "outage"
+	return int(GameState.g.night) == 4 and GameState.n.get("event", "") in ["blizzard", "outage"]
+
+
+## Biscuit's scene at the window is on: no squall may hide the light out there (snowfall.gd).
+static func watching() -> bool:
+	return inst != null and inst._scene >= 0.0
 
 
 # ---------------------------------------------------------------- night 3
@@ -463,6 +471,7 @@ func _run_scene(dt: float) -> void:
 		_cam = Camera3D.new()
 		add_child(_cam)
 		_cam.make_current()
+		get_tree().call_group("frost", "reset")   # a blizzard freezes the glass over, and the light has to be seen through it
 		flow._hands_visible(false)
 		get_tree().call_group("hud", "set_visible", false)
 		for g: Guest in mgr.guests:   # whoever is on the bench sits right between you and the sill
@@ -556,18 +565,24 @@ func _shine() -> void:
 		wren.stand_still()
 	if is_instance_valid(_glow):
 		return
-	_glow = Node3D.new()
+	_glow = spark()
 	add_child(_glow)
+	_bob(0.0)
+
+
+## A lost walker's lantern with its halo, seen through any weather (storm_lost.gd's too).
+static func spark() -> Node3D:
+	var glow := Node3D.new()
 	var lantern := Hands.clone_item("Item_lantern")
 	Hands.glow_lantern(lantern, 0.6)
-	_glow.add_child(lantern)
+	glow.add_child(lantern)
 	var l := OmniLight3D.new()
 	l.light_color = Color("ffa850")
 	l.omni_range = 6.0
 	l.omni_attenuation = 1.4
 	l.position.y = 0.3
 	Hands.lamp_light(l)
-	_glow.add_child(l)
+	glow.add_child(l)
 	var halo := MeshInstance3D.new()
 	halo.name = "Halo"
 	var q := QuadMesh.new()
@@ -593,36 +608,40 @@ func _shine() -> void:
 	halo.material_override = m
 	halo.position.y = 0.25
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glow.add_child(halo)
-	_bob(0.0)
+	glow.add_child(halo)
+	return glow
 
 
 ## In her hand, held out a little to look for the way; it gutters.
 func _bob(_dt: float) -> void:
-	if not is_instance_valid(_glow) or wren == null:
-		return
-	var side := Basis(Vector3.UP, wren.rotation.y) * Vector3(-0.34, 0, 0.26)
-	var swing := sin(_t * 1.7) * 0.05
-	_glow.position = wren.position + side + Vector3(swing, 0.52 + absf(sin(_t * 1.7)) * 0.03, 0)
-	var gut := 0.75 + 0.18 * sin(_t * 9.0) + 0.12 * sin(_t * 23.0) - (0.45 if fmod(_t, 4.3) < 0.18 else 0.0)
-	(_glow.get_child(1) as OmniLight3D).light_energy = 1.7 * gut * NightSky.I2E
-	var h := _glow.get_node("Halo") as MeshInstance3D
-	var eye := get_viewport().get_camera_3d()
-	var far := smoothstep(4.0, 11.0, eye.global_position.distance_to(_glow.global_position)) if eye else 1.0
+	if is_instance_valid(_glow) and wren != null:
+		carry_spark(_glow, wren, _t)
+
+
+static func carry_spark(glow: Node3D, who: Node3D, t: float, strong := 1.0) -> void:
+	var side := Basis(Vector3.UP, who.rotation.y) * Vector3(-0.34, 0, 0.26)
+	var swing := sin(t * 1.7) * 0.05
+	glow.position = who.position + side + Vector3(swing, 0.52 + absf(sin(t * 1.7)) * 0.03, 0)
+	var gut := 0.75 + 0.18 * sin(t * 9.0) + 0.12 * sin(t * 23.0) - (0.45 if fmod(t, 4.3) < 0.18 else 0.0)
+	gut *= strong
+	(glow.get_child(1) as OmniLight3D).light_energy = 1.7 * gut * NightSky.I2E
+	var h := glow.get_node("Halo") as MeshInstance3D
+	var eye := glow.get_viewport().get_camera_3d()
+	var far := smoothstep(4.0, 11.0, eye.global_position.distance_to(glow.global_position)) if eye else 1.0
 	(h.material_override as StandardMaterial3D).albedo_color = Color(1.7, 1.7, 1.7, clampf(gut, 0.0, 1.0) * far)
-	h.position = Vector3(0, 0.25, 0) + (_glow.to_local(eye.global_position).normalized() * 0.6 * far if eye else Vector3.ZERO)   # in front of the lantern, not behind it
+	h.position = Vector3(0, 0.25, 0) + (glow.to_local(eye.global_position).normalized() * 0.6 * far if eye else Vector3.ZERO)   # in front of the lantern, not behind it
 
 
 ## Her footprints, from the gate she missed to where she stands: pressed into the real snow.
-func _lay_trail() -> void:
+func _lay_trail(trail := TRAIL) -> void:
 	_print_t = 40.0
 	var prints := inn.get_parent().find_children("*", "NpcPrints", true, false)
 	if prints.is_empty():
 		return
 	var side := 1.0
-	for i in TRAIL.size() - 1:
-		var a: Vector3 = to_global(TRAIL[i])
-		var b: Vector3 = to_global(TRAIL[i + 1])
+	for i in trail.size() - 1:
+		var a: Vector3 = to_global(trail[i])
+		var b: Vector3 = to_global(trail[i + 1])
 		var d := b - a
 		var across := Vector3(d.z, 0, -d.x).normalized() * 0.11
 		for k in int(d.length() / 0.42):

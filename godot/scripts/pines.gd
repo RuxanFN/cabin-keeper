@@ -229,6 +229,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 			far.visibility_range_begin = lod_of.call(Vector3((c.x + 0.5) * CELL, 0, (c.y + 0.5) * CELL)) if lod_of.is_valid() else lod
 			far.visibility_range_begin_margin = FADE
 			far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES   # fades its near pines in as it fades out
+			far.add_to_group("fades")
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # past the LOD distance, beyond the moon's 45 m shadow reach
 			parent.add_child(far)
 		for kind in cells[c]:

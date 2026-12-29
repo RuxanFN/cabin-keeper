@@ -428,7 +428,10 @@ func run() -> void:
 		w.road.ski.reset()
 	for hs in (OS.get_environment("QA_HOURS") if OS.get_environment("QA_HOURS") != "" else "17,21").split(","):
 		var h := float(hs)
-		NightClock.hold = h
+		if GameState.n.get("event", "") == "blizzard":   # a held clock has no whiteout (sky.gd)
+			NightClock.set_hour(h)
+		else:
+			NightClock.hold = h
 		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road and town meshes by name prefix
 			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false) + w.town.find_children(pre + "*", "MeshInstance3D", true, false):
 				mi.visible = false

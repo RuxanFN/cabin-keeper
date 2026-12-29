@@ -178,5 +178,5 @@ void fragment() {
 	RADIANCE = vec4(sky, 1.0);
 
 	float fk = ck_fog.a * max(-VERTEX.z - 320.0, 0.0);   // clear up close, like fog.gdshader
-	FOG = misted(vec4(ck_fog.rgb, 1.0 - exp(-fk * fk)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
+	FOG = misted(vec4(ck_fog.rgb, 1.0 - exp(-fk * fk)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }

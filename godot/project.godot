@@ -86,6 +86,10 @@ ck_mist={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+ck_white={
+"type": "vec4",
+"value": Vector4(0, 20, 0, 0)
+}
 ck_fog_drive={
 "type": "vec2",
 "value": Vector2(1, 1)

@@ -3,6 +3,7 @@ shader_type spatial;
 // its own length to face the camera, drawn as torn, scrolling streaks of blown snow. Lit like the ranges' snow, glowing when
 // the sun or moon is behind it (forward scatter), rose at alpenglow; hazed like its ring (haze).
 render_mode cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://shaders/mist.gdshaderinc"
 
 global uniform vec4 ck_fog;
 global uniform vec4 ck_alpen;
@@ -52,7 +53,7 @@ void fragment() {
 	SPECULAR = 0.0;
 	EMISSION = ALBEDO * 0.04 + vec3(1.0, 0.42, 0.5) * ck_alpen.w * 0.45;
 	ALPHA = clamp(d * 1.2, 0.0, 0.9);
-	FOG = vec4(ck_fog.rgb, haze);
+	FOG = misted(vec4(ck_fog.rgb, haze), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }
 
 // thin blown snow: soft all round, and bright when the light is behind it

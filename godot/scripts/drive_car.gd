@@ -796,6 +796,10 @@ func _fit_wheels(dt: float) -> void:
 ## Going in, the tyre throws up spray and the mittens jolt on the rim (car_cockpit.jolt).
 const ICE_GRIP := 0.3              ## share of a tyre's grip left on black ice
 const DRAG := {"slush": 1.3, "puddle": 2.4}   ## m/s2 of drag per wheel in it, at speed
+const GALE := 0.04                ## rad a blizzard's squall straight across the car turns the front wheels: you have to hold her on the road
+const GALE_GRIP := 0.55            ## share of the tyres' grip left on a blizzard's fresh snow
+const GALE_DRAG := 2.2             ## m/s2 its deepest snow holds her back at 8 m/s, and more the faster she goes; it comes and goes along the road
+const GALE_SHOVE := 0.9            ## m/s2 a squall pushes the whole car sideways
 const TUG := 0.07                  ## rad the steering is pulled at most
 
 func _surfaces(dt: float, v: float) -> void:
@@ -803,12 +807,13 @@ func _surfaces(dt: float, v: float) -> void:
 		_patches = get_tree().get_first_node_in_group("road_patches")
 	var pull := 0.0
 	var spd := absf(v)
+	var gale: bool = GameState.n.get("event", "") == "blizzard"
 	for i in 4:
 		var w: VehicleWheel3D = _wheels[i]
 		var k := ""
 		if _patches and w.is_in_contact():
 			k = _patches.at(w.get_contact_point())
-		w.wheel_friction_slip = _slip0[i] * (ICE_GRIP if k == "ice" else 1.0) * (CarTrip.FLAT_SLIP if trip and trip.flat == i else 1.0)
+		w.wheel_friction_slip = _slip0[i] * (ICE_GRIP if k == "ice" else 1.0) * (GALE_GRIP if gale else 1.0) * (CarTrip.FLAT_SLIP if trip and trip.flat == i else 1.0)
 		var left := i % 2 == 0   # FL, BL
 		if k != surface[i] and k != "" and spd > 1.5:   # going in
 			_enter_patch(i, k, spd, left)
@@ -818,6 +823,14 @@ func _surfaces(dt: float, v: float) -> void:
 			apply_force(-linear_velocity.normalized() * mass * f * 0.25, global_basis * _mounts[i])
 			pull += (1.0 if left else -1.0) * f / 2.6
 	_tug_want = clampf(pull, -1.0, 1.0) * TUG * clampf(spd / 6.0, 0.0, 1.0)
+	if gale and driving and spd > 0.8:
+		var blow := Vector3(SkyLook.wind.x, 0.0, SkyLook.wind.y).normalized()
+		_tug_want -= blow.dot(global_basis.x) * GALE * (0.45 + 0.55 * SkyLook.squall) * clampf(spd / 6.0, 0.0, 1.0)
+		var deep := 0.5 + 0.5 * sin(global_position.x * 0.11) * cos(global_position.z * 0.09)
+		apply_central_force(-linear_velocity.normalized() * mass * GALE_DRAG * deep * clampf(spd / 8.0, 0.2, 2.2))
+		apply_central_force(global_basis.x * blow.dot(global_basis.x) * mass * GALE_SHOVE * SkyLook.squall * clampf(spd / 6.0, 0.0, 1.0))
+		if view_fp and randf() < dt * (1.0 + 3.0 * SkyLook.squall):   # the wind buffets her
+			cockpit.jolt(Vector3(randf_range(-0.008, 0.008), -0.003, 0.0) * clampf(spd / 6.0, 0.0, 1.0))
 	tug = lerpf(tug, _tug_want, 1.0 - exp(-10.0 * dt))
 
 
