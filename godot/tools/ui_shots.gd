@@ -132,6 +132,13 @@ func run() -> void:
 			b.close()
 		_cam.global_transform = was[0]
 		NightClock.hold = was[1]
+	if _want("bed") and nf:   # the bed asks first
+		nf.guests.guests.map(func(g): g.state = "fed")
+		for t in get_tree().get_nodes_in_group("tutorial"):
+			t.main_left = false
+		nf.ask_sleep()
+		await _snap("bed", 0.9)
+		nf._answer_sleep(false)
 	# morning ledger
 	if _want("morning") and nf:
 		nf.morning.show_tally(MorningTally.run(nf.guests))

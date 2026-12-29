@@ -30,6 +30,7 @@ var cine := {}                       ## empty when no cinematic; see _cine_updat
 var tally := {}                      ## what the morning shows, for tests
 var skip_cine := false               ## tests: go straight from end_night() to the morning
 var _sign: Node3D
+var _ask: CanvasLayer                ## "Call it a night?", while the bed asks
 var _flip := 0.0
 var _drift: MeshInstance3D
 var _fade: ColorRect
@@ -338,9 +339,8 @@ func _build_sign() -> void:
 		bb = b if bb.size == Vector3.ZERO else bb.merge(b)
 	u.position = bb.get_center()
 	u.radius = 1.7
-	u.pick_radius = 0.45   # the board and a margin round it (0.2 was too tight to hit); beyond it the door's prompt, with hysteresis in player._pick_target
+	u.boxes = [[_sign, bb.grow(0.1)]]   # the board and a margin round it, nothing more: a cone round its middle took the door's whole lower half
 	u.priority = 1
-	u.pick_height = 0.0
 	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() or Wake.not_ready() else "E: flip the sign to Open"
 	u.used.connect(func(_p): if _on_porch(): open_for_the_night())
 	_sign.add_child(u)
@@ -425,7 +425,7 @@ func _build_bed() -> void:
 	u.radius = 1.7
 	u.pick_radius = 0.9
 	u.label = _bed_label
-	u.used.connect(func(_p): sleep())
+	u.used.connect(func(_p): ask_sleep())
 	inn.add_child(u)
 
 
@@ -454,6 +454,57 @@ func _bed_label() -> String:
 		return ""
 	var left := still_to_do()
 	return "E: sleep until morning" if left == "" else left
+
+
+## The bed asks first, so a stray E never ends the night (Kevin, 2026-12-29). Esc or "Not yet" leaves you up.
+func ask_sleep() -> void:
+	if _ask or GameState.ui_open or not can_sleep():
+		return
+	GameState.ui_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sfx.play("ui_book")
+	_ask = CanvasLayer.new()
+	_ask.layer = 20
+	add_child(_ask)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = PixelUi.theme()
+	_ask.add_child(root)
+	root.add_child(UiStyle.veil())
+	var cc := PixelUi.on_grid(CenterContainer.new())
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(cc)
+	var sheet := PixelUi.panel()
+	cc.add_child(sheet)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 2)
+	sheet.add_child(col)
+	col.add_child(PixelUi.label("Call it a night?", "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(PixelUi.gap(4))
+	var yes := MenuBtn.main("Go to bed")
+	yes.pressed.connect(_answer_sleep.bind(true))
+	col.add_child(yes)
+	var no := MenuBtn.quiet("Not yet")
+	no.pressed.connect(_answer_sleep.bind(false))
+	col.add_child(no)
+	yes.grab_focus.call_deferred()
+
+
+func _answer_sleep(yes: bool) -> void:
+	if _ask == null:
+		return
+	_ask.queue_free()
+	_ask = null
+	GameState.ui_open = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Sfx.play("ui_press" if yes else "ui_back")
+	if yes:
+		sleep()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if _ask and e.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_answer_sleep(false)
 
 
 ## 1.0 sleep(), once everyone is fed and the night's jobs are done (Christian, 2026-12-28; it worked any time before). Dawn ends the night all the same.

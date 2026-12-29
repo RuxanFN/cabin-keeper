@@ -390,7 +390,7 @@ func _pick_target() -> void:
 	if part[0]:
 		_target = part[0]
 		text = part[1]
-		aimed = 0.2   # only something aimed at closer than this, or with a higher priority, is meant instead
+		aimed = 0.0 if part[0].priority else 0.2   # only something aimed at closer than this, or with a higher priority, is meant instead; a plate or a sign is small, so on it is on it
 		prio = 0
 	for n in _close:
 		if not is_instance_valid(n) or not n.is_in_group("interactables"):
@@ -413,6 +413,8 @@ func _pick_target() -> void:
 		var dist: float = n.global_position.distance_to(global_position)
 		var pr: int = n.priority if n is Usable and off <= n.pick_radius * (1.4 if n == prev else 1.0) else 0   # priority only right on it, so the door under the sign still opens; the one already offered keeps it a little past its edge, so two prompts never flicker on the border
 		if pr > prio or (pr == prio and (off < aimed or (aimed == INF and off == INF and dist < near))):
+			if n is Usable and not Usable.sees(self, from, n.pick_point(), n.depth):
+				continue   # behind a wall, a floor or a shut door
 			prio = pr
 			aimed = off
 			near = dist

@@ -63,6 +63,7 @@ func _ready() -> void:
 		u.radius = 2.2
 		u.pick_radius = 0.45
 		u.pick_height = 1.25
+		u.depth = 0.7
 		u.priority = 1   # over the wagon's "E: drive" when the crosshair is on the pump
 		u.label = _prompt.bind(key)
 		u.used.connect(_use.bind(key))
