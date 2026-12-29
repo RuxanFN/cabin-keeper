@@ -30,9 +30,9 @@ const CRADLE := [
 const CRADLE_SCALE := 1.5
 const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 ## On your left shoulder (G): where she is from your eyes, in the way you face, and how far her nose turns in towards your cheek.
-static var PERCH_AT := Vector3(-.42, -.42, -.26)
-static var PERCH_TURN := -.35
-static var PERCH_SCALE := .76
+const PERCH_AT := Vector3(-.42, -.42, -.26)
+const PERCH_TURN := -.35
+const PERCH_SCALE := .76
 const HOLD := .75      ## ... then the bar fills and she is lifted
 const PAT := {"stand": Vector3(0.02, 0.36, 0), "sit": Vector3(0.07, 0.44, 0), "loaf": Vector3(0.0, 0.27, 0), "sleep": Vector3(0.0, 0.24, 0), "crouch": Vector3(0.0, 0.29, 0)}   ## where the hand pats her
 const PET_LINES := [" purrs like a tiny engine.", " leans into your hand.", " does a slow blink at you.", " stretches one paw toward the fire."]
