@@ -58,7 +58,7 @@ const SEATS_FP := {
 }
 
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
-const OWN := ["Item_journal", "Decor_catbed"]
+const OWN := ["Decor_catbed"]
 
 const SWUNG := ["axe", "pick", "icepick"]
 const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
@@ -258,7 +258,7 @@ const CLAY := {
 	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
 	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
 	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
-	"held": ["Item_axe", "Item_shovel"],
+	"held": ["Item_axe", "Item_shovel"], "journal": ["Item_journal"],
 	"ice": ["Item_icepick", "Ice_shard1", "Ice_shard2", "Ice_shard3"],
 }
 

@@ -302,6 +302,11 @@ func _ready() -> void:
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
 		add_child(cs)
+	if "--hold-shots" in args:   # both keepers' mittens round everything they hold (tools/hold_shots.gd)
+		var hos: Node = load("res://tools/hold_shots.gd").new()
+		hos.dir = args[args.find("--hold-shots") + 1]
+		hos.only = Array(args.slice(args.find("--hold-shots") + 2)).filter(func(a: String) -> bool: return not a.begins_with("--"))
+		add_child(hos)
 	if "--item-shots" in args:   # Kevin's Tripo props in the hand and in their places (tools/item_shots.gd)
 		var its: Node = load("res://tools/item_shots.gd").new()
 		its.dir = args[args.find("--item-shots") + 1]

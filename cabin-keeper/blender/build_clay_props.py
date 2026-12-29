@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1167,6 +1167,41 @@ def dents(x, y, z, s=.044):   # a smith's hammer: round shallow dents, each cell
             i, j = i0 + di, j0 + dj; h = np.abs(np.sin(i * 12.9898 + j * 78.233 + (y > 0) * 3.1) * 43758.5453) % 1; g = np.abs(np.sin(i * 39.3 + j * 11.1 + (y > 0) * 5.7) * 24634.63) % 1
             out = np.maximum(out, 1 - (np.hypot(x - (i + .2 + .6 * h) * s, z - (j + .2 + .6 * g) * s) / (s * (.34 + .24 * h))) ** 2)
     return np.clip(out, 0, 1)
+@prop('journal', 'Item_journal', .0013)
+def the_journal(p):   # open, facing -Y, each half in the frame of the notebook's live page (build_notebook.py): the gutter at x 0, the paper just behind the live sheet
+    W, H, T = .1650, .1190, .0075; hide = lumpy(0x8A4430, 0x57271B, .5, 34); brass = lumpy(0xD9A648, 0xA87428, .45, 70)
+    def rise(x): u = np.clip((np.abs(x) - .003) / .150, 0, 1); a = np.minimum(1, u / .2); return T * (1 - (1 - a) ** 3) * (1 + .12 * np.sin(pi * u)) * (1 - .05 * u)
+    def paper(x, y, z): return mix(mix(lumpy(0xF1E2C2, 0xDDC59A, .4, 30)(x, y, z), 0xB99A6C, .55 * ss(np.sin(y * 4200 + 3 * noise(x, y, z, 20)), .2, .9) * np.maximum(ss(np.abs(x), .1530, .1550), ss(np.abs(z), .1050, .1066))), 0xB99A6C, .5 * (1 - ss(np.abs(x), .001, .010)))
+    def seam(x, z):   # waxed thread along the hem: how near a stitch, 0 to 1
+        ex, ez = np.abs(np.abs(x) - W + .0046), np.abs(np.abs(z) - H + .0046); long_ = np.abs(z) < H - .004; wide = np.abs(x) < W - .004
+        a = np.where(long_, np.hypot(ex, np.maximum(np.abs((z / .0090) % 1 - .5) - .30, 0) * .0090), 1); b = np.where(wide, np.hypot(ez, np.maximum(np.abs((x / .0090) % 1 - .5) - .30, 0) * .0090), 1); return np.minimum(a, b)
+    def half(name, s):   # a function, so each half keeps its own `s`
+        c = p.part(name, 5200); mine = lambda x: -s * x
+        def cover(x, y, z):
+            d = rbox(x, y, z, (0, .0042, 0), (W, .0036, H), .0034) + .0005 * soft_noise(x * 42, y * 42, z * 42)
+            hem = np.maximum(np.abs(x) - W, np.abs(z) - H); d -= .0007 * np.exp(-((hem + .0014) / .0016) ** 2)   # its edge turned over and pressed down
+            spine = np.abs(np.abs(x) - .0135); return smax(smin(d + .0009 * np.exp(-(spine / .0013) ** 2) * (y > .004), seam(x, z) + np.maximum(np.abs(y - .0042) - .0040, 0) - .0008, .0008), mine(x), .0004)
+        c.P(cover, lambda x, y, z: mix(mix(hide(x, y, z), 0xB36A4C, .4 * ss(np.maximum(np.abs(x) - W, np.abs(z) - H), -.0022, 0)), 0xEBD7A8, 1 - ss(seam(x, z), .0008, .0013)), ((0 if s > 0 else -W - .004), (W + .004 if s > 0 else 0), -.002, .011, -H - .004, H + .004), .0006)
+        def block(x, y, z):
+            w = .0008 * noise(x, y, z, 34); return smax(smax(smax(-y - rise(x) + .0007, y - .002, .001), rbox(x, y, z, (0, 0, 0), (.1562 + w, .05, .1076 + w), .0050), .0012), mine(x), .0004)
+        c.P(block, paper, ((0 if s > 0 else -.159), (.159 if s > 0 else 0), -.0105, .003, -.110, .110), .0006)
+        for t in (1, -1):   # brass over the corners, with a rivet
+            def tip(x, y, z, t=t):
+                a, b = W + .0014 - s * x, H + .0014 - t * z; o = np.minimum(np.minimum(a, b) * -1, 0); d = smax(smax(-a, -b, .004), a + b - .0300, .002); return smax(d, np.abs(y - .0042) - .0054, .0016)
+            c.P(tip, brass, (*sorted((s * (W + .003), s * (W - .031))), -.004, .012, *sorted((t * (H + .003), t * (H - .031)))), .0006)
+            for y in (-.0014, .0098): c.ball((s * (W - .0072), y, t * (H - .0072)), (.0026, .0012, .0026), 0xF0CB74, .0006)
+        if s > 0:
+            silk = lumpy(0xB93A33, 0x8A2423, .5, 40)   # the ribbon down the gutter, its end cut in a swallow's tail
+            def ribbon(x, y, z): m = .0036 + .0030 * ss(-z, .100, .134); off = m + .0008 * np.sin(z * 60); yy = -.0040 + .0024 * ss(-z, .108, .125); return smax(smax(np.abs(y - yy) - .0009, np.abs(x - off) - .0034 - .0014 * ss(-z, .108, .134), .0008), np.maximum(z - .1060, -z - .1360 + .9 * np.maximum(.0045 - np.abs(x - off), 0)), .0006)
+            c.P(ribbon, silk, (.0001, .014, -.007, .002, -.138, .108), .0004)
+            def tongue(x, y, z):   # the strap that shuts it, bent round from the back
+                q = np.stack([x, y], -1); pts = np.array([q_[:2] for q_ in curve([(W - .024, .0098, 0), (W + .004, .0100, 0), (W + .0170, .0068, 0), (W + .0185, .0010, 0), (W + .0120, -.0026, 0), (W + .0010, -.0026, 0)], 6)]); d = np.full(x.shape, 9.)
+                for a, b in zip(pts[:-1], pts[1:]): e = b - a; h = np.clip(((q - a) @ e) / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(q - a - h[..., None] * e, axis=-1))
+                return smax(d - .0016, np.abs(z - .004) - .0100, .0014)
+            c.P(tongue, lambda x, y, z: mix(hide(x, y, z), 0xEBD7A8, .9 * (np.abs(np.abs(z - .004) - .0076) < .0008) * (np.sin(x * 1000 + y * 1000) > -.3)), (W - .028, W + .022, -.006, .014, -.008, .016), .0006)
+            def frame(x, y, z): a = np.maximum(np.abs(x - W - .0095) - .0085, np.abs(z - .004) - .0135); return smax(np.hypot(a, y + .0046) - .0021, -9 * np.ones(x.shape), .001)
+            c.P(frame, brass, (W - .003, W + .022, -.008, -.001, -.013, .021), .0004); c.rod((W + .0010, -.0058, .004), (W + .0170, -.0060, .004), .0015, 0xF0CB74, k=.0004)
+    half('JournalL', -1); half('JournalR', 1)
 @prop('held', 'Item_axe', .0016)
 def the_axe(p):   # the butt at 0, the bit toward +X. `Wrap` is straight and even, .031 x .026: the mitten is made to it (Hands.SEATS_FP, keeper_arms.py mitt_round)
     wd = grain(0xC0733A, 0x8A4A22, 2, 60, .55); hd = p.part('AxeHandle', 1500)
