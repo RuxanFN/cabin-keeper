@@ -400,8 +400,8 @@ func run() -> void:
 	for hs in (OS.get_environment("QA_HOURS") if OS.get_environment("QA_HOURS") != "" else "17,21").split(","):
 		var h := float(hs)
 		NightClock.hold = h
-		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road meshes by name prefix
-			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false):
+		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road and town meshes by name prefix
+			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false) + w.town.find_children(pre + "*", "MeshInstance3D", true, false):
 				mi.visible = false
 		for k in ROAD_VIEWS:
 			if OS.get_environment(ONLY_ENV) == "" or not (k in OS.get_environment(ONLY_ENV).split(",")):
@@ -428,11 +428,16 @@ func run() -> void:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
 			cam.look_at_from_position(w.town.to_global(VIEWS[k][0]), w.town.to_global(VIEWS[k][1]), Vector3.UP)
-			for i in 30:
+			var vp := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(vp, true)
+			var ms := Vector2.ZERO
+			for i in 60:
 				await get_tree().process_frame
+				if i >= 30:
+					ms += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)) / 30.0
 			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
-			print("QA TOWN saved ", path)
+			print("QA TOWN saved %s, render cpu %.2f gpu %.2f ms" % [path, ms.x, ms.y])
 		for k in SHOP_VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue

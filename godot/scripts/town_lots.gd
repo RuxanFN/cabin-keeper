@@ -87,6 +87,7 @@ func _stand(town: Node3D, b: Dictionary, like: Dictionary, part: Dictionary) -> 
 	mi.name = "Bld_%sMesh" % key
 	mi.mesh = part.mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the clay's covers it
+	mi.set_meta("moves", true)   # its panes change by the hour: StaticBatch leaves it be
 	shell.add_child(mi)
 	var door := (part.door as Node3D).duplicate() as Node3D
 	door.name = "HomeDoor"

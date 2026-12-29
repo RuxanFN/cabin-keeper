@@ -576,6 +576,8 @@ func _spots() -> void:
 	for n in OS.get_environment("QA_HIDE").split(",", false):
 		for g in get_tree().root.find_children(n, "GeometryInstance3D", true, false):
 			g.visible = false
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var spots := OS.get_environment("QA_SPOT").split(";", false)
 	for i in spots.size():
 		NightClock.hold = spots[i].get_slice(":", 0).to_float()
@@ -583,11 +585,15 @@ func _spots() -> void:
 			var f: PackedFloat64Array = e.split_floats(",")
 			return Vector3(f[0], f[1], f[2]))
 		_cam.look_at_from_position(ends[0], ends[1])
+		var ms := Vector2.ZERO   # what the view costs to draw
 		for f in 90:
 			_event()
 			_cam.make_current()
 			await get_tree().process_frame
+			if f >= 60:
+				ms += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)) / 30.0
 		await _shot("spot_%d" % i)
+		print("QA spot %d: render cpu %.2f gpu %.2f ms, %d draw calls" % [i, ms.x, ms.y, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	print("QA spots done")
 	NightClock.hold = -1.0
 
