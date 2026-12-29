@@ -5,12 +5,12 @@ extends Node
 ## hand holds a chord off a wheel of six (1-6, Q/E for the other wheels), the right strums. Hold the left button and move across the strings:
 ## each one sounds as the pick passes it, as hard as you are moving, low to high or back; press on a string for that note alone; Space strums
 ## by itself, down then up; the right button lays a palm on the strings. The low E is the nearest string, as it is in your own lap.
-## Real chords in real tuning: CHORDS are frets, low E first, x a string left out. Sounds: tools/bake_guitar.py, one string at a time.
+## Real chords in real tuning: CHORDS are frets, low E first, x a string left out. Sounds: tools/cut_guitar.py, one string at a time.
 ## Tab goes through a songbook of old tunes, a chord at a time. Models: clay_guitar.glb (blender/build_guitar.py).
 
 const MODEL := "res://assets/models/clay_guitar.glb"
 const SFX := "res://assets/sfx/guitar/"
-const LEAD := 0.060                          ## s of silence every sample starts with (bake_guitar.py), so a strum's strings can start apart within one frame
+const LEAD := 0.060                          ## s of silence every sample starts with (cut_guitar.py), so a strum's strings can start apart within one frame
 const OPEN := [40, 45, 50, 55, 59, 64]       ## MIDI: E A D G B E
 const BAKED := [0, 3, 6]                     ## frets with a sample; the rest are a semitone from one
 const CHORDS := {

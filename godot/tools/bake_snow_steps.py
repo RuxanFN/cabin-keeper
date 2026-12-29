@@ -3,9 +3,9 @@
 # kept in godot/assets/sfx/source/ as kenney_footstep_snow_00N.ogg. Writes mono 16-bit 32 kHz like the other baked steps:
 #   step_out_0..4: each recording as it is, trimmed and levelled to the other outdoor steps (peak ~.07)
 #   step_deep_0..4: the same boots wading: slowed (lower and longer), the top rolled off, a touch louder
-# Replaces the synthesised 1.0 crunch (bake_sfx.mjs no longer bakes step_out/step_deep). Blender decodes the ogg:
+# Blender decodes the ogg:
 #   blender -b --factory-startup --python godot/tools/bake_snow_steps.py
-# Adds both to baked/index.json (a full `node bake_sfx.mjs` rewrites it: run this again after).
+# Adds both to baked/index.json.
 import json, os, wave
 import aud
 import numpy as np

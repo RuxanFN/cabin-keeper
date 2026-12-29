@@ -9,7 +9,7 @@
 | Kitchen | back left corner | an L of counter: chopping board by the dresser, coffee in the corner, bread, pie and cookies, then the sink; mugs, pans and spices on the walls above; a runner rug |
 | Pantry | back wall, between the counter and the hearth | the dresser with the groceries, the fish pail at its foot |
 | Hearth | back wall, middle | kettle, slow pot, skillet, soup pot, Dutch oven, toasting fork; armchair and rocker turned to the fire, a stump table at the rocker's elbow |
-| Biscuit's nook | right of the hearth | the log holder (the stove, once bought), her basket, a bookshelf over it |
+| Biscuit's nook | right of the hearth | the log holder (the stove, once bought), her basket, the record shelf over it, the bookshelf beside that |
 | Records | back right corner | record shelf, gramophone, round rug |
 | Your bed | right wall | washstand, the curtained bed, the loft on its posts; the ladder faces the hearth |
 | Entry | front wall, by the door | pegs over the boots, doormat, quilt chest and spare quilts, a lantern above |

@@ -109,7 +109,7 @@ func board(p: Node3D) -> void:
 	float_.vr += 0.55   # she dips as you step in
 	float_.vy -= 0.25
 	Sfx.play("creak_small", global_position, 0.7)
-	Sfx.play("plop", global_position, 0.5, 0.8)
+	Sfx.play("fish_plop", global_position, 0.5, 0.8)
 	if not GameState.g.get("boatTold"):
 		GameState.g["boatTold"] = true
 		get_tree().call_group("hud", "note", "W and S for the throttle, A and D to steer. Stop, look over the side and press E to fish.")

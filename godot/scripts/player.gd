@@ -143,11 +143,11 @@ func _physics_process(dt: float) -> void:
 		_fall = 0.0
 	else:
 		_fall = 0.0
-	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and not still and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
+	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and not still and Keys.held(KEY_SPACE) and not _space_held:
 		velocity.y = Gait.JUMP   # 1.0 Space
 		_dip_v = 0.7
 		Sfx.jump(global_position)
-	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
+	_space_held = Keys.held(KEY_SPACE)
 	var sdt := minf(dt, 1.0 / 30.0)   # sped-up time takes steps so long that the spring would blow up
 	_dip_v += (-DIP_K * dip - DIP_C * _dip_v) * sdt
 	dip += _dip_v * sdt
@@ -157,7 +157,7 @@ func _physics_process(dt: float) -> void:
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open or still else Input.get_vector("left", "right", "forward", "back")
-	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
+	var running := Keys.held(KEY_SHIFT) and crouch < 0.4
 	if not running or dir == Vector2.ZERO:
 		_run_steps = 0
 	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you

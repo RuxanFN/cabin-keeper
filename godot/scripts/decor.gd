@@ -307,8 +307,10 @@ func targets(key: String) -> Array:
 				grab.call(n)
 		"cab":
 			grab.call(model.get_node("Item_shelf"))
+			grab.call(model.get_node("In_counter"))
 		"top":
 			grab.call(model.get_node("Item_shelf"))
+			grab.call(model.get_node("In_counter"))
 			grab.call(model.get_node("Item_table"))
 		"car", "cartrim":
 			grab.call(car().get_node("Model"))

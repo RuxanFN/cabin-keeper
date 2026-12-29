@@ -246,9 +246,9 @@ func _process(dt: float) -> void:
 	_panel.reset_size()
 	_panel.position = Vector2(8, floorf((get_viewport().get_visible_rect().size.y - _panel.size.y) / p) - 8) * Vector2(p, p)
 	var d := Input.get_vector("left", "right", "forward", "back")
-	var up := float(Input.is_physical_key_pressed(KEY_SPACE)) - float(Input.is_physical_key_pressed(KEY_CTRL))
+	var up := float(Keys.held(KEY_SPACE)) - float(Keys.held(KEY_CTRL))
 	var flat := Basis.from_euler(Vector3(cam.rotation.x, cam.rotation.y, 0.0))
-	fly((flat * Vector3(d.x, 0, d.y) + Vector3.UP * up) * FLY * (3.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0) * dt)
+	fly((flat * Vector3(d.x, 0, d.y) + Vector3.UP * up) * FLY * (3.0 if Keys.held(KEY_SHIFT) else 1.0) * dt)
 
 
 ## Moves the camera, an axis at a time so it slides along a wall, as a ball that the world's colliders stop.

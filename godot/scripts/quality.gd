@@ -105,6 +105,7 @@ static func renderer(root: Viewport) -> void:
 	root.msaa_3d = Viewport.MSAA_4X if aa == 2 else Viewport.MSAA_DISABLED   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
 	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa > 0 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
+	SmallTextures.use(2 - pick("q_tex"))
 	root.mesh_lod_threshold = [4.0, 2.0, 1.0][pick("q_lod")]
 	var cheap := 1.0 if pick("q_lod") == 0 else 0.0
 	RenderingServer.global_shader_parameter_set("ck_cheap", cheap)
