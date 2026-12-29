@@ -19,6 +19,8 @@ const NAMES := {"belt": "the belt", "gear": "the gear", "key": "the key", "chair
 const PLACES := {"belt": "the garage", "gear": "Glimmer Hollow", "key": "the bait shop"}
 const OPENS := 7.0
 const SHUTS := 20.0
+const LATE := 24.0                      ## and once the slope lamps are lit
+const LAMPS := 80                       ## coins
 
 const HOUSE := Vector3(-127, 137, 1.75)                       ## the lodge: x, z, turn; its porch looks at the way in
 const WAY := [Vector2(-72, 128), Vector2(-80, 133.5), Vector2(-91, 140), Vector2(-97, 146)]   ## how the wagon comes in from the turnaround
@@ -45,6 +47,7 @@ const LENGTH := 3.0                                           ## m of one SkiFen
 var models: Node
 var lift := SkiLift.new()
 var run := SkiRun.new()                ## skiing down (ski_run.gd)
+var people := SkiPeople.new()         ## who is about (ski_people.gd)
 var gate: Transform3D
 var deck: Transform3D
 var bench: Transform3D
@@ -59,6 +62,7 @@ var _fire: OmniLight3D
 var _flames: Node3D
 var _smoke: Node3D
 var _fences: Array[MultiMeshInstance3D] = []
+var slope_lamps: Array[Dictionary] = []   ## node, mat, light, l (m along the run): bought (LAMPS)
 var _t := 0.0
 const CATCH := 5.0                     ## s: when the motor catches
 var _begun := -1.0                     ## s since the lever was thrown for the first time
@@ -72,6 +76,7 @@ var _lamp := 0
 
 ## `found`: parts carried, `fitted`: parts in the motor, `chair`: the fallen one hangs again, `runs`: it has been started, `read`: the trail map.
 ## Skiing (ski_run.gd) adds `down`: runs skied, `best` and `splits`: s, `paid`: [the day, stars paid for], `won`: prizes.
+## `lamps`: the slope lamps are bought.
 static func book() -> Dictionary:
 	if not GameState.g.has("ski"):
 		GameState.g["ski"] = {"found": [], "fitted": [], "chair": false, "runs": false, "read": false}
@@ -98,7 +103,51 @@ static func _note(t: String) -> void:
 ## The sky's hour runs on to 29.
 static func open_at(hour: float, event: String) -> bool:
 	hour = fmod(hour, 24.0)
-	return hour >= OPENS and hour < SHUTS and event != "blizzard"
+	return hour >= OPENS and hour < (LATE if lit() else SHUTS) and event != "blizzard"
+
+
+## The slope lamps are bought.
+static func lit() -> bool:
+	return book().get("lamps", false)
+
+
+## By lamplight, now.
+static func after_dark() -> bool:
+	return lit() and (NightClock.sky_hour() >= 18.0 or fmod(NightClock.sky_hour(), 24.0) < 6.0)
+
+
+## Someone has skied it, so others come too.
+static func opened() -> bool:
+	return book().runs and int(book().get("down", 0)) > 0
+
+
+## A morning's ticket money, paid; `event` is the night's that ended.
+static func tickets(event: String) -> int:
+	if not opened() or event == "blizzard":
+		return 0
+	var c := randi_range(6, 8) if lit() else randi_range(4, 6)
+	GameState.g.coins = int(GameState.g.coins) + c
+	return c
+
+
+## False if they are bought already or cost too much.
+static func buy_lamps() -> bool:
+	if lit() or int(GameState.g.coins) < LAMPS:
+		return false
+	GameState.g.coins = int(GameState.g.coins) - LAMPS
+	book()["lamps"] = true
+	return true
+
+
+## May one of tonight's made-up travelers be a skier? Some evenings have no made-up traveler, so it comes to about one in three.
+static func guest_tonight(event: String) -> bool:
+	return opened() and event != "blizzard" and randf() < 0.4
+
+
+## A skier tips more if you skied for three stars that day.
+static func tip_share(d: Dictionary) -> float:
+	var paid: Array = book().get("paid", [0, 0])
+	return 1.2 if d.get("skier", false) and int(paid[0]) == int(GameState.g.night) and int(paid[1]) >= 3 else 1.0
 
 
 ## Metres from the wagon's way in, and from the lot's edge (less than 0 on it).
@@ -132,6 +181,7 @@ func build(sc: RoadScatter, the_models: Node, roadside: PackedScene) -> void:
 	add_child(run)
 	var slope: Node = models.SKI.slope.instantiate()
 	run.build(slope, yard, sc, self)
+	_slope_lamps(slope, high, sc)
 	slope.free()
 	_trees(high, sc)
 	for n in [lib, halls, yard, side]:
@@ -224,7 +274,9 @@ func _lot(lib: Node, halls: Node, yard: Node, side: Node, high: Callable, sc: Ro
 		sc._take(xf.origin.x, xf.origin.z, 2.0)
 		if q[0] == "Booth":
 			_hatch = _put(yard.get_node("BoothHatch"), xf * Transform3D(Basis(), HATCH), false)
-			_light(xf * Vector3(0, 1.9, 0.3), 0.9, 5.0)
+			_light(xf * Vector3(0.2, 1.72, 0.86), 0.9, 5.0)   # in the hatch, on the face of whoever looks out
+			people.build(self, xf)
+			add_child(people)
 	_snowman = _boxed(ways.find_child("NoColYard_snowman", true, false), Transform3D(Basis(Vector3.UP, SNOWMAN.z), Vector3(SNOWMAN.x, y, SNOWMAN.y)))
 	ways.free()
 	gear.free()
@@ -346,6 +398,62 @@ func _top(lib: Node, halls: Node, side: Node, line: SkiLine, high: Callable) -> 
 	_fence(on + [pole[1]], halls, high)
 	for g in [-1.0, 1.0]:
 		_fence(_beside(g), halls, high)
+
+
+## Down both sides by turns, outside the fence, each reaching its shade in over it.
+func _slope_lamps(slope: Node, high: Callable, sc: RoadScatter) -> void:
+	var g := 1.0
+	var l := 10.0
+	while l < SkiRun.length() - SkiRun.RUNOUT:
+		var p := Vector2.INF
+		for q in [[g, 0.0], [-g, 0.0], [g, 4.0], [-g, 4.0]]:   # a bend's inside or the cable is in the way: across from it, or a little on
+			var c := SkiRun.along(l + q[1], q[0] * 9.0)
+			if SkiLine.off_run(c.x, c.y) > 8.6 and SkiLine.near(c.x, c.y) > 4.4 and off_lot(c.x, c.y) > -26.0:
+				p = c
+				g = -q[0]
+				l += q[1]
+				break
+		if p != Vector2.INF:
+			var way := SkiRun.along(l) - p
+			var n := _put(slope.get_node("SlopeLamp"), Transform3D(Basis(Vector3.UP, atan2(way.x, way.y)), _at(p, high)))
+			var glass := slope.get_node("SlopeGlass").duplicate() as MeshInstance3D
+			n.add_child(glass)
+			var m := ShaderMaterial.new()
+			m.shader = Fair.BULB
+			m.set_shader_parameter("chase", 0.0)
+			glass.material_override = m
+			glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var o := OmniLight3D.new()
+			o.position = Vector3(0, 3.7, 1.5)
+			o.light_color = Color(1.0, 0.80, 0.54)
+			o.omni_range = 17.0
+			o.distance_fade_enabled = true
+			o.distance_fade_begin = PerfTune.FAR
+			o.distance_fade_length = PerfTune.FAR
+			n.add_child(o)
+			slope_lamps.append({"node": n, "mat": m, "light": o, "l": l})
+			sc._take(p.x, p.y, 1.5)
+		l += 21.0
+
+
+## There once they are bought.
+func _stand_lamps() -> void:
+	for l in slope_lamps:
+		l.node.visible = lit()
+		for b in l.node.find_children("*", "StaticBody3D", true, false):
+			b.collision_layer = 1 if lit() else 0
+
+
+## Just bought: up they go one after another, from the lodge to the top.
+func raise_lamps() -> void:
+	for i in slope_lamps.size():
+		var l := slope_lamps[-1 - i]
+		create_tween().tween_callback(func() -> void:
+			l.node.visible = true
+			Sfx.play("ski_clunk", l.node.global_position + Vector3.UP, 1.0, 0.8 + 0.04 * i)
+			if i == slope_lamps.size() - 1:
+				_stand_lamps()
+				Sfx.play("upgrade_fit")).set_delay(0.5 + 0.4 * i)
 
 
 func _at(p: Vector2, high: Callable) -> Vector3:
@@ -491,6 +599,7 @@ func open() -> void:
 	_use("up", lift._mark(0.0).origin + Vector3.UP * 1.0, 1.3, _board_says, func() -> void: _board(false))
 	_use("down", lift._mark(lift.line.down_s()).origin + Vector3.UP * 1.0, 1.5, _board_says, func() -> void: _board(true))
 	run.open()
+	people.road = get_parent()
 	reset()
 
 
@@ -512,6 +621,7 @@ func _use(key: String, at: Vector3, r: float, says: Callable, act: Callable) -> 
 ## Everything as the save has it.
 func reset() -> void:
 	var b := book()
+	people.reset()
 	_shown = b
 	_begun = -1.0
 	_fresh = false
@@ -528,6 +638,7 @@ func reset() -> void:
 			l.on = lift.going
 	_throw(b.runs)
 	_alive(b.runs)
+	_stand_lamps()
 	run.reset()
 
 
@@ -661,7 +772,7 @@ func _board_says() -> String:
 		return ""
 	if lift.waiting():
 		return "The next chair is coming"
-	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to 8 PM"
+	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to %s" % ("midnight" if lit() else "8 PM")
 
 
 func _board(from_top: bool) -> void:
@@ -723,6 +834,11 @@ func _process(dt: float) -> void:
 	for l in _lights:
 		l[0].light_energy = l[1] * dusk if live else 0.0
 		l[0].visible = l[0].light_energy > 0.01
+	var on := dusk if lit() and (lift.speed > 0.0 or running() or run.riding or people.skiing()) else 0.0
+	for l in slope_lamps:
+		l.mat.set_shader_parameter("level", 0.05 + on)
+		l.light.light_energy = 3.2 * on
+		l.light.visible = on > 0.01
 	_fire.light_energy = lerpf(2.0, 5.0, dusk) * (1.0 + 0.16 * sin(_t * 7.3) + 0.1 * sin(_t * 17.1)) if live else 0.0
 	_fire.visible = live
 

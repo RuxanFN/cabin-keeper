@@ -20,6 +20,7 @@ const PAR := 22.0            ## s: the clock's star
 const HAT := 5.0             ## s under it: the hat
 const STAR := 3              ## coins
 const EYE := 1.5
+const POLE := 1.16           ## m from a pole's grip to its tip
 const ARM_K := 0.92          ## the first-person sleeve and mitten, as in the car
 const GRIP_R := 0.0145   ## m: the pole's grip where the mitten closes (build_skihill.py `pole`)
 const WRIST := 0.5       ## how far the wrist bends, so the forearm points at the elbow though the pole trails (0 square to the pole)
@@ -28,7 +29,7 @@ const TURN := 1.55           ## rad/s the skis come round
 const GRIP := 4.5            ## how fast the slide follows the skis
 const DRAG := 0.0115
 const SPLITS := [0.25, 0.5, 0.75]
-const TAKES := {"poster": "A framed ski poster hangs in your inn.", "skis": "Your own painted skis wait at the gate.", "hat": "A ski hat is in your wardrobe."}
+const TAKES := {"poster": "A framed ski poster hangs in your inn.", "skis": "Your own painted skis wait at the gate.", "hat": "A ski hat is in your wardrobe.", "trophy": "The hill's old trophy stands in your inn."}
 
 static var _far := _measure()   ## m along at each point of SkiLine.run
 
@@ -45,6 +46,7 @@ var vy := 0.0
 var air := 0.0
 var time := -1.0
 var done := false
+var dark := false            ## the run began by lamplight
 var hops := 0
 var passed := {}             ## gate -> s since
 var stars := 0
@@ -125,6 +127,13 @@ static func along(l: float, off := 0.0) -> Vector2:
 static func reach(l: float) -> float:
 	var end := _far[-1] - RUNOUT
 	return minf(lerpf(1.4, SIDE, smoothstep(0.0, 16.0, l)), lerpf(SIDE, 3.9, smoothstep(end - 24.0, end - 3.0, l)))
+
+
+## A lent ski or pole for someone else.
+func pair(kind: String, under: Node3D) -> Node3D:
+	var n := (_lent[0 if kind == "Ski" else 1] as Node3D).duplicate() as Node3D
+	under.add_child(n)
+	return n
 
 
 ## The snow's top there, with the jumps on it.
@@ -320,6 +329,7 @@ func _home() -> void:
 	air = 0.0
 	time = -1.0
 	done = false
+	dark = SkiHill.after_dark()
 	hops = 0
 	stars = 0
 	coins = 0
@@ -544,6 +554,7 @@ func _rise(dt: float, p: Vector2, f: Vector2) -> void:
 			_hud.rang()
 	if time < 0.0 and s >= START:
 		time = 0.0
+		dark = SkiHill.after_dark()
 	elif time >= 0.0 and not done:
 		time += dt
 		var end := length() - RUNOUT
@@ -697,7 +708,7 @@ func _finish() -> void:
 		b["best"] = snappedf(time, 0.01)
 		b["splits"] = _splits.duplicate()
 	coins = pay(stars)
-	prizes = win(stars, time)
+	prizes = win(stars, time, dark)
 	GameState.save_game()
 	_burst(2.0)
 	Sfx.play("sled_stop", at, 0.8)
@@ -721,12 +732,12 @@ static func pay(n: int) -> int:
 
 
 ## The prizes this run wins, each only once.
-static func win(n: int, t: float) -> Array:
+static func win(n: int, t: float, by_night := false) -> Array:
 	var b := SkiHill.book()
 	if not b.has("won"):
 		b["won"] = []
 	var out := []
-	for q in [["poster", true], ["skis", n == 3], ["hat", t <= PAR - HAT]]:
+	for q in [["poster", true], ["skis", n == 3], ["hat", t <= PAR - HAT], ["trophy", n == 3 and by_night]]:
 		if q[1] and not q[0] in b.won:
 			b.won.append(q[0])
 			out.append(q[0])
@@ -734,5 +745,6 @@ static func win(n: int, t: float) -> Array:
 				var mine: Array = GameState.g.get("wardrobe", [])
 				mine.append("hat:ski")
 				GameState.g["wardrobe"] = mine
-	(Engine.get_main_loop() as SceneTree).call_group("ski_poster", "show")
+	for q in out:   # the poster and the trophy stand in the inn from now on (inn_dress.gd)
+		(Engine.get_main_loop() as SceneTree).call_group("ski_" + q, "show")
 	return out
