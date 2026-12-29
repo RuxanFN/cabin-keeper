@@ -7,7 +7,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
 ## Nights 5 to 10 (the demo ends with night 10)
-- [ ] Night 7, picked by Christian ("I love night 7"): Biscuit is missing. Follow the tiny paw prints past the pond to an old shed, where Biscuit is keeping a lost kitten warm; carry both home inside your coat. Teaches following tracks and carrying animals
 - [ ] Night 5, teaches tools and the outdoors (Claude's suggestion, 2026-12-28): Opal's car is in the snowbank; split firewood, shovel and drive to get it out
 - [ ] Night 6, teaches making the inn yours (suggestion): spend your tips, buy an upgrade, decorate, learn a second recipe; the Yeti knocks and wants it for dinner
 - [ ] Nights 8, 9 and 10, no new lessons (suggestion): full house as the big test; Ada's locked box and the map; the night of lights as the finale
@@ -16,7 +15,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 - [ ] Hide the PLACEHOLDER boards on the empty town lots: they can be read from in front of the grocery store (`town_map.py`, Christian's)
 - [ ] Pause the game when its window loses focus
-- [ ] More of Biscuit: new sleeping spots, little gifts, riding on your shoulder
 - [ ] Music that follows the moment: softer when the inn sleeps, fuller when it is busy, tense in a storm
 - [ ] Photo mode: frames, filters, poses and a small logo in the corner
 - [ ] Last (Kevin): fix the known crashes in `godot/BUGS.md` (while quitting, and once while the road streamed in)
@@ -31,7 +29,7 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 
 - [ ] **Cabin, built in:** record shelf
 - [ ] **Cabin, kitchen:** treat-making tools, cauldron, ladle
-- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle, Biscuit's basket
+- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Things you hold:** axe, shovel (both Kevin's own painted models), notebook, town map
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations

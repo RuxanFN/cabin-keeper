@@ -213,6 +213,15 @@ func _spots() -> String:
 	var up: Dictionary = GameState.g.up.duplicate()
 	GameState.g.up["catbed"] = 1
 	GameState.g.up["quilts"] = 1
+	_inn.dress.refresh()
+	var off := []   # every spot measured before any fails
+	for k in ["catbed", "chest", "pouf", "sill", "quilts"]:
+		var p: Vector3 = _cat.spots()[k].p
+		var top := _top_under(p)
+		if absf(top - p.y) > .05:
+			off.append("%s: she lies at %.3f, its top is at %.3f" % [k, p.y, top])
+	if not off.is_empty():
+		return "; ".join(off)
 	_player.global_position = _inn.to_global(Vector3(1.5, 0.05, 1.8))
 	await _frames(3)
 	for k in ["catbed", "chest", "pouf", "sill", "quilts"]:
@@ -233,11 +242,33 @@ func _spots() -> String:
 	if _cat.spots().pouf.w > 0.0:
 		return "she would sleep on a pouf that the cot has replaced"
 	GameState.g.up = up
+	_inn.dress.refresh()
 	_cat.position = Vector3(.6, 0, .5)
 	_cat.spot = "floor"
 	_cat.pose = "sit"
 	_cat.act = ""
 	return ""
+
+
+## How high the drawn furniture reaches under her at `p`, in the inn's space.
+func _top_under(p: Vector3) -> float:
+	var best := 0.0
+	for m: MeshInstance3D in _inn.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.is_visible_in_tree() or _cat.is_ancestor_of(m):
+			continue
+		var t := _inn.global_transform.affine_inverse() * m.global_transform
+		if not (t * m.get_aabb()).grow(.01).intersects(AABB(p + Vector3(-.1, -.4, -.1), Vector3(.2, .6, .2))):
+			continue
+		var inv := t.affine_inverse()
+		var f := m.mesh.get_faces()
+		for o: Vector3 in [Vector3.ZERO, Vector3(.09, 0, 0), Vector3(-.09, 0, 0), Vector3(0, 0, .09), Vector3(0, 0, -.09)]:
+			var from := inv * (p + o + Vector3(0, .15, 0))
+			var dir := (inv.basis * Vector3.DOWN).normalized()
+			for i in range(0, f.size(), 3):
+				var hit = Geometry3D.ray_intersects_triangle(from, dir, f[i], f[i + 1], f[i + 2])
+				if hit != null:
+					best = maxf(best, (t * (hit as Vector3)).y)
+	return best
 
 
 ## Each thing she brings: in her mouth, at your feet, and with E where it belongs.

@@ -65,6 +65,8 @@ func _open(nf: NightFlow, night: int) -> void:
 	nf.start_night(true)
 	GameState.n.merge({"open": true, "day": 20.0, "live": true}, true)
 	await _until(func(): return false, 0.3)
+	for i in 3:   # on a busy PC the 0.3 s were one long frame, and the story had not seen the new night yet
+		await get_tree().process_frame
 
 
 func _talk_out(gs: Guests) -> void:
@@ -178,6 +180,8 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 	why = _loads_clean(nf)
 	if why != "":
 		return why
+	player.global_position = lc._shed.to_global(Vector3(-0.1, 0.1, 0.5))   # on the shed's own floor: this scene has no ground behind the cabin
+	await _until(func(): return false, 1.0)
 	lc.tuck()
 	if LostCat.stage() != LostCat.Lost.HOME or not LostCat.tucked() or not await _until(func(): return lc._k >= 1.0, 6.0):
 		return "they did not go into your coat (stage %d, %.2f)" % [LostCat.stage(), lc._k]
@@ -185,7 +189,7 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 		return "with both in your coat your hands are full, or the bed says '%s'" % nf._bed_label()
 	for x in [c, lc._kit, lc._coat]:
 		if x.global_position.distance_to(player.cam.global_position) > 1.1 or not x.is_visible_in_tree():
-			return "%s is %.1f m from your eyes in the coat" % [x.name, x.global_position.distance_to(player.cam.global_position)]
+			return "%s is at %s in the coat, your eyes at %s, shown %s" % [x.name, x.global_position, player.cam.global_position, x.is_visible_in_tree()]
 	# the inn is built again under them: still in your coat
 	lc._night = {}
 	await _until(func(): return false, 0.3)

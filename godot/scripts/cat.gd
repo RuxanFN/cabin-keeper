@@ -28,7 +28,7 @@ const CRADLE := [
 	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2), "elbow": Vector3(-.8, -.8, .1)},   # the left is under her chest
 ]
 const CRADLE_SCALE := 1.5
-const PERCH_AT := Vector3(-.30, -.37, .02)   ## up on your left shoulder, from your eyes, her nose the way you face
+const PERCH_AT := Vector3(-.31, -.28, -.11)   ## up on your left shoulder, from your eyes, her nose the way you face
 const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 const HOLD := .75      ## ... then the bar fills and she is lifted
 const FIND_LINES := [   ## what she lays at your feet, what it is good for, its model (Gift_*), and what you pick up (cat_gifts.gd)
@@ -433,7 +433,7 @@ func spot_near(x: float, z: float, rs := [.6, .75, .9]) -> Variant:
 func plan(dest: Vector3, approach = null) -> Array:
 	var out: Array = []
 	var from := Vector3(position.x, 0, position.z)
-	if position.y > .2:   # down off the bed or the sill first
+	if position.y > .08:   # down off the bed or the sill, or out of her basket, first
 		var here: Dictionary = spots().get(spot, {})
 		var a = here.approach if here.has("approach") else spot_near(position.x, position.z, [.5, .7])
 		if a == null:
@@ -462,11 +462,11 @@ func spots() -> Dictionary:
 		"rocker": {"p": Vector3(-1.25, .5, -.6), "approach": Vector3(-.62, 0, .05), "pose": "sleep", "face": fire_face(-1.25, -.6), "w": .8},
 		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
 		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else (5.0 if (bond() >= 2 and not inside()) else 0.0)},
-		"catbed": {"p": BASKET_AT + Vector3(0, .125, .02).rotated(Vector3.UP, BASKET_YAW), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},
+		"catbed": {"p": BASKET_AT + Vector3(0, .125, .02).rotated(Vector3.UP, BASKET_YAW), "approach": BASKET_AT + Vector3(-.40, 0, .47), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},
 		"chest": {"p": Vector3(.38, .49, 2.68), "approach": Vector3(.38, 0, 2.1), "pose": "sleep", "face": .15, "w": 1.0},   # the lid of the quilt chest
-		"pouf": {"p": Vector3(-3.52, .40, -.16), "approach": Vector3(-2.85, 0, -.05), "pose": "sleep", "face": .5, "w": 0.0 if GameState.has_up("cot") else 1.6},
+		"pouf": {"p": Vector3(-3.52, .33, -.16), "approach": Vector3(-2.85, 0, -.05), "pose": "sleep", "face": .5, "w": 0.0 if GameState.has_up("cot") else 1.6},
 		"sill": {"p": Vector3(-2.27, 1.01, 2.87), "approach": Vector3(-1.25, 0, 2.3), "pose": "sleep", "face": PI, "w": 0.0 if _taken(Vector3(-1.62, 0, 2.52)) else (.5 if n.get("open", false) else 3.5)},   # the front window, in the sun by day
-		"quilts": {"p": Vector3(-.42, .55, 2.70), "approach": Vector3(-.42, 0, 2.1), "pose": "sleep", "face": -.1, "w": 2.2 if GameState.has_up("quilts") else 0.0},
+		"quilts": {"p": Vector3(-.42, .315, 2.70), "approach": Vector3(-.42, 0, 2.1), "pose": "sleep", "face": -.1, "w": 2.2 if GameState.has_up("quilts") else 0.0},
 	}
 
 
@@ -546,7 +546,7 @@ func admire_porch() -> void:
 
 
 func follow() -> void:
-	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .2 else []
+	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .08 else []
 	follow_route = false
 	spot = "player"
 	dyn = {}
@@ -1467,7 +1467,7 @@ func update_find() -> void:
 # ---------------------------------------------------------------- picking her up
 
 func _prompt() -> String:
-	if aloft() or GameState.ui_open:
+	if aloft() or has_meta("lost") or GameState.ui_open:   # lost_cat.gd has her
 		return ""
 	var nm := cat_name()
 	return "E: pet %s (hold to pick up)" % nm if not wants_cat() else "E: pick up " + nm

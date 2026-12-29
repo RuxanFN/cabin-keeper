@@ -650,6 +650,10 @@ func _lost_film() -> void:
 		var p := Vector3(0.2, 0.05, 0.9)
 		await stand(p, Vector3(2.0 * p.x - c.x, 1.0, 2.0 * p.z - c.z), 0.2)
 	print("LOST stage %d after %.0f s, ground %s" % [LostCat.stage(), (Time.get_ticks_msec() - t0) / 1000.0, [Vector3(0.2, 0, -24.3), Vector3(2.8, 0, -24.3), Vector3(0.2, 0, -22.1), Vector3(2.8, 0, -22.1)].map(func(q): return StoryNights.inst._ground(q))])
+	if OS.get_environment("GROUND") != "":   # how the snow lies where the shed is, 0.5 m apart
+		for z in range(-52, -39):
+			print("LOST z %.1f: %s" % [z / 2.0, range(-4, 12).map(func(x): return "%.2f" % StoryNights.inst._ground(Vector3(x / 2.0, 0, z / 2.0)))])
+		return
 	await stand(Vector3(0.6, 0.05, 1.0), inn.to_local(g.head.global_position), 4.0)
 	await _snap("lost_01_told")
 	lc.take_lamp()

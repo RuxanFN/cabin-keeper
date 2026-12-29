@@ -297,6 +297,8 @@ func simulate(dt: float) -> void:
 	var easy := GameState.tut_active()   # the tutorial night: a fire that never quite dies
 	var ev: String = n.get("event", "")
 	var burn := (0.5 + s * 0.35) * 0.85 * (0.5 if n.get("fireMagic", false) else 1.0) * (0.75 if GameState.has_up("hearth") else 1.0)
+	if LostTrail.out():   # night 7: your guest minds the fire while you are out looking
+		burn = 0.0
 	burn *= 1.45 if ev == "blizzard" else (1.2 if ev == "wind" else (0.8 if ev == "calm" else 1.0))
 	n["fire"] = maxf(0.0, float(n.fire) - burn * dt)
 	if easy:

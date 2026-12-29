@@ -26,8 +26,8 @@ const SHOTS := [
 	["cat_spot_sill_side.png", "sill", "sleep", "", Vector3(.75, .15, -.6), Vector3(0, .05, 0)],
 	["cat_spot_quilts.png", "quilts", "sleep", "", Vector3(-.5, .6, -1.0), Vector3(0, .05, 0)],
 	["cat_spot_quilts_side.png", "quilts", "sleep", "", Vector3(-.8, .15, -.6), Vector3(0, .05, 0)],
-	["cat_gift_mouth.png", Vector3(.6, 0, .5), "stand", "gift", Vector3(.8, .35, .3), Vector3(.2, .28, -.1)],
-	["cat_gift_down.png", Vector3(.6, 0, .5), "sit", "laid", Vector3(1.0, .55, .1), Vector3(.25, .1, -.15)],
+	["cat_gift_mouth.png", Vector3(.6, 0, .5), "stand", "gift", Vector3(.75, .34, -.42), Vector3(.12, .30, -.06)],
+	["cat_gift_down.png", Vector3(.6, 0, .5), "sit", "laid", Vector3(.75, .45, -.45), Vector3(.22, .08, -.15)],
 	["cat_dish.png", Vector3(-3.87, 1.01, .35), "sit", "dish", Vector3(.75, .5, .75), Vector3(.05, .08, .4)],
 	["cat_dish_top.png", Vector3(-3.87, 1.01, .35), "sit", "dish", Vector3(.3, .42, .5), Vector3(.01, .02, .45)],
 	["cat_shoulder.png", Vector3(.6, 0, .5), "loaf", "shoulder", Vector3(-.02, 0, 0), Vector3.ZERO],   # as carried: the pitch you look at
@@ -69,6 +69,7 @@ func _ready() -> void:
 			continue
 		cat.carried = false
 		cat.perched = false
+		cat.set_process(true)
 		cat.gifts.clear()
 		cat.top_level = false
 		cat.path = []
@@ -167,6 +168,7 @@ func _ready() -> void:
 			player.cam.make_current()
 			await get_tree().create_timer(1.5).timeout
 			if s[5] != Vector3.ZERO:
+				cat.set_process(cat.carried)   # off your shoulder with another camera in use
 				cam.make_current()
 				cam.look_at_from_position(cat.to_global(s[4]), cat.to_global(s[5]))
 				await get_tree().process_frame

@@ -691,7 +691,7 @@ day; you can't cast till it is off. It hangs out to the left: `Hands` leaves the
 so you turn to it, and only then does `Player._pick_target` offer it: E or a click puts it in the pail. A rod put in the trunk or given back drops it in the pail. Pictures: `screenshots/clay_fish/`, taken with `--rod-shots`.
 
 ## Night 7: Biscuit is missing (2026-12-29)
-`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is). After somebody has come in and you look away, Biscuit slips out: the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
+`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). After somebody has come in and you look away, Biscuit slips out: the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
 door (`StoryNights.lamp`, `light_lamp`: night 4's own). `TRAIL` is laid in small paw prints (`NpcPrints` kind `cat`, twice hers so their toes show at the snow map's 2.5 cm a texel), a few a frame and again each minute, from the
 porch steps round the cabin, past the pond, through a stretch of the back fence whose rails are down (`FENCE_GAP`) to the old shed (`Shed_hut`, set `shed` of `build_clay_props.py`), which stands there every night. `forest.gd` keeps
 trees off the way without moving any other. The inn's own Biscuit lies in the hay with her brain off (`_curl_up`) round a kitten. E puts both in your coat (`Coat_tuck`, dyed as the keeper's coat): the right hand keeps the lantern,

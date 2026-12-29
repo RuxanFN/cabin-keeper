@@ -1,22 +1,15 @@
 class_name LostCat
-extends Node3D
+extends LostTrail
 ## Night 7 (Christian, 2026-12-29): Biscuit is missing. She slips out past a guest's boots; you take Ada's lantern and follow small paw prints round the cabin, past the pond and through a gap in the back
 ## fence to an old shed in the woods, where she lies curled round a lost kitten to keep it warm. Both go inside your coat, and you walk them home.
 ## A child of the inn, so every position is in the cabin's coordinates. The shed stands there every night.
 ## `n.lost` is how far it is (Lost); the night's clock waits meanwhile. `n` is never saved: a night loaded partway starts again with Biscuit at home, and `g.learned.kitten` says it is all done.
 ## She is the inn's own Biscuit (cat.gd) with her brain switched off, moved about and animated from here.
 
-enum Lost { NO, OUT, HOME, DONE }
-
-const NIGHT := 7
-const SHED := Vector3(1.5, 0.50, -23.2)     ## in the dip behind the pond (build_inn_yard.py ground_h: .40 to .56 under it)
 const SHED_YAW := 0.12
 const NEST := Vector3(-0.62, 0.235, -0.50)  ## in the shed: HayNest (build_clay_props.py `old_shed`)
 const HINGE_AJAR := 0.22
 const HINGE_OPEN := 1.9
-const FENCE_GAP := Vector2(4.1, -13.0)      ## yard_fence.gd leaves this stretch's rails off
-const TRAIL := [Vector3(2.1, 0, 5.9), Vector3(4.6, 0, 6.1), Vector3(5.5, 0, 3.0), Vector3(5.2, 0, -1.5), Vector3(4.5, 0, -4.4), Vector3(4.7, 0, -8.0), Vector3(4.9, 0, -10.6),
-	Vector3(4.1, 0, -13.0), Vector3(3.5, 0, -16.0), Vector3(2.0, 0, -18.6), Vector3(1.5, 0, -21.4)]
 const COAT_AT := Vector3(0.0, -0.40, -0.27)   ## the coat's opening, from your eyes
 const IN_COAT := Vector3(-0.045, -0.46, 0.035)    ## Biscuit in it, on her haunches
 const KIT_IN_COAT := Vector3(0.125, -0.145, -0.015)
@@ -40,6 +33,7 @@ var _kit: Node3D
 var _kit_rig: CatRig
 var _kit_pose := {}
 var _coat: Node3D
+var _glow: OmniLight3D
 var _arm: Array = []           ## [the arm, its FpArm]
 var _k := 0.0                  ## 0 in the hay (or by the fire), 1 in the coat
 var _down := false             ## on the way out of it
@@ -62,34 +56,6 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if inst == self:
 		inst = null
-
-
-static func stage() -> int:
-	return int(GameState.n.get("lost", Lost.NO))
-
-
-static func out() -> bool:
-	return stage() in [Lost.OUT, Lost.HOME]
-
-
-## Both of them in your coat: no running.
-static func tucked() -> bool:
-	return stage() == Lost.HOME
-
-
-static func is_lost_night() -> bool:
-	return int(GameState.g.get("night", 1)) == NIGHT and (stage() == Lost.DONE or not GameState.g.learned.get("kitten", false)) and GameState.n.get("event", "") != "outage"
-
-
-## Nothing grows on the way there, nor round the shed (forest.gd).
-static func clear(x: float, z: float) -> bool:
-	var p := Vector2(x, z)
-	if p.distance_to(Vector2(SHED.x, SHED.z)) < 3.4:
-		return false
-	for i in range(5, TRAIL.size() - 1):
-		if Geometry2D.get_closest_point_to_segment(p, Vector2(TRAIL[i].x, TRAIL[i].z), Vector2(TRAIL[i + 1].x, TRAIL[i + 1].z)).distance_to(p) < 1.3:
-			return false
-	return true
 
 
 # ---------------------------------------------------------------- the shed
@@ -295,7 +261,7 @@ func _nest() -> Transform3D:
 
 
 func _kit_nest() -> Transform3D:
-	return _shed.global_transform * Transform3D(Basis(Vector3.UP, 0.9) * Basis.from_scale(Vector3.ONE * KITTEN), NEST + Vector3(0.06, 0.0, 0.17))
+	return _shed.global_transform * Transform3D(Basis(Vector3.UP, 0.9) * Basis.from_scale(Vector3.ONE * KITTEN), NEST + Vector3(0.09, 0.07, 0.21))
 
 
 func _animate(dt: float, awake: bool) -> void:
@@ -381,18 +347,31 @@ func _dress() -> void:
 	_coat = src.get_node("Coat_tuck")
 	src.remove_child(_coat)
 	src.free()
-	add_child(_coat)
-	_coat.top_level = true
-	_coat.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it keeps up with the drawn camera
 	for m: MeshInstance3D in _coat.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if m.name.begins_with("CoatWool"):
-			var mat := m.get_active_material(0).duplicate() as BaseMaterial3D
-			mat.albedo_color = Wardrobe.colour(Wardrobe.who(), "coat", GameState.g.get("wear", {}))
-			m.set_surface_override_material(0, mat)
+			ClayLook.tint(m, 0, Wardrobe.colour(Wardrobe.who(), "coat", GameState.g.get("wear", {})))
+	add_child(_coat)
+	_coat.top_level = true
+	_coat.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it keeps up with the drawn camera
+	# the held lantern hangs a hand's breadth away and burnt them out white: it skips Hands.LAMP_LAYER, and they have a little light of their own
+	for m: MeshInstance3D in _worn():
+		m.set_meta("drawn", [m.layers, m.cast_shadow])
+		m.layers = Hands.LAMP_LAYER
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow = OmniLight3D.new()
+	_glow.light_color = Color("FFB15A")
+	_glow.omni_range = 1.6
+	_glow.light_cull_mask = Hands.LAMP_LAYER
+	_glow.position = Vector3(0.35, 0.40, -0.40)
+	_coat.add_child(_glow)
 	var a: Node3D = mgr.player().hands._make_arm({"pose": "cradle", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": Cat.CRADLE_SCALE}, true)
 	_coat.add_child(a)
 	_arm = [a, FpArm.make(a)]
+
+
+func _worn() -> Array:
+	return [cat().rig.root, _kit, _coat].filter(func(x): return x != null).reduce(func(l, x): return l + x.find_children("*", "MeshInstance3D", true, false), [])
 
 
 func _carry(dt: float) -> void:
@@ -417,6 +396,7 @@ func _carry(dt: float) -> void:
 	c.visible = shown
 	_kit.visible = shown
 	_arm[0].visible = pl.hands.held_key in ["", "lantern"]   # a tool for two hands has the other one
+	_glow.light_energy = (0.55 if pl.hands.held_key == "lantern" else 0.10) * NightSky.I2E
 	_hold_arm(eye, yaw)
 	GameState.n["cat_pos"] = c.global_position
 	_mew_t -= dt
@@ -465,6 +445,7 @@ func _home() -> void:
 	GameState.n["lantern"] = false
 	if is_instance_valid(_lamp):
 		_lamp.visible = true
+	_undress()
 	_coat.queue_free()
 	_coat = null
 	_arm = []
@@ -498,7 +479,16 @@ func _home() -> void:
 	GameState.save_game()
 
 
+func _undress() -> void:
+	for m: MeshInstance3D in _worn():
+		if m.has_meta("drawn"):
+			m.layers = m.get_meta("drawn")[0]
+			m.cast_shadow = m.get_meta("drawn")[1]
+			m.remove_meta("drawn")
+
+
 func _give_back() -> void:
+	_undress()
 	var c := cat()
 	c.remove_meta("lost")
 	c.top_level = false

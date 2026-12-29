@@ -1596,7 +1596,9 @@ def old_shed(p):   # 2.7 wide, 2.4 deep, its doorway in the front (-Y) from x -.
         c.box((sx * (W - .055), 0, 1.02), (.055, 2 * D - .16, .085), BY, .012); c.box((sx * (W - .055), 0, 1.93), (.075, 2 * D - .10, .095), BY, .012)
     c.box((0, D - .055, 1.02), (2 * W - .16, .055, .085), BX, .012); c.box((0, D - .055, 1.92), (2 * W - .16, .075, .095), BX, .012); c.box((0, -D + .055, 2.08), (2 * W - .16, .060, .080), BX, .012)
     for i in range(7): t = OLD[(i * 3) % 4]; y0 = -D + .04 + i * .333; c.box((0, y0 + .16, .020), (2 * W - .06, .320, .040), grain(t[0], t[1], 0, 90, .6), .010, .002, .002)
-    c.box((-.14, -D - .20, 0), (.86, .24, .055), lumpy(0x8C8E92, 0x64666A, .5, 14), .025, .004, .004)   # a flat stone for a step
+    for sy in (-1, 1): c.box((0, sy * (D - .05), -.24), (2 * W - .02, .130, .262), BX, .020)   # the sills it stands on, down in the snow
+    for sx in (-1, 1): c.box((sx * (W - .06), 0, -.24), (.130, 2 * D - .06, .262), BY, .020)
+    c.box((-.14, -D - .20, -.10), (.86, .24, .055), lumpy(0x8C8E92, 0x64666A, .5, 14), .025, .004, .004)   # a flat stone for a step
     c.line([(1.02, -D - .012, 1.62), (1.02, -D - .050, 1.60), (1.02, -D - .056, 1.52), (1.02, -D - .024, 1.50)], .007, 0x4A3228); c.torus((1.02, -D - .038, 1.38), .115, .011, lumpy(0x6A4632, 0x3E2A20, .6, 60), axis=1, arc=lambda a, b: -.045 - b)   # a horseshoe on a nail
     r = p.part('Roof', 9000, .0115)
     pitch = math.degrees(math.atan2(.20, 2 * D))
@@ -1631,18 +1633,21 @@ def old_shed(p):   # 2.7 wide, 2.4 deep, its doorway in the front (-Y) from x -.
             if i: j.box((0, 0, 0), (.200, .022, .270), lumpy(0x6A5248, 0x45342C, .7, 40), .010)
             else: j.box((0, 0, 0), (.420, .040, .045), grain(0x8A6A48, 0x5E4428, 0), .010); [j.rod((-.18 + k * .06, 0, .02), (-.18 + k * .06, -.075, .01), .0075, 0x6A5248) for k in range(7)]
     j.line([(1.285, -.70, 1.62), (1.24, -.70, 1.60), (1.225, -.70, 1.52)], .010, 0x4A3228); [j.torus((1.225, -.70 + .012 * k, 1.36 - .010 * k), .150 - .006 * k, .0130, lumpy(0xA88A5C, 0x745C38, .6, 160), axis=0, k=.003) for k in range(3)]   # a coil of rope on a peg
-    hy = p.part('Hay', 9000, .0060)   # the heap she has made her nest in, in the back left corner; its hollow's floor is at HayNest
+    hy = p.part('Hay', 16000, .0050)   # the heap she has made her nest in, in the back left corner; its hollow's floor is at HayNest
     p.node('HayNest', (-.62, .50, .235))
-    straw = lambda x, y, z: mix(mix(lumpy(0xD2B063, 0xA07C38, .6, 22)(x, y, z), 0xF0DC9C, .55 * ss(np.sin((x * .8 + y) * 210 + 4 * np.sin(z * 60 + x * 30)), .35, 1)), 0x7E5C28, .5 * ss(np.sin((x - y * .7) * 260 + 5 * np.sin(z * 45)), .6, 1))
+    def hgt(x, y): q = np.sqrt(((x + .64) / .66) ** 2 + ((y - .54) / .60) ** 2); return .40 * np.clip(1 - q ** 2.2, 0, 1) ** .75 + .16 * np.exp(-(((x + 1.12) / .28) ** 2 + ((y - 1.0) / .28) ** 2)) - .215 * np.exp(-(((x + .62) / .30) ** 2 + ((y - .50) / .25) ** 2) ** 1.6)
     def heap(x, y, z):
-        q = np.sqrt(((x + .64) / .66) ** 2 + ((y - .54) / .60) ** 2); h = .40 * np.clip(1 - q ** 2.2, 0, 1) ** .75 + .16 * np.exp(-(((x + 1.12) / .28) ** 2 + ((y - 1.0) / .28) ** 2)) - .215 * np.exp(-(((x + .62) / .30) ** 2 + ((y - .50) / .25) ** 2) ** 1.6)
-        return smax((z - .055 - h) * .62 - .010 * np.sin((x * .9 + y) * 80 + 3 * noise(x, y, z, 11)) * np.sin((x - y) * 57) , (q - 1.06) * .4, .02)
-    hy.P(heap, straw, (-1.33, .06, -.10, 1.17, .050, .56), .01)
-    R_ = random_.Random(5)
-    for i in range(150):   # loose straws, so the heap has an edge
-        a = R_.uniform(0, tau); q = R_.uniform(.62, 1.12); x, y = -.64 + .66 * q * math.cos(a), .54 + .60 * q * math.sin(a)
-        if x < -1.28 or y > 1.12: continue
-        z = .066 + .36 * max(0, 1 - q ** 2.2) ** .75; b_ = R_.uniform(0, tau); L = R_.uniform(.07, .16); e = R_.uniform(-.1, .45) * L; hy.line([(x, y, z), (x + L * .5 * math.cos(b_), y + L * .5 * math.sin(b_), z + e * .7 + .006), (min(x + L * math.cos(b_), 1), min(y + L * math.sin(b_), 1.14), max(z + e, .066))], .0046, R_.choice((0xE2C67A, 0xC9A550, 0xF0DC9C)), .0030, k=.001, n=2)
+        q = np.sqrt(((x + .64) / .66) ** 2 + ((y - .54) / .60) ** 2)
+        return smax((z - .055 - hgt(x, y)) * .62 - .010 * noise(x, y, z, 13) - .004 * noise(x, y, z, 37), (q - 1.06) * .4, .02)
+    hy.P(heap, lumpy(0x9A7A38, 0x6E5426, .7, 22), (-1.33, .06, -.10, 1.17, .050, .56), .01)
+    R_ = random_.Random(5); tones = (0xE4C878, 0xD2B063, 0xC09A4C, 0xEAD594, 0xA98444, 0xD8BC70)
+    for i in range(1500):   # and the straw itself, lying every way on it and past its edge
+        a = R_.uniform(0, tau); q = 1.10 * math.sqrt(R_.uniform(0, 1)); x, y = -.64 + .66 * q * math.cos(a), .54 + .60 * q * math.sin(a)
+        b_ = R_.uniform(0, tau); L = R_.uniform(.09, .22); dx, dy = L / 2 * math.cos(b_), L / 2 * math.sin(b_)
+        if min(x - abs(dx), 9) < -1.29 or y + abs(dy) > 1.13: continue
+        up = lambda u, v: .066 + max(0.0, float(hgt(np.float64(u), np.float64(v))))
+        lift = R_.uniform(0, .006) + (R_.uniform(.01, .05) if i % 14 == 0 else 0)
+        hy.line([(x - dx, y - dy, up(x - dx, y - dy)), (x, y, up(x, y) + .004), (x + dx, y + dy, up(x + dx, y + dy) + lift)], R_.uniform(.0030, .0048), tones[i % 6])
     bl = p.part('Blanket', 3200, .0060)   # an old horse blanket, pulled half off the crates
     def fold(x, y, z): return smax(np.abs(z - .118 - .030 * np.sin(x * 14 + y * 5) - .018 * np.sin(y * 23 + 1)) - .013, np.maximum(np.abs(x - .30 - .04 * np.sin(y * 9)) - .27, np.abs(y - .84 - .03 * np.sin(x * 11)) - .22) * .8, .016)
     bl.P(fold, lambda x, y, z: mix(mix(lumpy(0x7A3A30, 0x4E241E, .6, 26)(x, y, z), 0xD8C49A, .85 * (np.abs((x % .27) - .135) < .018)), 0x2E3E48, .8 * (np.abs(((x + .06) % .27) - .135) < .010)), (-.03, .64, .55, 1.12, .050, .200), .004)

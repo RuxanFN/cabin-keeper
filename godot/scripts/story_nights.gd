@@ -115,7 +115,7 @@ static func scene_on() -> bool:
 
 ## Nobody goes to bed with somebody lost outside, and the night waits for them.
 static func out_there() -> bool:
-	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME] or LostCat.out()
+	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME] or LostTrail.out()
 
 
 # ---------------------------------------------------------------- the talk
