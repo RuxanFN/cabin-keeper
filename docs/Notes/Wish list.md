@@ -9,7 +9,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Quality for the demo (Kevin, 2026-12-28)
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 - [ ] Hide the PLACEHOLDER boards on the empty town lots: they can be read from in front of the grocery store (`town_map.py`, Christian's)
-- [ ] More of Biscuit: new sleeping spots, little gifts, riding on your shoulder
 - [ ] Music that follows the moment: softer when the inn sleeps, fuller when it is busy, tense in a storm
 - [ ] Photo mode: frames, filters, poses and a small logo in the corner
 

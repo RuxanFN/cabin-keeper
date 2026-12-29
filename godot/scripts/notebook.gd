@@ -89,7 +89,7 @@ func busy() -> bool:
 			return true
 		if c is StirGame and c.active():
 			return true
-		if c is Cat and c.carried:
+		if c is Cat and c.carried and not c.perched:
 			return true
 	return false
 
