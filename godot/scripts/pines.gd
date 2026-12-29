@@ -59,10 +59,8 @@ const SMOOTH := preload("res://assets/models/pines_smooth.glb")   ## build_trees
 static var _smooth := {}   ## kind name -> the smooth pine's dressed mesh (or null: none, use the 1.0 mesh)
 
 
-const TRIPO := preload("res://assets/models/pines_tripo.glb")   ## build_tripo_pines.py: Kevin's own Tripo pines (2.0)
+const TRIPO := preload("res://assets/models/pines_tripo.glb")   ## build_tripo_pines.py: Kevin's own Tripo pine, and the ones modelled one by one beside it (2.0)
 const TRIPO_SHADER := preload("res://shaders/pine_tripo.gdshader")
-const TRIPO_SNOW := {"Tree_pine2": -0.3, "Tree_pine3": 0.45, "Tree_pine4": -0.5, "Tree_pine5": -0.62, "Tree_pine6": -0.15,
-	"Tree_pine7": -0.35, "Tree_pine8": 1.0, "Tree_young": -0.4}   ## more (or less) snow than his own tree carries
 static var _tripo := {}   ## kind name -> Kevin's pine of that kind on its shader (or null: not made yet)
 
 
@@ -70,21 +68,28 @@ static func _tripo_mesh(kind: String) -> Mesh:
 	if not _tripo.has(kind):
 		var src := TRIPO.instantiate()
 		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
+		if mi == null and kind.ends_with("Far"):   # Kevin's own tree and the sapling have none of their own
+			mi = src.find_child("Tree_farMesh", true, false) as MeshInstance3D
 		_tripo[kind] = null
 		if mi:
-			var far := (src.find_child("Tree_farMesh", true, false) as MeshInstance3D).mesh
-			var m := (_with_far(mi.mesh, far) if kind.begins_with("Tree_pine") else mi.mesh.duplicate()) as Mesh
+			var far := _far_of(src, kind)
+			var m := (_with_far(mi.mesh, far) if kind.begins_with("Tree_pine") and not kind.ends_with("Far") else mi.mesh.duplicate()) as Mesh
 			var sm := ShaderMaterial.new()
 			sm.resource_name = "TripoPine"
 			sm.set_shader_parameter("tex_far", (far.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 			sm.shader = TRIPO_SHADER
 			sm.set_shader_parameter("tex", (m.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 			sm.set_shader_parameter("height", m.get_aabb().end.y)
-			sm.set_shader_parameter("snow", TRIPO_SNOW.get(kind, 0.0))
 			m.surface_set_material(0, sm)
 			_tripo[kind] = m
 		src.free()
 	return _tripo[kind]
+
+
+## The plain version of pine `kind` in pines_tripo.glb: its own, or for Kevin's tree the far woods' pine.
+static func _far_of(src: Node, kind: String) -> Mesh:
+	var own := src.find_child(kind + "FarMesh", true, false) as MeshInstance3D
+	return (own if own else src.find_child("Tree_farMesh", true, false) as MeshInstance3D).mesh
 
 
 ## `near` with the far pine (1,300 triangles for 7,000) as its simpler version: the importer could make none for these. Godot swaps it in by
@@ -126,7 +131,7 @@ static func hill_mesh(kind: String, low: Mesh, mat: ShaderMaterial) -> ArrayMesh
 	var far := {}
 	var src := TRIPO.instantiate()
 	var near := (src.find_child(kind + "Mesh", true, false) as MeshInstance3D).mesh
-	var fm := (src.find_child("Tree_farMesh", true, false) as MeshInstance3D).mesh
+	var fm := _far_of(src, kind)
 	var at: int = near.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
 	var idx := PackedInt32Array()
 	for i in fm.surface_get_arrays(0)[Mesh.ARRAY_INDEX]:
@@ -194,8 +199,8 @@ static func dress_node(n: Node) -> void:
 		mi.mesh = dress(mi.mesh)
 
 
-## Trees are grouped in CELL-metre clusters. `lod` > 0 (the drive): each cluster draws Tree_far (285 tris) past `lod` m,
-## and its detailed pines are visibility children of that far cluster, so the two crossfade (FADE) instead of popping.
+## Trees are grouped in CELL-metre clusters. `lod` > 0 (the drive): each kind in a cluster draws its plain version past `lod` m,
+## and its detailed pines are visibility children of that, so the two crossfade (FADE) instead of popping.
 ## `lod_of(cell_centre) -> float`, if given, overrides `lod` per cluster (a cluster sitting in the fade band shimmers).
 const CELL := 40.0
 const FADE := 30.0
@@ -204,33 +209,28 @@ const FADE := 30.0
 static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0, lod_of: Callable = Callable()) -> void:
 	spots = vary(spots)
 	var src := TREES.instantiate()
-	var far_mesh: Mesh = look("Tree_far", src.find_child("Tree_farMesh").mesh) if lod > 0.0 else null
-	var far_h: float = far_mesh.get_aabb().end.y if far_mesh else 1.0
 	var cells := {}   ## Vector2i -> {kind: [xf]}
 	for kind in spots:
 		for xf in spots[kind]:   # a kind with no spots adds nothing
 			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL))   # a MultiMesh is culled, and simplified far off, whole: the town's woods in one piece were 5 million triangles a frame
 			cells.get_or_add(c, {}).get_or_add(kind, []).append(xf)
 	for c in cells:
-		var far: MultiMeshInstance3D = null
-		if far_mesh:
-			var fx := []
-			for kind in cells[c]:
-				var k: float = _kind_mesh(src, kind).get_aabb().end.y / far_h   # same height as the pine it stands for
-				for xf in cells[c][kind]:
-					fx.append(xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
-			far = _mmi(far_mesh, fx)
-			far.name = "FarPines_%d_%d" % [c.x, c.y]
+		for kind in cells[c]:
+			var near := look(_kind_name(kind), _kind_mesh(src, kind))
+			var mi := _mmi(near, cells[c][kind])
+			parent.add_child(mi)
+			if lod <= 0.0:
+				continue
+			var far_mesh := _tripo_mesh(_kind_name(kind) + "Far")
+			var k := near.get_aabb().end.y / far_mesh.get_aabb().end.y   # as tall as the pine it stands for
+			var far := _mmi(far_mesh, cells[c][kind].map(func(xf): return xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO)))
+			far.name = "FarPines_%d_%d_%s" % [c.x, c.y, kind]
 			far.visibility_range_begin = lod_of.call(Vector3((c.x + 0.5) * CELL, 0, (c.y + 0.5) * CELL)) if lod_of.is_valid() else lod
 			far.visibility_range_begin_margin = FADE
 			far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES   # fades its near pines in as it fades out
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # past the LOD distance, beyond the moon's 45 m shadow reach
 			parent.add_child(far)
-		for kind in cells[c]:
-			var mi := _mmi(look(_kind_name(kind), _kind_mesh(src, kind)), cells[c][kind])
-			parent.add_child(mi)
-			if far:
-				mi.visibility_parent = mi.get_path_to(far)
+			mi.visibility_parent = mi.get_path_to(far)
 	for kind in spots:
 		for xf in spots[kind]:
 			if solid.is_valid() and solid.call(xf):

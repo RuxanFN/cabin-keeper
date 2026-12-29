@@ -163,7 +163,10 @@ func _ready() -> void:
 	var owners := {}   # "kind|cast|cell" -> [decor index]
 	for d in decor.size():
 		var t: Dictionary = decor[d]
-		var key: String = "%s|%s|%d|%d" % [t.kind, t.cast, floori(t.x / CELL), floori(t.z / CELL)]
+		var cx := floori(t.x / CELL)
+		var cz := floori(t.z / CELL)
+		var shape := 1 + posmod(cx * 3 + cz * 5 + d % 3, 8) if t.kind == "Tree_far" else 0   # the far ring: three kinds' plain versions to a cell
+		var key: String = "%s|%s|%d|%d|%d" % [t.kind, t.cast, cx, cz, shape]
 		if not groups.has(key):
 			groups[key] = []
 			owners[key] = []
@@ -177,7 +180,7 @@ func _ready() -> void:
 		var list: Array = groups[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = Pines.look(parts[0], mesh_node.mesh)
+		mm.mesh = Pines.look("Tree_pine%sFar" % parts[4] if parts[4] != "0" else parts[0], mesh_node.mesh)
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
