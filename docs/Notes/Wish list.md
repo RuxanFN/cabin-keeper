@@ -7,7 +7,7 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
 ## New, from playing on 2026-12-28
-- [ ] Town: make it run like butter (smooth, no stutter)
+- [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
 
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
