@@ -30,8 +30,9 @@ const FINAL_NIGHT := 21
 var _check := "--check" in OS.get_cmdline_user_args()
 var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.begins_with("--perf") or a.contains("shots") or a in ["--cat-motion", "--cat-film", "--car-inspect", "--arrival"])   ## parity, QA, timing and screenshot runs start from a fresh game and never write a real save
 var _compiled := false   ## the scripts of the whole game are in (load_ahead)
-var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
-var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
+var dir := "user://check/%d/" % OS.get_process_id() if _scratch else "user://"   ## --check never touches a real save, nor another check's: each run has its own folder, gone when it ends
+var save_path := dir + "save.json"
+var settings_path := dir + "settings.cfg"
 
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
@@ -49,10 +50,14 @@ func _ready() -> void:
 		n = fresh_night()
 		set_process(false)
 		return
+	if _scratch:   # every --check starts from no save, whatever an earlier one with this process id left
+		_sweep(dir)
+		DirAccess.make_dir_recursive_absolute(dir)
+		for d in DirAccess.get_directories_at("user://check"):   # and runs that were killed clear nothing up: a day old, they are over
+			if Time.get_unix_time_from_system() - FileAccess.get_modified_time("user://check/" + d) > 86400.0:
+				_sweep("user://check/%s/" % d)
 	load_settings()
 	save_path = slot_path(int(settings.slot))
-	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	Quality.renderer(get_tree().root)
 	PixelUi.cursors()
 	if not load_game():
@@ -174,8 +179,7 @@ func _save_thumb() -> void:
 
 ## Slot 1 is the old single save, so an existing save is slot 1. Checks and shots get scratch slots.
 func slot_path(i: int) -> String:
-	var base := "user://check-save" if _scratch else "user://save"
-	return base + ".json" if i <= 1 else base + "-%d.json" % i
+	return dir + ("save.json" if i <= 1 else "save-%d.json" % i)
 
 
 static func thumb_path(path: String) -> String:
@@ -333,6 +337,19 @@ func load_ahead() -> void:
 
 func _exit_tree() -> void:
 	Job.finish_all()   # quitting; an autoload leaves after the scene
+	if _scratch:
+		_sweep(dir)
+
+
+## Deletes a check's own folder: its files and its photos. Never anything outside user://check: the real saves lie beside it.
+static func _sweep(d: String) -> void:
+	if not d.begins_with("user://check/") or not DirAccess.dir_exists_absolute(d):
+		return
+	for sub in DirAccess.get_directories_at(d):
+		_sweep(d + sub + "/")
+	for f in DirAccess.get_files_at(d):
+		DirAccess.remove_absolute(d + f)
+	DirAccess.remove_absolute(d)
 
 
 func travel(scene: String) -> void:
