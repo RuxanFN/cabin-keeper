@@ -12,7 +12,7 @@ extends Node3D
 
 const KETTLE_AT := Vector3(-1.02, 0.14, -2.18)
 const OVEN_AT := Vector3(1.02, 0.14, -2.18)
-const KIT_AT := Vector3(-3.13, 0.86, -2.76)   ## the corner by the pantry, behind the bread
+const KIT_AT := InnDress.KIT_AT   ## the corner by the pantry, behind the bread
 const CHEST_AT := Vector3(0.38, 0.0, 2.68)
 const COOKIE := {
 	"choc": {"name": "Chocolate chip", "a": "a chocolate chip cookie", "pl": "chocolate chip cookies", "up": "", "dough": 0xE9C690, "gold": 0xD49A55, "burnt": 0x6B3E1E},

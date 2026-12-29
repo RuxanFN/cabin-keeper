@@ -36,9 +36,9 @@ func clear_of(x: float, z: float) -> bool:
 		return false   # and the lane past it
 	if Vector2(x - 9.8, z - 17.0).length() < 7.0:
 		return false   # the wagon's bay (2.0 only: 1.0 had no car)
-	if Driveway.on_lane(x, z, 6.5 if (x < Driveway.cx(z) or z < 26.0 or z > 46.0) else 4.6):
+	if DriveLane.on_lane(x, z, 6.5 if (x < DriveLane.cx(z) or z < 26.0 or z > 46.0) else 4.6):
 		return false   # the driveway; on the bend's inside the wood comes closer, so the cabin hides until you round it
-	if Driveway.in_layby(x, z, 2.5):
+	if DriveLane.in_layby(x, z, 2.5):
 		return false   # the guests' lay-by
 	for b in BOULDERS:
 		if Vector2(x - b[0], z - b[1]).length() < 1.7:
@@ -152,11 +152,11 @@ func _ready() -> void:
 	_try_place(11, 26, 8, "Tree_snowbirch1", .85, 1.15, .9, true, placed)
 	_try_place(11, 26, 7, "Tree_snowbirch2", .85, 1.2, .9, true, placed)
 	_shrubs(placed)
-	for t in Driveway.SCREEN:   # 2.0: a stand of pines on the bend's inside, screening the cabin from the road end
+	for t in DriveLane.SCREEN:   # 2.0: a stand of pines on the bend's inside, screening the cabin from the road end
 		decor.append({"kind": "Tree_pine%d" % (1 + int(t[0] * 3.0) % 4), "x": t[0], "z": t[1], "s": t[2], "sy": 1.0, "ry": t[1] * 0.37, "cast": true})
 	for d in decor.size():   # you drive right past the far ring along the driveway: full pines there
 		var t: Dictionary = decor[d]
-		if t.kind == "Tree_far" and t.z > 8.0 and absf(t.x - Driveway.cx(t.z)) < 26.0:
+		if t.kind == "Tree_far" and t.z > 8.0 and absf(t.x - DriveLane.cx(t.z)) < 26.0:
 			t.kind = "Tree_pine%d" % (1 + d % 8)
 	var src := TREES.instantiate()
 	var groups := {}   # "kind|cast|cell" -> [Transform3D]

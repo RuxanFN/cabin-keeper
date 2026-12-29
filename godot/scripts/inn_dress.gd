@@ -14,6 +14,10 @@ const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitche
 const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
 const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
 const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
+const BREAD_AT := Vector3(-3.13, 0.86, -2.47)   ## these four are the treats' and the cocoa's too
+const PIE_AT := Vector3(-3.55, 0.86, -2.25)
+const COFFEE_AT := Vector3(-3.70, 0.86, -2.70)
+const KIT_AT := Vector3(-3.13, 0.86, -2.76)
 const U := Vector3.ONE
 
 ## [lib:model, position, yaw, scale, gate ("" = always), solid]
@@ -25,11 +29,11 @@ const PLACES := [
 	["inside:In_mugshelf", Vector3(-3.46, 1.36, -2.95), 0.0, Vector3(0.88, 1, 1), "", false],
 	["inside:In_panrail", Vector3(-3.95, 1.68, -2.32), PI / 2, U, "", false],
 	["inside:In_rugrunner", Vector3(-2.72, 0, -1.45), PI / 2, U, "", false],
-	["treats:Treat_breadset", Treats.BREAD_AT, 0.0, U, "bread", false],
-	["treats:Treat_pieset", Treats.PIE_AT, PI / 2, U, "pie", false],
-	["treats:Treat_cookieset", Cocoa.KIT_AT, 0.0, U, "cookies", false],
-	["treats:Treat_mill", Treats.COFFEE_AT + Vector3(-0.06, 0, -0.08), 0.6, U, "coffee", false],
-	["treats:Treat_drip", Treats.COFFEE_AT + Vector3(0.12, 0, 0.06), 0.8, U, "coffee", false],
+	["treats:Treat_breadset", BREAD_AT, 0.0, U, "bread", false],
+	["treats:Treat_pieset", PIE_AT, PI / 2, U, "pie", false],
+	["treats:Treat_cookieset", KIT_AT, 0.0, U, "cookies", false],
+	["treats:Treat_mill", COFFEE_AT + Vector3(-0.06, 0, -0.08), 0.6, U, "coffee", false],
+	["treats:Treat_drip", COFFEE_AT + Vector3(0.12, 0, 0.06), 0.8, U, "coffee", false],
 	# the hearth: the fire, the rug and the two chairs share one middle line, x 0
 	["kitchen:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],

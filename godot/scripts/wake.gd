@@ -1,5 +1,5 @@
 class_name Wake
-extends Node3D
+extends WakeState
 ## The first night: Ada's inn is cold, dark, dirty and empty, and you bring it back to life
 ## (docs/superpowers/specs/2026-12-26-first-night-design.md). A child of the inn. It owns what that night adds to the room: the cold hearth and the
 ## match, the power coming back, the dust and the broom, Ada's envelope. `GameState.g.wake` (saved) holds the jobs done, so a night left halfway
@@ -26,14 +26,12 @@ const GRIP_R := 1.2                                 ## m up its handle your righ
 const LONG := 0.62                                  ## m the broom is pushed
 const NOTES := [1.0, 1.125, 1.25, 1.5, 1.667]       ## each drift done rings a little higher
 
-static var inst: Wake
 var inn: Node3D
 var broom_use: Usable
 var envelope: Node3D
 var keys: Node3D                 ## on their hook, until you take them
 var log_: Node3D
 var busy := false
-var _power := 1.0
 var _blink := -1.0                ## s since the lights began to come back
 var _log_in := false
 var dust: FloorDust              ## null once it is swept
@@ -66,24 +64,6 @@ var _leaving := false
 var _cat_t := 0.0
 var _cat_near := false
 var _moon: Array = []             ## cold blue light in the dark room, gone once the fire burns
-
-
-static func on() -> bool:
-	return GameState.g.get("wake", {}).get("begun", false) and GameState.tut_active()
-
-
-static func did(job: String) -> bool:
-	return GameState.g.get("wake", {}).get(job, false)
-
-
-## Before the fire was ever lit: no power, no warmth.
-static func asleep() -> bool:
-	return on() and not did("fire")
-
-
-## 0 while the inn sleeps, 1 once it is awake, in between as the lights blink on.
-static func power() -> float:
-	return inst._power if inst else 1.0
 
 
 ## Is there something to do before the sign is turned? Opening a cold, empty inn would leave the list without an end.

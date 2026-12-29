@@ -9,6 +9,7 @@ const INSIDE := Vector3(2, 0, 1.0)           ## where a guest heads once through
 
 var dress: InnDress
 var is_built := false
+var outside_only := false   ## the title: seen from the yard, so nothing to cook with, and none of those scripts (boot.gd)
 signal built   ## under a loading screen the build spreads over frames (LoadingScreen.step); the mountain inn waits for it
 
 
@@ -68,16 +69,17 @@ func _ready() -> void:
 	var use := preload("res://scripts/inn_use.gd").new()
 	use.name = "Use"
 	add_child(use)
-	add_child(Vinyl.new())   # the record shelf and the gramophone
+	if not outside_only:
+		add_child(load("res://scripts/vinyl.gd").new())   # the record shelf and the gramophone
 	Boot.pump()   # the splash moves on between the pieces (boot.gd)
 	var fire := Fire.new()   # port PR 5: hearth, heat, door
 	fire.name = "Fire"
 	add_child(fire)
 	Boot.pump()
-	add_child(Cooking.new())   # pantry, pot and soup (port PR 7)
-	Boot.pump()
-	add_child(Cocoa.new())   # kettle, cookies, quilt (port PR 8)
-	add_child(Treats.new())   # skillet, bread, toast, pie, coffee
+	if not outside_only:
+		add_child(load("res://scripts/cooking.gd").new())   # pantry, pot and soup (port PR 7)
+		add_child(load("res://scripts/cocoa.gd").new())   # kettle, cookies, quilt (port PR 8)
+		add_child(load("res://scripts/treats.gd").new())   # skillet, bread, toast, pie, coffee
 	await LoadingScreen.step(0.45)
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
 	Boot.pump()

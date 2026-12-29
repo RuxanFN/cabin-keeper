@@ -13,6 +13,8 @@ const LOGO := "res://assets/splash/godot.png"
 const FRAMES := "res://assets/splash/globe.bin"   ## packed by cabin-keeper/blender/splash2/pack.py
 const FPS := 30.0
 const AHEAD := 8           ## frames decoded in advance
+const LOOP := 15           ## the opening frames, before she lifts her paw: they go round and round until `go`
+const MELT := 0.2          ## the end of a round melts into the start of the next, seconds
 const WORKERS := 3         ## threads that decode: one 1440p frame takes about as long as it is on screen
 const FADE := 0.4          ## the Godot screen into the splash, seconds
 const DIRECT := ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]   ## go straight to a scene, unless `--title` is given
@@ -31,8 +33,12 @@ var _starts := PackedInt64Array()
 var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _stop := false
-var _next := 0             ## the next frame to decode
-var _queue: Array = []     ## [frame, Image]
+var looping := false       ## the opening goes round (the curtain, while the title loads)
+var _base := 0             ## frames shown in rounds before the one that goes on to the end
+var _next := 0             ## the next frame to decode, counting every round
+var _queue: Array = []     ## [frame, counting every round, Image]
+var _old: RID              ## the end of the last round, melting away
+var _wrapped := 0          ## when that began, us
 var _tex: RID
 var _playing := false
 var _began := 0
@@ -135,7 +141,8 @@ func _decode() -> void:
 		_lock.lock()
 		var stop := _stop
 		var i := _next
-		var full := _queue.size() >= AHEAD or i >= _sizes.size()
+		var full := _queue.size() >= AHEAD or i - _base >= _sizes.size()
+		var at_frame := i % LOOP if looping else i - _base
 		if not stop and not full:
 			_next = i + 1
 		_lock.unlock()
@@ -144,9 +151,9 @@ func _decode() -> void:
 		if full:
 			OS.delay_msec(3)
 			continue
-		f.seek(_starts[i])
+		f.seek(_starts[at_frame])
 		var img := Image.new()
-		img.load_jpg_from_buffer(f.get_buffer(_sizes[i]))
+		img.load_jpg_from_buffer(f.get_buffer(_sizes[at_frame]))
 		img.convert(Image.FORMAT_RGBA8)   # here, or the upload does it on the main thread
 		_lock.lock()
 		var at := _queue.size()
@@ -160,6 +167,15 @@ func _decode() -> void:
 func play() -> void:
 	_playing = true
 	_began = Time.get_ticks_usec()
+
+
+## The opening has gone round long enough: this round goes on to the end.
+func go() -> void:
+	_lock.lock()
+	if looping:
+		_base = _next / LOOP * LOOP
+		looping = false
+	_lock.unlock()
 
 
 ## Whether the splash is on now.
@@ -176,14 +192,21 @@ func over() -> bool:
 func advance() -> void:
 	if not _playing:
 		return
-	time = (Time.get_ticks_usec() - _began) / 1000000.0
+	var up := (Time.get_ticks_usec() - _began) / 1000000.0
+	time = fmod(up, LOOP / FPS) if looping else maxf(0.0, up - _base / FPS)
 	var got: Array = []
 	_lock.lock()
-	while _queue and (_queue[0][0] <= time * FPS):
+	while _queue and (_queue[0][0] <= up * FPS):
 		got = _queue.pop_front()
 	_lock.unlock()
 	if got.is_empty() or got[0] < frame:   # a late one never takes the picture back
 		return
+	if frame >= 0 and got[0] / LOOP != frame / LOOP and (looping or frame < _base):   # a new round
+		if _old.is_valid():
+			RenderingServer.free_rid(_old)
+		_old = _tex
+		_tex = RID()
+		_wrapped = Time.get_ticks_usec()
 	frame = got[0]
 	if _tex.is_valid():
 		RenderingServer.texture_2d_update(_tex, got[1], 0)
@@ -195,7 +218,7 @@ func advance() -> void:
 func paint(ci: RID, s: Vector2, alpha := 1.0) -> void:
 	RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2.ZERO, s), Color(NIGHT, alpha))
 	var size := Vector2(1920, 1080) * maxf(s.x / 1920.0, s.y / 1080.0)
-	var up := smoothstep(0.0, FADE, time) if frame >= 0 else 0.0
+	var up := smoothstep(0.0, FADE, (Time.get_ticks_usec() - _began) / 1000000.0) if frame >= 0 else 0.0
 	if up < 1.0 and _logo:
 		RenderingServer.canvas_item_add_texture_rect(ci, Rect2((s - size) * 0.5, size), _logo.get_rid(), false, Color(1, 1, 1, alpha))
 	if not _tex.is_valid():
@@ -204,6 +227,9 @@ func paint(ci: RID, s: Vector2, alpha := 1.0) -> void:
 	size *= lerpf(minf(1.0, s.y / size.y), 1.0, smoothstep(DIVE, DIVE + 0.45, time))
 	var side := (s.x - size.x) * 0.5
 	RenderingServer.canvas_item_add_texture_rect(ci, Rect2(Vector2(side, (s.y - size.y) * 0.5), size), _tex, false, Color(1, 1, 1, up * alpha))
+	var melt := 1.0 - (Time.get_ticks_usec() - _wrapped) / 1000000.0 / MELT
+	if _old.is_valid() and melt > 0.0:
+		RenderingServer.canvas_item_add_texture_rect(ci, Rect2(Vector2(side, (s.y - size.y) * 0.5), size), _old, false, Color(1, 1, 1, up * alpha * melt))
 	if side > 1.0:   # its edges melt into the night
 		var soft := size.x * 0.09
 		for e: Array in [[side - 2.0, side + soft], [s.x - side + 2.0, s.x - side - soft]]:
@@ -262,9 +288,11 @@ func finish() -> void:
 		_threads.clear()
 	_queue.clear()
 	_logo = null
-	if _tex.is_valid():
-		RenderingServer.free_rid(_tex)
-		_tex = RID()
+	for rid: RID in [_tex, _old]:
+		if rid.is_valid():
+			RenderingServer.free_rid(rid)
+	_tex = RID()
+	_old = RID()
 
 
 func _exit_tree() -> void:

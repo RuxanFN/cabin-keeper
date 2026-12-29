@@ -27,11 +27,12 @@ var _tabs := {}
 
 
 ## One line for the upgrade board: the "Make it yours" row with its Decorate button, at the top of `list`.
-static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
+static func add_button(list: VBoxContainer, board: CanvasLayer) -> void:
 	var d: Decor = board.inn.get_node_or_null("Decor")
 	if d == null:
 		return
-	list.add_child(UpgradeBoard.h4("Make it yours", true))
+	var look: GDScript = load("res://ui/upgrade_board.gd")
+	list.add_child(look.h4("Make it yours", true))
 	var b := BuyBtn.new("Decorate")
 	b.pressed.connect(func():
 		var s := DecorScreen.new(board.inn)
@@ -42,7 +43,7 @@ static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
 			board.set_process_unhandled_input(true)
 			board.visible = true
 			board._build()))
-	list.add_child(UpgradeBoard.item("Decorate the cabin", "Change the walls, floors and more.", b, false, "up_decorate"))
+	list.add_child(look.item("Decorate the cabin", "Change the walls, floors and more.", b, false, "up_decorate"))
 
 
 func _init(p_inn: Node3D = null) -> void:

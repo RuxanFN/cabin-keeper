@@ -31,7 +31,7 @@ var sparks: GPUParticles3D
 var rack_rod: Array[Node3D] = []
 var bucket: Node3D
 var bucket_in: Node3D
-var fishing: Fishing
+var fishing: Node
 var sky: NightSky
 var _t := 0.0
 var _bob_amp := 0.0
@@ -55,7 +55,7 @@ func _ready() -> void:
 	_build_brazier()
 	_build_bucket()
 	_colliders()
-	fishing = Fishing.new(self)
+	fishing = load("res://scripts/fishing.gd").new(self)
 	add_child(fishing)
 	sync_pail()
 
@@ -433,10 +433,10 @@ func _build_bucket() -> void:   # tonight's catch waits here for the pot
 	bucket.add_child(bucket_in)
 	var u := _usable(BUCKET_AT + Vector3(0, 0.25, 0), 1.6, 0.45)
 	u.label = func():   # taking a fish for the pot is the cooking script's basket rules (1.0 'ing_fish')
-		var c := get_parent().get_node_or_null("Cooking") as Cooking
+		var c := get_parent().get_node_or_null("Cooking")
 		return "" if (c == null or not bucket.visible) else c._fmt(c.ing_prompt("fish"))
 	u.used.connect(func(_p):
-		var c := get_parent().get_node_or_null("Cooking") as Cooking
+		var c := get_parent().get_node_or_null("Cooking")
 		if c:
 			c._use_ing("fish"))
 
