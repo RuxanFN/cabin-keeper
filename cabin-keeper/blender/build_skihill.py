@@ -13,7 +13,7 @@ Metres, Z up, fronts face -Y (Godot +Z), feet on z 0 unless said. Lettering is p
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fair_kit import *
-K, LODGE, YARD = Kit('Ski'), Kit('SkiLodge'), Kit('SkiYard'); part, bulbs = K.part, K.bulbs   # LODGE: the buildings and the sign, on a map of their own
+K, LODGE, YARD, FROST = Kit('Ski'), Kit('SkiLodge'), Kit('SkiYard'), Kit('SkiFrost'); part, bulbs = K.part, K.bulbs   # LODGE: the buildings and the sign, on a map of their own
 SEAT, HALF, TALL, CABLE, BAR_AT = 2.2, 2.2, 7.0, 3.0, (0, .20, -1.72)
 STEEL, STEEL2, RUST = 0x56786C, 0x3C574E, 0x8A4B2C
 _cut = {}
@@ -376,8 +376,23 @@ def _(c):   # which way to what; arrows painted flat, the boards cut to a point
             c.slab([(-.50 * d, -.125), (.42 * d, -.125), (.60 * d, 0), (.42 * d, .125), (-.50 * d, .125)][::d], .040, lambda x, y, z, f=f, bd=bd, d=d: mix(bd(x, y, z), 0xEFE3CA, (1 - ss(f(x + .03 * d, z), -.003, .003)) * (y < -.005)), r=.008); snowline(c, (-.46 * d, 0, .130), (.40 * d, 0, .130), .024); [c.ball((0, -.024, h), .012, IRON) for h in (-.085, .085)]
     c.P(lambda x, y, z: smax((z - (.24 * np.exp(-(x / .42) ** 2 - ((y + .05) / .38) ** 2) - .06)) * .7, -.3 - z, .04), snowy, (-1.0, 1.0, -1.0, .9, -.3, .22), .05)
 
+@FROST.part('GearIce', 2.4, 3600, .0030)
+def _(c):   # a seep that froze as it ran down the mine's wall, in ribs, and caught Part_gear; the origin is the gear's middle, its face at y -.045, the rock behind
+    rng = np.random.default_rng(5)
+    ribs = [(x + rng.uniform(-.02, .02), .52 - 1.1 * x * x + rng.uniform(-.10, .10), -.28 - .62 * math.exp(-((x + .06) / .27) ** 2) - rng.uniform(0, .22), rng.uniform(.075, .115)) for x in np.arange(-.50, .51, .112)]   # x, top, tip, half width
+    def seep(x, y, z):
+        d = np.full(len(x), 9.0); wob = .018 * noise(x, y * 0, z, 3.5)
+        for i, (x0, top, tip, r) in enumerate(ribs):
+            w = r * np.clip((z - tip) / .42, .04, 1) ** .8 * (1 - .45 * ss(z, top - .25, top)); q = np.minimum(y - .10, 0)   # runs back into the rock
+            d = smin(d, smax((np.hypot(x - x0 - wob, q) - w) * .85, np.maximum(z - top, tip - z), .03), .035)
+        lap = np.sqrt(((x + .20) / .17) ** 2 + ((y - .02) / .125) ** 2 + ((z + .19) / .15) ** 2) - 1; drip = np.sqrt(((x - .10) / .075) ** 2 + ((y - .02) / .10) ** 2 + ((z - .27) / .17) ** 2) - 1   # where it closed over the gear
+        d = smin(smin(d, lap * .12, .06), drip * .075, .05); return smax(d + .006 * noise(x, y, z, 14), y - .55, .02)
+    def col(x, y, z):   # deep blue between the ribs, white where it is thin or frosted
+        k = np.min([np.abs(x - a[0]) / a[3] for a in ribs], 0); return mix(mix(paint(len(x), 0x74BDEC), 0x2F7FC0, .8 * ss(k, .35, .85)), 0xCFEAFF, np.clip(.75 * ss(noise(x, y, z, 6) + .9 * z, .25, .9) + .5 * ss(-z, .55, 1.0), 0, 1))
+    c.P(seep, col, (-.72, .72, -.16, .60, -1.20, .72))
+
 VIEWS = {'chair': ((-2.2, -3.4, -.9), (0, 0, -1.4)), 'tower': ((-6, -9, 3.0), (0, 0, 3.6))}
 if __name__ == '__main__' and '--live' not in sys.argv:   # `-- lift` or `-- lodge` for one of them
-    w = [a for a in A if a in ('lift', 'lodge', 'yard')]
-    for n, k, f in (('lift', K, 'clay_ski'), ('lodge', LODGE, 'clay_ski_lodge'), ('yard', YARD, 'clay_ski_yard')):
-        if not w or n in w: k.build(f, 4096, VIEWS)
+    w = [a for a in A if a in ('lift', 'lodge', 'yard', 'frost')]
+    for n, k, f in (('lift', K, 'clay_ski'), ('lodge', LODGE, 'clay_ski_lodge'), ('yard', YARD, 'clay_ski_yard'), ('frost', FROST, 'clay_ski_frost')):
+        if not w or n in w: k.build(f, 1024 if n == 'frost' else 4096, VIEWS)

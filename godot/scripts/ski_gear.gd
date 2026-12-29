@@ -4,6 +4,7 @@ extends Node3D
 
 const BLOWS := 3
 const REACH := 2.4
+const OUT := 0.16    ## m it stands out from the wall: the rock leans over it
 
 var mine: CrystalMine
 var _hits := 0
@@ -18,8 +19,11 @@ func _init(m: CrystalMine) -> void:
 	gear.owner = null
 	gear.get_parent().remove_child(gear)
 	lib.free()
-	gear.transform = Transform3D(Basis(Vector3.BACK, 0.35), Vector3(0, -0.28, 0))
+	gear.transform = Transform3D(Basis(Vector3.BACK, 0.35), Vector3(0.103, -0.282, OUT))   # its middle on ours, tilted
 	add_child(gear)
+	var frost := (load("res://assets/models/clay_ski_frost.glb") as PackedScene).instantiate() as Node3D
+	frost.position.z = OUT
+	add_child(frost)
 	_chips = CPUParticles3D.new()
 	_chips.emitting = false
 	_chips.one_shot = true
