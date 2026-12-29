@@ -37,16 +37,25 @@ static func soft(host: Node3D) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## The mitten at `at`, `across` running across its palm, the arm bending at the elbow back to a shoulder just out of view.
-## `side`: which way the hand itself is turned from its forearm; `back`: where the back of the hand faces (null: up). All in world space.
+## The mitten at `at`, `across` running across its palm, the arm dead straight back to your shoulder.
+## `side`: which way the wrist is bent, only at the cutting board; `back`: where the back of the hand faces (null: up). All in world space.
 func reach(a: Node3D, at: Vector3, across: Vector3, side := Vector3.ZERO, back = null) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if a == null or cam == null:
 		return
-	var out := -1.0 if a.name.begins_with("armL") else 1.0
-	var v := cam.global_transform
-	var sh := v * Vector3(0.40 * out, -0.44, -0.42)
-	var pole := v.basis * Vector3(0.7 * out, -0.7, 0.0)
-	_hands._aim_arm(a, at, (FpArm.elbow_at(at, sh, pole, Hands.ARM_SCALE) - at).normalized() + side, across, false, Hands.ARM_SCALE, back)
-	(a.get_meta("joints") as FpArm).reach(FpArm.elbow_at(a.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, Hands.ARM_SCALE), sh, true)
+	var sh := _shoulder(a)
+	_hands._aim_arm(a, at, (sh - at).normalized() + side, across, false, Hands.ARM_SCALE, back)
+	if side == Vector3.ZERO:
+		Hands.point(a, sh)
+	straight(a)
+
+
+## From the wrist on, one straight line to the shoulder, however the hand is held.
+func straight(a: Node3D) -> void:
+	var sh := _shoulder(a)
+	(a.get_meta("joints") as FpArm).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
 	a.visible = true
+
+
+func _shoulder(a: Node3D) -> Vector3:
+	return get_viewport().get_camera_3d().global_transform * (Hands.SHOULDER * Vector3(-1.0 if a.name.begins_with("armL") else 1.0, 1, 1))
