@@ -536,8 +536,12 @@ func _bare_pantry() -> String:
 			if shown != mini(int(want.get(k, 0)), Pantry.FULL[k]) or _c._goods[k].size() != Pantry.FULL[k]:
 				return "with %s the pantry shows %d of %s" % [want, shown, k]
 	GameState.g.pantry = {}
-	if not _c.ing_prompt("onion")[0].begins_with("No onion"):
-		return "with no onions left the shelf says %s" % [_c.ing_prompt("onion")]
+	var basket: Array = GameState.n.get("basket", [])
+	GameState.n["basket"] = []
+	var none := _c.ing_prompt("onion")
+	GameState.n["basket"] = basket
+	if not none[0].begins_with("No onion"):
+		return "with no onions left the shelf says %s" % [none]
 	GameState.g.pantry = had
 	await _frames(2)
 	return ""

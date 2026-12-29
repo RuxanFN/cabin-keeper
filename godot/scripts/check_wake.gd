@@ -259,7 +259,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	var kept := await _broom(tree, inn)
 	if kept != "":
 		return "wake: " + kept
-	if int(g.coins) != 0 or g.pantry != {"potato": 3, "carrot": 4, "oats": 1} or g.shelves.size() != 4 or not g.bag.is_empty() or "groceries" in g.togo:
+	if int(g.coins) != 0 or ["potato", "carrot", "oats"].map(Pantry.of) != [3, 4, 1] or g.shelves.size() != 4 or not g.bag.is_empty() or "groceries" in g.togo:
 		return "wake: the shopping ended with %s coins, stock %s, shelves %s, bag %s, carried %s" % [g.coins, g.pantry, g.shelves, g.bag, g.togo]
 	# an old save halfway the old tutorial: its inn is warm and stocked, the rest is still to do
 	GameState.g = GameState.fresh_game()
