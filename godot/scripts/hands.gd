@@ -1375,11 +1375,13 @@ static func point(arm: Node3D, sh: Vector3) -> void:
 	arm.set_meta("pointed", arm.transform)
 
 
-## The left fist wrapped round the cutting board's handle at `at` from its outer side: the thumb side toward the board (`head`) and on top, the
-## fingers under it (Christian, 2026-12-29). `wrist`: the way back to the wrist, bent here and nowhere else.
-static func hold_board(arm: Node3D, at: Vector3, head: Vector3, wrist: Vector3) -> void:
-	var b := _grip_frame(head, wrist, 1.0) * Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
-	arm.transform = Transform3D(b, at - b * (arm.get_meta("cup") as Vector3))
+## The left hand on the cutting board's handle at `at`: the thumb on top, the rest of the fingers underneath (Christian, 2026-12-29).
+## `out`: the way the handle points, `up`: the board's top.
+static func hold_board(arm: Node3D, at: Vector3, out: Vector3, up: Vector3) -> void:
+	var z := out.normalized()
+	var y := -(up - z * up.dot(z)).normalized()   # the palm up
+	var b := Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
+	arm.transform = Transform3D(b, at - b * (MatchStrike.CLAMP + Vector3(-0.009, 0, -0.012)))
 
 
 ## Last thing every frame, once everything that poses a hand has: all arms in the hands' view. Those with joints of their own see to themselves.
