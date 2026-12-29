@@ -894,6 +894,7 @@ M unfolds a paper map of Maplewood Falls in both mittens, once the keeper has ta
 
 ## Photo mode and the Album (2.0)
 P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Biscuit), pauses the tree and flies a camera (`scripts/photo_mode.gd`, added beside the HUD). It moves as a small ball the colliders stop, at most `LEASH` m from where it started, and hides every UI layer but Film's.
+- **Filters, frames, logo and poses (2.0, 2026-12-29):** a filter is a number in `Film.photo.look`, applied in `film.gdshader` (`uLook`; `FILTERS` has the names in order). Frames are drawn in whole art pixels in `_draw_frame`, with what each covers in `INSETS`, so the logo sits inside. A pose turns the keeper's arms and head in `_strike`; the joints go back when the pose changes or photo mode closes. Pictures: `-- --inn --photo-shots <dir> --extras`. Check: `-- --check --only photo`.
 - Film owns the camera attributes, so the blur, focus and light go through `Film.photo` (empty when photo mode is closed).
 - "Keeper: shown" stands `KeeperBody` whole where you were (`qa_whole`), posed once by hand because the tree is paused. Seated or driving there is no pose, so it stays hidden.
 - Pictures: PNG in `user://photos` (checks and shots: `user://check-photos`) with a 640 px `.small.jpg` beside it for the notebook. `g.photos` holds file, night, clock and place. "Take out" forgets the entry, never the file.

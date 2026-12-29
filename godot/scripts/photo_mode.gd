@@ -10,9 +10,12 @@ const FLY := 2.6           ## m/s; Shift is three times that
 const LEASH := 15.0        ## m from where the camera started
 const RADIUS := 0.16       ## of the ball the camera moves as, so it never looks through a wall
 const SMALL := 640         ## px: the album copy's longer side
-const FRAMES := ["None", "Paper", "Logs"]
+const FRAMES := ["None", "Paper", "Postcard", "Stamp", "Logs", "Snow"]
+const INSETS := {"Paper": [9, 26], "Postcard": [11, 24], "Stamp": [15, 15], "Logs": [14, 14], "Snow": [4, 24]}   ## art pixels a frame covers: its sides, its foot
+const FILTERS := ["None", "Golden", "Frosty", "Faded", "Vivid", "Old photo", "Black/white"]   ## film.gdshader uLook
+const POSES := ["Stand", "Wave", "Cheer", "Hips", "Look out", "Arms wide"]
 const SHAPES := [["Full", 0.0], ["3:2", 1.5], ["Square", 1.0]]
-const ROWS := ["Zoom", "Tilt", "Blur", "Focus", "Light", "Shape", "Frame", "Keeper"]
+const ROWS := ["Zoom", "Tilt", "Blur", "Focus", "Light", "Filter", "Shape", "Frame", "Logo", "Keeper", "Pose"]
 
 static var folder: String:
 	get:
@@ -28,6 +31,10 @@ var focus := 4.0           ## m
 var light := 0             ## -6..6, a third of a stop each
 var shape := 0
 var frame := 0
+var filter := 0
+var logo := false
+var pose := 0
+var _rest: Array = []      ## [joint, its transform] before the pose
 var keeper := false
 var row := 0
 var _home := Vector3.ZERO
@@ -124,6 +131,7 @@ func open() -> bool:
 	tilt = 0.0
 	light = 0
 	keeper = false
+	pose = 0
 	_home = cam.global_position
 	cam.make_current()
 	_hid = get_tree().root.find_children("*", "CanvasLayer", true, false).filter(func(c: CanvasLayer): return c != self and c.visible and not c is Film)
@@ -175,12 +183,52 @@ func _show_keeper() -> void:
 	var b: KeeperBody = p.body
 	var show := on and keeper and can_show_keeper()
 	b.qa_whole = show
+	for r in _rest:
+		if is_instance_valid(r[0]):
+			(r[0] as Node3D).transform = r[1]
+	_rest = []
 	if show:
 		b.update(0.0, Vector2.ZERO, false)
+		_strike(b.person)
 		b.person.skin._since = 1.0
-		b.person.skin._process(0.02)   # the tree is paused: pose the skin once by hand
+		var gait: Gait = b.person._gaiter()   # the tree is paused: pose the skin once by hand, from the joints as they are, not as last drawn
+		var ticks := gait.in_physics
+		gait.in_physics = false
+		b.person.skin.drawn = false
+		b.person.skin._process(0.02)
+		b.person.skin.drawn = true
+		gait.in_physics = ticks
 	b.visible = show if on else b.visible
 	b._show()
+
+
+## The keeper's arms and head in the picked pose; the legs stand.
+func _strike(g: Guest) -> void:
+	for j: Node3D in g.arms + g.elbows + [g.head]:
+		_rest.append([j, j.transform])
+	if POSES[pose] == "Stand":
+		return
+	for i in 2:
+		var sd := 1.0 if i == 0 else -1.0
+		var arm: Node3D = g.arms[i]
+		var elbow: Node3D = g.elbows[i]
+		match POSES[pose]:
+			"Wave" when i == 1:
+				arm.rotation = Vector3(-0.2, 0.0, sd * 1.95)
+				elbow.rotation = Vector3(-0.3, 0.0, sd * 0.55)
+			"Cheer":
+				arm.rotation = Vector3(-0.15, 0.0, sd * 2.15)
+				elbow.rotation = Vector3(-0.25, 0.0, sd * 0.15)
+			"Hips":
+				arm.rotation = Vector3(0.15, 0.0, sd * 0.85)
+				elbow.rotation = Vector3(-0.2, 0.0, sd * -1.75)
+			"Look out" when i == 1:
+				g.reach_arm(1, g.head.to_global(Vector3(-0.13, 0.25, 0.2)))
+			"Arms wide":
+				arm.rotation = Vector3(-0.35, 0.0, sd * 1.45)
+				elbow.rotation = Vector3(-0.25, 0.0, sd * 0.2)
+	g.head.rotation += {"Wave": Vector3(0, 0, 0.1), "Cheer": Vector3(-0.14, 0, 0), "Hips": Vector3(-0.05, 0, -0.06), "Look out": Vector3(-0.04, -0.2, 0),
+		"Arms wide": Vector3(-0.08, 0, 0)}[POSES[pose]]
 
 
 func change(by: int) -> void:
@@ -195,10 +243,18 @@ func change(by: int) -> void:
 			focus = clampf(focus * pow(1.15, by), 0.4, 60.0)
 		"Light":
 			light = clampi(light + by, -6, 6)
+		"Filter":
+			filter = posmod(filter + by, FILTERS.size())
 		"Shape":
 			shape = posmod(shape + by, SHAPES.size())
 		"Frame":
 			frame = posmod(frame + by, FRAMES.size())
+		"Logo":
+			logo = not logo
+		"Pose":   # picking one brings the keeper out
+			keeper = can_show_keeper()
+			pose = posmod(pose + by, POSES.size())
+			_show_keeper()
 		"Keeper":
 			keeper = not keeper and can_show_keeper()
 			_show_keeper()
@@ -208,10 +264,10 @@ func change(by: int) -> void:
 func _apply() -> void:
 	cam.fov = fov
 	cam.rotation.z = deg_to_rad(tilt)
-	Film.photo = {"blur": blur / 10.0, "focus": focus, "light": pow(2.0, light / 3.0)}
+	Film.photo = {"blur": blur / 10.0, "focus": focus, "light": pow(2.0, light / 3.0), "look": filter}
 	var values := ["%.1fx" % (tan(deg_to_rad(34.0)) / tan(deg_to_rad(fov * 0.5))), "%d" % roundi(tilt), "Off" if blur == 0 else str(blur),
-		("%.1f m" if focus < 10.0 else "%.0f m") % focus, "%+d" % light if light else "0", SHAPES[shape][0], FRAMES[frame],
-		"Shown" if keeper else "Hidden" if can_show_keeper() else "Seated"]
+		("%.1f m" if focus < 10.0 else "%.0f m") % focus, "%+d" % light if light else "0", FILTERS[filter], SHAPES[shape][0], FRAMES[frame], "On" if logo else "Off",
+		"Shown" if keeper else "Hidden" if can_show_keeper() else "Seated", POSES[pose] if can_show_keeper() else "Seated"]
 	for i in _lines.size():
 		var picked := i == row
 		(_lines[i][0] as PanelContainer).theme_type_variation = "PxRowOn" if picked else "PxRow"
@@ -353,17 +409,69 @@ func _draw_frame() -> void:
 		"Paper":
 			var m := 9.0 * p
 			var foot := 26.0 * p
-			_frame.draw_rect(Rect2(r.position, Vector2(r.size.x, m)), PixelUi.PAPER)
-			_frame.draw_rect(Rect2(r.position, Vector2(m, r.size.y)), PixelUi.PAPER)
-			_frame.draw_rect(Rect2(r.end.x - m, r.position.y, m, r.size.y), PixelUi.PAPER)
-			_frame.draw_rect(Rect2(r.position.x, r.end.y - foot, r.size.x, foot), PixelUi.PAPER)
-			_frame.draw_rect(Rect2(r.position + Vector2(m, m), r.size - Vector2(m * 2, m + foot)).grow(p * 0.5), PixelUi.PAPER_LINE, false, p)
+			_paper(r, m, foot)
 			var fs := 8 * p
 			_frame.draw_string(PixelUi.pixel_font(), Vector2(r.position.x, r.end.y - 9 * p), caption(_entry("")), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, PixelUi.INK)
+		"Postcard":   # cream, with an airmail edge
+			var side := 11.0 * p
+			var foot := 24.0 * p
+			_paper(r, side, foot)
+			for edge in [[r.position, Vector2(1, 0), r.size.x], [Vector2(r.position.x, r.end.y - 4 * p), Vector2(1, 0), r.size.x],
+					[r.position, Vector2(0, 1), r.size.y], [Vector2(r.end.x - 4 * p, r.position.y), Vector2(0, 1), r.size.y]]:
+				var d: Vector2 = edge[1]
+				var q := Vector2(d.y, d.x)
+				for k in int(edge[2] / (10.0 * p)) + 1:   # slanted dashes, berry and pine by turns, a step a row
+					for s in 4:
+						var from := k * 10.0 * p + s * p
+						var long := minf(5.0 * p, float(edge[2]) - from)
+						if long > 0.0:
+							_frame.draw_rect(Rect2(edge[0] + d * from + q * s * p, d * long + q * p), PixelUi.BERRY if k % 2 == 0 else PixelUi.LEAF)
+			_frame.draw_string(PixelUi.pixel_font(), Vector2(r.position.x, r.end.y - 11 * p), caption(_entry("")), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 8 * p, PixelUi.INK)
+		"Stamp":   # a postage stamp: white, with round bites out of the edge
+			_paper(r, 15.0 * p, 15.0 * p)
+			for side in 4:
+				var long := r.size.x if side < 2 else r.size.y
+				var holes := maxi(1, roundi(long / (12.0 * p)))
+				for k in holes + 1:
+					var at := roundf(long * k / holes / p) * p
+					for s in 4:   # half a circle of whole art pixels
+						var half: float = [4, 4, 3, 2][s] * p
+						var a := Vector2(at - half, s * p if side == 0 else r.size.y - (s + 1) * p) if side < 2 else Vector2(s * p if side == 2 else r.size.x - (s + 1) * p, at - half)
+						_frame.draw_rect(Rect2(r.position + a, Vector2(half * 2, p) if side < 2 else Vector2(p, half * 2)).intersection(r), PixelUi.OUTLINE)
+		"Snow":   # a drift along the foot, a little on top and in the corners
+			var wide := int(r.size.x / p)
+			for x in wide + 1:
+				var u := float(x) / wide
+				var rim := pow(absf(u * 2.0 - 1.0), 3.0)
+				var h := roundf(11.0 + 3.0 * sin(x * 0.031 + 1.0) + 2.0 * sin(x * 0.083) + 16.0 * rim)
+				var top := roundf(4.0 + 1.6 * sin(x * 0.05) + 1.2 * sin(x * 0.17 + 2.0) + 9.0 * rim)
+				var left := r.position.x + x * p
+				var w := minf(p, r.end.x - left)
+				_frame.draw_rect(Rect2(left, r.end.y - h * p, w, h * p), PixelUi.SNOW)
+				_frame.draw_rect(Rect2(left, r.end.y - roundf(h * 0.45) * p, w, roundf(h * 0.45) * p), PixelUi.SNOW_LO)
+				_frame.draw_rect(Rect2(left, r.position.y, w, top * p), PixelUi.SNOW)
+				_frame.draw_rect(Rect2(left, r.position.y + (top - 1.0) * p, w, p), PixelUi.SNOW_LO)
 		"Logs":
 			var sb := PixelUi._box("panel", 14, 17, 15, 14, Vector4.ZERO)
 			sb.draw_center = false
 			_frame.draw_style_box(sb, Rect2(r.position, (r.size / p).floor() * p))
+
+
+	if logo:
+		var k := maxi(1, p / 2)
+		var inset: Array = INSETS.get(FRAMES[frame], [0, 0])
+		var at := r.end - Vector2(inset[0], inset[1]) * p - (BiscuitLogo.SIZE + Vector2(8, 8)) * k
+		_frame.draw_texture_rect_region(BiscuitLogo.LOGO, Rect2(at, BiscuitLogo.SIZE * k), Rect2(Vector2.ZERO, BiscuitLogo.SIZE))
+		_frame.draw_texture_rect_region(BiscuitLogo.BISCUIT, Rect2(at + BiscuitLogo.BOX.position * k, BiscuitLogo.BOX.size * k), Rect2(Vector2.ZERO, BiscuitLogo.BOX.size))
+
+
+## A cream border, `side` wide and `foot` high at the bottom, with a thin line round the picture.
+func _paper(r: Rect2, side: float, foot: float) -> void:
+	_frame.draw_rect(Rect2(r.position, Vector2(r.size.x, side)), PixelUi.PAPER)
+	_frame.draw_rect(Rect2(r.position, Vector2(side, r.size.y)), PixelUi.PAPER)
+	_frame.draw_rect(Rect2(r.end.x - side, r.position.y, side, r.size.y), PixelUi.PAPER)
+	_frame.draw_rect(Rect2(r.position.x, r.end.y - foot, r.size.x, foot), PixelUi.PAPER)
+	_frame.draw_rect(Rect2(r.position + Vector2(side, side), r.size - Vector2(side * 2, side + foot)).grow(PixelUi.px() * 0.5), PixelUi.PAPER_LINE, false, PixelUi.px())
 
 
 ## Where the keeper is, in a couple of words.

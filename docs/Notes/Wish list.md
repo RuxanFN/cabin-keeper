@@ -11,7 +11,6 @@ Not story or tutorial: someone else is on those. Big weather moments wait for a 
 - [ ] Hide the PLACEHOLDER boards on the empty town lots: they can be read from in front of the grocery store (`town_map.py`, Christian's)
 - [ ] More of Biscuit: new sleeping spots, little gifts, riding on your shoulder
 - [ ] Music that follows the moment: softer when the inn sleeps, fuller when it is busy, tense in a storm
-- [ ] Photo mode: frames, filters, poses and a small logo in the corner
 - [ ] Last (Kevin): fix the known crashes in `godot/BUGS.md` (while quitting, and once while the road streamed in)
 
 ## Inside the cabin
