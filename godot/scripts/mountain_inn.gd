@@ -362,6 +362,10 @@ func _ready() -> void:
 		var ds: Node = load("res://tools/dent_shots.gd").new()
 		ds.dir = args[args.find("--dent-shots") + 1]
 		add_child(ds)
+	if "--car-light-shots" in args:   # its reflections and shade by the hour
+		var cl: Node = load("res://tools/car_light_shots.gd").new()
+		cl.dir = args[args.find("--car-light-shots") + 1]
+		add_child(cl)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]
