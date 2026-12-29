@@ -1,8 +1,8 @@
 class_name YardFence
 extends Node3D
 ## 1.0's yard fence (cabin-keeper.html, the block after `updateGate`): posts every ~1.7 m, two rails between them, a rectangle
-## x +-8.2, z -13..11.2 with the gate at x 1.64..3.28 between two tall gate posts. The parts are Blender models in props.glb
-## (`Prop_fencepost`, `Prop_fencerail`, `Prop_gateleaf`, build_props.py): every post and rail is merged into one mesh per
+## x +-8.2, z -13..11.2 with the gate at x 1.64..3.28 between two tall gate posts. The parts are clay models in clay_fence.glb
+## (`Prop_fencepost`, `Prop_fencerail`, `Prop_gateleaf`, build_clay_outside.py): every post and rail is merged into one mesh per
 ## material, each post standing on the yard terrain under it. The gate leaf swings open as the keeper, a guest, the mail
 ## carrier or a porch visitor comes near and shuts behind them with a soft wooden clack (1.0 updateGate). No colliders, so
 ## guests' paths and the navmesh are untouched.
@@ -11,7 +11,8 @@ const FX := 8.2
 const FZ0 := -13.0
 const FZ1 := 11.2
 const HINGE := Vector3(1.71, 0, FZ1)
-const LIB := preload("res://assets/models/props.gltf")
+const LIB := preload("res://assets/models/clay_fence.glb")
+const RAIL := 1.8   ## how long the rail's model is
 
 var gate: Node3D                ## the leaf; rotation.y = open * 1.45
 var open := 0.0
@@ -57,7 +58,10 @@ func _ready() -> void:
 	for mat in _sts:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (_sts[mat] as SurfaceTool).commit()
-		mi.material_override = mat
+		if mat.resource_name == "FenceSnow":
+			mi.material_override = mat   # winter.gd heaps it by this
+		else:
+			mi.mesh.surface_set_material(0, mat)   # ClayLook dresses it
 		add_child(mi)
 	_sts.clear()
 
@@ -91,7 +95,7 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 		for r in [[0.38, k], [0.74, k + 7]]:
 			var y: float = r[0] + sin(r[1] * 2.3) * 0.02
 			var mid := Vector3((pa.x + pb.x) / 2.0, (ya + yb) / 2.0 + y, (pa.y + pb.y) / 2.0)
-			var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis(Vector3.RIGHT, sin(r[1] * 1.7) * 0.6) * Basis.from_scale(Vector3(d.length() + 0.1, 1, 1))
+			var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis(Vector3.RIGHT, sin(r[1] * 1.7) * 0.6) * Basis.from_scale(Vector3((d.length() + 0.1) / RAIL, 1, 1))
 			_add("Prop_fencerail", Transform3D(bas, mid))
 
 

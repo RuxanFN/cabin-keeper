@@ -1,11 +1,12 @@
 class_name OutsideProps
 extends Node3D
-## 1.0's "The outside of the cabin" (OUT, placeProp): free scenery from props.gltf (build_props.py). The porch rocker, boot mat,
+## 1.0's "The outside of the cabin" (OUT, placeProp): free scenery in clay: clay_porch.glb and clay_stones.glb
+## (build_clay_outside.py). The porch rocker, boot mat,
 ## porch icicles and wind chimes, shrubs hugging the cabin walls, boulders at the feet of trees, the signpost, dry grass tufts
 ## and fallen branches. Spots are the 1.0 ones; `half` is the collider half size (0: out past the fence, nothing to bump).
 ## Add under the Inn node. The chimes swing in `Snowfall.wind` (Swing) and ring.
 
-const LIB := preload("res://assets/models/props.gltf")
+const LIBS := [preload("res://assets/models/clay_porch.glb"), preload("res://assets/models/clay_stones.glb")]
 ## [prop, x, z, turn, scale, collider half-size]
 const SPOTS := [
 	["Prop_shrub", 5.15, 2.55, 2, .9, .4], ["Prop_shrub", 5.15, -2.55, .6, .95, .4], ["Prop_shrub", -5.15, -2.55, 1.3, .95, .4],
@@ -52,19 +53,23 @@ func _ready() -> void:
 		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
 
 
-var _src: Node
+var _src: Array[Node] = []
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _src:
-		_src.free()
+	if what == NOTIFICATION_PREDELETE:
+		for s in _src:
+			s.free()
 
 
 func put(prop: String, x: float, z: float, ry := 0.0, sc := 1.0, y := 0.0) -> Node3D:
-	if _src == null:
-		_src = LIB.instantiate()   # once: the whole library for every prop was ~100 ms of a frame
-	var src_n := _src.get_node_or_null(prop) as Node3D
-	var n: Node3D = Hands.clone_item(prop) if Hands.clay_file(prop) != "" else src_n.duplicate() if src_n else null
+	if _src.is_empty():
+		for l in LIBS:
+			_src.append(l.instantiate())   # once: the whole library for every prop was ~100 ms of a frame
+	var n: Node3D = Hands.clone_item(prop) if Hands.clay_file(prop) != "" else null
+	for s in _src:
+		if s.has_node(prop):
+			n = s.get_node(prop).duplicate()
 	if n == null:
 		push_error("OutsideProps: no model " + prop)
 		return null

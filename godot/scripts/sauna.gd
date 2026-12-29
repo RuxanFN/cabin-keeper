@@ -79,7 +79,7 @@ func _dress() -> void:
 		var mi := m as MeshInstance3D
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i) as StandardMaterial3D
-			if mat and mat.resource_name == "SaunaWindow":
+			if mat and mat.resource_name.begins_with("SaunaWindow"):
 				var w := mat.duplicate() as StandardMaterial3D
 				w.emission_enabled = true
 				w.emission = Color("FFA24A")
