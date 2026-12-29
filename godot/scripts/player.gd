@@ -28,7 +28,6 @@ var _dip_v := 0.0
 var _run_steps := 0
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var still := false      ## feet planted: your hands are at work over the pot (Cooking._pot_view)
-var zoom := 1.0        ## closes the view in while something in hand needs a near look (Cooking._lean_in)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
@@ -287,7 +286,7 @@ func _wedged() -> bool:
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
 func _camera(dt: float, walking: bool) -> void:
 	var s: Dictionary = GameState.settings
-	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0)))) * zoom   # narrower in the telescope (port PR 17) and the tower's binoculars
+	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0))))   # narrower in the telescope (port PR 17) and the tower's binoculars
 	var b := float(s.get("bob", 1.0)) if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP

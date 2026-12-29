@@ -16,6 +16,8 @@ const POT2_AT := Vector3(-0.44, 0.3, -2.58)
 const BLOCK_AT := Vector3(-3.50, 0.86, -1.83)   ## the chopping board, on the counter between the sink and the tea towel (Kevin, 2026-12-28)
 const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
 const VIEW_FOV := 40.0
+const STIR_AT := Vector3(0.38, 1.36, -1.72)   ## and nearer, stirring: from where you stood your arm looked far too long (Christian, 2026-12-29)
+const STIR_FOV := 50.0
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
 
@@ -28,6 +30,7 @@ var ing_use := {}              ## ingredient key -> [Usable, ...]
 var stir: StirGame
 var soup: MeshInstance3D       ## the soup surface
 var pot_swing: Swing
+var _stir_view := 0.0       ## 0 the view that brushes and pours, 1 the one that stirs
 var _stir_arms: WorldArms
 var _stir_arm: Node3D
 var ladle: Node3D              ## the ladle's pivot, at the pot's middle
@@ -739,8 +742,8 @@ func _held_key() -> String:
 func _build_board(hands: Hands, g: Node3D) -> Node3D:
 	prep.lay_out()
 	var o := Node3D.new()
-	o.position = Vector3(-0.36, -0.03, -0.08)
-	o.rotation = Vector3(0.10, PI / 2.0 - 0.25, 0.0)
+	o.position = Vector3(-0.44, -0.03, -0.20)
+	o.rotation = Vector3(0.10, PI / 2.0 + 0.15, 0.0)
 	g.add_child(o)
 	o.add_child(kitchen_part("Kitchen_board"))
 	for q in prep.bits:
@@ -755,8 +758,10 @@ func _build_board(hands: Hands, g: Node3D) -> Node3D:
 			j.position = Vector3(0.115, PrepGame.TOP, -0.045 + i * 0.09)
 			o.add_child(j)
 			i += 1
-	var arm := hands._make_arm({"at": Vector3(-0.258, 0.010, 0.0), "dir": Vector3(0.0, -1.0, -0.35), "along": Vector3.RIGHT, "pose": "grip", "r": 0.0135}, true)
+	var arm := hands._make_arm({"at": PrepGame.GRIP, "dir": Vector3.DOWN, "along": Vector3.RIGHT, "pose": "grip", "r": 0.0135}, true)
 	if arm:
+		Hands.hold_board(arm, PrepGame.GRIP, Vector3.RIGHT, o.basis.inverse() * PrepGame.WRIST)
+		arm.set_meta("tilt", true)
 		o.add_child(arm)
 	_built["veg"] = _held_key()
 	return g
@@ -841,13 +846,10 @@ func _ladle_hand(held: bool) -> void:
 ## With the ladle in hand you lean over the pot: the view turns to it (a little right of it, so the pad beside it hides nothing) and closes in.
 func _lean_in(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
-	if p == null or not "zoom" in p:
+	if p == null or not "still" in p:
 		return
 	_pot_view(p, dt)
-	p.zoom = lerpf(p.zoom, 0.56 if stir.active() else 1.0, 1.0 - exp(-dt * 4.0))
 	p.hands.stow = move_toward(p.hands.stow, 1.0 if prep.at_pot() or not prep.chop.is_empty() or not stir.stir.is_empty() else 0.0, dt * 5.0)
-	if absf(p.zoom - 1.0) < 0.001:
-		p.zoom = 1.0
 	if stir.stir.is_empty():   # the mouse is yours again
 		return
 	var to: Vector3 = to_global(POT_AT + Vector3(0, 0.07, 0)) - p.cam.global_position
@@ -858,9 +860,12 @@ func _lean_in(dt: float) -> void:
 
 ## While you brush and pour, the view glides to one set spot before the hearth, wherever you stand, and back when you let go.
 func _pot_view(p: Node3D, dt: float) -> void:
-	p.still = prep.at_pot()
+	var on := prep.at_pot() or stir.active()
+	p.still = prep.at_pot() or not stir.stir.is_empty()
 	var was := _view
-	_view = move_toward(_view, 1.0 if prep.at_pot() else 0.0, dt / 0.5)
+	_view = move_toward(_view, 1.0 if on else 0.0, dt / 0.5)
+	if on:
+		_stir_view = move_toward(_stir_view, 0.0 if prep.at_pot() else 1.0, dt / 0.5 if was > 0.0 else 1.0)
 	if _view == 0.0:
 		if was > 0.0 and _pot_cam.current:
 			p.cam.make_current()
@@ -876,10 +881,10 @@ func _pot_view(p: Node3D, dt: float) -> void:
 		_pot_cam.attributes = p.cam.attributes
 		_pot_cam.make_current()
 	var e := smoothstep(0.0, 1.0, _view)
-	var eye := to_global(VIEW_AT)
-	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0, 0.15, 0)) - eye), eye)
+	var eye := to_global(VIEW_AT.lerp(STIR_AT, _stir_view))
+	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0.12 * _stir_view, 0.15, 0)) - eye), eye)   # a little right of it, so the pad beside it hides nothing
 	_pot_cam.global_transform = (p.cam.get_global_transform_interpolated() as Transform3D).orthonormalized().interpolate_with(there, e)
-	_pot_cam.fov = lerpf(p.cam.fov, VIEW_FOV, e)
+	_pot_cam.fov = lerpf(p.cam.fov, lerpf(VIEW_FOV, STIR_FOV, _stir_view), e)
 
 
 func _process(dt: float) -> void:

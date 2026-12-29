@@ -17,7 +17,6 @@ var spin: Node3D
 var knob: Node3D
 var tip: Node3D
 var hand: Node3D         ## the left arm, for the crank (Hands._crank_arm)
-var joints: FpArm
 var crank := 0.0         ## 0..1, how far the left hand has come up to it
 var bend := 0.0
 var side := 0.0

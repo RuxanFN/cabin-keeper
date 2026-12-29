@@ -13,6 +13,8 @@ const SHAKES := 3
 const NEAR := Vector2(2.5, 6.0)          ## px from a notch that is a perfect cut, and a good one
 const FAR := 15.0                        ## further than this the knife finds nothing to cut
 const EDGE := 0.17                       ## the board's end (build_kitchen.py Kitchen_board), its pieces fall past it
+const GRIP := Vector3(-0.250, 0.010, 0.0)   ## the middle of its handle
+const WRIST := Vector3(-0.75, -0.40, 0.55)   ## and the way your left wrist lies from it, as you see it
 const TOP := 0.020
 const LIP := Vector3(0.0, 0.275, 0.085)  ## where a jug's lip is held over the pot, short of the bail
 const LEAN := 0.20                       ## the board's slope
@@ -379,7 +381,10 @@ func _step_tip(dt: float) -> void:
 				q.node.rotation.y = q.yaw
 		var g := _board.global_transform
 		if jug == "":
-			_arms.reach(_hold_arm, g * Vector3(-0.258, 0.010, 0.0), g.basis.x.normalized(), (g.basis.y + g.basis.z).normalized() * -2.0, g.basis.y)   # its wrist down and to the left, clear of the brushing one
+			var cam := get_viewport().get_camera_3d()
+			if _hold_arm and cam:
+				Hands.hold_board(_hold_arm, g * GRIP, g.basis.x.normalized(), cam.global_basis * WRIST)
+				_arms.straight(_hold_arm)
 			var to := Vector3(hand.x - 0.030, TOP + 0.042 + (_lift + smoothstep(-0.08, -0.15, hand.x)) * 0.030, hand.y + 0.03)
 			_at = _at.lerp(to, 1.0 - exp(-dt * 30.0)) if tip.k > 0.05 else to
 			_arms.reach(_brush, g * _at, g.basis.x.normalized(), g.basis.z.normalized() * 1.1, g.basis.y)

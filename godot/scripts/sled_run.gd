@@ -534,9 +534,12 @@ func sit(p: Node3D) -> void:
 	LookoutBench.pose_seated(_sitter, 0.24, -0.50)
 	p.hands.set_shown(false)
 	for i in 2:
-		var a: Node3D = p.hands._make_arm({"pose": "grip", "r": 0.0085, "at": Vector3(-0.185 if i == 0 else 0.185, 0.50, -0.12), "dir": Vector3(-0.05 if i == 0 else 0.05, 0.42, 1.0), "along": Vector3(1, 0, 0.15 if i == 0 else -0.15), "scale": 0.8}, i == 0)
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "r": 0.0085, "at": Vector3(-0.185 if i == 0 else 0.185, 0.50, -0.12), "dir": Vector3.BACK, "along": Vector3(1, 0, 0.15 if i == 0 else -0.15), "scale": 0.8}, i == 0)
 		if a:
 			sled.add_child(a)
+			var sh := sled.global_transform * (Vector3(0, EYE, SEAT.z) + Hands.SHOULDER * Vector3(-1 if i == 0 else 1, 1, 1))
+			Hands.point(a, sh)
+			FpArm.make(a).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
 			_arms.append(a)
 	Sfx.play("creak_small", sled.global_position, 0.6)
 	_hud.open()
