@@ -23,7 +23,6 @@ Not story or tutorial: someone else is on those. Big weather moments wait for a 
 
 ## New, from playing on 2026-12-28
 - [ ] NEXT: hands wrap round everything they hold, the way they do with the firewood (Christian: "that looks great"): axe, fishing rod, pickaxe, ice pick, shovel, lantern, log, broom and the rest. A mitten fitted to each handle: tight, normal finger length, nothing poking through, the wrist straight (firewood: `mitt_log` in `keeper_arms.py`, `in_hand` in `log_toss.gd`)
-- [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
 
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
