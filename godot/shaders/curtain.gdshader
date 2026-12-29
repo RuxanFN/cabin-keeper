@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
-// The inn curtains: Curtain/CurtainD's flat wool, plus a draught sway. `draught` (-1..1, from CurtainStir) swings the cloth into the
+// The inn curtains: Curtain/CurtainD's flat wool, plus a draught sway. No rim light: it took every lamp near at full strength, so they shone in the dark. `draught` (-1..1, from CurtainStir) swings the cloth into the
 // room; the hem moves most and the rod end not at all, with a slow ripple along the width so it hangs in folds, not as a board.
 uniform vec4 base_color : source_color = vec4(.39, .056, .028, 1.0);
 uniform sampler2D tone : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;   // the clay's creases and lumps (clay_cabin.glb)
@@ -32,6 +32,4 @@ void fragment() {
 	NORMAL_MAP = texture(relief, UV).rgb;
 	ROUGHNESS = .95;
 	SPECULAR = .2;
-	RIM = .3;
-	RIM_TINT = .7;
 }

@@ -291,7 +291,7 @@ func _process(dt: float) -> void:
 			skip_all()
 	view = null
 	marker.visible = false
-	if not (_update_first_night() or _update_wish()):
+	if not (_update_first_night() or _update_ice() or _update_wish()):
 		_update_lessons()
 	helper.show_view(view, marker, get_viewport().get_camera_3d(), dt, not _visible())
 
@@ -389,6 +389,7 @@ func skip_all() -> void:
 	gg.tutReplay = false
 	for L in lessons:
 		gg.learned[L.key] = true
+	gg.learned["ice"] = true
 	lesson = null
 	for k in WISH_KINDS:
 		gg.wishTaught[k] = true
@@ -543,7 +544,7 @@ func _update_wish() -> bool:
 	while w.i < w.steps.size() and w.steps[w.i].done.call():   # one after another: a mug set down again is not un-poured
 		w.i += 1
 	var i: int = w.i
-	_show("wish_" + w.k, String(w.g.data.name).split(" ")[0] + "'s wish", w.steps.map(func(r): return r.merged({"done": func(): return w.steps.find(r) < i}, true)))
+	_show("wish_" + w.k, TutorialSteps.short(w.g.data.name) + "'s wish", w.steps.map(func(r): return r.merged({"done": func(): return w.steps.find(r) < i}, true)))
 	if w.i >= w.steps.size():
 		_finish_wish(true)
 	return true
@@ -564,6 +565,36 @@ func _finish_wish(ok: bool, skip := false) -> void:
 	wish = null
 	if ok:
 		_toast("WISH GRANTED! Look at any guest to see their wishes")
+
+
+func pond() -> Pond:
+	return get_tree().get_first_node_in_group("pond") as Pond
+
+
+## Old Halvard while he is here and awake, else null.
+func halvard() -> Guest:
+	for x in guests.guests:
+		if x.data.key == "fisherman" and x.state in ["sitting", "fed"]:
+			return x
+	return null
+
+
+## The ice-fishing list: from the pick in your hands until he has it back. It makes way for a lesson already up and for the ones that never
+## wait, and rests while only the pick is left to give and he is not here for it.
+func _update_ice() -> bool:
+	var gg := g()
+	if GameState.tut_active() or lesson != null or gg.get("icePick", "") == "" or gg.learned.get("ice", false) or pond() == null:
+		return false
+	if lessons.any(func(L): return L.key in ALWAYS and not gg.learned.get(L.key, false) and _t >= float(snooze.get(L.key, 0.0)) and L.when.call()):
+		return false
+	var rows := TutorialSteps.ice(self)
+	if halvard() == null and gg.icePick == "lent" and rows.slice(0, -1).all(row_done):
+		return false
+	_show("ice", "Ice fishing", rows)
+	if list.all(row_done):   # shown once more, all done, for its last stamp
+		gg.learned["ice"] = true
+		GameState.save_game()
+	return true
 
 
 ## 1.0 updateLessons: each waits until it matters, shows once, and is ticked off by doing it, or quietly after `max` seconds

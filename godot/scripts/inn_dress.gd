@@ -90,7 +90,7 @@ const WINDOWS := [
 ]
 const HEAD_AT := {"w200": 0.19, "w130": 0.065, "w100": 0.065}   ## the lintel's top over the opening, for its snow (build_cabin_clay.py `hi`)
 const WOODPILE_AT := Vector3(-3.78, 0, 4.0)   ## its open side faces +x, along the porch
-const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile * 4 of them show
+const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile of them show
 const STRING_COLS := [0xFFB347, 0xFF7B5C, 0xF7E27C, 0x9FD9A0, 0x8EC5FF]
 const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
 
@@ -519,6 +519,10 @@ func _windows() -> void:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.roughness = 0.1
 	glass.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # the hearth light showed as a glowing orb on every pane from inside
+	for m in meshes(model.find_child("Item_door", true, false)):   # the front door's small pane
+		for i in m.mesh.get_surface_count():
+			if mat_name(m, i) == "DoorGlass":
+				m.set_surface_override_material(i, glass)
 	var shader := load("res://shaders/frost.gdshader") as Shader
 	for w in WINDOWS:
 		var x_axis: bool = w[0] == "x"
@@ -756,7 +760,7 @@ func _outside() -> bool:
 	return Fire.outside_at(p.x, p.z)
 
 
-## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).
+## Real bark logs in the pile: 5 rows of 7 - row, as many showing as you have, N.pile (the rest are hidden by refresh()).
 func _pile_logs() -> void:
 	var i := 0
 	for row in 5:
@@ -968,7 +972,7 @@ func refresh() -> void:
 		g.node.visible = on
 		for b in g.node.find_children("*", "StaticBody3D", true, false):
 			(b as StaticBody3D).collision_layer = 1 if on else 0
-	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)) * 4)
+	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)))
 	for i in _pile.size():
 		_pile[i].visible = i < show
 
@@ -976,7 +980,7 @@ func refresh() -> void:
 ## The check of the cabin's outside (build_cabin_clay.py): its own colours are there, the wide window fills its hole, and
 ## the woodpile stands clear of the glass. "" or what is wrong.
 static func check_outside(cabin: Node) -> String:
-	var need := {"Cabin_porch": ["Timber", "TrimGreen", "DeckA", "RoofA"], "Cabin_shell": ["Snow", "TrimGreen"], "Item_door": ["DoorGreen", "DoorGlow"]}
+	var need := {"Cabin_porch": ["Timber", "TrimGreen", "DeckA", "RoofA"], "Cabin_shell": ["Snow", "TrimGreen"], "Item_door": ["DoorGreen", "DoorGlass"]}
 	for piece in need:
 		var node := cabin.find_child(piece, true, false)
 		if node == null:

@@ -18,6 +18,7 @@ const SAY := 3.2
 const ROW := 18
 const FRAME := Vector2(64, 54)
 const RIGHT := 8        ## off the screen's right edge
+static var bottom := 0.0   ## px down the screen the slip reaches, 0 while it is not there (hud_guest_card.gd keeps below it)
 const Y := 10
 const ARROW := 24
 const TICKED := Color("#9E7E62")
@@ -240,6 +241,7 @@ func _scroll() -> float:
 func _place() -> void:
 	if _v == null:
 		_slip.visible = false
+		bottom = 0.0
 		_over.visible = false
 		return
 	var k := _k()
@@ -250,6 +252,7 @@ func _place() -> void:
 	_slip.position = Vector2(x, Y + (1 if _st >= 0.0 and _hit and _st < PERK + DAB * (HIT + 0.09) else 0)) * k   # the paper gives under the paw
 	_slip.size = sz * k
 	_over.position = _slip.position
+	bottom = _slip.global_position.y + _slip.size.y
 	_slip.queue_redraw()
 	_over.queue_redraw()
 

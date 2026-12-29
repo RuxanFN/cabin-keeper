@@ -690,6 +690,7 @@ func _clay_rock(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("rock_tex", ROCK_TEX)
 	m.set_shader_parameter("rock_n", ROCK_N)
 	m.set_shader_parameter("lift", 0.72)
+	m.set_shader_parameter("peak_tex", load(PEAK_MAPS % "hill"))   # and the other mountains' rock, seen from afar
 
 
 ## Every surface under `root` on the vista shader (its own light haze, drawn after the night fog), keeping colour and glow.
@@ -1209,7 +1210,12 @@ func shot_list() -> Array:
 			var s: Vector3 = path[[70, 95, 150][i]] + tangent([140.0, 190.0, 300.0][i]).cross(up) * [9.0, -9.0, 9.0][i]
 			add.call("snow%d" % i, s + up * 1.7, s + Vector3([1, -1, 0][i], 0, [1, 1, 1][i]) * 14.0)
 		add.call("mine", Vector3(-185, 34, 480), Vector3(-300, 60, 540))
+		add.call("great", Vector3(330, 45, 610), Vector3(470, 105, 643))   # the falls' mountain, from the upland and from its pool
+		add.call("pool", Vector3(372, 40, 655), Vector3(470, 90, 643))
 		add.call("high", Vector3(60, 180, 250), Vector3(500, 120, 560))
+		var only := OS.get_environment("RANGES")   # `RANGES=falls,great`: only those
+		if only != "":
+			out = out.filter(func(o): return Array(only.split(",")).any(func(k): return String(o[0]).begins_with("g_" + k)))
 		return out
 	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
 		var pl := get_node_or_null("PeakLife") as PeakLife

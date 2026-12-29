@@ -64,6 +64,9 @@ func _ready() -> void:
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
+	if OS.get_environment("QA_WARM") != "":   # dev: pictures past the dark first night, the fire lit
+		GameState.g["tutDone"] = true
+		$Inn/Fire.set_fire(70.0)
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)

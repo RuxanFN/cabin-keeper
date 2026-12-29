@@ -521,7 +521,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	measure_clear()
 	var f: float = clear_area[area]
 	if f - f0 > 0.001:
-		bar.bump(f - f0)
+		bar.bump()
 		_bite_t = Time.get_ticks_msec() / 1000.0
 	var ms := _milestones()
 	var n: Dictionary = GameState.n
@@ -530,13 +530,12 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	var q := 4 if f >= ALL_CLEAR else int(floor(f * 4.0))
 	if q > int(ms[area]) and q < 4:
 		ms[area] = q   # a quarter, half, three quarters of this section
-		_note("%s (%s %d%% clear)" % [["", "A quarter clear", "Halfway there", "Nearly done"][q], area.capitalize(), roundi(f * 100.0)])
-		bar.bump(0.0, ["", "A quarter clear", "Halfway there", "Nearly done"][q])
+		bar.bump()
 	if q == 4 and int(ms[area]) < 4:
 		ms[area] = 4   # this section is done
 		_coins(2)
-		_note("The %s is clear. (100%%)" % area)
-		bar.bump(0.0, area.capitalize() + " clear!")
+		_note("The %s is clear." % area)
+		bar.bump()
 		for k in cells:
 			if k.area == area:
 				_fill(k, "lv", SNOW_BARE)   # the last specks go with it
@@ -549,7 +548,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		var first: bool = not n.get("clearPaid", false)
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
-		bar.bump(0.0, "All clear")
+		bar.bump()
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
 		Quests.event("clear")
 		_all_clear_fx()

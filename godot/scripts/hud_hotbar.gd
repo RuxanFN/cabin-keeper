@@ -4,7 +4,7 @@ extends VBoxContainer
 ## how many on the other; the picked one's name hangs centred under it, so the squares stay evenly spaced. The first
 ## square is empty hands. With Biscuit in your arms there is only her.
 
-const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
+const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "icepick": "it_pick", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
 	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl", "guitar": "it_guitar",
 	"broom": "it_broom", "shopbasket": "basket"}

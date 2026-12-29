@@ -32,6 +32,8 @@ var rack_rod: Array[Node3D] = []
 var bucket: Node3D
 var bucket_in: Node3D
 var fishing: Fishing
+var ice: PondIce
+var wet: Array[Node3D] = []   ## the water and what is in it: only there once the ice is broken (pond_ice.gd)
 var sky: NightSky
 var _t := 0.0
 var _bob_amp := 0.0
@@ -48,7 +50,11 @@ func _ready() -> void:
 	add_to_group("pond")
 	_ring_data = PackedVector4Array([Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0)])
 	_build_ice()
+	var dry := get_children()
 	_build_water()
+	for c in get_children():
+		if c not in dry and c is MeshInstance3D and c.material_override:   # not the two stones: those stand frozen in
+			wet.append(c)
 	_build_shore()
 	_build_dock()
 	_build_rack()
@@ -57,6 +63,8 @@ func _ready() -> void:
 	_colliders()
 	fishing = Fishing.new(self)
 	add_child(fishing)
+	ice = PondIce.new(self)
+	add_child(ice)
 	sync_pail()
 
 
@@ -68,6 +76,8 @@ func _exit_tree() -> void:
 
 ## A named node from a synced 1.0 model file (1.0 pondClone / extraClone), its own transform cleared.
 func clone(file: String, name: String) -> Node3D:
+	if Hands.clay_file(name) != "":
+		return Hands.clone_item(name)
 	if not _libs.has(file):
 		_libs[file] = (load("res://assets/models/%s.gltf" % file) as PackedScene).instantiate()
 	var src: Node3D = _libs[file].find_child(name, true, false)
@@ -308,23 +318,15 @@ func _build_dock() -> void:
 	d.position = Vector3(DOCK_X, 0, DOCK0)
 	d.name = "Dock"
 	add_child(d)
-	var old := d.find_child("DockLantern", true, false) as Node3D   # Kevin's lantern on the post's hook, for the one baked into the dock
-	if old:
-		old.visible = false
-		var cap := d.find_child("LampSnow", true, false) as Node3D   # the old lid's snow: it would sit inside this one
-		if cap:
-			cap.visible = false
-		var own := Hands.clone_item("Item_lantern")
-		own.position = Vector3(0.33, 1.10, -1.795)
-		own.scale = Vector3.ONE * 0.82
-		old.get_parent().add_child(own)
-		Hands.glow_lantern(own, 1.8)
-		var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
-		var glow := d.find_child("DockLamp", true, false) as Node3D
-		if glow:
-			glow.reparent(sw.get_parent())   # its light swings with it
-	var l := d.find_child("DockLamp", true, false)
+	var own := Hands.clone_item("Item_lantern")   # the same storm lantern you carry, on the pole's hook
+	own.position = Vector3(0.33, 1.10, -1.795)
+	own.scale = Vector3.ONE * 0.82
+	d.add_child(own)
+	Hands.glow_lantern(own, 1.8)
+	var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
+	var l := d.find_child("DockLamp", true, false) as Node3D
 	if l:
+		l.reparent(sw.get_parent())   # its light swings with it
 		lamp = OmniLight3D.new()
 		lamp.light_color = Color("FFB566")
 		lamp.light_energy = 3.2 * NightSky.I2E
@@ -339,9 +341,8 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	var rk := clone("extras", "Pond_rack")
 	if rk == null:
 		return
-	var stand := rk.find_child("RackRod", true, false) as Node3D   # the old rod's meshes go, the clay one leans where they did
-	for m in stand.get_children():
-		m.free()
+	var stand := rk.find_child("RackRod", true, false) as Node3D
+	stand.quaternion = Quaternion(-0.1318, -0.6298, -0.1095, 0.7576).normalized()   # leaning between the pegs, its reel to the front
 	stand.add_child(Hands.clone_item("Item_rod"))
 	rack_rod.append(stand)
 	rk.position = Vector3(DOCK_X + 0.95, -0.07, DOCK0 + 0.35)   # the snow lies 6 cm below the yard's zero here
@@ -356,7 +357,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 		GameState.n["sel"] = "rod"
 		GameState.n["handsFree"] = false
 		GameState.save_game()
-		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."))
+		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water." if is_open() else "Ada's old rod, still strung. Now if only the pond weren't frozen over."))
 
 
 func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
@@ -568,6 +569,11 @@ func _box(x0: float, x1: float, z0: float, z1: float) -> void:
 
 # ---------------------------------------------------------------- the water and the brazier, every frame
 
+## Broken open yet? The valley's lake always is (lake_pond.gd).
+func is_open() -> bool:
+	return PondIce.open()
+
+
 ## A ring on the water (a fish rising, a bite, a bubble): the oldest of the six slots is reused (1.0 pondRing).
 func ring(x: float, z: float, amp := 1.0) -> void:
 	_ring_data[_rings % 6] = Vector4(x, z, _t, amp)
@@ -599,11 +605,12 @@ func _process(dt: float) -> void:
 		water_mat.set_shader_parameter("uLamp", to_local(lamp.global_position))
 	water_mat.set_shader_parameter("uBrz", Vector3(BRAZIER_AT.x, 1.0, BRAZIER_AT.y))
 	_sky_uniforms()
-	if randf() < dt * 0.25:   # a bubble rising now and then
+	var wet_now := is_open()
+	if wet_now and randf() < dt * 0.25:   # a bubble rising now and then
 		var a := randf() * 6.0
 		var r := sqrt(randf()) * 0.75
 		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 0.18 + randf() * 0.12)
-	if not (fi and fi.on) and randf() < dt * 0.07:   # now and then a fish breaks the surface
+	if wet_now and not (fi and fi.on) and randf() < dt * 0.07:   # now and then a fish breaks the surface
 		var a := randf() * 6.0
 		var r := randf() * 0.7
 		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 1.0)
@@ -614,7 +621,7 @@ func _process(dt: float) -> void:
 		var rr := 0.25 + i * 0.2
 		s.position = Vector3(HOLE.x + cos(_shadow_ang[i]) * rr, -0.019, HOLE.y + sin(_shadow_ang[i]) * rr)
 		s.rotation.y = -(-_shadow_ang[i] - PI / 2.0)
-		s.visible = not reeled
+		s.visible = wet_now and not reeled
 	for c in get_children():
 		if c.has_meta("float"):
 			c.position.y = sin(_t * 1.4 + float(c.get_meta("float"))) * 0.006 - 0.0

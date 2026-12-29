@@ -441,7 +441,7 @@ func spots() -> Dictionary:
 	var fire := float(n.get("fire", 70.0))
 	return {
 		"rug": {"p": Vector3(-.2, 0, -1.25), "pose": "sleep", "face": .6, "w": 3.0 if fire > 30.0 else 0.0},
-		"bed": {"p": Vector3(3.25, .62, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
+		"bed": {"p": Vector3(3.25, .565, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
 		"window": {"p": Vector3(-3.87, 1.01, .35), "approach": Vector3(-3.2, 0, .35), "pose": "sit", "face": PI / 2.0, "w": 1.3},
 		"tree": {"p": Vector3(2.4, 0, 1.9), "pose": "sit", "face": -.75, "w": 1.3},
 		"rocker": {"p": Vector3(-1.8, .5, -.7), "approach": Vector3(-1.2, 0, 0), "pose": "sleep", "face": fire_face(-1.8, -.7), "w": .8},
@@ -1593,8 +1593,12 @@ func _let_go() -> void:
 
 # ---------------------------------------------------------------- frame
 
+const AWAY := 120.0   ## m: with the keeper this far off she stays as she is, nobody can see her
+
 func _process(dt: float) -> void:
 	_clock += dt
+	if not carried and _arms.is_empty() and _player() and _player().global_position.distance_squared_to(global_position) > AWAY * AWAY:
+		return   # her brain and her routes were 0.5 ms a frame, and 17 at once now and then, with you in town
 	var playing := not GameState.ui_open and Engine.get_physics_frames() > 3   # the floor grid needs the colliders in
 	_shadow.visible = not carried
 	if carried:

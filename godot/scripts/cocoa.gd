@@ -592,7 +592,6 @@ func give_blanket(g) -> bool:
 	if not _n().get("blanket") or not g.receive("blanket"):
 		return false
 	_n()["blanket"] = false
-	GuestQuilt.wrap(g)
 	g.say(BLANKET_LINES.pick_random())
 	return true
 

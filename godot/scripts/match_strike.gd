@@ -7,9 +7,8 @@ extends Node3D
 const PINCH := Vector3(-0.015, -0.031, -0.0105)
 const STICK := Vector3(-0.85, -0.35, -0.4)
 const SWING := 0.45    ## s from the stroke to the lit match in front of you
-const ARM_DRAW := Vector3(0.1, -0.2, 1.0)     ## the way the right forearm runs as the match is struck, ...
-const ARM_SHOW := Vector3(0.85, -0.1, 0.5)    ## ... burns, ...
-const ARM_REACH := Vector3(0.85, -0.35, 0.25)   ## ... and is held to the wood
+const HELD := Vector3(-0.5, 0.0, 0.2)         ## how the match is turned, and ...
+const ARM := Vector3(0.8, -0.35, 0.5)         ## ... the way the right forearm runs: the same from the box to the log, or the arm spun round (Christian, 2026-12-28)
 const CLAMP := Vector3(-0.012, -0.0158, -0.009)
 
 signal caught   ## the log has taken
@@ -77,21 +76,18 @@ func _process(dt: float) -> void:
 	_t += dt
 	var box := BOX_LOW.lerp(BOX_AT, _on(0.0, UP)).lerp(BOX_LOW, _on(LOOK - 0.25, LOOK + 0.25))
 	_box.transform = Transform3D(Basis.from_euler(Vector3(0.55, 0.35, 0.0)).scaled(Vector3.ONE * K), box)
-	# the match lies its head on the near side of the box, runs along it, and swings up burning
-	var lean := Basis.from_euler(Vector3(-0.35, 0.0, 0.75))
+	# the match lies its head on the near side of the box, runs along it, and comes up burning
+	var lean := Basis.from_euler(HELD)
 	var side := _box.transform * Vector3(-0.012, 0.015, 0.037)   # clear of the fingers on its other end
 	var end := _box.transform * Vector3(0.066, 0.015, 0.037)
 	var head := side.lerp(end, _on(DRAW, FLARE))
 	var at := M_LOW.lerp(head - lean * Vector3(0, 0.122 * K, 0), _on(0.05, DRAW - 0.05))
 	var show_ := Vector3(0.05, -0.12, -0.4)
 	var tip := (to.call() as Transform3D).origin
-	var up := Basis.from_euler(Vector3(-0.5, 0.0, 0.2))
-	var reach := Basis.from_euler(Vector3(-1.05, 0.0, 0.15))
 	at = at.lerp(show_, _on(FLARE, FLARE + SWING))
-	at = at.lerp(tip - reach * Vector3(0, 0.12 * K, 0), _on(LOOK, OUT))
+	at = at.lerp(tip - lean * Vector3(0, 0.12 * K, 0), _on(LOOK, OUT))
 	at = at.lerp(M_LOW, _on(LIT, END))
-	var q := Quaternion(lean).slerp(Quaternion(up), _on(FLARE, FLARE + SWING)).slerp(Quaternion(reach), _on(LOOK, OUT))
-	_match.transform = Transform3D(Basis(q).scaled(Vector3.ONE * K), at)
+	_match.transform = Transform3D(lean.scaled(Vector3.ONE * K), at)
 	if _said == 0 and _t >= DRAW:
 		_said = 1
 		Sfx.play("match_strike")
@@ -110,12 +106,10 @@ func _process(dt: float) -> void:
 	# the left hand has the box by its end, from below left: its fingers point along it, a little away from you
 	var flat := _box.basis.orthonormalized() * Basis(Vector3.UP, -PI / 2.0 + 0.55)
 	_put(_al, flat, _box.transform * Vector3(-0.058, 0.015, 0.0), CLAMP * Vector3(-1, 1, 1))
-	# the right pinches the match near its foot, its forearm as near to `arm` as the stick's slant in the mitten lets it. Not to the shoulder itself: the lit
-	# match points straight away from there, and the hand spun round it
-	var arm := ARM_DRAW.lerp(ARM_SHOW, _on(FLARE, FLARE + SWING)).lerp(ARM_REACH, _on(LOOK, OUT))
+	# the right pinches the match near its foot, its forearm as near to ARM as the stick's slant in the mitten lets it
 	var stick := _match.basis.y.normalized()
 	var foot := _match.transform * Vector3(0, 0.02, 0)
-	_put(_ar, _frame(stick, arm) * _frame(STICK, Vector3.BACK).inverse(), foot, PINCH)
+	_put(_ar, _frame(stick, ARM) * _frame(STICK, Vector3.BACK).inverse(), foot, PINCH)
 	hands.sleeve(_al)
 	hands.sleeve(_ar)
 	if _t >= END:

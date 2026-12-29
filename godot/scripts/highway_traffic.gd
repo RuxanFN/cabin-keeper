@@ -53,7 +53,7 @@ func _ready() -> void:
 	clay.shader = CLAY
 	clay.render_priority = MountainHighway.PRIORITY
 	clay.set_shader_parameter("haze_k", 0.0)
-	clay.set_shader_parameter("turned", MountainHighway.TURNED)
+	clay.set_shader_parameter("turned", 0.42)   # light on the sides in their own shade: black specks from the town without it
 	var box := AABB(line[0], Vector3.ZERO)
 	for p in line:
 		box = box.expand(p)

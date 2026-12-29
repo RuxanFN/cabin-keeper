@@ -2,12 +2,11 @@ class_name LookoutBench
 extends Node3D
 ## The lookout's benches on the mountain road (build_road.py PropAt_bench_*, Road_bench in build_roadside.py) as a place to
 ## stop: park, get out, E on a bench sits you down facing the valley. The view eases over the frozen lake, the HUD fades,
-## a few soft wind-chime notes and a gust play, and your mittens hold the thermos cup (thermos.glb, build_thermos.py) with
+## a few soft wind-chime notes and a gust play, and your mittens hold the thermos cup (blender/build_clay_props.py tools) with
 ## steam curling off it; the thermos stands on the seat beside you. Sit SKETCH_AFTER seconds and once a night the keeper
 ## pencils a note and a little sketch of the valley into the notebook's Notes (`nbNotes` entry with `sketch`, drawn by
 ## `sketch()`). E or walking gets you up. mountain_road.gd adds this in prepare_zone; everything here is in zone space.
 
-const THERMOS := preload("res://assets/models/thermos.glb")
 const SEAT := Vector3(0.12, 0.0, 0.03)     ## bench-local: where the keeper sits (its feet), a little right of the middle
 const SEAT_TOP := 0.55                     ## bench-local y of the snow on the seat
 const EYE := 1.27                          ## seated eye over the ground
@@ -19,7 +18,6 @@ const THIGH := 0.3                         ## as car_cockpit.gd: hip to knee, kn
 const SHIN := 0.34
 
 static var seated := false                 ## the keeper is on a bench now (the cup is in their mittens)
-static var _flask_src: Node3D
 
 var benches: Array = []                    ## zone-space transforms
 var sat_for := 0.0
@@ -39,7 +37,7 @@ func _init(xfs: Array = []) -> void:
 func _ready() -> void:
 	for i in benches.size():
 		var xf: Transform3D = benches[i]
-		var f := _flask("Item_thermos")
+		var f := Hands.clone_item("Item_thermos")
 		if f:
 			f.transform = xf * Transform3D(Basis(Vector3.UP, 0.6), FLASK_AT)
 			add_child(f)
@@ -62,16 +60,6 @@ func _exit_tree() -> void:
 		stand()
 	if Hands.carried.get("thermos", {}).get("build") == Callable(self, "_build_cup"):
 		Hands.carried.erase("thermos")
-	if _flask_src:   # a static Node left at quit crashed the exit
-		_flask_src.free()
-		_flask_src = null
-
-
-static func _flask(part: String) -> Node3D:
-	if _flask_src == null:
-		_flask_src = THERMOS.instantiate()
-	var n := _flask_src.find_child(part, false, false)
-	return n.duplicate() as Node3D if n else null
 
 
 func _use(p: Node3D, i: int) -> void:
@@ -209,7 +197,7 @@ static func pose_seated(sitter: KeeperBody, seat: float, ahead: float) -> void:
 
 func _build_cup(hands: Hands) -> Node3D:
 	var g := Node3D.new()
-	var o := _flask("Item_thermoscup")
+	var o := Hands.clone_item("Item_thermoscup")
 	if o == null:
 		return null
 	o.scale = Vector3.ONE * 1.35

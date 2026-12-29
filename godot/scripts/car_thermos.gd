@@ -2,12 +2,11 @@ class_name CarThermos
 extends Node3D
 ## The cocoa thermos in the keeper's car (Kevin's pick, 2026-12-13). Get in holding a mug of hot cocoa (cocoa.gd `n.cup`) and
 ## it goes into the thermos: SIPS_PER_MUG sips, up to MAX, kept in `GameState.g.thermos` from scene to scene and night to
-## night. The flask (thermos.glb `Item_thermos`, build_thermos.py) stands in the right cup well and its cup (`Item_thermoscup`)
+## night. The flask (`Item_thermos`, blender/build_clay_props.py tools) stands in the right cup well and its cup (`Item_thermoscup`)
 ## in the left (car_cabin.py `CupSpotR` / `CupSpotL`), cocoa showing in it while there is any. Left click while driving: the
 ## right mitten lets go of the wheel, takes the cup, lifts it to your face, tips it, and sets it back (car_cockpit.gd `_grip`
 ## blends the arm with `arm_pose`). Each sip warms the keeper (`n.body`) and keeps them cosy a while (`n.cozy`).
 
-const THERMOS := preload("res://assets/models/thermos.glb")
 const MAX := 6
 const SIPS_PER_MUG := 4
 const CUP_K := 0.78                ## the cup is a little wider than the well: drawn smaller
@@ -42,10 +41,10 @@ static func sips() -> int:
 func _ready() -> void:
 	car = get_parent()
 	var model: Node3D = car.get_node("Model")
-	var src := THERMOS.instantiate()   # the model's own root stays at this node's origin: its two items are placed in car space
-	add_child(src)
-	cup = src.get_node("Item_thermoscup")
-	flask = src.get_node("Item_thermos")
+	cup = Hands.clone_item("Item_thermoscup")
+	flask = Hands.clone_item("Item_thermos")
+	add_child(cup)
+	add_child(flask)
 	var l: Node3D = model.find_child("CupSpotL")
 	var r: Node3D = model.find_child("CupSpotR")
 	var inv := car.global_transform.affine_inverse()

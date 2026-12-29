@@ -396,8 +396,64 @@ static func warm(look: Dictionary) -> void:
 	g.free()
 
 
+## A townsperson under `under`: one built ahead on a thread if there is one (`make_ahead`), else built now, which is 10 ms, a dropped frame.
+static func come(who: Dictionary, under: Node) -> Guest:
+	var k := str(who.look)
+	var g: Guest = _ahead.get(k)
+	if g:
+		_ahead.erase(k)
+		g.data = who
+		under.add_child(g)
+	else:
+		g = Guest.new()
+		g.data = who
+		under.add_child(g)
+		g.build(true)
+	return g
+
+
+static var _ahead := {}      ## str(look) -> a Guest, built and off the tree
+static var _ahead_job := -1
+static var _ahead_new := []  ## what the job hands over: [key, Guest]
+
+## Call it now and then: keeps one of each look built, one at a time on a thread of its own. Not headless: its renderer has only the one.
+static func make_ahead(looks: Array) -> void:
+	if not warmed or DisplayServer.get_name() == "headless":
+		return
+	if _ahead_job != -1:
+		if not Job.done(_ahead_job):
+			return
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+		for e in _ahead_new:
+			_ahead[e[0]] = e[1]
+		_ahead_new = []
+	for look in looks:
+		var k := str(look)
+		if not _ahead.has(k):
+			var out := _ahead_new
+			_ahead_job = Job.start(func() -> void:
+				var g := Guest.new()
+				g.data = {"look": look}
+				g.build(true)
+				out.append([k, g]))
+			return
+
+
 ## Free the kept bare bodies (TownLife leaving with its town).
 static func drop_bare() -> void:
+	if _ahead_job != -1:
+		while not Job.done(_ahead_job):   # as in TownLife.stop
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+	for e in _ahead_new:
+		e[1].free()
+	_ahead_new = []
+	for g in _ahead.values():
+		g.free()
+	_ahead.clear()
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
@@ -498,6 +554,8 @@ func _gaiter() -> Gait:
 func _process(_dt: float) -> void:
 	if gaiter and gaiter.fresh and not gaiter.in_physics:
 		gaiter.plant()
+	if shawl:
+		GuestQuilt.follow(self)
 
 
 func _physics_process(_dt: float) -> void:

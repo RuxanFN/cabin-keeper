@@ -16,7 +16,8 @@ func _process(dt: float) -> void:
 		_a = 0.0
 		await RenderingServer.frame_post_draw
 		var im := get_viewport().get_texture().get_image()
-		im.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+		if "big" not in OS.get_cmdline_user_args():
+			im.resize(640, 360, Image.INTERPOLATE_BILINEAR)
 		im.save_jpg(dir.path_join("b%03d.jpg" % _n))
 		_n += 1
 

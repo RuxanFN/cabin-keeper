@@ -7,25 +7,17 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
 ## New, from playing on 2026-12-28
-- [ ] Biscuit doesn't sleep properly in the bed
-- [ ] Radio: remove the white box behind the stations, so it is only the icons and names, and move it closer to the top of the screen
-- [ ] Skip the taxi ride: when you open the taxi door, the camera looks up at the sky, it goes black, and it cuts to you arriving at the cabin
-- [ ] The taxi is really jittery when it drives
-- [ ] The log holder shows how many logs you actually have
-- [ ] See through the window in the cabin's front door
-- [ ] The "Mountain Inn" sign and the "Inn" sign in front of the cabin say "Ada's Cabin"
+- [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
 
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
 
 - [ ] **Cabin, built in:** loft, upgraded windows, fireplace log holders (firedogs), record shelf
-- [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle, chopping board, knife
+- [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle
 - [ ] **Cabin, small things:** visitors' gift shelf, corkboard, hanging herbs, plaque, open/closed sign, supply crates, garland, candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
-- [ ] **Driveway:** sign, markers, stones
-- [ ] **Pond:** dock, reeds, stump, brazier, drying rack
-- [ ] **Things you hold:** axe, shovel, broom, fish bucket, thermos, notebook, town map
+- [ ] **Things you hold:** axe, shovel (both Kevin's own painted models), notebook, town map
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
 
 ## Unclear, ask Christian

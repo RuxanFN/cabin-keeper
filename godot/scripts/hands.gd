@@ -44,13 +44,14 @@ const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) 
                                   ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
-const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "pick": "Pickaxe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "pick": "Pickaxe", "icepick": "Ice pick", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
 	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
 	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.4, "wrist": 0.25},
 	"pick": {"part": "PickClay", "grip": Vector3(0, 0.0, 0)},      # the miners' pick (mining.gd): one mesh, so the grip is given
+	"icepick": {"part": "IcePick", "grip": Vector3(0, 0.0, 0)},    # Old Halvard's (pond_ice.gd), held the same way
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
 	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
 	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood
@@ -59,6 +60,7 @@ const SEATS_FP := {
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
 const OWN := ["Item_axe", "Item_shovel", "Item_journal", "Decor_catbed"]
 
+const SWUNG := ["axe", "pick", "icepick"]
 const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
 const LAMP_THROW := 0.55   ## m its light moves for a lantern swung level
 const LAMP_LAYER := 1 << 16   ## the lanterns render here: the light inside one skips it (`lamp_light`), or its own metal burns out white
@@ -252,6 +254,11 @@ const CLAY := {
 	"wood": ["Item_log", "Item_birchlog", "Item_split", "Item_birchsplit", "Item_firewood", "Item_stump"],
 	"lamps": ["Item_lantern", "Drive_lantern"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
+	"tools": ["Item_broom", "Item_fishbucket", "Item_thermos", "Item_thermoscup"],
+	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
+	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
+	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
+	"ice": ["Item_icepick", "Ice_shard1", "Ice_shard2", "Ice_shard3"],
 }
 
 
@@ -323,6 +330,8 @@ func inv_items() -> Array:
 		a.append("axe")
 	if g.get("hasPick"):   # lent at the mine (crystal_mine.gd)
 		a.append("pick")
+	if g.get("icePick") == "lent":
+		a.append("icepick")
 	if g.get("hasShovel"):
 		a.append("shovel")
 	if g.get("hasRod"):
@@ -667,7 +676,7 @@ func _follow_world(p: Node3D, out: bool) -> void:
 
 
 func _animate(key: String) -> void:
-	if key in ["axe", "pick"]:   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
+	if key in SWUNG:   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
 		if axe_pose.has("left"):   # felling: it comes round with the arms, never on its own
 			_axe_turn = AXE_TURN * (1.0 - float(axe_pose.left))
@@ -793,6 +802,18 @@ func _build(key: String) -> Node3D:
 			pk.scale = Vector3.ONE * 0.74
 			pk.position = Vector3(0, -0.12, 0)
 			pivot.add_child(pk)
+			g.position = Vector3(0, -0.02, 0.02)
+			pivot.rotation.x = 0.35
+		"icepick":
+			var pivot := Node3D.new()
+			pivot.name = "pivot"
+			g.add_child(pivot)
+			var ip := clone_item("Item_icepick")
+			if ip == null:
+				return null
+			ip.scale = Vector3.ONE * 0.76
+			ip.position = Vector3(0, -0.12, 0)
+			pivot.add_child(ip)
 			g.position = Vector3(0, -0.02, 0.02)
 			pivot.rotation.x = 0.35
 		"shovel":
@@ -925,7 +946,7 @@ func _dress(g: Node3D, key: String) -> void:
 		var at: Vector3 = spec.at
 		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
 			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}, "joints": FpArm.make(arm)}
-		if key in ["axe", "pick"]:   # the second hand, only on the handle for a felling swing
+		if key in SWUNG:   # the second hand, only on the handle for a felling swing
 			var second := _make_arm(spec, true)
 			second.visible = false
 			host.add_child(second)
@@ -1294,7 +1315,7 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	var fd := (elbow - hand).normalized()
 	var fix := 0.0   # 1: the forearm runs the way FORE_* says
 	var fixed := Vector3.ZERO
-	var axe := held_key in ["axe", "pick"]
+	var axe := held_key in SWUNG
 	var fishing := held_key == "rod"
 	var two: float = smoothstep(0.0, 1.0, float(axe_pose.get("left", 0.0)))   # both hands on it: a felling swing
 	var over: bool = axe_pose.get("over", false)

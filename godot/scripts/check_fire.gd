@@ -41,6 +41,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	o[1].interact(player)
 	if not n.log or int(n.pile) != 1:
 		return "taking a log left log %s, pile %s" % [n.log, n.pile]
+	var shown: int = inn.dress._pile.filter(func(l): return l.visible).size()
+	if shown != 1:
+		return "the woodpile shows %d logs with 1 in it" % shown
 	var block := inn.to_global(Chopping.BLOCK + Vector3(0, 0.1, 1.2))
 	o = _offer(player, block)
 	if o[0] != "E: set the log on the block":

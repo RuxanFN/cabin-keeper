@@ -1232,6 +1232,8 @@ func _perf_town(w: World) -> void:
 		keeper.global_position = w.town.to_global(Vector3(at[0], 1.0, at[1]))
 		keeper.rotation.y = w.town.global_rotation.y + at[2]
 		NightClock.hold = at[3]
+	if OS.has_environment("QA_PITCH"):   # looking up or down, radians
+		get_viewport().get_camera_3d().rotation.x = float(OS.get_environment("QA_PITCH"))
 	await get_tree().create_timer(12.0).timeout
 	for b in get_tree().get_nodes_in_group("townfolk"):
 		var at_b: Vector3 = b.global_position

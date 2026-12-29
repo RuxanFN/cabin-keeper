@@ -523,7 +523,7 @@ const SPECIALS = [
 		"name": "Old Halvard",
 		"role": "Retired sea fisherman",
 		"carry": "bucket",
-		"from": 3,
+		"from": 2,
 		"likes": "chowder",
 		"pref": "warm",
 		"trait": "grumpy",
@@ -543,7 +543,7 @@ const SPECIALS = [
 		},
 		"hello": [
 			[
-				"Forty years at sea, and I retire to a mountain. Tonight I went through the ice on your pond up to the knee.",
+				"Forty years at sea, and I retire to a mountain. Tonight I crossed your pond and went down on one knee. Ice as hard as a pier.",
 				"Chowder. By the fire. And not a word about the knee."
 			],
 			[

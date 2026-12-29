@@ -23,14 +23,10 @@ func to_world(place: String) -> Vector3:
 ## along the middle of a sidewalk instead of on the kerb or brushing walls. Crossing ends stay where they are.
 const LANE := 0.55
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
-	var q := NavigationPathQueryParameters3D.new()
-	q.map = get_world_3d().navigation_map
-	q.start_position = from
-	q.target_position = to
-	q.metadata_flags = NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_TYPES
-	q.path_search_max_polygons = 0   # no cap: round the costly road the search goes through far more than the default 4,096
-	var r := NavigationPathQueryResult3D.new()
-	NavigationServer3D.query_path(q, r)
+	var r := _asked(from, to)
+	if r == null:
+		r = NavigationPathQueryResult3D.new()
+		NavigationServer3D.query_path(_query(from, to), r)
 	var raw := r.get_path()
 	var types := r.get_path_types()
 	var nav := _nav()
@@ -81,6 +77,59 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 		if got > 0.0 and absf(q2.y - p[i].y) < 0.3:
 			out[i] = q2
 	return out
+
+
+func _query(from: Vector3, to: Vector3) -> NavigationPathQueryParameters3D:
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = get_world_3d().navigation_map
+	q.start_position = from
+	q.target_position = to
+	q.metadata_flags = NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_TYPES
+	q.path_search_max_polygons = 0   # no cap: round the costly road the search goes through far more than the default 4,096
+	return q
+
+
+## A route across town takes the navigation server 3 to 5 ms: `ask` has a thread look for it, and `path` from about there finds the answer
+## waiting. True once it is in. Headless it is always in: `path` works it out itself.
+const ASKS := 24
+var _asks: Array = []      ## {from, to, r: the result, in}, the newest last
+var _ask_job := -1
+
+func ask(from: Vector3, to: Vector3) -> bool:
+	if DisplayServer.get_name() == "headless":
+		return true
+	for a in _asks:
+		if a.to.distance_to(to) < 0.05 and a.from.distance_to(from) < 1.0:
+			return a["in"]
+	_asks.append({"from": from, "to": to, "r": NavigationPathQueryResult3D.new(), "in": false, "going": false})
+	if _asks.size() > ASKS and not _asks[0].going:
+		_asks.pop_front()
+	return false
+
+
+func _asked(from: Vector3, to: Vector3) -> NavigationPathQueryResult3D:
+	for a in _asks:
+		if a["in"] and a.to.distance_to(to) < 0.05 and a.from.distance_to(from) < 1.0:
+			_asks.erase(a)
+			return a.r
+	return null
+
+
+func _look_up() -> void:
+	if _ask_job != -1:
+		if not Job.done(_ask_job):
+			return
+		Job.finish(_ask_job)
+		_ask_job = -1
+		for a in _asks:
+			if a.going:
+				a.going = false
+				a["in"] = true
+	for a in _asks:
+		if not a["in"]:
+			a.going = true
+			_ask_job = Job.start(NavigationServer3D.query_path.bind(_query(a.from, a.to), a.r))
+			return
 
 
 func _nav() -> TownNav:
@@ -186,6 +235,8 @@ var events: Array = []     ## the last spawns and frees: {key, what, dist, seen}
 var _folk := {}            ## key -> TownFolk.everyone() entry
 var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h, yaw}
 var _paths := {}           ## "from|to" -> walk path in town space
+var _looks: Array = []     ## everyone's, for Guest.make_ahead
+var _lengths := {}         ## the same -> its length, m
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
 static var _job := -1            ## the Job building them
@@ -202,6 +253,8 @@ func _ready() -> void:
 	add_child(busker)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
+		_looks.append(f.look)
+	_looks.append_array(TownFolk.OUTFITS)
 	NavigationServer3D.map_changed.connect(_map_changed)
 	_warm.call_deferred()
 
@@ -210,6 +263,8 @@ func _ready() -> void:
 func _map_changed(map: RID) -> void:
 	if is_inside_tree() and map == get_world_3d().navigation_map:
 		_paths.clear()
+		_lengths.clear()
+		_asks = _asks.filter(func(a): return a.going)
 
 
 ## Every townsperson's and crowd outfit's body built once, while the town loads hidden (world.gd): spawning one on the street
@@ -260,6 +315,9 @@ static func warm_ahead() -> void:
 
 func _exit_tree() -> void:
 	stop()
+	if _ask_job != -1:
+		Job.finish(_ask_job)
+		_ask_job = -1
 	Guest.drop_bare()
 
 
@@ -300,7 +358,13 @@ static func _length(p: PackedVector3Array) -> float:
 ## Game hours to walk from one place to another at SPEED (TownFolk.where's `walk_hours`), setting off at sky hour `at`: an
 ## hour is NightClock.DAY_HOUR s before the afternoon's open, SECS_PER_HOUR from then on.
 func walk_hours(from: String, to: String, at := NightClock.OPEN_HOUR) -> float:
-	return _length(walk_path(from, to)) / SPEED / (NightClock.DAY_HOUR if at < NightClock.OPEN_HOUR else SECS_PER_HOUR)
+	var k := from + "|" + to
+	var m: float = _lengths.get(k, -1.0)
+	if m < 0.0:   # everyone's timetable asks for this many times a tick
+		m = _length(walk_path(from, to))
+		if _paths.has(k):   # the real walk, not a straight line until the map is in
+			_lengths[k] = m
+	return m / SPEED / (NightClock.DAY_HOUR if at < NightClock.OPEN_HOUR else SECS_PER_HOUR)
 
 
 ## Who is in each home at sky hour `hour`, for the windows and the rooms: house place -> [{key, asleep, doing}]. A house
@@ -380,10 +444,12 @@ func _hidden(p: Vector3, keeper: Node3D) -> bool:
 
 
 func _process(dt: float) -> void:
+	_look_up()
 	_t += dt
 	if _t < TICK:
 		return
 	_t = 0.0
+	Guest.make_ahead(_looks)
 	var keeper := _keeper()
 	if keeper == null or NavigationServer3D.map_get_iteration_id(get_world_3d().navigation_map) == 0:
 		return
@@ -409,7 +475,7 @@ func _process(dt: float) -> void:
 			elif b.global_position.distance_to(want) > REPLACE and (d > HIDE or not _st[key].get("late", false)) and _hidden(b.global_position, keeper) and _hidden(want, keeper):
 				_free(key, "put back")   # the clock ran ahead of them: spawned again below where the timetable says
 				b = null
-			elif _st[key].to != w.place:
+			elif _st[key].to != w.place and ask(b.global_position, to_world(TownFolk.walk_from(w.place))):
 				_go(key, w.place)
 		if b == null and not away and not bodies.has(key):
 			var d := keeper.global_position.distance_to(want)
@@ -426,10 +492,7 @@ func _log(key: String, what: String, at: Vector3) -> void:
 
 func _spawn(key: String, w: Dictionary) -> void:
 	var f: Dictionary = _folk[key]
-	var b := Guest.new()
-	b.data = {"look": f.look, "key": key, "name": f.name, "role": f.role}
-	add_child(b)
-	b.build(true)
+	var b := Guest.come({"look": f.look, "key": key, "name": f.name, "role": f.role}, self)
 	b.remove_from_group("guests")
 	b.add_to_group("townfolk")
 	b.add_to_group("walkers")   # shop doors open for them

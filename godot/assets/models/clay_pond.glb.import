@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bfev45uepvqqv"
-path="res://.godot/imported/broom.glb-6df133b6a021aed713d42693b9a1ca5a.scn"
+uid="uid://dgwrgpbc4r0pt"
+path="res://.godot/imported/clay_pond.glb-fdb8fa23b26c4e226f5e30ce7133c129.scn"
 
 [deps]
 
-source_file="res://assets/models/broom.glb"
-dest_files=["res://.godot/imported/broom.glb-6df133b6a021aed713d42693b9a1ca5a.scn"]
+source_file="res://assets/models/clay_pond.glb"
+dest_files=["res://.godot/imported/clay_pond.glb-fdb8fa23b26c4e226f5e30ce7133c129.scn"]
 
 [params]
 

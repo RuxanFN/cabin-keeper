@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bavp5qkt3lxbr"
-path="res://.godot/imported/thermos.glb-d2a5618073efbcc8c7a6f4602e42113b.scn"
+uid="uid://dlv6gwipvi6pa"
+path="res://.godot/imported/clay_tools.glb-ef898981af1a4a76e26fdb6cf486ec2f.scn"
 
 [deps]
 
-source_file="res://assets/models/thermos.glb"
-dest_files=["res://.godot/imported/thermos.glb-d2a5618073efbcc8c7a6f4602e42113b.scn"]
+source_file="res://assets/models/clay_tools.glb"
+dest_files=["res://.godot/imported/clay_tools.glb-ef898981af1a4a76e26fdb6cf486ec2f.scn"]
 
 [params]
 

@@ -105,7 +105,7 @@ func _states(at: String) -> void:
 	if bar:
 		bar.want = true
 		bar.set_state("porch", 0.62, true)
-		bar.bump(0.08, "")
+		bar.bump()
 	await _snap(at + "hold", 20)
 	if bar:
 		bar.want = false

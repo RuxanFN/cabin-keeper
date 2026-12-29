@@ -14,6 +14,7 @@ varying float v_tone;
 varying vec3 v_pos;
 varying vec3 v_up;
 varying float v_snow;   // how much of this pixel is snow, for light()
+varying float v_bark;   // and how much is bark
 
 float n3(vec3 p) {   // smooth noise, 0..1
 	vec3 i = floor(p);
@@ -53,7 +54,8 @@ void fragment() {
 			shade = mix(shade, 1.0, more);
 		}
 	}
-	c += vec3(0.010, 0.024, 0.017) * (1.0 - lying);   // his darkest needles are so near black that no light shows on them
+	v_bark = smoothstep(0.004, 0.02, c.r - c.g * 1.15) * (1.0 - lying);   // the trunk between foot and crown is trunk_cut.gdshader's: lit any other way here, it shows a seam
+	c += vec3(0.010, 0.024, 0.017) * (1.0 - lying) * (1.0 - v_bark);   // his darkest needles are so near black that no light shows on them
 	v_snow = lying;
 	ALBEDO = mix(c * v_tone, bough_snow(shade), lying);   // his painted snow was pinker than the ground's
 	ROUGHNESS = 0.92;
@@ -65,7 +67,7 @@ void light() {
 	float wrap = clamp((dot(NORMAL, LIGHT) + 0.45) / 1.45, 0.0, 1.0);
 	DIFFUSE_LIGHT += mix(wrap * ATTENUATION * LIGHT_COLOR / PI, snow_light(dot(NORMAL, LIGHT), ATTENUATION, LIGHT_COLOR), v_snow);
 	if (LIGHT_IS_DIRECTIONAL) {   // the sun (or the moon) through the needles: the side turned away from it was a black hole by day
-		float through = 0.30 + 0.55 * pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 4.0);
+		float through = (0.30 + 0.55 * pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 4.0)) * (1.0 - v_bark);
 		DIFFUSE_LIGHT += through * (0.4 + 0.6 * ATTENUATION) * LIGHT_COLOR / PI * mix(vec3(0.75, 1.0, 0.9), vec3(0.6, 0.76, 1.0), v_snow);
 	}
 }
