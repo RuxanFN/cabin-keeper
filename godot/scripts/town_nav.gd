@@ -37,7 +37,7 @@ func _init() -> void:
 	name = "Nav"
 	if ResourceLoader.exists(BAKED):   # loaded on world.gd's worker thread (town.gd _dress)
 		navigation_mesh = load(BAKED)
-		_index()
+		_cells = cells_of(navigation_mesh)
 	var road := NavigationRegion3D.new()
 	road.name = "Road"
 	road.travel_cost = ROAD_COST
@@ -92,17 +92,29 @@ static func _on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vect
 	return e
 
 
-func _index() -> void:
-	var vs := navigation_mesh.get_vertices()
-	for i in navigation_mesh.get_polygon_count():
-		var poly := navigation_mesh.get_polygon(i)
+## walk_point's lookup grid for one navmesh (see _cells).
+static func cells_of(nm: NavigationMesh) -> Dictionary:
+	var cells := {}
+	var vs := nm.get_vertices()
+	for i in nm.get_polygon_count():
+		var poly := nm.get_polygon(i)
 		for k in range(1, poly.size() - 1):
 			var tri := PackedVector3Array([vs[poly[0]], vs[poly[k]], vs[poly[k + 1]]])
 			var lo := tri[0].min(tri[1]).min(tri[2]) - Vector3.ONE * REACH
 			var hi := tri[0].max(tri[1]).max(tri[2]) + Vector3.ONE * REACH
 			for x in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
 				for z in range(floori(lo.z / CELL), floori(hi.z / CELL) + 1):
-					_cells.get_or_add(Vector2i(x, z), PackedVector3Array()).append_array(tri)
+					cells.get_or_add(Vector2i(x, z), PackedVector3Array()).append_array(tri)
+	return cells
+
+
+## Squared distance from `l` (region space) to the nearest ground in `cells`; REACH * REACH when there is none that close.
+static func near_sq(cells: Dictionary, l: Vector3) -> float:
+	var tris: PackedVector3Array = cells.get(Vector2i(floori(l.x / CELL), floori(l.z / CELL)), PackedVector3Array())
+	var best := REACH * REACH
+	for i in range(0, tris.size(), 3):
+		best = minf(best, l.distance_squared_to(_on_triangle(l, tris[i], tris[i + 1], tris[i + 2])))
+	return best
 
 
 ## Bake the streamed-in town (in the tree) and save it to BAKED. `extra`: other zones whose ground joins the town's
