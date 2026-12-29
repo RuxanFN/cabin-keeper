@@ -1,6 +1,6 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
-## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag,lost] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag,lost,tuck] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -708,6 +708,28 @@ func _lost_film() -> void:
 	await wait(6.0)
 	await _snap("lost_10_washed")
 	print("LOST stage %d, kittens %s, clock held %s, lantern %s" % [LostCat.stage(), GameState.g.kittens, GameState.n.clockHeld, GameState.n.lantern])
+
+
+## Into the coat and out of it, over and over, with the lantern lit: once a crash in the renderer (LostCat._layer).
+func _tuck_film() -> void:
+	GameState.g.learned.erase("kitten")
+	await _night(7)
+	var lc := LostCat.inst
+	GameState.n["lost"] = LostCat.Lost.OUT
+	GameState.n["lantern"] = true
+	lc._curl_up()
+	lc.open_door(true)
+	await stand(inn.to_local(lc._shed.to_global(Vector3(-0.05, 0.12, 0.35))), inn.to_local(lc._shed.to_global(LostCat.NEST)), 1.0)
+	await _snap("nest")
+	for i in 15:
+		lc.tuck()
+		await wait(1.6)
+		lc.set_down()
+		await wait(1.6)
+		print("TUCK %d, stage %d" % [i, LostCat.stage()])
+		GameState.n["lost"] = LostCat.Lost.OUT
+		lc._curl_up()
+		await wait(0.3)
 
 
 func _snap(nm: String) -> void:

@@ -28,7 +28,7 @@ const CRADLE := [
 	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2), "elbow": Vector3(-.8, -.8, .1)},   # the left is under her chest
 ]
 const CRADLE_SCALE := 1.5
-const PERCH_AT := Vector3(-.31, -.28, -.11)   ## up on your left shoulder, from your eyes, her nose the way you face
+const PERCH_AT := Vector3(-.36, -.30, -.06)   ## up on your left shoulder, from your eyes, her nose the way you face
 const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 const HOLD := .75      ## ... then the bar fills and she is lifted
 const FIND_LINES := [   ## what she lays at your feet, what it is good for, its model (Gift_*), and what you pick up (cat_gifts.gd)

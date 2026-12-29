@@ -26,8 +26,8 @@ const SHOTS := [
 	["cat_spot_sill_side.png", "sill", "sleep", "", Vector3(.75, .15, -.6), Vector3(0, .05, 0)],
 	["cat_spot_quilts.png", "quilts", "sleep", "", Vector3(-.5, .6, -1.0), Vector3(0, .05, 0)],
 	["cat_spot_quilts_side.png", "quilts", "sleep", "", Vector3(-.8, .15, -.6), Vector3(0, .05, 0)],
-	["cat_gift_mouth.png", Vector3(.6, 0, .5), "stand", "gift", Vector3(.75, .34, -.42), Vector3(.12, .30, -.06)],
-	["cat_gift_down.png", Vector3(.6, 0, .5), "sit", "laid", Vector3(.75, .45, -.45), Vector3(.22, .08, -.15)],
+	["cat_gift_mouth.png", Vector3(.6, 0, .5), "stand", "gift", Vector3(.75, .34, .40), Vector3(.15, .28, 0)],
+	["cat_gift_down.png", Vector3(.6, 0, .5), "sit", "laid", Vector3(1.05, .5, .5), Vector3(.22, .12, 0)],
 	["cat_dish.png", Vector3(-3.87, 1.01, .35), "sit", "dish", Vector3(.75, .5, .75), Vector3(.05, .08, .4)],
 	["cat_dish_top.png", Vector3(-3.87, 1.01, .35), "sit", "dish", Vector3(.3, .42, .5), Vector3(.01, .02, .45)],
 	["cat_shoulder.png", Vector3(.6, 0, .5), "loaf", "shoulder", Vector3(-.02, 0, 0), Vector3.ZERO],   # as carried: the pitch you look at
@@ -136,6 +136,7 @@ func _ready() -> void:
 		else:
 			cat._bar.visible = false
 		if s[3] in ["carry", "shoulder"]:
+			player.cam.make_current()
 			cat.pick_up()
 		if s[3] == "shoulder":
 			cat.perch()
@@ -174,7 +175,10 @@ func _ready() -> void:
 				await get_tree().process_frame
 		else:
 			cam.make_current()
-			cam.look_at_from_position(inn.to_global(cat.position + s[4]), inn.to_global(cat.position + s[5]))
+			if s[3] in ["gift", "laid"]:   # in her own space, whichever way she has turned
+				cam.look_at_from_position(cat.to_global(s[4]), cat.to_global(s[5]))
+			else:
+				cam.look_at_from_position(inn.to_global(cat.position + s[4]), inn.to_global(cat.position + s[5]))
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw

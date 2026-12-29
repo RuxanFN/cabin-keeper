@@ -13,7 +13,6 @@ const HINGE_OPEN := 1.9
 const COAT_AT := Vector3(0.0, -0.40, -0.27)   ## the coat's opening, from your eyes
 const IN_COAT := Vector3(-0.045, -0.46, 0.035)    ## Biscuit in it, on her haunches
 const KIT_IN_COAT := Vector3(0.125, -0.145, -0.015)
-const HOLD_ARM := {"at": Vector3(0.05, -0.20, -0.265), "fingers": Vector3(1, 0.12, 0.1), "back": Vector3(0, 0.1, -1), "elbow": Vector3(-1, -0.5, 0)}   ## your left arm across the front, in the coat's space
 const KITTEN := 0.48   ## as Kittens has them
 const LIFT := 1.1      ## s from the hay into the coat, and out of it again
 
@@ -34,7 +33,6 @@ var _kit_rig: CatRig
 var _kit_pose := {}
 var _coat: Node3D
 var _glow: OmniLight3D
-var _arm: Array = []           ## [the arm, its FpArm]
 var _k := 0.0                  ## 0 in the hay (or by the fire), 1 in the coat
 var _down := false             ## on the way out of it
 var _prints: Array = []        ## [x, z, yaw, side] still to be pressed
@@ -176,7 +174,6 @@ func _new_night() -> void:
 	_lamp = null
 	_kit = null
 	_coat = null
-	_arm = []
 	if cat().has_meta("lost"):   # a night cut short with her away
 		_give_back()
 		cat().place_cat()
@@ -261,7 +258,7 @@ func _nest() -> Transform3D:
 
 
 func _kit_nest() -> Transform3D:
-	return _shed.global_transform * Transform3D(Basis(Vector3.UP, 0.9) * Basis.from_scale(Vector3.ONE * KITTEN), NEST + Vector3(0.09, 0.07, 0.21))
+	return _shed.global_transform * Transform3D(Basis(Vector3.UP, -0.75) * Basis.from_scale(Vector3.ONE * KITTEN), NEST + Vector3(0.10, 0.05, 0.25))
 
 
 func _animate(dt: float, awake: bool) -> void:
@@ -270,7 +267,7 @@ func _animate(dt: float, awake: bool) -> void:
 	c.mouth_t -= dt
 	c.look_to = "player" if awake and fmod(_t, 9.0) < 6.0 else null
 	c.rig.animate(c, dt, c._clock, false, -1.0, 0.0, true)
-	_kit_rig.animate_kitten(_kit_pose, 0.0, _t, 0, false, not awake or stage() == Lost.OUT, false, 1.0, dt, 0.0)
+	_kit_rig.animate_kitten(_kit_pose, 0.0, _t, 0, false, not awake, false, 1.0, dt, 0.0)
 
 
 # ---------------------------------------------------------------- out in the snow
@@ -357,7 +354,7 @@ func _dress() -> void:
 	# the held lantern hangs a hand's breadth away and burnt them out white: it skips Hands.LAMP_LAYER, and they have a little light of their own
 	for m: MeshInstance3D in _worn():
 		m.set_meta("drawn", [m.layers, m.cast_shadow])
-		m.layers = Hands.LAMP_LAYER
+		_layer(m, Hands.LAMP_LAYER)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_glow = OmniLight3D.new()
 	_glow.light_color = Color("FFB15A")
@@ -365,9 +362,6 @@ func _dress() -> void:
 	_glow.light_cull_mask = Hands.LAMP_LAYER
 	_glow.position = Vector3(0.35, 0.40, -0.40)
 	_coat.add_child(_glow)
-	var a: Node3D = mgr.player().hands._make_arm({"pose": "cradle", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": Cat.CRADLE_SCALE}, true)
-	_coat.add_child(a)
-	_arm = [a, FpArm.make(a)]
 
 
 func _worn() -> Array:
@@ -395,9 +389,7 @@ func _carry(dt: float) -> void:
 	_coat.visible = shown
 	c.visible = shown
 	_kit.visible = shown
-	_arm[0].visible = pl.hands.held_key in ["", "lantern"]   # a tool for two hands has the other one
 	_glow.light_energy = (0.55 if pl.hands.held_key == "lantern" else 0.10) * NightSky.I2E
-	_hold_arm(eye, yaw)
 	GameState.n["cat_pos"] = c.global_position
 	_mew_t -= dt
 	if _mew_t < 0.0:
@@ -410,16 +402,6 @@ func _carry(dt: float) -> void:
 		mgr.toast("Claws, through your shirt. No running, with these two in your coat.")
 	if _down and _k <= 0.0:
 		_home()
-
-
-## As Cat._ride does it, but the one arm.
-func _hold_arm(eye: Transform3D, yaw: Basis) -> void:
-	var z: Vector3 = -(HOLD_ARM.fingers as Vector3).normalized()
-	var x: Vector3 = (HOLD_ARM.back as Vector3).cross(z).normalized()
-	var arm: Node3D = _arm[0]
-	arm.transform = Transform3D(Basis(-x, z.cross(x), z) * Cat.CRADLE_SCALE, HOLD_ARM.at)
-	var sh := eye.origin + yaw * (Cat.SHOULDER * Vector3(-1, 1, 1))
-	_arm[1].reach(FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, yaw * (HOLD_ARM.elbow as Vector3), Cat.CRADLE_SCALE), sh)
 
 
 # ---------------------------------------------------------------- home
@@ -448,7 +430,6 @@ func _home() -> void:
 	_undress()
 	_coat.queue_free()
 	_coat = null
-	_arm = []
 	var kit_at := inn.to_local(_kit.global_position)
 	_kit.queue_free()
 	_kit = null
@@ -479,10 +460,18 @@ func _home() -> void:
 	GameState.save_game()
 
 
+## Hidden while it changes: the renderer lets go of a mesh's lights by its layer, and one changed in plain sight stays tied to a light that is freed later, which crashed the game.
+func _layer(m: MeshInstance3D, to: int) -> void:
+	var was := m.visible
+	m.visible = false
+	m.layers = to
+	m.visible = was
+
+
 func _undress() -> void:
 	for m: MeshInstance3D in _worn():
 		if m.has_meta("drawn"):
-			m.layers = m.get_meta("drawn")[0]
+			_layer(m, m.get_meta("drawn")[0])
 			m.cast_shadow = m.get_meta("drawn")[1]
 			m.remove_meta("drawn")
 
