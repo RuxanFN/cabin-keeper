@@ -610,6 +610,20 @@ func _parts_run(rider: Node3D) -> String:
 	trip.next_station(-1)
 	if trip.radio_i != n_st:
 		return "Shift+R did not go back to the last station"
+	_car.driving = true   # the wheel turns the dial, and leaves what you hold alone
+	var held = GameState.n.get("sel")
+	for b in [[MOUSE_BUTTON_WHEEL_DOWN, 0], [MOUSE_BUTTON_WHEEL_UP, n_st]]:
+		var turn := InputEventMouseButton.new()
+		turn.button_index = b[0]
+		turn.pressed = true
+		get_viewport().push_input(turn)
+		if trip.radio_i != b[1] or GameState.n.get("sel") != held:
+			_car.driving = false
+			return "the wheel left the radio on %d, not %d, and %s in hand" % [trip.radio_i, b[1], GameState.n.get("sel")]
+	_car.driving = false
+	for i in CarRadio.STATIONS.size() + 2:
+		if not ResourceLoader.exists(PixelUi.ART % CarRadio.logo(i)):
+			return "stop %d on the dial has no logo" % i
 	var st: Dictionary = CarRadio.STATIONS[1]   # the clock: a minute later the same station is a minute further on
 	var a0: Array = trip.radio.on_air(st, 1000000.0)
 	var a1: Array = trip.radio.on_air(st, 1000060.0)

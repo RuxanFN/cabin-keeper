@@ -269,7 +269,7 @@ func honk() -> void:
 	get_tree().call_group("townfolk_life", "honked", car.global_position)   # heads turn in town
 
 
-## R in the car: the next station (Shift+R the one before), through off, with a crackle of static between them. Any
+## R or the wheel in the car: the next station (Shift+R or the wheel back the one before), through off, with a crackle of static between them. Any
 ## station, or off, takes over from the night's music until you get out.
 func next_station(step := 1) -> String:
 	Sfx.play("static", car.global_position, 0.6)
@@ -281,6 +281,10 @@ func next_station(step := 1) -> String:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:   # hold: a mitten off the wheel to wipe the mist
 		car.cockpit.wiping = e.pressed and car.driving and not GameState.ui_open
+		return
+	if car.driving and not GameState.ui_open and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		get_viewport().set_input_as_handled()
+		next_station(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		return
 	if not car.driving or GameState.ui_open or not (e is InputEventKey and e.pressed and not e.echo):
 		return

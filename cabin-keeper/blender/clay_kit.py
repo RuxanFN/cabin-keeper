@@ -146,6 +146,7 @@ def rot(ax=0, ay=0, az=0):   # degrees, turned round X, then Y, then Z
     return np.array((Matrix.Rotation(math.radians(az), 3, 'Z') @ Matrix.Rotation(math.radians(ay), 3, 'Y') @ Matrix.Rotation(math.radians(ax), 3, 'X')))
 class Clay:
     """Parts in their own space, set down by at(): `with c.at((x, y, z), az=30):` moves and turns what is added inside."""
+    PRINTED = False   # True: `text` is ink on the surface, not raised letters
     def __init__(s, name, vox=.0028, tris=1200):
         s.name, s.vox, s.tris, s.parts, s.R, s.t = name, vox, tris, [], np.eye(3), np.zeros(3)
     def at(s, t=(0, 0, 0), ax=0, ay=0, az=0): return _At(s, np.array(t, float), rot(ax, ay, az))
@@ -200,6 +201,13 @@ class Clay:
         s.P(lambda x, y, z: smax(poly2(x - c[0], y - c[1], P) - r, np.abs(z - c[2] - th / 2) - th / 2, r), col, (c[0] + P[:, 0].min() - r, c[0] + P[:, 0].max() + r, c[1] + P[:, 1].min() - r, c[1] + P[:, 1].max() + r, c[2], c[2] + th), k)
     def text(s, txt, c, size, col, th=.004, font='round', k=.0012, up=False):   # raised letters facing -Y (or lying, facing up); c: their middle on the surface
         f = word(txt, size, os.path.join(HERE, 'fonts', FONTS.get(font, font))); w, h = f.w / 2 + .003, f.h / 2 + .003
+        if s.PRINTED:   # printed flat on what is there already, never raised (Christian, 2026-12-27)
+            at = lambda x, y, z: (f(x - c[0], y - c[1]), z - c[2]) if up else (f(x - c[0], z - c[2]), c[1] - y)   # the letters, and how far out of the surface
+            def ink(x, y, z): d, o = at(x, y, z); return (o > -th - .02) * (1 - ss(d, -.0003, .0005))
+            s.P(lambda x, y, z: x, ink, (c[0] - w, c[0] + w, c[1] - h, c[1] + h, c[2] - th - .02, c[2] + th) if up else (c[0] - w, c[0] + w, c[1] - th, c[1] + th + .02, c[2] - h, c[2] + h), k)
+            _, m, b, _ = s.parts.pop(); assert s.parts, f'{txt}: nothing drawn yet to print it on'
+            s.parts = [(d, (lambda x, y, z, q=q: mix(q(x, y, z), col, m(x, y, z))), b2, k2) if all(b[i] < b2[i + 1] and b2[i] < b[i + 1] for i in (0, 2, 4)) else (d, q, b2, k2) for d, q, b2, k2 in s.parts]
+            return
         if up: s.P(lambda x, y, z: smax(f(x - c[0], y - c[1]), np.abs(z - c[2]) - th, .0015), col, (c[0] - w, c[0] + w, c[1] - h, c[1] + h, c[2] - th, c[2] + th), k)
         else: s.P(lambda x, y, z: smax(f(x - c[0], z - c[2]), np.abs(y - c[1]) - th, .0015), col, (c[0] - w, c[0] + w, c[1] - th, c[1] + th, c[2] - h, c[2] + h), k)
 class _At:

@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_shop import *
 from build_diner_inside import ROOM as DINER, tuft, bow   # its register, garland and wreath are used here too
 from build_grocery import apple, cabbage, plank_box, soft, holed, FL, LW, RW, DOOR, TR1, WOOD2, STRAW, STRAW2, BRASS, INK, RED, RED2, IRON, APPLE, ORANGE
-ROOM = Shop('GroceryIn'); piece, glows = ROOM.piece, ROOM.glows
+ROOM = Shop('GroceryIn'); piece, glows = ROOM.piece, ROOM.glows; Clay.PRINTED = True   # every label is flat (Christian, 2026-12-27)
 GREEN, GREEN2, CREAM = 0x4A7A55, 0x2F5840, 0xEFE6CF
 OAK, OAK2, SAGE, SAGE2, STEEL = 0xA87648, 0x74502F, 0xC6CFAE, 0xAAB690, 0xAEB6BC
 IX, Y0, Y1, CH = 3.84, .16, 7.84, FL + 3.0
@@ -58,7 +58,8 @@ for k_, pl_ in floor_tiles().items():
 
 # ---------------------------------------------------------------- shelves (a bay is built lying along X, its goods facing -Y)
 LX, LYS, LZ = -IX, (1.0, 4.8), (.14, .56, .98, 1.40, 1.82)     # up the left wall
-GX, GYS, GZ, GW = (-1.7, 1.3), (1.6, 3.8), (.14, .48, .82, 1.16), .9   # the two aisles
+GX, GYS, GZ, GW = (-1.32, 1.08), (1.6, 3.8), (.14, .48, .82, 1.16), .6   # two sets of shelves, slim, 1.8 m to walk on every side: at .9 deep they left no room to turn round (Christian, 2026-12-28). glb_holes.py and shop_basket.gd know where the flour and oats stand
+SODA = (-3.50, 5.10)
 BXS, BZ = (-IX + .55, IX - .25), (.14, .58, 1.02, 1.46, 1.90)   # the back wall
 def bay(c, L, dep, zs, H, posts):
     c.box((0, dep / 2 - .02, 0), (L - .02, .035, H), grain(0x8E6240, 0x65452B, 0, 20, .55), .012)
@@ -151,7 +152,7 @@ def _(c): c.box((0, -.002, -.020), (.075, .014, .040), 0xF6EEDA, .005); c.box((0
 def _(c):   # cocoa, stacked by somebody proud of it
     for a, b in ((-1.5, 0), (-.5, 0), (.5, 0), (1.5, 0), (-1, 1), (0, 1), (1, 1), (-.5, 2), (.5, 2), (0, 3)):
         x, z = a * .116, b * .113; c.lathe([(0, 0), (.053, 0), (.053, .110), (0, .110)], shade(0x7A4A2E, 0x56321E, 16, .4), (x, 0, z), .003); c.torus((x, 0, z + .107), .053, .005, 0xE0AE3E); c.torus((x, 0, z + .006), .053, .005, 0xE0AE3E); c.ball((x, -.052, z + .058), (.030, .008, .024), CREAM); c.ball((x, -.059, z + .058), (.013, .005, .012), RED)
-@piece('sodas', 1.6, 2000, *[(x, GYS[1] + .27, FL + .012, 180) for x in GX])
+@piece('sodas', 1.6, 2000, (*SODA, FL + .012, 90))
 def _(c):   # a crate of bottles
     plank_box(c, .52, .38, .26, 2); c.box((0, -.200, .080), (.30, .018, .11), CREAM, .012, .003); c.text('SODA', (0, -.212, .135), .062, RED, th=.008, k=.002)
     for i in range(4):
@@ -170,7 +171,7 @@ def _(c):   # enamel, three doors, its front on -Y
     for x in (-L / 6 - .10, L / 6 - .10, L / 2 - .15): c.rod((x, -.375, .92), (x, -.375, 1.32), .021, BRASS); [c.rod((x, -.375, z), (x, -.30, z), .016, BRASS) for z in (.95, 1.29)]
     for z in (.80, 1.30): c.box((0, .02, z), (L - .08, .52, .022), 0xC6D2D8, .008)
 @piece('sign_milk', 2, 1100, (IX - .325 - .348, sum(KYS) / 2, FL + KH - .15, -90))
-def _(c): [c.text(t, (x, 0, 0), .115, CREAM, th=.016, k=.003) for t, x in (('MILK', -1.0), ('BUTTER', 0), ('CHEESE', 1.03))]
+def _(c): c.box((0, 0, -.085), (3.0, .008, .17), GREEN, .003); [c.text(t, (x, 0, 0), .115, CREAM, th=.016, k=.003) for t, x in (('MILK', -1.0), ('BUTTER', 0), ('CHEESE', 1.03))]
 @piece('milk', 1.2, 150, *[(KX[0] + .20 + .13 * (k % 2), y, FL + z, k * 40) for z in (.30, .824) for k, y in enumerate(np.arange(KYS[0] + .17, KYS[1] - .12, .132)) if not (z > .5 and k % 7 == 5) and min(abs(y - KYS[0] - q * (KYS[1] - KYS[0]) / 3) for q in (1, 2)) > .02])
 def _(c): c.lathe([(0, 0), (.048, 0), (.050, .150), (.024, .215), (.028, .250), (0, .250)], 0xF6F2E8, (0, 0, 0), .006); c.cyl((0, 0, .252), .032, .020, 0x3E6E9E, .006); c.box((0, -.050, .06), (.050, .012, .050), 0x3E6E9E, .006)
 CHZ = [(KX[0] + .28, KYS[0] + .28 + k * .40, FL + 1.323, -90) for k in range(8)]
@@ -212,12 +213,20 @@ def _(c):
     bushel(c); rng = np.random.default_rng(3)
     for r, z, m in ((.165, .30, 8), (.085, .355, 5), (.0, .395, 1)):
         for i in range(m): a = i * tau / m + r * 9; c.ball((r * math.cos(a), r * math.sin(a), z), (.074, .056, .050) if i % 2 else (.058, .070, .052), shade(0xC49A66, 0x94693C, 30, .6), .004, .003, 40)
-@piece('barrel', 2.0, 1900, (-1.35, .75, FL + .012, 0))
+@piece('barrel', 2.4, 3600, (-1.35, .75, FL + .012, 180))
 def _(c):   # pickles, one coin each, tongs on the rim
     c.lathe([(0, 0), (.225, 0), (.268, .18), (.275, .31), (.268, .44), (.225, .62), (.200, .62), (.205, .55), (0, .55)], grain(0xA06C40, 0x6A4526, 2, 40, .5), (0, 0, 0), .010, ribs=16, rib=.010)
     for z, r in ((.07, .252), (.21, .284), (.41, .284), (.55, .252)): c.torus((0, 0, z), r, .013, IRON, flat=1.7)
-    c.cyl((0, 0, .53), .205, .035, 0x7E8A40, .004); rng = np.random.default_rng(5)
-    for i in range(11): a = rng.uniform(0, tau); q = .13 * math.sqrt(rng.random()); b = rng.uniform(0, pi); p = np.array([q * math.cos(a), q * math.sin(a), .572]); v = np.array([math.cos(b), math.sin(b), .1]) * .045; c.line([tuple(p - v), tuple(p + (0, 0, .008)), tuple(p + v)], .023, shade(0x6E9038, 0x4A6A24, 40, .6))
+    c.cyl((0, 0, .53), .205, .035, 0x9AA648, .004); rng = np.random.default_rng(5)   # the brine
+    skin = lambda x, y, z: mix(mix(paint(len(x), 0x5E8A32), 0x3E6420, .6 * ss(noise(x, y, z, 40), -.1, .8)), 0xA9BE62, .55 * ss(np.cos(np.arctan2(y, x) * 7), .55, .95))   # dark, with pale stripes down it
+    def pickle(q, a, lean, L, r):   # a fat gherkin standing in it, bent, warty, a stalk end up
+        with c.at((q * math.cos(a), q * math.sin(a), .52), az=math.degrees(a), ay=lean):
+            bend = lambda x, z: x + 1.6 * (z - L * .5) ** 2
+            c.P(lambda x, y, z: ell(bend(x, z), y, z, (0, 0, L * .5), (r, r, L * .5)) - .0040 * ss(noise(x, y, z, 95), .25, .9), skin, (-r - .03, r + .02, -r - .008, r + .008, 0, L + .008), .002)
+            c.ball((-1.6 * (L * .5) ** 2, 0, L), (.007, .007, .006), 0xC9B878)
+    for i in range(7): pickle(.135, i * tau / 7 + rng.uniform(-.1, .1), 16 + rng.uniform(-5, 6), rng.uniform(.17, .21), rng.uniform(.030, .035))
+    for i in range(3): pickle(.050, i * tau / 3 + .4, 5, rng.uniform(.20, .23), .032)
+    for a in (.9, 3.6): c.line([(.09 * math.cos(a), .09 * math.sin(a), .55), (.15 * math.cos(a), .15 * math.sin(a), .72), (.20 * math.cos(a), .20 * math.sin(a), .77)], .005, 0x7E9A44, .003); [c.ball((.20 * math.cos(a) + .022 * math.cos(t), .20 * math.sin(a) + .022 * math.sin(t), .775), .008, 0xB6C25A) for t in np.linspace(0, tau, 7)[:-1]]   # dill
     c.box((0, -.272, .26), (.27, .030, .13), CREAM, .014, .003); c.text('PICKLES', (0, -.288, .325), .042, GREEN2, th=.010, k=.002)
 @piece('bread', 1.7, 1700, (.84, .43, FL + .012, 200))
 def _(c):   # new: long loaves by the door
@@ -330,19 +339,19 @@ LAMPS = [(x, y, CH - .02, 0) for x, y in ((-1.6, 1.4), (1.6, 1.4), (-1.6, 3.4), 
 def _(c): c.lathe([(0, -.03), (.065, -.03), (.055, .0), (0, .0)], BRASS, (0, 0, 0), .008); c.rod((0, 0, 0), (0, 0, -.42), .011, BRASS); c.lathe([(0, -.475), (.078, -.475), (.070, -.44), (.030, -.40), (0, -.40)], shade(BRASS, 0x9C6E2C, 14, .5), (0, 0, 0), .008)
 
 # ---------------------------------------------------------------- what glows
-@glows('GroGlobe', 0xFFF0D2, 1.5, 1.6, 800, *LAMPS)
+@glows('GroGlobe', 0xFFC672, 1.05, 1.6, 800, *LAMPS)
 def _(c): c.lathe([(0, -.70), (.060, -.70), (.130, -.655), (.158, -.59), (.130, -.52), (.070, -.482), (0, -.482)], 0, (0, 0, 0), .012)
-@glows('GroCoolerLight', 0x86B4C6, .22, 4, 60, (IX - .325, sum(KYS) / 2, FL, -90))
+@glows('GroCoolerLight', 0xD0AC78, .17, 4, 60, (IX - .325, sum(KYS) / 2, FL, -90))
 def _(c): c.box((0, .245, .31), (3.22, .03, 1.33), 0, .012)
-@glows('GroCoolerTube', 0xF4FBFF, 1.8, 3, 80, (IX - .325, sum(KYS) / 2, FL, -90))
+@glows('GroCoolerTube', 0xFFDCA0, 1.1, 3, 80, (IX - .325, sum(KYS) / 2, FL, -90))
 def _(c): c.rod((-1.58, -.20, 1.635), (1.58, -.20, 1.635), .020, 0)
 
 # ---------------------------------------------------------------- build
 def solids():   # what you walk into; never bigger than the clay, props_grocery stands on it
     B = [(LX + .21, sum(LYS) / 2, FL, .39, 3.78, 2.12), (sum(BXS) / 2, Y1 - .20, FL, 6.86, .37, 2.21), ((CX0 + CX1) / 2, CM, FL, 4.40, .60, .985), (IX - .325, sum(KYS) / 2, FL, .64, 3.38, 1.94),
          ((PX0 + PX1) / 2, .66, FL, 1.44, .58, .62), (-3.40, .72, FL, .42, .42, .32), (-2.85, .62, FL, .42, .42, .32), (-1.35, .75, FL, .46, .46, .60), (.84, .43, FL, .26, .26, .60), (CX1 - .45, CM, CT, .40, .36, .45)]
-    for x in GX: B += [(x, sum(GYS) / 2, FL, GW - .02, 2.18, 1.455), (x, GYS[0] - .30, FL, .42, .10, .30), (x, GYS[1] + .27, FL, .50, .36, .27)]
-    return boxes('GroceryInside-colonly', B + [(-IX + .30, y, FL, .33, .38, .45) for y in (Y1 - .35, Y1 - .90, Y1 - 1.45)])
+    for x in GX: B += [(x, sum(GYS) / 2, FL, GW - .02, 2.18, 1.455), (x, GYS[0] - .30, FL, .42, .10, .30)]
+    return boxes('GroceryInside-colonly', B + [(*SODA, FL, .36, .50, .27)] + [(-IX + .30, y, FL, .33, .38, .45) for y in (Y1 - .35, Y1 - .90, Y1 - 1.45)])
 def glass():
     out = [boxes('cooler_glass', [(KX[0] + .035, sum(KYS) / 2, FL + .29, .016, KYS[1] - KYS[0] - .10, 1.38)])]
     for x, *_ in JARS:

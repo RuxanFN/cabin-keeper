@@ -2,14 +2,11 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b788kj8gl3uwe"
+uid="uid://b48sk47j5wae8"
 path.bptc="res://.godot/imported/clay_snowman_SnowmanClay.webp-b2dfdbb481fe1bc8d1624517dcc38a8d.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
-}
-generator_parameters={
-"md5": "80fef1a4e31dbc4850b22a5da86923c9"
 }
 
 [deps]
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

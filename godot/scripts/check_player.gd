@@ -202,6 +202,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		var mitts := hands.held.find_children("*Mitt", "MeshInstance3D", true, false)
 		if mitts.size() < (2 if tool == "shovel" else 1):
 			return "the %s has %d mittens on it" % [tool, mitts.size()]
+		await get_tree().process_frame
+		if not player.body._held.any(func(m): return m.visible):
+			return "the %s in your hands throws no shadow" % tool
 		o = _offer(player, at + Vector3(0, 0.05, -0.6))
 		if not o[0].begins_with("E: ") or o[0].contains("pick up") or o[0].contains("take"):
 			return "no put-back prompt for the %s (got '%s')" % [tool, o[0]]
@@ -210,6 +213,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		await get_tree().process_frame
 		if GameState.g[flag] or hands.held_key != "":
 			return "putting the %s back: has %s, holding '%s'" % [tool, GameState.g[flag], hands.held_key]
+		await get_tree().process_frame
+		if player.body._held.any(func(m): return m.visible):
+			return "empty hands still throw the shadow of the %s" % tool
 	# hotbar: both in the pack, X puts away, the number picks
 	GameState.n["wood"] = 0
 	GameState.g["hasAxe"] = true

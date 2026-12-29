@@ -9,8 +9,7 @@ const PLACES := [   # [file, what to look at (cabin coordinates), from where, re
 	["axe_block", ToolSpots.AXE_AT, Vector3(1.1, 0.5, 1.2)], ["axe_block_side", ToolSpots.AXE_AT, Vector3(-1.3, 0.3, 0.6)],
 	["shovel_door", ToolSpots.SHOVEL_AT + Vector3(0, 0.6, 0), Vector3(-0.5, 0.4, 1.6)], ["shovel_door_side", ToolSpots.SHOVEL_AT + Vector3(0, 0.6, 0), Vector3(1.5, 0.1, 0.5)],
 	["lantern_pantry", Vector3(-3.39, 1.4, -2.89), Vector3(0.55, 0.12, 0.45)],
-	["snowman", Vector3(3.85, 0.7, 7.5), Vector3(-1.4, 0.6, -2.0)], ["snowman_face", Vector3(3.85, 1.1, 7.5), Vector3(-0.45, 0.15, -1.1)],
-	["snowman_side", Vector3(3.85, 0.6, 7.5), Vector3(2.2, 0.4, -0.5)], ["snowman_back", Vector3(3.85, 0.7, 7.5), Vector3(1.0, 0.7, 2.1)]]
+	["rock", Vector3(3.9, 0.4, 7.7), Vector3(-1.6, 0.9, 1.9)], ["rock_porch", Vector3(3.9, 0.4, 7.7), Vector3(-1.0, 1.1, -2.2)]]
 
 
 func _ready() -> void:

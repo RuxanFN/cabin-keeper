@@ -106,7 +106,7 @@ func begin() -> void:
 	var g := GameState.g
 	_build_broom()   # every night: there is always another wet boot
 	if not GameState.tut_active():
-		g.shelves = null   # stocked as always, however that night ended
+		Pantry.open_all()   # stocked as always, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
 		return
 	if not g.wake.get("begun", false):
@@ -115,7 +115,7 @@ func begin() -> void:
 			g.tutStep = 1
 		else:
 			g.wake = {"begun": true}
-			g.stock = 0
+			g.pantry = {}
 			g.shelves = []
 	if did("bought"):   # shopped before there were keys to take
 		g.wake.keys = true
@@ -130,7 +130,7 @@ func _build() -> void:
 		n.cabin = 22.0
 		n.wood = 0
 		_power = 0.0
-		log_ = Hands.clone_item("Item_firewood")
+		log_ = LogToss.piece()
 		log_.position = LOG_AT
 		log_.rotation.y = 0.5
 		add_child(log_)
@@ -255,8 +255,7 @@ func all_for_you() -> void:
 	for j in JOBS:
 		if not did(j):
 			do_for_you(j)
-	GameState.g.shelves = null
-	GameState.g.stock = maxi(10, int(GameState.g.stock))
+	Pantry.open_all()
 	GameState.n.wood = maxi(4, int(GameState.n.wood))
 	get_tree().call_group("cooking", "show_shelves")
 
@@ -377,8 +376,8 @@ func take_log() -> void:
 		return
 	busy = true
 	var h := _hands()
-	HandMove.go(h, Hands.clone_item("Item_firewood"), HandMove.world(func(): return log_.global_transform), LogToss.held.bind(h),
-		{"at": LogToss.GRIP, "along": Vector3.RIGHT, "keep": true, "arc": 0.05, "move_t": 0.55, "clear": true,
+	HandMove.go(h, LogToss.piece(), HandMove.world(func(): return log_.global_transform), LogToss.held.bind(h),
+		{"at": LogToss.PALM, "along": Vector3.RIGHT, "pose": "log", "keep": true, "arc": 0.05, "move_t": 0.55, "clear": true,
 		"taken": func():
 			log_.visible = false
 			Sfx.play("pickup", log_.global_position),
@@ -478,7 +477,7 @@ func _build_dirt() -> void:
 
 
 func _build_broom() -> void:
-	_broom = (load("res://assets/models/broom.glb") as PackedScene).instantiate()
+	_broom = Hands.clone_item("Item_broom")
 	_broom.position = BROOM_AT
 	_broom.rotation = BROOM_LEAN
 	add_child(_broom)
@@ -501,7 +500,7 @@ func take_broom() -> void:
 		return
 	busy = true
 	Sfx.play("pickup", _broom.global_position)
-	var m := (load("res://assets/models/broom.glb") as PackedScene).instantiate() as Node3D
+	var m := Hands.clone_item("Item_broom")
 	HandMove.go(_hands(), m, HandMove.world(func(): return _broom.global_transform), func(): return broom_pose(0.0).translated(Vector3.UP * _hands().stow * 0.9), {"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "keep": true, "arc": 0.02, "move_t": 0.6, "clear": true,
 		"taken": func(): _broom.visible = false,
 		"put": func(was: Transform3D):
@@ -518,7 +517,7 @@ func _build_held(h: Hands) -> Node3D:
 	_work = 0.0
 	_work_v = 0.0
 	_stroke = 0.0
-	_held = (load("res://assets/models/broom.glb") as PackedScene).instantiate()
+	_held = Hands.clone_item("Item_broom")
 	g.add_child(_held)
 	_dress_straw()
 	_arm_r = h._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.UP, "pose": "grip"}, false)
@@ -534,10 +533,11 @@ func _dress_straw() -> void:
 	for mi: MeshInstance3D in _held.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var was := mi.mesh.surface_get_material(i)
-			if was is BaseMaterial3D and (was.resource_name.contains("Straw") or was.resource_name.contains("Twine")):
+			if was is BaseMaterial3D and was.resource_name.contains("Straw"):
 				var m := ShaderMaterial.new()
 				m.shader = preload("res://shaders/broom_straw.gdshader")
-				m.set_shader_parameter("color", (was as BaseMaterial3D).albedo_color)
+				m.set_shader_parameter("albedo_tex", (was as BaseMaterial3D).albedo_texture)
+				m.set_shader_parameter("normal_tex", (was as BaseMaterial3D).normal_texture)
 				mi.set_surface_override_material(i, m)
 				_straw.append(m)
 
@@ -719,8 +719,6 @@ func _sweep(dt: float) -> void:
 		dust.lift()
 		if int(dust.flew.get(FloorDust.LEAF, 0)) > 0:
 			Sfx.play("broom_leaves", _foot(), 0.7, randf_range(0.94, 1.08))
-		if int(dust.flew.get(FloorDust.CRUMB, 0)) > 4:
-			Sfx.play("broom_grit", _foot(), 0.5, randf_range(0.94, 1.08))
 		_cat_joins()
 	_down = down
 	# the straw, on a spring
@@ -772,7 +770,7 @@ func put_back() -> void:
 	_leaving = true
 	GameState.n.broom = false
 	var was := h.hand_off()
-	HandMove.go(h, (load("res://assets/models/broom.glb") as PackedScene).instantiate(), func(): return from, HandMove.world(func(): return _broom.global_transform),
+	HandMove.go(h, Hands.clone_item("Item_broom"), func(): return from, HandMove.world(func(): return _broom.global_transform),
 		{"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "in_hand": true, "was": was, "out_t": 0.05, "move_t": 0.8, "arc": 0.03,
 		"put": func():
 			_broom.visible = true

@@ -579,6 +579,17 @@ func _physics_process(dt: float) -> void:
 		_judge(i, s, total, to_end, lat)
 
 
+## What the car could have hit: the bodies within 3 m of it.
+func _around() -> Array:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 3.0
+	q.shape = ball
+	q.transform.origin = car.global_position
+	q.exclude = [car.get_rid()]
+	return car.get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(h): return str(h.collider.get_path()))
+
+
 func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> void:
 	var p := car.global_position
 	var lat := absf(_lateral(p, i) - lat_aim)
@@ -595,8 +606,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		_fail("the car left the road (%.1f m off its line at %.0f m along, %.1f s, %.1f m/s)" % [lat, s, _t, car.linear_velocity.length()])
 	elif _worst_up < 0.5:
 		var tz: Node3D = town if town else _town_in
-		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s)" % [s, _worst_up, car.global_position,
-			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at])
+		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s), %.1f m off its line, %.1f m/s, by %s" % [s, _worst_up, car.global_position,
+			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at, lat, car.linear_velocity.length(), _around()])
 	elif _t > CHECK_SECONDS * (2.0 if "--pass" in args else 1.0):   # the pass's switchbacks are climbed slowly
 		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [_t, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:

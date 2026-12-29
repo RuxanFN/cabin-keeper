@@ -31,6 +31,41 @@ const LOOKS := [   # name, eye, target (the inn's space), hours
 	["drive", Vector3(3, 1.7, 14), Vector3(5, 1.0, 40), ["night", "dusk", "noon"]],
 	["grass", Vector3(5.6, 1.2, 10.9), Vector3(6.8, 0.1, 9.8), ["noon"]],
 	["bend", Vector3(4.5, 1.7, 21), Vector3(1.5, 0.6, 38), ["noon", "night"]],
+	["fire_front", Vector3(0.0, 1.2, -0.9), Vector3(0.0, 0.55, -2.9), ["night", "noon"]],
+	["fire_side", Vector3(0.75, 0.75, -1.55), Vector3(-0.25, 0.4, -2.8), ["night", "noon"]],
+	["plant", Vector3(0.6, 1.6, 0.6), Vector3(3.4, 1.0, 2.4), ["night", "noon"]],
+	["gable_left", Vector3(0.5, 1.6, 0.6), Vector3(-4.1, 2.7, 0.3), ["noon"]],
+	["gable_right", Vector3(-0.5, 1.6, -1.2), Vector3(4.1, 2.5, -1.4), ["noon"]],
+	["front_wall", Vector3(-1.2, 1.6, -0.8), Vector3(-1.4, 1.6, 3.1), ["noon"]],
+	["back_wall", Vector3(-0.5, 1.6, 1.6), Vector3(-1.5, 2.6, -3.1), ["noon"]],
+	["peaks_n", Vector3(3, 2.5, 48), Vector3(3, 14, -52), ["noon", "night", "dusk"]],   # the ranges over the lane
+	["peaks_e", Vector3(3, 2.5, 48), Vector3(103, 14, 48), ["noon"]],
+	["peaks_s", Vector3(3, 2.5, 48), Vector3(3, 14, 148), ["noon"]],
+	["peaks_w", Vector3(3, 2.5, 48), Vector3(-97, 14, 48), ["noon"]],
+	["tower_n", Vector3.ZERO, Vector3(0, -8, -100), ["noon", "night"]],   # these from the lookout tower's roof, the target from there
+	["tower_e", Vector3.ZERO, Vector3(100, -8, 0), ["noon"]],
+	["tower_s", Vector3.ZERO, Vector3(0, -8, 100), ["noon"]],
+	["tower_w", Vector3.ZERO, Vector3(-100, -8, 0), ["noon", "dusk"]],
+	["rock", Vector3(1.9, 1.5, 9.9), Vector3(3.9, 0.35, 7.7), ["noon", "night"]],
+	["clay_block", Vector3(2.0, 1.45, 8.2), Vector3(0.9, 0.35, 6.6), ["noon", "night"]],
+	["clay_pile", Vector3(-1.4, 1.5, 6.4), Vector3(-3.4, 0.6, 4.2), ["noon"]],
+	["clay_gram", Vector3(2.55, 1.5, -1.25), Vector3(3.55, 0.85, -2.35), ["noon", "night"]],
+	["clay_chest", Vector3(0.4, 1.35, 1.2), Vector3(0.38, 0.3, 2.68), ["noon", "night"]],
+	["clay_sign", Vector3(-0.6, 1.7, 54.6), Vector3(-2.0, 1.7, 50.6), ["noon", "night"]],
+	["clay_dock", Vector3(0.9, 1.7, -4.9), Vector3(-1.3, 0.3, -7.6), ["noon", "night"]],
+	["clay_shore", Vector3(-1.05, 1.6, -7.9), Vector3(-3.4, 0.2, -6.9), ["noon"]],
+	["clay_path", Vector3(2.6, 1.7, 12.0), Vector3(2.0, 0.0, 8.6), ["noon"]],
+	["clay_broom", Vector3(1.9, 1.4, 1.3), Vector3(2.89, 0.6, 2.73), ["noon"]],
+	["clay_lamp", Vector3(3.2, 1.6, 13.6), Vector3(1.3, 1.5, 16.0), ["noon", "night"]],
+	["rock_porch", Vector3(2.0, 1.6, 4.9), Vector3(3.9, 0.4, 7.7), ["noon"]],
+	["bay", Vector3(5.0, 1.7, 21.0), Vector3(12.0, 0.8, 16.5), ["noon"]],
+	["bird_stump", Vector3(0.45, 0.95, 7.3), Vector3(0.76, 0.6, 6.6), ["noon"]],   # the birds sit still for these
+	["bird_rock", Vector3(3.2, 0.95, 8.3), Vector3(3.9, 0.6, 7.7), ["noon"]],
+	["bird_gate", Vector3(2.7, 1.6, 11.8), Vector3(3.28, 1.33, 11.2), ["noon"]],
+	["bird_post", Vector3(-7.1, 2.5, -2.7), Vector3(-7.7, 2.28, -3.4), ["noon"]],
+	["frost_front", Vector3(-1.7, 1.55, 1.5), Vector3(-2.05, 1.5, 3.1), ["night", "noon"]],   # from here on every pane is frozen over
+	["frost_left", Vector3(-2.7, 1.55, 0.5), Vector3(-4.1, 1.5, 0.3), ["night", "noon"]],
+	["frost_out", Vector3(-2.6, 1.6, 6.4), Vector3(-2.05, 1.5, 3.1), ["night"]],
 ]
 
 var dir := ""
@@ -239,10 +274,25 @@ func _looks(inn: Node3D) -> void:
 	for l in LOOKS:
 		if not Array(OS.get_environment("QA_LOOK").split(",")).any(func(k): return l[0].begins_with(k)):   # `QA_LOOK=yard,bed`: only those
 			continue
+		if l[0].begins_with("bird"):
+			var bs := inn.get_node("Birds") as Birds
+			bs.set_process(false)
+			for i in 4:
+				var p: Array = [Birds.PERCHES[0], Birds.PERCHES[1], Birds.PERCHES[3], Birds.PERCHES[5]][i]
+				bs.birds[i].g.position = Vector3(p[0], Birds.top(p), p[2])
+				bs.birds[i].g.rotation = Vector3(0, [-0.4, -0.9, -0.8, 0.7][i], 0)
+				bs.birds[i].g.visible = true
+				bs.wings(bs.birds[i], 0.0, 0.0)
+		if l[0].begins_with("frost"):
+			get_tree().call_group("frost", "cheat")
 		for h in l[3]:
 			NightClock.hold = HOURS[h]
 			_event()
 			_cam.look_at_from_position(inn.to_global(l[1]), inn.to_global(l[2]))
+			if l[0].begins_with("tower"):
+				var lt := get_tree().root.find_child("LookoutTowers", true, false) as LookoutTower
+				var top: Vector3 = lt.global_transform * lt.towers[0] * Vector3(0, 21, 0)
+				_cam.look_at_from_position(top, top + l[2])
 			for f in 90:
 				_cam.make_current()
 				await get_tree().process_frame

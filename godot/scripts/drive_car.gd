@@ -628,6 +628,11 @@ func unstuck() -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	var near := get_tree().get_first_node_in_group("player") as Node3D   # `player` is only whoever is driving
+	if not driving and not freeze and near and near.global_position.distance_squared_to(global_position) > 3600.0 and linear_velocity.length_squared() < 0.09 and _grounded > 0.9:
+		if not sleeping:
+			sleeping = true   # parked and over 60 m off: no wheels to fit to the ground, nothing to hear. Setting the brake every tick kept her awake, creeping and simulated all day
+		return
 	_net(dt)
 	var v := forward_speed()
 	if driving and _engine_on > 0.0:
@@ -685,8 +690,6 @@ func _physics_process(dt: float) -> void:
 		_thr = 0.0
 		_back = 0.0
 		_steer_to(0.0, dt, v)
-		if linear_velocity.length_squared() < 0.0001 and player and player.global_position.distance_squared_to(global_position) > 3600.0:
-			return   # parked, still and over 60 m off: no wheels to fit to the ground, nothing to hear
 	_surfaces(dt, v)
 	_anti_roll()
 	_check_exempt()

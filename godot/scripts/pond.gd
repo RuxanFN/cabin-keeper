@@ -7,7 +7,7 @@ extends Node3D
 ## (cast, bite, reel, the pad) is fishing.gd, which this node adds.
 ## State: `g.fishBag` (the pail, saved), `g.fish` ({total, caught, golden, sold, finds}), `g.hasRod`, `n.brazier`.
 ## shortcuts: no shore snow drifts or the pines round the garden (the snow and yard PR owns those), no steam puffs or
-## sounds (particles and audio PRs), the hole's rim has no thickness wall.
+## sounds (particles and audio PRs).
 
 const C := Vector2(-0.3, -9.6)          ## ice centre
 const RX := 3.8
@@ -32,13 +32,14 @@ var rack_rod: Array[Node3D] = []
 var bucket: Node3D
 var bucket_in: Node3D
 var fishing: Node
+var ice: PondIce
+var wet: Array[Node3D] = []   ## the water and what is in it: only there once the ice is broken (pond_ice.gd)
 var sky: NightSky
 var _t := 0.0
 var _bob_amp := 0.0
 var _rings := 0
 var _ring_data: PackedVector4Array
-var _shadows: Array[MeshInstance3D] = []
-var _shadow_ang: Array[float] = []
+var _fish_ang: Array[float] = []
 var _libs := {}
 var _rng := RandomNumberGenerator.new()
 
@@ -48,7 +49,11 @@ func _ready() -> void:
 	add_to_group("pond")
 	_ring_data = PackedVector4Array([Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0)])
 	_build_ice()
+	var dry := get_children()
 	_build_water()
+	for c in get_children():
+		if c not in dry and c is MeshInstance3D and c.material_override:   # not the two stones: those stand frozen in
+			wet.append(c)
 	_build_shore()
 	_build_dock()
 	_build_rack()
@@ -57,6 +62,8 @@ func _ready() -> void:
 	_colliders()
 	fishing = load("res://scripts/fishing.gd").new(self)
 	add_child(fishing)
+	ice = PondIce.new(self)
+	add_child(ice)
 	sync_pail()
 
 
@@ -68,6 +75,8 @@ func _exit_tree() -> void:
 
 ## A named node from a synced 1.0 model file (1.0 pondClone / extraClone), its own transform cleared.
 func clone(file: String, name: String) -> Node3D:
+	if Hands.clay_file(name) != "":
+		return Hands.clone_item(name)
 	if not _libs.has(file):
 		_libs[file] = (load("res://assets/models/%s.gltf" % file) as PackedScene).instantiate()
 	var src: Node3D = _libs[file].find_child(name, true, false)
@@ -169,19 +178,25 @@ func _build_water() -> void:
 	# the vertices carry the cabin coordinates the shader reads, so the disc is shifted into place in its mesh
 	water = _mesh(_shifted(disc(HOLE_R * 1.09, 48), Vector3(HOLE.x, -0.015, HOLE.y)), water_mat, Vector3.ZERO)
 	water.name = "Water"
-	var bed := StandardMaterial3D.new()   # the deep water under the hole: black, so lit snow never shows through
-	bed.albedo_color = Color("01050B")
-	bed.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mesh(disc(HOLE_R * 1.12, 48), bed, Vector3(HOLE.x, -0.024, HOLE.y))
-	for i in 3:   # fish shadows turning slowly beneath
-		var sm := StandardMaterial3D.new()
-		sm.albedo_color = Color(0.02, 0.07, 0.1, 0.55)
-		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var s := _mesh(disc(0.09, 10), sm, Vector3(HOLE.x, -0.019, HOLE.y))
-		s.scale = Vector3(2.4, 1, 1)
-		_shadows.append(s)
-		_shadow_ang.append(_rng.randf() * 6.0)
+	for i in 3:
+		_fish_ang.append(_rng.randf() * 6.0)
+	# the hole's cut edge, from the sheet's top down into the water
+	var st0 := SurfaceTool.new()
+	st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 90:
+		var q := []
+		for j in 2:
+			var a := (i + j) * TAU / 90.0
+			var r := HOLE_R * (1.0 + sin(a * 5.0) * 0.06)
+			q.append([Vector3(HOLE.x + cos(a) * r, 0.0, HOLE.y + sin(a) * r), Vector3(-cos(a), 0.25, -sin(a)).normalized()])
+		for v in [[0, 0.02], [1, 0.02], [1, -0.02], [0, 0.02], [1, -0.02], [0, -0.02]]:
+			st0.set_normal(q[v[0]][1])
+			st0.add_vertex(q[v[0]][0] + Vector3(0, v[1], 0))
+	var cut := StandardMaterial3D.new()
+	cut.albedo_color = Color(0.62, 0.78, 0.88)
+	cut.roughness = 0.35
+	cut.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(st0.commit(), cut, Vector3.ZERO)
 	# the two stones breaking the water on the far side of the hole, half sunk
 	var rocks := [Vector4(0, -50, 0, -50), Vector2(0.1, 0.1)]
 	for i in 2:
@@ -207,24 +222,16 @@ func _build_water() -> void:
 			rocks[1].y = rr
 	water_mat.set_shader_parameter("uRocks", rocks[0])
 	water_mat.set_shader_parameter("uRockR", rocks[1])
-	for i in 9:   # broken ice floating round the hole
-		var a := _rng.randf() * TAU
-		var r := HOLE_R * (0.75 + _rng.randf() * 0.25)
-		var cm := StandardMaterial3D.new()
-		cm.albedo_color = Color(0.85, 0.91, 0.94, 0.9)
-		cm.roughness = 0.2
-		cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var ch := _mesh(_chunk(0.06 + _rng.randf() * 0.07), cm, Vector3(HOLE.x + cos(a) * r, -0.012, HOLE.y + sin(a) * r))
+	var bits := PondIce.plates()
+	for i in 9:   # broken ice floating round the hole: small pieces of the sheet
+		var a := (i + _rng.randf() * 0.7) * TAU / 9.0
+		var r := HOLE_R * (0.80 + _rng.randf() * 0.10)
+		var bit: PackedVector2Array = bits[i][1]
+		var k := 0.22 + _rng.randf() * 0.24
+		var at := Vector3(HOLE.x + cos(a) * r, -0.012, HOLE.y + sin(a) * r)
+		var ch := _mesh(PondIce._plate(PackedVector2Array(Array(bit).map(func(v): return v * k))), PondIce.look(self, at, -1000.0), at)
+		ch.rotation = Vector3(_rng.randf_range(-0.05, 0.05), _rng.randf() * TAU, _rng.randf_range(-0.05, 0.05))
 		ch.set_meta("float", _rng.randf() * 6.0)
-
-
-static func _chunk(r: float) -> Mesh:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 0.7
-	m.radial_segments = 6
-	m.rings = 2
-	return m
 
 
 func _shifted(m: ArrayMesh, by: Vector3) -> ArrayMesh:
@@ -308,23 +315,15 @@ func _build_dock() -> void:
 	d.position = Vector3(DOCK_X, 0, DOCK0)
 	d.name = "Dock"
 	add_child(d)
-	var old := d.find_child("DockLantern", true, false) as Node3D   # Kevin's lantern on the post's hook, for the one baked into the dock
-	if old:
-		old.visible = false
-		var cap := d.find_child("LampSnow", true, false) as Node3D   # the old lid's snow: it would sit inside this one
-		if cap:
-			cap.visible = false
-		var own := Hands.clone_item("Item_lantern")
-		own.position = Vector3(0.33, 1.10, -1.795)
-		own.scale = Vector3.ONE * 0.82
-		old.get_parent().add_child(own)
-		Hands.glow_lantern(own, 1.8)
-		var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
-		var glow := d.find_child("DockLamp", true, false) as Node3D
-		if glow:
-			glow.reparent(sw.get_parent())   # its light swings with it
-	var l := d.find_child("DockLamp", true, false)
+	var own := Hands.clone_item("Item_lantern")   # the same storm lantern you carry, on the pole's hook
+	own.position = Vector3(0.33, 1.10, -1.795)
+	own.scale = Vector3.ONE * 0.82
+	d.add_child(own)
+	Hands.glow_lantern(own, 1.8)
+	var sw := Swing.hook(own, own.position + Vector3(0, Hands.BAIL * 0.82, 0), {"length": 0.16, "damp": 0.5, "air": 0.25, "free": 0.3})
+	var l := d.find_child("DockLamp", true, false) as Node3D
 	if l:
+		l.reparent(sw.get_parent())   # its light swings with it
 		lamp = OmniLight3D.new()
 		lamp.light_color = Color("FFB566")
 		lamp.light_energy = 3.2 * NightSky.I2E
@@ -339,9 +338,8 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	var rk := clone("extras", "Pond_rack")
 	if rk == null:
 		return
-	var stand := rk.find_child("RackRod", true, false) as Node3D   # the old rod's meshes go, the clay one leans where they did
-	for m in stand.get_children():
-		m.free()
+	var stand := rk.find_child("RackRod", true, false) as Node3D
+	stand.quaternion = Quaternion(-0.1318, -0.6298, -0.1095, 0.7576).normalized()   # leaning between the pegs, its reel to the front
 	stand.add_child(Hands.clone_item("Item_rod"))
 	rack_rod.append(stand)
 	rk.position = Vector3(DOCK_X + 0.95, -0.07, DOCK0 + 0.35)   # the snow lies 6 cm below the yard's zero here
@@ -356,7 +354,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 		GameState.n["sel"] = "rod"
 		GameState.n["handsFree"] = false
 		GameState.save_game()
-		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."))
+		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water." if is_open() else "Ada's old rod, still strung. Now if only the pond weren't frozen over."))
 
 
 func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
@@ -401,7 +399,11 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 		if GameState.n.get("brazier"):
 			return "The brazier is lit"
 		return "E: light the brazier"
-	u.used.connect(func(_p): light_brazier())
+	u.used.connect(func(p):
+		if not GameState.n.get("brazier") and int(GameState.n.get("wood", 0)) > 0:
+			LogToss.throw(p.hands, func(): return b.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0)), light_brazier)
+		else:
+			light_brazier())
 
 
 func light_brazier() -> bool:
@@ -568,6 +570,11 @@ func _box(x0: float, x1: float, z0: float, z1: float) -> void:
 
 # ---------------------------------------------------------------- the water and the brazier, every frame
 
+## Broken open yet? The valley's lake always is (lake_pond.gd).
+func is_open() -> bool:
+	return PondIce.open()
+
+
 ## A ring on the water (a fish rising, a bite, a bubble): the oldest of the six slots is reused (1.0 pondRing).
 func ring(x: float, z: float, amp := 1.0) -> void:
 	_ring_data[_rings % 6] = Vector4(x, z, _t, amp)
@@ -593,28 +600,26 @@ func _process(dt: float) -> void:
 	water_mat.set_shader_parameter("uBobAmp", _bob_amp)
 	if bobbing:
 		water_mat.set_shader_parameter("uBob", fi.at)
-	water_mat.set_shader_parameter("uGlowAmt", (0.45 + sin(_t * 9.0) * 0.05) if lit else 0.0)
 	if lamp:
 		lamp.light_energy = (3.2 + sin(_t * 5.3) * 0.1 + sin(_t * 13.1) * 0.06) * NightSky.I2E   # a lantern flame, barely flickering
-		water_mat.set_shader_parameter("uLamp", to_local(lamp.global_position))
-	water_mat.set_shader_parameter("uBrz", Vector3(BRAZIER_AT.x, 1.0, BRAZIER_AT.y))
 	_sky_uniforms()
-	if randf() < dt * 0.25:   # a bubble rising now and then
+	var wet_now := is_open()
+	if wet_now and randf() < dt * 0.25:   # a bubble rising now and then
 		var a := randf() * 6.0
 		var r := sqrt(randf()) * 0.75
 		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 0.18 + randf() * 0.12)
-	if not (fi and fi.on) and randf() < dt * 0.07:   # now and then a fish breaks the surface
+	if wet_now and not (fi and fi.on) and randf() < dt * 0.07:   # now and then a fish breaks the surface
 		var a := randf() * 6.0
 		var r := randf() * 0.7
 		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 1.0)
-	for i in _shadows.size():
+	var fish := PackedVector4Array()   # they circle down there (pond_water.gdshader draws them); one is on the line while you reel
+	for i in _fish_ang.size():
 		var reeled: bool = fi != null and fi.phase == "reel" and i == 0
-		_shadow_ang[i] += dt * (0.25 + i * 0.2 + 0.05) * (4.0 if reeled else 1.0)
-		var s := _shadows[i]
-		var rr := 0.25 + i * 0.2
-		s.position = Vector3(HOLE.x + cos(_shadow_ang[i]) * rr, -0.019, HOLE.y + sin(_shadow_ang[i]) * rr)
-		s.rotation.y = -(-_shadow_ang[i] - PI / 2.0)
-		s.visible = not reeled
+		_fish_ang[i] += dt * (0.18 + i * 0.11 + 0.10 * sin(_t * 0.4 + i * 2.0)) * (4.0 if reeled else 1.0)
+		var a := _fish_ang[i]
+		var rr := 0.28 + i * 0.2
+		fish.append(Vector4(HOLE.x + cos(a) * rr, HOLE.y + sin(a) * rr, a + PI / 2.0, 0.0 if reeled or not wet_now else 1.0))
+	water_mat.set_shader_parameter("uFish", fish)
 	for c in get_children():
 		if c.has_meta("float"):
 			c.position.y = sin(_t * 1.4 + float(c.get_meta("float"))) * 0.006 - 0.0

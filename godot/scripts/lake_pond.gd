@@ -36,6 +36,10 @@ func _process(dt: float) -> void:
 	aimed = p != null and _aim(p)
 
 
+func is_open() -> bool:
+	return true
+
+
 func ring(x: float, z: float, amp := 1.0) -> void:
 	var at := transform * Vector3(x, 0, z)
 	if Lake.inst:

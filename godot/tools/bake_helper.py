@@ -54,13 +54,14 @@ def cat(eyes='open',mouth='smile',tail=0.,bob=0,hx=0,hy=0,ear=0,reach=None,sleep
         if reach[1]>=0: ImageDraw.Draw(o).rectangle((28,y+1,30,y+2),fill=C['o'])
     return o
 def paw(im,x,y,k=1.,c=(196,84,58)):
-    rows=["..#...#..","..##.##..","#.##.##.#","##.....##","#..###..#","..#####..",".#######.",".#######.","..##.##.."]
-    n=Image.new('RGBA',(9,9)); p=n.load()
+    rows=["...##...##...","...###.###...","...###.###...","##.###.###.##","###.#...#.###","###.......###",".##..###..##.","....#####....","..#########..","..#########..","..#########..","...###.###..."]
+    n=Image.new('RGBA',(15,14)); p=n.load()   # four toes and a pad, a dark line round it all
     for j,r in enumerate(rows):
         for i,ch in enumerate(r):
-            if ch=='#': p[i,j]=c+(255,)
+            if ch=='#': p[i+1,j+1]=c+(255,)
+    n=outline(n)
     if k!=1: s=max(1,round(9*k)); n=n.resize((s,s),0)
-    im.alpha_composite(n,(int(x+4.5-n.width/2),int(y+4.5-n.height/2)))
+    im.alpha_composite(n,(x,y))
 def pix(rows, pal):
     i = Image.new('RGBA', (len(rows[0]), len(rows))); p = i.load()
     for y, r in enumerate(rows):
@@ -89,7 +90,7 @@ if __name__ == '__main__':
     fr = frames(); sheet = Image.new('RGBA', (W * 10, H * 6))
     for i, a in enumerate(fr): sheet.alpha_composite(a, ((i % 10) * W, (i // 10) * H))
     sheet.save('assets/ui/pixel/helper_cat.png')
-    p = Image.new('RGBA', (9, 9)); paw(p, 0, 0); p.save('assets/ui/pixel/helper_paw.png')
+    p = Image.new('RGBA', (15, 14)); paw(p, 0, 0, c=(240, 128, 74)); p.save('assets/ui/pixel/helper_paw.png')
     k = Image.new('RGBA', (46, 9)); d = ImageDraw.Draw(k)   # the plank: snow on its left end, a nail on its right
     d.rectangle((0, 2, 44, 8), fill=OUT); d.rectangle((1, 3, 43, 7), fill=(150, 100, 66)); d.line((1, 3, 43, 3), fill=(196, 142, 96)); d.line((8, 6, 20, 6), fill=(118, 74, 48)); d.line((26, 5, 33, 5), fill=(118, 74, 48)); d.point((40, 5), fill=(230, 210, 180))
     d.rectangle((1, 2, 10, 2), fill=(240, 246, 252)); d.rectangle((2, 1, 7, 1), fill=(247, 251, 255)); d.line((1, 3, 4, 3), fill=(201, 214, 230))

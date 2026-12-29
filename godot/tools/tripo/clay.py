@@ -133,7 +133,7 @@ def hands(col, bumps=lambda x, y, z: 0, k=.003):   # stubby mittens, thumbs up: 
         u = np.abs(x)
         e = smin(ell(u, y, z, (.4270, .001, .6600), (.0560, .0345, .0480)), ell(u, y, z, (.3880, .001, .6620), (.0380, .0360, .0440)), .025)
         e = smin(e, cap(u, y, z, (.3880, -.004, .6920), (.4070, -.010, .7320), .0205, .0175), .014)
-        return e + .0040 * bump(np.hypot(u - .386, z - .690), .0360, .0045) * (z < .702) * ss(-y, -.01, .015) + .0022 * bump(u - .10 * (z - .66), .4330, .0050) * (y < 0) - bumps(u, y, z)
+        return e - bumps(u, y, z)   # no lines carved in the palm: in the game they read as scratches
     P(d, col, (-.50, .50, -.06, .06, .59, .77), k)
 def foot(x, y, z):
     u = np.abs(x) - FX - .06 * np.maximum(-y, 0)

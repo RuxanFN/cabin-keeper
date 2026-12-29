@@ -1,5 +1,5 @@
 extends Node
-## `--check` for port PR 13: night 3's story traveler arrives with the partner and beat 1.0 gives them, takes a bowl, and
+## `--check` for port PR 13: night 4's story traveler arrives with the partner and beat 1.0 gives them, takes a bowl, and
 ## says thanks and hands over their gift; a special visitor (Mr. Flurry) sits, says hello, and his gift lands on the visitors'
 ## shelf; Dot's arc moves on a stage and the last stage hangs Ada's globe on the mantel; an oddball's trick runs; a keepsake
 ## stands on the mantel; two guests chat and a quarrel can be settled; groups are made; Ada's note is the night's letter.
@@ -11,7 +11,7 @@ func run(host: Node, _player: Node3D, inn: Node3D) -> String:
 	var keep_g: Dictionary = GameState.g
 	var keep_n: Dictionary = GameState.n
 	GameState.g = GameState.fresh_game()
-	GameState.g.night = 3
+	GameState.g.night = 4
 	GameState.n = GameState.fresh_night()
 	Engine.time_scale = 4.0
 	var gs := Guests.new(inn, false)
@@ -47,14 +47,14 @@ func _until(cond: Callable, secs: float) -> bool:
 func _run(gs: Guests) -> String:
 	var S: Story = gs.story
 	var G_: Dictionary = GameState.g
-	# night 3: Wren, the story traveler, is on the list, then thanks and a gift for the bowl
+	# night 4: Wren, the story traveler, is on the list, then thanks and a gift for the bowl
 	gs.reset_guests()
 	var wren: Guest = null
 	for g in gs.guests:
 		if g.data.get("isStory", false):
 			wren = g
 	if wren == null or wren.data.key != "wren":
-		return "no story traveler Wren on night 3 (%s)" % [gs.guests.map(func(x): return x.data.key)]
+		return "no story traveler Wren on night 4 (%s)" % [gs.guests.map(func(x): return x.data.key)]
 	gs.clear_guests()
 	wren = _sit(gs, gs.traveler(1), 0)
 	if not wren.receive("soup", {"dish": "soup", "tier": "good", "ings": []}):
@@ -81,6 +81,33 @@ func _run(gs: Guests) -> String:
 			cubbies += 1
 	if cubbies != 1:
 		return "%d gifts on the visitors' shelf, wanted 1" % cubbies
+	gs.clear_guests()
+	# Old Halvard, night 2: first at the door, his pick for the pond, and his ship in a bottle once he has it back
+	G_.night = 2
+	gs.reset_guests()
+	var hal: Guest = gs.guests[0]
+	if hal.data.key != "fisherman" or gs.guests.size() > gs.available_seats().size():
+		return "night 2 starts with %s" % [gs.guests.map(func(x): return x.data.key)]
+	hal.state = "sitting"
+	hal.visible = true
+	gs.talk(hal)
+	if not gs.convo.on:
+		return "Old Halvard has nothing to say about the ice"
+	for i in 60:
+		gs.convo.advance()
+	if gs.convo.on or G_.icePick != "lent" or gs._label(hal).contains("pick"):
+		return "Old Halvard's talk: still on %s, the pick '%s', label '%s'" % [gs.convo.on, G_.icePick, gs._label(hal)]
+	if S.pick_due(3) or not S.pick_due(4):
+		return "with his pick out Halvard should come again after two nights, not one"
+	G_.ice = 3
+	if gs._label(hal) != "E: give Old Halvard the ice pick back":
+		return "with the ice open his prompt is '%s'" % gs._label(hal)
+	gs.talk(hal)
+	for i in 60:
+		gs.convo.advance()
+	if G_.icePick != "back" or S.pick_due(9) or not await _until(func(): return G_.visitGifts.has("fisherman"), 30.0):
+		return "the pick is '%s', his gift given %s" % [G_.icePick, G_.visitGifts.has("fisherman")]
+	G_.visitGifts.erase("fisherman")
 	gs.clear_guests()
 	# Dot's arc: stage 0 due on night 4, moves on a stage once she was in the inn
 	G_.night = 4

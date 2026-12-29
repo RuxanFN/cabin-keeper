@@ -268,7 +268,6 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 				g.pose_sit_blend(1.0, 0.5)
 				g.state = "sitting"
 				g.shawl = true
-				GuestQuilt.wrap(g)
 			for i in 2:
 				g.reach_arm(i, g.torso.to_global(g.face._want([0.13 * (1 - 2 * i), 0.72, 0.24], t)))
 		"talk":   # seated, talking, each mood's hands in turn (Faces.body_language's own easing and talking beat, without the manager)

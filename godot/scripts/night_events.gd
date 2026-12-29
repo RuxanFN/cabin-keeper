@@ -42,14 +42,13 @@ static func make_plan(night: int, prev = null, rng := RandomNumberGenerator.new(
 	if night == final:
 		return {"night": night, "event": "solstice", "challenge": "needs"}
 	var event = null
-	if night > final and (night - final) % 7 == 0:
+	if night == 4:
+		event = "outage"   # its own story, with Wren in it; night 3 has one too, and no weather (story_nights.gd)
+	elif night > final and (night - final) % 7 == 0:
 		event = "reunion"   # in the endless winter, old friends come back every week
-	elif night >= 3 and rng.randf() < (0.7 if night > final else 0.6):
+	elif night >= 4 and rng.randf() < (0.7 if night > final else 0.6):
 		var pool := ["blizzard", "drift", "late", "coldsnap", "calm", "clear", "blizzard"]
-		if night >= 4:
-			pool.append_array(["fog", "fog"])
-		if night >= 5:
-			pool.append_array(["wind", "wind", "outage"])
+		pool.append_array(["fog", "fog", "wind", "wind", "outage"])
 		if night >= 9:
 			pool.append_array(["clear", "coldsnap"])
 		var again: bool = prev is Dictionary and prev.get("event") != null

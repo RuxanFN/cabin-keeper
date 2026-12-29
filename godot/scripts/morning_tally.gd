@@ -181,7 +181,7 @@ static func _memory(g: Guest) -> String:
 	if g.get("mediated"):
 		m.append("I was a grump. The innkeeper sorted it out kindly. I owe them a pie.")
 	if g.shawl:
-		m.append("Someone tucked a patchwork quilt round my shoulders. I nearly cried.")
+		m.append("Someone tucked a tartan quilt over my knees. I nearly cried.")
 	if N_.get("bellRung", false):
 		m.append("There is a supper bell by the door. When it rang, everyone cheered.")
 	if int(N_.get("stars", 0)) > 0:

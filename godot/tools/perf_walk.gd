@@ -193,12 +193,202 @@ static func ablate(tr: SceneTree) -> void:
 	steps["scale 0.5"] = func(on): root.scaling_3d_scale = was if on else 0.5
 	steps["detail low"] = func(on): root.mesh_lod_threshold = 1.0 if on else 4.0
 	steps["all shaders plain"] = func(on): by_shader.keys().map(func(sh): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else plain))
+	var variants := OS.get_environment("QA_PERF_VARIANTS")   # a folder of <name>__<shader file>: the same materials on a changed copy of their shader
+	for f in DirAccess.get_files_at(variants) if variants != "" else PackedStringArray():
+		var sh := f.get_slice("__", 1)
+		var other := Shader.new()
+		other.code = FileAccess.get_file_as_string(variants.path_join(f))
+		if by_shader.has(sh):
+			steps["variant " + f.get_basename()] = func(on): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else other)
+	if "--perf-hide" in OS.get_cmdline_user_args():   # each part of the town and the road zone hidden by itself: what it costs the graphics card
+		var todo: Array = [tr.current_scene.get_node("World/Town"), tr.current_scene.get_node("World/MountainRoad")]
+		while not todo.is_empty():
+			var top: Node = todo.pop_front()
+			for c in top.get_children() if not OS.has_environment("QA_SHADERS_ONLY") else []:
+				if not c is Node3D or not c.is_visible_in_tree():
+					continue
+				if String(c.name) in ["Far", "Life"] or (top.name == "MountainRoad" and c.get_child_count() > 0 and c.scene_file_path != ""):
+					todo.append(c)
+				if c.find_children("*", "GeometryInstance3D", true, false).size() + int(c is GeometryInstance3D) > 0:
+					steps["hide %s/%s" % [top.name, c.name]] = func(on): c.visible = on
+		for sh in by_shader:   # and everything on one shader
+			var all := tr.root.find_children("*", "MeshInstance3D", true, false).filter(func(g): return g.is_visible_in_tree() and g.mesh and range(g.mesh.get_surface_count()).any(func(i): return by_shader[sh].has(g.get_active_material(i))))
+			steps["hide shader " + sh] = func(on): all.map(func(g): g.visible = on)
+	var throws := tr.root.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and g.is_visible_in_tree())
+	for part in ["Town/Ground/", "ClayYards", "ClayRiver", "ClaySquare", "/Town/Houses/", "/Life/", "/MountainRoad/", "/Traffic/", "In", "Out"]:   # who costs what in the sun's shadow
+		var some := throws.filter(func(g): return String(g.name).begins_with("NoCol") and String(g.name).ends_with(part) if part in ["In", "Out"] else String(g.get_path()).contains(part))
+		steps["cast " + part] = func(on): some.map(func(g): g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	steps["cast all far"] = func(on): throws.map(func(g): g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var every := tr.root.find_children("*", "Node", true, false)
+	steps["tick physics server"] = func(on): PhysicsServer3D.set_active(on)
+	steps["tick navigation server"] = func(on): NavigationServer3D.set_active(on)
+	var ticking := every.filter(func(n): return is_instance_valid(n) and n.is_physics_processing())
+	steps["tick scripts"] = func(on): ticking.map(func(n): if is_instance_valid(n): n.set_physics_process(on))
+	var inside := every.filter(func(n): return n.is_physics_processing_internal())
+	steps["tick engine nodes"] = func(on): inside.map(func(n): if is_instance_valid(n): n.set_physics_process_internal(on))
+	var watch := every.filter(func(n): return n is Area3D and n.monitoring)
+	steps["tick areas"] = func(on): watch.map(func(n): if is_instance_valid(n): n.monitoring = on)
+	var kinds := {}
+	for n in inside:
+		kinds[n.get_class()] = kinds.get(n.get_class(), 0) + 1
+	print("PERF tick: %d scripts, engine nodes %s, %d areas watching, active bodies %d, pairs %d, islands %d" % [ticking.size(), kinds, watch.size(),
+		Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
+	if "--perf-ticks" in OS.get_cmdline_user_args():   # each script's own time in 240 real ticks, called here in their order, and what the engine does after them
+		ticking.map(func(n): n.set_physics_process(false))
+		var spent := {}
+		var after := 0.0
+		var worst := {}
+		for _k in 240:
+			await tr.physics_frame
+			for n in ticking:
+				if is_instance_valid(n) and n.is_inside_tree() and n.can_process():
+					var q: String = n.get_script().resource_path.get_file() if n.get_script() else n.get_class()
+					var t0 := Time.get_ticks_usec()
+					n._physics_process(1.0 / 60.0)
+					var t := (Time.get_ticks_usec() - t0) / 1000.0
+					if t > 2.5:
+						print("PERF ticks slow %.1f ms, tick %d: %s %s" % [t, _k, q, n.name])
+					spent[q] = spent.get(q, 0.0) + t
+					worst[q] = maxf(worst.get(q, 0.0), t)
+			var t1 := Time.get_ticks_usec()
+			await tr.process_frame
+			after += (Time.get_ticks_usec() - t1) / 1000.0
+		ticking.map(func(n): if is_instance_valid(n): n.set_physics_process(true))
+		var order := spent.keys()
+		order.sort_custom(func(a, b): return spent[a] > spent[b])
+		var sum := 0.0
+		for q in order:
+			sum += spent[q] / 240.0
+		print("PERF ticks: scripts %.2f ms a tick, the engine after them %.2f" % [sum, after / 240.0])
+		for q in order.slice(0, 22):
+			print("PERF ticks %6.2f ms, worst one call %5.2f  %s" % [spent[q] / 240.0, worst[q], q])
+	if "--perf-ticks" in OS.get_cmdline_user_args():   # the same for what runs every frame
+		var framing := every.filter(func(n): return is_instance_valid(n) and n.is_processing() and n.get_script() and n.has_method("_process"))
+		framing.map(func(n): n.set_process(false))
+		var cost := {}
+		var top := {}
+		for _k in 240:
+			await tr.process_frame
+			for n in framing:
+				if is_instance_valid(n) and n.is_inside_tree() and n.can_process():
+					var q: String = n.get_script().resource_path.get_file()
+					var t0 := Time.get_ticks_usec()
+					n._process(1.0 / 60.0)
+					var t := (Time.get_ticks_usec() - t0) / 1000.0
+					if t > 2.5:
+						print("PERF ticks slow %.1f ms, frame %d: %s %s, bodies %d" % [t, _k, q, n.name, tr.get_nodes_in_group("townfolk").size()])
+					cost[q] = cost.get(q, 0.0) + t
+					top[q] = maxf(top.get(q, 0.0), t)
+		framing.map(func(n): if is_instance_valid(n): n.set_process(true))
+		var order := cost.keys()
+		order.sort_custom(func(a, b): return cost[a] > cost[b])
+		var sum := 0.0
+		for q in order:
+			sum += cost[q] / 240.0
+		print("PERF ticks: every frame, scripts %.2f ms" % sum)
+		for q in order.slice(0, 26):
+			print("PERF ticks frame %6.2f ms, worst one call %5.2f  %s" % [cost[q] / 240.0, top[q], q])
+		var pl := tr.get_first_node_in_group("player")
+		var car := tr.root.find_children("*", "VehicleBody3D", true, false)[0]
+		var bits := {"pick": func(): pl._pick_target(), "camera": func(): pl._camera(0.016, true), "body": func(): pl.body.update(0.016, Vector2.ZERO, false, 2.0), "slide": func(): pl.move_and_slide(), "deep": func(): pl._deep(0.016),
+			"wade": func(): pl._wade(), "unstick": func(): pl._unstick(0.016, false, pl.global_position), "car net": func(): car._net(0.016), "car engine": func(): car._set_engine(0.0), "car brake": func(): car._set_brake(10.0), "car steer": func(): car._steer_to(0.0, 0.016, 0.0)}
+		for part in bits:
+			var us := 0
+			for _k in 60:
+				await tr.physics_frame
+				var t0 := Time.get_ticks_usec()
+				bits[part].call()
+				us += Time.get_ticks_usec() - t0
+			print("PERF ticks part %-10s %.3f ms" % [part, us / 60000.0])
+		var life := tr.current_scene.get_node("World/Town/Life") as TownLife
+		for i in 3:
+			var stamps := [Time.get_ticks_usec()]
+			var b := Guest.new()
+			b.data = {"look": TownFolk.OUTFITS[i]}
+			life.add_child(b)
+			stamps.append(Time.get_ticks_usec())
+			b.build(true)
+			stamps.append(Time.get_ticks_usec())
+			b.stand_still()
+			await tr.process_frame
+			stamps.append(Time.get_ticks_usec())
+			await tr.process_frame
+			stamps.append(Time.get_ticks_usec())
+			life.path(b.global_position, life.to_world("square"))
+			stamps.append(Time.get_ticks_usec())
+			life.crowd.spots(17.0)
+			stamps.append(Time.get_ticks_usec())
+			life.crowd._claimed(null)
+			stamps.append(Time.get_ticks_usec())
+			var row := []
+			for j in range(1, stamps.size()):
+				row.append("%.2f" % ((stamps[j] - stamps[j - 1]) / 1000.0))
+			print("PERF ticks spawn: new, build, first frame, next frame, a path, spots, claimed: ", row)
+			b.free()
+		print("PERF ticks car: speed %s, %.0f m off, asleep %s, frozen %s" % [car.linear_velocity, car.global_position.distance_to(pl.global_position), car.sleeping, car.freeze])
+	var tick_by := {}
+	for n in ticking:
+		if is_instance_valid(n) and n.get_script():
+			tick_by.get_or_add(n.get_script().resource_path.get_file(), []).append(n)
+	for q in tick_by:
+		var ns: Array = tick_by[q]
+		steps["tick only %s x%d" % [q, ns.size()]] = func(on): ns.map(func(n): if is_instance_valid(n): n.set_physics_process(on))
+	var proc_by := {}
+	for n in every:
+		if is_instance_valid(n) and n.is_processing() and n.get_script():
+			proc_by.get_or_add(n.get_script().resource_path.get_file(), []).append(n)
+	for q in proc_by:
+		var ns: Array = proc_by[q]
+		steps["proc only %s x%d" % [q, ns.size()]] = func(on): ns.map(func(n): if is_instance_valid(n): n.set_process(on))
+	var busy := every.filter(func(n): return is_instance_valid(n) and n.is_processing_internal())
+	var busy_by := {}
+	for n in busy:
+		busy_by.get_or_add(n.get_class(), []).append(n)
+	for q in busy_by:
+		var ns: Array = busy_by[q]
+		steps["proc engine %s x%d" % [q, ns.size()]] = func(on): ns.map(func(n): if is_instance_valid(n): n.set_process_internal(on))
+	if env.sky and env.sky.sky_material is ShaderMaterial:
+		var dome: ShaderMaterial = env.sky.sky_material
+		var made := dome.shader
+		steps["sky"] = func(on): env.background_mode = Environment.BG_SKY if on else Environment.BG_COLOR
+		for f in DirAccess.get_files_at(OS.get_environment("QA_SKIES")) if OS.has_environment("QA_SKIES") else PackedStringArray():   # a folder of other sky shaders, each against the game's own
+			var other_sky := Shader.new()
+			other_sky.code = FileAccess.get_file_as_string(OS.get_environment("QA_SKIES").path_join(f))
+			steps["variant sky " + f.get_basename()] = func(on): dome.shader = made if on else other_sky
+	var sun: DirectionalLight3D = suns[0]
+	var reach := sun.directional_shadow_max_distance
+	print("PERF sun shadow reach %.0f m, split %.3f, %d suns" % [reach, sun.directional_shadow_split_1, suns.size()])
+	for g in tr.root.find_children("*", "MeshInstance3D", true, false):   # who throws the most triangles into it
+		if g.mesh and g.is_visible_in_tree() and g.cast_shadow != 0 and g.global_position.distance_to(root.get_camera_3d().global_position) < 200.0:
+			var n := 0
+			for i in g.mesh.get_surface_count():
+				n += (g.mesh.surface_get_array_index_len(i) if g.mesh is ArrayMesh else 0) / 3
+			if n > 60000:
+				print("PERF caster %7d %s, %.0f m" % [n, g.get_path(), g.global_position.distance_to(root.get_camera_3d().global_position)])
 	var hvs := tr.get_nodes_in_group("quality_hands")
 	steps["hands"] = func(on): hvs.map(func(v): v.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE if on else SubViewport.UPDATE_DISABLED)
 	steps["hands msaa 2x"] = func(on): hvs.map(func(v): v.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X)
 	steps["hands shadow"] = func(on): hvs.map(func(v): v.find_children("*", "DirectionalLight3D", true, false)[0].shadow_enabled = on)
 	steps["sss"] = func(on): RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_MEDIUM if on else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
 	steps["lamp map 4096"] = func(on): root.positional_shadow_atlas_size = 8192 if on else 4096
+	var far := tr.root.find_children("FarPines*", "MultiMeshInstance3D", true, false)
+	var hills := tr.root.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g is MeshInstance3D and g.mesh and g.get_active_material(0) is ShaderMaterial and g.get_active_material(0).get_shader_parameter("massif") == 1.0)
+	steps["near peaks first"] = func(on):   # QA only: every mountain drawn nearest first
+		var eye := root.get_camera_3d().global_position
+		var by := hills.duplicate()
+		by.sort_custom(func(a, b): return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+		for i in by.size():
+			var g: MeshInstance3D = by[i]
+			if on:
+				g.material_override = null
+			else:
+				g.material_override = g.get_active_material(0).duplicate()
+				g.material_override.render_priority = -100 + i * 90 / by.size()
+	steps["no peaks"] = func(on): hills.map(func(g): g.visible = on)
+	var grove := tr.root.find_children("Hill_pines_*", "MultiMeshInstance3D", true, false)
+	steps["no hill pines"] = func(on): grove.map(func(g): g.visible = on)
+	steps["pine fade"] = func(on): far.map(func(m): m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES if on else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED)
+	steps["far pines"] = func(on): far.map(func(m): m.visible = on)
 	steps["glow"] = func(on): env.glow_enabled = on
 	steps["2d (HUD; hands; film)"] = func(on): tr.root.find_children("*", "CanvasLayer", true, false).map(func(l): l.visible = on)
 	var only := OS.get_environment("QA_PERF_ONLY")   # comma-separated step names: just these
@@ -206,7 +396,7 @@ static func ablate(tr: SceneTree) -> void:
 	if frames == 0:
 		frames = 40
 	for k in ["nothing"] + steps.keys():   # on and off by turns, medians: other programs' load comes and goes
-		if only != "" and k not in only.split(","):
+		if only != "" and k not in only.split(",") and not k.begins_with("variant ") and not k.begins_with("hide ") and not (k.begins_with("cast ") and "cast" in only) and not (k.get_slice(" ", 0) in ["tick", "proc"] and k.get_slice(" ", 0) in only.split(",")):
 			continue
 		var gpu := {true: [], false: []}
 		var frame := {true: [], false: []}
@@ -221,6 +411,15 @@ static func ablate(tr: SceneTree) -> void:
 				await tr.process_frame
 				frame[on].append((Time.get_ticks_usec() - last) / 1000.0)
 				gpu[on].append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		var shots := OS.get_environment("QA_PERF_SHOT")   # a folder: the same view with and without each step
+		if shots != "":
+			for on in [true, false]:
+				if k != "nothing":
+					steps[k].call(on)
+				for _i in 12:
+					await tr.process_frame
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(shots.path_join("%s_%s.png" % [k.validate_filename().replace(" ", "_"), "on" if on else "off"]))
 		if k != "nothing":
 			steps[k].call(true)
 		for d in [gpu, frame]:

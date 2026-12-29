@@ -64,6 +64,10 @@ func _ready() -> void:
 	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	await LoadingScreen.step(0.66)
+	if OS.get_environment("QA_WARM") != "":   # dev: pictures past the dark first night, the fire lit
+		GameState.g["tutDone"] = true
+		$Inn/Fire.set_fire(70.0)
+	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)
@@ -568,6 +572,8 @@ func _check_dress() -> void:
 	if bad != "":
 		CheckRun.fail("cabin inside: " + bad)
 	bad = InnDress.check_outside($Inn/Model)
+	if bad == "":
+		bad = Birds.check_perches($Inn)
 	if bad != "":
 		CheckRun.fail("cabin outside: " + bad)
 	bad = ($Inn/Winter as Winter).check()

@@ -45,4 +45,5 @@ static func storm() -> float:
 		"clear": return minf(0.2, b)
 		"fog": return minf(0.45, b)
 		"wind": return maxf(0.65, b)
+		"outage": return maxf(0.7, b)
 	return b

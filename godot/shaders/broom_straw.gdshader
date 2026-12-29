@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 // The straw of the broom in your hands (scripts/wake.gd): it drags behind the stroke, springs forward at the end of it and spreads as you press.
-uniform vec3 color : source_color = vec3(0.85, 0.69, 0.38);
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float bend = 0.0;     // m at the tips, along the broom's z
 uniform float press = 0.0;    // 0-1
 uniform float top = 0.34;     // the stitching: stiff from here up
@@ -16,7 +17,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = color;
+	ALBEDO = texture(albedo_tex, UV).rgb;
+	NORMAL_MAP = texture(normal_tex, UV).xyz;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }

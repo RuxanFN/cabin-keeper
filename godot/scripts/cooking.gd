@@ -127,9 +127,9 @@ func _hands() -> Hands:
 	return p.hands if p and "hands" in p else null
 
 
-## A part of kitchen.glb, ready to add.
-func kitchen_part(part: String) -> MeshInstance3D:
-	return (_kitchen.find_child(part, true, false) as MeshInstance3D).duplicate() as MeshInstance3D
+## A part of the kitchen, ready to add: the clay one, or kitchen.glb's.
+func kitchen_part(part: String) -> Node3D:
+	return Hands.clone_item(part) if Hands.clay_file(part) != "" else _kitchen.find_child(part, true, false).duplicate()
 
 
 func near(at: Vector3, r: float) -> bool:
@@ -163,6 +163,7 @@ func carrying() -> int:
 		c += 1 + (n.get("spareBowls", []) as Array).size()
 	for k in ["cup", "log", "dough", "blanket", "crate"]:
 		c += 1 if n.get(k) else 0
+	c += 1 if n.get("tray") == "hand" else 0
 	c += 1 if not _basket().is_empty() else 0
 	c += 1 if int(n.get("cookies", 0)) > 0 else 0
 	c += 1 if not Treats.held().is_empty() else 0
@@ -233,31 +234,31 @@ func serve(g: Node) -> bool:
 
 # ---------------------------------------------------------------- the pantry (1.0 stockPantry) and ingredients
 
-func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shelf: Node3D = null, goods := "") -> void:
+## One thing on a shelf. `goods`: what it is, a Pantry kind (it shows while there are that many, the first put the last to go) or "flour" / "cocoa".
+func _put(goods: String, model: String, at: Vector3, s: float, ry: float, shelf: Node3D) -> Node3D:
 	var o := Hands.clone_item(model)
 	if o == null:
-		return
-	o.position = Vector3(x, y, z)
+		return null
+	o.position = at
 	o.scale = Vector3.ONE * s
 	o.rotation.y = ry
 	shelf.add_child(o)
-	var kind := goods if goods != "" else "rest"
-	o.set_meta("goods", kind)
-	if goods != "" and not _spots.has(goods):
-		_spots[goods] = o
-	var cook := model.trim_prefix("Ing_") if model.begins_with("Ing_") else ("carrot" if goods == "carrots" else "")
-	if cook != "" and cook != "cocoa":   # cocoa is the kettle's: it is only stocked here
-		var k := cook
+	if goods == "":
+		return o
+	o.set_meta("goods", goods)
+	o.set_meta("moves", true)   # comes and goes with what you have: StaticBatch leaves it alone
+	_goods.get_or_add(goods, []).append(o)
+	if Pantry.FULL.has(goods):
 		var u := Usable.new()
-		u.position = Vector3(x, y + 0.03, z)
+		u.position = at + Vector3.UP * 0.03
 		u.radius = 1.7
 		u.pick_radius = 0.055
-		u.label = func(): return _fmt(ing_prompt(k)) if on_shelf(kind) else ""
-		u.used.connect(func(_p): _use_ing(k))
+		var first: bool = _goods[goods].size() == 1   # an empty place says so once
+		u.label = func(): return _fmt(ing_prompt(goods)) if o.visible or first and GameState.g.get("shelves") == null else ""
+		u.used.connect(func(_p): _use_ing(goods))
 		shelf.add_child(u)
-		if not ing_use.has(k):
-			ing_use[k] = []
-		ing_use[k].append(u)
+		ing_use.get_or_add(goods, []).append(u)
+	return o
 
 
 func _stock_pantry() -> void:
@@ -272,72 +273,61 @@ func _stock_pantry() -> void:
 	var S3 := 1.139
 	var S4 := 1.639
 	var F := 0.014
-	# bottom shelf: four crates of root vegetables, neatly packed
-	var grid := func(name: String, z: float, cols: int, rows: int, s: float, y: float, dx := 0.07, dz := 0.075) -> void:
-		for i in cols:
-			for j in rows:
-				_put(name, y, z + (j - (rows - 1) / 2.0) * dz, s, 0.4 if (i + j) % 2 else -0.3, -0.02 + (i - (cols - 1) / 2.0) * dx, sh, "potatoes" if name == "Ing_potato" and i == 1 else "")
-	for zc in [-0.48, -0.16, 0.16, 0.48]:
-		_put("Item_crate", S1, zc, 1.0, 0.0, -0.02, sh)
-	grid.call("Ing_potato", -0.48, 2, 3, 0.9, S1 + F)
-	_put("Ing_potato", S1 + F + 0.045, -0.48, 0.9, 1.2, -0.02, sh)
-	grid.call("Ing_onion", -0.16, 2, 3, 0.9, S1 + F)
-	_put("Ing_onion", S1 + F + 0.05, -0.16 + 0.03, 0.9, 0.5, -0.02, sh)
-	grid.call("Ing_turnip", 0.16, 2, 2, 0.95, S1 + F, 0.085, 0.1)
-	grid.call("Ing_mushroom", 0.48, 2, 3, 1.05, S1 + F)
+	# bottom shelf: four crates of roots, a second layer on the first
+	var heap := func(goods: String, z: float, s: float, layers: Array) -> void:   # layers: [across, deep, dx, dz, up]
+		_put("", "Item_crate", Vector3(-0.02, S1, z), 1.0, 0.0, sh)
+		for L in layers:
+			for i in L[0]:
+				for j in L[1]:
+					_put(goods, "Ing_" + goods, Vector3(-0.02 + (i - (L[0] - 1) / 2.0) * L[2], S1 + F + L[4], z + (j - (L[1] - 1) / 2.0) * L[3]), s, 0.4 if (i + j) % 2 else -0.3, sh)
+	heap.call("potato", -0.48, 0.9, [[2, 3, 0.07, 0.075, 0.0], [2, 2, 0.07, 0.075, 0.045]])
+	heap.call("onion", -0.16, 0.9, [[2, 3, 0.07, 0.075, 0.0], [1, 3, 0.07, 0.075, 0.05]])
+	heap.call("turnip", 0.16, 0.95, [[2, 2, 0.085, 0.1, 0.0], [1, 2, 0.0, 0.1, 0.055]])
+	heap.call("mushroom", 0.48, 1.05, [[2, 3, 0.07, 0.075, 0.0], [1, 2, 0.0, 0.075, 0.045]])
 	# second shelf, fresh things: milk at one end, cream at the other, carrots and corn in between
-	_put("Ing_milk", S2, -0.52, 1, 0.3, -0.04, sh)
-	_put("Ing_milk", S2, -0.38, 1, -0.4, -0.04, sh)
-	_put("Grocery_carrots", S2, -0.13, 1, PI, -0.02, sh, "carrots")
-	_put("Ing_corn", S2, 0.1, 1, 0.06, -0.04, sh)
-	_put("Ing_corn", S2, 0.19, 1, -0.05, -0.04, sh)
-	_put("Ing_corn", S2 + 0.05, 0.145, 1, 0.01, -0.045, sh)
-	_put("Ing_cream", S2, 0.38, 1, 0.5, -0.04, sh)
-	_put("Ing_cream", S2, 0.5, 1, -0.2, -0.04, sh)
-	# third shelf, the dry stores: a sack at each end, cocoa and honey lined up in the middle
-	_put("Ing_oats", S3, -0.47, 0.95, 0.3, -0.06, sh)
-	_put("Ing_barley", S3, 0.47, 0.95, -0.4, -0.06, sh)
-	_put("Grocery_oats", S3, -0.26, 0.9, PI / 2.0 + 0.1, -0.05, sh, "oats")
-	for k in 3:
-		_put("Ing_honey", S3, -0.11 + k * 0.11, 1, k * 0.9, -0.05, sh)
-	_put("Ing_cocoa", S3, 0.25, 1, -0.3, -0.05, sh)
-	# top shelf, the spares: honey, flour, a stack of cocoa tins. Only food stands in here (Kevin, 2026-12-28)
-	for k in 3:
-		_put("Ing_honey", S4, -0.52 + k * 0.12, 1, k * 1.1 + 0.4, -0.05, sh)
-	_put("Grocery_flour", S4, 0.05, 0.9, PI / 2.0 - 0.1, -0.05, sh, "flour")
-	_put("Ing_cocoa", S4, 0.44, 1, 0.3, -0.04, sh)
-	_put("Ing_cocoa", S4, 0.55, 1, -0.2, -0.06, sh)
-	_put("Ing_cocoa", S4 + 0.11, 0.495, 1, 0.6, -0.05, sh)
-
-
+	for at in [[0.06, -0.63], [0.06, -0.49], [0.06, -0.35], [-0.10, -0.56], [-0.10, -0.42]]:
+		_put("milk", "Ing_milk", Vector3(at[0], S2, at[1]), 1.0, 0.3 - at[1], sh)
+	for at in [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0.5], [1, 1.5], [1, 2.5], [2, 1.5]]:
+		_put("carrot", "Ing_carrot", Vector3(-0.04, S2 + at[0] * 0.045, -0.23 + at[1] * 0.07), 1.0, PI + 0.06 * (at[1] - 1.5), sh)
+	for at in [[0, 0], [0, 1], [0, 2], [1, 0.5], [1, 1.5], [2, 1]]:
+		_put("corn", "Ing_corn", Vector3(-0.02, S2 + at[0] * 0.05, 0.10 + at[1] * 0.075), 1.0, 0.05 * (at[1] - 1), sh)
+	for at in [[0.06, 0.38], [0.06, 0.50], [0.06, 0.62], [-0.09, 0.44], [-0.09, 0.56]]:
+		_put("cream", "Ing_cream", Vector3(at[0], S2, at[1]), 1.0, 0.5 - at[1], sh)
+	# third shelf, the dry stores: sacks at each end, honey in the middle
+	_put("oats", "Grocery_oats", Vector3(0.05, S3, -0.27), 0.9, PI / 2.0 + 0.1, sh)
+	for at in [[0.05, -0.62], [0.05, -0.45], [-0.12, -0.56], [-0.12, -0.39]]:
+		_put("oats", "Ing_oats", Vector3(at[0], S3, at[1]), 0.85, 0.3 + at[1], sh)
+	for at in [[0.05, 0.62], [0.05, 0.45], [0.05, 0.28], [-0.12, 0.54], [-0.12, 0.37]]:
+		_put("barley", "Ing_barley", Vector3(at[0], S3, at[1]), 0.85, at[1] - 0.6, sh)
+	for at in [[0.05, -0.12], [0.05, 0.0], [0.05, 0.12], [-0.07, -0.12], [-0.07, 0.0], [-0.07, 0.12]]:
+		_put("honey", "Ing_honey", Vector3(at[0], S3, at[1]), 1.0, at[1] * 9.0, sh)
+	# top shelf: flour for baking and the cocoa tins, which never run out. Only food stands in here (Kevin, 2026-12-28)
+	_put("flour", "Grocery_flour", Vector3(-0.05, S4, 0.0), 0.9, PI / 2.0 - 0.1, sh)
+	_put("cocoa", "Ing_cocoa", Vector3(-0.04, S4, 0.32), 1.0, 0.3, sh)
+	_put("cocoa", "Ing_cocoa", Vector3(-0.06, S4, 0.43), 1.0, -0.2, sh)
+	_put("cocoa", "Ing_cocoa", Vector3(-0.05, S4 + 0.11, 0.375), 1.0, 0.6, sh)
 	show_shelves()
 
 
-var _bare := false   ## what the shelves show now (show_shelves)
-var _spots := {}   ## groceries kind -> the one that marks its place on the shelves
-
-## The first night the pantry starts bare, and only what you have put away stands in it (`g.shelves`; null: stocked as always).
-static func on_shelf(kind: String) -> bool:
-	var s = GameState.g.get("shelves")
-	return s == null or kind in s
+var _goods := {}   ## kind -> its things on the shelves, the last one the first to go
+var _shown = null  ## what the shelves were last laid out for: [g.pantry, g.shelves]
 
 
-## The last food is gone: no baskets left, and none being filled (its other parts still come off the shelves).
-func _is_bare() -> bool:
-	return int(GameState.g.get("stock", 10)) <= 0 and _basket().is_empty()
-
-
+## Exactly what you have stands there. The first night the pantry starts bare, and flour and cocoa wait too (`g.shelves`; null: stocked as always).
 func show_shelves() -> void:
-	_bare = _is_bare()
-	for o in get_node("PantryStock").get_children():
-		if o.has_meta("goods"):
-			o.visible = not _bare and on_shelf(o.get_meta("goods"))
+	var s = GameState.g.get("shelves")
+	_shown = [GameState.g.pantry.duplicate(), s.duplicate() if s is Array else s]
+	for k in _goods:
+		var n: int = Pantry.of(k) if Pantry.FULL.has(k) else (99 if s == null or k in s else 0)
+		for i in _goods[k].size():
+			_goods[k][i].visible = i < n
 
 
 ## Where a kind of groceries goes (ShopBasket.unpack), in the world.
 func shelf_spot(kind: String) -> Transform3D:
-	var o: Node3D = _spots[kind]
-	return (get_node("PantryStock") as Node3D).global_transform * (o.transform if kind != "potatoes" else Transform3D(Basis.IDENTITY, Vector3(-0.02, o.position.y, -0.48)))
+	var k: String = Pantry.BOUGHT.get(kind, [kind])[0]
+	var o: Node3D = _goods[k][0]
+	return (get_node("PantryStock") as Node3D).global_transform * o.transform
 
 
 ## 1.0 promptFor 'ing_*': [title, sub line, blocked].
@@ -352,12 +342,12 @@ func ing_prompt(k: String) -> Array:
 	var b := _basket()
 	if _n().get("crate") or not TownFood.pile("togo").is_empty():
 		return []   # a crate in your arms, or food from town: the pantry offers to take it (visitors.gd)
-	if int(GameState.g.get("stock", 10)) <= 0 and b.is_empty():
-		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
 	if b.is_empty() and hands_full():
 		return ["Your hands are full", full_why(), true]
 	if k in b:
 		return ["Already in your basket", Recipes.ings_word(b), true]
+	if k != "fish" and Pantry.of(k) <= 0:
+		return ["No %s left" % I.word, "Order a supply crate from the store (B)", true]
 	if _n().get("cutUp") and not b.is_empty():
 		return ["Your board is full", "Take it to the pot", true]
 	if b.size() >= 3:
@@ -376,9 +366,12 @@ func ing_prompt(k: String) -> Array:
 	elif not b.is_empty():
 		sub = "with " + Recipes.ings_word(b)
 	else:
-		sub = "%d baskets left" % int(GameState.g.get("stock", 10))
+		sub = "%d left" % Pantry.of(k)
 	return ["Add " + I.word, sub, false]
 
+
+const I_WORD := {"potato": "potatoes", "carrot": "carrots", "onion": "onions", "turnip": "turnips", "mushroom": "mushrooms", "corn": "ears of corn", "milk": "jugs of milk",
+	"cream": "jugs of cream", "honey": "jars of honey", "oats": "sacks of oats", "barley": "sacks of barley"}
 
 func _use_ing(k: String) -> void:
 	var p := ing_prompt(k)
@@ -386,10 +379,8 @@ func _use_ing(k: String) -> void:
 		return
 	var n := _n()
 	var b := _basket()
-	if b.is_empty():
-		GameState.g["stock"] = maxi(0, int(GameState.g.get("stock", 10)) - 1)
-		if GameState.g.stock == 2:
-			_note("The pantry is running low. Only 2 baskets left. Order a supply crate from the store (B).")
+	if Pantry.take(k) and Pantry.of(k) == Pantry.LOW:
+		_note("Only %d %s left. Order a supply crate from the store (B)." % [Pantry.LOW, I_WORD.get(k, k)])
 	var was = n.get("veg")
 	if k == "fish":   # the cheapest fish leaves the pail (1.0 fishTake)
 		var pond := get_parent().get_node_or_null("Pond") as Pond
@@ -875,7 +866,7 @@ func _pot_view(p: Node3D, dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_tick(dt)
-	if _bare != _is_bare():   # stock comes and goes in many scripts
+	if _shown[0] != GameState.g.pantry or _shown[1] != GameState.g.get("shelves"):   # food comes and goes in many scripts
 		show_shelves()
 	_look(dt)
 	_lean_in(dt)

@@ -4,7 +4,7 @@ extends Node3D
 
 const CAR := preload("res://scenes/car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
-const CHECK_TIMEOUT := 540.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
+const CHECK_TIMEOUT := 900.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
 
@@ -328,6 +328,10 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_nightflow.gd").new().run(self, player, inn)   # port PR 9
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_story_nights.gd").new().run(self, player, inn)   # baking night and the power cut
+	if bad != "":
+		return _use_fail(bad)
+	print("story nights check ok")
 	bad = await load("res://scripts/check_audio.gd").new().run(self, player)   # port PR 22
 	if bad != "":
 		return _use_fail(bad)

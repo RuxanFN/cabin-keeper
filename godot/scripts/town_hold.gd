@@ -8,7 +8,6 @@ class_name TownHold
 
 const GEAR := preload("res://assets/models/town_props.glb")
 const MODEL := {"rod": "Item_icerod", "knit": "Item_knitting", "bag": "Item_paperbag"}
-const BROOM := preload("res://assets/models/broom.glb")
 const BEND := {"shovel": 0.3, "broom": 0.1}    ## how far they lean into it at work
 const EYES_ON := {"knit": 0.42, "rod": 0.3, "shovel": 0.35, "broom": 0.35}   ## how far the head tips down to what they're at
 const IN := 0.25                              ## s: a prop comes out and goes away this fast
@@ -63,9 +62,11 @@ static func give(b: Guest, s: Dictionary, kind: String) -> void:
 		var bar := Hands._rel(item.find_child("ShovelGripBar", true, false), item).origin
 		item.quaternion = Quaternion((bar - low).normalized(), Vector3.UP)
 		item.position = -(item.quaternion * bar) * Vector3(1, 0, 1)
+	elif kind == "broom":
+		item = Hands.clone_item("Item_broom")
 	else:
-		var g := (BROOM if kind == "broom" else GEAR).instantiate()
-		item = g.get_node("Item_broom" if kind == "broom" else MODEL[kind])
+		var g := GEAR.instantiate()
+		item = g.get_node(MODEL[kind])
 		g.remove_child(item)
 		g.free()
 		item.transform = Transform3D.IDENTITY

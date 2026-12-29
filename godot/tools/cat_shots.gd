@@ -12,8 +12,8 @@ const SHOTS := [
 	["cat_groom.png", Vector3(.6, 0, .5), "sit", "groom", Vector3(.9, .45, .7), Vector3(0, .25, 0)],
 	["cat_stalk.png", Vector3(.6, 0, .5), "crouch", "stalk", Vector3(.9, .35, .6), Vector3(0, .15, 0)],
 	["cat_window.png", Vector3(-3.87, 1.01, .35), "sit", "", Vector3(1.2, .35, .6), Vector3(0, .25, 0)],
-	["cat_bed.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(-.9, .5, .8), Vector3(0, .12, 0)],
-	["cat_bed_side.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(.25, .4, 1.15), Vector3(0, .1, 0)],
+	["cat_bed.png", Vector3(3.25, .565, .55), "sleep", "", Vector3(-.9, .5, .8), Vector3(0, .12, 0)],
+	["cat_bed_side.png", Vector3(3.25, .565, .55), "sleep", "", Vector3(.25, .4, 1.15), Vector3(0, .1, 0)],
 	["cat_catbed.png", Vector3(2.535, .222, -2.357), "sleep", "catbed", Vector3(.8, .55, .7), Vector3(0, .1, 0)],
 	["cat_catbed_loaf.png", Vector3(2.535, .222, -2.357), "loaf", "catbed", Vector3(.8, .45, .7), Vector3(0, .15, 0)],
 	["cat_catbed_top.png", Vector3(2.535, .222, -2.357), "loaf", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
@@ -74,7 +74,7 @@ func _ready() -> void:
 		Cat.PERCH_TURN = tune[3]
 		Cat.PERCH_SCALE = tune[4]
 	for s in SHOTS:
-		if not s[0].contains(OS.get_environment("CAT_ONLY")):   # just some of them: CAT_ONLY=carried
+		if OS.get_environment("CAT_ONLY") != "" and not s[0].contains(OS.get_environment("CAT_ONLY")):   # just some of them: CAT_ONLY=carried
 			continue
 		cat.carried = false
 		cat.top_level = false

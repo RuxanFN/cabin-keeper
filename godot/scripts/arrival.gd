@@ -18,9 +18,8 @@ const LETTER := [[2.5, "My dear,"], [5.0, "If you're reading this, then the cabi
 	[33.5, "Take good care of the place. And look after Biscuit for me."], [40.5, "She'll pretend she doesn't need you. She does."],
 	[48.5, "I spent forty winters up here, keeping the fire going for whoever the snow sent my way."],
 	[61.0, "They were the happiest years of my life, and I hope the place brings you as much happiness as it brought me."]]   ## [s in, words]: the last as they walk off, into the game (Christian)
-const SHOTS := [0.0, 8.5, 16.0, 26.0, 37.0]   ## when each view of the ride starts: from the valley, the engine's cab, at the keeper's window, inside, through the window
-const OUTSIDE := [0, 1]        ## the SHOTS of the train from outside
-const SHADOW := [420.0, 60.0, 60.0, 60.0, 900.0]   ## m the sun's shadows reach in each of the SHOTS
+const SHOTS := [0.0, 11.0, 24.0, 37.0]   ## when each view of the ride starts: from the valley, at the keeper's window, inside, through the window
+const SHADOW := [420.0, 60.0, 60.0, 900.0]   ## m the sun's shadows reach in each of the SHOTS
 const RIDE := 47.0             ## s on the viaduct, then the station
 const WOODS := 330            ## tries at a tree or a rock at each of the points the woods line (_plant_woods)
 const RIDE_FROM := 235.0       ## m along the line at the start
@@ -377,7 +376,7 @@ func _move(was: float) -> void:
 	Snowfall.dry[self] = [(_coach.global_transform.translated_local(Vector3(0, 2.3, 0))).affine_inverse(), Vector3(1.12, 1.6, 4.0)]   # no flakes in the coach
 	var pace := 1.0 - clampf((t - RIDE) / BRAKE, 0.0, 1.0)
 	train.roll.pitch_scale = lerpf(0.55, 1.0, pace)
-	train.roll.volume_db = linear_to_db(maxf(0.0001, (0.16 if t < SHOTS[2] else 0.26) * clampf(pace * 3.0, 0.0, 1.0)))
+	train.roll.volume_db = linear_to_db(maxf(0.0001, (0.16 if t < SHOTS[1] else 0.26) * clampf(pace * 3.0, 0.0, 1.0)))
 	if _in:
 		for c in train.cars:   # the hill over the tunnel is shorter than the train
 			c.node.visible = (_station.affine_inverse() * (c.node as Node3D).global_position).x < Station.MOUTH + 9.0
@@ -523,7 +522,7 @@ func _view() -> void:
 	var till: float = SHOTS[i + 1] if i + 1 < SHOTS.size() else RIDE
 	var k := clampf((t - from) / (till - from), 0.0, 1.0)
 	var dark := clampf(1.0 - t / 2.0, 0.0, 1.0)
-	train.close_up(i not in OUTSIDE)
+	train.close_up(i > 0)
 	var by_day := smoothstep(0.05, 0.25, NightSky.sun_direction(NightClock.sky_hour()).y)   # the lamps carry the coach at dusk, the windows by day
 	for l in _lamps:
 		l.light_energy = lerpf(0.36, 0.2, by_day)
@@ -531,7 +530,7 @@ func _view() -> void:
 		l.light_energy = lerpf(1.7, 1.1, by_day)
 	for l in _windows:
 		l.light_energy = lerpf(0.08, 0.5, by_day)
-	_side.visible = i == 2 and t < RIDE
+	_side.visible = i == 1 and t < RIDE
 	_side.light_energy = 1.3
 	var night_sky := get_tree().get_first_node_in_group("night_sky") as NightSky
 	if night_sky:
@@ -542,18 +541,15 @@ func _view() -> void:
 	if _woods:
 		_woods.visible = t < RIDE
 	if t < RIDE:
-		body.visible = i != 4
+		body.visible = i != 3
 		match i:
 			0:   # over the valley, the train on the viaduct
 				_look(_beside(RIDE_FROM + 95.0, 62.0 - 10.0 * k, 7.0), _coach.global_position + Vector3.UP * 1.0, 46.0)
-			1:   # keeping pace with the engine, the driver at the window of the cab
-				var e: Transform3D = train.cars[0].node.global_transform
-				_look(e * Vector3(lerpf(6.4, 4.0, k), lerpf(2.7, 2.9, k), lerpf(-1.0, 1.6, k)), e * Vector3(0.8, 2.4, lerpf(2.4, 3.5, k)), 46.0)
-			2:   # at the keeper's window, coming closer
+			1:   # at the keeper's window, coming closer
 				_look(c * Vector3(lerpf(5.2, 2.9, k), lerpf(2.9, 2.5, k), lerpf(-3.0, -1.5, k)), c * Vector3(0.8, 2.25, -0.35), 42.0)
-			3:   # inside, over the aisle
+			2:   # inside, over the aisle
 				_look(c * Vector3(-0.62, 2.62, lerpf(1.25, 0.75, k)), c * Vector3(0.95, 2.22, -0.75), 58.0)
-			4:   # what they see
+			3:   # what they see
 				var turn := lerpf(-0.75, 0.15, k * k * (3.0 - 2.0 * k))
 				var eye := Vector3(0.72, 2.33 + sin(t * 9.0) * 0.003, -0.42)
 				_look(c * eye, c * (eye + Vector3(1.0, -0.05, turn)), 62.0)

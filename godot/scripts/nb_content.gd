@@ -259,10 +259,10 @@ static func next_job(here: Array) -> Variant:
 		var open := Recipes.unlocked_recipes()
 		var d = null
 		for g in hungry:
-			if open.has(g.data.likes):
+			if open.has(g.data.likes) and Pantry.can_make(g.data.likes):
 				d = g.data.likes
 				break
-		if int(GameState.g.get("stock", 10)) > 0:
+		if open.any(Pantry.can_make):
 			if d != null:
 				return "Cook %s (%s)" % [String(Recipes.RECIPES[d].name).to_lower(), " + ".join(Recipes.RECIPE_PARTS[d].core.map(func(i): return Recipes.ING[i].word))]
 			return "Cook something hot"

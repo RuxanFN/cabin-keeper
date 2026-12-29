@@ -1,4 +1,5 @@
 shader_type sky;
+render_mode use_quarter_res_pass;   // the clouds: 40 steps a pixel, 3 ms at 1080p, and soft enough that nobody sees the difference
 // The 1.0 skyDome (cabin-keeper.html, "The sky by the hour"): hour colours, stars wheeling round SKY_POLE, a moon with a phase
 // and a dusk/dawn sun. Colours are linear and come from sky.gd (SKY_KEYS). The radiance pass is only the ambient: 1.0's
 // HemisphereLight, sky colour above and ground colour below (Godot convolves that to three's (1 + n.y) / 2 mix; tools/render_calib.gd).
@@ -191,12 +192,38 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 	return vec4(light * far, (1.0 - trans) * far);
 }
 
+// The clouds as they are lit at this hour, drawn at a quarter of the size (AT_QUARTER_RES_PASS).
+vec4 cloud_layer(vec3 v, vec2 px) {
+	float illum = 0.5 - 0.5 * cos(uPhase);
+	// cloud light through the day: white noon, warmer afternoon, peach and pink at sunset with lavender shade,
+	// then the moon's cool light on dim blue-purple silhouettes that leave the stars room
+	float sy = uSun.y;
+	float day = smoothstep(-0.12, 0.08, sy);
+	vec3 sunC = mix(vec3(1.0, 0.98, 0.95), vec3(1.0, 0.9, 0.78), 1.0 - smoothstep(0.25, 0.75, sy));
+	sunC = mix(sunC, vec3(1.0, 0.62, 0.52), 1.0 - smoothstep(0.0, 0.22, sy));
+	sunC = mix(sunC, vec3(0.9, 0.46, 0.42), 1.0 - smoothstep(-0.1, 0.0, sy));
+	float dusk = 1.0 - smoothstep(0.02, 0.3, sy);
+	vec3 skyA = mix(uTop, uHor, 0.5);
+	vec3 shadeDay = mix(skyA * 0.55 + vec3(0.03, 0.04, 0.06), vec3(0.33, 0.35, 0.5) * (0.4 + 0.6 * day), dusk);
+	shadeDay = mix(shadeDay, vec3(0.42, 0.5, 0.6), uDay);
+	vec3 moonC = vec3(0.1, 0.11, 0.18) * (0.35 + 0.65 * illum) * smoothstep(-0.05, 0.1, uMoon.y);
+	vec3 L = mix(uMoon, uSun, day);   // the light swings from moon to sun with no jump
+	vec3 Lcol = mix(moonC, sunC * mix(1.05, 1.7, uDay), day);
+	vec3 shade = mix(skyA, shadeDay, day);   // at night the clouds take the sky's own colour: no dark outline
+	vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
+	return clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3 * (1.0 - uAurora), 1.0, day), fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
+}
+
 void sky() {
 	vec3 v = normalize(EYEDIR);
 	float hz = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.2);
 	vec3 col = mix(uTop, uHor, hz);
 	if (AT_CUBEMAP_PASS) {
 		COLOR = v.y >= 0.0 ? uHemiTop : uHemiGround;
+	} else if (AT_QUARTER_RES_PASS) {
+		vec4 cl = cloud_layer(v, FRAGCOORD.xy);
+		COLOR = cl.rgb;
+		ALPHA = cl.a;
 	} else {
 		float sd = max(dot(v, uSun), 0.0);
 		col += uGlow * (pow(sd, 5.0) * 0.8 + pow(sd, 1.6) * 0.18) * (hz * 0.75 + 0.25);   // the bright side of the sky round the sun
@@ -246,23 +273,7 @@ void sky() {
 		float illum = 0.5 - 0.5 * cos(uPhase);
 		col += vec3(0.5, 0.58, 0.78) * (pow(max(md, 0.0), 900.0) * 0.5 + pow(max(md, 0.0), 60.0) * 0.05) * illum * mk;
 		col += vec3(0.16, 0.18, 0.24) * pow(max(md, 0.0), 14.0) * illum * uCloud * uMoonK * smoothstep(-0.1, 0.05, uMoon.y);   // glow through the cloud
-		// cloud light through the day: white noon, warmer afternoon, peach and pink at sunset with lavender shade,
-		// then the moon's cool light on dim blue-purple silhouettes that leave the stars room
-		float sy = uSun.y;
-		float day = smoothstep(-0.12, 0.08, sy);
-		vec3 sunC = mix(vec3(1.0, 0.98, 0.95), vec3(1.0, 0.9, 0.78), 1.0 - smoothstep(0.25, 0.75, sy));
-		sunC = mix(sunC, vec3(1.0, 0.62, 0.52), 1.0 - smoothstep(0.0, 0.22, sy));
-		sunC = mix(sunC, vec3(0.9, 0.46, 0.42), 1.0 - smoothstep(-0.1, 0.0, sy));
-		float dusk = 1.0 - smoothstep(0.02, 0.3, sy);
-		vec3 skyA = mix(uTop, uHor, 0.5);
-		vec3 shadeDay = mix(skyA * 0.55 + vec3(0.03, 0.04, 0.06), vec3(0.33, 0.35, 0.5) * (0.4 + 0.6 * day), dusk);
-		shadeDay = mix(shadeDay, vec3(0.42, 0.5, 0.6), uDay);
-		vec3 moonC = vec3(0.1, 0.11, 0.18) * (0.35 + 0.65 * illum) * smoothstep(-0.05, 0.1, uMoon.y);
-		vec3 L = mix(uMoon, uSun, day);   // the light swings from moon to sun with no jump
-		vec3 Lcol = mix(moonC, sunC * mix(1.05, 1.7, uDay), day);
-		vec3 shade = mix(skyA, shadeDay, day);   // at night the clouds take the sky's own colour: no dark outline
-		vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
-		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3 * (1.0 - uAurora), 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
+		vec4 cl = QUARTER_RES_COLOR;
 		col = col * (1.0 - cl.a) + cl.rgb;
 		col = mix(col, uMist.rgb, uMist.a * mix(0.62, 0.8, exp(-max(v.y - 0.04, 0.0) * 4.5)));
 		COLOR = col;

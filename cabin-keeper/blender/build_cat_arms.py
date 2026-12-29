@@ -1,6 +1,7 @@
 """
 The keeper's arms for carrying Biscuit in the Godot 2.0 game (godot/scripts/cat.gd, `_arms_step`): keeper_arms.py's 'cradle' mittens; and for
-striking a match (match_strike.gd), its 'pinch' and 'clamp'.
+striking a match (match_strike.gd), its 'pinch' and 'clamp'; and for firewood
+(log_toss.gd), its 'log'.
 
   blender.exe -b --factory-startup --python build_cat_arms.py -- [<out_dir>] [--preview <preview_dir>]
 
@@ -24,7 +25,7 @@ def put(o, parent): parent_keep(o, parent); return o
 exec(compile(open(os.path.join(HERE, 'keeper_arms.py'), encoding='utf8').read(), 'keeper_arms.py', 'exec'))
 make_arm('Item_arm_f_cradle', 0, True, 'cradle')
 make_arm('Item_arm_m_cradle', .3, False, 'cradle')
-for i, pose in enumerate(('pinch', 'clamp')):
+for i, pose in enumerate(('pinch', 'clamp', 'log')):
     make_arm('Item_arm_f_' + pose, .6 + .6 * i, True, pose); make_arm('Item_arm_m_' + pose, .9 + .6 * i, False, pose)
 
 if PREVIEW:
@@ -34,7 +35,7 @@ if PREVIEW:
     sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3; sun.rotation_euler = (.6, .5, 0); sc.collection.objects.link(sun)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 60
     sc.render.resolution_x, sc.render.resolution_y = 900, 600
-    for pose, x in (('cradle', 0), ('pinch', .6), ('clamp', 1.2)):
+    for pose, x in (('cradle', 0), ('pinch', .6), ('clamp', 1.2), ('log', 1.8)):
         for nm, loc in (('back', (.15, -.1, .6)), ('palm', (.15, -.1, -.6)), ('thumb', (-.5, .15, .12)), ('front', (.15, .6, .1))):
             cam.location = Vector(loc) + Vector((x, 0, 0)); cam.rotation_euler = (Vector((x + (.15 if nm != 'thumb' else 0), -.02, 0)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             sc.render.filepath = os.path.join(PREVIEW, '%s_%s.png' % (pose, nm)); bpy.ops.render.render(write_still=True)

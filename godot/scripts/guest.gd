@@ -397,8 +397,64 @@ static func warm(look: Dictionary) -> void:
 	g.free()
 
 
+## A townsperson under `under`: one built ahead on a thread if there is one (`make_ahead`), else built now, which is 10 ms, a dropped frame.
+static func come(who: Dictionary, under: Node) -> Guest:
+	var k := str(who.look)
+	var g: Guest = _ahead.get(k)
+	if g:
+		_ahead.erase(k)
+		g.data = who
+		under.add_child(g)
+	else:
+		g = Guest.new()
+		g.data = who
+		under.add_child(g)
+		g.build(true)
+	return g
+
+
+static var _ahead := {}      ## str(look) -> a Guest, built and off the tree
+static var _ahead_job := -1
+static var _ahead_new := []  ## what the job hands over: [key, Guest]
+
+## Call it now and then: keeps one of each look built, one at a time on a thread of its own. Not headless: its renderer has only the one.
+static func make_ahead(looks: Array) -> void:
+	if not warmed or DisplayServer.get_name() == "headless":
+		return
+	if _ahead_job != -1:
+		if not Job.done(_ahead_job):
+			return
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+		for e in _ahead_new:
+			_ahead[e[0]] = e[1]
+		_ahead_new = []
+	for look in looks:
+		var k := str(look)
+		if not _ahead.has(k):
+			var out := _ahead_new
+			_ahead_job = Job.start(func() -> void:
+				var g := Guest.new()
+				g.data = {"look": look}
+				g.build(true)
+				out.append([k, g]))
+			return
+
+
 ## Free the kept bare bodies (TownLife leaving with its town).
 static func drop_bare() -> void:
+	if _ahead_job != -1:
+		while not Job.done(_ahead_job):   # as in TownLife.stop
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+	for e in _ahead_new:
+		e[1].free()
+	_ahead_new = []
+	for g in _ahead.values():
+		g.free()
+	_ahead.clear()
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
@@ -499,6 +555,8 @@ func _gaiter() -> Gait:
 func _process(_dt: float) -> void:
 	if gaiter and gaiter.fresh and not gaiter.in_physics:
 		gaiter.plant()
+	if shawl:
+		GuestQuilt.follow(self)
 
 
 func _physics_process(_dt: float) -> void:
@@ -1196,7 +1254,7 @@ func update_needs(dt: float, t: float) -> void:
 			rate *= 0.5
 		if GameState.settings.get("gentle", false):
 			rate *= GENTLE
-		if mgr.frozen:
+		if mgr.frozen or GameState.n.get("clockHeld", false):
 			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
 		needs[k].t -= dt * rate
 		if needs[k].t <= 0.0:
@@ -2089,10 +2147,13 @@ func _sleeping(dt: float, t: float) -> void:
 		if face.hands == null:
 			face.hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": torso.position.y}
 		var hk := 1.0 - exp(-dt * 1.2)
-		face.hands.L = face.hands.L.lerp(face._want([0.11, 0.69, 0.23], 0.0), hk)
-		face.hands.R = face.hands.R.lerp(face._want([-0.11, 0.69, 0.23], 0.0), hk)
+		var cross: bool = hash(String(data.name)) % 3 == 1 and carry_at != "lap"   # one in three folds their arms over their belly
+		face.hands.L = face.hands.L.lerp(Vector3(-0.07, 0.84, 0.25) if cross else face._want([0.09, 0.72, 0.22], 0.0), hk)
+		face.hands.R = face.hands.R.lerp(Vector3(0.07, 0.80, 0.27) if cross else face._want([-0.09, 0.72, 0.22], 0.0), hk)
+		elbow_side = 0.12   # the elbows hang by their sides: out wide they slept like gorillas (Christian)
 		reach_arm(0, torso.to_global(face.hands.L))
 		reach_arm(1, torso.to_global(face.hands.R))
+		elbow_side = 0.75
 	if doze_k < 0.6:
 		return   # the z's start once they are really asleep
 	z_t -= dt

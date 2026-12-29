@@ -16,6 +16,14 @@ const BED_AT := Vector3(3.35, 1.15, .55)
 const SOUP_CORE := ["potato", "carrot"]   # 1.0 RECIPE_PARTS.soup.core
 
 
+## What Biscuit calls them: Halvard for Old Halvard, all of Mr. Flurry.
+static func short(nm: String) -> String:
+	var w := nm.split(" ")
+	if w[0] == "Old" and w.size() > 1:
+		return w[1]
+	return nm if w[0] in ["Mr.", "Dr.", "Captain", "Sir", "The"] else w[0]
+
+
 static func soup_need(T) -> Array:
 	var b: Array = T.n().get("basket", [])
 	return SOUP_CORE.filter(func(k): return not b.has(k))
@@ -94,7 +102,7 @@ static func guest(T, again := false) -> Array:
 	var out := []
 	if again:
 		out.append(_soup_row(T, func(): return n.pot == "ready" or n.pot == "cooking" and n.get("stirred", false) or n.bowl))
-	var nm := func() -> String: return String(T.guest().data.name).split(" ")[0]
+	var nm := func() -> String: return short(T.guest().data.name)
 	out.append(_row("let_in", "hz_knock", "Let them in", func(): return "Someone's here!" if T.any_knocking() else "Listen for a knock", "Open the front door", func(): return DOOR_AT if T.any_knocking() else null,
 		func(): return T.guests.guests.any(func(x): return x.state in ["arriving", "sitting", "fed", "asleep"])))
 	out.append(_row("ask", "chat", "Ask what they'd like", func(): return "Say hi to %s!" % nm.call(), "Walk up and talk", func(): return T.guest_at(T.guest()),
@@ -117,7 +125,7 @@ static func guest(T, again := false) -> Array:
 ## One kind of guest wish, the first time a guest has it.
 static func wish(T, g, k: String) -> Array:
 	var n: Dictionary = T.n()
-	var nm: String = String(g.data.name).split(" ")[0]
+	var nm: String = short(g.data.name)
 	var at := func(): return T.guest_at(g)
 	var open := func(): return g.pending().has(k)
 	var over := func(): return not open.call()
@@ -136,13 +144,38 @@ static func wish(T, g, k: String) -> Array:
 			return [_row("lift", "paw", "Pick up " + T.cat_name(), "%s wants me!" % nm, "Hold on me!", func(): return T.cat_at(.7), func(): return T.cat_carried() or over.call()),
 				bring.call("chat", "Over to " + nm)]
 		"sweet":
-			return [_row("roll", "dough", "Roll out dough", "Something sweet!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
+			var ask := [_row("ask", "chat", "Ask what's wrong", "%s looks sad" % nm, "Walk up and talk", at, func(): return not StoryNights.no_recipe() or over.call())] if g.data.get("homesick", false) else []
+			if g.data.get("homesick", false) and T.g().learned.has("baking"):   # Tilly brought her own dough
+				ask.append(_row("tray", "it_dough", "Set the tray down", "Careful with it!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.get("tray") == "counter" or n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()))
+			return ask + [_row("roll", "dough", "Cut the cookies" if ask else "Roll out dough", "Something sweet!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("bake", "cookie", "Bake the cookies", "Into the oven!", "The pot on the hearth", func(): return OVEN_AT, func(): return n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("out", "cookie", "Take them out", "Wait for the ding", "Wait for the ding", func(): return OVEN_AT, func(): return int(n.cookies) > 0 or over.call()),
 				bring.call("chat", "A cookie for " + nm)]
 		"music":
 			return [_row("play", "record", "Play a record", "%s loves music" % nm, "Shelf by the player", func(): return Vector3(3.55, 1.2, -2.35), over)]
 	return []
+
+
+## Ice fishing, from the night Old Halvard lends you his pick (story.gd `halvard`) to the night he has it back.
+static func ice(T) -> Array:
+	var g: Dictionary = T.g()
+	var water := Vector3(Pond.HOLE.x, 0.55, Pond.HOLE.y)
+	var f := func() -> Fishing: return T.pond().fishing
+	var caught := func() -> bool: return int(g.fish.total) > 0 or not (g.fish.get("finds", []) as Array).is_empty() or LineCatch.key() != ""
+	var out := func(at: Vector3): return at if T.outside() else DOOR_AT
+	var n: Dictionary = T.n()
+	var fed := func() -> bool: return g.icePick == "back" or T.halvard() != null and T.halvard().state == "fed"   # the pick back ends it, fed or not
+	var stew := func() -> bool: return n.potDish == "fishstew" and n.pot in ["cooking", "ready"] or n.bowl and n.bowlDish == "fishstew"
+	return [
+		_row("ice", "w_coldsnap", func(): return "Break the ice %d/%d" % [PondIce.hits(), PondIce.HITS], func(): return ["To the pond!", "It cracked! Again!", "One more!", ""][mini(PondIce.hits(), 3)], func(): return "End of the dock" if T.outside() else "Behind the cabin", func(): return out.call(water), func(): return PondIce.open()),
+		_row("rod", "rod", "Take Ada's rod", "Now we fish!", "On the rack by the dock", func(): return out.call(Vector3(Pond.DOCK_X + 0.95, 1.5, Pond.DOCK0 + 0.35)), func(): return g.hasRod or CarTrunk.away("rod") or caught.call()),
+		_row("cast", "rod", "Cast your line", "Look at the water!", "End of the dock, E", func(): return out.call(water), func(): return f.call().on and f.call().phase != "cast" or caught.call()),
+		_row("hook", "fish", "Hook it when it dips", func(): return "NOW!" if f.call().phase == "bite" else "Shh. Wait for it", "Watch the bobber", func(): return null, func(): return f.call().phase == "reel" or caught.call()),
+		_row("reel", "fish", "Reel it in", "Follow the fish!", "Mouse on it, hold E", func(): return null, func(): return caught.call()),
+		_row("stew", "d_fishstew", "Cook fish stew", "Fish and a potato!", func(): return "Fish from the pail, a potato" if not T.outside() else "Back to the kitchen", func(): return PANTRY_AT if not T.outside() else DOOR_AT, func(): return stew.call() or fed.call()),
+		_row("feed", "bowl", "Feed Halvard", "He's so hungry!", func(): return "Bring him a bowl" if n.bowl or n.pot == "ready" else "Keep the fire going", func(): return DOOR_AT if T.outside() else (T.guest_at(T.halvard()) if n.bowl and T.halvard() else POT_AT), fed),
+		_row("pick", "chat", "Give the pick back", "Halvard wants his pick", "He's inside", func(): return T.guest_at(T.halvard()) if T.halvard() and not T.outside() else DOOR_AT, func(): return g.icePick == "back"),
+	]
 
 
 ## The lesson flag a guide card's "Show me again" also clears, when the lesson's done() reads a flag other than its own key (1.0 LESSON_FLAGS).
@@ -170,7 +203,7 @@ static func lessons(T) -> Array:
 			func():
 				var q = T.guests.guests.filter(func(x): return Quests.mark(x) != "")
 				return T.guest_at(q[0], 2.15) if not q.is_empty() else null),
-		L.call("fishing", "rod", "Catch a fish", "Cast off the dock", func(): return g.hasRod and int(g.fish.total) == 0 and T.outside() and T.near_pond(9.0), func(): return int(g.fish.total) > 0, 240.0, func(): return Vector3(Pond.DOCK_X, 1.1, Pond.DOCK0)),
+		L.call("fishing", "rod", "Catch a fish", "Cast off the dock", func(): return g.hasRod and PondIce.open() and int(g.fish.total) == 0 and T.outside() and T.near_pond(9.0), func(): return int(g.fish.total) > 0, 240.0, func(): return Vector3(Pond.DOCK_X, 1.1, Pond.DOCK0)),
 		L.call("notebook", "book", "Open your notebook", "Press J", func(): return time.call() > 25.0, func(): return learned.call("notebook"), 40.0),
 		L.call("shop", "coin", "Spend your tips", "B opens the shop", func(): return int(g.night) >= 2 and time.call() > 8.0 and int(g.coins) > 0, func(): return learned.call("shopOpened"), 40.0),
 		L.call("fishpage", "fish", "Look at your fish", "Press J, then 6", func(): return int(g.fish.total) >= 2 and time.call() > 15.0, func(): return learned.call("fishSeen"), 40.0),

@@ -81,7 +81,9 @@ func _ready() -> void:
 	u.radius = 2.3
 	u.pick_radius = 0.9
 	u.label = _label
-	u.used.connect(func(_p): light_it())
+	u.used.connect(func(p):
+		if not GameState.n.get("pit", false):
+			LogToss.throw(p.hands, func(): return global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), light_it))
 	add_child(u)
 	OutsideProps.settle(self)   # onto the yard terrain, not hovering over it
 

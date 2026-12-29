@@ -317,6 +317,23 @@ costs, measured), `--hitch-kinds` (what Godot itself works on). Measure errors' 
 **Where the time goes now:** on the drive 5 ms scripts (151 of them, none over 0.6 ms but the wagon's glass, about 1 ms), 3 ms physics, the rest preparing the picture; the graphics card needs 9. The slowest part is the last stretch, once the
 town shows: 23-28 ms, with 3,500 draws. Physics interpolation is not it (0.5 ms).
 
+## Main Street like butter, 2026-12-28 (RX 6800 XT, Ryzen 5800X, 1920x1080 windowed, High, vsync off)
+`--inn --qa-town x --perf-town`, 21 people out, standing on Main Street, old (`19426878`) and new by turns, two runs each, ms:
+
+| | Mean old | New | p95 old | New |
+|---|---|---|---|---|
+| render thread on | 22.4, 17.3 | 14.8, 12.3 | 34.3, 27.0 | 24.0, 16.8 |
+| render thread off | 26.5, 23.6 | 18.2, 17.8 | 40.5, 33.7 | 24.5, 23.7 |
+
+Three more runs of the new build with the thread: mean 12.7, 12.0, 11.9, p95 18.5, 16.1, 16.5. Walking and driving through town: not measured.
+
+- The clouds are drawn at a quarter of the size (`sky.gdshader`): 2 ms of the graphics card on Main Street, over 4 looking up.
+- The parked wagon never slept: it creeps, so `drive_car.gd` puts it to sleep once the keeper is 60 m off.
+- Someone new in town cost 8-10 ms to build and 5 for their way: both are made ahead on a side thread (`Guest.make_ahead`, `TownLife.ask`).
+- A post-hole in deep snow took 10 ms at once: its rows go in over a few frames (`snow_trails.gd` `_dig_some`).
+- The cat, the floor's dust and the record player rest while you are far off; doors, clerks, homes and what you can use are looked for less often.
+- `--perf-ablate --perf-ticks` prints what every script really takes a tick and a frame, and each call over 2.5 ms.
+
 ## Video memory: the Textures setting, 2026-12-28 (RTX 4080 SUPER, 1920x1080 window)
 Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `--inn --qa-town` run each with the inn, road and town in, at the grocery:
 

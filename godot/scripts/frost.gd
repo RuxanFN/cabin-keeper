@@ -46,6 +46,7 @@ func _ready() -> void:
 		F.tex = ImageTexture.create_from_image(F.img)
 		F.mat.set_shader_parameter("cells", F.tex)
 		F.mat.set_shader_parameter("use_cells", true)
+		F.mat.set_shader_parameter("wide", q.size.x / q.size.y)
 		panes.append(F)
 		_add_hint(F, panes.size() - 1)
 		_draw(F)
