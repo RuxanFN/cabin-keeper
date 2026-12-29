@@ -1,12 +1,13 @@
 """
-The record shelf by the inn's gramophone and its 22 records (godot/scripts/vinyl.gd).
+The record shelf by the inn's gramophone and its 21 records (godot/scripts/vinyl.gd).
 
     blender.exe -b --factory-startup --python build_vinyl_shelf.py -- <out_dir>
 
 Writes <out_dir>/vinyl_shelf.glb. Top-level nodes:
   VinylShelf          the wall shelf; its origin is on the wall, at the middle of the board the records stand on
   ArmRest             the stand the gramophone's tonearm lies on, in the gramophone's own space (vinyl_deck.gd PIVOT, PARKED, RESTING)
-  Sleeve_00..21      a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
+  FingerLift          the curled brass tab on the side of the tonearm's head, by which it is held; same space, the arm in the model's pose
+  Sleeve_00..20      a record in its sleeve, in vinyl order (Sfx.RECORDS); origin at the middle of its foot, the cover facing +Z and the
                       spine on -X, the disc's edge showing in the open side
 The covers and spines are record_covers.png (record_covers.py). Same sizes as the gramophone's disc (upgrades.py: 24 cm across).
 Run in an open Blender (exec with HERE set and OUT = None) it only builds, into the scene that is open.
@@ -19,9 +20,9 @@ from upgrades import *
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = globals().get('OUT', ARGS[0] if ARGS else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models'))
-SIZE, THICK, PITCH, COUNT = .262, .0174, .0204, 22   # 3 mm between sleeves (vinyl.gd _home keeps neighbours' leans close)
+SIZE, THICK, PITCH, COUNT = .262, .0174, .0204, 21   # 3 mm between sleeves (vinyl.gd _home keeps neighbours' leans close)
 HALF = COUNT * PITCH / 2 + .012   # the shelf's inside, from its middle
-ATLAS_W, ATLAS_H, SPINE = 2048, 3072, 34   # record_covers.py: 4 x 6 cells of 512 px, covers 0..21, the spines 15 to a cell from cell 22
+ATLAS_W, ATLAS_H, SPINE = 2048, 3072, 34   # record_covers.py: 4 x 6 cells of 512 px, covers 0..20, the spines 15 to a cell from cell 21
 DEEP, TOP = .306, .300            # how far the boards reach out, and the top board's upper face
 
 
@@ -120,8 +121,23 @@ def arm_rest():
     add('RestFelt', *slab([(-.0088, -.0014), (.0088, -.0014), (.0088, 0), (-.0088, 0)], .0083, put_, .0003, 1), F, R, shade=0)
 
 
+def finger_lift():
+    """A thin brass strip out of the front right of the sound box, 60 degrees off the arm so the hand comes from the right, curling up into a tab for a finger and thumb."""
+    R = top('FingerLift'); BR = mat('ShelfBrass', 0xC9A04F, .32, .6)
+    c, (dx, dz) = (.0054, .7825, .0784), (.417, .909)   # the middle of the head, the way the tab points from it
+    put_ = lambda u, v, w: G(c[0] + dx * u + dz * w, c[1] + v, c[2] + dz * u - dx * w)
+    mid = [Vector((u, v, 0)) for u, v in ((.006, .002), (.018, .0018), (.027, .0022), (.0335, .0050), (.0370, .0105), (.0382, .0165), (.0390, .0225), (.0412, .0265))]
+    mid = spline(mid, 4); one, two = [], []
+    for i, p in enumerate(mid):   # the strip seen from the side: thick at the head, thin at the tab
+        t = (mid[min(i + 1, len(mid) - 1)] - mid[max(i - 1, 0)]).normalized(); h = .0014 - .0005 * i / (len(mid) - 1)
+        one.append((p.x - t.y * h, p.y + t.x * h)); two.append((p.x + t.y * h, p.y - t.x * h))
+    add('LiftTab', *slab(one + two[::-1], .0062, put_, .0005, 2), BR, R, shade=40)
+    for w in (-.0035, .0035):   # the two screws that hold it to the head
+        lathe('LiftScrew', [(.0019, 0), (.0019, .0008), (.0013, .0014), (0, .0014)], BR, R, Matrix.Translation(put_(.0245, .0030, w)), 10, 40)
+
+
 def everything():
-    shelf(); arm_rest()
+    shelf(); arm_rest(); finger_lift()
     for i in range(COUNT): sleeve(i)
 
 

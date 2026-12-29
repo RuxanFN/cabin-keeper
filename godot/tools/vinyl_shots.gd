@@ -1,6 +1,7 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --all-up --vinyl-shots <existing dir> [browse|hands|close|deck|near|play|check]` saves the record corner: the shelf, browsing it,
+## Dev helper: `godot --path godot -- --inn --all-up --vinyl-shots <existing dir> [browse|hands|close|deck|drag|near|play|check]` saves the record corner: the shelf, browsing it,
 ## a record in the hands and one on the player. `deck [from to step]` is the player being used, a picture every `step` of VinylDeck.t.
+## `drag` is the mouse dragging a record on and off, a picture at every stop.
 ## `play` is all of it in real time (film it: `--write-movie out.avi --fixed-fps 30`), `check` only runs check_vinyl.gd. Added by mountain_inn.gd.
 
 var dir := ""
@@ -33,6 +34,8 @@ func _ready() -> void:
 		print("vinyl check: ", await load("res://scripts/check_vinyl.gd").new().run(self, p, inn))
 	if part == "near":
 		await _near(v)
+	if part == "drag":
+		await _drag(v)
 	if part == "play":
 		await _play(v)
 	if part in ["", "deck"]:
@@ -87,6 +90,8 @@ func _play(v: Vinyl) -> void:
 	for song in ["Paws in the Snow", "Red Sled"]:
 		GameState.n["vinyl"] = song
 		v.use_player(p)
+		if Vinyl.platter() != "":
+			await _take_off(v)
 		for step in [1.0, 2.0, 3.0]:
 			await _until(func(): return v.deck.t == step and v.deck.title == song)
 			await get_tree().create_timer(0.4).timeout
@@ -95,8 +100,57 @@ func _play(v: Vinyl) -> void:
 		await get_tree().create_timer(0.6).timeout
 	GameState.n["vinyl"] = ""
 	v.use_player(p)
+	await _take_off(v)
 	await _until(func(): return v._view == 0.0 and not v.deck.open)
 	await get_tree().create_timer(0.6).timeout
+
+
+func _drag(v: Vinyl) -> void:
+	var d := v.deck
+	GameState.g["platter"] = ""
+	GameState.n["vinyl"] = "Paws in the Snow"
+	v.use_player(p)
+	await _until(func(): return d.t == 1.0 and v._view == 1.0)
+	for i in 3:
+		if i == 1:
+			d.grab()
+			d.drop()
+		else:
+			await _pull(d, i, 1.0, "on_%d" % i)
+		await _until(func(): return d.t == [2.0, 3.0, 5.0][i])
+	await _until(func(): return v._view == 0.0)
+	v.use_player(p)
+	await _until(func(): return d.t == 3.0 and v._view == 1.0)
+	await _pull(d, 1, -1.0, "off_1")
+	await _until(func(): return d.t == 2.0)
+	await _pull(d, 0, -1.0, "off_0")
+	await _until(func(): return v._view == 0.0)
+	print("drag done, in hand: ", Vinyl.in_hand())
+
+
+## Holds the left button through VinylDeck.DRAWS[i], forward or backward, and says how far the mouse went and the thing with it.
+func _pull(d: VinylDeck, i: int, way: float, file: String) -> void:
+	var span: Vector2 = VinylDeck.DRAWS[i]
+	var by := (d._seen(span.y) - d._seen(span.x)) * way
+	d.grab()
+	await _snap(file + "_grab")
+	await get_tree().create_timer(0.7).timeout
+	for k in 2:
+		var from := d._seen(d.t)
+		for j in 10:
+			d.drag(by / 20.0)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.6).timeout
+		await _snap("%s_%d" % [file, k])
+		print("%s %d: mouse %s, moved %s, t %.2f" % [file, k, by / 2.0, d._seen(d.t) - from, d.t])
+	d.drop()
+
+
+func _take_off(v: Vinyl) -> void:
+	for step in [3.0, 2.0]:
+		await _until(func(): return v.deck.t == step)
+		await get_tree().create_timer(0.4).timeout
+		v.deck.press()
 
 
 ## The whole of it, from the sleeve coming up to the needle in the groove, stopped at each picture.
@@ -151,8 +205,8 @@ func _near(v: Vinyl) -> void:
 	cam.make_current()
 	cam.fov = 40
 	for c in [[1.0, Vector3(-0.45, 1.2, 0.6), Vector3(-0.2, 1.05, 0.42)], [1.45, Vector3(0.4, 1.25, 0.7), Vector3(0.08, 1.05, 0.40)], [1.45, Vector3(0.25, 1.15, 0.0), Vector3(0.05, 1.05, 0.42)], [2.0, Vector3(0.45, 1.2, 0.35), Vector3(0.18, 1.02, 0.42)],
-			[2.85, Vector3(0.05, 0.86, 0.5), Vector3(0.08, 0.79, 0.03)], [2.85, Vector3(0.45, 0.9, 0.15), Vector3(0.1, 0.79, 0.03)], [3.0, Vector3(0.32, 0.86, 0.3), Vector3(0.14, 0.78, 0.02)], [3.3, Vector3(0.1, 0.88, 0.45), Vector3(0.17, 0.79, 0.03)],
-			[3.8, Vector3(-0.15, 0.85, 0.3), Vector3(0.05, 0.78, 0.08)], [4.0, Vector3(-0.15, 0.82, 0.3), Vector3(0.05, 0.775, 0.09)], [4.0, Vector3(0.15, 0.80, 0.42), Vector3(0.05, 0.775, 0.09)], [4.6, Vector3(-0.1, 0.80, 0.26), Vector3(0.04, 0.77, 0.10)]]:
+			[2.85, Vector3(0.05, 0.86, 0.5), Vector3(0.08, 0.79, 0.03)], [2.85, Vector3(0.45, 0.9, 0.15), Vector3(0.1, 0.79, 0.03)], [3.0, Vector3(0.32, 0.86, 0.3), Vector3(0.14, 0.78, 0.02)], [3.3, Vector3(0.1, 0.88, 0.45), Vector3(0.17, 0.79, 0.03)], [3.3, Vector3(0.62, 0.95, 0.10), Vector3(0.2, 0.84, 0.05)],
+			[3.5, Vector3(0.05, 0.84, 0.55), Vector3(0.14, 0.82, 0.08)], [3.74, Vector3(-0.15, 0.85, 0.3), Vector3(0.05, 0.78, 0.08)], [3.74, Vector3(0.15, 0.82, 0.5), Vector3(0.1, 0.80, 0.09)], [4.0, Vector3(0.0, 0.80, 0.36), Vector3(0.05, 0.775, 0.09)]]:
 		v.deck.t = c[0]
 		v.deck._swing = clampf((c[0] - 3.24) / 0.76, 0.0, 1.0)
 		v.deck.place()

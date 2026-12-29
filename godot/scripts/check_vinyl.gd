@@ -64,7 +64,7 @@ func _press(action: String) -> void:
 
 func _run(g: Dictionary, n: Dictionary) -> String:
 	var titles: Array = Sfx.RECORDS.keys()
-	if _v.sleeves.size() != titles.size() or titles.size() != 22:
+	if _v.sleeves.size() != titles.size() or titles.size() != 21:
 		return "%d sleeves for %d songs" % [_v.sleeves.size(), titles.size()]
 	var top := Vector3(0, 0.262, 0)   # the middle of a sleeve's top edge
 	for i in titles.size() - 1:   # 3 mm between sleeves: neighbours never touch, standing or sliding out (still in the row up to k .38)
@@ -76,8 +76,8 @@ func _run(g: Dictionary, n: Dictionary) -> String:
 				return "sleeves %d and %d touch at %.2f out (%.1f mm apart at the top)" % [i, i + 1, k, gaps.min() * 1000.0]
 	if absf(Vinyl._home(0).origin.x + Vinyl._home(titles.size() - 1).origin.x + 0.008) > 0.0001:
 		return "the row is not centred on the shelf"
-	if _v.deck._disc == null or _v.deck._arm == null or _v.deck._arm.get_child_count() != 2:
-		return "the gramophone lost its disc or its arm"
+	if _v.deck._disc == null or _v.deck._arm == null or _v.deck._arm.get_child_count() != 3:
+		return "the gramophone lost its disc, its arm or the arm's lift"
 	g.gifts = {}
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -170,8 +170,11 @@ func _run(g: Dictionary, n: Dictionary) -> String:
 	if not await _wait(func(): return Sfx.record_on() and _v._view == 0.0):
 		return "the keeper is stuck at the player"
 	_v.use_player(_p)
+	var off: String = await _take_off(true)
+	if off != "":
+		return off
 	if not await _wait(func(): return _v._view == 0.0 and not _v.deck.open) or Vinyl.in_hand() != last or Vinyl.platter() != "" or Sfx._music.playing or _v.deck._disc.visible:
-		return "taking %s off left %s on and %s in hand" % [last, Vinyl.platter(), Vinyl.in_hand()]
+		return "taking %s off left %s on and %s in hand, music %s" % [last, Vinyl.platter(), Vinyl.in_hand(), Sfx._music.playing]
 	# Esc with the record half out of its cover: it is in your hands again, and nothing plays
 	_v.use_player(_p)
 	await _wait(func(): return _v.deck.t == 1.0)
@@ -194,6 +197,10 @@ func _put_on(t: String, old: String, let_go: bool) -> String:
 	_v.use_player(_p)
 	if not GameState.ui_open or _v.player_prompt() != "" or _v.shelf_prompt() != "":
 		return "the player can be used while its record is changed"
+	if old != "":
+		var off: String = await _take_off(let_go)
+		if off != "":
+			return off
 	if not await _wait(func(): return d.t == 1.0 and d.title == t):
 		return "%s did not come up in its cover (t %.2f, goal %.0f, handling %s, %d frames)" % [t, d.t, d.goal, d.title, _frames]
 	if Vinyl.platter() != "" or Sfx.record_on():
@@ -202,8 +209,16 @@ func _put_on(t: String, old: String, let_go: bool) -> String:
 		await get_tree().create_timer(0.3).timeout
 		if d.t != step - 1.0:
 			return "%s went on without E" % t
-		_deck("interact")
-		_deck("interact", false)
+		if let_go and step == 3.0:   # by the mouse: a click sets it down
+			await _haul(1, 0.0)
+		elif let_go:   # a short drag goes back, a long one does it
+			await _haul(0, 0.2)
+			if not await _wait(func(): return d.t == 1.0) or d.goal != 1.0:
+				return "a short drag out of the cover went on to %.2f" % d.t
+			await _haul(0, 1.5)
+		else:
+			_deck("interact")
+			_deck("interact", false)
 		if not await _wait(func(): return d.t == step):
 			return "%s stopped at %.2f on the way to %.0f" % [t, d.t, step]
 	if Vinyl.platter() != t or Vinyl.in_hand() != old or Sfx.record_on():
@@ -214,7 +229,12 @@ func _put_on(t: String, old: String, let_go: bool) -> String:
 		_deck("interact", false)
 		if not await _wait(func(): return d.t == 3.0) or Sfx.record_on() or d._swing != 0.0:
 			return "the needle let go of did not go back to its rest"
-	_deck("interact")
+		await _haul(2, 0.3)
+		if not await _wait(func(): return d.t == 3.0) or Sfx.record_on():
+			return "the needle dropped short of the record did not go back to its rest"
+		await _haul(2, 1.5)
+	else:
+		_deck("interact")
 	if not await _wait(func(): return Sfx.record_on()):
 		return "%s did not start" % t
 	if Sfx.track_name() != t:
@@ -222,6 +242,52 @@ func _put_on(t: String, old: String, let_go: bool) -> String:
 	if not await _wait(func(): return _v._view == 0.0) or GameState.ui_open or not _p.cam.current or d.in_use():
 		return "the keeper is stuck at the player"
 	return ""
+
+
+## The record on the player into its cover: set down again once, then dragged off and in, or by E alone.
+func _take_off(mouse: bool) -> String:
+	var d := _v.deck
+	var t := d.title
+	var held := Vinyl.in_hand()
+	if not await _wait(func(): return d.t == 3.0) or Sfx.record_on():
+		return "%s does not wait to be lifted off (t %.2f)" % [t, d.t]
+	if not mouse:
+		_deck("interact")
+		await _wait(func(): return d.t == 2.0)
+		_deck("interact")
+		return ""
+	await _haul(1, 0.0)
+	if not await _wait(func(): return d.t == 3.0) or Vinyl.platter() != t or Vinyl.in_hand() != held or d.aside != "":
+		return "%s set down again: %s on, %s in hand" % [t, Vinyl.platter(), Vinyl.in_hand()]
+	await _haul(1, -1.5)
+	if not await _wait(func(): return d.t == 2.0):
+		return "%s was not lifted off (t %.2f)" % [t, d.t]
+	await _haul(0, -1.5)
+	if not await _wait(func(): return d.t < 1.0 or d.title != t):
+		return "%s did not go in its cover (t %.2f)" % [t, d.t]
+	return ""
+
+
+## Holds the left button, drags `part` of the way through VinylDeck.DRAWS[`i`] on the screen in ten moves (below 0 is backward) and lets go.
+func _haul(i: int, part: float) -> void:
+	await _wait(func(): return _v._view == 1.0)
+	var by: Vector2 = (_v.deck._seen(VinylDeck.DRAWS[i].y) - _v.deck._seen(VinylDeck.DRAWS[i].x)) * part
+	if i == 1:   # straight up off the player
+		by = Vector2(0, by.length() * signf(part))
+	var b := InputEventMouseButton.new()
+	b.button_index = MOUSE_BUTTON_LEFT
+	b.pressed = true
+	_v.deck_input(b)
+	for k in 10:
+		var m := InputEventMouseMotion.new()
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		m.relative = by / 10.0
+		_v.deck_input(m)
+		await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
+	b = b.duplicate()
+	b.pressed = false
+	_v.deck_input(b)
 
 
 func _deck(action: String, down := true) -> void:

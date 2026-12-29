@@ -1,7 +1,7 @@
 """
-The covers of the 22 records on the inn's shelf (vinyl.gd): flat winter prints in a few inks on toothy card, a little worn at the edges.
-Writes record_covers.png beside this script, 4 x 6 cells of 512 px (2048 x 3072): the covers in vinyl order (Sfx.RECORDS) in cells 0..21,
-then the spines one under the other, 15 to a cell, in cells 22 and 23. build_vinyl_shelf.py (ATLAS_W, ATLAS_H) maps the sleeves onto it.
+The covers of the 21 records on the inn's shelf (vinyl.gd): flat winter prints in a few inks on toothy card, a little worn at the edges.
+Writes record_covers.png beside this script, 4 x 6 cells of 512 px (2048 x 3072): the covers in vinyl order (Sfx.RECORDS) in cells 0..20,
+then the spines one under the other, 15 to a cell, in cells 21 and 22. build_vinyl_shelf.py (ATLAS_W, ATLAS_H) maps the sleeves onto it.
 
     python cabin-keeper/blender/record_covers.py [out.png]
 """
@@ -95,15 +95,6 @@ def c1():   # One More by the Fire: the hearth, two mugs on the mantel
     fire(a, 50, 84, 23); a.line([(33, 87), (66, 81)], 6, '#6E4327'); a.line([(34, 81), (67, 87)], 6, '#875531'); a.oval(67, 87, 3, '#D9A867'); a.oval(33, 87, 3, '#D9A867')
     for x, c in ((34, CREAM), (62, GOLD)): a.ring(x + 6.5, 21, 3.6, 1.5, c); a.rect(x - 6, 15, x + 6, 27, c, 1.6); a.steam(x - 1.5, 13, 8, '#E6C9A8', 1.1)
     a.rect(0, 90, 100, 100, '#3A2420'); a.text('ONE MORE BY THE FIRE', 50, 95.2, 7, '#F8D27A'); return a
-def c2():   # All My Love, Ada: her letter, sealed
-    a = Art('#A9BFB8'); [a.line([(x, 0), (x, 100)], .5, '#9CB3AC') for x in range(4, 100, 8)]
-    a.poly([(13, 35), (87, 29), (91, 76), (17, 82)], '#86A099'); a.poly([(11, 32), (85, 26), (89, 73), (15, 79)], CREAM)
-    a.poly([(15, 79), (45, 51), (55, 50), (89, 73)], '#EAD8B4'); a.poly([(11, 32), (48.6, 59), (52, 58.7), (85, 26)], '#FBF1DB'); a.line([(11, 32), (50, 60), (85, 26)], .7, '#C9B083')
-    a.blob([(50 + (9.5 + (i % 2)) * math.cos(i * math.pi / 6), 58 + (9.5 + (i % 2)) * math.sin(i * math.pi / 6)) for i in range(12)], RED); a.ring(50, 58, 7.6, .7, '#8E2C22'); a.text('A', 50, 58, 9, '#F0B9A2')
-    a.line([(16, 92), (30, 87), (44, 85)], 1, PINE)
-    for k in range(6): x, y = 18 + k * 4.6, 91 - k * 1.3; a.blob([(x, y), (x + 1, y - 4), (x + 4, y - 6), (x + 3.4, y - 2)], PINE); a.blob([(x, y), (x + 3, y + 2.6), (x + 6, y + 2), (x + 3, y - .3)], '#3F7360')
-    for x, y in ((45, 85), (48.5, 87), (47.5, 82.5)): a.oval(x, y, 1.7, RED)
-    a.text('ALL MY LOVE,', 50, 10, 9, '#34424A'); a.text('Ada', 50, 20, 11, RED); return a
 def c3():   # Biscuit on Tiptoe: along the shelf past the jars, by moonlight
     a = Art('#2C4A5C'); a.oval(70, 40, 25, '#F2DFA6'); a.oval(70, 40, 20, '#F8EBC2'); a.flakes(3, 40, '#D8E3E2', (0, 0, 100, 60))
     a.rect(0, 77, 100, 82, '#C08A52'); a.rect(0, 82, 100, 84, '#8A5B32'); cat(a, 47, 77, 18.5, '#DD9447', '#A9612A', '#F6E2BE')
@@ -356,7 +347,7 @@ def c22():   # Until the Kettle Sings: the red kettle on the hob, its steam turn
     a.text('UNTIL THE KETTLE', 50, 82, 8.4, '#F8D27A'); a.text('Sings', 50, 92.6, 10.5, CREAM); return a
 
 
-COVERS = [('One More by the Fire', c1, '#7E3D31', '#F8D27A'), ('All My Love, Ada', c2, '#A9BFB8', '#8E2C22'), ('Biscuit on Tiptoe', c3, '#2C4A5C', '#F6E2BE'), ('Soup for Six', c4, '#D9A441', '#2E3440'),
+COVERS = [('One More by the Fire', c1, '#7E3D31', '#F8D27A'), ('Biscuit on Tiptoe', c3, '#2C4A5C', '#F6E2BE'), ('Soup for Six', c4, '#D9A441', '#2E3440'),
           ('Mittens on Main Street', c5, '#C23B30', CREAM), ('Tucked In Upstairs', c6, '#1D2A48', '#F8E6AA'), ('Cocoa Rings', c7, '#6A3B22', '#E9CFA0'), ('Paws in the Snow', c8, '#6F9BB8', '#17364B'),
           ('Last Ember', c9, '#241C24', '#F0903A'), ('Maple Stack', c10, '#7FB0A4', '#6A2B0E'), ('Red Sled', c11, '#F2D9B0', '#B32821'), ('Save Me a Seat', c12, '#3E5A4C', CREAM),
           ('Whiskers in the Flour', c13, PINE, CREAM), ('Second Helpings', c14, RED, CREAM),

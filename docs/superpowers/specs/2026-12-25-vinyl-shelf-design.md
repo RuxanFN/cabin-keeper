@@ -33,3 +33,6 @@ Kevin, 2026-12-25: a shelf where you choose which record to play, you have to pu
 - The arm has a small brass rest beside the platter.
 
 **Not in it:** buying records one by one, repeat or shuffle, music that comes from the horn's direction.
+
+## Dragging (Kevin, 2026-12-28)
+Hold the left button and drag: the record out of its cover, off the platter and back into the cover, and the needle from its rest to the record. Setting the record on the platter is one click (Kevin, later the same day). Let go over the record and the needle lowers; let go too early and it goes back. This replaces the clicks above, and a record already on no longer comes off by itself. E still does each step for those without a mouse.

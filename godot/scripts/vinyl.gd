@@ -37,6 +37,7 @@ var _name_box: VBoxContainer
 var _shown := ""                 ## what the hint shows, and at which size
 var deck: VinylDeck              ## the gramophone
 var _rest: Node3D                ## the little stand its arm lies on
+var _lift: Node3D                ## the brass tab its arm is held by
 var _held_title := ""
 
 
@@ -47,7 +48,7 @@ func _ready() -> void:
 	add_child(deck)
 	var gram := get_parent().find_child("Decor_gramophone", true, false) as Node3D
 	if gram:
-		deck.build(gram)
+		deck.build(gram, _lift)
 		gram.add_child(_rest)   # shown with it
 	var at_shelf := _usable(AT + Vector3(0, 0.15, 0.25), 1.75, 0.3)
 	at_shelf.label = shelf_prompt
@@ -198,9 +199,15 @@ func deck_input(e: InputEvent) -> void:
 	var click: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT
 	if e.is_action_pressed("ui_cancel") or e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 		_close()
-	elif e.is_action_pressed("interact") or click and e.pressed:
+	elif click and e.pressed:
+		deck.grab()
+	elif click or e is InputEventMouseMotion and not e.button_mask & MOUSE_BUTTON_MASK_LEFT:   # or let go of while the window was away
+		deck.drop()
+	elif e is InputEventMouseMotion:
+		deck.drag(e.relative)
+	elif e.is_action_pressed("interact"):
 		deck.press()
-	elif e.is_action_released("interact") or click:
+	elif e.is_action_released("interact"):
 		deck.release()
 
 
@@ -249,6 +256,9 @@ func _build_shelf() -> void:
 	_rest = lib.get_node("ArmRest")
 	_rest.owner = null
 	lib.remove_child(_rest)
+	_lift = lib.get_node("FingerLift")
+	_lift.owner = null
+	lib.remove_child(_lift)
 	lib.free()
 	var body := StaticBody3D.new()   # its own, not in the baked colliders: only there with the player
 	_body = CollisionShape3D.new()
