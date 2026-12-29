@@ -242,7 +242,10 @@ func _mark(s: float) -> Transform3D:
 	var end := line.foot if is_equal_approx(s, 0.0) or is_equal_approx(s, line.home_s()) else line.top
 	var at := end + line.frame.x * (3.35 if up else -3.35)
 	if is_inside_tree():
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.4, at + Vector3.DOWN * 3.0, 1))
+		var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.4, at + Vector3.DOWN * 3.0, 1)
+		for p in get_tree().get_nodes_in_group("player"):   # their own head, when they stand on it
+			ray.exclude += [(p as CollisionObject3D).get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit:
 			at = hit.position
 	return Transform3D(line.frame, at)

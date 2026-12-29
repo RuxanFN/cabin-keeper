@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player)]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player)]:
 		var why = await part.call()
 		if why == null:
 			why = "%s stopped on a script error" % part.get_method()
@@ -570,3 +570,66 @@ static func _one_ride(road: Node3D, player: CharacterBody3D, down: bool, turn: S
 
 static func _at_ground(road: Node3D, at: Vector3) -> Vector3:
 	return Vector3(at.x, _ground(road, at.x, at.z) + 0.05, at.z)
+
+
+## A new winter from the ending breaks it all again; a first start after hours still runs when you get off at the top; boarding from right on
+## the mark leaves you on the snow; and in a blizzard the prompt blames the blizzard.
+static func _later(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var lift := hill.lift
+	var tree := road.get_tree()
+	var event := String(GameState.n.get("event", ""))
+	var hold := NightClock.hold
+	var g := GameState.g
+	var bad: Array[String] = []
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true}, true)
+	hill.reset()
+	GameState.g = GameState.fresh_game()   # night_flow.gd's restart
+	_tick(hill)
+	if lift.whole() or hill.fits.gear.visible or hill._flames.visible or lift.speed > 0.0:
+		bad.append("after a new winter the lift is still mended to look at: chairs %s, gear %s, fire %s, %.1f m/s" % [lift.whole(), hill.fits.gear.visible, hill._flames.visible, lift.speed])
+	for p in SkiHill.PARTS:
+		SkiHill.give(p)
+	hill.fit()
+	hill.hang(true)
+	hill.pull()
+	if not SkiHill.book().runs:
+		bad.append("in a new winter the lift cannot be mended: %s" % [hill.wrong()])
+	GameState.g = g
+	hill.reset()
+
+	NightClock.hold = 22.0
+	hill._fresh = true
+	player.global_position = lift._mark(lift.line.top_s()).origin + Vector3.UP * 0.05
+	for i in 60 * 6:
+		_tick(hill)
+	if lift.speed < SkiLift.SPEED:
+		bad.append("first started at 10 PM, the lift stops as you get off at the top")
+	player.global_position = lift.line.foot + Vector3(90, 5, -60)
+	_tick(hill)
+	if hill._fresh:
+		bad.append("first started at 10 PM, the lift never stops")
+
+	NightClock.hold = 12.0
+	for i in 60 * 5:
+		_tick(hill)
+	player.global_position = Vector3(400, 60, 400)
+	await tree.physics_frame
+	await tree.physics_frame
+	var mark := lift._mark(0.0).origin
+	player.global_position = mark + Vector3.UP * 0.02
+	await tree.physics_frame
+	await tree.physics_frame
+	lift.board(player, false)
+	if player.global_position.distance_to(mark) > 0.2:
+		bad.append("boarding from on the mark lifts the keeper %.2f m" % player.global_position.distance_to(mark))
+	lift.get_off()
+	GameState.n.event = "blizzard"
+	for i in 60 * 5:
+		_tick(hill)
+	if not hill._board_says().contains("blizzard"):
+		bad.append("in a blizzard at noon the lift says '%s'" % hill._board_says())
+	GameState.n.event = event
+	NightClock.hold = hold
+	hill.reset()
+	return "; ".join(bad)

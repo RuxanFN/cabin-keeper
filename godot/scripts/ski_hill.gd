@@ -61,6 +61,7 @@ var _fences: Array[MultiMeshInstance3D] = []
 var _t := 0.0
 const CATCH := 5.0                     ## s: when the motor catches
 var _begun := -1.0                     ## s since the lever was thrown for the first time
+var _shown := {}                       ## the book() the place looks like
 var _fresh := false                    ## just started: it runs whatever the hour until the keeper goes away
 var _next := 0                         ## the next chair the first jolt reaches, and the next lamp
 var _lamp := 0
@@ -504,6 +505,7 @@ func _use(key: String, at: Vector3, r: float, says: Callable, act: Callable) -> 
 ## Everything as the save has it.
 func reset() -> void:
 	var b := book()
+	_shown = b
 	_begun = -1.0
 	_fresh = false
 	lift.reset(b.get("chair", false), b.runs)
@@ -590,7 +592,7 @@ func hang(now := false) -> void:
 	if c.on or c.get("busy", false):
 		return
 	book()["chair"] = true
-	GameState.save_game()
+	GameState.save_game(false)
 	if now:
 		c.on = true
 		return
@@ -626,7 +628,7 @@ func pull() -> void:
 
 func start() -> void:
 	book().runs = true
-	GameState.save_game()
+	GameState.save_game(false)
 	_begun = 0.0
 	_fresh = true
 	_next = 0
@@ -651,7 +653,7 @@ func _board_says() -> String:
 		return ""
 	if lift.waiting():
 		return "The next chair is coming"
-	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "The lift runs from 7 AM to 8 PM" if not running() else ""
+	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to 8 PM"
 
 
 func _board(from_top: bool) -> void:
@@ -661,6 +663,8 @@ func _board(from_top: bool) -> void:
 # ---------------------------------------------------------------- every tick
 
 func _physics_process(dt: float) -> void:
+	if not is_same(_shown, book()):   # a new winter from the ending (night_flow.gd) starts another game around us
+		reset()
 	if _begun >= 0.0:
 		_begin(dt)
 	elif book().runs:
@@ -669,7 +673,7 @@ func _physics_process(dt: float) -> void:
 			l.on = lift.going or lift.speed > 0.0
 	if _fresh and _begun < 0.0:
 		var p := get_tree().get_first_node_in_group("player") as Node3D
-		if p and not lift.riding() and p.global_position.distance_to(lift.line.foot) > 60.0:
+		if p and not lift.riding() and SkiLine.near(p.global_position.x, p.global_position.z) > 60.0:
 			_fresh = false
 
 
