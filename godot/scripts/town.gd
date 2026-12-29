@@ -30,6 +30,8 @@ const WALL_LIGHTS := {
 	"Music": [Vector3(0.2, 4.8, 1.2), Vector3(3.5, 2.3, 1.0)], "Pets": [Vector3(-2.6, 2.6, 1.3), Vector3(2.6, 2.6, 1.3)],
 	"Pizza": [Vector3(0.9, 2.2, 1.1)], "Police": [Vector3(-2.0, 2.6, 2.0), Vector3(2.0, 2.6, 2.0)], "Post": [Vector3(-1.7, 2.1, 1.0)],
 	"Records": [Vector3(0, 2.5, 1.0)], "TownHall": [Vector3(-1.45, 3.1, 1.0), Vector3(1.45, 3.1, 1.0)],
+	"Inn": [Vector3(-4.2, 2.6, 0.9), Vector3(4.2, 2.6, 0.9), Vector3(-3.4, 5.4, 3.4), Vector3(3.4, 5.4, 3.4)],
+	"IceCream": [Vector3(-2.4, 2.5, 1.3), Vector3(2.4, 2.5, 1.3), Vector3(-0.2, 6.0, 1.6)],
 	"mill": [Vector3(-0.95, 2.1, 0.8)], "boathouse": [Vector3(1.9, 2.5, 0.8)],
 	"house01": [PORCH], "house02": [PORCH], "house03": [PORCH], "house04": [PORCH], "house06": [PORCH],
 	"house08": [PORCH], "house09": [PORCH], "house12": [PORCH], "house14": [PORCH], "house15": [PORCH],
@@ -67,6 +69,7 @@ func _dress() -> void:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	RoadLook.dress(self, true)
 	_uplights(get_node("Welcome"))
+	var lots := TownLots.fill(self, layout)   # before _houses: it stands theirs too
 	_houses()
 	_water()
 	_trees()
@@ -96,8 +99,10 @@ func _dress() -> void:
 		bl.add_child(o)
 		bl.set_script(LAMP_SCRIPT)
 		bl.late = 0.1
+		bl.by_day = 3.0   # its roof and walls keep the day out: dark, you drove into a black hole
 		e.add_child(bl)
-	_wall_lights()
+	_wall_lights(lots)
+	add_child(lots)
 	for l in layout.get("signals", []):   # the traffic lights where Main Street meets the square (traffic_signal.gd)
 		var sg := SIGNAL.instantiate()
 		sg.group = int(l.group)
@@ -106,10 +111,13 @@ func _dress() -> void:
 
 
 ## On at dusk with the street lamps (lamp.gd). No shadows, and gone past 75 m, where only the glowing glass shows.
-func _wall_lights() -> void:
-	for k in WALL_LIGHTS:
+func _wall_lights(lots: TownLots) -> void:
+	var lights := WALL_LIGHTS.duplicate()
+	for o in lots.homes:
+		lights[o.key] = [PORCH]
+	for k in lights:
 		var house := find_child(k, true, false) as Node3D
-		for at: Vector3 in WALL_LIGHTS[k]:
+		for at: Vector3 in lights[k]:
 			var w := Node3D.new()
 			w.name = "WallLight"
 			var model := Node3D.new()
