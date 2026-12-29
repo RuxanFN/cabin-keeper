@@ -199,8 +199,8 @@ static func dress_node(n: Node) -> void:
 		mi.mesh = dress(mi.mesh)
 
 
-## Trees are grouped in CELL-metre clusters. `lod` > 0 (the drive): each kind in a cluster draws its plain version past `lod` m,
-## and its detailed pines are visibility children of that, so the two crossfade (FADE) instead of popping.
+## Trees are grouped in CELL-metre clusters. `lod` > 0 (the drive): each cluster draws the plain version of its commonest kind past `lod` m,
+## and its detailed pines are visibility children of that far cluster, so the two crossfade (FADE) instead of popping.
 ## `lod_of(cell_centre) -> float`, if given, overrides `lod` per cluster (a cluster sitting in the fade band shimmers).
 const CELL := 40.0
 const FADE := 30.0
@@ -215,22 +215,27 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL))   # a MultiMesh is culled, and simplified far off, whole: the town's woods in one piece were 5 million triangles a frame
 			cells.get_or_add(c, {}).get_or_add(kind, []).append(xf)
 	for c in cells:
-		for kind in cells[c]:
-			var near := look(_kind_name(kind), _kind_mesh(src, kind))
-			var mi := _mmi(near, cells[c][kind])
-			parent.add_child(mi)
-			if lod <= 0.0:
-				continue
-			var far_mesh := _tripo_mesh(_kind_name(kind) + "Far")
-			var k := near.get_aabb().end.y / far_mesh.get_aabb().end.y   # as tall as the pine it stands for
-			var far := _mmi(far_mesh, cells[c][kind].map(func(xf): return xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO)))
-			far.name = "FarPines_%d_%d_%s" % [c.x, c.y, kind]
+		var far: MultiMeshInstance3D = null
+		if lod > 0.0:
+			var most = cells[c].keys().reduce(func(a, b): return b if cells[c][b].size() > cells[c][a].size() else a)
+			var far_mesh := _tripo_mesh(_kind_name(most) + "Far")   # one for the whole cluster: one for each kind was 700 more draw calls from the hearth
+			var fx := []
+			for kind in cells[c]:
+				var k := look(_kind_name(kind), _kind_mesh(src, kind)).get_aabb().end.y / far_mesh.get_aabb().end.y   # as tall as the pine it stands for
+				for xf in cells[c][kind]:
+					fx.append(xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
+			far = _mmi(far_mesh, fx)
+			far.name = "FarPines_%d_%d" % [c.x, c.y]
 			far.visibility_range_begin = lod_of.call(Vector3((c.x + 0.5) * CELL, 0, (c.y + 0.5) * CELL)) if lod_of.is_valid() else lod
 			far.visibility_range_begin_margin = FADE
 			far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES   # fades its near pines in as it fades out
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # past the LOD distance, beyond the moon's 45 m shadow reach
 			parent.add_child(far)
-			mi.visibility_parent = mi.get_path_to(far)
+		for kind in cells[c]:
+			var mi := _mmi(look(_kind_name(kind), _kind_mesh(src, kind)), cells[c][kind])
+			parent.add_child(mi)
+			if far:
+				mi.visibility_parent = mi.get_path_to(far)
 	for kind in spots:
 		for xf in spots[kind]:
 			if solid.is_valid() and solid.call(xf):
