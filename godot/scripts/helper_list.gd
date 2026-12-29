@@ -5,7 +5,7 @@ extends CanvasLayer
 ## turns done, Biscuit leans over and stamps a paw print in its box, a line is drawn through the words, and the plank slides down to the next one.
 ## Jobs done close together queue up and go at double speed. The slip folds to the job in hand after FOLD seconds, unfolds for each stamp, and Tab opens it.
 ## Also the arrow at the screen's edge, for when you have been looking a long time (`view.lost`).
-## Everything is drawn in art pixels, two thirds of the HUD's own size and Biscuit smaller still (`_k`, `_ck`); the sheet's frames are listed in bake_helper.py `frames()`.
+## Everything is drawn in art pixels at the HUD's own size, Biscuit smaller (`_k`, `_ck`: two thirds for it all was too small to read, Christian); the sheet's frames are listed in bake_helper.py `frames()`.
 
 const FOLD := 6.0
 const PERK := 0.35      ## s: a hop of joy, ...
@@ -197,12 +197,12 @@ func _input(e: InputEvent) -> void:
 # ---------------------------------------------------------------- the drawing, all in art pixels
 
 func _k() -> int:
-	return maxi(1, roundi(PixelUi.px() * 2.0 / 3.0))
+	return PixelUi.px()
 
 
 ## Biscuit's own, and the plank's.
 func _ck() -> int:
-	return maxi(1, roundi(PixelUi.px() * 0.4))
+	return maxi(1, roundi(PixelUi.px() * 2.0 / 3.0))
 
 
 ## Art made for the HUD's pixels, at `k` a pixel.
@@ -211,7 +211,7 @@ func _sz(t: Texture2D, k: int) -> Vector2:
 
 
 func _tpx() -> int:
-	return maxi(1, roundi(PixelUi.text_px() * 2.0 / 3.0))
+	return PixelUi.text_px()
 
 
 ## Text size against the art: 1, or a little more with larger text.
