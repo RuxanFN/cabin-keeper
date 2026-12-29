@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1500,6 +1500,136 @@ def kitchen_knife(p):   # on its side
     c.box((-.012, .002, .0002), (.016, .031, .0126), lumpy(0x9A939C, 0x6E6872, .5, 90), .0035)
     c.flat([(-.018, .013), (-.070, .011), (-.116, .015), (-.125, .007), (-.121, -.008), (-.108, -.011), (-.070, -.006), (-.018, -.010)], .0100, grain(0x67402A, 0x43281A, 0, 160, .6), (0, 0, .0014), .0024)
     for x in (-.040, -.072, -.104): c.ball((x, .002, .0130), (.0036, .0036, .0014), 0xD0A766, .0006)
+
+
+# ================================================================ the stove: the soup ladle and what the treats are made with. The tools are parts of their own, so a hand can work them (tool_hands.gd)
+def doughy(h=0xEBCB90, d=0xD3A763): return lumpy(h, d, .45, 60)
+def star5(r, k=.55, a=0.0): return [(math.sin(i * tau / 10 + a) * (r if i % 2 == 0 else r * k), math.cos(i * tau / 10 + a) * (r if i % 2 == 0 else r * k)) for i in range(10)]
+@prop('stove', 'Kitchen_ladle', .0013)
+def soup_ladle(p):   # origin at the cup's rim, in its middle; the handle rises on -X, its grip a straight round .0140 from z .15 to .26 (Cooking's hand)
+    c = p.part('Ladle', 2200); wd = grain(0xB9804C, 0x7C4C28, 2, 90, .55); wet = lambda x, y, z: mix(wd(x, y, z), 0x6B3F22, .55 * ss(-z, -.030, .012))
+    c.lathe(turned([(.0, -.036), (.020, -.034), (.035, -.021), (.0415, -.002), (.0405, .003), (.0365, .002), (.029, -.015), (.016, -.0265), (.0, -.0285)], 6), wet, r=.0016)
+    stick = swept([(-.020, -.0300, 0), (.005, -.0385, 0), (.050, -.0345, 0), (.100, -.0310, 0), (.150, -.0300, 0), (.205, -.0300, 0), (.262, -.0300, 0), (.292, -.0300, 0)], [.0075, .0088, .0105, .0125, .0140, .0140, .0140, .0165], [.0105, .0125, .0115, .0125, .0140, .0140, .0140, .0165], 2.0, .0006)
+    c.P(lambda x, y, z: smax(smax(stick(x, y, z), z - .296, .010), -.016 - z, .006), wet, (-.052, -.008, -.020, .020, -.020, .300), .010)
+    for z in (.143, .147, .268, .272): c.torus((-.030, 0, z), .0140, .0016, 0x5E3820, k=.0008)   # turned rings either end of the grip
+    c.line([(-.030, -.012, .288), (-.036, -.024, .300), (-.030, -.012, .332), (-.024, .010, .334), (-.026, .022, .302), (-.030, .012, .288)], .0026, lumpy(0x8E4A30, 0x5E2C1C, .5, 120))   # its leather loop
+@prop('stove', 'Treat_cookieset', .0014)
+def cookie_set(p):
+    W, D = .290, .220; c = p.part('Tray', 1500, vox=.0020); tin = lambda x, y, z: mix(lumpy(0xAEB4BE, 0x868D9A, .45, 34)(x, y, z), 0xDDE1E6, .7 * ss(z, .0125, .0165))
+    c.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, .010), (W / 2, D / 2, .010), .008), -rbox(x, y, z, (0, 0, .0245), (W / 2 - .008, D / 2 - .008, .0185), .008), .004), tin, (-.15, .15, -.115, .115, 0, .021))
+    c.line([(-W / 2 + .010, -D / 2 + .002, .0185), (W / 2 - .010, -D / 2 + .002, .0185)], .0030, tin); c.line([(-W / 2 + .010, D / 2 - .002, .0185), (W / 2 - .010, D / 2 - .002, .0185)], .0030, tin)
+    for s in (-1, 1): c.line([(s * (W / 2 - .002), -D / 2 + .010, .0185), (s * (W / 2 - .002), D / 2 - .010, .0185)], .0030, tin); c.line([(s * W / 2, -.040, .017), (s * (W / 2 + .017), -.030, .018), (s * (W / 2 + .017), .030, .018), (s * W / 2, .040, .017)], .0040, tin)
+    d = p.part('Dough', 1700); chip = 0x4A2A1C
+    for i, (x, y) in enumerate(((-.095, .055), (-.030, .058), (-.095, -.012))):
+        d.ball((x, y, .0135), (.0275, .0270, .0090), doughy(), .001, .0014, 90)
+        for k in range(6): a = k * 2.4 + i; q = .017 * math.sqrt((k + .5) / 6); d.ball((x + q * math.cos(a), y + q * math.sin(a), .0218 - 9 * q * q), (.0040, .0036, .0028), chip, .0006)
+    for x, y, a in ((-.092, -.074, .2), (-.028, -.070, .7)): d.flat(star5(.029, .6, a), .0095, doughy(0xEFD29A, 0xD9B06C), (x, y, .0055), .0040, .001); [d.ball((x + .010 * math.cos(k * 1.9 + a), y + .010 * math.sin(k * 1.9 + a), .0150), .0018, (0xC4483C, 0x4C7F88, 0xF4EEDF)[k % 3], .0004) for k in range(6)]
+    d.ball((.082, .042, .036), (.048, .044, .031), doughy(), .004, .0032, 40); d.ball((.066, .052, .057), (.024, .020, .014), doughy(), .014, .002, 60)
+    b = p.part('Cutters', 1500, vox=.0011); brass = lumpy(0xD0A152, 0x9C7030, .5, 90); O = np.array(star5(.033, .56, .35))
+    b.P(lambda x, y, z: smax(np.abs(poly2(x - .088, y + .058, O) - .001) - .0016, np.abs(z - .0145) - .0095, .001), brass, (.048, .128, -.098, -.018, .004, .025)); b.P(lambda x, y, z: smax(np.abs(poly2(x - .088, y + .058, O) - .002) - .0030, np.abs(z - .0232) - .0018, .001), brass, (.048, .128, -.098, -.018, .020, .026))
+    for z, w in ((.0145, .0016), (.0232, .0030)): b.P(lambda x, y, z_, z=z, w=w: smax(np.abs(np.hypot(x - .030, y + .028) - .026) - w, np.abs(z_ - z) - (.0095 if w < .002 else .0018), .001), brass, (-.002, .062, -.060, .004, .004, .026))
+    b.line([(.004, -.028, .023), (.016, -.028, .038), (.044, -.028, .038), (.056, -.028, .023)], .0028, brass)
+@prop('stove', 'Treat_breadset', .0018)
+def bread_set(p):
+    c = p.part('BreadBoard', 1300); PAL = np.array([rgb(h) for h in (0xB57C46, 0xCB955A, 0xB9834E)])
+    def d(x, y, z): s_ = np.minimum(np.abs(y - .040), np.abs(y + .040)); return smax(rbox(x, y, z, (0, 0, .011), (.142, .121, .011), .007) + .0016 * (1 - ss(s_, .0004, .0030)), .0105 - np.hypot(x - .118, y), .004)
+    def tone(x, y, z):
+        i = np.clip(np.floor((y + .121) / .0807), 0, 2).astype(int); w = .004 * np.sin(x * 20 + i * 2.2) + .002 * np.sin(x * 51); o = mix(PAL[i], 0x7F5230, .42 * ss(np.sin((y + w) * 470 + i * 2), .1, .95)); s_ = np.minimum(np.abs(y - .040), np.abs(y + .040)); o = mix(o, 0x67422A, .6 * (1 - ss(s_, .0004, .0030)))
+        f = np.hypot((x + .025) / .095, (y + .030) / .062) + .24 * noise(x, y, z * 0, 60) + .10 * noise(x, y, z * 0, 190); return mix(o, 0xF1E6D2, .88 * (1 - ss(f, .72, 1.06)) * (z > .014))   # flour
+    c.P(d, tone, (-.144, .144, -.123, .123, -.001, .023))
+    s = p.part('Scoop', 900, vox=.0012); tin = lumpy(0xB4BAC4, 0x8A919E, .45, 60)
+    with s.at((-.090, -.062, .0235), az=-24):   # a little flour scoop, some left in it
+        s.P(lambda x, y, z: smax(smax(np.abs(np.hypot(y, z - .0185) - .0165) - .0018, z - .021 - .20 * np.maximum(-x, 0), .002), np.abs(x) - .030, .002), tin, (-.031, .031, -.020, .020, 0, .034)); s.ball((.029, 0, .0150), (.0035, .0160, .0140), tin, .002)
+        s.rod((.030, 0, .0190), (.072, 0, .0210), .0062, grain(0x9A6238, 0x6A4024, 0, 160, .5), .0072); s.ball((-.002, 0, .0120), (.024, .0125, .0100), lumpy(0xF4EBDA, 0xDCCDB2, .5, 120), .001, .001, 150)
+    r = p.part('RollingPin', 1500, pivot=('PinAt', (.010, .072, .0462)))   # along X in the hands: the ends are round, .0112, their middles .150 out
+    with r.at((.010, .072, .0462)):
+        wd = grain(0xDDB27A, 0xB07F48, 0, 110, .5)
+        with r.at((0, 0, 0), ay=90): r.lathe([(0, -.110)] + turned([(.0190, -.110), (.0232, -.103), (.0240, -.050), (.0240, .050), (.0232, .103), (.0190, .110)], 4) + [(0, .110)], wd, r=.0008)
+        for q in (-1, 1): r.line([(q * .105, 0, 0), (q * .118, 0, 0), (q * .150, 0, 0), (q * .180, 0, 0)], .0112, grain(0xA9693C, 0x74452A, 0, 150, .5), k=.0006); r.ball((q * .183, 0, 0), (.0095, .0136, .0136), 0x8A5230, .003); r.torus((q * .1125, 0, 0), .0100, .0030, 0x6A4024, axis=0, k=.0006)
+@prop('stove', 'Treat_doughbowl', .0018)
+def dough_bowl(p):
+    c = p.part('DoughBowl', 1500); china = lumpy(0xF0E8D8, 0xD6C8AE, .4, 40); band = lambda x, y, z: mix(china(x, y, z), 0x4C7F88, .95 * np.maximum(ss(.0075 - np.abs(z - .072), 0, .002), ss(.0018 - np.abs(z - .058), 0, .001)))
+    c.lathe([(0, .002), (.050, .002)] + turned([(.052, .004), (.074, .022), (.096, .056), (.106, .090)], 5) + [(.1075, .098), (.0985, .098)] + turned([(.0975, .092), (.086, .056), (.064, .024), (.040, .012)], 5) + [(0, .012)], band, r=.0018)
+    c.ball((0, 0, .086), (.097, .097, .047), doughy(0xF0DCB4, 0xDDBF8C), .001, .0025, 40)
+    t = p.part('Cloth', 2600, vox=.0020)
+    def sheet(x, y):   # over the dough, then down past the rim in folds, longer at its corners
+        r = np.hypot(x, y); a = np.arctan2(y, x); f = ss(r, .100, .122); return .1395 - .034 * (np.minimum(r, .104) / .104) ** 2 - 1.9 * np.maximum(r - .108, 0) + .0035 * np.sin(a * 11 + 1) * f, r
+    def cloth(x, y, z): h, r = sheet(x, y); s = np.sqrt(1 + (1.9 * ss(r, .102, .112)) ** 2); e = np.abs(z - h - .002) / s - .0022; a = np.arctan2(y, x); q = np.maximum(np.abs(x), np.abs(y)); return smax(e, (r - .1285 - .0085 * np.cos(4 * (a - pi / 4)) * -1 + .0025 * np.sin(a * 11 + 1)) * .7, .003)
+    line_ = lambda v: ss(.0040 - np.abs(np.abs(v) - .066), 0, .0015) + .8 * ss(.0014 - np.abs(np.abs(v) - .056), 0, .0008)
+    t.P(cloth, lambda x, y, z: mix(lumpy(0xF1E9D8, 0xD9CCB2, .5, 60)(x, y, z), 0xB4473C, np.maximum(line_(x), line_(y))), (-.145, .145, -.145, .145, .050, .148), .001)
+@prop('stove', 'Treat_pieset', .0014)
+def pie_set(p):
+    c = p.part('PieDish', 2000); terra = lumpy(0xB9654A, 0x8E4530, .5, 45); raw = lumpy(0xF1DCB2, 0xDCBB84, .5, 60)
+    c.lathe([(0, .002), (.074, .002), (.104, .031), (.112, .034), (.112, .038), (.101, .038), (.072, .008), (0, .008)], lambda x, y, z: mix(terra(x, y, z), 0xE9D7BC, .8 * ss(.0018 - np.abs(z - .020), 0, .001)), r=.0014, ribs=36, rib=.0012)
+    c.lathe([(0, .008), (.070, .009), (.092, .031), (.100, .040), (.096, .041), (.068, .013), (0, .012)], raw, r=.0014)
+    for i in range(30): a = i * tau / 30; c.ball((.1015 * math.cos(a), .1015 * math.sin(a), .0425), (.0098, .0098, .0062), raw, .0025, .0006, 200)   # pinched all round by a thumb
+    for i in range(9): a = i * 2.4; q = .055 * math.sqrt((i + .3) / 9); c.ball((q * math.cos(a), q * math.sin(a), .0150), (.0012, .0012, .0012), 0x9A7440, .0004)   # pricked with a fork
+    b = p.part('Berries', 2300)
+    with b.at((.040, .172, 0)):
+        b.lathe([(0, .002), (.026, .002)] + turned([(.027, .003), (.043, .018), (.056, .044)], 5) + [(.052, .045)] + turned([(.039, .021), (.024, .010)], 3) + [(0, .009)], lambda x, y, z: mix(lumpy(0x86A89E, 0x66897F, .5, 60)(x, y, z), 0xEFE8DA, .8 * ss(z, .0405, .0435)), r=.0014)
+        b.ball((0, 0, .028), (.044, .044, .012), 0x3A1830, .001); g = np.random.default_rng(8)
+        for i in range(30):
+            q = .043 * math.sqrt((i + .5) / 30); a = i * 2.39996; s = .0082 * g.uniform(.88, 1.12); h = (0x6A2442, 0x8C2E44, 0x3E3868, 0x50498A, 0xA63A4C)[int(g.integers(5))]; b.ball((q * math.cos(a), q * math.sin(a), .042 + .007 * (1 - (q / .043) ** 2)), s, lumpy(h, 0x2A1226, .3, 200), .0004)
+@prop('stove', 'Treat_mill', .0015)
+def coffee_mill(p):
+    S = .125; c = p.part('Mill', 2600); w1, w2 = grain(0xA3673C, 0x74452A, 2, 80, .55), lambda ax: grain(0x6B4229, 0x48291A, ax, 90, .5); brass = lumpy(0xD0A152, 0x9C7030, .5, 80); steel = lumpy(0xB4BAC4, 0x868D9A, .5, 80)
+    c.box((0, 0, .014), (S, S, .104), w1, .007, .001); c.box((0, 0, .002), (S + .024, S + .024, .017), w2(0), .007, .001); c.box((0, 0, .113), (S + .018, S + .018, .014), w2(0), .006, .001)
+    c.box((0, -S / 2, .030), (.090, .014, .056), grain(0xBC8450, 0x8A5830, 0, 90, .5), .005, .0008); c.ball((0, -S / 2 - .013, .058), (.0095, .0085, .0095), brass, .002)
+    c.lathe([(0, .126), (.028, .126)] + turned([(.027, .130), (.035, .143), (.053, .163), (.060, .174)], 5) + [(.0555, .175)] + turned([(.047, .163), (.030, .146)], 4) + [(0, .143)], brass, r=.0013)
+    c.ball((0, 0, .154), (.043, .043, .012), 0x2E1A12, .001); g = np.random.default_rng(5)
+    for i in range(44):   # beans, each with its crease
+        q = .044 * math.sqrt((i + .5) / 44); a = i * 2.39996; h = (0x5A3420, 0x6B4028, 0x472818)[int(g.integers(3))]
+        with c.at((q * math.cos(a), q * math.sin(a), .1655 - .10 * q), az=float(g.uniform(0, 180))): c.P(lambda x, y, z: ell(x, y, z, (0, 0, 0), (.0066, .0046, .0038)) + .0010 * np.exp(-(y / .0009) ** 2) * (z > 0), lambda x, y, z, h=h: mix(paint(len(x), h), 0x24120A, .8 * np.exp(-(y / .0010) ** 2) * (z > 0)), (-.007, .007, -.005, .005, -.004, .004), .0003)
+    k = p.part('Crank', 1200, pivot=('CrankAt', (0, 0, .200)))   # turns about its spindle; its knob stands .098 out along +X, a fist round it (r .0125, its middle z .238)
+    k.rod((0, 0, .150), (0, 0, .206), .0052, steel); k.ball((0, 0, .211), (.0105, .0105, .0075), brass, .002); k.line([(0, 0, .206), (.040, 0, .211), (.080, 0, .206), (.098, 0, .205)], .0056, steel, k=.002)
+    k.ball((.098, 0, .205), (.0085, .0085, .0050), brass, .001); k.lathe([(0, .210)] + turned([(.0075, .210), (.0118, .222), (.0132, .240), (.0112, .255), (.0050, .262)], 5) + [(0, .262)], grain(0xA3673C, 0x74452A, 2, 120, .5), (.098, 0, 0), .0006)
+@prop('stove', 'Treat_drip', .0012)
+def dripper(p):
+    j = p.part('Jug', 1500); tea = lambda x, y, z: mix(lumpy(0x3A2016, 0x2A150D, .4, 50)(x, y, z), 0x9A6236, .8 * ss(z, .0325, .0355))
+    j.lathe([(0, .004)] + turned([(.043, .004), (.0495, .012), (.0490, .026), (.0470, .036)], 5) + [(0, .036)], tea, r=.0008)   # the coffee in it
+    j.torus((0, 0, .0815), .0305, .0052, grain(0xA3673C, 0x74452A, 0, 160, .4), flat=1.5); j.line([(.0300, 0, .0790), (.056, 0, .076), (.071, 0, .056), (.064, 0, .032), (.0500, 0, .022)], .0052, lumpy(0xA9C6D0, 0x86A7B4, .4, 60))   # a wooden collar, a glass handle
+    p.glass('JugGlass', lambda: chimney([(.0500, .003), (.0535, .012), (.0525, .034), (.0440, .058), (.0330, .076), (.0325, .088)]), (.80, .90, .94), .30)
+    c = p.part('Dripper', 2200, pivot=('DripperAt', (0, 0, .088))); china = lumpy(0xF2EBDD, 0xDACDB6, .35, 45); paper = lumpy(0xDEC49A, 0xC6A674, .4, 90)
+    c.lathe([(0, .088), (.046, .088), (.050, .091), (.046, .0955), (.028, .096), (.034, .106), (.0675, .154), (.0670, .158), (.0630, .157), (.030, .112), (0, .110)], china, r=.0014)
+    c.P(lambda x, y, z: smax(np.abs(np.hypot(x, y) - .0275 - .72 * (z - .112) - .0008 * np.sin(np.arctan2(y, x) * 18)) * .81 - .0011, np.abs(z - .137) - .029, .001), paper, (-.072, .072, -.072, .072, .106, .167), .0006)
+    c.ball((0, 0, .134), (.0465, .0465, .0060), lumpy(0x4A2A1A, 0x2A150C, .7, 150), .001, .0012, 150)
+    c.line([(-.060, 0, .148), (-.084, 0, .150), (-.093, 0, .134), (-.084, 0, .117), (-.046, 0, .112)], .0056, china)
+@prop('stove', 'Treat_skillet', .0018)
+def the_skillet(p):   # its handle to the room (-Y): a flat grip, .0290 x .0150, its middle (0, -.222, .0835)
+    c = p.part('Trivet', 1100); iron = lumpy(0x45414C, 0x2C2932, .5, 40)
+    for k in range(3): a = k * tau / 3 + .5; c.line([(.086 * math.cos(a), .086 * math.sin(a), .038), (.099 * math.cos(a), .099 * math.sin(a), .024), (.104 * math.cos(a), .104 * math.sin(a), .008), (.114 * math.cos(a), .114 * math.sin(a), .006)], .0062, iron)
+    c.torus((0, 0, .040), .086, .0060, iron); c.line([(-.084, -.028, .040), (.084, -.028, .040)], .0050, iron); c.line([(-.084, .028, .040), (.084, .028, .040)], .0050, iron)
+    s = p.part('Pan', 2600, pivot=('PanAt', (0, 0, .047))); cast = lambda x, y, z: mix(lumpy(0x3E3A45, 0x28252E, .5, 34)(x, y, z), 0x6B4A38, .60 * (1 - ss(np.hypot(x, y) + .010 * noise(x, y, z, 40), .066, .100)) * (z > .050))   # seasoned brown in the middle
+    s.lathe([(0, .0475), (.100, .0475), (.110, .053), (.126, .088), (.126, .092), (.119, .092), (.104, .0585), (0, .0565)], cast, r=.0018)
+    s.P(lambda x, y, z: smax(np.hypot((x - np.sign(x) * .125) / 1.0, y / 1.35) - .016, np.abs(z - .088) - .0042, .003), cast, (-.146, .146, -.026, .026, .082, .094), .006)   # two pouring lips
+    def grip(x, y, z): t = np.clip((-.112 - y) / .165, 0, 1); w = np.interp(t, [0, .22, .55, .85, 1], [.0200, .0125, .0145, .0165, .0150]); e = smax(np.abs(x) - w, np.abs(z - .0835 - .004 * np.sin(t * pi)) - .0075, .0075); return smax(smax(e, np.abs(y + .197) - .087, .014), .0068 - np.hypot(x, (y + .264) * .75), .004)
+    s.P(grip, cast, (-.024, .024, -.286, -.106, .070, .098), .008)
+    s.box((.034, .030, .0575), (.030, .026, .0135), lumpy(0xF7DA82, 0xE8BE58, .4, 80), .005, .002)   # a pat of butter waiting
+@prop('stove', 'Treat_fork', .0020)
+def toasting_fork(p):
+    c = p.part('Crate', 2200, vox=.0016); cx, cy, W, D = -.005, -.112, .154, .110; wd, dk = lambda ax: grain(0xB07A48, 0x7E5230, ax, 120, .5), grain(0x8A5C3A, 0x5E3C26, 0, 90, .5)
+    c.box((cx, cy, .003), (W - .010, D - .010, .010), dk, .003, .0006)
+    for z in (.008, .037):
+        for q in (-1, 1): c.box((cx, cy + q * D / 2, z), (W + .004, .009, .024), wd(0), .003, .0006); c.box((cx + q * W / 2, cy, z), (.009, D - .008, .024), wd(1), .003, .0006)
+    for q in (-1, 1):
+        for r in (-1, 1): c.box((cx + q * (W / 2 - .008), cy + r * (D / 2 - .008), .006), (.012, .012, .056), dk, .003, .0006)
+    crumb, crust = lumpy(0xF2DEB4, 0xDDBF86, .5, 160), 0xA86C34
+    for k in range(3):   # slices of bread on their edges
+        with c.at((cx - .058 + k * .0165, cy + .004, .014), ay=-10): c.P(lambda x, y, z: smax(smin(rbox(x, y, z, (0, 0, .022), (.0065, .036, .022), .006), ell(x, y, z, (0, 0, .044), (.0072, .041, .018)), .010), np.abs(x) - .0062, .003), lambda x, y, z: mix(crumb(x, y, z), crust, ss(np.maximum(np.maximum(np.abs(y) - .0315, z - .055 + 9 * y * y), .004 - z), -.001, .002)), (-.008, .008, -.043, .043, -.001, .064), .0004)
+    for k in range(2): y = cy - .026 + k * .026; c.line([(cx + .000, y, .050 + k * .002), (cx + .026, y + .004, .045), (cx + .062, y - .003, .049)], .0115, lumpy(0xB5573E, 0x8A3828, .5, 90), k=.0006); c.ball((cx + .073, y - .003, .050), (.0045, .0030, .0030), 0x7A3226, .002)
+    for k, (x, y, z) in enumerate(((.024, .030, .026), (.044, .034, .026), (.060, .024, .027), (.036, .028, .042), (.056, .036, .043))): c.cyl((cx + x, cy + y, z - .008), .0098, .0175, lumpy(0xFBF6EE, 0xE6DCCF, .4, 90), .0045, .0004)
+    M = (.045, .37, 0); f = p.part('ToastFork', 2200, vox=.0014, pivot=('ForkAt', M))   # leaning on the hearth's side; its grip is round, .0135, from .045 to .165 up it
+    with f.at(M, ay=-8.3):
+        iron = lumpy(0x4E4A55, 0x322F38, .5, 60); steel = lumpy(0xB8BEC8, 0x8A919E, .5, 90); f.lathe([(0, .002)] + turned([(.0110, .003), (.0150, .016), (.0138, .040), (.0135, .060), (.0135, .150), (.0125, .180), (.0100, .198)], 4) + [(0, .200)], grain(0xA3673C, 0x6E4126, 2, 120, .55), r=.0006)
+        for z in (.036, .172): f.torus((0, 0, z), .0132, .0016, 0x5E3820, k=.0006)
+        f.lathe([(0, .196), (.0110, .197), (.0105, .216), (0, .218)], 0xC89A4C, r=.0010); f.rod((0, 0, .210), (0, 0, .660), .0056, iron); f.lathe([(0, .650), (.0095, .651), (.0090, .671), (0, .673)], 0xC89A4C, r=.0010)
+        for q in (-1, 1): f.line([(0, 0, .660), (q * .008, 0, .676), (q * .021, 0, .694), (q * .0215, 0, .760), (q * .020, 0, .822)], .0046, steel, .0026)
+@prop('stove', 'Treat_eatfork', .0009)
+def eating_fork(p):   # the way it is held: tines at -Y, handle to +Y
+    c = p.part('EatFork', 1100); st = lumpy(0xC3C8D0, 0x99A0AC, .45, 120)
+    c.line([(0, .060, .0040), (0, .010, .0050), (0, -.060, .0040), (0, -.098, .0045), (0, -.118, .0030)], .0048, st, .0040, k=.001); c.ball((0, .058, .0040), (.0078, .0150, .0042), st, .004)
+    c.box((0, -.121, .0000), (.0225, .0110, .0056), st, .0027, .003)
+    for x in (-.0088, 0, .0088): c.line([(x, -.122, .0030), (x, -.140, .0046), (x, -.163, .0020)], .0024, st, .0016, k=.001)
 
 
 # ================================================================ the ice: Old Halvard's pick, and the pond's lid in pieces

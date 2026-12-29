@@ -259,6 +259,7 @@ const CLAY := {
 	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
 	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
 	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
+	"stove": ["Kitchen_ladle", "Treat_cookieset", "Treat_breadset", "Treat_doughbowl", "Treat_pieset", "Treat_mill", "Treat_drip", "Treat_skillet", "Treat_fork", "Treat_eatfork"],
 	"held": ["Item_axe", "Item_shovel"], "journal": ["Item_journal"],
 	"ice": ["Item_icepick", "Ice_shard1", "Ice_shard2", "Ice_shard3"],
 }
