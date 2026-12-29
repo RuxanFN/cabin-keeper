@@ -1,12 +1,12 @@
 class_name HudSled
 extends CanvasLayer
-## The sled run's own HUD, in place of the keeper's while you ride (hud.gd `sledding`): the clock on a snowy board hung by two ropes
+## The sled run's own HUD, in place of the keeper's while you ride (hud.gd `sledding`): the clock on a see-through board
 ## that jumps when you land, a tally of the bells you ring, a paper map of the run with your sled on it, and the keys that count just now. Passing a
 ## split says how you do against your best ride; past FINISH a card gives the time and one to three stars. Built by SledRun.
 ## Art: `board`, `star_big`, `bell`, `map_*` (tools/bake_ui_art.py), one size of pixel throughout.
 
 const BOARD := Vector2i(112, 38)   ## art pixels
-const HANG := 9                    ## of rope over the board
+const HANG := 9                    ## over the board
 const MAP := Vector2i(121, 107)    ## the paper map (tools/bake_sled_map.py), and inside it the run's surroundings at MAP_K art pixels a metre
 const MAP_K := 0.76
 const MAP_AT := Vector2(-122.0, 335.0)   ## the inn-space x, z of its corner MAP_IN
@@ -116,7 +116,7 @@ func shown() -> bool:
 	return _card != null
 
 
-## Down again after `air` s: the board jumps on its ropes, and a real hop gets a word.
+## Down again after `air` s: the board jumps, and a real hop gets a word.
 func landed(air: float) -> void:
 	_jolt = 1.0
 	if air > 0.2:
@@ -166,7 +166,7 @@ func finish() -> void:
 	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	PixelUi.fit(clock, Vector2(0, 16))
 	clock.draw.connect(func():
-		var tex := _digits("%.1f" % _run.time, PixelUi.BERRY.darkened(0.12), PixelUi.BERRY, PixelUi.PAPER_LINE)
+		var tex := _digits("%.1f" % _run.time, PixelUi.GOLD, PixelUi.GOLD_HI, PixelUi.OUTLINE)
 		clock.set_meta("tex", tex)   # kept: a drawn texture that _digits lets go of turns white
 		clock.draw_texture(tex, (Vector2((clock.size.x - tex.get_width()) / 2.0, 0) / PixelUi.px()).round() * PixelUi.px()))
 	col.add_child(clock)
@@ -274,11 +274,7 @@ func _hint(p: int, vp: Vector2) -> void:
 
 func _draw_board() -> void:
 	var p := PixelUi.px()
-	for x in [10, BOARD.x - 13]:   # the ropes, twisted
-		for y in HANG + 8:
-			_board.draw_rect(Rect2(x * p, y * p, 4 * p, p), PixelUi.OUTLINE)
-			_board.draw_rect(Rect2((x + 1) * p, y * p, 2 * p, p), Color("#C9A87E") if y % 3 else Color("#8F725B"))
-	PixelUi.draw_art(_board, "board", Rect2(0, HANG, BOARD.x, BOARD.y), 16, 22, 18, 15)
+	PixelUi.draw_art(_board, "glass", Rect2(0, HANG, BOARD.x, BOARD.y), 3, 3, 3, 3)
 	var time := maxf(_run.time, 0.0)
 	var tex := _digits("%.1f" % time, PixelUi.GOLD_HI, PixelUi.CREAM_HI, PixelUi.OUTLINE)
 	_board.draw_texture(tex, Vector2(roundf((BOARD.x - tex.get_width() / float(p)) / 2.0), HANG + 8) * p)
@@ -288,7 +284,7 @@ func _draw_board() -> void:
 	var line := "BEST %.1f" % best if best > 0.0 else "FIRST RUN"
 	var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
 	var at := Vector2(roundf((BOARD.x * p - w) / 2.0 / p), HANG + 33) * p
-	_board.draw_string(f, at + Vector2(0, p), line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelUi.WOOD_LO)
+	_board.draw_string_outline(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 2 * PixelUi.text_px(), PixelUi.EDGE)
 	_board.draw_string(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelUi.GOLD_HI)
 
 

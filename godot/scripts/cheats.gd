@@ -47,7 +47,7 @@ func _ready() -> void:
 	_panel.theme = PixelUi.theme()
 	_panel.visible = false
 	add_child(_panel)
-	_panel.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
+	_panel.add_child(UiStyle.veil())
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,7 +63,6 @@ func _ready() -> void:
 	var grid := GridContainer.new()   # `.gm .admin`: three columns, so the page fits a 720p window
 	grid.columns = 3
 	PixelUi.fit(grid, Vector2.ZERO, 3)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(grid)
 	var rest := {}
 	for item in LIST:
@@ -86,26 +85,26 @@ func _ready() -> void:
 	PixelUi.wire(_who)
 	var pop := _who.get_popup()
 	pop.theme = PixelUi.theme()
-	pop.add_theme_stylebox_override("panel", PixelUi.theme().get_stylebox("panel", "PxNote"))
+	pop.add_theme_stylebox_override("panel", PixelUi.theme().get_stylebox("panel", "PxPop"))
 	pop.add_theme_stylebox_override("hover", PixelUi.theme().get_stylebox("panel", "PxRowOn"))
 	pop.add_theme_font_override("font", PixelUi.pixel_font())
 	pop.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxReply"))
-	pop.add_theme_color_override("font_color", PixelUi.INK)
+	pop.add_theme_color_override("font_color", PixelUi.TEXT)
 	pop.add_theme_color_override("font_hover_color", PixelUi.GOLD_HI)
 	vrow.add_child(_who)
 	vrow.add_child(_button(["spawn", "Spawn", true]))
 	col.add_child(vrow)
 	var nrow := _row("Night")
-	_night = LineEdit.new()   # `.admin-row input`: the number on a key cap
+	_night = LineEdit.new()   # `.admin-row input`: the number in a field
 	PixelUi.fit(_night, Vector2(30, 0))
 	_night.text = "1"
 	_night.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_night.add_theme_font_override("font", PixelUi.pixel_font())
 	_night.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxText"))
-	_night.add_theme_color_override("font_color", PixelUi.INK)
-	_night.add_theme_color_override("caret_color", PixelUi.INK)
+	_night.add_theme_color_override("font_color", PixelUi.TEXT)
+	_night.add_theme_color_override("caret_color", PixelUi.TEXT)
 	for st in ["normal", "focus", "read_only"]:
-		_night.add_theme_stylebox_override(st, PixelUi.theme().get_stylebox("panel", "PxKey"))
+		_night.add_theme_stylebox_override(st, PixelUi.theme().get_stylebox("panel", "PxField"))
 	nrow.add_child(_night)
 	nrow.add_child(_button(rest["night"]))
 	col.add_child(nrow)
@@ -141,7 +140,7 @@ var _fly_prev: Camera3D   ## the camera it took over from
 ## `.admin-row`: Silkscreen 11 label in #E6D6C2, centred, gap 8.
 ## A plank as wide as its column, so the grid's columns line up.
 func _cell(b: Button) -> Button:
-	b.size_flags_horizontal = Control.SIZE_FILL
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return b
 
 

@@ -116,6 +116,22 @@ func run() -> void:
 	_hud.show_prompt("E  Add firewood")
 	await _snap("prompt", 0.4)
 	_hud.show_prompt("")
+	if _want("day"):   # the hardest place to read see-through pages: a bright snowy yard at one in the afternoon
+		var was := [_cam.global_transform, NightClock.hold]
+		_cam.look_at_from_position(Vector3(2.0, 1.7, 9.0), Vector3(8.0, 0.4, 22.0))
+		NightClock.hold = 13.0
+		await _snap("day_hud", 2.0)
+		pm.open()
+		await _snap("day_pause", 0.6)
+		pm.call("show_tab", "graphics")
+		await _snap("day_settings", 0.6)
+		pm.close()
+		for b in get_tree().root.find_children("*", "UpgradeBoard", true, false):
+			b.open()
+			await _snap("day_shop", 0.8)
+			b.close()
+		_cam.global_transform = was[0]
+		NightClock.hold = was[1]
 	# morning ledger
 	if _want("morning") and nf:
 		nf.morning.show_tally(MorningTally.run(nf.guests))
@@ -180,12 +196,39 @@ func run() -> void:
 		get_tree().call_group("notebook", "open_book")
 		await _snap("notebook", 2.0)
 		get_tree().call_group("notebook", "close")
+	await _play()
 	await _town()
 	if _want("convo") or _want("convo_ask"):
 		await _convo()
 	elif _want("bubble"):
 		await _convo()
 	get_tree().quit()
+
+
+## The panels of things you do: the wardrobe, the guitar, and the sled run's clock and its card at the finish.
+func _play() -> void:
+	if _want("wardrobe"):
+		var ws := WardrobeScreen.new()
+		ws.shop = true
+		add_child(ws)
+		await _snap("wardrobe", 1.0)
+		ws.close()
+	var pl := get_tree().get_first_node_in_group("player")
+	if _want("guitar") and pl:   # it stays in hand: ask for its pictures on their own
+		GameState.g.gifts["guitar"] = true
+		pl.hands.select_slot("guitar")
+		var guitar := get_tree().get_first_node_in_group("guitar") as Guitar
+		guitar.start()
+		guitar.finger("G")
+		await _snap("guitar", 1.0)
+		guitar._songbook()
+		await _snap("guitar_songs", 0.4)
+	if (_want("sled") or _want("sled_card")) and pl:
+		var run: SledRun = get_tree().root.find_children("*", "SledRun", true, false)[0]
+		run.sit(pl)
+		await _snap("sled", 1.5)
+		run._hud.finish()
+		await _snap("sled_card", 2.0)
 
 
 ## The panels met away from the inn: a shop's counter, the prize counter, the arcade's games, the radio's slip, the car's name.
@@ -195,7 +238,7 @@ func _town() -> void:
 	GameState.g["tickets"] = 40
 	_hud.set_process(true)
 	var stock: Dictionary = (load("res://scripts/shop.gd") as GDScript).get_script_constant_map().STOCK
-	for e in [["store", "Maple Diner", stock.diner], ["prizes", "Pixel Pines Arcade", stock.arcade]]:
+	for e in [["store", "Library", stock.library], ["prizes", "Pixel Pines Arcade", stock.arcade]]:
 		if _want(e[0]):
 			_hud.open_shop(e[1], e[2])
 			await _snap(e[0], 0.3)

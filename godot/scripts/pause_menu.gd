@@ -28,7 +28,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # the tree is paused while it shows
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))
+	add_child(UiStyle.veil())
 	_main = _view("The fire will wait.")   # `#pauseMain`
 	var col := _column(_main)
 	_kick = PixelUi.label("PAUSED", "PxHead", HORIZONTAL_ALIGNMENT_CENTER)
