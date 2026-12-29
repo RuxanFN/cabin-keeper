@@ -176,10 +176,12 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"spur_a_mouth": [Vector2(14, 126), Vector2(27, 158)],
 	"spur_a_stem": [Vector2(24, 158.5), Vector2(-19, 154)],
 	"spur_a_t": [Vector2(-6, 158), Vector2(-21, 154)],
-	"spur_trailhead": [Vector2(-37, 121), Vector2(-46, 104)],
+	"spur_trailhead": [Vector2(-46, 120), Vector2(-72, 128)],
 	"spur_cabins": [Vector2(-31, 190), Vector2(-41, 212)],
 	"spur_b_mouth": [Vector2(46, 364), Vector2(68, 372)],
 	"spur_c_mouth": [Vector2(-5, 330), Vector2(18, 352)],
+	"site_ski_aerial": [Vector2(-50, 95), Vector2(-110, 150)],
+	"site_ski": [Vector2(-70, 127), Vector2(-112, 152)],
 	"site_mine_aerial": [Vector2(-120, 470), Vector2(-218, 507)],   # the lots of data/map_sites.json
 	"site_mine": [Vector2(-168, 505), Vector2(-240, 510)],
 	"site_mine_road": [Vector2(-60, 492), Vector2(-120, 499)],

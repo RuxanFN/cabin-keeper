@@ -695,6 +695,7 @@ func _town_checks(ok: String) -> void:
 		Engine.time_scale = pace
 		return gas)
 	await CheckRun.part("syrup", func(): return await CheckSyrup.run(road, player))   # syrup_mill.gd: in at the door, a batch, the counter
+	await CheckRun.part("ski", func(): return await CheckSki.run(road, player))   # check_ski.gd: the old ski hill west of Pine Hollow
 	await CheckRun.part("roads", func(): return RoadLook.check(road, road.path, town))   # the asphalt and paint, and their baked maps still fit the models
 	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
 	await CheckRun.part("water", func(): return await _water_wrong())   # it runs downstream, its banks are solid snow

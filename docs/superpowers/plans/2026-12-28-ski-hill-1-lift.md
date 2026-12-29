@@ -82,8 +82,8 @@
 | `ChairRed`, `ChairTeal`, `ChairGold` | origin at the cable's grip; seat 2.2 m below it; `Bar` pivots at the backrest |
 | `TopHut` | the small shelter at the top platform |
 
-- [ ] **1.** Write the script on `Kit` (`build_balloons.py` is the pattern). The two sides of the cable are 4.4 m apart, the bullwheels the same across.
-- [ ] **2.** Preview every piece with `--preview` and look at each. It must be recognizable at the size it is seen in play, with nothing floating or cut through. Fix before going on.
+- [ ] **1.** Model every piece live through the Blender MCP (Kevin, 2026-12-28), in the Steam Blender, looking at it from several sides as it grows. Keep what made it as this script, on `Kit` (`build_balloons.py` is the pattern), so it can be rebuilt. The two sides of the cable are 4.4 m apart, the bullwheels the same across.
+- [ ] **2.** Look at every finished piece with the MCP's `look`. It must be recognizable at the size it is seen in play, with nothing floating or cut through. Fix before going on.
 - [ ] **3.** Build, then `bash godot/tools/tripo/vram.sh`. Expected: no `ERROR`, every node in the table present.
 - [ ] **4.** Send Kevin the previews of the lodge, chair and tower. Commit: `Ski hill: models`.
 
