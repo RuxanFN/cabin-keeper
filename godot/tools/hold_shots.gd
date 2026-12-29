@@ -5,8 +5,8 @@ extends Node
 const COLS := 5
 const TILE := Vector2i(576, 324)
 const HELD := ["axe", "pick", "icepick", "shovel", "rod", "lantern", "wood", "log", "broom", "veg", "board", "cup", "guitar", "corndog", "book", "map",
-		"ladle", "skillet", "toastfork", "mill"]
-const KITCHEN := ["ladle", "skillet", "toastfork", "mill"]
+		"ladle", "skillet", "toastfork", "mill", "sets"]
+const KITCHEN := ["ladle", "skillet", "toastfork", "mill", "sets"]   ## sets: the baking and coffee things on the counters
 
 var dir := ""
 var only: Array = []
@@ -128,6 +128,21 @@ func _kitchen(t: String, inn: Node3D) -> void:
 				cook.stir.stir.cy = 22.0 * sin(a)
 			await _snap("ladle %d" % i, 0.0)
 		cook.stir.stir = {}
+		return
+	if t == "sets":
+		for u in ["bread", "pie", "cookies", "coffee"]:
+			GameState.g["up"][u] = true
+		inn.dress.refresh()
+		GameState.n.merge({"bread": "rising", "breadT": 0.5}, true)
+		for at: Vector3 in [Treats.BREAD_AT, Treats.PIE_AT, Cocoa.KIT_AT, Treats.COFFEE_AT]:
+			var cam := Camera3D.new()
+			add_child(cam)
+			cam.fov = 40.0
+			cam.look_at_from_position(inn.to_global(at + Vector3(0.25, 0.4, 0.6)), inn.to_global(at + Vector3(0, 0.04, 0)))
+			cam.current = true
+			await _snap("set %.1f" % at.x, 0.6)
+			cam.queue_free()
+		player.cam.current = true
 		return
 	var at: Vector3 = {"skillet": Treats.SKILLET_AT, "toastfork": Treats.FORK_AT, "mill": Treats.COFFEE_AT}[t]
 	player.global_position = inn.to_global(Vector3(at.x, 0.1, at.z + 1.0))
