@@ -461,7 +461,25 @@ def _(c):   # the hill's own travel poster, framed; hangs on a wall at z = its m
     c.box((0, -.012, -H), (2 * W, .012, 2 * H), art, .001, .0005)
     for g in (-1, 1): c.box((g * (W + .012), -.018, -H - .034), (.044, .036, 2 * H + .068), oak_[1], .007, .001); c.box((0, -.0185, g * (H + .012) - .022), (2 * W + .06, .034, .044), oak_[0], .007, .001)
 
-VIEWS = {'chair': ((-2.2, -3.4, -.9), (0, 0, -1.4)), 'tower': ((-6, -9, 3.0), (0, 0, 3.6))}
+@SLOPE.part('SlopeLamp', 5.4, 3000, .0016)
+def _(c):   # beside the run, for skiing after dark: an old pole, an iron arm out over the snow at -Y, an enamel shade
+    post(c, 0, 0, -.9, 4.55, .095); wire = iron(); g = shade(0x3F6156, 0x2E4940, 6, .4)
+    c.line([(0, -.06, 3.62), (0, -.40, 3.98), (0, -.74, 4.30)], .020, wire); c.line([(0, -.05, 4.34), (0, -.55, 4.42), (0, -.92, 4.36), (0, -1.02, 4.22)], .026, wire)
+    for z in (3.62, 4.34): c.torus((0, 0, z), .100, .018, wire)
+    c.lathe([(0, 0), (.27, -.13), (.295, -.13), (.115, .085), (0, .115)], g, (0, -1.02, 4.12), .010); c.ball((0, -1.02, 4.25), (.15, .15, .055), SNOW)
+    c.box((.10, 0, 1.45), (.07, .17, .26), g, .018); c.line([(.10, 0, 1.70), (.105, 0, 2.9), (.03, -.10, 4.30)], .010, 0x26282B)   # its switch box and the wire up
+    c.P(lambda x, y, z: ell(x, y, z, (0, 0, -.04), (.56, .50, .24)) - .03 * noise(x, y, z * 0, 4), snowy, (-.7, .7, -.65, .65, -.2, .3), .05)
+SLOPE.bulbs('SlopeGlass', [(0, -1.02, 4.02, .085, WARM, 0)]); SLOPE.extra['SlopeGlass'] = lambda: lamps(SLOPE.lamps['SlopeGlass'])
+@SLOPE.part('Trophy', .42, 3600, .0011)
+def _(c):   # the hill's old cup, two-handled, on a walnut foot with a brass plate; stands on z 0
+    sil = shade(0xD3D2CC, 0x9A9B9C, 26, .5); wood_ = grain(0x6E4630, 0x442A1C, 0, 90, .7); f = word('PINE HOLLOW', .0092, FNT)
+    c.box((0, 0, 0), (.150, .150, .022), wood_, .006, .001); c.box((0, 0, .020), (.122, .122, .052), wood_, .008, .001)
+    c.box((0, -.0615, .032), (.100, .004, .028), lambda x, y, z: mix(paint(len(x), 0xC79A48), 0x3A2A18, ss(-f(x, z - .046), -.0006, .0006)), .0015, .0004)
+    c.lathe([(0, 0), (.044, 0), (.046, .008), (.020, .020), (.0125, .040), (.0200, .052), (.0125, .064), (.0300, .084), (.0600, .122), (.0720, .176), (.0790, .206), (.0740, .209), (.0670, .178), (.0540, .128), (0, .100)], sil, (0, 0, .071), .0015)
+    c.torus((0, 0, .235), .0715, .0040, 0xC79A48)
+    for g in (-1, 1): c.line([(g * .066, 0, .250), (g * .104, 0, .262), (g * .118, 0, .228), (g * .098, 0, .188), (g * .052, 0, .180)], .0068, sil)
+
+VIEWS = {'chair': ((-2.2, -3.4, -.9), (0, 0, -1.4)), 'tower': ((-6, -9, 3.0), (0, 0, 3.6)), 'lamp': ((-3.6, -6.4, 2.9), (0, -.4, 2.3)), 'cup': ((-.28, -.62, .30), (0, 0, .14))}
 if __name__ == '__main__' and '--live' not in sys.argv:   # `-- lift` or `-- lodge` for one of them
     w = [a for a in A if a in ('lift', 'lodge', 'yard', 'frost', 'slope')]
     for n, k, f in (('lift', K, 'clay_ski'), ('lodge', LODGE, 'clay_ski_lodge'), ('yard', YARD, 'clay_ski_yard'), ('frost', FROST, 'clay_ski_frost'), ('slope', SLOPE, 'clay_ski_slope')):
