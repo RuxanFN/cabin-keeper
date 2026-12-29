@@ -47,6 +47,30 @@ it running again, and it stays alive from then on.
 
 They can be found in any order and are never lost. There is no quest log to follow: the trail map in the lodge gets a pencil mark at each place.
 
+
+## The lift is broken at first (Kevin, 2026-12-29)
+You have to fix the lift before anyone can ride it, and it looks broken from the first visit:
+- The motor stands open with its belt, gear and key missing. The chairs hang still and crooked under snow, one tower lamp is dark, and one chair has fallen and lies in a drift by the station.
+- **The repair, by hand:** find the three parts, fit each one into the motor, and hang the fallen chair back on the cable. Each step shows on the lift as you do it.
+- Pulling the lever before that only gives a clunk, and a line saying what is still wrong. Nobody can sit on a chair until the lift runs.
+- Once fixed it stays fixed. It never breaks down again, so it does not become a chore.
+
+## The lot is full of life (Kevin, 2026-12-28: "really empty, fill it out")
+Nowhere on the lot do you see more than about 8 m of bare snow, except the run's end and the way in for the wagon.
+- **From the first visit, run-down:** an old snow groomer under a drift, a shuttered ticket booth, a ski rack with a few forgotten skis, a cold fire ring with log seats, picnic tables under snow, a heap of old sleds, a stack of firewood, dead lamp posts with strings of unlit bulbs between lodge, booth and station, a leaning signpost to the lift and the run, pines and snowbanks round the edge, and animal tracks.
+- **Once the lift runs:** the bulbs and lamps come on at dusk, the fire burns, the lodge chimney smokes, the snow is trodden into paths between the doors, the fire and the lift, birds land on the rails, and a snowman stands by the booth.
+- **With the skiers (part 3):** skis in the rack, people at the fire and tables, someone in the booth, the groomer at work at night.
+
+## Restoring the resort (Kevin, 2026-12-28)
+
+Asked for while part 1 was being built, to follow the modelling. Putting the place right by hand is meant to be the fun, not a chore list.
+
+- **The sign is broken.** The resort's sign hangs crooked by one chain. You put it back up yourself.
+- **The inside is in disorder.** The lodge has been shut for years and looks it. You set it right piece by piece, and each thing you fix stays fixed.
+- Every step shows at once and is worth doing for itself, with the reward in how the place looks, sounds and fills up.
+
+Still to be designed with Kevin before it is built: what each job is like to do, how many there are, and what each one gives.
+
 ## The lift ride
 You sit in first person and can look round freely. The bar comes down by itself. At about 3 m/s the ride up takes
 a bit over a minute. The view opens over the trees to the valley, the lake and the town. You can also ride down. It is free for the keeper.
@@ -60,6 +84,13 @@ a bit over a minute. The view opens over the trees to the valley, the lake and t
 
 This is a small swing simulation of our own for each chair, not Godot's rigid bodies and joints: those jitter on a moving cable and cost far more for 22 chairs.
 A fixed animation would be cheaper, but could not answer to the wind, the stops or the player. The head-bob setting also calms how far the view tips.
+
+## The top of the hill (Kevin, 2026-12-28)
+- You get off at the top platform with two things to do: ski down, or look at the view.
+- The run starts right where you get off. A gap in the fence between two flags is the only way onto it.
+- A small wooden lookout deck stands to the side, off the run: a rail, a bench to sit on and a viewer to look through, facing the valley, the lake and the peaks.
+- Snowy wooden fences close off the rest of the top, and both sides of the run where a skier could leave it, so nobody can leave the map. They stop the keeper on foot and on skis, and they look like part of the ski hill, never like an invisible wall.
+- The deck, the fences and the start gate come in part 1, with the lift. Skiing from the gate is part 2; until then you can walk down or ride back.
 
 ## Skiing
 - One run of about 230 m, winding from the saddle to the lodge, 12 to 16 m wide between the pines. About 30 seconds.
