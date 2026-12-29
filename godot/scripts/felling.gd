@@ -6,7 +6,7 @@ extends Node3D
 ## (PEAK: the edge glints) a blow does double work, outside the open cut half. Every blow in the cut is a clean fell: a log more.
 ## The last one breaks it: it creaks, leans and comes down away from the cut, turned aside from anything it
 ## would hit, and lies in the snow on its boughs. Two chops cut it into three logs to carry to the block.
-## A pine is three meshes from Kevin's tree (yard_pines.glb): Foot, the bole the axe carves, and Crown.
+## A pine is three meshes, of Kevin's tree or the one modelled beside it (yard_pines.glb): Foot, the bole the axe carves, and Crown.
 ## State, one per pine: `n.treeHp` (work left, 0 = felled) and `n.pines` ({w: wounds, lie: chops left to cut it up, dir: [x, z] it
 ## fell, clean: no blow has missed the cut}); `n.gLogs` the logs lying about, `n.finds` what fell out of the crown ([kind, x, z]),
 ## `n.fellStreak` clean fells in a row tonight. A new night clears them and the pines stand again (1.0 resetForest).
@@ -99,7 +99,11 @@ static func _part(part: String) -> Variant:
 		var src := MODEL.instantiate()
 		for mi in src.find_children("Tree_*", "MeshInstance3D", true, false):
 			var m := (mi.mesh as Mesh).duplicate() as Mesh
-			m.surface_set_material(0, Pines.look("Tree_pine1" if String(mi.name).begins_with("Tree_yard1") else "Tree_pine3", null).surface_get_material(0).duplicate())
+			var own := (m.surface_get_material(0) as BaseMaterial3D).albedo_texture   # Tree_yard1 has none: it is his Tree_pine1, lifted
+			var sm := Pines.look("Tree_pine1", null).surface_get_material(0).duplicate() as ShaderMaterial
+			if own:
+				sm.set_shader_parameter("tex", own)
+			m.surface_set_material(0, sm)
 			_meshes[String(mi.name)] = m
 			if "Bough" in mi.name:
 				_meshes[String(mi.name) + "At"] = mi.position

@@ -282,6 +282,10 @@ func _ready() -> void:
 		var sw: Node = load("res://tools/snow_weather_shots.gd").new()
 		sw.dir = args[args.find("--snow-weather") + 1]
 		add_child(sw)
+	if "--pine-shots" in args:   # the pines in a row, and the woods (tools/pine_shots.gd)
+		var tr: Node = load("res://tools/pine_shots.gd").new()
+		tr.dir = args[args.find("--pine-shots") + 1]
+		add_child(tr)
 	if "--snow-melt" in args:   # the bonfire's bowl, the chimney, the lanterns (tools/snow_melt_shots.gd)
 		var sm: Node = load("res://tools/snow_melt_shots.gd").new()
 		sm.dir = args[args.find("--snow-melt") + 1]
