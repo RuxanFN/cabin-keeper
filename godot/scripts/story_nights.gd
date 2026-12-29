@@ -108,11 +108,6 @@ static func stage() -> int:
 	return int(GameState.n.get("dark", Dark.NO))
 
 
-## Biscuit's scene is on (film.gd leaves the far trees sharp).
-static func scene_on() -> bool:
-	return inst != null and inst._scene >= 0.0
-
-
 ## Nobody goes to bed with somebody lost outside, and the night waits for them.
 static func out_there() -> bool:
 	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME] or LostTrail.out()
@@ -445,6 +440,7 @@ func _cat() -> Node3D:
 
 func _start_scene() -> void:
 	_scene = 0.0
+	Film.sharp = true
 	_said = 0
 	GameState.ui_open = true
 	flow._fade_to = 1.0
@@ -509,6 +505,7 @@ func _run_scene(dt: float) -> void:
 
 
 func _end_scene() -> void:
+	Film.sharp = false
 	_scene = -1.0
 	if is_instance_valid(wren) and wren.state == "lost":
 		wren.stand_still()   # the lantern down again

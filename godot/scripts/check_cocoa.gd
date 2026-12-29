@@ -4,7 +4,7 @@ extends Node
 ## fetch the quilt from the chest and tuck it round a real guest (the draped cloth appears on the torso). Each is held in the
 ## mittens and named on the hotbar. Called by main.gd after the cooking check; run() returns "" or why it failed.
 
-const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar data := {\"name\": \"Stub\", \"key\": \"stub\"}\nvar cocoa := false\nvar cookie := false\nvar shawl := false\nvar got := []\nfunc pending() -> Array:\n\treturn [\"cocoa\", \"sweet\"]\nfunc say(_t, _d = 3.4) -> void:\n\tpass\nfunc receive(kind, dish = null) -> bool:\n\tgot.append([kind, dish])\n\tif kind == \"cocoa\":\n\t\tcocoa = true\n\tif kind == \"cookie\":\n\t\tcookie = true\n\treturn true\n"
+const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar seat := -1\nvar data := {\"name\": \"Stub\", \"key\": \"stub\"}\nvar cocoa := false\nvar cookie := false\nvar shawl := false\nvar got := []\nfunc pending() -> Array:\n\treturn [\"cocoa\", \"sweet\"]\nfunc say(_t, _d = 3.4) -> void:\n\tpass\nfunc receive(kind, dish = null) -> bool:\n\tgot.append([kind, dish])\n\tif kind == \"cocoa\":\n\t\tcocoa = true\n\tif kind == \"cookie\":\n\t\tcookie = true\n\treturn true\n"
 
 var _player: Node3D
 var _inn: Node3D

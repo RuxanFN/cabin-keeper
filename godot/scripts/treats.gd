@@ -79,6 +79,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Hands.carried.get("treat", {}).get("build", Callable()).get_object() == self:   # only ours, as cocoa.gd
 		Hands.carried.erase("treat")
+		TreatHands.withdraw()
 
 
 func _cocoa() -> Cocoa:

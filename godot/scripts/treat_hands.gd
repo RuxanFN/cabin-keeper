@@ -17,6 +17,12 @@ static func offer() -> void:
 		Hands.carried[k] = {"has": func(): return false, "build": build.bind(k), "name": ""}
 
 
+## Left in the static past the end of the game, their Callables crashed it on the way out.
+static func withdraw() -> void:
+	for k: String in FROM:
+		Hands.carried.erase(k)
+
+
 ## The tool the pad needs, "" for none.
 static func tool(p: CozyTreat) -> String:
 	return "skillet" if p is CozySkillet else "toastfork" if p is CozyToast else "mill" if p is CozyCoffee and p.phase == "grind" else ""
