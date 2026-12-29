@@ -9,7 +9,7 @@ var _mat := ShaderMaterial.new()
 var _warm := 0.6
 var _cold := 0.0
 var _dof := 0.0
-static var photo := {}   ## photo mode (PhotoMode) has the lens: {blur 0..1, focus m, light x}
+static var photo := {}   ## photo mode (PhotoMode) has the lens: {blur 0..1, focus m, light x, look 0..6}
 var _attr: CameraAttributesPractical   ## the world's depth of field: the far scene softens while a panel is up
 
 
@@ -38,6 +38,7 @@ func _process(dt: float) -> void:
 	_mat.set_shader_parameter("uDusk", maxf(sky.gold, clampf(1.0 - absf(sky.sun_dir.y - 0.02) * 6.0, 0.0, 1.0)) * (1.0 - sky.ride_k) if sky else 0.0)   # its lilac shade is for after sunset
 	_mat.set_shader_parameter("uDay", sky.day_k if sky else 0.0)
 	_depth_of_field(dt, sky != null and sky.on_title)
+	_mat.set_shader_parameter("uLook", int(photo.get("look", 0)))
 	_mat.set_shader_parameter("uCold", _cold)
 	_mat.set_shader_parameter("uWarm", _warm)
 	_mat.set_shader_parameter("uTime", Time.get_ticks_msec() / 1000.0)

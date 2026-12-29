@@ -9,7 +9,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Quality for the demo (Kevin, 2026-12-28)
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 - [ ] Hide the PLACEHOLDER boards on the empty town lots: they can be read from in front of the grocery store (`town_map.py`, Christian's)
-- [ ] Photo mode: frames, filters, poses and a small logo in the corner
 
 ## Inside the cabin
 - [ ] Fill the holes underneath the windows
