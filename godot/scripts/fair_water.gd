@@ -82,7 +82,7 @@ func open() -> void:
 	_splash.emitting = false
 	add_child(_splash)
 	_hiss = AudioStreamPlayer3D.new()
-	_hiss.stream = Sfx.looped("res://assets/sfx/fair/water.wav")
+	_hiss.stream = Sfx.looped("res://assets/sfx/pads/loop_jet.wav")
 	_hiss.bus = "SFX"
 	_hiss.unit_size = 3.0
 	_hiss.max_distance = 25.0
@@ -238,7 +238,7 @@ func _tick_ducks(dt: float) -> void:
 				d.want = 0.0
 				d.wait = randf_range(1.8, 3.0)
 				score += d.pts
-				Sfx.play("plop", d.node.global_position, 0.8, 1.0 + 0.1 * d.row)
+				Sfx.play("fish_plop", d.node.global_position, 0.8, 1.0 + 0.1 * d.row)
 				Sfx.play("ding", null, 0.5, 1.5 if d.pts == 6 else 0.9 + 0.15 * d.row)
 		else:
 			d.wet = maxf(d.wet - dt, 0.0)

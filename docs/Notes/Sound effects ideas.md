@@ -20,18 +20,11 @@ The Godot build now has 66 new one-shots and two engine loops. Menu sounds have 
 
 The introductory taxi blends cab_idle and cab_road by speed. The other traffic keeps its own motors. The keeper's wagon has quieter door and ignition peaks plus new seat, frozen seal, shift and dashboard sounds.
 
-## Still made by code: replace first (checked 2026-12-28)
-- Inn and hands: `knock`, `creak`, `creak_small`, `beam`, `thud`, `wood`, `thock`, `pickup`, `pinch`, `jump`
-- Paper: `page_up`, `page_down`, `flip`, `scribble`
-- Biscuit: `purr`, `mrrp`, `meow`, `meow_long`
-- Night: `owl_near`, `owl_far`, `owl_hoot`, `wolf`, `gust_in`, `gust_out`, `whistle`
-- Food: `serve`, `ladle`, `sip`, `bubble`, `plop`
-- Tools and the car: `chop`, `split`, `nail`, `wrench`, `static`
-- Outdoors: `whoosh`, `lap`, and `faint` when the keeper passes out
+**Done 2026-12-28:** every sound that code still made is a recording now (the inn, paper, Biscuit, night, food, tools, guitar, boat, fair, church bell, horns), and rewards and money are louder. Icing borrows the sled's soft snow hush: Astra has failed on an icing bag about ten times, so a real one is still wanted.
 
 ## Already recorded, not used
 - Wind chimes (`windchime0-4`): on the porch in gusts. Only the lookout bench plays them now.
-- `nail`, `chime`, `shovel_bite`, `shovel_toss`, `fell_groan`, `fell_pull`, `fell_snow`: no script names them. Listen first; some were probably replaced by better takes.
+- `chime`, `fell_groan`, `fell_pull`, `fell_snow`: no script names them. Listen first; some were probably replaced by better takes.
 
 ## Inn: hearth and room
 - Log set on the fire: bark scrape, ember burst, flare-up (R: `thud`)

@@ -181,7 +181,7 @@ func open() -> void:
 	hud = FairHud.new()
 	add_child(hud)
 	_roar = AudioStreamPlayer3D.new()
-	_roar.stream = load("res://assets/sfx/fair/burner.wav")
+	_roar.stream = load("res://assets/sfx/pads/fair_burner_0.wav")
 	_roar.bus = "SFX"
 	_roar.unit_size = 9.0
 	_roar.max_distance = 160.0

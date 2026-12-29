@@ -115,7 +115,6 @@ func _n() -> Dictionary:
 
 func _coins(k: int) -> void:
 	GameState.g["coins"] = int(GameState.g.coins) + k
-	Sfx.later(0.42, "extra_tip", 0.8)
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + k
 
 

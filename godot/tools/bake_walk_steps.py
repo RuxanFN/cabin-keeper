@@ -9,7 +9,7 @@
 # Sync: the game starts the sound as the boot lands, so each clip starts on its impact (snow: just before its first
 # full crunch). Soft: the sharp clicks are squeezed and the top rolled off; every clip of a kind is as loud as the next.
 #   blender -b --factory-startup --python godot/tools/bake_walk_steps.py      (Blender decodes the mp3)
-# Adds them to baked/index.json (a full `node bake_sfx.mjs` rewrites it: run this again after).
+# Adds them to baked/index.json.
 import json, os, wave
 import aud
 import numpy as np

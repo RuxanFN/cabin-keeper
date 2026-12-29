@@ -242,6 +242,58 @@ SWEEP = {   # the broom, waking the inn
     'cat_sneeze': (3, .7, 'a tiny kitten sneezing once, small and cute'),
 }
 
+HOUSE = {   # Kevin, 2026-12-28: the last sounds made by code, all recorded again. Where a clip of several takes failed, one sound per clip worked
+    'creak': (3, 1.0, 'an old heavy timber door creaking slowly on its hinge, low and woody'),
+    'creak_small': (5, .6, 'one small short creak of an old wooden plank taking weight'),
+    'beam': (3, 1.6, 'a log cabin roof beam settling in the cold at night, one slow low creak ending in a soft dull pop'),
+    'thud': (5, .6, 'a full sack of flour set down on a wooden floor, one soft heavy muffled thud'),
+    'wood': (5, .5, 'a small piece of firewood set down on a wooden plank, one light dry knock'),
+    'thock': (4, .4, 'a small wooden gate latch clicking shut, one short soft hollow clack'),
+    'pickup': (6, .4, 'a small thing picked up off a table by a hand in a wool mitten, a quick soft brush of wool and a tiny tap'),
+    'page_up': (4, .6, 'one page of a thick paper notebook turned, a soft quick papery swish'),
+    'page_down': (4, .6, 'one page of a thick paper notebook laid back down flat, a soft papery flop'),
+    'flip': (4, .5, 'a stiff paper card flipped over, one light quick flick'),
+    'scribble': (4, .9, 'a pencil writing one short word on paper, a few soft quick strokes'),
+    'purr': (3, 3.0, 'a happy cat purring up close, a warm soft steady rumble in and out'),
+    'mrrp': (4, .7, 'a friendly cat greeting with one short soft trill, mrrp'),
+    'meow': (5, 1.0, 'a small gentle cat meowing once, sweet and soft'),
+    'meow_long': (3, 1.7, 'a small cat asking for food with one long drawn-out plaintive meow, sweet, not harsh'),
+    'whistle': (2, 2.6, 'a stovetop kettle starting to whistle, a gentle breathy steam whistle that swells and settles, never shrill'),
+    'serve': (4, .9, 'a full stoneware bowl of soup set down gently on a wooden table, a soft knock with a small spoon clink'),
+    'ladle': (4, .9, 'a wooden ladle dipping into thick soup and pouring it into a bowl, short, warm and wet'),
+    'tummy': (2, 1.6, 'a hungry stomach growling once, a funny soft low gurgle that bends and trails off'),
+}
+OUTDOORS = {
+    'owl_near': (3, 2.8, 'an owl hooting softly in a tree near a cabin at night, a few low round hoots'),
+    'owl_far': (3, 2.6, 'an owl hooting far away in a snowy forest at night, heard faintly through a cabin wall, soft and muffled'),
+    'owl_hoot': (3, 3.0, 'an owl hooting far across a snowy valley at night, a few low hoots with a faint natural echo'),
+    'wolf': (3, 5.5, 'one lone wolf howling very far away across snowy mountains at night, long, beautiful and lonely, with a faint natural echo'),
+    'gust_in': (2, 4.5, 'a gust of winter wind pressing on a log cabin, heard from inside, low and muffled, slowly swelling and fading'),
+    'gust_out': (2, 6.5, 'a gust of winter wind passing through pine trees, soft and airy, slowly swelling and fading'),
+    'lap': (2, .9, 'one small wave of lake water lapping against wood, gentle and quiet'),
+    'whoosh': (4, .6, 'a snowball thrown past, one short soft airy whoosh'),
+    'chop': (4, .9, 'an axe splitting a dry round of firewood outdoors, one clean chop and the halves falling'),
+    'nail': (3, .3, 'a miner striking hard rock once with a small steel pickaxe, a clear stony chink with a few crumbs falling'),
+    'wrench': (4, .5, 'a steel wrench turning a wheel nut, one short ratchety metal clink'),
+    'static': (2, .6, 'an old car radio between stations, a short soft burst of static'),
+    'honk': (4, .4, 'a small vintage 1950s car horn tooted once, short, round and friendly'),
+    'fair_burner': (2, 3.2, 'a hot air balloon burner fired once, a deep roaring rush of flame that starts at once and dies away'),
+    'bell_strike': (3, 7.0, 'one single strike of a big old bronze church bell, warm, low and round, ringing out for a long time'),
+}
+REWARDS = {   # they reward the player: rich, warm and satisfying
+    'coins': (4, .6, 'three or four old brass coins put down on a wooden counter, a short light clink'),
+    'coins_in': (5, .9, 'a small handful of gold coins pouring quickly into a leather purse, bright, rich and juicy, with one warm happy bell note on top at the end. Very satisfying'),
+    'coins_big': (2, 1.7, 'a big generous shower of gold coins cascading into a wooden chest, rich and heavy, rising in excitement and ending in a warm sparkling two-note bell chime. Extremely satisfying'),
+    'ledger_pay': (3, 1.9, 'an old brass cash register: a chunky key press, the drawer springing open with a warm bell ring, and a rich cascade of gold coins. Extremely satisfying'),
+    'extra_tip': (3, 1.0, 'two big gold coins flipped onto a wooden counter, spinning and ringing, with a bright warm chime. Very satisfying'),
+    'gift': (3, 1.5, 'a happy little reward: three quick rising notes on a warm music box with a soft sparkle of tiny bells, C major'),
+    'ding': (1, .8, 'one clear friendly ring of a small brass fairground bell'),
+    'jackpot': (2, 2.6, 'a fairground grand prize: a brass bell rung fast and a joyful rising run of warm glockenspiel notes, C major, ending in a bright sparkle'),
+}
+LOOPS = {
+    'loop_jet': (1, 10, 'a fairground water pistol spraying a steady jet of water onto a wooden board, soft and even'),
+}
+
 SNOW_GLASS = {   # Kevin, 2026-12-28: the shovel and the wiping of windows, again
     'shovel_dig': (8, .6, 'a shovel pushed once into deep fresh snow: a soft rounded crunch, dense and muffled like a boot sinking into snow. Only the push into the snow, no throw, no scrape, no metal'),
     'shovel_toss': (5, .7, 'a shovelful of loose snow thrown off a shovel through the air, a short soft powdery whoosh. No impact, no metal'),
@@ -274,8 +326,9 @@ FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's 
 DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
-        'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3]}
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS}
+        'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3],
+        'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2]}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

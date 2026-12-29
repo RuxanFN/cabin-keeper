@@ -1,5 +1,5 @@
 # Bakes the car's crash sounds (written by Codex, 2026-12-24) from the game's own car recordings to assets/sfx/baked/crash_*.wav, and
-# lists them in baked/index.json (a full `node bake_sfx.mjs` rewrites it: run this again after).
+# lists them in baked/index.json.
 # Run: python godot/tools/bake_crash_sfx.py (needs numpy), then import. Light blends muffled body metal,
 # snow, thud and trim. Medium stacks short slam cuts and quiet debris. Hard
 # adds clustered folds and falling trim. Glass uses click-driven shard modes.

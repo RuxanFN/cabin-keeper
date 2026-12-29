@@ -3,7 +3,7 @@
 #   step_walk_0..3: a boot on the stone sidewalk, a firm heel click, a soft thud and the toe rolling down after it
 #   step_road_0..3: a boot on salted asphalt, a duller heel and the grit of road salt and slush under the sole
 # Levels sit with step_in/step_out (peak ~.06). Run: python godot/tools/bake_pave_steps.py (needs numpy); adds them to
-# baked/index.json (a full `node bake_sfx.mjs` rewrites it: run this again after).
+# baked/index.json.
 import json, os, wave
 import numpy as np
 

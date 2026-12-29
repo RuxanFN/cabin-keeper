@@ -1,15 +1,17 @@
 class_name EngineSynth
 extends Node3D
 ## The engines of the keeper's wagon and the lake boat. The wagon (`wagon`): a small warm four-cylinder, three
-## loops of one engine from Astra (car/wagon_<name>.wav, tools/cut_car_loops.py), brighter on the throttle. The outboard blends idle, cruise and high-speed
-## recordings into six loop pairs, each on the throttle and off it
-## (car/eng_<rpm>_<on|off>.wav). The two loops nearest the real revs play, pitched by real rpm
-## / loop rpm (so never past ~1.5x, no tape sound), crossfaded by rpm and by throttle. Wind (car/wind.wav) rises with
+## loops of one engine, brighter on the throttle. The boat: a sleepy putter and a steady hum. All are Astra's recordings
+## (car/wagon_<name>.wav, car/boat_<name>.wav, tools/cut_loops.py). The two loops nearest the real revs play, pitched by real rpm
+## / loop rpm (so never past ~1.7x, no tape sound), crossfaded by rpm. Wind (car/wind.wav) rises with
 ## speed. drive_car sets `rpm` (0 idle .. 1 redline), `thr`, `on` (0..1 running) and `speed` (m/s) each frame.
 ## shortcut: the loops are baked as heard from the cab; the chase view hears the same. Bake an outside set if it matters.
 
 const SND := "res://assets/sfx/car/"
-const RPM := [800.0, 1300.0, 2000.0, 2900.0, 4000.0, 5200.0]   ## outboard loop speeds
+const BOAT := ["idle", "run"]
+const BOAT_RPM := [800.0, 1500.0]
+const BOAT_AT := [850.0, 1450.0]
+const BOAT_TOP := 2700.0   ## lake_boat.gd never asks for more than about half the way there
 const WAGON := ["idle", "cruise", "high"]
 const WAGON_RPM := [750.0, 1650.0, 1650.0]   ## what each was recorded at, for its pitch
 const WAGON_AT := [750.0, 1300.0, 2700.0]    ## where each is on its own; steady cruising sits on one of them
@@ -30,24 +32,18 @@ var inside := false:   ## heard from the driver's seat
 		if v == inside:
 			return
 		inside = v
-		for p in _on + _off:
+		for p in _on:
 			p.unit_size = CAB_ENGINE if v else FAR
 		_wind.unit_size = CAB_NOISE if v else FAR
 
 var _on: Array[AudioStreamPlayer3D] = []
-var _off: Array[AudioStreamPlayer3D] = []
 var _wind: AudioStreamPlayer3D
 var _t := 0.0
 
 
 func _ready() -> void:
-	if wagon:
-		for n in WAGON:
-			_on.append(_loop("wagon_" + n))
-	else:
-		for r in RPM:
-			_on.append(_loop("eng_%d_on" % int(r)))
-			_off.append(_loop("eng_%d_off" % int(r)))
+	for n in (WAGON if wagon else BOAT):
+		_on.append(_loop(("wagon_" if wagon else "boat_") + n))
 	_wind = _loop("wind")
 
 
@@ -67,7 +63,7 @@ func _loop(n: String) -> AudioStreamPlayer3D:
 
 ## How much of each loop plays at `real` rpm: the two around it, equal-power, summing to 1 in power. `band`: how much of the
 ## way between them they are both heard; two hums at one pitch waver, so the wagon keeps it short.
-static func weights(real: float, revs := RPM, band := 1.0) -> PackedFloat32Array:
+static func weights(real: float, revs: Array, band := 1.0) -> PackedFloat32Array:
 	var w := PackedFloat32Array()
 	w.resize(revs.size())
 	var i := 0
@@ -82,18 +78,13 @@ static func weights(real: float, revs := RPM, band := 1.0) -> PackedFloat32Array
 
 func _process(dt: float) -> void:
 	_t = lerpf(_t, thr, 1.0 - exp(-dt * 8.0))   # the throttle glides, so pressing it never clicks
-	var revs := WAGON_RPM if wagon else RPM
+	var revs := WAGON_RPM if wagon else BOAT_RPM
 	var up := clampf((rpm - 0.12) / 0.88, 0.0, 1.0)
-	var real := lerpf(revs[0], WAGON_TOP if wagon else revs[-1], up)
-	var w := weights(real + WAGON_PUSH * _t * up, WAGON_AT, 0.3) if wagon else weights(real)
-	var level := db_to_linear(lerpf(lerpf(WAGON_DB[0][0], WAGON_DB[0][1], _t), lerpf(WAGON_DB[1][0], WAGON_DB[1][1], _t), up))
+	var real := lerpf(revs[0], WAGON_TOP if wagon else BOAT_TOP, up)
+	var w := weights(real + WAGON_PUSH * _t * up, WAGON_AT, 0.3) if wagon else weights(real, BOAT_AT, 0.6)
+	var level := 1.0 if not wagon else db_to_linear(lerpf(lerpf(WAGON_DB[0][0], WAGON_DB[0][1], _t), lerpf(WAGON_DB[1][0], WAGON_DB[1][1], _t), up))
 	for j in revs.size():
-		var pitch: float = real / revs[j]
-		if wagon:
-			_mix(_on[j], on * w[j] * level, pitch)
-			continue
-		_mix(_on[j], on * w[j] * sqrt(_t), pitch)
-		_mix(_off[j], on * w[j] * sqrt(1.0 - _t), pitch)
+		_mix(_on[j], on * w[j] * level, real / revs[j])
 	var sp := clampf(speed / 15.0, 0.0, 1.0)
 	_mix(_wind, sp * sp * 1.4, 1.0)
 

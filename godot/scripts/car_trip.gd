@@ -16,7 +16,7 @@ const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
 const FIX_T := 3.0              ## s of holding E to get her going or change a tyre
 const HORN_MIN := 0.16          ## s, the shortest toot
-const HORN_LOOP := Vector2(1, 3)   ## seconds of the recorded horn that repeat while H is held
+const HORN_LOOP := 1.0   ## s: from here to its end the recorded horn repeats while H is held (tools/cut_loops.py)
 
 var car: VehicleBody3D
 var stalled := false
@@ -54,8 +54,8 @@ func _ready() -> void:
 	_horn_end = _horn_player("horn_end")
 	var st := horn.stream.duplicate() as AudioStreamWAV
 	st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	st.loop_begin = roundi(HORN_LOOP.x * st.mix_rate)
-	st.loop_end = roundi(HORN_LOOP.y * st.mix_rate)
+	st.loop_begin = roundi(HORN_LOOP * st.mix_rate)
+	st.loop_end = roundi(st.get_length() * st.mix_rate)
 	horn.stream = st
 	var spare := Usable.new()
 	spare.radius = 3.4
