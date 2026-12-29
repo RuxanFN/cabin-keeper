@@ -697,6 +697,15 @@ string, swung by how you walk and turn. `g.lineCatch` (saved) says what is there
 day; you can't cast till it is off. It hangs out to the left: `Hands` leaves the rod where it is while you look round (`CATCH_TURN`, `CATCH_UP`, `CATCH_DOWN`),
 so you turn to it, and only then does `Player._pick_target` offer it: E or a click puts it in the pail. A rod put in the trunk or given back drops it in the pail. Pictures: `screenshots/clay_fish/`, taken with `--rod-shots`.
 
+## Night 7: Biscuit is missing (2026-12-29)
+`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). After somebody has come in and you look away, Biscuit slips out: the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
+door (`StoryNights.lamp`, `light_lamp`: night 4's own). `TRAIL` is laid in small paw prints (`NpcPrints` kind `cat`, twice hers so their toes show at the snow map's 2.5 cm a texel), a few a frame and again each minute, from the
+porch steps round the cabin, past the pond, through a stretch of the back fence whose rails are down (`FENCE_GAP`) to the old shed (`Shed_hut`, set `shed` of `build_clay_props.py`), which stands there every night. `forest.gd` keeps
+trees off the way without moving any other. The inn's own Biscuit lies in the hay with her brain off (`_curl_up`) round a kitten. E puts both in your coat (`Coat_tuck`, dyed as the keeper's coat): the right hand keeps the lantern,
+you cannot run. Set down by the fire (her basket if you own it) they stay: `g.kittens` is at least 1, the bond is friends, `g.learned.kitten` says it happened.
+- **Saving:** `n` is never saved, so a save partway loads the same night from its start with Biscuit at home, and she slips out again. The end is saved as she is set down. The kittens of night 13 on come beside this one.
+- **Check:** `check_story_nights.gd` (`godot --headless --path godot -- --check --only story_nights`) plays it through, loads it partway and after, and holds nights 5 and 6 to being ordinary. **Pictures:** `-- --inn --keeper-film-shots <dir> --of lost`.
+
 ## Biscuit the cat (port PR 11)
 - `scripts/cat.gd` (`Cat`, a child of the inn, 1.0 cabin coordinates): the brain from 1.0's `catBrain`/`catDecide`/`catHelper`.
   She naps, wakes and stretches, picks a spot by need and the night (rug, bed, window sill, rocker, cat bed, pot, door mat),
@@ -713,6 +722,7 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
   chest in the `held` pose (`ARMS_AT`, from the drawn camera) and puts your two real arms round her in the world: the right comes over her hip to her far side, the left
   under her chest (`CRADLE`, in her own space). They are the `cradle` mittens of `keeper_arms.py`, written to `cat_arms.glb` by `blender/build_cat_arms.py`.
   Pictures: `CAT_ONLY=carried godot --path godot -- --inn --cat-shots <dir>`.
+- **Her basket** is woven clay (`Decor_catbasket`, set `cat` of `build_clay_props.py`); she hops into it as onto her other places.
   Her mouth (grown-up Biscuit only) is `pose_mouth(open, out)`: `build_cat_rigged.py` cuts her lips along the painted line, and a
   `Jaw` node and bone drop the chin, shape key `Level` flattens the lower lip as it leaves the notch, `MouthPocket` lines the opening
   and `Tongue`'s key `Out` laps it over the lip (paw-licking, a little in a yawn). `TeethUp` and `TeethLow` are her fangs. Shut, all of it is hidden.

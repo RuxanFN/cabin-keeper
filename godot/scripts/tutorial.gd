@@ -582,10 +582,23 @@ func halvard() -> Guest:
 	return null
 
 
-## Night 4's own list (story_nights.gd).
+## A story's last list stays until its stamps are down and read.
+func _story_read(rows: Array) -> bool:
+	return not helper.stamping() and rows.all(row_done) and helper.row_shown() >= rows.size() - 1 and _t - _since > 3.0
+
+
+## The lists of nights 4 (story_nights.gd) and 7 (lost_cat.gd: no Biscuit on that slip, for it is she who is lost).
 func _update_story() -> bool:
 	if GameState.tut_active() or StoryNights.inst == null:
 		return false
+	var lost := LostCat.inst.rows(self) if LostCat.inst else []
+	if not lost.is_empty():
+		if LostCat.stage() == LostCat.Lost.DONE and (view_was != "kitten" or _story_read(lost)):
+			view_was = ""
+			return false
+		view_was = "kitten"
+		_show("kitten", "Where is %s?" % cat_name(), lost, false)
+		return true
 	var rows := StoryNights.inst.rows(self)
 	if rows.is_empty():
 		return false
@@ -595,7 +608,7 @@ func _update_story() -> bool:
 		view_was = ""
 		_show("cookie", "A cookie, please", rows)
 		return true
-	if StoryNights.stage() == StoryNights.Dark.DONE and (view_was != "lost" or not helper.stamping() and rows.all(row_done) and helper.row_shown() >= rows.size() - 1 and _t - _since > 3.0):
+	if StoryNights.stage() == StoryNights.Dark.DONE and (view_was != "lost" or _story_read(rows)):
 		view_was = ""
 		return false
 	view_was = "" if dark else "lost"

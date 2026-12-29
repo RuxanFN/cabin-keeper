@@ -98,7 +98,9 @@ func _shrubs(placed: Array) -> void:
 			if not clear_of(p.x, p.y) or placed.any(func(q): return Vector2(q[0] - p.x, q[1] - p.y).length() < q[2] * .45 + .45 * s):
 				continue
 			placed.append([p.x, p.y, .45 * s])
-			shrubs.append(Transform3D(Basis(Vector3.UP, fr() * TAU).scaled(Vector3(s, s * (.85 + fr() * .3), s)), Vector3(p.x, -0.04, p.y)))
+			var shrub := Transform3D(Basis(Vector3.UP, fr() * TAU).scaled(Vector3(s, s * (.85 + fr() * .3), s)), Vector3(p.x, -0.04, p.y))
+			if LostTrail.clear(p.x, p.y):   # after the draws, so every other plant keeps its spot
+				shrubs.append(shrub)
 
 
 func _plant_shrubs() -> void:
@@ -163,6 +165,8 @@ func _ready() -> void:
 	var owners := {}   # "kind|cast|cell" -> [decor index]
 	for d in decor.size():
 		var t: Dictionary = decor[d]
+		if not LostTrail.clear(t.x, t.z):
+			continue
 		var cx := floori(t.x / CELL)
 		var cz := floori(t.z / CELL)
 		var shape := 1 + posmod(cx * 3 + cz * 5 + d % 3, 8) if t.kind == "Tree_far" else 0   # the far ring: three kinds' plain versions to a cell

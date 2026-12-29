@@ -1,6 +1,7 @@
 extends Node
 ## `--check` for story_nights.gd: baking night (Tilly's recipe opens the counter, the cookies bring a second guest in), then the power cut (dinner, candles,
-## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her. run() returns "" or why it failed.
+## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her; nights 5 and 6 as ordinary nights; then night 7
+## (lost_cat.gd: she slips out, the trail, the shed, both in your coat, home), the same night loaded again partway, and the night after it. run() returns "" or why it failed.
 
 
 var inn_: Node3D
@@ -30,6 +31,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var why := await _baking(gs, nf)
 	if why == "":
 		why = await _dark(gs, nf, sn, player, inn)
+	if why == "":
+		why = await _plain(nf, sn)
+	if why == "":
+		why = await _lost(gs, nf, player, inn)
 	Engine.time_scale = 1.0
 	sn.queue_free()
 	gs.clear_guests()
@@ -60,6 +65,8 @@ func _open(nf: NightFlow, night: int) -> void:
 	nf.start_night(true)
 	GameState.n.merge({"open": true, "day": 20.0, "live": true}, true)
 	await _until(func(): return false, 0.3)
+	for i in 3:   # on a busy PC the 0.3 s were one long frame, and the story had not seen the new night yet
+		await get_tree().process_frame
 
 
 func _talk_out(gs: Guests) -> void:
@@ -72,6 +79,161 @@ func _talk_out(gs: Guests) -> void:
 func _seat(g: Guest) -> void:
 	g.state = "sitting"
 	g.visible = true
+
+
+## Nights 5 and 6 have no story: nothing holds the clock, the bed or Biscuit.
+func _plain(nf: NightFlow, sn: StoryNights) -> String:
+	for night in [5, 6]:
+		await _open(nf, night)
+		await _until(func(): return false, 3.0)
+		if GameState.n.is_empty() or GameState.n.get("clockHeld", false) or StoryNights.out_there() or LostCat.is_lost_night() or not sn.rows(null).is_empty() and not StoryNights.is_power_night():
+			return "night %d is not an ordinary night (held %s, out %s)" % [night, GameState.n.get("clockHeld"), StoryNights.out_there()]
+	return ""
+
+
+func _lost(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String:
+	var lc := LostCat.new(inn)
+	inn.add_child(lc)
+	lc.mgr = gs
+	lc.flow = nf
+	var why := await _lost_run(gs, nf, player, inn, lc)
+	var c: Cat = lc.cat()
+	if c.has_meta("lost"):
+		lc._give_back()
+	lc.free()
+	GameState.g.kittens = 0
+	for k in c.kittens.list:
+		k.o.free()
+	c.kittens.list.clear()
+	c.place_cat()
+	return why
+
+
+## The night up to where she has slipped out.
+func _slip_out(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String:
+	await _open(nf, 7)
+	var c: Cat = inn.get_node("Cat")
+	if GameState.n.event != "clear" or LostCat.stage() != LostCat.Lost.NO or not c.can_process() or not nf.guests.guests.size() > 0:
+		return "night 7 starts with event '%s', stage %d, Biscuit there: %s" % [GameState.n.event, LostCat.stage(), c.can_process()]
+	player.global_position = inn.to_global(Vector3(0.6, 0.1, 1.0))
+	await _until(func(): return false, 9.0)
+	if LostCat.stage() != LostCat.Lost.NO:
+		return "Biscuit slipped out before anybody opened the door"
+	for g in gs.guests:
+		_seat(g)
+	c.pick_up()   # in your arms she stays
+	await _until(func(): return false, 9.0)
+	if LostCat.stage() != LostCat.Lost.NO:
+		return "Biscuit vanished out of your arms"
+	c.put_down()
+	if not await _until(func():
+			player.look_at(Vector3(2.0 * player.global_position.x - c.global_position.x, player.global_position.y, 2.0 * player.global_position.z - c.global_position.z))   # your back to her
+			return LostCat.stage() == LostCat.Lost.OUT, 30.0):
+		return "with your back turned Biscuit never slipped out"
+	return ""
+
+
+func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostCat) -> String:
+	GameState.g.learned.erase("kitten")
+	GameState.g.trust = 0.2
+	GameState.g.kittens = 0
+	var why := await _slip_out(gs, nf, player, inn)
+	if why != "":
+		return why
+	var c: Cat = lc.cat()
+	var t0: float = GameState.n.time
+	NightClock.tick(5.0)
+	nf.sleep()
+	if GameState.n.time != t0 or not nf.cine.is_empty() or nf._bed_label() != "":
+		return "with Biscuit out in the snow the clock ran %s, the bed says '%s'" % [GameState.n.time != t0, nf._bed_label()]
+	if c.can_process() or c.usable.can_process() or c.global_position.distance_to(lc._shed.global_position) > 1.6 or lc._kit == null:
+		return "Biscuit is not curled up in the shed (%.1f m from it)" % c.global_position.distance_to(lc._shed.global_position)
+	# the trail: unbroken, from the porch steps to the shed's door, clear of the cabin and the pond, and through the gap in the fence
+	var st := lc.steps()
+	var last := inn.to_global(Vector3(2.0, 0, 5.4))
+	var gap := INF
+	for s in st:
+		var p := Vector3(s[0], last.y, s[1])
+		var at := inn.to_local(p)
+		if p.distance_to(last) > (1.0 if last.z == inn.to_global(Vector3(2.0, 0, 5.4)).z else 0.4):
+			return "the paw prints break off at %s" % at
+		if absf(at.x) < 4.3 and at.z > -3.3 and at.z < 5.3 or pow((at.x + 0.3) / 3.8, 2) + pow((at.z + 9.6) / 2.45, 2) < 1.0:
+			return "a paw print at %s is in the cabin or on the pond" % at
+		gap = minf(gap, Vector2(at.x, at.z).distance_to(LostCat.FENCE_GAP))
+		last = p
+	var step := lc._shed.to_global(Vector3(-0.14, 0, 1.4))
+	if Vector2(last.x - step.x, last.z - step.z).length() > 1.2 or gap > 0.5:
+		return "the paw prints end %.1f m from the shed's door and miss the gap in the fence by %.1f m" % [Vector2(last.x - step.x, last.z - step.z).length(), gap]
+	if lc._lamp.get_child(1).label.call() != "E: light Ada's lantern":
+		return "Ada's lantern is not offered"
+	lc.take_lamp()
+	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
+		return "the lantern was not taken"
+	# the shed
+	lc.tuck()
+	if LostCat.stage() != LostCat.Lost.OUT:
+		return "you reached Biscuit through a shut door"
+	player.global_position = lc._shed.to_global(Vector3(-0.2, 0.2, 2.2))
+	lc.open_door()
+	if not await _until(func(): return lc._hinge.rotation.y > LostCat.HINGE_OPEN - 0.01, 6.0) or not lc._shut.disabled:
+		return "the shed's door did not open"
+	why = _loads_clean(nf)
+	if why != "":
+		return why
+	player.global_position = lc._shed.to_global(Vector3(-0.1, 0.1, 0.5))   # on the shed's own floor: this scene has no ground behind the cabin
+	await _until(func(): return false, 1.0)
+	lc.tuck()
+	if LostCat.stage() != LostCat.Lost.HOME or not LostCat.tucked() or not await _until(func(): return lc._k >= 1.0, 6.0):
+		return "they did not go into your coat (stage %d, %.2f)" % [LostCat.stage(), lc._k]
+	if Hands.cat_in_arms() != null or nf._bed_label() != "":
+		return "with both in your coat your hands are full, or the bed says '%s'" % nf._bed_label()
+	for x in [c, lc._kit, lc._coat]:
+		if x.global_position.distance_to(player.cam.global_position) > 1.1 or not x.is_visible_in_tree():
+			return "%s is at %s in the coat, your eyes at %s, shown %s" % [x.name, x.global_position, player.cam.global_position, x.is_visible_in_tree()]
+	# the inn is built again under them: still in your coat
+	lc._night = {}
+	await _until(func(): return false, 0.3)
+	if LostCat.stage() != LostCat.Lost.HOME or lc._kit == null or lc._coat == null or lc._k < 1.0:
+		return "with the inn built again they are not in your coat"
+	lc.set_down()
+	player.global_position = inn.to_global(Vector3(0.3, 0.1, -0.2))
+	if not await _until(func(): return LostCat.stage() == LostCat.Lost.DONE, 8.0):
+		return "they were not set down at home"
+	await _until(func(): return false, 0.5)
+	if not c.can_process() or c.top_level or not c.visible or c.position.distance_to(lc._bed().p) > 0.8 or c.scale != Vector3.ONE:
+		return "home again Biscuit is at %s, can move %s" % [c.position, c.can_process()]
+	if int(GameState.g.kittens) != 1 or c.kittens.list.size() != 1 or not GameState.g.learned.get("kitten", false) or c.bond() < 2:
+		return "home again there are %s kittens, %d on the floor, and the bond is %d" % [GameState.g.kittens, c.kittens.list.size(), c.bond()]
+	if GameState.n.clockHeld or GameState.n.lantern or StoryNights.out_there():
+		return "home again the night does not go on"
+	# loaded after that, the night is an ordinary one, with one kitten
+	await _open(nf, 7)
+	for g in gs.guests:
+		_seat(g)
+	player.look_at(player.global_position + (player.global_position - c.global_position) * Vector3(1, 0, 1))
+	await _until(func(): return false, 10.0)
+	if LostCat.is_lost_night() or LostCat.stage() != LostCat.Lost.NO or GameState.g.kittens != 1 or c.kittens.list.size() != 1 or not c.can_process():
+		return "night 7 played again: stage %d, %d kittens" % [LostCat.stage(), c.kittens.list.size()]
+	# loaded with her still out there: she is at home, and slips out again
+	GameState.g.learned.erase("kitten")
+	why = await _slip_out(gs, nf, player, inn)
+	if why != "":
+		return "the second time: " + why
+	await _open(nf, 7)
+	if LostCat.stage() != LostCat.Lost.NO or not c.can_process() or c.top_level or not c.inside() and c.position.length() > 6.0 or lc._kit != null or lc.door or not lc._lamp.visible:
+		return "night 7 loaded partway: stage %d, Biscuit at %s, able to move %s" % [LostCat.stage(), c.position, c.can_process()]
+	await _open(nf, 8)
+	if lc._lamp != null or LostCat.is_lost_night():
+		return "night 8 still looks for Biscuit"
+	return ""
+
+
+## What a save made now would hold: nothing of tonight, so that loading it starts the night over.
+func _loads_clean(_nf: NightFlow) -> String:
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(GameState.g))
+	if kept.learned.has("kitten") or int(kept.kittens) != 0 or kept.has("lost") or int(kept.night) != 7:
+		return "a save partway through night 7 already holds its end (%s, %s kittens)" % [kept.learned, kept.kittens]
+	return ""
 
 
 func _baking(gs: Guests, nf: NightFlow) -> String:

@@ -7,7 +7,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
 
 ## Nights 5 to 10 (the demo ends with night 10)
-- [ ] Night 7, picked by Christian ("I love night 7"): Biscuit is missing. Follow the tiny paw prints past the pond to an old shed, where Biscuit is keeping a lost kitten warm; carry both home inside your coat. Teaches following tracks and carrying animals
 - [ ] Night 5, teaches tools and the outdoors (Claude's suggestion, 2026-12-28): Opal's car is in the snowbank; split firewood, shovel and drive to get it out
 - [ ] Night 6, teaches making the inn yours (suggestion): spend your tips, buy an upgrade, decorate, learn a second recipe; the Yeti knocks and wants it for dinner
 - [ ] Nights 8, 9 and 10, no new lessons (suggestion): full house as the big test; Ada's locked box and the map; the night of lights as the finale
@@ -23,8 +22,8 @@ Found by checking the model files on 2026-12-27, not by looking at each one in t
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
 
 - [ ] **Cabin, built in:** record shelf
+- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle
 - [ ] **Cabin, kitchen:** cauldron
-- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
 

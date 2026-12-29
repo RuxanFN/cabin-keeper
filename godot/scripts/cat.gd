@@ -14,7 +14,7 @@ const HUB := Vector3(.2, 0, .45)
 const BOUNDS := Rect2(-3.62, -2.45, 7.24, 5.3)
 const WP := [Vector3(.2, 0, .45), Vector3(1.25, 0, 1.55), Vector3(-.9, 0, 1.2), Vector3(2.25, 0, -.1), Vector3(-.45, 0, .1),
 	Vector3(2.45, 0, .55), Vector3(-2.6, 0, .35), Vector3(0, 0, -1.4)]
-const BASKET_AT := Vector3(2.62, 0, -2.47)   ## Decor_catbed (InnDress.PLACES), between the stove and the gramophone
+const BASKET_AT := Vector3(2.62, 0, -2.47)   ## Decor_catbasket (InnDress.PLACES), between the stove and the gramophone
 const BASKET_YAW := -.5
 const DOOR_LOOK := Vector3(1.75, .9, 3.0)
 const GRACE := .22     ## hold E: nothing shows for this long (a tap pets her)
@@ -418,7 +418,7 @@ func spot_near(x: float, z: float, rs := [.6, .75, .9]) -> Variant:
 func plan(dest: Vector3, approach = null) -> Array:
 	var out: Array = []
 	var from := Vector3(position.x, 0, position.z)
-	if position.y > .2:   # down off the bed or the sill first
+	if position.y > .08:   # down off the bed or the sill, or out of her basket, first
 		var here: Dictionary = spots().get(spot, {})
 		var a = here.approach if here.has("approach") else spot_near(position.x, position.z, [.5, .7])
 		if a == null:
@@ -454,7 +454,7 @@ func spots() -> Dictionary:
 		"rocker": {"p": Vector3(-1.25, .5, -.6), "approach": Vector3(-.62, 0, .05), "pose": "sleep", "face": fire_face(-1.25, -.6), "w": .8},
 		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
 		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else (5.0 if (bond() >= 2 and not inside()) else 0.0)},
-		"catbed": {"p": BASKET_AT + Vector3(-.02, .222, .14).rotated(Vector3.UP, BASKET_YAW), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},
+		"catbed": {"p": BASKET_AT + Vector3(0, .125, .02).rotated(Vector3.UP, BASKET_YAW), "approach": BASKET_AT + Vector3(-.40, 0, .47), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},
 	}
 
 
@@ -536,7 +536,7 @@ func admire_porch() -> void:
 
 
 func follow() -> void:
-	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .2 else []
+	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .08 else []
 	follow_route = false
 	spot = "player"
 	dyn = {}
@@ -1462,7 +1462,7 @@ func update_find() -> void:
 # ---------------------------------------------------------------- picking her up
 
 func _prompt() -> String:
-	if carried or GameState.ui_open:
+	if carried or has_meta("lost") or GameState.ui_open:   # lost_cat.gd has her
 		return ""
 	var nm := cat_name()
 	return "E: pet %s (hold to pick up)" % nm if not wants_cat() else "E: pick up " + nm

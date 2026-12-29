@@ -207,6 +207,54 @@ func _games() -> String:
 	return ""
 
 
+## Her clay basket: she hops in, sleeps, and lies on its cushion, not in it or over it.
+func _basket() -> String:
+	var up: Dictionary = GameState.g.up.duplicate()
+	GameState.g.up["catbed"] = 1
+	_inn.dress.refresh()
+	_player.global_position = _inn.to_global(Vector3(1.5, 0.05, 1.8))
+	await _frames(3)
+	var s: Dictionary = _cat.spots().catbed
+	if absf(_top_under(s.p) - s.p.y) > .05:
+		return "she lies at %.3f in her basket, and its cushion is at %.3f" % [s.p.y, _top_under(s.p)]
+	if not _cat.is_free(s.approach.x, s.approach.z, .12):
+		return "there is no floor to hop from before her basket"
+	_cat.act = ""
+	_cat.pose = "sit"
+	_cat.energy = .1
+	_cat.go_to("catbed")
+	if not await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty() and _cat.pose == "sleep", 30.0) or _cat.position.distance_to(s.p) > .12:
+		return "she never fell asleep in her basket (at %s, %s)" % [_cat.position, _cat.pose]
+	GameState.g.up = up
+	_inn.dress.refresh()
+	_cat.position = Vector3(.6, 0, .5)
+	_cat.spot = "floor"
+	_cat.pose = "sit"
+	_cat.act = ""
+	return ""
+
+
+## How high the drawn furniture reaches under her at `p`, in the inn's space.
+func _top_under(p: Vector3) -> float:
+	var best := 0.0
+	for m: MeshInstance3D in _inn.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.is_visible_in_tree() or _cat.is_ancestor_of(m):
+			continue
+		var t := _inn.global_transform.affine_inverse() * m.global_transform
+		if not (t * m.get_aabb()).grow(.01).intersects(AABB(p + Vector3(-.1, -.4, -.1), Vector3(.2, .6, .2))):
+			continue
+		var inv := t.affine_inverse()
+		var f := m.mesh.get_faces()
+		for o: Vector3 in [Vector3.ZERO, Vector3(.09, 0, 0), Vector3(-.09, 0, 0), Vector3(0, 0, .09), Vector3(0, 0, -.09)]:
+			var from := inv * (p + o + Vector3(0, .15, 0))
+			var dir := (inv.basis * Vector3.DOWN).normalized()
+			for i in range(0, f.size(), 3):
+				var hit = Geometry3D.ray_intersects_triangle(from, dir, f[i], f[i + 1], f[i + 2])
+				if hit != null:
+					best = maxf(best, (t * (hit as Vector3)).y)
+	return best
+
+
 ## A stand-in guest at `at` in the cabin, who wants to meet her.
 ## 2.0: a nap in each new place, a gift from her teeth to the dish, and a ride on your shoulder.
 func _more() -> String:
@@ -501,6 +549,9 @@ func _run(host: Node) -> String:
 	GameState.n["sel"] = had[1]
 	GameState.n["handsFree"] = had[2]
 	await _frames(3)
+	var basket := await _basket()
+	if basket != "":
+		return basket
 	# ---- a kitten
 	GameState.g.kittens = 1
 	_cat.sync_kittens()

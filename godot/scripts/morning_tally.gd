@@ -55,8 +55,8 @@ static func run(guests: Guests) -> Dictionary:
 	N_.bonusWon = bonus
 	G_.trust = minf(1.0, float(G_.trust) + 0.03)
 	var cat_news := ""
-	if not G_.kittens and G_.night >= 13 and G_.trust >= 0.55 and G_.night < GameState.FINAL_NIGHT:
-		G_.kittens = 2
+	if int(G_.kittens) < 2 and G_.night >= 13 and G_.trust >= 0.55 and G_.night < GameState.FINAL_NIGHT:
+		G_.kittens = int(G_.kittens) + 2   # beside the one of night 7 (lost_cat.gd)
 		cat_news = "%s had kittens in the night! Two of them, curled up by the fire." % G_.catName
 	elif G_.trust >= 0.35 and randf() < 0.3:
 		cat_news = "%s left %s by your boots. A gift. She trusts you." % [G_.catName, _pick(CAT_GIFTS)]

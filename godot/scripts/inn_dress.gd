@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
 const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
 const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
@@ -49,7 +49,7 @@ const PLACES := [
 	["inside:In_sidetable", Vector3(-1.88, 0, -0.98), 0.5, U, "", true],
 	["inside:In_logs", Vector3(1.86, 0, -2.78), 0.0, U, "!stove", true],   # where the stove will stand
 	["inside:Item_stove", Vector3(1.86, 0, -2.55), 0.0, U, "stove", true],
-	["decor:Decor_catbed", Cat.BASKET_AT, Cat.BASKET_YAW, U, "catbed", false],
+	["cat:Decor_catbasket", Cat.BASKET_AT, Cat.BASKET_YAW, U, "catbed", false],
 	["cabin:Decor_clock", Vector3(1.50, 2.02, -2.94), 0.0, U, "", false],
 	# the table, and the seats under the two windows: a pouf and a basket of wool until the cot and the window seat are bought
 	["inside:Item_table", Vector3(-2.5, 0, 1.62), 0.0, U, "", true],
@@ -342,10 +342,6 @@ func _dress(piece: Node3D, spec: String) -> void:
 		l.set_meta("flicker", l.light_energy)   # LightFlicker sways it like a flame
 		l.add_to_group("flicker_light")
 		piece.add_child(l)
-	if spec == "decor:Decor_catbed":   # the folded blanket on the rim read as a stray box (Christian): the bed goes without it
-		for m in meshes(piece):
-			if String(m.name).begins_with("CatBedBlanket"):
-				m.visible = false
 	for m in meshes(piece):
 		for i in m.mesh.get_surface_count():
 			var n := mat_name(m, i)

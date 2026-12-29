@@ -115,7 +115,7 @@ static func scene_on() -> bool:
 
 ## Nobody goes to bed with somebody lost outside, and the night waits for them.
 static func out_there() -> bool:
-	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME]
+	return stage() in [Dark.OUT, Dark.WINDOW, Dark.LOST, Dark.HOME] or LostTrail.out()
 
 
 # ---------------------------------------------------------------- the talk
@@ -299,18 +299,7 @@ func _set_out() -> void:
 		u.used.connect(func(_p): light(i))
 		hold.add_child(u)
 		_candles.append([hold, fl, l, false])
-	_lamp = Node3D.new()
-	_lamp.position = LAMP_AT
-	add_child(_lamp)
-	_lamp.add_child(Hands.clone_item("Item_lantern"))
-	var lu := Usable.new()
-	lu.position = Vector3(0, 0.2, 0)
-	lu.radius = 1.9
-	lu.pick_radius = 0.4
-	lu.priority = 2
-	lu.label = func(): return "E: light Ada's lantern" if stage() == Dark.LOST and _lamp.visible and not _busy and HandMove.running == 0 else ""
-	lu.used.connect(func(_p): take_lamp())
-	_lamp.add_child(lu)
+	_lamp = lamp(self, func(): return stage() == Dark.LOST, take_lamp)
 	for g: Guest in mgr.guests:
 		if g.data.key == "wren":
 			wren = g
@@ -414,16 +403,38 @@ func _table_candle(on: bool) -> void:
 
 
 func take_lamp() -> void:
-	if stage() != Dark.LOST or _busy or not _lamp.visible:
+	light_lamp(_lamp, func(): return stage() == Dark.LOST, "Ada's lantern. Follow the footprints from the gate.")
+
+
+## Ada's lantern on the floor by the door, offered while `wanted` (night 4, and night 7: lost_cat.gd).
+static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
+	var l := Node3D.new()
+	l.position = LAMP_AT
+	under.add_child(l)
+	l.add_child(Hands.clone_item("Item_lantern"))
+	var u := Usable.new()
+	u.position = Vector3(0, 0.2, 0)
+	u.radius = 1.9
+	u.pick_radius = 0.4
+	u.priority = 2
+	u.label = func(): return "E: light Ada's lantern" if wanted.call() and l.visible and not inst._busy and HandMove.running == 0 else ""
+	u.used.connect(func(_p): take.call())
+	l.add_child(u)
+	return l
+
+
+## A match to it, and it is in your hand.
+func light_lamp(l: Node3D, wanted: Callable, then: String) -> void:
+	if not wanted.call() or _busy or not l.visible:
 		return
 	_strike(LAMP_AT + Vector3(0, 0.16, 0.0), func():
 		get_tree().create_timer(0.5).timeout.connect(func():
-			if not is_instance_valid(_lamp) or stage() < Dark.LOST:
+			if not is_instance_valid(l) or not wanted.call():
 				return
-			_lamp.visible = false
+			l.visible = false
 			GameState.n["lantern"] = true   # hands.gd puts it in your hand
 			Sfx.play("pick_metal")
-			mgr.toast("Ada's lantern. Follow the footprints from the gate.")))
+			mgr.toast(then)))
 
 
 # ---------------------------------------------------------------- Biscuit at the window

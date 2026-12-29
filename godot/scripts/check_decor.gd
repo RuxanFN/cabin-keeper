@@ -13,7 +13,6 @@ const TRIPO_PARTS := {
 	"Item_lantern": ["LanternBail", "LanternBody", "LanternGlobe", "LanternFlameMesh"],
 	"Item_shovel": ["ShovelBody", "ShovelFerrule", "ShovelYoke", "ShovelGripBar", "ShovelLoad"],
 	"Item_journal": ["JournalL", "JournalR"],
-	"Decor_catbed": ["CatBedBasket"],
 }
 
 
