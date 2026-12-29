@@ -7,6 +7,7 @@ const SPEED := 2.5                    ## m/s
 const EASE := SPEED / 4.0             ## 4 s to stop
 const MANY := 22
 const FIRST := 4.5                    ## m past the boarding mark, where the chair that fell off belongs
+const STEADY := 13.0                  ## m from a wheel: no more rocking
 const NEAR := 80.0                    ## m: past this a chair only follows the cable
 const COLOURS := ["ChairRed", "ChairTeal", "ChairGold"]
 const BAR_AT := Vector3(0, -1.72, -0.20)
@@ -212,11 +213,15 @@ func _pose(dt: float, pull: float) -> void:
 			var w := grip.basis.inverse() * Vector3(Snowfall.wind.x, 0, Snowfall.wind.y)
 			var load := 1.0 if i == _seat else 0.0
 			var lean := Vector2.ZERO
-			if i == _seat and not GameState.ui_open:
+			var steady := minf(grip.origin.distance_to(line.foot), grip.origin.distance_to(line.top)) < STEADY
+			if i == _seat and not GameState.ui_open and not steady:
 				var k := Input.get_vector("left", "right", "forward", "back")
 				lean = Vector2(-k.x, -k.y)
 			var bend := speed * speed / SkiLine.HALF if s > line.top_s() and s < line.down_s() or s > line.home_s() else 0.0
 			sw.step(dt, pull, Vector2(w.z, w.x), load, lean, bend)
+			if steady:   # rails there calm it, or a hard rock carried it into the motor
+				sw.roll_speed *= exp(-4.0 * dt)
+				sw.pitch_speed *= exp(-1.5 * dt)
 			if i != _seat:
 				c.bar.rotation.x = move_toward(c.bar.rotation.x, 0.0, dt * 1.6)
 		c.last = s

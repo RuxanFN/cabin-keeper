@@ -89,6 +89,7 @@ static func _parts(road: Node3D) -> String:
 		GameState.g.erase("ski")
 		GameState.g.coins = 20
 		car.global_transform = garage._spot.global_transform if home else garage._spot.global_transform.translated(Vector3.UP * 60.0)   # an earlier part may have left it in his bay
+		car.linear_velocity = Vector3.ZERO
 		var bays: Array = garage.wares()
 		if home != garage.parked():
 			car.global_transform = car_at
@@ -514,7 +515,8 @@ static func _one_ride(road: Node3D, player: CharacterBody3D, down: bool, turn: S
 			player.stand(_at_ground(road, player.global_position))
 			_tick(hill)
 			break
-		if rock != "":   # in time with its swing, as hard as it goes
+		if rock != "":
+			Snowfall.wind = Vector2(5, 0)   # as hard as it ever blows; it sets itself again next frame. Rocked in time with its swing, as hard as it goes
 			var sw: SkiChair = lift.chairs[lift._seat].swing
 			for k in [["forward", sw.pitch_speed >= 0.0], ["back", sw.pitch_speed < 0.0], ["left", sw.roll_speed >= 0.0], ["right", sw.roll_speed < 0.0]]:
 				if k[1]:
