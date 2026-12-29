@@ -18,11 +18,11 @@ const FINAL_NIGHT := 21
 ## 1.0 SEATS. p: where they sit, h: seat height, ry: facing, via: the way in from the door, front: where they stand before
 ## sitting (default: in front of the seat). A seat number is its place in this list; availableSeats() says which exist.
 const SEATS := [
-	{"p": Vector3(1.37, 0, -0.91), "h": 0.53, "ry": -2.4203, "via": [Vector3(2, 0, 2.2), Vector3(0.7, 0, -0.35)]},
-	{"p": Vector3(-3.42, 0, -0.15), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.0, 0, 0.3), Vector3(-2.85, 0, -0.15)]},
-	{"p": Vector3(-1.7, 0, 2.5), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.3, 0, 1.9)]},
-	{"p": Vector3(-2.75, 0, 0.95), "h": 0.47, "ry": 0.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.55), Vector3(-1.6, 0, 0.75)],
-		"front": Vector3(-2.15, 0, 0.95)},   # the loft guest eats at the table
+	{"p": Vector3(1.19, 0, -0.69), "h": 0.52, "ry": -2.56, "via": [Vector3(2, 0, 2.2), Vector3(0.45, 0, 0.1), Vector3(0.45, 0, -0.8)]},
+	{"p": Vector3(-3.42, 0, 0.30), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.0, 0, 0.3), Vector3(-2.80, 0, 0.30)]},
+	{"p": Vector3(-1.62, 0, 2.52), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.0, 0, 1.9)], "front": Vector3(-1.25, 0, 2.0)},
+	{"p": Vector3(-2.5, 0, 0.93), "h": 0.47, "ry": 0.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.55), Vector3(-1.6, 0, 0.6)],
+		"front": Vector3(-1.95, 0, 0.75)},   # the loft guest eats at the table
 ]
 
 signal event(kind: String, g: Guest)   ## "seated", "fed", "asleep", "left"
@@ -288,9 +288,15 @@ func make_needs(data: Dictionary) -> Dictionary:
 		list.append("cold")
 	if data.get("cocoaFan", false) and not list.has("cocoa"):
 		list.append("cocoa")
+	if data.get("homesick", false) or data.get("sweetTooth", false):
+		list = ["food", "sweet"]
 	var needs := {}
 	for k in list:
 		var p: float = D.NEEDS[k].patience * (1.25 if data.get("isStory", false) else 1.0) * (0.7 if data.get("impatient", false) else 1.0) * (1.1 if GameState.g.gifts.get("bell", false) else 1.0)
+		if k == "food" and data.get("key", "") == "fisherman":
+			p = 1500.0   # he waits while you catch it
+		if data.get("homesick", false):
+			p = 900.0   # and she while you learn to bake
 		needs[k] = {"t": p, "max": p, "done": false, "failed": false}
 	# a food they cannot eat: only when there is a choice of recipes, and never their favourite
 	var avoid = null
@@ -331,6 +337,7 @@ func reset_guests() -> void:
 	guest_seq = 0
 	_used.clear()
 	_helped = 0
+	StoryNights.prepare(self)
 	var seats := available_seats().size()
 	var n: int = GameState.g.night
 	var story_t = null
@@ -350,6 +357,9 @@ func reset_guests() -> void:
 	if seats > 3 and n >= 4 and want == 3 and randf() < 0.5:
 		want = 4   # with the loft, some nights a fourth traveler
 	var list: Array = [story_t] if story_t else []
+	if n == 3:   # baking night: Tilly, and whoever the smell brings in (story_nights.gd)
+		list = [StoryNights.tilly()]
+		want = 1
 	story.start_list(list, seats)   # the traveler's partner; on the solstice or a reunion, friends come back
 	# a familiar face: one of the mountain's residents drops in, never the same one two nights running (1.0 resetGuests)
 	if n >= 3 and not story.reunion() and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
@@ -476,6 +486,8 @@ func _label(g: Guest) -> String:
 			return "E: let %s in" % nm
 		"asleep":
 			return "%s is asleep" % nm
+		"lost":
+			return "E: call out" if StoryNights.stage() == StoryNights.Dark.LOST else ""
 		"sitting", "fed":
 			return "E: give %s the ice pick back" % nm if story.wants_pick(g) else "E: talk to %s" % nm
 	return ""
@@ -489,7 +501,7 @@ func act(g: Guest) -> void:
 		else:
 			let_in()
 		return
-	if g.state == "sitting" or g.state == "fed":
+	if g.state in ["sitting", "fed", "lost"]:
 		talk(g)
 
 
@@ -527,6 +539,8 @@ const CAR_LINES := ["Is that %s parked out front? What a dear old car.", "I saw 
 ## 1.0 talkToGuest() without the quest, fish and special branches (their PRs add them here).
 func talk(g: Guest) -> void:
 	story.logbook_meet(g.data.key, g.data.name, true)
+	if StoryNights.inst and StoryNights.inst.talk(g):
+		return
 	if story.mediate(g):
 		return
 	if story.halvard(g):

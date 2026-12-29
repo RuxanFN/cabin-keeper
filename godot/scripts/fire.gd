@@ -133,7 +133,8 @@ func _ready() -> void:
 		if Wake.asleep() and Wake.inst:
 			Wake.inst.use_hearth()
 		elif _holding_wood():
-			feed())
+			var turn := Basis(Vector3.UP, randf_range(-0.3, 0.3))
+			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, Wake.FIREBOX), feed))
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -181,6 +182,7 @@ static func storm() -> float:
 		"clear": return minf(0.2, b)
 		"fog": return minf(0.45, b)
 		"wind": return maxf(0.65, b)
+		"outage": return maxf(0.7, b)
 	return b
 
 
@@ -366,7 +368,7 @@ func _show(dt := 0.0) -> void:
 	_sparks.amount_ratio = 0.2 + f * 0.8
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
 	_light.light_energy = 0.0 if cold else (2.2 * minf(1.0, f * 4.0) + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E if Wake.on() else (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
-	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
+	_light.light_color = _hsl_full(0.060 + f * 0.016, 0.60).linear_to_srgb()
 	_bed.light_energy = _light.light_energy * BED
 	_bed.light_color = _light.light_color
 	_bounce.light_energy = _light.light_energy * 0.22

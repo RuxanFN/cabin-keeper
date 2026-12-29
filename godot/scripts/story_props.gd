@@ -329,7 +329,7 @@ func place_parcel() -> void:
 	if _parcel == null and on:
 		_parcel = _clone("Prop_parcel")
 		if _parcel:
-			_parcel.position = Vector3(-2.3, 0.806, 1.55)
+			_parcel.position = Vector3(-2.84, 0.802, 1.62)
 			_parcel.rotation.y = 1.72
 			add_child(_parcel)
 	if _parcel:

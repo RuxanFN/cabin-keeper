@@ -46,6 +46,7 @@ var _probe: ReflectionProbe
 var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
 var mine: CrystalMine
+var way: TownWay
 var syrup: SyrupMill
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 var _probe_frames := 0
@@ -84,6 +85,10 @@ func prepare_zone() -> void:
 	syrup = SyrupMill.new()   # the maple syrup mill on the mine's road (syrup_mill.gd)
 	syrup.build()
 	add_child(syrup)
+	way = TownWay.new()   # the gate, the homes and the yards on the way into town (town_way.gd); before the trees, which keep off its lots
+	way.build(props_at, models)
+	_draw_distances(way)
+	add_child(way)
 	_scatter_scenery()
 	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
@@ -120,7 +125,7 @@ func prepare_zone() -> void:
 		if kind.begins_with("wrock"):   # the wild rivers' rocks: one MultiMesh a kind
 			_wild_rocks(far, clay, kind)
 			continue
-		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village builds its own
+		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv") or kind.begins_with("tw"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village and the way into town build their own
 			continue
 		for xf in props_at[kind]:
 			if (kind.begins_with("outcrop") or kind.begins_with("cover")) and SledRun.on_run(xf.origin.x, xf.origin.z):
@@ -168,9 +173,6 @@ func prepare_zone() -> void:
 				elif kind.begins_with("v") and not kind.begins_with("vlitter"):   # the village lane (build_road.py) drives down there: its cabins and props are solid
 					SOLID.build(p)
 			elif kind.begins_with("outcrop"):
-				for mi in p.find_children("*", "MeshInstance3D", true, false):
-					mi.set_meta("solid_box", true)
-			elif kind.begins_with("cabin"):   # nobody goes in: a box, not a trimesh of every log
 				for mi in p.find_children("*", "MeshInstance3D", true, false):
 					mi.set_meta("solid_box", true)
 			if kind == "tower":   # it walks on its own plain collider (build_roadside.py TowerCol), never seen
@@ -640,6 +642,7 @@ func _falls(far: Node3D) -> void:
 				var river := n.contains("River")
 				m.set_shader_parameter("kind", 1 if river else (0 if n.contains("Pool") else 2))
 				m.set_shader_parameter("grain", 3.6 if big else 1.0)
+				m.set_shader_parameter("massif_h", 185.0 if big else 0.0)   # lit with its mountain, below
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
 				if river or n.contains("Pool"):
@@ -756,6 +759,7 @@ func finish_zone() -> void:
 	village.open()
 	mine.open()
 	syrup.open()
+	way.open()
 	Fair.open(self)
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
@@ -854,7 +858,7 @@ func _light_props() -> void:
 		var lamp_scene: Node = m.get_parent()
 		while lamp_scene and not lamp_scene.has_method("lit"):
 			lamp_scene = lamp_scene.get_parent()
-		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m) or mine.is_ancestor_of(m)):
+		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista or village.is_ancestor_of(m) or mine.is_ancestor_of(m) or way.is_ancestor_of(m)):
 			continue   # streetlight.tscn brings its own light (lamp.gd lights it at dusk); the far village's porch lamps glow without one
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
@@ -1051,7 +1055,7 @@ func shot_list() -> Array:
 	var bench: Transform3D = props_at["bench"][0]
 	var snow: Transform3D = props_at["snowman"][0]
 	var shrine: Transform3D = props_at["shrine"][0]
-	var cabin: Transform3D = props_at["cabinA"][0]
+	var cabin: Transform3D = props_at["twfarm"][0]
 	var hare: Transform3D = props_at["hare"][0]
 	var lamp: Transform3D = props_at["lamp"][0]
 	var rock: Transform3D = props_at["outcropA"][0]

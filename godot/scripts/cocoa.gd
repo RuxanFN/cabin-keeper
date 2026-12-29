@@ -12,7 +12,7 @@ extends Node3D
 
 const KETTLE_AT := Vector3(-1.02, 0.14, -2.18)
 const OVEN_AT := Vector3(1.02, 0.14, -2.18)
-const KIT_AT := Vector3(-3.035, 0.86, -2.65)
+const KIT_AT := Vector3(-3.13, 0.86, -2.76)   ## the corner by the pantry, behind the bread
 const CHEST_AT := Vector3(0.38, 0.0, 2.68)
 const COOKIE := {
 	"choc": {"name": "Chocolate chip", "a": "a chocolate chip cookie", "pl": "chocolate chip cookies", "up": "", "dough": 0xE9C690, "gold": 0xD49A55, "burnt": 0x6B3E1E},
@@ -80,6 +80,7 @@ func _ready() -> void:
 	Hands.carried["cup"] = {"has": func(): return bool(_n().get("cup")), "build": _build_mug, "name": "Cocoa · F"}
 	Hands.carried["blanket"] = {"has": func(): return bool(_n().get("blanket")), "build": _build_blanket, "name": "Quilt & scarf"}
 	Hands.carried["dough"] = {"has": func(): return bool(_n().get("dough")), "build": _build_tray, "name": func(): return {"bread": "Loaf to bake", "pie": "Pie to bake"}.get(_n().get("doughType", ""), "Cookie dough")}
+	Hands.carried["tray"] = {"has": func(): return _n().get("tray") == "hand", "build": _build_tray, "name": "Tilly's dough"}
 	Hands.carried["cookies"] = {"has": func(): return int(_n().get("cookies", 0)) > 0, "build": _build_cookies, "name": "Cookies · F"}
 	var args := OS.get_cmdline_user_args()
 	if "--cocoa-shots" in args:
@@ -87,7 +88,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for k in ["cup", "blanket", "dough", "cookies"]:   # only ours: the title's backdrop inn leaves after the game's inn registered its own
+	for k in ["cup", "blanket", "dough", "tray", "cookies"]:   # only ours: the title's backdrop inn leaves after the game's inn registered its own
 		if Hands.carried.get(k, {}).get("build", Callable()).get_object() == self:
 			Hands.carried.erase(k)
 
@@ -115,7 +116,6 @@ func _n() -> Dictionary:
 
 func _coins(k: int) -> void:
 	GameState.g["coins"] = int(GameState.g.coins) + k
-	Sfx.later(0.42, "extra_tip", 0.8)
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + k
 
 
@@ -259,8 +259,12 @@ static func cookie_kinds() -> Array:
 
 func dough_prompt() -> Array:
 	var n := _n()
-	if not GameState.has_up("cookies") or not pads.dough.is_empty():
+	if not GameState.has_up("cookies") or not pads.dough.is_empty() or n.get("tray") == "going":
 		return []
+	if n.get("tray") == "hand":
+		return ["Set Tilly's tray down", "", false]
+	if StoryNights.no_recipe():
+		return ["Ada's baking counter", "You have no recipe yet", true]
 	if n.get("dough"):
 		return ["You have something to bake", "Bake it in the Dutch oven on the hearth", true]
 	if int(n.get("cookies", 0)) > 0 and _hands() and _hands().held_key_now() == "cookies" and _plain() > 0:
@@ -269,17 +273,70 @@ func dough_prompt() -> Array:
 		return ["One batch at a time", "", true]
 	if _hands_full():
 		return ["Your hands are full", _full_why(), true]
-	return ["Make cookie dough", ", ".join(cookie_kinds().map(func(k): return COOKIE[k].pl)), false]
+	return ["Cut out the cookies", "Tilly's dough", false] if n.get("tray") == "counter" else ["Make cookie dough", ", ".join(cookie_kinds().map(func(k): return COOKIE[k].pl)), false]
 
 
 func _use_dough() -> void:
 	var p := dough_prompt()
 	if p.is_empty() or p[2] or pads.active():
 		return
+	if _n().get("tray") == "hand":
+		_set_tray_down()
+		return
 	if int(_n().get("cookies", 0)) > 0:
 		pads.start_deco()
 		return
 	pads.start_dough(cookie_kinds())
+
+
+const TRAY_HELD := Transform3D(Basis(Vector3(0.522, 0, 0.252), Vector3(-0.110, 0.522, 0.227), Vector3(-0.227, -0.252, 0.470)), Vector3(-0.04, -0.005, 0.02))   ## as `_build_tray` holds it, near enough to ease from
+const TRAY_AT := Vector3(-3.2, 0.875, -2.5)   ## Tilly's, in front of the baking set
+
+## Tilly's tray (story_nights.gd): six lumps of dough on the baking tray.
+static func dough_tray() -> Node3D:
+	var o := Hands.clone_item("Item_bakingtray")
+	for i in 6:
+		var d := Hands.clone_item("Item_dough_choc")
+		d.position = Vector3(TRAY_SPOTS[i][0], 0.006, TRAY_SPOTS[i][1])
+		d.rotation.y = i * 1.9
+		o.add_child(d)
+	return o
+
+
+## On the counter with it, by hand.
+func _set_tray_down() -> void:
+	if HandMove.running > 0:
+		return
+	var h := _hands()
+	if h.held_key_now() != "tray":
+		h.select_slot("tray")
+		h.held_key = "~"
+		h._process(0.0)
+	var from := h.hand_at() * TRAY_HELD
+	_n()["tray"] = "going"
+	HandMove.go(h, dough_tray(), func(): return from, HandMove.world(func(): return global_transform * _tray_place()),
+		{"at": Vector3(0.19, 0.0, 0.0), "along": Vector3.BACK, "in_hand": true, "out_t": 0.05, "move_t": 0.7, "was": h.hand_off(),
+		"put": func():
+			_n()["tray"] = "counter"
+			Sfx.play("plate_serve", to_global(TRAY_AT))})
+
+
+static func _tray_place() -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * 0.8), TRAY_AT)
+
+
+var _tray: Node3D
+
+## It stands there until you have cut the cookies.
+func _show_tray() -> void:
+	var on: bool = _n().get("tray") == "counter"
+	if on and _tray == null:
+		_tray = dough_tray()
+		_tray.transform = _tray_place()
+		add_child(_tray)
+	elif not on and _tray != null:
+		_tray.queue_free()
+		_tray = null
 
 
 ## Cookies in the hands with no icing yet.
@@ -314,6 +371,8 @@ func on_dough_done(D: Dictionary) -> void:
 		good += 1 if q.grade == "good" else 0
 	var miss := 6 - perf - good
 	n["dough"] = true
+	if n.has("tray"):
+		n["tray"] = "used"
 	n["doughType"] = D.kinds[D.sel]
 	n["doughMade"] = maxi(2, perf + good + miss / 2)
 	n["doughPerf"] = perf
@@ -822,6 +881,7 @@ func _process(dt: float) -> void:
 	_tick(dt)
 	_guest_usables()
 	_refresh_held()
+	_show_tray()
 
 
 # ---------------------------------------------------------------- dev: screenshots

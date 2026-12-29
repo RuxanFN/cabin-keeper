@@ -9,10 +9,10 @@ extends Node3D
 const JOBS := ["hello", "fire", "swept", "shoveled", "keys", "envelope", "bought", "stocked", "cooked", "open"]
 const SHOVELED := 0.7                               ## how much of the porch and of the path has to be clear
 const COINS := 20                                   ## Ada's envelope: exactly the four groceries
-const LOG_AT := Vector3(1.02, 0.07, -1.62)          ## the last log, on the floor by the hearth
+const LOG_AT := Vector3(1.50, 0.07, -1.88)          ## the last log, on the floor by the hearth
 const FIREBOX := Vector3(-0.12, 0.33, -2.62)
-const ENVELOPE_AT := Vector3(-3.66, 1.14, -2.12)    ## on the pantry's third shelf
-const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the tree
+const ENVELOPE_AT := Vector3(-2.24, 1.14, -2.58)    ## on the pantry's third shelf
+const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the plant
 const KEYS_K := 1.6                                ## a little larger than life, or nobody sees them
 const BROOM_AT := Vector3(2.89, 0.0, 2.735)   ## its handle's tip rests on the logs (their faces are at z WALL_Z), its head clear of the door frame
 const BROOM_LEAN := Vector3(0.12, 0.0, 0.0)
@@ -126,7 +126,7 @@ func begin() -> void:
 	var g := GameState.g
 	_build_broom()   # every night: there is always another wet boot
 	if not GameState.tut_active():
-		g.shelves = null   # stocked as always, however that night ended
+		Pantry.open_all()   # stocked as always, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
 		return
 	if not g.wake.get("begun", false):
@@ -135,7 +135,7 @@ func begin() -> void:
 			g.tutStep = 1
 		else:
 			g.wake = {"begun": true}
-			g.stock = 0
+			g.pantry = {}
 			g.shelves = []
 	if did("bought"):   # shopped before there were keys to take
 		g.wake.keys = true
@@ -150,7 +150,7 @@ func _build() -> void:
 		n.cabin = 22.0
 		n.wood = 0
 		_power = 0.0
-		log_ = Hands.clone_item("Item_firewood")
+		log_ = LogToss.piece()
 		log_.position = LOG_AT
 		log_.rotation.y = 0.5
 		add_child(log_)
@@ -275,8 +275,7 @@ func all_for_you() -> void:
 	for j in JOBS:
 		if not did(j):
 			do_for_you(j)
-	GameState.g.shelves = null
-	GameState.g.stock = maxi(10, int(GameState.g.stock))
+	Pantry.open_all()
 	GameState.n.wood = maxi(4, int(GameState.n.wood))
 	get_tree().call_group("cooking", "show_shelves")
 
@@ -397,8 +396,8 @@ func take_log() -> void:
 		return
 	busy = true
 	var h := _hands()
-	HandMove.go(h, Hands.clone_item("Item_firewood"), HandMove.world(func(): return log_.global_transform), LogToss.held.bind(h),
-		{"at": LogToss.GRIP, "along": Vector3.RIGHT, "keep": true, "arc": 0.05, "move_t": 0.55, "clear": true,
+	HandMove.go(h, LogToss.piece(), HandMove.world(func(): return log_.global_transform), LogToss.held.bind(h),
+		{"at": LogToss.PALM, "along": Vector3.RIGHT, "pose": "log", "keep": true, "arc": 0.05, "move_t": 0.55, "clear": true,
 		"taken": func():
 			log_.visible = false
 			Sfx.play("pickup", log_.global_position),
@@ -867,7 +866,7 @@ func take_keys() -> void:
 func _build_envelope() -> void:
 	envelope = Hands.clone_item("Wake_envelope")
 	envelope.position = ENVELOPE_AT
-	envelope.rotation = Vector3(-0.22, PI / 2.0, 0)
+	envelope.rotation = Vector3(-0.22, 0, 0)
 	add_child(envelope)
 	envelope.rotation_order = EULER_ORDER_YXZ
 
@@ -906,5 +905,4 @@ func open_envelope() -> void:
 			tw.tween_callback(func():
 				GameState.g.coins = int(GameState.g.coins) + COINS
 				finish("envelope")
-				Sfx.play("coins")
 				get_tree().call_group("hud", "coin_fly", COINS))}))

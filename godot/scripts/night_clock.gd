@@ -35,7 +35,7 @@ static func tick(dt: float) -> void:
 	var open: bool = n.get("open", false)
 	if float(n.day) < 20.0 and not n.get("over", false):   # an early night in bed ends the afternoon too
 		n.day = minf(20.0, float(n.day) + dt / (DUSK_HOUR if open else DAY_HOUR))   # the afternoon: dusk falls fast once you open
-	elif open and not n.get("over", false) and not (GameState.tut_active() and int(GameState.g.get("tutStep", 0)) == 0):   # it stays 8 PM until you are in: a new game starts at the station
+	elif open and not n.get("over", false) and not n.get("clockHeld", false) and not (GameState.tut_active() and int(GameState.g.get("tutStep", 0)) == 0):   # it stays 8 PM until you are in: a new game starts at the station
 		n.time = float(n.time) + dt * (0.4 if GameState.tut_active() else 1.0)       # closed: it stays 8 PM while you get ready
 		if float(n.time) >= GameState.NIGHT_LEN:
 			n.time = GameState.NIGHT_LEN

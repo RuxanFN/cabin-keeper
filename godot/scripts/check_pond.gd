@@ -70,7 +70,7 @@ func _ice_offer(dock: Vector3) -> Array:
 func _ice(dock: Vector3) -> String:
 	var g := GameState.g
 	var o := _ice_offer(dock)
-	if o[0] != "Frozen solid" or _p.water.visible or _p.is_open() or _p.wet.size() < 12:
+	if o[0] != "Frozen solid" or _p.water.visible or _p.is_open() or _p.wet.size() < 11:
 		return "the pond is not frozen over (prompt '%s', water shown %s, %d things in it)" % [o[0], _p.water.visible, _p.wet.size()]
 	g.hasRod = true
 	o = _ice_offer(dock)
@@ -277,7 +277,7 @@ func _run() -> String:
 	# the bucket feeds the cooking basket
 	g.fishBag = ["perch", "trout"]
 	_p.sync_pail()
-	g.stock = 5
+	g.pantry = Pantry.FULL.duplicate()
 	o = _offer(Pond.BUCKET_AT + Vector3(0.6, 0.1, 0.4))
 	if not String(o[0]).contains("add fish"):
 		return "no fish prompt at the bucket (got '%s')" % o[0]
@@ -294,6 +294,10 @@ func _run() -> String:
 	if o[0] != "E: light the brazier":
 		return "no brazier prompt (got '%s')" % o[0]
 	o[1].interact(_player)
+	for i in 600:   # the wood flies there first (log_toss.gd)
+		if HandMove.running == 0:
+			break
+		await get_tree().process_frame
 	GameState.n["body"] = 40.0
 	await get_tree().create_timer(1.0).timeout
 	if not GameState.n.brazier or GameState.n.wood != 1 or not _p.flames.visible or _p.brazier_light.light_energy < 0.5 or float(GameState.n.body) <= 41.0:

@@ -19,3 +19,10 @@ const HARBOUR := {
 	"skiff": preload("res://assets/models/village_skiff.glb"), "launch": preload("res://assets/models/village_launch.glb"),
 }
 const GEAR := preload("res://assets/models/village_gear.glb")
+const WAY := {   ## town_way.gd
+	"gate": preload("res://assets/models/way_gate.glb"), "string": preload("res://assets/models/way_string.glb"), "barn": preload("res://assets/models/way_barn.glb"),
+	"farm": preload("res://assets/models/way_farm.glb"), "gold": preload("res://assets/models/way_gold.glb"), "teal": preload("res://assets/models/way_teal.glb"),
+	"slate": preload("res://assets/models/way_slate.glb"), "rose": preload("res://assets/models/way_rose.glb"), "sage": preload("res://assets/models/way_sage.glb"),
+	"fire": preload("res://assets/models/village_fire.glb"),
+}
+const WAY_YARD := preload("res://assets/models/way_yard.glb")

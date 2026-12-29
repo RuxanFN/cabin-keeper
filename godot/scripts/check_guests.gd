@@ -352,7 +352,7 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "sleep: a %s lying %s anim '%s', b %s loft %s anim '%s' phase %s" % [a.state, a.lying, a.anim, b.state, b.in_loft, b.anim, b.loft.ph if b.loft else "-"]
 	if Sfx.played.get("soup_finish", 0) != sips + 2:
 		return "expected one finishing sip per bowl"
-	if a.position.distance_to(Vector3(-3.55, 0.43 + 0.16, 0.72)) > 0.1 or absf(a.rotation.x + PI / 2.0) > 0.01:
+	if a.position.distance_to(Vector3(-3.55, 0.43 + 0.16, 1.21)) > 0.1 or absf(a.rotation.x + PI / 2.0) > 0.01:
 		return "the cot sleeper is at %s turned %s" % [a.position, a.rotation]
 	if b.position.y < 2.4 or absf(b.position.x - 3.52) > 0.1:
 		return "the loft sleeper is at %s" % b.position

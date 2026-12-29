@@ -547,13 +547,66 @@ static func faded(scroll: ScrollContainer) -> Control:
 
 
 ## A key cap.
-static func key(text: String) -> PanelContainer:
-	var k := PanelContainer.new()
-	k.theme_type_variation = "PxKey"
-	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	k.add_child(label(text, "PxText", HORIZONTAL_ALIGNMENT_CENTER))
-	return k
+static func key(text: String) -> KeyCap:
+	return KeyCap.new(text)
+
+
+## A key cap. It shows the key the player really has for `cap`, or the button on their controller, and follows when either changes (Keys).
+class KeyCap extends PanelContainer:
+	const WAYS := ["W", "A", "S", "D"]
+	var cap := ""
+	var at := ""        ## where the player would be (a key of Keys.PAD), "" for where they are
+	var fixed := false  ## the keyboard's key, whatever is in hand
+
+	func _init(text: String, place := "") -> void:
+		cap = text
+		at = place
+		theme_type_variation = "PxKey"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		paint()
+
+	func _enter_tree() -> void:
+		Keys.changed.connect(paint)
+		paint()
+
+	func _exit_tree() -> void:
+		Keys.changed.disconnect(paint)
+
+	func paint() -> void:
+		var word := cap
+		var art := ""
+		visible = true
+		if cap == "Mouse":
+			art = Keys.button_art(Keys.RS) if Keys.pad else ""
+		elif cap == "WASD" or cap == "W A S D" or cap == "A D":
+			if Keys.pad:
+				art = Keys.button_art(Keys.LS)
+			else:
+				word = "".join(Array((cap if " " in cap else "W A S D").split(" ")).map(func(c): return Keys.key_name(Keys.from_cap(c))))
+				if cap != "WASD" or word.length() > 4:
+					word = " ".join(Array((cap if " " in cap else "W A S D").split(" ")).map(func(c): return Keys.key_name(Keys.from_cap(c))))
+		else:
+			var key := Keys.from_cap(cap)
+			var b: int = Keys.button(key, at) if Keys.pad and not fixed and key != KEY_NONE else -1
+			if b >= 0:
+				art = Keys.button_art(b)
+				word = Keys.button_name(b)
+				if b == Keys.LS and get_parent() and get_index() > 0:   # W, A, S, D side by side are one stick
+					var before := get_parent().get_child(get_index() - 1) as KeyCap
+					visible = before == null or before.cap not in WAYS
+			elif key > 0 and Keys.real(key) != key:
+				word = Keys.key_name(key)
+		for c in get_children():
+			remove_child(c)
+			c.queue_free()
+		if art == "":
+			remove_theme_stylebox_override("panel")
+			add_child(PixelUi.label(word, "PxText", HORIZONTAL_ALIGNMENT_CENTER))
+		else:
+			add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+			var r := PixelUi.icon_rect(art)
+			add_child(PixelUi.fit(r, Vector2(13, 13)))
 
 
 ## What every plank button does: the pointer picks it, it ticks when picked, and pressed it dips and sheds a little snow.

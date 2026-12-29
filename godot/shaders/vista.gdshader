@@ -10,6 +10,7 @@ global uniform vec2 ck_fog_drive;
 #include "mist.gdshaderinc"
 #include "clay_detail.gdshaderinc"
 #include "clay_snow.gdshaderinc"   // the snow on the clay you can walk up to (the village's cliffs, banks and bowl)
+#include "low_sun.gdshaderinc"
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
@@ -54,11 +55,6 @@ void vertex() {
 	wn_ = MODEL_NORMAL_MATRIX * NORMAL;
 	mc0 = COLOR;
 	to_world = MODEL_NORMAL_MATRIX;
-}
-
-// 1 while the sun stands low over the hills, 0 by day and by moonlight
-float low_sun() {
-	return smoothstep(-0.03, 0.03, ck_alpen.y) * (1.0 - smoothstep(0.2, 0.42, ck_alpen.y));
 }
 
 // the same from the late afternoon on: the valley's floor loses the sun before the peaks do
@@ -285,8 +281,7 @@ void light() {
 		shade *= mix(1.0, 0.2, low_sun());
 	}
 	if (massif > 0.0) {   // the far range's shadow climbs them as the sun goes down: warm tops over cold blue feet
-		float edge = 0.62 - 1.7 * ck_alpen.y;
-		k *= mix(1.0, mix(0.12, 1.0, smoothstep(edge - 0.2, edge + 0.2, clamp(wp.y / massif_h, 0.0, 1.0))), low_sun());
+		k *= ridge_shadow(wp.y / massif_h);
 		if (!mapped && clay == 0.0) shade *= mix(1.0, 0.3, late_sun());   // the near hills and their pines stand in the valley, like its cliffs: warm beside the shaded waterfall mountain
 	}
 	float dim = massif > 0.0 ? 1.0 - 0.15 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot

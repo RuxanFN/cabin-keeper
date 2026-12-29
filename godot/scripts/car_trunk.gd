@@ -20,7 +20,7 @@ var gate: Node3D
 var _gate_rest: Basis
 var _k := 0.0                    ## 0 shut, 1 open
 var _slots: Array[Node3D] = []
-var _snd: AudioStreamPlayer3D     ## the latch and the slam (tools/bake_horn.py)
+var _snd: AudioStreamPlayer3D     ## the latch and the slam (tools/bake_trunk.py)
 var _shown: Array[Node3D] = []
 
 

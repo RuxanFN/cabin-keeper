@@ -1,5 +1,5 @@
 extends Node
-## `--check` for port PR 13: night 3's story traveler arrives with the partner and beat 1.0 gives them, takes a bowl, and
+## `--check` for port PR 13: night 4's story traveler arrives with the partner and beat 1.0 gives them, takes a bowl, and
 ## says thanks and hands over their gift; a special visitor (Mr. Flurry) sits, says hello, and his gift lands on the visitors'
 ## shelf; Dot's arc moves on a stage and the last stage hangs Ada's globe on the mantel; an oddball's trick runs; a keepsake
 ## stands on the mantel; two guests chat and a quarrel can be settled; groups are made; Ada's note is the night's letter.
@@ -11,7 +11,7 @@ func run(host: Node, _player: Node3D, inn: Node3D) -> String:
 	var keep_g: Dictionary = GameState.g
 	var keep_n: Dictionary = GameState.n
 	GameState.g = GameState.fresh_game()
-	GameState.g.night = 3
+	GameState.g.night = 4
 	GameState.n = GameState.fresh_night()
 	Engine.time_scale = 4.0
 	var gs := Guests.new(inn, false)
@@ -47,14 +47,14 @@ func _until(cond: Callable, secs: float) -> bool:
 func _run(gs: Guests) -> String:
 	var S: Story = gs.story
 	var G_: Dictionary = GameState.g
-	# night 3: Wren, the story traveler, is on the list, then thanks and a gift for the bowl
+	# night 4: Wren, the story traveler, is on the list, then thanks and a gift for the bowl
 	gs.reset_guests()
 	var wren: Guest = null
 	for g in gs.guests:
 		if g.data.get("isStory", false):
 			wren = g
 	if wren == null or wren.data.key != "wren":
-		return "no story traveler Wren on night 3 (%s)" % [gs.guests.map(func(x): return x.data.key)]
+		return "no story traveler Wren on night 4 (%s)" % [gs.guests.map(func(x): return x.data.key)]
 	gs.clear_guests()
 	wren = _sit(gs, gs.traveler(1), 0)
 	if not wren.receive("soup", {"dish": "soup", "tier": "good", "ings": []}):

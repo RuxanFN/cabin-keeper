@@ -11,7 +11,6 @@ extends Node
 ## shortcut: no hot mug in the keeper's hands at dawn (the cocoa PR adds the mug to `Hands.carried`), no stove-pipe or
 ## porch lamps in the power cut (only the string lights), no aurora and no solstice tree yet (outside and decor PRs).
 
-const SLEEP_AFTER := 90.0                              ## night seconds before the keeper may turn in
 const SIGN_AT := Vector3(0.55, 1.24, 0.062)            ## in the door hinge's space, under the wreath
 const BED_AT := Vector3(3.35, 0.5, 0.55)
 const DRIFT_AT := Vector3(2.0, 0.0, 3.45)
@@ -222,22 +221,30 @@ func _power_cut() -> void:
 		n.outage = {"at": 80.0 + randf() * 90.0, "out": false, "done": false}
 	var o: Dictionary = n.outage
 	if not o.out and not o.done and float(n.time) >= o.at:
-		o.out = true
-		Sfx.play("lamp_out")
-		_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
-		if guests:
-			for g in guests.guests:
-				if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
-					g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
-					g.face.emote("cold", 4.0)
-		_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
-		_apply_power()
+		cut_power()
 	if o.out and NightClock.sky_hour() > 28.6:
-		o.out = false
-		o.done = true
-		Sfx.play("lamp_on")
-		_toast("The lights flicker back on. Someone must have been out on the line all night.")
-		_apply_power()
+		power_back("The lights flicker back on. Someone must have been out on the line all night.")
+
+
+func power_back(say: String) -> void:
+	GameState.n.outage.out = false
+	GameState.n.outage.done = true
+	Sfx.play("lamp_on")
+	_toast(say)
+	_apply_power()
+
+
+func cut_power() -> void:
+	GameState.n.outage.out = true
+	Sfx.play("lamp_out")
+	_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
+	if guests:
+		for g in guests.guests:
+			if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
+				g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
+				g.face.emote("cold", 4.0)
+	_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
+	_apply_power()
 
 
 func _find_bulbs() -> void:
@@ -430,29 +437,34 @@ func _build_bed() -> void:
 
 ## 1.0 canSleep(): everyone has been fed and it is past 9:30 PM.
 func can_sleep() -> bool:
-	var n := GameState.n
-	return guests != null and guests.guests.all(func(g): return g.state == "fed" or g.state == "asleep") and float(n.time) > SLEEP_AFTER and not cine
+	return guests != null and not cine and still_to_do() == ""
+
+
+## Why you cannot go to bed yet: a guest not here or not fed, or a job open on Biscuit's list (not the small lessons, nor the notebook's favours). "" when all is done.
+func still_to_do() -> String:
+	var gs: Array = guests.guests if guests else []
+	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
+		return "Someone is still on the way"
+	if gs.any(func(g): return g.state == "arriving"):
+		return "Someone is just coming in"
+	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
+		return "A guest is still hungry"
+	var tut := get_tree().get_first_node_in_group("tutorial") as Tutorial
+	return "Biscuit's list isn't finished" if tut != null and tut.guests == guests and tut.main_left else ""
 
 
 func _bed_label() -> String:
 	if cine or GameState.n.get("over", false) or Wake.on() and not Wake.did("open"):   # no sleep in a cold, empty inn
 		return ""
-	if can_sleep():
-		return "E: sleep until morning"
-	var gs: Array = guests.guests if guests else []
-	# the keeper may turn in any time; the label says what is left undone
-	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
-		return "E: sleep early (someone is still on the way)"
-	if gs.any(func(g): return g.state == "arriving"):
-		return "E: sleep early (someone is just coming in)"
-	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
-		return "E: sleep early (a guest is still hungry)"
-	return "E: sleep early"
+	if StoryNights.out_there():
+		return ""
+	var left := still_to_do()
+	return "E: sleep until morning" if left == "" else left
 
 
-## 1.0 sleep(), but the bed works any time (Kevin, 2026-12-11), not only once everyone is fed after 9:30 PM.
+## 1.0 sleep(), once everyone is fed and the night's jobs are done (Christian, 2026-12-28; it worked any time before). Dawn ends the night all the same.
 func sleep() -> void:
-	if cine or GameState.n.get("over", false):
+	if cine or GameState.n.get("over", false) or StoryNights.out_there() or not can_sleep():
 		return
 	var g := GameState.g
 	g.learned.bed = true
@@ -478,7 +490,7 @@ func end_night(bed: bool) -> void:
 		GameState.g.tutDone = true
 		GameState.g.tutReplay = false
 	if GameState.g.get("shelves") != null:
-		GameState.g.shelves = null
+		Pantry.open_all()
 		get_tree().call_group("cooking", "show_shelves")
 	n.over = true
 	n.convoOn = true

@@ -7,8 +7,8 @@ extends Node3D
 const PINCH := Vector3(-0.015, -0.031, -0.0105)
 const STICK := Vector3(-0.85, -0.35, -0.4)
 const SWING := 0.45    ## s from the stroke to the lit match in front of you
-const HELD := Vector3(-0.5, 0.0, 0.2)         ## how the match is turned, and ...
-const ARM := Vector3(0.8, -0.35, 0.5)         ## ... the way the right forearm runs: the same from the box to the log, or the arm spun round (Christian, 2026-12-28)
+const ARM := Vector3(0.22, -0.5, 0.84)        ## the way the right forearm runs, from below you, and ...
+const BACK := Vector3(0.96, -0.26, 0.0)       ## ... the way the back of that hand faces, thumb up: the same from the box to the log (Christian, 2026-12-28). The match goes with the hand
 const CLAMP := Vector3(-0.012, -0.0158, -0.009)
 
 signal caught   ## the log has taken
@@ -77,7 +77,10 @@ func _process(dt: float) -> void:
 	var box := BOX_LOW.lerp(BOX_AT, _on(0.0, UP)).lerp(BOX_LOW, _on(LOOK - 0.25, LOOK + 0.25))
 	_box.transform = Transform3D(Basis.from_euler(Vector3(0.55, 0.35, 0.0)).scaled(Vector3.ONE * K), box)
 	# the match lies its head on the near side of the box, runs along it, and comes up burning
-	var lean := Basis.from_euler(HELD)
+	var fore := ARM.normalized()
+	var back := (BACK - fore * BACK.dot(fore)).normalized()
+	var right := Basis(back.cross(fore), back, fore)
+	var lean := Basis(Quaternion(Vector3.UP, (right * STICK).normalized()))
 	var side := _box.transform * Vector3(-0.012, 0.015, 0.037)   # clear of the fingers on its other end
 	var end := _box.transform * Vector3(0.066, 0.015, 0.037)
 	var head := side.lerp(end, _on(DRAW, FLARE))
@@ -106,22 +109,14 @@ func _process(dt: float) -> void:
 	# the left hand has the box by its end, from below left: its fingers point along it, a little away from you
 	var flat := _box.basis.orthonormalized() * Basis(Vector3.UP, -PI / 2.0 + 0.55)
 	_put(_al, flat, _box.transform * Vector3(-0.058, 0.015, 0.0), CLAMP * Vector3(-1, 1, 1))
-	# the right pinches the match near its foot, its forearm as near to ARM as the stick's slant in the mitten lets it
-	var stick := _match.basis.y.normalized()
+	# the right pinches the match near its foot
 	var foot := _match.transform * Vector3(0, 0.02, 0)
-	_put(_ar, _frame(stick, ARM) * _frame(STICK, Vector3.BACK).inverse(), foot, PINCH)
+	_put(_ar, right, foot, PINCH)
 	hands.sleeve(_al)
 	hands.sleeve(_ar)
 	if _t >= END:
 		done.emit()
 		queue_free()
-
-
-## Turned to `x` first, and to `z` as far as that leaves it.
-static func _frame(x: Vector3, z: Vector3) -> Basis:
-	var a := x.normalized()
-	var b := (z - a * z.dot(a)).normalized()
-	return Basis(a, b, a.cross(b))
 
 
 ## The mitten turned `rot`, with `held` (its own space) at `at`.

@@ -9,7 +9,7 @@ const CRATE_BASKETS := 4
 const CRATE_COST := 12
 const CRATE_MAX := 3
 const CRATE_SPOTS := [[3.5, 0.0, 5.95, 0.2], [4.12, 0.0, 6.05, -0.15], [3.55, 0.38, 5.97, 0.35]]   ## beside the porch steps; the third sits on the first
-const PANTRY_FRONT := Vector3(-3.1, 0.0, -2.15)
+const PANTRY_FRONT := Vector3(-2.21, 0.0, -2.0)
 var inn: Node3D
 var auto_start := true
 var prints: NpcPrints
@@ -201,14 +201,14 @@ func unpack_crate() -> bool:
 		return false
 	quest_event("crate")
 	GameState.n["crate"] = false
-	GameState.g["stock"] = int(GameState.g.get("stock", 0)) + CRATE_BASKETS
+	Pantry.add(CRATE_BASKETS)
 	GameState.save_game()
 	_stocked(CRATE_BASKETS)
 	return true
 
 
 func _stocked(n: int) -> void:
-	note("PANTRY STOCKED  +%d basket%s · %d in the pantry" % [n, "" if n == 1 else "s", int(GameState.g.stock)])
+	note("PANTRY STOCKED  +%d of everything" % n)
 
 
 ## Crates by the steps, in your arms and on order: the porch only has room for so many.
@@ -240,7 +240,7 @@ static func supply_row(board: Node) -> Control:
 	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
-	var desc := "%d baskets of food. You have %d." % [CRATE_BASKETS, int(GameState.g.get("stock", 0))]
+	var desc := "%d more of everything in the pantry." % CRATE_BASKETS
 	if waiting:
 		desc = "%d crate%s waiting on the porch." % [waiting, "s" if waiting > 1 else ""]
 	elif coming:

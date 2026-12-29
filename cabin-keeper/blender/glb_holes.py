@@ -10,7 +10,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, '..', '..', 'godot', 'assets', 'models', 'clay_grocery_in.glb')
 # the middle of each one's foot in the model's own space (build_grocery_inside.PLACED, y and z swapped for the game) and half its size
-HOLES = {'flour': ((-1.362, 1.51, -2.411), (.062, .24, .078)), 'oats': ((-1.365, 1.51, -3.229), (.062, .22, .069))}
+HOLES = {'flour': ((-1.132, 1.51, -2.411), (.062, .24, .078)), 'oats': ((-1.135, 1.51, -3.229), (.062, .22, .069))}
 # the till and the roll of brown paper change places and the scale goes to the left, so Walt rings you up where he bags and you see him do it (ring_up.gd): the box each stands in, and how far along it goes
 MOVES = {'register': ((2.10, 1.335, -5.48), (2.72, 1.96, -4.95), -1.15), 'paper': ((.84, 1.335, -5.40), (1.60, 1.70, -5.06), 1.19), 'scale': ((.10, 1.335, -5.42), (.50, 1.80, -5.02), -.69)}
 def pieces(J, n):   # which connected piece each of n points is in, from the triangles J

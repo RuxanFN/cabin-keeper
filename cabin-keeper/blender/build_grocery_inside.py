@@ -58,7 +58,7 @@ for k_, pl_ in floor_tiles().items():
 
 # ---------------------------------------------------------------- shelves (a bay is built lying along X, its goods facing -Y)
 LX, LYS, LZ = -IX, (1.0, 4.8), (.14, .56, .98, 1.40, 1.82)     # up the left wall
-GX, GYS, GZ, GW = (-1.7,), (1.6, 3.8), (.14, .48, .82, 1.16), .9   # one set of shelves in the middle: a second at 1.3 left no room to turn round (Christian, 2026-12-27)
+GX, GYS, GZ, GW = (-1.32, 1.08), (1.6, 3.8), (.14, .48, .82, 1.16), .6   # two sets of shelves, slim, 1.8 m to walk on every side: at .9 deep they left no room to turn round (Christian, 2026-12-28). glb_holes.py and shop_basket.gd know where the flour and oats stand
 SODA = (-3.50, 5.10)
 BXS, BZ = (-IX + .55, IX - .25), (.14, .58, 1.02, 1.46, 1.90)   # the back wall
 def bay(c, L, dep, zs, H, posts):
@@ -290,7 +290,7 @@ def _(c):
 def hanger(c, txt, size, w):
     c.box((0, 0, -.30), (w, .055, .22), shade(GREEN, GREEN2, 4, .4), .022, .006); [(c.box((0, s * .022, -.275), (w - .06, .030, .17), CREAM, .014, .005), c.rod((s * (w / 2 - .10), 0, -.10), (s * (w / 2 - .10), 0, .01), .010, IRON), c.torus((s * (w / 2 - .10), 0, -.085), .016, .006, IRON, axis=1)) for s in (-1, 1)]; c.text(txt, (0, -.037, -.190), size, RED2, th=.010, k=.003)
     with c.at((0, 0, 0), az=180): c.text(txt, (0, -.037, -.190), size, RED2, th=.010, k=.003)   # read from the counter too
-for t_, x_ in (('DRY GOODS', GX[0]),): piece('sign_' + t_[:3], 2, 1100, (x_, 2.26 - .02, CH - .15, 0))(lambda c, t=t_: hanger(c, t, .092 if len(t) > 7 else .110, .98))   # new: what is down each aisle, hung from a beam
+for t_, x_ in (('DRY GOODS', GX[0]), ('PANTRY', GX[1])): piece('sign_' + t_[:3], 2, 1100, (x_, 2.26 - .02, CH - .15, 0))(lambda c, t=t_: hanger(c, t, .092 if len(t) > 7 else .110, .98))   # new: what is down each aisle, hung from a beam
 @piece('hams', 2, 2600, (2.02, 4.86, CH - .15, 0))
 def _(c):   # new: a rail of hams, sausage and a cheese, over the counter
     c.rod((-.62, 0, -.16), (.62, 0, -.16), .016, IRON); [c.rod((x, 0, -.16), (x, 0, .01), .011, IRON) for x in (-.5, .5)]
@@ -339,11 +339,11 @@ LAMPS = [(x, y, CH - .02, 0) for x, y in ((-1.6, 1.4), (1.6, 1.4), (-1.6, 3.4), 
 def _(c): c.lathe([(0, -.03), (.065, -.03), (.055, .0), (0, .0)], BRASS, (0, 0, 0), .008); c.rod((0, 0, 0), (0, 0, -.42), .011, BRASS); c.lathe([(0, -.475), (.078, -.475), (.070, -.44), (.030, -.40), (0, -.40)], shade(BRASS, 0x9C6E2C, 14, .5), (0, 0, 0), .008)
 
 # ---------------------------------------------------------------- what glows
-@glows('GroGlobe', 0xFFF0D2, 1.5, 1.6, 800, *LAMPS)
+@glows('GroGlobe', 0xFFC672, 1.05, 1.6, 800, *LAMPS)
 def _(c): c.lathe([(0, -.70), (.060, -.70), (.130, -.655), (.158, -.59), (.130, -.52), (.070, -.482), (0, -.482)], 0, (0, 0, 0), .012)
-@glows('GroCoolerLight', 0x86B4C6, .22, 4, 60, (IX - .325, sum(KYS) / 2, FL, -90))
+@glows('GroCoolerLight', 0xD0AC78, .17, 4, 60, (IX - .325, sum(KYS) / 2, FL, -90))
 def _(c): c.box((0, .245, .31), (3.22, .03, 1.33), 0, .012)
-@glows('GroCoolerTube', 0xF4FBFF, 1.8, 3, 80, (IX - .325, sum(KYS) / 2, FL, -90))
+@glows('GroCoolerTube', 0xFFDCA0, 1.1, 3, 80, (IX - .325, sum(KYS) / 2, FL, -90))
 def _(c): c.rod((-1.58, -.20, 1.635), (1.58, -.20, 1.635), .020, 0)
 
 # ---------------------------------------------------------------- build

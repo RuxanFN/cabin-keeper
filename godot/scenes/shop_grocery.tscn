@@ -22,30 +22,30 @@ counter = Vector3(0.4, 0.35, -4.4)
 
 [node name="Light" type="OmniLight3D" parent="."]
 position = Vector3(-1.6, 2.4, -1.4)
-light_color = Color(1, 0.88, 0.7, 1)
-light_energy = 1.2
+light_color = Color(1, 0.76, 0.44, 1)
+light_energy = 0.8
 omni_range = 5.0
 
 [node name="Light2" type="OmniLight3D" parent="."]
 position = Vector3(1.6, 2.4, -1.4)
-light_color = Color(1, 0.88, 0.7, 1)
-light_energy = 1.2
+light_color = Color(1, 0.76, 0.44, 1)
+light_energy = 0.8
 omni_range = 5.0
 
 [node name="Light3" type="OmniLight3D" parent="."]
 position = Vector3(-1.6, 2.4, -3.4)
-light_color = Color(1, 0.88, 0.7, 1)
-light_energy = 1.1
+light_color = Color(1, 0.76, 0.44, 1)
+light_energy = 0.75
 omni_range = 5.0
 
 [node name="Light4" type="OmniLight3D" parent="."]
 position = Vector3(1.6, 2.4, -3.4)
-light_color = Color(1, 0.88, 0.7, 1)
-light_energy = 1.1
+light_color = Color(1, 0.76, 0.44, 1)
+light_energy = 0.75
 omni_range = 5.0
 
 [node name="Light5" type="OmniLight3D" parent="."]
 position = Vector3(0.4, 2.4, -5.8)
-light_color = Color(1, 0.86, 0.66, 1)
-light_energy = 1.1
+light_color = Color(1, 0.74, 0.42, 1)
+light_energy = 0.75
 omni_range = 4.5

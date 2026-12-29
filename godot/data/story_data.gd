@@ -524,7 +524,7 @@ const SPECIALS = [
 		"role": "Retired sea fisherman",
 		"carry": "bucket",
 		"from": 2,
-		"likes": "chowder",
+		"likes": "fishstew",
 		"pref": "warm",
 		"trait": "grumpy",
 		"voice": 95,
@@ -544,10 +544,10 @@ const SPECIALS = [
 		"hello": [
 			[
 				"Forty years at sea, and I retire to a mountain. Tonight I crossed your pond and went down on one knee. Ice as hard as a pier.",
-				"Chowder. By the fire. And not a word about the knee."
+				"Fish stew. By the fire. And not a word about the knee."
 			],
 			[
-				"Halvard. You know the order. Chowder, fire, no talk of knees."
+				"Halvard. You know the order. Fish stew, fire, no talk of knees."
 			]
 		],
 		"idle": [

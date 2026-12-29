@@ -75,6 +75,7 @@ func _put(lib: Node, part: String, x: float, z: float, yaw: float) -> Node3D:
 	var n := Fair.piece(lib, part)
 	n.position = _at(x, z)
 	n.rotation.y = yaw
+	Fair.cast(n)
 	add_child(n)
 	return n
 
@@ -98,6 +99,7 @@ static func craft_of(lib: Node, kind: String) -> Dictionary:
 		sm.set_shader_parameter(k, src.get_shader_parameter(k))
 	for mi: MeshInstance3D in mis:
 		mi.set_surface_override_material(0, sm)
+	Fair.cast(craft)   # before the flame: light has no shadow
 	var flame := Fair.piece(lib, "Flame")
 	flame.visible = false
 	craft.add_child(flame)
@@ -179,7 +181,7 @@ func open() -> void:
 	hud = FairHud.new()
 	add_child(hud)
 	_roar = AudioStreamPlayer3D.new()
-	_roar.stream = load("res://assets/sfx/fair/burner.wav")
+	_roar.stream = load("res://assets/sfx/pads/fair_burner_0.wav")
 	_roar.bus = "SFX"
 	_roar.unit_size = 9.0
 	_roar.max_distance = 160.0

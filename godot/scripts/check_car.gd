@@ -175,16 +175,15 @@ func _hold_fix(trip: CarTrip, use: Callable, broken: Callable) -> String:
 ## The engines (engine_synth.gd): every rev loop loads, the blend between them keeps its power at any revs, and the car plays
 ## the wagon's loops, not the boat's.
 func _engine_voice() -> String:
-	for r in EngineSynth.RPM:
-		for l in ["on", "off"]:
-			var st := load(EngineSynth.SND + "eng_%d_%s.wav" % [int(r), l]) as AudioStreamWAV
-			if st == null or st.get_length() < 1.0:
-				return "engine: loop eng_%d_%s missing" % [int(r), l]
+	for r in EngineSynth.BOAT:
+		var st := load(EngineSynth.SND + "boat_%s.wav" % r) as AudioStreamWAV
+		if st == null or st.get_length() < 1.0:
+			return "engine: loop boat_%s missing" % r
 	for r in EngineSynth.WAGON:
-		var st := load(EngineSynth.SND + "wagon_%d.wav" % int(r)) as AudioStreamWAV
+		var st := load(EngineSynth.SND + "wagon_%s.wav" % r) as AudioStreamWAV
 		if st == null or st.get_length() < 0.8:
-			return "engine: loop wagon_%d missing" % int(r)
-	for revs in [EngineSynth.RPM, EngineSynth.WAGON]:
+			return "engine: loop wagon_%s missing" % r
+	for revs in [EngineSynth.BOAT_AT, EngineSynth.WAGON_AT]:
 		for real in [700.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
 			var p := 0.0
 			for w in EngineSynth.weights(real, revs):
@@ -192,7 +191,7 @@ func _engine_voice() -> String:
 			if absf(p - 1.0) > 0.01:
 				return "engine: blend at %d rpm has power %.2f" % [int(real), p]
 	var e: EngineSynth = _car._engine
-	if not e.wagon or e._on.size() != EngineSynth.WAGON.size() or not e._off.is_empty():
+	if not e.wagon or e._on.size() != EngineSynth.WAGON.size():
 		return "engine: the car does not have the wagon's loops"
 	var was := e.inside
 	e.inside = true
@@ -352,6 +351,8 @@ func _trim_ok(ck: CarCockpit) -> String:
 		return "cabin materials missing or untextured: %s" % [want]
 	if not cabin.layers & CarCockpit.CABIN_LAYER or ck._day.light_energy < CarCockpit.DAY_FILL.x - 0.001:
 		return "no daylight fill in the cabin"
+	if body.layers & 1 or not body.layers & CarShine.LAYER or cabin.layers & CarShine.LAYER or not ck.car.has_node("CarShine"):
+		return "the car's paint has nothing to mirror, or its cabin mirrors the sky (car_shine.gd)"
 	return ""
 
 

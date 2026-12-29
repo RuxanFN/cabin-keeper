@@ -43,7 +43,7 @@ const CATCH_TURN := 0.5
 const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it sinks to the bottom of the view instead,
                                   ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
-const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
+const CARRIED := ["bowl", "cup", "log", "veg", "dough", "tray", "cookies", "treat", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
 const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "pick": "Pickaxe", "icepick": "Ice pick", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
@@ -54,7 +54,7 @@ const SEATS_FP := {
 	"icepick": {"part": "IcePick", "grip": Vector3(0, 0.0, 0)},    # Old Halvard's (pond_ice.gd), held the same way
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
 	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
-	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood
+	"wood": {"part": "SplitPiece", "side": true, "pose": "log"},   # one split piece (LogToss.piece); the hand is turned to it below, the wrist straight (Christian, 2026-12-28)
 }
 
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
@@ -239,6 +239,8 @@ static func _free_roots() -> void:
 const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.py)
 ## The inn's props in clay (blender/build_clay_props.py), in place of the 1.0 models of the same names: file clay_<set>.glb -> its props.
 const CLAY := {
+	"plant": ["Item_bigplant"],
+	"parlour": ["Decor_gramophone", "Item_chest"],
 	"pantry": ["Ing_potato", "Ing_carrot", "Ing_onion", "Ing_turnip", "Ing_mushroom", "Ing_corn", "Ing_oats", "Ing_barley", "Ing_honey", "Ing_milk", "Ing_cream", "Ing_cocoa", "Item_mug"],
 	"room": ["Up_quiltstack", "Item_quiltbundle", "Decor_frame", "Decor_frame2", "Prop_painting", "Decor_spices", "Decor_books", "Decor_plantTall", "Decor_plantSmall", "Item_coat"],
 	"yard": ["Prop_feeder", "Prop_telescope", "Prop_innsign", "Deco_sign", "Prop_mailbox"],
@@ -249,11 +251,9 @@ const CLAY := {
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
 	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
-	"plant": ["Item_bigplant"],
 	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],
 	"wood": ["Item_log", "Item_birchlog", "Item_split", "Item_birchsplit", "Item_firewood", "Item_stump"],
-	"lamps": ["Item_lantern", "Drive_lantern"],
-	"parlour": ["Decor_gramophone", "Item_chest"],
+	"lanterns": ["Item_lantern", "Drive_lantern"],
 	"tools": ["Item_broom", "Item_fishbucket", "Item_thermos", "Item_thermoscup"],
 	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
 	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
@@ -273,7 +273,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp"] else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp", "log"] else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -841,13 +841,9 @@ func _build(key: String) -> Node3D:
 			o.position = Vector3(0.02, -0.05, 0.02)
 			g.add_child(o)
 		"wood":
-			var fw := clone_item("Item_firewood")
-			if fw == null:
-				return null
-			fw.scale = Vector3.ONE * 0.6
-			fw.rotation_order = EULER_ORDER_XYZ   # 1.0's rotation.set() is Three.js XYZ order; Godot's default YXZ turned it the wrong way
-			fw.rotation = Vector3(0.35, 0.95, 0.3)
-			fw.position = Vector3(0.02, -0.04, 0.05)
+			var fw := LogToss.piece()   # one, whatever you carry (Christian, 2026-12-28)
+			fw.name = "Piece"
+			fw.transform = LogToss.HOLD
 			g.add_child(fw)
 		"lantern":
 			var l := clone_item("Item_lantern")
@@ -941,7 +937,10 @@ func _dress(g: Node3D, key: String) -> void:
 	if arm == null:
 		return
 	host.add_child(arm)
-	_seat_contact(host, arm, S)
+	if g.has_node("Piece"):   # the wood goes where the mitten closes, not the other way round
+		(g.get_node("Piece") as Node3D).transform = LogToss.in_hand(arm.transform)
+	else:
+		_seat_contact(host, arm, S)
 	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
 		var at: Vector3 = spec.at
 		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
@@ -1148,6 +1147,11 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 		if side:
 			at.x += 0.018   # the fist's middle just outside the bark, fingers round it
 			along = Vector3.UP if sz.y >= sz.z else Vector3.BACK
+			if g.has_node("Piece"):   # firewood slants across the hand: turned about the forearm to close round it, thumb up
+				var piece := (g.get_node("Piece") as Node3D).transform
+				along = piece.basis.x.normalized()
+				at = piece * LogToss.GRIP
+				back = Vector3.RIGHT
 		else:
 			along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
 	else:
@@ -1155,7 +1159,7 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 		along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
 	# In the held group's frame, as 1.0 (it dressed the group before parenting it); the group is already under the camera here.
 	var sh_pt: Vector3 = _rel(host, g.get_parent() as Node3D).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
-	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
+	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": S.get("pose", "grip"), "palm_up": false}
 	if back != null:
 		spec["back"] = back
 	if S.has("scale"):

@@ -61,6 +61,7 @@ func run() -> void:
 		await _strip("hit%d" % (k + 1), 26)
 		await get_tree().create_timer(0.8).timeout
 		await _see("ice_%d" % (k + 1))
+	await _strip("sink", 14, 20)
 	await get_tree().create_timer(3.0).timeout
 	await _see("ice_open")
 	GameState.g.hasRod = true

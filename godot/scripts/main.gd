@@ -4,7 +4,7 @@ extends Node3D
 
 const CAR := preload("res://scenes/car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
-const CHECK_TIMEOUT := 540.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
+const CHECK_TIMEOUT := 900.0   # the whole inn chain, one more check each port PR, and about a second per Tripo person
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
 
@@ -143,6 +143,15 @@ func _check_shop() -> void:
 		get_tree().quit(1)
 		return
 	print("save, version and settings check ok")
+	var ck := CheckKeys.new()
+	add_child(ck)
+	fail = ck.base()
+	ck.queue_free()
+	if fail != "":
+		push_error("CHECK FAILED: keys: " + fail)
+		get_tree().quit(1)
+		return
+	print("keys and controller check ok")
 	GameState.g = GameState.fresh_game()
 	GameState.g.coins = 10
 	var hud := get_tree().get_first_node_in_group("hud")
@@ -196,17 +205,17 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 func _check_inn_use() -> void:
 	var player: Node = $Player
 	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
-			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"])]:   # quick retries: only one, not the whole chain
+			PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["audio"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
 			player.process_mode = Node.PROCESS_MODE_DISABLED   # it presses W/A/S
-		var why: String = await one.run(self) if car else await one.run(self, player, inn)
+		var why: String = await one.run(self) if car or CheckRun.only()[0] == "sky" else await one.run(self, player) if CheckRun.only()[0] == "audio" else await one.run(self, player, inn)
 		if why != "":
 			return _use_fail(why)
 		print("CHECK OK (only %s)" % CheckRun.only()[0])
 		return get_tree().quit(0)
-	var chair := inn.to_global(Vector3(-2.75, 0.0, 0.95))
+	var chair := inn.to_global(Vector3(-2.5, 0.0, 0.93))
 	var o := _offer(player, chair + Vector3(0, 0.1, -0.4))
 	if o[0] != "E: sit down":
 		return _use_fail("no sit prompt at the chair (got '%s')" % o[0])
@@ -228,6 +237,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("player check ok")
+	bad = await load("res://scripts/check_keys.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("controller play check ok")
 	bad = load("res://scripts/check_liquids.gd").new().run()
 	if bad != "":
 		return _use_fail(bad)
@@ -315,6 +328,10 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_nightflow.gd").new().run(self, player, inn)   # port PR 9
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_story_nights.gd").new().run(self, player, inn)   # baking night and the power cut
+	if bad != "":
+		return _use_fail(bad)
+	print("story nights check ok")
 	bad = await load("res://scripts/check_audio.gd").new().run(self, player)   # port PR 22
 	if bad != "":
 		return _use_fail(bad)

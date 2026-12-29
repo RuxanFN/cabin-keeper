@@ -21,7 +21,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if _c == null:
 		return "no Cooking under the inn"
 	var n: Dictionary = GameState.n
-	GameState.g["stock"] = 10
+	GameState.g["pantry"] = Pantry.FULL.duplicate()
 	n["fire"] = 70.0
 	n["handsFree"] = true
 	var s := GDScript.new()
@@ -40,18 +40,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for k in ["potato", "carrot", "onion", "turnip", "barley", "mushroom", "oats", "honey", "milk", "corn", "cream"]:
 		if not _c.ing_use.has(k) or _c.ing_use[k].is_empty():
 			return "the pantry has no %s on its shelves" % k
-	var full := _on_shelves()
-	GameState.g.stock = 3
-	await _frames(2)
-	var few := _on_shelves()
-	GameState.g.stock = 0
-	await _frames(2)
-	var none := _on_shelves()
-	GameState.g.stock = 10
-	await _frames(2)
-	if none != 0 or few <= 11 or few >= full or _on_shelves() != full:
-		return "the pantry shows %d things with 10 baskets, %d with 3 and %d with none" % [full, few, none]
-	_stand(Cooking.PANTRY_AT + Vector3(1.0, 0.1, 0))
+	_stand(InnDress.PANTRY_AT + Vector3(0, 0.1, 1.0))
 	var bad := _add("potato")
 	if bad != "":
 		return bad
@@ -71,8 +60,12 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	bad = _add("onion")
 	if bad != "":
 		return bad
-	if int(GameState.g.stock) != 9:
-		return "a basket should cost one pantry stock, stock is %d" % GameState.g.stock
+	for k in ["potato", "carrot", "onion", "milk"]:
+		if Pantry.of(k) != Pantry.FULL[k] - (0 if k == "milk" else 1):
+			return "after a potato, a carrot and an onion the pantry has %d of %s" % [Pantry.of(k), k]
+	bad = await _bare_pantry()
+	if bad != "":
+		return bad
 	# a plain pot
 	bad = await _start_pot()
 	if bad != "":
@@ -249,7 +242,7 @@ func _add(k: String) -> String:
 ## Chops the basket at the block (`well`: on every notch), as the mouse and clicks do.
 func _chop(well := true) -> String:
 	var n: Dictionary = GameState.n
-	_stand(Cooking.BLOCK_AT + Vector3(0.0, -0.7, 1.0))
+	_stand(Cooking.BLOCK_AT + Vector3(1.0, -0.76, 0))
 	var p := _c.block_use.prompt_for(_player)
 	if not p.begins_with("E: chop the ingredients"):
 		return "no chop prompt at the block (got '%s')" % p
@@ -532,9 +525,23 @@ func _soup_moves() -> String:
 	return bad
 
 
-## The food standing in the pantry.
-func _on_shelves() -> int:
-	var n := 0
-	for model in _c._goods:
-		n += _c._goods[model].filter(func(o): return o.visible).size()
-	return n
+## Only food stands in the pantry (and its crates), and exactly as much of it as you have.
+func _bare_pantry() -> String:
+	var had: Dictionary = GameState.g.pantry
+	for want: Dictionary in [{}, {"potato": 1, "milk": 3, "barley": 5}, Pantry.FULL.duplicate(), {"carrot": 30}]:
+		GameState.g.pantry = want
+		await _frames(2)
+		for k in Pantry.FULL:
+			var shown: int = _c._goods[k].filter(func(o): return o.visible).size()
+			if shown != mini(int(want.get(k, 0)), Pantry.FULL[k]) or _c._goods[k].size() != Pantry.FULL[k]:
+				return "with %s the pantry shows %d of %s" % [want, shown, k]
+	GameState.g.pantry = {}
+	var basket: Array = GameState.n.get("basket", [])
+	GameState.n["basket"] = []
+	var none := _c.ing_prompt("onion")
+	GameState.n["basket"] = basket
+	if not none[0].begins_with("No onion"):
+		return "with no onions left the shelf says %s" % [none]
+	GameState.g.pantry = had
+	await _frames(2)
+	return ""

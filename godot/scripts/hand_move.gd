@@ -118,7 +118,7 @@ func _process(dt: float) -> void:
 		if lift > 0.0:
 			e = smoothstep(0.35, 1.0, q)
 			bulge = Vector3.UP * lift * smoothstep(0.0, 0.4, q) * (1.0 - e)
-		x = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), e)).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), e)), a.origin.lerp(b.origin, e) + bulge)
+		x = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), e)) * Basis.from_scale(a.basis.get_scale().lerp(b.basis.get_scale(), e)), a.origin.lerp(b.origin, e) + bulge)
 		if q >= 1.0:
 			_s = 3 if keep else 2
 			_t = 0.0

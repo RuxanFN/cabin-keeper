@@ -117,6 +117,11 @@ static func sidewalks(life: TownLife) -> String:
 	var road := (nav.get_node("Road") as NavigationRegion3D).get_rid()
 	var map := life.get_world_3d().navigation_map
 	var names: Array = TownPlaces.PLACES.keys().filter(func(n: String): return not n.ends_with("_door_in") and not n.ends_with("_counter") and not n.ends_with("_clerk") and not TownPlaces.PLACES[n].get("island", false))
+	# is a point on the road? Asked every 0.5 m of every walk: the server looks through all the polygons each time (minutes in
+	# all), so the two meshes' grids answer, and the server only when neither has ground within reach
+	var walk_cells: Dictionary = (nav as TownNav)._cells
+	var road_cells := TownNav.cells_of((nav.get_node("Road") as NavigationRegion3D).navigation_mesh)
+	var to_nav := (nav as Node3D).global_transform.affine_inverse()
 	var total := 0.0
 	var on_road := 0.0
 	var worst := [0.0, ""]
@@ -132,7 +137,10 @@ static func sidewalks(life: TownLife) -> String:
 					var l := seg / maxi(1, ceili(seg / 0.5))
 					if shares:
 						total += l
-					if NavigationServer3D.map_get_closest_point_owner(map, q) == road:
+					var at := to_nav * q
+					var dr := TownNav.near_sq(road_cells, at)
+					var dw := TownNav.near_sq(walk_cells, at)
+					if dr < dw if minf(dr, dw) < TownNav.REACH * TownNav.REACH else NavigationServer3D.map_get_closest_point_owner(map, q) == road:
 						if shares:
 							on_road += l
 						run += l
@@ -393,7 +401,11 @@ static func crowd(world: Node, player: Node3D):
 	var at := player.global_position
 	var was := player.get_viewport().get_camera_3d()
 	player.cam.make_current()
+	Engine.physics_ticks_per_second *= CheckTownHome.HURRY   # most of it is watching the street: as check_town_home.gd
+	Engine.time_scale *= CheckTownHome.HURRY
 	var why = await _crowd(world, player)   # untyped: see clerks()
+	Engine.time_scale /= CheckTownHome.HURRY
+	Engine.physics_ticks_per_second /= CheckTownHome.HURRY
 	if not why is String:
 		why = "town life: the crowd check stopped on a script error"
 	NightClock.hold = -1.0
@@ -415,7 +427,7 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 		if c.target(t[0]) != t[1]:
 			return "town life: target(%.1f) is %d, want %d" % [t[0], c.target(t[0]), t[1]]
 	var cam: Camera3D = player.cam
-	var rate := Engine.physics_ticks_per_second
+	var rate := int(Engine.physics_ticks_per_second / CheckTownHome.HURRY)   # physics frames, so as many steps as unhurried
 	NightClock.hold = 16.0
 	_stand_off(player, life.to_world("grocery_door_out") + Vector3(0, -0.12, 0), 11.0, Vector3(0, 0, -1))   # on Main Street
 	var east := life.global_transform.basis * Vector3(1, 0, 0)

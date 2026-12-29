@@ -1,7 +1,7 @@
 class_name PatHand
 extends Node3D
-## Your right hand patting Biscuit or a kitten (cat.gd, kittens.gd): it comes over from the side, pats a few times just above the fur, and goes. Lives in
-## the hands' view space, like HandMove. What you hold is lowered out of the way meanwhile. car_cockpit.gd pats her on the passenger seat by the same beat.
+## Your free hand patting Biscuit or a kitten (cat.gd, kittens.gd): it comes over from the side, pats a few times just above the fur, and goes. Lives in
+## the hands' view space, like HandMove. What the other hand holds stays there; only a thing in both is lowered out of the way meanwhile. car_cockpit.gd pats her on the passenger seat by the same beat.
 
 const IN := 0.3        ## s to reach over, ...
 const BEAT := 0.38     ## ... for each pat, ...
@@ -17,7 +17,9 @@ var on: Callable       ## the spot patted, as HandMove's places
 var _arm: Node3D
 var _t := 0.0
 var _end := IN + BEAT * PATS
-var _p := HandMove.REST
+var _p: Vector3
+var _side := Vector3.ONE   ## mirrored for the left hand
+var _lower := false        ## both hands are full
 
 
 ## Pats at `where` (world space), or goes on patting for longer if it is at it already.
@@ -43,9 +45,20 @@ static func up(t: float) -> float:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "flat"}, false)
+	var right := _holds("armR")
+	_lower = right and _holds("armL")
+	var left := right and not _lower
+	if left:
+		_side.x = -1.0
+	_p = HandMove.REST * _side
+	_arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "flat"}, left)
 	add_child(_arm)
 	_process(0.0)
+
+
+## Is that hand on what you hold?
+func _holds(arm: String) -> bool:
+	return hands.held != null and hands.held.find_children(arm + "*", "Node3D", true, false).any(func(a): return a.is_visible_in_tree())
 
 
 func _exit_tree() -> void:
@@ -58,10 +71,10 @@ func _process(dt: float) -> void:
 		queue_free()
 		return
 	var k := smoothstep(0.0, IN, _t) * (1.0 - smoothstep(_end, _end + OUT, _t))
-	hands.stow = k
+	hands.stow = k if _lower else 0.0
 	var h := up(_t - IN) if _t > IN and _t < _end else 0.0
-	var spot: Vector3 = (on.call() as Transform3D).origin + Vector3(0.06, 0.0, 0.0)   # from her side of it, so her face shows
+	var spot: Vector3 = (on.call() as Transform3D).origin + Vector3(0.06, 0.0, 0.0) * _side   # from her side of it, so her face shows
 	_p = _p.lerp(spot, 1.0 - exp(-dt * 14.0)) if _t > IN else spot   # she moves under it, a little behind
-	var at := HandMove.REST.lerp(_p + Vector3.UP * (h * LIFT + (1.0 - k) * 0.1), k)
-	hands._aim_arm(_arm, at, HandMove.SHOULDER - at + Vector3.DOWN * (h * TIP), Vector3.RIGHT, false, Hands.ARM_SCALE * 0.88, Vector3.UP)
+	var at := (HandMove.REST * _side).lerp(_p + Vector3.UP * (h * LIFT + (1.0 - k) * 0.1), k)
+	hands._aim_arm(_arm, at, HandMove.SHOULDER * _side - at + Vector3.DOWN * (h * TIP), Vector3.RIGHT, false, Hands.ARM_SCALE * 0.88, Vector3.UP)
 	hands.sleeve(_arm)

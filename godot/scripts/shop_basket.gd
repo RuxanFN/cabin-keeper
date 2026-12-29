@@ -16,9 +16,9 @@ const GOODS := {
 		"lie": Vector3(0.072, 0.012, 0.056), "lean": Vector3.ZERO, "k": 0.85, "near": true, "hand": {"at": Vector3(0.01, -0.008, 0.01), "along": Vector3.RIGHT, "pose": "flat", "palm_up": true}},
 	"carrots": {"name": "carrots", "price": 5, "model": "Grocery_carrots", "at": Vector3(2.98, 0.80, -0.62), "turn": 0.35, "loose": true,
 		"lie": Vector3(-0.108, 0.09, 0.056), "lean": Vector3(0, 0, -PI / 2.0), "k": 0.8, "near": true, "hand": {"at": Vector3(0.03, 0.03, 0.03), "along": Vector3.RIGHT}},
-	"flour": {"name": "flour", "price": 5, "model": "Grocery_flour", "at": Vector3(-1.362, 1.51, -2.411), "turn": PI / 2.0,
+	"flour": {"name": "flour", "price": 5, "model": "Grocery_flour", "at": Vector3(-1.132, 1.51, -2.411), "turn": PI / 2.0,
 		"lie": Vector3(-0.068, 0.009, -0.058), "lean": Vector3.ZERO, "k": 0.85, "hand": SIDE},
-	"oats": {"name": "oats", "price": 5, "model": "Grocery_oats", "at": Vector3(-1.365, 1.51, -3.229), "turn": PI / 2.0,
+	"oats": {"name": "oats", "price": 5, "model": "Grocery_oats", "at": Vector3(-1.135, 1.51, -3.229), "turn": PI / 2.0,
 		"lie": Vector3(0.066, 0.009, -0.058), "lean": Vector3.ZERO, "k": 0.85, "hand": SIDE},
 }
 const LIST := ["potatoes", "carrots", "flour", "oats"]
@@ -634,7 +634,7 @@ static func give_all() -> void:
 static func stock_all() -> void:
 	var g := GameState.g
 	for k in g.bag:
-		g.stock = int(g.stock) + 2
+		Pantry.put(k)
 		if g.get("shelves") is Array and not k in g.shelves:
 			g.shelves.append(k)
 	g.bag = []
@@ -666,12 +666,14 @@ static func unpack() -> void:
 	var k: String = bag[-1]
 	var G: Dictionary = GOODS[k]
 	var held := h.held.get_node("Bag") as Node3D
-	# the hand takes everything by its top, at the rim: an arm down in the bag would come through the paper. They are out of sight below it, so they start there
-	var grip: Dictionary = {"flour": {"at": Vector3(0.0, 0.235, 0.0)}, "oats": {"at": Vector3(0.0, 0.215, 0.0)}, "potatoes": {"at": Vector3(0.0, 0.11, 0.0)},
-		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD}}[k]
-	var up := Transform3D(Basis.IDENTITY, {"flour": Vector3(0.128, 0.05, 0), "oats": Vector3(0, 0.07, 0), "potatoes": Vector3(0.06, 0.17, -0.06), "carrots": Vector3.ZERO}[k])
+	# it comes up over the rim to meet the hand, which has it by its right side with the arm straight up from below: down in the bag the arm would come through the paper
+	var grip: Dictionary = {"flour": {"at": Vector3(0.07, 0.17, 0.0)}, "oats": {"at": Vector3(0.066, 0.15, 0.0)}, "potatoes": {"at": Vector3(0.07, 0.06, 0.0)},
+		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD, "pose": "grip"}}[k]
+	var up := Transform3D(Basis.IDENTITY, {"flour": Vector3(0.128, 0.15, 0), "oats": Vector3(0, 0.15, 0), "potatoes": Vector3(0.06, 0.24, -0.03), "carrots": Vector3(0, 0.06, 0)}[k])
+	var peek := held.get_node(NodePath(k)) as Node3D
+	peek.create_tween().tween_property(peek, "transform", up * in_bag(k), 0.3).set_trans(Tween.TRANS_SINE)
 	HandMove.go(h, thing(k), func(): return (held.global_transform if is_instance_valid(held) else hold_at(h, BAG_HOLD, 1.0)) * up * in_bag(k), HandMove.world(cook.shelf_spot.bind(k)),
-		grip.merged({"lift": 0.14 if k == "potatoes" else 0.24, "steady": Vector3(0.85, -0.42, 0.35), "out_t": 0.32, "move_t": 0.75,
+		grip.merged({"lift": 0.1, "steady": Vector3(0.25, -0.8, 0.55), "along": Vector3.DOWN, "back": Vector3.RIGHT, "pose": "flat", "out_t": 0.32, "move_t": 0.75,
 		"taken": func():
 			if is_instance_valid(held):
 				held.get_node(NodePath(k)).visible = false
@@ -684,7 +686,7 @@ static func _put_away(k: String, cook: Cooking) -> void:
 	g.bag.erase(k)
 	if g.get("shelves") is Array and not k in g.shelves:
 		g.shelves.append(k)
-	g.stock = int(g.get("stock", 0)) + (2 if Wake.on() and not Wake.did("stocked") else 1)
+	Pantry.put(k)
 	cook.show_shelves()
 	Sfx.play("shelf_put", cook.shelf_spot(k).origin)
 	if g.bag.is_empty():

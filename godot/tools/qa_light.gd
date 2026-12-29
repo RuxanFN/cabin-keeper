@@ -521,7 +521,7 @@ func _ruts() -> void:
 ## The bed and the soup with one lamp at a time taken away, to see what lights them.
 func _lamps(inn: Node3D) -> void:
 	NightClock.hold = 23.0
-	var names := ["", "Hearth", "RoomFill", "CandleLight", "EntryLight", "PantryLight", "WindowSpill", "PorchLight", "gi", "rim"]
+	var names := ["", "Hearth", "RoomFill", "CornerLight", "CandleLight", "EntryLight", "PantryLight", "WindowSpill", "PorchLight", "gi", "rim"]
 	var env: Environment = get_viewport().world_3d.environment
 	for l in LOOKS.filter(func(x): return x[0] in ["bed_top", "pot_in"]):
 		for n in names:

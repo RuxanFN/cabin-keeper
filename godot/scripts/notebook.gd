@@ -134,6 +134,7 @@ func close() -> void:
 
 ## The little messages that used to pop up at the top of the screen go into the notes (1.0 nbNote).
 func add_note(text: String) -> void:
+	text = Keys.say(text)
 	var n: Dictionary = GameState.n
 	if n.is_empty():
 		return
@@ -547,7 +548,7 @@ func _tick_and_repaint(now: float) -> void:
 	var gl := NbContent._all()
 	var sig := hash([spread, lists, GameState.n.get("nbNotes") if pl.kind == "notes" else null,
 		gl.map(func(x): return [x.state, x.pending()]) if pl.tab == 1 else null,
-		GameState.n.get("nbTicks"), g.get("stock"), GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
+		GameState.n.get("nbTicks"), g.pantry, GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
 		_sell_arm, pages.size(), g.get("night")])
 	if sig != _sig or (animating and now - _draw_t > 33.0):
 		_sig = sig

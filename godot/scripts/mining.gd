@@ -326,9 +326,9 @@ func _tick_wind(dt: float) -> void:
 	_wind.t += dt
 	if _wind.t >= F.PEAK.x and not _wind.ticked:
 		_wind.ticked = true
-		Sfx.play("tick", null, 0.7, 1.25)
+		Sfx.play("thock", null, 0.5, 1.5)
 	_show(_pose_at(_wind.t))
-	if (_wind.by_key and not Input.is_physical_key_pressed(KEY_E)) or _wind.t > F.TIRED:
+	if (_wind.by_key and not Keys.held(KEY_E)) or _wind.t > F.TIRED:
 		let_go()
 
 

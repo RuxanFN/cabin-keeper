@@ -60,7 +60,7 @@ func start_pour(brim: bool) -> void:
 func _pouring() -> bool:
 	if pour.hold != null:
 		return pour.hold
-	return Input.is_physical_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	return Keys.held(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
 func update_pour(dt: float) -> void:
@@ -289,7 +289,7 @@ func update_deco(dt: float) -> void:
 	var sp := _speed(D.cur, dt)
 	if D.hold:
 		_pipe(D.cur)
-		Sfx.hold("ice", 0.4 + clampf(sp / 120.0, 0.0, 0.6), 0.9 + clampf(sp / 400.0, 0.0, 0.35))
+		Sfx.hold("ice", 0.4 + clampf(sp / 120.0, 0.0, 0.6), 0.5 + clampf(sp / 400.0, 0.0, 0.25))   # low: thick and creamy
 	var cov := deco_cover()
 	if (cov >= 0.9 and not D.hold and D.t > 0.5) or D.t > 8.0:
 		var sf: float = D.stray / float(maxi(1, D.dots.size()))

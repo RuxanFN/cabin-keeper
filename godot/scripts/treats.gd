@@ -7,10 +7,10 @@ extends Node3D
 
 const SKILLET_AT := Vector3(-0.25, 0.135, -2.17)
 const FORK_AT := Vector3(1.30, 0.135, -2.17)
-const BREAD_AT := Vector3(-2.72, 0.86, -2.67)
-const BOWL_AT := Vector3(-2.72, 0.882, -2.605)   ## where the dough rises, clear of the rolling pin
-const PIE_AT := Vector3(-2.44, 0.86, -2.59)
-const COFFEE_AT := Vector3(-2.245, 0.86, -2.70)
+const BREAD_AT := Vector3(-3.13, 0.86, -2.47)
+const BOWL_AT := Vector3(-3.13, 0.882, -2.405)   ## where the dough rises, clear of the rolling pin
+const PIE_AT := Vector3(-3.55, 0.86, -2.25)
+const COFFEE_AT := Vector3(-3.70, 0.86, -2.70)
 const RISE := 25.0            ## seconds for the dough to rise by a going fire
 const IN_HAND := 1.0          ## a plate's size in your hands (held things are near the eye)
 const IN_LAP := 1.35          ## and in a guest's, whose mittens are big
@@ -124,7 +124,7 @@ func _fish() -> int:
 
 
 func _skillet_kinds() -> Array:
-	return (["pancakes"] if int(GameState.g.get("stock", 10)) > 0 else []) + (["panfish"] if _fish() > 0 else [])
+	return (["pancakes"] if Pantry.of("milk") > 0 else []) + (["panfish"] if _fish() > 0 else [])
 
 
 func _skillet_prompt() -> Array:
@@ -152,8 +152,8 @@ func _choose(kinds: Array, at: Vector3, start: Callable) -> void:
 
 func _on_skillet(p: CozyTreat, k: String) -> void:
 	var r := p.result()
-	if k == "pancakes":   # the batter is a basket from the pantry, as a pot of soup is
-		GameState.g["stock"] = maxi(0, int(GameState.g.get("stock", 10)) - 1)
+	if k == "pancakes":   # the batter takes a jug of milk from the pantry
+		Pantry.take("milk")
 	else:
 		var pond := get_parent().get_node_or_null("Pond") as Pond
 		if pond:

@@ -99,7 +99,7 @@ var carry_held := false
 var carry_at := "hand"
 var carrying := false
 var blanket: MeshInstance3D = null
-var bed_at := [-3.55, 0.0, 0.03]
+var bed_at := [-3.55, 0.0, 0.52]
 var speech = null              ## {text, shown, until}
 var talk_until := 0.0
 var face: Faces
@@ -1253,7 +1253,7 @@ func update_needs(dt: float, t: float) -> void:
 			rate *= 0.5
 		if GameState.settings.get("gentle", false):
 			rate *= GENTLE
-		if mgr.frozen:
+		if mgr.frozen or GameState.n.get("clockHeld", false):
 			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
 		needs[k].t -= dt * rate
 		if needs[k].t <= 0.0:
@@ -1786,7 +1786,7 @@ func go_to_sleep() -> void:
 	var sry: float = s.ry
 	var front := Vector3(from.x + sin(sry) * 0.6, 0, from.z + cos(sry) * 0.6)
 	var mid := Vector3(-1.0, 0, 0.7) if seat == 2 else Vector3(0.9, 0, -0.3)
-	path = [from, front, mid, Vector3(-1.9, 0, 0.3), Vector3(-2.55, 0, 0.1), Vector3(-2.72, 0, 0.2)]
+	path = [from, front, mid, Vector3(-1.9, 0, 0.3), Vector3(-2.55, 0, 0.35), Vector3(-2.72, 0, 0.69)]
 	climb = null
 	walk = null
 	walk_done = false
@@ -1828,8 +1828,8 @@ func _to_bed(dt: float) -> void:
 	var k_turn := _smooth01(C.k / 0.22)
 	var k_sit := _smooth01((C.k - 0.18) / 0.3)
 	var k_lie := _smooth01((C.k - 0.52) / 0.48)
-	var sit_pos := Vector3(-3.26, 0.02, 0.25)
-	var lie_pos := Vector3(-3.55, 0.43 + 0.16 * scale.z, 0.72)
+	var sit_pos := Vector3(-3.26, 0.02, 0.74)
+	var lie_pos := Vector3(-3.55, 0.43 + 0.16 * scale.z, 1.21)
 	var q_sit := Quaternion.from_euler(Vector3(0, PI / 2.0, 0))
 	var q_lie := Quaternion.from_euler(Vector3(-PI / 2.0, 0, 0))
 	if k_lie <= 0.0:
@@ -1863,8 +1863,8 @@ func _lie_common() -> void:
 
 func lie_down() -> void:
 	_lie_common()
-	position = Vector3(-3.55, 0.43 + 0.16 * scale.z - _sink_in(), 0.72)
-	bed_at = [-3.55, 0.0, 0.03]
+	position = Vector3(-3.55, 0.43 + 0.16 * scale.z - _sink_in(), 1.21)
+	bed_at = [-3.55, 0.0, 0.52]
 	_quilt(true)
 
 
@@ -2145,10 +2145,13 @@ func _sleeping(dt: float, t: float) -> void:
 		if face.hands == null:
 			face.hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": torso.position.y}
 		var hk := 1.0 - exp(-dt * 1.2)
-		face.hands.L = face.hands.L.lerp(face._want([0.11, 0.69, 0.23], 0.0), hk)
-		face.hands.R = face.hands.R.lerp(face._want([-0.11, 0.69, 0.23], 0.0), hk)
+		var cross: bool = hash(String(data.name)) % 3 == 1 and carry_at != "lap"   # one in three folds their arms over their belly
+		face.hands.L = face.hands.L.lerp(Vector3(-0.07, 0.84, 0.25) if cross else face._want([0.09, 0.72, 0.22], 0.0), hk)
+		face.hands.R = face.hands.R.lerp(Vector3(0.07, 0.80, 0.27) if cross else face._want([-0.09, 0.72, 0.22], 0.0), hk)
+		elbow_side = 0.12   # the elbows hang by their sides: out wide they slept like gorillas (Christian)
 		reach_arm(0, torso.to_global(face.hands.L))
 		reach_arm(1, torso.to_global(face.hands.R))
+		elbow_side = 0.75
 	if doze_k < 0.6:
 		return   # the z's start once they are really asleep
 	z_t -= dt

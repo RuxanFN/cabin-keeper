@@ -9,6 +9,7 @@ uniform int pat = 0;           // 8 = plaid (DecorData.PATS), the one pattern cu
 uniform float amt = 0.0;
 uniform vec4 sec : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float draught = 0.0;
+instance uniform float tied = 0.0;   // 1 = drawn back: gathered to its tie, toward the rod's end (Decor)
 uniform float flutter = 0.0;   // how much the cloth ripples (the pulse's size)
 
 varying vec2 cloth;
@@ -17,6 +18,7 @@ void vertex() {
 	cloth = VERTEX.xy;   // before the draught: the checks move with the cloth
 	float h = clamp(-VERTEX.y / 1.22, 0.0, 1.0);
 	float w = h * h;
+	VERTEX.x *= 1.0 - .46 * tied * exp(-pow((VERTEX.y + .74) / .26, 2.0));
 	VERTEX.z += (draught * .16 + sin(VERTEX.x * 5.0 + TIME * 3.1) * .035 * flutter) * w;
 	VERTEX.x += sin(TIME * 2.3 + VERTEX.y * 2.0) * .012 * flutter * w;
 }

@@ -97,9 +97,17 @@ func run(host: Node) -> String:
 		Quality.sun(qs)
 		Quality.lamp(ql)
 		made.append([qs.directional_shadow_max_distance, ql.shadow_caster_mask, Quality.crowd(), Quality.scale()])
+	var sides := []   # the Textures setting: a 4096 clay map whole on High, half on Med, a quarter on Low
+	for q in [2, 1, 0]:
+		GameState.settings.gfx = q
+		SmallTextures.use(2 - Quality.pick("q_tex"))
+		sides.append((ResourceLoader.load("res://assets/models/clay_grocery_GroceryClay.webp", "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D).get_width())
 	qs.free()
 	ql.free()
 	GameState.settings.gfx = keep_q
+	SmallTextures.use(2 - Quality.pick("q_tex"))
+	if sides != [4096, 2048, 1024]:
+		return "the Textures setting should load a 4096 map at 4096, 2048 and 1024 on High, Med and Low: %s" % [sides]
 	for i in [0, 2, 3]:
 		if not (made[0][i] < made[1][i] and made[1][i] < made[2][i]):
 			return "the Low, Medium and High presets do not each cut more than the next: %s" % [made]
@@ -114,17 +122,19 @@ func run(host: Node) -> String:
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree_src.free()
+	var pines_src := Pines.TRIPO.instantiate()
 	for k in ["Tree_pine1", "Tree_pine2", "Tree_pine3", "Tree_pine4", "Tree_pine5", "Tree_pine6", "Tree_pine7", "Tree_pine8", "Tree_young", "Tree_far"]:
 		if k.begins_with("Tree_pine") and Pines._tripo_mesh(k) and Pines._tripo_mesh(k).surface_get_array_len(0) < 14000:
 			return "%s has no far version in it (Pines._with_far)" % k
 		if k.begins_with("Tree_pine"):
 			var near_box := Pines._tripo_mesh(k).get_aabb().size
-			var far_box := Pines.far_of(k).get_aabb().size if Pines.far_of(k) else Vector3.ZERO
+			var far_box := Pines._far_of(pines_src, k).get_aabb().size
 			if ((near_box - far_box) / near_box).abs()[((near_box - far_box) / near_box).abs().max_axis_index()] > 0.15:
 				return "%s changes shape far off: %s near by, %s far" % [k, near_box, far_box]
 		var own := Pines._tripo_mesh(k)   # a kind missing from pines_tripo.glb would quietly fall back to the old card pine
 		if own == null or not (own.surface_get_material(0) as ShaderMaterial).get_shader_parameter("tex"):
 			return "pines_tripo.glb has no painted %s" % k
+	pines_src.free()
 	var on := []
 	for i in pine.get_surface_count():
 		var m := pine.surface_get_material(i)

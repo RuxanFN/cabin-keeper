@@ -333,3 +333,15 @@ Three more runs of the new build with the thread: mean 12.7, 12.0, 11.9, p95 18.
 - A post-hole in deep snow took 10 ms at once: its rows go in over a few frames (`snow_trails.gd` `_dig_some`).
 - The cat, the floor's dust and the record player rest while you are far off; doors, clerks, homes and what you can use are looked for less often.
 - `--perf-ablate --perf-ticks` prints what every script really takes a tick and a frame, and each call over 2.5 ms.
+
+## Video memory: the Textures setting, 2026-12-28 (RTX 4080 SUPER, 1920x1080 window)
+Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `--inn --qa-town` run each with the inn, road and town in, at the grocery:
+
+| Textures | everything else on High | the whole preset |
+|---|---|---|
+| High | 10.2 GB | 10.2 GB |
+| Med | 6.6 GB | not measured |
+| Low | 5.3 GB | 4.3 GB |
+
+It was up to 7.9 GB on 2026-12-23. The clay maps are 5.5 of the 7.2 GB of compressed textures in the project. Side by side Med looks like High; on Low the small
+lettering (price cards) goes soft. Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".

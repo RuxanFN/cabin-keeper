@@ -17,6 +17,7 @@ var _guests_row: Control
 var _guests: PixelHud.Words
 var _kind := ""
 var _purse := -1.0   ## the coins as shown, rolling towards g.coins
+var _had := 0        ## g.coins last frame
 var _k := Vector2i.ZERO
 
 
@@ -134,6 +135,9 @@ func _process(dt: float) -> void:
 		_dots.on = on
 		_dots.queue_redraw()
 	var have := float(GameState.g.get("coins", 0))
+	if _purse >= 0.0 and int(have) > _had and (get_parent() as CanvasItem).visible:   # the morning's money has the ledger's own sound
+		Sfx.earn(int(have) - _had)
+	_had = int(have)
 	if _purse < 0.0:
 		_purse = have
 	elif is_visible_in_tree():   # what was spent in a menu rolls off once the HUD is back
@@ -143,5 +147,5 @@ func _process(dt: float) -> void:
 	_guests_row.visible = gm != null and not gm.guests.is_empty()
 	if _guests_row.visible:
 		var all: int = gm.guests.size()
-		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and (g.state == "none" or g.state == "knocking")).size()
+		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and g.state in ["none", "knocking", "lost"]).size()
 		_guests.text = ("%d of %d guests to come" % [left, all]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests in" % all)

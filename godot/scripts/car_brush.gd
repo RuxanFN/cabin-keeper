@@ -191,7 +191,7 @@ func _sweep() -> void:
 	var p: Vector3 = hit.position
 	if _stroke_in <= 0.0 and _last.distance_to(p) > 0.03:
 		_stroke_in = 0.56
-		Sfx.play("wipe_loop" if randf() < 0.5 else "shovel_rec", p, 0.18, randf_range(1.6, 1.9))
+		Sfx.play("snow_brush", p, 0.8, randf_range(0.94, 1.06))
 	# the stroke from the last point to this one, so a fast sweep leaves no gaps
 	var a := p if _last == Vector3.INF or _last.distance_to(p) > 0.6 else _last
 	var steps := maxi(1, int(a.distance_to(p) / (R * 0.5)))

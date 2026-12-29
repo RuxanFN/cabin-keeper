@@ -106,7 +106,7 @@ func _go_in() -> void:
 	_from = _car.global_transform
 	_car.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	_car.freeze = true
-	Sfx.play("plop", _car.global_position, 1.0, 0.45, "SFX", 12.0)
+	Sfx.play("fish_plop", _car.global_position, 1.0, 0.45, "SFX", 12.0)
 	var at := road.to_local(_car.global_position)
 	Lake.inst.ring(at.x, at.z, 9.0)
 

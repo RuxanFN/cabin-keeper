@@ -96,7 +96,7 @@ static func stock_up() -> int:
 	for id in pile("togo"):
 		n += int(Menus.item(id).stock) if id != "groceries" else 0
 	GameState.g.togo = pile("togo").filter(func(id): return id == "groceries")   # that bag is unpacked a thing at a time (ShopBasket.unpack)
-	GameState.g.stock = int(GameState.g.get("stock", 0)) + n
+	Pantry.add(n)
 	GameState.save_game()
 	return n
 

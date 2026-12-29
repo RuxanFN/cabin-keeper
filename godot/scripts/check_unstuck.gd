@@ -72,7 +72,7 @@ static func _on_foot(world: World, p: CharacterBody3D) -> String:
 	var yard := inn.to_global(Vector3(2.4, 0.3, 9.0))
 	var house := world.town.find_child("house03", true, false) as Node3D
 	var spots := [["under the yard", yard + Vector3.DOWN * 0.9, 3.0], ["in the lake", (lake.get_parent() as Node3D).to_global(edge), 8.0],
-		["in the cabin's wall", inn.to_global(Vector3(-4.0, 0.1, 0.0)), 8.0], ["seated in the cabin", inn.to_global(Vector3(-2.75, 0.0, 0.95)), 8.0, true]]
+		["in the cabin's wall", inn.to_global(Vector3(-4.0, 0.1, 0.0)), 8.0], ["seated in the cabin", inn.to_global(Vector3(-2.5, 0.0, 0.93)), 8.0, true]]
 	if house == null:
 		return "unstuck: no house03 in the town"
 	spots.append(["inside a house", house.to_global(Vector3(0, 0.3, -3.0)), 12.0])

@@ -10,7 +10,7 @@ const SIGN_AT := Vector3(2, 1.9, 3.3)
 const KETTLE_AT := Vector3(-1.02, .75, -2.18)
 const POT_AT := Vector3(.38, 1.1, -2.5)
 const HEARTH_AT := Vector3(0, 1.0, -2.5)
-const PANTRY_AT := Vector3(-3.7, 1.35, -2.15)
+const PANTRY_AT := Vector3(-2.21, 1.35, -2.5)
 const OVEN_AT := Vector3(1.02, .6, -2.18)
 const BED_AT := Vector3(3.35, 1.15, .55)
 const SOUP_CORE := ["potato", "carrot"]   # 1.0 RECIPE_PARTS.soup.core
@@ -144,7 +144,10 @@ static func wish(T, g, k: String) -> Array:
 			return [_row("lift", "paw", "Pick up " + T.cat_name(), "%s wants me!" % nm, "Hold on me!", func(): return T.cat_at(.7), func(): return T.cat_carried() or over.call()),
 				bring.call("chat", "Over to " + nm)]
 		"sweet":
-			return [_row("roll", "dough", "Roll out dough", "Something sweet!", "Counter by the pantry", func(): return Vector3(-3.03, 1.2, -2.65), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
+			var ask := [_row("ask", "chat", "Ask what's wrong", "%s looks sad" % nm, "Walk up and talk", at, func(): return not StoryNights.no_recipe() or over.call())] if g.data.get("homesick", false) else []
+			if g.data.get("homesick", false) and T.g().learned.has("baking"):   # Tilly brought her own dough
+				ask.append(_row("tray", "it_dough", "Set the tray down", "Careful with it!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.get("tray") == "counter" or n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()))
+			return ask + [_row("roll", "dough", "Cut the cookies" if ask else "Roll out dough", "Something sweet!", "By the pantry", func(): return Cocoa.KIT_AT + Vector3(0, .34, 0), func(): return n.dough or n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("bake", "cookie", "Bake the cookies", "Into the oven!", "The pot on the hearth", func(): return OVEN_AT, func(): return n.oven != "empty" or int(n.cookies) > 0 or over.call()),
 				_row("out", "cookie", "Take them out", "Wait for the ding", "Wait for the ding", func(): return OVEN_AT, func(): return int(n.cookies) > 0 or over.call()),
 				bring.call("chat", "A cookie for " + nm)]
@@ -160,12 +163,17 @@ static func ice(T) -> Array:
 	var f := func() -> Fishing: return T.pond().fishing
 	var caught := func() -> bool: return int(g.fish.total) > 0 or not (g.fish.get("finds", []) as Array).is_empty() or LineCatch.key() != ""
 	var out := func(at: Vector3): return at if T.outside() else DOOR_AT
+	var n: Dictionary = T.n()
+	var fed := func() -> bool: return g.icePick == "back" or T.halvard() != null and T.halvard().state == "fed"   # the pick back ends it, fed or not
+	var stew := func() -> bool: return n.potDish == "fishstew" and n.pot in ["cooking", "ready"] or n.bowl and n.bowlDish == "fishstew"
 	return [
 		_row("ice", "w_coldsnap", func(): return "Break the ice %d/%d" % [PondIce.hits(), PondIce.HITS], func(): return ["To the pond!", "It cracked! Again!", "One more!", ""][mini(PondIce.hits(), 3)], func(): return "End of the dock" if T.outside() else "Behind the cabin", func(): return out.call(water), func(): return PondIce.open()),
 		_row("rod", "rod", "Take Ada's rod", "Now we fish!", "On the rack by the dock", func(): return out.call(Vector3(Pond.DOCK_X + 0.95, 1.5, Pond.DOCK0 + 0.35)), func(): return g.hasRod or CarTrunk.away("rod") or caught.call()),
 		_row("cast", "rod", "Cast your line", "Look at the water!", "End of the dock, E", func(): return out.call(water), func(): return f.call().on and f.call().phase != "cast" or caught.call()),
 		_row("hook", "fish", "Hook it when it dips", func(): return "NOW!" if f.call().phase == "bite" else "Shh. Wait for it", "Watch the bobber", func(): return null, func(): return f.call().phase == "reel" or caught.call()),
 		_row("reel", "fish", "Reel it in", "Follow the fish!", "Mouse on it, hold E", func(): return null, func(): return caught.call()),
+		_row("stew", "d_fishstew", "Cook fish stew", "Fish and a potato!", func(): return "Fish from the pail, a potato" if not T.outside() else "Back to the kitchen", func(): return PANTRY_AT if not T.outside() else DOOR_AT, func(): return stew.call() or fed.call()),
+		_row("feed", "bowl", "Feed Halvard", "He's so hungry!", func(): return "Bring him a bowl" if n.bowl or n.pot == "ready" else "Keep the fire going", func(): return DOOR_AT if T.outside() else (T.guest_at(T.halvard()) if n.bowl and T.halvard() else POT_AT), fed),
 		_row("pick", "chat", "Give the pick back", "Halvard wants his pick", "He's inside", func(): return T.guest_at(T.halvard()) if T.halvard() and not T.outside() else DOOR_AT, func(): return g.icePick == "back"),
 	]
 

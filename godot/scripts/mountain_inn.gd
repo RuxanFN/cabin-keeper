@@ -67,6 +67,7 @@ func _ready() -> void:
 	if OS.get_environment("QA_WARM") != "":   # dev: pictures past the dark first night, the fire lit
 		GameState.g["tutDone"] = true
 		$Inn/Fire.set_fire(70.0)
+	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)
@@ -285,6 +286,10 @@ func _ready() -> void:
 		var sw: Node = load("res://tools/snow_weather_shots.gd").new()
 		sw.dir = args[args.find("--snow-weather") + 1]
 		add_child(sw)
+	if "--pine-shots" in args:   # the pines in a row, and the woods (tools/pine_shots.gd)
+		var tr: Node = load("res://tools/pine_shots.gd").new()
+		tr.dir = args[args.find("--pine-shots") + 1]
+		add_child(tr)
 	if "--snow-melt" in args:   # the bonfire's bowl, the chimney, the lanterns (tools/snow_melt_shots.gd)
 		var sm: Node = load("res://tools/snow_melt_shots.gd").new()
 		sm.dir = args[args.find("--snow-melt") + 1]
@@ -365,6 +370,10 @@ func _ready() -> void:
 		var ds: Node = load("res://tools/dent_shots.gd").new()
 		ds.dir = args[args.find("--dent-shots") + 1]
 		add_child(ds)
+	if "--car-light-shots" in args:   # its reflections and shade by the hour
+		var cl: Node = load("res://tools/car_light_shots.gd").new()
+		cl.dir = args[args.find("--car-light-shots") + 1]
+		add_child(cl)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]
@@ -559,6 +568,9 @@ func _check_dress() -> void:
 	bad = (car.brush as CarBrush).check()
 	if bad != "":
 		CheckRun.fail("car snow: " + bad)
+	bad = $Inn.dress.check_inside()
+	if bad != "":
+		CheckRun.fail("cabin inside: " + bad)
 	bad = InnDress.check_outside($Inn/Model)
 	if bad == "":
 		bad = Birds.check_perches($Inn)
@@ -588,9 +600,9 @@ func _check_stars() -> void:
 
 ## The Blender models (blender/upgrades.py) still carry the nodes and materials the game takes hold of by name.
 func _models_missing() -> String:
-	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
+	for w in [["cabin", "Item_kettle", "KettleBody", "Enamel"], ["beds", "Item_bed", "NoColCurtains", "Curtain"], ["beds", "Prop_loft", "LoftLadder", ""], ["beds", "Decor_curtains", "CurtL", "Curtain"], ["beds", "Decor_curtains", "TieL", "Valance"],
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["clay_parlour", "Decor_gramophone", "Record", ""],
-			["cabin", "Item_armchair", "ACBase", "Fabric"], ["cabin", "Item_rocker", "RCushion", "Fabric"], ["clay_plant", "Item_bigplant", "NoColLeaves", ""],
+			["clay_plant", "Item_bigplant", "NoColLeaves", ""],
 			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
 		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()
 		var item := lib.find_child(w[1], true, false)
@@ -619,7 +631,7 @@ func _check_pass2() -> void:
 	if bad == "":
 		bad = _yard.get_script().check_slices()
 	var stir: CurtainStir = inn.dress.stir
-	if bad == "" and (stir == null or stir.mats.size() != 4 or stir.door == null):   # cloth and dark folds, for the windows and for the loft's own
+	if bad == "" and (stir == null or stir.mats.size() != 2 or stir.door == null):   # the cloth and its darker hem, shared by the windows and the bed
 		bad = "the curtains have no draught shader or no door to watch"
 	if bad == "":
 		var open := stir.door.hinge.rotation.y
