@@ -40,6 +40,21 @@ const RECORDS := {
 	"Lamp in the Loft": "ost/21-Lamp-in-the-Loft.mp3",
 	"Until the Kettle Sings": "ost/22-Until-the-Kettle-Sings.mp3"
 }
+## How the night's own music sounds in each moment (moment()): its loudness, and the tone in dB at 32, 100, 320, 1000, 3200 and 10000 Hz.
+const TONES := {
+	"": [1.0, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+	"asleep": [0.6, [0.0, 0.0, -1.0, -5.0, -12.0, -22.0]],   # soft, as if from the next room
+	"busy": [1.15, [2.0, 3.0, 1.0, 0.0, 1.5, 2.5]],
+	"storm": [0.9, [3.0, 4.0, 1.0, -3.0, -6.0, -9.0]],   # low and dark under the wind
+}
+## The songs that suit it: the calmest three, the liveliest four, and the darkest three.
+const MOMENT_SONGS := {
+	"asleep": ["Tucked In Upstairs", "Lamp in the Loft", "Until the Kettle Sings"],
+	"busy": ["Soup for Six", "Table by the Window", "Second Helpings", "Whiskers in the Flour"],
+	"storm": ["The Missing Mitten", "Cocoa Rings", "Maple Stack"],
+}
+const MOMENT_WAIT := 8.0   ## s a new moment lasts before the song changes for it ...
+const SONG_LEAST := 40.0   ## ... and s the song before it gets
 var _titles := RECORDS.keys()
 const BUSES := ["Music", "Ambience", "SFX", "Voice", "UI"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
@@ -119,6 +134,13 @@ var _pool3: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
 var _track := -1
 var _record := false   ## the song is a record on the gramophone, not the night's own music
+var _tuned := false    ## the song was picked on the car radio
+var _tone: AudioEffectEQ6
+var _loud := 1.0       ## TONES, eased
+var _now := ""         ## the moment, and for how long it has been
+var _now_t := 0.0
+var _song_for := ""    ## the moment the song was picked in
+var _swap := 1.0       ## the old song fades out to 0, the next comes in from there
 var _quiet := 0.0      ## s until the night's music may start again
 var _fire: AudioStreamPlayer3D
 var _verb: Array[AudioEffectReverb] = []
@@ -245,6 +267,10 @@ func _room_buses() -> void:
 			r.wet = 0.0
 			AudioServer.add_bus_effect(i, r)
 		_verb.append(AudioServer.get_bus_effect(i, 0) as AudioEffectReverb)
+	var mu := AudioServer.get_bus_index("Music")
+	if AudioServer.get_bus_effect_count(mu) == 0:
+		AudioServer.add_bus_effect(mu, AudioEffectEQ6.new())
+	_tone = AudioServer.get_bus_effect(mu, 0) as AudioEffectEQ6
 	var a := AudioServer.get_bus_index("Ambience")
 	if AudioServer.get_bus_effect_count(a) == 0:
 		var lp := AudioEffectLowPassFilter.new()
@@ -269,7 +295,7 @@ static func _db(v: float) -> float:
 ## 1.0 applyVolumes: a bus at slider 0 is muted outright. The music bus carries .55 as 1.0's music gain does.
 func apply_volumes() -> void:
 	var s: Dictionary = GameState.settings
-	var vols := {"Music": float(s.get("music", 0.55)) * 0.55 * (1.0 - _hush), "Ambience": float(s.get("amb", 0.8)),
+	var vols := {"Music": float(s.get("music", 0.55)) * 0.55 * (1.0 - _hush) * _loud * _swap, "Ambience": float(s.get("amb", 0.8)),
 		"UI": float(s.get("menu_vol", 0.85)) * float(s.get("sfx", 0.8)),
 		"SFX": float(s.get("sfx", 0.8)), "Voice": float(s.get("sfx", 0.8))}
 	for b in BUSES:
@@ -613,16 +639,59 @@ func radio(i: int) -> void:
 		_music.stop()
 	else:
 		_play_track(i)
+		_tuned = true
 
 
-## Choose only between songs. Crossing the threshold or stirring a pot never cuts off a record.
+## What the inn is like just now, for its own music: "storm" (a blizzard or a windy night), "asleep" (every guest is), "busy" (two or
+## more up and about), or "". A record, the radio and the town have none.
+func moment() -> String:
+	var n: Dictionary = GameState.n
+	if not n.get("live", false) or _record or _tuned or radio_off or _in_town():
+		return ""
+	if n.get("event", "") in ["blizzard", "wind"]:
+		return "storm"
+	if _outside():
+		return ""
+	var here := get_tree().get_nodes_in_group("guests").filter(func(x): return x.get("state") in ["sitting", "fed", "asleep"])
+	var up := here.filter(func(x): return x.state != "asleep")
+	if n.get("over", false) or (not here.is_empty() and up.is_empty()):
+		return "asleep"
+	return "busy" if up.size() >= 2 else ""
+
+
+func _in_town() -> bool:
+	var town := get_tree().get_first_node_in_group("music_town") as Node3D
+	var cam := get_viewport().get_camera_3d()
+	return town != null and town.is_visible_in_tree() and cam != null and cam.global_position.distance_to(town.global_position) < 180.0
+
+
+## Eases the music's tone to the moment, and changes the song for one that lasts.
+func _follow(dt: float) -> void:
+	var m := moment()
+	_now_t = _now_t + dt if m == _now else 0.0
+	_now = m
+	var k := 1.0 - exp(-dt / 2.0)
+	_loud = lerpf(_loud, TONES[m][0], k)
+	for i in 6:
+		_tone.set_band_gain_db(i, lerpf(_tone.get_band_gain_db(i), TONES[m][1][i], k))
+	var change: bool = _music.playing and not _record and not _tuned and m != "" and m != _song_for and _now_t > MOMENT_WAIT \
+		and _music.get_playback_position() > SONG_LEAST and not (m in MOMENT_SONGS and track_name() in MOMENT_SONGS[m])
+	_swap = move_toward(_swap, 0.0 if change else 1.0, dt / 4.0)
+	if change and _swap <= 0.0:
+		_music.stop()
+		start_music()
+
+
+## Choose only between songs. Crossing the threshold or stirring a pot never cuts off a song, and nothing cuts off a record.
 func _score_pool() -> Array:
 	var n: Dictionary = GameState.n
 	var hour := NightClock.sky_hour()
-	var town := get_tree().get_first_node_in_group("music_town") as Node3D
 	var cam := get_viewport().get_camera_3d()
-	if town and town.is_visible_in_tree() and cam and cam.global_position.distance_to(town.global_position) < 180.0:
+	if _in_town():
 		return ["Mittens on Main Street", "Red Sled", "Save Me a Seat"]
+	var m := moment()
+	if m != "":
+		return MOMENT_SONGS[m].duplicate()   # start_music takes the last song out
 	if n.get("over", false) or hour >= 26.0:
 		return ["Tucked In Upstairs", "Last Ember"]
 	if _outside():
@@ -643,6 +712,8 @@ func _score_pool() -> Array:
 func start_music() -> void:
 	if _music.playing or radio_off or _quiet > 0.0 or not GameState.n.get("live", false):
 		return
+	_tuned = false
+	_song_for = moment()
 	var choices := _score_pool()
 	choices.erase(track_name())
 	_play_track(_titles.find(choices.pick_random()))
@@ -650,6 +721,7 @@ func start_music() -> void:
 
 func _play_track(i: int) -> void:
 	_record = false
+	_tuned = false
 	_track = posmod(i, _titles.size())
 	var path := record_path(track_name())
 	if not ResourceLoader.exists(path):
@@ -752,6 +824,7 @@ func _details(dt: float, out: bool, storm: float, fire: float, eye: Vector3, inn
 
 func _process(dt: float) -> void:
 	_hush = move_toward(_hush, 1.0 if hush else 0.0, dt * 0.8)
+	_follow(dt)
 	apply_volumes()
 	_update_holds(dt)
 	var n: Dictionary = GameState.n
