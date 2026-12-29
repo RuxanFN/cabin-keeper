@@ -53,13 +53,14 @@ const SEATS_FP := {
 	"pick": {"part": "PickClay", "up": 0.162, "r": 0.0195},      # the miners' pick (mining.gd)
 	"icepick": {"part": "IcePick", "up": 0.118, "r": 0.025},    # Old Halvard's (pond_ice.gd), held the same way
 	"lantern": {"part": "LanternBail", "top": true, "r": 0.0095, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
-	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
 	"wood": {"part": "SplitPiece", "side": true, "pose": "log"},   # one split piece (LogToss.piece); the hand is turned to it below, the wrist straight (Christian, 2026-12-28)
 }
 
 ## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
 const OWN := ["Decor_catbed"]
 
+const LOG_AT := Vector3(-0.12, -0.05, 0.02)   ## a log to split, across you on both palms
+const LOG_R := 0.067
 const SWUNG := ["axe", "pick", "icepick"]
 const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
 const LAMP_THROW := 0.55   ## m its light moves for a lantern swung level
@@ -771,6 +772,11 @@ func _shovel_pose(push: float, dip: float, lift: float, sw: float, twist: float)
 			continue
 		var p: Vector3 = q * (spec.at as Vector3) + sp.position
 		_aim_arm(arm, p, (shoulders[i] as Vector3) - p, q * (spec.along as Vector3), false, ARM_SCALE, null)
+		if not arm.has_meta("joints"):
+			arm.set_meta("joints", FpArm.make(arm))
+		var sh := held.global_transform * (shoulders[i] as Vector3)   # the wrist and elbow bend back to it, so no sleeve ends in view
+		var pole := held.global_basis * Vector3(-0.7 if spec.left else 0.7, -0.7, 0.0)
+		(arm.get_meta("joints") as FpArm).reach(FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE), sh)
 
 
 # ---------------------------------------------------------------- building what you hold (1.0 buildHeld)
@@ -837,10 +843,15 @@ func _build(key: String) -> Node3D:
 			if o == null:
 				return null
 			o.scale = Vector3.ONE * 0.62
-			o.rotation_order = EULER_ORDER_XYZ   # 1.0's rotation.set() is Three.js XYZ order; Godot's default YXZ turned it the wrong way
-			o.rotation = Vector3(0.3, 0.9, 0.25)
-			o.position = Vector3(0.02, -0.05, 0.02)
+			o.rotation = Vector3(0.0, 0.16, 0.05)
+			o.position = LOG_AT
 			g.add_child(o)
+			var specs := []
+			for s: float in [1.0, -1.0]:   # too thick for a fist: it lies on two open palms, the fingers up its far side
+				var d := Vector3(0.30 * s, -0.62, 1.0).normalized()
+				var n := (Vector3.UP - d * d.y).normalized()   # the way the palm faces
+				specs.append({"at": LOG_AT + o.basis.x.normalized() * 0.078 * s - n * (LOG_R + 0.038), "dir": d, "along": o.basis.x.normalized() * s, "palm_up": true, "pose": "cradle", "left": s < 0.0})
+			g.set_meta("arms", specs)
 		"wood":
 			var fw := LogToss.piece()   # one, whatever you carry (Christian, 2026-12-28)
 			fw.name = "Piece"
@@ -1296,8 +1307,8 @@ func _glint(k: float) -> void:
 					edge.emission_enabled = true
 					edge.emission = Color(1.0, 0.86, 0.6)
 					mi.set_surface_override_material(i, edge)
-		held.set_meta("edge", edge)
-	var e: StandardMaterial3D = held.get_meta("edge")
+		held.set_meta("edge", edge if edge else false)   # a null would not be kept
+	var e = held.get_meta("edge")
 	if e:
 		e.emission_energy_multiplier = k * 3.0
 

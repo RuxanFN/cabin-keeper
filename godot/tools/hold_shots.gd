@@ -4,12 +4,15 @@ extends Node
 
 const COLS := 5
 const TILE := Vector2i(576, 324)
-const HELD := ["axe", "pick", "icepick", "shovel", "rod", "lantern", "wood", "log", "broom", "veg", "board", "cup", "guitar", "corndog", "book", "map"]
+const HELD := ["axe", "pick", "icepick", "shovel", "rod", "lantern", "wood", "log", "broom", "veg", "board", "cup", "guitar", "corndog", "book", "map",
+		"ladle", "skillet", "toastfork", "mill"]
+const KITCHEN := ["ladle", "skillet", "toastfork", "mill"]
 
 var dir := ""
 var only: Array = []
 var _tiles: Array[Image] = []
 var _names: Array[String] = []
+var _huds: Array = []
 var player: Node3D
 var hands: Hands
 
@@ -19,13 +22,15 @@ func _ready() -> void:
 	var inn := get_parent().get_node("Inn") as Node3D
 	player = get_tree().get_first_node_in_group("player")
 	hands = player.hands
-	NightClock.hold = 19.0
+	NightClock.hold = 14.0
+	GameState.g["tutDone"] = true   # or the first night keeps the fire out
 	GameState.n["fire"] = 95.0
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if c.layer > 0:
+		if c.layer > 0 and c.visible:
 			c.visible = false
-	for d: Node in get_tree().root.find_children("*", "", true, false):   # they pose the axe and the shovel themselves, every frame
-		if d is Chopping or d.get_script() == PorchSnow:
+			_huds.append(c)
+	for d: Node in get_tree().root.find_children("*", "", true, false):   # they pose the axe and the shovel themselves, or take the pick back
+		if d is Chopping or d is CrystalMine or d.get_script() == PorchSnow:
 			d.process_mode = Node.PROCESS_MODE_DISABLED
 	for who in ["f", "m"]:
 		GameState.g["keeper"] = who
@@ -34,7 +39,10 @@ func _ready() -> void:
 			if only.is_empty() or t in only:
 				player.global_position = inn.to_global(Vector3(1.2, 0.1, 5.2) if t in ["axe", "pick", "icepick", "shovel", "rod", "log"] else Vector3(0.6, 0.1, 1.0))
 				player.rotation.y = PI if t in ["axe", "pick", "icepick", "shovel", "rod", "log"] else 0.0
-				await _hold(t)
+				if t in KITCHEN:
+					await _kitchen(t, inn)
+				else:
+					await _hold(t)
 		_sheet("hold_%s.png" % who)
 	get_tree().quit()
 
@@ -47,7 +55,7 @@ func _give(t: String) -> void:
 	g["icePick"] = "lent" if t == "icepick" else ""
 	g["hasShovel"] = t == "shovel"
 	g["hasRod"] = t == "rod"
-	g["food"] = [t] if t == "corndog" else []
+	g["food"] = [{"id": t, "left": 3}] if t == "corndog" else []
 	g.get_or_add("gifts", {})["guitar"] = t == "guitar"
 	n["lantern"] = t == "lantern"
 	n["wood"] = 3 if t == "wood" else 0
@@ -95,6 +103,53 @@ func _hold(t: String) -> void:
 			await _snap("scoop %.2f" % s, 0.15)
 	hands.axe_pose = {}
 	hands.scoop = {}
+
+
+## At the stove, with the pad up as you play it.
+func _kitchen(t: String, inn: Node3D) -> void:
+	_give("")
+	for c: CanvasLayer in _huds:
+		c.visible = true
+	var cook: Cooking = inn.find_children("*", "Cooking", true, false)[0]
+	var tr: Treats = inn.find_children("*", "Treats", true, false)[0]
+	if t == "ladle":
+		GameState.n.merge({"pot": "cooking", "potDish": "soup", "potCount": 3, "cook": 0.2}, true)
+		player.global_position = inn.to_global(Vector3(0.38, 0.1, -1.4))
+		player.rotation.y = 0.0
+		cook.stir.grab(true)
+		var a := 0.0
+		for i in 5:
+			var secs := 0.0
+			while secs < (1.6 if i == 0 else 0.35):
+				await get_tree().process_frame
+				secs += get_process_delta_time()
+				a += get_process_delta_time() * TAU * 0.8
+				cook.stir.stir.cx = 22.0 * cos(a)
+				cook.stir.stir.cy = 22.0 * sin(a)
+			await _snap("ladle %d" % i, 0.0)
+		cook.stir.stir = {}
+		return
+	var at: Vector3 = {"skillet": Treats.SKILLET_AT, "toastfork": Treats.FORK_AT, "mill": Treats.COFFEE_AT}[t]
+	player.global_position = inn.to_global(Vector3(at.x, 0.1, at.z + 1.0))
+	player.rotation.y = 0.0
+	player.cam.rotation.x = -0.5
+	var p: CozyTreat = CozySkillet.new("pancakes") if t == "skillet" else CozyToast.new("sausage") if t == "toastfork" else CozyCoffee.new()
+	tr.pads.open(p, at, func(_p): pass)
+	await _snap(t, 1.0)
+	for i in 2:
+		if p is CozySkillet:
+			p.tip = Vector2(1.0 - 2.0 * i, 0.5)
+			p.pan = Vector2(CozySkillet.REACH * (1.0 - 2.0 * i), 0)
+		elif p is CozyToast:
+			p.hold_ = 0.8 * i
+			p.ang += 1.5
+		else:
+			p.ang += 2.1
+		await _snap("%s %d" % [t, i], 0.05)
+	tr.pads.close()
+	await get_tree().create_timer(0.4).timeout
+	for c: CanvasLayer in _huds:
+		c.visible = false
 
 
 func _look(_t: String, pitch: float, secs: float) -> void:

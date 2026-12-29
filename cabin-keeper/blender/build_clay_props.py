@@ -1487,12 +1487,12 @@ def chopping_block(p):
 def chopping_board(p):   # three staves, a neck and a round grip with a hole: its top stays flat at .020 (PrepGame.TOP)
     c = p.part('Kitchen_boardClay', 1500); PAL = np.array([rgb(h) for h in (0xC58F56, 0xDBAA6E, 0xBB844C)])
     def d(x, y, z):
-        q = rbox(x, y, z, (0, 0, .010), (.170, .105, .010), .006); g = smin(rbox(x, y, z, (-.215, 0, .010), (.065, .0165, .010), .008), smax(np.hypot(x + .272, y) - .0215, np.abs(z - .010) - .010, .006), .02)
-        s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return smax(smax(smin(q, g, .012), .0080 - np.hypot(x + .274, y), .004), np.abs(z - .010) - .010, .003) + .0014 * (1 - ss(s_, .0004, .0030)) * (np.abs(x) < .17)
+        q = rbox(x, y, z, (0, 0, .010), (.170, .105, .010), .006); g = smin(rbox(x, y, z, (-.238, 0, .010), (.088, .0165, .010), .008), smax(np.hypot(x + .318, y) - .0215, np.abs(z - .010) - .010, .006), .02)
+        s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return smax(smax(smin(q, g, .012), .0080 - np.hypot(x + .320, y), .004), np.abs(z - .010) - .010, .003) + .0014 * (1 - ss(s_, .0004, .0030)) * (np.abs(x) < .17)
     def col(x, y, z):
         i = np.clip(np.floor((y + .105) / .07), 0, 2).astype(int); o = np.where((x < -.172)[:, None], rgb(0xC9955E), PAL[i]); w = .004 * np.sin(x * 22 + i * 2) + .002 * np.sin(x * 55)
         o = mix(o, 0x8E5D34, .45 * ss(np.sin((y + w) * 520 + i * 2), .1, .95)); s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return mix(o, 0x6E4527, .6 * (1 - ss(s_, .0004, .0030)) * (x > -.17))
-    c.P(d, col, (-.296, .172, -.107, .107, -.001, .021))
+    c.P(d, col, (-.342, .172, -.107, .107, -.001, .021))
 @prop('kitchen', 'Kitchen_knife', .0011)
 def kitchen_knife(p):   # on its side
     c = p.part('Knife', 700); steel = lambda x, y, z: mix(lumpy(0xC6CAD2, 0x9BA1AD, .5, 60)(x, y, z), 0xEEF1F4, .8 * ss(-.0125 - y, 0, .003))
