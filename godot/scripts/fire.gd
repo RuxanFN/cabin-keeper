@@ -148,7 +148,7 @@ func _ready() -> void:
 			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, WakeState.FIREBOX), feed))
 	add_child(h)
 	var d := Usable.new()
-	d.position = DOOR_AT + Vector3(0, 0, -0.35)
+	d.position = DOOR_AT   # on the door itself, so neither side of it is behind the wall
 	d.radius = 1.6
 	d.pick_height = 1.0
 	d.pick_radius = 0.8

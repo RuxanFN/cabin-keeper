@@ -18,7 +18,7 @@ func _ready() -> void:
 
 
 func _floor_y(x: float, z: float, y0: float) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, y0 + 2.5, z), Vector3(x, y0 - 3.0, z), 1)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, y0 + 0.6, z), Vector3(x, y0 - 3.0, z), 1)
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position.y if hit else INF
 
@@ -38,6 +38,8 @@ func _try(u: Usable) -> String:
 			if player.test_move(xf, Vector3.ZERO):
 				continue
 			var eye := Vector3(x, fy + 1.62, z)
+			if not Usable.sees(player, eye, p, u.depth):
+				continue   # from behind a wall it rightly offers nothing
 			player.rotation = Vector3(0, atan2(-(p.x - x), -(p.z - z)), 0)
 			player.cam.rotation = Vector3(atan2(p.y - eye.y, Vector2(p.x - x, p.z - z).length()), 0, 0)
 			await get_tree().physics_frame

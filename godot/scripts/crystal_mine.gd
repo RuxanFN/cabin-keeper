@@ -305,7 +305,7 @@ func open() -> void:
 		on.add_child(u)
 		return u
 	var spot := func(key: String) -> Transform3D: return _xf(GEAR.filter(func(P): return P[0] == key)[0])
-	use.call(self, hatch.origin + Vector3.UP * 1.1 - hatch.basis.z.normalized() * 0.75, 2.4, 0.9, func(): return "E: Gems & Geodes", func(_p): open_shop())
+	use.call(self, hatch.origin + Vector3.UP * 1.1 - hatch.basis.z.normalized() * 0.5, 2.4, 0.9, func(): return "E: Gems & Geodes", func(_p): open_shop())
 	use.call(self, spot.call("rack") * Vector3(0, 0.9, 0.1), 2.3, 0.8, func(): return "E: put the pick back" if GameState.g.get("hasPick") else "E: borrow a pick", func(_p): _rack())
 	use.call(self, spot.call("bench") * Vector3(0, 1.0, 0.1), 2.3, 0.9, func(): return "" if pads.active() else _bench_label(), func(_p): _bench())
 	var lift: Usable = use.call(cage, Vector3(0, 1.25, 0), 1.35, 3.0, _lift_label, func(p): ride(p))
