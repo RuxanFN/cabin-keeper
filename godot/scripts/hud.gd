@@ -67,7 +67,7 @@ func _ready() -> void:
 	_shop.theme = PixelUi.theme()
 	_shop.visible = false
 	root.add_child(_shop)
-	_shop.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))
+	_shop.add_child(UiStyle.veil())
 	_shop_page = PixelUi.on_grid(CenterContainer.new())
 	_shop_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shop_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -220,7 +220,7 @@ func _build_shop(_title: String, note: String) -> void:
 	for c in sheet.get_children():
 		sheet.remove_child(c)
 		c.queue_free()
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2(230, 0), 1) as VBoxContainer
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(230, 0), 1, true) as VBoxContainer
 	sheet.add_child(col)
 	var prizes: bool = _items.any(func(i): return i.has("tickets"))
 	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer

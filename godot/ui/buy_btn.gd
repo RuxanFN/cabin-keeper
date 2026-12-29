@@ -1,6 +1,6 @@
 class_name BuyBtn
 extends Button
-## The small plank on a shop or decorate row (ui/pixel_ui.gd). `price` puts a coin before the words.
+## The small button on a shop or decorate row (ui/pixel_ui.gd). `price` puts a coin before the words.
 
 var price := false:
 	set(v):
@@ -13,7 +13,7 @@ var price := false:
 			icon = null
 		queue_redraw()
 
-var dim := false:   ## too dear, but still pressable (it says why): pale wood, dark ink
+var dim := false:   ## too dear, but still pressable (it says why): faint
 	set(v):
 		dim = v
 		theme_type_variation = "PlankDim" if v else "PlankSmall"

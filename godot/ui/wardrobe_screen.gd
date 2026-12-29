@@ -29,7 +29,7 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = PixelUi.theme()
 	add_child(root)
-	root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))
+	root.add_child(UiStyle.veil())
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(cc)
@@ -164,7 +164,7 @@ func _draw_swatch(b: Button, part: String, id: String) -> void:
 	var on: bool = wear[part] == id
 	var lit := on or b.has_focus() or b.is_hovered()
 	if lit:
-		var g := PixelUi.GOLD if on else PixelUi.INK_SOFT
+		var g := PixelUi.GOLD if on else PixelUi.TEXT_SOFT
 		r.call(1, 0, 18, 20, g)
 		r.call(0, 1, 20, 18, g)
 	r.call(3, 2, 14, 16, PixelUi.OUTLINE)

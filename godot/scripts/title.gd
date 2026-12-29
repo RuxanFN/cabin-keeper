@@ -320,7 +320,7 @@ func _build_ui() -> void:
 		row.add_child(pic)
 		var words := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 0) as VBoxContainer
 		words.add_child(PixelUi.label(c[1].to_upper(), "PxText"))
-		words.add_child(PixelUi.label(c[2], "PxHead"))   # all of this page in the pixel font (Kevin, 2026-12-24)
+		words.add_child(PixelUi.label(c[2], "PxBody"))   # all of this page in the pixel font (Kevin, 2026-12-24)
 		row.add_child(words)
 		who.add_child(row)
 	credits.add_child(PixelUi.gap(1))
@@ -579,7 +579,7 @@ func _on_credits() -> void:
 func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "PxCard"
-	PixelUi.fit(b, Vector2(216, 48))   # a Button doesn't size to its children
+	PixelUi.fit(b, Vector2(216, 54), -1, true)   # a Button doesn't size to its children
 	PixelUi.wire(b)
 	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 8) as HBoxContainer
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -661,7 +661,7 @@ func _fit_column() -> void:
 	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
 	for b in _menu:
 		b.fit()
-	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else PixelUi.SIGN_UP + 8.0) * k   # or room for a panel's own sign
+	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else 8.0) * k
 	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
 	var s := _col.get_combined_minimum_size()
 	var at := Vector2(maxf(vp.x * 0.058, 24.0 * k), (vp.y - s.y) * 0.36) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading

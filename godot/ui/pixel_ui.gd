@@ -1,11 +1,11 @@
 class_name PixelUi
 extends RefCounted
-## The 2.0 UI look, wood and paper (docs/superpowers/specs/2026-12-20-pixel-ui-design.md): cream paper framed in snowy logs,
-## nailed plank buttons, and headings lettered on a signboard like the logo. The art is placed by hand in
+## The 2.0 UI look: see-through smoke with cut corners, cream words with a dark edge and gold light on what is picked, like Biscuit's
+## list (scripts/helper_list.gd; Kevin, 2026-12-29: every in-game screen like it, no more paper and planks). The art is placed by hand in
 ## tools/bake_ui_art.py (assets/ui/pixel/*.png), one pixel per art pixel, and scaled up here by `px()`, a whole number, so
 ## pixels are one size on every screen. The boxes and fonts live in one shared Theme (`theme()`) under type variations;
 ## `refresh()` refills it when the window or the text size changes, and open menus follow.
-## Variations: Label PxHead, PxText, PxName, PxBody..., all Silkscreen in ink on paper; Button Plank, PlankSnow,
+## Variations: Label PxHead, PxText, PxName, PxBody..., all Silkscreen; Button Plank,
 ## PlankSmall, PxTab, PxTabOn, PxCard; PanelContainer PxPaper, PxPhoto, PxTag, PxKey.
 
 const PIXEL := "res://assets/fonts/silkscreen-latin-400-normal.woff2"   ## every word in the game but the notebook's and the letters' handwriting (Kevin, 2026-12-25)
@@ -20,8 +20,8 @@ const SNOW := Color("#F7FBFF")
 const SNOW_LO := Color("#C9D6E6")
 const CREAM := Color("#FFF1DC")      # CABIN's letters, and their top two rows
 const CREAM_HI := Color("#FFFBF2")
-const GOLD := Color("#FFC983")       # KEEPER's
-const GOLD_HI := Color("#FFE7A8")
+const GOLD := Color("#E8B96B")       # every accent: picked, active, headings (Kevin, 2026-12-29: soft and buttery, never orange)
+const GOLD_HI := Color("#F6DFAE")
 const LEAF := Color("#3E6B3A")
 const LEAF_HI := Color("#5E8F4A")
 const BERRY := Color("#C8423A")
@@ -30,6 +30,12 @@ const PAPER := Color("#FAECD0")
 const PAPER_LINE := Color("#E8D0A8")
 const INK := Color("#4A2E24")
 const INK_SOFT := Color("#704A34")
+const TEXT := CREAM_HI               # words on the see-through pages, dark-edged like Biscuit's list (helper_list.gd)
+const TEXT_SOFT := Color("#D2C4B0")
+const TEXT_OFF := Color("#AFA393")   # what cannot be pressed or bought
+const EDGE := Color(0.08, 0.05, 0.08, 0.85)
+const DONE := Color("#B4CB9F")       # owned, earned: the sage of a switch that is on (#91AE78), lighter for words
+const RULE := Color(1.0, 0.945, 0.863, 0.3)
 # The logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in cabin-keeper/cabin-logo.svg;
 # C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match). The title's menu and every heading use it.
 const BIG := {
@@ -80,7 +86,8 @@ const BIG := {
 const TEXT_SIZES := ["Normal", "Large", "Largest"]
 const TEXT_K := [1.0, 1.2, 1.4]
 const ART := "res://assets/ui/pixel/%s.png"
-const SIGN_UP := 9     ## art pixels a panel's heading board stands above its top log
+
+const FADE := 9        ## art pixels a list fades over
 
 static var _theme: Theme
 static var _font: FontFile
@@ -110,6 +117,12 @@ static func _text_k() -> float:
 ## Screen pixels per pixel of small Silkscreen text: `px()`, a step or so more with larger text.
 static func text_px() -> int:
 	return roundi(px() * _text_k())
+
+
+## The same on a page: about as much of the screen's height at 1080p, 1440p and 4K as at 720p, where `px()` alone, rounded down, left it small.
+static func page_px() -> int:
+	var win := Vector2((window if window else (Engine.get_main_loop() as SceneTree).root).size)
+	return maxi(text_px(), roundi(minf(win.x / 640.0, win.y / 360.0) * _text_k()))
 
 
 static func theme() -> Theme:
@@ -155,18 +168,21 @@ static func _fill() -> void:
 	_icon_px = p
 	_icons.clear()
 	_art.clear()
-	var tp := text_px()
+	var tp := page_px()
 	var pix := pixel_font()
-	_label_type(t, "PxHead", pix, 8 * tp, INK_SOFT)
-	_label_type(t, "PxText", pix, 8 * tp, INK)
-	_label_type(t, "PxBig", pix, 16 * tp, INK)   # a station's name, a name being typed
-	_label_type(t, "PxName", pix, 8 * tp, INK)
-	_label_type(t, "PxBody", pix, 8 * tp, INK_SOFT)
-	_label_type(t, "PxSay", pix, 8 * tp, INK)   # a spoken line
-	_label_type(t, "PxGoal", pix, 16 * tp, INK)   # the tutorial's goal, big
-	_label_type(t, "PxSayYou", pix, 8 * tp, INK_SOFT)
-	_label_type(t, "PxReply", pix, 8 * tp, INK)
+	_label_type(t, "PxHead", pix, 8 * tp, GOLD)
+	_label_type(t, "PxText", pix, 8 * tp, TEXT)
+	_label_type(t, "PxBig", pix, 16 * tp, TEXT)   # a station's name, a name being typed
+	_label_type(t, "PxName", pix, 8 * tp, TEXT)
+	_label_type(t, "PxBody", pix, 8 * tp, TEXT_SOFT)
+	_label_type(t, "PxSay", pix, 8 * tp, TEXT)   # a spoken line
+	_label_type(t, "PxGoal", pix, 16 * tp, TEXT)   # the tutorial's goal, big
+	_label_type(t, "PxSayYou", pix, 8 * tp, TEXT_SOFT)
+	_label_type(t, "PxReply", pix, 8 * tp, TEXT)
 	_label_type(t, "PxReplyOn", pix, 8 * tp, GOLD_HI)
+	for n in ["PxHead", "PxText", "PxBig", "PxName", "PxBody", "PxSay", "PxGoal", "PxSayYou", "PxReply", "PxReplyOn"]:
+		_edge(t, n)
+	_label_type(t, "PxCap", pix, 8 * tp, INK)   # on a key cap, which stays cream
 	for sub in [["PxSubName", pix, 8 * tp, UiStyle.GOLD], ["PxSub", pix, 8 * tp, UiStyle.CREAM], ["PxSubOwn", pix, 8 * tp, UiStyle.CREAM_2],
 			["PxStation", pix, 16 * tp, UiStyle.CREAM], ["PxSubReply", pix, 8 * tp, UiStyle.CREAM_DIM], ["PxSubReplyOn", pix, 8 * tp, UiStyle.GOLD]]:
 		_label_type(t, sub[0], sub[1], sub[2], sub[3])   # subtitles, on the picture itself (subtitle.gd): a soft dark glow behind the letters
@@ -176,41 +192,40 @@ static func _fill() -> void:
 		t.set_constant("shadow_offset_x", sub[0], 0)
 		t.set_constant("shadow_offset_y", sub[0], p)
 		t.set_constant("shadow_outline_size", sub[0], 7 * p)
-	_panel_type(t, "PxNote", _box("card", 3, 7, 8, 3, Vector4(7, 5, 9, 5)))   # a slip with a folded corner, pinned to the page
-	_panel_type(t, "PxNoteCard", _box("note_card", 3, 7, 8, 4, Vector4(11, 8, 12, 9)))   # a note floating over the scene
-	_panel_type(t, "PxRowOn", _box("row_lit", 8, 5, 9, 5, Vector4(6, 3, 7, 4)))   # picked: lit wood under gold words
+	_panel_type(t, "PxNote", _box("glass_card", 3, 3, 4, 4, Vector4(7, 5, 8, 6)))   # a lighter pane on the page
+	_panel_type(t, "PxNoteCard", _box("glass", 3, 3, 3, 3, Vector4(11, 8, 11, 8)))   # a note floating over the scene
+	_panel_type(t, "PxRowOn", _box("glass_btn_lit", 3, 3, 4, 4, Vector4(6, 3, 7, 4)))   # picked: gold light under gold words
+	_panel_type(t, "PxPop", _box("glass_pop", 3, 3, 3, 3, Vector4(7, 5, 7, 5)))
 	var row := StyleBoxEmpty.new()   # the same room round it, so picking a row moves nothing
 	for s in [[SIDE_LEFT, 6], [SIDE_TOP, 3], [SIDE_RIGHT, 7], [SIDE_BOTTOM, 4]]:
 		row.set_content_margin(s[0], s[1] * p)
 	_panel_type(t, "PxRow", row)
-	_button_type(t, "Plank", "plank", 0, 13, 17)
-	_button_type(t, "PlankB", "plank_b", 0, 13, 17)   # the same board with its grain elsewhere, so a column isn't one plank copied
-	_button_type(t, "PlankC", "plank_c", 0, 13, 17)
-	_button_type(t, "PlankSnow", "plank_snow", 4, 13, 17)
-	_button_type(t, "PlankSmall", "tab", 0, 6, 15)
-	_button_type(t, "PlankDim", "tab", 0, 6, 15)   # too dear, yet pressable: the disabled board until it is picked
+	_button_type(t, "Plank", 13, 17)
+	_button_type(t, "PlankSmall", 6, 15)
+	_button_type(t, "PlankDim", 6, 15)   # too dear, yet pressable: the disabled look until it is picked
 	t.set_stylebox("normal", "PlankDim", t.get_stylebox("disabled", "PlankDim"))
-	t.set_color("font_color", "PlankDim", INK)
-	_button_type(t, "PxTab", "tab", 0, 7, 15)
-	_button_type(t, "PxTabOn", "tab", 0, 7, 15)
+	t.set_color("font_color", "PlankDim", TEXT_OFF)
+	_button_type(t, "PxTab", 7, 15)
+	_button_type(t, "PxTabOn", 7, 15)
 	for s in ["normal", "hover"]:
 		t.set_stylebox(s, "PxTabOn", t.get_stylebox("focus", "PxTabOn"))
 		t.set_color("font_color", "PxTabOn", GOLD_HI)
 		t.set_color("font_hover_color", "PxTabOn", GOLD_HI)
 	t.set_type_variation("PxCard", "Button")
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		t.set_stylebox(s, "PxCard", _box("card" if s == "normal" else "card_lit", 3, 7, 8, 3, Vector4(5, 5, 5, 5)))
+		t.set_stylebox(s, "PxCard", _box("glass_card" if s == "normal" else "glass_btn_lit", 3, 3, 4, 4, Vector4(5, 5, 5, 5)))
 	t.set_type_variation("PxSwatch", "Button")   # drawn by its owner (WardrobeScreen)
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		t.set_stylebox(s, "PxSwatch", StyleBoxEmpty.new())
-	_panel_type(t, "PxPaper", _box("panel", 14, 17, 15, 14, Vector4(20, 21, 21, 18)))
-	_panel_type(t, "PxPaperSign", _box("panel", 14, 17, 15, 14, Vector4(20, 25, 21, 18)))
+	_panel_type(t, "PxPaper", _box("glass", 3, 3, 3, 3, Vector4(14, 12, 14, 12)))
+	_panel_type(t, "PxPaperSign", _box("glass", 3, 3, 3, 3, Vector4(14, 38, 14, 12)))
 	_panel_type(t, "PxPhoto", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))
 	_panel_type(t, "PxKey", _box("key", 3, 2, 3, 5, Vector4(4, 1, 4, 3)))
+	_panel_type(t, "PxField", _box("glass_field", 3, 3, 3, 3, Vector4(4, 1, 4, 3)))
 	_panel_type(t, "PxTag", _box("tag", 2, 2, 2, 2, Vector4(4, 0, 3, 2)))
-	t.set_stylebox("scroll", "VScrollBar", _box("slot", 3, 3, 3, 3, Vector4(3, 0, 4, 0)))
+	t.set_stylebox("scroll", "VScrollBar", _box("glass_slot", 3, 3, 3, 3, Vector4(3, 0, 4, 0)))
 	for s in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		t.set_stylebox(s, "VScrollBar", _box("grip", 2, 12, 2, 4, Vector4(3, 8, 4, 8)))
+		t.set_stylebox(s, "VScrollBar", _box("glass_grip", 2, 4, 2, 4, Vector4(3, 8, 4, 8)))
 	_theme.merge_with(t)
 
 
@@ -221,6 +236,12 @@ static func _label_type(t: Theme, name: String, font: Font, size: int, col: Colo
 	t.set_color("font_color", name, col)
 	t.set_constant("line_spacing", name, 0)
 	_flat(t, name)
+
+
+## The dark edge that keeps words clear of whatever shows through the page.
+static func _edge(t: Theme, name: String) -> void:
+	t.set_color("font_outline_color", name, EDGE)
+	t.set_constant("outline_size", name, 2 * page_px())
 
 
 ## No outline or shadow, whatever a theme further up (ui/theme.tres, the HUD's) gives its labels and buttons.
@@ -234,23 +255,22 @@ static func _panel_type(t: Theme, name: String, box: StyleBox) -> void:
 	t.set_stylebox("panel", name, box)
 
 
-## A plank button from the art `art`, `_lit`, `_down`, `_off`: `top` rows of snow over a board `rows` high, `pad` art pixels either
-## side of the word. `focus` is the picked look. The capitals (5 of Silkscreen's 8 rows) sit in the middle of the board, on
+## A see-through button (art `glass_btn`, `_lit`, `_down`, `_off`) `rows` high, `pad` art pixels either side of the word. `focus` is the picked look. The capitals (5 of Silkscreen's 8 rows) sit in the middle of the board, on
 ## the art's own pixel grid; larger text makes the board taller.
-static func _button_type(t: Theme, name: String, art: String, top: int, pad: int, rows: int) -> void:
+static func _button_type(t: Theme, name: String, pad: int, rows: int) -> void:
 	t.set_type_variation(name, "Button")
 	var p := px()
-	var tp := text_px()
+	var tp := page_px()
 	var font := pixel_font()
 	var cap := 5 * tp
 	var board := maxi(rows, ceili(float(cap) / p) + rows - 5)
-	var base := (top + (board - ceili(float(cap) / p)) / 2) * p + cap   # the letters' foot, from the top
+	var base := ((board - ceili(float(cap) / p)) / 2) * p + cap   # the letters' foot, from the top
 	var above := base - roundi(font.get_ascent(8 * tp))
-	var below := (top + board + 1) * p - above - roundi(font.get_height(8 * tp))
+	var below := (board + 1) * p - above - roundi(font.get_height(8 * tp))
 	var boxes := {}
 	for s in [["normal", ""], ["focus", "_lit"], ["pressed", "_down"], ["disabled", "_off"]]:
 		var dip := p if s[0] == "pressed" else 0   # pushed in: one art pixel lower
-		var sb := _box(art + s[1], 8, top + 5, 9, 5, Vector4(pad, 0, pad + 1, 0))   # the grain stays in the edges: a taller board repeats only bare wood
+		var sb := _box("glass_btn" + s[1], 3, 3, 4, 4, Vector4(pad, 0, pad + 1, 0))
 		sb.content_margin_top = above + dip
 		sb.content_margin_bottom = below - dip
 		boxes[s[0]] = sb
@@ -259,13 +279,14 @@ static func _button_type(t: Theme, name: String, art: String, top: int, pad: int
 	for s in boxes:
 		t.set_stylebox(s, name, boxes[s])
 	t.set_font("font", name, pixel_font())
-	t.set_font_size("font_size", name, 8 * text_px())
+	t.set_font_size("font_size", name, 8 * page_px())
 	t.set_color("font_color", name, CREAM)
 	for c in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		t.set_color(c, name, GOLD_HI)
-	t.set_color("font_disabled_color", name, INK)
+	t.set_color("font_disabled_color", name, TEXT_OFF)
 	t.set_constant("h_separation", name, 3 * px())
 	_flat(t, name)
+	_edge(t, name)
 
 
 ## Silkscreen with hard edges: no smoothing and no hinting, so at 8, 16, 24... px each of its pixels is a whole square.
@@ -317,10 +338,11 @@ static func _snap(c: Control) -> void:
 static func _apply(c: Control) -> void:
 	var f: Array = c.get_meta("px_fit")
 	var p := px()
-	c.custom_minimum_size = Vector2(f[0].x * (text_px() if f[2] else p), f[0].y * p)
+	var wide: float = minf(f[0].x * page_px(), maxf(f[0].x * p, (window if window else (Engine.get_main_loop() as SceneTree).root).size.x - 60.0 * p)) if f[2] else f[0].x * p
+	c.custom_minimum_size = Vector2(wide, f[0].y * p)
 	if f[1] >= 0:
 		for k in ["separation", "h_separation", "v_separation"]:
-			c.add_theme_constant_override(k, f[1] * p)
+			c.add_theme_constant_override(k, f[1] * (page_px() if f[2] else p))
 	if c.has_meta("px_icon"):
 		c.set("icon" if c is Button else "texture", icon(c.get_meta("px_icon")))
 
@@ -331,31 +353,17 @@ static func gap(h: float) -> Control:
 	return fit(g, Vector2(0, h))
 
 
-## A sheet of paper framed in snowy logs. `title` hangs on a board over the top log, in the logo's lettering, with a sprig of
-## holly on its corner. Add one child to it.
+## A see-through page with snow along its top. `title` stands at its head, in the logo's lettering.
+## Add one child to it.
 static func panel(title := "") -> PanelContainer:
 	var p := PanelContainer.new()
 	p.theme = theme()
 	p.theme_type_variation = "PxPaper" if title == "" else "PxPaperSign"
 	if title != "":
 		signboard(p, title)
-		fit(p, Vector2(width(title) + 84, 0))   # wide enough that snow lies on the log either side of its board
-	p.ready.connect(_opened.bind(p))
-	p.visibility_changed.connect(_opened.bind(p))
+		fit(p, Vector2(width(title) * 2 + 40, 0))
+	p.draw.connect(_draw_snow.bind(p))
 	return p
-
-
-## A panel just shown: once it is laid out, a little snow slips off its top log, behind the words.
-static func _opened(p: Control) -> void:
-	var fall := _slip.bind(p.get_instance_id())
-	if p.is_visible_in_tree() and not p.get_tree().process_frame.is_connected(fall):   # ready and shown in one frame
-		p.get_tree().process_frame.connect(fall, CONNECT_ONE_SHOT)
-
-
-static func _slip(id: int) -> void:   # by id: the panel may be gone by the next frame
-	var p := instance_from_id(id) as Control
-	if p and p.is_visible_in_tree() and p.size.x > 0.0:
-		_shed(p, 30, 1.0)
 
 
 ## Rolls the number in `l` (anything with a `text`) from `a` to `b`, `wait` seconds from now. A new roll replaces the last.
@@ -385,7 +393,7 @@ static func on_grid(cc: CenterContainer) -> CenterContainer:
 	return cc
 
 
-## Hangs `title` on a board over the top edge of `p`, in the logo's lettering, a sprig of holly on its corner. Change it later
+## Letters `title` along the top of `p` in the logo's lettering, a line under it like the one on Biscuit's list. Change it later
 ## by setting the "title" meta and redrawing.
 static func signboard(p: Control, title: String) -> void:
 	p.set_meta("title", title)
@@ -395,12 +403,23 @@ static func signboard(p: Control, title: String) -> void:
 
 static func _draw_sign(p: PanelContainer) -> void:
 	var k := px()
-	var title: String = p.get_meta("title")
-	var w := (width(title) + 25) * k
-	var at := Vector2(floorf((p.size.x - w) * 0.5 / k) * k, -SIGN_UP * k)
-	_box("sign", 8, 6, 9, 4, Vector4.ZERO).draw(p.get_canvas_item(), Rect2(at, Vector2(w, 21 * k)))
-	p.draw_texture(letters(title), at + Vector2(12, 9) * k)
-	p.draw_texture(icon("holly"), at + Vector2(-4, 0) * k)
+	var title := ""
+	for ch in String(p.get_meta("title")).to_upper():
+		title += ch if BIG.has(ch) else ""
+	if title.strip_edges() == "":
+		return
+	var id := "sign:" + title
+	if not _icons.has(id):   # kept, for a drawn texture let go of turns white
+		_icons[id] = big_letters(title, CREAM, CREAM_HI, OUTLINE)
+	var word: Texture2D = _icons[id]
+	p.draw_texture(word, Vector2(floorf((p.size.x - word.get_width()) * 0.5 / k), 8) * k)
+	p.draw_rect(Rect2(10 * k, 30 * k, p.size.x - 20 * k, k), RULE)
+
+
+## A thin line of snow along a page's top edge, whole flakes wide: its middle is cut where the right end begins.
+static func _draw_snow(p: PanelContainer) -> void:
+	var k := px()
+	_box("snow_line", 14, 0, 14, 0, Vector4.ZERO).draw(p.get_canvas_item(), Rect2(2 * k, -5 * k, floorf(p.size.x / k) * k - 4 * k, 7 * k))
 
 
 ## How many art pixels wide `text` is in the logo's lettering.
@@ -419,9 +438,10 @@ static func spells(text: String) -> bool:
 	return text != ""
 
 
-## `text` cut into wood: cream, or gold when `lit`, its top two rows brighter, a dark pixel under every stroke.
-static func letters(text: String, lit := false) -> Texture2D:
-	var id := "letters:%s:%s" % [lit, text]
+## `text` in the logo's alphabet: cream, or gold when `lit`, its top two rows brighter, a dark pixel under every stroke.
+## `k` screen pixels to a pixel. With a `rim`, a dark edge all round instead (one art pixel more on each side).
+static func letters(text: String, lit := false, rim := false, k := px()) -> Texture2D:
+	var id := "letters:%s:%s:%d:%s" % [lit, rim, k, text]
 	if not _icons.has(id):
 		var img := Image.create(maxi(1, width(text)), 8, false, Image.FORMAT_RGBA8)
 		var x := 0
@@ -436,8 +456,25 @@ static func letters(text: String, lit := false) -> Texture2D:
 						img.set_pixel(x + c, y, (GOLD_HI if lit else CREAM_HI) if y < 2 else (GOLD if lit else CREAM))
 						img.set_pixel(x + c, y + 1, WOOD_LO)   # the next row paints over it if the stroke goes on
 			x += gw + 1
-		_icons[id] = _scaled(img)
+		_icons[id] = _scaled(_rimmed(img) if rim else img, k)
 	return _icons[id]
+
+
+## `img` with EDGE round every solid pixel of its lettering.
+static func _rimmed(img: Image) -> Image:
+	var out := Image.create(img.get_width() + 2, img.get_height() + 2, false, Image.FORMAT_RGBA8)
+	for pass_ in 2:
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a == 0.0 or c == WOOD_LO:
+					continue
+				if pass_:
+					out.set_pixel(x + 1, y + 1, c)
+				else:
+					for d in 9:
+						out.set_pixel(x + d % 3, y + d / 3, EDGE)
+	return out
 
 
 ## The logo's lettering twice as tall, its corners rounded on the art grid, `hi` on its top half, with an edge of `rim` all round.
@@ -510,7 +547,7 @@ static func stitches(to_right := false, to_edge := false) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.draw.connect(func():
-		var t := icon("stitch")
+		var t := icon("glass_rule")
 		if to_edge:
 			c.draw_texture_rect(t, Rect2(0, 0, c.size.x, t.get_height()), true)
 			return
@@ -522,27 +559,29 @@ static func stitches(to_right := false, to_edge := false) -> Control:
 	return fit(c, Vector2(0, 2))
 
 
-## `scroll` with its list fading into the paper at an edge that hides more of it, instead of cutting a row in half.
+## `scroll` with its list fading out at an edge that hides more of it, instead of cutting a row in half: what the box draws is
+## the mask its list shows through.
 static func faded(scroll: ScrollContainer) -> Control:
 	var box := MarginContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	box.add_child(scroll)
-	var f := Control.new()
-	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(f)
-	f.draw.connect(func():
-		var bar := scroll.get_v_scroll_bar()
-		var t := icon("fade")
-		var h := t.get_height()
-		var w := f.size.x - (bar.size.x if bar.visible else 0.0)
-		if bar.value > 0.0:
-			f.draw_texture_rect(t, Rect2(0, 0, w, h), true)
-		if bar.value < bar.max_value - bar.page - 1.0:
-			f.draw_set_transform(Vector2(0, f.size.y), 0.0, Vector2(1, -1))
-			f.draw_texture_rect(t, Rect2(0, 0, w, h), true))
-	scroll.get_v_scroll_bar().value_changed.connect(func(_v): f.queue_redraw())
-	scroll.get_v_scroll_bar().changed.connect(f.queue_redraw)
-	f.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	var bar := scroll.get_v_scroll_bar()
+	box.draw.connect(func():
+		var p := float(px())
+		var w := box.size.x - (bar.size.x if bar.visible else 0.0)
+		var top := FADE if bar.value > 0.0 else 0
+		var foot := FADE if bar.value < bar.max_value - bar.page - 1.0 else 0
+		for i in FADE:   # in steps one art pixel deep
+			var a := Color(1, 1, 1, (i + 0.5) / FADE)
+			if top:
+				box.draw_rect(Rect2(0, i * p, w, p), a)
+			if foot:
+				box.draw_rect(Rect2(0, box.size.y - (i + 1) * p, w, p), a)
+		box.draw_rect(Rect2(0, top * p, w, box.size.y - (top + foot) * p), Color.WHITE)
+		box.draw_rect(Rect2(w, 0, box.size.x - w, box.size.y), Color.WHITE))
+	bar.value_changed.connect(func(_v): box.queue_redraw())
+	bar.changed.connect(box.queue_redraw)
 	return box
 
 
@@ -556,6 +595,7 @@ class KeyCap extends PanelContainer:
 	const WAYS := ["W", "A", "S", "D"]
 	var cap := ""
 	var at := ""        ## where the player would be (a key of Keys.PAD), "" for where they are
+	var small := false  ## on the HUD, whose words keep their own size
 	var fixed := false  ## the keyboard's key, whatever is in hand
 
 	func _init(text: String, place := "") -> void:
@@ -602,14 +642,17 @@ class KeyCap extends PanelContainer:
 			c.queue_free()
 		if art == "":
 			remove_theme_stylebox_override("panel")
-			add_child(PixelUi.label(word, "PxText", HORIZONTAL_ALIGNMENT_CENTER))
+			var l := PixelUi.label(word, "PxCap", HORIZONTAL_ALIGNMENT_CENTER)
+			if small:
+				l.add_theme_font_size_override("font_size", 8 * PixelUi.text_px())
+			add_child(l)
 		else:
 			add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 			var r := PixelUi.icon_rect(art)
 			add_child(PixelUi.fit(r, Vector2(13, 13)))
 
 
-## What every plank button does: the pointer picks it, it ticks when picked, and pressed it dips and sheds a little snow.
+## What every button does: the pointer picks it, it ticks when picked, and pressed it dips.
 static func wire(b: Button) -> void:
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_entered.connect(func():
@@ -621,40 +664,17 @@ static func wire(b: Button) -> void:
 			Sfx.play("ui_hover", null, 1.0, 1.0, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
 	b.button_down.connect(func():   # a Button draws its focus box over the pressed one
 		if not b.has_theme_stylebox_override("focus"):   # a button that draws itself (MenuWord) has its own, and keeps it
-			b.add_theme_stylebox_override("focus", b.get_theme_stylebox("pressed"))
-		_shed(b))
+			b.add_theme_stylebox_override("focus", b.get_theme_stylebox("pressed")))
 	b.button_up.connect(func():
 		if b.get_theme_stylebox("focus") == b.get_theme_stylebox("pressed"):
 			b.remove_theme_stylebox_override("focus"))
 
 
-## `n` flakes off the top edge of `b`. A panel's fall instead of hopping, and lie under its words.
-static func _shed(b: Control, n := 10, life := 0.6) -> void:
-	var falls := b is PanelContainer
-	var s := b.get_node_or_null("Snow") as CPUParticles2D
-	if s == null:
-		s = CPUParticles2D.new()
-		s.name = "Snow"
-		s.one_shot = true
-		s.emitting = false
-		s.amount = n
-		s.lifetime = life
-		s.explosiveness = 0.9
-		s.local_coords = true   # or the first burst starts at the plank's corner, before the new node's own place counts
-		s.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-		s.direction = Vector2(0, 1 if falls else -1)
-		s.spread = 70.0
-		s.color = SNOW_LO if falls else SNOW   # it shows on cream paper too
-		b.add_child(s, false, Node.INTERNAL_MODE_FRONT if falls else Node.INTERNAL_MODE_DISABLED)   # internal: a panel's first child stays its page
+## Gold light behind a picked row, with its line, as on Biscuit's list.
+static func glow_row(c: Control) -> void:
 	var p := px()
-	s.position = Vector2(b.size.x * 0.5, p)
-	s.emission_rect_extents = Vector2(b.size.x * 0.45, p)
-	s.initial_velocity_min = 12.0 * p
-	s.initial_velocity_max = 30.0 * p
-	s.gravity = Vector2(0, (70.0 if falls else 140.0) * p)
-	s.scale_amount_min = p
-	s.scale_amount_max = p
-	s.restart()
+	c.draw_rect(Rect2(0, 0, c.size.x, c.size.y - p), Color(GOLD, 0.26))
+	c.draw_rect(Rect2(0, c.size.y - p, c.size.x, p), Color(GOLD, 0.8))
 
 
 ## Draws a box from the art in `ci`, `r` in art pixels: for controls that draw themselves.
@@ -671,9 +691,9 @@ static func _image(path: String) -> Image:
 	return img
 
 
-static func _scaled(img: Image) -> ImageTexture:
+static func _scaled(img: Image, k := px()) -> ImageTexture:
 	var i := img.duplicate() as Image
-	i.resize(img.get_width() * px(), img.get_height() * px(), Image.INTERPOLATE_NEAREST)
+	i.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
 	return ImageTexture.create_from_image(i)
 
 

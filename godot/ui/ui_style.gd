@@ -9,7 +9,7 @@ const PIXEL := "res://assets/fonts/silkscreen-latin-400-normal.woff2"
 
 const CREAM := Color("#FFF6E8")
 const CREAM_2 := Color("#F3E3CC")
-const GOLD := Color("#FFD27A")
+const GOLD := Color("#E8B96B")
 const GOLD_PALE := Color("#FFE3A3")
 const AMBER := Color("#FFC98A")
 const CREAM_DIM := Color("#E9DAC6")
@@ -133,6 +133,11 @@ static func wash(center: Vector2, radii: Vector2, c0: Color, c1: Color, c2: Colo
 	m.set_shader_parameter("s2", s2)
 	r.material = m
 	return r
+
+
+## The light shade behind an open page: the scene stays in sight round it and through it.
+static func veil() -> ColorRect:
+	return wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.04, 0.035, 0.07, 0.34), Color(0.04, 0.035, 0.07, 0.28), Color(0.04, 0.035, 0.07, 0.22), 0.55)
 
 
 ## Puts a label in a box of exactly the CSS line height, so Godot's taller font metrics do not push the layout down.

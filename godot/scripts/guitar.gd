@@ -426,14 +426,14 @@ func _build_ui() -> void:
 	_ui.add_child(_page)
 	var sheet := PixelUi.panel()
 	_page.add_child(sheet)
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2(300, 0), 3)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(300, 0), 3, true)
 	sheet.add_child(col)
 	var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 8)
 	col.add_child(row)
-	_dial = PixelUi.fit(Control.new(), Vector2(150, 92))
+	_dial = Control.new()   # sized by _show
 	_dial.draw.connect(_draw_dial)
 	row.add_child(_dial)
-	var words := PixelUi.fit(VBoxContainer.new(), Vector2(140, 0), 3)
+	var words := PixelUi.fit(VBoxContainer.new(), Vector2(140, 0), 3, true)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(words)
 	_title = PixelUi.label("", "PxName")
@@ -458,7 +458,14 @@ func _show() -> void:
 		_next.text = "%s  %d / %d" % [spoken(tune[step * 2]), bars, tune[step * 2 + 1]]
 		var ahead := range(step + 1, mini(step + 4, tune.size() / 2)).map(func(i: int) -> String: return spoken(tune[i * 2]))
 		_line.text = "Then " + ", ".join(ahead) if ahead else "Last one"
+	_dial.custom_minimum_size = Vector2(150, 92) * _dial_px()
 	_dial.queue_redraw()
+
+
+## The chart as large as the words beside it, where the screen has the height.
+static func _dial_px() -> int:
+	var k := PixelUi.page_px()
+	return k if PixelUi.window == null and (Engine.get_main_loop() as SceneTree).root.size.y / k >= 330 else PixelUi.px()
 
 
 ## A chord's name as written: Silkscreen has no small letters, and Em must not read as E M.
@@ -468,32 +475,35 @@ static func spoken(c: String) -> String:
 
 ## Six chords round a chart of the one you hold: strings upright, low E on the left, a dot for each finger.
 func _draw_dial() -> void:
-	var p := float(PixelUi.px())
+	var p := float(_dial_px())
 	var font := PixelUi.pixel_font()
 	var want: String = SONGS[song][1][step * 2] if song >= 0 else ""
 	var write := func(t: String, at: Vector2, c: Color) -> void:   # centred on `at`
 		var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p)).x
-		_dial.draw_string(font, Vector2(roundf((at.x * p - w / 2.0) / p) * p, (at.y + 3.0) * p), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p), c)
+		var foot := Vector2(roundf((at.x * p - w / 2.0) / p) * p, (at.y + 3.0) * p)
+		_dial.draw_string_outline(font, foot, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p), int(2 * p), PixelUi.EDGE)
+		_dial.draw_string(font, foot, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * p), c)
 	for i in 6:   # clockwise from the top left, as they are numbered
 		var c: String = WHEELS[wheel][i]
 		var at := [Vector2(24, 14), Vector2(75, 7), Vector2(126, 14), Vector2(126, 74), Vector2(75, 84), Vector2(24, 74)][i] as Vector2
 		var r := Rect2((at - Vector2(23, 7)) * p, Vector2(46, 14) * p)
-		_dial.draw_rect(r, PixelUi.OUTLINE)
-		_dial.draw_rect(r.grow(-p), PixelUi.GOLD if c == chord else PixelUi.LEAF_HI if c == want else PixelUi.PAPER_LINE)
-		write.call("%d %s" % [i + 1, spoken(c)], at, PixelUi.INK)
+		var on := PixelUi.GOLD if c == chord else PixelUi.DONE if c == want else PixelUi.CREAM
+		_dial.draw_rect(Rect2(r.position, r.size - Vector2(0, p)), Color(on, 0.10 if on == PixelUi.CREAM else 0.33))
+		_dial.draw_rect(Rect2(r.position.x, r.end.y - p, r.size.x, p), Color(on, 0.36 if on == PixelUi.CREAM else 0.9))
+		write.call("%d %s" % [i + 1, spoken(c)], at, PixelUi.TEXT)
 	var f := frets(chord)
 	var o := Vector2(60, 26)
 	var top := maxi(1, f.max() - 3)   # the chart's first fret
 	for i in 5:
-		_dial.draw_rect(Rect2((o + Vector2(0, i * 10)) * p, Vector2(31, 2 if i == 0 and top == 1 else 1) * p), PixelUi.INK)
+		_dial.draw_rect(Rect2((o + Vector2(0, i * 10)) * p, Vector2(31, 2 if i == 0 and top == 1 else 1) * p), PixelUi.TEXT)
 	for s in 6:
-		_dial.draw_rect(Rect2((o + Vector2(s * 6, 0)) * p, Vector2(1, 41) * p), PixelUi.INK_SOFT)
+		_dial.draw_rect(Rect2((o + Vector2(s * 6, 0)) * p, Vector2(1, 41) * p), PixelUi.TEXT_SOFT)
 		if f[s] > 0:
 			_dial.draw_rect(Rect2((o + Vector2(s * 6 - 2, (f[s] - top) * 10 + 3)) * p, Vector2(5, 5) * p), PixelUi.BERRY)
 		else:
-			write.call("x" if f[s] < 0 else "o", o + Vector2(s * 6 + 1, -5), PixelUi.INK_SOFT)
+			write.call("x" if f[s] < 0 else "o", o + Vector2(s * 6 + 1, -5), PixelUi.TEXT_SOFT)
 	if top > 1:
-		write.call(str(top), o + Vector2(-7, 5), PixelUi.INK_SOFT)
+		write.call(str(top), o + Vector2(-7, 5), PixelUi.TEXT_SOFT)
 
 
 # ---------------------------------------------------------------- `-- --check`, part "guitar"

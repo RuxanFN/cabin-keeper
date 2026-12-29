@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends VBoxContainer
-## The settings, shared by the title and the pause menu: what goes inside the paper panel under "Settings" (ui/pixel_ui.gd). Four
+## The settings, shared by the title and the pause menu: what goes inside the panel under "Settings" (ui/pixel_ui.gd). Four
 ## tabs (Audio, Graphics, Controls, Keys), sliders with a log-slice knob, switches, the key list, "Replay tutorial" and Back.
 ## Values read and write `GameState.settings`, saved when the panel closes. Text size is 2.0's own (`PixelUi.TEXT_SIZES`).
 
@@ -360,8 +360,8 @@ func _hook_row(holder: Control, ctl: Control) -> void:
 	ctl.focus_mode = Control.FOCUS_ALL
 	ctl.focus_entered.connect(func(): _select(holder))
 	holder.draw.connect(func():
-		if _sel >= 0 and _sel < _rows.size() and _rows[_sel] == holder:   # the picked row lies on a darker strip
-			holder.draw_rect(Rect2(Vector2.ZERO, holder.size), PixelUi.PAPER_LINE))
+		if _sel >= 0 and _sel < _rows.size() and _rows[_sel] == holder:   # gold light on the picked row
+			PixelUi.glow_row(holder))
 
 
 func _select(h: Control) -> void:
@@ -418,7 +418,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## A groove in the wood filled with gold up to the value, and a slice of a small log for a knob.
+## A trough filled with gold up to the value, and a small knob.
 class TSlider extends Control:
 	signal changed(v)
 	var min_v := 0.0
@@ -472,7 +472,7 @@ class TSlider extends Control:
 	func _draw() -> void:
 		var w := size.x / PixelUi.px()
 		var x := roundf((w - 9.0) * _p())
-		PixelUi.draw_art(self, "groove", Rect2(0, 3, w, 6), 2, 2, 2, 2)
+		PixelUi.draw_art(self, "glass_groove", Rect2(0, 3, w, 6), 2, 2, 2, 2)
 		if x >= 1.0:
 			PixelUi.draw_art(self, "groove_fill", Rect2(0, 3, x + 4, 6), 2, 2, 2, 2)
 		draw_texture(PixelUi.icon("knob_lit" if has_focus() else "knob"), Vector2(x, 1) * PixelUi.px())

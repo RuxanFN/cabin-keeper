@@ -1,6 +1,6 @@
 class_name MorningScreen
 extends CanvasLayer
-## 1.0's #morningScreen: the inn ledger after a night, over the dawn from the porch. A paper page in a log frame
+## 1.0's #morningScreen: the inn ledger after a night, over the dawn from the porch. A see-through page
 ## (ui/pixel_ui.gd), its heading on the board, in two columns. Left: the night's date, a ruled row per guest (the bowl they
 ## had, their name, pixel stars and the tip, what happened in a tooltip) and the purse at its foot. Right: notes, news and
 ## tomorrow's weather. The columns scroll when the night is long. `show_tally(MorningTally.run(...))` fills it; the buttons
@@ -38,7 +38,7 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.theme = PixelUi.theme()
 	add_child(_root)
-	_root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
+	_root.add_child(UiStyle.veil())
 	_center = CenterContainer.new()
 	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,25 +76,24 @@ func _page(title: String, date: String) -> void:
 	_col.minimum_size_changed.connect(_fit_columns.call_deferred)
 
 
-## A fold in the paper between the two columns.
+## A line between the two columns.
 func _gutter() -> Control:
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func():
 		var k := PixelUi.px()
 		var x := floorf(c.size.x * 0.5 / k) * k
-		c.draw_rect(Rect2(x - k, 0, k, c.size.y), PixelUi.PAPER_LINE)
-		c.draw_rect(Rect2(x, 0, k, c.size.y), Color(PixelUi.INK_SOFT, 0.35)))
+		c.draw_rect(Rect2(x, 0, k, c.size.y), PixelUi.RULE))
 	c.resized.connect(c.queue_redraw)
 	return PixelUi.fit(c, Vector2(15, 0))
 
 
-## As tall as the columns, as far as the window lets the page grow: a short night has no empty paper, a long one scrolls.
+## As tall as the columns, as far as the window lets the page grow: a short night has no empty page, a long one scrolls.
 func _fit_columns() -> void:
 	if not is_instance_valid(_both):
 		return
 	var rest := (_col.get_parent() as Control).get_combined_minimum_size().y - _scroll.custom_minimum_size.y   # all but the columns
-	var room := _root.size.y - rest - (2 * MARGIN + PixelUi.SIGN_UP) * PixelUi.px()
+	var room := _root.size.y - rest - 2 * MARGIN * PixelUi.px()
 	_scroll.custom_minimum_size.y = maxf(0.0, minf(_both.get_combined_minimum_size().y, room))
 
 
@@ -111,15 +110,15 @@ func _icon(name: String, art: int) -> TextureRect:
 	return PixelUi.fit(r, Vector2(art, art)) as TextureRect
 
 
-## A ruled line across a column in the paper's line colour; `double` for the rule under the column heads and over the purse.
+## A ruled line across a column in the line colour; `double` for the rule under the column heads and over the purse.
 func _rule(double := false) -> Control:
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func():
 		var k := PixelUi.px()
-		c.draw_rect(Rect2(0, 0, c.size.x, k), PixelUi.PAPER_LINE.darkened(0.08))
+		c.draw_rect(Rect2(0, 0, c.size.x, k), PixelUi.RULE)
 		if double:
-			c.draw_rect(Rect2(0, 2 * k, c.size.x, k), PixelUi.PAPER_LINE.darkened(0.08)))
+			c.draw_rect(Rect2(0, 2 * k, c.size.x, k), PixelUi.RULE))
 	return PixelUi.fit(c, Vector2(0, 3 if double else 1))
 
 
@@ -168,7 +167,7 @@ func _ledger_row(r: Dictionary) -> void:
 		tip.add_child(_icon("coin_small", 7))
 	var t := PixelUi.label("0" if none else "+%d" % r.tip, "PxText", HORIZONTAL_ALIGNMENT_RIGHT)
 	PixelUi.fit(t, Vector2(20, 0))   # room for "+99": every coin stands in one column
-	t.add_theme_color_override("font_color", PixelUi.INK_SOFT if none else PixelUi.LEAF)
+	t.add_theme_color_override("font_color", PixelUi.TEXT_SOFT if none else PixelUi.DONE)
 	tip.add_child(t)
 	_left.add_child(PixelUi.gap(2))
 	_left.add_child(_cols(who, stars, tip))
@@ -244,7 +243,7 @@ func _purse(items: Array, wait := 0.0) -> void:
 func _button(text: String, handler: Callable) -> Button:
 	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text)
 	b.pressed.connect(handler)
-	b.size_flags_vertical = Control.SIZE_SHRINK_END   # the snowy plank is taller: both boards stand on one line
+	b.size_flags_vertical = Control.SIZE_SHRINK_END   # a lettered button is taller: both stand on one line
 	if buttons.is_empty():
 		_col.add_child(PixelUi.gap(1))
 		var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer

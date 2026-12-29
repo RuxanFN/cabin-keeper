@@ -123,6 +123,8 @@ static func column(sep: int) -> VBoxContainer:
 ## A key cap, as in the menus.
 static func key(t: String) -> PanelContainer:
 	var k := PixelUi.key(t)
+	k.small = true
+	k.paint()
 	k.theme = PixelUi.theme()
 	return k
 
@@ -144,14 +146,14 @@ static func bar(ci: CanvasItem, r: Rect2, f: float, color: Color) -> void:
 	_fill(ci, inner, f, color)
 
 
-## A big meter, 13 art pixels high: a hollowed log with snow lying on it (`hud_bar`, tools/bake_ui_art.py) and the fill inside.
+## A big meter, 13 art pixels high: a see-through trough (`glass_bar`, tools/bake_ui_art.py) and the fill inside.
 static func log_bar(ci: CanvasItem, width: float, f: float, color: Color) -> void:
 	var p := float(PixelUi.px())
 	var w := floorf(width / p) * p
-	PixelUi.draw_art(ci, "hud_bar", Rect2(0, 0, w / p, 13), 16, 12, 16, 1)
+	PixelUi.draw_art(ci, "glass_bar", Rect2(0, 0, w / p, 13), 6, 11, 6, 1)
 	var inner := Rect2(5 * p, 5 * p, w - 10 * p, 5 * p)
-	for q in [0.25, 0.5, 0.75]:   # quarter marks cut in the hollow
-		ci.draw_rect(Rect2(inner.position + Vector2(roundf(inner.size.x * q / p) * p, 3 * p), Vector2(p, 2 * p)), Color("#744A31"))
+	for q in [0.25, 0.5, 0.75]:   # quarter marks
+		ci.draw_rect(Rect2(inner.position + Vector2(roundf(inner.size.x * q / p) * p, 3 * p), Vector2(p, 2 * p)), PixelUi.RULE)
 	_fill(ci, inner, f, color)
 
 

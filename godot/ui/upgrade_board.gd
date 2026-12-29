@@ -2,7 +2,7 @@ class_name UpgradeBoard
 extends CanvasLayer
 ## 1.0's general store panel ("Fix up the inn", B in the inn): every upgrade in `UpgradesData.UPGRADES` under its category,
 ## name, wording and price, "Owned" once bought, "Needs ..." while its `need` is missing, the peddler's marked-down price
-## first. A paper panel with an icon on every row (ui/pixel_ui.gd; icons from tools/bake_shop_icons.py). Buying takes the coins, sets
+## first. A see-through panel with an icon on every row (ui/pixel_ui.gd; icons from tools/bake_shop_icons.py). Buying takes the coins, sets
 ## `g.up[id] = 1` (1.0's `G.up`), makes a recipe upgrade the current recipe, saves and re-dresses the inn (`InnDress.refresh`).
 ## The Decorate row opens ui/decor_screen.gd (port PR 19). Not here yet: the supply crate (mail PR).
 
@@ -28,14 +28,14 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.theme = PixelUi.theme()
 	add_child(_root)
-	_root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
+	_root.add_child(UiStyle.veil())
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(cc)
 	var sheet := PixelUi.panel("Fix up the inn")
 	cc.add_child(sheet)
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2(330, 0), 3) as VBoxContainer
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(330, 0), 3, true) as VBoxContainer
 	sheet.add_child(col)
 	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
 	var l1 := PixelUi.label("Upgrades stay for good.", "PxBody")
@@ -85,7 +85,7 @@ static func item(nm: String, desc: String, btn: Button, owned := false, icon := 
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var n := PixelUi.label(nm, "PxName")
 	if owned:
-		n.add_theme_color_override("font_color", PixelUi.LEAF)
+		n.add_theme_color_override("font_color", PixelUi.DONE)
 	text.add_child(n)
 	if desc != "":
 		var d := PixelUi.label(desc, "PxBody")
@@ -109,6 +109,7 @@ func open() -> void:
 	GameState.g.learned["shopOpened"] = true   # 1.0 lesson flag
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	visible = true
+	PixelUi.fit(_scroll, Vector2(0, clampi(int(get_viewport().get_visible_rect().size.y) / PixelUi.px() - 150, 196, 300)))   # more rows on a taller screen
 	_coins.text = ""   # a fresh purse: only what is spent in here rolls
 	_build()
 

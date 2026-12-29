@@ -1,5 +1,7 @@
 # Pixel-art UI: wood and paper
 
+> **The look was replaced on 2026-12-29 (Kevin):** see-through panels like Biscuit's list, not paper and planks. See "See-through UI" in `godot/README.md`. The layout and pixel-grid rules below still hold.
+
 Kevin's pick, 2026-12-20. Godot 2.0 only. Mockup: `godot/screenshots/pixel_ui/mockup.png` (right column; left is the rejected look).
 
 ## Why

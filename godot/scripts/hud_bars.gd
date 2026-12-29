@@ -56,6 +56,7 @@ func _build() -> void:
 		row.add_child(col)
 		var top := PixelHud.row(4)
 		col.add_child(top)
+		top.add_child(Control.new())   # only its gap: the word starts where the trough does
 		var word := PixelHud.text("")
 		word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(word)
