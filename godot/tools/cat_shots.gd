@@ -68,11 +68,6 @@ func _ready() -> void:
 	GameState.n.fire = 80.0
 	GameState.n.erase("catFind")
 	GameState.n.catFindAt = INF
-	var tune := OS.get_environment("PERCH").split_floats(",", false)
-	if tune.size() == 5:
-		Cat.PERCH_AT = Vector3(tune[0], tune[1], tune[2])
-		Cat.PERCH_TURN = tune[3]
-		Cat.PERCH_SCALE = tune[4]
 	for s in SHOTS:
 		if OS.get_environment("CAT_ONLY") != "" and not s[0].contains(OS.get_environment("CAT_ONLY")):   # just some of them: CAT_ONLY=carried
 			continue
