@@ -47,6 +47,7 @@ const LENGTH := 3.0                                           ## m of one SkiFen
 var models: Node
 var lift := SkiLift.new()
 var run := SkiRun.new()                ## skiing down (ski_run.gd)
+var people := SkiPeople.new()         ## who is about (ski_people.gd)
 var gate: Transform3D
 var deck: Transform3D
 var bench: Transform3D
@@ -268,7 +269,9 @@ func _lot(lib: Node, halls: Node, yard: Node, side: Node, high: Callable, sc: Ro
 		sc._take(xf.origin.x, xf.origin.z, 2.0)
 		if q[0] == "Booth":
 			_hatch = _put(yard.get_node("BoothHatch"), xf * Transform3D(Basis(), HATCH), false)
-			_light(xf * Vector3(0, 1.9, 0.3), 0.9, 5.0)
+			_light(xf * Vector3(0.2, 1.72, 0.86), 0.9, 5.0)   # in the hatch, on the face of whoever looks out
+			people.build(self, xf)
+			add_child(people)
 	_snowman = _boxed(ways.find_child("NoColYard_snowman", true, false), Transform3D(Basis(Vector3.UP, SNOWMAN.z), Vector3(SNOWMAN.x, y, SNOWMAN.y)))
 	ways.free()
 	gear.free()
@@ -436,6 +439,18 @@ func _stand_lamps() -> void:
 			b.collision_layer = 1 if lit() else 0
 
 
+## Just bought: up they go one after another, from the lodge to the top.
+func raise_lamps() -> void:
+	for i in slope_lamps.size():
+		var l := slope_lamps[-1 - i]
+		create_tween().tween_callback(func() -> void:
+			l.node.visible = true
+			Sfx.play("ski_clunk", l.node.global_position + Vector3.UP, 1.0, 0.8 + 0.04 * i)
+			if i == slope_lamps.size() - 1:
+				_stand_lamps()
+				Sfx.play("upgrade_fit")).set_delay(0.5 + 0.4 * i)
+
+
 func _at(p: Vector2, high: Callable) -> Vector3:
 	return Vector3(p.x, high.call(p.x, p.y), p.y)
 
@@ -579,6 +594,7 @@ func open() -> void:
 	_use("up", lift._mark(0.0).origin + Vector3.UP * 1.0, 1.3, _board_says, func() -> void: _board(false))
 	_use("down", lift._mark(lift.line.down_s()).origin + Vector3.UP * 1.0, 1.5, _board_says, func() -> void: _board(true))
 	run.open()
+	people.road = get_parent()
 	reset()
 
 
@@ -600,6 +616,7 @@ func _use(key: String, at: Vector3, r: float, says: Callable, act: Callable) -> 
 ## Everything as the save has it.
 func reset() -> void:
 	var b := book()
+	people.reset()
 	_shown = b
 	_begun = -1.0
 	_fresh = false

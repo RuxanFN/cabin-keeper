@@ -20,6 +20,7 @@ const PAR := 22.0            ## s: the clock's star
 const HAT := 5.0             ## s under it: the hat
 const STAR := 3              ## coins
 const EYE := 1.5
+const POLE := 1.16           ## m from a pole's grip to its tip
 const ARM_K := 0.92          ## the first-person sleeve and mitten, as in the car
 const GRIP_R := 0.0145   ## m: the pole's grip where the mitten closes (build_skihill.py `pole`)
 const WRIST := 0.5       ## how far the wrist bends, so the forearm points at the elbow though the pole trails (0 square to the pole)
@@ -126,6 +127,13 @@ static func along(l: float, off := 0.0) -> Vector2:
 static func reach(l: float) -> float:
 	var end := _far[-1] - RUNOUT
 	return minf(lerpf(1.4, SIDE, smoothstep(0.0, 16.0, l)), lerpf(SIDE, 3.9, smoothstep(end - 24.0, end - 3.0, l)))
+
+
+## A lent ski or pole for someone else.
+func pair(kind: String, under: Node3D) -> Node3D:
+	var n := (_lent[0 if kind == "Ski" else 1] as Node3D).duplicate() as Node3D
+	under.add_child(n)
+	return n
 
 
 ## The snow's top there, with the jumps on it.
@@ -736,5 +744,6 @@ static func win(n: int, t: float, by_night := false) -> Array:
 				var mine: Array = GameState.g.get("wardrobe", [])
 				mine.append("hat:ski")
 				GameState.g["wardrobe"] = mine
-	(Engine.get_main_loop() as SceneTree).call_group("ski_poster", "show")
+	for q in out:   # the poster and the trophy stand in the inn from now on (inn_dress.gd)
+		(Engine.get_main_loop() as SceneTree).call_group("ski_" + q, "show")
 	return out
