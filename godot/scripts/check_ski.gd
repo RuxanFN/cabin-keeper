@@ -413,6 +413,18 @@ static func _broken(road: Node3D, player: CharacterBody3D) -> String:
 		if hill.lift.whole() != (miss != "" and miss != "chair"):
 			return "with the %s missing every chair on the cable is %s" % [miss, hill.lift.whole()]
 		hill.pull()
+		if miss == "":   # the chair that fell lies on the snow, not in it
+			var body := hill.lift.chairs[0].node as MeshInstance3D
+			var low := INF
+			var high := -INF
+			for v: Vector3 in body.mesh.get_faces():
+				var q := body.global_transform * v
+				var over := q.y - _ground(road, q.x, q.z) if int(v.x * 1000.0) % 40 == 0 else NAN   # a few of them will do
+				if not is_nan(over):
+					low = minf(low, over)
+					high = maxf(high, over)
+			if low < -0.3 or low > 0.02 or high < 0.5:
+				return "the fallen chair lies from %.2f to %.2f m over the snow" % [low, high]
 		if SkiHill.book().runs or hill.lift.speed != 0.0:
 			return "the lift starts with the %s missing" % (miss if miss != "" else "belt, gear, key and a chair")
 		var says := hill.wrong()
@@ -522,6 +534,16 @@ static func _one_ride(road: Node3D, player: CharacterBody3D, down: bool, turn: S
 			for w in L.towers():
 				if Vector2(q.x - w.origin.x, q.z - w.origin.z).length() < 0.36 + 0.3:
 					return "the seat swings into a tower at %.0v" % w.origin
+		var box := PhysicsShapeQueryParameters3D.new()
+		box.shape = BoxShape3D.new()
+		box.shape.size = Vector3(1.3, 0.9, 0.5)
+		box.transform = n.global_transform * Transform3D(Basis(), Vector3(0, -1.85, 0.05))
+		box.collision_mask = 1
+		box.exclude = _land_bodies(road) + [player.get_rid()]
+		for hit in road.get_world_3d().direct_space_state.intersect_shape(box, 4):
+			if String(hit.collider.name).begins_with("FenceWall"):   # its rails end a metre lower
+				continue
+			return "the chair runs into %s at %.0v" % [hit.collider.get_path(), n.global_position]
 		if player.global_position.distance_to(n.global_position) > 3.5:
 			return "the keeper is %.1f m from the chair" % player.global_position.distance_to(n.global_position)
 	for key in ["forward", "back", "left", "right"]:

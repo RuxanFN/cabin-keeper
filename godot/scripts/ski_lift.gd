@@ -279,7 +279,7 @@ func _sit(p: CharacterBody3D, i: int) -> void:
 	c.swing.knock(0.9)
 	_sitter = KeeperBody.new(p)
 	n.add_child(_sitter)
-	_sitter.transform = Transform3D(Basis(Vector3.UP, PI), SEAT + Vector3(0, 0.02 - 0.64, -0.02))
+	_sitter.transform = Transform3D(Basis(Vector3.UP, PI), SEAT + Vector3(0, 0.12 - 0.64, 0.02))
 	LookoutBench.pose_seated(_sitter, 0.46, -0.42)
 	Sfx.play("creak_small", n.global_position, 0.7)
 	if not hud_said:

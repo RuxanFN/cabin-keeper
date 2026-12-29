@@ -39,7 +39,7 @@ const FIRE_PIT := Vector3(-111.5, 139.5, 1.2)
 const STRINGS := [Vector3(-115.8, 147.0, -0.75), Vector3(-99.8, 142.6, 1.15), Vector3(-110.5, 165.5, 0.45)]
 const SNOWMAN := Vector3(-101.4, 157.0, 2.4)
 const HATCH := Vector3(0, 1.78, 0.96)                         ## in the booth's own space
-const FELL := Transform3D(Basis(Vector3(0.80, 0.18, -0.57), Vector3(-0.36, 0.91, -0.21), Vector3(0.48, 0.38, 0.79)), Vector3(6.2, 0, -5.2))   ## where the fallen chair lies, in the lift's frame
+const FELL := Transform3D(Basis(Vector3(0.7335, 0.0242, -0.6793), Vector3(-0.6638, 0.2407, -0.7082), Vector3(0.1464, 0.9703, 0.1926)), Vector3(5.1, 0.72, -6.3))   ## where the fallen chair lies on its back, in the lift's frame
 const LENGTH := 3.0                                           ## m of one SkiFence
 
 var models: Node
@@ -303,6 +303,10 @@ func _top(lib: Node, halls: Node, side: Node, line: SkiLine, high: Callable) -> 
 	_put(halls.get_node("StartGate"), gate, false)
 	for p: Vector2 in [a, b]:
 		lift._post(_at(p, high), 0.08, 2.4)
+	for p: Vector2 in [SkiLine.put(Vector2(166, 1.6)), b + over * 1.0]:   # it is dark up there before the lift stops
+		var lamp := Transform3D(line.frame, _at(p, high))
+		_boxed(side.find_child("Road_lantern", false, false), lamp)
+		_light(lamp * Vector3(0, 1.9, 0.3), 1.6, 9.0)
 	var d := SkiLine.put(SkiLine.DECK)
 	var lake: Vector2 = Vector2(80, 166) - d
 	var out := (lake.normalized() + (d - SkiLine.TOP).normalized() * 0.8).normalized()   # half to the lake, half straight out over the drop
@@ -394,6 +398,7 @@ func _fence(pts: Array, halls: Node, high: Callable, free := true) -> void:
 ## Upright boxes from each point to the next, 2.2 m over the higher one.
 func _wall(feet: PackedVector3Array) -> void:
 	var body := StaticBody3D.new()
+	body.name = "FenceWall"
 	for i in feet.size() - 1:
 		var a := feet[i]
 		var b := feet[i + 1]
@@ -404,7 +409,7 @@ func _wall(feet: PackedVector3Array) -> void:
 		cs.shape = box
 		cs.transform = Transform3D(Basis(Vector3.UP, atan2(flat.x, flat.z)), (a + b) / 2.0 + Vector3.UP * 0.6)
 		body.add_child(cs)
-	add_child(body)
+	add_child(body, true)
 
 
 ## Pines in rings round the lot and in stands either side of the run, off everything that is there.
@@ -475,7 +480,7 @@ func open() -> void:
 	_use("motor", Transform3D(lift.line.frame, lift.line.foot) * Vector3(0, 1.0, 0.6), 2.1, _motor_says, fit)
 	_use("lever", lever.position + Vector3.UP * 0.9, 1.7, _lever_says, pull)
 	_use("map", find_child("MapSheet", true, false).position, 2.4, func() -> String: return "E: read the trail map", read)
-	_use("chair", _lain().origin + Vector3.UP * 0.5, 2.6, func() -> String: return "" if lift.chairs[0].on else "E: hang the chair back up", hang)
+	_use("chair", _lain() * Vector3(0, -1.5, 0) + Vector3.UP * 0.4, 2.6, func() -> String: return "" if lift.chairs[0].on else "E: hang the chair back up", hang)
 	_use("up", lift._mark(0.0).origin + Vector3.UP * 1.0, 1.3, _board_says, func() -> void: _board(false))
 	_use("down", lift._mark(lift.line.down_s()).origin + Vector3.UP * 1.0, 1.5, _board_says, func() -> void: _board(true))
 	reset()
@@ -535,8 +540,7 @@ func _alive(on: bool) -> void:
 
 
 func _lain() -> Transform3D:
-	var xf := Transform3D(lift.line.frame, lift.line.foot) * FELL
-	return xf.translated(Vector3.UP * 0.42)
+	return Transform3D(lift.line.frame, lift.line.foot) * FELL
 
 
 ## Should it run now? After the first start it does whatever the hour, until you have seen enough and gone.

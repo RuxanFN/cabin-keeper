@@ -380,6 +380,13 @@ func run() -> void:
 		await _life_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-ski" in OS.get_cmdline_user_args():
+		var ski: Node = load("res://tools/qa_ski.gd").new()
+		ski.dir = dir
+		add_child(ski)
+		await ski.run(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-air" in OS.get_cmdline_user_args():
 		await _air_views(w, cam)
 		get_tree().quit(0)

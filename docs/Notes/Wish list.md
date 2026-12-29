@@ -51,7 +51,7 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 ## New places and things to do (Kevin, 2026-12-28)
 The map feels empty: several side roads end at benches, and some places give nothing to take home. Rule for all of these: you bring something back, and the inn visibly changes or guests react. They are also side incomes, so the player can earn from more than the inn (Kevin); the inn stays the main living. Each needs a short design in `docs/superpowers/specs/` first.
 
-- [ ] **Old ski lift (High Pass), first:** it is broken at first, so find three parts, hang the fallen chair back up and get it running; ride up, look out from the deck at the top, ski down, and skiers come as new guests. Fences keep you on the map. Design: [[2026-12-28-ski-hill-design]]
+- [ ] **Old ski hill, what is left** (the broken lift, the ride and the lookout are built): ski down from the gate at the top, and skiers come as new guests. Design: [[2026-12-28-ski-hill-design]]
 - [ ] **Restore the ski resort** (Kevin, 2026-12-28; after the ski hill's models): its broken sign hangs by one chain until you put it back up, and the lodge inside is in disorder for you to set right. Make restoring it fun. Design: [[2026-12-28-ski-hill-design]], "Restoring the resort"
 - [ ] **Mountain beacons** (summit, ridge view, Pine Hollow, lookout, village): bring firewood and relight five old beacons. Each stays lit and brings a new guest; all five give a big night scene
 - [ ] **Hot springs:** clear the snow, open the pools, soak under the stars. Bath salts for guests, who start asking for the springs
