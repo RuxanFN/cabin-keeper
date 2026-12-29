@@ -13,7 +13,7 @@ var MIGRATIONS: Array[Callable] = [
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
-	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "text": 0, "hud": 1.0, "gentle": false, "helper": true,   ## 2.0 extras: gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true,   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
 	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": -1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset
 const SLOTS := 3
 const TITLE_SCENE := "res://scenes/title.tscn"
@@ -41,7 +41,6 @@ func _ready() -> void:
 		n = fresh_night()
 		set_process(false)
 		return
-	_bind_keys()
 	load_settings()
 	save_path = slot_path(int(settings.slot))
 	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
@@ -58,17 +57,6 @@ func _process(dt: float) -> void:
 	var cs := get_tree().current_scene
 	if cs and cs.scene_file_path != TITLE_SCENE and not get_tree().paused and not g.is_empty():
 		g.playtime = float(g.get("playtime", 0.0)) + dt   # shown in the title's Saves
-
-
-func _bind_keys() -> void:
-	var keys := {"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "interact": KEY_E, "trip": KEY_F}
-	for action in keys:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		var ev := InputEventKey.new()
-		ev.physical_keycode = keys[action]
-		InputMap.action_add_event(action, ev)
 
 
 ## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).

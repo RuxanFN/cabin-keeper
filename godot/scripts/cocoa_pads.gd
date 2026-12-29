@@ -60,7 +60,7 @@ func start_pour(brim: bool) -> void:
 func _pouring() -> bool:
 	if pour.hold != null:
 		return pour.hold
-	return Input.is_physical_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	return Keys.held(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
 func update_pour(dt: float) -> void:

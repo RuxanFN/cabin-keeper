@@ -175,7 +175,7 @@ func block_use() -> void:
 		_refresh_dress()
 		return
 	if holding_axe():
-		raise_axe(Input.is_physical_key_pressed(KEY_E))
+		raise_axe(Keys.held(KEY_E))
 
 
 ## 1.0 axeRaise: lift the axe over the log; the blade starts mid-log and drifts as your arms tire.
@@ -581,7 +581,7 @@ func _process(dt: float) -> void:
 		var far := p == null or Vector2(to_local(p.global_position).x - BLOCK.x, to_local(p.global_position).z - BLOCK.z).length() > REACH
 		if not n.get("blockLog", false) or far or not holding_axe():
 			_raise = {}
-		elif (_raise.by_key and not Input.is_physical_key_pressed(KEY_E)) or _raise.t > 4.5:   # hold it too long and your arms give out
+		elif (_raise.by_key and not Keys.held(KEY_E)) or _raise.t > 4.5:   # hold it too long and your arms give out
 			chop_now()
 	var up := not _raise.is_empty()
 	_lift = lerpf(_lift, 1.0 if up else 0.0, 1.0 - exp(-dt * (7.0 if up else 5.0)))

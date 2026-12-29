@@ -329,6 +329,7 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 		_next_breath = Time.get_ticks_msec() + 2400
 	played[sound] = int(played.get(sound, 0)) + 1
 	last = sound
+	Keys.feel(sound, pos)
 	if _log:
 		print("SFX %.1f %s vol %.2f bus %s" % [Time.get_ticks_msec() / 1000.0, sound, vol, bus])
 	var n: int = int(index.get(sound, 0))
