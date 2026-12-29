@@ -249,6 +249,7 @@ const CLAY := {
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
 	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Till_flag", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
+	"gifts": ["Gift_coin", "Gift_button", "Gift_bell", "Gift_marble", "Gift_feather", "Gift_scale", "Gift_flower", "Gift_thyme", "Gift_mitten", "Gift_sock", "Gift_dish"],
 }
 
 
@@ -352,10 +353,10 @@ func _sync_sel() -> void:
 	_last_inv = a
 
 
-## Biscuit, while she is in the keeper's arms (null otherwise): both hands are full, so nothing else can be held.
+## Biscuit, while she is in the keeper's arms (null otherwise, also on your shoulder): both hands are full, so nothing else can be held.
 static func cat_in_arms() -> Node3D:
 	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("cat"):
-		if c.carried:
+		if c.carried and not c.perched:
 			return c
 	return null
 

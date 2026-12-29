@@ -290,6 +290,9 @@ func warm(p: Node3D) -> void:
 func interact(p: Node3D) -> void:
 	if trip.door_stuck():
 		return
+	for c in get_tree().get_nodes_in_group("cat"):
+		if c.carried:   # on your shoulder as you get in: she takes the seat beside you
+			load("res://scripts/car_cat.gd").try_board(c)
 	player = p
 	driving = true
 	_exempt_from(p)   # the keeper rides at the car's centre: their capsule must never meet the hull

@@ -753,7 +753,13 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
   coming in from the snow she sometimes bats at it. `cat_toy.gd` (`CatToy`) is her knitted mouse, on the mantel from the first night: E there tosses it, `chase`,
   the `stalk` and `bat` acts and `_play_done` are the game. She washes the
   kittens (`lick`; `washing(k)` holds one still) and calls them when she lies down to nap.
-- **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
+- **Naps, gifts and your shoulder (2.0, 2026-12-29):** she also sleeps in the armchair, on the pouf (later the cot), in the wool basket (later that end of the
+  window seat) and on the quilt pile (`Cat.spots`). `seat_taken` keeps her off a seat a guest has or is walking to, and `helper` gets her up for them.
+  `cat_gift.gd` (`CatGift`, `blender/clay_gifts.py`, `build_cabin_clay.py -- --set gifts`): once a night she carries a small thing in her teeth to your feet; E picks it
+  up. Those with an `at` are kept for good in her dish on the front window's sill (`g.catGifts`), once each; the coin, mitten, thyme and sock are used up.
+  G while you hold her puts her on your left shoulder (`perch`): `carried` stays true, `perched` too, and `Hands.cat_in_arms()` is null, so your hands are free.
+  Getting in the car with her there puts her on the seat (`DriveCar.interact`).
+- **Check:** `-- --check --only cat`, `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
   `-- --inn --cat-film <existing dir> [clip...]` films each animation at 60 frames a second as numbered pictures for ffmpeg (`tools/cat_film.gd`; run several at
