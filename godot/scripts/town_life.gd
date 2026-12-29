@@ -152,8 +152,9 @@ func steer(b: Guest, st: Dictionary, dt: float, keeper: Node3D, walking: bool, m
 	var want := Vector3.ZERO
 	var fwd := Vector3(sin(b.rotation.y), 0, cos(b.rotation.y))
 	var right := Vector3(-fwd.z, 0, fwd.x)
+	var here := b.global_position
 	for n in get_tree().get_nodes_in_group("townfolk"):
-		if n == b or n == mate or (n as Node).is_queued_for_deletion():
+		if n == b or n == mate or here.distance_squared_to((n as Node3D).global_position) > 16.0 or (n as Node).is_queued_for_deletion():
 			continue
 		var d: Vector3 = to_local((n as Node3D).global_position) - b.position
 		d.y = 0.0
@@ -325,9 +326,6 @@ static func stop() -> void:
 	_leaving = true
 	_warming = false
 	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
-		while not Job.done(_job):
-			RenderingServer.force_sync()
-			OS.delay_msec(2)
 		Job.finish(_job)
 		_job = -1
 
@@ -703,17 +701,22 @@ func _hear(b: Guest, s: Dictionary, at: Vector3, first: bool, met: bool) -> void
 		s.word = HORN_WORDS.pick_random()
 
 
-func _physics_process(dt: float) -> void:
+func _physics_process(tick: float) -> void:
 	react.look()
-	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, dt)
+	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, tick)
 	var keeper := _keeper()
-	meets.tick(dt)
+	meets.tick(tick)
 	for key in bodies:
 		var b: Guest = bodies[key]
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			continue
 		var st: Dictionary = _st[key]
 		_hold(b, st)
+		var dt: float = st.get("since", randf() * 0.05) + tick   # far off or out of view they move a few ticks at a time, as the crowd does
+		st.since = dt
+		if dt < TripoSkin.rest(b):
+			continue
+		st.since = 0.0
 		var talk_to: bool = key == talking and keeper != null
 		if not talk_to and st.sit_k < 0.0 and not b.rise:
 			var dodge := react.dodge(b, st, dt)
@@ -738,6 +741,7 @@ func _physics_process(dt: float) -> void:
 				b.pause(dt)   # the keeper is in the way: wait, never walk through them
 				TownIdle.tick(b, st.idle, dt, "walk", keeper)
 				continue
+			var y := b.position.y   # path_walk leaves them at 0: steer looks for walkable ground near their feet
 			if b.path.size() < 2 or b.path_walk(dt, SPEED * (1.3 if st.get("late", false) else 1.0)):
 				b.rise = false
 				_arrive(key)
@@ -747,7 +751,7 @@ func _physics_process(dt: float) -> void:
 				b.position.y = st.leave.y
 			else:
 				st.erase("leave")
-				b.position.y = _ground(b)
+				b.position.y = y
 			if not st.has("leave"):
 				steer(b, st, dt, keeper, true)
 				b.position.y = _ground(b)

@@ -246,11 +246,15 @@ func _hill_mesh() -> void:
 
 # ------------------------------------------------------------------------------------------------------------- spawning
 
-func _person(look: Dictionary, kid: bool) -> Dictionary:
-	var g := Guest.new()
+## `g`: one already built on a thread (fair_people.gd).
+func _person(look: Dictionary, kid: bool, g: Guest = null) -> Dictionary:
+	var made := g != null
+	if not made:
+		g = Guest.new()
 	g.data = {"look": look, "key": "road", "name": ""}
 	add_child(g)
-	g.build(true)
+	if not made:
+		g.build(true)
 	g.remove_from_group("guests")   # a body, not a guest: no seat, needs or patience
 	if kid:
 		g.scale = Vector3.ONE * KID

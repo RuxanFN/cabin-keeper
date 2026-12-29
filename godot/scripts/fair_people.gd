@@ -13,7 +13,8 @@ var place: Node3D
 var staff: Array = []      ## {who, name, role, at: Vector3, yaw, say: [scripts], lean} -> rig, use
 var walkers: Array = []    ## {look, name, role, say, kid, path: [Vector2...], stops: {index: [yaw, secs]}} -> rig, i, wait
 var sitters: Array = []    ## {look, on: Node3D, astride} -> rig: on a seat that faces +Z
-var _warm := -1            ## the worker task building their bodies
+var _warm := -1            ## the worker task building them
+var _made: Array = []      ## what it hands over: a whole Guest for each of all(), null once taken
 var _t := 0.0
 
 
@@ -33,6 +34,15 @@ func _exit_tree() -> void:
 	if _warm >= 0:
 		Job.finish(_warm)
 		_warm = -1
+	_drop()
+
+
+## Those built but never come.
+func _drop() -> void:
+	for g in _made:
+		if g:
+			g.free()
+	_made = []
 
 
 func _process(dt: float) -> void:
@@ -51,20 +61,35 @@ func crowd(dt: float, at: Vector3) -> void:
 		if _any():
 			for e in all():
 				_leave(e)
+			_drop()
 		return
 	if _warm < 0 and not _any():
+		_drop()
+		var looks := _looks()
+		var made := _made
+		var whole := DisplayServer.get_name() != "headless"   # its renderer has only the one thread
 		_warm = Job.start(func():
-			for l in _looks():
-				Guest.warm(l))
+			for l in looks:
+				if not whole:
+					Guest.warm(l)
+					continue
+				var g := Guest.new()
+				g.data = {"look": l}
+				g.build(true)
+				made.append(g))
 		return
 	if _warm >= 0:
 		if not Job.done(_warm):
 			return
 		Job.finish(_warm)
 		_warm = -1
-	for e in all():
-		if e.get("rig") == null:
-			_come(e)
+	var them := all()
+	for i in them.size():
+		if them[i].get("rig") == null:
+			var g: Guest = _made[i] if i < _made.size() else null
+			if g:
+				_made[i] = null
+			_come(them[i], g)
 			break
 	for e in staff + walkers:
 		if e.get("rig") == null:
@@ -92,8 +117,8 @@ func here() -> bool:
 	return all().all(func(e): return e.get("rig") != null)
 
 
-func _come(e: Dictionary) -> void:
-	var r := _person(e.look, false)
+func _come(e: Dictionary, g: Guest = null) -> void:
+	var r := _person(e.look, false, g)
 	e.rig = r
 	var root: Guest = r.root
 	if e.get("kid", false):

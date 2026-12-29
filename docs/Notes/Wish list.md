@@ -14,17 +14,10 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Quality for the demo (Kevin, 2026-12-28)
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 
-## New, from playing on 2026-12-28
-- [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
-
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
-- [ ] **Cabin, kitchen:** treat-making tools, ladle
-- [ ] **Cabin, small things:** Biscuit's basket
 
-- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle
-- [ ] **Cabin, kitchen:** cauldron
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
 
 ## Unclear, ask Christian

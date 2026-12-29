@@ -29,7 +29,13 @@ func lit() -> bool:
 	return NightSky.sun_direction(NightClock.sky_hour() - late).y < ON_BELOW
 
 
+var _look := 0.0   ## s until the hour is looked at again: there are about 90 lamps
+
 func _process(dt: float) -> void:
+	_look -= dt
+	if _look > 0.0 and _t >= 1.1:
+		return
+	_look = randf_range(0.2, 0.3)
 	var on := int(lit())
 	if _t < 1.1:
 		_t += dt

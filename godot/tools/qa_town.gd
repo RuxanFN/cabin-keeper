@@ -362,6 +362,12 @@ func run() -> void:
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 		for l in w.find_children("*", "Node", true, false).filter(func(x): return x is SnowLook):
 			l.settle()   # and the snow already looks like it
+	if "--perf-route" in OS.get_cmdline_user_args():   # stood, walked and driven through
+		var route: Node = load("res://tools/perf_route.gd").new()
+		add_child(route)
+		await route.run(w)
+		get_tree().quit(0)
+		return
 	if "--perf-town" in OS.get_cmdline_user_args():
 		await _perf_town(w)
 		get_tree().quit(0)

@@ -334,6 +334,30 @@ Three more runs of the new build with the thread: mean 12.7, 12.0, 11.9, p95 18.
 - The cat, the floor's dust and the record player rest while you are far off; doors, clerks, homes and what you can use are looked for less often.
 - `--perf-ablate --perf-ticks` prints what every script really takes a tick and a frame, and each call over 2.5 ms.
 
+## Main Street walked and driven, 2026-12-29 (RX 6800 XT, Ryzen 5800X, 1920x1080 windowed, High, vsync off, render thread off)
+`--inn --qa-town x --perf-route`: Main Street at 5 PM, stood on, walked end to end and round the square (150 m), and driven in from the mountain road,
+round the east side and back (569 m), with the real controls. Old (`bb34b20e`) and new by turns, three runs each, no other game running:
+
+| ms | Mean old | New | p95 old | New | Frames over 25 ms, old | New | Worst old | New |
+|---|---|---|---|---|---|---|---|---|
+| standing | 14.6, 14.6, 14.7 | 13.6, 14.2, 13.6 | 19.0 | 18.0 | 2-3 | 1-2 | 29-31 | 26-28 |
+| walking | 18.4, 17.9, 18.4 | 16.9, 17.0, 16.7 | 28.7 | 25.7 | 742-948 | 315-447 | 46-55 | 48-54 |
+| getting in the car (3 s) | 27.7, 25.8, 27.0 | 23.2, 23.5, 22.5 | 39.4 | 31.7 | 33-46 | 15-29 | 97-191 | 90-112 |
+| driving | 22.3, 22.2, 22.6 | 20.1, 20.5, 19.8 | 32.2 | 28.2 | 1482-1643 | 758-921 | 46, **202**, 51 | 47, 42, 46 |
+
+So 68 to 73 fps standing, 55 to 59 walking, 45 to 50 driving. Draw calls on the drive: 3,650 to 2,950. The mean of each run is given; p95 is the mean of the three.
+
+- **The long freeze** (202 ms here, 244 in an earlier run) was a plane with an advertisement: its banner was sewn as it appeared. All are sewn on a side thread at the start (`AdPlane.sew_all`);
+  a plane now takes 3 ms to appear. The fairgoers are built on the side thread as well (`fair_people.gd`).
+- The cabin's 1,400 draw calls were still made from Main Street, 580 m off. Its own meshes under 6 m go out of view at 420 m, past the tower's binoculars (`perf_tune.gd`). Not its MultiMeshes: the falling snow is one, and goes where the camera goes.
+- The wagon's body throws its shadow as one mesh (`drive_car.gd` `Bulk`), and the mirror draws no shadows: a twin of the sun with none lights it (`car_cockpit.gd`).
+- The fire on the way into town drew its shadow map (180 calls) however far off (`town_way.gd`). The town's far trees join up as those on the road do.
+- People over 40 m off move 30 times a second, a walker looks only at those within reach, and one ray finds the ground instead of two; lamps look at the hour 4 times a second.
+- Tried and dropped: hills as occluders. Main Street is nearly level with the cabin, so they hid about nothing; the town's own buildings hide it.
+
+**Still slow:** looking or driving west along Main Street, 21-25 ms: the whole street, the way in and the valley are in view (3,400-4,000 draws). That is the processor preparing the picture, which the render thread takes over (above); it stays off until it is tried on Kevin's PC.
+Getting in the car the first time still has one frame of about 95 ms: 85 shaders for the cabin and the mirror are made then. One of the drives with the new code, while this was worked on, had a single 103 ms frame in a script; what it was is not known.
+
 ## Video memory: the Textures setting, 2026-12-28 (RTX 4080 SUPER, 1920x1080 window)
 Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `--inn --qa-town` run each with the inn, road and town in, at the grocery:
 

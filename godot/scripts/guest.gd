@@ -444,9 +444,6 @@ static func make_ahead(looks: Array) -> void:
 ## Free the kept bare bodies (TownLife leaving with its town).
 static func drop_bare() -> void:
 	if _ahead_job != -1:
-		while not Job.done(_ahead_job):   # as in TownLife.stop
-			RenderingServer.force_sync()
-			OS.delay_msec(2)
 		Job.finish(_ahead_job)
 		_ahead_job = -1
 	for e in _ahead_new:

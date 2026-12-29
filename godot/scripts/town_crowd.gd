@@ -499,12 +499,13 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 					_start_chat(w, o)
 					return
 				break
+	var y := w.position.y
 	var done := w.path_walk(dt, speed * _room_ahead(w, st.get("mate")))
 	if st.has("leave") and Vector2(w.position.x - st.leave.x, w.position.z - st.leave.z).length() < 0.6:
 		w.position.y = st.leave.y
 	else:
 		st.erase("leave")
-		w.position.y = _life()._ground(w)   # path_walk leaves them at 0: steer looks for walkable ground near their feet
+		w.position.y = y   # path_walk leaves them at 0: steer looks for walkable ground near their feet
 		_life().steer(w, st, dt, keeper, true, st.get("mate"))
 		w.position.y = _life()._ground(w)
 	if done:
@@ -517,8 +518,9 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 func _room_ahead(w: Guest, mate: Node3D) -> float:
 	var fwd := Vector3(sin(w.rotation.y), 0, cos(w.rotation.y))
 	var room := 1.0
+	var here := w.global_position
 	for o in get_tree().get_nodes_in_group("townfolk"):
-		if o == w or o == mate or not o is Guest or o.is_queued_for_deletion():
+		if o == w or o == mate or not o is Guest or here.distance_squared_to(o.global_position) > 4.0 or o.is_queued_for_deletion():
 			continue
 		var mover = _st[o].lead if _st.has(o) and _st[o].has("lead") else o   # one of a pair goes at the other's pace
 		if not is_instance_valid(mover) or mover.walk == null or mover.walk.v < 0.1:

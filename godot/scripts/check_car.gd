@@ -487,12 +487,12 @@ func _parts_run(rider: Node3D) -> String:
 	var was_fp: bool = _car.view_fp
 	var was_sun := NightSky.sun_now   # it throws a shadow by day, and from outside none under the low moon
 	var was_in: bool = _car._shade_in
-	var body: MeshInstance3D = _car.get_node("Model").find_children("*", "MeshInstance3D", true, false)[0]
+	var gate := _car.get_node("Model").find_child("GateMesh") as MeshInstance3D
 	var threw := []
 	for y in [0.6, -0.5]:
 		NightSky.sun_now.y = y
 		_car._shade_cabin(false)
-		threw.append(body.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		threw.append(_car._bulk.visible and gate.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	NightSky.sun_now = was_sun
 	_car._shade_cabin(was_in)
 	if threw != [true, false]:

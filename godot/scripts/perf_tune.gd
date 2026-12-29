@@ -6,6 +6,8 @@ extends Node
 
 const SMALL := 0.3
 const FAR := 90.0           ## m: a lamp starts to fade here and is out at twice that. 45 to 55 m was a switch as you drove up
+const AFAR := 420.0         ## m: past the lookout tower and its binoculars (386 m), short of the town (437 m)
+const SEEN_AFAR := 6.0      ## m: what is bigger is drawn from there all the same
 const ROOM := AABB(Vector3(-3.95, -0.2, -2.95), Vector3(7.9, 4.5, 5.9))   ## inside the cabin's log walls (x +-4.1, z +-3.1), the inn's space
 const FAR_LAYER := 1 << 14   ## the apron: one box round the whole map, so every lamp's shadow map drew all of it
 var cut := 0
@@ -35,6 +37,19 @@ func batch(budget: int) -> void:
 	batched = StaticBatch.new()
 	add_child(batched)
 	await batched.start(inn, budget)
+	await _not_from_town(inn)
+
+
+## From Maplewood Falls' Main Street, 580 m off behind the hills, the inn was still drawn down to its beds and jars: 1,400 draw calls.
+func _not_from_town(inn: Node3D) -> void:
+	_t0 = Time.get_ticks_usec()
+	for n in inn.find_children("*", "MeshInstance3D", true, false):   # not the MultiMeshes: the falling snow goes where the camera goes
+		await _breathe()
+		if not is_instance_valid(n) or not n.is_inside_tree() or n.visibility_range_end > 0.0 or n.top_level or n.extra_cull_margin > 0.0:
+			continue
+		var s: Vector3 = n.get_aabb().size * n.global_basis.get_scale().abs()
+		if maxf(s.x, maxf(s.y, s.z)) < SEEN_AFAR:
+			n.visibility_range_end = AFAR
 
 
 ## Wait a frame once this one has spent 4 ms: all 5,000 meshes at once was a 100 ms frame.
