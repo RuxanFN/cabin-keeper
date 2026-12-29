@@ -10,27 +10,14 @@ const SLEEVE_R := 0.062   ## m a sleeve is thick, unscaled, ...
 const SLEEVE_MOST := 1.4   ## ... and the longest one gets, from the hand
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
+const HOLDS := {"log": LogToss.CUP, "pinch": MatchStrike.PINCH, "clamp": MatchStrike.CLAMP}   ## what such a hand holds, in the arm's own space (a fist: its `cup`)
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
 const HANDS_APART := 0.18   ## m between the mittens on the axe's handle in a two-handed swing: the left holds its end, the right slides up
-const SHOULDER_MID := Vector3(0, -0.34, 0.08)    ## between the shoulders, for the jointed arms (_grip_arm)
-const WRIST_L := 0.8                             ## how far the left hand and its forearm, one straight piece, slant on the axe toward the elbow (0 square to the handle)
-## The way each forearm runs from the axe in the level swing, in the axe's own space (x: square to the swing, down; y: up the
-## handle; z: away from the edge). They keep to it, so no hand rolls on the handle and no wrist bends.
-const FORE_L := Vector3(0.45, -0.27, 0.9)         ## nearly square to the handle, or it runs slantwise past the fist instead of through it
-const FORE_R := Vector3(0.4, 0.1, 0.9)
-const FORE_OVER := Vector3(0.22, -0.92, 0.75)    ## the same for the blow from above, the right arm's (the left's is its mirror): axe and forearms come down as one piece
-const FORE_REST := Vector3(0.3, 0.0, 0.95)       ## and for the one hand that carries it: square to the handle, so the fist closes round it
-## The rod's hammer grip, in view space (Christian, 2026-12-25: "the hand isn't holding it"). Left to follow the forearm the fist turned palm up,
-## the cork running out along its fingers. The back of the hand is to the right, the thumb up the cork, the butt just clear below the fist.
-const HAND_ROD := Vector3(0.45, 0.05, 0.88)       ## the way the hand and its forearm run back from the cork
-const HAND_ROD_LOW := Vector3(0.95, -0.1, 0.3)    ## and with the rod leaned out over the water: from the side, or the elbow rose into view
-const ELBOW_FIRM := 0.8                          ## how much of an elbow's bend a two-handed swing takes out (1: a straight arm)
+const SHOULDER := Vector3(0.24, -0.42, 0.06)      ## your right one, from your eyes (the left is its mirror). Every arm runs dead straight from its hand to it
+                                                 ## (Christian, 2026-12-29: "never angled or anything other than straight into where the normal shoulder is"); only the shovel's keep their own
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
-const SHOULDER_OUT := 0.2                        ## and how far out each one is
-const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const CRANK_AWAY := Vector3(-0.3, -0.38, 0.12)   ## where the left hand comes from to the rod's crank
-const CRANK_SHOULDER := Vector3(-0.6, -0.42, -0.15)   ## well out to the side, or the sleeve hid the reel
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
@@ -99,7 +86,8 @@ var _last_inv: Array = []
 var _last_keeper := ""
 var _swap := 1.0
 var _next_swap_sound := 0
-var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, prev}
+var _arms := []          ## every arm made, for `_straighten`
+var _grip := {}          ## the axe's arm: {arm, host, at, to_head, arm2}
 var _axe_turn := AXE_TURN   ## how far the resting axe is turned in the fist (rad, eased to 0 for a swing)
 var _float := 0.0
 var _lantern: Swing       ## the held lantern on its bail
@@ -126,6 +114,7 @@ func _ready() -> void:
 	_layer = layer
 	layer.layer = -2   # over the 3D world, under the film pass (-1) so grain and grade lie over the mittens too, and the HUD
 	add_child(layer)
+	add_child(Last.new())
 	var cont := SubViewportContainer.new()
 	cont.stretch = true
 	cont.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -693,8 +682,6 @@ func _animate(key: String) -> void:
 			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz), axe_pose.get("q"))
 			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
 			_glint(float(axe_pose.get("glint", 0.0)))
-			if not _grip.is_empty():
-				_grip["wrist"] = float(axe_pose.w)
 	elif key == "shovel":
 		_animate_shovel()
 	elif key == "rod":
@@ -957,19 +944,17 @@ func _dress(g: Node3D, key: String) -> void:
 		_seat_contact(host, arm, S)
 	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
 		var at: Vector3 = spec.at
-		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": 0.0, "prev": {}, "prev2": {}, "joints": FpArm.make(arm)}
+		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along}
 		if key in SWUNG:   # the second hand, only on the handle for a felling swing
 			var second := _make_arm(spec, true)
 			second.visible = false
 			host.add_child(second)
 			_grip["arm2"] = second
-			_grip["joints2"] = FpArm.make(second)
 		elif key == "rod":   # and one for the reel's crank, while you wind
 			rod = RodAnim.new(host.get_node("heldRod"), host, at)
 			rod.hand = _make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "pinch"}, true)   # the knob between its fingertips
 			rod.hand.visible = false
 			g.add_child(rod.hand)
-			rod.joints = FpArm.make(rod.hand)
 
 
 ## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
@@ -1070,6 +1055,9 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 		m.position = at
 	m.scale = Vector3(-k if left else k, k, k)
 	m.name = "armL" if left else "armR"
+	if pose in HOLDS:
+		m.set_meta("hold", HOLDS[pose])
+	_arms.append(m)
 	return m
 
 
@@ -1324,13 +1312,13 @@ func _follow_grip() -> void:
 	var at: Vector3 = _grip.at
 	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes onto the handle and the right one slides up it
 	var lean := Vector3(axe_pose.x, axe_pose.y, axe_pose.z) * LEAN * k if k > 0.0 else Vector3.ZERO
-	_grip_arm(_grip.arm, _grip.joints, at + (_grip.to_head as Vector3).normalized() * HANDS_APART * k, turn, lean, false, _grip.wrist, _grip.prev, 0.0)
+	_grip_arm(_grip.arm, at + (_grip.to_head as Vector3).normalized() * HANDS_APART * k, turn, lean, false, 0.0)
 	var second: Node3D = _grip.get("arm2")
 	if second == null:
 		return
 	second.visible = k > 0.02
 	if second.visible:
-		_grip_arm(second, _grip.joints2, at, turn, lean, true, WRIST_L, {}, (1.0 - k) * 0.35)
+		_grip_arm(second, at, turn, lean, true, (1.0 - k) * 0.35)
 
 
 ## The left hand on the reel's crank, going round with its knob; it comes up from below the view and drops back when it lets go.
@@ -1339,56 +1327,89 @@ func _crank_arm() -> void:
 	rod.hand.visible = k > 0.02
 	if not rod.hand.visible:
 		return
-	var sh := _look * CRANK_SHOULDER
-	var pole := _look * Vector3(-0.6, -0.8, 0)
+	var sh := _look * (SHOULDER * Vector3(-1, 1, 1))
 	var at := rod.knob.global_position + _look * CRANK_AWAY * (1.0 - k)
 	var inv := held.global_transform.affine_inverse()
-	var z := (FpArm.elbow_at(at, sh, pole, ARM_SCALE) - at).normalized()
+	var z := (sh - at).normalized()
 	var y := _look * Vector3(0, 1, 0.4)   # the back of the hand, up and a little toward you
 	y = (y - z * y.dot(z)).normalized()
 	rod.hand.basis = inv.basis * Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
 	rod.hand.position = inv * at - rod.hand.basis * MatchStrike.PINCH
-	rod.joints.reach(FpArm.elbow_at(rod.hand.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE), sh)
 
 
 ## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).
-func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vector3, left: bool, wrist: float, prev: Dictionary, away: float) -> void:
+func _grip_arm(arm: Node3D, at: Vector3, turn: Basis, lean: Vector3, left: bool, away: float) -> void:
 	var host: Node3D = _grip.host
 	var m := Vector3(-1.0 if left else 1.0, 1, 1)
-	var sh := _look * (SHOULDER_MID + lean + turn * (Vector3(SHOULDER_OUT, 0, 0) * m))
-	var along := (host.global_transform.basis * (_grip.to_head as Vector3)).normalized()   # the handle
-	var pole := _look * (turn * (ELBOW_POLE * m))
-	var inv := host.global_transform.affine_inverse()
+	var sh := _look * (turn * (SHOULDER * m) + lean)
+	var along := (host.global_basis * (_grip.to_head as Vector3)).normalized()   # the handle
 	var hand := host.global_transform * at
 	hand += (sh - hand).normalized() * away
-	var elbow := FpArm.elbow_at(hand, sh, pole, ARM_SCALE)
-	var fd := (elbow - hand).normalized()
-	var fix := 0.0   # 1: the forearm runs the way FORE_* says
-	var fixed := Vector3.ZERO
-	var axe := held_key in SWUNG
-	var fishing := held_key == "rod"
-	var two: float = smoothstep(0.0, 1.0, float(axe_pose.get("left", 0.0)))   # both hands on it: a felling swing
-	var over: bool = axe_pose.get("over", false)
-	if axe:
-		wrist = WRIST_L
-		var way := FORE_OVER * m if over else (FORE_L if left else FORE_R)
-		fix = 1.0 if left else lerpf(smoothstep(-0.1, 0.35, float(axe_pose.get("rx", 0.35))), 1.0, two)   # brought down on the block (rx < 0) the forearm finds its own way
-		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (way if left else FORE_REST.lerp(way, two))).normalized()
-	if fishing:   # the same however the rod swings: it turns in the wrist
-		fix = 1.0
-		fixed = (_look * HAND_ROD.lerp(HAND_ROD_LOW, smoothstep(0.48, 0.62, -along.dot(_look.z)))).normalized()
-	var under := _look * Vector3(0, -0.5, 0) * (0.5 if left else pow(absf(fd.dot(along)), 8.0))   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
-	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
-		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under).lerp(fixed, fix), wrist, prev))
-		if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
-			q *= Quaternion(Vector3.BACK, PI)
-		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
-		arm.position = inv * hand - arm.basis * (arm.get_meta("cup") as Vector3)
-		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
-	# no wrist bends (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
-	elbow = arm.global_transform * Vector3(0, 0, FpArm.ELBOW)
-	if axe:   # the elbows give only a little, and none once the hands are across to the left or down: bent more, the upper arm bulged into view (Christian: "like you have no bones")
-		var out := smoothstep(-0.2, 0.1, -float(axe_pose.get("y", 0.0))) if over else smoothstep(-0.05, 0.25, -float(axe_pose.get("x", 0.0)))
-		var straight := lerpf(1.0 - fix, lerpf(ELBOW_FIRM, 1.0, out), two)
-		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)).normalized() * sh.distance_to(elbow), straight)
-	joints.reach(elbow, sh)
+	var b := _grip_frame(along, sh - hand, 1.0)
+	if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
+		b *= Basis(Vector3.BACK, PI)
+	b *= Basis.from_scale(m * ARM_SCALE)
+	arm.global_transform = Transform3D(b, hand - b * (arm.get_meta("cup") as Vector3))
+	arm.set_meta("shoulder", sh)
+
+
+# ---------------------------------------------------------------- every arm straight from its shoulder
+
+## Turns `arm` about what its hand holds until it points straight at the shoulder `sh` (global), the back of the hand and the handle keeping
+## to their side. Placed once or every frame, it starts from where it was put, so it never creeps round.
+static func point(arm: Node3D, sh: Vector3) -> void:
+	var put: Transform3D = arm.get_meta("put") if arm.has_meta("put") and arm.transform == arm.get_meta("pointed") else arm.transform
+	arm.set_meta("put", put)
+	arm.transform = put
+	var x := arm.global_transform
+	var hold: Vector3 = arm.get_meta("cup", arm.get_meta("hold", Vector3.ZERO))
+	var at := x * hold
+	var z := (sh - at).normalized()
+	var b := Basis(Quaternion(x.basis.z.normalized(), z)) * x.basis
+	if arm.has_meta("cup"):   # the handle stays across the fist
+		var bar := x.basis.x.normalized()
+		var flat := bar - z * bar.dot(z)
+		if flat.length() > 0.2:
+			b = Basis(z, b.x.normalized().signed_angle_to(flat.normalized(), z)) * b
+	arm.global_transform = Transform3D(b, at - b * hold)
+	arm.set_meta("pointed", arm.transform)
+
+
+## The left hand on the cutting board's handle at `at`: the thumb on top, the rest of the fingers underneath (Christian, 2026-12-29).
+## `out`: the way the handle points, `up`: the board's top.
+static func hold_board(arm: Node3D, at: Vector3, out: Vector3, up: Vector3) -> void:
+	var z := out.normalized()
+	var y := -(up - z * up.dot(z)).normalized()   # the palm up
+	var b := Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
+	arm.transform = Transform3D(b, at - b * (MatchStrike.CLAMP + Vector3(-0.009, 0, -0.012)))
+
+
+## Last thing every frame, once everything that poses a hand has: all arms in the hands' view. Those with joints of their own see to themselves.
+func _straighten() -> void:
+	for i in range(_arms.size() - 1, -1, -1):
+		if not is_instance_valid(_arms[i]):
+			_arms.remove_at(i)
+			continue
+		var arm := _arms[i] as Node3D
+		if not arm.is_visible_in_tree() or arm.has_meta("joints") or arm.get_viewport() != _cam.get_viewport():
+			continue
+		var sh := SHOULDER * Vector3(-1.0 if arm.global_basis.determinant() < 0.0 else 1.0, 1, 1)
+		if _hand.is_ancestor_of(arm):
+			sh = _look * sh
+		sh = arm.get_meta("shoulder", sh)
+		if arm.has_meta("tilt"):   # only the wrist gives: the cutting board
+			var j := arm.get_node_or_null(^"Joints") as FpArm
+			if j == null:
+				j = FpArm.make(arm)
+			j.reach(arm.global_transform * Vector3(0, 0, FpArm.WRIST) * 0.5 + sh * 0.5, sh, true)
+			continue
+		point(arm, sh)
+		sleeve(arm)
+
+
+class Last extends Node:
+	func _ready() -> void:
+		process_priority = 1000
+
+	func _process(_dt: float) -> void:
+		(get_parent() as Hands)._straighten()

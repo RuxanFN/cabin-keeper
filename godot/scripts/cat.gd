@@ -19,13 +19,12 @@ const BASKET_YAW := -.5
 const DOOR_LOOK := Vector3(1.75, .9, 3.0)
 const GRACE := .22     ## hold E: nothing shows for this long (a tap pets her)
 ## In your arms: where she is from your eyes (right, up, back), then the two mittens in her own space (x: her nose, to your left;
-## z: away from you): the middle of the palm, the way the fingers point, the way the back of the hand faces
-## and, from your eyes, the way the elbow bends.
+## z: away from you): the middle of the palm, the way the fingers point, the way the back of the hand faces.
 const ARMS_AT := Vector3(.09, -.59, -.12)
 const ARMS_TURN := .5   ## rad her nose points away from you, so her bottom is tucked in under your right arm
 const CRADLE := [
-	{"at": Vector3(-.01, .20, .11), "fingers": Vector3(1, -.25, .15), "back": Vector3(0, .35, 1), "elbow": Vector3(1, .3, 0)},   # the right comes over her hip, nearly straight, and holds her to you by her far side
-	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2), "elbow": Vector3(-.8, -.8, .1)},   # the left is under her chest
+	{"at": Vector3(-.01, .20, .11), "fingers": Vector3(1, -.25, .15), "back": Vector3(0, .35, 1)},   # the right comes over her hip, nearly straight, and holds her to you by her far side
+	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2)},   # the left is under her chest
 ]
 const CRADLE_SCALE := 1.5
 const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
@@ -1619,8 +1618,8 @@ func _ride() -> void:
 		var x: Vector3 = (h.back as Vector3).cross(z).normalized()
 		arm.transform = Transform3D(Basis(x * side, z.cross(x), z) * CRADLE_SCALE, h.at)
 		var sh := eye.origin + yaw * (SHOULDER * Vector3(side, 1, 1))
-		var wrist := arm.global_transform * Vector3(0, 0, FpArm.WRIST)
-		_arms[i][1].reach(FpArm.elbow_at(wrist, sh, yaw * (h.elbow as Vector3), CRADLE_SCALE), sh)
+		Hands.point(arm, sh)
+		_arms[i][1].reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
 
 
 ## On your shoulder: she sits by your cheek, at the edge of what you see, leans against your turns, and rubs her cheek on yours now and then.

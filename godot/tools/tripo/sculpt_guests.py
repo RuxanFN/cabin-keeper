@@ -324,6 +324,15 @@ def mineryard():   # the yard hand: a tweed cap, a leather waistcoat over rolled
     P(lambda x, y, z: smax(smax(loft(x, y, z, D), np.abs(x) - np.interp(z, [.40, .56, .62, .72], [.200, .128, .108, .100]), .006), np.maximum(np.maximum(.400 - z, z - .738), np.where(y < 0, np.interp(z, [.40, .56, .74], [-.050, .004, .062]) - np.abs(x), -.05)), .006), lea, (-.18, .18, -.16, .16, .38, .76), .001); furcollar(cl(0xC9A878, .5, 150), r=.0660, w=.0190, z0=.7050)
     belt(B, .4150, cl(0x3A2820), GOLD); mitts(0xB88444); trousers(cl(0x39424E, .45, 42), bottom=.235); tall(0x4A3226, .260, .0580, .0640); build(room=True)
 
+def liftkeeper():   # Sverre Lund, who ran the ski lift and does again: the hill's old blue jacket with its cream band, a rust-brown cap, a grizzled beard (never red with white: he is no Santa)
+    H, G = who(0xE3A988, 0x7E746B, seed=83, nose=(.0190, .0215, .0160), brow=0x5E554E); short(H, G, thick=.0100, hat=1); burns(H, G, -16); beard(H, G, mz=.7780, chin=(.0600, .0460, .0400), cz=.7470, full=.0020, tache=1.3, n=14, gap=1.10)
+    CR = 0xE6D8B8; beanie(cl(0x9A5630, .42, 60), cl(0x7E4426, .45, 60), top=.0950, h=.0240)
+    blue = cl(0x2F5870, .42, 45); cream = cl(CR, .35, 45); wool = lambda x, y, z: (lambda t, u: blue(x, y, z) * (1 - t - u) + cream(x, y, z) * t + paint(len(x), 0xC08A34) * u)(*[v[:, None] for v in ((np.abs(z - .5950) < .0170) * (np.abs(x) < .118) * 1.0, (np.abs(np.abs(z - .5950) - .0205) < .0035) * (np.abs(x) < .118) * 1.0)])
+    B = body(1.06, .24, 1.06); C = coat(B, wool, hem=.3450, flap=.0150, rs=(.0690, .0660, .0630, .0620, .0650, .0630)); cuffs(0x264A60, .3400, .0580, .0150); buttons(C, (.5450, .4750, .4050), 0x5A3A1E, x=.006, r=.0095)
+    for s in (1, -1): pouch(C, s * .0880, .4300, .0330, .0330, blue)
+    mus = cl(0xA8683A, .40, 60); scarf(mus, tail=False, fold=.0220); scarf_tail(C, -.0420, mus, z1=.5050, w=.0230, sway=.004)
+    mitts(0x8A5A34); trousers(cl(0x3A3F48, .45, 42), bottom=.235); tall(0x4A3226, .260, .0580, .0640); build(room=True)
+
 def gemtrader():   # a plum velvet coat and a cream scarf, silver hair swept into a bun, a jeweller's loupe on its cord, a great green brooch
     H, G = who(0xF0C4A4, 0xD4D2D6, her=1, seed=73, brow=0x9A989E); KN = np.array([0, .60, .80]); K = HC + KN * .1060; updo(H, G, K); parted(H, G); bun(G, K, KN, 1.15, tie=cl(0x2E9A78)); glasses(H, 0xB98A34)
     V = 0x5C2F62; c = cl(V, .42, 45); B = body(1.0, .24, 1.08); C = coat(B, c, hem=.2700, flap=.0140, rs=(.0660, .0630, .0620, .0640, .0690, .0690)); cuffs(0xD8B45A, .3400, .0590, .0100); lapels(C, cl(dk(V, .75)), z0=.6000, w=.0270); buttons(C, (.5450, .4750, .4050), GOLD, x=.006, r=.0095)

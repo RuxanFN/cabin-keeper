@@ -27,8 +27,7 @@ Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian,
 ## New places and things to do (Kevin, 2026-12-28)
 The map feels empty: several side roads end at benches, and some places give nothing to take home. Rule for all of these: you bring something back, and the inn visibly changes or guests react. They are also side incomes, so the player can earn from more than the inn (Kevin); the inn stays the main living. Each needs a short design in `docs/superpowers/specs/` first.
 
-- [ ] **Old ski hill, what is left** (the lift, the lookout and skiing down are built): skiers come to the hill and as new guests, a lift keeper sells tickets, and lamps for skiing at night. Design: [[2026-12-28-ski-hill-design]]
-- [ ] **Restore the ski resort** (Kevin, 2026-12-28; after the ski hill's models): its broken sign hangs by one chain until you put it back up, and the lodge inside is in disorder for you to set right. Make restoring it fun. Design: [[2026-12-28-ski-hill-design]], "Restoring the resort"
+- [ ] **Restore the ski resort** (Kevin, 2026-12-28; after the ski hill's models): its broken sign hangs by one chain until you put it back up, and the lodge inside is in disorder for you to set right. Make restoring it fun. The snow groomer should drive at night too; it is too wide for the jumps and gates on the run, so it needs a way of its own. Design: [[2026-12-28-ski-hill-design]], "Restoring the resort"
 - [ ] **Mountain beacons** (summit, ridge view, Pine Hollow, lookout, village): bring firewood and relight five old beacons. Each stays lit and brings a new guest; all five give a big night scene
 - [ ] **Hot springs:** clear the snow, open the pools, soak under the stars. Bath salts for guests, who start asking for the springs
 - [ ] **Husky kennel** (`east_snowfield`): drive a dog sled, deliver parcels for coins, open new trails, and bond with a dog that visits the inn. Needs a road or trail out to it

@@ -145,6 +145,6 @@ func arm_pose(cp: CarCockpit, to_wheel: Transform3D) -> Transform3D:
 	var axis := Basis(Vector3.RIGHT, _tilt) * Vector3.UP
 	var hand := _cup_p + Basis(Vector3.RIGHT, _tilt) * GRIP
 	var el := cp._elbow(1, hand)
-	var q := Quaternion(Hands._grip_frame(to_wheel.basis * axis, to_wheel.basis * (el - hand), CarCockpit.WRIST))
+	var q := Quaternion(Hands._grip_frame(to_wheel.basis * axis, to_wheel.basis * (el - hand), 1.0))
 	var b := Basis(q) * Basis.from_scale(Vector3.ONE * CarCockpit.ARM_K)
 	return Transform3D(b, to_wheel * hand - b * CarCockpit.FIST)

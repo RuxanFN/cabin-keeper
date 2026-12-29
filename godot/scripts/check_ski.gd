@@ -20,7 +20,9 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player), _pass.bind(road, player), _late.bind(road, player)]:
+		if OS.get_environment("SKI_PART") not in ["", part.get_method()]:   # one by itself, while working on it
+			continue
 		var why = await part.call()
 		if why == null:
 			why = "%s stopped on a script error" % part.get_method()
@@ -668,8 +670,11 @@ static func _run_line(road: Node3D) -> String:
 			if SkiLine.near(p.x, p.y) < SkiLine.HALF + 1.0:
 				return "a chair passes over a pole of the gate %.0f m along" % g[0]
 	var stand := []
+	var lamps: Array = (road.ski as SkiHill).slope_lamps.map(func(l): return Vector2(l.node.global_position.x, l.node.global_position.z))   # outside the fence, at 9 m
 	for cell in road.scatter._taken.values():   # every tree and piece of clutter: x, z, radius
 		for q in cell:
+			if lamps.any(func(l): return l.distance_to(Vector2(q[0], q[1])) < 0.1):
+				continue
 			if SkiLine.off_run(q[0], q[1]) < 9.0 and SkiHill.off_lot(q[0], q[1]) > 0.0:
 				stand.append(Vector3(q[0], SkiLine.off_run(q[0], q[1]), q[1]).snapped(Vector3.ONE * 0.1))
 	if not stand.is_empty():
@@ -889,4 +894,335 @@ static func _pay() -> String:
 	var kept = JSON.parse_string(JSON.stringify(SkiHill.book()))
 	if kept.won != SkiHill.book().won:
 		return "the ski prizes come back from a save as %s" % [kept.won]
+	return ""
+
+## One skier past you standing on the run, 300 ways down.
+static func _pass(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var who := hill.people
+	var hold := NightClock.hold
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true, "down": 1}, true)
+	NightClock.hold = 12.0
+	hill.reset()
+	who.set_process(false)
+	player.global_position = Vector3(-70, player.global_position.y, 128)
+	for i in 900:
+		who.crowd(1.0 / 30.0, player.global_position)
+		if who.walkers.all(func(e): return e.rig != null):
+			break
+		await road.get_tree().process_frame
+	var e: Dictionary = who.walkers[0]
+	for o in who.walkers:
+		if o != e:
+			who._hide(o)
+	var bad := []
+	var stuck := 0
+	for n in 300:
+		var l: float = [70.0, 35.0, 100.0, 130.0, 90.0][n % 5]
+		var mid := SkiRun.along(l, [0.0, 1.5, -1.5][n % 3])
+		who._car_pos = Vector3(mid.x, who._ground(mid.x, mid.y), mid.y)
+		who._set_off(e)
+		e.l = l - 24.0
+		e.v = e.pace
+		var trace := []
+		for i in 30 * 20:
+			who._tick_ski(e, 1.0 / 30.0)
+			var d: float = e.rig.root.global_position.distance_to(who._car_pos)
+			if d < 7.0:
+				trace.append("l %.1f lane %.1f dodge %.1f v %.1f d %.2f" % [e.l - l, SkiPeople._lane(e.knots, e.l), e.dodge, e.v, d])
+			if d < 1.2 and e.v > 0.3:
+				bad.append("%s at %.0f" % [trace.slice(-24), l])
+				break
+			if e.l > l + 5.0:
+				break
+		stuck += int(e.l < l)
+	NightClock.hold = hold
+	hill.reset()
+	who.set_process(true)
+	if not bad.is_empty():
+		return "%d of 300 skiers run into you: %s" % [bad.size(), bad[0]]
+	return "%d of 300 skiers never get past you" % stuck if stuck > 0 else ""
+
+
+## The edges: nobody to come yet, the closed sign once the lamps are up, dusk while you wait at the gate, midnight while you are on the run.
+static func _late(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var hold := NightClock.hold
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true, "lamps": true}, true)
+	GameState.n.event = ""
+	NightClock.hold = 12.0
+	hill.reset()
+	hill._fresh = false
+	var why: String = await _late_all(player, hill, hill.people, road.get_tree())
+	NightClock.hold = hold
+	hill.reset()
+	return why
+
+
+static func _late_all(player: CharacterBody3D, hill: SkiHill, who: SkiPeople, tree: SceneTree) -> String:
+	who.set_process(false)
+	var booth: Vector3 = who.keeper.at
+	var cam := Camera3D.new()   # looking at the booth: he comes only while you look away
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	hill.add_child(cam)
+	cam.global_position = booth + Vector3(-9, 2, -9)
+	cam.look_at(booth + Vector3.UP)
+	var was := tree.root.get_camera_3d()
+	cam.current = true
+	var jobs := 0
+	var busy := false
+	for i in 200:
+		cam.make_current()   # the keeper's own takes it back
+		who.crowd(1.0 / 30.0, booth + Vector3(-9, 0, -9))
+		if who._warm >= 0 and not busy:
+			jobs += 1
+		busy = who._warm >= 0
+		await tree.process_frame
+	var came := who._any()
+	was.current = true
+	cam.free()
+	if came:
+		return "someone came while the booth was in view"
+	if jobs > 1:
+		return "with nobody to come yet the bodies were made %d times over" % jobs
+	who.set_process(true)
+	NightClock.hold = 2.0
+	hill.lift.going = false
+	hill.lift.speed = 0.0
+	if not "midnight" in hill._board_says():
+		return "with the lamps up the closed sign says '%s'" % hill._board_says()
+	var run := hill.run
+	NightClock.hold = 17.9
+	player.global_position = hill.gate.origin + Vector3.UP
+	run.set_physics_process(false)
+	run.begin(player)
+	NightClock.hold = 18.1
+	for i in 60 * 20:
+		if run.time >= 0.0:
+			break
+		run.auto = run.steer()
+		run._physics_process(1.0 / 60.0)
+	var dark := run.dark
+	NightClock.hold = 0.1
+	hill._process(0.0)
+	var on: bool = hill.slope_lamps[0].light.visible
+	run.auto = INF
+	run.get_off()
+	run.set_physics_process(true)
+	if not dark:
+		return "a run begun after 18:00 does not count as a night run"
+	if not on:
+		return "the lamps go out at midnight with you on the run"
+	return ""
+
+
+## Skiers go round: six minutes of the hill at work, then you in their way, then closing time with someone on a chair.
+static func _people(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var who := hill.people
+	var tree := road.get_tree()
+	var hold := NightClock.hold
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true}, true)
+	GameState.n.event = ""
+	for w in [[12.0, "", 0, 0], [12.0, "", 1, 5], [19.0, "", 1, 3], [21.0, "", 1, 0], [12.0, "blizzard", 1, 0]]:
+		SkiHill.book()["down"] = w[2]
+		if SkiPeople.wanted(w[0], w[1]) != w[3]:
+			return "at %.0f in '%s' with %d runs skied, %d skiers" % [w[0], w[1], w[2], SkiPeople.wanted(w[0], w[1])]
+	NightClock.hold = 12.0
+	hill.reset()
+	hill._fresh = false
+	var why: String = await _people_all(road, player, hill, who, tree)
+	NightClock.hold = hold
+	hill.reset()
+	return why
+
+
+static func _people_all(_road: Node3D, player: CharacterBody3D, hill: SkiHill, who: SkiPeople, tree: SceneTree) -> String:
+	var away := Vector3(-70, player.global_position.y, 128)
+	player.global_position = away
+	who.set_process(false)
+	for i in 900:
+		who.crowd(1.0 / 30.0, away)
+		if who.walkers.all(func(e): return e.rig != null):
+			break
+		await tree.process_frame
+	if not who.walkers.all(func(e): return e.rig != null):
+		return "the skiers never came"
+	var seen := {}
+	var step := func(at: Vector3) -> String:
+		hill._physics_process(1.0 / 30.0)
+		hill.lift._physics_process(1.0 / 30.0)
+		who.crowd(1.0 / 30.0, at)
+		var out: Array = who.walkers.filter(func(e): return e.state != "gone")
+		for e in out:
+			seen[str(e.n, e.state)] = true
+			if not e.rig.root.skin.posed and e.state not in ["walk", "warm"]:
+				return "%s (%s) holds poles with the guests' arm care on" % [e.name, e.state]
+			if e.state in ["sit", "ride"]:
+				continue
+			var p: Vector3 = e.rig.root.global_position
+			var gap: float = who._sole_gap(e.rig, SkiPeople.SKI_UP if e.state in ["ski", "glide", "queue", "gate"] else 0.0)
+			if absf(gap) > (0.12 if e.state == "walk" else 0.05):   # a walker's toe-off reads as a gap
+				return "%s (%s) has their feet %.2f m off the snow at %.1v" % [e.name, e.state, gap, p]
+			if e.state in ["ski", "glide", "queue", "gate"]:
+				for h in 2:   # the poles stay in the hands
+					var grip: float = (e.gear[2 + h] as Node3D).global_position.distance_to(who._hand(e.rig, h))
+					if grip > 0.08:
+						return "%s (%s) has a pole %.2f m from the hand" % [e.name, e.state, grip]
+			if e.state == "ski" and SkiLine.off_run(p.x, p.z) > SkiRun.SIDE:
+				return "%s skis %.1f m off the run's middle" % [e.name, SkiLine.off_run(p.x, p.z)]
+			for o in out:
+				if o.n > e.n and not o.state in ["sit", "ride"] and p.distance_to(o.rig.root.global_position) < 0.6:
+					return "%s (%s) and %s (%s) stand in each other at %.1v" % [e.name, e.state, o.name, o.state, p]
+		return ""
+	for i in 30 * 360:
+		var bad: String = step.call(away)
+		if bad != "":
+			return "%s, %.0f s in" % [bad, i / 30.0]
+	for e in who.walkers:
+		for s in ["queue", "ride", "ski", "warm"]:
+			if not seen.has(str(e.n, s)):
+				return "in six minutes %s was never at '%s' (now %s)" % [e.name, s, e.state]
+	# you, standing in the middle of the run
+	var mid := SkiRun.along(70.0)
+	var here := Vector3(mid.x, who._ground(mid.x, mid.y), mid.y)
+	var past := 0
+	var close := who.walkers.filter(func(e): return e.state == "ski" and e.l < 72.0 and e.l > 58.0)   # no room to stop: you were put there in front of them
+	for i in 30 * 150:
+		var bad: String = step.call(here)
+		if bad != "":
+			return bad + ", with you on the run"
+		for e in who.walkers:
+			if e.state == "ski":
+				past += int(absf(e.l - 70.0) < 0.2)
+				if i > 150:
+					close.clear()
+				if not e in close and e.v > 0.3 and e.rig.root.global_position.distance_to(here) < 1.2:
+					return "%s skis into you: %.2f m" % [e.name, e.rig.root.global_position.distance_to(here)]
+	if past == 0:
+		return "nobody gets past you standing on the run"
+	# closing time while someone is on a chair
+	for i in 30 * 200:
+		if not hill.lift.taken.is_empty():
+			break
+		step.call(away)
+	NightClock.hold = 20.5
+	for i in 30 * 300:
+		var bad: String = step.call(away)
+		if bad != "":
+			return bad + ", after closing"
+		if who.walkers.all(func(e): return e.state == "gone"):
+			break
+	if not who.walkers.all(func(e): return e.state == "gone") or not hill.lift.taken.is_empty():
+		return "after closing they are %s, %d chairs taken" % [who.walkers.map(func(e): return e.state), hill.lift.taken.size()]
+	for i in 200:
+		step.call(away)
+	if hill.lift.speed > 0.0:
+		return "the lift runs on after the last skier"
+	# a loaded save with someone on a chair
+	NightClock.hold = 12.0
+	hill.reset()
+	for i in 30 * 60:
+		step.call(away)
+	hill.reset()
+	if not hill.lift.taken.is_empty() or who.walkers.any(func(e): return e.rig != null or not e.gear.is_empty()):
+		return "a loaded save leaves skiers behind"
+	return ""
+
+
+## The slope lamps: not there until bought, then along the whole run, off it, on the snow, and lit only after dark while the hill is open.
+static func _lamps(road: Node3D) -> String:
+	var hill: SkiHill = road.ski
+	GameState.g.erase("ski")
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true, "down": 1}, true)
+	hill.reset()
+	hill._fresh = false
+	if hill.slope_lamps.any(func(l): return l.node.visible):
+		return "the slope lamps stand there before they are bought"
+	SkiHill.book()["lamps"] = true
+	hill.reset()
+	var ls: Array = hill.slope_lamps
+	if ls.size() < 7:
+		return "only %d slope lamps" % ls.size()
+	var hold := NightClock.hold
+	var why := ""
+	for w in [[12.0, "", false], [21.0, "", true], [0.5, "", false], [21.0, "blizzard", false]]:
+		NightClock.hold = w[0]
+		GameState.n.event = w[1]
+		hill.lift.speed = 0.0   # run down after closing
+		hill._process(0.0)
+		for l in ls:
+			if not l.node.visible or l.light.visible != w[2]:
+				why = "a slope lamp at %.1f in '%s' is lit: %s" % [w[0], w[1], l.light.visible]
+	NightClock.hold = hold
+	GameState.n.event = ""
+	var last := -4.0
+	for l in ls:
+		var p: Vector3 = l.node.position
+		var h := _ground(road, p.x, p.z)
+		var off := SkiLine.off_run(p.x, p.z)
+		if absf(p.y - h) > 0.12:
+			return "the slope lamp at %.0v stands %.2f m off the snow" % [p, p.y - h]
+		if off < SkiRun.SIDE + 1.2 or off > 11.0 or SkiLine.near(p.x, p.z) < 4.0:
+			return "the slope lamp at %.0v is %.1f m from the run's middle, %.1f from the cable" % [p, off, SkiLine.near(p.x, p.z)]
+		if l.l - last > 30.0:
+			return "no slope lamp between %.0f and %.0f m along" % [last, l.l]
+		last = l.l
+	if SkiRun.length() - SkiRun.RUNOUT - last > 26.0:
+		return "the run's last %.0f m have no lamp" % (SkiRun.length() - last)
+	return why
+
+
+## Part 3's money and hours: tickets each morning, the slope lamps, the night trophy, and skiers at the inn.
+static func _life_rules() -> String:
+	var g := GameState.g
+	g.erase("ski")
+	var b := SkiHill.book()
+	b.runs = true
+	if SkiHill.opened() or SkiHill.lit():
+		return "the hill is open or lit before anyone has skied it"
+	for i in 50:
+		if SkiHill.tickets("") != 0 or SkiHill.guest_tonight(""):
+			return "tickets or a skier guest before the hill is open"
+	b["down"] = 1
+	for lit in [false, true]:
+		if lit:
+			b["lamps"] = true
+		for w in [[6.9, "", false], [12.0, "", true], [19.9, "", true], [21.0, "", lit], [23.9, "", lit], [24.5, "", false], [12.0, "blizzard", false], [21.0, "blizzard", false]]:
+			if SkiHill.open_at(w[0], w[1]) != w[2]:
+				return "with lamps %s, at %.1f in '%s' the lift's hours say %s" % [lit, w[0], w[1], not w[2]]
+		var seen := {}
+		for i in 200:
+			var had := int(g.coins)
+			var c := SkiHill.tickets("")
+			seen[c] = true
+			if int(g.coins) - had != c:
+				return "tickets say %d and pay %d" % [c, int(g.coins) - had]
+		var paid := seen.keys()
+		paid.sort()
+		if paid != ([6, 7, 8] if lit else [4, 5, 6]):
+			return "with lamps %s, a morning's tickets come to %s" % [lit, paid]
+		if SkiHill.tickets("blizzard") != 0:
+			return "tickets are paid after a blizzard"
+	b.erase("lamps")
+	for t in [[SkiHill.LAMPS - 1, false, SkiHill.LAMPS - 1], [SkiHill.LAMPS + 5, true, 5], [SkiHill.LAMPS + 5, false, SkiHill.LAMPS + 5]]:   # too few coins, enough, a second time
+		g.coins = t[0]
+		if SkiHill.buy_lamps() != t[1] or int(g.coins) != t[2]:
+			return "buying the lamps with %d coins leaves %d" % [t[0], int(g.coins)]
+	b["won"] = ["poster", "skis", "hat"]
+	var won := [SkiRun.win(3, 30.0), SkiRun.win(2, 30.0, true), SkiRun.win(3, 30.0, true), SkiRun.win(3, 30.0, true)]
+	if won != [[], [], ["trophy"], []]:
+		return "the night trophy came as %s" % [won]
+	var came := 0
+	for i in 3000:
+		came += int(SkiHill.guest_tonight(""))
+	if came < 1000 or came > 1400 or SkiHill.guest_tonight("blizzard"):
+		return "a skier may come on %d of 3000 evenings" % came
+	for t in [[true, 3, 0, 1.2], [true, 2, 0, 1.0], [true, 3, 1, 1.0], [false, 3, 0, 1.0]]:   # a skier?, stars, days since, the tip's share
+		b["paid"] = [int(g.night) - t[2], t[1]]
+		if not is_equal_approx(SkiHill.tip_share({"skier": true} if t[0] else {}), t[3]):
+			return "a guest's tip after %s is times %.2f" % [t, SkiHill.tip_share({"skier": true} if t[0] else {})]
 	return ""

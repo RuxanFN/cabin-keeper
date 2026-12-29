@@ -84,8 +84,135 @@ func run(w: World, the_cam: Camera3D) -> void:
 		cam.current = true
 	if _on("slope") or _on("ski") or _on("film"):
 		await _slope(player)
+	if _on("people") or _on("round") or _on("lamps") or _on("trophy") or _on("feet"):
+		await _people(player)
 	if _on("cost"):
 		await _cost(w)
+
+
+## Part 3: `people` where they stand, `round` a skier's moves in steps, `lamps` the slope after dark (QA_SKI_HOUR=21), `trophy` in the inn.
+func _people(player: CharacterBody3D) -> void:
+	var who := hill.people
+	var up := Vector3.UP
+	SkiHill.book()["down"] = 1
+	SkiHill.book()["lamps"] = _on("lamps")
+	SkiHill.book()["won"] = ["poster", "trophy"]
+	hill.reset()
+	hill._fresh = false
+	hill.lift.speed = SkiLift.SPEED
+	player.global_position = Vector3(-104, hill.lift.line.foot.y + 0.3, 141)
+	if _on("trophy"):
+		get_tree().call_group("ski_poster", "show")
+		var inn := get_tree().root.find_child("Inn", true, false) as Node3D
+		for t in get_tree().get_nodes_in_group("ski_trophy"):
+			t.show()
+			var at: Vector3 = t.global_position
+			var front: Vector3 = t.global_basis.z.normalized()
+			await _shot("trophy", at + front * 0.7 + up * 0.25, at + up * 0.12)
+			await _shot("trophy_room", inn.to_global(Vector3(0.6, 1.65, 1.2)), at)
+	if not (_on("people") or _on("round") or _on("lamps") or _on("feet")):
+		return
+	cam.global_position = player.global_position + up * 30.0
+	while not who.here():
+		await get_tree().process_frame
+	if _on("lamps"):
+		var at := func(l: float, off: float, y: float) -> Vector3: return who._on(SkiRun.along(l, off)) + up * y
+		await _shot("lamps_up", at.call(150.0, 0.0, 1.7), at.call(110.0, 0.0, 2.0))
+		await _shot("lamps_down", at.call(20.0, 0.0, 1.7), at.call(60.0, 0.0, 1.0))
+		var l: Node3D = hill.slope_lamps[2].node
+		await _shot("lamp", l.global_transform * Vector3(2.4, 1.7, 4.6), l.global_position + up * 2.6)
+		await _shot("lamp_head", l.global_transform * Vector3(1.0, 3.2, 3.0), l.global_transform * Vector3(0, 4.1, 0.9))
+		await _shot("lamps_lot", hill.lift.line.foot + hill.lift.line.frame * Vector3(-14, 3.0, 16), at.call(120.0, 0.0, 3.0))
+	if _on("people"):
+		var k: Vector3 = who.keeper.rig.root.global_position
+		var f := Vector3(sin(who.keeper.yaw), 0, cos(who.keeper.yaw))
+		await _shot("sverre", k + f * 2.3 + f.cross(up) * 0.5 + up * 1.5, k + up * 1.35)
+		await _shot("booth", k + f * 5.0 + f.cross(up) * 1.6 + up * 1.7, k + up * 1.3)
+		var pit := Vector3(SkiHill.FIRE_PIT.x, k.y, SkiHill.FIRE_PIT.y)
+		await _shot("fire", pit + Vector3(4.2, 1.7, 2.6), pit + up * 0.8)
+		await _shot("slots", who._slots[2] + Vector3(4.4, 1.7, -2.0), who._slots[2] + up * 0.6)
+		await _shot("queue", who._mark("up") + hill.lift.line.frame * Vector3(3.2, 1.6, 4.6), who._mark("up") + up * 0.9)
+		for w in who.walkers:
+			if w.state == "ride":
+				var c: Node3D = hill.lift.chairs[w.chair].node
+				for v in [["ride_front", Vector3(1.4, -1.5, 2.8)], ["ride_side", Vector3(2.9, -1.8, 0.3)], ["ride_under", Vector3(1.0, -3.6, 2.2)]]:
+					_look(c.global_transform * v[1], c.global_transform * Vector3(0, -2.2, 0.2))
+					await _quick("people_" + v[0])
+	if _on("feet"):
+		await _feet(who)
+	if _on("round"):
+		who.set_process(false)
+		var e: Dictionary = who.walkers[int(OS.get_environment("QA_SKI_WHO"))]
+		if e.state in ["sit", "ride"]:
+			who._get_off(e)
+		cam.fov = 45.0
+		for m in [["glide", 6, 7], ["ski", 14, 16], ["plough", 5, 12], ["doff", 6, 12], ["walk", 5, 8]]:
+			match m[0]:
+				"glide":
+					who._put_at(e, who._mark("top"))
+					var path := PackedVector2Array([who._flat2(e)])
+					for p: Vector2 in SkiPeople.OFF_TOP:
+						path.append(SkiLine.put(p))
+					who._follow(e, path, true, "gate")
+				"ski":
+					who._set_off(e)
+					e.l = 26.0
+					e.v = 6.0
+				"plough":
+					e.l = SkiRun.length() - 16.0
+				"doff":
+					who._put_at(e, who._slots[e.n])
+					e.t = 0.0
+					e.state = "doff"
+			for i in m[1]:
+				for q in m[2]:
+					who._tick_skier(e, 1.0 / 60.0)
+				var g: Node3D = e.rig.root
+				var a := g.global_position
+				var f := Vector3(sin(g.global_rotation.y), 0, cos(g.global_rotation.y))
+				for eye in [["side", a + f * 0.5 - f.cross(up) * 3.6 + up * 1.1], ["front", a + f * 3.8 + up * 1.2]]:
+					_look(eye[1], a + up * 0.75)
+					await _quick("round_%s_%s_%02d" % [m[0], eye[0], i])
+		who.set_process(true)
+
+
+## Numbers: how far each one's drawn boots reach under the sole their pose counts with, and the drawn snow under the height asked for.
+func _feet(who: SkiPeople) -> void:
+	for e in who.walkers:
+		var r: Dictionary = e.rig
+		if e.state in ["sit", "ride"]:
+			who._get_off(e)
+		who._pose(r, [0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0])
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var low := INF
+		for mi: MeshInstance3D in r.root.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin and mi.is_visible_in_tree():
+				var m := mi.bake_mesh_from_current_skeleton_pose()
+				for f in m.get_surface_count():
+					for v: Vector3 in m.surface_get_arrays(f)[Mesh.ARRAY_VERTEX]:
+						low = minf(low, (mi.global_transform * v).y)
+		var sole := INF
+		for w: Vector3 in who._soles(r):
+			sole = minf(sole, w.y)
+		print("FEET %s: drawn %.3f under the sole counted with, ankle %.3f" % [e.look.tripo, sole - low, r.foot.ankle])
+	var spots := [who._slots[0], who._slots[4], who._warmth[0], who._mark("top")]
+	for l in [30.0, 90.0, 150.0, 165.0]:
+		spots.append(who._on(SkiRun.along(l, 2.0)))
+	for mi: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		var box := mi.global_transform * mi.get_aabb()
+		if mi.mesh == null or not mi.is_visible_in_tree() or box.size.x < 4.0 or box.size.z < 4.0:
+			continue
+		var tri: TriangleMesh = null
+		for i in spots.size():
+			var p: Vector3 = spots[i]
+			if box.grow(0.3).has_point(p):
+				if tri == null:
+					tri = mi.mesh.generate_triangle_mesh()
+				var inv := mi.global_transform.affine_inverse()
+				var hit := tri.intersect_ray(inv * (p + Vector3.UP), inv.basis * Vector3.DOWN) if tri else {}
+				if not hit.is_empty():
+					print("SNOW spot %d: %s drawn %.3f under the height asked for" % [i, mi.name, p.y - (mi.global_transform * (hit.position as Vector3)).y])
 
 
 ## The ski run: `slope` from outside, `ski` from the keeper's eyes on the way down.

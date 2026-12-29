@@ -553,6 +553,8 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_keys.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
+	if "--qa-walls" in args and not by_car:   # what can be used through a wall, or not from its own room
+		add_child(load("res://tools/qa_walls.gd").new())
 	if "--qa-voices" in args and not by_car:   # sit people down and hear them talk (tools/qa_voices.gd)
 		add_child(load("res://tools/qa_voices.gd").new())
 	if "--qa-input" in args and not by_car:

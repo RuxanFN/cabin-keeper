@@ -80,6 +80,7 @@ const PLACES := [
 	["decor:Decor_plantTall", Vector3(-3.58, 0, 2.58), 0.6, U * 0.9, "plants", false],
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
 	["slope:Poster", Vector3(2.27, 1.62, -2.95), 0.0, U, "ski_poster", false],   # won skiing (ski_run.gd)
+	["slope:Trophy", Vector3(0.45, 1.60, -2.36), 0.0, U, "ski_trophy", false],   # on the mantel, for three stars under the lamps
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.88), -PI / 2, U * 0.8, "paintings", false],
 	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.82), PI / 2, U * 0.72, "paintings", false],
 	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
@@ -318,7 +319,7 @@ func _place(p: Array) -> Node3D:
 		settle.append(piece)   # the yard terrain is under y 0: down onto it, not hovering
 	if p[4] != "":
 		_gated.append({"node": piece, "gate": p[4]})
-	if p[4] == "ski_poster":
+	if p[4] in ["ski_poster", "ski_trophy"]:
 		piece.add_to_group(p[4])
 	return piece
 
@@ -569,6 +570,16 @@ func _windows() -> void:
 			f.rotation.y = PI / 2
 		root.add_child(g)
 		root.add_child(f)
+		var pane := StaticBody3D.new()   # nothing is used through the glass (Usable.sees)
+		pane.collision_layer = Fire.DOOR_BLOCK
+		pane.collision_mask = 0
+		pane.set_meta("pane", true)
+		pane.position = g.position
+		var cs := CollisionShape3D.new()
+		cs.shape = BoxShape3D.new()
+		cs.shape.size = Vector3(ww + 0.2, h + 0.2, 0.04) if x_axis else Vector3(0.04, h + 0.2, ww + 0.2)   # into the frame, or a look slips past its edge
+		pane.add_child(cs)
+		root.add_child(pane)
 
 
 func set_frost(level: float) -> void:
@@ -838,8 +849,8 @@ func gate_open(gate: String) -> bool:
 	match gate:
 		"gift_record", "gift_rug":
 			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
-		"ski_poster":
-			return "poster" in GameState.g.get("ski", {}).get("won", [])
+		"ski_poster", "ski_trophy":
+			return gate.trim_prefix("ski_") in GameState.g.get("ski", {}).get("won", [])
 		"tier1", "tier3", "cork", "herbs":
 			return false
 	return GameState.has_up(gate)

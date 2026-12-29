@@ -189,7 +189,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for tool in ["axe", "shovel"]:
 		var at: Vector3 = inn.to_global(ToolSpots.BLOCK if tool == "axe" else ToolSpots.SHOVEL_AT)
 		var flag := "hasAxe" if tool == "axe" else "hasShovel"
-		var o := _offer(player, at + Vector3(0, 0.05, -0.6))
+		var o := _offer(player, at + Vector3(0, 0.05, -0.6), spots)
 		if not o[0].begins_with("E: ") or not (("axe" if tool == "axe" else "shovel") in o[0]):
 			return "no pick-up prompt for the %s (got '%s')" % [tool, o[0]]
 		o[1].interact(player)
@@ -205,7 +205,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		await get_tree().process_frame
 		if not player.body._held.any(func(m): return m.visible):
 			return "the %s in your hands throws no shadow" % tool
-		o = _offer(player, at + Vector3(0, 0.05, -0.6))
+		o = _offer(player, at + Vector3(0, 0.05, -0.6), spots)
 		if not o[0].begins_with("E: ") or o[0].contains("pick up") or o[0].contains("take"):
 			return "no put-back prompt for the %s (got '%s')" % [tool, o[0]]
 		o[1].interact(player)
@@ -395,10 +395,12 @@ func _usable(parent: Node, at: Vector3, text: String) -> Usable:
 	return u
 
 
-## What the player would be offered at `at` and by whom (as main.gd's _offer).
-func _offer(player: Node3D, at: Vector3) -> Array:
+## What `of` would offer the player at `at`, and which of its Usables (as main.gd's _offer).
+func _offer(player: Node3D, at: Vector3, of: Node) -> Array:
 	player.global_position = at
 	for n in get_tree().get_nodes_in_group("interactables"):
+		if not of.is_ancestor_of(n):   # the front door is in reach of the shovel too
+			continue
 		var t: String = n.prompt_for(player)
 		if t != "":
 			return [t, n]
