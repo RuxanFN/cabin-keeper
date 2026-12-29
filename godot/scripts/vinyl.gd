@@ -42,6 +42,7 @@ var _held_title := ""
 
 
 func _ready() -> void:
+	add_to_group("vinyl")
 	name = "Vinyl"
 	_build_shelf()
 	deck = VinylDeck.new(self)

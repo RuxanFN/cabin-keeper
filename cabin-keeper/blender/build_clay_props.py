@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lamps, parlour, tools, drive, pond, kitchen. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lamps': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1036,7 +1036,7 @@ def chimney(prof):   # a glass turned from (radius, height), open at both ends
     P = turned(prof, 4); n = 28; vs = [(r * math.cos(k * tau / n), r * math.sin(k * tau / n), z) for r, z in P for k in range(n)]
     me = bpy.data.meshes.new('g'); me.from_pydata(vs, [], [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(P) - 1) for k in range(n)]); me.update()
     o = bpy.data.objects.new('g', me); bpy.context.collection.objects.link(o); only(o); bpy.ops.object.shade_smooth(); return o
-@prop('lamps', 'Item_lantern', .0011)
+@prop('lanterns', 'Item_lantern', .0011)
 def lantern(p):   # the storm lantern: its foot on 0, the top of its bail at .293 where every hook expects it
     IRON_ = 0x2E3336; red = lumpy(0xB4402F, 0x7E2A20, .5, 60); c = p.part('LanternBody', 5200, pivot=None)
     c.lathe([(0, .002)] + turned([(.046, .002), (.055, .008), (.056, .022), (.050, .036), (.034, .043), (.030, .049)]) + [(0, .050)], red, r=.0015); c.torus((0, 0, .0235), .0565, .0024, 0xD8A441)
@@ -1052,7 +1052,7 @@ def lantern(p):   # the storm lantern: its foot on 0, the top of its bail at .29
     b.rod((-.019, 0, .2875), (.019, 0, .2875), .0052, walnut(0)); [b.ball((s * .0625, 0, .160), .0048, 0xD8A441) for s in (1, -1)]
     p.glass('LanternGlobe', lambda: chimney([(.029, .059), (.037, .070), (.041, .088), (.040, .108), (.034, .128), (.029, .143)]), (1.0, .86, .62), .35, 'LanternGlass')
     p.glass('LanternFlameMesh', lambda: flame(.040, .0085, .067), (1.0, .85, .5), 1.0, 'LanternFlame')
-@prop('lamps', 'Drive_lantern', .0052)
+@prop('lanterns', 'Drive_lantern', .0052)
 def drive_lantern(p):   # the driveway's post: its crook out along -X (the game turns it over the lane), the lamp swinging from its hook
     c = p.part('LanternPost', 3200); LX, LZ = -.56, 1.62; bark = lambda x, y, z: bark_tone('', z, x, y); iron = lumpy(0x2F3437, 0x1E2224, .5, 50)
     def post(x, y, z): r = np.hypot(x - .012 * np.sin(z * 3), y); a = np.arctan2(y, x); return smax(r - .070 - .020 * ss(.30 - z, 0, .3) + .006 * ss(np.sin(a * 9 + np.sin(z * 9) + 2 * noise(x, y, z * .3, 14)), .1, .9) - .004 * noise(x, y, z, 12), np.abs(z - 1.0) - 1.07, .012)

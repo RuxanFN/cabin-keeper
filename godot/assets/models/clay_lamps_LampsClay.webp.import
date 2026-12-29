@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c16h6nu6j8h8e"
+uid="uid://g7npljwmh58e"
 path.bptc="res://.godot/imported/clay_lamps_LampsClay.webp-38c7e8f19f11834d05f2053e218a33ee.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "e063e2bd782c5fc624a549ccb36e9164"
+"md5": "10f3a02ae03e02a8161d9020f1737a06"
 }
 
 [deps]

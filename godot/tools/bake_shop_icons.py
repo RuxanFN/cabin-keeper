@@ -259,6 +259,11 @@ def garland(p):
     for x, y in pts: p.l([(x - 2, y + 1), (x, y - 2), (x + 2, y + 1)], G2).t(G1, (x, y - 1), (x - 2, y - 1), (x + 2, y))
     for x, y, c, h in ((7, 10, R1, R0), (17, 10, R1, R0), (2, 13, Y2, Y0), (22, 13, Y2, Y0), (3, 8, R1, R0), (21, 8, R1, R0)): p.e(x, y, 3, 3, c).t(h, (x, y))
     p.p([(12, 15), (10, 19), (12, 19)], R2).p([(14, 15), (16, 19), (14, 19)], R2).p([(13, 14), (8, 11), (8, 17)], R1).p([(13, 14), (18, 11), (18, 17)], R1).r(12, 13, 3, 3, R0).t(R3, (10, 14), (16, 14))
+def lamps(p):   # the paper globe on its three sticks, shining, and the little cottage lit up beside it
+    p.l([(8, 11), (3, 24)], W2, 2).l([(8, 11), (8, 23)], W3, 2).l([(9, 11), (14, 24)], W1, 2).r(5, 16, 8, 1, W4)
+    p.e(4, 2, 11, 10, Y2).e(4, 2, 10, 9, Y1).e(6, 3, 6, 5, Y0).l([(5, 6), (13, 6)], Y2).l([(5, 9), (13, 9)], Y3)
+    for q in (((9, 0), (9, 0)), ((2, 1), (3, 2)), ((16, 1), (15, 2)), ((0, 6), (1, 6)), ((17, 6), (18, 6)), ((2, 11), (3, 10))): p.l(list(q), Y2)
+    p.r(17, 17, 8, 7, C1).r(17, 17, 2, 7, C0).r(24, 17, 1, 7, C2).p([(15, 17), (20, 11), (21, 11), (25, 16), (25, 17)], R1).l([(16, 16), (20, 11)], R0).l([(15, 17), (25, 17)], R3).r(19, 19, 4, 3, Y1).r(19, 19, 2, 1, Y0).r(23, 11, 2, 3, W3)
 def catbed(p):
     o, oh, ol = "#E58A3C", "#F7B86C", "#B8601F"
     p.e(1, 11, 24, 12, B3).e(1, 10, 24, 11, B2).e(3, 11, 20, 8, "#2F4C6E").e(5, 7, 17, 11, o).e(7, 7, 11, 6, oh).e(8, 9, 13, 8, o)
@@ -277,7 +282,7 @@ def decorate(p):
     p.r(6, 11, 4, 6, B2).r(6, 11, 1, 6, B0).r(7, 17, 2, 2, B2).r(9, 11, 1, 5, B3).r(13, 11, 3, 3, B2).r(15, 11, 1, 3, B3).l([(15, 8), (22, 1)], W3, 3).l([(14, 7), (20, 1)], W0).l([(13, 9), (15, 7)], S2, 3).l([(12, 8), (14, 6)], S0)
 
 ALL = [insul, windows, hearth, stove, bigpot, pot2, spices, stew, porridge, chowder, mushsoup, carrotsoup, onionsoup, cookies, sugarcookie, snickerdoodle, gingerbread, fishstew, kettle2, skillet, toastfork, bread, pie, coffee, cot, bench, loft, potty2, nookfire, nookquiet,
-       nookview, quilts, innsign, feeder, telescope, sauna, backpack, backpack2, axe, path, rod, bait, sled, candles, plants, paintings, garland, catbed, crate, decorate]
+       nookview, quilts, innsign, feeder, telescope, sauna, backpack, backpack2, axe, path, rod, bait, sled, candles, plants, paintings, garland, lamps, catbed, crate, decorate]
 
 if __name__ == "__main__":
     ims = []

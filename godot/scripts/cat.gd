@@ -1459,7 +1459,7 @@ func _prompt() -> String:
 func press() -> void:
 	if carried:
 		return
-	if wants_cat() or Input.is_key_pressed(KEY_SHIFT):
+	if wants_cat() or Keys.held(KEY_SHIFT):
 		pick_up()
 		return
 	_hold = 0.0

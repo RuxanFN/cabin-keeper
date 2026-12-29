@@ -325,7 +325,7 @@ func _process(dt: float) -> void:
 	if not horn.playing:
 		return
 	_horn_t += dt
-	if _horn_t >= HORN_MIN and not (Input.is_physical_key_pressed(KEY_H) and car.driving and not GameState.ui_open):
+	if _horn_t >= HORN_MIN and not (Keys.held(KEY_H) and car.driving and not GameState.ui_open):
 		horn.stop()
 		_horn_end.play()
 

@@ -12,6 +12,15 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 - [ ] Night 6, teaches making the inn yours (suggestion): spend your tips, buy an upgrade, decorate, learn a second recipe; the Yeti knocks and wants it for dinner
 - [ ] Nights 8, 9 and 10, no new lessons (suggestion): full house as the big test; Ada's locked box and the map; the night of lights as the finale
 
+## Quality for the demo (Kevin, 2026-12-28)
+Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
+- [ ] Hide the PLACEHOLDER boards on the empty town lots: they can be read from in front of the grocery store (`town_map.py`, Christian's)
+- [ ] Pause the game when its window loses focus
+- [ ] More of Biscuit: new sleeping spots, little gifts, riding on your shoulder
+- [ ] Music that follows the moment: softer when the inn sleeps, fuller when it is busy, tense in a storm
+- [ ] Photo mode: frames, filters, poses and a small logo in the corner
+- [ ] Last (Kevin): fix the known crashes in `godot/BUGS.md` (while quitting, and once while the road streamed in)
+
 ## New, from playing on 2026-12-28
 - [ ] NEXT: hands wrap round everything they hold, the way they do with the firewood (Christian: "that looks great"): axe, fishing rod, pickaxe, ice pick, shovel, lantern, log, broom and the rest. A mitten fitted to each handle: tight, normal finger length, nothing poking through, the wrist straight (firewood: `mitt_log` in `keeper_arms.py`, `in_hand` in `log_toss.gd`)
 - [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it

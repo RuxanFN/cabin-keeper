@@ -598,7 +598,7 @@ func _update_inn(t: float) -> void:
 	_pantry.light_energy = 1.9 * pw * I2E
 	_entry.light_energy = 1.3 * pw * I2E
 	for l: OmniLight3D in get_tree().get_nodes_in_group("mains_lamp"):   # the toadstool lamp and the one over the bed (InnDress._dress)
-		l.light_energy = 0.9 * pw * I2E
+		l.light_energy = 0.9 * pw * I2E * float(l.get_meta("k", 1.0))
 		if l.has_meta("shade"):
 			l.get_meta("shade").emission_energy_multiplier = l.get_meta("glow") * pw
 	# 2.0: with the porch and path all clear the porch lamp burns a little warmer and brighter (porch_snow.gd's ALL CLEAR)
