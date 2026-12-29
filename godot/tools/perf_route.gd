@@ -89,15 +89,22 @@ func _walk(keeper: CharacterBody3D) -> void:
 			way.append(p)
 	for goal in way:
 		var until := Time.get_ticks_msec() + 25000
+		var been := keeper.global_position
+		var moved := Time.get_ticks_msec()
 		while Time.get_ticks_msec() < until:
 			var to := Vector2(goal.x - keeper.global_position.x, goal.z - keeper.global_position.z)
 			if to.length() < 1.2:
 				break
+			if keeper.global_position.distance_to(been) > 0.5:
+				been = keeper.global_position
+				moved = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - moved > 1500:   # against a bench the townsfolk's way passes close by
+				until = 0
 			keeper.rotation.y = lerp_angle(keeper.rotation.y, atan2(-to.x, -to.y), 0.06)
 			Input.action_press("forward")
 			await get_tree().physics_frame
 		if Time.get_ticks_msec() >= until:
-			print("ROUTE the keeper stuck on the way to ", w.town.to_local(goal), " at ", w.town.to_local(keeper.global_position))
+			print("ROUTE the keeper was set down at ", w.town.to_local(goal), " from ", w.town.to_local(keeper.global_position))
 			keeper.global_position = goal + Vector3.UP
 	Input.action_release("forward")
 
