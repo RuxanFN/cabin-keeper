@@ -3,6 +3,7 @@ extends Node3D
 ## Has the inn been brought back to life yet: what the fire, the sky and the lamps ask every frame. Wake is built on it, so `Wake.on()` and
 ## the rest are these. Naming Wake made the title compile the whole first night, its shop and the town (boot.gd).
 
+const FIREBOX := Vector3(-0.12, 0.33, -2.62)
 static var inst: Node3D   ## Wake, on the first night and after
 var _power := 1.0
 

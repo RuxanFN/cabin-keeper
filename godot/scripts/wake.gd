@@ -10,7 +10,6 @@ const JOBS := ["hello", "fire", "swept", "shoveled", "keys", "envelope", "bought
 const SHOVELED := 0.7                               ## how much of the porch and of the path has to be clear
 const COINS := 20                                   ## Ada's envelope: exactly the four groceries
 const LOG_AT := Vector3(1.50, 0.07, -1.88)          ## the last log, on the floor by the hearth
-const FIREBOX := Vector3(-0.12, 0.33, -2.62)
 const ENVELOPE_AT := Vector3(-2.24, 1.14, -2.58)    ## on the pantry's third shelf
 const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the plant
 const KEYS_K := 1.6                                ## a little larger than life, or nobody sees them
