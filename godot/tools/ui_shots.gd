@@ -82,6 +82,20 @@ func run() -> void:
 		pm.call("show_tab", t)
 		get_viewport().gui_release_focus()
 		await _snap("pause_settings_" + t, 0.4)
+	Keys.bind(KEY_E, KEY_R)   # a changed key, and one waiting for its new one
+	var pick := pm.find_children("*", "PanelContainer", true, false).filter(func(c): return c is SettingsPanel.KeyPick and c.cap == "Q")[0] as Control
+	pick.grab_focus()
+	pick._wait = true
+	pick.paint()
+	await _snap("pad_keys_change", 0.4)
+	pick._wait = false
+	Keys.reset_binds()
+	Keys.qa_axis = {0: 0.0}
+	Keys._use(true)
+	await _snap("pad_keys", 0.4)
+	pm.call("show_tab", "controls")
+	await _snap("pad_controls", 0.4)
+	Keys._use(false)
 	pm.call("show_main")
 	pm._main.find_children("*", "BaseButton", true, false).filter(func(b): return b.text == "Quit game")[0].pressed.emit()
 	await _snap("pause_quit", 0.9)
@@ -92,6 +106,13 @@ func run() -> void:
 	var inn := get_tree().get_first_node_in_group("night_flow")
 	var nf = inn
 	# the E prompt
+	Keys._use(true)
+	Keys.place = "foot"
+	Keys.set_process(false)
+	_hud.show_prompt("Hold E: brush the snow off (it is deep)")
+	await _snap("pad_prompt", 0.4)
+	Keys.set_process(true)
+	Keys._use(false)
 	_hud.show_prompt("E  Add firewood")
 	await _snap("prompt", 0.4)
 	_hud.show_prompt("")

@@ -12,16 +12,17 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"music": ["Music", 0.0, 1.0, 0.05, "pct"], "amb": ["Ambience", 0.0, 1.0, 0.05, "pct"], "sfx": ["Effects", 0.0, 1.0, 0.05, "pct"],
 	"menu_vol": ["Menu sounds", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
-	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
+	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "stick": ["Stick speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 	"hud": ["HUD size", 0.75, 1.5, 0.05, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
-	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
+	["Moving", [["W", "forward"], ["A", "left"], ["S", "back"], ["D", "right"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
 	["Game", [["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo mode"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]],
-	["Driving", [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]]]
+	["Driving", [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z", "signal left"], ["C", "signal right"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]]]
+const KEYS_AT := {"Driving": "car"}   ## where a group's controller buttons are looked up (Keys.PAD), walking if not here
 
 var tab := "audio"
 var show_keeper := true   ## the Keeper row only exists on the title in 1.0's Graphics tab (it is there in both; the pause menu keeps it)
@@ -122,6 +123,10 @@ func _build_pane(t: Array) -> void:
 					Quality.display()))
 			"#invy":
 				pane.add_child(_toggle_row("Invert look", func(): return GameState.settings.get("invY", false), func(on): GameState.settings["invY"] = on))
+			"#rumble":
+				pane.add_child(_toggle_row("Rumble", func(): return GameState.settings.get("rumble", true), func(on):
+					GameState.settings["rumble"] = on
+					Keys.feel("axe_good", null)))
 			"#gentle":
 				pane.add_child(_toggle_row("Patient guests", func(): return GameState.settings.get("gentle", false), func(on): GameState.settings["gentle"] = on))
 			"#helper":
@@ -130,6 +135,14 @@ func _build_pane(t: Array) -> void:
 				pane.add_child(_toggle_row("Keeper", func(): return GameState.g.get("keeper", "f") == "m", func(on): GameState.g["keeper"] = "m" if on else "f"))
 			_:
 				pane.add_child(_slider_row(key))
+	if t[0] == "keys":
+		var reset := MenuBtn.quiet("Reset keys")
+		reset.pressed.connect(Keys.reset_binds)
+		var show := func(): reset.visible = not Keys.pad and not Keys._binds().is_empty()
+		pane.add_child(reset)
+		Keys.changed.connect(show)
+		reset.tree_exiting.connect(func(): Keys.changed.disconnect(show))
+		show.call()
 	if t[0] == "controls":
 		pane.add_child(PixelUi.gap(5))
 		var rep := MenuBtn.quiet("Replay tutorial")
@@ -138,7 +151,7 @@ func _build_pane(t: Array) -> void:
 		_rows.append(rep)
 
 
-## The key list: three headed columns, keycaps one width.
+## The key list: headed columns, keycaps one width. A cap that can be changed is pressed, then the new key.
 func _key_columns() -> Control:
 	var cols := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 12) as HBoxContainer
 	cols.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -154,11 +167,64 @@ func _key_columns() -> Control:
 		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(grid)
 		for k in group[1]:
-			grid.add_child(PixelUi.fit(PixelUi.key(k[0]), Vector2(36, 0), -1, true))
+			var cap := KeyPick.new(k[0], KEYS_AT.get(group[0], "foot"))
+			grid.add_child(PixelUi.fit(cap, Vector2(36, 0), -1, true))
 			var l := PixelUi.label(k[1], "PxText")
 			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(l)
+			cap.beside = l
 	return cols
+
+
+## A key cap to press and change. With a controller in hand it shows that button, and hides if there is none.
+class KeyPick extends PixelUi.KeyCap:
+	var beside: Label:
+		set(v):
+			beside = v
+			paint()
+	var _wait := false
+
+	func _init(text: String, place: String) -> void:
+		super(text, place)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_entered.connect(func():
+			if focus_mode == Control.FOCUS_ALL:
+				grab_focus())
+		focus_exited.connect(func():
+			if _wait:
+				Keys.listen(Callable())
+				_wait = false
+			paint())
+		focus_entered.connect(paint)
+
+	func paint() -> void:
+		super()
+		var key := Keys.from_cap(cap)
+		var can: bool = not Keys.pad and key > 0 and key not in Keys.FIXED
+		focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
+		if _wait:
+			(get_child(0) as Label).text = "press"
+		modulate = Color("#FFD98C") if can and has_focus() else Color.WHITE
+		if beside:
+			visible = not Keys.pad or cap == "Mouse" or Keys.button(key, at) >= 0 and cap not in ["A", "S", "D"]   # one stick, one row
+			beside.visible = visible
+			if cap == "W":
+				beside.text = "walk" if Keys.pad else "forward"
+
+	func _gui_input(e: InputEvent) -> void:
+		if _wait or focus_mode != Control.FOCUS_ALL or not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT or e.is_action_pressed("ui_accept")):
+			return
+		accept_event()
+		grab_focus()
+		_wait = true
+		Sfx.play("ui_wood")
+		paint()
+		Keys.listen(func(to: int):
+			_wait = false
+			if to != KEY_NONE:
+				Sfx.play("ui_press" if Keys.bind(Keys.from_cap(cap), to) else "ui_no")
+			paint())
 
 
 ## A row: its name, its control in one column, its value (or nothing) in the last.
@@ -332,6 +398,13 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not is_visible_in_tree() or not (e is InputEventKey and e.pressed):
 		return
 	var step := 0
+	if e.keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:   # LB and RB on a controller
+		var names := TABS.map(func(t): return t[0])
+		Sfx.play("ui_card")
+		show_tab(names[posmod(names.find(tab) + (1 if e.keycode == KEY_PAGEDOWN else -1), names.size())])
+		focus_first()
+		get_viewport().set_input_as_handled()
+		return
 	if e.keycode in [KEY_UP, KEY_W]:
 		step = -1
 	elif e.keycode in [KEY_DOWN, KEY_S]:
