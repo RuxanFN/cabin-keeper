@@ -13,8 +13,8 @@ const CURTAIN := "res://shaders/curtain.gdshader"   ## what CurtainStir puts on 
 const CARRY_AT := Vector3(0.32, -0.62, -0.85)   ## where a carried plant rides on the camera, as 1.0
 const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the pothos",
 	"Crystal_lamp": "the crystal lamp", "Crystal_geode": "the geode", "Crystal_cluster": "the crystal cluster"}   ## the last three once the gem trader has set them (crystal_mine.gd)
-const CRYSTAL_HOME := {"Crystal_lamp": Vector3(-0.3, 0.0, 2.6), "Crystal_geode": Vector3(-0.75, 0.0, 2.6), "Crystal_cluster": Vector3(-1.2, 0.0, 2.6)}   ## m, in the model
-const OPEN_K := 0.24   ## a curtain panel's width when drawn back
+const CRYSTAL_HOME := {"Crystal_lamp": Vector3(-0.3, 0.0, 2.6), "Crystal_geode": Vector3(-0.75, 0.0, 2.6), "Crystal_cluster": Vector3(-0.75, 0.0, 2.15)}   ## m, in the model
+const OPEN_K := 0.34   ## a curtain panel's width when drawn back
 ## The keeper's car, sold by the mechanic (garage.gd) and not in the inn's Decorate: its paint and its cream trim (sides and wheels). Plain colours only, as the
 ## pattern shader draws in the inn's space. `car: true` marks them; their `view` is car-local (the car faces -Z).
 const PAINT_CATS := [
@@ -111,7 +111,7 @@ static func shots() -> Array:
 	for c in DecorData.DECOR:
 		out.append(["decor_%s.png" % c.key, Vector3(c.view[0][0], c.view[0][1], c.view[0][2]), Vector3(c.view[1][0], c.view[1][1], c.view[1][2]), t])
 		t += 0.4
-	out.append(["decor_lake.png", Vector3(1.4, 1.6, 0.3), Vector3(3.95, 1.7, -0.75), t])
+	out.append(["decor_lake.png", Vector3(1.4, 1.6, 0.3), Vector3(3.95, 1.75, -0.88), t])
 	out.append(["decor_plant.png", Vector3(1.6, 1.6, 1.3), Vector3(-0.2, 0.5, 1.4), t + 0.4])
 	out.append(["decor_panel.png", Vector3(2.2, 2.35, 2.5), Vector3(-0.6, 0.0, -0.7), 9.8])
 	return out
@@ -132,9 +132,12 @@ func _process(dt: float) -> void:
 		c.k = want if c.k < 0.0 else lerpf(c.k, want, minf(1.0, dt * 3.5))
 		if absf(c.k - want) < 0.002:
 			c.k = want
+		for tie: Node3D in c.ties:
+			tie.visible = c.k < OPEN_K + 0.08
 		for p in [c.l, c.r]:
 			if p:
 				p.scale.x = c.k
+				p.set_instance_shader_parameter("tied", clampf((1.0 - c.k) / (1.0 - OPEN_K), 0.0, 1.0))
 
 
 # --- finishes ---------------------------------------------------------------------------------------------------
@@ -337,7 +340,7 @@ func _find_curtains() -> void:
 		var g := model.get_node_or_null("Curtains%d" % i) as Node3D
 		if g == null:
 			continue
-		_curtains.append({"g": g, "l": g.find_child("CurtL", true, false), "r": g.find_child("CurtR", true, false), "k": -1.0})
+		_curtains.append({"g": g, "l": g.find_child("CurtL", true, false), "r": g.find_child("CurtR", true, false), "ties": [g.find_child("TieL", true, false), g.find_child("TieR", true, false)], "k": -1.0})
 		var u := Usable.new()
 		u.position = Vector3(0, -0.7, 0.0)
 		u.radius = 2.6

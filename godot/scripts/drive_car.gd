@@ -132,6 +132,9 @@ func _ready() -> void:
 		_slip0.append(w.wheel_friction_slip)
 	cam.top_level = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
+	CarShine.dress(self, $Model, ["Cabin", "Lining", "DoorLCard", "DoorRCard", "SteerWheelMesh", "TurnStalkMesh"])   # before the lenses are copied below
+	CarShine.shade(self)
+	add_child(CarShine.new())
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # by day it throws one (_shadow_step)
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # imported meshes default to static GI: SDFGI baked the moving car in as a dark blot that trailed it at night
@@ -429,9 +432,9 @@ func _shade_cabin(on: bool) -> void:
 	_shadow_step()
 
 
-## By day the car throws a shadow. By night only from inside: the low moon stretched it into a black trail behind the car.
+## While the sun is up the car throws a shadow. By night only from inside: the low moon stretched it into a black trail behind the car.
 func _shadow_step() -> void:
-	var on := _shade_in or NightSky.sun_now.y > 0.25
+	var on := _shade_in or NightSky.sun_now.y > 0.04
 	if on == _casts:
 		return
 	_casts = on

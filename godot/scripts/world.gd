@@ -758,6 +758,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("highway", func(): return CheckHighway.run(road.get_node("MountainHighway")))   # mountain_highway.gd: solid, never fogged, lit after dark
 	await CheckRun.part("time", func(): return CheckTime.run(get_tree(), road.get_node("ValleyTrain")))   # the F9 cheat's hour, and what follows the clock
 	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
+	await CheckRun.part("way", func(): return road.way.check(road))   # town_way.gd: the homes on the way in, the road clear under the gate and the lights
 	await CheckRun.part("fair", func(): return await CheckFair.run(road, player))   # carnival.gd and balloon_field.gd: the rides, the food, the water game, a whole flight
 	await CheckRun.part("guitar", func(): return await (get_tree().get_first_node_in_group("guitar") as Guitar).check())   # guitar.gd: chords in tune, strums in order, bought, held, played
 	CheckRun.finish(get_tree(), ok)

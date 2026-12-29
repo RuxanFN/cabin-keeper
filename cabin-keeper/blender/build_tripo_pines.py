@@ -1,5 +1,5 @@
 """
-Kevin's Tripo Studio pine, and a family of pines grown from it. The paint and the facets stay as he made them.
+Kevin's Tripo Studio pine as he made it, and the pines modelled one by one to stand beside it (pine_model.py: their trunks and boughs).
 
   blender.exe -b --factory-startup --python build_tripo_pines.py -- prep <raw.glb> <name>
       a raw Studio download (up to 5M faces) to tripo/<name>.glb: cut to PREP_TRIS, unwrapped afresh, its colour baked on
@@ -10,17 +10,21 @@ Kevin's Tripo Studio pine, and a family of pines grown from it. The paint and th
       Crown again in Bough pieces, which come off when it is cut up; and the clumps of snow the boughs drop)
       and yard_boles.json (that missing trunk as a grid of radii and colours, which trunk_cut.gd builds and the axe carves)
 
-Node names and foot-at-the-origin follow build_trees.py, so the scatterers need no change. Every kind shares one texture;
-how much snow each carries is Pines.TRIPO_SNOW (pine_tripo.gdshader).
+Node names and foot-at-the-origin follow build_trees.py, so the scatterers need no change. Each has a picture of its own.
+<name>Far is the same tree with plain boughs, for far off (Pines._with_far).
 
   Tree_pine1  his tree as it is            Tree_pine5  a full, round fir
   Tree_pine2  tall and slender             Tree_pine6  twin-topped
   Tree_pine3  short and wide               Tree_pine7  wind-swept
   Tree_pine4  old: a bare, crooked trunk   Tree_pine8  squat, its boughs weighed down with snow
-  Tree_young  a sapling                    Tree_far    the distant stand-in; Tree_pine1_far to 8: the same, grown into each kind
+  Tree_young  a sapling                    Tree_far    his tree, for the far woods
 """
 import bpy, bmesh, os, sys, math
 import numpy as np
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pine_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 A = sys.argv[sys.argv.index('--') + 1:]
@@ -78,7 +82,7 @@ def light(hi, name, tris):
     return lo
 
 
-def bake(hi, lo, name, size=TEX):
+def bake(hi, lo, name, size=TEX, cage=.015, reach=.04):
     """The download's colour, copied without light."""
     for m in hi.data.materials:
         nt = m.node_tree
@@ -90,7 +94,7 @@ def bake(hi, lo, name, size=TEX):
     img = bpy.data.images.new('TripoPine_' + name, size, size, alpha=False)
     nt = m.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.nodes.active = t
     only(lo); hi.select_set(True)
-    bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=.015, max_ray_distance=.04, margin=8)
+    bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=cage, max_ray_distance=reach, margin=8)
     img.pack()
     b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = .92
     nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
@@ -101,27 +105,9 @@ def bake(hi, lo, name, size=TEX):
 def ramp(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
-def grow(P, rad=lambda z: 1.0, trunk=1.0, lift=0.0, twist=(0, 0, 0), uneven=0.0, seed=0, wind=0.0, bend=0.0, crook=0.0, droop=0.0):
-    """The 1 m tree's points P, reshaped. rad(z): crown width by height; lift: bare trunk grown in under the crown;
-    twist: (amount, waves, phase) turns the tiers against each other; uneven: boughs longer and shorter round the tree;
-    wind: boughs stream toward +X; bend, crook: the trunk's curve; droop: boughs weighed down toward their tips."""
-    x, y, z = P.T.copy(); r = np.hypot(x, y); a = np.arctan2(y, x)
-    bough = ramp(.05, .10, r) * ramp(CROWN - .02, CROWN + .03, z)   # 0 on the trunk and its roots, 1 out on the boughs
-    up = np.clip((z - CROWN) / (1 - CROWN), 0, 1)
-    if uneven:   # smooth round the tree and up it, so a bough stretches whole
-        f = sum(np.sin(a * k + z * m + seed * n) for k, m, n in ((1, 9, 1.7), (2, -14, 2.9), (3, 21, 4.3))) / 3
-        r = r * (1 + bough * uneven * f)
-    r = r * (trunk + (rad(up) - trunk) * bough)
-    z = z - droop * r * bough
-    a = a + twist[0] * np.sin(up * twist[1] + twist[2]) * ramp(CROWN, CROWN + .1, z)
-    x, y = r * np.cos(a), r * np.sin(a)
-    if wind:
-        x = x * (1 + bough * wind * np.tanh(x * 12)) + bough * wind * .10 * up
-    if lift: z = np.where(z < .05, z, z + lift * ramp(.05, CROWN, np.maximum(z, 0)))
-    h = z / max(z.max(), 1e-6)
-    x = x + bend * h ** 2 + crook * np.sin(h * 7.5) * h
-    y = y + crook * .7 * np.sin(h * 5.2 + 1) * h
-    return np.stack([x, y, z], 1)
+def lifted(P, lift):
+    """The 1 m tree's points P with `lift` more bare trunk grown in under the crown."""
+    z = P[:, 2]; return np.c_[P[:, :2], np.where(z < .05, z, z + lift * ramp(.05, CROWN, np.maximum(z, 0)))]
 
 
 def brown_trunk(o):
@@ -150,53 +136,67 @@ def brown_trunk(o):
     assert (red < 1.3).any() and brown[0] > 1.4 * brown[1]
 
 
-def mesh_of(base, name, P=None, keep=None):
-    """A copy of the base tree's mesh with its points moved to P; only faces with every corner in `keep`."""
+def mesh_of(base, name, P=None):
+    """A copy of the base tree's mesh with its points moved to P."""
     o = base.copy(); o.data = base.data.copy(); o.name = o.data.name = name
     bpy.context.collection.objects.link(o)
     if P is not None: o.data.vertices.foreach_set('co', np.asarray(P, np.float64).ravel()); o.data.update()
-    if keep is not None:
-        bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=[v for v, k in zip(bm.verts, keep) if not k], context='VERTS'); bm.to_mesh(o.data); bm.free()
     return o
 
 
-def joined(a, b):
-    only(a); b.select_set(True); bpy.ops.object.join(); return a
+def paint(o, name, size=TEX):
+    """Unwraps a modelled pine and bakes its colours (pine_model.py) with the shade its own boughs throw on each other and an uneven brush."""
+    only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.002); bpy.ops.object.mode_set(mode='OBJECT')
+    img = bpy.data.images.new('TripoPine_' + name, size, size, alpha=False)
+    m = bpy.data.materials.new('TripoPine'); m.use_nodes = True; o.data.materials.clear(); o.data.materials.append(m); nt = m.node_tree; new = nt.nodes.new
+    col = new('ShaderNodeVertexColor'); col.layer_name = 'paint'
+    ao = new('ShaderNodeAmbientOcclusion'); ao.samples = 16; ao.inputs['Distance'].default_value = .55
+    noise = new('ShaderNodeTexNoise'); noise.inputs['Scale'].default_value = 7; noise.inputs['Detail'].default_value = 4
+    def math_(op, x, y):
+        n = new('ShaderNodeMath'); n.operation = op
+        for i, q in enumerate((x, y)):
+            if isinstance(q, (int, float)): n.inputs[i].default_value = q
+            else: nt.links.new(q, n.inputs[i])
+        return n.outputs[0]
+    def mix_(kind, t, x, y):
+        n = new('ShaderNodeMixRGB'); n.blend_type = kind
+        for i, q in enumerate((t, x, y)):
+            if isinstance(q, (int, float, tuple)): n.inputs[i].default_value = q
+            else: nt.links.new(q, n.inputs[i])
+        return n.outputs[0]
+    lit = math_('POWER', ao.outputs['AO'], .8); brush = math_('ADD', math_('MULTIPLY', noise.outputs['Fac' if 'Fac' in noise.outputs else 0], .7), .65)
+    green = mix_('MULTIPLY', 1.0, col.outputs['Color'], math_('MULTIPLY', math_('ADD', math_('MULTIPLY', lit, .72), .28), brush))
+    snow = mix_('MIX', lit, (.47, .45, .62, 1), col.outputs['Color'])   # still light enough for pine_tripo.gdshader to know it for snow
+    e = new('ShaderNodeEmission'); nt.links.new(mix_('MIX', col.outputs['Alpha'], green, snow), e.inputs['Color'])
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); nt.links.new(e.outputs[0], out.inputs['Surface'])
+    t = new('ShaderNodeTexImage'); t.image = img; nt.nodes.active = t; only(o)
+    bpy.ops.object.bake(type='EMIT', margin=6); img.pack()
+    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = .92
+    nt.links.new(t.outputs['Color'], b.inputs['Base Color']); nt.links.new(b.outputs[0], out.inputs['Surface'])
+    for n in list(nt.nodes):
+        if n not in (t, b, out): nt.nodes.remove(n)
+    o.data.color_attributes.remove(o.data.color_attributes['paint'])
+
+
+def far_of(o, low, name, size=512):
+    """`low`, the plain version of tree `o`, unwrapped and painted from it."""
+    only(low); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT')
+    low.data.color_attributes.remove(low.data.color_attributes['paint'])
+    full = mesh_of(o, 'full'); full.data.materials[0] = o.data.materials[0].copy()   # bake() rewires its material
+    bake(full, low, name, size, .12, .30); bpy.data.objects.remove(full)
+    return low
 
 
 def family(base):
-    """[(node, height in metres, mesh object in the 1 m tree)]"""
+    """[(node, height in metres, mesh object)]: his tree, the modelled ones, a plain version of each for far off, and his for the far woods."""
+    out = [('Tree_pine1', 4.8, mesh_of(base, 'Tree_pine1Mesh'))]
+    for name, height, model in pine_model.MODELS:
+        o = model(False).mesh(name + 'Mesh'); paint(o, name); out.append((name, height, o))
+        if name != 'Tree_young': out.append((name + 'Far', height, far_of(o, model(True).mesh(name + 'FarMesh'), name + 'Far')))
     full = mesh_of(base, 'full'); full.data.materials[0] = base.data.materials[0].copy()   # bake() rewires its material
     far = light(full, 'Tree_far', FAR_TRIS); bake(full, far, 'far', 512); bpy.data.objects.remove(full)
-    points = lambda o: np.array([v.co for v in o.data.vertices], np.float64)
-    KINDS = [
-        ('Tree_pine1', 4.8, dict()),
-        ('Tree_pine2', 5.9, dict(rad=lambda u: .60 + .1 * u, trunk=.72, twist=(.9, 9, .4), uneven=.16, seed=2)),
-        ('Tree_pine3', 3.8, dict(rad=lambda u: 1.5 - .15 * u, trunk=1.2, twist=(-.8, 7, 1.1), uneven=.14, seed=3, droop=.06)),
-        ('Tree_pine4', 5.6, dict(rad=lambda u: .92, trunk=.95, lift=.22, twist=(.8, 8, 2.0), uneven=.22, seed=4, crook=.035)),
-        ('Tree_pine5', 4.6, dict(rad=lambda u: .92 + .75 * np.sin(np.pi * np.clip(u, 0, 1)) ** 1.2, trunk=1.0, twist=(.45, 11, .2), uneven=.08, seed=5)),
-        ('Tree_pine7', 4.7, dict(rad=lambda u: .95, twist=(-.5, 8, .9), uneven=.12, seed=7, wind=.6, bend=.2)),
-        ('Tree_pine8', 3.3, dict(rad=lambda u: 1.6 + .2 * u, trunk=1.4, twist=(.8, 6, 2.6), uneven=.12, seed=8, droop=.24)),
-    ]
-    # every kind as it is near by, and its distant stand-in: the light tree (Tree_far) grown by the same recipe, so it keeps its shape as you come closer
-    out = []
-    for src, end in ((base, ''), (far, '_far')):
-        P = points(src)
-        out += [(name + end, h, mesh_of(src, name + end + 'Mesh', grow(P, **k))) for name, h, k in KINDS]
-        # twin-topped: the crown's upper half again, smaller, leaning out of the main one's shoulder
-        Q = grow(P, rad=lambda u: 1.0, twist=(1.0, 8, 3.1), uneven=.12, seed=6, bend=-.05)
-        top = P[:, 2] > .50; k = .70; T = grow(P, twist=(-1.0, 10, .5), uneven=.15, seed=16)
-        T = np.stack([T[:, 0] * k, T[:, 1] * k, (T[:, 2] - .50) * k], 1)
-        T = np.stack([T[:, 0] + T[:, 2] * .22 + .10, T[:, 1] + .02, T[:, 2] + .44], 1)
-        out.append(('Tree_pine6' + end, 5.0, joined(mesh_of(src, 'Tree_pine6%sMesh' % end, Q), mesh_of(src, 'twin' + end, T, top))))
-    P = points(base); r = np.hypot(P[:, 0], P[:, 1]); z = P[:, 2]
-    # a sapling: the top few tiers of the tree, on a short thin trunk of its own
-    cut = .56; Y = grow(P, rad=lambda u: 1.12, twist=(.6, 12, 1.7), uneven=.2, seed=9)
-    Y = np.stack([Y[:, 0], Y[:, 1], Y[:, 2] - cut + .07], 1)
-    S = np.stack([P[:, 0] * .42, P[:, 1] * .42, z * .62], 1)
-    stem = (z < .30) & (r < np.where(z < .06, .2, .062))
-    out.append(('Tree_young', 2.0, joined(mesh_of(base, 'Tree_youngMesh', Y, z > cut), mesh_of(base, 'stem', S, stem))))
     out.append(('Tree_far', 4.8, far))
     return out
 
@@ -208,11 +208,11 @@ SEG, ROWS = 72, 64      # the bole's grid, round and up
 
 
 def yard(base):
-    """[(node, height in metres, mesh object)]: his tree and the short wide one, the crown carried up on a longer bare trunk so
-    the axe and the eye get in under the boughs."""
+    """[(node, height in metres, mesh object)]: his tree, its crown carried up on a longer bare trunk so the axe and the eye get in under the
+    boughs, and a second one modelled for the yard."""
     P = np.empty(len(base.data.vertices) * 3); base.data.vertices.foreach_get('co', P); P = P.reshape(-1, 3)
-    return [('Tree_yard1', 5.6, mesh_of(base, 'Tree_yard1Mesh', grow(P, lift=.29))),
-            ('Tree_yard2', 4.9, mesh_of(base, 'Tree_yard2Mesh', grow(P, rad=lambda u: 1.4 - .15 * u, trunk=1.05, lift=.37, twist=(-.8, 7, 1.1), uneven=.14, seed=3)))]
+    two = pine_model.yard2().mesh('Tree_yard2Mesh'); paint(two, 'Tree_yard2')
+    return [('Tree_yard1', 5.6, mesh_of(base, 'Tree_yard1Mesh', lifted(P, .29))), ('Tree_yard2', 4.9, two)]
 
 
 BANDS = 3
@@ -297,17 +297,24 @@ def finish(name, height, o):
     return root
 
 
-def export(roots, path, images='AUTO'):
+def export(roots, path):
     assert all('.' not in r.name + ''.join(c.name for c in r.children) for r in roots), 'a name was taken: the game finds trees by name'
     bpy.ops.object.select_all(action='DESELECT')
     for r in roots:
         for o in [r, *r.children]: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_image_format=images, export_cameras=False, export_lights=False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_cameras=False, export_lights=False)
     print('PINES_OK %d' % len(roots))
 
 
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 4
+cy = bpy.context.preferences.addons['cycles'].preferences
+for kind in ('OPTIX', 'CUDA'):   # bakes on the graphics card where there is one: several times faster
+    try: cy.compute_device_type = kind; cy.refresh_devices()
+    except TypeError: continue
+    if any(d.type == kind for d in cy.devices):
+        for d in cy.devices: d.use = d.type == kind
+        sc.cycles.device = 'GPU'; break
 if A[0] == 'prep':
     hi = load(os.path.abspath(A[1])); lo = light(hi, A[2], PREP_TRIS); bake(hi, lo, A[2]); bpy.data.objects.remove(hi)
     export([finish(A[2], 1.0, lo)], os.path.join(HERE, 'tripo', A[2] + '.glb'))
@@ -324,7 +331,9 @@ if A[0] == 'yard':
     out = os.path.abspath(A[1])
     with open(os.path.join(out, 'yard_boles.json'), 'w') as f: json.dump({r.name: cut_out_bole(r) for r in roots}, f, separators=(',', ':'))
     roots.append(clumps())
-    export(roots, os.path.join(out, 'yard_pines.glb'), 'NONE')   # the game paints them with pines_tripo.glb's texture: it is the same one
+    bare = bpy.data.materials.new('TripoPineBare')   # no picture: the game paints his tree with pines_tripo.glb's, the same one
+    for o in roots[0].children: o.data.materials[0] = bare
+    export(roots, os.path.join(out, 'yard_pines.glb'))
     sys.exit()
 roots = [finish(*t) for t in family(base)]
 bpy.data.objects.remove(base)
@@ -335,7 +344,9 @@ if PREVIEW:
     bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.32, .4, .55, 1)
     sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); bpy.context.collection.objects.link(sun)
     sun.data.energy = 3; sun.rotation_euler = (math.radians(55), 0, math.radians(35))
-    for i, r in enumerate(roots): r.location = ((i % 5) * 5.2, 0, -(i // 5) * 6.4)
+    show = [r for r in roots if not r.name.endswith('Far')]
+    for r in roots: r.hide_render = r not in show; r.children[0].hide_render = r not in show
+    for i, r in enumerate(show): r.location = ((i % 5) * 5.2, 0, -(i // 5) * 6.4)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); bpy.context.collection.objects.link(cam); sc.camera = cam
     cam.data.type = 'ORTHO'; cam.data.ortho_scale = 26
     cam.location = (10.4, -30, -.2); cam.rotation_euler = (math.radians(90), 0, 0)

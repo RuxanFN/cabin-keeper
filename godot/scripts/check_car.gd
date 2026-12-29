@@ -352,6 +352,8 @@ func _trim_ok(ck: CarCockpit) -> String:
 		return "cabin materials missing or untextured: %s" % [want]
 	if not cabin.layers & CarCockpit.CABIN_LAYER or ck._day.light_energy < CarCockpit.DAY_FILL.x - 0.001:
 		return "no daylight fill in the cabin"
+	if body.layers & 1 or not body.layers & CarShine.LAYER or cabin.layers & CarShine.LAYER or not ck.car.has_node("CarShine"):
+		return "the car's paint has nothing to mirror, or its cabin mirrors the sky (car_shine.gd)"
 	return ""
 
 

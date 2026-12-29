@@ -9,69 +9,83 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb"}   ## 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
-const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
+const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
+const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
 const U := Vector3.ONE
 
 ## [lib:model, position, yaw, scale, gate ("" = always), solid]
 const PLACES := [
-	["cabin:Item_bed", Vector3(3.35, 0, 0.55), 0.0, U, "", true],
-	["cabin:Item_table", Vector3(-2.75, 0, 1.7), 0.0, U, "", true],
-	["cabin:Item_chair", Vector3(-2.75, 0, 0.95), 0.0, U, "", true],
-	["cabin:Item_chair", Vector3(-2.75, 0, 2.45), PI, U, "", true],
-	["cabin:Item_shelf", Vector3(-3.72, 0, -2.15), 0.0, U, "", true],
-	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "gift_rug", false],   # 1.0: only once a guest has given it (G.gifts.rug)
-	["cabin:Item_rug", Vector3(-2.52, 0, -1.93), 0.0, Vector3(0.66, 0.35, 0.31), "counter", false],   # 2.0: a runner along the kitchen wall
-	["cabin:Item_rug", Vector3(2.98, 0, -1.55), 0.0, Vector3(0.44, 0.35, 0.44), "gift_record", false],   # and a round one to stand on in the record corner
+	# the kitchen corner: the counter runs along the back and the left wall to the dresser, which stands a step from the pot (docs/Notes/Inn layout.md)
+	["inside:In_counter", Vector3.ZERO, 0.0, U, "", true],
+	["inside:Item_shelf", PANTRY_AT, PANTRY_YAW, U, "", true],
+	["inside:In_shelfplant", Vector3(-2.90, 2.072, -2.40), 0.0, U, "", false],
+	["inside:In_mugshelf", Vector3(-3.46, 1.36, -2.95), 0.0, Vector3(0.88, 1, 1), "", false],
+	["inside:In_panrail", Vector3(-3.95, 1.68, -2.32), PI / 2, U, "", false],
+	["inside:In_rugrunner", Vector3(-2.72, 0, -1.45), PI / 2, U, "", false],
+	["treats:Treat_breadset", Treats.BREAD_AT, 0.0, U, "bread", false],
+	["treats:Treat_pieset", Treats.PIE_AT, PI / 2, U, "pie", false],
+	["treats:Treat_cookieset", Cocoa.KIT_AT, 0.0, U, "cookies", false],
+	["treats:Treat_mill", Treats.COFFEE_AT + Vector3(-0.06, 0, -0.08), 0.6, U, "coffee", false],
+	["treats:Treat_drip", Treats.COFFEE_AT + Vector3(0.12, 0, 0.06), 0.8, U, "coffee", false],
+	# the hearth: the fire, the rug and the two chairs share one middle line, x 0
 	["kitchen:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
-	["kitchen:Kitchen_block", Vector3(-1.80, 0, -2.60), 0.0, U, "", true],   # Cooking.BLOCK_AT, with its board and knife
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
-	["cabin:Item_woodrack", WOODPILE_AT, PI / 2, Vector3(0.72, 1, 1), "", true],   # across the porch's left end, clear of the front window
-	["cabin:Item_cot", Vector3(-3.55, 0, -0.15), 0.0, U, "cot", true],
-	["cabin:Item_bench", Vector3(-1.7, 0, 2.62), 0.0, U, "bench", true],
-	["cabin:Item_stove", Vector3(1.86, 0, -2.55), 0.0, U, "stove", true],
 	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
-	# the treat mini-games (treats.gd has the same places): the baker's counter comes with whichever of its four is bought first.
-	# Along it from the pantry: cookies, bread, pie, coffee. All cooking is on this wall and the hearth (docs/Notes/Inn layout.md)
-	["treats:Treat_counter", Vector3(-2.68, 0, -2.69), 0.0, U, "counter", true],
-	["treats:Treat_cookieset", Vector3(-3.035, 0.86, -2.65), 0.05, U, "cookies", false],
-	["treats:Treat_breadset", Vector3(-2.72, 0.86, -2.67), 0.06, U, "bread", false],
-	["treats:Treat_pieset", Vector3(-2.44, 0.86, -2.59), 0.0, U, "pie", false],
-	["treats:Treat_mill", Vector3(-2.24, 0.86, -2.81), -0.15, U, "coffee", false],
-	["treats:Treat_drip", Vector3(-2.255, 0.86, -2.60), 0.5, U, "coffee", false],
 	["treats:Treat_skillet", Vector3(-0.25, 0.135, -2.17), -0.35, U, "skillet", false],
 	["treats:Treat_fork", Vector3(1.30, 0.135, -2.17), 0.0, U, "toastfork", false],
-	["cabin:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
-	["cabin:Item_rocker", Vector3(-1.8, 0, -0.7), 2.3562, U, "", true],
-	["plant:Item_bigplant", Vector3(3.36, 0, 2.38), 0.0, U, "", true],   # a tall fig, not a Christmas tree (Christian, 2026-12-27)
-	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and its foot sits ~9 cm into it, packed, not perched
-	["cabin:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
+	["inside:Item_slowpot", Vector3(-0.44, 0.3, -2.58), 0.0, U, "pot2", false],
+	["inside:Up_firedogs", Vector3(0, 0.15, -2.52), 0.0, U, "hearth", false],
+	["inside:In_rugplain", Vector3(0, 0, -0.80), 0.0, U, "!gift_rug", false],   # until a guest gives you the big one (G.gifts.rug)
+	["inside:In_rugbig", Vector3(0, 0, -0.75), 0.0, U, "gift_rug", false],
+	["inside:Item_armchair", Vector3(1.25, 0, -0.60), -2.56, U, "", true],   # both turned to the fire
+	["inside:Item_rocker", Vector3(-1.25, 0, -0.60), 2.56, U, "", true],
+	["inside:In_sidetable", Vector3(-1.88, 0, -0.98), 0.5, U, "", true],
+	["inside:In_logs", Vector3(1.86, 0, -2.78), 0.0, U, "!stove", true],   # where the stove will stand
+	["inside:Item_stove", Vector3(1.86, 0, -2.55), 0.0, U, "stove", true],
+	["decor:Decor_catbed", Cat.BASKET_AT, Cat.BASKET_YAW, U, "catbed", false],
+	["cabin:Decor_clock", Vector3(1.50, 2.02, -2.94), 0.0, U, "", false],
+	# the table, and the seats under the two windows: a pouf and a basket of wool until the cot and the window seat are bought
+	["inside:Item_table", Vector3(-2.5, 0, 1.62), 0.0, U, "", true],
+	["inside:In_tabledress", Vector3(-2.5, 0.801, 1.62), 0.0, U, "", false],
+	["inside:In_stool", Vector3(-2.5, 0, 0.93), 0.0, U, "", true],
+	["inside:In_stool", Vector3(-1.80, 0, 1.62), 0.9, U, "", true],
+	["cabin:Decor_checkIn", Vector3(-2.27, 0.802, 1.90), 0.7, U, "", false],
+	["inside:In_pouf", Vector3(-3.52, 0, -0.16), 0.3, U, "!cot", true],
+	["beds:Item_cot", Vector3(-3.55, 0, 0.34), 0.0, U, "cot", true],
+	["inside:In_yarn", Vector3(-2.75, 0, 2.66), 0.0, U, "!bench", true],
+	["beds:Item_bench", Vector3(-2.05, 0, 2.66), 0.0, U, "bench", true],
+	# the keeper's bed under the loft, and the record corner behind it
+	["beds:Item_bed", Vector3(3.35, 0, 0.55), 0.0, U, "", true],
+	["beds:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
+	["cabin:Decor_washstand", Vector3(3.74, 0, -1.10), -PI / 2, U * 0.9, "", true],   # between the bed's head and the gramophone, under the curtain's hem
+	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "", false],
+	["inside:In_ruground", Vector3(2.98, 0, -1.55), 0.0, U * 0.85, "gift_record", false],   # to stand on in the record corner
+	# by the door
+	["inside:In_doormat", Vector3(2.0, 0, 2.52), 0.0, U, "", false],
+	["inside:In_boots", Vector3(1.10, 0, 2.74), PI, U, "", true],   # under the pegs
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
-	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
-	["props:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
-	["cabin:Decor_clock", Vector3(-1.86, 2.1, -2.94), 0.0, U, "", false],
-	["cabin:Decor_washstand", Vector3(3.74, 0, -1.02), -PI / 2, U * 0.9, "", true],   # between the bed post and the gramophone, under the curtain's hem
-	["cabin:Decor_checkIn", Vector3(-2.4, 0.806, 1.98), 0.2, U, "", false],   # the free end of the dining table
-	["decor:Decor_catbed", Cat.BASKET_AT, Cat.BASKET_YAW, U, "catbed", false],
-	["decor:Decor_spices", Vector3(-2.68, 1.4, -2.94), 0.0, U, "spices", false],
-	["decor:Decor_books", Vector3(-3.955, 0.885, -0.95), PI / 2, U, "nookquiet", false],
-	["decor:Decor_plantTall", Vector3(-3.55, 0, 2.55), 0.6, U, "plants", false],
+	["plant:Item_bigplant", Vector3(3.36, 0, 2.38), 0.0, U, "", true],   # a tall fig, not a Christmas tree (Christian, 2026-12-27)
+	["inside:In_ruground", Vector3(3.36, 0, 2.38), 0.0, U * 0.95, "", false],
+	# small upgrades, each in a place kept free for it
+	["decor:Decor_spices", Vector3(-3.94, 1.30, -1.36), PI / 2, U, "spices", false],   # over the tap
+	["decor:Decor_books", Vector3(2.72, 1.50, -2.945), 0.0, U, "nookquiet", false],   # over Biscuit's bed, a step from the armchair
+	["decor:Decor_plantTall", Vector3(-3.58, 0, 2.58), 0.6, U * 0.9, "plants", false],
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
-	["decor:Decor_frame", Vector3(3.95, 1.75, -0.75), -PI / 2, U, "paintings", false],
-	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
-	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "", false],
-	["extras:Item_slowpot", Vector3(-0.44, 0.3, -2.58), 0.0, U, "pot2", false],
-	["extras:Up_window", Vector3(-2.05, 1.525, 2.97), PI, Vector3(2.0 / 1.3, 1, 1), "windows", false],
-	["extras:Up_window", Vector3(-3.97, 1.525, 0.3), PI / 2, U, "windows", false],
-	["extras:Up_window", Vector3(3.97, 1.525, -1.9), -PI / 2, Vector3(1 / 1.3, 0.85 / 1.05, 1), "windows", false],
-	["extras:Up_firedogs", Vector3(0, 0.15, -2.52), 0.0, U, "hearth", false],
+	["decor:Decor_frame", Vector3(3.95, 1.75, -0.88), -PI / 2, U * 0.8, "paintings", false],
+	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.87), PI / 2, U * 0.72, "paintings", false],
 	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
+	["inside:Deco_corkboard", Vector3(-0.60, 1.58, 2.925), PI, U * 0.8, "cork", false],
+	["inside:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
+	["inside:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
+	# outside
+	["cabin:Item_woodrack", WOODPILE_AT, PI / 2, Vector3(0.72, 1, 1), "", true],   # across the porch's left end, clear of the front window
+	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched
+	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["extras:Deco_sign", Vector3(2.0, 3.06, 5.13), 0.0, U, "tier1", false],   # in the porch's gable, over the door
-	["extras:Deco_corkboard", Vector3(-0.5, 1.58, 2.97), PI, U, "cork", false],
-	["extras:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
 	["extras:Deco_plaque", Vector3(2.9, 1.45, 3.22), 0.0, U, "tier3", false],
 	["props:Prop_feeder", Vector3(-1.6, 0, 6.8), 0.0, U, "feeder", true],
 	["props:Prop_telescope", Vector3(-3.1, 0, 7.9), 0.0, U, "telescope", true],
@@ -80,7 +94,6 @@ const PLACES := [
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
 	["props:Prop_barrelsauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
 	["decor:Decor_woodsled", Vector3(-0.35, 0, 6.55), 0.15, U, "sled", true],   # 2.0: right of the chopping stump (seen from the porch), off the path where 1.0 had it (1.9, 7.0)
-	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 ]
 ## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw
 const WINDOWS := [
@@ -91,7 +104,7 @@ const WINDOWS := [
 const HEAD_AT := {"w200": 0.19, "w130": 0.065, "w100": 0.065}   ## the lintel's top over the opening, for its snow (build_cabin_clay.py `hi`)
 const WOODPILE_AT := Vector3(-3.78, 0, 4.0)   ## its open side faces +x, along the porch
 const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile of them show
-const STRING_COLS := [0xFFB347, 0xFF7B5C, 0xF7E27C, 0x9FD9A0, 0x8EC5FF]
+const STRING_COLS := [0xFFB347, 0xFFC66E, 0xFFA840]   ## all warm in the room (Kevin, 2026-12-28: "coziness first")
 const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
 
 var inn: Node3D
@@ -142,18 +155,11 @@ func build(solid: bool) -> void:
 		return
 	_table_things()
 	Boot.pump()
-	_chair_fabric()
 	_windows()
 	Boot.pump()
 	_occluders()
 	_curtains()
 	Boot.pump()
-	var cot := model.find_child("Item_cot", true, false)
-	if cot:   # 1.0 dressCabin: the cot's blob pillow swapped for a puffed one
-		BedQuilt.swap_pillows(cot, "Pillow", [[Vector3(0, 0.47, -0.75), 0.0, Vector3(0.5, 0.14, 0.3)]])
-	var loft := model.find_child("Prop_loft", true, false)
-	if loft:   # 2.0: the loft's pillow too, so every pillow in the cabin is the one shape
-		BedQuilt.swap_pillows(loft, "LoftPillow", [])
 	Boot.pump()
 	_string_lights()
 	Boot.pump()
@@ -165,7 +171,7 @@ func build(solid: bool) -> void:
 	Boot.pump()
 	_sled_logs()
 	_sign_lantern()
-	_wall_lamp("PantryLamp", Vector3(-3.39, 1.52, -2.89), 0.0)
+	_wall_lamp("PantryLamp", Vector3(-3.89, 1.52, -1.76), PI / 2)
 	_wall_lamp("EntryLamp", Vector3(0.29, 2.17, 2.89), PI)   # 2.0: over the quilt chest, between the coat and the pegs
 	_wood_grain()
 	Boot.pump()
@@ -298,7 +304,23 @@ func _place(p: Array) -> Node3D:
 
 ## The little per-model fixes dressCabin makes.
 func _dress(piece: Node3D, spec: String) -> void:
-	if spec == "cabin:Item_stove":   # 1.0 prop('stove'): PointLight(0xff8a3d, 2.4, 5, 2) at the firebox door
+	for glow in {"inside:In_sidetable": [Vector3(-0.05, 0.62, -0.06)], "beds:Item_bed": [Vector3(0.30, 1.42, -0.90)]}.get(spec, []):   # the toadstool lamp, and the one over the bed
+		var g := OmniLight3D.new()
+		g.light_color = Color("FFB45E")
+		g.light_energy = 0.9 * NightSky.I2E
+		g.omni_range = 1.9
+		g.omni_attenuation = 1.6
+		g.position = glow
+		g.add_to_group("mains_lamp")   # NightSky._update_inn: dark while the inn sleeps, and in a power cut
+		piece.add_child(g)
+		for m in meshes(piece):
+			for s in m.mesh.get_surface_count():
+				if mat_name(m, s) == "ShadeGlow":
+					var shade := m.get_active_material(s).duplicate() as StandardMaterial3D
+					m.set_surface_override_material(s, shade)
+					g.set_meta("shade", shade)
+					g.set_meta("glow", shade.emission_energy_multiplier)
+	if spec == "inside:Item_stove":   # 1.0 prop('stove'): PointLight(0xff8a3d, 2.4, 5, 2) at the firebox door
 		var l := OmniLight3D.new()
 		l.light_color = Color("ff8a3d")
 		l.light_energy = 2.4 * NightSky.I2E
@@ -308,19 +330,6 @@ func _dress(piece: Node3D, spec: String) -> void:
 		l.set_meta("flicker", l.light_energy)   # LightFlicker sways it like a flame
 		l.add_to_group("flicker_light")
 		piece.add_child(l)
-		var up := MeshInstance3D.new()   # the model's pipe stops at 2.59 m: on up through the roof (3.1 m here)
-		var tube := CylinderMesh.new()
-		tube.top_radius = 0.07
-		tube.bottom_radius = 0.07
-		tube.height = 0.62
-		tube.radial_segments = 10
-		up.mesh = tube
-		up.position = Vector3(0, 2.89, -0.05)
-		for m in meshes(piece):
-			for i in m.mesh.get_surface_count():
-				if m.get_aabb().end.y > 2.5:
-					up.material_override = m.mesh.surface_get_material(i)
-		piece.add_child(up)
 	if spec == "decor:Decor_catbed":   # the folded blanket on the rim read as a stray box (Christian): the bed goes without it
 		for m in meshes(piece):
 			if String(m.name).begins_with("CatBedBlanket"):
@@ -330,37 +339,14 @@ func _dress(piece: Node3D, spec: String) -> void:
 			var n := mat_name(m, i)
 			if spec == "cabin:Item_woodrack" and n == "Ice":
 				m.visible = false                       # no icicles at eye level
-			elif spec == "cabin:Item_table" and n in MARKERS:
-				m.visible = false
-			elif spec == "cabin:Item_stove" and n == "StoveGlow":
+			elif spec == "inside:Item_stove" and n == "StoveGlow":
 				m.set_surface_override_material(i, _glow(m.mesh.surface_get_material(i), Color("FF7A20"), 2.4))
-			elif spec == "extras:Up_window" and (n == "Pane" or n.begins_with("Curtain")):
-				if n == "Pane":
-					m.set_surface_override_material(i, _pane())
-				else:
-					m.visible = false                   # the curtains on every window replace its tied-back pair
-	if spec == "extras:Up_window" and piece.scale.x > 1.2:   # the wide front window: three panes, its bars on the frame's own
-		piece.find_child("CurtainRod*", true, false).visible = false   # it would run into the corkboard
-		var bar := piece.find_child("SashBar_005", true, false) as Node3D
-		var other := bar.duplicate() as Node3D
-		bar.get_parent().add_child(other)
-		bar.position.x = 1.3 / 6.0
-		other.position.x = -1.3 / 6.0
-
 
 func _glow(src: Material, col: Color, k: float) -> Material:
 	var m := src.duplicate() as StandardMaterial3D
 	m.emission_enabled = true
 	m.emission = col
 	m.emission_energy_multiplier = k
-	return m
-
-
-func _pane() -> Material:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.72, 0.84, 0.14)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
 
@@ -383,55 +369,29 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInst
 
 
 ## The armchair and the rocker: 1.0 recolours their Fabric (red, green); (the model has its own throw; the spike's extra slab stuck out of the seat).
-func _chair_fabric() -> void:
-	for pair in [["Item_armchair", Color("8E3B35")], ["Item_rocker", Color("3F6B55")]]:
-		var c: Node3D = model.get_node(pair[0])
-		for m in meshes(c):
-			for i in m.mesh.get_surface_count():
-				if mat_name(m, i) == "Fabric":
-					var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
-					mat.albedo_color = pair[1]
-					m.set_surface_override_material(i, mat)
-
-
-## The candle and two mugs stand where the table model's hidden markers are, on the tabletop.
+## The candle and two mugs, round the vase on the table.
 func _table_things() -> void:
-	var table: Node3D = model.get_node("Item_table")
-	var top_y := 0.8
-	var spots := []
-	var candle_at = null
-	for m in meshes(table):
-		for i in m.mesh.get_surface_count():
-			var n := mat_name(m, i)
-			var bb := _aabb_in(m, model)
-			if n == "Top" or (n == "Wood" and "Top" in String(m.name)):
-				top_y = bb.end.y
-			if n == "Wax":
-				candle_at = bb.get_center()
-			if n in ["MugA", "MugB"] and "Handle" not in String(m.name):
-				var col := (m.mesh.surface_get_material(i) as StandardMaterial3D).albedo_color
-				spots.append([bb.get_center(), col])
-	if candle_at != null:
-		var c := clone("items:Item_candle")
-		c.name = "TableCandle"
-		c.position = Vector3(candle_at.x, top_y, candle_at.z)
-		c.scale = Vector3.ONE * 1.15
-		model.add_child(c)
-		var wick := Node3D.new()   # Item_candle's wick tip (build_items.py), where 1.0 sets its flame
-		wick.position = Vector3(0.006, 0.168, 0)
-		c.add_child(wick)
-		_flame_on(wick)
-	for i in spots.size():
+	var table: Vector3 = (model.get_node("Item_table") as Node3D).position + Vector3(0, 0.801, 0)
+	var c := clone("items:Item_candle")
+	c.name = "TableCandle"
+	c.position = table + Vector3(-0.10, 0, 0.36)
+	c.scale = Vector3.ONE * 1.15
+	model.add_child(c)
+	var wick := Node3D.new()   # Item_candle's wick tip (build_items.py), where 1.0 sets its flame
+	wick.position = Vector3(0.006, 0.168, 0)
+	c.add_child(wick)
+	_flame_on(wick)
+	for i in 2:
 		var mg := clone("items:Item_mug")
 		mg.name = "TableMug%d" % i
-		mg.position = Vector3(spots[i][0].x, top_y, spots[i][0].z)
+		mg.position = table + [Vector3(0.10, 0, -0.38), Vector3(0.38, 0, -0.08)][i]
 		mg.rotation.y = i * 2.1 + 0.5
 		mg.scale = Vector3.ONE * 1.25
 		model.add_child(mg)
 		for m in meshes(mg):
 			for s in m.mesh.get_surface_count():
 				if mat_name(m, s) == "MugRedClay":
-					ClayLook.tint(m, s, spots[i][1])
+					ClayLook.tint(m, s, [Color("557A8C"), Color("E2C28A")][i])
 			if m.name == "CocoaTop" and i > 0:
 				m.visible = false
 
@@ -546,6 +506,12 @@ func _windows() -> void:
 		frame.position = at.call(c, y0, 0.0)
 		frame.rotation.y = turn
 		root.add_child(frame)
+		var sash := clone("shell:Cabin_sash_" + tag)   # the upgrade `windows`: a second wooden sash on the room side
+		sash.position = frame.position
+		sash.rotation.y = turn
+		sash.visible = gate_open("windows")
+		_gated.append({"node": sash, "gate": "windows"})
+		root.add_child(sash)
 		var lib := WINSNOW.instantiate()
 		for part in ["Sill", "Head"]:
 			var sn := lib.find_child("%s_%s" % [part, tag], true, false) as Node3D
@@ -598,7 +564,7 @@ func _curtains() -> void:
 		g.position = w[6]
 		g.rotation.y = w[7]
 		model.add_child(g)
-		var m := clone("cabin:Decor_curtains")
+		var m := clone("beds:Decor_curtains")
 		m.scale = Vector3(minf(w[3] / 1.3, 1.25), drop / 1.22, 1)   # the wide one's end short of the corkboard
 		g.add_child(m)
 	var door: DoorSwing
@@ -792,7 +758,7 @@ func _small_lamps() -> void:
 	candles.name = "Candles"
 	model.add_child(candles)
 	for c in [[-1.15, 1.6, -2.35, 0.18], [-0.97, 1.6, -2.3, 0.12], [1.1, 1.6, -2.35, 0.15], [-2.1, 1.01, 2.89, 0.12], [-1.3, 1.01, 2.89, 0.16]]:
-		var cn := clone("decor:Decor_candle" + ("L" if c[3] > 0.165 else ("S" if c[3] < 0.135 else "M")))   # build_decor.py church candles
+		var cn := clone("inside:Decor_candle" + ("L" if c[3] > 0.165 else ("S" if c[3] < 0.135 else "M")))   # build_decor.py church candles
 		if cn == null:
 			continue
 		cn.position = Vector3(c[0], c[1], c[2])
@@ -803,14 +769,14 @@ func _small_lamps() -> void:
 	var garland := clone("decor:Decor_garland")   # build_decor.py: pine rope, bows, berries and pinecones along the mantel front
 	if garland:
 		garland.name = "Garland"
-		garland.position = Vector3(0, 1.47, -2.2)
+		garland.position = Vector3(0, 1.47, -2.13)
 		model.add_child(garland)
 		_gated.append({"node": garland, "gate": "garland"})
 	var lamp := clone("cabin:Decor_lamp")              # the reading lamp at the armchair's elbow (build_decor.py)
 	if lamp == null:
 		return
 	lamp.name = "ReadingLamp"
-	lamp.position = Vector3(1.42 + 0.63, 0, -0.58 - 0.37)
+	lamp.position = Vector3(1.86, 0, -0.98)
 	model.add_child(lamp)
 	for m in lamp.find_children("*", "MeshInstance3D", true, false):   # the shade and bulb glow warm, as 1.0's shade did
 		var mi := m as MeshInstance3D
@@ -843,11 +809,11 @@ func _flame_on(wick: Node3D) -> void:
 
 ## Is this gate open? Upgrade ids come from GameState; gifts and reputation tiers are later PRs.
 func gate_open(gate: String) -> bool:
+	if gate.begins_with("!"):   # stands there until that is bought
+		return not gate_open(gate.substr(1))
 	if gate == "" or "--all-up" in _args:
 		return true
 	match gate:
-		"counter":   # the baker's counter
-			return ["cookies", "bread", "pie", "coffee"].any(GameState.has_up)
 		"gift_record", "gift_rug":
 			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
 		"tier1", "tier3", "cork", "herbs":
@@ -975,6 +941,57 @@ func refresh() -> void:
 	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)))
 	for i in _pile.size():
 		_pile[i].visible = i < show
+
+
+## The check of the room's layout: the chairs mirror each other across the hearth's middle line and face the fire, the ladder faces the hearth,
+## and no two solid pieces stand in each other, with no upgrades and with all of them. "" or what is wrong.
+func check_inside() -> String:
+	var arm := model.get_node("Item_armchair") as Node3D
+	var rock := model.get_node("Item_rocker") as Node3D
+	if absf(arm.position.x + rock.position.x) > 0.05 or absf(arm.position.z - rock.position.z) > 0.05:
+		return "the chairs at %s and %s do not mirror each other in front of the fire" % [arm.position, rock.position]
+	for c: Node3D in [arm, rock]:
+		if (c.basis * Vector3.BACK).dot((Vector3(0, 0, -2.5) - c.position).normalized()) < 0.95:
+			return "%s does not face the fire" % c.name
+	for n in ["Item_bed", "In_sidetable"]:
+		var lamp: Array = model.get_node(n).get_children().filter(func(c): return c.is_in_group("mains_lamp"))
+		if lamp.size() != 1 or not lamp[0].has_meta("shade"):
+			return "%s's lamp does not go out with the power" % n
+	var ladder := model.get_node("Prop_loft/LoftLadder") as MeshInstance3D
+	if _aabb_in(ladder, model).position.x > 2.1:   # its foot is out in the room, its top on the deck's edge at x 2.47
+		return "the loft's ladder does not lean from the room"
+	for all_up in [false, true]:
+		var parts := []   # [piece, footprint, lowest y, highest y]
+		for p: Array in PLACES:
+			var gate: String = p[4]
+			if not p[5] or Fire.outside_at(p[1].x, p[1].z) or (gate != "" and gate.begins_with("!") == all_up):
+				continue
+			var piece: Node3D = null
+			for c in model.get_children():
+				if c is Node3D and String(c.name).begins_with(String(p[0]).split(":")[1]) and (c as Node3D).position.is_equal_approx(p[1]):
+					piece = c
+			for m in meshes(piece):
+				if String(m.name).begins_with("NoCol"):
+					continue
+				if m.name == "In_counter":   # an L: its two runs, not the box round them (it ends just short of the dresser's crown, which is higher up)
+					for run: Rect2 in [Rect2(-3.95, -2.95, 0.95, 0.6), Rect2(-3.95, -2.95, 0.65, 2.0)]:
+						parts.append([piece, PackedVector2Array([run.position, Vector2(run.end.x, run.position.y), run.end, Vector2(run.position.x, run.end.y)]), 0.0, 0.9])
+					continue
+				var bb := m.get_aabb().grow(-0.02)
+				var xf := Hands._rel(m, model)
+				var foot := PackedVector2Array()
+				for q in [bb.position, bb.position + Vector3(bb.size.x, 0, 0), bb.position + Vector3(bb.size.x, 0, bb.size.z), bb.position + Vector3(0, 0, bb.size.z)]:
+					foot.append(Vector2((xf * q).x, (xf * q).z))
+				var h := xf * bb
+				parts.append([piece, foot, h.position.y, h.end.y])
+		for i in parts.size():
+			for j in range(i + 1, parts.size()):
+				var pair := "%s %s" % [parts[i][0].name, parts[j][0].name]
+				if pair.begins_with("Item_table In_stool"):   # the stools tuck in under the table's edge
+					continue
+				if parts[i][0] != parts[j][0] and parts[i][2] < parts[j][3] and parts[j][2] < parts[i][3] and not Geometry2D.intersect_polygons(parts[i][1], parts[j][1]).is_empty():
+					return "%s stands in %s (%s upgrades)" % [parts[i][0].name, parts[j][0].name, "all" if all_up else "no"]
+	return ""
 
 
 ## The check of the cabin's outside (build_cabin_clay.py): its own colours are there, the wide window fills its hole, and

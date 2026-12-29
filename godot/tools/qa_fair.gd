@@ -30,6 +30,7 @@ const VIEWS := {
 	"staff_zeke": ["c", Vector3(3.6, 1.55, 8.4), Vector3(4.0, 1.15, 10.7)],
 	"staff_delphine": ["c", Vector3(-12.4, 1.55, 7.6), Vector3(-12.9, 1.15, 10.0)],
 	"field": ["b", Vector3(-27, 1.7, -6), Vector3(0, 6, 0)],
+	"field_all": ["b", Vector3(0, 7, 52), Vector3(0, 7, -8)],
 	"field_aerial": ["b", Vector3(-34, 24, 30), Vector3(0, 6, 0)],
 	"field_hut": ["b", Vector3(1.4, 1.62, 1.0), Vector3(8, 1.5, 4.5)],
 	"crates": ["b", Vector3(10.6, 0.9, 3.4), Vector3(13.0, 0.3, 2.0)], "folded": ["b", Vector3(9.4, 0.9, 0.6), Vector3(11.6, 0.2, -0.6)], "folded2": ["b", Vector3(5.6, 0.9, 7.6), Vector3(7.6, 0.2, 9.0)],
@@ -38,6 +39,7 @@ const VIEWS := {
 	"under": ["b", Vector3(-11.3, 1.4, -5.2), Vector3(-14.1, 6.0, -7.5)],
 	"pilots": ["b", Vector3(-3.4, 1.6, 7.6), Vector3(-5.6, 1.1, 5.0)],
 	"inair": ["b", Vector3(-60, 14, 10), Vector3(-60, 34, -40)],
+	"inair_road": ["b", Vector3(-80, 1.7, 30), Vector3(-60, 34, -40)],   # from beside the road into town
 	"ride_wheel": ["c", "wheel", 27.0], "ride_wheel_up": ["c", "wheel", 14.0], "ride_wheel_down": ["c", "wheel", 27.0, -1.0],
 	"ride_carousel": ["c", "carousel", 20.0], "ride_carousel_down": ["c", "carousel", 20.0, -0.9],
 	"ride_swing": ["c", "swing", 24.0], "ride_swing_down": ["c", "swing", 24.0, -0.95],
@@ -100,7 +102,7 @@ func run() -> void:
 				cam.make_current()
 				p.hands.set_shown(false)
 				tree.call_group("hud", "toggle_ui", true)
-				if name == "inair":
+				if name.begins_with("inair"):
 					f._next = 0.0
 					f.step(0.0)
 					for b in f.up("npc"):
@@ -110,6 +112,12 @@ func run() -> void:
 				await _doing(v, place, p, c, f, cam)
 			if perf:
 				await _time(name, hs)
+			elif OS.get_environment("FAIR_BURST") != "":   # so many pictures one after another, every third frame: for things that flicker
+				for k in int(OS.get_environment("FAIR_BURST")):
+					for j in 3:
+						await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%s_%03d.png" % [name, hs, k]))
+				print("FAIR BURST ", name, " ", hs)
 			else:
 				for k in 6:
 					await RenderingServer.frame_post_draw

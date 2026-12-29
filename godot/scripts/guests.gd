@@ -18,11 +18,11 @@ const FINAL_NIGHT := 21
 ## 1.0 SEATS. p: where they sit, h: seat height, ry: facing, via: the way in from the door, front: where they stand before
 ## sitting (default: in front of the seat). A seat number is its place in this list; availableSeats() says which exist.
 const SEATS := [
-	{"p": Vector3(1.37, 0, -0.91), "h": 0.53, "ry": -2.4203, "via": [Vector3(2, 0, 2.2), Vector3(0.7, 0, -0.35)]},
-	{"p": Vector3(-3.42, 0, -0.15), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.0, 0, 0.3), Vector3(-2.85, 0, -0.15)]},
-	{"p": Vector3(-1.7, 0, 2.5), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.3, 0, 1.9)]},
-	{"p": Vector3(-2.75, 0, 0.95), "h": 0.47, "ry": 0.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.55), Vector3(-1.6, 0, 0.75)],
-		"front": Vector3(-2.15, 0, 0.95)},   # the loft guest eats at the table
+	{"p": Vector3(1.19, 0, -0.69), "h": 0.52, "ry": -2.56, "via": [Vector3(2, 0, 2.2), Vector3(0.45, 0, 0.1), Vector3(0.45, 0, -0.8)]},
+	{"p": Vector3(-3.42, 0, 0.30), "h": 0.41, "ry": PI / 2.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.5), Vector3(-2.0, 0, 0.3), Vector3(-2.80, 0, 0.30)]},
+	{"p": Vector3(-1.62, 0, 2.52), "h": 0.52, "ry": PI, "via": [Vector3(2, 0, 2.2), Vector3(-1.0, 0, 1.9)], "front": Vector3(-1.25, 0, 2.0)},
+	{"p": Vector3(-2.5, 0, 0.93), "h": 0.47, "ry": 0.0, "via": [Vector3(2, 0, 2.2), Vector3(0.3, 0, 0.55), Vector3(-1.6, 0, 0.6)],
+		"front": Vector3(-1.95, 0, 0.75)},   # the loft guest eats at the table
 ]
 
 signal event(kind: String, g: Guest)   ## "seated", "fed", "asleep", "left"

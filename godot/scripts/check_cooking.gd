@@ -40,18 +40,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for k in ["potato", "carrot", "onion", "turnip", "barley", "mushroom", "oats", "honey", "milk", "corn", "cream"]:
 		if not _c.ing_use.has(k) or _c.ing_use[k].is_empty():
 			return "the pantry has no %s on its shelves" % k
-	var full := _on_shelves()
-	GameState.g.stock = 3
-	await _frames(2)
-	var few := _on_shelves()
-	GameState.g.stock = 0
-	await _frames(2)
-	var none := _on_shelves()
-	GameState.g.stock = 10
-	await _frames(2)
-	if none != 0 or few <= 11 or few >= full or _on_shelves() != full:
-		return "the pantry shows %d things with 10 baskets, %d with 3 and %d with none" % [full, few, none]
-	_stand(Cooking.PANTRY_AT + Vector3(1.0, 0.1, 0))
+	_stand(InnDress.PANTRY_AT + Vector3(0, 0.1, 1.0))
 	var bad := _add("potato")
 	if bad != "":
 		return bad
@@ -73,6 +62,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return bad
 	if int(GameState.g.stock) != 9:
 		return "a basket should cost one pantry stock, stock is %d" % GameState.g.stock
+	bad = await _bare_pantry()
+	if bad != "":
+		return bad
 	# a plain pot
 	bad = await _start_pot()
 	if bad != "":
@@ -249,7 +241,7 @@ func _add(k: String) -> String:
 ## Chops the basket at the block (`well`: on every notch), as the mouse and clicks do.
 func _chop(well := true) -> String:
 	var n: Dictionary = GameState.n
-	_stand(Cooking.BLOCK_AT + Vector3(0.0, -0.7, 1.0))
+	_stand(Cooking.BLOCK_AT + Vector3(1.0, -0.76, 0))
 	var p := _c.block_use.prompt_for(_player)
 	if not p.begins_with("E: chop the ingredients"):
 		return "no chop prompt at the block (got '%s')" % p
@@ -532,9 +524,21 @@ func _soup_moves() -> String:
 	return bad
 
 
-## The food standing in the pantry.
-func _on_shelves() -> int:
-	var n := 0
-	for model in _c._goods:
-		n += _c._goods[model].filter(func(o): return o.visible).size()
-	return n
+## Only food stands in the pantry, and none of it when there is none left.
+func _bare_pantry() -> String:
+	var stock: int = GameState.g.stock
+	var basket: Array = GameState.n.basket
+	var goods := _c.get_node("PantryStock").get_children().filter(func(o): return not o is Usable)
+	if not goods.all(func(o): return o.has_meta("goods")):
+		return "something that is not food stands in the pantry"
+	for want: Array in [[0, [], 0], [0, basket, goods.size()], [1, [], goods.size()]]:   # empty; the last basket still being filled; one left
+		GameState.g.stock = want[0]
+		GameState.n.basket = want[1]
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var shown := goods.filter(func(o): return o.visible).size()
+		if shown != want[2]:
+			return "with %d baskets left and %s in hand the pantry shows %d of %d foods" % [want[0], want[1], shown, goods.size()]
+	GameState.g.stock = stock
+	GameState.n.basket = basket
+	return ""

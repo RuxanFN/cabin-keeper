@@ -2,7 +2,7 @@ class_name RoadPeople
 extends Node3D
 ## People along the drive, a different few each day (DriveSeed), spawned ahead of the car by distance along the road like
 ## road_wildlife.gd's animals: a cross-country skier kicking and gliding along the verge, a resident walking a husky on a leash, and on
-## most days (until 10 PM) two or three kids sledding down a packed-snow hill between the roadside cabins (beat 5, 488-556 m). They keep
+## most days (until 10 PM) two or three kids sledding down a packed-snow hill between the homes on the way into town. They keep
 ## past the plowed bank (VERGE) and have no colliders, so nothing is ever hit. Stop the car beside one (slower than DriveCar.EXIT_SPEED)
 ## and they stop, turn, wave and say one short line (Conversations.start_voice), once a drive each.
 ## People are `Guest` bodies in the town crowd's clay models (their first build is slow, and the town has built those by then); skis, poles, the dog and the sleds are road_people.glb (blender/build_road_people.py).
@@ -62,7 +62,7 @@ func setup(road_: Node3D) -> void:
 	var rng = DriveSeed.rng("people")
 	if rng.randf() < 0.75:
 		_build_hill(rng)
-	var taken: Array = [232.0, 510.0]   # the hare's beat, the cabins
+	var taken: Array = [232.0, 456.0, 510.0]   # the hare's beat, the gate on the way into town and its homes (town_way.gd)
 	for w in road.wildlife.events:
 		taken.append(w.s)
 	var want = rng.randi_range(1, 3)
@@ -150,23 +150,10 @@ func _route_ok(s: float, side: float) -> bool:
 
 # ------------------------------------------------------------------------------------------------------------- the sledding hill
 
-## Find room between the roadside cabins for a packed-snow hill running up away from the road, and build its mesh on the ground (the
+## Build a packed-snow hill running up away from the road, in its own lot between the homes on the way into town, its mesh on the ground (the
 ## terrain's own snow material, like the drifts).
 func _build_hill(rng: RandomNumberGenerator) -> bool:
-	var cabins: Array = []
-	for k in road.props_at:
-		if String(k).begins_with("cabin"):
-			for xf: Transform3D in road.props_at[k]:
-				cabins.append(xf.origin)
-	var spots: Array = []
-	for s in range(440, 554, 3):   # from 440: main moved the last cabin to s 550 for the gas station, which closed the gaps past 490
-		for side in [1.0, -1.0]:
-			spots.append([float(s), side])
-	for i in range(spots.size() - 1, 0, -1):   # shuffled by the day's seed
-		var j = rng.randi_range(0, i)
-		var t = spots[i]
-		spots[i] = spots[j]
-		spots[j] = t
+	var spots := [[537.5, 1.0], [537.0, 1.0], [538.0, 1.0]]   # the lot kept for it, between the slate house and the green one (build_road.py twhill)
 	for sp in spots:
 		var s: float = sp[0]
 		var side: float = sp[1]
@@ -180,8 +167,7 @@ func _build_hill(rng: RandomNumberGenerator) -> bool:
 				var h = _ground(g.x, g.z)
 				var c: Vector3 = road.path[_seg(s)[0]]
 				if is_nan(h) or road.scatter.probe.slope(g.x, g.z) > 0.3 or h - c.y > 3.5 or h - c.y < -1.0 \
-						or road.scatter._near_placed(g.x, g.z, 1.2) or road.scatter.fenced(g.x, g.z) \
-						or cabins.any(func(q: Vector3): return Vector2(q.x - g.x, q.z - g.z).length() < 7.0):
+						or road.scatter._near_placed(g.x, g.z, 1.2) or road.scatter.fenced(g.x, g.z):
 					ok = false
 					break
 			if not ok:
@@ -841,7 +827,7 @@ func _snow_y(p: Vector3) -> float:   ## the hill's surface (or the ground) under
 func ensure_all() -> String:
 	var rng = DriveSeed.rng("people-check")
 	if hill.is_empty() and not _build_hill(rng):
-		return "no room for the sledding hill between the roadside cabins"
+		return "no room for the sledding hill between the homes on the way into town"
 	for kind in ["skier", "walker"]:
 		if events.any(func(e): return e.kind == kind):
 			continue

@@ -2,10 +2,10 @@ class_name RoadLife
 extends RoadPeople
 ## Life along the drive (Kevin 2026-12-13: "fill the drive up with life"), at the spots build_road.py leaves for build_roadside.py's
 ## life props. Every spot has its people at work, near or far, each in a little loop of their own:
-##   vclerk     the bait shop's keeper at the hatch (fishing_village.gd)
-##   vfirepit   two villagers at the village's fire ring, warming their hands, stamping their feet
+##   vclerk     the bait shop's keeper at the hatch (fishing_village.gd), and whoever minds the farm stand (town_way.gd)
+##   vfirepit   two villagers at the village's fire ring, warming their hands, stamping their feet; two more on the way into town
 ##   vfishstall the fishmonger behind the village's stall, a customer choosing; vnetrack: a villager mending the nets (build_village.py's props)
-##   chop       a woodcutter by the fourth cabin: lift, swing, the round splits with a chop and a spray of chips, set the next one
+##   chop       a woodcutter beside the rose house: lift, swing, the round splits with a chop and a spray of chips, set the next one
 ##   mailboxes  the mail carrier going box to box, a letter into each, the bag on her hip
 ##   cocoa      the cocoa seller stirring the pot (steam), a mug now and then (the lookout's pull-out and the pass's second pull-out)
 ##   feeder     bullfinches pecking on the feeders; they flit off when you come close and come back later
@@ -556,21 +556,19 @@ func _check_life() -> String:
 	return ""
 
 
-## Close-ups for --life-shots: [file, eye, subject] in zone space, one per spot kind (the first of each).
+## Close-ups for --life-shots: [file, eye, subject] in zone space, one per spot (a kind's second is <kind>_2).
 func life_shots() -> Array:
 	var out: Array = []
 	var seen = {}
 	for s in spots:
-		if seen.has(s.kind):
-			continue
-		seen[s.kind] = true
+		seen[s.kind] = seen.get(s.kind, 0) + 1
 		var o: Vector3 = s.xf.origin
 		var f: Vector3 = s.xf.basis.z.normalized()
 		var side: Vector3 = s.xf.basis.x.normalized() * (-2.0 if s.kind == "brokencar" else 1.0)   # the wagon: from the road side, where its driver stands
 		var dist: float = {"vfirepit": 6.0, "brokencar": 11.0, "feeder": 1.6}.get(s.kind, 5.5)
 		var up: float = {"feeder": 1.55, "brokencar": 2.2}.get(s.kind, 1.8)
 		var subj: Vector3 = o + Vector3.UP * (1.45 if s.kind == "feeder" else 0.9)
-		out.append(["life_%s.png" % s.kind.trim_prefix("v"), o + (f * 0.85 + side * 0.5).normalized() * dist + Vector3.UP * up, subj, s])
+		out.append(["life_%s%s.png" % [s.kind.trim_prefix("v"), "" if seen[s.kind] == 1 else "_%d" % seen[s.kind]], o + (f * 0.85 + side * 0.5).normalized() * dist + Vector3.UP * up, subj, s])
 	return out
 
 

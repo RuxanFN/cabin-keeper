@@ -2,7 +2,7 @@ extends Node3D
 ## Makes the inn's inside usable: E at a dining chair sits you down (E again stands you up). The hearth is fire.gd's, the record player vinyl.gd's.
 ## Built by inn.gd; every position is in the inn's own space (the 1.0 cabin's coordinates).
 
-const SEATS := [[Vector3(-2.75, 0, 0.95), Vector3(0, 0, 1)], [Vector3(-2.75, 0, 2.45), Vector3(0, 0, -1)]]   ## [where, facing]
+const SEATS := [[Vector3(-2.5, 0, 0.93), Vector3(0, 0, 1)], [Vector3(-1.80, 0, 1.62), Vector3(-1, 0, 0)]]   ## [where, facing]
 const SEAT_EYE := 1.15
 
 var _stand_at := {}                             ## player -> where they stood before sitting

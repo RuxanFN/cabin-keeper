@@ -32,6 +32,7 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"lobby_back": [Vector3(67, 2.6, -46.5), Vector3(67, 2.0, -38.5)],       # back toward the door and the benches
 	"covered": [Vector3(27, 2.0, -33), Vector3(38, 2.0, -42)],
 	"falls": [Vector3(57, 2.6, -64), Vector3(50, 3.0, -81)],
+	"falls_street": [Vector3(51, 1.9, -47), Vector3(50, 13.0, -81)],   # the town's falls with the great ones behind them
 	"mill": [Vector3(48, 2.2, -55), Vector3(38, 2.0, -66)],
 	"lake": [Vector3(63, 3.0, 9), Vector3(58, 0.0, 30)],
 	"chapel": [Vector3(94, 2.0, -27), Vector3(101, 6.0, -50)],
@@ -149,6 +150,29 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
+	"way_1": [Vector2(108.5, 436), Vector2(104, 470)],     # the way into Maplewood Falls, from the last bend to the town sign (town_way.gd)
+	"way_2": [Vector2(105, 460), Vector2(99, 495)],
+	"way_3": [Vector2(99.5, 484), Vector2(98.5, 520)],
+	"way_4": [Vector2(98.5, 506), Vector2(98.5, 545)],
+	"way_5": [Vector2(98.5, 526), Vector2(98.5, 566)],
+	"way_back": [Vector2(97, 540), Vector2(98.5, 500)],
+	"way_gate": [Vector2(106.7, 404.9), Vector2(110.2, 422.3)],
+	"way_gate_near": [Vector2(110.7, 413.2), Vector2(108.1, 420.4)],
+	"way_barn": [Vector2(110.6, 445.6), Vector2(121.8, 442.3)],
+	"way_farm": [Vector2(108.5, 448.3), Vector2(93.4, 452.5)],
+	"way_gold": [Vector2(105.4, 453.8), Vector2(117.3, 464.9)],
+	"way_teal": [Vector2(105.2, 468.2), Vector2(88.9, 471.4)],
+	"way_slate": [Vector2(101.8, 483.6), Vector2(86.1, 489.0)],
+	"way_rose": [Vector2(97.6, 496.2), Vector2(112.1, 504.8)],
+	"way_sage": [Vector2(100.1, 504.3), Vector2(84.9, 510.9)],
+	"way_fire": [Vector2(107.5, 477.5), Vector2(113.9, 483.6)],
+	"way_fire_near": [Vector2(110.2, 480.0), Vector2(113.0, 483.4)],
+	"way_fort": [Vector2(110.1, 477.4), Vector2(115.5, 486.6)],
+	"way_car": [Vector2(92.0, 466.5), Vector2(86.5, 477.7)],
+	"way_hill": [Vector2(98.2, 492.2), Vector2(82.0, 499.0)],
+	"way_north_aerial": [Vector2(100, 425), Vector2(100, 475)],
+	"way_mid_aerial": [Vector2(125, 480), Vector2(97, 512)],
+	"way_west_aerial": [Vector2(65, 490), Vector2(98, 520)],
 	"spur_a_mouth": [Vector2(14, 126), Vector2(27, 158)],
 	"spur_a_stem": [Vector2(24, 158.5), Vector2(-19, 154)],
 	"spur_a_t": [Vector2(-6, 158), Vector2(-21, 154)],
@@ -373,7 +397,8 @@ func run() -> void:
 		await _shop_at(w, cam)
 		get_tree().quit(0)
 		return
-	for h in [17.0, 21.0]:
+	for hs in (OS.get_environment("QA_HOURS") if OS.get_environment("QA_HOURS") != "" else "17,21").split(","):
+		var h := float(hs)
 		NightClock.hold = h
 		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road meshes by name prefix
 			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false):

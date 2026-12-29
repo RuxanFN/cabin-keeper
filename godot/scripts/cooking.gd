@@ -13,10 +13,9 @@ const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
 const STIR_ROCK := 0.35   ## m/s2 the ladle leans on the hanging pot
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
-const BLOCK_AT := Vector3(-1.80, 0.80, -2.60)   ## the chopping block's top, between the pantry and the hearth
+const BLOCK_AT := Vector3(-3.50, 0.86, -1.83)   ## the chopping board, on the counter between the sink and the tea towel (Kevin, 2026-12-28)
 const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot_view)
 const VIEW_FOV := 40.0
-const PANTRY_AT := Vector3(-3.72, 0.0, -2.15)
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
 
@@ -58,12 +57,12 @@ func _ready() -> void:
 	block_use.label = func(): return _fmt(block_prompt())
 	block_use.used.connect(func(_p): _use_block())
 	_block_board = kitchen_part("Kitchen_board")
-	_block_board.position = BLOCK_AT + Vector3(0.05, 0, 0.02)
-	_block_board.rotation.y = 0.12
+	_block_board.position = BLOCK_AT + Vector3(-0.04, 0, -0.06)
+	_block_board.rotation.y = PI / 2 + 0.05
 	add_child(_block_board)
 	var knife := kitchen_part("Kitchen_knife")
-	knife.position = BLOCK_AT + Vector3(0.0, 0.0, 0.165)
-	knife.rotation.y = 0.06
+	knife.position = BLOCK_AT + Vector3(0.125, 0, 0)
+	knife.rotation.y = PI / 2 + 0.03
 	add_child(knife)
 	prep = PrepGame.new()
 	prep.cook = self
@@ -267,7 +266,8 @@ func _put(model: String, y: float, z: float, s := 1.0, ry := 0.0, x := 0.0, shel
 func _stock_pantry() -> void:
 	var sh := Node3D.new()
 	sh.name = "PantryStock"
-	sh.position = PANTRY_AT
+	sh.position = InnDress.PANTRY_AT
+	sh.rotation.y = InnDress.PANTRY_YAW
 	add_child(sh)
 	add_to_group("cooking")
 	var S1 := 0.139
@@ -304,25 +304,10 @@ func _stock_pantry() -> void:
 	for k in 3:
 		_put("Ing_honey", S3, -0.11 + k * 0.11, 1, k * 0.9, -0.05, sh)
 	_put("Ing_cocoa", S3, 0.25, 1, -0.3, -0.05, sh)
-	# top shelf, the spares: a basket, a stack of mugs for cocoa nights, spare honey, a stack of cocoa tins
-	var bk := Hands.clone_item("Item_basket")
-	if bk:
-		bk.position = Vector3(-0.03, S4, -0.47)
-		bk.scale = Vector3.ONE * 0.7
-		bk.rotation.y = 1.2
-		sh.add_child(bk)
-	for i in 3:   # the third mug balanced on the first two, rim down
-		var mz: float = [-0.17, -0.06, -0.115][i]
-		var up := i == 2
-		var m := Hands.clone_item("Item_mug")
-		if m == null:
-			continue
-		m.position = Vector3(-0.03, S4 + 0.21 if up else S4, mz)
-		m.rotation = Vector3(PI if up else 0.0, i * 1.4 + 0.3, 0)
-		sh.add_child(m)
-		for c in m.find_children("CocoaTop", "Node3D", true, false):
-			c.visible = false
-	_put("Grocery_flour", S4, 0.2, 0.9, PI / 2.0 - 0.1, -0.05, sh, "flour")
+	# top shelf, the spares: honey, flour, a stack of cocoa tins. Only food stands in here (Kevin, 2026-12-28)
+	for k in 3:
+		_put("Ing_honey", S4, -0.52 + k * 0.12, 1, k * 1.1 + 0.4, -0.05, sh)
+	_put("Grocery_flour", S4, 0.05, 0.9, PI / 2.0 - 0.1, -0.05, sh, "flour")
 	_put("Ing_cocoa", S4, 0.44, 1, 0.3, -0.04, sh)
 	_put("Ing_cocoa", S4, 0.55, 1, -0.2, -0.06, sh)
 	_put("Ing_cocoa", S4 + 0.11, 0.495, 1, 0.6, -0.05, sh)
@@ -331,9 +316,7 @@ func _stock_pantry() -> void:
 	show_shelves()
 
 
-const FULL := 10   ## baskets in the pantry when its shelves are full (a new game's)
-var _goods := {}   ## model -> its pieces on the shelves, the first the last to go
-var _shown := -1   ## the baskets the shelves were last laid out for
+var _bare := false   ## what the shelves show now (show_shelves)
 var _spots := {}   ## groceries kind -> the one that marks its place on the shelves
 
 ## The first night the pantry starts bare, and only what you have put away stands in it (`g.shelves`; null: stocked as always).
@@ -342,26 +325,16 @@ static func on_shelf(kind: String) -> bool:
 	return s == null or kind in s
 
 
-## The baskets of food left. While you fill the last one, there is still something to put in it.
-func _left() -> int:
-	var filling: bool = not _basket().is_empty() and _basket().size() < 3 and not _n().get("cutUp")
-	return maxi(int(GameState.g.get("stock", FULL)), 1 if filling else 0)
+## The last food is gone: no baskets left, and none being filled (its other parts still come off the shelves).
+func _is_bare() -> bool:
+	return int(GameState.g.get("stock", 10)) <= 0 and _basket().is_empty()
 
 
-## Only what you have stands there: every kind thins out as the baskets go, and at none the shelves are bare.
-## The first night's few groceries show whole.
 func show_shelves() -> void:
-	_shown = _left()
+	_bare = _is_bare()
 	for o in get_node("PantryStock").get_children():
 		if o.has_meta("goods"):
-			o.visible = on_shelf(o.get_meta("goods"))
-	var part := clampf(float(_shown) / FULL, 0.0, 1.0)
-	if GameState.g.get("shelves") is Array and _shown > 0:
-		part = 1.0
-	for model in _goods:
-		var all: Array = _goods[model]
-		for i in all.size():
-			all[i].visible = all[i].visible and i < ceili(all.size() * part)
+			o.visible = not _bare and on_shelf(o.get_meta("goods"))
 
 
 ## Where a kind of groceries goes (ShopBasket.unpack), in the world.
@@ -905,6 +878,8 @@ func _pot_view(p: Node3D, dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_tick(dt)
+	if _bare != _is_bare():   # stock comes and goes in many scripts
+		show_shelves()
 	_look(dt)
 	_lean_in(dt)
 	_guest_usables()
@@ -929,12 +904,8 @@ func _shots(dir: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join(file))
 	n["handsFree"] = true
-	await snap.call("cook_pantry.png", Vector3(-2.4, 0.1, -1.7), PI / 2 + 0.25, 0.0)
-	await snap.call("cook_crates.png", Vector3(-2.75, 0.1, -1.65), PI / 2 + 0.3, -0.85)
-	for left in [3, 0]:
-		GameState.g["stock"] = left
-		await snap.call("cook_pantry_%d.png" % left, Vector3(-2.4, 0.1, -1.7), PI / 2 + 0.25, 0.0)
-	GameState.g["stock"] = 10
+	await snap.call("cook_pantry.png", Vector3(-2.0, 0.1, -1.1), 0.1, 0.0)
+	await snap.call("cook_crates.png", Vector3(-2.15, 0.1, -1.6), 0.1, -0.85)
 	n["basket"] = ["potato", "carrot", "onion"]
 	n["veg"] = "soup"
 	await snap.call("cook_basket.png", Vector3(-0.6, 0.1, -0.2), 0.0, -0.1)
@@ -1001,7 +972,7 @@ func _soup_shots(dir: String) -> void:
 		n["basket"] = list.duplicate()
 		n["veg"] = "soup" if "carrot" in list else "porridge"   # known or not
 		n["sel"] = "veg"
-		p.global_position = to_global(BLOCK_AT + Vector3(0.1, -0.7, 0.95))
+		p.global_position = to_global(BLOCK_AT + Vector3(0.95, -0.76, 0))
 		var bk: Vector3 = to_global(BLOCK_AT) - p.global_position
 		p.rotation.y = atan2(-bk.x, -bk.z)
 		p.cam.rotation.x = -0.75

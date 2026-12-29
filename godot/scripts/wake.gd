@@ -9,10 +9,10 @@ extends Node3D
 const JOBS := ["hello", "fire", "swept", "shoveled", "keys", "envelope", "bought", "stocked", "cooked", "open"]
 const SHOVELED := 0.7                               ## how much of the porch and of the path has to be clear
 const COINS := 20                                   ## Ada's envelope: exactly the four groceries
-const LOG_AT := Vector3(1.02, 0.07, -1.62)          ## the last log, on the floor by the hearth
+const LOG_AT := Vector3(1.50, 0.07, -1.88)          ## the last log, on the floor by the hearth
 const FIREBOX := Vector3(-0.12, 0.33, -2.62)
-const ENVELOPE_AT := Vector3(-3.66, 1.14, -2.12)    ## on the pantry's third shelf
-const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the tree
+const ENVELOPE_AT := Vector3(-2.24, 1.14, -2.58)    ## on the pantry's third shelf
+const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the plant
 const KEYS_K := 1.6                                ## a little larger than life, or nobody sees them
 const BROOM_AT := Vector3(2.89, 0.0, 2.735)   ## its handle's tip rests on the logs (their faces are at z WALL_Z), its head clear of the door frame
 const BROOM_LEAN := Vector3(0.12, 0.0, 0.0)
@@ -867,7 +867,7 @@ func take_keys() -> void:
 func _build_envelope() -> void:
 	envelope = Hands.clone_item("Wake_envelope")
 	envelope.position = ENVELOPE_AT
-	envelope.rotation = Vector3(-0.22, PI / 2.0, 0)
+	envelope.rotation = Vector3(-0.22, 0, 0)
 	add_child(envelope)
 	envelope.rotation_order = EULER_ORDER_YXZ
 

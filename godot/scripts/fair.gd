@@ -12,6 +12,7 @@ const CLOSE := 24.0           ## ...to midnight
 
 static var _clay := {}        ## a glb's own material -> ours
 static var bulbs: ShaderMaterial
+static var _shade: StandardMaterial3D
 
 
 ## Every surface under `root` in the valley's clay, its bulbs lit.
@@ -47,6 +48,25 @@ static func piece(lib: Node, name: String) -> Node3D:
 	var n := lib.get_node(name).duplicate() as Node3D
 	n.transform = Transform3D.IDENTITY
 	return n
+
+
+## A shadow for everything under `n`: our clay draws with the see-through things (PRIORITY), and Godot gives those none, so each mesh gets a
+## twin that is only its shadow.
+static func cast(n: Node3D) -> void:
+	if _shade == null:
+		_shade = StandardMaterial3D.new()
+		_shade.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mis := n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		mis.append(n)
+	for mi: MeshInstance3D in mis:
+		var twin := MeshInstance3D.new()
+		twin.name = "Shade"
+		twin.mesh = mi.mesh
+		for i in mi.mesh.get_surface_count():
+			twin.set_surface_override_material(i, _shade)
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		mi.add_child(twin)
 
 
 static func lamp(on: Node3D, at: Vector3, energy: float, reach: float) -> OmniLight3D:

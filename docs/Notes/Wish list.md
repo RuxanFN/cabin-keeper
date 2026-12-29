@@ -8,14 +8,23 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 
 ## New, from playing on 2026-12-28
 - [ ] Town: make it run like butter (smooth, no stutter). Standing on Main Street is about 80 fps on Christian's PC (2026-12-28, `docs/PERF.md`); still to measure: walking and driving through it
+- [ ] Residents asleep: arms resting, hands on their laps (some cross their arms), not out like a gorilla's
+- [ ] Night 4: the candle on the window sill is hard to see
+- [ ] Night 4: the power comes back on once Wren is fed and asleep
+- [ ] No going to bed until everyone is fed and the night's main tasks are done (not the journal's)
+- [ ] Night 4: Wren deeper in the forest; the power goes out when you give the guest the cookie; no blur in Biscuit's scene, so the light shows
+- [ ] Night 3: the homesick guest hands you the tray of dough, and you put it on the counter yourself
+- [ ] Pantry shows exactly how much you have of each thing, like the log holder
+- [ ] Firewood in hand: one solid piece, thrown into the fire
+- [ ] Task list: bigger, and Biscuit's stamp looks like a paw print
 
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").
 
-- [ ] **Cabin, built in:** loft, upgraded windows, fireplace log holders (firedogs), record shelf
-- [ ] **Cabin, kitchen:** slow cooker, treat-making counter and its tools, cauldron, ladle
-- [ ] **Cabin, small things:** visitors' gift shelf, corkboard, hanging herbs, plaque, open/closed sign, supply crates, garland, candle, Biscuit's basket
+- [ ] **Cabin, built in:** record shelf
+- [ ] **Cabin, kitchen:** treat-making tools, cauldron, ladle
+- [ ] **Cabin, small things:** plaque, open/closed sign, supply crates, garland, table candle, Biscuit's basket
 - [ ] **Yard:** fence and gate, porch rocking chair, boot mat, wind chimes, doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled
 - [ ] **Things you hold:** axe, shovel (both Kevin's own painted models), notebook, town map
 - [ ] **Road:** roadside cabins, benches, mailboxes, woodpiles, signs and other roadside props, the mail sled, sled run, solstice decorations
