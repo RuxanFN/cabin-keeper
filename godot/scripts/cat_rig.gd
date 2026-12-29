@@ -12,6 +12,7 @@ const POSES := {
 	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": .80, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "ta": .5, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
 	"loaf": {"y": 0.108, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": -.22, "bl": .98, "legS": .40, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.12, "tz": -.15, "tc": -.12, "ty": .38, "ta": .6, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
 	"held": {"y": 0.13, "rz": .26, "hz": -.2, "hy": 0.0, "fl": .3, "bl": .45, "legS": .7, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .75, "tz": -.12, "tc": -.10, "ty": -.25, "ta": -.5, "sy": 0.0, "sz": 0.0, "eyes": 0.0},   # in your arms
+	"perch": {"y": 0.112, "rz": .10, "hz": -.04, "hy": 0.0, "fl": -.10, "bl": .90, "legS": .46, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": 1.0, "tz": -.12, "tc": -.10, "ty": -.35, "ta": -.5, "sy": 0.0, "sz": 0.0, "eyes": 0.0},   # on your shoulder
 	"sleep": {"y": 0.112, "rz": 0.0, "hz": -0.22, "hy": 0.42, "fl": -.22, "bl": .98, "legS": .40, "hdx": .003, "hdy": -0.06, "hdz": 0.0, "tb": 0.86, "tz": -.10, "tc": -.06, "ty": -0.33, "ta": -0.6, "sy": 0.82, "sz": -0.21, "eyes": 1.0},
 	"crouch": {"y": 0.14, "rz": -.06, "hz": .16, "hy": 0.0, "fl": -.12, "bl": 0.05, "legS": 0.55, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": 0.0, "eyes": 0.0},
 	"knead": {"y": .235, "rz": -.05, "hz": .06, "hy": 0.0, "fl": .22, "bl": -.08, "legS": .9, "hdx": 0.0, "hdy": -.005, "hdz": 0.0, "tb": -.7, "tz": .1, "tc": -.3, "ty": 0.0, "ta": 0.0, "sy": 0.0, "sz": -.05, "eyes": 0.0},
@@ -572,7 +573,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		var yaw_to := atan2(-d.z, d.x)
 		lyaw = clampf(angle_difference(c.rotation.y, yaw_to), -1.15, 1.15)
 		lpit = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.45, .75)
-		if absf(angle_difference(c.rotation.y, yaw_to)) > 1.6 and not c.busy() and c.pose not in ["loaf", "held"]:
+		if absf(angle_difference(c.rotation.y, yaw_to)) > 1.6 and not c.busy() and c.pose not in ["loaf", "held", "perch"]:
 			c.face = yaw_to   # turn the body round to see
 	var lk := 1.0 - exp(-dt * 5.0)
 	look.x = lerpf_(look.x, lyaw, lk)

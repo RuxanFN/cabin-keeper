@@ -160,6 +160,8 @@ static func _instance_on_thread(p: String, packed: PackedScene) -> void:
 			c.free()
 	if z.has_method("prepare_zone"):
 		z.prepare_zone()
+	if OS.is_debug_build():
+		Job.check_queue(z)
 	for n in z.find_children("*", "Node3D", true, false):   # the colliders too, the slow part of a zone's _ready
 		if n.get_script() == SOLID or (n.get_script() and n.get_script().get_base_script() == SOLID):   # shop.gd too
 			SOLID.build(n)

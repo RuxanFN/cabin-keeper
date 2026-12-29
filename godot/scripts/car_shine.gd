@@ -48,7 +48,7 @@ static func dress(car: Node3D, model: Node, inside := PackedStringArray()) -> vo
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if str(mi.name) in inside:
 			continue
-		mi.layers = mi.layers & ~1 | LAYER
+		Fire.put_on(mi, mi.layers & ~1 | LAYER)
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
 			if m == null or not FINISH.has(m.resource_name):
@@ -114,7 +114,7 @@ func _process(dt: float) -> void:
 		p.y += 0.02   # only a move draws it again
 	for g: GeometryInstance3D in near.find_children("*", "GeometryInstance3D", true, false):   # whatever got in since the last time
 		if g.layers & 1:
-			g.layers = g.layers & ~1 | INSIDE
+			Fire.put_on(g, g.layers & ~1 | INSIDE)
 	_at = p
 	_hour = h
 	global_position = p

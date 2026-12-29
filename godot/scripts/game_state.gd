@@ -307,6 +307,10 @@ func load_ahead() -> void:
 			ResourceLoader.load_threaded_request(p, "PackedScene")
 
 
+func _exit_tree() -> void:
+	Job.finish_all()   # quitting; an autoload leaves after the scene
+
+
 func travel(scene: String) -> void:
 	var ls = load("res://scripts/loading_screen.gd").new()   # not by its class name: that would load the whole game before the splash (Sfx._late)
 	ls.target = scene

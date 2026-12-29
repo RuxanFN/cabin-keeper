@@ -29,6 +29,18 @@ const SHOTS := [
 	["cat_nook.png", Vector3.INF, "loaf", "", Vector3(.35, 1.9, -.35), Vector3(0, .1, 0)],
 	["cat_lick.png", Vector3(.6, 0, .5), "sit", "lick", Vector3(.75, .35, .65), Vector3(.25, .15, -.15)],
 	["cat_mantel.png", Vector3(-.5, 0, -1.3), "sit", "mantel", Vector3(-.4, 1.9, -.3), Vector3(-.45, 1.65, -1.1)],
+	["cat_nap_chair.png", "chair", "sleep", "", Vector3(-.75, .75, -.75), Vector3(0, .1, 0)],
+	["cat_nap_wool.png", "wool", "sleep", "", Vector3(.75, .55, -.25), Vector3(0, .1, 0)],
+	["cat_nap_pouf.png", "cot", "sleep", "", Vector3(1.0, .8, .3), Vector3(0, .1, 0)],
+	["cat_nap_quilts.png", "quilts", "sleep", "own", Vector3(.3, .75, -1.0), Vector3(0, .1, 0)],
+	["cat_nap_cot.png", "cot", "sleep", "own", Vector3(1.1, .9, .2), Vector3(0, .1, 0)],
+	["cat_nap_bench.png", "wool", "sleep", "own", Vector3(.9, .65, -.45), Vector3(0, .1, 0)],
+	["cat_gift_mouth.png", Vector3(.6, 0, .5), "stand", "gift", Vector3(.62, .32, .12), Vector3(.2, .28, -.1)],
+	["cat_gift_floor.png", Vector3(.6, 0, .5), "sit", "gift", Vector3(1.0, .7, .1), Vector3(.2, .1, -.15)],
+	["cat_gift_dish.png", Vector3(-1.3, 0, 1.6), "sit", "dish", Vector3(-1.18, 1.36, 1.04), Vector3(-1.22, 1.02, 1.27)],
+	["cat_perch.png", Vector3(.6, 0, .5), "loaf", "perch", Vector3(0, 0, 0), Vector3.ZERO],   # x: the pitch you look at
+	["cat_perch_down.png", Vector3(.6, 0, .5), "loaf", "perch", Vector3(-.9, 0, 0), Vector3.ZERO],
+	["cat_perch_side.png", Vector3(.6, 0, .5), "loaf", "perch", Vector3(.7, .25, .9), Vector3(0, .12, 0)],
 	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.75, 0, 0), Vector3.ZERO],   # carried: the pitch you look down at
 	["cat_carried_down.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-1.3, 0, 0), Vector3.ZERO],   # as far down as you can look
 	["cat_carried_ahead.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3(-.05, 0, 0), Vector3.ZERO],
@@ -49,6 +61,13 @@ func _ready() -> void:
 	lamp.omni_range = 4.0
 	cat.get_parent().add_child(lamp)
 	var inn: Node3D = cat.get_parent()
+	if Wake.inst:   # night 1 starts cold and dark, and sends her to the door
+		Wake.inst.all_for_you()
+	GameState.g.tutStep = 3
+	GameState.n.petted = true
+	GameState.n.fire = 80.0
+	GameState.n.erase("catFind")
+	GameState.n.catFindAt = INF
 	for s in SHOTS:
 		if not s[0].contains(OS.get_environment("CAT_ONLY")):   # just some of them: CAT_ONLY=carried
 			continue
@@ -60,8 +79,19 @@ func _ready() -> void:
 		cat.following = false
 		cat.timer = 999.0
 		cat.dyn = {}
+		if s[3] == "own":
+			GameState.g["up"] = GameState.g.get("up", {})
+			for u in ["quilts", "cot", "bench"]:
+				GameState.g.up[u] = 1
+			inn.dress.refresh()
+		s = s.duplicate()
+		var bed: Dictionary = cat.spots()[s[1]] if s[1] is String else {}
+		if bed:
+			s[1] = bed.p
 		cat.position = s[1] if s[1] != Vector3.INF else cat.nook()
 		cat.face = Cat.BASKET_YAW if s[3] == "catbed" else .6   # in her basket she faces its opening, as in play (Cat.spots)
+		if bed:
+			cat.face = bed.face
 		cat.rotation.y = cat.face
 		cat.spot = "catbed" if s[3] == "catbed" else "floor"
 		cat.pose = s[2]
@@ -72,10 +102,10 @@ func _ready() -> void:
 			cat.do_act(s[3], 30.0)
 			cat.act_t = 1.0 if s[3] == "groom" else 0.2
 		var ahead: Vector3 = cat.position + Vector3(cos(cat.face), 0, -sin(cat.face))
-		lamp.visible = s[3] in ["bat", "fetch", "startle", "lick"] or s[1] == Vector3.INF
+		lamp.visible = s[3] in ["bat", "fetch", "startle", "lick", "gift"] or bed or s[1] == Vector3.INF
 		lamp.position = cat.position + s[4] + Vector3(0, .6, 0)
 		for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
-			if lamp.visible or s[3] == "carry":
+			if lamp.visible or s[3] in ["carry", "perch"]:
 				layer.visible = false
 		cat.toy.home()
 		if s[3] in ["bat", "startle", "lick"]:
@@ -91,6 +121,18 @@ func _ready() -> void:
 			cat.toy.st = "mouth"
 			cat.dyn = {"fetch": true}
 		cat.toy._show()
+		cat.gift.clear()
+		if s[3] == "gift":
+			cat.look_to = null
+			cat.look_t = 30.0
+			cat.idle_t = 30.0
+		if s[3] == "gift":
+			cat.gift.bring(OS.get_environment("CAT_GIFT") if OS.get_environment("CAT_GIFT") != "" else "mitten")
+			if s[2] == "sit":
+				cat.gift.drop()
+		if s[3] == "dish":
+			GameState.g["catGifts"] = CatGift.ALL.keys().filter(func(k): return CatGift.ALL[k].has("at"))
+			cat.gift.fill_dish()
 		if s[3] == "lick":
 			cat._lick = cat.kittens.list[0]
 			cat._lick.o.position = cat.position.lerp(ahead, .44)
@@ -114,8 +156,11 @@ func _ready() -> void:
 			cat._bar.set_fill(.5)
 		else:
 			cat._bar.visible = false
-		if s[3] == "carry":
+		if s[3] in ["carry", "perch"]:
 			cat.pick_up()
+		if s[3] == "perch":
+			cat.perch()
+			cat._nuzzle = 99.0
 		if s[2] == "sleep" and s[3] == "":   # her z's (1.0 spawnZ), three at different ages
 			for i in 3:
 				SleepZ.spawn(cat, cat.rig.head.global_position + Vector3(0, .12, 0), float(OS.get_environment("QA_ZS")) if OS.get_environment("QA_ZS") != "" else .65)
@@ -128,7 +173,7 @@ func _ready() -> void:
 			await get_tree().create_timer(0.45).timeout   # the glows halfway up
 		else:
 			await get_tree().create_timer(1.3).timeout
-		if s[3] == "carry":
+		if s[3] in ["carry", "perch"]:
 			player.global_position = inn.to_global(Vector3(.6, 0.05, 1.2))
 			player.rotation.y = 0.0
 			player.cam.rotation.x = minf(s[4].x, 0.0) if s[5] == Vector3.ZERO else 0.0
@@ -138,6 +183,11 @@ func _ready() -> void:
 				cam.make_current()
 				cam.look_at_from_position(cat.to_global(s[4]), cat.to_global(s[5]))
 				await get_tree().process_frame
+		elif s[3] == "gift":   # from in front of her, whichever way she turned
+			lamp.position = cat.to_global(Vector3(1.0, .7, .4)) - inn.global_position
+			cam.make_current()
+			cam.look_at_from_position(cat.to_global(Vector3(.85, .38, .35)), cat.to_global(Vector3(.2, .2 if s[2] == "stand" else .1, 0)))
+			await get_tree().process_frame
 		else:
 			cam.make_current()
 			cam.look_at_from_position(inn.to_global(cat.position + s[4]), inn.to_global(cat.position + s[5]))

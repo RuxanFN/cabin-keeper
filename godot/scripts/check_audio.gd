@@ -6,7 +6,7 @@ const D := preload("res://data/guests_data.gd")
 const SD := preload("res://data/story_data.gd")
 
 
-func run(host: Node, _player: Node3D) -> String:
+func run(host: Node, player: Node3D) -> String:
 	host.add_child(self)
 	for b in ["Master", "Music", "Ambience", "SFX", "Voice"]:
 		if AudioServer.get_bus_index(b) < 0:
@@ -76,7 +76,7 @@ func run(host: Node, _player: Node3D) -> String:
 	var door := DoorSwing.new(Node3D.new())   # a shop door with the keeper at it: it opens, and its bell rings
 	door.add_child(door.hinge)
 	add_child(door)
-	door.hinge.global_position = _player.global_position
+	door.hinge.global_position = player.global_position
 	door.hinge.rotation.y = 0.0
 	door.bell = true
 	door._settled = true
@@ -230,8 +230,83 @@ func run(host: Node, _player: Node3D) -> String:
 		var stream := Sfx._music.stream as AudioStreamMP3
 		if Sfx.track_name() != want or not Sfx.record_on() or not stream or stream.loop or stream.resource_path != Sfx.record_path(want):
 			return "audio: wrong or looping record (wanted %s, got %s)" % [want, Sfx.track_name()]
+	var follows := _moments()
+	if follows != "":
+		return "audio: " + follows
 	queue_free()
 	return ""
+
+
+class Sitter extends Node:
+	var state := "sitting"
+
+
+## The night's music by what goes on in the inn: its tone, and a song that suits it once the moment has lasted. A record is left alone.
+func _moments() -> String:
+	var n: Dictionary = GameState.n
+	var was := {"live": n.get("live", false), "event": n.get("event", ""), "over": n.get("over", false)}
+	var inn := Node3D.new()   # this scene keeps its inn deeper than Sfx looks: one in its place, and a camera to walk out with
+	inn.name = "Inn"
+	get_tree().current_scene.add_child(inn)
+	var eye := Camera3D.new()
+	inn.add_child(eye)
+	eye.position = Vector3(0, 1.6, .5)
+	var before := get_viewport().get_camera_3d()
+	eye.make_current()
+	var others := get_tree().get_nodes_in_group("guests")
+	for x in others:
+		x.remove_from_group("guests")
+	n.live = true
+	n.over = false
+	n.event = "blizzard"
+	var why := "a storm changed a record" if Sfx.moment() != "" else ""
+	Sfx._song_over()   # off comes the record
+	Sfx._quiet = 0.0
+	n.event = ""
+	Sfx.start_music()
+	var folk: Array = []
+	for i in 2:
+		var s := Sitter.new()
+		add_child(s)
+		s.add_to_group("guests")
+		folk.append(s)
+	eye.position.z = 40.0
+	if why == "" and (not Sfx._outside() or Sfx.moment() != ""):
+		why = "the busy room is heard far outside"
+	eye.position.z = .5
+	for want in ["busy", "asleep", "storm"]:
+		if want == "asleep":
+			for s in folk:
+				s.state = "asleep"
+		elif want == "storm":
+			n.event = "wind"
+		if why == "" and Sfx.moment() != want:
+			why = "the moment is '%s', not '%s'" % [Sfx.moment(), want]
+		Sfx._music.seek(Sfx.SONG_LEAST + 5.0)
+		for i in 200:
+			Sfx._follow(.1)
+		if why == "" and Sfx.track_name() not in Sfx.MOMENT_SONGS[want]:
+			why = "%s: still playing %s at %.0f s" % [want, Sfx.track_name(), Sfx._music.get_playback_position()]
+		if why == "" and not absf(Sfx._tone.get_band_gain_db(5) - float(Sfx.TONES[want][1][5])) < 1.0:
+			why = "%s: the tone is %.1f dB" % [want, Sfx._tone.get_band_gain_db(5)]
+	Sfx.radio(0)
+	if why == "" and Sfx.moment() != "":
+		why = "a storm reaches the car radio"
+	Sfx.radio_off = false
+	Sfx.stop_music()
+	for s in folk:
+		s.free()
+	for x in others:
+		x.add_to_group("guests")
+	n.merge(was, true)
+	if before:
+		before.make_current()
+	inn.free()
+	for i in 300:
+		Sfx._follow(.1)
+	if why == "" and absf(Sfx._loud - 1.0) > .02:
+		why = "the music did not come back to itself"
+	return why
 
 
 ## Adds the name of everybody with a role in a data table, however deep.
