@@ -77,7 +77,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   the colliders, the hour, the lights and the train.
 - Main menu extras (2.0, Kevin 2026-12-12): Continue shows a save card under it (thumbnail, slot, keeper, playtime). Saves has three
   slots (`GameState.SLOTS`; slot 1 is the old `user://save.json`, others `save-N.json`, the slot is `settings.slot`; checks use
-  `check-save*.json`). `g.playtime` counts seconds off the title. Each save also writes `<save>.png`, a 320 px picture of the
+  a folder of their own, `check/<process id>/`, deleted as they end). `g.playtime` counts seconds off the title. Each save also writes `<save>.png`, a 320 px picture of the
   screen, at most every 20 s. Also Credits (`CREDITS` in title.gd), key hints and `config/version` at the bottom, the
   menu fades in piece by piece, Continue eases the camera toward the door, menu buttons tick on focus, and the night
   is random each time: steady snow, a blizzard or clear with the northern lights (`--weather steady|blizzard|clear` for shots).
@@ -925,7 +925,7 @@ P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Bisc
 - **Filters, frames, logo and poses (2.0, 2026-12-29):** a filter is a number in `Film.photo.look`, applied in `film.gdshader` (`uLook`; `FILTERS` has the names in order). Frames are drawn in whole art pixels in `_draw_frame`, with what each covers in `INSETS`, so the logo sits inside. A pose turns the keeper's arms and head in `_strike`; the joints go back when the pose changes or photo mode closes. Pictures: `-- --inn --photo-shots <dir> --extras`. Check: `-- --check --only photo`.
 - Film owns the camera attributes, so the blur, focus and light go through `Film.photo` (empty when photo mode is closed).
 - "Keeper: shown" stands `KeeperBody` whole where you were (`qa_whole`), posed once by hand because the tree is paused. Seated or driving there is no pose, so it stays hidden.
-- Pictures: PNG in `user://photos` (checks and shots: `user://check-photos`) with a 640 px `.small.jpg` beside it for the notebook. `g.photos` holds file, night, clock and place. "Take out" forgets the entry, never the file.
+- Pictures: PNG in `user://photos` (checks and shots: `user://check/<process id>/photos`) with a 640 px `.small.jpg` beside it for the notebook. `g.photos` holds file, night, clock and place. "Take out" forgets the entry, never the file.
 - Check: `check_photo.gd` in `-- --check`. Pictures: `-- --inn --photo-shots <dir> [--event fog]`.
 
 ## The first night, lessons and the guide (2.0, Kevin 2026-12-26)
@@ -1434,10 +1434,14 @@ Two places off the road outside town, on the land `data/map_sites.json` keeps fo
 ### The old ski hill (2026-12-28)
 
 On the `ski` lot of `data/map_sites.json`, west of Pine Hollow. `SkiHill` (`ski_hill.gd`, `road.ski`) builds the lot, the top and the mending, and says when the lift runs; `SkiLift` (`ski_lift.gd`) moves the chairs and the rider.
-Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_ski_frost.glb` (the ice round the gear in the mine, loaded by `ski_gear.gd`), baked by `cabin-keeper/blender/build_skihill.py -- lift|lodge|yard|frost`, preloaded in `road_models.gd` (`SKI`), not by the class itself.
+Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_ski_frost.glb` (the ice round the gear in the mine, loaded by `ski_gear.gd`), baked by `cabin-keeper/blender/build_skihill.py -- lift|lodge|yard|frost|slope`, preloaded in `road_models.gd` (`SKI`), not by the class itself.
 - **Broken first:** `GameState.g.ski` (`SkiHill.book()`) holds what is found, fitted, hung and started. The belt is at the garage, the gear in Glimmer Hollow (`ski_gear.gd`), the key at the bait shop, and one chair lies by the station. Once started it stays mended.
 - **The line** (`ski_line.gd`): the cable, towers, ski run and fences come from the ground heights and a few constants, so if the land changes run `--road --check --only ski` before moving anything by hand.
 - **The chairs** (`ski_chair.gd`) are damped pendulums stepped at 120 Hz, not rigid bodies, which jitter on a moving cable. Pulls, wind, towers, boarding and the walk keys push them. Past 80 m from the camera they only follow the cable.
 - **Hours:** 7 AM to 8 PM and not in a blizzard, but it always brings a rider to the end first.
 - **Fences:** the top is closed all round by 2.2 m walls inside its fences. The check fills it with the keeper's capsule, standing and jumping, and fails on any way out.
-- **Check:** `--road --check --only ski`. **Pictures and frame cost:** `-- --inn --qa-town <dir> --qa-ski` (`tools/qa_ski.gd`), and the `site_ski*` views of `qa_town.gd`.
+- **Skiing down** (`ski_run.gd`, `road.ski.run`): E at the gate, once the lift runs and not in a blizzard. Free movement on the map, not a rail: the skis point one way, you slide another, and the slide follows (`GRIP`). `s` and `x` are metres along and right of `SkiLine.run`. Heights come from the scatter's `TerrainProbe` plus the jumps. `GATES`, `JUMPS`, `PAR` and `HAT` are the course; move one and the check says what is wrong with it.
+- **What it pays:** 1 to 3 stars (down, under `PAR`, every gate), 3 coins a star, each star once a day. Prizes once each: the poster (first run; `inn_dress.gd` gate `ski_poster`), your own skis (three stars), the ski hat (`HAT` s under `PAR`; `Wardrobe.WON`, never sold). All in `SkiHill.book()`.
+- **What you see of yourself:** `KeeperBody.bare()` gives your own eyes the whole coat with the upper arms (`BARE`: her build without the long hair, `HAT=bare` in `sculpt_granddaughter.py`). `_stump` draws the head and forearms in to a point and lays a knitted scarf (`own_scarf.glb`, `blender/build_own_scarf.py`) over the neck, so there is no opening to see into. `SkiRun._own_arm` joins the coat to the first-person mittens. `QA_SKI_PART` (push, turn, jump, tuck, brake) and `QA_SKI_KEEPER` (f, m) with the `film` view of `qa_ski.gd` picture each move in steps and your arms from nine angles.
+- **Its HUD** (`hud_ski.gd`) is its own bib, course strip and lift ticket on the sled HUD's workings (art: `tools/bake_ski_hud.py`; move a jump in `JUMPS` and move it there too). Models: `clay_ski_slope.glb`, `build_skihill.py -- slope`.
+- **Check:** `--road --check --only ski` (it skis down five ways; `SKI_TRACE=1` prints speed and place each second). **Pictures and frame cost:** `-- --inn --qa-town <dir> --qa-ski` (`tools/qa_ski.gd`), and the `site_ski*` views of `qa_town.gd`.

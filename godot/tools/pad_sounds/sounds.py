@@ -246,6 +246,10 @@ SKI = {   # the old ski hill's chairlift (ski_hill.gd, ski_lift.gd)
     'ski_clunk': (5, .7, 'a steel cable clamp rolling over the iron wheels of an old ski lift tower, one short double clunk, heavy and dull'),
     'ski_lever': (3, .9, 'a big old iron lever on a machine pulled over and dropping into its notch, one solid heavy clack'),
     'ski_cough': (3, 2.6, 'an old small tractor diesel engine trying to start: it turns over three or four times, coughs and dies'),
+    'ski_clip': (3, .7, 'an old steel cable ski binding snapped shut over a leather boot, one firm metal clack'),
+    'ski_land': (5, .8, 'two wooden skis landing flat together on packed snow after a jump, one soft heavy slap with a puff of snow'),
+    'ski_gate': (1, 1.6, 'one bright clear warm note on a small brass handbell, short and cheerful'),
+    'loop_carve': (1, 12, 'a steady soft hiss of dry snow spraying off a wooden ski edge held against packed snow, perfectly constant like a shower of fine sand, no swishes and no waves'),
     'loop_lift': (1, 14, 'an old small tractor diesel engine idling at an even slow chug, warm and low, with a big iron wheel turning quietly beside it'),
 }
 

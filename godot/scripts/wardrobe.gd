@@ -7,9 +7,10 @@ class_name Wardrobe
 
 const DYES := {"red": ["Barn red", 0x9E3A2E], "green": ["Pine green", 0x3E6B4A], "blue": ["Midnight blue", 0x35507F], "gold": ["Mustard", 0xC28A2C],
 	"plum": ["Plum", 0x74406A], "frost": ["Frost blue", 0x7FA6C0], "oat": ["Oatmeal", 0xD6C6A4], "coal": ["Charcoal", 0x46464A]}
-const HATS := {"f": {"": "Bobble hat", "trapper": "Trapper hat", "muffs": "Earmuffs"}, "m": {"": "Trapper hat", "bobble": "Bobble hat", "muffs": "Earmuffs"}}
+const HATS := {"f": {"": "Bobble hat", "trapper": "Trapper hat", "muffs": "Earmuffs", "ski": "Ski hat"}, "m": {"": "Trapper hat", "bobble": "Bobble hat", "muffs": "Earmuffs", "ski": "Ski hat"}}
+const WON := ["ski"]   ## hats no shop sells: the ski hat is won on the hill (ski_run.gd)
 const OWN := {"f": {"coat": 0x3E6B4A, "wool": 0xC0392B, "mitts": 0xC0392B}, "m": {"coat": 0x9E3A2E, "wool": 0x4B4A4C, "mitts": 0x7A4A2A}}   ## the colours they came in
-const HAT_WOOL := {"muffs": 0x3A5276, "bobble": 0x3A5276, "trapper": 0x4B4A4C}   ## and those of the wardrobe's hats
+const HAT_WOOL := {"muffs": 0x3A5276, "bobble": 0x3A5276, "ski": 0x3A5276, "trapper": 0x4B4A4C}   ## and those of the wardrobe's hats
 const COST := {"coat": 12, "hat": 10, "wool": 5, "mitts": 5}
 const PARTS := {"coat": "coat", "wool": "hat", "mitts": "mitts"}   ## dye -> the mask's name
 const KEPT := 4   ## dyed textures kept at a time

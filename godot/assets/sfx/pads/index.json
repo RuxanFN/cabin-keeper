@@ -307,5 +307,8 @@
  "ding": 1,
  "ski_clunk": 4,
  "ski_lever": 3,
- "ski_cough": 3
+ "ski_cough": 3,
+ "ski_clip": 4,
+ "ski_land": 4,
+ "ski_gate": 1
 }

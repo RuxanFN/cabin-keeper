@@ -298,5 +298,9 @@
  "loop_lift": -31,
  "ski_clunk": -28,
  "ski_lever": -26,
- "ski_cough": -26
+ "ski_cough": -26,
+ "ski_clip": -26,
+ "ski_land": -23,
+ "ski_gate": -21,
+ "loop_carve": -31
 }

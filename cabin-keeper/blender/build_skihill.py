@@ -13,7 +13,7 @@ Metres, Z up, fronts face -Y (Godot +Z), feet on z 0 unless said. Lettering is p
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fair_kit import *
-K, LODGE, YARD, FROST = Kit('Ski'), Kit('SkiLodge'), Kit('SkiYard'), Kit('SkiFrost'); part, bulbs = K.part, K.bulbs   # LODGE: the buildings and the sign, on a map of their own
+K, LODGE, YARD, FROST, SLOPE = Kit('Ski'), Kit('SkiLodge'), Kit('SkiYard'), Kit('SkiFrost'), Kit('SkiSlope'); part, bulbs = K.part, K.bulbs   # LODGE: the buildings and the sign, on a map of their own
 SEAT, HALF, TALL, CABLE, BAR_AT = 2.2, 2.2, 7.0, 3.0, (0, .20, -1.72)
 STEEL, STEEL2, RUST = 0x56786C, 0x3C574E, 0x8A4B2C
 _cut = {}
@@ -391,8 +391,78 @@ def _(c):   # a seep that froze as it ran down the mine's wall, in ribs, and cau
         k = np.min([np.abs(x - a[0]) / a[3] for a in ribs], 0); return mix(mix(paint(len(x), 0x74BDEC), 0x2F7FC0, .8 * ss(k, .35, .85)), 0xCFEAFF, np.clip(.75 * ss(noise(x, y, z, 6) + .9 * z, .25, .9) + .5 * ss(-z, .55, 1.0), 0, 1))
     c.P(seep, col, (-.72, .72, -.16, .60, -1.20, .72))
 
+# ---------------------------------------------------------------- the run (ski_run.gd): what you ski on, and what stands on it
+def lay(a, b, t): t = np.clip(t, 0, 1)[:, None]; return a * (1 - t) + b * t   # one painted surface over another
+def ski(c, top, rim, art=None):   # one ski lying flat, the boot over the origin, the tip to the front, turned up; `art(x, y, col)` paints its top
+    T, B = -1.02, .72; half = lambda y: np.interp(y, [T, -.90, -.62, 0, .55, B], [.041, .045, .047, .037, .043, .036]) * np.sqrt(np.clip(np.minimum((y - T) / .15, (B - y) / .035), 0, 1)); up = lambda y: .150 * np.clip((-y - .66) / .36, 0, 1.1) ** 2
+    def col(x, y, z): t = z - up(y); k = top(x, y, z); k = art(x, y, k) if art else k; return lay(mix(paint(len(x), 0x2C2A2A), rim, ss(t, .002, .006)), k, ss(t, .0110, .0130))   # black base, a pale wooden edge, paint on top
+    c.P(lambda x, y, z: smax(np.abs(x) - half(y), np.abs(z - .0095 - up(y)) * .92 - .0075, .003), of(col, 'wood', 1), (-.06, .06, T - .01, B + .01, -.002, .20), .001)
+    c.box((0, .015, .015), (.066, .30, .012), IRON, .004); c.box((0, -.085, .024), (.092, .085, .030), IRON, .010); [c.ball((s * .024, -.085 + q, .054), .0065, BRASS, .001) for s in (-1, 1) for q in (-.022, .022)]   # the plate and the toe iron
+    c.line([(-.050, -.050, .030), (-.050, -.040, .075), (0, -.036, .098), (.050, -.040, .075), (.050, -.050, .030)], .0085, 0x7A4A2A, k=.001); c.box((0, .135, .024), (.060, .050, .026), 0x7A4A2A, .008)
+def pole(c, shaft, grip, ring):   # hanging from the hand: the grip's top is the origin
+    c.rod((0, 0, -.12), (0, 0, -1.14), .0095, shaft, .0075, .001); c.lathe([(0, .006), (.012, .006), (.019, -.004), (.016, -.030), (.0145, -.070), (.0165, -.115), (.018, -.135), (0, -.135)], grip, r=.002, k=.001)
+    c.line([(0, .010, -.012), (.004, .050, -.050), (.006, .062, -.115), (-.002, .030, -.150), (-.004, .012, -.090)], .0042, 0x7A4A2A, k=.0008); c.torus((0, 0, -1.03), .050, .0055, ring); [c.rod((0, 0, -1.03), (.048 * math.cos(a), .048 * math.sin(a), -1.03), .0032, ring) for a in np.arange(4) * tau / 4]; c.rod((0, 0, -1.13), (0, 0, -1.21), .0055, 0x9AA0A6, .0016, .0008)
+SLOPE.part('SkiLent', 1.9, 1500, .0014)(lambda c: ski(c, faded(0xA8483A, .42, 1, 9, 2), 0xA88B62, lambda x, y, k: mix(k, 0xD9CDB2, .8 * ss(.0035 - np.abs(np.abs(x) - .012), -.001, .001) * (y > .2) * (y < .62))))
+def painted(x, y, k):   # yours: midnight blue; the hill on its tip, snow falling over it, a gold line down the tail
+    ridge = lambda q: -.60 - .075 * (1 - np.abs(((q + .021) / .042) % 2 - 1)) - .030 * (1 - np.abs(((q - .004) / .030) % 2 - 1))   # the front is -y
+    m = ss(y - ridge(x), -.002, .002) * (y < -.505); k = mix(k, 0x4F8E8C, m); k = mix(k, 0xF4EDDC, m * ss(ridge(x) + .032 + .006 * np.sin(x * 420) - y, -.002, .002)); k = mix(k, 0xE2A63A, ss(.0045 - np.abs(y + .500), -.001, .001))
+    k = mix(k, 0xF0C35A, ss(.0125 - np.hypot(x - .012, y + .745), -.001, .001)); u, v = x / .026 + .5 * (np.floor(y / .05) % 2), y / .05; i, j = np.floor(u), np.floor(v)
+    k = mix(k, 0xF4EDDC, ss(.0030 - np.hypot((u - i - .5 - .3 * (hash2(i, j) - .5)) * .026, (v - j - .5 - .4 * (hash2(i, j + 7) - .5)) * .05), -.0008, .0008) * (y < -.70) * (np.hypot(x - .012, y + .745) > .02))
+    return mix(k, 0xE2A63A, ss(.0042 - np.abs(x), -.001, .001) * (y > .20))
+SLOPE.part('SkiOwn', 1.9, 1500, .0014)(lambda c: ski(c, shade(0x27405F, 0x1D3049, 9, .4), 0xD8B880, painted))
+SLOPE.part('PoleLent', 1.4, 700, .0014)(lambda c: pole(c, grain(0xB99A66, 0x86683E, 2, 90, .7), 0x2A2B2D, 0x7A3B2A)); SLOPE.part('PoleOwn', 1.4, 700, .0014)(lambda c: pole(c, shade(0x27405F, 0x1D3049, 9, .4), 0xE2A63A, 0xF0E5D0))
+def flagpole(col, dark):
+    def f(c):   # a bamboo pole with its cloth, leaning a hair, in a kicked-up foot of snow
+        c.P(lambda x, y, z: smax(np.hypot(x, y) - .017 - .0035 * np.exp(-((z % .31 - .02) / .012) ** 2), np.maximum(-.5 - z, z - 1.86), .006), grain(0xC9A35C, 0x93702F, 2, 80, .6), (-.03, .03, -.03, .03, -.5, 1.87), .001)
+        wave = lambda x, z: .030 * np.sin(x * 8.5 + .6 + z * 1.6) * np.clip(x / .25, 0, 1); hem = lambda x: .016 * np.sin(x * 7 + 1)
+        def cloth(x, y, z): e = np.minimum(np.minimum(.60 - x, x - .005), np.minimum(1.78 + hem(x) - z, z - 1.36 - hem(x))); k = mix(shade(col, dark, 7, .4)(x, y, z), dark, .45 * ss(.030 - np.abs(e - .030), .026, .029)); return mix(k, 0xF4EDDC, ss(.115 - np.abs(x - .30) - np.abs(z - 1.57 - hem(x)), -.003, .003))   # hemmed, a pale diamond
+        c.P(lambda x, y, z: smax(np.abs(y - wave(x, z)) * .93 - .0055, np.maximum(np.maximum(x - .60, .0 - x), np.maximum(z - 1.78 - hem(x), 1.36 + hem(x) - z)), .005), cloth, (-.01, .62, -.05, .05, 1.32, 1.82), .001)
+        for z in (1.42, 1.72): c.torus((0, 0, z), .020, .0055, 0xEFE3CA)
+        c.P(lambda x, y, z: smax((z - (.13 * np.exp(-(x * x + y * y) / .045) - .03 - .9 * (x * x + y * y) + .02 * noise(x, y, x * 0, 6))) * .7, -.2 - z, .03), snowy, (-.45, .45, -.45, .45, -.2, .12), .03)
+    return f
+SLOPE.part('GateRed', 2.5, 1900, .0016)(flagpole(0xC23B30, 0x8C2420)); SLOPE.part('GateBlue', 2.5, 1900, .0016)(flagpole(0x2F6C9C, 0x1E4A72))
+KW, KL, KH = 1.75, 3.2, .52   # ski_run.gd JUMP: half its width, its length, its lip
+@SLOPE.part('Kicker', 5.4, 3600, .0045)
+def _(c):   # a packed ramp, shovelled up: it starts level with the snow at y KL / 2 and ends in a lip at -KL / 2; a line of blue dye along the lip
+    def top(x, y): u = np.clip((KL / 2 - y) / KL, 0, 1); return KH * u ** 1.6 * (1 - ss(np.abs(x) + .05 * noise(x, y, x * 0, 4), KW, KW + .62)) * (1 - ss(-y + .04 * noise(x, y * 0, x * 0, 5), KL / 2, KL / 2 + .34))
+    def col(x, y, z):
+        k = mix(snowy(x, y, z), 0xD5E2F0, .55 * ss(np.sin(x * 46 + .4 * np.sin(y * 3)), .2, .9) * (np.abs(x) < KW - .05) * (y > -KL / 2 + .3))   # raked
+        return mix(k, 0x3F86C4, .80 * ss(.050 + .012 * noise(x, y, z, 9) - np.abs(y + KL / 2 - .13), -.018, .010) * (np.abs(x) < KW - .02) * (z > .3))
+    c.P(lambda x, y, z: smax((z - top(x, y) + .16 * ss(np.hypot(np.maximum(np.abs(x) - KW, 0), np.maximum(np.abs(y) - KL / 2, 0)), .25, .85)) * .62, -.45 - z, .03), col, (-2.6, 2.6, -2.4, 2.0, -.45, .62), .02)
+@SLOPE.part('FinishArch', 10.6, 6000, .0013)
+def _(c):   # two tall striped posts and a cloth between them; painted, not raised
+    X, f = 4.5, word('FINISH', .46, FNT); sag = lambda x: -.16 * (1 - (x / X) ** 2)
+    for g in (-1, 1):
+        c.P(lambda x, y, z, g=g: smax(np.hypot(x - g * X, y) - .075 + .005 * np.sin(z * 5), np.maximum(-.9 - z, z - 4.0), .02), lambda x, y, z: mix(faded(0xB23A32, .22, 2, 8, 1)(x, y, z), 0xE9E4D8, ss(np.sin(z * tau / .9), -.05, .05)), (g * X - .1, g * X + .1, -.1, .1, -.9, 4.02))
+        c.ball((g * X, 0, 4.05), .11, 0xD9A441); c.ball((g * X, 0, 4.13), (.10, .10, .055), SNOW); c.ball((g * X, 0, -.02), (.62, .56, .24), SNOW); [c.torus((g * X, 0, z), .085, .014, 0xEFE3CA) for z in (3.05, 3.78)]
+    def cloth(x, y, z): v = z - 3.42 - sag(x); k = mix(shade(0xB4362C, 0x8C2420, 2.5, .4)(x, y, z), 0xF0E3C6, ss(.024 - np.abs(np.abs(v) - .315), -.003, .003)); e = np.abs(x) - 1.62; return mix(k, 0xF4EDDC, np.maximum(1 - ss(f(x, v), -.003, .003), (np.abs(np.abs(x) - 2.35) + np.abs(v) < .16) * 1.0))
+    ripple = lambda x, z: .05 * np.sin(x * 2.6 + z * 1.2) + .018 * np.sin(x * 7 + 2)
+    c.P(lambda x, y, z: smax(np.abs(y - ripple(x, z)) * .93 - .021, np.maximum(np.abs(z - 3.42 - sag(x)) - .40, np.abs(x) - 4.38), .008), cloth, (-4.4, 4.4, -.11, .11, 2.8, 3.86), .002)
+    for z in (3.05, 3.78): [c.line([(g * X, 0, z), (g * 4.36, 0, z + (.02 if z > 3.4 else -.02))], .012, 0xEFE3CA) for g in (-1, 1)]
+@SLOPE.part('Poster', 1.1, 2200, .0010)
+def _(c):   # the hill's own travel poster, framed; hangs on a wall at z = its middle, its back on y 0
+    W, H = .31, .43; oak_ = [grain(0x7A5436, 0x4E3322, a, 90, .7) for a in (0, 2)]; f1, f2 = word('SKI', .084, FNT), word('PINE HOLLOW', .031, FNT)
+    def tri(x, z, a, b, q): s = lambda p, r: (x - r[0]) * (p[1] - r[1]) - (p[0] - r[0]) * (z - r[1]); u, v, w = s(a, b), s(b, q), s(q, a); return ((u <= 0) & (v <= 0) & (w <= 0)) | ((u >= 0) & (v >= 0) & (w >= 0))
+    def seg(x, z, a, b, r): return cap(x, x * 0, z, (a[0], 0, a[1]), (b[0], 0, b[1]), r, r)
+    def art(x, y, z):
+        on = lambda k, col, m: mix(k, col, np.asarray(m, float)); e = lambda d: ss(-d, -.0009, .0009); wob = .006 * noise(x, z * 0, z * 0, 14)
+        k = mix(paint(len(x), 0xF2C77E), 0x5E93A8, ss(z, .02, .36)); k = on(k, 0xFBE9BE, e(np.hypot(x + .13, z - .165) - .052))   # an evening sky and its sun
+        far = np.interp(x, [-.28, -.20, -.12, -.03, .06, .13, .20, .28], [.05, .115, .070, .150, .215, .130, .165, .08]) + wob; k = on(k, 0x587E97, e(z - far)); k = on(k, 0xF6EEDC, e(z - far) * ss(z - far + .040 + .022 * np.sin(x * 95) + .3 * wob, -.001, .001))   # the peaks, snow on their heads
+        hill = .055 - .55 * (x + .02) * (x < .30) * .45 + .012 * np.sin(x * 11) + wob * .5; k = on(k, 0xF7F1E3, e(z - hill)); k = on(k, 0xD5E1E4, e(z - hill + .10 + .30 * np.sin(x * 7 + 1) * .12)); k = on(k, 0xF7F1E3, e(z - hill + .185 + .02 * np.sin(x * 9)))   # the slope in broad flat shades
+        for px, pz, s in ((-.262, .02, 1.0), (-.222, -.025, 1.25), (-.268, -.075, 1.5), (.245, -.105, 1.35), (.268, -.17, 1.7), (.205, -.075, .9)):
+            for i, (w, h) in enumerate(((.030, .0), (.024, .020), (.016, .038))): m = tri(x, z, (px - w * s, pz + h * s), (px + w * s, pz + h * s), (px, pz + (h + .034) * s)); k = on(k, 0x274B42, m); k = on(k, 0xF4EDDC, m & (z > pz + (h + .020) * s) & (x < px + .002))
+        cab = lambda q: .175 - .36 * (q + .28) * .28 + .10; k = on(k, 0x2E3B45, e(np.abs(z - (.205 - .16 * x)) - .0012))   # the lift: its cable, a chair with two on it
+        cx = .150; cz = .205 - .16 * cx; k = on(k, 0x2E3B45, e(seg(x, z, (cx, cz), (cx, cz - .045), .0018))); k = on(k, 0xB23A32, e(np.maximum(np.abs(x - cx) - .027, np.abs(z - cz + .058) - .012) - .001)); [k := on(k, q, e(np.hypot(x - cx - o, z - cz + .038) - .0085)) for o, q in ((-.012, 0xE2A63A), (.012, 0x3E7F86))]
+        t = np.clip((x + .20) / .24, 0, 1); trail = -.215 + .135 * t + .020 * np.sin(t * 7.5); [k := on(k, 0xA9C0C8, e(np.abs(z - trail - o) - .0016) * (x > -.21) * (x < .02)) for o in (-.006, .006)]   # the tracks behind a skier leaning into a turn
+        S = lambda a, b, r: e(seg(x, z, a, b, r)); k = on(k, 0x27405F, S((-.005, -.100), (.125, -.142), .0042)); k = on(k, 0x27405F, S((.010, -.112), (.140, -.156), .0042)); k = on(k, 0x33445C, S((.058, -.112), (.078, -.078), .0125)); k = on(k, 0x33445C, S((.078, -.078), (.050, -.050), .0140))
+        k = on(k, 0xC23B30, S((.050, -.050), (.078, .004), .0200)); k = on(k, 0xC23B30, S((.074, -.004), (.112, -.022), .0088)); k = on(k, 0x2A2B2D, S((.114, -.018), (.085, -.128), .0018)); k = on(k, 0x2A2B2D, S((.060, -.006), (.012, -.030), .0016)); k = on(k, 0xF0C6A6, e(np.hypot(x - .094, z - .034) - .0165)); k = on(k, 0xE2A63A, e(np.maximum(np.hypot(x - .092, z - .040) - .0190, .034 - z))); k = on(k, 0xF4EDDC, e(np.hypot(x - .086, z - .061) - .0070)); k = on(k, 0xE2A63A, S((.076, .016), (.030, .030), .0050))
+        k = on(k, 0x27405F, z < -.250); k = on(k, 0xE2A63A, e(np.abs(z + .250) - .0022)); k = on(k, 0xF4EDDC, e(f1(x, z + .306))); k = on(k, 0xF0C35A, e(f2(x, z + .369)))
+        rim = np.maximum(np.abs(x) - W + .018, np.abs(z) - H + .014); return mix(on(k, 0xF4EDDC, e(-rim)), 0xE6D6B2, .16 * ss(noise(x, x * 0, z, 5), 0, 1))
+    c.box((0, -.012, -H), (2 * W, .012, 2 * H), art, .001, .0005)
+    for g in (-1, 1): c.box((g * (W + .012), -.018, -H - .034), (.044, .036, 2 * H + .068), oak_[1], .007, .001); c.box((0, -.0185, g * (H + .012) - .022), (2 * W + .06, .034, .044), oak_[0], .007, .001)
+
 VIEWS = {'chair': ((-2.2, -3.4, -.9), (0, 0, -1.4)), 'tower': ((-6, -9, 3.0), (0, 0, 3.6))}
 if __name__ == '__main__' and '--live' not in sys.argv:   # `-- lift` or `-- lodge` for one of them
-    w = [a for a in A if a in ('lift', 'lodge', 'yard', 'frost')]
-    for n, k, f in (('lift', K, 'clay_ski'), ('lodge', LODGE, 'clay_ski_lodge'), ('yard', YARD, 'clay_ski_yard'), ('frost', FROST, 'clay_ski_frost')):
+    w = [a for a in A if a in ('lift', 'lodge', 'yard', 'frost', 'slope')]
+    for n, k, f in (('lift', K, 'clay_ski'), ('lodge', LODGE, 'clay_ski_lodge'), ('yard', YARD, 'clay_ski_yard'), ('frost', FROST, 'clay_ski_frost'), ('slope', SLOPE, 'clay_ski_slope')):
         if not w or n in w: k.build(f, 1024 if n == 'frost' else 4096, VIEWS)

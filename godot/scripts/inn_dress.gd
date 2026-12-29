@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "porch", "bits"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "porch": "clay_porch.glb", "bits": "clay_cabinbits.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "porch", "bits", "slope"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "porch": "clay_porch.glb", "bits": "clay_cabinbits.glb", "slope": "clay_ski_slope.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
 const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
 const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
@@ -79,6 +79,7 @@ const PLACES := [
 	["decor:Decor_books", Vector3(3.60, 1.75, -2.945), 0.0, U, "nookquiet", false],   # over the gramophone, beside the record shelf
 	["decor:Decor_plantTall", Vector3(-3.58, 0, 2.58), 0.6, U * 0.9, "plants", false],
 	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
+	["slope:Poster", Vector3(2.27, 1.62, -2.95), 0.0, U, "ski_poster", false],   # won skiing (ski_run.gd)
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.88), -PI / 2, U * 0.8, "paintings", false],
 	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.82), PI / 2, U * 0.72, "paintings", false],
 	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
@@ -317,6 +318,8 @@ func _place(p: Array) -> Node3D:
 		settle.append(piece)   # the yard terrain is under y 0: down onto it, not hovering
 	if p[4] != "":
 		_gated.append({"node": piece, "gate": p[4]})
+	if p[4] == "ski_poster":
+		piece.add_to_group(p[4])
 	return piece
 
 
@@ -835,6 +838,8 @@ func gate_open(gate: String) -> bool:
 	match gate:
 		"gift_record", "gift_rug":
 			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
+		"ski_poster":
+			return "poster" in GameState.g.get("ski", {}).get("won", [])
 		"tier1", "tier3", "cork", "herbs":
 			return false
 	return GameState.has_up(gate)

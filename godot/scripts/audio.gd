@@ -65,7 +65,7 @@ const HOLDS := {"ice": PADS + "loop_icing.wav", "pour": PADS + "loop_pour.wav", 
 	"heater": PADS + "loop_heater.wav", "street": PADS + "loop_street.wav", "sleet": PADS + "loop_sleet.wav",
 	"sizzle": PADS + "loop_sizzle.wav", "grind": PADS + "loop_grind.wav", "stir": PADS + "loop_stir.wav", "butter": PADS + "loop_butter.wav",
 	"sled": PADS + "loop_sled.wav", "toast": PADS + "loop_toast.wav", "cocoa": PADS + "loop_cocoa.wav", "coffee": PADS + "loop_coffee.wav",
-	"claw": PADS + "loop_claw.wav"}
+	"claw": PADS + "loop_claw.wav", "carve": PADS + "loop_carve.wav"}
 const HOLD_GAIN := 1.8   ## the pads' loops are levelled to sound right at a middling hold (about .55), not a full one
 
 ## Rewards recorded softly, turned up (Kevin, 2026-12-28: louder).

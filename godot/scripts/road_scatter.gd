@@ -240,7 +240,7 @@ func trees() -> Dictionary:
 	var count := [0]   # (a lambda copies plain ints)
 	var towers: Array = road.props_at.get("tower", [])
 	var add := func(kind, xf: Transform3D, r: float):
-		if LookoutTower.cut(towers, road.town_at, xf.origin) or SledRun.on_run(xf.origin.x, xf.origin.z, 1.0):   # the tower's line of sight to the town stays open, and the sled run
+		if LookoutTower.cut(towers, road.town_at, xf.origin) or SledRun.on_run(xf.origin.x, xf.origin.z, 1.0) or SkiLine.on_hill(xf.origin.x, xf.origin.z, 1.5):   # the tower's line of sight to the town stays open, the sled run, and the ski hill (it plants its own)
 			return
 		spots[kind].append(xf)
 		_take(xf.origin.x, xf.origin.z, r)

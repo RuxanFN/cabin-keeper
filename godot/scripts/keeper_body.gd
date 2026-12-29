@@ -178,6 +178,79 @@ func _show() -> void:
 	person.skin.eyes.visible = not own
 
 
+const SCARF := {"f": Color("#C4291F"), "m": Color("#2C4F86")}   ## as on their coats
+const BARE := {"f": "granddaughter_bare", "m": "grandson"}   ## the build whose coat is whole with the head off: hers without the long hair
+
+## Your own eyes see the coat and its upper arms too, not only the legs (skiing, ski_run.gd): the head and the forearms, which the
+## first-person mittens stand in for, are drawn in to a point inside the scarf and the sleeves, so there is nothing to see into.
+func bare() -> void:
+	var src: Node = load("res://assets/models/tripo/%s.glb" % BARE[who()]).instantiate()
+	var mi: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.skin != null)[0]
+	if not _cuts.has(mi.mesh):
+		_cuts[mi.mesh] = _stump(mi)
+	_legs.mesh = _cuts[mi.mesh]
+	_legs.skin = mi.skin
+	var mat := mi.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+	var dyed := Wardrobe.texture(BARE[who()], outfit())
+	if dyed:
+		mat.albedo_texture = dyed
+	_legs.set_surface_override_material(0, mat)
+	var wool := StandardMaterial3D.new()
+	wool.vertex_color_use_as_albedo = true
+	wool.albedo_color = SCARF[who()]
+	wool.roughness = 0.95
+	_legs.set_surface_override_material(1, wool)
+	src.free()
+
+
+static func _stump(mi: MeshInstance3D) -> ArrayMesh:
+	var bind := {}
+	for b in mi.skin.get_bind_count():
+		bind[String(mi.skin.get_bind_name(b)).trim_prefix("b_")] = b
+	var into := {bind.Head: bind.Torso}   # bone -> the one that carries its joint
+	var at := {bind.Head: mi.skin.get_bind_pose(bind.Head).affine_inverse().origin}
+	for side in ["L", "R"]:
+		for part in ["Elbow", "Fing"]:
+			into[bind[part + side]] = bind["Arm" + side]
+			at[bind[part + side]] = mi.skin.get_bind_pose(bind["Elbow" + side]).affine_inverse().origin
+	var out := ArrayMesh.new()
+	for s in mi.mesh.get_surface_count():
+		var arr := mi.mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var per := bo.size() / vs.size()
+		for v in vs.size():
+			var held := {}
+			for k in per:
+				var b := bo[v * per + k]
+				if into.has(b):
+					held[at[b]] = float(held.get(at[b], 0.0)) + we[v * per + k]
+					bo[v * per + k] = into[b]
+			if Vector2(vs[v].x / 0.27, vs[v].z / 0.24).length() < 1.0 and vs[v].y > 1.19:   # and the coat's own scarf, under the knitted one
+				held[at[bind.Head]] = maxf(held.get(at[bind.Head], 0.0), 0.3 * smoothstep(1.19, 1.25, vs[v].y))
+			for p: Vector3 in held:
+				var way: float = held[p]
+				if p == at[bind.Head]:   # the head comes off, and the neck's rim goes down inside the scarf
+					way = smoothstep(0.0, 0.3, way)
+				vs[v] = vs[v].lerp(p - Vector3(0, 0.12 if p == at[bind.Head] else 0.0, 0), way)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_BONES] = bo
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0)
+	var own: Node = load("res://assets/models/own_scarf.glb").instantiate()
+	var knit: Array = (own.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_arrays(0)
+	own.free()
+	var bones := PackedInt32Array()
+	var hold := PackedFloat32Array()
+	for v in (knit[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		bones.append_array([bind.Torso, 0, 0, 0])
+		hold.append_array([1.0, 0.0, 0.0, 0.0])
+	knit[Mesh.ARRAY_BONES] = bones
+	knit[Mesh.ARRAY_WEIGHTS] = hold
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, knit)
+	return out
+
+
 ## The triangles of `mi` below the coat's hem, the mittens hanging beside them left out.
 func _cut(mi: MeshInstance3D) -> ArrayMesh:
 	var out := ArrayMesh.new()

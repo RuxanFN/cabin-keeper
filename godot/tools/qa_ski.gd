@@ -82,8 +82,163 @@ func run(w: World, the_cam: Camera3D) -> void:
 			await get_tree().process_frame
 		_save("ride_landed")
 		cam.current = true
+	if _on("slope") or _on("ski") or _on("film"):
+		await _slope(player)
 	if _on("cost"):
 		await _cost(w)
+
+
+## The ski run: `slope` from outside, `ski` from the keeper's eyes on the way down.
+func _slope(player: CharacterBody3D) -> void:
+	var run := hill.run
+	var up := Vector3.UP
+	var on := func(l: float, off := 0.0) -> Vector3:
+		var p := SkiRun.along(l, off)
+		return Vector3(p.x, run.top(p), p.y)
+	SkiHill.book()["won"] = ["poster", "skis"] if OS.get_environment("QA_SKI_OWN") != "" else []
+	run.reset()
+	if OS.get_environment("QA_SKI_KEEPER") != "":   # f or m
+		GameState.g.keeper = OS.get_environment("QA_SKI_KEEPER")
+		get_tree().call_group("keeper_wear", "redress")
+	if _on("slope"):
+		await _shot("slope_gate", on.call(-7.5, -1.5) + up * 1.8, on.call(6.0) + up * 0.6)
+		await _shot("slope_rack", run._rack[0].global_position + (on.call(0.0) - run._rack[0].global_position) * 0.75 + up * 0.8, run._rack[0].global_position + up * 0.2)
+		await _shot("slope_gate1", on.call(9.0, 2.0) + up * 1.7, on.call(17.0, -1.6) + up * 0.9)
+		await _shot("slope_jump", on.call(43.0, 3.0) + up * 1.9, on.call(50.0) + up * 0.4)
+		await _shot("slope_jump_side", on.call(50.5, 5.0) + up * 1.0, on.call(50.0) + up * 0.3)
+		await _shot("slope_finish", on.call(140.0, 1.0) + up * 1.9, on.call(159.0) + up * 1.6)
+		await _shot("slope_arch", on.call(150.0) + up * 1.7, on.call(158.5) + up * 2.6)
+		await _shot("slope_banks", on.call(168.0) + up * 2.2, on.call(150.0) + up * 0.8)
+		await _shot("slope_all", hill.lift.line.foot + hill.lift.line.frame * Vector3(-26, 14, 12), on.call(80.0))
+	if _on("poster"):   # won: over the hearth side of the inn's back wall
+		get_tree().call_group("ski_poster", "show")
+		var inn := get_tree().root.find_child("Inn", true, false) as Node3D
+		player.global_position = inn.to_global(Vector3(0.6, 0.3, 0.2))
+		await _shot("poster_room", inn.to_global(Vector3(0.4, 1.65, 0.8)), inn.to_global(Vector3(2.6, 1.3, -2.9)))
+		await _shot("poster", inn.to_global(Vector3(2.0, 1.6, -1.6)), inn.to_global(Vector3(2.27, 1.62, -2.95)))
+		await _shot("poster_side", inn.to_global(Vector3(1.6, 1.65, -2.35)), inn.to_global(Vector3(2.27, 1.62, -2.95)))
+	if _on("film"):
+		await _film(player, run)
+	if not _on("ski"):
+		return
+	if OS.get_environment("QA_SKI_OWN") != "":   # and the hat
+		GameState.g.wear = {"hat": "ski"}
+		get_tree().call_group("keeper_wear", "redress")
+	player.global_position = hill.gate.origin + up
+	run.set_physics_process(false)
+	player.cam.current = true   # before the skis go on: the first pose asks whose eyes are open
+	run.begin(player)
+	var t := 0.0
+	for stop in [[0.0, "gate"], [2.0, "off"], [14.0, "first"], [35.0, "turn"], [47.0, "jump_in"], [51.6, "air"], [54.0, "down"], [85.0, "mid"], [120.0, "low"], [150.0, "end"]]:
+		while run.s < stop[0] and not run.done:
+			run.auto = run.steer()
+			run.tuck = stop[1] == "low"
+			run._physics_process(1.0 / 60.0)
+		await _seen(player, "run_" + stop[1])
+		if stop[1] in ["gate", "mid"]:
+			var tilt: float = player.cam.rotation.x
+			player.cam.rotation.x = -1.0
+			run._pose(1.0)
+			await _seen(player, "run_%s_feet" % stop[1])
+			player.cam.rotation.x = tilt
+			run._pose(1.0)
+		if stop[1] in ["turn", "air", "mid", "low"]:   # the same from outside
+			var a := run.at
+			cam.current = true
+			var f := Vector3(-sin(run.skis), 0, -cos(run.skis))
+			await _shot("run_%s_side" % stop[1], a + f * 1.2 + f.cross(up) * 2.6 + up * 1.2, a + up * 0.9)
+			await _shot("run_%s_front" % stop[1], a + f * 3.4 + up * 1.4, a + up * 0.9)
+			player.cam.current = true
+	while t < 6.0:
+		t += 1.0 / 60.0
+		run.auto = run.steer()
+		run._physics_process(1.0 / 60.0)
+	run.auto = INF
+	await get_tree().create_timer(2.0).timeout
+	await _seen(player, "run_card")
+	run.get_off()
+	run.set_physics_process(true)
+	await get_tree().create_timer(1.0).timeout
+	await _seen(player, "run_after")
+	cam.current = true
+
+
+## Each move in small steps, from the side, from ahead and through your own eyes; then your own arms from every way you can look.
+func _film(player: CharacterBody3D, run: SkiRun) -> void:
+	player.global_position = hill.gate.origin + Vector3.UP
+	run.set_physics_process(false)
+	run.begin(player)
+	while player.blending():
+		await get_tree().process_frame
+	var go := func(turn: float, low: bool, brake := false) -> void:
+		run.auto = turn
+		run.tuck = low
+		if brake:
+			run.auto = INF
+			Input.action_press("back")
+		run._physics_process(1.0 / 60.0)
+		Input.action_release("back")
+	var n := 0
+	for part in [["push", 2.0, 0.0, 8, 6], ["turn", 33.0, 1.0, 8, 6], ["jump", 47.0, INF, 12, 6], ["tuck", 66.0, INF, 8, 6], ["brake", 100.0, 0.0, 10, 8]]:
+		if n > 0:
+			while run.s < part[1]:
+				go.call(run.steer(), false)
+		for k in part[3] if OS.get_environment("QA_SKI_PART") in ["", part[0]] else 0:
+			for q in part[4]:
+				var turn: float = run.steer() if part[2] == INF else part[2] * (1.0 if k < 4 else -1.0)
+				if part[0] == "push":   # auto pushes off by itself below 1 m/s
+					turn = 0.0
+				go.call(turn, part[0] == "tuck" and k < 6, part[0] == "brake")
+			var a := run.at
+			var f := Vector3(-sin(run.skis), 0, -cos(run.skis))
+			cam.current = true
+			cam.fov = 45.0
+			for eye in [["side", a + f * 0.9 + f.cross(Vector3.UP) * 3.0 + Vector3.UP * 1.0], ["front", a + f * 3.4 + Vector3.UP * 1.2]]:
+				run._pose(0.0001)
+				_look(eye[1], a + Vector3.UP * 0.75)
+				await _quick("film_%s_%s_%02d" % [part[0], eye[0], k])
+			player.cam.current = true
+			run._pose(0.0001)
+			await _quick("film_%s_eyes_%02d" % [part[0], k])
+			if [part[0], k] in [["push", 0], ["push", 3], ["turn", 3], ["jump", 6], ["tuck", 4], ["brake", 4]]:
+				var yaw := player.rotation.y
+				var pitch: float = player.cam.rotation.x
+				for look in [[0, -1.3], [0, -0.8], [0.8, -1.0], [-0.8, -1.0], [1.6, -1.0], [-1.6, -1.0], [3.1, -1.1], [1.2, -0.3], [-1.2, -0.3]]:
+					player.rotation.y = yaw + look[0]
+					player.cam.rotation.x = look[1]
+					run._pose(0.0001)
+					await _quick("arms_%s%d_%s_%s" % [part[0], k, look[0], look[1]])
+				player.rotation.y = yaw
+				player.cam.rotation.x = pitch
+		n += 1
+	cam.fov = 70.0
+	run.auto = INF
+	run.tuck = false
+	run.get_off()
+
+
+func _quick(key: String) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	_save(key)
+
+
+## What the keeper sees, once the flight on to the skis is over.
+func _seen(player: CharacterBody3D, key: String) -> void:
+	for i in 14:
+		await get_tree().process_frame
+	while player.blending():
+		await get_tree().process_frame
+	var layer: Node = hill.run._hud
+	while layer and not layer is CanvasLayer:
+		layer = layer.get_parent()
+	if layer:   # qa_town.gd hides them all
+		layer.visible = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_save(key)
+	if layer:
+		layer.visible = false
 
 
 func _on(part: String) -> bool:
