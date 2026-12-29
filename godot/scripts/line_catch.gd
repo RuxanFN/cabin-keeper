@@ -35,7 +35,7 @@ var _line := MeshInstance3D.new()
 func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, like the rod
 	_line.mesh = _im
-	_line.material_override = Fishing.line_look()
+	_line.material_override = load("res://scripts/fishing.gd").line_look()
 	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_line.extra_cull_margin = 10.0
 	add_child(_line)

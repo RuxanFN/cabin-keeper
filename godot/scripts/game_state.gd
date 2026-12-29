@@ -16,6 +16,7 @@ const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8,
 	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true,   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
 	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
 const SLOTS := 3
+const CHEATS := "res://scripts/cheats.gd"
 const TITLE_SCENE := "res://scenes/title.tscn"
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
@@ -301,10 +302,17 @@ func self_check() -> String:
 ## The title starts it, and the loading screen for whatever nobody has asked for yet; load_threaded_get takes them.
 func load_ahead() -> void:
 	if DisplayServer.get_name() == "headless":   # its renderer crashes when two threads make meshes at once
+		load(CHEATS).install(get_tree())
 		return
 	for p in ["res://scenes/mountain_inn.tscn", "res://scenes/mountain_road.tscn", "res://scenes/town.tscn"]:
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p, "PackedScene")
+	if get_tree().root.has_node("Cheats") or ResourceLoader.load_threaded_get_status(CHEATS) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
+	ResourceLoader.load_threaded_request(CHEATS)   # F9: its scripts are most of the game's, so not before the title is up (boot.gd)
+	while ResourceLoader.load_threaded_get_status(CHEATS) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	(ResourceLoader.load_threaded_get(CHEATS) as GDScript).install(get_tree())
 
 
 func travel(scene: String) -> void:

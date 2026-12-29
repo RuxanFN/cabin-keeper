@@ -216,7 +216,7 @@ func _shots(dir: String) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(dir.path_join("hands_%s_%s.png" % [where[0], tool if tool != "" else "free"]))
 			print("saved hands_", where[0], tool)
-	var menu: PauseMenu = get_tree().get_first_node_in_group("hud").pause_menu
+	var menu: Node = get_tree().get_first_node_in_group("hud").pause_menu
 	menu.open()
 	await get_tree().create_timer(1.2, true).timeout   # runs while paused; the song sign is down by then
 	get_viewport().get_texture().get_image().save_png(dir.path_join("pause.png"))
@@ -783,7 +783,7 @@ func _build(key: String) -> Node3D:
 			var pivot := Node3D.new()
 			pivot.name = "pivot"
 			g.add_child(pivot)
-			var src := CrystalMine.GEMS.instantiate()
+			var src: Node = load("res://assets/models/mine_gems.glb").instantiate()
 			var pk := src.get_node("PickClay")
 			src.remove_child(pk)
 			src.free()

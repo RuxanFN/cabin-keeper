@@ -108,7 +108,7 @@ func _ready() -> void:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	if "envelope" in OS.get_cmdline_user_args():   # with the broom in hand: it goes down out of the way
 		w.do_for_you("fire")
 		await wait(3.0)
@@ -176,7 +176,7 @@ func _ready() -> void:
 
 
 func _sweep_film() -> void:
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	w.do_for_you("hello")
 	w.do_for_you("fire")
 	await wait(1.5)
@@ -378,7 +378,7 @@ func _keys() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	GameState.g.tutStep = 1
 	GameState.g.hasMap = true
-	var w := Wake.inst
+	var w: Wake = Wake.inst
 	var shelf := Vector3(-3.7, 1.15, -2.15)
 	if "town" not in OS.get_cmdline_user_args():
 		await stand(Vector3(1.2, 0.05, -0.2), Vector3(0.7, 0.4, 0.5), 2.5)

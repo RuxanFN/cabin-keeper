@@ -45,7 +45,7 @@ static func chimney(inn: Node3D) -> ChimneySmoke:
 	p.name = "ChimneySmoke"
 	p.position = CHIMNEY
 	p.windy = true
-	p.layers = Fire.SNOW_LAYER   # the hearth's light skips it: it came through the roof and turned the whole column brown
+	p.layers = SkyLook.SNOW_LAYER   # the hearth's light skips it: it came through the roof and turned the whole column brown
 	Fx.vapor_mat(p).set_shader_parameter("warmth", 0.5)
 	p.add_to_group("chimney_smoke")
 	inn.add_child(p)
@@ -54,7 +54,7 @@ static func chimney(inn: Node3D) -> ChimneySmoke:
 
 func _process(_dt: float) -> void:
 	if windy:   # as a steady push on every puff in the air, not only the new ones
-		var w := Snowfall.wind * (0.12 + Fire.storm() * 0.7) * 2.0 / lifetime
+		var w := SkyLook.wind * (0.12 + SkyLook.storm() * 0.7) * 2.0 / lifetime
 		(process_material as ParticleProcessMaterial).gravity = Vector3(w.x, 0.0, w.y)
 	if is_in_group("chimney_smoke"):
 		emitting = float(GameState.n.get("fire", 0.0)) > 4.0

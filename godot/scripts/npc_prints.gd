@@ -232,12 +232,13 @@ func _under_ceiling(x: float, z: float, base: float, skip: Array[RID]) -> bool:
 	return under_ceiling(get_world_3d(), Vector3(x, base + 0.3, z), skip)
 
 
-const SHOP_GD := preload("res://scripts/shop.gd")
+const SHOP := "res://scripts/shop.gd"
+static var deep := Callable()   ## is a point down in the mine? CrystalMine sets it while there is one
 
 
 static func _on_shop(n: Node) -> bool:
 	while n:
-		if n.get_script() == SHOP_GD:
+		if n.get_script() and n.get_script().resource_path == SHOP:
 			return true
 		n = n.get_parent()
 	return false
@@ -245,7 +246,7 @@ static func _on_shop(n: Node) -> bool:
 
 ## Is `from` under a building's ceiling (a shop, the post office, the diner)? `porch` false: a porch roof does not count.
 static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porch := true) -> bool:
-	if CrystalMine.deep(from):   # 27 m of mountain
+	if deep.is_valid() and deep.call(from):   # 27 m of mountain
 		return true
 	for i in 4:
 		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 9.5)   # the church's vault crowns 9.8 m over its floor

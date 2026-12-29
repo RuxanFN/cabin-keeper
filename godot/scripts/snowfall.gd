@@ -163,6 +163,7 @@ func _process(dt: float) -> void:
 	var gust := maxf(0.0, sin(_t * 0.37) * sin(_t * 0.151 + 1.3)) * (0.3 + minf(1.0, amt) * 1.4)
 	var w := speed * (1.0 + gust)
 	wind = Vector2(cos(ang) * w, sin(ang) * w)
+	SkyLook.wind = wind
 	RenderingServer.global_shader_parameter_set("ck_wind", Vector4(wind.x, 0.0, wind.y, 0.0))   # the pines sway with it
 	_ripple += wind.normalized() * (0.03 + 0.24 * smoothstep(0.3, 5.0, w)) * dt
 	RenderingServer.global_shader_parameter_set("ck_ripple", _ripple)   # how far it has carried the ripples on open water
