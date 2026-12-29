@@ -2,7 +2,7 @@ extends Node
 ## Autoload Liquids: every open drink and bowl of soup that enters the tree (KINDS, by its mesh's name) sloshes in its cup, whoever holds it:
 ## the keeper, a guest, the postman, someone in town, the car. Real sloshing in a round cup, kept to a few waves:
 ## - the main one, side to side (`dev`), rings at the pace a cup that size has: fast in a mug, slow in a bowl. Walking, stopping, turning and
-##   landing push it; it never climbs over the rim (`_soft`);
+##   landing push it (the keeper's walk through their arm, `Arm`); it never climbs over the rim (`_soft`);
 ## - a two-sided wave and a ring from the middle, small, from the same jolts, so the surface is not a flat plate;
 ## - it stays level when the cup is tipped to drink, sinking as far as the rim would spill it;
 ## - it is left behind when the cup turns, and swirls on when the cup stops. Marshmallows and the soup's vegetables drift, bump and turn with it,
@@ -32,11 +32,37 @@ const PUSH := 0.7        ## how much of a real jolt gets through: at 1 every sto
 const PACE := 0.85       ## of the real pace, a little easier on the eye
 const FAR := 9.0         ## m from the eye: past this it lies still
 const STEP := 1.0 / 120.0
+const ARM := 0.16        ## s, how softly the keeper's arm takes up their walk
+const GIVE := 0.18       ## and how much of it reaches what they hold: at 1 a step pins it to the rim
 
 static var _mats := {}
 static var _pieces := {}   ## mesh: _split's answer
 var cups: Array[Cup] = []
 var _wave_wait := 0.0
+var _arm := Arm.new()
+
+
+## WASD goes from still to full speed in one frame, which threw a held drink at its rim, where a turn of the mouse only rolls it. A real arm gives:
+## what is held takes up the walk along the ground softly. Turns, tips and landings reach it as they are.
+class Arm:
+	var _eye := Vector3.INF
+	var _at := Vector3.ZERO
+	var _v := Vector3.ZERO
+	var jumped := false      ## moved by the game this frame, not walked
+
+	## What to add to the eye's place for the hand to move as an arm carries it.
+	func follow(eye: Vector3, dt: float) -> Vector3:
+		jumped = _eye == Vector3.INF or eye.distance_to(_eye) > 1.0
+		if jumped:
+			_at = eye
+			_v = Vector3.ZERO
+		_eye = eye
+		var n := ceili(dt / STEP)
+		var h := dt / n
+		for i in n:
+			_v += ((eye - _at) / ARM - 2.0 * _v) / ARM * h
+			_at += _v * h
+		return Vector3(_at.x * GIVE - eye.x, 0.0, _at.z * GIVE - eye.z)
 
 
 class Cup:
@@ -96,7 +122,8 @@ class Cup:
 			spin = 0.0
 		var r: float = K.r * k
 		var vel := _vel.lerp((xf.origin - _was.origin) / dt, 1.0 - exp(-dt * 30.0))
-		var dv := (b.inverse() * (vel - _vel)).limit_length(1.5)
+		# in the hand, `up` leans with your look: turned to match, or the bob of your steps would push it sideways when you look down
+		var dv := (b.inverse() * (Quaternion(Vector3.UP, up) * (vel - _vel))).limit_length(1.5)
 		var x: Vector3 = _was.basis.inverse() * b.x
 		var yaw := atan2(-x.z, x.x)
 		_vel = vel
@@ -348,7 +375,11 @@ func ride(n: Node3D) -> Array:
 
 
 func _process(dt: float) -> void:
-	if cups.is_empty() or dt <= 0.0:
+	if dt <= 0.0:
+		return
+	var cam := get_tree().root.get_camera_3d()
+	var behind := _arm.follow(cam.get_global_transform_interpolated().origin, dt) if cam else Vector3.ZERO   # with no cup too, so one picked up on the move lies still
+	if cups.is_empty():
 		return
 	_wave_wait -= dt
 	cups = cups.filter(func(c): return is_instance_valid(c.mi))
@@ -357,6 +388,10 @@ func _process(dt: float) -> void:
 		if r.is_empty():
 			c.reset()
 			continue
+		if c.mi.get_viewport().own_world_3d:
+			r[0].origin += behind
+			if _arm.jumped:
+				c.reset()
 		c.step(r[0], r[1], c.mi.global_basis.get_scale().y, minf(dt, 0.05))
 		c.draw()
 		# Only the keeper's open drinks. A tray sounds once, and a sustained wobble stays quiet.

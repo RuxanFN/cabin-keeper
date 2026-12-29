@@ -14,7 +14,7 @@ PAL = {
     "n": "#4B3A35", "D": "#7A6560", "N": "#B5A39A",                                                                # iron
     "g": "#FFC983", "G": "#FFE7A8", "o": "#D9963F", "O": "#B86E2C", "v": "#C3A68A", "V": "#D2B99F", "u": "#AD8F74", "U": "#8F725B",
     "P": "#FBE3DC",                                                                                # a cross word's blush
-    "f": "#C8423A", "F": "#E8705E", "e": "#3E6B3A", "E": "#5E8F4A"}
+    "B": "#3F6F9E", "f": "#C8423A", "F": "#E8705E", "e": "#3E6B3A", "E": "#5E8F4A"}
 PAL = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for k, v in PAL.items()}
 PAL["~"] = (18, 10, 8, 140)   # the logo's drop shadow
 LIT = dict(zip("xlmwhH", "XLMWiI"))
@@ -347,6 +347,36 @@ def song_record(turns=8, d=17):
                 a.put(n * d + c + x, c + y, k)
     return a
 BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
+# the controller's buttons for the key caps (Keys.button_art): round, a letter or a PlayStation shape on dark plastic
+SHAPES = {"a": [".##.", "#..#", "####", "#..#", "#..#"], "b": ["###.", "#..#", "###.", "#..#", "###."], "x": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], "y": ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
+    "cross": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], "circle": [".###.", "#...#", "#...#", "#...#", ".###."], "square": ["#####", "#...#", "#...#", "#...#", "#####"],
+    "triangle": ["...#...", "..#.#..", "..#.#..", ".#...#.", "#######"], "start": ["#####", ".....", "#####", ".....", "#####"], "back": ["####..", "#..#..", "#.####", "####.#", "..#..#", "..####"]}
+def pad_round(shape, face, hi, lo, ink):
+    """13 x 13: a domed button, lit from above, its foot in shade, the shape in `ink`."""
+    a = Art(13, 13)
+    for y in range(13):
+        for x in range(13):
+            r = math.hypot(x - 6, y - 6)
+            if r <= 6.4: a.put(x, y, "#" if r > 5.4 else lo if y >= 10 else hi if r > 4.3 and y <= 3 else face)
+    rows = SHAPES[shape]
+    for j, row in enumerate(rows):
+        for i, c in enumerate(row):
+            if c == "#": a.put(6 - len(row) // 2 + i + (1 if len(row) % 2 == 0 else 0), 6 - len(rows) // 2 + j, ink)
+    return a
+def pad_cross_way(way):
+    """The D-pad, the arm to press in honey."""
+    a = Art(13, 13)
+    a.rect(4, 0, 5, 13, "#").rect(0, 4, 13, 5, "#").rect(5, 1, 3, 11, "D").rect(1, 5, 11, 3, "D").rect(6, 6, 1, 1, "n")
+    x, y, w, h = {"up": (5, 1, 3, 4), "down": (5, 8, 3, 4), "left": (1, 5, 4, 3), "right": (8, 5, 4, 3)}[way]
+    return a.rect(x, y, w, h, "g")
+def pad_stick(side):
+    """A thumbstick from above, its rim and its cap, with L or R on it."""
+    a = Art(13, 13)
+    for y in range(13):
+        for x in range(13):
+            r = math.hypot(x - 6, y - 6)
+            if r <= 6.4: a.put(x, y, "#" if r > 5.4 else "n" if r > 4.4 else "N" if y < 4 else "D")
+    return a.map(5, 4, {"l": ["y..", "y..", "y..", "y..", "yyy"], "r": ["yy.", "y.y", "yy.", "y.y", "y.y"]}[side])
 # the mouse: a cream arrow with a honey glint, and the hand it turns into over a button (tips at (0, 0) and (3, 0))
 CURSOR = ["##........", "#y#.......", "#yy#......", "#yyy#.....", "#ygyy#....", "#yggyy#...", "#ygggyy#..", "#yyyyyyr#.", "#yyyyyyyr#", "#yyyyr####", "#yy#yr#...", "#r#.#yr#..", "##..#yr#..", ".....##..."]
 HAND = ["...##.........", "..#yy#........", "..#yr#........", "..#yr#........", "..#yr###......", "..#yr#yy###...", "###yr#yr#yy##.", "#yyyr#yr#yr#y#", "#ryyggyyyyyyr#", ".#rygyyyyyyyr#", "..#yyyyyyyyyr#", "..#ryyyyyyyr#.", "...#ryyyyyyr#.", "...#rrrrrrrr#.", "....########.."]
@@ -402,6 +432,10 @@ if __name__ == "__main__":
     board().save("board"); big(star()).save("star_big"); big(star_off()).save("star_big_off")
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")
     Art(10, 14).map(0, 0, CURSOR).save("cursor"); Art(14, 15).map(0, 0, HAND).save("cursor_hand")
+    for n, f in {"a": "eEe", "b": "fFO", "x": "BbB", "y": "ogO"}.items(): pad_round(n, *f, "y").save("pad_" + n)
+    for n, k in {"cross": "b", "circle": "F", "square": "P", "triangle": "E", "start": "y", "back": "y"}.items(): pad_round(n, "n", "D", "x", k).save("pad_" + n)
+    for n in ["up", "down", "left", "right"]: pad_cross_way(n).save("pad_" + n)
+    for n in "lr": pad_stick(n).save(f"pad_{n}s")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
     Art(28, 16).map(0, 0, ENGINE).save("rail_engine"); Art(21, 14).map(0, 0, HALT).save("rail_halt")
     for n, d in enumerate(DRIVER): Art(5, 5).map(0, 0, d).save(f"rail_driver_{n}")

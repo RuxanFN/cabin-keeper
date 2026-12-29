@@ -867,7 +867,7 @@ func _tick_wind(dt: float) -> void:
 	var t: float = _wind.t
 	if hands:
 		_show(hands, _wind_pose(t), sin(clampf((t - PEAK.x) / (PEAK.y - PEAK.x), 0.0, 1.0) * PI))
-	if (_wind.by_key and not Input.is_physical_key_pressed(KEY_E)) or t > TIRED:
+	if (_wind.by_key and not Keys.held(KEY_E)) or t > TIRED:
 		let_go()
 
 
