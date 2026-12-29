@@ -568,8 +568,7 @@ func _hands(disc: Transform3D) -> void:
 		_fingers.visible = t > 3.0 and on > 0.0
 		if _fingers.visible:
 			var f := _on_lift(on)
-			_fingers.transform = Transform3D(f.basis * Basis.from_scale(Vector3.ONE * MITT), f.origin)
-			(_fingers.get_meta("joints") as FpArm).stretch(0.6)   # hand, wrist and forearm in one line, its end out of the picture
+			_set_hand(_fingers, Transform3D(f.basis * Basis.from_scale(Vector3.ONE * MITT), f.origin), false)
 	var there := _ease(1.08, 1.36, t) * (1.0 - _ease(2.86, 3.0, t))
 	_right.visible = there > 0.0
 	if there > 0.0:

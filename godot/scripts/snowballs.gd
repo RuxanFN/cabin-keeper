@@ -153,7 +153,7 @@ func _build_held(hands: Hands) -> Node3D:
 	mi.name = "Ball"
 	mi.mesh = _meshes.Snowball
 	mi.scale = Vector3.ONE * 0.95
-	mi.position = Vector3(-0.045, 0.03, 0.0)
+	mi.position = Vector3(-0.005, 0.03, 0.055)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(mi)
 	var arm := hands._make_arm({"at": Vector3(0.0, -0.05, 0.07), "dir": Vector3(0.32, -0.35, 1.0), "roll": 3.34, "pose": "flat"}, false)   # an open palm, as under a bowl
