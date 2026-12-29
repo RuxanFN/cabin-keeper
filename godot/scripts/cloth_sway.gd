@@ -11,9 +11,9 @@ const TIPS := {"crowd6": [0.085, 0.02], "crowd13": [0.085, 0.02], "granddaughter
 ## model -> [left edge, right edge, lowest point] of the scarf's end down the chest (m, the person's own x and y)
 const TAILS := {"antlers": [0.015, 0.13, 0.88], "bergstrom": [-0.16, -0.06, 0.90], "crowd10": [-0.126, -0.02, 0.88], "crowd11": [-0.126, -0.02, 0.89],
 	"crowd2": [-0.126, -0.02, 0.88], "crowd5": [-0.126, -0.02, 0.89], "crowd6": [-0.126, -0.02, 0.88], "crowd7": [-0.126, -0.02, 0.89],
-	"girl": [0.026, 0.144, 0.88], "granddaughter": [0.016, 0.124, 0.885], "granddaughter_muffs": [0.016, 0.124, 0.885],
+	"girl": [0.026, 0.144, 0.88], "granddaughter": [0.016, 0.124, 0.885], "granddaughter_muffs": [0.016, 0.124, 0.885], "granddaughter_ski": [0.016, 0.124, 0.885],
 	"granddaughter_trapper": [0.016, 0.124, 0.885], "grandson": [-0.126, -0.016, 0.90], "grandson_bobble": [-0.126, -0.016, 0.90],
-	"grandson_muffs": [-0.126, -0.016, 0.90], "haverly": [-0.126, -0.02, 0.91], "hazel": [-0.15, -0.01, 0.80], "hiker": [-0.05, 0.114, 0.80],
+	"grandson_muffs": [-0.126, -0.016, 0.90], "grandson_ski": [-0.126, -0.016, 0.90], "haverly": [-0.126, -0.02, 0.91], "hazel": [-0.15, -0.01, 0.80], "hiker": [-0.05, 0.114, 0.80],
 	"inge": [-0.13, -0.006, 0.85], "linnea": [-0.13, -0.02, 0.86], "mara": [0.016, 0.14, 0.83], "pip": [0.006, 0.114, 0.87],
 	"tobin": [0.064, 0.166, 0.85], "traveler": [0.03, 0.134, 0.87], "wren": [-0.13, -0.02, 0.90], "gentleman": [-0.074, 0.086, 0.78]}
 const KNOT := 1.22         ## how high a scarf's end starts to hang

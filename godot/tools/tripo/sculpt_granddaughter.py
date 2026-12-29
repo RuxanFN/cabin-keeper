@@ -14,14 +14,14 @@ flow = lambda x, y, z: np.arctan2(x, y - .012) * 13 + 1.2 * np.sin(z * 34 + 2 * 
 def mane(x, y, z):   # loose down her back, over the hood
     e = np.hypot(x / 1.06, (y - .012) / 1.00) - np.interp(z, [.640, .670, .715, .760, .820, .860, .885, .910, .930], [.0980, .1190, .1300, .1300, .1260, .1190, .1080, .0890, .0700]) + .0042 * np.sin(flow(x, y, z) * .5) ** 6 - .0018 * np.sin(flow(x, y, z) * .31 + 1)
     return smax(smax(e, .6560 + .0080 * np.cos(flow(x, y, z)) + .0160 * bump(np.abs(x), .115, .03) - z, .010), -.0060 - y, .012)
-P(mane, lambda x, y, z: mix(mix(paint(len(x), HAIR), HDARK, .38 * np.sin(flow(x, y, z) * .5) ** 6), HLIGHT, .28 * ss(noise(x, y, z, 40), 0, 1)), (-.15, .15, -.05, .16, .63, .94), .008)
+if HAT != 'bare': P(mane, lambda x, y, z: mix(mix(paint(len(x), HAIR), HDARK, .38 * np.sin(flow(x, y, z) * .5) ** 6), HLIGHT, .28 * ss(noise(x, y, z, 40), 0, 1)), (-.15, .15, -.05, .16, .63, .94), .008)
 for s, a0, a1, a2 in ((1, 14, 40, 64), (-1, 4, -34, -62)):   # parted, swept off her brow to either side from under the hat
     G.lock([on(a0, 34, .001), on((a0 + a1) / 2, 26, .008), on(a1, 19, .010), on(a2, 6, .009), on(a2 + s * 9, -8, .004)], [.0120, .0165, .0170, .0140, .0050], .58, groove=.14, n=3)
-for s in (1, -1):   # and long in front of the shoulders, over the ears
+for s in (1, -1) if HAT != 'bare' else ():   # and long in front of the shoulders, over the ears
     G.lock([on(s * 66, 26, .002), on(s * 76, 10, .012), on(s * 84, -6, .021), (s * .1200, -.0300, .7760), (s * .1160, -.0560, .7240), (s * .1040, -.0830, .6640), (s * .0960, -.0980, .6060)], [.0150, .0225, .0245, .0240, .0230, .0190, .0050], .60, groove=.15, n=4)
     G.lock([on(s * 84, 14, .008), on(s * 94, -2, .024), (s * .1330, .0080, .7680), (s * .1290, -.0140, .7080), (s * .1200, -.0420, .6480)], [.0160, .0230, .0235, .0210, .0050], .62, groove=.15, n=4)
 knitc = lumpy(RED, RDARK, .38, 60); fleece = lumpy(FLEECE, FDARK, .50, 170)
-if HAT == 'own': beanie(knitc, lumpy(CREAM, SHADE, .40, 60), top=.0960, h=.0245); pompom((0, .0100, 1.0050), .0320, fleece)
+if HAT in ('own', 'bare'): beanie(knitc, lumpy(CREAM, SHADE, .40, 60), top=.0960, h=.0245); pompom((0, .0100, 1.0050), .0320, fleece)
 else: hat(H, .0200)
 
 # ---- the green parka

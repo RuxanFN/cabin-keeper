@@ -44,6 +44,7 @@ const LENGTH := 3.0                                           ## m of one SkiFen
 
 var models: Node
 var lift := SkiLift.new()
+var run := SkiRun.new()                ## skiing down (ski_run.gd)
 var gate: Transform3D
 var deck: Transform3D
 var bench: Transform3D
@@ -70,6 +71,7 @@ var _lamp := 0
 # ---------------------------------------------------------------- what the save knows
 
 ## `found`: parts carried, `fitted`: parts in the motor, `chair`: the fallen one hangs again, `runs`: it has been started, `read`: the trail map.
+## Skiing (ski_run.gd) adds `down`: runs skied, `best` and `splits`: s, `paid`: [the day, stars paid for], `won`: prizes.
 static func book() -> Dictionary:
 	if not GameState.g.has("ski"):
 		GameState.g["ski"] = {"found": [], "fitted": [], "chair": false, "runs": false, "read": false}
@@ -127,6 +129,10 @@ func build(sc: RoadScatter, the_models: Node, roadside: PackedScene) -> void:
 	_station(lib, halls, line)
 	_lot(lib, halls, yard, side, high, sc)
 	_top(lib, halls, side, line, high)
+	add_child(run)
+	var slope: Node = models.SKI.slope.instantiate()
+	run.build(slope, yard, sc, self)
+	slope.free()
 	_trees(high, sc)
 	for n in [lib, halls, yard, side]:
 		n.free()
@@ -484,6 +490,7 @@ func open() -> void:
 	_use("chair", _lain() * Vector3(0, -1.5, 0) + Vector3.UP * 0.4, 2.6, func() -> String: return "" if lift.chairs[0].on else "E: hang the chair back up", hang)
 	_use("up", lift._mark(0.0).origin + Vector3.UP * 1.0, 1.3, _board_says, func() -> void: _board(false))
 	_use("down", lift._mark(lift.line.down_s()).origin + Vector3.UP * 1.0, 1.5, _board_says, func() -> void: _board(true))
+	run.open()
 	reset()
 
 
@@ -521,6 +528,7 @@ func reset() -> void:
 			l.on = lift.going
 	_throw(b.runs)
 	_alive(b.runs)
+	run.reset()
 
 
 func _throw(on: bool) -> void:

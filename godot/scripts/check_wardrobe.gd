@@ -75,6 +75,8 @@ func _run(player: Node3D) -> String:
 	await get_tree().process_frame
 	if ws._picks.size() < 20:
 		return "the clothing store sells only %d things" % ws._picks.size()
+	if ws._picks.has(["hat", "ski"]):
+		return "the clothing store sells the ski hat, which is won"
 	ws.pick("hat", "muffs")
 	ws.pick("coat", "blue")
 	ws.pick("mitts", "gold")

@@ -122,7 +122,7 @@ func _row(part: String, title: String) -> Control:
 	var line := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
 	box.add_child(line)
 	for id in Wardrobe.HATS[Wardrobe.who()] if part == "hat" else [""] + Wardrobe.DYES.keys():
-		if not shop and not Wardrobe.owned(part, id):
+		if not Wardrobe.owned(part, id) and (not shop or part == "hat" and id in Wardrobe.WON):
 			continue
 		var b := Button.new()
 		if part == "hat":
