@@ -43,9 +43,9 @@ func batch(budget: int) -> void:
 ## From Maplewood Falls' Main Street, 580 m off behind the hills, the inn was still drawn down to its beds and jars: 1,400 draw calls.
 func _not_from_town(inn: Node3D) -> void:
 	_t0 = Time.get_ticks_usec()
-	for n in inn.find_children("*", "GeometryInstance3D", true, false):
+	for n in inn.find_children("*", "MeshInstance3D", true, false):   # not the MultiMeshes: the falling snow goes where the camera goes
 		await _breathe()
-		if not is_instance_valid(n) or not n.is_inside_tree() or n.visibility_range_end > 0.0 or n.top_level:
+		if not is_instance_valid(n) or not n.is_inside_tree() or n.visibility_range_end > 0.0 or n.top_level or n.extra_cull_margin > 0.0:
 			continue
 		var s: Vector3 = n.get_aabb().size * n.global_basis.get_scale().abs()
 		if maxf(s.x, maxf(s.y, s.z)) < SEEN_AFAR:
