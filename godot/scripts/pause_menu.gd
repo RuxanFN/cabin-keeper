@@ -5,6 +5,9 @@ extends Control
 ## writing `GameState.settings`, saved when you resume. Built by the HUD.
 
 var is_open := false
+var qa_away := false   ## tests: a check pauses for a lost window too
+var _away := false     ## another window has the player
+var _held := false     ## stopped for that without this menu: something else is up (a shop, a talk, the ride in)
 var settings_panel: SettingsPanel
 var guide: GuideScreen
 var sliders: Dictionary:
@@ -129,11 +132,41 @@ func show_tab(name: String) -> void:
 	settings_panel.focus_first()
 
 
-func open() -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_away = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_away = false
+		_let_go()
+	elif what == NOTIFICATION_EXIT_TREE:
+		_let_go()
+
+
+## The player went to another window: the game waits. Not while it loads, which goes on behind their back and waits when it is done.
+func _wait_for_player() -> void:
+	if not _away or get_tree().paused or GameState._scratch and not qa_away:
+		return
+	if Boot.curtain != null or GameState.get_children().any(func(c): return c is LoadingScreen):
+		return
+	if GameState.ui_open:
+		_held = true
+		get_tree().paused = true
+	else:
+		open(true)
+
+
+func _let_go() -> void:
+	if _held:
+		_held = false
+		get_tree().paused = false
+
+
+func open(quiet := false) -> void:
 	if is_open:
 		return
 	is_open = true
-	Sfx.play("ui_book")
+	if not quiet:
+		Sfx.play("ui_book")
 	_kick.text = ("NIGHT %d · %s" % [int(GameState.g.get("night", 1)), NightClock.clock_text()]).to_upper()   # `Paused · ` + #clockT
 	visible = true
 	GameState.ui_open = true
@@ -145,6 +178,7 @@ func open() -> void:
 
 ## The night's music plays on while the game is paused: the sign follows it, to the next song or to none.
 func _process(_dt: float) -> void:
+	_wait_for_player()
 	var now := Sfx.now_playing() if is_open and _main.visible and not guide.is_open else ""   # the first page only (Kevin, 2026-12-25)
 	if now == (_song.text if _song else ""):
 		return

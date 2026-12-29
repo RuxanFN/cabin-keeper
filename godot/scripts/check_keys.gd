@@ -251,4 +251,31 @@ func _play(player: Node3D, inn: Node3D) -> String:
 			await _click(Keys.B)
 	if get_tree().paused:
 		return "B does not leave the pause menu"
-	return ""
+	return await _away(pm)
+
+
+## Another window in front: the pause menu comes up and stays; over a shop the game only stops, and goes on by itself.
+func _away(pm: PauseMenu) -> String:
+	pm.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _wait(0.1)
+	if get_tree().paused:
+		return "a check stops when its window is not in front"
+	pm.qa_away = true
+	await _wait(0.1)
+	if not pm.is_open or not get_tree().paused:
+		return "the game runs on behind another window"
+	pm.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _wait(0.1)
+	if not pm.is_open:
+		return "the pause menu closed by itself when the player came back"
+	pm.close()
+	GameState.ui_open = true
+	pm.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _wait(0.1)
+	var stopped := get_tree().paused and not pm.is_open
+	pm.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _wait(0.1)
+	var on := not get_tree().paused and GameState.ui_open
+	GameState.ui_open = false
+	pm.qa_away = false
+	return "" if stopped and on else "with a shop open: stopped %s, went on %s" % [stopped, on]
