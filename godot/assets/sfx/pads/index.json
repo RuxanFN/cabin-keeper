@@ -257,5 +257,8 @@
  "run_walk": 6,
  "run_road": 6,
  "run_ice": 6,
- "run_water": 6
+ "run_water": 6,
+ "ski_clunk": 4,
+ "ski_lever": 3,
+ "ski_cough": 3
 }

@@ -245,5 +245,9 @@
  "broom_tap": -26,
  "sweep_clear": -27,
  "dust_out": -24,
- "cat_sneeze": -29
+ "cat_sneeze": -29,
+ "loop_lift": -31,
+ "ski_clunk": -28,
+ "ski_lever": -26,
+ "ski_cough": -26
 }

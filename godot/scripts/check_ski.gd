@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player)]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player)]:
 		var why = await part.call()
 		if why == null:
 			why = "%s stopped on a script error" % part.get_method()
@@ -425,12 +425,126 @@ static func _broken(road: Node3D, player: CharacterBody3D) -> String:
 	hill.started.connect(func(): fired[0] += 1, CONNECT_ONE_SHOT)
 	hill.pull()
 	var t := 0.0
-	while t < 12.0 and not (hill.lift.speed >= SkiLift.SPEED and hill.lift.lit() == hill.lift.line.towers().size()):
+	while t < 15.0 and not (hill.lift.speed >= SkiLift.SPEED and hill.lift.lit() == hill.lift.line.towers().size()):
 		await tree.physics_frame
 		t += tree.root.get_physics_process_delta_time()
-	if not SkiHill.book().runs or fired[0] != 1 or t >= 12.0:
-		return "12 s after the lever the lift runs %s at %.1f m/s with %d lamps lit" % [SkiHill.book().runs, hill.lift.speed, hill.lift.lit()]
+	if not SkiHill.book().runs or fired[0] != 1 or t >= 15.0:
+		return "15 s after the lever the lift runs %s at %.1f m/s with %d lamps lit" % [SkiHill.book().runs, hill.lift.speed, hill.lift.lit()]
+	if not Sfx._holds.has("bed_lift") or Sfx._holds["bed_lift"].vol < 0.2:
+		return "the lift's motor makes no sound"
 	hill.reset()   # as a loaded save comes back
 	if not hill.lift.whole() or not hill.wrong().is_empty() or not SkiHill.book().runs:
 		return "a mended lift comes back broken from a save: %s" % [hill.wrong()]
 	return ""
+
+
+## A ride up and one down, ticked by hand so a minute takes a moment: on time, never into the snow or a tower however hard you rock, put
+## down on your feet; closing time, a blizzard or something else standing you up never strands you.
+static func _ride(road: Node3D, player: CharacterBody3D) -> String:
+	var hill: SkiHill = road.ski
+	var lift := hill.lift
+	var event := String(GameState.n.get("event", ""))
+	var hold := NightClock.hold
+	SkiHill.book().merge({"fitted": SkiHill.PARTS.duplicate(), "chair": true, "runs": true}, true)
+	hill.reset()
+	hill._fresh = false
+	for n: Node in [hill, lift]:
+		n.set_physics_process(false)
+	var why := ""
+	for way in [[false, "", ""], [true, "", ""], [false, "late", ""], [false, "blizzard", ""], [true, "", "rock"], [false, "", "rock"], [false, "stood", ""]]:
+		GameState.n.event = ""
+		NightClock.hold = 12.0
+		for i in 60 * 5:
+			_tick(hill)
+		why = await _one_ride(road, player, way[0], way[1], way[2])
+		if why != "":
+			why = "riding %s%s%s: %s" % ["down" if way[0] else "up", " " + way[1] if way[1] else "", " rocking" if way[2] else "", why]
+			break
+	for key in ["forward", "back", "left", "right"]:
+		Input.action_release(key)
+	lift.get_off()
+	for n: Node in [hill, lift]:
+		n.set_physics_process(true)
+	GameState.n.event = event
+	NightClock.hold = hold
+	return why
+
+
+static func _tick(hill: SkiHill) -> void:
+	hill._physics_process(1.0 / 60.0)
+	hill.lift._physics_process(1.0 / 60.0)
+
+
+static func _one_ride(road: Node3D, player: CharacterBody3D, down: bool, turn: String, rock: String) -> String:
+	var hill: SkiHill = road.ski
+	var lift := hill.lift
+	var L := lift.line
+	var tree := road.get_tree()
+	if not lift.board(player, down):
+		return "the running lift takes nobody"
+	var t := 0.0
+	while not lift.riding() and t < 20.0:
+		_tick(hill)
+		t += 1.0 / 60.0
+	if not lift.riding() or not player.seated:
+		return "no chair came in 20 s"
+	if player.hands._layer.visible:
+		return "the hands show in the seat"
+	t = 0.0
+	var ends := [L.foot, L.top]
+	var most := 0.0
+	while lift.riding() and t < 100.0:
+		if t > 30.0 and turn == "late":
+			NightClock.hold = 20.5
+		if t > 30.0 and turn == "blizzard":
+			GameState.n.event = "blizzard"
+		if t > 30.0 and turn == "stood":
+			player.stand(_at_ground(road, player.global_position))
+			_tick(hill)
+			break
+		if rock != "":   # in time with its swing, as hard as it goes
+			var sw: SkiChair = lift.chairs[lift._seat].swing
+			for k in [["forward", sw.pitch_speed >= 0.0], ["back", sw.pitch_speed < 0.0], ["left", sw.roll_speed >= 0.0], ["right", sw.roll_speed < 0.0]]:
+				if k[1]:
+					Input.action_press(k[0])
+				else:
+					Input.action_release(k[0])
+			most = maxf(most, absf(sw.pitch) + absf(sw.roll))
+		_tick(hill)
+		t += 1.0 / 60.0
+		if not lift.riding() or int(t * 60.0) % 6 != 0:
+			continue
+		var n: Node3D = lift.chairs[lift._seat].node
+		for x in [-0.62, 0.62]:
+			var q := n.global_transform * Vector3(x, -2.3, 0.0)
+			if minf(Vector2(q.x - ends[0].x, q.z - ends[0].z).length(), Vector2(q.x - ends[1].x, q.z - ends[1].z).length()) > 14.0 and q.y - _ground(road, q.x, q.z) < 1.2:
+				return "the seat is %.2f m over the snow at %.0v" % [q.y - _ground(road, q.x, q.z), q]
+			for w in L.towers():
+				if Vector2(q.x - w.origin.x, q.z - w.origin.z).length() < 0.36 + 0.3:
+					return "the seat swings into a tower at %.0v" % w.origin
+		if player.global_position.distance_to(n.global_position) > 3.5:
+			return "the keeper is %.1f m from the chair" % player.global_position.distance_to(n.global_position)
+	for key in ["forward", "back", "left", "right"]:
+		Input.action_release(key)
+	if rock != "" and most < 0.35:
+		return "rocking swings it only %.2f rad" % most
+	if turn != "stood" and (t < 50.0 or t > 90.0):
+		return "it takes %.0f s" % t
+	if lift.riding() or lift.rider != null or player.seated or not player.hands._layer.visible or absf(player.cam.rotation.z) > 0.001:
+		return "after %.0f s the keeper is still riding %s, seated %s, hands %s, camera tilted %.3f" % [t, lift.riding(), player.seated, player.hands._layer.visible, player.cam.rotation.z]
+	if turn != "stood":
+		for i in 40:
+			await tree.physics_frame
+		var end: Vector3 = ends[0] if down else ends[1]
+		if not player.is_on_floor() or player.global_position.distance_to(end) > 5.0:
+			return "the keeper stands %.1f m from the end, on the ground %s" % [player.global_position.distance_to(end), player.is_on_floor()]
+	if turn in ["late", "blizzard"]:
+		for i in 60 * 5:
+			_tick(hill)
+		if lift.speed != 0.0 or lift.board(player, true):
+			return "closed, the lift still runs at %.1f m/s" % lift.speed
+	return ""
+
+
+static func _at_ground(road: Node3D, at: Vector3) -> Vector3:
+	return Vector3(at.x, _ground(road, at.x, at.z) + 0.05, at.z)

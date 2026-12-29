@@ -188,7 +188,7 @@ func run(host: Node, _player: Node3D) -> String:
 	for who in speakers:
 		if not TalkType.voice(String(who)).known:
 			return "audio: %s has no voice of their own (tools/pad_sounds/cast.py)" % who
-	for sound in ["loop_bonfire", "loop_soup", "loop_fryer", "loop_grill", "loop_bakery", "loop_heater", "loop_street", "loop_sleet"]:
+	for sound in ["loop_bonfire", "loop_soup", "loop_fryer", "loop_grill", "loop_bakery", "loop_heater", "loop_street", "loop_sleet", "loop_lift"]:
 		if not ResourceLoader.exists(Sfx.PADS + sound + ".wav"):
 			return "audio: no " + sound
 	for sound in ["knock_shy", "knock_loud", "knock_tune", "crash_hard", "fry_basket", "laugh_f", "laugh_m", "ui_press",
@@ -199,7 +199,8 @@ func run(host: Node, _player: Node3D) -> String:
 			"slot_cloth", "upgrade_fit", "chair_settle", "soup_finish", "veg_sweep", "soup_light", "soup_heavy", "perfect_hit", "perfect_run",
 			"dash_relay", "seat_sink", "gear_catch", "dash_switch", "dash_bump", "door_frost",
 			"ui_switch", "ui_dial", "ui_card", "ui_book", "ui_wood", "ui_stop", "cup_wave", "cup_set", "cup_lift", "cup_spill",
-			"warm_hands", "wool_move", "warm_sigh", "cool_spoon", "ledger_pay", "extra_tip", "friend_bell", "ledger_sign", "bear_huff", "yeti_hum"]:
+			"warm_hands", "wool_move", "warm_sigh", "cool_spoon", "ledger_pay", "extra_tip", "friend_bell", "ledger_sign", "bear_huff", "yeti_hum",
+			"ski_clunk", "ski_lever", "ski_cough"]:
 		if int(Sfx.index.get(sound, 0)) < 2:
 			return "audio: %s has %d takes" % [sound, int(Sfx.index.get(sound, 0))]
 	var pad := CozyPad.new()

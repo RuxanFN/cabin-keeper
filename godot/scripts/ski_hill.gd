@@ -58,8 +58,8 @@ var _fire: OmniLight3D
 var _flames: Node3D
 var _smoke: Node3D
 var _fences: Array[MultiMeshInstance3D] = []
-var _hum: AudioStreamPlayer3D
 var _t := 0.0
+const CATCH := 5.0                     ## s: when the motor catches
 var _begun := -1.0                     ## s since the lever was thrown for the first time
 var _fresh := false                    ## just started: it runs whatever the hour until the keeper goes away
 var _next := 0                         ## the next chair the first jolt reaches, and the next lamp
@@ -669,26 +669,26 @@ func _physics_process(dt: float) -> void:
 			_fresh = false
 
 
-## The first start: the motor coughs twice, then catches; the jolt runs up the line, and the lamps come on tower by tower.
+## The first start: the motor coughs, coughs again and catches; the jolt runs up the line, and the lamps come on tower by tower.
 func _begin(dt: float) -> void:
 	var was := _begun
 	_begun += dt
-	for t in [0.3, 1.4]:
+	for t in [0.3, 2.2, 4.0]:
 		if was < t and _begun >= t:
-			Sfx.play("ski_cough", lift.line.foot + Vector3.UP, 1.0, 1.0 if t < 1.0 else 1.12)
+			Sfx.play("ski_cough", lift.line.foot + Vector3.UP, 1.0, 0.9 + t * 0.05)
 			for c in lift.chairs:
 				c.swing.knock(0.15)
-	if _begun < 2.6:
+	if _begun < CATCH:
 		return
 	lift.going = true
-	while _next < lift.chairs.size() and _begun > 2.6 + _next * 0.11:
+	while _next < lift.chairs.size() and _begun > CATCH + _next * 0.11:
 		lift.jerk(_next)
 		_next += 1
-	while _lamp < lift.lamps.size() and _begun > 4.0 + _lamp * 0.9:
+	while _lamp < lift.lamps.size() and _begun > CATCH + 1.4 + _lamp * 0.9:
 		lift.lamps[_lamp].on = true
 		Sfx.play("ski_clunk", lift.line.towers()[_lamp].origin + Vector3.UP * 6.0, 0.5, 1.4)
 		_lamp += 1
-	if _begun > 5.0 and was <= 5.0:
+	if _begun > CATCH + 2.4 and was <= CATCH + 2.4:
 		_alive(true)
 	if _next >= lift.chairs.size() and _lamp >= lift.lamps.size():
 		_begun = -1.0
@@ -696,6 +696,8 @@ func _begin(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if lift.going or lift.speed > 0.0:
+		Sfx.bed("lift", lift.line.foot + Vector3.UP, 0.35 + 0.2 * lift.speed / SkiLift.SPEED, 4.0)
 	var h := NightClock.sky_hour()
 	var dusk := smoothstep(15.0, 18.0, h) * (1.0 - smoothstep(30.0, 31.5, h)) + 1.0 - smoothstep(6.5, 8.0, h)
 	lift.glow(dusk)
