@@ -42,7 +42,7 @@ def fencepost(p):   # hewn round, a sawn and chamfered top
     kn = lambda x, y, z: np.min([np.sqrt(((np.arctan2(y, x) - a + pi) % tau - pi) ** 2 * .0053 + ((z - h) / 1.5) ** 2) for a, h in ((.6, .32), (-2.88, .66), (2.0, .84))], 0)
     def col(x, y, z): q = mix(grain(FW, FWD, 2, 70, .7)(x, y, z), 0x3A251A, .8 * (1 - ss(kn(x, y, z), .008, .017))); return mix2(q, rings(x, y, FEND, 0x855B38, .013, R=.07), z > T - .030)
     c.P(d, of(col, 'wood', 2), (-.09, .09, -.09, .09, -.06, T + .004))
-    own_snow(p, 'FencePostSnow', 110, lambda s: [pat(s, (.002, -.002, .998), (.082, .080, .038)), pat(s, (.036, -.030, .985), (.036, .034, .036))])
+    own_snow(p, 'FencePostSnow', 220, lambda s: [pat(s, (.002, -.002, .998), (.082, .080, .038)), pat(s, (.036, -.030, .985), (.036, .034, .036))])
 RAIL = 1.8   # yard_fence.gd RAIL: how long the rail is; each is stretched a little to its gap
 @prop('fence', 'Prop_fencerail', .0042)
 def fencerail(p):   # split pine, lying along X, its ends sawn
