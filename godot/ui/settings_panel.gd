@@ -135,6 +135,8 @@ func _build_pane(t: Array) -> void:
 				pane.add_child(_toggle_row("Keeper", func(): return GameState.g.get("keeper", "f") == "m", func(on): GameState.g["keeper"] = "m" if on else "f"))
 			_:
 				pane.add_child(_slider_row(key))
+				if key == "q_tex":   # SmallTextures: maps already loaded keep their size
+					pane.add_child(PixelUi.label("Textures change after a restart", "PxText", HORIZONTAL_ALIGNMENT_CENTER))
 	if t[0] == "keys":
 		var reset := MenuBtn.quiet("Reset keys")
 		reset.pressed.connect(Keys.reset_binds)
