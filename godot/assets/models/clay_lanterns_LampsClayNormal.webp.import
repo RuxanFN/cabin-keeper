@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hs0qot24f7mw"
-path="res://.godot/imported/clay_lanterns_LampsClayNormal.webp-458b8d6be0922bab1cf0b17b077dac11.ctex"
+path.s3tc="res://.godot/imported/clay_lanterns_LampsClayNormal.webp-458b8d6be0922bab1cf0b17b077dac11.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7eb926468041a13461368922eea47864"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_lanterns_LampsClayNormal.webp"
-dest_files=["res://.godot/imported/clay_lanterns_LampsClayNormal.webp-458b8d6be0922bab1cf0b17b077dac11.ctex"]
+dest_files=["res://.godot/imported/clay_lanterns_LampsClayNormal.webp-458b8d6be0922bab1cf0b17b077dac11.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
