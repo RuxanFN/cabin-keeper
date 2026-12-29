@@ -32,6 +32,7 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"lobby_back": [Vector3(67, 2.6, -46.5), Vector3(67, 2.0, -38.5)],       # back toward the door and the benches
 	"covered": [Vector3(27, 2.0, -33), Vector3(38, 2.0, -42)],
 	"falls": [Vector3(57, 2.6, -64), Vector3(50, 3.0, -81)],
+	"falls_street": [Vector3(51, 1.9, -47), Vector3(50, 13.0, -81)],   # the town's falls with the great ones behind them
 	"mill": [Vector3(48, 2.2, -55), Vector3(38, 2.0, -66)],
 	"lake": [Vector3(63, 3.0, 9), Vector3(58, 0.0, 30)],
 	"chapel": [Vector3(94, 2.0, -27), Vector3(101, 6.0, -50)],
