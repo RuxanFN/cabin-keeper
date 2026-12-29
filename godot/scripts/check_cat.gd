@@ -158,6 +158,8 @@ func _games() -> String:
 	_cat.timer = 99.0
 	_player.global_position = _inn.to_global(Vector3(.2, 0.05, .9))
 	await _frames(3)
+	if g.get("hints") is Dictionary:
+		g.hints.erase("fetch")
 	_cat.toy.toss()
 	if _cat.toy.st != "fly":
 		return "the mouse was not tossed"
@@ -165,10 +167,9 @@ func _games() -> String:
 		return "she did not chase the mouse"
 	if not await _until(func(): return _cat.act == "bat", 20.0):
 		return "she never batted the mouse (act '%s', %.2f m from it)" % [_cat.act, _cat.position.distance_to(_cat.toy.at)]
-	if not await _until(func(): return _cat.toy.st == "mouth", 40.0):
-		return "she never picked the mouse up (play %d, act '%s')" % [_cat.play, _cat.act]
-	if not await _until(func(): return _cat.toy.st == "floor", 20.0):
-		return "she never dropped the mouse"
+	# her hint, not the mouse in her mouth: already beside you, she picks it up and drops it within one frame
+	if not await _until(func(): return g.get("hints", {}).has("fetch"), 60.0):
+		return "she never brought the mouse (play %d, act '%s', mouse %s)" % [_cat.play, _cat.act, _cat.toy.st]
 	var d: float = _cat.toy.at.distance_to(_cat.player_local())
 	if d > 1.5:
 		return "she dropped the mouse %.2f m from you" % d
