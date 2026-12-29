@@ -2,6 +2,8 @@ class_name CheckSki
 ## The old ski hill west of Pine Hollow (docs/superpowers/specs/2026-12-28-ski-hill-design.md), part of `-- --road --check` (alone: `--only ski`).
 
 
+const DT := 1.0 / 60.0
+
 static func run(road: Node3D, player: CharacterBody3D) -> String:
 	var at := player.global_position
 	var yaw := player.rotation.y
@@ -17,10 +19,12 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 
 static func _run(road: Node3D, _player: CharacterBody3D) -> String:
-	var why := _land(road)
-	if why != "":
-		return why
-	return _parts(road)
+	var why := _swing()
+	if why == "":
+		why = _land(road)
+	if why == "":
+		why = _parts(road)
+	return why
 
 
 ## The ground's height at a world x, z; NAN where there is none.
@@ -149,3 +153,68 @@ static func _item(items: Array, id: String) -> Dictionary:
 ## Through the counter's own till.
 static func _buy(road: Node3D, it: Dictionary) -> void:
 	road.get_tree().get_first_node_in_group("hud")._buy("", it)
+
+
+## One chair's physics (ski_chair.gd), numbers only.
+static func _swing() -> String:
+	var c := SkiChair.new()
+	c.pitch = 0.3
+	var up: Array[float] = []   # when it swings through the middle, forward
+	var t := 0.0
+	var last := c.pitch
+	while t < 40.0:
+		_push(c, 1)
+		t += DT
+		if last < 0.0 and c.pitch >= 0.0:
+			up.append(t)
+		last = c.pitch
+	if up.size() < 3 or absf(up[1] - up[0] - 3.0) > 0.2:
+		return "a ski chair let go swings through the middle at %s, want 3 s apart" % [up.slice(0, 3)]
+	if absf(c.pitch) > 0.03:
+		return "a ski chair still swings %.3f rad after 40 s" % c.pitch
+	for pull in [1.0, -1.0]:   # the lift pulls away: it hangs back; it stops: it swings on
+		c = SkiChair.new()
+		var far := 0.0
+		for _k in 90:
+			_push(c, 1, pull)
+			far = maxf(far, -c.pitch * pull)
+		if far < 0.05 or far > 0.3:
+			return "a ski chair pulled at %.0f m/s2 swung %.3f rad against it" % [pull, far]
+	c = SkiChair.new()
+	_push(c, 3600, 0.0, Vector2(0, 8))
+	var lee := c.roll
+	_push(c, 60, 0.0, Vector2(0, 8))
+	if lee < 0.05 or absf(c.roll - lee) > 0.005:
+		return "in a steady cross wind a ski chair hangs at %.3f, then %.3f rad" % [lee, c.roll]
+	c = SkiChair.new()
+	var most := Vector2.ZERO
+	for _k in 3600:   # rocked in time with itself, in a gale that helps
+		var with := Vector2(1.0 if c.roll_speed >= 0.0 else -1.0, 1.0 if c.pitch_speed >= 0.0 else -1.0)
+		_push(c, 1, 0.0, Vector2(with.y, with.x) * 14.0, 1.0, with)
+		most = most.max(Vector2(absf(c.pitch), absf(c.roll)))
+	if most.x > 0.5 or most.y > 0.35 or most.x < 0.2:
+		return "rocked in a gale a ski chair swings %.2v rad (pitch, roll), its stops are 0.5 and 0.35" % most
+	c = SkiChair.new()
+	var deep := 0.0
+	for _k in 900:
+		_push(c, 1, 0.0, Vector2.ZERO, 1.0)
+		deep = maxf(deep, c.drop)
+	if deep < 0.27 or absf(c.drop - 0.25) > 0.02:
+		return "sat on, a ski chair dips to %.2f m and settles at %.2f" % [deep, c.drop]
+	var ends: Array[float] = []
+	for step in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 15.0, 2.0]:   # fast, usual, slow, a freeze
+		c = SkiChair.new()
+		c.pitch = 0.3
+		for _k in maxi(5, roundi(10.0 / step)):
+			c.step(step, 0.0, Vector2.ZERO, 0.0, Vector2.ZERO)
+			if not is_finite(c.pitch) or absf(c.pitch) > 0.5:
+				return "stepped by %.3f s a ski chair swings to %f" % [step, c.pitch]
+		ends.append(c.pitch)
+	if absf(ends[0] - ends[1]) > 0.02:
+		return "after 10 s a ski chair is at %.3f rad at 144 steps a second and %.3f at 60" % [ends[0], ends[1]]
+	return ""
+
+
+static func _push(c: SkiChair, n: int, pull := 0.0, wind := Vector2.ZERO, load := 0.0, lean := Vector2.ZERO) -> void:
+	for _k in n:
+		c.step(DT, pull, wind, load, lean)
