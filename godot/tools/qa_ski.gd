@@ -142,3 +142,26 @@ func _cost(_w: World) -> void:
 		print("PERF ski %s: its tick %.2f ms, %d draw calls" % [v[0], (Time.get_ticks_usec() - c0) / 100000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	hill.visible = true
 	hill.process_mode = Node.PROCESS_MODE_INHERIT
+	if OS.get_environment("QA_SKI_BISECT") == "":
+		return
+	var groups := {"fences": hill._fences, "lift": [hill.lift], "lamps": hill.find_children("*", "Light3D", true, false),
+		"pines": hill.get_children().filter(func(n): return n is MultiMeshInstance3D and n not in hill._fences),
+		"models": hill.get_children().filter(func(n): return n is MeshInstance3D)}
+	for v in [["lot", L.foot + Vector3(24, 1.7, -30), L.foot + Vector3(0, 3, 0)], ["halfway_back", mid + Vector3.DOWN * 1.4, L.foot]]:
+		_look(v[1], v[2])
+		for g in groups:
+			var was: Array = groups[g].map(func(n): return n.visible)
+			var best := {true: INF, false: INF}
+			for lap in 10:
+				for on: bool in [true, false]:
+					for i in groups[g].size():
+						groups[g][i].visible = on and was[i]
+					for i in 12:
+						await get_tree().process_frame
+					var t0 := Time.get_ticks_usec()
+					for i in 40:
+						await get_tree().process_frame
+					best[on] = minf(best[on], (Time.get_ticks_usec() - t0) / 40000.0)
+			for i in groups[g].size():
+				groups[g][i].visible = was[i]
+			print("PERF ski %s: %s (%d) cost %.2f ms" % [v[0], g, groups[g].size(), best[true] - best[false]])
