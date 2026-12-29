@@ -78,6 +78,8 @@ static func _reload(tree: SceneTree, inn: Node3D) -> void:
 	if Wake.inst and Wake.inst.has_meta("check"):
 		Wake.inst.free()
 	GameState.g = GameState.fresh_game().merged(JSON.parse_string(JSON.stringify(GameState.g)), true)
+	for k in GameState.g.pantry:   # as load_game does
+		GameState.g.pantry[k] = int(GameState.g.pantry[k])
 	GameState.n = GameState.fresh_night()
 	var w := Wake.new(inn)
 	w.set_meta("check", true)
