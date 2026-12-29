@@ -1,6 +1,6 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
-## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag,lost] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -629,3 +629,85 @@ func _scene_film() -> void:
 			q.exclude = q.exclude + [h.rid]
 		print("SCENE t %.1f cam %s glow %s on screen %s of %s, Wren %s, in the way %s" % [t, inn.to_local(cam.global_position), inn.to_local(to), cam.unproject_position(to), get_viewport().get_visible_rect().size, sn.wren.visible, hits])
 	await wait(2.0)
+
+
+## Night 7 in stills, as you would walk it: the trail from the porch to the shed, Biscuit and the kitten in the hay, both in your coat, and home (lost_cat.gd).
+func _lost_film() -> void:
+	GameState.g.learned.erase("kitten")
+	GameState.g.up["catbed"] = 1
+	inn.dress.refresh()
+	var a := await _night(7)
+	var gs: Guests = a[1]
+	var lc := LostCat.inst
+	var g: Guest = gs.guests[0]
+	g.state = "knocking"
+	g.arrive_knocking(0)
+	g.visible = true
+	await _sit(g)
+	var t0 := Time.get_ticks_msec()
+	while LostCat.stage() == LostCat.Lost.NO and Time.get_ticks_msec() - t0 < 40000:
+		var c := inn.to_local(lc.cat().global_position)
+		var p := Vector3(0.2, 0.05, 0.9)
+		await stand(p, Vector3(2.0 * p.x - c.x, 1.0, 2.0 * p.z - c.z), 0.2)
+	print("LOST stage %d after %.0f s, ground %s" % [LostCat.stage(), (Time.get_ticks_msec() - t0) / 1000.0, [Vector3(0.2, 0, -24.3), Vector3(2.8, 0, -24.3), Vector3(0.2, 0, -22.1), Vector3(2.8, 0, -22.1)].map(func(q): return StoryNights.inst._ground(q))])
+	await stand(Vector3(0.6, 0.05, 1.0), inn.to_local(g.head.global_position), 4.0)
+	await _snap("lost_01_told")
+	lc.take_lamp()
+	await wait(4.0)
+	inn.get_node("Fire").set_door(true)
+	var list := get_tree().get_first_node_in_group("tutorial").list as Array
+	print("LOST list %s, lantern %s" % [list.map(func(r): return r.key), GameState.n.get("lantern")])
+	await wait(4.0)   # the prints go down a few a frame
+	for i in LostCat.TRAIL.size() - 1:
+		var p: Vector3 = LostCat.TRAIL[i]
+		var q: Vector3 = LostCat.TRAIL[i + 1]
+		var back := (p - q).normalized() * 1.2
+		var y: float = StoryNights.inst._ground(p + back)
+		await stand(Vector3(p.x + back.x, y + 0.08, p.z + back.z), p.lerp(q, 0.45) + Vector3(0, StoryNights.inst._ground(p.lerp(q, 0.45)), 0), 1.2)
+		await _snap("lost_02_trail%d" % i)
+	var sh: Node3D = lc._shed
+	for v in [["far", Vector3(1.2, 0.0, 9.0), Vector3(0, 1.2, 0)], ["front", Vector3(-0.4, 0.0, 4.2), Vector3(0, 1.1, 0)], ["side", Vector3(4.6, 0.0, 2.6), Vector3(0, 1.1, 0)], ["behind", Vector3(-3.6, 0.0, -3.4), Vector3(0, 1.1, 0)], ["left", Vector3(-4.4, 0.0, 1.6), Vector3(0, 1.0, 0)]]:
+		var w := inn.to_local(sh.to_global(v[1]))
+		await stand(Vector3(w.x, StoryNights.inst._ground(w) + 0.05, w.z), inn.to_local(sh.to_global(v[2])), 1.2)
+		await _snap("lost_03_shed_" + v[0])
+	var step := inn.to_local(sh.to_global(Vector3(-0.2, 0.1, 2.2)))
+	await stand(step, inn.to_local(sh.to_global(Vector3(-0.14, 1.0, 1.2))), 1.0)
+	print("LOST door prompt '%s'" % [player._target.label.call() if player._target else ""])
+	lc.open_door()
+	await wait(2.5)
+	await _snap("lost_04_open")
+	for v in [["in", Vector3(-0.1, 0.12, 0.75), Vector3(-0.55, 0.45, -0.45)], ["near", Vector3(-0.05, 0.12, 0.35), Vector3(-0.60, 0.40, -0.45)], ["junk", Vector3(-0.2, 0.12, 0.7), Vector3(1.0, 0.5, -0.5)]]:
+		await stand(inn.to_local(sh.to_global(v[1])), inn.to_local(sh.to_global(v[2])), 2.0)
+		await _snap("lost_05_" + v[0])
+	await stand(inn.to_local(sh.to_global(Vector3(-0.05, 0.12, 0.35))), inn.to_local(sh.to_global(LostCat.NEST + Vector3(0, 0.15, 0))), 0.6)
+	print("LOST nest prompt '%s'" % [player._target.label.call() if player._target else ""])
+	lc.tuck()
+	await wait(0.5)
+	await _snap("lost_06_lifting")
+	await wait(2.0)
+	for v in [["level", 0.0], ["down", -0.45], ["look", -0.95]]:
+		player.cam.rotation.x = v[1]
+		await wait(1.0)
+		await _snap("lost_07_coat_" + v[0])
+	for i in [9, 7, 5, 3]:
+		var p: Vector3 = LostCat.TRAIL[i]
+		var q: Vector3 = LostCat.TRAIL[i - 1]
+		await stand(Vector3(p.x, StoryNights.inst._ground(p) + 0.08, p.z), Vector3(q.x, 1.0, q.z), 1.5)
+		await _snap("lost_08_home%d" % i)
+	var bed: Vector3 = lc._bed().p
+	await stand(Vector3(1.3, 0.05, -1.2), bed + Vector3(0, 0.15, 0), 1.0)
+	print("LOST bed prompt '%s'" % [player._target.label.call() if player._target else ""])
+	lc.set_down()
+	await wait(2.5)
+	await stand(Vector3(1.7, 0.05, -1.5), bed + Vector3(-0.2, 0.15, 0.2), 1.0)
+	await _snap("lost_09_home")
+	await wait(6.0)
+	await _snap("lost_10_washed")
+	print("LOST stage %d, kittens %s, clock held %s, lantern %s" % [LostCat.stage(), GameState.g.kittens, GameState.n.clockHeld, GameState.n.lantern])
+
+
+func _snap(nm: String) -> void:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_dir().path_join(nm + ".png"))
+	print("saved ", nm)

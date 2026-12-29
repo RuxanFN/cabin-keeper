@@ -44,6 +44,8 @@ static func make_plan(night: int, prev = null, rng := RandomNumberGenerator.new(
 	var event = null
 	if night == 4:
 		event = "outage"   # its own story, with Wren in it; night 3 has one too, and no weather (story_nights.gd)
+	elif night == LostCat.NIGHT:
+		event = "clear"   # moonlight on the snow, for reading tracks by (lost_cat.gd)
 	elif night > final and (night - final) % 7 == 0:
 		event = "reunion"   # in the endless winter, old friends come back every week
 	elif night >= 4 and rng.randf() < (0.7 if night > final else 0.6):

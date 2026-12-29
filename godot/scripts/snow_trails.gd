@@ -38,7 +38,7 @@ const AHEAD := 3.0
 const ON_SNOW := 0.05           ## a foot or a tyre this close to the ground snow's top stands on it
 const BLOCK_BELOW := -0.02      ## a blocker from just under the snow's top...
 const BLOCK_ABOVE := 0.4        ## ...to this far over it takes the snow away (a bench or a roof higher up does not)
-const DEPTH := {"boot": 0.06, "keeper": 0.065, "paw": 0.06, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
+const DEPTH := {"boot": 0.06, "keeper": 0.065, "paw": 0.06, "cat": 0.045, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
 const RIM := 0.012
 ## a tyre's groove (was lane_tracks.gd, the village lane's own): a floor with tread bars across it, soft walls, a low rim
 const TYRE_DEPTH := 0.07

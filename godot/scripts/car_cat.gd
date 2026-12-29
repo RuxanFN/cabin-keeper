@@ -22,15 +22,20 @@ var _nap := 0.0
 static func try_board(c: Cat) -> bool:
 	if not can_board(c):
 		return false
-	var car := c.get_tree().get_first_node_in_group("player_car") as VehicleBody3D
 	c.carried = false
 	c.n.handsFree = c._hands_were_free
+	board(c, c.get_tree().get_first_node_in_group("player_car") as VehicleBody3D)
+	return true
+
+
+static func board(c: Cat, car: VehicleBody3D) -> void:
+	if c.perched:   # off your shoulder as you get in
+		c._off_shoulder()
 	GameState.g["carCat"] = true
 	_hide_inn_cat(c)
 	Sfx.play("mrrp", car.global_position)
 	c.toast(c.cat_name() + " hops into the car and curls up on the passenger seat. She's coming along.")
 	GameState.save_game()
-	return true
 
 
 static func can_board(c: Cat) -> bool:

@@ -14,10 +14,25 @@ const SHOTS := [
 	["cat_window.png", Vector3(-3.87, 1.01, .35), "sit", "", Vector3(1.2, .35, .6), Vector3(0, .25, 0)],
 	["cat_bed.png", Vector3(3.25, .565, .55), "sleep", "", Vector3(-.9, .5, .8), Vector3(0, .12, 0)],
 	["cat_bed_side.png", Vector3(3.25, .565, .55), "sleep", "", Vector3(.25, .4, 1.15), Vector3(0, .1, 0)],
-	["cat_catbed.png", Vector3(2.535, .222, -2.357), "sleep", "catbed", Vector3(.8, .55, .7), Vector3(0, .1, 0)],
-	["cat_catbed_loaf.png", Vector3(2.535, .222, -2.357), "loaf", "catbed", Vector3(.8, .45, .7), Vector3(0, .15, 0)],
-	["cat_catbed_top.png", Vector3(2.535, .222, -2.357), "loaf", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
-	["cat_catbed_sleep_top.png", Vector3(2.535, .222, -2.357), "sleep", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
+	["cat_catbed.png", Vector3(2.61, .125, -2.45), "sleep", "catbed", Vector3(.8, .55, .7), Vector3(0, .1, 0)],
+	["cat_catbed_loaf.png", Vector3(2.61, .125, -2.45), "loaf", "catbed", Vector3(.8, .45, .7), Vector3(0, .15, 0)],
+	["cat_catbed_top.png", Vector3(2.61, .125, -2.45), "loaf", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
+	["cat_catbed_sleep_top.png", Vector3(2.61, .125, -2.45), "sleep", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
+	["cat_spot_chest.png", "chest", "sleep", "", Vector3(-.35, .7, -1.2), Vector3(0, .05, 0)],   # a name: that sleeping spot of hers (Cat.spots)
+	["cat_spot_chest_side.png", "chest", "sleep", "", Vector3(.9, .25, -.55), Vector3(0, .05, 0)],
+	["cat_spot_pouf.png", "pouf", "sleep", "", Vector3(1.1, .6, .5), Vector3(0, .05, 0)],
+	["cat_spot_pouf_side.png", "pouf", "sleep", "", Vector3(.8, .15, -.5), Vector3(0, .05, 0)],
+	["cat_spot_sill.png", "sill", "sleep", "", Vector3(.5, .5, -1.1), Vector3(0, .05, 0)],
+	["cat_spot_sill_side.png", "sill", "sleep", "", Vector3(.75, .15, -.6), Vector3(0, .05, 0)],
+	["cat_spot_quilts.png", "quilts", "sleep", "", Vector3(-.5, .6, -1.0), Vector3(0, .05, 0)],
+	["cat_spot_quilts_side.png", "quilts", "sleep", "", Vector3(-.8, .15, -.6), Vector3(0, .05, 0)],
+	["cat_gift_mouth.png", Vector3(.6, 0, .5), "stand", "gift", Vector3(.8, .35, .3), Vector3(.2, .28, -.1)],
+	["cat_gift_down.png", Vector3(.6, 0, .5), "sit", "laid", Vector3(1.0, .55, .1), Vector3(.25, .1, -.15)],
+	["cat_dish.png", Vector3(-3.87, 1.01, .35), "sit", "dish", Vector3(.75, .5, .75), Vector3(.05, .08, .4)],
+	["cat_dish_top.png", Vector3(-3.87, 1.01, .35), "sit", "dish", Vector3(.3, .42, .5), Vector3(.01, .02, .45)],
+	["cat_shoulder.png", Vector3(.6, 0, .5), "loaf", "shoulder", Vector3(-.02, 0, 0), Vector3.ZERO],   # as carried: the pitch you look at
+	["cat_shoulder_down.png", Vector3(.6, 0, .5), "loaf", "shoulder", Vector3(-.5, 0, 0), Vector3.ZERO],
+	["cat_shoulder_front.png", Vector3(.6, 0, .5), "loaf", "shoulder", Vector3(1.1, .3, .5), Vector3(0, .15, 0)],
 	["cat_rocker.png", Vector3(-1.8, .5, -.7), "sleep", "", Vector3(.8, .5, .8), Vector3(0, .12, 0)],
 	["cat_kittens.png", Vector3(-.2, 0, -1.25), "sleep", "kittens", Vector3(.9, 1.0, 1.4), Vector3(0, .05, 0)],
 	["cat_petted.png", Vector3(.6, 0, .5), "sit", "pet", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
@@ -53,6 +68,8 @@ func _ready() -> void:
 		if OS.get_environment("CAT_ONLY") != "" and not s[0].contains(OS.get_environment("CAT_ONLY")):   # just some of them: CAT_ONLY=carried
 			continue
 		cat.carried = false
+		cat.perched = false
+		cat.gifts.clear()
 		cat.top_level = false
 		cat.path = []
 		cat.hop = {}
@@ -60,8 +77,11 @@ func _ready() -> void:
 		cat.following = false
 		cat.timer = 999.0
 		cat.dyn = {}
-		cat.position = s[1] if s[1] != Vector3.INF else cat.nook()
-		cat.face = Cat.BASKET_YAW if s[3] == "catbed" else .6   # in her basket she faces its opening, as in play (Cat.spots)
+		if s[1] is String and s[1] == "quilts":
+			GameState.g.up["quilts"] = 1
+			inn.dress.refresh()
+		cat.position = cat.spots()[s[1]].p if s[1] is String else s[1] if s[1] != Vector3.INF else cat.nook()
+		cat.face = cat.spots()[s[1]].face if s[1] is String else Cat.BASKET_YAW if s[3] == "catbed" else .6   # in her basket she faces its opening, as in play (Cat.spots)
 		cat.rotation.y = cat.face
 		cat.spot = "catbed" if s[3] == "catbed" else "floor"
 		cat.pose = s[2]
@@ -72,10 +92,10 @@ func _ready() -> void:
 			cat.do_act(s[3], 30.0)
 			cat.act_t = 1.0 if s[3] == "groom" else 0.2
 		var ahead: Vector3 = cat.position + Vector3(cos(cat.face), 0, -sin(cat.face))
-		lamp.visible = s[3] in ["bat", "fetch", "startle", "lick"] or s[1] == Vector3.INF
+		lamp.visible = s[3] in ["bat", "fetch", "startle", "lick"] or not s[1] is String and s[1] == Vector3.INF
 		lamp.position = cat.position + s[4] + Vector3(0, .6, 0)
 		for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
-			if lamp.visible or s[3] == "carry":
+			if lamp.visible or s[3] in ["carry", "shoulder"]:
 				layer.visible = false
 		cat.toy.home()
 		if s[3] in ["bat", "startle", "lick"]:
@@ -114,21 +134,33 @@ func _ready() -> void:
 			cat._bar.set_fill(.5)
 		else:
 			cat._bar.visible = false
-		if s[3] == "carry":
+		if s[3] in ["carry", "shoulder"]:
 			cat.pick_up()
-		if s[2] == "sleep" and s[3] == "":   # her z's (1.0 spawnZ), three at different ages
+		if s[3] == "shoulder":
+			cat.perch()
+		if s[3] in ["gift", "laid"]:
+			cat.gifts.bring(Cat.FIND_LINES[1 if s[3] == "laid" else 7])
+			cat.dyn = {"gift": true}
+		if s[3] == "laid":
+			cat.gifts.lay_down()
+		if s[3] == "dish":
+			GameState.g["catGifts"] = {}
+			for k in CatGifts.KEPT:
+				GameState.g.catGifts[k] = 1
+			cat.gifts.show_dish()
+		if s[2] == "sleep" and s[3] == "" and not s[1] is String:   # her z's (1.0 spawnZ), three at different ages
 			for i in 3:
 				SleepZ.spawn(cat, cat.rig.head.global_position + Vector3(0, .12, 0), float(OS.get_environment("QA_ZS")) if OS.get_environment("QA_ZS") != "" else .65)
 				await get_tree().create_timer(0.6).timeout
 		if s[3] == "kittens":
 			await get_tree().create_timer(5.0).timeout
-		elif s[2] == "sleep" and s[3] == "":
+		elif s[2] == "sleep" and s[3] == "" and not s[1] is String:
 			pass
 		elif s[3] == "pet":
 			await get_tree().create_timer(0.45).timeout   # the glows halfway up
 		else:
 			await get_tree().create_timer(1.3).timeout
-		if s[3] == "carry":
+		if s[3] in ["carry", "shoulder"]:
 			player.global_position = inn.to_global(Vector3(.6, 0.05, 1.2))
 			player.rotation.y = 0.0
 			player.cam.rotation.x = minf(s[4].x, 0.0) if s[5] == Vector3.ZERO else 0.0

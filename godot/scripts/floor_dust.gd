@@ -543,7 +543,7 @@ func _print_feet() -> void:
 	if p:
 		_step(p, 0.34, 0.1, p.global_rotation.y, false)
 	var c := get_tree().get_first_node_in_group("cat") as Cat
-	if c and not c.carried:
+	if c and not c.aloft():
 		_step(c, 0.13, 0.035, c.global_rotation.y, true)
 
 

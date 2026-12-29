@@ -83,6 +83,9 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 		var pb := a.lerp(b, float(k + 1) / n)
 		if gate_side and _gate_gap((pa + pb) / 2.0):
 			continue
+		if ((pa + pb) / 2.0).distance_to(LostCat.FENCE_GAP) < 0.1:   # the old way to the shed: its rails came down long ago
+			_add("Prop_fencerail", Transform3D(Basis(Vector3.UP, 1.25) * Basis(Vector3.BACK, 0.05) * Basis.from_scale(Vector3(1.7, 1, 1)), Vector3(pa.x - 0.15, _ground(pa.x - 0.15, FZ0 - 1.0) + 0.05, FZ0 - 1.0)))
+			continue
 		var d := pb - pa
 		var ya: float = tops[k]
 		var yb: float = tops[k + 1]

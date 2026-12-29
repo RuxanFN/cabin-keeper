@@ -14,7 +14,7 @@ const HUB := Vector3(.2, 0, .45)
 const BOUNDS := Rect2(-3.62, -2.45, 7.24, 5.3)
 const WP := [Vector3(.2, 0, .45), Vector3(1.25, 0, 1.55), Vector3(-.9, 0, 1.2), Vector3(2.25, 0, -.1), Vector3(-.45, 0, .1),
 	Vector3(2.45, 0, .55), Vector3(-2.6, 0, .35), Vector3(0, 0, -1.4)]
-const BASKET_AT := Vector3(2.62, 0, -2.47)   ## Decor_catbed (InnDress.PLACES), between the stove and the gramophone
+const BASKET_AT := Vector3(2.62, 0, -2.47)   ## Decor_catbasket (InnDress.PLACES), between the stove and the gramophone
 const BASKET_YAW := -.5
 const DOOR_LOOK := Vector3(1.75, .9, 3.0)
 const GRACE := .22     ## hold E: nothing shows for this long (a tap pets her)
@@ -28,16 +28,21 @@ const CRADLE := [
 	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2), "elbow": Vector3(-.8, -.8, .1)},   # the left is under her chest
 ]
 const CRADLE_SCALE := 1.5
+const PERCH_AT := Vector3(-.30, -.37, .02)   ## up on your left shoulder, from your eyes, her nose the way you face
 const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 const HOLD := .75      ## ... then the bar fills and she is lifted
-const FIND_LINES := [
-	["a coin she found under the bed", "coin"],
-	["a perfect pinecone, which she bats across the floor with great pride", ""],
-	["a lost mitten. You put it on. It's still warm from the hearth", "mitten"],
-	["a sprig of wild thyme from somewhere. Every bowl tonight will taste a little better", "thyme"],
-	["one of your own socks, very thoroughly hunted", ""],
-	["a dried flower from the window box. She seems to think it is for you", "flower"],
-	["a shiny fish scale from the bucket", ""],
+const FIND_LINES := [   ## what she lays at your feet, what it is good for, its model (Gift_*), and what you pick up (cat_gifts.gd)
+	["a coin she found under the bed", "coin", "coin", "the coin"],
+	["a perfect pinecone, after batting it across the floor with great pride", "", "pinecone", "the pinecone"],
+	["a lost mitten", "mitten", "mitten", "the mitten"],
+	["a sprig of wild thyme from somewhere", "thyme", "thyme", "the thyme"],
+	["one of your own socks, very thoroughly hunted", "", "sock", "your sock"],
+	["a dried flower from the window box. She seems to think it is for you", "flower", "flower", "the flower"],
+	["a shiny fish scale from the bucket", "", "scale", "the fish scale"],
+	["a blue jay's feather, and there is no jay attached to it", "", "feather", "the feather"],
+	["a little brass bell on a ribbon. So that is what was ringing in the night", "", "bell", "the bell"],
+	["a green button. You check your coat. It isn't yours", "", "button", "the button"],
+	["an acorn. The nearest oak is two valleys away", "", "acorn", "the acorn"],
 ]
 const PAT := {"stand": Vector3(0.02, 0.36, 0), "sit": Vector3(0.07, 0.44, 0), "loaf": Vector3(0.0, 0.27, 0), "sleep": Vector3(0.0, 0.24, 0), "crouch": Vector3(0.0, 0.29, 0)}   ## where the hand pats her
 const PET_LINES := [" purrs like a tiny engine.", " leans into your hand.", " does a slow blink at you.", " stretches one paw toward the fire."]
@@ -53,6 +58,7 @@ const TRAIT_PULL := {"shy": .35, "sleepy": .3, "cheerful": .2, "curious": .1, "r
 var rig: CatRig
 var kittens: Kittens
 var toy: CatToy
+var gifts: CatGifts
 var play := 0                   ## how many more times she will bat the mouse this round
 var usable: Usable
 var pose := "sleep"
@@ -94,6 +100,8 @@ var rubbing := false
 var follow_route := false
 var wag_boost := 0.0
 var carried := false
+var perched := false            ## on your shoulder: both your hands are free
+var _purr_t := 4.0
 var _hands_were_free := false
 var _arms: Array = []           ## your two arms round her while she is carried: [the arm, its FpArm]
 var pet_count := 0
@@ -158,6 +166,8 @@ func _ready() -> void:
 	add_child(kittens)
 	toy = CatToy.new(self)
 	add_child(toy)
+	gifts = CatGifts.new(self)
+	add_child(gifts)
 	place_cat()
 	add_to_group("cat")
 	var args := OS.get_cmdline_user_args()
@@ -220,6 +230,11 @@ func dist_player() -> float:
 
 func busy() -> bool:
 	return not path.is_empty() or not hop.is_empty() or following or act != ""
+
+
+## Off the floor with you: in your arms, or on your shoulder.
+func aloft() -> bool:
+	return carried or perched
 
 
 func awake() -> bool:
@@ -447,8 +462,16 @@ func spots() -> Dictionary:
 		"rocker": {"p": Vector3(-1.25, .5, -.6), "approach": Vector3(-.62, 0, .05), "pose": "sleep", "face": fire_face(-1.25, -.6), "w": .8},
 		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
 		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else (5.0 if (bond() >= 2 and not inside()) else 0.0)},
-		"catbed": {"p": BASKET_AT + Vector3(-.02, .222, .14).rotated(Vector3.UP, BASKET_YAW), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},
+		"catbed": {"p": BASKET_AT + Vector3(0, .125, .02).rotated(Vector3.UP, BASKET_YAW), "pose": "sleep", "face": BASKET_YAW, "w": 5.0 if GameState.has_up("catbed") else 0.0},
+		"chest": {"p": Vector3(.38, .49, 2.68), "approach": Vector3(.38, 0, 2.1), "pose": "sleep", "face": .15, "w": 1.0},   # the lid of the quilt chest
+		"pouf": {"p": Vector3(-3.52, .40, -.16), "approach": Vector3(-2.85, 0, -.05), "pose": "sleep", "face": .5, "w": 0.0 if GameState.has_up("cot") else 1.6},
+		"sill": {"p": Vector3(-2.27, 1.01, 2.87), "approach": Vector3(-1.25, 0, 2.3), "pose": "sleep", "face": PI, "w": 0.0 if _taken(Vector3(-1.62, 0, 2.52)) else (.5 if n.get("open", false) else 3.5)},   # the front window, in the sun by day
+		"quilts": {"p": Vector3(-.42, .55, 2.70), "approach": Vector3(-.42, 0, 2.1), "pose": "sleep", "face": -.1, "w": 2.2 if GameState.has_up("quilts") else 0.0},
 	}
+
+
+func _taken(p: Vector3) -> bool:
+	return guests().any(func(x): return x.is_inside_tree() and x.state != "none" and gpos(x).distance_to(p) < .8)
 
 
 ## Where she wakes at the start of a night: the catbed when you own it, else the rug by a warm fire or the bed.
@@ -459,14 +482,16 @@ func place_cat() -> void:
 		m.night = int(g.get("night", 1))
 		for k in m.spots:
 			m.spots[k] = float(m.spots[k]) * .93
-	for k in ["rug", "bed", "rocker"]:   # unless she has a favourite place to sleep
+	for k in ["rug", "bed", "rocker", "chest", "pouf", "quilts"].filter(func(x): return spots()[x].w > 0.0):   # unless she has a favourite place to sleep
 		if habit(k) > maxf(.4, habit(sp)):
 			sp = k
 	var s: Dictionary = spots()[sp]
 	position = s.p
 	face = s.face
-	rotation.y = face
 	carried = false
+	if perched:
+		_off_shoulder()
+	rotation.y = face
 	spot = sp
 	pose = "sleep"
 	path = []
@@ -483,6 +508,7 @@ func place_cat() -> void:
 	play = 0
 	if toy:
 		toy.home()
+		gifts.new_night()
 	_publish()
 
 
@@ -513,7 +539,7 @@ func go_to_point(p: Vector3, d: Dictionary, sp := .75) -> void:
 
 ## 2.0 (porch_snow.gd's ALL CLEAR): she pads to the mat by the door and sits looking out at the clean porch.
 func admire_porch() -> void:
-	if carried or not is_visible_in_tree():
+	if aloft() or not is_visible_in_tree():
 		return
 	go_to("mat")
 	toast(cat_name() + " pads to the door to admire the clean porch.")
@@ -621,7 +647,7 @@ func _bond_news() -> void:
 
 ## Audio plays a gust: in a calm she only turns an ear; in a storm it makes her jump, and in a bad one she hides.
 func gust() -> void:
-	if carried or not can_process():
+	if aloft() or not can_process():
 		return
 	rig.twitch(0)
 	rig.twitch(1)
@@ -686,7 +712,7 @@ func bat_snow() -> bool:
 
 ## A snowball (snowballs.gd) landed at `at`: in here she runs to it and finds nothing to catch; out there she watches.
 func snowball(at: Vector3, in_here: bool) -> void:
-	if carried or not awake() or not hop.is_empty() or not can_process() or any_knocking() or energy < .15:
+	if aloft() or not awake() or not hop.is_empty() or not can_process() or any_knocking() or energy < .15:
 		return
 	if not in_here:
 		if spot != "window" and not busy() and _clock - _snowed > 40.0:
@@ -705,7 +731,7 @@ func snowball(at: Vector3, in_here: bool) -> void:
 func chase(by_you := false) -> void:
 	if by_you:
 		play = 0
-		if carried or any_knocking() or not hop.is_empty() or not can_process():
+		if aloft() or any_knocking() or not hop.is_empty() or not can_process():
 			return
 		if energy < .15 or (pose == "sleep" and energy < .35):
 			toast(cat_name() + " opens one eye at the mouse, and closes it again. Too sleepy.")
@@ -1397,48 +1423,40 @@ func helper(here: bool, time: float) -> void:
 
 
 func brings_find(time: float) -> bool:
-	if n.has("catFind") or carried or time < 70.0 or not inside() or float(g.get("trust", .2)) < .3:
+	if n.has("catFind") or aloft() or time < 70.0 or not inside() or float(g.get("trust", .2)) < .3:
 		return false
 	var pl := player_local()
 	var p = spot_near(pl.x, pl.z, [.6, .8, 1.0])
 	if p == null:
 		return false
-	var opts: Array = FIND_LINES.filter(func(f): return f[0] != FIND_LINES[6][0] or int(g.get("fish", {}).get("total", 0)) > 0)
+	var opts: Array = FIND_LINES.filter(func(f): return f[2] != "scale" or int(g.get("fish", {}).get("total", 0)) > 0)
 	var f: Array = opts[_rng.randi() % opts.size()]
 	if f[1] == "" and bond() >= 2:   # a friend gets the better things she finds
 		f = opts[_rng.randi() % opts.size()]
 	n.catFind = f
 	n.catFindT = time
+	gifts.bring(f)
 	if pose == "sleep":
 		pose = "sit"
 	go_to_point(p, {"pose": "sit", "face_at": pl, "timer": 10.0, "gift": f}, 1.1)
 	return true
 
 
-## She drops what she found at your feet; the find does its small good.
+## She drops what she found at your feet, for you to pick up (cat_gifts.gd).
 func update_find() -> void:
 	var f = n.get("catFind")
 	if f == null or n.get("catFound", false):
 		return
 	var time := float(n.get("time", 0.0))
-	var near := Vector2(position.x - player_local().x, position.z - player_local().z).length() < 1.3 and path.is_empty() and not carried
+	var near := Vector2(position.x - player_local().x, position.z - player_local().z).length() < 1.3 and path.is_empty() and not aloft()
 	if not near:
 		if time - float(n.get("catFindT", 0.0)) > 30.0:   # called away (a knock, a guest)? she will try again later
 			n.erase("catFind")
 			n.catFindAt = time + 40.0
+			gifts.clear()
 		return
 	meow()
-	match f[1]:
-		"coin":
-			var c := 6 if bond() == 3 else 3
-			g.coins = int(g.get("coins", 0)) + c
-			g.earned = int(g.get("earned", 0)) + c
-		"mitten":
-			n.body = minf(100.0, float(n.get("body", 75.0)) + 25.0)
-		"thyme":
-			n.herbs = true
-		"flower":
-			g.trust = minf(1.0, float(g.get("trust", .2)) + .03)
+	gifts.lay_down()
 	n.catFound = String(f[0]).split(".")[0]
 	for i in 6:
 		hearts(position + Vector3((_rng.randf() - .5) * .3, .5, (_rng.randf() - .5) * .3))
@@ -1449,7 +1467,7 @@ func update_find() -> void:
 # ---------------------------------------------------------------- picking her up
 
 func _prompt() -> String:
-	if carried or GameState.ui_open:
+	if aloft() or GameState.ui_open:
 		return ""
 	var nm := cat_name()
 	return "E: pet %s (hold to pick up)" % nm if not wants_cat() else "E: pick up " + nm
@@ -1457,7 +1475,7 @@ func _prompt() -> String:
 
 ## E pressed on her: a guest who wants to meet her makes it a pick-up at once; else tap = pet, hold = pick up.
 func press() -> void:
-	if carried:
+	if aloft():
 		return
 	if wants_cat() or Keys.held(KEY_SHIFT):
 		pick_up()
@@ -1489,7 +1507,10 @@ func put_down(near = null) -> void:
 	if p == null:
 		p = Vector3(player_local().x, 0, player_local().z)
 	carried = false
-	n.handsFree = _hands_were_free
+	if perched:
+		_off_shoulder()
+	else:
+		n.handsFree = _hands_were_free
 	top_level = false
 	position = Vector3(p.x, 0, p.z)
 	pose = "sit"
@@ -1503,12 +1524,67 @@ func put_down(near = null) -> void:
 	rotation.y = face
 
 
-## While she is in your arms: E on a seated guest introduces her; anywhere else sets her down.
+## From your arms up onto your left shoulder, where she rides with both your hands free. Only a friend will.
+func perch() -> void:
+	carried = false
+	n.handsFree = _hands_were_free
+	perched = true
+	pose = "loaf"
+	_hold = -1.0
+	_bar.visible = false
+	_purr_t = 1.5
+	meow("mrrp")
+	toast(cat_name() + " climbs up your sleeve and settles on your shoulder. Crouch, and she hops down.")
+
+
+func _off_shoulder() -> void:
+	perched = false
+	top_level = false
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	reset_physics_interpolation()
+
+
+## Up there: she sways with your steps and looks where you look. Down when you crouch or sit; into the car with you.
+func _perch_step(dt: float) -> void:
+	var pl := _player()
+	var car := get_tree().get_first_node_in_group("player_car") as VehicleBody3D
+	if car and car.driving:
+		load("res://scripts/car_cat.gd").board(self, car)
+		return
+	if pl.crouching or pl.seated or not pl.cam.current:   # bed, or a scene with its own camera
+		put_down()
+		return
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # she keeps up with the drawn camera, as in your arms
+	var eye: Transform3D = pl.cam.get_global_transform_interpolated()
+	var yaw := Basis(Vector3.UP, eye.basis.get_euler().y)
+	top_level = true
+	global_position = eye.origin + yaw * PERCH_AT
+	face = yaw.get_euler().y + PI / 2.0 - .12
+	rotation.y = face
+	pose = "loaf"
+	speed = 0.0
+	social = 0.0
+	_purr_t -= dt
+	if _purr_t <= 0.0:
+		_purr_t = 14.0 + _rng.randf() * 12.0
+		Sfx.play("purr", global_position + Vector3(0, .2, 0), .6, 1.0, "SFX", 4.0)
+		mood = "happy"
+		mood_t = 5.0
+
+
+## While she is in your arms: E on a seated guest introduces her; anywhere else a tap sets her down and a hold puts her on your shoulder.
 func _input(e: InputEvent) -> void:
 	if not carried or GameState.ui_open or not e.is_action_pressed("interact"):
 		return
 	get_viewport().set_input_as_handled()
-	use_arms()
+	if _may_perch():
+		_hold = 0.0   # _hold_step
+	else:
+		use_arms()
+
+
+func _may_perch() -> bool:
+	return bond() >= 2 and not _player().crouching and _guest_near() == null and not load("res://scripts/car_cat.gd").can_board(self)
 
 
 ## The seated guest near enough to be introduced to her, or null.
@@ -1531,7 +1607,7 @@ func arms_prompt() -> String:
 	if load("res://scripts/car_cat.gd").can_board(self):
 		return "E: take %s for a ride" % cat_name()
 	var g = _guest_near()
-	return "E: introduce %s to %s" % [cat_name(), g.data.name] if g != null else "E: set %s down" % cat_name()
+	return "E: introduce %s to %s" % [cat_name(), g.data.name] if g != null else "E: set %s down" % cat_name() + (" (hold: up on your shoulder)" if _may_perch() else "")
 
 
 func use_arms() -> void:
@@ -1600,13 +1676,17 @@ func _process(dt: float) -> void:
 	if not carried and _arms.is_empty() and _player() and _player().global_position.distance_squared_to(global_position) > AWAY * AWAY:
 		return   # her brain and her routes were 0.5 ms a frame, and 17 at once now and then, with you in town
 	var playing := not GameState.ui_open and Engine.get_physics_frames() > 3   # the floor grid needs the colliders in
-	_shadow.visible = not carried
+	_shadow.visible = not aloft()
 	if carried:
 		_ride()
 	elif not _arms.is_empty():
 		_let_go()
+	if perched:
+		_perch_step(dt)
+		if not visible:   # into the car
+			return
 	_hold_step(dt)
-	if playing and not carried:   # in your arms she stays put: her brain sent her walking, hopping and washing there
+	if playing and not aloft():   # in your arms she stays put: her brain sent her walking, hopping and washing there
 		brain(dt, _clock)
 	update_find()
 	var walking := false
@@ -1672,7 +1752,7 @@ func _process(dt: float) -> void:
 	if land > 0.0:
 		land -= dt
 		land_k = maxf(0.0, land / .22)
-	rotation.y += angle_difference(rotation.y, face) * minf(1.0, dt * (10.0 if speed > 1.2 else 7.0)) if not carried else 0.0
+	rotation.y += angle_difference(rotation.y, face) * minf(1.0, dt * (10.0 if speed > 1.2 else 7.0)) if not aloft() else 0.0
 	# where she looks
 	if playing:
 		look_t -= dt
@@ -1693,7 +1773,7 @@ func _process(dt: float) -> void:
 	var gy := position.y
 	if not hop.is_empty() and hop.t > hop.prep:
 		gy = hop.from.y + (hop.to.y - hop.from.y) * minf(1.0, (hop.t - hop.prep) / hop.air)
-	_shadow.global_position = get_parent().to_global(Vector3(position.x, gy + .012, position.z)) if not carried else global_position
+	_shadow.global_position = get_parent().to_global(Vector3(position.x, gy + .012, position.z)) if not aloft() else global_position
 	_shadow.global_rotation = Vector3(0, global_rotation.y, 0)
 	# her z's while she sleeps
 	if pose == "sleep" and rig.p.eyes > .5 and playing:
@@ -1704,6 +1784,7 @@ func _process(dt: float) -> void:
 	_fx_step(dt)
 	kittens.update(dt, _clock)
 	toy.update(dt)
+	gifts.update()
 	_publish()
 
 
@@ -1711,21 +1792,27 @@ func _publish() -> void:
 	n.cat_pos = global_position
 
 
-## While E is held on her: a tap pets her, a hold fills the bar and picks her up (1.0 MG.catHold).
+## While E is held on her: a tap pets her, a hold fills the bar and picks her up (1.0 MG.catHold). In your arms: a tap sets her down, a hold is up on your shoulder.
 func _hold_step(dt: float) -> void:
 	if _hold < 0.0:
 		return
 	if Usable.held() and not GameState.ui_open:
 		_hold += dt
 		if _hold >= HOLD:
-			pick_up()
+			if carried:
+				perch()
+			else:
+				pick_up()
 		elif _hold >= GRACE:
 			_bar.visible = true
 			_bar.set_fill((_hold - GRACE) / (HOLD - GRACE))
 	else:
 		_hold = -1.0
 		_bar.visible = false
-		pet()
+		if carried:
+			use_arms()
+		else:
+			pet()
 
 
 # ---------------------------------------------------------------- hearts and z's
