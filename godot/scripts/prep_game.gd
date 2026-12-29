@@ -379,7 +379,7 @@ func _step_tip(dt: float) -> void:
 				q.node.rotation.y = q.yaw
 		var g := _board.global_transform
 		if jug == "":
-			_arms.reach(_hold_arm, g * Vector3(-0.232, 0.010, 0.0), g.basis.x.normalized(), Vector3.ZERO, g.basis.y)
+			_arms.reach(_hold_arm, g * Vector3(-0.258, 0.010, 0.0), g.basis.x.normalized(), (g.basis.y + g.basis.z).normalized() * -2.0, g.basis.y)   # its wrist down and to the left, clear of the brushing one
 			var to := Vector3(hand.x - 0.030, TOP + 0.042 + (_lift + smoothstep(-0.08, -0.15, hand.x)) * 0.030, hand.y + 0.03)
 			_at = _at.lerp(to, 1.0 - exp(-dt * 30.0)) if tip.k > 0.05 else to
 			_arms.reach(_brush, g * _at, g.basis.x.normalized(), g.basis.z.normalized() * 1.1, g.basis.y)

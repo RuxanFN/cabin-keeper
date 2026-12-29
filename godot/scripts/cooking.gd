@@ -753,7 +753,7 @@ func _build_board(hands: Hands, g: Node3D) -> Node3D:
 			j.position = Vector3(0.115, PrepGame.TOP, -0.045 + i * 0.09)
 			o.add_child(j)
 			i += 1
-	var arm := hands._make_arm({"at": Vector3(-0.232, 0.010, 0.0), "dir": Vector3(0.0, -1.0, -0.35), "along": Vector3.RIGHT, "pose": "grip", "r": 0.0135}, true)
+	var arm := hands._make_arm({"at": Vector3(-0.258, 0.010, 0.0), "dir": Vector3(0.0, -1.0, -0.35), "along": Vector3.RIGHT, "pose": "grip", "r": 0.0135}, true)
 	if arm:
 		o.add_child(arm)
 	_built["veg"] = _held_key()
