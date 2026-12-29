@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
+#include "res://shaders/mist.gdshaderinc"
 // Patches on the mountain road (road_patches.gd): black ice, slush and meltwater puddles, each a thin mesh laid on the
 // asphalt. UV runs -1..1 across the patch's ellipse; the edge is ragged (noise), and each kind draws itself:
 //   ice (kind 0)    a clear glaze: the road shows through darker and glossy, with frozen cracks (no sparkles: matte, never glittery)
@@ -22,6 +23,7 @@ varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
+	FOG = whited((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 	vec2 q = UV * 2.0 - 1.0;
 	vec2 w = wpos.xz;
 	float edge = length(q) + (fbm(q * 2.6 + seed) - 0.5) * 0.55;   // a ragged ellipse

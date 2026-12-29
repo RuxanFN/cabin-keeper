@@ -205,7 +205,7 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 func _check_inn_use() -> void:
 	var player: Node = $Player
 	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
-			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"])]:   # quick retries: only one, not the whole chain
+			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"]), PackedStringArray(["blizzard"]), PackedStringArray(["nightflow"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
@@ -332,6 +332,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("story nights check ok")
+	bad = await load("res://scripts/check_blizzard.gd").new().run(self, player, inn)   # the harsh blizzard and its lost traveler
+	if bad != "":
+		return _use_fail(bad)
+	print("blizzard check ok")
 	bad = await load("res://scripts/check_audio.gd").new().run(self, player)   # port PR 22
 	if bad != "":
 		return _use_fail(bad)

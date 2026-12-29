@@ -246,6 +246,8 @@ func _exit_tree() -> void:
 
 
 ## 1.0: fog thin indoors (.008), thick out in the storm (.025 + storm * .055), more on a foggy night; eased like 1.0.
+var _white := 0.0   ## a blizzard's whiteout, eased in
+
 func _fog_step(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	var cam := get_viewport().get_camera_3d()
@@ -259,9 +261,32 @@ func _fog_step(dt: float) -> void:
 	_mist = lerpf(_mist, thick, 1.0 - pow(0.05, dt))
 	var grey := hor.r * 0.3 + hor.g * 0.55 + hor.b * 0.15   # the hour's own light with the colour washed out: never a glowing wall
 	var night := 1.0 - smoothstep(-0.2, 0.1, sun_dir.y)   # by night it holds the moonlight: a dim blue, a little paler than the woods in it
+	grey *= 1.0 + 0.6 * night * _white * SkyLook.squall   # a squall by night is paler than the dark behind it
 	var m := Vector4(grey * 0.78 + 0.013 * night, grey * 0.85 + 0.024 * night, grey * 0.97 + 0.062 * night, _mist if _mist > 0.004 else 0.0)
 	RenderingServer.global_shader_parameter_set("ck_mist", m)
 	_mat.set_shader_parameter("uMist", m)
+	# a blizzard's whiteout: about 32 m, 13 in a squall; more from the car, or nobody could drive at all. None in the time-lapses
+	_white = move_toward(_white, 1.0 if n.get("event", "") == "blizzard" and not on_title and NightClock.hold < 0.0 else 0.0, dt / 1.5)
+	_hard_edges(_white > 0.5)
+	var car := get_tree().get_first_node_in_group("player_car") as Node3D
+	var driving: bool = car != null and car.get("driving") == true
+	var clear := 12.0 if Sfx._roofed else cam.global_position.distance_to(car.global_position) if driving and cam and not car.get("view_fp") else 0.0
+	RenderingServer.global_shader_parameter_set("ck_white", Vector4(_white, lerpf(40.0, 20.0, SkyLook.squall) if driving else lerpf(32.0, 13.0, SkyLook.squall), clear, 0.0))
+
+
+## What is fading in or out at its draw distance is drawn after the fog's quad and stood dark in the whiteout: no fades while it is
+## white, where nobody can see the pop. `_hard` is how many it was last done for, so what streams in meanwhile is caught too.
+var _hard := 0
+
+func _hard_edges(on: bool) -> void:
+	var count := get_tree().get_node_count_in_group("fades") if on else 0
+	if count == _hard:
+		return
+	_hard = count
+	for g: GeometryInstance3D in get_tree().get_nodes_in_group("fades"):
+		if not g.has_meta("fade"):
+			g.set_meta("fade", g.visibility_range_fade_mode)
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED if on else g.get_meta("fade")
 
 
 func _process(dt: float) -> void:

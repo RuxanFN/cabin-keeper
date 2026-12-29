@@ -8,6 +8,7 @@ extends CanvasLayer
 var _mat := ShaderMaterial.new()
 var _warm := 0.6
 var _cold := 0.0
+var _frost := 0.0   ## freezing in a blizzard (Fire.frozen)
 var _dof := 0.0
 static var sharp := false   ## a story scene is on (story_nights.gd sets it: naming that here brought the whole game in before the menu): the far trees stay sharp
 static var photo := {}   ## photo mode (PhotoMode) has the lens: {blur 0..1, focus m, light x, look 0..6}
@@ -18,6 +19,7 @@ func _ready() -> void:
 	layer = -1
 	process_mode = Node.PROCESS_MODE_ALWAYS   # the pause menu stops the tree; its blur still eases in
 	_mat.shader = load("res://shaders/film.gdshader")
+	_mat.set_shader_parameter("ferns", load("res://assets/frost_ferns.png"))
 	var r := ColorRect.new()
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -40,6 +42,8 @@ func _process(dt: float) -> void:
 	_mat.set_shader_parameter("uDay", sky.day_k if sky else 0.0)
 	_depth_of_field(dt, sky != null and sky.on_title)
 	_mat.set_shader_parameter("uLook", int(photo.get("look", 0)))
+	_frost = lerpf(_frost, Fire.frozen() if photo.is_empty() and not sharp and NightClock.hold < 0.0 else 0.0, 1.0 - pow(0.3, dt))
+	_mat.set_shader_parameter("uFrost", _frost if _frost > 0.005 else 0.0)
 	_mat.set_shader_parameter("uCold", _cold)
 	_mat.set_shader_parameter("uWarm", _warm)
 	_mat.set_shader_parameter("uTime", Time.get_ticks_msec() / 1000.0)

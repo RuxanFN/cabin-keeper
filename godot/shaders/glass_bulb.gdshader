@@ -2,6 +2,7 @@ shader_type spatial;
 // The bulbs of the bridge's string lights (valley_train.gd): round clear glass, amber at its edge, two hairpin filaments glowing inside.
 // The filament is drawn on the disc the bulb makes on the screen, so it needs a bulb with a ball's normals (build_viaduct.py).
 render_mode unshaded, cull_back, depth_draw_always, shadows_disabled;
+#include "res://shaders/mist.gdshaderinc"
 uniform vec3 hot : source_color = vec3(1.0, 0.9, 0.66);
 uniform vec3 amber : source_color = vec3(1.0, 0.6, 0.2);
 uniform float level = 1.0;   // 0 by day, 1 by night
@@ -20,5 +21,5 @@ void fragment() {
 	float glint = smoothstep(0.17, 0.08, length(p - vec2(-0.45, 0.5)));
 	ALBEDO = mix(off, lit, level) + glint * mix(0.6, 0.35, level);
 	ALPHA = mix(clamp(0.28 + edge * 0.6 + wire * 0.6 + glint, 0.0, 1.0), 0.97, level);
-	FOG = vec4(0.0);
+	FOG = whited((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);   // no other weather dims it
 }

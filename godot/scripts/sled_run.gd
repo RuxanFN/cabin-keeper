@@ -233,6 +233,7 @@ func _course() -> void:
 		mi.visibility_range_end = 240.0
 		mi.visibility_range_end_margin = 50.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mi.add_to_group("fades")
 		if String(mi.name).begins_with("Set_snow"):
 			_folk.append(mi)
 	_owl = lib.find_child("Set_owl", true, false)

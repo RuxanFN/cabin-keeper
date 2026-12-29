@@ -10,7 +10,7 @@ extends MeshInstance3D
 const SEG := 2.0
 const DEPTH := 0.24           ## m of snow at level 1
 const ACROSS := 9             ## vertices across the lane
-const RATE := {"blizzard": 0.0016, "drift": 0.0011, "": 0.00022, "calm": 0.0}   ## level a second while it snows
+const RATE := {"blizzard": 0.0028, "drift": 0.0011, "": 0.00022, "calm": 0.0}   ## level a second while it snows
 const PLOW := 0.9             ## level a second the wagon pushes off a length it drives over at 4 m/s
 const SCOOP := 0.14           ## level one shovel scoop takes off the length under it (half that off its neighbours)
 const DRAG := 3.2             ## the wagon's drag at level 1, in g's share of its weight per (m/s): deep snow holds it back

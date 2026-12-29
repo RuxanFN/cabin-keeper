@@ -155,11 +155,14 @@ func apply_plan() -> void:
 	var n: Dictionary = GameState.n
 	if not (g.plan is Dictionary and int(g.plan.night) == g.night):
 		g.plan = NightEvents.make_plan(g.night, g.plan)
+	if int(g.night) == 4 and g.plan.event == "outage":   # a plan saved before Wren's night was a blizzard
+		g.plan.event = "blizzard"
 	n.planned = true
 	n.event = g.plan.event if g.plan.event else ""
 	n.challenge = g.plan.challenge if g.plan.challenge else ""
 	n.storm = Fire.storm()
 	n.open = GameState.tut_active() and (Wake.did("open") or not Wake.on())   # the first night you turn the sign once the inn is awake
+	_door_in = 50.0 + randf() * 40.0
 	n.signLate = GameState.has_up("innsign") and randf() < 0.45   # the lantern sign draws a late traveler about every other night
 	if n.event == "drift":
 		n.driftAt = 70.0 + randf() * 90.0
@@ -187,6 +190,7 @@ func _process(dt: float) -> void:
 	_update_drift(dt)
 	if GameState.ui_open:
 		return
+	_storm_door(dt)
 	var t := float(n.time)
 	if n.event == "late" and not n.lateDone and t > 170.0:
 		n.lateDone = true
@@ -215,15 +219,32 @@ func _add_late_guest() -> void:
 ## guests get `needs.cold`. The lights come back before dawn.
 func _power_cut() -> void:
 	var n: Dictionary = GameState.n
-	if n.event != "outage":
+	if not n.event in ["outage", "blizzard"]:
 		return
-	if not n.has("outage"):
-		n.outage = {"at": 80.0 + randf() * 90.0, "out": false, "done": false}
+	if not n.has("outage"):   # a blizzard takes the line down now and then
+		n.outage = {"at": 80.0 + randf() * 90.0 if n.event == "outage" or randf() < 0.4 else INF, "out": false, "done": false}
 	var o: Dictionary = n.outage
 	if not o.out and not o.done and float(n.time) >= o.at:
 		cut_power()
 	if o.out and NightClock.sky_hour() > 28.6:
 		power_back("The lights flicker back on. Someone must have been out on the line all night.")
+
+
+## A squall now and then throws the door open, and it stands open until you shut it. Only with you near enough to notice.
+var _door_in := 60.0
+
+func _storm_door(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	if n.event != "blizzard" or not n.open or n.doorOpen or cine or StoryNights.out_there():
+		return
+	_door_in -= dt
+	if _door_in > 0.0 or SkyLook.squall < 0.7 or float(n.get("drift", 0)) > 0.0 or player == null or player.global_position.distance_to(inn.global_position) > 25.0:
+		return
+	_door_in = 150.0 + randf() * 90.0
+	get_tree().call_group("fire", "set_door", true)
+	n.fire = maxf(0.0, float(n.fire) - 6.0)
+	Sfx.play("gust_in", null, 1.5, 1.0, "Ambience")
+	_toast("The wind has thrown the door open! Shut it before the heat is gone.")
 
 
 func power_back(say: String) -> void:
@@ -237,7 +258,7 @@ func power_back(say: String) -> void:
 func cut_power() -> void:
 	GameState.n.outage.out = true
 	Sfx.play("lamp_out")
-	_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
+	_toast("A crack outside, and every light in the cabin dies. %s has brought the power line down. Only the fire now." % ("The storm" if GameState.n.event == "blizzard" else "Ice"))
 	if guests:
 		for g in guests.guests:
 			if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
