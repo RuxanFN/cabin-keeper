@@ -64,6 +64,18 @@ func run(world: World) -> void:
 		_put(keeper, WALK[0], WALK[1])
 		await get_tree().create_timer(4.0).timeout
 		await _part("walk", _walk.bind(keeper))
+	if "planes" in only:   # a plane coming by: each kind, with and without its advertisement
+		var planes := get_tree().root.find_children("*", "Planes", true, false)[0] as Planes
+		for k in Planes.KINDS:
+			for ad in ["", Planes.ADS[0], Planes.ADS[-1]]:
+				if not planes.flying.is_empty():
+					planes.flying.plane.queue_free()
+					planes.flying = {}
+				var t := Time.get_ticks_usec()
+				await _part("plane %s %s" % [k, ad.left(8)], func():
+					planes.send(get_viewport().get_camera_3d().global_position, ad, k)
+					print("ROUTE send %s '%s' %.1f ms" % [k, ad, (Time.get_ticks_usec() - t) / 1000.0])
+					await get_tree().create_timer(1.5).timeout)
 	if only.is_empty() or "drive" in only:
 		await _drive(keeper)
 	for p in rows:
@@ -208,6 +220,8 @@ func _steer(traffic: TownTraffic, pts: PackedVector3Array) -> void:
 	var car := w.car
 	var near := 0
 	var until := Time.get_ticks_msec() + 180000
+	var still := Time.get_ticks_msec()
+	var back := 0
 	while near < pts.size() - 24 and Time.get_ticks_msec() < until:
 		car.trip.stalled = false
 		car._engine_on = maxf(car._engine_on, 1.0)
@@ -224,6 +238,17 @@ func _steer(traffic: TownTraffic, pts: PackedVector3Array) -> void:
 			return q.z < 0.0 and q.z > -11.0 and absf(q.x) < 1.6)
 		for k in ["forward", "back", "left", "right"]:
 			Input.action_release(k)
+		if absf(v) > 0.3:
+			still = Time.get_ticks_msec()
+		if Time.get_ticks_msec() - still > 6000:   # wedged on the corner: back out and try it again
+			print("ROUTE stuck at ", at)
+			still = Time.get_ticks_msec()
+			back = still + 2500
+		if Time.get_ticks_msec() < back:
+			Input.action_press("back")
+			Input.action_press("left" if ang > 0.0 else "right", 0.6)
+			await get_tree().physics_frame
+			continue
 		if held or v > (4.5 if bend else 9.0):
 			if v > 0.3:
 				Input.action_press("back")
