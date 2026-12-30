@@ -1,7 +1,7 @@
 class_name Quality
 ## The Graphics tab's Quality setting (`GameState.settings.gfx`: 0 Low, 1 Medium, 2 High; `-- --gfx N` overrides it for one run).
 ## High is the full 2.0 look, less what cost much and nobody could tell in pictures side by side: screen-space bounce (SDFGI
-## already carries the hearth's light) is off unless its own row is turned up. Medium renders the world at 85% with FSR and SMAA alone, drops
+## already carries the hearth's light) is off unless its own row is turned up. Medium renders the world at 85% with SMAA alone, drops
 ## reflections, and has coarser shadows, bounce light, shade, haze and far detail. Low also drops GI, haze and contact shade, renders at 60%,
 ## and cuts what a weak chip chokes on: geometry (one short sun shadow, no lamp shadows but the walls', far pines sooner) and the snow's and
 ## clay's fine noise. Medium and Low also have fewer townsfolk, for the processor. Every step must be clearly faster than the one above:
@@ -15,7 +15,7 @@ const OLMH := ["Off", "Low", "Med", "High"]
 const ITEMS := {
 	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 1, 3]], "q_ssao": ["Shading", OLMH, [0, 1, 3]],
 	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 1, 3]],
-	"q_up": ["Upscaling", ["Off", "FSR"], [0, 0, 0]],
+	"q_up": ["Upscaling", ["Off", "FSR", "DLSS"], [0, 0, 0]],
 	"q_aa": ["Smoothing", ["Off", "Med", "High"], [1, 1, 2]], "q_tex": ["Textures", LMH, [0, 1, 2]], "q_lod": ["Detail", LMH, [0, 1, 2]],
 	"q_crowd": ["Crowds", LMH, [0, 1, 2]],
 }
@@ -31,10 +31,21 @@ static func level() -> int:
 	return clampi(int(GameState.settings.get("gfx", 2)), 0, 2)
 
 
+## A row's choices on this PC: DLSS only with an RTX card and NVIDIA's files (addons/latency_upscaling, README.md "Upscaling").
+static func choices(key: String) -> Array:
+	var all: Array = ITEMS[key][1]
+	return all.slice(0, 2) if key == "q_up" and not (_nvidia() and _nvidia().is_dlss_supported()) else all
+
+
+## The add-on, by name: it is there on Windows only.
+static func _nvidia() -> Object:
+	return Engine.get_singleton("LatencyUpscaling") if Engine.has_singleton("LatencyUpscaling") else null
+
+
 static func pick(key: String) -> int:
 	var preset: int = ITEMS[key][2][level()]
 	var v := int(GameState.settings.get(key, -1))
-	return preset if v < 0 or "--gfx" in OS.get_cmdline_user_args() else mini(v, ITEMS[key][1].size() - 1)
+	return preset if v < 0 or "--gfx" in OS.get_cmdline_user_args() else mini(v, choices(key).size() - 1)   # DLSS picked on another PC: FSR where there is none
 
 
 ## What the world is drawn at, against the screen: the Render scale, and a resolution under the screen's own in fullscreen. The UI stays sharp.
@@ -119,8 +130,12 @@ static func renderer(root: Viewport) -> void:
 	RenderingServer.global_shader_parameter_set("ck_cheap", cheap)
 	RenderingServer.global_shader_parameter_set("snow_cheap", cheap)
 	var s := scale()
-	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if up else Viewport.SCALING_3D_MODE_FSR if s < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if up else Viewport.SCALING_3D_MODE_BILINEAR   # no FSR of any kind unless it is picked (Kevin, 2026-12-30)
 	root.scaling_3d_scale = s
+	var nv := _nvidia()
+	if nv and root is Window:   # it takes over from FSR 2 in the game's own picture, at the size its mode asks for: the one nearest our scale
+		nv.set("dlss_quality", 1 if s > 0.83 else 2 if s > 0.62 else 3 if s > 0.54 else 4)   # DLAA (whole), Quality (67%), Balanced (58%), Performance (50%)
+		nv.set("dlss_enabled", pick("q_up") == 2)
 
 
 ## The sun or moon: every metre and split of its shadow is geometry drawn again. NightSky.grade calls it for High's own look.

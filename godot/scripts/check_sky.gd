@@ -95,6 +95,11 @@ func run(host: Node) -> String:
 	Quality.follow_preset()
 	Quality.env(qe)
 	own_ok = own_ok and qe.ssr_enabled and not Quality.custom()
+	for q in [0, 1, 2]:   # FSR and DLSS are choices: no preset turns them on
+		GameState.settings.gfx = q
+		own_ok = own_ok and Quality.pick("q_up") == 0
+	GameState.settings.gfx = 2
+	own_ok = own_ok and GameState.SETTINGS_DEF.q_up == -1
 	var up_vp := SubViewport.new()   # Upscaling: FSR 2 at two thirds, without MSAA on top; off again, the whole picture
 	GameState.settings.q_up = 1
 	Quality.renderer(up_vp)

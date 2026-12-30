@@ -360,7 +360,7 @@ func _def(key: String) -> Array:
 	if SLIDERS.has(key):
 		return SLIDERS[key]
 	var item: Array = Quality.ITEMS[key]
-	return [item[0], 0.0, item[1].size() - 1.0, 1.0, "item"]
+	return [item[0], 0.0, Quality.choices(key).size() - 1.0, 1.0, "item"]
 
 
 ## What a slider shows: a per-effect row left on "follow the preset" shows the preset's pick.

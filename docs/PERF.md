@@ -244,7 +244,7 @@ On foot nothing got faster: at the seven `--perf-spots` this and the version bef
 The render thread was left off here for its errors and slow frames; the next section has both causes.
 
 ## The render thread, 2026-12-27 (RX 6800 XT, Ryzen 5800X, 1920x1080, High)
-**On for everyone since 2026-12-30: it no longer stutters on the RTX 4080 SUPER, see the last section.** Before that: **off since later that day (Kevin): it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
+**Off, and it must stay off: it can freeze the game for good (2026-12-30, last section).** It was first turned off later that day (Kevin): **it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
 loading: 246 and 264 with it, 73 and 73 without. Probably `snow_trails.gd` `_gather_one` (off the main thread since 2026-12-28, `_gather_some`), which read one mesh from the renderer each frame until the ground is in (rule 4 below); the shops' `_build_sign` and
 `Hands.clone_item` do it too as the town is built. Once that was over it ran at 6-7 ms with it. One session on that card also logged 19,763 `uniform_set is null` errors (explained since: the town's waterfall spray, next section).
 Move those reads off the main thread before turning it on again, and measure on both cards.
@@ -302,7 +302,7 @@ yard 12.3 / 8.1, woods 14.2 / 8.9; the first minute of a new game, train and tax
 
 driver/threads/thread_model=2
 ```
-(It is on in the project since 2026-12-30; to turn it off on one PC, write 1 there.) It stayed off until it was measured again on the RTX 4080 SUPER, where it stuttered on 2026-12-27. Here it did not: fewer slow frames in every run, before the snow's reads were moved too, so that move is not proven to be the cure there.
+It stays off for everyone (last section: it can freeze the game). On the RTX 4080 SUPER it stuttered on 2026-12-27. Here it did not: fewer slow frames in every run, before the snow's reads were moved too, so that move is not proven to be the cure there.
 
 **What was fixed besides:**
 1. **`uniform_set is null`, six errors a frame wherever the town shows** (BUGS.md, main menu): the town's waterfall spray drew from freed buffers. About 9,500 in one drive, 60,000 in a town run, none now. They cost
@@ -371,17 +371,19 @@ It was up to 7.9 GB on 2026-12-23. The clay maps are 5.5 of the 7.2 GB of compre
 lettering (price cards) goes soft. Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
 
 ## No stutter on the way into town, 2026-12-30 (RTX 4080 SUPER, Ryzen 7 7800X3D, 2560x1440, High, vsync off, no cap)
-The drive from a third of the way to the town's sign (road 0.35 to 0.97), two runs after every fix, render thread on:
+The drive from a third of the way to the town's sign (road 0.35 to 0.97), two runs each after every fix:
 
-| | At the start | Now |
-|---|---|---|
-| worst frame | 160 ms | 16.5, 16.2 ms |
-| frames over 16.7 ms | many | 0, 0 |
-| 99% of frames under | | 14.1, 14.2 ms |
-| mean | | 9.1, 9.2 ms |
+| | At the start | Now (as it ships) | With the render thread |
+|---|---|---|---|
+| worst frame | 160 ms | 34.1, 32.8 ms | 16.5, 16.2 ms |
+| frames over 16.7 ms | many | 125, 159 | 0, 0 |
+| frames over 20 ms | many | 35, 55 | 0, 0 |
 
-The road runs at 7.8 to 8 ms (over 120 fps), the last stretch and the town at 10 to 11 (90 to 100 fps). There it is the graphics card: 10.3 ms, about a third of it the 4x MSAA over a dense town.
-Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in every town building (0 to 0.5 ms). What would do it is a lower Resolution setting, or DLSS (waits until Kevin says).
+**The render thread freezes the game, so it is off.** `--road --cockpit-shots` stopped for good in 3 of about 75 starts with `driver/threads/thread_model=2`, each time while the town was loading and `static_batch.gd` was merging the inn. Main and render thread both stand still, and the render thread no longer answers `call_on_render_thread`. With it off: 14 of 14 fine. The exact cause inside Godot is not known.
+Not the cause by themselves: 105,000 model loads on many threads, or merging on the render thread. The town's scenes with their scripts, loaded again and again on many threads, lock up with either setting. Before trying it again, run that start 100 times.
+
+The road runs at 9 to 11 ms (90 to 110 fps), the way into town at 12 to 15. The graphics card needs 10.3 ms there, about a third of it the 4x MSAA over a dense town.
+Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in every town building (0 to 0.5 ms). Upscaling takes 1.5 to 2 ms off the graphics card there (below); the rest is the processor preparing 1,300 to 1,400 draws, so merging the town's meshes comes next.
 
 **What the stutters were,** worst first, and the rule each leaves:
 1. The fairground's people were built on two threads at once as you came near. `Guest.make_ahead` and `fair_people.gd` build one at a time long before, with a rest after each.
@@ -395,3 +397,12 @@ Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in eve
 
 **Measuring:** `QA_PACE=15` (printing every 2 s is itself a slow frame), `QA_HITCH_MS=1` logs every frame. `QA_DRAWN=1` adds the graphics time, only with `--render-thread safe`. `-- --road` starts in a cold car while the world still loads, so the first third of that drive says nothing;
 `-- --title --check --hitch-log --drive` goes the player's way: title, train, inn, wagon, town.
+
+## Upscaling: FSR and DLSS, 2026-12-30 (RTX 4080 SUPER, 2560x1440, High)
+Standing in town at 5 PM, three runs of `--inn --qa-town x --perf-town --qa-presets` (`QA_PRESET_PICS=<dir>` saves a picture of each). The graphics card's own time, ms:
+
+| Off | FSR | DLSS |
+|---|---|---|
+| 8.4, 8.1, 7.5 | 6.3, 6.0, 5.8 | 6.8, 6.4 |
+
+The whole frame varied more between runs than between the three (9.3 to 11.8 ms): the processor sets it. DLSS costs a little more than FSR and looks better: FSR makes falling snowflakes rough.
