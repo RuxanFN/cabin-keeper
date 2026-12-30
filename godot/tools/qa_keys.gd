@@ -162,7 +162,7 @@ func go() -> void:
 	await _t("drive", car.seat, func():
 		if car.driving:
 			car.get_out()
-			await _w(1.5)
+			await _w(4.0)
 		n["carDoor"] = "fine", func(): return true, 0.3, func(): return car.driving)
 	await _w(2.0)
 	await _snap("p_getout")

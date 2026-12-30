@@ -21,7 +21,7 @@ const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["W", "forward"], ["A", "left"], ["S", "back"], ["D", "right"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
 	["Game", [["J", "notebook"], ["M", "map"], ["B", "shop"], ["P", "photo mode"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]],
-	["Driving", [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z", "signal left"], ["C", "signal right"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]]]
+	["Driving", [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z", "signal left"], ["C", "signal right"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"], ["G", "window"]]]]
 const KEYS_AT := {"Driving": "car"}   ## where a group's controller buttons are looked up (Keys.PAD), walking if not here
 
 var tab := "audio"

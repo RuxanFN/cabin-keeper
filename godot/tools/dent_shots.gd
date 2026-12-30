@@ -74,7 +74,7 @@ func _ready() -> void:
 	(await _grab()).save_png(dir.path_join("dent_fallen.png"))
 	var door: Node3D = car.get_node("Model").find_child("DoorL")
 	var shut := door.rotation.y
-	door.rotation.y = car.DOOR_OPEN
+	door.rotation.y = CarClimb.OPEN
 	cam.look_at_from_position(car.to_global(Vector3(-3.0, 1.4, -1.2)), car.to_global(Vector3(-0.7, 0.8, 0.2)))
 	(await _grab()).save_png(dir.path_join("dent_door.png"))
 	door.rotation.y = shut

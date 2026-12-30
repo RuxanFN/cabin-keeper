@@ -17,7 +17,8 @@ static func run(world: World, player: CharacterBody3D) -> String:
 		while car._blend:
 			await tree.process_frame
 		car.get_out()
-		await tree.create_timer(1.0).timeout
+		while car._blend:
+			await tree.process_frame
 	car._put(car_was)
 	player.global_transform = was
 	player.velocity = Vector3.ZERO
@@ -117,7 +118,8 @@ static func _driving(world: World, p: CharacterBody3D) -> String:
 	p.global_position = car.to_global(Vector3(-1.6, 0.2, 0.5))
 	await tree.create_timer(1.5).timeout
 	car.interact(p)
-	await tree.create_timer(1.5).timeout
+	while car._blend:
+		await tree.process_frame
 	car._engine_on = 1.0
 	Input.action_press("forward")
 	await tree.create_timer(4.0).timeout

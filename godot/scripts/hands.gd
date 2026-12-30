@@ -101,9 +101,27 @@ var _look := Basis()     ## that turn: view space of the body's shoulder (ARM_SH
 
 
 ## The mitten arms are drawn in their own layer, so a disabled player (driving) has to hide them explicitly.
-func set_shown(on: bool) -> void:
-	if _layer:
+## `ease`: they sink out of the picture, or come up into it, instead.
+func set_shown(on: bool, ease := false) -> void:
+	if _layer == null:
+		return
+	if _sink:
+		_sink.kill()
+	var low := Vector2(0.0, get_viewport().get_visible_rect().size.y * 0.6)
+	if not ease:
 		_layer.visible = on
+		_layer.offset = Vector2.ZERO
+		return
+	if on:
+		_layer.offset = low
+		_layer.visible = true
+	_sink = get_tree().create_tween()   # the keeper's own time stands still in the car
+	_sink.tween_property(_layer, "offset", Vector2.ZERO if on else low, 0.3 if on else 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if on else Tween.EASE_IN)
+	if not on:
+		_sink.tween_callback(func(): set_shown(false))
+
+
+var _sink: Tween
 
 
 func _ready() -> void:

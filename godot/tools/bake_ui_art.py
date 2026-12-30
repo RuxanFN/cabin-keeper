@@ -332,6 +332,9 @@ def song_record(turns=8, d=17):
     return a
 BELL = ["....#....", "...#f#...", "..#Ggo#..", ".#Gyggo#.", ".#Gyggo#.", ".#Ggggo#.", "#GggggoO#", "#########", "...#o#..."]   # the plain hand-bell shape: a sleigh bell this small reads as a purse
 # the controller's buttons for the key caps (Keys.button_art): round, a letter or a PlayStation shape on dark plastic
+HALF_MOON = [".......#####.......", ".....##DDDDD##.....", "...##DDDDDDDry##...", "..##DDNNDDDrryy##..", "..#DDDNNDDDryyyy#..", ".#DDDDDDDDrrykkyy#.", ".#DDDDDDDDryykkky#.", "#DDDNDDDDrryyyyyyy#", "#DDDDDDDDryyyyyyyy#",
+    "#DDDDDDDrryyyyykyy#", "#DDDDDDDrykkyyyyyy#", "#DDDNNDDrykkkyyyyr#", ".#DDNDDrryykkyyyr#.", ".#DDDDDryyyyyyyyr#.", "..#DDDDryyykyyyr#..", "..##DDrryyyyyrr##..", "...##Dryyyyrr##....", ".....##rrrr##......", ".......####........"]   # beside "Go to bed?", its other half in the dark
+MOONLIT = {"#": "#14152A", "D": "#343A5E", "N": "#2A2F4F", "y": "#FFF1DC", "r": "#E6CFA6", "k": "#D3B88E"}
 SHAPES = {"a": [".##.", "#..#", "####", "#..#", "#..#"], "b": ["###.", "#..#", "###.", "#..#", "###."], "x": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], "y": ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
     "cross": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], "circle": [".###.", "#...#", "#...#", "#...#", ".###."], "square": ["#####", "#...#", "#...#", "#...#", "#####"],
     "triangle": ["...#...", "..#.#..", "..#.#..", ".#...#.", "#######"], "start": ["#####", ".....", "#####", ".....", "#####"], "back": ["####..", "#..#..", "#.####", "####.#", "..#..#", "..####"]}
@@ -418,6 +421,6 @@ if __name__ == "__main__":
     for n, k in {"cross": "b", "circle": "F", "square": "P", "triangle": "E", "start": "y", "back": "y"}.items(): pad_round(n, "n", "D", "x", k).save("pad_" + n)
     for n in ["up", "down", "left", "right"]: pad_cross_way(n).save("pad_" + n)
     for n in "lr": pad_stick(n).save(f"pad_{n}s")
-    key().save("key"); tint(tag(), SAGE).save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
+    key().save("key"); tint(tag(), SAGE).save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); tint(Art(19, 19).map(0, 0, HALF_MOON), MOONLIT).save("half_moon"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
     Art(28, 16).map(0, 0, ENGINE).save("rail_engine"); Art(21, 14).map(0, 0, HALT).save("rail_halt")
     for n, d in enumerate(DRIVER): Art(5, 5).map(0, 0, d).save(f"rail_driver_{n}")

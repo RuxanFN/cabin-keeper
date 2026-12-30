@@ -107,7 +107,7 @@ func _go() -> void:
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
 	GameState.g["carView"] = "chase"
 	car.interact(_p)
-	await _wait(3.5)
+	await _wait(5.0)
 	await _snap("car_chase")
 	var seat := Vector3(-0.36, 1.05, 0.2)
 	for v in [["side", Vector3(-2.3, 1.45, 0.2)], ["front", Vector3(-1.3, 1.6, -2.2)], ["window", Vector3(-1.15, 1.35, -0.15)], ["passenger", Vector3(0.5, 1.2, 0.0)]]:
