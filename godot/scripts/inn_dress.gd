@@ -114,7 +114,6 @@ const HEAD_AT := {"w200": 0.19, "w130": 0.065, "w100": 0.065}   ## the lintel's 
 const WOODPILE_AT := Vector3(-3.78, 0, 4.0)   ## its open side faces +x, along the porch
 const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile of them show
 const STRING_COLS := [0xFFB347, 0xFFC66E, 0xFFA840]   ## all warm in the room (Kevin, 2026-12-28: "coziness first")
-const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
 
 var inn: Node3D
 var model: Node3D
@@ -637,6 +636,7 @@ func _emissive(c: int) -> StandardMaterial3D:
 	return m
 
 
+## In the room and out in the yard, all warm. The coloured ones on the porch and the roof's edges came down (Kevin, 2026-12-29).
 func _string_lights() -> void:
 	var root := Node3D.new()
 	root.name = "StringLights"
@@ -644,40 +644,19 @@ func _string_lights() -> void:
 	var wire := _std(Color("1E2A1E"))
 	var sock := _std(Color("1E2A1E"))
 	var bulb_in := _bulb_mesh(0.75)
-	var bulb_out := _bulb_mesh(1.0)
 	var mats_in := STRING_COLS.map(func(c): return _emissive(c))
-	var mats_out := CABIN_COLS.map(func(c): return _emissive(c))
 	# across the room under the ceiling, front and back
 	for z in [-2.85, 2.85]:
 		var pts: Array[Vector3] = []
 		for i in 27:
 			var t := i / 26.0
 			pts.append(Vector3(-3.85 + t * 7.7, 2.65 - sin(t * PI) * 0.32, z))
-		_strand(root, pts, bulb_in, mats_in, 0.75, wire, sock, false)
-	# along the porch's beams: scallops between hooks
-	var porch: Array[Vector3] = []
-	for i in 49:
-		var t := i / 48.0
-		porch.append(Vector3(-4.4 + t * 8.8, 2.36 - sin(fmod(t * 12.0, 1.0) * PI) * 0.13, 5.15))
-	for k in 12:   # each scallop swings from its own two hooks
-		var hooks := Node3D.new()
-		hooks.name = "Scallop%d" % k
-		hooks.position = Vector3(-4.4 + (k + 0.5) * 8.8 / 12.0, 2.36, 5.15)
-		root.add_child(hooks)
-		var arc: Array[Vector3] = []
-		for i in 5:
-			arc.append(porch[k * 4 + i] - hooks.position)
-		_strand(hooks, arc, bulb_out, mats_out, 1.0, wire, sock, true, k * 4)
-		_one_mesh(hooks)
-		Swing.hang(hooks, {"length": 0.12, "damp": 1.2, "air": 0.35, "most": 0.7, "axis": Vector3.RIGHT})
-	# gable rakes up to the ridge and back down
-	var rise := 1.55 * 3.75 / 3.3
-	for sx in [-1, 1]:
-		var rake: Array[Vector3] = []
-		for i in 29:
-			var z := -3.75 + i / 28.0 * 3.75 * 2.0
-			rake.append(Vector3(sx * 4.62, 4.35 + 0.02 - absf(z) * rise / 3.75 - 0.06, z))
-		_strand(root, rake, bulb_out, mats_out, 1.0, wire, sock, true)
+		_strand(root, pts, bulb_in, mats_in, 0.75, wire, sock)
+	# out in the yard, all of it warm and one mesh
+	var bulb_out := _bulb_mesh(1.0)
+	var yard := Node3D.new()
+	yard.position.y = -0.05   # the bulbs hang under their wire
+	root.add_child(yard)
 	# round the fire out back: from the cabin's corner over the three poles and home again, all warm
 	var hang := [Vector3(4.3, 2.42, -3.45)]
 	for p: Vector3 in OutsideProps.POLES:
@@ -691,23 +670,21 @@ func _string_lights() -> void:
 		for i in n + 1:
 			var t := float(i) / n
 			pts.append(a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.26, 0))
-		_strand(root, pts, bulb_out, mats_in, 1.0, wire, sock, true)
+		_strand(yard, pts, bulb_out, mats_in, 1.0, wire, sock)
 	# over the path: from the porch beam to the arch, one along each side
-	var warm := Node3D.new()   # all of these as one mesh
-	root.add_child(warm)
 	for x in [[1.35, 1.62], [3.57, 3.30]]:
-		_strand(warm, _sag(Vector3(x[0], 2.42, 5.2), Vector3(x[1], 2.28, 10.85), 0.3), bulb_out, mats_in, 1.0, wire, sock, true)
+		_strand(yard, _sag(Vector3(x[0], 2.42, 5.2), Vector3(x[1], 2.28, 10.85), 0.3), bulb_out, mats_in, 1.0, wire, sock)
 	# under the swing's eaves
 	for dz in [-0.80, 0.80]:
-		_strand(warm, _sag(OutsideProps.SWING + Vector3(-1.25, 2.03, dz), OutsideProps.SWING + Vector3(1.25, 2.03, dz), 0.10), bulb_out, mats_in, 1.0, wire, sock, true)
+		_strand(yard, _sag(OutsideProps.SWING + Vector3(-1.25, 2.03, dz), OutsideProps.SWING + Vector3(1.25, 2.03, dz), 0.10), bulb_out, mats_in, 1.0, wire, sock)
 	# wound round the garland on the front fence, clear of the gate
 	for r in [[-8.1, 1.5], [3.4, 8.1]]:
 		var pts: Array[Vector3] = []
 		for i in roundi((r[1] - r[0]) / 0.2) + 1:
 			var a := i * 1.35
 			pts.append(Vector3(r[0] + i * 0.2, 0.72 + sin(a) * 0.10, YardFence.FZ1 + cos(a) * 0.15))
-		_strand(warm, pts, bulb_out, mats_in, 0.9, wire, sock, true)
-	_one_mesh(warm)
+		_strand(yard, pts, bulb_out, mats_in, 0.9, wire, sock)
+	_one_mesh(yard)
 
 
 func _sag(a: Vector3, b: Vector3, deep: float) -> Array[Vector3]:
@@ -718,11 +695,9 @@ func _sag(a: Vector3, b: Vector3, deep: float) -> Array[Vector3]:
 	return pts
 
 
-func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: float, wire: Material, sock: Material, with_wire: bool, first := 0) -> void:
+func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: float, wire: Material, sock: Material) -> void:
 	for i in pts.size():
-		if first > 0 and i == 0:
-			continue   # the last scallop's bulb hangs on this hook
-		var p := pts[i] + Vector3(0, 0.03 - (0.05 if with_wire else 0.0), 0)
+		var p := pts[i] + Vector3(0, 0.03, 0)
 		var s := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = 0.009 * sc
@@ -736,13 +711,13 @@ func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: flo
 		root.add_child(s)
 		var b := MeshInstance3D.new()
 		b.mesh = bulb
-		b.material_override = mats[(first + i) % mats.size()]
+		b.material_override = mats[i % mats.size()]
 		b.position = p - Vector3(0, 0.016 * sc, 0)
 		b.rotation.z = (_rng.randf() - 0.5) * 0.25
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(b)
 		if i > 0:
-			var a := pts[i - 1] + Vector3(0, 0.03 - (0.05 if with_wire else 0.0), 0)
+			var a := pts[i - 1] + Vector3(0, 0.03, 0)
 			var d := p - a
 			var w := MeshInstance3D.new()
 			var wc := CylinderMesh.new()
@@ -758,7 +733,7 @@ func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: flo
 			root.add_child(w)
 
 
-## A strand that moves can't go in StaticBatch: its bulbs, sockets and wires as one mesh, a surface per material.
+## A strand's bulbs, sockets and wires as one mesh, a surface per material.
 func _one_mesh(n: Node3D) -> void:
 	var by := {}
 	for m: MeshInstance3D in n.get_children():
