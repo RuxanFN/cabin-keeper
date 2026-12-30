@@ -739,7 +739,7 @@ func _snap(nm: String) -> void:
 	print("saved ", nm)
 
 
-## Into the car and out again from the driver's side, as a player would (E), then the same by night. `--from x,z` (car space) stands you somewhere else.
+## Into the car and out again from the driver's side, as a player would (E), then the same by night. `--from x,z` (car space) stands you somewhere else; `--open`: with the window left down.
 func _car_film() -> void:
 	var args := OS.get_cmdline_user_args()
 	for j in Wake.JOBS:
@@ -753,6 +753,10 @@ func _car_film() -> void:
 		NightClock.hold = hour
 		var at := inn.to_local(car.to_global(Vector3(from.x, 0.15, from.y)))
 		await stand(at, inn.to_local(car.to_global(Vector3(-0.9, 1.3, 0.2))), 1.0)
+		if "--open" in args:
+			car.window.want = true
+			car.window.down = 1.0
+			await wait(0.2)
 		_n = 0
 		_rec = "" if "--window" in args else "car_%d_in_" % hour
 		car.interact(player)
@@ -790,10 +794,19 @@ func _car_film() -> void:
 		await wait(1.0)
 
 
-## Turning in for the night, up to the yard.
+## Turning in for the night, up to the yard. `--with-cat`: Biscuit is asleep on the bed.
 func _bed_film() -> void:
 	var a := await _night(2)
 	await stand(Vector3(1.9, 0.05, 0.9), Vector3(3.3, 0.6, 0.3), 1.0)
+	if "--with-cat" in OS.get_cmdline_user_args():
+		var c := get_tree().get_first_node_in_group("cat") as Cat
+		var s: Dictionary = c.spots().bed
+		c.place_cat()
+		c.spot = "bed"
+		c.position = s.p
+		c.face = s.face
+		c.rotation.y = c.face
+		await wait(0.5)
 	_rec = "bed_"
 	a[0].end_night(true)
 	await wait(0.2)

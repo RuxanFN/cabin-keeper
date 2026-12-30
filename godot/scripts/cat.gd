@@ -532,10 +532,10 @@ func make_room() -> void:
 		return
 	path = []
 	following = false
-	dyn = {}
+	dyn = {"pose": "sleep", "face": 2.3, "timer": 60.0}   # curled up as she lands: the rest of her stands still for the cinematic
 	act = ""
 	spot = "bed"
-	hop = {"from": position, "to": Vector3(3.68, .68, 1.2), "t": 0.0, "prep": .26, "air": .42, "arc": .2}
+	hop = {"from": position, "to": Vector3(3.66, .68, 1.08), "t": 0.0, "prep": .26, "air": .42, "arc": .2}
 
 
 ## 2.0 (porch_snow.gd's ALL CLEAR): she pads to the mat by the door and sits looking out at the clean porch.
