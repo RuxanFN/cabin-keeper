@@ -170,7 +170,7 @@ static func _shape(m: Mesh, kind: String) -> Shape3D:
 	return s
 
 
-## Behind the loading screen (loading_screen.gd): the physics sorts a baked trimesh's triangles once, on the main thread (1.1 s for them all), and keeps
+## Behind the splash (splash.gd): the physics sorts a baked trimesh's triangles once, on the main thread (1.1 s for them all), and keeps
 ## the result as long as any body has the shape. So each gets a body in a space of its own, where nothing happens, and goes into the
 ## game later at no cost, whole. One a call; true when there are none left.
 static func presort() -> bool:
