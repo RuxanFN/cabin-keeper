@@ -99,7 +99,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["handsFree"] = false
 	await get_tree().process_frame
 	o = _offer(player, hearth)
-	if o[0] != "E: add firewood":
+	if o[0] != "E: feed the fire":
 		return "hearth prompt holding wood was '%s'" % o[0]
 	o[1].interact(player)
 	var until := Time.get_ticks_msec() + 8000
