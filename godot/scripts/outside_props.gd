@@ -2,32 +2,43 @@ class_name OutsideProps
 extends Node3D
 ## 1.0's "The outside of the cabin" (OUT, placeProp): free scenery in clay: clay_porch.glb and clay_stones.glb
 ## (build_clay_outside.py). The porch rocker, boot mat,
-## porch icicles and wind chimes, shrubs hugging the cabin walls, boulders at the feet of trees, the signpost, dry grass tufts
-## and fallen branches. Spots are the 1.0 ones; `half` is the collider half size (0: out past the fence, nothing to bump).
+## porch icicles and wind chimes, planters by the door, the arch over the gate, the bench, armchairs and light poles round the fire, the swing, the little pine and the lanterns down the path; past the
+## fence boulders, shrubs, dry grass tufts and fallen branches. Spots are the 1.0 ones; `half` is the collider half size (0: out past the fence, nothing to bump).
 ## Add under the Inn node. The chimes swing in `Snowfall.wind` (Swing) and ring.
 
-const LIBS := [preload("res://assets/models/clay_porch.glb"), preload("res://assets/models/clay_stones.glb")]
+const LIBS := [preload("res://assets/models/clay_porch.glb"), preload("res://assets/models/clay_stones.glb"), preload("res://assets/models/clay_garden.glb"), preload("res://assets/models/clay_nook.glb")]
+## the string lights round the fire hang from these three and the cabin's back corner (InnDress._string_lights)
+const POLES := [Vector3(7.75, 0, -4.0), Vector3(7.75, 0, -7.9), Vector3(3.95, 0, -7.3)]
+const FIR := Vector3(5.45, 0, 5.3)   ## the little pine right of the porch
+const FIR_S := 0.5
+const SWING := Vector3(-2.35, 0, 9.55)   ## the roofed swing, looking at the cabin
+const LANTERNS := [Vector2(1.2, 10.0), Vector2(3.72, 10.0), Vector2(1.2, 8.2), Vector2(3.72, 8.55), Vector2(1.2, 5.6), Vector2(3.72, 5.6)]   ## down both sides of the path
+## where you can sit out: [feet, the way you look, eye height]
+const SEATS := [[Vector3(-2.35, 0, 9.5), Vector3(0.45, 0, -1), 1.22], [Vector3(4.72, 0, -4.42), Vector3(1.18, 0, -1.48), 1.08],
+	[Vector3(4.72, 0, -7.38), Vector3(1.18, 0, 1.48), 1.08], [Vector3(7.5, 0, -5.7), Vector3(-1, 0, -0.1), 1.17]]
+## the warm light the strings throw on the snow, on the mains like them: [where, reach, strength]
+const GLOWS := [[Vector3(6.0, 2.0, -5.9), 7.0, 3.6], [Vector3(2.46, 2.3, 8.2), 6.0, 2.2], [Vector3(-4.6, 1.2, 10.4), 4.5, 1.3], [Vector3(6.2, 1.2, 10.4), 4.5, 1.3]]
 ## [prop, x, z, turn, scale, collider half-size]
 const SPOTS := [
-	["Prop_shrub", 5.15, 2.55, 2, .9, .4], ["Prop_shrub", 5.15, -2.55, .6, .95, .4], ["Prop_shrub", -5.15, -2.55, 1.3, .95, .4],
-	["Prop_shrub", -3.3, -4.7, 2.6, .8, .35], ["Prop_shrub", 3.3, -4.7, 4.1, .8, .35],
-	["Prop_boulder1", 6.0, 10.25, 4, 1, .5], ["Prop_boulder2", -2.1, 10.5, 1.2, 1.1, .4], ["Prop_boulder3", -6.5, -10.2, 2.1, .85, .65],
-	["Prop_boulder2", 7.6, -5.0, .4, .9, .35], ["Prop_boulder1", -11.5, 3.5, 2.2, 1.4, 0], ["Prop_boulder3", 11.8, -2.5, .4, 1.3, 0],
+	# inside the fence, few things and each with a reason (Kevin, 2026-12-29: "more cozy and cute ... less cluttered"); no filler
+	["Prop_shrub", 5.0, -3.2, 4.1, .8, .4], ["Prop_shrub", -5.0, -3.2, 2.6, .8, .4],   # one at each back corner of the cabin
+	["Prop_bench", 7.55, -5.9, -PI / 2, 1, 0], ["Prop_lightpole", 7.75, -4.0, 0, 1, .08], ["Prop_lightpole", 7.75, -7.9, .5, 1, .08], ["Prop_lightpole", 3.95, -7.3, 1.1, 1, .08],
+	["Prop_patio", 5.9, -5.9, 0, 1, 0], ["Prop_firechair", 4.72, -4.42, 2.47, 1, .36], ["Prop_firechair", 4.72, -7.38, .67, 1, .36], ["Prop_sidetable", 6.75, -4.25, .5, 1, .27],
+	# out past it
+	["Prop_boulder1", -11.5, 3.5, 2.2, 1.4, 0], ["Prop_boulder3", 11.8, -2.5, .4, 1.3, 0],
 	["Prop_boulder1", 10.2, 9.5, 5, 1.1, 0], ["Prop_boulder2", -10.5, -6.5, 1, 1.5, 0], ["Prop_boulder1", 9.8, -9, 3, 1.5, 0],
-	["Prop_shrub", -9.5, 6, 2.5, 1.2, 0], ["Prop_shrub", 9.4, 4.5, 4, 1.2, 0], ["Prop_signpost", -7.7, -3.4, .15, 1, .15]]
+	["Prop_shrub", -9.5, 6, 2.5, 1.2, 0], ["Prop_shrub", 9.4, 4.5, 4, 1.2, 0]]
 ## [prop, x, z, turn]: scaled .9 + a per-spot jitter, as 1.0 does
 const TUFTS := [
-	["Prop_grassA", 6.8, 9.8, .3], ["Prop_grassB", 6.6, 6.2, 1.1], ["Prop_grassA", -6.6, 5.8, 2.2], ["Prop_grassB", 7.2, 1.5, .7], ["Prop_grassA", -7.2, 1.0, 1.9],
-	["Prop_grassB", 6.7, -3.2, 2.8], ["Prop_grassA", -6.8, -4.6, .4], ["Prop_grassB", 5.6, -11.6, 1.5], ["Prop_grassA", 4.4, 9.9, 2.6], ["Prop_grassB", -4.2, 10.1, .2],
-	["Prop_grassB", .9, 9.1, 1.3], ["Prop_grassA", -1.0, 7.4, 3.0], ["Prop_grassB", -3.4, 8.6, 2.0], ["Prop_grassA", 5.8, 4.0, .9], ["Prop_grassB", -5.9, 3.2, 1.7], ["Prop_grassA", -7.3, -2.0, 2.4],
 	["Prop_grassA", -10.8, 3.0, 1], ["Prop_grassB", 11.2, -1.8, 2], ["Prop_grassA", 9.6, 8.8, .5], ["Prop_grassB", -9.9, -5.8, 2.9], ["Prop_grassA", 10.4, -8.4, 1.4],
-	["Prop_branch", 6.9, 7.8, 1.2], ["Prop_branch", -6.2, -6.2, 2.6], ["Prop_branch", -9.6, 6.8, .4], ["Prop_branch", 9.9, 3.2, 2.1]]
+	["Prop_branch", -9.6, 6.8, .4], ["Prop_branch", 9.9, 3.2, 2.1]]
 
 var rocker: Node3D
 var chimes: Node3D
+var glows: Array[OmniLight3D] = []
+var _stand_at := Vector3.ZERO   ## where the keeper stood before sitting
 var _ring := 8.0   ## s of a 1 m/s wind till the chimes sound again
 var placed := {}   ## every prop by name for the check
-var _under_sauna: Array[Node3D] = []   ## 1.0 SAUNA.clutter: grass and branches under its floor, hidden once it is built
 
 
 func _ready() -> void:
@@ -43,6 +54,33 @@ func _ready() -> void:
 	put("Prop_doghouse", 6.3, 0.6, -0.35)   # 2.0 only: a doghouse by the east wall, its door turned toward the front yard
 	_box(5.8, 6.8, 0.1, 1.1)
 	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
+	_arch()
+	for x in [1.1, 3.6]:   # a planter each side of the door, on the porch
+		put("Prop_planter", x, 3.48, x, 0.92, .07)
+		_box(x - .22, x + .22, 3.26, 3.7)
+	_box(7.27, 7.95, -6.6, -5.2)   # the bench
+	for g in GLOWS:
+		var o := OmniLight3D.new()
+		o.light_color = Color("FFB866")
+		o.omni_range = g[1]
+		o.omni_attenuation = 1.3
+		o.position = g[0]
+		Hands.lamp_light(o)
+		add_child(o)
+		glows.append(o)
+	_swing_seat()
+	_fir()
+	for p: Vector2 in LANTERNS:
+		var post := put("Prop_pathlantern", p.x, p.y, 0.0 if p.x < 2.46 else PI)   # the crook reaches over the path's edge
+		_lantern(post.find_child("PathLantern", true, false), 0.8, 4.2, 1.3)
+	for s in SEATS:
+		var u := Usable.new()
+		u.position = s[0] + Vector3(0, 0.45, 0)
+		u.radius = 1.7
+		u.pick_radius = 0.55
+		u.label = func(): return "E: get up" if _sitting() else "E: sit down"
+		u.used.connect(_sit.bind(s))
+		add_child(u)
 	for s in SPOTS:
 		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:
 			continue   # 2.0 only: the wagon's bay at the front
@@ -51,6 +89,79 @@ func _ready() -> void:
 			_box(s[1] - s[5], s[1] + s[5], s[2] - s[5], s[2] + s[5])
 	for s in TUFTS:
 		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
+
+
+## The roofed arch over the gate, and a lit lantern under its gable. No collider, like the fence.
+func _arch() -> void:
+	var arch := put("Prop_gatearch", 2.46, YardFence.FZ1)
+	_lantern(arch.find_child("ArchLantern", true, false), 1.1, 6.0, 1.8)
+
+
+## A lit lantern hung from `hook`: its glass at `glow`, the light it throws `reach` m far.
+func _lantern(hook: Node3D, glow: float, reach: float, energy: float) -> void:
+	var l := Hands.clone_item("Item_lantern")
+	l.position.y = -0.29
+	hook.add_child(l)
+	Hands.glow_lantern(l, glow)
+	var light := OmniLight3D.new()
+	light.light_color = Color("FFB15A")
+	light.omni_range = reach
+	light.omni_attenuation = 2.0
+	light.light_energy = energy * NightSky.I2E
+	light.position.y = -0.18
+	Hands.lamp_light(light)
+	light.set_meta("flicker", light.light_energy)
+	light.add_to_group("flicker_light")
+	hook.add_child(light)
+	Swing.hang(hook, {"length": 0.24, "damp": 0.5, "air": 0.22, "free": 0.3})
+
+
+## The seat swings to and fro in the wind, on its beam; the frame is what you bump into.
+func _swing_seat() -> void:
+	var s := put("Prop_swing", SWING.x, SWING.z, PI)
+	Swing.hang(s.find_child("SwingSeat", true, false), {"length": 1.5, "damp": 0.35, "air": 0.05, "most": 0.09, "axis": Vector3.RIGHT})
+	_lantern(s.find_child("SwingLantern", true, false), 0.9, 4.5, 1.5)
+	_box(SWING.x - 1.12, SWING.x + 1.12, SWING.z - .3, SWING.z + .55)
+
+
+## Where the crown of a yard pine goes to be a small pine of its own at FIR: the cut end of its trunk just under the snow.
+static func fir_at() -> Transform3D:
+	var mesh := Felling._part("Tree_yard2Crown") as Mesh
+	var low := mesh.get_aabb().position.y
+	var mid := Vector3.ZERO
+	var n := 0
+	for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if v.y < low + 0.05:
+			mid += v
+			n += 1
+	return Transform3D(Basis.from_scale(Vector3.ONE * FIR_S), FIR - (mid / n + Vector3.UP * 0.1) * FIR_S)
+
+
+## One of the yard's own pines, small, for the lights.
+func _fir() -> void:
+	var g := MeshInstance3D.new()
+	g.name = "SmallPine"
+	g.mesh = Felling._part("Tree_yard2Crown")
+	g.transform = fir_at()
+	g.position.y -= 0.06   # the yard's snow lies there
+	add_child(g)
+	placed["SmallPine"] = g
+	_box(FIR.x - .3, FIR.x + .3, FIR.z - .3, FIR.z + .3)
+
+
+func _sitting() -> bool:
+	var p := get_tree().get_first_node_in_group("player")
+	return p != null and p.seated
+
+
+func _sit(p: Node3D, s: Array) -> void:
+	if p.seated:
+		p.stand(_stand_at)
+		return
+	_stand_at = p.global_position
+	var dir: Vector3 = global_basis * s[1]
+	p.sit(to_global(s[0]), atan2(-dir.x, -dir.z), s[2])
+	Sfx.play("creak_small", p.global_position, 0.5)
 
 
 var _src: Array[Node] = []
@@ -78,9 +189,6 @@ func put(prop: String, x: float, z: float, ry := 0.0, sc := 1.0, y := 0.0) -> No
 	placed[prop + "@%.2f,%.2f" % [x, z]] = n
 	if y == 0.0:
 		settle(n)
-	if prop.begins_with("Prop_grass") or prop.begins_with("Prop_branch"):
-		if absf(x - Sauna.AT.x) < 1.6 and absf(z - Sauna.AT.z) < 2.2:
-			_under_sauna.append(n)
 	return n
 
 
@@ -115,10 +223,9 @@ static func settle(n: Node3D, sink := 0.02) -> void:
 
 
 func _process(dt: float) -> void:
-	if not _under_sauna.is_empty():
-		var hide := GameState.has_up("sauna")
-		for n in _under_sauna:
-			n.visible = not hide
+	var on := NightSky.I2E * (WakeState.power() if NightEvents.power_on() else 0.0)
+	for i in glows.size():
+		glows[i].light_energy = GLOWS[i][2] * on
 	if chimes:
 		var w := Snowfall.wind.length()
 		_ring -= dt * w   # the harder it blows, the sooner they ring again

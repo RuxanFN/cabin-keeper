@@ -1,14 +1,11 @@
 class_name Bonfire
 extends Node3D
-## 1.0's bonfire (Prop_firepit at PIT_AT, `N.pit`): a stone ring with three log seats behind the cabin, always there. E with a
+## 1.0's bonfire (Prop_firepit at PIT_AT, `N.pit`): a stone ring behind the cabin on a floor of flagstones, armchairs and a bench round it (OutsideProps), always there. E with a
 ## piece of firewood lights it; it throws warm light, flames and embers, and keeps the keeper warm within 3.2 m (`near()`).
 ## Add under the Inn node. Warming is read by the fire PR's body temperature through `near()`.
 
 const AT := Vector3(5.9, 0, -5.9)
 const LIB := preload("res://assets/models/clay_stones.glb")
-const CAP := preload("res://assets/models/seat_snow.glb")   ## the night's snow on a seat (blender/build_seat_snow.py)
-const SEAT_TOP := 0.422
-const DUSTING := 0.16   ## of the cap's depth, as the night starts
 
 var light: OmniLight3D
 var flames: GPUParticles3D
@@ -17,7 +14,6 @@ var pops: GPUParticles3D   ## a log crackling: a small burst now and then
 var smoke: ChimneySmoke
 var melt := 0.0   ## how far the snow round it has gone down (snow_core.gdshaderinc `melt_at`), 0..1
 var wet := 0.0    ## and how wet its floor is
-var _caps: Array[Node3D] = []   ## one on each log seat
 var _night := -1
 var _pop := 2.0
 var _t := 0.0
@@ -32,14 +28,6 @@ func _ready() -> void:
 	src.free()
 	m.transform = Transform3D.IDENTITY
 	add_child(m)
-	for i in 3:
-		var cap := CAP.instantiate() as Node3D
-		cap.name = "SeatCap%d" % i
-		var a := deg_to_rad(120.0 + i * 120.0)   # build_clay_outside.py's PitSeat0..2
-		cap.position = Vector3(cos(a) * 1.5, SEAT_TOP, -sin(a) * 1.5)
-		cap.rotation.y = i * 2.3
-		add_child(cap)
-		_caps.append(cap)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -55,7 +43,7 @@ func _ready() -> void:
 	light.position.y = 0.75
 	light.light_energy = 0.0
 	add_child(light)
-	flames = Fx.flames(34, Vector2(0.2, 0.2), 0.85)
+	flames = Fx.flames(46, Vector2(0.3, 0.3), 1.3)
 	flames.position.y = 0.12
 	flames.emitting = false
 	add_child(flames)
@@ -72,7 +60,8 @@ func _ready() -> void:
 	add_child(ground)
 	add_child(pops)
 	smoke = ChimneySmoke.make_puffs(4.5, 5.0, 0.85, 0.55, 0.3)
-	smoke.position.y = 0.95
+	smoke.position.y = 1.35
+	smoke.layers = Hands.LAMP_LAYER   # the string lights' glow hangs in the smoke and burnt it white (OutsideProps.GLOWS)
 	smoke.windy = true
 	smoke.emitting = false
 	add_child(smoke)
@@ -136,16 +125,6 @@ func _melt(dt: float, lit: bool) -> void:
 	melt = move_toward(melt, 1.0 if lit else 0.0, dt / (60.0 if lit else 150.0))
 	wet = move_toward(wet, 1.0 if lit else 0.0, dt / (30.0 if lit else 60.0))
 	RenderingServer.global_shader_parameter_set("snow_fire", Vector4(global_position.x, global_position.z, melt, wet))
-	_snow_seats()
-
-
-## The seats are dusted as the night starts and under a soft cap by its end, unless the fire has melted it.
-func _snow_seats() -> void:
-	var h := lerpf(DUSTING, 1.0, Winter.heap()) * (1.0 - melt)
-	for i in _caps.size():
-		_caps[i].visible = h > 0.02
-		var wide := lerpf(0.84, 1.0, smoothstep(0.0, 0.6, h))
-		_caps[i].scale = Vector3(wide, maxf(h, 0.02) * (1.0 - 0.12 * i), wide)
 
 
 ## `--inn --check`: "" or why.
@@ -163,23 +142,10 @@ func check() -> String:
 	_melt(60.0, true)
 	if melt < 1.0 or wet < 1.0:
 		why = "a minute of fire left the snow at %.2f" % melt
-	if _caps.any(func(c): return c.visible):
-		why = "the seats by the fire keep their snow"
 	GameState.g["night"] = int(night) + 1
 	_melt(0.0, false)
 	if melt > 0.0:
 		why = "a new night still has last night's bowl"
-	var was := [GameState.n.get("time", 0.0), GameState.n.get("event", "")]
-	GameState.n["time"] = 0.0
-	GameState.n["event"] = "blizzard"
-	_snow_seats()
-	var dust := _caps[0].scale.y
-	GameState.n["time"] = GameState.NIGHT_LEN * 0.7
-	_snow_seats()
-	if not _caps[0].visible or dust > 0.2 or _caps[0].scale.y < 0.99:
-		why = "a blizzard took the seats' snow from %.2f to %.2f" % [dust, _caps[0].scale.y]
-	GameState.n["time"] = was[0]
-	GameState.n["event"] = was[1]
 	GameState.g["night"] = night
 	GameState.n["pit"] = pit
 	_night = -1

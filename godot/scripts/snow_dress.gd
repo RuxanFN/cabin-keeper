@@ -357,10 +357,10 @@ func _banks() -> void:
 	await _bank(Vector2(fx, z0 + 0.6), Vector2(fx, z1 - 0.6), 0.35, 1.3, 0.42, fence)     # right run, lee outside
 	await _bank(Vector2(fx - 0.6, z0), Vector2(-fx + 0.6, z0), 0.35, 1.1, 0.38, fence)     # back run, lee inside
 	await _bank(Vector2(1.3, z1), Vector2(-fx + 0.6, z1), 0.35, 1.1, 0.36, fence)          # front run left of the gate, lee outside
-	# the cabin: banked up the side and back walls (never the porch front), the ridge just off the logs
-	await _bank(Vector2(-4.25, 2.9), Vector2(-4.25, -2.9), 0.03, 1.2, 0.5, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
-	await _bank(Vector2(4.25, -2.9), Vector2(4.25, 2.9), 0.03, 1.0, 0.45, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
-	await _bank(Vector2(-3.9, -3.25), Vector2(3.9, -3.25), 0.03, 1.1, 0.48, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
+	# the cabin: banked up the side and back walls (never the porch front), the ridge inside the logs, so they cut it clean (off them it showed a torn edge)
+	await _bank(Vector2(-4.10, 2.9), Vector2(-4.10, -2.9), 0.03, 1.2, 0.5, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
+	await _bank(Vector2(4.10, -2.9), Vector2(4.10, 2.9), 0.03, 1.0, 0.45, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
+	await _bank(Vector2(-3.9, -3.10), Vector2(3.9, -3.10), 0.03, 1.1, 0.48, cabin, 1.0, 2.0, Vector2(-0.35, 0.0))
 	# the boulders: a tail of snow in each one's lee
 	var heap := Drifts.make_geo()
 	for b in Forest.BOULDERS:
@@ -374,21 +374,28 @@ func _banks() -> void:
 
 ## The yard's drift heaps (Drifts) become deep snow too: the ground look, the ground map, a collider to stand on.
 func _deepen_drifts() -> void:
+	var shore := get_parent().get_node_or_null("Pond/Bank") as MeshInstance3D   # the snow round the pond, or its edge shows on the yard's
+	if shore:
+		_deepen(shore, "DeepSnow_shore")
 	var drifts := get_parent().get_node_or_null("Drifts") as Drifts
 	if drifts == null:
 		return
 	var i := 0
 	for mi in drifts.heaps:
-		mi.name = "DeepSnow_heap_%d" % i
-		i += 1
-		mi.material_override = _mat
 		mi.scale.y *= 1.45 * (1.0 + 0.4 * Winter.amount())   # 2.0: rounder hummocks, so the yard rolls
-		Fire.put_on(mi, Fire.SNOW_LAYER)
-		mi.create_trimesh_collision()
-		for c in mi.get_children():
-			c.name = mi.name + "_col"
-		if SnowTrails.inst:
-			SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
+		_deepen(mi, "DeepSnow_heap_%d" % i)
+		i += 1
+
+
+func _deepen(mi: MeshInstance3D, called: String) -> void:
+	mi.name = called
+	mi.material_override = _mat
+	Fire.put_on(mi, Fire.SNOW_LAYER)
+	mi.create_trimesh_collision()
+	for c in mi.get_children():
+		c.name = mi.name + "_col"
+	if SnowTrails.inst:
+		SnowTrails.inst.add_ground(mi, 0, SnowLook.SNOW, false)
 
 
 # ---------------------------------------------------------------- tracks

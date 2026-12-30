@@ -66,8 +66,25 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	ChimneySmoke.chimney(far)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if props.placed.size() < 40 or props.rocker == null or props.chimes == null:
+	if props.placed.size() < 20 or props.rocker == null or props.chimes == null:
 		return "outside props: %d placed" % props.placed.size()
+	for k in props.placed:   # no filler inside the fence
+		var at: Vector3 = props.placed[k].position
+		if (k.begins_with("Prop_grass") or k.begins_with("Prop_branch") or k.begins_with("Prop_boulder")) and absf(at.x) < YardFence.FX and at.z > YardFence.FZ0 and at.z < YardFence.FZ1:
+			return "%s lies about inside the fence" % k
+	for p: Vector3 in OutsideProps.POLES:   # the string lights hang from hooks at these spots
+		if not props.placed.has("Prop_lightpole@%.2f,%.2f" % [p.x, p.z]):
+			return "no light pole at %s" % p
+	var stood := player.global_position
+	for s in OutsideProps.SEATS:   # sit down and get up again, back where you stood
+		props._sit(player, s)
+		if not player.seated or player.global_position.distance_to(props.to_global(s[0])) > 0.05:
+			return "the seat at %s does not take the keeper" % s[0]
+		props._sit(player, s)
+		if player.seated or player.global_position.distance_to(stood) > 0.05:
+			return "getting up from the seat at %s left the keeper at %s" % [s[0], player.global_position]
+	while player.blending():   # the next check aims with this camera
+		await get_tree().process_frame
 	if placed_n < 3 and np.count_of("keeper") <= before_prints:
 		return "no footprints after walking the yard (placed %d)" % placed_n
 	# the woods: 1.0's seed and rules give the same counts every time, and nothing stands in the yard

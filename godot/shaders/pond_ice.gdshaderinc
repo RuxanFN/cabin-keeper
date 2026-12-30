@@ -14,7 +14,11 @@ uniform vec3 uFrom;           // where in the sheet this piece was: it keeps the
 varying float vSide;
 #endif
 
-float iH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float iH(vec2 p) {   // no sin: it came out differently for the same corner in two cells, and the whole sheet was drawn in blocks
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
 float iN(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -22,6 +26,27 @@ float iN(vec2 p) {
 	return mix(mix(iH(i), iH(i + vec2(1.0, 0.0)), f.x), mix(iH(i + vec2(0.0, 1.0)), iH(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 float iF(vec2 p) { return iN(p) * 0.55 + iN(p * 2.1 + 3.7) * 0.3 + iN(p * 4.7 - 1.3) * 0.15; }
+
+// Old frozen seams: x how close to one, 0 on it; y a number of the pan it is in
+vec2 pans(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	float a = 9.0, b = 9.0, id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = vec2(float(x), float(y));
+			float d = length(c + 0.15 + 0.7 * vec2(iH(i + c), iH(i + c + 31.7)) - f);
+			if (d < a) { b = a; a = d; id = iH(i + c + 9.3); } else { b = min(b, d); }
+		}
+	}
+	return vec2(b - a, id);
+}
+// Bubbles frozen in, a ring of light round each
+float bubbles(vec2 p) {
+	vec2 i = floor(p);
+	float r = 0.04 + 0.22 * iH(i + 5.1) * iH(i + 2.7);
+	float d = length(fract(p) - 0.27 - 0.46 * vec2(iH(i), iH(i + 17.0)));
+	return step(0.45, iH(i + 23.0)) * ((1.0 - smoothstep(0.0, 0.05, abs(d - r))) * 0.8 + (1.0 - smoothstep(r - 0.03, r, d))  * 0.35);
+}
 
 // Cracks from the middle, `k` hole radii long: nine crooked ones that fork, and once they are long, broken rings between them. x: the white of them, y: how close by.
 vec2 cracks(vec2 p, float k) {
@@ -74,11 +99,18 @@ void fragment() {
 	powder *= smoothstep(1.25, 1.9, dh);
 	float frost = smoothstep(0.84, 1.0, e + (iN(w * 3.0) - 0.5) * 0.1);
 	float clear = (1.0 - powder) * (1.0 - frost) * smoothstep(0.15, 0.55, iF(w * 0.9 + 9.0));
-	float crk = 1.0 - smoothstep(0.0, 0.035, abs(iF(w * 1.3 + 5.0) - 0.5));
-	crk *= (1.0 - powder) * smoothstep(0.55, 0.8, iN(w * 0.7 + 1.0));
+	vec2 bent = w + (vec2(iF(w * 1.7), iF(w * 1.7 + 21.0)) - 0.5) * 0.45;
+	vec2 pan = pans(bent * 0.62 + 3.0);
+	float crk = (1.0 - smoothstep(0.004, 0.022, pan.x)) + (1.0 - smoothstep(0.0, 0.16, pan.x)) * 0.22;   // the seam, and the milky ice by it
+	crk = max(crk, (1.0 - smoothstep(0.004, 0.03, pans(bent * 1.9 + 8.0).x)) * 0.45 * smoothstep(0.5, 0.7, iN(w * 0.8 + 4.0)));
+	crk *= 1.0 - powder * 0.85;
+	mat2 turn = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80));   // two sizes, askew to each other, so no rows show
+	float bub = max(bubbles(turn * w * 6.0), bubbles(w.yx * 13.0 + 4.0)) * smoothstep(0.52, 0.70, iF(w * 1.1 + 14.0)) * (1.0 - powder) * (1.0 - frost);
 	float slush = smoothstep(1.45, 1.05, dh);
 	vec3 ice = base_col;
-	ice = mix(ice, vec3(0.09, 0.19, 0.26), clear * 0.85);
+	ice *= 0.90 + 0.18 * pan.y;   // every pan froze a little differently
+	ice = mix(ice, vec3(0.055, 0.185, 0.275), clear * 0.85);
+	ice = mix(ice, vec3(0.62, 0.80, 0.90), bub * 0.42);
 	ice = mix(ice, vec3(0.78, 0.87, 0.93), frost * 0.8);
 	ice = mix(ice, vec3(0.9, 0.94, 0.98), crk * 0.55);
 	ice = mix(ice, vec3(0.6, 0.66, 0.72), slush * 0.7);

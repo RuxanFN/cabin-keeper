@@ -203,7 +203,7 @@ func _ready() -> void:
 				["up_feeder.png", Vector3(-0.2, 1.6, 8.8), Vector3(-1.6, 1.2, 6.8), 8.0],
 				["up_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9), 8.3],
 				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(-0.35, 0.5, 6.55), 8.6],
-				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
+				["up_innsign.png", Vector3(1.0, 1.7, 13.4), Vector3(0.2, 1.5, 10.9), 8.9],
 				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],
 			]
 			if "--finishes" not in args:
@@ -256,12 +256,12 @@ func _ready() -> void:
 			["yard_mat.png", Vector3(2.5, 1.6, 5.0), Vector3(2.0, 0.05, 3.5), 8.0],
 			["yard_chimes.png", Vector3(3.0, 1.95, 5.3), Vector3(3.5, 2.22, 4.55), 9.0],
 			["yard_doghouse.png", Vector3(7.4, 1.4, 3.0), Vector3(6.3, 0.5, 0.7), 10.0],
-			["yard_signpost.png", Vector3(-6.3, 1.7, -0.9), Vector3(-7.7, 1.5, -3.4), 11.0],
+			["yard_arch.png", Vector3(0.6, 1.6, 15.2), Vector3(2.0, 1.7, 11.2), 11.0],
 			["yard_path.png", Vector3(3.4, 1.6, 11.0), Vector3(2.3, 0.0, 8.0), 12.0],
-			["yard_boulder.png", Vector3(-3.6, 1.4, 8.6), Vector3(-2.1, 0.2, 10.5), 13.0],
-			["yard_boulders.png", Vector3(-4.4, 1.6, -7.8), Vector3(-6.5, 0.2, -10.2), 14.0],
-			["yard_shrub.png", Vector3(6.9, 1.4, 4.6), Vector3(5.2, 0.4, 2.5), 15.0],
-			["yard_branch.png", Vector3(8.9, 1.2, 2.2), Vector3(9.9, 0.0, 3.2), 16.0],
+			["yard_planters.png", Vector3(2.3, 1.6, 6.3), Vector3(2.35, 0.6, 3.4), 13.0],
+			["yard_bench.png", Vector3(5.6, 1.5, -4.4), Vector3(7.6, 0.5, -5.9), 14.0],
+			["yard_shrub.png", Vector3(5.9, 1.5, -2.0), Vector3(4.9, 0.3, -3.8), 15.0],
+			["yard_lights.png", Vector3(1.9, 1.6, -5.2), Vector3(6.4, 1.5, -5.9), 16.0],
 			["yard_sauna.png", Vector3(-2.9, 1.7, -5.1), Vector3(-6.0, 1.5, -6.2), 17.0],
 			["yard_sauna_side.png", Vector3(-3.6, 1.7, -9.6), Vector3(-6.4, 1.2, -6.4), 18.0],
 			["yard_firepit.png", Vector3(3.6, 1.7, -3.7), Vector3(5.9, 0.3, -5.9), 19.0],
@@ -280,6 +280,40 @@ func _ready() -> void:
 			["yard_firepit_lit.png", Vector3(4.2, 1.5, -4.2), Vector3(5.9, 0.3, -5.9), 28.0],
 		]
 		add_child(ys)
+	if "--yard-views" in args:   # the whole yard inside the fence, from above and at eye level; --hour 13 or --night 21, --event fog, --all-up
+		$Inn/Fire.set_fire(70.0)
+		GameState.g["tutDone"] = true
+		if Wake.inst:
+			Wake.inst._power = 1.0
+		if "--lit" in args:   # the fire pit burning
+			GameState.n["pit"] = true
+		if "--hour" in args:
+			NightClock.hold = float(args[args.find("--hour") + 1])
+		var yv: Node = load("res://tools/shots.gd").new()
+		yv.dir = args[args.find("--yard-views") + 1]
+		yv.shots = [
+			["view_above_front.png", Vector3(0.0, 13.0, 19.0), Vector3(0.0, 0.0, 6.0), 5.0],
+			["view_above_back.png", Vector3(0.0, 13.0, -21.0), Vector3(0.0, 0.0, -7.0), 6.0],
+			["view_gate.png", Vector3(2.5, 1.65, 13.6), Vector3(1.0, 1.1, 4.0), 7.0],
+			["view_from_door.png", Vector3(2.0, 1.75, 4.6), Vector3(0.6, 0.4, 11.0), 8.0],
+			["view_front_left.png", Vector3(1.6, 1.65, 9.6), Vector3(-6.0, 0.4, 6.6), 9.0],
+			["view_front_right.png", Vector3(1.6, 1.65, 9.4), Vector3(7.0, 0.5, 5.0), 10.0],
+			["view_east_side.png", Vector3(6.4, 1.65, 8.6), Vector3(6.0, 0.4, -2.0), 11.0],
+			["view_west_side.png", Vector3(-6.6, 1.65, 8.0), Vector3(-6.2, 0.6, -4.0), 12.0],
+			["view_back_pit.png", Vector3(1.6, 1.65, -5.6), Vector3(6.4, 0.3, -6.6), 13.0],
+			["view_back_pond.png", Vector3(5.6, 1.65, -4.0), Vector3(-2.5, 0.2, -9.5), 14.0],
+			["view_back_corner.png", Vector3(7.2, 1.65, -11.8), Vector3(-1.0, 0.8, -4.0), 15.0],
+			["view_wall_snow.png", Vector3(6.9, 1.5, 3.2), Vector3(4.2, 0.4, -1.0), 16.0],
+			["view_swing.png", Vector3(-1.0, 1.6, 6.6), Vector3(-2.4, 1.1, 9.6), 17.0],
+			["view_on_swing.png", Vector3(-2.35, 1.22, 9.5), Vector3(0.0, 1.35, 4.0), 18.0],
+			["view_nook.png", Vector3(3.5, 1.65, -5.4), Vector3(6.2, 0.35, -5.9), 19.0],
+			["view_table.png", Vector3(5.9, 1.45, -4.7), Vector3(6.8, 0.45, -4.2), 20.0],
+			["view_fir.png", Vector3(4.7, 1.65, 8.4), Vector3(5.5, 1.1, 5.3), 21.0],
+			["view_garland.png", Vector3(-0.2, 1.5, 13.0), Vector3(-1.4, 0.7, 11.2), 22.0],
+			["view_path.png", Vector3(2.45, 1.65, 10.7), Vector3(2.45, 1.0, 4.0), 23.0],
+			["view_chairs_back.png", Vector3(7.0, 1.6, -8.3), Vector3(5.2, 0.4, -5.0), 24.0],
+		]
+		add_child(yv)
 	if "--bits-shots" in args:   # the last cabin pieces in clay (blender/build_clay_cabinbits.py); --hour 13 or --night 21, --all-up for the garland and the plaque
 		$Inn/Fire.set_fire(70.0)
 		GameState.g["tutDone"] = true
