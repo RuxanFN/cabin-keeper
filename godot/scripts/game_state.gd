@@ -37,6 +37,8 @@ var settings_path := dir + "settings.cfg"
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
 var settings := {}
+var _busy_ahead := false
+var ahead := false     ## the road and the town are built, for the menu's drone or the game (load_ahead)
 var arriving := false  ## a new game is on its way in: the inn starts with the ride on the train (arrival.gd). Not saved
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
 signal hour_struck(count: int)   ## the wall clock strikes (port PR 4, night_clock.gd)
@@ -333,10 +335,32 @@ func load_ahead() -> void:
 	for p in ["res://scenes/mountain_inn.tscn", "res://scenes/mountain_road.tscn", "res://scenes/town.tscn"]:
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p, "PackedScene")
+	_build_ahead()   # not waited for: the loading screen goes on with whatever is ready
+
+
+## At the menu, until a game starts to load: the road and the town, then the inn itself, on a worker thread. The menu's drone takes the
+## first road and town, so then they are built once more, for the game.
+func _build_ahead() -> void:
+	if _busy_ahead or get_node_or_null("LoadingScreen"):
+		return
+	_busy_ahead = true
+	ahead = false
+	var world: GDScript = load("res://scripts/world.gd")
+	var ls: GDScript = load("res://scripts/loading_screen.gd")
+	while get_node_or_null("LoadingScreen") == null:
+		if world.build_ahead():
+			ahead = true
+			ls.make_ahead()
+		await get_tree().process_frame
+	_busy_ahead = false
 
 
 func _exit_tree() -> void:
 	Job.finish_all()   # quitting; an autoload leaves after the scene
+	if _compiled:
+		load("res://scripts/world.gd").stop()   # the zones built ahead for nobody
+		load("res://scripts/loading_screen.gd").drop_ahead()
+		load("res://scripts/static_collision.gd").unsort()
 	if _scratch:
 		_sweep(dir)
 
@@ -354,5 +378,6 @@ static func _sweep(d: String) -> void:
 
 func travel(scene: String) -> void:
 	var ls = load("res://scripts/loading_screen.gd").new()   # not by its class name: that would load the whole game before the splash (Sfx._late)
+	ls.name = "LoadingScreen"
 	ls.target = scene
 	add_child(ls)

@@ -21,6 +21,9 @@ static var _baked := {}   ## key (see _shape) -> Shape3D, from BAKED
 static var _used := {}    ## every shape this run asked for: what a bake saves
 static var _baking := "--bake-colliders" in OS.get_cmdline_user_args()   ## a bake never reuses the old file: a mesh reshaped within the same bounds and counts has the same key
 static var misses := 0
+static var _space: RID       ## presort's
+static var _unsorted: Array = []
+static var _sorted := {}     ## shape -> its body there
 static var _lock := Mutex.new()   # the loading screen and world.gd build on worker threads
 
 var prebuilt := false   ## the colliders were built before this entered the tree (world.gd, inn.gd prepare)
@@ -167,11 +170,45 @@ static func _shape(m: Mesh, kind: String) -> Shape3D:
 	return s
 
 
+## Behind the splash (splash.gd): the physics sorts a baked trimesh's triangles once, on the main thread (1.1 s for them all), and keeps
+## the result as long as any body has the shape. So each gets a body in a space of its own, where nothing happens, and goes into the
+## game later at no cost, whole. One a call; true when there are none left.
+static func presort() -> bool:
+	if not _space.is_valid():
+		_space = PhysicsServer3D.space_create()
+		_lock.lock()
+		if _baked.is_empty() and ResourceLoader.exists(BAKED):
+			_baked = load(BAKED).get_meta("shapes")
+		_unsorted = _baked.values().filter(func(s): return s is ConcavePolygonShape3D or s is HeightMapShape3D)
+		_lock.unlock()
+	if _unsorted.is_empty():
+		return true
+	var s: Shape3D = _unsorted.pop_back()
+	var b := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_space(b, _space)
+	PhysicsServer3D.body_add_shape(b, s.get_rid())
+	_sorted[s] = b
+	return _unsorted.is_empty()
+
+
+## The game is closing.
+static func unsort() -> void:
+	for b in _sorted.values():
+		PhysicsServer3D.free_rid(b)
+	_sorted.clear()
+	if _space.is_valid():
+		PhysicsServer3D.free_rid(_space)
+		_space = RID()
+
+
 ## Cut every big trimesh collider under `root` into slices along its longest side, on the same body: the physics sorts a
 ## shape's triangles on the main thread the moment it goes in (0.7 ms a thousand, 350 ms for the sled run), so whoever
 ## adds the branch can put the slices in one a frame. Off the tree only; the cut bodies carry the meta "slices".
 static func slice(root: Node) -> void:
 	for cs: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
+		if _sorted.has(cs.shape):
+			continue
 		if cs.shape is HeightMapShape3D:
 			_strips(cs)
 			continue
@@ -181,6 +218,15 @@ static func slice(root: Node) -> void:
 		var f := whole.get_faces()
 		var n := ceili(f.size() / 3.0 / SLICE)
 		if n < 2:
+			continue
+		var key := "model %d %s %s %s" % [f.size(), f[0], f[f.size() / 2], f[-1]]   # one that came with its model (the peaks, the rivers): the baked copy is sorted
+		_lock.lock()
+		if not _used.has(key) and not whole in _used.values():
+			_used[key] = whole
+		var ready: Shape3D = _baked.get(key)
+		_lock.unlock()
+		if _sorted.has(ready):
+			cs.shape = ready
 			continue
 		var box := AABB(f[0], Vector3.ZERO)
 		for i in range(0, f.size(), 3):

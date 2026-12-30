@@ -175,7 +175,7 @@ func _fly_in() -> void:
 func _loaded() -> bool:
 	if DisplayServer.get_name() == "headless":
 		return _check
-	return ["res://scenes/mountain_road.tscn", "res://scenes/town.tscn"].all(func(p): return ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED)
+	return GameState.ahead
 
 
 ## The game is loading over this (loading_screen.gd).

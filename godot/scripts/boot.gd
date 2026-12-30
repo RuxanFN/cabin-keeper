@@ -19,6 +19,8 @@ const WORKERS := 3         ## threads that decode: one 1440p frame takes about a
 const FADE := 0.4          ## the Godot screen into the splash, seconds
 const DIRECT := ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]   ## go straight to a scene, unless `--title` is given
 
+var kinds: Array = []      ## the game's kinds of material still to make up: behind the splash as far as it lasts (splash.gd), the rest behind the loading screen
+var _made: Array[Material] = []   ## one of each, kept, or Godot throws their shaders away again
 var curtain: Node          ## curtain.gd, while there is one: it draws the splash and the loading screen, and `pump` has nothing to do
 var frame := -1            ## the splash's frame on screen; -1 while the Godot screen is up
 var time := 0.0            ## seconds into the splash
@@ -236,6 +238,15 @@ func paint(ci: RID, s: Vector2, alpha := 1.0) -> void:
 			var dark := Color(NIGHT, up * alpha)
 			var clear := Color(NIGHT, 0.0)
 			RenderingServer.canvas_item_add_polygon(ci, [Vector2(e[0], 0), Vector2(e[1], 0), Vector2(e[1], s.y), Vector2(e[0], s.y)], [dark, clear, clear, dark])
+
+
+## Make up one kind of material (splash.gd list_materials): [class, its properties].
+func make_up(kind: Array) -> void:
+	var m: Material = ClassDB.instantiate(kind[0])
+	for k in kind[1]:
+		m.set(k, kind[1][k])
+	m.get_rid()   # or Godot leaves the shader until something is drawn with it
+	_made.append(m)
 
 
 # --- drawing without a scene ----------------------------------------------------------------------

@@ -11,7 +11,7 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
 
 ## Title, splash, intro, cheats (PORT.md item 21)
-`godot --path godot` opens on the KC Interactive splash (`scenes/splash.tscn`, the main scene; a key or a click skips it), then the title
+`godot --path godot` opens on the KC Interactive splash (`scenes/splash.tscn`, the main scene; it cannot be skipped), then the title
 (`scenes/title.tscn`: the inn with the 1.0 drifting camera, the Biscuit logo `ui/biscuit_logo.gd`, the soundtrack). New game asks
 Granddaughter or Grandson, writes a fresh save and plays the opening on the train (see "Maplewood Falls Station and the opening"); Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
 under the root by the splash/title): every 1.0 cheat, plus "Free camera" (WASD, Space/Ctrl up and down, Shift faster, F9 or Esc
@@ -47,17 +47,21 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
     `--qa-startup` only while no other game or Blender runs on the PC: that alone makes it fail.
   - Neither `Quality` nor `GameState` may name a heavy script (`Fire`, `PerfTune`...): it made every start 5 s longer, twice over.
   - The see-through window needs `display/window/per_pixel_transparency/allowed` in `project.godot`; without it the fades go to black.
-  - What the loading screen waits for overlaps (Kevin, 2026-12-25: it took 33 s, now 15): the title starts reading the inn, road and town
-    (`GameState.load_ahead`); then the road and town (`World.build_ahead`) and the townsfolk's bodies (`TownLife.warm_ahead`) are built on
-    worker threads while the inn is built. A worker waits a whole frame for each mesh it reads back, so under the curtain the inn is
-    prepared on the main thread (0.8 s, not 6) and hidden work gets four times as long a frame (`LoadingScreen.budget`). Building them
-    under the title saved under a second and made the splash stutter.
+  - **Most of the loading screen's work is done before Play is pressed** (Kevin, 2026-12-29: "10 seconds"; it took 20). Behind the splash,
+    which nobody can skip for that reason: the inn's files are read, the game's shaders are made up (`Boot.kinds`; `-- --list-materials` lists them again)
+    and the physics sorts the baked collision shapes (`static_collision.gd presort`: it does that on the main thread, once per shape).
+    At the menu a worker builds the road, the town and the inn (`GameState._build_ahead`, `World.build_ahead`, `LoadingScreen.make_ahead`).
+    An inn built ahead is used only if the save has not changed since. Someone who presses Play at once waits longer, for what is not built yet.
+    New game also waits for the town (`World._town_first`), because the train comes in through it.
+  - Bake the colliders again after pulling this: the file now holds the models' own shapes and the shops' too. With an old one the game works, but loads slower.
+  - Known: the menu freezes for 0.4 and 0.8 s, once each, when the first road and the first town are finished. The time goes in the physics queue
+    (`flush` on the main thread). Letting the worker rest between shapes did not help.
   - Its window is `exclusive`, or Godot gives it no owner and it falls behind the game's black window after tabbing out and back.
     The helper takes the keyboard as it starts and then lets the game have it back (`enable_for_stealing_focus`).
   - Nothing else in that process keeps a font or picture alive: hold what you draw with (`UiStyle.font`), or it turns into blocks.
   - No curtain (not Windows, headless, `--check`, `--shot`, `--ui-shots`, `-- --no-curtain`, or it does not come up in 6 s): the game
     draws both screens itself, as before.
-  - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game) plays a whole start
+  - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game, `wait=16` to stay 16 s at the menu, not 5) plays a whole start
     on a scratch save, about 70 s, and exits 1 if the curtain had any frame over 25 ms. Run it after changing what loads under
     these screens. Its log is `user://logs/curtain.log`.
 - `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.

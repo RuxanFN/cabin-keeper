@@ -47,6 +47,7 @@ var _smelled := false
 func _init(the_inn: Node3D = null) -> void:
 	inn = the_inn
 	name = "StoryNights"
+	add_to_group("story_nights")   # snowfall.gd
 
 
 func _enter_tree() -> void:

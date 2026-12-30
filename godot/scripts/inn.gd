@@ -59,7 +59,7 @@ func _ready() -> void:
 	for pc in _pieces:
 		$Model.add_child(pc[0])
 		pc[0].owner = pc[1]
-		if Time.get_ticks_usec() - t0 > 6000:
+		if Time.get_ticks_usec() - t0 > LoadingScreen.budget(6000):
 			await LoadingScreen.step(0.25)
 			t0 = Time.get_ticks_usec()
 	_pieces.clear()
