@@ -808,7 +808,7 @@ static func draw_art(ci: CanvasItem, art: String, r: Rect2, l: int, t: int, rt: 
 # --- the art ---------------------------------------------------------------------------------------
 
 static func _image(path: String) -> Image:
-	var img := (load(path) as Texture2D).get_image()
+	var img := (load(path) as Texture2D).get_image().duplicate() as Image   # headless, get_image() is the texture's own image, not a copy
 	if img.is_compressed():
 		img.decompress()
 	return img
