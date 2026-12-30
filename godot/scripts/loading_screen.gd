@@ -40,6 +40,7 @@ static func code_shaders() -> Array[Shader]:
 
 
 const INN := "res://scenes/mountain_inn.tscn"
+const SOLID := preload("res://scripts/static_collision.gd")
 static var _ahead: Node      ## the inn, made at the menu: 1.2 s this screen need not take
 static var _ahead_of := 0    ## the save it was made for: its upgrades are in it
 static var _ahead_job := -1
@@ -82,8 +83,10 @@ func _warm_shaders() -> void:
 	for spec in [["", false], ["", true], [Hands.OWN[0], false]]:
 		Hands.clone_item(spec[0], spec[1])   # the keeper's hand models (kept in Hands): 100 ms when the player first asked
 		await get_tree().process_frame
-	while Boot.kinds:   # what the splash was too short for
+	while Boot.kinds:   # not behind the splash: the menu came 6 to 8 s later (Kevin, 2026-12-30)
 		Boot.make_up(Boot.kinds.pop_back())
+		await get_tree().process_frame
+	while _curtain and not SOLID.presort():   # up to 0.3 s each, which only the curtain hides
 		await get_tree().process_frame
 	var had: Array = Boot._made.filter(func(m): return m is ShaderMaterial).map(func(m): return m.shader.resource_path)
 	var all := code_shaders()
@@ -144,7 +147,7 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade)
 	await _tween(_fade, "color:a", 1.0, DIP_OUT)
-	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": GameState.settings, "in": DIP_IN}):
+	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": JSON.from_native(GameState.settings), "in": DIP_IN}):
 		_curtain = Boot.curtain
 		_mark("up")
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back
