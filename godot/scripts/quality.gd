@@ -15,9 +15,11 @@ const OLMH := ["Off", "Low", "Med", "High"]
 const ITEMS := {
 	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 1, 3]], "q_ssao": ["Shading", OLMH, [0, 1, 3]],
 	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 1, 3]],
+	"q_up": ["Upscaling", ["Off", "FSR"], [0, 0, 0]],
 	"q_aa": ["Smoothing", ["Off", "Med", "High"], [1, 1, 2]], "q_tex": ["Textures", LMH, [0, 1, 2]], "q_lod": ["Detail", LMH, [0, 1, 2]],
 	"q_crowd": ["Crowds", LMH, [0, 1, 2]],
 }
+const UP_SCALE := 0.67   ## ...and with Upscaling on, at most this: FSR 2 builds the full picture from the last few frames
 const SCALE := [0.6, 0.85, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)
 
 
@@ -42,7 +44,7 @@ static func scale() -> float:
 
 static func scale_picked() -> float:
 	var v := float(GameState.settings.get("q_scale", -1.0))
-	return SCALE[level()] if v < 0.0 or "--gfx" in OS.get_cmdline_user_args() else clampf(v, 0.5, 1.0)
+	return (minf(SCALE[level()], UP_SCALE) if pick("q_up") > 0 else SCALE[level()]) if v < 0.0 or "--gfx" in OS.get_cmdline_user_args() else clampf(v, 0.5, 1.0)
 
 
 ## True once a row differs from what the preset would pick.
@@ -50,7 +52,7 @@ static func custom() -> bool:
 	for key in ITEMS:
 		if pick(key) != ITEMS[key][2][level()]:
 			return true
-	return not is_equal_approx(scale_picked(), SCALE[level()])
+	return float(GameState.settings.get("q_scale", -1.0)) >= 0.0 and not is_equal_approx(scale_picked(), SCALE[level()])
 
 
 ## Picking a preset drops every per-effect choice.
@@ -83,7 +85,7 @@ static func env(e: Environment) -> void:
 static func hands(vp: SubViewport, e: Environment) -> void:
 	var q := level()
 	vp.msaa_3d = Viewport.MSAA_DISABLED if pick("q_aa") == 0 else (Viewport.MSAA_4X if q >= 2 else Viewport.MSAA_2X)
-	vp.scaling_3d_scale = scale()
+	vp.scaling_3d_scale = 1.0 if pick("q_up") > 0 else scale()   # upscaled one by one they would be a second FSR pass; whole, they stay sharp
 	e.ssao_enabled = false   # a full-screen pass for shade nobody could see on the mittens
 	var b := float(GameState.settings.get("bright", 1.0))   # the mittens brighten with the world
 	e.adjustment_enabled = not is_equal_approx(b, 1.0)
@@ -106,7 +108,8 @@ static func renderer(root: Viewport) -> void:
 	var ao := pick("q_ssao")
 	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_ULTRA if ao == 3 else maxi(ao, 1), ao < 3, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(pick("q_ssil") - 1, 0), true, 0.5, 4, 50.0, 300.0)
-	var aa := pick("q_aa")
+	var up := pick("q_up") > 0
+	var aa := 0 if up else pick("q_aa")   # FSR 2 smooths edges itself: MSAA under it costs 2-3 ms for nothing
 	root.msaa_3d = Viewport.MSAA_4X if aa == 2 else Viewport.MSAA_DISABLED   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
 	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa > 0 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
@@ -116,7 +119,7 @@ static func renderer(root: Viewport) -> void:
 	RenderingServer.global_shader_parameter_set("ck_cheap", cheap)
 	RenderingServer.global_shader_parameter_set("snow_cheap", cheap)
 	var s := scale()
-	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if up else Viewport.SCALING_3D_MODE_FSR if s < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = s
 
 

@@ -17,7 +17,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"q_scale": ["Render scale", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
 const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob"]],
-	["graphics", "Graphics", ["gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "snow"]],
+	["graphics", "Graphics", ["gfx", "q_up", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "snow"]],
 	["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["W", "forward"], ["A", "left"], ["S", "back"], ["D", "right"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
@@ -336,6 +336,9 @@ func _slider_row(key: String) -> Control:
 			_paint(key)
 			if _sliders.has("gfx"):
 				_paint("gfx")
+			if key == "q_up":   # it picks the render scale too
+				_sliders["q_scale"].set_value_no_signal(_value("q_scale"))
+				_paint("q_scale")
 		if key == "gfx" or key == "bright" or key.begins_with("q_"):
 			Quality.apply(get_tree())
 		elif key == "fps":

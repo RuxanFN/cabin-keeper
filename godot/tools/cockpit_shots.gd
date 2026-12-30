@@ -63,6 +63,9 @@ func _ready() -> void:
 	if "--wipers" in OS.get_cmdline_user_args():
 		await _wipers(car)
 		return
+	if "--fsr" in OS.get_cmdline_user_args():   # the same pictures with Upscaling on
+		GameState.settings["q_up"] = 1
+		Quality.apply(get_tree())
 	if "--along" in OS.get_cmdline_user_args():
 		await _along(car)
 		return
