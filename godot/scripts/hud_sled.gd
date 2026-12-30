@@ -17,6 +17,7 @@ const LATE := PixelUi.BERRY_HI
 
 var _run: Node3D         ## the SledRun, or the SkiRun (hud_ski.gd)
 var _root: Control
+var _air: Control   ## the keys, straight on the scene under a dark edge (PixelHud.rimmed)
 var _board: Control
 var _map: Control
 var _keys: HBoxContainer
@@ -50,8 +51,11 @@ func _ready() -> void:
 	_bells = _area(_draw_bells)
 	_map = _area(_draw_map)
 	_keys = PixelHud.row(4)
-	_root.add_child(_keys)
-	PixelHud.backing(_keys)
+	_air = Control.new()
+	_air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_air.theme = _root.theme
+	PixelHud.rimmed(self).add_child(_air)
+	_air.add_child(_keys)
 	_pop = _area(func(): if _pop_tex: _pop.draw_texture(_pop_tex, Vector2.ZERO))
 
 
@@ -277,6 +281,7 @@ func _drop_card() -> void:
 func _process(dt: float) -> void:
 	_drop = move_toward(_drop, 1.0 if _on and _card == null else 0.0, dt / 0.45)
 	_root.visible = (_on or _drop > 0.0) and not GameState.ui_open
+	_air.visible = _root.visible
 	if not _root.visible:
 		return
 	_jolt = move_toward(_jolt, 0.0, dt / 0.5)
@@ -287,6 +292,7 @@ func _process(dt: float) -> void:
 		_keys_for = ""
 	var p := PixelUi.px()
 	PixelHud.fill(_root)
+	PixelHud.fill(_air)
 	var vp := (PixelHud.area(_root) / p).floor()
 	var e := 1.0 - pow(1.0 - _drop, 3.0)
 	var hop := roundf(sin(_jolt * PI * 3.0) * _jolt * 3.0)
@@ -357,17 +363,17 @@ func _hint(p: int, vp: Vector2) -> void:
 
 func _draw_board() -> void:
 	var p := PixelUi.px()
-	PixelUi.draw_art(_board, "glass", Rect2(0, HANG, BOARD.x, BOARD.y), 3, 3, 3, 3)
+	PixelUi.draw_art(_board, "glass", Rect2(0, HANG, BOARD.x, BOARD.y), 10, 10, 10, 10)
 	var time := maxf(float(_run.time), 0.0)
 	var tex := _digits("%.1f" % time, PixelUi.GOLD_HI, PixelUi.CREAM_HI, PixelUi.OUTLINE)
 	_board.draw_texture(tex, Vector2(roundf((BOARD.x - tex.get_width() / float(p)) / 2.0), HANG + 8) * p)
 	var best := _best()
 	var f := PixelUi.pixel_font()
-	var s := 8 * PixelUi.text_px()
-	var line := "BEST %.1f" % best if best > 0.0 else "FIRST RUN"
+	var s := 8 * PixelUi.px()
+	var line := "Best %.1f" % best if best > 0.0 else "First run"
 	var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
 	var at := Vector2(roundf((BOARD.x * p - w) / 2.0 / p), HANG + 33) * p
-	_board.draw_string_outline(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 2 * PixelUi.text_px(), PixelUi.EDGE)
+	_board.draw_string_outline(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 2 * PixelUi.px(), PixelUi.EDGE)
 	_board.draw_string(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, PixelUi.GOLD_HI)
 
 

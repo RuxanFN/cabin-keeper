@@ -73,6 +73,7 @@ func _ready() -> void:
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(wash)
 	_sheet = PixelUi.panel(" ")
+	_sheet.set_meta("centred", true)   # over its rows of tabs (Kevin, 2026-12-29)
 	_root.add_child(_sheet)
 	_panel = PixelUi.fit(VBoxContainer.new(), Vector2(WIDTH, 0), 3, true) as VBoxContainer
 	_sheet.add_child(_panel)
@@ -202,7 +203,7 @@ func _build() -> void:
 	_sheet.set_meta("title", String(C.name))
 	_sheet.accessibility_name = String(C.name)
 	_sheet.queue_redraw()
-	_panel.add_child(PixelUi.label("HOLLIS GARAGE" if garage else "DECORATE THE CABIN", "PxHead", HORIZONTAL_ALIGNMENT_CENTER))
+	_panel.add_child(PixelUi.label("Hollis Garage" if garage else "Decorate the cabin", "PxHead", HORIZONTAL_ALIGNMENT_CENTER))
 	var tabs := PixelUi.fit(HFlowContainer.new(), Vector2.ZERO, 2) as HFlowContainer
 	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("v_separation", 2 * PixelUi.px())
@@ -261,7 +262,7 @@ func _fit_scroll() -> void:
 ## A category's tab: gold light and gold letters when it is the one open.
 func _tab(c: Dictionary) -> Button:
 	var t := Button.new()
-	t.text = String(c.name).split(" ")[0].to_upper()
+	t.text = String(c.name).split(" ")[0]
 	t.set_meta("id", "tab:" + c.key)
 	t.theme_type_variation = "PxTabOn" if c.key == cat else "PxTab"
 	PixelUi.fit(t, Vector2.ZERO)   # on the art grid where the flow sets it down

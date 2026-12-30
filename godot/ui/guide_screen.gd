@@ -31,7 +31,6 @@ func _ready() -> void:
 	cc.add_child(sheet)
 	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer
 	sheet.add_child(col)
-	col.add_child(PixelUi.label("HOW TO KEEP THE INN", "PxHead", HORIZONTAL_ALIGNMENT_CENTER))
 	_grid = GridContainer.new()
 	_grid.columns = 4
 	col.add_child(_grid)

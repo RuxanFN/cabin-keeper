@@ -187,7 +187,7 @@ static func h4(text: String, first := false) -> Control:
 		box.add_child(PixelUi.gap(3))
 	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 5) as HBoxContainer
 	h.add_child(PixelUi.stitches())
-	h.add_child(PixelUi.label(text.to_upper(), "PxHead"))
+	h.add_child(PixelUi.label(text, "PxHead"))
 	h.add_child(PixelUi.stitches(true))
 	box.add_child(h)
 	return box

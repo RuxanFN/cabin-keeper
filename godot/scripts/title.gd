@@ -319,7 +319,7 @@ func _build_ui() -> void:
 		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(pic)
 		var words := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 0) as VBoxContainer
-		words.add_child(PixelUi.label(c[1].to_upper(), "PxText"))
+		words.add_child(PixelUi.label(c[1], "PxText"))
 		words.add_child(PixelUi.label(c[2], "PxBody"))   # all of this page in the pixel font (Kevin, 2026-12-24)
 		row.add_child(words)
 		who.add_child(row)
@@ -605,12 +605,12 @@ func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
 	var playing := here and not g.is_empty()
 	var top := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(PixelUi.label("SLOT %d" % i, "PxText"))
+	top.add_child(PixelUi.label("Slot %d" % i, "PxText"))
 	if playing:
 		var tag := PanelContainer.new()
 		tag.theme_type_variation = "PxTag"
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var word := PixelUi.label("PLAYING", "PxText")
+		var word := PixelUi.label("Playing", "PxText")
 		word.add_theme_color_override("font_color", PixelUi.CREAM)
 		tag.add_child(word)
 		top.add_child(tag)
@@ -826,7 +826,7 @@ func _ui_shots(dir: String) -> void:
 	await get_tree().create_timer(0.6).timeout
 	await _snap_to(dir, "title")
 	_show("settings", "settings")
-	for t in ["audio", "graphics", "controls"]:
+	for t in ["audio", "display", "graphics", "controls"]:
 		settings_panel.show_tab(t)
 		await _snap_to(dir, "title_settings_" + t)
 	_show("keeper", "")

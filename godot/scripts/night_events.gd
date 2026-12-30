@@ -5,26 +5,27 @@ extends RefCounted
 ## porch snow rate and the fog arrivals read `GameState.n.event`).
 
 const EVENTS := {
-	"blizzard": {"name": "A blizzard", "fore": "A blizzard is coming. Chop far more wood than you think you need, and stay off the road if you can.", "start": "A real blizzard tonight. Feed the fire, watch the door, and do not stay out in it for long."},
-	"drift": {"name": "Drifting snow", "fore": "Strong winds tomorrow. Snow may drift against the door.", "start": "The wind is piling snow against the house."},
-	"late": {"name": "A late traveler", "fore": "Someone in the valley set out late. They may need a bed.", "start": ""},
-	"coldsnap": {"name": "A cold snap", "fore": "A cold snap is coming. The cabin will lose heat quickly, and guests will arrive frozen.", "start": "Bitter cold tonight. Keep the cabin warm."},
-	"calm": {"name": "A calm night", "fore": "Clear skies tomorrow. A quiet, easy night.", "start": "A calm night. The stars are out."},
-	"fog": {"name": "Freezing fog", "fore": "Freezing fog tomorrow. Travelers will be slow to find the door, and lost ones need company.", "start": "Fog has rolled up the pass. You can barely see the woodpile."},
-	"wind": {"name": "A howling wind", "fore": "A howling wind tomorrow. The fire will pull hard, and drafts will find every crack.", "start": "The wind is howling round the cabin. Watch for drafts."},
-	"outage": {"name": "A power cut", "fore": "Freezing rain tomorrow. Ice on the lines: the power may go out.", "start": "Freezing rain is ticking on the windows. The lights keep flickering."},
-	"clear": {"name": "A clear, bitter night", "fore": "Clear skies and a sharp cold tomorrow. A good night for the stars, if you can keep the cabin warm.", "start": "Not a cloud. Every star is out, and the cold has teeth."},
-	"reunion": {"name": "A reunion", "fore": "Word is, some old friends are walking up the pass tomorrow.", "start": "Lanterns on the road below. Old friends are coming back to the cabin tonight."},
-	"solstice": {"name": "The winter solstice", "fore": "Tomorrow is the winter solstice, the longest night. Old friends are coming back for the festival.", "start": "The winter solstice. Old friends are coming up the mountain to celebrate. Tips are generous tonight."},
+	"blizzard": {"name": "A blizzard", "art": "w_blizzard", "tip": "Chop extra wood, and stay off the road.", "fore": "A blizzard is coming. Chop far more wood than you think you need, and stay off the road if you can.", "start": "A real blizzard tonight. Feed the fire, watch the door, and do not stay out in it for long."},
+	"drift": {"name": "Drifting snow", "art": "w_drift", "tip": "Snow will pile up at the door. Keep it shovelled.", "fore": "Strong winds tomorrow. Snow may drift against the door.", "start": "The wind is piling snow against the house."},
+	"late": {"name": "A late traveler", "art": "w_late", "tip": "A guest may turn up after everyone else. Save some supper.", "fore": "Someone in the valley set out late. They may need a bed.", "start": ""},
+	"coldsnap": {"name": "A cold snap", "art": "w_coldsnap", "tip": "The cabin cools fast and guests arrive frozen. Keep the fire high.", "fore": "A cold snap is coming. The cabin will lose heat quickly, and guests will arrive frozen.", "start": "Bitter cold tonight. Keep the cabin warm."},
+	"calm": {"name": "A calm night", "art": "w_clear", "tip": "Nothing to worry about.", "fore": "Clear skies tomorrow. A quiet, easy night.", "start": "A calm night. The stars are out."},
+	"fog": {"name": "Freezing fog", "art": "w_fog", "tip": "Guests will be slow to find the door. Some may get lost.", "fore": "Freezing fog tomorrow. Travelers will be slow to find the door, and lost ones need company.", "start": "Fog has rolled up the pass. You can barely see the woodpile."},
+	"wind": {"name": "A howling wind", "art": "w_drift", "tip": "The fire burns through wood faster. Look for drafts.", "fore": "A howling wind tomorrow. The fire will pull hard, and drafts will find every crack.", "start": "The wind is howling round the cabin. Watch for drafts."},
+	"outage": {"name": "A power cut", "art": "w_light", "tip": "The power may go out. Keep the fire going.", "fore": "Freezing rain tomorrow. Ice on the lines: the power may go out.", "start": "Freezing rain is ticking on the windows. The lights keep flickering."},
+	"clear": {"name": "A clear, bitter night", "art": "w_clear", "tip": "Good for stargazing, but very cold. Keep the fire high.", "fore": "Clear skies and a sharp cold tomorrow. A good night for the stars, if you can keep the cabin warm.", "start": "Not a cloud. Every star is out, and the cold has teeth."},
+	"reunion": {"name": "A reunion", "art": "w_late", "tip": "Old friends are coming back to stay.", "fore": "Word is, some old friends are walking up the pass tomorrow.", "start": "Lanterns on the road below. Old friends are coming back to the cabin tonight."},
+	"solstice": {"name": "The winter solstice", "art": "w_solstice", "tip": "Old friends are coming to celebrate, and tips are bigger.", "fore": "Tomorrow is the winter solstice, the longest night. Old friends are coming back for the festival.", "start": "The winter solstice. Old friends are coming up the mountain to celebrate. Tips are generous tonight."},
 }
 
+## Each night's bonus: what to do, its picture and coins, and how the ledger says it was `did`.
 const CHALLENGES := {
-	"warm": {"text": "Never let the fire drop below a third", "bonus": 10},
-	"favs": {"text": "Serve every guest their favorite dish", "bonus": 12},
-	"needs": {"text": "Grant every guest's wishes", "bonus": 12},
-	"quick": {"text": "Feed everyone within a minute and a half of sitting down", "bonus": 10},
-	"cozy": {"text": "Keep the cabin cozy most of the night", "bonus": 10},
-	"pets": {"text": "Pet the cat three times", "bonus": 5},
+	"warm": {"text": "Never let the fire drop below a third", "art": "flame", "did": "The fire never burned low", "bonus": 10},
+	"favs": {"text": "Serve every guest their favorite dish", "art": "bowl", "did": "Every guest got their favorite dish", "bonus": 12},
+	"needs": {"text": "Grant every guest's wishes", "art": "chat", "did": "Every guest got what they wished for", "bonus": 12},
+	"quick": {"text": "Feed everyone within a minute and a half of sitting down", "art": "bowl", "did": "Nobody waited long for supper", "bonus": 10},
+	"cozy": {"text": "Keep the cabin cozy most of the night", "art": "house", "did": "The cabin stayed cozy most of the night", "bonus": 10},
+	"pets": {"text": "Pet the cat three times", "art": "cat", "did": "You petted the cat three times", "bonus": 5},
 }
 
 const SNOW_WORDS := ["Light snow", "Steady snow", "Heavy snow", "Blowing snow", "A real blizzard"]

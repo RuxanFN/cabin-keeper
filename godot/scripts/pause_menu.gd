@@ -31,7 +31,7 @@ func _ready() -> void:
 	add_child(UiStyle.veil())
 	_main = _view("The fire will wait.")   # `#pauseMain`
 	var col := _column(_main)
-	_kick = PixelUi.label("PAUSED", "PxHead", HORIZONTAL_ALIGNMENT_CENTER)
+	_kick = PixelUi.label("Paused", "PxHead")
 	col.add_child(_kick)
 	col.add_child(PixelUi.gap(2))
 	_resume = _btn(col, MenuBtn.main("Resume"))
@@ -108,6 +108,7 @@ func _column(view: Control) -> VBoxContainer:
 
 
 func _btn(col: Control, b: MenuBtn) -> MenuBtn:
+	b.size_flags_horizontal = Control.SIZE_FILL
 	col.add_child(b)
 	return b
 
@@ -167,7 +168,7 @@ func open(quiet := false) -> void:
 	is_open = true
 	if not quiet:
 		Sfx.play("ui_book")
-	_kick.text = ("NIGHT %d · %s" % [int(GameState.g.get("night", 1)), NightClock.clock_text()]).to_upper()   # `Paused · ` + #clockT
+	_kick.text = "Night %d · %s" % [int(GameState.g.get("night", 1)), NightClock.clock_text()]   # `Paused · ` + #clockT
 	visible = true
 	GameState.ui_open = true
 	get_tree().paused = true

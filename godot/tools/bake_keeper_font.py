@@ -1,5 +1,6 @@
-"""Draws Keeper, the small see-through-page lettering with real lowercase: assets/fonts/keeper.fnt and .png, one pixel an art pixel.
-Capitals are 7 rows, small letters 5, tails hang 2 below the line. Run from godot/: python tools/bake_keeper_font.py   (needs Pillow; the output is committed)"""
+"""Draws Keeper, the UI's small lettering with real lowercase: assets/fonts/keeper.fnt and .png, one pixel an art pixel, and keeper.ttf, the
+same letters as outlines, for every size that is a multiple of 8 (8 is one screen pixel to a pixel of the letters).
+Capitals are 7 rows, small letters 5, tails hang 2 below the line. Run from godot/: python tools/bake_keeper_font.py   (needs Pillow and fonttools; the output is committed)"""
 from PIL import Image
 
 F = {}
@@ -36,7 +37,7 @@ g("6",".##.","#...","#...","###.","#..#","#..#",".##.");g("7","####","...#","...
 g("8",".##.","#..#","#..#",".##.","#..#","#..#",".##.");g("9",".##.","#..#","#..#",".###","...#","...#",".##.")
 g("%","##..#","##..#","...#.","..#..",".#...","#..##","#..##");g(".","#",top=6);g(",",".#","#.",top=6);g("'","#","#");g(":","#",".",".","#",top=2);g(" ","..")
 g("J","..##","...#","...#","...#","...#","#..#",".##.");g("V","#...#","#...#","#...#","#...#",".#.#.",".#.#.","..#..")
-g("X","#..#","#..#","#..#",".##.","#..#","#..#","#..#");g("Z","####","...#","..#.",".##.",".#..","#...","####")
+g("X","#...#","#...#",".#.#.","..#..",".#.#.","#...#","#...#");g("Z","####","...#","..#.",".##.",".#..","#...","####")
 g("!","#","#","#","#","#",".","#");g("?",".##.","#..#","...#","..#.",".#..","....",".#..")
 g("(",".#","#.","#.","#.","#.","#.",".#");g(")","#.",".#",".#",".#",".#",".#","#.");g("[","##","#.","#.","#.","#.","#.","##");g("]","##",".#",".#",".#",".#",".#","##")
 g("-","###",top=3);g("+","..#..","..#..","#####","..#..","..#..",top=1);g("=","###","...","###",top=2);g("_","####",top=6)
@@ -45,6 +46,8 @@ g('"',"#.#","#.#");g(";",".#","..",".#","#.",top=3);g("*","#.#",".#.","#.#",top=
 g("&",".#...","#.#..","#.#..",".#...","#.#.#","#..#.",".##.#");g("#",".#.#.","#####",".#.#.","#####",".#.#.",top=1);g("$",".###","#.#.",".##.",".#.#","###.",top=1)
 g("@",".###.","#...#","#.###","#.#.#","#.###","#....",".###.");g("^",".#.","#.#");g("`","#.",".#");g("~",".#.#","#.#.",top=2)
 g("{",".##",".#.",".#.","#..",".#.",".#.",".##");g("}","##.",".#.",".#.","..#",".#.",".#.","##.");g("\u00b7","#",top=3)
+g("\u00b0",".#.","#.#",".#.");g("\u2014","#####",top=3);g("\u2019",".#","#.");g("\u2018","#.",".#");g("\u201c","#.#","#.#");g("\u201d","#.#","#.#");g("\u2026","#.#.#",top=6)
+g("\u00f6","#..#","....",".##.","#..#","#..#","#..#",".##.");g("\u00e9","..#.",".#..",".##.","#..#","####","#...",".##.")
 
 if __name__ == "__main__":
     missing = [chr(c) for c in range(33, 127) if chr(c) not in F]
@@ -63,3 +66,24 @@ if __name__ == "__main__":
     head = ['info face="Keeper" size=9 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=1,1 outline=0',
         "common lineHeight=12 base=8 scaleW=128 scaleH=64 pages=1 packed=0", 'page id=0 file="keeper.png"', f"chars count={len(out)}"]
     open("assets/fonts/keeper.fnt", "w", newline="\n").write("\n".join(head + out) + "\n")
+
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    U = 100   # units a pixel; 8 pixels an em
+    names = {ch: "u%04X" % ord(ch) for ch in F}; glyphs = {".notdef": TTGlyphPen(None).glyph()}; wide = {".notdef": (400, 0)}
+    for ch, rows in F.items():
+        pen = TTGlyphPen(None)
+        for j, row in enumerate(rows):
+            i = 0
+            while i < len(row):   # a run of pixels is one box
+                n = i
+                while n < len(row) and row[n] == "#": n += 1
+                if n > i:
+                    top = (7 - j) * U; pts = [(i * U, top - U), (i * U, top), (n * U, top), (n * U, top - U)]
+                    pen.moveTo(pts[0]); [pen.lineTo(p) for p in pts[1:]]; pen.closePath()
+                i = max(n, i + 1)
+        glyphs[names[ch]] = pen.glyph(); wide[names[ch]] = ((len(rows[0]) + 1) * U, 0)
+    fb = FontBuilder(8 * U, isTTF=True); fb.setupGlyphOrder(list(glyphs)); fb.setupCharacterMap({ord(c): n for c, n in names.items()})
+    fb.setupGlyf(glyphs); fb.setupHorizontalMetrics({n: (w, 0 if n == ".notdef" else fb.font["glyf"][n].xMin if glyphs[n].numberOfContours else 0) for n, (w, _) in wide.items()})
+    fb.setupHorizontalHeader(ascent=9 * U, descent=-3 * U); fb.setupNameTable({"familyName": "Keeper", "styleName": "Regular"})
+    fb.setupOS2(sTypoAscender=9 * U, sTypoDescender=-3 * U, sTypoLineGap=0, usWinAscent=9 * U, usWinDescent=3 * U); fb.setupPost(); fb.save("assets/fonts/keeper.ttf")

@@ -78,7 +78,7 @@ func run() -> void:
 	pm.call("show_tab", "audio")
 	get_viewport().gui_release_focus()   # 1.0's shot has no row focused
 	await _snap("pause_settings_audio", 0.9)
-	for t in ["graphics", "controls", "keys"]:
+	for t in ["display", "graphics", "controls", "keys"]:
 		pm.call("show_tab", t)
 		get_viewport().gui_release_focus()
 		await _snap("pause_settings_" + t, 0.4)
@@ -146,14 +146,22 @@ func run() -> void:
 		nf.morning.close()
 	if _want("morning_full") and nf:   # a full night: every kind of row, long enough to scroll
 		nf.morning.has_shop = true
-		nf.morning.show_tally({"night": 4, "tier": "A cozy little inn", "empty": false, "earned": 38, "coins": 162,
-			"rows": [{"who": "Bram Holloway", "sub": "hearty stew · warm by the fire · sat in the nook", "stars": "****+", "tip": 9},
-				{"who": "Hazel Moss", "sub": "corn chowder · waited a while", "stars": "***", "tip": 4},
-				{"who": "Dot Haverly", "sub": "porridge · loved the cat", "stars": "*****", "tip": 12},
-				{"who": "Gus Brennan", "sub": "never made it to the door", "stars": "", "tip": 0}],
-			"story": {"note": "Bram left a folded page of music on the mantel: a waltz called \"The Cabin on the Mountain\".", "gift": "Bram's accordion", "effect": "guests linger warmer by the fire"},
-			"letter": "Wren", "news": [["Guest book", "\"Best stew on the pass.\" - Bram Holloway"], ["Cat", "Mittens slept on Hazel's coat all night."]],
-			"forecast": "Heavy snow after dark. Bring in extra wood."})
+		var rows := [{"who": "Bram Holloway", "quote": "They remembered I love hearty stew. Nobody remembers.", "bad": "", "stars": "****+", "tip": 9, "dish": "stew"},
+			{"who": "Hazel Moss", "quote": "Not bad. A few rough edges.", "bad": "Waited too long for supper", "stars": "***", "tip": 4, "dish": "chowder"},
+			{"who": "Dot Haverly", "quote": "Cocoa with marshmallows, poured just so.", "bad": "", "stars": "*****", "tip": 12, "dish": "porridge"}]
+		var t := {"night": 4, "empty": false, "earned": 35, "coins": 162, "rows": rows, "story": {}, "letter": "Wren", "news": [],
+			"extras": [{"art": "flame", "who": "Bonus", "sub": "The fire never burned low", "tip": 10}],
+			"rank": {"name": "The talk of the valley", "share": 0.6, "left": "Feed 4 more guests to get there"}, "plan": {"event": "blizzard", "challenge": "pets"}}
+		nf.morning.show_tally(t)
+		await _snap("morning_three", 3.0)
+		rows.append({"who": "Gus Brennan", "quote": "", "bad": "Never made it to the door", "stars": "", "tip": 0})
+		t.extras.append({"art": "w_clear", "who": "Ski hill", "sub": "Lift tickets", "tip": 6})
+		t.earned = 41
+		t.rank = {"name": "Famous on the mountain", "share": 0.9, "left": "Your guests give 3.9 stars. Reach 4.2 to get there"}
+		t.plan = {"event": "clear", "challenge": "quick"}
+		t.story = {"note": "Bram left a folded page of music on the mantel: a waltz called \"The Cabin on the Mountain\".", "gift": "Bram's accordion", "effect": "guests linger warmer by the fire"}
+		t.news = [["Cat", "Mittens left a pinecone by your boots. A gift. She trusts you."], ["Passed by", "One traveler left because every seat was taken. A guest cot would make room."]]
+		nf.morning.show_tally(t)
 		for i in 6:   # the stars landing, the coins counting
 			await _snap("motion_%d" % i, 0.3)
 		await _snap("morning_full", 3.0)
@@ -238,6 +246,7 @@ func _play() -> void:
 		await _snap("guitar", 1.0)
 		guitar._songbook()
 		await _snap("guitar_songs", 0.4)
+		guitar.leave()
 	if (_want("sled") or _want("sled_card")) and pl:
 		var run: SledRun = get_tree().root.find_children("*", "SledRun", true, false)[0]
 		run.sit(pl)

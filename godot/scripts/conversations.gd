@@ -45,7 +45,7 @@ func _ready() -> void:
 	_opts = PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 1) as VBoxContainer
 	_opts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sub.add_child(_opts)
-	_more = PixelUi.label("CLICK OR E", "PxSubName", HORIZONTAL_ALIGNMENT_CENTER)
+	_more = PixelUi.label("Click or E", "PxSubName", HORIZONTAL_ALIGNMENT_CENTER)
 	_sub.add_child(_more)
 
 

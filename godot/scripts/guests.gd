@@ -331,6 +331,21 @@ func rep_tier() -> int:
 	return t
 
 
+## What the inn is known as next, for the ledger: { name, share (0-1 of the way), left } in plain words. The last rank has no `left`.
+func next_rank() -> Dictionary:
+	var G_: Dictionary = GameState.g
+	var t := rep_tier()
+	if t == D.REP_TIERS.size() - 1:
+		return {"name": D.REP_TIERS[t].name, "share": 1.0, "left": ""}
+	var next: Dictionary = D.REP_TIERS[t + 1]
+	var avg: float = float(G_.starSum) / G_.ratings if G_.ratings else 0.0
+	var n: float = G_.guestsServed + float(G_.get("critics", 0)) * 2.0
+	if n < next.need:
+		var more := ceili(next.need - n)
+		return {"name": next.name, "share": n / next.need, "left": "Feed %d more guest%s to get there" % [more, "" if more == 1 else "s"]}
+	return {"name": next.name, "share": minf(avg / next.avg, 0.98), "left": "Your guests give %.1f stars. Reach %.1f to get there" % [floorf(avg * 10.0) / 10.0, next.avg]}
+
+
 ## A remembered regular (g.regulars), back as tonight's guest.
 static func returning(saved: Dictionary) -> Dictionary:
 	var r := saved.duplicate(true)

@@ -32,7 +32,7 @@ func _init(g: Guest = null) -> void:
 
 
 func _ready() -> void:
-	_font = PixelUi.pixel_font()
+	_font = PixelUi.silkscreen()
 	if _icons.is_empty():
 		for n in D.NEED_PX.values() + D.DISH_PX.values() + ["bowl", "onion", "mushroom", "milk", "potato"]:
 			_icons[n] = load("res://assets/px/%s.png" % n)
