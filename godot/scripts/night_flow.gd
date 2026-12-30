@@ -30,7 +30,7 @@ var cine := {}                       ## empty when no cinematic; see _cine_updat
 var tally := {}                      ## what the morning shows, for tests
 var skip_cine := false               ## tests: go straight from end_night() to the morning
 var _sign: Node3D
-var _ask: BedAsk                     ## "Call it a night?", while the bed asks
+var _ask: CanvasLayer                ## "Call it a night?", while the bed asks
 var _flip := 0.0
 var _drift: MeshInstance3D
 var _fade: ColorRect
@@ -489,9 +489,30 @@ func ask_sleep() -> void:
 	GameState.ui_open = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Sfx.play("ui_book")
-	_ask = BedAsk.new()
-	_ask.answered.connect(_answer_sleep)
+	_ask = CanvasLayer.new()
+	_ask.layer = 20
 	add_child(_ask)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = PixelUi.theme()
+	_ask.add_child(root)
+	root.add_child(UiStyle.veil())
+	var cc := PixelUi.on_grid(CenterContainer.new())
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(cc)
+	var sheet := PixelUi.panel()
+	cc.add_child(sheet)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 2)
+	sheet.add_child(col)
+	col.add_child(PixelUi.label("Call it a night?", "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(PixelUi.gap(4))
+	var yes := MenuBtn.main("Go to bed")
+	yes.pressed.connect(_answer_sleep.bind(true))
+	col.add_child(yes)
+	var no := MenuBtn.quiet("Not yet")
+	no.pressed.connect(_answer_sleep.bind(false))
+	col.add_child(no)
+	yes.grab_focus.call_deferred()
 
 
 func _answer_sleep(yes: bool) -> void:
@@ -501,16 +522,15 @@ func _answer_sleep(yes: bool) -> void:
 	_ask = null
 	GameState.ui_open = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Sfx.play("ui_press" if yes else "ui_back")
 	if yes:
 		sleep()
-	else:
-		Sfx.play("ui_back")
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if _ask and e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_ask.say(false)
+		_answer_sleep(false)
 
 
 ## 1.0 sleep(), once everyone is fed and the night's jobs are done (Christian, 2026-12-28; it worked any time before). Dawn ends the night all the same.

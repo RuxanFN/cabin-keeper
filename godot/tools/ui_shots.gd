@@ -138,8 +138,6 @@ func run() -> void:
 			t.main_left = false
 		nf.ask_sleep()
 		await _snap("bed", 0.9)
-		nf._ask._view.lit = [false, true]
-		await _snap("bed_out", 0.3)
 		nf._answer_sleep(false)
 	# morning ledger
 	if _want("morning") and nf:

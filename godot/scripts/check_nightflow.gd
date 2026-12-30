@@ -221,12 +221,6 @@ func _nights(host: Node) -> String:
 		return "night 3: Esc did not leave the keeper up"
 	_nf.ask_sleep()
 	_nf._ask.find_children("*", "MenuBtn", true, false)[0].pressed.emit()
-	_nf._unhandled_input(esc)   # too late: the lamps are going out
-	var asked := Time.get_ticks_msec()
-	while _nf._ask and Time.get_ticks_msec() - asked < 5000:
-		await get_tree().process_frame
-	if _nf._ask or not n.get("over", false):
-		return "night 3: 'Go to bed' did not end the night"
 	await _frames()
 	why = _morning_ok(3, served, guests_before)
 	if why != "" or int(_nf.tally.earned) <= 10 or GameState.n.bonusWon != 10:
