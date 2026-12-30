@@ -17,7 +17,8 @@ varying float wide;           // the quad, in lights
 void vertex() {
 	vec3 at = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float px = halo_m * PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(-at.z, 0.01);   // the halo's height on the screen
-	seen = 1.0 - 0.85 * mist_at((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, length(at), CAMERA_POSITION_WORLD.y);
+	vec3 w = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	seen = (1.0 - 0.85 * fog_at(w, length(at), CAMERA_POSITION_WORLD.y)) * max(1.0 - white_at(w, length(at), CAMERA_POSITION_WORLD) / 0.95, 0.0);   // a blizzard hides it
 	near = smoothstep(1.0, 3.0, px / size_px);
 	wide = max(1.0, px / size_px);
 	if (halo_m > 0.0) {

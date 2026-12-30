@@ -20,6 +20,7 @@ var pick_height := 0.0
 const LOOK := 2.7        ## m, how far off a covered part can be used (1.0's ray)
 const BOX_LEAD := 0.3    ## m a covered part is taken as nearer per step of priority: the plate over the door it is on
 var boxes: Array = []    ## [node it rides on, AABB in that node's space]
+var depth := WALL_GAP   ## m its point lies inside its own thing (a gas pump): a wall that close before it does not hide it
 var priority := 0   ## aimed at, a higher one wins over a lower one: what sits in front of another's point (the sign on the door)
 
 
@@ -94,10 +95,38 @@ static func under(tree: SceneTree, p: Node3D, from: Vector3, fwd: Vector3, among
 		if along - BOX_LEAD * n.priority >= best:
 			continue
 		var t: String = n.prompt_for(p, REACH)
-		if t != "":
+		if t != "" and sees(p, from, from + fwd * along, n.depth):
 			best = along - BOX_LEAD * n.priority
 			out = [n, t, along]
 	return out
+
+
+const WALL_GAP := 0.3    ## m, the usual `depth`: a counter, a stove
+const PANE_GAP := 0.13   ## the same for a window: only the frost on it can be reached, not the plant on its sill
+
+## Is `to` in plain sight of `from`, with no wall, floor, shut door or window between? Only big hollow meshes (StaticCollision's
+## trimeshes) and the inn's door and panes hide things: a jar sits inside its shelf's hull, a mug inside the table's.
+static func sees(p: Node3D, from: Vector3, to: Vector3, gap := WALL_GAP) -> bool:
+	var wall := wall_before(p, from, to)
+	return wall[0] <= (PANE_GAP if wall[1] and wall[1].has_meta("pane") else gap)
+
+
+## [m from the first wall in the way to `to`, that wall], [0, null] when nothing is.
+static func wall_before(p: Node3D, from: Vector3, to: Vector3) -> Array:
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | Fire.DOOR_BLOCK)
+	var skip: Array[RID] = []
+	if p is CollisionObject3D:
+		skip.append(p.get_rid())
+	for i in 12:
+		q.exclude = skip
+		var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			break
+		var kind := PhysicsServer3D.shape_get_type(PhysicsServer3D.body_get_shape(hit.rid, hit.shape))
+		if (hit.collider as CollisionObject3D).collision_layer & Fire.DOOR_BLOCK or kind == PhysicsServer3D.SHAPE_CONCAVE_POLYGON or kind == PhysicsServer3D.SHAPE_HEIGHTMAP:
+			return [hit.position.distance_to(to), hit.collider]
+		skip.append(hit.rid)
+	return [0.0, null]
 
 
 ## How far off the look ray the point may be and still count, at `along` metres from the eye.

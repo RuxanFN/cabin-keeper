@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
+#include "res://shaders/mist.gdshaderinc"
 // Smoke, steam and powder snow (fx.gd `vapor`): each particle is a round lump of storybook cloud, not a flat sprite.
 // Its edge is cut by rolling billow noise that eats inward as it ages, its bumps are lit by the scene's own lights (moon, lamps,
 // fire, tail lights), and it fades out where it meets a wall, the ground or your eye.
@@ -41,6 +42,7 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	a *= smoothstep(0.0, soft, VERTEX.z - behind.z / behind.w) * smoothstep(near * 0.25, near, -VERTEX.z);
 	ALPHA = a * tint.a * COLOR.a;
+	FOG = whited((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 	vec2 b = (texture(bumps, u1).xy * 2.0 - 1.0) + (texture(bumps, u2).xy * 2.0 - 1.0) * 0.5;
 	b = vec2(b.x * v_turn.x - b.y * v_turn.y, b.y * v_turn.x + b.x * v_turn.y);
 	vec3 nrm = normalize(vec3(q * 0.9 + b * vec2(1.0, -1.0) * lumps * 0.9, sqrt(max(0.0, 1.0 - r2)) + 0.25));

@@ -68,6 +68,7 @@ func _ready() -> void:
 		GameState.g["tutDone"] = true
 		$Inn/Fire.set_fire(70.0)
 	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
+	$Inn.add_child(StormLost.new($Inn))   # a blizzard's lost traveler
 	$Inn.add_child(LostCat.new($Inn))   # night 7, and the old shed in the woods
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
@@ -504,6 +505,10 @@ func _ready() -> void:
 		var ql: Node = load("res://tools/qa_light.gd").new()
 		ql.dir = args[args.find("--qa-light") + 1]
 		add_child(ql)
+	if "--qa-blizzard" in args:   # a blizzard in the lulls and the squalls (tools/qa_blizzard.gd)
+		var qbz: Node = load("res://tools/qa_blizzard.gd").new()
+		qbz.dir = args[args.find("--qa-blizzard") + 1]
+		add_child(qbz)
 	if "--perf-tris" in args:
 		add_child(load("res://tools/perf_tris.gd").new())
 	if "--perf-walk" in args or "--perf-draw" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args or "--perf-ablate" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
@@ -548,6 +553,8 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_keys.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
+	if "--qa-walls" in args and not by_car:   # what can be used through a wall, or not from its own room
+		add_child(load("res://tools/qa_walls.gd").new())
 	if "--qa-voices" in args and not by_car:   # sit people down and hear them talk (tools/qa_voices.gd)
 		add_child(load("res://tools/qa_voices.gd").new())
 	if "--qa-input" in args and not by_car:

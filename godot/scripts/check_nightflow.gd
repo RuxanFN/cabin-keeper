@@ -115,6 +115,62 @@ func _start(night: int, event, challenge) -> String:
 	return "" if n.open else "night %d: flipping the sign did not open the night" % night
 
 
+## What the crosshair offers from `from`, looking at `to` (both in the inn's space).
+func _looking(from: Vector3, to: Vector3) -> String:
+	_player.global_position = _inn.to_global(from)
+	_player.velocity = Vector3.ZERO
+	var d: Vector3 = _inn.to_global(to) - (_player.global_position + Vector3.UP * _player.eye_now)
+	_player.rotation.y = atan2(-d.x, -d.z)
+	_player.cam.position = Vector3(0, _player.eye_now, 0)
+	_player.cam.rotation = Vector3(atan2(d.y, Vector2(d.x, d.z).length()), 0, 0)
+	_player._pick_target()
+	return _player._target.label.call() if _player._target is Usable else ""
+
+
+## Nothing is used through a wall or a window, the door works from both sides, and its sign is offered on its own board only, shut or open.
+func _reach() -> String:
+	var n := GameState.n
+	var fire: Fire = _inn.get_node("Fire")
+	var was_open: bool = n.open
+	n.open = false
+	fire.set_door(false)
+	fire._door_swing.set_physics_process(false)   # by hand: a guest in the doorway would hold it open
+	fire._door_swing.hinge.rotation.y = 0.0
+	await get_tree().physics_frame
+	var hearth := Vector3(0.2, 0.8, -2.45)
+	if _looking(Vector3(0.2, 0.1, -0.9), hearth) == "":
+		return "reach: the hearth cannot be used from in front of it"
+	var got := _looking(Vector3(0.2, 0.1, -4.4), hearth)
+	if got != "":
+		return "reach: '%s' from behind the cabin's back wall" % got
+	var sill := _inn.to_local(_inn.find_child("Decor_plantSmall", true, false).global_position)
+	got = _looking(Vector3(-5.2, 0.1, 0.2), sill)
+	if got != "" and not got.contains("frost"):
+		return "reach: '%s' through the window" % got
+	var low := Vector3(2.35, 0.55, 3.08)   # the door, clear of its sign
+	for side in [["indoors", 1.5], ["the porch", 4.7]]:
+		got = _looking(Vector3(2.0, 0.1, side[1]), low)
+		if got != "E: open the door":
+			return "reach: the shut door offers '%s' from %s" % [got, side[0]]
+	var board := _inn.to_local(_nf._sign.global_position) + Vector3.DOWN * 0.145
+	got = _looking(Vector3(2.0, 0.1, 4.7), board)
+	if got != "E: flip the sign to Open":
+		return "reach: the sign on the shut door offers '%s'" % got
+	fire.set_door(true)
+	fire._door_swing.hinge.rotation.y = DoorSwing.OPEN
+	await get_tree().physics_frame
+	board = _inn.to_local(_nf._sign.global_position) + Vector3.DOWN * 0.145
+	for from in [Vector3(2.0, 0.1, 4.2), Vector3(2.2, 0.1, 3.4)]:   # the porch, the doorway
+		for at in [[board, "E: flip the sign to Open"], [board + Vector3.DOWN * 0.5, "E: close the door"], [board + Vector3.UP * 0.6, "E: close the door"], [low, "E: close the door"]]:
+			got = _looking(from, at[0])
+			if got != at[1]:
+				return "reach: from %s the open door offers '%s' at %s, not '%s'" % [from, got, at[0], at[1]]
+	fire.set_door(false)
+	fire._door_swing.set_physics_process(true)
+	n.open = was_open
+	return ""
+
+
 func _nights(host: Node) -> String:
 	_gs = Guests.new(_inn, false)
 	host.add_child(_gs)
@@ -135,6 +191,9 @@ func _nights(host: Node) -> String:
 	var n := GameState.n
 	if _nf.can_sleep() or _nf._bed_label() == "E: sleep until morning":
 		return "night 3: the bed should say not yet while guests are waiting and it is early"
+	why = await _reach()
+	if why != "":
+		return why
 	n.time = 175.0
 	await _frames()
 	if not n.outage.out or NightEvents.power_on() or _nf._bulbs.is_empty() or _nf._bulbs[0][0].emission_energy_multiplier != 0.0:
@@ -151,7 +210,17 @@ func _nights(host: Node) -> String:
 	_nf.skip_cine = true
 	var served := _gs.guests.size()
 	var guests_before: int = GameState.g.guestsServed
-	_nf.sleep()
+	_nf.ask_sleep()   # the bed asks first: Esc leaves you up, "Go to bed" ends the night
+	if _nf._ask == null or not GameState.ui_open or n.get("over", false):
+		return "night 3: the bed did not ask first"
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	_nf._unhandled_input(esc)
+	if _nf._ask or GameState.ui_open or n.get("over", false):
+		return "night 3: Esc did not leave the keeper up"
+	_nf.ask_sleep()
+	_nf._ask.find_children("*", "MenuBtn", true, false)[0].pressed.emit()
 	await _frames()
 	why = _morning_ok(3, served, guests_before)
 	if why != "" or int(_nf.tally.earned) <= 10 or GameState.n.bonusWon != 10:

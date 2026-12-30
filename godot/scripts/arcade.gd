@@ -81,6 +81,7 @@ func _screen(e: Node3D, id: String) -> void:
 		u.name = "Play_" + id
 		u.radius = 1.6
 		u.pick_radius = 0.45
+		u.depth = 0.5
 		u.label = func() -> String: return "" if playing != "" else "E: play %s (%d coin)" % [String(ArcadeGames.NAMES[id]).capitalize(), COST]
 		u.used.connect(func(_p: Node3D) -> void: play(id))
 		e.add_child(u)

@@ -148,6 +148,7 @@ var _amb_lp: AudioEffectLowPassFilter
 var _shut := 0.0                      ## 0 outdoors or door open, 1 inside with the door shut (eased)
 var _wind: AudioStreamPlayer
 var _gust_t := 20.0
+var _squall_was := 0.0
 var _roofed := false   ## under a town building's ceiling (NpcPrints.under_ceiling), checked every _roof_t
 var _roof_t := 0.0
 var _beam_t := 30.0
@@ -848,7 +849,7 @@ func _process(dt: float) -> void:
 	var s: float = _late("fire").storm()
 	var ev: String = n.get("event", "")
 	# the wind bed: 1.0's windGain target
-	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0)))
+	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 + 0.9 * SkyLook.squall if ev == "blizzard" else 1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0)))
 	_wind_vol = lerpf(_wind_vol, wt, 1.0 - exp(-dt / 0.4))
 	# the fire bed: fire * 1/(1 + distance * .45), muffled to .3 outdoors
 	var fv := 0.0
@@ -868,9 +869,12 @@ func _process(dt: float) -> void:
 		return
 	# now and then: a gust, a beam settling, an owl (1.0 ambientEvents)
 	_gust_t -= dt * (0.6 + s * 1.4 + (1.0 if ev == "wind" else 0.0))
+	if ev == "blizzard":   # with each squall, not by the clock
+		_gust_t = 0.0 if SkyLook.squall > 0.25 and _squall_was <= 0.25 else 1.0
+		_squall_was = SkyLook.squall
 	if _gust_t <= 0.0:
 		_gust_t = 25.0 + randf() * 35.0
-		play("gust_out" if open else "gust_in", null, 0.7 + s * 0.6, 1.0, "Ambience")
+		play("gust_out" if open else "gust_in", null, 1.3 if ev == "blizzard" else 0.7 + s * 0.6, 1.0, "Ambience")
 		get_tree().call_group("cat", "gust")   # Biscuit hears it
 	_beam_t -= dt * (0.0 if out else 1.0 + (0.8 if float(n.get("cabin", 100)) < 40.0 else 0.0) + s * 0.5)
 	if _beam_t <= 0.0:

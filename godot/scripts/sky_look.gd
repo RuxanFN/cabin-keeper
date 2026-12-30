@@ -5,6 +5,8 @@ extends Node
 
 const SNOW_LAYER := 1 << 18   ## Fire.SNOW_LAYER
 static var wind := Vector2(1, 0)   ## Snowfall.wind, as it blows now
+static var squall := 0.0           ## a blizzard's gusts: 0 between them, 1 when you can hardly see your own boots (snowfall.gd)
+static var sheltered := false      ## you are in the car or under a town roof: out of the wind (snowfall.gd)
 
 
 ## 1.0's renderer: ACES at exposure .9, UnrealBloomPass (strength .34, radius .55, threshold .9), no environment reflections.

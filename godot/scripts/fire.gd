@@ -148,7 +148,7 @@ func _ready() -> void:
 			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, WakeState.FIREBOX), feed))
 	add_child(h)
 	var d := Usable.new()
-	d.position = DOOR_AT + Vector3(0, 0, -0.35)
+	d.position = DOOR_AT   # on the door itself, so neither side of it is behind the wall
 	d.radius = 1.6
 	d.pick_height = 1.0
 	d.pick_radius = 0.8
@@ -287,6 +287,13 @@ func _physics_process(dt: float) -> void:
 	_show(dt)
 
 
+var _shiver_in := 0.0
+
+## How far a blizzard has frozen you, 0 to 1: frost creeps over the view (film.gd) and your legs slow down (player.gd) until you warm up.
+static func frozen() -> float:
+	return 1.0 - smoothstep(4.0, 42.0, float(GameState.n.get("body", 75.0))) if GameState.n.get("event", "") == "blizzard" else 0.0
+
+
 ## One step of the heat: the fire burns, the cabin follows the fire, the keeper follows the cabin (or the cold outside).
 ## `n.time` is the night clock's (PR 4); until then the fire and the warmth run on real seconds all the same.
 func simulate(dt: float) -> void:
@@ -301,7 +308,7 @@ func simulate(dt: float) -> void:
 	var burn := (0.5 + s * 0.35) * 0.85 * (0.5 if n.get("fireMagic", false) else 1.0) * (0.75 if GameState.has_up("hearth") else 1.0)
 	if LostTrail.out():   # night 7: your guest minds the fire while you are out looking
 		burn = 0.0
-	burn *= 1.45 if ev == "blizzard" else (1.2 if ev == "wind" else (0.8 if ev == "calm" else 1.0))
+	burn *= 1.55 if ev == "blizzard" else (1.2 if ev == "wind" else (0.8 if ev == "calm" else 1.0))
 	n["fire"] = maxf(0.0, float(n.fire) - burn * dt)
 	if easy:
 		n["fire"] = maxf(n.fire, minf(40.0, float(n.fire) + dt * 1.1))   # creeps back up slowly, so a low fire still looks low for a while
@@ -315,7 +322,7 @@ func simulate(dt: float) -> void:
 	var gifts: Dictionary = g.get("gifts", {})
 	var target: float = 12.0 + n.fire * 0.8 - small_hours_cold() + (6.0 if gifts.get("lantern") else 0.0) + (10.0 if GameState.has_up("stove") else 0.0)
 	target -= (n.drafts as Array).size() * 7.0 + (28.0 if n.doorOpen else 0.0) + s * 10.0
-	target -= 9.0 if ev == "coldsnap" else (5.0 if ev == "clear" else (3.0 if ev == "wind" else 0.0))
+	target -= 5.0 if ev == "blizzard" else 9.0 if ev == "coldsnap" else (5.0 if ev == "clear" else (3.0 if ev == "wind" else 0.0))
 	target = clampf(target, 0.0, 100.0)
 	var rate := 0.06
 	if target < n.cabin:
@@ -323,10 +330,13 @@ func simulate(dt: float) -> void:
 	n["cabin"] = float(n.cabin) + (target - float(n.cabin)) * rate * dt * 2.0
 	# the keeper's own warmth
 	var outside := keeper_outside()
-	if outside:
+	var out_of_wind := outside and ev == "blizzard" and SkyLook.sheltered
+	if out_of_wind:
+		n["body"] = move_toward(float(n.body), maxf(float(n.body), 70.0), 4.0 * dt)
+	elif outside:
 		var lantern_in_hand: bool = n.get("lantern") and n.get("sel") == "lantern"
 		n["body"] = float(n.body) - (0.5 if easy else 1.0) * (0.55 + s * 0.9) * (0.85 if lantern_in_hand else 1.0) \
-			* (0.6 if gifts.get("mittens") else 1.0) * (0.5 if float(n.cozy) > 0.0 else 1.0) * (0.8 if GameState.has_up("path") else 1.0) * dt
+			* (0.6 if gifts.get("mittens") else 1.0) * (0.5 if float(n.cozy) > 0.0 else 1.0) * (0.8 if GameState.has_up("path") else 1.0) * (0.5 + 0.35 * SkyLook.squall if ev == "blizzard" else 1.0) * dt   # in a blizzard it is not only a feeling (frozen()), so it comes on slower: about 40 s to the first frost
 	if float(n.get("saunaHot", 0.0)) > 0.0:
 		n["saunaHot"] = float(n.saunaHot) - dt
 		if outside:
@@ -335,13 +345,17 @@ func simulate(dt: float) -> void:
 	if not outside:
 		n["body"] = float(n.body) + (float(n.cabin) - float(n.body)) * 0.09 * dt   # warm up indoors
 	n["body"] = clampf(n.body, 0.0, 100.0)
-	if outside:   # gentle reminders on the way down: the cold never slows you or makes you pass out
+	_shiver_in -= dt
+	if frozen() > 0.3 and _shiver_in <= 0.0:
+		_shiver_in = 5.0 - 2.0 * frozen()
+		Sfx.play("cold_breath", null, 0.2 + 0.2 * frozen())
+	if outside and not out_of_wind:   # reminders on the way down: only a blizzard slows you, and nothing makes you pass out
 		if n.body < 30.0 and not n.get("warn30", false):
 			n["warn30"] = true
-			_note("Your hands are going numb. Time to head in by the fire.")
+			_note("You are freezing, and it is slowing you down. Get inside!" if ev == "blizzard" else "Your hands are going numb. Time to head in by the fire.")
 		if n.body < 15.0 and not n.get("warn15", false):
 			n["warn15"] = true
-			_note("Brr! The fire would feel lovely right now.")
+			_note("You can barely move. Find the door!" if ev == "blizzard" else "Brr! The fire would feel lovely right now.")
 	if n.body > 40.0:
 		n["warn30"] = false
 		n["warn15"] = false

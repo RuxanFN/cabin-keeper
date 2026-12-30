@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://shaders/mist.gdshaderinc"
 // One billow of thrown-up powder snow (bough_snow.gd `cloud`). Its edge is eaten away by rolling noise as it thins, it is lit
 // as a soft lump by the real lights, and it fades where it meets the ground, the trunk or your eye, so it never shows as a card.
 
@@ -41,6 +42,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	ALPHA = a * 0.62;
+	FOG = whited((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }
 
 void light() {   // light goes into a cloud of snow and comes out soft all round

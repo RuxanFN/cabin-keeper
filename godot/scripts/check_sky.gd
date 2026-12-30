@@ -147,7 +147,7 @@ func run(host: Node) -> String:
 		if not (load(sp) as Shader).code.contains("tree_sway("):
 			return "%s does not sway with tree_sway.gdshaderinc" % sp
 	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass
-	# grades by the hour (no screen frost), dust motes wait in the room
+	# grades by the hour (screen frost only when a blizzard has frozen you), dust motes wait in the room
 	for sp in ["res://shaders/snow.gdshader", "res://shaders/snowfall.gdshader", "res://shaders/road_patch.gdshader"]:
 		var code := (load(sp) as Shader).code
 		if code.contains("v_glint") or code.contains("s_spark") or code.contains("float spark"):
@@ -155,8 +155,16 @@ func run(host: Node) -> String:
 	if not (load("res://shaders/tree_sway.gdshaderinc") as ShaderInclude).code.contains("ck_wind"):
 		return "the pines no longer read the wind (ck_wind)"
 	var film_code := (load("res://shaders/film.gdshader") as Shader).code
-	if not (film_code.contains("uNight") and film_code.contains("uDusk")) or film_code.contains("uFrost"):
-		return "the film pass lost its hour grade, or screen frost came back"
+	if not (film_code.contains("uNight") and film_code.contains("uDusk")):
+		return "the film pass lost its hour grade"
+	var was := [GameState.n.get("event", ""), GameState.n.get("body", 75.0)]
+	GameState.n["event"] = "fog"
+	GameState.n["body"] = 0.0
+	var frost := Fire.frozen()
+	GameState.n["event"] = was[0]
+	GameState.n["body"] = was[1]
+	if frost > 0.0:
+		return "screen frost outside a blizzard"
 	var mitt := StandardMaterial3D.new()
 	mitt.resource_name = "MittKnitRed"
 	Hands.cloth(mitt)

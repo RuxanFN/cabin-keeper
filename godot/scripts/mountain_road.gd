@@ -532,6 +532,7 @@ static func _draw_distances(root: Node) -> void:
 		g.visibility_range_end = maxf(r, 40.0 if g is GPUParticles3D else DRAW_MIN)   # the falls' spray has no buffers the first frame it is drawn (an engine error each): not from the yard
 		g.visibility_range_end_margin = g.visibility_range_end * 0.3
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		g.add_to_group("fades")
 
 
 ## Right of travel at path point k (flat).
@@ -1072,6 +1073,7 @@ func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool
 			inst.visibility_range_end = 320.0
 			inst.visibility_range_end_margin = 80.0
 			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			inst.add_to_group("fades")
 		parent.add_child(inst)
 
 

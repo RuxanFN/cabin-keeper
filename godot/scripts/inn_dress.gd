@@ -570,6 +570,16 @@ func _windows() -> void:
 			f.rotation.y = PI / 2
 		root.add_child(g)
 		root.add_child(f)
+		var pane := StaticBody3D.new()   # nothing is used through the glass (Usable.sees)
+		pane.collision_layer = Fire.DOOR_BLOCK
+		pane.collision_mask = 0
+		pane.set_meta("pane", true)
+		pane.position = g.position
+		var cs := CollisionShape3D.new()
+		cs.shape = BoxShape3D.new()
+		cs.shape.size = Vector3(ww + 0.2, h + 0.2, 0.04) if x_axis else Vector3(0.04, h + 0.2, ww + 0.2)   # into the frame, or a look slips past its edge
+		pane.add_child(cs)
+		root.add_child(pane)
 
 
 func set_frost(level: float) -> void:
