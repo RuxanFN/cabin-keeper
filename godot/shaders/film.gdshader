@@ -17,10 +17,10 @@ uniform float uNight = 0.0;
 uniform int uLook = 0;   // photo mode's filter (PhotoMode.FILTERS)
 uniform float uDay = 0.0;   // the day look (sky.gd day_k): hardly any grain, light corners, clean colour
 
-float hash(vec2 p) {
-	p = fract(p * vec2(443.897, 441.423));
-	p += dot(p, p.yx + 19.19);
-	return fract((p.x + p.y) * p.x);
+float hash(vec2 p) {   // Hoskins' hash12: the one before it repeated every 26 rows, a woven grid over the dark at 1440p
+	vec3 q = fract(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
 }
 void fragment() {
 	vec2 uv = SCREEN_UV;

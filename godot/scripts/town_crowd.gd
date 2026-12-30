@@ -76,9 +76,7 @@ func spots(hour: float) -> Array:
 		if n.begins_with("bench_") or n == "square" or n == "bridge_rail":
 			pass
 		elif n.ends_with("_door_in"):   # at the shelves to one side, their back to the way in: they stood in the doorway and stared at the till (Christian, 2026-12-27)
-			if not _browse.has(n):
-				_browse[n] = _aside(P)
-			if _browse[n].is_empty():
+			if browse(n).is_empty():
 				continue
 			s.pos = _browse[n].pos
 			s.yaw = _browse[n].yaw
@@ -86,9 +84,7 @@ func spots(hour: float) -> Array:
 			if not _life().busker.playing():
 				continue
 		elif n.ends_with("_door_out") and P.shop != "gas":   # a window to browse, beside the door, not in it
-			if not _browse.has(n):
-				_browse[n] = _on_mesh(P.pos + Vector3(cos(P.yaw), 0, -sin(P.yaw)) * 1.2)
-			s.pos = _browse[n]
+			s.pos = browse(n).pos
 		else:
 			continue
 		if P.shop != "" and not TownPlaces.is_open(P.shop, hour):
@@ -97,6 +93,20 @@ func spots(hour: float) -> Array:
 			continue
 		out.append(s)
 	return out
+
+
+## Where one looks at the shelves behind the door `n`, or in at the window beside it; found once, {} where there is no room. Every
+## door's in one go was a 16 ms frame: TownLife.routes_ahead asks for them one by one on the drive in.
+func browse(n: String) -> Dictionary:
+	if not _browse.has(n):
+		var P: Dictionary = TownPlaces.PLACES[n]
+		if n.ends_with("_door_in"):
+			_browse[n] = _aside(P)
+		elif n.ends_with("_door_out"):
+			_browse[n] = {"pos": _on_mesh(P.pos + Vector3(cos(P.yaw), 0, -sin(P.yaw)) * 1.2)}
+		else:
+			return {}
+	return _browse[n]
 
 
 ## A spot in the shop well off the line from its door to its counter, facing the side wall: {pos, yaw}, {} where there is no room for one.
@@ -156,6 +166,10 @@ func give_way() -> bool:
 		return false
 	_free(best, "gave way")
 	return true
+
+
+func _ready() -> void:
+	Hands.clone_item("Animal_dog").free()   # packed while the town loads: the first dog out was a 15 ms frame
 
 
 func _process(dt: float) -> void:
@@ -268,6 +282,8 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 	if _plan.is_empty():
 		_try += 1
 	for i in [order[_try % order.size()] if _plan.is_empty() else _plan.cast]:
+		if not Guest.ready(TownFolk.OUTFITS[i]):
+			return
 		var home := life.to_world(TownFolk.CAST[i].home)
 		var door: bool = at_door.has(i)
 		var to: Dictionary = _pick_spot(null, home if door else keeper.global_position, h, dog) if _plan.is_empty() else _plan.to
@@ -327,7 +343,7 @@ func _body(cast := 0) -> Guest:
 ## Someone from `lead`'s house walking with them, at their side: they go where `lead` goes, and chat when `lead` stops.
 func _spawn_mate(lead: Guest) -> void:
 	var home: String = TownFolk.CAST[lead.data.cast].home
-	var mates := _free_cast(NightClock.sky_hour()).filter(func(i): return TownFolk.CAST[i].home == home)
+	var mates := _free_cast(NightClock.sky_hour()).filter(func(i): return TownFolk.CAST[i].home == home and Guest.ready(TownFolk.OUTFITS[i]))
 	if mates.is_empty():
 		return
 	var m := _body(mates[0])

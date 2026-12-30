@@ -109,17 +109,29 @@ func _physics_process(dt: float) -> void:
 		step(dt)
 
 
+var _awake := 0.0   ## s since the town came on, the keeper still a way off
+var _owed := 0   ## cars still to put on the streets
+
 func step(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if not manual and (cam == null or to_local(cam.global_position).distance_to(Vector3(90, 0, 10)) > FAR):
 		_far = true
+		_owed = 0
+		_awake += dt
+		if _awake > 3.0:   # the town is all awake, its ground too (world.gd _wake)
+			for w in ways.values():
+				if not w.laid:
+					_lay(w, 1000)
+					break
 		for c in live():
 			_put_away(c)
 		return
 	if _far and not manual:   # the keeper is on the way in: some are already about, so none has to come in under their nose
 		_far = false
-		for i in about(NightClock.sky_hour()):
-			_already(ways.keys()[_rng.randi() % ways.size()])
+		_owed = about(NightClock.sky_hour())
+	if _owed > 0:   # one a tick
+		_owed -= 1
+		_already(ways.keys()[_rng.randi() % ways.size()])
 	next -= dt
 	if next <= 0.0 and _edge_clear():
 		next = _rng.randf_range(5.0, 16.0)
@@ -173,7 +185,7 @@ func send(way: String) -> Dictionary:
 		add_child(n)
 	_order += 1
 	c.merge({"out": true, "way": way, "s": 0.0, "v": 5.0, "fade": 0.0, "wait": 0.0, "waited": 0.0, "tooted": false, "held": 0.0, "stop": 0, "see": 0.0, "gap": INF, "why": "", "order": _order, "lay": ways[way]}, true)
-	n.visible = true
+	_shows.append(n)
 	(n.get_node("Hull") as CollisionShape3D).disabled = false
 	n.add_to_group("town_cars")
 	_react(c)
@@ -192,8 +204,19 @@ func _react(c: Dictionary) -> void:
 		life.react.others.append(c.react)
 
 
+## At the very end of a frame, one a frame: a car has its exhaust, and particles that come into view wait for the render thread to be
+## done with the frame before. Anywhere else that is up to 10 ms of a frame.
+func _process(_dt: float) -> void:
+	if not _shows.is_empty():
+		(_shows.pop_front() as Node3D).set_deferred("visible", true)
+
+
+var _shows: Array = []
+
+
 func _put_away(c: Dictionary) -> void:
 	c.out = false
+	_shows.erase(c.node)
 	c.node.visible = false
 	c.node.linear_velocity = Vector3.ZERO
 	(c.node.get_node("Hull") as CollisionShape3D).set_deferred("disabled", true)
@@ -205,7 +228,11 @@ func _put_away(c: Dictionary) -> void:
 
 
 ## The way in and out along the mountain road put on the ends of `w`, and the ground's height under every point.
-func _lay(w: Dictionary) -> void:
+## `us`: for that long at a time, call it again until `laid` (all three in one go were a 10 ms step).
+func _lay(w: Dictionary, us := 0) -> void:
+	if w.has("going"):
+		_settle.callv([w] + w.going + [us])
+		return
 	var road: Node3D = null
 	for t in get_tree().get_nodes_in_group("road_traffic"):
 		if t is RoadTraffic:
@@ -241,13 +268,18 @@ func _lay(w: Dictionary) -> void:
 		v = fast + v + out
 	for q in w.stops:
 		q.s += lead * step_m
-	_settle(w, pts, v, lead, in_town)
+	_settle(w, pts, v, lead, in_town, 0, pts[0].y, us)
 
 
 ## `w` is `pts` and `v` from now on, on the ground: `in_town` of them after `lead` are flat, the rest know about how high they are.
-func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead: int, in_town: int) -> void:
-	var y := pts[0].y   # the taxi's ways out of the inn start far below the town
-	for i in pts.size():
+func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead: int, in_town: int, from := 0, y := NAN, us := 0) -> void:
+	var t0 := Time.get_ticks_usec()
+	if is_nan(y):
+		y = pts[0].y   # the taxi's ways out of the inn start far below the town
+	for i in range(from, pts.size()):
+		if us and Time.get_ticks_usec() - t0 > us:
+			w.going = [pts, v, lead, in_town, i, y]
+			return
 		if i < lead or i >= lead + in_town:   # out on the mountain road, which knows its own height
 			y = pts[i].y
 		var hit := _ground(Vector3(pts[i].x, y, pts[i].z))
@@ -259,6 +291,7 @@ func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead
 			pts[i].y = (pts[i - 1].y + pts[i].y * 2.0 + pts[i + 1].y) / 4.0
 	w.pts = pts
 	w.v = v
+	w.erase("going")
 	w.laid = true
 
 

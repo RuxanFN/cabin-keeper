@@ -179,7 +179,7 @@ func runs(key: String, f: Dictionary, w: Dictionary) -> bool:
 		_enter(key, house, b)
 		return true
 	var spot := TownHomes.spot(f, NightClock.sky_hour())
-	if spot != "bed" and _may_appear(house) and (get_tree().get_nodes_in_group("townfolk").size() < TownLife.CAP or life.crowd.give_way()):
+	if spot != "bed" and _may_appear(house) and Guest.ready(f.look) and (get_tree().get_nodes_in_group("townfolk").size() < TownLife.CAP or life.crowd.give_way()):
 		life._spawn(key, w)
 		b = life.bodies[key]
 		var st := _take(key, house, b)

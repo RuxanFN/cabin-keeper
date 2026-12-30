@@ -67,8 +67,12 @@ static func town(t: Node3D) -> String:
 			return "town water: %s is missing or runs the wrong way" % w[0]
 	if t.find_child("TownFallsSpray", true, false) == null:
 		return "town water: the falls do not splash"
-	var banks := t.get_node("ClayRiver").find_child("NoColRiver", true, false) as MeshInstance3D   # nothing of them stands up through a road's bridge
-	for v: Vector3 in banks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+	var banks := PackedVector3Array()   # nothing of them stands up through a road's bridge
+	for mi: MeshInstance3D in t.get_node("ClayRiver").find_children("NoColRiver*", "MeshInstance3D", true, false):   # in blocks (tools/import_blocks.gd)
+		banks.append_array(mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	if banks.is_empty():
+		return "town river: no clay banks"
+	for v: Vector3 in banks:
 		for b in [[Vector2(32.94, -0.81), Vector2(0.969, -0.246), 6.5], [Vector2(36.4, -41.1), Vector2(1.0, -0.03), 6.0]]:
 			var o: Vector2 = Vector2(v.x, v.z) - b[0]
 			if absf(o.dot(b[1])) < b[2] and absf(o.cross(b[1])) < 3.4 and v.y > -0.02:

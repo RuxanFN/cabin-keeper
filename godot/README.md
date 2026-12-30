@@ -1185,6 +1185,16 @@ Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's 
     - four tables with red chrome chairs inside
   - **Maples:** `Maple_grand` in `build_maples.py` (`road_maples.glb`) is an 11.6 m giant with seven limbs, a branch level more, buttress roots and a crown filled over its whole outside. It grows from a dry-stone planter on the cul-de-sac's island. Two dozen maples stand in the yards along the roads, and a clearance pass keeps every tree and maple off roads, walks and the square, a crown clear of the buildings (`tree_clear`) (`LAYOUT.maples`, `town.gd _maples`, `Pines.maple_leaves`).
 
+### Big models are cut into blocks as they are imported (Kevin, 2026-12-30)
+- `tools/import_blocks.gd`, set as `import_script/path` in the `.import` of `clay_yards`, `clay_river`, `clay_square`, `clay_waterside`, `town_ground` and `mountain_road`: a mesh longer than 60 m with over 25,000 triangles becomes 30 m blocks (`<name>_b0`, `_b1`...) under a plain node with the old name, so what is out of view is not drawn, nor thrown into the sun's shadow. Look a block up under that node, not as a `MeshInstance3D` of the old name.
+- `Road_terrainfar` stays in the scene whole but hidden, for the scripts that read its heights; its blocks lie beside it.
+- The same script rounds off the light on the road's snow banks and hillsides (`SOFT`): the model has them in flat tiles, and each tile was lit as one.
+- Godot does not import a model again when only this script changes: delete `godot/.godot/imported/<model>.glb-*`, then `node godot/tools/refresh_main.mjs --here`.
+
+### Lights close to things (Kevin, 2026-12-30)
+- A lamp a hand away from the post it hangs on needs a gentle falloff (`omni_attenuation` about 1.2, `OutsideProps._lantern`): at 2 the post burns white. Biscuit's fur has a ceiling on its light (`biscuit_fur.gdshader`), because she sleeps by the hearth.
+- Lamps that burn day and night are dimmed by `NightSky.lamp_dark()`, or they burn white patches into the snow at noon. A light at zero energy still draws its shadows: hide it.
+
 ### Town hall and square (Christian, 2026-12-13)
 - The town hall (`townhall_bld` in `blender/town_map.py`) is a red-brick civic hall after a courthouse: limestone base, six fluted Corinthian columns on a five-step portico, "TOWN HALL" in gilt on the entablature, a balcony, a pediment with a lit oculus, a slate hip roof, and a white cupola with four clocks under a gold dome. Its textures are the `Hall*` recipes in `po_textures.py` (`brickwork()` draws the brick). `HallStepTex` and `HallLimestoneTex` are snow blockers in `snow_trails.gd`.
 - The square has a white octagonal bandstand (still named `Gazebo*` for the footstep and snow tables), a stone planter for the big pine, cast-iron park benches and four double-globe lamp posts. The bandstand plinth stays inside the old gazebo's 3.3 m, because town life's `square` spot stands 4 m north of its centre.

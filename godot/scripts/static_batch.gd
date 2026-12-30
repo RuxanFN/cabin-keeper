@@ -55,6 +55,7 @@ func merge(list: Array, budget: int) -> void:
 			await _merge(piece)
 		await _breathe()
 	_done = true
+	_known.clear()
 	print("static batch: %d pieces, %d surfaces fewer, %d ms, longest stretch %.0f ms" % [pieces.size(), saved, Time.get_ticks_msec() - began, slowest])
 
 
@@ -137,12 +138,77 @@ static func _join(todo: Array, by_node: Dictionary, st: SurfaceTool, us: int, do
 		var k: Array = todo[0][0]
 		var g: Array = todo[0][1].pop_back()
 		st.append_from(g[0], g[1], g[2])
+		if todo[0].size() < 3:
+			todo[0].append([])
+		todo[0][2].append(_far_of(g[0], g[1], g[2]))
 		if todo[0][1].is_empty():
-			st.set_material(k[0])
-			by_node[k.slice(2)] = st.commit(by_node.get(k.slice(2)))
+			var arr := st.commit_to_arrays()
+			var m: ArrayMesh = by_node.get_or_add(k.slice(2), ArrayMesh.new())
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], _far(arr, todo[0][2]))
+			m.surface_set_material(m.get_surface_count() - 1, k[0])
 			st.clear()
 			todo.pop_front()
 	done.call_deferred((Time.get_ticks_usec() - t0) / 1000.0)
+
+
+static var _known := {}   ## [mesh, surface] -> what _far_of read: a street's houses share theirs
+
+## A surface's simplified versions (Godot's own, made at import), to carry over into the merged mesh: without them every house was
+## drawn down to its last board from the other end of the valley. {corners, triangles' corners, far: [[error in m, its triangles]]}
+static func _far_of(mesh: Mesh, i: int, xf: Transform3D) -> Dictionary:
+	var key := [mesh, i]
+	if not _known.has(key):
+		var a := mesh.surface_get_arrays(i)
+		var ix: Variant = a[Mesh.ARRAY_INDEX]
+		var out := {"corners": (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "tris": (ix as PackedInt32Array).size() if ix != null else 0, "far": []}
+		if mesh is ArrayMesh and out.tris > 0:
+			for l: Dictionary in RenderingServer.mesh_get_surface(mesh.get_rid(), i).get("lods", []):
+				var raw: PackedByteArray = l.index_data
+				var to := PackedInt32Array()
+				if out.corners > 65536:
+					to = raw.to_int32_array()
+				else:
+					to.resize(raw.size() / 2)
+					for n in to.size():
+						to[n] = raw.decode_u16(n * 2)
+				out.far.append([l.edge_length, to])
+		_known[key] = out
+	return _known[key].merged({"sc": xf.basis.get_scale().x})
+
+
+## The merged mesh's own: at each error (metres) every part's coarsest version that is no further off than that. {error -> triangles}
+static func _far(arr: Array, parts: Array) -> Dictionary:
+	var ix: Variant = arr[Mesh.ARRAY_INDEX]
+	if ix == null or parts.any(func(p): return p.tris == 0):
+		return {}
+	var whole: PackedInt32Array = ix
+	var out := {}
+	var had := whole.size()
+	for e: float in [0.03, 0.08, 0.2, 0.5, 1.5, 5.0, 15.0]:
+		var to := PackedInt32Array()
+		var worst := 0.0
+		var corner := 0
+		var at := 0
+		for p in parts:
+			var pick: Variant = null
+			for l in p.far:
+				if l[0] * p.sc <= e:
+					pick = l
+			if pick == null:
+				to.append_array(whole.slice(at, at + p.tris))
+			else:
+				worst = maxf(worst, pick[0] * p.sc)
+				var n := to.size()
+				to.append_array(pick[1])
+				if corner > 0:
+					for j in range(n, to.size()):
+						to[j] += corner
+			corner += p.corners
+			at += p.tris
+		if to.size() < had * 0.8 and to.size() > 0:
+			out[maxf(worst, out.keys()[-1] * 1.01 if not out.is_empty() else 0.0)] = to
+			had = to.size()
+	return out
 
 
 ## The meshes under `n` that nothing drives: not under a script, a moving body or an animation, nor hidden.

@@ -9,6 +9,7 @@ extends "res://scripts/static_collision.gd"
 
 const TANK_L := 50.0     ## litres in a full tank (g.carFuel 1.0)
 const FLOW := 4.0        ## litres a second: empty to full in about 12 s
+const FLOOR := 0.3         ## the shop floor (0.22), and a little over it: the drift at its door is as high
 const PER_COIN := 2.0    ## litres a coin buys
 const FILLER := Vector3(0.95, 0.815, 1.05)   ## the wagon's filler cap in car space (ahead of the right rear wheel; car +X is its outside)
 const HOSE := 2.6        ## how far the hose reaches from the pump to the filler, in metres
@@ -98,10 +99,25 @@ func _ready() -> void:
 		e.add_child(o)
 		_lights.append(o)
 	_shop_inside(model)
+	_bare_floor()
 	_hose_mi = MeshInstance3D.new()
 	_hose_mi.visible = false
 	add_child(_hose_mi)
 	super()
+
+
+## No snow through the shop's checkered floor. Its model is one mesh with one material, so the ground map (SnowTrails) cannot
+## tell the floor by name as it does in the other shops: this sheet, never drawn, tells it.
+func _bare_floor() -> void:
+	if SnowTrails.inst == null:
+		return
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-4.1, FLOOR, -5.2), Vector3(4.1, FLOOR, -5.2), Vector3(4.1, FLOOR, 0.0), Vector3(-4.1, FLOOR, 0.0)])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	SnowTrails.inst.add_ground($Model, 0, Color.BLACK, true, m)
 
 
 ## The walk-in shop (gas_station.py gas_shop): the door swings for anyone close, the fluorescent tubes light the room, and

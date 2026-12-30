@@ -229,7 +229,7 @@ static func is_narrow(node_name: String) -> bool:
 
 ## ...and does it go in the ground map, so the ring lies on it and feet and tyres dent it?
 static func rasterises(node_name: String, mat_name: String) -> bool:
-	if not is_ground(node_name, mat_name) or node_name in NO_RASTER:
+	if not is_ground(node_name, mat_name) or node_name in NO_RASTER or node_name.begins_with("Road_terrainfar_b"):
 		return false
 	return not GROUND_MATS.has(mat_name) or node_name.begins_with(GROUND_MATS[mat_name])
 
@@ -305,15 +305,37 @@ func _field_h(x: float, z: float) -> Vector2:   # (height, field index), x NAN f
 	return best
 
 
+## The next of the fields' tiles just outside the window, made on the worker before the window gets there: a new row of them in
+## one frame was 10-25 ms, every 16 m of the drive. True if it has taken the worker.
+func _field_ahead() -> bool:
+	if _fields.is_empty() or win_at == Vector2i(1 << 20, 1 << 20):
+		return false
+	for dz in range(-1, WIN + 1):
+		for dx in range(-1, WIN + 1):
+			var key := win_at + Vector2i(dx, dz)
+			if not tiles.has(key) and not _field_tried.has(key):
+				_field_tried[key] = true
+				_task = Job.start(func() -> void:
+					var t := _blank_tile(key)
+					_out = {key: [t[0], t[1]]} if t[2] else {})
+				return true
+	return false
+
+
+## A tile of nothing but the fields' snow: [height image, colour image, any snow at all]
+func _blank_tile(key: Vector2i) -> Array:
+	var r := PackedFloat32Array()
+	r.resize(GT * GT * 5)
+	r.fill(-INF)
+	return _finish(r, key.x * GT, key.y * GT)
+
+
 ## A tile made from the fields alone (none of the rasterised surfaces reached it), once.
 func _field_tile(key: Vector2i) -> void:
 	if _fields.is_empty() or tiles.has(key) or _field_tried.has(key):
 		return
 	_field_tried[key] = true
-	var r := PackedFloat32Array()
-	r.resize(GT * GT * 5)
-	r.fill(-INF)
-	var t := _finish(r, key.x * GT, key.y * GT)
+	var t := _blank_tile(key)
 	if t[2]:
 		tiles[key] = [t[0], t[1]]
 
@@ -579,7 +601,7 @@ func _process(dt: float) -> void:
 			_lay_fields(6000)
 	if _reading.is_empty() and not _gather.is_empty() and not hold:
 		_gather_some(12000 if rush else 0)   # one a frame, more under the loading screen (rush)
-	if _task == -1 and not _jobs.is_empty():
+	if _task == -1 and not _field_ahead() and not _jobs.is_empty():
 		_start()
 	var live := false
 	var centre := Vector2.ZERO

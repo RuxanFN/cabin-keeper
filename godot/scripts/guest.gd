@@ -399,10 +399,8 @@ static func warm(look: Dictionary) -> void:
 
 ## A townsperson under `under`: one built ahead on a thread if there is one (`make_ahead`), else built now, which is 10 ms, a dropped frame.
 static func come(who: Dictionary, under: Node) -> Guest:
-	var k := str(who.look)
-	var g: Guest = _ahead.get(k)
+	var g := take(who.look)
 	if g:
-		_ahead.erase(k)
 		g.data = who
 		under.add_child(g)
 	else:
@@ -411,6 +409,21 @@ static func come(who: Dictionary, under: Node) -> Guest:
 		under.add_child(g)
 		g.build(true)
 	return g
+
+
+## The one built ahead in this look, off the tree; null if there is none.
+static func take(look: Dictionary) -> Guest:
+	var g: Guest = _ahead.get(str(look))
+	_ahead.erase(str(look))
+	return g
+
+
+## Is this look's body built? If not, it is next on the thread: ask again. Whoever brings people in asks first, so nobody is built mid-frame.
+static func ready(look: Dictionary) -> bool:
+	if not warmed or DisplayServer.get_name() == "headless" or _ahead.has(str(look)):
+		return true
+	make_ahead([look])
+	return _ahead.has(str(look))
 
 
 static var _ahead := {}      ## str(look) -> a Guest, built and off the tree
@@ -437,7 +450,8 @@ static func make_ahead(looks: Array) -> void:
 				var g := Guest.new()
 				g.data = {"look": look}
 				g.build(true)
-				out.append([k, g]))
+				out.append([k, g])
+				OS.delay_msec(25))   # a rest for the game: building without a stop slows its own thread to half
 			return
 
 

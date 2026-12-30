@@ -244,7 +244,7 @@ On foot nothing got faster: at the seven `--perf-spots` this and the version bef
 The render thread was left off here for its errors and slow frames; the next section has both causes.
 
 ## The render thread, 2026-12-27 (RX 6800 XT, Ryzen 5800X, 1920x1080, High)
-**Off again since later that day (Kevin): it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
+**On for everyone since 2026-12-30: it no longer stutters on the RTX 4080 SUPER, see the last section.** Before that: **off since later that day (Kevin): it stuttered on an RTX 4080 SUPER.** The train arrival at 2560x1440, vsync off, two runs each way by turns, frames over 25 ms in about the first 20 s after
 loading: 246 and 264 with it, 73 and 73 without. Probably `snow_trails.gd` `_gather_one` (off the main thread since 2026-12-28, `_gather_some`), which read one mesh from the renderer each frame until the ground is in (rule 4 below); the shops' `_build_sign` and
 `Hands.clone_item` do it too as the town is built. Once that was over it ran at 6-7 ms with it. One session on that card also logged 19,763 `uniform_set is null` errors (explained since: the town's waterfall spray, next section).
 Move those reads off the main thread before turning it on again, and measure on both cards.
@@ -302,7 +302,7 @@ yard 12.3 / 8.1, woods 14.2 / 8.9; the first minute of a new game, train and tax
 
 driver/threads/thread_model=2
 ```
-It stays off for everyone until it is measured again on the RTX 4080 SUPER, where it stuttered on 2026-12-27. Here it did not: fewer slow frames in every run, before the snow's reads were moved too, so that move is not proven to be the cure there.
+(It is on in the project since 2026-12-30; to turn it off on one PC, write 1 there.) It stayed off until it was measured again on the RTX 4080 SUPER, where it stuttered on 2026-12-27. Here it did not: fewer slow frames in every run, before the snow's reads were moved too, so that move is not proven to be the cure there.
 
 **What was fixed besides:**
 1. **`uniform_set is null`, six errors a frame wherever the town shows** (BUGS.md, main menu): the town's waterfall spray drew from freed buffers. About 9,500 in one drive, 60,000 in a town run, none now. They cost
@@ -369,3 +369,29 @@ Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `
 
 It was up to 7.9 GB on 2026-12-23. The clay maps are 5.5 of the 7.2 GB of compressed textures in the project. Side by side Med looks like High; on Low the small
 lettering (price cards) goes soft. Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
+
+## No stutter on the way into town, 2026-12-30 (RTX 4080 SUPER, Ryzen 7 7800X3D, 2560x1440, High, vsync off, no cap)
+The drive from a third of the way to the town's sign (road 0.35 to 0.97), two runs after every fix, render thread on:
+
+| | At the start | Now |
+|---|---|---|
+| worst frame | 160 ms | 16.5, 16.2 ms |
+| frames over 16.7 ms | many | 0, 0 |
+| 99% of frames under | | 14.1, 14.2 ms |
+| mean | | 9.1, 9.2 ms |
+
+The road runs at 7.8 to 8 ms (over 120 fps), the last stretch and the town at 10 to 11 (90 to 100 fps). There it is the graphics card: 10.3 ms, about a third of it the 4x MSAA over a dense town.
+Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in every town building (0 to 0.5 ms). What would do it is a lower Resolution setting, or DLSS (waits until Kevin says).
+
+**What the stutters were,** worst first, and the rule each leaves:
+1. The fairground's people were built on two threads at once as you came near. `Guest.make_ahead` and `fair_people.gd` build one at a time long before, with a rest after each.
+2. The car's reflection was drawn again every 2 s with the whole valley in it (8 to 15 ms). While the camera moves `car_shine.gd` draws only snow, mountains and sky; the full picture comes once it has stood still for a second.
+3. The town woke all at once when it came into view. `world.gd` puts its parts to sleep one by one and shows them one a frame; walks, window spots and lanes are worked out ahead (`routes_ahead`).
+4. **With the render thread, anything that asks the renderer a question waits for a whole frame.** Besides `surface_get_arrays`: `duplicate()` of a mesh node (`Hands.clone_item` packs a scene once instead), and showing a node with `GPUParticles3D` in it.
+   Show it with `set_deferred("visible", true)`: that runs at the frame's end, where the game waits anyway.
+5. Snow strips, the avalanche's path and the snow round the car were worked out in one frame; they are on a `Job` now.
+6. `static_batch.gd` keeps the meshes' LODs when it merges them; rooms inside town buildings are drawn only close by (`town_insides.gd`); `song_join.gd` joins songs without decoding them in one go.
+7. The big ground models are cut into blocks on import (`tools/import_blocks.gd`, see README.md).
+
+**Measuring:** `QA_PACE=15` (printing every 2 s is itself a slow frame), `QA_HITCH_MS=1` logs every frame. `QA_DRAWN=1` adds the graphics time, only with `--render-thread safe`. `-- --road` starts in a cold car while the world still loads, so the first third of that drive says nothing;
+`-- --title --check --hitch-log --drive` goes the player's way: title, train, inn, wagon, town.

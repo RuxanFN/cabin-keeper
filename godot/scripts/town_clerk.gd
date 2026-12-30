@@ -63,7 +63,8 @@ func _physics_process(dt: float) -> void:
 					return
 				else:
 					return
-			_spawn(life)
+			if Guest.ready(TownFolk.CLERKS[kind].look):
+				_spawn(life)
 		return
 	var d := keeper.global_position.distance_to(body.global_position)
 	if d > FREE and not _seen():

@@ -109,7 +109,7 @@ func _process(dt: float) -> void:
 			c.engine.play()
 		_lights(c, ds, dark, dt)
 		if c.has("beacon"):   # the plow's amber beacon, turning
-			(c.beacon as OmniLight3D).light_energy = 3.0 * maxf(0.0, sin(Time.get_ticks_msec() / 1000.0 * 8.0))
+			(c.beacon as OmniLight3D).light_energy = lerpf(0.4, 3.0, NightSky.lamp_dark()) * maxf(0.0, sin(Time.get_ticks_msec() / 1000.0 * 8.0))   # at noon it painted the driver's sleeve olive
 			(c.spray as GPUParticles3D).emitting = c.v > 2.0
 			(c.plume as GPUParticles3D).emitting = c.v > 2.0
 

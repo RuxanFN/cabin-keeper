@@ -47,6 +47,11 @@ var _resident: Node3D = null   ## the town once all its pieces are in: hidden, o
 var keep_town := false         ## tools/qa_town.gd: never hidden, though the car stays by the inn
 var _prefetched := false   ## the town was asked for, by the inn
 var _fading: Array = []        ## [geometry instances, start ms] fading in
+var _asleep: Array = []        ## [part of the town, its own process mode]: all of them, each switched off by itself while the town is hidden
+var _wake: Array = []          ## [part of the town, its own process mode] still asleep: all of it waking at once was a 75 to 150 ms physics step
+var _woke := 0
+var woken := ""                ## the last part to wake (tools/hitch_log.gd)
+var _shown := false            ## all of the town has been drawn since the game started
 var _reveal: Array = []        ## [part of the town, its geometry count] still to show, a few a frame (_show_town)
 var _town_parts: Array = []    ## the town's parts as _parts lists them, found once while it loads hidden
 
@@ -231,6 +236,11 @@ func _feed() -> void:
 			while not _town_in.get_node("Life").homes.built:   # it colours the houses first, or their merged pieces go straight back
 				await get_tree().process_frame
 			await b.start_town(_town_in, LoadingScreen.budget(12000) if LoadingScreen.covering else 4000)
+		_town_in.add_child(TownInsides.new())
+		for c in _town_in.get_children():
+			if c.process_mode != Node.PROCESS_MODE_DISABLED:
+				_asleep.append([c, c.process_mode])
+				c.process_mode = Node.PROCESS_MODE_DISABLED
 		_resident = _town_in   # only now: nothing shows the town half merged
 		_town_in = null
 		_parts(_resident, _town_parts)
@@ -252,12 +262,14 @@ func _parts(n: Node, out: Array) -> void:
 ## Show the hidden parts until about REVEAL meshes have gone in this frame.
 func _reveal_step() -> void:
 	var n := 0
-	while not _reveal.is_empty() and n < REVEAL:
+	# the first time each part brings shaders the graphics card has not had yet: a few a frame while you drive (four seconds, 270 m off)
+	while not _reveal.is_empty() and n < (REVEAL if _shown or not car or not car.driving else 1):
 		var r: Array = _reveal.pop_front()
 		if is_instance_valid(r[0]):
-			r[0].visible = true
+			r[0].set_deferred("visible", true)   # at the end of the frame: anything with particles waits for the render thread to be done as it shows
 			_fade_in(r[0])
 			n += r[1]
+	_shown = _shown or _reveal.is_empty()
 
 
 ## How far settled() has got, 0..1, for the loading screen's lights: the road fed in, the town loaded and fed in, then its
@@ -304,6 +316,7 @@ func _town_first() -> bool:
 func _show_town(on: bool) -> void:
 	if on == (town != null):
 		return
+	_wake.clear()
 	for r in _reveal:   # hidden again before it had all shown
 		r[0].visible = true
 	_reveal.clear()
@@ -311,6 +324,7 @@ func _show_town(on: bool) -> void:
 		_reveal = _town_parts.filter(func(r): return is_instance_valid(r[0]) and r[0].visible)
 		for r in _reveal:
 			r[0].visible = false
+		_wake = _asleep.filter(func(r): return is_instance_valid(r[0]) and r[0].process_mode == Node.PROCESS_MODE_DISABLED)
 	_resident.visible = on
 	_resident.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	town = _resident if on else null
@@ -402,6 +416,17 @@ func _process(_dt: float) -> void:
 		_feed()
 	if not _reveal.is_empty():
 		_reveal_step()
+	if not _wake.is_empty() and Engine.get_physics_frames() != _woke:   # one part a physics step
+		_woke = Engine.get_physics_frames()
+		var r: Array = _wake.pop_front()
+		if is_instance_valid(r[0]):
+			r[0].process_mode = r[1]
+			woken = r[0].name
+	elif town == null and _resident:   # hidden again: back to sleep one by one, for the next time
+		for r in _asleep:
+			if is_instance_valid(r[0]) and r[0].process_mode != Node.PROCESS_MODE_DISABLED:
+				r[0].process_mode = Node.PROCESS_MODE_DISABLED
+				break
 	_fade_step()
 	for p in _pending.keys():
 		if _pending[p] == "loading" and _tasks.has(p):   # build_ahead took it first
@@ -424,6 +449,9 @@ func _process(_dt: float) -> void:
 	elif road:   # ...it shows past about half the road and hides back by the inn
 		if _resident:
 			var f := _along()
+			if town == null and f > TOWN_DROP:   # on the way there: its people built before they are wanted (12 ms each), its own scripts still being off
+				Guest.make_ahead(_resident.get_node("Life")._looks)
+				_resident.get_node("Life").routes_ahead()
 			if _town_wanted() and town == null:
 				_show_town(true)
 			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown
@@ -509,7 +537,7 @@ func _start_autopilot() -> void:
 		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
 		if bad != "":
 			CheckRun.fail(bad)
-	if "--check" in args and not from_inn and branch.is_empty():   # sitting on the lookout bench and getting up (lookout_bench.gd)
+	if "--check" in args and not from_inn and branch.is_empty() and "--hitch-log" not in args:   # sitting on the lookout bench and getting up (lookout_bench.gd)
 		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
 		if bad != "":
 			CheckRun.fail(bad)
@@ -562,6 +590,15 @@ func _nearest(p: Vector3) -> int:
 	return _near
 
 
+## `--flat-out` (tools/cockpit_shots.gd `--along`): as fast as the car goes on the straights, 14 m/s through the bends, braking for them in time.
+func _fast(i: int, v: float) -> float:
+	var ahead := mini(path.size() - 2, i + int((20.0 + v * v / 12.0) / 2.0))
+	var turn := 0.0
+	for k in range(i, ahead):
+		turn = maxf(turn, absf(_tangent_at(k).signed_angle_to(_tangent_at(mini(k + 6, path.size() - 1)), Vector3.UP)))
+	return lerpf(car.TOP_SPEED, 13.0, smoothstep(0.08, 0.3, turn)) if path_s[-1] - path_s[i] > 45.0 + v * v / 8.0 else 13.0
+
+
 func _physics_process(dt: float) -> void:
 	if not autopilot:
 		return
@@ -586,7 +623,9 @@ func _physics_process(dt: float) -> void:
 		Input.action_press("back")      # the lane's hairpins: crawl down (the pass's: climb them steadily)
 	elif total - s < 45.0 and v > 3.5:
 		Input.action_press("back")      # roll in slowly
-	elif (total - s >= 45.0 and v < 14.0) or v < 3.0 or (s > _lane_s and v < 3.6):   # 14 m/s, the old top speed: the car does 60 mph now, the bends do not
+	elif "--flat-out" in args and v > _fast(i, v) + 1.0:
+		Input.action_press("back")
+	elif (total - s >= 45.0 and v < (_fast(i, v) if "--flat-out" in args else 14.0)) or v < 3.0 or (s > _lane_s and v < 3.6):   # 14 m/s, the old top speed: the car does 60 mph now, the bends do not
 		Input.action_press("forward")
 	var lat := _lat0 * (1.0 - smoothstep(2.0, 14.0, s)) + _lat1 * smoothstep(total - 30.0, total - 8.0, s)
 	var j := mini(path.size() - 1, i + (2 if s > _lane_s + 25.0 else int(LOOK_AHEAD / 2.0)))   # the lane's hairpins: aim closer
@@ -662,7 +701,7 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 
 ## The wagon and the keeper put in the town's bay without the drive (`--only`, or a drive that failed), then the town's checks.
 func _to_town() -> void:
-	await _park_at_end(func(): return town != null and _reveal.is_empty())
+	await _park_at_end(func(): return town != null and _reveal.is_empty() and _wake.is_empty())
 	if town == null:
 		CheckRun.fail("the town never streamed in")
 		CheckRun.finish(get_tree(), "")
@@ -738,7 +777,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("roads", func(): return RoadLook.check(road, road.path, town))   # the asphalt and paint, and their baked maps still fit the models
 	await CheckRun.part("streets", func(): return CheckStreets.run(town))   # the roads, kerbs and sidewalks: no holes, no steps
 	await CheckRun.part("water", func(): return await _water_wrong())   # it runs downstream, its banks are solid snow
-	await CheckRun.part("props", func(): return CheckShopProps.run(town))   # the stores' clay props: there, one draw each, off the walkable ground
+	await CheckRun.part("props", func(): return CheckShopProps.run(town) + town.get_node("TownInsides").check())   # the stores' clay props: there, one draw each, off the walkable ground
 	await CheckRun.part("life", func(): return town.get_node("Life").check())   # town_life.gd: places on the navmesh, opening hours
 	await CheckRun.part("clerks", func(): return await CheckTownLife.clerks(town.get_node("Life"), player))   # clerks, opening hours, closing up
 	await CheckRun.part("regulars", func(): return await CheckTownLife.regulars(self, player))   # regulars near and far, a clock jump, the town streamed again

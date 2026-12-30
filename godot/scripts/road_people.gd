@@ -44,6 +44,7 @@ var road: Node3D
 var _dealt: Array = []   ## the outfits given out (_outfit)
 var events: Array = []   ## skiers and walkers: {kind, s, s0, side, dir, state, rig, said, ph, amp, ...}
 var hill = {}           ## the sledding hill: {s, side, o (its foot), u (uphill), v (across), node, kids, state, said}
+var _soon: Array = []   ## the looks to build ahead (_plan)
 var said_line = ""      ## the last line said, for the check
 var _car_pos = Vector3(0, -1000, 0)
 var _checked = null
@@ -76,6 +77,13 @@ func setup(road_: Node3D) -> void:
 		taken.append(s)
 		events.append(_event("skier" if rng.randf() < 0.5 else "walker", s, side, rng))
 	print_verbose("people: ", events.map(func(e): return "%s@%d" % [e.kind, e.s]), " hill: ", hill.get("s", "none"))
+
+
+## Whose bodies to build ahead: every one of the drive's, so nobody is built as the car comes up to them (10 ms each).
+func _plan() -> void:
+	_soon = events.map(func(e): return e.look)
+	if not hill.is_empty():
+		_soon.append_array(hill.looks.slice(0, hill.n))
 
 
 func _event(kind: String, s: float, side: float, rng: RandomNumberGenerator) -> Dictionary:
@@ -246,8 +254,10 @@ func _hill_mesh() -> void:
 
 # ------------------------------------------------------------------------------------------------------------- spawning
 
-## `g`: one already built on a thread (fair_people.gd).
+## `g`: one already built on a thread (fair_people.gd), else one of `Guest.make_ahead`'s.
 func _person(look: Dictionary, kid: bool, g: Guest = null) -> Dictionary:
+	if g == null:
+		g = Guest.take(look)
 	var made := g != null
 	if not made:
 		g = Guest.new()
@@ -381,6 +391,9 @@ func _process(dt: float) -> void:
 	var car = get_tree().get_first_node_in_group("player_car") as Node3D
 	var at: Vector3 = car.global_position if car else cam.global_position
 	var stopped: bool = car != null and car.driving and absf(car.forward_speed()) < car.EXIT_SPEED
+	if _soon.is_empty():
+		_plan()
+	Guest.make_ahead(_soon)
 	tick(minf(dt, 0.1), road.progress(at) * road.path_s[-1], at, stopped)
 
 
@@ -392,7 +405,7 @@ func tick(dt: float, car_s: float, car_pos: Vector3, stopped: bool) -> void:
 			continue
 		var ds: float = e.s - car_s
 		if e.state == "idle":
-			if ds < SPAWN_AHEAD and ds > -10.0:
+			if ds < SPAWN_AHEAD and ds > -10.0 and Guest.ready(e.look):
 				_spawn(e)
 			continue
 		if ds < -GONE_BEHIND or ds > SPAWN_AHEAD + 40.0:   # left behind, or the car turned back the way it came

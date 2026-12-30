@@ -35,19 +35,20 @@ func _init() -> void:
 
 func _process(_dt: float) -> void:
 	var k := PixelUi.px()
-	_clock = NightClock.clock_text()
-	_night = "Night %d" % int(GameState.g.get("night", 1))
 	var st := Fire.storm()
-	_kind = weather_kind(GameState.n.get("event", ""), st)
-	if not ResourceLoader.exists("res://assets/px/w_%s.png" % _kind):
-		_kind = "snow"
+	_clock = NightClock.clock_text()
 	_on = int(ceil(st * 5.0))
+	var night := int(GameState.g.get("night", 1))
+	var kind := weather_kind(GameState.n.get("event", ""), st)
+	var sig := "%s|%d|%s|%d|%d" % [_clock, night, kind, _on, k]
+	if sig == _sig:   # measuring the words again every frame cost a quarter of a millisecond
+		return
+	_sig = sig
+	_night = "Night %d" % night
+	_kind = kind if ResourceLoader.exists("res://assets/px/w_%s.png" % kind) else "snow"
 	position = Vector2(PixelHud.MARGIN, PixelHud.MARGIN) * k
 	size = Vector2(maxi(PixelUi.width(_clock) * 2, PixelHud.wide(_night) + 72), 36) * k
-	var sig := "%s|%s|%s|%d|%d" % [_clock, _night, _kind, _on, k]
-	if sig != _sig:
-		_sig = sig
-		queue_redraw()
+	queue_redraw()
 
 
 func _draw() -> void:

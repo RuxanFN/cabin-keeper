@@ -59,6 +59,7 @@ var on_title := false   ## the title screen: no night clock, the fire held at 1.
 static var cloud_hold := -1.0   ## 1.0 SKY.cloud: >= 0 overrides the weather (tests, the title)
 static var sun_now := Vector4(0, 1, 0, 0)   ## where the sun is, and how clear the sky is in front of it (church.gd)
 static var snow_light := Color(1, 1, 1)   ## the sky's light on falling snow (snowfall.gdshader `tint`): white by day, moonlit blue-grey at night
+static var cloud_light := Color(1, 1, 1)   ## the same light as it is, for clouds on the far summits (peak_life.gd): dark at night, not lifted for reading
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -90,6 +91,11 @@ var _hour_hand: Node3D
 var _min_hand: Node3D
 var _pendulum: Node3D
 var _t := 0.0
+
+
+## How far the lamps along the way are lit, 0..1: out while the sun is well up.
+static func lamp_dark() -> float:
+	return 1.0 - smoothstep(0.0, 0.3, sun_direction(NightClock.sky_hour()).y)
 
 
 func _ready() -> void:
@@ -436,6 +442,7 @@ func update_sky(t: float) -> void:
 	# falling snow is unshaded: give it the hour's light, squeezed (snow still reads at night), never darker than a moonless grey-blue
 	var key := sun.light_color.srgb_to_linear() * sun.light_energy * 0.55
 	var lit := Color(ht.r + key.r, ht.g + key.g, ht.b + key.b) * (1.0 / 0.8)
+	cloud_light = Color(minf(1.0, pow(lit.r, 0.45)), minf(1.0, pow(lit.g, 0.45)), minf(1.0, pow(lit.b, 0.45)))
 	snow_light = Color(maxf(0.4, minf(1.0, pow(lit.r, 0.45))), maxf(0.46, minf(1.0, pow(lit.g, 0.45))), maxf(0.6, minf(1.0, pow(lit.b, 0.45))))
 
 
@@ -606,6 +613,7 @@ func _update_inn(t: float) -> void:
 	_clear_warm = lerpf(_clear_warm, 1.0 if GameState.n.get("snowClear", false) else 0.0, 0.02)
 	var by_day := smoothstep(0.05, 0.3, sun_now.y)   # a lamp hardly shows in daylight: at full it dyed the porch's snow pink
 	_porch.light_energy = 7.0 * (1.0 + 0.22 * _clear_warm) * (1.0 - 0.8 * by_day) * pw * I2E
+	_porch.visible = _porch.light_energy > 0.001   # at 0 it still drew its shadow maps and shaded every pixel it reaches
 	_porch.light_color = _porch_col.lerp(Color(1.0, 0.58, 0.28), _clear_warm * 0.35)
 	var hours := NightClock.sky_hour() - 12.0
 	if _min_hand:

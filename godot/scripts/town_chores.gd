@@ -155,6 +155,8 @@ func _process(dt: float) -> void:
 			continue
 		if j.mesh == null:
 			if not _lay(place, j):
+				if _tick == 0.0:
+					break   # the rest of it, and the others, on the next frames
 				continue
 			_tick = 0.0   # one a frame
 		j.mesh.visible = true
@@ -163,22 +165,52 @@ func _process(dt: float) -> void:
 		var theirs: bool = life.bodies.has(j.key) and life._st[j.key].to == place and absf(j.t - t) < 40.0
 		if j.live >= 1.0 and j.done >= 0 and done > j.done and (theirs or (off < TownLife.HIDE and life._seen(life.to_world(place)))):
 			continue   # they're talking, or still on the way; and it never clears itself while the keeper looks on
+		if j.has("job"):   # worked out on the side
+			if Job.done(j.job):
+				_shaped(j)
+			_tick = 0.0
+			continue
 		if done != j.done or deep() != j.deep:
-			_shape(j, done)
+			var k: Dictionary = j.duplicate()   # its own: this one goes on being written here. The whole strip is 7 ms, one shovelful 3
+			j.aside = k
+			j.job = Job.start(_work_out.bind(k, done, deep()))
+			_tick = 0.0
+			continue
 		if j.live >= 1.0:
 			j.t = t
 
 
-## The strip's snow, one mesh on the ground it finds. False while the town's colliders are still coming in.
+func _shaped(j: Dictionary) -> void:
+	Job.finish(j.job)
+	j.merge(j.aside.merged({"live": j.live, "t": j.t, "mesh": j.mesh}, true), true)
+	j.erase("job")
+	j.erase("aside")
+	_send(j)
+
+
+func _exit_tree() -> void:
+	for j in jobs.values():
+		if j.has("job"):
+			_shaped(j)
+
+
+## The strip's snow, one mesh on the ground it finds, a little of it a frame (1,800 rays). False while there is more to do, or the
+## town's colliders are still coming in.
 func _lay(place: String, j: Dictionary) -> bool:
 	var P: Vector3 = TownPlaces.PLACES[place].pos
 	var f := along(place)
 	var left := Vector3(f.z, 0, -f.x)
 	var space := get_world_3d().direct_space_state
-	var ground := PackedFloat32Array()
-	var flat := PackedVector3Array()
+	var ground: PackedFloat32Array = j.get("ground", PackedFloat32Array())
+	var flat: PackedVector3Array = j.get("flat", PackedVector3Array())
 	var keeper := life._keeper() as CollisionObject3D
-	for r in ROWS:
+	var t0 := Time.get_ticks_usec()
+	for r in range(ground.size() / COLS, ROWS):
+		if Time.get_ticks_usec() - t0 > 1000:
+			j.ground = ground
+			j.flat = flat
+			_tick = 0.0
+			return false
 		for c in COLS:
 			var p := P + f * (AHEAD - 0.25 + r * CELL) + left * (c * CELL - HALF)
 			var g := life.to_global(p)
@@ -230,14 +262,14 @@ func _height(j: Dictionary, r: int, c: int, done: int) -> float:
 	return h * sqrt(smoothstep(0.0, 0.3, edge)) - 0.03
 
 
-## The mesh with `done` shovelfuls gone. From one to the next only the rows round the shovel change: the whole strip takes 5 ms.
-func _shape(j: Dictionary, done: int) -> void:
-	var next: bool = j.has("v") and j.deep == deep() and done == j.done + 1
+## The corners with `done` shovelfuls gone, into `j`, off the main thread. From one to the next only the rows round the shovel change.
+func _work_out(j: Dictionary, done: int, deeper: bool) -> void:
+	var next: bool = j.has("v") and j.deep == deeper and done == j.done + 1
 	var at := done * LONG / LOADS + 0.25
 	var r0 := clampi(int((at - 0.8) / CELL), 0, ROWS) if next else 0
 	var r1 := clampi(int((at + 0.6) / CELL), 0, ROWS) if next else ROWS
 	j.done = done
-	j.deep = deep()
+	j.deep = deeper
 	if not j.has("v"):
 		j.v = PackedVector3Array()
 		j.n = PackedVector3Array()
@@ -261,10 +293,13 @@ func _shape(j: Dictionary, done: int) -> void:
 			n[r * COLS + c] = a.cross(b).normalized()
 	j.v = v
 	j.n = n
+
+
+func _send(j: Dictionary) -> void:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_VERTEX] = j.v
+	arr[Mesh.ARRAY_NORMAL] = j.n
 	arr[Mesh.ARRAY_INDEX] = j.ix
 	var m: ArrayMesh = j.mesh.mesh
 	m.clear_surfaces()

@@ -365,6 +365,17 @@ func walk_hours(from: String, to: String, at := NightClock.OPEN_HOUR) -> float:
 	return m / SPEED / (NightClock.DAY_HOUR if at < NightClock.OPEN_HOUR else SECS_PER_HOUR)
 
 
+## One more person's walks looked up and kept (a frame each, on the drive in, by world.gd): everyone's in the town's first tick was 17 ms.
+func routes_ahead() -> void:
+	_whose += 1
+	for ahead in [0.0, 0.5, 1.0]:   # what the crowd asks before it picks an errand (_claimed)
+		TownFolk.where(_folk.values()[_whose % _folk.size()], minf(NightClock.sky_hour() + ahead, 30.0), walk_hours)
+	crowd.browse(TownPlaces.PLACES.keys()[_whose % TownPlaces.PLACES.size()])
+
+
+var _whose := 0
+
+
 ## Who is in each home at sky hour `hour`, for the windows and the rooms: house place -> [{key, asleep, doing}]. A house
 ## with nobody in isn't listed. The crowd's cast are `cast_<n>`.
 func at_home(hour: float) -> Dictionary:
@@ -477,7 +488,7 @@ func _process(dt: float) -> void:
 				_go(key, w.place)
 		if b == null and not away and not bodies.has(key):
 			var d := keeper.global_position.distance_to(want)
-			if d < SPAWN and (d > HIDE or not _seen(want)) and (get_tree().get_nodes_in_group("townfolk").size() < CAP or crowd.give_way()):
+			if d < SPAWN and (d > HIDE or not _seen(want)) and (get_tree().get_nodes_in_group("townfolk").size() < CAP or crowd.give_way()) and Guest.ready(_folk[key].look):
 				_spawn(key, w)
 
 

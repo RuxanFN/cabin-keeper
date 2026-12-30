@@ -15,7 +15,7 @@ const BAY_OPEN := 26.0        ## the east bank is open from the gate to here (th
 const PATH := [Vector2(2.4, 19.0), Vector2(2.4, 11.75)]   ## straight out from the gate, down the lane
 ## Pines on the bend's inside that screen the cabin from the road end (Forest plants them with its own): [x, z, scale]
 ## (three stand right on the sightline from the road end to the porch, at the berm's outer foot)
-const SCREEN := [[3.6, 31.5, 1.15], [5.2, 35.0, 1.3], [1.85, 33.6, 1.15], [1.9, 36.2, 1.2], [2.1, 38.0, 1.1], [5.4, 27.8, 0.95], [7.0, 32.2, 1.1]]
+const SCREEN := [[3.6, 31.5, 1.15], [5.2, 35.0, 1.3], [1.85, 33.6, 1.15], [1.9, 36.2, 1.2], [2.1, 38.0, 1.1], [7.9, 28.6, 0.95], [7.0, 32.2, 1.1]]
 
 
 ## Where the lane's centre is at z (the bend: a sin² swell, so it leaves the gate and meets the road straight).
