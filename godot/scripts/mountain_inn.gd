@@ -613,8 +613,8 @@ func _ready() -> void:
 	built.emit()
 	if "--bake-colliders" in args:
 		var w := get_node("World") as World
-		for z in [World.ROAD, World.TOWN]:   # the zones streamed in later: their shapes go in the file too
-			w._instance_on_thread(z, load(z))
+		while w._resident == null:   # the road and the town go in the file too, with what their places add as they come into the game
+			await get_tree().process_frame
 		var err: Error = load("res://scripts/static_collision.gd").bake()
 		print("colliders baked: %s" % error_string(err))
 		get_tree().quit(1 if err else 0)

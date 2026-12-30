@@ -120,18 +120,25 @@ static func stop() -> void:
 
 ## Under the loading screen, each frame: build the road and then the town on a worker thread as soon as they are read
 ## (GameState.load_ahead), beside the inn's own build. Waiting for the inn to be whole first took 6 s longer.
-static func build_ahead() -> void:
+## True once there is nothing left to build. The menu calls it too, so a player who waits a moment finds them ready.
+static var _packed := {}   ## path -> the zone's file, kept: it is built twice when the menu's drone has taken the first (GameState._build_ahead)
+static func build_ahead() -> bool:
 	for p in [ROAD, TOWN]:
 		if _in.has(p):   # its file stays loaded: the whole road was built a second time here, for nobody, while the town went in
 			continue
 		if _tasks.has(p):
 			if not Job.done(_tasks[p]):
-				return   # one at a time
+				return false   # one at a time
 		elif _built.has(p):   # the title's World left it ready
 			continue
-		elif ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-			_tasks[p] = Job.start(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)))
-			return
+		elif _packed.has(p) or ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			if not _packed.has(p):
+				_packed[p] = ResourceLoader.load_threaded_get(p)
+			_tasks[p] = Job.start(_instance_on_thread.bind(p, _packed[p]))
+			return false
+		else:
+			return false
+	return true
 
 
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
@@ -255,6 +262,8 @@ func _reveal_step() -> void:
 ## How far settled() has got, 0..1, for the loading screen's lights: the road fed in, the town loaded and fed in, then its
 ## snow read and its townsfolk warmed.
 func load_progress() -> float:
+	if not _town_first():
+		return 1.0 if road else (1.0 - _road_pieces.size() / float(_fed_total[ROAD]) if _road_in else 0.0)
 	var p := 0.0
 	if road:
 		p += 0.3
@@ -272,16 +281,21 @@ func load_progress() -> float:
 
 
 ## The road is in, the town is loaded (hidden), its snow surfaces are read for the ground map and its townsfolk's bodies
-## are built: nothing is left that stalls the main thread. The loading screen waits for this.
-func settled() -> bool:
+## are built: nothing is left that stalls the main thread. The loading screen waits for this, but for the town only if it will be
+## seen at once (`_town_first`): the rest goes in unseen, a little a frame, while the keeper is in the inn. It held the screen up for 3 s.
+func settled(all := true) -> bool:
 	if SnowTrails.inst:
-		SnowTrails.inst.hold = not _pending.is_empty()   # reading a mesh back waits for every upload still under way: 200-300 ms while the town loads
 		SnowTrails.inst.rush = true   # asked only while the loading screen waits; it stops asking once settled
-	var done: bool = road != null and _resident != null and (SnowTrails.inst == null or SnowTrails.inst.gathered()) \
-		and _resident.get_node("Life").warmed
+	var done: bool = road != null and (SnowTrails.inst == null or SnowTrails.inst.gathered()) and Guest.warmed
+	if all or _town_first():
+		done = done and _resident != null and _resident.get_node("Life").warmed
 	if done and SnowTrails.inst:
 		SnowTrails.inst.rush = false
 	return done
+
+
+func _town_first() -> bool:
+	return GameState.arriving or _town_wanted()
 
 
 ## Past TOWN_LOAD: the resident town shows and its scripts run; back before TOWN_DROP it hides and stops again.
@@ -303,7 +317,8 @@ func _show_town(on: bool) -> void:
 
 
 func _add_zone(p: String, z: Node3D) -> void:
-	_in[p] = true
+	if car:   # not the menu's: the game wants one of its own
+		_in[p] = true
 	z.set("zone", true)   # mountain_road.gd / main.gd: no sky, car, keeper or checks of their own
 	if p == TOWN:
 		z.transform = road.town_at
@@ -380,6 +395,8 @@ func _process(_dt: float) -> void:
 	_last_us = now
 	if "--hour" in args:   # e.g. `-- --road --shots <dir> --hour 15`: the sky held at that hour (NightClock.sky_hour, 20 is 8 PM)
 		NightClock.hold = float(args[args.find("--hour") + 1])
+	if SnowTrails.inst:
+		SnowTrails.inst.hold = not _pending.is_empty()   # reading a mesh back waits for every upload still under way: 200-300 ms while the town loads
 	if not _road_pieces.is_empty() or not _pieces.is_empty():
 		_feed()
 	if not _reveal.is_empty():

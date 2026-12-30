@@ -144,10 +144,6 @@ func _do(msg: Variant) -> void:
 			Boot.go()
 		"land":
 			_landing = msg.secs
-			if msg.quick:
-				for p in [_sound, _hush]:
-					if p:
-						create_tween().tween_property(p, "volume_db", -60.0, 0.4)
 		"warm":
 			_warm()
 		"loading":

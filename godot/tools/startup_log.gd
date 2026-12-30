@@ -25,7 +25,14 @@ var _gone := 0.0
 var note := ""            ## a build step names itself here
 
 
+var WAIT := float((Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("wait=")) + ["wait=5"])[0].trim_prefix("wait="))   ## s at the menu: `wait=20` for the drone shots
+
+
 func _ready() -> void:
+	(func():   # the save Continue goes on with, there from the start like a player's
+		GameState.g = GameState.fresh_game()
+		GameState.g.tut = {}
+		GameState.save_game()).call_deferred()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -100000
 	process_physics_priority = -100000
@@ -114,14 +121,11 @@ func _drive() -> void:
 	if part == "title" and _began == 0.0:
 		_began = now
 	var t := get_tree().current_scene
-	if part == "title" and _began > 0.0 and now - _began > 5.0 and t and t.has_method("_go") and not t._busy:
+	if part == "title" and _began > 0.0 and now - _began > WAIT and t and t.has_method("_go") and not t._busy:
 		if "new" in OS.get_cmdline_user_args():
 			t._check = true
 			t._begin_new("f")
 		else:
-			GameState.g = GameState.fresh_game()
-			GameState.g.tut = {}
-			GameState.save_game()
 			t._go()
 	if part == "inn":
 		if _gone == 0.0:

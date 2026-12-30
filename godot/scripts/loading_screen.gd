@@ -39,6 +39,42 @@ static func code_shaders() -> Array[Shader]:
 	return [NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
 
 
+const INN := "res://scenes/mountain_inn.tscn"
+static var _ahead: Node      ## the inn, made at the menu: 1.2 s this screen need not take
+static var _ahead_of := 0    ## the save it was made for: its upgrades are in it
+static var _ahead_job := -1
+static var _ahead_file: PackedScene
+
+## GameState._build_ahead asks each frame, once the road and the town are built.
+static func make_ahead() -> void:
+	if _ahead_job != -1:
+		if Job.done(_ahead_job):
+			Job.finish(_ahead_job)
+			_ahead_job = -1
+		return
+	if _ahead or DisplayServer.get_name() == "headless":
+		return
+	if _ahead_file == null:
+		if ResourceLoader.load_threaded_get_status(INN) != ResourceLoader.THREAD_LOAD_LOADED:
+			return
+		_ahead_file = ResourceLoader.load_threaded_get(INN)
+	_ahead_of = GameState.g.hash()
+	load("res://scripts/sled_run.gd").line()   # shared by the threads: filled before two of them ask at once
+	_ahead_job = Job.start(func():
+		var n := _ahead_file.instantiate()
+		n.prepare()
+		_ahead = n)
+
+
+static func drop_ahead() -> void:
+	if _ahead_job != -1:
+		Job.finish(_ahead_job)
+		_ahead_job = -1
+	if _ahead:
+		_ahead.free()
+		_ahead = null
+
+
 ## Compile every shader once and keep it: each compile held the frame for up to 100 ms as the inn's systems first used
 ## theirs. One a frame while the first loading screen reads its scene; the title's own are in already (splash.gd).
 func _warm_shaders() -> void:
@@ -264,7 +300,15 @@ func _leave(packed: PackedScene) -> void:
 		if OS.is_debug_build():
 			Job.check_queue(n)
 		made.append(n)
-	if _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
+	while _ahead_job != -1 and not Job.done(_ahead_job):
+		await get_tree().process_frame
+	if _ahead and _ahead_of == GameState.g.hash() and target == INN:   # made at the menu
+		made.append(_ahead)
+		_ahead = null
+	drop_ahead()
+	if made:
+		pass
+	elif _unseen:   # here, though it holds a frame for long: a worker waits a frame for every mesh it reads back, which took 5 s
 		make.call()
 	else:
 		_task = Job.start(make)
@@ -296,7 +340,7 @@ func _leave(packed: PackedScene) -> void:
 	for n in running:
 		n.process_mode = Node.PROCESS_MODE_ALWAYS
 	var w_wait := 0.0
-	while world and world.has_method("settled") and not world.settled() and w_wait < WORLD_MAX:
+	while world and world.has_method("settled") and not world.settled(false) and w_wait < WORLD_MAX:
 		var t1 := Time.get_ticks_usec()
 		await get_tree().process_frame
 		w_wait += (Time.get_ticks_usec() - t1) / 1000000.0

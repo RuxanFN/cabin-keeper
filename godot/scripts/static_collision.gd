@@ -21,6 +21,9 @@ static var _baked := {}   ## key (see _shape) -> Shape3D, from BAKED
 static var _used := {}    ## every shape this run asked for: what a bake saves
 static var _baking := "--bake-colliders" in OS.get_cmdline_user_args()   ## a bake never reuses the old file: a mesh reshaped within the same bounds and counts has the same key
 static var misses := 0
+static var _space: RID       ## presort's
+static var _unsorted: Array = []
+static var _sorted := {}     ## shape -> its body there
 static var _lock := Mutex.new()   # the loading screen and world.gd build on worker threads
 
 var prebuilt := false   ## the colliders were built before this entered the tree (world.gd, inn.gd prepare)
@@ -167,6 +170,38 @@ static func _shape(m: Mesh, kind: String) -> Shape3D:
 	return s
 
 
+## Behind the splash (splash.gd): the physics sorts a baked trimesh's triangles once, on the main thread (1.1 s for them all), and keeps
+## the result as long as any body has the shape. So each gets a body in a space of its own, where nothing happens, and goes into the
+## game later at no cost, whole. One a call; true when there are none left.
+static func presort() -> bool:
+	if not _space.is_valid():
+		_space = PhysicsServer3D.space_create()
+		_lock.lock()
+		if _baked.is_empty() and ResourceLoader.exists(BAKED):
+			_baked = load(BAKED).get_meta("shapes")
+		_unsorted = _baked.values().filter(func(s): return s is ConcavePolygonShape3D)
+		_lock.unlock()
+	if _unsorted.is_empty():
+		return true
+	var s: Shape3D = _unsorted.pop_back()
+	var b := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_space(b, _space)
+	PhysicsServer3D.body_add_shape(b, s.get_rid())
+	_sorted[s] = b
+	return _unsorted.is_empty()
+
+
+## The game is closing.
+static func unsort() -> void:
+	for b in _sorted.values():
+		PhysicsServer3D.free_rid(b)
+	_sorted.clear()
+	if _space.is_valid():
+		PhysicsServer3D.free_rid(_space)
+		_space = RID()
+
+
 ## Cut every big trimesh collider under `root` into slices along its longest side, on the same body: the physics sorts a
 ## shape's triangles on the main thread the moment it goes in (0.7 ms a thousand, 350 ms for the sled run), so whoever
 ## adds the branch can put the slices in one a frame. Off the tree only; the cut bodies carry the meta "slices".
@@ -176,7 +211,7 @@ static func slice(root: Node) -> void:
 			_strips(cs)
 			continue
 		var whole := cs.shape as ConcavePolygonShape3D
-		if whole == null:
+		if whole == null or _sorted.has(whole):
 			continue
 		var f := whole.get_faces()
 		var n := ceili(f.size() / 3.0 / SLICE)

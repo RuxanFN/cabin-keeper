@@ -6,7 +6,7 @@ extends Node
 ##          title's scripts load on a worker (at least LOGO_MIN).
 ##   show   the splash, 4 s, once. The title is built behind it, then shown a few parts a frame (its first draw compiles shaders).
 ##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
-## A key or a click skips to the landing. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
+## It can't be skipped (Kevin, 2026-12-29): the game is read behind it, or the loading screen would take that much longer. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
 ## Launch flags that mean "go straight to a scene" (`Boot.DIRECT`) skip it all, unless `--title` is given.
 
 const TITLE := "res://scenes/title.tscn"
@@ -25,13 +25,14 @@ const SMOOTH := 3          ## smooth frames in a row that say the title is ready
 const WAKE := 0.6          ## under the curtain: seconds before the cut the title goes back to its full frame rate...
 ## The cabin's furniture (InnDress.lib_path), read beside the title's scripts, which take as long
 const LIBS := ["clay_furniture.glb", "clay_cabin.glb", "furniture.gltf", "decor.gltf", "extras.gltf", "items.gltf", "props.gltf", "kitchen.glb", "treats.glb", "clay_snowman.glb", "clay_inside.glb", "clay_beds.glb", "clay_lamps.glb"]
+const SOLID := preload("res://scripts/static_collision.gd")
 const BUFFERS := 4         ## `_make_buffers`
 const RESTING := 30        ## ...from this
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
 
 var _args := OS.get_cmdline_user_args()
 var _fast := false         ## --check / --shot: skip the splash after a moment
-var _skip := false
+var _ahead := false        ## the game is being read (GameState.load_ahead)
 var _state := ""           ## logo, show, land
 var _canvas: Control       ## the pictures
 var _sound: AudioStreamPlayer
@@ -76,6 +77,8 @@ func _ready() -> void:
 	_kinds = load(WARM).get_meta("kinds")
 	Boot.kinds = load(GAME).get_meta("kinds") if ResourceLoader.exists(GAME) and not _fast else []
 	ResourceLoader.load_threaded_request(TITLE)
+	if Boot.curtain and ResourceLoader.exists(SOLID.BAKED):
+		ResourceLoader.load_threaded_request(SOLID.BAKED)
 	if DisplayServer.get_name() != "headless":   # its renderer crashes when two threads make meshes at once
 		for l in LIBS:
 			ResourceLoader.load_threaded_request("res://assets/models/" + l)
@@ -92,21 +95,21 @@ func _process(dt: float) -> void:
 		"show":
 			Boot.advance()
 			if _far:
-				if Boot.time < CUT - WAKE and not _skip:
+				if Boot.time < CUT - WAKE:
 					return
 				if Engine.max_fps == RESTING:
 					Quality.display()
-			elif not _title or (Boot.time < REVEAL and not _skip and not _fast):
+			elif not _title or (Boot.time < REVEAL and not _fast):
 				return _canvas.queue_redraw()
 			_live()
-			if _reveal(dt) and (_at_cut() or _skip or _fast):
+			if _reveal(dt) and (_at_cut() or _fast):
 				_state = "land"
 				Quality.display()
 				_title._ui.visible = false
 				_title._t = 0.0   # the drift starts from the front
 				if _far:   # the live title shows at once, and the curtain fades off it
 					_over = 1.0
-					Boot.curtain.tell({"do": "land", "secs": BLEND, "quick": _skip})
+					Boot.curtain.tell({"do": "land", "secs": BLEND})
 		"land":
 			if not is_instance_valid(_title):   # already on its way to a game
 				return _done()
@@ -117,14 +120,19 @@ func _process(dt: float) -> void:
 
 
 ## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in, then
-## the game's once the models are read. Those hold the title up by 3 to 4 s but spare the loading screen 5 to 6 (a key skips them). Tried and no better: on
+## the game's once the models are read. Those hold the title up by 3 to 4 s but spare the loading screen 5 to 6. Tried and no better: on
 ## a worker here (4 s), under the splash's film (no time left there), on a worker at the menu (it stuttered, 105 ms a frame).
 func _wait() -> void:
 	if _kinds:
 		Boot.make_up(_kinds.pop_back())
 	elif Boot.kinds and LIBS.all(func(l): return ResourceLoader.load_threaded_get_status("res://assets/models/" + l) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 		Boot.make_up(Boot.kinds.pop_back())
-	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast) or (Boot.kinds and not _skip):
+	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
+		return
+	if not _ahead and not _fast and DisplayServer.get_name() != "headless":
+		_ahead = true
+		GameState.load_ahead()   # the inn, its road and town: beside the shaders still to come and the film
+	if Boot.kinds or (_far and not SOLID.presort()):   # those stop this thread for up to 0.3 s, which only the curtain hides
 		return
 	_go()
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
@@ -186,7 +194,6 @@ func _show() -> void:
 		_smooth = 0
 	_state = "show"
 	if _far:
-		GameState.load_ahead()   # the title is built: the inn's scripts and models have the film's 4 s to themselves
 		if Boot.time < CUT - WAKE:
 			Quality.display()
 			Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
@@ -392,7 +399,3 @@ func _input(e: InputEvent) -> void:
 	if _state == "land" and is_instance_valid(_title) and _title._ui.visible:   # the menu is up: it is the player's
 		return
 	get_viewport().set_input_as_handled()
-	if e.pressed and not e.is_echo() and (_state != "logo" or _far):
-		_skip = true
-		if _sound:
-			create_tween().tween_property(_sound, "volume_db", -60.0, 0.4)
