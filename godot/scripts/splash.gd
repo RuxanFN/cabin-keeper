@@ -93,8 +93,6 @@ func _process(dt: float) -> void:
 			Boot.advance()
 			if _far:
 				if Boot.time < CUT - WAKE and not _skip:
-					if Boot.kinds:   # not behind the Godot screen: there they held up the title's scripts, 2 to 4 s in all
-						Boot.make_up(Boot.kinds.pop_back())
 					return
 				if Engine.max_fps == RESTING:
 					Quality.display()
@@ -118,11 +116,14 @@ func _process(dt: float) -> void:
 		_canvas.queue_redraw()
 
 
-## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in. The game's
-## follow under the curtain's splash (`_process`), where nobody sees this thread stop, and the rest under the loading screen.
+## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in, then
+## the game's once the models are read. Those hold the title up by 3 to 4 s but spare the loading screen 5 to 6. Tried and no better: on
+## a worker here (4 s), under the splash's film (no time left there), on a worker at the menu (it stuttered, 105 ms a frame).
 func _wait() -> void:
 	if _kinds:
 		Boot.make_up(_kinds.pop_back())
+	elif Boot.kinds and LIBS.all(func(l): return ResourceLoader.load_threaded_get_status("res://assets/models/" + l) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		Boot.make_up(Boot.kinds.pop_back())
 	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
 		return
 	_go()
