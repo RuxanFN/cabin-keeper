@@ -62,6 +62,14 @@ if (!here) {
   }
   console.log(`${main}: ${git('rev-list', '--count', 'HEAD..origin/main')} new commits, last refreshed at ${done.slice(0, 8) || 'never'}`);
   console.log(`NOT UP TO DATE${cutOff ? ' (the last refresh was cut off)' : ''}: ${OLD}`);
+  // git would refuse the pull; found before the lock, so the next run does not take this one for cut off
+  const lines = (...a) => git(...a).split(/\r?\n/).filter(Boolean);
+  const incoming = new Set(lines('diff', '--name-only', 'HEAD...origin/main'));
+  const blocking = [...lines('diff', '--name-only', 'HEAD'), ...lines('ls-files', '-o', '--exclude-standard')].filter(f => incoming.has(f));
+  if (blocking.length) {
+    console.error(`BLOCKED: ${main} has uncommitted changes to files that main changes too:\n  ${blocking.join('\n  ')}\nRunning it again will not help. Move them to a branch first (ask whose they are), then refresh.`);
+    process.exit(1);
+  }
 }
 if (dry) process.exit(0);
 
@@ -146,7 +154,7 @@ function runGodot(what, args, timeout) {
 // Every asset with an .import file: its source, what the import makes, and the name of its files in .godot/imported.
 function imports() {
   return fs.readdirSync(project, { recursive: true })
-    .filter(f => f.endsWith('.import') && !f.startsWith('.godot') && fs.existsSync(path.join(project, f.slice(0, -7))))
+    .filter(f => f.endsWith('.import') && !/^(\.godot|screenshots)\b/.test(f) && fs.existsSync(path.join(project, f.slice(0, -7))))
     .map(f => {
       const src = f.slice(0, -7).replaceAll('\\', '/');
       const dest = fs.readFileSync(path.join(project, f), 'utf8').match(/^dest_files=\[(.*)\]/m)?.[1] ?? '';
