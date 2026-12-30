@@ -507,7 +507,11 @@ func ask_sleep() -> void:
 	var say := TextureRect.new()   # in the buttons' own lettering
 	say.texture = PixelUi.letters("Go to bed?", false, true, PixelUi.page_px())
 	say.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	col.add_child(say)
+	var head := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 5)
+	head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	head.add_child(PixelUi.fit(MoonAndStars.new(), Vector2(27, 19)))
+	head.add_child(say)
+	col.add_child(head)
 	var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6)
 	col.add_child(row)
 	var yes := MenuBtn.main("Yes")
@@ -517,6 +521,28 @@ func ask_sleep() -> void:
 	no.pressed.connect(_answer_sleep.bind(false))
 	row.add_child(no)
 	yes.grab_focus.call_deferred()
+
+
+## A half moon with two small stars beside it that brighten and dim in turn, in whole art pixels.
+class MoonAndStars extends Control:
+	const STARS := [[Vector2(3, 5), 0.0], [Vector2(6, 15), 2.1]]   ## where, and how far behind
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := PixelUi.px()
+		draw_texture(PixelUi.icon("half_moon"), Vector2(8, 0) * k)
+		for s: Array in STARS:
+			var on := 0.5 + 0.5 * sin(_t * 1.5 + s[1])
+			draw_rect(Rect2(s[0] * k, Vector2(k, k)), Color(PixelUi.CREAM_HI, 0.55 + 0.45 * on))
+			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				draw_rect(Rect2((s[0] + d) * k, Vector2(k, k)), Color(PixelUi.GOLD_HI, 0.75 * on))
 
 
 func _answer_sleep(yes: bool) -> void:
