@@ -32,7 +32,9 @@ func _ready() -> void:
 	(func():   # the save Continue goes on with, there from the start like a player's
 		GameState.g = GameState.fresh_game()
 		GameState.g.tut = {}
-		GameState.save_game()).call_deferred()
+		GameState.save_game()
+		GameState.settings.full = true   # a resolution picked, as in the Display settings: the curtain has to get it whole
+		GameState.settings.res = DisplayServer.screen_get_size()).call_deferred()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -100000
 	process_physics_priority = -100000
@@ -144,6 +146,9 @@ func _summary() -> void:
 			print("CURTAIN %s: none (drawn by the game)" % what)
 			_bad = true
 			continue
+		if what == "loading" and not is_equal_approx(st.scale, Quality.scale()):
+			push_error("CHECK FAILED: the loading screen drew its train at %.2f of full size, not %.2f" % [st.scale, Quality.scale()])
+			_bad = true
 		var c: Array = st.ms
 		var slow := []
 		var jerks := []
