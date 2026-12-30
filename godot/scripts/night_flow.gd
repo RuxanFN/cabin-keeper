@@ -30,7 +30,7 @@ var cine := {}                       ## empty when no cinematic; see _cine_updat
 var tally := {}                      ## what the morning shows, for tests
 var skip_cine := false               ## tests: go straight from end_night() to the morning
 var _sign: Node3D
-var _ask: CanvasLayer                ## "Call it a night?", while the bed asks
+var _ask: CanvasLayer                ## "Go to bed?", while the bed asks
 var _flip := 0.0
 var _drift: MeshInstance3D
 var _fade: ColorRect
@@ -502,16 +502,20 @@ func ask_sleep() -> void:
 	root.add_child(cc)
 	var sheet := PixelUi.panel()
 	cc.add_child(sheet)
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 2)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 8)
 	sheet.add_child(col)
-	col.add_child(PixelUi.label("Call it a night?", "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
-	col.add_child(PixelUi.gap(4))
-	var yes := MenuBtn.main("Go to bed")
+	var say := TextureRect.new()   # in the buttons' own lettering
+	say.texture = PixelUi.letters("Go to bed?", false, true, PixelUi.page_px())
+	say.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	col.add_child(say)
+	var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6)
+	col.add_child(row)
+	var yes := MenuBtn.main("Yes")
 	yes.pressed.connect(_answer_sleep.bind(true))
-	col.add_child(yes)
+	row.add_child(yes)
 	var no := MenuBtn.quiet("Not yet")
 	no.pressed.connect(_answer_sleep.bind(false))
-	col.add_child(no)
+	row.add_child(no)
 	yes.grab_focus.call_deferred()
 
 
