@@ -361,8 +361,8 @@ func _morning_ok(night: int, served: int, guests_before: int) -> String:
 		sum += r.tip
 	if t.earned != sum + int(GameState.n.bonusWon) or t.coins != GameState.g.coins:
 		return "night %d: earned %s is not the tips %d plus the bonus %s" % [night, t.earned, sum, GameState.n.bonusWon]
-	if GameState.g.plan.night != night + 1 or t.forecast == "":
+	if GameState.g.plan.night != night + 1 or t.plan != GameState.g.plan:
 		return "night %d: the next night's plan was not made (%s)" % [night, GameState.g.plan]
-	if _nf.morning.buttons.is_empty() or _nf.morning.buttons[0].text != "Light the fire for night %d" % (night + 1):
+	if _nf.morning.buttons.is_empty() or _nf.morning.buttons[0].text != "Start night %d" % (night + 1):
 		return "night %d: the morning's button is missing" % night
 	return ""

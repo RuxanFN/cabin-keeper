@@ -22,7 +22,6 @@ const STORY_LETTERS := {
 	"pip": "Marmalade, I mean Biscuit, is she eating enough? Tell her I said hi. Draw me a picture of her. — Pip",
 }
 const LETTER_GIFTS := ["coins", "stock", "card"]
-const NEED_DONE_WORDS := {"cold": "warmed up", "company": "kept company", "cat": "met the cat", "music": "got music", "sweet": "cookies", "cocoa": "cocoa"}
 
 
 static func _pick(a: Array) -> Variant:
@@ -79,40 +78,31 @@ static func run(guests: Guests) -> Dictionary:
 	var memories := {}
 	for g in list:
 		memories[g] = _memory(g)
-	_reviews(list, memories)
+	var quotes := _reviews(list, memories)
 	# the ledger
 	var rows: Array = []
 	for g in list:
-		rows.append(_row(g, guests))
+		rows.append(_row(g, quotes.get(g, "")))
 	var news: Array = []
-	var best: Guest = null
-	for g in list:
-		if memories[g] != "" and (best == null or g.stars > best.stars):
-			best = g
-	if best:
-		news.append(["Guest book", "\"%s\" - %s" % [memories[best], best.data.name]])
 	if milestone != "":
 		news.push_front(["Milestone", milestone])
-	if challenge != "":
+	var extras: Array = []   # what else paid, under the guests: with their tips it comes to `earned`
+	if bonus:
 		var ch: Dictionary = NightEvents.CHALLENGES[challenge]
-		news.append(["Bonus", "%s +%d" % [String(ch.text).replace("the cat", G_.catName).to_lower(), bonus]] if bonus else ["Bonus", "Missed the bonus"])
+		extras.append({"art": ch.art, "who": "Bonus", "sub": String(ch.did).replace("the cat", G_.catName), "tip": bonus})
 	if cat_news != "":
 		news.append(["Cat", cat_news])
 	if skiers:
-		news.append(["Ski hill", "Lift tickets +%d" % skiers])
+		extras.append({"art": "w_clear", "who": "Ski hill", "sub": "Lift tickets", "tip": skiers})
 	news.append_array(N_.get("news", []))
 	if int(N_.turnedAway) > 0:
 		var t: int = N_.turnedAway
 		var tip := " A guest cot would make room." if not GameState.has_up("cot") else (" A fireside bench would make room." if not GameState.has_up("bench") else (" A sleeping loft would make room." if not GameState.has_up("loft") else ""))
-		news.append(["Passed by", ("One traveler" if t == 1 else "%d travelers" % t) + " passed by with nowhere to sit." + tip])
+		news.append(["Passed by", ("One traveler" if t == 1 else "%d travelers" % t) + " left because every seat was taken." + tip])
 	var final: bool = G_.night == GameState.FINAL_NIGHT
-	var fore := ""
-	if not final:
-		var ev = G_.plan.event
-		fore = NightEvents.EVENTS[ev].fore if ev else "Steady snow. Nothing out of the ordinary."
 	GameState.save_game()
-	return {"night": G_.night, "final": final, "rows": rows, "empty": list.is_empty(), "earned": earned, "coins": G_.coins, "served": served,
-		"news": news, "letter": letter, "forecast": fore, "tier": D.REP_TIERS[guests.rep_tier()].name, "story": _story(list)}
+	return {"night": G_.night, "final": final, "rows": rows, "extras": extras, "empty": list.is_empty(), "earned": earned, "coins": G_.coins, "served": served,
+		"news": news, "letter": letter, "plan": {} if final else G_.plan, "rank": guests.next_rank(), "story": _story(list)}
 
 
 ## The story guest's note and gift, if one was fed.
@@ -124,48 +114,35 @@ static func _story(list: Array) -> Dictionary:
 	return {}
 
 
-static func _row(g: Guest, guests: Guests) -> Dictionary:
+## A guest's row: what they wrote, their stars and tip, and `bad`, the one thing that would have pleased them more.
+static func _row(g: Guest, quote: String) -> Dictionary:
 	if g.state == "none":
-		return {"who": g.data.name, "sub": "never made it to the door", "stars": "", "tip": 0}
+		return {"who": g.data.name, "quote": "", "bad": "Never made it to the door", "stars": "", "tip": 0}
 	var fed: bool = g.state == "fed" or g.state == "asleep"
-	var what := "went to bed hungry"
-	if fed:
-		what = _dish_word(g) + (", their favorite" if g.liked else "")
-	var nd: Dictionary = g.needs
-	var notes: Array = []
+	return {"who": g.data.name, "quote": quote, "bad": _bad(g, fed), "stars": star_str(g.stars), "tip": g.tip, "dish": g.dish_key if fed else ""}
+
+
+static func _bad(g: Guest, fed: bool) -> String:
+	if not fed:
+		return "Went to bed hungry"
 	if g.allergic and g.avoid:
-		notes.append("served %s!" % g.avoid.word)
-	for k in nd:
-		if k != "food" and nd[k].failed:
-			var w := String(D.NEEDS[k].what)
-			for pre in ["a ", "some ", "to "]:
-				if w.begins_with(pre):
-					w = w.substr(pre.length())
-					break
-			notes.append("no " + w)
-	for k in nd:
-		if k != "food" and nd[k].done:
-			notes.append(NEED_DONE_WORDS.get(k, k))
-	if g.cocoa and not nd.has("cocoa"):
-		notes.append("cocoa")
-	if g.cookie and not nd.has("sweet"):
-		notes.append("cookies")
-	for k in g.treats:
-		notes.append(String(Treats.KINDS[k].many).to_lower())
-	var pref = g.data.get("pref")
-	if pref and guests.pref_met(g) and GameState.has_up(D.PREF[pref].nook):
-		notes.append("loved their nook")
-	if g.chef:
-		notes.append("a perfect bowl")
-	elif g.well_made:
-		notes.append("a good bowl")
-	elif g.dish_key != "":
-		notes.append("a plain bowl")
-	if g.cocoa_perfect:
-		notes.append("perfect cocoa")
+		return "Can't eat %s, and got it anyway" % g.avoid.word
+	for k in g.needs:
+		if k != "food" and g.needs[k].failed:
+			return "Never got " + String(D.NEEDS[k].what)
+	if g.fed_at - g.seated_at >= 140.0:
+		return "Waited too long for supper"
+	if g.warm_n > 0.0 and g.warm_sum / g.warm_n < 40.0:
+		return "The cabin was too cold"
+	if g.loo_yuck:
+		return "The porta-potty was dirty"
 	if g.lukewarm:
-		notes.append("lukewarm soup")
-	return {"who": g.data.name, "sub": what + ((" · " + " · ".join(notes.slice(0, 2))) if notes else ""), "stars": star_str(g.stars), "tip": g.tip, "dish": g.dish_key if fed else ""}
+		return "The soup had gone cold"
+	if g.arrive_snow > 0.55:
+		return "Had to wade through snow to the door"
+	if g.stars < 4.0 and not g.liked and Recipes.RECIPES.has(g.data.get("likes", "")):
+		return "Was hoping for " + String(Recipes.RECIPES[g.data.likes].name).to_lower()
+	return ""
 
 
 ## 1.0's guest-book memory: from what happened to them tonight, only for a 3.5-star stay.
@@ -204,8 +181,10 @@ static func _memory(g: Guest) -> String:
 	return _pick(m) if m else ""
 
 
-static func _reviews(list: Array, memories: Dictionary) -> void:
+## Everyone's line in the guest book: their memory, or something to match their stars that nobody else said tonight.
+static func _reviews(list: Array, memories: Dictionary) -> Dictionary:
 	var G_: Dictionary = GameState.g
+	var quotes := {}
 	for g in list:
 		if g.state == "none":
 			continue
@@ -218,9 +197,12 @@ static func _reviews(list: Array, memories: Dictionary) -> void:
 			q = ["Decent enough shelter from the storm.", "Not bad. A few rough edges.", "It kept the snow off."]
 		else:
 			q = ["I have had warmer nights in a snowbank.", "I will be finding somewhere else next time.", "Not my favourite night."]
+		var fresh := q.filter(func(l): return l not in quotes.values())
+		quotes[g] = memories[g] if memories[g] != "" else _pick(fresh if fresh else q)
 		G_.reviews.push_front({"night": G_.night, "name": g.data.name, "role": g.data.role, "stars": g.stars,
-			"quote": memories[g] if memories[g] != "" else _pick(q), "good": g.good.slice(0, 3), "bad": g.bad.slice(0, 2)})
+			"quote": quotes[g], "good": g.good.slice(0, 3), "bad": g.bad.slice(0, 2)})
 	G_.reviews = G_.reviews.slice(0, 40)
+	return quotes
 
 
 ## A letter from someone who stayed before, now and then, waiting in the mailbox by the road (Driveway.take_mail).

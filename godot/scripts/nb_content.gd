@@ -179,18 +179,18 @@ static func need_info(g, k: String) -> Dictionary:
 			var pot2: Dictionary = n.get("pot2", {})
 			if n.get("bowl", false):
 				how = "Give them the bowl you are holding" if n.get("bowlDish") == g.data.likes else \
-					"You have %s. They would rather have %s, but it will do" % [String(Recipes.RECIPES[n.bowlDish].name).to_lower(), dish]
+					"Not their favorite, but your %s will do" % String(Recipes.RECIPES[n.bowlDish].name).to_lower()
 			elif n.get("pot") == "ready" or pot2.get("state") == "ready":
-				how = "Ladle a bowl from the %s (E), then give it to them" % ("pot" if n.pot == "ready" else "slow pot")
+				how = "Ladle them a bowl from the %s" % ("pot" if n.pot == "ready" else "slow pot")
 			elif n.get("pot") == "cooking":
-				how = "The pot is simmering. Stir it when it bubbles up"
+				how = "It's simmering. Stir when it bubbles up"
 			elif n.get("veg") != null:
-				how = "Brush your board into the pot by the fire" if n.get("cutUp") else "Chop what is in your basket on the block by the fire"
+				how = "Brush your board into the pot by the fire" if n.get("cutUp") else "Chop your basket on the block by the fire"
 			elif Recipes.unlocked_recipes().has(g.data.likes):
-				how = "Fill a basket at the pantry with %s, chop it, then brush it into the pot" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
+				how = "Fill a basket at the pantry: %s" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
 			else:
-				how = "You don't know that recipe yet. Any hot bowl will do"
-			return {"title": "Hungry for " + dish + ((" (no " + g.avoid.word + ")") if g.avoid else ""), "how": how}
+				how = "Any hot bowl will do for now"
+			return {"title": "Hungry for " + dish, "how": how}
 		"cold":
 			return {"title": "Freezing", "how": "Give them the quilt you are holding" if n.get("blanket", false) else "Take a quilt from the chest by the door"}
 		"cocoa":
@@ -198,16 +198,16 @@ static func need_info(g, k: String) -> Dictionary:
 			if n.get("cup", false):
 				how = "Give them your mug of cocoa"
 			elif n.get("kettle") == "empty":
-				how = "Put the kettle on (on the hearth, left of the fire)"
+				how = "Put the kettle on by the fire"
 			elif n.get("kettle") == "heating":
-				how = "The kettle is heating (%d%%). Wait for the whistle" % floori(float(n.get("kheat", 0.0)) * 100.0)
+				how = "Wait for the kettle to whistle (%d%%)" % floori(float(n.get("kheat", 0.0)) * 100.0)
 			else:
 				how = "Pour a mug at the kettle: hold E, let go before the line"
 			return {"title": "Wants hot cocoa", "how": how}
 		"company":
-			return {"title": "Lonely", "how": "Sit in a chair near them, or stand right beside them (%d%%)" % mini(100, floori(float(g.comp_t) / 12.0 * 100.0))}
+			return {"title": "Lonely", "how": "Sit near them or stand close by (%d%%)" % mini(100, floori(float(g.comp_t) / 12.0 * 100.0))}
 		"cat":
-			return {"title": "Wants to meet " + cat, "how": ("Carry %s over and press E on them" % cat) if carried else ("Pick up %s (look at her, press E) and bring her over" % cat)}
+			return {"title": "Wants to meet " + cat, "how": ("Take %s over to them" % cat) if carried else ("Pick up %s and bring her over" % cat)}
 		"sweet":
 			var how: String
 			if int(n.get("cookies", 0)) > 0:

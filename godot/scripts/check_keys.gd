@@ -244,7 +244,7 @@ func _play(player: Node3D, inn: Node3D) -> String:
 	await _click(Keys.RIGHT)
 	await _click(Keys.RB)
 	var tab := panel.tab
-	if lower >= master or not is_equal_approx(GameState.settings.master_vol, master) or tab != "graphics":
+	if lower >= master or not is_equal_approx(GameState.settings.master_vol, master) or tab != "display":
 		return "settings by controller: volume %.2f to %.2f, RB went to %s" % [master, lower, tab]
 	for i in 3:
 		if get_tree().paused:

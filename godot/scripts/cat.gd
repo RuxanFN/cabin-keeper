@@ -150,7 +150,7 @@ func _ready() -> void:
 	cl.layer = 3
 	add_child(cl)
 	_bar = CatMeter.new()   # 1.0 #mgMeter
-	cl.add_child(_bar)
+	PixelHud.rimmed(cl).add_child(_bar)
 	kittens = Kittens.new(self)
 	add_child(kittens)
 	toy = CatToy.new(self)

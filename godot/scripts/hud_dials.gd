@@ -29,7 +29,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build()
-	PixelHud.backing(self)
 
 
 func _build() -> void:
@@ -71,7 +70,7 @@ func _process(dt: float) -> void:
 			show_at(absf(car.forward_speed()) * 2.23694, float(GameState.g.get("carFuel", 1.0)) * 100.0, dt)
 	reset_size()
 	var p := PixelUi.px()
-	position = Vector2(6 * p, floorf((PixelHud.area(self).y - size.y) / p) * p - 6 * p)
+	position = Vector2(PixelHud.MARGIN * p, floorf((PixelHud.area(self).y - size.y) / p) * p - PixelHud.MARGIN * p)
 
 
 ## The car's speed and how full its tank is (%); the needles ease to them.

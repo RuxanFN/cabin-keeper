@@ -72,7 +72,7 @@ func run() -> void:
 		GameState.n["body"] = 80.0
 		_hud.set_process(true)
 		_player.set_process(false)   # no usable under the crosshair to fight the prompt set here
-		_hud.show_prompt("E: feed the fire  (1 firewood)")
+		_hud.show_prompt("E: feed the fire")
 		await _snap(at + "normal")
 		GameState.n["fire"] = 15.0
 		GameState.n["body"] = 20.0
@@ -86,7 +86,7 @@ func run() -> void:
 			GameState.n["cabin"] = i * 20.0 + 10.0
 			await _snap(at + "state_%d" % i, 40)
 		var was: String = GameState.n.get("event", "")
-		for ev in ["clear", "blizzard", "coldsnap", "drift", "fog", "late", "solstice"]:   # every weather picture
+		for ev in [] if "--quick" in args else ["clear", "blizzard", "coldsnap", "drift", "fog", "late", "solstice"]:   # every weather picture
 			GameState.n["event"] = ev
 			await _snap(at + "weather_" + ev, 3)
 		GameState.n["event"] = was
@@ -118,24 +118,18 @@ func _states(at: String) -> void:
 	if cat.size() > 0:
 		cat[0].visible = false
 	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
-	var card: HudGuestCard = null
-	for c in _hud._parts.get_children():
-		if c is HudGuestCard:
-			card = c
-	if mgr and not mgr.guests.is_empty() and card:
+	var card: HudGuestCard = _hud._foot[1]
+	if mgr and not mgr.guests.is_empty():
 		var g: Guest = mgr.guests[0]
 		g.state = "sitting"
-		card.set_process(false)
-		card._build(g)
-		card.visible = true
-		await get_tree().process_frame
-		card.reset_size()
-		var p := PixelUi.px()
-		var vp := PixelHud.area(card)
-		card.position = Vector2(vp.x - card.size.x - 6 * p, roundf((vp.y - card.size.y) * 0.4 / p) * p)
-		await _snap(at + "guest", 5)
-		card.visible = false
-		card.set_process(true)
+		card.showing = g
+		await _snap(at + "guest", 40)
+		var keep: Dictionary = g.needs
+		g.needs = {"food": {"t": 40.0, "max": 100.0, "done": false, "failed": false}, "cocoa": {"t": 20.0, "max": 100.0, "done": false, "failed": false},
+			"company": {"t": 60.0, "max": 100.0, "done": true, "failed": false}}
+		await _snap(at + "guest3", 40)
+		g.needs = keep
+		card.showing = null
 
 
 func _car() -> void:

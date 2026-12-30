@@ -53,7 +53,7 @@ func _draw() -> void:
 	var mid := Vector2(floorf(BiscuitLogo.SIZE.x / 2.0), floorf(row / 2.0) + (1 if down else 0))
 	if on:
 		var high := clampi(row - 2, 19, 23)
-		PixelUi.draw_art(self, "glass_btn_down" if down else "glass_btn_lit", Rect2(mid.x - PLANK / 2.0, mid.y - floorf(high / 2.0), PLANK + 1, high + 1), 3, 3, 4, 4)
+		PixelUi.draw_art(self, "glass_btn_down" if down else "glass_btn_lit", Rect2(mid.x - PLANK / 2.0, mid.y - floorf(high / 2.0), PLANK + 1, high + 1), 5, 5, 6, 6)
 	if _of != "%s@%d" % [text, p]:
 		_of = "%s@%d" % [text, p]
 		_words = {false: PixelUi.big_letters(text, PixelUi.CREAM, PixelUi.CREAM_HI, PixelUi.OUTLINE), true: PixelUi.big_letters(text, PixelUi.GOLD, PixelUi.GOLD_HI, PixelUi.OUTLINE)}

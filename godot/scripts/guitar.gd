@@ -455,8 +455,8 @@ func _show() -> void:
 	else:
 		var tune: Array = SONGS[song][1]
 		_title.text = SONGS[song][0]
-		_next.text = "%s  %d / %d" % [spoken(tune[step * 2]), bars, tune[step * 2 + 1]]
-		var ahead := range(step + 1, mini(step + 4, tune.size() / 2)).map(func(i: int) -> String: return spoken(tune[i * 2]))
+		_next.text = "%s  %d / %d" % [tune[step * 2], bars, tune[step * 2 + 1]]
+		var ahead := range(step + 1, mini(step + 4, tune.size() / 2)).map(func(i: int) -> String: return tune[i * 2])
 		_line.text = "Then " + ", ".join(ahead) if ahead else "Last one"
 	_dial.custom_minimum_size = Vector2(150, 92) * _dial_px()
 	_dial.queue_redraw()
@@ -466,11 +466,6 @@ func _show() -> void:
 static func _dial_px() -> int:
 	var k := PixelUi.page_px()
 	return k if PixelUi.window == null and (Engine.get_main_loop() as SceneTree).root.size.y / k >= 330 else PixelUi.px()
-
-
-## A chord's name as written: Silkscreen has no small letters, and Em must not read as E M.
-static func spoken(c: String) -> String:
-	return c if "maj" in c else c.replace("m", "min")
 
 
 ## Six chords round a chart of the one you hold: strings upright, low E on the left, a dot for each finger.
@@ -486,11 +481,10 @@ func _draw_dial() -> void:
 	for i in 6:   # clockwise from the top left, as they are numbered
 		var c: String = WHEELS[wheel][i]
 		var at := [Vector2(24, 14), Vector2(75, 7), Vector2(126, 14), Vector2(126, 74), Vector2(75, 84), Vector2(24, 74)][i] as Vector2
-		var r := Rect2((at - Vector2(23, 7)) * p, Vector2(46, 14) * p)
-		var on := PixelUi.GOLD if c == chord else PixelUi.DONE if c == want else PixelUi.CREAM
-		_dial.draw_rect(Rect2(r.position, r.size - Vector2(0, p)), Color(on, 0.10 if on == PixelUi.CREAM else 0.33))
-		_dial.draw_rect(Rect2(r.position.x, r.end.y - p, r.size.x, p), Color(on, 0.36 if on == PixelUi.CREAM else 0.9))
-		write.call("%d %s" % [i + 1, spoken(c)], at, PixelUi.TEXT)
+		if c == want and c != chord:   # the next one: a green light behind its button
+			_dial.draw_rect(Rect2((at - Vector2(21, 7)) * p, Vector2(42, 14) * p), Color(PixelUi.DONE, 0.3))
+		PixelUi.draw_art(_dial, "glass_btn_lit" if c == chord else "glass_btn", Rect2(at - Vector2(23, 8), Vector2(46, 16)), 5, 5, 5, 5)
+		write.call("%d %s" % [i + 1, c], at, PixelUi.TEXT)
 	var f := frets(chord)
 	var o := Vector2(60, 26)
 	var top := maxi(1, f.max() - 3)   # the chart's first fret

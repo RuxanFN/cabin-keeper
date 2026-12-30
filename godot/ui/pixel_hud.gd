@@ -1,28 +1,36 @@
 class_name PixelHud
 extends RefCounted
-## The pieces of the 2.0 HUD (hud.gd and friends): outlined lettering, pictures, chunky bars and the soft dark pool that
-## comes up behind them over bright snow. No boards: everything floats. One art pixel is `PixelUi.px()` screen pixels;
-## Silkscreen's own pixel is `PixelUi.text_px()`. Each HUD block rebuilds when `sizes()` changes (window or text size).
+## The pieces of the 2.0 HUD (hud.gd and friends): lettering, pictures and bars straight on the scene, no boxes (Kevin, 2026-12-29).
+## A block is laid out at `PixelUi.px()` screen pixels an art pixel, like a page, and drawn `zoom()` times as large, which makes its art
+## pixel `pixel()`: smaller than a page's, and always whole. `rimmed` gives everything under it one thin dark edge and a soft shade, so
+## it reads over snow as well as over a dim room. Each block rebuilds when `sizes()` changes (window, text or HUD size).
 
 const DARK := PixelUi.OUTLINE
 const FROST := Color("#8FB0CB")
-static var _dot: ImageTexture
+const TROUGH := Color("#3A2A2E")
+const SHADE := Color("#5E3A27")          ## the line under big letters
+const BASELINE := Color("#24150F")       ## the shadow the hands' pictures stand on, left out here
+const MARGIN := 14                       ## art pixels between the HUD and the screen's edge
+static var _glyphs := {}
+static var _clean := {}
 static var _sil := {}
 static var _full := {}
 
 
 static func sizes() -> Vector2i:
-	return Vector2i(PixelUi.px(), PixelUi.text_px())
+	return Vector2i(PixelUi.px(), pixel())
 
 
-## How much larger than its art at `px()` the HUD is drawn: "HUD size" in the settings, where 100% is about as much of the
-## picture on every screen as at 1440p (`px()` rounds down, so at 1080p and 4K it came out smaller), and never too big for its blocks to fit.
+## Screen pixels per art pixel of the HUD: 2 at 1080p, 3 at 1440p, 4 at 4K. "HUD size" in the settings and the largest text add a whole one.
+static func pixel() -> int:
+	var win := (PixelUi.window if PixelUi.window else (Engine.get_main_loop() as SceneTree).root).size
+	var k := maxi(2, mini(win.x / 850, win.y / 480))
+	var fits := maxi(k, mini(win.x / 420, win.y / 230))
+	return mini(roundi(k * PixelUi._text_k()) + clampi(roundi((float(GameState.settings.get("hud", 1.0)) - 1.0) * 2.0), 0, 2), fits)
+
+
 static func zoom() -> float:
-	var win := Vector2((PixelUi.window if PixelUi.window else (Engine.get_main_loop() as SceneTree).root).size)
-	var p := float(PixelUi.px())
-	var normal := maxf(2.0, snappedf(minf(win.x / 800.0, win.y / 450.0), 0.5)) / p
-	var fits := maxf(1.0, minf(win.x / 512.0, win.y / 288.0) / p)
-	return minf(normal * float(GameState.settings.get("hud", 1.0)), fits)
+	return float(pixel()) / PixelUi.px()
 
 
 ## The screen as the HUD's blocks see it: they are laid out in this and drawn `zoom()` times as large (`fill`).
@@ -30,18 +38,20 @@ static func area(c: CanvasItem) -> Vector2:
 	return c.get_viewport_rect().size / zoom()
 
 
-## Every frame: `c` covers the screen at the HUD's size. Between whole sizes the art is smoothed, or its pixels come out uneven.
+## Every frame: `c` covers the screen at the HUD's size.
 static func fill(c: Control) -> void:
 	c.scale = Vector2.ONE * zoom()
 	c.size = area(c)
 	c.texture_filter = filter()
+	if c.get_parent() is CanvasGroup:
+		c.get_parent().material.set_shader_parameter("art", float(pixel()))
 
 
 static func filter() -> CanvasItem.TextureFilter:
-	return CanvasItem.TEXTURE_FILTER_NEAREST if is_equal_approx(zoom(), 1.0) else CanvasItem.TEXTURE_FILTER_LINEAR
+	return CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-## Silkscreen in `color` with a dark pixel outline.
+## Words in `color`, with a dark pixel outline where nothing round them is `rimmed`.
 static func text(s: String, color := PixelUi.CREAM) -> Words:
 	var w := Words.new()
 	w.color = color
@@ -146,15 +156,13 @@ static func bar(ci: CanvasItem, r: Rect2, f: float, color: Color) -> void:
 	_fill(ci, inner, f, color)
 
 
-## A big meter, 13 art pixels high: a see-through trough (`glass_bar`, tools/bake_ui_art.py) and the fill inside.
+## A big meter, 13 art pixels high: a dark round-ended trough on rows 4 to 10 and the fill on rows 5 to 9.
 static func log_bar(ci: CanvasItem, width: float, f: float, color: Color) -> void:
 	var p := float(PixelUi.px())
-	var w := floorf(width / p) * p
-	PixelUi.draw_art(ci, "glass_bar", Rect2(0, 0, w / p, 13), 6, 11, 6, 1)
-	var inner := Rect2(5 * p, 5 * p, w - 10 * p, 5 * p)
-	for q in [0.25, 0.5, 0.75]:   # quarter marks
-		ci.draw_rect(Rect2(inner.position + Vector2(roundf(inner.size.x * q / p) * p, 3 * p), Vector2(p, 2 * p)), PixelUi.RULE)
-	_fill(ci, inner, f, color)
+	var w := floorf(width / p)
+	for row in [[4, 6], [5, 5], [6, 4], [7, 4], [8, 4], [9, 5], [10, 6]]:
+		ci.draw_rect(Rect2(row[1] * p, row[0] * p, (w - 2 * row[1]) * p, p), TROUGH)
+	_fill(ci, Rect2(5 * p, 5 * p, (w - 10) * p, 5 * p), f, color)
 
 
 ## What is in a bar: warm light along the top, cooler shade at the foot, a gloss by its start and a bright end.
@@ -179,24 +187,6 @@ static func _fill(ci: CanvasItem, inner: Rect2, f: float, color: Color) -> void:
 	ci.draw_rect(Rect2(at + Vector2(fw - p, 0), Vector2(p, (rows - 1) * p)), hi)
 
 
-## The dark pool behind `c`, drawn by `c` itself (a child would be laid out by a container): its shader reads how bright
-## the scene is there and stays clear over a dim one. `c` must draw nothing else.
-static func backing(c: Control, spread := 18) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/hud_backing.gdshader")
-	c.material = m
-	c.draw.connect(func():
-		if c.size.x <= 0.0 or c.size.y <= 0.0:
-			return
-		var p := PixelUi.px()
-		var r := Rect2(Vector2.ZERO, c.size).grow(spread * p)
-		var z := c.get_global_transform().get_scale().x
-		m.set_shader_parameter("size", r.size * z)
-		m.set_shader_parameter("art", p * z)
-		c.draw_texture_rect(_white(), r, false))
-	c.queue_redraw()
-
-
 ## The dark pixel outline and shadow under Silkscreen words at `at` (their first baseline), `tp` screen pixels thick.
 static func rim(ci: CanvasItem, at: Vector2, s: String, size: int, tp: float, wide := -1) -> void:
 	var f := PixelUi.pixel_font()
@@ -207,12 +197,83 @@ static func rim(ci: CanvasItem, at: Vector2, s: String, size: int, tp: float, wi
 				ci.draw_multiline_string(f, at + Vector2(x, y) * tp, s, HORIZONTAL_ALIGNMENT_LEFT, wide, size, -1, DARK)
 
 
-static func _white() -> Texture2D:
-	if _dot == null:
-		var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-		img.fill(Color.WHITE)
-		_dot = ImageTexture.create_from_image(img)
-	return _dot
+## Everything put under the group this adds to `parent` gets a thin dark edge and a soft shade behind it (shaders/hud_rim.gdshader).
+static func rimmed(parent: Node) -> CanvasGroup:
+	var g := CanvasGroup.new()
+	g.fit_margin = 48.0
+	g.clear_margin = 48.0
+	g.use_mipmaps = true
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/hud_rim.gdshader")
+	g.material = m
+	parent.add_child(g)
+	return g
+
+
+# --- drawing by hand, in art pixels -----------------------------------------------------------------
+
+static func wide(s: String) -> int:
+	return roundi(PixelUi.pixel_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) - 1
+
+
+## Small words with the top of their capitals at `at`. `align` -1 left, 0 middle, 1 right. Returns their width.
+static func say(ci: CanvasItem, at: Vector2, s: String, color: Color, align := -1) -> int:
+	var k := PixelUi.px()
+	var w := wide(s)
+	var x := at.x - (0 if align < 0 else w if align > 0 else w / 2)
+	for d in [1, 0]:
+		ci.draw_string(PixelUi.pixel_font(), Vector2(x, at.y + 7 + d) * k, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8 * k, Color(PixelUi.PAGE_EDGE, color.a) if d else color)
+	return w
+
+
+## The logo's letters twice as tall (14 rows), for a clock or a purse.
+static func big(ci: CanvasItem, at: Vector2, s: String, gold := false, align := -1) -> int:
+	var k := PixelUi.px()
+	s = s.to_upper()
+	var w := PixelUi.width(s) * 2
+	var x := at.x - (0 if align < 0 else w if align > 0 else w / 2) - 1
+	for pass_ in 2:
+		var cx := x
+		for ch in s:
+			if not PixelUi.BIG.has(ch):
+				continue
+			if ch != " ":
+				ci.draw_texture(_glyph(ch, gold, pass_ == 0), Vector2(cx, at.y - pass_) * k)
+			cx += PixelUi.width(ch) * 2 + 2
+	return w
+
+
+static func _glyph(ch: String, gold: bool, shade: bool) -> Texture2D:
+	var id := "%s%s%s%d" % [ch, gold, shade, PixelUi.px()]
+	if not _glyphs.has(id):
+		_glyphs[id] = PixelUi.big_letters(ch, SHADE if shade else PixelUi.GOLD if gold else PixelUi.CREAM, SHADE if shade else PixelUi.GOLD_HI if gold else PixelUi.CREAM_HI, Color.TRANSPARENT)
+	return _glyphs[id]
+
+
+## The picture `name` without the shadow it stands on, its empty border trimmed; `dim` for what is not in hand.
+static func clean(name: String, dim := false) -> Texture2D:
+	var id := "%s%s%d" % [name, dim, PixelUi.px()]
+	if not _clean.has(id):
+		var own := PixelUi.ART % name
+		var img := PixelUi._image(own if ResourceLoader.exists(own) else "res://assets/px/%s.png" % name)
+		img = img.duplicate()
+		img.convert(Image.FORMAT_RGBA8)
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a < 0.98 or c.is_equal_approx(BASELINE):
+					img.set_pixel(x, y, Color.TRANSPARENT)
+				elif dim:
+					img.set_pixel(x, y, c.lerp(Color("#3C2C32"), 0.16))
+		_clean[id] = PixelUi._scaled(img.get_region(img.get_used_rect()))
+	return _clean[id]
+
+
+## It drawn with its middle at `at`.
+static func put(ci: CanvasItem, name: String, at: Vector2, dim := false) -> void:
+	var k := PixelUi.px()
+	var t := clean(name, dim)
+	ci.draw_texture(t, (at - (t.get_size() / k / 2.0).floor()) * k)
 
 
 class Words extends Control:
@@ -227,6 +288,13 @@ class Words extends Control:
 			queue_redraw()
 	var wrap := 0   ## art pixels; a line wider than this wraps
 	var _k := Vector2i.ZERO
+	var _bare := false   ## under a `rimmed`, which edges it
+
+	func _enter_tree() -> void:
+		var n := get_parent()
+		while n and not n is CanvasGroup:
+			n = n.get_parent()
+		_bare = n != null
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -237,10 +305,10 @@ class Words extends Control:
 
 	func _measure() -> void:
 		_k = PixelHud.sizes()
-		var tp := PixelUi.text_px()
+		var tp := PixelUi.px()
 		var f := PixelUi.pixel_font()
 		var m := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _wide(), 8 * tp)
-		m.y += 5.0 * tp - f.get_height(8 * tp)   # the last line only as tall as its capitals
+		m.y += 7.0 * tp - f.get_height(8 * tp)   # the last line only as tall as its capitals
 		custom_minimum_size = Vector2(ceilf(m.x) + 2 * tp, ceilf(m.y) + 2 * tp) if text != "" else Vector2.ZERO
 		update_minimum_size()
 		queue_redraw()
@@ -255,7 +323,10 @@ class Words extends Control:
 	func _draw() -> void:
 		if text == "":
 			return
-		var tp := float(PixelUi.text_px())
-		var at := Vector2(tp, 6.0 * tp)   # the baseline: one pixel of outline, five of capital
-		PixelHud.rim(self, at, text, int(8 * tp), tp, _wide())
+		var tp := float(PixelUi.px())
+		var at := Vector2(tp, 8.0 * tp)   # the baseline: one pixel of outline, seven of capital
+		if _bare:
+			draw_multiline_string(PixelUi.pixel_font(), at + Vector2(0, tp), text, HORIZONTAL_ALIGNMENT_LEFT, _wide(), int(8 * tp), -1, SHADE)
+		else:
+			PixelHud.rim(self, at, text, int(8 * tp), tp, _wide())
 		draw_multiline_string(PixelUi.pixel_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, _wide(), int(8 * tp), -1, color)

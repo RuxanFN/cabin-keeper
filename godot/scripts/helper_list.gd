@@ -1,11 +1,11 @@
 class_name HelperList
 extends CanvasLayer
-## The first night's checklist and its helper: a small see-through slip at the top right (no paper: Christian, 2026-12-28), and a little pixel Biscuit on a snowy plank beside the job in hand
+## The first night's checklist and its helper: its words straight on the scene under the purse (no paper: Christian, 2026-12-28; no slip: Kevin, 2026-12-29), and a little pixel Biscuit on a snowy plank beside the job in hand
 ## (docs/superpowers/specs/2026-12-26-first-night-design.md; art tools/bake_helper.py). `show_view` gets the list every frame. When a job in it
-## turns done, Biscuit leans over and stamps a paw print in its box, a line is drawn through the words, and the plank slides down to the next one.
+## turns done, Biscuit leans over and stamps a paw print in its box, and the plank slides down to the next one.
 ## Jobs done close together queue up and go at double speed. The slip folds to the job in hand after FOLD seconds, unfolds for each stamp, and Tab opens it.
 ## Also the arrow at the screen's edge, for when you have been looking a long time (`view.lost`).
-## Everything is drawn in art pixels at the HUD's own size, Biscuit smaller (`_k`, `_ck`: two thirds for it all was too small to read, Christian); the sheet's frames are listed in bake_helper.py `frames()`.
+## Everything is drawn in art pixels at the HUD's own size, Biscuit smaller (`_k`, `_ck`); the sheet's frames are listed in bake_helper.py `frames()`.
 
 const FOLD := 6.0
 const PERK := 0.35      ## s: a hop of joy, ...
@@ -17,12 +17,10 @@ const NAP := 45.0       ## s without any progress before Biscuit nods off
 const SAY := 3.2
 const ROW := 18
 const FRAME := Vector2(64, 54)
-const RIGHT := 8        ## off the screen's right edge
+const RIGHT := 9        ## off the screen's right edge
 static var bottom := 0.0   ## px down the screen the slip reaches, 0 while it is not there (hud_guest_card.gd keeps below it)
-const Y := 10
 const ARROW := 24
-const SMOKE := Color(0.05, 0.05, 0.10, 0.34)   ## what the slip is made of
-const TICKED := Color(1.0, 0.95, 0.85, 0.55)
+const TICKED := Color("#CDBBA6")
 const BOX_EDGE := Color(1.0, 0.93, 0.80, 0.75)
 
 var folded := false
@@ -55,7 +53,7 @@ func _ready() -> void:
 	layer = 2
 	_root = Control.new()
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_root)
+	PixelHud.rimmed(self).add_child(_root)
 	_slip = Control.new()
 	_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slip.clip_contents = true
@@ -201,17 +199,17 @@ func _k() -> int:
 
 
 ## Biscuit's own, and the plank's.
-func _ck() -> int:
-	return maxi(1, roundi(PixelUi.px() * 2.0 / 3.0))
+func _ck() -> float:
+	return maxi(1, roundi(PixelHud.pixel() * 2.0 / 3.0)) / PixelHud.zoom()
 
 
 ## Art made for the HUD's pixels, at `k` a pixel.
-func _sz(t: Texture2D, k: int) -> Vector2:
-	return (t.get_size() * k / PixelUi.px()).round()
+func _sz(t: Texture2D, k: float) -> Vector2:
+	return t.get_size() * k / PixelUi.px()
 
 
 func _tpx() -> int:
-	return PixelUi.text_px()
+	return PixelUi.px()
 
 
 ## Text size against the art: 1, or a little more with larger text.
@@ -225,7 +223,7 @@ func _row_h() -> float:
 
 ## Art pixels above the first row: the edge, the title and its line.
 func _top() -> float:
-	return 15.0 + ceilf(10.0 * _tk())
+	return 20.0
 
 
 func _words_w(s: String) -> float:
@@ -233,9 +231,9 @@ func _words_w(s: String) -> float:
 
 
 func _width() -> float:
-	var w := _words_w(_v.title) + 22.0
+	var w := _words_w(_v.title) + 14.0
 	for r in _v.rows:
-		w = maxf(w, 43.0 + _words_w(r.text) + 14.0)
+		w = maxf(w, 45.0 + _words_w(r.text) + 5.0)
 	return ceilf(w)
 
 
@@ -253,6 +251,11 @@ func _scroll() -> float:
 	return roundf((_top() - 6.0 + _at * _row_h()) * _f)
 
 
+## Art pixels down the screen: under the purse.
+func _y() -> float:
+	return ceilf(HudPurse.foot / PixelHud.pixel()) + 8.0
+
+
 func _place() -> void:
 	if _v == null:
 		_slip.visible = false
@@ -264,7 +267,7 @@ func _place() -> void:
 	var x := floorf(_root.size.x / k) - RIGHT - sz.x + roundf((1.0 - _ease_out(_in)) * (sz.x + 60.0))
 	_slip.visible = true
 	_over.visible = true
-	_slip.position = Vector2(x, Y + (1 if _st >= 0.0 and _hit and _st < PERK + DAB * (HIT + 0.09) else 0)) * k   # the paper gives under the paw
+	_slip.position = Vector2(x, _y() + (1 if _st >= 0.0 and _hit and _st < PERK + DAB * (HIT + 0.09) else 0)) * k   # the paper gives under the paw
 	_slip.size = sz * k
 	_over.position = _slip.position
 	bottom = _slip.global_position.y + _slip.size.y
@@ -290,8 +293,7 @@ func _text(c: Control, s: String, x: float, y: float, col: Color, edge := false)
 	var size := 8 * _tpx()
 	var at := Vector2(roundf(x) * _k(), roundf(y) * _k() + f.get_ascent(size))
 	if edge:   # readable over snow and over the dark
-		for o: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1)]:
-			c.draw_string(f, at + o * _tpx(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.08, 0.05, 0.08, 0.85 * col.a))
+		c.draw_string(f, at + Vector2(0, _tpx()), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, PixelUi.PAGE_EDGE)
 	c.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
@@ -300,45 +302,36 @@ func _draw_slip() -> void:
 		return
 	var k := _k()
 	var sz := _size_now()
-	_rect(_slip, 1, 0, sz.x - 2, 1, SMOKE)   # its corners cut, pixel fashion
-	_rect(_slip, 0, 1, sz.x, sz.y - 2, SMOKE)
-	_rect(_slip, 1, sz.y - 1, sz.x - 2, 1, SMOKE)
 	var rh := _row_h()
 	var up := _scroll()
-	var ty := 7.0 - up
 	if _f < 1.0:
-		_text(_slip, _v.title, (sz.x - _words_w(_v.title)) * 0.5, ty, PixelUi.CREAM, true)
-		_rect(_slip, 9, _top() - 5.0 - up, sz.x - 18, 1, Color(PixelUi.CREAM, 0.3))
-	var lit: float = _top() + _at * rh - up
-	_rect(_slip, 5, lit, sz.x - 10, rh - 2, Color(PixelUi.GOLD, 0.26))
-	_rect(_slip, 5, lit + rh - 2, sz.x - 10, 1, Color(PixelUi.GOLD, 0.8))
+		_text(_slip, _v.title, 9, 4.0 - up, PixelUi.GOLD, true)
 	for i in _v.rows.size():
 		var y: float = _top() + i * rh - up
 		if _f > 0.0 and absf(i - _at) > 0.5 and _f >= 1.0 or y < 2.0 - rh or y > sz.y:
 			continue
 		var r: Dictionary = _v.rows[i]
+		var here: bool = i == roundi(_at) and _done[i] < 1.0
 		var mid: float = y + floorf((rh - 2.0) * 0.5)
-		for b in [[9, -5, 11, 1], [9, 5, 11, 1], [9, -4, 1, 9], [19, -4, 1, 9]]:
-			_rect(_slip, b[0], mid + b[1], b[2], b[3], BOX_EDGE)
+		for b in [[9, -5, 11, 1], [9, 5, 11, 1], [8, -4, 1, 9], [20, -4, 1, 9]]:
+			_rect(_slip, b[0], mid + b[1], b[2], b[3], PixelUi.GOLD if here else BOX_EDGE)
 		var pic := PixelUi.icon(r.icon)
 		var ds := _sz(pic, k)
 		_slip.draw_texture_rect(pic, Rect2((Vector2(32, mid) * k - ds * 0.5).round(), ds), false)
 		var d := _done[i]
-		var words: float = y + floorf((rh - 2.0 - 10.0 * _tk()) * 0.5)
-		_text(_slip, r.text, 43, words, TICKED if d >= 1.0 else PixelUi.CREAM_HI, true)
+		var words: float = y + floorf((rh - 2.0 - 12.0) * 0.5)
+		_text(_slip, r.text, 45, words, TICKED if d >= 1.0 else PixelUi.GOLD_HI if here else PixelUi.CREAM_HI, true)
 		if d > 0.0:
 			var paw := _pic("helper_paw")
 			var big := 1.0 + 1.3 * maxf(0.0, 1.0 - d * 5.0)   # pressed on from above, big then its own size
 			var ps := (paw.get_size() * big).round()
 			_slip.draw_texture_rect(paw, Rect2(Vector2(14.5, mid + 0.5) * k - ps * 0.5, ps), false)
-		if d > 0.25:
-			_rect(_slip, 42, mid, roundf((_words_w(r.text) + 2.0) * minf(1.0, (d - 0.25) / 0.6)), 1, Color(PixelUi.CREAM_HI, 0.8))
 
 
 func _draw_over() -> void:
 	if _v == null:
 		return
-	var k := _k()
+	var k := float(_k())
 	var rh := _row_h()
 	var y: float = _top() + _at * rh - _scroll()
 	var d := _done[_now] if _st >= 0.0 else 0.0
@@ -363,7 +356,7 @@ func _draw_over() -> void:
 	var fr := FRAME * PixelUi.px()
 	_over.draw_texture_rect_region(_pic("helper_cat"), Rect2(at, FRAME * c), Rect2(Vector2(i % 10, i / 10) * fr, fr), Color(1, 1, 1, minf(1.0, _cat_in * 3.0)))
 	if _say_t < SAY and _cat_in >= 1.0:
-		_bubble(-37.0 * c / k, maxf(3.0 - Y, foot - (40.0 + pose[1]) * c / k))
+		_bubble(-37.0 * c / k, maxf(3.0 - _y(), foot - (40.0 + pose[1]) * c / k))
 
 
 ## [frame, art pixels off the plank, art pixels toward the paper]
@@ -395,7 +388,7 @@ func _pose() -> Array:
 ## A paper bubble whose tail comes down to Biscuit's ear; the words are typed out.
 func _bubble(x: float, y: float) -> void:
 	var w := _words_w(_say) + 14.0
-	var h := ceilf(10.0 * _tk()) + 8.0
+	var h := 18.0
 	x -= w
 	for b in [[2, 0, w - 4, h], [0, 2, w, h - 4], [1, 1, w - 2, h - 2]]:
 		_rect(_over, x + b[0], y + b[1], b[2], b[3], PixelUi.OUTLINE)
