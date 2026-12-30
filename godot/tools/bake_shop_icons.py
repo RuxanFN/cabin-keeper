@@ -282,6 +282,26 @@ def decorate(p):
     p.p([(4, 9), (20, 9), (19, 23), (5, 23)], C1).p([(4, 9), (7, 9), (8, 23), (5, 23)], C0).p([(17, 9), (20, 9), (19, 23), (16, 23)], C2).r(5, 22, 14, 1, C3).e(3, 5, 19, 7, S2).e(3, 5, 19, 6, S0).e(5, 6, 15, 5, B3).e(5, 7, 14, 4, B2).l([(7, 8), (11, 8)], B0)
     p.r(6, 11, 4, 6, B2).r(6, 11, 1, 6, B0).r(7, 17, 2, 2, B2).r(9, 11, 1, 5, B3).r(13, 11, 3, 3, B2).r(15, 11, 1, 3, B3).l([(15, 8), (22, 1)], W3, 3).l([(14, 7), (20, 1)], W0).l([(13, 9), (15, 7)], S2, 3).l([(12, 8), (14, 6)], S0)
 
+# ---- the shop's tabs, where no upgrade's own icon says what the whole tab sells (the others use crate, bigpot and cot)
+def tab_comfort(p):   # warmth: a crackling fire on two logs
+    p.p([(13, 0), (17, 5), (18, 8), (20, 6), (22, 12), (20, 18), (16, 20), (9, 20), (5, 17), (4, 11), (7, 6), (9, 8), (10, 4)], Y3)
+    p.p([(13, 5), (16, 10), (19, 11), (19, 16), (16, 19), (9, 19), (7, 16), (7, 11), (10, 11)], Y2).p([(13, 10), (16, 15), (15, 19), (10, 19), (9, 15)], Y1).p([(13, 14), (14, 17), (13, 19), (12, 19), (11, 17)], Y0)
+    p.r(1, 19, 23, 5, W3).r(1, 19, 23, 1, W1).r(1, 23, 23, 1, W4).l([(8, 21), (13, 21)], W4).l([(15, 22), (18, 22)], W4)
+    for x in (1, 20): p.r(x, 19, 4, 5, W1).r(x + 1, 20, 2, 3, W0).t(W3, (x + 1, 21), (x + 2, 21))
+def tab_outdoors(p):   # a snowy pine and the axe leaning by it
+    p.r(7, 20, 3, 4, W4).r(7, 20, 1, 4, W2)
+    for y, w in ((14, 8), (8, 6), (2, 4)):
+        p.p([(8, y - 1), (8 + w, y + 7), (8 - w, y + 7)], G3).p([(8, y - 1), (8 + w - 4, y + 6), (8 - w + 1, y + 6)], G2)
+        p.p([(8, y - 1), (8 + w // 2, y + 3), (8 - w // 2, y + 3)], "#F7FBFF").l([(8, y + 3), (8 + w // 2, y + 3)], "#C6D6E8")
+    p.l([(18, 6), (23, 23)], N2, 2).l([(18, 6), (22, 21)], N1)
+    p.p([(12, 7), (19, 3), (21, 8), (15, 13)], S2).p([(12, 7), (14, 6), (17, 11), (15, 13)], S0).l([(19, 3), (21, 8)], S3)
+def tab_decor(p):   # a painting on the wall over a potted plant
+    p.r(1, 1, 19, 15, Y2).r(1, 1, 19, 1, Y1).r(1, 1, 1, 15, Y1).r(1, 15, 19, 1, Y3).r(19, 2, 1, 14, Y3).r(3, 3, 15, 11, B1)
+    p.e(5, 4, 3, 3, Y0).p([(3, 13), (9, 6), (15, 13)], B3).p([(9, 6), (11, 8), (7, 8)], "#F7FBFF").r(3, 11, 15, 3, G2).r(3, 11, 15, 1, G1)
+    p.e(12, 7, 7, 8, G3).e(18, 7, 7, 8, G3).e(15, 4, 7, 10, G3).e(12, 7, 5, 6, G2).e(19, 7, 5, 6, G2).e(15, 4, 5, 8, G2).t(G0, (14, 9), (17, 6), (21, 9), (17, 9)).r(17, 11, 3, 5, G3)
+    p.p([(13, 16), (23, 16), (21, 24), (15, 24)], R1).p([(20, 16), (23, 16), (21, 24), (19, 24)], R3).r(12, 15, 13, 3, R2).r(12, 15, 13, 1, R0)
+TABS = [tab_comfort, tab_outdoors, tab_decor]
+
 ALL = [insul, windows, hearth, stove, bigpot, pot2, spices, stew, porridge, chowder, mushsoup, carrotsoup, onionsoup, cookies, sugarcookie, snickerdoodle, gingerbread, fishstew, kettle2, skillet, toastfork, bread, pie, coffee, cot, bench, loft, potty2, nookfire, nookquiet,
        nookview, quilts, innsign, feeder, telescope, sauna, backpack, backpack2, axe, path, rod, bait, sled, candles, plants, paintings, garland, lamps, catbed, crate, decorate]
 
@@ -294,9 +314,18 @@ if __name__ == "__main__":
         for i, im in enumerate(ims): b = im.resize((156, 162), 0); sheet.paste(b, (i % 9 * 170 + 7, i // 9 * 180 + 6), b)
         sheet.save(sys.argv[1]); sys.exit()
     for f, im in zip(ALL, ims): im.save(f"assets/px/up_{f.__name__}.png")
+    for f in TABS:
+        p = Pen(); f(p); p.done().save(f"assets/px/{f.__name__}.png")
     coin = ["..###..", ".#HHg#.", "#HHggo#", "#Hgggo#", "#ggggo#", ".#goo#.", "..###.."]   # the small coin
     im = Image.new("RGBA", (7, 7))
     for y, row in enumerate(coin):
         for x, k in enumerate(row):
             if k != ".": im.putpixel((x, y), {"#": (46, 30, 26, 255), "H": (255, 231, 168, 255), "g": (255, 201, 131, 255), "o": (217, 150, 63, 255)}[k])
     im.save("assets/px/coin_small.png")
+    # the same coin on a gold button, where the light one looks like an empty ring
+    rows = ["..###..", ".#Hgg#.", "#HHggg#", "#Hgggg#", "#ggggg#", ".#ggg#.", "..###.."]
+    im = Image.new("RGBA", (7, 7))
+    for y, row in enumerate(rows):
+        for x, k in enumerate(row):
+            if k != ".": im.putpixel((x, y), {"#": (107, 58, 30, 255), "H": (255, 241, 220, 255), "g": (208, 138, 52, 255)}[k])
+    im.save("assets/px/coin_on_gold.png")
