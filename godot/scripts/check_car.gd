@@ -773,6 +773,8 @@ func _extras_run(trip: CarTrip) -> String:
 	var cc: CarCat = _car.cat
 	g.carCat = true
 	await _secs(0.2)
+	for i in 2:   # a stall runs all those ticks in one frame, before she has been put there
+		await get_tree().process_frame
 	if not cc.visible or cc.position.distance_to(cc._seat) > 0.01:
 		return "Biscuit is not on the passenger seat while she rides along"
 	if cc.pet() == "" or cc.pet_t <= 0.0:

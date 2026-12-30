@@ -526,6 +526,18 @@ func go_to_point(p: Vector3, d: Dictionary, sp := .75) -> void:
 	max_sp = sp
 
 
+## You are getting into the bed she is on (BedClimb): she hops over to its foot, on the far side, and settles there again.
+func make_room() -> void:
+	if carried or position.y < .4 or Vector2(position.x - 3.35, position.z - .55).length() > 1.2 or not hop.is_empty():
+		return
+	path = []
+	following = false
+	dyn = {"pose": "sleep", "face": 2.3, "timer": 60.0}   # curled up as she lands: the rest of her stands still for the cinematic
+	act = ""
+	spot = "bed"
+	hop = {"from": position, "to": Vector3(3.66, .68, 1.08), "t": 0.0, "prep": .26, "air": .42, "arc": .2}
+
+
 ## 2.0 (porch_snow.gd's ALL CLEAR): she pads to the mat by the door and sits looking out at the clean porch.
 func admire_porch() -> void:
 	if carried or not is_visible_in_tree():

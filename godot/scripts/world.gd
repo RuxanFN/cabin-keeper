@@ -97,7 +97,7 @@ func _ready() -> void:
 		player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
 	else:
 		_stream(ROAD)
-	if ("--check" in args and "--title" not in args) or ("--shots" in args or "--cockpit-shots" in args or "--patch-shots" in args) and "--road" in args:
+	if ("--check" in args and "--title" not in args) or ("--shots" in args or "--cockpit-shots" in args or "--patch-shots" in args or "--qa-blizzard" in args) and "--road" in args:
 		_start_autopilot.call_deferred()
 
 
@@ -616,6 +616,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		var out := player.global_position.distance_to(p)
 		if out > 3.0 or car.driving:
 			CheckRun.fail("getting out of the car put the keeper %.1f m away" % out)
+		while car._blend:   # until they have shut the door and walk again
+			await get_tree().process_frame
 		if "--village" in args:
 			_village_walk.call_deferred(p)
 		elif "--pass" in args:
@@ -693,6 +695,8 @@ func _park_at_end(ready: Callable) -> bool:
 		await get_tree().physics_frame
 	_parked_at = car.global_position
 	car.get_out()
+	while car._blend:
+		await get_tree().process_frame
 	Garage._dents(car).mend_all()   # being dropped here can dent it, and Dell never goes home while it is damaged
 	return ok
 

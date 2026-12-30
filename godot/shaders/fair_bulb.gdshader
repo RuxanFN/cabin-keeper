@@ -23,5 +23,5 @@ void fragment() {
 	ALPHA = 1.0;
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * 0.10 * length(VERTEX);
-	FOG = misted(vec4(fogc, min(1.0 - exp(-haze * haze), 0.6)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
+	FOG = misted(vec4(fogc, min(1.0 - exp(-haze * haze), 0.6)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }

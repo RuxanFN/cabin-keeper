@@ -2,6 +2,7 @@ shader_type spatial;
 // Drops and mist off the falls (falls_spray.gd): soft round puffs that face you, lit like the water they come from, so they dim with the night.
 // `streak` draws a drop out along the way it flies. They fade where they meet the rock or the water: no hard lines.
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled;
+#include "res://shaders/mist.gdshaderinc"
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 tint : source_color = vec4(0.86, 0.93, 0.97, 1.0);
 uniform float streak = 0.0;
@@ -39,4 +40,5 @@ void fragment() {
 	ALBEDO = tint.rgb;
 	ROUGHNESS = 1.0;
 	ALPHA = tint.a * COLOR.a * smoothstep(1.0, streak > 0.0 ? 0.3 : 0.0, r) * room * smoothstep(0.2, 1.5, -VERTEX.z);
+	FOG = whited((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }

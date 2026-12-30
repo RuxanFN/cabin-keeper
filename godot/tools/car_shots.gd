@@ -104,7 +104,8 @@ func _ready() -> void:
 	# getting out: the door swings open, the keeper steps out beside it
 	pl.process_mode = Node.PROCESS_MODE_INHERIT
 	car.interact(pl)
-	await get_tree().create_timer(1.5).timeout
+	while car._blend:
+		await get_tree().process_frame
 	car.get_out()
 	pl.hands.set_shown(false)
 	pl.process_mode = Node.PROCESS_MODE_DISABLED

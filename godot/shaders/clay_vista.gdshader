@@ -89,7 +89,8 @@ void fragment() {
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float haze = ck_fog.a * ck_fog_drive.x * haze_k * max(length(VERTEX) - haze_from, 0.0);
 	FOG = vec4(fogc, min(1.0 - exp(-haze * haze), haze_max));
-	if (haze_k > 0.0) FOG = misted(FOG, w_at, length(VERTEX), CAMERA_POSITION_WORLD.y);   // 0: the highway, clear in every weather (Kevin)
+	if (haze_k > 0.0) FOG = misted(FOG, w_at, length(VERTEX), CAMERA_POSITION_WORLD);   // 0: the highway, clear in every weather (Kevin) but a blizzard's whiteout
+	else FOG = whited(w_at, length(VERTEX), CAMERA_POSITION_WORLD);
 }
 
 void light() {

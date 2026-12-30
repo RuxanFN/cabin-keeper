@@ -18,7 +18,7 @@ void vertex() {
 	v_pos = VERTEX;
 	VERTEX = tree_sway(VERTEX, MODEL_MATRIX, TIME, height);
 	// the boughs bob in the gusts, most at their tips, each side of the tree on its own beat
-	float r = length(v_pos.xz);
+	float r = max(length(v_pos.xz) - 0.25, 0.0);   // not the trunk: it came off the log the axe cuts (trunk_cut.gd) in a strong wind
 	float beat = TIME * 1.7 + h1(MODEL_MATRIX[3].xz) * 40.0 + v_pos.y * 1.3;
 	VERTEX.y += (sin(beat + v_pos.x * 1.6) + sin(beat * 1.37 + v_pos.z * 1.9)) * 0.014 * min(length(ck_wind.xz), 6.0) * r * smoothstep(0.1, 0.2, v_pos.y / height);
 }

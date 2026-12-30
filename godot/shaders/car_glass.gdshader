@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;   // seen from the driver's seat too (car_cockpit.gd)
+#include "res://shaders/mist.gdshaderinc"
 // The keeper's car glass (Windshield, RearGlass). Snow: `snow_map` is car_parts.gd's simulated depth on the pane (one
 // float per 5 mm cell; flakes land, the blades scrape it and push a bank that rides ahead of them and is left as ridges
 // where the stroke turns). Drawn in three stages by depth: single flakes 2-5 mm across (whole, each from the map's depth
@@ -179,4 +180,5 @@ void fragment() {
 		ALPHA = mix(0.62, 1.0, max(max(cover * (0.7 + 0.3 * packed), fr * 0.8), veil * 0.35));   // the bare glass is as see-through as the model's CarGlass
 	}
 	METALLIC = 0.0;
+	FOG = whited((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }

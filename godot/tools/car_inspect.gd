@@ -104,7 +104,7 @@ func _ready() -> void:
 	for k in names:
 		var v: Array = VIEWS[k]
 		if k == "door_open":
-			car._door.rotation.y = car.DOOR_OPEN
+			car._door.rotation.y = CarClimb.OPEN
 		_cam.fov = v[2]
 		_cam.transform = Transform3D(Basis.looking_at(v[1] - v[0], Vector3.UP), v[0])
 		_cam.make_current()

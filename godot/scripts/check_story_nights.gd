@@ -265,7 +265,7 @@ func _baking(gs: Guests, nf: NightFlow) -> String:
 
 func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node3D) -> String:
 	await _open(nf, 4)
-	if GameState.n.event != "outage" or sn.wren == null or is_finite(sn.wren.knock_at) or gs.guests.size() < 2:
+	if GameState.n.event != "blizzard" or sn.wren == null or is_finite(sn.wren.knock_at) or gs.guests.size() < 2:
 		return "night 4 starts with event '%s', Wren %s, %d guests" % [GameState.n.event, sn.wren, gs.guests.size()]
 	player.global_position = inn.to_global(Vector3(0.6, 0.1, 1.0))
 	var o: Guest = gs.guests.filter(func(g): return g != sn.wren)[0]

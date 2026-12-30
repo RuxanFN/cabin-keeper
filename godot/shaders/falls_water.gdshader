@@ -122,7 +122,7 @@ void fragment() {
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
 	float feet = massif_h > 0.0 ? 0.3 * (1.0 - smoothstep(26.0, 60.0, wp.y)) : 0.0;   // the haze at its mountain's feet (vista.gdshader, mountain_road.gd foot_lo, foot_hi)
-	FOG = misted(vec4(fogc, max(min(1.0 - exp(-k * k), haze_max), feet)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD.y);
+	FOG = misted(vec4(fogc, max(min(1.0 - exp(-k * k), haze_max), feet)), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, length(VERTEX), CAMERA_POSITION_WORLD);
 }
 
 // Lit as the rock it runs down (vista.gdshader light()): no shadow reaches this far, so in full evening sun its white went tan on a blue mountain.

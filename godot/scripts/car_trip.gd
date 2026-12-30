@@ -280,7 +280,7 @@ func next_station(step := 1) -> String:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:   # hold: a mitten off the wheel to wipe the mist
-		car.cockpit.wiping = e.pressed and car.driving and not GameState.ui_open
+		car.cockpit.wiping = e.pressed and car.driving and not car._blend and not GameState.ui_open
 		return
 	if car.driving and not GameState.ui_open and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		get_viewport().set_input_as_handled()
@@ -303,6 +303,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.physical_keycode == KEY_Z or e.physical_keycode == KEY_C:
 		get_viewport().set_input_as_handled()
 		car.lamps.indicate(-1 if e.physical_keycode == KEY_Z else 1)
+	elif e.physical_keycode == KEY_G and not car._blend:
+		get_viewport().set_input_as_handled()
+		car.window.toggle()
 	elif e.physical_keycode == KEY_L:   # the cabin light, as in a real car: stays on until switched off
 		get_viewport().set_input_as_handled()
 		car.cockpit.dome_on = not car.cockpit.dome_on

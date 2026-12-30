@@ -78,7 +78,7 @@ func _note(s: String) -> void:
 
 
 func sip() -> bool:
-	if t >= 0.0 or not car.driving:
+	if t >= 0.0 or not car.driving or car._blend:
 		return false
 	if sips() <= 0:
 		_note("The thermos is empty. Bring a mug of cocoa out to the car to fill it.")

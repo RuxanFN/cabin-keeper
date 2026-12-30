@@ -5,7 +5,7 @@ extends RefCounted
 ## porch snow rate and the fog arrivals read `GameState.n.event`).
 
 const EVENTS := {
-	"blizzard": {"name": "A blizzard", "fore": "A blizzard is coming. The fire will burn through wood fast. Chop extra.", "start": "A real blizzard tonight. The fire is hungry."},
+	"blizzard": {"name": "A blizzard", "fore": "A blizzard is coming. Chop far more wood than you think you need, and stay off the road if you can.", "start": "A real blizzard tonight. Feed the fire, watch the door, and do not stay out in it for long."},
 	"drift": {"name": "Drifting snow", "fore": "Strong winds tomorrow. Snow may drift against the door.", "start": "The wind is piling snow against the house."},
 	"late": {"name": "A late traveler", "fore": "Someone in the valley set out late. They may need a bed.", "start": ""},
 	"coldsnap": {"name": "A cold snap", "fore": "A cold snap is coming. The cabin will lose heat quickly, and guests will arrive frozen.", "start": "Bitter cold tonight. Keep the cabin warm."},
@@ -43,7 +43,7 @@ static func make_plan(night: int, prev = null, rng := RandomNumberGenerator.new(
 		return {"night": night, "event": "solstice", "challenge": "needs"}
 	var event = null
 	if night == 4:
-		event = "outage"   # its own story, with Wren in it; night 3 has one too, and no weather (story_nights.gd)
+		event = "blizzard"   # it takes the power line down: its own story, with Wren in it; night 3 has one too, and no weather (story_nights.gd)
 	elif night == LostTrail.NIGHT:
 		event = "clear"   # moonlight on the snow, for reading tracks by (lost_cat.gd)
 	elif night > final and (night - final) % 7 == 0:

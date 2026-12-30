@@ -12,6 +12,7 @@ uniform float uStars = 1.0;
 uniform float uPhase = 3.14159;
 uniform float uCloud = 0.0;
 uniform vec4 uMist = vec4(0.0);   // the fog along the horizon and thinly overhead (ck_mist)
+global uniform vec4 ck_white;   // a blizzard's whiteout (mist.gdshaderinc)
 uniform float uDay = 0.0;   // the day look (sky.gd) with the sun high: fair-weather clouds, pale underneath
 uniform float uTimeS = 0.0;
 uniform float uRot = 0.0;
@@ -276,6 +277,7 @@ void sky() {
 		vec4 cl = QUARTER_RES_COLOR;
 		col = col * (1.0 - cl.a) + cl.rgb;
 		col = mix(col, uMist.rgb, uMist.a * mix(0.62, 0.8, exp(-max(v.y - 0.04, 0.0) * 4.5)));
+		col = mix(col, uMist.rgb, ck_white.x * mix(0.8, 0.97, exp(-max(v.y, 0.0) * 3.0)));
 		COLOR = col;
 	}
 }
