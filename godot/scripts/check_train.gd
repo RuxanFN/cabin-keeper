@@ -55,6 +55,15 @@ static func _wrong(train: ValleyTrain, player: Node3D) -> String:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 0.6))
 		if hit.is_empty():
 			return "train: no bridge under the track %d m along" % s
+	var hill := train.get_tree().root.find_child("Vista_ridge0", true, false) as MeshInstance3D   # the hillside each tunnel goes into, over its roof and never in its bore
+	var land := hill.mesh.generate_triangle_mesh()
+	for way in [[train.mouths.x, -1.0], [train.mouths.y, 1.0]]:
+		for d in [[-1.0, -40.0, -0.5], [12.0, 8.4, 200.0], [30.0, 8.4, 200.0]]:   # m in from where the bore goes black, how high over the rail the hill may be there
+			var rail: Vector3 = hill.to_local(train.to_global(train.point(way[0] + way[1] * d[0])))
+			var top := land.intersect_ray(rail + Vector3.UP * 300.0, Vector3.DOWN)
+			var up: float = top.position.y - rail.y if not top.is_empty() else -INF
+			if up < d[1] or up > d[2]:
+				return "train: the hill is %.1f m over the rail, %.0f m into the tunnel at %.0f m" % [up, d[0], way[0]]
 	var lamps := train.bridge_lights.multimesh.instance_count
 	if lamps < 900:
 		return "train: only %d lights on the bridge" % lamps
