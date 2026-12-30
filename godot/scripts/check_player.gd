@@ -408,7 +408,7 @@ func _offer(player: Node3D, at: Vector3, of: Node) -> Array:
 
 
 ## The pixel HUD (ui/pixel_hud.gd): every picture it needs exists, each block sits on the art-pixel grid and clear of the
-## others at every text size, and the bright-snow backing is on every block.
+## others at every text size, under the group that edges it.
 func _check_pixel_hud(hud: Node) -> String:
 	for n in list_hud_pictures():
 		if not ResourceLoader.exists("res://assets/px/%s.png" % n) and not ResourceLoader.exists("res://assets/ui/pixel/%s.png" % n):
@@ -422,7 +422,9 @@ func _check_pixel_hud(hud: Node) -> String:
 	var bars: Control = hud._foot[0]
 	var hot: Control = hud._foot[2]
 	var keep_hud = GameState.settings.get("hud", 1.0)
-	for at in [[0, 1.0], [1, 1.0], [2, 1.0], [0, 0.75], [0, 1.5]]:   # text size, HUD size
+	if not hud._board.get_parent() is CanvasGroup:
+		return "nothing gives the HUD its dark edge"
+	for at in [[0, 1.0], [1, 1.0], [2, 1.0], [0, 1.5], [0, 2.0]]:   # text size, HUD size
 		var t: int = at[0]
 		GameState.settings["text"] = t
 		GameState.settings["hud"] = at[1]
@@ -437,8 +439,6 @@ func _check_pixel_hud(hud: Node) -> String:
 			if int(c.position.x) % p != 0 or int(c.position.y) % p != 0:
 				GameState.settings["text"] = keep_text
 				return "HUD block %s is off the %d px art grid at text %d (%s)" % [c.get_class(), p, t, c.position]
-			if c.material == null:
-				return "HUD block %s has no snow backing" % c.get_class()
 			if not Rect2(Vector2.ZERO, vp).encloses(Rect2(c.position, c.size)):
 				GameState.settings["text"] = keep_text
 				return "HUD block %s runs off the screen at text %d (%s, %s of %s)" % [c.get_class(), t, c.position, c.size, vp]
@@ -513,7 +513,7 @@ func _keys(player: Node3D, hud: Node) -> String:
 	if not Usable.held():
 		why = "E held is not seen by the jobs you hold it for"
 	Input.action_release("interact")
-	for c in [["E: open", true, 3], ["Hold E: chop", true, 3], ["E: get out", false, 2], ["Hold W: crank", false, 2], ["No firewood", true, 1]]:   # key, mouse, words
+	for c in [["E: open", true, 2], ["Hold E: chop", true, 2], ["E: get out", false, 2], ["Hold W: crank", false, 2], ["No firewood", true, 1]]:   # key, mouse, words
 		hud.show_prompt(c[0], c[1])
 		if hud._prompt.get_child_count() != c[2]:
 			why = "the prompt \"%s\" has %d parts, not %d" % [c[0], hud._prompt.get_child_count(), c[2]]

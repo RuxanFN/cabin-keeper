@@ -1,8 +1,7 @@
 class_name HudHotbar
-extends VBoxContainer
-## What is in your hands, bottom right: a wooden square each, the picked one lit and raised, its key on one corner and
-## how many on the other; the picked one's name hangs centred under it, so the squares stay evenly spaced. The first
-## square is empty hands. With Biscuit in your arms there is only her.
+extends Control
+## What is in your hands, bottom right: a picture each with its key under it, the picked one raised and gold-marked, how many beside it.
+## The first is empty hands. With Biscuit in your arms there is only her. The picked one's name comes up over it when it changes, then fades.
 
 const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "icepick": "it_pick", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "tray": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
@@ -11,18 +10,19 @@ const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "icepick":
 const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew",
 	"mushsoup": "it_mushsoup", "carrotsoup": "it_carrotsoup", "onionsoup": "it_onionsoup"}
 
-var _slots: HBoxContainer
+const STEP := 33         ## art pixels from one to the next
+const TALL := 58         ## the name, the pictures (their middle 18 above the keys) and the keys
+const NAME_FOR := 3.5    ## s the name stays
+
+var _items: Array = []   ## [{key, icon, count, name, sel, lift}]
 var _key := ""
-var _items: Array = []   ## [{sel, lift, at, icon, base_y, phase, under}]
-var _t := 0.0
+var _picked := ""
+var _named := 0.0        ## s the name still shows
+var _drawn := ""
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-
-func _ready() -> void:
-	PixelHud.backing(self)
 
 
 ## The icon, count and name for a carried thing (1.0 `INV`).
@@ -54,96 +54,65 @@ static func describe(k: String) -> Array:
 
 
 func _process(dt: float) -> void:
-	_t += dt
 	var player := get_tree().get_first_node_in_group("player")
 	var hands: Hands = player.hands if player and "hands" in player else null
 	if hands == null:
 		return
 	var items: Array = ["cat"] if Hands.cat_in_arms() else hands.inv_items()
 	var free := bool(GameState.n.get("handsFree", false))
-	var vp := PixelHud.area(self)
-	var sig := "%s|%s|%s|%s|%s" % [",".join(items), hands.held_key, free, PixelHud.sizes(), vp]
-	for k in items:
-		sig += "|" + str(describe(k))
+	var sig := "%s|%s|%s" % [",".join(items), hands.held_key, free]
+	for i in items:
+		sig += "|" + str(describe(i))
 	if sig != _key:
 		_key = sig
 		_rebuild(items, hands, free)
-	var p := PixelUi.px()
+	_named = maxf(0.0, _named - dt)
+	var k := PixelUi.px()
+	var area := (PixelHud.area(self) / k).floor()
+	size = Vector2(_items.size() * STEP, TALL) * k
+	position = Vector2(area.x - PixelHud.MARGIN + 3 - _items.size() * STEP, area.y - PixelHud.MARGIN + 4 - TALL) * k
+	var now := "%s|%d|%d" % [_key, k, ceili(clampf(_named / 0.5, 0.0, 1.0) * 8.0)]
 	for it in _items:
-		it.at = move_toward(it.at, 0.0 if it.sel else 4.0, dt * 30.0)
-		it.lift.position.y = roundf(it.at) * p
-		if it.icon:
-			it.icon.position.y = it.base_y - (p if fmod(_t + it.phase, 2.6) < 1.3 else 0.0)   # a slow one-pixel bob
-	reset_size()
-	position = (vp - size).snapped(Vector2(p, p)) - Vector2(6, 6) * p
-	for it in _items:   # the picked one's name stays on the screen at the row's end
-		if it.sel and it.under.has_meta("name"):
-			var m: Array = it.under.get_meta("name")
-			var x: float = m[1]
-			var right: float = it.under.global_position.x / PixelHud.zoom() + x + m[2]
-			m[0].position.x = x - maxf(0.0, right - (vp.x - 5 * p))
+		it.lift = move_toward(it.lift, 4.0 if it.sel else 0.0, dt * 30.0)
+		now += "|%d" % roundi(it.lift)
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
 func _rebuild(items: Array, hands: Hands, free: bool) -> void:
-	for c in get_children():
-		remove_child(c)
-		c.queue_free()
+	var was := {}
+	for it in _items:
+		was[it.id] = it.lift
 	_items = []
-	if items.is_empty():
-		return
-	add_theme_constant_override("separation", PixelUi.px())
-	_slots = PixelHud.row(2)
-	_slots.size_flags_horizontal = Control.SIZE_SHRINK_END
-	add_child(_slots)
 	if items == ["cat"]:
-		var c := describe("cat")
-		_add("E", c[0], c[1], c[2], true)
-		return
-	_add("X", "it_hand", "", "Empty hands" if free else "", free)
-	for i in items.size():
-		var d := describe(items[i])
-		_add(str(i + 1), d[0], d[1], d[2], items[i] == hands.held_key and not free)
+		_add("cat", "E", describe("cat"), true, was)
+	elif not items.is_empty():
+		_add("hand", "X", ["it_hand", "", "Empty hands"], free, was)
+		for i in items.size():
+			_add(items[i], str(i + 1), describe(items[i]), items[i] == hands.held_key and not free, was)
+	for it in _items:
+		if it.sel and it.id + it.name != _picked:
+			_picked = it.id + it.name
+			_named = NAME_FOR
 
 
-func _add(key: String, icon: String, count: String, label: String, sel: bool) -> void:
-	var p := PixelUi.px()
-	var w := 36
-	var slot := PixelHud.column(0)
-	slot.size_flags_vertical = Control.SIZE_SHRINK_END
-	_slots.add_child(slot)
-	var tile := Control.new()
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.custom_minimum_size = Vector2(w, 42) * p
-	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	slot.add_child(tile)
-	var lift := Control.new()
-	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(lift)
-	var pic := PixelHud.full(icon)
-	pic.position = Vector2(4, 5) * p
-	if sel:   # a gold edge round the picked one
-		for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-			var g := PixelHud.picture_of(PixelHud.silhouette(icon, PixelUi.GOLD, true))
-			g.position = pic.position + d * p
-			lift.add_child(g)
-	else:
-		pic.modulate = Color(0.84, 0.82, 0.82)
-	lift.add_child(pic)
-	if count != "" and count != "1x":
-		var n := PixelHud.text(count.replace("x", ""))
-		lift.add_child(n)
-		n.position = Vector2(w - 1, 38) * p - n.get_combined_minimum_size()
-	var under := Control.new()   # zero wide: a long name hangs over its neighbours' gaps, not pushes them apart
-	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	under.custom_minimum_size.y = 16 * PixelUi.text_px()   # the name's line under every square, so its neighbours' keys stay above it
-	slot.add_child(under)
-	var num := PixelHud.text(key, PixelUi.GOLD_HI if sel else Color("#CDBBA6"))
-	under.add_child(num)
-	num.position.x = roundf((w * p - num.get_combined_minimum_size().x) / 2.0 / p) * p
-	if sel and label != "":
-		var name := PixelHud.text(label, PixelUi.GOLD_HI)
-		under.add_child(name)
-		name.position.y = 8 * PixelUi.text_px()
-		var tw := name.get_combined_minimum_size().x
-		under.set_meta("name", [name, roundf((w * p - tw) / 2.0 / p) * p, tw])
-	_items.append({"sel": sel, "lift": lift, "at": 0.0 if sel else 4.0, "icon": pic if key != "X" else null, "base_y": 5.0 * p, "phase": _items.size() * 0.4, "under": under})
+func _add(id: String, key: String, d: Array, sel: bool, was: Dictionary) -> void:
+	_items.append({"id": id, "key": key, "icon": d[0], "count": "" if d[1] == "1x" else String(d[1]).replace("x", ""), "name": d[2], "sel": sel, "lift": was.get(id, 0.0)})
+
+
+func _draw() -> void:
+	var k := PixelUi.px()
+	for i in _items.size():
+		var it: Dictionary = _items[i]
+		var x := i * STEP + STEP / 2
+		PixelHud.put(self, it.icon, Vector2(x, 29 - roundi(it.lift)), not it.sel)
+		if it.count:
+			PixelHud.say(self, Vector2(x + 16, 35), it.count, PixelUi.CREAM_HI, 1)
+		PixelHud.say(self, Vector2(x + 1, 46), it.key, PixelUi.GOLD_HI if it.sel else Color("#D9CBBB"), 0)
+		if it.sel:
+			draw_rect(Rect2(Vector2(x - 9, 56) * k, Vector2(19, 2) * k), PixelUi.GOLD)
+			var a := ceilf(clampf(_named / 0.5, 0.0, 1.0) * 8.0) / 8.0
+			if a > 0.0:   # over its picture, but never off the screen
+				var half := PixelHud.wide(it.name) / 2
+				PixelHud.say(self, Vector2(minf(x, _items.size() * STEP - 3 - half), 1), it.name, Color(PixelUi.GOLD_HI, a), 0)

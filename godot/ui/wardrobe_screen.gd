@@ -114,7 +114,7 @@ func pick(part: String, id: String) -> void:
 func _row(part: String, title: String) -> Control:
 	var box := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 1) as VBoxContainer
 	var head := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
-	head.add_child(PixelUi.label(title.to_upper(), "PxHead"))
+	head.add_child(PixelUi.label(title, "PxHead"))
 	_words[part] = PixelUi.label("", "PxBody", HORIZONTAL_ALIGNMENT_RIGHT)
 	_words[part].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_words[part])
@@ -126,7 +126,7 @@ func _row(part: String, title: String) -> Control:
 			continue
 		var b := Button.new()
 		if part == "hat":
-			b.text = String(Wardrobe.HATS[Wardrobe.who()][id]).get_slice(" ", 0).to_upper()
+			b.text = String(Wardrobe.HATS[Wardrobe.who()][id]).get_slice(" ", 0)
 			PixelUi.fit(b, Vector2.ZERO)
 		else:
 			if id != "" and Wardrobe.DYES[id][1] == Wardrobe.OWN[Wardrobe.who()][part]:   # what it came in

@@ -227,15 +227,10 @@ func buy_crate(live := true) -> bool:
 	return true
 
 
-## The shop's "Supplies" row for the upgrade board (B), from 1.0's markup: `<h4>Supplies</h4>` then one `.shop-item` (name,
-## wording, a `.buy` button) in the general store panel.
-static func supply_row(board: Node) -> Control:
+## The shop's one row under Supplies (ui/upgrade_board.gd).
+static func supply_row(board: Node) -> ShopRow:
 	var host := board.get_tree().get_first_node_in_group("visitors") as Visitors
-	var b := BuyBtn.new()   # .gm .buy
 	var full := host != null and host.crates_owed() >= CRATE_MAX
-	b.text = "Porch is full" if full else str(CRATE_COST)
-	b.price = not full
-	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
 	var desc := "%d more of everything in the pantry." % CRATE_BASKETS
@@ -243,14 +238,11 @@ static func supply_row(board: Node) -> Control:
 		desc = "%d crate%s waiting on the porch." % [waiting, "s" if waiting > 1 else ""]
 	elif coming:
 		desc = "Hob is bringing %d." % coming
-	b.pressed.connect(func():
+	var r := ShopRow.new("", "up_crate", "Supply crate", desc, "Porch full" if full else str(CRATE_COST), host == null or full or int(GameState.g.coins) < CRATE_COST)
+	r.pressed.connect(func():
 		if host.buy_crate():
 			board.call("_build"))
-	var box := VBoxContainer.new()
-	PixelUi.fit(box, Vector2.ZERO, 0)
-	box.add_child(UpgradeBoard.h4("Supplies"))
-	box.add_child(UpgradeBoard.item("Supply crate", desc, b, false, "up_crate"))
-	return box
+	return r
 
 
 ## 1.0 HANDS.crate: carried by its sides, open palms flat on the side boards, thumbs along the top.

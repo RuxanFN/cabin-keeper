@@ -159,36 +159,51 @@ def switch(on):
 
 HOLLY = [".##.....##.", "#EE##.##EE#", "#eEEE#EEEe#", "#eeEe#eEee#", ".#ee###ee#.", "..##FfFf##.", "...#ff#ff#.", "....##.##.."]
 
-SMOKE = (13, 13, 26); LIGHT = (255, 241, 220); GLOW = (232, 185, 107)   # Biscuit's list (scripts/helper_list.gd): smoke, cream, buttery gold (#E8B96B; Kevin, 2026-12-29)
+SMOKE = (22, 13, 18); LIGHT = (255, 241, 220); GLOW = (232, 185, 107)   # Biscuit's list (scripts/helper_list.gd): smoke, cream, buttery gold (#E8B96B; Kevin, 2026-12-29)
 SAGE = {"#": "#2B2F2A", "E": "#91AE78", "e": "#6E8A5B", "y": "#FFF8E6"}; BUTTER = {"#": "#3A2C22", "G": "#F6DFAE", "g": "#EFCB8C", "o": "#E8B96B", "O": "#BF9150"}
 def tint(a, m):
     """`a` with the keys of `m` in other colours: soft ones the shared palette does not have."""
     t = {PAL[k]: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for k, v in m.items()}
     a.im.putdata([t.get(q, q) for q in a.im.getdata()]); return a
-def glass(w, h, fill, line=None, top=None, spare=1):
-    """A see-through slab with its corners cut, a line along its foot and one along its top. No pixel is laid over another, so each
-    keeps its own strength. `spare` clear pixels are left at the right and the foot, where the wooden boxes have their shadow."""
+def inset(y, r):
+    """How far row y from the end of a round corner starts in from the side (ShopRow.inset)."""
+    return 0 if y >= r else r - int((r * r - (r - y - 0.5) ** 2) ** 0.5 + 0.5)
+def glass(w, h, fill, line=None, top=None, spare=1, r=5):
+    """A see-through slab with round corners, a line along its foot that follows them and one along its top. No pixel is laid over another,
+    so each keeps its own strength. `spare` clear pixels are left at the right and the foot, where the wooden boxes have their shadow."""
     a = Art(w, h); W, H = w - spare, h - spare
     for y in range(H):
         for x in range(W):
-            if x in (0, W - 1) and y in (0, H - 1): continue
-            a.im.putpixel((x, y), line if line and y == H - 1 else top if top and y == 0 else fill)
+            side = min(x, W - 1 - x); up = H - 1 - y; i = inset(min(y, up), r)
+            if side < i: continue
+            foot = up == 0 or (up < r and side < inset(up - 1, r))
+            a.im.putpixel((x, y), line if line and foot else top if top and y == 0 else fill)
     return a
-def snow_line():
-    """Thin snow lying along the top of a page: two ends of 14 that taper off, 96 between them that repeat. Its foot is on row 5."""
-    drift = "001112222222" + "22" + "222222333332222111112222222211111222223333332222211111222222222111122222333222221111122222222222" + "22" + "222222111100"
-    a = Art(len(drift), 7)
-    for x, c in enumerate(drift):
-        n = int(c); left = int(drift[x - 1]) if x else 0; right = int(drift[x + 1]) if x + 1 < len(drift) else 0
-        for k in range(n + 1): a.put(x, 5 - k, "s" if k else "t")
-        if n < left or (n > 1 and n < right): a.put(x, 5 - n, "t")   # a step down sits in shade
-        if n > 1 and 30 < x < 95 and x % 23 < 5: a.put(x, 6, "b")   # it sags over the edge here and there
+def thick_button(rim, hi, body, low, lip, lip2, dip=0):
+    """A button with a front edge: a face 18 rows high under a dark rim, and 3 rows of side below it. Pressed (`dip`) the face sinks that far and hides as much of its side."""
+    a = Art(24, 23); W, H, r = 24, 23, 5; c = lambda v: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+    top = lambda x: next(y for y in range(r + 1) if min(x, W - 1 - x) >= inset(y, r))
+    for x in range(W):
+        t = top(x); up, foot = t + dip, H - 1 - t; side = foot - 1 - (3 - dip)   # the face ends at `side`, its front edge under it to the foot
+        for y in range(up, foot + 1):
+            edge = y in (up, foot) or x in (0, W - 1) or y <= dip + top(max(x - 1, 0)) and x < r or y <= dip + top(min(x + 1, W - 1)) and x >= W - r \
+                or y >= H - 1 - top(max(x - 1, 0)) and x < r or y >= H - 1 - top(min(x + 1, W - 1)) and x >= W - r
+            a.im.putpixel((x, y), c(rim if edge else lip2 if y == foot - 1 else lip if y > side else hi if y == up + 1 else low if y == side else body))
+    return a
+MOON = ["...###.....", "..###......", ".###.....#.", ".###....###", "###......#.", "###........", "###........", "####.......", ".####...##.", ".#########.", "..#######..", "....###...."]
+def btn_moon():
+    """The next night, on its gold button: dark, as the words beside it."""
+    a = Art(11, 12)
+    for y, row in enumerate(MOON):
+        for x, v in enumerate(row):
+            if v == "#": a.im.putpixel((x, y), (74, 42, 28, 255))
     return a
 def glass_all():
-    a = glass(48, 48, SMOKE + (172,), spare=0)   # a page, with a faint light edge so it does not melt into a night sky
-    for i in range(48):
-        for x, y in ((i, 0), (i, 47), (0, i), (47, i)):
-            if x % 47 or y % 47: a.im.putpixel((x, y), (74, 71, 84, 170))
+    btn_moon().save("btn_moon")
+    a = glass(48, 48, (38, 24, 30, 214), spare=0, r=10)   # a small pane with no frost behind it, its edge as the pages'
+    solid = lambda x, y: 0 <= x < 48 and 0 <= y < 48 and a.im.getpixel((x, y))[3]
+    rim = [(x, y) for x in range(48) for y in range(48) if solid(x, y) and not (solid(x - 1, y) and solid(x + 1, y) and solid(x, y - 1) and solid(x, y + 1))]
+    for q in rim: a.im.putpixel(q, (104, 84, 82, 230))
     a.save("glass")
     off = switch(False); a = off.im.copy(); lit = lambda x, y: 0 <= x < 25 and 0 <= y < 11 and a.getpixel((x, y))[3]
     for y in range(11):   # the switch when off: smoke in a light edge
@@ -202,15 +217,20 @@ def glass_all():
             if not (x in (4, 19) and y in (4, 10)): a.im.putpixel((x, y), LIGHT + (115,) if rim else SMOKE + (175,))
     for x in range(5, 19): a.im.putpixel((x, 11), SMOKE + (175,))   # its foot, which the icicles hang from
     a.save("glass_bar")
-    glass(12, 12, SMOKE + (190,), LIGHT + (92,), LIGHT + (40,), 0).save("glass_field")   # where you type
-    snow_line().save("snow_line")
+    glass(12, 12, SMOKE + (190,), LIGHT + (92,), LIGHT + (40,), 0, 4).save("glass_field")   # where you type
     glass(24, 18, LIGHT + (26,), LIGHT + (92,)).save("glass_btn")
     glass(24, 18, GLOW + (84,), GLOW + (225,)).save("glass_btn_lit")
     glass(24, 18, GLOW + (120,), GLOW + (255,)).save("glass_btn_down")
     glass(24, 18, LIGHT + (12,), LIGHT + (34,)).save("glass_btn_off")
     glass(24, 18, LIGHT + (18,), LIGHT + (40,)).save("glass_card")
+    # a page's own buttons (MenuBtn), solid and thick: gold for what comes next, warm wood-brown for the rest
+    for n, rim, hi, body, low, lip, lip2 in (("btn_gold", "2A1712", "F9E3AE", "E8B96B", "D9A457", "A86F38", "8C5A2E"), ("btn_gold_lit", "FFF6DE", "FFF3CF", "F6D08A", "EBBB6C", "B87C40", "9A6533"),
+            ("btn_dark", "1E1214", "8A6A5E", "654A45", "5A403D", "3F2A2B", "342224"), ("btn_dark_lit", "F0C67C", "AC8671", "7E5D52", "705047", "4C3331", "3F2A2A"), ("btn_dark_off", "1E1214", "4C3A3B", "433234", "3E2E30", "33262A", "2C2025")):
+        thick_button(rim, hi, body, low, lip, lip2).save(n)
+        if not n.endswith(("lit", "off")): continue
+        if n.endswith("lit"): thick_button(rim, body, low, low, lip, lip2, 2).save(n.replace("_lit", "_down"))
     glass(24, 24, SMOKE + (236,), LIGHT + (92,), LIGHT + (60,), 0).save("glass_pop")   # a list dropped over a page: nearly solid
-    glass(9, 6, SMOKE + (150,), LIGHT + (60,), spare=0).save("glass_groove")
+    glass(9, 6, SMOKE + (150,), LIGHT + (60,), spare=0, r=2).save("glass_groove")
     a = Art(7, 12)
     for y in range(12): a.im.putpixel((3, y), LIGHT + (50,))
     a.save("glass_slot")

@@ -1,61 +1,43 @@
 class_name MenuBtn
 extends Button
-## A see-through button (ui/pixel_ui.gd). Picked (focus or hover) gold light fills it and its word turns gold; pressed it dips.
+## A page's own button (ui/pixel_ui.gd `_thick_type`): solid, with a front edge it sinks into when pressed. `main` is gold, for what comes
+## next, one to a page; `quiet` is dark. Picked (focus or hover) either one lights up inside a bright rim. `pic` is a picture before the word.
 
-const MIN_W := 116   ## art pixels, so a column of them lines up
+const MIN_W := 104   ## art pixels, so a column of them lines up
+const PIC := 20      ## art pixels a picture and its gap take before the word: both are centred together
+
+var pic := "":
+	set(v):
+		pic = v
+		theme_type_variation = String(theme_type_variation).trim_suffix("Pic") + ("Pic" if v != "" else "")
+		queue_redraw()
 
 
-
-## `_legacy_size` is kept for old callers: the size comes from the screen (`PixelUi.px()`).
 static func quiet(p_text: String, _legacy_size := 0) -> MenuBtn:
-	return _make(p_text)
+	return _make(p_text, "Plank")
 
 
 static func main(p_text: String) -> MenuBtn:
-	return _make(p_text)
+	return _make(p_text, "PlankGold")
 
 
-static func _make(p_text: String) -> MenuBtn:
+static func _make(p_text: String, kind: String) -> MenuBtn:
 	var b := MenuBtn.new()
 	b.text = p_text
 	b.theme = PixelUi.theme()
-	b.theme_type_variation = "Plank"
+	b.theme_type_variation = kind
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	PixelUi.fit(b, Vector2(MIN_W, 0))
+	PixelUi.fit(b, Vector2(MIN_W, 23))
 	PixelUi.wire(b)
-	b._letter()
 	return b
 
 
-## Hides the Button's own word while `_draw` letters it. True if that changed (a new word, or disabled).
-func _letter() -> bool:
-	var big := PixelUi.spells(text) and not disabled
-	if big == has_theme_color_override("font_color"):
-		return false
-	if big:   # its edge too, or it shows as a ghost behind the letters
-		add_theme_constant_override("outline_size", 0)
-	else:
-		remove_theme_constant_override("outline_size")
-	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		if big:
-			add_theme_color_override(c, Color.TRANSPARENT)
-		else:
-			remove_theme_color_override(c)
-	return true
-
-
-## The word in the logo's lettering, gold when picked. One the alphabet can't spell, or on a disabled plank, stays in Silkscreen.
 func _draw() -> void:
+	if pic == "":
+		return
 	var p := PixelUi.px()
-	var mode := get_draw_mode()
-	var dip := 1 if mode in [DRAW_PRESSED, DRAW_HOVER_PRESSED] else 0
-	var board := roundi(size.y / p) - 1
-	if _letter():
-		queue_redraw.call_deferred()   # the Button has already drawn its own word this time
-	if PixelUi.spells(text) and not disabled:
-		var k := PixelUi.page_px()   # as large as the words round it
-		var room := maxi(maxi(MIN_W, 90 * k / p), ceili(PixelUi.width(text) * k / float(p)) + 16)   # one width for a column of them
-		if get_meta("px_fit")[0].x != room:
-			PixelUi.fit.call_deferred(self, Vector2(room, 0))
-		var word := PixelUi.letters(text, has_focus() or mode != DRAW_NORMAL, true, k)
-		draw_texture(word, ((Vector2(size.x - p, board * p) - word.get_size()) * 0.5).round() + Vector2(0, dip * p))
+	var art := PixelUi.icon(pic)
+	var word := get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size")).x
+	var left := (size.x - PIC * p - word) / 2.0 + (PIC - 6) * p / 2.0   # the middle of the picture's place
+	var mid := Vector2(left, (12.0 if button_pressed or is_pressed() else 10.0) * p + (size.y - 23 * p) / 2.0)
+	draw_texture(art, ((mid - art.get_size() / 2.0) / p).round() * p)

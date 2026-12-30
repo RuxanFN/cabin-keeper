@@ -56,10 +56,9 @@ func _ready() -> void:
 	_panel.add_child(cc)
 	var sheet := PixelUi.panel("Cheats")
 	cc.add_child(sheet)
-	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 2) as VBoxContainer
 	sheet.add_child(col)
-	col.add_child(PixelUi.label("ADMIN PANEL · F9 TO CLOSE", "PxHead", HORIZONTAL_ALIGNMENT_CENTER))
-	_coins = PixelUi.label("", "PxBody", HORIZONTAL_ALIGNMENT_CENTER)
+	_coins = PixelUi.label("", "PxBody")
 	col.add_child(_coins)
 	var grid := GridContainer.new()   # `.gm .admin`: three columns, so the page fits a 720p window
 	grid.columns = 3
@@ -124,7 +123,7 @@ func _ready() -> void:
 	trow.add_child(PixelUi.fit(hour_text, Vector2(52, 0)))
 	trow.add_child(_button(rest["time"]))
 	col.add_child(trow)
-	col.add_child(PixelUi.gap(3))
+	col.add_child(PixelUi.gap(1))
 	var back := MenuBtn.main("Back to the cabin")
 	back.pressed.connect(_close)
 	col.add_child(back)
@@ -148,7 +147,7 @@ func _cell(b: Button) -> Button:
 func _row(label: String) -> HBoxContainer:
 	var r := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	var l := PixelUi.label(label.to_upper(), "PxHead")
+	var l := PixelUi.label(label, "PxHead")
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(l)
 	return r
@@ -252,7 +251,7 @@ func _close() -> void:
 
 
 func _refresh() -> void:
-	_coins.text = "For testing. Saves like normal. Coins: %d" % int(GameState.g.get("coins", 0))
+	_coins.text = "F9 closes this. Saves like normal. Coins: %d" % int(GameState.g.get("coins", 0))
 
 
 func _press(id: String) -> void:

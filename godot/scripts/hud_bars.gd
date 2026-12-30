@@ -1,8 +1,7 @@
 class_name HudBars
 extends VBoxContainer
-## Fire / Cabin, bottom left: a pixel picture (it names the row), how it is in a word and a snowy log with the meter in it
-## (ui/pixel_hud.gd `log_bar`), each state with its own little effect (bar_fx.gd). The word is
-## coloured by its state, the bar frosts under 30. Arrows by the cabin's word: which way its warmth heads. The keeper's own warmth (`n.body`) has no bar (Kevin, 2026-12-21):
+## Fire / Cabin, bottom left: a pixel picture (it names the row) and a round-ended bar (ui/pixel_hud.gd `log_bar`), each state with its own
+## little effect (bar_fx.gd). Under 30 the bar frosts and a word beside it says how it is, coloured by its state; the rest of the time it is quiet. Arrows by the cabin's word: which way its warmth heads. The keeper's own warmth (`n.body`) has no bar (Kevin, 2026-12-21):
 ## the notes in fire.gd and the view turning blue (film.gd) tell it.
 
 const ROWS := [
@@ -12,6 +11,7 @@ const ROWS := [
 		[Color("#BFE0F7"), Color("#D6E8F6"), Color("#EFE0C4"), Color("#FFD9A0"), Color("#FFC983")]],
 ]
 const FROST := PixelHud.FROST
+const BAR := 92   ## art pixels
 
 var _rows := {}
 var _shown := {}
@@ -29,7 +29,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build()
-	PixelHud.backing(self)
 
 
 func _build() -> void:
@@ -50,25 +49,18 @@ func _build() -> void:
 		row.add_child(cell)
 		var icon := PixelHud.cell(r[1], 17)
 		cell.add_child(icon)
-		var col := PixelHud.column(0)
-		col.custom_minimum_size.x = 76 * PixelUi.text_px()
-		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(col)
-		var top := PixelHud.row(4)
-		col.add_child(top)
-		top.add_child(Control.new())   # only its gap: the word starts where the trough does
-		var word := PixelHud.text("")
-		word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(word)
+		var track := Control.new()
+		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		track.custom_minimum_size = Vector2(BAR, 13) * p
+		track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(track)
 		var trend := Control.new()
 		trend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		trend.custom_minimum_size = Vector2(15, 7) * p
 		trend.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		top.add_child(trend)
-		var track := Control.new()
-		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		track.custom_minimum_size = Vector2(0, 13 * p)
-		col.add_child(track)
+		row.add_child(trend)
+		var word := PixelHud.text("")
+		row.add_child(word)
 		var d := {"icon": icon, "word": word, "track": track, "color": r[2], "v": 0.0, "state": 0}
 		trend.draw.connect(func(): _draw_trend(trend, r[0]))
 		d["trend"] = trend
@@ -84,7 +76,7 @@ func _process(dt: float) -> void:
 		_build()
 	reset_size()
 	var p := PixelUi.px()
-	position = Vector2(6 * p, floorf((PixelHud.area(self).y - size.y) / p) * p - 6 * p)
+	position = Vector2((PixelHud.MARGIN - 1) * p, floorf((PixelHud.area(self).y - size.y) / p) * p - (PixelHud.MARGIN - 2) * p)
 	var n: Dictionary = GameState.n
 	visible = not n.is_empty()
 	if not visible:
@@ -101,7 +93,8 @@ func _process(dt: float) -> void:
 
 ## Which way the cabin's warmth is heading: a pixel arrow, two when it falls fast.
 func _draw_trend(ci: Control, meter: String) -> void:
-	if meter != "cabin" or absf(rate) <= 0.06:
+	ci.visible = meter == "cabin" and absf(rate) > 0.06
+	if not ci.visible:
 		return
 	var p := PixelUi.px()
 	var up := rate > 0.0
@@ -122,6 +115,7 @@ func _paint(r: Array, v: float, low: bool, dt: float) -> void:
 	_shown[k] = lerpf(_shown[k], v, minf(1.0, dt * 6.0))
 	row.word.text = HudTop.word(v, r[3])
 	row.word.color = r[4][BarFx.state(v)]
+	row.word.visible = low
 	row.color = FROST if low else r[2]
 	row.v = _shown[k] / 100.0
 	row.state = BarFx.state(v)

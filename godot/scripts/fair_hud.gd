@@ -4,6 +4,7 @@ extends CanvasLayer
 ## a line in large letters at the top (the game's score and clock), and the card at the end of a round.
 
 var _root: Control
+var _air: Control   ## the keys, straight on the scene under a dark edge (PixelHud.rimmed)
 var _keys: HBoxContainer
 var _top: Control
 var _tex: Texture2D
@@ -27,8 +28,11 @@ func _ready() -> void:
 	_top.draw.connect(func(): if _tex: _top.draw_texture(_tex, Vector2.ZERO))
 	_root.add_child(_top)
 	_keys = PixelHud.row(9)
-	_root.add_child(_keys)
-	PixelHud.backing(_keys)
+	_air = Control.new()
+	_air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_air.theme = _root.theme
+	PixelHud.rimmed(self).add_child(_air)
+	_air.add_child(_keys)
 
 
 ## `keys`: [["E", "get off"], ...].
@@ -112,10 +116,12 @@ func has_card() -> bool:
 
 func _process(_dt: float) -> void:
 	_root.visible = _on and not GameState.ui_open
+	_air.visible = _root.visible
 	if not _root.visible:
 		return
 	var p := PixelUi.px()
 	PixelHud.fill(_root)
+	PixelHud.fill(_air)
 	var vp := (PixelHud.area(_root) / p).floor()
 	if _k != PixelHud.sizes():
 		_k = PixelHud.sizes()

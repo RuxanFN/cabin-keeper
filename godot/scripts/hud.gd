@@ -8,6 +8,7 @@ var _prompt_text := ""
 var _note: PixelHud.Words
 var _note_t := 0.0
 var _board: Control   ## all of the HUD, at the size the settings say (PixelHud.fill); the menus are beside it
+var _dusk: Array[ColorRect] = []
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
 var ui_off := false
 var drive_fp := false   ## driving in first person: no HUD but a prompt the keeper must act on
@@ -31,14 +32,27 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = load("res://ui/theme.tres")
 	add_child(root)
+	for foot in [false, true]:   # a little dusk behind the corners when the scene is bright
+		var dusk := ColorRect.new()
+		dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dusk.anchor_right = 1.0
+		dusk.anchor_top = 0.74 if foot else 0.0
+		dusk.anchor_bottom = 1.0 if foot else 0.26
+		dusk.material = ShaderMaterial.new()
+		dusk.material.shader = preload("res://shaders/hud_dusk.gdshader")
+		dusk.material.set_shader_parameter("foot", foot)
+		root.add_child(dusk)
+		_dusk.append(dusk)
 	_board = Control.new()
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_board)
+	_board.theme = root.theme   # the group between them hands no theme down
+	PixelHud.rimmed(root).add_child(_board)
 	_parts = Control.new()
 	_parts.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(_parts)
-	_parts.add_child(HudTop.new())   # night, weather, coins, guests (`.hud .clock`)
+	_parts.add_child(HudTop.new())   # time, night, weather (`.hud .clock`)
+	_parts.add_child(HudPurse.new())   # coins, guests
 	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
 	for c in _foot:
 		_parts.add_child(c)
@@ -53,7 +67,6 @@ func _ready() -> void:
 	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(_prompt)
-	PixelHud.backing(_prompt)
 	_note = PixelHud.text("")
 	_board.add_child(_note)
 	pause_menu = PauseMenu.new()
@@ -78,9 +91,12 @@ func _ready() -> void:
 func _cover() -> void:
 	var menu: bool = pause_menu.visible or GameState.ui_open and not GameState.n.get("convoOn", false) and not GameState.n.get("nbOpen", false)
 	_parts.visible = not menu
+	for d in _dusk:
+		d.visible = _parts.visible and _parts.modulate.a > 0.0
+		d.modulate.a = _parts.modulate.a
 
 
-## 1.0 `#prompt`: something you can use shows its key and a little mouse with the left button lit, the action in pixel caps and a small line
+## 1.0 `#prompt`: something you can use shows its key and the action, with a small line
 ## under it; something you cannot use yet is one dim line saying why. Usables hand over "E: verb (detail)" or a plain reason.
 ## "Hold E: verb" is a job you hold the button for. `click`: the left button does it too (not in the driver's seat).
 func show_prompt(text: String, click := true) -> void:
@@ -116,11 +132,9 @@ func show_prompt(text: String, click := true) -> void:
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
 	_prompt.add_child(PixelHud.key(say[0]))
-	if click and say[0] == "E" and not Keys.pad:
-		_prompt.add_child(PixelHud.picture("mouse"))
 	var act := PixelHud.column(4)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	act.add_child(PixelHud.text(verb.to_upper()))
+	act.add_child(PixelHud.text(verb.left(1).to_upper() + verb.substr(1)))
 	if sub != "":
 		act.add_child(PixelHud.text(sub, Color("#F3E3CC")))
 	if text == "Hold E: dig" and bar:
@@ -168,9 +182,9 @@ func _process(dt: float) -> void:
 	PixelHud.fill(_board)
 	var vp := _board.size
 	_prompt.reset_size()
-	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 12) * p
+	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 14) * p
 	_note.reset_size()
-	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 34) * p
+	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 40) * p
 	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp or sledding else 1.0, dt / 0.35)   # `.hud` fades over .35s
 	var k := dt / 0.35
 	var fire := get_tree().get_first_node_in_group("fire") as Fire   # none on the road or in town

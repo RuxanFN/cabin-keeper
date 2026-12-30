@@ -39,14 +39,21 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	for u in UpgradesData.UPGRADES:
 		if not ResourceLoader.exists("res://assets/px/%s.png" % UpgradeBoard.icon_of(u.id)):
 			return "the shop has no icon for %s" % u.id
-	for s in [[1280, 720, 2], [1280, 800, 2], [1920, 1080, 2], [2560, 1440, 3], [3440, 1440, 3], [3840, 2160, 4], [800, 600, 2]]:
+	for s in [[1280, 720, 2], [1280, 800, 2], [1920, 1080, 3], [2560, 1440, 4], [3440, 1440, 4], [3840, 2160, 6], [800, 600, 2]]:
 		if PixelUi.step_for(Vector2i(s[0], s[1])) != s[2]:
 			return "the UI's pixel is %d at %dx%d, not %d" % [PixelUi.step_for(Vector2i(s[0], s[1])), s[0], s[1], s[2]]
+	var words: Array = [Visitors.supply_row(board), DecorScreen.shop_row(board)]
 	for u in UpgradesData.UPGRADES:   # one line each, beside its picture and price
-		for t in [u.name, u.desc]:
-			var wide := PixelUi.pixel_font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			if wide > 200.0:
-				return "the shop's '%s' is %d art pixels wide: it wraps" % [t, wide]
+		words.append(board._row(u))
+	for r: ShopRow in words:
+		var room := ShopRow.WORDS - maxf(0.0, ShopRow.wide(r.word) + 14.0 - ShopRow.PILL.x)
+		var over := [r.title, r.says].filter(func(t): return ShopRow.wide(t) > room)
+		r.free()
+		if over:
+			return "the shop's '%s' is %d art pixels wide, over its price" % [over[0], ShopRow.wide(over[0])]
+	for t in UpgradeBoard.TABS:
+		if not ResourceLoader.exists("res://assets/px/%s.png" % UpgradeBoard.TABS[t]) or (t != UpgradeBoard.SUPPLIES and t not in UpgradesData.cats()):
+			return "the shop's %s tab has no picture or nothing to sell" % t
 	g.up = {}
 	g.sale = null
 	g.coins = 0
@@ -125,13 +132,57 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	board.open()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var rows := board._list.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("id"))
-	if not GameState.ui_open or rows.size() != COUNT:   # the Supplies (PR 14) and Decorate (PR 19) rows have no id
-		return "the board showed %d buy buttons (ui_open %s)" % [rows.size(), GameState.ui_open]
-	var affordable := rows.filter(func(b): return not b.disabled and b.has_meta("id")).size()   # not the Decorate row
+	var seen := {}
+	var affordable := 0
+	if not GameState.ui_open:
+		return "the open board did not take the keeper's hands"
+	for t in UpgradeBoard.TABS:   # by the keys, all the way round
+		board.show_tab(t)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var rows := board._list.get_children()
+		if rows.is_empty() or board._picked_row() == null:
+			return "the shop's %s tab is empty or has nothing picked" % t
+		for r: ShopRow in rows:
+			if r.id != "":   # the crate and Decorate are no upgrades
+				seen[r.id] = true
+				affordable += 0 if r.disabled else 1
+	if seen.size() != COUNT:
+		return "the board showed %d upgrades" % seen.size()
 	var expect := UpgradesData.UPGRADES.filter(func(u): return not UpgradesData.locked(u) and u.cost <= 100).size()
 	if affordable != expect:
 		return "the board offers %d upgrades for 100 coins, not %d" % [affordable, expect]
+	board.show_tab("Comfort")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for key in [KEY_RIGHT, KEY_LEFT, KEY_E]:   # over a tab and back, then E buys what is picked
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = true
+		board._input(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if key == KEY_RIGHT and board.tab != "Kitchen":
+			return "the right arrow went to %s, not Kitchen" % board.tab
+	if board.tab != "Comfort" or not GameState.has_up("insul") or int(g.coins) != 70:
+		return "E on Moss insulation left %d coins on %s" % [g.coins, board.tab]
+	var root := get_tree().root
+	var keep := [root.size, GameState.settings.get("text", 0)]
+	var bad := ""
+	for win in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(3440, 1440), Vector2i(3840, 2160), Vector2i(800, 600)]:   # whole on the screen at every text size
+		root.size = win
+		for t in [0, 1, 2]:
+			GameState.settings["text"] = t
+			board._place()
+			var r := Rect2(board._page.position, board._page.size * board._page.scale)
+			if not Rect2(Vector2.ZERO, win).encloses(r) or board._faded.size.y < 90.0:
+				bad = "the shop does not fit %s at text size %d (%s, list %d high)" % [win, t, r, board._faded.size.y]
+	root.size = keep[0]
+	GameState.settings["text"] = keep[1]
+	PixelUi.refresh()
+	if bad != "":
+		return bad
 	board.close()
 	if GameState.ui_open:
 		return "closing the board left the panel flag on"

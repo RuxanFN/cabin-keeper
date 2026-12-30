@@ -43,9 +43,8 @@ func run() -> void:
 		GameState.g.crates = 1
 		GameState.g.crateOrder = 1
 		var board: UpgradeBoard = get_tree().root.find_children("*", "UpgradeBoard", true, false)[0]
+		board.show_tab(UpgradeBoard.SUPPLIES)
 		board.open()
-		await get_tree().process_frame
-		board._scroll.scroll_vertical = 100000
 		await get_tree().create_timer(0.5).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join("supply_row.png"))

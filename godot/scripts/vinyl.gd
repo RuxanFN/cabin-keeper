@@ -373,13 +373,13 @@ func _hint() -> void:
 		_ui.layer = 3
 		add_child(_ui)
 	if _name_box:
-		_name_box.queue_free()
+		_name_box.get_parent().queue_free()   # with its dark edge
 		_name_box = null
 	if now == "":
 		return
 	var p := PixelUi.px()
 	_name_box = PixelHud.column(4)
-	_name_box.add_child(PixelHud.text(String(say[0]).to_upper(), PixelUi.GOLD))
+	_name_box.add_child(PixelHud.text(String(say[0]), PixelUi.GOLD))
 	var keys := PixelHud.row(6)
 	for pr in say[1]:
 		var pair := PixelHud.row(2)
@@ -389,8 +389,9 @@ func _hint() -> void:
 	_name_box.add_child(keys)
 	for c in _name_box.get_children():
 		c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	PixelHud.backing(_name_box)
-	_ui.add_child(_name_box)
+	var edge := PixelHud.rimmed(_ui)
+	edge.material.set_shader_parameter("art", float(p))
+	edge.add_child(_name_box)
 	_name_box.reset_size()
 	var vp := get_viewport().get_visible_rect().size
 	_name_box.position = (Vector2((vp.x - _name_box.size.x) / 2.0, vp.y - _name_box.size.y - 14 * p) / p).floor() * p

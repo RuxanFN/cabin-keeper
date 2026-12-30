@@ -1,7 +1,7 @@
 class_name SettingsPanel
 extends VBoxContainer
-## The settings, shared by the title and the pause menu: what goes inside the panel under "Settings" (ui/pixel_ui.gd). Four
-## tabs (Audio, Graphics, Controls, Keys), sliders with a log-slice knob, switches, the key list, "Replay tutorial" and Back.
+## The settings, shared by the title and the pause menu: what goes inside the panel under "Settings" (ui/pixel_ui.gd). Five
+## tabs (Audio, Display, Graphics, Controls, Keys), sliders with a log-slice knob, switches, the key list, "Replay tutorial" and Back.
 ## Values read and write `GameState.settings`, saved when the panel closes. Text size is 2.0's own (`PixelUi.TEXT_SIZES`).
 
 signal back
@@ -13,10 +13,12 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"menu_vol": ["Menu sounds", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "stick": ["Stick speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
-	"hud": ["HUD size", 0.75, 1.5, 0.05, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
+	"hud": ["HUD size", 1.0, 2.0, 0.5, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["graphics", "Graphics", ["#text", "hud", "#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#text", "hud", "#full", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob", "#keeper"]],
+	["graphics", "Graphics", ["gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "snow"]],
+	["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["W", "forward"], ["A", "left"], ["S", "back"], ["D", "right"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -81,7 +83,6 @@ func _process(_dt: float) -> void:
 
 func _build_tabs() -> void:
 	var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	for t in TABS:
@@ -132,11 +133,11 @@ func _build_pane(t: Array) -> void:
 			"#helper":
 				pane.add_child(_toggle_row("Biscuit's tips", func(): return GameState.settings.get("helper", true), func(on): GameState.settings["helper"] = on))
 			"#keeper":
-				pane.add_child(_toggle_row("Keeper", func(): return GameState.g.get("keeper", "f") == "m", func(on): GameState.g["keeper"] = "m" if on else "f"))
+				pane.add_child(_keeper_row())
 			_:
 				pane.add_child(_slider_row(key))
 				if key == "q_tex":   # SmallTextures: maps already loaded keep their size
-					pane.add_child(PixelUi.label("Textures change after a restart", "PxText", HORIZONTAL_ALIGNMENT_CENTER))
+					pane.add_child(PixelUi.label("  Textures change after a restart", "PxBody"))
 	if t[0] == "keys":
 		var reset := MenuBtn.quiet("Reset keys")
 		reset.pressed.connect(Keys.reset_binds)
@@ -233,12 +234,13 @@ class KeyPick extends PixelUi.KeyCap:
 func _row(label: String, ctl: Control, out: Label = null) -> Control:
 	var holder := MarginContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var r := PixelUi.fit(HBoxContainer.new(), Vector2(0, 16), 6) as HBoxContainer
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.add_child(r)
 	r.add_child(PixelUi.gap(0))   # keeps the name off the strip's edge
-	r.add_child(PixelUi.fit(PixelUi.label(label, "PxText"), Vector2(LABEL_W, 0), -1, true))
+	var name_ := PixelUi.fit(PixelUi.label(label, "PxText"), Vector2(LABEL_W, 0), -1, true) as Control
+	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(name_)
 	var cell := PixelUi.fit(HBoxContainer.new(), Vector2(CTL_W, 0)) as HBoxContainer
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ctl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -266,6 +268,18 @@ func _text_row() -> Control:
 	var row := _row("Text size", b)
 	PixelUi.fit(row.get_child(0), Vector2(0, 22), 6)   # room for the plank on the picked strip
 	return row
+
+
+## Who keeps the inn: a button that says which of the two, and swaps them.
+func _keeper_row() -> Control:
+	var b := BuyBtn.new()
+	var show := func(): b.text = "Grandson" if GameState.g.get("keeper", "f") == "m" else "Granddaughter"
+	show.call()
+	b.pressed.connect(func():
+		GameState.g["keeper"] = "f" if GameState.g.get("keeper", "f") == "m" else "m"
+		Sfx.play("ui_wood")
+		show.call())
+	return _row("You play as", b)
 
 
 func _slider_row(key: String) -> Control:
@@ -332,14 +346,14 @@ func _paint(key: String) -> void:
 	var def := _def(key)
 	var v: float = _sliders[key].value
 	if def[4] == "item":
-		_outputs[key].text = Quality.ITEMS[key][1][roundi(v)].to_upper()
+		_outputs[key].text = Quality.ITEMS[key][1][roundi(v)]
 		return
 	if def[4] == "q":
-		_outputs[key].text = "CUSTOM" if Quality.custom() else Quality.NAMES[roundi(v)].to_upper()
+		_outputs[key].text = "Custom" if Quality.custom() else Quality.NAMES[roundi(v)]
 		return
 	if def[4] == "fps":
 		var f: int = Quality.FPS[roundi(v)]
-		_outputs[key].text = "OFF" if f == 0 else str(f)
+		_outputs[key].text = "Off" if f == 0 else str(f)
 		return
 	_outputs[key].text = ("%d°" % int(v)) if def[4] == "deg" else ("%d%%" % roundi(v * 100.0))
 

@@ -4,7 +4,7 @@ extends Node
 ## and scrolls a long one, its stars all stamped and its coins counted up; the picked reply is the lit row; the art they draw exists. Called by main.gd; run() returns "" or
 ## why it failed, and puts the window, text size, mouse and open-UI flag back as it found them.
 
-const ART := ["star", "star_half", "slip", "letter", "glass", "glass_btn", "glass_btn_lit", "glass_btn_down", "glass_btn_off", "glass_card", "glass_pop", "glass_field", "glass_bar", "snow_line", "point_e", "point_se", "bubble", "bubble_tail", "bubble_cross", "bubble_tail_cross", "cursor", "cursor_hand"]
+const ART := ["star", "star_half", "slip", "letter", "glass", "glass_btn", "glass_btn_lit", "glass_btn_down", "glass_btn_off", "glass_card", "glass_pop", "glass_field", "glass_bar", "point_e", "point_se", "bubble", "bubble_tail", "bubble_cross", "bubble_tail_cross", "cursor", "cursor_hand"]
 
 
 func run(host: Node, _player: Node3D, inn: Node3D) -> String:
@@ -45,11 +45,12 @@ func _placed(what: String, c: Control, t: int) -> String:
 static func tally(guests: int) -> Dictionary:
 	var rows := []
 	for i in guests:
-		rows.append({"who": "Guest %d" % i, "sub": "hearty stew · warm by the fire", "stars": "****+", "tip": 5 + i, "dish": "stew"})
-	return {"night": 4, "tier": "A cozy little inn", "empty": false, "earned": 38, "coins": 162, "rows": rows,
-		"story": {"note": "A folded page of music on the mantel.", "gift": "An accordion", "effect": "guests linger warmer"},
-		"letter": "Wren", "news": [["Guest book", "\"Best stew on the pass.\""], ["Cat", "The cat slept on a coat all night."]],
-		"forecast": "Heavy snow after dark."}
+		rows.append({"who": "Guest %d" % i, "quote": "Good soup, good fire. I slept well.", "bad": "", "stars": "****+", "tip": 5 + i, "dish": "stew"})
+	return {"night": 4, "empty": false, "earned": 38, "coins": 162, "rows": rows,
+		"story": {"note": "A folded page of music on the mantel.", "gift": "An accordion", "effect": "guests linger warmer"} if guests > 2 else {},
+		"letter": "Wren", "news": [["Cat", "The cat slept on a coat all night."]] if guests > 2 else [],
+		"extras": [{"art": "flame", "who": "Bonus", "sub": "The fire never burned low", "tip": 10}],
+		"rank": {"name": "The talk of the valley", "share": 0.6, "left": "Feed 4 more guests to get there"}, "plan": {"event": "blizzard", "challenge": "pets"}}
 
 
 func _run(host: Node) -> String:
@@ -190,14 +191,14 @@ func _ledger(m: MorningScreen, t: int) -> String:
 	var why := _placed("the ledger", sheet, t)
 	if why != "":
 		return why
-	if m._scroll.custom_minimum_size.y < m._both.get_combined_minimum_size().y - 1.0:
+	if t == 0 and m._scroll.custom_minimum_size.y < m._both.get_combined_minimum_size().y - 1.0:   # larger text may scroll at 720p
 		return "a short night's ledger scrolls at text %d (%s of %s)" % [t, m._scroll.custom_minimum_size.y, m._both.get_combined_minimum_size().y]
 	await get_tree().create_timer(0.35 + 0.09 * m._stars.size() + 1.2).timeout
 	if m._stars.size() != 10 or m._stars.any(func(s): return s.modulate.a < 1.0 or s.scale != Vector2.ONE):
 		return "the ledger's stars were not all stamped in (%d)" % m._stars.size()
-	if m._left.find_children("*", "Label", true, false).filter(func(l): return l.text in ["+38", "162"]).size() != 2:
-		return "the ledger's coins did not count up to +38 and 162"
-	if m.buttons.size() != 2 or m.buttons[0].text != "Light the fire for night 5":
+	if sheet.find_children("*", "Control", true, false).filter(func(l): return l.get("text") == "+38").size() != 1:
+		return "the ledger's coins did not count up to +38"
+	if m.buttons.size() != 2 or m.buttons[0].text != "Start night 5":
 		return "the ledger's buttons are %s" % [m.buttons.map(func(b): return b.text)]
 	m.show_tally(tally(14))
 	await _frames()
