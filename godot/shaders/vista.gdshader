@@ -11,6 +11,7 @@ global uniform vec2 ck_fog_drive;
 #include "clay_detail.gdshaderinc"
 #include "clay_snow.gdshaderinc"   // the snow on the clay you can walk up to (the village's cliffs, banks and bowl)
 #include "low_sun.gdshaderinc"
+#include "air.gdshaderinc"
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
@@ -58,9 +59,9 @@ void vertex() {
 	to_world = MODEL_NORMAL_MATRIX;
 }
 
-// the same from the late afternoon on: the valley's floor loses the sun before the peaks do
+// 1 from the late afternoon until morning: the valley's floor loses the sun before the peaks do
 float late_sun() {
-	return smoothstep(-0.03, 0.03, ck_alpen.y) * (1.0 - smoothstep(0.42, 0.62, ck_alpen.y));
+	return 1.0 - smoothstep(0.42, 0.62, ck_alpen.y);
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -198,8 +199,7 @@ void fragment() {
 		// close by it is the ground you stand on: the one snow, and the ground's own fog
 		float here = painted || clay > 0.0 ? 0.0 : 1.0 - smoothstep(mapped ? 120.0 : 450.0, mapped ? 320.0 : 900.0, length(VERTEX));
 		if (here > 0.0) {
-			float kk = ck_fog.a * ck_fog_drive.x * length(VERTEX);
-			FOG = mix(FOG, vec4(fogc, 1.0 - exp(-kk * kk)), here * (1.0 - smoothstep(120.0, 320.0, length(VERTEX))));
+			FOG = mix(FOG, fair_air(wp, -VERTEX.z), here * (1.0 - smoothstep(120.0, 320.0, length(VERTEX))));
 			vec3 c = SNOW;
 			vec3 wn = sn;
 			float r = 1.0;
@@ -283,6 +283,7 @@ void fragment() {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float shade = ATTENUATION;
+	vec3 sun = LIGHT_COLOR;
 	float sw = clamp((ALBEDO.b - 0.45) / 0.35, 0.0, 1.0);   // massif: 0 rock, 1 snow
 	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
 	float day = massif > 0.0 ? smoothstep(0.1, 0.4, ck_alpen.y) : 0.0;
@@ -294,10 +295,16 @@ void light() {
 	}
 	if (massif > 0.0) {   // the far range's shadow climbs them as the sun goes down: warm tops over cold blue feet
 		k *= ridge_shadow(wp.y / massif_h);
-		if (!mapped && clay == 0.0) shade *= mix(1.0, 0.3, late_sun());   // the near hills and their pines stand in the valley, like its cliffs: warm beside the shaded waterfall mountain
+		if (!mapped && clay == 0.0) {   // the near hills and their pines stand in the valley, like its cliffs. In its shade the sky lights them, from all round and blue as the snow in front of them: the last of the sun made that snow brown (Kevin, 2026-12-29)
+			float late = late_sun();
+			float dusk = late * (1.0 - smoothstep(0.12, 0.35, ck_alpen.y));
+			shade *= mix(1.0, mix(0.4, 0.8, smoothstep(0.02, -0.1, ck_alpen.y)), late);
+			sun = mix(sun, vec3(dot(sun, vec3(0.3, 0.59, 0.11))) * vec3(0.50, 0.78, 1.55), 0.9 * dusk);
+			nl = mix(nl, max(nl, 0.6), dusk);   // by night too: with the moon behind them their snow was black over a moonlit field
+		}
 	}
 	float dim = massif > 0.0 ? 1.0 - 0.15 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
-	DIFFUSE_LIGHT += mix(LIGHT_COLOR * shade * k * tint * dim / PI, snow_light(nl, shade, LIGHT_COLOR), v_snow);
+	DIFFUSE_LIGHT += mix(sun * shade * k * tint * dim / PI, snow_light(nl, shade, sun), v_snow);
 	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks
 		float sh = pow(clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0), 6.0) * smoothstep(0.1, 0.5, nl);
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.08;
