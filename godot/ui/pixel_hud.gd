@@ -198,10 +198,11 @@ static func rim(ci: CanvasItem, at: Vector2, s: String, size: int, tp: float, wi
 
 
 ## Everything put under the group this adds to `parent` gets a thin dark edge and a soft shade behind it (shaders/hud_rim.gdshader).
-static func rimmed(parent: Node) -> CanvasGroup:
+## `margin`: screen pixels past the blocks' own rects that still show; what is drawn further out is cut off.
+static func rimmed(parent: Node, margin := 48.0) -> CanvasGroup:
 	var g := CanvasGroup.new()
-	g.fit_margin = 48.0
-	g.clear_margin = 48.0
+	g.fit_margin = margin
+	g.clear_margin = margin
 	g.use_mipmaps = true
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/hud_rim.gdshader")

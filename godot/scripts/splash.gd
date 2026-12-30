@@ -74,8 +74,8 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
-	_kinds = load(WARM).get_meta("kinds")
-	Boot.kinds = load(GAME).get_meta("kinds") if ResourceLoader.exists(GAME) and not _fast else []
+	_kinds = kinds_in(WARM)
+	Boot.kinds = kinds_in(GAME) if not _fast else []
 	ResourceLoader.load_threaded_request(TITLE)
 	if Boot.curtain and ResourceLoader.exists(SOLID.BAKED):
 		ResourceLoader.load_threaded_request(SOLID.BAKED)
@@ -330,6 +330,12 @@ func _music_in() -> void:
 	create_tween().tween_property(m, "volume_db", to, 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
+## The kinds of material kept in a file; none if it does not load (it names a shader that is gone): that costs a stutter, not the launch.
+static func kinds_in(path: String) -> Array:
+	var r: Resource = load(path) if ResourceLoader.exists(path) else null
+	return r.get_meta("kinds") if r else []
+
+
 ## Godot compiles a shader for every new mix of material settings, 0.1 s each, and most of the title's materials are made in code as
 ## it is built. So its mixes are kept in a file, made up behind the Godot screen instead. Run this again when the title gets new kinds
 ## of material: a missing one only costs a short stutter. `but`: kinds to leave out.
@@ -383,6 +389,9 @@ static func list_materials(root: Node, path: String, but: Array = []) -> void:
 func _done() -> void:
 	if "--check" in _args and is_instance_valid(_title) and (Boot.frame < 0 or _title.far > 0.0 or not _title._ui.visible):
 		push_error("CHECK FAILED: the splash showed no frames, or left the title's camera or menu behind")
+		get_tree().quit(1)
+	if "--check" in _args and (_kinds.is_empty() or kinds_in(GAME).is_empty()):
+		push_error("CHECK FAILED: a list of materials names a shader that is gone: run `-- --list-materials` again")
 		get_tree().quit(1)
 	if "--list-materials" in _args:
 		list_materials(_title, WARM)

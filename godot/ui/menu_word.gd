@@ -7,7 +7,7 @@ const PLANK := 180          ## the length of the light: room for the longest wor
 const LETTERS := 17         ## double height with its dark edge
 const NOTE := 14            ## the line under Continue
 
-var note := ""              ## Continue's run, always under it: NIGHT n, a coin, the coins
+var note := ""              ## Continue's run, always under it: Night n, a coin, the coins
 var coins := 0
 var _words := {}            ## the lettering, plain and gold: kept, for a drawn texture let go of turns white
 var _of := ""               ## what `_words` spells, at which size
@@ -37,7 +37,8 @@ static func rest(h: int) -> int:
 
 
 static func screen() -> Vector2i:
-	return (Engine.get_main_loop() as SceneTree).root.size / PixelUi.px()
+	var win := (Engine.get_main_loop() as SceneTree).root.size
+	return win / PixelUi.title_step(win)
 
 
 func fit() -> void:
@@ -63,7 +64,7 @@ func _draw() -> void:
 		_run(Vector2(mid.x, row + NOTE - 4))
 
 
-## "NIGHT n", a coin, the coins: centred on `at.x`, standing on `at.y`.
+## "Night n", a coin, the coins: centred on `at.x`, standing on `at.y`.
 func _run(at: Vector2) -> void:
 	var p := PixelUi.px()
 	var coin := PixelUi.icon("coin_small")

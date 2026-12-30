@@ -105,10 +105,19 @@ static var _art := {}
 static var _fixed := {}   ## box_at's, kept whatever the window does
 
 
-## Screen pixels per art pixel: 2 at 720p and on Steam Deck, 3 at 1080p, 4 at 1440p, 6 at 4K. Every menu fits in 640x360 art pixels. Words,
+## Screen pixels per art pixel: 2 at 720p and on Steam Deck, 3 at 1080p and 1440p, 5 at 4K. Every menu fits in 640x360 art pixels, and has air round it on a big screen. Words,
 ## pictures and boxes all share it, so no two pixels on a page differ in size (with larger text only the words' grow).
 static func step_for(size: Vector2i) -> int:
-	return maxi(2, mini(size.x / 640, size.y / 360))
+	return maxi(2, roundi(minf(size.x / 768.0, size.y / 432.0)))
+
+
+## The title's logo and menu, smaller: 2 up to 1080p, 3 at 1440p, 4 at 4K. They are laid out at `px()` and drawn `title_zoom()` times as large.
+static func title_step(size: Vector2i) -> int:
+	return maxi(2, mini(size.x / 850, size.y / 480))
+
+
+static func title_zoom() -> float:
+	return float(title_step((Engine.get_main_loop() as SceneTree).root.size)) / px()
 
 
 static var window: Window   ## the window the UI is drawn in, if not the main one (curtain_show.gd)
@@ -125,6 +134,29 @@ static func _text_k() -> float:
 ## Screen pixels per pixel of the words: `px()`, a step or so more with larger text.
 static func text_px() -> int:
 	return roundi(px() * _text_k())
+
+
+## A button that opens a list to pick from.
+static func drop_down() -> OptionButton:
+	var b := OptionButton.new()
+	b.theme_type_variation = "PlankSmall"
+	b.add_theme_icon_override("arrow", ImageTexture.new())   # Godot's is off the art grid
+	b.draw.connect(func():
+		var p := px()
+		var at := Vector2(floorf(b.size.x / p) - 14.0, floorf(b.size.y / p / 2.0) - 2.0)
+		for i in 4:
+			b.draw_rect(Rect2((at + Vector2(i, i)) * p, Vector2(7 - 2 * i, 1) * p), GOLD_HI if b.has_focus() else TEXT))
+	wire(b)
+	var pop := b.get_popup()
+	pop.about_to_popup.connect(func():   # each time: the letters follow the window's size
+		pop.theme = theme()
+		pop.add_theme_stylebox_override("panel", theme().get_stylebox("panel", "PxPop"))
+		pop.add_theme_stylebox_override("hover", theme().get_stylebox("panel", "PxRowOn"))
+		pop.add_theme_font_override("font", pixel_font())
+		pop.add_theme_font_size_override("font_size", theme().get_font_size("font_size", "PxReply"))
+		pop.add_theme_color_override("font_color", TEXT)
+		pop.add_theme_color_override("font_hover_color", GOLD_HI))
+	return b
 
 
 static func page_px() -> int:

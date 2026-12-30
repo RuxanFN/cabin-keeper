@@ -30,7 +30,8 @@ func go(v, secs: float) -> void:
 func run(host: Node) -> String:
 	host.add_child(self)
 	var win := get_window().size
-	get_window().size = Vector2i(1280, 720)   # a headless run's window is 64x64
+	if win.x < 640:
+		get_window().size = Vector2i(1280, 720)   # a headless run's window is 64x64
 	h = HelperList.new()
 	host.add_child(h)
 	var why := await _run()

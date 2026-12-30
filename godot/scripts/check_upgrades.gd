@@ -39,9 +39,17 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	for u in UpgradesData.UPGRADES:
 		if not ResourceLoader.exists("res://assets/px/%s.png" % UpgradeBoard.icon_of(u.id)):
 			return "the shop has no icon for %s" % u.id
-	for s in [[1280, 720, 2], [1280, 800, 2], [1920, 1080, 3], [2560, 1440, 4], [3440, 1440, 4], [3840, 2160, 6], [800, 600, 2]]:
+	for s in [[1280, 720, 2], [1280, 800, 2], [1920, 1080, 3], [2560, 1440, 3], [2560, 1369, 3], [3440, 1440, 3], [3840, 2160, 5], [800, 600, 2]]:
 		if PixelUi.step_for(Vector2i(s[0], s[1])) != s[2]:
 			return "the UI's pixel is %d at %dx%d, not %d" % [PixelUi.step_for(Vector2i(s[0], s[1])), s[0], s[1], s[2]]
+	var big := Vector2i(2560, 1440)   # the resolution setting
+	if Quality.sizes(big, true)[-1] != big or Vector2i(1920, 1080) not in Quality.sizes(big, false) or Quality.sizes(Vector2i(1280, 800), false).size() < 2:
+		return "the resolutions of a 1440p screen are %s, and %s in a window" % [Quality.sizes(big, true), Quality.sizes(big, false)]
+	for s in [[Vector2i(1920, 1080), 0.75], [Vector2i.ZERO, 1.0], [Vector2i(3840, 2160), 1.0]]:   # picked on this screen, never picked, picked on a bigger one
+		if not is_equal_approx(Quality.full_scale({"full": true, "res": s[0]}, big), s[1]) or Quality.full_scale({"full": false, "res": s[0]}, big) != 1.0:
+			return "fullscreen at %s draws the world at %s of the screen, not %s" % [s[0], Quality.full_scale({"full": true, "res": s[0]}, big), s[1]]
+	if not is_equal_approx(Quality.full_scale({"full": true, "res": Vector2i(1920, 1080)}, Vector2i(3440, 1440)), 0.75):
+		return "1080p on a very wide screen is not drawn 1080 high"
 	var words: Array = [Visitors.supply_row(board), DecorScreen.shop_row(board)]
 	for u in UpgradesData.UPGRADES:   # one line each, beside its picture and price
 		words.append(board._row(u))
