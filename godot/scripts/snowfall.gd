@@ -146,11 +146,12 @@ var _squall_in := 8.0   ## s until a blizzard's next squall, or until this one i
 
 ## A blizzard blows in squalls: 24 to 42 s you can see a little, then 4 to 6 s of whiteout.
 func _squall_step(dt: float, blizzard: bool) -> void:
+	var story: Node = get_tree().get_first_node_in_group("story_nights")   # not by its class: the title snows too, and would compile most of the game
 	_squall_in -= dt
 	if not blizzard:
 		_squalling = false
 		_squall_in = 8.0
-	elif StoryNights.watching():   # Wren's light has to be seen from the window
+	elif story and story.watching():   # Wren's light has to be seen from the window
 		_squalling = false
 		_squall_in = maxf(_squall_in, 8.0)
 	elif _squall_in <= 0.0:

@@ -117,14 +117,14 @@ func _process(dt: float) -> void:
 
 
 ## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in, then
-## the game's once the models are read. Those hold the title up by 3 to 4 s but spare the loading screen 5 to 6. Tried and no better: on
+## the game's once the models are read. Those hold the title up by 3 to 4 s but spare the loading screen 5 to 6 (a key skips them). Tried and no better: on
 ## a worker here (4 s), under the splash's film (no time left there), on a worker at the menu (it stuttered, 105 ms a frame).
 func _wait() -> void:
 	if _kinds:
 		Boot.make_up(_kinds.pop_back())
 	elif Boot.kinds and LIBS.all(func(l): return ResourceLoader.load_threaded_get_status("res://assets/models/" + l) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 		Boot.make_up(Boot.kinds.pop_back())
-	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
+	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast) or (Boot.kinds and not _skip):
 		return
 	_go()
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
@@ -186,6 +186,7 @@ func _show() -> void:
 		_smooth = 0
 	_state = "show"
 	if _far:
+		GameState.load_ahead()   # the title is built: the inn's scripts and models have the film's 4 s to themselves
 		if Boot.time < CUT - WAKE:
 			Quality.display()
 			Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
