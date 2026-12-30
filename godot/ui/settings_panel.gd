@@ -16,7 +16,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"hud": ["HUD size", 1.0, 2.0, 0.5, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Render scale", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob", "#keeper"]],
+const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob"]],
 	["graphics", "Graphics", ["gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "snow"]],
 	["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
@@ -27,7 +27,6 @@ const KEYS := [   ## the Keys tab: one column per group
 const KEYS_AT := {"Driving": "car"}   ## where a group's controller buttons are looked up (Keys.PAD), walking if not here
 
 var tab := "audio"
-var show_keeper := true   ## the Keeper row only exists on the title in 1.0's Graphics tab (it is there in both; the pause menu keeps it)
 var _panes := {}
 var _rows: Array = []   ## every pickable row, in order
 var _sel := -1
@@ -141,8 +140,6 @@ func _build_pane(t: Array) -> void:
 				pane.add_child(_toggle_row("Patient guests", func(): return GameState.settings.get("gentle", false), func(on): GameState.settings["gentle"] = on))
 			"#helper":
 				pane.add_child(_toggle_row("Biscuit's tips", func(): return GameState.settings.get("helper", true), func(on): GameState.settings["helper"] = on))
-			"#keeper":
-				pane.add_child(_keeper_row())
 			_:
 				pane.add_child(_slider_row(key))
 				if key == "q_tex":   # SmallTextures: maps already loaded keep their size
@@ -316,18 +313,6 @@ func _apply_window() -> void:
 	Quality.window()
 	Quality.apply(get_tree())
 	_refresh()
-
-
-## Who keeps the inn: a button that says which of the two, and swaps them.
-func _keeper_row() -> Control:
-	var b := BuyBtn.new()
-	var show := func(): b.text = "Grandson" if GameState.g.get("keeper", "f") == "m" else "Granddaughter"
-	show.call()
-	b.pressed.connect(func():
-		GameState.g["keeper"] = "f" if GameState.g.get("keeper", "f") == "m" else "m"
-		Sfx.play("ui_wood")
-		show.call())
-	return _row("You play as", b)
 
 
 func _slider_row(key: String) -> Control:
