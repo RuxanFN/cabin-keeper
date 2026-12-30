@@ -179,7 +179,7 @@ static func presort() -> bool:
 		_lock.lock()
 		if _baked.is_empty() and ResourceLoader.exists(BAKED):
 			_baked = load(BAKED).get_meta("shapes")
-		_unsorted = _baked.values().filter(func(s): return s is ConcavePolygonShape3D)
+		_unsorted = _baked.values().filter(func(s): return s is ConcavePolygonShape3D or s is HeightMapShape3D)
 		_lock.unlock()
 	if _unsorted.is_empty():
 		return true
@@ -207,15 +207,26 @@ static func unsort() -> void:
 ## adds the branch can put the slices in one a frame. Off the tree only; the cut bodies carry the meta "slices".
 static func slice(root: Node) -> void:
 	for cs: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
+		if _sorted.has(cs.shape):
+			continue
 		if cs.shape is HeightMapShape3D:
 			_strips(cs)
 			continue
 		var whole := cs.shape as ConcavePolygonShape3D
-		if whole == null or _sorted.has(whole):
+		if whole == null:
 			continue
 		var f := whole.get_faces()
 		var n := ceili(f.size() / 3.0 / SLICE)
 		if n < 2:
+			continue
+		var key := "model %d %s %s %s" % [f.size(), f[0], f[f.size() / 2], f[-1]]   # one that came with its model (the peaks, the rivers): the baked copy is sorted
+		_lock.lock()
+		if not _used.has(key) and not whole in _used.values():
+			_used[key] = whole
+		var ready: Shape3D = _baked.get(key)
+		_lock.unlock()
+		if _sorted.has(ready):
+			cs.shape = ready
 			continue
 		var box := AABB(f[0], Vector3.ZERO)
 		for i in range(0, f.size(), 3):
