@@ -18,7 +18,6 @@ const DOCK_X := -1.05
 const DOCK0 := -6.4
 const DOCK1 := -8.05
 const BRAZIER_AT := Vector2(-2.25, -6.7)
-const HUT_AT := Vector2(-1.5, -12.35)   ## the ice-fishing hut upgrade (inn_dress.gd)
 const BUCKET_AT := Vector3(-1.60, 0.0, -2.12)
 
 var water: MeshInstance3D
@@ -139,30 +138,56 @@ func _build_ice() -> void:
 	ice_mat.set_shader_parameter("uHole", Vector3(HOLE.x, HOLE.y, HOLE_R))
 	var m := _mesh(st.commit(), ice_mat, Vector3.ZERO)
 	m.name = "Ice"
-	# the frozen shelf along the shore: a ragged ring, a touch proud of the ice
-	var N2 := 72
-	var sh := SurfaceTool.new()
-	sh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	sh.set_normal(Vector3.UP)
-	for i in N2:
-		var a0 := float(i) / N2 * TAU
-		var a1 := float(i + 1) / N2 * TAU
-		var ka := 0.9 + (0.03 if i % 2 else 0.0) + _gnoise(cos(a0) * 2.0 + 4.0, sin(a0) * 2.0) * 0.05
-		var kb := 0.9 + (0.03 if (i + 1) % 2 else 0.0) + _gnoise(cos(a1) * 2.0 + 4.0, sin(a1) * 2.0) * 0.05
-		var o0 := edge(a0, 1.02)
-		var o1 := edge(a1, 1.02)
-		var i0 := edge(a0, ka)
-		var i1 := edge(a1, kb)
-		for p in [o0, i1, i0, o0, o1, i1]:   # facing up: the other way round Godot lit it from below, a dark band round the shore
-			sh.add_vertex(Vector3(p.x, 0.032, p.y))
-	var sm := StandardMaterial3D.new()
-	sm.albedo_color = Color("C8DAE6")
-	sm.roughness = 0.45
-	sm.emission_enabled = true
-	sm.emission = Color("1A2A3A")
-	sm.emission_energy_multiplier = 0.35
-	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mesh(sh.commit(), sm, Vector3.ZERO)
+	m.layers = Fire.SNOW_LAYER   # not lit by the hearth through the wall
+	_build_bank()
+
+
+## The snow bank round the shore: it rolls over the edge of the ice, uneven as the wind left it, and runs out under the yard's snow.
+## Trodden down where the dock crosses it, thin by the brazier.
+func _build_bank() -> void:
+	const N := 128
+	const ACROSS := [[0.0, 0.0], [0.03, 0.42], [0.09, 0.74], [0.18, 0.94], [0.28, 1.0], [0.38, 0.86], [0.50, 0.58], [0.63, 0.30], [0.80, 0.10], [1.0, 0.0]]   # how far over, how high
+	var rows := []
+	for i in N:
+		var a := float(i) / N * TAU
+		var e := edge(a)
+		var o := (e - C).normalized()
+		var in_ := 0.10 + 0.34 * Drifts.g_noise(cos(a) * 3.4 + 7.0, sin(a) * 3.4) + 0.05 * sin(a * 23.0)
+		var out := 0.95 + 0.50 * Drifts.g_noise(cos(a) * 1.6 + 2.0, sin(a) * 1.6 + 5.0)
+		var high := 0.09 + 0.17 * Drifts.g_noise(cos(a) * 2.3 + 11.0, sin(a) * 2.3 + 3.0)
+		var trod := smoothstep(0.55, 1.15, absf(e.x - DOCK_X)) if e.y > C.y else 1.0
+		trod *= lerpf(0.35, 1.0, smoothstep(0.6, 1.3, e.distance_to(BRAZIER_AT)))
+		var row: Array[Vector3] = []
+		for k in ACROSS:
+			var q := e + o * lerpf(-in_, out, k[0])
+			var lump := 1.0 + (Drifts.g_noise(q.x * 3.1, q.y * 3.1) - 0.5) * 0.35
+			row.append(Vector3(q.x, lerpf(0.012, -0.085, smoothstep(0.2, 0.85, k[0])) + (high * trod + 0.025) * k[1] * lump, q.y))
+		rows.append(row)
+	_snow(rows, "Bank")
+
+
+## A closed ring of snow from its cross-sections, in the yard's own snow.
+func _snow(rows: Array, called: String) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w: int = rows[0].size()
+	for r in rows:
+		for p: Vector3 in r:
+			st.set_uv(Vector2(p.x, p.z) / 1.6)
+			st.add_vertex(p)
+	for i in rows.size():
+		for k in w - 1:
+			var a := i * w + k
+			var b := (i + 1) % rows.size() * w + k
+			for q in [a, a + 1, b, b, a + 1, b + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	var mat := SnowLook.make()
+	mat.resource_name = "PondSnow"
+	var mi := _mesh(st.commit(), mat, Vector3.ZERO)
+	mi.name = called
+	mi.layers = Fire.SNOW_LAYER   # as the yard: the hearth's light came through the wall and drew its edge
+	return mi
 
 
 static func _gnoise(x: float, y: float) -> float:   # a cheap smooth value noise in -1..1 (1.0 gNoise)
@@ -197,6 +222,22 @@ func _build_water() -> void:
 	cut.roughness = 0.35
 	cut.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh(st0.commit(), cut, Vector3.ZERO)
+	# the snow and slush piled up round it, a soft lip; low where the dock crosses
+	var rows := []
+	for i in 72:
+		var a := i * TAU / 72.0
+		var o := Vector2(cos(a), sin(a))
+		var r := HOLE_R * (1.0 + sin(a * 5.0) * 0.06)
+		var wide := 0.15 + 0.17 * Drifts.g_noise(o.x * 2.6 + 4.0, o.y * 2.6)
+		var high := 0.045 + 0.075 * Drifts.g_noise(o.x * 3.7 + 1.0, o.y * 3.7 + 9.0)
+		if o.y > 0.0:
+			high = lerpf(0.022, high, smoothstep(0.45, 0.8, absf(o.x)))
+		var row: Array[Vector3] = []
+		for k in [[-0.02, 0.0], [-0.03, 0.55], [0.10, 0.92], [0.28, 1.0], [0.55, 0.62], [0.8, 0.2], [1.0, -0.1]]:
+			var q: Vector2 = HOLE + o * (r + 0.012 + wide * k[0])
+			row.append(Vector3(q.x, 0.016 + high * k[1], q.y))
+		rows.append(row)
+	_snow(rows, "Lip")
 	# the two stones breaking the water on the far side of the hole, half sunk
 	var rocks := [Vector4(0, -50, 0, -50), Vector2(0.1, 0.1)]
 	for i in 2:
@@ -254,43 +295,28 @@ static func _aabb(n: Node3D) -> AABB:
 	return out
 
 
-func _clear_shore(x: float, z: float) -> bool:
-	return not (absf(x - DOCK_X) < 0.9 and z > C.y) and not (absf(x - HUT_AT.x) < 1.3 and absf(z - HUT_AT.y) < 1.2) and Vector2(x, z).distance_to(BRAZIER_AT) > 0.7
+func _build_shore() -> void:   # in a few full groups, open ice and snow between them (clay_shore.glb and clay_pond.glb)
+	for spec in [   # [what, angle round the shore, how far out, its turn, size, collider half-size]
+		["Pond_rocks1", 5.62, 1.13, 2.6, 1.0, 0.36], ["Pond_rocks2", 3.32, 1.10, 1.2, 1.0, 0.28],
+		["Pond_log", 3.98, 1.17, 0.62, 1.0, 0.0],
+		["Pond_reedsC", 2.86, 1.02, 0.4, 1.05, 0.0], ["Pond_reedsC", 3.02, 1.10, 2.9, 0.78, 0.0], ["Pond_reedsA", 2.66, 0.98, 1.0, 0.9, 0.0], ["Pond_reedsB", 2.74, 1.10, 4.0, 1.1, 0.0],
+		["Pond_reedsC", 0.22, 1.03, 5.1, 1.0, 0.0], ["Pond_reedsA", 0.42, 1.03, 2.0, 0.95, 0.0], ["Pond_reedsB", 0.10, 1.12, 3.0, 1.1, 0.0],
+		["Pond_reedsC", 5.12, 1.05, 1.7, 0.9, 0.0], ["Pond_reedsA", 5.30, 1.02, 0.3, 0.8, 0.0], ["Pond_reedsB", 5.02, 1.12, 5.0, 1.0, 0.0],
+	]:
+		var p := edge(spec[1], spec[2])
+		_place(spec[0], Vector3(p.x, 0.09 if spec[0] in ["Pond_log", "Pond_rocks1", "Pond_rocks2"] else 0.05, p.y), spec[3], spec[4])   # on the bank
+		if spec[5] > 0.0:
+			_box(p.x - spec[5], p.x + spec[5], p.y - spec[5], p.y + spec[5])
+	_place("Pond_seat", Vector3(BRAZIER_AT.x - 0.75, -0.05, BRAZIER_AT.y + 0.35), 2.0)   # to sit by the brazier, the creel in reach
+	_place("Pond_creel", Vector3(BRAZIER_AT.x - 1.32, -0.05, BRAZIER_AT.y + 0.62), 0.5)
 
 
-func _build_shore() -> void:
-	for spec in [[0.35, 1.1, 1, 1.1], [1.25, 1.12, 2, 0.8], [2.2, 1.1, 3, 1.25], [3.4, 1.12, 1, 0.9], [4.3, 1.08, 2, 1.0], [5.5, 1.12, 3, 0.85], [2.75, 1.16, 2, 0.7]]:   # stones half under the snow
-		var p := edge(spec[0], spec[1])
-		var st := clone("pond", "Pond_stone%d" % spec[2]) if _clear_shore(p.x, p.y) else null   # a clone that is not placed would leak
-		if st == null:
-			continue
-		st.position = Vector3(p.x, -0.02, p.y)
-		st.rotation.y = _rng.randf() * 6.0
-		st.scale = Vector3.ONE * spec[3]
-		add_child(st)
-	for stand in [[2.75, 6, 0.12], [0.55, 5, 0.1], [1.75, 3, 0.08], [5.05, 3, 0.1]]:   # reed stands: far left, far right, by the dock's foot
-		for i in int(stand[1]):
-			var p := edge(stand[0] + (_rng.randf() - 0.5) * stand[2] * 4.0, 0.95 + _rng.randf() * 0.1)
-			var rd := clone("pond", "Pond_reedsB" if i % 3 == 2 else "Pond_reedsA") if _clear_shore(p.x, p.y) else null
-			if rd == null:
-				continue
-			rd.position = Vector3(p.x, -0.02, p.y)
-			rd.rotation.y = _rng.randf() * 6.0
-			rd.scale = Vector3.ONE * (0.8 + _rng.randf() * 0.45)
-			add_child(rd)
-	for i in 9:   # frozen grass poking through
-		var p := edge(_rng.randf() * TAU, 1.12 + _rng.randf() * 0.12)
-		var g := clone("pond", "Pond_reedsB") if _clear_shore(p.x, p.y) else null
-		if g:
-			g.position = Vector3(p.x, -0.03, p.y)
-			g.rotation.y = _rng.randf() * 6.0
-			g.scale = Vector3(0.7, 0.5 + _rng.randf() * 0.3, 0.7)
-			add_child(g)
-	var sp := clone("pond", "Pond_stump")   # a sawn stump to sit on by the brazier
-	if sp:
-		sp.position = Vector3(BRAZIER_AT.x - 0.75, 0, BRAZIER_AT.y + 0.35)
-		sp.rotation.y = 2.4
-		add_child(sp)
+func _place(what: String, at: Vector3, turn: float, size := 1.0) -> void:
+	var n := clone("pond", what)
+	n.position = at
+	n.rotation.y = turn
+	n.scale = Vector3.ONE * size
+	add_child(n)
 
 
 ## Make glass and flame materials glow (1.0 glowLantern).
@@ -380,8 +406,8 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	if flames:   # the model's cones only mark the spot
 		var at := flames.position
 		flames.free()
-		flames = Fx.flames(26, Vector2(0.12, 0.12), 0.5)
-		flames.position = at + Vector3.UP * 0.05
+		flames = Fx.flames(40, Vector2(0.17, 0.17), 0.62)
+		flames.position = at + Vector3.DOWN * 0.10   # out of the coals and up round the logs, not off the top of them
 		flames.visible = false
 		b.add_child(flames)
 		sparks = Fx.sparks(16, 1.8, Vector2(0.1, 0.1), 1.1)
@@ -551,7 +577,7 @@ func _colliders() -> void:
 	_box(DOCK_X - 0.6, DOCK_X + 0.6, -12.4, DOCK1 - 0.15)   # the hole and the ice past the dock: no walking on thin ice
 	_box(DOCK_X + 0.8, DOCK_X + 1.1, DOCK0 + 0.05, DOCK0 + 0.65)   # the rack
 	_box(BRAZIER_AT.x - 0.3, BRAZIER_AT.x + 0.3, BRAZIER_AT.y - 0.3, BRAZIER_AT.y + 0.3)
-	_box(BRAZIER_AT.x - 1.0, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.6)   # the stump
+	_box(BRAZIER_AT.x - 1.6, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.75)   # the seat and the creel
 	# you fish from the planks, not the ice
 	_box(C.x - RX * 0.78, DOCK_X - 0.55, C.y - RZ * 0.7, C.y + RZ * 0.55)
 	_box(DOCK_X + 0.55, C.x + RX * 0.78, C.y - RZ * 0.7, C.y + RZ * 0.55)

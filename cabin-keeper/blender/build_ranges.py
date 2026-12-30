@@ -112,11 +112,28 @@ def ground(name, X, Z, Y, wrap, tris):
 def polar(ctr, a0, a1, r0, r1, cell, wrap=False):
     n = int(math.radians(a1 - a0) * (r0 + r1) / 2 / cell); a = np.radians(np.linspace(a0, a1, n, endpoint=not wrap))[:, None]; r = np.linspace(r0, r1, int((r1 - r0) / cell))[None, :]; return ctr[0] + np.sin(a) * r, ctr[1] + np.cos(a) * r, r, a
 
+TRACK = json.load(open(os.path.join(REPO, 'godot/data/valley_track.json')))
+FACES = [(112.0, -1, 0., 1.02), (793.0, 1, .05, 1.6)]   # the tunnel mouths' faces along the line (build_viaduct.py FACE_N, FACE_E), which way is in, how the hill over the line climbs a metre further in, and how steep it falls in front (the east one is under the snow before this sheet ends)
+def tunnel_hills(X, Z, Y):
+    """The hillside each tunnel goes into: the new ranges left the north mouth a bare 30 m wall and the east one alone on flat snow, its roof in the air (Kevin, 2026-12-29).
+    Up over the masonry just behind its face, down in front of it under the first arch, and never into the bore."""
+    P = np.array(TRACK['pts']); A = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; Y = Y.copy()
+    for face, t, climb, fall in FACES:
+        S = np.arange(max(face - 130, 0), min(face + 130, A[-1]), 1.0); L = np.stack([np.interp(S, A, P[:, i]) for i in range(3)], -1); D = np.gradient(L[:, ::2], axis=0); D /= np.linalg.norm(D, axis=1)[:, None]
+        for i, j in np.argwhere(np.hypot(X - L[:, 0].mean(), Z - L[:, 2].mean()) < 200):
+            v = np.array([X[i, j], Z[i, j]]) - L[:, ::2]; k = int(np.argmin((v ** 2).sum(1))); u = t * (S[k] - face) + t * float(v[k] @ D[k]); x = abs(float(v[k][0] * -D[k][1] + v[k][1] * D[k][0]))
+            if x > 60 or u < -60: continue
+            n = noise(X[i, j] / 13, Z[i, j] / 13, 31) - .5; m = noise(X[i, j] / 5.5, Z[i, j] / 5.5, 32) - .5; out = max(x - 6.5, 0)
+            up = np.interp(u, (-2, 8), (-3.2, 10.8)) if x > 5.2 else np.interp(u, (5.4, 9.5), (-3.2, 10.8))   # beside the masonry it climbs with it; behind the arch only past where the bore goes black
+            h = up + climb * max(u - 10, 0) - fall * max(-u - 2, 0) - 1.12 * out + (9 * n + 4 * m) * sm(0, 14, max(out, -u - 2, u - 12)) + 2.5 * sm(14, 26, u) * (1 - sm(0, 12, out))
+            h += L[k, 1]; y = Y[i, j]; Y[i, j] = max(h, y) + max(0, 3 - abs(h - y)) ** 2 / 12 * (x > 8 or u > 12)   # the two run into each other
+    return Y
+
 def near_hills():
     X, Z, r, a = polar(RW, 0, 360, 447, 800, 3.2, True); Y = plain(X, Z) - 45 * sm(545, 447, r) - 30 * sm(760, 800, r); o = old('r0', X, Z); d = off_lines(X, Z); w = sm(EASE, KEEP, d) * ~np.isnan(o)
-    Y = Y * (1 - w) + np.nan_to_num(o) * w; forest(X, Z, Y, r, d); return ground('Vista_ridge0', X, Z, Y, True, 90000)
+    Y = Y * (1 - w) + np.nan_to_num(o) * w; T = tunnel_hills(X, Z, Y); forest(X, Z, Y, r, d, T); return ground('Vista_ridge0', X, Z, T, True, 90000)
 
-def forest(X, Z, Y, r, d):
+def forest(X, Z, Y, r, d, T):   # T: Y with the tunnels' hills, which the trees stand on
     """Where the pines on the near hills stand: groves, thinning uphill, off the steep ground and clear of the highway, the train and the falls' mountain.
     -> peaks/pines.json, rows of x, y, z, height, turn; the trees are Kevin's own (mountain_road.gd `_hill_pines`)."""
     import random, json
@@ -125,7 +142,7 @@ def forest(X, Z, Y, r, d):
     for k in idx:
         i, j = at[k]; x, z = X[i, j] + rr.uniform(-1.5, 1.5), Z[i, j] + rr.uniform(-1.5, 1.5); gap = 6.5 if grove[i, j] > .5 else 13.0; c = (int(x // 13), int(z // 13))
         if any((x - p) ** 2 + (z - q) ** 2 < gap * gap for a in (-1, 0, 1) for b in (-1, 0, 1) for p, q in taken.get((c[0] + a, c[1] + b), ())): continue
-        taken.setdefault(c, []).append((x, z)); spots.append([round(float(v), 2) for v in (x, Y[i, j] - .5, z, rr.uniform(7, 14), rr.uniform(0, 6.28))])
+        taken.setdefault(c, []).append((x, z)); spots.append([round(float(v), 2) for v in (x, T[i, j] - .5, z, rr.uniform(7, 14), rr.uniform(0, 6.28))])
     json.dump(spots, open(PINES, 'w'), separators=(',', ':')); print('pines', len(spots))
 
 def low_pine():

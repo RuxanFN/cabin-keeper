@@ -12,7 +12,6 @@ var SPOTS := {
 	"sign": [Vector3(4.0, 1.6, 12.6), Vector3(4.3, 1.75, 10.9), 38.0, func(): Swing.knock(get_tree(), _at(4.5, 1.6, 10.9), Vector3(0.4, 0, 1.6), 2.0)],
 	"entry": [Vector3(0.3, 1.7, 1.2), Vector3(0.29, 1.95, 2.89), 45.0, func(): Swing.knock(get_tree(), _at(0.29, 1.95, 2.8), Vector3(0.9, 0, -0.5), 1.0)],
 	"pantry": [Vector3(-2.6, 1.6, -1.9), Vector3(-3.39, 1.4, -2.89), 45.0, func(): Swing.knock(get_tree(), _at(-3.4, 1.4, -2.8), Vector3(0.9, 0, 0.5), 1.0)],
-	"porch": [Vector3(-1.0, 1.5, 8.2), Vector3(-0.6, 2.2, 5.3), 50.0, func(): Swing.knock(get_tree(), _at(-0.6, 2.2, 5.3), Vector3(0, 0, 1.0), 4.0)],
 	"chimes": [Vector3(3.0, 1.7, 6.0), Vector3(3.5, 2.2, 4.55), 35.0, func(): Swing.knock(get_tree(), _at(3.5, 2.2, 4.55), Vector3(0.7, 0, 0.3), 1.0)],
 	"pot": [Vector3(0.5, 1.25, -0.9), Vector3(0.38, 0.8, -2.5), 45.0, func(): Swing.knock(get_tree(), _at(0.38, 0.6, -2.5), Vector3(0.9, 0, 0.3), 1.0)],
 	"pail": [Vector3(-2.75, 0.75, -1.85), Vector3(-3.25, 0.2, -2.28), 34.0, func(): _flap_pail()],

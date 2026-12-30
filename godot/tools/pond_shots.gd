@@ -22,6 +22,9 @@ func _ready() -> void:
 	player.rotation.y = 0.0
 	var f: Fishing = pond.fishing
 	f.autopilot = false
+	var tr := SnowTrails.inst
+	while tr and not (tr._gather.is_empty() and tr._jobs.is_empty() and tr._task == -1):   # till the bank is in the ground map
+		await get_tree().process_frame
 	var shots: Node = load("res://tools/shots.gd").new()
 	shots.dir = dir
 	shots.shots = [
@@ -31,8 +34,11 @@ func _ready() -> void:
 		["pond_hole_low.png", inn.to_global(Vector3(-1.05, 0.5, -7.3)), inn.to_global(Vector3(-0.6, 0.0, -9.3)), 3.0],
 		["pond_lantern.png", inn.to_global(Vector3(-2.6, 1.6, -6.9)), inn.to_global(Vector3(-1.05, 1.5, -8.05)), 3.5],
 		["pond_brazier.png", inn.to_global(Vector3(-0.9, 1.6, -4.9)), inn.to_global(Vector3(-2.25, 0.8, -6.7)), 4.0],
+		["pond_fire.png", inn.to_global(Vector3(-1.5, 1.25, -5.75)), inn.to_global(Vector3(-2.25, 0.78, -6.7)), 4.2],
 		["pond_rack.png", inn.to_global(Vector3(-2.4, 1.5, -5.3)), inn.to_global(Vector3(-0.1, 0.7, -6.05)), 4.5],
 		["pond_ice.png", inn.to_global(Vector3(2.8, 1.7, -7.0)), inn.to_global(Vector3(-0.5, 0.0, -10.0)), 5.0],
+		["pond_right.png", inn.to_global(Vector3(1.2, 1.7, -5.6)), inn.to_global(Vector3(2.6, 0.0, -10.6)), 5.6],
+		["pond_left.png", inn.to_global(Vector3(-2.6, 1.7, -5.9)), inn.to_global(Vector3(-3.6, 0.1, -10.6)), 6.2],
 		["pond_cast.png", inn.to_global(Vector3(-1.05, 1.6, -7.6)), inn.to_global(Vector3(-1.05, 0.0, -8.85)), 6.9],
 		["pond_reel.png", inn.to_global(Vector3(-1.05, 1.6, -7.6)), inn.to_global(Vector3(-1.05, 0.0, -8.85)), 8.5],
 		["pond_pail.png", inn.to_global(Vector3(-2.2, 1.2, -1.2)), inn.to_global(Vector3(-2.95, 0.2, -1.95)), 9.5],
