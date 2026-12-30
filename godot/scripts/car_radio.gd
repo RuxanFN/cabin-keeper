@@ -12,7 +12,7 @@ extends AudioStreamPlayer
 
 const STATIONS := [
 	{"name": "HEARTH FM", "logo": "hearth", "dial": "104.9", "genre": "Cozy", "tracks": [
-		"res://assets/music/radio/cozy_1.mp3", "res://assets/music/radio/cozy_2.mp3", "res://assets/music/radio/cozy_3.mp3"]},
+		"res://assets/music/radio/before-the-town-wakes.mp3", "res://assets/music/radio/cozy_1.mp3", "res://assets/music/radio/cozy_2.mp3", "res://assets/music/radio/cozy_3.mp3"]},
 	{"name": "POWDER 101", "logo": "powder", "dial": "101.3", "genre": "Pop", "tracks": [
 		"res://assets/music/radio/pop_4.mp3", "res://assets/music/radio/pop_5.mp3", "res://assets/music/radio/pop_6.mp3"]},
 	{"name": "BLACK ICE", "logo": "ice", "dial": "94.7", "genre": "Hip-Hop", "tracks": [
