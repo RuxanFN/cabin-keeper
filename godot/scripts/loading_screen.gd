@@ -54,13 +54,12 @@ static func make_ahead() -> void:
 		return
 	if _ahead or DisplayServer.get_name() == "headless":
 		return
-	if _ahead_file == null:
-		if ResourceLoader.load_threaded_get_status(INN) != ResourceLoader.THREAD_LOAD_LOADED:
-			return
-		_ahead_file = ResourceLoader.load_threaded_get(INN)
+	if _ahead_file == null and ResourceLoader.load_threaded_get_status(INN) != ResourceLoader.THREAD_LOAD_LOADED:
+		return
 	_ahead_of = GameState.g.hash()
-	load("res://scripts/sled_run.gd").line()   # shared by the threads: filled before two of them ask at once
 	_ahead_job = Job.start(func():
+		if _ahead_file == null:
+			_ahead_file = ResourceLoader.load_threaded_get(INN)   # here: on the main thread it held a frame for 0.4 s
 		var n := _ahead_file.instantiate()
 		n.prepare()
 		_ahead = n)

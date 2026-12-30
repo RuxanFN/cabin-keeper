@@ -132,9 +132,10 @@ static func build_ahead() -> bool:
 		elif _built.has(p):   # the title's World left it ready
 			continue
 		elif _packed.has(p) or ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-			if not _packed.has(p):
-				_packed[p] = ResourceLoader.load_threaded_get(p)
-			_tasks[p] = Job.start(_instance_on_thread.bind(p, _packed[p]))
+			_tasks[p] = Job.start(func():
+				if not _packed.has(p):
+					_packed[p] = ResourceLoader.load_threaded_get(p)   # here: on the main thread it held a frame for 0.4 s
+				_instance_on_thread(p, _packed[p]))
 			return false
 		else:
 			return false
