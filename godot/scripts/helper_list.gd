@@ -53,7 +53,7 @@ func _ready() -> void:
 	layer = 2
 	_root = Control.new()
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PixelHud.rimmed(self).add_child(_root)
+	PixelHud.rimmed(self, 700.0).add_child(_root)   # Biscuit and her bubble stand left of the list (she was cut in half at 1440p)
 	_slip = Control.new()
 	_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slip.clip_contents = true

@@ -35,7 +35,12 @@ static func pick(key: String) -> int:
 	return preset if v < 0 or "--gfx" in OS.get_cmdline_user_args() else mini(v, ITEMS[key][1].size() - 1)
 
 
+## What the world is drawn at, against the screen: the Render scale, and a resolution under the screen's own in fullscreen. The UI stays sharp.
 static func scale() -> float:
+	return maxf(0.25, scale_picked() * full_scale(GameState.settings, screen()))
+
+
+static func scale_picked() -> float:
 	var v := float(GameState.settings.get("q_scale", -1.0))
 	return SCALE[level()] if v < 0.0 or "--gfx" in OS.get_cmdline_user_args() else clampf(v, 0.5, 1.0)
 
@@ -45,7 +50,7 @@ static func custom() -> bool:
 	for key in ITEMS:
 		if pick(key) != ITEMS[key][2][level()]:
 			return true
-	return not is_equal_approx(scale(), SCALE[level()])
+	return not is_equal_approx(scale_picked(), SCALE[level()])
 
 
 ## Picking a preset drops every per-effect choice.
@@ -145,6 +150,62 @@ static func crowd() -> float:
 
 ## Frame caps the Graphics tab offers (`settings.fps` is the index; 0 is no cap).
 const FPS := [0, 30, 60, 120, 144]
+
+
+const SIZES := [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(2560, 1600), Vector2i(3840, 2160)]
+
+
+## The size of the screen the game is on.
+static func screen() -> Vector2i:
+	return DisplayServer.screen_get_size() if DisplayServer.get_name() != "headless" else Vector2i(1920, 1080)
+
+
+## The resolutions to pick from on a screen: the usual ones of its shape, and its own last. A very wide screen gets parts of its own in
+## fullscreen, and 16:9 windows.
+static func sizes(on: Vector2i, full: bool) -> Array:
+	var shape := float(on.x) / on.y
+	var wide := shape > 1.8
+	var out := SIZES.filter(func(s): return s.x < on.x and s.y < on.y and absf(float(s.x) / s.y - (16.0 / 9.0 if wide else shape)) < 0.02)
+	if wide and full:
+		out = [on / 2, on * 3 / 4]
+	if out.is_empty():
+		out = [on * 3 / 4]
+	out.append(on)
+	return out
+
+
+## The one of `list` nearest to `want`, by height first: 1080p stays 1080p on a very wide screen.
+static func nearest(list: Array, want: Vector2i) -> Vector2i:
+	var best: Vector2i = list[0]
+	for s: Vector2i in list:
+		if absi(s.y - want.y) * 100 + absi(s.x - want.x) < absi(best.y - want.y) * 100 + absi(best.x - want.x):
+			best = s
+	return best
+
+
+static func full_scale(s: Dictionary, on: Vector2i) -> float:
+	if not s.get("full", false) or s.get("res", Vector2i.ZERO) == Vector2i.ZERO:
+		return 1.0
+	return float(nearest(sizes(on, true), s.res).y) / on.y
+
+
+## Fullscreen and the resolution (`settings.full`, `settings.res`). Run at load and when either changes (then `apply` too). Fullscreen always covers the screen at
+## its own resolution, as Windows wants it; a lower one is what the world is drawn at (`scale`).
+static func window() -> void:
+	if DisplayServer.get_name() != "headless":
+		var is_full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		var picked: Vector2i = GameState.settings.get("res", Vector2i.ZERO)
+		if GameState.settings.get("full", false):
+			if not is_full:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		elif is_full or picked != Vector2i.ZERO:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			if picked != Vector2i.ZERO:
+				var at := DisplayServer.window_get_current_screen()
+				var size := nearest(sizes(screen(), false).slice(0, -1), picked)   # the screen's own would hide the title bar
+				var room := DisplayServer.screen_get_usable_rect(at)
+				DisplayServer.window_set_size(size)
+				DisplayServer.window_set_position(room.position + Vector2i((room.size.x - size.x) / 2, maxi(32, (room.size.y - size.y) / 2)))   # 32: the title bar stays on the screen
 
 
 ## Vsync and the frame cap (`settings.vsync`, `settings.fps`). Run at load and when either changes.

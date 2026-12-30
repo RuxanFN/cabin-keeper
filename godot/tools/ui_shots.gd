@@ -82,6 +82,13 @@ func run() -> void:
 		pm.call("show_tab", t)
 		get_viewport().gui_release_focus()
 		await _snap("pause_settings_" + t, 0.4)
+	if _want("res_list"):
+		pm.call("show_tab", "display")
+		var pick_res := pm.find_children("*", "OptionButton", true, false)[0] as OptionButton
+		pick_res.show_popup()
+		await _snap("res_list", 0.4)
+		pick_res.get_popup().hide()
+		pm.call("show_tab", "keys")
 	Keys.bind(KEY_E, KEY_R)   # a changed key, and one waiting for its new one
 	var pick := pm.find_children("*", "PanelContainer", true, false).filter(func(c): return c is SettingsPanel.KeyPick and c.cap == "Q")[0] as Control
 	pick.grab_focus()

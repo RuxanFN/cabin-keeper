@@ -342,7 +342,7 @@ func _build_ui() -> void:
 	settings_panel.settings_changed.connect(func(_k): _apply_volume())
 	set.add_child(settings_panel)
 	Boot.pump()
-	_build_footer(vp, u)
+	_build_footer()
 	_show("main", "start")
 	get_tree().root.size_changed.connect(_fit_column)
 	col.minimum_size_changed.connect(_fit_column)   # a settings tab or a bigger text size changes the view's height
@@ -434,7 +434,7 @@ func _first_button(n: Node) -> Control:
 func _refresh_main() -> void:
 	_new_btn.visible = _saved
 	_start_btn.text = "Continue" if _saved else "New game"
-	_start_btn.note = "NIGHT %d" % int(GameState.g.night) if _saved else ""
+	_start_btn.note = "Night %d" % int(GameState.g.night) if _saved else ""
 	_start_btn.coins = int(GameState.g.coins)
 	_start_btn.fit()
 	_start_btn.queue_redraw()
@@ -657,31 +657,38 @@ func _fit_column() -> void:
 	var vp := Vector2(get_tree().root.size)
 	var main := _view == "main"
 	var k := PixelUi.px()
+	var zoom := PixelUi.title_zoom() if main else 1.0
+	var t := k * zoom   # screen pixels per art pixel of this view
+	_col.scale = Vector2(zoom, zoom)
+	_col.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_logo.visible = main
 	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
 	for b in _menu:
 		b.fit()
-	_gap.custom_minimum_size.y = (MenuWord.step(int(vp.y) / k) / 2.0 - 5.0 if main else 8.0) * k
+	_gap.custom_minimum_size.y = (MenuWord.step(MenuWord.screen().y) / 2.0 - 5.0 if main else 8.0) * k
 	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
-	var s := _col.get_combined_minimum_size()
-	var at := Vector2(maxf(vp.x * 0.058, 24.0 * k), (vp.y - s.y) * 0.36) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading
-	_col.position = (at / k).floor() * k
+	var s := _col.get_combined_minimum_size() * zoom
+	var spare := vp.y - s.y
+	var at := Vector2(maxf(vp.x * 0.058, 24.0 * t), clampf(spare * 0.5, minf(46.0 * t, spare * 0.6), spare)) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading
+	_col.position = (at / t).floor() * t   # 46: room for the chimney's smoke
 	_col.size = Vector2.ZERO   # shrink to the view that shows
 	if is_instance_valid(_song):   # it frees itself after a while
 		_song.visible = main   # a page in the middle would cut across it
 	if main:   # the song and the version keep the logo's margins (its picture has 2 empty pixels round it)
-		_edge = _col.position / k + Vector2(2, 2)
+		_edge = Vector2(roundf(_col.position.x / k + 2.0), 14.0)
 		if is_instance_valid(_song):
 			_song.margin = _edge
-		_ver.position = Vector2(vp.x - _edge.x * k - _ver.size.x, vp.y - UiStyle.u() * 2.9)
+		_ver.add_theme_font_size_override("font_size", roundi(8 * t))
+		_ver.reset_size()
+		_ver.position = (Vector2(vp.x - _edge.x * k - _ver.size.x, vp.y - 14.0 * k - _ver.size.y) / t).floor() * t
 
 
 ## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
-func _build_footer(vp: Vector2, u: float) -> void:
-	var ver := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.75, 10, 12)), Color(UiStyle.CREAM, 0.45), 0.14, HORIZONTAL_ALIGNMENT_RIGHT)
+func _build_footer() -> void:
+	var ver := Label.new()
+	ver.add_theme_font_override("font", PixelUi.pixel_font())
+	ver.add_theme_color_override("font_color", Color(PixelUi.CREAM, 0.55))
 	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "2.0-dev"))
-	ver.position = Vector2(vp.x * 0.6, vp.y - u * 2.9)
-	ver.size.x = vp.x * 0.4 - u * 2.0
 	_ui.add_child(ver)
 	_ver = ver
 
@@ -740,11 +747,11 @@ func _run_check() -> void:
 	var was := win.size   # headless: 64x64
 	for screen in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]:
 		win.size = screen
-		_start_btn.note = "NIGHT 12"   # the tallest it gets: a run to continue, and all six words
+		_start_btn.note = "Night 12"   # the tallest it gets: a run to continue, and all six words
 		_new_btn.visible = true
 		_fit_column()
-		var grid := _col.position / PixelUi.px()
-		var foot := _col.position.y + _col.get_combined_minimum_size().y
+		var grid := _col.position / PixelUi.title_step(screen)
+		var foot := _col.position.y + _col.get_combined_minimum_size().y * _col.scale.y
 		if not grid.is_equal_approx(grid.round()) or _col.position.y < 0.0 or foot > screen.y:
 			return _fail("the title's menu is off the art grid or the screen at %s: from %s, down to %d" % [screen, grid, foot])
 		for page in ["settings", "saves", "credits", "keeper", "confirm", "quit"]:

@@ -14,9 +14,9 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "stick": ["Stick speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 	"hud": ["HUD size", 1.0, 2.0, 0.5, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
-	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
+	"q_scale": ["Render scale", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#text", "hud", "#full", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob", "#keeper"]],
+const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob", "#keeper"]],
 	["graphics", "Graphics", ["gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "snow"]],
 	["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
@@ -35,6 +35,8 @@ var _outputs := {}
 var _sliders := {}
 var _tab_btns := {}
 var _back_btn: MenuBtn
+var _full: TToggle
+var _res: OptionButton
 var _scroll: ScrollContainer
 var _body: VBoxContainer
 
@@ -112,8 +114,15 @@ func _build_pane(t: Array) -> void:
 			"#text":
 				pane.add_child(_text_row())
 			"#full":
-				pane.add_child(_toggle_row("Fullscreen", func(): return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(on):
-					DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)))
+				var row := _toggle_row("Fullscreen", func(): return GameState.settings.get("full", false), func(on):
+					GameState.settings["full"] = on
+					if not on and GameState.settings.get("res", Vector2i.ZERO) == Quality.screen():
+						GameState.settings["res"] = Quality.nearest(Quality.sizes(Quality.screen(), false).slice(0, -1), Quality.screen())
+					_apply_window())
+				_full = row.get_meta("ctl")
+				pane.add_child(row)
+			"#res":
+				pane.add_child(_res_row())
 			"#vsync":
 				pane.add_child(_toggle_row("Vsync", func(): return GameState.settings.get("vsync", true), func(on):
 					GameState.settings["vsync"] = on
@@ -270,6 +279,45 @@ func _text_row() -> Control:
 	return row
 
 
+## The resolution: a list of those this screen can show (Quality.sizes).
+func _res_row() -> Control:
+	_res = PixelUi.drop_down()
+	PixelUi.fit(_res, Vector2(80, 0))
+	_res.item_selected.connect(func(i: int):
+		GameState.settings["res"] = _res.get_item_metadata(i)
+		if i == _res.item_count - 1:   # the screen's own size is fullscreen
+			GameState.settings["full"] = true
+		Sfx.play("ui_wood")
+		_apply_window())
+	var row := _row("Resolution", _res)
+	PixelUi.fit(row.get_child(0), Vector2(0, 22), 6)   # as Text size
+	return row
+
+
+func _fill_res() -> void:
+	var on := Quality.screen()
+	var full: bool = GameState.settings.get("full", false)
+	var now: Vector2i = GameState.settings.get("res", Vector2i.ZERO)
+	if not full and is_inside_tree():
+		now = get_tree().root.size   # as it is, also after it was dragged larger
+	elif now == Vector2i.ZERO:
+		now = on
+	now = Quality.nearest(Quality.sizes(on, full), now)
+	_res.clear()
+	for s: Vector2i in Quality.sizes(on, full):
+		_res.add_item("%d x %d" % [s.x, s.y])
+		_res.set_item_metadata(_res.item_count - 1, s)
+		_res.get_popup().set_item_as_radio_checkable(_res.item_count - 1, false)
+		if s == now:
+			_res.select(_res.item_count - 1)
+
+
+func _apply_window() -> void:
+	Quality.window()
+	Quality.apply(get_tree())
+	_refresh()
+
+
 ## Who keeps the inn: a button that says which of the two, and swaps them.
 func _keeper_row() -> Control:
 	var b := BuyBtn.new()
@@ -332,11 +380,15 @@ func _value(key: String) -> float:
 	if Quality.ITEMS.has(key):
 		return Quality.pick(key)
 	if key == "q_scale":
-		return Quality.scale()
+		return Quality.scale_picked()
 	return float(GameState.settings.get(key, GameState.SETTINGS_DEF.get(key, 1.0)))
 
 
 func _refresh() -> void:
+	_fill_res()
+	if _full.on != GameState.settings.get("full", false):   # F11
+		_full.on = not _full.on
+		_full._k = 1.0 if _full.on else 0.0
 	for k in _sliders:
 		_sliders[k].set_value_no_signal(_value(k))
 		_paint(k)

@@ -75,22 +75,12 @@ func _ready() -> void:
 	grid.add_child(_fly_btn)
 	col.add_child(UpgradeBoard.h4("Visitors and nights"))
 	var vrow := _row("Visitor")
-	_who = OptionButton.new()   # the browser's own select, on a small plank with a paper list
-	_who.theme_type_variation = "PlankSmall"
+	_who = PixelUi.drop_down()
 	_who.add_item("A regular traveler (random)")
 	for k in PorchVisitors.KINDS:
 		_who.add_item(String(PorchVisitors.KINDS[k].name) + " (porch)")
 		_who.set_item_metadata(_who.item_count - 1, k)
 	PixelUi.fit(_who, Vector2(150, 0))
-	PixelUi.wire(_who)
-	var pop := _who.get_popup()
-	pop.theme = PixelUi.theme()
-	pop.add_theme_stylebox_override("panel", PixelUi.theme().get_stylebox("panel", "PxPop"))
-	pop.add_theme_stylebox_override("hover", PixelUi.theme().get_stylebox("panel", "PxRowOn"))
-	pop.add_theme_font_override("font", PixelUi.pixel_font())
-	pop.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxReply"))
-	pop.add_theme_color_override("font_color", PixelUi.TEXT)
-	pop.add_theme_color_override("font_hover_color", PixelUi.GOLD_HI)
 	vrow.add_child(_who)
 	vrow.add_child(_button(["spawn", "Spawn", true]))
 	col.add_child(vrow)
