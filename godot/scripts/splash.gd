@@ -390,7 +390,7 @@ func _done() -> void:
 	if "--check" in _args and is_instance_valid(_title) and (Boot.frame < 0 or _title.far > 0.0 or not _title._ui.visible):
 		push_error("CHECK FAILED: the splash showed no frames, or left the title's camera or menu behind")
 		get_tree().quit(1)
-	if "--check" in _args and (_kinds.is_empty() or kinds_in(GAME).is_empty()):
+	if "--check" in _args and (kinds_in(WARM).is_empty() or kinds_in(GAME).is_empty()):
 		push_error("CHECK FAILED: a list of materials names a shader that is gone: run `-- --list-materials` again")
 		get_tree().quit(1)
 	if "--list-materials" in _args:
