@@ -144,7 +144,7 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade)
 	await _tween(_fade, "color:a", 1.0, DIP_OUT)
-	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": GameState.settings, "in": DIP_IN}):
+	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": JSON.from_native(GameState.settings), "in": DIP_IN}):
 		_curtain = Boot.curtain
 		_mark("up")
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back

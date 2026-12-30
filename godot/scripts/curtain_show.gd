@@ -217,7 +217,7 @@ func _warm() -> void:
 
 
 func _start_loading(msg: Dictionary) -> void:
-	GameState.settings.merge(msg.settings, true)   # as they are now, not as they were when this started
+	GameState.settings.merge(JSON.to_native(msg.settings), true)   # as they are now, not as they were when this started; plain JSON turned the resolution into text, and the train was drawn at a quarter size
 	Sfx.apply_volumes()
 	Quality.renderer(_win)
 	_goal = 0.0
@@ -254,4 +254,4 @@ func _report(what: String) -> void:
 	var s: Array = _times.get(what, [])
 	if what == "loading":
 		s = s.duplicate()
-	_tell({"stats": {"what": what, "ms": s}})
+	_tell({"stats": {"what": what, "ms": s, "scale": Quality.scale()}})

@@ -46,11 +46,15 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
     before the curtain lifts: at full size they held up the card for 25 to 50 ms at a time, and the train with it. Measure with
     `--qa-startup` only while no other game or Blender runs on the PC: that alone makes it fail.
   - Neither `Quality` nor `GameState` may name a heavy script (`Fire`, `PerfTune`...): it made every start 5 s longer, twice over.
+  - Settings go over with `JSON.from_native` and come back with `JSON.to_native`: plain JSON turns the resolution (a `Vector2i`) into text, and
+    the train was drawn at a quarter size.
   - The see-through window needs `display/window/per_pixel_transparency/allowed` in `project.godot`; without it the fades go to black.
   - **Most of the loading screen's work is done before Play is pressed** (Kevin, 2026-12-29: "10 seconds"; it took 20). Behind the splash,
     which nobody can skip for that reason: the inn's files are read, the game's shaders are made up (`Boot.kinds`; `-- --list-materials` lists them again)
     and the physics sorts the baked collision shapes (`static_collision.gd presort`: it does that on the main thread, once per shape).
     At the menu a worker builds the road, the town and the inn (`GameState._build_ahead`, `World.build_ahead`, `LoadingScreen.make_ahead`).
+    Tried the other way on 2026-12-30, the shaders and shapes behind the loading screen: the menu came at 12 s, not 19, but Play took 18 s, not 10. Kevin
+    wants it here.
     An inn built ahead is used only if the save has not changed since. Someone who presses Play at once waits longer, for what is not built yet.
     New game also waits for the town (`World._town_first`), because the train comes in through it.
   - Bake the colliders again after pulling this: the file now holds the models' own shapes and the shops' too. With an old one the game works, but loads slower.

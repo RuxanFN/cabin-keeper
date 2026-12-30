@@ -28,6 +28,7 @@ const LIBS := ["clay_furniture.glb", "clay_cabin.glb", "furniture.gltf", "decor.
 const SOLID := preload("res://scripts/static_collision.gd")
 const BUFFERS := 4         ## `_make_buffers`
 const RESTING := 30        ## ...from this
+const UNSEEN_SCALE := 0.25 ## under the curtain the title is first drawn small (as LoadingScreen.UNSEEN_SCALE): at full size a busy graphics card took 10 s, and the snow stood still
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
 
 var _args := OS.get_cmdline_user_args()
@@ -98,7 +99,7 @@ func _process(dt: float) -> void:
 				if Boot.time < CUT - WAKE:
 					return
 				if Engine.max_fps == RESTING:
-					Quality.display()
+					_full()
 			elif not _title or (Boot.time < REVEAL and not _fast):
 				return _canvas.queue_redraw()
 			_live()
@@ -184,6 +185,7 @@ func _show() -> void:
 		while not _buffers:
 			await get_tree().process_frame
 		_build()
+		get_viewport().scaling_3d_scale = UNSEEN_SCALE
 		await get_tree().process_frame
 		_live()
 		while not _reveal(get_process_delta_time()):
@@ -192,6 +194,8 @@ func _show() -> void:
 			await get_tree().process_frame
 		_settle = 0.0
 		_smooth = 0
+		if not _far or Boot.time >= CUT - WAKE:
+			_full()
 	_state = "show"
 	if _far:
 		if Boot.time < CUT - WAKE:
@@ -209,6 +213,12 @@ func _show() -> void:
 	if _title:
 		return
 	get_tree().create_timer(BUILD).timeout.connect(_build)
+
+
+## The title at its full size and frame rate again, just before it is seen.
+func _full() -> void:
+	Quality.display()
+	get_viewport().scaling_3d_scale = Quality.scale()
 
 
 ## Godot copies pictures to the graphics card through upload buffers that it makes when it needs them and then keeps: 512 MB for an
@@ -296,7 +306,7 @@ func _live() -> void:
 ## A few more of the title's parts each frame, then wait for its frames to come smoothly. True when it is ready.
 func _reveal(dt: float) -> bool:
 	if _hidden:
-		_per = _per * 2 if dt < 0.05 and (_far or Boot.time > CUT) else 1   # one at a time while there is time for it
+		_per = _per * 2 if _state == "build" or dt < 0.05 and (_far or Boot.time > CUT) else 1   # one at a time while there is time for it; under the curtain nobody sees a slow frame
 		for i in mini(_per, _hidden.size()):
 			var c = _hidden.pop_back()
 			if is_instance_valid(c):
