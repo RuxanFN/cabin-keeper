@@ -1,8 +1,8 @@
 class_name YardFence
 extends Node3D
 ## 1.0's yard fence (cabin-keeper.html, the block after `updateGate`): posts every ~1.7 m, two rails between them, a rectangle
-## x +-8.2, z -13..11.2 with the gate at x 1.64..3.28 between two tall gate posts. The parts are clay models in clay_fence.glb
-## (`Prop_fencepost`, `Prop_fencerail`, `Prop_gateleaf`, build_clay_outside.py): every post and rail is merged into one mesh per
+## x +-8.2, z -13..11.2 with the gate at x 1.64..3.28 between the posts of the roofed arch (Prop_gatearch). The parts are clay models in clay_fence.glb
+## (`Prop_fencepost`, `Prop_fencerail`, `Prop_fencegarland` along the front, `Prop_gateleaf`, build_clay_outside.py): every post and rail is merged into one mesh per
 ## material, each post standing on the yard terrain under it. The gate leaf swings open as the keeper, a guest, the mail
 ## carrier or a porch visitor comes near and shuts behind them with a soft wooden clack (1.0 updateGate). No colliders, so
 ## guests' paths and the navmesh are untouched.
@@ -32,7 +32,7 @@ func _ready() -> void:
 	name = "YardFence"
 	var threaded := LoadingScreen.active or Boot.showing()
 	var src := LIB.instantiate()
-	for prop in ["Prop_fencepost", "Prop_fencerail"]:
+	for prop in ["Prop_fencepost", "Prop_fencerail", "Prop_fencegarland"]:
 		var root := src.get_node(prop) as Node3D
 		var list := []
 		for m in root.find_children("*", "MeshInstance3D", true, false):
@@ -50,8 +50,6 @@ func _ready() -> void:
 	_line(Vector2(-FX, FZ0), Vector2(FX, FZ0), false)
 	_line(Vector2(-FX, FZ0), Vector2(-FX, FZ1), false)
 	_line(Vector2(FX, FZ0), Vector2(FX, FZ1), false)
-	for gx in [1.64, 3.28]:   # the tall gate posts
-		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3(1.2, 1.25, 1.2)), Vector3(gx, _ground(gx, FZ1), FZ1)))
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
 	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen or the splash
 		_task = Job.start(_merge)
@@ -85,7 +83,7 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 		var p := a.lerp(b, float(k) / n)
 		var gy := _ground(p.x, p.y)
 		tops.append(gy)
-		if gate_side and _gate_gap(p):
+		if gate_side and absf(p.x - 2.46) < 0.9:   # the arch's own two posts stand here (OutsideProps, Prop_gatearch)
 			continue
 		var h := 0.95 + sin(p.x * 3.1 + p.y * 1.7) * 0.05   # 1.0: each post a little taller or shorter, leaning a touch
 		var lean := Basis(Vector3.BACK, sin(p.x * 5.0 + p.y) * 0.03) * Basis(Vector3.UP, p.x * 1.7 + p.y)
@@ -108,6 +106,10 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 			var mid := Vector3((pa.x + pb.x) / 2.0, (ya + yb) / 2.0 + y, (pa.y + pb.y) / 2.0)
 			var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis(Vector3.RIGHT, sin(r[1] * 1.7) * 0.6) * Basis.from_scale(Vector3((d.length() + 0.1) / RAIL, 1, 1))
 			_add("Prop_fencerail", Transform3D(bas, mid))
+			if gate_side and r[0] > 0.5:
+				var off := mid.x - 2.46   # the two beside the gate stop short of the arch's posts
+				var by_gate := absf(off) < 2.0
+				_add("Prop_fencegarland", Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis.from_scale(Vector3(0.82 if by_gate else 1.0, 1, 1)), mid + Vector3(signf(off) * 0.1 if by_gate else 0.0, 0, 0)))
 
 
 func _add(prop: String, t: Transform3D) -> void:

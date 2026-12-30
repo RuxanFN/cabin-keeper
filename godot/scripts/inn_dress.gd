@@ -98,7 +98,7 @@ const PLACES := [
 	["bits:Deco_plaque", Vector3(2.9, 1.45, 3.25), 0.0, U, "tier3", false],
 	["props:Prop_feeder", Vector3(-1.6, 0, 6.8), 0.0, U, "feeder", true],
 	["props:Prop_telescope", Vector3(-3.1, 0, 7.9), 0.0, U, "telescope", true],
-	["props:Prop_innsign", Vector3(3.62, 0, 10.92), 0.0, U, "innsign", true],
+	["props:Prop_innsign", Vector3(0.75, 0, 10.85), PI, U, "innsign", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 2.7), -PI / 2, U, "", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
 	["sauna:Prop_barrelsauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
@@ -678,6 +678,44 @@ func _string_lights() -> void:
 			var z := -3.75 + i / 28.0 * 3.75 * 2.0
 			rake.append(Vector3(sx * 4.62, 4.35 + 0.02 - absf(z) * rise / 3.75 - 0.06, z))
 		_strand(root, rake, bulb_out, mats_out, 1.0, wire, sock, true)
+	# round the fire out back: from the cabin's corner over the three poles and home again, all warm
+	var hang := [Vector3(4.3, 2.42, -3.45)]
+	for p: Vector3 in OutsideProps.POLES:
+		hang.append(p + Vector3(0, 2.14, 0))   # the hook on a pole, which stands on the yard at -.06
+	hang.append(hang[0])
+	for k in 4:
+		var a: Vector3 = hang[k]
+		var b: Vector3 = hang[k + 1]
+		var n := roundi(a.distance_to(b) / 0.34)
+		var pts: Array[Vector3] = []
+		for i in n + 1:
+			var t := float(i) / n
+			pts.append(a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.26, 0))
+		_strand(root, pts, bulb_out, mats_in, 1.0, wire, sock, true)
+	# over the path: from the porch beam to the arch, one along each side
+	var warm := Node3D.new()   # all of these as one mesh
+	root.add_child(warm)
+	for x in [[1.35, 1.62], [3.57, 3.30]]:
+		_strand(warm, _sag(Vector3(x[0], 2.42, 5.2), Vector3(x[1], 2.28, 10.85), 0.3), bulb_out, mats_in, 1.0, wire, sock, true)
+	# under the swing's eaves
+	for dz in [-0.80, 0.80]:
+		_strand(warm, _sag(OutsideProps.SWING + Vector3(-1.25, 2.03, dz), OutsideProps.SWING + Vector3(1.25, 2.03, dz), 0.10), bulb_out, mats_in, 1.0, wire, sock, true)
+	# wound round the garland on the front fence, clear of the gate
+	for r in [[-8.1, 1.5], [3.4, 8.1]]:
+		var pts: Array[Vector3] = []
+		for i in roundi((r[1] - r[0]) / 0.2) + 1:
+			var a := i * 1.35
+			pts.append(Vector3(r[0] + i * 0.2, 0.72 + sin(a) * 0.10, YardFence.FZ1 + cos(a) * 0.15))
+		_strand(warm, pts, bulb_out, mats_in, 0.9, wire, sock, true)
+	_one_mesh(warm)
+
+
+func _sag(a: Vector3, b: Vector3, deep: float) -> Array[Vector3]:
+	var n := roundi(a.distance_to(b) / 0.3)
+	var pts: Array[Vector3] = []
+	for i in n + 1:
+		pts.append(a.lerp(b, float(i) / n) - Vector3(0, sin(float(i) / n * PI) * deep, 0))
+	return pts
 
 
 func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: float, wire: Material, sock: Material, with_wire: bool, first := 0) -> void:

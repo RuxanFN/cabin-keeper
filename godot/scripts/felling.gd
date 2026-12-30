@@ -11,9 +11,8 @@ extends Node3D
 ## fell, clean: no blow has missed the cut}); `n.gLogs` the logs lying about, `n.finds` what fell out of the crown ([kind, x, z]),
 ## `n.fellStreak` clean fells in a row tonight. A new night clears them and the pines stand again (1.0 resetForest).
 
-const SPOTS := [[-6.2, 9.5, 1.1], [6.5, 9.0, 1.3], [-7.5, 5.5, 0.9], [7.6, 4.0, 1.0], [-3.3, 9.9, 0.9], [-0.9, 10.1, 0.85], [6.9, 6.95, 0.95], [-5.6, 7.3, 0.8]]
+const SPOTS := [[-7.1, 10.1, 1.0], [7.2, 10.1, 1.0], [-7.4, 6.5, 0.75], [7.5, 6.5, 0.75], [-5.4, 10.4, 0.85], [-7.3, 8.3, 0.9], [7.3, 8.3, 0.85], [5.9, 10.4, 0.75]]   ## a grove in each front corner, the middle open
 const KINDS := ["Tree_yard1", "Tree_yard2", "Tree_yard2", "Tree_yard1", "Tree_yard1", "Tree_yard2", "Tree_yard1", "Tree_yard2"]
-const BOULDERS := [Vector3(6.0, 0, 10.25), Vector3(-2.1, 0, 10.5)]   ## outside_props.gd's two inside the fence
 const MODEL := preload("res://assets/models/yard_pines.glb")
 const REACH := Vector2(0.5, 1.0)         ## m up the trunk a cut can start
 const THROUGH := 0.8                     ## how much of the trunk is cut when it breaks
@@ -527,9 +526,6 @@ func fall_cost(i: int, d: Vector3) -> float:
 				hit["block"] = 20.0
 		if absf(at.x) > YardFence.FX - wide * 0.5 or at.z > YardFence.FZ1 - wide * 0.5:
 			hit["fence"] = maxf(hit.get("fence", 0.0), 6.0 + 6.0 * (1.0 - float(q) / steps))
-		for b in BOULDERS:   # its logs would lie in it
-			if far < 3.2 and Vector2(at.x - b.x, at.z - b.z).length() < 0.6:
-				hit["boulder"] = 4.0
 		for j in _trees.size():
 			if j != i and not _trees[j].has("skip") and _trees[j].state == "up" and (_trees[j].at - at).length() < 0.5 + wide * 0.85:
 				hit["pine%d" % j] = 12.0
@@ -669,9 +665,6 @@ func _shake_loose(i: int, kind: String) -> void:
 	if T.at.dot(side) > 0.0:   # toward the middle of the yard
 		side = -side
 	var at: Vector3 = T.at + T.dir * float(T.tall) * 0.5 + side * 1.35 * float(T.s)
-	for b in BOULDERS:
-		if Vector2(at.x - b.x, at.z - b.z).length() < 0.8:
-			at -= T.dir * 1.0
 	at = Vector3(clampf(at.x, -7.5, 7.5), 0.0, clampf(at.z, 5.6, 10.6))
 	(GameState.n.finds as Array).append([kind, at.x, at.z])
 	_spawn_find(GameState.n.finds.back())
@@ -751,10 +744,6 @@ func _log_spots(T: Dictionary, count: int) -> Array:
 	var out := []
 	for k in count:
 		var at: Vector3 = T.at + T.dir * (0.95 + k * (LOG + 0.02))
-		for b in BOULDERS:
-			var off := Vector3(at.x - b.x, 0, at.z - b.z)
-			if off.length() < 0.75:   # beside a boulder, not in it
-				at = b + (off.normalized() if off.length() > 0.05 else Vector3.FORWARD) * 0.75
 		out.append(Vector3(clampf(at.x, -7.5, 7.5), 0.15, clampf(at.z, 3.8, 10.6)))
 	return out
 

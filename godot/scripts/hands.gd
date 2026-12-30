@@ -246,6 +246,7 @@ const CLAY := {
 	"wood": ["Item_log", "Item_birchlog", "Item_split", "Item_birchsplit", "Item_firewood", "Item_stump"],
 	"lanterns": ["Item_lantern", "Drive_lantern"],
 	"tools": ["Item_broom", "Item_fishbucket", "Item_thermos", "Item_thermoscup"],
+	"shore": ["Pond_rocks1", "Pond_rocks2", "Pond_reedsC", "Pond_log", "Pond_seat", "Pond_creel"],
 	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
 	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
 	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
