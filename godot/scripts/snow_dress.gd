@@ -86,7 +86,7 @@ func check() -> String:
 
 ## Under the loading screen: wait a frame once this one has spent FRAME_US on the dressing.
 func _breathe() -> void:
-	if LoadingScreen.active and Time.get_ticks_usec() - _t0 > FRAME_US:
+	if LoadingScreen.active and Time.get_ticks_usec() - _t0 > LoadingScreen.budget(FRAME_US):
 		await LoadingScreen.step(LoadingScreen.build_progress)
 		_t0 = Time.get_ticks_usec()
 

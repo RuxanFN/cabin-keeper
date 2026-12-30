@@ -29,6 +29,8 @@ signal event(kind: String, g: Guest)   ## "seated", "fed", "asleep", "left"
 
 var inn: Node3D
 var guests: Array = []
+var seating := false   ## tonight's bodies are still being made (_first_night): the loading screen waits
+var _job := -1
 var now := 0.0
 var open := true
 var frozen := false
@@ -78,7 +80,27 @@ func _ready() -> void:
 		add_child(shots)
 		return
 	if auto_start and "--check" not in args:
-		reset_guests.call_deferred()
+		_first_night.call_deferred()
+
+
+## The night the game opens on. Under the loading screen its guests' bodies are made on worker threads first: over a second each.
+func _first_night() -> void:
+	var who := _pick_guests()
+	if LoadingScreen.covering and DisplayServer.get_name() != "headless":
+		seating = true
+		var looks: Array = who.map(func(o): return o[0].look)
+		_job = Job.start(func(i: int) -> void: Guest.warm(looks[i]), looks.size(), looks.size())
+		while not Job.done(_job):
+			await get_tree().process_frame
+		Job.finish(_job)
+		_job = -1
+		seating = false
+	_seat_guests(who)
+
+
+func _exit_tree() -> void:
+	if _job != -1:
+		Job.finish(_job)
 
 
 func _process(dt: float) -> void:
@@ -344,6 +366,11 @@ static func returning(saved: Dictionary) -> Dictionary:
 ## 1.0 resetGuests() for the story traveler, regulars and made-up travelers (uniques, specials, arcs and reunions come with
 ## the conversation and story PRs). Fills the seats you have, each guest on their preferred seat if it is free.
 func reset_guests() -> void:
+	_seat_guests(_pick_guests())
+
+
+## Who comes tonight, and where they sit: [data, seat].
+func _pick_guests() -> Array:
 	clear_guests()
 	guest_seq = 0
 	_used.clear()
@@ -416,6 +443,10 @@ func reset_guests() -> void:
 	for o in order:
 		if o[1] == -1:
 			o[1] = free.pop_front()
+	return order
+
+
+func _seat_guests(order: Array) -> void:
 	var tk := 40.0 + randf() * 25.0 + (25.0 if GameState.n.get("event", "") == "fog" else 0.0)
 	for o in order:
 		var g := add_guest(o[0], o[1])

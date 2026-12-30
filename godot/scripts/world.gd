@@ -37,6 +37,7 @@ var player: CharacterBody3D
 var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
 static var _built := {}        ## path -> the instanced zone, waiting to be added on the main thread
 static var _tasks := {}        ## path -> the Job instancing it; shared, as the loading screen starts them before there is a World (build_ahead)
+static var _in := {}           ## path -> true once a World has the zone: nothing more to build ahead
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in (hidden)
 var _road_pieces: Array = []   ## the same for the road, fed before the town's
@@ -102,6 +103,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_in.clear()
 	if car:   # the title's (title_drone.gd) leaves what is still being built to the inn's World
 		stop()
 
@@ -120,6 +122,8 @@ static func stop() -> void:
 ## (GameState.load_ahead), beside the inn's own build. Waiting for the inn to be whole first took 6 s longer.
 static func build_ahead() -> void:
 	for p in [ROAD, TOWN]:
+		if _in.has(p):   # its file stays loaded: the whole road was built a second time here, for nobody, while the town went in
+			continue
 		if _tasks.has(p):
 			if not Job.done(_tasks[p]):
 				return   # one at a time
@@ -299,6 +303,7 @@ func _show_town(on: bool) -> void:
 
 
 func _add_zone(p: String, z: Node3D) -> void:
+	_in[p] = true
 	z.set("zone", true)   # mountain_road.gd / main.gd: no sky, car, keeper or checks of their own
 	if p == TOWN:
 		z.transform = road.town_at

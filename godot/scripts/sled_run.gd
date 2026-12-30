@@ -199,7 +199,7 @@ static func _make() -> Node:
 	var lib: Node = (load("res://assets/models/sledcourse.glb") as PackedScene).instantiate()
 	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "SledRunSnow" or String(mi.name).begins_with("Set_") and not String(mi.name) in NOT_SOLID:
-			mi.create_trimesh_collision()
+			SOLID._body(mi, SOLID._shape(mi.mesh, "tri"))   # baked, like every other: reading the mesh back held the load up
 	SOLID.slice(lib)
 	return lib
 

@@ -7,6 +7,7 @@ extends Node
 var LIMIT := float(OS.get_environment("QA_HITCH_MS")) if OS.has_environment("QA_HITCH_MS") else 12.0
 const LIMIT_S := 140       ## a first start, with no shaders kept yet, takes this long to give up on
 const BUDGET := 25.0      ## ms: what the player sees may never stand still longer
+const JERK := 9.0         ## ms: two frames of a 240 Hz screen; listed, with the time on this log's clock
 var _curtain_stats := {}
 var _last := 0
 var _ts := {}             ## part -> [ms]
@@ -18,6 +19,7 @@ var _nodes := 0
 var _was := ""
 var _vm := Vector3.ZERO
 var _bad := false
+var _up_at: Array[float] = []   ## when the curtain put up the splash, then the loading screen: its frames on this log's clock
 var _began := 0.0
 var _gone := 0.0
 var note := ""            ## a build step names itself here
@@ -37,7 +39,10 @@ func _ready() -> void:
 	add_child(_late)
 	Boot.drew.connect(_mark.bind("pump"))
 	if Boot.curtain:
-		Boot.curtain.heard.connect(func(what): print("AT %6.2f s: the curtain says %s" % [Time.get_ticks_msec() / 1000.0, what]))
+		Boot.curtain.heard.connect(func(what):
+			if what == "up":
+				_up_at.append(Time.get_ticks_msec() / 1000.0)
+			print("AT %6.2f s: the curtain says %s" % [Time.get_ticks_msec() / 1000.0, what]))
 
 
 func _physics_process(_dt: float) -> void:
@@ -137,15 +142,20 @@ func _summary() -> void:
 			continue
 		var c: Array = st.ms
 		var slow := []
-		var at := 0.0
+		var jerks := []
+		var i := ["splash", "loading"].find(what)
+		var at := _up_at[i] * 1000.0 if i < _up_at.size() else 0.0
 		for ms in c:
 			at += ms
 			if ms > BUDGET:
 				slow.append("%.0f ms at %.1f s" % [ms, at / 1000.0])
+			if ms > JERK:
+				jerks.append("%.0f@%.2f" % [ms, at / 1000.0])
 		_ts["CURTAIN " + what] = c
 		var top := c.duplicate()
 		top.sort()
 		print("CURTAIN %s: the five longest frames %s ms, %d over 11 ms" % [what, top.slice(-5).map(func(x): return snappedf(x, 0.1)), c.filter(func(x): return x > 11.0).size()])
+		print("CURTAIN %s: %d frames over %.0f ms (ms@s): %s" % [what, jerks.size(), JERK, " ".join(jerks)])
 		if slow:
 			_bad = true
 			print("CURTAIN %s: %d frames over %.0f ms: %s" % [what, slow.size(), BUDGET, ", ".join(slow)])

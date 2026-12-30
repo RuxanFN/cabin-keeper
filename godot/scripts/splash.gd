@@ -19,7 +19,8 @@ const BLEND := 0.5         ## the snow clears off the live title
 const FLY := 2.5           ## the title's camera slows into the menu
 const FROM := 0.9          ## how far back it starts (`title.far`)
 const T_UI := 1.15         ## the menu comes up, seconds into the landing
-const WARM := "res://assets/splash/materials.res"   ## one of each kind of material in the title: `-- --list-materials` writes it (`_list_materials`)
+const WARM := "res://assets/splash/materials.res"   ## one of each kind of material in the title: `-- --list-materials` writes it (`list_materials`)
+const GAME := "res://assets/splash/game_materials.res"   ## the same for the inn, the road and the town, less what the title has: written behind the loading screen (loading_screen.gd)
 const SMOOTH := 3          ## smooth frames in a row that say the title is ready...
 const WAKE := 0.6          ## under the curtain: seconds before the cut the title goes back to its full frame rate...
 ## The cabin's furniture (InnDress.lib_path), read beside the title's scripts, which take as long
@@ -73,6 +74,7 @@ func _ready() -> void:
 	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
 	_kinds = load(WARM).get_meta("kinds")
+	Boot.kinds = load(GAME).get_meta("kinds") if ResourceLoader.exists(GAME) and not _fast else []
 	ResourceLoader.load_threaded_request(TITLE)
 	if DisplayServer.get_name() != "headless":   # its renderer crashes when two threads make meshes at once
 		for l in LIBS:
@@ -91,6 +93,8 @@ func _process(dt: float) -> void:
 			Boot.advance()
 			if _far:
 				if Boot.time < CUT - WAKE and not _skip:
+					if Boot.kinds:   # not behind the Godot screen: there they held up the title's scripts, 2 to 4 s in all
+						Boot.make_up(Boot.kinds.pop_back())
 					return
 				if Engine.max_fps == RESTING:
 					Quality.display()
@@ -114,15 +118,11 @@ func _process(dt: float) -> void:
 		_canvas.queue_redraw()
 
 
-## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in.
+## Behind the Godot screen: one shader a frame (up to 100 ms each, and nothing moves) until the title's scripts are in. The game's
+## follow under the curtain's splash (`_process`), where nobody sees this thread stop, and the rest under the loading screen.
 func _wait() -> void:
 	if _kinds:
-		var kind: Array = _kinds.pop_back()
-		var m: Material = ClassDB.instantiate(kind[0])
-		for k in kind[1]:
-			m.set(k, kind[1][k])
-		m.get_rid()   # or Godot leaves the shader until something is drawn with it
-		_kept.append(m)
+		Boot.make_up(_kinds.pop_back())
 	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
 		return
 	_go()
@@ -323,10 +323,12 @@ func _music_in() -> void:
 
 ## Godot compiles a shader for every new mix of material settings, 0.1 s each, and most of the title's materials are made in code as
 ## it is built. So its mixes are kept in a file, made up behind the Godot screen instead. Run this again when the title gets new kinds
-## of material: a missing one only costs a short stutter.
-func _list_materials() -> void:
+## of material: a missing one only costs a short stutter. `but`: kinds to leave out.
+static func list_materials(root: Node, path: String, but: Array = []) -> void:
 	var seen := {}
 	var kinds := []
+	for k: Array in but:
+		seen[k[1].shader if k[1].has("shader") else str(k[0], k[1])] = true
 	var add := func(m: Material) -> void:
 		while m:
 			if m is ShaderMaterial:
@@ -343,7 +345,7 @@ func _list_materials() -> void:
 					seen[str(m.get_class(), mix)] = true
 					kinds.append([m.get_class(), mix])
 			m = m.next_pass
-	for n in _title.find_children("*", "GeometryInstance3D", true, false):
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
 		add.call(n.material_override)
 		add.call(n.material_overlay)
 		var meshes: Array = []
@@ -359,9 +361,14 @@ func _list_materials() -> void:
 		for mesh in meshes:
 			for i in mesh.get_surface_count() if mesh else 0:
 				add.call(mesh.surface_get_material(i))
+	if path == GAME:   # and what only shows later
+		for f in ResourceLoader.list_directory("res://shaders"):
+			if f.ends_with(".gdshader") and not seen.has(load("res://shaders/" + f)):
+				kinds.push_front(["ShaderMaterial", {"shader": load("res://shaders/" + f)}])   # last made up
 	var r := Resource.new()
 	r.set_meta("kinds", kinds)
-	ResourceSaver.save(r, WARM)
+	ResourceSaver.save(r, path)
+	print("materials: %d kinds in %s" % [kinds.size(), path])
 
 
 func _done() -> void:
@@ -369,7 +376,7 @@ func _done() -> void:
 		push_error("CHECK FAILED: the splash showed no frames, or left the title's camera or menu behind")
 		get_tree().quit(1)
 	if "--list-materials" in _args:
-		_list_materials()
+		list_materials(_title, WARM)
 	_state = ""
 	Boot.finish()
 	if Boot.curtain:

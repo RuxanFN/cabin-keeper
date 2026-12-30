@@ -22,7 +22,8 @@ const BUILD_END := 0.7        ## ...then the new scene's build up to here...
 const WORLD_END := 0.92       ## ...then the road and the town loading, still behind the live view; the swap and the settle fill the rest
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
 const WORLD_MAX := 30.0       ## seconds to wait at most for the world's road and town to load (world.gd settled)
-const STEADY := 20            ## under the curtain: even frames in a row before it lifts...
+const UNSEEN_FPS := 30        ## under the curtain the whole scene draws no faster than this: flat out it took the graphics card from the train (40 to 140 ms a frame with another game open)
+const STEADY := 8             ## under the curtain: even frames in a row before it lifts...
 const STEADY_MAX := 3.0       ## ...or this many seconds
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
 const NIGHT := Color(0.04, 0.05, 0.09)
@@ -46,6 +47,10 @@ func _warm_shaders() -> void:
 	for spec in [["", false], ["", true], [Hands.OWN[0], false]]:
 		Hands.clone_item(spec[0], spec[1])   # the keeper's hand models (kept in Hands): 100 ms when the player first asked
 		await get_tree().process_frame
+	while Boot.kinds:   # what the splash was too short for
+		Boot.make_up(Boot.kinds.pop_back())
+		await get_tree().process_frame
+	var had: Array = Boot._made.filter(func(m): return m is ShaderMaterial).map(func(m): return m.shader.resource_path)
 	var all := code_shaders()
 	for f in ResourceLoader.list_directory("res://shaders"):
 		if f.ends_with(".gdshader"):
@@ -54,7 +59,8 @@ func _warm_shaders() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = s
 		_warm.append(m)
-		await get_tree().process_frame
+		if not s.resource_path in had:
+			await get_tree().process_frame
 	# the built-in material variants the inn's systems make in code: each compiled as it was first used, 60-160 ms a time
 	var hands := Hands.new()
 	for n: Node3D in [hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK}, false)]:
@@ -88,6 +94,7 @@ var _warmed := false
 var _came := Time.get_ticks_msec()   ## when the screen came up
 var _task := -1              ## the worker thread making the new scene
 const UNSEEN_SCALE := 0.25    ## under the curtain the finished scene's first draws are small: at full size they held up the card, and the train with it
+var _marks := PackedStringArray()   ## when each part of the load was done, for the line printed at the end
 static var _unseen := false  ## the curtain is up: nobody sees how long a frame takes
 
 
@@ -104,6 +111,7 @@ func _ready() -> void:
 	await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": GameState.settings, "in": DIP_IN}):
 		_curtain = Boot.curtain
+		_mark("up")
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees these frames, and the workers wait for one at every mesh they read back
 		Engine.max_fps = 480
 		_unseen = true
@@ -150,6 +158,7 @@ func _ready() -> void:
 		_tween(_fade, "color:a", 0.0, DIP_IN)
 	await _warm_shaders()
 	_warmed = true
+	_mark("shaders")
 
 
 func _process(dt: float) -> void:
@@ -201,6 +210,10 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()   # nothing reaches the old or new scene while this is up
 
 
+func _mark(what: String) -> void:
+	_marks.append("%s %.1f" % [what, (Time.get_ticks_msec() - _came) / 1000.0])
+
+
 ## Spread a build over frames under the loading screen: `await LoadingScreen.step(0.4)` sets the engine's build share and
 ## waits a frame. Without a loading screen it returns at once, so a direct launch (`-- --inn`) builds in one go.
 static func step(progress: float) -> void:
@@ -211,9 +224,9 @@ static func step(progress: float) -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
-## Work a frame may do under this screen, in microseconds: four times as much while the curtain hides the game's own frames.
+## Work a frame may do under this screen, in microseconds: ten times as much while the curtain hides the game's own frames.
 static func budget(us: int) -> int:
-	return us * 4 if _unseen else us
+	return us * 10 if _unseen else us
 
 
 func _exit_tree() -> void:
@@ -237,6 +250,7 @@ func _leave(packed: PackedScene) -> void:
 	var catch_up := Engine.max_physics_steps_per_frame
 	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one (nothing plays under here)
 	_building = true
+	_mark("read")
 	covering = true
 	active = true
 	build_progress = 0.0
@@ -254,13 +268,14 @@ func _leave(packed: PackedScene) -> void:
 		make.call()
 	else:
 		_task = Job.start(make)
-	while (_task != -1 and not Job.done(_task)) or not _warmed or Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
+	while (_task != -1 and not Job.done(_task)) or not _warmed:
 		build_progress = move_toward(build_progress, 0.25, get_process_delta_time() * 0.1)
 		await get_tree().process_frame
 	if _task != -1:
 		Job.finish(_task)
 		_task = -1
 	_next = made[0]
+	_mark("made")
 	_next.process_mode = Node.PROCESS_MODE_DISABLED   # nothing moves, falls or thinks until it is shown; its bodies stay out of physics
 	if _next is Node3D:
 		(_next as Node3D).visible = false
@@ -270,6 +285,7 @@ func _leave(packed: PackedScene) -> void:
 	_keep_hidden()
 	if _next.has_signal("built") and not _next.get("is_built"):
 		await _next.built
+	_mark("built")
 	active = false
 	build_progress = 1.0
 	get_tree().node_added.disconnect(_keep_static)
@@ -285,6 +301,9 @@ func _leave(packed: PackedScene) -> void:
 		await get_tree().process_frame
 		w_wait += (Time.get_ticks_usec() - t1) / 1000000.0
 		_goal = maxf(_goal, lerpf(BUILD_END, WORLD_END, world.load_progress()))
+	var guests := get_tree().get_first_node_in_group("guests_mgr")
+	while guests and guests.seating:
+		await get_tree().process_frame
 	for n in running:
 		if is_instance_valid(n):
 			n.process_mode = Node.PROCESS_MODE_INHERIT
@@ -294,6 +313,7 @@ func _leave(packed: PackedScene) -> void:
 	if world:
 		print("loading: the world settled in %.1f s (%s)" % [w_wait, "ok" if w_wait < WORLD_MAX else "gave up waiting"])
 	_goal = WORLD_END
+	_mark("world")
 	_keep_hidden()
 	# The swap. The new inn's first frames are heavy (first draw, every system's first tick): the view covers them.
 	if _cam:
@@ -303,6 +323,7 @@ func _leave(packed: PackedScene) -> void:
 	if is_instance_valid(old) and old != _next:
 		await _clear(old)   # its WorldEnvironment leaves, the new scene's takes over
 	_goal = 0.95
+	_mark("cleared")
 	if is_instance_valid(_next_cam):
 		_next_cam.make_current()
 	if _unseen:
@@ -310,6 +331,9 @@ func _leave(packed: PackedScene) -> void:
 	get_viewport().disable_3d = false
 	await _reveal()
 	_goal = 0.98
+	_mark("shown")
+	if _unseen:
+		Engine.max_fps = UNSEEN_FPS * 2
 	_next.process_mode = Node.PROCESS_MODE_INHERIT
 	for l in _hidden:
 		if is_instance_valid(l):
@@ -322,11 +346,18 @@ func _leave(packed: PackedScene) -> void:
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
+	_mark("settled")
 	for tune: PerfTune in _next.get_children().filter(func(n): return n is PerfTune):
 		await tune.batch(budget(12000))
 	if world and world.car and world.player:
 		await world.car.warm(world.player)
+	while Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
+		await get_tree().process_frame
 	_goal = 1.0
+	_mark("batched")
+	if "--list-materials" in _args:
+		var splash: GDScript = load("res://scripts/splash.gd")
+		splash.list_materials(_next, splash.GAME, load(splash.WARM).get_meta("kinds"))
 	if _view:
 		_view.done()
 	Engine.max_physics_steps_per_frame = catch_up
@@ -336,8 +367,11 @@ func _leave(packed: PackedScene) -> void:
 	if _curtain:
 		visible = false
 		get_viewport().scaling_3d_scale = Quality.scale()   # full size again
-		Quality.display()
+		Engine.max_fps = UNSEEN_FPS
 		await _steady()   # the game draws under the curtain first, or its first frames would show through the fade
+		Quality.display()
+		_mark("steady")
+		print("loading: s since it came up: %s" % ", ".join(_marks))
 		await _curtain.lift({"do": "arrive", "secs": ARRIVE})
 		Boot.drop_curtain()
 		queue_free()
@@ -386,7 +420,7 @@ func _clear(old: Node) -> void:
 	for c in _parts(old):
 		if is_instance_valid(c):
 			c.free()
-		if Time.get_ticks_usec() - t0 > 6000:
+		if Time.get_ticks_usec() - t0 > budget(6000):
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	old.free()
