@@ -35,6 +35,11 @@ const TEXT_SOFT := Color("#D2C4B0")
 const TEXT_OFF := Color("#AFA393")   # what cannot be pressed or bought
 const EDGE := Color(0.08, 0.05, 0.08, 0.85)
 const DONE := Color("#B4CB9F")       # owned, earned: the sage of a switch that is on (#91AE78), lighter for words
+const KEEPER := "res://assets/fonts/keeper.fnt"   ## small letters with real lowercase, for the shop's panel (tools/bake_keeper_font.py)
+const PAGE_EDGE := Color("#150C0B")      # the shade under Keeper's words
+const PAGE_SOFT := Color("#E6D6C0")
+const PAGE_OFF := Color("#B09C8A")       # too dear or locked: the name
+const PAGE_OFF_SOFT := Color("#A08D7E")  # and what it does
 const RULE := Color(1.0, 0.945, 0.863, 0.3)
 # The logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in cabin-keeper/cabin-logo.svg;
 # C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match). The title's menu and every heading use it.
@@ -300,6 +305,39 @@ static func pixel_font() -> FontFile:
 	return _font
 
 
+static func keeper_font() -> Font:
+	return load(KEEPER)
+
+
+## Screen pixels per art pixel on a page that is laid out in art pixels and scaled up whole (the shop): lettering, icons and boxes all
+## share it, so no two pixels on the page differ in size.
+static func whole_px() -> int:
+	return maxi(1, page_px())
+
+
+## The art as it is, one unit a pixel, for such a page.
+static func plain(name: String) -> Texture2D:
+	var id := "plain:" + name
+	if not _fixed.has(id):   # kept, for a drawn texture let go of turns white
+		var own := ART % name
+		_fixed[id] = load(own if ResourceLoader.exists(own) else "res://assets/px/%s.png" % name)
+	return _fixed[id]
+
+
+## The same washed out: what cannot be bought yet.
+static func faint(name: String) -> Texture2D:
+	var id := "faint:" + name
+	if not _fixed.has(id):
+		var img := _image(plain(name).resource_path)
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				var g := c.get_luminance()
+				img.set_pixel(x, y, Color(Color(g, g, g).lerp(c, 0.35), c.a * 0.6))
+		_fixed[id] = ImageTexture.create_from_image(img)
+	return _fixed[id]
+
+
 # --- building blocks for a screen ------------------------------------------------------------------
 
 static func label(text: String, variation: String, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -560,15 +598,15 @@ static func stitches(to_right := false, to_edge := false) -> Control:
 
 
 ## `scroll` with its list fading out at an edge that hides more of it, instead of cutting a row in half: what the box draws is
-## the mask its list shows through.
-static func faded(scroll: ScrollContainer) -> Control:
+## the mask its list shows through. `k` is the size of an art pixel, if not the UI's.
+static func faded(scroll: ScrollContainer, k := 0) -> Control:
 	var box := MarginContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	box.add_child(scroll)
 	var bar := scroll.get_v_scroll_bar()
 	box.draw.connect(func():
-		var p := float(px())
+		var p := float(k if k else px())
 		var w := box.size.x - (bar.size.x if bar.visible else 0.0)
 		var top := FADE if bar.value > 0.0 else 0
 		var foot := FADE if bar.value < bar.max_value - bar.page - 1.0 else 0

@@ -26,15 +26,13 @@ var _rows := {}          ## finish id -> row Control
 var _tabs := {}
 
 
-## One line for the upgrade board: the "Make it yours" row with its Decorate button, at the top of `list`.
-static func add_button(list: VBoxContainer, board: CanvasLayer) -> void:
-	var d: Decor = board.inn.get_node_or_null("Decor")
-	if d == null:
-		return
-	var look: GDScript = load("res://ui/upgrade_board.gd")
-	list.add_child(look.h4("Make it yours", true))
-	var b := BuyBtn.new("Decorate")
-	b.pressed.connect(func():
+## The shop's first row under Decor: it opens this page, and the shop comes back after.
+static func shop_row(board: CanvasLayer) -> ShopRow:
+	if board.inn == null or board.inn.get_node_or_null("Decor") == null:
+		return null
+	var r := ShopRow.new("", "up_decorate", "Decorate the cabin", "Change the walls, floors and more.", "Open")
+	r.verb = "Open"
+	r.pressed.connect(func():
 		var s := DecorScreen.new(board.inn)
 		board.get_parent().add_child(s)
 		board.visible = false
@@ -43,7 +41,7 @@ static func add_button(list: VBoxContainer, board: CanvasLayer) -> void:
 			board.set_process_unhandled_input(true)
 			board.visible = true
 			board._build()))
-	list.add_child(look.item("Decorate the cabin", "Change the walls, floors and more.", b, false, "up_decorate"))
+	return r
 
 
 func _init(p_inn: Node3D = null) -> void:
