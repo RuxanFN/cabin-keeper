@@ -19,7 +19,7 @@ const WORKERS := 3         ## threads that decode: one 1440p frame takes about a
 const FADE := 0.4          ## the Godot screen into the splash, seconds
 const DIRECT := ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]   ## go straight to a scene, unless `--title` is given
 
-var kinds: Array = []      ## the game's kinds of material still to make up: behind the loading screen
+var kinds: Array = []      ## the game's kinds of material still to make up: behind the splash as far as it lasts (splash.gd), the rest behind the loading screen
 var _made: Array[Material] = []   ## one of each, kept, or Godot throws their shaders away again
 var curtain: Node          ## curtain.gd, while there is one: it draws the splash and the loading screen, and `pump` has nothing to do
 var frame := -1            ## the splash's frame on screen; -1 while the Godot screen is up
