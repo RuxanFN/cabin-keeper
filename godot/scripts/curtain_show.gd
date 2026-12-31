@@ -7,6 +7,7 @@ extends Node
 
 const IDLE_FPS := 20
 const CUT := 120 / 30.0       ## splash.gd
+const LOGO_HOLD := 2.0        ## the Godot screen, held here: without it, it was gone as soon as the window had gone full screen (Kevin, 2026-12-31: "theres no godot screen")
 const ROOM := Vector2(0.12, 0.9)   ## seconds of splash.wav with only the room in them
 const VIEW := "res://scripts/loading_view.gd"
 
@@ -179,8 +180,10 @@ func _play(volume: float) -> void:
 		var was := Time.get_ticks_usec()
 		await get_tree().process_frame
 		smooth = smooth + 1 if Time.get_ticks_usec() - was < 15000 else 0
+	Boot.holding = true   # before the wait: a `go` that comes during it must count
+	_say("up")   # the game starts reading now, behind the Godot screen
+	await get_tree().create_timer(LOGO_HOLD).timeout
 	_part = "splash"
-	Boot.holding = true
 	Boot.play()
 	_sound.volume_db = volume
 	_hush = AudioStreamPlayer.new()   # the room, while the picture waits
@@ -192,7 +195,6 @@ func _play(volume: float) -> void:
 	_hush.volume_db = volume
 	add_child(_hush)
 	_hush.play()
-	_say("up")
 
 
 func _splash_over() -> void:
