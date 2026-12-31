@@ -57,6 +57,19 @@ func _process(dt: float) -> void:
 				print("loading: the screen is gone at %.1f s" % (Time.get_ticks_msec() / 1000.0))
 				set_process(false)
 				await get_tree().create_timer(20.0).timeout
+				if "--drive" in OS.get_cmdline_user_args():   # then up by the inn, into the wagon and to town, everything loaded as a player has it (QA_HITCH_SECS ends it)
+					var world := cur.get_node("World") as World
+					Engine.time_scale = 1.0
+					var on: Vector3 = world.road.tangent(world.road.path_s[0] + 9.0)   # where the road starts: at this speed the autopilot hits the driveway's bend
+					world.car.global_transform = Transform3D(Basis.looking_at(on), world.road.park_start + Vector3.UP * 0.35)
+					world.car.reset_physics_interpolation()
+					world.player.global_position = world.car.global_position + world.car.global_basis * Vector3(-2.6, 0.3, 0)
+					world.player.look_at_from_position(world.player.global_position, world.car.global_position + Vector3.UP * 0.3)
+					await get_tree().create_timer(15.0).timeout
+					print("drive: into the car at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+					world.args = PackedStringArray(["--road"])   # no checks on the way
+					world._start_autopilot()
+					return
 			if "--perf-spots" in OS.get_cmdline_user_args():   # perf_walk.gd quits when it has its numbers
 				set_process(false)
 				return

@@ -917,6 +917,13 @@ func _tracks() -> void:
 		_track_at[i] = q
 
 
+## Paused at speed, the drawn car goes on to its last physics tick (up to 40 cm) and the camera, no longer run, stayed behind: in the seat's back.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and driving and _blend.is_empty():
+		reset_physics_interpolation()
+		_process(0.0)
+
+
 ## The camera runs every rendered frame off the car's interpolated transform (the physics ticks alone made it stutter).
 ## Only the point it orbits is smoothed (a short lag across the ground, a softer one up and down so bumps don't shake it); the
 ## mouse turns it round that point 1:1, with no lag. Let go of the mouse and it eases back behind the car the short way round.

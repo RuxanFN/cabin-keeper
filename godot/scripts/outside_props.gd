@@ -106,8 +106,8 @@ func _lantern(hook: Node3D, glow: float, reach: float, energy: float) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = Color("FFB15A")
 	light.omni_range = reach
-	light.omni_attenuation = 2.0
-	light.light_energy = energy * NightSky.I2E
+	light.omni_attenuation = 1.2   # at 2 the post it hangs on, a hand away, burnt white; as bright as that a third of the way out
+	light.light_energy = energy * NightSky.I2E * pow(reach / 3.0, -0.8)
 	light.position.y = -0.18
 	Hands.lamp_light(light)
 	light.set_meta("flicker", light.light_energy)

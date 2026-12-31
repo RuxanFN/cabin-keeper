@@ -4,7 +4,7 @@ Christian's master list, started 2026-12-27 from a playtest of `main` at `292a84
 Everything here should be high quality, with no mistakes. **When an item is finished and merged, delete it from this list.**
 
 ## Do first
-- [ ] Finish the performance fix: Godot's render thread takes a third to a half off every frame on Christian's PC, but it is off by default because it stuttered on Kevin's RTX 4080 SUPER on 2026-12-27. Test it there with `godot/override.cfg` (see `docs/PERF.md`), then turn it on for everyone
+- [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")
 
 ## Nights 5 to 10 (the demo ends with night 10)
 - [ ] Night 5, teaches tools and the outdoors (Claude's suggestion, 2026-12-28): Opal's car is in the snowbank; split firewood, shovel and drive to get it out

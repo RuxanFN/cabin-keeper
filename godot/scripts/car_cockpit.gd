@@ -46,6 +46,8 @@ const MIRROR_PX := Vector2i(360, 80)
 const MIRROR_HZ := 20.0          ## a second look at the whole world, so not at every frame
 const MIRROR_FOV := 11.0         ## degrees tall: a little wider than a real mirror's, so the road reads
 const TWIN_LAYER := 1 << 20      ## above what any other camera sees
+const GLASS_IN := 0.06           ## the side windows' tint from the seat...
+const GLASS_OUT := 0.42          ## ...and from anywhere else (build_car.py GLASS)
 const CABIN_LAYER := 1 << 15     ## what the daylight in the cabin falls on (`_day`), so it never spills onto the snow outside
 const SUN_LAYER := 1 << 8        ## the sun and moon, once the mirror has its own copy without shadows (`_mirror_sun`)
 const MIRROR_LAYER := 1 << 19    ## the mirror's own picture, kept out of its own camera
@@ -118,6 +120,10 @@ func _ready() -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if m and m.resource_name == "CarGlass" and mi.get_surface_override_material(s) == null:   # its own copy, clearer from the seat (_process)
+				m = m.duplicate()
+				mi.set_surface_override_material(s, m)
+				_mats.get_or_add("CarGlass", []).append(m)
 			if m and m.resource_name in ["GaugeFace", "RadioDial", "DomeLens"]:
 				m = m.duplicate()
 				m.emission_enabled = true
@@ -138,8 +144,9 @@ func _ready() -> void:
 	cam.near = 0.03                # the mittens on the wheel are close
 	add_child(cam)
 	_lamp = OmniLight3D.new()      # the dials' own glow on the dash, the wheel and the mittens
-	_lamp.light_color = AMBER
+	_lamp.light_color = AMBER.lerp(Color(1, 0.86, 0.68), 0.6)
 	_lamp.omni_range = 0.55
+	_lamp.omni_attenuation = 0.3   # the arm turning the wheel passes a hand from it: at 1 the green sleeve burned mustard
 	_lamp.light_energy = 0.0
 	_lamp.position = eye + Vector3(0, -0.3, -0.5)
 	add_child(_lamp)
@@ -153,7 +160,7 @@ func _ready() -> void:
 	_day.position = Vector3(0, 1.41, 0.3)
 	_day.omni_range = 2.6
 	_day.omni_attenuation = 0.5    # soft and even, not a bulb
-	_day.light_specular = 0.05
+	_day.light_specular = 0.0      # the side windows threw it back as a white dot over the hills
 	_day.light_cull_mask = CABIN_LAYER
 	add_child(_day)
 	_in_cabin(model)
@@ -172,6 +179,7 @@ func _in_cabin(n: Node) -> void:
 func _mirror() -> void:
 	_mirror_vp = SubViewport.new()
 	_mirror_vp.size = MIRROR_PX
+	_mirror_vp.use_hdr_2d = true   # so the raw light is not cut off at white
 	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_mirror_vp)
 	_mirror_cam = Camera3D.new()
@@ -203,7 +211,7 @@ func _mirror() -> void:
 ## The world's sky and tone without its costly effects: bounce light, haze and reflections were worked out a second time for a strip of glass.
 static func mirror_env(world: Environment) -> Environment:
 	var e := Environment.new()
-	NightSky.three_look(e)
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # raw light: the main view tonemaps the glass with the rest (twice made the trees black)
 	e.glow_enabled = false
 	e.background_mode = Environment.BG_SKY
 	e.sky = world.sky
@@ -503,7 +511,9 @@ func _process(dt: float) -> void:
 	var radio: bool = car.trip != null and car.trip.radio_i > 0
 	for m in _mats.get("RadioDial", []):
 		m.emission_energy_multiplier = (1.2 if radio else 0.0) * maxf(_glow, 0.35)
-	_lamp.light_energy = 0.12 * _glow
+	for m in _mats.get("CarGlass", []):   # smoky from outside; from the seat that much made the side windows an hour later than the windscreen
+		m.albedo_color.a = GLASS_IN if cam.current else GLASS_OUT
+	_lamp.light_energy = 0.15 * _glow
 	for m in _mats.get("DomeLens", []):
 		m.emission_energy_multiplier = 2.0 * dome
 	_dome_lamp.light_energy = 0.5 * dome
@@ -518,6 +528,7 @@ func _process(dt: float) -> void:
 		for m in car.parts._mats:
 			m.set_shader_parameter("frost", frost)
 			m.set_shader_parameter("mist", mist)
+			m.set_shader_parameter("sky", lerpf(0.14, 1.0, day))   # the same glow at midnight as at noon made the snowy glass a lamp
 
 
 static func _smooth(k: float) -> float:

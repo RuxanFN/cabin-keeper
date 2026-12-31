@@ -16,12 +16,14 @@ void vertex() {
 }
 
 void fragment() {
-	float d = texture(depth_tex, SCREEN_UV).r;
+	float d = texture(depth_tex, SCREEN_UV).r;   // reverse z: the sky is at 0
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	vec3 vp = v.xyz / v.w;
+	// the sky, and on a clear day everything near (no air under 160 m), would blend in nothing
+	if (d <= 0.0 || (ck_mist.a <= 0.0 && ck_white.x <= 0.0 && -vp.z <= 160.0)) discard;
 	vec3 wp = (INV_VIEW_MATRIX * vec4(vp, 1.0)).xyz;
 	// 2.0 on top of 1.0's exp2 fog: a light air, thinner up the slopes, cool at golden hour
 	vec4 f = misted(fair_air(wp, -vp.z), wp, length(vp), CAMERA_POSITION_WORLD);
 	ALBEDO = f.rgb;
-	ALPHA = d > 0.0 ? f.a : 0.0;   // reverse z: the sky is at 0
+	ALPHA = f.a;
 }

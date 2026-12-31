@@ -37,3 +37,16 @@ void fragment() {
 	ROUGHNESS = mix(rm.g, .85, cover);
 	METALLIC = rm.b * (1.0 - cover);
 }
+
+// Lambert and a faint sheen, but never lit past 2.5: she sleeps half a metre from the hearth's light, which burnt her white
+void light() {
+	vec3 lit = ATTENUATION * LIGHT_COLOR / PI;
+	float k = max(lit.r, max(lit.g, lit.b));
+	lit *= k > 1.5 ? 2.5 / (k + 1.0) : 1.0;
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += lit * nl;
+	float a = max(ROUGHNESS * ROUGHNESS, 0.01);
+	float nh = clamp(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0, 1.0);
+	float d = nh * nh * (a * a - 1.0) + 1.0;
+	SPECULAR_LIGHT += lit * nl * 0.04 * SPECULAR_AMOUNT * a * a / (d * d) * 0.25;
+}

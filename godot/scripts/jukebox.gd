@@ -14,6 +14,8 @@ const INSIDE_DB := -13.0      ## background music, under the talk, as in a real 
 var station := 2              ## 0 off, else CarRadio.STATIONS[station - 1]; it starts on pop
 var _dial := CarRadio.new()   ## off the tree: only its on_air() clock and stream cache
 var _player := AudioStreamPlayer3D.new()
+var _join := SongJoin.new()   ## tunes in mid-song without a hitch
+var _started := false
 var _ducked := false
 var _inside := 1.0            ## 1 inside the diner, 0 outside, eased
 var _lp: AudioEffectLowPassFilter   ## on the "Jukebox" bus, which sends to Music
@@ -28,7 +30,7 @@ func _ready() -> void:
 	_player.position = Vector3(0, 0.5, 0)
 	_player.finished.connect(_play_live)
 	add_child(_player)
-	_play_live()
+	_player.add_child(_join)
 
 
 ## The "Jukebox" bus (made once, under Music, so the music volume setting still applies) and its low-pass filter.
@@ -70,14 +72,13 @@ func interact(_player_node: Node3D) -> void:
 
 func _play_live() -> void:
 	if station == 0:
-		_player.stop()
+		_join.stop()
 		return
 	var at := _dial.on_air(CarRadio.STATIONS[station - 1], Time.get_unix_time_from_system())
 	if at.is_empty():
-		_player.stop()
+		_join.stop()
 		return
-	_player.stream = _dial._stream(at[0])
-	_player.play(at[1])
+	_join.play(_dial._stream(at[0]), at[0], at[1])
 
 
 ## Inside the diner's walls (the shop's own space: the body runs x -6..6, z 0..-7; the vestibule out to z 1.25).
@@ -89,6 +90,9 @@ func is_inside(p: Vector3) -> bool:
 
 
 func _process(dt: float) -> void:
+	if not _started:   # once the town is awake: the song on the air then
+		_started = true
+		_play_live()
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl == null:
 		return

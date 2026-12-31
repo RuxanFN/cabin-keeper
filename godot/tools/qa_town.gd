@@ -495,7 +495,72 @@ func run() -> void:
 			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA TOWN saved ", path)
+			await _pick(cam)
 	get_tree().quit(0)
+
+
+## `QA_PICK=x,y` (parts of the picture): every surface the view's ray at that spot goes through, nearest first, with its mesh and
+## material. For finding whose snow or wall it is that shows where it should not.
+func _pick(cam: Camera3D) -> void:
+	var q := OS.get_environment("QA_PICK").split_floats(",", false)
+	if q.size() < 2:
+		return
+	var at := Vector2(q[0], q[1]) * get_viewport().get_visible_rect().size
+	var from := cam.project_ray_origin(at)
+	var hits := _through(from, from + cam.project_ray_normal(at) * 60.0, true)
+	for h in hits.slice(0, 8):
+		print("QA PICK %.2f m %s" % [h[0], h[1]])
+	if hits.size() > 1:   # and straight down through the second one (the first is the snow ring, flat until its shader drapes it), hidden meshes too
+		var p: Vector3 = hits[1][2]
+		print("QA PICK ground map's snow at %s: %.3f" % [p, SnowTrails.inst.ground_at(p.x, p.z)])
+		for h in _through(p + Vector3.UP, p + Vector3.DOWN, false):
+			print("QA PICK under %s" % h[1])
+	var tone := func() -> Color:   # that spot as it is on the screen
+		for _i in 3:
+			await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		var px := Vector2i(Vector2(q[0], q[1]) * Vector2(im.get_size()))
+		var sum := Color(0, 0, 0)
+		for k in 49:
+			var c := im.get_pixelv(px + Vector2i(k % 7 - 3, k / 7 - 3))
+			sum += c / 49.0
+		return sum
+	var whole: Color = await tone.call()
+	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):   # and what is really drawn there, shaders and all: each hidden in turn
+		if not g.is_visible_in_tree() or not (g.global_transform * g.get_aabb()).grow(1.0).intersects_segment(from, hits[0][2] + (hits[0][2] - from).normalized() * 6.0 if not hits.is_empty() else from):
+			continue
+		g.visible = false
+		var c: Color = await tone.call()
+		g.visible = true
+		if absf(c.r - whole.r) + absf(c.g - whole.g) + absf(c.b - whole.b) > 0.06:
+			print("QA PICK drawn there: %s, %s without it %s" % [g.get_path(), whole, c])
+
+
+func _through(from: Vector3, to: Vector3, seen: bool) -> Array:
+	var hits := []
+	for mi: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		if (seen and not mi.is_visible_in_tree()) or mi.mesh == null:
+			continue
+		var inv := mi.global_transform.affine_inverse()
+		if not mi.mesh.get_aabb().grow(0.01).intersects_segment(inv * from, inv * to):
+			continue
+		for s in mi.mesh.get_surface_count():
+			var tm := TriangleMesh.new()
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ix = arr[Mesh.ARRAY_INDEX]
+			var faces := PackedVector3Array()
+			for i in (ix.size() if ix else v.size()):
+				faces.append(v[ix[i]] if ix else v[i])
+			tm.create_from_faces(faces)
+			var h := tm.intersect_segment(inv * from, inv * to)
+			if h:
+				var p: Vector3 = mi.global_transform * h.position
+				var m := mi.get_active_material(s)
+				hits.append([p.distance_to(from), "%s surface %d (%s, %s) at %s" % [mi.get_path(), s, m.resource_name if m else "", m.resource_path if m else "", p], p])
+	hits.sort_custom(func(a, b): return a[0] < b[0])
+	return hits
 
 
 ## `QA_SHOP_AT="name|Grocery|x,y,z|x,y,z;..."`: any eye and look-at in a shop's own space, at 5 PM (or `QA_SHOP_HOUR`), as name.png (`QA_REACH=45,120`: with the sun's shadows to each). The keeper
@@ -1334,11 +1399,19 @@ func _perf_town(w: World) -> void:
 		return
 	if "--perf-owners" in OS.get_cmdline_user_args():   # draw calls each part of the scene costs here, and how far merging would take it
 		var parts: Array = w.town.get_children() + w.get_children() + get_tree().current_scene.get_children()
+		if OS.has_environment("QA_OWNERS"):   # paths under World: just their children
+			parts = []
+		for top: String in OS.get_environment("QA_OWNERS").split(",", false):
+			parts += w.get_node(top).get_children() if w.has_node(top) else []
+		var tris := func() -> Array:   # thousands drawn: in the picture, in the shadow maps
+			return [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW].map(func(t): return get_viewport().get_render_info(t, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000)
 		var base := await _draws()
+		var all: Array = tris.call()
+		print("PERF owners %d k triangles in the picture, %d k in shadows" % all)
 		print("PERF owners base %d draws" % base)
 		var rows := []
 		for n in parts:
-			if not n is Node3D or not n.visible or n == w.town:
+			if not is_instance_valid(n) or not n is Node3D or not n.visible or n == w.town:
 				continue
 			var tot := 0
 			var pm := {}
@@ -1349,11 +1422,12 @@ func _perf_town(w: World) -> void:
 						pm[mi.get_active_material(i)] = 1
 			n.visible = false
 			var c := await _draws()
+			var left: Array = tris.call()
 			n.visible = true
-			rows.append([base - c, tot, pm.size(), n.get_path(), n.get_script().resource_path.get_file() if n.get_script() else ""])
-		rows.sort_custom(func(a, b): return a[0] > b[0])
+			rows.append([all[0] - left[0], all[1] - left[1], base - c, tot, pm.size(), n.get_path(), n.get_script().resource_path.get_file() if n.get_script() else ""])
+		rows.sort_custom(func(a, b): return a[0] + a[1] > b[0] + b[1])
 		for r in rows.slice(0, 40):
-			print("PERF owner %5d draws, %4d surfaces, %3d materials  %s %s" % r)
+			print("PERF owner %5d k, shadows %5d k, %5d draws, %4d surfaces, %3d materials  %s %s" % r)
 		return
 	if "--perf-scripts" in OS.get_cmdline_user_args():
 		await _perf_scripts()

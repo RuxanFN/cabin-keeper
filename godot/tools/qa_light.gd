@@ -102,6 +102,8 @@ func _go() -> void:
 		await _hearth()
 	if _wants("shadow"):
 		await _shadow()
+	if _wants("cat"):
+		await _cat()
 	if _wants("windows"):
 		await _windows(inn)
 	if _wants("looks"):
@@ -181,6 +183,23 @@ func _hearth() -> void:
 				sheet.blit_rect(img, Rect2i(0, 0, 320, 180), Vector2i((i / 3 % 6) * 320, (i / 18) * 180))
 		print("QA hearth at %s, brightness by 5 degrees: %s" % [at, row])
 		sheet.save_png(dir.path_join("hearth_turn_%.0f.png" % absf(at.z * 100)))
+
+
+## Biscuit by the hearth, then in the middle of the room, from 1.2 m.
+func _cat() -> void:
+	NightClock.hold = 21.0
+	var cat := get_tree().get_first_node_in_group("cat") as Node3D
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 45.0
+	cam.make_current()
+	for at in [Vector3(0.75, 0, -1.7), Vector3(-0.4, 0, -1.3), Vector3(0.5, 0, 0.6)]:
+		var y := cat.global_position.y
+		for _k in 90:   # held there: she would walk off
+			cat.global_position = Vector3(at.x, y, at.z)
+			cam.look_at_from_position(cat.global_position + Vector3(-0.35, 0.75, 1.1), cat.global_position + Vector3.UP * 0.12)
+			await get_tree().process_frame
+		await _shot("cat_%.1f_%.1f" % [at.x, at.z])
 
 
 func _shadow() -> void:
@@ -643,9 +662,27 @@ func _spots() -> void:
 			if f >= 60:
 				ms += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)) / 30.0
 		await _shot("spot_%d" % i)
+		if OS.get_environment("QA_NEAR"):   # x,y,r in parts of the picture: what is drawn round there, biggest first
+			_near(OS.get_environment("QA_NEAR").split_floats(","))
 		print("QA spot %d: render cpu %.2f gpu %.2f ms, %d draw calls" % [i, ms.x, ms.y, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	print("QA spots done")
 	NightClock.hold = -1.0
+
+
+func _near(q: PackedFloat64Array) -> void:
+	var size := get_viewport().get_visible_rect().size
+	var found := []
+	for g: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree():
+			continue
+		var at := g.global_transform * g.get_aabb().get_center()
+		if _cam.is_position_behind(at) or (_cam.unproject_position(at) / size).distance_to(Vector2(q[0], q[1])) > q[2]:
+			continue
+		var far := at.distance_to(_cam.global_position)
+		found.append([(g.global_basis * g.get_aabb().size).length() / far, "%s at %s, %.0f m off, on %s" % [g.get_path(), at.snapped(Vector3.ONE), far, g.material_override]])
+	found.sort_custom(func(a, b): return a[0] > b[0])
+	for f in found.slice(0, 25):
+		print("QA near %.3f %s" % f)
 
 
 ## Down the drive from the yard, a picture every 2 m of the same stretch ahead.

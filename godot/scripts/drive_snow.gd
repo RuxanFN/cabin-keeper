@@ -19,6 +19,7 @@ const SNOW_EDGE := Color("D2DAE8")
 
 var lv: PackedFloat32Array = PackedFloat32Array()
 var dirty := true
+var _drawn := PackedFloat32Array()   ## the levels the mesh shows
 var cleared_paid := false
 var _rebuild_t := 0.0
 var _fall_t := 0.0
@@ -66,6 +67,7 @@ func _save() -> void:
 
 func _rebuild() -> void:
 	dirty = false
+	_drawn = lv.duplicate()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half := Driveway.DW / 2.0 - 0.12
@@ -126,7 +128,9 @@ func _fall(dt: float) -> void:
 		return
 	for i in lv.size():
 		lv[i] = minf(1.0, lv[i] + rate * (0.8 + 0.4 * absf(sin(i * 1.9))))   # some lengths drift deeper than others
-	dirty = true
+	for i in lv.size():
+		if absf(lv[i] - (_drawn[i] if i < _drawn.size() else -1.0)) > 0.004:   # a millimetre: under that nobody sees it, and the mesh takes 3 ms
+			dirty = true
 	_save()
 	var top := 0.0
 	for v in lv:

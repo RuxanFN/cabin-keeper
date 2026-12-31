@@ -20,6 +20,8 @@ uniform float wet_for = 9.0;             // s a swept band stays wet
 uniform float frost = 0.0;          // feathery frost from the edges, 0..1
 uniform float mist = 0.0;           // breath on the inside, cleared from the defroster vents up, 0..1
 
+uniform float sky = 1.0;            // how much light the snow lets through from outside: 1 by day, a little of it at night (car_cockpit.gd)
+
 const float FLAKE_CELL = 0.005;     // m: one flake per cell at most
 const float DROP_CELL = 0.0028;     // m: one bead of water per cell at most
 
@@ -160,7 +162,7 @@ void fragment() {
 		ALBEDO = col * mix(1.0, 0.55, snowy);   // less of the warm dash light on it, more of its own cool glow
 		float lit = cover * (1.0 - packed * 0.45) + lip * 0.2;
 		BACKLIGHT = vec3(0.35) * max(max(lit, fog), fr);
-		EMISSION = col * (0.34 * max(max(max(cover * (1.0 - heap * 0.3), fr), bead_rim * 0.8), veil * 0.5) + 0.12 * film * streaks) + vec3(0.62, 0.66, 0.72) * fog * 0.22;   // breath mist holds the dash's glow
+		EMISSION = sky * col * (0.34 * max(max(max(cover * (1.0 - heap * 0.3), fr), bead_rim * 0.8), veil * 0.5) + 0.12 * film * streaks) + vec3(0.62, 0.66, 0.72) * fog * 0.22 * max(sky, 0.2);   // breath mist holds the dash's glow
 		ROUGHNESS = mix(mix(0.04, 0.02, wet), 0.9, max(max(cover, fog), fr));
 		SPECULAR = mix(0.35, 0.6, wet * (1.0 - cover));
 		float a_snow = flakes * mix(0.55, 0.92, fcore) * (1.0 - slush) + slush * mix(0.6, 0.86, mottle * 0.5 + slush * 0.5);

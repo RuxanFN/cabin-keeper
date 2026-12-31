@@ -50,6 +50,7 @@ var _folk: Array = []        ## the snow people, who hop as you come by
 var _owl: Node3D
 var _paper: Array[CPUParticles3D] = []   ## coloured paper off the finish arch
 var _fire: OmniLight3D
+var _lamps: Array[OmniLight3D] = []
 var _t := 0.0
 var _ripple := 1.0         ## the near snow's wind ripples: gone while she rides, the run is packed
 var _roll := 0.0            ## the lie of the bank under her, in the eye
@@ -243,6 +244,9 @@ func _course() -> void:
 		add_child(light)
 		if q[3] == "fire":
 			_fire = light
+		else:
+			light.set_meta("full", light.light_energy)
+			_lamps.append(light)
 	var paper := MeshInstance3D.new()   # the HUD's paper map, tacked up in the hut's frame
 	paper.name = "WallMap"
 	paper.mesh = QuadMesh.new()
@@ -303,11 +307,11 @@ func _ice() -> void:
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 0.22
+	m.roughness = 0.42   # smoother, and the moon lay on it as a hard white slab
 	m.emission_enabled = true   # lit from within a little, or at night it reads as a shadow
 	m.emission = Color(0.16, 0.42, 0.72)
 	m.emission_energy_multiplier = 0.22
-	m.metallic_specular = 0.7
+	m.metallic_specular = 0.4
 	var mi := MeshInstance3D.new()
 	mi.name = "SledRunIce"
 	mi.mesh = st.commit()
@@ -435,6 +439,10 @@ func _liven(dt: float) -> void:
 		_ripple = move_toward(_ripple, ripple, dt * 1.5)
 		for tile: MeshInstance3D in SnowTrails.inst.ring.get_children():
 			(tile.material_override as ShaderMaterial).set_shader_parameter("ripple", _ripple)
+	var dark := NightSky.lamp_dark()
+	for l in _lamps:
+		l.light_energy = float(l.get_meta("full")) * dark
+		l.visible = dark > 0.01
 	_fire.light_energy = 3.2 + 0.5 * sin(_t * 9.0) + 0.4 * sin(_t * 23.0)
 	var from := sled.position
 	for i in _folk.size():

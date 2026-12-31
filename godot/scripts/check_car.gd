@@ -297,6 +297,13 @@ func _drive() -> String:
 	if _max_slip < 0.2 or _max_slip > 35.0:   # the stability assist (drive_car._catch_slide) keeps it planted: a degree or so, never a spin
 		return "the tail slip on full lock was %.1f degrees (wanted a little, never a spin)" % _max_slip
 	await _secs(3.0)
+	get_tree().paused = true   # the pause menu at speed: the camera stays at the driver's head
+	for i in 10:
+		await get_tree().process_frame
+	var behind := ck.cam.global_position.distance_to(ck.head(_car.get_global_transform_interpolated(), Vector2.ZERO).origin)
+	get_tree().paused = false
+	if _car.view_fp and behind > 0.1:
+		return "paused at %.1f m/s, the camera was %.2f m from the driver's head" % [_car.forward_speed(), behind]
 	Input.action_release("forward")
 	_max_dive = 0.0
 	Input.action_press("back")
@@ -603,7 +610,7 @@ func _parts_run(rider: Node3D) -> String:
 		trip.next_station()
 		if i < n_st and (not Sfx.radio_off or trip.radio_i != i + 1 or not trip.radio.playing):
 			return "the radio's station %d (%s) did not play" % [i + 1, CarRadio.STATIONS[i].name]
-		if i < n_st and trip.radio.stream.resource_path not in [was[0], trip.radio.on_air(CarRadio.STATIONS[i], Time.get_unix_time_from_system())[0]]:
+		if i < n_st and trip.radio.join.track not in [was[0], trip.radio.on_air(CarRadio.STATIONS[i], Time.get_unix_time_from_system())[0]]:
 			return "the radio's station %d did not tune in to the song on the air" % (i + 1)
 	if trip.radio_i != 0 or trip.radio.playing or not Sfx.radio_off:
 		return "the radio did not click off after the last station"
@@ -621,6 +628,10 @@ func _parts_run(rider: Node3D) -> String:
 			_car.driving = false
 			return "the wheel left the radio on %d, not %d, and %s in hand" % [trip.radio_i, b[1], GameState.n.get("sel")]
 	_car.driving = false
+	var song := load(CarRadio.TAPE.tracks[0]) as AudioStreamMP3   # SongJoin: cut a minute in, a minute less is left
+	var left := SongJoin.cut(song.data, 60.0).get_length()
+	if absf(song.get_length() - 60.0 - left) > 0.2:
+		return "a song of %.1f s cut at 60 s has %.1f s left" % [song.get_length(), left]
 	for i in CarRadio.STATIONS.size() + 2:
 		if not ResourceLoader.exists(PixelUi.ART % CarRadio.logo(i)):
 			return "stop %d on the dial has no logo" % i
@@ -790,7 +801,7 @@ func _extras_run(trip: CarTrip) -> String:
 	g.gifts.tapes = true
 	g.tapePos = {"i": 1, "t": 12.0}
 	trip.radio.tune(CarRadio.STATIONS.size() + 1)
-	if not trip.radio.is_tape() or not trip.radio.playing or trip.radio.stream.resource_path != CarRadio.TAPE.tracks[1]:
+	if not trip.radio.is_tape() or not trip.radio.playing or trip.radio.join.track != CarRadio.TAPE.tracks[1]:
 		return "the tape did not play its second song from where it was left"
 	await _secs(0.5)
 	if trip.radio._cassette == null or not trip.radio._cassette.visible:

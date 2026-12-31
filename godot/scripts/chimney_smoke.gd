@@ -55,6 +55,11 @@ static func chimney(inn: Node3D) -> ChimneySmoke:
 func _process(_dt: float) -> void:
 	if windy:   # as a steady push on every puff in the air, not only the new ones
 		var w := SkyLook.wind * (0.12 + SkyLook.storm() * 0.7) * 2.0 / lifetime
-		(process_material as ParticleProcessMaterial).gravity = Vector3(w.x, 0.0, w.y)
+		var pm := process_material as ParticleProcessMaterial
+		var g := Vector3(w.x, 0.0, w.y)
+		if pm.gravity.distance_squared_to(g) > 0.000025:
+			pm.gravity = g
 	if is_in_group("chimney_smoke"):
-		emitting = float(GameState.n.get("fire", 0.0)) > 4.0
+		var lit := float(GameState.n.get("fire", 0.0)) > 4.0
+		if emitting != lit:
+			emitting = lit

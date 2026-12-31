@@ -56,6 +56,9 @@ static func build(root: Node) -> void:
 		if mi.has_meta("solid_box"):   # a stand-in building nobody enters (main.gd prepare_zone)
 			_box(mi)
 			continue
+		if mi.has_meta("tri"):   # a block of a big model (tools/import_blocks.gd)
+			_body(mi, _shape(mi.mesh, "tri"))
+			continue
 		var big := maxf(size.x, maxf(size.y, size.z))
 		if big < TINY:
 			continue   # a tassel, a knob: a hull that small wedged the keeper's capsule by the table so they could not back off

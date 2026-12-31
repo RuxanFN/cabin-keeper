@@ -1,11 +1,12 @@
 class_name FairPeople
 extends RoadPeople
 ## The people of the carnival and of the balloon field: whoever works there, at their post with a line or two; visitors walking from stall to
-## ride; and those who sit still, on a ride or at a table. They are built on worker threads when the car comes near, come one a frame,
-## go again when it is far, and are home from midnight to nine. `place` is where they are: every `at` is in its space.
+## ride; and those who sit still, on a ride or at a table. They are built on a worker thread long before you come near (built as the car drove up, they
+## slowed every frame of that stretch to half), come one a frame, go again when it is far, and are home from midnight to nine. `place` is where they are: every `at` is in its space.
 
 const COME := 120.0
 const GO := 150.0
+const REST := 40          ## ms the builder waits after each of them, for the game
 const TALK_R := 2.6
 const SEEN := 12.0       ## m a rider's blink can be seen from
 
@@ -16,6 +17,7 @@ var sitters: Array = []    ## {look, on: Node3D, astride} -> rig: on a seat that
 var _warm := -1            ## the worker task building them
 var _made: Array = []      ## what it hands over: a whole Guest for each of all(), null once taken
 var _built := false              ## asked for since the last _drop
+var _near := false         ## you are, or were and have not gone far enough yet
 var _t := 0.0
 
 
@@ -57,14 +59,13 @@ func _process(dt: float) -> void:
 func crowd(dt: float, at: Vector3) -> void:
 	_t += dt
 	_car_pos = at
-	var want := _dist(at) < (GO if _built or _any() else COME) and _open()
-	if not want:
-		if _any() or _built and _warm < 0:
-			for e in all():
-				_leave(e)
-			_drop()
+	_near = _dist(at) < (GO if _near else COME) and _open()
+	if not _near and _any():
+		for e in all():
+			_leave(e)
+		_drop()
 		return
-	if _warm < 0 and not _any() and not _built:   # once: someone may not want to come yet (ski_people.gd)
+	if _warm < 0 and not _built and _open():   # once: someone may not want to come yet (ski_people.gd)
 		_drop()
 		_built = true
 		var looks := _looks()
@@ -78,13 +79,17 @@ func crowd(dt: float, at: Vector3) -> void:
 				var g := Guest.new()
 				g.data = {"look": l}
 				g.build(true)
-				made.append(g))
+				made.append(g)
+				if not _near and not LoadingScreen.covering:
+					OS.delay_msec(REST))
 		return
 	if _warm >= 0:
 		if not Job.done(_warm):
 			return
 		Job.finish(_warm)
 		_warm = -1
+	if not _near:
+		return
 	var them := all()
 	for i in them.size():
 		if them[i].get("rig") == null and _want(them[i]):

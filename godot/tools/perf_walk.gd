@@ -183,7 +183,9 @@ static func ablate(tr: SceneTree) -> void:
 	steps["ssao high, half size"] = func(on): RenderingServer.environment_set_ssao_quality(4 if on else 3, not on, 0.5, 2, 50.0, 300.0)
 	steps["ssil low"] = func(on): RenderingServer.environment_set_ssil_quality(2 if on else 1, true, 0.5, 4, 50.0, 300.0)
 	steps["gi half res"] = func(on): RenderingServer.gi_set_use_half_resolution(not on)
-	steps["sun map 4096"] = func(on): RenderingServer.directional_shadow_atlas_set_size(8192 if on else 4096, true)
+	steps["lod 2"] = func(on): root.mesh_lod_threshold = 1.0 if on else 2.0
+	steps["rim"] = func(on): tr.root.find_children("*", "CanvasGroup", true, false).map(func(g): g.visible = on)
+	steps["sun map 2048"] = func(on): RenderingServer.directional_shadow_atlas_set_size(4096 if on else 2048, true)   # 4096 is what High has (quality.gd)
 	steps["msaa 2x"] = func(on): root.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
 	steps["smaa"] = func(on): root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if on else Viewport.SCREEN_SPACE_AA_DISABLED
 	steps["scale 0.85"] = func(on):
@@ -391,12 +393,14 @@ static func ablate(tr: SceneTree) -> void:
 	steps["far pines"] = func(on): far.map(func(m): m.visible = on)
 	steps["glow"] = func(on): env.glow_enabled = on
 	steps["2d (HUD; hands; film)"] = func(on): tr.root.find_children("*", "CanvasLayer", true, false).map(func(l): l.visible = on)
+	for l: CanvasLayer in tr.root.find_children("*", "CanvasLayer", true, false).filter(func(c): return c.visible):   # and one by one
+		steps["layer %d %s" % [l.layer, l.get_parent().name]] = func(on): l.visible = on
 	var only := OS.get_environment("QA_PERF_ONLY")   # comma-separated step names: just these
 	var frames := maxi(int(OS.get_environment("QA_PERF_FRAMES")), 0)   # frames a turn: 6 on a slow graphics chip
 	if frames == 0:
 		frames = 40
 	for k in ["nothing"] + steps.keys():   # on and off by turns, medians: other programs' load comes and goes
-		if only != "" and k not in only.split(",") and not k.begins_with("variant ") and not k.begins_with("hide ") and not (k.begins_with("cast ") and "cast" in only) and not (k.get_slice(" ", 0) in ["tick", "proc"] and k.get_slice(" ", 0) in only.split(",")):
+		if only != "" and k not in only.split(",") and not k.begins_with("variant ") and not k.begins_with("hide ") and not (k.begins_with("layer ") and "layers" in only.split(",")) and not (k.begins_with("cast ") and "cast" in only) and not (k.get_slice(" ", 0) in ["tick", "proc"] and k.get_slice(" ", 0) in only.split(",")):
 			continue
 		var gpu := {true: [], false: []}
 		var frame := {true: [], false: []}

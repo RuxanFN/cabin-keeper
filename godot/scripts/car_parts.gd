@@ -220,17 +220,16 @@ class Pane:
 				var lead := atan2(bl.z, x)
 				var front := (hi if dir > 0.0 else lo) + lead
 				var got := 0.0
-				var a := lo + lead
-				var da := step / r
-				while true:
-					var i := idx(p + Vector2(cos(a), sin(a)) * r)
+				var cells := ceili((hi - lo) * r / step)
+				var arm := Vector2.from_angle(lo + lead) * r   # turned a step at a time: cos and sin at each were half the time this takes
+				var turn := Vector2.from_angle((hi - lo) / cells)
+				for c in cells + 1:
+					var i := idx(p + arm)
 					if i >= 0:
 						wiped[i] = now
 						got += depth[i]   # the rubber takes it all: swept glass is clean, no specks or streaks left
 						depth[i] = 0.0
-					if a >= hi + lead:
-						break
-					a = minf(a + da, hi + lead)
+					arm = Vector2(arm.x * turn.x - arm.y * turn.y, arm.x * turn.y + arm.y * turn.x)
 				if got > 0.0:
 					# the bank rides ahead of the rubber: scraped up again next frame with what lies under it, it grows with the snow
 					# it meets and loses a share per cell travelled (CARRY) that flies off. Where the stroke turns it stays, a ridge
@@ -239,12 +238,12 @@ class Pane:
 					var keep := got * pow(0.5, (hi - lo) * r / CELL / CARRY)
 					var off := got - keep
 					if x > bl.y - CELL * 3.0:   # the tip leaves a rim just past it, along the whole arc swept this frame
-						var cells := maxi(1, ceili((hi - lo) * tip / CELL))
-						for c in cells:
-							var am := lerpf(lo, hi, (c + randf()) / cells) + lead
+						var rim := maxi(1, ceili((hi - lo) * tip / CELL))
+						for c in rim:
+							var am := lerpf(lo, hi, (c + randf()) / rim) + lead
 							var j := idx(p + Vector2(cos(am), sin(am)) * (tip + CELL * randf_range(0.8, 2.5)))
 							if j >= 0 and in_fan[j] == 0:   # never on glass the other blade keeps clear
-								depth[j] = minf(depth[j] + off * 0.5 / cells, PILE_MAX)
+								depth[j] = minf(depth[j] + off * 0.5 / rim, PILE_MAX)
 						off *= 0.5
 					# lumpy: how far it reaches ahead wanders along the rubber
 					var lump := 1.0 + 0.4 * sin(x * 170.0 + n * 2.0 + front * 3.0) * sin(x * 71.0 - front * 5.0)
