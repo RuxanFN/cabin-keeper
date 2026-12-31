@@ -40,7 +40,7 @@ func _spots() -> void:
 		_census()
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
-	for sp in SPOTS:
+	for sp in SPOTS + [SPOTS[0]]:   # the first spot again at the end: was it the view, or the world still settling?
 		if "--qa-presets" in OS.get_cmdline_user_args() and sp[0] not in ["indoors hearth", "yard looking at woods", "night snow yard"]:
 			continue
 		NightClock.hold = sp[4]
@@ -118,8 +118,8 @@ static func presets(tr: SceneTree, where: String) -> void:
 static func spread(ts: Array) -> String:
 	var s := ts.duplicate()
 	s.sort()
-	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%, over 9.5 ms %.1f%%" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
-		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size(), 100.0 * s.filter(func(t): return t > 9.5).size() / s.size()]
+	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%, over 9.5 ms %.1f%%, p99 %.2f, over 16.7 ms %d" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
+		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size(), 100.0 * s.filter(func(t): return t > 9.5).size() / s.size(), s[int(s.size() * 0.99)], s.filter(func(t): return t > 16.7).size()]
 
 
 ## Engine features switched off and on by turns: the median GPU and frame ms with and without each (QA_PERF_ONLY=a,b: just those). `--perf-ablate` at the inn's
@@ -563,7 +563,7 @@ func _ready() -> void:
 		_spots()
 		return
 	if "--perf-draw" in OS.get_cmdline_user_args():
-		await get_tree().create_timer(3.0).timeout
+		await get_tree().create_timer(45.0 if "--settled" in OS.get_cmdline_user_args() else 3.0).timeout
 		_draw_split()
 		return
 	await get_tree().create_timer(3.0).timeout
@@ -660,6 +660,8 @@ func _draw_split() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	var scene := get_tree().current_scene
+	if OS.has_environment("QA_DOOR_PICS"):
+		await _door_pics(p, OS.get_environment("QA_DOOR_PICS"))
 	var parts: Array = []
 	for c in scene.get_children():
 		if c.name == "Inn" or c.name == "World":
@@ -722,3 +724,24 @@ func _calls() -> int:
 		await get_tree().process_frame
 		sum += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	return sum / 8
+
+## `--perf-draw` with `QA_DOOR_PICS=<folder>`: the front door shut, half open and open, from inside and from the yard, each with its occluder and without: the two must look the same.
+func _door_pics(p: CharacterBody3D, dir: String) -> void:
+	var door: DoorSwing = get_tree().current_scene.find_children("*", "", true, false).filter(func(x): return x is DoorSwing and x.kind == "door")[0]
+	var shut := door.hinge.find_children("*", "OccluderInstance3D", true, false)
+	door.set_physics_process(false)
+	for sp in [["in", Vector3(1.5, 0.2, 2.2), PI], ["in_side", Vector3(0.0, 0.2, 0.5), PI * 0.85], ["out", Vector3(2.3, 0.2, 6.0), 0.0]]:
+		p.global_position = sp[1]
+		p.rotation.y = sp[2]
+		p.velocity = Vector3.ZERO
+		for turn in [0.0, 0.5, DoorSwing.OPEN]:
+			door.hinge.rotation.y = turn
+			for on in [true, false]:
+				for o: OccluderInstance3D in shut:
+					o.visible = on
+				await get_tree().create_timer(1.0).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s_%d_%s.png" % [dir, sp[0], int(turn * 10), "occ" if on else "none"])
+	for o: OccluderInstance3D in shut:
+		o.visible = true
+	door.set_physics_process(true)

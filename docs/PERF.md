@@ -397,3 +397,23 @@ Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in eve
 
 **Measuring:** `QA_PACE=15` (printing every 2 s is itself a slow frame), `QA_HITCH_MS=1` logs every frame. `QA_DRAWN=1` adds the graphics time, only with `--render-thread safe`. `-- --road` starts in a cold car while the world still loads, so the first third of that drive says nothing;
 `-- --title --check --hitch-log --drive` goes the player's way: title, train, inn, wagon, town.
+
+## Is 120 fps reachable? 2026-12-30, later the same day (same PC and settings)
+Target: 99% of frames at or under 8.33 ms, none over 16.7. **Not met. Close indoors and in the yard, far off in town.** One run of each with no other game or Blender running, ms:
+
+| Where | Median | p99 | Worst | Graphics card |
+|---|---|---|---|---|
+| Inside and in the yard (`--perf-spots --settled`, after the fix below) | 7.5-8.7 | 10.9-12.4 | 12.8-17.4 | 6.3-8.2 |
+| Main Street standing, day / night | 12.6, 11.1 | 19.1, 17.4 | 25, 24 | 9.6, 9.6 |
+| Main Street walking, day / night | 12.6, 11.4 | 27.1, 21.3 | 58, 48 | 10.2, 10.1 |
+| Driving in town, day / night | 15.0, 13.3 | 27.8, 23.4 | 47, 32 | 11.7, 11.6 |
+| Road 0.35 to 0.97 (`QA_ROAD`) | 12.6 | 24.0 | 30 | |
+
+(One spot, the hearth measured first, was 10.6 / 16.1 / 31 while the world settled; measured again at the end it is in the table.)
+In town the graphics card alone needs 9.6-11.7 ms, so merging meshes or trimming scripts cannot bring it to 8.33 without cheaper graphics. Main Street by day, one thing off at a time: clay shader about 1.9 ms,
+sun shadow 1.6, MSAA 0.9, others about 0.5 each (measured with other load, so rough). Not tried: a cheaper clay shader that looks the same, merging town meshes across buildings.
+
+**Fixed:** facing the shut front door from the hearth drew the whole valley behind it. The door is an occluder now, round its pane (`inn_dress.gd _door_occluder`): 2,594 to 1,135 draws there, pictures the same
+(`--perf-draw --settled`, `QA_DOOR_PICS`). `road_life.gd` listed the people to make ahead every frame (about 0.5 ms); now four times a second.
+
+**Measuring:** other programs add several ms a frame. A first try beside a game, and one beside Blender builds, both read far too slow. Look before a timed run.

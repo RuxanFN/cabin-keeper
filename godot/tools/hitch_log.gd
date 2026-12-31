@@ -9,6 +9,7 @@ extends Node
 var LIMIT := float(OS.get_environment("QA_HITCH_MS")) if OS.has_environment("QA_HITCH_MS") else 20.0   ## ms
 
 var _last := 0
+var _road := OS.get_environment("QA_ROAD").split_floats(",", false)   ## `QA_ROAD=0.35,0.97`: only that stretch of the drive is counted, and the run ends after it
 var _said := 0     ## PACE, every 2 s: the fixed loop takes the same time in every run unless the PC itself is slower
 var _sum := 0.0
 var _n := 0
@@ -90,7 +91,14 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	var pipe := _pipes()
 	var obj := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-	if _last and Time.get_ticks_msec() > 4000:
+	var counted := _road.is_empty()
+	if not counted and _world.road and _world.car:
+		var at: float = _world.road.progress(_world.car.global_position)
+		counted = at >= _road[0] and at <= _road[1]
+		if at > _road[1] and not _ts.is_empty():
+			get_tree().quit(0)
+			return
+	if counted and _last and Time.get_ticks_msec() > 4000:
 		var ms := (now - _last) / 1000.0
 		_ts.append(ms)
 		var phys := (now - _phys0) / 1000.0 if _phys0 else 0.0
@@ -160,8 +168,8 @@ func _summary() -> void:
 	var sum := 0.0
 	for t in s:
 		sum += t
-	print("HITCH summary: %d frames, mean %.2f ms, median %.1f, p95 %.1f, p99 %.1f, worst %.1f | over 16.7 ms %d, over 25 ms %d, over 40 ms %d" % [s.size(), sum / s.size(), s[s.size() / 2], s[int(s.size() * 0.95)],
-		s[int(s.size() * 0.99)], s[-1], s.filter(func(t): return t > 16.7).size(), s.filter(func(t): return t > 25.0).size(),
+	print("HITCH summary: %d frames, mean %.2f ms, median %.1f, p95 %.1f, p99 %.1f, worst %.1f | over 8.33 ms %d, over 16.7 ms %d, over 25 ms %d, over 40 ms %d" % [s.size(), sum / s.size(), s[s.size() / 2], s[int(s.size() * 0.95)],
+		s[int(s.size() * 0.99)], s[-1], s.filter(func(t): return t > 8.33).size(), s.filter(func(t): return t > 16.7).size(), s.filter(func(t): return t > 25.0).size(),
 		s.filter(func(t): return t > 40.0).size()])
 
 

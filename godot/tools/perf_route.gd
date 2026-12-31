@@ -43,13 +43,14 @@ func run(world: World) -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	RenderingServer.frame_pre_draw.connect(func(): _pre = Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(_frame)
-	NightClock.hold = 17.0
+	NightClock.hold = float(OS.get_environment("QA_HOUR")) if OS.has_environment("QA_HOUR") else 17.0
 	NightSky.cloud_hold = 0.4
 	seed(7)
 	var only := OS.get_environment("QA_ROUTE").split(",", false)
 	var keeper := get_tree().get_first_node_in_group("player") as CharacterBody3D
 	_put(keeper, Vector2(26, 3.0), Vector2(60, 3.0))
 	await get_tree().create_timer(15.0).timeout   # the street fills up
+	await w.car.warm(keeper)   # as the loading screen does for a player; a direct launch skips it
 	if "west" in only:   # what of the scene is drawn from Main Street, looking back out of town
 		_put(keeper, Vector2(40, -3), Vector2(0, -1.5))
 		await get_tree().create_timer(2.0).timeout
@@ -344,8 +345,8 @@ func _say(p: String) -> void:
 	ts.sort()
 	var mean := func(i: int) -> float: return r.reduce(func(s, e): return s + e[i], 0.0) / r.size()
 	var over := func(ms: float) -> int: return ts.filter(func(t): return t > ms).size()
-	print("ROUTE %-10s %5d frames, mean %.1f ms (%.0f fps), median %.1f, p95 %.1f, p99 %.1f, worst %.0f | over 25 ms %d, over 40 %d | physics %.1f, scripts %.1f, drawing %.1f, gpu %.1f, draws %d" % [p, r.size(), mean.call(0),
-		1000.0 / mean.call(0), ts[r.size() / 2], ts[int(r.size() * 0.95)], ts[int(r.size() * 0.99)], ts[-1], over.call(25.0), over.call(40.0), mean.call(1), mean.call(2), mean.call(3), mean.call(4), mean.call(7)])
+	print("ROUTE %-10s %5d frames, mean %.1f ms (%.0f fps), median %.1f, p95 %.1f, p99 %.1f, worst %.1f | over 8.33 ms %.1f%%, over 16.7 %d, over 25 ms %d, over 40 %d | physics %.1f, scripts %.1f, drawing %.1f, gpu %.1f, draws %d" % [p, r.size(), mean.call(0),
+		1000.0 / mean.call(0), ts[r.size() / 2], ts[int(r.size() * 0.95)], ts[int(r.size() * 0.99)], ts[-1], 100.0 * over.call(8.33) / ts.size(), over.call(16.7), over.call(25.0), over.call(40.0), mean.call(1), mean.call(2), mean.call(3), mean.call(4), mean.call(7)])
 	for k in 16 if r.size() > 1600 else 0:   # where along the way it is slow
 		var bit := r.slice(r.size() * k / 16, r.size() * (k + 1) / 16)
 		var m := func(i: int) -> float: return bit.reduce(func(s, e): return s + e[i], 0.0) / bit.size()

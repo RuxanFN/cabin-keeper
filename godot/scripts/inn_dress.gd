@@ -475,6 +475,18 @@ func _occluders() -> void:
 		_occluder(occ, q, Transform3D(Basis(bx, by, bx.cross(by)), Vector3(0, (PEAK + EAVE.y) / 2, sz * EAVE.x / 2)))
 
 
+## The wall's occluders leave the doorway open: with the door shut, the whole valley was drawn behind it (1,400 draws from the hearth).
+## These are on the door and swing with it, round its small pane, which must stay a hole.
+func _door_occluder(door: Node3D, pane: AABB) -> void:
+	var all := Rect2(-0.05, -0.025, 1.2, 2.2)   # the doorway's opening, 5 cm over the leaf
+	var hole := Rect2(pane.position.x, pane.position.y, pane.size.x, pane.size.y)
+	for r: Rect2 in [Rect2(all.position.x, all.position.y, all.size.x, hole.position.y - all.position.y), Rect2(all.position.x, hole.end.y, all.size.x, all.end.y - hole.end.y),
+			Rect2(all.position.x, hole.position.y, hole.position.x - all.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, all.end.x - hole.end.x, hole.size.y)]:
+		var q := QuadOccluder3D.new()
+		q.size = r.size
+		_occluder(door, q, Transform3D(Basis.IDENTITY, Vector3(r.get_center().x, r.get_center().y, 0.0)))
+
+
 ## The check: no wall's occluder covers a window's middle (they once stood mirrored on the side walls, and the outhouse and the trees went missing).
 func window_blocked() -> String:
 	for w in WINDOWS:
@@ -501,10 +513,16 @@ func _windows() -> void:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.roughness = 0.1
 	glass.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # the hearth light showed as a glowing orb on every pane from inside
-	for m in meshes(model.find_child("Item_door", true, false)):   # the front door's small pane
+	var door := model.find_child("Item_door", true, false) as Node3D
+	var door_pane := AABB()
+	for m in meshes(door):   # the front door's small pane
 		for i in m.mesh.get_surface_count():
 			if mat_name(m, i) == "DoorGlass":
 				m.set_surface_override_material(i, glass)
+				for v: Vector3 in m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					var at: Vector3 = Hands._rel(m, door) * v
+					door_pane = AABB(at, Vector3.ZERO) if door_pane == AABB() else door_pane.expand(at)
+	_door_occluder(door, door_pane.grow(0.02))
 	var shader := load("res://shaders/frost.gdshader") as Shader
 	for w in WINDOWS:
 		var x_axis: bool = w[0] == "x"
