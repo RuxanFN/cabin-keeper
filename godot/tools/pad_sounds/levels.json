@@ -302,5 +302,12 @@
  "ski_clip": -26,
  "ski_land": -23,
  "ski_gate": -21,
- "loop_carve": -31
+ "loop_carve": -31,
+ "book_tip": -28,
+ "secret_gears": -25,
+ "hatch_drop": -21,
+ "hatch_open": -24,
+ "hatch_shut": -21.5,
+ "cask_fill": -27,
+ "cask_tap": -27
 }

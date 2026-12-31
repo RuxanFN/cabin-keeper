@@ -1514,3 +1514,11 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **`beside.gd`** and **`ui/veil.gd`:** see their first lines. A `CanvasLayer` with nothing to show still costs a little each frame, so hide it.
 - **Clouds:** the noise is baked (`assets/cloud_noise.res`, `tools/bake_cloud_noise.gd`); they are drawn at a quarter of the size, in 20 steps.
 - **Models a script cuts up on import** (`import_blocks.gd`) are never copied between worktrees by `refresh_main.mjs`: whole ones once got into every folder, and the town drew all of its ground in every frame.
+
+### The secret cellar (Kevin, 2026-12-31)
+- **`cellar.gd` (`Cellar`, a child of the inn):** the bookcase, the trapdoor, the cellar under the cabin and the cider. Design: `docs/superpowers/specs/2026-12-31-secret-cellar-design.md`.
+- **The trapdoor** is the floor's own boards: `Cellar.cut` splits the shell's `Floor*` surfaces along `HOLE` when the inn is built (`inn.gd prepare`, after the colliders). The rest hangs under the shell as `Cabin_floor`, the leaf as `HatchHinge`, so Decorate still paints both. The colliders are never cut: the floor is solid for everyone, always. Keep `HOLE` and `X0..Z1` in the Blender script the same, and nothing standing on it.
+- **The way down and up** is a move through the keeper's own eyes on one clock (`pose(t)`, `Keyed`, as `car_climb.gd`). `down` is true in the cellar; its room is only drawn then.
+- **Cider:** `g.cellar`, three casks, each null or `[night filled, mugs left]`; `quality(nights)`. It is a `Treats` kind, left out of the guests' favourites. `g.cellarFound`, `g.cellarTin`.
+- **Models:** `blender/build_clay_cellar.py -- bookcase,cellar,cider`. **Sounds:** `CELLAR` in `tools/pad_sounds/sounds.py`.
+- **Check:** `-- --check --only cellar`. **Pictures:** `-- --inn --cellar-shots <dir>` (`QA_CELLAR=down@4.6,room`).

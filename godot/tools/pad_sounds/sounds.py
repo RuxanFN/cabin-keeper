@@ -339,7 +339,16 @@ DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps m
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
         'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3],
         'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2]}
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI}
+CELLAR = {   # the hidden trapdoor and what is under it (Kevin, 2026-12-31; scripts/cellar.gd)
+    'book_tip': (2, 1.4, 'a thick old leather book pulled by its spine and tipped out of a tightly packed wooden shelf, leather sliding, ending in one clear small metal click of a hidden latch'),
+    'secret_gears': (2, 3.0, 'old iron clockwork hidden inside a wooden bookcase coming to life: gears ratcheting, a chain running over a wheel, a heavy counterweight sinking, muffled by wood, ending in a firm clunk'),
+    'hatch_drop': (2, 1.2, 'a hidden section of heavy wooden floorboards unlatching and dropping one finger width, a deep satisfying wooden thunk with a puff of dust and grit'),
+    'hatch_open': (2, 2.6, 'a heavy old wooden trapdoor swinging slowly up on iron hinges, one long low creak, ending in a soft solid bump of wood against wood'),
+    'hatch_shut': (2, 2.2, 'a heavy wooden trapdoor lowered shut overhead, a low creak and then a deep closing thud heard from the cellar beneath it, with a latch clicking home'),
+    'cask_fill': (2, 2.8, 'apple juice poured from a jug into an oak barrel through its bung hole, a hollow glugging that rises in pitch as it fills, ending with a wooden bung knocked in'),
+    'cask_tap': (1, 3.4, 'cider running in one steady thin stream from a wooden barrel tap into an empty clay jug for three whole seconds, a liquid trickling and gurgling whose pitch rises as the jug fills, then a last few drips'),
+}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

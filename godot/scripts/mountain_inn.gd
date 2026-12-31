@@ -428,6 +428,10 @@ func _ready() -> void:
 		var ups: Node = load("res://tools/upgrade_shots.gd").new()
 		ups.dir = args[args.find("--upgrade-shots") + 1]
 		add_child(ups)
+	if "--cellar-shots" in args:   # the secret cellar, step by step (tools/cellar_shots.gd)
+		var cls: Node = load("res://tools/cellar_shots.gd").new()
+		cls.dir = args[args.find("--cellar-shots") + 1]
+		add_child(cls)
 	if "--room-shots" in args:   # the cabin from above and from standing height (tools/room_shots.gd)
 		var rms: Node = load("res://tools/room_shots.gd").new()
 		rms.dir = args[args.find("--room-shots") + 1]

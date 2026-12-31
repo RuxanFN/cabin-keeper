@@ -454,7 +454,7 @@ func spots() -> Dictionary:
 		"cot": {"p": Vector3(-3.50, .415, .30) if cot else Vector3(-3.61, .325, -.21), "approach": Vector3(-2.85, 0, .30 if cot else -.16), "pose": "sleep", "face": -.5,
 			"w": 0.0 if cot and seat_taken(1) else 1.0},   # a pouf until the cot is bought
 		"wool": {"p": Vector3(-2.62, .515, 2.58) if bench else Vector3(-2.77, .27, 2.69), "approach": Vector3(-2.62, 0, 2.05), "pose": "sleep", "face": .9, "w": 1.2},   # the basket of wool, then that end of the window seat: a guest sits at the other
-		"quilts": {"p": Vector3(-.46, .31, 2.71), "approach": Vector3(-.42, 0, 2.15), "pose": "sleep", "face": .25, "w": 1.2 if GameState.has_up("quilts") else 0.0},
+		"quilts": {"p": Vector3(.34, .815, 2.69), "approach": Vector3(.38, 0, 2.1), "pose": "sleep", "face": .25, "w": 1.2 if GameState.has_up("quilts") else 0.0},
 		"rug": {"p": Vector3(-.2, 0, -1.25), "pose": "sleep", "face": .6, "w": 3.0 if fire > 30.0 else 0.0},
 		"bed": {"p": Vector3(3.25, .64, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
 		"window": {"p": Vector3(-3.87, 1.01, .35), "approach": Vector3(-3.2, 0, .35), "pose": "sit", "face": PI / 2.0, "w": 1.3},

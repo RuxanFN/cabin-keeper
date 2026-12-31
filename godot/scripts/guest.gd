@@ -1379,7 +1379,7 @@ func receive(kind: String, dish = null) -> bool:
 			if treats.has(dish.dish):
 				return false
 			treats.append(dish.dish)
-			if dish.dish == "coffee":
+			if dish.dish in Treats.MUGS:
 				Sfx.play("cup_set", global_position + Vector3.UP)
 			treat_tip += 1 + int(dish.tip)
 			if dish.sweet:
