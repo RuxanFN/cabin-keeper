@@ -22,6 +22,10 @@ WANT += [('syrup', 'clay_syrup', '', A), ('minetower', 'mine_tower', '', B), ('m
          ('wheel', 'carnival_rides', WHEEL, 58), ('carousel', 'carnival_rides', [('CarouselBase', (0, 0, 0)), ('Carousel', (0, 0, 0))], A), ('stand', 'carnival_stalls', [('Stand', (0, 0, 0))], A), ('splash', 'carnival_stalls', [('WaterBooth', (0, 0, 0))], B)] + \
         [('balloon%d' % i, 'carnival_balloons', [('Basket', (0, 0, 0)), ('Envelope_' + n, (0, 3.45, 0))], A) for i, n in enumerate(('Sunrise', 'Quilt', 'Stars'))]   # a list: these pieces, each at its place (Godot metres)
 
+WANT += [('lodge', 'clay_ski_lodge', [('Lodge', (0, 0, 0))], A), ('skitower', 'clay_ski', [('Tower', (0, 0, 0))], A), ('chair', 'clay_ski', [('ChairRed', (0, 0, 0))], A)]   # the ski hill
+
+WANT += [(k, 'clay_' + k, '', (A, B)[i % 2]) for i, k in enumerate(('clothing', 'cinema', 'pets', 'police', 'fire', 'burger', 'pizza', 'doctor', 'music'))]   # the east side
+WANT += [('station', 'clay_station', '', A), ('farm', 'way_farm', '', A), ('barn', 'way_barn', '', B)]   # the railway's, and two on the way into town
 WANT = [w for w in WANT if w[0] in sys.argv] or WANT   # name some to redo only those
 SIZES = {}
 for key, src, part, turn in WANT:
@@ -43,7 +47,7 @@ for key, src, part, turn in WANT:
         b = m.node_tree and m.node_tree.nodes.get('Principled BSDF')
         if b: m.diffuse_color = b.inputs['Base Color'].default_value
         if any(w in m.name for w in ('Glass', 'Glow', 'Lit', 'Lamp', 'Flame', 'Room')): m.diffuse_color = (1, .6, .12, 1)
-    P = [o.matrix_world @ Vector(c) for o in ms for c in o.bound_box]
+    P = [p for o in ms for p in (o.matrix_world @ v.co for v in o.data.vertices) if p.z > -50]   # the diner hides a few points a kilometre down
     az, el = math.radians(turn), math.radians(24)
     d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))); q = (-d).to_track_quat('-Z', 'Y')
     r, u = q @ Vector((1, 0, 0)), q @ Vector((0, 1, 0)); xs, ys = [p.dot(r) for p in P], [p.dot(u) for p in P]

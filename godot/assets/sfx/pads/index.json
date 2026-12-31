@@ -317,5 +317,8 @@
  "hatch_open": 2,
  "hatch_shut": 1,
  "cask_fill": 2,
- "cask_tap": 1
+ "cask_tap": 1,
+ "stall_crank": 2,
+ "hood_work": 5,
+ "stall_start": 2
 }

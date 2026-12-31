@@ -19,6 +19,7 @@ const HOLD := 0.012                 ## how far over the fold the mittens hold it
 const HELD := -0.048                ## and open, clear of Home
 const OPEN_SECS := 2.0
 const SHUT_SECS := 1.0
+const CARD := 0.5                  ## how much of the screen's height the picture takes
 const LOOK_SECS := 1.0              ## how long the first one, off the stand, stays unfolded
 
 var hands: Hands
@@ -38,6 +39,8 @@ var _folds := []                    ## how far each of the five panels stands, r
 var _crease := PackedVector2Array()
 var _phi := PI                      ## how far the lower half is folded up
 var _curl := 0.0
+var card: CanvasLayer               ## the map as a picture on the screen, where there are no mittens to hold it: at the wheel, on a lift or a ride
+var _dot: Control
 var _known := []                    ## `anchors`, once the road is there to be known: working them out took a frame of the opening
 
 
@@ -57,6 +60,9 @@ func _notebook() -> Notebook:
 ## `glance`: a look at it, and it goes away by itself.
 func open_map(glance := false) -> void:
 	if open or not GameState.g.hasMap or GameState.ui_open or _notebook() == null or _notebook().busy():
+		return
+	if _no_hands():
+		_show_card()
 		return
 	if rig == null:
 		_build()
@@ -96,6 +102,66 @@ func close() -> void:
 	Sfx.play("page_down")
 	GameState.ui_open = false
 	GameState.n["nbOpen"] = false
+
+
+## Your own hands are put away (in the car, on a ride). A taxi brings them back out for the map (taxi.gd).
+func _no_hands() -> bool:
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or player.hands == null or player.hands._layer == null or player.hands._layer.visible and player.process_mode != Node.PROCESS_MODE_DISABLED:
+		return false
+	return get_tree().get_nodes_in_group("taxi").all(func(t): return t._sitter == null)
+
+
+## Nothing stops for it: you drive on with it up, and the pin keeps up with you.
+func _show_card() -> void:
+	Sfx.play("page_up")
+	card = CanvasLayer.new()
+	card.layer = 3
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = PixelUi.theme()
+	card.add_child(root)
+	var mid := CenterContainer.new()
+	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mid.anchor_left = 0.5   # beside the car, not over it
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(mid)
+	var sheet := PixelUi.panel()
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(sheet)
+	var pic := TextureRect.new()
+	pic.texture = load(ART + "tourist_map.png")
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.custom_minimum_size = Vector2(1.6, 1.0) * floorf(get_viewport().get_visible_rect().size.y * CARD)
+	sheet.add_child(pic)
+	_dot = PixelUi.fit(PixelUi.icon_rect("map_pin"), Vector2(9, 14)) as Control
+	pic.add_child(_dot)
+	add_child(card)
+	_place_dot()
+	_step_back(true)
+
+
+func _place_dot() -> void:
+	pin_uv = locate()
+	var pic := _dot.get_parent() as Control
+	_dot.position = (pin_uv * pic.custom_minimum_size - _dot.get_combined_minimum_size() * Vector2(0.5, 1.0)).round()   # on its point
+
+
+func _step_back(on: bool) -> void:
+	var car := get_tree().get_first_node_in_group("player_car")
+	if car:
+		car.step_back(on)
+		create_tween().tween_property(car.cam, "h_offset", 2.4 if on else 0.0, 0.25).set_ease(Tween.EASE_OUT)   # she stands beside the map, not behind it
+
+
+func _drop_card() -> void:
+	_step_back(false)
+	Sfx.play("page_down")
+	card.queue_free()
+	card = null
 
 
 func _build() -> void:
@@ -145,6 +211,11 @@ func _grip(s: float, edge: Vector3) -> Dictionary:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if card:
+		if GameState.ui_open or not _no_hands() or GameState.n.is_empty() or GameState.n.get("over", false):   # a menu, or you got out
+			_drop_card()
+		else:
+			_place_dot()
 	if open and (GameState.n.is_empty() or GameState.n.get("over", false)):
 		close()   # the night ended under it
 	if k <= 0.0 and not open or rig == null:
@@ -275,29 +346,27 @@ func anchors() -> Array:
 	var world := func(P): return P.map(func(p): return road.to_global(p))
 	var way: Array = world.call(road.path)
 	var town: Transform3D = road.global_transform * road.town_at
-	# the drive in stretches, so its four turnings sit where they are drawn
-	var cut := [0, _near(way, road.to_global(road.lane_path[0])), _near(way, road.to_global(road.pass_path[0])),
-		_near(way, road.to_global(Vector3(_data.fair_at[0][0], 0, _data.fair_at[0][1]))), _near(way, road.to_global(Vector3(_data.birch_at[0][0], 0, _data.birch_at[0][1]))), _near(way, town * Vector3(_data.street[0][0], 0, 0))]
+	# the drive in stretches, so its five turnings sit where they are drawn
+	var cut := [0, _near(way, road.to_global(Vector3(_data.ski_at[0][0], 0, _data.ski_at[0][1]))), _near(way, road.to_global(road.lane_path[0])), _near(way, road.to_global(road.pass_path[0])),
+		_near(way, road.to_global(Vector3(_data.fair_at[0][0], 0, _data.fair_at[0][1]))), _near(way, road.to_global(Vector3(_data.birch_at[0][0], 0, _data.birch_at[0][1]))), _near(way, town * Vector3(_data.town[0][0], 0, 0))]
 	var drawn: Array = _data.drive
 	var pts := drawn.map(func(q): return Vector3(q[0], 0, q[1]))
 	var turn := func(q): return _near(pts, Vector3(q[0], 0, q[1]))
-	var at := [0, turn.call(_data.village[0]), turn.call(_data["pass"][0]), turn.call(_data.fair[0]), turn.call(_data.birch[0]), drawn.size() - 1]
-	for i in 5:
+	var at := [0, turn.call(_data.ski[0]), turn.call(_data.village[0]), turn.call(_data["pass"][0]), turn.call(_data.fair[0]), turn.call(_data.birch[0]), drawn.size() - 1]
+	for i in 6:
 		_line(out, way.slice(cut[i], cut[i + 1] + 1), drawn.slice(at[i], at[i + 1] + 1), 9)
 	_line(out, world.call(road.lane_path), _data.village, 10)
 	_line(out, world.call(road.pass_path), _data["pass"], 16)
-	for k in ["fair", "birch"]:   # the carnival's road, and the one past the syrup mill to the mine
+	for k in ["ski", "slope", "fair", "birch"]:   # the way to the ski hill, the hill itself, the carnival's road, and the one past the syrup mill to the mine
 		_line(out, _data[k + "_at"].map(func(q): return road.to_global(Vector3(q[0], 0, q[1]))), _data[k], 10)
 	for k in _data.lots:
 		_know(out, road.to_global(Vector3(MapSites.at(k).x, 0, MapSites.at(k).y)), _uv(_data.lots[k]))
 	_know(out, road.to_global(road.VALLEY), _uv(_data.lake))
-	for q in _data.street:
-		_know(out, town * Vector3(q[0], 0, 0), Vector2(q[1], q[2]))
-	_know(out, town * TownPlaces.PLACES.square.pos, _uv(_data.square))
+	for q in _data.town:   # its roads, drawn to scale
+		_know(out, town * Vector3(q[0], 0, q[1]), Vector2(q[2], q[3]))
 	var shops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/town_layout.json")).place
 	for key in _data.places:
-		var p: Vector3 = Vector3(shops[key].x, 0, shops[key].z) if shops.has(key) else TownPlaces.PLACES[key].pos
-		_know(out, town * p, _uv(_data.places[key]))
+		_know(out, town * Vector3(shops[key].x, 0, shops[key].z), _uv(_data.places[key]))
 	return out
 
 
@@ -322,18 +391,24 @@ static func _line(out: Array, way: Array, drawn: Array, n: int) -> void:
 	for i in n + 1:
 		var t := float(i) / n
 		var j := t * (drawn.size() - 1)
-		_know(out, way[roundi(t * (way.size() - 1))], _uv(drawn[int(j)]).lerp(_uv(drawn[mini(int(j) + 1, drawn.size() - 1)]), j - int(j)))
+		var k := t * (way.size() - 1)
+		_know(out, (way[int(k)] as Vector3).lerp(way[mini(int(k) + 1, way.size() - 1)], k - int(k)), _uv(drawn[int(j)]).lerp(_uv(drawn[mini(int(j) + 1, drawn.size() - 1)]), j - int(j)))
 
 
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_M and (open or not GameState.ui_open):
-		if open:
+		if card:
+			_drop_card()
+		elif open:
 			close()
 		else:
 			open_map()
 		get_viewport().set_input_as_handled()
-	elif open and e.is_action_pressed("ui_cancel"):
-		close()
+	elif (open or card) and e.is_action_pressed("ui_cancel"):
+		if card:
+			_drop_card()
+		else:
+			close()
 		get_viewport().set_input_as_handled()

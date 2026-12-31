@@ -422,6 +422,7 @@ HALT = ["....ssss.............",
         "ttttttttttttttttDtttt",
         "#mmmmmmmmmmmmmmmmmmm#",
         "#####################"]
+PIN = ["..#####..", ".#FFfff#.", "#FFfffff#", "#Ffyyyff#", "#ffyyyff#", "#ffyyyff#", "#fffffff#", ".#fffff#.", ".#fffff#.", "..#fff#..", "..#fff#..", "...#f#...", "...#f#...", "....#...."]   # you are here, on the map at the wheel
 
 if __name__ == "__main__":
     panel().save("panel")
@@ -441,6 +442,7 @@ if __name__ == "__main__":
     for n, k in {"cross": "b", "circle": "F", "square": "P", "triangle": "E", "start": "y", "back": "y"}.items(): pad_round(n, "n", "D", "x", k).save("pad_" + n)
     for n in ["up", "down", "left", "right"]: pad_cross_way(n).save("pad_" + n)
     for n in "lr": pad_stick(n).save(f"pad_{n}s")
+    Art(9, 14).map(0, 0, PIN).save("map_pin")
     key().save("key"); tint(tag(), SAGE).save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); tint(Art(19, 19).map(0, 0, HALF_MOON), MOONLIT).save("half_moon"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
     Art(28, 16).map(0, 0, ENGINE).save("rail_engine"); Art(21, 14).map(0, 0, HALT).save("rail_halt")
     for n, d in enumerate(DRIVER): Art(5, 5).map(0, 0, d).save(f"rail_driver_{n}")

@@ -394,6 +394,13 @@ func run() -> void:
 		await ski.run(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-garage" in OS.get_cmdline_user_args():
+		var bay: Node = load("res://tools/qa_garage.gd").new()
+		bay.dir = dir
+		add_child(bay)
+		await bay.run(w)
+		get_tree().quit(0)
+		return
 	if "--qa-signs" in OS.get_cmdline_user_args():
 		await _sign_views(cam)
 		get_tree().quit(0)

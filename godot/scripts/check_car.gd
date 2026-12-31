@@ -542,6 +542,9 @@ func _parts_run(rider: Node3D) -> String:
 	await _secs(1.0)
 	if parts.hood_open:
 		return "the hood did not shut after the fix"
+	for s in ["stall_crank", "hood_work", "stall_start"]:   # a missing recording plays nothing, and says nothing
+		if not Sfx.index.has(s) or s != "stall_crank" and not Sfx.played.has(s):
+			return "the stall's sound '%s' is missing or never played" % s
 	# a flat: smaller wheel, less pull, the same at the wheel
 	trip.start_flat(2)
 	var at_flat := _offer(rider, Vector3(-2.2, 1.6, 1.7), Vector3(-0.9, 0.4, 1.7))

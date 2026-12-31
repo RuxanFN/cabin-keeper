@@ -259,7 +259,8 @@ func _in_beats(was: float, now: float) -> void:
 	if _passed(2.6, was, now):
 		car.seated()
 	if _passed(2.95, was, now):
-		car._sound("ignition", -10.0, car._key)
+		if not car.trip.stalled:   # that recording starts her; a stall has its own (car_trip.gd)
+			car._sound("ignition", -10.0, car._key)
 		Sfx.play("key_ring", null, 0.31)
 	if now >= IN_END and not car.trip.stalled:   # it catches (a stall waits for the crank)
 		car._engine_on = maxf(car._engine_on, 0.01)

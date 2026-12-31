@@ -50,6 +50,8 @@ const FUEL_LOW := 0.08        ## the gauge never drops below this: the keeper ne
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine and idle loops, ignition, brake, door and hood
 
 var driving := false
+var _stepped := false            ## out of the seat's view for a moment (step_back)
+var held := false                ## the garage's list is up over the wheel: she stays put (garage.gd)
 var player: Node3D = null
 var _exempt: PhysicsBody3D = null   ## the keeper, ignored by the car's physics from getting in until clear of it after getting out
 var _clear_t := 0.0                 ## s the keeper has stood clear of the car since getting out
@@ -443,6 +445,18 @@ func _set_view(fp: bool) -> void:
 	_shade_cabin(fp)
 
 
+## First person shows no UI (Kevin): while the map or the garage's list is up you see her from behind, then you are back in your seat.
+func step_back(on: bool) -> void:
+	if on and view_fp and driving and not _stepped:
+		_set_view(false)
+		GameState.g["carView"] = "fp"   # still the view you picked
+		_stepped = true
+	elif not on and _stepped and not held:
+		_stepped = false
+		if driving and not _blend:
+			_set_view(true)
+
+
 ## From inside, the roof and doors shade the cabin.
 func _shade_cabin(on: bool) -> void:
 	_shade_in = on
@@ -515,9 +529,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_look.x -= e.relative.x * 0.003
 		_look.y = clampf(_look.y + e.relative.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
 		_look_idle = 0.0
-	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not _blend:
+	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not _blend and not _stepped:
 		_set_view(not view_fp)
-	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend:
+	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend and not held:
 		get_viewport().set_input_as_handled()
 		if not RoadLift.pick_up(self):   # a hitchhiker beside the car climbs in, or the passenger talks on (road_lift.gd)
 			get_out()
@@ -691,7 +705,7 @@ func _physics_process(dt: float) -> void:
 	if driving and _engine_on > 0.0:
 		GameState.g["carFuel"] = maxf(FUEL_LOW, fuel() - absf(v) * dt * FUEL_PER_M)
 	if driving:
-		var started := _engine_on > 0.0   # nothing moves until the ignition has caught (Christian)
+		var started := _engine_on > 0.0 and not held   # nothing moves until the ignition has caught (Christian)
 		var thr_in := Input.get_action_strength("forward") if started else 0.0
 		var back_in := Input.get_action_strength("back") if started else 0.0
 		_thr = move_toward(_thr, thr_in, (THR_UP if thr_in > _thr else THR_DOWN) * dt)
@@ -733,7 +747,7 @@ func _physics_process(dt: float) -> void:
 		say = RoadLift.prompt(self, say)   # stopped beside a hitchhiker (road_lift.gd)
 		if trip.stalled:   # from the seat nothing else shows the engine is dead (car_trip.gd: a night stall)
 			say = "Hold W: crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
-		get_tree().call_group("hud", "show_prompt", say, false)   # a click in the seat is a sip from the thermos
+		get_tree().call_group("hud", "show_prompt", "" if held else say, false)   # a click in the seat is a sip from the thermos
 		get_tree().call_group("hud", "set_drive_ui", view_fp, not view_fp)
 	else:
 		_set_engine(0.0)

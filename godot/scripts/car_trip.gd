@@ -14,6 +14,7 @@ const DOOR_CHANCE := 0.35       ## once a night, at night
 const FLAT_RADIUS := 0.33
 const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
+const CRANK_T := 1.9            ## s from one try of the starter to the next: the recording is about as long
 const FIX_T := 3.0              ## s of holding E to get her going or change a tyre
 const HORN_MIN := 0.16          ## s, the shortest toot
 const HORN_LOOP := 1.0   ## s: from here to its end the recorded horn repeats while H is held (tools/cut_loops.py)
@@ -158,6 +159,9 @@ func start_stall() -> void:
 	GameState.n["carStalled"] = true   # once a night
 	_cranks = 0
 	_refresh()
+	_crank_t = 0.0
+	if car.driving:   # you hear it try, and give up, before you touch anything
+		_crank()
 	_note("The engine coughs and won't catch. Hold W to crank it.")
 
 
@@ -175,13 +179,17 @@ func hood_use() -> bool:
 	return true
 
 
+func _crank() -> void:
+	_crank_t = CRANK_T
+	Sfx.play("stall_crank", car.global_position + Vector3.UP, 1.0, randf_range(0.97, 1.03))
+	car.rpm = 0.25
+
+
 func _cranking(dt: float) -> void:
 	_crank_t -= dt
 	if Input.is_action_pressed("forward") and _crank_t <= 0.0:
-		_crank_t = 1.1
 		_cranks += 1
-		Sfx.play("crank", car.global_position, 0.9, randf_range(0.92, 1.05))
-		car.rpm = 0.25
+		_crank()
 		if _cranks == 3:
 			_note("Nothing. Get out and have a look under the hood.")
 
@@ -234,8 +242,11 @@ func _fix(dt: float) -> void:
 		return
 	_fix_snd -= dt
 	if _fix_snd <= 0.0:
-		_fix_snd = 0.8
-		Sfx.play("wrench", car.global_position, 0.7, randf_range(0.9, 1.15))
+		_fix_snd = 0.95 if fixing == "stall" else 0.8
+		if fixing == "stall":   # tools on the engine, under the hood
+			Sfx.play("hood_work", car.to_global(Vector3(0, 1.0, -1.4)), 1.0, randf_range(0.95, 1.05))
+		else:
+			Sfx.play("wrench", car.global_position, 0.7, randf_range(0.9, 1.15))
 	_fix_t += dt
 	if _fix_t < FIX_T:
 		return
@@ -243,7 +254,7 @@ func _fix(dt: float) -> void:
 		stalled = false
 		car._engine_on = 0.01   # the engine bed starts with it
 		car.parts.set_hood(false)
-		Sfx.play("catch", car.global_position, 1.0)
+		Sfx.play("stall_start", car.to_global(Vector3(0, 1.0, -1.4)), 1.0)
 		_note("She's running. The hood's down, hop in.")
 	else:
 		var w: VehicleWheel3D = car._wheels[flat]
