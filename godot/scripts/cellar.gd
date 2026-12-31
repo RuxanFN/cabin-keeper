@@ -10,9 +10,11 @@ const HOLE := Rect2(-1.30, 1.28, 1.40, 0.8533)   ## x, z: four of the floor's bo
 const CASE_AT := Vector3(-0.50, 0, 2.785)
 const FLOOR := -2.75
 const FOOT := Vector3(-2.15, FLOOR, 1.70)        ## where you stand at the foot of the stairs
-const TOP := Vector3(0.62, 0, 1.62)              ## and at their head
+const TOP := Vector3(0.78, 0, 1.45)              ## and at their head, turned round to watch it shut
 const EYE := 1.62
 const OPEN := 1.72                               ## rad the trapdoor swings up: just past upright, against the case
+const SHUT := 4.6                                ## s into the way up that the trapdoor starts to fall
+const FALL := 1.05                               ## s it takes, as long as the recording to its thud
 const DROP := 0.022                              ## m it sinks as its catch lets go
 const GEARS := 2.7                               ## s the works in the case run, the first time
 const GEARS_LATER := 1.15
@@ -402,10 +404,10 @@ func go_up(p: Node3D) -> void:
 		cat.set("path", [])
 	_td = 0.1
 	_tw = 0.9
-	_end = 4.7
+	_end = SHUT + FALL + 1.0
 	var eye := _begin(p, "up")
-	_at = [[0.0, eye.origin], [0.8, FOOT + Vector3(0.05, EYE, 0)], [1.35, Vector3(-1.72, -1.10, 1.71)], [2.25, Vector3(-0.90, -0.05, 1.71)], [3.1, Vector3(0.10, 1.48, 1.70)], [3.6, TOP + Vector3(0, EYE, 0)], [_end, TOP + Vector3(0.02, EYE, 0)]]
-	_look = [[0.0, Keyed.angles(eye.basis, -90.0)], [0.8, Vector3(18, -90, 0)], [2.25, Vector3(8, -90, 0)], [3.1, Vector3(-6, -84, 0)], [3.7, Vector3(-14, -20, 0)], [_end, Vector3(-6, 20, 0)]]
+	_at = [[0.0, eye.origin], [0.8, FOOT + Vector3(0.05, EYE, 0)], [1.35, Vector3(-1.72, -1.10, 1.71)], [2.25, Vector3(-0.90, -0.05, 1.71)], [3.1, Vector3(0.10, 1.48, 1.70)], [3.6, Vector3(0.62, EYE, 1.60)], [4.4, TOP + Vector3(0, EYE, 0)], [_end, TOP + Vector3(0, EYE, 0)]]
+	_look = [[0.0, Keyed.angles(eye.basis, -90.0)], [0.8, Vector3(18, -90, 0)], [2.25, Vector3(8, -90, 0)], [3.1, Vector3(-6, -84, 0)], [3.7, Vector3(-12, 0, 0)], [4.4, Vector3(-37, 102, 0)], [SHUT + FALL, Vector3(-40, 102, 0)], [SHUT + FALL + 0.4, Vector3(-38, 101, 0)], [_end, Vector3(-16, 96, 0)]]
 
 
 func _begin(p: Node3D, way: String) -> Transform3D:
@@ -484,10 +486,10 @@ func pose(t: float) -> void:
 		walk = smoothstep(_tw, _tw + 0.3, t) * (1.0 - smoothstep(_end - 0.4, _end, t))
 		_hand(t)
 	else:
-		sink = 1.0
-		a = smoothstep(_td, _td + 1.4, t) * (1.0 - _fall(3.35, t))
+		sink = 1.0 - smoothstep(SHUT + FALL + 0.3, SHUT + FALL + 0.42, t)   # the catch lifts it flush again
+		a = smoothstep(_td, _td + 1.4, t) * (1.0 - _fall(SHUT, t))
 		walk = smoothstep(_tw, _tw + 0.3, t) * (1.0 - smoothstep(3.3, 3.6, t))
-	room.visible = t >= _td if state == "down" else t < 4.5   # its lamps would shine up through the floor
+	room.visible = t >= _td if state == "down" else t < SHUT + FALL   # its lamps would shine up through the floor
 	hinge.rotation.x = OPEN * a
 	hinge.position.y = -DROP * sink * (1.0 - smoothstep(0.0, 0.25, a)) if t < _end - 0.02 else 0.0
 	_glow.light_energy = (2.4 if state == "down" else 0.9) * smoothstep(0.02, 0.6, a)
@@ -495,9 +497,9 @@ func pose(t: float) -> void:
 	_cam.global_transform = (global_transform * Keyed.pose(at, Keyed.at(_look, t))).orthonormalized()
 
 
-## The trapdoor coming down of its own weight, home 1.05 s on: as long as the recording takes to its thud.
+## The trapdoor coming down of its own weight.
 func _fall(from: float, t: float) -> float:
-	var k := clampf((t - from) / 1.05, 0.0, 1.0)
+	var k := clampf((t - from) / FALL, 0.0, 1.0)
 	return k * k * (1.6 - 0.6 * k)
 
 
@@ -535,8 +537,12 @@ func _beats() -> void:
 	else:
 		if _passed(_td):
 			Sfx.play("hatch_open", over)
-		if _passed(3.35):
+		if _passed(SHUT):
 			Sfx.play("hatch_shut", over)
+		if _passed(SHUT + FALL):
+			_puff(0, 6)
+		if _passed(SHUT + FALL + 0.3):
+			Sfx.play("book_tip", over, 0.6)
 		_tread(_tw + 0.2, 3.45, 8)
 
 
