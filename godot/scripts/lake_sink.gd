@@ -33,10 +33,7 @@ func _ready() -> void:
 	var cl := CanvasLayer.new()
 	cl.layer = 90
 	add_child(cl)
-	_fade = ColorRect.new()
-	_fade.color = Color(0.01, 0.02, 0.04, 0.0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade = Veil.new(Color(0.01, 0.02, 0.04, 0.0))
 	cl.add_child(_fade)
 
 

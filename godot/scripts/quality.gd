@@ -102,16 +102,16 @@ static func renderer(root: Viewport) -> void:
 	root.positional_shadow_atlas_size = size
 	var fog: int = [48, 48, 64, 96][pick("q_fog")]
 	RenderingServer.environment_set_volumetric_fog_volume_size(fog, fog)
-	# High matches project.godot: SSAO Ultra at full resolution (at half it was a smudge), SSIL Medium (the last arguments are the engine defaults)
+	# High: SSAO Medium at full resolution (at half it was a smudge; Ultra was 0.2 ms more and no two pixels apart), SSIL Medium (the last arguments are the engine defaults)
 	var ao := pick("q_ssao")
-	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_ULTRA if ao == 3 else maxi(ao, 1), ao < 3, 0.5, 2, 50.0, 300.0)
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if ao == 3 else maxi(ao, 1), ao < 3, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(pick("q_ssil") - 1, 0), true, 0.5, 4, 50.0, 300.0)
 	var aa := pick("q_aa")
 	root.msaa_3d = Viewport.MSAA_4X if aa == 2 else Viewport.MSAA_DISABLED   # never 2x: the depth texture the fog quad reads comes out as stripes in some views (the town's river by day, RX 6800 XT, 2026-12-23)
 	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa > 0 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
 	SmallTextures.use(2 - pick("q_tex"))
-	root.mesh_lod_threshold = [4.0, 2.0, 1.0][pick("q_lod")]
+	root.mesh_lod_threshold = [4.0, 3.0, 2.0][pick("q_lod")]   # px a coarser mesh may be off by: 1 cost 0.45 ms on Main Street, and side by side at 1440p nobody could tell which was which
 	var cheap := 1.0 if pick("q_lod") == 0 else 0.0
 	RenderingServer.global_shader_parameter_set("ck_cheap", cheap)
 	RenderingServer.global_shader_parameter_set("snow_cheap", cheap)

@@ -9,8 +9,11 @@ const PORCH := 1.9       ## a porch's depth (town_houses.py), in front of the wa
 const PANES := ["BedDark", "WinDark", "ClearGlass"]   ## all that shows of a shell behind the clay
 const PAINTS := ["8E3B34", "4C6B4F", "3E5B7A", "C2963F", "D9CBB0", "7B5A41", "4A7B7D", "6E7B86", "9A5B3C", "8A93A0"]
 
-var homes: Array = []    ## {key, clay, from (its siding's own colour), to, mesh (its panes), pane (the door's), seed}
+var homes: Array = []    ## {key, clay, from (its siding's own colour), to, panes ({name: [corners, normals]}, in town), seed}
 var _t := 0.0
+var _all: MeshInstance3D   ## every lot's panes: one draw for the lit and one for the dark (a house each, they were 80)
+var _lit: Material
+var _dark: Material
 
 
 ## On the worker thread, before town.gd stands the houses on their places: every lot gets its shell, its clay and its size.
@@ -50,17 +53,36 @@ static func fill(town: Node3D, layout: Dictionary) -> TownLots:
 ## A design's shell: its panes as one mesh, its door, and its siding's colour.
 static func _panes(town: Node3D, house: String) -> Dictionary:
 	var shell := town.get_node("Buildings").find_child("Bld_" + house, true, false) as Node3D
+	var panes := {}
+	var hinge := shell.find_child("HomeDoor*", false, false) as Node3D
+	var pane := hinge.find_child("HomeLeafPane*", true, false) as MeshInstance3D
 	var src := (shell.find_child("Bld_%sMesh" % house, true, false) as MeshInstance3D).mesh
-	var mesh := ArrayMesh.new()
+	var dark: Material
 	var from := Color.WHITE
 	for i in src.get_surface_count():
 		var m := src.surface_get_material(i) as BaseMaterial3D
 		if m.resource_name in PANES:
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(i))
-			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+			panes[m.resource_name] = _corners(src, i, Transform3D.IDENTITY)
+			if m.resource_name == "BedDark":
+				dark = m
+			elif m.resource_name == "ClearGlass":   # with the door's, lit when it is: this door never opens
+				var more := _corners(pane.mesh, 0, hinge.transform * pane.transform)
+				for k in 2:
+					panes.ClearGlass[k].append_array(more[k])
 		elif m.resource_name.begins_with("Sid"):
 			from = m.albedo_color
-	return {"mesh": mesh, "from": from, "door": shell.find_child("HomeDoor*", false, false)}
+	return {"panes": panes, "from": from, "door": hinge, "lit": pane.mesh.surface_get_material(0), "dark": dark}
+
+
+## A surface's triangles, corner by corner, moved by `xf`: [corners, normals].
+static func _corners(mesh: Mesh, i: int, xf: Transform3D) -> Array:
+	var a := mesh.surface_get_arrays(i)
+	var at := PackedVector3Array()
+	var ns := PackedVector3Array()
+	for j in a[Mesh.ARRAY_INDEX]:
+		at.append(xf * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[j])
+		ns.append((xf.basis * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)[j]).normalized())
+	return [at, ns]
 
 
 func _stand(town: Node3D, b: Dictionary, like: Dictionary, part: Dictionary) -> void:
@@ -83,18 +105,29 @@ func _stand(town: Node3D, b: Dictionary, like: Dictionary, part: Dictionary) -> 
 	old.free()
 	shell.name = "Bld_" + key
 	over.add_child(shell)
-	var mi := MeshInstance3D.new()
-	mi.name = "Bld_%sMesh" % key
-	mi.mesh = part.mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the clay's covers it
-	mi.set_meta("moves", true)   # its panes change by the hour: StaticBatch leaves it be
-	shell.add_child(mi)
+	if _all == null:
+		_all = MeshInstance3D.new()
+		_all.name = "LotPanes"
+		_all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the clay's covers it
+		_all.set_meta("moves", true)   # its panes change by the hour: StaticBatch leaves it be
+		over.add_child(_all)
+		_lit = part.lit
+		_dark = part.dark
+	var panes := {}
+	for k in part.panes:
+		var ns := PackedVector3Array()
+		for v in part.panes[k][1]:
+			ns.append(shell.transform.basis * v)
+		panes[k] = [shell.transform * (part.panes[k][0] as PackedVector3Array), ns]
 	var door := (part.door as Node3D).duplicate() as Node3D
 	door.name = "HomeDoor"
+	var pane := door.find_child("HomeLeafPane*", true, false)
+	pane.get_parent().remove_child(pane)   # it is in mi
+	pane.free()
 	shell.add_child(door)
 	var n := key.trim_prefix("lot").to_int()
-	homes.append({"key": key, "clay": clay, "from": part.from, "to": Color(PAINTS[(n * 7) % PAINTS.size()]), "mesh": mi,
-		"pane": door.find_child("HomeLeafPane*", true, false), "seed": fposmod(n * 0.618, 1.0)})
+	homes.append({"key": key, "clay": clay, "from": part.from, "to": Color(PAINTS[(n * 7) % PAINTS.size()]), "panes": panes,
+		"seed": fposmod(n * 0.618, 1.0)})
 
 
 func _ready() -> void:
@@ -133,22 +166,30 @@ static func lit(h: float, s: float) -> Array:
 
 
 func _show(h: float) -> void:
+	var new := false
 	for o in homes:
 		var on := lit(h, o.seed)
-		if o.get("on") == on:
-			continue
+		new = new or o.get("on") != on
 		o.on = on
-		var mesh: Mesh = o.mesh.mesh
-		var glow: Material = o.pane.mesh.surface_get_material(0)
-		var dark: Material = null
-		for i in mesh.get_surface_count():
-			if mesh.surface_get_material(i).resource_name == "BedDark":
-				dark = mesh.surface_get_material(i)
-		for i in mesh.get_surface_count():
-			match mesh.surface_get_material(i).resource_name:
-				"ClearGlass": o.mesh.set_surface_override_material(i, glow if on[0] else dark)
-				"BedDark": o.mesh.set_surface_override_material(i, glow if on[1] else dark)
-		o.pane.set_surface_override_material(0, glow if on[0] else dark)
+	if not new or _all == null:
+		return
+	var sides := [[PackedVector3Array(), PackedVector3Array()], [PackedVector3Array(), PackedVector3Array()]]   # dark, lit
+	for o in homes:
+		for k in o.panes:
+			var to: Array = sides[1 if k == "ClearGlass" and o.on[0] or k == "BedDark" and o.on[1] else 0]
+			to[0].append_array(o.panes[k][0])
+			to[1].append_array(o.panes[k][1])
+	var mesh := ArrayMesh.new()
+	for i in 2:
+		if sides[i][0].is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = sides[i][0]
+		arr[Mesh.ARRAY_NORMAL] = sides[i][1]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _lit if i == 1 else _dark)
+	_all.mesh = mesh
 
 
 ## `--inn --check` (--only air): "" or why. No shell left, each house inside its lot, no twins side by side, windows by the hour.

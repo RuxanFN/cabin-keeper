@@ -14,6 +14,16 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Quality for the demo (Kevin, 2026-12-28)
 Not story or tutorial: someone else is on those. Big weather moments wait for a task of their own.
 
+## Better graphics (Kevin, 2026-12-31)
+Only once 120 fps holds everywhere: measure each one on the real drive from the title into town. Best value first; 5 and 6 cost frame time.
+
+- [ ] **1. Warmer light against colder snow:** amber windows and lamps against blue snow, tuned for each time of day
+- [ ] **2. Better mountains:** more believable rock, snow lines and layers of haze (a known weak spot, in almost every view)
+- [ ] **3. Snow that looks lived in:** soft drifts against walls, fences and steps, and some sparkle up close
+- [ ] **4. Baked shadows where things meet:** soft darkening under roofs, porches and furniture, stored in the textures
+- [ ] **5. Softer bounced light in town:** baked in advance, so firelight and lamps spill onto the walls
+- [ ] **6. Mist and light beams:** a glow around the street lamps on foggy nights
+
 ## Remodel in clay
 Found by checking the model files on 2026-12-27, not by looking at each one in the game. Town shop interiors and the mine were not checked.
 Left out: people, Biscuit, other animals, trees, snow, ice and glass (Christian, 2026-12-22: clay "excluding npcs").

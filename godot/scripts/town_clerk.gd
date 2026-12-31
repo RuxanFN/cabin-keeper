@@ -39,7 +39,20 @@ func _exit_tree() -> void:
 
 var _look := randf() * 0.25   ## s until the next look at the clock while there is no body
 
+func _ready() -> void:
+	TownLife.drive(self)
+
+
 func _physics_process(dt: float) -> void:
+	_people(dt)
+
+
+func _process(dt: float) -> void:
+	if not TownLife.by_tick:
+		_people(minf(dt, 0.1))
+
+
+func _people(dt: float) -> void:
 	if body == null:
 		_look -= dt
 		if _look > 0.0:

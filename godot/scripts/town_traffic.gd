@@ -121,7 +121,7 @@ func step(dt: float) -> void:
 		if _awake > 3.0:   # the town is all awake, its ground too (world.gd _wake)
 			for w in ways.values():
 				if not w.laid:
-					_lay(w, 1000)
+					_lay(w, 1000 if DisplayServer.get_name() == "headless" else 250)
 					break
 		for c in live():
 			_put_away(c)

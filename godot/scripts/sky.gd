@@ -107,6 +107,7 @@ func _ready() -> void:
 	inn = host.find_child("Inn", true, false)
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/sky.gdshader")
+	_mat.set_shader_parameter("cloud_noise", preload("res://assets/cloud_noise.res"))
 	var sky := Sky.new()
 	sky.sky_material = _mat
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -295,9 +296,52 @@ func _hard_edges(on: bool) -> void:
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED if on else g.get_meta("fade")
 
 
+## The bounce light (SDFGI) is the hearth's: past the inn's yard it is off. Out there it changed next to nothing in the picture, cost 0.8 ms standing
+## still, and on the move it built a strip of its map again every few metres, up to 8 ms in one frame.
+## The front door's occluder (InnDress) is the only one there is: past the yard, asking what is hidden behind it cost the processor 0.7 ms.
+var _by_inn := true
+
+func _bounce_step() -> void:
+	_by_inn = on_title or _shade > 0.0 and road_k < (0.9 if _by_inn else 0.6)   # nor from the car (_shade_step): the same picture in the yard, 2026-12-31
+	var root := get_viewport()
+	if root.use_occlusion_culling != _by_inn:
+		root.use_occlusion_culling = _by_inn
+	var want: bool = Quality.pick("q_gi") > 0 and _by_inn
+	if env.sdfgi_enabled != want:
+		env.sdfgi_enabled = want
+
+
+## Contact shade and reflections: 1.1 ms in town, more than half of it a pass over everything that only they need. In the dark, from the car, a picture
+## with them and one without could not be told apart (2026-12-31), so they fade out there. Either one alone keeps that pass: both or neither.
+var _shade := 1.0
+static var _primed := 0   ## frames drawn without them under the loading screen: the first ones ever had no mountains until their shaders were ready
+
+func _shade_step(dt: float) -> void:
+	var car = get_tree().get_first_node_in_group("player_car")
+	var off: bool = car != null and car.get("driving") == true and (car.view_fp or sun_dir.y < -0.06)   # from the seat the pictures were the same by day too (2026-12-31); from outside the car needs its shade on the snow
+	_shade = move_toward(_shade, 0.0 if off else 1.0, dt)
+	var on := _shade > 0.0
+	if LoadingScreen.covering and _primed < 12:
+		_primed += 1
+		on = false
+	env.ssao_intensity = 3.0 * _shade
+	var ao: bool = on and Quality.pick("q_ssao") > 0
+	if env.ssao_enabled != ao:
+		env.ssao_enabled = ao
+	var ssr: bool = on and Quality.pick("q_ssr") > 0
+	if env.ssr_enabled != ssr:
+		env.ssr_enabled = ssr
+
+
+var _dt := 0.0
+
+
 func _process(dt: float) -> void:
 	_t += dt
+	_dt = dt
 	_fog_step(dt)
+	_bounce_step()
+	_shade_step(dt)
 	if not on_title:
 		GameState.n["live"] = true   # a fresh night (GameState.fresh_night) starts the clock again as long as a scene with sky is up
 	update_sky(_t)
@@ -419,12 +463,13 @@ func update_sky(t: float) -> void:
 		var far := lerpf(45.0, day_reach, day_k if use_sun else 0.0)
 		sun.directional_shadow_max_distance = far
 		sun.directional_shadow_split_1 = lerpf(8.1, 16.0, inverse_lerp(45.0, 120.0, far)) / far   # the sharp part near you stays near you
+		sun.directional_shadow_blend_splits = use_sun   # by moonlight the seam cannot be seen: 0.27 ms on Main Street
 	# a low sun through the windows draws shafts in the room's dust; high sun draws none. By night a bright moon draws faint
 	# cold beams, only while the keeper is inside (lit, the yard's thin haze would turn milky)
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
 	var indoors := inn != null and cam != null and not Fire.outside_at(inn.to_local(cam.global_position).x, inn.to_local(cam.global_position).z)
 	var beam_to := 0.0 if use_sun or not indoors else m_up * (1.0 - cl) * (0.4 + 0.6 * NightClock.moon_illum())
-	_moon_beam = move_toward(_moon_beam, beam_to, get_process_delta_time() * 0.5)
+	_moon_beam = move_toward(_moon_beam, beam_to, _dt * 0.5)
 	sun.light_volumetric_fog_energy = low * lerpf(4.0, 1.0, _yard) + _moon_beam * 3.0   # shafts for the room; outdoors that much turned the near pines tan
 	if _room_air:
 		_room_air.density = 0.05 * low + 0.035 * _moon_beam

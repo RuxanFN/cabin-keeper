@@ -27,6 +27,8 @@ const WAKE := 0.6          ## under the curtain: seconds before the cut the titl
 const LIBS := ["clay_furniture.glb", "clay_cabin.glb", "furniture.gltf", "decor.gltf", "extras.gltf", "items.gltf", "props.gltf", "kitchen.glb", "treats.glb", "clay_snowman.glb", "clay_inside.glb", "clay_beds.glb", "clay_lamps.glb"]
 const SOLID := preload("res://scripts/static_collision.gd")
 const BUFFERS := 4         ## `_make_buffers`
+const FIRST := 4.0         ## s after the start the reading begins, though the curtain is not up
+const EARLY := 0.3         ## s the title aims to be ready before that
 const RESTING := 30        ## ...from this
 const UNSEEN_SCALE := 0.25 ## under the curtain the title is first drawn small (as LoadingScreen.UNSEEN_SCALE): at full size a busy graphics card took 10 s, and the snow stood still
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
@@ -75,6 +77,11 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
+	if Boot.curtain:
+		_make_buffers()
+		_raise()
+		while _raising and Time.get_ticks_msec() < FIRST * 1000.0:   # reading at once, on every core, held it up by 1.5 s
+			await get_tree().process_frame
 	_kinds = kinds_in(WARM)
 	Boot.kinds = kinds_in(GAME) if not _fast else []
 	ResourceLoader.load_threaded_request(TITLE)
@@ -83,9 +90,6 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":   # its renderer crashes when two threads make meshes at once
 		for l in LIBS:
 			ResourceLoader.load_threaded_request("res://assets/models/" + l)
-	if Boot.curtain:
-		_make_buffers()
-		_raise()
 	_state = "logo"
 
 
@@ -169,8 +173,9 @@ func _go() -> void:
 	while _raising:
 		await get_tree().process_frame
 	if _far:
-		Boot.curtain.tell({"do": "go"})
-		Boot.play()
+		var wait: float = GameState.settings.splash_wait
+		Boot.curtain.tell({"do": "go", "after": wait})
+		Boot.play(wait)
 
 
 func _volume() -> float:
@@ -198,6 +203,9 @@ func _show() -> void:
 			_full()
 	_state = "show"
 	if _far:
+		# the film ends on a sheet of snow: with the title not ready, that stood there for a second. So the next start holds the opening round for as long as this one was late
+		GameState.settings.splash_wait = clampf(GameState.settings.splash_wait + Boot.since() - (CUT - WAKE - EARLY), 0.0, 8.0)
+		GameState.save_settings()
 		if Boot.time < CUT - WAKE:
 			Quality.display()
 			Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's

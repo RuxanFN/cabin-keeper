@@ -86,6 +86,8 @@ func _ready() -> void:
 	_lean_to = _lean
 	_head = Vector2(body.head.rotation.x, body.head.rotation.y)
 	_head_to = _head
+	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # moved on physics ticks here, unlike everyone else in town (TownLife.drive)
+	body.reset_physics_interpolation()
 	body.skin.posed = true   # his arms are ours: the guests' own arm care moved them again every frame, and they shook
 	for i in 2:
 		_hand[i] = {"from": cart.to_local(_palm(i)), "to": null, "t": 0.0, "secs": 0.3, "arc": 0.0}
@@ -109,6 +111,7 @@ static func _one(what: String, of: Array) -> String:
 func _exit_tree() -> void:
 	if is_instance_valid(body):
 		body.skin.posed = false
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	for x in [_item, _coins]:
 		if is_instance_valid(x):
 			x.queue_free()

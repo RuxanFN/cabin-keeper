@@ -254,7 +254,11 @@ func cat_name() -> String:
 	return String(g.get("catName", "Biscuit"))
 
 
-func _grid_build() -> void:
+var _row := 0   ## of the grid being built
+
+## `us` > 0: some of it for now. False while there is more to do.
+func _grid_build(us := 0) -> bool:
+	var t0 := Time.get_ticks_usec()
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
 	var s := SphereShape3D.new()
@@ -267,10 +271,14 @@ func _grid_build() -> void:
 	var w := int(ceil(BOUNDS.size.x / .1)) + 1
 	var h := int(ceil(BOUNDS.size.y / .1)) + 1
 	_blk.resize(w * h)
-	for iz in h:
+	for iz in range(_row, h):
+		if us > 0 and Time.get_ticks_usec() - t0 > us:
+			_row = iz
+			return false
 		for ix in w:
 			q.transform = Transform3D(Basis.IDENTITY, get_parent().to_global(Vector3(BOUNDS.position.x + ix * .1, .3, BOUNDS.position.y + iz * .1)))
 			_blk[iz * w + ix] = 1 if not space.intersect_shape(q, 1).is_empty() else 0
+	_row = 0
 	_grid_key = str(g.get("up", {}).keys())
 	_nook = null
 	_nav = AStarGrid2D.new()
@@ -285,6 +293,7 @@ func _grid_build() -> void:
 			elif _cell_blocked(BOUNDS.position.x + (ix - 1) * .1, BOUNDS.position.y + iz * .1) or _cell_blocked(BOUNDS.position.x + (ix + 1) * .1, BOUNDS.position.y + iz * .1) \
 					or _cell_blocked(BOUNDS.position.x + ix * .1, BOUNDS.position.y + (iz - 1) * .1) or _cell_blocked(BOUNDS.position.x + ix * .1, BOUNDS.position.y + (iz + 1) * .1):
 				_nav.set_point_weight_scale(c, 2.5)   # she keeps a paw's width off the furniture when there is room
+	return true
 
 
 func _cell_blocked(x: float, z: float) -> bool:
@@ -1682,7 +1691,8 @@ func _process(dt: float) -> void:
 		_let_go()
 	_hold_step(dt)
 	if playing and not carried:   # in your arms she stays put: her brain sent her walking, hopping and washing there
-		brain(dt, _clock)
+		if DisplayServer.get_name() == "headless" or _grid_key == str(g.get("up", {}).keys()) or _grid_build(1000):   # the floor first, a little a frame: 17 ms in one go
+			brain(dt, _clock)
 	update_find()
 	var walking := false
 	var hop_k := -1.0

@@ -148,12 +148,22 @@ func on_walk(p: Vector3, near := false) -> Vector3:
 ## drifts by it. Kept on the walkable ground.
 const SPACE := 0.85
 const SIDESTEP := 0.35   ## m/s sideways at most: a walker's pace stays their own (check_town_life's late Hazel)
+## Who is within a few steps of `b`, worked out afresh five times a second: everyone against everyone was 800 looks at a time on Main Street.
+func around(b: Node3D, st: Dictionary, dt: float) -> Array:
+	st.look_t = st.get("look_t", 0.0) - dt
+	if st.look_t <= 0.0:
+		st.look_t = randf_range(0.15, 0.2)
+		var here := b.global_position
+		st.around = get_tree().get_nodes_in_group("townfolk").filter(func(n): return n != b and here.distance_squared_to(n.global_position) < 36.0)
+	return st.around.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()) if st.around else st.around
+
+
 func steer(b: Guest, st: Dictionary, dt: float, keeper: Node3D, walking: bool, mate: Node3D = null) -> void:
 	var want := Vector3.ZERO
 	var fwd := Vector3(sin(b.rotation.y), 0, cos(b.rotation.y))
 	var right := Vector3(-fwd.z, 0, fwd.x)
 	var here := b.global_position
-	for n in get_tree().get_nodes_in_group("townfolk"):
+	for n in around(b, st, dt):
 		if n == b or n == mate or here.distance_squared_to((n as Node3D).global_position) > 16.0 or (n as Node).is_queued_for_deletion():
 			continue
 		var d: Vector3 = to_local((n as Node3D).global_position) - b.position
@@ -222,6 +232,7 @@ const SECS_PER_HOUR := 38.0
 const REPLACE := 3.0       ## m behind or ahead of the timetable before an unseen body is put back
 const SEAT_IN := 0.2       ## m from a seat's front edge back to the hips (the town bench's seat is 0.37 m deep, build_town.py bench)
 const TICK := 0.25
+var _due: Array = []   ## those still to be looked at in this round
 
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
 var crowd := TownCrowd.new()
@@ -248,6 +259,9 @@ var warmed := false       ## every look's bare body is built (_warm; world.gd se
 
 func _ready() -> void:
 	add_to_group("townfolk_life")
+	drive(self)
+	if not by_tick:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # and so for everyone under it
 	add_child(crowd)
 	add_child(homes)
 	add_child(chores)
@@ -367,10 +381,18 @@ func walk_hours(from: String, to: String, at := NightClock.OPEN_HOUR) -> float:
 
 ## One more person's walks looked up and kept (a frame each, on the drive in, by world.gd): everyone's in the town's first tick was 17 ms.
 func routes_ahead() -> void:
-	_whose += 1
+	var t0 := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - t0 < 700:   # one is 1 us once kept, 2 ms the first time
+		_whose += 1
+		_route_ahead()
+
+
+func _route_ahead() -> void:
 	for ahead in [0.0, 0.5, 1.0]:   # what the crowd asks before it picks an errand (_claimed)
 		TownFolk.where(_folk.values()[_whose % _folk.size()], minf(NightClock.sky_hour() + ahead, 30.0), walk_hours)
 	crowd.browse(TownPlaces.PLACES.keys()[_whose % TownPlaces.PLACES.size()])
+	var job: Dictionary = chores.jobs.values()[_whose % chores.jobs.size()]
+	walk_hours(job.from, chores.jobs.keys()[_whose % chores.jobs.size()])   # to the snow they shovel: 2 to 4 ms each as you drove in
 
 
 var _whose := 0
@@ -453,17 +475,25 @@ func _hidden(p: Vector3, keeper: Node3D) -> bool:
 
 
 func _process(dt: float) -> void:
+	if not by_tick:
+		_people(minf(dt, 0.1))
 	_look_up()
 	_t += dt
-	if _t < TICK:
+	if _t >= TICK and _due.is_empty() and Paced.turn(_t - TICK):
+		_t = 0.0
+		Guest.make_ahead(_looks)
+		_due = _folk.keys()
+		if not by_tick:
+			return
+	if _due.is_empty():
 		return
-	_t = 0.0
-	Guest.make_ahead(_looks)
 	var keeper := _keeper()
 	if keeper == null or NavigationServer3D.map_get_iteration_id(get_world_3d().navigation_map) == 0:
 		return
 	var h := NightClock.sky_hour()
-	for key in _folk:
+	var some := _due if by_tick else _due.slice(0, 2)   # a few a frame: all of them on one were 1 ms
+	_due = _due.slice(some.size())
+	for key in some:
 		var f: Dictionary = _folk[key]
 		var w := TownFolk.where(f, h, walk_hours)
 		var home: bool = not w.walking and w.place == f.home
@@ -712,7 +742,21 @@ func _hear(b: Guest, s: Dictionary, at: Vector3, first: bool, met: bool) -> void
 		s.word = HORN_WORDS.pick_random()
 
 
-func _physics_process(tick: float) -> void:
+## The town's people move once a drawn frame, so nothing need be smoothed between two physics ticks: that was 1 ms a frame on Main Street, for some
+## forty joints each, and all their walking fell on the frames with a tick. With no screen (the checks) they keep to the ticks, which count their steps.
+static var by_tick := DisplayServer.get_name() == "headless"
+
+## `n` (this node, the crowd, a clerk, the busker, the ones at home) runs its `_people(dt)` that way.
+static func drive(n: Node) -> void:
+	n.set_physics_process(by_tick)
+	n.process_priority = -1   # before the bodies' own scripts: the skin follows the same frame
+
+
+func _physics_process(dt: float) -> void:
+	_people(dt)
+
+
+func _people(tick: float) -> void:
 	react.look()
 	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, tick)
 	var keeper := _keeper()
@@ -722,12 +766,12 @@ func _physics_process(tick: float) -> void:
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			continue
 		var st: Dictionary = _st[key]
-		_hold(b, st)
 		var dt: float = st.get("since", randf() * 0.05) + tick   # far off or out of view they move a few ticks at a time, as the crowd does
 		st.since = dt
-		if dt < TripoSkin.rest(b):
+		if TripoSkin.waits(b, dt):
 			continue
 		st.since = 0.0
+		_hold(b, st)
 		var talk_to: bool = key == talking and keeper != null
 		if not talk_to and st.sit_k < 0.0 and not b.rise:
 			var dodge := react.dodge(b, st, dt)

@@ -118,6 +118,10 @@ func _exit_tree() -> void:
 var _ahead := 0.0
 
 
+func far_from(_eye: Vector3) -> float:   ## Paced: with nobody out it only looks who is next
+	return 0.0 if spots.any(func(s): return s.on) else INF
+
+
 func _process(dt: float) -> void:
 	if _packs.is_empty():   # the first frame, behind the loading picture
 		_pack_props()
@@ -138,11 +142,17 @@ func _process(dt: float) -> void:
 	life_tick(minf(dt, 0.1), at, stopped, fast, true)
 
 
+var _turn := 0
+
 ## `one`: at most one spot's people come in this step, so two of them never share a frame.
 func life_tick(dt: float, at: Vector3, stopped: bool, fast: bool, one := false) -> void:
 	_car_pos = at
 	var came := false
-	for s in spots:
+	_turn += 1
+	for i in spots.size():
+		var s: Dictionary = spots[i]
+		if one and not s.on and i % 8 != _turn % 8:   # with nobody there it only waits for you to come near: 0.1 ms, all of them on every frame
+			continue
 		var d = _flat(global_transform * s.xf.origin - at)
 		if not s.on and d < NEAR and not (one and (came or not s.looks.all(Guest.ready))):
 			_spawn_spot(s)
@@ -151,13 +161,18 @@ func life_tick(dt: float, at: Vector3, stopped: bool, fast: bool, one := false) 
 			_despawn_spot(s)
 		if not s.on:
 			continue
-		s.t += dt
+		s.since = s.get("since", 0.0) + dt
+		if one and not s.rigs.is_empty() and s.since < TripoSkin.rest(s.rigs[0].root):   # far off or out of view: a few times a second, as in town
+			continue
+		var gone: float = s.since
+		s.since = 0.0
+		s.t += gone
 		var talk: bool = s.has("line") and stopped and d < TALK
 		if talk and not s.said:
 			s.said = true
 			_say(s.name, ROLES[_talker(s.kind)], s.line)
 		s["talk"] = talk
-		call("_tick_" + s.kind.trim_prefix("v"), s, dt, d, fast)
+		call("_tick_" + s.kind.trim_prefix("v"), s, gone, d, fast)
 
 
 func _spawn_spot(s: Dictionary) -> void:

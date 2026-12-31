@@ -179,7 +179,17 @@ function keepFinished() {
   let copied = 0;
   for (const { src, dest, base } of imports()) {
     const settings = path.join(project, src + '.import');
+    const text = fs.readFileSync(settings, 'utf8');
     const now = md5(fs.readFileSync(settings));
+    // A model a script cuts up as it comes in: never another folder's, nor one older than the script. The settings can be the same and the
+    // model still whole: that was copied into every folder, and the town's ground was drawn all at once (13 fps on Main Street).
+    const script = text.match(/^import_script\/path="res:\/\/([^"]+)"/m)?.[1];
+    if (script) {
+      const age = f => fs.statSync(path.join(project, f), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+      if (age(base + '.md5') < Math.max(age(script), age(src + '.import'))) for (const f of ['.md5', '.scn']) fs.rmSync(path.join(project, base + f), { force: true });
+      else hash.set(src, now);
+      continue;
+    }
     const source = `source_md5="${md5(fs.readFileSync(path.join(project, src)))}"`;
     const made = folder => fs.existsSync(path.join(folder, base + '.md5')) && fs.readFileSync(path.join(folder, base + '.md5'), 'utf8').includes(source)
       && dest.every(d => fs.existsSync(path.join(folder, d)));

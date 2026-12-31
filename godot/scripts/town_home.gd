@@ -16,12 +16,12 @@ var inside := {}   ## key -> {body, house, todo, idle, door, spot, out_y, sit_k}
 var _upstairs := {}
 var _at := {}      ## TownLife.at_home, refreshed a few times a second: working it out for every house every tick was slow
 var _at_t := 0.0
-var _mats := {}    ## [material name, colour] -> the recoloured copy, shared by every room (draw calls)
 
 @onready var life := get_parent() as TownLife
 
 
 func _ready() -> void:
+	TownLife.drive(self)
 	_build.call_deferred()
 
 
@@ -59,7 +59,7 @@ func _build() -> void:
 		leaf.owner = null
 		leaf.reparent(inner, false)
 		leaf.transform = Transform3D.IDENTITY
-		_colour(mesh, ["HomeWall"], H[1])
+		mesh.mesh = StaticBatch.plain_one(mesh.mesh, ["ClearGlass", "BedDark", "WinDark"], {"HomeWall": H[1]})   # walls, floor, ceiling: a draw each
 		var lamp := Node3D.new()
 		root.add_child(lamp)
 		_light(lamp, TownHomes.fit(Vector3(3.35, 1.45, -0.8), w) - Vector3(0.15, 0, 0), Color(1.0, 0.82, 0.55), 1.3, 4.8)
@@ -87,6 +87,7 @@ func _build() -> void:
 				dark = m
 		rooms[house] = {"xf": xf, "w": w, "porch": float(b.get("porch", 0.0)), "layout": L, "root": root, "door": door, "inner": inner,
 			"lamp": lamp, "mesh": mesh, "lit": lit, "clear": clear, "dark": dark, "curtains": curtains, "closed": false}
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the clay house round it throws the same one
 		mesh.set_meta("moves", true)   # its panes change with who is in: StaticBatch leaves it be
 		_glass(house, "ClearGlass", clear)
 		root.visible = false
@@ -99,24 +100,6 @@ func _build() -> void:
 
 func _exit_tree() -> void:
 	Snowfall.dry.clear()
-
-
-## Every surface under `root` whose material is one of `names` gets it in `col`.
-func _colour(root: Node, names: Array, col: Color) -> void:
-	var all: Array = root.find_children("*", "MeshInstance3D", true, false)
-	if root is MeshInstance3D:
-		all.append(root)
-	for mi: MeshInstance3D in all:
-		for i in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
-			if m == null or not m.resource_name in names:
-				continue
-			var key := [m.resource_name, col]
-			if not _mats.has(key):
-				var c := m.duplicate() as StandardMaterial3D
-				c.albedo_color = col
-				_mats[key] = c
-			mi.set_surface_override_material(i, _mats[key])
 
 
 ## Nothing indoors needs to throw the sun's or moon's shadow (draw calls), and the room's lamps throw none.
@@ -216,7 +199,7 @@ func _take(key: String, house: String, b: Guest) -> Dictionary:
 	if u:
 		u.remove_from_group("interactables")
 	_shadows(b, false)
-	rooms[house].still = false
+	_woke(house)
 	inside[key] = {"body": b, "house": house, "todo": [], "idle": idle, "door": "", "spot": "", "sit_k": 0.0, "out_y": b.position.y}
 	return inside[key]
 
@@ -275,6 +258,18 @@ func _height(house: String, spot: String) -> float:
 
 
 func _physics_process(dt: float) -> void:
+	_people(dt)
+
+
+func _process(dt: float) -> void:
+	if not TownLife.by_tick:
+		_people(minf(dt, 0.1))
+
+
+var _due: Array = []   ## houses still to be looked at in this round
+
+
+func _people(dt: float) -> void:
 	if rooms.is_empty():
 		return
 	var keeper := life._keeper()
@@ -285,17 +280,30 @@ func _physics_process(dt: float) -> void:
 		if b == null or (keeper and keeper.global_position.distance_to(b.global_position) > TownLife.FREE):
 			if b:
 				b.queue_free()
+			_woke(st.house)
 			inside.erase(key)
 			continue
-		_step(key, st, b, dt, keeper, h)
+		st.since = st.get("since", 0.0) + dt   # seen small through a window, or not at all: a few ticks at a time, as in the street
+		if not TripoSkin.waits(b, st.since):
+			var gone: float = st.since
+			st.since = 0.0
+			_step(key, st, b, gone, keeper, h)
 	_at_t -= dt
-	var due := _at_t <= 0.0
-	if due:
+	if _at_t <= 0.0 and Paced.turn(-_at_t):
 		_at_t = 0.25
 		_at = life.at_home(h)
-	for house in rooms:   # near by every tick, the far ones (a glow in the window) four times a second
-		if due or (rooms[house].root.visible and not rooms[house].get("still", false)):
+		_due = rooms.keys()
+	var now := _due if TownLife.by_tick else _due.slice(0, 1)
+	_due = _due.slice(now.size())
+	for house in rooms:   # near by every tick, the far ones (a glow in the window) four times a second, one a frame
+		if house in now or (rooms[house].root.visible and not rooms[house].get("still", false)):
 			_show(house, dt if rooms[house].root.visible else 0.25, keeper, h)
+
+
+## Someone came or went: the room is looked at this very frame, not within a quarter of a second (its lamp stayed on).
+func _woke(house: String) -> void:
+	if rooms.has(house):
+		rooms[house].still = false
 
 
 func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: float) -> void:
@@ -349,6 +357,7 @@ func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: 
 				TownHold.give(b, st.idle, "")
 				_rise(st, b, _to_bed(house, st.spot))
 		"street":
+			_woke(st.house)
 			inside.erase(key)
 			var u := b.get_node_or_null("Talk")
 			if u:
@@ -359,6 +368,7 @@ func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: 
 			return
 		"gone":
 			b.queue_free()
+			_woke(st.house)
 			inside.erase(key)
 			return
 	TownIdle.tick(b, st.idle, dt, mode, keeper)
@@ -419,5 +429,5 @@ func _show(house: String, dt: float, keeper: Node3D, h: float) -> void:
 	_glass(house, "BedDark", room.lit if dark and (upstairs or cast_up) else null)
 	_upstairs[house] = dark and (upstairs or cast_up)
 	room.glow = not near and awake and dark
-	room.still = not someone and room.full == (1.0 if dark else 0.0) and room.door.rotation.y == 0.0 and room.inner.rotation.y == 0.0 \
-		and room.curtains.all(func(c): return is_equal_approx(c.scale.x, 1.0 if room.closed else DRAWN))   # nobody in and nothing moving: four looks a second
+	room.still = room.full == (1.0 if dark else 0.0) and ["door", "inner"].all(func(d): return is_equal_approx(room[d].rotation.y, OPEN if open.has(d) else 0.0)) \
+		and room.curtains.all(func(c): return is_equal_approx(c.scale.x, 1.0 if room.closed else DRAWN))   # nothing moving: four looks a second

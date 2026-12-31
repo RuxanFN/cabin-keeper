@@ -15,6 +15,7 @@ var _sum := 0.0
 var _n := 0
 var _lines: PackedStringArray = []   ## printed with PACE: a line at every slow frame cost 14 ms, so one slow frame made the next one slow, and a drive at 16 ms was logged as 31 (2026-12-28)
 var _owns := false   ## --hitch-drive
+var _drove := false
 var _mine: Array = []
 var _mine_phys: Array = []   ## the same for _physics_process
 var _skip := ""
@@ -127,7 +128,8 @@ func _process(_dt: float) -> void:
 			x += i
 		print("PACE at %.0f s: frame %.1f ms, scripts %.1f, a fixed loop %.2f ms, window %s, snow job: %.1f ms over %d frames, none: %.1f over %d, waiting %d" % [now / 1000000.0, _sum / _n, _proc_ms, (Time.get_ticks_usec() - t0) / 1000.0, "in front" if get_window().has_focus() else "behind",
 			_snow[0] / maxf(1.0, _snow[1]), _snow[1], _snow[2] / maxf(1.0, _snow[3]), _snow[3], st._jobs.size() + st._gather.size() if st else 0])
-		if _owns:
+		_drove = _drove or _world.car != null and _world.car.driving
+		if _owns and _drove:   # not before the drive: with this node calling them, the title's own check found its camera standing still
 			var by := _cost.keys()
 			by.sort_custom(func(a, b): return _cost[a] > _cost[b])
 			print("COST all %.2f " % (_cost.values().reduce(func(a, b): return a + b, 0) / 1000.0 / _n), ", ".join(by.slice(0, 40 if OS.has_environment("QA_PACE") else 7).map(func(k): return "%s %.2f" % [k.get_file(), _cost[k] / 1000.0 / _n])))

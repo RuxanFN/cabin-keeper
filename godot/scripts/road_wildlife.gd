@@ -104,6 +104,10 @@ func _spawn(e: Dictionary) -> void:
 	e.state = "wait"
 
 
+func far_from(_eye: Vector3) -> float:   ## Paced: with no animal out it only looks who is next
+	return 0.0 if events.any(func(e): return e.state not in ["idle", "gone"]) else INF
+
+
 func _process(dt: float) -> void:
 	var cam := get_tree().get_first_node_in_group("chase_cam") as Node3D   # the car coming, not the keeper on foot
 	if cam == null or road == null:

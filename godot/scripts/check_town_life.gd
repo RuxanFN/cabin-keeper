@@ -687,9 +687,9 @@ static func _room(c: TownCrowd) -> String:
 	back.transform = Transform3D(Basis(), Vector3(500, 0, 0))
 	front.walk = {"v": 0.9}
 	back.walk = {"v": 0.9}
-	var got := [c._room_ahead(back, null), c._room_ahead(front, null)]
+	var got := [c._room_ahead(back, null, two), c._room_ahead(front, null, two)]
 	front.position.z = 2.0
-	got.append(c._room_ahead(back, null))
+	got.append(c._room_ahead(back, null, two))
 	front.transform = was[0]
 	front.walk = was[1]
 	back.transform = was[2]

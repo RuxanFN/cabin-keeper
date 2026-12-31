@@ -15,6 +15,7 @@ const BOB_MAX := 0.5                        ## rad
 var car: VehicleBody3D
 var shown := ""
 var _items := {}           ## id -> Node3D
+var _src: Node             ## what they hang under
 var _bob: Node3D
 var _bob_rest: Basis
 var _bob_a := Vector2.ZERO  ## pitch, roll (rad)
@@ -31,6 +32,7 @@ func _ready() -> void:
 	position = car.global_transform.affine_inverse() * m.global_position if m else SPOT
 	rotation.y = 0.35   # turned a little toward the driver
 	var src := MODELS.instantiate()
+	_src = src
 	add_child(src)
 	for id in NODES:
 		var o: Node3D = src.get_node(NODES[id])
@@ -64,6 +66,17 @@ func show_id(id: String) -> void:
 	shown = id
 	for k in _items:
 		_items[k].visible = k == id
+		if _items[k].visible and _items[k].get_parent() == null:
+			_src.add_child(_items[k])
+		elif not _items[k].visible and _items[k].get_parent():   # out of the car: their 150 pieces rode along unseen, moved on every frame
+			_src.remove_child(_items[k])
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for o in _items.values():
+			if is_instance_valid(o) and o.get_parent() == null:
+				o.free()
 
 
 var _clink := 0.0   ## s until it may clink again

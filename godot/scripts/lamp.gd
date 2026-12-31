@@ -29,13 +29,13 @@ func lit() -> bool:
 	return NightSky.sun_direction(NightClock.sky_hour() - late).y < ON_BELOW
 
 
-var _look := 0.0   ## s until the hour is looked at again: there are about 90 lamps
+## Lit or dark for good, it looks at the hour again in a while: there are about 90 lamps.
+func _doze() -> void:
+	set_process(false)
+	get_tree().create_timer(randf_range(0.2, 0.3)).timeout.connect(set_process.bind(true))
+
 
 func _process(dt: float) -> void:
-	_look -= dt
-	if _look > 0.0 and _t >= 1.1:
-		return
-	_look = randf_range(0.2, 0.3)
 	var on := int(lit())
 	if _t < 1.1:
 		_t += dt
@@ -44,6 +44,8 @@ func _process(dt: float) -> void:
 		for m in _glass:
 			m.emission_energy_multiplier = 2.5 * k
 	if on == _on:
+		if _t >= 1.1:
+			_doze()
 		return
 	_t = 0.0 if on == 1 and _on == 0 else 9.0
 	_on = on

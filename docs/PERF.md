@@ -417,3 +417,33 @@ sun shadow 1.6, MSAA 0.9, others about 0.5 each (measured with other load, so ro
 (`--perf-draw --settled`, `QA_DOOR_PICS`). `road_life.gd` listed the people to make ahead every frame (about 0.5 ms); now four times a second.
 
 **Measuring:** other programs add several ms a frame. A first try beside a game, and one beside Blender builds, both read far too slow. Look before a timed run.
+
+## 120 fps on the whole way, 2026-12-31 (same PC and settings, with Discord, Medal and Wallpaper Engine open)
+Measured on the player's way: title, train, inn, wagon, the drive into town, then parked on Main Street. "Lowest" is the lowest reading of a 1-second fps counter.
+
+| | Road: average, lowest | Into town | In town | Frames over 16.7 ms |
+|---|---|---|---|---|
+| Night, before the last two fixes (three drives) | 162, 117-131 | 130-134, 98-112 | 127-129, 102-109 | up to 14 a drive |
+| Night, now (three drives) | 173, 126-137 | 144, 115-123 | 142, 104-117 | 0 to 10 |
+| Clear day | 185, 146 | 147, 122 | 149, 125 | 1 |
+| Foggy night | 173, 132 | 140, 115 | 139, 109 | 3 |
+
+(The averages of the last two rows and of the road are the middle reading of the counter.) On foot, gliding down Main Street at 5 m/s while looking left and right: night 146 on average, 122 at the lowest; fog 149, 121; day 156, 128. The inn's yard 162, 129.
+So 120 holds by day and on foot; driving in town at night still dips to about 105-117 for a few seconds of a drive. Kevin is fine with dips to about 110. Those programs cost about 10 fps in town.
+
+**The largest single fault was in the import cache, not in the code.** `town_ground.glb` and `mountain_road.glb` must come out of the import cut into blocks of about 30 m (`tools/import_blocks.gd`). Both were whole, in the main folder and in the worktrees that copied it,
+though the `.import` file named the script. The whole ground was drawn at full detail in every view and in both shadow maps. How the first uncut one was made is not known. `refresh_main.mjs` now never copies a model that has an import script from another folder, and imports it again when it is older than the script or its settings. To check: `Road_terrainfar_b0` and its neighbours must exist under the road.
+
+**The rest, by what it cost:**
+1. Shadows: a building throws its shadow as one shape with its corners welded and simplified to 12 mm, coarser farther off (`static_batch.gd _cast_read`, `_add_up`). The models' own simpler versions are poor, because the seams in their textures lock them. Shadow triangles in town: 5.4 to 2.3 million.
+2. Draws: twins of one model are drawn together (`_twins`), three kinds of pine to a cluster (`Pines.KINDS`), the empty lots' panes and doors together (`town_lots.gd`). Flat things on the street throw no shadow.
+3. Scripts: `paced.gd` runs what is far off or slow to change on every second frame or less, spread so that they do not meet. It calls `_process` itself, so **`set_process(false)` on those scripts does nothing**: a test that switches one off must do it in `RenderingServer.frame_pre_draw`.
+4. Freezes: `shader_warm.gd` draws one of everything behind the loading screen as the car sees it. Three frames wait in the queue (`rendering_device/vsync/frame_queue_size`), so one slow frame of the processor does not stop the card; it costs about a frame of delay on the controls.
+5. Hidden things that still moved with the car every frame: 300 nodes to 129.
+
+**What limits it now is the graphics card,** about 7 ms a frame on Main Street. Left over, each 0.1 to 0.2 ms: simpler far versions of the town hall, inn and station; the HUD's rim, which copies half the screen while Biscuit's list shows; the empty canvas layers of the mini-games.
+
+**Tried and dropped:** the render thread (the first stretch of road fell to 66 fps, besides the freeze above); variable rate shading; no depth pre-pass; a pre-pass for the mountains; softer shadow filters (no gain); occluders in town; SMAA off; a changing resolution (hitches, soft);
+lighting the windscreen per corner (its snow came out paler); a coarser LOD threshold; lower LOD bias for shop rooms, people and trees, and lamps fading from 40 m (0.1 ms or less each, some of it visible).
+
+**Measuring:** a drive differs from the next by about 6 fps, so take three. A walk must wait for the arrival to end: while it plays, the picture comes from its own camera and the numbers are the ride's.

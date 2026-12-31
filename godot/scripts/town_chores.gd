@@ -139,7 +139,7 @@ func _process(dt: float) -> void:
 	for j in jobs.values():
 		j.live += dt
 	_tick -= dt
-	if _tick > 0.0:
+	if _tick > 0.0 or not Paced.turn(-_tick):
 		return
 	_tick = 0.1
 	var keeper := life._keeper()
@@ -206,7 +206,7 @@ func _lay(place: String, j: Dictionary) -> bool:
 	var keeper := life._keeper() as CollisionObject3D
 	var t0 := Time.get_ticks_usec()
 	for r in range(ground.size() / COLS, ROWS):
-		if Time.get_ticks_usec() - t0 > 1000:
+		if Time.get_ticks_usec() - t0 > (1000 if TownLife.by_tick or LoadingScreen.covering else 300):   # 18 us or so each row
 			j.ground = ground
 			j.flat = flat
 			_tick = 0.0

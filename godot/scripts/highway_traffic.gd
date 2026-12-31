@@ -155,7 +155,16 @@ func _gap(l: int) -> float:
 	return (2.0 * mean - near) * rng.randf_range(0.7, 1.3)
 
 
+var _owed := 0.0
+var _afar := false   ## nobody near enough to see the difference: every other frame will do
+
+
 func _process(dt: float) -> void:
+	_owed += dt
+	if _afar and not Paced.spare:
+		return
+	dt = _owed
+	_owed = 0.0
 	keeper = _keeper_at()
 	tick(dt)
 	_place()
@@ -217,6 +226,7 @@ func _place() -> void:
 	clay.set_shader_parameter("lamplight", on * WINDOWS)
 	var cam := get_viewport().get_camera_3d()
 	var eye := to_local(cam.global_position) if cam else Vector3.ZERO
+	_afar = not lanes.any(func(l): return l.any(func(c): return point(from + c.u if is_same(l, lanes[0]) else to - c.u).distance_to(eye) < 150.0))
 	var count := {}
 	var n := 0
 	for l in 2:

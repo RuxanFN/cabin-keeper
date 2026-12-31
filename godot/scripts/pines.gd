@@ -54,6 +54,26 @@ static func maple_leaves(src: Node) -> void:
 				lm.backlight = Color(0.55, 0.22, 0.12)   # low sun glowing through the leaves
 
 
+## A maple's bark and the snow on it as one surface: both are plain, their colours in their corners. A draw less in every pass for each clump.
+static func one_wood(mesh: ArrayMesh) -> ArrayMesh:
+	var wood: Array = range(mesh.get_surface_count()).filter(func(i): return mesh.surface_get_material(i).resource_name in ["Bark", "TreeSnow"])
+	if wood.size() != 2:
+		return mesh
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		if i in wood:
+			continue
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(i), [], TripoSkin.lods_of(mesh.surface_get_arrays(i)))
+		out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(i))
+	var st := SurfaceTool.new()
+	for i in wood:
+		st.append_from(mesh, i, Transform3D.IDENTITY)
+	var arr := st.commit_to_arrays()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], TripoSkin.lods_of(arr))
+	out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(wood[0]))
+	return out
+
+
 const USE_CARDS := true   ## Christian 2026-12-13: the card pines, drawn like the maples; false = pines_smooth.glb
 const SMOOTH := preload("res://assets/models/pines_smooth.glb")   ## build_trees.py --smooth: trees.gltf's pines, rounded (2.0)
 static var _smooth := {}   ## kind name -> the smooth pine's dressed mesh (or null: none, use the 1.0 mesh)
@@ -215,6 +235,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL))   # a MultiMesh is culled, and simplified far off, whole: the town's woods in one piece were 5 million triangles a frame
 			cells.get_or_add(c, {}).get_or_add(kind, []).append(xf)
 	for c in cells:
+		_few(cells[c], src)
 		var far: MultiMeshInstance3D = null
 		if lod > 0.0:
 			var most = cells[c].keys().reduce(func(a, b): return b if cells[c][b].size() > cells[c][a].size() else a)
@@ -250,6 +271,22 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 				body.position = xf.origin + Vector3.UP * 2.0
 				parent.add_child(body)
 	src.free()
+
+
+## Each kind in a cluster is a draw of its own, in every pass: nine kinds to a cluster were a fifth of all the town's draws. A cluster keeps its
+## KINDS commonest; the odd ones out become those in turn, as tall as they were. The next cluster has others, so the woods stay mixed.
+const KINDS := 3
+static func _few(cell: Dictionary, src: Node) -> void:
+	var pines := cell.keys().filter(func(k): return k is int)
+	pines.sort_custom(func(a, b): return a < b if cell[a].size() == cell[b].size() else cell[a].size() > cell[b].size())
+	var n := 0
+	for kind in pines.slice(KINDS):
+		for xf in cell[kind]:
+			var to = pines[n % KINDS]
+			n += 1
+			var k := look(_kind_name(kind), _kind_mesh(src, kind)).get_aabb().end.y / look(_kind_name(to), _kind_mesh(src, to)).get_aabb().end.y
+			cell[to].append(xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
+		cell.erase(kind)
 
 
 static func _mmi(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:

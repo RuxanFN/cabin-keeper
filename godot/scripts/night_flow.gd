@@ -51,10 +51,7 @@ func _ready() -> void:
 		player = get_parent().get_node_or_null("Player")
 	var layer := CanvasLayer.new()
 	layer.layer = 50
-	_fade = ColorRect.new()
-	_fade.color = Color(0.03, 0.03, 0.06, 0.0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade = Veil.new(Color(0.03, 0.03, 0.06, 0.0))
 	layer.add_child(_fade)
 	add_child(layer)
 	morning = MorningScreen.new()

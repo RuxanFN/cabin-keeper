@@ -90,13 +90,18 @@ func apply(root: Node) -> void:
 				else:
 					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				cut += 1
-	for l in root.find_children("*", "Light3D", true, false):   # lamps past FAR m fade out: the clustered pass stops shading them
+	fade_lamps(root, FAR)
+
+
+## Lamps past `from` m fade out over as much again: the clustered pass stops shading them.
+static func fade_lamps(root: Node, from: float) -> void:
+	for l: Light3D in root.find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D:
 			continue
 		l.shadow_caster_mask &= ~FAR_LAYER
-		if (l as Light3D).distance_fade_enabled:
+		if l.distance_fade_enabled:
 			continue
 		l.distance_fade_enabled = true
-		l.distance_fade_begin = FAR
-		l.distance_fade_shadow = FAR   # never before the light: the hearth's wall-box shadow must hold as long as it shines
-		l.distance_fade_length = FAR
+		l.distance_fade_begin = from
+		l.distance_fade_shadow = from   # never before the light: the hearth's wall-box shadow must hold as long as it shines
+		l.distance_fade_length = from

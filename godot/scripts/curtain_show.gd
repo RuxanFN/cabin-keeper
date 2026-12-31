@@ -141,6 +141,7 @@ func _do(msg: Variant) -> void:
 		"splash":
 			_play(msg.volume)
 		"go":
+			await get_tree().create_timer(msg.after).timeout
 			Boot.go()
 		"land":
 			_landing = msg.secs

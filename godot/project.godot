@@ -21,6 +21,7 @@ Keys="*res://scripts/keys.gd"
 Sfx="*res://scripts/audio.gd"
 ClayLook="*res://scripts/clay_look.gd"
 Liquids="*res://scripts/liquids.gd"
+Paced="*res://scripts/paced.gd"
 
 [display]
 
@@ -44,6 +45,7 @@ common/physics_interpolation=true
 
 [rendering]
 
+rendering_device/vsync/frame_queue_size=3
 occlusion_culling/use_occlusion_culling=true
 
 textures/canvas_textures/default_texture_filter=0
@@ -53,7 +55,7 @@ lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/positional_shadow/atlas_size=8192
-environment/ssao/quality=4
+environment/ssao/quality=2
 environment/ssao/half_size=false
 environment/ssil/quality=2
 environment/volumetric_fog/volume_size=96

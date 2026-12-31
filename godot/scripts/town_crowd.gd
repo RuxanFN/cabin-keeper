@@ -13,6 +13,7 @@ extends Node3D
 const NEAR := 25.0
 const FAR := 70.0
 const TICK := 0.25
+var _halfway := false   ## those out have been looked at, whoever comes out next has not
 const HELLOS := ["Evening.", "Hi.", "Howdy.", "Brr.", "Hello."]
 const WAVE := 1.6          ## s
 const DOG_AHEAD := 1.2     ## m along the walk, the dog trots in front
@@ -169,20 +170,24 @@ func give_way() -> bool:
 
 
 func _ready() -> void:
+	TownLife.drive(self)
 	Hands.clone_item("Animal_dog").free()   # packed while the town loads: the first dog out was a 15 ms frame
 
 
 func _process(dt: float) -> void:
+	if not TownLife.by_tick:
+		_people(minf(dt, 0.1))
 	_t += dt
-	if _t < TICK or not _on:
+	if _t < TICK or not _on or not Paced.turn(_t - TICK):
 		return
-	_t = 0.0
+	_halfway = not _halfway and not TownLife.by_tick   # who comes out next is looked at on another frame
+	_t = TICK if _halfway else 0.0
 	var life := _life()
 	var keeper := life._keeper()
 	if keeper == null or NavigationServer3D.map_get_iteration_id(get_world_3d().navigation_map) == 0:
 		return
 	var h := NightClock.sky_hour()
-	for w in live.duplicate():
+	for w in live.duplicate() if _halfway or TownLife.by_tick else []:
 		if not _st.has(w):
 			continue   # freed with the one they came out with
 		var st: Dictionary = _st[w]
@@ -195,6 +200,8 @@ func _process(dt: float) -> void:
 			var shut: bool = st.spot.shop != "" and not TownPlaces.is_open(st.spot.shop, minf(h + 0.25, 30.0))
 			if shut or (h >= TownPlaces.SHOPS_CLOSE and not st.has("dog")) or h >= TownFolk.CAST[w.data.cast].bed or _claimed_by_folk(st.spot.name, h):
 				_go_home(w)
+	if _halfway:
+		return
 	if _count() > TownLife.CAP:
 		give_way()
 		return
@@ -244,14 +251,22 @@ func _can_appear(at: Vector3, keeper: Node3D) -> bool:
 	return d > NEAR and d < FAR and not _life()._seen(at) and not _crowded(at, null)
 
 
+var _going := {}   ## the walk _on_the_way is part of the way along: {p, i, k}, 2 ms in one go
+
 ## The first point of the walk from `home` to `to` where a walker can turn up, or Vector3.INF.
 func _on_the_way(home: Vector3, to: Vector3, keeper: Node3D) -> Vector3:
 	var life := _life()
-	var p := life.path(home, to)
+	var p: PackedVector3Array = life.path(home, to) if _going.is_empty() else _going.p
+	var at := [_going.get("i", 1), _going.get("k", 0)]
+	_going = {}
 	_way = []
-	for i in range(1, p.size()):
+	var t0 := Time.get_ticks_usec()
+	for i in range(at[0], p.size()):
 		var n := ceili(p[i - 1].distance_to(p[i]))
-		for k in n:
+		for k in range(at[1] if i == at[0] else 0, n):
+			if not TownLife.by_tick and Time.get_ticks_usec() - t0 > 500:
+				_going = {"p": p, "i": i, "k": k}
+				return Vector3.INF
 			var q := p[i - 1].lerp(p[i], float(k) / n)
 			if _can_appear(q, keeper) and _on_mesh(life.to_local(q)).distance_to(life.to_local(q)) < 0.3:
 				_way = Array(p.slice(i)).map(life.to_local)
@@ -279,6 +294,7 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 	var order := (at_door + free.filter(func(i): return not at_door.has(i))).slice(0, 4)
 	if not _plan.is_empty() and (_plan.dog != dog or not free.has(_plan.cast)):
 		_plan = {}
+		_going = {}
 	if _plan.is_empty():
 		_try += 1
 	for i in [order[_try % order.size()] if _plan.is_empty() else _plan.cast]:
@@ -290,17 +306,25 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 		if to.is_empty():
 			continue
 		var plan := _plan
-		if not plan.has("other") and not life.ask(home, life.to_global(to.pos)):   # come back next look, the route is on its way
+		if not plan.has("other") and _going.is_empty() and not life.ask(home, life.to_global(to.pos)):   # come back next look, the route is on its way
 			_plan = {"cast": i, "to": to, "dog": dog}
 			return
 		_plan = {}
 		var from := home if door else (Vector3.INF if plan.has("other") else _on_the_way(home, life.to_global(to.pos), keeper))
+		if not _going.is_empty():   # more of the way to look at, on the next frame
+			_plan = {"cast": i, "to": to, "dog": dog}
+			_t = TICK
+			return
 		if from == Vector3.INF:   # their way from home is all in view: met between two errands instead
 			var other: Vector3 = plan.other if plan.has("other") else life.to_global(spots(h).pick_random().pos)
-			if not life.ask(other, life.to_global(to.pos)):
+			if _going.is_empty() and not life.ask(other, life.to_global(to.pos)):
 				_plan = {"cast": i, "to": to, "dog": dog, "other": other}
 				return
 			from = _on_the_way(other, life.to_global(to.pos), keeper)
+			if not _going.is_empty():
+				_plan = {"cast": i, "to": to, "dog": dog, "other": other}
+				_t = TICK
+				return
 		if from == Vector3.INF:
 			continue
 		cast = i
@@ -407,7 +431,11 @@ func greet(w: Guest) -> void:
 	TownIdle.say(w, _st[w].idle, HELLOS.pick_random(), WAVE)
 
 
-func _physics_process(tick: float) -> void:
+func _physics_process(dt: float) -> void:
+	_people(dt)
+
+
+func _people(tick: float) -> void:
 	var life := _life()
 	var keeper := life._keeper()
 	var about := live.filter(func(w): return is_instance_valid(w) and w.global_position.distance_to(keeper.global_position) < 24.0).size() if keeper else 0
@@ -419,7 +447,7 @@ func _physics_process(tick: float) -> void:
 		var st: Dictionary = _st[w]
 		var dt: float = st.get("since", randf() * 0.05) + tick   # out of view they move a few ticks at a time (TripoSkin.rest)
 		st.since = dt
-		if dt < TripoSkin.rest(w):
+		if TripoSkin.waits(w, dt):
 			continue
 		st.since = 0.0
 		var dodge := life.react.dodge(w, st, dt) if st.sit_k < 0.0 and not w.rise else 0
@@ -516,7 +544,7 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 					return
 				break
 	var y := w.position.y
-	var done := w.path_walk(dt, speed * _room_ahead(w, st.get("mate")))
+	var done := w.path_walk(dt, speed * _room_ahead(w, st.get("mate"), _life().around(w, st, 0.0)))
 	if st.has("leave") and Vector2(w.position.x - st.leave.x, w.position.z - st.leave.z).length() < 0.6:
 		w.position.y = st.leave.y
 	else:
@@ -531,11 +559,11 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 
 ## How much of their pace `w` can keep behind someone walking the same way, 0 to 1: they drop back instead of walking inside
 ## them. TownLife.steer only sidesteps, and never on a crossing, so two at nearly the same pace stayed merged for seconds.
-func _room_ahead(w: Guest, mate: Node3D) -> float:
+func _room_ahead(w: Guest, mate: Node3D, near: Array) -> float:
 	var fwd := Vector3(sin(w.rotation.y), 0, cos(w.rotation.y))
 	var room := 1.0
 	var here := w.global_position
-	for o in get_tree().get_nodes_in_group("townfolk"):
+	for o in near:
 		if o == w or o == mate or not o is Guest or here.distance_squared_to(o.global_position) > 4.0 or o.is_queued_for_deletion():
 			continue
 		var mover = _st[o].lead if _st.has(o) and _st[o].has("lead") else o   # one of a pair goes at the other's pace

@@ -92,6 +92,26 @@ func _screen(e: Node3D, id: String) -> void:
 	e.add_child(q)
 
 
+var _headless := DisplayServer.get_name() == "headless"
+var _turn := 0
+var _owed := {}   ## cabinet -> s since its screen was last drawn
+
+## The cabinets nobody plays: one screen a frame, 30 a second each with you at them and 12 from the street. All of them on every frame was over
+## 1 ms, all along Main Street.
+func _screens(dt: float, inp: Dictionary) -> void:
+	for k in cabs:
+		_owed[k] = _owed.get(k, 0.0) + dt
+	var cam := get_viewport().get_camera_3d()
+	var every := 1.0 / 30.0 if cam and cam.global_position.distance_squared_to(global_position) < 144.0 else 1.0 / 12.0
+	_turn = (_turn + 1) % cabs.size()
+	var id: String = cabs.keys()[_turn]
+	if id == playing or _owed[id] < every:
+		return
+	cabs[id].game.tick(minf(_owed[id], 0.1), inp)
+	_owed[id] = 0.0
+	(cabs[id].vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _process(dt: float) -> void:
 	_near_t -= dt
 	if _near_t <= 0.0:
@@ -100,14 +120,17 @@ func _process(dt: float) -> void:
 		_live = p != null and p.global_position.distance_to(global_position) < NEAR
 		for k in cabs:
 			var vp: SubViewport = cabs[k].vp
-			var want := SubViewport.UPDATE_ALWAYS if _live or playing == k else SubViewport.UPDATE_DISABLED
+			var want := SubViewport.UPDATE_ALWAYS if playing == k or _live and _headless else SubViewport.UPDATE_DISABLED   # the rest: _screens
 			if not (want == SubViewport.UPDATE_DISABLED and vp.render_target_update_mode == SubViewport.UPDATE_ONCE):
 				vp.render_target_update_mode = want
 	if not _live and playing == "":
 		return
 	var inp := _input_now()
 	for k in cabs:
-		cabs[k].game.tick(dt, inp)   # the games not being played ignore it (their bots play)
+		if playing == k or _headless:
+			cabs[k].game.tick(dt, inp)   # the games not being played ignore it (their bots play)
+	if not _headless:
+		_screens(dt, inp)
 	if playing == "claw":
 		_claw_step(dt, inp)
 	elif playing != "":
