@@ -7,6 +7,7 @@ is built, clay_front.py has what the store fronts share.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 CRM, CRM2, ROSE, ROSE2, DOORC, DOORC2 = 0xF0E2C6, 0xDCC8A2, 0xC87684, 0xA35868, 0x9A4656, 0x74303F
 CRUST, CRUST2, CRUSTL, OAK, OAK2, BRICK = 0xCB8A42, 0x93551F, 0xE6B96C, 0x8A5C3A, 0x5E3A22, (0x9E4E38, 0x7E3A2A, 0xB0604A, 0x8A4432)
@@ -68,8 +69,7 @@ def _(c):
     for x in (-.07, .07): c.rod((x, -.124, .48), (x, -.124, 2.30), .020, CREAM)
     c.box((0, -.06, 2.42), (.34, .17, .05), rose, .022); c.box((0, -.07, 2.63), (.37, .19, .15), rose, .035)
     c.ball((0, -.13, 2.545), (.085, .025, .05), CRUST); [c.rod((x - .012, -.158, 2.525), (x + .012, -.158, 2.57), .006, CRUST2) for x in (-.04, 0, .04)]   # a loaf carved on each
-@piece('name', 3, 3600, (0, 0, FL + 3.44, 0))
-def _(c): c.box((0, -.03, -.345), (3.02, .11, .69), CREAM, .05); c.box((0, -.07, -.285), (2.88, .12, .57), wood(ROSE2, DOORC2, 5, .5), .05); c.text('BAKERY', (0, -.14, 0), .33, CREAM, .035, 'slab')
+hang(OUTSIDE, 'bakery')   # the painted board: clay_signs.py
 @piece('snow', 6, 3400, (0, 0, 0, 0), vox=.0026)
 def _(c):
     a = math.atan2(PK, X2 + .1); L = math.hypot(PK, X2 + .1)

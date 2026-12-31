@@ -10,6 +10,7 @@ global uniform vec2 ck_fog_drive;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rough = 0.8;
+uniform float shine = 0.0;   // a shop's painted sign (blender/clay_signs.py): how much light of its own. It has no normal map and no snow, and its edges have no tangents: used, they gave a broken pixel the glow spread
 uniform float haze_k = 0.18;
 uniform float haze_max = 0.7;
 uniform float haze_from = 0.0;   // m from the eye that stay clear
@@ -42,7 +43,7 @@ void vertex() {
 
 void fragment() {
 	vec3 col = texture(albedo_tex, UV).rgb;
-	float k = clay_snow(col);
+	float k = shine > 0.0 ? 0.0 : clay_snow(col);
 	vec3 n = normalize(cn);
 	vec3 was = n;
 	clay_detail(cp, n, col, length(VERTEX), 1.0 - k);
@@ -71,7 +72,8 @@ void fragment() {
 	vec3 t = texture(normal_tex, UV).xyz * 2.0 - 1.0;
 	t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
 	vec3 add = normalize(MODEL_NORMAL_MATRIX * n) - normalize(MODEL_NORMAL_MATRIX * was);
-	NORMAL = normalize(normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z) + (VIEW_MATRIX * vec4(add, 0.0)).xyz);
+	vec3 mapped = shine > 0.0 ? NORMAL : normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z);
+	NORMAL = normalize(mapped + (VIEW_MATRIX * vec4(add, 0.0)).xyz);
 	float r = rough;
 	v_snow = k;
 	if (k > 0.0) {
@@ -81,7 +83,7 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 		EMISSION = glow;
 	}
-	EMISSION += col * lamp_color * (UV2.x * lamplight);
+	EMISSION += col * lamp_color * (UV2.x * lamplight) + col * shine;
 	ALBEDO = col;
 	ROUGHNESS = r;
 	SPECULAR = 0.35;

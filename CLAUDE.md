@@ -14,6 +14,12 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 ## Godot
 - **Install:** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` and `godot_console --path godot --headless --import` once, and `godot_console --headless --path godot -- --inn --bake-colliders` (the baked colliders are not in git: bake again after pulling model changes, and always before exporting a build).
 - **Checks: your call (Kevin, 2026-12-28).** There is no fixed rule. Run one when you think the change needs it, and skip it for small tweaks. The scene checks are `--inn --check`, `--road --check` and `--title --check`; `-- --check` is for the rest. For a quick one, run only the part you touch: `--inn --check --only town` (or `inn`, `drive`, or one part such as `meet`; names in `godot/scripts/check_run.gd`). Older plans and specs that ask for a set number are out of date. Extend the harness for every feature.
+- **Fast updates (Kevin, 2026-12-30: "I'm sick of this slow update protocol"):**
+  - Looks only (signs, colours, models): one set of pictures, no town check.
+  - Gameplay or code: only the check for the part you changed, once.
+  - The full check: only before a build goes to players.
+  - A check that fails away from your change: say so in the pull request and go on.
+  - Collect all the changes he wants, show quick previews (`--preview`), and rebuild once, only the shops that changed: `python cabin-keeper/blender/build_shops.py <shops> --import` (three at once; unchanged parts are reused).
 - **The checks run headless and never draw a shader.** After a shader or lighting change, also take pictures in the real game: at eye level, on a clear and a foggy night (`GameState.n.event = "fog"`), and out along the road where it climbs, not only at the inn.
 - **Test runs that draw (shots, films, perf) never open on the player's screen (Kevin, 2026-12-29):** start them with `python godot/tools/quiet_run.py godot_console --path godot ...`. Their window opens on a hidden desktop, so it takes neither the focus nor the mouse from the game he is playing. Headless checks need nothing. Only a game meant for him to play is opened without it.
 - **After changes,** launch the game (`godot --path godot`, or `-- --road`, `-- --inn`) so the player can test it.

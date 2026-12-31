@@ -6,7 +6,7 @@ awning, the best of the stock in the window and a neon guitar over it. Measureme
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
-import clay_music as M
+from clay_signs import hang
 
 E, SHOP, WALL = outside('music'); piece, glows = SHOP.piece, SHOP.glows; X2, D, FL, RF, FH = E.w / 2, E.d, E.FL, E.RF, E.FH
 PLUM, PLUM2, MUST, MUST2, TEAL, TEAL2 = 0x5B3A5E, 0x3E2742, 0xE3A83A, 0xB47A22, 0x2F7F80, 0x1F5A5E; teal = wood(TEAL, TEAL2, 6, .4); must = wood(MUST, MUST2, 5, .3)
@@ -23,22 +23,8 @@ def _(c):
     for x, w, z in ((0, 6.30, FH + .53), (-4.10, 2.05, FH - .02), (4.10, 2.05, FH - .02)): c.box((x, .11, z), (w, .42, .13), s, .03); snowcap(c, x - w / 2 + .05, x + w / 2 - .05, -.08, .30, z + .15, .11, .05, .025, 4)
     c.box((0, -.03, 2.98), (2 * X2 + .06, .16, .10), s, .02); icicles(c, -4.9, -3.2, -.07, FH - .02, .41, .06, .20, .026, 5); icicles(c, 3.2, 4.9, -.07, FH - .02, .37, .06, .22, .026, 8)
 # ---------------------------------------------------------------- the sign
-SY, SZ = -.12, 4.12
-@piece('sign', 8, 3200, (0, 0, 0, 0), vox=.0022)
-def _(c): c.box((.55, SY + .02, SZ - .62), (7.5, .16, 1.24), teal, .05); c.box((.55, SY - .06, SZ - .53), (7.30, .08, 1.06), must, .04); [c.box((.55, SY - .10, SZ + z), (7.0, .03, .035), TEAL, .01) for z in (-.45, .42)]
-@piece('words', 6, 5600, (0, 0, 0, 0), vox=.0018)
-def _(c): c.text('LOOSE STRINGS', (.72, SY - .12, SZ + .12), .56, wood(PLUM, PLUM2, 9, .3), .05); c.text('GUITARS + DRUMS + LESSONS', (.72, SY - .11, SZ - .28), .185, 0xA8322C, .025)
-@piece('bigguitar', 4, 9000, (-3.30, SY - .13, 3.42, 0, 1.0), vox=.0016)   # as long as a car, its neck up past the parapet
-def _(c):
-    with c.at((0, 0, 0), ay=-14):
-        s = 2.35; k = _Scaled(c, s); M.electric(k, 'strat', (0xE2543A, 0x7E1E22), CREAM, M.MAPLE, M.MAPLE, .055)
-class _Scaled:   # the same guitar, s times as big
-    def __init__(k, c, s): k.c, k.s = c, s
-    def __getattr__(k, n):
-        return getattr(Clay, n).__get__(k)
-    def at(k, t=(0, 0, 0), ax=0, ay=0, az=0): return k.c.at(tuple(v * k.s for v in t), ax, ay, az)
-    def P(k, d, col, box, kk=.003, **q): s = k.s; col = dress(col, box); kk = q.get('k', kk); k.c.P(lambda x, y, z: d(x / s, y / s, z / s) * s, lambda x, y, z: col(x / s, y / s, z / s), tuple(v * s for v in box), kk * s)
-GN = [(x, -.02, 4.98, 0) for x in (-1.0, 1.4, 3.6)]
+hang(SHOP, 'music')   # the painted board: clay_signs.py
+GN = [(x, -.02, 4.98, 0) for x in (-1.75, .35)]
 piece('gooseneck', 1.6, 1300, *GN)(lambda c: gooseneck(c, TEAL)); glows('MusicLamp', 0xFFE2A8, 2.4, 1.2, 120, *GN)(lambda c: c.ball((0, -.44, -.035), (.085, .085, .075), 0))
 # ---------------------------------------------------------------- the front
 @piece('awning', 6.4, 4200, (0, 0, 0, 0), vox=.0024)

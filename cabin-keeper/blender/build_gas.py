@@ -7,6 +7,7 @@ gas_station.gd uses and the nozzles are gas_station.py's, on the same measuremen
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 CLAP, CLAP2, RED, RED2, WHITE, BLUE, BLUE2, GRN, GRN2 = 0xF1EADB, 0xD9CFB9, 0xC63B31, 0x93261F, 0xF7F2E6, 0x3A6EA8, 0x264C7A, 0x3F7A52, 0x2A5638
 YEL, YEL2, BLOCK_, BLOCK2, CONC, CONC2, ZINC, ZINC2, RUB, RUB2, NAVYT, LEAFC = 0xE8BA44, 0xB98A24, 0xEBE3CF, 0xD2C7AC, 0xB1ADA5, 0x8F8A81, 0xBFC6CA, 0x848D93, 0x2C2A2C, 0x454246, 0x2A3E60, 0xD2622F
@@ -64,12 +65,7 @@ def _(c):
     w, h = 1.0, .75; c.box((0, -.03, .02), (w, .04, h), 0x4A5A66, .01)
     for g in (-1, 1): c.box((g * w / 2, -.06, -.02), (.13, .13, h + .06), white, .03)
     c.box((0, -.06, h - .05), (w + .16, .13, .14), white, .03); c.box((0, -.05, 0), (.05, .08, h), white, .015); c.box((0, -.10, -.10), (w + .34, .24, .08), white, .03)
-@piece('board', 3.6, 6200, (0, -.05, 5.0, 0))
-def _(c):   # HOLLIS, over the porch roof
-    c.box((0, -.02, -.92), (4.44, .10, 1.84), red, .05); c.box((0, -.07, -.80), (4.20, .07, 1.60), wood(0xF4E8CA, 0xDCC898, 4, .5), .03); y = -.108
-    c.text('HOLLIS', (0, y, .34), .54, RED, .028, 'slab'); c.text('OIL and GAS', (0, y, -.17), .25, NAVYT, .022, 'slab'); c.text('HOME OWNED - OPERATED', (0, y, -.59), .135, RED, .016); c.rod((-1.7, y, -.385), (1.7, y, -.385), .014, NAVYT)
-    for g in (-1, 1): leaf(c, (g * 1.78, y, .37), .22)
-    snowcap(c, -2.18, 2.18, -.08, .02, .915, .10, .045, .02, 4)
+hang(OUTSIDE, 'gas')   # the painted board: clay_signs.py
 GOOSE = [(g * 1.15, 0, 6.02, 0, 1.15) for g in (-1, 1)]
 @piece('gooseneck', 1.6, 800, *GOOSE)
 def _(c): gooseneck(c, red)

@@ -11,6 +11,7 @@ import os, sys
 from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_signs import hang
 
 E = SimpleNamespace(name='Syrup', w=8.4, d=7.4, FL=.18, CH=3.02, RF=3.15, door=(-.62, .62, .18, 2.42), panes=[(-3.35, -1.55, 1.12, 2.30), (1.55, 3.35, 1.12, 2.30)], gaps=[])
 SIDE = [(-1, 1.5, 2.7, 1.20, 2.25), (-1, 4.7, 5.9, 1.20, 2.25), (1, 1.3, 2.5, 1.20, 2.25)]   # the side windows: which wall, y0, y1, z0, z1
@@ -75,11 +76,7 @@ def mill():
     def _(c): s = stony(STONES[0], STONES[1], 9, .6); c.box((0, -.55, -.5), (2.1, 1.0, E.FL + .48), s, .045, .01, .006); c.box((0, .07, E.FL - .07), (1.24, .30, .075), stony(STONES[2], STONES[0]), .02); doormat(c, -.52, E.FL - .025, .9, 0xA57C48, LEAFRED); [c.ball((g * .98, -.75, E.FL - .04), (.17, .24, .07), snowy, .03) for g in (-1, 1)]
     LN = [(g * 1.12, -.03, 1.92, 0) for g in (-1, 1)]
     piece('lamp', 1.4, 800, *LN)(lambda c: lantern(c)); glows('SyrupLamp', 0xFFD79A, 2.6, 1.4, 60, *LN)(lambda c: lantern_flame(c))
-    @piece('sign', 5, 6800, (0, -.02, 3.42, 0), vox=.0024)
-    def _(c):
-        c.box((0, -.09, -.42), (4.5, .10, .84), cream, .04); c.box((0, -.13, -.35), (4.32, .11, .70), grain(0x6B4630, 0x452A1B, 0, 40, .5), .04); c.text('BIRCH HILL SYRUP', (.24, -.19, 0), .262, CREAM, .030)
-        leafmark(c, (-1.83, -.20, -.01), .56, AMBER, .05); snowcap(c, -2.2, 2.2, -.17, -.05, .415, .08, .035, .012, 5)
-        for g in (-1, 1): c.line([(g * 1.9, -.10, .42), (g * 1.9, -.12, .60), (g * 1.9, .02, .66)], .018, IRON)
+    hang(SHOP, 'syrup')   # the painted board: clay_signs.py
     @piece('loft', 2.2, 2400, (0, -.01, 4.58, 0))
     def _(c):   # the gable's little shut hatch, a wreath on it
         c.box((0, -.02, 0), (1.05, .08, .95), cream, .03); [c.box((x, -.06, .07), (.205, .05, .81), red, .014) for x in (-.33, -.11, .11, .33)]; [c.box((0, -.09, z), (.88, .03, .09), red, .012) for z in (.17, .70)]

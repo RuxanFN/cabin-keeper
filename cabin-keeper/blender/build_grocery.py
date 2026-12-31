@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_kit import *
 import clay_kit
+from clay_signs import Grouped, board, hang
 from build_diner import Big, cull, glowmat, opt, OUT, IRON, SNOW, ICE
 from build_shop_props import hull
 
@@ -132,24 +133,16 @@ def _(c):   # what the windows say, one word to a pane
     for x, z, t, s in ((-2.87, 1.93, 'FRESH', .165), (-1.63, 1.93, 'PRODUCE', .130), (1.63, 1.93, 'DRY GOODS', .108), (2.87, 1.93, '& DAIRY', .138)): c.text(t, (x, .060, z), s, f, th=.014, font='slab', k=.003)
     for x in (-2.87, -1.63, 1.63, 2.87): c.line([(x - .40, .060, 1.735), (x - .15, .060, 1.710), (x + .15, .060, 1.710), (x + .40, .060, 1.735)], .010, f)
 
+hang(Grouped(group), 'grocery')   # the painted board: clay_signs.py
 @group('head', 4.0, .0028, 17000)
-def _(c):   # the name board, the cornice, all that lies on it
-    tr = shade(GREEN, GREEN2, 4, .45); z = FL + 3.45
-    c.box((0, -.045, z - .42), (4.86, .12, .84), CREAM, .055, .01); c.box((0, -.085, z - .345), (4.66, .12, .69), tr, .045, .008)
-    c.text('GROCERY', (0, -.145, z), .43, shade(CREAM, 0xDCCDAA, 5, .4), th=.045, font='slab', k=.01)
-    for s in (-1, 1):
-        for v in (-1, 1): c.ball((s * 2.20, -.147, z + v * .25), (.028, .018, .028), BRASS)
-        x = s * 3.05   # an apple on a round board
-        c.P(lambda X, Y, Z, x=x: smax(np.hypot(X - x, Z - z) - .30, np.abs(Y + .05) - .045, .02), tr, (x - .31, x + .31, -.10, .0, z - .31, z + .31), .01); c.torus((x, -.075, z), .315, .042, CREAM, axis=1, k=.01)
-        for dx, r in ((-.055, .125), (.055, .125)): c.ball((x + dx, -.11, z - .035), (r, .085, .150), shade(APPLE, 0x8E1E1C, 8, .5), .05)
-        c.ball((x - .075, -.185, z + .025), (.030, .014, .042), 0xF0A79C, .01); c.rod((x, -.12, z + .09), (x + .02, -.125, z + .20), .019, WOOD2, k=.006)
-        with c.at((x + .085, -.13, z + .175), ay=-32): c.ball((0, 0, 0), (.082, .024, .040), 0x7FB04E, .006)
+def _(c):   # the cornice, all that lies on it
+    tr = shade(GREEN, GREEN2, 4, .45)
     c.box((0, -.13, FH - .22), (2 * X2 + .32, .34, .20), tr, .05, .012); c.box((0, -.16, FH - .04), (2 * X2 + .44, .42, .10), tr, .045, .012); c.rod((-X2 - .13, -.31, FH - .215), (X2 + .13, -.31, FH - .215), .030, CREAM, k=.01)
     for x in np.linspace(-X2 + .14, X2 - .14, 13):   # fat scroll brackets
         c.box((x, -.12, FH - .42), (.11, .20, .24), tr, .04, .012); c.ball((x, -.215, FH - .27), (.057, .075, .075), GREEN, .02); c.ball((x, -.105, FH - .43), (.055, .075, .06), GREEN, .02)
     ledge_snow(c, (0, -.105, FH + .105), (X2 + .20, .275, .085), .045, 3.4, .03)
     for x, r in ((-3.3, .55), (-1.9, .42), (1.75, .5), (3.1, .62)): drift(c, (x, -.14, FH + .13), (r, .19, .105), .02, 6, .06)
-    rng = np.random.default_rng(6); icicles(c, [(x + rng.uniform(-.11, .11), -.315, FH - .215) for x in np.arange(-X2 - .06, X2 + .1, .27) if rng.random() < .72], 7, .07, .30, .026)
+    rng = np.random.default_rng(6); icicles(c, [(x + rng.uniform(-.11, .11), -.315, FH - .215) for x in np.arange(-X2 - .06, X2 + .1, .27) if rng.random() < .72 and abs(x) > 1.05], 7, .07, .30, .026)
 
 AY0, AY1, AZ, SLOPE = .02, -.90, FL + 2.98, .56   # the awning: where it meets the wall, its front edge, its height at the wall
 ST = 7.64 / 20                                     # one stripe, one scallop
@@ -439,7 +432,7 @@ def main():
     for o in (door, pane, leaf): o.parent = hinge; o.matrix_parent_inverse = hinge.matrix_world.inverted()
     def join(obs, name): only(*obs); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; return o
     out = join(list(los.values()), 'NoColGroceryOut'); lit = join(glow, 'NoColGroceryGlow')
-    only(out, lit, hinge, door, pane, leaf, *blocks)
+    only(out, lit, board('grocery'), hinge, door, pane, leaf, *blocks)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_grocery.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
     print('GROCERY OK: %d + %d + %d triangles, %.0f s' % (len(out.data.polygons), len(lit.data.polygons), len(door.data.polygons), time.time() - t0), flush=True)
 

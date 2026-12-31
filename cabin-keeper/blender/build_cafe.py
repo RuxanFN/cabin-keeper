@@ -6,6 +6,7 @@ the colliders are town_map.py's cafe_bld, on the same measurements; clay_shop.py
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_shop import *
+from clay_signs import hang
 
 BUTTER, BUTTER2, SLATE, SLATE2, CREAM = 0xECD892, 0xDDC478, 0x768C9C, 0x5C7181, 0xF2EAD8
 RUST, RUST2, IRON, BRASS, SNOW, ICE = 0xA8562E, 0x7E3C1E, 0x34302E, 0xC99A48, 0xEEF2F8, 0xCFE2EE
@@ -85,27 +86,7 @@ def _(c):
     c.box((0, -.06, 2.46), (.37, .18, .05), s, .022); c.box((0, -.07, 2.64), (.40, .20, .13), s, .035)
     for a in range(6): c.ball((.045 * math.cos(a * pi / 3), -.137, 2.575 + .045 * math.sin(a * pi / 3)), (.026, .014, .026), CREAM, .008)
     c.ball((0, -.146, 2.575), (.022, .018, .022), BRASS)
-def frame(c, w, h, s):   # a raised panel's moulding, its middle on the origin
-    for g in (-1, 1): c.box((g * w / 2, -.03, -h / 2 - .045), (.09, .10, h + .09), s, .03); c.box((0, -.03, g * h / 2 - .045), (w + .09, .10, .09), s, .03)
-@piece('panel_cup', 2.6, 1500, (-2.55, 0, FL + 3.575, 0))
-def _(c):   # new: a cup of coffee and its steam, modelled on the panel
-    frame(c, 1.12, .72, stony(SLATE, SLATE2, 7)); c.box((0, .01, -.33), (1.08, .11, .66), wood(CREAM, 0xE0D2B0, 6), .02); y = -.045
-    c.lathe([(0, 0), (.10, 0), (.17, .20), (.17, .22), (0, .22)], RUST, (0, y, -.19), .012, sq=.42); c.torus((.20, y, -.075), .065, .021, RUST, axis=1); c.ball((0, y, -.215), (.27, .05, .026), RUST)
-    c.ball((0, y - .012, .03), (.155, .062, .016), COCOA)
-    for x in (-.09, 0, .09): c.line([(x, y, .07), (x + .035, y, .12), (x - .03, y, .19), (x + .02, y, .26)], .017, SLATE, .009)
-@piece('panel_beans', 2.6, 1500, (2.55, 0, FL + 3.575, 0))
-def _(c):   # new: a sprig of coffee, red cherries and two roasted beans
-    frame(c, 1.12, .72, stony(SLATE, SLATE2, 7)); c.box((0, .01, -.33), (1.08, .11, .66), wood(CREAM, 0xE0D2B0, 6), .02); y = -.05
-    c.line([(-.40, y, -.12), (-.12, y, .02), (.12, y, .06), (.40, y, .20)], .015, COCOA, .008)
-    for x, z, a in ((-.28, .10, 62), (-.02, .19, 70), (.24, .24, 50), (-.10, -.13, -34), (.20, -.05, -30)):
-        with c.at((x, y, z), ay=-a): c.ball((0, 0, 0), (.115, .022, .046), GREEN, .006); c.rod((-.09, -.021, 0), (.09, -.021, 0), .005, 0x7BA070)
-    for x, z in ((-.20, -.05), (.06, .13), (.11, .0), (.33, .10)): c.ball((x, y - .01, z), .040, 0xB23A2C)
-    for x, z, a in ((-.33, -.23, 25), (.36, -.20, -30)):
-        with c.at((x, y, z), ay=a): c.ball((0, 0, 0), (.095, .05, .064), COCOA); c.line([(-.09, -.032, .0), (-.03, -.052, .010), (.03, -.052, -.010), (.09, -.032, 0)], .008, 0x2E1A10)
-@piece('name', 3, 4200, (0, 0, FL + 3.58, 0))
-def _(c):
-    c.box((0, -.03, -.46), (3.78, .11, .92), CREAM, .05); c.box((0, -.07, -.39), (3.62, .12, .78), stony(SLATE, SLATE2, 5, .5), .05)
-    c.text('COFFEE HOUSE', (0, -.14, 0), .285, CREAM, .035, 'slab')
+hang(OUTSIDE, 'cafe')   # the painted board: clay_signs.py
 @piece('snow', 6, 3000, (0, 0, 0, 0), vox=.0026)
 def _(c):
     c.P(lambda x, y, z: rbox(x, y, z, (0, .26, FH + .11), (X2 + .16, .60, .075), .07) - .03 * noise(x, y, z * 0, 2.6), SNOW, (-X2 - .26, X2 + .26, -.42, .95, FH + .0, FH + .25), .03)
@@ -188,13 +169,6 @@ for g_ in (-1, 1):
         h = BZ1 - BZ0; a, b, r = .31, .07, .06
         for p, q in (((-a, b + r), (-a, h - b - r)), ((a, b + r), (a, h - b - r)), ((-a + r, b), (a - r, b)), ((-a + r, h - b), (a - r, h - b))): c.rod((p[0], 0, p[1]), (q[0], 0, q[1]), .015, 0)
         for x, z in ((-a, b), (a, b), (-a, h - b), (a, h - b)): i, j = -np.sign(x), 1 if z < 1 else -1; c.line([(x, 0, z + j * r), (x + i * r * .3, 0, z + j * r * .3), (x + i * r, 0, z)], .015, 0)
-GOOSE = [(x, 0, FH - .45, 0) for x in (-1.2, 1.2)]
-@piece('gooseneck', 1.6, 900, *GOOSE)
-def _(c):
-    c.box((0, -.11, -.07), (.09, .07, .15), IRON, .025); c.line([(0, -.12, .0), (0, -.24, .11), (0, -.38, .13), (0, -.44, .07)], .018, IRON, n=6)
-    c.lathe([(0, .09), (.04, .09), (.06, .05), (.17, -.05), (.175, -.07), (.15, -.06), (.05, .02), (0, .02)], GREEN2, (0, -.44, 0), .010); c.torus((0, -.44, -.065), .172, .012, CREAM)
-@glows(*LAMP, 1.2, 160, *GOOSE)
-def _(c): c.ball((0, -.44, -.035), (.075, .075, .06), 0)
 HOOKS = (-X2 + .16, -1.75, -.35, 1.45, X2 - .16)     # string lights, swagged from pilaster to pilaster
 def cord():
     for a, b in zip(HOOKS, HOOKS[1:]):

@@ -16,6 +16,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from clay_shop import *
 import clay_kit
+from clay_signs import Grouped, board, hang
 from build_shop_props import hull
 
 STEEL, STEEL2, CHROME = 0x8FA3B5, 0x71879B, 0xB3C6D6   # cooler than bare steel: the lamps here are warm
@@ -186,24 +187,9 @@ def _(c):
     for a in range(4): t = pi / 4 + a * pi / 2; c.rod((x + .08 * math.cos(t), -.24 + .08 * math.sin(t), z - .14), (x + .085 * math.cos(t), -.24 + .085 * math.sin(t), z + .11), .014, IRON)
     c.ball((x, -.24, z + .205), (.10, .10, .045), SNOW, .02)
 
-LEAF = [(0, .99), (.04, .9), (.07, .91), (.08, .83), (.12, .84), (.11, .75), (.13, .64), (.18, .69), (.2, .74), (.25, .72), (.3, .78), (.34, .76), (.42, .81), (.4, .73), (.44, .71), (.37, .64), (.33, .55),
-        (.4, .52), (.43, .47), (.4, .45), (.49, .36), (.4, .34), (.36, .3), (.27, .21), (.22, .14), (.16, .18), (.08, .22), (.03, .27)]
-LEAF = LEAF + [(-a, b) for a, b in LEAF[:0:-1]]   # the town's maple leaf (Christian's reference), its right half and back up the left
-SX0, RW, RY, RZ = W * .12, 6.3, D * .35, H + .6
-TW, TH, GAP = 1.06, 1.22, .1
-TILES = [(ch, SX0 + (i - 2) * (TW + GAP), RZ + .47 + TH / 2 + bob, tl) for i, (ch, bob, tl) in enumerate(zip('DINER', (.08, -.02, .1, 0, .06), (2.5, -2, 1.5, -3, 2)))]
-LEAF_AT = (SX0 - RW / 2 - .75, RY, RZ + 1.55)
-
-@group('sign', 6, .0030, 16000)
+hang(Grouped(group), 'diner')   # the painted board: clay_signs.py
+@group('sign', 6, .0030, 2600)
 def _(c):
-    for x in (SX0 - RW / 2 + .5, SX0 + RW / 2 - .5):
-        c.rod((x, RY, H), (x, RY, RZ + .1), .06, IRON); c.rod((x, RY + .55, H), (x, RY + .3, RZ + .05), .05, IRON); c.ball((x, RY + .1, H + .28), (.26, .32, .12), SNOW, .05)
-    c.box((SX0, RY + .15, RZ), (RW, .5, .42), TEAL, .10, .02); c.box((SX0, RY + .15, RZ + .40), (RW + .08, .58, .09), CHROME, .04, .012); c.box((SX0, RY - .105, RZ + .07), (RW - .15, .05, .08), CREAM, .024, .01)
-    c.P(lambda x, y, z: rbox(x, y, z, (SX0, RY + .27, RZ + .52), (RW / 2, .16, .06), .055) - .035 * noise(x, y, z, 4), SNOW, (SX0 - RW / 2 - .05, SX0 + RW / 2 + .05, RY + .05, RY + .5, RZ + .4, RZ + .65), .03)
-    for ch, x, z, tl in TILES:
-        with c.at((x, RY, z), ay=-tl): c.box((0, .09, -TH / 2 - .06), (TW + .12, .16, TH + .12), TEAL, .07, .01); c.P(lambda x, y, z: rbox(x, y, z, (-.04, .03, TH / 2 + .07), (TW / 2 - .02, .12, .065), .06) - .03 * noise(x, y, z, 6), SNOW, (-.62, .58, -.14, .2, TH / 2 - .02, TH / 2 + .2), .02)
-    c.rod((LEAF_AT[0] + .1, RY + .16, H), (LEAF_AT[0] + .1, RY + .16, LEAF_AT[2] - .3), .06, IRON); c.ball((LEAF_AT[0] + .1, RY + .16, H + .28), (.28, .28, .13), SNOW, .05)
-    with c.at(LEAF_AT, ay=-10): c.slab([(a * 2.0 * 1.0, (b - .5) * 2.0) for a, b in LEAF], .06, 0x7A2A18, (0, .10, 0), .012, .01)   # a dark back, so it reads from behind too
     for x in (-W / 2 + 1.0, W / 2 - 1.0):   # the floodlights on the front corners
         c.rod((x, .4, H + .2), (x, .4, H + .78), .035, IRON)
         with c.at((x, .38, H + .85), ax=-25): c.box((0, 0, -.12), (.30, .24, .24), IRON, .06); c.box((0, -.10, -.14), (.34, .07, .28), IRON, .03); c.ball((0, .02, .13), (.16, .13, .05), SNOW, .02)
@@ -304,24 +290,8 @@ def glows():
     """name, colour, strength, roughness, voxel, triangles, scale, parts"""
     def wrap(z, off, r, keep): return lambda c: c.P(lambda x, y, zz: smax(np.hypot(rr(x, y) - off, zz - z) - r, keep(x, y, zz), .02), 0, (-6.7, 6.7, -.7, 7.7, z - r, z + r))
     front = lambda x, y, z: np.maximum(y - (D - RC + .3), no_vest(x, y, z) + .36)
-    def tiles(c):
-        for ch, x, z, tl in TILES:
-            with c.at((x, RY, z), ay=-tl): c.box((0, 0, -TH / 2), (TW, .14, TH), 0, .06)
     def neon_letters(c):
-        for ch, x, z, tl in TILES:
-            with c.at((x, RY, z), ay=-tl): c.P(lambda x, y, z, f=word(ch, .84, FONT): smax(f(x, z), np.abs(y + .07) - .075, .055), 0, (-.5, .5, -.16, .02, -.5, .5))
         c.P(lambda x, y, z, f=word('OPEN', .25, FONT): smax(f(x - .125, z - WIN0 - .38), np.abs(y + .115) - .035, .03), 0, (-.36, .6, -.16, -.07, 1.5, 1.86))
-    def bulbs(c):
-        for x in np.linspace(SX0 - RW / 2 + .2, SX0 + RW / 2 - .2, 22): c.ball((x, RY - .12, RZ + .29), .046, 0)
-    def leaf(s, y0, y1, r): return lambda c: _leaf(c, s, y0, y1, r)
-    def _leaf(c, s, y0, y1, r):
-        P_ = np.array([(a * 2 * s, (b - .5) * 2 * s) for a, b in LEAF])
-        with c.at(LEAF_AT, ay=-10): c.P(lambda x, y, z: smax(poly2(x, z, P_), np.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2, r), 0, (-1.1 * s, 1.1 * s, y0 - .02, y1 + .02, -1.1 * s, 1.1 * s))
-    def veins(c):
-        lp = lambda a, b: (a * 2, -.115, (b - .5) * 2)
-        with c.at(LEAF_AT, ay=-10):
-            for tip, r in (((0, .9), .030), ((.36, .75), .026), ((-.36, .75), .026), ((.42, .37), .024), ((-.42, .37), .024), ((.20, .19), .018), ((-.20, .19), .018), ((-.03, -.04), .036)): c.rod(lp(0, .28), lp(*tip), r, 0, r * .55)
-            for a, b in (((0, .6), (.09, .77)), ((0, .6), (-.09, .77)), ((.18, .53), (.29, .60)), ((-.18, .53), (-.29, .60))): c.rod(lp(*a), lp(*b), .017, 0, .011)
     def blue(c):
         c.rod((VX + 1.62, -.64, FAS1 - .02), (F - .2, -.64, FAS1 - .02), .024, 0); c.rod((-F + .2, -.64, FAS1 - .02), (VX - 1.62, -.64, FAS1 - .02), .024, 0)
         c.P(lambda x, y, z: np.hypot(np.abs(rbox(x, y * 0, z, (.125, 0, WIN0 + .38), (.49, 1, .235), .09)), y + .095) - .020, 0, (-.42, .67, -.13, -.07, 1.4, 1.95))
@@ -330,8 +300,7 @@ def glows():
         for x in (-W / 2 + 1.0, W / 2 - 1.0):
             with c.at((x, .38, H + .85), ax=-25): c.box((0, -.135, -.10), (.26, .04, .20), 0, .02)
     return [('NeonRed', 0xFF4A3A, 3.0, wrap(WIN1 + .20, .10, .030, front), 3000, 7), ('CanopyLight', 0xFFE2B0, 2.4, lambda c: ring(c, [(.28, FAS1 - .005), (.36, FAS1 - .005), (.36, FAS1 + .01), (.28, FAS1 + .01)], 0, .012, front), 2200, 7),
-            ('DinerTile', 0xF0E2C4, .22, tiles, 1200, 5), ('DinerLetter', 0xC2170F, .75, neon_letters, 3200, 4), ('ChaserBulb', 0xFFD48A, 3.0, bulbs, 1300, 3),
-            ('MapleLeafRed', 0xCF3D16, .45, leaf(1.0, -.12, .02, .05), 1500, 5), ('NeonAmber', 0xFFB84A, 3.0, leaf(1.08, -.03, .07, .04), 1200, 5), ('MapleVein', 0xFFE2A8, 2.2, veins, 1400, 4),
+            ('DinerLetter', 0xC2170F, .75, neon_letters, 900, 4),
             ('NeonBlue', 0x7FD8FF, 2.2, blue, 1500, 4), ('LanternGlow', 0xFFD9A0, 2.6, warm, 500, 3)]
 FONT = os.path.join(HERE, 'fonts', FONTS['round'])
 
@@ -388,7 +357,7 @@ def main():
     for o in (door, pane, leafb): o.parent = hinge; o.matrix_parent_inverse = hinge.matrix_world.inverted()
     def join(obs, name): only(*obs); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; return o
     out = join(list(los.values()), 'NoColDinerOut'); lit = join(glow, 'NoColDinerGlow')
-    only(out, lit, hinge, door, pane, leafb, *blocks)
+    only(out, lit, board('diner'), hinge, door, pane, leafb, *blocks)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_diner.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
     print('DINER OK: %d + %d + %d triangles, %.0f s' % (len(out.data.polygons), len(lit.data.polygons), len(door.data.polygons), time.time() - t0), flush=True)
 

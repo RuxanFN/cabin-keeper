@@ -7,6 +7,7 @@ icecream_bld, on the same measurements; clay_shop.py explains how a shop in clay
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 STUC, STUC2, RED, RED2, MINT, MINT2, WHITE = 0xF3E7CF, 0xE2CFAC, 0xC43C34, 0x932620, 0xA4DCC6, 0x74B79C, 0xF8F2E6
 PINK, FUDGE, VAN, WAF, WAF2, BLUE, OAK, OAK2, STEEL = 0xF2A2B4, 0x5E3622, 0xFBF1DC, 0xD79A52, 0xA0662E, 0x2E6E9E, 0x9A6A40, 0x6A4326, 0xAEB6BC
@@ -50,8 +51,6 @@ def _(c):   # new: vanilla, strawberry and mint running down off the top of the 
     for a, b, q in ((-X2 - .04, -1.7, PINK), (-1.7, 1.7, VAN), (1.7, X2 + .04, MINT)): c.box(((a + b) / 2, .0, -.05), (b - a + .1, .28, .14), wood(q, WHITE, 5, .35), .07, .05, .01)
     for x in (-4.1, -2.7, 2.7, 4.1): c.ball((x, -.07, .13), .085, 0xB81E34, .004); c.line([(x, -.07, .20), (x + .02, -.07, .28), (x + .08, -.07, .33)], .010, 0x4E6B36); c.ball((x - .03, -.135, .165), (.018, .008, .014), 0xF6C9C4, .003)
     for i in range(90): x = rng.uniform(-X2 + .1, X2 - .1); c.rod((x, -.145, .03 + rng.uniform(-.04, .03)), (x + rng.uniform(-.03, .03), -.15, .03 + rng.uniform(-.05, .05)), .011, (0xE04A48, 0xF6C945, 0x4FA3C8, FUDGE)[i % 4], k=.002)
-@glows('IceCreamName', 0xC9ECF6, 1.5, 4, 3400, (0, -.185, RZ + .02, 0))
-def _(c): c.text('THE SCOOP', (0, 0, 0), .46, 0, .035)
 
 # ---------------------------------------------------------------- windows, door, awning
 @piece('window', 3.8, 3600, *[((a + b) / 2, 0, z, 0) for a, b, z, _ in WIN])
@@ -79,32 +78,7 @@ def _(c):   # shut; build() hangs it on its hinge
         for z in (.94, 1.14): c.rod((x, y * .02, z), (x, Y, z), .013, STEEL)
 
 # ---------------------------------------------------------------- up on the roof
-BZ = RZ + 2.3
-@piece('board', 4.4, 5200, (0, 1.2, 0, 0), vox=.0027)
-def _(c):
-    for x in (-1.6, 1.6): c.rod((x, .04, RZ - .02), (x, .04, BZ), .07, wood(STEEL, 0x7E878E, 5)); c.torus((x, .04, RZ + .14), .10, .07, snowy, k=.05); c.rod((x, .04, RZ + 1.2), (x, .75, RZ + .04), .035, wood(STEEL, 0x7E878E, 5))
-    c.box((0, .02, BZ - .73), (4.36, .14, 1.46), red, .06); c.box((0, -.04, BZ - .62), (4.10, .12, 1.24), white, .05)
-    c.text('SOFT SERVE', (0, -.105, BZ + .22), .43, RED, .02); c.text('SHAKES CONES SUNDAES', (0, -.105, BZ - .34), .185, BLUE, .016)
-    c.rod((-1.75, -.10, BZ - .10), (1.75, -.10, BZ - .10), .014, MINT2); snowcap(c, -2.14, 2.14, -.09, .10, BZ + .72, .15, .07, .035, 2.4); icicles(c, -2.0, 2.1, -.03, BZ - .72, .37, .05, .2, .026, 9)
-BULBS = [(x, BZ + z) for x in np.linspace(-2.05, 2.05, 12) for z in (-.665, .665)] + [(g * 2.10, BZ + z) for g in (-1, 1) for z in (-.33, 0, .33)]
-@glows('IceCreamBulbs', 0xFFD89A, 2.2, 4.4, 1500, (0, 1.2, 0, 0))
-def _(c):   # new: bulbs round the sign's edge
-    for x, z in BULBS: c.ball((x, -.075, z), .036, 0, .002)
-@piece('cone', 3, 5200, (2.95, 1.2, RZ + .1, -8), vox=.0026)
-def _(c):   # the giant soft serve, stood in an iron ring
-    def waffle(x, y, z): a = np.arctan2(y, x) * 8; return mix(paint(len(x), WAF), WAF2, .85 * np.maximum(ss(np.cos(a + z * 13), .80, .97), ss(np.cos(a - z * 13), .80, .97)))
-    def d(x, y, z):
-        q = np.hypot(x, y); r = .06 + (z - .15) * .285; a = np.arctan2(y, x) * 8; g = np.maximum(ss(np.cos(a + z * 13), .80, .97), ss(np.cos(a - z * 13), .80, .97))
-        return smax((q - r) * .95 - .014 * (1 - g), np.maximum(.15 - z, z - 1.72), .04)
-    c.P(d, waffle, (-.56, .56, -.56, .56, .12, 1.74), .01); c.torus((0, 0, 1.70), .50, .055, wood(WAF, WAF2, 9, .6)); vanilla = wood(VAN, 0xEAD8B4, 5, .5)
-    n = 150; P = [(R * math.cos(t), R * math.sin(t), z) for i in range(n) for f in (i / (n - 1),) for t in (f * tau * 4.2,) for R in (.36 * (1 - f) ** .85,) for z in (1.84 + .92 * f,)]
-    for i in range(0, n - 5, 5): f = i / n; c.rod(P[i], P[i + 5], .185 * (1 - .62 * f), vanilla, .185 * (1 - .62 * (f + 5 / n)), k=.03)
-    c.ball((0, 0, 1.95), (.34, .34, .3), vanilla, .03); c.lathe([(0, 2.70), (.10, 2.70), (.035, 2.92), (0, 3.0)], vanilla, r=.02, k=.05); c.ball((.02, -.02, 2.76), (.10, .10, .05), snowy, .05)
-    rng = np.random.default_rng(3)
-    for i in range(46):
-        a, f = rng.uniform(0, tau), rng.uniform(.02, .62); R = .36 * (1 - f) ** .85 + .165 * (1 - .62 * f); p = np.array((R * math.cos(a), R * math.sin(a), 1.84 + .92 * f)); t = rng.uniform(-1, 1, 3) * .045; c.rod(tuple(p - t), tuple(p + t), .017, (0xE04A48, 0xF6C945, 0x4FA3C8, FUDGE, PINK)[i % 5], k=.003)
-    c.torus((0, 0, .72), .27, .030, IRON)
-    for k in range(3): a = k * tau / 3 + .5; c.rod((.27 * math.cos(a), .27 * math.sin(a), .72), (.46 * math.cos(a), .46 * math.sin(a), -.10), .028, IRON); c.ball((.46 * math.cos(a), .46 * math.sin(a), -.05), (.13, .13, .05), snowy, .03)
+hang(OUTSIDE, 'icecream')   # the painted board: clay_signs.py
 @piece('medal', 2.6, 1800, (-X2 - .02, 4.5, 2.55, -90), (X2 + .02, 4.5, 2.55, 90))
 def _(c):   # new: a round enamel sign on each side wall, two scoops in a cone
     c.P(lambda x, y, z: soft([np.hypot(x, z) - .66, np.abs(y + .02) - .02], .03), mint, (-.72, .72, -.08, .06, -.72, .72), .004)

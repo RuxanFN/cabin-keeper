@@ -7,6 +7,7 @@ Measurements: east_shops.py; clay_shop.py explains how a building in clay is bui
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_signs import hang
 from build_records_inside import moon, pines, cat, waves, heart, boot
 
 E, SHOP, WALL = outside('cinema'); piece, glows = SHOP.piece, SHOP.glows; X2, D, FL, RF, FH = E.w / 2, E.d, E.FL, E.RF, E.FH
@@ -95,9 +96,7 @@ glows('CinemaSoffit', 0xFFDDA0, 1.6, 1.1, 44, *SOFFIT)(bulb)
 @piece('sockets', 1.1, 60, *[(x + .040 * math.sin(math.radians(a)) * -1, y + .040 * math.cos(math.radians(a)), z, a) for x, y, z, a in BULBS])
 def _(c): c.P(lambda x, y, z: np.maximum(np.hypot(x, z) - .038, np.abs(y) - .03), BRASS, (-.04, .04, -.03, .03, -.04, .04), .004)
 
-@piece('name', 5.2, 6200, *[(x, y, 0, a) for x, y, _, a in MID])
-def _(c): c.text('FALLS', (0, .02, 5.28), .92, wood(0xC23A2E, 0x8E241E, 5, .4), .115); [c.rod((x, .10, 4.72), (x, .10, 5.0), .03, IRON) for x in np.linspace(-2.0, 2.0, 7)]
-glows('CinemaName', 0xFFE2B0, .95, 5.2, 900, *[(x, y, 0, a) for x, y, _, a in MID])(lambda c: c.text('FALLS', (0, -.10, 5.28), .92, 0, .020))
+hang(SHOP, 'cinema')   # the painted board: clay_signs.py
 @piece('fin', 5, 5200, (0, 0, 0, 0), vox=.0024)
 def _(c):   # the prow between the boards
     c.box((0, -2.02, 2.90), (.44, 1.05, 4.02), salmon, .08); c.rod((0, -2.36, 6.95), (0, -2.36, 7.62), .17, salmon); c.ball((0, -2.40, 7.66), (.20, .24, .18), wood(RED, RED2), .03)
