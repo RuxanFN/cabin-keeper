@@ -383,7 +383,7 @@ The drive from a third of the way to the town's sign (road 0.35 to 0.97), two ru
 Not the cause by themselves: 105,000 model loads on many threads, or merging on the render thread. The town's scenes with their scripts, loaded again and again on many threads, lock up with either setting. Before trying it again, run that start 100 times.
 
 The road runs at 9 to 11 ms (90 to 110 fps), the way into town at 12 to 15. The graphics card needs 10.3 ms there, about a third of it the 4x MSAA over a dense town.
-Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in every town building (0 to 0.5 ms). Upscaling takes 1.5 to 2 ms off the graphics card there (below); the rest is the processor preparing 1,300 to 1,400 draws, so merging the town's meshes comes next.
+Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in every town building (0 to 0.5 ms). The rest is the processor preparing 1,300 to 1,400 draws, so merging the town's meshes comes next.
 
 **What the stutters were,** worst first, and the rule each leaves:
 1. The fairground's people were built on two threads at once as you came near. `Guest.make_ahead` and `fair_people.gd` build one at a time long before, with a rest after each.
@@ -397,12 +397,3 @@ Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in eve
 
 **Measuring:** `QA_PACE=15` (printing every 2 s is itself a slow frame), `QA_HITCH_MS=1` logs every frame. `QA_DRAWN=1` adds the graphics time, only with `--render-thread safe`. `-- --road` starts in a cold car while the world still loads, so the first third of that drive says nothing;
 `-- --title --check --hitch-log --drive` goes the player's way: title, train, inn, wagon, town.
-
-## Upscaling: FSR and DLSS, 2026-12-30 (RTX 4080 SUPER, 2560x1440, High)
-Standing in town at 5 PM, three runs of `--inn --qa-town x --perf-town --qa-presets` (`QA_PRESET_PICS=<dir>` saves a picture of each). The graphics card's own time, ms:
-
-| Off | FSR | DLSS |
-|---|---|---|
-| 8.4, 8.1, 7.5 | 6.3, 6.0, 5.8 | 6.8, 6.4 |
-
-The whole frame varied more between runs than between the three (9.3 to 11.8 ms): the processor sets it. DLSS costs a little more than FSR and looks better: FSR makes falling snowflakes rough.

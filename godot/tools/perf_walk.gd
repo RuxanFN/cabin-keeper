@@ -91,14 +91,11 @@ static func presets(tr: SceneTree, where: String) -> void:
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var res := {}
 	for round in 2:
-		for q in ["High", "High_FSR", "High_DLSS", "Med", "Low"]:
-			GameState.settings["gfx"] = {"High": 2, "High_FSR": 2, "High_DLSS": 2, "Med": 1, "Low": 0}[q]
+		for q in ["High", "Med", "Low"]:
+			GameState.settings["gfx"] = {"High": 2, "Med": 1, "Low": 0}[q]
 			Quality.follow_preset()
-			GameState.settings["q_up"] = {"High_FSR": 1, "High_DLSS": 2}.get(q, -1)
 			Quality.apply(tr)
 			await tr.create_timer(1.5).timeout
-			if Quality._nvidia():   # which one really draws
-				print("DLSS at %s: %s" % [q, Quality._nvidia().get_dlss_status()])
 			var r: Array = res.get_or_add(q, [[], [], [], []])
 			var until := Time.get_ticks_msec() + 2500
 			while Time.get_ticks_msec() < until:

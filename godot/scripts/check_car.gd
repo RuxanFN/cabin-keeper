@@ -629,9 +629,9 @@ func _parts_run(rider: Node3D) -> String:
 			return "the wheel left the radio on %d, not %d, and %s in hand" % [trip.radio_i, b[1], GameState.n.get("sel")]
 	_car.driving = false
 	var song := load(CarRadio.TAPE.tracks[0]) as AudioStreamMP3   # SongJoin: cut a minute in, a minute less is left
-	var rest := SongJoin.cut(song.data, 60.0).get_length()
-	if absf(song.get_length() - 60.0 - rest) > 0.2:
-		return "a song of %.1f s cut at 60 s has %.1f s left" % [song.get_length(), rest]
+	var left := SongJoin.cut(song.data, 60.0).get_length()
+	if absf(song.get_length() - 60.0 - left) > 0.2:
+		return "a song of %.1f s cut at 60 s has %.1f s left" % [song.get_length(), left]
 	for i in CarRadio.STATIONS.size() + 2:
 		if not ResourceLoader.exists(PixelUi.ART % CarRadio.logo(i)):
 			return "stop %d on the dial has no logo" % i

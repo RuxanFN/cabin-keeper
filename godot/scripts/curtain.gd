@@ -47,9 +47,7 @@ func _init() -> void:
 	args.append_array(["--", "--curtain", str(_server.get_local_port()), _key, str(OS.get_process_id())])
 	if "--qa-startup" in OS.get_cmdline_user_args():
 		args.append_array(["--curtain-log", "--mute"])
-	OS.set_environment("GODOT_LATENCY_UPSCALING_DISABLE", "1")   # no DLSS in there: its files only take time to load
 	_pid = OS.create_process(OS.get_executable_path(), args)
-	OS.unset_environment("GODOT_LATENCY_UPSCALING_DISABLE")
 
 
 func alive() -> bool:

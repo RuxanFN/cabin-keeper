@@ -48,7 +48,7 @@ func run(host: Node) -> String:
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
 	# the daylight (2026-12-28): a stronger sun out of doors, the rooms left as they were; the fog comes with the foggy event and goes again
-	var hold := NightClock.hold
+	hold = NightClock.hold
 	var event = GameState.n.get("event", "")
 	NightClock.hold = 13.0
 	GameState.n.event = "clear"
@@ -95,19 +95,6 @@ func run(host: Node) -> String:
 	Quality.follow_preset()
 	Quality.env(qe)
 	own_ok = own_ok and qe.ssr_enabled and not Quality.custom()
-	for q in [0, 1, 2]:   # FSR and DLSS are choices: no preset turns them on
-		GameState.settings.gfx = q
-		own_ok = own_ok and Quality.pick("q_up") == 0
-	GameState.settings.gfx = 2
-	own_ok = own_ok and GameState.SETTINGS_DEF.q_up == -1
-	var up_vp := SubViewport.new()   # Upscaling: FSR 2 at two thirds, without MSAA on top; off again, the whole picture
-	GameState.settings.q_up = 1
-	Quality.renderer(up_vp)
-	own_ok = own_ok and up_vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and up_vp.scaling_3d_scale < 0.7 and up_vp.msaa_3d == Viewport.MSAA_DISABLED
-	Quality.follow_preset()
-	Quality.renderer(up_vp)
-	own_ok = own_ok and up_vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and up_vp.msaa_3d == Viewport.MSAA_4X
-	up_vp.free()
 	var made := []   # each preset's shadows and crowd: [the sun's reach, what the lamp's shadow map draws, crowd, resolution]
 	var qs := DirectionalLight3D.new()
 	var ql := OmniLight3D.new()
