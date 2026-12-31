@@ -7,6 +7,7 @@ glass and the paved court are arcade.py's, on the same measurements; clay_shop.p
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 BLUE, BLUE2, TRIM, TRIM2, FRAME, PINK, PINK2, PURP, PURP2, NAVY, NAVY2 = 0x3F80C4, 0x28588E, 0xE2E5EA, 0xB4BAC4, 0x2E3038, 0xE4609F, 0xB03A78, 0x7A48BC, 0x502C86, 0x262E62, 0x181C42
 CONC, CONC2, CHROME, INK = 0x8E8B87, 0x6C6966, 0xC8CED6, 0x1C1A24
@@ -100,11 +101,8 @@ stad = lambda x, z: np.hypot(np.maximum(np.abs(x) - MH, 0), z - MZ) - MR
 def _(c):
     c.P(lambda x, y, z: soft([stad(x, z) + .04, np.abs(y) - .16], .04), navy, (-MH - MR - .01, MH + MR + .01, -.21, .21, MZ0 - .01, MZ1 + .01), .01)
     c.P(lambda x, y, z: soft([np.abs(stad(x, z) + .03) - .04, np.abs(y) - .21], .025), purp, (-MH - MR - .06, MH + MR + .06, -.25, .25, MZ0 - .05, MZ1 + .05), .01)
-    c.text('ARCADE', (0, -.20, MZ + .27), .66, 0x4A5AA8, .025, k=.03); snowcap(c, -2.5, 2.5, -.16, .16, MZ1 + .02, .15, .07, .03, 3)
-@neon('White', N_WHITE, 6.4, 1500, (0, MY, 0, 0), power=1.1)
-def _(c): c.text('ARCADE', (0, -.225, MZ + .27), .60, 0, .050)
-@neon('Pink', N_PINK, 6.4, 1700, (0, MY, 0, 0), power=1.5)
-def _(c): c.text('PIXEL PINES', (0, -.20, MZ - .32), .31, 0, .045)
+    snowcap(c, -2.5, 2.5, -.16, .16, MZ1 + .02, .15, .07, .03, 3)
+hang(OUTSIDE, 'arcade')   # the painted board: clay_signs.py
 @neon('Teal', N_TEAL, 6.4, 500, (0, MY, 0, 0), power=2.4)
 def _(c):
     for z in (MZ - .58, MZ - .07): h = MH + math.sqrt(max((MR - .07) ** 2 - (z - MZ) ** 2, 0)) - .13; c.rod((-h, -.215, z), (h, -.215, z), .022, 0)

@@ -6,6 +6,7 @@ letters on the roof, and the pole sign with the moose, BREAKFAST and a letter bo
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_signs import hang
 
 E, SHOP, WALL = outside('burger'); piece, glows = SHOP.piece, SHOP.glows; X2, D, FL, RF, FH = E.w / 2, E.d, E.FL, E.RF, E.FH
 ORANGE, ORANGE2, OCH, BRONZE = 0xE8772C, 0xB85418, wood(0xD9A544, 0xAE7C28, 5, .4), wood(0x5A4636, 0x3E2F24, 6, .4); orange = wood(ORANGE, ORANGE2, 5, .4)
@@ -22,9 +23,7 @@ def _(c):
     c.P(d, of(lambda x, y, z: np.where(red(z)[:, None], mix(paint(len(x), 0xC23A2E), 0x92261E, .4 * cell(x, y, z)[2]), pick((0x6E4A32, 0x5C3C28, 0x7C563C, 0x644430), cell(x, y, z)[2])), 'wood', None), (-X2 - .9, X2 + .9, -.9, D + .9, Z0, Z1), .006)
     c.box((0, D / 2, Z0 - .10), (E.w + 2 * OUT + .08, D + 2 * OUT + .08, .13), OCH, .03); c.box((0, D / 2, Z1 - .06), (E.w + 2 * INN + .1, D + 2 * INN + .1, .13), BRONZE, .03)
     snowcap(c, -X2 + .62, X2 - .62, .62, D - .62, Z1 + .05, .20, .09, .04, 1.5); snowcap(c, -X2 - OUT + .02, X2 + OUT - .02, -OUT + .0, -OUT + .22, Z0 + .03, .08, .04, .02, 3.4); icicles(c, -X2 - .5, X2 + .6, -OUT - .01, Z0 - .08, .43, .08, .26, .030, 12)
-@piece('roofwords', 6.6, 6200, (0, -.42, 3.46, 0))
-def _(c): c.text('BURGER MOOSE', (0, 0, 0), .78, orange, .07); [c.rod((x, .02, -.30), (x, .55, -.42), .028, IRON) for x in np.linspace(-2.7, 2.7, 6)]; [c.rod((x, .05, .20), (x, .75, .10), .024, IRON) for x in np.linspace(-2.7, 2.7, 6)]
-glows('BurgerSign', 0xFF9A40, 1.3, 6.6, 5600, (0, -.42, 3.46, 0))(lambda c: c.text('BURGER MOOSE', (0, -.075, 0), .78, 0, .008))
+hang(SHOP, 'burger')   # the painted board: clay_signs.py
 @piece('windows', 9.6, 5200, (0, 0, 0, 0), vox=.0024)
 def _(c):
     frames(c, [*E.panes, E.door], BRONZE, .09, .06, .26); [c.box((g * 2.70, .06, .90), (.14, .28, 1.55), BRONZE, .02) for g in (-1, 1)]; [c.box((g * 2.70, -.05, .80), (3.9, .22, .10), stony(0xD8D0BE, 0xB8AE98), .025) for g in (-1, 1)]; [snowcap(c, *sorted((g * .80, g * 4.6)), -.14, .02, .89, .06, .03, .012, 6) for g in (-1, 1)]

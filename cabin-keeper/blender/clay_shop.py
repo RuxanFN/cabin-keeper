@@ -37,7 +37,7 @@ def boxes(name, B):   # (centre x, y, bottom z, size x, y, z)
     return mesh_of(name, V, Fc)
 
 class Shop:
-    def __init__(s, name): s.name, s.pieces, s.glow = name, {}, []
+    def __init__(s, name): s.name, s.pieces, s.glow, s.sign = name, {}, [], None
     def piece(s, name, S, tris, *places, vox=.003, hide=None, block=False):
         """places: (x, y, z, yaw[, scale]). hide(x, y, z, normals): faces to drop. block: it stands on the ground outside, with a hull."""
         def reg(f): s.pieces[name] = (f, S, tris, places, vox, hide, block); return f
@@ -92,6 +92,7 @@ class Shop:
         for o in [o for o in glow if o.data.materials[0].name in movers]: glow.remove(o); n = movers[o.data.materials[0].name]; near.append(join(spread(o, o.name), n))   # a glow the game moves
         out = ([join(all_, 'NoCol' + s.name)] if all_ else []) + ([join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)] if glow else [])
         if glass: g = glass(); [o.data.materials.append(clearglass()) for o in g]; out.append(join(g, 'NoCol%sGlass' % s.name))
+        if s.sign: from clay_signs import board; out.append(board(s.sign))
         more = solids() if solids else []   # one object, or a list (build_village.py)
         only(*out, *near, *blocks, *(more if isinstance(more, list) else [more]))
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, file + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')

@@ -7,14 +7,14 @@ record store (cottage), clay_shop.py explains how a shop in clay is built.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 NAVY, NAVY2, ORANGE, ORANGE2, PLANK, PLANK2, ASH, ASH2, ZINC, ZINC2 = 0x55738A, 0x3E5870, 0xD9753A, 0xA9501F, 0x9A704A, 0x6E4C30, 0xD2A871, 0xA67C48, 0xB4BBBF, 0x7D868C
 DK, PY, W0, H = .2, -1.7, 3.15, CH_          # the deck's top, its front edge, its half width
 OUTSIDE = Shop('HardwareOut'); piece, glows = OUTSIDE.piece, OUTSIDE.glows
 cream, plank, ash, zinc = wood(CREAM, 0xD6C8AC, 6, .4), grain(PLANK, PLANK2, 0, 30, .5), grain(ASH, ASH2, 2, 60, .5), wood(ZINC, ZINC2, 14, .5)
-def hammer(c):
-    with c.at((0, 0, -.03), ay=-35): c.rod((0, 0, -.20), (0, 0, .16), .024, ash, .020); c.box((.0, 0, .13), (.10, .06, .08), ZINC2, .02); c.rod((.04, 0, .17), (.14, 0, .17), .034, ZINC2, .038); c.line([(-.03, 0, .17), (-.11, 0, .18), (-.17, 0, .13)], .026, ZINC2, .012)
-cottage(OUTSIDE, 'Hardware', (NAVY, NAVY2, 0x6F8FA0), CREAM, ORANGE, 0x8E4A2A, 'HARDWARE', hammer)
+cottage(OUTSIDE, 'Hardware', (NAVY, NAVY2, 0x6F8FA0), CREAM, ORANGE, 0x8E4A2A)
+hang(OUTSIDE, 'hardware')   # the painted board: clay_signs.py
 
 # ---------------------------------------------------------------- the porch
 @piece('deck', 4.6, 5200, (0, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: (n[:, 2] < -.5) & (z < .1))

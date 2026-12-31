@@ -157,6 +157,8 @@ func _dress(root: Node, n: int) -> void:
 					m.set_shader_parameter("albedo_tex", src.albedo_texture)
 					m.set_shader_parameter("normal_tex", src.normal_texture)
 					m.set_shader_parameter("rough", src.roughness)
+					if src.resource_name == "SignPaint":
+						m.set_shader_parameter("shine", 0.3)
 					m.render_priority = PRIORITY
 					_clay[src] = m
 			mi.set_surface_override_material(i, m)

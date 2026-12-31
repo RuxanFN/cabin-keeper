@@ -149,9 +149,9 @@ CW, CD, CH_, CRISE, COV, CT = 3.0, 5.0, 3.2, 1.3, .35, .2      # half width, dep
 CWIN, CDOOR = [(-2.6, -1.2, .8, 2.2), (1.2, 2.6, .8, 2.2)], (-.6, .6, 0, 2.3)
 CSL = math.atan2(CRISE, CW); CHALF = CW + COV; CSPAN = CHALF / math.cos(CSL); CMID = CH_ + CRISE - math.tan(CSL) * CHALF / 2
 CLEAF = ((-.6, CT / 2, 0), (-.37, CT / 2 - .008, 1.10), (.37, CT / 2 + .008, 2.04), (-.58, CT / 2 - .04, .1), (.58, CT / 2 + .04, 2.28))
-def cottage(shop, name, siding, trim, awn, doorc, title, emblem, chimney_cols=STONES):
+def cottage(shop, name, siding, trim, awn, doorc, chimney_cols=STONES):
     """The parts both share: siding (a, b, warm), footing, shingled roof under snow, chimney, trim, sash windows with boxes of greenery, door,
-    lantern, and the carved sign: title, emblem(c) round the origin on the board's left end."""
+    lantern."""
     piece, glows = shop.piece, shop.glows; wall = Walls(CW, CD, [*CWIN, (-.65, .65, -.3, 2.33)]); tr, dr = wood(trim, mixhex(trim, .82), 6, .4), grain(doorc, mixhex(doorc, .68), 2, 26, .5)
     gable = lambda x, y: np.where((y < .1) | (y > CD - .1), CH_ + CRISE * (1 - np.abs(x) / CW) - .02, CH_)
     @piece('siding', 6, 12500, (0, 0, 0, 0), vox=.0026, hide=wall.hidden(CH_ - .1))
@@ -211,11 +211,6 @@ def cottage(shop, name, siding, trim, awn, doorc, title, emblem, chimney_cols=ST
     def _(c): lantern(c)
     @glows(name + 'Lamp', 0xFFD79A, 2.4, 1.4, 60, (0, -.03, 2.70, 0))
     def _(c): lantern_flame(c)
-    @piece('sign', 3.2, 3800, (0, 0, CH_ + .33, 0))
-    def _(c):
-        c.box((0, -.09, -.36), (3.14, .10, .72), tr, .04); c.box((0, -.13, -.30), (3.0, .11, .60), grain(0x6B4630, 0x452A1B, 0, 40, .5), .04); c.text(title, (.20, -.19, 0), .30, trim, .028)
-        with c.at((-1.15, -.185, 0)): emblem(c)
-        snowcap(c, -1.5, 1.5, -.17, -.05, .355, .07, .03, .012, 6)
     @piece('wreath', 1.8, 2400, (0, -.05, CH_ + .92, 0, 1.0))
     def _(c): leaf_wreath(c, .165)
     @piece('drift', 3, 260, *CDRIFTS)

@@ -6,6 +6,7 @@ and a barrel of yellow flowers. Measurements: east_shops.py.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_signs import hang
 
 E, SHOP, WALL = outside('pets'); piece, glows = SHOP.piece, SHOP.glows; X2, D, FL, RF, FH = E.w / 2, E.d, E.FL, E.RF, E.FH
 ORANGE, ORANGE2, ALU = 0xE27A34, 0xB85A22, wood(0xC9CDCE, 0x9BA1A4, 8, .3); orange = wood(ORANGE, ORANGE2, 5, .4); BR = ((0x9C5A42, 0x874A36, 0xAE6A4E, 0x92523C), 0xBFB09A); brick = coursed(*BR, .34, .13)
@@ -19,15 +20,7 @@ def _(c):
     for z, h in ((2.86, .15), (3.06, .07), (4.52, .07), (4.64, .15)): c.box((0, Y0 / 2 + .05, z), (2 * X2 + .22, -Y0 + .24, h), orange, .02)
     c.box((0, Y0 / 2 + .05, 4.78), (2 * X2 + .10, -Y0 + .12, .30), of(lambda x, y, z: brick[1](x, z), 'stone'), .02); snowcap(c, -X2, X2, Y0 + .02, .4, 5.06, .15, .06, .03, 2)
     icicles(c, -X2 + .3, X2 - .2, Y0 - .02, 2.88, .47, .08, .24, .030, 4)
-PINE = np.array([(0, 1.0), (.26, .60), (.13, .60), (.42, .20), (.20, .20), (.56, -.26), (.09, -.26), (.09, -.50)]); PINE = np.vstack([PINE, PINE[::-1] * (-1, 1)])
-@piece('tree', 2.0, 1800, (-4.35, Y0 - .01, 3.72, 0))
-def _(c): c.slab(PINE * .74, .06, 0x2F6B45, (0, -.02, 0), .02); c.slab(PINE * .60 + (0, .02), .04, 0xF1EEE4, (0, -.06, 0), .01); c.slab(PINE * .42 + (0, .05), .04, 0x3F8558, (0, -.085, 0), .01)
-@piece('words', 5.5, 5200, (0, Y0, 0, 0))
-def _(c):
-    c.text('TALL PINES', (-1.72, -.035, 4.26), .27, 0x2F6B45, .035); c.text('PET', (-2.45, -.05, 3.62), .74, wood(0xC8322A, 0x9A241E), .06); c.text('SUPER CENTER', (1.45, -.045, 3.60), .44, wood(0xC8322A, 0x9A241E), .05)
-glows('PetsSign', 0xFF5A44, .9, 5.5, 4200, (0, Y0, 0, 0))(lambda c: (c.text('PET', (-2.45, -.115, 3.62), .74, 0, .008), c.text('SUPER CENTER', (1.45, -.10, 3.60), .44, 0, .008)))
-@piece('paws', 1, 700, *[(x, Y0 - .02, z, 0, s) for x, z, s in ((4.0, 4.24, 1.0), (4.55, 4.12, 1.0), (5.1, 4.26, 1.0))])
-def _(c): c.ball((0, 0, -.03), (.11, .03, .09), ORANGE); [c.ball((x, 0, z), (.042, .03, .055), ORANGE) for x, z in ((-.13, .06), (-.048, .125), (.048, .125), (.13, .06))]
+hang(SHOP, 'pets')   # the painted board: clay_signs.py
 @piece('pier', 3.2, 2600, (1.55, -1.02, 0, 0))
 def _(c): bricks(c, (0, 0, -.1), (.44, .44, 3.0), *BR, .24, .12); c.box((0, 0, 0), (.54, .54, .16), stony(STONES[1], STONES[0]), .03)
 @piece('front', 9, 5200, (0, 0, 0, 0), vox=.0024)
