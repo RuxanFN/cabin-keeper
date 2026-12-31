@@ -118,8 +118,8 @@ static func presets(tr: SceneTree, where: String) -> void:
 static func spread(ts: Array) -> String:
 	var s := ts.duplicate()
 	s.sort()
-	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%, over 9.5 ms %.1f%%" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
-		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size(), 100.0 * s.filter(func(t): return t > 9.5).size() / s.size()]
+	return "mean %.2f ms median %.2f p95 %.2f worst %.2f, over 8.3 ms %d%%, over 9.5 ms %.1f%%, p99 %.2f, over 16.7 ms %d" % [s.reduce(func(a, b): return a + b) / s.size(), s[s.size() / 2],
+		s[int(s.size() * 0.95)], s[-1], 100 * s.filter(func(t): return t > 8.33).size() / s.size(), 100.0 * s.filter(func(t): return t > 9.5).size() / s.size(), s[int(s.size() * 0.99)], s.filter(func(t): return t > 16.7).size()]
 
 
 ## Engine features switched off and on by turns: the median GPU and frame ms with and without each (QA_PERF_ONLY=a,b: just those). `--perf-ablate` at the inn's
