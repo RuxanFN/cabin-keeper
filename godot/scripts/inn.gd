@@ -43,6 +43,8 @@ func prepare(split := false) -> void:
 	if not prebuilt:
 		build(self)
 		prebuilt = true
+	if not outside_only:
+		Cellar.cut(model)                      # the hidden trapdoor; the floor's collider, made above, stays whole
 	dress.build(false)
 	dress.free_libs()
 	if split:
@@ -80,6 +82,7 @@ func _ready() -> void:
 		add_child(load("res://scripts/cooking.gd").new())   # pantry, pot and soup (port PR 7)
 		add_child(load("res://scripts/cocoa.gd").new())   # kettle, cookies, quilt (port PR 8)
 		add_child(load("res://scripts/treats.gd").new())   # skillet, bread, toast, pie, coffee
+		add_child(load("res://scripts/cellar.gd").new())   # the bookcase and the secret cellar
 	await LoadingScreen.step(0.45)
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
 	Boot.pump()

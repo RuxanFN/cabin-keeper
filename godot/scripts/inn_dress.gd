@@ -71,7 +71,7 @@ const PLACES := [
 	["inside:In_doormat", Vector3(2.0, 0, 2.52), 0.0, U, "", false],
 	["inside:In_boots", Vector3(1.10, 0, 2.74), PI, U, "", true],   # under the pegs
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
-	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
+	["items:Item_coat", Vector3(0.72, 1.8, 2.875), 0.0, U, "", false],   # on the peg rail, clear of the bookcase (cellar.gd)
 	["plant:Item_bigplant", Vector3(3.36, 0, 2.38), 0.0, U, "", true],   # a tall fig, not a Christmas tree (Christian, 2026-12-27)
 	["inside:In_ruground", Vector3(3.36, 0, 2.38), 0.0, U * 0.95, "", false],
 	# small upgrades, each in a place kept free for it
@@ -83,11 +83,11 @@ const PLACES := [
 	["slope:Trophy", Vector3(0.45, 1.60, -2.36), 0.0, U, "ski_trophy", false],   # on the mantel, for three stars under the lamps
 	["decor:Decor_frame", Vector3(3.95, 1.75, -0.88), -PI / 2, U * 0.8, "paintings", false],
 	["decor:Decor_frame2", Vector3(-3.95, 1.6, -0.82), PI / 2, U * 0.72, "paintings", false],
-	["extras:Up_quiltstack", Vector3(-0.42, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
+	["extras:Up_quiltstack", Vector3(0.38, 0.505, 2.68), 0.0, U, "quilts", false],   # on the lid of the supply chest
 	["lamps:Lamp_globe", Vector3(-3.30, 0, 1.90), 0.0, U, "lamps", false],
 	["lamps:Lamp_cottage", Vector3(3.88, 1.11, -1.9), -PI / 2, U * 0.72, "lamps", false],
 	["lamps:Lamp_acorn", Vector3(-1.70, 1.01, 2.88), PI, U, "lamps", false],
-	["inside:Deco_corkboard", Vector3(-0.60, 1.58, 2.925), PI, U * 0.8, "cork", false],
+	["inside:Deco_corkboard", Vector3(0.86, 2.15, 2.925), PI, U * 0.8, "cork", false],   # over the pegs
 	["inside:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
 	["inside:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 	# outside
@@ -615,7 +615,7 @@ func _curtains() -> void:
 		g.rotation.y = w[7]
 		model.add_child(g)
 		var m := clone("beds:Decor_curtains")
-		m.scale = Vector3(minf(w[3] / 1.3, 1.25), drop / 1.22, 1)   # the wide one's end short of the corkboard
+		m.scale = Vector3(minf(w[3] / 1.3, 1.25), drop / 1.22, 1)   # the wide one's end short of the bookcase
 		g.add_child(m)
 	var door: DoorSwing
 	for c in inn.get_children():

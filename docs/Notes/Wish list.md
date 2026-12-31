@@ -46,6 +46,13 @@ The map feels empty: several side roads end at benches, and some places give not
 - [ ] **Sled run prizes:** coins for stars, new sleds for beating times
 - [ ] **Guest requests:** a guest wishes to see a place; take a photo there for a tip and a keepsake
 
+## Rewards you can see (Kevin, 2026-12-31)
+Picked by Kevin from a list of ideas. The secret cellar comes first: [[2026-12-31-secret-cellar-design]]. Each needs a short design first.
+
+- [ ] **A real plow for the truck:** bolt on a blade and clear the church lot, the diner or a buried cabin in the morning for coins. Snow curls off, clean road is left behind you, and bigger blades throw it further
+- [ ] **The valley changes because of you:** at 10, 25, 50, 100 and 200 guests something stays for good: the inn carved into the pass signpost, a lit road sign, a painting of the cabin in the diner, a dish named after you
+- [ ] **Your own house special:** mix any ingredients, find secret combinations and name the dish. Guests who love it ask for it by name, and the diner puts it on its menu
+
 ## Ideas for a 2-hour demo
 The demo now ends around 15 minutes in, after Hollis comes in and you feed him the soup. These are suggestions, not decisions.
 - Make it about five nights: chores and town each morning, guests each evening

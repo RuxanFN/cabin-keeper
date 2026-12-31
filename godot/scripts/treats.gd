@@ -25,7 +25,9 @@ const KINDS := {
 	"bread": {"one": "a slice of warm bread", "many": "Bread", "body": 18.0},
 	"pie": {"one": "a slice of pie", "many": "Berry pie", "sweet": true, "body": 25.0},
 	"coffee": {"one": "a mug of coffee", "many": "Coffee", "body": 40.0},
+	"cider": {"one": "a mug of cider", "many": "Cider", "sweet": true, "body": 40.0},   # from the secret cellar (cellar.gd)
 }
+const MUGS := ["coffee", "cider"]   ## two on a tray, carried level
 const WORD := {"plain": "", "good": "nicely made", "perfect": "perfect"}
 const LINES := {
 	"pancakes": ["Pancakes at this hour? Yes, please.", "Butter and syrup. I may never leave."],
@@ -36,6 +38,7 @@ const LINES := {
 	"bread": ["Still warm. Listen to that crust.", "The whole inn smells of it. Thank you."],
 	"pie": ["Is that a real lattice? By hand?", "Berry pie in the middle of winter. Imagine."],
 	"coffee": ["Oh, that is proper coffee.", "Now I can stay up and watch the snow."],
+	"cider": ["Where on earth did you get cider this good?", "Tastes like a whole autumn in one mug."],
 }
 const FAV_LINES := ["My favourite! How did you know?", "Of all the things on the road, I missed this one most."]
 
@@ -113,7 +116,7 @@ func _fire(least: float) -> bool:
 
 func _give_me(k: String, left: int, q: String) -> void:
 	GameState.n["treat"] = {"k": k, "left": left, "q": q}
-	Sfx.play("cup_lift" if k == "coffee" else "pickup")
+	Sfx.play("cup_lift" if k in MUGS else "pickup")
 
 
 func _head(q: String) -> String:
@@ -296,7 +299,9 @@ static func fav(g) -> String:
 	var h := 5
 	for c in String(g.data.get("key", g.data.name)):
 		h = (h * 41 + c.unicode_at(0) + 3) & 0xFFFFFFFF
-	return KINDS.keys()[h % KINDS.size()]
+	var all := KINDS.keys()
+	all.erase("cider")   # nobody longs for what they cannot know is there
+	return all[h % all.size()]
 
 
 static func as_meal(g, k: String) -> bool:
@@ -311,8 +316,8 @@ func gift_prompt(g) -> Array:
 	var nm: String = g.data.name
 	if K.get("dairy", false) and g.avoid != null and g.avoid.key == "dairy":
 		return ["%s can't have dairy" % nm, "", true]
-	if h.k == "coffee" and g.data.get("kid", false):
-		return ["%s is too young for coffee" % nm, "", true]
+	if h.k in MUGS and g.data.get("kid", false):
+		return ["%s is too young for %s" % [nm, h.k], "", true]
 	if not as_meal(g, h.k):
 		if g.treats.has(h.k):
 			return ["%s already had %s" % [nm, K.one], "", true]
@@ -350,7 +355,7 @@ func eat() -> bool:
 	var h := held()
 	if h.is_empty():
 		return false
-	Sfx.play({"coffee": "eat_drink", "cheesetoast": "eat_crunch"}.get(h.k, "eat_soft"))
+	Sfx.play({"coffee": "eat_drink", "cider": "eat_drink", "cheesetoast": "eat_crunch"}.get(h.k, "eat_soft"))
 	GameState.n["body"] = minf(100.0, float(GameState.n.get("body", 75.0)) + KINDS[h.k].body)
 	_one_less()
 	note("Lovely. %d left." % int(h.left) if int(h.left) > 0 else "The last one. Worth it.")
@@ -397,14 +402,14 @@ func _build(hands: Hands) -> Node3D:
 	o.scale = Vector3.ONE * IN_HAND
 	o.position = Vector3(-0.04, 0.0, 0.03)
 	o.rotation = Vector3(0.5, -0.4, 0)
-	if h.k == "coffee":   # nearly level, or it would run out
+	if h.k in MUGS:   # nearly level, or it would run out
 		o.position = Vector3(-0.04, -0.03, 0.03)
 		o.rotation = Vector3(0.17, -0.4, 0)
 	g.add_child(o)
-	if h.k != "coffee":
+	if not h.k in MUGS:
 		_loose(o, h.k, int(h.left))
-	var under := Vector3(0.0, -0.066, 0.06) if h.k == "coffee" else Vector3(0.04, -0.035, 0.07)
-	_cocoa()._arms(g, hands, {"at": under, "dir": Vector3(0.35, -0.2 if h.k == "coffee" else -0.35, 1), "roll": 3.39, "pose": "flat"})
+	var under := Vector3(0.0, -0.066, 0.06) if h.k in MUGS else Vector3(0.04, -0.035, 0.07)
+	_cocoa()._arms(g, hands, {"at": under, "dir": Vector3(0.35, -0.2 if h.k in MUGS else -0.35, 1), "roll": 3.39, "pose": "flat"})
 	_built = "%s|%d" % [h.k, int(h.left)]
 	return g
 

@@ -12,7 +12,8 @@
 | Biscuit's nook | right of the hearth | the log holder (the stove, once bought), her basket, the record shelf over it, the bookshelf beside that |
 | Records | back right corner | record shelf, gramophone, round rug |
 | Your bed | right wall | washstand, the curtained bed, the loft on its posts; the ladder faces the hearth |
-| Entry | front wall, by the door | pegs over the boots, doormat, quilt chest and spare quilts, a lantern above |
+| Entry | front wall, by the door | pegs with the coat over the boots, doormat, quilt chest with the spare quilts on its lid, a lantern above |
+| The bookcase | front wall, between the quilt chest and the window seat | the book with no title; the floor before it is the hidden trapdoor to [[2026-12-31-secret-cellar-design\|the secret cellar]], so nothing may stand there |
 | Dining | front left | round table and two stools, rubber plant; under the window a basket of wool (the window seat, once bought) |
 | Guest cot | left wall | a pouf under the window (the cot, once bought) |
 | Plant | front right corner | a tall fig on a round rug |

@@ -310,5 +310,12 @@
  "ski_cough": 3,
  "ski_clip": 4,
  "ski_land": 4,
- "ski_gate": 1
+ "ski_gate": 1,
+ "book_tip": 2,
+ "secret_gears": 4,
+ "hatch_drop": 2,
+ "hatch_open": 2,
+ "hatch_shut": 1,
+ "cask_fill": 2,
+ "cask_tap": 1
 }

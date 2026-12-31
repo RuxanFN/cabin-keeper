@@ -151,7 +151,7 @@ def the_mug(p):
 
 # ================================================================ two coffees on their tray
 @prop('coffee', 'Treat_coffee', .0010)
-def coffee_tray(p):
+def coffee_tray(p, name='Treat_coffee', glazes=((0x3F7F84, 0x25565C), (0xC0643C, 0x873E22)), drink=None):
     """The board stays; each mug is a node of its own (_p1, _p2: taken off as they are drunk) with its coffee apart (CoffeeTop1, 2: liquids.gd moves it)."""
     A_, B_ = .137, .087
     def edge(x, y): q = np.hypot(x / A_, y / B_) + 1e-6; return (q - 1) * q / (np.hypot(x / A_ ** 2, y / B_ ** 2) + 1e-6)
@@ -164,8 +164,8 @@ def coffee_tray(p):
         for s_ in (-1, 1): w = mix(w, 0x7A4B28, .40 * bump(np.hypot(x - s_ * .056 - .006, y + .004), .0385, .0013) * (z < .012))   # rings where cups have stood
         return w
     c.P(d, tone, (-A_ - .003, A_ + .003, -B_ - .003, B_ + .003, -.002, .019))
-    for i, (s_, glz, glz_d) in enumerate(((-1, 0x3F7F84, 0x25565C), (1, 0xC0643C, 0x873E22))):
-        at, x0 = ('Treat_coffee_p%d' % (i + 1), (s_ * .056, 0, .0095)), s_ * .056; z0 = .0095
+    for i, (s_, (glz, glz_d)) in enumerate(zip((-1, 1), glazes)):
+        at, x0 = ('%s_p%d' % (name, i + 1), (s_ * .056, 0, .0095)), s_ * .056; z0 = .0095
         run = lambda x, y, s_=s_, x0=x0: z0 + .0220 + .0030 * np.sin(3 * np.arctan2(y, x - x0) + s_) + .0022 * np.sin(7 * np.arctan2(y, x - x0) + 2 * s_)
         def body(x, y, z, glz=glz, glz_d=glz_d, x0=x0, run=run):   # bare speckled clay at the foot, the glaze run down to it, cream inside
             q = np.hypot(x - x0, y); k = lumpy(glz, glz_d, .45, 55)(x, y, z); k = mix(k, glz_d, .6 * bump(z - run(x, y), .0010, .0020))
@@ -182,7 +182,7 @@ def coffee_tray(p):
             k = mix(k, 0xA8703A, .55 * ss(np.cos(t * s_ - q * 210 + 1), .80, .97) * ss(q, .004, .010) * (1 - ss(q, .018, .026)))
             for j in range(9): a = j * 2.4 + s_; r_ = .0305 - .0011 * (j % 3); k = mix(k, 0xE8C48C, .8 * ss(.0013 + .0003 * (j % 2) - np.hypot(u - r_ * math.cos(a), v - r_ * math.sin(a)), 0, .0005))
             return k
-        c.cyl((x0, 0, z0 + .0520), .0353, .0045, brew, .0012)
+        c.cyl((x0, 0, z0 + .0520), .0353, .0045, drink(x0, s_) if drink else brew, .0012)
 
 
 # ================================================================ the room
