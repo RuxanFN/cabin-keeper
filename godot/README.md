@@ -19,8 +19,8 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
-  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s. Then the splash's opening
-  half second goes round (`Boot.LOOP`) while a worker loads the title, plays on to the end once (`Boot.go`) with the title built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
+  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s. Then the splash's first frame
+  stays up and moves (`shaders/splash_idle.gdshader`: breathing, tail, blinks, snow, flames, all from noise, so nothing repeats) while a worker loads the title, about 13 s; then the film plays once, straight through, from that frame (`Boot.go`) with the title built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
@@ -39,9 +39,8 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain the
     title is still built behind the Godot screen. Nothing is read before the curtain is up (or `FIRST`, 4 s): reading on every core at
     once starved its start, and the Godot screen stood 2 s longer.
-  - The film ends on a sheet of snow, which must not stand there waiting for the title (Kevin, 2026-12-31: "a white thing"). `Boot.go`
-    never starts a round that is already past, and `splash_wait` in the settings file is how long this PC keeps the opening going round
-    after the title is loaded: each start corrects it by how late or early the title was.
+  - The film ends on a sheet of snow, which must not stand there waiting for the title (Kevin, 2026-12-31: "a white thing"). `splash_wait`
+    in the settings file is how long this PC keeps the first frame up after the title is loaded: each start corrects it by how late or early the title was.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while

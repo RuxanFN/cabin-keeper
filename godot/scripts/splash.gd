@@ -2,8 +2,8 @@ extends Node
 ## The game's main scene: the Godot logo, the KC Interactive splash, then the title, as one camera move.
 ## Biscuit taps a snow globe, its snow swirls up, and the camera goes through the glass and between the letters into the little
 ## cabin's own night, which is the menu's. boot.gd draws the pictures. Here:
-##   logo   the Godot screen, still and silent, until the curtain is up; then the splash's opening goes round (Boot.LOOP) while the
-##          title's scripts load on a worker (at least LOGO_MIN).
+##   logo   the Godot screen, still and silent, until the curtain is up; then the splash's first frame, moving
+##          (shaders/splash_idle.gdshader), while the title's scripts load on a worker (at least LOGO_MIN).
 ##   show   the splash, 4 s, once. The title is built behind it, then shown a few parts a frame (its first draw compiles shaders).
 ##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
 ## It can't be skipped (Kevin, 2026-12-29): the game is read behind it, or the loading screen would take that much longer. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
@@ -203,7 +203,7 @@ func _show() -> void:
 			_full()
 	_state = "show"
 	if _far:
-		# the film ends on a sheet of snow: with the title not ready, that stood there for a second. So the next start holds the opening round for as long as this one was late
+		# the film ends on a sheet of snow: with the title not ready, that stood there for a second. So the next start holds the first frame for as long as this one was late
 		GameState.settings.splash_wait = clampf(GameState.settings.splash_wait + Boot.since() - (CUT - WAKE - EARLY), 0.0, 8.0)
 		GameState.save_settings()
 		if Boot.time < CUT - WAKE:
