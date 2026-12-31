@@ -399,19 +399,21 @@ Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in eve
 `-- --title --check --hitch-log --drive` goes the player's way: title, train, inn, wagon, town.
 
 ## Is 120 fps reachable? 2026-12-30, later the same day (same PC and settings)
-Target: 99% of frames at or under 8.33 ms, none over 16.7. **Not met anywhere, and no fix was made here.** One run of each, frames in ms:
+Target: 99% of frames at or under 8.33 ms, none over 16.7. **Not met. Close indoors and in the yard, far off in town.** One run of each with no other game or Blender running, ms:
 
 | Where | Median | p99 | Worst | Graphics card |
 |---|---|---|---|---|
-| Inside, at the table / porch | 9.4, 9.3 | 14.5, 14.9 | 17, 18 | 6.6-7.1 |
-| Inside, by the hearth looking the other way | 16.8 | 48.7 | 149 | 7.3 |
-| Yard, day and night | 10.9-12.4 | 16-20 | 19-22 | 7.9-10.9 |
-| Main Street standing, day / night | 12.3, 13.2 | 20.0, 19.9 | 27, 23 | 9.4, 10.3 |
-| Main Street walking, day / night | 12.0, 13.4 | 23.6, 29.1 | 103, 41 | 9.8, 11.0 |
-| Driving in town, day / night | 14.9, 14.3 | 26.6, 32.8 | 41, 66 | 11.2, 12.3 |
-| Road 0.35 to 0.97 (`QA_ROAD`) | 16.0 | 32.1 | 42 | |
+| Inside and in the yard (`--perf-spots --settled`, after the fix below) | 7.5-8.7 | 10.9-12.4 | 12.8-17.4 | 6.3-8.2 |
+| Main Street standing, day / night | 12.6, 11.1 | 19.1, 17.4 | 25, 24 | 9.6, 9.6 |
+| Main Street walking, day / night | 12.6, 11.4 | 27.1, 21.3 | 58, 48 | 10.2, 10.1 |
+| Driving in town, day / night | 15.0, 13.3 | 27.8, 23.4 | 47, 32 | 11.7, 11.6 |
+| Road 0.35 to 0.97 (`QA_ROAD`) | 12.6 | 24.0 | 30 | |
 
-Main Street, one thing off at a time (graphics card, about 9 ms with all on; runs wander by 1 ms or so): clay shader 1.9, sun shadow 1.6, MSAA 0.9, other effects about 0.5 each.
-With the 3D picture off altogether the frame still took 9.5 ms, so scripts and physics alone are near or over 8.33 there.
-So both processors are over in town, and no single switch closes the gap. Not tried: merging the town's meshes across buildings, fewer scripts and physics a tick, the hearth view's 2,500 draws.
-Another game open on the PC (it was, for the first try) adds several ms to every frame: look before a timed run.
+(One spot, the hearth measured first, was 10.6 / 16.1 / 31 while the world settled; measured again at the end it is in the table.)
+In town the graphics card alone needs 9.6-11.7 ms, so merging meshes or trimming scripts cannot bring it to 8.33 without cheaper graphics. Main Street by day, one thing off at a time: clay shader about 1.9 ms,
+sun shadow 1.6, MSAA 0.9, others about 0.5 each (measured with other load, so rough). Not tried: a cheaper clay shader that looks the same, merging town meshes across buildings.
+
+**Fixed:** facing the shut front door from the hearth drew the whole valley behind it. The door is an occluder now, round its pane (`inn_dress.gd _door_occluder`): 2,594 to 1,135 draws there, pictures the same
+(`--perf-draw --settled`, `QA_DOOR_PICS`). `road_life.gd` listed the people to make ahead every frame (about 0.5 ms); now four times a second.
+
+**Measuring:** other programs add several ms a frame. A first try beside a game, and one beside Blender builds, both read far too slow. Look before a timed run.
