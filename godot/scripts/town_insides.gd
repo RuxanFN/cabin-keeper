@@ -54,9 +54,9 @@ func look(eye: Vector3, fov: float) -> void:
 		var d: float = maxf((r[0].global_transform * r[1]).distance_to(eye) - r[2], 0.0) * zoom
 		var was: float = r[0].lod_bias
 		if was < 1.0:
-			d += SLACK if d < NEAR or (was == COARSEST and d < FAR) else 0.0
+			d += SLACK if d < NEAR or (is_equal_approx(was, COARSEST) and d < FAR) else 0.0
 		var want := 1.0 if d < NEAR else COARSE if d < FAR else COARSEST
-		if want != was:
+		if not is_equal_approx(want, was):   # lod_bias is kept with fewer digits than a script's number
 			r[0].lod_bias = want
 			if r[3]:   # from the street nobody sees what a counter shades
 				r[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if want == 1.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -66,8 +66,8 @@ func look(eye: Vector3, fov: float) -> void:
 		if not is_instance_valid(r[0]):
 			continue
 		var d: float = maxf((r[0].global_transform * r[1]).distance_to(eye) - r[2], 0.0) * zoom
-		var want := STILL if d < SHELL - (SLACK if r[0].lod_bias < STILL else 0.0) else SHELL_COARSE if d < SHELL_FAR - (SLACK if r[0].lod_bias < SHELL_COARSE else 0.0) else SHELL_COARSEST
-		if want != r[0].lod_bias:
+		var want := STILL if d < SHELL - (SLACK if r[0].lod_bias < STILL else 0.0) else SHELL_COARSE if d < SHELL_FAR - (SLACK if r[0].lod_bias < SHELL_COARSE - 0.01 else 0.0) else SHELL_COARSEST
+		if not is_equal_approx(want, r[0].lod_bias):
 			r[0].lod_bias = want
 
 
@@ -90,6 +90,6 @@ func check() -> String:
 	look(at + Vector3(300, 0, 0), 68.0)
 	var far: float = r[0].lod_bias
 	look(at, 68.0)
-	if far != COARSEST or r[0].lod_bias != 1.0:
+	if not is_equal_approx(far, COARSEST) or r[0].lod_bias != 1.0:
 		return "town insides: a room's detail was %s from afar and %s inside" % [far, r[0].lod_bias]
 	return ""

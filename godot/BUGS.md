@@ -281,6 +281,7 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
   - `-- --check`: a Usable at (-7.31, 1.82, 19.19) is out of reach (nearest floor (-5.70, 1.30, 18.60), radius 1.7). It stops there, so nothing after `inn rooms` runs; use `-- --check --only <part>` until it is fixed.
   - `streets`: snow shows through the paving at the town's entrance, at town (-18.6, 6.5), (-18.2, 6.9), (-17.8, 7.3) and (-17.4, -6.7).
   - Boots of road walkers, a climbing kid or the mailbox person 0.05 to 0.12 m off the ground, a different one each run.
+- [ ] Two parts of `-- --road --check` failed once in 5 runs (2026-12-30, headless, PR 530): `crowd` ("walkers were inside each other 38 of 2843 times") and `east` (walking in at Tall Pines Pet Super Center stopped at the door). Both in the same full run; the town run and three runs of `--only props,crowd,east` passed. Cause not known, and not compared with `main` before PR 530.
 
 ## Town checks (found by the pixel UI PR 3, 2026-12-20; town, Christian)
 - [ ] `--inn --check` fails with "town home: garage_clerk is never at home and up" whenever the car has dents. The drive checks that run first leave dents in `g.dents`, and `TownFolk.where` keeps the mechanic at the garage while `car_damaged()` is true, so `check_town_home.gd` `_home_hour` never finds him at home. It fails the same way twice in a row on the pixel-panels branch, which has no town changes. Either the check should clear the dents (or skip the mechanic) or the timetable should send him home after hours.
