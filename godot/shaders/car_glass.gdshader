@@ -58,8 +58,13 @@ void fragment() {
 	vec2 px = 1.0 / vec2(textureSize(snow_map, 0));
 	float d = depth_smooth(UV);
 	// grain: flakes clump, the edge of a scraped band is ragged, packed snow is mottled
-	float n = noise(m * 240.0) * 0.45 + noise(m * 85.0) * 0.35 + noise(m * 28.0) * 0.2;
-	float clump = noise(m * 70.0) * 0.55 + noise(m * 170.0) * 0.3 + noise(m * 420.0) * 0.15;   // pushed snow breaks into 1-2 cm clumps
+	bool snowed = d > 0.0;   // 0: no snow in any cell round this one, and all of it below comes to nothing. Most of the picture from the driver's seat
+	float n = 0.5;
+	float clump = 0.5;   // pushed snow breaks into 1-2 cm clumps
+	if (snowed) {
+		n = noise(m * 240.0) * 0.45 + noise(m * 85.0) * 0.35 + noise(m * 28.0) * 0.2;
+		clump = noise(m * 70.0) * 0.55 + noise(m * 170.0) * 0.3 + noise(m * 420.0) * 0.15;
+	}
 	float dn = d + (n - 0.5) * 0.16 + (clump - 0.5) * 0.7 * smoothstep(0.35, 1.1, d);
 
 	// single flakes: one per 5 mm cell, there with a chance that grows with the map's depth at its own centre, so a
@@ -69,10 +74,11 @@ void fragment() {
 	float aa = max(length(fwidth(fc)) * 0.75, 0.03);
 	float flakes = 0.0;
 	float fcore = 0.0;
-	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+	float packed = smoothstep(0.55, 1.05, dn);          // a solid layer you can't see through
+	if (snowed && packed < 1.0) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {   // no flake shows in packed snow
 		vec2 c = fi + vec2(float(i), float(j));
 		vec2 at = c + 0.5 + (vec2(hash(c + 17.3), hash(c + 41.9)) - 0.5) * 0.7;
-		float here = texture(snow_map, to_uv(at * FLAKE_CELL)).r;
+		float here = textureLod(snow_map, to_uv(at * FLAKE_CELL), 0.0).r;
 		if (hash(c) >= clamp(here * 2.6, 0.0, 0.96)) continue;
 		vec2 q = fc - at;
 		float ang = atan(q.y, q.x);
@@ -84,18 +90,22 @@ void fragment() {
 		fcore = max(fcore, s * smoothstep(r * 0.75, r * 0.15, l));
 	}
 	float slush = smoothstep(0.22, 0.6, dn);            // the flakes have run together into a wet layer
-	float packed = smoothstep(0.55, 1.05, dn);          // a solid layer you can't see through
 	float heap = smoothstep(0.9, 1.4, dn);              // pushed up: the banks and ridges
 	float cover = max(slush, flakes * 0.9);
 	// the haze: melted and refrozen crystals between the flakes, so snowy glass goes milky as it builds and a swept fan
 	// shows as clear glass against it
-	float veil = smoothstep(0.04, 0.38, d + (n - 0.5) * 0.08) * (0.75 + 0.25 * mottle_at(m));
+	float mottle = snowed ? mottle_at(m) : 0.5;
+	float veil = smoothstep(0.04, 0.38, d + (n - 0.5) * 0.08) * (0.75 + 0.25 * mottle);
 
 	// lumps: the slope of the smoothed map, in the pane's tangent space (u right, v up); a scraped edge stands up as a lip
-	float dxs = depth_smooth(UV + vec2(px.x, 0.0)) - depth_smooth(UV - vec2(px.x, 0.0));
-	float dys = depth_smooth(UV - vec2(0.0, px.y)) - depth_smooth(UV + vec2(0.0, px.y));
-	float lip = clamp(length(vec2(dxs, dys)) * 2.5, 0.0, 1.0) * slush * (1.0 - packed);
-	vec3 bump = normalize(vec3(-dxs * 3.0 - (noise(m * 160.0) - 0.5) * 0.25 * packed, -dys * 3.0 - (noise(m * 160.0 + 7.0) - 0.5) * 0.25 * packed, 1.0));
+	float lip = 0.0;
+	vec3 bump = vec3(0.0, 0.0, 1.0);
+	if (FRONT_FACING ? cover > 0.0 : slush > 0.0) {   // bare glass has none: a third of the picture from the driver's seat
+		float dxs = depth_smooth(UV + vec2(px.x, 0.0)) - depth_smooth(UV - vec2(px.x, 0.0));
+		float dys = depth_smooth(UV - vec2(0.0, px.y)) - depth_smooth(UV + vec2(0.0, px.y));
+		lip = clamp(length(vec2(dxs, dys)) * 2.5, 0.0, 1.0) * slush * (1.0 - packed);
+		bump = normalize(vec3(-dxs * 3.0 - (noise(m * 160.0) - 0.5) * 0.25 * packed, -dys * 3.0 - (noise(m * 160.0 + 7.0) - 0.5) * 0.25 * packed, 1.0));
+	}
 
 	// wet glass behind the blades: first a film with streaks along the stroke (worn rubber, grit), then it beads up and dries
 	float age = now - texture(wipe_map, UV).r;
@@ -126,11 +136,13 @@ void fragment() {
 	// frost: feathers in from the frame, thickest in the corners, never far into the view
 	float edge = min(min(m.x, size.x - m.x), min(m.y, size.y - m.y));
 	float corner = length(max(vec2(0.12) - min(m, size - m), vec2(0.0)));
-	float fn = noise(m * 31.0) * 0.55 + noise(m * 67.0) * 0.3 + noise(m * 140.0) * 0.15;
-	float reach_f = frost * (0.07 + 0.6 * corner) * (0.55 + 0.9 * fn);
-	float fr = smoothstep(reach_f, reach_f * 0.35, edge) * frost * (0.55 + 0.45 * fn) * (1.0 - cover);
+	float fr = 0.0;
+	if (edge < frost * (0.07 + 0.6 * corner) * 1.45) {   // the furthest it can reach
+		float fn = noise(m * 31.0) * 0.55 + noise(m * 67.0) * 0.3 + noise(m * 140.0) * 0.15;
+		float reach_f = frost * (0.07 + 0.6 * corner) * (0.55 + 0.9 * fn);
+		fr = smoothstep(reach_f, reach_f * 0.35, edge) * frost * (0.55 + 0.45 * fn) * (1.0 - cover);
+	}
 	vec3 frost_col = vec3(0.86, 0.91, 0.97);
-	float mottle = mottle_at(m);
 
 	if (!FRONT_FACING) {
 		// the cabin side: snow pressed flat on the glass with the night behind it. Flakes are bright lace, slush a grey-blue

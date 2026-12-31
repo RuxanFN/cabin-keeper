@@ -61,6 +61,7 @@ func _ready() -> void:
 		l.light_color = AMBER
 		l.omni_range = 1.6
 		l.light_energy = 0.0
+		l.visible = false   # a lamp at 0 is still worked out for every pixel in its reach, and in the car that is most of the screen (0.4 ms with the other four)
 		l.shadow_enabled = false
 		l.position = c
 		add_child(l)
@@ -118,6 +119,7 @@ func _show(on: bool) -> void:
 			m.emission_energy_multiplier = 2.6 if lit else 0.0
 	for i in _lights.size():
 		_lights[i].light_energy = 0.55 if on and (1 if CORNERS[i].x > 0.0 else -1) == signal_dir else 0.0
+		_lights[i].visible = _lights[i].light_energy > 0.0
 
 
 func _process(dt: float) -> void:

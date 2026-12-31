@@ -64,10 +64,7 @@ func _ready() -> void:
 	c.label = func(): return "E: cold plunge" if float(GameState.n.get("saunaHot", 0.0)) > 0.0 and not _in else ""
 	c.used.connect(func(_p): cold_plunge())
 	add_child(c)
-	_fade = ColorRect.new()
-	_fade.color = Color(0.03, 0.03, 0.05, 0.0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade = Veil.new(Color(0.03, 0.03, 0.05, 0.0))
 	var layer := CanvasLayer.new()
 	layer.layer = 40
 	layer.add_child(_fade)

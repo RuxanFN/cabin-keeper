@@ -180,6 +180,10 @@ func glow(dusk: float) -> void:
 
 # ---------------------------------------------------------------- running
 
+func far_from(eye: Vector3) -> float:   ## Paced
+	return SkiLine.near(eye.x, eye.z)
+
+
 func _physics_process(dt: float) -> void:
 	if rider and (not is_instance_valid(rider) or not rider.seated):   # something else stood you up
 		_off()

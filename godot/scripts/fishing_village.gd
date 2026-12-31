@@ -206,6 +206,10 @@ func open() -> void:
 		e.add_child(ChimneySmoke.make_puffs(5.0, 3.5, 0.5, 0.7))   # a texture: on the main thread
 
 
+func far_from(eye: Vector3) -> float:   ## Paced
+	return (to_local(eye) - LakeSink.road_valley()).length()
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	var h := NightClock.sky_hour()

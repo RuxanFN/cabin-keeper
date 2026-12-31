@@ -200,7 +200,7 @@ static func rim(ci: CanvasItem, at: Vector2, s: String, size: int, tp: float, wi
 ## Everything put under the group this adds to `parent` gets a thin dark edge and a soft shade behind it (shaders/hud_rim.gdshader).
 ## `margin`: screen pixels past the blocks' own rects that still show; what is drawn further out is cut off.
 static func rimmed(parent: Node, margin := 48.0) -> CanvasGroup:
-	var g := CanvasGroup.new()
+	var g := Rim.new()
 	g.fit_margin = margin
 	g.clear_margin = margin
 	g.use_mipmaps = true
@@ -209,6 +209,11 @@ static func rimmed(parent: Node, margin := 48.0) -> CanvasGroup:
 	g.material = m
 	parent.add_child(g)
 	return g
+
+
+class Rim extends CanvasGroup:
+	func _process(_dt: float) -> void:   # with nothing shown in it, it still copied and shaded its piece of the screen
+		visible = get_children().any(func(c: Node) -> bool: return c is CanvasItem and c.visible)
 
 
 # --- drawing by hand, in art pixels -----------------------------------------------------------------

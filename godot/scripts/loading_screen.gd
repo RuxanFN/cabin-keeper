@@ -394,6 +394,7 @@ func _leave(packed: PackedScene) -> void:
 		await tune.batch(budget(12000))
 	if world and world.car and world.player:
 		await world.car.warm(world.player)
+		await ShaderWarm.run(_next, self)
 	while Time.get_ticks_msec() - _came < MIN_SHOW * 1000.0:
 		await get_tree().process_frame
 	_goal = 1.0

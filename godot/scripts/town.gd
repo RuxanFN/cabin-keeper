@@ -67,6 +67,13 @@ func _dress() -> void:
 	for room in find_children("Inside", "Node3D", true, false):   # the shops' rooms, behind walls that cast already
 		for g: GeometryInstance3D in room.find_children("*", "GeometryInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for g: GeometryInstance3D in get_node("Ground").find_children("*", "GeometryInstance3D", true, false):   # every curb stone and paving slab, a hand high: a million triangles in the
+		for flat in ["Curb", "Sidewalk", "RoadNetwork", "Dash"]:   # sun's shadow maps for a shade nobody can see
+			if String(g.name).begins_with(flat):
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for g: GeometryInstance3D in get_node("Street/Road").find_children("*", "GeometryInstance3D", true, false):   # and Main Street's own, all but its drifts
+		if not String(g.name).begins_with("WalkDrift"):
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	RoadLook.dress(self, true)
 	_uplights(get_node("Welcome"))
 	var lots := TownLots.fill(self, layout)   # before _houses: it stands theirs too
@@ -231,11 +238,14 @@ func _maples(parent: Node3D) -> void:
 		cs.shape = cyl
 		cs.position = xf.origin + Vector3.UP * 1.5
 		body.add_child(cs)
+	var meshes := {}
 	for kind in by_kind:
 		var mi := src.find_child(kind[0] + "Mesh", true, false) as MeshInstance3D
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mi.mesh
+		if not meshes.has(kind[0]):
+			meshes[kind[0]] = Pines.one_wood(mi.mesh)
+		mm.mesh = meshes[kind[0]]
 		mm.instance_count = by_kind[kind].size()
 		for i in by_kind[kind].size():
 			mm.set_instance_transform(i, by_kind[kind][i] * mi.transform)

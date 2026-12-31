@@ -271,8 +271,17 @@ func _place() -> void:
 	_slip.size = sz * k
 	_over.position = _slip.position
 	bottom = _slip.global_position.y + _slip.size.y
-	_slip.queue_redraw()
-	_over.queue_redraw()
+	var looks := [_v, _done.duplicate(), _at, _f, _in, k, sz, PixelUi.px()]
+	if looks != _looked:   # the words again only if something in them has changed
+		_looked = looks
+		_slip.queue_redraw()
+	if int(_t * 30.0) != _beat or _st >= 0.0:   # Biscuit's pictures change 9 times a second at most
+		_beat = int(_t * 30.0)
+		_over.queue_redraw()
+
+
+var _looked := []
+var _beat := -1
 
 
 func _pic(name: String) -> Texture2D:

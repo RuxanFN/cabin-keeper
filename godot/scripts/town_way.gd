@@ -26,6 +26,7 @@ var _lights: Array[OmniLight3D] = []
 var _seat_light: OmniLight3D       ## the pit's own glow, on its pot, stones and log seats only
 var _embers: Array[ShaderMaterial] = []
 var _fire_light: OmniLight3D
+const FIRE_SHADOW := 45.0   ## m: farther off, what stands round the fire is a few pixels wide; from Main Street the woods round it were 2 million triangles in its shadow map
 var _hour := -1.0
 var _dusk := 0.0
 var _t := 0.0
@@ -102,7 +103,7 @@ func _put(scene: PackedScene, xf: Transform3D, late: float) -> Node3D:
 	for e in m.find_children("Fire_*", "Node3D", true, false):
 		_fire_light = _light(e, Vector3(0, 1.0, 0), 0.0, 12.0)
 		_fire_light.light_cull_mask &= ~Fire.FIREBOX_LAYER   # it hangs just over its own pot, flames and smoke, which burned out white...
-		_fire_light.shadow_caster_mask &= ~Fire.FIREBOX_LAYER   # ...and laid a black ring of shadow round the pit
+		_fire_light.shadow_caster_mask &= ~(Fire.FIREBOX_LAYER | Fire.SNOW_LAYER)   # ...and laid a black ring of shadow round the pit. The ground is lit from above and shades nothing here: the valley's floor was 3 million triangles, six ways round
 		_seat_light = _light(e, Vector3(0, 0.75, 0), 0.0, 4.0)
 		_seat_light.light_cull_mask = Fire.FIREBOX_LAYER
 		_seat_light.shadow_enabled = false
@@ -174,7 +175,9 @@ func _process(dt: float) -> void:
 	if _fire_light:
 		_fire_light.light_energy = lerpf(2.0, 5.0, _dusk) * f
 		var cam := get_viewport().get_camera_3d()   # faded out by then (distance_fade_shadow), its shadow map was drawn all the same: 180 draw calls from Main Street
-		_fire_light.shadow_enabled = cam != null and cam.global_position.distance_to(_fire_light.global_position) < _fire_light.distance_fade_shadow + _fire_light.distance_fade_length
+		_fire_light.shadow_enabled = cam != null and cam.global_position.distance_to(_fire_light.global_position) < FIRE_SHADOW
+		if _fire_light.shadow_enabled:
+			_fire_light.shadow_opacity = smoothstep(FIRE_SHADOW, FIRE_SHADOW * 0.7, cam.global_position.distance_to(_fire_light.global_position))
 		_seat_light.light_energy = lerpf(0.3, 0.9, _dusk) * f
 
 

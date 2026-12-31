@@ -85,7 +85,7 @@ var window: CarWindow          ## the driver's, wound down with G (car_window.gd
 var climb: CarClimb            ## ... and how that goes (car_climb.gd)
 var lights_on := false
 var _shade_in := false         ## seen from inside: it shades its own cabin
-var _casts := false            ## its meshes throw shadows now
+var _casts := 0                ## its meshes throw shadows now: 1 all of them, 2 those seen from the seat
 var _bulk: MeshInstance3D      ## the shadow of BULK
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
 var _engine: EngineSynth          ## the engine and the wind: rev loops blended by rpm (engine_synth.gd)
@@ -449,8 +449,11 @@ func _shade_cabin(on: bool) -> void:
 	_shadow_step()
 
 
+const BULK_OFF := 0.012   ## m the car's shadow may be off by
 const BULK := ["Body", "Cabin", "Chassis", "Lining"]   ## never move and never come off: one shadow between them, not 81 (one a surface, twice a frame)
 const SLIGHT := ["Brush", "Shock", "Spring", "Knuckle", "TieRod", "Shaft", "Speed", "Fuel", "Cassette", "Freshener", "TurnStalk", "HeadLens", "HeadRing", "TailLens", "GateClip", "WinSeal"]   ## small, or under it: inside its shadow anyway
+## From the seat these throw no shadow you could see: each surface of them was drawn again in both the moon's maps, 60 draws.
+const OUTSIDE := ["Axle", "Wheel", "Spare", "Bumper", "GateMesh", "TailLamp", "LampL", "LampR", "Grille", "HoodPanel", "Handle", "QuarterPost", "DoorLCard", "DoorRCard", "DoorLTrim", "DoorRTrim"]
 const UNDER := ["Axle", "Knuckle", "Shaft", "Shock", "Spring", "TieRod", "Chassis"]   ## the driver can't see them (CarCockpit)
 
 
@@ -474,6 +477,14 @@ func _make_bulk() -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = at
+	var weld := SurfaceTool.new()
+	weld.create_from_arrays(arrays)
+	weld.index()
+	arrays = weld.commit_to_arrays()
+	var lods := TripoSkin.lods_of(arrays)
+	for off: float in lods:   # a shadow map's dot is about as wide: whole, it was 353,000 triangles in every split
+		if off <= BULK_OFF and lods[off].size() < arrays[Mesh.ARRAY_INDEX].size():
+			arrays[Mesh.ARRAY_INDEX] = lods[off]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_bulk = MeshInstance3D.new()
@@ -488,14 +499,15 @@ func _make_bulk() -> void:
 ## While the sun is up the car throws a shadow. By night only from inside: the low moon stretched it into a black trail behind the car.
 func _shadow_step() -> void:
 	var on := _shade_in or NightSky.sun_now.y > 0.04
-	if on == _casts:
+	var now := 2 if _shade_in else 1 if on else 0
+	if now == _casts:
 		return
-	_casts = on
+	_casts = now
 	_bulk.visible = on
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name) in BULK or _named(mi, SLIGHT):
 			continue
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on and not (_shade_in and _named(mi, OUTSIDE)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -531,6 +543,7 @@ func _tail_glow() -> void:
 		m.emission = Color(1, 0.15, 0.1)
 		m.emission_energy_multiplier = e
 	$TailGlow.light_energy = 0.6 if braking else 0.0   # only the brake lights throw a glow on the snow
+	$TailGlow.visible = braking
 
 
 func _set_engine(f: float) -> void:

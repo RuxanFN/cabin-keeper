@@ -49,6 +49,10 @@ func _drop() -> void:
 	_built = false
 
 
+func far_from(eye: Vector3) -> float:   ## Paced
+	return eye.distance_to(place.global_position) if is_instance_valid(place) and place.is_inside_tree() else INF
+
+
 func _process(dt: float) -> void:
 	var p := Fair.player(self)
 	if p == null or not Guest.warmed:   # the town's crowd first: they share its bodies
@@ -93,6 +97,8 @@ func crowd(dt: float, at: Vector3) -> void:
 	var them := all()
 	for i in them.size():
 		if them[i].get("rig") == null and _want(them[i]):
+			if not Paced.turn(0.0):
+				break
 			var g: Guest = _made[i] if i < _made.size() else null
 			if g:
 				_made[i] = null

@@ -283,6 +283,9 @@ func _read_note(_p) -> void:
 
 # ---------------------------------------------------------------- the loop
 
+var _due := 0.0
+var _mark_at = null   ## a place, or what says it: whoever it points at may be walking
+
 func _process(dt: float) -> void:
 	_t += dt
 	if _hold >= 0.0:
@@ -290,12 +293,19 @@ func _process(dt: float) -> void:
 		if _hold < 0.0:
 			_hold = -2.0
 			skip_all()
-	view = null
-	marker.visible = false
-	var main := _update_first_night() or _update_story() or _update_ice() or _update_wish()
-	main_left = main and view != null and not list.all(row_done)
-	if not main:
-		_update_lessons()
+	_due -= dt
+	if Paced.spare and (_due <= 0.0 or Paced.headless()):   # what to show: ten times a second; where it is on the screen, below, on every frame
+		_due = 0.1
+		view = null
+		marker.visible = false
+		var main := _update_first_night() or _update_story() or _update_ice() or _update_wish()
+		main_left = main and view != null and not list.all(row_done)
+		if not main:
+			_update_lessons()
+	elif marker.visible and _mark_at != null:
+		var at = _call(_mark_at)
+		if at != null:
+			marker.position = at
 	helper.show_view(view, marker, get_viewport().get_camera_3d(), dt, not _visible())
 
 
@@ -324,6 +334,7 @@ func _show(key: String, title: String, rows: Array, cat := true) -> void:
 		if cat and helper.showing(key):
 			helper.say(view.say)
 	var at = _call(R.at)
+	_mark_at = R.at
 	if at != null:
 		marker.visible = true
 		marker.position = at

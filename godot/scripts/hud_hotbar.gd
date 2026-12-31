@@ -53,7 +53,16 @@ static func describe(k: String) -> Array:
 	return [icon, count, Hands.item_name(k)]
 
 
+var _idle := 0.0   ## s until it looks again, while nothing on it moves
+var _gone := 0.0
+
 func _process(dt: float) -> void:
+	_idle -= dt
+	_gone += dt
+	if _idle > 0.0:
+		return
+	dt = _gone
+	_gone = 0.0
 	var player := get_tree().get_first_node_in_group("player")
 	var hands: Hands = player.hands if player and "hands" in player else null
 	if hands == null:
@@ -75,6 +84,7 @@ func _process(dt: float) -> void:
 	for it in _items:
 		it.lift = move_toward(it.lift, 4.0 if it.sel else 0.0, dt * 30.0)
 		now += "|%d" % roundi(it.lift)
+	_idle = 0.05 if now == _drawn else 0.0
 	if now != _drawn:
 		_drawn = now
 		queue_redraw()

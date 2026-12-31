@@ -85,6 +85,7 @@ const NARROW := ["RiverBank*", "WalkDrift*", "Look_cutdrift*", "Road_*_mesh"]
 const LAYER := Vector2i(1 << 16, 0)
 const BANKS := Vector2i(0, 1 << 16)   ## and the rivers' banks in theirs: the village's cliff tops hang out over them, and the highest would win
 const BANK_CELL := 0.125        ## the spacing of theirs, as fine as they are modelled: a ring of their own lies on it (snow.gdshader `bank`)
+const BATCH := 400000   ## corners of triangles the worker takes at once
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
@@ -106,13 +107,14 @@ var _win_h: Image
 var _win_c: Image
 var _win_h_tex: ImageTexture
 var _win_c_tex: ImageTexture
-var _win_dirty := false
+var _up_now := 0    ## pictures to send this frame, the window having moved: 1 heights, 2 colours, 4 banks
+var _up_soon := 0   ## to send one a frame: all three together were 1.8 ms
 var bank_at := Vector2i(1 << 20, 1 << 20)   ## the banks' own window, WIN x WIN of their tiles
 var _bank_h: Image
 var _bank_tex: ImageTexture
 var _bank_tiles: Array[MeshInstance3D] = []   ## the banks' ring
 var _bank_near := false         ## any bank in its window
-var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
+var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 3 a cell (snow top, its colour, blocker top)
 var rush := false              ## the loading screen is up (world.gd settled): read meshes for up to 12 ms a frame
 var hold := false   ## no reading meshes back just now (world.gd settled)
 var _gather: Array = []         ## [Node3D, surface, linear colour, blocker, Mesh, narrow] still to read
@@ -276,7 +278,8 @@ func _lay_fields(us: int) -> void:
 		_field_tile(key)
 		if tiles.has(key) and not had:
 			_blit(key)
-	_win_dirty = _win_dirty or _lay.is_empty()
+	if _lay.is_empty():
+		_up_soon |= 3
 
 
 ## The fields' snow top at (x, z), bilinear, the highest of them; NAN where none has snow.
@@ -325,7 +328,7 @@ func _field_ahead() -> bool:
 ## A tile of nothing but the fields' snow: [height image, colour image, any snow at all]
 func _blank_tile(key: Vector2i) -> Array:
 	var r := PackedFloat32Array()
-	r.resize(GT * GT * 5)
+	r.resize(GT * GT * 3)
 	r.fill(-INF)
 	return _finish(r, key.x * GT, key.y * GT)
 
@@ -372,23 +375,38 @@ func _have_read(out: Array, reading: Array) -> void:
 		if not is_instance_valid(g[0]) or not (g[0] as Node3D).is_inside_tree():
 			continue
 		var idx: PackedInt32Array = out[i][Mesh.ARRAY_INDEX] if out[i][Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		_jobs.append({"v": out[i][Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": BANKS if String(g[0].name).begins_with("RiverBank") else LAYER if g[5] else Vector2i.ZERO, "eye": _eye()})
+		_jobs.append({"v": out[i][Mesh.ARRAY_VERTEX], "idx": idx, "xf": (g[0] as Node3D).global_transform, "col": g[2], "blk": g[3], "layer": BANKS if String(g[0].name).begins_with("RiverBank") else LAYER if g[5] else Vector2i.ZERO})
 	_gather = reading.slice(out.size()) + _gather
 	_reading = []
 
 
-func _eye() -> Vector3:
-	var cam := get_viewport().get_camera_3d()
-	return cam.global_position if cam else Vector3.ZERO
-
-
 func _start() -> void:
-	_task = Job.start(_run.bind(_jobs.pop_front()))
+	var some := []
+	var n := 0
+	while not _jobs.is_empty() and n < BATCH:
+		var j: Dictionary = _jobs.pop_front()
+		some.append(j)
+		n += maxi(j.idx.size(), j.v.size())
+	_task = Job.start(_run.bind(some))
 
 
-## The worker: one surface into the raw tiles it touches (nearest the camera first), then those tiles finished as images.
+## The worker: some surfaces into the raw tiles they touch, then each of those tiles finished as images, once: most surfaces share theirs with
+## others, and finishing them after every one was two thirds of the work. It costs the main thread 1.5 ms a frame while it goes on.
 ## Only this touches `_raw`, and only one runs at a time; the main thread takes `_out` once the task is done.
-func _run(job: Dictionary) -> void:
+func _run(jobs: Array) -> void:
+	var touched := {}
+	for job: Dictionary in jobs:
+		_lay_surface(job, touched)
+	var out := {}
+	for key: Vector2i in touched:
+		var at: Vector2i = touched[key]
+		var t := _finish(_raw[key], at.x * GT, at.y * GT, key == at)
+		out[key] = [t[0], t[1]]
+	_out = out
+
+
+## One surface into the raw tiles; `touched` gets each tile's key -> its place.
+func _lay_surface(job: Dictionary, touched: Dictionary) -> void:
 	var v: PackedVector3Array = job.v
 	var idx: PackedInt32Array = job.idx
 	var xf: Transform3D = job.xf
@@ -412,30 +430,29 @@ func _run(job: Dictionary) -> void:
 				if not buckets.has(key):
 					buckets[key] = []
 				buckets[key].append(t)
-	var eye := Vector2(job.eye.x, job.eye.z)
-	var keys := buckets.keys()
-	keys.sort_custom(func(p, q): return eye.distance_squared_to((Vector2(p) + Vector2(0.5, 0.5)) * span) < eye.distance_squared_to((Vector2(q) + Vector2(0.5, 0.5)) * span))
-	var out := {}
-	for at: Vector2i in keys:
+	var rgb := float(_byte(col.r) | _byte(col.g) << 8 | _byte(col.b) << 16)   # 24 bits: a float holds them exactly
+	for at: Vector2i in buckets:
 		var key: Vector2i = at + job.layer
 		var r: PackedFloat32Array = _raw.get(key, PackedFloat32Array())
 		_raw.erase(key)   # so `r` holds the only reference and is written in place, not copied
 		if r.is_empty():
-			r.resize(GT * GT * 5)
+			r.resize(GT * GT * 3)
 			r.fill(-INF)
 		var ox := at.x * GT
 		var oz := at.y * GT
 		for t: int in buckets[at]:
-			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, col, cell)
+			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, rgb, cell)
 		_raw[key] = r
-		var t := _finish(r, ox, oz, job.layer == Vector2i.ZERO)
-		out[key] = [t[0], t[1]]
-	_out = out
+		touched[key] = at
+
+
+static func _byte(v: float) -> int:
+	return clampi(roundi(v * 255.0), 0, 255)
 
 
 ## One triangle into tile `r` (first cell ox, oz): the height at every cell centre it covers (2D barycentric); the highest
 ## snow wins, with its colour, and the highest blocker is kept apart.
-func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c: Vector3, blk: bool, col: Color, cell: float) -> void:
+func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c: Vector3, blk: bool, rgb: float, cell: float) -> void:
 	var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
 	if absf(den) < 1e-9:
 		return
@@ -443,25 +460,27 @@ func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c:
 	var i1 := mini(ceili(maxf(a.x, maxf(b.x, c.x)) / cell - 0.5), ox + GT - 1)
 	var j0 := maxi(floori(minf(a.z, minf(b.z, c.z)) / cell - 0.5), oz)
 	var j1 := mini(ceili(maxf(a.z, maxf(b.z, c.z)) / cell - 0.5), oz + GT - 1)
+	var ax := (b.z - c.z) / den
+	var az := (c.x - b.x) / den
+	var bx := (c.z - a.z) / den
+	var bz := (a.x - c.x) / den
 	for j in range(j0, j1 + 1):
-		var pz := (j + 0.5) * cell
+		var dz := (j + 0.5) * cell - c.z
 		for i in range(i0, i1 + 1):
-			var px := (i + 0.5) * cell
-			var w1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
-			var w2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
+			var dx := (i + 0.5) * cell - c.x
+			var w1 := ax * dx + az * dz
+			var w2 := bx * dx + bz * dz
 			var w3 := 1.0 - w1 - w2
 			if w1 < -1e-4 or w2 < -1e-4 or w3 < -1e-4:
 				continue
 			var h := w1 * a.y + w2 * b.y + w3 * c.y
-			var o := ((j - oz) * GT + i - ox) * 5
+			var o := ((j - oz) * GT + i - ox) * 3
 			if blk:
-				if h > r[o + 4]:
-					r[o + 4] = h
+				if h > r[o + 2]:
+					r[o + 2] = h
 			elif h > r[o]:
 				r[o] = h
-				r[o + 1] = col.r
-				r[o + 2] = col.g
-				r[o + 3] = col.b
+				r[o + 1] = rgb
 
 
 ## A raw tile as the shaders' images: height and mask, colour and mask (no snow where a blocker lies on it). Cells no
@@ -472,27 +491,28 @@ func _finish(r: PackedFloat32Array, ox: int, oz: int, fields := true) -> Array:
 	var cb := PackedByteArray()
 	cb.resize(GT * GT * 4)
 	var any := false
+	fields = fields and _fields.any(func(f): return ox * CELL < f.o.x + (f.nx - 1) * f.s and (ox + GT) * CELL > f.o.x and oz * CELL < f.o.y + (f.nz - 1) * f.s and (oz + GT) * CELL > f.o.y)
 	for k in GT * GT:
-		var h := r[k * 5]
-		var bt := r[k * 5 + 4]
-		var col := Color(r[k * 5 + 1], r[k * 5 + 2], r[k * 5 + 3])
+		var h := r[k * 3]
+		if h == -INF and not fields:
+			continue
+		var bt := r[k * 3 + 2]
+		var rgb := int(r[k * 3 + 1]) if h != -INF else 0
 		if h == -INF:
-			if bt != -INF or not fields or _fields.is_empty():
+			if bt != -INF:
 				continue
 			var fh := _field_h((ox + k % GT + 0.5) * CELL, (oz + k / GT + 0.5) * CELL)
 			if is_nan(fh.x):
 				continue
 			h = fh.x
-			col = _fields[int(fh.y)].col
+			var col: Color = _fields[int(fh.y)].col
+			rgb = _byte(col.r) | _byte(col.g) << 8 | _byte(col.b) << 16
 		if bt > h + BLOCK_BELOW and bt < h + BLOCK_ABOVE:
 			continue
 		any = true
 		hm[k * 2] = h
 		hm[k * 2 + 1] = 1.0
-		cb[k * 4] = clampi(roundi(col.r * 255.0), 0, 255)
-		cb[k * 4 + 1] = clampi(roundi(col.g * 255.0), 0, 255)
-		cb[k * 4 + 2] = clampi(roundi(col.b * 255.0), 0, 255)
-		cb[k * 4 + 3] = 255
+		cb.encode_u32(k * 4, rgb | 0xff000000)
 	return [Image.create_from_data(GT, GT, false, Image.FORMAT_RGF, hm.to_byte_array()),
 		Image.create_from_data(GT, GT, false, Image.FORMAT_RGBA8, cb), any]
 
@@ -505,7 +525,7 @@ func _take() -> void:
 		var d := key - win_at
 		if d.x >= 0 and d.y >= 0 and d.x < WIN and d.y < WIN:
 			_blit(key)
-			_win_dirty = true
+			_up_soon |= 3
 		d = key - BANKS - bank_at
 		if d.x >= 0 and d.y >= 0 and d.x < WIN and d.y < WIN:
 			_compose_bank(bank_at)
@@ -530,7 +550,7 @@ func _compose(first: Vector2i) -> void:
 			_field_tile(first + Vector2i(dx, dz))
 			if tiles.has(first + Vector2i(dx, dz)):
 				_blit(first + Vector2i(dx, dz))
-	_win_dirty = true
+	_up_now |= 3
 	var size := WIN * GT * CELL
 	RenderingServer.global_shader_parameter_set("snow_ground_info", Vector4(first.x * GT * CELL, first.y * GT * CELL, 1.0 / size, 1.0 / size))
 
@@ -546,7 +566,7 @@ func _compose_bank(first: Vector2i) -> void:
 			if t != null:
 				_bank_h.blit_rect(t[0], Rect2i(0, 0, GT, GT), Vector2i(dx, dz) * GT)
 				_bank_near = true
-	_win_dirty = true
+	_up_now |= 4
 	var size := WIN * GT * BANK_CELL
 	RenderingServer.global_shader_parameter_set("snow_bank_info", Vector4(first.x * GT * BANK_CELL, first.y * GT * BANK_CELL, 1.0 / size, 1.0 / size))
 
@@ -576,11 +596,17 @@ func _upload() -> void:
 	# shortcut: headless runs (the checks) never upload the window: nothing draws it there, and Godot 4.7.2's dummy renderer
 	# corrupts its texture RIDs on ImageTexture.update (pond.gd shows the errors too) until a later update crashed the drive
 	# check. Upload there too once the dummy renderer is fixed.
-	if _win_dirty and DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() == "headless":
+		return
+	var now := _up_now if _up_now > 0 else _up_soon & -_up_soon   # the lowest of them
+	if now & 1:
 		_win_h_tex.update(_win_h.duplicate())   # a copy: the render thread reads it while this one is painted on
+	if now & 2:
 		_win_c_tex.update(_win_c.duplicate())
+	if now & 4:
 		_bank_tex.update(_bank_h.duplicate())
-		_win_dirty = false
+	_up_now = 0
+	_up_soon &= ~now
 
 
 func _globals(centre: Vector2, live: bool) -> void:
@@ -870,7 +896,7 @@ func plough(a: Vector2, b: Vector2, depth := WADE_DRAG) -> void:
 
 
 var _dig: Array[Callable] = []   ## rows of post-holes still to be pressed in, and the boots on their floors
-const DIG_US := 1500              ## a frame
+const DIG_US := 500              ## a frame
 
 func _dig_some() -> void:
 	var t0 := Time.get_ticks_usec()

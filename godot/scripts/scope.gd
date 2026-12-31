@@ -197,6 +197,7 @@ func _star_tex() -> GradientTexture2D:
 	return t
 
 
+var _away := false
 func _process(dt: float) -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	var cam := get_viewport().get_camera_3d()
@@ -209,6 +210,10 @@ func _process(dt: float) -> void:
 		stand(player)
 		on = false
 	_k = clampf(_k + (1.0 if on else -1.0) * dt * 3.5, 0.0, 1.0)
+	if not on and _k == 0.0 and _away:   # nobody at it, and all put away: the stars need not follow you about
+		return
+	_away = not on and _k == 0.0
+	_ring.visible = _k > 0.0
 	_ring.material.set_shader_parameter("uOn", _k)
 	_ring.material.set_shader_parameter("uSize", Vector2(get_viewport().get_visible_rect().size))
 	_sky.visible = _k > 0.0   # only in the eyepiece: by eye they read as blobs in the sky

@@ -272,6 +272,10 @@ func _build_lights(rng: RandomNumberGenerator) -> void:
 	_car_next = rng.randf_range(3.0, 20.0)
 
 
+func far_from(eye: Vector3) -> float:   ## Paced: from town, and the inn is the world's middle
+	return eye.length()
+
+
 func _process(dt: float) -> void:
 	if _task >= 0 or summits.is_empty():
 		return

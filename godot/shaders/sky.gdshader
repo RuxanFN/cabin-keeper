@@ -24,6 +24,8 @@ uniform float uAurora = 0.0;   // northern lights (sky.gd aurora_tonight), 0 to 
 uniform vec4 uFallA[2];   // shooting stars (shooting_stars.gd): xyz where it starts, w how far along it is, 0 to 1
 uniform vec4 uFallB[2];   // xyz where it ends, w its brightness (0: none)
 
+uniform sampler3D cloud_noise : repeat_enable, filter_linear;
+
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
 	p *= 17.0;
@@ -92,7 +94,7 @@ vec3 aurora(vec3 v, float t) {
 }
 
 
-// Clouds, day and night. A cumulus slab 1.4 to 2.8 km up, raymarched in 28 steps, finer inside a cloud (capped at 6 km of slab, so low rays
+// Clouds, day and night. A cumulus slab 1.4 to 2.8 km up, raymarched in 20 steps, finer inside a cloud (capped at 6 km of slab, so low rays
 // never smear into streaks). Where the clouds are: wide clusters times single 2 km clouds, domain-warped so they never line
 // up, with a little extra cover overhead so looking up always finds some. The billows are carved out of that cover by a
 // warped 3-octave noise (rounded lobes, flat bases, big clouds tower), and the finest octaves fray the edges. Each step is
@@ -101,8 +103,7 @@ vec3 aurora(vec3 v, float t) {
 float vnoise3(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+	return textureLod(cloud_noise, (i + f + 0.5) / 64.0, 0.0).r;   // `hash` at the eight corners, mixed: baked (tools/bake_cloud_noise.gd), it was 0.5 ms a frame
 }
 
 const float CB = 1400.0;   // cloud base and top, m
@@ -147,7 +148,7 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 	if (v.y < 0.012 || vis <= 0.0) return vec4(0.0);
 	if (CB / v.y >= 19000.0) return vec4(0.0);   // `far`, at the end, would be 0
 	float t0 = CB / v.y, t1 = min(CT / v.y, t0 + 6000.0);
-	float dt = (t1 - t0) / 28.0;
+	float dt = (t1 - t0) / 20.0;
 	float s = t0 + dt * jit, st = dt;
 	bool inside = false;
 	float trans = 1.0;

@@ -19,7 +19,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
-  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 5 s. Then the splash's opening
+  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s. Then the splash's opening
   half second goes round (`Boot.LOOP`) while a worker loads the title, plays on to the end once (`Boot.go`) with the title built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
@@ -37,7 +37,11 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   curtain has a main thread of its own, so its picture never waits for them. Boot starts it before the splash and it ends when the
   loading screen lifts; `title.gd` starts another when the menu comes back. They talk over a local socket, one JSON object a line.
   - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain the
-    title is still built behind the Godot screen.
+    title is still built behind the Godot screen. Nothing is read before the curtain is up (or `FIRST`, 4 s): reading on every core at
+    once starved its start, and the Godot screen stood 2 s longer.
+  - The film ends on a sheet of snow, which must not stand there waiting for the title (Kevin, 2026-12-31: "a white thing"). `Boot.go`
+    never starts a round that is already past, and `splash_wait` in the settings file is how long this PC keeps the opening going round
+    after the title is loaded: each start corrects it by how late or early the title was.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while
@@ -1502,3 +1506,12 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **What it brings in:** `SkiHill.tickets()` each morning (`morning_tally.gd`: 4 to 6 coins, 6 to 8 with lamps, none after a blizzard), and on some evenings a guest with skis (`guest_tonight()`), who tips more if you earned three stars that day.
 - **Slope lamps:** 80 coins from Sverre, once. The lift then runs until midnight. Three stars after 18:00 win the trophy on the inn's mantel (`ski_trophy`). Call `_stand_lamps()` after changing `book().lamps`.
 - **Check:** `--road --check --only ski` (`SKI_PART=_people` for one part; it skis down five ways; `SKI_TRACE=1` prints speed and place each second). **Pictures and frame cost:** `-- --inn --qa-town <dir> --qa-ski` (`tools/qa_ski.gd`), and the `site_ski*` views of `qa_town.gd`.
+
+### Holding 120 fps (2026-12-31, numbers in `docs/PERF.md`)
+- **`paced.gd` (`Paced`, an autoload)** runs the scripts in its FAR and HALF lists on every second frame or less. It calls their `_process` itself, with the time that has gone by, so `set_process(false)` on them does nothing. A script with its own timer asks `Paced.turn(late)` before its heavy step, so that two do not land on one frame; `Paced.spare` says that this frame has time left. It must not name `TownLife` or any class of the world: an autoload that does pulls the whole game in at the start.
+- **`static_batch.gd`:** each building throws its shadow through one hidden mesh, `StaticShadow`: corners welded, simplified to `CAST_OFF`, made on a worker. The building itself then casts none. A piece wider than `CAST_WIDE`, or with little to save, is left alone except for its meshes over `CAST_BIG` triangles, which get one each (the same houses share theirs). Something in a building that moves, or is hidden and shown, must not be in the batch: it puts the building back when it sees that and prints "put back". `_twins` draws the same model standing in several places as one MultiMesh; they need the same material and must stay put.
+- **`town_lots.gd` `LotPanes`** draws the panes, doors and lanterns of all empty lots together. **`Pines.KINDS`** is how many kinds of pine one cluster has: each kind is a draw.
+- **`shader_warm.gd`** draws one of each mix of shader, material and mesh behind the loading screen. New things need nothing done, unless they are first made while you play.
+- **`beside.gd`** and **`ui/veil.gd`:** see their first lines. A `CanvasLayer` with nothing to show still costs a little each frame, so hide it.
+- **Clouds:** the noise is baked (`assets/cloud_noise.res`, `tools/bake_cloud_noise.gd`); they are drawn at a quarter of the size, in 20 steps.
+- **Models a script cuts up on import** (`import_blocks.gd`) are never copied between worktrees by `refresh_main.mjs`: whole ones once got into every folder, and the town drew all of its ground in every frame.

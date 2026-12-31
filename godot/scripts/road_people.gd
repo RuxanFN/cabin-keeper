@@ -384,6 +384,10 @@ func _despawn_kids() -> void:
 
 # ------------------------------------------------------------------------------------------------------------- every frame
 
+func far_from(_eye: Vector3) -> float:   ## Paced: with nobody out it only looks who is next
+	return 0.0 if hill.get("state") == "on" or events.any(func(e): return e.state not in ["idle", "gone"]) else INF
+
+
 func _process(dt: float) -> void:
 	var cam = get_tree().get_first_node_in_group("chase_cam") as Node3D   # the car coming, not the keeper on foot
 	if cam == null or road == null or not Guest.warmed:   # their bodies are the town crowd's, built with the town
@@ -394,11 +398,12 @@ func _process(dt: float) -> void:
 	if _soon.is_empty():
 		_plan()
 	Guest.make_ahead(_soon)
-	tick(minf(dt, 0.1), road.progress(at) * road.path_s[-1], at, stopped)
+	tick(minf(dt, 0.1), road.progress(at) * road.path_s[-1], at, stopped, true)
 
 
 ## One step for everyone: `car_s` is how far along the road the car is, `stopped` whether it is stopped (and driven).
-func tick(dt: float, car_s: float, car_pos: Vector3, stopped: bool) -> void:
+## `lazy`: whoever is far off or out of view moves no oftener than their body is posed, as in town.
+func tick(dt: float, car_s: float, car_pos: Vector3, stopped: bool, lazy := false) -> void:
 	_car_pos = car_pos
 	for e in events:
 		if e.frozen or e.state == "gone":
@@ -420,7 +425,10 @@ func tick(dt: float, car_s: float, car_pos: Vector3, stopped: bool) -> void:
 				_say(e.name, "Out skiing" if e.kind == "skier" else "Walking %s" % e.dog_name, e.line)
 		elif not near and e.state == "chat":
 			e.state = "go"
-		_tick_person(e, dt)
+		e["since"] = e.get("since", 0.0) + dt
+		if not lazy or e.since >= TripoSkin.rest(e.rig.root):
+			_tick_person(e, e.since)
+			e.since = 0.0
 	if hill.is_empty() or hill.get("frozen", false):
 		return
 	var dh: float = hill.s - car_s
@@ -440,7 +448,10 @@ func tick(dt: float, car_s: float, car_pos: Vector3, stopped: bool) -> void:
 		_say(best.name, "Sledding", hill.line)
 	hill["wave"] = near_hill
 	for k in hill.kids:
-		_tick_kid(k, dt)
+		k["since"] = k.get("since", 0.0) + dt
+		if not lazy or k.since >= TripoSkin.rest(k.rig.root):
+			_tick_kid(k, k.since)
+			k.since = 0.0
 
 
 func _flat(d: Vector3) -> float:

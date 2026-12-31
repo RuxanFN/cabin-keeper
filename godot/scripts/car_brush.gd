@@ -62,6 +62,9 @@ func _ready() -> void:
 			_snow_mats.append(m)
 	_model_brush = model.find_child("SnowBrush")
 	if _model_brush:
+		var one := StaticBatch.new()   # 33 little meshes, drawn as one a material
+		add_child(one)
+		_join.call_deferred(one)
 		var u := Usable.new()
 		u.radius = 3.4
 		u.priority = 1
@@ -70,6 +73,18 @@ func _ready() -> void:
 		car.add_child.call_deferred(u)   # this is a plain Node: under it the prompt would sit at the world's origin
 		u.cover(car, AABB(Vector3(-0.28, 0.88, 2.17), Vector3(0.62, 0.28, 0.17)), _model_brush)
 	Hands.carried["brush"] = {"has": func(): return GameState.n.get("brush", false) == true, "build": _build_held, "name": "Snow brush"}
+
+
+## The brush as one, for good: nothing in it changes, and its 33 hidden pieces still moved with the car on every frame.
+func _join(one: StaticBatch) -> void:
+	await one.merge([_model_brush], 2000)
+	if one.pieces.has(_model_brush):
+		for p in one.pieces[_model_brush].parts:
+			if String(p[0].name).begins_with("BrushTuft"):
+				p[0].queue_free()
+			else:   # the grip and the head: a hand finds its hold by them
+				(p[0] as MeshInstance3D).visible = false
+	one.queue_free()
 
 
 func _label() -> String:

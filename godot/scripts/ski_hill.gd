@@ -781,6 +781,10 @@ func _board(from_top: bool) -> void:
 
 # ---------------------------------------------------------------- every tick
 
+func far_from(eye: Vector3) -> float:   ## Paced
+	return SkiLine.near(eye.x, eye.z)
+
+
 func _physics_process(dt: float) -> void:
 	if not is_same(_shown, book()):   # a new winter from the ending (night_flow.gd) starts another game around us
 		reset()

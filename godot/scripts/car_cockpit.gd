@@ -188,6 +188,7 @@ func _mirror() -> void:
 	_mirror_cam.fov = MIRROR_FOV
 	_mirror_cam.near = 2.4   # starts past the rear glass and the bed: the snowy pane filled it
 	_mirror_cam.far = 120.0
+	_mirror_vp.positional_shadow_atlas_size = 0   # every lamp's shadow map was drawn over again for it: 3 ms on each frame it took a picture
 	_mirror_vp.mesh_lod_threshold = 4.0   # 80 pixels tall: nobody can tell a far pine from a near one
 	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER & ~SUN_LAYER | TWIN_LAYER
 	_mirror_vp.add_child(_mirror_cam)
@@ -226,7 +227,7 @@ func _aim_mirror(dt: float) -> void:
 		_mirror_t = 0.0
 		return
 	_mirror_t -= dt
-	if _mirror_t > 0.0:
+	if _mirror_t > 0.0 or not Paced.spare:   # a second look at the world: on a frame with time for it
 		return
 	_mirror_t = maxf(_mirror_t + 1.0 / MIRROR_HZ, 0.0)
 	if _mirror_cam.environment == null:
@@ -514,9 +515,11 @@ func _process(dt: float) -> void:
 	for m in _mats.get("CarGlass", []):   # smoky from outside; from the seat that much made the side windows an hour later than the windscreen
 		m.albedo_color.a = GLASS_IN if cam.current else GLASS_OUT
 	_lamp.light_energy = 0.15 * _glow
+	_lamp.visible = _glow > 0.001
 	for m in _mats.get("DomeLens", []):
 		m.emission_energy_multiplier = 2.0 * dome
 	_dome_lamp.light_energy = 0.5 * dome
+	_dome_lamp.visible = dome > 0.001
 	var day := smoothstep(-0.12, 0.3, NightSky.sun_direction(NightClock.sky_hour()).y)
 	_day.light_color = NightSky.snow_light.lerp(Color(1, 0.86, 0.68), 0.55 * day)   # warmed by the leather and the wood it bounces off
 	_day.light_energy = lerpf(DAY_FILL.x, DAY_FILL.y, day)

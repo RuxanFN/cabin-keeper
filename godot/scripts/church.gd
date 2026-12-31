@@ -29,6 +29,7 @@ func _ready() -> void:
 	super()
 	_pivot = $Model.find_child("BellPivot", true, false) as Node3D
 	_rest = _pivot.transform.basis
+	_pivot.set_meta("moves", true)   # it swings: StaticBatch leaves it out
 	_voice = AudioStreamPlayer3D.new()
 	_voice.stream = BELL
 	_voice.bus = "SFX"

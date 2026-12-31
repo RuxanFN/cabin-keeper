@@ -54,10 +54,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # posed every frame
 	var l := CanvasLayer.new()
 	l.layer = 49
-	_dark = ColorRect.new()
-	_dark.color = Color(0.03, 0.03, 0.06, 0.0)
-	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dark = Veil.new(Color(0.03, 0.03, 0.06, 0.0))
 	l.add_child(_dark)
 	add_child(l)
 

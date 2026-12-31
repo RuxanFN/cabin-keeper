@@ -106,6 +106,8 @@ func _process(dt: float) -> void:
 	_acc = 0.0
 	var tgt := target()
 	_next = (_next + 1) % panes.size()
+	var cam := get_viewport().get_camera_3d()
+	var far := cam != null and cam.global_position.distance_squared_to(global_position) > 60.0 * 60.0
 	for F in [panes[_next]]:
 		var changed: bool = F.dirty
 		for i in F.f.size():
@@ -118,7 +120,9 @@ func _process(dt: float) -> void:
 			if absf(nf - cur) > 0.002:
 				F.f[i] = nf
 				changed = true
-		if changed:
+		if changed and far:   # nobody sees it from town: drawn on the way back
+			F.dirty = true
+		elif changed:
 			_draw(F)
 	if _next == 0:
 		n["frontFrosted"] = float(panes[0].level) > 0.45

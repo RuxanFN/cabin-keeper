@@ -71,6 +71,7 @@ var _worst_at := ""
 var _top := 0.0
 var _last_us := 0
 var _scene: Node
+var _ask := 0.0   ## s until it looks again how far along you are
 var _done := false
 var _parked_at := Vector3.ZERO   ## where _park_at_end left the car
 var _drive_from := 0.0
@@ -94,7 +95,7 @@ func _ready() -> void:
 	if "--loading-art" in args or "--loading-art-test" in args:   # tools/loading_art.gd: the loading screen's picture of the valley
 		add_child(load("res://tools/loading_art.gd").new())
 	if "--hitch-log" in args or "--hitch-bisect" in args or "--hitch-ab" in args:   # tools/hitch_log.gd: every slow frame on the drive, in real time; what each script costs in town
-		add_child(load("res://tools/hitch_log.gd").new())
+		add_child(load("res://tools/gpu_ab.gd" if OS.has_environment("QA_GPU_AB") else "res://tools/hitch_log.gd").new())
 	if "--road" in args:   # the road is needed right away: the car starts on it
 		_add_zone(ROAD, (load(ROAD) as PackedScene).instantiate())
 		var a: Vector3 = road.tangent(road.path_s[0] + 9.0)
@@ -236,7 +237,8 @@ func _feed() -> void:
 			while not _town_in.get_node("Life").homes.built:   # it colours the houses first, or their merged pieces go straight back
 				await get_tree().process_frame
 			await b.start_town(_town_in, LoadingScreen.budget(12000) if LoadingScreen.covering else 4000)
-		_town_in.add_child(TownInsides.new())
+		PerfTune.fade_lamps(_town_in, 60.0)   # it came after PerfTune had been round: 263 lamps lit the whole town at once, 0.5 ms for the ones past 90 m
+		_town_in.add_child(TownInsides.new(road))
 		for c in _town_in.get_children():
 			if c.process_mode != Node.PROCESS_MODE_DISABLED:
 				_asleep.append([c, c.process_mode])
@@ -447,7 +449,9 @@ func _process(_dt: float) -> void:
 		_prefetched = true
 		_stream(TOWN)
 	elif road:   # ...it shows past about half the road and hides back by the inn
-		if _resident:
+		_ask -= _dt
+		if _resident and _ask <= 0.0:   # it goes through the whole road twice, 0.1 to 0.25 ms
+			_ask = 0.2
 			var f := _along()
 			if town == null and f > TOWN_DROP:   # on the way there: its people built before they are wanted (12 ms each), its own scripts still being off
 				Guest.make_ahead(_resident.get_node("Life")._looks)

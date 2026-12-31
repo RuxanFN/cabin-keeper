@@ -720,6 +720,18 @@ func _pipe_shown(on: bool) -> void:
 				mi.set_surface_override_material(si, guest.face_mat)
 
 
+## The simpler versions of a surface for further off, as the import makes them: a mesh put together again in script has none, and everybody in
+## town was drawn with all their 20,000 to 60,000 triangles at any distance, in every shadow map too.
+static func lods_of(arr: Array) -> Dictionary:
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.generate_lods(60.0, 25.0, [])
+	var out := {}
+	for i in im.get_surface_lod_count(0):
+		out[im.get_surface_lod_size(0, i)] = im.get_surface_lod_indices(0, i)
+	return out
+
+
 static var _smoothed := {}   ## each mesh already smoothed and cut -> whether it has a beard
 var bearded := false   ## a beard over the chest: the head turns less (it twists the beard against the coat)
 
@@ -846,7 +858,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 			am.add_blend_shape("open")
 			am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
 		for si in arrs.size():
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[si], shapes[si], {}, fmts[si])
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[si], shapes[si], lods_of(arrs[si]), fmts[si])
 			am.surface_set_material(si, mats[si])
 		for pi in pipes.size():
 			if pipes[pi].is_empty():
@@ -1661,38 +1673,85 @@ const FAR := 20.0        ## m: posed 60 times a second at most
 const AFAR := 40.0       ## m: 30 times a second. A walker's step between two poses is under a pixel there
 const MARGIN := 4.0      ## m outside the view that still counts as in it: a shadow or a dog's lead reaches in
 
+## Someone last posed `since` s ago can go without it this frame: far off, they also wait for a frame with time to spare.
+static func waits(n: Node3D, since: float) -> bool:
+	return _waits(rest(n), since)
+
+
+static func _waits(r: float, since: float) -> bool:
+	if r == 0.0:
+		return false
+	if since + 0.002 < r or not Paced.spare and since < r * 2.0:
+		return true
+	if _turns_at != Engine.get_process_frames():
+		_turns_at = Engine.get_process_frames()
+		turns = 0
+	if turns >= TURNS and since < r * 2.0 and not _headless:   # enough for this frame: twenty of them due at once was 2 ms more on it
+		return true
+	turns += 1
+	return false
+
+
+const TURNS := 7   ## people far off or out of view moved or posed in one frame
+static var turns := 0
+static var _turns_at := -1
+static var _headless := DisplayServer.get_name() == "headless"
+
+
+static var _seen_at := -1          ## the frame these are of, looked up once for everyone
+static var _cam: Camera3D = null
+static var _eye := Vector3.ZERO
+static var _way := Vector3.FORWARD
+static var _far_k := 1.0
+
+
 ## Seconds someone at `n` can go between poses: 0 (every frame) near by, 1/60 and then 1/30 far off, 1/20 out of view.
 static func rest(n: Node3D) -> float:
-	var cam := n.get_viewport().get_camera_3d() if n.is_inside_tree() else null
-	if cam == null:
+	if not n.is_inside_tree():
 		return 0.0
+	if _seen_at != Engine.get_process_frames() or not is_instance_valid(_cam):
+		_seen_at = Engine.get_process_frames()
+		_cam = n.get_viewport().get_camera_3d()
+		if _cam == null:
+			return 0.0
+		_eye = _cam.global_position
+		_way = -_cam.global_basis.z.normalized()
+		_far_k = _cam.fov / 75.0   # through the telescope far is near
 	var p := n.global_position + Vector3.UP
-	var d := cam.global_position.distance_to(p)
+	var d := _eye.distance_to(p)
 	if d < FULL:
 		return 0.0
-	var ahead := cam.global_position - cam.global_basis.z.normalized() * (p - cam.global_position).dot(-cam.global_basis.z.normalized())
-	if not cam.is_position_in_frustum(p.move_toward(ahead, MARGIN)):
+	if not _cam.is_position_in_frustum(p.move_toward(_eye + _way * (p - _eye).dot(_way), MARGIN)):
 		return 0.05
-	d *= cam.fov / 75.0   # through the telescope far is near
+	d *= _far_k
 	return 1.0 / 30.0 if d > AFAR else 1.0 / 60.0 if d > FAR else 0.0
 
 
+var _posed_once := false
+var _curled := false
 var _since := randf() * 0.05   ## s since the last pose, so a crowd doesn't all take the same frame
 
 
 func _process(dt: float) -> void:
 	_since += dt
-	if guest and _since < rest(person):
-		return
+	var r := 0.0
+	if guest:
+		r = rest(person)
+		if _waits(r, _since):
+			return
 	var _dt := _since
 	_since = 0.0
 	if guest:
 		if guest.eat == null and not posed:   # eating clears its own hands before it puts the bowl and spoon in them
-			guest.clear_hands()
+			if r < 0.03 or not _posed_once:   # past AFAR or out of view, a hand a little into a coat can't be seen
+				guest.clear_hands()
+				_posed_once = true
 		if not posed:
 			guest.smooth_arms(_dt)
-			_curl(_dt)
-		if not guest.lids.is_empty():
+			if r == 0.0 or not _curled:   # nor fingers and blinks past FAR
+				_curl(_dt)
+				_curled = true
+		if r == 0.0 and not guest.lids.is_empty():
 			_lids(_dt)
 		_open_mouth(_dt)
 		_pipe_shown(guest.eat == null)

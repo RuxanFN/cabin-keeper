@@ -230,9 +230,12 @@ func _process(dt: float) -> void:
 		var fwd := -cam.global_basis.z
 		var into := clampf(-(fwd.x * wind.x + fwd.z * wind.y) / maxf(0.3, wind.length()), 0.0, 1.0)
 		lens = smoothstep(0.75, 1.15, amt) * (0.15 + 0.4 * into) * clampf(speed / 2.5, 0.3, 1.0)
-	var boxes: Array = dry.values().slice(0, ROOMS)
-	mat.set_shader_parameter("rcount", boxes.size())
-	if not boxes.is_empty():
+	var boxes: Array = dry.values()
+	if boxes.size() > ROOMS:
+		boxes = boxes.slice(0, ROOMS)
+	if boxes != _boxes:   # they stand still: only when a house comes or goes
+		_boxes = boxes
+		mat.set_shader_parameter("rcount", boxes.size())
 		mat.set_shader_parameter("room_xf", boxes.map(func(b): return Projection(b[0])))
 		mat.set_shader_parameter("room_half", PackedVector3Array(boxes.map(func(b): return b[1])))
 	mat.set_shader_parameter("wisp", wisp)
@@ -253,10 +256,38 @@ func _process(dt: float) -> void:
 		_lights = get_tree().root.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D)
 		get_tree().node_added.connect(_light_in)
 		get_tree().node_removed.connect(_light_out)
-	_feed_lights(cam_in, inn_xf)
+	if Paced.spare:
+		_feed_lights(cam_in, inn_xf)
+	if cam:
+		_far_lights(cam.global_position)
 
 
+var _off := {}      ## lamps switched off in the renderer: farther than their light has faded out
+var _off_at := 0
+var _off_eye := Vector3.INF
+
+## A lamp past its distance fade gives no light, yet all of them went through the renderer on every frame: 0.3 ms on Main Street. A few are looked at each
+## frame, all of them when the camera jumps.
+func _far_lights(eye: Vector3) -> void:
+	var some := _lights.size() if eye.distance_squared_to(_off_eye) > 100.0 else mini(12, _lights.size())
+	_off_eye = eye
+	for _i in some:
+		_off_at = (_off_at + 1) % _lights.size()
+		var l = _lights[_off_at]
+		if not is_instance_valid(l) or not l.is_inside_tree() or not l.distance_fade_enabled:
+			continue
+		var far: bool = l.global_position.distance_to(eye) > l.distance_fade_begin + l.distance_fade_length + 6.0
+		if far:   # said again each time: a lamp lit since then has shown itself
+			RenderingServer.instance_set_visible(l.get_instance(), false)
+			_off[l] = true
+		elif _off.erase(l):
+			RenderingServer.instance_set_visible(l.get_instance(), l.is_visible_in_tree())
+
+
+var _boxes: Array = [null]   ## the rooms the shader knows of
 var _near_lights: Array = []
+var _cand: Array = []   ## the ones the flakes are lit by
+var _picked := 0
 var _near_t := 0   ## ms: when to look for them again
 
 func _light_in(n: Node) -> void:
@@ -267,6 +298,7 @@ func _light_in(n: Node) -> void:
 func _light_out(n: Node) -> void:
 	if n is Light3D:
 		_lights.erase(n)
+		_off.erase(n)
 
 
 func _exit_tree() -> void:
@@ -302,8 +334,40 @@ func _cam_in_car(car: Node3D, cam: Camera3D) -> bool:
 ## The nearest lit lamps outdoors (in the inn's space): omni lights by range, spots with their cone. The cabin's indoor lights
 ## stay out (the walls hide them from the flakes).
 func _feed_lights(cam_in: Vector3, inn_xf: Transform3D) -> void:
+	_picked -= 1
+	var cand := _cand
+	if _picked <= 0 or cand.any(func(c): return not is_instance_valid(c[1])):   # which of them: every few times. Where they are: every time
+		_picked = 4
+		cand = _pick_lights(cam_in, inn_xf)
+		_cand = cand
+	var pos := PackedVector4Array()
+	var col := PackedVector4Array()
+	var dir := PackedVector4Array()
+	pos.resize(LIGHTS)
+	col.resize(LIGHTS)
+	dir.resize(LIGHTS)
+	var n := mini(LIGHTS, cand.size())
+	for i in n:
+		var lt: Light3D = cand[i][1]
+		var c := lt.light_color.srgb_to_linear() * lt.light_energy * 0.35
+		var p := inn_xf * lt.global_position if lt.is_inside_tree() else cand[i][2] as Vector3
+		pos[i] = Vector4(p.x, p.y, p.z, cand[i][3])
+		col[i] = Vector4(c.r, c.g, c.b, 0.0)
+		if lt is SpotLight3D:
+			var f := (inn_xf.basis * -lt.global_basis.z).normalized()
+			dir[i] = Vector4(f.x, f.y, f.z, cos(deg_to_rad((lt as SpotLight3D).spot_angle)))
+		else:
+			dir[i] = Vector4(0, 0, 0, -2.0)
+	mat.set_shader_parameter("lcount", n)
+	mat.set_shader_parameter("lpos", pos)
+	mat.set_shader_parameter("lcol", col)
+	mat.set_shader_parameter("ldir", dir)
+
+
+## The nearest of them: [how far off, the light, where, its reach]
+func _pick_lights(cam_in: Vector3, inn_xf: Transform3D) -> Array:
 	var cand := []
-	if Time.get_ticks_msec() > _near_t:   # there are hundreds: the far ones are asked again a few times a second
+	if Time.get_ticks_msec() > _near_t and Paced.turn((Time.get_ticks_msec() - _near_t) / 1000.0):   # there are hundreds: the far ones are asked again a few times a second
 		_near_t = Time.get_ticks_msec() + 250
 		var at := inn_xf.affine_inverse() * cam_in
 		_near_lights = _lights.filter(func(l) -> bool: return is_instance_valid(l) and l.is_visible_in_tree() and l.global_position.distance_to(at) < 45.0 + (l.omni_range if l is OmniLight3D else l.spot_range))
@@ -322,24 +386,4 @@ func _feed_lights(cam_in: Vector3, inn_xf: Transform3D) -> void:
 			continue
 		cand.append([d, lt, p, rng])
 	cand.sort_custom(func(a, b): return a[0] < b[0])
-	var pos := PackedVector4Array()
-	var col := PackedVector4Array()
-	var dir := PackedVector4Array()
-	pos.resize(LIGHTS)
-	col.resize(LIGHTS)
-	dir.resize(LIGHTS)
-	var n := mini(LIGHTS, cand.size())
-	for i in n:
-		var lt: Light3D = cand[i][1]
-		var c := lt.light_color.srgb_to_linear() * lt.light_energy * 0.35
-		pos[i] = Vector4(cand[i][2].x, cand[i][2].y, cand[i][2].z, cand[i][3])
-		col[i] = Vector4(c.r, c.g, c.b, 0.0)
-		if lt is SpotLight3D:
-			var f := (inn_xf.basis * -lt.global_basis.z).normalized()
-			dir[i] = Vector4(f.x, f.y, f.z, cos(deg_to_rad((lt as SpotLight3D).spot_angle)))
-		else:
-			dir[i] = Vector4(0, 0, 0, -2.0)
-	mat.set_shader_parameter("lcount", n)
-	mat.set_shader_parameter("lpos", pos)
-	mat.set_shader_parameter("lcol", col)
-	mat.set_shader_parameter("ldir", dir)
+	return cand.slice(0, LIGHTS)

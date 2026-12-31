@@ -51,7 +51,6 @@ var way: TownWay
 var syrup: SyrupMill
 var ski: SkiHill
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
-var _probe_frames := 0
 
 
 ## Plant the roadside props and the vista. world.gd calls this on its worker thread before the zone enters the tree (then
@@ -157,6 +156,8 @@ func prepare_zone() -> void:
 			else:
 				p = side.find_child("Road_" + kind.trim_prefix("v"), false, false).duplicate()
 			p.transform = xf
+			if kind.begins_with("cover") or kind.begins_with("pond"):
+				p.set_meta("tuft", kind + (" down" if down else ""))   # down in the valley it wears the vista's shader
 			# only what the car can reach gets a collider: grass, reeds and far rocks are looks only
 			var looks: bool = down or kind == "hare" or kind.begins_with("cover") or kind.begins_with("pond") 				or (kind.begins_with("outcrop") and _dist_to_path(xf.origin) > 14.0)
 			(far if looks else solid).add_child(p)
@@ -620,6 +621,7 @@ func _skirt(mesh: ArrayMesh, mat: Material, known: Dictionary, over: Callable) -
 
 ## Kevin's own pines on the near hills (build_ranges.py `forest` says where), one kind to a grove of HILL_CELL metres and a second mixed in.
 const HILL_CELL := 80.0
+const HILL_PATCH := 3   ## groves a side drawn as one patch: each grove on its own was 1,000 draw calls on the road
 func _hill_pines(far: Node3D, low: Mesh, mat: ShaderMaterial) -> void:
 	var kinds := []
 	for k in ["Tree_pine1", "Tree_pine2", "Tree_pine5", "Tree_pine6", "Tree_pine4", "Tree_pine7"]:
@@ -629,7 +631,7 @@ func _hill_pines(far: Node3D, low: Mesh, mat: ShaderMaterial) -> void:
 		var c := Vector2i(floori(s[0] / HILL_CELL), floori(s[2] / HILL_CELL))
 		var k := posmod(c.x * 7 + c.y * 3 + (2 if fposmod(s[4] * 7.0, 1.0) < 0.35 else 0), kinds.size())
 		var up: float = s[3] / (kinds[k] as Mesh).get_aabb().end.y
-		cells.get_or_add([c, k], []).append(Transform3D(Basis(Vector3.UP, s[4]).scaled(Vector3(up * (0.9 + 0.25 * fposmod(s[4] * 3.0, 1.0)), up, up)), Vector3(s[0], s[1], s[2])))
+		cells.get_or_add([Vector2i(floori(c.x / float(HILL_PATCH)), floori(c.y / float(HILL_PATCH))), k], []).append(Transform3D(Basis(Vector3.UP, s[4]).scaled(Vector3(up * (0.9 + 0.25 * fposmod(s[4] * 3.0, 1.0)), up, up)), Vector3(s[0], s[1], s[2])))
 	for c in cells:
 		var mi := Pines._mmi(kinds[c[1]], cells[c])
 		mi.name = "Hill_pines_%d_%d_%d" % [c[0].x, c[0].y, c[1]]
@@ -787,8 +789,43 @@ func _ready() -> void:
 	finish_zone()
 
 
+const TUFT_SEEN := 200.0   ## m: a tuft under a metre tall is thinner than a pixel there
+
+## Every tuft of grass and reeds as one mesh: blade by blade they were 2,000 meshes with a shadow each, 700 draw calls on the road, looked through on
+## every frame wherever you were. Here, not in prepare_zone: off the main thread each blade read back waits for a frame to be drawn.
+func _whole_tufts() -> void:
+	var known := {}
+	for p: Node3D in $Vista.find_children("*", "Node3D", false, false).filter(func(n): return n.has_meta("tuft")):
+		var key: String = p.get_meta("tuft")
+		if not known.has(key):
+			var by := {}
+			for mi: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
+				var xf := mi.transform
+				var up := mi.get_parent() as Node3D
+				while up != p:
+					xf = up.transform * xf
+					up = up.get_parent() as Node3D
+				for i in mi.mesh.get_surface_count():
+					var m := mi.get_active_material(i)
+					if not by.has(m):
+						by[m] = SurfaceTool.new()
+					by[m].append_from(mi.mesh, i, xf)
+			var whole := ArrayMesh.new()
+			for m in by:
+				by[m].commit(whole)
+				whole.surface_set_material(whole.get_surface_count() - 1, m)
+			known[key] = whole
+		for c in p.get_children():
+			c.free()
+		var one := MeshInstance3D.new()
+		one.mesh = known[key]
+		one.visibility_range_end = TUFT_SEEN
+		p.add_child(one)
+
+
 ## What needs the zone's whole tree in: the lights and smoke on its marks, the peaks' life on the far ranges.
 func finish_zone() -> void:
+	_whole_tufts()
 	_apply_weather()
 	_light_props()
 	village.open()
@@ -926,20 +963,17 @@ func _process(_dt: float) -> void:
 
 
 ## The lake's reflection follows the sky: once the hour has moved a quarter on (dusk, the moon rising, the windows lighting), the
-## probe renders again for a couple of frames, then holds.
+## probe renders again, then holds.
 func _refresh_probe() -> void:
 	if _probe == null:
 		return
-	if _probe_frames > 0:
-		_probe_frames -= 1
-		if _probe_frames == 0:
-			_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_to(_probe.global_position) > 600.0:   # nobody sees the lake from town
 		return
 	var h := NightClock.sky_hour()
 	if absf(h - _probe_hour) > 0.25:
 		_probe_hour = h
-		_probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
-		_probe_frames = 2
+		_probe.update_mode = ReflectionProbe.UPDATE_ONCE   # set again it renders again, a side a frame: all six at once, the valley six times over, was a stutter
 
 
 ## The snowshoe hare (1.0's Prop_hare) waits by the road and hops across in front of the car, then sits up on the far side; it is back in its
@@ -976,6 +1010,9 @@ func tangent(s: float) -> Vector3:
 
 ## How far along the road the point nearest `p` is, 0 at the inn's end and 1 at the town's.
 func progress(p: Vector3) -> float:
+	for m in _asked:   # the car's place is asked for by half a dozen scripts a frame, 40 us each
+		if Vector2(p.x - m.x, p.z - m.y).length_squared() < 0.01:
+			return m.z
 	var best := INF
 	var bi := 0
 	for i in path.size():
@@ -983,7 +1020,13 @@ func progress(p: Vector3) -> float:
 		if d < best:
 			best = d
 			bi = i
+	_asked[_ask_at] = Vector3(p.x, p.z, path_s[bi] / path_s[-1])
+	_ask_at = (_ask_at + 1) % _asked.size()
 	return path_s[bi] / path_s[-1]
+
+
+var _asked: Array[Vector3] = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF]   ## progress()'s last answers: x, z, how far
+var _ask_at := 0
 
 
 ## The seeded scenery (road_scatter.gd): trees by rules (pines through Pines.plant, with a trunk collider near the road), birches,

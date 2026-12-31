@@ -59,6 +59,7 @@ func _init(l: TownLife) -> void:
 
 
 func _ready() -> void:
+	TownLife.drive(self)
 	var stool := (load("res://assets/models/busker_stool.glb") as PackedScene).instantiate() as Node3D
 	add_child(stool)
 	stool.position = STOOL
@@ -115,6 +116,15 @@ func playing() -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	_people(dt)
+
+
+func _process(dt: float) -> void:
+	if not TownLife.by_tick:
+		_people(minf(dt, 0.1))
+
+
+func _people(dt: float) -> void:
 	var b: Guest = life.bodies.get(KEY)
 	if b != null and (not is_instance_valid(b) or b.is_queued_for_deletion()):
 		b = null

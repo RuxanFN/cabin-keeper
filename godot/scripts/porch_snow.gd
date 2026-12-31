@@ -374,7 +374,10 @@ func _fall(dt: float) -> void:
 	if GameState.ui_open:
 		return
 	_fall_acc += dt
-	var each := 1.0 / cells.size()
+	var cam := get_viewport().get_camera_3d()
+	var slow := 8.0 if cam and cam.global_position.distance_squared_to(global_position) > FAR * FAR else 1.0   # nobody to see it: each cell once in 8 s, eight times as much
+	rate *= slow
+	var each := slow / cells.size()
 	var round_done := false
 	while _fall_acc >= each:
 		_fall_acc -= each

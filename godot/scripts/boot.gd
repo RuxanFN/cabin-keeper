@@ -143,7 +143,11 @@ func _decode() -> void:
 		_lock.lock()
 		var stop := _stop
 		var i := _next
-		var full := _queue.size() >= AHEAD or i - _base >= _sizes.size()
+		if _playing and _sizes:   # behind (the game loads on every core): leave out what is past, never the last one
+			i = maxi(i, int(since() * FPS) + 1)
+			if not looping:
+				i = maxi(_next, mini(i, _base + _sizes.size() - 1))
+		var full := _queue.size() >= AHEAD or not looping and i - _base >= _sizes.size()   # the opening goes round for as long as it takes: counted too, it stood still after 4 s
 		var at_frame := i % LOOP if looping else i - _base
 		if not stop and not full:
 			_next = i + 1
@@ -165,19 +169,25 @@ func _decode() -> void:
 		_lock.unlock()
 
 
-## Start the splash.
-func play() -> void:
+## Start the splash, or put it on to start in `wait` seconds (splash.gd, for the curtain's).
+func play(wait := 0.0) -> void:
 	_playing = true
-	_began = Time.get_ticks_usec()
+	_began = Time.get_ticks_usec() + int(wait * 1000000.0)
 
 
 ## The opening has gone round long enough: this round goes on to the end.
 func go() -> void:
 	_lock.lock()
 	if looping:
-		_base = _next / LOOP * LOOP
+		# never a round that is already past, or the film is over before it begins and its last frame, a sheet of snow, just stands there
+		_base = maxi(_next, ceili(since() * FPS)) / LOOP * LOOP
 		looping = false
 	_lock.unlock()
+
+
+## Seconds since the splash began, though its last frame is long up; under 0 before.
+func since() -> float:
+	return (Time.get_ticks_usec() - _began) / 1000000.0
 
 
 ## Whether the splash is on now.
