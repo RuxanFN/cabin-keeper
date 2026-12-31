@@ -193,6 +193,10 @@ func _process(dt: float) -> void:
 		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase or away and c is HudBars else 1.0, k)
 	_car_dials.modulate.a = move_toward(_car_dials.modulate.a, 1.0 if drive_chase else 0.0, k)
 	_cover()
+	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
+	var day := smoothstep(0.0, 0.18, sky.sun_dir.y) * sky._yard if sky else 0.0   # daylight out of doors, the clouds left out: their white sky is as bright behind the words
+	for d in _dusk:
+		d.material.set_shader_parameter("day", day)
 
 
 ## Called every frame while driving (drive_car.gd), and with `false, false` on the way out.
