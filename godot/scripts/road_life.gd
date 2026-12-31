@@ -115,6 +115,9 @@ func _exit_tree() -> void:
 
 # ------------------------------------------------------------------------------------------------------------- spawning
 
+var _ahead := 0.0
+
+
 func _process(dt: float) -> void:
 	if _packs.is_empty():   # the first frame, behind the loading picture
 		_pack_props()
@@ -128,7 +131,10 @@ func _process(dt: float) -> void:
 		at = global_transform * (pin as Vector3)
 	var stopped: bool = car != null and car.driving and absf(car.forward_speed()) < car.EXIT_SPEED
 	var fast: bool = car != null and car.driving and absf(car.forward_speed()) > 3.0
-	Guest.make_ahead(spots.filter(func(s): return not s.on and _flat(global_transform * s.xf.origin - at) < NEAR * 2.5).reduce(func(a, s): return a + s.looks, []))
+	_ahead -= dt
+	if _ahead <= 0.0:   # four times a second: listing who to make cost 0.5 ms of every frame, in town too
+		_ahead = 0.25
+		Guest.make_ahead(spots.filter(func(s): return not s.on and _flat(global_transform * s.xf.origin - at) < NEAR * 2.5).reduce(func(a, s): return a + s.looks, []))
 	life_tick(minf(dt, 0.1), at, stopped, fast, true)
 
 
