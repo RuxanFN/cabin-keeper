@@ -1,7 +1,7 @@
 class_name HudTop
 extends Control
-## Top left: the time in big letters, and under it the night, the weather's picture and five flakes for how hard it snows. Drawn straight on
-## the scene (ui/pixel_hud.gd). The purse and the guests are at the other corner (hud_purse.gd).
+## Top left: the time in big letters, under it the night, the weather's picture and five flakes for how hard it snows, and under that how many
+## of tonight's guests are still to come. Drawn straight on the scene (ui/pixel_hud.gd). The purse is at the other corner (hud_purse.gd).
 
 const FLAKE_OFF := Color("#8D7F86")
 
@@ -10,6 +10,7 @@ var _clock := ""
 var _night := ""
 var _kind := "snow"
 var _on := 0
+var _guests := ""
 
 
 ## 1.0 `word(v, words)`.
@@ -40,14 +41,21 @@ func _process(_dt: float) -> void:
 	_on = int(ceil(st * 5.0))
 	var night := int(GameState.g.get("night", 1))
 	var kind := weather_kind(GameState.n.get("event", ""), st)
-	var sig := "%s|%d|%s|%d|%d" % [_clock, night, kind, _on, k]
+	var gm := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	var guests := ""
+	if gm != null and not gm.guests.is_empty():
+		var all: int = gm.guests.size()
+		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and g.state in ["none", "knocking", "lost"]).size()
+		guests = ("%d %sguest%s to come" % [left, "" if left == all else "more ", "" if left == 1 else "s"]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests are in" % all)
+	var sig := "%s|%d|%s|%d|%d|%s" % [_clock, night, kind, _on, k, guests]
 	if sig == _sig:   # measuring the words again every frame cost a quarter of a millisecond
 		return
 	_sig = sig
 	_night = "Night %d" % night
+	_guests = guests
 	_kind = kind if ResourceLoader.exists("res://assets/px/w_%s.png" % kind) else "snow"
 	position = Vector2(PixelHud.MARGIN, PixelHud.MARGIN) * k
-	size = Vector2(maxi(PixelUi.width(_clock) * 2, PixelHud.wide(_night) + 72), 36) * k
+	size = Vector2(maxi(maxi(PixelUi.width(_clock) * 2, PixelHud.wide(_night) + 72), PixelHud.wide(_guests) + 21 if _guests else 0), 52 if _guests else 36) * k
 	queue_redraw()
 
 
@@ -63,3 +71,6 @@ func _draw() -> void:
 		draw_rect(Rect2((at + Vector2(0, 2)) * k, Vector2(5, 1) * k), c)
 		if i < _on:
 			draw_rect(Rect2((at + Vector2(1, 1)) * k, Vector2(3, 3) * k), c)
+	if _guests:
+		PixelHud.put(self, "house", Vector2(8, 43))
+		PixelHud.say(self, Vector2(21, 40), _guests, PixelUi.CREAM_HI)

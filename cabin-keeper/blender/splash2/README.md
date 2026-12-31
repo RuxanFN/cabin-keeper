@@ -9,6 +9,8 @@
    To make her keys again (after a change to her rig), see the top of `biscuit_pose.gd`; the picture on the wall: `python picture.py`.
 3. `python pack.py` writes `godot/assets/splash/globe.bin`; `python sound.py` writes `splash.wav`.
 4. The Godot logo screen: `godot_screen.py`.
+5. After packing new frames, `python blink.py` cuts her shut lids for the waiting first frame (`godot/shaders/splash_idle.gdshader`, whose
+   positions are the first frame's pixels: check them too if the shot changed).
 
 It ends in solid snow, never on a cabin of its own: the game's live menu comes out of that (`splash.gd CUT` is the last frame). The paw's
 tap (frame 34) is timed in `snow.py` and `sound.py` too, and the dive's start (`shot.py GO`) in `boot.gd DIVE`.
