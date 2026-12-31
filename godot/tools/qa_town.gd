@@ -6,6 +6,7 @@ extends Node
 ## paws and a tyre groove pressed into the town's ground and into the road's hillside, as snow_<where>.png.
 ## `-- --inn --qa-town-life <dir>` (town life): each clerk at their counter at 5 PM and a close-up of their feet
 ## (clerk_, clerkfeet_, clerktop_<kind>.png; QA_TOWN_ONLY=bakery,gas for some), each shop's door sign at 5 PM and the bakery's after midnight (sign_<kind>_open/closed).
+## With `--qa-signs` it saves each shop's painted sign from the street and close up, at the QA_HOURS (sign_<shop>_<far|near>_<hour>.png).
 ## Later town-life PRs add their views here.
 
 var dir := ""
@@ -391,6 +392,10 @@ func run() -> void:
 		ski.dir = dir
 		add_child(ski)
 		await ski.run(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-signs" in OS.get_cmdline_user_args():
+		await _sign_views(cam)
 		get_tree().quit(0)
 		return
 	if "--qa-air" in OS.get_cmdline_user_args():
@@ -1576,6 +1581,29 @@ func _frames(n: int) -> String:
 
 
 ## Chimney smoke by day, at supper and at night, the pigeons feeding and going up, the crows on their ridge and at the bell, a gust.
+func _sign_views(cam: Camera3D) -> void:   # blender/clay_signs.py: NoColSign in each shop's model
+	var signs := get_tree().root.find_children("NoColSign", "MeshInstance3D", true, false)
+	print("QA SIGNS ", signs.size())
+	for hs in (OS.get_environment("QA_HOURS") if OS.get_environment("QA_HOURS") != "" else "13,21").split(","):
+		NightClock.hold = float(hs)
+		for s: MeshInstance3D in signs:
+			var shop: String = s.owner.scene_file_path.get_file().get_basename() if s.owner else str(s.get_path())
+			if OS.get_environment(ONLY_ENV) != "" and not (shop in OS.get_environment(ONLY_ENV).split(",")):
+				continue
+			var at := s.global_transform * s.get_aabb().get_center()
+			var out := s.global_basis.z.normalized()
+			var side := s.global_basis.x.normalized()
+			var size := maxf(s.get_aabb().size.x, s.get_aabb().size.y * 1.6)
+			for far in [true, false]:
+				var eye := at + out * (size + 7.0 if far else size * 0.85 + 0.4) + side * (-3.0 if far else size * 0.25)
+				eye.y = s.global_position.y + 1.7 if far else at.y - 0.4
+				cam.look_at_from_position(eye, at - (Vector3.UP * 1.2 if far else Vector3.ZERO), Vector3.UP)
+				for i in 45:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/sign_%s_%s_%d.png" % [dir, shop, "far" if far else "near", int(float(hs))])
+			print("QA SIGN ", shop, " ", s.global_position)
+
+
 func _air_views(w: World, cam: Camera3D) -> void:
 	var ev: String = GameState.n.get("event", "calm")
 	var keeper := get_tree().get_first_node_in_group("player") as Node3D

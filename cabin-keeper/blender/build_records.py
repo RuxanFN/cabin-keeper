@@ -7,6 +7,7 @@ shop it shares with the hardware store (cottage), clay_shop.py explains how a sh
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 PLUM, PLUM2, TEAL, TEAL2, VINYL, VINYL2, CRATE, CRATE2 = 0x86608C, 0x64456B, 0x46A096, 0x2C746C, 0x262328, 0x3A363E, 0xB98A58, 0x80582F
 COV_ = ((0xE0A23A, 0x2E4E6E), (0xD9534F, 0xF4E8D4), (0x4FA3A5, 0x1C1A1C), (0xF4E8D4, 0x6B4C6F), (0x7FA35A, 0xE0A23A), (0x2E4E6E, 0xD9534F))
@@ -15,10 +16,8 @@ crate_ = grain(CRATE, CRATE2, 0, 50, .5)
 def disc(c, r, th, label, y=0.0):   # a record facing the street
     c.P(lambda x, Y, z: soft([np.hypot(x, z) - r + .012, np.abs(Y - y) - th / 2 + .012], .012) + .0035 * r / .2 * ss(np.abs(np.sin(np.hypot(x, z) / r * 42)), .5, 1) * (np.hypot(x, z) > r * .40), lambda x, Y, z: mix(paint(len(x), VINYL), 0x6E6878, .55 * ss(np.sin(np.arctan2(z, x) * 2 + .6), .80, 1)), (-r, r, y - th, y + th, -r, r), .003)
     if label: c.P(lambda x, Y, z: soft([np.hypot(x, z) - r * .32, np.abs(Y - y) - th / 2 - .002], .008), label, (-r * .4, r * .4, y - th, y + th, -r * .4, r * .4), .003); c.ball((0, y - th / 2 - .010, 0), (r * .05, .008, r * .05), VINYL, .002)
-def emblem(c): disc(c, .225, .05, TEAL)
-cottage(OUTSIDE, 'Records', (PLUM, PLUM2, 0xA07A9A), CREAM, TEAL, 0x7A4A34, 'RECORDS', emblem)
-@glows('RecordsNeon', 0x5FE0D2, 2.4, 3.2, 700, (0, -.17, CH_ + .33, 0))
-def _(c): w = 1.61; c.line([(-w, 0, .20), (-w, 0, -.36), (-w + .05, 0, -.41), (w - .05, 0, -.41), (w, 0, -.36), (w, 0, .20)], .019, 0, n=3)
+cottage(OUTSIDE, 'Records', (PLUM, PLUM2, 0xA07A9A), CREAM, TEAL, 0x7A4A34)
+hang(OUTSIDE, 'records')   # the painted board: clay_signs.py
 @piece('step', 2.6, 700, (0, 0, 0, 0))
 def _(c): c.box((0, -.28, -.12), (1.7, .52, .22), stony(STONES[0], STONES[1], 9, .6), .04, .01, .006); doormat(c, -.26, .095, .8, 0x4A4550, TEAL2); c.ball((-.72, -.40, .10), (.15, .11, .035), snowy, .03); c.ball((.74, -.34, .10), (.12, .13, .03), snowy, .03)
 @piece('awning', 3, 3000, *[((a + b) / 2, 0, 0, 0) for a, b, _, _ in CWIN], vox=.0025)

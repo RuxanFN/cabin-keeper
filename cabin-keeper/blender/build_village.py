@@ -11,6 +11,7 @@ curtains and something on the sill in front of it.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 KEY = next(a for a in A if not a.startswith('--'))
 DECK = .80
@@ -320,6 +321,7 @@ if KEY == 'smoke':
         for g in (-1, 1):
             with c.at((g * .20, 0, .60), ay=g * 40): c.box((0, 0, -.02), (.56, 1.2, .05), q, .014); c.box((0, 0, .03), (.50, 1.14, .08), snowy, .035)
     SMOKE.append((0, D / 2, RIDGE + .55))
+    hang(S_, 'smoke')   # the painted board: clay_signs.py
     @piece('hanging', 2.4, 6800, (0, -.02, FL + 2.18, 0))
     def _(c):   # the day's fish on a rail under the eave
         c.rod((-1.4, -.30, 0), (1.4, -.30, 0), .026, oak()); [c.line([(x, .0, .08), (x, -.18, .10), (x, -.30, .04)], .018, IRON) for x in (-1.25, .0, 1.25)]
@@ -471,12 +473,10 @@ if KEY == 'bait':   # own space: the hatch wall at y 0 faces -Y (the quay); its 
         c.lathe([(0, 0), (.07, 0), (.06, .02), (.035, .055), (.012, .07), (0, .07)], BRASS, (.42, -.12, 0), .006); c.ball((.42, -.12, .083), .012, BRASS)
     @piece('awning', 3.4, 5200, ((HX0 + HX1) / 2, 0, 0, 0))
     def _(c): awning(c, -1.42, 1.42, FL + 2.72, FL + 2.30, 1.05, 9, 0xB8433A, 0xF2EAD8)
-    @piece('sign', 3, 5600, (-.05, -.05, TOP + .02, 0))
-    def _(c):
-        c.box((0, -.06, -.26), (4.3, .10, .54), cream, .04); c.box((0, -.10, -.21), (4.16, .09, .44), grain(0x2E4A6E, 0x20344E, 0, 40, .5), .035); c.text('BAIT & TACKLE', (0, -.15, .01), .27, 0xF2EAD8, .026); snowcap(c, -2.1, 2.1, -.13, -.02, .27, .06, .03, .012, 6)
+    hang(S_, 'bait')   # the painted board: clay_signs.py
     def trout(c, L=1.9):
         fish(c, (0, 0, 0), L, 0x5F7A4A, 0xE0A070); [c.ball((x * L, -.066 * L, z * L), .026, 0xC2453A) for x, z in ((-.1, .02), (.02, .045), (.12, .01), (-.02, -.01), (-.2, .015))]
-    @piece('trout', 3, 5200, (.0, -.62, RIDGE - .55, 0), (0, D + .62, RIDGE - .55, 180))
+    @piece('trout', 3, 5200, (0, D + .62, RIDGE - .55, 180))
     def _(c): trout(c); [c.rod((x, 0, .16), (x, 0, .42), .018, IRON) for x in (-.35, .35)]; c.rod((-.5, .0, .42), (.5, .0, .42), .024, IRON); c.rod((0, 0, .42), (0, .60, .42), .026, IRON)
     @piece('lakesign', 3, 3600, (0, D + .05, TOP - .10, 180))
     def _(c): c.box((0, -.06, -.26), (3.0, .10, .54), cream, .04); c.box((0, -.10, -.21), (2.86, .09, .44), grain(0xB8433A, 0x8E2E26, 0, 40, .5), .035); c.text('SMOKED FISH', (0, -.15, .01), .26, 0xF2EAD8, .026); snowcap(c, -1.45, 1.45, -.13, -.02, .27, .06, .03, .012, 6)

@@ -8,6 +8,7 @@ in clay is built, clay_front.py has the parts the stores share.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_front import *
+from clay_signs import hang
 
 X2, D, FL, RF, FH, T = 4.5, 8.0, .30, 4.05, 5.0, .22       # half width, depth, floor, flat roof, the false front's shoulders (town_map.py: 9 x 8, 5 high)
 PINE_, PINE2, OX, OX2, OX3, MUST, NAVY, PLAID = 0x46705C, 0x2F5042, 0x8E4438, 0x6E3029, 0xA55A48, 0xD9A441, 0x34506E, 0xB23A32
@@ -75,13 +76,7 @@ def _(c): leaf_wreath(c, .165)
 def _(c): awning(c, -1.55, 1.55, 3.72, 3.20, .95, 11, OX, CREAM, .22, .55); icicles(c, -1.4, 1.5, -.96, 3.04, .40, .04, .14, .018, 3)
 
 # ---------------------------------------------------------------- the sign
-@piece('sign', 4.6, 5200, (0, -.10, 4.62, 0))
-def _(c):
-    c.box((0, -.02, -.44), (4.16, .10, .88), cream, .045); c.box((0, -.06, -.37), (4.0, .10, .74), wood(NAVY, 0x22364C, 7, .5), .04)
-    c.text('FLANNEL & FUR', (.03, -.115, .09), .25, CREAM, .030, 'slab'); c.text('CLOTHING', (.03, -.115, -.185), .15, MUST, .022)
-    for g, x in ((-1, -1.78), (1, 1.84)): [c.slab([(-w, z), (w, z), (0, z + t)], .03, 0x5C8A62, (x, -.12, -.06), .010) for w, z, t in ((.17, -.16, .19), (.135, -.03, .17), (.095, .09, .16))]; c.box((x, -.12, -.29), (.05, .03, .08), 0x6A4A30, .006)
-@glows('ClothingNeon', 0xFFB45E, 2.2, 4.6, 900, (0, -.10, 4.62, 0))
-def _(c): [c.rod(a, b, .016, 0) for w, h, y in ((1.93, .31, -.125),) for a, b in (((-w, y, h), (w, y, h)), ((w, y, h), (w, y, -h)), ((w, y, -h), (-w, y, -h)), ((-w, y, -h), (-w, y, h)))]
+hang(SHOP, 'clothing')   # the painted board: clay_signs.py
 @piece('gooseneck', 1.6, 1500, (-1.35, -.10, 5.28, 0), (1.35, -.10, 5.28, 0))
 def _(c): gooseneck(c, PINE2)
 @glows('ClothingBulb', 0xFFD79A, 2.4, 1.4, 60, *[(x, -.54, 5.22, 0) for x in (-1.35, 1.35)], *[(g * 2.525 + x, .48, 2.745, 0) for g in (-1, 1) for x in (-.95, -.32, .32, .95)])

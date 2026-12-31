@@ -9,6 +9,7 @@ Metres, Blender's axes: Z up, a prop's front faces -Y, its base sits on z 0. Use
 import bpy, math, os
 import numpy as np
 import openvdb
+import clay_cache
 from concurrent.futures import ThreadPoolExecutor
 from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -230,7 +231,15 @@ def scene(parts, x, y, z, own=False):
 SCULPTED = []   # each sculpted piece's parts, for bake() to colour from
 def sculpt(c):
     """The prop as one dense mesh with a colour per vertex, its lowest point on z 0. `foot`: how high its own z 0 is (ivy hangs below its pot)."""
-    B, V, parts = 24, c.vox, c.parts
+    B, V, parts = 24, c.vox, c.parts; k = clay_cache.key('sculpt', V, parts, scene, noise, ss, _sculpted); z = clay_cache.load(k)
+    if z is None: z = dict(zip(('pts', 'quads', 'cols', 'dark'), _sculpted(B, V, parts))); clay_cache.save(k, **z)
+    pts, quads, cols, dark = z['pts'].copy(), z['quads'], z['cols'], z['dark']
+    low = float(pts[:, 2].min()); foot = max(0, -low); pts[:, 2] -= pts[:, 2].min()
+    me = bpy.data.meshes.new(c.name); me.from_pydata(pts, [], quads); me.update()
+    me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel()); me.attributes.new('Dark', 'FLOAT', 'POINT').data.foreach_set('value', dark)
+    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); ob['low'] = low; ob['clay'] = len(SCULPTED); SCULPTED.append(parts); bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
+    return ob
+def _sculpted(B, V, parts):   # its points, faces, colours and creases
     b = np.array([p[2] for p in parts]); LO = b[:, 0::2].min(0) - 3 * V; N = np.ceil((b[:, 1::2].max(0) + 3 * V - LO) / V / B).astype(int) * B
     G = np.empty(tuple(N), np.float32)
     def block(ijk):
@@ -254,11 +263,7 @@ def sculpt(c):
             for h, w in ((.004, .30), (.016, .26)): shade = shade * (1 - w * (1 - ss(scene(parts, *(pts[ii] + vn[ii] * h).T) / h, .15, .95)))   # and in every crease
             dark[ii] = shade * (1 + .035 * noise(x, y, z, 26)); cols[ii, :3] = col * dark[ii][:, None]
         list(ex.map(tint, np.array_split(o, max(1, min(200, len(o) // 500)))))
-    low = float(pts[:, 2].min()); foot = max(0, -low); pts[:, 2] -= pts[:, 2].min()
-    me = bpy.data.meshes.new(c.name); me.from_pydata(pts, [], quads); me.update()
-    me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel()); me.attributes.new('Dark', 'FLOAT', 'POINT').data.foreach_set('value', dark)
-    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); ob['low'] = low; ob['clay'] = len(SCULPTED); SCULPTED.append(parts); bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
-    return ob
+    return pts, quads, cols, dark
 def only(*obs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
@@ -272,13 +277,20 @@ def bake(his, tris, res, name, cage=.008):   # cage: how far out its rays start;
     (Christian, 2026-12-22: "everything is so low resolution"). Creases and the normal map, both soft, are half its size."""
     los = []; x = 0.0; res = min(res * 2, 8192); half = res // 2; at = []
     for hi, n in zip(his, tris):   # spread out, so no prop bakes onto its neighbour
-        lo = hi.copy(); lo.data = hi.data.copy(); lo.name = hi.name + '_lo'; bpy.context.collection.objects.link(lo); only(lo)
-        m = lo.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n / 2 / len(lo.data.polygons)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+        lo = hi.copy(); lo.data = hi.data.copy(); lo.name = hi.name + '_lo'; bpy.context.collection.objects.link(lo); only(lo); _thin(lo, n)
         lo.data.color_attributes.remove(lo.data.color_attributes['Col']); lo.data.materials.clear()
         if 'clay' in hi: lo.data.attributes.remove(lo.data.attributes['Dark'])
         else: hi.data.attributes.new('Dark', 'FLOAT', 'POINT').data.foreach_set('value', np.ones(len(hi.data.vertices), np.float32))   # 1.0's furniture (clay_furniture.py): its colour, creases and all, is on its own close-set vertices
         v = np.empty(len(hi.data.vertices) * 3, np.float32); hi.data.vertices.foreach_get('co', v); x0 = float(v[::3].min()); w = float(v[::3].max()) - x0 + .3; hi.location.x = lo.location.x = x + .15 - x0; x += w;   # (by its own edges: not every piece is centred, and _paint tells them apart by x)
         los.append(lo); at.append((x, lo.location.x, hi['low'], SCULPTED[hi['clay']]) if 'clay' in hi else (x, 0, 0, None))
+    def got(coll, what, size, kind): a = np.empty(len(coll) * size, kind); coll.foreach_get(what, a); return a
+    k = clay_cache.key('bake', res, cage, at, _paint, bake, [[got(o.data.vertices, 'co', 3, np.float32), got(o.data.loops, 'vertex_index', 1, np.int32), [got(q.data, 'color' if q.data_type == 'FLOAT_COLOR' else 'value', 4 if q.data_type == 'FLOAT_COLOR' else 1, np.float32) for q in o.data.attributes if q.name in ('Col', 'Dark')]] for o in (*his, *los)]); z = clay_cache.load(k)
+    if z:   # nothing on the map has changed: last time's
+        tex = bpy.data.images.new(name + 'Clay', res, res); nrm = bpy.data.images.new(name + 'ClayNormal', half, half); nrm.colorspace_settings.name = 'Non-Color'
+        mt = bpy.data.materials.new(name + 'Clay'); mt.use_nodes = True; nt = mt.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); T, Nn = (nt.nodes.new('ShaderNodeTexImage') for _ in range(2)); T.image, Nn.image = tex, nrm; bs.inputs['Roughness'].default_value = .78
+        for img, q in ((tex, 'tex'), (nrm, 'nrm')): img.pixels.foreach_set(z[q].astype(np.float32) / 255)
+        for i, lo in enumerate(los): lo.data.materials.append(mt); lo.data.uv_layers.new(name='UVMap').data.foreach_set('uv', z[f'uv{i}'])
+        return _baked(his, los, tex, nrm, T, Nn, bs, nt)
     gap = 6 / res; only(*los); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=gap); bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=gap)
@@ -306,12 +318,24 @@ def bake(his, tris, res, name, cage=.008):   # cage: how far out its rays start;
     bpy.data.objects.remove(one); nt.nodes.remove(W); nt.nodes.remove(D)
     tex.pixels.foreach_set(_paint(where, drk, res, at, tex, nrm, low))
     for img in (where, drk): bpy.data.images.remove(img)
+    clay_cache.save(k, tex=np.rint(_px(tex) * 255).astype(np.uint8), nrm=np.rint(_px(nrm) * 255).astype(np.uint8), **{f'uv{i}': got(lo.data.uv_layers.active.data, 'uv', 2, np.float32) for i, lo in enumerate(los)})
+    return _baked(his, los, tex, nrm, T, Nn, bs, nt)
+def _px(img): a = np.empty(len(img.pixels), np.float32); img.pixels.foreach_get(a); return a
+def _baked(his, los, tex, nrm, T, Nn, bs, nt):   # the maps packed and wired up, the dense props gone
     for img in (tex, nrm): img.update(); img.file_format = 'PNG'; img.pack()
     nt.links.new(T.outputs['Color'], bs.inputs['Base Color'])
     nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(Nn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
     for lo in los: lo.location.x = 0
     for hi in his: bpy.data.objects.remove(hi)
     return {lo.name[:-3]: lo for lo in los}
+def _thin(o, n):   # to n triangles, or last time's if the mesh is the same
+    def got(coll, what, size, kind): a = np.empty(len(coll) * size, kind); coll.foreach_get(what, a); return a
+    me = o.data; k = clay_cache.key('thin', n, got(me.vertices, 'co', 3, np.float32), got(me.loops, 'vertex_index', 1, np.int32), got(me.polygons, 'loop_total', 1, np.int32), got(me.polygons, 'use_smooth', 1, bool)); z = clay_cache.load(k)
+    if z:
+        thin = bpy.data.meshes.new(o.name); thin.from_pydata(z['co'].reshape(-1, 3), [], z['tri'].reshape(-1, 3)); thin.update(); thin.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); [thin.attributes.new('Dark', 'FLOAT', 'POINT') for _ in range('Dark' in me.attributes)]
+        thin.polygons.foreach_set('use_smooth', z['smooth']); o.data = thin; bpy.data.meshes.remove(me); return
+    m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n / 2 / len(me.polygons)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+    if all(p == 3 for p in got(o.data.polygons, 'loop_total', 1, np.int32)): clay_cache.save(k, co=got(o.data.vertices, 'co', 3, np.float32), tri=got(o.data.loops, 'vertex_index', 1, np.int32), smooth=got(o.data.polygons, 'use_smooth', 1, bool))
 def _paint(where, drk, res, at, tex, nrm, low):
     """The colour map's pixels (sRGB): each takes the colour of the part it lies on, there. at: (where it ends along x, its middle, its lowest point, its parts or None: `tex` has its colour already) of each prop. low: the lowest x, y, z of them all."""
     q = np.empty(res * res * 4, np.float32); where.pixels.foreach_get(q); q = q.reshape(-1, 4)[:, :3]; on = np.nonzero((q > 100 + low - .05).all(1))[0]; q = q[on] - 100   # (the bake's margin is part black: a point half way to nowhere took any part's colour, flecks along every seam)

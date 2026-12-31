@@ -7,6 +7,7 @@ class_name CheckShopProps
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
 const EAST := ["Cinema", "Pets", "Police", "Fire", "Burger", "Pizza", "Doctor", "Music"]   ## the eight of the east side (blender/east_shops.py)
 const CLAY := STORES + ["Church", "TownHall", "Arcade", "Library", "Clothing"] + EAST
+const UNSIGNED := ["Post", "Church", "TownHall", "Library", "Police", "Fire", "Doctor"]   ## no painted sign yet (blender/clay_signs.py)
 const NO_GLASS := ["Post", "Church", "Library", "Clothing", "Police", "Fire", "Burger", "Doctor"]   ## nothing of glass in there
 
 
@@ -45,8 +46,11 @@ static func run(town: Node3D) -> String:
 			var path: String = part.replace("%s", n)
 			if model.get_node_or_null(path) == null and not (part.ends_with("Glass") and s in NO_GLASS):
 				return "shop props: the %s has lost its %s" % [s, path]
-		if model.find_child("*" + n + "Outside", true, false) == null or model.get_node("Clay").find_children("NoCol*Glow", "MeshInstance3D").is_empty():
+		if model.find_child("*" + n + "Outside", true, false) == null or s != "IceCream" and model.get_node("Clay").find_children("NoCol*Glow", "MeshInstance3D").is_empty():   # The Scoop has no lamp of its own outside
 			return "shop props: the %s has lost its lights or its walls' colliders" % s
+		var sign := model.get_node_or_null("Clay/NoColSign") as MeshInstance3D
+		if s not in UNSIGNED and (sign == null or (sign.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture == null):
+			return "shop props: the %s has lost its painted sign" % s
 	if town.get_node_or_null("Gas/Model/Garage/NoColGarageIn") == null:
 		return "shop props: the gas station has lost its garage's inside"
 	for bit in ["ClayBridge/NoColBridge", "ClayBridge/NoColBridgeGlow", "ClaySquare/NoColSquare", "ClaySquare/NoColSquareGlow", "ClayWaterside/NoColWaterside",

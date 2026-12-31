@@ -6,6 +6,7 @@ coloured lights along the eaves, the hanging sign with a mountain and a pie, OPE
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_east import *
+from clay_signs import hang
 
 E, SHOP, WALL = outside('pizza'); piece, glows = SHOP.piece, SHOP.glows; X2, D, FL, RF, FH = E.w / 2, E.d, E.FL, E.RF, E.FH
 BLUE, BLUE2, GRN, GRN2 = 0x5E8CB4, 0x44688C, 0x3C7A56, 0x28563C; grn = wood(GRN, GRN2, 6, .4); PIT = 24; SCALES = (0xD8483A, 0xE9A23C, 0xF2CE5A, 0x4E9A6A, 0x4A86B8, 0x8E5AA8)
@@ -56,8 +57,7 @@ def _(c):
     c.P(lambda x, y, z: np.maximum(np.hypot(x, (z + .13) / .62) - .30, np.abs(y + .052) - .02), wood(0xD99A4A, 0xA86A2A), (-.32, .32, -.08, -.03, -.33, .07), .008); c.P(lambda x, y, z: np.maximum(np.hypot(x, (z + .13) / .62) - .245, np.abs(y + .060) - .022), 0xF2C44E, (-.26, .26, -.09, -.03, -.29, .03), .006)
     [c.ball((x, -.084, z), (.036, .010, .026), 0xB8382A) for x, z in ((-.13, -.10), (.02, -.05), (.13, -.13), (-.03, -.18), (-.17, -.17), (.15, -.05))]
     c.text('SUMMIT PIES', (0, -.045, -.335), .066, 0x8E241C, .012); c.text('EST. 1963', (0, -.045, -.425), .044, GRN2, .010)
-@piece('name', 5, 4200, (-1.20, -.13, 3.02, 0))
-def _(c): label(c, 3.9, .42, GRN, [('SUMMIT PIES', 0, 0, .27, CREAM)], 0xE9A23C, .06, .04)
+hang(SHOP, 'pizza')   # the painted board: clay_signs.py
 @piece('open', 1.2, 900, (-1.925, .085, 1.35, 0))
 def _(c): c.P(lambda x, y, z: soft([np.maximum(np.hypot(x / .34, z / .17) - 1, -1) * .17, np.abs(y) - .015], .01), GRN, (-.36, .36, -.03, .03, -.19, .19), .004); [c.rod((g * .2, 0, .12), (g * .1, .02, 1.2), .005, IRON) for g in (-1, 1)]
 glows('PizzaOpen', 0xFFE7A0, 1.9, 1.2, 420, (-1.925, .085, 1.35, 0))(lambda c: c.text("OPEN", (0, -.032, 0), .15, 0, .010))
