@@ -42,6 +42,7 @@ var _hare: Node3D
 var _hare_from: Transform3D
 var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
 var _flames: Array[OmniLight3D] = []
+var _lamps: Array[OmniLight3D] = []   ## the lanterns on their posts: out by day, when they burned a white patch into the snow
 var _probe: ReflectionProbe
 var models: Node   ## the heavy models (road_models.gd)
 var village: FishingVillage
@@ -105,7 +106,7 @@ func prepare_zone() -> void:
 	# looks only, out of the Ground's colliders: the far terrain (a trimesh that size cost the main thread ~40 ms going in) and
 	# the Look_* dressing (snow chunks, marker poles, icicles, telephone poles and wires)
 	for n in road_model.get_children():
-		if n.name == &"Road_terrainfar" or String(n.name).begins_with("Look_"):
+		if String(n.name).begins_with("Road_terrainfar") or String(n.name).begins_with("Look_"):   # it and the blocks it is drawn in (tools/import_blocks.gd)
 			road_model.remove_child(n)
 			n.owner = null
 			far.add_child(n)
@@ -459,6 +460,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = "Road_apron"
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # it lies past the 45 m the sun's shadows reach nearly everywhere, and was 880,000 triangles in them
 	mi.mesh = st.commit()
 	_skirt(mi.mesh, mat, known, func(p: Vector2) -> bool:   # does the apron lie there?
 		var i := clampi(floori((p.x - o.x) / APRON_GR), 0, nx - 2)
@@ -902,6 +904,8 @@ func _light_props() -> void:
 		m.add_child(l)
 		if shrine:
 			_flames.append(l)
+		else:
+			_lamps.append(l)
 	for m in marks:
 		if not String(m.name).begins_with("Smoke"):
 			continue
@@ -914,6 +918,10 @@ func _process(_dt: float) -> void:
 	_refresh_probe()
 	for l in _flames:
 		l.light_energy = 1.3 + 0.15 * sin(t * 7.3) + 0.1 * sin(t * 13.1)
+	var dark := NightSky.lamp_dark()
+	for l in _lamps:
+		l.light_energy = dark
+		l.visible = dark > 0.01
 	_hop_hare()
 
 

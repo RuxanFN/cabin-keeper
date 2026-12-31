@@ -671,12 +671,14 @@ func _curl(dt: float) -> void:
 			continue
 		var held := false
 		for ch in (guest.elbows[i] as Node3D).get_children():
-			if ch is Node3D and (ch as Node3D).visible and not String(ch.name).begins_with("Hand") and not String(ch.name).begins_with("Fing"):
+			if ch is Node3D and (ch as Node3D).visible and not ch.name.begins_with("Hand") and not ch.name.begins_with("Fing"):
 				held = true
 		if guest.eat != null:
 			held = i == 1 or guest.eat.put   # the bowl rides on an open mitten
 		_grip[i] = move_toward(_grip[i], 1.0 if held else 0.15, dt * 5.0)   # a little curl at rest: a relaxed hand
-		f.rotation = Vector3(0, 0, (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i])   # toward the palm, which faces the leg
+		var z: float = (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i]   # toward the palm, which faces the leg
+		if absf(f.rotation.z - z) > 0.001:
+			f.rotation = Vector3(0, 0, z)
 
 
 var _open := 0.0

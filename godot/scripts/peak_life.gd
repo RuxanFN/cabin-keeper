@@ -62,6 +62,9 @@ func _exit_tree() -> void:
 	if _task != -1:   # the scan reads this node's own lists
 		Job.finish(_task)
 		_task = -1
+	if _slide != -1:
+		Job.finish(_slide)
+		_slide = -1
 
 
 ## Once the scan is done: the clouds and the lights (main thread, cheap).
@@ -281,7 +284,7 @@ func _tick(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var tint := NightSky.snow_light
+	var tint := NightSky.cloud_light
 	for m in _mats:
 		m.set_shader_parameter("tint", tint)
 	var sun_y := NightSky.sun_direction(NightClock.sky_hour()).y
@@ -350,10 +353,21 @@ func _drive_car(dt: float, cam: Camera3D, dark: float) -> void:
 
 ## Once on some drives: a slab breaks off near a summit in view and pours down the fall line as a growing powder cloud; the rumble
 ## comes after its distance over the speed of sound.
+var _slide := -1   ## the Job finding the way down
 func _avalanche(dt: float, cam: Camera3D) -> void:
 	if avalanche_at < 0.0:
 		return
 	if avalanche_t < 0.0:
+		if _slide >= 0:
+			if Job.done(_slide):
+				Job.finish(_slide)
+				_slide = -1
+				if avalanche_path.size() < 4:
+					avalanche_at = -1.0
+				else:
+					avalanche_t = 0.0
+					rumbled = false
+			return
 		if _t < avalanche_at:
 			return
 		var best := -2.0
@@ -371,15 +385,13 @@ func _avalanche(dt: float, cam: Camera3D) -> void:
 		if best < -1.5:
 			avalanche_at = -1.0
 			return
-		avalanche_path = fall_line(start + (Vector3(cam.global_position.x - start.x, 0, cam.global_position.z - start.z)).normalized() * 25.0)
+		var top := start + (Vector3(cam.global_position.x - start.x, 0, cam.global_position.z - start.z)).normalized() * 25.0
 		var hw := road.get_node_or_null("MountainHighway") as MountainHighway
-		if hw:
-			avalanche_path = hw.short_of(avalanche_path)   # never down over the highway
-		if avalanche_path.size() < 4:
-			avalanche_at = -1.0
-			return
-		avalanche_t = 0.0
-		rumbled = false
+		_slide = Job.start(func():   # 13 ms: not in the middle of a frame
+			avalanche_path = fall_line(top)
+			if hw:
+				avalanche_path = hw.short_of(avalanche_path))   # never down over the highway
+		return
 	avalanche_t += dt
 	var run := 14.0
 	var k := clampf(avalanche_t / run, 0.0, 1.0)

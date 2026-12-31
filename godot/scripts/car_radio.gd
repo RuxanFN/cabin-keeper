@@ -46,9 +46,11 @@ var _show := 0.0
 var _cassette: Node3D
 var _lamp_mats: Array = []
 var _wow := 0.0
+var join := SongJoin.new()    ## tunes in mid-song without a hitch
 
 
 func _ready() -> void:
+	add_child(join)
 	bus = "Music"
 	volume_db = linear_to_db(1.1)   # as the night's music (audio.gd _play_track)
 	finished.connect(_on_finished)  # a song ended: the station's next one, still in step with the clock (or the tape's next)
@@ -115,13 +117,13 @@ func tune(i: int) -> void:
 ## Out of the car or off the tape: remember where the tape was.
 func off() -> void:
 	_keep_tape()
-	stop()
+	join.stop()
 
 
 func _keep_tape() -> void:
 	if is_tape() and playing:
 		var p: Dictionary = GameState.g.get("tapePos", {"i": 0, "t": 0.0})
-		GameState.g["tapePos"] = {"i": int(p.get("i", 0)), "t": get_playback_position()}
+		GameState.g["tapePos"] = {"i": int(p.get("i", 0)), "t": join.from + get_playback_position()}
 
 
 func _on_finished() -> void:
@@ -151,23 +153,21 @@ func on_air(st: Dictionary, now: float) -> Array:
 
 func _play_live() -> void:
 	if station == 0:
-		stop()
+		join.stop()
 		return
 	if is_tape():
 		var p: Dictionary = GameState.g.get("tapePos", {"i": 0, "t": 0.0})
 		var tr := _stream(TAPE.tracks[int(p.get("i", 0)) % TAPE.tracks.size()])
 		if tr == null:
-			stop()
+			join.stop()
 			return
-		stream = tr
-		play(float(p.get("t", 0.0)))
+		join.play(tr, TAPE.tracks[int(p.get("i", 0)) % TAPE.tracks.size()], float(p.get("t", 0.0)))
 		return
 	var at := on_air(STATIONS[station - 1], Time.get_unix_time_from_system())
 	if at.is_empty():
-		stop()
+		join.stop()
 		return
-	stream = _stream(at[0])
-	play(at[1])
+	join.play(_stream(at[0]), at[0], at[1])
 
 
 func _stream(path: String) -> AudioStream:

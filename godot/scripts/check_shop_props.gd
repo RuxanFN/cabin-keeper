@@ -53,6 +53,9 @@ static func run(town: Node3D) -> String:
 			"ClayWaterside/NoColWatersideGlow", "ClayYards/NoColYards", "ClayRiver/NoColRiver", "Woods/Litter1", "Woods/Litter2", "Woods/Litter3", "Inn/Model/Clay/NoColInn", "ForSale/Model/NoColForsale", "Welcome/Model/Clay/NoColWelcome"]:
 		if town.get_node_or_null(bit) == null:
 			return "shop props: the town has lost its %s" % bit
+	for bit in ["ClaySquare/NoColSquare", "ClayWaterside/NoColWaterside", "ClayYards/NoColYards", "ClayRiver/NoColRiver"]:   # tools/import_blocks.gd
+		if town.get_node(bit) is MeshInstance3D or town.get_node(bit).get_child_count() < 2:
+			return "shop props: %s is one mesh again, drawn whole wherever you stand: its .import has lost import_blocks.gd" % bit
 	for h in town.get_node("Houses").get_children():   # build_houses.py's, each over its shell, its front door on the hinge that swings
 		var key := String(h.name)
 		if h.get_node_or_null("NoCol" + key.capitalize().replace(" ", "")) == null and not (key.begins_with("lot") and h.find_child("NoColHouse*", false, false)):

@@ -391,6 +391,8 @@ func _show(dt := 0.0) -> void:
 	_bed.light_color = _light.light_color
 	_bounce.light_energy = _light.light_energy * 0.22
 	_bounce.light_color = _light.light_color
+	for l: Light3D in [_light, _bed, _bounce]:   # out: no shadow maps to draw either
+		l.visible = l.light_energy > 0.001
 	var k := 0
 	for l in get_tree().get_nodes_in_group("flicker_light"):   # the stove and the sign lantern: each its own phase
 		k += 1

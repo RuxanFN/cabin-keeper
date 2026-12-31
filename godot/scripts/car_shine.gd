@@ -9,7 +9,10 @@ const LAYER := 1 << 10   ## the outsides of cars, off layer 1, so the probe in t
 const INSIDE := 1 << 9   ## and what is in or on them: the cabin, the riders, the cat, the crates. Off layer 1 too, but they mirror nothing
 const UNDER := 1 << 7    ## what hangs under the keeper's car: as LAYER, but the driver's camera leaves it out
 const STEP := 6.0
-const EVERY := 2.0      ## s at least between two pictures: on the drive, this often costs nothing you can measure (RTX 4080 SUPER)
+const EVERY := 2.0      ## s at least between two pictures
+const AFAR := Fire.SNOW_LAYER | PerfTune.FAR_LAYER | CarCockpit.SUN_LAYER   ## the snow, the ranges (and the sky): that picture costs nothing you can measure
+const ALL := 1 | AFAR    ## with the trees and houses it is 8 to 12 ms in one frame, every 2 s of the drive: only once you have been STILL
+const STILL := 1.0       ## s
 const REACH := 80.0      ## m, the box round the probe in which cars take its picture
 ## Kevin's pick (2026-12-28): deep paint with a soft sheen and dark, warm old chrome, never bright silver.
 ## Name -> [roughness, metallic, specular, colour if not the model's]. A clearcoat never takes a probe's picture, so the paint does.
@@ -26,6 +29,8 @@ static var _shade_tex: ImageTexture
 var _at := Vector3.INF
 var _hour := -99.0
 var _wait := 0.0
+var _seen_from := Vector3.INF   ## where the camera was
+var _still := 0.0               ## s it has been there
 
 
 func _init() -> void:
@@ -38,7 +43,7 @@ func _init() -> void:
 	ambient_mode = AMBIENT_DISABLED
 	update_mode = UPDATE_ONCE   # moving it draws it again
 	reflection_mask = LAYER | UNDER
-	cull_mask = 1 | Fire.SNOW_LAYER | PerfTune.FAR_LAYER | CarCockpit.SUN_LAYER
+	cull_mask = ALL
 	mesh_lod_threshold = 4.0   # 256 px a side
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
@@ -98,6 +103,9 @@ static func _shade() -> ImageTexture:
 func _process(dt: float) -> void:
 	_wait -= dt
 	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_still = _still + dt if cam.global_position.distance_to(_seen_from) < 0.5 * dt + 0.002 else 0.0
+		_seen_from = cam.global_position
 	if _wait > 0.0 or cam == null:
 		return
 	var near: Node3D = null
@@ -108,8 +116,10 @@ func _process(dt: float) -> void:
 		return
 	var p := near.global_position + Vector3.UP * 1.0
 	var h := NightClock.sky_hour()
-	if p.distance_to(_at) < STEP and absf(h - _hour) < 0.1:
+	var still := _still > STILL
+	if p.distance_to(_at) < STEP and (not still or cull_mask == ALL and absf(h - _hour) < 0.1):
 		return
+	cull_mask = ALL if still or _at == Vector3.INF else AFAR
 	_wait = EVERY
 	if p.distance_to(_at) < 0.01:
 		p.y += 0.02   # only a move draws it again

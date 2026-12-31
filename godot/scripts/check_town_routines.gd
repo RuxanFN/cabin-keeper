@@ -74,9 +74,11 @@ static func _shovel(life: TownLife, player: CharacterBody3D) -> String:
 		return "routines: no fresh snow on %s at 5 AM (%s)" % [place, j.done]
 	var t0 := Time.get_ticks_usec()
 	for i in range(1, 11):
-		chores._shape(j, i)
+		chores._work_out(j, i, TownChores.deep())
+		chores._send(j)
 	print("routines: a shovelful's new snow takes %.1f ms" % ((Time.get_ticks_usec() - t0) / 10000.0))
-	chores._shape(j, 0)
+	chores._work_out(j, 0, TownChores.deep())
+	chores._send(j)
 	NightClock.hold = start + TownChores.WORK * 0.5
 	if not await _wait(player, 4.0, func(): return life.bodies.has(j.key) and life._st[j.key].idle.hold == "shovel" and j.done > 8):
 		return "routines: Mara isn't shovelling half way through (bodies %s, %d gone)" % [life.bodies.keys(), j.done]

@@ -31,6 +31,13 @@ func run(host: Node) -> String:
 	NightClock.tick(NightClock.DUSK_HOUR * 10.0)
 	if float(GameState.n.day) != 20.0 or float(GameState.n.time) != 0.0:
 		return "open: dusk should have fallen and the night not yet started (day %s, time %s)" % [GameState.n.day, GameState.n.time]
+	var hold := NightClock.hold
+	for at: Array in [[12.0, 0.0], [21.0, 1.0]]:   # the lamps along the way: out at noon, lit at nine in the evening
+		NightClock.hold = at[0]
+		var lit := NightSky.lamp_dark()
+		NightClock.hold = hold
+		if not is_equal_approx(lit, at[1]):
+			return "at %d h the road's lamps are %.2f lit, not %.0f" % [at[0], lit, at[1]]
 	# sky colours and lights by the hour
 	var dusk := NightSky.sky_colors(18.6)
 	var mid := NightSky.sky_colors(25.5)
@@ -41,7 +48,7 @@ func run(host: Node) -> String:
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
 	# the daylight (2026-12-28): a stronger sun out of doors, the rooms left as they were; the fog comes with the foggy event and goes again
-	var hold := NightClock.hold
+	hold = NightClock.hold
 	var event = GameState.n.get("event", "")
 	NightClock.hold = 13.0
 	GameState.n.event = "clear"

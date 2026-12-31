@@ -83,8 +83,24 @@ func _mark(s: Dictionary, prop: String, empty: String) -> Transform3D:
 	return s.xf * (_empties[prop].get(empty, Transform3D.IDENTITY) as Transform3D)
 
 
+const PROPS := ["Road_axe", "Road_round", "Road_letters", "Road_mailbag", "Road_mug", "Road_bird", "Road_triangle"]
+var _packs := {}   ## name -> PackedScene: duplicate() of a mesh waits for the render thread, a hitch at the wheel; instantiate() does not
+
+
+func _pack_props() -> void:
+	for name_ in PROPS:
+		var n: Node3D = Hands.clone_item("Prop_bullfinch") if name_ == "Road_bird" else _side_src.get_node(name_).duplicate()
+		for c in n.find_children("*", "", true, false):
+			c.owner = n
+		_packs[name_] = PackedScene.new()
+		_packs[name_].pack(n)
+		n.free()
+
+
 func _prop(name_: String) -> Node3D:
-	var n: Node3D = Hands.clone_item("Prop_bullfinch") if name_ == "Road_bird" else _side_src.get_node(name_).duplicate()
+	if _packs.is_empty():   # a check that spawns before the first frame
+		_pack_props()
+	var n: Node3D = _packs[name_].instantiate()
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if name_ in ["Road_bird", "Road_letters", "Road_mug"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(n)
@@ -100,6 +116,8 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------------------------------------------------- spawning
 
 func _process(dt: float) -> void:
+	if _packs.is_empty():   # the first frame, behind the loading picture
+		_pack_props()
 	var cam = get_tree().get_first_node_in_group("chase_cam") as Node3D
 	if cam == null or road == null or not Guest.warmed:
 		return
@@ -110,15 +128,19 @@ func _process(dt: float) -> void:
 		at = global_transform * (pin as Vector3)
 	var stopped: bool = car != null and car.driving and absf(car.forward_speed()) < car.EXIT_SPEED
 	var fast: bool = car != null and car.driving and absf(car.forward_speed()) > 3.0
-	life_tick(minf(dt, 0.1), at, stopped, fast)
+	Guest.make_ahead(spots.filter(func(s): return not s.on and _flat(global_transform * s.xf.origin - at) < NEAR * 2.5).reduce(func(a, s): return a + s.looks, []))
+	life_tick(minf(dt, 0.1), at, stopped, fast, true)
 
 
-func life_tick(dt: float, at: Vector3, stopped: bool, fast: bool) -> void:
+## `one`: at most one spot's people come in this step, so two of them never share a frame.
+func life_tick(dt: float, at: Vector3, stopped: bool, fast: bool, one := false) -> void:
 	_car_pos = at
+	var came := false
 	for s in spots:
 		var d = _flat(global_transform * s.xf.origin - at)
-		if not s.on and d < NEAR:
+		if not s.on and d < NEAR and not (one and (came or not s.looks.all(Guest.ready))):
 			_spawn_spot(s)
+			came = true
 		elif s.on and d > FAR:
 			_despawn_spot(s)
 		if not s.on:

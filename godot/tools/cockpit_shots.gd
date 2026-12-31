@@ -63,6 +63,9 @@ func _ready() -> void:
 	if "--wipers" in OS.get_cmdline_user_args():
 		await _wipers(car)
 		return
+	if "--along" in OS.get_cmdline_user_args():
+		await _along(car)
+		return
 	var t0 := 0.0
 	for s in [[0.55, "fp_climb_in.png"], [2.4, "fp_seated.png"], [9.0, "fp_drive_a.png"], [15.0, "fp_drive_b.png"], [21.0, "fp_drive_c.png"]]:
 		await get_tree().create_timer(s[0] - t0).timeout
@@ -144,6 +147,39 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _snap("chase.png")
 	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
+	get_tree().quit()
+
+
+## `--road --cockpit-shots <dir> --along [--flat-out] [--hour 21] [--event fog]`: the whole drive to town, a picture every 4 s and another two
+## frames later (a picture that differs from its pair by more than the road moved is flickering), every third one out of a side window.
+func _along(car: VehicleBody3D) -> void:
+	await get_tree().create_timer(5.0).timeout
+	var world := get_tree().root.find_child("World", true, false) as World
+	var i := 0
+	var last := car.global_position
+	var fast := "--flat-out" in OS.get_cmdline_user_args()   # no traffic, a picture a second
+	if fast and world.road.get_node_or_null("Traffic"):
+		world.road.get_node("Traffic").queue_free()
+	while i < (70 if fast else 40):
+		if i % (6 if fast else 3) == 2:
+			car._look = Vector2(1.1 if i % 2 else -1.1, 0.05)
+			car._look_idle = 0.0
+			await get_tree().create_timer(0.4).timeout
+		for k in 2:
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.save_jpg(dir.path_join("along_%02d%s.jpg" % [i, "ab"[k]]), 0.92)
+			await get_tree().process_frame
+		print("along %02d at %s, %.1f m/s" % [i, car.global_position.snapped(Vector3.ONE * 0.1), car.forward_speed()])
+		car._look = Vector2.ZERO
+		var tr := world.road.get_node_or_null("Traffic")
+		if i > 2 and absf(car.forward_speed()) < 0.3 and tr:   # nose to nose with the plough: neither gives way to an autopilot
+			tr.queue_free()
+		i += 1
+		await get_tree().create_timer(0.8 if fast else 3.4).timeout
+		if not world.autopilot and car.global_position.distance_to(last) < 0.5:
+			break
+		last = car.global_position
 	get_tree().quit()
 
 

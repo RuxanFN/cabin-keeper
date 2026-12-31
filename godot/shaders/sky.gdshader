@@ -116,14 +116,18 @@ float cloud_density(vec3 p, float t, int oct) {
 	vec2 g = p.xz + w.xz;
 	g += (vec2(vnoise3(vec3(g * 0.0002, 1.0)), vnoise3(vec3(g * 0.0002, 7.0))) - 0.5) * 900.0;   // warp: no rows, no grid
 	float clump = vnoise3(vec3(g * 0.00011, 3.0));
-	float cell = vnoise3(vec3(g * 0.00048, 11.0)) * 0.7 + vnoise3(vec3(g * 0.0011, 17.0)) * 0.3;
-	float cov = cell * 0.7 + clump * 0.5 + (1.0 - smoothstep(600.0, 3200.0, length(p.xz - vec2(37000.0, 0.0)))) * 0.05;   // a little more overhead
+	float cell = vnoise3(vec3(g * 0.00048, 11.0)) * 0.7;
+	float over = (1.0 - smoothstep(600.0, 3200.0, length(p.xz - vec2(37000.0, 0.0)))) * 0.05;   // a little more overhead
 	float lo = 0.84 - uCover * 0.3;
+	if ((cell + 0.3) * 0.7 + clump * 0.5 + over <= lo) return 0.0;   // even a full second octave leaves no cover
+	cell += vnoise3(vec3(g * 0.0011, 17.0)) * 0.3;
+	float cov = cell * 0.7 + clump * 0.5 + over;
 	cov = smoothstep(lo, lo + 0.18, cov);   // gaps of clear sky between them
 	if (cov <= 0.0) return 0.0;
 	float h = clamp((p.y - CB) / (CT - CB), 0.0, 1.0);
 	float top = 0.28 + 0.72 * cov;   // big clouds tower, small ones stay flat puffs
 	float shape = smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(top * 0.4, top, h));
+	if (cov * shape <= 0.03) return 0.0;   // the noise below only takes away: nothing would be left (most steps, over a small cloud's top)
 	vec3 q = (p + w) * 0.0015;
 	q += (vec3(vnoise3(q * 1.3 + 4.0), vnoise3(q * 1.3 + 9.0), vnoise3(q * 1.3 + 15.0)) - 0.5) * 0.35;
 	float b = puff(q) * 0.5 + puff(q * 2.1 + 5.1) * 0.32 + puff(q * 4.3 + 1.7) * 0.18;   // cauliflower heads, big and small
@@ -141,6 +145,7 @@ float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * 
 // Lcol: light on the tops; shade: the cool underside; amb: the sky's own colour; vis: how much cloud shows (less at night).
 vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis, float jit) {
 	if (v.y < 0.012 || vis <= 0.0) return vec4(0.0);
+	if (CB / v.y >= 19000.0) return vec4(0.0);   // `far`, at the end, would be 0
 	float t0 = CB / v.y, t1 = min(CT / v.y, t0 + 6000.0);
 	float dt = (t1 - t0) / 28.0;
 	float s = t0 + dt * jit, st = dt;
@@ -185,8 +190,11 @@ vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 shade, vec3 amb, float t, float vis,
 	vec2 cq = (v.xz * (8000.0 / v.y) + vec2(t * 9.0, t * 3.0)) * 0.00016 + vec2(9.0, 0.0);
 	cq += (vec2(vnoise3(vec3(cq * 1.7, 40.0)), vnoise3(vec3(cq * 1.7, 47.0))) - 0.5) * 0.55;
 	float pk = smoothstep(0.55, 0.75, vnoise3(vec3(cq * 0.35, 50.0)));
-	float ci = vnoise3(vec3(cq.x * 1.2, cq.y * 2.2, 20.0)) * 0.5 + vnoise3(vec3(cq.x * 3.1, cq.y * 7.3, 31.0)) * 0.3 + vnoise3(vec3(cq.x * 6.0, cq.y * 17.0, 12.0)) * 0.2;
-	ci = smoothstep(0.52, 0.8, ci) * pk * 0.2 * smoothstep(0.03, 0.3, v.y);
+	float ci = 0.0;
+	if (pk > 0.0 && v.y > 0.03) {   // else the wisps come to nothing
+		ci = vnoise3(vec3(cq.x * 1.2, cq.y * 2.2, 20.0)) * 0.5 + vnoise3(vec3(cq.x * 3.1, cq.y * 7.3, 31.0)) * 0.3 + vnoise3(vec3(cq.x * 6.0, cq.y * 17.0, 12.0)) * 0.2;
+		ci = smoothstep(0.52, 0.8, ci) * pk * 0.2 * smoothstep(0.03, 0.3, v.y);
+	}
 	light += trans * ci * (Lcol * 0.5 + amb * 0.75);
 	trans *= 1.0 - ci;
 	float far = (1.0 - smoothstep(7000.0, 19000.0, t0)) * smoothstep(0.012, 0.1, v.y) * vis;   // into the haze with distance
@@ -235,7 +243,7 @@ void sky() {
 		float c = cos(uRot), s = sin(uRot);
 		vec3 r = v * c + cross(A, v) * s + A * dot(A, v) * (1.0 - c);
 		float st = 0.0;
-		for (int k = 0; k < 2; k++) {
+		for (int k = 0; k < 2 && uStars > 0.0 && dark > 0.0 && uCloud < 1.0 && v.y > -0.02; k++) {   // only where a star can show
 			float sc = k == 0 ? 150.0 : 290.0;
 			vec3 p = r * sc;
 			vec3 cell = floor(p);

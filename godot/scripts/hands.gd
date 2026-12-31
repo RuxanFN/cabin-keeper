@@ -297,7 +297,14 @@ static func clone_item(name: String, extras := false) -> Node3D:
 	var src: Node3D = root.find_child(name, true, false) if root and name != "" else null
 	if src == null:
 		return null
-	var o := src.duplicate() as Node3D
+	# packed once, then instantiated: duplicate() asks the render thread for each mesh's settings and waits a whole frame for them
+	if not src.has_meta("pack"):
+		for c in src.find_children("*", "", true, false):
+			c.owner = src
+		var pack := PackedScene.new()
+		pack.pack(src)
+		src.set_meta("pack", pack)
+	var o := (src.get_meta("pack") as PackedScene).instantiate() as Node3D
 	o.transform = Transform3D.IDENTITY
 	if name == "Item_lantern":
 		for m in o.find_children("*", "MeshInstance3D", true, false):

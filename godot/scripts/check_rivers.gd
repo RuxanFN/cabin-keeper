@@ -41,10 +41,14 @@ static func run(road: Node3D, town: Node3D) -> String:
 ## The town river's clay itself, where the snow sheet does not cover it: its ice shelves, its rocks and the pond hold you up where you see them
 ## (Christian, 2026-12-24: he sank 20 cm through them), and the snow painted on it takes prints.
 static func _shelves(town: Node3D, space: PhysicsDirectSpaceState3D) -> String:
-	var mi := town.get_node("ClayRiver").find_child("NoColRiver", true, false) as MeshInstance3D
-	var arr := mi.mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var nv: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var mi: MeshInstance3D
+	var v := PackedVector3Array()
+	var nv := PackedVector3Array()
+	for block in town.get_node("ClayRiver").find_children("NoColRiver*", "MeshInstance3D", true, false):   # (tools/import_blocks.gd)
+		mi = block
+		var arr := mi.mesh.surface_get_arrays(0)
+		v.append_array(arr[Mesh.ARRAY_VERTEX])
+		nv.append_array(arr[Mesh.ARRAY_NORMAL])
 	var seen := 0
 	var soft: Array[String] = []
 	for i in range(0, v.size(), 23):

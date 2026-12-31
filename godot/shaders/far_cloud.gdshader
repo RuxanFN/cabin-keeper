@@ -51,7 +51,7 @@ void fragment() {
 		a = across * smoothstep(0.0, 0.15, u) * pow(1.0 - u, 1.8) * smoothstep(0.35, 0.85, st) * 0.7;
 	} else if (kind == 2) {   // puff: a lumpy round cloud
 		vec2 q = UV * 2.0 - 1.0;
-		float r = length(q) + (fbm(q * 2.2 + seed + t * 0.05) - 0.5) * 0.5;
+		float r = length(q) * 1.25 + (fbm(q * 2.2 + seed + t * 0.05) - 0.5) * 0.5;   // 1.25: gone before the quad's edge, which cut it straight
 		a = smoothstep(1.0, 0.35, r);
 	}
 	vec3 col = tint;

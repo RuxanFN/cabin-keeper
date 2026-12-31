@@ -415,6 +415,7 @@ func _process(dt: float) -> void:
 	var ps := _snow()
 	for k in kinds:
 		var d: Dictionary = kinds[k]
+		var left := false
 		for i in N:
 			if d.fade[i] >= 1.0:
 				continue
@@ -433,11 +434,12 @@ func _process(dt: float) -> void:
 					d.mm.set_instance_transform(i, t)
 					d.y[i] = y
 			d.age[i] += dt
+			left = true
 			if d.age[i] < HOLD:
 				continue
 			d.fade[i] = minf(1.0, d.fade[i] + rate * dt)
 			d.mm.set_instance_custom_data(i, Color(d.fade[i], 0, 0, 0))
 			if d.fade[i] >= 1.0:
 				_hide(d, i)
-		if d.node.visible and not Array(d.fade).any(func(f): return f < 1.0):
+		if d.node.visible and not left:
 			d.node.visible = false

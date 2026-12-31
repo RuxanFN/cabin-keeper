@@ -7,6 +7,7 @@ extends RefCounted
 
 static var _jobs := {}   ## number -> its threads
 static var _last := -1
+static var what := {}   ## number -> whose it is (tools/hitch_log.gd)
 
 
 ## Runs `f()`, or with `n` `f(0)` to `f(n - 1)` on up to `workers` threads. Returns the job's number, 0 or more.
@@ -27,6 +28,7 @@ static func start(f: Callable, n := 0, workers := 1) -> int:
 	var threads: Array[Thread] = []
 	_last += 1
 	_jobs[_last] = threads
+	what[_last] = "%s:%s" % [(f.get_object().get_script().resource_path if f.get_object() is Node else str(f.get_object())).get_file(), f.get_method()]
 	if DisplayServer.get_name() == "headless":   # its renderer is not safe for two threads: meshes made on both at once crash it, now or on quitting
 		run.call()
 		return _last
