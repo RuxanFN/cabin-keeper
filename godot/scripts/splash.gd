@@ -2,9 +2,9 @@ extends Node
 ## The game's main scene: the Godot logo, the KC Interactive splash, then the title, as one camera move.
 ## Biscuit taps a snow globe, its snow swirls up, and the camera goes through the glass and between the letters into the little
 ## cabin's own night, which is the menu's. boot.gd draws the pictures. Here:
-##   logo   the Godot screen, still and silent, until the curtain is up; then the splash's opening goes round (Boot.LOOP) while the
-##          title's scripts load on a worker (at least LOGO_MIN).
-##   show   the splash, 4 s, once. The title is built behind it, then shown a few parts a frame (its first draw compiles shaders).
+##   logo   the Godot screen, still and silent, until the curtain is up (at least LOGO_MIN); then the splash plays up to Boot.HOLD, and
+##          the globe's snow whirls there for as long as it takes to load the title, build it and draw it unseen, a few parts a frame.
+##   show   only then the dive (Boot.go): it ends in solid snow, and a title not ready by then left that standing there for seconds.
 ##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
 ## It can't be skipped (Kevin, 2026-12-29): the game is read behind it, or the loading screen would take that much longer. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
 ## Launch flags that mean "go straight to a scene" (`Boot.DIRECT`) skip it all, unless `--title` is given.
@@ -12,9 +12,9 @@ extends Node
 const TITLE := "res://scenes/title.tscn"
 const MAIN := "res://scenes/main.tscn"
 const LOGO_MIN := 1.5      ## seconds the Godot screen is up, the engine's own start included
-const CUT := 120 / 30.0     ## the splash's last frame, solid snow: the live title comes out of it, and it holds until the title is ready
+const CUT := 120 / 30.0     ## the splash's last frame, solid snow: the live title comes out of it, and the title is ready before the dive starts
 const BUILD := 0.45        ## the title's build starts here, once the splash has faded in
-const REVEAL := 1.9        ## the title is first drawn from here, behind the picture: its first frames take 0.1 s each, so they come while only the snow moves
+const REVEAL := 1.9        ## with no curtain, the title is first drawn from here, behind the picture: its first frames take 0.1 s each, so they come while only the snow moves
 const BLEND := 0.5         ## the snow clears off the live title
 const FLY := 2.5           ## the title's camera slows into the menu
 const FROM := 0.9          ## how far back it starts (`title.far`)
@@ -36,7 +36,6 @@ var _fast := false         ## --check / --shot: skip the splash after a moment
 var _ahead := false        ## the game is being read (GameState.load_ahead)
 var _state := ""           ## logo, show, land
 var _canvas: Control       ## the pictures
-var _sound: AudioStreamPlayer
 var _buffers := false      ## `_make_buffers` is done
 var _raising := false      ## waiting for the curtain to come up
 var _far := false          ## the curtain (curtain.gd) shows the splash, over this window: here the Godot screen stays up under it
@@ -96,14 +95,15 @@ func _process(dt: float) -> void:
 		"show":
 			Boot.advance()
 			if _far:
-				if Boot.time < CUT - WAKE:
-					return
-				if Engine.max_fps == RESTING:
+				if Boot.time >= CUT - Boot.HOLD / Boot.FPS - WAKE and Engine.max_fps == RESTING:
 					_full()
 			elif not _title or (Boot.time < REVEAL and not _fast):
 				return _canvas.queue_redraw()
-			_live()
-			if _reveal(dt) and (_at_cut() or _fast):
+			else:
+				_live()
+			if not _far and Boot.looping and _reveal(dt):
+				Boot.go()
+			if _at_cut() if _far or not _fast else _reveal(dt):
 				_state = "land"
 				Quality.display()
 				_title._ui.visible = false
@@ -135,7 +135,6 @@ func _wait() -> void:
 		GameState.load_ahead()   # the inn, its road and town: beside the shaders still to come and the film
 	if Boot.kinds or (_far and not SOLID.presort()):   # those stop this thread for up to 0.3 s, which only the curtain hides
 		return
-	_go()
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
 		var guest: GDScript = load("res://scripts/guest.gd")
 		var robe: GDScript = load("res://scripts/wardrobe.gd")
@@ -164,15 +163,6 @@ func _raise() -> void:
 	_far = true
 
 
-## The title's scripts are in, and the build takes about as long as the splash: Biscuit may lift her paw.
-func _go() -> void:
-	while _raising:
-		await get_tree().process_frame
-	if _far:
-		Boot.curtain.tell({"do": "go"})
-		Boot.play()
-
-
 func _volume() -> float:
 	return Sfx._db(float(GameState.settings.get("sfx", 0.8)) / 0.8)
 
@@ -194,22 +184,21 @@ func _show() -> void:
 			await get_tree().process_frame
 		_settle = 0.0
 		_smooth = 0
-		if not _far or Boot.time >= CUT - WAKE:
-			_full()
+		_full()   # its first full-size frames are slow too
+		while not _reveal(get_process_delta_time()):
+			await get_tree().process_frame
 	_state = "show"
 	if _far:
-		if Boot.time < CUT - WAKE:
-			Quality.display()
-			Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
+		Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
+		Boot.curtain.tell({"do": "go"})
+		Boot.play()   # its own clock, from the dive's start
 		return
+	Boot.looping = not _fast and _title == null
+	if not _fast:
+		Boot.sound(_volume())
 	Boot.play()
-	_sound = AudioStreamPlayer.new()
-	_sound.stream = load("res://assets/splash/splash.wav")
-	_sound.volume_db = _volume()
-	add_child(_sound)
 	if _fast:
 		return _build()
-	_sound.play()
 	if _title:
 		return
 	get_tree().create_timer(BUILD).timeout.connect(_build)
@@ -291,7 +280,7 @@ func _exit_tree() -> void:
 	_join()   # quit during the splash
 
 
-## The splash's last frame is up. The curtain says so itself: its opening round may have had a little to go.
+## The splash's last frame is up. The curtain says so itself: its idle picture may have had a little to go.
 func _at_cut() -> bool:
 	return Boot.curtain.said("cut") or not Boot.curtain.alive() if _far else Boot.time >= CUT
 
@@ -306,7 +295,7 @@ func _live() -> void:
 ## A few more of the title's parts each frame, then wait for its frames to come smoothly. True when it is ready.
 func _reveal(dt: float) -> bool:
 	if _hidden:
-		_per = _per * 2 if _state == "build" or dt < 0.05 and (_far or Boot.time > CUT) else 1   # one at a time while there is time for it; under the curtain nobody sees a slow frame
+		_per = _per * 2 if _state == "build" or dt < 0.05 and Boot.time >= Boot.HOLD / Boot.FPS else 1   # one at a time while there is time for it; under the curtain nobody sees a slow frame
 		for i in mini(_per, _hidden.size()):
 			var c = _hidden.pop_back()
 			if is_instance_valid(c):
@@ -314,7 +303,7 @@ func _reveal(dt: float) -> bool:
 		return false
 	_settle += dt
 	_smooth = _smooth + 1 if dt < 0.05 else 0
-	return _smooth >= SMOOTH or _settle >= (WAKE if _far else SETTLE_MAX)
+	return _smooth >= SMOOTH or _settle >= SETTLE_MAX
 
 
 ## Out of the snow: the live title, its camera flying in and slowing into the menu.

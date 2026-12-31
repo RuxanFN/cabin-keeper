@@ -13,8 +13,11 @@ const LOGO := "res://assets/splash/godot.png"
 const FRAMES := "res://assets/splash/globe.bin"   ## packed by cabin-keeper/blender/splash2/pack.py
 const FPS := 30.0
 const AHEAD := 8           ## frames decoded in advance
-const LOOP := 15           ## the opening frames, before she lifts her paw: they go round and round until `go`
-const MELT := 0.2          ## the end of a round melts into the start of the next, seconds
+const IDLE := "res://assets/splash/idle.bin"      ## splash2/idle.py: goes round from HOLD until `go`
+const HOLD := 76           ## the film waits before this frame, the snow whirling: the tap is done and the camera has not moved yet
+const PERIOD := 24         ## the film goes on only after a whole one of these, or the snow would jump
+const MELT := 0.25         ## the idle picture melts into the film, seconds (Biscuit has moved)
+const ROOM := Vector2(0.12, 0.9)   ## seconds of splash.wav with only the room in them: it goes round with the idle picture
 const WORKERS := 3         ## threads that decode: one 1440p frame takes about as long as it is on screen
 const FADE := 0.4          ## the Godot screen into the splash, seconds
 const DIRECT := ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]   ## go straight to a scene, unless `--title` is given
@@ -35,15 +38,22 @@ var _starts := PackedInt64Array()
 var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _stop := false
-var looping := false       ## the opening goes round (the curtain, while the title loads)
-var _base := 0             ## frames shown in rounds before the one that goes on to the end
-var _next := 0             ## the next frame to decode, counting every round
-var _queue: Array = []     ## [frame, counting every round, Image]
-var _old: RID              ## the end of the last round, melting away
+var looping := false       ## stay in the idle picture until `go`: set it before `play`
+var _base := 0             ## idle frames shown before the film goes on
+var _film := 0             ## how many frames the film has; the idle ones follow in _sizes
+var _next := 0             ## the next frame to decode, counting the idle ones
+var _queue: Array = []     ## [frame, counting the idle ones, Image]
+var _old: RID              ## the last idle picture, melting away
 var _wrapped := 0          ## when that began, us
 var _tex: RID
 var _playing := false
 var _began := 0
+var _sound: AudioStreamPlayer
+var _room: AudioStreamPlayer
+var _volume := 0.0
+var _waiting := false      ## the idle picture is up
+var _hush := 0.0           ## how far the room has taken over from the film's sound
+var _mixed := 0
 
 
 static func direct() -> bool:
@@ -119,17 +129,20 @@ func _ready() -> void:
 func open_frames() -> void:
 	if _threads:
 		return
-	var f := FileAccess.open(FRAMES, FileAccess.READ)
-	if f == null or f.get_buffer(4).get_string_from_ascii() != "KCSP":
-		push_error("splash: can't read %s" % FRAMES)   # the night stays up, and the title follows
-		return
-	var at := 0
-	for i in f.get_32():
-		_sizes.append(f.get_32())
-	at = f.get_position()
-	for s in _sizes:
-		_starts.append(at)
-		at += s
+	for path in [FRAMES, IDLE]:
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null or f.get_buffer(4).get_string_from_ascii() != "KCSP":
+			push_error("splash: can't read %s" % path)   # the night stays up, and the title follows
+			return
+		var first := _sizes.size()
+		for i in f.get_32():
+			_sizes.append(f.get_32())
+		var at := f.get_position()
+		for s in _sizes.slice(first):
+			_starts.append(at)
+			at += s
+		if path == FRAMES:
+			_film = _sizes.size()
 	for i in WORKERS:
 		var t := Thread.new()
 		t.start(_decode)
@@ -138,13 +151,16 @@ func open_frames() -> void:
 
 ## A worker: takes the next frame nobody has yet, and keeps the queue in order.
 func _decode() -> void:
-	var f := FileAccess.open(FRAMES, FileAccess.READ)
+	var film := FileAccess.open(FRAMES, FileAccess.READ)
+	var idle := FileAccess.open(IDLE, FileAccess.READ)
 	while true:
 		_lock.lock()
 		var stop := _stop
 		var i := _next
-		var full := _queue.size() >= AHEAD or i - _base >= _sizes.size()
-		var at_frame := i % LOOP if looping else i - _base
+		var full := _queue.size() >= AHEAD or (not looping and i - _base >= _film)
+		var at_frame := i
+		if i >= HOLD:
+			at_frame = _film + (i - HOLD) % (_sizes.size() - _film) if looping or i < HOLD + _base else i - _base
 		if not stop and not full:
 			_next = i + 1
 		_lock.unlock()
@@ -153,6 +169,7 @@ func _decode() -> void:
 		if full:
 			OS.delay_msec(3)
 			continue
+		var f := film if at_frame < _film else idle
 		f.seek(_starts[at_frame])
 		var img := Image.new()
 		img.load_jpg_from_buffer(f.get_buffer(_sizes[at_frame]))
@@ -169,13 +186,47 @@ func _decode() -> void:
 func play() -> void:
 	_playing = true
 	_began = Time.get_ticks_usec()
+	if _sound:
+		_sound.play()
 
 
-## The opening has gone round long enough: this round goes on to the end.
+## The splash's sound, from the next `play` on.
+func sound(db: float) -> void:
+	_volume = db
+	_sound = AudioStreamPlayer.new()
+	_sound.stream = load("res://assets/splash/splash.wav")
+	_room = AudioStreamPlayer.new()
+	var room: AudioStreamWAV = _sound.stream.duplicate()
+	room.loop_mode = AudioStreamWAV.LOOP_PINGPONG
+	room.loop_begin = int(ROOM.x * room.mix_rate)
+	room.loop_end = int(ROOM.y * room.mix_rate)
+	_room.stream = room
+	for p: AudioStreamPlayer in [_sound, _room]:
+		p.volume_db = db
+		add_child(p)
+
+
+## The film's sound gives way to the room's while the picture waits, and comes in again where the film goes on.
+func _mix(waiting: bool) -> void:
+	var now := Time.get_ticks_usec()
+	var dt := minf((now - _mixed) / 1000000.0, 0.05)
+	_mixed = now
+	if waiting != _waiting:
+		_waiting = waiting
+		if waiting:
+			_room.play()
+		else:
+			_sound.play(time)
+	_hush = move_toward(_hush, float(waiting), dt / (0.8 if waiting else 0.15))
+	_sound.volume_db = _volume + linear_to_db(1.0 - _hush)
+	_room.volume_db = _volume + linear_to_db(_hush)
+
+
+## The title is ready: the film goes on to its end.
 func go() -> void:
 	_lock.lock()
 	if looping:
-		_base = _next / LOOP * LOOP
+		_base = ceili(maxi(0, _next - HOLD) / float(PERIOD)) * PERIOD
 		looping = false
 	_lock.unlock()
 
@@ -187,7 +238,7 @@ func showing() -> bool:
 
 ## Whether its last frame is up (at once if there are no frames to read).
 func over() -> bool:
-	return _playing and (time >= _sizes.size() / FPS)
+	return _playing and (time >= _film / FPS)
 
 
 ## Move the picture on to now. It keeps time with the sound: behind, it leaves frames out.
@@ -195,7 +246,10 @@ func advance() -> void:
 	if not _playing:
 		return
 	var up := (Time.get_ticks_usec() - _began) / 1000000.0
-	time = fmod(up, LOOP / FPS) if looping else maxf(0.0, up - _base / FPS)
+	var hold := minf(up, HOLD / FPS)
+	time = hold if looping else maxf(hold, up - _base / FPS)
+	if _sound:
+		_mix(up * FPS >= HOLD and (looping or up * FPS < HOLD + _base))
 	var got: Array = []
 	_lock.lock()
 	while _queue and (_queue[0][0] <= up * FPS):
@@ -203,7 +257,7 @@ func advance() -> void:
 	_lock.unlock()
 	if got.is_empty() or got[0] < frame:   # a late one never takes the picture back
 		return
-	if frame >= 0 and got[0] / LOOP != frame / LOOP and (looping or frame < _base):   # a new round
+	if _base and not looping and frame < HOLD + _base and got[0] >= HOLD + _base:   # from the idle picture into the film
 		if _old.is_valid():
 			RenderingServer.free_rid(_old)
 		_old = _tex
@@ -299,6 +353,11 @@ func finish() -> void:
 		_threads.clear()
 	_queue.clear()
 	_logo = null
+	for p in [_sound, _room]:
+		if p:
+			p.queue_free()
+	_sound = null
+	_room = null
 	for rid: RID in [_tex, _old]:
 		if rid.is_valid():
 			RenderingServer.free_rid(rid)

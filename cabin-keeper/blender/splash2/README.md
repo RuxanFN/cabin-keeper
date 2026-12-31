@@ -7,7 +7,8 @@
    `world.py` and `shot.py` (camera, lights, render settings). Save it here as `kc_splash.blend` (not in git).
 2. Render: `blender -b kc_splash.blend -P render.py -- <this folder>/frames 100 <samples>`. A half-size preview: `preview 50 32`.
    To make her keys again (after a change to her rig), see the top of `biscuit_pose.gd`; the picture on the wall: `python picture.py`.
-3. `python pack.py` writes `godot/assets/splash/globe.bin`; `python sound.py` writes `splash.wav`.
+3. `python pack.py` writes `godot/assets/splash/globe.bin`; `python sound.py` writes `splash.wav`. Then `python idle.py` writes `idle.bin` from
+   `globe.bin`: the 4 s that go round before the dive while the menu loads.
 4. The Godot logo screen: `godot_screen.py`.
 
 It ends in solid snow, never on a cabin of its own: the game's live menu comes out of that (`splash.gd CUT` is the last frame). The paw's
