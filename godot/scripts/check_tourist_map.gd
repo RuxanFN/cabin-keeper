@@ -68,6 +68,16 @@ func _run(m: TouristMap) -> String:
 		return "M did not fold the map away (open %s, k %.2f)" % [m.open, m.k]
 	if GameState.ui_open or m.rig.visible:
 		return "the map is down but the game still thinks it is up"
+	m.hands.set_shown(false)   # as at the wheel: no mittens to hold it, so it is a picture on the screen and nothing stops
+	_press()
+	if not await _until(func(): return m.card != null) or m.open or GameState.ui_open:
+		return "M with the hands put away did not show the map on the screen (open %s, menu %s)" % [m.open, GameState.ui_open]
+	if m.pin_uv.distance_to(TouristMap._uv(m._data.home)) > 0.1:
+		return "the map on the screen has its pin at %s in the yard" % m.pin_uv
+	_press()
+	if not await _until(func(): return m.card == null):
+		return "M did not take the map off the screen"
+	m.hands.set_shown(true)
 	m.open_map(true)   # off the stand: a look, and it is put away
 	if not await _until(func(): return m.k >= 1.0) or not await _until(func(): return not m.open and m.k <= 0.0) or GameState.ui_open:
 		return "the first map did not go away by itself (open %s, k %.2f)" % [m.open, m.k]

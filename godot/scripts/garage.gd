@@ -1,8 +1,8 @@
 class_name Garage
 extends Node3D
 ## The mechanic's bay at Hollis Oil and Gas (a child of gas_station.gd; the room and the door's panels are
-## blender/gas_station.py): the sectional door runs up for the wagon, or with E when you are on foot, you park inside, get out and press E at
-## Dell Hollis, who puts the crash damage right for coins (car_dents.gd) and sells the car's paint, trim and dash
+## blender/gas_station.py): the sectional door runs up for the wagon, or with E when you are on foot, you stop inside and his
+## list comes up without getting out (or press E at him on foot). Dell Hollis puts the crash damage right for coins (car_dents.gd) and sells the car's paint, trim and dash
 ## trinkets (ui/decor_screen.gd, garage mode). Open all night, like the pumps.
 
 const PANELS := 5
@@ -19,6 +19,7 @@ var clerk: Guest:
 var working := false
 var keeper_open := false   ## you ran it up with E: it stays up until you run it down
 var qa_open := false       ## tools/qa_town.gd holds the door up for its pictures
+var _served := false       ## his list has come up for the wagon since it drove in
 var _clerk: TownClerk
 var _panels: Array = []    ## [node, its height when shut]
 var _ph := 0.6             ## a panel's height
@@ -90,13 +91,30 @@ func _car() -> Node3D:
 	return get_tree().get_first_node_in_group("player_car") as Node3D
 
 
-## The wagon stands in the bay with nobody at the wheel.
+## The wagon stands in the bay, you in it or not.
 func parked() -> bool:
 	var car := _car()
-	if car == null or car.driving or absf(car.forward_speed()) > 0.3:
-		return false
+	return car != null and absf(car.forward_speed()) <= 0.3 and _in_bay(car)
+
+
+func _in_bay(car: Node3D, room := 1.0) -> bool:
 	var d := _spot.global_transform.affine_inverse() * car.global_position
-	return absf(d.x) < INSIDE.x and absf(d.z) < INSIDE.y and absf(d.y) < 1.5
+	return absf(d.x) < INSIDE.x * room and absf(d.z) < INSIDE.y * room and absf(d.y) < 1.5
+
+
+## At the wheel and stopped in the bay: his list comes up by itself, once each time you drive in.
+func _serve() -> void:
+	var car := _car()
+	if car == null or not car.driving or not _in_bay(car, 1.5):   # well out of it before it may come up again
+		_served = false
+	elif not _served and parked() and not car._blend and not working and not GameState.ui_open:
+		_served = true
+		_offer()
+	if car:
+		var up: bool = car.driving and GameState.ui_open and _in_bay(car)
+		if up != car.held:
+			car.held = up
+			car.step_back(up)
 
 
 func _car_holds() -> bool:
@@ -115,6 +133,7 @@ func _wanted() -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	_serve()
 	var to := _full if qa_open or _wanted() else 0.0
 	if lift == to:
 		return
@@ -194,9 +213,16 @@ func open_looks() -> DecorScreen:
 	var s := DecorScreen.new(d.inn)
 	s.garage = true
 	add_child(s)
+	var car := _car()
+	var seated: bool = car != null and car.driving
+	if seated:   # the dash is looked at from where you sit
+		car.cockpit.set_shown(false)
 	s.open(func():
+		if seated:
+			car.cockpit.set_shown(true)
 		GameState.ui_open = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_served = false)   # at the wheel, back to his list
 	return s
 
 
@@ -222,6 +248,7 @@ func repair() -> void:
 		layer.queue_free()
 		working = false
 		GameState.ui_open = false
+		_served = false
 		get_tree().call_group("hud", "note", "Good as new. Mind the trees."))
 
 
@@ -281,6 +308,25 @@ func check(car: VehicleBody3D, player: Node3D) -> String:
 			if car.forward_speed() < 0.2:
 				break
 		Input.action_release("back")
+		for _k in 60:   # stopped, still at the wheel: his list is up
+			await tree.physics_frame
+		var hud := tree.get_first_node_in_group("hud")
+		if why == "" and not (hud._shop.visible and GameState.ui_open and hud._items.any(func(i): return i.id == "looks")):
+			why = "stopped in the bay at the wheel (%s from its spot, %.2f m/s) and no list came up" % [_spot.global_transform.affine_inverse() * car.global_position, car.forward_speed()]
+		var stood: Vector3 = car.global_position
+		Input.action_press("forward")
+		for _k in 40:
+			await tree.physics_frame
+		Input.action_release("forward")
+		if why == "" and car.global_position.distance_to(stood) > 0.1:
+			why = "the wagon drives off with the garage's list up"
+		if why == "" and car.view_fp:
+			why = "the garage's list is up over the driver's own view"
+		hud.close_shop()
+		for _k in 40:
+			await tree.physics_frame
+		if why == "" and hud._shop.visible:
+			why = "the garage's list came up again after Leave"
 	car.driving = false
 	car.player = driver
 	rider.queue_free()

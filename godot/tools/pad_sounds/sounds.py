@@ -348,7 +348,13 @@ CELLAR = {   # the hidden trapdoor and what is under it (Kevin, 2026-12-31; scri
     'cask_fill': (2, 2.8, 'apple juice poured from a jug into an oak barrel through its bung hole, a hollow glugging that rises in pitch as it fills, ending with a wooden bung knocked in'),
     'cask_tap': (1, 3.4, 'cider running in one steady thin stream from a wooden barrel tap into an empty clay jug for three whole seconds, a liquid trickling and gurgling whose pitch rises as the jug fills, then a last few drips'),
 }
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR}
+CAR = {   # the wagon will not start, and is put right under the hood (Kevin, 2026-12-31; scripts/car_trip.gd)
+    'stall_crank': (2, 1.6, 'an old 1950s station wagon with a weak battery, heard from the driver\'s seat: the starter motor turns the engine over, rur-rur-rur-rur, and only at the very end does it catch. (Astra could not do one that never starts: the takes are the turning over, cut off before it catches)'),
+    'hood_work': (5, .9, 'a hand working on an old car engine under the open hood: a socket ratchet clicking a few times on a bolt, with a small metal clank of the wrench on the engine'),
+    'stall_start': (2, 2.6, 'an old 1950s station wagon starting at last: the starter motor turns over twice, then the engine catches, revs up once, warm and healthy, and settles to an idle'),
+}
+
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **CAR}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

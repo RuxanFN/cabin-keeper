@@ -1,7 +1,9 @@
 """
 The keeper's fold-out tourist map (scripts/tourist_map.gd): python tools/bake_tourist_map.py <sprites> [out dir], from godot/ (Pillow, numpy).
-One picture in the manner of a screen print: a dozen flat inks, no outlines, dense little pines, cream lanes, lettering by hand. The town is about to scale;
-the drive to it is drawn long and winding, as it is (580 m to the town's 150), if not quite that long.
+One picture in the manner of a screen print: a dozen flat inks, no outlines, dense little pines, cream lanes, lettering by hand.
+Everything stands where it does in the game (at()): the town to scale, the country round it at about half that.
+The roads and the lake outside town are the game's own too, from assets/models/mountain_road.glb, blender/build_road.py and sledcourse.json.
+The town is the game's own: its roads and river from blender/town_map.py, its shops and houses from data/town_layout.json. Bake again when they change.
 <sprites> holds the game's own buildings, rendered by cabin-keeper/blender/map_sprites.py; here they are cut down to the same inks.
 """
 import json
@@ -42,7 +44,7 @@ SIZES = json.load(open(os.path.join(SPR, "sizes.json")))
 TINY = {"bench": 30, "sled": 34}   # a speck at that scale: drawn as signs, the only two that are not to it
 
 
-def size(key):
+def size(key, M=M):
     b = Image.open(os.path.join(SPR, key + "_c.png")).getbbox(); w = TINY.get(key) or (b[2] - b[0]) / SIZES[key] * M
     return round(w), round(w * (b[3] - b[1]) / (b[2] - b[0]))
 
@@ -51,6 +53,7 @@ def building(key, width):
     """A building in the print's inks: every patch the nearest one, its shaded side the darker, small detail cut away like a stencil's."""
     c, l = (Image.open(os.path.join(SPR, key + t)).convert("RGBA") for t in ("_c.png", "_l.png"))
     bb = c.getbbox(); c, l = c.crop(bb), l.crop(bb); w = width * S; h = round(c.height * w / c.width)
+    if key == "home": ImageDraw.Draw(c).rectangle([c.width * 41 // 100, c.height * 54 // 100, c.width * 58 // 100, c.height * 65 // 100], fill="#EEF1FA")   # the bare patch in its roof's snow: a blotch at this size
     c, l = c.resize((w, h), Image.LANCZOS), l.resize((w, h), Image.LANCZOS); a = np.array(c.getchannel("A")) > 120
     rgbc = np.array(c.convert("RGB").filter(ImageFilter.MedianFilter(5)), float); hi, lo = rgbc.max(-1), rgbc.min(-1)
     glass = (hi - lo < 44) & (rgbc[..., 1] >= rgbc[..., 0] + 8) & (rgbc[..., 1] >= rgbc[..., 2] + 3) & (hi > 112) & (hi < 205)   # the grey-green panes are lamplit here
@@ -111,24 +114,49 @@ def mountain(x, y, w, h):
 
 for x, y, w, h in ((180, 230, 240, 110), (400, 215, 270, 100), (640, 225, 300, 118), (900, 220, 280, 105), (1140, 250, 300, 125), (300, 250, 240, 95), (530, 255, 270, 110), (780, 255, 260, 95), (1020, 275, 260, 110),
                    (1400, 300, 330, 160), (1660, 320, 340, 175), (2110, 320, 330, 170), (2280, 330, 260, 150), (1900, 300, 340, 170), (1280, 335, 260, 115), (1530, 385, 300, 140), (1760, 410, 290, 150), (2060, 405, 290, 150), (2230, 410, 270, 130)): mountain(x, y, w, h)
-for x, y, w, h in ((560, 1420, 270, 190), (960, 1420, 280, 200), (700, 1440, 330, 250), (840, 1450, 250, 160)): mountain(x, y, w, h)
 
-K, KX, KY = .567, 1385.0, 440.0
-def town(P): return [(KX + (x - 690) * K, KY + (y - 170) * K) for x, y in P]
+# ================================================================ the town, as the game builds it
+K, KX, KY = 4.25, 1441.0, 800.0   # map pixels a metre, and where the middle of the street is
+MT = 4.7                          # its buildings' scale: a little small for the sheet, or they would stand on each other
+def town(P): return [(KX + x * K, KY + z * K) for x, z in P]
+
+
+HX = 185.0                        # the cabin's place across the sheet; from there to the edge of town the country is drawn smaller
+def at(x, z, dx=0, dy=0):
+    """Anywhere in the world (Godot x, z) on the sheet. East is up in the world's x: the town stands a quarter turned (mountain_road.gd town_at)."""
+    edge = KX - 50 * K; return (HX + z * (edge - HX) / 515.2 if z < 515.2 else edge + (z - 515.2) * K) + dx, KY - (x - 98) * (3.0 if x > 98 else 1.78) + dy
+
+
+def nodes(kind):
+    """The road model's own marks along a road, in order."""
+    b = open("assets/models/mountain_road.glb", "rb").read(); N = json.loads(b[20:20 + int.from_bytes(b[12:16], "little")])["nodes"]
+    P = sorted((int(n["name"].split("_")[1]), n["translation"]) for n in N if n.get("name", "").startswith(kind + "_")); return [at(t[0], t[2]) for _, t in P]
+
+
+
+
+BL_ = "../cabin-keeper/blender/"; sys.path.insert(0, BL_)
+from town_map_ridge import RIVER
+src = open(BL_ + "town_map.py", encoding="utf8").read(); plan = {"np": np, "math": math, "SPK": 5.2}
+exec(src[src.index("def catmull("):src.index("ALLR0, ALLR")], plan)   # only its plan: the roads' lines
+src = open(BL_ + "build_road.py", encoding="utf8").read(); valley = {"np": np, "math": math}
+exec(src[src.index("BASIN, FLOOR, BASIN_R ="):src.index("def lake_d(")], valley)   # only the lake's shore
+SLED = json.load(open("assets/models/sledcourse.json"))
+LAY = json.load(open("data/town_layout.json", encoding="utf8"))
 
 
 # ================================================================ water
-river = smooth(town([(1652, 175), (1650, 300), (1610, 410), (1548, 520), (1560, 660), (1596, 790), (1584, 910), (1600, 1030), (1690, 1120), (1790, 1190)]))
-lake2 = smooth(town([(1700, 1225), (1760, 1168), (1890, 1158), (1980, 1200), (1960, 1268), (1850, 1296), (1740, 1280)]), closed=True)
-lake1 = smooth([(330, 560), (345, 440), (450, 385), (600, 400), (700, 440), (712, 520), (630, 575), (500, 565), (410, 610)], closed=True)
-creek = smooth([(520, 1010), (560, 1000), (600, 985), (660, 960), (715, 945), (780, 925), (850, 930), (905, 905), (1000, 880), (1090, 850), (1120, 800)])
-brush(creek, 15, BLUE2); brush(creek, 10, BLUE)
-brush(river, (44, 52), BLUE2); brush(river, (34, 42), BLUE)
+river = town(RIVER[::2])
+lake2 = smooth(town([(55 + math.cos(a) * 12 * w, 30.5 + math.sin(a) * 8 * w) for a, w in ((i * math.tau / 9, (1, 1.08, .96)[i % 3]) for i in range(9))]), closed=True)
+lake1 = [at(x, z) for x, z in valley["SHORE"][::12]]
+creek = smooth([at(x, 288 + 2.5 * math.sin(x * .07) + 1.5 * math.sin(x * .19)) for x in range(-96, 150, 12)])   # from the mountain's foot, under the road
+brush(creek, (15, 4), BLUE2); brush(creek, (10, 1), BLUE)
+brush(river, (30, 34), BLUE2); brush(river, (22, 26), BLUE)
 for L in (lake1, lake2):
     brush(L + L[:1], 13, BLUE2); d.polygon(sc(L), fill=BLUE)
-brush(river, 6, ICE, .5, -8); brush(river[30:200], 3, BLUE2, .5, 9)
-for x, y in ((420, 470), (520, 435), (490, 520), (610, 470), (600, 535), *town([(1790, 1212), (1880, 1200), (1890, 1250)])): brush(smooth([(x - 26, y), (x, y - 4), (x + 26, y + 1)], 8), 5, ICE, .4)
-fx, fy = town([(1652, 175)])[0]
+brush(river, 4, ICE, .5, -5)
+for x, y in (at(92, 172), at(70, 158), at(66, 178), at(78, 122), *town([(51, 28), (59, 32)])): brush(smooth([(x - 26, y), (x, y - 4), (x + 26, y + 1)], 8), 5, ICE, .4)
+fx, fy = river[0]
 for sx in (-1, 1):
     for i in range(6): blot(fx + sx * (32 + i % 3 * 12), fy - 34 + i * 17, 42, 32, (BLUE2, NAVY, WHITE, ICE)[i % 4], 7)
 brush([(fx, fy - 50), (fx, fy + 60)], 38, BLUE, .05)
@@ -136,43 +164,99 @@ for i in range(4): brush([(fx - 12 + i * 8, fy - 52 + i % 2 * 8), (fx - 12 + i *
 for i in range(7): blot(fx - 24 + i * 8, fy + 60 + i % 3 * 4, 22, 13, WHITE)
 
 # ================================================================ the lanes
-square = smooth(town([(1712, 742), (1840, 728), (1978, 742), (1996, 830), (1978, 916), (1840, 928), (1712, 916), (1698, 830)]), closed=True)
-drive = smooth([(222, 1098), (300, 1140), (395, 1120), (440, 1025), (415, 915), (460, 805), (570, 755), (665, 800), (700, 905), (735, 1010), (830, 1070), (940, 1030), (985, 915), (965, 790), (1035, 690), (1160, 685), (1235, 760), (1310, 838), (1390, 848)])
-street = smooth(town([(690, 892), (900, 896), (1100, 894), (1300, 892), (1460, 888), (1584, 872), (1704, 860)]))
+road = {k: town(plan[k].P) for k in ("MAIN", "MAPLE", "FALLS", "CHURCH", "LAKE", "SHORE", "RING", "LOOP", "EMAIN", "CEDAR", "CRES", "CROSS", "MILL", "QUARRY", "LANE_S", "PINE", "BULB_M", "BULB_H")}
+square = road.pop("RING")
+drive = nodes("RoadPt"); drive = [p for p in drive if p[0] < town([(-50, 0)])[0][0] - 3] + town([(-50, 0)])
+street = town([(x, 0) for x in range(-50, 21, 5)]) + road.pop("MAIN")
 main = drive + street
-VILL, PASS_ = [(520, 768), (580, 700), (690, 690), (770, 630), (760, 560)], [(800, 1056), (745, 1120), (850, 1155), (745, 1205), (800, 1255)]
-lanes = {"maple": [(1246, 890), (1236, 760), (1244, 640), (1310, 545), (1430, 505), (1556, 500), (1660, 520), (1704, 610), (1716, 745)], "falls": [(1664, 522), (1690, 440), (1730, 370)], "church": [(1994, 800), (2090, 780), (2160, 690), (2182, 560)],
-         "lake": [(1846, 926), (1850, 1010), (1848, 1090)], "shore": [(1850, 1020), (1960, 1040), (2080, 1110), (2150, 1170)]}
-# the carnival's road leaves the drive's left after the pass's, the Birch Hill road its right after that: past the syrup mill to the mine
-FAIR, BIRCH = [(1100, 684), (1118, 640), (1180, 612), (1262, 594), (1335, 548), (1374, 466)], [(1236, 762), (1214, 850), (1186, 935), (1200, 1000), (1160, 1060), (1112, 1090)]
-lanes = {k: smooth(town(v)) for k, v in lanes.items()} | {"village": smooth(VILL), "pass": smooth(PASS_), "fair": smooth(FAIR), "birch": smooth(BIRCH)}
-for P in lanes.values(): brush(P, 21, MINT3, .08, 2, 3)
-brush(main, 34, MINT3, .06, 2, 4); brush(square + square[:1], 28, MINT3, .06, 2, 4)
-run = smooth([(180, 1112), (130, 1165), (215, 1200), (120, 1245), (190, 1290), (150, 1330)]); brush(run, 20, BLUE2, .1); brush(run, 14, ICE, .1); brush(run, 4, WHITE, .5)
-for P in lanes.values(): brush(P, 18, LANE, .1)
-brush(main, 31, LANE, .06); brush(square + square[:1], 25, LANE, .06)
-cx, cy = town([(1850, 1088)])[0]; d.ellipse([(cx - 21) * S, (cy - 14) * S, (cx + 21) * S, (cy + 14) * S], fill=LANE)
-for a, b in (((701, 925), (695, 948)), ((735, 912), (730, 938)), ((966, 868), (964, 894)), ((1006, 862), (1004, 888))): brush([a, b], 6, "#8A5038")   # the timber bridges over the creek
-for a, b in (((1532, 842), (1632, 836)), ((1532, 906), (1632, 900))): brush(town([a, b]), 6, "#8A5038")
-for a, b in (((1520, 484), (1600, 480)), ((1520, 526), (1600, 526))): brush(town([a, b]), 6, RED)
+# the same three roads build_road.py SPUR_DEF has and the game's model carries no marks for: the carnival's leaves the drive's left, the Birch Hill road its right
+# (past the syrup mill to the mine), and the way to the ski hill the first bend's right
+FAIR_AT = [(17, 353), (30, 338), (58, 328), (74, 324), (112, 332), (140, 364), (143, 404), (148, 442), (152, 456)]
+BIRCH_AT = [(68, 370), (65, 391), (74, 428), (48, 470), (14, 477), (-45, 490), (-125, 499), (-176, 506)]
+SKI_AT = [(8, 162), (-5, 158), (-19, 154), (-24, 142), (-33, 129), (-46, 120), (-60, 121), (-72, 128), (-91, 140), (-97, 146)]
+SLOPE_AT = [(-118, 162), (-203, 291)]   # the ski lift, foot to top (ski_line.gd)
+def way(P): return smooth([at(*q) for q in P])
+def on_hill(u, side=0.0): (ax, ay), (bx, by) = (at(*q) for q in SLOPE_AT); return bx + (ax - bx) * u, by + (ay - by) * u + side   # 0 its top, 1 the lodge's door
+piste = smooth([on_hill(0, 6), on_hill(.2, 20), on_hill(.42, 16), on_hill(.62, 40), on_hill(.82, 24), on_hill(1.02, 16)])
+lanes = {"ski": way(SKI_AT), "village": nodes("LanePt"), "pass": nodes("PassPt"), "fair": way(FAIR_AT), "birch": way(BIRCH_AT)}
+hill = [on_hill(0, 14), on_hill(1, 14)]; brush(hill, (34, 112), BLUE2, .12, 3, 5); brush(hill, (30, 108), WHITE, .12); brush([(x - 12, y + 30) for x, y in hill], (6, 28), ICE, .3)
+for k, P in lanes.items(): brush(P, 16 if k == "village" else 21, MINT3, .08, 2, 3)
+for P in road.values(): brush(P, 17, MINT3, .06, 2, 3)
+brush(drive, 34, MINT3, .06, 2, 4); brush(street, 26, MINT3, .05, 2, 3); brush(square, 19, MINT3, .05, 2, 3)
+run = [at(x, z) for x, z in zip(SLED["x"], SLED["z"])]; brush(run, 20, BLUE2, .1); brush(run, 14, ICE, .1); brush(run, 4, WHITE, .5)
+for k, P in lanes.items(): brush(P, 13 if k == "village" else 18, LANE, .1)
+brush(smooth([lanes["village"][-1], at(112, 184), at(114, 165), at(114, 144)]), 11, LANE, .1)   # the village's own street
+brush(piste, (12, 27), ICE, .12, 2, 2); brush(piste, (8, 21), WHITE, .12); brush(piste, 2.5, BLUE, .3, -3)   # groomed, one ski track down it
+for P in road.values(): brush(P, 14, LANE, .06)
+brush(drive, (31, 24), LANE, .06); brush(street, 23, LANE, .05); brush(square, 16, LANE, .05)
+i = min(range(len(drive)), key=lambda i: min(math.dist(drive[i], q) for q in creek)); (ax, ay), (bx, by), (x, y) = drive[i - 3], drive[i + 3], drive[i]; n = math.dist((ax, ay), (bx, by)); u, v = (bx - ax) / n, (by - ay) / n
+for q in (-16, 16): brush([(x - u * 15 - v * q, y - v * 15 + u * q), (x + u * 15 - v * q, y + v * 15 + u * q)], 6, "#8A5038")   # the timber bridge over the creek
+for P, col in ((street, "#8A5038"), (road["MAPLE"], RED)):   # the town's two bridges, where its roads meet the river
+    i, j = min(((i, j) for i in range(1, len(P) - 1) for j in range(len(river))), key=lambda q: math.dist(P[q[0]], river[q[1]])); (ax, ay), (bx, by), (x, y) = P[i - 1], P[i + 1], P[i]; n = math.dist((ax, ay), (bx, by)); u, v = (bx - ax) / n, (by - ay) / n
+    for q in (-13, 13): brush([(x - u * 21 - v * q, y - v * 21 + u * q), (x + u * 21 - v * q, y + v * 21 + u * q)], 5, col)
 
 # ================================================================ the places: (key, middle of the foot, width, name, the name's middle)
-TOWN = [("arcade", (822, 806)), ("bakery", (1022, 806)), ("cafe", (1158, 806)), ("post", (1338, 806)), ("hardware", (1484, 806)), ("gas", (840, 1080)), ("grocery", (1070, 1080)), ("diner", (1270, 1080)), ("records", (1742, 1070)),
-        ("townhall", (1862, 690)), ("library", (2084, 692)), ("church", (2170, 530)), ("inn", (2134, 985)), ("icecream", (2180, 1160)), ("mill", (1452, 436)), ("boathouse", (2056, 1322)), ("house01", (1112, 640)), ("house02", (1110, 480)), ("house03", (1290, 450)),
-        ("house04", (1390, 655)), ("house08", (1812, 345)), ("house09", (1960, 385)), ("house12", (930, 520)), ("house15", (1490, 1062)), ("cocoa", (1905, 885)), ("house14", (930, 660))]
-SPOTS = [("home", (212, 1076), "Home", (222, 940)), ("sled", (172, 1346), "Sled Run", (292, 1326)), ("cotb", (742, 548), "", 0), ("cota", (822, 520), "", 0), ("cotd", (838, 622), "Fishing Village", (985, 528)), ("trawler", (505, 492), "", 0),
-         ("bench", (560, 728), "Lookout", (505, 662)), ("hut", (806, 1290), "High Pass", (820, 1306)), ("tower", (900, 1300), "", 0), ("wheel", (1264, 540), "", 0), ("carousel", (1204, 584), "", 0), ("stand", (1204, 498), "", 0), ("splash", (1324, 524), "Carnival", (1290, 630)),
-         ("balloon0", (1350, 432), "", 0), ("balloon1", (1428, 400), "", 0), ("balloon2", (1456, 488), "Balloon Field", (1512, 508)),
-         ("syrup", (1282, 968), "Syrup Mill", (1330, 978)), ("minetower", (1078, 1112), "", 0), ("mineshop", (1010, 1118), "", 0), ("minecab", (962, 1092), "", 0), ("den", (1150, 1128), "Crystal Mine", (1082, 1142)), ("car", (430, 1040), "", 0)] + [(k, town([f])[0], "", 0) for k, f in TOWN]
-SPOTS = [(k, f, *size(k), t, n) for k, f, t, n in SPOTS]
+KEYS = {"diner": "Diner", "cafe": "Cafe", "bakery": "Bakery", "post": "Post", "grocery": "Grocery", "hardware": "Hardware", "records": "Records", "inn": "Inn", "library": "Library", "icecream": "IceCream", "townhall": "TownHall", "arcade": "Arcade", "church": "Church", "gas": "Gas",
+        "clothing": "Clothing", "cinema": "Cinema", "pets": "Pets", "police": "Police", "fire": "Fire", "burger": "Burger", "pizza": "Pizza", "doctor": "Doctor", "music": "Music"}
+DEEP = {"townhall": 16, "church": 20, "arcade": 16, "gas": 12, "library": 14}   # a shop's place is its front door's step: how far back the building goes, m
+
+
+def homes():
+    """The empty lots' houses, each the design scripts/town_lots.gd picks: the one that fits whose nearest twin is farthest off."""
+    B = LAY["buildings"]; kinds = [b for b in B if b["key"].startswith("house")]; stand = [(b["key"], b["x"], b["z"]) for b in kinds]
+    for b in B:
+        if b["key"].startswith("lot"):
+            fit = [k for k in kinds if k["w"] <= b["w"] + .5 and k["d"] + k["porch"] <= b["d"] + .5]
+            k = max(fit, key=lambda k: min(math.dist((b["x"], b["z"]), q[1:]) for q in stand if q[0] == k["key"])); stand.append((k["key"], b["x"], b["z"]))
+    return stand
+
+
+TOWN = [(k, b["x"], b["z"]) for b in LAY["buildings"] for k in [b["key"]] if k in ("mill", "boathouse")] + homes()
+for k, n in KEYS.items(): q = LAY["place"][n]; d_ = DEEP.get(k, 10) / 2; TOWN.append((k, q["x"] - math.sin(q["yaw"]) * d_, q["z"] - math.cos(q["yaw"]) * d_))
+TOWN += [("cocoa", LAY["props"]["Stall_cocoa"][0][0], -LAY["props"]["Stall_cocoa"][0][1])]
+lines = [(p, 9) for P in list(road.values()) + [square] for p in P[::2]] + [(p, 13) for p in street[::2]] + [(p, 14) for p in river[::2]] + [(p, 5) for p in lake2[::4]]
+
+
+def apart(T):
+    """Nudges the buildings off each other and off the roads, and no farther than that needs: [key, its foot's middle]."""
+    B = [[k, *size(k, MT), *town([(x, z)])[0]] for k, x, z in T]; home = [(b[3], b[4]) for b in B]
+    for step in range(400):
+        for i, a in enumerate(B):
+            for b in B[i + 1:]:
+                dx, dy = b[3] - a[3], b[4] - a[4]; ox, oy = (a[1] + b[1]) * .43 - abs(dx), (a[2] + b[2]) * .36 - abs(dy)
+                if ox > 0 and oy > 0:
+                    if ox < oy: q = math.copysign(ox * .25, dx or 1); a[3] -= q; b[3] += q
+                    else: q = math.copysign(oy * .25, dy or 1); a[4] -= q; b[4] += q
+            if a[0] in ("boathouse", "cocoa"): continue
+            for (x, y), w in lines:
+                dx, dy = a[3] - x, a[4] - y; ox, oy = a[1] * .40 + w - abs(dx), a[2] * .34 + w - abs(dy)
+                if ox > 0 and oy > 0:
+                    if ox < oy: a[3] += math.copysign(ox * .2, dx)
+                    else: a[4] += math.copysign(oy * .2, dy)
+        for a, h in zip(B, home): a[3] += (h[0] - a[3]) * .03; a[4] += (h[1] - a[4]) * .03
+    far = sorted(((round(math.dist((b[3], b[4]), h)), b[0]) for b, h in zip(B, home)), reverse=True); print("moved most, px:", far[:8])
+    return [(b[0], (b[3], b[4] + b[2] / 2)) for b in B]
+
+
+TOWN = apart(TOWN)
+f_, b_, m_ = at(187, 378), at(180, 465), at(-205, 503)   # the carnival, the balloon field, the mine
+off = lambda p, dx, dy: (p[0] + dx, p[1] + dy)
+SPOTS = [("home", at(0, 0, 0, 26), "Home", at(0, 0, 12, -112)), ("car", at(-14, 58), "", 0), ("sled", at(-98, 466, 0, 10), "Sled Run", (1035, 935)), ("cotb", at(124, 140), "", 0), ("cotd", at(127, 165), "Fishing Village", at(127, 165, 0, -112)), ("cota", at(122, 193), "", 0),
+         ("trawler", at(72, 152), "", 0), ("bench", at(37, 184), "Lookout", (575, 996)), ("hut", at(-181, 294, 0, 6), "High Pass", (1024, 1240)), ("tower", at(-188, 337), "", 0),
+         ("lodge", at(-110, 146, -14, 34), "Ski Hill", (432, 1222)), ("wheel", off(f_, 2, -4), "", 0), ("carousel", off(f_, -58, 40), "", 0), ("stand", off(f_, -58, -46), "", 0), ("splash", off(f_, 62, -20), "Carnival", off(f_, -50, 74)),
+         ("balloon0", off(b_, -46, -38), "", 0), ("balloon1", off(b_, 24, -70), "", 0), ("balloon2", off(b_, 56, 18), "Balloon Field", off(b_, 74, 36)), ("farm", at(90, 451, 4, 26), "", 0), ("barn", at(121, 442, 0, 14), "", 0),
+         ("syrup", at(27, 497, 6, 28), "Syrup Mill", (1290, 990)), ("minetower", off(m_, -6, 0), "", 0), ("mineshop", off(m_, -74, 6), "", 0), ("minecab", off(m_, -122, -20), "", 0), ("den", off(m_, 66, 16), "Crystal Mine", off(m_, -2, 22)),
+         ("station", town([(179, -71)])[0], "Station", town([(174, -68)])[0])] + [(k, f, "", 0) for k, f in TOWN]
+SPOTS = [(k, f, *size(k, MT if k == "station" or i >= len(SPOTS) - len(TOWN) else M), t, n) for i, (k, f, t, n) in enumerate(SPOTS)]
 F = lambda n, f="segoeprb.ttf": ImageFont.truetype("C:/Windows/Fonts/" + f, n)
 NAME = 46
 
 # ================================================================ the pines: hundreds, small, thick at the edges and thinning to the lanes
-busy = [(p, 19) for P in list(lanes.values()) + [square] for p in P[::6]] + [(p, 20) for p in run[::4]] + [(p, 26) for p in main[::6]] + [(p, 32) for p in river[::6]] + [(p, 15) for p in creek[::5]]
+busy = [(p, 19) for P in lanes.values() for p in P[::6]] + [(p, 15) for P in list(road.values()) + [square] for p in P[::2]] + [(p, 20) for p in run[::4]] + [(p, 26) for p in drive[::6]] + [(p, 20) for p in street[::2]] + [(p, 22) for p in river[::2]] + [(p, 15) for p in creek[::5]]
+busy += [(p, 24) for p in piste[::4]] + [(p, 50) for p in smooth(hill)]
 rects = [(x - w * .52, y - h * .94, x + w * .54, y + 14) for k, (x, y), w, h, _, _ in SPOTS] + [(n[0] - len(t) * 14 - 8, n[1] - 16, n[0] + len(t) * 14 + 8, n[1] + 46) for _, _, _, _, t, n in SPOTS if t]
-GLADE = (1660, 1290, 480, 172)   # the title's clearing: middle and half-size
-PLAZA = town([(1716, 735), (1980, 912)]); rects += [(*PLAZA[0], *PLAZA[1]), (2140, 1262, 2290, 1400)]
+GLADE = (560, 340, 330, 92)   # the title's clearing: middle and half-size
+PLAZA = town([(53, -26), (75, -9)]); rects += [(*PLAZA[0], *PLAZA[1]), (2150, 1270, 2290, 1400)]
 inlake = Image.new("1", (W, H)); q = ImageDraw.Draw(inlake); [q.polygon(L, fill=1) or q.line(L + L[:1], fill=1, width=26) for L in (lake1, lake2)]
 
 
@@ -199,13 +283,20 @@ for _ in range(120000):
     if y < 246 + 165 / (1 + math.exp((1225 - x) / 26)) + 12 * math.sin(x * .045) or y > 1210 and 440 < x < 1090 and R.random() < .6: continue
     spots.append((x, y, h))
     if len(spots) > 2300: break
-things = [(y, None, x, h) for x, y, h in spots] + [(town([(0, 849)])[0][1], None, town([(1790, 0)])[0][0], 62), (1402, None, 0, 0)] + [(f[1], k, f[0], w) for k, f, w, _, _, _ in SPOTS]
+things = [(y, None, x, h) for x, y, h in spots] + [(town([(0, -16)])[0][1], None, town([(69, 0)])[0][0], 44), (1402, None, 0, 0)] + [(f[1], k, f[0], w) for k, f, w, _, _, _ in SPOTS]
 for y, k, x, w in sorted(things, key=lambda t: t[0]):
     if k is None: w and pine(x, y, w); continue
     im = building(k, w); a = im.getchannel("A"); x0, y0 = round(x * S - im.width / 2), round(y * S - im.height)
     if k in ("balloon0", "balloon1"): g.paste(im.convert("RGB"), (x0, y0), a); continue   # up in the air: no shadow at their feet
     sh = a.resize((im.width, max(1, im.height // 3))).transform((im.width + 50, max(1, im.height // 3)), Image.AFFINE, (1, 50 / max(1, im.height // 3), -50, 0, 1, 0))   # laid down on the snow
     g.paste(Image.new("RGB", sh.size, BLUE), (x0, y0 + im.height - sh.height), sh.point(lambda v: 255 if v > 120 else 0)); g.paste(im.convert("RGB"), (x0, y0), a)
+
+# the ski lift, over everything on its hill: towers, the cable, chairs
+lift = [on_hill(u, -4) for u in (.06, .36, .66, .96)]
+for x, y in lift: im = building("skitower", size("skitower")[0]); g.paste(im.convert("RGB"), (round(x * S - im.width / 2), round(y * S - im.height)), im.getchannel("A"))
+up_ = size("skitower")[1] - 4; wire = [(x, y - up_) for x, y in lift]; d.line(sc(wire), fill=NAVY, width=3)
+for i, (a, b) in enumerate(zip(wire, wire[1:])):
+    im = building("chair", size("chair")[0]); g.paste(im.convert("RGB"), (round((a[0] + b[0]) / 2 * S - im.width / 2), round((a[1] + b[1]) / 2 * S)), im.getchannel("A"))
 
 # ================================================================ lettering
 def letters(s, x, y, size, col, font, halo=None, turn=0.0, squash=1.0):
@@ -226,8 +317,8 @@ def script(s, x, y, size, col, turn=3):
     g.paste(Image.new("RGB", pad.size, MINT2), at, pad.filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.GaussianBlur(3)).point(lambda v: 255 if v > 110 else 0)); g.paste(Image.new("RGB", pad.size, col), at, pad)
 
 
-script("Welcome to", 1262, 1200, 24, NAVY)
-script("Maplewood Falls", 1285, 1328, 45, RED)
+script("Welcome to", 340, 302, 19, NAVY)
+script("Maplewood Falls", 355, 392, 32, RED)
 
 cx, cy = 2218, 1332   # the compass
 for r, c in ((52, RED), (47, LANE), (39, RED), (36, LANE)): d.ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=c)
@@ -279,12 +370,8 @@ press(np.array(g.resize((W, 750), Image.LANCZOS), float), [(-50, -50, W + 50, 80
 
 # ================================================================ where things are on the sheet (0..1), for the pin (scripts/tourist_map.gd)
 uv = lambda P: [[round((x - CROP[0]) / (CROP[2] - CROP[0]), 4), round((y - CROP[1]) / (CROP[3] - CROP[1]), 4)] for x, y in P]
-KEYS = {"diner": "Diner", "cafe": "Cafe", "bakery": "Bakery", "post": "Post", "grocery": "Grocery", "hardware": "Hardware", "records": "Records", "inn": "Inn", "library": "Library", "icecream": "IceCream", "townhall": "TownHall", "arcade": "Arcade", "church": "Church", "gas": "Gas"}
-# the same two roads in the world, x and z (build_road.py SPUR_DEF, whose points the game's model does not carry), and the lots' middles on the sheet
-FAIR_AT = [(17, 353), (30, 338), (58, 328), (74, 324), (112, 332), (140, 364), (143, 404), (148, 442), (152, 456)]
-BIRCH_AT = [(68, 370), (65, 391), (74, 428), (48, 470), (14, 477), (-45, 490), (-125, 499), (-176, 506)]
-LOTS = {"carnival": (1262, 560), "balloons": (1420, 470), "syrup": (1282, 972), "mine": (1078, 1116)}
-street_x = {-50: (690, 892), -33: (840, 894), -10: (1100, 894), 13: (1338, 892), 23: (1484, 886), 34: (1584, 872), 48: (1704, 860)}   # metres along the street: where that is drawn
-json.dump({"home": uv([(212, 1088)])[0], "lake": uv([(500, 500)])[0], "square": uv(town([(1840, 830)]))[0], "drive": uv(drive[::4]), "village": uv(smooth(VILL)[::4]), "pass": uv(smooth(PASS_)[::4]), "fair": uv(lanes["fair"][::4]), "birch": uv(lanes["birch"][::4]), "fair_at": FAIR_AT, "birch_at": BIRCH_AT, "lots": {k: uv([p])[0] for k, p in LOTS.items()}, "sled": uv(run[::4]),
-           "street": [[k, *uv(town([v]))[0]] for k, v in street_x.items()], "places": {KEYS.get(k, "home_" + k): uv(town([(x, y + 14)]))[0] for k, (x, y) in TOWN if k in KEYS or k in ("house01", "house02", "house03", "house04", "house08", "house09", "house15")}},
+LOTS = {k: at(q["x"], q["z"]) for k, q in json.load(open("data/map_sites.json"))["sites"].items()}
+json.dump({"home": uv([at(0, 0)])[0], "lake": uv([at(80, 166)])[0], "drive": uv(drive), "village": uv(lanes["village"]), "pass": uv(lanes["pass"]), "fair": uv(lanes["fair"]), "birch": uv(lanes["birch"]), "ski": uv(lanes["ski"]), "ski_at": SKI_AT, "slope": uv([on_hill(1), on_hill(0)]), "slope_at": SLOPE_AT, "fair_at": FAIR_AT, "birch_at": BIRCH_AT, "lots": {k: uv([p])[0] for k, p in LOTS.items()}, "sled": uv(run),
+           "town": [[round(float(x), 1), round(float(z), 1), *uv(town([(x, z)]))[0]] for P in [[(-50, 0), (-40, 0), (-30, 0), (-20, 0), (-10, 0), (0, 0), (10, 0), (64, -17.5)]] + [plan[k].P[::12] for k in ["MAIN", "RING", *road]] for x, z in P],
+           "places": {KEYS.get(k, "home_" + k): uv([(x, y - 6)])[0] for k, (x, y) in TOWN if k in KEYS}},
           open(OUT + "/tourist_map.json", "w"))
