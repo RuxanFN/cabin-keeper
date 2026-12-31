@@ -397,3 +397,21 @@ Tried for that and not worth it: coarser meshes (2 px: 0.3 ms), occluders in eve
 
 **Measuring:** `QA_PACE=15` (printing every 2 s is itself a slow frame), `QA_HITCH_MS=1` logs every frame. `QA_DRAWN=1` adds the graphics time, only with `--render-thread safe`. `-- --road` starts in a cold car while the world still loads, so the first third of that drive says nothing;
 `-- --title --check --hitch-log --drive` goes the player's way: title, train, inn, wagon, town.
+
+## Is 120 fps reachable? 2026-12-30, later the same day (same PC and settings)
+Target: 99% of frames at or under 8.33 ms, none over 16.7. **Not met anywhere, and no fix was made here.** One run of each, frames in ms:
+
+| Where | Median | p99 | Worst | Graphics card |
+|---|---|---|---|---|
+| Inside, at the table / porch | 9.4, 9.3 | 14.5, 14.9 | 17, 18 | 6.6-7.1 |
+| Inside, by the hearth looking the other way | 16.8 | 48.7 | 149 | 7.3 |
+| Yard, day and night | 10.9-12.4 | 16-20 | 19-22 | 7.9-10.9 |
+| Main Street standing, day / night | 12.3, 13.2 | 20.0, 19.9 | 27, 23 | 9.4, 10.3 |
+| Main Street walking, day / night | 12.0, 13.4 | 23.6, 29.1 | 103, 41 | 9.8, 11.0 |
+| Driving in town, day / night | 14.9, 14.3 | 26.6, 32.8 | 41, 66 | 11.2, 12.3 |
+| Road 0.35 to 0.97 (`QA_ROAD`) | 16.0 | 32.1 | 42 | |
+
+Main Street, one thing off at a time (graphics card, about 9 ms with all on; runs wander by 1 ms or so): clay shader 1.9, sun shadow 1.6, MSAA 0.9, other effects about 0.5 each.
+With the 3D picture off altogether the frame still took 9.5 ms, so scripts and physics alone are near or over 8.33 there.
+So both processors are over in town, and no single switch closes the gap. Not tried: merging the town's meshes across buildings, fewer scripts and physics a tick, the hearth view's 2,500 draws.
+Another game open on the PC (it was, for the first try) adds several ms to every frame: look before a timed run.
