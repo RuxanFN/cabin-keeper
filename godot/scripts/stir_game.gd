@@ -238,8 +238,10 @@ func _draw() -> void:
 	elif not stir.is_empty():
 		art.hide()
 		pad.draw(_dt, stir, stir_band(), float(GameState.n.get("boilT", 0.0)) > 0.0, t)
+		pad.tug = Vector2(-90, 0)   # clear of the task list
 		pad.present(self, _dt, "", 0.0)
-		cook.prep._hint(Keys.say(_pad_text(), true))
+		var vp := get_viewport_rect().size
+		PadFrame.label(self, {"o": Vector2(vp.x * 0.5 - 280.0, vp.y * 0.67 - 560.0 * PadFrame.H / PadFrame.W), "k": 1.0, "cw": 560.0}, Keys.say(_pad_text(), true))
 	else:
 		art.hide()
 		pad.hide()

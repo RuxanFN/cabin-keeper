@@ -88,9 +88,10 @@ void fragment() {
 	}
 	if (cue.y > 0.0) {                                               // a brush stroke of cream with a pointed head
 		float back = mod((cue.x - wind) * cue.z, 6.28318);           // rad behind its head
-		float wide = back < 0.34 ? 0.135 * back / 0.34 : 0.055 * (1.0 - smoothstep(0.34, 2.3, back) * 0.7);
+		float wide = back < 0.34 ? 0.17 * back / 0.34 : 0.07 * (1.0 - smoothstep(0.34, 2.3, back) * 0.7);
 		float on_ = (1.0 - smoothstep(wide - 0.02, wide + 0.01, abs(r - 0.66 + (now.y - 0.5) * 0.03))) * (1.0 - smoothstep(0.9, 2.3, back));
-		col = mix(col, vec3(1.0, 0.93, 0.76), on_ * cue.y * 0.85);
+		col = mix(col, vec3(1.0, 0.93, 0.76), on_ * cue.y * 0.9);
+		EMISSION = vec3(1.0, 0.85, 0.6) * on_ * cue.y * 0.10;       // seen by a low fire too
 	}
 
 	float hx = smooth_field(disc + vec2(e, 0.0)).r - smooth_field(disc - vec2(e, 0.0)).r;

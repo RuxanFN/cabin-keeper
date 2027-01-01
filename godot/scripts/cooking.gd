@@ -978,6 +978,7 @@ func _cut_shots(dir: String, list: String) -> void:
 	var i := 0
 	while i < 90 or not prep.chop.is_empty():
 		var C := prep.chop
+		n["fire"] = 80.0
 		var k: String = (C.kind if C.kind != "" else "end") if not C.is_empty() else "after"
 		if k != of:
 			if sheet:
@@ -991,7 +992,12 @@ func _cut_shots(dir: String, list: String) -> void:
 			prep.aim(clampf(off, -0.8, 0.8))
 			if absf(off) < 0.1 and C.down > 0.7:
 				(await grab.call() as Image).save_png(dir.path_join("cut_%s_aim%d.png" % [k, open.size()]))
+				var us := Time.get_ticks_usec()
 				prep.cut()
+				var cut_ms := (Time.get_ticks_usec() - us) / 1000.0
+				us = Time.get_ticks_usec()
+				prep.board.fall()
+				print("cut %s: %.1f ms, falling %.1f ms" % [k, cut_ms, (Time.get_ticks_usec() - us) / 1000.0])
 		elif not C.is_empty() and k != "end" and C.cuts.is_empty() and C.down > 0.8:
 			prep.cut()
 		await get_tree().process_frame
@@ -1025,6 +1031,7 @@ func _stir_shots(dir: String) -> void:
 	for i in 16 * 40:
 		var turns := 0.0 if i < 60 else (0.3 if i < 160 else (1.0 if i < 500 else (2.6 if i < 560 else 1.9)))
 		n["cook"] = minf(float(n.cook), 0.5)
+		n["fire"] = 80.0
 		if i == 560:
 			n["boilT"] = 7.0
 		a += turns * TAU / 60.0
