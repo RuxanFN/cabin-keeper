@@ -23,8 +23,8 @@ const DIP := 0.16              ## s into the dark at a cut, as long in it, and a
 const SHOTS := [
 	{"s": 9.0, "secs": 3.0, "on": true, "eye": [Vector3(-3.1, 0.75, -3.6), Vector3(-3.4, 1.0, -4.6)], "look": [Vector3(0, 0.7, -0.6), Vector3(0, 0.7, -0.2)], "fov": 46.0},
 	{"s": 96.0, "secs": 2.8, "on": true, "eye": [Vector3(-4.4, 1.3, 4.6), Vector3(-4.2, 1.1, -1.4)], "look": [Vector3(0, 0.8, -1.5), Vector3(0, 0.8, -0.4)], "fov": 50.0},
-	{"s": 145.0, "secs": 3.8, "eye": [Vector3(84, 15, 24), Vector3(80, 14, 20)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},
-	{"s": 192.0, "secs": 2.8, "eye": [Vector3(37.0, 4.2, -14), Vector3(36.2, 4.0, -13)], "look": [Vector3(43, 1.0, -4), Vector3(31, 1.0, -3)], "fov": 42.0},
+	{"s": 145.0, "secs": 3.5, "eye": [Vector3(83, 16, 23), Vector3(77, 18, 18)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},
+	{"s": 200.0, "secs": 2.8, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1.0, -3.5), Vector3(24, 1.0, -3)], "fov": 42.0},
 	{"s": 218.0, "secs": 3.0, "eye": [Vector3(-8, 1.0, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
 const OPEN := 0.5              ## s out of the dark at the inn
