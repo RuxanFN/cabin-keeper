@@ -11,7 +11,7 @@ const CLERKS := {
 		"again": ["Back for another? I'd be worried if you weren't."]},
 	"grocery": {"key": "grocery_clerk", "name": "Walt Pruitt", "role": "Grocer",
 		"look": {"tripo": "walt", "coat": 0x5C7A4A, "coatStyle": "sweater", "pants": 0x3B3A4A, "boots": 0x4A3424, "skin": 0xE2B08A, "hair": 0x8A8A88, "hairStyle": "short", "mustache": true, "glasses": true, "scale": 1.02},
-		"hello": ["Evening. Stocking up for the inn?", "Baskets are by the door. The crates are heavier than they look."],
+		"hello": ["Evening. Stocking up for the cabin?", "Baskets are by the door. The crates are heavier than they look."],
 		"again": ["Forget something? Happens to me twice a day."]},
 	"cafe": {"key": "cafe_clerk", "name": "June Okafor", "role": "Barista",
 		"look": {"tripo": "june", "coat": 0x8E5A3C, "coatStyle": "sweater", "pants": 0x2E2E38, "boots": 0x3A2A20, "skin": 0x8A5A3C, "hair": 0x1E1612, "hairStyle": "curly", "scale": 0.98},
@@ -31,7 +31,7 @@ const CLERKS := {
 		"again": ["Another crate? The porch will need a bigger porch."]},
 	"hardware": {"key": "hardware_clerk", "name": "Gus Brennan", "role": "Hardware man",
 		"look": {"tripo": "gus", "coat": 0x8A5A2A, "coatStyle": "sweater", "pants": 0x3A4050, "boots": 0x4A3424, "skin": 0xD89C78, "hair": 0x5A3720, "hairStyle": "short", "bigBeard": true, "scale": 1.06},
-		"hello": ["Evening. Whatever's broken, we've got a thing for it.", "The board's got everything for the inn. Take your time."],
+		"hello": ["Evening. Whatever's broken, we've got a thing for it.", "The board's got everything for the cabin. Take your time."],
 		"again": ["Back already? Good. Means it's working."]},
 	"clothing": {"key": "clothing_clerk", "name": "Marnie Fields", "role": "Clothier",
 		"look": {"tripo": "marnie", "coat": 0xD39A38, "coatStyle": "sweater", "pants": 0x4A5A78, "boots": 0x7A4A2C, "skin": 0xE6B48E, "hair": 0xA4522A, "hairStyle": "braid", "glasses": true, "scale": 0.98},
@@ -144,7 +144,7 @@ const CAST: Array[Dictionary] = [
 ## Each clerk's home (TownFolk.CLERKS). Ray and Dell Hollis share house 09.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
 	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "clothing": "home_house08", "music": "home_house04", "gas": "home_house09", "garage": "home_house09",
-	"cinema": "home_lot14", "pets": "home_lot14", "police": "home_lot22", "fire": "home_lot22", "burger": "home_lot17", "pizza": "home_lot18", "doctor": "home_lot17"}
+	"cinema": "home_lot15", "pets": "home_lot15", "police": "home_lot22", "fire": "home_lot22", "burger": "home_lot17", "pizza": "home_lot18", "doctor": "home_lot17"}
 ## A shop clerk's day after up (5) and breakfast: [leave for work, leave for the meal break, where, leave for work again,
 ## bed]; home at closing. A clerk with a `sweep_*` place sweeps there for the first SWEEP hours of the day. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
 const CLERK_DAYS := {
@@ -153,7 +153,7 @@ const CLERK_DAYS := {
 	"records": [7.75, 12.5, "bench_square_2", 13.5, 26.0], "post": [7.75, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
 	"clothing": [6.75, 13.0, "home_house08", 14.5, 27.25],
-	"cinema": [7.5, 13.0, "burger_counter", 14.0, 26.5], "pets": [6.5, 12.0, "home_lot14", 13.0, 26.75],
+	"cinema": [7.5, 13.0, "burger_counter", 14.0, 26.5], "pets": [6.5, 12.0, "home_lot15", 13.0, 26.75],
 	"police": [5.75, 12.0, "burger_counter", 13.0, 27.0], "fire": [5.5, 13.5, "home_lot22", 14.25, 26.5],
 	"burger": [6.0, 14.75, "pizza_counter", 15.25, 27.5], "pizza": [6.5, 10.75, "burger_counter", 12.0, 27.0],
 	"doctor": [7.0, 13.0, "pizza_counter", 14.25, 27.75],
@@ -236,7 +236,7 @@ static func walk_from(place: String) -> String:
 ## {name} (their first name) and {doing} (DOING for the current entry, after "I'm").
 const LINES := {
 	"chatty": {
-		"stranger": ["Oh, a new face! You're the one with the inn up the hill?", "I taught half this town to read. Come find me, I talk."],
+		"stranger": ["Oh, a new face! You're the one with the cabin up the hill?", "I taught half this town to read. Come find me, I talk."],
 		"hello": ["There you are again! I was just telling somebody about the snow."],
 		"known": ["Call me {name}, everyone does. Well, everyone who passed my class.", "I'm {doing}. Walk with me and I'll tell you about the winter of the big drifts."]},
 	"quiet": {
@@ -248,7 +248,7 @@ const LINES := {
 		"hello": ["Nice to see you again. Keeping warm up there?"],
 		"known": ["It's your {name}. I've been saving a smile for you.", "I'm {doing}. Sit a minute, it's better with company."]},
 	"gruff": {
-		"stranger": ["Hm. Innkeeper, are you? Don't let the pipes freeze."],
+		"stranger": ["Hm. Cabin keeper, are you? Don't let the pipes freeze."],
 		"hello": ["Still here, then. Most don't last past the first big snow."],
 		"known": ["{name}. Say it right and I might even answer.", "I'm {doing}. Don't make a fuss about it."]},
 	"dreamy": {

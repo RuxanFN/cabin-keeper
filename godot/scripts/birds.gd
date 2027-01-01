@@ -9,8 +9,9 @@ extends Node3D
 ## Add under the Inn node (inn coordinates).
 
 ## The tops they stand on, measured on the models (`check_perches` holds them to it): the stump beside its axe, the snowman's hat, two fence posts by the gate, the
-## porch rocker's rail, the arch over the gate. A fourth number 2 is snow that deepens over the winter.
-const PERCHES := [[.76, .475, 6.6], [3.82, 1.435, 7.54], [0.0, 0.927, 11.2, 2], [4.92, 0.931, 11.2, 2], [-.85, 1.195, 3.82], [2.46, 2.99, 11.2]]
+## porch rocker's rail, the arch over the gate, a third fence post. A fourth number 2 is snow that deepens over the winter.
+const PERCHES := [[.76, .475, 6.6], [3.82, 1.435, 7.54], [0.0, 0.927, 11.2, 2], [4.92, 0.931, 11.2, 2], [-.85, 1.195, 3.82], [2.46, 2.99, 11.2], [-3.28, 0.944, 11.2, 2]]
+const PERCH_RANKS := {1: 3, ROCKER: 2, 5: 5}   ## the snowman, the rocker and the arch are earned (Rank)
 const YARD := -.06             ## the yard's own height, where no snow is mapped
 const ROCKER := 4              ## index of the porch rocker's top rail: not while you sit in it
 const FEEDER_AT := Vector2(-1.6, 6.8)
@@ -84,7 +85,8 @@ func _ready() -> void:
 		b.head = m.find_child("Head", true, false)
 		b.tail = m.find_child("Tail", true, false)
 		b.wait = 3.0 + rng.randf() * 10.0
-		var p: Array = [PERCHES[0], PERCHES[1], PERCHES[3], PERCHES[5]][i]
+		var at: int = [0, 1, 3, 5][i]
+		var p: Array = PERCHES[at if Rank.at() >= PERCH_RANKS.get(at, 0) else [0, 2, 3, 6][i]]   # on the fence till the snowman and the arch are there
 		b.spot = p
 		b.g.position = Vector3(p[0], top(p), p[2])
 		b.g.rotation.y = rng.randf() * TAU
@@ -119,12 +121,13 @@ func _sitting_porch() -> bool:
 
 
 func _perches() -> Array:
-	var l: Array = PERCHES.duplicate()
+	var l: Array = []
+	for i in PERCHES.size():
+		if Rank.at() >= PERCH_RANKS.get(i, 0) and not (i == ROCKER and _sitting_porch()):
+			l.append(PERCHES[i])
 	if GameState.has_up("feeder"):
 		l.append_array(FEEDER_PERCHES)
 		l.append_array(FEEDER_PERCHES)
-	if _sitting_porch():
-		l.remove_at(ROCKER)
 	return l
 
 

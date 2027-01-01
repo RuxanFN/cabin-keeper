@@ -487,7 +487,7 @@ func odd_fx(g: Guest) -> void:
 				get_tree().create_timer(4.0).timeout.connect(func():
 					_g().sword = {"night": night()}
 					props.hang_sword()
-					say_to(g, ["For your kindness, innkeeper: my sword. It has never once hit a dragon.", "Hang it over your hearth. Let it guard the soup."])
+					say_to(g, ["For your kindness, keeper: my sword. It has never once hit a dragon.", "Hang it over your hearth. Let it guard the soup."])
 					toast("Sir Rowan's sword now hangs above the fireplace.")
 					GameState.save_game())
 		"pell":

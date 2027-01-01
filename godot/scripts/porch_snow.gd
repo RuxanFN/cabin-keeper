@@ -552,7 +552,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
 		bar.bump()
-		_note("The porch and path are clear" + (": guests will rate the inn higher" if first else " again"))
+		_note("The porch and path are clear" + (": guests will rate the cabin higher" if first else " again"))
 		Quests.event("clear")
 		_all_clear_fx()
 	return moved + f - f0

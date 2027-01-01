@@ -120,7 +120,7 @@ const PLACES := {
 	"home_house14": {"pos": Vector3(22.95, 0.20, 4.44), "yaw": -0.01, "pose": "stand", "shop": "", "hood": "main"},
 	"home_house15": {"pos": Vector3(44.83, 0.20, 3.37), "yaw": 0.18, "pose": "stand", "shop": "", "hood": "square"},
 	# the east side: plain lots (town_map.py LOTS_EAST) near the shops, nobody's windows
-	"home_lot14": {"pos": Vector3(178.05, 0.20, 30.59), "yaw": 1.41, "pose": "stand", "shop": "", "hood": "east"},
+	"home_lot15": {"pos": Vector3(163.05, 0.20, 58.80), "yaw": 0.51, "pose": "stand", "shop": "", "hood": "east"},
 	"home_lot17": {"pos": Vector3(116.25, 0.20, 27.13), "yaw": -0.07, "pose": "stand", "shop": "", "hood": "east"},
 	"home_lot18": {"pos": Vector3(105.91, 0.20, 9.99), "yaw": 2.89, "pose": "stand", "shop": "", "hood": "east"},
 	"home_lot22": {"pos": Vector3(166.69, 0.20, -26.78), "yaw": -1.68, "pose": "stand", "shop": "", "hood": "east"},

@@ -47,10 +47,15 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var start := player.global_position
 	var before_prints := np.count_of("keeper")
 	player.global_position = Vector3(-2.0, 0.3, 11.4)
-	await get_tree().physics_frame
+	for i in 60:   # let them land: nobody leaves prints in the air
+		await get_tree().physics_frame
+		if player.is_on_floor():
+			break
+	player.set_physics_process(false)   # and stay landed while they are carried along
 	for i in 14:
 		player.global_position += Vector3(0.9, 0, 0)
 		await get_tree().physics_frame
+	player.set_physics_process(true)
 	player.global_position = start
 	var placed_n := kp.placed
 	kp.queue_free()
@@ -75,6 +80,25 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for p: Vector3 in OutsideProps.POLES:   # the string lights hang from hooks at these spots
 		if not props.placed.has("Prop_lightpole@%.2f,%.2f" % [p.x, p.z]):
 			return "no light pole at %s" % p
+	# the yard is earned: nothing of a later name shows, blocks or can be used
+	var full := Rank.hold
+	for r in Rank.LIST.size():
+		Rank.hold = r
+		Rank.refresh(get_tree())
+		for c in props.get_children():
+			if c.has_meta("rank") and ((c as Node3D).visible != (r >= c.get_meta("rank")) or (c.process_mode == Node.PROCESS_MODE_DISABLED) == (c as Node3D).visible):
+				return "%s, earned at %d, is wrong at %d" % [c.name, c.get_meta("rank"), r]
+		if fire.visible != (r >= 6) or (fire._label() != "") != (r >= 6) or props.rocker.visible != (r >= 2):
+			return "the fire circle or the rocker is wrong at rank %d" % r
+	Rank.hold = full
+	Rank.refresh(get_tree())
+	var g := {"guestsServed": 9, "critics": 1, "rank": 1, "coins": 5, "earned": 5}
+	if Rank.settle(g) != [2, 3] or g.coins != 100 or g.rank != 3 or Rank.settle(g) != [] or Rank.of(0) != 0 or Rank.of(999) != 7:
+		return "new names are not paid once each: %s" % g
+	var old := {"guestsServed": 20, "critics": 0}
+	GameState.MIGRATIONS[-1].call(old)
+	if old.rank != 4:
+		return "an old save with 20 guests starts as rank %s" % old.rank
 	var stood := player.global_position
 	for s in OutsideProps.SEATS:   # sit down and get up again, back where you stood
 		props._sit(player, s)

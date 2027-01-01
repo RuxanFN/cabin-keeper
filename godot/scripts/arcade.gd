@@ -412,7 +412,7 @@ func _claw_step(dt: float, inp: Dictionary) -> void:
 			if claw.t > 1.4:
 				var won: bool = claw.won
 				leave()
-				_say("Got one! A plush for the inn." if won else "So close. The claw slipped.")
+				_say("Got one! A plush for the cabin." if won else "So close. The claw slipped.")
 	if playing == "claw":   # the motor hums while anything moves
 		var steer: bool = claw.state == "aim" and (inp.x != 0.0 or inp.y != 0.0)
 		Sfx.hold("claw", 0.5 if steer or claw.state in ["down", "up", "home"] else 0.0, 0.85 if claw.state == "down" else 1.0)

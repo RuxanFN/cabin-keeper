@@ -22,7 +22,7 @@ const BIRD_SCARE := 9.0      ## birds flit off when the car passes this close (o
 const SAY := {
 	"chop": ["Morning! This pile won't split itself.", "Three cords for the winter. Two to go!", "Mind the chips, they fly further than you'd think."],
 	"mail": ["Letters for the hill folk. And a seed catalogue, every single week.", "Snow, sleet or a broken sled, the post gets through.",
-		"Nothing for you today. The inn's post comes by sled, doesn't it?"],
+		"Nothing for you today. The cabin's post comes by sled, doesn't it?"],
 	"cocoa": ["Cocoa's hot! First cup's on the house for anyone driving the hill.", "Marshmallows are extra. Just kidding, take two.",
 		"Busy day? Warm your hands before you go on."],
 	"fish": ["Fresh this morning, straight up through the ice. Perch, trout, take your pick.", "Hear the falls? You stop noticing after thirty years. Then one night it's all you hear.",

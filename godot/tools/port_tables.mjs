@@ -37,7 +37,7 @@ function write(file, doc, names, extra = {}){
 const R = table('RECIPES');
 write('guests_data.gd', 'Guests (port PR 6): travelers, their traits and needs, seats, faces, carried bags, the loft, reputation.', [
   'TRAVELERS', 'LIKES', 'STORY_NIGHTS', 'GENERIC', 'LIKE_LINES', 'THANKS', 'TIER_LINES', 'TRAITS', 'NEEDS', 'NEED_PX', 'NEED_DONE', 'NEED_FAIL',
-  'COMPANY_LINES', 'AVOID', 'REP_TIERS', 'PREF', 'DISH_PX', 'EXPR', 'TRAIT_MOOD', 'SEAT_HANDS',
+  'COMPANY_LINES', 'AVOID', 'PREF', 'DISH_PX', 'EXPR', 'TRAIT_MOOD', 'SEAT_HANDS',
   'CARRY_MODEL', 'CARRY_TINTS', 'CARRY_BY_ROLE', 'CARRY_SPOT', 'LOFT',
 ], { DISHES: Object.fromEntries(Object.entries(R).map(([k, r]) => [k, { name: r.name, short: r.short, color: r.color, up: r.up ?? null }])) });
 
