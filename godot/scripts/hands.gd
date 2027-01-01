@@ -259,7 +259,7 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
-	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
 	"gifts": ["Gift_coin", "Gift_button", "Gift_bell", "Gift_marble", "Gift_feather", "Gift_scale", "Gift_flower", "Gift_thyme", "Gift_mitten", "Gift_sock", "Gift_dish"],
 	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],

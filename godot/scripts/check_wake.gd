@@ -206,6 +206,10 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			var bad := await _shovel(tree, inn, tut)
 			if bad != "":
 				return bad
+		elif job == "envelope":
+			var bad := await _money(tree, inn, tut)
+			if bad != "":
+				return bad
 		elif job == "keys":
 			var bad := await _keys(tree, tut)
 			if bad != "":
@@ -219,14 +223,11 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 					return "wake: no hand pats Biscuit"
 				if not await _until(tree, 6.0, func(): return not is_instance_valid(PatHand.one)):
 					return "wake: the hand stays on Biscuit"
-			if job in ["swept", "envelope"]:   # T with the thing on its way to your hand
-				if job == "swept":
-					var deep := broom_in_wall()
-					if deep > 0.0:
-						return "wake: the broom is %.3f m into the logs" % deep
-					Wake.inst.take_broom()
-				else:
-					Wake.inst.open_envelope()
+			if job == "swept":   # T with the thing on its way to your hand
+				var deep := broom_in_wall()
+				if deep > 0.0:
+					return "wake: the broom is %.3f m into the logs" % deep
+				Wake.inst.take_broom()
 				await tree.create_timer(0.4).timeout
 			var prep := (tree.get_first_node_in_group("cooking") as Cooking).prep
 			if job == "cooked":   # T with the knife in your hand
@@ -236,7 +237,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			Wake.inst.do_for_you(job)
 			if not prep.chop.is_empty():
 				return "wake: the soup was cooked for you and the chopping goes on"
-			await tree.create_timer(1.6 if job in ["swept", "envelope"] else 0.0).timeout
+			await tree.create_timer(1.6 if job == "swept" else 0.0).timeout
 			if job == "swept":   # the gust: the door opens for it, and shuts again
 				var door: DoorSwing = inn.get_children().filter(func(c): return c is DoorSwing)[0]
 				if not door.keeper_open or GameState.n.get("doorOpen", false):
@@ -254,7 +255,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 		for j in Wake.JOBS.size():
 			if Wake.did(Wake.JOBS[j]) != (j <= i):
 				return "wake: after '%s', a save and a load, '%s' is %s" % [job, Wake.JOBS[j], Wake.did(Wake.JOBS[j])]
-		if (w.log_ == null) != Wake.did("fire") or (w.dust == null) != Wake.did("swept") or (w.envelope == null) != Wake.did("envelope") or (w.keys == null) != Wake.did("keys"):
+		if (w.log_ == null) != Wake.did("fire") or (w.dust == null) != Wake.did("swept") or (w.money == null) != Wake.did("envelope") or (w.keys == null) != Wake.did("keys"):
 			return "wake: the inn loaded after '%s' does not look it" % job
 		if Wake.did("fire") and (Wake.power() != 1.0 or GameState.n.fire <= 0.0):
 			return "wake: loaded after '%s' with power %s and fire %s" % [job, Wake.power(), GameState.n.fire]
@@ -269,6 +270,25 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	await _reload(tree, inn)
 	if Wake.asleep() or not Wake.did("stocked") or Wake.did("open") or GameState.g.pantry != Pantry.FULL or GameState.g.shelves != null:
 		return "wake: an old save halfway its tutorial woke to %s" % [GameState.g.wake]
+	# saves from before the money came first (the keys were), at each step of it: what is left is still on the slip, in the new order, and can be done
+	for was in [["keys"], ["keys", "envelope"], ["keys", "bought"], []]:
+		GameState.g = GameState.fresh_game()
+		GameState.g.tutStep = 1
+		GameState.g.wake = {"begun": true, "hello": true, "fire": true, "swept": true, "shoveled": true}
+		for j in was:
+			GameState.g.wake[j] = true
+		await _reload(tree, inn)
+		if (Wake.inst.money == null) != ("envelope" in was) or (Wake.inst.keys == null) != ("keys" in was):
+			return "wake: an old save with %s done has money %s, keys %s" % [was, Wake.inst.money, Wake.inst.keys]
+		if tut:
+			var left: Array = TutorialSteps.ada(tut).filter(func(r): return not r.done.call()).map(func(r): return r.key)
+			var want: Array = ["envelope", "keys", "bought", "stocked", "soup", "open"].filter(func(k): return k not in was)
+			if left != want:
+				return "wake: an old save with %s done has %s left on the slip" % [was, left]
+		if not "envelope" in was:
+			Wake.inst.take_money()
+			if not await _until(tree, 8.0, func(): return Wake.did("envelope") and not Wake.inst.busy and HandMove.running == 0) or int(GameState.g.coins) != Wake.COINS:
+				return "wake: with %s done the money could not be taken (%s coins)" % [was, GameState.g.coins]
 	# any later night: nothing of it
 	for later in [{"night": 2}, {"tutDone": true}, {"tutDone": false, "tutReplay": true, "night": 6}]:
 		GameState.g = GameState.fresh_game().merged(later, true)
@@ -382,6 +402,32 @@ static func _broom(tree: SceneTree, inn: Node3D) -> String:
 	w.put_back()
 	if not await _until(tree, 4.0, func(): return HandMove.running == 0) or not w._broom.visible or GameState.n.broom:
 		return "the broom did not go back to its corner"
+	return ""
+
+
+## Ada's money: first on the slip, before the keys. T with it on its way to your hand gives it once; then taken by hand, which gives it once too.
+static func _money(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
+	if tut:
+		var left: Array = TutorialSteps.ada(tut).filter(func(r): return not r.done.call()).map(func(r): return r.key)
+		if left.slice(0, 3) != ["envelope", "keys", "bought"]:
+			return "wake: after the snow the slip goes on with %s" % [left]
+	if Wake.pantry_label() != "E: take money":
+		return "wake: the pantry with Ada's money in it says '%s'" % Wake.pantry_label()
+	var had := int(GameState.g.coins)
+	Wake.inst.take_money()
+	await tree.create_timer(0.4).timeout
+	Wake.inst.do_for_you("envelope")
+	await tree.create_timer(1.6).timeout
+	if int(GameState.g.coins) != had + Wake.COINS or HandMove.running != 0 or Wake.inst.busy or Wake.inst.money:
+		return "wake: T while taking the money left %s coins, %d moves, busy %s" % [GameState.g.coins, HandMove.running, Wake.inst.busy]
+	GameState.g.coins = had
+	GameState.g.wake.erase("envelope")
+	await _reload(tree, inn)
+	Wake.inst.take_money()
+	if not await _until(tree, 8.0, func(): return Wake.did("envelope") and not Wake.inst.busy and HandMove.running == 0):
+		return "wake: the money never reached your pocket"
+	if int(GameState.g.coins) != had + Wake.COINS or Wake.inst.money or Wake.pantry_label() != "The pantry is empty":
+		return "wake: with the money taken you have %s coins and the pantry says '%s'" % [GameState.g.coins, Wake.pantry_label()]
 	return ""
 
 
