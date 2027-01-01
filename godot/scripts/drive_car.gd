@@ -120,7 +120,7 @@ func _ready() -> void:
 	add_to_group("player_car")
 	seat = Usable.new()
 	seat.radius = 3.4
-	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "Get the keys by the door" if no_keys() else "E: drive")   # you can't see the road past an open hood
+	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "Get the keys by the door" if no_keys() else "E: drive" + TaxiCall.offer(self))   # you can't see the road past an open hood
 	seat.used.connect(func(p): if not CarBrush.in_hand() and not no_keys(): interact(p))
 	add_child(seat)
 	seat.cover(self, AABB(Vector3(-1.0, 0.3, -0.58), Vector3(2.0, 1.5, 1.44)))   # the doors, windows and roof, either side
@@ -531,6 +531,10 @@ func _turn_look(rel: Vector2) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T and not GameState.ui_open and TaxiCall.looked_at(self):
+		get_viewport().set_input_as_handled()
+		TaxiCall.call_from(self)
+		return
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_turn_look(e.relative)
 	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not _blend and not _stepped:
