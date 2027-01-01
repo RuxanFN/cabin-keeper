@@ -385,11 +385,14 @@ static func cloud() -> float:
 
 ## Northern lights over the ridges behind the cabin: every clear night, and one other night in four (the day's seed).
 ## `--aurora` forces them for shots.
+static var aurora_hold := -1.0   ## >= 0 overrides the day (the title)
 static var _aurora_day := -1
 static var _aurora := 0.0
 static func aurora_tonight() -> float:
 	if "--aurora" in OS.get_cmdline_user_args() or GameState.n.get("event", "") == "clear":
 		return 1.0
+	if aurora_hold >= 0.0:
+		return aurora_hold
 	if _aurora_day != DriveSeed.day():   # once a day, not a fresh RNG every frame
 		_aurora_day = DriveSeed.day()
 		_aurora = 1.0 if DriveSeed.rng("aurora").randf() < 0.25 else 0.0

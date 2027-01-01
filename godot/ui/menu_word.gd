@@ -37,7 +37,7 @@ static func rest(h: int) -> int:
 
 
 static func screen() -> Vector2i:
-	var win := (Engine.get_main_loop() as SceneTree).root.size
+	var win := PixelUi.win_size()
 	return win / PixelUi.title_step(win)
 
 
