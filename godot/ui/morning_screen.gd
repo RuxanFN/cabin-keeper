@@ -212,7 +212,7 @@ func _rank(k: Dictionary) -> void:
 	_right.add_child(box)
 	box.add_child(_text(k.name if k.left == "" else "Next: " + k.name, "PxName"))
 	if k.left == "":
-		box.add_child(_text("As well known as an inn can be"))
+		box.add_child(_text("Top rank"))
 		return
 	var bar := PixelUi.fit(Control.new(), Vector2(0, 5)) as Control
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -343,7 +343,7 @@ func show_tally(t: Dictionary) -> void:
 	pay_row.add_child(_icon("coin", 16))
 	_section(_left, "What they said" if t.rows.any(func(r): return r.quote != "") else "Last night")
 	if t.empty:
-		_left.add_child(_text("Just you, %s, and the fire." % g.catName, "PxName"))
+		_left.add_child(_text("Just you and %s." % g.catName, "PxName"))
 	for r in t.rows:
 		_ledger_row(r)
 	for e in t.extras:
@@ -360,7 +360,7 @@ func show_tally(t: Dictionary) -> void:
 			if t.story.gift != "":
 				_entry("basket", "%s: %s" % [t.story.gift, t.story.effect])
 		if t.letter != "":
-			_entry("letter", "%s wrote to you. The letter is in the mailbox." % t.letter)
+			_entry("letter", "Letter from %s in the mailbox." % t.letter)
 		for n in t.news:
 			_entry(LEAD.get(n[0], "book"), n[1])
 	var delay := _stamp()
@@ -392,19 +392,19 @@ func show_ending() -> void:
 	for t in D.TRAVELERS:
 		if g.gifts.get(t.gift.id, false):
 			gifts.append(t.gift.name)
-	_page("The storm broke.", "The morning after the solstice")
-	for s in ["Sunlight came through every window at once. " + ("Pip's papa got the cart out by noon, and Pip waved from the road until the trees hid her." if g.gifts.get("drawing", false) else "The pass opened by noon, and the first cart in weeks rolled down to the valley."),
-			"Word got around about the inn at the top of the pass. Hollis came back for the thaw. Wren delivered a letter addressed to you. Opal sent more mittens. Teodor dedicated a song to \"the cabin on the mountain\" at a wedding in the valley."
-			+ (" Linnea wrote that you beat Ada's shooting-star record. You did not, but it was kind of her." if g.gifts.get("chart", false) else "")
-			+ (" Mags and Tobin booked the same chairs for next winter." if g.gifts.get("starter", false) else "")]:
+	_page("The storm broke.", "")
+	for s in ["" + ("The pass is open. Pip waved goodbye." if g.gifts.get("drawing", false) else "The pass is open again."),
+			"Your inn is the talk of the valley."
+			+ (" Linnea says you beat Ada's record." if g.gifts.get("chart", false) else "")
+			+ (" Mags and Tobin booked next winter." if g.gifts.get("starter", false) else "")]:
 		_left.add_child(_text(s))
 		_left.add_child(PixelUi.gap(2))
 	_section(_right, "Your winter")
 	_sums([["Guests fed", str(g.guestsServed)], ["Average rating", avg, "star"], ["Coins earned", str(g.earned), "coin"]])
 	_section(_right, "Gifts")
-	_entry("basket", ", ".join(gifts) if gifts else "No story guests this winter. Next time.")
+	_entry("basket", ", ".join(gifts) if gifts else "No gifts this winter.")
 	_section(_right, "From the inn")
-	_entry("house", "Thank you for keeping the fire. Ada would have liked you.")
+	_entry("house", "Ada would be proud.")
 	_button("Keep the inn open", func(): next_night.emit())
 	_button("Start a new winter", func(): restart.emit())
 	buttons[0].call_deferred("grab_focus")

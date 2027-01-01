@@ -116,7 +116,7 @@ func run() -> void:
 	Keys._use(true)
 	Keys.place = "foot"
 	Keys.set_process(false)
-	_hud.show_prompt("Hold E: brush the snow off (it is deep)")
+	_hud.show_prompt("Hold E: brush (it is deep)")
 	await _snap("pad_prompt", 0.4)
 	Keys.set_process(true)
 	Keys._use(false)

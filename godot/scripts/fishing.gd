@@ -148,7 +148,7 @@ func _label() -> String:
 	if LineCatch.key() != "":
 		return "Your catch is still on the line"
 	var b := FishData.bait(GameState.g)
-	return "E: cast your line" + (" (%s, %d left)" % [FishData.BAITS[b.kind].word, b.n] if b else "")
+	return "E: cast" + (" (%s, %d left)" % [FishData.BAITS[b.kind].word, b.n] if b else "")
 
 
 func _note(text: String) -> void:
@@ -166,7 +166,7 @@ func press_or_cast() -> void:
 		_note(pond.no_rod())
 		return
 	if LineCatch.key() != "":
-		_note("Take your catch off the line first: look at it and press E.")
+		_note("Take your catch off first (E).")
 		return
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false   # casting puts the rod in your mittens whatever you held (or if your hands were free)
@@ -198,7 +198,7 @@ func start() -> void:
 		Sfx.play("fish_bait")
 	if not GameState.g.get("fishTold"):
 		GameState.g["fishTold"] = true
-		_note("Wait for the bobber to dip, then press E or click to set the hook. Pressing early scares them off.")
+		_note("When the bobber dips, press E.")
 
 
 ## `wind`: the line is reeled in, not lost or on a fish.
@@ -246,13 +246,13 @@ func pick_fish() -> String:
 ## E while the line is out (1.0 fishPress): reel in an idle line, or strike a bite.
 func press() -> void:
 	if phase == "wait":
-		stop("You reel the line back in.")
+		stop()
 	elif phase == "nibble":
 		phase = "wait"
 		t = 0.0
 		bite_at = bite_delay() + 2.5
 		Sfx.play("fish_rod")
-		_note("TOO EARLY. It was only a nibble. It swam off.")
+		_note("Too early. It swam off.")
 	elif phase == "bite":
 		phase = "reel"
 		t = 0.0
@@ -269,7 +269,7 @@ func press() -> void:
 		ft = 0.0
 		vx = 1.0
 		Sfx.play("fish_rod")
-		_note("HOOKED! Follow it with the mouse, hold E or click to reel.")
+		_note("Hooked! Follow it, hold E to reel.")
 
 
 ## The fish has it: one less in the tin.
@@ -324,7 +324,7 @@ func _process(dt: float) -> void:
 	t += dt
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p and Vector2(pond.to_local(p.global_position).x - Pond.HOLE.x, pond.to_local(p.global_position).z - Pond.HOLE.y).length() > 3.5:
-		stop("You wander off and reel the line in.")
+		stop()
 		return
 	match phase:
 		"cast":
@@ -350,7 +350,7 @@ func _process(dt: float) -> void:
 				Sfx.play("fish_nibble")
 				t = 0.0
 				fish = pick_fish()
-				_note("BITE! Press E or click now!")
+				_note("Bite! Press E!")
 				_use_bait()
 				pond.ring(at.x, at.z, 1.2)
 			elif randf() < dt * 0.15:
@@ -370,7 +370,7 @@ func _process(dt: float) -> void:
 				phase = "wait"
 				t = 0.0
 				bite_at = bite_delay()
-				_note("IT GOT AWAY. Too slow. It stole the bait.")
+				_note("Too slow. It got away.")
 		"reel":
 			_reel(dt)
 			if not on:
@@ -433,11 +433,11 @@ func _reel(dt: float) -> void:
 	slack = slack + dt if (not rl and d > 24.0) else 0.0
 	if over > (0.9 if good else 0.65):
 		Sfx.play("fish_snap")
-		stop("SNAP! The line broke. Stay over the fish, and ease off in the red.", false)
+		stop("Line snapped. Ease off in red.", false)
 		failed.emit("snap")
 		return
 	if slack > 2.2:
-		stop("SLIPPED THE HOOK. Keep your rod tip over the fish.")
+		stop("It slipped. Stay over the fish.")
 		failed.emit("slack")
 		return
 	if prog >= 1.0:
@@ -472,16 +472,16 @@ func land() -> void:
 	var rl: String = FishData.RARITY[F.rarity].label
 	var what := ""
 	if k == "golden":
-		what = ("GOLDEN TROUT! " + ("Legendary. A new page in your notebook. Hollis will never believe you." if first else "Another one! The pond likes you."))
+		what = ("Golden trout! " + ("Legendary! New notebook page." if first else "Another one!"))
 	elif k == "sturgeon":
-		what = ("OLD WHISKERS! " + ("Legendary. Ada hooked him once, in 1961." if first else "He came back to see you."))
+		what = ("Old Whiskers! " + ("Legendary! New notebook page." if first else "He's back."))
 	else:
-		what = ("%s! %s" % [String(F.name).to_upper(), (rl + ". A new page in your notebook.") if first else (rl + ".")])
+		what = ("%s! %s" % [String(F.name), (rl + ". New notebook page.") if first else (rl + ".")])
 	_announce(what)
 	if g.fish.total == 1:
-		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! Look at it and press E to take it off the line, into the pail by the pantry. Cook it, or sell it to Old Halvard."))
+		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("First fish! E to unhook. Cook or sell."))
 	if g.fish.total == 10 and not pond is LakePond:
-		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
+		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond."))
 	last_catch = k
 	GameState.save_game()
 	stop("", false)
@@ -678,6 +678,6 @@ class FishPad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _show:
 			return
-		var text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold E or click to reel"
+		var text := "Too tight! Ease off." if f.tension > f.band().y else "Ring over fish · hold E or click"
 		art.draw(_c.get_process_delta_time(), f, f.band(), float(Time.get_ticks_msec()) / 1000.0)
 		_lh = art.present(_c, _c.get_process_delta_time(), text, _lh)

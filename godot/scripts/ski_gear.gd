@@ -69,7 +69,7 @@ func prompt() -> String:
 	if not visible or not mine.is_down() or mine.mining.busy() or GameState.ui_open:
 		return ""
 	if Mining.holding():
-		return "E: chip it free"
+		return "E: chip free"
 	return "Take your pick in hand (scroll or Q)" if GameState.g.get("hasPick", false) else "An old gear, frozen in. You need a pick"
 
 

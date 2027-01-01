@@ -82,7 +82,7 @@ func pet() -> void:
 			names.append(null)
 		names[idx] = k.name
 		GameState.g.kittenNames = names
-		cat.toast("The little one tumbles over for a belly rub. You decide this one is called " + k.name + ".")
+		cat.toast("A belly rub! You name this one " + k.name + ".")
 	else:
 		cat.toast(k.name + " " + line_for(k) + ".")
 	k.hop = .45

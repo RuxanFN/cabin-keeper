@@ -30,7 +30,7 @@ var _tabs := {}
 static func shop_row(board: CanvasLayer) -> ShopRow:
 	if board.inn == null or board.inn.get_node_or_null("Decor") == null:
 		return null
-	var r := ShopRow.new("", "up_decorate", "Decorate the cabin", "Change the walls, floors and more.", "Open")
+	var r := ShopRow.new("", "up_decorate", "Decorate the cabin", "New walls, floors and more.", "Open")
 	r.verb = "Open"
 	r.pressed.connect(func():
 		var s := DecorScreen.new(board.inn)
@@ -211,7 +211,7 @@ func _build() -> void:
 		tabs.add_child(_tab(c))
 	_panel.add_child(tabs)
 	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
-	var n := PixelUi.label(note if note != "" else "Point at a finish to try it on %s." % ("the car" if garage else "the cabin"), "PxBody")
+	var n := PixelUi.label(note if note != "" else "Point to preview on %s." % ("the car" if garage else "the cabin"), "PxBody")
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purse.add_child(n)

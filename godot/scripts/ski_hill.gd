@@ -11,8 +11,8 @@ signal started
 const SOLID := preload("res://scripts/static_collision.gd")
 const PARTS := ["belt", "gear", "key"]
 const FOUND := {
-	"belt": "An old drive belt, for a ski lift. It is stiff, but it will do.",
-	"gear": "A brass gear with every tooth still on it. It came off a ski lift.",
+	"belt": "A stiff old ski lift belt.",
+	"gear": "A brass ski lift gear, all teeth intact.",
 	"key": "A brass key. The tag says SKI LIFT.",
 }
 const NAMES := {"belt": "the belt", "gear": "the gear", "key": "the key", "chair": "a chair"}
@@ -594,8 +594,8 @@ func open() -> void:
 	_smoke.add_child(puffs)
 	_use("motor", Transform3D(lift.line.frame, lift.line.foot) * Vector3(0, 1.0, 0.6), 2.1, _motor_says, fit)
 	_use("lever", lever.position + Vector3.UP * 0.9, 1.7, _lever_says, pull)
-	_use("map", find_child("MapSheet", true, false).position, 2.4, func() -> String: return "E: read the trail map", read)
-	_use("chair", _lain() * Vector3(0, -1.5, 0) + Vector3.UP * 0.4, 2.6, func() -> String: return "" if lift.chairs[0].on else "E: hang the chair back up", hang)
+	_use("map", find_child("MapSheet", true, false).position, 2.4, func() -> String: return "E: read", read)
+	_use("chair", _lain() * Vector3(0, -1.5, 0) + Vector3.UP * 0.4, 2.6, func() -> String: return "" if lift.chairs[0].on else "E: hang up", hang)
 	_use("up", lift._mark(0.0).origin + Vector3.UP * 1.0, 1.3, _board_says, func() -> void: _board(false))
 	_use("down", lift._mark(lift.line.down_s()).origin + Vector3.UP * 1.0, 1.5, _board_says, func() -> void: _board(true))
 	run.open()
@@ -732,7 +732,7 @@ func hang(now := false) -> void:
 
 
 func _lever_says() -> String:
-	return "" if book().runs else "E: pull the lever"
+	return "" if book().runs else "E: pull"
 
 
 func pull() -> void:
@@ -740,7 +740,7 @@ func pull() -> void:
 		return
 	Sfx.play("ski_lever", lever.position)
 	if not wrong().is_empty():
-		_note("The lever clunks and nothing moves. It still needs %s." % _list(wrong()))
+		_note("It still needs %s." % _list(wrong()))
 		return
 	start()
 
@@ -760,7 +760,7 @@ func read() -> void:
 	var left := PARTS.filter(func(p): return not has(p))
 	if not book().get("read", false):
 		book()["read"] = true
-		_note("An old trail map. Someone has ringed %s places in pencil." % ["no", "a", "two", "three"][left.size()] if left.size() != 1 else "An old trail map. One place is ringed in pencil.")
+		_note("An old map with %s places ringed." % ["no", "a", "two", "three"][left.size()] if left.size() != 1 else "An old map with one place ringed.")
 	elif left.is_empty():
 		_note("One run, one lift, and a lookout at the top.")
 	else:
@@ -772,7 +772,7 @@ func _board_says() -> String:
 		return ""
 	if lift.waiting():
 		return "The next chair is coming"
-	return "E: ride the lift" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to %s" % ("midnight" if lit() else "8 PM")
+	return "E: ride" if lift.speed > 0.5 and lift.going else "" if running() else "The lift stands still in a blizzard" if String(GameState.n.get("event", "")) == "blizzard" else "The lift runs from 7 AM to %s" % ("midnight" if lit() else "8 PM")
 
 
 func _board(from_top: bool) -> void:

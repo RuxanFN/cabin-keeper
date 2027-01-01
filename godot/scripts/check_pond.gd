@@ -85,7 +85,7 @@ func _ice(dock: Vector3) -> String:
 	var far := 0.0
 	for k in 3:
 		o = _ice_offer(dock)
-		if o[0] != "E: break the ice":
+		if o[0] != "E: break ice":
 			return "no prompt for hit %d (got '%s')" % [k + 1, o[0]]
 		o[1].interact(_player)
 		o[1].interact(_player)   # a second press in the same swing is not a second hit
@@ -157,7 +157,7 @@ func _run() -> String:
 	# the rack: E takes Ada's rod, and the rod on the rack goes
 	var rack := Vector3(Pond.DOCK_X + 0.95, 0.1, Pond.DOCK0 + 1.2)
 	var o := _offer(rack)
-	if o[0] != "E: take the fishing rod":
+	if o[0] != "E: take rod":
 		return "no rod prompt at the rack (got '%s')" % o[0]
 	o[1].interact(_player)
 	await _frames(3)
@@ -165,7 +165,7 @@ func _run() -> String:
 		return "taking the rod: hasRod %s, rack rod shown %s, held %s" % [GameState.g.hasRod, _p.rack_rod[0].visible, _player.hands.held_key]
 	# the dock: E at the water casts
 	o = _offer(dock)
-	if o[0] != "E: cast your line":
+	if o[0] != "E: cast":
 		return "no cast prompt on the dock (got '%s')" % o[0]
 	_f.find_chance = 0.0
 	_f.autopilot = true
@@ -291,7 +291,7 @@ func _run() -> String:
 	# the brazier: a log lights it, and standing by it warms you
 	GameState.n["wood"] = 2
 	o = _offer(Vector3(Pond.BRAZIER_AT.x, 0.1, Pond.BRAZIER_AT.y + 1.2))
-	if o[0] != "E: light the brazier":
+	if o[0] != "E: light":
 		return "no brazier prompt (got '%s')" % o[0]
 	o[1].interact(_player)
 	for i in 600:   # the wood flies there first (log_toss.gd)

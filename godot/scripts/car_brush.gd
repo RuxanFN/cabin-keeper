@@ -10,7 +10,7 @@ extends Node
 
 const BOX := Vector4(-1.0, -2.1, 2.0, 4.7)   ## car-local x0, z0, width, depth the map covers
 const RES := Vector2i(80, 188)               ## 2.5 cm cells
-const SWEEP := "Hold E: brush the snow off"
+const SWEEP := "Hold E: brush"
 const REACH := 2.4                           ## m from the eye
 const R := 0.13                              ## m, half the brush head's sweep
 const ROWS := 4                              ## of the map that new snow falls on in a frame
@@ -91,8 +91,8 @@ func _label() -> String:
 	if car.driving or GameState.ui_open or car.trunk == null or not car.trunk.open:
 		return ""
 	if GameState.n.get("brush", false):
-		return "E: clip the brush back" if _holding() else ""
-	return "E: take the snow brush"
+		return "E: put back" if _holding() else ""
+	return "E: take brush"
 
 
 ## In your hands: the cabin and the hood offer sweeping then, not driving or opening.
@@ -116,7 +116,7 @@ func _take_or_clip() -> void:
 	else:
 		n["brush"] = true
 		Sfx.play("pickup", _model_brush.global_position, 0.5)
-		get_tree().call_group("hud", "note", "The snow brush. Hold E or left click on the car to sweep the snow off.")
+		get_tree().call_group("hud", "note", "Hold E or click to brush the car.")
 
 
 ## The held brush: a copy of the door's, gripped at the foam with the head out ahead and a little up.

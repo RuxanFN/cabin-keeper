@@ -139,10 +139,10 @@ func prompt(i: int) -> String:
 	if not on(P):
 		return ""
 	if P.who != null:
-		return "Occupied (the little sign says so)"
+		return "Occupied"
 	if dirty(P):
-		return "E: scrub the porta-potty"
-	return "The porta-potty (%s)" % ("clean enough for now" if uses(i) > 0 else "spotless, and it smells of pine")
+		return "E: scrub"
+	return "Clean"
 
 
 func scrub(i: int) -> void:
@@ -155,7 +155,7 @@ func scrub(i: int) -> void:
 	l[i] = 0
 	GameState.g["potty"] = l
 	GameState.g.get("learned", {})["potty"] = true
-	get_tree().call_group("hud", "note", "You scrub the porta-potty until it smells of pine again.")
+	get_tree().call_group("hud", "note", "Porta-potty cleaned.")
 	GameState.save_game()
 
 
@@ -315,14 +315,14 @@ func _walk(g, dt: float) -> void:
 				if L.yuck:
 					g.loo_yuck = true
 					g.say(_pick(["That could do with a scrub. Just saying.", "Hm. Somebody should clean that.", "I have seen cleaner barns."]))
-					g.mgr.toast("The porta-potty needs a scrub. Look at it and click.")
+					g.mgr.toast("The porta-potty needs cleaning.")
 				elif P.sauna:
 					g.sauna = true
 					g.face.emote("happy", 6.0)
 					if randf() < 0.6:
 						g.say(_pick(["Ahh. I am made of butter now.", "That was exactly what I needed.", "Pink as a boiled shrimp, and happy.", "Whoever built that sauna, bless them."]))
 				elif dirty(P):
-					g.mgr.toast("The porta-potty needs a scrub. Look at it and click.")
+					g.mgr.toast("The porta-potty needs cleaning.")
 		"back":
 			var done: bool = g.path_walk(dt, _speed(0.85))
 			g.position.y = _step(L, g.position)

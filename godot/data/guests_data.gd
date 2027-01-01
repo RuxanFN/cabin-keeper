@@ -112,7 +112,7 @@ const TRAVELERS = [
 		"gift": {
 			"id": "mittens",
 			"name": "Opal's mittens",
-			"effect": "Chop wood in two swings, and stay warm outside longer."
+			"effect": "Chop wood in two swings. Stay warm longer."
 		},
 		"note": "Your mittens are on the hook by the door. Wash them in cold water or I'll know. — Opal"
 	},
@@ -225,7 +225,7 @@ const TRAVELERS = [
 		"gift": {
 			"id": "bell",
 			"name": "Ada's supper bell",
-			"effect": "Ring it by the door once a night: every guest perks up and waits longer."
+			"effect": "Ring once a night. Guests wait longer."
 		},
 		"note": "The bell's on the hook by the door. One ring and they'll all wait a little longer. Worked for Ada. — B. Cobb"
 	},
@@ -263,7 +263,7 @@ const TRAVELERS = [
 		"gift": {
 			"id": "chart",
 			"name": "Linnea's star chart",
-			"effect": "On clear nights, step out past the porch and look up. Shooting stars grant small wishes."
+			"effect": "On clear nights, look up beyond the porch."
 		},
 		"note": "I counted eleven from your porch before dawn. Ada's record was fourteen. Beat it. — Linnea"
 	},
@@ -302,7 +302,7 @@ const TRAVELERS = [
 		"gift": {
 			"id": "starter",
 			"name": "Mags's sourdough starter",
-			"effect": "Every bowl comes with warm bread. Guests rate a little higher."
+			"effect": "Bowls come with bread. Guests rate higher."
 		},
 		"note": "Tobin wants to come back next winter. I said only if you'll have us. Feed the starter. — Mags & Tobin"
 	}
@@ -753,12 +753,12 @@ const NEED_DONE = {
 
 const NEED_FAIL = {
 	"food": "is still hungry and has stopped asking.",
-	"cold": "gave up on a blanket and huddles in their coat.",
+	"cold": "gave up on a blanket.",
 	"cocoa": "stopped hoping for something hot to drink.",
-	"company": "turned to the wall. They wanted some company.",
+	"company": "wanted company and turned to the wall.",
 	"cat": "gave up on meeting the cat.",
 	"sweet": "gave up on something sweet.",
-	"music": "sits in the quiet. They wanted music."
+	"music": "sits in silence, wanting music."
 }
 
 const COMPANY_LINES = [

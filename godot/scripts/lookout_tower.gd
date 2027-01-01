@@ -74,7 +74,7 @@ func _ready() -> void:
 		u.radius = 1.8
 		u.pick_height = 1.45
 		u.pick_radius = 0.5
-		u.label = func(): return "E: stand up" if seated else "E: look through the binoculars"
+		u.label = func(): return "E: stand up" if seated else "E: look"
 		u.used.connect(func(p): _use(p, i))
 		add_child(u)
 	var layer := CanvasLayer.new()
@@ -116,7 +116,7 @@ func _use(p: Node3D, i: int) -> void:
 	Sfx.play("creak_small", at, 0.4)
 	if not _noted:
 		_noted = true
-		get_tree().call_group("hud", "note", "You drop a coin in. Maplewood Falls, the whole of it. Look round with the mouse, scroll to zoom; E or move to stand up.")
+		get_tree().call_group("hud", "note", "Mouse looks, scroll zooms, E stands up.")
 
 
 ## The mouse wheel zooms the binoculars (and is kept from the hands' item scroll meanwhile).

@@ -131,7 +131,7 @@ func _finish() -> void:
 		var pz: Dictionary = g.get("prizes", {})
 		pz["moose"] = int(pz.get("moose", 0)) + 1
 		g["prizes"] = pz
-		lines.append("And a moose plush off the top rail!")
+		lines.append("Plus a moose plush!")
 		Sfx.play("jackpot")
 	else:
 		lines.append("Your best is %d. %d wins a plush." % [g.carnBest, GREAT])

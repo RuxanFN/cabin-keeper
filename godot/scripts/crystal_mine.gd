@@ -308,7 +308,7 @@ func open() -> void:
 		return u
 	var spot := func(key: String) -> Transform3D: return _xf(GEAR.filter(func(P): return P[0] == key)[0])
 	use.call(self, hatch.origin + Vector3.UP * 1.1 - hatch.basis.z.normalized() * 0.5, 2.4, 0.9, func(): return "E: Gems & Geodes", func(_p): open_shop())
-	use.call(self, spot.call("rack") * Vector3(0, 0.9, 0.1), 2.3, 0.8, func(): return "E: put the pick back" if GameState.g.get("hasPick") else "E: borrow a pick", func(_p): _rack())
+	use.call(self, spot.call("rack") * Vector3(0, 0.9, 0.1), 2.3, 0.8, func(): return "E: put back" if GameState.g.get("hasPick") else "E: take pick", func(_p): _rack())
 	use.call(self, spot.call("bench") * Vector3(0, 1.0, 0.1), 2.3, 0.9, func(): return "" if pads.active() else _bench_label(), func(_p): _bench())
 	var lift: Usable = use.call(cage, Vector3(0, 1.25, 0), 1.35, 3.0, _lift_label, func(p): ride(p))
 	lift.priority = 1
@@ -382,7 +382,7 @@ func _lift_label() -> String:
 	var p := _keeper()
 	if not _ride.is_empty() or p == null or p.seated:
 		return ""
-	return "E: ride up and out" if _down else "E: ride the lift down"
+	return "E: go up" if _down else "E: go down"
 
 
 func _set_cage(k: float) -> void:
@@ -438,7 +438,7 @@ func _land(p: Node3D, ok: bool) -> void:
 		p.trail.clear()   # Unstuck must not walk back up through the rock
 	if _down and not GameState.g.get("mineTold"):
 		GameState.g["mineTold"] = true
-		get_tree().call_group("hud", "note", "Glimmer Hollow. Every crystal's colour tells you its gem. Aim your pick at the glint and let go on the tick." if GameState.g.get("hasPick") else "Glimmer Hollow. The crystals want a pick, and the rack is up by the tower.")
+		get_tree().call_group("hud", "note", "Aim at the glint, release on the tick." if GameState.g.get("hasPick") else "Get a pick from the rack by the tower.")
 
 
 # ---------------------------------------------------------------- light and air
@@ -500,7 +500,7 @@ func _rack() -> void:
 	GameState.n["sel"] = "pick"
 	GameState.n["handsFree"] = false
 	Sfx.play("pickup")
-	get_tree().call_group("hud", "note", "A pick off the rack, yours while you're here. The lift is just behind it.")
+	get_tree().call_group("hud", "note", "Pick borrowed. The lift is behind the rack.")
 
 
 func _return_pick(left: bool) -> void:
@@ -509,7 +509,7 @@ func _return_pick(left: bool) -> void:
 		GameState.n["sel"] = null
 	Sfx.play("thock")
 	if left:
-		get_tree().call_group("hud", "note", "You leave the borrowed pick on its rack on your way out.")
+		get_tree().call_group("hud", "note", "Pick returned to the rack.")
 
 
 func open_shop() -> void:
@@ -517,11 +517,11 @@ func open_shop() -> void:
 	var items: Array = []
 	if bag.size() > 0:
 		items.append({"id": "sell", "name": "Sell your %d stone%s for %d coins" % [bag.size(), "" if bag.size() == 1 else "s", GemData.worth()], "price": 0, "does": sell})
-	items.append({"id": "geode", "name": "A geode to crack yourself", "price": 7, "does": func():
+	items.append({"id": "geode", "name": "A geode to crack", "price": 7, "does": func():
 		GameState.g["geodes"] = int(GameState.g.get("geodes", 0)) + 1
 		GameState.save_game()
 		Sfx.play("pickup")
-		get_tree().call_group("hud", "note", "A geode, whole and heavy. The bench outside has a vise.")})
+		get_tree().call_group("hud", "note", "Crack your geode at the bench outside.")})
 	for k in GemData.DECOR:
 		if not GameState.g.get("crystalDecor", {}).get(k, false):
 			var D: Dictionary = GemData.DECOR[k]
@@ -545,7 +545,7 @@ func _set_stones(key: String) -> void:
 	GameState.save_game()
 	Sfx.play("gift")
 	get_tree().call_group("decor", "show_crystals")
-	get_tree().call_group("hud", "note", "Beryl sends %s down to the inn. Pick it up and put it where you like." % GemData.DECOR[key].word)
+	get_tree().call_group("hud", "note", "Beryl sent %s to your inn." % GemData.DECOR[key].word)
 
 
 func sell() -> void:
@@ -563,7 +563,7 @@ func _bench_label() -> String:
 	if int(GameState.g.get("geodes", 0)) > 0:
 		return "E: crack a geode (%d)" % int(GameState.g.geodes)
 	var i := GemData.next_rough()
-	return "E: cut your %s" % String(GemData.TYPES[GemData.bag()[i].k].name).to_lower() if i >= 0 else "The workbench: bring a rough stone or a geode"
+	return "E: cut your %s" % String(GemData.TYPES[GemData.bag()[i].k].name).to_lower() if i >= 0 else "Bring a stone or a geode"
 
 
 func _bench() -> void:
@@ -587,7 +587,7 @@ func _cracked(pad: GemPad, k: String) -> void:
 		GemData.find(k)
 	GameState.save_game()
 	var T: Dictionary = GemData.TYPES[k]
-	get_tree().call_group("hud", "note", ("It opens clean: two rough stones, %s!" % T.name.to_lower() if q == "perfect" else "Inside: %s, rough." % T.word) + (" New in your collection." if first else ""))
+	get_tree().call_group("hud", "note", ("Clean break: two rough %s stones!" % T.name.to_lower() if q == "perfect" else "Inside: %s, rough." % T.word) + (" New in your collection." if first else ""))
 
 
 func _cut(pad: GemPad, k: String) -> void:

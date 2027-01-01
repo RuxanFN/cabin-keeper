@@ -8,9 +8,9 @@ extends Node3D
 ## name: what she drops. got: what you read as you pick it up. at: where a kept one lies in the dish [place, turn about x, y, z].
 const ALL := {
 	"coin": {"name": "a coin she found under the bed"},
-	"mitten": {"name": "a lost mitten", "got": "You put the mitten on. It is still warm from the hearth."},
-	"thyme": {"name": "a sprig of wild thyme", "got": "Every bowl tonight will taste a little better."},
-	"sock": {"name": "one of your own socks", "got": "You wondered where that sock went."},
+	"mitten": {"name": "a lost mitten", "got": "You put on the warm mitten."},
+	"thyme": {"name": "a sprig of wild thyme", "got": "Tonight's bowls taste better."},
+	"sock": {"name": "one of your own socks"},
 	"cone": {"name": "a pinecone", "at": [Vector3(-.052, .012, -.034), Vector3(0, .9, 0)]},
 	"flower": {"name": "a dried flower", "at": [Vector3(.018, .028, .052), Vector3(0, .12, .16)]},
 	"scale": {"name": "a shiny fish scale", "at": [Vector3(.064, .012, -.010), Vector3(0, .4, 0)]},
@@ -111,7 +111,7 @@ func take() -> void:
 		g.trust = minf(1.0, float(g.get("trust", .2)) + .03)
 		fill_dish()
 		Sfx.play("mrrp", cat.global_position)
-		cat.toast("You put it in her dish on the windowsill." if had.size() > 1 else "You put it in a little dish on the front windowsill, to keep.")
+		cat.toast("Added to her windowsill dish." if had.size() > 1 else "Kept in a dish on the windowsill.")
 	elif ALL[k].has("got"):
 		cat.toast(ALL[k].got)
 

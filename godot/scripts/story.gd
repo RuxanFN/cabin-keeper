@@ -276,7 +276,7 @@ func halvard(g: Guest) -> bool:
 func _lend() -> void:
 	_g()["icePick"] = "lent"   # hands.gd: it is in your hand
 	Sfx.play("pick_metal")
-	toast("Old Halvard lends you his ice pick. The pond is behind the cabin.")
+	toast("Halvard lends his ice pick. Pond's out back.")
 	GameState.save_game()
 
 
@@ -285,7 +285,7 @@ func _teach() -> void:
 	if GameState.has_up("fishstew"):
 		return
 	_g().up["fishstew"] = 1
-	toast("New recipe: fisherman's stew. Old Halvard is hungry for it.")
+	toast("New recipe: fisherman's stew. Halvard wants it.")
 	GameState.save_game()
 
 
@@ -473,16 +473,16 @@ func odd_fx(g: Guest) -> void:
 	match g.data.odd:
 		"nick":
 			coins(20)
-			toast(nm + " slips a little wrapped box under the tree when he thinks you are not looking. +20")
+			toast(nm + " sneaks a present under the tree. +20")
 		"bergstrom":
 			var ps := get_tree().get_first_node_in_group("snow")
 			if ps:
 				for c in ps.cells:
 					ps.set_cell_level(c, 0.0)
-			toast(nm + ' steps out "for some air". The porch and path come back clear, with very large footprints.')
+			toast(nm + ' steps out. Path cleared. Huge footprints.')
 		"rowan":
 			N_.wood = Chopping.wood_cap()
-			toast(nm + " insists on splitting your firewood, with great ceremony. The pile is full.")
+			toast(nm + " splits your firewood. The pile is full.")
 			if _g().sword == null:
 				get_tree().create_timer(4.0).timeout.connect(func():
 					_g().sword = {"night": night()}
@@ -492,16 +492,16 @@ func odd_fx(g: Guest) -> void:
 					GameState.save_game())
 		"pell":
 			N_.fireMagic = true
-			toast(nm + " taps the hearth with his staff. The fire will burn slow and steady all night.")
+			toast(nm + " taps the hearth. Slow fire all night.")
 		"lady":
 			N_.snowStop = true
-			toast("The snow outside goes quiet. It does not fall again tonight.")
+			toast("The snow stops for the night.")
 		"rudi":
 			_g().trust = minf(1.0, float(_g().get("trust", 0.2)) + 0.1)
 			var cat := get_tree().get_first_node_in_group("cat")
 			if cat:
 				cat.follow()
-			toast("%s follows %s around all evening, enchanted by the antlers." % [_g().get("catName", "Biscuit"), nm])
+			toast("%s trails %s, enchanted by the antlers." % [_g().get("catName", "Biscuit"), nm])
 
 
 # ---------------------------------------------------------------- gifts, arcs, keepsakes
@@ -519,7 +519,7 @@ func give_special_gift(d: Dictionary, live: bool) -> void:
 			say_to(g, d.gift.line)
 		toast(d.gift.toast)
 	else:
-		news("Gift", d.name + " left a gift on the visitors' shelf before going.")
+		news("Gift", d.name + " left a gift on your visitors' shelf.")
 	GameState.save_game()
 
 
@@ -550,15 +550,15 @@ func arc_payoff(key: String, morning: bool) -> void:
 		if not morning:
 			_n().parcel = true
 			props.place_parcel()
-			toast("Dot hands you a parcel in brown paper and string. It is from Ada. You set it on the table to open in the morning.")
+			toast("Dot hands you Ada's parcel. Open it tomorrow.")
 		add_keepsake("globe", "Ada")
-		news("Parcel", "You open Ada's parcel: a snow globe of this very cabin, and a note. “Shake it when the nights get long. — A.” It's on the mantel now.")
+		news("Parcel", "Ada's snow globe! “Shake it when the nights get long. — A.”")
 	if key == "inge":
 		_g().painting = {"night": night(), "from": "Inge"}
 		props.hang_painting()
 		if not morning:
-			toast("Inge hangs the painting on the wall. It is your cabin, windows lit, on a snowy night.")
-		news("Painting", "Inge's painting of the cabin hangs on the wall now.")
+			toast("Inge hangs her painting of your cabin.")
+		news("Painting", "Inge's painting hangs on the wall now.")
 	GameState.save_game()
 
 
@@ -727,7 +727,7 @@ func _chatter(dt: float) -> void:
 				c.a.arguing = true
 				c.b.arguing = true
 				argue = {"a": c.a, "b": c.b, "until": mgr.now + 25.0}
-				toast("%s and %s are bickering. Maybe talk to one of them?" % [c.a.data.name, c.b.data.name])
+				toast("%s and %s are bickering. Talk to one?" % [c.a.data.name, c.b.data.name])
 			else:
 				for g in [c.a, c.b]:
 					if (g as Guest).pending().has("company"):

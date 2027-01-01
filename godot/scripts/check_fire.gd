@@ -17,7 +17,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["wood"] = 0
 	fire.set_fire(30.0)
 	var o := _offer(player, hearth)
-	if o[0] != "The fire needs firewood":
+	if o[0] != "Needs firewood":
 		return "hearth prompt without wood was '%s'" % o[0]
 	o[1].interact(player)
 	if float(n.fire) != 30.0:
@@ -36,7 +36,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["log"] = false
 	var pile := inn.to_global(Chopping.PILE_AT + Vector3(1.5, 0.1, 0))
 	o = _offer(player, pile)
-	if not o[0].begins_with("E: take a log"):
+	if not o[0].begins_with("E: take log"):
 		return "woodpile prompt was '%s'" % o[0]
 	o[1].interact(player)
 	if not n.log or int(n.pile) != 1:
@@ -46,7 +46,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return "the woodpile shows %d logs with 1 in it" % shown
 	var block := inn.to_global(Chopping.BLOCK + Vector3(0, 0.1, 1.2))
 	o = _offer(player, block)
-	if o[0] != "E: set the log on the block":
+	if o[0] != "E: place log":
 		return "block prompt with a log was '%s'" % o[0]
 	o[1].interact(player)
 	if n.log or not n.blockLog:
@@ -90,7 +90,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["wood"] = 4
 	# the chopped wood feeds the fire
 	o = _offer(player, hearth)
-	if o[0] != "Hold firewood to feed the fire":
+	if o[0] != "Hold firewood first":
 		return "hearth prompt with wood in the pile but not in hand was '%s'" % o[0]
 	o[1].interact(player)
 	if int(n.wood) != 4:
@@ -99,7 +99,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["handsFree"] = false
 	await get_tree().process_frame
 	o = _offer(player, hearth)
-	if o[0] != "E: feed the fire":
+	if o[0] != "E: add log":
 		return "hearth prompt holding wood was '%s'" % o[0]
 	o[1].interact(player)
 	var until := Time.get_ticks_msec() + 8000

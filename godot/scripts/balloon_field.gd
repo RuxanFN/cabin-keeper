@@ -226,7 +226,7 @@ func _label(b: Dictionary) -> String:
 		return "No flying in this weather"
 	if not fine():
 		return "The balloons fly again at first light"
-	return "E: take the %s up (%d coins)" % [b.name, PRICE]
+	return "E: fly the %s (%d coins)" % [b.name, PRICE]
 
 
 func board(b: Dictionary, p: CharacterBody3D) -> bool:

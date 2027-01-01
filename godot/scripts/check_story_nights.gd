@@ -164,7 +164,7 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 	var step := lc._shed.to_global(Vector3(-0.14, 0, 1.4))
 	if Vector2(last.x - step.x, last.z - step.z).length() > 1.2 or gap > 0.5:
 		return "the paw prints end %.1f m from the shed's door and miss the gap in the fence by %.1f m" % [Vector2(last.x - step.x, last.z - step.z).length(), gap]
-	if lc._lamp.get_child(1).label.call() != "E: light Ada's lantern":
+	if lc._lamp.get_child(1).label.call() != "E: light":
 		return "Ada's lantern is not offered"
 	lc.take_lamp()
 	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):

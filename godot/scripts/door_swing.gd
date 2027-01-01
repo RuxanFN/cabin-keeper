@@ -36,7 +36,7 @@ func _ready() -> void:
 	use = Usable.new()
 	use.label = func():
 		var p := get_tree().get_first_node_in_group("player") as Node3D
-		return "" if locked and not (p and inside(p.global_position)) else "E: close the door" if is_open() else "E: open the door"
+		return "" if locked and not (p and inside(p.global_position)) else "E: close" if is_open() else "E: open"
 	use.used.connect(func(_p): swing())
 	use.boxes = [[hinge, box]]
 	use.radius = 1.8

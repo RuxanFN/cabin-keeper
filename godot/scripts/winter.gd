@@ -17,13 +17,13 @@ const HEAP_RAIL := 0.03   ## the fence
 const HEAP_SILL := 0.7    ## the windows' snow, of its own height
 const ICICLE := 0.8       ## and how much longer the icicles are
 const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on the snow]]]
-	[3, "Two ice lanterns are lit by the gate. Ada froze hers in a bucket.", [["icelantern", Vector3(1.28, 0, 11.75), 0.4, 1.0, true], ["icelantern", Vector3(3.72, 0, 11.75), 2.1, 1.05, true]]],
-	[6, "The oat sheaf is up in the yard. That one is for the birds.", [["sheaf", Vector3(5.0, 0, 6.5), -0.8, 1.0, true]]],
+	[3, "Ada's ice lanterns are lit by the gate.", [["icelantern", Vector3(1.28, 0, 11.75), 0.4, 1.0, true], ["icelantern", Vector3(3.72, 0, 11.75), 2.1, 1.05, true]]],
+	[6, "The oat sheaf is up, for the birds.", [["sheaf", Vector3(5.0, 0, 6.5), -0.8, 1.0, true]]],
 	[9, "The spruce garlands hang along the porch.", [["garland", Vector3(-2.83, 2.3, 5.2), 0.0, 1.0, false], ["garland", Vector3(0.0, 2.3, 5.2), 0.0, 1.0, false], ["garland", Vector3(2.84, 2.3, 5.2), 0.0, 1.0, false]]],
 	[12, "Straw stars hang in the windows.", [["strawstar", Vector3(-2.05, 2.02, 2.9), 0.0, 1.0, false], ["strawstar", Vector3(-3.92, 2.02, 0.3), PI / 2, 1.0, false], ["strawstar", Vector3(3.92, 1.92, -1.9), PI / 2, 0.9, false]]],
 	[15, "The candle arches are lit on the sills.", [["candlearch", Vector3(-2.05, 1.02, 2.87), PI, 1.0, false], ["candlearch", Vector3(3.88, 1.12, -1.9), -PI / 2, 0.9, false]]],
-	[18, "Ice lanterns are lit all the way up the path.", [["icelantern", Vector3(0.75, 0, 9.55), 1.0, 0.95, true], ["icelantern", Vector3(4.0, 0, 9.0), 3.0, 1.0, true], ["icelantern", Vector3(0.75, 0, 7.9), 5.0, 1.0, true], ["icelantern", Vector3(4.0, 0, 6.1), 0.2, 0.95, true]]],
-	[21, "The star is up on the roof. It is the longest night.", [["star", Vector3(-2.3, 4.62, 0.0), 0.0, 1.25, false]]],
+	[18, "Ice lanterns light the whole path.", [["icelantern", Vector3(0.75, 0, 9.55), 1.0, 0.95, true], ["icelantern", Vector3(4.0, 0, 9.0), 3.0, 1.0, true], ["icelantern", Vector3(0.75, 0, 7.9), 5.0, 1.0, true], ["icelantern", Vector3(4.0, 0, 6.1), 0.2, 0.95, true]]],
+	[21, "The star is up. It's the longest night.", [["star", Vector3(-2.3, 4.62, 0.0), 0.0, 1.25, false]]],
 ]
 
 var night := -1

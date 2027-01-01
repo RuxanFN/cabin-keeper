@@ -198,7 +198,7 @@ func open() -> void:
 	layer.add_child(pads)
 	add_child(layer)
 	_use("pan", PAN + Vector3(0, 0.85, -0.5), 1.5, _pan_prompt, _pan)
-	_use("counter", COUNTER + Vector3(0.6, 1.0, 0), 1.6, func() -> String: return "E: see what Percy has", _counter)
+	_use("counter", COUNTER + Vector3(0.6, 1.0, 0), 1.6, func() -> String: return "E: browse", _counter)
 	_use("odile", ODILE_AT + Vector3(0, 1.35, 0), 1.9, func() -> String: return "E: talk to Odile" if folk.has("odile") else "", _talk)
 
 
@@ -313,7 +313,7 @@ func shop() -> void:
 
 func items() -> Array:
 	return [
-		{"id": "syrup", "name": "Bottle of maple syrup, for the inn's pancakes", "price": PRICE, "does": _bought},
+		{"id": "syrup", "name": "Maple syrup for the inn's pancakes", "price": PRICE, "does": _bought},
 		{"id": "taffy", "name": "Maple taffy on snow", "price": 1, "drink": "taffy", "line": "Hot syrup on cold snow. It stuck to everything, me included."},
 		{"id": "leaf", "name": "Try a maple sugar leaf", "price": 0, "drink": "leaf", "line": "Gone before I closed my mouth. I may need another."},
 	]
@@ -343,7 +343,7 @@ static func made() -> int:
 
 
 func _pan_prompt() -> String:
-	return "E: boil a batch of syrup" if made() < PER_NIGHT else "The tanks are empty until tomorrow"
+	return "E: boil syrup" if made() < PER_NIGHT else "Empty until tomorrow"
 
 
 func _pan() -> void:
@@ -357,7 +357,7 @@ func _boiled(p: CozyTreat) -> void:
 	g["syrupBatches"] = made() + 1
 	g["syrupBatchNight"] = int(g.get("night", 1))
 	give(r.n)
-	note("%d %s of syrup. You have %d, for pancakes at the inn." % [r.n, "bottle" if r.n == 1 else "bottles", bottles()])
+	note("%d %s of syrup. You have %d." % [r.n, "bottle" if r.n == 1 else "bottles", bottles()])
 	_say(SyrupFolk.ODILE, [SyrupFolk.DONE[r.q]] + ([SyrupFolk.ODILE_BURNT.pick_random()] if r.q == "plain" else []))
 
 

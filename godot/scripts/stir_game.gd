@@ -212,12 +212,12 @@ func _pad_text() -> String:
 	var n: Dictionary = GameState.n
 	var boil := float(n.get("boilT", 0.0)) > 0.0
 	if not stir.is_empty():
-		return ("Boiling! Faster · " if boil else "") + "Stir circles with the mouse · keep the needle in the gold · let go to stop"
+		return ("Boiling! Faster · " if boil else "") + "Circle the mouse · keep needle in gold"
 	if not season.is_empty() or _season_held():
 		if not season.is_empty() and season.fall == null:
-			return "A pinch of %s when the needle is in the gold · click or E" % season.kind
+			return "Add %s in the gold · click or E" % season.kind
 		return "Seasoning"
-	return ("It's boiling over! " if boil else "") + "Hold E or click to stir"
+	return ("Boiling over! " if boil else "") + "Hold E or click to stir"
 
 
 func _season_held() -> bool:

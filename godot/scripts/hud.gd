@@ -118,12 +118,11 @@ func show_prompt(text: String, click := true) -> void:
 		return
 	var p := PixelUi.px()
 	_prompt.add_theme_constant_override("separation", 4 * p)
-	var hold := text.begins_with("Hold ")
 	var say := text.trim_prefix("Hold ")
 	if say.substr(1, 2) != ": ":
 		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6")))
 		return
-	var verb := ("hold to " if hold else "") + say.substr(3)
+	var verb := say.substr(3)
 	var sub := ""
 	var i := verb.find("  (")
 	if i < 0:

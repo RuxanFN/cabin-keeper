@@ -276,12 +276,12 @@ func _build_ui() -> void:
 	_button(pair, "Start over", _ask_keeper)
 	# quit
 	var quit := _paper_box(col, "quit", "")
-	_words(quit, "Are you sure you want to quit?")
+	_words(quit, "Quit the game?")
 	quit.add_child(PixelUi.gap(4))
 	_button(quit, "Quit", func(): get_tree().quit())
 	# keeper
 	var keeper := _paper_box(col, "keeper", "Who keeps the inn?")
-	_words(keeper, "Grandma Ada left her cabin to her grandchild. That's you.")
+	_words(keeper, "You inherited Grandma Ada's cabin.")
 	keeper.add_child(PixelUi.gap(2))
 	var kp := _pair(keeper)
 	for k in ["f", "m"]:   # no names: you pick the face (Kevin 2026-12-12)
@@ -323,7 +323,7 @@ func _build_ui() -> void:
 	var bye := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 5) as HBoxContainer
 	bye.alignment = BoxContainer.ALIGNMENT_CENTER
 	bye.add_child(PixelUi.icon_rect("cocoa"))
-	bye.add_child(PixelUi.label("Thank you for playing. Stay warm.", "PxText"))
+	bye.add_child(PixelUi.label("Thanks for playing.", "PxText"))
 	credits.add_child(bye)
 	credits.add_child(PixelUi.gap(1))
 	_button(credits, "Back", func(): _show("main", "start"))
@@ -474,7 +474,7 @@ func _on_start() -> void:
 
 
 func _on_new() -> void:
-	_confirm_text.text = "Your inn is on night %d%s. A new game starts again from night 1, and replaces that save once it begins." % [int(GameState.g.night), " with %d coins" % int(GameState.g.coins) if int(GameState.g.coins) > 0 else ""]
+	_confirm_text.text = "This replaces your night %d save%s." % [int(GameState.g.night), " with %d coins" % int(GameState.g.coins) if int(GameState.g.coins) > 0 else ""]
 	_show("confirm", "")
 
 

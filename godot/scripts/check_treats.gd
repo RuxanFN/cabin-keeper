@@ -167,7 +167,7 @@ func _run() -> String:
 			return "no model for %s" % k
 	# ---- the skillet: needs a fire; pancakes take a basket, walking off does not
 	n["fire"] = 10.0
-	if not _prompt("skillet").begins_with("The skillet needs"):
+	if not _prompt("skillet").begins_with("Fire too low"):
 		return "the skillet over a dead fire says '%s'" % _prompt("skillet")
 	n["fire"] = 70.0
 	g["pantry"] = {"milk": 5}
@@ -233,7 +233,7 @@ func _run() -> String:
 	bad = await _make("bread", "E: knead some bread")
 	if bad != "":
 		return bad
-	if n.bread != "rising" or not _prompt("bread").begins_with("The dough is rising"):
+	if n.bread != "rising" or not _prompt("bread").begins_with("Rising"):
 		return "after kneading the dough is '%s': '%s'" % [n.bread, _prompt("bread")]
 	await _frames(2)
 	if _t._bowl == null:
@@ -255,7 +255,7 @@ func _run() -> String:
 	# ---- coffee: needs the kettle, empties it
 	n["treat"] = null
 	n["kettle"] = "empty"
-	if not _prompt("coffee").begins_with("Coffee needs hot water"):
+	if not _prompt("coffee").begins_with("Needs hot water"):
 		return "coffee with a cold kettle says '%s'" % _prompt("coffee")
 	n["kettle"] = "ready"
 	bad = await _make("coffee", "E: grind some coffee")

@@ -122,7 +122,7 @@ func _run() -> String:
 	if bad != "":
 		return "through the arch: " + bad
 	# ---- the cart, out
-	if _t._cart_label() != "E: Ride the cart":
+	if _t._cart_label() != "E: Ride":
 		return "the cart offers '%s'" % _t._cart_label()
 	GameState.n["treat"] = {"k": "cider", "left": 2, "q": "good"}
 	_t.board(_p)

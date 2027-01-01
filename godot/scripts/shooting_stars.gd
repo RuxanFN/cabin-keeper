@@ -84,11 +84,11 @@ func gaze(dt: float, at: Vector3, pitch: float) -> bool:
 		_gaze = 0.0
 		if not n.get("cloudHint", false):
 			n.cloudHint = true
-			_note("Too much snow or fog in the sky to see any stars tonight.")
+			_note("Too much snow or fog to see stars.")
 		return false
 	if not n.get("gazeHint", false):
 		n.gazeHint = true
-		_note("You look up. The sky is full of stars. Keep watching...")
+		_note("The sky is full of stars. Keep watching...")
 	_gaze += dt
 	if _gaze <= 4.0 + int(n.get("stars", 0)) * 2.5:
 		return false
@@ -116,7 +116,7 @@ static func grant() -> String:
 	g.starsSeen = int(g.get("starsSeen", 0)) + 1
 	n.body = 100.0
 	n.cozy = maxf(float(n.get("cozy", 0.0)), 45.0)
-	return "A shooting star! You make a wish %s. (%d tonight, %d this winter)" % [WISH[(g.starsSeen - 1) % WISH.size()], n.stars, g.starsSeen]
+	return "Shooting star! A wish %s. (%d tonight, %d this winter)" % [WISH[(g.starsSeen - 1) % WISH.size()], n.stars, g.starsSeen]
 
 
 func _note(text: String) -> void:

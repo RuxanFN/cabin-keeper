@@ -7,9 +7,9 @@ extends RefCounted
 ## Left to later PRs: favours and the peddler's sale (the shop), the fish pail, arcs and keepsakes (story).
 
 const D := preload("res://data/guests_data.gd")
-const MILESTONES := [[10, "Ten guests fed. The cabin is starting to feel like an inn."], [25, "Twenty-five guests fed. Travelers in the valley know your name."],
-	[50, "Fifty guests fed. Ada fed about this many in her first five winters."], [100, "A hundred guests fed. Someone carved the inn into the signpost at the bottom of the pass."],
-	[200, "Two hundred guests. The cabin at the top of the pass is a legend now."]]
+const MILESTONES := [[10, "Ten guests fed. Feels like an inn."], [25, "25 guests fed. The valley knows you."],
+	[50, "50 guests fed. Ada would be amazed."], [100, "100 guests fed. You're on the signpost."],
+	[200, "200 guests. Your inn is legend."]]
 const CAT_GIFTS := ["a felt mouse", "a pinecone", "a single mitten (not yours)", "a crow feather", "a very proud stick"]
 const STORY_LETTERS := {
 	"hollis": "Ice is thick on the lake this year. I keep a perch in the snow for you, in case you come down. — H.",
@@ -56,9 +56,9 @@ static func run(guests: Guests) -> Dictionary:
 	var cat_news := ""
 	if int(G_.kittens) < 2 and G_.night >= 13 and G_.trust >= 0.55 and G_.night < GameState.FINAL_NIGHT:
 		G_.kittens = int(G_.kittens) + 2   # beside the one of night 7 (lost_cat.gd)
-		cat_news = "%s had kittens in the night! Two of them, curled up by the fire." % G_.catName
+		cat_news = "%s had two kittens in the night!" % G_.catName
 	elif G_.trust >= 0.35 and randf() < 0.3:
-		cat_news = "%s left %s by your boots. A gift. She trusts you." % [G_.catName, _pick(CAT_GIFTS)]
+		cat_news = "%s left you %s." % [G_.catName, _pick(CAT_GIFTS)]
 	earned += bonus
 	G_.coins += bonus
 	G_.earned += bonus
@@ -97,8 +97,8 @@ static func run(guests: Guests) -> Dictionary:
 	news.append_array(N_.get("news", []))
 	if int(N_.turnedAway) > 0:
 		var t: int = N_.turnedAway
-		var tip := " A guest cot would make room." if not GameState.has_up("cot") else (" A fireside bench would make room." if not GameState.has_up("bench") else (" A sleeping loft would make room." if not GameState.has_up("loft") else ""))
-		news.append(["Passed by", ("One traveler" if t == 1 else "%d travelers" % t) + " left because every seat was taken." + tip])
+		var tip := " Buy a guest cot." if not GameState.has_up("cot") else (" Buy a fireside bench." if not GameState.has_up("bench") else (" Buy a sleeping loft." if not GameState.has_up("loft") else ""))
+		news.append(["Passed by", ("One traveler" if t == 1 else "%d travelers" % t) + " left: no free seats." + tip])
 	var final: bool = G_.night == GameState.FINAL_NIGHT
 	GameState.save_game()
 	return {"night": G_.night, "final": final, "rows": rows, "extras": extras, "empty": list.is_empty(), "earned": earned, "coins": G_.coins, "served": served,
@@ -131,7 +131,7 @@ static func _bad(g: Guest, fed: bool) -> String:
 		if k != "food" and g.needs[k].failed:
 			return "Never got " + String(D.NEEDS[k].what)
 	if g.fed_at - g.seated_at >= 140.0:
-		return "Waited too long for supper"
+		return "Waited too long for food"
 	if g.warm_n > 0.0 and g.warm_sum / g.warm_n < 40.0:
 		return "The cabin was too cold"
 	if g.loo_yuck:
@@ -139,9 +139,9 @@ static func _bad(g: Guest, fed: bool) -> String:
 	if g.lukewarm:
 		return "The soup had gone cold"
 	if g.arrive_snow > 0.55:
-		return "Had to wade through snow to the door"
+		return "Snow blocked the door"
 	if g.stars < 4.0 and not g.liked and Recipes.RECIPES.has(g.data.get("likes", "")):
-		return "Was hoping for " + String(Recipes.RECIPES[g.data.likes].name).to_lower()
+		return "Wanted " + String(Recipes.RECIPES[g.data.likes].name).to_lower()
 	return ""
 
 

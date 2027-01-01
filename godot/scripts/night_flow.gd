@@ -135,16 +135,16 @@ func start_night(fresh: bool) -> void:
 	var fin := GameState.FINAL_NIGHT
 	var st := Fire.storm()
 	var intro := "Night 1. The snow is just starting." if night == 1 else "Night %d%s. %s tonight.%s" % [night, " of %d" % fin if night <= fin else "",
-		NightEvents.word(st * 100.0, NightEvents.SNOW_WORDS), (" %d travelers are on the road." % guests.guests.size()) if guests and guests.guests.size() > 1 else ""]
+		NightEvents.word(st * 100.0, NightEvents.SNOW_WORDS), (" %d travelers coming." % guests.guests.size()) if guests and guests.guests.size() > 1 else ""]
 	_toast(intro)
 	if n.event != "" and NightEvents.EVENTS[n.event].start != "":
 		_later(2.2, NightEvents.EVENTS[n.event].start)
 	if n.challenge != "":
 		var ch: Dictionary = NightEvents.CHALLENGES[n.challenge]
-		_later(6.5, "Bonus tonight: %s (+%d coins)." % [String(ch.text).replace("the cat", GameState.g.catName), ch.bonus])
+		_later(6.5, "Bonus: %s (+%d coins)" % [String(ch.text).replace("the cat", GameState.g.catName), ch.bonus])
 	if not n.open and not Wake.on():
-		_later(2.6, "Morning, and the sign on the door says Closed. Chop, fish, drive into town while it is light. Flip it to Open when you are ready for the night."
-			if float(n.day) < 19.5 else "The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.")
+		_later(2.6, "Flip the door sign to Open when ready."
+			if float(n.day) < 19.5 else "Light the fire, then flip the sign.")
 
 
 ## The plan for tonight into `n`: event, challenge, the weather number the sky and the guests read, the sign.
@@ -196,7 +196,7 @@ func _process(dt: float) -> void:
 	if n.get("signLate", false) and not n.lateDone and t > 215.0 and guests and guests.guests.size() < guests.available_seats().size():
 		n.lateDone = true
 		_add_late_guest()
-		_later(1.5, "Someone on the road saw your lantern sign and is heading up to the gate.")
+		_later(1.5, "Your sign drew a late traveler.")
 
 
 ## 1.0 addLateGuest(): a freezing traveler for a free seat, knocking in 14 seconds.
@@ -205,7 +205,7 @@ func _add_late_guest() -> void:
 		return
 	var free: Array = guests.available_seats().filter(func(s): return not guests.guests.any(func(g): return g.seat == s))
 	if free.is_empty():
-		_toast("A lantern bobs past on the road below. They must have found shelter somewhere else.")
+		_toast("No free seat. A traveler passed by.")
 		return
 	var g := guests.add_guest(guests.generic_guest(), free[0])
 	g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
@@ -225,7 +225,7 @@ func _power_cut() -> void:
 	if not o.out and not o.done and float(n.time) >= o.at:
 		cut_power()
 	if o.out and NightClock.sky_hour() > 28.6:
-		power_back("The lights flicker back on. Someone must have been out on the line all night.")
+		power_back("The power is back.")
 
 
 ## A squall now and then throws the door open, and it stands open until you shut it. Only with you near enough to notice.
@@ -242,7 +242,7 @@ func _storm_door(dt: float) -> void:
 	get_tree().call_group("fire", "set_door", true)
 	n.fire = maxf(0.0, float(n.fire) - 6.0)
 	Sfx.play("gust_in", null, 1.5, 1.0, "Ambience")
-	_toast("The wind has thrown the door open! Shut it before the heat is gone.")
+	_toast("The door blew open! Shut it.")
 
 
 func power_back(say: String) -> void:
@@ -256,13 +256,13 @@ func power_back(say: String) -> void:
 func cut_power() -> void:
 	GameState.n.outage.out = true
 	Sfx.play("lamp_out")
-	_toast("A crack outside, and every light in the cabin dies. %s has brought the power line down. Only the fire now." % ("The storm" if GameState.n.event == "blizzard" else "Ice"))
+	_toast("%s cut the power!" % ("The storm" if GameState.n.event == "blizzard" else "Ice"))
 	if guests:
 		for g in guests.guests:
 			if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
 				g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
 				g.face.emote("cold", 4.0)
-	_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
+	_later(3.5, "Keep the fire high. Quilts help.")
 	_apply_power()
 
 
@@ -306,7 +306,7 @@ func _build_drift() -> void:
 	u.position = DRIFT_AT + Vector3(0, 0.4, 0.3)
 	u.radius = 2.0
 	u.pick_radius = 0.9
-	u.label = func(): return "E: dig out the drift" if float(GameState.n.get("drift", 0)) > 0.0 else ""
+	u.label = func(): return "E: dig" if float(GameState.n.get("drift", 0)) > 0.0 else ""
 	u.used.connect(func(_p): dig_drift(1))
 	inn.add_child(u)
 
@@ -318,7 +318,7 @@ func dig_drift(scoops: int) -> void:
 		return
 	n.drift = maxf(0.0, float(n.drift) - scoops)
 	if n.drift == 0.0:
-		_toast("The door is clear.")
+		_toast("Door cleared.")
 
 
 func _update_drift(dt: float) -> void:
@@ -329,7 +329,7 @@ func _update_drift(dt: float) -> void:
 		var fire := inn.get_node_or_null("Fire")
 		if n.doorOpen and fire:
 			fire.set_door(false)
-		_toast("Snow has drifted against the door. You will have to dig it out.")
+		_toast("Snow blocks the door. Dig it out.")
 	var d := float(n.get("drift", 0))
 	_drift.visible = d > 0.0
 	if d > 0.0:
@@ -359,7 +359,7 @@ func _build_sign() -> void:
 	u.radius = 1.7
 	u.boxes = [[_sign, bb.grow(0.1)]]   # the board and a margin round it, nothing more: a cone round its middle took the door's whole lower half
 	u.priority = 1
-	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() or Wake.not_ready() else "E: flip the sign to Open"
+	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() or Wake.not_ready() else "E: open the inn"
 	u.used.connect(func(_p): if _on_porch(): open_for_the_night())
 	_sign.add_child(u)
 
@@ -476,7 +476,7 @@ func _bed_label() -> String:
 	if StoryNights.out_there():
 		return ""
 	var left := still_to_do()
-	return "E: sleep until morning" if left == "" else left
+	return "E: sleep" if left == "" else left
 
 
 ## The bed asks first, so a stray E never ends the night (Kevin, 2026-12-29). Esc or "Not yet" leaves you up.

@@ -171,7 +171,7 @@ func _guests(x: NbInk, left: float, right: float) -> void:
 	var road := NbContent._all().filter(func(g): return g.state == "none").size()
 	x.title("Guests", side, "%d on the road" % road if road else "")
 	if L.is_empty():
-		_blank(x, "lantern" if GameState.n.get("open", false) else "house", "No one here yet." if GameState.n.get("open", false) else "The sign still says Closed.", left, right)
+		_blank(x, "lantern" if GameState.n.get("open", false) else "house", "No guests yet." if GameState.n.get("open", false) else "The sign says Closed.", left, right)
 		return
 	var h := minf(280.0, 860.0 / L.size())   # a full house gets smaller photos and smaller writing
 	for i in L.size():
@@ -195,12 +195,12 @@ func _guests(x: NbInk, left: float, right: float) -> void:
 func _cooking(x: NbInk, left: float, right: float) -> void:
 	x.title("Cooking", side)
 	x.icon("basket", right - 90, 262, 160)
-	var y := x.steps(["Fill a basket at the pantry."], left, 270, right - 230)
+	var y := x.steps(["Fill a basket."], left, 270, right - 230)
 	y = maxf(y, 440)
-	for s in [["2", "Chop it on the block."], ["3", "Tip it in the pot. Stir in circles."], ["4", "Salt and herbs: click on gold."], ["5", "Ladle a bowl and serve it."]]:
+	for s in [["2", "Chop it."], ["3", "Into the pot. Stir circles."], ["4", "Season: click on gold."], ["5", "Ladle and serve."]]:
 		x.text(s[0], left, y, NbInk.FS.head, NbInk.PENCIL, true)
 		y = x.para(s[1], left + 52, y, right - left - 52, NbInk.FS.body, NbInk.INK) + 30
-	x.para("E does it all: look at a thing and press it, or hold it to pour.", left, 930, right - left, NbInk.FS.small, NbInk.PENCIL)
+	x.para("Press E. Hold it to pour.", left, 930, right - left, NbInk.FS.small, NbInk.PENCIL)
 
 
 func _have(i: String) -> bool:   ## nbHave: is this ingredient to hand right now
@@ -248,7 +248,7 @@ func _cookies(x: NbInk, left: float, right: float) -> void:
 	if not has:
 		x.para("Sold at the store, %d coins." % UpgradesData.cost(UpgradesData.find("cookies")), left, 520, right - left, NbInk.FS.body, NbInk.PENCIL)
 		return
-	var y := x.steps(["Pick a dough at the bowl by the table.", "Click as the scoop meets each mark.", "Bake it in the Dutch oven till golden."], left, 490, right)
+	var y := x.steps(["Pick a dough by the table.", "Click on each mark.", "Bake till golden."], left, 490, right)
 	var kinds := Cocoa.COOKIE.keys().filter(func(c): return Cocoa.COOKIE[c].up == "" or NbContent.u(Cocoa.COOKIE[c].up)).map(func(c): return Cocoa.COOKIE[c].name)
 	y = x.para("You can bake: " + ", ".join(kinds) + ".", left, y + 14, right - left, NbInk.FS.small, NbInk.PENCIL)
 	for g in NbContent._all():
@@ -259,7 +259,7 @@ func _cookies(x: NbInk, left: float, right: float) -> void:
 func _cocoa(x: NbInk, left: float, right: float) -> void:
 	x.title("Hot cocoa", side)
 	x.icon("cocoa", (left + right) / 2, 295, 240)
-	var y := x.steps(["Put the kettle on by the fire.", "Pour when it whistles. Stop at the line.", "Click to drop the marshmallows."], left, 510, right)
+	var y := x.steps(["Heat the kettle.", "Pour at the whistle, to the line.", "Click to add marshmallows."], left, 510, right)
 	var want := NbContent._all().filter(func(g): return g.state != "none" and g.pending().has("cocoa")).map(func(g): return g.data.name)
 	if want.size():
 		x.para("For " + " & ".join(want) + " tonight.", left, y + 24, right - left, NbInk.FS.body, NbInk.RED, 2, true)
@@ -298,7 +298,7 @@ func _pantry(x: NbInk, left: float, right: float) -> void:
 		x.text(k, at.x + 64, at.y, NbInk.FS.body, NbInk.INK)
 		i += 1
 	if low:
-		x.para("Running low. Order a crate at the store (B).", left, 900, right - left, NbInk.FS.small, NbInk.RED)
+		x.para("Running low. Order a crate (B).", left, 900, right - left, NbInk.FS.small, NbInk.RED)
 
 
 # ---------------------------------------------------------------- notes
@@ -353,7 +353,7 @@ func _log(x: NbInk, left: float, right: float) -> void:
 	x.title("Logbook", side, "%d of %d met" % [R.filter(func(r): return NbContent.log_met(r.key)).size(), R.size()])
 	var list := R.slice(page.from, page.from + NbContent.LOG_PER_PAGE)
 	if list.is_empty():
-		_blank(x, "lantern", "Room for whoever comes next.", left, right)
+		_blank(x, "lantern", "No one met yet.", left, right)
 		return
 	var cw := (right - left) / 2
 	for i in list.size():   # two by two
@@ -374,7 +374,7 @@ func _quests(x: NbInk, left: float, right: float) -> void:
 	x.title("Quests", side, "%d of %d friends" % [L.filter(func(e): return e.Q.st == "done").size(), NbContent.friends_total()])
 	var list := L.slice(page.from, page.from + NbContent.QUEST_PER_PAGE)
 	if list.is_empty():
-		_blank(x, "heart", "Room for more favours." if page.from else "Regulars ask for favours once they know you.", left, right)
+		_blank(x, "heart", "No more favours." if page.from else "Regulars will ask for favours.", left, right)
 		return
 	for i in list.size():
 		var e: Dictionary = list[i]
@@ -393,7 +393,7 @@ func _quests(x: NbInk, left: float, right: float) -> void:
 				x.tick(tx + 16 + k * 50, top + 164, 1.0, 0.9)
 		if fin:
 			continue
-		var what := "Done! Tell them." if e.Q.st == "ready" else NbContent.brief(S.goal) if e.Q.st == "active" else "Waiting for their next visit."
+		var what := "Done! Tell them." if e.Q.st == "ready" else NbContent.brief(S.goal) if e.Q.st == "active" else "Wait for their next visit."
 		if e.Q.st == "active" and int(S.n) > 1:
 			what += " (%d of %d)" % [int(e.Q.get("prog", 0)), int(S.n)]
 		x.para(what, left, top + 290, right - left, NbInk.FS.body, NbInk.RED if e.Q.st == "ready" else NbInk.INK, 3, e.Q.st == "ready")
@@ -411,7 +411,7 @@ func _fish(x: NbInk, left: float, right: float) -> void:
 			x.icon("fish", (left + right) / 2, 470, 260, true)
 			return
 		x.icon("fish", (left + right) / 2, 330, 240)
-		var y := x.para("He buys fish. In person he pays a quarter more.", left, 580, right - left, NbInk.FS.body, NbInk.INK) + 24
+		var y := x.para("Sell to him in person: 25% more.", left, 580, right - left, NbInk.FS.body, NbInk.INK) + 24
 		x.text("In the pail: %d of %d" % [bag.size(), FishData.BAG_MAX], left, y, NbInk.FS.body, NbInk.BROWN, true)
 		if bag.size():   # the whole pail in two clicks (the first arms it), at the notebook price
 			var armed := nb.fish_armed("*")
@@ -427,7 +427,7 @@ func _fish(x: NbInk, left: float, right: float) -> void:
 		var mid := Vector2((left + right) / 2, top + 105)
 		_photo(x, mid, Vector2(420, 204), (NbInk.wob(k) - 0.5) * 0.05, nb.fish_portrait(k) if nb and n > 0 else null, n > 0, Color("C9D8DE"), Color("93ABB6"), 64.0, 110)
 		if n == 0:
-			x.para("They say something golden lives down there." if k == "golden" else "Something old and whiskered, deep down." if k == "sturgeon" else "Not caught yet.",
+			x.para("Something golden lives down there." if k == "golden" else "Something whiskered lurks deep down." if k == "sturgeon" else "Not caught yet.",
 				left, top + 262, right - left, NbInk.FS.small, NbInk.PENCIL)
 			continue
 		x.text(F.name, left, top + 262, NbInk.FS.head, NbInk.BROWN, true)
@@ -465,7 +465,7 @@ func _album(x: NbInk, left: float, right: float) -> void:
 			draw_texture_rect(tex, Rect2(-sz / 2, sz).grow(-8), false)
 			draw_set_transform(Vector2.ZERO)
 		else:
-			x.para("This photo's file is gone from the photo folder.", left, top + 150, right - left, NbInk.FS.small, NbInk.PENCIL)
+			x.para("Photo file is missing.", left, top + 150, right - left, NbInk.FS.small, NbInk.PENCIL)
 		var armed := nb != null and nb.fish_armed("photo " + ph.file)
 		var r := x.button("Sure? Click again" if armed else "Take out", right, top + 370, armed)
 		buttons.append({"rect": r, "act": func(): nb.drop_photo(ph.file)})

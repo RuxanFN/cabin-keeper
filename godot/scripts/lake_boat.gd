@@ -69,7 +69,7 @@ func _ready() -> void:
 	u.radius = 3.0
 	u.pick_radius = 1.4
 	u.priority = 1   # over the water beside it
-	u.label = func(): return "" if aboard else "E: take the boat out"
+	u.label = func(): return "" if aboard else "E: row"
 	u.used.connect(board)
 	add_child(u)
 	for at in village.steps:
@@ -78,7 +78,7 @@ func _ready() -> void:
 		s.radius = 3.6
 		s.pick_radius = 1.5
 		s.priority = 1
-		s.label = func(): return "E: step ashore" if aboard and still() else ""
+		s.label = func(): return "E: get off" if aboard and still() else ""
 		s.used.connect(func(_p): leave(at))
 		village.add_child.call_deferred(s)
 
@@ -112,7 +112,7 @@ func board(p: Node3D) -> void:
 	Sfx.play("fish_plop", global_position, 0.5, 0.8)
 	if not GameState.g.get("boatTold"):
 		GameState.g["boatTold"] = true
-		get_tree().call_group("hud", "note", "W and S for the throttle, A and D to steer. Stop, look over the side and press E to fish.")
+		get_tree().call_group("hud", "note", "W/S throttle, A/D steer. Stop, E fishes.")
 
 
 ## Your body on the thwart (the walking one hides while seated).

@@ -33,7 +33,7 @@ func _ready() -> void:
 	_usable = Usable.new()
 	_usable.radius = 1.7
 	_usable.pick_radius = .3
-	_usable.label = func(): return "E: toss the mouse" if st == "floor" and cat.play == 0 and not cat.carried and not GameState.ui_open else ""
+	_usable.label = func(): return "E: throw" if st == "floor" and cat.play == 0 and not cat.carried and not GameState.ui_open else ""
 	_usable.used.connect(func(_p): toss())
 	add_child(_usable)
 	home()

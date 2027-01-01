@@ -365,7 +365,7 @@ func next_rank() -> Dictionary:
 	if n < next.need:
 		var more := ceili(next.need - n)
 		return {"name": next.name, "share": n / next.need, "left": "Feed %d more guest%s to get there" % [more, "" if more == 1 else "s"]}
-	return {"name": next.name, "share": minf(avg / next.avg, 0.98), "left": "Your guests give %.1f stars. Reach %.1f to get there" % [floorf(avg * 10.0) / 10.0, next.avg]}
+	return {"name": next.name, "share": minf(avg / next.avg, 0.98), "left": "Guests give %.1f stars. Need %.1f" % [floorf(avg * 10.0) / 10.0, next.avg]}
 
 
 ## A remembered regular (g.regulars), back as tonight's guest.
@@ -649,16 +649,16 @@ func guest_helps(g: Guest) -> void:
 	if float(N_.fire) < 75.0:
 		opts.append(func():
 			N_.fire = minf(100.0, float(N_.fire) + 20.0)
-			return g.data.name + " tosses a log on the fire before turning in.")
+			return g.data.name + " tosses a log on the fire.")
 	if str(N_.pot) == "cooking":
 		opts.append(func():
 			N_.cook = minf(0.98, float(N_.cook) + 0.35)
-			return g.data.name + " gives the pot a good stir. It is nearly done.")
+			return g.data.name + " gives the pot a good stir.")
 	var cap := 12 if is_u("shed") else 9
 	if int(N_.wood) < cap - 2:
 		opts.append(func():
 			N_.wood = mini(cap, int(N_.wood) + 3)
-			return g.data.name + " splits some kindling for you. +3 firewood.")
+			return g.data.name + " splits kindling. +3 firewood.")
 	opts.append(func():
 		var c := 2 + randi() % 3
 		GameState.g.coins += c

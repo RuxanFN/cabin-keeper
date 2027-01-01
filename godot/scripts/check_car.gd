@@ -528,13 +528,13 @@ func _parts_run(rider: Node3D) -> String:
 	rider.global_position = _car.global_position + _car.global_basis.x * -1.5
 	if _car.seat.prompt_for(rider) != "":
 		return "the car offered '%s' with the hood up" % _car.seat.prompt_for(rider)
-	if _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9)) != "E: shut the hood":
+	if _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9)) != "E: close hood":
 		return "looking at the raised hood offers '%s'" % _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9))
 	# a stall: no pull; holding E under the hood for FIX_T gets her going and shuts it, letting go early does nothing
 	trip.start_stall()
 	if _car.drive_k != 0.0:
 		return "a stalled engine still pulls (%.2f)" % _car.drive_k
-	if trip.hood_label() != "Hold E: get her running":
+	if trip.hood_label() != "Hold E: repair":
 		return "the hood offered '%s' for the stall" % trip.hood_label()
 	var why_f := await _hold_fix(trip, func(): parts.toggle_hood(), func(): return trip.stalled)
 	if why_f != "":
@@ -548,7 +548,7 @@ func _parts_run(rider: Node3D) -> String:
 	# a flat: smaller wheel, less pull, the same at the wheel
 	trip.start_flat(2)
 	var at_flat := _offer(rider, Vector3(-2.2, 1.6, 1.7), Vector3(-0.9, 0.4, 1.7))
-	if at_flat != "Hold E: change the flat":
+	if at_flat != "Hold E: change tyre":
 		return "looking at the flat tyre offers '%s'" % at_flat
 	var w: VehicleWheel3D = _car.get_node("BL")
 	if absf(w.wheel_radius - CarTrip.FLAT_RADIUS) > 0.001 or _car.drive_k > 0.7:
@@ -667,20 +667,20 @@ func _parts_run(rider: Node3D) -> String:
 	var tk: CarTrunk = _car.trunk
 	tk.toggle()
 	await _secs(1.0)
-	if _offer(rider, Vector3(0, 1.0, 4.6), Vector3(0, 0.47, 2.52)) != "E: name the car":
+	if _offer(rider, Vector3(0, 1.0, 4.6), Vector3(0, 0.47, 2.52)) != "E: name":
 		return "looking at the plate offers '%s'" % _offer(rider, Vector3(0, 1.0, 4.6), Vector3(0, 0.47, 2.52))
 	var at_gate := _offer(rider, Vector3(0, 1.6, 4.0), _car.to_local(tk.gate.to_global(Vector3(0.55, 0.45, 0.0))))
-	if at_gate != "E: shut the tailgate":
+	if at_gate != "E: close":
 		return "looking at the open tailgate offers '%s'" % at_gate
 	var br_n: Node3D = _car.get_node("Model").find_child("SnowBrush")
 	var at_brush := _offer(rider, Vector3(0, 1.6, 4.0), _car.to_local(br_n.global_position))
-	if at_brush != "E: take the snow brush":
+	if at_brush != "E: take brush":
 		return "looking at the snow brush offers '%s'" % at_brush
 	GameState.g["carTrunk"] = []
 	GameState.g["hasAxe"] = true
 	GameState.n["sel"] = "axe"
 	GameState.n["handsFree"] = false
-	if _offer(rider, Vector3(0, 1.6, 3.6), Vector3(0, 0.75, 1.9)) != "E: put the axe in the truck":
+	if _offer(rider, Vector3(0, 1.6, 3.6), Vector3(0, 0.75, 1.9)) != "E: load axe":
 		return "looking into the trunk with the axe offers '%s'" % _offer(rider, Vector3(0, 1.6, 3.6), Vector3(0, 0.75, 1.9))
 	tk.bay_use()
 	if not CarTrunk.away("axe") or GameState.g.hasAxe:
@@ -722,12 +722,12 @@ func _offer(rider: Node3D, eye: Vector3, at: Vector3) -> String:
 
 ## Shut up and parked: whatever part of the car you look at from beside it offers its own thing.
 func _looks(rider: Node3D) -> String:
-	for q in [[Vector3(0, 1.6, -3.1), Vector3(0, 1.15, -1.2), "E: open the hood"], [Vector3(0.5, 1.6, -3.1), Vector3(0.6, 0.9, -2.0), "E: open the hood"],
-			[Vector3(-2.0, 1.6, -1.4), Vector3(-0.6, 1.15, -1.3), "E: open the hood"], [Vector3(0, 1.6, -3.1), Vector3(0, 0.48, -2.05), "E: name the car"],
+	for q in [[Vector3(0, 1.6, -3.1), Vector3(0, 1.15, -1.2), "E: open hood"], [Vector3(0.5, 1.6, -3.1), Vector3(0.6, 0.9, -2.0), "E: open hood"],
+			[Vector3(-2.0, 1.6, -1.4), Vector3(-0.6, 1.15, -1.3), "E: open hood"], [Vector3(0, 1.6, -3.1), Vector3(0, 0.48, -2.05), "E: name"],
 			[Vector3(-2.1, 1.6, 0.0), Vector3(-0.8, 0.9, 0.2), "E: drive"], [Vector3(-2.1, 1.6, 0.6), Vector3(-0.7, 1.25, 0.0), "E: drive"],
 			[Vector3(2.1, 1.6, 0.6), Vector3(0.9, 0.8, 0.5), "E: drive"],
-			[Vector3(0, 1.6, 3.8), Vector3(0, 0.9, 2.45), "E: open the tailgate"], [Vector3(0.4, 1.6, 3.8), Vector3(0.4, 1.1, 2.4), "E: open the tailgate"],
-			[Vector3(-0.9, 1.6, 3.8), Vector3(-0.7, 0.8, 2.45), "E: open the tailgate"], [Vector3(0, 1.6, 3.8), Vector3(0, 0.47, 2.52), "E: name the car"],
+			[Vector3(0, 1.6, 3.8), Vector3(0, 0.9, 2.45), "E: open"], [Vector3(0.4, 1.6, 3.8), Vector3(0.4, 1.1, 2.4), "E: open"],
+			[Vector3(-0.9, 1.6, 3.8), Vector3(-0.7, 0.8, 2.45), "E: open"], [Vector3(0, 1.6, 3.8), Vector3(0, 0.47, 2.52), "E: name"],
 			[Vector3(-2.1, 1.6, 0.0), Vector3(-4.0, 1.6, 0.0), ""]]:
 		var got := _offer(rider, q[0], q[1])
 		if got != q[2]:

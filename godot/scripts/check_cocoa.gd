@@ -111,7 +111,7 @@ func _run(host: Node) -> String:
 	await _frames(3)
 	# ---- the kettle: on, heats on the fire, pours, marshmallows
 	_stand(Cocoa.KETTLE_AT + Vector3(0, -0.04, 1.0))
-	var bad := _use(_c.kettle_use, "E: put the kettle on")
+	var bad := _use(_c.kettle_use, "E: heat kettle")
 	if bad != "":
 		return bad
 	n["fire"] = 10.0
@@ -122,7 +122,7 @@ func _run(host: Node) -> String:
 	_c._tick(20.0)
 	if n.kettle != "ready":
 		return "the kettle is '%s' after 20 s on a fire" % n.kettle
-	bad = _use(_c.kettle_use, "Hold E: pour a mug")
+	bad = _use(_c.kettle_use, "Hold E: pour")
 	if bad != "":
 		return bad
 	var P: Dictionary = _c.pads.pour
@@ -162,7 +162,7 @@ func _run(host: Node) -> String:
 		return "the guest has no gift Usable"
 	var gu: Usable = _guest.get_meta("cocoa_use")
 	_stand(Vector3(-0.4, 0, -0.2))
-	bad = _use(gu, "E: give Stub your cocoa")
+	bad = _use(gu, "E: give cocoa")
 	if bad != "":
 		return bad
 	if _guest.got.is_empty() or _guest.got[0][0] != "cocoa" or _guest.got[0][1].tier != "deluxe" or n.cup:
@@ -183,7 +183,7 @@ func _run(host: Node) -> String:
 	# ---- the cookies: roll the dough out, cut six (one a star), bake, take them out golden, ice them
 	_stand(Cocoa.KIT_AT + Vector3(0.3, -0.76, 1.1))
 	_player.rotation.y = PI / 2
-	bad = _use(_c.dough_use, "E: make cookie dough")
+	bad = _use(_c.dough_use, "E: make dough")
 	if bad != "":
 		return bad
 	var dd: Dictionary = _c.pads.dough
@@ -237,7 +237,7 @@ func _run(host: Node) -> String:
 	if bad != "":
 		return bad
 	_stand(Cocoa.OVEN_AT + Vector3(0, -0.04, 1.0))
-	bad = _use(_c.oven_use, "E: slide the tray")
+	bad = _use(_c.oven_use, "E: bake")
 	if bad != "":
 		return bad
 	if n.oven != "baking" or n.dough:
@@ -266,7 +266,7 @@ func _run(host: Node) -> String:
 	n.cookieShapes[2] = Cocoa.cookie_shape(_guest)   # the one the stub guest loves, to be iced
 	_stand(Cocoa.KIT_AT + Vector3(0.3, -0.76, 1.1))
 	_player.rotation.y = PI / 2
-	bad = _use(_c.dough_use, "E: ice the cookies")
+	bad = _use(_c.dough_use, "E: ice cookies")
 	if bad != "":
 		return bad
 	var ds: Dictionary = _c.pads.deco_state
@@ -302,7 +302,7 @@ func _run(host: Node) -> String:
 	g.pose_sit(true)
 	g.needs = {"cold": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
 	_stand(Cocoa.CHEST_AT + Vector3(0, 0, -1.0))
-	bad = _use(_c.chest_use, "E: take a quilt and scarf")
+	bad = _use(_c.chest_use, "E: take quilt")
 	if bad != "":
 		return bad
 	if not n.blanket:
@@ -320,7 +320,7 @@ func _run(host: Node) -> String:
 	var qu: Usable = g.get_meta("cocoa_use")
 	g.global_position = _inn.to_global(Vector3(-0.4, 0, -0.2))
 	_stand(Vector3(-0.4, 0, 0.8))
-	bad = _use(qu, "E: tuck the quilt around")
+	bad = _use(qu, "E: give quilt")
 	if bad != "":
 		return bad
 	await _frames(2)

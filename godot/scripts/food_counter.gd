@@ -81,7 +81,7 @@ func _make_board(paper: Material) -> Node3D:
 
 
 func prompt() -> String:
-	return "E: pick up the menu" if asked else "E: order at the counter"
+	return "E: menu" if asked else "E: order"
 
 
 ## E at the counter. `hello` is the clerk's greeting, [] for nobody there: a voice from the back asks.

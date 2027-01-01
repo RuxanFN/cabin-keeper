@@ -19,27 +19,27 @@ const OPEN_K := 0.34   ## a curtain panel's width when drawn back
 ## pattern shader draws in the inn's space. `car: true` marks them; their `view` is car-local (the car faces -Z).
 const PAINT_CATS := [
 	{"key": "car", "name": "Paint", "car": true, "view": [[2.1, 1.8, 3.0], [0.8, 0.7, -0.5]], "mats": "^CarPaintBlue$", "opts": [
-		{"id": "ada", "name": "Valley blue", "cost": 0, "desc": "The colour she came in."},
-		{"id": "mustard", "name": "Mustard", "cost": 40, "desc": "Warm yellow, easy to spot in the snow.", "cols": {"CarPaintBlue": 0xC9962E}},
-		{"id": "barn", "name": "Barn red", "cost": 40, "desc": "Like the old barns down the valley.", "cols": {"CarPaintBlue": 0xA23B2C}},
-		{"id": "spruce", "name": "Spruce green", "cost": 40, "desc": "Deep green, at home under the pines.", "cols": {"CarPaintBlue": 0x3D5E46}},
-		{"id": "fjord", "name": "Fjord blue", "cost": 45, "desc": "Deep and cold, like the lake in January.", "cols": {"CarPaintBlue": 0x2F5573}},
-		{"id": "cream", "name": "Buttermilk", "cost": 35, "desc": "Soft cream all over.", "cols": {"CarPaintBlue": 0xE4D6B4}},
-		{"id": "plum", "name": "Sugarplum", "cost": 50, "desc": "A dusky purple for the brave.", "cols": {"CarPaintBlue": 0x6C3B54}},
+		{"id": "ada", "name": "Valley blue", "cost": 0, "desc": "The original colour."},
+		{"id": "mustard", "name": "Mustard", "cost": 40, "desc": "Warm yellow.", "cols": {"CarPaintBlue": 0xC9962E}},
+		{"id": "barn", "name": "Barn red", "cost": 40, "desc": "Classic barn red.", "cols": {"CarPaintBlue": 0xA23B2C}},
+		{"id": "spruce", "name": "Spruce green", "cost": 40, "desc": "Deep pine green.", "cols": {"CarPaintBlue": 0x3D5E46}},
+		{"id": "fjord", "name": "Fjord blue", "cost": 45, "desc": "Deep lake blue.", "cols": {"CarPaintBlue": 0x2F5573}},
+		{"id": "cream", "name": "Buttermilk", "cost": 35, "desc": "Soft cream.", "cols": {"CarPaintBlue": 0xE4D6B4}},
+		{"id": "plum", "name": "Sugarplum", "cost": 50, "desc": "Dusky purple.", "cols": {"CarPaintBlue": 0x6C3B54}},
 	]},
 	{"key": "cartrim", "name": "Trim", "car": true, "view": [[2.3, 1.5, 2.3], [0.7, 0.7, -0.7]], "mats": "^(CarBandCream|CarWheelCream)$", "opts": [
-		{"id": "ada", "name": "Cream", "cost": 0, "desc": "Cream sides, cream wheels."},
-		{"id": "snow", "name": "Snow white", "cost": 20, "desc": "Bright as fresh snow.", "cols": {"CarBandCream": 0xF7F6F0, "CarWheelCream": 0xF2F1EA}},
+		{"id": "ada", "name": "Cream", "cost": 0, "desc": "Cream sides and wheels."},
+		{"id": "snow", "name": "Snow white", "cost": 20, "desc": "Bright white.", "cols": {"CarBandCream": 0xF7F6F0, "CarWheelCream": 0xF2F1EA}},
 		{"id": "coal", "name": "Coal black", "cost": 25, "desc": "Smart and dark.", "cols": {"CarBandCream": 0x2C2A2A, "CarWheelCream": 0x34312F}},
 		{"id": "rust", "name": "Rust red", "cost": 25, "desc": "Warm red-brown.", "cols": {"CarBandCream": 0x8E4B32, "CarWheelCream": 0x96513A}},
-		{"id": "sage", "name": "Sage", "cost": 25, "desc": "A quiet grey-green.", "cols": {"CarBandCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
+		{"id": "sage", "name": "Sage", "cost": 25, "desc": "Soft grey-green.", "cols": {"CarBandCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
 	]},
 	# a trinket on the dash top (car_trinkets.gd shows it; no materials to repaint), seen from the driver's seat
 	{"key": "cardash", "name": "Dash", "car": true, "view": [[-0.36, 1.27, 0.36], [0.16, 1.05, -0.36]], "mats": "^TrinketNone$", "opts": [
-		{"id": "ada", "name": "Bare dash", "cost": 0, "desc": "Just the leather and the road ahead."},
-		{"id": "moose", "name": "Moose bobblehead", "cost": 30, "desc": "Carved and painted, in a red scarf. Nods at every bump."},
-		{"id": "globe", "name": "Snow globe", "cost": 35, "desc": "A tiny cabin in a tiny storm. A pothole stirs the snow."},
-		{"id": "owl", "name": "Carved owl", "cost": 25, "desc": "Whittled from pine on a birch-log slice. Keeps watch."},
+		{"id": "ada", "name": "Bare dash", "cost": 0, "desc": "Nothing on the dash."},
+		{"id": "moose", "name": "Moose bobblehead", "cost": 30, "desc": "Nods at every bump."},
+		{"id": "globe", "name": "Snow globe", "cost": 35, "desc": "Potholes stir the snow."},
+		{"id": "owl", "name": "Carved owl", "cost": 25, "desc": "A little pine lookout."},
 	]},
 ]
 
@@ -347,7 +347,7 @@ func _find_curtains() -> void:
 		u.position = Vector3(0, -0.7, 0.0)
 		u.radius = 2.6
 		u.pick_radius = 0.8
-		u.label = func(): return ("E: open the curtains" if _shut(i) else "E: draw the curtains") if _aimed(u) else ""
+		u.label = func(): return ("E: open" if _shut(i) else "E: close") if _aimed(u) else ""
 		u.used.connect(func(_p): toggle_curtain(i))
 		g.add_child(u)
 		for side in [_curtains[-1].l, _curtains[-1].r]:   # and on each panel itself: looking at the cloth works, not only the glass
@@ -357,7 +357,7 @@ func _find_curtains() -> void:
 			su.position = _local_box(side).get_center()   # a child of the panel, so it follows it as it gathers and spreads
 			su.radius = 2.6
 			su.pick_radius = 0.5
-			su.label = func(): return ("E: open the curtains" if _shut(i) else "E: draw the curtains") if _ray_on(side) else ""
+			su.label = func(): return ("E: open" if _shut(i) else "E: close") if _ray_on(side) else ""
 			su.used.connect(func(_p): toggle_curtain(i))
 			side.add_child(su)
 
@@ -523,7 +523,7 @@ func set_down() -> bool:
 		return false
 	var at = spot()
 	if at == null:
-		get_tree().call_group("hud", "note", "There is nowhere level to set %s down there." % PLANTS[_carry])
+		get_tree().call_group("hud", "note", "No level spot for %s." % PLANTS[_carry])
 		return false
 	return set_down_at(at, get_tree().get_first_node_in_group("player").rotation.y + PI)
 

@@ -320,9 +320,9 @@ func _build_room() -> void:
 			[Vector3(-0.72, -1.5, 1.72), Vector3(2.02, 2.6, 1.02)], [Vector3(-2.40, FLOOR + 0.45, -1.10), Vector3(2.60, 0.9, 0.80)], [Vector3(-0.32, FLOOR + 0.9, -1.43), Vector3(1.46, 1.8, 0.32)],
 			[Vector3(0.09, FLOOR + 0.40, -0.45), Vector3(0.58, 0.8, 1.14)], [Vector3(-1.42, -1.6, 1.18), Vector3(0.15, 2.4, 0.15)], [Vector3(-0.43, FLOOR + 0.23, -0.45), Vector3(0.32, 0.46, 0.32)]]:   # walls (the arch in the first), stairs, casks, larder, desk, post, stool
 		_box("CellarWall", w[0], w[1])
-	_use(Vector3(-1.62, FLOOR + 1.0, 1.70), 1.9, 0.6, func(): return "" if not _here() else "E: Climb back up" if why_not() == "" else why_not(), func(p): go_up(p))
-	_use(Vector3(0.02, FLOOR + 0.80, -0.47), 1.7, 0.15, func(): return "E: Read Ada's letter" if _here() else "", func(_p): read_letter(), 1)
-	_use(tin.position + Vector3(0, 0.05, 0), 1.7, 0.15, func(): return "E: Open the tin" if _here() and not GameState.g.get("cellarTin", false) else "", func(_p): open_tin(), 1)
+	_use(Vector3(-1.62, FLOOR + 1.0, 1.70), 1.9, 0.6, func(): return "" if not _here() else "E: Climb up" if why_not() == "" else why_not(), func(p): go_up(p))
+	_use(Vector3(0.02, FLOOR + 0.80, -0.47), 1.7, 0.15, func(): return "E: Read" if _here() else "", func(_p): read_letter(), 1)
+	_use(tin.position + Vector3(0, 0.05, 0), 1.7, 0.15, func(): return "E: Open" if _here() and not GameState.g.get("cellarTin", false) else "", func(_p): open_tin(), 1)
 	if GameState.g.get("cellarTin", false):
 		_tin_lid.rotation.x = -1.9
 		_tin_coins.visible = false
@@ -611,7 +611,7 @@ func _finish() -> void:
 	GameState.ui_open = false
 	if down and not GameState.g.get("cellarFound", false):
 		GameState.g["cellarFound"] = true
-		get_tree().call_group("hud", "note", "Ada's secret cellar. She never said a word.")
+		get_tree().call_group("hud", "note", "You found Ada's secret cellar.")
 
 
 # ---------------------------------------------------------------- the cider

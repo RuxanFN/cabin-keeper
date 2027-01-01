@@ -98,17 +98,17 @@ func _on_shelf(i: int) -> bool:
 func shelf_prompt() -> String:
 	if browsing or deck.open or _view > 0.0:
 		return ""
-	return "E: put the record back (%s)" % in_hand() if in_hand() != "" else "E: choose a record"
+	return "E: put back (%s)" % in_hand() if in_hand() != "" else "E: choose"
 
 
 func player_prompt() -> String:
 	if browsing or deck.open or _view > 0.0:
 		return ""
 	if in_hand() != "":
-		return "E: put the record on (%s)" % in_hand()
+		return "E: play (%s)" % in_hand()
 	if platter() == "":
 		return "Choose a record from the shelf"
-	return ("E: take the record off (%s)" if Sfx.record_on() else "E: play the record (%s)") % platter()
+	return ("E: take off (%s)" if Sfx.record_on() else "E: play (%s)") % platter()
 
 
 func use_shelf(p: Node3D) -> void:

@@ -235,7 +235,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 - Car polish: a tailpipe under the rear right (`Exhaust` marker) breathes `ChimneySmoke.make_puffs` puffs while the engine
   runs (lit by the scene, reddened by the tail lights). The tyres press grooves into the
   snow anywhere in the world (`drive_car._tracks`: every 20 cm a wheel rolls on ground snow, `SnowTrails.is_snow`, it presses a treaded groove with a rim from where it pressed last, `SnowTrails.press_tyre`). The rear-view
-  mirror is live (`CarCockpit._mirror`: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
+  mirror is live (`CarCockpit._mirror`, its picture hidden unless you look from the seat: before its first one it is leftover video memory and glares: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
   while the driver's-seat camera is current). The engine bay and hood underside are `CarBay` grey, not black.
   L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
   sits lower (z .885, r .056) so the dash pad no longer hides its top, and the dials have their numerals (the labels had no text).

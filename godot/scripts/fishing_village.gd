@@ -255,7 +255,7 @@ func wares() -> Array:
 	for k in FishData.BAITS:
 		var b: Dictionary = FishData.BAITS[k]
 		items.append({"id": k, "name": "%s (%d casts)" % [b.name, b.n], "price": b.price, "bait": k})
-	items.append({"id": "smoked", "name": "Smoked whitefish for the pantry", "price": 5, "stock": 1})
+	items.append({"id": "smoked", "name": "Smoked whitefish", "price": 5, "stock": 1})
 	if not GameState.g.get("hasRod") and not CarTrunk.away("rod"):
 		items.append({"id": "loan", "name": "Borrow a rod (free)", "price": 0, "does": lend_rod})
 	var n := Pond.bag().size()
@@ -285,7 +285,7 @@ func lend_rod() -> void:
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false
 	Sfx.play("pickup")
-	get_tree().call_group("hud", "note", "A rod off the barrel, yours for the day. Any open water off the pier will do, or take the boat out.")
+	get_tree().call_group("hud", "note", "Rod borrowed. Fish off the pier or boat.")
 
 
 func return_rod() -> void:
@@ -294,7 +294,7 @@ func return_rod() -> void:
 	CarTrunk.items().erase("rod")
 	if GameState.n.get("sel") == "rod":
 		GameState.n["sel"] = null
-	get_tree().call_group("hud", "note", "You leave the borrowed rod in the barrel on your way out.")
+	get_tree().call_group("hud", "note", "Rod returned to the barrel.")
 
 
 func sell_catch() -> void:
