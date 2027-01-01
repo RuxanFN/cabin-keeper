@@ -1,6 +1,6 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
-## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag,lost,tuck] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -350,12 +350,12 @@ func _broom_film() -> void:
 	_rec = ""
 
 
-func _envelope_film() -> void:
+func _money_film() -> void:
 	_job("envelope")
 	await wait(2.5)
-	await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
-	_rec = "env"
-	Wake.inst.open_envelope()
+	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+	_rec = "money"
+	Wake.inst.take_money()
 	await idle()
 	_rec = ""
 
@@ -366,7 +366,7 @@ func _unpack_film() -> void:
 		GameState.g.shelves = []
 		GameState.g.bag = []
 		ShopBasket.give_all()
-		await stand(Vector3(-2.7, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.4)
+		await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.4)
 		player.rotation.y += v[1].x
 		player.cam.rotation.x += v[1].y
 		player.hands.select_slot("togo")
@@ -450,6 +450,26 @@ func _snow_film() -> void:
 	_every = 0.032
 
 
+## The last shovelful of the porch and path, by day, at dusk and at night: seen from the path, and as the keeper stands there.
+func _clear_film() -> void:
+	_job("envelope")
+	var ps: PorchSnow = inn.get_node("PorchSnow")
+	for v in [["day", 13.0], ["dusk", 17.2], ["night", -1.0]]:
+		NightClock.hold = v[1]
+		GameState.n.snowClear = false
+		GameState.n.snowMs = {}
+		await stand(Vector3(2.35, 0.05, 9.3), Vector3(0.6, 1.5, 4.6), 3.0)
+		_n = 0
+		_every = 0.095
+		_rec = "clear_%s_" % v[0]
+		ps.shovel_at(Vector3(0.5, 0, 4.3), 0.0)
+		ps.shovel_at(Vector3(2.35, 0, 8.0), 0.0)
+		await wait(4.5)
+		_rec = ""
+		print("CLEAR %s slides %d path %.2f" % [v[0], ps.slides, ps.clear_area.path])
+	NightClock.hold = -1.0
+
+
 func _road() -> void:
 	var W: World = get_parent().get_node("World")
 	while W.road == null:
@@ -485,7 +505,7 @@ func _bag_film() -> void:
 	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
 	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
 	await stand(at.call(Vector3(-1.75, 0.35, -1.15)), at.call(Vector3(-2.1, 0.75, -0.52)), 1.5)
-	GameState.g.coins = maxi(int(GameState.g.coins), 60)   # the envelope's, if that film was left out
+	GameState.g.coins = maxi(int(GameState.g.coins), 60)   # Ada's, if that film was left out
 	_rec = "basket"
 	c.take_basket()
 	await done(c)

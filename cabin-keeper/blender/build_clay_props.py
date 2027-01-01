@@ -855,14 +855,6 @@ def matchbox(p):   # lying flat, its drawer comes out along +x
     e = p.part('Drawer', 700, pivot=('DrawerAt', (0, 0, 0))); w = W / 2 - .001
     e.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, H / 2 - .001), (w, D / 2 - .0050, H / 2 - .0055), .002), -rbox(x, y, z, (0, 0, H / 2 + .008), (w - .004, D / 2 - .0085, H / 2 - .002), .002), .001), lumpy(0xEAD9B2, 0xC7AE7C, .5, 40), (-w, w, -D / 2, D / 2, 0, H))
     for i in range(6): y = (i - 2.5) * .0078; e.box((-.004, y, .010 + .003 * (i % 2)), (.108, .0046, .0046), 0xE8CE9C, .001); e.ball((.054, y, .0125 + .003 * (i % 2)), (.0058, .0040, .0042), 0xB5342A)
-@prop('groceries', 'Wake_envelope', .0013)
-def envelope(p):   # standing, its back with the seal to the room; the flap folds up from the top edge
-    c = p.part('Envelope', 1100); W, H, T = .180, .118, .0075; cr = lumpy(0xF3E7CC, 0xDCC9A2, .5, 18)
-    c.box((0, 0, 0), (W, T, H), cr, .0030); [c.line([(s * W / 2 * .97, -T / 2 - .0002, .004), (0, -T / 2 - .0012, H * .50)], .0011, 0xCDB98E) for s in (1, -1)]; c.ball((0, .001, H * .55), (.062, .0072, .030), cr, .01)
-    f = p.part('Flap', 700, pivot=('FlapAt', (0, -T / 2, H)))
-    f.slab([(-W / 2 + .004, 0), (W / 2 - .004, 0), (.010, -H * .56), (-.010, -H * .56)], .0032, lumpy(0xEFE1C2, 0xD5C094, .5, 18), (0, -T / 2 - .0022, H - .002), .0016)
-    f.P(lambda x, y, z: smax(np.hypot(x, z - H * .47) - .0165 - .0014 * np.sin(np.arctan2(z - H * .47, x) * 7), np.abs(y + T / 2 + .0056) - .0030, .002), lumpy(0xB5342A, 0x7E2018, .5, 60), (-.020, .020, -T / 2 - .0092, -T / 2 - .0010, H * .47 - .020, H * .47 + .020))
-    [f.ball((x, -T / 2 - .0088, H * .47 + z), r, 0x8E2820) for x, z, r in ((0, -.0030, .0052), (-.0068, .0028, .0026), (-.0024, .0066, .0026), (.0024, .0066, .0026), (.0068, .0028, .0026))]   # pressed with a paw
 @prop('groceries', 'Wake_leaf', .0016)
 def dry_leaf(p):   # a dry maple leaf blown in, curled; lying flat
     c = p.part('Leaf', 160); P = []

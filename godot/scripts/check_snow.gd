@@ -2,7 +2,7 @@ extends Node
 ## `--check` for port PR 5's snow: fresh levels, snow falls, the shovel carves a bite out, a shovelled strip stays bare, clearing
 ## the path and porch pays out ALL CLEAR once, `G.snow` round-trips and a blizzard buries it again, and the keeper's own dig
 ## (look down, the scoop) takes snow and lands it on a bank; the blade's load, the throw's side, a cut's lip, the banks'
-## save and ALL CLEAR's shimmer (2.0 shovelling feel). The snow lives in a yard of its own, off to the side. Returns "" or why it failed.
+## save and ALL CLEAR's snow off the porch roof (2.0 shovelling feel). The snow lives in a yard of its own, off to the side. Returns "" or why it failed.
 
 
 func run(host: Node, player: Node3D) -> String:
@@ -89,8 +89,17 @@ func run(host: Node, player: Node3D) -> String:
 		x += 0.4
 	if not GameState.n.snowClear or int(GameState.g.coins) < coins + 4:
 		return "ALL CLEAR did not pay out (snowClear %s, coins %d -> %d, path %.2f porch %.2f)" % [GameState.n.snowClear, coins, GameState.g.coins, ps.clear_area.path, ps.clear_area.porch]
-	if ps._sweep < 0.0:
-		return "ALL CLEAR did not start the shimmer"
+	var clean: float = ps.clear_area.path
+	var banked0 := bank_sum(ps)
+	var t0 := Time.get_ticks_msec()
+	while ps.slides == 0 and Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().process_frame
+	await get_tree().create_timer(2.2).timeout
+	if ps.slides != 1 or not ps._clumps.is_empty():
+		return "ALL CLEAR let the porch roof's snow go %d times, %d still in the air" % [ps.slides, ps._clumps.size()]
+	ps.measure_clear()
+	if bank_sum(ps) <= banked0 or ps.clear_area.path < clean or ps.clear_area.porch < PorchSnow.ALL_CLEAR:
+		return "the roof's snow fell on the clean path or porch, or nowhere (bank %.3f -> %.3f, path %.2f -> %.2f)" % [banked0, bank_sum(ps), clean, ps.clear_area.path]
 	var paid: int = GameState.g.coins
 	ps.shovel_at(Vector3(2.35, 0, 7.5), 0.0)
 	if GameState.g.coins != paid:

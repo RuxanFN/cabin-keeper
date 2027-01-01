@@ -34,7 +34,7 @@ The clock stands at 8 PM until the sign is turned, so nobody can be late and the
 | 1 Say hello | Biscuit trots to the door as you open it and sits facing you | Pet Biscuit | The list unrolls and the helper hops onto it |
 | 2 Light the fire | One log by the cold hearth | Put it in, light it | Light spreads over the room, the string lights blink on, blue turns to amber |
 | 3 Sweep up | Dust and leaves on the floor, a broom by the door | Take the broom, hold and sweep | The broom pushes the dust ahead in a soft bank, leaves and crumbs fly. Three small patches, not the whole floor (Kevin: "so it's not much of a chore"), each with its own note; cobwebs in the corners come down with a swipe if you like; then the door swings open and a gust takes it all out (Kevin, 2026-12-26: "way more satisfying") |
-| 4 Buy groceries | Empty shelves, Ada's envelope with 20 coins, car outside | Drive to town, take a basket, fill it, pay Walt | See "The shop" |
+| 4 Buy groceries | Empty shelves, Ada's money on one of them (20 coins), car keys by the door, car outside | Take the money, then the keys (Christian, 2027-01-01). Drive to town, take a basket, fill it, pay Walt | See "The shop" |
 | 5 Fill the pantry | Your paper bag | Put each thing on its shelf | The shelves fill up one by one |
 | 6 Cook soup | Potato and carrot | Chop, into the pot, stir | Steam, and the window glows |
 | 7 Open the inn | The sign on the door | Turn it | Porch lights come on, the big sign drops in, the clock starts, the first guest knocks |
@@ -57,7 +57,7 @@ Outside the first night you can shop the same way: the basket fills with whateve
 
 ## Everything has an animation
 
-Rule: nothing pops in, out, or into a hand. New ones needed: strike a match and light the fire; take, sweep and put back the broom; take a basket; pick and drop in groceries; set the basket on the counter; Walt packing; take the bag; put it on the seat; place food on a shelf; open Ada's envelope; turn the sign. Each is looked at frame by frame for clipping before it counts as done.
+Rule: nothing pops in, out, or into a hand. New ones needed: strike a match and light the fire; take, sweep and put back the broom; take a basket; pick and drop in groceries; set the basket on the counter; Walt packing; take the bag; put it on the seat; place food on a shelf; take Ada's money; turn the sign. Each is looked at frame by frame for clipping before it counts as done.
 
 ## The helper and the list
 
@@ -92,7 +92,7 @@ Same slip, one row, only when the thing comes up and at most one a night. The fi
 
 ## Nothing may trap you
 
-- **Money:** the envelope pays for exactly the list. Coins spent on something else on the first night: Walt says Ada has paid already.
+- **Money:** what Ada left pays for exactly the list. Coins spent on something else on the first night: Walt says Ada has paid already.
 - **Food:** the pantry starts at 0 only in a new game that plays the first night. Skipping it gives the usual 10.
 - **Car:** full tank, no stall, no flat, no stuck door on this trip. Lost or stuck: the pause menu's way home works as always.
 - **Leaving without the bag:** Walt calls after you; it waits on the counter.
@@ -110,7 +110,7 @@ No furniture covers, no fail states, no new town places, no new guest models, no
 
 ## My calls, to check
 
-- 20 coins in the envelope, and the four things on the list.
+- 20 coins from Ada, loose change on the shelf and not an envelope (Christian, 2027-01-01), and the four things on the list.
 - A paw print instead of a tick.
 - The list folds away after six seconds.
 - Shopping from the shelves stays in the game after the first night.

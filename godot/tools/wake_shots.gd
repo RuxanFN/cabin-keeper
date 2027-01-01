@@ -2,7 +2,7 @@ extends Node
 ## Dev helper: the first night's jobs in the inn, done one after another and filmed ten pictures a second.
 ## `godot --path godot -- --inn --wake-shots <out dir>`; then `town` for the grocery, `town late` for home again to the first guest. With `keys` (or `keys town`)
 ## nothing is called by name: it looks at each thing and presses E or the left button, and prints `KEYS ok / FAIL` for each.
-## `pet` films Biscuit petted instead. `hearth` stops after the fire and the car keys. `sweep` films the whole of the sweeping, walked and looked at like a player would. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
+## `pet` films Biscuit petted instead. `hearth` stops after the fire and the car keys. `sweep` films the whole of the sweeping, walked and looked at like a player would. `money` films only Ada's money being taken. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
 
 var dir := ""
 var _n := 0
@@ -109,20 +109,20 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
 	var w: Wake = Wake.inst
-	if "envelope" in OS.get_cmdline_user_args():   # with the broom in hand: it goes down out of the way
+	if "money" in OS.get_cmdline_user_args():   # with the broom in hand: it goes down out of the way
 		w.do_for_you("fire")
 		await wait(3.0)
 		w.take_broom()
 		await idle()
-		await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
+		await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
 		_rec = "e"
-		w.open_envelope()
+		w.take_money()
 		await idle()
 		await wait(0.8)
 		get_tree().quit()
 		return
 	if "unpack" in OS.get_cmdline_user_args():
-		await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
+		await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
 		await _unpack()
 		return
 	if "sweep" in OS.get_cmdline_user_args():
@@ -169,8 +169,8 @@ func _ready() -> void:
 	press(false)
 	await idle()
 	_rec = "e"
-	await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
-	w.open_envelope()
+	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+	w.take_money()
 	await idle()
 	await _unpack()
 
@@ -257,7 +257,7 @@ func _unpack() -> void:
 	get_tree().quit()
 
 
-## The other half, from the envelope on: the grocery in the real town with the real Walt, home, the pot, the sign, the first guest.
+## The other half, from the money on: the grocery in the real town with the real Walt, home, the pot, the sign, the first guest.
 func _town() -> void:
 	var W: World = get_parent().get_node("World")
 	while W.road == null:
@@ -268,7 +268,7 @@ func _town() -> void:
 		await get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
-	for j in ["hello", "fire", "swept", "shoveled", "keys", "envelope"]:
+	for j in ["hello", "fire", "swept", "shoveled", "envelope", "keys"]:
 		Wake.inst.do_for_you(j)
 	GameState.g.tutStep = 1
 	await wait(3.0)
@@ -311,7 +311,7 @@ func _shop(c: ShopBasket, at: Callable) -> void:
 
 func _home() -> void:
 	_rec = "c"
-	await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 1.5)
+	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 1.5)
 	for i in 4:
 		ShopBasket.unpack()
 		await idle()
@@ -379,7 +379,7 @@ func _keys() -> void:
 	GameState.g.tutStep = 1
 	GameState.g.hasMap = true
 	var w: Wake = Wake.inst
-	var shelf := Vector3(-3.7, 1.15, -2.15)
+	var shelf := Vector3(-2.24, 1.15, -2.56)
 	if "town" not in OS.get_cmdline_user_args():
 		await stand(Vector3(1.2, 0.05, -0.2), Vector3(0.7, 0.4, 0.5), 2.5)
 		var cat: Node3D = get_tree().get_first_node_in_group("cat")
@@ -397,12 +397,12 @@ func _keys() -> void:
 		w.do_for_you("shoveled")
 		await idle()
 		await wait(1.5)
+		await _do("the money", Vector3(-2.2, 0.05, -1.5), shelf, func(): return Wake.did("envelope"))
 		await _do("the car keys", Vector3(2.4, 0.05, 1.75), Wake.HOOK_AT, func(): return Wake.did("keys"))
-		await _do("the envelope", Vector3(-2.5, 0.05, -1.75), shelf, func(): return Wake.did("envelope"))
 		print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
 		get_tree().quit()
 		return
-	for j in ["hello", "fire", "swept", "shoveled", "keys", "envelope"]:
+	for j in ["hello", "fire", "swept", "shoveled", "envelope", "keys"]:
 		w.do_for_you(j)
 	var W: World = get_parent().get_node("World")
 	while W.road == null:
@@ -426,7 +426,7 @@ func _keys() -> void:
 	await wait(1.0)
 	for i in 4:
 		var had: int = GameState.g.bag.size()
-		await _do("unpacking", Vector3(-2.5, 0.05, -1.75), shelf, func(): return GameState.g.bag.size() < had)
+		await _do("unpacking", Vector3(-2.2, 0.05, -1.5), shelf, func(): return GameState.g.bag.size() < had)
 	await wait(0.6)
 	print("KEYS %s the shelves: %s, pantry %s" % ["ok" if Wake.did("stocked") else "FAIL", GameState.g.shelves, GameState.g.pantry])
 	w.do_for_you("cooked")
