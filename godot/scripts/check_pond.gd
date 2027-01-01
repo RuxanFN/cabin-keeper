@@ -154,6 +154,9 @@ func _run() -> String:
 	var iced := await _ice(dock)
 	if iced != "":
 		return iced
+	var walk := await _on_ice()
+	if walk != "":
+		return walk
 	# the rack: E takes Ada's rod, and the rod on the rack goes
 	var rack := Vector3(Pond.DOCK_X + 0.95, 0.1, Pond.DOCK0 + 1.2)
 	var o := _offer(rack)
@@ -304,3 +307,25 @@ func _run() -> String:
 		return "the brazier: lit %s, wood %s, flames %s, light %.2f, body %.1f" % [GameState.n.brazier, GameState.n.wood, _p.flames.visible, _p.brazier_light.light_energy, GameState.n.body]
 	print("pond check ok")
 	return ""
+
+
+## The ice carries the keeper at its own height with nothing in the way, and the open hole stops them.
+func _on_ice() -> String:
+	_stand(Vector3(Pond.BRAZIER_AT.x, 0.1, Pond.DOCK0 + 2.0))
+	for i in 3:
+		await get_tree().physics_frame
+	await _frames(2)
+	await get_tree().physics_frame
+	if _hit(Vector3(1.6, 0.6, -9.6), Vector3(1.6, -0.2, -9.6)).distance_to(Vector3(1.6, 0.02, -9.6)) > 0.03:
+		return "the pond's ice does not carry the keeper at its real height"
+	if _hit(Vector3(2.4, 0.6, -9.6), Vector3(0.4, 0.6, -9.6)) != Vector3.INF:
+		return "something invisible stands on the pond's ice"
+	if _hit(Vector3(0.4, 0.6, Pond.HOLE.y), Vector3(Pond.HOLE.x, 0.6, Pond.HOLE.y)) == Vector3.INF:
+		return "the open hole does not stop the keeper"
+	return ""
+
+
+## Where a ray between two cabin points meets something, in cabin coordinates; INF if nothing.
+func _hit(from: Vector3, to: Vector3) -> Vector3:
+	var h := _p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_inn.to_global(from), _inn.to_global(to), 1))
+	return _inn.to_local(h.position) if h else Vector3.INF

@@ -678,6 +678,7 @@ Screenshots: `godot --path godot -- --inn --night-shots <absolute dir>` saves `n
 - Check: `check_quests.gd` runs Bram's line end to end by events. Shots: `godot --path godot -- --inn --quest-shots <dir>`.
 
 ## The pond and fishing (port PR 16)
+The ice can be walked on (`Pond._ice_floor`, top at y 0.02). Only the open hole stops the keeper (`hole_stop`, off until the ice is broken and never closed on someone standing there).
 `scripts/pond.gd` (`Pond`, a child of the inn like `Chopping`, 1.0 cabin coordinates): the ice sheet with its hole
 (`shaders/pond_ice.gdshader`: powder streaks, clear black ice, cracks, shore frost, slush round the hole, the hole cut by `discard`),
 the open water (`shaders/pond_water.gdshader`: layered noise, Fresnel mirror of the sky, spruce line and moon, lantern and brazier

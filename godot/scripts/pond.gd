@@ -26,6 +26,7 @@ var ice_mat: ShaderMaterial
 var lamp: OmniLight3D
 var brazier_light: OmniLight3D
 var flames: Node3D
+var hole_stop: CollisionShape3D   ## keeps the keeper out of the open hole
 var sparks: GPUParticles3D
 var rack_rod: Array[Node3D] = []
 var bucket: Node3D
@@ -406,16 +407,16 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	if flames:   # the model's cones only mark the spot
 		var at := flames.position
 		flames.free()
-		flames = Fx.flames(40, Vector2(0.17, 0.17), 0.62)
+		flames = Fx.flames(30, Vector2(0.11, 0.11), 0.34)
 		flames.position = at + Vector3.DOWN * 0.10   # out of the coals and up round the logs, not off the top of them
 		flames.visible = false
 		b.add_child(flames)
-		sparks = Fx.sparks(16, 1.8, Vector2(0.1, 0.1), 1.1)
-		sparks.position = at + Vector3.UP * 0.2
+		sparks = Fx.sparks(10, 1.2, Vector2(0.07, 0.07), 0.7)
+		sparks.position = at + Vector3.UP * 0.08
 		b.add_child(sparks)
 	brazier_light = OmniLight3D.new()
 	brazier_light.light_color = Color("FF9A4A")
-	brazier_light.omni_range = 9.0
+	brazier_light.omni_range = 7.0
 	brazier_light.omni_attenuation = 1.6
 	brazier_light.light_energy = 0.0
 	brazier_light.position = Vector3(0, 1.0, 0)
@@ -574,13 +575,47 @@ func sell_all(in_person: bool) -> int:
 
 
 func _colliders() -> void:
-	_box(DOCK_X - 0.6, DOCK_X + 0.6, -12.4, DOCK1 - 0.15)   # the hole and the ice past the dock: no walking on thin ice
+	_ice_floor()
 	_box(DOCK_X + 0.8, DOCK_X + 1.1, DOCK0 + 0.05, DOCK0 + 0.65)   # the rack
 	_box(BRAZIER_AT.x - 0.3, BRAZIER_AT.x + 0.3, BRAZIER_AT.y - 0.3, BRAZIER_AT.y + 0.3)
 	_box(BRAZIER_AT.x - 1.6, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.75)   # the seat and the creel
-	# you fish from the planks, not the ice
-	_box(C.x - RX * 0.78, DOCK_X - 0.55, C.y - RZ * 0.7, C.y + RZ * 0.55)
-	_box(DOCK_X + 0.55, C.x + RX * 0.78, C.y - RZ * 0.7, C.y + RZ * 0.55)
+
+
+## The ice carries the keeper at its real height; only the open hole stops them, at its cut edge.
+func _ice_floor() -> void:
+	var sheet := PackedVector3Array()
+	var rim := PackedVector3Array()
+	for i in 24:
+		var a := float(i) / 24.0 * TAU
+		var e := edge(a)
+		sheet.append_array([Vector3(e.x, 0.02, e.y), Vector3(e.x, -0.3, e.y)])
+		var x := HOLE.x + cos(a) * HOLE_R * 1.06
+		var z := minf(HOLE.y + sin(a) * HOLE_R * 1.06, DOCK1 - 0.15)   # the hole runs in under the dock: leave its planks free
+		rim.append_array([Vector3(x, -0.3, z), Vector3(x, 2.0, z)])
+	_hull(sheet).name = "PondIce"
+	hole_stop = _hull(rim).get_child(0)
+	hole_stop.disabled = true
+
+
+func _hull(points: PackedVector3Array) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var s := ConvexPolygonShape3D.new()
+	s.points = points
+	cs.shape = s
+	b.add_child(cs)
+	add_child(b)
+	return b
+
+
+## Shut until the ice is broken, and never closed on a keeper who is standing there.
+func _mind_hole() -> void:
+	if not is_open():
+		hole_stop.disabled = true
+	elif hole_stop.disabled:
+		var p := get_tree().get_first_node_in_group("player") as Node3D
+		var at := to_local(p.global_position) if p else Vector3.INF
+		hole_stop.disabled = p != null and Vector2(at.x, at.z).distance_to(HOLE) < HOLE_R + 0.5 and at.z < DOCK1
 
 
 func _box(x0: float, x1: float, z0: float, z1: float) -> void:
@@ -611,6 +646,7 @@ func ring(x: float, z: float, amp := 1.0) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_mind_hole()
 	var n := GameState.n
 	var lit: bool = n.get("brazier", false)
 	for r in rack_rod:
@@ -653,7 +689,7 @@ func _process(dt: float) -> void:
 		flames.visible = lit
 		sparks.emitting = lit
 	if brazier_light:
-		brazier_light.light_energy = (2.4 + sin(_t * 9.0) * 0.3 + sin(_t * 23.0) * 0.2) * NightSky.I2E if lit else 0.0
+		brazier_light.light_energy = (1.7 + sin(_t * 9.0) * 0.2 + sin(_t * 23.0) * 0.14) * NightSky.I2E if lit else 0.0
 	if near_brazier():   # the brazier more than cancels the cold (1.0 simulate)
 		n["body"] = minf(100.0, float(n.body) + (78.0 - float(n.body)) * 0.07 * dt + (0.55 + Fire.storm() * 0.9) * dt * 0.9)
 
