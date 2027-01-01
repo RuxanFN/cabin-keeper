@@ -15,7 +15,7 @@ var pcam: Camera3D
 func _ready() -> void:
 	var only := OS.get_environment("QA_PARTS")
 	GameState.g["tutDone"] = true
-	while get_tree().current_scene.get_node("World")._resident == null:
+	while get_tree().current_scene.get_node_or_null("World") == null or get_tree().current_scene.get_node("World")._resident == null:
 		await get_tree().create_timer(1.0).timeout
 	await get_tree().create_timer(4.0).timeout
 	inn = get_parent().get_node("Inn")

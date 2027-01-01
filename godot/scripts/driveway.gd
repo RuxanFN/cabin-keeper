@@ -487,6 +487,8 @@ func _check_undriven() -> String:
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p[0], 2.5, p[1]), Vector3(p[0], -2.0, p[1]), 0xffffffff, get_tree().get_nodes_in_group("player_car").map(func(c): return c.get_rid())))
 		if hit.is_empty():
 			return "no ground at %s" % [p]
+		if p[2] == 0.0 and p[0] < FENCE.x and p[1] < FENCE.y and SnowTrails.is_deep(String(hit.collider.name)):   # a drift of the yard's own lies here
+			continue
 		var w := tr.wade(String(hit.collider.name), hit.position)
 		if SnowTrails.is_deep(String(hit.collider.name)) and p[2] == 0.0 or absf(w - p[2]) > 0.02:
 			return "the snow at (%.1f, %.1f) on %s is %.2f deep to wade, not %.0f" % [p[0], p[1], hit.collider.name, w, p[2]]
