@@ -435,6 +435,8 @@ func _landed(p: Node3D) -> void:
 
 
 func _set_view(fp: bool) -> void:
+	if fp != view_fp:
+		_look = Vector2.ZERO   # each view starts looking ahead: the chase camera goes all the way round, a head does not
 	view_fp = fp
 	GameState.g["carView"] = "fp" if fp else "chase"
 	if not fp:   # the chase camera picks up behind the car, wherever it was left
@@ -524,11 +526,17 @@ func _shadow_step() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on and not (_shade_in and _named(mi, OUTSIDE)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _turn_look(rel: Vector2) -> void:
+	_look.x -= rel.x * 0.003
+	if view_fp:   # past the neck's limit the mouse would have to come all the way back before the view moved
+		_look.x = cockpit.turn(_look.x)
+	_look.y = clampf(_look.y + rel.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
+	_look_idle = 0.0
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_look.x -= e.relative.x * 0.003
-		_look.y = clampf(_look.y + e.relative.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
-		_look_idle = 0.0
+		_turn_look(e.relative)
 	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not _blend and not _stepped:
 		_set_view(not view_fp)
 	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend and not held:
