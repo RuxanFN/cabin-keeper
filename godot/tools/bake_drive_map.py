@@ -1,5 +1,5 @@
 """The roads, water and buildings of the car's minimap and its routes (scripts/drive_map.gd, minimap_world.gd) -> data/drive_map.json. From the same sources as the
-tourist map: the town's plan (blender/town_map.py), the lake (build_road.py) and the side roads typed into bake_tourist_map.py. The drive,
+tourist map: the town's plan (blender/town_map.py), the lake (build_road.py), and the side roads typed in below. The drive,
 the village lane and the pass are read from the road's own model in the game. Run again when any of them changes, from godot/:
   python tools/bake_drive_map.py"""
 import json, math, re, sys
@@ -10,8 +10,12 @@ src = open(BL + "town_map.py", encoding="utf8").read(); plan = {"np": np, "math"
 exec(src[src.index("def catmull("):src.index("ALLR0, ALLR")], plan)   # only its plan: the roads' lines
 src = open(BL + "build_road.py", encoding="utf8").read(); valley = {"np": np, "math": math}
 exec(src[src.index("BASIN, FLOOR, BASIN_R ="):src.index("def lake_d(")], valley)   # only the lake's shore
-src = open("tools/bake_tourist_map.py", encoding="utf8").read()
-spur = {k: eval(re.search(rf"^{k}_AT = (\[.*?\])", src, re.M).group(1)) for k in ("FAIR", "BIRCH", "SKI")}
+# the three side roads build_road.py SPUR_DEF has and the road model carries no marks for: the carnival's off the drive's left, the Birch Hill road off its right
+# (past the syrup mill to the mine), and the way to the ski hill off the first bend
+FAIR_AT = [(17, 353), (30, 338), (58, 328), (74, 324), (112, 332), (140, 364), (143, 404), (148, 442), (152, 456)]
+BIRCH_AT = [(68, 370), (65, 391), (74, 428), (48, 470), (14, 477), (-45, 490), (-125, 499), (-176, 506)]
+SKI_AT = [(8, 162), (-5, 158), (-19, 154), (-24, 142), (-33, 129), (-46, 120), (-60, 121), (-72, 128), (-91, 140), (-97, 146)]
+spur = {"FAIR": FAIR_AT, "BIRCH": BIRCH_AT, "SKI": SKI_AT}
 
 
 def thin(P, step=4.0):

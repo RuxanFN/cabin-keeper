@@ -4,8 +4,7 @@ extends Node
 ## drops its lower half and a red pin lands where the keeper is; M or Esc folds it away. Held as the notebook is (notebook.gd): in the hands' own
 ## world, the night going on behind it. The clay sheet and pin are build_tourist_map.py's, the picture bake_tourist_map.py's, what stands up on it bake_map_relief.py's.
 ##
-## The map is drawn, not to scale, so the pin goes by `anchors`: places known both in the world and on the paper. Near one it
-## stands on it, between them it is weighed from all, nearest most.
+## The whole valley is drawn at one scale, each thing where it stands, so a place in the world is a place on the sheet (`place`).
 ##
 ## At the wheel the mouse moves a pointer on it, and a click anywhere plants the flag there (`g.route`, drive_map.gd): the way is
 ## drawn on the map, and the minimap (hud_minimap.gd) leads you along it. A click on the flag's own place takes it down.
@@ -22,7 +21,7 @@ const HOLD := 0.012                 ## how far over the fold the mittens hold it
 const HELD := -0.048                ## and open, clear of Home
 const OPEN_SECS := 2.0
 const SHUT_SECS := 1.0
-const CARD := 0.68                 ## how much of the screen's height the picture takes
+const CARD := 0.80                 ## how much of the screen's height the picture takes
 const LOOK_SECS := 1.0              ## how long the first one, off the stand, stays unfolded
 
 var hands: Hands
@@ -37,7 +36,7 @@ var _arms: Array = []
 var _t := 0.0
 var _glance := INF                  ## s until it folds itself away
 var _heard := 0
-var _data := {}
+static var _data := {}
 var _folds := []                    ## how far each of the five panels stands, radians
 var _crease := PackedVector2Array()
 var _phi := PI                      ## how far the lower half is folded up
@@ -50,12 +49,10 @@ var _mouse := Vector2.ZERO          ## the pointer, on the card
 var _under := {}                    ## the place under it (DriveMap.pick)
 var _way := PackedVector2Array()    ## the way, as drawn on the sheet
 var _wait := 0.0
-var _known := []                    ## `anchors`, once the road is there to be known: working them out took a frame of the opening
 
 
 func _ready() -> void:
 	add_to_group("tourist_map")
-	_data = JSON.parse_string(FileAccess.get_file_as_string(ART + "tourist_map.json"))
 	get_tree().create_timer(3.0).timeout.connect(func():   # built while the night settles in, as the notebook is, or the first M hitches
 		if rig == null:
 			_build()
@@ -88,11 +85,10 @@ func open_map(glance := false) -> void:
 
 ## Draw the map once where it cannot be seen, so its shader and pictures are on the graphics card before the first M.
 func _warm() -> void:
-	while not _all_there():
+	while get_tree().current_scene.get_node_or_null("World") == null:
 		await get_tree().create_timer(2.0).timeout
 	if rig == null or open or k > 0.0:
 		return
-	_places()
 	pose(0.0)
 	rig.position = Vector3(0, 0, -0.5)
 	rig.scale = Vector3.ONE * 0.0001
@@ -325,102 +321,30 @@ func fold(uv: Vector2) -> Vector3:
 ## The keeper's place on the sheet.
 func locate() -> Vector2:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return place(player.global_position, _places())
+	var at := _valley().affine_inverse() * player.global_position
+	return place(Vector2(at.x, at.z))
 
 
-func _places() -> Array:
-	if not _known.is_empty():
-		return _known
-	if not _all_there():
-		return anchors()
-	_known = anchors()
-	return _known
-
-
-## Whether everything `anchors` asks about has loaded.
-func _all_there() -> bool:
+## The valley's own space, which the sheet is drawn in: the road's, and the cabin's until that is in.
+func _valley() -> Transform3D:
 	var w := get_tree().current_scene.get_node_or_null("World")
-	return w != null and w.road != null and not w.road.path.is_empty() and get_tree().get_first_node_in_group("sled_run") != null
+	return w.road.global_transform if w and w.road else (get_parent() as Node3D).global_transform
 
 
-static func place(at: Vector3, known: Array) -> Vector2:
-	var sum := Vector2.ZERO
-	var all := 0.0
-	for a in known:
-		var w := 1.0 / pow(maxf(Vector2(at.x, at.z).distance_squared_to(a[0]), 0.25), 2.0)
-		sum += a[1] * w
-		all += w
-	return sum / all
+## Where a spot of the valley (x, z) is on the sheet. It is all drawn at one scale: z goes along it, x up.
+static func place(at: Vector2) -> Vector2:
+	return Vector2(data().home[0] + at.y * data().metre[0], data().home[1] - at.x * data().metre[1])
 
 
-## [world x and z, place on the sheet], for whatever of the world is there yet.
-func anchors() -> Array:
-	var out := []
-	var inn := get_parent() as Node3D
-	_know(out, inn.global_position, _uv(_data.home))
-	var run := get_tree().get_first_node_in_group("sled_run")
-	if run:
-		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SledRun.COURSE))
-		_line(out, range(c.x.size()).map(func(i): return run.to_global(Vector3(c.x[i], 0, c.z[i]))), _data.sled, 8)
-	var w := get_tree().current_scene.get_node_or_null("World")
-	var road = w.road if w else null
-	if road == null or road.path.is_empty():
-		return out
-	var world := func(P): return P.map(func(p): return road.to_global(p))
-	var town: Transform3D = road.global_transform * road.town_at
-	for s in stretches(road, _data):
-		_line(out, s[0], s[1], 9)
-	_line(out, world.call(road.lane_path), _data.village, 10)
-	_line(out, world.call(road.pass_path), _data["pass"], 16)
-	for k in ["ski", "slope", "fair", "birch"]:   # the way to the ski hill, the hill itself, the carnival's road, and the one past the syrup mill to the mine
-		_line(out, _data[k + "_at"].map(func(q): return road.to_global(Vector3(q[0], 0, q[1]))), _data[k], 10)
-	for k in _data.lots:
-		_know(out, road.to_global(Vector3(MapSites.at(k).x, 0, MapSites.at(k).y)), _uv(_data.lots[k]))
-	_know(out, road.to_global(road.VALLEY), _uv(_data.lake))
-	for q in _data.town:   # its roads, drawn to scale
-		_know(out, town * Vector3(q[0], 0, q[1]), Vector2(q[2], q[3]))
-	var shops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/town_layout.json")).place
-	for key in _data.places:
-		_know(out, town * Vector3(shops[key].x, 0, shops[key].z), _uv(_data.places[key]))
-	return out
+## And back.
+static func ground(uv: Vector2) -> Vector2:
+	return Vector2((data().home[1] - uv.y) / data().metre[1], (uv.x - data().home[0]) / data().metre[0])
 
 
-## The drive in stretches, so its five turnings sit where they are drawn: [its points in the world, the same as drawn].
-static func stretches(road: Node3D, data: Dictionary) -> Array:
-	var way: Array = Array(road.path).map(func(p): return road.to_global(p))
-	var town: Transform3D = road.global_transform * road.town_at
-	var cut := [0, _near(way, road.to_global(Vector3(data.ski_at[0][0], 0, data.ski_at[0][1]))), _near(way, road.to_global(road.lane_path[0])), _near(way, road.to_global(road.pass_path[0])),
-		_near(way, road.to_global(Vector3(data.fair_at[0][0], 0, data.fair_at[0][1]))), _near(way, road.to_global(Vector3(data.birch_at[0][0], 0, data.birch_at[0][1]))), _near(way, town * Vector3(data.town[0][0], 0, 0))]
-	var drawn: Array = data.drive
-	var pts := drawn.map(func(q): return Vector3(q[0], 0, q[1]))
-	var turn := func(q): return _near(pts, Vector3(q[0], 0, q[1]))
-	var at := [0, turn.call(data.ski[0]), turn.call(data.village[0]), turn.call(data["pass"][0]), turn.call(data.fair[0]), turn.call(data.birch[0]), drawn.size() - 1]
-	return range(6).map(func(i): return [way.slice(cut[i], cut[i + 1] + 1), drawn.slice(at[i], at[i + 1] + 1)])
-
-
-static func _uv(q: Array) -> Vector2:
-	return Vector2(q[0], q[1])
-
-
-static func _know(out: Array, at: Vector3, uv: Vector2) -> void:
-	out.append([Vector2(at.x, at.z), uv])
-
-
-static func _near(P: Array, q: Vector3) -> int:
-	var best := 0
-	for i in P.size():
-		if Vector2(P[i].x - q.x, P[i].z - q.z).length_squared() < Vector2(P[best].x - q.x, P[best].z - q.z).length_squared():
-			best = i
-	return best
-
-
-## A way in the world and the same way as drawn, end to end, known at `n` + 1 places along it.
-static func _line(out: Array, way: Array, drawn: Array, n: int) -> void:
-	for i in n + 1:
-		var t := float(i) / n
-		var j := t * (drawn.size() - 1)
-		var k := t * (way.size() - 1)
-		_know(out, (way[int(k)] as Vector3).lerp(way[mini(int(k) + 1, way.size() - 1)], k - int(k)), _uv(drawn[int(j)]).lerp(_uv(drawn[mini(int(j) + 1, drawn.size() - 1)]), j - int(j)))
+static func data() -> Dictionary:
+	if _data.is_empty():
+		_data = JSON.parse_string(FileAccess.get_file_as_string(ART + "tourist_map.json"))
+	return _data
 
 
 # ---------------------------------------------------------------- where to
@@ -437,7 +361,7 @@ func _follow(dt: float) -> void:
 		return
 	var map := DriveMap.of(get_tree())
 	var r: Dictionary = GameState.g.get("route", {})
-	_under = map.pick(_mouse / _ink.size, _places()) if _ink.size.x > 0.0 else {}
+	_under = map.pick(_mouse / _ink.size) if _ink.size.x > 0.0 else {}
 	_wait -= dt
 	if _wait <= 0.0:
 		_wait = HudMinimap.LOOK

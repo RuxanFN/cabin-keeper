@@ -11,18 +11,12 @@ const MEET := 4.0        ## m: roads whose points come this near meet
 const REACH := 17.0      ## m: a road's end joins the road it stops short of (Maple Lane starts at the street's parking lane)
 const ARRIVE := 14.0     ## m from the end of the route
 const WIDE := Vector2(1.6, 1.0)   ## the sheet is wider than tall
-## The names printed on the sheet, where each is centred (tools/bake_tourist_map.py SPOTS): a click on one picks its place.
-const LABELS := {"Home": Vector2(0.0624, 0.5783), "Sled Run": Vector2(0.428, 0.629), "Fishing Village": Vector2(0.203, 0.3958), "Lookout": Vector2(0.2273, 0.6716),
-	"High Pass": Vector2(0.4232, 0.8419), "Ski Hill": Vector2(0.1649, 0.8293), "Carnival": Vector2(0.3694, 0.4), "Balloon Field": Vector2(0.5004, 0.3881),
-	"Syrup Mill": Vector2(0.5393, 0.6674), "Crystal Mine": Vector2(0.5008, 0.9266), "Station": Vector2(0.9278, 0.333)}
 const NAMES := {"TownHall": "Town Hall", "IceCream": "Ice Cream", "Post": "Post Office", "Records": "Record Shop", "Pets": "Pet Shop", "Fire": "Fire Station",
 	"Police": "Police Station", "Music": "Music Shop", "Inn": "Town Inn", "Gas": "Gas Station", "Hardware": "Hardware Store", "Clothing": "Clothing Store", "Burger": "Burgers", "Pizza": "Summit Pies"}
 
-var _town: Transform3D   ## the town's place in the world, its roads' box there and the same box on the sheet
-var _plan: Rect2
-var _sheet: Rect2
 static var _now: DriveMap
 
+var _valley: Transform3D                    ## the road's space: what the sheet is drawn in
 var roads: Array[PackedVector2Array] = []   ## in the world
 var places: Array = []                      ## {name, at, uv}
 var net := AStar2D.new()
@@ -46,81 +40,59 @@ static func _flat(v: Vector3) -> Vector2:
 
 
 func _read(road: Node3D) -> void:
+	_valley = road.global_transform
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TouristMap.ART + "tourist_map.json"))
 	var out := func(q): return _flat(road.to_global(Vector3(q[0], 0, q[1])))
 	var line := func(P): return PackedVector2Array(P.map(func(p): return _flat(road.to_global(p))))
 	var lane := range(int(DriveLane.Z0) + 4, int(DriveLane.Z1), 2).map(func(z): return out.call([DriveLane.cx(z), z]))   # from the truck's bay, round the pines; the road's own line starts where it ends
-	for s in TouristMap.stretches(road, m):
-		_lay(PackedVector2Array(lane + s[0].map(_flat)), s[1])
-		lane = []
-	_lay(line.call(road.lane_path), m.village)
-	_lay(line.call(road.pass_path), m["pass"])
+	_lay(PackedVector2Array(lane) + line.call(Array(road.path)))
+	_lay(line.call(Array(road.lane_path)))
+	_lay(line.call(Array(road.pass_path)))
 	for k in d.spurs:
-		_lay(PackedVector2Array(d.spurs[k].map(out)), m[k])
-	# the town: drawn to scale, so two of its known points give the rest
+		_lay(PackedVector2Array(d.spurs[k].map(out)))
 	var town: Transform3D = road.global_transform * road.town_at
-	var lo: Array = m.town[0]
-	var hi: Array = m.town[0]
-	var top: Array = m.town[0]
-	var foot: Array = m.town[0]
-	for q in m.town:
-		lo = q if q[0] < lo[0] else lo
-		hi = q if q[0] > hi[0] else hi
-		top = q if q[1] < top[1] else top
-		foot = q if q[1] > foot[1] else foot
-	var k := Vector2((hi[2] - lo[2]) / (hi[0] - lo[0]), (foot[3] - top[3]) / (foot[1] - top[1]))
-	_town = town
-	_plan = Rect2(lo[0], top[1], hi[0] - lo[0], foot[1] - top[1])
-	_sheet = Rect2(lo[2], top[3], hi[2] - lo[2], foot[3] - top[3])
-	var sheet := func(x: float, z: float): return Vector2(lo[2] + (x - lo[0]) * k.x, lo[3] + (z - lo[1]) * k.y)
 	var there := func(q): return _flat(town * Vector3(q[0], 0, q[1]))
 	for P in d.town:
-		_add(PackedVector2Array(P.map(there)), PackedVector2Array(P.map(func(q): return sheet.call(q[0], q[1]))))
+		_add(PackedVector2Array(P.map(there)))
 	_join()
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/town_layout.json"))
-	for key in m.places:
-		var s: Dictionary = plan.place[key]
-		var at: Vector2 = there.call([s.x, s.z])
-		_place(NAMES.get(key, key), at, sheet.call(s.x, s.z))
-	_place("Home", out.call([0, 0]), TouristMap._uv(m.home))
+	for key in plan.place:
+		if key not in ["ForSale", "SquareTree"]:
+			_place(NAMES.get(key, key), there.call([plan.place[key].x, plan.place[key].z]))
+	_place("Home", out.call([0, 0]))
 	var lots := {"mine": "Crystal Mine", "syrup": "Syrup Mill", "carnival": "Carnival", "balloons": "Balloon Field", "ski": "Ski Hill"}
 	for key: String in lots:
-		var q := MapSites.at(key)
-		_place(lots[key], out.call([q.x, q.y]), TouristMap._uv(m.lots[key]))
-	_place("Fishing Village", _flat(road.to_global(road.lane_path[-1])), TouristMap._uv(m.village[-1]))
-	_place("High Pass", _flat(road.to_global(road.pass_path[-1])), TouristMap._uv(m["pass"][-1]))
-	_place("Lookout", out.call([37, 184]), Vector2(0.2198, 0.6105))
-	_place("Lookout Tower", out.call([-188, 337]), Vector2(0.355, 0.8901))
-	_place("Farm", out.call([105, 447]), Vector2(0.4522, 0.5201))
-	_place("Lake", out.call([80, 166]), TouristMap._uv(m.lake))
-	var run: Array = JSON.parse_string(FileAccess.get_file_as_string(SledRun.COURSE)).sign   # its sign by the main road is where you get on
-	for uv in [m.sled[-1], [0.469, 0.7853]]:   # the run's foot, and the hut drawn at its top
-		_place("Sled Run", out.call([run[0], run[2]]), TouristMap._uv(uv))
-	var plaza: Dictionary = plan.place.SquareTree
-	for q in [["Waterfall", d.river[0]], ["Pond", [55, 30.5]], ["Town Square", [plaza.x, plaza.z]]]:
-		_place(q[0], there.call(q[1]), sheet.call(q[1][0], q[1][1]))
-	_place("Station", there.call([Station.AT.origin.x, Station.AT.origin.z]), sheet.call(Station.AT.origin.x, Station.AT.origin.z))
+		_place(lots[key], out.call([MapSites.at(key).x, MapSites.at(key).y]))
+	_place("Fishing Village", line.call([road.lane_path[-1]])[0], out.call([114, 166]))
+	_place("High Pass", line.call([road.pass_path[-1]])[0], out.call([-181, 294]))
+	_place("Lookout", out.call([37, 184]))
+	_place("Lookout Tower", out.call([-188, 337]))
+	_place("Farm", out.call([105, 447]))
+	_place("Lake", out.call([80, 166]))
+	var run: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SledRun.COURSE))   # its sign by the main road is where you get on
+	for q in [[run.sign[0], run.sign[2]], [run.x[-1], run.z[-1]]]:
+		_place("Sled Run", out.call([run.sign[0], run.sign[2]]), out.call(q))
+	for q in [["Waterfall", d.river[0]], ["Pond", [55, 30.5]], ["Town Square", [plan.place.SquareTree.x, plan.place.SquareTree.z]], ["Station", [Station.AT.origin.x, Station.AT.origin.z]]]:
+		_place(q[0], there.call(q[1]))
 
 
-func _place(name: String, at: Vector2, uv: Vector2) -> void:
-	places.append({"name": name, "at": at, "uv": uv})
+## Where a spot in the world is on the sheet.
+func sheet(at: Vector2) -> Vector2:
+	return TouristMap.place(_flat(_valley.affine_inverse() * Vector3(at.x, 0, at.y)))
 
 
-## A road whose line on the sheet has its own points: both cut evenly, start to end.
-func _lay(way: PackedVector2Array, sheet: Array) -> void:
-	var s := 0.0
-	for i in way.size() - 1:
-		s += way[i].distance_to(way[i + 1])
-	var n := maxi(1, roundi(s / STEP))
+## `seen`: where it stands, if that is not where you drive to.
+func _place(name: String, at: Vector2, seen := Vector2.INF) -> void:
+	places.append({"name": name, "at": at, "uv": sheet(at if seen == Vector2.INF else seen)})
+
+
+## A road cut evenly, start to end.
+func _lay(way: PackedVector2Array) -> void:
+	var n := maxi(1, roundi(length(way) / STEP))
 	var P := PackedVector2Array()
-	var U := PackedVector2Array()
 	for i in n + 1:
-		var t := float(i) / n
-		P.append(_along(way, t))
-		var j := t * (sheet.size() - 1)
-		U.append(TouristMap._uv(sheet[int(j)]).lerp(TouristMap._uv(sheet[mini(int(j) + 1, sheet.size() - 1)]), j - int(j)))
-	_add(P, U)
+		P.append(_along(way, float(i) / n))
+	_add(P)
 
 
 static func _along(P: PackedVector2Array, t: float) -> Vector2:
@@ -128,11 +100,12 @@ static func _along(P: PackedVector2Array, t: float) -> Vector2:
 	return P[int(j)].lerp(P[mini(int(j) + 1, P.size() - 1)], j - int(j))
 
 
-func _add(P: PackedVector2Array, U: PackedVector2Array) -> void:
+func _add(P: PackedVector2Array) -> void:
 	var first := _uv.size()
 	var near := Array(P).map(func(p): return net.get_closest_point(p))   # of the roads before this one, -1 for the first
 	roads.append(P)
-	_uv.append_array(U)
+	for p in P:
+		_uv.append(sheet(p))
 	for i in P.size():
 		net.add_point(first + i, P[i])
 		if i > 0:
@@ -184,10 +157,9 @@ static func length(P: PackedVector2Array) -> float:
 
 
 ## What is under a spot on the sheet: {name, at, uv}. A place by its picture or its printed name; else the road there, or the very spot, with no name.
-## `known`: TouristMap's places known both in the world and on the sheet, for the country off the roads.
-func pick(uv: Vector2, known: Array) -> Dictionary:
+func pick(uv: Vector2) -> Dictionary:
 	for p in places:
-		var label: Vector2 = LABELS.get(p.name, Vector2.INF)
+		var label := label_of(p.name)
 		if absf(uv.x - label.x) < 0.004 + 0.0046 * p.name.length() and absf(uv.y - label.y - 0.007) < 0.02:
 			return p
 	var best := {}
@@ -205,18 +177,10 @@ func pick(uv: Vector2, known: Array) -> Dictionary:
 		if far < near:
 			near = far
 			best = {"name": "", "at": net.get_point_position(i), "uv": _uv[i]}
-	return best if not best.is_empty() else {"name": "", "at": _ground(uv, known), "uv": uv}
+	return best if not best.is_empty() else {"name": "", "at": _flat(_valley * Vector3(TouristMap.ground(uv).x, 0, TouristMap.ground(uv).y)), "uv": uv}
 
 
-## Where a spot on the sheet is in the world: the town is to scale, the country goes by what is known round it.
-func _ground(uv: Vector2, known: Array) -> Vector2:
-	if _sheet.has_point(uv):
-		var t := (uv - _sheet.position) / _sheet.size
-		return _flat(_town * Vector3(_plan.position.x + t.x * _plan.size.x, 0, _plan.position.y + t.y * _plan.size.y))
-	var sum := Vector2.ZERO
-	var all := 0.0
-	for a in known:
-		var w := 1.0 / pow(maxf(((a[1] - uv) * WIDE).length_squared(), 1e-7), 2.0)
-		sum += a[0] * w
-		all += w
-	return sum / all
+## The middle of a place's name as it is printed on the sheet; nowhere for one without.
+static func label_of(name: String) -> Vector2:
+	var at: Array = TouristMap.data().names.get(name, [INF, INF])
+	return Vector2(at[0], at[1])

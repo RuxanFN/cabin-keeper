@@ -144,7 +144,7 @@ const CAST: Array[Dictionary] = [
 ## Each clerk's home (TownFolk.CLERKS). Ray and Dell Hollis share house 09.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
 	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "clothing": "home_house08", "music": "home_house04", "gas": "home_house09", "garage": "home_house09",
-	"cinema": "home_lot14", "pets": "home_lot14", "police": "home_lot22", "fire": "home_lot22", "burger": "home_lot17", "pizza": "home_lot18", "doctor": "home_lot17"}
+	"cinema": "home_lot15", "pets": "home_lot15", "police": "home_lot22", "fire": "home_lot22", "burger": "home_lot17", "pizza": "home_lot18", "doctor": "home_lot17"}
 ## A shop clerk's day after up (5) and breakfast: [leave for work, leave for the meal break, where, leave for work again,
 ## bed]; home at closing. A clerk with a `sweep_*` place sweeps there for the first SWEEP hours of the day. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
 const CLERK_DAYS := {
@@ -153,7 +153,7 @@ const CLERK_DAYS := {
 	"records": [7.75, 12.5, "bench_square_2", 13.5, 26.0], "post": [7.75, 13.0, "cafe_counter", 14.0, 26.5],
 	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
 	"clothing": [6.75, 13.0, "home_house08", 14.5, 27.25],
-	"cinema": [7.5, 13.0, "burger_counter", 14.0, 26.5], "pets": [6.5, 12.0, "home_lot14", 13.0, 26.75],
+	"cinema": [7.5, 13.0, "burger_counter", 14.0, 26.5], "pets": [6.5, 12.0, "home_lot15", 13.0, 26.75],
 	"police": [5.75, 12.0, "burger_counter", 13.0, 27.0], "fire": [5.5, 13.5, "home_lot22", 14.25, 26.5],
 	"burger": [6.0, 14.75, "pizza_counter", 15.25, 27.5], "pizza": [6.5, 10.75, "burger_counter", 12.0, 27.0],
 	"doctor": [7.0, 13.0, "pizza_counter", 14.25, 27.75],
