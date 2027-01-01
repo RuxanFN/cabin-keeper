@@ -283,6 +283,9 @@ func _nights(host: Node) -> String:
 	guests_before = GameState.g.guestsServed
 	var bed: MeshInstance3D = _nf._bed_node()
 	var whole := bed.mesh
+	var decor := get_tree().get_first_node_in_group("decor") as Decor
+	decor.state().sel.merge({"fabric": "plaid", "furn": "honey"}, true)   # bought finishes are another kind of material
+	decor.apply()
 	var cat := get_tree().get_first_node_in_group("cat") as Cat   # asleep where you will lie
 	cat.place_cat()
 	cat.spot = "bed"
@@ -294,6 +297,9 @@ func _nights(host: Node) -> String:
 	var climb: BedClimb = _nf.bed
 	if climb == null:
 		return "night 5: you did not get into the bed"
+	var throw_mat := climb._throw.material_override as ShaderMaterial if climb._throw else null
+	if throw_mat == null or throw_mat.get_shader_parameter("pat") != DecorData.PATS.plaid or not bed.get_surface_override_material(0) is ShaderMaterial:
+		return "night 5: getting into bed, the plaid throw or the honey wood was lost"
 	var held := false
 	var moved := false
 	var t := 0.0
@@ -313,6 +319,8 @@ func _nights(host: Node) -> String:
 		return "night 5: Biscuit did not curl up at the foot of the bed (%s at %s)" % [cat.pose, cat.position]
 	if not held or bed.mesh != whole or is_instance_valid(climb):
 		return "night 5: the bed was not put back as it was (hands on the quilt: %s)" % held
+	decor.state().sel.clear()
+	decor.apply()
 	if not _nf.morning.visible:
 		return "night 5: the cinematic never reached the morning"
 	if NightClock.hold < NightFlow.H_END - 0.05:   # 5 AM: the next day starts there
