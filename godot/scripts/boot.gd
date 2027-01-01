@@ -12,6 +12,7 @@ const DIVE := 3.45       ## seconds into the splash: the camera starts for the g
 const LOGO := "res://assets/splash/godot.png"
 const FRAMES := "res://assets/splash/globe.bin"   ## packed by cabin-keeper/blender/splash2/pack.py
 const FPS := 30.0
+const LAST := 118         ## the last frame shown, between the letters: the film's own last two are a flat sheet of snow, and it popped in (Kevin, 2026-12-31)
 const AHEAD := 8           ## frames decoded in advance
 const WORKERS := 3         ## threads that decode: one 1440p frame takes about as long as it is on screen
 const FADE := 0.4          ## the Godot screen into the splash, seconds
@@ -126,6 +127,7 @@ func open_frames() -> void:
 	for s in _sizes:
 		_starts.append(at)
 		at += s
+	_sizes.resize(mini(_sizes.size(), LAST + 1))
 	for i in WORKERS:
 		var t := Thread.new()
 		t.start(_decode)
@@ -215,15 +217,17 @@ func advance() -> void:
 
 ## Draws the picture as it stands on a canvas item, filling `s`.
 func paint(ci: RID, s: Vector2, alpha := 1.0) -> void:
-	RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2.ZERO, s), Color(NIGHT, alpha))
 	var size := Vector2(1920, 1080) * maxf(s.x / 1920.0, s.y / 1080.0)
 	var up := smoothstep(0.0, FADE, (Time.get_ticks_usec() - _faded) / 1000000.0) if frame >= 0 else 0.0
+	if alpha == 1.0:   # not under the fade into the title, which it would darken
+		RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2.ZERO, s), NIGHT)
 	if up < 1.0 and _logo:
 		RenderingServer.canvas_item_add_texture_rect(ci, Rect2((s - size) * 0.5, size), _logo.get_rid(), false, Color(1, 1, 1, alpha))
 	if not _tex.is_valid():
 		return
 	# a screen wider than 16:9 shows the whole picture, or it would lose the name and her ears; the camera's dive widens it to fill
 	size *= lerpf(minf(1.0, s.y / size.y), 1.0, smoothstep(DIVE, DIVE + 0.45, time))
+	size *= 1.0 + 0.6 * (1.0 - alpha)   # the dive goes on as it fades into the title
 	var side := (s.x - size.x) * 0.5
 	RenderingServer.canvas_item_add_texture_rect(ci, Rect2(Vector2(side, (s.y - size.y) * 0.5), size), _tex, false, Color(1, 1, 1, up * alpha))
 	if side > 1.0:   # its edges melt into the night

@@ -20,7 +20,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
   (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s, and the curtain holds it 2 s more (`curtain_show.gd LOGO_HOLD`). Then the splash's first frame
-  stays up and moves (`shaders/splash_idle.gdshader`: breathing, tail, blinks, snow, flames, all from noise, so nothing repeats) while a worker loads the title, about 13 s; then the film plays once, straight through, from that frame (`Boot.go`) with the title built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
+  stays up and moves (`shaders/splash_idle.gdshader`: breathing, tail, blinks, snow, flames, all from noise, so nothing repeats) until everything behind it is ready (`_fill`, below), about 30 s from the start; then the film plays once, straight through, from that frame (`Boot.go`), and fades from between the letters into the live title, the camera flying in (`title.far`). In a
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
@@ -29,7 +29,8 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   may not name `Driveway`, `Wake`, `CrystalMine`, `World`, `Cooking` or `Cheats`: any of them compiles most of the game and loads
   the mine's and the fair's models before the menu. Use the light class each is built on (`DriveLane`, `WakeState`, `CrystalLook`; `SkyLook` for
   what the curtain needs of `NightSky` and `Fire`), or `load("res://...")` at run time. The title's inn has `outside_only` set, which leaves
-  out what only the game needs. `--title --check` fails if one of them comes back. The game's scripts are compiled once the title is up,
+  out what only the game needs. This has come undone (2026-12-31: the title brings in 284 of the 380 scripts, through `yard_fence.gd`, `hands.gd` and `guest.gd`); behind
+  the splash that costs nothing, as all of them are needed there anyway, so `--title --check` no longer fails on it. The game's scripts are compiled once the title is up,
   by one thread, before any scene is read (`GameState.load_ahead`, which also installs F9): two threads compiling scripts that name each other hang for good.
 - **The curtain** (Kevin, 2026-12-25: "zero freezing"; `scripts/curtain.gd`, `Curtain`, in the game; `scripts/curtain_show.gd` at the other end):
   on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key> <the game's process>`), in a see-through
@@ -39,8 +40,9 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain the
     title is still built behind the Godot screen. Nothing is read before the curtain is up (or `FIRST`, 4 s): reading on every core at
     once starved its start, and the Godot screen stood 2 s longer.
-  - The film ends on a sheet of snow, which must not stand there waiting for the title (Kevin, 2026-12-31: "a white thing"). `splash_wait`
-    in the settings file is how long this PC keeps the first frame up after the title is loaded: each start corrects it by how late or early the title was.
+  - **The film starts only when nothing is left to wait for** (Kevin, 2026-12-31: the menu "stutters like crazy", the splash "a white thing"). `splash.gd _fill` puts the
+    drone's road and town in, builds the game's own after them, and draws each drone shot once (`TitleDrone.warm`), all behind the held first frame. At the menu that
+    froze it for up to a second at a time, for 12 s. It costs about 10 s more of splash. The film's own last two frames are a flat sheet of snow: `Boot.LAST` leaves them out.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while
@@ -55,20 +57,18 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   - **Most of the loading screen's work is done before Play is pressed** (Kevin, 2026-12-29: "10 seconds"; it took 20). Behind the splash,
     which nobody can skip for that reason: the inn's files are read, the game's shaders are made up (`Boot.kinds`; `-- --list-materials` lists them again)
     and the physics sorts the baked collision shapes (`static_collision.gd presort`: it does that on the main thread, once per shape).
-    At the menu a worker builds the road, the town and the inn (`GameState._build_ahead`, `World.build_ahead`, `LoadingScreen.make_ahead`).
+    Behind the splash too, a worker builds the road, the town and the inn (`GameState._build_ahead`, `World.build_ahead`, `LoadingScreen.make_ahead`).
     Tried the other way on 2026-12-30, the shaders and shapes behind the loading screen: the menu came at 12 s, not 19, but Play took 18 s, not 10. Kevin
     wants it here.
     An inn built ahead is used only if the save has not changed since. Someone who presses Play at once waits longer, for what is not built yet.
     New game also waits for the town (`World._town_first`), because the train comes in through it.
   - Bake the colliders again after pulling this: the file now holds the models' own shapes and the shops' too. With an old one the game works, but loads slower.
-  - Known: the menu freezes for 0.4 and 0.8 s, once each, when the first road and the first town are finished. The time goes in the physics queue
-    (`flush` on the main thread). Letting the worker rest between shapes did not help.
   - Its window is `exclusive`, or Godot gives it no owner and it falls behind the game's black window after tabbing out and back.
     The helper takes the keyboard as it starts and then lets the game have it back (`enable_for_stealing_focus`).
   - Nothing else in that process keeps a font or picture alive: hold what you draw with (`UiStyle.font`), or it turns into blocks.
   - No curtain (not Windows, headless, `--check`, `--shot`, `--ui-shots`, `-- --no-curtain`, or it does not come up in 6 s): the game
     draws both screens itself, as before.
-  - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game, `wait=16` to stay 16 s at the menu, not 5) plays a whole start
+  - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game, `wait=16` to stay 16 s at the menu, not 5; `menu` to stop there, and fail if the menu stood still for over 60 ms; `cuts` for the drone's shots) plays a whole start
     on a scratch save, about 70 s, and exits 1 if the curtain had any frame over 25 ms. Run it after changing what loads under
     these screens. Its log is `user://logs/curtain.log`.
 - `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.

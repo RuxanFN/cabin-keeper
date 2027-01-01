@@ -12,7 +12,7 @@ extends Node
 const TITLE := "res://scenes/title.tscn"
 const MAIN := "res://scenes/main.tscn"
 const LOGO_MIN := 1.5      ## seconds the Godot screen is up, the engine's own start included
-const CUT := 120 / 30.0     ## the splash's last frame, solid snow: the live title comes out of it, and it holds until the title is ready
+const CUT := 116 / 30.0     ## between the letters, in the thick of the snow: the live title comes out of it
 const BUILD := 0.45        ## the title's build starts here, once the splash has faded in
 const REVEAL := 1.9        ## the title is first drawn from here, behind the picture: its first frames take 0.1 s each, so they come while only the snow moves
 const BLEND := 0.5         ## the snow clears off the live title
@@ -27,8 +27,9 @@ const WAKE := 0.6          ## under the curtain: seconds before the cut the titl
 const LIBS := ["clay_furniture.glb", "clay_cabin.glb", "furniture.gltf", "decor.gltf", "extras.gltf", "items.gltf", "props.gltf", "kitchen.glb", "treats.glb", "clay_snowman.glb", "clay_inside.glb", "clay_beds.glb", "clay_lamps.glb"]
 const SOLID := preload("res://scripts/static_collision.gd")
 const BUFFERS := 4         ## `_make_buffers`
+const SORT_MS := 50        ## ms of sorting collision shapes a frame, which only the curtain hides
 const FIRST := 4.0         ## s after the start the reading begins, though the curtain is not up
-const EARLY := 0.3         ## s the title aims to be ready before that
+const FILL_MAX := 40.0     ## s `_fill` may take: a slow computer builds the rest at the menu
 const RESTING := 30        ## ...from this
 const UNSEEN_SCALE := 0.25 ## under the curtain the title is first drawn small (as LoadingScreen.UNSEEN_SCALE): at full size a busy graphics card took 10 s, and the snow stood still
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
@@ -40,6 +41,7 @@ var _state := ""           ## logo, show, land
 var _canvas: Control       ## the pictures
 var _sound: AudioStreamPlayer
 var _buffers := false      ## `_make_buffers` is done
+var _sorted := false       ## the physics has sorted the collision shapes (SOLID.presort)
 var _raising := false      ## waiting for the curtain to come up
 var _far := false          ## the curtain (curtain.gd) shows the splash, over this window: here the Godot screen stays up under it
 var _title: Node
@@ -77,6 +79,7 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
+	ResourceLoader.load_threaded_request(TITLE)   # its scripts, one thread for 12 s: the longest of it all, so first
 	if Boot.curtain:
 		_make_buffers()
 		_raise()
@@ -84,7 +87,6 @@ func _ready() -> void:
 			await get_tree().process_frame
 	_kinds = kinds_in(WARM)
 	Boot.kinds = kinds_in(GAME) if not _fast else []
-	ResourceLoader.load_threaded_request(TITLE)
 	if Boot.curtain and ResourceLoader.exists(SOLID.BAKED):
 		ResourceLoader.load_threaded_request(SOLID.BAKED)
 	if DisplayServer.get_name() != "headless":   # its renderer crashes when two threads make meshes at once
@@ -112,6 +114,8 @@ func _process(dt: float) -> void:
 				Quality.display()
 				_title._ui.visible = false
 				_title._t = 0.0   # the drift starts from the front
+				if _title._drone:
+					_title._drone.t = 0.0
 				if _far:   # the live title shows at once, and the curtain fades off it
 					_over = 1.0
 					Boot.curtain.tell({"do": "land", "secs": BLEND})
@@ -132,14 +136,17 @@ func _wait() -> void:
 		Boot.make_up(_kinds.pop_back())
 	elif Boot.kinds and LIBS.all(func(l): return ResourceLoader.load_threaded_get_status("res://assets/models/" + l) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 		Boot.make_up(Boot.kinds.pop_back())
+	elif _far and not _sorted and ResourceLoader.load_threaded_get_status(SOLID.BAKED) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var t0 := Time.get_ticks_msec()
+		while not _sorted and Time.get_ticks_msec() - t0 < SORT_MS:
+			_sorted = SOLID.presort()
 	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
 		return
 	if not _ahead and not _fast and DisplayServer.get_name() != "headless":
 		_ahead = true
 		GameState.load_ahead()   # the inn, its road and town: beside the shaders still to come and the film
-	if Boot.kinds or (_far and not SOLID.presort()):   # those stop this thread for up to 0.3 s, which only the curtain hides
+	if Boot.kinds or (_far and not _sorted):   # those stop this thread for up to 0.3 s, which only the curtain hides
 		return
-	_go()
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
 		var guest: GDScript = load("res://scripts/guest.gd")
 		var robe: GDScript = load("res://scripts/wardrobe.gd")
@@ -168,14 +175,22 @@ func _raise() -> void:
 	_far = true
 
 
-## The title's scripts are in, and the build takes about as long as the splash: Biscuit may lift her paw.
-func _go() -> void:
-	while _raising:
+## The road, the town and the inn, for the menu's drone and for the game, go in behind the film's first frame, which the curtain keeps
+## moving. At the menu they froze it for up to a second at a time, for 12 s (Kevin, 2026-12-31: "stutters like crazy").
+func _fill() -> void:
+	var world: GDScript = load("res://scripts/world.gd")
+	var ls: GDScript = load("res://scripts/loading_screen.gd")
+	var t0 := Time.get_ticks_msec()
+	ls._unseen = true   # bigger pieces a frame
+	get_viewport().disable_3d = true   # the graphics card is the curtain's
+	while Time.get_ticks_msec() - t0 < FILL_MAX * 1000.0 and is_instance_valid(_title):
+		if _title.fill() and world.build_ahead() and ls.made_ahead():
+			break
 		await get_tree().process_frame
-	if _far:
-		var wait: float = GameState.settings.splash_wait
-		Boot.curtain.tell({"do": "go", "after": wait})
-		Boot.play(wait)
+	ls._unseen = false
+	get_viewport().disable_3d = false
+	if is_instance_valid(_title) and _title.fill():
+		await _title._drone.warm()
 
 
 func _volume() -> float:
@@ -197,18 +212,16 @@ func _show() -> void:
 			await get_tree().process_frame
 		while _raising:
 			await get_tree().process_frame
+		if _far:
+			await _fill()
 		_settle = 0.0
 		_smooth = 0
-		if not _far or Boot.time >= CUT - WAKE:
-			_full()
+		_full()
 	_state = "show"
-	if _far:
-		# the film ends on a sheet of snow: with the title not ready, that stood there for a second. So the next start holds the first frame for as long as this one was late
-		GameState.settings.splash_wait = clampf(GameState.settings.splash_wait + Boot.since() - (CUT - WAKE - EARLY), 0.0, 8.0)
-		GameState.save_settings()
-		if Boot.time < CUT - WAKE:
-			Quality.display()
-			Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
+	if _far:   # only now, with nothing left to wait for: Biscuit may lift her paw
+		Boot.curtain.tell({"do": "go", "after": 0.0})
+		Boot.play()
+		Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
 		return
 	Boot.play()
 	_sound = AudioStreamPlayer.new()

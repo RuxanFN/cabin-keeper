@@ -65,6 +65,10 @@ static func make_ahead() -> void:
 		_ahead = n)
 
 
+static func made_ahead() -> bool:
+	return _ahead != null and _ahead_job == -1
+
+
 static func drop_ahead() -> void:
 	if _ahead_job != -1:
 		Job.finish(_ahead_job)
