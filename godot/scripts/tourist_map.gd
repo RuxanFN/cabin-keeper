@@ -4,8 +4,10 @@ extends Node
 ## drops its lower half and a red pin lands where the keeper is; M or Esc folds it away. Held as the notebook is (notebook.gd): in the hands' own
 ## world, the night going on behind it. The clay sheet and pin are build_tourist_map.py's, the picture bake_tourist_map.py's, what stands up on it bake_map_relief.py's.
 ##
-## The map is drawn, not to scale, so the pin goes by `anchors`: places known both in the world and on the paper. Near one it
-## stands on it, between them it is weighed from all, nearest most.
+## The whole valley is drawn at one scale, each thing where it stands, so a place in the world is a place on the sheet (`place`).
+##
+## At the wheel the mouse moves a pointer on it, and a click anywhere plants the flag there (`g.route`, drive_map.gd): the way is
+## drawn on the map, and the minimap (hud_minimap.gd) leads you along it. A click on the flag's own place takes it down.
 
 const ART := "res://assets/ui/map/"
 const SIZE := Vector2(0.40, 0.25)   ## the sheet, in metres
@@ -19,7 +21,7 @@ const HOLD := 0.012                 ## how far over the fold the mittens hold it
 const HELD := -0.048                ## and open, clear of Home
 const OPEN_SECS := 2.0
 const SHUT_SECS := 1.0
-const CARD := 0.5                  ## how much of the screen's height the picture takes
+const CARD := 0.80                 ## how much of the screen's height the picture takes
 const LOOK_SECS := 1.0              ## how long the first one, off the stand, stays unfolded
 
 var hands: Hands
@@ -34,19 +36,23 @@ var _arms: Array = []
 var _t := 0.0
 var _glance := INF                  ## s until it folds itself away
 var _heard := 0
-var _data := {}
+static var _data := {}
 var _folds := []                    ## how far each of the five panels stands, radians
 var _crease := PackedVector2Array()
 var _phi := PI                      ## how far the lower half is folded up
 var _curl := 0.0
 var card: CanvasLayer               ## the map as a picture on the screen, where there are no mittens to hold it: at the wheel, on a lift or a ride
 var _dot: Control
-var _known := []                    ## `anchors`, once the road is there to be known: working them out took a frame of the opening
+var _ink: Control                   ## the way, the flag and the pointer, drawn over the card
+var _line_under: HBoxContainer      ## what a click does
+var _mouse := Vector2.ZERO          ## the pointer, on the card
+var _under := {}                    ## the place under it (DriveMap.pick)
+var _way := PackedVector2Array()    ## the way, as drawn on the sheet
+var _wait := 0.0
 
 
 func _ready() -> void:
 	add_to_group("tourist_map")
-	_data = JSON.parse_string(FileAccess.get_file_as_string(ART + "tourist_map.json"))
 	get_tree().create_timer(3.0).timeout.connect(func():   # built while the night settles in, as the notebook is, or the first M hitches
 		if rig == null:
 			_build()
@@ -79,11 +85,10 @@ func open_map(glance := false) -> void:
 
 ## Draw the map once where it cannot be seen, so its shader and pictures are on the graphics card before the first M.
 func _warm() -> void:
-	while not _all_there():
+	while get_tree().current_scene.get_node_or_null("World") == null:
 		await get_tree().create_timer(2.0).timeout
 	if rig == null or open or k > 0.0:
 		return
-	_places()
 	pose(0.0)
 	rig.position = Vector3(0, 0, -0.5)
 	rig.scale = Vector3.ONE * 0.0001
@@ -124,21 +129,35 @@ func _show_card() -> void:
 	card.add_child(root)
 	var mid := CenterContainer.new()
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
-	mid.anchor_left = 0.5   # beside the car, not over it
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(mid)
-	var sheet := PixelUi.panel()
-	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid.add_child(sheet)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 5 * PixelUi.px())
+	mid.add_child(col)
 	var pic := TextureRect.new()
 	pic.texture = load(ART + "tourist_map.png")
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pic.custom_minimum_size = Vector2(1.6, 1.0) * floorf(get_viewport().get_visible_rect().size.y * CARD)
-	sheet.add_child(pic)
+	col.add_child(pic)   # the paper alone, no panel behind it (Kevin, 2027-01-01)
 	_dot = PixelUi.fit(PixelUi.icon_rect("map_pin"), Vector2(9, 14)) as Control
+	_ink = Control.new()
+	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ink.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ink.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ink.draw.connect(_draw_ink)
+	pic.add_child(_ink)
 	pic.add_child(_dot)
+	_line_under = PixelHud.row(4)
+	_line_under.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_line_under.modulate.a = 0.0   # until there is somewhere to go: the road may still be on its way in
+	_line_under.add_child(PixelHud.key("Click"))
+	_line_under.add_child(PixelHud.text(""))
+	col.add_child(_line_under)
+	_mouse = pic.custom_minimum_size / 2.0
+	_wait = 0.0
 	add_child(card)
 	_place_dot()
 	_step_back(true)
@@ -154,7 +173,6 @@ func _step_back(on: bool) -> void:
 	var car := get_tree().get_first_node_in_group("player_car")
 	if car:
 		car.step_back(on)
-		create_tween().tween_property(car.cam, "h_offset", 2.4 if on else 0.0, 0.25).set_ease(Tween.EASE_OUT)   # she stands beside the map, not behind it
 
 
 func _drop_card() -> void:
@@ -216,6 +234,7 @@ func _process(dt: float) -> void:
 			_drop_card()
 		else:
 			_place_dot()
+			_follow(dt)
 	if open and (GameState.n.is_empty() or GameState.n.get("over", false)):
 		close()   # the night ended under it
 	if k <= 0.0 and not open or rig == null:
@@ -302,100 +321,106 @@ func fold(uv: Vector2) -> Vector3:
 ## The keeper's place on the sheet.
 func locate() -> Vector2:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return place(player.global_position, _places())
+	var at := _valley().affine_inverse() * player.global_position
+	return place(Vector2(at.x, at.z))
 
 
-func _places() -> Array:
-	if not _known.is_empty():
-		return _known
-	if not _all_there():
-		return anchors()
-	_known = anchors()
-	return _known
-
-
-## Whether everything `anchors` asks about has loaded.
-func _all_there() -> bool:
+## The valley's own space, which the sheet is drawn in: the road's, and the cabin's until that is in.
+func _valley() -> Transform3D:
 	var w := get_tree().current_scene.get_node_or_null("World")
-	return w != null and w.road != null and not w.road.path.is_empty() and get_tree().get_first_node_in_group("sled_run") != null
+	return w.road.global_transform if w and w.road else (get_parent() as Node3D).global_transform
 
 
-static func place(at: Vector3, known: Array) -> Vector2:
-	var sum := Vector2.ZERO
-	var all := 0.0
-	for a in known:
-		var w := 1.0 / pow(maxf(Vector2(at.x, at.z).distance_squared_to(a[0]), 0.25), 2.0)
-		sum += a[1] * w
-		all += w
-	return sum / all
+## Where a spot of the valley (x, z) is on the sheet. It is all drawn at one scale: z goes along it, x up.
+static func place(at: Vector2) -> Vector2:
+	return Vector2(data().home[0] + at.y * data().metre[0], data().home[1] - at.x * data().metre[1])
 
 
-## [world x and z, place on the sheet], for whatever of the world is there yet.
-func anchors() -> Array:
-	var out := []
-	var inn := get_parent() as Node3D
-	_know(out, inn.global_position, _uv(_data.home))
-	var run := get_tree().get_first_node_in_group("sled_run")
-	if run:
-		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SledRun.COURSE))
-		_line(out, range(c.x.size()).map(func(i): return run.to_global(Vector3(c.x[i], 0, c.z[i]))), _data.sled, 8)
-	var w := get_tree().current_scene.get_node_or_null("World")
-	var road = w.road if w else null
-	if road == null or road.path.is_empty():
-		return out
-	var world := func(P): return P.map(func(p): return road.to_global(p))
-	var way: Array = world.call(road.path)
-	var town: Transform3D = road.global_transform * road.town_at
-	# the drive in stretches, so its five turnings sit where they are drawn
-	var cut := [0, _near(way, road.to_global(Vector3(_data.ski_at[0][0], 0, _data.ski_at[0][1]))), _near(way, road.to_global(road.lane_path[0])), _near(way, road.to_global(road.pass_path[0])),
-		_near(way, road.to_global(Vector3(_data.fair_at[0][0], 0, _data.fair_at[0][1]))), _near(way, road.to_global(Vector3(_data.birch_at[0][0], 0, _data.birch_at[0][1]))), _near(way, town * Vector3(_data.town[0][0], 0, 0))]
-	var drawn: Array = _data.drive
-	var pts := drawn.map(func(q): return Vector3(q[0], 0, q[1]))
-	var turn := func(q): return _near(pts, Vector3(q[0], 0, q[1]))
-	var at := [0, turn.call(_data.ski[0]), turn.call(_data.village[0]), turn.call(_data["pass"][0]), turn.call(_data.fair[0]), turn.call(_data.birch[0]), drawn.size() - 1]
-	for i in 6:
-		_line(out, way.slice(cut[i], cut[i + 1] + 1), drawn.slice(at[i], at[i + 1] + 1), 9)
-	_line(out, world.call(road.lane_path), _data.village, 10)
-	_line(out, world.call(road.pass_path), _data["pass"], 16)
-	for k in ["ski", "slope", "fair", "birch"]:   # the way to the ski hill, the hill itself, the carnival's road, and the one past the syrup mill to the mine
-		_line(out, _data[k + "_at"].map(func(q): return road.to_global(Vector3(q[0], 0, q[1]))), _data[k], 10)
-	for k in _data.lots:
-		_know(out, road.to_global(Vector3(MapSites.at(k).x, 0, MapSites.at(k).y)), _uv(_data.lots[k]))
-	_know(out, road.to_global(road.VALLEY), _uv(_data.lake))
-	for q in _data.town:   # its roads, drawn to scale
-		_know(out, town * Vector3(q[0], 0, q[1]), Vector2(q[2], q[3]))
-	var shops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/town_layout.json")).place
-	for key in _data.places:
-		_know(out, town * Vector3(shops[key].x, 0, shops[key].z), _uv(_data.places[key]))
-	return out
+## And back.
+static func ground(uv: Vector2) -> Vector2:
+	return Vector2((data().home[1] - uv.y) / data().metre[1], (uv.x - data().home[0]) / data().metre[0])
 
 
-static func _uv(q: Array) -> Vector2:
-	return Vector2(q[0], q[1])
+static func data() -> Dictionary:
+	if _data.is_empty():
+		_data = JSON.parse_string(FileAccess.get_file_as_string(ART + "tourist_map.json"))
+	return _data
 
 
-static func _know(out: Array, at: Vector3, uv: Vector2) -> void:
-	out.append([Vector2(at.x, at.z), uv])
+# ---------------------------------------------------------------- where to
+
+## Only the one at the wheel plans the way.
+func _picks() -> bool:
+	var car := get_tree().get_first_node_in_group("player_car")
+	return car != null and car.driving and DriveMap.of(get_tree()) != null
 
 
-static func _near(P: Array, q: Vector3) -> int:
-	var best := 0
-	for i in P.size():
-		if Vector2(P[i].x - q.x, P[i].z - q.z).length_squared() < Vector2(P[best].x - q.x, P[best].z - q.z).length_squared():
-			best = i
-	return best
+func _follow(dt: float) -> void:
+	_line_under.modulate.a = 1.0 if _picks() else 0.0
+	if not _picks():
+		return
+	var map := DriveMap.of(get_tree())
+	var r: Dictionary = GameState.g.get("route", {})
+	_under = map.pick(_mouse / _ink.size) if _ink.size.x > 0.0 else {}
+	_wait -= dt
+	if _wait <= 0.0:
+		_wait = HudMinimap.LOOK
+		var car := get_tree().get_first_node_in_group("player_car") as Node3D
+		_way = map.way_drawn(Vector2(car.global_position.x, car.global_position.z), Vector2(r.x, r.z)) if not r.is_empty() else PackedVector2Array()
+	var words := _line_under.get_child(1) as PixelHud.Words
+	words.text = "Pick where to go" if _under.is_empty() else "Clear the route" if _is_flag(_under) else "Go here" if _under.name == "" else "Go to %s" % _under.name
+	_ink.queue_redraw()
 
 
-## A way in the world and the same way as drawn, end to end, known at `n` + 1 places along it.
-static func _line(out: Array, way: Array, drawn: Array, n: int) -> void:
-	for i in n + 1:
-		var t := float(i) / n
-		var j := t * (drawn.size() - 1)
-		var k := t * (way.size() - 1)
-		_know(out, (way[int(k)] as Vector3).lerp(way[mini(int(k) + 1, way.size() - 1)], k - int(k)), _uv(drawn[int(j)]).lerp(_uv(drawn[mini(int(j) + 1, drawn.size() - 1)]), j - int(j)))
+func _is_flag(p: Dictionary) -> bool:
+	var r: Dictionary = GameState.g.get("route", {})
+	return not r.is_empty() and r.name == p.name and (p.name != "" or ((Vector2(r.u, r.v) - p.uv) * DriveMap.WIDE).length() < 0.02)
+
+
+func _click() -> void:
+	if _under.is_empty():
+		return
+	if _is_flag(_under):
+		GameState.g.route = {}
+		Sfx.play("page_down")
+	else:
+		GameState.g.route = {"name": _under.name, "x": _under.at.x, "z": _under.at.y, "u": _under.uv.x, "v": _under.uv.y}
+		Sfx.play("flip")
+	_wait = 0.0
+
+
+func _draw_ink() -> void:
+	if not _picks():
+		return
+	var p := float(PixelUi.px())
+	if _way.size() > 1:
+		var line := PackedVector2Array()
+		for q in _way:
+			line.append(q * _ink.size)
+		_ink.draw_polyline(line, MinimapWorld.WAY_EDGE, 4.5 * p, true)
+		_ink.draw_polyline(line, MinimapWorld.WAY_INK, 3 * p, true)
+	var r: Dictionary = GameState.g.get("route", {})
+	if not r.is_empty():
+		var flag := PixelUi.icon("map_flag")
+		_ink.draw_texture(flag, (Vector2(r.u, r.v) * _ink.size - Vector2(p, flag.get_height())).round())   # its foot on the place
+	_ink.draw_texture(PixelUi.icon("cursor"), _mouse.round())
 
 
 # ---------------------------------------------------------------- input
+
+## The card takes the mouse before the car does: you steer on, but do not look about or sip cocoa with it.
+func _input(e: InputEvent) -> void:
+	if card == null or not _picks() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if e is InputEventMouseMotion:
+		_mouse = (_mouse + e.relative).clamp(Vector2.ZERO, _ink.size)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_click()
+		get_viewport().set_input_as_handled()
+
+
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_M and (open or not GameState.ui_open):

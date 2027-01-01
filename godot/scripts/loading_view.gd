@@ -16,7 +16,7 @@ const TIPS := [
 	"Halvard pays 25% more in person.",
 	"The polar bear wants a fish.",
 	"A \"!\" means someone needs help.",
-	"Light the bonfire to warm up.",
+	"Every guest you feed makes the cabin better known.",
 	"Porch snow stays until you shovel.",
 	"Wolves only call in the small hours.",
 	"Crouch to get close to chickadees.",

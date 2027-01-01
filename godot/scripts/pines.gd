@@ -226,9 +226,25 @@ const CELL := 40.0
 const FADE := 30.0
 
 
+enum Mini {PINE, BIRCH, MAPLE}
+
+## Leaves on `parent` where these trees stand: x, z, how tall, and a Mini. The car's minimap shows these very trees (minimap_world.gd), so whatever
+## plants a tree without `plant` must tell it too.
+static func tell(parent: Node, xfs: Array, mesh: Mesh, kind := Mini.PINE) -> void:
+	var stand: PackedVector4Array = parent.get_meta("trees", PackedVector4Array())
+	var tall := mesh.get_aabb().end.y
+	for xf: Transform3D in xfs:
+		stand.append(Vector4(xf.origin.x, xf.origin.z, tall * xf.basis.y.length(), kind))
+	parent.set_meta("trees", stand)
+	parent.add_to_group("planted")
+
+
 static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0, lod_of: Callable = Callable()) -> void:
 	spots = vary(spots)
 	var src := TREES.instantiate()
+	for kind in spots:
+		if not spots[kind].is_empty():
+			tell(parent, spots[kind], look(_kind_name(kind), _kind_mesh(src, kind)))
 	var cells := {}   ## Vector2i -> {kind: [xf]}
 	for kind in spots:
 		for xf in spots[kind]:   # a kind with no spots adds nothing

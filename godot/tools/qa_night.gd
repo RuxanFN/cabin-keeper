@@ -255,7 +255,7 @@ func _on_used(_p: Node3D, path: String) -> void:
 
 ## What a keeper does first: a guest at the door, then serving what is in hand, cooking, the fire; idle things last.
 ## Each recent press of the same prompt costs it, so every prompt still gets its turn. First match wins.
-const WANT := [["E: let ", 100], ["E: open the inn", 100], ["E: give", 95], ["E: give quilt", 90], ["E: pour", 85],
+const WANT := [["E: let ", 100], ["E: open the cabin", 100], ["E: give", 95], ["E: give quilt", 90], ["E: pour", 85],
 	["E: stir", 80], ["E: take out the cookies", 80], ["E: add to pot", 70], ["E: add log", 70], ["E: add ", 55],
 	["E: heat kettle", 50], ["E: make dough", 45], ["E: take quilt", 45], ["E: take log", 40], ["E: light", 40], ["E: stack", 35],
 	["E: unpack", 30], ["E: talk to", 25], ["E: take", 20], ["E: pick up", 20], ["E: sleep", 15]]

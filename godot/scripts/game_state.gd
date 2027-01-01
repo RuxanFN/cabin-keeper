@@ -16,11 +16,12 @@ var MIGRATIONS: Array[Callable] = [
 			s.icePick = "back"
 			if s.get("learned") is Dictionary:
 				s.learned.ice = true,
+	func(s: Dictionary): s.rank = Rank.of(Rank.fed(s)),   # 5: the cabin came to have a name and a yard to earn; whoever has fed guests has theirs
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
-	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "full": false, "res": Vector2i.ZERO, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true,   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, fullscreen and the resolution (Quality.window; zero until one is picked), gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
-	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "full": false, "res": Vector2i.ZERO, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true, "car_keys": false,   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, fullscreen and the resolution (Quality.window; zero until one is picked), gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
+	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_up": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
 const SLOTS := 3
 const CHEATS := "res://scripts/cheats.gd"
 const TITLE_SCENE := "res://scenes/title.tscn"
@@ -79,14 +80,14 @@ func fresh_game() -> Dictionary:
 	return {
 		"keepsakes": [], "journal": {}, "regulars": [], "pantry": Pantry.FULL.duplicate(), "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
 		"catName": "Biscuit", "ended": false, "served": 0, "petted": 0, "keys": 0, "coins": 0, "up": {}, "recipe": "soup",
-		"earned": 0, "guestsServed": 0, "starSum": 0, "ratings": 0,
+		"earned": 0, "guestsServed": 0, "rank": 0, "starSum": 0, "ratings": 0,
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
 		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",
 		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "ice": 0, "icePick": "", "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
-		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,
+		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "route": {}, "sale": null, "snow": null,
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves

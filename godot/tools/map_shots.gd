@@ -78,9 +78,8 @@ func _go() -> void:
 	Engine.time_scale = 1.0
 	await get_tree().create_timer(0.5).timeout
 	await _snap("map_porch")
-	var A := m.anchors()
-	for at in [["lookout", w.road.to_global(w.road.lane_path[0])], ["town", w.road.global_transform * w.road.town_at * Vector3(64, 0, -21)]]:
-		m.pin_uv = TouristMap.place(at[1], A)
+	for at in [["lookout", w.road.lane_path[0]], ["town", w.road.town_at * Vector3(64, 0, -21)]]:
+		m.pin_uv = TouristMap.place(Vector2(at[1].x, at[1].z))
 		await get_tree().create_timer(0.2).timeout
 		await _snap("map_pin_" + at[0])
 	var p := get_tree().get_first_node_in_group("player") as Node3D

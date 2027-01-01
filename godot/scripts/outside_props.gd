@@ -4,6 +4,7 @@ extends Node3D
 ## (build_clay_outside.py). The porch rocker, boot mat,
 ## porch icicles and wind chimes, planters by the door, the arch over the gate, the bench, armchairs and light poles round the fire, the swing, the little pine and the lanterns down the path; past the
 ## fence boulders, shrubs, dry grass tufts and fallen branches. Spots are the 1.0 ones; `half` is the collider half size (0: out past the fence, nothing to bump).
+## What the cabin's name has earned (Rank) is registered with `_own`, by the rank in `_rank` while it is put out; the rest is always there.
 ## Add under the Inn node. The chimes swing in `Snowfall.wind` (Swing) and ring.
 
 const LIBS := [preload("res://assets/models/clay_porch.glb"), preload("res://assets/models/clay_stones.glb"), preload("res://assets/models/clay_garden.glb"), preload("res://assets/models/clay_nook.glb")]
@@ -19,6 +20,8 @@ const SEATS := [[Vector3(-2.35, 0, 9.5), Vector3(0.45, 0, -1), 1.22], [Vector3(4
 	[Vector3(4.72, 0, -7.38), Vector3(1.18, 0, 1.48), 1.08], [Vector3(7.5, 0, -5.7), Vector3(-1, 0, -0.1), 1.17]]
 ## the warm light the strings throw on the snow, on the mains like them: [where, reach, strength]
 const GLOWS := [[Vector3(6.0, 2.0, -5.9), 7.0, 3.6], [Vector3(2.46, 2.3, 8.2), 6.0, 2.2], [Vector3(-4.6, 1.2, 10.4), 4.5, 1.3], [Vector3(6.2, 1.2, 10.4), 4.5, 1.3]]
+const GLOW_RANKS := [6, 1, 5, 5]
+const SEAT_RANKS := [4, 6, 6, 6]
 ## [prop, x, z, turn, scale, collider half-size]
 const SPOTS := [
 	# inside the fence, few things and each with a reason (Kevin, 2026-12-29: "more cozy and cute ... less cluttered"); no filler
@@ -44,26 +47,35 @@ var _sitter: KeeperBody         ## and their own body there
 var _knee := 0.0                ## how far its knees are bent, at rest
 var _eye := Vector3.ZERO        ## where their eyes are, in the seat's space
 var _ring := 8.0   ## s of a 1 m/s wind till the chimes sound again
+var _rank := 0     ## what is put out now is earned at this rank (Rank.own); 0: always there
 var placed := {}   ## every prop by name for the check
 
 
 func _ready() -> void:
 	name = "OutsideProps"
+	_rank = 2
 	rocker = put("Prop_rocker", -.85, 4.15, .1, 1.0, .07)
 	_box(-1.2, -.5, 3.85, 4.5)   # the rocker is a seat the porch seats use (port PR for sitting); for now it blocks
+	_rank = 0
 	add_child(IcicleDrips.new())   # slow drips off the icicles by the chimney and over the lit windows
 	put("Prop_bootmat", 2.0, 3.55, 0.0, 1.0, .07)
+	_rank = 2
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
 	Swing.hang(chimes, {"length": 0.3, "damp": 0.7, "air": 0.22, "most": 0.35, "free": 0.4})
 	for i in 5:   # and every tube on its own cord, so they knock about
 		Swing.hang(chimes.get_node("Chime%d" % i), {"length": 0.16 + i * 0.012, "damp": 0.5, "air": 0.3, "most": 0.3})
+	_rank = 6
 	put("Prop_doghouse", 6.3, 0.6, -0.35)   # 2.0 only: a doghouse by the east wall, its door turned toward the front yard
 	_box(5.8, 6.8, 0.1, 1.1)
+	_rank = 1
 	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
+	_rank = 5
 	_arch()
+	_rank = 2
 	for x in [1.1, 3.6]:   # a planter each side of the door, on the porch
 		put("Prop_planter", x, 3.48, x, 0.92, .07)
 		_box(x - .22, x + .22, 3.26, 3.7)
+	_rank = 6
 	_box(7.27, 7.95, -6.6, -5.2)   # the bench
 	for g in GLOWS:
 		var o := OmniLight3D.new()
@@ -73,9 +85,13 @@ func _ready() -> void:
 		o.position = g[0]
 		Hands.lamp_light(o)
 		add_child(o)
+		Rank.own(o, GLOW_RANKS[glows.size()])
 		glows.append(o)
+	_rank = 4
 	_swing_seat()
+	_rank = 0
 	_fir()
+	_rank = 1
 	for p: Vector2 in LANTERNS:
 		var post := put("Prop_pathlantern", p.x, p.y, 0.0 if p.x < 2.46 else PI)   # the crook reaches over the path's edge
 		_lantern(post.find_child("PathLantern", true, false), 0.8, 4.2, 1.3)
@@ -84,15 +100,18 @@ func _ready() -> void:
 		u.position = s[0] + Vector3(0, 0.45, 0)
 		u.radius = 1.7
 		u.pick_radius = 0.55
-		u.label = func(): return "E: get up" if _sitting() else "E: sit down"
+		u.label = func(): return "" if not u.visible else "E: get up" if _sitting() else "E: sit down"
 		u.used.connect(_sit.bind(s))
 		add_child(u)
+		Rank.own(u, SEAT_RANKS[SEATS.find(s)])
 	for s in SPOTS:
 		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:
 			continue   # 2.0 only: the wagon's bay at the front
+		_rank = 6 if s[0] in ["Prop_bench", "Prop_lightpole", "Prop_patio", "Prop_firechair", "Prop_sidetable"] else 0
 		put(s[0], s[1], s[2], s[3], s[4])
 		if s[5] > 0:
 			_box(s[1] - s[5], s[1] + s[5], s[2] - s[5], s[2] + s[5])
+	_rank = 0
 	for s in TUFTS:
 		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
 
@@ -225,6 +244,7 @@ func put(prop: String, x: float, z: float, ry := 0.0, sc := 1.0, y := 0.0) -> No
 		return null
 	n.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * sc), Vector3(x, y, z))
 	add_child(n)
+	Rank.own(n, _rank)
 	placed[prop + "@%.2f,%.2f" % [x, z]] = n
 	if y == 0.0:
 		settle(n)
@@ -240,6 +260,7 @@ func _box(x0: float, x1: float, z0: float, z1: float) -> void:
 	b.add_child(c)
 	b.position = Vector3((x0 + x1) / 2, 0.6, (z0 + z1) / 2)
 	add_child(b)
+	Rank.own(b, _rank)
 
 
 ## The yard is Blender terrain (inn_yard.glb) a few cm under y 0, where 1.0's snow blanket rose a few cm over it, so a prop
@@ -265,7 +286,7 @@ func _process(dt: float) -> void:
 	var on := NightSky.I2E * (WakeState.power() if NightEvents.power_on() else 0.0)
 	for i in glows.size():
 		glows[i].light_energy = GLOWS[i][2] * on
-	if chimes:
+	if chimes and chimes.visible:
 		var w := Snowfall.wind.length()
 		_ring -= dt * w   # the harder it blows, the sooner they ring again
 		if _ring <= 0.0:

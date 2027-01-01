@@ -120,7 +120,7 @@ static func jobs() -> Array:
 	var ch: Dictionary = n.get("chores", {})
 	var job := func(key: String, text: String, done: bool) -> void:
 		L.append({"key": key, "text": text, "kind": "task", "state": "done" if done else "todo"})
-	job.call("open", "Open the inn", bool(n.get("open", false)))
+	job.call("open", "Open the cabin", bool(n.get("open", false)))
 	job.call("fire", "Keep the fire going", bool(ch.get("fire", false)))
 	job.call("door", "Let a guest in", bool(ch.get("door", false)))
 	job.call("soup", "Cook something hot", bool(ch.get("soup", false)))

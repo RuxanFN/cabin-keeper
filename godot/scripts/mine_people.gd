@@ -10,7 +10,7 @@ const FOLK := {
 	"beryl": {"name": "Beryl Ashdown", "role": "The gem trader", "tripo": "gemtrader", "say": [
 		"Rough stones sell, dear, but a good cut doubles them. The bench is right outside.",
 		"I came for one season. That was nineteen winters ago. The hollow keeps you.",
-		"Three cut gems and I'll set you a lamp for that inn of yours. It never needs oil."]},
+		"Three cut gems and I'll set you a lamp for that cabin of yours. It never needs oil."]},
 	"corin": {"name": "Corin Slate", "role": "Yard hand", "tripo": "mineryard", "say": [
 		"Picks are on the rack. Bring it back, that's all we ask.",
 		"See the big prints by the rocks? Tread soft over there. Somebody's sleeping.",

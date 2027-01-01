@@ -12,6 +12,7 @@ extends Node
 var dir := ""
 const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.py)
 	"entrance": [Vector3(-27, 2.0, 1.6), Vector3(10, 1.5, -6)],
+	"arc_wood": [Vector3(-22.0, 1.7, 1.5), Vector3(-36.0, 1.5, -12.0)],     # the firs where it stood until 2027
 	"cafe": [Vector3(-11, 1.7, -1.5), Vector3(-5, 2.6, -10)],
 	"maple": [Vector3(5.5, 1.8, -12), Vector3(2, 2.2, -30)],
 	"bridge": [Vector3(22, 2.2, 5), Vector3(40, 1.0, -4)],

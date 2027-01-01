@@ -50,7 +50,7 @@ func _ready() -> void:
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
 	_vp.msaa_3d = get_viewport().msaa_3d
-	_vp.scaling_3d_scale = Quality.scale()
+	_vp.scaling_3d_scale = Quality.own_scale()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
 	var e := Environment.new()
