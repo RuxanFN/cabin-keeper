@@ -1489,13 +1489,18 @@ Two places off the road outside town, on the land `data/map_sites.json` keeps fo
   Its way through town is `taxi` in `data/town_lanes.json`; `_lay` adds the mountain road, the lane and the first lay-by slot (`GuestCar.way_in`), then the way back out and home.
   The car is `npc_taxi.glb`, `taxi` in `npc_car_kinds.py` (`bare`: no inside of its own), its inside `clay_taxi_inside.glb` (`blender/build_taxi_inside.py`; the doors' linings hang on the doors); `npc_car_model.gd` never picks it at random.
   It is modelled on the old Checker cabs: four doors, two seats in front and two behind, and a rear axle 40 cm further back than the other cars'.
-  **There is no ride** (Christian, 2026-12-28): E opens the door, the view lifts to the sky and goes black (`taxi_view.gd`, `TaxiView`), and behind the black the taxi and the keeper are put on the lane, for
-  one shot of it pulling into the lay-by (`way_in`), where the keeper gets out.
+  **The way to the inn** (Christian, 2027-01-01; `taxi_view.gd`, `TaxiView`): E gets you in by its right back door, through your own eyes (`IN_AT` and `IN_LOOK`, keys in the car's space, with `CarClimb.door_at` for the
+  door and two arms of the keeper's for the handle and the armrest). It drives off, and then comes a film of about 15 s: each row of `SHOTS` puts the taxi down further along its way through town and drives it from there, with no
+  red lights and the other cars near it cleared away. A cut is a blink of dark. Esc skips it. Then the lay-by, where it pulls in and the keeper gets out.
+  It stands a little askew there (`ASKEW`), since it only stops, and goes away in a turn in three: back across the lane, a moment to change gear, and forward down it (`_lay_inn`).
   At the inn it stands until the keeper is `CLEAR` m off, and stops on its way out if they come nearer than `BESIDE`.
   **The driver** is their own person, `tools/tripo/sculpt_cabbie.py`, baked into the seat with `bake_riders.tscn -- cabbie`; nobody else in the game wears that body.
   The jazz station on the car radio and the jukebox, BLUE SPRUCE 91.9, was made for it: the six soundtrack tunes that swing the most (measured, not picked by ear); real jazz can go straight into its `tracks` in `car_radio.gd`.
+- **Steering** (`car_steer.gd`, `CarSteer`; Christian, 2027-01-01): every car turns its front wheels the way the keeper's does, with the same easing: the taxi, guests' cars, the town's and the mountain road's (the highway's go
+  straight). A car that drives itself has its rear axle roll only where it points, never sideways, and its front wheels at the angle that turn takes, backwards too. In town a point `TownTraffic.PULL` m ahead of the rear axle follows
+  the lane; into the lay-by the way laid is the rear axle's own (`GuestCar.way_in`, `CarSteer.swing`: wide to the left, then one bend), so it ends square in its slot. `CarSteer.stop_speed` is the soft end of every stop.
 - **Subtitles** (`subtitle.gd`): the speaker's name and the words, no box. `conversations.gd` uses it too, with the replies under it.
-- **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the taxi (`Taxi.check_ride`: black while it is moved, parked on the asphalt, on the ground, no jolt, waiting for the keeper to be clear, then home). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for the stand and the arrival.
+- **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the taxi (`Taxi.check_ride`: parked on the asphalt, the door, the taxi in every shot of the film, black while it is moved, on the ground, no jolt and no sliding sideways, its front wheels turning in and straight when it stands, waiting for the keeper to be clear, then home). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for a town car, the taxi's whole ride from inside and above, and a guest's car (`tools/taxi_shots.gd`).
 
 ### The old ski hill (2026-12-28)
 
