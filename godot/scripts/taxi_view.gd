@@ -23,8 +23,8 @@ const DIP := 0.16              ## s into the dark at a cut, as long in it, and a
 const SHOTS := [
 	{"s": 9.0, "secs": 3.0, "on": true, "eye": [Vector3(-3.1, 0.75, -3.6), Vector3(-3.4, 1.0, -4.6)], "look": [Vector3(0, 0.7, -0.6), Vector3(0, 0.7, -0.2)], "fov": 46.0},
 	{"s": 96.0, "secs": 2.8, "on": true, "eye": [Vector3(-4.4, 1.3, 4.6), Vector3(-4.2, 1.1, -1.4)], "look": [Vector3(0, 0.8, -1.5), Vector3(0, 0.8, -0.4)], "fov": 50.0},
-	{"s": 145.0, "secs": 3.8, "eye": [Vector3(67, 11, 13), Vector3(63, 9.5, 9)], "look": [Vector3(75, 1.5, -18), Vector3(62, 1, -13)], "fov": 50.0},
-	{"s": 192.0, "secs": 2.8, "eye": [Vector3(37.5, 1.8, -17), Vector3(36.5, 1.7, -16)], "look": [Vector3(42, 0.8, -4), Vector3(33, 0.8, -3)], "fov": 48.0},
+	{"s": 145.0, "secs": 3.8, "eye": [Vector3(84, 15, 24), Vector3(80, 14, 20)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},
+	{"s": 192.0, "secs": 2.8, "eye": [Vector3(37.0, 4.2, -14), Vector3(36.2, 4.0, -13)], "look": [Vector3(43, 1.0, -4), Vector3(31, 1.0, -3)], "fov": 42.0},
 	{"s": 218.0, "secs": 3.0, "eye": [Vector3(-8, 1.0, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
 const OPEN := 0.5              ## s out of the dark at the inn
@@ -87,6 +87,20 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- getting in
 
+## The arms outside the seat. taxi.gd has them made while the screen is still black: they take a frame of their own.
+func make_arms() -> void:
+	if not _arms.is_empty() or taxi.keeper.hands == null:
+		return
+	for left in [true, false]:
+		var a: Node3D = taxi.keeper.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": CarCockpit.ARM_K, "r": CarCockpit.RIM_T}, left)
+		if a == null:
+			return
+		add_child(a)
+		FpArm.make(a)
+		a.visible = false
+		_arms.append(a)
+
+
 func start() -> void:
 	var own: Camera3D = taxi.keeper.cam
 	var n: Node3D = taxi.car.node
@@ -104,15 +118,7 @@ func start() -> void:
 		_at.append([float(k[0]) + _shift, k[1]])
 	for k in IN_LOOK:
 		_look.append([float(k[0]) + _shift, k[1]])
-	if _arms.is_empty() and taxi.keeper.hands:
-		for left in [true, false]:
-			var a: Node3D = taxi.keeper.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": CarCockpit.ARM_K, "r": CarCockpit.RIM_T}, left)
-			if a == null:
-				break
-			add_child(a)
-			FpArm.make(a)
-			a.visible = false
-			_arms.append(a)
+	make_arms()
 	taxi.keeper.hands.set_shown(false, true)
 	taxi.keeper.body.own_eyes(true)
 	cam.fov = own.fov

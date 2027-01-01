@@ -54,6 +54,9 @@ func _ready() -> void:
 		p.look_at(Vector3(n.global_position.x, p.global_position.y, n.global_position.z))
 		p.cam.rotation.x = -0.15
 		await get_tree().create_timer(1.0).timeout
+		if _perf:   # what the place itself costs, to compare with
+			var t0 := Time.get_ticks_msec()
+			await _time("standing there", func(): return Time.get_ticks_msec() - t0 < 4000)
 		x.use.interact(p)
 		if OS.get_environment("TAXI_SKIP") != "":
 			while x.view.shown != "shot" or x.view.shot < 1:
@@ -87,7 +90,7 @@ func _wants(k: String) -> bool:
 func _town_car() -> void:
 	var t: TownTraffic = get_tree().get_nodes_in_group("road_traffic").filter(func(q): return q is TownTraffic and not q is Taxi)[0]
 	var c := t.send("square")
-	c.s += 128.0
+	c.s += 196.0
 	c.stop = 9
 	c.fade = 1.0
 	t._place(c)
@@ -146,14 +149,18 @@ func _save(n: String, top: bool, eye := false) -> void:
 
 func _time(n: String, on: Callable) -> void:
 	var ms := []
-	var was := Time.get_ticks_usec()
+	var late := []
+	var start := Time.get_ticks_usec()
+	var was := start
 	while on.call():
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		ms.append((now - was) / 1000.0)
+		if ms[-1] > 25.0:
+			late.append("%.1f s: %.0f" % [(now - start) / 1000000.0, ms[-1]])
 		was = now
 	if ms.size() > 1:
 		var slow := ms.filter(func(q): return q > 25.0)
 		var sum: float = ms.reduce(func(a, b): return a + b)
 		ms.sort()
-		print("taxi perf: %s: %d frames, %.0f fps, median %.1f ms, 99th %.1f, worst %.1f, %d over 25 ms" % [n, ms.size(), 1000.0 * ms.size() / sum, ms[ms.size() / 2], ms[int(ms.size() * 0.99)], ms[-1], slow.size()])
+		print("taxi perf: %s: %d frames, %.0f fps, median %.1f ms, 99th %.1f, worst %.1f, %d over 25 ms" % [n, ms.size(), 1000.0 * ms.size() / sum, ms[ms.size() / 2], ms[int(ms.size() * 0.99)], ms[-1], slow.size()], ", ".join(late.slice(0, 12)))

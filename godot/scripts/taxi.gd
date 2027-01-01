@@ -134,6 +134,7 @@ func _ready() -> void:
 	root.add_child(sub)
 	view = TaxiView.new(self)
 	add_child(view)
+	view.make_arms()
 
 
 ## Its inside, the doors' linings on the doors.
@@ -295,8 +296,8 @@ func _go(to: String) -> void:
 			view.open()
 		"drop":
 			_say(BYE)
-		"back":
-			_start("back")
+		"back":   # from just where it stands
+			_start("back", SPARE - (car.node.position - at(ways.back, SPARE)).dot((at(ways.back, SPARE) - at(ways.back, SPARE + 1.0)).normalized()))
 		"home":   # from just where it stands
 			var w: Dictionary = ways.home
 			var rear: Vector3 = car.node.transform * Vector3(0, 0, car.rear)
@@ -582,7 +583,10 @@ func check_ride() -> String:
 		step(1.0 / 60.0)
 		left = maxf(left, car.steer.wheel)
 		right = minf(right, car.steer.wheel)
-		if state in ["back", "home"] and CarSteer.slid(was, car.node.global_transform, car.rear):
+		if state in ["back", "home"] and car.v == 0.0:
+			if was.origin.distance_to(car.node.global_position) > 0.03:
+				return "standing, it jumps %.3f m onto its way %s" % [was.origin.distance_to(car.node.global_position), state]
+		elif state in ["back", "home"] and CarSteer.slid(was, car.node.global_transform, car.rear):
 			return "on its way %s (from %s) it slides sideways at %s" % [state, on, road.to_local(car.node.global_position)]
 		var under := _ground(car.node.position)
 		if under and absf(to_local(under.position).y - car.node.position.y) > 0.3:
