@@ -31,9 +31,11 @@ func run(p: CharacterBody3D, v: FishingVillage) -> void:
 		l.visible = false
 	_put(v.stand, v.stand + v.harbour.basis.z * 6.0, -0.5)
 	await _snap("p_pier", 6.0)
-	v.pond.fishing.press_or_cast()
-	await _snap("p_cast", 1.6)
-	v.pond.fishing.stop()
+	var fs: Node = load("res://tools/fight_shots.gd").new()
+	fs.dir = dir
+	v.pond.add_child(fs)
+	await fs.strips(v.pond.fishing, "lake")
+	p.hands.line.take()
 	_put(v.steps[0], v.boat.position, -0.45)
 	await _snap("p_board", 1.5)
 	v.boat.board(p)

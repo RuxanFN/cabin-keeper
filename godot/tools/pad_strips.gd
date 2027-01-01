@@ -2,7 +2,7 @@ extends SceneTree
 ## Frame strips of the repainted pads (CozyPad): runs each pad at 60 fps through a short scripted moment (a hit, a new star,
 ## a pour, a plop) and saves every few frames side by side, 2x, as screenshots/pads/strip_<pad>.png. Pixels only (what
 ## `present` adds on screen, the pop and hit-stop, is not in it). Runs headless:
-## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough deco oven season chop]
+## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir pour drop dough deco oven season chop]
 
 const OUT := "res://screenshots/pads/"
 const DT := 1.0 / 60.0
@@ -12,7 +12,7 @@ const COLS := 6
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var want := OS.get_cmdline_user_args()
-	for k in ["stir", "fish", "pour", "drop", "dough", "deco", "oven", "season", "chop"]:
+	for k in ["stir", "pour", "drop", "dough", "deco", "oven", "season", "chop"]:
 		if want.is_empty() or k in want:
 			call("_" + k)
 	quit()
@@ -66,20 +66,6 @@ func _season() -> void:
 			pad.burst(CozySeason.drop_x(S.fall.v), CozyStir.CY + 4, "good")
 			S.fall = null
 		pad.draw_season(DT, S, Color("c9792e"), 0 if i < 45 else 1, 0.4 + t * 0.4, 3.0 + t, ["potato", "carrot", "onion"]))
-
-
-func _fish() -> void:
-	var pad := CozyFish.new()
-	var F := {"fx": 50.0, "fy": 36.0, "cx": 46.0, "cy": 40.0, "vx": 1.0, "run": 0.0, "tension": 0.5, "prog": 0.3, "fish": "trout"}
-	_strip("fish", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
-		F.fx = 50.0 + sin(t * 2.0) * 14.0
-		F.vx = 1.0 if cos(t * 2.0) > 0.0 else -1.0
-		F.run = 0.5 if i > 40 else 0.0
-		F.tension = 0.5 + (0.45 if i > 50 else 0.0)
-		F.prog = 0.3 + t * 0.2
-		if i == 30:
-			pad.burst(104, 74, "perfect")
-		pad.draw(DT, F, Vector2(0.22, 0.76), 2.0 + t))
 
 
 func _pour() -> void:   # a perfect pour, then one that goes over the rim

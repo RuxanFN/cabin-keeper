@@ -54,15 +54,6 @@ func _run() -> void:
 			st.burst(140, 80, "perfect")
 		st.draw(0.15, S, Vector2(0.5, 1.55), i == 1, Color(D[1]), 2, 3.0 + i, D[2])
 		await shot("stir_" + D[0])
-	var fp := CozyFish.new()
-	pad = fp
-	var kinds := ["perch", "trout", "grayling", "pike", "golden", "sturgeon", "burbot", "char", "smelt", "whitefish"]
-	for i in kinds.size():
-		var F := {"fx": 50.0 + (i % 3) * 8.0, "fy": 36.0 + (i % 2) * 6.0, "cx": 46.0 + i, "cy": 40.0, "vx": 1.0 if i % 2 else -1.0,
-			"run": 0.5 if i == 4 else 0.0, "tension": [0.5, 0.9, 0.3][i % 3], "prog": i / 10.0, "fish": kinds[i]}
-		old.open("x")
-		fp.draw(0.2, F, Vector2(0.22, 0.76), 2.0 + i)
-		await shot("fish_" + kinds[i])
 	var ax := CozyAxe.new()
 	pad = ax
 	var T0 := {"a": -0.13, "x": 56 + cos(-0.13) * 5, "y": 40 + sin(-0.13) * 5 * 0.85, "knot": null}

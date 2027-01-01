@@ -1,7 +1,7 @@
 extends Node
 ## `--check` for port PR 16: build the pond under the inn (the town scene has none), take Ada's rod from the rack, cast from the
-## dock with E, set the hook on the bite and reel a fish in with an autopilot cursor (it lands in the pail, the collection and
-## the bucket model), watch a cursor left in the corner snap the line, land a "find" instead of a fish, sell and take from the
+## dock with E, set the hook on the bite and reel a fish in with an autopilot (it lands in the pail, the collection and
+## the bucket model), watch a rod held far off the fish snap the line, land a "find" instead of a fish, sell and take from the
 ## pail, put a fish in the cooking basket from the bucket, and light the brazier with a log so it warms the keeper.
 ## Called by main.gd after the guests check; run() returns "" or why it failed.
 
@@ -176,15 +176,20 @@ func _run() -> String:
 	if not _f.on or _f.phase != "cast":
 		return "E at the water did not cast (on %s, phase '%s')" % [_f.on, _f.phase]
 	var rod: RodAnim = _player.hands.rod
-	var seen := {"back": -1.0, "whip": 0.0}
+	var seen := {"back": -1.0, "whip": 0.0, "slant": 0.0, "off": 0.0}
 	var landed_cast := await _until(func():
 		seen.back = maxf(seen.back, rod.pivot.rotation.x)
 		seen.whip = maxf(seen.whip, absf(rod.bend))
+		seen.slant = maxf(seen.slant, _player.hands.rod_slant())
+		if _f.t > 0.3 or _f.phase == "wait":
+			seen.off = maxf(seen.off, 1.0 if not rod.hand.visible else (rod.hand.global_transform * MatchStrike.PINCH).distance_to(rod.knob.global_position))
 		return _f.phase == "wait", 3.0)
 	if not landed_cast:
 		return "the cast never landed (phase '%s')" % _f.phase
 	if seen.back < 0.4 or seen.whip < 0.1:
 		return "the cast did not go back over the shoulder and whip the rod (back %.2f, bend %.2f)" % [seen.back, seen.whip]
+	if seen.slant > 0.6 or seen.off > 0.02:
+		return "the hands did not stay on the rod through the cast: it leans %.2f rad out of the right fist, the left is %.2f m off the crank" % [seen.slant, seen.off]
 	await _frames(40)
 	var dip: float = (_player.hands.find_child("rpivot", true, false) as Node3D).rotation.x
 	if dip > -0.3:   # another water's Fishing posing it too left the line hanging in the air, off the tip
@@ -197,10 +202,13 @@ func _run() -> String:
 		wound.turns += wrapf(rod.spin.rotation.x - wound.was, -PI, PI)
 		wound.was = rod.spin.rotation.x
 		wound.hand = wound.hand or rod.hand.visible
+		wound["shadow"] = wound.get("shadow", false) or _f.fight._quad.visible and _f.fight.hint._c.visible
 		return not landed.is_empty(), 40.0):
 		return "the autopilot reel never landed the fish (phase '%s', prog %.2f, tension %.2f)" % [_f.phase, _f.prog, _f.tension]
 	if wound.turns < TAU or not wound.hand:
 		return "winding in: the reel turned %.1f rad, the left hand on it %s" % [wound.turns, wound.hand]
+	if not wound.get("shadow", false) or _f.fight._quad.visible or _f.fight.hint._c.visible:
+		return "the fish's shadow and the line's bar did not show in the fight, or stayed after it"
 	if int(Sfx.played.get("hold_reel", 0)) < 1 or int(Sfx.played.get("fish_splash", 0)) < 1:
 		return "the reel did not click or the catch did not splash"
 	var k: String = landed[0]
@@ -216,7 +224,7 @@ func _run() -> String:
 	if _f.on or not _p.bucket.visible or _p.bucket_in._fish.size() != 1:
 		return "after the catch: fishing on %s, bucket shown %s, fish in it %d" % [_f.on, _p.bucket.visible, _p.bucket_in._fish.size()]
 	print("pond check: caught %s with the autopilot reel" % k)
-	# a cursor left in the corner while you hold the reel: the line snaps and nothing is caught
+	# the rod held far to one side while you wind: the line snaps and nothing is caught
 	_f.autopilot = false
 	_f.force_reel = 1
 	o = _offer(dock)
@@ -228,11 +236,10 @@ func _run() -> String:
 	_f.failed.connect(func(w): fails.append(w))
 	_f.press()
 	_f.cx = 6.0
-	_f.cy = 74.0
 	if _f.phase != "reel":
 		return "pressing E on the bite did not start the reel (phase '%s')" % _f.phase
 	if not await _until(func(): return not fails.is_empty(), 6.0) or fails[0] != "snap" or Pond.bag().size() != 1:
-		return "a cursor far from the fish did not snap the line (%s, bag %s)" % [fails, Pond.bag()]
+		return "a rod far off the fish did not snap the line (%s, bag %s)" % [fails, Pond.bag()]
 	_f.force_reel = -1
 	# pressing E early on a nibble only scares it off
 	o = _offer(dock)
