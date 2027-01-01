@@ -1028,6 +1028,7 @@ func _cut_shots(dir: String, list: String) -> void:
 	p.global_position = to_global(Vector3(0.38, 0.1, -1.0))   # and into the pot with it: two strokes, near side and far
 	to = to_global(POT_AT) - p.global_position
 	p.rotation.y = atan2(-to.x, -to.z)
+	GameState.g.wake["fire"] = true   # lit, as it is when you cook
 	prep.grab()
 	for f in 16 * 12:
 		n["fire"] = 80.0

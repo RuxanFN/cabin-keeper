@@ -10,6 +10,7 @@ var _next := 0
 
 func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
+	GameState.g.wake["fire"] = true   # as if you had lit it: until then the first night keeps it out
 	_fill()
 
 

@@ -300,6 +300,10 @@ func drop(kind: String, at: Vector3, v: Vector3, of := {}) -> void:
 		q.node.mesh = of.mesh
 		q.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(q.node)
+		for i in range(1, of.mesh.get_surface_count()):   # its cut faces take on the broth, as the small pieces do
+			var wet: ShaderMaterial = of.mesh.surface_get_material(i).duplicate()
+			wet.set_shader_parameter("broth", Color(Recipes.color(GameState.n.get("veg")), 0.45))
+			q.node.set_surface_override_material(i, wet)
 		q.r = of.r
 		q.mid = of.mid
 		q.turn = of.turn

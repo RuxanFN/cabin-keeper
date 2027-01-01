@@ -6,6 +6,7 @@ uniform int kind = 0;   // as in CutBoard.FOOD: 0 carrot, 1 potato, 2 onion, 3 t
 uniform vec3 flesh : source_color = vec3(1.0, 0.62, 0.31);
 uniform vec3 heart : source_color = vec3(1.0, 0.85, 0.63);
 uniform vec3 skin : source_color = vec3(0.72, 0.28, 0.10);
+uniform vec4 broth : source_color = vec4(0.0);   // in the pot: what stains it, and how much (soup_pot.gd)
 varying vec3 cp;
 
 void vertex() {
@@ -148,7 +149,7 @@ void fragment() {
 	clay_detail(cp, own, col, length(VERTEX), 0.9);
 	vec3 round_ = (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, q.y, q.x, 0.0)).xyz;   // softly rounded over toward the skin
 	NORMAL = normalize(n + (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * (own - was), 0.0)).xyz + normalize(round_ + vec3(1e-6)) * 0.5 * smoothstep(0.90, 1.0, r));
-	ALBEDO = col;
+	ALBEDO = mix(col, col * broth.rgb * 1.5, broth.a);
 	ROUGHNESS = mix(0.55, 0.32, wet);   // freshly cut
 	SPECULAR = 0.45;
 }
