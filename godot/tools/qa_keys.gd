@@ -1,7 +1,8 @@
 extends "res://tools/qa_pick.gd"
 ## Dev helper: `QA_OUT=<existing dir> godot_console --path godot --audio-driver Dummy -- --inn --qa-keys` does every job you hold a button
 ## for with real key and mouse events, once by E and once by left click, prints `KEYS ok / FAIL` and saves each prompt's picture.
-## It needs a window (the headless build has no captured mouse). `QA_ONLY=stir,frost` runs only those.
+## It needs a window (the headless build has no captured mouse). `QA_ONLY=stir,frost` runs only those. Each prompt is saved three times:
+## p_<job> on the keyboard, _pad with a controller in hand, _r with use moved to R.
 var fails := 0
 
 
@@ -39,6 +40,19 @@ func _snap(n: String) -> void:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("QA_OUT").path_join(n + ".png"))
 
 
+func _caps(n: String) -> void:
+	await _snap("p_" + n)
+	Keys._use(true)
+	await _w(0.15)
+	await _snap("p_%s_pad" % n)
+	Keys._use(false)
+	Keys.bind(KEY_E, KEY_R)
+	await _w(0.15)
+	await _snap("p_%s_r" % n)
+	Keys.reset_binds()
+	await _w(0.1)
+
+
 func _t(name: String, u: Node, set_up: Callable, on: Callable, secs := 0.4, off := Callable()) -> void:
 	if OS.get_environment("QA_ONLY") != "" and not name in OS.get_environment("QA_ONLY").split(","):
 		return
@@ -48,7 +62,7 @@ func _t(name: String, u: Node, set_up: Callable, on: Callable, secs := 0.4, off 
 		var aim: String = await _try(u) if u is Usable else "ok"
 		await _w(0.2)
 		if by == "E":
-			await _snap("p_" + name)
+			await _caps(name)
 		_press(by, true)
 		await _w(secs)
 		var began: bool = on.call()
@@ -128,6 +142,48 @@ func go() -> void:
 		n["sel"] = "axe"
 		n["handsFree"] = false, func(): return not chop._raise.is_empty(), 0.6, func(): return chop._raise.is_empty())
 	await _w(2.0)
+	var fell = _find(root, func(c): return c is Felling)
+	var pine: Dictionary = fell._trees.filter(func(T): return T.get("state", "") == "up")[0]
+	await _t("fell", pine.use, func():
+		n["sel"] = "axe"
+		n["handsFree"] = false, func(): return not fell._wind.is_empty(), 0.5, func(): return fell._wind.is_empty())
+	await _w(2.0)
+	var pond = _find(root, func(c): return c is Pond and not c is LakePond)
+	var lid = _find(pond, func(c): return c is PondIce)
+	g["icePick"] = "lent"
+	await _t("ice", lid.use, func():
+		await _w(1.5)
+		g["ice"] = 0
+		n["sel"] = "icepick"
+		n["handsFree"] = false, func(): return true, 0.1, func(): return lid._swing >= 0.0 or PondIce.hits() > 0)
+	await _w(1.5)
+	g["ice"] = PondIce.HITS
+	g["icePick"] = "back"
+	g["hasRod"] = true
+	await _t("cast", pond.fishing._use, func():
+		if pond.fishing.on:
+			pond.fishing.stop()
+			await _w(1.5), func(): return true, 0.1, func(): return pond.fishing.on)
+	pond.fishing.stop()
+	n["handsFree"] = true
+	await _t("sit", _find(root, func(c): return c is Usable and c.label.is_valid() and c.get_parent().get_script() == load("res://scripts/inn_use.gd")), func():
+		if player.seated:
+			player.stand(player.global_position)
+			await _w(1.0), func(): return true, 0.1, func(): return player.seated)
+	player.stand(player.global_position)
+	var mgr = get_tree().get_first_node_in_group("guests_mgr")
+	var who = mgr.guests[0]
+	who.state = "sitting"
+	who.visible = true
+	await _t("talk", _find(who, func(c): return c is Usable), func():
+		mgr.convo.end()
+		GameState.ui_open = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		await _w(0.5), func(): return true, 0.1, func(): return n.get("convoOn", false))
+	mgr.convo.end()
+	GameState.ui_open = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await _w(0.5)
 	var snow = get_tree().get_first_node_in_group("snow")
 	g["hasShovel"] = true
 	await _t("shovel", null, func():

@@ -200,7 +200,7 @@ func _cooking(x: NbInk, left: float, right: float) -> void:
 	for s in [["2", "Chop it."], ["3", "Into the pot. Stir circles."], ["4", "Season: click on gold."], ["5", "Ladle and serve."]]:
 		x.text(s[0], left, y, NbInk.FS.head, NbInk.PENCIL, true)
 		y = x.para(s[1], left + 52, y, right - left - 52, NbInk.FS.body, NbInk.INK) + 30
-	x.para("Press E. Hold it to pour.", left, 930, right - left, NbInk.FS.small, NbInk.PENCIL)
+	x.para(Keys.say("Left click. Hold it to pour."), left, 930, right - left, NbInk.FS.small, NbInk.PENCIL)
 
 
 func _have(i: String) -> bool:   ## nbHave: is this ingredient to hand right now

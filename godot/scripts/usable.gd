@@ -60,6 +60,17 @@ static func tool_held(tree: SceneTree) -> bool:
 	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or p != null and p.get("e_tool") == true and Input.is_action_pressed("interact")
 
 
+## What you do with a tool or your hands, by a prompt's first word: these show the left mouse button. So does every "Hold E:".
+const WORK := ["boil", "break", "cast", "chip", "chop", "cook", "crack", "cut", "dig", "grind", "ice", "knead", "make", "pour", "scrub", "stir", "throw"]
+
+## The key cap a prompt shows (Christian, 2027-01-01): the left button for work, the key for everything you interact with. Both always work;
+## `click` false is the driver's seat, where the left button does something else.
+static func cap(text: String, click := true) -> String:
+	var say := text.trim_prefix("Hold ")
+	var work := say != text or say.substr(3).get_slice(" ", 0).to_lower() in WORK
+	return "LMB" if click and work and say[0] == "E" else say[0]
+
+
 func interact(p: Node3D) -> void:
 	used.emit(p)
 

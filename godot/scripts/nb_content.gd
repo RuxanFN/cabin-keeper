@@ -202,7 +202,7 @@ static func need_info(g, k: String) -> Dictionary:
 			elif n.get("kettle") == "heating":
 				how = "Kettle heating (%d%%)" % floori(float(n.get("kheat", 0.0)) * 100.0)
 			else:
-				how = "Hold E to pour, stop at line"
+				how = Keys.say("Hold left click, stop at line")
 			return {"title": "Wants hot cocoa", "how": how}
 		"company":
 			return {"title": "Lonely", "how": "Stay close to them (%d%%)" % mini(100, floori(float(g.comp_t) / 12.0 * 100.0))}
