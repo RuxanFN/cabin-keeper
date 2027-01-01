@@ -115,6 +115,16 @@ func _pose(i: int, q: Quaternion, at: Vector3) -> void:
 	set_bone_pose_position(i, at)
 
 
+## How long arm `a` is drawn now, in metres: from the middle of its hand by the wrist and the elbow to the sleeve's end.
+static func long(a: Node3D) -> float:
+	var s := a.get_node(^"Joints") as FpArm
+	var at := [Vector3.ZERO, s.get_bone_global_pose(2).origin, s.get_bone_global_pose(4).origin, s.get_bone_global_pose(4) * Vector3(0, 0, END - ELBOW)]
+	var sum := 0.0
+	for i in 3:
+		sum += (at[i] as Vector3).distance_to(at[i + 1])
+	return sum * a.global_basis.z.length()
+
+
 ## The checks: a hand you see from its palm's side, as nobody holds their own.
 static func palm_up(a: Node3D) -> bool:
 	if a == null or not a.is_visible_in_tree() or a.global_basis.orthonormalized().y.y > -0.35:
