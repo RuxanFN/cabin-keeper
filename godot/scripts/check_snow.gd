@@ -91,10 +91,14 @@ func run(host: Node, player: Node3D) -> String:
 		return "ALL CLEAR did not pay out (snowClear %s, coins %d -> %d, path %.2f porch %.2f)" % [GameState.n.snowClear, coins, GameState.g.coins, ps.clear_area.path, ps.clear_area.porch]
 	var clean: float = ps.clear_area.path
 	var banked0 := bank_sum(ps)
+	var ticks := player.is_physics_processing()
+	player.set_physics_process(false)   # no floor in this yard: the keeper fell out of reach of the snow (Paced's and PorchSnow.FAR), and it stood still
+	player.global_position = far.to_global(Vector3(2.35, 0.1, 9.6))
 	var t0 := Time.get_ticks_msec()
 	while ps.slides == 0 and Time.get_ticks_msec() - t0 < 8000:
 		await get_tree().process_frame
 	await get_tree().create_timer(2.2).timeout
+	player.set_physics_process(ticks)
 	if ps.slides != 1 or not ps._clumps.is_empty():
 		return "ALL CLEAR let the porch roof's snow go %d times, %d still in the air" % [ps.slides, ps._clumps.size()]
 	ps.measure_clear()

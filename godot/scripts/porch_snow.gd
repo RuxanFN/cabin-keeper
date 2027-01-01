@@ -1023,25 +1023,28 @@ const EAVE := [-2.55, -0.75, 5.45, 2.50]   ## the porch roof's open edge, left o
 const SLOPE := 0.182                       ## m the porch roof drops for each one out
 const LOADS := 7
 
-## Powder that hangs in the air where the roof's snow comes down: a curtain off the eave, and a cloud where it lands.
+## The fine snow that comes down with the lumps: a sheet of loose grains off the eave, and a thin haze where it lands. Grains, not puffs: puffs were cotton wool.
 func _build_slide() -> void:
-	for a in [["_curtain", 110, 1.4, 0.2, 0.0], ["_cloud", 90, 2.4, 0.34, 0.4]]:
-		var p := Fx.powder(a[1], a[2], a[3], 0.3)
-		Fx.vapor_mat(p).set_shader_parameter("lumps", 0.3)   # fine as dust: thicker, it was cotton wool
-		p.explosiveness = a[4]
+	_curtain = Fx.crumbs(600, 1.0, 0.014, Fx.snow_crumb())
+	_cloud = Fx.powder(22, 2.4, 0.75, 0.1)   # big, faint and run together, so no one puff shows
+	Fx.vapor_mat(_cloud).set_shader_parameter("lumps", 0.1)
+	var mid := (EAVE[0] + EAVE[1]) / 2.0
+	for a in [[_curtain, Vector3(mid, EAVE[3], EAVE[2]), Vector3(0, -1, 0.3), 12.0, 0.1, 0.9, -4.5, 0.06, 0.25],
+			[_cloud, Vector3(mid, 0.3, EAVE[2] + 0.1), Vector3.UP, 80.0, 0.1, 0.5, -0.05, 0.2, 0.3]]:
+		var p: GPUParticles3D = a[0]
+		p.position = a[1]
+		p.explosiveness = a[8]
 		p.local_coords = false
-		p.position = Vector3((EAVE[0] + EAVE[1]) / 2.0, EAVE[3] if a[0] == "_curtain" else 0.15, EAVE[2] + 0.1)
 		p.visibility_aabb = AABB(Vector3(-2.5, -3, -1.5), Vector3(5, 5, 4))
 		var pm := p.process_material as ParticleProcessMaterial
 		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3((EAVE[1] - EAVE[0]) / 2.0 + 0.1, 0.05, 0.1)
-		pm.spread = 30.0 if a[0] == "_curtain" else 80.0
-		pm.direction = Vector3(0, -1, 0.35) if a[0] == "_curtain" else Vector3.UP
-		pm.initial_velocity_min = 0.5 if a[0] == "_curtain" else 0.3
-		pm.initial_velocity_max = 1.6 if a[0] == "_curtain" else 1.0
-		pm.gravity = Vector3(0, -1.6 if a[0] == "_curtain" else -0.15, 0)
+		pm.emission_box_extents = Vector3((EAVE[1] - EAVE[0]) / 2.0 + 0.05, a[7], 0.1)
+		pm.direction = a[2]
+		pm.spread = a[3]
+		pm.initial_velocity_min = a[4]
+		pm.initial_velocity_max = a[5]
+		pm.gravity = Vector3(0, a[6], 0)
 		add_child(p)
-		set(a[0], p)
 
 
 ## ALL CLEAR: the last snow on the porch roof lets go, slides over its edge and lands beside the path in soft powder. Biscuit goes to sit by the door, and the

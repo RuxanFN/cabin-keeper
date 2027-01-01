@@ -395,6 +395,9 @@ func _keys() -> void:
 		print("KEYS %s a stroke of the broom: %.2f of the dust to %.2f" % ["ok" if w.dirt_left() < dirt else "FAIL", dirt, w.dirt_left()])
 		w._clean_up()
 		w.do_for_you("shoveled")
+		GameState.g["hasShovel"] = true   # in from shovelling: with the broom still in hand a click sweeps
+		GameState.n["sel"] = "shovel"
+		GameState.n["handsFree"] = false
 		await idle()
 		await wait(1.5)
 		await _do("the money", Vector3(-2.2, 0.05, -1.5), shelf, func(): return Wake.did("envelope"))
