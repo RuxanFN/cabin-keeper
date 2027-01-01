@@ -762,8 +762,7 @@ func _car_film() -> void:
 		_rec = "" if "--window" in args else "car_%d_in_" % hour
 		car.interact(player)
 		await wait(0.1)
-		while car._blend:
-			await get_tree().process_frame
+		await _lengths(func(): return car.climb._outer + car.cockpit.arms, func(): return car.climb.t - car.climb._shift, func(): return not car._blend)
 		await wait(0.8)
 		_rec = ""
 		await wait(2.0)
@@ -788,8 +787,7 @@ func _car_film() -> void:
 		_n = 0
 		_rec = "car_%d_out_" % hour
 		car.get_out()
-		while car._blend:
-			await get_tree().process_frame
+		await _lengths(func(): return car.climb._outer + car.cockpit.arms, func(): return car.climb.t - car.climb._shift, func(): return not car._blend)
 		await wait(0.5)
 		_rec = ""
 		await wait(1.0)
@@ -811,41 +809,12 @@ func _bed_film() -> void:
 	_rec = "bed_"
 	a[0].end_night(true)
 	await wait(0.2)
-	while a[0].cine and a[0].cine.cut < 1:
-		await get_tree().process_frame
+	await _lengths(func(): return a[0].bed._arms if a[0].bed else [], func(): return a[0].bed.t - a[0].bed._shift if a[0].bed else -1.0, func(): return not a[0].cine or a[0].cine.cut >= 1)
 	await wait(0.8)
 	_rec = ""
 
 
-## Into bed, from where you stand to eyes shut, and how long each arm is drawn on the way.
-func _bed_film() -> void:
-	var nf: NightFlow = (await _night(5))[0]
-	await stand(Vector3(1.9, 0.05, 1.2), Vector3(3.35, 0.5, 0.55), 0.5)
-	_rec = "bed"
-	nf.sleep()
-	await get_tree().process_frame
-	await _lengths(func(): return nf.bed._arms if nf.bed else [], func(): return nf.bed.t - nf.bed._shift if nf.bed else -1.0, func(): return nf.bed == null)
-
-
-## Into the car and out of it again.
-func _car_film() -> void:
-	await _night(5)
-	GameState.g.wake.keys = true
-	NightClock.hold = 13.0
-	var car = get_tree().get_first_node_in_group("player_car")
-	player.global_position = car.to_global(Vector3(-2.2, 0.15, 1.6))
-	player.look_at(car.to_global(Vector3(-0.8, 0.15, 0.6)) * Vector3(1, 0, 1) + Vector3.UP * player.global_position.y)
-	await wait(0.6)
-	for k in ["in", "out"]:
-		_rec = "car_%s_" % k
-		_n = 0
-		car.interact(player)
-		await _lengths(func(): return car.climb._outer + car.cockpit.arms if car.climb else [], func(): return car.climb.t - car.climb._shift, func(): return not car._blend)
-		await wait(0.5)
-		_rec = ""
-		await wait(1.0)
-
-
+## How long each arm is drawn, ten times a second, until `over`.
 func _lengths(arms: Callable, clock: Callable, over: Callable) -> void:
 	var said := -1.0
 	while not over.call():
