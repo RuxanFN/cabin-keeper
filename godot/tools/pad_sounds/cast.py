@@ -48,7 +48,7 @@ NUDGE = {'Rosie Albrecht': 1.09, 'June Okafor': 1.09, 'Gus Brennan': 1.09, 'Winn
 SAME = {'From the kitchen': 'Dot Kessler', 'From the back room': 'June Okafor', 'From the ovens': 'Rosie Albrecht', 'From the grill': 'Nora Finch', 'From the oven': 'Chef Auguste',
         'From the projection booth': 'Winnie Crane', 'From the storeroom': 'Ray Hollis', 'Hob Larkin': 'Hob', 'the Yeti': 'The Yeti',
         # Glimmer Hollow: lent by guests of the inn until they are recorded
-        'Beryl Ashdown': 'Ottilie', 'Corin Slate': 'Arvid', 'Old Dunstan': 'Benedikt', 'Tamsin Reed': 'Nadia',
+        'Poppy Vane': 'Hattie', 'Beryl Ashdown': 'Ottilie', 'Corin Slate': 'Arvid', 'Old Dunstan': 'Benedikt', 'Tamsin Reed': 'Nadia',
         # borrowed from inn guests until they are recorded
         'Amos Fenn': 'Henrik', 'Odile Marchand': 'Dagny', 'Percy Marchand': 'Ravi',
         # the carnival and the balloon field: lent by guests of the inn until they are recorded

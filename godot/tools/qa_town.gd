@@ -388,6 +388,10 @@ func run() -> void:
 		await _life_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-pets" in OS.get_cmdline_user_args():
+		await _pet_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-ski" in OS.get_cmdline_user_args():
 		var ski: Node = load("res://tools/qa_ski.gd").new()
 		ski.dir = dir
@@ -826,6 +830,67 @@ func _gas_views(w: World, cam: Camera3D) -> void:
 			var path := "%s/gas_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA GAS saved ", path)
+
+
+## `-- --inn --qa-town <dir> --qa-pets`: the pet shop's animals and Poppy (scripts/pet_shop.gd), each view a few moments apart.
+func _pet_views(w: World, cam: Camera3D) -> void:
+	NightClock.hold = 16.0
+	var s: PetShop = w.town.get_node("Pets/PetShop")
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	keeper.set_physics_process(false)
+	var stand := func(p: Vector3): keeper.global_position = s.to_global(p)
+	stand.call(Vector3(-4.1, 0.1, -1.2))
+	while s.poppy.is_empty() or not s._todo.is_empty():
+		await get_tree().process_frame
+	s.poppy.rig.root.visible = true
+	var shot := func(name: String, eye: Vector3, at: Vector3, fov := 60.0):
+		cam.fov = fov
+		cam.look_at_from_position(s.to_global(eye), s.to_global(at), Vector3.UP)
+		for _i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/pets_%s.png" % [dir, name])
+		print("QA TOWN saved ", name)
+	var run := func(secs: float, at: Vector3):
+		for i in int(secs * 30.0):
+			s.step(1.0 / 30.0, at)
+	s.set_process(false)
+	var far := Vector3(-4.1, 0.1, 2.0)
+	stand.call(far)
+	await shot.call("room", Vector3(-4.1, 1.7, -0.9), Vector3(0.6, 0.9, -5.0), 70.0)
+	for i in 6:
+		run.call(3.7, far)
+		await shot.call("pups%d" % i, Vector3(-0.55, 1.35, -2.35), Vector3(-0.55, 0.2, -4.1), 50.0)
+	for i in 3:
+		run.call(2.9, far)
+		await shot.call("buns%d" % i, Vector3(2.05, 1.35, -2.35), Vector3(2.05, 0.2, -4.1), 50.0)
+	for i in 4:
+		run.call(3.3, far)
+		await shot.call("kits%d" % i, Vector3(1.2, 1.2, -2.9), Vector3(1.5, 0.75, -1.25), 50.0)
+	await shot.call("fish", Vector3(-3.4, 1.5, -7.2), Vector3(-3.4, 1.35, -8.6), 55.0)
+	await shot.call("birds", Vector3(1.5, 1.5, -7.3), Vector3(1.5, 1.25, -8.5), 50.0)
+	await shot.call("macaw", Vector3(-4.3, 1.6, -2.4), Vector3(-5.2, 1.4, -3.0), 45.0)
+	await shot.call("bath", Vector3(1.2, 1.4, -5.3), Vector3(2.0, 0.8, -6.35), 50.0)
+	var near := PetShop.PUP_PEN + Vector3(0.1, 0, 1.25)
+	for i in 400:
+		run.call(0.04, near)
+		if s.pups.filter(func(u): return u.get("up", false)).size() == 2:
+			break
+	run.call(0.5, near)
+	await shot.call("greet", near + Vector3(0, 1.5, 0), PetShop.PUP_PEN + Vector3(0, 0.3, 0.1), 65.0)
+	await shot.call("greet_side", PetShop.PUP_PEN + Vector3(-1.9, 0.7, 1.0), PetShop.PUP_PEN + Vector3(0, 0.3, 0.4), 45.0)
+	for stop in PetShop.ROUND.size():   # Poppy at each of her stops
+		s.poppy.at = PetShop.ROUND[stop][1]
+		s.poppy.yaw = PetShop.ROUND[stop][2]
+		s.poppy.way = []
+		s.poppy.stop = stop
+		s.poppy.t = 30.0
+		run.call(2.6, far)
+		var yaw: float = PetShop.ROUND[stop][2]
+		var side := Basis(Vector3.UP, yaw) * Vector3(1.5, 1.35, 0.35)
+		await shot.call("poppy%d_%s" % [stop, PetShop.ROUND[stop][0]], s.poppy.at + side, s.poppy.at + Basis(Vector3.UP, yaw) * Vector3(0, 0.95, 0.25), 65.0)
+	s.poppy.t = 0.0
+	run.call(2.2, far)
+	await shot.call("poppy_walk", s.poppy.at + Vector3(1.2, 1.3, 1.9), s.poppy.at + Vector3(0, 0.9, 0), 55.0)
 
 
 func _life_views(w: World, cam: Camera3D) -> void:

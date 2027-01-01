@@ -263,6 +263,103 @@ def crow():   # a sleek crow, blue in the sheen of its back, with a stout bill (
     for s, n in ((-1, 'L'), (1, 'R')):
         piece('Wing' + n, (s * .066, .212, .040)); mass([L((s * .0650, .1900, -.0400), (s * -.16, -.12, -1), (s, .30, 0), (.1200, .0520, .0150)), L((s * .0460, .1820, -.1450), (s * -.14, -.05, -1), (s, .30, 0), (.1150, .0230, .0110))], two(sheen, black, lambda x, y, z: -.070 - z, .015), .014)
 
+# ---- the pet shop's (scripts/pet_shop.gd): puppies, bunnies and kittens in three coats each, kept small and round
+def small(f, size, kinds): return [ANIMALS.__setitem__(k, (lambda k=k: f(k), size)) for k in kinds]
+PINK_ = 0xE6A89C
+def dim(h, k=.82): return sum(int((h >> b & 255) * k) << b for b in (16, 8, 0))
+def paws(s, n, x, zf, zb, top, r, col, thigh):   # four short legs, hinged at shoulder and hip
+    piece('LegF' + n, (s * x, top, zf)); mass([E((s * x, top - .004, zf - .004), (r * 1.25, r * 1.7, r * 1.45)), C((s * x, top - .03, zf), (s * x, r * 1.3, zf + .002), r * 1.08, r), E((s * x, r * .82, zf + r * .55), (r * 1.18, r * .86, r * 1.45))], col, .014, .0013, cut=lambda X, Y, Z: -Y)
+    piece('LegB' + n, (s * x, top, zb)); mass([E((s * x * 1.06, top - .012, zb + .006), (r * 1.35 * thigh, r * 2.0 * thigh, r * 1.9 * thigh)), C((s * x, top - .04, zb - .004), (s * x, r * 1.3, zb - .006), r * 1.1, r), E((s * x, r * .82, zb + r * .5), (r * 1.18, r * .86, r * 1.55))], col, .014, .0013, cut=lambda X, Y, Z: -Y)
+def puppy(kind):
+    base, dk, pale = {'pup_gold': (0xDDA25A, 0xB0763A, 0xF6E4C4), 'pup_brown': (0x7A5036, 0x553622, 0xD9A878), 'pup_spot': (0xF7F1E6, 0xDACDB8, 0xFBF7EF)}[kind]
+    fur, lite, ear_ = shade(base, dk), shade(pale, dim(pale, .86)), shade(*((0xB87C40, 0x8E5A2A) if kind == 'pup_gold' else (0x553424, 0x3C2418) if kind == 'pup_brown' else (0x4A3A34, 0x30241F)))
+    patch = lambda x, y, z: np.maximum(.072 - np.hypot(np.hypot(x - .030, y - .205), z + .045), .045 - np.hypot(np.hypot(x + .045, y - .190), z + .140))
+    body = two(fur, ear_, patch, .004) if kind == 'pup_spot' else fur
+    piece('Body', (0, 0, 0), None)
+    mass([E((0, .148, .060), (.066, .070, .072)), E((0, .140, -.018), (.068, .072, .092)), E((0, .148, -.090), (.064, .068, .064)), C((0, .180, .075), (0, .222, .108), .054, .050)], two(body, lite, lambda x, y, z: (.112 - y) if kind != 'pup_spot' else y * 0 - 1, .006), .040, .0030)
+    mass([C((0, .176, .116), (0, .128, .112), .034, .026)], lite, .015, .0034, melt=.008)
+    piece('Head', (0, .215, .105))
+    blaze = lambda x, y, z: np.maximum(.047 - np.hypot(x * 1.15, y - .238), .013 + .10 * np.maximum(.290 - y, 0) - np.abs(x)) if kind != 'pup_spot' else y * 0 - 1
+    face = two(fur, lite, lambda x, y, z: np.minimum(blaze(x, y, z), z - .150), .004)
+    spot = two(face, ear_, lambda x, y, z: .034 - np.hypot(np.hypot(x - .040, y - .288), z - .190), .003) if kind == 'pup_spot' else face
+    mass([E((0, .280, .140), (.084, .077, .078)), E((.036, .252, .168), (.044, .039, .046)), E((-.036, .252, .168), (.044, .039, .046)), E((0, .246, .214), (.038, .030, .036))], spot, .026, .0016)
+    mass([E((0, .2610, .2490), (.0165, .0120, .0105))], 0x2A1E1C, .006); mirror(lambda s: tube([(0, .2440, .2510), (s * .010, .2335, .2470), (s * .024, .2385, .2330)], [.0020, .0020, .0013], 0x4A302A, k=.002))
+    mass([E((0, .2280, .2400), (.0110, .0052, .0100))], PINK_, .004)
+    eyes(.0385, .288, .2030, .0155, look=.35)
+    if kind == 'pup_brown': mirror(lambda s: mass([E((s * .036, .3130, .1960), (.0095, .0070, .0070))], lite, .004, melt=.004))
+    def ear(s):
+        piece('Ear' + 'RL'[s > 0], (s * .066, .326, .128), 'Head'); mass([L((s * .0900, .2790, .1330), (s * .34, -1, .10), (s, .30, .12), (.0600, .0330, .0125)), C((s * .062, .326, .128), (s * .080, .310, .130), .0150, .0170)], ear_, .016, .0014)
+    mirror(ear)
+    piece('Collar', (0, .205, .098), 'Head'); n = np.array([0, .78, .62]); c0 = np.array([0, .205, .096]); w = np.array([0, .62, -.78])
+    put(lambda x, y, z: smax(np.abs(np.hypot(x, (y - c0[1]) * w[1] + (z - c0[2]) * w[2]) - .0570) - .0042, np.abs((y - c0[1]) * n[1] + (z - c0[2]) * n[2]) - .0085, .003), {'pup_gold': 0xB9372F, 'pup_brown': 0x4E8FB8, 'pup_spot': 0x4E9A6A}[kind], (-.07, .14, .02), (.07, .27, .17), .002)
+    mass([E((0, .164, .146), (.0100, .0110, .0045))], 0xE2B84C, .003)
+    sock = lite if kind != 'pup_spot' else fur
+    low = two(fur, sock, lambda x, y, z: .045 - y, .005); paws(1, 'L', .042, .070, -.090, .120, .0215, low, 1.0); paws(-1, 'R', .042, .070, -.090, .120, .0215, low, 1.0)
+    piece('Tail', (0, .178, -.140)); tube([(0, .172, -.128), (0, .200, -.170), (0, .240, -.190), (0, .272, -.184)], [.0190, .0175, .0140, .0060], two(fur, lite, lambda x, y, z: y - .246, .004), melt=.004)
+small(puppy, .34, ('pup_gold', 'pup_brown', 'pup_spot'))
+
+def bunny(kind):
+    base, dk = {'bun_white': (0xF7F2E8, 0xDCD0BE), 'bun_tan': (0xBE9468, 0x94693F), 'bun_grey': (0x9A9CA4, 0x737680)}[kind]; fur, lite, pink = shade(base, dk), shade(0xFBF6EC, 0xE6DCCB), shade(0xEDBDB0, 0xD79C8E)
+    belly = two(fur, lite, lambda x, y, z: .060 - y, .010)
+    piece('Body', (0, 0, 0), None)
+    mass([E((0, .088, -.050), (.072, .080, .088)), E((0, .085, .030), (.056, .064, .068)), C((0, .110, .050), (0, .135, .075), .042, .038)], belly, .035, .0032)
+    mass([E((0, .088, -.146), (.030, .030, .028))], lite, .008, .0040)
+    piece('Head', (0, .130, .070))
+    mass([E((0, .170, .096), (.053, .050, .058)), E((.022, .153, .126), (.027, .024, .028)), E((-.022, .153, .126), (.027, .024, .028)), E((0, .160, .144), (.018, .015, .016))], two(fur, lite, lambda x, y, z: np.minimum(.026 - np.hypot(x, (y - .148) * .9), z - .120), .004), .016, .0016)
+    mass([E((0, .1690, .1590), (.0070, .0052, .0045))], 0xD88A80, .003); mass([C((0, .1650, .1600), (0, .1570, .1585), .0011)], 0x8A5A50, .002); mirror(lambda s: tube([(0, .1570, .1585), (s * .005, .1535, .1560), (s * .011, .1550, .1510)], [.0011, .0011, .0008], 0x8A5A50, k=.002))
+    eyes(.0375, .184, .1230, .0118, look=.75)
+    def ear(s):
+        piece('Ear' + 'RL'[s > 0], (s * .020, .208, .084), 'Head'); mass([L((s * .0280, .2740, .0740), (s * .12, 1, -.12), (s * .18, 0, 1), (.0720, .0205, .0095))], two(fur, pink, lambda x, y, z: np.minimum(z - .0785 + .12 * (y - .274), .0110 - np.abs(np.abs(x) - .0280 - .12 * (y - .274))), .0025), .010, .0010)
+    mirror(ear)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        piece('LegF' + n, (s * .030, .062, .058)); mass([C((s * .030, .062, .056), (s * .030, .016, .066), .0185, .0140), E((s * .030, .0120, .076), (.0155, .0125, .0230))], lite if kind != 'bun_white' else fur, .010, .0012, cut=lambda X, Y, Z: -Y)
+        piece('LegB' + n, (s * .050, .070, -.050)); mass([E((s * .054, .064, -.052), (.030, .052, .056)), E((s * .052, .0140, -.020), (.0195, .0145, .0480))], fur, .016, .0020, cut=lambda X, Y, Z: -Y)
+small(bunny, .30, ('bun_white', 'bun_tan', 'bun_grey'))
+
+def kitten(kind):
+    base, dk, stripe = {'kit_ginger': (0xE8A052, 0xC27A30, 0xB4641E), 'kit_grey': (0x6A6E7A, 0x4C505B, 0x3E414B), 'kit_cream': (0xF6EEE0, 0xDCCFBA, 0xCB8C4E)}[kind]; fur, lite, st_ = shade(base, dk), shade(0xFBF5EA, 0xE4DAC8), shade(stripe, dim(stripe, .8))
+    bands = lambda x, y, z: np.minimum((np.sin(z * 150 + y * 50) - .45) * .01, y - .135)
+    coat = two(fur, st_, bands, .0015) if kind != 'kit_cream' else two(fur, st_, lambda x, y, z: .055 - np.hypot(np.hypot(x + .02, y - .175), z + .05), .004)
+    piece('Body', (0, 0, 0), None)
+    mass([E((0, .125, .048), (.046, .050, .056)), E((0, .120, -.018), (.048, .052, .078)), E((0, .124, -.078), (.047, .050, .050)), C((0, .145, .065), (0, .170, .090), .038, .034)], two(coat, lite, lambda x, y, z: .096 - y, .006), .032, .0024)
+    piece('Head', (0, .168, .085))
+    top = two(fur, st_, lambda x, y, z: np.minimum(.0045 - np.abs(np.abs(x) - .014), y - .232), .0015) if kind != 'kit_cream' else two(fur, st_, lambda x, y, z: .028 - np.hypot(x - .035, y - .240), .003)
+    mass([E((0, .214, .112), (.063, .056, .056)), E((.024, .194, .140), (.029, .024, .026)), E((-.024, .194, .140), (.029, .024, .026)), E((0, .196, .156), (.020, .016, .016))], two(top, lite, lambda x, y, z: np.minimum(.032 - np.hypot(x, (y - .190) * 1.1), z - .140), .003), .018, .0012)
+    mass([E((0, .2050, .1715), (.0070, .0050, .0045))], 0xDE8E84, .003); mirror(lambda s: tube([(0, .1990, .1725), (s * .006, .1940, .1700), (s * .014, .1965, .1640)], [.0012, .0012, .0008], 0x6A4438, k=.002))
+    eyes(.0285, .2200, .1560, .0125, look=.35)
+    def ear(s): mass([L((s * .0420, .2620, .1050), (s * .24, 1, -.04), (s * .22, 0, 1), (.0360, .0250, .0100))], two(fur, shade(0xEDBDB0, 0xD79C8E), lambda x, y, z: np.minimum(z - .1080, .0125 - .30 * np.maximum(y - .255, 0) - np.abs(np.abs(x) - .0420 - .24 * (y - .262))), .0025), .008)
+    mirror(ear)
+    low = two(coat, lite, lambda x, y, z: .032 - y, .004); paws(1, 'L', .029, .058, -.074, .100, .0150, low, 1.0); paws(-1, 'R', .029, .058, -.074, .100, .0150, low, 1.0)
+    piece('Tail', (0, .145, -.118)); tube([(0, .138, -.110), (0, .160, -.150), (0, .205, -.172), (0, .250, -.160)], [.0130, .0125, .0115, .0070], coat, melt=.003)
+small(kitten, .26, ('kit_ginger', 'kit_grey', 'kit_cream'))
+
+def perched(kind):   # a cage bird or the shop's macaw, feet on y 0 (the perch), made at one size and scaled
+    K = 2.05 if kind == 'macaw' else 1.0
+    coat, back, head, wing, tip, bill = {'budgie_green': (0x5AB06A, 0x3F8E54, 0xF2D25A, 0x3F8E54, 0x3F7FB8, 0xE8A13A), 'budgie_white': (0xF4F0E6, 0xE0D9CA, 0xF8F4EA, 0xE4DED0, 0xCFC8B8, 0xE8A13A), 'macaw': (0xD0382E, 0xA02820, 0xD0382E, 0xE9B53E, 0x2F6FB0, 0x3A3434)}[kind]
+    v = lambda *q: tuple(a * K for a in q); sh = lambda h: shade(h, dim(h, .78), .4)
+    piece('Body', (0, 0, 0), None)
+    mass([E(v(0, .055, 0), v(.036, .050, .037)), E(v(0, .085, .004), v(.032, .034, .032))], two(sh(coat), sh(back), lambda x, y, z: -z - .006 * K, .006), .02 * K, .0016 * K)
+    mirror(lambda s: mass([E(v(s * .013, .006, .008), v(.0080, .0070, .0130))], 0x6A5E58, .004))
+    piece('Head', v(0, .100, .006))
+    face = two(sh(head), sh(0xF6EEDF), lambda x, y, z: np.minimum(.017 * K - np.hypot(np.abs(x) - .022 * K, y - .124 * K), z - .008 * K) if kind == 'macaw' else y * 0 - 1, .002)
+    mass([E(v(0, .124, .010), v(.031, .030, .031))], face, .01, .0010 * K)
+    mass([C(v(0, .124, .037), v(0, .117, .0475), .0088 * K, .0058 * K), C(v(0, .117, .0475), v(0, .107, .0455), .0058 * K, .0022 * K)], bill, .004 * K); eyes(.0170 * K, .130 * K, .0315 * K, .0052 * K, look=.9)
+    if kind == 'budgie_white': [tube([v(0, .150, .008 - .008 * j), v(0, .168, .002 - .012 * j), v(0, .180 - .006 * j, -.010 - .014 * j)], [.0050, .0045, .0018], 0xF2C53A) for j in range(3)]
+    L_ = .135 if kind == 'macaw' else .075
+    piece('Tail', v(0, .040, -.026)); mass([L(v(0, .040 - L_ * .46, -.030 - L_ * .24), (0, -1, -.45), (0, -.45, 1), v(L_ * .56, .0125, .0055))], two(sh(back), sh(tip), lambda x, y, z: (.040 - L_ * .5) * K - y, .004), .006)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        piece('Wing' + n, v(s * .030, .088, .002)); mass([L(v(s * .0375, .056, -.006), (s * -.10, -1, -.30), (s, -.05, .1), v(.046, .0235, .0078))], two(sh(wing), sh(tip), lambda x, y, z: .046 * K - y, .004), .006, .0008 * K)
+for k_ in ('budgie_green', 'budgie_white', 'macaw'): ANIMALS[k_] = ((lambda k=k_: perched(k)), .30 if k_ == 'macaw' else .16)
+
+@animal('fish', .10)
+def fish():   # a white one: the tank gives each its colour (scripts/pet_shop.gd)
+    w = shade(0xFFFFFF, 0xD8D8D8, .35, 30); fin = shade(0xF0F0F0, 0xC8C8C8, .4, 40)
+    piece('Head', (0, 0, 0), None)
+    mass([E((0, 0, .004), (.0150, .0270, .0450)), C((0, 0, -.03), (0, 0, -.05), .012, .006)], two(w, fin, lambda x, y, z: np.sin(z * 150) * .004 - .003, .001), .012, .0004)
+    mass([L((0, .0270, -.004), (0, .25, -1), (1, 0, 0), (.0260, .0120, .0028))], fin, .004); mirror(lambda s: mass([L((s * .0170, -.006, .004), (s * .8, -.35, -1), (s * .3, 1, 0), (.0150, .0075, .0020))], fin, .004))
+    eyes(.0118, .0060, .0300, .0048, look=2.5); mass([C((-.004, -.005, .0475), (.004, -.005, .0475), .0016)], 0xB08A80, .001)
+    mass([L((0, .0130, -.0640), (0, .75, -1), (1, 0, 0), (.0230, .0100, .0028)), L((0, -.0130, -.0640), (0, -.75, -1), (1, 0, 0), (.0230, .0100, .0028))], fin, .008)
+
 # ---------------------------------------------------------------- meshed piece by piece, baked onto one map, set on the joints
 def export():
     global S
@@ -271,7 +368,7 @@ def export():
         ps = PARTS[a_:b_]; lo = np.min([[p[2][0], p[2][2], p[2][4]] for p in ps], 0) - .02; hi = np.max([[p[2][1], p[2][3], p[2][5]] for p in ps], 0) + .02
         clay.LO = lo; clay.N = np.ceil((hi - lo) / vox / clay.B).astype(int) * clay.B; mesh(n, ps); his[n] = bpy.data.objects[n]
     if HI: bpy.ops.object.select_all(action='SELECT'); [setattr(o, 'scale', (S,) * 3) for o in his.values()]; bpy.ops.wm.save_as_mainfile(filepath=OUTGLB); return
-    total = sum(len(o.data.polygons) for o in his.values()); TRIS, RES = 8000 if KIND in ('pigeon', 'crow') else 16000 if KIND in ('hare', 'bird', 'bullfinch') else 30000, 512 if KIND in ('bird', 'bullfinch', 'pigeon', 'crow') else 1024
+    total = sum(len(o.data.polygons) for o in his.values()); TRIS, RES = 1200 if KIND == 'fish' else 7000 if KIND in ('budgie_green', 'budgie_white', 'macaw') else 8000 if KIND in ('pigeon', 'crow') else 12000 if KIND[:4] in ('pup_', 'bun_', 'kit_') else 16000 if KIND in ('hare', 'bird', 'bullfinch') else 30000, 256 if KIND == 'fish' else 512 if KIND in ('budgie_green', 'budgie_white', 'macaw', 'bird', 'bullfinch', 'pigeon', 'crow') else 1024
     img = {k: bpy.data.images.new(k, RES, RES) for k in ('Tex', 'Nrm')}; img['Nrm'].colorspace_settings.name = 'Non-Color'
     mat = bpy.data.materials.new('Fur'); mat.use_nodes = True; nt = mat.node_tree; bs = nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = .85; tx = {}
     for k in img: tx[k] = nt.nodes.new('ShaderNodeTexImage'); tx[k].image = img[k]

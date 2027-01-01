@@ -802,6 +802,11 @@ func _town_checks(ok: String) -> void:
 		var wrong: String = await town.get_node("Clothing").walk_in_check(player)
 		NightClock.hold = -1.0
 		return wrong)
+	await CheckRun.part("pets", func():   # pet_shop.gd: its animals about in their pens, and Poppy on her round
+		NightClock.hold = 16.0
+		var wrong = await town.get_node("Pets/PetShop").check()
+		NightClock.hold = -1.0
+		return wrong)
 	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's eight doors, its panel; cinema.gd's bulbs and film
 		NightClock.hold = 16.0   # open, whatever the hour the run got to
 		for s in CheckShopProps.EAST:
