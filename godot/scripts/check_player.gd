@@ -561,11 +561,24 @@ static func _lean(frost: Frost, player: Node3D) -> String:
 		await tree.create_timer(0.7).timeout
 		if not frost._view.current or not player.still or frost._arm == null or not frost._arm.is_visible_in_tree() or not frost._cloth.visible:
 			return "window %d: the view did not lean in with the cloth in hand" % wi
-		for i in 12:
-			frost._move(Vector2(60 if i % 4 < 2 else -60, 20))
+		for i in 24:
+			frost._move(Vector2(200 if i % 8 < 4 else -200, 15))
 			await tree.process_frame
 		if F.level > 0.9:
 			return "window %d: wiped up close and still %.2f frosted" % [wi, F.level]
+		if wi == 0:   # the controller's A holds the cloth on too (its right stick is the mouse, which no headless run has)
+			Keys.qa_free = true
+			Keys._use(true)
+			Keys.press(Keys.A, true)
+			frost.qa_hold = false
+			await tree.create_timer(0.3).timeout
+			var on := frost.wiping()
+			frost.qa_hold = true
+			Keys.press(Keys.A, false)
+			Keys._use(false)
+			Keys.qa_free = false
+			if not on:
+				return "holding A on the controller does not keep the cloth on the glass"
 		var eye: Vector3 = m.to_local(frost._view.global_position)
 		if absf(eye.x) > float(F.w) * 0.5 or absf(eye.z) < 0.35:
 			return "window %d: the close view is at %s" % [wi, eye]

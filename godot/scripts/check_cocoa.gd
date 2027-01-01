@@ -134,6 +134,26 @@ func _leave() -> String:
 		return "stepping back from the full kettle: busy %s, kettle %s, cup %s" % [_c.busy(), GameState.n.kettle, GameState.n.cup]
 	if not _player.cam.current or _player.still or _hands.stow > 0.0 or not kettle.global_transform.is_equal_approx(home):
 		return "stepping back from the kettle did not put everything back"
+	# the controller: A pours, and the left stick back ends it halfway; the mug counts as it stands and comes to your hand
+	Keys.qa_free = true
+	_c.mug.start_pour(false)
+	Keys._use(true)
+	await get_tree().create_timer(1.1).timeout
+	Keys.press(Keys.A, true)
+	await get_tree().create_timer(1.1).timeout
+	var fill: float = _c.mug.pour.get("fill", 0.0)
+	Keys.press(Keys.A, false)
+	Keys.qa_axis = {JOY_AXIS_LEFT_Y: 1.0}
+	await get_tree().create_timer(0.1).timeout
+	Keys.qa_axis = {99: 0.0}
+	await get_tree().create_timer(5.0).timeout
+	Keys.qa_axis = {}
+	Keys._use(false)
+	Keys.qa_free = false
+	if fill < CocoaMug.POUR_MIN or not GameState.n.cup or _c.busy() or _c.mug.giving() or _hands.held_key != "cup":
+		return "a mug poured halfway with the controller: %.2f full, cup %s, busy %s, holding '%s'" % [fill, GameState.n.cup, _c.busy(), _hands.held_key]
+	GameState.n["cup"] = false
+	GameState.n["kettle"] = "ready"
 	return ""
 
 

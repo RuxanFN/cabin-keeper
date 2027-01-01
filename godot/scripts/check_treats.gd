@@ -210,7 +210,7 @@ func _run() -> String:
 		return bad
 	for k in ["cheesetoast", "sausage", "mallow"]:
 		n["treat"] = null
-		bad = await _make("fork", "E: toast something", k)
+		bad = await _make("fork", "E: toast", k)
 		if bad == "":
 			bad = _plate(k, 2)
 		if bad == "":
@@ -230,7 +230,7 @@ func _run() -> String:
 		return "marshmallows left to burn: done %s, %s" % [burnt.done, burnt.result()]
 	# ---- bread: knead, rise, score, bake
 	n["treat"] = null
-	bad = await _make("bread", "E: knead some bread")
+	bad = await _make("bread", "E: knead")
 	if bad != "":
 		return bad
 	if n.bread != "rising" or not _prompt("bread").begins_with("Rising"):
@@ -239,7 +239,7 @@ func _run() -> String:
 	if _t._bowl == null:
 		return "no dough bowl on the counter"
 	_t._process(Treats.RISE + 1.0)
-	bad = await _make("bread", "E: shape and score")
+	bad = await _make("bread", "E: shape")
 	if bad == "":
 		bad = await _bake("bread", 5, 4)
 	if bad != "":
@@ -258,7 +258,7 @@ func _run() -> String:
 	if not _prompt("coffee").begins_with("Needs hot water"):
 		return "coffee with a cold kettle says '%s'" % _prompt("coffee")
 	n["kettle"] = "ready"
-	bad = await _make("coffee", "E: grind some coffee")
+	bad = await _make("coffee", "E: grind")
 	if bad == "":
 		bad = _plate("coffee", 2)
 	if bad == "":
