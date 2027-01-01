@@ -11,7 +11,7 @@ const ODILE_CHAT := [
 	["My grandmother boiled on this pan. She could tell the color by the smell.", {"you": "Can you?"}, "(proud) On a good night. On a bad one I burn it like everyone else."],
 	["Everybody says sap won't run in the deep winter. These old maples never listened.", {"you": "Lucky for the pancakes."}, "(laughs) Lucky for all of us."],
 	["The boil doesn't wait for bedtime, so neither do I. Percy brings me soup.", {"you": "Every night?"}, "He burns it. I eat it. That's family."],
-	["You keep the inn up the mountain. Ada bought a bottle here every autumn.", {"you": "What did she put it on?"}, "(fond) Everything. Pancakes first. She said nobody ever left a plate."],
+	["You keep the cabin up the mountain. Ada bought a bottle here every autumn.", {"you": "What did she put it on?"}, "(fond) Everything. Pancakes first. She said nobody ever left a plate."],
 ]
 const ODILE_BURNT := ["Too fast a fire and it scorches. Too slow and you're here till spring.", "Dark syrup isn't bad syrup. It's stubborn syrup."]
 const PERCY_HELLO := [

@@ -11,7 +11,7 @@ const CLERKS := {
 		"again": ["Back for another? I'd be worried if you weren't."]},
 	"grocery": {"key": "grocery_clerk", "name": "Walt Pruitt", "role": "Grocer",
 		"look": {"tripo": "walt", "coat": 0x5C7A4A, "coatStyle": "sweater", "pants": 0x3B3A4A, "boots": 0x4A3424, "skin": 0xE2B08A, "hair": 0x8A8A88, "hairStyle": "short", "mustache": true, "glasses": true, "scale": 1.02},
-		"hello": ["Evening. Stocking up for the inn?", "Baskets are by the door. The crates are heavier than they look."],
+		"hello": ["Evening. Stocking up for the cabin?", "Baskets are by the door. The crates are heavier than they look."],
 		"again": ["Forget something? Happens to me twice a day."]},
 	"cafe": {"key": "cafe_clerk", "name": "June Okafor", "role": "Barista",
 		"look": {"tripo": "june", "coat": 0x8E5A3C, "coatStyle": "sweater", "pants": 0x2E2E38, "boots": 0x3A2A20, "skin": 0x8A5A3C, "hair": 0x1E1612, "hairStyle": "curly", "scale": 0.98},
@@ -31,7 +31,7 @@ const CLERKS := {
 		"again": ["Another crate? The porch will need a bigger porch."]},
 	"hardware": {"key": "hardware_clerk", "name": "Gus Brennan", "role": "Hardware man",
 		"look": {"tripo": "gus", "coat": 0x8A5A2A, "coatStyle": "sweater", "pants": 0x3A4050, "boots": 0x4A3424, "skin": 0xD89C78, "hair": 0x5A3720, "hairStyle": "short", "bigBeard": true, "scale": 1.06},
-		"hello": ["Evening. Whatever's broken, we've got a thing for it.", "The board's got everything for the inn. Take your time."],
+		"hello": ["Evening. Whatever's broken, we've got a thing for it.", "The board's got everything for the cabin. Take your time."],
 		"again": ["Back already? Good. Means it's working."]},
 	"clothing": {"key": "clothing_clerk", "name": "Marnie Fields", "role": "Clothier",
 		"look": {"tripo": "marnie", "coat": 0xD39A38, "coatStyle": "sweater", "pants": 0x4A5A78, "boots": 0x7A4A2C, "skin": 0xE6B48E, "hair": 0xA4522A, "hairStyle": "braid", "glasses": true, "scale": 0.98},
@@ -236,7 +236,7 @@ static func walk_from(place: String) -> String:
 ## {name} (their first name) and {doing} (DOING for the current entry, after "I'm").
 const LINES := {
 	"chatty": {
-		"stranger": ["Oh, a new face! You're the one with the inn up the hill?", "I taught half this town to read. Come find me, I talk."],
+		"stranger": ["Oh, a new face! You're the one with the cabin up the hill?", "I taught half this town to read. Come find me, I talk."],
 		"hello": ["There you are again! I was just telling somebody about the snow."],
 		"known": ["Call me {name}, everyone does. Well, everyone who passed my class.", "I'm {doing}. Walk with me and I'll tell you about the winter of the big drifts."]},
 	"quiet": {
@@ -248,7 +248,7 @@ const LINES := {
 		"hello": ["Nice to see you again. Keeping warm up there?"],
 		"known": ["It's your {name}. I've been saving a smile for you.", "I'm {doing}. Sit a minute, it's better with company."]},
 	"gruff": {
-		"stranger": ["Hm. Innkeeper, are you? Don't let the pipes freeze."],
+		"stranger": ["Hm. Cabin keeper, are you? Don't let the pipes freeze."],
 		"hello": ["Still here, then. Most don't last past the first big snow."],
 		"known": ["{name}. Say it right and I might even answer.", "I'm {doing}. Don't make a fuss about it."]},
 	"dreamy": {

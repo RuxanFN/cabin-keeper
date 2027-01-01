@@ -431,7 +431,28 @@ HALT = ["....ssss.............",
         "#####################"]
 PIN = ["..#####..", ".#FFfff#.", "#FFfffff#", "#Ffyyyff#", "#ffyyyff#", "#ffyyyff#", "#fffffff#", ".#fffff#.", ".#fffff#.", "..#fff#..", "..#fff#..", "...#f#...", "...#f#...", "....#...."]   # you are here, on the map at the wheel
 
+def book():
+    """The ledger, open: 512 wide, brown leather with brass corners, two cream pages and the shade where they meet. Its middle row repeats."""
+    W, H = 512, 56; im = Image.new("RGBA", (W, H)); c = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+    def slab(x, y, w, h, r, col, top=None, foot=None):
+        cut = lambda j: 0 if j >= r else r - math.floor(math.sqrt(r * r - (r - j - .5) ** 2) + .5)
+        for j in range(h):
+            k = cut(min(j, h - 1 - j))
+            for i in range(x + k, x + w - k): im.putpixel((i, y + j), c(top if top and j == 0 else foot if foot and j == h - 1 else col))
+    slab(0, 0, W, H, 7, "#1A0F10"); slab(1, 1, W - 2, H - 2, 6, "#6B3A26", "#8A4E32", "#46241A")
+    for x in (1, W - 15):
+        for y in (1, H - 15): slab(x, y, 14, 14, 4, "#E8B96B", "#F6DFAE", "#A86F38")
+    for i in range(3): slab(9 - i, 8 + i, W - 18 + 2 * i, H - 18, 3, ("#F3E1BC", "#D9BF92")[i % 2])   # the leaves under the top one
+    slab(10, 6, W - 20, H - 18, 3, "#FAECD0")
+    for i, a in enumerate((64, 46, 32, 20, 10)):
+        for k in range(3):
+            for x in (255 - i * 3 - k, 256 + i * 3 + k):
+                for y in range(6, H - 12): im.putpixel((x, y), tuple(round(p + (q - p) * a / 255) for p, q in zip(im.getpixel((x, y))[:3], (150, 104, 62))) + (255,))
+    for y in range(6, H - 12): im.putpixel((256, y), c("#A8845A"))
+    im.save("assets/ui/pixel/ledger_open.png")
+
 if __name__ == "__main__":
+    book()
     panel().save("panel")
     glass_all()
     drift().save("drift")

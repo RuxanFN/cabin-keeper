@@ -169,7 +169,7 @@ func _found() -> void:
 	var cat: String = GameState.g.catName
 	mgr.convo.start(wren, [
 		"(sad) Hello? Is that a light? Please be a light.",
-		{"you": "It's all right. The inn's just behind me."},
+		{"you": "It's all right. The cabin's just behind me."},
 		"I had your porch lamp the whole way down the ridge. I was halfway. And then it went out.",
 		{"ask": [
 			["The storm took the power line.", ["Of course it did. And I walked in a very big circle. I've met my own footprints twice."]],

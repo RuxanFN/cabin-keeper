@@ -280,7 +280,7 @@ func _crowd() -> void:
 		{"look": FairPeople.look("sunny"), "name": "Sunny Lark", "role": "Visitor", "path": [Vector2(-13.0, -1.6), Vector2(-8.0, 8.4), Vector2(-1.6, 2.6), Vector2(1.4, 9.9), Vector2(2.0, 1.4)],
 			"stops": {1: [0.0, 9.0], 3: [0.0, 7.0]}, "say": [["Listen, you can hear the organ all the way from the road. We just followed it."], ["Thirty-one at Splash Alley. I'm not leaving till I get my moose."]]},
 		{"look": FairPeople.look("wilhelmina"), "speed": 0.7, "name": "Wilhelmina Ash", "role": "Visitor", "path": [Vector2(-3.0, -1.5), Vector2(15.4, -1.8), Vector2(12.0, 1.6)],
-			"stops": {1: [PI / 2, 14.0]}, "say": [["My husband asked me to marry him at the top of that wheel. A different wheel. The same squeak."], ["You keep the little inn up the road, don't you? I can tell by the wood smoke."]]},
+			"stops": {1: [PI / 2, 14.0]}, "say": [["My husband asked me to marry him at the top of that wheel. A different wheel. The same squeak."], ["You keep the little cabin up the road, don't you? I can tell by the wood smoke."]]},
 		{"look": out[2], "path": [Vector2(-14.8, -2.0), Vector2(9.4, 1.8), Vector2(-3.0, 2.0)], "stops": {1: [0.0, 5.0]}},
 		{"look": out[8], "path": [Vector2(12.0, -2.4), Vector2(-4.6, -3.0), Vector2(-9.6, -8.0), Vector2(-12.4, -4.4), Vector2(-4.0, -1.0)], "stops": {2: [PI, 10.0]}}]
 	people.sitters = []
