@@ -12,6 +12,7 @@ const POLES := [Vector3(7.75, 0, -4.0), Vector3(7.75, 0, -7.9), Vector3(3.95, 0,
 const FIR := Vector3(5.45, 0, 5.3)   ## the little pine right of the porch
 const FIR_S := 0.5
 const SWING := Vector3(-2.35, 0, 9.55)   ## the roofed swing, looking at the cabin
+const SWING_HIP := Vector3(0, -1.39, 0.0)   ## where you sit on it, from the beam its seat hangs from
 const LANTERNS := [Vector2(1.2, 10.0), Vector2(3.72, 10.0), Vector2(1.2, 8.2), Vector2(3.72, 8.55), Vector2(1.2, 5.6), Vector2(3.72, 5.6)]   ## down both sides of the path
 ## where you can sit out: [feet, the way you look, eye height]
 const SEATS := [[Vector3(-2.35, 0, 9.5), Vector3(0.45, 0, -1), 1.22], [Vector3(4.72, 0, -4.42), Vector3(1.18, 0, -1.48), 1.08],
@@ -37,6 +38,11 @@ var rocker: Node3D
 var chimes: Node3D
 var glows: Array[OmniLight3D] = []
 var _stand_at := Vector3.ZERO   ## where the keeper stood before sitting
+var _swing: Node3D              ## the swing's seat
+var _rider: Node3D              ## the keeper, while they sit on it
+var _sitter: KeeperBody         ## and their own body there
+var _knee := 0.0                ## how far its knees are bent, at rest
+var _eye := Vector3.ZERO        ## where their eyes are, in the seat's space
 var _ring := 8.0   ## s of a 1 m/s wind till the chimes sound again
 var placed := {}   ## every prop by name for the check
 
@@ -119,7 +125,8 @@ func _lantern(hook: Node3D, glow: float, reach: float, energy: float) -> void:
 ## The seat swings to and fro in the wind, on its beam; the frame is what you bump into.
 func _swing_seat() -> void:
 	var s := put("Prop_swing", SWING.x, SWING.z, PI)
-	Swing.hang(s.find_child("SwingSeat", true, false), {"length": 1.5, "damp": 0.35, "air": 0.05, "most": 0.09, "axis": Vector3.RIGHT})
+	_swing = s.find_child("SwingSeat", true, false)
+	Swing.hang(_swing, {"length": 1.5, "damp": 0.35, "air": 0.05, "most": 0.09, "axis": Vector3.RIGHT})
 	_lantern(s.find_child("SwingLantern", true, false), 0.9, 4.5, 1.5)
 	_box(SWING.x - 1.12, SWING.x + 1.12, SWING.z - .3, SWING.z + .55)
 
@@ -162,6 +169,38 @@ func _sit(p: Node3D, s: Array) -> void:
 	var dir: Vector3 = global_basis * s[1]
 	p.sit(to_global(s[0]), atan2(-dir.x, -dir.z), s[2])
 	Sfx.play("creak_small", p.global_position, 0.5)
+	if s == SEATS[0]:
+		_ride(p, s[2])
+
+
+## On the swing your own lap and legs hang from the seat, and your eyes go to and fro with it.
+func _ride(p: Node3D, eye: float) -> void:
+	_rider = p
+	_eye = _swing.global_transform.affine_inverse() * (p.global_position + Vector3.UP * eye)
+	_sitter = KeeperBody.new(p)
+	_swing.add_child(_sitter)
+	_sitter.bare()
+	_sitter.transform = Transform3D(Basis(Vector3.UP, PI), SWING_HIP - Vector3(0, 0.64, 0))
+	LookoutBench.pose_seated(_sitter, 0.34, -0.36)
+	_knee = _sitter.knees[0].rotation.x
+	var h := Vector3(0, 0.64, 0)
+	_sitter.torso.transform = Transform3D(Basis(Vector3.RIGHT, -0.22).scaled(Vector3.ONE * 0.62), h) * Transform3D(Basis(), -h)   # as in bed: under your eyes, not in them
+	for a: Node3D in _sitter.arms:
+		a.scale = CarCockpit.GONE
+	(_swing.get_node(^"Swing") as Swing).push(_swing.global_basis.z * 0.5)   # it gives as you sit down
+
+
+func _physics_process(_dt: float) -> void:
+	if _rider == null:
+		return
+	if not is_instance_valid(_rider) or not _rider.seated:
+		_rider = null
+		_sitter.queue_free()
+		_sitter = null
+		return
+	_rider.global_position = _swing.global_transform * _eye - Vector3.UP * _rider.eye_now
+	for i in 2:   # the shins hang: they lag behind the seat
+		_sitter.knees[i].rotation.x = _knee - _swing.rotation.x * (1.4 if i == 0 else 1.7)
 
 
 var _src: Array[Node] = []

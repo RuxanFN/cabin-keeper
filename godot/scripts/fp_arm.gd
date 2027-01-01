@@ -8,6 +8,9 @@ extends Skeleton3D
 const WRIST := 0.062      ## along the arm, in its own (unscaled) metres
 const ELBOW := 0.245
 const END := 0.47
+## As long as an arm is ever drawn, hand to shoulder, in the same measure: drawn at 0.92 (bed, car, tunnel) that is the keeper's own arm, 0.62 m. What is
+## farther off than that is reached by leaning to it, never by a longer sleeve (Christian, 2027-01-01).
+const LONG := 0.674
 const SOFT_WRIST := 0.022 ## how far either side of a joint the cloth shares the bend
 const SOFT_ELBOW := 0.075
 ## hand, half the wrist's bend, forearm, half the elbow's, upper arm: a half-way bone at each joint keeps the sleeve round there
@@ -76,14 +79,14 @@ static func elbow_at(w: Vector3, sh: Vector3, pole: Vector3, k: float) -> Vector
 
 
 ## Bend to the elbow at `elbow` and on toward the shoulder at `sh` (global). The arm node itself is the hand. `draw_out`: a shoulder farther
-## than the arm is long draws the sleeve out to it, so its end never shows (the ladle, over an arm's length off).
+## than the modelled sleeve is long draws it out to there, so its end never shows, but never past LONG.
 func reach(elbow: Vector3, sh: Vector3, draw_out := false) -> void:
 	var inv := (get_parent() as Node3D).global_transform.affine_inverse()
 	var w := Vector3(0, 0, WRIST)
 	var e := inv * elbow
 	var fore := Quaternion(Vector3.BACK, (e - w).normalized())
 	var up := Quaternion(fore * Vector3.BACK, (inv * sh - e).normalized()) * fore
-	var k := maxf(1.0, (inv * sh - w).length() / (END - WRIST)) if draw_out else 1.0
+	var k := clampf((inv * sh - w).length() / (END - WRIST), 1.0, (LONG - WRIST) / (END - WRIST)) if draw_out else 1.0
 	var at := w + fore * Vector3(0, 0, (ELBOW - WRIST) * k)
 	_pose(1, Quaternion.IDENTITY.slerp(fore, 0.5), w)
 	_pose(2, fore, w)
@@ -118,11 +121,30 @@ func _pose(i: int, q: Quaternion, at: Vector3) -> void:
 ## How long arm `a` is drawn now, in metres: from the middle of its hand by the wrist and the elbow to the sleeve's end.
 static func long(a: Node3D) -> float:
 	var s := a.get_node(^"Joints") as FpArm
-	var at := [Vector3.ZERO, s.get_bone_global_pose(2).origin, s.get_bone_global_pose(4).origin, s.get_bone_global_pose(4) * Vector3(0, 0, END - ELBOW)]
+	var at := [Vector3.ZERO, s.get_bone_global_pose(2).origin, s.get_bone_global_pose(4).origin, s.end()]
 	var sum := 0.0
 	for i in 3:
 		sum += (at[i] as Vector3).distance_to(at[i + 1])
 	return sum * a.global_basis.z.length()
+
+
+## Where its sleeve ends now, in the arm's own space.
+func end() -> Vector3:
+	return get_bone_global_pose(AT.size() - 1) * Vector3(0, 0, END - ELBOW)
+
+
+## The checks: what is wrong with an arm you see ("" if nothing): it is longer than a real one, or its sleeve is seen to end in the air.
+static func wrong(a: Node3D) -> String:
+	if a == null or not a.is_visible_in_tree() or not a.has_node(^"Joints"):
+		return ""
+	var most := LONG * a.global_basis.z.length()
+	if long(a) > most + 0.005:
+		return "an arm is drawn %.2f m long, and a real one is %.2f" % [long(a), most]
+	var cam := a.get_viewport().get_camera_3d()
+	var at := a.global_transform * (a.get_node(^"Joints") as FpArm).end()
+	if cam != null and cam.is_position_in_frustum(at):
+		return "a sleeve ends in the picture, at %s from your eyes" % (cam.global_transform.affine_inverse() * at)
+	return ""
 
 
 ## The checks: a hand you see from its palm's side, as nobody holds their own.

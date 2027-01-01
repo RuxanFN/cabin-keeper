@@ -103,7 +103,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return "hearth prompt holding wood was '%s'" % o[0]
 	o[1].interact(player)
 	var until := Time.get_ticks_msec() + 8000
+	var toss := get_tree().root.find_children("*", "LogToss", true, false)[0] as LogToss
 	while HandMove.running > 0 and Time.get_ticks_msec() < until:   # it flies there first (log_toss.gd)
+		for m: Node3D in [toss._model, toss._log]:
+			if is_instance_valid(m) and m.is_inside_tree() and not m.global_basis.get_scale().is_equal_approx(Vector3.ONE):
+				return "the firewood changes size on its way to the fire (%s)" % m.global_basis.get_scale()
 		await get_tree().process_frame
 	if int(n.wood) != 3 or absf(float(n.fire) - 22.0) > 0.01:
 		return "feeding left wood %s, fire %.1f" % [n.wood, n.fire]

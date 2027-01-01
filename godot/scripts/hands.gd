@@ -6,8 +6,7 @@ extends Node
 ## Hotbar: axe, shovel, rod and lantern, from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one and
 ## `n.handsFree` an empty-handed slot (1.0 invItems / syncSel / selectSlot). Wheel or Q cycles, X puts it away, 1-9 pick.
 
-const SLEEVE_R := 0.062   ## m a sleeve is thick, unscaled, ...
-const SLEEVE_MOST := 1.4   ## ... and the longest one gets, from the hand
+const SLEEVE_R := 0.076   ## m from the middle of an arm to the outside of its sleeve at the shoulder, unscaled
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const HOLDS := {"log": LogToss.CUP, "pinch": MatchStrike.PINCH, "clamp": MatchStrike.CLAMP}   ## what such a hand holds, in the arm's own space (a fist: its `cup`)
@@ -182,6 +181,8 @@ func _ready() -> void:
 	vp.add_child(line)
 	_last_yaw = _player_yaw()
 	var args := OS.get_cmdline_user_args()
+	if "--check" in args:
+		add_child(ArmWatch.new())
 	if "--hands-shots" in args:
 		_shots(args[args.find("--hands-shots") + 1])
 
@@ -286,7 +287,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp", "log"] or name.get_slice("_", 3).begins_with("round") else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp", "log", "flat", "book"] or name.get_slice("_", 3).begins_with("round") else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -462,7 +463,7 @@ func sleeve(arm: Node3D) -> void:
 		n = n.normalized()
 		if n.dot(d) > 0.05:
 			far = minf(far, (SLEEVE_R * k - n.dot(x.origin)) / n.dot(d))
-	j.stretch(clampf(far / k, FpArm.END, SLEEVE_MOST))
+	j.stretch(clampf(far / k, FpArm.END, FpArm.LONG))
 
 
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
