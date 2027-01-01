@@ -21,6 +21,12 @@ func _snap(n: String, wait := 0.5) -> void:
 	print("saved ", n)
 
 
+func _snap_as(n: String, wait: float) -> void:
+	await get_tree().create_timer(wait, true, false, true).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join(n + ".png"))
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
@@ -147,6 +153,47 @@ func run() -> void:
 		await _snap("bed", 0.9)
 		nf._answer_sleep(false)
 	# morning ledger
+	for r in 8:   # the yard as each name has it: from the road, from above, the porch and the fire circle
+		if only.has("yard_%d" % r) and nf:
+			if WakeState.inst:   # a fresh game has no power yet
+				WakeState.inst.set_process(false)
+				WakeState.inst._power = 1.0
+			if not nf.has_meta("waited"):   # the mountains and the snow round the cabin are still coming in
+				nf.set_meta("waited", true)
+				await get_tree().create_timer(20.0).timeout
+			GameState.n["pit"] = r >= 6
+			nf._apply_power()
+			Rank.hold = r
+			nf.show_yard()
+			for v in [["gate", Vector3(2.6, 1.6, 17.0), Vector3(1.2, 1.5, 4.0)], ["top", Vector3(13.2, 5.0, 19.0), Vector3(0.95, 2.0, 1.5)], ["porch", Vector3(-1.0, 1.6, 10.2), Vector3(0.8, 1.7, 4.0)], ["back", Vector3(8.0, 2.4, 2.6), Vector3(5.6, 0.6, -5.9)]]:
+				if v[0] in ["gate", "top"] or r in [0, 7] or v[0] == "porch" and r in [2, 3]:
+					_cam.look_at_from_position(nf.inn.to_global(v[1]), nf.inn.to_global(v[2]))
+					await _snap_as("yard_%d_%s" % [r, v[0]], 0.7)
+	if only.has("rank_tiles") and nf:   # close-ups for tools/cabin_art/tiles.py
+		Rank.hold = 2
+		nf.show_yard()
+		_hud.visible = false
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color("#ffd9a0")
+		lamp.light_energy = 5.0
+		lamp.omni_range = 6.0
+		nf.inn.add_child(lamp)
+		_cam.fov = 30.0
+		for v in [["lantern", Vector3(2.1, 0.95, 11.5), Vector3(1.45, 0.62, 10.0)], ["rocker", Vector3(-1.5, 1.15, 7.4), Vector3(-0.85, 0.72, 4.15)]]:
+			_cam.look_at_from_position(nf.inn.to_global(v[1]), nf.inn.to_global(v[2]))
+			lamp.position = v[1] + Vector3(0.8, 0.9, 0.0)
+			await _snap_as("tile_" + v[0], 1.0)
+	for r in range(1, 8):   # a new name: the bar, pieces landing, the rewards
+		if _want("rank_%d" % r) and nf:
+			var s: RankScreen = nf.rank_up
+			s.show_ups({"ups": [r], "coins": 162 + Rank.LIST[r].coins, "rank": Rank.progress({"rank": r, "guestsServed": Rank.LIST[r].need}, 3)})
+			for at in [["a", -0.7], ["b", RankScreen.LAND[1] + 0.12], ["c", RankScreen.LAND[2] + 0.3], ["d", RankScreen.PRIZES + 0.95], ["e", RankScreen.END + 0.6]]:
+				while s.t < s._named + at[1]:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(dir.path_join("rank_%d%s.png" % [r, at[0]]))
+			s.visible = false
+			s.set_process(false)
 	if _want("morning") and nf:
 		nf.morning.show_tally(MorningTally.run(nf.guests))
 		await _snap("morning", 3.0)
@@ -156,22 +203,28 @@ func run() -> void:
 		var rows := [{"who": "Bram Holloway", "quote": "They remembered I love hearty stew. Nobody remembers.", "bad": "", "stars": "****+", "tip": 9, "dish": "stew"},
 			{"who": "Hazel Moss", "quote": "Not bad. A few rough edges.", "bad": "Waited too long for supper", "stars": "***", "tip": 4, "dish": "chowder"},
 			{"who": "Dot Haverly", "quote": "Cocoa with marshmallows, poured just so.", "bad": "", "stars": "*****", "tip": 12, "dish": "porridge"}]
+		for i in 3:   # three who have a portrait
+			var who: Dictionary = NbContent.roster().filter(func(r): return r.key == ["bram", "mags", "opal"][i])[0]
+			rows[i].merge({"who": who.name, "look": who.look}, true)
 		var t := {"night": 4, "empty": false, "earned": 35, "coins": 162, "rows": rows, "story": {}, "letter": "Wren", "news": [],
 			"extras": [{"art": "flame", "who": "Bonus", "sub": "The fire never burned low", "tip": 10}],
-			"rank": {"name": "The talk of the valley", "share": 0.6, "left": "Feed 4 more guests to get there"}, "plan": {"event": "blizzard", "challenge": "pets"}}
+			"rank": Rank.progress({"rank": 3, "guestsServed": 14}, 3), "plan": {"event": "blizzard", "challenge": "pets"}}
+		for r in rows:
+			nf.morning._faces.get_tex("look%d" % r.look.hash(), "person", {"key": "look%d" % r.look.hash(), "name": r.who, "look": r.look})
+		await get_tree().create_timer(4.0, true, false, true).timeout
 		nf.morning.show_tally(t)
-		await _snap("morning_three", 3.0)
+		await _snap("morning_three", 6.0)
 		rows.append({"who": "Gus Brennan", "quote": "", "bad": "Never made it to the door", "stars": "", "tip": 0})
 		t.extras.append({"art": "w_clear", "who": "Ski hill", "sub": "Lift tickets", "tip": 6})
 		t.earned = 41
-		t.rank = {"name": "Famous on the mountain", "share": 0.9, "left": "Your guests give 3.9 stars. Reach 4.2 to get there"}
+		t.rank = Rank.progress({"rank": 6, "guestsServed": 41}, 4)
 		t.plan = {"event": "clear", "challenge": "quick"}
 		t.story = {"note": "Bram left a folded page of music on the mantel: a waltz called \"The Cabin on the Mountain\".", "gift": "Bram's accordion", "effect": "guests linger warmer by the fire"}
 		t.news = [["Cat", "Mittens left a pinecone by your boots. A gift. She trusts you."], ["Passed by", "One traveler left because every seat was taken. A guest cot would make room."]]
 		nf.morning.show_tally(t)
 		for i in 6:   # the stars landing, the coins counting
 			await _snap("motion_%d" % i, 0.3)
-		await _snap("morning_full", 3.0)
+		await _snap("morning_full", 6.0)
 		nf.morning.close()
 	if _want("ending") and nf:
 		nf.morning.show_ending()

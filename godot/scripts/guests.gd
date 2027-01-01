@@ -341,33 +341,6 @@ func make_needs(data: Dictionary) -> Dictionary:
 	return {"needs": needs, "avoid": avoid}
 
 
-## 1.0 repTier(): the reputation tier from the average rating and the guests fed.
-func rep_tier() -> int:
-	var G_: Dictionary = GameState.g
-	var avg: float = float(G_.starSum) / G_.ratings if G_.ratings else 0.0
-	var n: float = G_.guestsServed + float(G_.get("critics", 0)) * 2.0
-	var t := 0
-	for i in D.REP_TIERS.size():
-		if n >= D.REP_TIERS[i].need and avg >= D.REP_TIERS[i].avg:
-			t = i
-	return t
-
-
-## What the inn is known as next, for the ledger: { name, share (0-1 of the way), left } in plain words. The last rank has no `left`.
-func next_rank() -> Dictionary:
-	var G_: Dictionary = GameState.g
-	var t := rep_tier()
-	if t == D.REP_TIERS.size() - 1:
-		return {"name": D.REP_TIERS[t].name, "share": 1.0, "left": ""}
-	var next: Dictionary = D.REP_TIERS[t + 1]
-	var avg: float = float(G_.starSum) / G_.ratings if G_.ratings else 0.0
-	var n: float = G_.guestsServed + float(G_.get("critics", 0)) * 2.0
-	if n < next.need:
-		var more := ceili(next.need - n)
-		return {"name": next.name, "share": n / next.need, "left": "Feed %d more guest%s to get there" % [more, "" if more == 1 else "s"]}
-	return {"name": next.name, "share": minf(avg / next.avg, 0.98), "left": "Guests give %.1f stars. Need %.1f" % [floorf(avg * 10.0) / 10.0, next.avg]}
-
-
 ## A remembered regular (g.regulars), back as tonight's guest.
 static func returning(saved: Dictionary) -> Dictionary:
 	var r := saved.duplicate(true)
@@ -417,8 +390,8 @@ func _pick_guests() -> Array:
 	# a familiar face: one of the mountain's residents drops in, never the same one two nights running (1.0 resetGuests)
 	if n >= 3 and not story.reunion() and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
 		var seen: Dictionary = GameState.g.get("metNight", {})
-		var tier := rep_tier()
-		var pool: Array = QD.UNIQUES.filter(func(u): return Guest.has_body(u.look) and n >= int(u.from) and tier >= int(u.get("minTier", 0)) 			and not list.any(func(x): return x.key == u.key) 			and n - int(seen.get(u.key, -9)) >= (7 if u.get("rare", false) else (2 if Quests.pull(u.key) else 3)) 			and (not u.has("partner") or seats - list.size() >= 2) and (not u.get("rare", false) or randf() < 0.5))
+		var tier := int(GameState.g.get("rank", 0))
+		var pool: Array = QD.UNIQUES.filter(func(u): return Guest.has_body(u.look) and n >= int(u.from) and (tier >= int(u.get("minTier", 0)) or GameState.g.get("met", {}).has(u.key)) 			and not list.any(func(x): return x.key == u.key) 			and n - int(seen.get(u.key, -9)) >= (7 if u.get("rare", false) else (2 if Quests.pull(u.key) else 3)) 			and (not u.has("partner") or seats - list.size() >= 2) and (not u.get("rare", false) or randf() < 0.5))
 		pool.append_array(pool.filter(func(u): return Quests.pull(u.key)))   # a step to hear about: they come round more often
 		if not pool.is_empty():
 			var u: Dictionary = pool.pick_random()

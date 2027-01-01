@@ -38,7 +38,7 @@ const UPGRADES := [
 	{"id": "nookfire", "cat": "Rooms", "name": "Fireside nook", "cost": 30, "desc": "Fire lovers rate you higher."},
 	{"id": "nookquiet", "cat": "Rooms", "name": "Quiet corner", "cost": 30, "desc": "Quiet guests rate you higher."},
 	{"id": "nookview", "cat": "Rooms", "name": "Window seat", "cost": 25, "desc": "Snow watchers rate you higher."},
-	{"id": "innsign", "cat": "Outdoors", "name": "Lantern-lit inn sign", "cost": 60, "desc": "Some nights an extra guest comes."},
+	{"id": "innsign", "cat": "Outdoors", "name": "Lantern-lit cabin sign", "cost": 60, "desc": "Some nights an extra guest comes."},
 	{"id": "feeder", "cat": "Outdoors", "name": "Bird feeder", "cost": 30, "desc": "Birds come to visit your yard."},
 	{"id": "telescope", "cat": "Outdoors", "name": "Brass telescope", "cost": 75, "desc": "Look at the stars on clear nights."},
 	{"id": "sauna", "cat": "Outdoors", "name": "Log sauna", "cost": 120, "desc": "Guests who use it rate you higher."},

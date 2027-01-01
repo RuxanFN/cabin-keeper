@@ -7,9 +7,9 @@ extends RefCounted
 ## Left to later PRs: favours and the peddler's sale (the shop), the fish pail, arcs and keepsakes (story).
 
 const D := preload("res://data/guests_data.gd")
-const MILESTONES := [[10, "Ten guests fed. Feels like an inn."], [25, "25 guests fed. The valley knows you."],
+const MILESTONES := [[10, "Ten guests fed. Word is getting around."], [25, "25 guests fed. The valley knows you."],
 	[50, "50 guests fed. Ada would be amazed."], [100, "100 guests fed. You're on the signpost."],
-	[200, "200 guests. Your inn is legend."]]
+	[200, "200 guests. Your cabin is legend."]]
 const CAT_GIFTS := ["a felt mouse", "a pinecone", "a single mitten (not yours)", "a crow feather", "a very proud stick"]
 const STORY_LETTERS := {
 	"hollis": "Ice is thick on the lake this year. I keep a perch in the snow for you, in case you come down. — H.",
@@ -44,6 +44,7 @@ static func run(guests: Guests) -> Dictionary:
 	var N_: Dictionary = GameState.n
 	var list: Array = guests.guests
 	var before: int = G_.guestsServed
+	var fed_before := Rank.fed(G_)
 	var money := guests.settle()
 	var earned: int = money.earned
 	var served: int = money.served
@@ -71,6 +72,7 @@ static func run(guests: Guests) -> Dictionary:
 			milestone = m[1]
 			G_.milestones.append(m[0])
 			break
+	var ups := Rank.settle(G_)
 	G_.plan = NightEvents.make_plan(G_.night + 1, G_.plan)
 	G_.sale = null
 	G_.morningPick = null
@@ -94,6 +96,9 @@ static func run(guests: Guests) -> Dictionary:
 		news.append(["Cat", cat_news])
 	if skiers:
 		extras.append({"art": "w_clear", "who": "Ski hill", "sub": "Lift tickets", "tip": skiers})
+	for r in ups:
+		earned += int(Rank.LIST[r].coins)
+		extras.append({"art": "star", "who": "Bonus", "sub": Rank.LIST[r].name, "tip": Rank.LIST[r].coins})
 	news.append_array(N_.get("news", []))
 	if int(N_.turnedAway) > 0:
 		var t: int = N_.turnedAway
@@ -102,7 +107,7 @@ static func run(guests: Guests) -> Dictionary:
 	var final: bool = G_.night == GameState.FINAL_NIGHT
 	GameState.save_game()
 	return {"night": G_.night, "final": final, "rows": rows, "extras": extras, "empty": list.is_empty(), "earned": earned, "coins": G_.coins, "served": served,
-		"news": news, "letter": letter, "plan": {} if final else G_.plan, "rank": guests.next_rank(), "story": _story(list)}
+		"news": news, "letter": letter, "plan": {} if final else G_.plan, "rank": Rank.progress(G_, Rank.fed(G_) - fed_before), "ups": ups, "story": _story(list)}
 
 
 ## The story guest's note and gift, if one was fed.
@@ -117,9 +122,9 @@ static func _story(list: Array) -> Dictionary:
 ## A guest's row: what they wrote, their stars and tip, and `bad`, the one thing that would have pleased them more.
 static func _row(g: Guest, quote: String) -> Dictionary:
 	if g.state == "none":
-		return {"who": g.data.name, "quote": "", "bad": "Never made it to the door", "stars": "", "tip": 0}
+		return {"who": g.data.name, "look": g.data.get("look", {}), "quote": "", "bad": "Never made it to the door", "stars": "", "tip": 0}
 	var fed: bool = g.state == "fed" or g.state == "asleep"
-	return {"who": g.data.name, "quote": quote, "bad": _bad(g, fed), "stars": star_str(g.stars), "tip": g.tip, "dish": g.dish_key if fed else ""}
+	return {"who": g.data.name, "look": g.data.get("look", {}), "quote": quote, "bad": _bad(g, fed), "stars": star_str(g.stars), "tip": g.tip, "dish": g.dish_key if fed else ""}
 
 
 static func _bad(g: Guest, fed: bool) -> String:
@@ -161,13 +166,13 @@ static func _memory(g: Guest) -> String:
 	if g.cocoa_perfect:
 		m.append("There was a GOLDEN marshmallow in my cocoa. I am telling everyone." if g.get("gold_mallow") else "Cocoa with marshmallows, poured just so.")
 	if g.get("mediated"):
-		m.append("I was a grump. The innkeeper sorted it out kindly. I owe them a pie.")
+		m.append("I was a grump. The keeper sorted it out kindly. I owe them a pie.")
 	if g.shawl:
 		m.append("Someone tucked a tartan quilt over my knees. I nearly cried.")
 	if N_.get("bellRung", false):
 		m.append("There is a supper bell by the door. When it rang, everyone cheered.")
 	if int(N_.get("stars", 0)) > 0:
-		m.append("The innkeeper saw a shooting star from the yard. I made a wish too. Not telling.")
+		m.append("The keeper saw a shooting star from the yard. I made a wish too. Not telling.")
 	if g.arrive_snow < 0.15:
 		m.append("Someone had shovelled the whole path. Little things.")
 	match N_.get("event", ""):

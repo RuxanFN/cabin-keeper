@@ -172,7 +172,7 @@ func found() -> void:
 	who.rise = false
 	mgr.convo.start(who, [
 		"(sad) Is that a light? Is somebody there?",
-		{"you": "I've got you. The inn is close."},
+		{"you": "I've got you. The cabin is close."},
 		"I could see your windows. Then the snow came down, and I couldn't see my own hands.",
 		"Go slowly. I'll stay right behind you."],
 		func(): mgr.toast("Walk %s home. Stay close, in lantern light." % who.data.name))

@@ -7,7 +7,7 @@ extends RefCounted
 ## their gate open; run with `-- --all-up` to see them all. Mechanics (sleeping, cooking, the candle flame, wiping frost)
 ## come in later PRs: this only places things. Built by inn.gd in two passes: pieces with `col` first (so the
 ## trimesh colliders from static_collision.gd see them), the rest after.
-## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
+## shortcut: 1.0's reputation pieces (tier1, tier3, cork, herbs) stay closed: the yard is what a new name brings (rank.gd); they show under --all-up.
 
 const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "porch", "bits", "slope"]
 const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "porch": "clay_porch.glb", "bits": "clay_cabinbits.glb", "slope": "clay_ski_slope.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
@@ -92,7 +92,7 @@ const PLACES := [
 	["inside:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 	# outside
 	["cabin:Item_woodrack", WOODPILE_AT, PI / 2, Vector3(0.72, 1, 1), "", true],   # across the porch's left end, clear of the front window
-	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched
+	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "rank3", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched
 	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["extras:Deco_sign", Vector3(2.0, 3.06, 5.13), 0.0, U, "tier1", false],   # in the porch's gable, over the door
 	["bits:Deco_plaque", Vector3(2.9, 1.45, 3.25), 0.0, U, "tier3", false],
@@ -654,6 +654,11 @@ func _emissive(c: int) -> StandardMaterial3D:
 	return m
 
 
+const PORCH_LIGHTS := [[-4.2, -1.42], [-1.42, 1.42], [1.42, 4.2]]   ## x, post to post
+const ROOF_LIGHTS := [[Vector3(-4.5, 2.44, 5.5), Vector3(-0.75, 2.44, 5.5)], [Vector3(-0.6, 2.52, 5.61), Vector3(2.0, 3.55, 5.61)], [Vector3(2.0, 3.55, 5.61), Vector3(4.55, 2.5, 5.61)],   ## along the porch roof and its gable
+	[Vector3(4.65, 2.66, 3.82), Vector3(4.65, 4.38, 0.0)], [Vector3(4.65, 4.38, 0.0), Vector3(4.65, 2.66, -3.82)], [Vector3(-4.65, 2.66, 3.82), Vector3(-4.65, 4.38, 0.0)], [Vector3(-4.65, 4.38, 0.0), Vector3(-4.65, 2.66, -3.82)]]   ## and up both ends of the big one
+
+
 ## In the room and out in the yard, all warm. The coloured ones on the porch and the roof's edges came down (Kevin, 2026-12-29).
 func _string_lights() -> void:
 	var root := Node3D.new()
@@ -670,43 +675,41 @@ func _string_lights() -> void:
 			var t := i / 26.0
 			pts.append(Vector3(-3.85 + t * 7.7, 2.65 - sin(t * PI) * 0.32, z))
 		_strand(root, pts, bulb_in, mats_in, 0.75, wire, sock)
-	# out in the yard, all of it warm and one mesh
+	# out in the yard, all of it warm: one mesh for each name of the cabin that brings some (Rank)
 	var bulb_out := _bulb_mesh(1.0)
-	var yard := Node3D.new()
-	yard.position.y = -0.05   # the bulbs hang under their wire
-	root.add_child(yard)
-	# round the fire out back: from the cabin's corner over the three poles and home again, all warm
-	var hang := [Vector3(4.3, 2.42, -3.45)]
-	for p: Vector3 in OutsideProps.POLES:
-		hang.append(p + Vector3(0, 2.14, 0))   # the hook on a pole, which stands on the yard at -.06
-	hang.append(hang[0])
-	for k in 4:
-		var a: Vector3 = hang[k]
-		var b: Vector3 = hang[k + 1]
-		var n := roundi(a.distance_to(b) / 0.34)
-		var pts: Array[Vector3] = []
-		for i in n + 1:
-			var t := float(i) / n
-			pts.append(a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.26, 0))
-		_strand(yard, pts, bulb_out, mats_in, 1.0, wire, sock)
-	# over the path: from the porch beam to the arch, one along each side
-	for x in [[1.35, 1.62], [3.57, 3.30]]:
-		_strand(yard, _sag(Vector3(x[0], 2.42, 5.2), Vector3(x[1], 2.28, 10.85), 0.3), bulb_out, mats_in, 1.0, wire, sock)
+	var hang_up := func(rank: int, strands: Array, sc := 1.0) -> void:
+		var yard := Node3D.new()
+		yard.position.y = -0.05   # the bulbs hang under their wire
+		root.add_child(yard)
+		for pts: Array[Vector3] in strands:
+			_strand(yard, pts, bulb_out, mats_in, sc, wire, sock)
+		_one_mesh(yard)
+		Rank.own(yard, rank)
+	# along the porch's beam, from post to post
+	hang_up.call(3, PORCH_LIGHTS.map(func(x): return _sag(Vector3(x[0], 2.34, 5.18), Vector3(x[1], 2.34, 5.18), 0.14)))
 	# under the swing's eaves
-	for dz in [-0.80, 0.80]:
-		_strand(yard, _sag(OutsideProps.SWING + Vector3(-1.25, 2.03, dz), OutsideProps.SWING + Vector3(1.25, 2.03, dz), 0.10), bulb_out, mats_in, 1.0, wire, sock)
+	hang_up.call(4, [-0.80, 0.80].map(func(dz): return _sag(OutsideProps.SWING + Vector3(-1.25, 2.03, dz), OutsideProps.SWING + Vector3(1.25, 2.03, dz), 0.10)))
+	# over the path: from the porch beam to the arch, one along each side
+	hang_up.call(5, [[1.35, 1.62], [3.57, 3.30]].map(func(x): return _sag(Vector3(x[0], 2.42, 5.2), Vector3(x[1], 2.28, 10.85), 0.3)))
 	# wound round the garland on the front fence, clear of the gate
-	for r in [[-8.1, 1.5], [3.4, 8.1]]:
+	hang_up.call(5, [[-8.1, 1.5], [3.4, 8.1]].map(func(r):
 		var pts: Array[Vector3] = []
 		for i in roundi((r[1] - r[0]) / 0.2) + 1:
 			var a := i * 1.35
 			pts.append(Vector3(r[0] + i * 0.2, 0.72 + sin(a) * 0.10, YardFence.FZ1 + cos(a) * 0.15))
-		_strand(yard, pts, bulb_out, mats_in, 0.9, wire, sock)
-	_one_mesh(yard)
+		return pts), 0.9)
+	# round the fire out back: from the cabin's corner over the three poles and home again
+	var hang := [Vector3(4.3, 2.42, -3.45)]
+	for p: Vector3 in OutsideProps.POLES:
+		hang.append(p + Vector3(0, 2.14, 0))   # the hook on a pole, which stands on the yard at -.06
+	hang.append(hang[0])
+	hang_up.call(6, range(4).map(func(k): return _sag(hang[k], hang[k + 1], 0.26, 0.34)))
+	# along the roof's edges
+	hang_up.call(7, ROOF_LIGHTS.map(func(e): return _sag(e[0], e[1], 0.0)))
 
 
-func _sag(a: Vector3, b: Vector3, deep: float) -> Array[Vector3]:
-	var n := roundi(a.distance_to(b) / 0.3)
+func _sag(a: Vector3, b: Vector3, deep: float, step := 0.3) -> Array[Vector3]:
+	var n := roundi(a.distance_to(b) / step)
 	var pts: Array[Vector3] = []
 	for i in n + 1:
 		pts.append(a.lerp(b, float(i) / n) - Vector3(0, sin(float(i) / n * PI) * deep, 0))
@@ -871,12 +874,14 @@ func _flame_on(wick: Node3D) -> void:
 			m.set_surface_override_material(k, f)
 
 
-## Is this gate open? Upgrade ids come from GameState; gifts and reputation tiers are later PRs.
+## Is this gate open? An upgrade's id, a gift, or `rank3`: the cabin's third name (Rank).
 func gate_open(gate: String) -> bool:
 	if gate.begins_with("!"):   # stands there until that is bought
 		return not gate_open(gate.substr(1))
 	if gate == "" or "--all-up" in _args:
 		return true
+	if gate.begins_with("rank"):
+		return Rank.at() >= int(gate.substr(4))
 	match gate:
 		"gift_record", "gift_rug":
 			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
