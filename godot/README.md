@@ -559,7 +559,7 @@ out of their sack onto a heap (`clay_chop.glb`, set `chop` of `build_clay_props.
 build it again when `keeper_arms.py` changes. The blade's polish is `shaders/steel_shine.gdshader`, lit only by the room's lights. A cut's meshes are made on a worker thread. S, the stick pulled back, or walking off leaves: the basket is as it was. The view is `CUT_AT`, `CUT_TO`, `CUT_FOV` in cooking.gd. Pictures:
 `python godot/tools/quiet_run.py godot_console --path godot --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 -- --inn --cut-shots <dir> carrot,potato,onion`. The cut goes where the knife is, not where the notch was. Even
 cuts give `n.prepPts` (0-2), a head start on the first star; `n.cutUp` turns the basket into the board in your left mitten. At the pot hold E: mouse up
-sweeps the real pieces off the board (`move`), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
+sweeps the very slices you cut off the board (`move`; `CutBoard.slices` hands them over, `SoupPot.drop` floats them, full size all the way; only a board loaded from a save has the small `Bit_*` pieces), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
 on `Fire.SNOW_LAYER` with their own light, because the hearth's own light burns them white that close. No fingers on mittens anywhere (Kevin).
 **The fire's logs** are `Hearth_logs` / `Hearth_coals` in the same Blender script; `shaders/hearth.gdshader` glows by the vertex colours' alpha.
 While you cut, and while the board or a jug is up, the view glides to one set camera (`Cooking._pot_view`, `VIEW_AT`, `VIEW_FOV`), the same from wherever you stand, and your feet stay put.
@@ -569,7 +569,7 @@ Run it: `godot --path godot --debug -- --inn`.
 Minigame pads (`scripts/cozy_pad.gd`, `CozyPad`, and its stir, seasoning, fish, axe, cocoa and cookie pads; Kevin 2026-12-13: "more
 satisfying, higher quality, cuter"): a hit throws outlined hearts and stars, a white impact star and a hopping word (PERFECT!,
 NICE!, OOPS in a 3 x 5 font at 2x; only the newest hit's word shows), holds the picture a few frames (hit-stop: `_stop`) and
-squashes the pad about its bottom. A miss puffs a grey cloud and shakes. No hard rings: a pad over liquid sets `splash` each frame
+squashes the pad about its bottom (`pivot`; the stirring gauge about its own middle, `CozyStir.grade`). A miss puffs a grey cloud and shakes. No hard rings: a pad over liquid sets `splash` each frame
 (the broth, cocoa), and a hit there throws drops and a soft broken `ripple` in that colour. `stars()` hops a newly earned star
 and runs a glint along the row. Soup pieces (`CozyStir.FOOD`): potato and turnip chunks with peel, carrot coins with their core,
 onion ring pieces; each kind rides every ring of the swirl. The marshmallow drop sits under a kitchen window

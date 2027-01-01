@@ -272,7 +272,7 @@ func _chop(off := 0.0) -> String:
 		return "the basket never got chopped (%s)" % g.chop
 	for k in n.basket:   # the slices themselves lie on the board now, as large as they were cut, none off its edge
 		var mine: Array = g.bits.filter(func(q): return q.kind == k)
-		if PrepGame.CUTS.has(k) and (mine.size() != PrepGame.CUTS[k] + 1 or mine.any(func(q): return not q.has("mesh") or absf(q.turn.determinant() - 1.0) > 0.01 or absf(q.s) > 0.19 or absf(q.l) > 0.11)):
+		if PrepGame.CUTS.has(k) and (mine.size() != PrepGame.CUTS[k] + 1 or mine.any(func(q): return not q.has("mesh") or absf(q.turn.determinant() - 1.0) > 0.01 or q.s - q.w < -0.18 or q.s + q.w > 0.185 or absf(q.l) > 0.11)):
 			return "cut %s, but on the board lies %s" % [k, mine]
 	if int(n.prepPts) != (2 if off <= PrepGame.NEAR.x else (1 if off <= PrepGame.NEAR.y else 0)):
 		return "cuts %.0f px off gave %s prep points" % [off, n.prepPts]

@@ -231,7 +231,7 @@ func grab() -> void:
 		return
 	lay_out()
 	tip = {"k": 0.0}
-	hand = Vector2(-0.13, 0.0)
+	hand = Vector2(-0.19, 0.0)   # behind everything on it
 	_sweeping = false
 	_sweep_wait = 0.0
 	tilt = 0.0

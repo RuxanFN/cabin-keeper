@@ -21,7 +21,7 @@ const SACK := 0.6        ## how large a sack is drawn: its own size hides the bo
 const SLANT := 0.68        ## rad: and how far aslant the handle lies in its palm
 const TURN := 0.42         ## rad: how far its wrist is turned on the handle, as modelled (build_knife_arm.py)
 const GLOW := 0.9
-const ROW := Vector2(-0.200, 0.190)   ## what is cut waits along the back from here to here, as large as it was: two foods at most, the last one stays put
+const ROW := Vector2(-0.168, 0.172)   ## what is cut waits along the back from here to here, as large as it was: two foods at most, the last one stays put
 const BACK := -0.115     ## and that row's far side
 const HEAP := 0.8        ## how large a heap of grain is drawn
 const AWAY := Vector3(-0.06, 0.10, 0.44)   ## under the view: where food comes up from
@@ -159,7 +159,7 @@ func lay(kind: String, cuts: Array) -> void:
 	_west = -half
 	var b := Basis(Vector3.BACK, F[1]) * Basis(Vector3.RIGHT, F[2]) * Basis.from_scale(Vector3.ONE * F[3])
 	var part := MeshCut.take(src.mesh, Transform3D(b, Vector3(-(F[4] + F[5]) * 0.5, 0, 0)))
-	if kind == "turnip":   # its leaves are off already: lying down they would stand in the board
+	if kind in ["turnip", "carrot"]:   # the leaves are off already: a turnip's would stand in the board, and nobody wants them in the soup
 		part = MeshCut.split(part, -half - 0.014)[1]
 	var skin := src.get_active_material(0)
 	model.free()
@@ -507,7 +507,7 @@ func _step_food(slide: float, aside: float) -> void:
 
 
 static func _length(kind: String) -> float:
-	return (FOOD[kind][5] - FOOD[kind][4] + (0.10 if kind == "carrot" else 0.0)) if FOOD.has(kind) else 0.1   # with its greens
+	return (FOOD[kind][5] - FOOD[kind][4] + (0.014 if kind == "carrot" else 0.0)) if FOOD.has(kind) else 0.1
 
 
 ## Its place at the back, full size: the slices close up, leaning as far as leaves room for `rest`, what has yet to go there.

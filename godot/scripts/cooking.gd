@@ -1030,6 +1030,7 @@ func _cut_shots(dir: String, list: String) -> void:
 	p.rotation.y = atan2(-to.x, -to.z)
 	prep.grab()
 	for f in 16 * 12:
+		n["fire"] = 80.0
 		if prep.at_pot() and f > 50:
 			var g := (f - 50) % 70
 			prep.move(Vector2(0, -12) if g < 30 else Vector2((-9 if f < 120 else 9) if g < 45 else 0, 24))
@@ -1043,10 +1044,20 @@ func _cut_shots(dir: String, list: String) -> void:
 	sheet.save_png(dir.path_join("cut_sweep.png"))
 	stir.grab(true)
 	for f in 100:
+		n["fire"] = 80.0
 		stir.stir.cx = 22.0 * cos(f * TAU / 60.0)
 		stir.stir.cy = 22.0 * sin(f * TAU / 60.0)
 		await get_tree().process_frame
 	(await grab.call() as Image).save_png(dir.path_join("stirred.png"))
+	stir.pad.grade("perfect")
+	var strip := Image.create(1920, 420, false, Image.FORMAT_RGB8)
+	for f in 16:   # the gauge through a perfect turn, every other frame
+		var im: Image = await grab.call()
+		im.convert(Image.FORMAT_RGB8)
+		strip.blit_rect(im, Rect2i(im.get_width() * 2 / 3, im.get_height() / 5, 120, 420), Vector2i(f * 120, 0))
+		for w in 2:
+			await get_tree().process_frame
+	strip.save_png(dir.path_join("pop.png"))
 	get_tree().quit()
 
 
