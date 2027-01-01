@@ -37,6 +37,7 @@ var lever := 0.0              ## -1 your end up .. 1 down
 var auto := 0.0               ## checks and shots: strokes a second in place of the keys
 var strokes := 0
 var cart: Node3D
+const EARTH_TOP := -0.2   ## over the roof stones (-0.22), under the yard's snow (-0.06): higher, it lay black on the snow by the outhouses
 var run: Node3D               ## the tunnel's own meshes and lamps, drawn only when somebody can see them
 var trunk: Node3D
 var photo: Node3D
@@ -309,7 +310,9 @@ func _earth() -> void:
 		var s1 := s0 + 0.8
 		for k in ring.size() - 1:
 			for q in [[s0, k], [s0, k + 1], [s1, k + 1], [s0, k], [s1, k + 1], [s1, k]]:
-				st.add_vertex(TunnelWay.at(q[0]) + TunnelWay.right(q[0]) * ring[q[1]].x + Vector3.UP * ring[q[1]].y)
+				var v := TunnelWay.at(q[0]) + TunnelWay.right(q[0]) * ring[q[1]].x + Vector3.UP * ring[q[1]].y
+				v.y = minf(v.y, EARTH_TOP)
+				st.add_vertex(v)
 		s0 = s1
 	var mi := MeshInstance3D.new()
 	mi.name = "Earth"

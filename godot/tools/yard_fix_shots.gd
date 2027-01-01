@@ -27,8 +27,8 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62
 	get_tree().root.add_child(cam)
-	for part in ["patch", "deep", "fence", "mail", "trees", "perf"]:
-		if only == "" or part in only.split(","):
+	for part in ["find", "sweep", "patch", "deep", "fence", "mail", "trees", "perf"]:
+		if only == "" and part != "find" or part in only.split(","):
 			_bare()
 			await call("_" + part)
 	get_tree().quit()
@@ -83,6 +83,52 @@ func _walk(path: Array) -> void:
 	Input.action_release("forward")
 	for f in 20:
 		await get_tree().physics_frame
+
+
+## How much of the picture is black, by day.
+func _black() -> int:
+	for f in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var n := 0
+	for y in range(0, img.get_height(), 8):
+		for x in range(0, img.get_width(), 8):
+			var c := img.get_pixel(x, y)
+			if maxf(c.r, maxf(c.g, c.b)) < 0.045:
+				n += 1
+	return n
+
+
+## What draws a black patch: everything near is hidden in turn, and what takes the black with it is named.
+func _find() -> void:
+	await _put(Vector3(-6.7, 0.6, 2.2))
+	cam.make_current()
+	cam.look_at_from_position(inn.to_global(Vector3(-7.4, 0.8, 3.6)), inn.to_global(Vector3(-5.6, 0.0, 2.2)))
+	var all: int = await _black()
+	print("FIND black ", all)
+	for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not is_instance_valid(g) or not g.is_visible_in_tree() or not (g.global_transform * g.get_aabb()).intersects(inn.global_transform * AABB(Vector3(-7.5, -3, 0), Vector3(1.5, 4, 1.5))):
+			continue
+		g.visible = false
+		var n: int = await _black()
+		g.visible = true
+		print("FIND %s %s: %d" % ["<<<" if absi(n - all) > all / 4 else "", g.get_path(), n])
+
+
+## All over the yard, from above, with the keeper there: black where there should be snow.
+func _sweep() -> void:
+	for x in range(-22, 14, 5):
+		for z in range(-20, 17, 4):
+			if absf(x) < 5 and z > -5 and z < 7:
+				continue
+			await _put(Vector3(x, 1.2, z))
+			cam.make_current()
+			cam.look_at_from_position(inn.to_global(Vector3(x, 8.5, z + 0.5)), inn.to_global(Vector3(x, 0, z)))
+			var n: int = await _black()
+			print("SWEEP (%d, %d): %d" % [x, z, n])
+			if n > 30:
+				await _save("sweep_%d_%d" % [x, z], 1)
 
 
 ## Round the outhouses: their left side, their fronts, the far side.

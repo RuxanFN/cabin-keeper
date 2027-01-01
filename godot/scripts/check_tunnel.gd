@@ -100,6 +100,7 @@ func _run() -> String:
 						continue
 					return "%s is in the tunnel %.1f m along, %.1f m aside, %.1f m up" % [hit.collider.get_path(), s, off, h]
 		s += 0.4
+	var over := 0
 	s = 2.0   # under the ground for the snow, the sky and the sounds, standing or sitting, all the way
 	while s < 57.0:
 		if not TunnelWay.inside(TunnelWay.at(s) + Vector3.UP * 1.72):
@@ -108,6 +109,23 @@ func _run() -> String:
 	for o in [Vector3(-39.0, 1.9, -7.4), Vector3(-30.0, 2.6, -4.5), Vector3(0, 1.0, 0)]:
 		if TunnelWay.inside(o):
 			return "out in the yard at %s it counts as the tunnel" % o
+	s = 1.5   # up on the snow over it you are out of doors, and no earth of it shows there
+	while s < TunnelWay.ROCKS - 1.0:
+		for off in [-1.5, 0.0, 1.5]:
+			var o := TunnelWay.at(s) + TunnelWay.right(s) * off
+			var w := _inn.to_global(o)
+			var top := SnowTrails.inst.ground_at(w.x, w.z)
+			if is_nan(top):
+				continue
+			over += 1
+			var q := _inn.to_local(Vector3(w.x, top, w.z))
+			if TunnelWay.inside(q):
+				return "standing on the snow at %s it counts as the tunnel" % q
+			if minf(o.y + 2.78, CellarTunnel.EARTH_TOP) > q.y - 0.05:
+				return "the earth over the tunnel shows in the snow at %s" % q
+		s += 0.5
+	if over < 60:
+		return "only %d spots of snow over the tunnel" % over
 	# ---- no lantern hangs from nothing: wood just over every chain
 	for c in _inn.find_children("Chain*", "MultiMeshInstance3D", true, false):
 		var top: Vector3 = c.get_meta("top")

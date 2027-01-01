@@ -75,7 +75,7 @@ static func inside(p: Vector3) -> bool:
 		return false
 	var n := near(p)
 	var h := p.y - at(n.x).y
-	return n.x < MOUTH and n.y < (1.7 if n.x < 50.0 else 2.6) and h > -0.9 and h < 2.9
+	return n.x < MOUTH and n.y < (1.7 if n.x < 50.0 else 2.6) and h > -0.9 and h < (2.5 if n.x < ROCKS else 2.9)   # by the cabin the yard is only 2.7 m over the floor
 
 
 ## The same of a point in the world.
