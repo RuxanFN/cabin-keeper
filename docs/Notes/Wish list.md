@@ -40,7 +40,6 @@ The map feels empty: several side roads end at benches, and some places give not
 - [ ] **Restore the ski resort** (Kevin, 2026-12-28; after the ski hill's models): its broken sign hangs by one chain until you put it back up, and the lodge inside is in disorder for you to set right. Make restoring it fun. The snow groomer should drive at night too; it is too wide for the jumps and gates on the run, so it needs a way of its own. Design: [[2026-12-28-ski-hill-design]], "Restoring the resort"
 - [ ] **Mountain beacons** (summit, ridge view, Pine Hollow, lookout, village): bring firewood and relight five old beacons. Each stays lit and brings a new guest; all five give a big night scene
 - [ ] **Hot springs:** clear the snow, open the pools, soak under the stars. Bath salts for guests, who start asking for the springs
-- [ ] **Husky kennel** (`east_snowfield`): drive a dog sled, deliver parcels for coins, open new trails, and bond with a dog that visits the inn. Needs a road or trail out to it
 - [ ] **Ice cave** (High Pass): ring ice chimes to open chambers; glowing ice for lamps at the inn, and a rare find that changes daily
 - [ ] **Treasure maps** in fish, geodes and guests' letters: a sketch of a real spot, where you dig up a chest
 - [ ] **Sled run prizes:** coins for stars, new sleds for beating times

@@ -66,6 +66,7 @@ func _read(road: Node3D) -> void:
 		_place(lots[key], out.call([MapSites.at(key).x, MapSites.at(key).y]))
 	_place("Fishing Village", line.call([road.lane_path[-1]])[0], out.call([114, 166]))
 	_place("High Pass", line.call([road.pass_path[-1]])[0], out.call([-181, 294]))
+	_place("Husky Kennel", out.call([SledTrails.YARD.x - 8.0, SledTrails.YARD.y]))
 	_place("Lookout", out.call([37, 184]))
 	_place("Lookout Tower", out.call([-188, 337]))
 	_place("Farm", out.call([105, 447]))

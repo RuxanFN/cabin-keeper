@@ -1559,6 +1559,17 @@ Two places off the road outside town, on the land `data/map_sites.json` keeps fo
 - **Subtitles** (`subtitle.gd`): the speaker's name and the words, no box. `conversations.gd` uses it too, with the replies under it.
 - **Check:** `-- --title --check` watches the first line, skips, and wants the keeper standing on the platform with the controls; then no map before the stand, one after, and the taxi (`Taxi.check_ride`: parked on the asphalt, the door, the taxi in every shot of the film, black while it is moved, on the ground, no jolt and no sliding sideways, its front wheels turning in and straight when it stands, waiting for the keeper to be clear, then home). **Pictures:** `-- --inn --arrival --mute --opening-shots <dir>` (`ARRIVAL_FROM`, `ARRIVAL_EVERY`), and `--taxi-shots <dir>` for a town car, the taxi's whole ride from inside and above, and a guest's car (`tools/taxi_shots.gd`).
 
+### The husky kennel and the sled trails (2027-01-01)
+
+Design: `docs/superpowers/specs/2027-01-01-husky-kennel-design.md`. The kennel stands by the fair's road; the trails run over the river to three cabins on the east snowfield.
+
+- `scripts/sled_trails.gd`: the three loops as plain maths (`at(k, l, off)`, `way`, `stop`, `wide`, `near`). To move a trail, change `OUT`, `BACK` or `LOOPS`; the packed snow, the posts, the cabins, the boxes and the tree-free strip all follow.
+- `scripts/kennel.gd`: builds it on the road zone's worker thread, runs Solveig and the four dogs, and keeps the book in `g.husky`: `{parcels, bond, pet, day, done}`. `today()` is the night's number.
+- `scripts/dog_sled.gd`: the ride. It follows its trail by `l` (metres along) and `x` (metres off the middle); there is no physics body. `auto` drives it for the check and the pictures.
+- `scripts/husky.gd`: one dog, `go(speed)` or `rest(pose)`. `scripts/husky_visit.gd`: Aila in the cabin.
+- Check: `--inn --check --only kennel`. Pictures: `python tools/quiet_run.py godot_console --path . -- --inn --hour 14 --kennel-shots <dir> [yard | ride | ride one | visit]`.
+- Models: `cabin-keeper/blender/build_clay_kennel.py` (`-- kennel,dogsled`), the dogs in `tools/tripo/animals.py`, Solveig (`musher`) in `tools/tripo/sculpt_guests.py`.
+
 ### The old ski hill (2026-12-28)
 
 On the `ski` lot of `data/map_sites.json`, west of Pine Hollow. `SkiHill` (`ski_hill.gd`, `road.ski`) builds the lot, the top and the mending, and says when the lift runs; `SkiLift` (`ski_lift.gd`) moves the chairs and the rider.

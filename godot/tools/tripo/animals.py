@@ -183,11 +183,15 @@ def polarbear():
         piece('LegB' + n, (s * .21, .88, -.45)); mass([E((s * .215, .820, -.450), (.175, .300, .240)), C((s * .212, .600, -.450), (s * .210, .360, -.490), .170, .135), C((s * .210, .360, -.490), (s * .210, .120, -.460), .135, .125), E((s * .210, .070, -.420), (.132, .070, .145))], fur, .07, .0090, cut=lambda x, y, z: -y); paw(s * .210, -.420)
     legs(1, 'L'); legs(-1, 'R')
 
+@animal('huskygrey', .72)
+@animal('huskyblack', .72)
+@animal('huskyred', .72)
+@animal('huskywhite', .72)
 @animal('dog', .72)
 def dog():   # a husky
-    grey, white = shade(0x6C7078, 0x44484F), shade(0xF6F1E6, 0xD6CBB8); PINK = 0xE8A79C
+    grey, white = shade(*{'huskyblack': (0x3A3A40, 0x1E1E24), 'huskyred': (0xA8653A, 0x74401F), 'huskywhite': (0xE4DCCB, 0xBFB29A)}.get(KIND, (0x6C7078, 0x44484F))), shade(0xF6F1E6, 0xD6CBB8); PINK = 0xE8A79C; TEAM = KIND.startswith('husky')   # the kennel's four wear a harness
     piece('Body', (0, 0, 0), None)
-    mass([E((0, .455, .130), (.112, .125, .130)), E((0, .450, -.040), (.105, .108, .180)), E((0, .465, -.200), (.106, .115, .115)), C((0, .49, .17), (0, .54, .25), .100, .090)], two(grey, white, lambda x, y, z: np.maximum(.435 + .10 * np.sin(z * 14 + 1) * .2 - y, z - .205 - .5 * np.abs(x) - .3 * (y - .46)), .010), .07, .0062)
+    BODY = [E((0, .455, .130), (.112, .125, .130)), E((0, .450, -.040), (.105, .108, .180)), E((0, .465, -.200), (.106, .115, .115)), C((0, .49, .17), (0, .54, .25), .100, .090)]; mass(BODY, two(grey, white, lambda x, y, z: np.maximum(.435 + .10 * np.sin(z * 14 + 1) * .2 - y, z - .205 - .5 * np.abs(x) - .3 * (y - .46)), .010), .07, .0062)
     mass([C((0, .490, .205), (0, .400, .200), .070, .052)], white, .02, .0075, melt=.012)
     piece('Head', (0, .5, .22))
     def mask(x, y, z):   # white face, a grey cap that comes down between the eyes
@@ -205,6 +209,17 @@ def dog():   # a husky
         piece('LegF' + nn, (s * .07, .4, .16)); mass([E((s * .072, .412, .150), (.046, .080, .060)), C((s * .070, .350, .155), (s * .070, .070, .160), .040, .033)] + paw(.166), low, .025, .0024, cut=lambda x, y, z: .01 - y)
         piece('LegB' + nn, (s * .08, .41, -.2)); mass([E((s * .076, .402, -.195), (.056, .105, .080)), C((s * .074, .320, -.185), (s * .072, .190, -.225), .046, .035), C((s * .072, .190, -.225), (s * .070, .070, -.205), .035, .032)] + paw(-.196), low, .025, .0024, cut=lambda x, y, z: .01 - y)
     legs(1, 'L'); legs(-1, 'R')
+    if TEAM:   # webbing over the shoulders and round the ribs, a strap along each side back to the tug over the tail
+        piece('Harness', (0, .46, 0))
+        def shell(x, y, z):
+            e = dist(BODY[0], x, y, z)
+            for q in BODY[1:]: e = smin(e, dist(q, x, y, z), .07)
+            return np.abs(e - .0120) - .0050
+        web = {'huskygrey': 0xC23F32, 'huskyblack': 0xE2A32E, 'huskyred': 0x3F78B5, 'huskywhite': 0x3E8A5E}[KIND]
+        for d in (lambda x, y, z: np.abs((z - .155) * .88 + (y - .46) * .47) - .0125, lambda x, y, z: np.abs(z + .020) - .0125, lambda x, y, z: np.maximum(np.abs(y - .475 - .10 * np.maximum(-z - .05, 0)) - .0105, np.maximum(z - .16, -.262 - z))):
+            put(lambda x, y, z, d=d: smax(shell(x, y, z), d(x, y, z), .004), shade(web, {0xC23F32: 0x8C2820, 0xE2A32E: 0xA9741A, 0x3F78B5: 0x26517F}.get(web, 0x27613F), .4, 40), (-.16, .30, -.34), (.16, .62, .30), .002)
+        for s in (1, -1): tube([(s * .100, .497, -.262), (s * .060, .512, -.335), (0, .505, -.372)], [.0065, .0060, .0070], web, k=.002)
+        mass([E((0, .505, -.380), (.014, .012, .012))], 0x9A9EA4, .004)
     piece('Tail', (0, .52, -.3)); tl = curve([(0, .515, -.270), (0, .600, -.350), (0, .700, -.350), (0, .742, -.270), (0, .705, -.200)], 5); rr = np.interp(np.linspace(0, 1, len(tl)), [0, .2, .55, .85, 1], [.036, .050, .058, .042, .010]); mass([C(tuple(tl[i]), tuple(tl[i + 1]), rr[i], rr[i + 1]) for i in range(len(tl) - 1)], two(grey, white, lambda x, y, z: .055 - np.hypot(y - .635, z + .245) + .02, .010), .02, .0065)
 
 @animal('hare', .40)

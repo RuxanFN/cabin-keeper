@@ -353,5 +353,8 @@
  "rank_prize": 1,
  "zip_clamp": 4,
  "zip_taut": 1,
- "zip_stop": 1
+ "zip_stop": 1,
+ "husky_bark": 5,
+ "husky_howl": 2,
+ "husky_eager": 2
 }

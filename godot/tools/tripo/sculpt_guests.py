@@ -341,6 +341,15 @@ def petkeeper():   # Poppy Marsh, who feeds and brushes the pet shop's animals (
     pouch(AP, .0560, .3950, .0330, .0300, m); blob((.0480, front(AP, .048, .44) - .010, .4420), (.0100, .0070, .0200), 0xE8813A, .003); blob((.0640, front(AP, .064, .44) - .010, .4400), (.0090, .0065, .0160), 0xE8E0CC, .003)
     mitts(0xF0BE9C); trousers(cl(0x44566E, .45, 42)); boots(cl(0x7A4A30, .45, 40), cl(0x3A281E), 0x3A2018, lace=0xF6EBD2); build(room=True)
 
+def musher():   # Solveig Dahl, who runs the husky kennel (scripts/kennel.gd): a red anorak with a pale fur ruff, a blue wool hat, two silver-blonde plaits
+    H, G = who(0xE8AE8C, 0xDCC9A0, her=1, seed=97, brow=0xB09A70); updo(H, G, HC + np.array([0, .62, .30]) * .1060); parted(H, G); burns(H, G, -14)
+    for s in (1, -1): plait(G, [(s * .0940, .0100, .7700), (s * .1080, -.0420, .7420), (s * .0980, -.0900, .6960), (s * .0860, -.1200, .6350), (s * .0780, -.1290, .5700)], 0x3F78B5, .0205)
+    beanie(cl(0x2F5E8C, .42, 60), cl(0xF1E6CE, .45, 60), top=.0980, h=.0250); pompom((0, .0080, 1.0020), .0290, fur()); lift(0, .97)
+    R_ = 0xB5382E; c = cl(R_, .42, 42); B = body(1.03, .33); C = coat(B, c, hem=.3500, flap=.0130, rs=(.0690, .0660, .0630, .0620, .0640, .0620)); cuffs(0xEADFC8, .3400, .0560, .0170, furry=1)
+    furcollar(cl(0xEADFC8, .5, 150), r=.0760, w=.0290, z0=.7230, lean=.12); toggles(C, (.6050, .5350, .4650), 0xC99A5C)
+    for s in (1, -1): pouch(C, s * .0820, .4450, .0310, .0300, c)
+    mitts(0x8A5E36); trousers(cl(0x38424E, .45, 42), bottom=.235); tall(0x7A5434, .260, .0590, .0650); build(room=True)
+
 def gemtrader():   # a plum velvet coat and a cream scarf, silver hair swept into a bun, a jeweller's loupe on its cord, a great green brooch
     H, G = who(0xF0C4A4, 0xD4D2D6, her=1, seed=73, brow=0x9A989E); KN = np.array([0, .60, .80]); K = HC + KN * .1060; updo(H, G, K); parted(H, G); bun(G, K, KN, 1.15, tie=cl(0x2E9A78)); glasses(H, 0xB98A34)
     V = 0x5C2F62; c = cl(V, .42, 45); B = body(1.0, .24, 1.08); C = coat(B, c, hem=.2700, flap=.0140, rs=(.0660, .0630, .0620, .0640, .0690, .0690)); cuffs(0xD8B45A, .3400, .0590, .0100); lapels(C, cl(dk(V, .75)), z0=.6000, w=.0270); buttons(C, (.5450, .4750, .4050), GOLD, x=.006, r=.0095)
