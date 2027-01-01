@@ -369,13 +369,13 @@ func _take() -> void:
 	var held := Hands.clone_item("Item_mug")
 	dress(held, float(n.get("cupFill", 1.0)), int(n.get("mallows", 0)), bool(n.get("goldMallow", false)))
 	HandMove.go(h, held, HandMove.world(func(): return from), func(): return h.hand_at() * Cocoa.mug_held(),
-		{"at": MUG_GRIP, "along": Vector3.UP, "r": 0.0066, "keep": true, "clear": true, "out_t": CloseView.EASE, "move_t": 0.6,
+		{"at": MUG_GRIP, "along": Vector3.UP, "r": 0.0066, "keep": true, "clear": true, "out_t": CloseView.EASE * 0.9, "move_t": 0.6,
 		"taken": _lifted.bind(here),
 		"put": func(was: Transform3D): h.hand_over("cup", was)})
 
 
 ## The hand is on it: the one on the hearth, which stood there till now, is the one in your hand.
-func _lifted(here: Node3D) -> void:
+func _lifted(here) -> void:
 	Sfx.play("cup_lift", null, 0.7)
 	if is_instance_valid(here):
 		here.visible = false

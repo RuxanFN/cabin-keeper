@@ -651,6 +651,14 @@ goes to your hand as it is: `n.cupFill`, `n.mallows`. Strip of it: `-- --inn --w
 
 Check: `scripts/check_cocoa.gd` (after the cooking check): stepping back from a full kettle, perfect pour, deluxe cocoa to a stub guest, F sip, six perfect
 scoops, bake, golden cookies to a guest, the chest quilt on a real guest. Screenshots: `godot --path godot -- --inn --cocoa-shots <dir>`.
+
+### Wiping a window by hand (Christian, 2027-01-01)
+`scripts/frost.gd` keeps its 40x40 cells and their numbers; what is new is how it looks. `_begin` puts the cloth on (E, the mouse button or the pad) and `_lean_in` takes your
+view to the glass: `scripts/close_view.gd` (`CloseView`, the cocoa uses it too), a camera that eases to where its owner says and back, holds the keeper still and lowers what
+you carry. `_hold_cloth` draws the rest each frame: a clay rag (`Item_wipecloth`, `build_clay_props.py -- chores`) turns into the stroke, squashes under it and hops over the
+bars, with a mitten laid on it (`WorldArms`, pose "cradle"). Indoors the second sash slides up out of the way. Let go and the view stays half a second, so the next press goes on
+where you were; a clean pane stays for 1.2 s; any step, a menu or someone else's camera ends it at once. Check: `check_player.gd` `_lean` (`-- --check --only player`).
+Strips of every window: `-- --inn --window-shots <dir> wipe`.
 ## Night flow and the morning (port PR 9)
 `scripts/night_flow.gd` (`NightFlow`, a child of the scene that has the `Inn`, `Player` and `Guests`; `mountain_inn.gd` adds it in one line) is 1.0's "Night flow".
 - **The plan:** `night_events.gd` (`NightEvents`) holds `EVENTS`, `CHALLENGES`, `make_plan(night, prev)` and `challenge_done(guests)` with 1.0's numbers and lines. `GameState.g.plan` is `{night, event, challenge}` (null when none); `apply_plan()` copies it into `n.event`, `n.challenge`, `n.storm` (= `Fire.storm()`, which reads the event), `n.open` (only the tutorial night starts open) once per night (`n.planned`), so a trip to the road and back does not roll it again. `NightSky.cloud()` is 1.0's `skyCloud()` (storm number, fog is all cloud).
@@ -1409,7 +1417,7 @@ One course of water, all of it in `blender/falls_course.py` (Godot x, z and heig
 - `blender/build_cabin_clay.py` makes `clay_cabin.glb` (shell, porch, door, window frames, peg rail, woodpile shelter, porch skirt; `--set shell`) and, with `clay_furniture.py`, `clay_furniture.glb` (the furniture, resculpted from 1.0's own meshes, so sizes, pivots and node names are the same; `--set furn`). Run both sets side by side. To look without baking: `--only porch,Item_bed --preview <path> --views porch,f0`.
 - **Not one baked colour, unlike the stores.** Decorate repaints by material name (`LogA`, `Floor1`, `WoodDark`...), so each name stays its own material: a plain colour (`baseColorFactor`) times a grey "tone" map, plus a normal map, both shared by the whole set. A new piece must use the slot names its category lists in `decor_data.gd`.
 - `decor.gdshader` takes the clay's `tone` and `relief` maps, and presses soft edges round bricks and tiles (`bulge`).
-- **Curtains:** the drapes wear `curtain.gdshader` (`curtain_stir.gd`), which Decorate used to skip, so only the valance changed colour. `Decor.apply` now sets the finish on that shader too.
+- **Curtains:** the drapes wear `curtain.gdshader` (`curtain_stir.gd`), which Decorate used to skip, so only the valance changed colour. `Decor.apply` now sets the finish on that shader too. Its gather at the tie is `g * g`, never `pow()`: of a number below 0 that is NaN, and from 2026-12-28 to 2027-01-01 it left every curtain without its lower half (Christian: "split in half"). Blender and the checks cannot show that, only pictures in the game: `-- --inn --window-shots <dir> curtains`. The hem is sewn round the cloth's end, and shut, the halves lap over each other.
 - **Checks:** `check_decor.gd` `_every_finish` tries every finish of every category and stops if a colour lands on nothing, a surface shows the wrong colour or pattern, or a surface loses its clay. Pictures of all of them: `godot --path godot -- --inn --shots <dir> --all-up --decorated --finishes`.
 - After a rebuild: import (textures VRAM compressed, as for the stores), then `-- --inn --bake-colliders`.
 - **Three little lamps** (2026-12-28, upgrade `lamps`): `blender/clay_lamps.py`, `build_cabin_clay.py -- --set lamps` (`clay_lamps.glb`): a paper globe, an acorn and a cottage, set down in `InnDress.PLACES`. They are in `mains_lamp`; the meta `k` dims a small one. Furniture and decorations stay where they are: a mode to move them was tried and dropped (Kevin, 2026-12-28).
