@@ -492,7 +492,7 @@ func _people(tick: float) -> void:
 				w.rotation.y += w._ang_diff(st.spot.yaw, w.rotation.y) * minf(1.0, dt * 3.0)
 				w.torso.rotation.z = sin(Time.get_ticks_msec() * 0.0009 + w.get_instance_id() % 100) * 0.025
 				_life().steer(w, st, dt, keeper, false, mate if mate and is_instance_valid(mate) else null)
-				var mode := "browse" if String(st.spot.name).ends_with("_door_out") else "stand"
+				var mode := TownIdle.standing(st.spot.name)
 				TownIdle.tick(w, st.idle, dt, "chat" if mate and is_instance_valid(mate) else mode, keeper, mate if mate and is_instance_valid(mate) else null)
 			else:
 				TownIdle.tick(w, st.idle, dt, "sit", keeper)

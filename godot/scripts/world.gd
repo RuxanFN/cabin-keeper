@@ -790,6 +790,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("clerks", func(): return await CheckTownLife.clerks(town.get_node("Life"), player))   # clerks, opening hours, closing up
 	await CheckRun.part("regulars", func(): return await CheckTownLife.regulars(self, player))   # regulars near and far, a clock jump, the town streamed again
 	await CheckRun.part("react", func(): return await CheckTownReact.run(town.get_node("Life"), player))   # the horn, kerbs, stepping aside, storms
+	await CheckRun.part("idle", func(): return await CheckTownIdle.run(town.get_node("Life"), player))   # stood about and browsing: no arms in circles, no hands behind; the Open signs flat on their doors
 	await CheckRun.part("hold", func(): return await CheckTownHold.run(town.get_node("Life"), player))   # the rod, the knitting, cups and shopping bags
 	await CheckRun.part("meet", func(): return await CheckTownMeet.run(town.get_node("Life"), player))   # regulars stopping to talk
 	await CheckRun.part("busker", func(): return await CheckBusker.run(town.get_node("Life"), player))   # town_busker.gd: Amos walks up, sits, plays, goes home

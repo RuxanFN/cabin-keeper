@@ -107,7 +107,7 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 				b.gaiter.lean = lerpf(0.04 * wind, -0.15, jump)
 			s.up = move_toward(s.get("up", 0.0), 1.0 if acting and s.wave > 0.0 else 0.0, dt * 4.0)
 			if acting and s.wave > 0.0:   # over the gait, which takes the arm back by itself
-				b.arms[1].rotation = b.arms[1].rotation.lerp(Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), s.up)
+				ease_joint(b.arms[1], Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), s.up)
 				b.elbows[1].rotation.x = lerpf(b.elbows[1].rotation.x, -0.35, s.up)
 		TownHold.pose(b, s, dt, mode)
 		return
@@ -115,14 +115,14 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 		TownHold.pose(b, s, dt, mode)
 		return
 	# arms and legs: the routine's pose, eased in
-	var rest := [Vector3(0, 0, 0.07), Vector3(0, 0, -0.07), Vector3(-0.15, 0, 0), Vector3(-0.15, 0, 0)]
-	var p := rest.duplicate()
+	var p := [Vector3(0, 0, b.arm_hang), Vector3(0, 0, -b.arm_hang), Vector3(-0.15, 0, 0), Vector3(-0.15, 0, 0)]
 	var t: float = s.t
 	var lean: float = TownHold.BEND.get(s.hold, 0.0) if s.has("work") else 0.0
 	match s.do:
 		"cold":
-			var rub := sin(t * 10.0) * 0.035
-			p = _hands(b, Vector3(0.03 + rub, 1.07, 0.27), Vector3(-0.03 + rub, 1.06, 0.27))
+			p = _hands(b, Vector3(0.03, 1.07, 0.27), Vector3(-0.03, 1.06, 0.27))
+			p[2].y = sin(t * 10.0) * 0.17   # the forearms rub: moving the hands' targets had the elbows hunting for room
+			p[3].y = p[2].y
 			lean = 0.06
 		"hug":
 			p = _hands(b, Vector3(-0.11, 1.1, 0.24), Vector3(0.11, 1.12, 0.23))
@@ -163,14 +163,25 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 	b.set_meta("idle_do", s.do)
 	b.stand(dt)
 	for i in 2:
-		b.arms[i].rotation = b.arms[i].rotation.lerp(p[i], k)
-		b.elbows[i].rotation = b.elbows[i].rotation.lerp(p[2 + i], k)
+		ease_joint(b.arms[i], p[i], k)
+		ease_joint(b.elbows[i], p[2 + i], k)
 	TownHold.pose(b, s, dt, mode)
 	if b.mouth:
 		var talking: bool = s.do == "talk" or s.say > 0.0
 		b.mouth.visible = talking
 		if talking:
 			b.mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
+
+
+## Turn joint `j` part of the way (`k`, 0-1) to the pose `to` (its angles), the short way round. Never lerp the angles
+## themselves: one pose has many sets of them, and an arm went in circles and behind the back from one to another.
+static func ease_joint(j: Node3D, to: Vector3, k: float) -> void:
+	j.quaternion = j.quaternion.slerp(Basis.from_euler(to, j.rotation_order).get_rotation_quaternion(), k)
+
+
+## The `mode` of someone stood at `place`: at a shop's window or its shelves they browse; the cold is for outdoors.
+static func standing(place: String) -> String:
+	return "browse" if place.ends_with("_door_out") or place.ends_with("_door_in") else "stand"
 
 
 static func _pick(s: Dictionary, mode: String, other: Node3D) -> void:
@@ -187,13 +198,14 @@ static func _pick(s: Dictionary, mode: String, other: Node3D) -> void:
 
 
 ## The arm and elbow rotations that put the left hand on `l` and the right on `r` (body-local, metres up from the feet,
-## +z in front): reach_arm works them out, and the arms are put back so the caller can ease into them.
+## +z in front, clear of the belly): reach_arm works them out, and the arms are put back so the caller can ease into them.
 static func _hands(b: Guest, l: Vector3, r: Vector3) -> Array:
 	var out := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 	for i in 2:
 		var a0: Vector3 = b.arms[i].rotation
 		var e0: Vector3 = b.elbows[i].rotation
-		b.reach_arm(i, b.global_transform * (l if i == 0 else r))
+		b.elbows[i].rotation = Vector3.ZERO   # no twist left over from talking
+		b.reach_arm(i, b.global_transform * TownHold._front(b, l if i == 0 else r))
 		out[i] = b.arms[i].rotation
 		out[2 + i] = b.elbows[i].rotation
 		b.arms[i].rotation = a0

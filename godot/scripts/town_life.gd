@@ -829,7 +829,7 @@ func _people(tick: float) -> void:
 			b.torso.rotation.z = sin(t * 0.9) * 0.025
 			steer(b, st, dt, keeper, false)
 			_hello(key, b, st, keeper)
-			TownIdle.tick(b, st.idle, dt, "browse" if String(st.to).ends_with("_door_out") else "stand", keeper)
+			TownIdle.tick(b, st.idle, dt, TownIdle.standing(st.to), keeper)
 		elif st.sit_k >= 1.0:
 			_hello(key, b, st, keeper)
 			TownIdle.tick(b, st.idle, dt, "sit", keeper)
