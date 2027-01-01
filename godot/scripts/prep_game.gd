@@ -1,7 +1,7 @@
 class_name PrepGame
 extends Control
 ## Getting a basket into the pot by hand, between the pantry and stir_game.gd. Three parts, all on the mouse:
-## - `chop`: on the block by the hearth each thing is cut at its notches (a pad, cozy_chop.gd), grain is shaken from its sack;
+## - `chop`: on the board by the hearth each thing is cut at its notches (cut_board.gd is all you see of it), grain is shaken from its sack;
 ## - `tip`: at the pot, E held, the board leans on the rim and your mitten sweeps the real pieces off its end into the broth;
 ## - then what came in a jug or jar: mouse up tips it, and it runs until it is empty.
 ## Let go of E and the rest stays on the board. Cooking owns the night's state: `put_in` is told as each ingredient is all in.
@@ -20,21 +20,17 @@ const LEAN := 0.20                       ## the board's slope
 const YAW := 0.42                        ## its handle off to your left, so neither arm covers it
 
 var cook: Cooking
-var chop := {}              ## {list, at, kind, cuts: [{x, done, gap}], x, down, slide, shaken, wait, res, did}
+var chop := {}              ## {list, at, kind, cuts: [{x, done}], x, down, slide, shaken, wait, res, did, end}; every x in pixels from the food's middle
+var board: CutBoard         ## the cutting, as you see it
 var tip := {}               ## {k: how far the board or jug has come up} while E is held at the pot
-var bits: Array = []        ## on the board: {kind, s, l, r, yaw, node}; s along it toward the pot, l across
+var bits: Array = []        ## on the board: {kind, s, l, r, yaw, node}; s along it toward the pot, l across. The slices you cut (CutBoard.slices) also: {mesh, mid, half, turn, h, w, d, face}
 var jug := ""               ## what is being poured
 var left := 1.0             ## how much is still in it
 var tilt := 0.0
 var hand := Vector2(-0.13, 0.0)   ## the mitten on the board, as s, l
-var art := CozyChop.new()
 var _of := ""               ## the basket `bits` were laid out for
-var _last := {}
-var _hold := 0.0
 var _lift := 0.0
 var _at := Vector3.ZERO     ## where the sweeping mitten is, on the board
-var _lh := 38.0
-var _dt := 0.0
 var _sweep_wait := 0.0
 var _sweeping := false
 var _board: Node3D          ## board, pieces and both mittens, in the pot's space
@@ -50,7 +46,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = load("res://ui/theme.tres")
-	art.big = true
 
 
 func at_pot() -> bool:
@@ -65,8 +60,11 @@ func _sens() -> float:
 
 func start_chop() -> void:
 	var list: Array = cook._basket().filter(func(k): return not k in POURED)
-	chop = {"list": list, "at": -1, "kind": "", "cuts": [], "x": float(CozyChop.CX), "down": 9.0, "slide": 1.0, "shaken": 0.0, "wait": 0.0, "res": [], "did": []}
-	Sfx.play("pad_open")
+	chop = {"list": list, "at": -1, "kind": "", "cuts": [], "x": 0.0, "down": 9.0, "slide": 1.0, "shaken": 0.0, "wait": 0.0, "res": [], "did": [], "end": 0.0}
+	if is_instance_valid(board):
+		board.free()
+	board = CutBoard.new()
+	board.setup(self, cook.block_knife, cook.block_board)
 	_next()
 
 
@@ -74,53 +72,53 @@ func _next() -> void:
 	var C := chop
 	C.at += 1
 	C.wait = 0.0
+	C.cuts = []
 	if C.at >= C.list.size():
-		_finish_chop()
+		C.kind = ""
+		C.end = 0.001
+		Sfx.play("board_scrape")
 		return
+	var was: String = C.kind
 	C.kind = C.list[C.at]
 	Sfx.play("basket_pick")
-	C.slide = 1.0
+	C.slide = 1.0 if was != "" and CUTS.has(was) == CUTS.has(C.kind) else 1.7   # your hand fetches the knife first, or lays it down
 	C.shaken = 0.0
-	C.cuts = []
 	if CUTS.has(C.kind):
 		var n: int = CUTS[C.kind]
-		var span: float = CozyChop.LOOK[C.kind][0] * 1.5
+		var span: float = CutBoard.FOOD[C.kind][0] * 1.5
 		for i in n:
-			C.cuts.append({"x": roundf(((i + 0.5) / n - 0.5) * span + randf_range(-3.0, 3.0)), "done": false, "gap": 0.0})
+			C.cuts.append({"x": roundf(((i + 0.5) / n - 0.5) * span + randf_range(-3.0, 3.0)), "done": false})
+	board.lay(C.kind, C.cuts)
 
 
 ## Click or E: the knife comes down where it is (or the sack gets a shake).
 func cut() -> void:
 	var C := chop
-	if C.is_empty() or C.slide > 0.05 or C.wait > 0.0 or C.down < CozyChop.UP * 0.8:
+	if C.is_empty() or C.kind == "" or C.slide > 0.05 or C.wait > 0.0 or C.down < CutBoard.UP * 0.8:
 		return
 	C.down = 0.0
 	if not CUTS.has(C.kind):
 		C.shaken = minf(1.0, C.shaken + 1.0 / SHAKES)
-		art.spill(C.kind)
+		board.spill()
 		Sfx.play("salt")   # barley or oats out of the sack
 		if C.shaken > 0.99:
 			C.res.append("perfect")
-			C.wait = 0.85
+			C.wait = 1.3
 		return
-	var at: float = C.x - CozyChop.CX
-	var done: Array = C.cuts.filter(func(c): return c.done)
-	var open: float = done.reduce(func(sum, c): return sum + c.gap, 0.0)
 	var best := {}
 	var off := INF
 	for c in C.cuts:
-		if not c.done and absf(c.x + art._shift(done, c.x, open) - at) < absf(off):
+		var d: float = C.x - c.x - board.shift(c.x)
+		if not c.done and absf(d) < absf(off):
 			best = c
-			off = at - c.x - art._shift(done, c.x, open)
-	C["hit"] = null
+			off = d
 	C["stop"] = 0.0
 	C["land"] = "tap"
 	if best.is_empty() or absf(off) > FAR:
-		if absf(at) < CozyChop.LOOK[C.kind][0] + open * 0.5:
-			C.stop = CozyChop._height(C.kind)   # nothing to cut here: it only taps the skin
+		C.stop = board.top_at(C.x)   # nothing to cut here: it only taps the skin
 		return
 	C.land = "perfect" if absf(off) <= NEAR.x else ("good" if absf(off) <= NEAR.y else "miss")
-	var lo: float = -CozyChop.LOOK[C.kind][0] + 3.0
+	var lo: float = -CutBoard.FOOD[C.kind][0] + 3.0
 	var hi := -lo
 	for c in C.cuts:   # it is cut where the knife is, not where it should have been
 		if c != best:
@@ -130,7 +128,7 @@ func cut() -> void:
 				hi = minf(hi, c.x - 5.0)
 	best.x = clampf(best.x + off, lo, hi)
 	best.done = true
-	C.hit = best
+	board.slice(best.x)
 
 
 ## The edge meets the board: only now does the slice fall, and you hear and see how good it was.
@@ -141,55 +139,64 @@ func _land() -> void:
 	if grade == "tap":
 		Sfx.play("knife_board")
 		return
-	Sfx.play(CUT_SOUND[C.kind])
+	Sfx.play(CUT_SOUND[C.kind])   # no reward sound for a cut: the knife is enough (Kevin, 2026-12-28)
 	C.res.append(grade)
-	art.chips(C.x, C.kind)
-	art.burst(C.x, CozyChop.CY - CozyChop._height(C.kind) - 4.0, grade, false)   # no reward sound for a cut: the knife is enough (Kevin, 2026-12-28)
+	board.chips(C.x)
+	board.fall()
 	if C.cuts.all(func(c): return c.done):
-		C.wait = 0.85
+		C.wait = 1.3
 
 
 func _finish_chop() -> void:
 	var C := chop
-	C.kind = ""
-	_last = C
-	_hold = 0.8
 	chop = {}
 	var good: int = C.res.count("perfect") * 2 + C.res.count("good")
 	var share: float = good / float(maxi(1, C.res.size() * 2))
 	GameState.n["cutUp"] = true
+	for q in bits:
+		if is_instance_valid(q.node):
+			q.node.queue_free()
+	bits = board.slices()   # what you cut is what you carry, and what goes in
+	_of = ",".join(cook._basket())
+	left = 1.0
+	jug = ""
 	GameState.n["prepPts"] = 2 if share >= 0.8 else (1 if share >= 0.45 else 0)   # a head start on the pot's first star
 	cook._note("Even pieces!" if share >= 0.8 else "Take the board to the pot.")
-	Sfx.play("pad_close")
 
 
 func _step_chop(dt: float) -> void:
 	var C := chop
 	C.down += dt
-	C.slide = maxf(0.0, C.slide - dt * 3.2)
-	if C.get("land", "") != "" and C.down >= CozyChop.THROUGH:
+	C.slide = maxf(0.0, C.slide - dt * 1.9)
+	if C.get("land", "") != "" and C.down >= CutBoard.THROUGH:
 		_land()
-	var hit = C.get("hit")
-	for c in C.cuts:
-		if c.done and c == hit and C.down < CozyChop.THROUGH:   # the blade wedges it open a little on the way down
-			c.gap = 2.5 * clampf((C.down - CozyChop.TOUCH) / (CozyChop.THROUGH - CozyChop.TOUCH), 0.0, 1.0)
-		elif c.done:
-			c.gap = lerpf(c.gap, CozyChop.GAP, 1.0 - exp(-dt * 13.0))
-	if hit != null and C.down >= CozyChop.LIFT:
-		C.hit = null
+	if C.end > 0.0:
+		C.end += dt / 0.95
+	board.step(dt, C)
+	if C.end >= 1.0:
+		_finish_chop()
+		return
 	if C.wait > 0.0:
 		C.wait -= dt
 		if C.wait <= 0.0:
 			C.did.append(C.kind)
+			board.keep()
 			_next()
 			return
 	if not cook.near(Cooking.BLOCK_AT, 2.4):
 		chop = {}
 
 
+## The knife along the board, in pixels.
+func aim(by: float) -> void:
+	if chop.down >= CutBoard.LIFT:   # until then the stroke is made
+		chop.x = clampf(chop.x + by, -70.0, 102.0)
+
+
 # ---------------------------------------------------------------- the pot
 
-## Lays the chopped basket out on the board: one lane each, as many pieces as will float in the pot.
+## A board cut up before this was loaded: one lane for each thing, in the small pieces that float in a loaded pot.
+## shortcut: the save keeps no slices, so quitting between the board and the pot swaps them for these; save the cuts if anyone minds.
 func lay_out() -> void:
 	var b := cook._basket()
 	var key := ",".join(b)
@@ -224,7 +231,7 @@ func grab() -> void:
 		return
 	lay_out()
 	tip = {"k": 0.0}
-	hand = Vector2(-0.13, 0.0)
+	hand = Vector2(-0.19, 0.0)   # behind everything on it
 	_sweeping = false
 	_sweep_wait = 0.0
 	tilt = 0.0
@@ -271,7 +278,7 @@ func _build() -> void:
 	cook.pot.add_child(_board)
 	_board.add_child(cook.kitchen_part("Kitchen_board"))
 	for q in bits:
-		q.node = cook.pot.loose(q.kind)
+		q.node = piece(q)
 		_board.add_child(q.node)
 	_arms = WorldArms.new(cook._hands(), cook.pot.global_position + Vector3(-0.45, 0.75, 0.55))
 	cook.pot.add_child(_arms)
@@ -291,6 +298,33 @@ func _build() -> void:
 	_run.visible = false
 	_run.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cook.pot.add_child(_run)
+
+
+## What lies on the board, as a model of its own, where it lies.
+func piece(q: Dictionary) -> Node3D:
+	var n: Node3D
+	if q.has("mesh"):
+		n = MeshInstance3D.new()
+		n.mesh = q.mesh
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif q.has("heap"):
+		n = Hands.clone_item("Heap_" + q.kind)
+		n.scale = Vector3.ONE * 0.36
+	else:
+		n = cook.pot.loose(q.kind)
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_put(q, n)
+	return n
+
+
+func _put(q: Dictionary, n: Node3D) -> void:
+	var s: float = q.get("x", q.s)
+	if q.has("mesh"):
+		var b: Basis = Basis(Vector3.UP, q.yaw) * q.turn
+		n.transform = Transform3D(b, Vector3(s, q.h, q.l) - b * q.mid)
+		return
+	n.position = Vector3(s, q.get("h", TOP + q.r * 0.75), q.l)
+	n.rotation.y = q.yaw
 
 
 ## From where they come up: out of sight under the view, as the pot sees it.
@@ -322,7 +356,7 @@ func move(rel: Vector2) -> void:
 		tilt = clampf(tilt - rel.y * 0.0035 * _sens(), 0.0, 1.0)
 		return
 	var was := hand
-	hand.x = clampf(hand.x - rel.y * 0.0011 * _sens(), -0.15, EDGE + 0.01)
+	hand.x = clampf(hand.x - rel.y * 0.0011 * _sens(), -0.19, EDGE + 0.01)
 	hand.y = clampf(hand.y + rel.x * 0.0011 * _sens(), -0.09, 0.09)
 	var go := hand.x - was.x
 	_lift = 1.0 if go < -0.0003 else (0.0 if go > 0.0003 else _lift)   # drawn back it is lifted over them
@@ -331,8 +365,18 @@ func move(rel: Vector2) -> void:
 	if go <= 0.0:
 		return
 	var off := []
+	var pushed := []   # slices push the ones before them along
+	bits.sort_custom(func(a, b): return a.s < b.s)
 	for q in bits:
-		if absf(q.l - hand.y) > 0.052 + q.r * 0.5 or q.s < was.x - 0.01 or q.s > hand.x + 0.030 + q.r:
+		var w: float = q.get("w", q.r)
+		var to := -INF
+		if absf(q.l - hand.y) <= 0.052 + q.get("d", q.r) * 0.5 and q.s >= was.x - 0.01:
+			to = hand.x + 0.030 + w
+		if q.has("mesh"):
+			for m in pushed:
+				if absf(m.l - q.l) < (m.d + q.d) * 0.35:
+					to = maxf(to, m.s + (m.w + w) * 0.9)
+		if q.s > to:
 			continue
 		# The first piece touched starts the stroke. Pulling the mitten back is silent.
 		if not _sweeping:
@@ -340,15 +384,20 @@ func move(rel: Vector2) -> void:
 			if _sweep_wait <= 0.0:
 				Sfx.play("veg_sweep")
 				_sweep_wait = 0.30
-		q.s = hand.x + 0.030 + q.r + randf() * 0.004
+		q.s = to + (0.0 if q.has("mesh") else randf() * 0.004)
 		q.l = clampf(q.l + randf_range(-0.002, 0.002), -0.1, 0.1)
-		q.yaw += go * 30.0 * (0.5 if int(q.l * 1000.0) % 2 else -0.5)
+		q.yaw += go * (5.0 if q.has("mesh") else 30.0) * (0.5 if int(q.l * 1000.0) % 2 else -0.5)
+		if q.has("mesh"):
+			pushed.append(q)
 		if q.s > EDGE:
 			off.append(q)
 	for q in off:
 		bits.erase(q)
 		var from: Vector3 = cook.pot.global_transform.affine_inverse() * (_board.global_transform * Vector3(EDGE + 0.008, TOP + q.r, q.l)) if _board else Vector3(q.l, 0.2, 0.1)
-		cook.pot.drop(q.kind, from, Vector3(sin(YAW), 0, -cos(YAW)) * randf_range(0.10, 0.26) + Vector3(randf_range(-0.04, 0.04), -0.1, 0))
+		if _board and q.has("mesh"):
+			from = cook.pot.global_transform.affine_inverse() * (_board.global_transform * Vector3(EDGE + 0.008, q.h, q.l))
+			q.turn = (cook.pot.global_basis.inverse() * _board.global_basis).orthonormalized() * Basis(Vector3.UP, q.yaw) * q.turn
+		cook.pot.drop(q.kind, from, Vector3(sin(YAW), 0, -cos(YAW)) * (randf_range(0.18, 0.5) if q.has("mesh") else randf_range(0.10, 0.26)) + Vector3(randf_range(-0.04, 0.04), -0.1, 0), q)
 		if q.node:
 			q.node.queue_free()
 		if not bits.any(func(b): return b.kind == q.kind):
@@ -375,8 +424,8 @@ func _step_tip(dt: float) -> void:
 		_board.transform = Transform3D(b, Vector3(-0.055, 0.225, 0.085) + _below() * (1.0 - k) - b * Vector3(EDGE, 0, 0))
 		for q in bits:
 			if q.node:
-				q.node.position = Vector3(q.s, TOP + q.r * 0.75, q.l)
-				q.node.rotation.y = q.yaw
+				q["x"] = lerpf(q.get("x", q.s), q.s, 1.0 - exp(-dt * 30.0))
+				_put(q, q.node)
 		var g := _board.global_transform
 		if jug == "":
 			if _hold_arm:
@@ -426,10 +475,13 @@ func _step_pour(dt: float, k: float) -> void:
 
 
 func _process(dt: float) -> void:
-	_dt = dt
-	_hold = maxf(0.0, _hold - dt)
 	if not chop.is_empty():
-		_step_chop(dt)
+		if not GameState.ui_open:
+			aim(Input.get_axis("left", "right") * 70.0 * dt)
+			if Input.is_action_just_pressed("back"):   # you step away: what is not chopped goes back in the basket
+				chop = {}
+		if not chop.is_empty():
+			_step_chop(dt)
 	if at_pot():
 		if not cook.near_pot(2.8) or GameState.n.get("pot") == "ready":
 			release()
@@ -445,10 +497,7 @@ func _input(e: InputEvent) -> void:
 		or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
 	if not chop.is_empty():
 		if e is InputEventMouseMotion:
-			if chop.down < CozyChop.LIFT:
-				get_viewport().set_input_as_handled()   # the stroke is made
-				return
-			chop.x = clampf(chop.x + e.relative.x * 0.16 * _sens(), 34.0, 206.0)
+			aim(e.relative.x * 0.16 * _sens())
 			get_viewport().set_input_as_handled()   # the view does not turn while you chop
 		elif press:
 			cut()
@@ -465,26 +514,16 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()   # not the hotbar
 
 
-func _hint(text: String) -> void:
+func _hint(text: String, wide := 380.0) -> void:
 	var vp := get_viewport_rect().size
-	PadFrame.label(self, {"o": Vector2(vp.x * 0.5 - 190.0, vp.y * 0.67 - 380.0 * PadFrame.H / PadFrame.W), "k": 1.0, "cw": 380.0}, text)
+	PadFrame.label(self, {"o": Vector2(vp.x * 0.5 - wide * 0.5, vp.y * 0.67 - 380.0 * PadFrame.H / PadFrame.W), "k": 1.0, "cw": wide}, text)
 
 
 func _draw() -> void:
 	if GameState.ui_open:
-		art.hide()
 		return
 	if at_pot():
 		_hint("Mouse up pours the %s" % Recipes.ING[jug].word if jug != "" else "Sweep mouse up into the pot")
-	var live := not chop.is_empty()
-	if not live and _hold <= 0.0:
-		art.hide()
-		return
-	var C := chop if live else _last
-	var got: int = C.res.count("perfect") * 2 + C.res.count("good")
-	C["stars"] = 0 if C.res.size() < 2 else int(got / float(C.res.size() * 2) * 3.0 + 0.45)   # how even it is so far
-	art.draw(_dt, C, live)
-	var text := "All chopped"
-	if live and C.kind != "":
-		text = "Aim at a notch · click or E chops %s" % Recipes.ING[C.kind].word if CUTS.has(C.kind) else "Click or E to add %s" % Recipes.ING[C.kind].word
-	_lh = art.present(self, _dt, text, _lh)
+	elif not chop.is_empty() and chop.kind != "":
+		CozyPad.drawn = Engine.get_process_frames()   # no prompt under the crosshair meanwhile
+		_hint(Keys.say("Aim at a dashed line · click or E cuts · press S to leave" if CUTS.has(chop.kind) else "Click or E to add %s · press S to leave" % Recipes.ING[chop.kind].word, true), 560.0)
