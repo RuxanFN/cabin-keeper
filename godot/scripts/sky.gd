@@ -166,7 +166,7 @@ static func grade(e: Environment, key: DirectionalLight3D) -> void:
 	e.volumetric_fog_ambient_inject = 0.0   # lit only by lights: halos, not a second fog
 	e.volumetric_fog_sky_affect = 0.0
 	e.volumetric_fog_temporal_reprojection_amount = 0.92
-	e.ssr_enabled = true   # wet boot marks, the window glass and the varnished boards pick up the fire and lamps
+	e.ssr_enabled = true   # the window glass and the varnished boards pick up the fire and lamps
 	e.ssr_max_steps = 48
 	e.ssr_fade_in = 0.15
 	e.ssr_fade_out = 2.0

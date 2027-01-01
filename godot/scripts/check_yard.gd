@@ -38,10 +38,6 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	rs.queue_free()
 	if not ok:
 		return "roof snow: no clump fell (%s to %s)" % [str(y0), str(ys)]
-	if np.wet:   # 2.0: wet boot marks indoors, near the door only
-		var wbad := np.wet.check()
-		if wbad != "":
-			return wbad
 	kp.player = player
 	host.add_child(kp)
 	var start := player.global_position

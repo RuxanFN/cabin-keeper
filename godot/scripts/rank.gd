@@ -86,6 +86,8 @@ static func own(n: Node, r: int, until := false) -> void:
 static func _show(n: Node) -> void:
 	var on: bool = (at() >= int(n.get_meta("rank"))) != bool(n.get_meta("until"))
 	n.set("visible", on)
+	for b: CollisionObject3D in n.find_children("*", "CollisionObject3D", true, false) + ([n] if n is CollisionObject3D else []):
+		b.disable_mode = CollisionObject3D.DISABLE_MODE_REMOVE   # the loading screen makes every body stay in the physics, seen or not
 	n.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED   # a disabled body is out of the physics too
 
 

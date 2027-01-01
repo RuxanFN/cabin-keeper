@@ -67,8 +67,8 @@ func _ready() -> void:
 	_rank = 6
 	put("Prop_doghouse", 6.3, 0.6, -0.35)   # 2.0 only: a doghouse by the east wall, its door turned toward the front yard
 	_box(5.8, 6.8, 0.1, 1.1)
-	_rank = 1
-	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
+	_rank = 0
+	put("Prop_pathstones", 2.35, 8.225)   # there from the first night, so you shovel something real: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
 	_rank = 5
 	_arch()
 	_rank = 2
@@ -116,7 +116,7 @@ func _ready() -> void:
 		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
 
 
-## The roofed arch over the gate, and a lit lantern under its gable. No collider, like the fence.
+## The roofed arch over the gate, and a lit lantern under its gable. No collider.
 func _arch() -> void:
 	var arch := put("Prop_gatearch", 2.46, YardFence.FZ1)
 	_lantern(arch.find_child("ArchLantern", true, false), 1.1, 6.0, 1.8)

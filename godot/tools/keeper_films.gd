@@ -380,28 +380,23 @@ func _unpack_film() -> void:
 		_rec = ""
 
 
-## A later night's broom over wet boot marks by the door.
+## A later night's broom by the door.
 func _sweep_film() -> void:
 	for j in Wake.JOBS:
 		Wake.inst.do_for_you(j)
 	GameState.g.tutDone = true
 	await wait(4.0)
-	var wet: WetPrints = NpcPrints._inst.wet
-	for i in 24:
-		wet.mark("boot", 1.75 + 0.3 * (i % 3), 1.5 + 0.12 * i / 2.0, 0.2)
 	player.set_physics_process(true)
 	await stand(Vector3(2.0, 0.05, 0.8), Vector3(2.0, 0.0, 2.2), 0.3)
 	if not GameState.n.get("broom", false):
 		Wake.inst.take_broom()
 		await idle()
-	print("SWEEP marks before ", wet._decals.filter(func(d): return d.visible).size())
 	_rec = "sweep"
 	press(true)
 	await wait(4.0)
 	press(false)
 	await wait(0.6)
 	_rec = ""
-	print("SWEEP marks after ", wet._decals.filter(func(d): return d.visible).size())
 
 
 ## What the crosshair offers all round the open and the shut door, inside and out.

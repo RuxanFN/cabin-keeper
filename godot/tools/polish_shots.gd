@@ -1,6 +1,6 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --polish-shots <dir>` saves close-ups of the 2.0 polish pass: wet boot marks by
-## the door with the fire lit, low sun shafts in the room, a roof snow clump falling. Then quits.
+## Dev helper: `godot --path godot -- --inn --polish-shots <dir>` saves close-ups of the 2.0 polish pass: the hearth
+## with the fire lit, low sun shafts in the room, a roof snow clump falling. Then quits.
 
 var dir := ""
 
@@ -28,11 +28,6 @@ func _ready() -> void:
 		if h and "visible" in h:
 			h.visible = false
 	var cam := get_viewport().get_camera_3d()   # the keeper's own (the game draws through it), moved by hand
-	var wet: WetPrints = inn.get_node("WetPrints")
-	for i in 7:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		wet.mark("boot", 2.0 + side * 0.1, 2.7 - i * 0.38, PI, side)   # walking in from the door
-	await _shot(cam, Vector3(1.0, 1.3, 0.4), Vector3(2.0, 0, 2.0), "wet_prints.png", inn)
 	await _shot(cam, Vector3(-2.5, 1.5, 1.5), Vector3(0, 0.8, -2.6), "hearth.png", inn)
 	for h in [16.6, 17.3]:   # a low afternoon sun through the windows
 		NightClock.hold = h

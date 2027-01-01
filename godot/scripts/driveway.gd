@@ -8,16 +8,16 @@ extends DriveLane
 ## - orange-tipped plow markers on both banks every 6 m;
 ## - the ADA'S CABIN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
 ##   lamp on its crossbar lighting the board at dusk;
-## - the mailbox (clay_yard.glb Prop_mailbox) in the yard, by the path between the porch and the gate (MAIL_AT): its flag goes up when a letter has come (every other night);
+## - the mailbox (clay_yard.glb Prop_mailbox) just outside the gate (MAIL_AT): its flag goes up when a letter has come (every other night);
 ##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;
-## - two rowans heavy with red berries by the bend (clay_rowan.glb), stepping stones on the bay-to-gate path;
+## - two rowans heavy with red berries by the bend (clay_rowan.glb);
 ## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
 ## - a deer's line of hoof prints across the lane each dawn (SnowTrails, seeded by the night);
 ## - DriveSnow: the lane fills in on snowy nights and the wagon or the shovel clears it.
 ## Add under the mountain inn's root (world coordinates; the inn sits at the origin).
 
 const LIB := preload("res://assets/models/driveway.glb")
-const MAIL_AT := Vector2(0.72, 9.1)   ## left of the path as you leave, between two of its lanterns; its door to the path
+const MAIL_AT := Vector2(4.05, 12.0)   ## outside the fence, left of the gate as you leave; its door to the way in, where you and Hob walk by
 const LAMP_COL := Color(1.0, 0.72, 0.42)
 const LAMP_ON_BELOW := 0.12   ## lamp.gd ON_BELOW: the sun's height under which lamps are lit
 const MAIL := [   ## [from, lines, coins tucked in]
@@ -56,7 +56,6 @@ func _ready() -> void:
 	_sign()
 	_mailbox()
 	_rowans()
-	_stones()
 	_hoof_line(int(GameState.g.get("night", 1)))
 	_process(0.0)
 
@@ -203,7 +202,7 @@ func _sign() -> void:
 
 
 func _mailbox() -> void:
-	mailbox = _put("Prop_mailbox", MAIL_AT.x, MAIL_AT.y, PI / 2.0, 0.05)
+	mailbox = _put("Prop_mailbox", MAIL_AT.x, MAIL_AT.y, -PI / 2.0, 0.05)
 	if mailbox == null:
 		return
 	_post(mailbox.global_position, 0.07, 1.1)
@@ -222,20 +221,6 @@ func _rowans() -> void:
 		var n := _put(p[0], p[1], p[2], p[3], 0.08)
 		if n:
 			_post(n.global_position, 0.13, 3.0)
-
-
-func _stones() -> void:
-	var kinds := ["Drive_stone1", "Drive_stone2", "Drive_stone3"]
-	var i := 0
-	for k in PATH.size() - 1:
-		var a: Vector2 = PATH[k]
-		var b: Vector2 = PATH[k + 1]
-		var steps := maxi(1, roundi(a.distance_to(b) / 0.72))
-		for j in steps:
-			var p := a.lerp(b, (j + 0.5) / steps)
-			var nrm := (b - a).normalized().orthogonal() * (0.09 if i % 2 else -0.09)   # a little left, a little right
-			_put(kinds[i % 3], p.x + nrm.x, p.y + nrm.y, i * 1.3, 0.025)   # bedded in, the top a couple of cm proud
-			i += 1
 
 
 # ---------------------------------------------------------------- guests' cars in the lay-by
@@ -453,10 +438,11 @@ func check() -> String:
 		var p := (n as Node3D).global_position
 		if n.name.begins_with("Drive_marker"):
 			continue   # these stand on the banks' inner edge by design
-		if n == mailbox:   # in the yard: by the path, its door to it, clear of the porch steps, the gate's swing and the walk itself
-			if p.x < 0.3 or p.x > 1.1 or p.z < 7.0 or p.z > YardFence.FZ1 - 1.7 or (n.global_basis.z).x < 0.95:
+		if n == mailbox:   # outside the fence, its door to the way in: in reach from there, and clear of Hob's sled
+			var walk: float = absf(p.x - MailCarrier.PATH[0].x)
+			if p.z < YardFence.FZ1 + 0.4 or p.z > 13.0 or walk < 1.1 or walk > 1.8 or n.global_basis.z.x > -0.95:
 				return "the mailbox stands at %s, facing %s" % [p, n.global_basis.z]
-		elif on_lane(p.x, p.z, DW / 2.0 - 0.2) and not n.name.begins_with("Drive_stone"):
+		elif on_lane(p.x, p.z, DW / 2.0 - 0.2):
 			return "%s stands on the lane at %s" % [n.name, p]
 		var g := ground_y(p.x, p.z)
 		if absf(p.y - g) > 0.25:
