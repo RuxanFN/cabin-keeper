@@ -350,5 +350,8 @@
  "rank_fill": 1,
  "rank_up": 1,
  "rank_land": 3,
- "rank_prize": 1
+ "rank_prize": 1,
+ "zip_clamp": 4,
+ "zip_taut": 1,
+ "zip_stop": 1
 }

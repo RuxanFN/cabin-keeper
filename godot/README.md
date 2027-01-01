@@ -1594,6 +1594,13 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **Models:** `blender/build_clay_cellar.py -- bookcase,cellar,cider`. **Sounds:** `CELLAR` in `tools/pad_sounds/sounds.py`.
 - **Check:** `-- --check --only cellar`. **Pictures:** `-- --inn --cellar-shots <dir>` (`QA_CELLAR=down@4.6,room`).
 
+### The zipline home (Kevin, 2027-01-01)
+- `scripts/zipline.gd` (in the road zone, group `zipline`), models `clay_zipline.glb` (`build_clay_zipline.py`). Design: `docs/superpowers/specs/2027-01-01-zipline-home-design.md`. `g.zip` is the clamps done (0 to 3) and 4 once the winch has pulled it tight.
+- The line runs from `TOWER * JETTY` to `LAND`. `TOWER` is a copy of `PropAt_tower_0`, because the yard's woods are planted before the road is in; the check says so if the tower ever moves. `Zipline.under()` keeps tall trees out of the way in `road_scatter.gd` and `forest.gd`, and dunes off the landing in `snow_dress.gd`.
+- The tower's rail is open at that corner (`build_roadside.py` `RIM`).
+- What you hold on a ride must hang under the thing that moves (`_arm(p, i, _swing)`). Placed in world space each physics step, the arms ran a quarter of a metre ahead of the bar at full speed, since the seat is drawn between two steps.
+- Sounds: `zip_*`, `loop_zip`, `loop_winch` (Astra). Check: `--inn --check --only zip` (`check_zipline.gd`) sweeps the seat's path for anything solid, mends it and rides it. Pictures: `-- --inn --zip-shots <dir> [--hour 19] [--winch]`.
+
 ### The cellar's tunnel and the pump cart (Kevin, 2026-12-31)
 - **`cellar_tunnel.gd` (`CellarTunnel`, a child of `Cellar`):** the tunnel's meshes and walls, the cart, Ada's trunk, the icicles. **`tunnel_way.gd` (`TunnelWay`):** the plain facts of the route (`at(s)`, `near(p)`, `inside(p)`), which the snow, sounds, forest and cellar ask. It names no other class. Design: `docs/superpowers/specs/2026-12-31-cellar-tunnel-design.md`.
 - **One real place, about 60 m long.** The route is written once, as `WAY` and `LEVEL` in `blender/build_clay_tunnel.py`, which also writes `data/cellar_tunnel.json`. Change it there, rebuild `tunnel,falls`, and bake the colliders.

@@ -384,7 +384,7 @@ func _fade_step() -> void:
 
 ## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
 func _town_wanted() -> bool:
-	return keep_town or LookoutTower.up or (road != null and _along() > TOWN_LOAD)   # up the lookout tower: the town is in view
+	return keep_town or LookoutTower.up or Zipline.riding or (road != null and _along() > TOWN_LOAD)   # up the lookout tower: the town is in view
 
 
 ## How far toward town the car or the keeper is, whichever is further: they come up from the station without it (arrival.gd, taxi.gd).
@@ -458,7 +458,7 @@ func _process(_dt: float) -> void:
 				_resident.get_node("Life").routes_ahead()
 			if _town_wanted() and town == null:
 				_show_town(true)
-			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown
+			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up and not Zipline.riding:   # the binoculars keep it shown
 				_show_town(false)
 
 
@@ -526,6 +526,7 @@ func _start_autopilot() -> void:
 			CheckRun.fail("the keeper's own camera has lost the sky and the mountains (sees %d m)" % player.cam.far)
 	if "--check" in args and from_inn and branch.is_empty() and "--mine" not in args:
 		await CheckRun.part("ambient", func(): return await load("res://scripts/check_ambient.gd").new().run(player, get_parent()))
+		await CheckRun.part("zip", func(): return await load("res://scripts/check_zipline.gd").new().run(self, player))
 		await CheckRun.part("tunnel", func(): return await load("res://scripts/check_tunnel.gd").new().run(self, player, Cellar.inst.get_parent()))
 	if "--check" in args and "--mine" in args:
 		_to_mine()

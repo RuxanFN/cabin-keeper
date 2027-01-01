@@ -536,6 +536,10 @@ func _ready() -> void:
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]
 		add_child(phs)
+	if "--zip-shots" in args:   # the zipline, its two ends and the ride (tools/zip_shots.gd)
+		var zsh: Node = load("res://tools/zip_shots.gd").new()
+		zsh.dir = args[args.find("--zip-shots") + 1]
+		add_child(zsh)
 	if "--sled-shots" in args:   # the sled run from outside and from the sled (tools/sled_shots.gd)
 		var srs: Node = load("res://tools/sled_shots.gd").new()
 		srs.dir = args[args.find("--sled-shots") + 1]

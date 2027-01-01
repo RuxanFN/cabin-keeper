@@ -212,6 +212,8 @@
  "loop_stir": -34,
  "loop_street": -34,
  "loop_toast": -29,
+ "loop_winch": -27,
+ "loop_zip": -25,
  "mallow_plop": -29,
  "mallow_take": -26,
  "match_strike": -29,
@@ -345,5 +347,8 @@
  "wrench": -32,
  "yawn_f": -31,
  "yawn_m": -31,
- "yeti_hum": -27
+ "yeti_hum": -27,
+ "zip_clamp": -23,
+ "zip_stop": -23,
+ "zip_taut": -15
 }

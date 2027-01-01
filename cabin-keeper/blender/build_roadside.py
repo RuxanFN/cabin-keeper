@@ -1035,7 +1035,8 @@ for sx in (-1, 1):
     tp(box('TFooting', (.5, .5, .4), W3(sx * (LX + .45), YO - .05, .05), STONE, bevel=.04))
 cslab(-LX - .5, -LX + .5, YO, YI, .12, .3)   # the bottom landing, on the ground
 tp(box('TLanding', (1.0, 2.0, .1), W3(-LX, (YO + YI) / 2, .04), TW, bevel=.01))
-# the deck: planks on joists, knee braces from the legs to its overhang, a walkway rail open where the stair arrives
+# the deck: planks on joists, knee braces from the legs to its overhang, a walkway rail open where the stair arrives and at the
+# front's other corner, where the zipline's jetty goes out (build_clay_zipline.py)
 cslab(-DK, DK, -DK, DK, TH + .02, .18)
 PW = .19
 for i in range(int(2 * DK / PW)):   # planks across x, each its own tone and a hair off level; a gap between them
@@ -1047,7 +1048,7 @@ for sx in (-1, 1):
     for sy in (-1, 1):
         L = legxy(TH - 1.6)
         beam('TKnee', (sx * L, sy * L, TH - 1.6), (sx * (DK - .3), sy * (DK - .3), TH - .3), .12, .14)
-RIM = [((-LX + .5, -DK), (DK, -DK)), ((DK, -DK), (DK, DK)), ((DK, DK), (-DK, DK)), ((-DK, DK), (-DK, -DK))]
+RIM = [((-LX + .5, -DK), (2.72, -DK)), ((DK, -2.3), (DK, DK)), ((DK, DK), (-DK, DK)), ((-DK, DK), (-DK, -DK))]
 for a, b in RIM:
     cwall(a, b, TH, TH, 1.1)
     n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.0))
