@@ -3,6 +3,129 @@
 Christian's master list, started 2026-12-27 from a playtest of `main` at `292a843c`. This is the list to work from.
 Everything here should be high quality, with no mistakes. **When an item is finished and merged, delete it from this list.**
 
+## Playtest of January 1 (Christian, 2027-01-01)
+Christian played `play/jan1` (the merged test build). Split over twelve chats in four tracks; each chat owns one heading below and deletes its own items in its pull request. Rules: `D:\CabinKeeper\chat-rules-2027-01-02.md`. Ideas that are not to be built yet: [[Day and night ideas]].
+
+### A1 hands
+- [ ] Arms still look long, stretched or "off" getting into and out of your car and into bed, and waking up. Find out whether those animations use the updated arms at all, and fix the cause for good
+- [ ] Picking up the first log: the arm jerks into place if you look around. An arm must never jerk or snap into place, whatever you pick up and wherever you look
+- [ ] Holding firewood makes the main fingers look very long: the hand was stretched when only the firewood was meant to grow. Normal mitten, big firewood
+- [ ] Petting Biscuit while looking up and walking forward shows the arm cut off
+- [ ] You wake up holding what you went to sleep with: wake with empty hands
+- [ ] Broom: no pick-up or put-back animation, it is simply in your hand, like the shovel
+- [ ] A marker for where to put back the broom, and the same for the shovel
+- [ ] The paper bag is picked up underhand, then flips to overhand: always overhand
+- [ ] Coins: shinier, with real detail when they are in your hand
+
+### A2 cutting and soup
+- [ ] The knife rests through the counter
+- [ ] Entering cutting: zoom in first, then pick up the knife (today a cut-off arm is seen grabbing it)
+- [ ] The knife comes down faster
+- [ ] Dotted cut lines are hard to see and clip: make them clear
+- [ ] Pushing the cut pieces to the top: the arm jerks and teleports. Smooth
+- [ ] Picking up the board after cutting: the hand does not grab it, it goes through the counter, and the food falls off
+- [ ] Holding the board: turn the hand (not the arm) a little clockwise; the wrist leans left today
+- [ ] Entering stirring: the arms are seen cut off for a moment
+- [ ] A soup progress bar along the bottom while you stir
+- [ ] Stirring has a clear end: it stops when it is done (today you can stir forever)
+- [ ] Seasoning is a 3D minigame, comes every time once you own the spice rack, and never before that
+- [ ] The broth is just there in the pot: make getting it in something you do, in 3D
+- [ ] Instructions in minigames (the mouse circle on the stir, and every other): only the first time. They come back for the next go after about three mistakes. One shared helper, used by every minigame
+
+### A3 baking and cocoa
+- [ ] Taking the cookie tray jerks the arms into place
+- [ ] The tray goes through the mitten
+- [ ] There is already a tray on the counter: you take that very one, put it on the worktop, and the minigame starts there
+- [ ] Rolling and cutting cookies in 3D, like everything else in baking
+- [ ] Cocoa: the mug floats, flips round and jerks. Clean it up
+- [ ] The marshmallow minigame comes every time, even when the mug is not full, and the arm no longer hides the marshmallows you drop
+- [ ] A sound for a perfect fill
+- [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
+- [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
+
+### B1 train and taxi
+- [ ] The "Welcome to Maplewood Falls" plane and all birds only in the part where you look out of the window
+- [ ] The keeper's arm sticks through the window
+- [ ] Real birds instead of the goose: they fly in, do something of their own and leave. Nothing follows the train
+- [ ] The taxi ride shows more of the town
+- [ ] Closing the taxi's door: the arm is cut off
+- [ ] The taxi leaves tyre marks in the snow as it drives up
+- [ ] An animation for getting out of the taxi
+
+### B2 shopping and driving
+- [ ] The car is sometimes stuck when you get in to go shopping, and only "unstuck" frees it
+- [ ] A route is set on the minimap by itself when you have to go to the grocery, and again for the way home. From now on: any quest that sends you somewhere a route can lead sets it
+- [ ] A new recipe from the upgrades has to be stocked: you go and buy its ingredients
+- [ ] Never show ingredients on the shelf that you do not have. Never
+- [ ] Things taken from the pantry by mistake can be put back
+- [ ] "Your hands are full" with only about four things on you: fix
+- [ ] The cashier is a little faster
+- [ ] The coins you pay with do not teleport into his hand: he sweeps them up
+- [ ] The snow modelled along the sides of the roads does not match the real roadside snow's colour
+
+### B3 windows, doors and light
+- [ ] Wiping a window: the camera stays still, only the arm moves
+- [ ] Leaving the window: the arm goes down out of view before the camera moves back (a floating arm today)
+- [ ] Wiping sometimes misses: it clears everything under the cloth, its whole size
+- [ ] Windows are wiped through people and Biscuit: who or what stands in front comes first
+- [ ] Doors left open close by themselves after a while, the cabin's too
+- [ ] Lanterns give weak, odd light: a better light
+- [ ] You can put the lantern down
+- [ ] It is obvious when you have mail (a line in the ledger, or the like)
+- [ ] Turning the sign to Open: the time lapse really runs into night (today night only falls once you are back)
+
+### C1 yard and sweeping
+- [ ] Invisible walls where upgrades will stand later: gone until the thing is really there. Look for every one
+- [ ] You can walk through the fence
+- [ ] The mailbox stands outside the fence
+- [ ] The stone path inside the yard is there from the very start, whatever the cabin's stage
+- [ ] The stone path outside the fence goes
+- [ ] It is clear where to sweep: the whole floor is dusty but only three spots count. Not tedious
+- [ ] Wet footprints are removed entirely
+
+### C2 firewood and trees
+- [ ] Logs carry over from night to night exactly as they were. None added, none taken away
+- [ ] A stack of firewood is 20 at most
+- [ ] The log holder always shows the true number (4 showed, one was taken, 1 was left)
+- [ ] The holder inside the cabin starts empty and can be filled: the same model as in your hand, and a birch log shows as birch
+- [ ] Throwing logs on the fire is a bit faster, not too fast
+- [ ] Splitting logs with the axe is a 3D minigame
+- [ ] Felled trees always land inside the fence line
+- [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
+
+### C3 the pond
+- [ ] The ice under the pick really cracks, in high quality, not a white line
+- [ ] The fishing rod can be put back
+- [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
+
+### D1 guests
+- [ ] Opal and others rest with their arms sticking out. An old bug: check every guest in every seat and bed
+- [ ] On every guest the talking mouth shows under the normal one: one mouth
+- [ ] Rosa on night 2 sits with her eyes shut until she has her soup
+- [ ] Guests really drink cocoa and eat cookies, one thing after another in the order you gave them
+- [ ] Tilly (night 3) looks sad, and happy once she has her cookies
+- [ ] The musician's instrument is removed
+- [ ] The "lonely" need is removed
+- [ ] Waiting guests knock on the door
+- [ ] The tutorial says "Let them in" only once they are at the door
+- [ ] No sleeping while there are guests to look after or quests open
+- [ ] Halvard (night 2) stays awake until he has his ice pick back, even if he was fed first
+- [ ] Reputation grows a bit too fast (4 stars on night 6): a little slower
+
+### D2 nights 4 and 5
+- [ ] Lighting candles in the power cut with something in your hands gives you three arms: put it down first, take it up again after
+- [ ] Candles to light are highlighted, no marker over them
+- [ ] Wren (night 4) holds the light properly only in the cutscene: also standing and walking
+- [ ] Wren is further away, down the snowy road in the same direction
+- [ ] A dial phone in the cabin. Night 5: the detective rings. The people of Maplewood Falls say Ada's granddaughter or grandson (whoever you play) keeps the cabin now; he looks into why Ada went missing and wants to see you at the police station the next day. That visit is the next day's activity
+
+### D3 Biscuit's nights
+- [ ] Night 7: a cutscene of Biscuit running away, as good as the others, and only once everyone is fed
+- [ ] Picking up Biscuit and the kitten: both hands, one in each, with a real hold; the lantern arm does not stay out. Putting them down just as good, no teleporting
+- [ ] Biscuit has the bell in the mouth after being put down
+- [ ] Morning of night 8: you mend the broken fence, a satisfying 3D minigame (hammer in nails)
+- [ ] The secret bookcase cannot be opened before night 10. Night 10: a cutscene of Biscuit meowing at it, then it opens. (The demo will end there, in a cut version of its own: **do not build the demo version or its ending yet**)
+
 ## Do first
 - [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")
 

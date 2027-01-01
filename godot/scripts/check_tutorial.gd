@@ -14,7 +14,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	inn.get_parent().add_child(gs)
 	var tut := Tutorial.new(inn)
 	inn.get_parent().add_child(tut)
-	var why := await _run(host, player, inn, gs, tut)
+	var why := await _run(host, player, inn, gs, tut) if HowTo.check() else "how_to: a minigame's instructions come at the wrong time"
 	tut.queue_free()
 	gs.clear_guests()
 	gs.queue_free()
