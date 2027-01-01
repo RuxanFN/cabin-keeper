@@ -11,11 +11,11 @@ const THROW := 0.17    ## ... swung, ...
 const FLY := 0.40      ## ... through the air, ...
 const HOP := 0.16      ## ... one short hop, ...
 const HAND := 0.46     ## and the hand out of sight after it lets go
-const GRIP := Vector3(0, 0.05, 0)
-const HELD := Vector3(0.56, 0.33, 0.255)      ## how big in the hand: slim enough for a mitten to close round
-const CUP := Vector3(0, -0.021, -0.0015)     ## the hollow of the 'log' mitten (keeper_arms.py mitt_log), in the arm's own space
-const PALM := Vector3(0, 0.16, 0.022)         ## the mitten on the piece, for picking it up
-static var HOLD := Transform3D(Basis.from_euler(Vector3(0.35, 0.95, 0.3), EULER_ORDER_XYZ) * Basis(Vector3.RIGHT, 2.3) * Basis.from_scale(HELD), Vector3(0.02, -0.05, 0.05))   ## about how it lies, for the hand to turn to
+const SIZE := Vector3(0.72, 0.78, 0.66)       ## of a split third of a log (thick, long, wide): one size on the floor, in the hand, in the air and on the fire
+const GRIP := Vector3(0, 0.043, 0)            ## its middle, over its foot
+const CUP := Vector3(0, -0.0325, -0.004)     ## the hollow of the 'log' mitten (keeper_arms.py mitt_log), in the arm's own space
+const PALM := Vector3(0, 0.073, 0.007)        ## the mitten on the piece, for picking it up
+static var HOLD := Transform3D(Basis.from_euler(Vector3(0.35, 0.95, 0.3), EULER_ORDER_XYZ) * Basis(Vector3.RIGHT, 2.3), Vector3(0.02, -0.05, 0.05))   ## about how it lies, for the hand to turn to
 
 var hands: Hands
 var to: Callable       ## where it comes to lie, in the world
@@ -34,7 +34,7 @@ var _down := false
 static func piece() -> Node3D:
 	var o := Node3D.new()
 	var s := Hands.clone_item("Item_birchsplit" if int(GameState.n.get("birchWood", 0)) > 0 else "Item_split")
-	s.rotation.z = PI / 2.0
+	s.basis = Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(SIZE)
 	s.position = GRIP
 	o.add_child(s)
 	return o
@@ -43,7 +43,7 @@ static func piece() -> Node3D:
 ## The piece where the mitten of `arm` closes, in the space the arm is in.
 static func in_hand(arm: Transform3D) -> Transform3D:
 	var b := arm.basis.orthonormalized()
-	return Transform3D(b * Basis.from_scale(HELD), arm.origin + b * (CUP * Hands.ARM_SCALE - HELD * GRIP))
+	return Transform3D(b, arm.origin + b * (CUP * Hands.ARM_SCALE - GRIP))
 
 
 ## What you hold goes on the fire at `at` (in the world), and `then` runs as it lands, with the wood yours again until that moment so the fire takes it as before.
@@ -150,12 +150,12 @@ func _process(dt: float) -> void:
 func _fly(t: float) -> void:
 	var q := clampf(t / FLY, 0.0, 1.0)
 	var end: Transform3D = to.call()
-	end.origin -= end.basis.y * 0.05   # `piece` rides GRIP over its foot
+	end.origin -= end.basis * GRIP   # `piece` rides GRIP over its foot
 	var spin := Basis(end.basis.x.normalized(), -TAU * (1.0 - pow(1.0 - q, 1.4)))
 	var rot := Basis(_start.basis.get_rotation_quaternion().slerp(end.basis.get_rotation_quaternion(), q))
 	var hop := clampf((t - FLY) / HOP, 0.0, 1.0)
 	var at := _start.origin.lerp(end.origin, q) + Vector3.UP * (0.16 * 4.0 * q * (1.0 - q) + 0.035 * 4.0 * hop * (1.0 - hop))
-	_log.global_transform = Transform3D((spin * rot * Basis(Vector3.UP, 0.12 * sin(hop * PI))) * Basis.from_scale(HELD.lerp(Vector3.ONE, q)), at)
+	_log.global_transform = Transform3D(spin * rot * Basis(Vector3.UP, 0.12 * sin(hop * PI)), at)
 	if t >= FLY and t - get_process_delta_time() < FLY:
 		Sfx.play("wood", end.origin)
 	if hop >= 1.0:

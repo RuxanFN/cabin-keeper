@@ -18,12 +18,17 @@ const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot
 const VIEW_FOV := 40.0
 const STIR_AT := Vector3(0.38, 1.36, -1.72)   ## and nearer, stirring: from where you stood your arm looked far too long (Christian, 2026-12-29)
 const STIR_FOV := 50.0
+const CUT_AT := Vector3(0.0, 0.64, 0.31)     ## the set view over the cutting board, in the board's own space: square to it, its middle in the middle
+const CUT_TO := Vector3(0.0, 0.02, 0.015)
+const CUT_FOV := 33.0
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
 
 var prep: PrepGame
 var block_use: Usable
-var _block_board: Node3D       ## the board and knife while they lie on the block
+var block_board: Node3D       ## the board while it lies on the block
+var _board_home: Transform3D
+var block_knife: Node3D
 var pot_use: Usable
 var pot2_use: Usable
 var ing_use := {}              ## ingredient key -> [Usable, ...]
@@ -42,6 +47,7 @@ var _kitchen: Node3D
 
 var _pot_cam: Camera3D
 var _view := 0.0            ## 0 your own eyes, 1 the set view
+var _at_board := false      ## the set view is the one over the cutting board
 
 
 func _init() -> void:
@@ -61,14 +67,19 @@ func _ready() -> void:
 	block_use = _usable(BLOCK_AT, 2.0, 0.24, 0.05)
 	block_use.label = func(): return _fmt(block_prompt())
 	block_use.used.connect(func(_p): _use_block())
-	_block_board = kitchen_part("Kitchen_board")
-	_block_board.position = BLOCK_AT + Vector3(-0.04, 0, -0.06)
-	_block_board.rotation.y = PI / 2 + 0.05
-	add_child(_block_board)
-	var knife := kitchen_part("Kitchen_knife")
-	knife.position = BLOCK_AT + Vector3(0.125, 0, 0)
-	knife.rotation.y = PI / 2 + 0.03
-	add_child(knife)
+	block_board = kitchen_part("Kitchen_board")
+	block_board.position = BLOCK_AT + Vector3(-0.04, 0, -0.06)
+	block_board.rotation.y = PI / 2 + 0.05
+	add_child(block_board)
+	_board_home = block_board.transform
+	block_knife = kitchen_part("Kitchen_knife")
+	block_knife.position = BLOCK_AT + Vector3(0.125, 0, -0.03)
+	block_knife.rotation.y = -PI / 2 + 0.03   # its handle to your right, for your right hand
+	add_child(block_knife)
+	var shine := ShaderMaterial.new()
+	shine.shader = preload("res://shaders/steel_shine.gdshader")
+	for m: MeshInstance3D in block_knife.find_children("*", "MeshInstance3D", true, false):
+		m.material_overlay = shine
 	prep = PrepGame.new()
 	prep.cook = self
 	stir = StirGame.new()
@@ -87,6 +98,14 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--cook-shots" in args:
 		_shots(args[args.find("--cook-shots") + 1])
+	if "--cut-shots" in args:
+		_cut_shots(args[args.find("--cut-shots") + 1], args[args.find("--cut-shots") + 2])
+	if "--stir-shots" in args:
+		_stir_shots(args[args.find("--stir-shots") + 1])
+	if "--qa-cook" in args:   # play the cooking by hand, at the board with a full basket (tools/qa_cook.gd)
+		var q: Node = load("res://tools/qa_cook.gd").new()
+		q.cooking = self
+		add_child(q)
 	if "--soup-shots" in args:
 		_soup_shots(args[args.find("--soup-shots") + 1])
 
@@ -631,7 +650,7 @@ func _on_stir_result(grade: String, why: String) -> void:
 	var before := int(n.get("potQ", 0))
 	n["potQ"] = mini(3, int(n.stirPts) / 3)
 	if golden:
-		stir.pad.golden()
+		pot.golden()
 		_note("Golden swirl! " + ("A three-star pot, guests will notice" if n.potQ >= 3 else "%d perfect in a row" % n.stirPerf))
 	elif n.potQ > before:
 		_note("Chef's touch! A three-star pot, guests will notice" if n.potQ >= 3 else "Pot %s%s  Keep the rhythm" % ["*".repeat(n.potQ), "-".repeat(3 - n.potQ)])
@@ -746,10 +765,7 @@ func _build_board(hands: Hands, g: Node3D) -> Node3D:
 	g.add_child(o)
 	o.add_child(kitchen_part("Kitchen_board"))
 	for q in prep.bits:
-		var m := pot.loose(q.kind)
-		m.position = Vector3(q.s, PrepGame.TOP + q.r * 0.75, q.l)
-		m.rotation.y = q.yaw
-		o.add_child(m)
+		o.add_child(prep.piece(q))
 	var i := 0
 	for k in _basket():
 		if k in PrepGame.POURED:
@@ -805,7 +821,7 @@ func _look(dt: float) -> void:
 	var n := _n()
 	if pot_swing and not stir.stir.is_empty():
 		pot_swing.push((global_basis * ladle.basis.x) * STIR_ROCK * dt)
-	_block_board.visible = not n.get("cutUp")
+	block_board.visible = not n.get("cutUp")
 	pot.scale = Vector3.ONE * (1.2 if GameState.has_up("bigpot") else 1.0)   # as InnDress._lived scales the iron
 	var held := not stir.stir.is_empty()
 	if prep.at_pot():   # out of the way, against the far side
@@ -842,7 +858,7 @@ func _ladle_hand(held: bool) -> void:
 		_stir_arms.reach(_stir_arm, g * SoupPot.GRIP, g.basis.y.normalized(), Vector3.ZERO, cam.global_basis.x if cam else null)
 
 
-## With the ladle in hand you lean over the pot: the view turns to it (a little right of it, so the pad beside it hides nothing) and closes in.
+## With the ladle in hand you lean over the pot: the view turns to it and closes in.
 func _lean_in(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p == null or not "still" in p:
@@ -857,13 +873,16 @@ func _lean_in(dt: float) -> void:
 	p.cam.rotation.x = lerpf(p.cam.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()), k)
 
 
-## While you brush and pour, the view glides to one set spot before the hearth, wherever you stand, and back when you let go.
+## While you cut, brush and pour, the view glides to one set spot over the board or before the hearth, wherever you stand, and back when you let go.
 func _pot_view(p: Node3D, dt: float) -> void:
-	var on := prep.at_pot() or stir.active()
-	p.still = prep.at_pot() or not stir.stir.is_empty()
+	var cutting := not prep.chop.is_empty()
+	var on := prep.at_pot() or stir.active() or cutting
+	p.still = prep.at_pot() or not stir.stir.is_empty() or cutting
+	if on:
+		_at_board = cutting
 	var was := _view
 	_view = move_toward(_view, 1.0 if on else 0.0, dt / 0.5)
-	if on:
+	if on and not cutting:
 		_stir_view = move_toward(_stir_view, 0.0 if prep.at_pot() else 1.0, dt / 0.5 if was > 0.0 else 1.0)
 	if _view == 0.0:
 		if was > 0.0 and _pot_cam.current:
@@ -881,9 +900,12 @@ func _pot_view(p: Node3D, dt: float) -> void:
 		_pot_cam.make_current()
 	var e := smoothstep(0.0, 1.0, _view)
 	var eye := to_global(VIEW_AT.lerp(STIR_AT, _stir_view))
-	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0.12 * _stir_view, 0.15, 0)) - eye), eye)   # a little right of it, so the pad beside it hides nothing
+	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0.05 * _stir_view, 0.15, 0)) - eye), eye)   # a hair right of it, for the gauge beside it
+	if _at_board:
+		eye = global_transform * _board_home * CUT_AT
+		there = Transform3D(Basis.looking_at(global_transform * _board_home * CUT_TO - eye), eye)
 	_pot_cam.global_transform = (p.cam.get_global_transform_interpolated() as Transform3D).orthonormalized().interpolate_with(there, e)
-	_pot_cam.fov = lerpf(p.cam.fov, lerpf(VIEW_FOV, STIR_FOV, _stir_view), e)
+	_pot_cam.fov = lerpf(p.cam.fov, CUT_FOV if _at_board else lerpf(VIEW_FOV, STIR_FOV, _stir_view), e)
 
 
 func _process(dt: float) -> void:
@@ -937,6 +959,141 @@ func _shots(dir: String) -> void:
 	for dish in Recipes.RECIPES:
 		n["bowlDish"] = dish
 		await snap.call("cook_bowl_%s.png" % dish, Vector3(0.38, 0.1, -0.6), 0.0, -0.15)
+	get_tree().quit()
+
+
+## `godot --path godot --fixed-fps 60 -- --inn --cut-shots <dir> carrot,potato,onion`: each thing in the basket cut by a steady hand: a sheet of it, and close looks.
+func _cut_shots(dir: String, list: String) -> void:
+	await get_tree().create_timer(2.0).timeout
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var n := _n()
+	var grab := func() -> Image:
+		await RenderingServer.frame_post_draw
+		return get_viewport().get_texture().get_image()
+	n["fire"] = 70.0
+	n["basket"] = Array(list.split(","))
+	n["veg"] = "soup"
+	n["sel"] = "veg"
+	p.global_position = to_global(BLOCK_AT + Vector3(0.95, -0.76, 0))
+	var to: Vector3 = to_global(BLOCK_AT) - p.global_position
+	p.rotation.y = atan2(-to.x, -to.z)
+	p.cam.rotation.x = -0.75
+	await get_tree().create_timer(1.0).timeout
+	prep.start_chop()
+	var sheet: Image
+	var of := ""
+	var i := 0
+	while i < 90 or not prep.chop.is_empty():
+		var C := prep.chop
+		n["fire"] = 80.0
+		var k: String = (C.kind if C.kind != "" else "end") if not C.is_empty() else "after"
+		if k != of:
+			if sheet:
+				sheet.save_png(dir.path_join("cut_%s.png" % of))
+			sheet = Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+			of = k
+			i = 0
+		var open: Array = C.cuts.filter(func(c): return not c.done) if not C.is_empty() else []
+		if not open.is_empty() and C.slide <= 0.0:
+			var off: float = open[0].x + prep.board.shift(open[0].x) - C.x
+			prep.aim(clampf(off, -0.8, 0.8))
+			if absf(off) < 0.1 and C.down > 0.7:
+				(await grab.call() as Image).save_png(dir.path_join("cut_%s_aim%d.png" % [k, open.size()]))
+				var us := Time.get_ticks_usec()
+				prep.cut()
+				var cut_ms := (Time.get_ticks_usec() - us) / 1000.0
+				us = Time.get_ticks_usec()
+				prep.board.fall()
+				print("cut %s: %.1f ms, falling %.1f ms" % [k, cut_ms, (Time.get_ticks_usec() - us) / 1000.0])
+		elif not C.is_empty() and k != "end" and C.cuts.is_empty() and C.down > 0.8:
+			prep.cut()
+		if not C.is_empty() and C.wait > 0.0 and C.wait < 0.6 and not C.has("seen"):   # all the slices down, their insides up
+			C["seen"] = true
+			(await grab.call() as Image).save_png(dir.path_join("cut_%s_inside.png" % k))
+		elif C.get("wait", 0.0) <= 0.0:
+			C.erase("seen")
+		await get_tree().process_frame
+		if i % 15 == 0 and i / 15 < 16:
+			var im: Image = await grab.call()
+			if i / 15 in [6, 9, 12, 15]:
+				im.save_png(dir.path_join("cut_%s_%02d.png" % [k, i / 15]))
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(480, 270, Image.INTERPOLATE_BILINEAR)
+			sheet.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(i / 15 % 4 * 480, i / 15 / 4 * 270))
+		i += 1
+		if k == "after" and i >= 90:
+			break
+	sheet.save_png(dir.path_join("cut_after.png"))
+	(await grab.call() as Image).save_png(dir.path_join("cut_held.png"))
+	p.global_position = to_global(Vector3(0.38, 0.1, -1.0))   # and into the pot with it: two strokes, near side and far
+	to = to_global(POT_AT) - p.global_position
+	p.rotation.y = atan2(-to.x, -to.z)
+	GameState.g.wake["fire"] = true   # lit, as it is when you cook
+	prep.grab()
+	for f in 16 * 12:
+		n["fire"] = 80.0
+		if prep.at_pot() and f > 50:
+			var g := (f - 50) % 70
+			prep.move(Vector2(0, -12) if g < 30 else Vector2((-9 if f < 120 else 9) if g < 45 else 0, 24))
+		await get_tree().process_frame
+		if f % 12 == 0:
+			var im: Image = await grab.call()
+			im.save_png(dir.path_join("sweep_%02d.png" % (f / 12)))
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(480, 270, Image.INTERPOLATE_BILINEAR)
+			sheet.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(f / 12 % 4 * 480, f / 12 / 4 * 270))
+	sheet.save_png(dir.path_join("cut_sweep.png"))
+	stir.grab(true)
+	for f in 100:
+		n["fire"] = 80.0
+		stir.stir.cx = 22.0 * cos(f * TAU / 60.0)
+		stir.stir.cy = 22.0 * sin(f * TAU / 60.0)
+		await get_tree().process_frame
+	(await grab.call() as Image).save_png(dir.path_join("stirred.png"))
+	stir.pad.grade("perfect")
+	var strip := Image.create(1920, 420, false, Image.FORMAT_RGB8)
+	for f in 16:   # the gauge through a perfect turn, every other frame
+		var im: Image = await grab.call()
+		im.convert(Image.FORMAT_RGB8)
+		strip.blit_rect(im, Rect2i(im.get_width() * 2 / 3, im.get_height() / 5, 120, 420), Vector2i(f * 120, 0))
+		for w in 2:
+			await get_tree().process_frame
+	strip.save_png(dir.path_join("pop.png"))
+	get_tree().quit()
+
+
+## `godot --path godot --fixed-fps 60 -- --inn --stir-shots <dir>`: taking the ladle, too slow, at the right pace up to the golden swirl, too fast, boiling.
+func _stir_shots(dir: String) -> void:
+	await get_tree().create_timer(2.0).timeout
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var n := _n()
+	n.merge({"fire": 70.0, "pot": "cooking", "potDish": "soup", "potIngs": ["potato", "carrot", "onion"], "potCount": 3, "cook": 0.0, "boilAt": 0.0}, true)
+	p.global_position = to_global(Vector3(0.38, 0.1, -1.0))
+	p.rotation.y = 0.0
+	p.cam.rotation.x = -0.6
+	await get_tree().create_timer(1.5).timeout
+	stir.grab(true)
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var a := 0.0
+	for i in 16 * 40:
+		var turns := 0.0 if i < 60 else (0.3 if i < 160 else (1.0 if i < 500 else (2.6 if i < 560 else 1.9)))
+		n["cook"] = minf(float(n.cook), 0.5)
+		n["fire"] = 80.0
+		if i == 560:
+			n["boilT"] = 7.0
+		a += turns * TAU / 60.0
+		stir.stir.cx = 22.0 * cos(a)
+		stir.stir.cy = 22.0 * sin(a)
+		await get_tree().process_frame
+		if i % 40 == 0:
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			if i / 40 in [3, 7, 11, 13, 15]:
+				im.save_png(dir.path_join("stir_%02d.png" % (i / 40)))
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(480, 270, Image.INTERPOLATE_BILINEAR)
+			sheet.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(i / 40 % 4 * 480, i / 160 * 270))
+	sheet.save_png(dir.path_join("stir.png"))
 	get_tree().quit()
 
 
@@ -1007,8 +1164,7 @@ func _soup_shots(dir: String) -> void:
 				return
 			var open: Array = C.cuts.filter(func(c): return not c.done)
 			if not open.is_empty() and C.down > 0.6:
-				var done: Array = C.cuts.filter(func(c): return c.done)
-				C.x = CozyChop.CX + open[0].x + prep.art._shift(done, open[0].x, done.reduce(func(t, c): return t + c.gap, 0.0))
+				C.x = open[0].x + prep.board.shift(open[0].x)
 				prep.cut()
 			elif C.cuts.is_empty() and C.down > 0.4:
 				prep.cut())

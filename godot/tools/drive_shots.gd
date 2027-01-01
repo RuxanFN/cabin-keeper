@@ -13,7 +13,7 @@ func _init() -> void:
 	shots = [
 		["road_end.png", Vector3(3.0, 1.7, 60.0), Vector3(1.5, 1.4, 44.0), 9.0, night],
 		["sign.png", Vector3(-0.4, 1.7, 54.5), Vector3(-1.8, 1.5, 50.6), 9.5, night],
-		["mailbox.png", Vector3(6.0, 1.5, 53.2), Vector3(7.0, 1.1, 51.3), 10.0, func():
+		["mailbox.png", Vector3(2.2, 1.6, 7.6), Vector3(0.72, 1.0, 9.1), 10.0, func():
 			GameState.g["night"] = 2
 			GameState.g["mailRead"] = 0],
 		["bend.png", Vector3(cx.call(46.0), 1.7, 46.0), Vector3(cx.call(30.0), 1.0, 30.0), 11.0, night],
@@ -35,7 +35,7 @@ func _init() -> void:
 		["top.png", Vector3(14.0, 70.0, 34.0), Vector3(0.0, 0.0, 33.0), 17.0],
 		["bend_top.png", Vector3(0.0, 34.0, 36.5), Vector3(0.0, 0.0, 36.0), 17.5],
 		["layby_near.png", Vector3(cx.call(44.0) - 1.0, 1.7, 44.0), Vector3(cx.call(45.0) + 4.4, 0.6, 45.0), 18.0],
-		["mailbox_side.png", Vector3(8.4, 1.5, 52.4), Vector3(7.0, 1.2, 51.3), 18.2, func():
+		["mailbox_side.png", Vector3(2.5, 1.5, 9.6), Vector3(0.72, 1.1, 9.1), 18.2, func():
 			GameState.g["night"] = 2
 			GameState.g["mailRead"] = 0],
 		["path_night.png", Vector3(8.4, 1.7, 15.6), Vector3(3.6, 0.0, 12.0), 18.6, night],

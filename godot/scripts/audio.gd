@@ -310,7 +310,7 @@ func apply_volumes() -> void:
 
 static func _silent_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a == "--qa-voices":   # made to be heard
+		if a in ["--qa-voices", "--qa-cook"]:   # made to be heard
 			continue
 		if a == "--mute" or a.begins_with("--qa") or a.contains("shot") or a.begins_with("--perf"):
 			return true
@@ -499,7 +499,7 @@ func _paved(at: Vector3, kind: String) -> String:
 		return kind
 	if String((hit.collider as Node).get_parent().name).begins_with("VillageStones"):
 		return "step_walk"
-	if kind == "step_out" and (_late("snow_trails").is_deep(String((hit.collider as Node).name)) or _late("snow_trails").inst and _late("snow_trails").inst.over(hit.position) > _late("snow_trails").SUNK):   # the drifts the keeper wades through (Player._deep)
+	if kind == "step_out" and (_late("snow_trails").is_deep(String((hit.collider as Node).name)) or _late("snow_trails").inst and (_late("snow_trails").inst.wade(String((hit.collider as Node).name), hit.position) > 0.5 or _late("snow_trails").inst.over(hit.position) > _late("snow_trails").SUNK)):   # the drifts the keeper wades through (Player._deep)
 		return "step_deep"
 	if _late("snow_trails").inst and _late("snow_trails").inst.is_snow(hit.position):   # whatever it lies on (a bank by the road, the drive's snow on the asphalt)
 		return kind

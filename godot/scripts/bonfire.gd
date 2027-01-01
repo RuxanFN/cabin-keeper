@@ -38,17 +38,17 @@ func _ready() -> void:
 	add_child(body)
 	light = OmniLight3D.new()
 	light.light_color = Color("FF9A4A")
-	light.omni_range = 11.0
+	light.omni_range = 10.0
 	light.omni_attenuation = 1.6
 	light.position.y = 0.75
 	light.light_energy = 0.0
 	add_child(light)
-	flames = Fx.flames(46, Vector2(0.3, 0.3), 1.3)
+	flames = Fx.flames(42, Vector2(0.26, 0.26), 1.0)
 	flames.position.y = 0.12
 	flames.emitting = false
 	add_child(flames)
-	embers = Fx.sparks(46, 2.6, Vector2(0.18, 0.18), 1.5)
-	embers.position.y = 0.45
+	embers = Fx.sparks(36, 2.2, Vector2(0.15, 0.15), 1.25)
+	embers.position.y = 0.36
 	embers.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 7, 6))
 	add_child(embers)
 	pops = Fx.sparks(14, 1.2, Vector2(0.1, 0.1), 2.6, true)
@@ -59,8 +59,8 @@ func _ready() -> void:
 	ground.position.y = -0.48
 	add_child(ground)
 	add_child(pops)
-	smoke = ChimneySmoke.make_puffs(4.5, 5.0, 0.85, 0.55, 0.3)
-	smoke.position.y = 1.35
+	smoke = ChimneySmoke.make_puffs(4.5, 5.0, 0.7, 0.55, 0.3)
+	smoke.position.y = 1.05
 	smoke.layers = Hands.LAMP_LAYER   # the string lights' glow hangs in the smoke and burnt it white (OutsideProps.GLOWS)
 	smoke.windy = true
 	smoke.emitting = false
@@ -105,7 +105,7 @@ func near(p: Vector3) -> bool:
 func _process(dt: float) -> void:
 	_t += dt
 	var lit: bool = GameState.n.get("pit", false)
-	light.light_energy = (3.2 + sin(_t * 9.0) * 0.4 + sin(_t * 23.0) * 0.3) * NightSky.I2E if lit else 0.0
+	light.light_energy = (2.7 + sin(_t * 9.0) * 0.34 + sin(_t * 23.0) * 0.25) * NightSky.I2E if lit else 0.0
 	flames.emitting = lit
 	embers.emitting = lit
 	smoke.emitting = lit

@@ -111,6 +111,7 @@ func _pick() -> void:
 
 func start(back := randf() < 0.5) -> void:
 	GameState.n["stormLost"] = Lost.OUT
+	GameState.n["stormBack"] = back   # the back fence's rails come down (LostTrail.fence)
 	left = PATIENCE
 	trail = LostTrail.TRAIL.slice(0, 10) if back else StoryNights.TRAIL   # both ways are kept clear of trees (forest.gd)
 	var at: Vector3 = trail.back()

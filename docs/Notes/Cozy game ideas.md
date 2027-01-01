@@ -37,7 +37,7 @@ Where to start in `godot/scripts/`:
 ## Ideas, best first
 
 ### 1. Letters from guests that really arrive (small, Kevin)
-- **Today:** the morning page can say "A letter from Hollis is waiting by the road", but the mailbox reads a fixed list of its own (`driveway.gd` `MAIL`). Guests' letters go into `g.mail` (`morning_tally.gd`), which nothing reads, and stop after three. This is a bug as much as an idea.
+- **Today:** the morning page can say "A letter from Hollis is waiting by the road" (the mailbox stands by the porch path since 2027-01-01), but the mailbox reads a fixed list of its own (`driveway.gd` `MAIL`). Guests' letters go into `g.mail` (`morning_tally.gd`), which nothing reads, and stop after three. This is a bug as much as an idea.
 - **Add:** the mailbox gives you that guest's letter and its gift. Later: a recipe, a photo or a seed of the next visit.
 
 ### 2. Townsfolk you become friends with (large, Christian)

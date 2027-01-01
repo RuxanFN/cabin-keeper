@@ -109,7 +109,7 @@ func _cover() -> void:
 
 ## 1.0 `#prompt`: something you can use shows its key and the action, with a small line
 ## under it; something you cannot use yet is one dim line saying why. Usables hand over "E: verb (detail)" or a plain reason.
-## "Hold E: verb" is a job you hold the button for. `click`: the left button does it too (not in the driver's seat).
+## "Hold E: verb" is a job you hold the button for. `click`: the left button does it too (not in the driver's seat). The cap is `Usable.cap`'s.
 func show_prompt(text: String, click := true) -> void:
 	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
 	if text == "" and bar and bar.want and not GameState.ui_open:
@@ -141,7 +141,7 @@ func show_prompt(text: String, click := true) -> void:
 	if i >= 0 and verb.ends_with(")"):
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
-	_prompt.add_child(PixelHud.key(say[0]))
+	_prompt.add_child(PixelHud.key(Usable.cap(text, click)))
 	var act := PixelHud.column(4)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	act.add_child(PixelHud.text(verb.left(1).to_upper() + verb.substr(1)))

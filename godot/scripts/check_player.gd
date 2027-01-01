@@ -46,7 +46,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)   # the walk-in check may still be holding W
 	# standing up from the chair (main.gd's check) eased the view: it is still easing, and it ends
-	if not player.blending():
+	var alone := "--only" in OS.get_cmdline_user_args()   # nobody sat down before, and the keeper is still on the street
+	if alone:
+		player.global_position = inn.to_global(Vector3(0, 0.1, 1.4))
+	elif not player.blending():
 		return "sit/stand ease: the view was not easing after standing up"
 	for i in 120:
 		if not player.blending():
@@ -273,6 +276,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var after: float = frost.panes[0].level
 	if after > full - 0.1 or frost.panes[1].level < 0.9:
 		return "wiping the front pane: %.2f -> %.2f (side pane %.2f)" % [full, after, frost.panes[1].level]
+	var lean: String = await _lean(frost, player)
+	if lean != "":
+		return lean
 	frost.reset()
 	var keys := _keys(player, hud)
 	if keys != "":
@@ -366,16 +372,16 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var keep := [GameState.n.get("fire"), GameState.n.get("cabin")]
 	GameState.n["fire"] = 15.0
 	GameState.n["cabin"] = 99.0
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for f in 5:   # the bars run on every other frame (paced.gd HALF)
+		await get_tree().process_frame
 	var fire_row: Dictionary = bars._rows.fire
 	if fire_row.word.text != "Out" or fire_row.color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or bars._rows.has("body"):
 		return "HUD bars did not follow n.fire/cabin (%s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text]
 	for i in 5:   # every state of both meters, effects and all
 		GameState.n["fire"] = i * 20.0 + 10.0
 		GameState.n["cabin"] = i * 20.0 + 10.0
-		await get_tree().process_frame
-		await get_tree().process_frame
+		for f in 5:
+			await get_tree().process_frame
 		for r in HudBars.ROWS:
 			if not String(bars._rows[r[0]].word.text).begins_with(r[3][i]) or bars._rows[r[0]].state != i:
 				return "HUD meter %s at %d%% reads '%s', state %d" % [r[0], i * 20 + 10, bars._rows[r[0]].word.text, bars._rows[r[0]].state]
@@ -537,3 +543,75 @@ func _keys(player: Node3D, hud: Node) -> String:
 	player._target = was
 	u.free()
 	return why
+
+
+## S pressed or let go as a key does it, before the next frame: `Input.action_press` from here is one frame late for "just pressed".
+static func step(down: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = "back"
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+## Wiping up close, at every window from indoors: the view leans in, a mitten holds the cloth to the glass, and letting go, a step, a menu
+## or a clear pane each give your own eyes and feet back.
+static func _lean(frost: Frost, player: Node3D) -> String:
+	var tree := frost.get_tree()
+	var stood := player.global_transform
+	for wi in 3:
+		var how: String = ["letting go", "a step back", "a menu"][wi]
+		var F: Dictionary = frost.panes[wi]
+		var m: MeshInstance3D = F.m
+		var out := frost.global_position - m.global_position
+		out = m.global_basis.z * signf(out.dot(m.global_basis.z))   # into the room
+		frost.cheat()
+		player.global_position = m.global_position + out * 1.1 + Vector3.DOWN * 1.5
+		player.rotation.y = atan2(out.x, out.z)
+		player.cam.rotation.x = 0.0
+		await tree.physics_frame
+		await tree.process_frame
+		var hit := frost.pane_under_aim()
+		if hit.get("wi", -1) != wi or not hit.inside:
+			return "window %d: looking at it from the room finds %s" % [wi, hit]
+		frost.qa_hold = true
+		frost.start_wipe(hit)
+		frost._lean_in(hit)
+		await tree.create_timer(0.7).timeout
+		if not frost._view.current or not player.still or frost._arm == null or not frost._arm.is_visible_in_tree() or not frost._cloth.visible:
+			return "window %d: the view did not lean in with the cloth in hand" % wi
+		for i in 24:
+			frost._move(Vector2(200 if i % 8 < 4 else -200, 15))
+			await tree.process_frame
+		if F.level > 0.9:
+			return "window %d: wiped up close and still %.2f frosted" % [wi, F.level]
+		if wi == 0:   # the controller's A holds the cloth on too (its right stick is the mouse, which no headless run has)
+			Keys.qa_free = true
+			Keys._use(true)
+			Keys.press(Keys.A, true)
+			frost.qa_hold = false
+			await tree.create_timer(0.3).timeout
+			var on := frost.wiping()
+			frost.qa_hold = true
+			Keys.press(Keys.A, false)
+			Keys._use(false)
+			Keys.qa_free = false
+			if not on:
+				return "holding A on the controller does not keep the cloth on the glass"
+		var eye: Vector3 = m.to_local(frost._view.global_position)
+		if absf(eye.x) > float(F.w) * 0.5 or absf(eye.z) < 0.35:
+			return "window %d: the close view is at %s" % [wi, eye]
+		if wi == 1:
+			step(true)
+		elif wi == 2:
+			GameState.ui_open = true
+		else:
+			frost.qa_hold = false
+		await tree.create_timer(0.1).timeout
+		step(false)
+		GameState.ui_open = false
+		await tree.create_timer(1.3).timeout
+		frost.qa_hold = false
+		if frost._view.current or not player.cam.current or player.still or frost._arm != null or player.hands.stow > 0.0 or frost.wiping():
+			return "window %d: %s did not give the view back" % [wi, how]
+	player.global_transform = stood
+	return ""

@@ -492,7 +492,7 @@ func _update_first_night() -> bool:
 				gg.tutStep = 2
 				return true
 			var inside := in_town(13.0) and not driving()
-			if inside and Wake.did("envelope") and (not Wake.did("bought") or view_was == "groceries"):
+			if inside and (not Wake.did("bought") or view_was == "groceries"):
 				_show("groceries", "Groceries", TutorialSteps.groceries(self))
 				view_was = "" if Wake.did("bought") else "groceries"
 				return true

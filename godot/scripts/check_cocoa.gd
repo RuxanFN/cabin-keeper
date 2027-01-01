@@ -65,34 +65,95 @@ func _use(u: Usable, want_prefix: String) -> String:
 ## Plays the pour at a steady 60 fps, without waiting for frames: a slip of the finger first, then hold until what is in the
 ## mug and in the air makes the middle of the gold. None of the cocoa may go missing, and too much goes over the rim.
 func _pour_right(P: Dictionary) -> String:
-	var pads := _c.pads
+	var mug := _c.mug
 	var sim: CocoaPour = P.sim
 	P.hold = false
-	for i in 60:
-		pads.update_pour(1.0 / 60.0)
-	if pads.pour.is_empty():
+	for i in 90:
+		mug.update_pour(1.0 / 60.0)
+	if mug.pour.is_empty():
 		return "the pour ended before anything was poured"
 	var goal: float = (P.p.x + P.p.y) / 2.0 - 0.02   # the kettle's last drops as it rights itself
+	var run := 0.0   # all that left the spout
+	var was := 0.0
 	for i in 900:
-		if pads.pour.is_empty():
+		if mug.pour.is_empty():
 			break
 		var up := 0.0
 		for b in sim.air:
 			up += b.v
-		P.hold = P.hold != false and (sim.landed + up) / sim.volume(1.0) < goal if i else true
-		pads.update_pour(1.0 / 60.0)
-	if not pads.pour.is_empty():
+		run = maxf(run, sim.landed + up)
+		if sim.landed + up < was - 0.0001:
+			return "cocoa went missing in the air: %.3f, then %.3f" % [was, sim.landed + up]
+		was = sim.landed + up
+		P.hold = P.hold != false and sim.landed + up < goal if i else true
+		mug.update_pour(1.0 / 60.0)
+	if not mug.pour.is_empty():
 		return "letting go did not end the pour (%.2f full)" % P.fill
-	var have := 0.0
-	for v in sim.h:
-		have += v * 2.0
-	if sim.spill.is_empty() and sim.puddle == 0.0 and absf(have - sim.landed) > 1.0:
-		return "cocoa went missing: poured %.1f, in the mug %.1f" % [sim.landed, have]
+	if absf(run - sim.landed) > 0.01:
+		return "cocoa went missing: poured %.2f, in the mug %.2f" % [run, sim.landed]
 	var over := CocoaPour.new()
 	for i in 480:
 		over.step(1.0 / 60.0, over.fill() < 1.06)
-	if over.fill() <= 1.0 or over.puddle <= 0.0:
+	if over.fill() <= 1.0 or over.spilled() <= 0.0:
 		return "a mug poured too full (%.2f) did not run over" % over.fill()
+	for lean in [CocoaPour.REST, CocoaPour.FLOWS, CocoaPour.LEAN]:   # nothing of the kettle in the mug or the hearth, and its spout over the mug
+		var x := CocoaPour.kettle(lean)
+		var lip := x * CocoaPour.SPOUT
+		if absf(lip.x) > 0.09 or lip.y < CocoaPour.RIM + 0.04:
+			return "leaning %.2f the spout is at %s from the mug" % [lean, lip]
+		for a in 24:
+			for y in [0.0, 0.185]:
+				var q := x * Vector3(cos(TAU * a / 24.0) * 0.134, y, sin(TAU * a / 24.0) * 0.134)
+				if q.y < 0.0 or q.y < CocoaPour.RIM and Vector2(q.x, q.z).length() < 0.05:
+					return "leaning %.2f the kettle is in the mug or the hearth (%s)" % [lean, q]
+	return ""
+
+
+## Walking off before anything is poured: the kettle goes home still full, and your eyes and feet are your own.
+func _leave() -> String:
+	var kettle: Node3D = _inn.dress.model.get_node("Item_kettle")
+	var home := kettle.global_transform
+	_c.mug.start_pour(false)
+	_c.mug.pour.hold = false
+	await get_tree().create_timer(0.7).timeout
+	if not _c.mug.view.current or not _player.still or not _c.busy():
+		return "starting to pour did not lean in over the mug"
+	await get_tree().create_timer(0.5).timeout
+	if kettle.global_position.distance_to(home.origin) < 0.1:
+		return "the kettle was not lifted"
+	if not _c.mug._right.is_visible_in_tree():
+		return "nobody holds the kettle"
+	var grip := kettle.global_transform * CocoaMug.GRIP
+	if (_c.mug._right.global_transform * (_c.mug._right.get_meta("cup") as Vector3)).distance_to(grip) > 0.02:
+		return "the mitten is not round the kettle's grip"
+	load("res://scripts/check_player.gd").step(true)
+	await get_tree().create_timer(0.1).timeout
+	load("res://scripts/check_player.gd").step(false)
+	await get_tree().create_timer(1.8).timeout
+	if _c.busy() or GameState.n.kettle != "ready" or GameState.n.cup:
+		return "stepping back from the full kettle: busy %s, kettle %s, cup %s" % [_c.busy(), GameState.n.kettle, GameState.n.cup]
+	if not _player.cam.current or _player.still or _hands.stow > 0.0 or not kettle.global_transform.is_equal_approx(home):
+		return "stepping back from the kettle did not put everything back"
+	# the controller: A pours, and the left stick back ends it halfway; the mug counts as it stands and comes to your hand
+	Keys.qa_free = true
+	_c.mug.start_pour(false)
+	Keys._use(true)
+	await get_tree().create_timer(1.1).timeout
+	Keys.press(Keys.A, true)
+	await get_tree().create_timer(1.1).timeout
+	var fill: float = _c.mug.pour.get("fill", 0.0)
+	Keys.press(Keys.A, false)
+	Keys.qa_axis = {JOY_AXIS_LEFT_Y: 1.0}
+	await get_tree().create_timer(0.1).timeout
+	Keys.qa_axis = {99: 0.0}
+	await get_tree().create_timer(5.0).timeout
+	Keys.qa_axis = {}
+	Keys._use(false)
+	Keys.qa_free = false
+	if fill < CocoaMug.POUR_MIN or not GameState.n.cup or _c.busy() or _c.mug.giving() or _hands.held_key != "cup":
+		return "a mug poured halfway with the controller: %.2f full, cup %s, busy %s, holding '%s'" % [fill, GameState.n.cup, _c.busy(), _hands.held_key]
+	GameState.n["cup"] = false
+	GameState.n["kettle"] = "ready"
 	return ""
 
 
@@ -122,10 +183,14 @@ func _run(host: Node) -> String:
 	_c._tick(20.0)
 	if n.kettle != "ready":
 		return "the kettle is '%s' after 20 s on a fire" % n.kettle
+	bad = await _leave()
+	if bad != "":
+		return bad
+	_stand(Cocoa.KETTLE_AT + Vector3(0, -0.04, 1.0))
 	bad = _use(_c.kettle_use, "Hold E: pour")
 	if bad != "":
 		return bad
-	var P: Dictionary = _c.pads.pour
+	var P: Dictionary = _c.mug.pour
 	if P.is_empty():
 		return "pouring did not start"
 	bad = _pour_right(P)
@@ -134,26 +199,35 @@ func _run(host: Node) -> String:
 	await _frames(3)
 	if not n.cup or n.cupQ != "perfect" or n.kettle != "empty":
 		return "a perfect pour gave cup=%s q=%s kettle=%s" % [n.cup, n.get("cupQ"), n.kettle]
-	var D: Dictionary = _c.pads.drop
+	var D: Dictionary = _c.mug.drop
 	if D.is_empty():
 		return "a perfect pour did not start the marshmallows"
-	if _c.pads.pour_hold <= 0.0:
+	if _c.mug.pour_hold <= 0.0:
 		return "the full mug does not stay up to wobble before the marshmallows"
 	D.wob = false
+	var t0_ := 0
 	for i in 3:
-		D.t = -D.sd / 1.25 - 0.55   # the mug slides under the middle as the mallow lands
-		D.hx = 56.0
-		_c.pads.drop_one()
+		D.t = -D.sd / 1.25   # the fingers are over the middle
+		D.aim = 0.0
+		_c.mug.drop_one()
 		var t0 := Time.get_ticks_msec()
 		while not D.fall.all(func(m): return m.done) and Time.get_ticks_msec() - t0 < 5000:
 			await get_tree().process_frame
 	await _frames(5)
-	if not _c.pads.drop.is_empty() or n.cupQ != "deluxe":
+	if not _c.mug.drop.is_empty() or n.cupQ != "deluxe" or n.mallows != 3:
 		return "three marshmallows gave cup quality '%s'" % n.cupQ
+	t0_ = Time.get_ticks_msec()
+	while (_c.busy() or HandMove.running > 0) and Time.get_ticks_msec() - t0_ < 6000:
+		await get_tree().process_frame
+	if _c.busy() or HandMove.running > 0 or not _player.cam.current or _player.still:
+		return "the poured mug never came to your hand"
 	await _frames(2)
 	bad = _in_hands("cup")
 	if bad != "":
 		return bad
+	var tops := _hands.held.find_children("Mallow?", "MeshInstance3D", true, false)
+	if tops.filter(func(m): return m.visible).size() != 3:
+		return "the mug in your hand does not show its three marshmallows"
 	if Hands.item_name("cup") != "Cocoa · F":
 		return "the hotbar calls the mug '%s'" % Hands.item_name("cup")
 	_hold("cup")

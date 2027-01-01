@@ -139,7 +139,7 @@ func hush(how: String, look) -> void:
 
 func hud(on: bool) -> void:
 	for h in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if h.layer > 0 and not h.is_ancestor_of(inn.get_node("Treats").pads) and not h.is_ancestor_of(inn.get_node("Cocoa").pads) and not h is Fishing.FishPad:
+		if h.layer > 0 and not h.is_ancestor_of(inn.get_node("Treats").pads) and not h.is_ancestor_of(inn.get_node("Cocoa").pads) and not h is FishFight.Hint:
 			h.visible = on
 
 
@@ -337,17 +337,16 @@ func _pads() -> void:
 	if want(["cocoa"]):
 		var co: Cocoa = inn.get_node("Cocoa")
 		stand(Vector3(Cocoa.KETTLE_AT.x, 0.1, Cocoa.KETTLE_AT.z + 1.0), Cocoa.KETTLE_AT)
-		co.pads.start_pour(false)
-		co.pads.pour.g = Vector2(0.7, 0.9)
-		co.pads.pour.p = Vector2(0.77, 0.83)
-		co.pads.pour.hold = false
-		PadFrame.mid = true
+		await _wait(0.5)
+		co.mug.start_pour(false)
+		co.mug.pour.g = Vector2(0.7, 0.9)
+		co.mug.pour.p = Vector2(0.77, 0.83)
+		co.mug.pour.hold = false
+		co.mug._paint_band()
 		await eyes("cocoa", 6.0, Vector3(Cocoa.KETTLE_AT.x, 0.1, Cocoa.KETTLE_AT.z + 1.0), Cocoa.KETTLE_AT, func(_t):
-			if not co.pads.pour.is_empty():
-				co.pads.pour.hold = co.pads.pour.fill < 0.74, 0.4)
-		PadFrame.mid = false
-		co.pads.pour_hold = 0.0
-		co.pads.drop = {}
+			if not co.mug.pour.is_empty():
+				co.mug.pour.hold = co.mug.pour.fill < 0.74, 0.4)
+		co.mug._close()
 		GameState.n["cup"] = false
 		GameState.n["handsFree"] = true
 	if want(["soup"]):

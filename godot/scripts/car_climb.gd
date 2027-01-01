@@ -23,12 +23,12 @@ const OUT_END := 3.05
 const SEATED := 2.5                             ## s into getting in that you sit with the door shut
 
 ## Getting in, seconds from the hand on the handle less REACH. [s, eye]; the first and last are filled in.
-const IN_AT := [[0.45, Vector3(-1.62, 1.6, 0.98)], [0.72, Vector3(-1.66, 1.6, 1.0)], [1.02, Vector3(-1.4, 1.54, 0.8)], [1.32, Vector3(-1.02, 1.42, 0.56)],
-	[1.62, Vector3(-0.6, 1.385, 0.42)], [1.86, Vector3(-0.38, 1.44, 0.37)], [2.02, Vector3(-0.39, 1.45, 0.34)], [2.2, Vector3(-0.42, 1.455, 0.32)], [2.52, Vector3(-0.35, 1.475, 0.36)], [2.8, Vector3(-0.36, 1.48, 0.36)]]
+const IN_AT := [[0.42, Vector3(-1.47, 1.47, 0.82)], [0.72, Vector3(-1.58, 1.53, 0.94)], [1.02, Vector3(-1.4, 1.54, 0.8)], [1.32, Vector3(-1.02, 1.42, 0.56)],
+	[1.62, Vector3(-0.6, 1.385, 0.42)], [1.86, Vector3(-0.38, 1.44, 0.37)], [2.03, Vector3(-0.52, 1.4, 0.25)], [2.2, Vector3(-0.51, 1.405, 0.25)], [2.52, Vector3(-0.35, 1.475, 0.36)], [2.8, Vector3(-0.36, 1.48, 0.36)]]
 const IN_LOOK := [[0.45, Vector3(-29, -48, 0)], [0.74, Vector3(-20, -30, 0)], [1.05, Vector3(-18, -40, 0)], [1.35, Vector3(-20, -30, 3)],
 	[1.65, Vector3(-22, -10, 4)], [1.88, Vector3(-19, 48, 0)], [2.1, Vector3(-25, 63, -2)], [2.3, Vector3(-24, 60, 0)], [2.56, Vector3(-13, 30, 0)], [2.86, Vector3(-19, -13, 0)], [3.1, Vector3(-19, -13, 0)], [3.45, Vector3(0, 0, 0)]]
 const OUT_AT := [[0.0, Vector3(-0.36, 1.48, 0.36)], [0.5, Vector3(-0.4, 1.46, 0.33)], [0.85, Vector3(-0.46, 1.44, 0.36)], [1.15, Vector3(-0.74, 1.385, 0.46)], [1.5, Vector3(-1.2, 1.44, 0.74)],
-	[1.85, Vector3(-1.56, 1.58, 0.98)], [2.1, Vector3(-1.62, 1.6, 1.0)]]
+	[1.97, Vector3(-1.7, 1.45, 0.66)], [2.16, Vector3(-1.69, 1.45, 0.67)], [2.5, Vector3(-1.62, 1.6, 0.98)]]
 const OUT_LOOK := [[0.0, Vector3(0, 0, 0)], [0.2, Vector3(-15, -10, 0)], [0.34, Vector3(-15, -8, 0)], [0.66, Vector3(-27, 58, 0)], [0.9, Vector3(-22, 66, 0)], [1.25, Vector3(-17, 72, -4)], [1.6, Vector3(-22, 50, 0)],
 	[1.95, Vector3(-30, 12, 0)], [2.2, Vector3(-30, -8, 0)], [2.55, Vector3(-24, -36, 0)], [2.72, Vector3(-17, -34, 0)], [3.05, Vector3(0, 0, 0)]]
 
@@ -97,8 +97,8 @@ func start_out(who: Node3D) -> void:
 			break
 		_to = _ground(STANCE)   # nowhere is free: beside the door all the same, and Player._unstick sees to it
 	_at = OUT_AT.duplicate()
-	for i in [-1, -2, -3]:
-		_at[i] = [_at[i][0], _at[i][1] + Vector3(0, _to.y * (0.4 if i == -3 else 1.0), 0)]
+	for i in [-1, -2, -3, -4]:
+		_at[i] = [_at[i][0], _at[i][1] + Vector3(0, _to.y * (0.4 if i == -4 else 1.0), 0)]
 	_at.append([OUT_END, _to + Vector3(0, EYE, 0)])
 	_look = OUT_LOOK.duplicate()
 	if _skip:

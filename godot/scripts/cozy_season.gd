@@ -24,7 +24,7 @@ static func drop_x(v: float) -> float:
 
 func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float, t: float, ings: Array = []) -> void:
 	if not ensure_base("season%s%d" % [col.to_html(), rich]):
-		_paint_base(col, false)
+		_paint_base(col)
 		rect(int(BX) - 4, BY - 3, int(BW) + 8, 15, P.ink)   # the scale: a wooden bar, bland grey-blue, green, salty red
 		rect(int(BX) - 3, BY - 2, int(BW) + 6, 13, P.wood)
 		rect(int(BX) - 3, BY - 2, int(BW) + 6, 1, P.wood3)

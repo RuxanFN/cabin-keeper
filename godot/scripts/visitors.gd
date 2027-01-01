@@ -55,7 +55,7 @@ func _ready() -> void:
 	pantry.label = func(): return "E: unpack" if GameState.n.get("crate") else ShopBasket.unpack_label() if "groceries" in TownFood.pile("togo") else (Wake.pantry_label() if Wake.on() else "") if TownFood.pile("togo").is_empty() else ("" if TownFood.pile("togo").is_empty() else "E: put away")
 	pantry.used.connect(func(_p):
 		if Wake.on() and not Wake.did("envelope") and TownFood.pile("togo").is_empty():
-			Wake.inst.open_envelope()
+			Wake.inst.take_money()
 		elif not GameState.n.get("crate") and "groceries" in TownFood.pile("togo"):
 			ShopBasket.unpack()
 		elif not unpack_crate() and not TownFood.pile("togo").is_empty():

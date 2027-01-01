@@ -30,6 +30,14 @@ func _frames(k := 3) -> void:
 		await get_tree().process_frame
 
 
+## The slip is looked at only on frames with time to spare (Paced.spare), so a count of frames is not enough on a fast PC.
+func _until(ok: Callable) -> void:
+	for i in 120:
+		if ok.call():
+			return
+		await _frames(1)
+
+
 ## Press and release T `hold` seconds apart (the tap/hold test).
 ## The last list is stamped and away, and this one is in, its own stamps made.
 func _settled(tut: Tutorial, key: String) -> void:
@@ -76,6 +84,9 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 		return "tutorial: no arrow at the edge with the door behind you for a while"
 	player.global_position = inn.to_global(Vector3(0, 0.1, 0))
 	await _frames(4)
+	await _until(func(): return tut.view != null)
+	if tut.view == null:
+		return "tutorial: indoors no slip came"
 	if int(g.tutStep) != 2 or tut.view.key != "guest":   # no first night in this inn (check_wake.gd has one): on to the guest
 		return "tutorial: indoors at list %s, %s" % [g.tutStep, tut.view]
 	if guest.knock_at == INF:
@@ -89,7 +100,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	if not tut.view.rows[1].done or tut.view.rows[2].done:
 		return "tutorial: a T tap left %s" % [tut.view]
 	guest.state = "fed"
-	await _frames(3)
+	await _until(func(): return g.tutDone)
 	if not g.tutDone or GameState.tut_active():
 		return "tutorial: the soup is out and it is not over (list %s)" % g.tutStep
 	# replayed on a later night: soup and a guest, nothing of the inn undone; a held T ends it

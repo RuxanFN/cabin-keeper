@@ -96,6 +96,11 @@ const NO_BELL := ["church", "police", "fire", "townhall", "library", "doctor"]  
 const CLOSED := "Closed, opens in the morning"
 var door: DoorSwing
 var sign: Node3D            ## the board's flip: rotation.y 0 shows Open, PI Closed
+const SIGN_BACK := 0.014    ## m from the board's middle to its back (build_clay_cabinbits.py, opensign)
+const SIGN_TURN := 0.18     ## m, half its width: it comes this far off the door to turn over
+## Where the board hangs: the nail's height on the door, and how far the door stands out under it: its glass, or the bars across the glass.
+const SIGN_AT := [1.42, 0.008]
+const SIGNS_AT := {"bakery": [1.2, 0.008], "police": [1.42, 0.026], "doctor": [1.42, 0.026]}   ## the bakery's: under its wreath
 var clerk: Guest:
 	get: return _clerk.body if _clerk else null
 var closing: bool:
@@ -111,6 +116,8 @@ func _ready() -> void:
 	add_to_group("interactables")
 	door = DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0])   # Blender names the copies ShopDoor.001...
 	door.bell = not kind in NO_BELL
+	if kind == "grocery":
+		door.wide = 2.3   # at 1.5 its open leaf stood in the way to the left-hand shelves
 	if TownFolk.CLERKS.has(kind):
 		var o: Vector3 = TownPlaces.PLACES[kind + "_door_out"].pos   # town space; the door's middle is halfway to _door_in
 		var n: Vector3 = (TownPlaces.PLACES[kind + "_door_in"].pos - o) * Vector3(1, 0, 1)
@@ -157,6 +164,7 @@ func _physics_process(dt: float) -> void:
 		for l in _lights:
 			(l as OmniLight3D).light_energy = _lights[l] * (1.0 if o else 0.2)
 	sign.rotation.y = move_toward(sign.rotation.y, 0.0 if o else PI, dt * 8.0)
+	sign.position.z = absf(sin(sign.rotation.y)) * SIGN_TURN   # out of the door's way as it turns
 	if o and COOKING.has(kind):
 		var who := get_tree().get_first_node_in_group("player") as Node3D
 		if who and who.global_position.distance_to(to_global(counter)) < 6.5:
@@ -171,7 +179,7 @@ func _physics_process(dt: float) -> void:
 var _fry := 4.0   ## s to the next thing at the fryer
 
 
-## The inn's door sign, hung on the outside of the shop door at eye height, its Open face outward.
+## The inn's door sign, hung flat on the outside of the shop door (SIGNS_AT) at eye height, its Open face outward.
 func _build_sign(inward: Vector3) -> void:
 	var c := AABB()
 	for mi in door.hinge.find_children("*", "MeshInstance3D", true, false) + ([door.hinge] if door.hinge is MeshInstance3D else []):
@@ -181,8 +189,8 @@ func _build_sign(inward: Vector3) -> void:
 	hang.name = "OpenSign"
 	var out: Vector3 = door.hinge.global_basis.inverse() * ((get_parent() as Node3D).global_basis * -inward)   # out of the building, hinge space
 	out = Vector3(out.x, 0, out.z).normalized()
-	var thick := absf(c.size.dot(out.abs())) * 0.5
-	hang.position = Vector3(c.get_center().x, c.position.y + c.size.y * 0.62, c.get_center().z) + out * (thick + 0.03)
+	var at: Array = SIGNS_AT.get(kind, SIGN_AT)
+	hang.position = Vector3(c.get_center().x, at[0], 0) + out * (at[1] + SIGN_BACK)
 	hang.basis = Basis.looking_at(-out, Vector3.UP)   # the board's Open face is its +Z
 	door.hinge.add_child(hang)
 	sign = Node3D.new()

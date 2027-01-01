@@ -51,6 +51,7 @@ static func finish(job: int) -> void:
 	for t: Thread in _jobs.get(job, []):
 		t.wait_to_finish()
 	_jobs.erase(job)
+	what.erase(job)
 
 
 ## After building `root` off the tree: nothing under it may be waiting on queue_free(). The main thread frees that at the end of its own

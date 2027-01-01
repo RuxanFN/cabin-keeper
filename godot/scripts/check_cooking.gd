@@ -10,6 +10,7 @@ var _inn: Node3D
 var _c: Cooking
 var _hands: Hands
 var _guest: Node3D
+var _board_kids := 0   ## what the cutting board is made of
 
 
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
@@ -20,6 +21,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	_c = inn.get_node_or_null("Cooking")
 	if _c == null:
 		return "no Cooking under the inn"
+	_board_kids = _c.block_board.get_child_count()
 	var n: Dictionary = GameState.n
 	GameState.g["pantry"] = Pantry.FULL.duplicate()
 	n["fire"] = 70.0
@@ -144,7 +146,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.g.up["pot2"] = 1
 	n["pot2"] = {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0}
 	_fill_basket(["potato", "carrot"])
-	bad = _chop(false)
+	bad = _chop(5.0)
 	if bad != "":
 		return bad
 	_stand(Cooking.POT2_AT + Vector3(0.0, -0.2, 1.0))
@@ -162,6 +164,12 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if not n.bowl or n.bowlQ != 1 or n.pot2.bowls != 1:
 		return "the slow pot gave no bowl (bowl %s, q %s, left %s)" % [n.bowl, n.bowlQ, n.pot2.bowls]
 	n["bowl"] = false
+	bad = await _cutting()
+	if bad != "":
+		return bad
+	n["cutUp"] = false
+	_fill_basket([])
+	n["veg"] = null
 	GameState.g.up.erase("pot2")
 	n["pot2"] = {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0}
 	await _frames(2)
@@ -239,8 +247,8 @@ func _add(k: String) -> String:
 	return ""
 
 
-## Chops the basket at the block (`well`: on every notch), as the mouse and clicks do.
-func _chop(well := true) -> String:
+## Chops the basket at the block, every cut `off` pixels beside its notch, as the mouse and clicks do.
+func _chop(off := 0.0) -> String:
 	var n: Dictionary = GameState.n
 	_stand(Cooking.BLOCK_AT + Vector3(1.0, -0.76, 0))
 	var p := _c.block_use.prompt_for(_player)
@@ -256,16 +264,79 @@ func _chop(well := true) -> String:
 		var C := g.chop
 		for c in C.cuts:
 			if not c.done:
-				var done: Array = C.cuts.filter(func(q): return q.done)
-				C.x = CozyChop.CX + c.x + g.art._shift(done, c.x, done.reduce(func(s, q): return s + q.gap, 0.0)) + (0.0 if well else 5.0)
+				C.x = c.x + g.board.shift(c.x) + off
 				break
 		g.cut()
 		g._step_chop(0.05)
 	if not n.get("cutUp"):
 		return "the basket never got chopped (%s)" % g.chop
-	if int(n.prepPts) != (2 if well else 1):
-		return "%s cuts gave %s prep points" % ["perfect" if well else "good", n.prepPts]
+	for k in n.basket:   # the slices themselves lie on the board now, as large as they were cut, none off its edge
+		var mine: Array = g.bits.filter(func(q): return q.kind == k)
+		if PrepGame.CUTS.has(k) and (mine.size() != PrepGame.CUTS[k] + 1 or mine.any(func(q): return not q.has("mesh") or absf(q.turn.determinant() - 1.0) > 0.01 or q.s - q.w < -0.18 or q.s + q.w > 0.185 or absf(q.l) > 0.11)):
+			return "cut %s, but on the board lies %s" % [k, mine]
+	if int(n.prepPts) != (2 if off <= PrepGame.NEAR.x else (1 if off <= PrepGame.NEAR.y else 0)):
+		return "cuts %.0f px off gave %s prep points" % [off, n.prepPts]
 	return ""
+
+
+## Everything you can cut really comes apart: whole pieces with a closed face each side, lying on the board, and the cut where the knife was.
+func _cutting() -> String:
+	var n: Dictionary = GameState.n
+	var g := _c.prep
+	for k: String in PrepGame.CUTS:
+		n["basket"] = [k]
+		n["veg"] = "soup"
+		_stand(Cooking.BLOCK_AT + Vector3(1.0, -0.76, 0))
+		_c.block_use.interact(_player)
+		g.chop.slide = 0.0
+		var whole := MeshCut.volume(g.board.pieces[0].part)
+		for i in PrepGame.CUTS[k]:
+			var c: Dictionary = g.chop.cuts[(i + 1) % PrepGame.CUTS[k]]   # not from one end to the other: in any order
+			g.chop.down = 9.0
+			g.chop.x = c.x + g.board.shift(c.x) + 4.0
+			var want: float = c.x + 4.0
+			g.cut()
+			if not c.done or absf(c.x - want) > 0.01:
+				return "%s: cut at %.1f, the knife was at %.1f" % [k, c.x, want]
+			for j in 30:   # not so far that the next thing comes
+				g._step_chop(0.02)
+		if g.board.pieces.size() != PrepGame.CUTS[k] + 1:
+			return "%s: %d cuts made %d pieces" % [k, PrepGame.CUTS[k], g.board.pieces.size()]
+		var sum := 0.0
+		for p in g.board.pieces:
+			var gape := MeshCut.gape(p.part)
+			if gape > 0.00002:
+				return "%s: a piece is open by %.2f cm2" % [k, gape * 1e4]
+			sum += MeshCut.volume(p.part)
+			for d in g.board._posed(p, p.to):
+				if d.y < -0.003 or d.x + g.board._cx > 0.17:
+					return "%s: a slice lies %s, off the board or in it" % [k, d]
+		if absf(sum / whole - 1.0) > 0.02:
+			return "%s: its slices together are %.2f of it" % [k, sum / whole]
+		g.chop = {}
+	# you leave in the middle: nothing is lost, and all is back where it was
+	_fill_basket(["potato", "carrot"])
+	_c.block_use.interact(_player)
+	_c._lean_in(1.0)
+	if not _c._pot_cam.current or not _player.still:
+		return "cutting, but the view over the board is not"
+	g.chop.slide = 0.0
+	g.chop.x = g.chop.cuts[0].x
+	g.cut()
+	g._step_chop(0.2)
+	Input.action_press("back")
+	await _frames(2)
+	Input.action_release("back")
+	if not g.chop.is_empty() or n.get("cutUp") or n.basket != ["potato", "carrot"] or n.veg != "soup":
+		return "left in the middle of cutting: basket %s, cut up %s, still cutting %s" % [n.basket, n.get("cutUp"), not g.chop.is_empty()]
+	_c._lean_in(1.0)
+	if not _player.cam.current or _player.still:
+		return "the keeper's own view did not come back from the board"
+	await get_tree().create_timer(0.6).timeout
+	if is_instance_valid(g.board) or _c.block_board.get_child_count() != _board_kids or not _c.block_knife.visible:
+		return "the board was not put back"
+	_fill_basket(["potato", "carrot"])
+	return _chop(10.0)   # and uneven cuts give no head start
 
 
 ## The view over the pot is the same from wherever you raise the board, your feet stay put, and your own eyes come back.
@@ -291,9 +362,10 @@ func _brush_in() -> String:
 	var n: Dictionary = GameState.n
 	var list: Array = n.basket.duplicate()
 	var want := 0
-	for k in list:
-		want += int(SoupPot.PIECES.get(k, [0])[0])
 	var g := _c.prep
+	var cut: Array = g.bits.filter(func(q): return q.has("mesh")).map(func(q): return q.mesh) if g._of == ",".join(list) else []
+	for k in list:
+		want += PrepGame.CUTS[k] + 1 if not cut.is_empty() and PrepGame.CUTS.has(k) else int(SoupPot.PIECES.get(k, [0])[0])
 	var had := _c.pot.pieces.size() if int(n.potCount) > 0 else 0
 	_c.pot_use.interact(_player)
 	if not g.at_pot():
@@ -328,6 +400,9 @@ func _brush_in() -> String:
 				g.pour(0.05)
 	if n.potIngs.size() != list.size() or _c.pot.pieces.size() - had != want:
 		return "of %s the pot got %s and %d pieces (wanted %d)" % [list, n.potIngs, _c.pot.pieces.size() - had, want]
+	for m in cut:
+		if not _c.pot.pieces.any(func(q): return q.node.mesh == m):
+			return "a slice you cut is not in the pot"
 	g.release()
 	return ""
 

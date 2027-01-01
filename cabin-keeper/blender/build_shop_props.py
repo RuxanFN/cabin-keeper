@@ -845,7 +845,7 @@ def put(name, x, z, yaw=0, top=2.2, floor=False): return dict(name=name, x=x, z=
 def hang(name, wall, a, y): return dict(name=name, wall=wall, a=a, y=y)
 SHOPS = {
     'grocery': [put('leek_basket', -1.32, -3.35, 90, 2.3), put('egg_hen', 1.08, -2.60, -14, 2.3), put('squash_crate', 1.08, -3.30, 90, 2.3), put('radio', -1.32, -1.95, 6, 2.3), put('ivy', 1.08, -1.57, 0, 2.3),
-                put('walt_lunch', -1.05, -5.385, 0, 1.9), put('shop_baskets', -2.10, -.52, 8, 1.2, True), put('unpacking', 3.45, -7.05, -12, 1.2, True), put('broom', -3.45, -5.60, 90, 1.0, True), hang('garlic_braids', 'x+', -5.45, 1.55)],
+                put('walt_lunch', -1.05, -5.385, 0, 1.9), put('shop_baskets', .80, -.46, 8, 1.2, True), put('unpacking', 3.45, -7.05, -12, 1.2, True), put('broom', -3.45, -5.60, 90, 1.0, True), hang('garlic_braids', 'x+', -5.45, 1.55)],
     'hardware': [put('gus_coffee', 1.42, -3.30, 6, 1.6), put('birdhouses', 1.62, -.53, 180, 1.0, True), put('winter_barrel', 2.40, -.62, -20, 1.0, True), put('salt_sack', 2.46, -1.08, -84, 1.0, True), put('paint_cans', .52, -4.60, 0, 1.0, True),
                  put('dog_corner', 2.40, -1.72, -84, 1.0, True), hang('trout', 'x+', -3.75, 1.75)],
     'records': [put('headphones', .50, -3.28, 12, 1.6), put('tapes', 2.32, -3.30, 0, 1.6), put('guitar', 2.44, -2.62, -62, 1.0, True), put('amp', -2.46, -4.55, 14, 1.0, True), put('bongos', 2.38, -2.14, -70, 1.0, True), hang('uke_wall', 'x+', -3.95, 1.45)],
