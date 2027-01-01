@@ -250,6 +250,7 @@ const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.
 const CLAY := {
 	"plant": ["Item_bigplant"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
+	"chores": ["Item_wipecloth", "Cocoa_spill"],
 	"pantry": ["Ing_potato", "Ing_carrot", "Ing_onion", "Ing_turnip", "Ing_mushroom", "Ing_corn", "Ing_oats", "Ing_barley", "Ing_honey", "Ing_milk", "Ing_cream", "Ing_cocoa", "Item_mug"],
 	"room": ["Up_quiltstack", "Item_quiltbundle", "Decor_frame", "Decor_frame2", "Prop_painting", "Decor_spices", "Decor_books", "Decor_plantTall", "Decor_plantSmall", "Item_coat"],
 	"yard": ["Prop_feeder", "Prop_telescope", "Prop_innsign", "Deco_sign", "Prop_mailbox"],

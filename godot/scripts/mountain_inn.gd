@@ -108,6 +108,10 @@ func _ready() -> void:
 		var sts: Node = load("res://tools/star_shots.gd").new()
 		sts.dir = args[args.find("--star-shots") + 1]
 		add_child(sts)
+	if "--window-shots" in args:   # tools/window_shots.gd: the curtains, wiping the frost by hand, pouring cocoa
+		var ws: Node = load("res://tools/window_shots.gd").new()
+		ws.dir = args[args.find("--window-shots") + 1]
+		add_child(ws)
 	if "--music-shots" in args:   # tools/music_shots.gd: the guitar held and played, the planes overhead
 		var mus: Node = load("res://tools/music_shots.gd").new()
 		mus.dir = args[args.find("--music-shots") + 1]

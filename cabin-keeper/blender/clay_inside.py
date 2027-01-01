@@ -447,7 +447,8 @@ def _(c):   # ivy in a hanging pot: trails down over the dresser's side or the s
     for i in range(9): a = i * tau / 9; c.ball((math.cos(a) * .035, math.sin(a) * .035, .115 + .015 * (i % 2)), (.024, .022, .016), lf)
 
 # ---- the windows' curtains, for a 1.3 m window (inn_dress.gd scales them): thick cloth on fabric tabs over an iron rod. Each panel hangs from its outer end, so
-# scaling it in x draws it; curtain.gdshader gathers an open one to its tie. Origin: the middle of the rod; the room is on the -Y side
+# scaling it in x draws it; curtain.gdshader gathers an open one to its tie. Drawn, the two lap over each other in the middle; the hem is sewn round the
+# cloth's end, not set under it (they showed daylight between them: "split in half", Christian 2027-01-01). Origin: the middle of the rod; the room is on the -Y side
 @piece('beds', 'curtainrod', 1100, [('Decor_curtains/CurtainRod', Matrix.Identity(4), None)], S=1.2, vox=.0026)
 def _(c):
     c.rod((-.95, 0, 0), (.95, 0, 0), .0135, 'Iron')
@@ -455,13 +456,14 @@ def _(c):
 for side_, g_ in (('CurtL', 1), ('CurtR', -1)):
     clay_furniture.PIVOTS['Decor_curtains/' + side_] = AT(-g_ * .87, 0, 0)
     def _(c, g=g_):
-        W_, n = .85, 5.5; X0 = -.87 * g; along = lambda x: (x - X0) * g / W_   # 0 at the rod's end .. 1 at the window's middle
+        W_, n = .89, 5.5; X0 = -.87 * g; along = lambda x: (x - X0) * g / W_   # 0 at the rod's end .. 1 just past the window's middle
+        wave = lambda u, v: np.sin(u * tau * n + .5 * np.sin(v * 4 + g) * (1 - ss(u, .78, .96)))
         def f(x, y, z):
-            u = along(x); v = np.clip(-z / 1.22, 0, 1); fold = .034 * (.55 + .45 * ss(v, 0, .2)) * (1 + .25 * v) * np.sin(u * tau * n + .5 * np.sin(v * 4 + g)); hem = .004 * bump(-z, 1.165, .012)
+            u = along(x); v = np.clip(-z / 1.22, 0, 1); fold = .034 * (.55 + .45 * ss(v, 0, .2)) * (1 + .25 * v) * wave(u, v) - g * .015 * ss(u, .86, .97); hem = .004 * bump(-z, 1.165, .012)
             return np.maximum(smax((np.abs(y - fold) - .0105 - hem) * .60, np.maximum(np.maximum(-u, u - 1) * W_, np.maximum(z + .055, -1.235 - z)), .010), -9)
-        def dye(x, y, z): v = np.clip(-z / 1.22, 0, 1); return tone(len(x), (.48, .38, .38), .8 * ss(np.sin(along(x) * tau * n + .5 * np.sin(v * 4 + g)), -.35, .95) + .15 * ss(noise(x, y, z, 26), 0, 1))
-        c.P(lambda x, y, z: np.maximum(f(x, y, z), -1.150 - z), ('red:Curtain', dye), (min(X0, X0 + g * W_) - .02, max(X0, X0 + g * W_) + .02, -.075, .075, -1.16, -.04), .002)
-        c.P(lambda x, y, z: np.maximum(f(x, y, z), z + 1.150), ('red:CurtainD', dye), (min(X0, X0 + g * W_) - .02, max(X0, X0 + g * W_) + .02, -.080, .080, -1.25, -1.14), .002)
+        def dye(x, y, z): v = np.clip(-z / 1.22, 0, 1); return tone(len(x), (.48, .38, .38), .8 * ss(wave(along(x), v), -.35, .95) + .15 * ss(noise(x, y, z, 26), 0, 1))
+        c.P(lambda x, y, z: np.maximum(f(x, y, z), -1.185 - z), ('red:Curtain', dye), (min(X0, X0 + g * W_) - .02, max(X0, X0 + g * W_) + .02, -.085, .085, -1.195, -.04), .002)
+        c.P(lambda x, y, z: smax(f(x, y, z) - .0035, z + 1.150, .004), ('red:CurtainD', dye), (min(X0, X0 + g * W_) - .02, max(X0, X0 + g * W_) + .02, -.090, .090, -1.25, -1.14), .002)
         for k in range(6):   # the tabs
             x = X0 + g * W_ * (k + .5) / 6; c.P(lambda a, b, d, x=x: smax(np.maximum(np.abs(np.hypot(b, np.maximum(d, 0) + np.minimum(d + .085, 0)) - .024) - .006, -.105 - d), np.abs(a - x) - .034, .006), ('red:Curtain', mottle(20, .2)), (x - .045, x + .045, -.036, .036, -.11, .036), .002)
     piece('beds', side_.lower(), 4200, [('Decor_curtains/' + side_, Matrix.Identity(4), None)], S=1.3, vox=.0030)(_)

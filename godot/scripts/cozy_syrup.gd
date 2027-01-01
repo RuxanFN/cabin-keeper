@@ -287,7 +287,7 @@ func _bench() -> void:
 		var hw := 50.0 - maxf(0.0, y - 30.0) * 1.1
 		for x in range(int(NECK.x - hw), int(NECK.x + hw)):
 			var u := (x - NECK.x) / hw
-			px(x, y, P.ink if absf(u) > 0.97 or y == 37 else tone(CozyCocoa.COPPER, 0.72 - absf(u + 0.35) * 0.6 - (0.25 if y in [28, 29] else 0.0) + (0.25 if absf(u + 0.55) < 0.05 else 0.0), x, y))
+			px(x, y, P.ink if absf(u) > 0.97 or y == 37 else tone(COPPER, 0.72 - absf(u + 0.35) * 0.6 - (0.25 if y in [28, 29] else 0.0) + (0.25 if absf(u + 0.55) < 0.05 else 0.0), x, y))
 	rect(int(NECK.x) - 6, 37, 13, 17, P.ink)
 	for y in range(37, 53):
 		for x in range(int(NECK.x) - 5, int(NECK.x) + 6):

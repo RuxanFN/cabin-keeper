@@ -445,7 +445,7 @@ func _kettle() -> void:
 	var pts: Array[Vector2] = []
 	for k in 25:
 		pts.append(q.bezier_interpolate(q + Vector2(-3, -20), q + Vector2(-24, -20), a0, k / 24.0))
-	for pass_ in [[P.ink, 1.6, 1.0], [CozyCocoa.COPPER[1], 0.0, 1.0], [CozyCocoa.COPPER[3], -1.0, 0.6]]:
+	for pass_ in [[P.ink, 1.6, 1.0], [COPPER[1], 0.0, 1.0], [COPPER[3], -1.0, 0.6]]:
 		for k in 25:
 			var rad: float = maxf(0.8, (lerpf(2.4, 5.6, k / 24.0) + pass_[1]) * pass_[2])
 			var up := 1.0 if pass_[1] < 0.0 else 0.0
@@ -455,7 +455,7 @@ func _kettle() -> void:
 
 func _paint_kettle() -> void:   # its neck joins at (82, 54)
 	var c := Vector2(48, 58)
-	var cop := CozyCocoa.COPPER
+	var cop := COPPER
 	for k in 40:   # the handle, over the top
 		var a := PI + 0.35 + k / 39.0 * (PI - 0.7)
 		ell(c.x + cos(a) * 30, c.y - 14 + sin(a) * 30, 3.8, 3.8, P.ink)
