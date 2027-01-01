@@ -24,6 +24,7 @@ const TURN_M := 9.0
 const BACK_R := 4.2           ## m: the bend it backs out in, as tight as its wheels go
 const FAR_SIDE := -1.35       ## m from the lane's middle its rear axle stops turning, backing; it rolls LAST m on, its wheels straight again
 const LAST := 0.6
+const STRAIGHT := 1.6
 const SHIFT_S := 0.9          ## s it stands while the driver finds first gear and turns the wheel
 const HOME := 130.0           ## m down the road it fades out, on its way back
 const SEAT := Vector3(0.235, 0.12, 1.33)  ## car space: the keeper's feet, by the right-hand back seat
@@ -182,7 +183,8 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- the ways
 
-## The way up the inn's lane into the lay-by, and the ways out of it again: a turn in three, as a cab does. All three are its rear axle's (`pull` 0).
+## The way up the inn's lane into the lay-by, its rear axle's (`pull` 0), as are the two out again: a turn in three, as a cab does.
+## Those two are laid when it sets off, from just where it stands, and go STRAIGHT at first: `even` rounds a bend off from 1.5 m before it.
 func _lay_inn() -> void:
 	var drive := world.get_parent().find_child("Driveway", true, false) as Driveway
 	var road := world.road
@@ -193,10 +195,22 @@ func _lay_inn() -> void:
 	up[-1] = stop.origin + n * 15.0   # on past where it stops, so it does not come to the end of its way there
 	up = CarSteer.even(up)
 	_way("in", up, LANE_TOP, stop.origin, NOSE)
-	# out: tail first to the lane's far side, its nose swinging toward the road
-	var e: Vector3 = stop.origin - n * (car.rear + 0.5)
+
+
+## Its rear axle in the road's space, flat, and which way its nose points there.
+func _stands() -> Array[Vector3]:
+	var here: Transform3D = world.road.global_transform.affine_inverse() * car.node.global_transform
+	var n: Vector3 = -(here.basis.z * Vector3(1, 0, 1)).normalized()
+	return [here.origin * Vector3(1, 0, 1) - n * car.rear, n]
+
+
+## Tail first to the lane's far side, its nose swinging toward the road.
+func _lay_back() -> void:
+	var at_ := _stands()
+	var n := at_[1]
+	var e := at_[0] - n * STRAIGHT
 	var c := e - Vector3(-n.z, 0, n.x) * BACK_R
-	var back := PackedVector3Array([stop.origin + n * SPARE, e])
+	var back := PackedVector3Array([at_[0] + n * (SPARE + car.rear), e])
 	var nose := n
 	var turned := 0.0
 	while turned < 1.2 and back[-1].x - Driveway.cx(back[-1].z) > FAR_SIDE:
@@ -206,7 +220,13 @@ func _lay_inn() -> void:
 	var b := back[-1] - nose * LAST
 	back.append(b - nose * (SPARE + car.rear))
 	_way("back", CarSteer.even(back), 1.3, b, NOSE - car.rear, true)
-	# and forward, round into the lane and down the road, on its right
+
+
+## And forward, round into the lane and down the road, on its right.
+func _lay_home() -> void:
+	var road := world.road
+	var at_ := _stands()
+	var n := at_[1]
 	var line := PackedVector3Array()
 	var z := 36.0
 	while z < Driveway.Z1 + 3.0:
@@ -219,8 +239,8 @@ func _lay_inn() -> void:
 			line.append(Vector3(p.x, 0, p.z))
 		if road.path_s[i] > HOME:
 			break
-	var bend := CarSteer.swing(line, b + nose * LAST, Vector3(-nose.z, 0, nose.x))
-	var home := PackedVector3Array([b - nose * SPARE])
+	var bend := CarSteer.swing(line, at_[0] + n * STRAIGHT, Vector3(-n.z, 0, n.x))
+	var home := PackedVector3Array([at_[0] - n * SPARE])
 	var round_: PackedVector3Array = bend[0]
 	round_.reverse()
 	home.append_array(round_)
@@ -296,12 +316,12 @@ func _go(to: String) -> void:
 			view.open()
 		"drop":
 			_say(BYE)
-		"back":   # from just where it stands
-			_start("back", SPARE - (car.node.position - at(ways.back, SPARE)).dot((at(ways.back, SPARE) - at(ways.back, SPARE + 1.0)).normalized()))
-		"home":   # from just where it stands
-			var w: Dictionary = ways.home
-			var rear: Vector3 = car.node.transform * Vector3(0, 0, car.rear)
-			_start("home", SPARE + car.rear + (rear - at(w, SPARE)).dot((at(w, SPARE + 1.0) - at(w, SPARE)).normalized()))
+		"back":
+			_lay_back()
+			_start("back", SPARE)
+		"home":
+			_lay_home()
+			_start("home", SPARE + car.rear)
 			car.fare = false
 
 
@@ -585,7 +605,7 @@ func check_ride() -> String:
 		right = minf(right, car.steer.wheel)
 		if state in ["back", "home"] and car.v == 0.0:
 			if was.origin.distance_to(car.node.global_position) > 0.03:
-				return "standing, it jumps %.3f m onto its way %s" % [was.origin.distance_to(car.node.global_position), state]
+				return "standing, it jumps %.3f m onto its way %s (%s)" % [was.origin.distance_to(car.node.global_position), state, was.affine_inverse() * car.node.global_position]
 		elif state in ["back", "home"] and CarSteer.slid(was, car.node.global_transform, car.rear):
 			return "on its way %s (from %s) it slides sideways at %s" % [state, on, road.to_local(car.node.global_position)]
 		var under := _ground(car.node.position)
