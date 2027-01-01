@@ -16,10 +16,9 @@ const BALLOONS := [[], [], [Vector3(330, -22, -210), Vector3(270, 7, -120), Vect
 	[Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)]]
 ## The birds, their ways measured from where the coach is as WINDOW begins: [model, how many, size, m/s, s into the view they start, m they keep apart, the way].
 const FLIGHTS := [
-	["Prop_crow", 6, 1.5, 11.0, -1.5, 2.6, [Vector3(92, 16, -118), Vector3(62, 11, -98), Vector3(40, 6, -84), Vector3(25, 3, -70), Vector3(21, 2, -56), Vector3(28, 2.5, -45), Vector3(39, 4, -47),
-		Vector3(43, 5, -59), Vector3(36, 4, -69), Vector3(26, 3, -62), Vector3(27, 2, -47), Vector3(42, 0, -34), Vector3(70, -5, -30), Vector3(112, -10, -40)]],   # in from the hills, once round, and off over the valley
-	["Prop_crow", 2, 1.5, 9.0, 3.2, 3.4, [Vector3(30, 14, -104), Vector3(20, 8, -88), Vector3(15, 4.5, -72), Vector3(17, 3.5, -58), Vector3(28, 6, -50), Vector3(44, 11, -56), Vector3(66, 18, -76)]],   # two come down for a look at the train, and up and away
-	["Prop_bird", 7, 1.5, 8.5, 1.2, 1.1, [Vector3(44, -4, -34), Vector3(28, 0, -32), Vector3(15, 2.2, -36), Vector3(9, 2.6, -46), Vector3(11, 1.6, -58), Vector3(20, -1, -66), Vector3(36, -6, -70), Vector3(60, -13, -66)]],   # small ones up over the rail and down again
+	["Prop_crow", 6, 1.6, 10.0, -4.5, 2.6, [Vector3(62, 14, -104), Vector3(44, 10, -92), Vector3(28, 6.5, -82), Vector3(17, 4.6, -73), Vector3(12.5, 3.8, -64), Vector3(16, 4, -56), Vector3(23, 4.6, -56), Vector3(26, 5, -64), Vector3(21, 4.4, -71), Vector3(14.5, 3.6, -66), Vector3(14, 3.4, -56), Vector3(22, 3.2, -49), Vector3(38, 2, -47), Vector3(66, -1, -50), Vector3(100, -6, -58)]],   # in from the hills, once round over the trees, and off over the valley
+	["Prop_crow", 2, 1.5, 8.5, 3.0, 2.0, [Vector3(34, 12, -96), Vector3(24, 8, -86), Vector3(14, 4.6, -77), Vector3(10, 3.4, -68), Vector3(13, 3.6, -60), Vector3(22, 6, -60), Vector3(34, 11, -68), Vector3(50, 17, -80)]],   # two come down for a look at the train, and up and away
+	["Prop_bird", 7, 1.8, 7.5, 2.0, 1.1, [Vector3(26, -3, -42), Vector3(16, 0, -46), Vector3(9, 2.2, -52), Vector3(7, 2.9, -59), Vector3(9, 2.4, -66), Vector3(16, 0.5, -70), Vector3(28, -4, -72), Vector3(44, -10, -70)]],   # small ones up over the rail and down again
 ]
 const KINDS := ["Sunrise", "Quilt", "Pines", "Stars", "Sunrise"]   ## of the balloons
 const WIND := 0.8                          ## m/s they drift
@@ -101,7 +100,7 @@ func step(dt: float) -> void:
 		return
 	var on := _along()
 	if out:
-		var k := (_a.t - Arrival.SHOTS[i]) / (Arrival.RIDE - Arrival.SHOTS[i])
+		var k: float = (_a.t - Arrival.SHOTS[i]) / (Arrival.RIDE - Arrival.SHOTS[i])
 		plane.pose(Transform3D(on.basis * Basis(Vector3.UP, PI), on * (PLANE[0] as Vector3).lerp(PLANE[1], k)), dt)   # the models' noses are +Z
 	var night := Fair.dusk(NightClock.sky_hour())
 	var hung := _along((_a.t - Arrival.SHOTS[i]) * ValleyTrain.SPEED)

@@ -272,6 +272,7 @@ func _make_train() -> void:
 	for j: Node3D in body.person.arms + body.person.elbows:
 		_rest[j] = j.quaternion
 	body.person.pose_sit(true, 0.5)
+	body.person.elbow_side = 0.0   # by the window: an elbow out to its side went through the wall and the glass
 	train.u = RIDE_FROM
 	train.show_at()
 	sky = IntroSky.new(self)
@@ -418,6 +419,7 @@ func _stand() -> void:
 			q.g.process_mode = Node.PROCESS_MODE_INHERIT
 	body.reparent(world.road, false)
 	body.person.pose_sit(false)
+	body.person.elbow_side = 0.75
 	body.torso.rotation = Vector3.ZERO
 	body.head.rotation = Vector3.ZERO
 	for j: Node3D in _rest:
