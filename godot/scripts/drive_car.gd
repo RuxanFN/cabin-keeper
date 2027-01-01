@@ -23,11 +23,7 @@ const DRIVE_SPLIT := [0.44, 0.44, 0.56, 0.56]   ## per wheel FL FR BL BR: a rear
 const BRAKE := 64.0            ## (was 50 with the old, heavier drag): about 27 m to stop from 50 km/h
 const ENGINE_BRAKE := 8.0      ## brake off the throttle: the drag is light enough for 60 mph, so this makes a coast slow her like before
 const BRAKE_SPLIT := [1.2, 1.2, 0.8, 0.8]
-const STEER_MAX := 0.64        ## rad at a crawl (Kevin: tighter than the old .52 for the village lane's hairpins, not as sharp as .72)
-const STEER_RATE := 3.0        ## share of full lock per second the wheel turns, at most
-const STEER_IN := 3.5          ## 1/s: A/D ramps in, so the wheel eases into a turn instead of jumping
-const STEER_OUT := 5.0         ## 1/s: letting go, the wheel comes back a little quicker (self-centring)
-const STEER_EASE := 7.0        ## 1/s: the wheel slows as it nears where it is going, instead of stopping dead
+const STEER_MAX := CarSteer.MAX   ## how the wheel turns is car_steer.gd: every car's
 const A_LAT := 6.5             ## m/s2 the snow tyres hold in a bend: at speed the lock shrinks to what they can carry
 const YAW_K := 3.5             ## 1/s how firmly the stability assist pulls the turn to what the front wheels ask
 const I_YAW := 1900.0          ## kg m2, the body's turning inertia (1100 kg over 4.4 x 1.9 m)
@@ -124,7 +120,7 @@ func _ready() -> void:
 	add_to_group("player_car")
 	seat = Usable.new()
 	seat.radius = 3.4
-	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "Get the keys by the door" if no_keys() else "E: drive")   # you can't see the road past an open hood
+	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "Get the keys by the door" if no_keys() else "E: drive" + TaxiCall.offer(self))   # you can't see the road past an open hood
 	seat.used.connect(func(p): if not CarBrush.in_hand() and not no_keys(): interact(p))
 	add_child(seat)
 	seat.cover(self, AABB(Vector3(-1.0, 0.3, -0.58), Vector3(2.0, 1.5, 1.44)))   # the doors, windows and roof, either side
@@ -375,7 +371,7 @@ func engine_off() -> void:
 func _steer_to(target: float, dt: float, v := 0.0) -> void:
 	steer_prev = steering
 	wheel_prev = wheel
-	wheel = move_toward(wheel, lerpf(wheel, target, 1.0 - exp(-STEER_EASE * dt)), STEER_RATE * dt)
+	wheel = CarSteer.eased(wheel, target, dt)
 	steering = wheel * steer_lock(v) + tug
 
 
@@ -535,6 +531,10 @@ func _turn_look(rel: Vector2) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T and not GameState.ui_open and TaxiCall.looked_at(self):
+		get_viewport().set_input_as_handled()
+		TaxiCall.call_from(self)
+		return
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_turn_look(e.relative)
 	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not _blend and not _stepped:
@@ -747,7 +747,7 @@ func _physics_process(dt: float) -> void:
 			_brk.volume_db = linear_to_db(0.5)
 			_brk.play()
 		var ax := Input.get_axis("right", "left")
-		_steer_in = move_toward(_steer_in, ax, (STEER_IN if absf(ax) > absf(_steer_in) else STEER_OUT) * dt)
+		_steer_in = CarSteer.ramp(_steer_in, ax, dt)
 		_steer_to(_steer_in, dt, v)
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)

@@ -301,6 +301,12 @@ func _look_round() -> void:
 			changed.emit()
 
 
+## T calls the taxi just now (taxi_home.gd).
+func _taxi() -> bool:
+	var car := get_tree().get_first_node_in_group("player_car")
+	return car != null and TaxiCall.looked_at(car)
+
+
 ## A pad button (or trigger) went down or up.
 func press(button: int, on: bool) -> void:
 	if not on:
@@ -314,7 +320,7 @@ func press(button: int, on: bool) -> void:
 		return
 	_look_round()
 	var key: int = PAD[place].get(button, KEY_NONE)
-	if place == "foot" and button == BACK and GameState.tut_active():
+	if place == "foot" and button == BACK and (GameState.tut_active() or _taxi()):
 		key = KEY_T   # skips a step of the tutorial, held skips it all
 	if key == KEY_NONE:
 		return
