@@ -67,7 +67,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		MinimapWorld.finish(_task)
 		_task = -1
 	if world and not world.is_inside_tree():
 		world.free()

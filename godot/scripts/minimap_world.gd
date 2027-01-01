@@ -102,9 +102,17 @@ func grow(tree: SceneTree, back: Transform3D) -> void:
 			return
 
 
+## Waits for a task that makes meshes. It asks the renderer things only this thread can answer, so just waiting for it here froze the game.
+static func finish(task: int) -> void:
+	while not WorkerThreadPool.is_task_completed(task):
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	WorkerThreadPool.wait_for_task_completion(task)
+
+
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		finish(_task)
 		_task = -1
 		_made[1].free()
 
