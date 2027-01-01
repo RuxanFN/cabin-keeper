@@ -552,6 +552,10 @@ func _ready() -> void:
 		var rs: Node = load("res://tools/rod_shots.gd").new()
 		rs.dir = args[args.find("--rod-shots") + 1]
 		add_child(rs)
+	if "--fight-shots" in args:   # a cast and a fight, the ice underfoot, the two fires (tools/fight_shots.gd)
+		var fs: Node = load("res://tools/fight_shots.gd").new()
+		fs.dir = args[args.find("--fight-shots") + 1]
+		add_child(fs)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]

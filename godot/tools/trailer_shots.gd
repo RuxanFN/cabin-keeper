@@ -139,7 +139,7 @@ func hush(how: String, look) -> void:
 
 func hud(on: bool) -> void:
 	for h in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if h.layer > 0 and not h.is_ancestor_of(inn.get_node("Treats").pads) and not h.is_ancestor_of(inn.get_node("Cocoa").pads) and not h is Fishing.FishPad:
+		if h.layer > 0 and not h.is_ancestor_of(inn.get_node("Treats").pads) and not h.is_ancestor_of(inn.get_node("Cocoa").pads) and not h is FishFight.Hint:
 			h.visible = on
 
 

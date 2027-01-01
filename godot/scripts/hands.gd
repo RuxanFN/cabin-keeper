@@ -17,6 +17,8 @@ const SHOULDER := Vector3(0.24, -0.42, 0.06)      ## your right one, from your e
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const CRANK_AWAY := Vector3(-0.3, -0.38, 0.12)   ## where the left hand comes from to the rod's crank
+const ROD_SQUARE := 1.35   ## rad between the rod and the hand on it, where the wrist can give it, ...
+const ROD_WRIST := 0.8     ## ... which bends this far at most
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
@@ -589,7 +591,7 @@ func _process(dt: float) -> void:
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
 	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
-	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0
+	var at_work: bool = not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0 or rod_pose.get("low", false)
 	if line.visible and rod_pose.is_empty():   # a catch on the line: the rod stays where it is while you look round at it, and comes along past that or as you walk
 		_hold = lerpf(_hold, clampf(-pitch, -CATCH_UP, CATCH_DOWN), 1.0 - exp(-dt * 25.0))
 		_turn = clampf(_turn - dyaw, -CATCH_TURN, CATCH_TURN)
@@ -717,6 +719,8 @@ func _animate(key: String) -> void:
 	elif key == "rod":
 		rod.step(get_process_delta_time(), _t, line.pose() if rod_pose.is_empty() and line.visible else rod_pose, _sway.x)
 		_crank_arm()
+		_rod_arm()
+		return
 	_follow_grip()
 
 
@@ -985,6 +989,7 @@ func _dress(g: Node3D, key: String) -> void:
 			rod.hand = _make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "pinch"}, true)   # the knob between its fingertips
 			rod.hand.visible = false
 			g.add_child(rod.hand)
+			arm.set_meta("joints", FpArm.make(arm))   # its wrist turns with the rod (_rod_arm)
 
 
 ## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
@@ -1365,6 +1370,27 @@ func _crank_arm() -> void:
 	y = (y - z * y.dot(z)).normalized()
 	rod.hand.basis = inv.basis * Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
 	rod.hand.position = inv * at - rod.hand.basis * MatchStrike.PINCH
+
+
+## The right hand on the rod: the sleeve runs straight to the shoulder and the wrist turns the fist with the cork, which else came out
+## through the knuckles wherever the rod points along the arm.
+func _rod_arm() -> void:
+	var arm: Node3D = _grip.arm
+	var host: Node3D = _grip.host
+	var sh := _look * SHOULDER
+	var at := host.global_transform * (_grip.at as Vector3)
+	var tip := (host.global_basis * (_grip.to_head as Vector3)).normalized()
+	var z := (sh - at).normalized()
+	var turn := (-tip).cross(z) - _look.x * 0.1   # rod and arm in one line: the hand still tips down, never sideways
+	var b := _grip_frame(tip, z.rotated(turn.normalized(), clampf(ROD_SQUARE - z.angle_to(-tip), 0.0, ROD_WRIST)), 1.0) * Basis.from_scale(Vector3.ONE * ARM_SCALE)
+	arm.global_transform = Transform3D(b, at - b * (arm.get_meta("cup") as Vector3))
+	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+
+
+## How far the rod leans from the way its fist closes, rad (the checks).
+func rod_slant() -> float:
+	var x := (_grip.arm as Node3D).global_basis.x.normalized()
+	return acos(minf(1.0, absf(x.dot((_grip.host.global_basis * (_grip.to_head as Vector3)).normalized()))))
 
 
 ## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).

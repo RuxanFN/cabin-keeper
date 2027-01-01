@@ -2,9 +2,9 @@ class_name Fishing
 extends Node
 ## Fishing (port PR 16; 1.0 `startFishing`, `fishPress`, `updateFishing`, `reelFish`, `drawFishPad`, `landFish`, `landFind`,
 ## `poseRod`): E at the open water with Ada's rod casts; the bobber flies out, floats, nibbles; when it plunges press E to set
-## the hook (early only scares it off); then the reel: the fish darts round the hole and now and then bolts, you keep your
-## ring over it with the mouse and hold E (or the left button) to wind in. Too far from the fish, reeling hard or while it
-## bolts, the line tightens and past the red it snaps; hold the reel in the green until `need` seconds have filled the bar.
+## the hook (early only scares it off); then the fight, out in the water (fish_fight.gd): the fish darts from side to side and now and
+## then bolts, you follow it with the rod (the mouse, left and right) and hold E or the left button to wind in. Rod far off the fish, or
+## winding while it bolts, the line tightens and past the red it snaps; `need` seconds wound in the green bring it to your feet.
 ## Bait from the fishing village (FishData.BAITS) is used up one a bite. lake_pond.gd runs the same thing on the valley's lake.
 ## The rod and bait upgrades widen the green and speed up the bites. A catch goes in the collection (`g.fish`) and hangs on your line
 ## till you take it (line_catch.gd), then in the pail (`g.fishBag`); 6% of the time something else comes up (`FishData.FINDS`).
@@ -16,8 +16,7 @@ extends Node
 signal landed(kind: String)
 signal failed(why: String)
 
-const PAD_W := 112.0
-const PAD_H := 80.0
+const NEAR_IT := 12.0   ## how far off the fish the rod may be and still be over it (`cx` and `fx` run 0..112, 56 the middle)
 
 var pond: Pond
 var on := false
@@ -34,7 +33,6 @@ var nib := 0.0
 var bite_at := 5.0
 var sag := 0.3
 var cx := 56.0
-var cy := 52.0
 var fx := 56.0
 var fy := 36.0
 var tx := 56.0
@@ -49,16 +47,21 @@ var _use: Usable
 var _line: MeshInstance3D
 var _im: ImmediateMesh
 var _bobber: Node3D
-var _pad: FishPad
+var fight: FishFight
+var away := Vector3.FORWARD   ## from you over the water as the hook went in, and to your right: the fight is laid out by them
+var _right := Vector3.RIGHT
 var _wind := 0.0       ## 1..0: the line coming in after you stop
 var _wind_from := Vector3.ZERO
 var _thrown := false
 var _posing := false   ## this water's Fishing has the rod (the inn's pond and the valley's lake each have one)
 var _splash: GPUParticles3D
+const LINE := Color(0.93, 0.9, 0.84, 0.8)
+const TIGHT := Color(1.0, 0.32, 0.2, 1.0)   ## the line about to snap
 const THROW := 0.5     ## s into a cast the rod comes forward,
 const RELEASE := 0.64  ## the line lets go,
 const FLY := 0.62      ## and how long the bobber flies
 const WIND_IN := 0.9   ## s
+const HELD := -0.42    ## rad: the rod held out over the water
 const HANG := 0.2      ## m of line the bobber dangles on
 const NAME_AFTER := 0.75   ## the catch leaps out of the water first; its name comes this many seconds later
 var _t := 0.0
@@ -95,47 +98,16 @@ func _ready() -> void:
 	pond.add_child(_bobber)
 	_splash = _make_splash()
 	pond.add_child(_splash)
-	_pad = FishPad.new(self)
-	add_child(_pad)
-	var args := OS.get_cmdline_user_args()
-	if "--fish-shots" in args and not pond is LakePond:
-		_shots(args[args.find("--fish-shots") + 1])
+	fight = FishFight.new(self)
+	pond.add_child(fight)
 
 
 static func line_look() -> StandardMaterial3D:
 	var lm := StandardMaterial3D.new()
 	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lm.albedo_color = Color(0.93, 0.9, 0.84, 0.8)
+	lm.albedo_color = LINE
 	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return lm
-
-
-## Dev: `godot --path godot -- --inn --fish-shots <existing dir>` saves the reel pad (a trout, a golden one bolting, a snapping line).
-func _shots(dir: String) -> void:
-	await get_tree().create_timer(3.0).timeout
-	phase = "reel"
-	at = Vector3(Pond.HOLE.x, -0.01, Pond.HOLE.y - 0.15)
-	vx = 1.0
-	cx = 64.0
-	cy = 36.0
-	for v in [["trout", 0.0, 0.5, 0.4, 72.0, 30.0], ["golden", 0.9, 0.9, 0.7, 40.0, 46.0]]:
-		fish = v[0]
-		run = v[1]
-		tension = v[2]
-		prog = v[3]
-		fx = v[4]
-		fy = v[5]
-		var t0 := _t
-		while _t - t0 < 0.7:   # past the pad's pop-in; the bolting one swims off for the last of it, tugging the pad
-			_pad.refresh(true)   # every frame, as a real reel does
-			await get_tree().process_frame
-			if run > 0.0 and _t - t0 > 0.5:
-				fx += get_process_delta_time() * 60.0
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(dir.path_join("fish_%s.png" % v[0]))
-		print("fish shot ", v[0], ", pad tug ", _pad.art.tug.round())
-	_pad.refresh(false)
-	phase = ""
 
 
 func _label() -> String:
@@ -209,7 +181,7 @@ func stop(msg := "", wind := true) -> void:
 	phase = ""
 	_line.visible = _wind > 0.0
 	_bobber.visible = _wind > 0.0
-	_pad.refresh(false)
+	fight.step(0.0, false)
 	if msg != "":
 		_note(msg)
 
@@ -260,16 +232,17 @@ func press() -> void:
 		prog = 0.08
 		slack = 0.0
 		over = 0.0
-		cx = 56.0
-		cy = 52.0
-		fx = 56.0
-		fy = 36.0
-		tx = 56.0
-		ty = 36.0
+		_face()
+		fx = clampf(56.0 + (at - _middle()).dot(_right) / 0.78 * 44.0, 20.0, 92.0)
+		fy = clampf(38.0 - (at - _middle()).dot(away) / 0.5 * 30.0, 10.0, 66.0)
+		cx = fx
+		tx = fx
+		ty = fy
+		fight.start()
 		ft = 0.0
 		vx = 1.0
 		Sfx.play("fish_rod")
-		_note("Hooked! Follow it, hold E to reel.")
+		_note("Hooked! Follow it with the rod, hold E to reel.")
 
 
 ## The fish has it: one less in the tin.
@@ -286,7 +259,7 @@ func reeling() -> bool:
 
 
 ## While the line is out E strikes and winds (so the player's own E handler never sees it); in the reel the mouse moves
-## the rod tip, not your view (1.0 MG.grab).
+## the rod, not your view (1.0 MG.grab).
 func _input(e: InputEvent) -> void:
 	if not on or GameState.ui_open:
 		return
@@ -297,7 +270,6 @@ func _input(e: InputEvent) -> void:
 	elif phase == "reel" and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := 0.1 * float(GameState.settings.get("sens", 1.0)) * 2.0
 		cx = clampf(cx + e.relative.x * k, 6.0, 106.0)
-		cy = clampf(cy + e.relative.y * k, 6.0, 74.0)
 		get_viewport().set_input_as_handled()
 
 
@@ -386,18 +358,48 @@ func _process(dt: float) -> void:
 		_bobber.position = Vector3(at.x, -0.005 + sin(_t * 2.2) * 0.006 - dip, at.z)
 	sag = (1.0 - minf(1.0, tension * 1.3)) * 0.35 if phase == "reel" else 0.3 * clampf((t - RELEASE) / FLY, 0.0, 1.0) if phase == "cast" else 0.3
 	_draw_line(_bobber.position)
-	_pad.refresh(on and phase == "reel")
+	fight.step(dt, on and phase == "reel")
 
 
-## 1.0 reelFish(): the fish darts to a target on the pad and now and then bolts; the tension follows how far your ring is
-## from it, whether you reel, and bolts. In the green with the reel held the bar fills; over the red too long it snaps.
+func _middle() -> Vector3:
+	return Vector3(Pond.HOLE.x, -0.01, Pond.HOLE.y)
+
+
+## Which way you stand to the water, so that left and right are yours wherever you fish from.
+func _face() -> void:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var d := _middle() - pond.to_local(p.global_position) if p else Vector3.FORWARD
+	d.y = 0.0
+	away = d.normalized() if d.length() > 0.1 else Vector3.FORWARD
+	_right = away.cross(Vector3.UP)
+
+
+## How far the rod is off the fish, to either side.
+func lead() -> float:
+	return absf(cx - fx)
+
+
+## Your eyes come round to the water while the mouse has the rod.
+func _watch(dt: float) -> void:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	if p == null or not p.get("cam") is Camera3D:
+		return
+	var d := pond.to_global(_middle()) - (p.cam as Camera3D).global_position
+	var k := 1.0 - exp(-dt * 2.5)
+	p.rotation.y += wrapf(atan2(-d.x, -d.z) - p.global_rotation.y, -PI, PI) * k
+	p.cam.rotation.x = lerpf(p.cam.rotation.x, atan2(d.y, Vector2(d.x, d.z).length()) - 0.02, k)
+
+
+## 1.0 reelFish(): the fish darts to a target and now and then bolts; the tension follows how far the rod is to the side
+## of it, whether you reel, and bolts. In the green with the reel held it comes in; over the red too long the line snaps.
 func _reel(dt: float) -> void:
+	_watch(dt)
 	if reeling():   # the ratchet clicks faster and higher as the line tightens
 		Sfx.hold("reel", 0.55 + 0.4 * minf(tension, 1.0), 0.75 + 0.8 * minf(tension, 1.1))
 	var P: Dictionary = FishData.TYPES[fish]
 	var rl := reeling()
 	var good := GameState.has_up("rod")
-	var band := Vector2(0.18, 0.84) if good else Vector2(0.22, 0.76)
+	var band := band()
 	ft -= dt
 	var room := 30.0 * (1.0 - prog * 0.55)
 	if ft <= 0.0 or Vector2(tx - fx, ty - fy).length() < 2.0:
@@ -407,6 +409,10 @@ func _reel(dt: float) -> void:
 		tx = 56.0 + cos(a) * r * 1.4
 		ty = 38.0 + sin(a) * r
 		run = 0.9 if bolt else 0.0
+		if bolt:   # you see and hear it go
+			splash_at(at)
+			pond.ring(at.x, at.z, 1.4)
+			Sfx.play("fish_plop")
 		ft = 1.1 if bolt else (0.8 + randf() * 1.4) / float(P.tugs)
 	if run > 0.0:
 		run -= dt
@@ -420,9 +426,8 @@ func _reel(dt: float) -> void:
 	fy += d2.y / dd * st
 	if autopilot:
 		cx = fx
-		cy = fy
-	var d := Vector2(cx - fx, cy - fy).length()
-	var target := clampf(0.16 + maxf(0.0, d - 6.0) / 32.0 + (0.26 if rl else -0.08) + (0.16 if run > 0.0 else 0.0), 0.0, 1.3)
+	var d := lead()
+	var target := clampf(0.16 + maxf(0.0, d - NEAR_IT) / 36.0 + (0.26 if rl else -0.08) + (0.26 if run > 0.0 else 0.0), 0.0, 1.3)
 	tension = lerpf(tension, target, minf(1.0, dt * (2.2 if good else 2.8)))
 	var in_band := tension >= band.x and tension <= band.y
 	if rl and in_band:
@@ -431,20 +436,19 @@ func _reel(dt: float) -> void:
 		prog = maxf(0.0, prog - dt * 0.03)
 	over = over + dt if tension > band.y else maxf(0.0, over - dt)
 	slack = slack + dt if (not rl and d > 24.0) else 0.0
-	if over > (0.9 if good else 0.65):
+	if over > (1.5 if good else 1.1):
 		Sfx.play("fish_snap")
-		stop("Line snapped. Ease off in red.", false)
+		stop("Line snapped. Let go of the reel in the red.", false)
 		failed.emit("snap")
 		return
-	if slack > 2.2:
-		stop("It slipped. Stay over the fish.")
+	if slack > 3.0:
+		stop("It slipped off. Follow it with the rod.")
 		failed.emit("slack")
 		return
 	if prog >= 1.0:
 		land()
 		return
-	at.x = Pond.HOLE.x + (fx - 56.0) / 44.0 * 0.78
-	at.z = Pond.HOLE.y + (fy - 38.0) / 30.0 * 0.62
+	at = _middle() + _right * ((fx - 56.0) / 44.0 * 0.78) - away * ((fy - 38.0) / 30.0 * 0.5 + prog * 0.2)   # nearer as it tires
 
 
 func band() -> Vector2:
@@ -583,7 +587,7 @@ func _pose_rod() -> void:
 		_posing = false
 		return
 	_posing = true
-	var p := {"rx": -0.42 + sin(_t * 1.3) * 0.02, "rz": 0.04, "rate": 6.0}
+	var p := {"rx": HELD + sin(_t * 1.3) * 0.02, "rz": 0.04, "rate": 6.0, "low": true}   # low in the picture, so you see the water over your hands
 	match phase:
 		"cast":
 			p.merge(cast_pose(t), true)
@@ -591,17 +595,15 @@ func _pose_rod() -> void:
 			p["load"] = 0.12 + 0.12 * absf(sin(_t * 22.0))
 			p["rate"] = 14.0
 		"bite":
-			p["rx"] = -0.56 + sin(_t * 16.0) * 0.03
+			p["rx"] = HELD - 0.14 + sin(_t * 16.0) * 0.03
 			p["load"] = 0.5 + 0.15 * sin(_t * 26.0)
-			p["wind"] = -9.0
 			p["rate"] = 14.0
 		"reel":
 			var rl := reeling()
 			var bolts := run > 0.0
-			p["rx"] = -0.3 + 0.2 * tension - (cy - 44.0) / 40.0 * 0.2 - (0.12 if bolts else 0.0) + (sin(_t * 2.6) * 0.05 if rl else 0.0) + (0.4 * sin(t / 0.35 * PI) if t < 0.35 else 0.0)
-			p["ry"] = -(cx - 56.0) / 56.0 * 0.35
-			p["rz"] = 0.32 + sin(_t * 12.0) * 0.03 * tension   # leant out from behind the pad
-			p["at"] = Vector3(-0.05, 0.03, 0.0)
+			p["rx"] = HELD + 0.1 + 0.2 * tension - (0.12 if bolts else 0.0) + (sin(_t * 2.6) * 0.05 if rl else 0.0) + (0.4 * sin(t / 0.35 * PI) if t < 0.35 else 0.0)
+			p["ry"] = -(cx - 56.0) / 56.0 * 0.5
+			p["rz"] = 0.04 - (cx - 56.0) / 56.0 * 0.3 + sin(_t * 12.0) * 0.03 * tension   # laid over to the side you lead it
 			p["load"] = 0.12 + 0.62 * minf(tension, 1.1) + sin(_t * 19.0) * 0.05 * tension
 			p["side"] = clampf((fx - cx) / 56.0, -1.0, 1.0) * 0.5
 			p["wind"] = lerpf(11.0, 6.0, minf(tension, 1.0)) if rl else -14.0 if bolts else 0.0
@@ -616,23 +618,23 @@ func _pose_rod() -> void:
 
 ## The cast, `s` seconds in: up and back over the shoulder, a breath, thrown forward, and settled out over the water.
 static func cast_pose(s: float) -> Dictionary:
-	var held := Vector4(-0.42, 0.0, 0.0, 0.0)   # rx, and where the hand goes
+	var held := Vector4(HELD, 0.0, 0.0, 0.0)   # rx, and where the hand goes
 	var back := Vector4(0.85, 0.02, 0.08, 0.05)
-	var out := Vector4(-0.82, -0.02, 0.0, -0.13)
+	var out := Vector4(-0.6, -0.02, -0.02, -0.13)
 	var v: Vector4
-	if s < 0.42:
-		v = held.lerp(back, smoothstep(0.0, 0.42, s))
+	if s < 0.46:   # the left hand is on the reel first
+		v = held.lerp(back, smoothstep(0.16, 0.46, s))
 	elif s < THROW:
 		v = back
 	elif s < 0.7:
 		v = back.lerp(out, pow((s - THROW) / (0.7 - THROW), 1.6))
 	else:
 		v = out.lerp(held, smoothstep(0.8, 1.35, s))
-	return {"rx": v.x, "at": Vector3(v.y, v.z, v.w), "rz": 0.04 - 0.1 * smoothstep(0.0, 0.42, s) * (1.0 - smoothstep(THROW, 0.7, s)), "rate": 30.0,
-		"wind": -26.0 if s > RELEASE and s < RELEASE + FLY else 0.0}
+	return {"rx": v.x, "at": Vector3(v.y, v.z, v.w), "rz": 0.04 - 0.1 * smoothstep(0.16, 0.46, s) * (1.0 - smoothstep(THROW, 0.7, s)), "rate": 30.0, "crank": true}   # the line runs off a still spool: both hands stay where they are
 
 
 func _draw_line(end: Vector3) -> void:
+	(_line.material_override as StandardMaterial3D).albedo_color = LINE.lerp(TIGHT, smoothstep(0.55, 0.95, tension) if phase == "reel" else 0.0)
 	var tip := _tip()
 	_im.clear_surfaces()
 	_im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
@@ -643,41 +645,3 @@ func _draw_line(end: Vector3) -> void:
 		p.y -= sin(k * PI) * sag
 		_im.surface_add_vertex(p)
 	_im.surface_end()
-
-
-# ---------------------------------------------------------------- the reel pad (1.0 drawFishPad)
-
-## The hole seen from above while you reel: the fish, your rod-tip ring, a line between, the tension gauge on the right
-## and the bar along the bottom that fills as you wind in.
-class FishPad extends CanvasLayer:
-	var f: Fishing
-	var _c: Control
-	var _show := false
-	var _lh := 38.0   ## the line under the pad, as last drawn (`PadFrame.layout` centres the pair)
-	var art := CozyFish.new()   ## the repainted reel pad (art revamp)
-
-	func _init(fishing: Fishing) -> void:
-		f = fishing
-		layer = 3
-		_c = Control.new()
-		_c.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_c.theme = load("res://ui/theme.tres")
-		_c.draw.connect(_draw_pad)
-		_c.visible = false
-		add_child(_c)
-
-	func refresh(on: bool) -> void:
-		_show = on
-		_c.visible = on
-		if on:
-			_c.queue_redraw()
-		else:
-			art.hide()
-
-	func _draw_pad() -> void:
-		if not _show:
-			return
-		var text := "Too tight! Ease off." if f.tension > f.band().y else "Ring over fish · hold E or click"
-		art.draw(_c.get_process_delta_time(), f, f.band(), float(Time.get_ticks_msec()) / 1000.0)
-		_lh = art.present(_c, _c.get_process_delta_time(), text, _lh)

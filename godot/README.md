@@ -604,7 +604,7 @@ something and fades by itself when the calls stop; the loops are in `Sfx.HOLDS`,
 in `assets/sfx/pads/` (see Audio). The reel's ratchet quickens with the tension.
 Broth: five perfect circles in a row
 (`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `SoupPot.golden()`, a golden swirl in the real broth. Looks only, no extra stars. Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
-with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <dir>` also saves the catch (`catch_*.png`).
+with a splash and its name follows `Fishing.NAME_AFTER` later.
 
 ## Treats: skillet, toasting fork, bread, pie, coffee (Kevin 2026-12-25)
 Design: `docs/superpowers/specs/2026-12-25-treat-minigames-design.md`. `scripts/treats.gd` (`Treats`, child of the inn after `Cocoa`) holds the places,
@@ -692,6 +692,7 @@ Screenshots: `godot --path godot -- --inn --night-shots <absolute dir>` saves `n
 - Check: `check_quests.gd` runs Bram's line end to end by events. Shots: `godot --path godot -- --inn --quest-shots <dir>`.
 
 ## The pond and fishing (port PR 16)
+The ice can be walked on (`Pond._ice_floor`, top at y 0.02). Only the open hole stops the keeper (`hole_stop`, off until the ice is broken and never closed on someone standing there).
 `scripts/pond.gd` (`Pond`, a child of the inn like `Chopping`, 1.0 cabin coordinates): the ice sheet with its hole
 (`shaders/pond_ice.gdshader`: powder streaks, clear black ice, cracks, shore frost, slush round the hole, the hole cut by `discard`),
 the open water (`shaders/pond_water.gdshader`: layered noise, Fresnel mirror of the sky, spruce line and moon, lantern and brazier
@@ -699,8 +700,10 @@ glints, rings at the dock posts and stones, `Pond.ring(x, z, amp)` for rises, bi
 from `pond.gltf` (synced by `sync_assets.mjs`), the dock with its lantern (`OmniLight3D` on `DockLamp`), Ada's rod rack (E takes the
 rod: `g.hasRod`), the brazier (E lights it with a log: `n.brazier`, warms the keeper near it) and the fish pail by the pantry
 (`g.fishBag`, `take_fish`, `sell_fish`, `sell_all`). `scripts/fishing.gd` (`Fishing`): E at the water casts, a nibble is only a
-nibble (E then scares it off), E on the bite sets the hook, then the reel: move the mouse to keep the ring over the fish, hold E (or
-the left button) to wind in, too far or too hard and the line snaps, the green zone fills the bar (`need` seconds); the rod and bait
+nibble (E then scares it off), E on the bite sets the hook, then the fight, in the world
+(`scripts/fish_fight.gd`, Christian 2027-01-01: no more pixel pad): the fish's shadow (`shaders/fish_shadow.gdshader`) darts under the line and now and then bolts
+with a splash; the mouse swings the rod left and right after it, E or the left button winds in, and you let go while it runs. Rod far off or winding against a run, the line
+reddens and the one small bar passes its mark, and after a second it snaps; wound in the green the fish comes nearer and lighter until it is landed (`need` seconds); the rod and bait
 upgrades widen the green and speed up bites. A catch goes in `g.fish` and hangs on the line till you take it, then in the pail; 6% of the time it is a find (boot, bottle,
 Emil's watch). `data/fish_data.gd` is `FISH_TYPES` and the bite weights (storm, hour, event, bait). The pail feeds the cooking
 basket (`ing_prompt("fish")` in `cooking.gd`).
@@ -717,15 +720,16 @@ low where the dock crosses it; `SnowDress._deepen` gives it the yard's snow and 
 the hole is snow too (`_snow`, one of `wet`: only there once the ice is open). `clay_shore.glb` (`build_clay_outside.py -- shore`): `Pond_rocks1/2`, `Pond_reedsC`, `Pond_log`,
 `Pond_seat` (in place of `Pond_stump`) and `Pond_creel`, set out by hand in `_build_shore`. `iH` in `pond_ice.gdshaderinc` must not use `sin`: the same corner came out
 differently in two cells and the ice was drawn in blocks. The bank and ice are on `Fire.SNOW_LAYER`, or the hearth lights them through the wall.
-Check: `scripts/check_pond.gd` (after the fire check): the ice, rack, cast, autopilot reel lands a fish, a far cursor snaps the line, a find,
-selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -- --inn --pond-shots <dir>`.
+Check: `scripts/check_pond.gd` (after the fire check): the ice, rack, cast, autopilot reel lands a fish, walking on the ice, both hands on the rod through the cast, a rod held far off snaps the line,
+a find, selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -- --inn --pond-shots <dir>`; a cast, a whole fight, the ice underfoot and both fires: `--fight-shots <dir>`.
+The right hand on the rod (`Hands._rod_arm`): the sleeve runs straight to the shoulder and the wrist turns the fist with the cork, or the rod comes out through the knuckles.
 
 Ada's rod is clay (Christian, 2026-12-24): `clay_rod.glb`, `cabin-keeper/blender/build_clay_rod.py` (40 s, then import and `tools/tripo/vram.sh`).
 `Hands.clone_item("Item_rod")` gives it to the hands, the rack (`RackRod`) and the car's trunk; the split-cane one in `extras` is 1.0's. Its reel
 (`ReelSpin`) turns, and its shaft bends by two shape keys, `Bend` and `Side`. **Moving it:** `rod_anim.gd` (`RodAnim`) turns it about the grip, whips the
 shaft behind a quick move and carries `RodTip`, where the cast line starts, along with the bend. `fishing.gd` only says what the rod is doing, in
 `Hands.rod_pose` (`_pose_rod`, `cast_pose`): back over the shoulder, thrown, held out, bite, strike, reel, catch. While you wind, the left mitten goes
-round on the crank (`Hands._crank_arm`). The right one holds the cork in a hammer grip of its own (`HAND_ROD`, `FORE_ROD`, `DEEP_ROD` in `hands.gd`), the same however the rod swings: left to follow the forearm, the fist turned palm up. After you stop, the line winds in (`_line_in`), and `LakePond` holds still until then (`Fishing.busy`). The rod,
+round on the crank (`Hands._crank_arm`). It is on the crank from the cast until the line is in, off it only while a fish runs. After you stop, the line winds in (`_line_in`), and `LakePond` holds still until then (`Fishing.busy`). The rod,
 bobber, line and catch have physics interpolation off: they move every frame, and smoothed they came apart. Pictures of every step:
 `godot --path godot -- --inn --hour 13 --rod-shots <existing dir>` (`screenshots/clay_rod/clay_rod.jpg`); in its places: `--item-shots`.
 
