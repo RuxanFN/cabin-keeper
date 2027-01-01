@@ -15,7 +15,7 @@ func _process(_dt: float) -> void:
 		return
 	for a in _car.climb._outer + _car.cockpit.arms:
 		if _palm == "" and FpArm.palm_up(a):
-			_palm = "%.2f, %s at %s in the car, " % [a.global_basis.orthonormalized().y.y, a.get_path(), _car.to_local(a.global_position)] + ("at %.2f s of getting %s" % [_car.climb.t, "out" if _car.climb.out else "in"] if _car._blend else "in the seat")
+			_palm = "%.2f, %s at %s in the car, " % [a.global_basis.orthonormalized().y.y, a.get_path(), _car.to_local(a.global_position)] + ("at %.2f s of getting %s" % [_car.climb.t, "out" if _car.climb.out else "in"] if _car._blend else "in the seat") + ", the eye at %s, its keys from %s %s, shift %.2f, the car's up %s, a %.2f s frame" % [_car.to_local(_car.cockpit.cam.global_position), _car.climb._at.slice(0, 1), _car.climb._look.slice(0, 1), _car.climb._shift, _car.global_basis.y, _dt]
 
 
 func _physics_process(_dt: float) -> void:
