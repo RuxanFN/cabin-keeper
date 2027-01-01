@@ -18,9 +18,9 @@ class painted:
     """`with painted(c, w, h):` a flat picture w x h on the wall, its middle on the origin (Christian: no 3D pictures or portraits). Whatever is sculpted
     inside, in the picture's own space, is only what the painter saw: it is looked at from the front, shaded, and laid down as paint on one flat canvas."""
     def __init__(s, c, w, h, y=-.010, stroke=1.0, cut=None): s.c, s.w, s.h, s.y, s.k, s.cut = c, w, h, y, stroke, cut   # cut(x, z) > 0: not there (an oval, a hole)
-    def __enter__(s): c = s.c; s.old = c.parts, c.R, c.t; c.parts, c.R, c.t = [], np.eye(3), np.zeros(3); return c
+    def __enter__(s): c = s.c; s.old = c.parts, c.R, c.t; c.parts, c.R, c.t, c.seen = [], np.eye(3), np.zeros(3), True; return c
     def __exit__(s, *e):
-        c, (w, h) = s.c, (s.w, s.h); seen = c.parts; c.parts, c.R, c.t = s.old
+        c, (w, h) = s.c, (s.w, s.h); seen = c.parts; c.parts, c.R, c.t = s.old; c.seen = False
         if e[0]: return
         im = look(seen, w / c.S, h / c.S); H, W = im.shape[:2]
         def col(x, y, z):

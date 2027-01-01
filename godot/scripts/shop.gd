@@ -173,12 +173,6 @@ var _fry := 4.0   ## s to the next thing at the fryer
 
 ## The inn's door sign, hung on the outside of the shop door at eye height, its Open face outward.
 func _build_sign(inward: Vector3) -> void:
-	var lib := (load("res://assets/models/items.gltf") as PackedScene).instantiate()
-	var src := lib.get_node_or_null("Item_opensign")
-	if src == null:
-		push_error("shop: no Item_opensign model")
-		lib.free()
-		return
 	var c := AABB()
 	for mi in door.hinge.find_children("*", "MeshInstance3D", true, false) + ([door.hinge] if door.hinge is MeshInstance3D else []):
 		var b: AABB = Hands._rel(mi as Node3D, door.hinge) * (mi as MeshInstance3D).get_aabb()
@@ -193,10 +187,7 @@ func _build_sign(inward: Vector3) -> void:
 	door.hinge.add_child(hang)
 	sign = Node3D.new()
 	hang.add_child(sign)
-	var m := src.duplicate()
-	m.transform = Transform3D.IDENTITY
-	sign.add_child(m)
-	lib.free()
+	sign.add_child(InnDress.bit("Item_opensign"))
 
 
 func prompt_for(player: Node3D) -> String:

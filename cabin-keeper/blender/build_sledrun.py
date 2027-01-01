@@ -69,7 +69,7 @@ def blob(c, r, m, seed=0):   # a lump of snow, flat underneath
 
 
 def text(word, at, size, m, rot):
-    bpy.ops.object.text_add(location=at, rotation=rot); o = bpy.context.object; o.data.body = word; o.data.size = size; o.data.extrude = .006; o.data.bevel_depth = .002
+    bpy.ops.object.text_add(location=at, rotation=rot); o = bpy.context.object; o.data.body = word; o.data.size = size; o.data.extrude = .0005
     o.data.align_x = 'CENTER'; o.data.align_y = 'CENTER'; o.data.space_character = 1.08; o.data.offset = .006
     bpy.ops.object.convert(target='MESH'); return finish(bpy.context.object, m, smooth=False)
 
@@ -120,7 +120,7 @@ P = [tube([(0, 0, -.45), (.005, .005, .6), (-.004, 0, 1.62)], .055, POLE), blob(
 me = bpy.data.meshes.new('a'); y0, y1 = -.085, -.045; prof = [(.52, .15), (-.50, .15), (-.74, 0), (-.50, -.15), (.52, -.15)]; n = len(prof)
 me.from_pydata([(x, y0, 1.28 + z) for x, z in prof] + [(x, y1, 1.28 + z) for x, z in prof], [], [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)])
 o = bpy.data.objects.new('a', me); SC.collection.objects.link(o); bpy.context.view_layer.objects.active = o; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
-P.append(finish(o, PLANK, .010)); P.append(text('SLED RUN', (-.05, -.086, 1.275), .185, LETTER, (math.pi / 2, 0, 0))); P.append(text('SLED RUN', (-.05, -.044, 1.275), .185, LETTER, (math.pi / 2, 0, math.pi)))   # both sides
+P.append(finish(o, PLANK, .010)); P.append(text('SLED RUN', (-.05, -.0875, 1.275), .185, LETTER, (math.pi / 2, 0, 0))); P.append(text('SLED RUN', (-.05, -.0425, 1.275), .185, LETTER, (math.pi / 2, 0, math.pi)))   # both sides
 P += [blob((x, -.062, 1.43), (.16, .040, .042), SNOW, x * 5) for x in (-.36, -.08, .18, .40)]
 join('Run_sign', P)
 

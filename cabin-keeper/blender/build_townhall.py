@@ -168,7 +168,7 @@ def _(c):   # the entablature the columns carry, its underside the porch's ceili
     for g in (-1, 1): [c.box((g * (PX + .28), y, RZ - .22), (.24, .14, .13), white, .022) for y in np.arange(-PD + .1, -.5, .27)]
     for k in range(5): c.box((-3.28 + 1.64 * k, -1.45, E0 - .03), (1.30, 1.9, .05), wood(WHITE2, 0xC4BBA8), .02)
 @piece('name', 5, 2400, (0, -PD, E0 + .60, 0), vox=.0022)
-def _(c): c.text('TOWN HALL', (0, 0, 0), .40, gold, .045, 'slab'); [c.ball((g * 2.1, -.02, 0), (.09, .04, .09), gold, .01) for g in (-1, 1)]
+def _(c): c.text('TOWN HALL', (0, 0, 0), .40, gold, .045, 'slab', wall=0); [c.ball((g * 2.1, -.02, 0), (.09, .04, .09), gold, .01) for g in (-1, 1)]
 @piece('balcony', 6, 9000, (0, 0, 0, 0), vox=.0024)
 def _(c):   # an iron rail with a garland swagged along it
     c.box((0, -.56, Z1 - .11), (2 * PX - .4, 1.12, .19), white, .04)
@@ -272,7 +272,7 @@ def _(c):   # new: what the town is up to
     for g in (-1, 1):
         with c.at((g * .42, 0, 1.90), ay=g * 22): c.box((0, 0, -.03), (.98, .40, .06), w, .02); snowcap(c, -.46, .46, -.18, .18, .02, .10, .045, .014, 6)
     for x, z, a, b, t, q in ((-.36, 1.36, .46, .42, 'TREE', 0xF6EFE2), (.20, 1.38, .52, .36, 'DANCE', 0xF0C870), (-.34, .97, .50, .30, 'LOST CAT', 0xE8D8C0), (.26, .98, .44, .36, 'SKATE', 0xBFD8E8)):
-        with c.at((x, -.055, z), ay=4 * math.sin(x * 9)): c.box((0, 0, -b / 2), (a, .014, b), q, .006); c.text(t, (0, -.008, b / 2 - .11), .075, INK if q != 0xF0C870 else 0xA6302A, .006); [c.box((0, -.010, b / 2 - .20 - .055 * k), (a * (.7 - .15 * (k % 2)), .006, .018), 0x8A7E70, .003) for k in range(2)]; c.ball((0, -.014, b / 2 - .03), .018, RED_)
+        with c.at((x, -.055, z), ay=4 * math.sin(x * 9)): c.box((0, 0, -b / 2), (a, .014, b), q, .006); c.text(t, (0, -.008, b / 2 - .11), .075 if len(t) < 6 else .058, INK if q != 0xF0C870 else 0xA6302A, .006); [c.box((0, -.010, b / 2 - .20 - .055 * k), (a * (.7 - .15 * (k % 2)), .006, .018), 0x8A7E70, .003) for k in range(2)]; c.ball((0, -.014, b / 2 - .03), .018, RED_)
 RED_ = 0xB0302A
 @piece('snowman', 2.6, 3600, (-6.2, -2.55, 0, 16), block=True)
 def _(c):   # new: the mayor, in a top hat and a sash

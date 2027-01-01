@@ -40,8 +40,8 @@ def _(c):
     [c.torus((.68, .45 + k * .52, 2.25), .19, .055, 0xE6D8B4, flat=1.1) for k in range(4)]
     for k in range(9):   # red and yellow chevrons on the back
         x = -1.0 + k * .25; c.P(lambda X, Y, Z, x=x: np.maximum(np.maximum(np.abs(X - x + (1 if x < 0 else -1) * (Z - 1.75) * .7) - .062, np.abs(Y - L2) - .02), np.maximum(np.abs(Z - 1.75) - .28, np.abs(X) - 1.03)), YL, (x - .30, x + .30, L2 - .03, L2 + .03, 1.46, 2.04), .003)
-for g in (-1, 1): piece('name%d' % (g > 0), 3, 1700, (EX + g * 1.128, EY + .02, FL + 1.10, 90 * g))(lambda c: c.text('MAPLEWOOD FALLS', (0, 0, 0), .115, RD2, .010))
-piece('number', 1.4, 700, (EX, EY - 3.560, FL + 2.262, 0))(lambda c: c.text('ENGINE 1', (0, 0, 0), .075, CREAM, .014))
+for g in (-1, 1): piece('name%d' % (g > 0), 3, 1700, (EX + g * 1.128, EY + .02, FL + 1.10, 90 * g))(lambda c: c.text('MAPLEWOOD FALLS', (0, 0, 0), .115, RD2, .010, wall=.008))
+piece('number', 1.4, 700, (EX, EY - 3.560, FL + 2.262, 0))(lambda c: c.text('ENGINE 1', (0, 0, 0), .075, CREAM, .014, wall=.010))
 for g, n, q in ((-1, 'FireRed', 0xFF4A3A), (1, 'FireBlue', 0x5AA8FF)): glows(n, q, 1.6, 1.5, 120, (EX + g * .40, EY - 2.75, FL + 2.54, 0))(lambda c: c.box((0, 0, 0), (.62, .24, .15), 0, .05))
 # ---------------------------------------------------------------- coats, hoses, the pole, the bell, the dog
 @piece('gear', 3.2, 4200, (-.30, Y1 - .05, FL, 0))

@@ -60,7 +60,7 @@ def rings(c, y): [c.torus((x, y, z), r, .009, q, axis=1) for x, z, r, q in ((-.0
 ART = ((sun, 0x7B5A80, 'DUSK'), (pines, 0x9CC4D8, 'PINES'), (cat, 0xE68038, 'TOMCAT'), (waves, 0x34587E, 'TIDES'), (heart, 0xC0392B, 'LOVE'), (disc, 0xF4E8D4, 'SPIN'), (guitar, 0x3F8C86, 'PORCH'), (moon, 0x2E3A5E, 'MOON'), (bars, 0x2A282C, 'JAZZ'), (boot, 0xE8AE44, 'BOOTS'), (bird, 0xDCE6E4, 'WINTER'), (rings, 0xF0E6D0, 'TRIO'))
 def cover(c, k):   # its foot on the origin, leaning back on the wall
     f, bg, t = ART[k]
-    with c.at((0, 0, .003), ax=-8): c.box((0, -.010, 0), (S, .012, S), wood(bg, INK, 12, .12), .004, .001); f_ = c.at((0, 0, S / 2 + .018)); f_.__enter__(); f(c, -.018); f_.__exit__(); c.text(t, (0, -.016, .048), .026, CREAM if sum(rgb(bg)) < 1.35 else INK, .005)
+    with c.at((0, 0, .003), ax=-8): c.box((0, -.010, 0), (S, .012, S), wood(bg, INK, 12, .12), .004, .001); f_ = c.at((0, 0, S / 2 + .018)); f_.__enter__(); f(c, -.018); f_.__exit__(); c.text(t, (0, -.016, .040), .022, CREAM if sum(rgb(bg)) < 1.35 else INK, .005)
 LEDGES, LZ = ((-1, .5, 4.35), (1, .45, 2.75)), (1.25, 1.7, 2.15, 2.6)
 @piece('ledge0', 4, 900, *[(-IX, (LEDGES[0][1] + LEDGES[0][2]) / 2, z, 90) for z in LZ])
 def _(c): L = LEDGES[0][2] - LEDGES[0][1]; c.box((0, -.05, -.012), (L, .10, .026), white, .010); c.box((0, -.094, .0), (L, .018, .042), white, .008)
@@ -126,7 +126,7 @@ def _(c):
     rng = np.random.default_rng(3)
     for k in range(7):
         with c.at((rng.uniform(-.008, .008), rng.uniform(-.008, .008), k * .013), az=rng.uniform(-8, 8)): c.box((0, 0, 0), (S, S, .0125), PAL[(k * 5 + 2) % 12], .003)
-    with c.at((0, 0, .092), az=6): c.ball((0, 0, 0), (.08, .08, .006), CREAM); c.text('NEW', (0, 0, .004), .055, 0xC0392B, .005, up=True)
+    with c.at((0, 0, .092), az=6): c.ball((0, 0, 0), (.08, .08, .006), CREAM); c.text('NEW', (0, 0, .004), .040, 0xC0392B, .005, up=True)
 @piece('cashier', 1.6, 1500, (CX, CY - .10, 2.40, 0))
 def _(c):
     c.box((0, 0, 0), (.94, .045, .31), YEL, .025)

@@ -51,9 +51,9 @@ glows('BurgerBoard', 0xFFF1D2, .7, 3.6, 120, (-7.05, -.6, 0, 0))(lambda c: (c.bo
 def _(c):
     with c.at((0, 0, .14)): burgerlogo(c)
     with c.at((0, -.05, .24)): moosehead(c)
-    c.text('HOME OF THE BIG ANTLER', (0, 0, -.45), .088, 0x9A2A20, .012)
+    c.text('HOME OF THE BIG ANTLER', (0, 0, -.45), .088, 0x9A2A20, .012, wall=.0075)
 @piece('reader', 2.0, 2200, (-7.05, -.6 - .135, 2.24, 0), (-7.05, -.6 + .135, 2.24, 180))
-def _(c): c.text('NOW HIRING', (0, 0, .15), .15, BLACK, .012); c.text('NO MOOSE', (0, 0, -.09), .15, BLACK, .012); [c.box((0, 0, z), (1.86, .010, .010), 0x8E8A80, .003) for z in (.03, -.21)]
+def _(c): c.text('NOW HIRING', (0, 0, .15), .15, BLACK, .012, wall=.0025); c.text('NO MOOSE', (0, 0, -.09), .15, BLACK, .012, wall=.0025); [c.box((0, 0, z), (1.86, .010, .010), 0x8E8A80, .003) for z in (.03, -.21)]
 glows('BurgerSoffit', 0xFFE2B0, 2.0, 1, 60, *[(x, -.40, Z0 - .105, 0) for x in (-3.8, -1.9, 0, 1.9, 3.8)])(lambda c: c.cyl((0, 0, -.02), .085, .03, 0))
 piece('bush', 1.2, 900, *[(x, -.50, 0, 50 * i) for i, x in enumerate((-4.6, -3.9, -3.2, -2.5, 2.4, 3.1, 3.8, 4.5))], (-7.65, -.35, 0, 20), (-6.45, -.30, 0, 80))(boxbush)
 piece('bin', 1.5, 900, (1.25, -.52, 0, 0), block=True)(lambda c: (bin_(c, wood(0x7A4A2E, 0x54321E), ORANGE), c.ball((0, 0, .83), (.15, .15, .05), snowy, .02)))

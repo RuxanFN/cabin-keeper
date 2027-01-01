@@ -117,7 +117,7 @@ def _(c):
                 elif k == 'moose':
                     s = Sitter(c, k=.44, z=-.006)
                     with s.head(): s.moose()
-                else: c.ball((0, 0, -.095), (.090, .03, .070), 0x141A2A); c.ball((0, 0, .015), (.048, .03, .056), 0x141A2A); c.text('?', (0, -.05, .015), .080, CREAM, .005)
+                else: c.ball((0, 0, -.095), (.090, .03, .070), 0x141A2A); c.ball((0, 0, .015), (.048, .03, .056), 0x141A2A); c.text('?', (0, -.05, .015), .080, CREAM, .03)
             return f
         for x, z, a, k in S5: snap(c, x, z, shot(k), {'st': 0x9CC4D8, 'st2': 0xB9C8B0, 'yarn': 0xE8D8A8, 'boot': 0xDCE8EE, 'who': 0x2E3A5E, 'moose': 0xA9C4A0}[k], a, .30 if k == 'who' else .25, -.030, None)
         PN = [(x, z + .125) for x, z, _, _ in S5]; [c.ball((x, -.046, z), .013, YEL) for x, z in PN]; [c.rod((PN[i][0], -.047, PN[i][1]), (PN[j][0], -.047, PN[j][1]), .0042, RED) for i, j in ((0, 4), (1, 4), (2, 4), (3, 4), (5, 4), (0, 1), (2, 3))]
@@ -128,7 +128,7 @@ def _(c):   # one of the victims
     with s.body(): s.dressed(0x999990, open_=False)
     for i in range(n, len(c.parts)): f, _q, b, k = c.parts[i]; S = c.S; c.parts[i] = (f, lambda x, y, z: shade(0xAFAFA6, 0x82827A, 7, .6)(x * S, y * S, z * S), b, k)
     with s.body(): s.scarf(RED, CREAM)
-    c.box((0, -.285, .20), (.36, .012, .15), 0xF3E9CC, .004); c.text('EXHIBIT A', (0, -.294, .275), .052, BLACK, .004)
+    c.box((0, -.285, .20), (.36, .012, .15), 0xF3E9CC, .004); c.text('EXHIBIT A', (0, -.294, .275), .040, BLACK, .004)
 # ---------------------------------------------------------------- coffee
 piece('coffeetable', 1.8, 1500, (-IX + .38, 7.0, FL, 90))(lambda c: counter(c, 1.3, .56, .84, 0x6E7B6E, 0x55604F, wood(0xE2DCCB, 0xC2BAA6), 2))
 again(SHOP, DINER, 'brewer', 1.6, 1900, (-IX + .36, 7.35, FL + .845, 90)); piece('donuts', 1, 1700, (-IX + .42, 6.72, FL + .845, 82))(donuts)
@@ -160,7 +160,7 @@ def _(c):   # his slippers, his mystery novels, his cocoa
     [c.box((.02 + .012 * (k % 2), -.10, k * .034), (.17, .23, .032), (0x33527E, 0xE0A23E, 0x7E3A2C, 0x5C8A62, 0xF0E2C2)[k], .005) for k in range(5)]
     with c.at((.02, -.10, .172)): mug(c, RED)
 @piece('napsign', .9, 1300, (5.05, YC - .045, FL + 1.52, 0))
-def _(c): c.line([(-.20, 0, .10), (0, .01, .26), (.20, 0, .10)], .006, 0xD9BE8C); label(c, .54, .26, 0xF3E9CC, [('NAPPING', 0, .035, .080, NAVY), ('KNOCK SOFTLY', 0, -.060, .040, RED)], None, .02)
+def _(c): c.line([(-.20, 0, .10), (0, .01, .26), (.20, 0, .10)], .006, 0xD9BE8C); label(c, .54, .26, 0xF3E9CC, [('NAPPING', 0, .035, .068, NAVY), ('KNOCK SOFTLY', 0, -.060, .040, RED)], None, .02)
 @piece('keys', 1.0, 2000, (IX - .04, 4.72, FL + 1.80, -90))
 def _(c):
     c.box((0, -.01, -.14), (.62, .035, .34), wood(OAK, OAK2), .015)

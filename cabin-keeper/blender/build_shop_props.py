@@ -90,7 +90,7 @@ def crate(c, at, w, d, h, slats=3, txt=None, ink=0x7A2E22, col=None):   # a slat
                 c.box((s * (w / 2 - t / 2), 0, t * .4 + i * g + .004), (t, d - t, g - .010), oak(1), .004)
         for sx in (1, -1):
             for sy in (1, -1): c.box((sx * (w / 2 - t * 1.4), sy * (d / 2 - t * 1.4), 0), (.022, .022, h), oak(2), .004)
-        if txt: c.text(txt, (0, -d / 2 - .001, h * .5), min(.05, h * .3), ink, th=.003)
+        if txt: c.text(txt, (0, -d / 2 - .001, t * .4 + (slats // 2 + .5) * g), min(.05, h * .3), ink, th=.003)
 def leaf(c, at, L, W, az, tilt, col=LEAF, dark=LEAF_D, bend=.0):   # from `at` outwards, rising `tilt` degrees, drooping by bend
     with c.at(at, az=az):
         with c.at(ax=-tilt):
@@ -470,7 +470,7 @@ def _(c):   # cherry milkshake and a basket of fries
 @prop('tip_jar', .002, 1700)
 def _(c):
     c.lathe([(0, 0), (.050, 0), (.054, .03), (.054, .115), (.044, .135), (.047, .150), (0, .150)], lambda x, y, z: mix(paint(len(x), 0xB9862F), 0xCFE0DC, ss(z, .052, .060)), (0, 0, 0), .003)
-    c.P(lambda x, y, z: smax(np.abs(np.hypot(x, y) - .0565) - .002, smax(np.abs(x) - .036, np.abs(z - .085) - .022, .003), .001), 0xF4ECD6, (-.04, .04, -.062, 0, .05, .11), .0008); c.text('TIPS', (0, -.059, .085), .021, 0xB3271E, th=.0045)
+    c.P(lambda x, y, z: smax(np.abs(np.hypot(x, y) - .0565) - .002, smax(np.abs(x) - .036, np.abs(z - .085) - .022, .003), .001), 0xF4ECD6, (-.04, .04, -.062, 0, .05, .11), .0008); c.text('TIPS', (0, -.059, .085), .018, 0xB3271E, th=.0045)
     with c.at((.008, .0, .135), ay=14, az=20): c.P(lambda x, y, z: smax(smax(np.abs(y - .006 * np.sin(z * 60)) - .003, np.abs(x) - .020, .002), np.abs(z - .035) - .035, .002), 0x7E9A6A, (-.022, .022, -.012, .012, 0, .07))
     for i, (x, y) in enumerate(((.075, -.03), (.082, -.026), (-.070, -.045))): c.cyl((x, y, .004 if i == 1 else 0), .0125, .0045, (BRASS, STEEL, BRASS)[i], .0014)
 @prop('batter_bowl', .0024, 2500)
@@ -745,14 +745,14 @@ def _(c):   # the transistor radio, a crossword, coffee
 @prop('jerky_jar', .0022, 2200)
 def _(c):   # jerky by the piece, and a moose on a spring
     c.lathe([(0, 0), (.058, 0), (.064, .03), (.064, .135), (.052, .155), (0, .155)], lambda x, y, z: mix(paint(len(x), 0xC9D8D2), 0x7A2E1C, ss(z, .125, .115) * (.75 + .25 * np.sin(np.arctan2(y, x) * 14 + z * 40))), (-.06, .0, 0), .004); c.cyl((-.06, 0, .152), .056, .022, 0xC0342A, .006); c.ball((-.06, 0, .180), .013, 0xC0342A)
-    c.P(lambda x, y, z: smax(np.abs(np.hypot(x + .06, y) - .0675) - .002, smax(np.abs(x + .06) - .048, np.abs(z - .080) - .022, .003), .001), 0xF4E2B0, (-.11, -.01, -.075, 0, .05, .11), .0008); c.text('JERKY', (-.06, -.0695, .080), .020, 0x5A2012, th=.007)
+    c.P(lambda x, y, z: smax(np.abs(np.hypot(x + .06, y) - .0675) - .002, smax(np.abs(x + .06) - .048, np.abs(z - .080) - .022, .003), .001), 0xF4E2B0, (-.11, -.01, -.075, 0, .05, .11), .0008); c.text('JERKY', (-.06, -.0695, .080), .0145, 0x5A2012, th=.007)
     c.cyl((.075, -.01, 0), .032, .012, INK, .003); c.ball((.075, -.008, .045), (.032, .036, .034), 0x7A5232); [c.rod((.075 + s * .018, -.010, .03), (.075 + s * .020, -.012, .010), .011, 0x5A3A22) for s in (1, -1)]
     c.rod((.075, -.014, .070), (.075, -.018, .092), .008, STEEL); c.ball((.075, -.022, .115), (.026, .028, .027), 0x7A5232); c.ball((.075, -.050, .104), (.021, .022, .018), 0x9A7048, k=.008)
     for s in (1, -1): c.ball((.075 + s * .012, -.046, .124), .0040, INK, k=.0005); c.line([(.075 + s * .016, -.016, .134), (.075 + s * .042, -.014, .146), (.075 + s * .056, -.016, .172)], .0066, 0xD9C09A, .004); c.line([(.075 + s * .040, -.014, .145), (.075 + s * .036, -.016, .170)], .0055, 0xD9C09A, .0036)
 @prop('bait_box', .0028, 3400)
 def _(c):   # the tackle box open, lures out, two tubs of worms
     def tub(at, az):
-        with c.at(at, az=az): c.lathe([(0, 0), (.040, 0), (.052, .075), (0, .075)], 0xF2ECDC, (0, 0, 0), .003); c.cyl((0, 0, .073), .055, .010, 0x5C9A4A, .003); c.text('WORMS', (0, -.046, .040), .015, 0x7A3A2A, th=.007)
+        with c.at(at, az=az): c.lathe([(0, 0), (.040, 0), (.052, .075), (0, .075)], 0xF2ECDC, (0, 0, 0), .003); c.cyl((0, 0, .073), .055, .010, 0x5C9A4A, .003); c.text('WORMS', (0, -.046, .040), .0125, 0x7A3A2A, th=.007)
     c.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, .055), (.155, .085, .058), .010), -rbox(x, y, z, (0, 0, .075), (.143, .073, .055), .006), .002), lumpy(0x4F6E3A, 0x33502A, .4, 40), (-.16, .16, -.09, .09, 0, .115)); c.box((0, 0, .05), (.28, .14, .030), 0x3A3A34, .004)
     with c.at((0, .085, .112), ax=-20): c.P(lambda x, y, z: smax(rbox(x, y, z, (0, .022, .080), (.155, .024, .083), .010), -rbox(x, y, z, (0, .006, .080), (.143, .026, .071), .006), .002), lumpy(0x4F6E3A, 0x33502A, .4, 40), (-.16, .16, -.004, .05, 0, .165))
     for y, z in ((.030, .098), (-.035, .080)): c.box((0, y, z), (.275, .058, .006), 0xC8B484, .002); [c.box((-.092 + i * .046, y, z + .004), (.004, .056, .014), 0xC8B484, .001) for i in range(5)]
@@ -780,7 +780,7 @@ def _(c):   # bundles for the cabins up the road, tied with twine, a price on th
         for i, (x, z) in enumerate(((-.095, 0), (0, 0), (.095, 0), (-.048, .083), (.048, .083), (0, .166))): log((x0 + x, r.uniform(-.01, .01), z0 + .050 + z), .046 + r.uniform(-.003, .002), .34, i)
         for y in (-.085, .085): c.line([(x0 - .150, y, z0 + .030), (x0 - .100, y, z0 + .140), (x0 - .040, y, z0 + .250), (x0 + .040, y, z0 + .250), (x0 + .100, y, z0 + .140), (x0 + .150, y, z0 + .030)], .0060, 0xE2CFA0)
     bundle(-.165, 0); bundle(.165, 0); bundle(0, .222)
-    with c.at((.0, -.176, .33), ay=5): c.box((0, 0, -.035), (.13, .006, .070), 0xF4E2B0, .003); c.text('WOOD 3', (0, -.004, 0), .026, 0x7A2E1C, th=.003)
+    with c.at((.0, -.176, .33), ay=5): c.box((0, 0, -.035), (.13, .006, .070), 0xF4E2B0, .003); c.text('WOOD 3', (0, -.004, 0), .021, 0x7A2E1C, th=.003)
 @prop('carburetor', .0024, 3400)
 def _(c):   # a carburettor in bits on yesterday's paper, screws in a tin
     with c.at(az=4): c.box((0, 0, 0), (.42, .30, .006), lumpy(0xE6DFCC, 0xD0C6AC, .3, 20), .001); [c.box((-.10 + .2 * (i % 2), .115 - .021 * (i // 2), .0045), (.15 - .02 * (i % 3), .007, .0032), 0x9A9484, .001, k=.0004) for i in range(22)]; c.text('LAKE TROUT', (-.07, .133, .006), .016, 0x3A362E, th=.002, up=True)

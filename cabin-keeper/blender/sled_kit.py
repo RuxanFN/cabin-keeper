@@ -125,8 +125,8 @@ class B:
 
     def cone(s, a, b, r, m, n=7): a, b = Vector(a), Vector(b); s.tube([a, a.lerp(b, .55), b], [r, r * .55, .004], m, n)
 
-    def text(s, word, c, size, m, rot=(math.pi / 2, 0, 0), deep=.02):
-        cu = bpy.data.curves.new('t', 'FONT'); cu.body = word; cu.size = size; cu.extrude = deep; cu.bevel_depth = .004; cu.align_x = cu.align_y = 'CENTER'; cu.space_character = 1.06; cu.offset = .04 * size; cu.resolution_u = 4
+    def text(s, word, c, size, m, rot=(math.pi / 2, 0, 0)):   # flat on the board: c a few mm in front of it
+        cu = bpy.data.curves.new('t', 'FONT'); cu.body = word; cu.size = size; cu.extrude = .0005; cu.align_x = cu.align_y = 'CENTER'; cu.space_character = 1.06; cu.offset = .04 * size; cu.resolution_u = 4
         o = bpy.data.objects.new('t', cu); SC.collection.objects.link(o); bpy.context.view_layer.update(); me = o.to_mesh(); M = Matrix.Translation(c) @ Euler(rot).to_matrix().to_4x4()
         s.add([M @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons], m); o.to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.curves.remove(cu)
 

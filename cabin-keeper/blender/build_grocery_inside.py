@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay_shop import *
 from build_diner_inside import ROOM as DINER, tuft, bow   # its register, garland and wreath are used here too
 from build_grocery import apple, cabbage, plank_box, soft, holed, FL, LW, RW, DOOR, TR1, WOOD2, STRAW, STRAW2, BRASS, INK, RED, RED2, IRON, APPLE, ORANGE
-ROOM = Shop('GroceryIn'); piece, glows = ROOM.piece, ROOM.glows; Clay.PRINTED = True   # every label is flat (Christian, 2026-12-27)
+ROOM = Shop('GroceryIn'); piece, glows = ROOM.piece, ROOM.glows
 GREEN, GREEN2, CREAM = 0x4A7A55, 0x2F5840, 0xEFE6CF
 OAK, OAK2, SAGE, SAGE2, STEEL = 0xA87648, 0x74502F, 0xC6CFAE, 0xAAB690, 0xAEB6BC
 IX, Y0, Y1, CH = 3.84, .16, 7.84, FL + 3.0

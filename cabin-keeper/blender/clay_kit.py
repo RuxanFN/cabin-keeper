@@ -147,7 +147,7 @@ def rot(ax=0, ay=0, az=0):   # degrees, turned round X, then Y, then Z
     return np.array((Matrix.Rotation(math.radians(az), 3, 'Z') @ Matrix.Rotation(math.radians(ay), 3, 'Y') @ Matrix.Rotation(math.radians(ax), 3, 'X')))
 class Clay:
     """Parts in their own space, set down by at(): `with c.at((x, y, z), az=30):` moves and turns what is added inside."""
-    PRINTED = False   # True: `text` is ink on the surface, not raised letters
+    seen = False   # True inside clay_pictures.painted: only looked at, and laid down flat with the rest of the picture
     def __init__(s, name, vox=.0028, tris=1200):
         s.name, s.vox, s.tris, s.parts, s.R, s.t = name, vox, tris, [], np.eye(3), np.zeros(3)
     def at(s, t=(0, 0, 0), ax=0, ay=0, az=0): return _At(s, np.array(t, float), rot(ax, ay, az))
@@ -200,17 +200,34 @@ class Clay:
     def flat(s, outline, th, col, c=(0, 0, 0), r=.002, k=.0015):   # the same lying down: outline in (x, y), its underside on c
         P = np.asarray(outline, float)
         s.P(lambda x, y, z: smax(poly2(x - c[0], y - c[1], P) - r, np.abs(z - c[2] - th / 2) - th / 2, r), col, (c[0] + P[:, 0].min() - r, c[0] + P[:, 0].max() + r, c[1] + P[:, 1].min() - r, c[1] + P[:, 1].max() + r, c[2], c[2] + th), k)
-    def text(s, txt, c, size, col, th=.004, font='round', k=.0012, up=False):   # raised letters facing -Y (or lying, facing up); c: their middle on the surface
-        f = word(txt, size, os.path.join(HERE, 'fonts', FONTS.get(font, font))); w, h = f.w / 2 + .003, f.h / 2 + .003
-        if s.PRINTED:   # printed flat on what is there already, never raised (Christian, 2026-12-27)
-            at = lambda x, y, z: (f(x - c[0], y - c[1]), z - c[2]) if up else (f(x - c[0], z - c[2]), c[1] - y)   # the letters, and how far out of the surface
-            def ink(x, y, z): d, o = at(x, y, z); return (o > -th - .02) * (1 - ss(d, -.0003, .0005))
-            s.P(lambda x, y, z: x, ink, (c[0] - w, c[0] + w, c[1] - h, c[1] + h, c[2] - th - .02, c[2] + th) if up else (c[0] - w, c[0] + w, c[1] - th, c[1] + th + .02, c[2] - h, c[2] + h), k)
-            _, m, b, _ = s.parts.pop(); assert s.parts, f'{txt}: nothing drawn yet to print it on'
-            s.parts = [(d, (lambda x, y, z, q=q: mix(q(x, y, z), col, m(x, y, z))), b2, k2) if all(b[i] < b2[i + 1] and b2[i] < b[i + 1] for i in (0, 2, 4)) else (d, q, b2, k2) for d, q, b2, k2 in s.parts]
-            return
-        if up: s.P(lambda x, y, z: smax(f(x - c[0], y - c[1]), np.abs(z - c[2]) - th, .0015), col, (c[0] - w, c[0] + w, c[1] - h, c[1] + h, c[2] - th, c[2] + th), k)
-        else: s.P(lambda x, y, z: smax(f(x - c[0], z - c[2]), np.abs(y - c[1]) - th, .0015), col, (c[0] - w, c[0] + w, c[1] - th, c[1] + th, c[2] - h, c[2] + h), k)
+    def text(s, txt, c, size, col, th=.004, font='round', k=.0012, up=False, wall=None):
+        """Words painted flat on what this piece already has there, facing -Y (or lying, facing up), never raised (Kevin, 2026-12-28). c: their middle, within
+        `th` of the surface. wall: for words that are a piece of their own, the y of the surface behind them: they are sunk in it, their face a hair
+        proud. Colour 0 without a wall is a neon tube hanging free: the only letters with a depth."""
+        f = word(txt, size, os.path.join(HERE, 'fonts', FONTS.get(font, font))); w, h = f.w / 2 + .003, f.h / 2 + .003; S = getattr(s, 'S', 1)
+        if s.seen or wall is not None or isinstance(col, int) and col == 0:
+            y = c[1] if wall is None else wall + th - .001 - .0007 * S
+            return s.P(lambda x, y_, z: smax(f(x - c[0], z - c[2]), np.abs(y_ - y) - th, .0015), col, (c[0] - w, c[0] + w, y - th, y + th, c[2] - h, c[2] + h), k)
+        hue = col if callable(col) else lambda x, y, z: paint(len(x), col)
+        at = lambda x, y, z: (f(x - c[0], y - c[1]), z - c[2]) if up else (f(x - c[0], z - c[2]), c[1] - y)   # the letters, and how far out of the surface
+        n = s.R[:, 2] if up else -s.R[:, 1]; s._lands(txt, f, c, th, up, n, S)
+        def ink(x, y, z): d, o = at(x, y, z); return np.column_stack((hue(x, y, z), (o > -th - .02) * (1 - ss(d, -.0003, .0005))))
+        s.ink(ink, (c[0] - w, c[0] + w, c[1] - h, c[1] + h, c[2] - th - .02, c[2] + th) if up else (c[0] - w, c[0] + w, c[1] - th, c[1] + th + .02, c[2] - h, c[2] + h), n)
+    def ink(s, ink, box, out=None):
+        """Paint on what this piece already has inside `box`. ink(x, y, z): its colour and how much of it, n x 4. out: the way the painted face looks."""
+        s.P(lambda x, y, z: x, ink, box); _, m, b, _ = s.parts.pop()
+        def inked(d, q):
+            def col_(x, y, z):
+                got, i = m(x, y, z), q(x, y, z); a = got[:, 3].copy(); on = np.nonzero(a > 0)[0]
+                if out is not None and len(on): p = [v[on] for v in (x, y, z)]; a[on] *= d(*(v + .001 * g for v, g in zip(p, out))) > d(*(v - .001 * g for v, g in zip(p, out)))   # not the back of a thin board
+                return i * (1 - a[:, None]) + got[:, :3] * a[:, None]
+            return col_
+        s.parts = [(d, inked(d, q), b2, k2) if all(b[i] < b2[i + 1] and b2[i] < b[i + 1] for i in (0, 2, 4)) else (d, q, b2, k2) for d, q, b2, k2 in s.parts]
+    def _lands(s, txt, f, c, th, up, n, S):   # says so when there is nothing behind the words to paint them on
+        u, v = (g.ravel() for g in np.meshgrid(np.linspace(-f.w / 2, f.w / 2, 90), np.linspace(-f.h / 2, f.h / 2, 24))); i = f(u, v) < 0; u, v = u[i], v[i]; o = np.zeros(len(u))
+        p = np.column_stack((c[0] + u, c[1] + v, c[2] + o) if up else (c[0] + u, c[1] + o, c[2] + v)) / S @ s.R.T + s.t; ins = [scene(s.parts, *(p + n * e / S).T) < 0 for e in np.linspace(th + .001, -th - .019, 14)]
+        on = np.mean(np.any(ins, 0) & ~ins[0]) if s.parts and len(u) else 0
+        if on < .9: print('WORDS OFF: %s %r: %d%% of it on a surface%s' % (s.name, txt, on * 100, ', %d%% buried' % (100 * np.mean(ins[0])) if s.parts else ', it needs a wall='), flush=True)
 class _At:
     def __init__(s, c, t, R): s.c, s.t, s.R = c, t, R
     def __enter__(s): c = s.c; s.old = c.R, c.t; c.t = c.R @ s.t + c.t; c.R = c.R @ s.R; return c

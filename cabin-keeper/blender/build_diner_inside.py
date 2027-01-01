@@ -319,7 +319,7 @@ def arch(x, z, r, z0=1.08): return np.where(z > z0, np.hypot(x, np.maximum(z - z
 def _(c):
     c.P(lambda x, y, z: smax(smax(arch(x, z, .39), np.abs(y) - .24, .05), .05 - z, .03), shade(VINYL, RED2, 5, .5), (-.4, .4, -.25, .25, .04, 1.48), .008); c.box((0, 0, 0), (.84, .54, .10), CHROME, .035)
     c.P(lambda x, y, z: smax(smax(np.abs(arch(x, z, .245)) - .020, np.abs(y + .245) - .03, .015), .14 - z, .02), CHROME, (-.28, .28, -.28, -.2, .13, 1.36), .006)   # an inner arch of chrome
-    c.box((0, -.235, .14), (.46, .04, .50), 0x6E2A20, .015); [c.rod((x, -.262, .18), (x, -.262, .60), .018, BRASS) for x in np.linspace(-.18, .18, 6)]; c.ball((0, -.27, .39), (.10, .028, .10), CHROME); c.text('PLAY', (0, -.300, .39), .05, VINYL, th=.008)
+    c.box((0, -.235, .14), (.46, .04, .50), 0x6E2A20, .015); [c.rod((x, -.262, .18), (x, -.262, .60), .018, BRASS) for x in np.linspace(-.18, .18, 6)]; c.ball((0, -.27, .39), (.10, .028, .10), CHROME); c.text('PLAY', (0, -.300, .39), .040, VINYL, th=.008)
     with c.at((0, -.25, .74), ax=-18):
         c.box((0, 0, -.02), (.50, .07, .20), CHROME, .025)
         for x in (-.115, .115):

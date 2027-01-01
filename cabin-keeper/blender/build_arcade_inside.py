@@ -67,7 +67,7 @@ piece('clips', 11.6, 900, *[(g * (IX - .03), 6.0, z, 90 * -g) for g in (-1, 1) f
 def slogan(name, glow_, q, t, w, h, at, sub=None):
     s = fit(t, w, h); L = min(w, word(t, s, os.path.join(HERE, 'fonts', FONTS['round'])).w)
     piece(name, max(w, 1.6), 900, at)(lambda c: (c.box((0, -.005, -h * .95), (L + .30, .05, h * 1.9), navy, .05), [c.rod((g * L * .4, .0, 0), (g * L * .4, -.045, 0), .02, chrome) for g in (-1, 1)]))
-    neon(glow_, q, max(w, 1.6), 260 + 90 * len(t), at)(lambda c: c.text(t, (0, -.050, 0), s, 0, .028))
+    neon(glow_, q, max(w, 1.6), 260 + 90 * len(t), at)(lambda c: c.text(t, (0, -.050, 0), s, 0, .028, wall=-.030))
 slogan('slogan', 'Blue', N_BLUE, "DON'T GIVE UP, LEVEL UP", 5.4, .30, (-IX + .03, 5.7, FL + 2.82, 90)); slogan('gameon', 'Pink', N_PINK, 'GAME ON', 2.4, .38, (IX - .03, 6.9, FL + 2.82, -90))
 STR = [(x, y, CH - .02, 40 * i) for i, (x, y) in enumerate(((-5.6, 2.3), (5.6, 4.4), (-5.6, 9.3), (5.6, 9.4), (0, 7.0), (-1.6, 2.4), (1.6, 2.4)))]
 helix = lambda t: (.10 * math.cos(t * 1.6), .10 * math.sin(t * 1.6), -t * .1)
@@ -106,7 +106,7 @@ def cabinet(c, k):
 CAB = {k: [] for k in range(7)}; MQ = {k: [] for k in range(6)}
 for k, (x, y, a, t, sid) in enumerate(ARC_CABS):
     at = (x, y, FL, a); CAB[k % 7].append(at); MQ[(k * 5 + 1) % 6].append(at)
-    piece('title%02d' % k, 1, 40 + 26 * len(t), at)(lambda c, t=t: c.text(t, (0, -.404, 1.712), fit(t, .60, .115), INK, .008))
+    piece('title%02d' % k, 1, 40 + 26 * len(t), at)(lambda c, t=t: c.text(t, (0, -.404, 1.712), fit(t, .60, .115), INK, .008, wall=-.402))
 for k, p in CAB.items(): piece('cab%d' % k, 2.1, 2300, *p, vox=.0022, hide=lambda x, y, z, n: (y > .38) | (z < .012))(lambda c, k=k: cabinet(c, k))
 for k, p in MQ.items(): neon('Marq%d' % k, MARQ[k], 1, 60, *p, power=1.3)(lambda c: c.box((0, -.394, 1.612), (.67, .016, .20), 0, .006))
 @neon('Red', N_RED, 1, 40, *[(x, y, FL, a) for x, y, a, *_ in ARC_CABS])
@@ -210,7 +210,7 @@ for k, p in SMALL.items(): piece('small%d' % k, .6, 260, *p)(lambda c, k=k: smal
 @piece('eater', 1.4, 1700, (-2.4, CM, TOP, 0), vox=.0022)
 def _(c): c.box((0, 0, 0), (.40, .34, .34), navy, .035); c.box((0, -.17, .19), (.27, .024, .055), INK, .012); c.box((0, -.17, .265), (.23, .022, .062), INK, .008); c.text('FEED ME', (0, -.172, .11), .050, 0xF7CC3A, .008); [c.box((0, -.20 - .055 * k, .185 - .030 * k * k), (.11, .062, .012), 0xF7943A, .004) for k in range(3)]; [c.ball((g * .10, -.12, .345), .040, CREAM, .006) for g in (-1, 1)]; [c.ball((g * .10, -.155, .352), .017, INK, .002) for g in (-1, 1)]
 @neon('Red', N_RED, .5, 260, (-2.4, CM, TOP, 0))
-def _(c): c.text('0850', (0, -.182, .296), .038, 0, .006)
+def _(c): c.text('0850', (0, -.182, .296), .038, 0, .006, wall=-.181)
 piece('register', 1.7, 2200, (2.2, CM + .02, TOP, 0, .82))(made(DINER, 'register'))
 @piece('tickets', 1.2, 1100, (1.25, CM, TOP, 0))
 def _(c):
@@ -230,7 +230,7 @@ slogan('prizes', 'Pink', N_PINK, 'PRIZES', 2.6, .28, (0, IY1 - .02, FL + 3.29, 0
 @piece('redeem', 3.6, 1100, (0, CY0 - .55, CH - .38, 0))
 def _(c): c.box((0, 0, -.21), (3.5, .06, .42), navy, .04); [c.box((0, -.02, z), (3.54, .05, .035), pink, .014) for z in (-.225, .19)]; [c.rod((g * 1.5, 0, .18), (g * 1.5, 0, .37), .008, IRON) for g in (-1, 1)]
 @neon('Yellow', N_YEL, 3.6, 1500, (0, CY0 - .55, CH - .38, 0), power=1.6)
-def _(c): c.text('TICKET REDEMPTION', (0, -.034, 0), fit('TICKET REDEMPTION', 3.1, .2), 0, .024)
+def _(c): c.text('TICKET REDEMPTION', (0, -.034, 0), fit('TICKET REDEMPTION', 3.1, .2), 0, .024, wall=-.030)
 @piece('gumball', 1.8, 2300, (5.95, 10.95, FL, 0), (6.55, 10.95, FL, 0))
 def _(c):
     r = wood(0xE0403A, 0xAA2822, 7, .4); c.lathe([(0, 0), (.15, 0), (.14, .035), (.05, .07), (.035, .12), (.035, .72), (.06, .78), (.14, .82), (.15, .98), (.12, 1.0), (0, 1.0)], r, r=.010); c.box((0, -.145, .85), (.10, .035, .11), chrome, .012); c.box((0, -.17, .90), (.055, .02, .016), CHROME, .005); c.lathe([(0, 1.28), (.075, 1.28), (.09, 1.30), (.05, 1.36), (0, 1.37)], r, r=.008); c.ball((0, 0, 1.385), .022, CHROME); rng = np.random.default_rng(8)

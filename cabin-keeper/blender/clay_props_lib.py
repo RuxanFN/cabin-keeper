@@ -32,12 +32,12 @@ class Prop:
 def turned(prof, n=5):   # a potter's curve through a profile's points, not a straight cone between each two
     return [(max(q[0], 0.0), q[1]) for q in curve([(a, b, 0) for a, b in prof], n)]
 def wrap_text(c, txt, r, z, size, col, th=.0016, at=(0, 0), font='round', turn=0.0):
-    """Raised letters round an upright thing of radius r, facing -Y."""
-    f = word(txt, size, os.path.join(HERE, 'fonts', FONTS[font])); h = f.h / 2 + .004
-    def d(x, y, zz):
-        x, y = x - at[0], y - at[1]; q = np.hypot(x, y); a = np.arctan2(x, -y) - turn
-        return np.where(np.abs(a) < 2.4, smax(f(a * r, zz - z), np.abs(q - r) - th, .001), .05)
-    m = r + th; c.P(d, col, (at[0] - m, at[0] + m, at[1] - m, at[1] + m, z - h, z + h), .0008)
+    """Words painted round an upright thing of radius r, facing -Y, flat on what is there already (Kevin, 2026-12-28)."""
+    f = word(txt, size, os.path.join(HERE, 'fonts', FONTS[font])); h = f.h / 2 + .004; hue = col if callable(col) else lambda x, y, z: paint(len(x), col)
+    def ink(x, y, z_):
+        X, Y = x - at[0], y - at[1]; q = np.hypot(X, Y); a = np.arctan2(X, -Y) - turn
+        return np.column_stack((hue(x, y, z_), (np.abs(a) < 2.4) * (np.abs(q - r) < th + .003) * (1 - ss(f(a * r, z_ - z), -.0003, .0004))))
+    m = r + th + .003; c.ink(ink, (at[0] - m, at[0] + m, at[1] - m, at[1] + m, z - h, z + h))
 def wrap_label(c, r, z, w, h, col, th=.0012, at=(0, 0), turn=0.0, k=.0008):
     """A paper label stuck round it."""
     def d(x, y, zz):

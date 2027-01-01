@@ -130,7 +130,7 @@ def _(c):   # cream window bars, deep enough to see from inside too
 @group('gold', 1.9, .0030, 5000)
 def _(c):   # what the windows say, one word to a pane
     f = shade(0xE0AE3E, 0xB57F22, 14, .4)
-    for x, z, t, s in ((-2.87, 1.93, 'FRESH', .165), (-1.63, 1.93, 'PRODUCE', .130), (1.63, 1.93, 'DRY GOODS', .108), (2.87, 1.93, '& DAIRY', .138)): c.text(t, (x, .060, z), s, f, th=.014, font='slab', k=.003)
+    for x, z, t, s in ((-2.87, 1.93, 'FRESH', .165), (-1.63, 1.93, 'PRODUCE', .130), (1.63, 1.93, 'DRY GOODS', .108), (2.87, 1.93, '& DAIRY', .138)): c.text(t, (x, .060, z), s, f, th=.006, font='slab', k=.003, wall=.055)
     for x in (-2.87, -1.63, 1.63, 2.87): c.line([(x - .40, .060, 1.735), (x - .15, .060, 1.710), (x + .15, .060, 1.710), (x + .40, .060, 1.735)], .010, f)
 
 hang(Grouped(group), 'grocery')   # the painted board: clay_signs.py

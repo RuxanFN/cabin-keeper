@@ -136,7 +136,7 @@ def doghouse(p):   # a red clapboard kennel with an arched door, shingles under 
     for g in (-1, 1): [c.box((g * (W + .004), h * (D + .004), K0), (.056, .056, KT - K0 + .01), tr, .010) for h in (-1, 1)]
     y = -D - .012; c.P(lambda x, Y, z, y=y: smax(np.abs(door(x, z) - .025) - .020, np.maximum(np.abs(Y - y) - .016, K0 - z), .008), tr, (-AR - .06, AR + .06, y - .02, y + .02, K0, AZ + AR + .06)); c.box((0, y - .006, K0 - .004), (2 * AR + .13, .085, .028), tr, .008)
     b = p.part('DogBoard', 260, vox=.0026)
-    with b.at((0, y - .010, .735), ay=-2): b.box((0, 0, -.046), (.31, .026, .092), tr, .012); b.PRINTED = True; b.text('REX', (0, -.013, 0), .060, 0x4A2C1A, .006)
+    with b.at((0, y - .010, .735), ay=-2): b.box((0, 0, -.046), (.31, .026, .092), tr, .012); b.text('REX', (0, -.013, 0), .060, 0x4A2C1A, .006)
     st = lambda x, y, z: mix(mix(paint(len(x), 0xD9B460), 0x9C7630, .6 * ss(np.sin(x * 160 + 5 * np.sin(y * 30)), .1, .9)), 0xF0D893, .4 * ss(np.sin(y * 170 + 4 * np.sin(x * 40)), .3, 1)); c.P(lambda x, y, z: smax(z - .150 - .020 * noise(x, y, z * 0, 13), np.maximum(np.abs(x) - W + .04, np.abs(y) - D + .02), .02), st, (-W + .03, W - .03, -D, D - .03, .10, .19), .006)
     for i in range(12): r = np.random.default_rng(i); x, q = r.uniform(-.13, .13), r.uniform(0, tau); c.rod((x, -D + .03, .145), (x + .05 * math.cos(q), -D - .045 + .02 * math.sin(q), .135), .0050, 0xDDBB6C, .003)
     plaid = lambda x, y, z: mix(mix(paint(len(x), 0x3F6C8E), 0x27465F, .55 * (np.sin(x * 70) > .3) + .35 * (np.sin(y * 70) > .3)), 0xE8D9B4, .8 * ((np.abs((x * 11.1) % 1 - .5) < .03) | (np.abs((y * 11.1) % 1 - .5) < .03))); c.P(lambda x, y, z: rbox(x, y, z, (.05, -.09, .185), (.20, .22, .034), .03) - .008 * noise(x, y, z, 17), plaid, (-.17, .27, -.33, .15, .13, .245), .006)
@@ -512,7 +512,7 @@ def barrelsauna(p):
     for i in range(5): e.box((.006 * math.sin(i * 2), YF - .07 - i * .082, FL - .050), (1.50, .076, .048), cedar(0, CED if i % 2 else CED2), .012)
     for i in (0, 1): e.box((0, YH - .055 - i * .13, FL / 2 - .025), (.82, .122, .050), cedar(0, CED if i else CED2), .014)
     b = p.part('SaunaBoard', 420, vox=.0034)
-    with b.at((.74, YF - .052, 1.55), ay=-2): b.box((0, 0, -.074), (.52, .036, .148), grain(LITE, LITE_D, 0, 60, .5), .016); b.PRINTED = True; b.text('SAUNA', (0, -.018, 0), .084, 0x3A2114, .007); [b.ball((q, -.019, .045), .009, iron) for q in (-.232, .232)]
+    with b.at((.74, YF - .052, 1.55), ay=-2): b.box((0, 0, -.074), (.52, .036, .148), grain(LITE, LITE_D, 0, 60, .5), .016); b.text('SAUNA', (0, -.018, 0), .084, 0x3A2114, .007); [b.ball((q, -.019, .045), .009, iron) for q in (-.232, .232)]
     e.line([(-.62, YF - .02, 1.80), (-.62, YF - .10, 1.875), (-.62, YF - .165, 1.86), (-.62, YF - .160, 1.81)], .0125, iron); e.box((-.62, YF - .038, 1.76), (.05, .020, .13), iron, .008)
     pat(e, (-.50, YH + .06, FL + .004), (.20, .085, .026)); pat(e, (.56, YH + .10, FL + .004), (.14, .10, .024)); pat(e, (.30, YH - .19, FL / 2 + .03), (.10, .045, .020))
     dr = p.part('DoorLeaf', 1900, vox=.0046, pivot=('SaunaDoor', (DW / 2 - .01, YF - .01, 0))); pw = (DW - .02) / 4; y = YF - .010

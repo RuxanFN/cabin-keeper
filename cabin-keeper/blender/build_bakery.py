@@ -143,7 +143,7 @@ def _(c):
     for k in range(3): q = (w - .06) / 3; c.box(((k - 1) / 3 * w, -.075, -.65), (q - .10, .05, .46), wood(0xD6909C, ROSE, 7), .024, .006)
 @piece('gold', 1.7, 2600, ((RW[0] + RW[1]) / 2, .052, 0, 0))
 def _(c):   # a word to a pane
-    for k, (a, b) in enumerate((('FRESH', 'CAKES'), ('BREAD', 'PIES'), ('DAILY', 'ROLLS'))): x = (k - 1) * (RW[1] - RW[0] - .05) / 3; c.text(a, (x, 0, FL + 2.06), .135, 0xDDB048, .012, 'slab'); c.text(b, (x, 0, FL + 1.60), .080, 0xDDB048, .010)
+    for k, (a, b) in enumerate((('FRESH', 'CAKES'), ('BREAD', 'PIES'), ('DAILY', 'ROLLS'))): x = (k - 1) * (RW[1] - RW[0] - .05) / 3; c.text(a, (x, 0, FL + 2.06), .135, 0xDDB048, .006, 'slab', wall=.003); c.text(b, (x, 0, FL + 1.60), .080, 0xDDB048, .006, wall=.003)
 @piece('awning', 4, 5200, (0, 0, 0, 0), vox=.0026)
 def _(c): awning(c, DR[0] - .2, X2 - .2, FL + 2.83, FL + 2.46, .84, 10, ROSE, CREAM, .19); icicles(c, DR[0], X2 - .25, -.85, FL + 2.31, .42, .02, .12, .018, 2)
 @piece('doorcase', 3, 1500, (DX, 0, FL, 0))

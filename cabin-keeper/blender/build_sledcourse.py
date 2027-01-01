@@ -91,8 +91,8 @@ def hut():
     pitch = math.atan2(1.72, w + .6); L = math.hypot(1.72, w + .6)
     for s in (1, -1):   # the roof, board by board, its eaves uneven
         for i in range(24): q = R.uniform(-.05, .08); b.box((s * (w + .6 + q) / 2, d0 - .75 + i * .40, H + 1.98 - (1.72 + q * .5) / 2), (L + q, .385, .055), PLANK[(i * 2 + (s > 0)) % 3], (0, s * pitch, 0))
-    b.box((0, d1 + .42, H + .82), (2.35, .07, .58), PLANK[2], bev=.02); b.box((0, d1 + .47, H + .82), (2.17, .04, .42), RED[0]); b.text('START', (0, d1 + .50, H + .81), .40, CREAM, (PI / 2, 0, PI))
-    b.box((0, d1 + .36, H + .82), (2.1, .05, .40), PLANK[0]); b.text('HOLD ON TIGHT', (0, d1 + .325, H + .81), .20, CREAM)   # what you read from the sled
+    b.box((0, d1 + .42, H + .82), (2.35, .07, .58), PLANK[2], bev=.02); b.box((0, d1 + .47, H + .82), (2.17, .04, .42), RED[0]); b.text('START', (0, d1 + .493, H + .81), .40, CREAM, (PI / 2, 0, PI))
+    b.box((0, d1 + .36, H + .82), (2.1, .05, .40), PLANK[0]); b.text('HOLD ON TIGHT', (0, d1 + .332, H + .81), .20, CREAM)   # what you read from the sled
     for s in (1, -1):
         b.garland((s * w, d1 + .42, H + .30), (0, d1 + .42, H + .30), .16); b.bulbs((s * (w + .5), d1 + .75, H + .20), (0, d1 + .98, H + 1.80), -.02, .3, k0=s); b.bulbs((s * (w - .3), d0 + .2, H + .05), (s * (w - .3), d1, H + .05), .12, .55, .035, colours=BULBS[:1])
     b.box((-2.45, -3.0, .46), (.52, 2.2, .07), PLANK[1])   # a bench with a blanket and two cups; skis and a spare sled against the wall
@@ -195,7 +195,7 @@ def snowfolk():
         else:
             b.ring((0, 0, 1.55), .31, .33, .022, COAL, 12, 6, 0, PI, True)
             for s in (1, -1): b.ball((s * .31, 0, 1.54), (.075, .11, .115), c2, .2, 3, 10, 7)
-        if i in (2, 5): b.tube([(.84, f * .10, 1.2), (.84, f * .10, 2.55)], .022, CUT, 6); b.box((.84, f * .13, 2.62), (.92, .035, .52), WHITE, bev=.015); b.text('GO!' if i == 2 else 'WOW', (.84, f * .155, 2.61), .30, RED[1])   # a placard
+        if i in (2, 5): b.tube([(.84, f * .10, 1.2), (.84, f * .10, 2.55)], .022, CUT, 6); b.box((.84, f * .13, 2.62), (.92, .035, .52), WHITE, bev=.015); b.text('GO!' if i == 2 else 'WOW', (.84, f * .1505, 2.61), .30, RED[1])   # a placard
         snowfolk_details(b, i, c, c2); b.done('snowfolk%d' % i, frame(l, off, land=True) @ Matrix.Rotation(-PI / 2 + (.35 if l < 78 else -.1), 4, 'Z') @ Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, -.06)))
 
 
@@ -282,7 +282,7 @@ def finish():
     for z in (H + .12, H + 1.12): b.log((-w - .7, 0, z), (w + .7, 0, z), .17, int(z * 3), 12)
     for i in range(18): b.box((-w + .1 + (i + .5) * (2 * w - .2) / 18, 0, H + .62), (.355, .09, .86), PLANK[i % 3], bev=.01)
     for e in (-1, 1):
-        b.text('FINISH', (0, e * .055, H + .61), .72, CREAM, (PI / 2, 0, 0 if e < 0 else PI), .03)
+        b.text('FINISH', (0, e * .055, H + .61), .72, CREAM, (PI / 2, 0, 0 if e < 0 else PI))
         for s in (1, -1): b.ball((s * 2.45, e * .09, H + .62), (.20, .05, .20), RED[1], rings=8)
     pitch = math.atan2(.85, w + .9); L = math.hypot(.85, w + .9)
     for s in (1, -1):

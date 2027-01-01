@@ -200,7 +200,7 @@ def tuft(c, at, r, n, seed, cols=(GREEN, 0x3E7049, 0x27492F)):
     for i in range(n): v = rng.normal(size=3); v /= np.linalg.norm(v); v[2] = abs(v[2]); p = np.array(at) + v * r * rng.uniform(.55, .95); c.rod(tuple(p), tuple(p + v * r * .45), r * .16, cols[i % len(cols)], r * .05, k=.01)
 def news(c, col, dark, name):
     c.box((0, 0, 0), (.36, .31, .12), IRON, .02); c.box((0, 0, .09), (.48, .42, .70), col, .06, .01); c.box((0, -.205, .42), (.38, .04, .30), dark, .03, .006); c.box((0, -.216, .45), (.31, .03, .23), 0xF1E7CF, .012, .004)
-    c.text(name, (0, -.232, .635), .042, INKY, th=.005, k=.001)
+    c.text(name, (0, -.232, .635), .034, INKY, th=.005, k=.001)
     for k in range(3): c.box((.0, -.232, .48 + k * .036), (.25 - .05 * (k == 0), .006, .012), 0x8C8576, .003)
     c.rod((-.10, -.235, .355), (.10, -.235, .355), .014, CHROME); c.box((.12, -.20, .24), (.09, .05, .09), CHROME, .015); c.ball((-.12, -.205, .28), .022, CHROME)
     c.P(lambda x, y, z: rbox(x, y, z, (0, 0, .82), (.245, .215, .055), .05) - .018 * noise(x, y, z, 12), SNOW, (-.28, .28, -.25, .25, .74, .91), .02)
@@ -291,7 +291,7 @@ def glows():
     def wrap(z, off, r, keep): return lambda c: c.P(lambda x, y, zz: smax(np.hypot(rr(x, y) - off, zz - z) - r, keep(x, y, zz), .02), 0, (-6.7, 6.7, -.7, 7.7, z - r, z + r))
     front = lambda x, y, z: np.maximum(y - (D - RC + .3), no_vest(x, y, z) + .36)
     def neon_letters(c):
-        c.P(lambda x, y, z, f=word('OPEN', .25, FONT): smax(f(x - .125, z - WIN0 - .38), np.abs(y + .115) - .035, .03), 0, (-.36, .6, -.16, -.07, 1.5, 1.86))
+        c.P(lambda x, y, z, f=word('OPEN', .25, FONT): smax(f(x - .125, z - WIN0 - .38), np.abs(y + .068) - .016, .004), 0, (-.36, .6, -.09, -.05, 1.5, 1.86))
     def blue(c):
         c.rod((VX + 1.62, -.64, FAS1 - .02), (F - .2, -.64, FAS1 - .02), .024, 0); c.rod((-F + .2, -.64, FAS1 - .02), (VX - 1.62, -.64, FAS1 - .02), .024, 0)
         c.P(lambda x, y, z: np.hypot(np.abs(rbox(x, y * 0, z, (.125, 0, WIN0 + .38), (.49, 1, .235), .09)), y + .095) - .020, 0, (-.42, .67, -.13, -.07, 1.4, 1.95))

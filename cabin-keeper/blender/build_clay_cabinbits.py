@@ -91,7 +91,7 @@ def opensign(p):   # hangs on a nail at its origin; OPEN to the front (-Y), CLOS
 
 @prop('cabinbits', 'Deco_plaque', .0021)
 def plaque(p):   # walnut, a brass plate and a worn inscription
-    c = p.part('Plaque', 900); c.PRINTED = True; bv = lambda a, b: [(-a + .014, -b), (a - .014, -b), (a, -b + .014), (a, b - .014), (a - .014, b), (-a + .014, b), (-a, b - .014), (-a, -b + .014)]
+    c = p.part('Plaque', 900); bv = lambda a, b: [(-a + .014, -b), (a - .014, -b), (a, -b + .014), (a, b - .014), (a - .014, b), (-a + .014, b), (-a, b - .014), (-a, -b + .014)]
     c.slab(bv(.146, .076), .020, walnut(0), r=.004); c.slab(bv(.130, .060), .006, grain(0x4A2C1C, 0x2C190F, 0, 90, .4), (0, -.010, 0), .003); c.slab(bv(.121, .051), .010, lumpy(0xD2AC58, 0xA57F38, .5, 26), (0, -.012, 0), .003)
     c.text('WITH THANKS', (0, -.017, .021), .0170, 0x4A2C1A, .002); c.text('FROM EVERY GUEST', (0, -.017, -.004), .0120, 0x4A2C1A, .002); c.text('KEEP THE FIRE LIT', (0, -.017, -.026), .0120, 0x4A2C1A, .002)
     for sx in (-1, 1): [c.ball((sx * .109, -.0185, sz * .039), (.0055, .0026, .0055), 0x6E5024, .001) for sz in (-1, 1)]

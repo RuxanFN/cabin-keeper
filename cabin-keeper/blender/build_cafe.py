@@ -151,7 +151,7 @@ def _(c):
     c.box((0, 0, -.14), (.68, .045, .28), 0x2C2A2C, .018)
     for g in (-1, 1): c.rod((g * .26, 0, .13), (g * .26, 0, LW[3] - OZ - .02), .007, IRON)
 @glows(*RED, 1.2, 700, (OX, T + .10, OZ, 0))
-def _(c): c.text('OPEN', (0, 0, 0), .15, 0, .014)
+def _(c): c.text('OPEN', (0, 0, 0), .15, 0, .014, wall=.0075)
 BX, BY, BZ0, BZ1 = -X2 + .14, -.62, FL + 2.0, FL + 4.15
 @piece('blade', 2.4, 2200, (BX, BY, BZ0, 0))
 def _(c):   # the sign out over the sidewalk; new: a cup of coffee standing on it
@@ -163,7 +163,7 @@ def _(c):   # the sign out over the sidewalk; new: a cup of coffee standing on i
 for g_ in (-1, 1):
     @glows(*RED, 2, 3000, (BX + g_ * .083, BY, BZ0, g_ * 90))
     def _(c):
-        for i, ch in enumerate('COFFEE'): c.text(ch, (0, 0, BZ1 - BZ0 - .28 - i * .32), .235, 0, .018)
+        for i, ch in enumerate('COFFEE'): c.text(ch, (0, 0, BZ1 - BZ0 - .28 - i * .32), .235, 0, .018, wall=.008)
     @glows(*PINK, 2.4, 900, (BX + g_ * .080, BY, BZ0, g_ * 90))
     def _(c):
         h = BZ1 - BZ0; a, b, r = .31, .07, .06

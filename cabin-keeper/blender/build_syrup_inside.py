@@ -99,7 +99,7 @@ def _(c):   # maple sugar leaves, to try
     c.box((0, 0, 0), (.40, .26, .018), oak_(0), .006); [c.box((0, g * .125, .01), (.40, .016, .026), oak_(0), .004) for g in (-1, 1)]
     for i in range(12):
         with c.at((-.145 + (i % 4) * .097, -.075 + (i // 4) * .075, .020), ax=-90, az=0): leafmark(c, (0, -.008, 0), .072, (0xD9A35E, 0xC98A44, 0xE6BA7A)[i % 3], .016)
-piece('card', 1, 700, (CX - .16, CY + .10, FL + CT_, -90))(lambda c: label(c.at((0, 0, .075)).__enter__(), .24, .11, CREAM, [('TRY ONE', 0, 0, .044, LEAFRED)], None, .012, .006))
+piece('card', 1, 700, (CX - .16, CY + .10, FL + CT_, -90))(lambda c: label(c.at((0, 0, .075)).__enter__(), .24, .11, CREAM, [('TRY ONE', 0, 0, .034, LEAFRED)], None, .012, .006))
 for n, y, a, s in (('fl0', .46, 6, 1.5), ('fl1', .62, -4, 1.5), ('fl2', .78, 8, 1.5), ('fl3', .93, -6, 1.5), ('jug', -.32, 4, 1.4)): set_(n, CX + .02, CY + y, FL + CT_ + .001, -90 + a, s)
 # ---------------------------------------------------------------- the bottling bench on the back wall
 BX, BY, BT = 1.55, Y1 - .36, .92

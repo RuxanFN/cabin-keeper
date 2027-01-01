@@ -23,7 +23,7 @@ def _(c):
     for g in (-1, 1): bricks(c, (g * 2.0, -1.12, FL - .02), (.42, .42, 1.0), *BR, .22, .10); c.box((g * 2.0, -1.12, FL + .97), (.52, .52, .07), stony(STONES[2], STONES[0]), .02); c.box((g * 2.0, -1.12, FL + 1.0), (.24, .24, 1.75), trim, .03); snowcap(c, *sorted((g * 1.76, g * 2.24)), -1.36, -.90, FL + 1.03, .05, .02, .008, 9)
     c.box((0, -.78, 3.05), (4.8, 1.60, .16), trim, .03); c.box((0, -.80, 3.18), (5.0, 1.72, .84), wood(0x7A6248, TRIM), .05); c.box((0, -1.665, 3.26), (4.6, .05, .66), grain(TRIM, TRIM2, 0, 30, .5), .02); snowcap(c, -2.45, 2.45, -1.62, .0, 4.02, .20, .09, .03, 2.4); icicles(c, -2.3, 2.4, -1.63, 3.20, .37, .08, .22, .028, 3)
 @piece('words', 4.6, 4600, (0, -1.695, 0, 0))
-def _(c): c.text('MAPLEWOOD FALLS', (0, 0, 3.75), .235, CREAM, .022); c.text('POLICE DEPARTMENT', (0, 0, 3.42), .235, CREAM, .022)
+def _(c): c.text('MAPLEWOOD FALLS', (0, 0, 3.75), .235, CREAM, .022, wall=.005); c.text('POLICE DEPARTMENT', (0, 0, 3.42), .235, CREAM, .022, wall=.005)
 @piece('star', 1.1, 900, (-2.02, -1.70, 3.59, 0), (2.02, -1.70, 3.59, 0))
 def _(c): c.slab([(r * math.sin(k * tau / 12), r * math.cos(k * tau / 12)) for k in range(12) for r in (.20 if k % 2 == 0 else .115,)], .04, wood(0xE0B048, 0xA87A28), r=.012); c.ball((0, -.02, 0), (.070, .022, .070), wood(0xE8C46A, 0xB98A34))
 @piece('windows', 11, 6500, (0, 0, 0, 0), vox=.0023)
@@ -64,7 +64,7 @@ def _(c):   # its nose to the street
     [wheel(c, (g * .76, y, .40), .40, .27) for g in (-1, 1) for y in (-1.32, 1.28)]; c.box((0, .35, 1.79), (1.16, .26, .05), IRON, .02)
     snowcap(c, -.60, .60, .62, 1.75, 1.79, .09, .04, .015, 5); snowcap(c, -.62, .62, -1.90, -.85, 1.13, .06, .03, .012, 5); [c.rod((g * .30, -2.20, .30), (g * .30, -2.20, .95), .022, IRON) for g in (-1, 1)]; c.rod((-.45, -2.20, .92), (.45, -2.20, .92), .022, IRON)
 @piece('trucksign', 1.8, 1100, (-7.85 - .895, 2.42, .83, -90), (-7.85 + .895, 2.42, .83, 90))
-def _(c): c.text('POLICE', (.15, 0, 0), .105, 0x24446E, .012); c.slab([(r * math.sin(k * tau / 10), r * math.cos(k * tau / 10)) for k in range(10) for r in (.15 if k % 2 == 0 else .062,)], .024, wood(0xE0B048, 0xA87A28), (-.42, 0, 0), .006)
+def _(c): c.text('POLICE', (.15, 0, 0), .105, 0x24446E, .012, wall=.015); c.slab([(r * math.sin(k * tau / 10), r * math.cos(k * tau / 10)) for k in range(10) for r in (.15 if k % 2 == 0 else .062,)], .024, wood(0xE0B048, 0xA87A28), (-.42, 0, 0), .006)
 for g, n, q in ((-1, 'PoliceRed', 0xFF4A3A), (1, 'PoliceLamp', 0x5AA8FF)): glows(n, q, 1.4, 1.5, 120, (-7.85 + g * .29, 2.70, 1.83, 0))(lambda c: c.box((0, 0, 0), (.50, .22, .13), 0, .04))
 DRIFTS = [d for d in drifts_at(X2, D) if d[0] > -X2 or d[1] > 5]; piece('drift', 3, 260, *DRIFTS)(drift)
 VIEWS = {'front': ((-1.5, -12, 2.4), (-1.2, 0, 2.2)), 'left': ((-12, -5.5, 2.6), (-5, 1.5, 1.3)), 'door': ((1.3, -5.2, 1.9), (0, 0, 2.0)), 'truck': ((-10.8, -2.6, 1.7), (-7.6, 2.4, .9)), 'back': ((12, D + 9, 7), (0, D / 2, 2))}

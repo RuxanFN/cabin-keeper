@@ -584,9 +584,8 @@ if KEY == 'launch':   # the one you take out (godot/scripts/lake_boat.gd): the s
         for y in np.arange(-1.7, 1.9, .42):   # ribs
             c.P(lambda x, Y, z, y=y: np.maximum(np.maximum(np.abs(Y - y) - .022, -shell(x, Y, z, .085)), np.maximum(shell(x, Y, z, .04), np.maximum(z - edge(Y) + .06, .12 - z))), oak(2), (-B, B, y - .03, y + .03, .1, .8), .005)
         c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(z - .56 - .30 * ss(-y, 1.4, 2.3)) - .022, y + 1.52), shell(x, y, z, .03)), oak(1), (-B, B, -L / 2, -1.5, .5, .95), .006)   # a little foredeck
+        with c.at((0, L / 2 + .012, .20), az=180): [c.text(w, (x, -.012, 0), .13, 0x2E5E5A, .012) for w, x in (('BIS', -.36), ('CUIT', .38))]   # on the transom
         for g in (-1, 1): c.box((g * float(beam(.55)) * 1.0, .55, .55), (.07, .20, .06), IRON, .012); c.torus((g * float(beam(.55)), .55, .66), .045, .012, IRON, axis=1)
-    @piece('names', 2, 1500, (0, L / 2 + .012, .20, 180))
-    def _(c): [c.text(w, (x, -.012, .0), .13, 0x2E5E5A, .012) for w, x in (('BIS', -.36), ('CUIT', .38))]
     @piece('stowed', 2.4, 7600, (0, 0, .14, 0))
     def _(c):   # oars along the side, a tackle box, a landing net, the pail, a coil and an anchor up forward
         c.rod((-.36, -1.2, .25), (-.56, 1.0, .26), .022, oak(1)); c.box((-.60, 1.05, .24), (.13, .44, .03), 0xF0E8D8, .012); c.box((-.60, 1.22, .243), (.135, .07, .032), 0xB8433A, .012)
@@ -719,7 +718,7 @@ if KEY == 'gear':
     @gear('sign', 3.4, 6200)
     def _(c):   # the village's name where the lane comes in, between two posts, a fish on top
         for g in (-1, 1): c.box((g * 1.25, 0, -.4), (.17, .17, 2.6), tar(2), .03); c.ball((g * 1.25, 0, 2.22), (.13, .13, .07), snowy, .02); c.line([(g * 1.2, 0, 1.0), (g * 1.05, 0, 1.16)], .045, tar(2))
-        c.box((0, 0, 1.12), (2.42, .10, .86), cream, .04); c.box((0, -.045, 1.17), (2.28, .07, .76), grain(0x2E4A6E, 0x20344E, 0, 40, .5), .035); c.text('LANTERN BAY', (0, -.09, 1.66), .22, 0xF2EAD8, .024); c.text('BAIT  FISH  TEA', (0, -.09, 1.36), .115, 0xE8C67A, .016)
+        c.box((0, 0, 1.12), (2.42, .10, .86), cream, .04); c.box((0, -.045, 1.17), (2.28, .07, .76), grain(0x2E4A6E, 0x20344E, 0, 40, .5), .035); c.text('LANTERN BAY', (0, -.09, 1.66), .19, 0xF2EAD8, .024); c.text('BAIT  FISH  TEA', (0, -.09, 1.36), .115, 0xE8C67A, .016)
         c.box((0, .045, 1.17), (2.28, .07, .76), grain(0x2E4A6E, 0x20344E, 0, 40, .5), .035); snowcap(c, -1.15, 1.15, -.06, .06, 1.97, .09, .04, .016, 6); fish(c, (0, 0, 2.28), .95, 0xD19A3C, 0xF0D8A0)
     @gear('snowman', 2.8, 3600)
     def _(c):   # a fisherman of snow: a sou'wester, a pipe, a rod of willow
