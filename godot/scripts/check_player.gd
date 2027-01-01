@@ -357,16 +357,16 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var keep := [GameState.n.get("fire"), GameState.n.get("cabin")]
 	GameState.n["fire"] = 15.0
 	GameState.n["cabin"] = 99.0
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for f in 5:   # the bars run on every other frame (paced.gd HALF)
+		await get_tree().process_frame
 	var fire_row: Dictionary = bars._rows.fire
 	if fire_row.word.text != "Out" or fire_row.color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or bars._rows.has("body"):
 		return "HUD bars did not follow n.fire/cabin (%s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text]
 	for i in 5:   # every state of both meters, effects and all
 		GameState.n["fire"] = i * 20.0 + 10.0
 		GameState.n["cabin"] = i * 20.0 + 10.0
-		await get_tree().process_frame
-		await get_tree().process_frame
+		for f in 5:
+			await get_tree().process_frame
 		for r in HudBars.ROWS:
 			if not String(bars._rows[r[0]].word.text).begins_with(r[3][i]) or bars._rows[r[0]].state != i:
 				return "HUD meter %s at %d%% reads '%s', state %d" % [r[0], i * 20 + 10, bars._rows[r[0]].word.text, bars._rows[r[0]].state]
