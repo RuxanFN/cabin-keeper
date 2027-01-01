@@ -205,7 +205,7 @@ func open() -> void:
 			["If one of mine is up there already, take another. That's why I sewed four.", "Took me three winters. The Quilt is my grandmother's curtains."],
 			["You'll go over the woods and round again. Look down for the carnival.", "And keep your mittens in the basket."]]},
 		{"look": FairPeople.look("rufus"), "name": "Rufus Gale", "role": "Balloon pilot", "at": _at(-5.6, 5.0), "yaw": 0.6, "pilot": true, "say": [
-			["I'm next up, as soon as the sock stops flapping.", "Wave when you see me go over the inn road!"],
+			["I'm next up, as soon as the sock stops flapping.", "Wave when you see me go over the cabin road!"],
 			["You don't steer a balloon. You ask nicely, and you bring sandwiches."]]},
 		{"look": FairPeople.look("tamsin"), "name": "Tamsin Breeze", "role": "Balloon pilot", "at": _at(0.6, -6.6), "yaw": 2.4, "pilot": true, "say": [
 			["Hear that roar? That's the burner. Warm feet, best job in the hills."],

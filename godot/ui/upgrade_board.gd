@@ -120,7 +120,7 @@ func _draw_page() -> void:
 	var sz := _page.size
 	var line := Color(1.0, 0.886, 0.745, 0.27)
 	ShopRow.edge(_page, Rect2(Vector2.ZERO, sz), line, ROUND)
-	_page.draw_texture(PixelUi.letters("Fix up the inn", false, false, 1), Vector2(EDGE, 14))
+	_page.draw_texture(PixelUi.letters("Fix up the cabin", false, false, 1), Vector2(EDGE, 14))
 	_page.draw_texture(PixelUi.plain("coin"), Vector2(SIZE.x - EDGE - 24.0 - ShopRow.wide(_coins.text), 8))
 	ShopRow.words(_page, Vector2(EDGE, 76), tab, PixelUi.GOLD)
 	var x := EDGE + ShopRow.wide(tab) + 7.0

@@ -25,6 +25,7 @@ var inn: Node3D
 var guests: Guests
 var player: Node3D
 var morning: MorningScreen
+var rank_up: RankScreen              ## before it, when the cabin has a new name
 var bed: BedClimb                    ## getting into bed, while it plays
 var cine := {}                       ## empty when no cinematic; see _cine_update
 var tally := {}                      ## what the morning shows, for tests
@@ -66,6 +67,10 @@ func _ready() -> void:
 			Wake.inst.free()
 		inn.add_child(Wake.new(inn)))
 	add_child(morning)
+	rank_up = RankScreen.new()
+	rank_up.arrived.connect(show_yard)
+	rank_up.done.connect(_ledger)
+	add_child(rank_up)
 	_build_sign()
 	_build_bed()
 	_build_drift()
@@ -359,7 +364,7 @@ func _build_sign() -> void:
 	u.radius = 1.7
 	u.boxes = [[_sign, bb.grow(0.1)]]   # the board and a margin round it, nothing more: a cone round its middle took the door's whole lower half
 	u.priority = 1
-	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() or Wake.not_ready() else "E: open the inn"
+	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() or Wake.not_ready() else "E: open the cabin"
 	u.used.connect(func(_p): if _on_porch(): open_for_the_night())
 	_sign.add_child(u)
 
@@ -702,6 +707,7 @@ func _cine_update(dt: float) -> void:
 		if c.cut < 2:
 			c.cut = 2
 			_fade_to = 1.0
+			morning.prepare(guests.guests)
 		NightClock.hold = lerpf(maxf(c.h0, H_END - 0.35), maxf(c.h0, H_END), (t - tl1) / (tp - tl1))
 		return
 	if c.cut < 3:   # dawn on the porch: the rocker, the yard going gold
@@ -730,9 +736,24 @@ func _morning() -> void:
 	if tally.final:
 		GameState.g.ended = true
 		GameState.save_game()
+	if tally.ups.is_empty():
+		_ledger()
+	else:
+		rank_up.show_ups(tally)
+
+
+func _ledger() -> void:
+	if tally.final:
 		morning.show_ending()
 	else:
 		morning.show_tally(tally)
+
+
+## What the cabin's name has earned stands in the yard from now on.
+func show_yard() -> void:
+	Rank.refresh(get_tree())
+	inn.dress.refresh()
+	get_tree().call_group("winter", "refresh")
 
 
 func _morning_shop() -> void:

@@ -449,7 +449,7 @@ const GENERIC = {
 	"hellos": [
 		"Sorry to knock so late. The snow came out of nowhere.",
 		"Evening! I've officially lost the road. Is there room by the fire?",
-		"They said there was an inn up here. I didn't believe them. Now look at me."
+		"They said there was a cabin up here. I didn't believe them. Now look at me."
 	],
 	"voices": {
 		"Marta": "gf1",
@@ -622,7 +622,7 @@ const TRAITS = {
 		"word": "Curious",
 		"hello": [
 			"What a place! How old is this cabin? Who built it?",
-			"Evening! I collect stories about mountain inns. Got any?",
+			"Evening! I collect stories about mountain cabins. Got any?",
 			"Is this the famous Ada's cabin? I've heard about it in three villages."
 		],
 		"idle": [
@@ -804,29 +804,6 @@ const AVOID = [
 			"soup",
 			"chowder"
 		]
-	}
-]
-
-const REP_TIERS = [
-	{
-		"name": "A roadside cabin",
-		"need": 0,
-		"avg": 0
-	},
-	{
-		"name": "A cozy little inn",
-		"need": 4,
-		"avg": 3
-	},
-	{
-		"name": "The talk of the valley",
-		"need": 10,
-		"avg": 3.8
-	},
-	{
-		"name": "Famous on the mountain",
-		"need": 18,
-		"avg": 4.2
 	}
 ]
 

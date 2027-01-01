@@ -34,6 +34,10 @@ func _make_yard() -> void:
 	_yard.set("prebuilt", true)
 
 
+func _enter_tree() -> void:
+	Rank.unhold()   # before the cabin under this builds
+
+
 func _ready() -> void:
 	if not $Inn.is_built:
 		await $Inn.built

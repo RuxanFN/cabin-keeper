@@ -46,6 +46,8 @@ Two people build this game, each with their own Claude. The shared copy is the p
 - **Owners:** Christian = the town (shops, buying the town inn, its interior). Kevin = the inn and driving. One owner per scene at a time; keep scenes small.
 
 ## Habits the player cares about
+- The mountain building is "the cabin" in everything the player reads, never "the inn": the inn is the one in town, later (Kevin, 2026-12-31).
+- The fence round the cabin is always there, never an upgrade or a reward. The rest of the yard is earned (`scripts/rank.gd`).
 - Tests must not touch the real save (`--qa*` and `*shots` runs use a scratch save). Mute audio in tests.
 - After every feature, hunt for clipping and floating objects with close-up screenshots, and fix them before shipping.
 - Send screenshot previews of visual changes.
