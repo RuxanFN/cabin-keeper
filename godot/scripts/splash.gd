@@ -176,7 +176,15 @@ func _wait() -> void:
 func _raise() -> void:
 	_raising = true
 	Boot.weather = Boot.pick_weather()
-	Boot.curtain.heard.connect(func(what): if what == "cut": _early_music())
+	Boot.curtain.heard.connect(func(what):
+		if what == "cut":
+			_early_music()
+		elif what == "at" and is_instance_valid(_title):   # the live camera goes on from where the picture's is
+			_title._t = Boot.curtain.drift.x
+			_title.way = Boot.curtain.drift.y
+			for s: GPUParticles3D in _title.find_children("ChimneySmoke", "", true, false):   # as tall as the picture's
+				s.preprocess = s.lifetime
+				s.restart())
 	var up: bool = await Boot.curtain.raise({"do": "splash", "volume": _volume(), "weather": Boot.weather, "saved": GameState.load_game()})
 	_raising = false
 	if not up:

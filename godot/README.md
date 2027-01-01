@@ -20,8 +20,9 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
   (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s, and the curtain holds it 2 s more (`curtain_show.gd LOGO_HOLD`). Then the film plays
-  at once, straight through, while everything loads behind it, and comes out on a picture of the menu's own view, with the logo, falling snow and "Loading" (`menu_wait.gd`). The live title takes its place from the same spot when it is ready (`_fill`, below), about 33 s from the start.
-  **Nothing may make the splash wait** (Kevin, 2026-12-31: "Biscuit just blinks for 10 seconds straight"). After a change to the cabin or its yard, take the three pictures again: `tools/menu_picture.gd`. In a long build there is
+  at once, straight through, while everything loads behind it, and comes out on a picture of the menu's own view, with the logo, falling snow and "Loading" (`menu_wait.gd`).
+  The picture moves (Kevin, 2026-12-31: "right now it's still"): it is five pictures from along the menu camera's drift, each with its depths, and `menu_wait.gdshader` makes the view in between, with flickering lamps, stars and northern lights; the smoke is the game's own (`light_fire`). The live camera goes on from where it was (`Curtain.drift`). The live title takes its place from the same spot when it is ready (`_fill`, below), about 33 s from the start.
+  **Nothing may make the splash wait** (Kevin, 2026-12-31: "Biscuit just blinks for 10 seconds straight"). After a change to the cabin or its yard, take the pictures again, for all three weathers, and import them: `tools/menu_picture.gd`. In a long build there is
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
@@ -33,6 +34,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   out what only the game needs. This has come undone (2026-12-31: the title brings in 284 of the 380 scripts, through `yard_fence.gd`, `hands.gd` and `guest.gd`); behind
   the splash that costs nothing, as all of them are needed there anyway, so `--title --check` no longer fails on it. The game's scripts are compiled once the title is up,
   by one thread, before any scene is read (`GameState.load_ahead`, which also installs F9): two threads compiling scripts that name each other hang for good.
+- **Music while it loads** (Kevin, 2026-12-31): the menu's song starts as the splash comes out on the picture (`splash.gd _early_music`), and plays on over the loading screen after Play (`title.gd give_music`, `loading_screen.gd _end_song`), until the game is there. The game plays it, not the curtain: a busy main thread does not stop the sound.
 - **The curtain** (Kevin, 2026-12-25: "zero freezing"; `scripts/curtain.gd`, `Curtain`, in the game; `scripts/curtain_show.gd` at the other end):
   on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key> <the game's process>`), in a see-through
   window laid over the game's. Building a scene holds the game's main thread for up to a second at a time in hundreds of places; the

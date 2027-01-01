@@ -9,6 +9,7 @@ const IDLE_FPS := 20
 const CUT := 116 / 30.0       ## splash.gd
 const LOGO_HOLD := 2.0        ## the Godot screen, held here: without it, it was gone as soon as the window had gone full screen (Kevin, 2026-12-31: "theres no godot screen")
 const BLEND := 0.5            ## s the film takes to clear off what is under it
+const TAKE := 0.1             ## s the game has to put its camera where the picture's is, before the picture fades
 const VIEW := "res://scripts/loading_view.gd"
 
 var _link := StreamPeerTCP.new()
@@ -24,6 +25,8 @@ var _fade := 1.0              ## the splash, going
 var _cut := false             ## the last frame has come
 var _film := 0                ## frames of the film shown, for tools/startup_log.gd
 var _landing := 0.0           ## seconds it takes to go; 0: not yet
+var _take := 0.0              ## s of TAKE left
+var _smoking := false         ## the cabin in the picture has its smoke
 var _warmed := false
 var _met := false
 var _last := 0
@@ -109,6 +112,9 @@ func _process(_dt: float) -> void:
 	if _part and _last and _log:
 		_times.get_or_add(_part, []).append(dt * 1000.0)
 	_last = now
+	if _wait and not _smoking and (_part == "still" or _cut) and ResourceLoader.load_threaded_get_status(VIEW) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_smoking = true   # 70 ms: behind the Godot screen, or at least not in the film
+		_wait.light_fire()
 	if _part == "splash":
 		var was := Boot.frame
 		Boot.advance()
@@ -120,6 +126,8 @@ func _process(_dt: float) -> void:
 		if _cut and _fade > 0.0:
 			_fade = maxf(0.0, _fade - dt / BLEND)
 			_splash.visible = _fade > 0.0
+		elif _take > 0.0:
+			_take -= dt
 		elif _landing > 0.0:   # the live title is behind it, from the same spot
 			_wait.modulate.a = maxf(0.0, _wait.modulate.a - dt / _landing)
 			if _wait.modulate.a <= 0.0:
@@ -147,6 +155,8 @@ func _do(msg: Variant) -> void:
 			_play(msg)
 		"land":
 			_landing = msg.secs
+			_take = TAKE
+			_tell({"say": "at", "drift": _wait.drift(), "way": _wait.way()})
 		"warm":
 			_warm()
 		"loading":
@@ -184,6 +194,7 @@ func _splash_over() -> void:
 	_idle()
 	_splash.queue_free()
 	_wait.queue_free()
+	_wait = null
 	Boot.finish()
 	_report("splash")
 	_say("gone")
