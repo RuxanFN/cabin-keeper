@@ -112,6 +112,12 @@ func _inn(dt: float, cam: Vector3) -> void:
 
 func _cellar(dt: float) -> void:
 	var c := Cellar.inst
+	var ear := get_viewport().get_camera_3d()
+	if ear and c.to_local(ear.global_position).x < -6.0:   # out along the tunnel
+		Sfx.bed("cave", ear.global_position, 0.45)
+		if _due("cave_drip", dt, 3.0, 9.0):
+			Sfx.play("cave_drip", ear.global_position + _round(4.0, 10.0) + Vector3.DOWN, 0.8, 1.0, "SFX", 5.0)
+		return
 	if _due("cellar_drip", dt, 4.0, 13.0):
 		Sfx.play("cellar_drip", c.to_global(Vector3(randf_range(-3.4, 0.2), Cellar.FLOOR, randf_range(-1.0, 1.8))), 0.8)
 	if _due("cask", dt, 18.0, 45.0):

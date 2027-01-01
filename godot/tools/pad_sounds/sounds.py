@@ -349,6 +349,13 @@ CELLAR = {   # the hidden trapdoor and what is under it (Kevin, 2026-12-31; scri
     'cask_fill': (2, 2.8, 'apple juice poured from a jug into an oak barrel through its bung hole, a hollow glugging that rises in pitch as it fills, ending with a wooden bung knocked in'),
     'cask_tap': (1, 3.4, 'cider running in one steady thin stream from a wooden barrel tap into an empty clay jug for three whole seconds, a liquid trickling and gurgling whose pitch rises as the jug fills, then a last few drips'),
 }
+TUNNEL = {   # the pump cart under the woods (Kevin, 2026-12-31; scripts/cellar_tunnel.gd)
+    'loop_cart': (1, 12, 'a small heavy iron rail cart rolling steadily along old rails in a narrow stone tunnel, a low even rumble of iron wheels with soft regular clicks of the rail joints, always the same speed and loudness'),
+    'cart_pump': (4, .9, 'one single stroke of the pump handle of an old hand-pumped railway cart: a short dry wooden creak and then one solid iron clunk as the crank goes over'),
+    'cart_stop': (2, 1.9, 'a small iron rail cart braking to a stop, a low soft squeal of iron on iron that sinks in pitch and ends in one gentle bump against a wooden buffer'),
+    'ice_burst': (2, 2.8, 'a curtain of long thick icicles smashed through all at once, one big bright crash of breaking ice and then many pieces tinkling and skittering down onto stone'),
+    'trunk_open': (2, 1.8, 'an old wooden travelling trunk opened: two iron latches snapping up one after the other, then the heavy lid creaking slowly back'),
+}
 CAR = {   # the wagon will not start, and is put right under the hood (Kevin, 2026-12-31; scripts/car_trip.gd)
     'stall_crank': (2, 1.6, 'an old 1950s station wagon with a weak battery, heard from the driver\'s seat: the starter motor turns the engine over, rur-rur-rur-rur, and only at the very end does it catch. (Astra could not do one that never starts: the takes are the turning over, cut off before it catches)'),
     'hood_work': (5, .9, 'a hand working on an old car engine under the open hood: a socket ratchet clicking a few times on a bolt, with a small metal clank of the wrench on the engine'),
@@ -387,7 +394,7 @@ AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.
 
 WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **CAR, **AMBIENT}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **AMBIENT}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

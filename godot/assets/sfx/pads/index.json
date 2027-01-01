@@ -342,5 +342,9 @@
  "cave_drip": 4,
  "crystal_chime": 1,
  "cellar_drip": 4,
- "cask_creak": 2
+ "cask_creak": 2,
+ "cart_pump": 4,
+ "cart_stop": 1,
+ "ice_burst": 2,
+ "trunk_open": 2
 }

@@ -452,7 +452,7 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 
 ## What a boot at `at` (world) is on: in, out (snow), deep, boards, dock, road, walk, ice or water. Steps, jumps and landings all ask this.
 func underfoot(at: Vector3) -> String:
-	if _late("crystal_mine").deep(at):
+	if _late("crystal_mine").deep(at) or _late("tunnel_way").deep(at):
 		return "walk"
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at

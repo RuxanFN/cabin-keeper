@@ -29,6 +29,7 @@ func _make_yard() -> void:
 	_yard = Node3D.new()
 	_yard.set_script(load("res://scripts/static_collision.gd"))
 	_yard.add_child(load("res://assets/models/inn_yard.glb").instantiate())
+	CellarTunnel.outside(_yard)   # the frozen falls in the woods, where the cellar's tunnel comes out
 	_yard.get_script().build(_yard)
 	_yard.set("prebuilt", true)
 
@@ -433,6 +434,10 @@ func _ready() -> void:
 		var cls: Node = load("res://tools/cellar_shots.gd").new()
 		cls.dir = args[args.find("--cellar-shots") + 1]
 		add_child(cls)
+	if "--tunnel-shots" in args:   # the tunnel out of it, the cart and the frozen falls (tools/tunnel_shots.gd)
+		var tus: Node = load("res://tools/tunnel_shots.gd").new()
+		tus.dir = args[args.find("--tunnel-shots") + 1]
+		add_child(tus)
 	if "--room-shots" in args:   # the cabin from above and from standing height (tools/room_shots.gd)
 		var rms: Node = load("res://tools/room_shots.gd").new()
 		rms.dir = args[args.find("--room-shots") + 1]

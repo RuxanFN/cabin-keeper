@@ -47,11 +47,17 @@ The map feels empty: several side roads end at benches, and some places give not
 - [ ] **Guest requests:** a guest wishes to see a place; take a photo there for a tip and a keepsake
 
 ## Rewards you can see (Kevin, 2026-12-31)
-Picked by Kevin from a list of ideas. The secret cellar comes first: [[2026-12-31-secret-cellar-design]]. Each needs a short design first.
+Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-secret-cellar-design]]. So is its tunnel: [[2026-12-31-cellar-tunnel-design]]. Each needs a short design first.
 
+- [ ] **Guests ride the pump cart:** some evenings a guest asks what is rattling under the floor. Take them along: they shout in the dip and tip big at the frozen falls. The tunnel itself is built: [[2026-12-31-cellar-tunnel-design]]
 - [ ] **A real plow for the truck:** bolt on a blade and clear the church lot, the diner or a buried cabin in the morning for coins. Snow curls off, clean road is left behind you, and bigger blades throw it further
 - [ ] **The valley changes because of you:** at 10, 25, 50, 100 and 200 guests something stays for good: the inn carved into the pass signpost, a lit road sign, a painting of the cabin in the diner, a dish named after you
 - [ ] **Your own house special:** mix any ingredients, find secret combinations and name the dish. Guests who love it ask for it by name, and the diner puts it on its menu
+- [ ] **The night the train gets stuck:** snow blocks the line and its lights stand still in the dark. Lead twelve passengers back by lantern; they sleep on rugs, on the stairs and by the fire. The fullest night in the game and the biggest payday
+- [ ] **Voices on the radio:** fix an old radio in the loft and turn the dial through the static. Some nights someone is lost out there: work out where from what they can see, drive out and bring them home as guests
+- [ ] **Guests who aren't who they say:** a "salesman" with perfect boots and no samples. Notice the clues in their bag, hands and stories, and guess. Guess right for their real story and something rare
+- [ ] **Zipline home:** mend the old cable from the lookout tower and fly over the treetops down to your own yard
+- [ ] **Everybody up, it's the lights:** on a rare night of huge northern lights, ring a bell and the guests come out in quilts. One group photo, which hangs on your wall for good
 
 ## Ideas for a 2-hour demo
 The demo now ends around 15 minutes in, after Hollis comes in and you feed him the soup. These are suggestions, not decisions.

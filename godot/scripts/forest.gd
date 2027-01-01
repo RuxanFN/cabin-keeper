@@ -136,6 +136,36 @@ func _plant_shrubs() -> void:
 		_bodies.append([body, -1 - _bodies.filter(func(b): return b[1] < 0).size(), 0.45])
 
 
+## A thick stand of pines round the frozen falls and down both sides of their river (Kevin, 2026-12-31: "a lot of trees around it"): tall ones close behind
+## the cliff, all sizes among them, young ones at the river's edge. The river itself stays open, so you see the falls up along it.
+const GROVE := Vector2(-52.0, 9.0)
+const GROVE_R := 30.0
+
+
+func _grove(placed: Array) -> void:
+	for pass_ in [[175, 0.95, 1.55, 1.12, ""], [44, 0.7, 1.35, 0.7, "Tree_young"]]:
+		var n := 0
+		var tries := 0
+		while n < pass_[0] and tries < 5000:
+			tries += 1
+			var a := fr() * TAU
+			var p := GROVE + Vector2(cos(a), sin(a)) * GROVE_R * pow(fr(), 0.62)
+			var s: float = pass_[1] + fr() * (pass_[2] - pass_[1])
+			if p.y < 3.0:
+				s *= 1.18   # behind the falls and beside them
+			var k := _kind_at() if pass_[4] == "" else str(pass_[4])
+			var sy := .9 + fr() * .3
+			var ry := fr() * TAU
+			if p.x < -67.0 or not clear_of(p.x, p.y) or not TunnelWay.clear(p.x, p.y) or not LostTrail.clear(p.x, p.y):
+				continue
+			var r: float = pass_[3] * s
+			if placed.any(func(q): return Vector2(q[0] - p.x, q[1] - p.y).length() < (q[2] + r) * .62):
+				continue
+			placed.append([p.x, p.y, r])
+			decor.append({"kind": k, "x": p.x, "z": p.y, "s": s, "sy": sy, "ry": ry, "cast": true})
+			n += 1
+
+
 static func _rel(root: Node3D, n: Node3D) -> Transform3D:   # n's transform in root's space, outside the tree
 	var t := Transform3D.IDENTITY
 	while n != root:
@@ -156,18 +186,21 @@ func _ready() -> void:
 	_try_place(11, 26, 8, "Tree_snowbirch1", .85, 1.15, .9, true, placed)
 	_try_place(11, 26, 7, "Tree_snowbirch2", .85, 1.2, .9, true, placed)
 	_shrubs(placed)
+	_grove(placed)
 	for t in DriveLane.SCREEN:   # 2.0: a stand of pines on the bend's inside, screening the cabin from the road end
 		decor.append({"kind": "Tree_pine%d" % (1 + int(t[0] * 3.0) % 4), "x": t[0], "z": t[1], "s": t[2], "sy": 1.0, "ry": t[1] * 0.37, "cast": true})
 	for d in decor.size():   # you drive right past the far ring along the driveway: full pines there
 		var t: Dictionary = decor[d]
 		if t.kind == "Tree_far" and t.z > 8.0 and absf(t.x - DriveLane.cx(t.z)) < 26.0:
 			t.kind = "Tree_pine%d" % (1 + d % 8)
+		elif t.kind == "Tree_far" and Vector2(t.x, t.z).distance_to(GROVE) < GROVE_R + 6.0:
+			t.kind = "Tree_pine%d" % (1 + d % 8)   # and where you come out of the tunnel
 	var src := TREES.instantiate()
 	var groups := {}   # "kind|cast|cell" -> [Transform3D]
 	var owners := {}   # "kind|cast|cell" -> [decor index]
 	for d in decor.size():
 		var t: Dictionary = decor[d]
-		if not LostTrail.clear(t.x, t.z):
+		if not LostTrail.clear(t.x, t.z) or not TunnelWay.clear(t.x, t.z):
 			continue
 		var cx := floori(t.x / CELL)
 		var cz := floori(t.z / CELL)

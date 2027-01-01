@@ -20,6 +20,8 @@ static func check(inn: Node3D, map: RID) -> String:
 		if path.is_empty() or path[path.size() - 1].distance_to(to) > 0.6:
 			return "the keeper cannot walk from the porch to the %s (path ends %s)" % [k, path[path.size() - 1] if path.size() else "nowhere"]
 	for u in inn.find_children("*", "Usable", true, false):
+		if TunnelWay.inside(inn.to_local(u.global_position)):
+			continue   # no path is baked underground: check_tunnel.gd walks there
 		var near := NavigationServer3D.map_get_closest_point(map, u.global_position)
 		if Vector2(near.x, near.z).distance_to(Vector2(u.global_position.x, u.global_position.z)) > u.radius:
 			return "a Usable at %s is out of reach (nearest floor %s, radius %.1f)" % [u.global_position, near, u.radius]
