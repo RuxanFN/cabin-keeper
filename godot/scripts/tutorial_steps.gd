@@ -90,7 +90,7 @@ static func _soup_row(T, done: Callable) -> Dictionary:
 ## In the grocery: Walt's shelves, then Walt.
 static func groceries(T) -> Array:
 	var c: ShopBasket = T.cart()
-	var out := [_row("basket", "basket", "Take a basket", "Basket first!", "Left of the door", func(): return T.shop_at(ShopBasket.STACK + Vector3.UP * 0.55), func(): return c.have or not c.taken.is_empty() or c.paying() or Wake.did("bought"))]
+	var out := [_row("basket", "basket", "Take a basket", "Basket first!", "Right of the door", func(): return T.shop_at(ShopBasket.STACK + Vector3.UP * 0.55), func(): return c.have or not c.taken.is_empty() or c.paying() or Wake.did("bought"))]
 	for k in ShopBasket.LIST:
 		out.append(_row(k, {"potatoes": "potato", "carrots": "carrot"}.get(k, k), k.capitalize(), "", func(): return "See the arrow?", func(): return T.shop_at(ShopBasket.GOODS[k].at + Vector3.UP * 0.35), func(): return k in c.taken or c.got(k) or c.paying()))
 	out.append(_row("walt", "coin", "Pay Walt", func(): return "Take the bag!" if c.till and c.till.state == "take" else "Now to Walt!", "Look at the counter", func(): return T.shop_at(Vector3(0.2, 1.9, -5.0)), func(): return Wake.did("bought")))

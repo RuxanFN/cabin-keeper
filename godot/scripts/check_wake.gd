@@ -496,6 +496,23 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 	c.take("potatoes")
 	if not c.taken.is_empty():
 		return "wake: groceries without a basket"
+	var door: DoorSwing = c.get_parent().door
+	door.keeper_open = true
+	if not await _until(tree, 4.0, func(): return door.hinge.rotation.y >= door.wide - 0.01):
+		return "wake: the grocery's door did not open"
+	for way in [-1.0, 1.0]:   # just in at the door, with nothing but left or right held, you get past its open leaf and the baskets
+		player.global_position = c.to_global(Vector3(0.0, 0.4, -0.75))
+		for i in 120:
+			await tree.physics_frame
+			var step: Vector3 = c.global_basis * Vector3(way * 0.03, 0.0, 0.0)
+			var hit := (player as CharacterBody3D).move_and_collide(step)
+			if hit:
+				player.move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+		var got: float = c.to_local(player.global_position).x * way
+		if got < 1.6:
+			return "wake: in at the grocery's door and %s, you get %.2f m" % ["left" if way < 0.0 else "right", got]
+	door.keeper_open = false
+	player.global_position = c.to_global(Vector3(0.4, 0.4, -4.2))
 	for round_ in 4:   # you walk off before paying; T while Walt rings you up; you walk off with your coins on the counter; and all the way
 		if round_ >= 2:   # as before the shopping
 			GameState.g.wake.erase("bought")
@@ -505,6 +522,12 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 		c.take_basket()
 		if not await _until(tree, 8.0, func(): return not c.busy and c.have):
 			return "wake: no basket in hand"
+		await tree.create_timer(HandEase.SECS * 2.0).timeout   # the hand has slid into its grip
+		var h: Hands = player.hands
+		var arm := h.held.find_child("armL", true, false) as Node3D
+		var off := ((c._held.global_transform * ShopBasket._handle(c._held)) - arm.global_transform * (arm.get_meta("cup") as Vector3)).length() if arm else INF
+		if off > 0.025:
+			return "wake: the hand is %.3f m off the basket's handle" % off
 		for k in ShopBasket.LIST:
 			c.take(k)
 			if not await _until(tree, 8.0, func(): return not c.busy and k in c.taken):

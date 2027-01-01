@@ -116,6 +116,8 @@ func _ready() -> void:
 	add_to_group("interactables")
 	door = DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0])   # Blender names the copies ShopDoor.001...
 	door.bell = not kind in NO_BELL
+	if kind == "grocery":
+		door.wide = 2.3   # at 1.5 its open leaf stood in the way to the left-hand shelves
 	if TownFolk.CLERKS.has(kind):
 		var o: Vector3 = TownPlaces.PLACES[kind + "_door_out"].pos   # town space; the door's middle is halfway to _door_in
 		var n: Vector3 = (TownPlaces.PLACES[kind + "_door_in"].pos - o) * Vector3(1, 0, 1)

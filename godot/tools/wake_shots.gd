@@ -114,7 +114,7 @@ func _ready() -> void:
 		await wait(3.0)
 		w.take_broom()
 		await idle()
-		await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+		await stand(Vector3(-2.21, 0.0, -1.45), Vector3(-2.21, 1.15, -2.5), 0.5)
 		_rec = "e"
 		w.take_money()
 		await idle()
@@ -122,7 +122,7 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	if "unpack" in OS.get_cmdline_user_args():
-		await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+		await stand(Vector3(-2.21, 0.0, -1.45), Vector3(-2.21, 1.15, -2.5), 0.5)
 		await _unpack()
 		return
 	if "sweep" in OS.get_cmdline_user_args():
@@ -169,7 +169,7 @@ func _ready() -> void:
 	press(false)
 	await idle()
 	_rec = "e"
-	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+	await stand(Vector3(-2.21, 0.0, -1.45), Vector3(-2.21, 1.15, -2.5), 0.5)
 	w.take_money()
 	await idle()
 	await _unpack()
@@ -379,7 +379,7 @@ func _keys() -> void:
 	GameState.g.tutStep = 1
 	GameState.g.hasMap = true
 	var w: Wake = Wake.inst
-	var shelf := Vector3(-2.24, 1.15, -2.56)
+	var shelf := Vector3(-2.21, 1.15, -2.5)
 	if "town" not in OS.get_cmdline_user_args():
 		await stand(Vector3(1.2, 0.05, -0.2), Vector3(0.7, 0.4, 0.5), 2.5)
 		var cat: Node3D = get_tree().get_first_node_in_group("cat")
@@ -402,6 +402,7 @@ func _keys() -> void:
 		await wait(1.5)
 		await _do("the money", Vector3(-2.2, 0.05, -1.5), shelf, func(): return Wake.did("envelope"))
 		await _do("the car keys", Vector3(2.4, 0.05, 1.75), Wake.HOOK_AT, func(): return Wake.did("keys"))
+		await _do("the envelope", Vector3(-2.21, 0.05, -1.45), shelf, func(): return Wake.did("envelope"))
 		print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
 		get_tree().quit()
 		return
@@ -418,9 +419,9 @@ func _keys() -> void:
 	await wait(3.0)
 	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
 	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
-	await _do("a basket", at.call(Vector3(-1.75, 0.4, -1.3)), at.call(ShopBasket.STACK), func(): return c.have and not c.busy)
+	await _do("a basket", at.call(Vector3(0.5, 0.4, -1.3)), at.call(ShopBasket.STACK), func(): return c.have and not c.busy)
 	for k in ShopBasket.LIST:
-		await _do(k, at.call({"potatoes": Vector3(-2.7, 0.4, -1.45), "carrots": Vector3(2.6, 0.4, -1.45), "flour": Vector3(-0.35, 0.4, -2.5), "oats": Vector3(-0.35, 0.4, -3.2)}[k]), at.call(ShopBasket.GOODS[k].at), func(): return k in c.taken and not c.busy)
+		await _do(k, at.call({"potatoes": Vector3(-2.7, 0.4, -1.45), "carrots": Vector3(3.0, 0.4, -1.45), "flour": Vector3(-0.35, 0.4, -2.5), "oats": Vector3(-0.35, 0.4, -3.2)}[k]), at.call(ShopBasket.GOODS[k].at), func(): return k in c.taken and not c.busy)
 	var front: Vector3 = at.call(Vector3(0.5, 0.4, -4.05))
 	var walt: Vector3 = at.call(Vector3(0.55, 1.5, -5.2))
 	await _do("the basket on the counter", front, walt, func(): return c.till != null and c.till.state == "pay", 25.0)
@@ -429,7 +430,7 @@ func _keys() -> void:
 	await wait(1.0)
 	for i in 4:
 		var had: int = GameState.g.bag.size()
-		await _do("unpacking", Vector3(-2.2, 0.05, -1.5), shelf, func(): return GameState.g.bag.size() < had)
+		await _do("unpacking", Vector3(-2.21, 0.05, -1.45), shelf, func(): return GameState.g.bag.size() < had)
 	await wait(0.6)
 	print("KEYS %s the shelves: %s, pantry %s" % ["ok" if Wake.did("stocked") else "FAIL", GameState.g.shelves, GameState.g.pantry])
 	w.do_for_you("cooked")

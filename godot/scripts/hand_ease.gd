@@ -42,7 +42,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	var arm := get_parent() as Node3D
-	if arm.transform != _put:   # posed anew
+	if arm.transform != _put and arm.transform != arm.get_meta("pointed", _put):   # posed anew; Hands.point only straightens it, and taken for its grip that left the hand short of the handle
 		_rest = arm.transform
 	_t += dt
 	var k := smoothstep(0.0, SECS, _t)
