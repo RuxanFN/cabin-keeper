@@ -294,7 +294,7 @@ def pointer(turn):
 TINY = {"0": "### #.# #.# #.# ###", "2": "### ..# ### #.. ###", "4": "#.# #.# ### ..# ..#", "6": "### #.. ### #.# ###", "8": "### #.# ### #.# ###", "E": "### #.. ##. #.. ###", "F": "### #.. ##. #.. #.."}
 CAN = ["..xx..x", ".xx.xx.", "xxxxxxx", "x.xxx.x", "xx.x.xx", "xxx.xxx", "xx.x.xx", "x.xxx.x", "xxxxxxx"]
 def dial(n, start, sweep, marks, big, red, words, r_words):
-    """A round gauge `n` across in a wooden rim with snow on top (3 rows over it, a shadow row under): `marks` ticks from `start`
+    """A round gauge `n` across in a wooden rim (3 clear rows over it, a shadow row under): `marks` ticks from `start`
     degrees clockwise over `sweep`, every `big`th long, red where `red(share)`, `words` [(share, text)] on a ring `r_words` out."""
     a = Art(n, n + 4); c = n // 2; r = n / 2
     for y in range(n):
@@ -315,14 +315,21 @@ def dial(n, start, sweep, marks, big, red, words, r_words):
     for s, t in words:
         x, y = at(s, r_words); x -= (4 * len(t) - 1) // 2
         for i, ch in enumerate(t): a.map(x + 4 * i, y - 2, [w.replace("#", "x") for w in TINY[ch].split()])
-    q = n // 2
-    snow(a, q - 10, 3, "112222333322222211111"[:21], "111121112111211112111"[:21])
     return a
 def dial_speed():
     return dial(61, 225, 270, 17, 4, lambda s: s > .74, [(0, "0"), (.25, "20"), (.5, "40"), (.75, "60"), (1, "80")], 13)
 def dial_fuel(low):
     a = dial(41, 200, 220, 9, 2, lambda s: s < .21, [(0, "E"), (1, "F")], 6)
     return a.map(17, 28, [r.replace("x", "f") if low else r.replace("x", "k") for r in CAN])
+
+# ---- the car's minimap (scripts/hud_minimap.gd): the gauges' wooden rim with nothing in it, and the flag at its edge
+MAP_FLAG = ["###......", "#y#####..", "#yFFfff##", "#yFffffff", "#yffffff#", "#yffff##.", "#yf###...", "#y#......", "#y#......", "#r#......", "#r#......"]
+def dial_map():
+    a = dial(121, 0, 1, 2, 9, lambda s: False, [], 0); c = 60
+    for y in range(121):
+        for x in range(121):
+            if math.hypot(x - c, y - c) <= 121 / 2 - 6.1: a.im.putpixel((x, y + 3), (0, 0, 0, 0))
+    return a
 
 # ---- the sled run (scripts/hud_sled.gd) ----------------------------------------------------------------
 def big(a):
@@ -434,6 +441,7 @@ if __name__ == "__main__":
     tint(groove(True), BUTTER).save("groove_fill"); tint(switch(True), SAGE).save("switch_on")
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
     dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
+    dial_map().save("dial_map"); Art(9, 11).map(0, 0, MAP_FLAG).save("map_flag")
     song_record().save("song_record")
     big(star()).save("star_big"); big(star_off()).save("star_big_off")
     b = Art(9, 9).map(0, 0, BELL); b.save("bell"); b.recolour({"f": "u", "F": "v", "G": "v", "g": "u", "o": "U", "O": "U"}).save("bell_off")

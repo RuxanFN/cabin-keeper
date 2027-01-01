@@ -77,8 +77,97 @@ func _run(m: TouristMap) -> String:
 	_press()
 	if not await _until(func(): return m.card == null):
 		return "M did not take the map off the screen"
+	var lost := _routes(road)
+	lost = lost if lost != "" else await _plot(m)
+	if lost != "":
+		return lost
 	m.hands.set_shown(true)
 	m.open_map(true)   # off the stand: a look, and it is put away
 	if not await _until(func(): return m.k >= 1.0) or not await _until(func(): return not m.open and m.k <= 0.0) or GameState.ui_open:
 		return "the first map did not go away by itself (open %s, k %.2f)" % [m.open, m.k]
+	return ""
+
+
+## Every place on the map can be picked, has a way there from home and back, along the roads and no longer than it need be.
+func _routes(road: Node3D) -> String:
+	var map := DriveMap.of(get_tree())
+	if map == null or map.places.size() < 30:
+		return "the car's map knows only %d places" % (map.places.size() if map else 0)
+	var home := Vector2(road.to_global(Vector3.ZERO).x, road.to_global(Vector3.ZERO).z)
+	for p in map.places:
+		if map.pick(p.uv).get("name", "") != p.name:
+			return "a click on %s picks %s" % [p.name, map.pick(p.uv)]
+		if map.spot(p.at) != p.uv:
+			return "the flag for %s stands at %s, not %s" % [p.name, map.spot(p.at), p.uv]
+		for ends in [[home, p.at], [p.at, home]]:
+			var way := map.way(ends[0], ends[1])
+			if way.size() < 2 and p.name != "Home" or way[-1].distance_to(ends[1]) > 45.0:
+				return "the way from %s to %s (%s) ends at %s" % [ends[0], ends[1], p.name, way[-1]]
+			for i in range(2, way.size()):
+				if way[i].distance_to(way[i - 1]) > DriveMap.REACH:
+					return "the way to %s jumps %.0f m off the road" % [p.name, way[i].distance_to(way[i - 1])]
+		if "--ways" in OS.get_cmdline_user_args():
+			print("  way to %s: %.0f m, its end %.0f m from the door" % [p.name, DriveMap.length(map.way(home, p.at)), map.way(home, p.at)[-1].distance_to(p.at)])
+	return ""
+
+
+## The minimap's trees are the ones that stand there: what Pines.plant left for it against what it drew (each stand has a near and a far drawing).
+func _trees() -> String:
+	var planted := get_tree().get_nodes_in_group("planted")
+	if planted.is_empty():
+		return "no trees for the minimap"
+	for n: Node3D in planted:
+		var real := {}
+		for mm: MultiMeshInstance3D in n.find_children("*", "MultiMeshInstance3D", false, false):
+			for i in mm.multimesh.instance_count:
+				var o := (mm.transform * mm.multimesh.get_instance_transform(i)).origin
+				real[Vector2i(roundi(o.x * 10), roundi(o.z * 10))] = true
+		for c in n.get_children():
+			if c is Node3D:
+				real[Vector2i(roundi(c.position.x * 10), roundi(c.position.z * 10))] = true
+		for t: Vector4 in n.get_meta("trees"):
+			if not real.has(Vector2i(roundi(t.x * 10), roundi(t.y * 10))):
+				return "%s: the minimap has a tree at %.1f, %.1f and the world has none" % [n.name, t.x, t.y]
+	return ""
+
+
+## At the wheel: a click plants the flag and the same click takes it down, and the minimap shows, leads the way and ends the route at the door.
+func _plot(m: TouristMap) -> String:
+	var car := get_tree().get_first_node_in_group("player_car") as Node3D
+	var map := DriveMap.of(get_tree())
+	var diner: Dictionary = map.places.filter(func(p): return p.name == "Diner")[0]
+	var mini := HudMinimap.new()
+	add_child(mini)
+	var was: Dictionary = GameState.g.route
+	var at := car.global_transform
+	var from := Vector2(at.origin.x, at.origin.z)
+	car.driving = true   # no frame passes until it is put back
+	m._show_card()
+	m._under = map.pick(diner.uv)
+	m._click()
+	var set_: Dictionary = GameState.g.route
+	mini.show_when(true, 0.1)
+	var led := mini.way.size() > 50 and mini.words.text.begins_with("Diner  ")
+	m._under = map.pick(diner.uv)
+	m._click()
+	var cleared: bool = GameState.g.route.is_empty()
+	m._click()
+	car.global_position = Vector3(map.way(from, diner.at)[-1].x, at.origin.y, map.way(from, diner.at)[-1].y)
+	mini.show_when(true, 9.0)
+	var there: bool = GameState.g.route.is_empty() and mini.words.text == ""
+	mini.show_when(false, 0.1)
+	var gone := not mini.visible
+	car.global_transform = at
+	m._drop_card()
+	car.driving = false
+	GameState.g.route = was
+	mini.queue_free()
+	await get_tree().process_frame
+	var wrong := _trees()
+	if wrong != "":
+		return wrong
+	if set_.get("name", "") != "Diner" or not cleared:
+		return "a click on the Diner set the route to %s, and a second one cleared it: %s" % [set_, cleared]
+	if not led or not there or not gone:
+		return "the minimap led the way: %s, ended it at the Diner: %s, went away: %s" % [led, there, gone]
 	return ""

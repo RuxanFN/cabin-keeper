@@ -228,6 +228,7 @@ func _ready() -> void:
 		mi.multimesh = mm
 		add_child(mi)
 		_tree_mms.append([mm, owners[key]])
+		Pines.tell(self, list, mm.mesh, Pines.Mini.BIRCH if parts[0].contains("birch") else Pines.Mini.PINE)
 		if parts[1] == "true" and parts[0] != "Tree_young":
 			for j in list.size():
 				var xf: Transform3D = list[j]

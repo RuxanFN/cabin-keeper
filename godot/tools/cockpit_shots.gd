@@ -252,6 +252,31 @@ func _at_inn(car: VehicleBody3D) -> void:
 		tm.card.visible = true
 		await get_tree().create_timer(1.0).timeout
 		await _snap("inn_map.png")
+		while DriveMap.of(get_tree()) == null:   # the road streams in
+			await get_tree().create_timer(0.2).timeout
+		var map := DriveMap.of(get_tree())
+		for p in map.places:
+			if p.name == "Diner":
+				tm._mouse = p.uv * tm._ink.size
+		for i in 3:
+			await get_tree().process_frame
+		tm._click()
+		await get_tree().create_timer(0.6).timeout
+		await _snap("inn_map_way.png")
+		tm._drop_card()
+		await get_tree().create_timer(1.0).timeout
+		await _snap("mini_inn.png")
+		var road: Node3D = (get_tree().root.find_child("World", true, false) as World).road
+		var town: Transform3D = road.global_transform * road.town_at
+		for s in [[road.to_global(road.path[road.path.size() / 3]), road.to_global(road.path[road.path.size() / 3 + 4]), "road"], [town * Vector3(-45, 0, 1.5), town * Vector3(-30, 0, 1.5), "town"],
+				[town * Vector3(66, 0, 3), town * Vector3(64, 0, -5), "lake"], [Vector3(158, 12, 372), Vector3(200, 12, 378), "fair"], [Vector3(-60, 12, 124), Vector3(-120, 12, 146), "ski"],
+				[Vector3(112, 12, 205), Vector3(110, 12, 165), "village"], [Vector3(-165, 12, 505), Vector3(-215, 12, 505), "mine"], [town * Vector3(178, 0, -35), town * Vector3(182, 0, -70), "station"], [town * Vector3(138, 0, -30), town * Vector3(139, 0, -5), "east"]]:   # set down at places along the way
+			car.freeze = true
+			car.global_transform = Transform3D(Basis.looking_at((s[1] - s[0]) * Vector3(1, 0, 1)), s[0] + Vector3(0, 0.6, 0))
+			car._set_view(s[2] == "town")
+			await get_tree().create_timer(2.0).timeout
+			await _snap("mini_%s.png" % s[2])
+			print("route ", GameState.g.route, "  ", get_tree().root.find_children("*", "HudMinimap", true, false).map(func(m): return [m.visible, m.words.text, m.position, m.size]))
 		get_tree().quit()
 		return
 	car.cockpit.dome_on = true   # the cabin light (L)

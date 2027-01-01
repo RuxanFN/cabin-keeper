@@ -86,7 +86,7 @@ func fresh_game() -> Dictionary:
 		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "ice": 0, "icePick": "", "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
-		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,
+		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "route": {}, "sale": null, "snow": null,
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves

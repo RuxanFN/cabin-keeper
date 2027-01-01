@@ -15,6 +15,7 @@ var drive_fp := false   ## driving in first person: no HUD but a prompt the keep
 var drive_chase := false   ## driving in the chase view: the car's HUD (fuel, speed) instead of the keeper's
 var sledding := false      ## on the sled run: its own HUD instead (hud_sled.gd)
 var _car_dials: HudDials
+var _minimap: HudMinimap   ## so does this
 var _car_keys: HudCarKeys   ## beside `_parts`: it shows in first person too
 var _foot: Array[Control] = []   ## the keeper's own parts the car HUD replaces: meters, hands, guest card
 var pause_menu: PauseMenu
@@ -67,6 +68,8 @@ func _ready() -> void:
 		add_child(shots)
 	_car_keys = HudCarKeys.new()
 	_board.add_child(_car_keys)
+	_minimap = HudMinimap.new()
+	_board.add_child(_minimap)
 	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(_prompt)
@@ -197,6 +200,8 @@ func _process(dt: float) -> void:
 	_cover()
 	var car := get_tree().get_first_node_in_group("player_car")
 	_car_keys.show_when(car != null and car.driving, _parts.visible and not ui_off, dt)
+	var map := get_tree().get_first_node_in_group("tourist_map") as TouristMap
+	_minimap.show_when(car != null and car.driving and _parts.visible and not ui_off and (map == null or map.card == null), dt)
 	var sky := get_tree().get_first_node_in_group("night_sky") as NightSky
 	var day := smoothstep(0.0, 0.18, sky.sun_dir.y) * sky._yard if sky else 0.0   # daylight out of doors, the clouds left out: their white sky is as bright behind the words
 	for d in _dusk:
