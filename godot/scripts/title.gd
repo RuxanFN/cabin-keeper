@@ -44,6 +44,7 @@ var _col: VBoxContainer
 var _family: CenterContainer   ## the credits' photo
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
+var way := 1.0        ## the drift goes on the way the splash's picture was going (splash.gd); -1: back
 var _drone: Node      ## title_drone.gd, once there is more than the inn to show
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
@@ -151,18 +152,16 @@ func _pick_weather() -> void:
 	NightSky.aurora_hold = 0.0   # only on the clear night: the splash comes out on a picture of this sky (menu_wait.gd)
 
 
-## A slow drift in front of the cabin, between the pines beside the gate, aimed left of it so the cabin sits right of the menu.
-const LOOK := Vector3(-4.5, 4.2, 0.0)
+## A slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu. The splash's picture moves the same way.
 func _drift(t: float) -> void:
-	_cam.global_position = Vector3(3.8 + sin(t) * 1.6, 3.3 + sin(t * 0.7) * 0.25, 16.6 - sin(t * 1.3) * 0.9)
-	_cam.look_at(LOOK, Vector3.UP)
+	_cam.global_transform = MenuWait.view(t)
 	_cam.fov = 52.0
 
 
 ## Flying in from the splash: straight on toward the cabin, slowing down into the drift (splash.gd).
 func _fly_in() -> void:
 	_cam.global_position += Vector3(0.0, 1.5, 13.0) * far
-	_cam.look_at(LOOK, Vector3.UP)
+	_cam.look_at(MenuWait.LOOK, Vector3.UP)
 	_cam.fov = 52.0 + 10.0 * far
 
 
@@ -206,7 +205,7 @@ func _exit_tree() -> void:
 
 
 func _process(dt: float) -> void:
-	_t += minf(dt, 0.034) * 0.07   # no jump after a slow frame, while the road and town come in (title_drone.gd)
+	_t += minf(dt, 0.034) * 0.07 * way   # no jump after a slow frame, while the road and town come in (title_drone.gd)
 	if _drone == null and far <= 0.0 and not _busy and _ui.visible and _loaded():
 		_start_drone()
 	if not _going and (_drone == null or _drone.at == 0):
@@ -501,8 +500,6 @@ func _go() -> void:
 	GameState.n = GameState.fresh_night()
 	NightSky.cloud_hold = -1.0
 	NightSky.aurora_hold = -1.0
-	var t := create_tween()
-	t.tween_property(_music, "volume_db", -60.0, 0.6)
 	_going = true   # the camera leans in toward the door while the screen fades
 	var inn := get_node_or_null("Inn") as Node3D
 	if inn and not _check and (_drone == null or _drone.at == 0):   # not from the far end of the valley
@@ -704,6 +701,12 @@ func take_music(m: AudioStreamPlayer) -> void:
 	m.finished.connect(_next_song)
 
 
+## The song plays on over the loading screen (loading_screen.gd), which takes the player.
+func give_music() -> AudioStreamPlayer:
+	_music.finished.disconnect(_next_song)
+	return _music
+
+
 ## The menu comes up one piece at a time: the logo, then each button 80 ms apart.
 func _fade_in(main: Control, wait := 0.5, logo := true) -> void:
 	var pieces: Array = [_logo] if logo else []
@@ -731,6 +734,11 @@ func _run_check() -> void:
 		await get_tree().process_frame
 	if not _song_shown:
 		return _fail("nothing named the song as the menu's music started")
+	for sky in MenuWait.SNOW:
+		for side in MenuWait.SIDES:
+			for path in [MenuWait.name_of(sky, side), MenuWait.DEPTH % MenuWait.SIDES[side]]:
+				if not ResourceLoader.exists(path):
+					return _fail("the picture the splash comes out on would stand still: no %s" % path)
 	var at := _song.position / PixelUi.px()
 	if _song.text != _songs[0] or not at.is_equal_approx(at.round()) or _song.size.x > 300 * PixelUi.px() or _song.position.x + _song.size.x > get_tree().root.size.x:
 		return _fail("the song sign is off the art grid or the screen: %s, %s wide, reading '%s'" % [at, _song.size.x, _song.text])
