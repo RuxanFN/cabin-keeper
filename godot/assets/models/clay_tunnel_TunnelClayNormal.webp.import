@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4cojkmiooeje"
-path="res://.godot/imported/clay_tunnel_TunnelClayNormal.webp-8f8bf5c168889a2e3342a226c5d657b6.ctex"
+path.s3tc="res://.godot/imported/clay_tunnel_TunnelClayNormal.webp-8f8bf5c168889a2e3342a226c5d657b6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "51691d97e1d3afd9bb319c74875bbfd1"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_tunnel_TunnelClayNormal.webp"
-dest_files=["res://.godot/imported/clay_tunnel_TunnelClayNormal.webp-8f8bf5c168889a2e3342a226c5d657b6.ctex"]
+dest_files=["res://.godot/imported/clay_tunnel_TunnelClayNormal.webp-8f8bf5c168889a2e3342a226c5d657b6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
