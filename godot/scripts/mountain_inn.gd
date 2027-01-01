@@ -393,6 +393,10 @@ func _ready() -> void:
 		var sl: Node = load("res://tools/snow_shots.gd").new()
 		sl.dir = args[args.find("--snow-look-shots") + 1]
 		add_child(sl)
+	if "--yard-fix-shots" in args:   # the outhouses' snow, wading by the drive, the back fence, the mailbox, the rowans, and wading timed (tools/yard_fix_shots.gd)
+		var yf: Node = load("res://tools/yard_fix_shots.gd").new()
+		yf.dir = args[args.find("--yard-fix-shots") + 1]
+		add_child(yf)
 	if "--snow-weather" in args:   # the snow in every weather (tools/snow_weather_shots.gd)
 		var sw: Node = load("res://tools/snow_weather_shots.gd").new()
 		sw.dir = args[args.find("--snow-weather") + 1]
