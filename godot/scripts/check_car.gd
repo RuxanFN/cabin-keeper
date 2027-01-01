@@ -535,6 +535,17 @@ func _parts_run(rider: Node3D) -> String:
 		if "--car-hud-shot" in args:   # dev: `--road --check --car-hud-shot <png>` (not headless) saves the chase view with its HUD
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(args[args.find("--car-hud-shot") + 1])
+	# turned round and round outside, V puts you in the seat looking ahead, and the mouse turns your head back from its limit at once
+	_car._look = Vector2(12.0, 0.5)
+	_car._set_view(true)
+	if _car._look != Vector2.ZERO:
+		return "the seat kept the chase view's turn (%s)" % _car._look
+	_car._turn_look(Vector2(-4000, 0))
+	var side: Basis = _car.cockpit.head(_car.global_transform, _car._look).basis
+	_car._turn_look(Vector2(100, 0))
+	if side.is_equal_approx(_car.cockpit.head(_car.global_transform, _car._look).basis):
+		return "the head stuck at its limit in the seat"
+	_car._look = Vector2.ZERO
 	_car._set_view(was_fp)
 	# the hood: out of the car it opens, and an open hood keeps you from driving off
 	_car.driving = false
