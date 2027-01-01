@@ -547,18 +547,21 @@ splashes back off the iron), and the pieces of `n.potIngs`, which float, bump an
 `shaders/soup.gdshader` draws it. It has no glow of its own (it shone with the fire out), and the cauldron casts no shadow: the hearth light is barely over its rim and drew a hard line across the soup. It only runs with the keeper within 5 m. The pot's inner width is in `WALL` there and `INNER` in the
 Blender script: change both. While you hold the ladle the view leans in (`Cooking._lean_in`, `Player.zoom`). Pictures:
 `godot --path godot -- --inn --soup-shots <dir>` (only the block, board and jugs, with film strips of the moves: add `--prep potato` or `--prep oats`; only the fire: `--prep hearth`). `scripts/stir_game.gd`: hold E at the pot,
-circle the mouse, keep the needle in the gold; let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
+circle the mouse, keep the heart in the gold; beside the real pot there is only the gauge (`cozy_stir.gd`), and while your pace is off a pale arrow runs round the broth at the right one (`SoupPot.pace`); let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
 are served through a Usable on every node in group `guests` that calls `guest.receive("food", {dish, ings, q, sp, cold, tier})`.
 `Hands.item_name(k)` gives hotbar names (a String or Callable per carried thing).
-**Getting it in the pot** (`scripts/prep_game.gd`, `PrepGame`, Kevin 2026-12-25): E at the butcher's block (`Cooking.BLOCK_AT`) opens the chop pad
-(`cozy_chop.gd`, `CozyChop`). It is a small solid world drawn in pixels: `_strip` finds each pixel's place on the ingredient once, `_piece` cuts any slice out of that
-with its cut face, and the blade (edge down, `swing`) is hidden by the slices in front of it. The cut goes where the knife is, not where the notch was. Even
+**Getting it in the pot** (`scripts/prep_game.gd`, `PrepGame`, Kevin 2026-12-25): E at the cutting board (`Cooking.BLOCK_AT`) and you cut
+for real (Christian, 2027-01-01, in place of the pixel pad). `PrepGame.chop` keeps the state and the scoring (`NEAR`, `FAR`), in pixels from the food's middle; `scripts/cut_board.gd` (`CutBoard`, a child
+of the board while you cut) shows it: the clay food, both mittens, the knife, the slices. `scripts/mesh_cut.gd` (`MeshCut`) cuts the food's own mesh along a plane across x and closes both halves;
+`shaders/cut_flesh.gdshader` paints the inside (`CutBoard.FOOD` has each one's colours and how it is laid). `shaders/cut_guide.gdshader` lies over food and board: dashed lines where a cut belongs, gold once
+the knife is right, and a dark line where its edge will land. Slices with nothing left to cut beside them fall over onto each other (`fall`, `_lay_out`: as far as the board has room). Oats and barley are tipped
+out of their sack onto a heap (`clay_chop.glb`, set `chop` of `build_clay_props.py`). S, the stick pulled back, or walking off leaves: the basket is as it was. The view is `CUT_AT`, `CUT_TO`, `CUT_FOV` in cooking.gd. Pictures:
+`python godot/tools/quiet_run.py godot_console --path godot --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 -- --inn --cut-shots <dir> carrot,potato,onion`. The cut goes where the knife is, not where the notch was. Even
 cuts give `n.prepPts` (0-2), a head start on the first star; `n.cutUp` turns the basket into the board in your left mitten. At the pot hold E: mouse up
 sweeps the real pieces off the board (`move`), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
-on `Fire.SNOW_LAYER` with their own light, because the hearth's own light burns them white that close. No hand in the pad, and no fingers on mittens anywhere (Kevin).
+on `Fire.SNOW_LAYER` with their own light, because the hearth's own light burns them white that close. No fingers on mittens anywhere (Kevin).
 **The fire's logs** are `Hearth_logs` / `Hearth_coals` in the same Blender script; `shaders/hearth.gdshader` glows by the vertex colours' alpha.
-While the board or a jug is up the view glides to one set camera (`Cooking._pot_view`, `VIEW_AT`, `VIEW_FOV`), the same from wherever you stand, and your feet stay put.
-The chop pad is the big one in the middle (`CozyPad.big`, `PadFrame.big`).
+While you cut, and while the board or a jug is up, the view glides to one set camera (`Cooking._pot_view`, `VIEW_AT`, `VIEW_FOV`), the same from wherever you stand, and your feet stay put.
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.

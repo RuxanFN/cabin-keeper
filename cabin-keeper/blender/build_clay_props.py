@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, ice, held, journal, stove, cat, shed. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1500,6 +1500,21 @@ def kitchen_knife(p):   # on its side
     c.box((-.012, .002, .0002), (.016, .031, .0126), lumpy(0x9A939C, 0x6E6872, .5, 90), .0035)
     c.flat([(-.018, .013), (-.070, .011), (-.116, .015), (-.125, .007), (-.121, -.008), (-.108, -.011), (-.070, -.006), (-.018, -.010)], .0100, grain(0x67402A, 0x43281A, 0, 160, .6), (0, 0, .0014), .0024)
     for x in (-.040, -.072, -.104): c.ball((x, .002, .0130), (.0036, .0036, .0014), 0xD0A766, .0006)
+
+
+# ================================================================ the grain shaken out on the cutting board (cut_board.gd; Christian, 2027-01-01), its origin under its middle
+def grain_heap(p, hull, dark, crease, L, W, n, seed):   # a mound of single grains lying every way, loose ones round its foot
+    R, H = .050, .026; c = p.part('Heap', 2600, vox=.0009); r = np.random.default_rng(seed)
+    top = lambda q: H * np.maximum(1 - (q / R) ** 2, 0) ** .8
+    c.P(lambda x, y, z: smax(ell(x, y, z, (0, 0, -.003), (R * .94, R * .88, H)) + .0006 * noise(x, y, z, 240), -z, .002), lumpy(dark, crease, .6, 200), (-R, R, -R, R, 0, H + .002))
+    for i in range(n):
+        stray = i > n * .86; q = R * (r.uniform(.96, 1.22) if stray else math.sqrt((i + .5) / (n * .86)) * .97); a = i * 2.39996 + r.uniform(-.2, .2); t = r.uniform(0, pi); u = r.uniform(.9, 1.15)
+        x, y, z = q * math.cos(a), q * math.sin(a) * .94, W * .7 if stray else float(top(q)) + W * .35; d = np.array([math.cos(t), math.sin(t), r.uniform(-.35, .35) if not stray else 0]) * L * u
+        c.line([np.array([x, y, z]) - d, (x, y, z + W * .15), np.array([x, y, z]) + d], W * u, lumpy(hull, dark, .55, 320), W * .55, .0004)
+@prop('chop', 'Heap_oats', .0009)
+def heap_oats(p): grain_heap(p, 0xEAD8AE, 0xBE9C64, 0x8E6E40, .0026, .0029, 400, 3)
+@prop('chop', 'Heap_barley', .0009)
+def heap_barley(p): grain_heap(p, 0xD9AE5C, 0x9A6E2C, 0x6E4A1C, .0021, .0030, 400, 8)
 
 
 # ================================================================ the stove: the soup ladle and what the treats are made with. The tools are parts of their own, so a hand can work them (tool_hands.gd)

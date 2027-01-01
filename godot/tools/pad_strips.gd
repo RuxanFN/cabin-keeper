@@ -2,7 +2,7 @@ extends SceneTree
 ## Frame strips of the repainted pads (CozyPad): runs each pad at 60 fps through a short scripted moment (a hit, a new star,
 ## a pour, a plop) and saves every few frames side by side, 2x, as screenshots/pads/strip_<pad>.png. Pixels only (what
 ## `present` adds on screen, the pop and hit-stop, is not in it). Runs headless:
-## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough deco oven season chop]
+## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough deco oven season]
 
 const OUT := "res://screenshots/pads/"
 const DT := 1.0 / 60.0
@@ -12,7 +12,7 @@ const COLS := 6
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var want := OS.get_cmdline_user_args()
-	for k in ["stir", "fish", "pour", "drop", "dough", "deco", "oven", "season", "chop"]:
+	for k in ["stir", "fish", "pour", "drop", "dough", "deco", "oven", "season"]:
 		if want.is_empty() or k in want:
 			call("_" + k)
 	quit()
@@ -46,12 +46,9 @@ func _stir() -> void:
 		S.spin = t * 3.0
 		S.cx = cos(S.spin) * 20.0
 		S.cy = sin(S.spin) * 20.0
-		pad.rich = mini(CozyStir.RICH, i / 5)   # a thin broth to a rich one
 		if i == 20:
-			pad.burst(112, 90, "perfect")
-		if i == 40:
-			pad.golden()
-		pad.draw(DT, S, Vector2(0.9, 1.7), false, Color("c9792e"), 1 if i < 52 else 2, 3.0 + t, ["potato", "carrot", "onion"]))
+			pad.grade("perfect")
+		pad.draw(DT, S, Vector2(0.9, 1.7), false, 3.0 + t))
 
 
 func _season() -> void:
@@ -176,36 +173,3 @@ func _oven() -> void:
 	var pad := CozyCookie.new()
 	_strip("oven", pad, 72, _every(0, 72, 6), func(i: int, t: float) -> void:
 		pad.draw_oven(DT, "ready", 0.5 + t * 0.5, "choc", 6, Cocoa.COOKIE, 2.0 + t))
-
-
-func _chop() -> void:
-	for k in ["carrot", "potato", "onion", "turnip", "mushroom", "fish", "corn", "oats"]:
-		var pad := CozyChop.new()
-		var cuts := []
-		if CozyChop.LOOK.has(k):
-			for x in [-0.5, 0.0, 0.48]:
-				cuts.append({"x": roundf(CozyChop.LOOK[k][0] * x), "done": false, "gap": 0.0})
-		var C := {"kind": k, "cuts": cuts, "x": 86.0, "down": 9.0, "slide": 0.0, "shaken": 0.0, "did": (["potato", "onion"] if k != "potato" else ["carrot", "mushroom"]), "stars": 2, "wait": 0.0}
-		_strip("chop_" + k, pad, 60, [2, 13, 15, 17, 19, 21, 23, 26, 30, 36, 46, 59], func(i: int, _t: float) -> void:
-			C.down += DT
-			var was: float = C.down - DT
-			if i in [12, 40]:
-				C.down = 0.0
-				if cuts.is_empty():
-					C.shaken += 0.34
-					pad.spill(k)
-				else:
-					C["hit"] = cuts[0 if i == 12 else 1]
-					C.hit.done = true
-					C.x = CozyChop.CX + C.hit.x + pad._shift(cuts.filter(func(c): return c.done and c != C.hit), C.hit.x, 0.0)
-			elif C.get("hit") != null and was < CozyChop.THROUGH and C.down >= CozyChop.THROUGH:
-				pad.chips(C.x, k)
-				pad.burst(C.x, CozyChop.CY - CozyChop._height(k) - 4.0, "perfect" if i < 40 else "good")
-			for c in cuts:
-				if c.done and c == C.get("hit") and C.down < CozyChop.THROUGH:
-					c.gap = 2.5 * clampf((C.down - CozyChop.TOUCH) / (CozyChop.THROUGH - CozyChop.TOUCH), 0.0, 1.0)
-				elif c.done:
-					c.gap = lerpf(c.gap, CozyChop.GAP, 1.0 - exp(-DT * 13.0))
-			if C.down >= CozyChop.LIFT:
-				C["hit"] = null
-			pad.draw(DT, C, true))

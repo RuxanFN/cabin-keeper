@@ -43,17 +43,10 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var st := CozyStir.new()
 	pad = st
-	var dishes := [["soup", 0xC9792EFF, ["potato", "carrot", "onion"]], ["stew", 0x7A4A2AFF, ["turnip", "barley", "mushroom"]],
-		["chowder", 0xEFD27AFF, ["corn", "potato", "cream"]], ["porridge", 0xE8D6A8FF, ["oats", "honey", "milk"]],
-		["fishstew", 0xD8B48AFF, ["fish", "potato", "onion"]]]
-	for i in dishes.size():
-		var D: Array = dishes[i]
-		var S := {"cx": 15.0 - i * 9.0, "cy": 10.0 - i * 4.0, "w": 1.0 + i * 0.3, "spin": 2.0 + i, "by_key": true}
-		old.draw_stir(0, S, Vector2(0.5, 1.55), i == 1, Color(D[1]), 2, 3.0 + i)
-		if i == 2:
-			st.burst(140, 80, "perfect")
-		st.draw(0.15, S, Vector2(0.5, 1.55), i == 1, Color(D[1]), 2, 3.0 + i, D[2])
-		await shot("stir_" + D[0])
+	var S := {"cx": 15.0, "cy": 10.0, "w": 1.0, "spin": 2.0, "by_key": true}
+	old.draw_stir(0, S, Vector2(0.5, 1.55), false, Color(0xC9792EFF), 2, 3.0)
+	st.draw(0.15, S, Vector2(0.5, 1.55), false, 3.0)
+	await shot("stir")
 	var fp := CozyFish.new()
 	pad = fp
 	var kinds := ["perch", "trout", "grayling", "pike", "golden", "sturgeon", "burbot", "char", "smelt", "whitefish"]

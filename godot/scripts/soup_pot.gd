@@ -51,6 +51,9 @@ class Bubble:
 var surface: MeshInstance3D
 var ladle: Node3D                  ## the ladle's pivot at the pot's middle: rotation.y is where on its circle it is
 var reach := 0.075                 ## how far out the cup goes round
+var _cue := 0.0                    ## the arrow on the broth that shows the pace: how far round it is, and how clearly it is seen
+var _cue_on := 0.0
+var _gold := 9.0                   ## s since the golden swirl began
 var level := 0.0                   ## m, the soup's height at rest
 var radius := 0.2                  ## m, the pot's inside there
 var omega := PackedFloat32Array()  ## rad/s of each ring, the way rotation.y counts
@@ -198,6 +201,20 @@ static func _disc(seg: int, rings: int) -> ArrayMesh:
 
 # ---------------------------------------------------------------- what is in the pot
 
+## While you stir too slow or too fast (`off`), a pale arrow runs round the broth at `turns` a second, your way round (`way`).
+func pace(turns: float, off: bool, way: float, dt: float) -> void:
+	if _cue_on <= 0.0:   # it sets out just ahead of the ladle
+		_cue = -ladle.rotation.y + 0.9 * way
+	_cue += turns * TAU * way * dt
+	_cue_on = move_toward(_cue_on, 1.0 if off else 0.0, dt * 2.5)
+	_mat.set_shader_parameter("cue", Vector3(fposmod(_cue, TAU), _cue_on, way))
+
+
+## Five perfect circles in a row: gold ribbons wind through the broth.
+func golden() -> void:
+	_gold = 0.0
+
+
 ## Once a frame. n: the night (GameState.n); idle: nobody has the ladle.
 func look(n: Dictionary, dt: float, grip: float, watched: bool) -> void:
 	var count := int(n.get("potCount", 0))
@@ -217,6 +234,9 @@ func look(n: Dictionary, dt: float, grip: float, watched: bool) -> void:
 		Sfx.bed("soup", global_position, 0.3 + 0.25 * hot, 1.2)
 	reach = lerpf(reach, 0.075 if grip < 0.0 else 0.052 + 0.045 * grip, 1.0 - exp(-dt * 7.0))
 	_mat.set_shader_parameter("hot", hot)
+	if _gold < 3.0:
+		_gold += dt
+		_mat.set_shader_parameter("gold", smoothstep(0.0, 0.5, _gold) * (1.0 - smoothstep(1.9, 2.9, _gold)))
 	_mat.set_shader_parameter("rich", clampf(float(n.get("goodStirs", 0)) / CozyStir.RICH, 0.0, 1.0))
 	var want := _full(count)
 	if n.get("pot") == "ready":
