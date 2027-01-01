@@ -91,7 +91,7 @@ func grow(tree: SceneTree, back: Transform3D) -> void:
 	for n: Node3D in tree.get_nodes_in_group("planted"):
 		here[n.get_instance_id()] = n
 	for id: int in _woods.keys():
-		if not here.has(id):
+		if not here.has(id) or _woods[id].get_meta("of") != here[id].get_meta("trees").size():   # gone, or a pine was felled
 			_woods[id].queue_free()
 			_woods.erase(id)
 	for id: int in here:
@@ -120,6 +120,7 @@ func _wood(trees: PackedVector4Array, at: Transform3D) -> Node3D:
 			cells[c] = []
 		cells[c].append(Transform3D(Basis(Vector3.UP, float(i * 7 % 628) / 100.0).scaled(Vector3.ONE * t.z * TALL), p))
 	var all := Node3D.new()
+	all.set_meta("of", trees.size())
 	for c: Vector3i in cells:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

@@ -77,7 +77,7 @@ func _run(m: TouristMap) -> String:
 	_press()
 	if not await _until(func(): return m.card == null):
 		return "M did not take the map off the screen"
-	var lost := _routes(road)
+	var lost := _routes(road, m._places())
 	lost = lost if lost != "" else await _plot(m)
 	if lost != "":
 		return lost
@@ -89,16 +89,19 @@ func _run(m: TouristMap) -> String:
 
 
 ## Every place on the map can be picked, has a way there from home and back, along the roads and no longer than it need be.
-func _routes(road: Node3D) -> String:
+func _routes(road: Node3D, known: Array) -> String:
 	var map := DriveMap.of(get_tree())
 	if map == null or map.places.size() < 30:
 		return "the car's map knows only %d places" % (map.places.size() if map else 0)
 	var home := Vector2(road.to_global(Vector3.ZERO).x, road.to_global(Vector3.ZERO).z)
+	for i in 400:   # anywhere else on the sheet: a spot in the valley, and a way to it
+		var got := map.pick(Vector2((i % 20 + 0.5) / 20.0, (i / 20 + 0.5) / 20.0), known)
+		if not got.at.is_finite() or got.at.length() > 1500.0 or map.way(home, got.at).size() < 2 and got.at.distance_to(home) > 60.0:
+			return "a click at %s on the map goes to %s" % [Vector2((i % 20 + 0.5) / 20.0, (i / 20 + 0.5) / 20.0), got]
 	for p in map.places:
-		if map.pick(p.uv).get("name", "") != p.name:
-			return "a click on %s picks %s" % [p.name, map.pick(p.uv)]
-		if map.spot(p.at) != p.uv:
-			return "the flag for %s stands at %s, not %s" % [p.name, map.spot(p.at), p.uv]
+		for uv in [p.uv, DriveMap.LABELS.get(p.name, p.uv)]:   # its picture, and its printed name
+			if map.pick(uv, known).name != p.name:
+				return "a click on %s picks %s" % [p.name, map.pick(uv, known)]
 		for ends in [[home, p.at], [p.at, home]]:
 			var way := map.way(ends[0], ends[1])
 			if way.size() < 2 and p.name != "Home" or way[-1].distance_to(ends[1]) > 45.0:
@@ -111,23 +114,19 @@ func _routes(road: Node3D) -> String:
 	return ""
 
 
-## The minimap's trees are the ones that stand there: what Pines.plant left for it against what it drew (each stand has a near and a far drawing).
+## The minimap's trees are the ones that stand there (Pines.tell): none more than were drawn, and none on a spot nobody planted. Without a screen
+## a MultiMesh does not say where its trees are, so their number has to do.
 func _trees() -> String:
 	var planted := get_tree().get_nodes_in_group("planted")
-	if planted.is_empty():
-		return "no trees for the minimap"
+	if planted.size() < 4:   # the yard's, the road's, the ski hill's, the sled run's
+		return "only %d of the valley's woods are on the minimap" % planted.size()
 	for n: Node3D in planted:
-		var real := {}
+		var drawn := n.get_child_count()
 		for mm: MultiMeshInstance3D in n.find_children("*", "MultiMeshInstance3D", false, false):
-			for i in mm.multimesh.instance_count:
-				var o := (mm.transform * mm.multimesh.get_instance_transform(i)).origin
-				real[Vector2i(roundi(o.x * 10), roundi(o.z * 10))] = true
-		for c in n.get_children():
-			if c is Node3D:
-				real[Vector2i(roundi(c.position.x * 10), roundi(c.position.z * 10))] = true
-		for t: Vector4 in n.get_meta("trees"):
-			if not real.has(Vector2i(roundi(t.x * 10), roundi(t.y * 10))):
-				return "%s: the minimap has a tree at %.1f, %.1f and the world has none" % [n.name, t.x, t.y]
+			drawn += mm.multimesh.instance_count
+		var told: int = n.get_meta("trees").size()
+		if told == 0 or told > drawn:
+			return "%s: the minimap has %d trees and the world %d" % [n.name, told, drawn]
 	return ""
 
 
@@ -143,12 +142,12 @@ func _plot(m: TouristMap) -> String:
 	var from := Vector2(at.origin.x, at.origin.z)
 	car.driving = true   # no frame passes until it is put back
 	m._show_card()
-	m._under = map.pick(diner.uv)
+	m._under = map.pick(diner.uv, m._places())
 	m._click()
 	var set_: Dictionary = GameState.g.route
 	mini.show_when(true, 0.1)
 	var led := mini.way.size() > 50 and mini.words.text.begins_with("Diner  ")
-	m._under = map.pick(diner.uv)
+	m._under = map.pick(diner.uv, m._places())
 	m._click()
 	var cleared: bool = GameState.g.route.is_empty()
 	m._click()

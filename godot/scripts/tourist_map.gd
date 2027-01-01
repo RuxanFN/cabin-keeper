@@ -7,7 +7,7 @@ extends Node
 ## The map is drawn, not to scale, so the pin goes by `anchors`: places known both in the world and on the paper. Near one it
 ## stands on it, between them it is weighed from all, nearest most.
 ##
-## At the wheel the mouse moves a pointer on it, and a click on a place or a road plants the flag there (`g.route`, drive_map.gd): the way is
+## At the wheel the mouse moves a pointer on it, and a click anywhere plants the flag there (`g.route`, drive_map.gd): the way is
 ## drawn on the map, and the minimap (hud_minimap.gd) leads you along it. A click on the flag's own place takes it down.
 
 const ART := "res://assets/ui/map/"
@@ -437,7 +437,7 @@ func _follow(dt: float) -> void:
 		return
 	var map := DriveMap.of(get_tree())
 	var r: Dictionary = GameState.g.get("route", {})
-	_under = map.pick(_mouse / _ink.size) if _ink.size.x > 0.0 else {}
+	_under = map.pick(_mouse / _ink.size, _places()) if _ink.size.x > 0.0 else {}
 	_wait -= dt
 	if _wait <= 0.0:
 		_wait = HudMinimap.LOOK
@@ -450,7 +450,7 @@ func _follow(dt: float) -> void:
 
 func _is_flag(p: Dictionary) -> bool:
 	var r: Dictionary = GameState.g.get("route", {})
-	return not r.is_empty() and Vector2(r.x, r.z).distance_to(p.at) < (1.0 if p.name != "" else 25.0)
+	return not r.is_empty() and r.name == p.name and (p.name != "" or ((Vector2(r.u, r.v) - p.uv) * DriveMap.WIDE).length() < 0.02)
 
 
 func _click() -> void:
@@ -460,7 +460,7 @@ func _click() -> void:
 		GameState.g.route = {}
 		Sfx.play("page_down")
 	else:
-		GameState.g.route = {"name": _under.name, "x": _under.at.x, "z": _under.at.y}
+		GameState.g.route = {"name": _under.name, "x": _under.at.x, "z": _under.at.y, "u": _under.uv.x, "v": _under.uv.y}
 		Sfx.play("flip")
 	_wait = 0.0
 
@@ -469,7 +469,6 @@ func _draw_ink() -> void:
 	if not _picks():
 		return
 	var p := float(PixelUi.px())
-	var map := DriveMap.of(get_tree())
 	if _way.size() > 1:
 		var line := PackedVector2Array()
 		for q in _way:
@@ -479,7 +478,7 @@ func _draw_ink() -> void:
 	var r: Dictionary = GameState.g.get("route", {})
 	if not r.is_empty():
 		var flag := PixelUi.icon("map_flag")
-		_ink.draw_texture(flag, (map.spot(Vector2(r.x, r.z)) * _ink.size - Vector2(p, flag.get_height())).round())   # its foot on the place
+		_ink.draw_texture(flag, (Vector2(r.u, r.v) * _ink.size - Vector2(p, flag.get_height())).round())   # its foot on the place
 	_ink.draw_texture(PixelUi.icon("cursor"), _mouse.round())
 
 

@@ -3,16 +3,24 @@ extends RefCounted
 ## The roads as a network, for the car's minimap (hud_minimap.gd) and the routes you plot on the tourist map (tourist_map.gd): every road's line in
 ## the world and as it is drawn on the map, the ways between them (AStar2D) and the places to go. World places are (x, z).
 ## The town and the side roads come from data/drive_map.json (tools/bake_drive_map.py); the drive, the village lane and the pass from
-## the road's model (mountain_road.gd). `GameState.g.route` is where you are headed: {name, x, z}, empty for nowhere.
+## the road's model (mountain_road.gd). `GameState.g.route` is where you are headed: {name, x, z, u, v (the same on the sheet)}, empty for nowhere.
 
 const DATA := "res://data/drive_map.json"
 const STEP := 4.0        ## m between the points of a road
 const MEET := 4.0        ## m: roads whose points come this near meet
 const REACH := 17.0      ## m: a road's end joins the road it stops short of (Maple Lane starts at the street's parking lane)
 const ARRIVE := 14.0     ## m from the end of the route
+const WIDE := Vector2(1.6, 1.0)   ## the sheet is wider than tall
+## The names printed on the sheet, where each is centred (tools/bake_tourist_map.py SPOTS): a click on one picks its place.
+const LABELS := {"Home": Vector2(0.0624, 0.5783), "Sled Run": Vector2(0.428, 0.629), "Fishing Village": Vector2(0.203, 0.3958), "Lookout": Vector2(0.2273, 0.6716),
+	"High Pass": Vector2(0.4232, 0.8419), "Ski Hill": Vector2(0.1649, 0.8293), "Carnival": Vector2(0.3694, 0.4), "Balloon Field": Vector2(0.5004, 0.3881),
+	"Syrup Mill": Vector2(0.5393, 0.6674), "Crystal Mine": Vector2(0.5008, 0.9266), "Station": Vector2(0.9278, 0.333)}
 const NAMES := {"TownHall": "Town Hall", "IceCream": "Ice Cream", "Post": "Post Office", "Records": "Record Shop", "Pets": "Pet Shop", "Fire": "Fire Station",
 	"Police": "Police Station", "Music": "Music Shop", "Inn": "Town Inn", "Gas": "Gas Station", "Hardware": "Hardware Store", "Clothing": "Clothing Store", "Burger": "Burgers", "Pizza": "Summit Pies"}
 
+var _town: Transform3D   ## the town's place in the world, its roads' box there and the same box on the sheet
+var _plan: Rect2
+var _sheet: Rect2
 static var _now: DriveMap
 
 var roads: Array[PackedVector2Array] = []   ## in the world
@@ -62,6 +70,9 @@ func _read(road: Node3D) -> void:
 		top = q if q[1] < top[1] else top
 		foot = q if q[1] > foot[1] else foot
 	var k := Vector2((hi[2] - lo[2]) / (hi[0] - lo[0]), (foot[3] - top[3]) / (foot[1] - top[1]))
+	_town = town
+	_plan = Rect2(lo[0], top[1], hi[0] - lo[0], foot[1] - top[1])
+	_sheet = Rect2(lo[2], top[3], hi[2] - lo[2], foot[3] - top[3])
 	var sheet := func(x: float, z: float): return Vector2(lo[2] + (x - lo[0]) * k.x, lo[3] + (z - lo[1]) * k.y)
 	var there := func(q): return _flat(town * Vector3(q[0], 0, q[1]))
 	for P in d.town:
@@ -79,6 +90,16 @@ func _read(road: Node3D) -> void:
 		_place(lots[key], out.call([q.x, q.y]), TouristMap._uv(m.lots[key]))
 	_place("Fishing Village", _flat(road.to_global(road.lane_path[-1])), TouristMap._uv(m.village[-1]))
 	_place("High Pass", _flat(road.to_global(road.pass_path[-1])), TouristMap._uv(m["pass"][-1]))
+	_place("Lookout", out.call([37, 184]), Vector2(0.2198, 0.6105))
+	_place("Lookout Tower", out.call([-188, 337]), Vector2(0.355, 0.8901))
+	_place("Farm", out.call([105, 447]), Vector2(0.4522, 0.5201))
+	_place("Lake", out.call([80, 166]), TouristMap._uv(m.lake))
+	var run: Array = JSON.parse_string(FileAccess.get_file_as_string(SledRun.COURSE)).sign   # its sign by the main road is where you get on
+	for uv in [m.sled[-1], [0.469, 0.7853]]:   # the run's foot, and the hut drawn at its top
+		_place("Sled Run", out.call([run[0], run[2]]), TouristMap._uv(uv))
+	var plaza: Dictionary = plan.place.SquareTree
+	for q in [["Waterfall", d.river[0]], ["Pond", [55, 30.5]], ["Town Square", [plaza.x, plaza.z]]]:
+		_place(q[0], there.call(q[1]), sheet.call(q[1][0], q[1][1]))
 	_place("Station", there.call([Station.AT.origin.x, Station.AT.origin.z]), sheet.call(Station.AT.origin.x, Station.AT.origin.z))
 
 
@@ -162,30 +183,40 @@ static func length(P: PackedVector2Array) -> float:
 	return s
 
 
-## Where a place picked before is drawn.
-func spot(at: Vector2) -> Vector2:
+## What is under a spot on the sheet: {name, at, uv}. A place by its picture or its printed name; else the road there, or the very spot, with no name.
+## `known`: TouristMap's places known both in the world and on the sheet, for the country off the roads.
+func pick(uv: Vector2, known: Array) -> Dictionary:
 	for p in places:
-		if p.at.distance_to(at) < 1.0:
-			return p.uv
-	return _uv[net.get_closest_point(at)]
-
-
-## What is under a spot on the sheet: a place by name, or else the road there. {} far from both.
-func pick(uv: Vector2) -> Dictionary:
-	var k := Vector2(1.6, 1.0)   # the sheet is wider than tall
+		var label: Vector2 = LABELS.get(p.name, Vector2.INF)
+		if absf(uv.x - label.x) < 0.004 + 0.0046 * p.name.length() and absf(uv.y - label.y - 0.007) < 0.02:
+			return p
 	var best := {}
-	var near := 0.045
+	var near := 0.024
 	for p in places:
-		var far: float = ((p.uv - uv) * k).length()
+		var far: float = ((p.uv - uv) * WIDE).length()
 		if far < near:
 			near = far
 			best = p
 	if not best.is_empty():
 		return best
-	near = 0.06
+	near = 0.012
 	for i in _uv.size():
-		var far := ((_uv[i] - uv) * k).length()
+		var far := ((_uv[i] - uv) * WIDE).length()
 		if far < near:
 			near = far
 			best = {"name": "", "at": net.get_point_position(i), "uv": _uv[i]}
-	return best
+	return best if not best.is_empty() else {"name": "", "at": _ground(uv, known), "uv": uv}
+
+
+## Where a spot on the sheet is in the world: the town is to scale, the country goes by what is known round it.
+func _ground(uv: Vector2, known: Array) -> Vector2:
+	if _sheet.has_point(uv):
+		var t := (uv - _sheet.position) / _sheet.size
+		return _flat(_town * Vector3(_plan.position.x + t.x * _plan.size.x, 0, _plan.position.y + t.y * _plan.size.y))
+	var sum := Vector2.ZERO
+	var all := 0.0
+	for a in known:
+		var w := 1.0 / pow(maxf(((a[1] - uv) * WIDE).length_squared(), 1e-7), 2.0)
+		sum += a[0] * w
+		all += w
+	return sum / all

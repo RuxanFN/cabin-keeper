@@ -13,6 +13,7 @@ const FOV := 34.0
 const NEAR := 74.0       ## m across the picture, standing
 const FAR := 125.0       ## and at FAST
 const FAST := 20.0       ## m/s
+const OFF := 45.0         ## m: a goal further from the road than this has its flag out there
 const AHEAD := 0.20      ## the car stands this much of the picture's width below its middle
 
 var way := PackedVector2Array()   ## the way in the world, from the car on
@@ -121,10 +122,10 @@ func _look(car: Node3D, dt: float) -> void:
 	var at := _back * car.global_position
 	at.y = 0.0
 	var ahead := _back.basis * -car.global_basis.z
-	var to := atan2(-ahead.x, -ahead.z)
-	_turn = to if _turn == INF else lerp_angle(_turn, to, 1.0 - exp(-dt * 6.0))   # a little behind the car, so a wobble of the wheel does not shake it
+	var yaw := atan2(-ahead.x, -ahead.z)
+	_turn = yaw if _turn == INF else lerp_angle(_turn, yaw, 1.0 - exp(-dt * 6.0))   # a little behind the car, so a wobble of the wheel does not shake it
 	var back := Basis(Vector3.UP, _turn).z
-	world.drive(at, to, Vector2(back.x, back.z))
+	world.drive(at, yaw, Vector2(back.x, back.z))
 	var v: float = absf(car.forward_speed()) if car.has_method("forward_speed") else 0.0
 	_wide = lerpf(_wide, lerpf(NEAR, FAR, clampf(v / FAST, 0.0, 1.0)), 1.0 - exp(-dt * 1.2))
 	var basis := Basis(Vector3.UP, _turn) * Basis(Vector3.RIGHT, -TILT)
@@ -143,7 +144,10 @@ func _look(car: Node3D, dt: float) -> void:
 	_edge = Vector2.INF
 	world.flag.visible = way.size() > 1
 	if way.size() > 1:
-		var q := _back * Vector3(way[-1].x, 0, way[-1].y)
+		var to := Vector2(GameState.g.route.x, GameState.g.route.z)
+		if to.distance_to(way[-1]) < OFF:
+			to = way[-1]   # at the kerb, not in the shop; but out in the snow it stands where you put it
+		var q := _back * Vector3(to.x, 0, to.y)
 		world.flag.position = q
 		world.flag.rotation.y = _turn
 		var far := (Basis(Vector3.UP, _turn).inverse() * (q - mid)) * Vector3(1, 0, sin(TILT)) / _wide
@@ -164,7 +168,7 @@ func _find(map: DriveMap, at: Vector2) -> void:
 		return
 	var to := Vector2(r.x, r.z)
 	var P := map.way(at, to)
-	var left := DriveMap.length(P)
+	var left := DriveMap.length(P)   # to where the road comes nearest
 	if left < DriveMap.ARRIVE or at.distance_to(to) < DriveMap.ARRIVE:
 		GameState.g.route = {}
 		Sfx.play("sparkle")

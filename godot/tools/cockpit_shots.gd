@@ -255,14 +255,14 @@ func _at_inn(car: VehicleBody3D) -> void:
 		while DriveMap.of(get_tree()) == null:   # the road streams in
 			await get_tree().create_timer(0.2).timeout
 		var map := DriveMap.of(get_tree())
-		for p in map.places:
-			if p.name == "Diner":
-				tm._mouse = p.uv * tm._ink.size
-		for i in 3:
-			await get_tree().process_frame
-		tm._click()
-		await get_tree().create_timer(0.6).timeout
-		await _snap("inn_map_way.png")
+		var goals := {"woods": Vector2(0.56, 0.28), "fall": map.places.filter(func(p): return p.name == "Waterfall")[0].uv, "way": map.places.filter(func(p): return p.name == "Diner")[0].uv}
+		for k in goals:   # a spot off the roads, a landmark, a shop
+			tm._mouse = goals[k] * tm._ink.size
+			for i in 3:
+				await get_tree().process_frame
+			tm._click()
+			await get_tree().create_timer(0.6).timeout
+			await _snap("inn_map_%s.png" % k)
 		tm._drop_card()
 		await get_tree().create_timer(1.0).timeout
 		await _snap("mini_inn.png")
@@ -276,6 +276,13 @@ func _at_inn(car: VehicleBody3D) -> void:
 			car._set_view(s[2] == "town")
 			await get_tree().create_timer(2.0).timeout
 			await _snap("mini_%s.png" % s[2])
+			var rid: RID = (get_tree().root.find_children("*", "HudMinimap", true, false)[0] as HudMinimap)._vp.get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(rid, true)
+			var cost := Vector2.ZERO
+			for i in 40:
+				await get_tree().process_frame
+				cost += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid)) / 40.0
+			print("minimap at the %s: %.2f ms cpu, %.2f ms gpu" % [s[2], cost.x, cost.y])
 			print("route ", GameState.g.route, "  ", get_tree().root.find_children("*", "HudMinimap", true, false).map(func(m): return [m.visible, m.words.text, m.position, m.size]))
 		get_tree().quit()
 		return
