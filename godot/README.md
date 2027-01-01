@@ -491,7 +491,10 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Forgetting it fills the card (2026-12-25): the station, coach and map stand went in uncompressed, 960 MB instead of 240, and Main menu then New game on a
     16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps.
   - **No map over 4096 (2026-12-26):** the 32 clay maps baked at 8192 have `process/size_limit=4096` in their `.import`, as the shops' rooms had: 2 GB less of the
-    card, and of 96 views before and after only 8 lost more than 5% of their fine detail. Set it on a new 8192 map too; the picture itself stays full size.
+    card, and of 96 views before and after only 8 lost more than 5% of their fine detail. `vram.sh` sets it on every map it compresses; the picture itself stays full size.
+  - **Again (2026-12-31):** the cellar tunnel went in without `vram.sh`, and 17 older maps had no limit: 14.7 GB instead of 11.5. Back in the inn from the
+    menu with the town in, that was 20 fps instead of 132 (RTX 4080 SUPER, 2560x1440). The inn by itself (`--perf-spots`) showed nothing: measure with
+    `--inn --gfx 2 --qa-soak 1`.
 - **One copy of the game at a time on a 16 GB card (2026-12-25):** a copy needs about 11 GB of it, so with two open buffers fail (`VkResult error -2`), and Godot
   or AMD's driver then crashes, often with no message (exit 0xc0000409). Before debugging a windowed crash, look for a second copy.
 - **The curtain's process loads as little as it can (2026-12-25):** its train (`loading_train.gd`) reaches 219 scripts, and everything they `preload` goes on the
@@ -1534,7 +1537,7 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **The ride:** `s` is metres along. `_stroke` reads W and S (or the stick): each full stroke the other way adds `STROKE`, most on a steady beat. It never stops by itself (`CRAWL`), and brakes by itself at the ends. `auto` pumps for checks and pictures.
 - **Dark:** in the tunnel the keeper's camera has its own environment (`_breathe`), as in the mine. `Cellar.down` is true in the tunnel too, and follows where the keeper really is.
 - **Saved:** `g.tunnelOpen` (the icicles are down), `g.tunnelTrunk` (the photograph on the wall by the bed and the two ice lanterns before the porch), `g.cartTold`.
-- **Models:** `blender/build_clay_tunnel.py -- tunnel,falls,icefall,spring,cart`. **Sounds:** `TUNNEL` in `tools/pad_sounds/sounds.py`.
+- **Models:** `blender/build_clay_tunnel.py -- tunnel,falls,icefall,spring,cart`. Then `bash godot/tools/tripo/vram.sh`. **Sounds:** `TUNNEL` in `tools/pad_sounds/sounds.py`.
 - **Below the falls:** a pool, a small frozen river and a tarn (`blender/build_tunnel_river.py`, laid into the yard's own ground: build it again when the yard changes), with a spring over the lip (`Falls_spring`). The ice is `shaders/ice_falls.gdshader`. The woods round it are `forest.gd _grove`.
 - **Lanterns** hang from `CellarTunnel.chain`, never from nothing: the check looks for wood over every chain.
 - **Check:** `-- --inn --check --only tunnel` (the real yard, not the bare harness). **Pictures:** `-- --inn --tunnel-shots <dir>` (`QA_TUNNEL=arch,ride@12:-1,falls`).
