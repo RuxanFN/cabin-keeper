@@ -15,7 +15,7 @@ func _process(_dt: float) -> void:
 		if not is_instance_valid(a) or a.is_queued_for_deletion():
 			continue
 		var why := FpArm.wrong(a)
-		var at := String(a.get_parent().name) + "/" + a.name
+		var at: String = String(a.get_parent().name) + "/" + a.name
 		if why != "" and not _said.has(at):
 			_said[at] = true
 			CheckRun.fail("%s (%s, held: '%s')" % [why, a.get_path(), (get_parent() as Hands).held_key])
