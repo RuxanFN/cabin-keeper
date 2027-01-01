@@ -35,6 +35,22 @@ func _init() -> void:
 	accessibility_name = "Cabin Keeper"
 
 
+## The logo and the menu's words under it, at the left of a window of size `vp`. `col` holds the logo, `gap` and a box with the `words`.
+static func place(col: Control, logo: Control, gap: Control, words: Array, vp: Vector2) -> void:
+	var k := PixelUi.px()
+	var zoom := PixelUi.title_zoom()
+	var t := k * zoom   # screen pixels per art pixel
+	col.scale = Vector2(zoom, zoom)
+	logo.custom_minimum_size = SIZE * k
+	for b in words:
+		b.fit()
+	gap.custom_minimum_size.y = roundf(MenuWord.step(MenuWord.screen().y) / 2.0 - 5.0) * k
+	var spare := vp.y - col.get_combined_minimum_size().y * zoom
+	var at := Vector2(maxf(vp.x * 0.058, 24.0 * t), clampf(spare * 0.5, minf(46.0 * t, spare * 0.6), spare))   # 46: room for the chimney's smoke
+	col.position = (at / t).floor() * t
+	col.size = Vector2.ZERO   # shrink to what shows
+
+
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():
 		return

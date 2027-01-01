@@ -19,8 +19,9 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
-  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s, and the curtain holds it 2 s more (`curtain_show.gd LOGO_HOLD`). Then the splash's first frame
-  stays up and moves (`shaders/splash_idle.gdshader`: breathing, tail, blinks, snow, flames, all from noise, so nothing repeats) until everything behind it is ready (`_fill`, below), about 30 s from the start; then the film plays once, straight through, from that frame (`Boot.go`), and fades from between the letters into the live title, the camera flying in (`title.far`). In a
+  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s, and the curtain holds it 2 s more (`curtain_show.gd LOGO_HOLD`). Then the film plays
+  at once, straight through, while everything loads behind it, and comes out on a picture of the menu's own view, with the logo, falling snow and "Loading" (`menu_wait.gd`). The live title takes its place from the same spot when it is ready (`_fill`, below), about 33 s from the start.
+  **Nothing may make the splash wait** (Kevin, 2026-12-31: "Biscuit just blinks for 10 seconds straight"). After a change to the cabin or its yard, take the three pictures again: `tools/menu_picture.gd`. Without a curtain, in a
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
@@ -40,9 +41,9 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain the
     title is still built behind the Godot screen. Nothing is read before the curtain is up (or `FIRST`, 4 s): reading on every core at
     once starved its start, and the Godot screen stood 2 s longer.
-  - **The film starts only when nothing is left to wait for** (Kevin, 2026-12-31: the menu "stutters like crazy", the splash "a white thing"). `splash.gd _fill` puts the
-    drone's road and town in, builds the game's own after them, and draws each drone shot once (`TitleDrone.warm`), all behind the held first frame. At the menu that
-    froze it for up to a second at a time, for 12 s. It costs about 10 s more of splash. The film's own last two frames are a flat sheet of snow: `Boot.LAST` leaves them out.
+  - **The menu comes up only when nothing is left to load** (Kevin, 2026-12-31: it "stutters like crazy"). `splash.gd _fill` puts the
+    drone's road and town in, builds the game's own after them, and draws each drone shot once (`TitleDrone.warm`), all behind the picture. At the menu that
+    froze it for up to a second at a time, for 12 s. It costs about 10 s. The film's own last two frames are a flat sheet of snow: `Boot.LAST` leaves them out.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while
