@@ -177,7 +177,7 @@ func _label(i: int) -> String:
 		return ""
 	if not holding():
 		return "Take your pick in hand (scroll or Q)" if GameState.g.get("hasPick", false) else "%s. You need a pick from the rack up top" % GemData.TYPES[V.k].name
-	return "Hold E: swing at the glint (%s)" % String(GemData.TYPES[V.k].name).to_lower()
+	return "Hold E: mine (%s)" % String(GemData.TYPES[V.k].name).to_lower()
 
 
 ## One plain swing at something that is not a vein (ski_gear.gd); `then` runs as it lands.

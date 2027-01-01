@@ -96,7 +96,7 @@ func _prompt() -> String:
 		return ""
 	if seated:
 		return "E: stand up"
-	return "E: use the telescope"
+	return "E: look"
 
 
 func _use(p: Node3D) -> void:
@@ -107,7 +107,7 @@ func _use(p: Node3D) -> void:
 	seated = true
 	p.sit(inn.to_global(SEAT), PI, SEAT_EYE)
 	p.cam.rotation.x = 0.55
-	get_tree().call_group("hud", "note", "You stoop to the eyepiece. Sweep the sky with the mouse; hold a pattern in the middle. E or move to stand up.")
+	get_tree().call_group("hud", "note", "Center a pattern. E to stand.")
 
 
 func stand(p: Node3D) -> void:
@@ -246,7 +246,7 @@ func _process(dt: float) -> void:
 	if on and d == 0.0 and not _hint:
 		_hint = true
 		var h := NightClock.sky_hour()
-		get_tree().call_group("hud", "note", "The sky is too bright now. The stars will be back tonight." if h > 29.5 else ("Still too light for stars. Come back after dark." if h < 20.5 else "Nothing but cloud in the eyepiece tonight."))
+		get_tree().call_group("hud", "note", "Too bright. Try tonight." if h > 29.5 else ("Too light. Come back after dark." if h < 20.5 else "Too cloudy tonight."))
 	elif not on:
 		_hint = false
 
@@ -257,9 +257,9 @@ func find(C: Dictionary) -> void:
 	GameState.g["consts"] = l
 	GameState.save_game()
 	var n := found_count()
-	get_tree().call_group("hud", "note", "You found %s! (%d of %d) It is in your notebook, under Notes." % [C.name, n, CONSTS.size()])
+	get_tree().call_group("hud", "note", "Found %s! (%d of %d)" % [C.name, n, CONSTS.size()])
 	if n == CONSTS.size():
-		get_tree().create_timer(1.8).timeout.connect(func(): get_tree().call_group("hud", "note", "THE WHOLE SKY: every one of Ada's constellations"))
+		get_tree().create_timer(1.8).timeout.connect(func(): get_tree().call_group("hud", "note", "You found every constellation!"))
 
 
 func _exit_tree() -> void:

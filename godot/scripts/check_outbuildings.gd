@@ -100,7 +100,7 @@ func _run(gs: Guests) -> String:
 	# ---- the sauna: a log lights the stove (not without one), then a guest goes out for a steam
 	n["wood"] = 0
 	_player.global_position = _inn.to_global(Sauna.world(0.0, 2.1))
-	if not sau._prompt().begins_with("E: light the sauna stove"):
+	if not sau._prompt().begins_with("E: light"):
 		return "sauna prompt without a stove was '%s'" % sau._prompt()
 	sau.use()
 	if n.get("sauna", false):
@@ -178,7 +178,7 @@ func _run(gs: Guests) -> String:
 	NightSky.cloud_hold = 0.0
 	Engine.time_scale = 1.0
 	_player.global_position = _inn.to_global(Scope.AT + Vector3(0, 0, -1.4))
-	if not sco._prompt().begins_with("E: use the telescope"):
+	if not sco._prompt().begins_with("E: look"):
 		return "telescope prompt was '%s'" % sco._prompt()
 	sco._use(_player)
 	if not _player.seated or not sco.seated:

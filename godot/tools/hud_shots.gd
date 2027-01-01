@@ -72,7 +72,7 @@ func run() -> void:
 		GameState.n["body"] = 80.0
 		_hud.set_process(true)
 		_player.set_process(false)   # no usable under the crosshair to fight the prompt set here
-		_hud.show_prompt("E: feed the fire")
+		_hud.show_prompt("E: add log")
 		await _snap(at + "normal")
 		GameState.n["fire"] = 15.0
 		GameState.n["body"] = 20.0

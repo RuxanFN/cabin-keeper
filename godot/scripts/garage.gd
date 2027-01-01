@@ -53,13 +53,13 @@ func _init(model: Node3D = null) -> void:
 	u.pick_radius = 0.6
 	u.pick_height = 1.2
 	u.priority = 1   # over the wagon beside them
-	u.label = func(): return "" if working or GameState.ui_open or clerk == null else "E: talk to the mechanic"
+	u.label = func(): return "" if working or GameState.ui_open or clerk == null else "E: talk"
 	u.used.connect(func(_p): talk())
 	model.find_child("GarageMechanic", true, false).add_child(u)
 	var d := Usable.new()   # the door: aim at any panel, overhead too once it is up
 	d.position = _door * Vector3(1, 0, 1)
 	d.radius = 2.4
-	d.label = func(): return "" if working or _car_holds() else "E: shut the garage door" if is_up() else "E: open the garage door"
+	d.label = func(): return "" if working or _car_holds() else "E: close" if is_up() else "E: open"
 	d.used.connect(func(_p): swing())
 	for p in _panels:
 		d.boxes.append([p[0], _box(p[0])])

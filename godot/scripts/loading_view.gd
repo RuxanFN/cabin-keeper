@@ -9,19 +9,19 @@ const FOLLOW := 2.2           ## how quickly the engine closes on the real progr
 const TIP_SECS := 7.0
 const TIP_COLOR := Color("#F8E9CF")
 const TIPS := [
-	"Your notebook (J) keeps the night's jobs, recipes and notes.",
-	"Stir the soup in steady circles, then season it: salt first, herbs after.",
-	"Set the lantern down with G. E picks it up again.",
-	"E on a curtain draws it shut or opens it.",
-	"Old Halvard pays a quarter more for fish than the notebook does.",
-	"Porch visitors never come in. The polar bear would like a fish.",
-	"A resident with a \"!\" over their head has something to ask you.",
-	"Light the bonfire out back with a log to warm up in the yard.",
-	"Snow left on the porch tonight is still there tomorrow night.",
+	"J opens jobs, recipes and notes.",
+	"Stir in circles. Salt, then herbs.",
+	"G sets the lantern down.",
+	"E opens and shuts curtains.",
+	"Halvard pays 25% more in person.",
+	"The polar bear wants a fish.",
+	"A \"!\" means someone needs help.",
+	"Light the bonfire to warm up.",
+	"Porch snow stays until you shovel.",
 	"Wolves only call in the small hours.",
-	"Crouch, and the chickadees let you come closer.",
-	"B opens the shop and Decorate. The first look in each category is free.",
-	"Fresh from the sauna, the hole in the pond ice makes a bracing plunge.",
+	"Crouch to get close to chickadees.",
+	"B opens the shop and Decorate.",
+	"After the sauna, plunge in the pond.",
 	"Tap T to skip a tutorial step, hold it to skip them all.",
 ]
 

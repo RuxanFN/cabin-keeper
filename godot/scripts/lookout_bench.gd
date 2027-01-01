@@ -46,7 +46,7 @@ func _ready() -> void:
 		u.radius = 1.7
 		u.pick_height = 0.5
 		u.pick_radius = 0.6
-		u.label = func(): return "E: get up" if seated and _bench == i else ("" if seated else "E: sit on the bench")
+		u.label = func(): return "E: get up" if seated and _bench == i else ("" if seated else "E: sit down")
 		u.used.connect(func(p): _use(p, i))
 		add_child(u)
 		_uses.append(u)

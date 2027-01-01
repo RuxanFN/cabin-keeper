@@ -185,8 +185,8 @@ func _hands() -> Hands:
 
 func _stack_label() -> String:
 	if not have:
-		return "E: take a basket"
-	return "E: put the basket back" if taken.is_empty() else ""
+		return "E: take basket"
+	return "E: put back" if taken.is_empty() else ""
 
 
 func _use_stack() -> void:
@@ -261,8 +261,8 @@ func _label(kind: String) -> String:
 	if not have:
 		return "Take a basket first"
 	if _hands().held_key_now() != "shopbasket":
-		return "E: hold the basket"
-	return "E: put back the " + G.name if kind in taken else "E: take %s (%d coins)" % [G.name, G.price]
+		return "E: hold basket"
+	return "E: put back" if kind in taken else "E: take %s (%d coins)" % [G.name, G.price]
 
 
 func _use(kind: String) -> void:
@@ -342,7 +342,7 @@ func counter_prompt() -> String:
 		if till.state == "pay":
 			return "E: pay %d coins" % sum() if can_pay() else "%d coins, you have %d" % [sum(), int(GameState.g.coins)]
 		if till.state == "take":
-			return "E: take the bag"
+			return "E: take bag"
 	if busy or is_instance_valid(_packed):
 		return " "
 	if not have or taken.is_empty():
@@ -350,7 +350,7 @@ func counter_prompt() -> String:
 	if not missing().is_empty():
 		return "Still need " + _and(missing())
 	if can_pay() and _clerk() != null:
-		return "E: put the basket down"
+		return "E: put down"
 	return "E: pay %d coins" % sum() if can_pay() else "%d coins, you have %d" % [sum(), int(GameState.g.coins)]
 
 
@@ -646,7 +646,7 @@ static func unpack_label() -> String:
 	var bag: Array = GameState.g.get("bag", [])
 	if HandMove.running > 0 or bag.is_empty():
 		return ""
-	return "E: put away the " + GOODS[bag[-1]].name
+	return "E: put away"
 
 
 ## The next thing out of the bag and onto its shelf.

@@ -651,7 +651,7 @@ const QUESTS = {
 				"t": "A Full Room",
 				"ev": "bowl",
 				"n": 4,
-				"goal": "Serve 4 bowls of supper, so Bram can hear the room happy.",
+				"goal": "Serve 4 bowls so Bram hears a happy room.",
 				"intro": [
 					"(excited) I am writing a waltz about this inn. The tune is easy. The feeling is the hard part.",
 					"(curious) A waltz needs a room full of fed, happy people. Spoons on bowls. That little clink.",
@@ -683,7 +683,7 @@ const QUESTS = {
 				"t": "The Woodpile Beat",
 				"ev": "chop",
 				"n": 3,
-				"goal": "Split 3 logs at the chopping block. Bram wants the rhythm of the axe.",
+				"goal": "Split 3 logs. Bram wants the axe's rhythm.",
 				"intro": [
 					"(curious) The middle of the waltz is missing something. A beat. A thud.",
 					"(excited) Your axe! The chopping block! Thock... thock... Split me three logs and I'll write it down.",
@@ -716,7 +716,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "stew",
-				"goal": "Serve Bram a bowl of stew while he plays the ending.",
+				"goal": "Serve Bram stew while he plays the ending.",
 				"intro": [
 					"(content) The last verse is about the end of a long cold night. Somebody brings you stew. You stop shivering.",
 					"(shy) I can't write it unless it happens. Would you?",
@@ -818,7 +818,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "soup",
-				"goal": "Serve Dr. Brandt a bowl of soup, and let her rest.",
+				"goal": "Serve Dr. Brandt soup and let her rest.",
 				"intro": [
 					"(sleepy) Twenty-two house calls this month. I am so tired I diagnosed my own boots.",
 					"(shy) Could I just have a bowl of soup and not be a doctor for an hour?",
@@ -856,7 +856,7 @@ const QUESTS = {
 				"ev": "bowl",
 				"n": 1,
 				"tier": "perfect",
-				"goal": "Serve anyone a perfect bowl: hot, stirred right, every ingredient.",
+				"goal": "Serve one perfect bowl to anyone.",
 				"intro": [
 					"(grumpy) I have been watching your pot. You stir like a man rowing a boat.",
 					"(curious) But. There is something there. One perfect bowl. To anyone. Show me.",
@@ -1059,7 +1059,7 @@ const QUESTS = {
 				"t": "Juniper's Friends",
 				"ev": "porch",
 				"n": 1,
-				"goal": "Feed a visitor who waits at the porch steps.",
+				"goal": "Feed a visitor waiting at the porch steps.",
 				"intro": [
 					"(curious) Juniper's been barking at tracks by your porch. Big ones. Bear, maybe. Reindeer.",
 					"(happy) They're hungry, not dangerous. If one comes by, feed it. It keeps them off the road.",
@@ -1090,7 +1090,7 @@ const QUESTS = {
 				"t": "The Woodpile Check",
 				"ev": "chop",
 				"n": 4,
-				"goal": "Split 4 logs. Ike wants the woodpile ready for the cold snap.",
+				"goal": "Split 4 logs for the cold snap.",
 				"intro": [
 					"(cold) The wind's swung north. In a few nights it gets bitter.",
 					"(curious) Four logs split, and I'll sleep easy. Ranger's orders. Well. Ranger's request.",
@@ -1224,7 +1224,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "porridge",
-				"goal": "Serve Tilly a bowl of porridge before the big race.",
+				"goal": "Serve Tilly porridge before the big race.",
 				"intro": [
 					"(excited) The big race is tomorrow! The real one! With four people!",
 					"(curious) Racers need porridge. That's science. Will you make me some?",
@@ -1260,7 +1260,7 @@ const QUESTS = {
 				"t": "Quick Bowls",
 				"ev": "bowl",
 				"n": 3,
-				"goal": "Serve 3 bowls. Nell knows how a hungry room feels.",
+				"goal": "Serve 3 bowls. Nell knows hungry rooms.",
 				"intro": [
 					"(sleepy) Three babies this week. I've learnt something: a fed room is a calm room.",
 					"(curious) Get three bowls out to people. Watch how the whole place settles.",
@@ -1324,7 +1324,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "soup",
-				"goal": "Serve Nell a bowl of soup and let her sleep by the fire.",
+				"goal": "Serve Nell soup and let her sleep.",
 				"intro": [
 					"(sleepy) I haven't slept in a bed in four nights. I'm not even sure I remember how.",
 					"(shy) A bowl of soup, and then I'd like to rest my eyes. Properly this time.",
@@ -1393,7 +1393,7 @@ const QUESTS = {
 				"t": "A Proper Path",
 				"ev": "clear",
 				"n": 1,
-				"goal": "Shovel the porch and path all clear, like a real plow man.",
+				"goal": "Shovel the porch and path clear.",
 				"intro": [
 					"(curious) You shovel? Show Grigor. Forty winters, Grigor knows a good path.",
 					"(grumpy) Porch and path. All of it. Clean to the gravel.",
@@ -1426,7 +1426,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "stew",
-				"goal": "Serve Grigor a bowl of stew for his last winter on the plow.",
+				"goal": "Serve Grigor stew for his last winter.",
 				"intro": [
 					"(sad) This is Grigor's last winter on the plow. Forty-one. My knees say enough.",
 					"(shy) Every winter I think: one day, I will stop at that cabin and eat stew properly. Not standing.",
@@ -1462,7 +1462,7 @@ const QUESTS = {
 				"t": "Pond Samples",
 				"ev": "fish",
 				"n": 2,
-				"goal": "Catch 2 fish in the pond. Elspeth is curious what lives in the ice.",
+				"goal": "Catch 2 pond fish for Elspeth.",
 				"intro": [
 					"(curious) Your pond froze in a very peculiar pattern. Something is moving the water under the ice.",
 					"(excited) Fish, I suspect. Catch me two and I'll know whether I'm right.",
@@ -1493,7 +1493,7 @@ const QUESTS = {
 				"t": "Reading the Ridge",
 				"ev": "wipe",
 				"n": 2,
-				"goal": "Wipe 2 frosted windows clear so Elspeth can sketch the ridge.",
+				"goal": "Wipe 2 windows so Elspeth can sketch.",
 				"intro": [
 					"(curious) The ridge from your window shows three distinct strata. Or it would, if I could see through the frost.",
 					"(grumpy) Two clear windows, please. Geology waits for no one. Except snow.",
@@ -1562,7 +1562,7 @@ const QUESTS = {
 				"t": "Stock Check",
 				"ev": "crate",
 				"n": 1,
-				"goal": "Unpack a supply crate. Quill wants to see what you sell.",
+				"goal": "Unpack a crate. Quill wants to look.",
 				"intro": [
 					"(curious) Professional curiosity. What does an inn keep in its pantry? Open a crate for me.",
 					"(excited) I may have a buyer for your extra turnips. Don't ask who.",
@@ -1593,7 +1593,7 @@ const QUESTS = {
 				"t": "A Fair Trade",
 				"ev": "fish",
 				"n": 3,
-				"goal": "Catch 3 fish. Quill has a buyer in the valley.",
+				"goal": "Catch 3 fish for Quill's buyer.",
 				"intro": [
 					"(excited) Mountain trout fetch a pretty price in the valley. Three of them, and I'll split the profit.",
 					"(curious) You catch, I sell. Classic partnership.",
@@ -1626,7 +1626,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "soup",
-				"goal": "Serve Quill a bowl of soup. On the house.",
+				"goal": "Serve Quill a bowl of soup, free.",
 				"intro": [
 					"(shy) I've been selling things since I was nine. I don't think anybody's ever given me anything.",
 					"(sad) Silly to say. Forget I said it.",
@@ -1662,7 +1662,7 @@ const QUESTS = {
 				"t": "Racing Fuel",
 				"ev": "bowl",
 				"n": 2,
-				"goal": "Serve 2 bowls. The twins are carbo-loading before the rematch.",
+				"goal": "Serve 2 bowls to fuel the twins' rematch.",
 				"intro": [
 					"(excited) Rematch tomorrow. Saga cheated. Saga says I cheated. We both need fuel.",
 					"(curious) Two bowls, to anyone. We'll be watching to see who gets theirs first.",
@@ -1693,7 +1693,7 @@ const QUESTS = {
 				"t": "Warm Hands",
 				"ev": "cocoa",
 				"n": 2,
-				"goal": "Bring 2 mugs of cocoa. Cold hands lose races.",
+				"goal": "Bring 2 mugs of cocoa for cold hands.",
 				"intro": [
 					"(cold) Cold hands lose races. Saga's hands are like ice.",
 					"(curious) Two cocoas, and our hands will be ready.",
@@ -1726,7 +1726,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "chowder",
-				"goal": "Serve Sven a bowl of chowder after the rematch.",
+				"goal": "Serve Sven chowder after the rematch.",
 				"intro": [
 					"(shy) We raced. We tied. Down to the hundredth.",
 					"(content) We've decided whoever gets the better bowl tonight wins. I'd like chowder.",
@@ -1764,7 +1764,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "porridge",
-				"goal": "Serve Marit a bowl of porridge, the way Ada made it.",
+				"goal": "Serve Marit porridge, the way Ada made it.",
 				"intro": [
 					"(content) Ada made porridge every morning for sixty years. She burnt it every single time.",
 					"(shy) Would you make me a bowl? You needn't burn it. Though I wouldn't mind.",
@@ -1826,7 +1826,7 @@ const QUESTS = {
 				"t": "The Cabin Chooses",
 				"ev": "pet",
 				"n": 3,
-				"goal": "Pet the cat 3 times while Marit tells you about Ada.",
+				"goal": "Pet the cat 3 times with Marit.",
 				"intro": [
 					"(curious) Ada always said this cabin chooses its keepers. And its cats.",
 					"(content) Sit with the cat a moment. Let her tell you if Ada was right.",
@@ -1862,7 +1862,7 @@ const QUESTS = {
 				"t": "A Clear Light",
 				"ev": "clear",
 				"n": 1,
-				"goal": "Shovel the porch and path all clear, so the porch light reaches the road.",
+				"goal": "Shovel porch and path so the lamp shows.",
 				"intro": [
 					"(shy) Your porch lamp reaches the road. Unless there's snow on the path. Then it just lights snow.",
 					"(curious) Clear it, and travellers will see your door from the switchback.",
@@ -1893,7 +1893,7 @@ const QUESTS = {
 				"t": "Lamp Oil",
 				"ev": "crate",
 				"n": 1,
-				"goal": "Unpack a supply crate. There's oil for Oren's lamps in it.",
+				"goal": "Unpack a crate. Oren's lamp oil is inside.",
 				"intro": [
 					"(cold) My oil cart is stuck at the bottom. I asked the mail fellow to bring a tin up with your supplies.",
 					"(shy) If you open the next crate, it should be in there.",
@@ -1926,7 +1926,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "stew",
-				"goal": "Serve Oren a bowl of stew after the last lamp.",
+				"goal": "Serve Oren stew after the last lamp.",
 				"intro": [
 					"(sleepy) Thirty years I've lit the pass. Tonight they're putting electric ones in.",
 					"(sad) I don't know what I'll do now. Eat, I suppose. Stew?",

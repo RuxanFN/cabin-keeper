@@ -96,6 +96,7 @@ var _jolt_v := Vector3.ZERO
 var _mirror_view: Node3D         ## MirrorView: on the glass, local +Z toward the driver
 var _mirror_vp: SubViewport
 var _mirror_cam: Camera3D
+var _mirror_glass: MeshInstance3D   ## the picture on the glass, only while you look from the seat: before its first one it is leftover video memory, which glared like a lamp
 var _sun: DirectionalLight3D
 var _mirror_sun: DirectionalLight3D   ## the sun's twin that only the mirror sees: its shadows were 1,000 draw calls for a picture 80 pixels tall
 var _mirror_t := 0.0             ## s to the mirror's next picture
@@ -206,7 +207,9 @@ func _mirror() -> void:
 	mi.layers = MIRROR_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(0, 0, 0.0004)
+	mi.visible = false
 	_mirror_view.add_child(mi)
+	_mirror_glass = mi
 
 
 ## The world's sky and tone without its costly effects: bounce light, haze and reflections were worked out a second time for a strip of glass.
@@ -225,6 +228,7 @@ static func mirror_env(world: Environment) -> Environment:
 func _aim_mirror(dt: float) -> void:
 	if not cam.current:
 		_mirror_t = 0.0
+		_mirror_glass.visible = false
 		return
 	_mirror_t -= dt
 	if _mirror_t > 0.0 or not Paced.spare:   # a second look at the world: on a frame with time for it
@@ -249,6 +253,7 @@ func _aim_mirror(dt: float) -> void:
 	_mirror_sun.light_cull_mask = _sun.light_cull_mask
 	_mirror_sun.visible = _sun.visible
 	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_mirror_glass.visible = true
 	# from the car's interpolated transform, like the driver's head: the raw physics one put the mirror camera a tick
 	# off from the drawn car every frame, so the picture flickered
 	var xf := car.get_global_transform_interpolated()

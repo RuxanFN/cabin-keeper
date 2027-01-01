@@ -87,7 +87,7 @@ func run(host: Node, player: Node3D) -> String:
 	player.global_position = f.to_global(Vector3(rec[0], 0.1, rec[1]))
 	var picked := false
 	for u in get_tree().get_nodes_in_group("interactables"):
-		if f.is_ancestor_of(u) and u.prompt_for(player) == "E: pick up the log":
+		if f.is_ancestor_of(u) and u.prompt_for(player) == "E: take log":
 			u.interact(player)
 			picked = true
 			break

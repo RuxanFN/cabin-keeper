@@ -171,7 +171,7 @@ func _mouse_label(what: String) -> String:
 	var toy := _toy()
 	if toy == null or not toy.cat.is_visible_in_tree() or toy.cat.carried:
 		return what
-	return "E: toss the knitted mouse for " + toy.cat.cat_name() if toy.st == "home" else ""
+	return "E: throw" if toy.st == "home" else ""
 
 
 func _toss_mouse() -> void:
@@ -294,7 +294,7 @@ func build_note() -> void:
 	var tm := _round(_note, tip, wax, Vector3(0, h1 - 0.014, t / 2.0 + 0.004))
 	tm.rotation.z = PI
 	tm.scale.z = 0.3
-	_note.add_child(_usable(Vector3(0, 0.1, 0.1), 1.8, func(): return "E: read Ada's note", read_note))
+	_note.add_child(_usable(Vector3(0, 0.1, 0.1), 1.8, func(): return "E: read", read_note))
 
 
 ## Ada's letter for the night: 1.0 `ADA_NOTES[night - 1]`, the last one on the solstice, and past it a few of the later ones in turn.

@@ -212,7 +212,7 @@ func _mailbox() -> void:
 	u.radius = 1.8
 	u.pick_height = 0.25
 	u.pick_radius = 0.35
-	u.label = func(): return "E: check the mail" if has_mail() else "E: look in the mailbox"
+	u.label = func(): return "E: take mail" if has_mail() else "E: open"
 	u.used.connect(func(_p): read_mail())
 	mailbox.add_child(u)
 
@@ -346,14 +346,14 @@ func take_mail() -> Array:
 			return [m.from, [m.text], 4, ""]
 		"stock":
 			Pantry.add(2)
-			return [m.from, [m.text], 0, "A parcel came with it: two more baskets for the pantry."]
+			return [m.from, [m.text], 0, "Two more pantry baskets came with it."]
 	GameState.g.postcards.append({"from": m.from, "night": int(GameState.g.night)})
-	return [m.from, [m.text], 0, "A postcard came with it. You tuck it into your notebook."]
+	return [m.from, [m.text], 0, "A postcard too. You tuck it in your notebook."]
 
 
 func read_mail() -> void:
 	if not has_mail():
-		get_tree().call_group("hud", "note", "Nothing in the mailbox tonight. Hob's sled tracks run on past it.")
+		get_tree().call_group("hud", "note", "No mail tonight.")
 		return
 	var l := take_mail()
 	Sfx.play("pick_paper")
@@ -366,7 +366,7 @@ func read_mail() -> void:
 		GameState.g["coins"] = int(GameState.g.coins) + int(l[2])
 		GameState.g["earned"] = int(GameState.g.get("earned", 0)) + int(l[2])
 		get_tree().call_group("hud", "coin_fly", int(l[2]))
-		get_tree().call_group("hud", "note", "A few coins were folded in with the letter. (+%d)" % int(l[2]))
+		get_tree().call_group("hud", "note", "A few coins came with the letter. (+%d)" % int(l[2]))
 	if l[3] != "":
 		get_tree().call_group("hud", "note", l[3])
 	if has_mail():

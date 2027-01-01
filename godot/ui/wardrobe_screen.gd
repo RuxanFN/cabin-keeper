@@ -44,7 +44,7 @@ func _ready() -> void:
 	var col := PixelUi.fit(VBoxContainer.new(), Vector2(196, 0), 3) as VBoxContainer
 	sides.add_child(col)
 	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
-	var l := PixelUi.label("Pay once, wear it whenever." if shop else "New clothes are sold in town.", "PxBody")
+	var l := PixelUi.label("Pay once, keep it." if shop else "Buy clothes in town.", "PxBody")
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purse.add_child(l)
 	if shop:

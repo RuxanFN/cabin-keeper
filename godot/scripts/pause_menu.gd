@@ -16,7 +16,7 @@ var sliders: Dictionary:
 var _song: SongSign   ## what is playing, at the top right of the first page
 var _main: Control
 var _settings: Control
-var _quit: Control   ## "Are you sure you want to quit?"
+var _quit: Control   ## "Quit the game?"
 var _kick: Label
 var _skip_tip: KbdLine   ## only while the first night's list is up
 var _resume: MenuBtn
@@ -67,7 +67,7 @@ func _ready() -> void:
 	_settings_btn.pressed.connect(func(): show_tab("audio"))
 	_quit = _view("")
 	var ask := _column(_quit)
-	ask.add_child(PixelUi.label("Are you sure you want to quit?", "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
+	ask.add_child(PixelUi.label("Quit the game?", "PxBody", HORIZONTAL_ALIGNMENT_CENTER))
 	ask.add_child(PixelUi.gap(4))
 	_quit_btn = _btn(ask, MenuBtn.quiet("Quit"))
 	_quit_btn.pressed.connect(func():

@@ -121,11 +121,11 @@ func start(back := randf() < 0.5) -> void:
 	_glow = StoryNights.spark()
 	add_child(_glow)
 	_lamp = StoryNights.lamp(self, func(): return out(), func():
-		StoryNights.inst.light_lamp(_lamp, func(): return out(), "Ada's lantern. Follow the footprints, and listen for a voice."))
+		StoryNights.inst.light_lamp(_lamp, func(): return out(), "Ada's lantern. Follow footprints and listen for a voice."))
 	_lamp.visible = not GameState.n.get("lantern", false)
 	_call_in = 2.0
 	_print_in = 0.0
-	mgr.toast("Somebody is lost in the storm %s! Take Ada's lantern, by the door, and bring them in before they freeze." % ("behind the cabin" if back else "out past the gate"))
+	mgr.toast("Lost in the storm %s! Take Ada's lantern, fetch them." % ("behind the cabin" if back else "out past the gate"))
 
 
 func _ground(p: Vector3) -> float:
@@ -139,11 +139,11 @@ func _search(dt: float) -> void:
 		return
 	var was := left
 	left -= dt
-	for m in [[60.0, "The light in the storm is getting weaker."], [25.0, "The light in the storm has almost gone out. Hurry!"]]:
+	for m in [[60.0, "The light in the storm is getting weaker."], [25.0, "The storm light is nearly out. Hurry!"]]:
 		if was > m[0] and left <= m[0]:
 			mgr.toast(m[1])
 	if left <= 0.0:
-		_give_up("The light in the storm has gone out. The mountain patrol found %s in time and took them down to the valley." % who.data.name)
+		_give_up("The light's gone. Mountain patrol got %s down safely." % who.data.name)
 		return
 	_print_in -= dt
 	if _print_in <= 0.0 and StoryNights.inst:   # the storm fills them in
@@ -175,7 +175,7 @@ func found() -> void:
 		{"you": "I've got you. The inn is close."},
 		"I could see your windows. Then the snow came down, and I couldn't see my own hands.",
 		"Go slowly. I'll stay right behind you."],
-		func(): mgr.toast("Walk %s home. Stay close: they can only see as far as your lantern." % who.data.name))
+		func(): mgr.toast("Walk %s home. Stay close, in lantern light." % who.data.name))
 
 
 func _walk(dt: float) -> void:
@@ -202,7 +202,7 @@ func _walk(dt: float) -> void:
 	who.next_knock = 12.0
 	who.state = "knocking"
 	who.needs.cold = {"t": 90.0, "max": 90.0, "done": false, "failed": false}
-	mgr.toast("You made it. Let %s in and get them warm." % who.data.name)
+	mgr.toast("You made it. Get %s in and warm." % who.data.name)
 	_done()
 	if GameState.n.get("doorOpen", false):
 		mgr.let_in()

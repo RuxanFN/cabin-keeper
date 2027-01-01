@@ -34,12 +34,12 @@ const PERCH_TURN := -.35
 const PERCH_SCALE := .76
 const HOLD := .75      ## ... then the bar fills and she is lifted
 const PAT := {"stand": Vector3(0.02, 0.36, 0), "sit": Vector3(0.07, 0.44, 0), "loaf": Vector3(0.0, 0.27, 0), "sleep": Vector3(0.0, 0.24, 0), "crouch": Vector3(0.0, 0.29, 0)}   ## where the hand pats her
-const PET_LINES := [" purrs like a tiny engine.", " leans into your hand.", " does a slow blink at you.", " stretches one paw toward the fire."]
+const PET_LINES := [" purrs.", " leans into your hand.", " slow blinks.", " stretches a paw."]
 
 const BOND := [.3, .55, .8]    ## g.trust at which she warms to you, is a friend, is family (bond() counts them)
-const BOND_LINES := [" has stopped keeping her distance. She is getting used to you.",
-	" follows you with her eyes, then slowly blinks. You are friends now.",
-	" bumps her head against your shin and stays there. As far as she is concerned, you are family."]
+const BOND_LINES := [" is getting used to you.",
+	" is your friend now.",
+	" thinks you're family."]
 const FOND := .5               ## opinion(): at or over this a guest is a favourite ...
 const DOUBT := -.25            ## ... at or under this she keeps her distance
 const TRAIT_PULL := {"shy": .35, "sleepy": .3, "cheerful": .2, "curious": .1, "romantic": .1, "chatty": -.1, "grumpy": -.35}
@@ -552,7 +552,7 @@ func admire_porch() -> void:
 	if carried or not is_visible_in_tree():
 		return
 	go_to("mat")
-	toast(cat_name() + " pads to the door to admire the clean porch.")
+	toast(cat_name() + " admires the clean porch.")
 
 
 func follow() -> void:
@@ -691,12 +691,12 @@ func hide_from_storm() -> void:
 		var p = spot_near(pl.x, pl.z, [.55, .7, .85])
 		if p != null:
 			go_to_point(p, {"pose": "loaf", "face_at": pl, "timer": 25.0}, 1.8)
-			hint("storm", cat_name() + " presses up against your boots until the wind drops.")
+			hint("storm", cat_name() + " hides at your boots from the wind.")
 			return
 	var c = nook()
 	if c != null:
 		go_to_point(c, {"pose": "loaf", "face_at": HUB, "timer": 25.0}, 1.9)
-		hint("storm", cat_name() + " bolts for a corner. She does not like this wind.")
+		hint("storm", cat_name() + " hates this wind.")
 
 
 ## The open patch of floor, well away from the door, with the most furniture and wall close round it.
@@ -755,7 +755,7 @@ func chase(by_you := false) -> void:
 		if carried or any_knocking() or not hop.is_empty() or not can_process():
 			return
 		if energy < .15 or (pose == "sleep" and energy < .35):
-			toast(cat_name() + " opens one eye at the mouse, and closes it again. Too sleepy.")
+			toast(cat_name() + " is too sleepy to play.")
 			return
 		play = 2 + _rng.randi() % 2
 	if play == 0:
@@ -1003,7 +1003,7 @@ func pet() -> String:
 	var r := petted()
 	PatHand.pat(_player(), HandMove.world(func(): return global_transform.translated_local(PAT[pose if pose in PAT else "stand"])))
 	if r == "huff":
-		toast(cat_name() + " flicks her tail and hops away. Enough pets for now.")
+		toast(cat_name() + " has had enough pets.")
 		return r
 	for gu in guests():
 		if gu.state in ["sitting", "fed"] and gpos(gu).distance_to(position) < 2.4:
@@ -1035,11 +1035,11 @@ func arrive() -> void:
 			d.guest.pet_near = true   # a cat lover notices who she picked
 			warm_to(d.guest, .1)
 			if opinion(d.guest.data) >= FOND:
-				hint("fond", cat_name() + " settles beside " + d.guest.data.name + ". Ada wrote that she is never wrong about people.")
+				hint("fond", cat_name() + " likes " + d.guest.data.name + ".")
 		if d.has("eye") and is_instance_valid(d.eye):
 			look_to = d.eye
 			look_t = 12.0
-			hint("doubt", cat_name() + " watches " + d.eye.data.name + " from across the room. She is not sure about them. Carry her over and she may change her mind.")
+			hint("doubt", cat_name() + " watches " + d.eye.data.name + ". Carry her over to them.")
 		if d.get("lap", false):
 			var pl := _player()
 			if pl == null or not pl.seated:
@@ -1049,12 +1049,11 @@ func arrive() -> void:
 				social = 0.0
 				mood = "happy"
 				mood_t = 6.0
-				toast(cat_name() + " climbs into your lap and settles in.")
 		if d.get("fetch", false):
 			var ahead := position + Vector3(cos(face), 0, -sin(face)) * .3
 			toy.drop(ahead if is_free(ahead.x, ahead.z, .05) else position)
 			meow("mrrp")
-			hint("fetch", cat_name() + " drops the mouse at your feet and looks up at you. Again?")
+			hint("fetch", cat_name() + " wants another throw.")
 		if d.get("lick", false):
 			do_act("lick", 4.0)
 			look_to = d.face_at + Vector3(0, .12, 0)
@@ -1063,7 +1062,6 @@ func arrive() -> void:
 			do_act("stalk", 1.6)
 			if d.get("melted", false):
 				get_tree().create_timer(2.4).timeout.connect(meow.bind("mrrp"))
-				toast(cat_name() + " pounces on the snowball. It is only a puddle. She looks at you.")
 		elif d.has("after"):
 			mood = "happy"
 			mood_t = 3.0
@@ -1231,7 +1229,7 @@ func brain(dt: float, t: float) -> void:
 		look_to = "player"
 		look_t = 5.0
 		meow("long")
-		toast(cat_name() + " has smelled the fish. She would like it known that she is starving.")
+		toast(cat_name() + " smells fish. She's hungry.")
 	if not busy():
 		timer -= dt
 		if timer <= 0.0:
@@ -1398,7 +1396,7 @@ func helper(here: bool, time: float) -> void:
 			look_to = DOOR_LOOK
 			look_t = 12.0
 			if here:
-				hint("door", cat_name() + " trots to the door and stares at it. Someone must be coming.")
+				hint("door", cat_name() + " hears someone coming.")
 			return
 	# someone she liked is back
 	if not following and not any_knocking() and pose != "sleep":
@@ -1411,7 +1409,7 @@ func helper(here: bool, time: float) -> void:
 					go_to_point(p, {"pose": "sit", "face_at": gp, "timer": 16.0, "guest": x}, 1.1)
 					mood = "happy"
 					mood_t = 8.0
-					toast(cat_name() + " remembers " + x.data.name + " and trots straight over.")
+					toast(cat_name() + " remembers " + x.data.name + ".")
 					return
 	# a guest is freezing: curl up beside them
 	if not following and not any_knocking():
@@ -1424,7 +1422,7 @@ func helper(here: bool, time: float) -> void:
 					if pose == "sleep":
 						pose = "sit"
 					go_to_point(p, {"pose": "loaf", "face_at": gp, "timer": 45.0, "guest": x}, 1.1)
-					hint("cold", cat_name() + " curls up against " + x.data.name + " to warm them. They still need a quilt from the chest by the door.")
+					hint("cold", cat_name() + " curls up against " + x.data.name + " to warm them. Bring a quilt.")
 				return
 	var fire := float(n.get("fire", 70.0))
 	if fire < 18.0 and fire > 0.0 and not fire_warned:   # the fire is dying
@@ -1432,7 +1430,7 @@ func helper(here: bool, time: float) -> void:
 		go_spot.call("rug", 1.1)
 		get_tree().create_timer(2.5).timeout.connect(meow.bind("long"))
 		if here:
-			hint("fire", cat_name() + " meows at the fire. It is getting low.")
+			hint("fire", cat_name() + " says the fire is low.")
 		return
 	if fire > 35.0:
 		fire_warned = false
@@ -1440,7 +1438,7 @@ func helper(here: bool, time: float) -> void:
 	if pot == "ready" and not n.get("bowl", false) and seated_guests().any(func(x): return x.pending().has("food")) and not pot_warned:
 		pot_warned = true
 		go_spot.call("pot", 1.1)
-		hint("pot", cat_name() + " sits by the pot and meows. Somebody is hungry, and the food is ready.")
+		hint("pot", cat_name() + " says the food is ready.")
 		return
 	if pot != "ready":
 		pot_warned = false
@@ -1526,7 +1524,7 @@ func pick_up() -> void:
 	_hold = -1.0
 	_bar.visible = false
 	get_tree().create_timer(.25).timeout.connect(meow.bind("mrrp"))
-	toast("You scoop up " + cat_name() + ". She tolerates it. E or click on a guest to introduce her, beside the car to take her for a ride, or anywhere else to set her down. G puts her on your shoulder.")
+	toast("E: set down or introduce. G: shoulder.")
 
 
 ## Your hands are your own again. On your shoulder they already were.
@@ -1545,7 +1543,7 @@ func perch() -> void:
 	_nuzzle = 5.0
 	look_to = null
 	meow("mrrp")
-	toast(cat_name() + " climbs onto your shoulder. G to let her down.")
+	toast(cat_name() + " on your shoulder. G: down.")
 
 
 func put_down(near = null) -> void:
@@ -1619,8 +1617,8 @@ func use_arms() -> void:
 			best.need_done("cat")
 		for i in 4:
 			hearts(position + Vector3((_rng.randf() - .5) * .3, .4, (_rng.randf() - .5) * .3))
-		toast(cat_name() + (" sniffs " + best.data.name + "'s mitten for a long moment, then sits down beside them. She has changed her mind." if doubt \
-			else " settles beside " + best.data.name + " and lets them stroke her."))
+		toast(cat_name() + (" sniffs " + best.data.name + ". She's changed her mind." if doubt \
+			else " settles beside " + best.data.name + "."))
 	else:
 		put_down()
 

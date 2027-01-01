@@ -426,7 +426,7 @@ func _sign() -> void:
 	up.position = Vector3(0, 1.2, 0)
 	up.radius = 2.2
 	up.pick_radius = 0.6
-	up.label = func(): return "" if riding else "E: ride the sled run"
+	up.label = func(): return "" if riding else "E: ride"
 	up.used.connect(func(p: Node3D): _hud.blink(again.bind(p)))
 	o.add_child(up)
 
@@ -462,7 +462,7 @@ func _liven(dt: float) -> void:
 func _label() -> String:
 	if riding:
 		return ""   # the sled's own HUD shows the keys
-	return "E: sit on the sled" if s < LEAD + 1.0 else "E: back to the top"
+	return "E: sit down" if s < LEAD + 1.0 else "E: to the top"
 
 
 func _on_use(p: Node3D) -> void:
@@ -751,7 +751,7 @@ func _finish() -> void:
 	GameState.save_game()
 	_hud.finish()
 	if g.sledRuns == 1:
-		get_tree().call_group("hud", "note", "First time down the sled run: %.1f seconds. Ride the blue ice and ring the bells over it." % time)
+		get_tree().call_group("hud", "note", "First run: %.1f s. Ride ice, ring bells." % time)
 
 
 func _place(dt: float) -> void:

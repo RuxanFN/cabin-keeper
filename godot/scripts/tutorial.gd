@@ -265,7 +265,7 @@ func _build_note() -> void:
 	note_use.position = Vector3(-.75, 1.55, -2.4)
 	note_use.radius = 2.4
 	note_use.pick_radius = 0.7
-	note_use.label = func(): return "E: read Ada's note" if _t >= reading_until else ""
+	note_use.label = func(): return "E: read" if _t >= reading_until else ""
 	note_use.used.connect(_read_note)
 	inn.add_child(note_use)
 

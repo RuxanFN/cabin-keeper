@@ -150,18 +150,18 @@ func _reach() -> String:
 	var low := Vector3(2.35, 0.55, 3.08)   # the door, clear of its sign
 	for side in [["indoors", 1.5], ["the porch", 4.7]]:
 		got = _looking(Vector3(2.0, 0.1, side[1]), low)
-		if got != "E: open the door":
+		if got != "E: open":
 			return "reach: the shut door offers '%s' from %s" % [got, side[0]]
 	var board := _inn.to_local(_nf._sign.global_position) + Vector3.DOWN * 0.145
 	got = _looking(Vector3(2.0, 0.1, 4.7), board)
-	if got != "E: flip the sign to Open":
+	if got != "E: open the inn":
 		return "reach: the sign on the shut door offers '%s'" % got
 	fire.set_door(true)
 	fire._door_swing.hinge.rotation.y = DoorSwing.OPEN
 	await get_tree().physics_frame
 	board = _inn.to_local(_nf._sign.global_position) + Vector3.DOWN * 0.145
 	for from in [Vector3(2.0, 0.1, 4.2), Vector3(2.2, 0.1, 3.4)]:   # the porch, the doorway
-		for at in [[board, "E: flip the sign to Open"], [board + Vector3.DOWN * 0.5, "E: close the door"], [board + Vector3.UP * 0.6, "E: close the door"], [low, "E: close the door"]]:
+		for at in [[board, "E: open the inn"], [board + Vector3.DOWN * 0.5, "E: close"], [board + Vector3.UP * 0.6, "E: close"], [low, "E: close"]]:
 			got = _looking(from, at[0])
 			if got != at[1]:
 				return "reach: from %s the open door offers '%s' at %s, not '%s'" % [from, got, at[0], at[1]]
@@ -189,7 +189,7 @@ func _nights(host: Node) -> String:
 	if why != "":
 		return why
 	var n := GameState.n
-	if _nf.can_sleep() or _nf._bed_label() == "E: sleep until morning":
+	if _nf.can_sleep() or _nf._bed_label() == "E: sleep":
 		return "night 3: the bed should say not yet while guests are waiting and it is early"
 	why = await _reach()
 	if why != "":

@@ -372,7 +372,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	rk.rotation.y = -PI / 2.0 + 0.2
 	add_child(rk)
 	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)
-	u.label = func(): return "" if GameState.g.get("hasRod") or CarTrunk.away("rod") else "E: take the fishing rod"
+	u.label = func(): return "" if GameState.g.get("hasRod") or CarTrunk.away("rod") else "E: take rod"
 	u.used.connect(func(_p):
 		if GameState.g.get("hasRod") or CarTrunk.away("rod"):
 			return
@@ -380,7 +380,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 		GameState.n["sel"] = "rod"
 		GameState.n["handsFree"] = false
 		GameState.save_game()
-		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water." if is_open() else "Ada's old rod, still strung. Now if only the pond weren't frozen over."))
+		_note("Ada's rod. Cast from the dock." if is_open() else "Ada's rod. The pond is frozen."))
 
 
 func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
@@ -423,8 +423,8 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	var u := _usable(b.position + Vector3(0, 0.5, 0), 1.4, 0.6)
 	u.label = func():
 		if GameState.n.get("brazier"):
-			return "The brazier is lit"
-		return "E: light the brazier"
+			return ""
+		return "E: light"
 	u.used.connect(func(p):
 		if not GameState.n.get("brazier") and int(GameState.n.get("wood", 0)) > 0:
 			LogToss.throw(p.hands, func(): return b.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0)), light_brazier)
@@ -437,11 +437,11 @@ func light_brazier() -> bool:
 	if n.get("brazier"):
 		return false
 	if int(n.get("wood", 0)) <= 0:
-		_note("You need a piece of firewood to light the brazier.")
+		_note("You need firewood for the brazier.")
 		return false
 	n["wood"] = int(n.wood) - 1
 	n["brazier"] = true
-	_note("The brazier crackles to life. You can stand out here and stay warm all night.")
+	_note("Brazier lit. Warm up here.")
 	return true
 
 
@@ -504,7 +504,7 @@ func luck() -> float:
 
 
 func no_rod() -> String:
-	return "You'll need a rod. Ada's rests on the rack at the head of the dock."
+	return "Get Ada's rod from the dock rack."
 
 
 static func bag() -> Array:
@@ -563,7 +563,7 @@ func sell_all(in_person: bool) -> int:
 	var bonus := c - pail_value(false) if in_person else 0
 	bag().clear()
 	_sold(n, c)
-	_note("SOLD! %d fish to Old Halvard for %d coins%s" % [n, c, (", %d of it his in-person bonus" % bonus) if bonus else ""])
+	_note("Sold %d fish for %d coins%s" % [n, c, (" (%d bonus)" % bonus) if bonus else ""])
 	return c
 
 

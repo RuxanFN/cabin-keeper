@@ -52,7 +52,7 @@ func _ready() -> void:
 	pantry.radius = 1.7
 	pantry.pick_radius = 0.9
 	pantry.pick_height = 1.0
-	pantry.label = func(): return "E: unpack the crate" if GameState.n.get("crate") else ShopBasket.unpack_label() if "groceries" in TownFood.pile("togo") else (Wake.pantry_label() if Wake.on() else "") if TownFood.pile("togo").is_empty() else ("" if TownFood.pile("togo").is_empty() else "E: put away the food from town")
+	pantry.label = func(): return "E: unpack" if GameState.n.get("crate") else ShopBasket.unpack_label() if "groceries" in TownFood.pile("togo") else (Wake.pantry_label() if Wake.on() else "") if TownFood.pile("togo").is_empty() else ("" if TownFood.pile("togo").is_empty() else "E: put away")
 	pantry.used.connect(func(_p):
 		if Wake.on() and not Wake.did("envelope") and TownFood.pile("togo").is_empty():
 			Wake.inst.open_envelope()
@@ -168,7 +168,7 @@ func _crate_label(i: int) -> String:
 		return ""
 	if carrying_anything():
 		return "A supply crate · your hands are full"
-	return "E: pick up the crate"
+	return "E: take crate"
 
 
 func carrying_anything() -> bool:
@@ -184,13 +184,13 @@ func take_crate(_i := 0) -> bool:
 	if n.get("crate") or int(g.get("crates", 0)) <= 0:
 		return false
 	if carrying_anything():
-		note("The crate takes both arms. Put down what you are carrying first.")
+		note("Empty your hands first.")
 		return false
 	n["crate"] = true
 	g["crates"] = maxi(0, int(g.crates) - 1)
 	GameState.save_game()
 	place_crates()
-	note("Oof. A crate of potatoes, onions, carrots and oats. Carry it in to the pantry.")
+	note("Carry the crate to the pantry.")
 	return true
 
 
@@ -206,7 +206,7 @@ func unpack_crate() -> bool:
 
 
 func _stocked(n: int) -> void:
-	note("PANTRY STOCKED  +%d of everything" % n)
+	note("Pantry stocked: +%d of everything" % n)
 
 
 ## Crates by the steps, in your arms and on order: the porch only has room for so many.
@@ -223,7 +223,7 @@ func buy_crate(live := true) -> bool:
 	GameState.save_game()
 	if live and not GameState.n.is_empty():
 		mail.due(6.0)
-		note("Ordered a supply crate. Hob the mail carrier is bringing it up the road.")
+		note("Crate ordered. Hob is bringing it.")
 	return true
 
 

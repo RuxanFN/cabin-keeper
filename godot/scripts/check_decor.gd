@@ -235,7 +235,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	for k in 2:
 		player._pick_target()
 		var tgt: Node = player._target
-		var want := "E: open the curtains" if k == 1 else "E: draw the curtains"
+		var want := "E: open" if k == 1 else "E: close"
 		if tgt == null or tgt.get_parent() != panel or tgt.label.call() != want:
 			return "looking at the curtain panel offered %s ('%s'), not the panel's '%s'" % [tgt.get_path() if tgt else "nothing", tgt.label.call() if tgt else "", want]
 		tgt.interact(player)

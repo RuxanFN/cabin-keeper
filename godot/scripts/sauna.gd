@@ -152,10 +152,10 @@ func reset() -> void:
 func _info() -> Array:
 	var n: Dictionary = GameState.n
 	if not n.get("sauna", false):
-		return ["E: light the sauna stove", false]   # E without firewood says why
+		return ["E: light", false]   # E without firewood says why
 	if booth.who != null or _in:
 		return ["Someone is in the sauna", true]
-	return ["E: take a sauna", false]
+	return ["E: sit down", false]
 
 
 func _prompt() -> String:
@@ -168,13 +168,13 @@ func use() -> void:
 	var n: Dictionary = GameState.n
 	if not n.get("sauna", false):
 		if int(n.get("wood", 0)) <= 0:
-			get_tree().call_group("hud", "note", "You need a piece of firewood to light the sauna stove.")
+			get_tree().call_group("hud", "note", "You need firewood for the sauna.")
 			return
 		n["wood"] = int(n.wood) - 1
 		n["sauna"] = true
 		Sfx.play("fire_light", node.global_position, 0.8)
 		var learned: Dictionary = GameState.g.get("learned", {})
-		get_tree().call_group("hud", "note", "The sauna stove catches." if learned.get("sauna", false) else "The sauna stove catches, and the stones start to tick as they heat. Guests may wander out for a steam tonight.")
+		get_tree().call_group("hud", "note", "Sauna lit." if learned.get("sauna", false) else "Sauna lit. Guests may use it.")
 		return
 	take_sauna()
 
@@ -212,7 +212,7 @@ func _come_out() -> void:
 	var first: bool = not learned.get("sauna", false)
 	learned["sauna"] = true
 	GameState.g["learned"] = learned
-	get_tree().call_group("hud", "note", "Cedar, heat, a hiss of steam on the stones. You step out glowing, warm right through. Steaming like that, you could even dare the hole in the ice..." if first else "A good long steam. You come out pink and warm right through.")
+	get_tree().call_group("hud", "note", "Warm through. Dare the ice hole?" if first else "Warm right through.")
 	get_tree().create_timer(1.8).timeout.connect(func(): booth.want = 0.0)
 
 
@@ -243,7 +243,7 @@ func _plunged() -> void:
 	n["body"] = 90.0
 	n["cozy"] = maxf(float(n.get("cozy", 0.0)), 150.0)   # the tingle keeps the cold off for a good while
 	var k := int(GameState.g.plunges)
-	get_tree().call_group("hud", "note", "Into the black water... and out again, whooping. Every inch of you tingles. The cold can't touch you for a while." if k == 1 else "Plunge number %d. It never gets easier, and it never stops being wonderful." % k)
+	get_tree().call_group("hud", "note", "The cold can't touch you for a while." if k == 1 else "Plunge number %d!" % k)
 	Sfx.play("swim_out")
 	GameState.save_game()
 

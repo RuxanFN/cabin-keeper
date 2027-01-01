@@ -319,7 +319,7 @@ func _sit(p: CharacterBody3D, i: int) -> void:
 	Sfx.play("creak_small", n.global_position, 0.7)
 	if not hud_said:
 		hud_said = true
-		get_tree().call_group("hud", "note", "Walk forward and back, or side to side, to rock the chair.")
+		get_tree().call_group("hud", "note", "Use the walk keys to rock the chair.")
 
 
 ## The keeper goes where the seat goes and turns with it; the eye tips a little with its swing.

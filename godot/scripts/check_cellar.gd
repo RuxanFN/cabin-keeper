@@ -137,7 +137,7 @@ func _run() -> String:
 	if t.gift_prompt(kid)[2]:
 		return "a grown guest is refused cider: %s" % t.gift_prompt(kid)[0]
 	_stand(Cellar.FOOT)
-	if _prompt("Climb") != "E: Climb back up":
+	if _prompt("Climb") != "E: Climb up":
 		return "with cider in hand the stairs say '%s'" % _prompt("")
 	GameState.n["treat"] = null
 	# ---- Ada's tin

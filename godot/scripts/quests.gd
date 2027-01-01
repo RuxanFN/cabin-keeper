@@ -82,7 +82,7 @@ static func event(type: String, info := {}) -> void:
 		if q.prog >= S.n:
 			q.st = "ready"
 			var here = _here(key)
-			_note("QUEST STEP DONE: %s. %s" % [S.t, ("Tell " + here.data.name + ".") if here else ("Tell " + _name(key) + " next time they visit.")])
+			_note("Done: %s. %s" % [S.t, ("Tell " + here.data.name + ".") if here else ("Tell " + _name(key) + " next visit.")])
 		else:
 			_note("%s: %d of %d." % [S.t, q.prog, S.n])
 		GameState.save_game()
@@ -132,17 +132,17 @@ static func talk(g: Guest) -> bool:
 				q.st = "done"
 				Sfx.later(0.58, "friend_bell")
 				GameState.g.get_or_add("friends", {})[key] = GameState.g.night
-				_note("QUESTLINE COMPLETE: %s. %s counts you as a friend now." % [Q.QUESTS[key].name, d.name])
+				_note("%s complete! %s is your friend." % [Q.QUESTS[key].name, d.name])
 			else:
 				q.st = "wait"
-				_note("%s handed in (+%d coins). %s will have more to ask next visit." % [S.t, S.pay, d.name])
+				_note("%s done, +%d coins. %s has more." % [S.t, S.pay, d.name])
 			GameState.save_game()
 	elif S != null and q.st == "new":
 		script = S.intro.duplicate(true)
 		done = func():
 			q.st = "active"
 			q.prog = 0
-			_note("NEW QUEST from %s: %s" % [d.name, S.goal])
+			_note("New quest from %s: %s" % [d.name, S.goal])
 			GameState.save_game()
 	elif S != null and q.st == "active":
 		script = ["(curious) " + ["How is it going?", "Any luck with what I asked?", "No rush. Well. Some rush."].pick_random(),

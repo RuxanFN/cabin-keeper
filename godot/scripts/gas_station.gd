@@ -181,7 +181,7 @@ func _prompt(key: String) -> String:
 	if _key != "":
 		return ""
 	var why := _why(key)
-	return why if why != "" else "Hold E: fill up the truck (1 coin per %d L)" % int(PER_COIN)
+	return why if why != "" else "Hold E: fill up (1 coin per %d L)" % int(PER_COIN)
 
 
 ## Why this pump can't fill the wagon now, or "" if it can.

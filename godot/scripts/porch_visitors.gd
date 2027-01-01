@@ -8,22 +8,22 @@ extends Node
 
 const KINDS := {
 	"polarbear": {"name": "The polar bear", "animal": "polarbear", "wants": "fish", "from": 4, "pay": 7, "speed": 0.75, "stop": Vector2(2.75, 7.05), "head": 1.5,
-		"arrive": "A polar bear has padded up to the porch steps. It is sniffing very hard in the direction of the fish bucket.",
-		"thanks": "The polar bear swallows the fish in two bites, licks its nose and nudges 7 coins out of the snow for you.",
-		"left": "The polar bear gave up on a fish and ambled back toward the ice."},
+		"arrive": "A polar bear is sniffing toward your fish bucket.",
+		"thanks": "The bear gulps the fish. It nudges you 7 coins.",
+		"left": "The bear gave up and left."},
 	"reindeer": {"name": "A reindeer", "animal": "reindeer", "wants": "carrot", "from": 3, "pay": 5, "speed": 0.85, "stop": Vector2(2.75, 6.95), "head": 2.3,
-		"arrive": "A reindeer has wandered up to the porch steps. It looks at you, then very pointedly at the pantry.",
-		"thanks": "The reindeer crunches the carrot happily and shakes 5 coins loose from its harness bell for you.",
-		"left": "The reindeer lost interest and trotted back into the trees."},
+		"arrive": "A reindeer is eyeing your pantry.",
+		"thanks": "Crunch. The reindeer shakes 5 coins off its bell.",
+		"left": "The reindeer trotted off."},
 	"rudolph": {"name": "Rudolph", "animal": "reindeer", "red": true, "wants": "carrot", "from": 3, "pay": 15, "speed": 0.85, "stop": Vector2(2.75, 6.95), "head": 2.3,
-		"arrive": "A reindeer is waiting at the porch steps, and its nose is glowing red. It cannot be. It is.",
-		"thanks": "Rudolph crunches the carrot, his nose flares bright, and he leaves 15 coins in the snow. Someone up north tips well.",
-		"left": "Rudolph could not wait any longer. A red glow fades away up the road."},
+		"arrive": "A reindeer with a glowing red nose is waiting.",
+		"thanks": "Rudolph eats the carrot and leaves 15 coins.",
+		"left": "Rudolph left. His red glow fades away."},
 	"yeti": {"name": "The Yeti", "wants": "bowl", "from": 5, "pay": 10, "speed": 0.7, "stop": Vector2(2.95, 5.95), "head": 2.55,
 		"look": {"hairStyle": "bald", "scale": 1.3, "w": 1.2},
-		"arrive": "The Yeti is waiting at the foot of the porch steps, much too big for the door. It would very much like a bowl of something hot.",
-		"thanks": "The Yeti drains the bowl in one long slurp, sets the empty bowl on the step very carefully, and leaves 10 coins beside it.",
-		"left": "The Yeti waited a long time, then lumbered sadly back into the snow."},
+		"arrive": "The Yeti waits outside. It wants something hot.",
+		"thanks": "The Yeti slurps it down and leaves 10 coins.",
+		"left": "The Yeti gave up and lumbered off."},
 }
 const ROAD := [Vector2(2.6, 15.5), Vector2(2.6, 12.0), Vector2(2.8, 10.4), Vector2(2.95, 8.3)]
 const WANT := {"fish": ["a fish", "fish"], "carrot": ["a carrot", "carrot"], "bowl": ["a bowl of something hot", "d_stew"]}
@@ -414,7 +414,7 @@ func tick(dt: float) -> void:
 			due = null
 			spawn(k)
 			if wch:
-				host.note("Three in the morning. Something is coming up the road, slow and heavy in the snow.")
+				host.note("3 a.m. Something heavy is coming up the road.")
 		return
 	if v == null:
 		return

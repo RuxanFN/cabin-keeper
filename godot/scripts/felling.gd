@@ -165,8 +165,8 @@ func _label(i: int) -> String:
 	if not ch.holding_axe():
 		return ""
 	match T.state:
-		"up": return "Hold E: fell the pine"
-		"lie": return "E: cut it into logs"
+		"up": return "Hold E: chop"
+		"lie": return "E: cut"
 	return ""
 
 
@@ -791,7 +791,7 @@ func _spawn_log(rec: Array) -> void:
 	var u := Usable.new()
 	u.radius = 1.7
 	u.pick_radius = 0.7
-	u.label = func(): return "E: pick up the log" if not GameState.n.get("log", false) else ""
+	u.label = func(): return "E: take log" if not GameState.n.get("log", false) else ""
 	u.used.connect(func(_p):
 		if GameState.n.get("log", false):
 			return

@@ -128,7 +128,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	_fill_basket(["potato", "carrot"])
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
 	await _frames(1)
-	if not _c.pot_use.prompt_for(_player).contains("tip out the cold soup"):
+	if not _c.pot_use.prompt_for(_player).contains("empty the pot"):
 		return "no tip-out prompt for a cold pot ('%s')" % _c.pot_use.prompt_for(_player)
 	_c.pot_use.interact(_player)
 	if n.pot != "empty" or _c.prep.at_pot():
@@ -148,7 +148,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if bad != "":
 		return bad
 	_stand(Cooking.POT2_AT + Vector3(0.0, -0.2, 1.0))
-	if not _c.pot2_use.prompt_for(_player).begins_with("E: tip the basket into the slow pot"):
+	if not _c.pot2_use.prompt_for(_player).begins_with("E: add to pot"):
 		return "no slow pot prompt ('%s')" % _c.pot2_use.prompt_for(_player)
 	_c.pot2_use.interact(_player)
 	if n.pot2.state != "cooking" or not _basket_empty():
@@ -244,7 +244,7 @@ func _chop(well := true) -> String:
 	var n: Dictionary = GameState.n
 	_stand(Cooking.BLOCK_AT + Vector3(1.0, -0.76, 0))
 	var p := _c.block_use.prompt_for(_player)
-	if not p.begins_with("E: chop the ingredients"):
+	if not p.begins_with("E: chop"):
 		return "no chop prompt at the block (got '%s')" % p
 	_c.block_use.interact(_player)
 	var g := _c.prep
@@ -336,7 +336,7 @@ func _start_pot() -> String:
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
 	var n: Dictionary = GameState.n
 	n["chopped"] = true   # firewood split tonight (chopping.gd) says nothing about the vegetables
-	if not _c.pot_use.prompt_for(_player).begins_with("Chop it all up first"):
+	if not _c.pot_use.prompt_for(_player).begins_with("Chop it first"):
 		return "the pot takes a basket that is not chopped ('%s')" % _c.pot_use.prompt_for(_player)
 	var bad := _chop()
 	if bad != "":
@@ -346,7 +346,7 @@ func _start_pot() -> String:
 	if _hands.held_key != "veg" or _hands.held == null or _hands.held.find_children("Kitchen_board*", "MeshInstance3D", true, false).is_empty():
 		return "the chopping board is not in the mittens (holding '%s')" % _hands.held_key
 	var p := _c.pot_use.prompt_for(_player)
-	if not p.begins_with("Hold E: brush the board into the pot"):
+	if not p.begins_with("Hold E: add to pot"):
 		return "no brush prompt at the pot (got '%s')" % p
 	bad = await _set_view()
 	if bad != "":
@@ -357,7 +357,7 @@ func _start_pot() -> String:
 	n["stirPts"] = 0   # the stirring below is graded on its own
 	if n.pot != "cooking" or n.potCount != 3 or not _basket_empty():
 		return "the pot did not start (pot '%s', count %s)" % [n.pot, n.potCount]
-	if not _c.pot_use.prompt_for(_player).begins_with("Hold E: stir the pot"):
+	if not _c.pot_use.prompt_for(_player).begins_with("Hold E: stir"):
 		return "no stir prompt while cooking"
 	return ""
 
@@ -426,7 +426,7 @@ func _ready_pot() -> String:
 func _ladle() -> String:
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
 	var p := _c.pot_use.prompt_for(_player)
-	if not p.begins_with("E: ladle a bowl of"):
+	if not p.begins_with("E: stir"):
 		return "no ladle prompt (got '%s')" % p
 	_c.pot_use.interact(_player)
 	return ""

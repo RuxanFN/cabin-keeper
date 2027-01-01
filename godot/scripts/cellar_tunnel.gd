@@ -406,7 +406,7 @@ func _build_trunk() -> void:
 	u.position = trunk.position + Vector3.UP * 0.42
 	u.radius = 2.0
 	u.pick_radius = 0.35
-	u.label = func(): return "E: Open Ada's trunk" if not GameState.g.get("tunnelTrunk", false) and not aboard and not GameState.ui_open else ""
+	u.label = func(): return "E: Open" if not GameState.g.get("tunnelTrunk", false) and not aboard and not GameState.ui_open else ""
 	u.used.connect(func(_p): open_trunk())
 	add_child(u)
 
@@ -587,7 +587,7 @@ func _cart_label() -> String:
 	if aboard:
 		return "E: Get off"
 	var c := Cellar.inst
-	return "E: Ride the cart" if c and c.down and c.state == "" else ""
+	return "E: Ride" if c and c.down and c.state == "" else ""
 
 
 func board(p: Node3D) -> void:

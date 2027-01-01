@@ -444,14 +444,14 @@ func _build_ui() -> void:
 		words.add_child(l)
 	_keys = KbdLine.new()
 	col.add_child(_keys)
-	_keys.set_text("{1} to {6} chord · {Q} {E} more chords · hold {LMB} and cross the strings · {SPACE} strum · {RMB} palm · {TAB} songs · {ESC} put it down")
+	_keys.set_text("{1}-{6} chord · {Q} {E} more · {LMB} pluck · {SPACE} strum · {RMB} mute · {TAB} songs · {ESC} stop")
 
 
 func _show() -> void:
 	if song < 0:
 		_title.text = "Just playing"
 		_next.text = "Chords %d of %d" % [wheel + 1, WHEELS.size()]
-		_line.text = "Pick a chord, then strum across the strings."
+		_line.text = "Pick a chord and strum."
 	else:
 		var tune: Array = SONGS[song][1]
 		_title.text = SONGS[song][0]

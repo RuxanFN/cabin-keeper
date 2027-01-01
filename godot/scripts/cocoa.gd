@@ -170,12 +170,12 @@ func kettle_prompt() -> Array:
 	var n := _n()
 	var st: String = n.get("kettle", "empty")
 	if st == "empty":
-		return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Put the kettle on", "for hot cocoa", false]
+		return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Heat kettle", "", false]
 	if st == "heating":
 		if float(n.get("fire", 100.0)) < 20.0:
-			return ["The kettle needs a hotter fire", "Feed the fire", true]
+			return ["Fire too low", "Feed the fire", true]
 		return ["Heating up", "%d%%" % int(float(n.kheat) * 100.0), true]
-	return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Pour a mug of hot cocoa", "with marshmallows", false, true]
+	return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Pour", "", false, true]
 
 
 func _use_kettle() -> void:
@@ -187,7 +187,7 @@ func _use_kettle() -> void:
 		n["kettle"] = "heating"
 		n["kheat"] = 0.0
 		Sfx.play("thud")
-		note("The kettle is on. It boils while the fire is going.")
+		note("Kettle on. Keep the fire going.")
 	elif n.kettle == "ready":
 		var wants = null
 		for g in _seated():
@@ -197,7 +197,7 @@ func _use_kettle() -> void:
 		var brim: bool = wants != null and (wants.data.get("trait", "") == "grumpy" or wants.data.get("cocoaFan", false) or randf() < 0.3)
 		pads.start_pour(brim)
 		if brim:
-			note("%s likes it filled right to the brim. Hold on a little longer than feels safe." % wants.data.name)
+			note("%s wants it filled to the brim." % wants.data.name)
 
 
 ## 1.0 finishPour: the cup is yours, graded by how full it got.
@@ -213,23 +213,23 @@ func on_pour_done(P: Dictionary) -> void:
 		n["pourStreak"] = 0
 	if f > 1.0:
 		n["cupQ"] = "spill"
-		note("SPLOSH! Too full. Oops, it sloshes over the rim.")
+		note("Too full. It spilled.")
 	elif f >= pp.x and f <= pp.y:
 		n["cupQ"] = "perfect"
 		n["pourStreak"] = int(n.get("pourStreak", 0)) + 1
 		var s := int(n.pourStreak)
 		_coins(mini(3, s))
-		note(("FILLED TO THE BRIM!" if P.brim else "PERFECT POUR!") + (" x%d" % s if s > 1 else "") + " Now drop the marshmallows!")
+		note(("Filled to the brim!" if P.brim else "Perfect pour!") + (" x%d" % s if s > 1 else "") + " Add marshmallows!")
 		pads.start_drop(randf() < 0.14)
 	elif f >= pg.x and f <= pg.y:
 		n["cupQ"] = "ok"
-		note("NICE POUR. Hit the gold for marshmallows")
+		note("Nice. Hit gold for marshmallows.")
 	elif f < 0.5:
 		n["cupQ"] = "half"
-		note("HALF A MUG. Hold a little longer next time")
+		note("Half a mug. Hold longer.")
 	else:
 		n["cupQ"] = "ok"
-		note("Hot cocoa with two marshmallows. Press F to drink.")
+		note("Cocoa ready. F to drink.")
 
 
 ## 1.0 finishDrop.
@@ -240,15 +240,15 @@ func on_drop_done(D: Dictionary) -> void:
 		n["cupQ"] = "deluxe"
 		n["goldMallow"] = true
 		_coins(3)
-		note("GOLDEN MARSHMALLOW! Whoever drinks this will talk about it all winter")
+		note("Golden marshmallow!")
 	elif c >= 3:
 		n["cupQ"] = "deluxe"
 		_coins(3)
-		note("DELUXE COCOA! All three, right in the mug")
+		note("Deluxe cocoa!")
 	elif c == 2:
-		note("MARSHMALLOWS! Two in the mug")
+		note("Two marshmallows in.")
 	else:
-		note("PLIP. Only one made it in" if c else "PLOP. They all bounced off the rim")
+		note("Only one made it in." if c else "They all missed.")
 
 
 # ---------------------------------------------------------------- the dough table (1.0 'dough', startDough, finishDough)
@@ -262,18 +262,18 @@ func dough_prompt() -> Array:
 	if not GameState.has_up("cookies") or not pads.dough.is_empty() or n.get("tray") == "going":
 		return []
 	if n.get("tray") == "hand":
-		return ["Set Tilly's tray down", "", false]
+		return ["Put down", "", false]
 	if StoryNights.no_recipe():
-		return ["Ada's baking counter", "You have no recipe yet", true]
+		return ["No recipe yet", "You have no recipe yet", true]
 	if n.get("dough"):
-		return ["You have something to bake", "Bake it in the Dutch oven on the hearth", true]
+		return ["Bake it on the hearth", "Bake it in the Dutch oven on the hearth", true]
 	if int(n.get("cookies", 0)) > 0 and _hands() and _hands().held_key_now() == "cookies" and _plain() > 0:
-		return ["Ice the cookies", "%d plain · iced ones tip more" % _plain(), false]
+		return ["Ice cookies", "", false]
 	if n.get("oven", "empty") != "empty" or int(n.get("cookies", 0)) > 0:
 		return ["One batch at a time", "", true]
 	if _hands_full():
 		return ["Your hands are full", _full_why(), true]
-	return ["Cut out the cookies", "Tilly's dough", false] if n.get("tray") == "counter" else ["Make cookie dough", ", ".join(cookie_kinds().map(func(k): return COOKIE[k].pl)), false]
+	return ["Cut cookies", "", false] if n.get("tray") == "counter" else ["Make dough", "", false]
 
 
 func _use_dough() -> void:
@@ -355,11 +355,11 @@ func on_deco_done(D: Dictionary) -> void:
 	n["cookieDeco"] = deco.map(func(v): return v == true)
 	var iced: int = D.res.count("perfect") + D.res.count("good")
 	if D.res.count("perfect") == D.res.size():
-		note("BEAUTIFULLY ICED! %d cookies · guests tip more for these" % iced)
+		note("%d iced. Guests tip more." % iced)
 	elif iced > 0:
-		note("ICED. %d of %d came out nicely" % [iced, D.res.size()])
+		note("%d of %d iced nicely." % [iced, D.res.size()])
 	else:
-		note("The icing went everywhere. Still tasty.")
+		note("Messy icing. Still tasty.")
 
 
 func on_dough_done(D: Dictionary) -> void:
@@ -385,13 +385,7 @@ func on_dough_done(D: Dictionary) -> void:
 	n["doughShapes"] = shapes.slice(0, n.doughMade)
 	Sfx.play("cookie_peel")
 	var nm: String = COOKIE[n.doughType].pl
-	if perf >= 5:
-		note("PERFECT CUTS! %s neat %s · bake them on the hearth" % ["Six" if n.doughMade == 6 else str(n.doughMade), nm])
-	elif miss == 0:
-		note("NICELY CUT. %d %s on the tray" % [n.doughMade, nm])
-	else:
-		note("%s. The scraps were rolled again · %d %s" % ["A BIT RAGGED" if miss > 2 else "ONE TORN", n.doughMade, nm])
-	note("A tray of %s. Bake them in the Dutch oven on the hearth." % nm)
+	note("%d %s cut. Bake them on the hearth." % [n.doughMade, nm])
 
 
 # ---------------------------------------------------------------- the Dutch oven (1.0 case 'oven', takeCookies)
@@ -402,14 +396,14 @@ func oven_prompt() -> Array:
 		return []
 	var st: String = n.get("oven", "empty")
 	if st == "empty":
-		return ["Slide the %s into the Dutch oven" % {"bread": "loaf", "pie": "pie"}.get(n.get("doughType", ""), "tray"), "", false] if n.get("dough") else ["The Dutch oven is empty", "Make dough at the counter", true]
+		return ["Bake", "", false] if n.get("dough") else ["Needs dough", "Make dough at the counter", true]
 	if st == "baking":
 		if float(n.get("fire", 100.0)) < 25.0:
-			return ["Too cold to bake", "Feed the fire", true]
+			return ["Fire too low", "Feed the fire", true]
 		return ["Baking", "%d%%" % int(float(n.ovenT) * 100.0), true]
 	var b := float(n.get("ovenB", 0.0))
 	if int(n.get("cookies", 0)) > 0:
-		return ["Your hands are full of cookies", "", true]
+		return ["Your hands are full", "", true]
 	var loaf := LOAVES.has(n.get("ovenType", ""))
 	if loaf and (_hands_full() or not Treats.held().is_empty()):
 		return ["Your hands are full", _full_why(), true]
@@ -441,7 +435,7 @@ func _use_oven() -> void:
 		n["ovenQ"] = n.get("doughQ", 0.0)
 		Sfx.play("cookie_place")
 		var it := "it" if LOAVES.has(n.ovenType) else "them"
-		note("Into the Dutch oven. Keep the fire hot, and pull %s out when golden." % it)
+		note("Baking. Take %s out when golden." % it)
 	elif n.get("oven") == "ready":
 		_take_cookies()
 
@@ -466,22 +460,22 @@ func _take_cookies() -> void:
 		n["cookies"] = maxi(2, ceili(made / 2.0))
 		n["cookieQ"] = "crisp"
 		pads.art.burst(206, 24, "miss")
-		note("A BIT CRISPY. The worst ones go to the birds · pull them sooner")
+		note("A bit crispy. Pull them sooner.")
 	elif d <= 0.13:
 		n["cookies"] = made
 		n["cookieQ"] = "perfect" if int(n.get("ovenPerf", 0)) >= 4 else "good"
 		pads.art.burst(206, 80, "perfect")
-		note(("GOLDEN AND PERFECT! %d %s · guests will love these" if n.cookieQ == "perfect" else "GOLDEN! %d warm %s") % [made, nm])
+		note(("Perfect! %d %s." if n.cookieQ == "perfect" else "Golden! %d %s.") % [made, nm])
 	elif d <= 0.3:
 		n["cookies"] = made
 		n["cookieQ"] = "good"
 		pads.art.burst(206, 80, "good")
-		note("NICELY BAKED. %d %s" % [made, nm])
+		note("Nicely baked: %d %s." % [made, nm])
 	else:
 		n["cookies"] = maxi(2, made - 1)
 		n["cookieQ"] = "good"
 		pads.art.burst(206, 80, "miss")
-		note("%s. One crumbled · %d left" % ["A LITTLE PALE" if b < 0.5 else "A LITTLE DARK", n.cookies])
+		note("%s. %d left." % ["A little pale" if b < 0.5 else "A little dark", n.cookies])
 	n["ovenB"] = 0.0
 	var shapes: Array = n.get("ovenShapes", [])
 	shapes = shapes.slice(0, n.cookies)
@@ -489,7 +483,7 @@ func _take_cookies() -> void:
 		shapes.append("round")
 	n["cookieShapes"] = shapes
 	n["cookieDeco"] = []
-	note("Warm %s! Share them with guests, ice them at the counter, or press F to eat one." % nm)
+	note("Share them, ice them, or F to eat.")
 
 
 # ---------------------------------------------------------------- the supply chest (1.0 case 'chest')
@@ -497,11 +491,11 @@ func _take_cookies() -> void:
 func chest_prompt() -> Array:
 	var n := _n()
 	if n.get("blanket"):
-		return ["Put the quilt back", "", false]
+		return ["Put back", "", false]
 	if _hands_full():
 		return ["Supply chest", "Your hands are full", true]
 	var c = _cold_guest()
-	return ["Take a quilt and scarf", ("for %s, who is freezing" % c.data.name) if c else "for a guest who comes in cold", false]
+	return ["Take quilt", ("for %s, who is freezing" % c.data.name) if c else "for a guest who comes in cold", false]
 
 
 func _use_chest() -> void:
@@ -511,11 +505,10 @@ func _use_chest() -> void:
 	var n := _n()
 	if n.get("blanket"):
 		n["blanket"] = false
-		note("You fold the quilt back into the chest.")
 		return
 	n["blanket"] = true
 	var c = _cold_guest()
-	note(("A quilt and a wool scarf. Bring them to %s." % c.data.name) if c else "A quilt and a wool scarf, for anyone who comes in frozen.")
+	note(("Bring the quilt to %s." % c.data.name) if c else "A quilt for a freezing guest.")
 
 
 # ---------------------------------------------------------------- the clock (1.0 updateNight, kettle and oven)
@@ -533,13 +526,13 @@ func _tick(dt: float) -> void:
 		n["ovenB"] = minf(1.4, was + dt / 11.0)   # about four golden seconds in an eleven-second bake
 		if was < 0.37 and n.ovenB >= 0.37:
 			var k: String = n.get("ovenType", "choc")
-			note("Ding! %s golden. Take it out!" % LOAVES[k].it if LOAVES.has(k) else "Ding! The %s are golden. Take them out!" % COOKIE[k].pl)
+			note("%s golden. Take it out!" % LOAVES[k].it if LOAVES.has(k) else "The %s are golden!" % COOKIE[k].pl)
 	if n.get("kettle") == "heating" and fire >= 20.0:
 		n["kheat"] = float(n.get("kheat", 0.0)) + dt / (8.0 if GameState.has_up("kettle2") else 16.0)
 		if n.kheat >= 1.0:
 			n["kettle"] = "ready"
 			n["whistleT"] = 0.0
-			note("The kettle is whistling. Cocoa time.")
+			note("The kettle is ready.")
 
 
 # ---------------------------------------------------------------- guests: cocoa, a cookie, the quilt (1.0 giftAction)
@@ -597,7 +590,7 @@ func gift_prompt(g) -> Array:
 		"cup":
 			if g.cocoa:
 				return ["%s already has cocoa" % nm, "", true]
-			return ["Give %s your cocoa" % nm, "they asked for some" if g.pending().has("cocoa") else "a little treat", false]
+			return ["Give cocoa", "they asked for some" if g.pending().has("cocoa") else "a little treat", false]
 		"cookies":
 			var ck: String = n.get("cookieType", "choc")
 			if g.cookie:
@@ -610,7 +603,7 @@ func gift_prompt(g) -> Array:
 			return get_parent().get_node("Treats").gift_prompt(g)
 		"blanket":
 			if g.pending().has("cold") and not g.shawl:
-				return ["Tuck the quilt around %s" % nm, "and the scarf", false]
+				return ["Give quilt", "and the scarf", false]
 			return ["%s is warm enough" % nm, "Find a guest who is freezing", true]
 	return []
 
@@ -691,7 +684,7 @@ func eat_cookie() -> bool:
 	_take_cookie(n, pick_cookie(n, "", true))
 	Sfx.play("eat_crunch")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 15.0)
-	note(("Still warm. %d left." % n.cookies) if n.cookies > 0 else "The last cookie. Worth it.")
+	note(("%d cookies left." % n.cookies) if n.cookies > 0 else "That was the last cookie.")
 	return true
 
 
@@ -705,7 +698,7 @@ func sip_cocoa() -> bool:
 	n["cozy"] = 90.0
 	n["drankCocoa"] = true
 	_chore("cocoa")
-	note("Sweet, hot, a little marshmallowy. You stay toasty for a while.")
+	note("You're warm for a while.")
 	return true
 
 

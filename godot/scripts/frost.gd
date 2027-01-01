@@ -64,7 +64,7 @@ func _add_hint(F: Dictionary, wi: int) -> void:
 		var hit := pane_under_aim()
 		if hit.get("wi", -1) != wi or hit.mirror and _curtained(F):   # drawn curtains hide it from indoors
 			return ""
-		return "Hold E: wipe the frost"
+		return "Hold E: wipe"
 	u.used.connect(func(_p): _begin())
 	F.m.add_child(u)
 

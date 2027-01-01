@@ -1083,7 +1083,7 @@ func arrive_knocking(k: int) -> void:
 		Sfx.play("guest_boots", global_position)
 	if arrive_snow > 0.55 and not needs.has("cold"):
 		needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
-		mgr.toast(data.name + " stamps snow off their boots. The path was knee deep. They need warming up.")
+		mgr.toast(data.name + " stamps off snow. They need warming up.")
 	var front: Vector3 = mgr.seat_front(s)
 	path = [from]
 	for v in s.via:
@@ -1770,11 +1770,11 @@ func go_to_sleep() -> void:
 		rise_h = s.h
 		anim = "tosnow"
 		add_to_group("walkers")
-		mgr.toast(data.name + " says goodnight and hops outside to sleep in the snow.")
+		mgr.toast(data.name + " hops outside to sleep in the snow.")
 		return
 	if seat == 3 and GameState.has_up("loft") and not lying:
 		if scale.y > 1.05:
-			mgr.toast(data.name + " eyes the loft ladder, then the low roof, and dozes off in the chair instead.")
+			mgr.toast(data.name + " eyes the loft ladder, then naps in the chair.")
 			return   # too tall for the headroom up there
 		_to_loft()
 		return
@@ -1958,7 +1958,7 @@ func _to_loft() -> void:
 	anim = "toloft"
 	loft = {"ph": "walk", "k": 0.0, "gw": {"ph": 0.0}}
 	add_to_group("walkers")
-	mgr.toast(data.name + " says goodnight and climbs the ladder to the loft.")
+	mgr.toast(data.name + " climbs the ladder to bed.")
 
 
 func _ladder_x(y: float) -> float:

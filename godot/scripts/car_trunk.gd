@@ -45,7 +45,7 @@ func _ready() -> void:
 			_slots.append(s)
 	var door := Usable.new()
 	door.radius = 3.4
-	door.label = func(): return "" if car.driving or GameState.ui_open else ("E: shut the tailgate" if open else "E: open the tailgate")
+	door.label = func(): return "" if car.driving or GameState.ui_open else ("E: close" if open else "E: open")
 	door.used.connect(func(_p): toggle())
 	add_child(door)
 	door.cover(car, AABB(Vector3(-0.97, 0.3, 2.25), Vector3(1.94, 0.93, 0.3)))   # the whole tail, bumper too
@@ -85,9 +85,9 @@ func _bay_label() -> String:
 		return ""
 	var h := _held()
 	if h != "" and items().size() < SLOTS:
-		return "E: put the %s in the truck" % Hands.NAMES[h].to_lower()
+		return "E: load %s" % Hands.NAMES[h].to_lower()
 	if h == "" and not items().is_empty():
-		return "E: take the %s" % Hands.NAMES[_key(items()[-1])].to_lower()
+		return "E: take %s" % Hands.NAMES[_key(items()[-1])].to_lower()
 	if h != "":
 		return "The bed is full of gear"
 	return ""

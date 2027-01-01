@@ -133,11 +133,11 @@ static func jobs() -> Array:
 		var C: Dictionary = NightEvents.CHALLENGES[chal]
 		L.append({"key": "ch-" + chal, "text": String(C.text).replace("the cat", cat), "coins": int(C.bonus),
 			"kind": "extra", "state": "done" if NightEvents.challenge_done(_all()) else "todo"})
-	var nx = "Sleep when you are ready" if _can_sleep() else next_job(_here())
+	var nx = "Go to sleep" if _can_sleep() else next_job(_here())
 	if nx == null:
-		nx = "Listen for a knock" if n.get("open", false) else "Turn the door sign to Open"
+		nx = "Listen for a knock" if n.get("open", false) else "Flip the door sign"
 		if not _here().is_empty():
-			nx = "All quiet. Mind the fire"
+			nx = "Mind the fire"
 	L.push_front({"key": "n-next", "text": nx, "kind": "next"})
 	return L
 
@@ -178,34 +178,34 @@ static func need_info(g, k: String) -> Dictionary:
 			var how: String
 			var pot2: Dictionary = n.get("pot2", {})
 			if n.get("bowl", false):
-				how = "Give them the bowl you are holding" if n.get("bowlDish") == g.data.likes else \
-					"Not their favorite, but your %s will do" % String(Recipes.RECIPES[n.bowlDish].name).to_lower()
+				how = "Give them your bowl" if n.get("bowlDish") == g.data.likes else \
+					"Your %s will do" % String(Recipes.RECIPES[n.bowlDish].name).to_lower()
 			elif n.get("pot") == "ready" or pot2.get("state") == "ready":
 				how = "Ladle them a bowl from the %s" % ("pot" if n.pot == "ready" else "slow pot")
 			elif n.get("pot") == "cooking":
-				how = "It's simmering. Stir when it bubbles up"
+				how = "Stir when it bubbles"
 			elif n.get("veg") != null:
-				how = "Brush your board into the pot by the fire" if n.get("cutUp") else "Chop your basket on the block by the fire"
+				how = "Brush the board into the pot" if n.get("cutUp") else "Chop your basket by the fire"
 			elif Recipes.unlocked_recipes().has(g.data.likes):
-				how = "Fill a basket at the pantry: %s" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
+				how = "Get from the pantry: %s" % " and ".join(Recipes.RECIPE_PARTS[g.data.likes].core.map(func(i): return Recipes.ING[i].word))
 			else:
-				how = "Any hot bowl will do for now"
+				how = "Any hot bowl will do"
 			return {"title": "Hungry for " + dish, "how": how}
 		"cold":
-			return {"title": "Freezing", "how": "Give them the quilt you are holding" if n.get("blanket", false) else "Take a quilt from the chest by the door"}
+			return {"title": "Freezing", "how": "Give them your quilt" if n.get("blanket", false) else "Quilt chest is by the door"}
 		"cocoa":
 			var how: String
 			if n.get("cup", false):
-				how = "Give them your mug of cocoa"
+				how = "Give them your cocoa"
 			elif n.get("kettle") == "empty":
 				how = "Put the kettle on by the fire"
 			elif n.get("kettle") == "heating":
-				how = "Wait for the kettle to whistle (%d%%)" % floori(float(n.get("kheat", 0.0)) * 100.0)
+				how = "Kettle heating (%d%%)" % floori(float(n.get("kheat", 0.0)) * 100.0)
 			else:
-				how = "Pour a mug at the kettle: hold E, let go before the line"
+				how = "Hold E to pour, stop at line"
 			return {"title": "Wants hot cocoa", "how": how}
 		"company":
-			return {"title": "Lonely", "how": "Sit near them or stand close by (%d%%)" % mini(100, floori(float(g.comp_t) / 12.0 * 100.0))}
+			return {"title": "Lonely", "how": "Stay close to them (%d%%)" % mini(100, floori(float(g.comp_t) / 12.0 * 100.0))}
 		"cat":
 			return {"title": "Wants to meet " + cat, "how": ("Take %s over to them" % cat) if carried else ("Pick up %s and bring her over" % cat)}
 		"sweet":
@@ -215,16 +215,16 @@ static func need_info(g, k: String) -> Dictionary:
 			elif Treats.KINDS.get(Treats.held().get("k", ""), {}).get("sweet", false):
 				how = "Give them %s" % Treats.KINDS[Treats.held().k].one
 			elif n.get("oven") == "ready":
-				how = "Take the %s out of the Dutch oven" % Cocoa.LOAVES.get(n.get("ovenType", ""), {"pl": "cookies"}).pl
+				how = "Take the %s out" % Cocoa.LOAVES.get(n.get("ovenType", ""), {"pl": "cookies"}).pl
 			elif n.get("oven") == "baking":
 				how = "Something is baking (%d%%)" % floori(float(n.get("ovenT", 0.0)) * 100.0)
 			elif n.get("dough", false):
-				how = "Bake the dough in the Dutch oven on the hearth"
+				how = "Bake the dough on the hearth"
 			else:
-				how = "Roll out cookie dough at the kitchen counter"
+				how = "Roll dough at the counter"
 			return {"title": "Sweet tooth", "how": how}
 		"music":
-			return {"title": "Wants some music", "how": "Play a record on the record player by the bed"}
+			return {"title": "Wants some music", "how": "Play a record by the bed"}
 	return {"title": k, "how": ""}
 
 
@@ -242,7 +242,7 @@ static func next_job(here: Array) -> Variant:
 	if n.get("cup", false) and cocoa.size():
 		return "Bring the cocoa to " + nm.call(cocoa.slice(0, 1))
 	if n.get("blanket", false) and cold != null:
-		return "Tuck the quilt round " + cold.data.name
+		return "Quilt for " + cold.data.name
 	if hungry.size() and n.get("pot") == "ready":
 		return "Ladle a bowl of " + String(Recipes.RECIPES[n.potDish].name).to_lower() + (" before it cools" if float(n.get("readyT", 0.0)) > 60.0 else "")
 	if hungry.size() and u("pot2") and pot2.get("state") == "ready":
@@ -251,10 +251,10 @@ static func next_job(here: Array) -> Variant:
 		return "Pour a mug of cocoa"
 	if n.get("veg") != null:
 		if not n.get("cutUp"):
-			return "Chop the basket on the block by the fire"
-		return "Brush the board into " + ("the pot" if n.pot == "empty" else "the slow pot" if u("pot2") and pot2.get("state") == "empty" else "a pot when one is free")
+			return "Chop your basket"
+		return "Brush the board into " + ("the pot" if n.pot == "empty" else "the slow pot" if u("pot2") and pot2.get("state") == "empty" else "a free pot")
 	if cold != null and not n.get("blanket", false):
-		return "Take a quilt from the chest for " + cold.data.name
+		return "Get a quilt for " + cold.data.name
 	if hungry.size() and n.get("pot") == "empty":
 		var open := Recipes.unlocked_recipes()
 		var d = null
@@ -266,11 +266,11 @@ static func next_job(here: Array) -> Variant:
 			if d != null:
 				return "Cook %s (%s)" % [String(Recipes.RECIPES[d].name).to_lower(), " + ".join(Recipes.RECIPE_PARTS[d].core.map(func(i): return Recipes.ING[i].word))]
 			return "Cook something hot"
-		return "The pantry is bare. Restock in the morning"
+		return "Pantry empty, restock tomorrow"
 	if cocoa.size() and n.get("kettle") == "empty":
 		return "Put the kettle on for cocoa"
 	if n.get("pot") == "cooking":
-		return "%s is simmering · stir when it bubbles" % Recipes.RECIPES[n.potDish].name
+		return "%s is simmering" % Recipes.RECIPES[n.potDish].name
 	return null
 
 

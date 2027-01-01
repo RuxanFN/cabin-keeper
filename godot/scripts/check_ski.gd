@@ -150,7 +150,7 @@ static func _parts(road: Node3D) -> String:
 			return "the old gear came free after %d blows" % i
 		gear.blow()
 	mine._down = was_down
-	if bare != "An old gear, frozen in. You need a pick" or ready != "E: chip it free":
+	if bare != "An old gear, frozen in. You need a pick" or ready != "E: chip free":
 		return "the old gear says '%s' without a pick and '%s' with one" % [bare, ready]
 	if not SkiHill.has("gear") or gear.visible:
 		return "after three blows the old gear is %s and %s" % ["found" if SkiHill.has("gear") else "not found", "still there" if gear.visible else "gone"]

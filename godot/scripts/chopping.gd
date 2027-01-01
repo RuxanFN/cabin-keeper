@@ -123,8 +123,8 @@ func _refresh_dress() -> void:
 func _pile_label() -> String:
 	var n: Dictionary = GameState.n
 	if n.get("log", false):
-		return "E: stack the log"
-	return "E: take a log" if int(n.pile) > 0 else "The woodpile is empty"
+		return "E: stack log"
+	return "E: take log" if int(n.pile) > 0 else "No firewood"
 
 
 func pile_use() -> void:
@@ -148,7 +148,7 @@ func _block_label() -> String:
 	if n.get("blockLog", false):
 		return "Hold E: chop" if holding_axe() else ""
 	if n.get("log", false):
-		return "E: set the log on the block"
+		return "E: place log"
 	return ""   # the axe going back into the block is tool_spots.gd's prompt
 
 
@@ -170,9 +170,9 @@ func block_use() -> void:
 		_tint_log(n.logKind)
 		Sfx.play("log_set")
 		if n.logKind == "knot":
-			_note("A knotty one. The swing will buck: one more good hit, but it splits into extra firewood.")
+			_note("Knotty log: extra hit, extra wood.")
 		elif n.logKind == "birch":
-			_note("A birch log! Easy to split, and it burns hot and long.")
+			_note("Birch: easy to split, burns long.")
 		_refresh_dress()
 		return
 	if holding_axe():
@@ -255,17 +255,17 @@ func do_chop(grade: String) -> void:
 			var milestone: int = {3: 2, 5: 3, 8: 5, 12: 8}.get(st, 0)
 			if _rng.randf() < 0.1:
 				_coins(4)
-				_note("HEARTWOOD! A perfect golden grain. +4 coins")
+				_note("Heartwood! +4 coins")
 			elif milestone > 0:
 				_coins(milestone)
-				_note("%s %d perfect splits in a row. +%d coins" % ["LUMBERJACK!" if st >= 8 else ("ON FIRE!" if st >= 5 else "HOT STREAK!"), st, milestone])
+				_note("%s %d perfect in a row. +%d coins" % ["Lumberjack!" if st >= 8 else ("On fire!" if st >= 5 else "Hot streak!"), st, milestone])
 			else:
-				_note("PERFECT!" + (" x%d" % st if st > 1 else ""))
+				_note("Perfect!" + (" x%d" % st if st > 1 else ""))
 		else:
-			_note("GOOD SPLIT" + (" (streak x%d)" % int(n.axeStreak) if int(n.axeStreak) > 0 else ""))
+			_note("Good split" + (" (streak x%d)" % int(n.axeStreak) if int(n.axeStreak) > 0 else ""))
 	elif _swing.get("target", "") == "block" or _swing.is_empty():
 		if int(n.get("axeStreak", 0)) > 0:
-			_note("MISSED. Streak lost at x%d" % int(n.axeStreak))
+			_note("Missed. Streak x%d lost." % int(n.axeStreak))
 		n["axeStreak"] = 0
 	var last_t := _target
 	_target = {}
@@ -302,9 +302,9 @@ func do_chop(grade: String) -> void:
 		_pad.S.hold = 1.15
 		_pad.art.kind = "axe"
 	if add > 0:
-		_note(("Clean split! %d pieces of firewood in one swing." if clean else "Split into %d pieces of firewood.") % add)
+		_note(("Clean split! +%d firewood" if clean else "+%d firewood") % add)
 	else:
-		_note("Your arms are full. Feed the fire first.")
+		_note("Arms full. Feed the fire.")
 	_refresh_dress()
 
 
@@ -672,8 +672,8 @@ class AxePad extends CanvasLayer:
 		var sway := ch.axe_sway(float(A.t)) if not A.is_empty() else Vector2.ZERO
 		art.draw_axe(_dt, S, A, ch._target, sway, ch._swing, n.get("logKind"), int(n.get("axeStreak", 0)), Chopping.axe_radii(), float(n.get("time", 0.0)))
 		var lk = n.get("logKind")
-		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % "let go" if not A.is_empty()
-			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E or click to raise the axe")
+		var text := "Split!" if S.split != null else ("Hold the gold · %s to swing" % "let go" if not A.is_empty()
+			else ("Knotty log · " if lk == "knot" else ("Birch · " if lk == "birch" else "")) + "Hold E or click to raise the axe")
 		if S.split != null:
 			_lh = cozy.present_split(_c, _dt, art, S.split, int(n.get("axeStreak", 0)), float(n.get("time", 0.0)), text, _lh)
 		else:

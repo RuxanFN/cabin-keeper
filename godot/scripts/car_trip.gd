@@ -61,7 +61,7 @@ func _ready() -> void:
 	var spare := Usable.new()
 	spare.radius = 3.4
 	spare.priority = 2
-	spare.label = func(): return _fix_label("flat", "Hold E: change the flat") if flat >= 0 and not car.driving and not GameState.ui_open else ""
+	spare.label = func(): return _fix_label("flat", "Hold E: change tyre") if flat >= 0 and not car.driving and not GameState.ui_open else ""
 	spare.used.connect(func(_p): start_fix("flat"))
 	car.add_child.call_deferred(spare)
 	_spare = spare   # it covers the flat wheel (start_flat)
@@ -108,12 +108,12 @@ func door_stuck() -> bool:
 		"stuck":
 			n.carDoor = "jolted"
 			_jolt()
-			_note("The door's frozen to the frame. It won't budge.")
+			_note("The door's frozen shut.")
 			return true
 		"jolted":
 			Sfx.play("door_frost", car.global_position + Vector3.UP, 0.75)
 			n.carDoor = "fine"
-			_note("A hip-check, and it gives with a crack of ice.")
+			_note("The door's free.")
 	return false
 
 
@@ -162,12 +162,12 @@ func start_stall() -> void:
 	_crank_t = 0.0
 	if car.driving:   # you hear it try, and give up, before you touch anything
 		_crank()
-	_note("The engine coughs and won't catch. Hold W to crank it.")
+	_note("Engine won't catch. Hold W to crank.")
 
 
 ## What the hood says while the engine needs help (CarParts asks before its own open and shut).
 func hood_label() -> String:
-	return _fix_label("stall", "Hold E: get her running") if stalled else ""
+	return _fix_label("stall", "Hold E: repair") if stalled else ""
 
 
 ## E on the hood while she's stalled: up it goes and the fix begins (true: CarParts does nothing else).
@@ -191,7 +191,7 @@ func _cranking(dt: float) -> void:
 		_cranks += 1
 		_crank()
 		if _cranks == 3:
-			_note("Nothing. Get out and have a look under the hood.")
+			_note("No luck. Check under the hood.")
 
 
 # --- the flat -----------------------------------------------------------------------------------------------------
@@ -207,7 +207,7 @@ func start_flat(i := -1) -> void:
 	w.wheel_radius = FLAT_RADIUS   # its grip: drive_car's _surfaces takes FLAT_SLIP off it while flat
 	_refresh()
 	Sfx.play("thud", w.global_position, 1.0, 0.7)
-	_note("Thump, thump, thump... a flat tyre. The spare's under the bed.")
+	_note("Flat tyre. The spare's under the bed.")
 
 
 func _thump(dt: float) -> void:
@@ -255,14 +255,14 @@ func _fix(dt: float) -> void:
 		car._engine_on = 0.01   # the engine bed starts with it
 		car.parts.set_hood(false)
 		Sfx.play("stall_start", car.to_global(Vector3(0, 1.0, -1.4)), 1.0)
-		_note("She's running. The hood's down, hop in.")
+		_note("She's running. Hop in.")
 	else:
 		var w: VehicleWheel3D = car._wheels[flat]
 		w.wheel_radius = _flat_keep.r
 		_spare.boxes.clear()
 		flat = -1
 		Sfx.play("thud", w.global_position, 0.6, 1.1)
-		_note("Spare's on. Good as new, nearly.")
+		_note("Spare's on.")
 	fixing = ""
 	_refresh()
 
