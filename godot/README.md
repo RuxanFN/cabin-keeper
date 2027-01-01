@@ -562,15 +562,13 @@ The chop pad is the big one in the middle (`CozyPad.big`, `PadFrame.big`).
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.
-Minigame pads (`scripts/cozy_pad.gd`, `CozyPad`, and its stir, seasoning, fish, axe, cocoa and cookie pads; Kevin 2026-12-13: "more
+Minigame pads (`scripts/cozy_pad.gd`, `CozyPad`, and its stir, seasoning, fish, axe and cookie pads; Kevin 2026-12-13: "more
 satisfying, higher quality, cuter"): a hit throws outlined hearts and stars, a white impact star and a hopping word (PERFECT!,
 NICE!, OOPS in a 3 x 5 font at 2x; only the newest hit's word shows), holds the picture a few frames (hit-stop: `_stop`) and
 squashes the pad about its bottom. A miss puffs a grey cloud and shakes. No hard rings: a pad over liquid sets `splash` each frame
 (the broth, cocoa), and a hit there throws drops and a soft broken `ripple` in that colour. `stars()` hops a newly earned star
 and runs a glint along the row. Soup pieces (`CozyStir.FOOD`): potato and turnip chunks with peel, carrot coins with their core,
-onion ring pieces; each kind rides every ring of the swirl. The marshmallow drop sits under a kitchen window
-(`CozyCocoa._paint_window`: a snowy night with pines, a moon, frost in the corners and a sill; `_window_life` drifts snow
-past and twinkles a string of lights along the top) with steam off the mug. The seasoning scale dithers from bland into fine
+onion ring pieces; each kind rides every ring of the swirl. The seasoning scale dithers from bland into fine
 into salty, lit like a rounded bar, with ruler notches. Cookies (Kevin 2026-12-15, "roll, cut, ice" in place of the scoop):
 `scripts/dough_sheet.gd` (`DoughSheet`) is the dough as a 14 x 8 grid of thickness cells. Rolling pushes the thick dough
 ahead of the pin and evens it out under it, and never loses any (the check measures that); the pin turns to lie across the
@@ -599,14 +597,9 @@ Pictures: `-- --inn --all-up --motion-shots <dir> --of lantern,sign,tree` (four 
 
 Feel while you act (Kevin 2026-12-18): `Sfx.hold("pour", vol, pitch)`, called every frame, plays a loop for as long as you do
 something and fades by itself when the calls stop; the loops are in `Sfx.HOLDS`, generated ones
-in `assets/sfx/pads/` (see Audio). The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.
+in `assets/sfx/pads/` (see Audio). The reel's ratchet quickens with the tension.
 Broth: `CozyStir.rich` (good circles, 0 to 8) deepens the soup and adds golden eyes of fat; five perfect circles in a row
-(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `golden()`, the golden swirl. Looks only, no extra stars. Cocoa (Kevin 2026-12-25, after
-Dave the Diver's tea; `docs/superpowers/specs/2026-12-25-cocoa-pour-design.md`): `scripts/cocoa_pour.gd` (`CocoaPour`) is the liquid, blobs
-falling into a row of columns that heap up, slosh and settle without losing any; it knows no drawing or sound. `CozyCocoa.draw_pour` paints
-it in a mug cut open (`_mug`, shared with the marshmallow drop) and hangs the grade on a sign. Grading uses the settled level (`fill()`), once
-everything in the air has landed; less than `CocoaPads.POUR_MIN` does not end a pour. The graded mug stays up `POUR_SHOW` s before the marshmallows, which duck, bob and
-melt (`m.wet`, `CozyCocoa.MELT`). Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
+(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `golden()`, the golden swirl. Looks only, no extra stars. Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
 with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <dir>` also saves the catch (`catch_*.png`).
 
 ## Treats: skillet, toasting fork, bread, pie, coffee (Kevin 2026-12-25)
@@ -638,8 +631,7 @@ Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys
 ### Cocoa, cookies, mugs and quilts (port PR 8)
 `scripts/cocoa.gd` (`Cocoa`, child of the inn, after `Cooking`) is the sweet side of the kitchen, with 1.0's numbers and lines:
 the kettle on the hearth (`n.kettle` empty, heating, ready; `n.kheat`; boils on a fire of 20+, twice as fast with `kettle2`), E held
-at a whistling kettle pours (`cocoa_pads.gd` pour pad: hold E or click, let go just before the gold line; a guest who wants cocoa may
-want it to the brim), a perfect pour starts the marshmallow drop (three, one maybe golden: deluxe cocoa), cookie dough on the
+at a whistling kettle pours (by hand, see below; a guest who wants cocoa may want it to the brim), a perfect pour starts the marshmallow drop (three, one maybe golden: deluxe cocoa), cookie dough on the
 baker's counter (`n.dough`, six scoops on a swinging scoop, kinds from the cookie upgrades), the Dutch oven (`n.oven`, needs a fire
 of 25 to bake, 15 to brown; golden window with a ding; crisp if left), and the quilt from the chest by the door (`n.blanket`).
 Held: `Hands.carried` "cup", "dough", "cookies", "blanket" (mittens as in 1.0 `HANDS`). F sips cocoa (+22/40/50/60 body) or eats a
@@ -647,7 +639,17 @@ cookie (+15). Guests get a gift Usable that calls `receive("cocoa" | "cookie" | 
 tip is +2 for their favourite (`cookie_fav`), +1 perfect, -1 crisp. `scripts/guest_quilt.gd` lays the quilt over a seated
 guest's knees, in the tartan of the one you carry. Left for other PRs: steam, whistle, hearts, coin flies,
 sounds, quest events, the cat and a spill.
-Check: `scripts/check_cocoa.gd` (after the cooking check): kettle, perfect pour, deluxe cocoa to a stub guest, F sip, six perfect
+
+**Pouring it (Christian, 2027-01-01: "we don't need a pixel minigame for hot cocoa either"):** `scripts/cocoa_mug.gd` (`CocoaMug`) does it on the hearthstone.
+The view leans in (`CloseView`), the left mitten sets an `Item_mug` down, the right one lifts the room's own kettle by its grip. Hold E or the button: it tips
+and pours; let go a little early, what is in the air still lands. `scripts/cocoa_pour.gd` (`CocoaPour`) is the rule, in metres and mugs, with no drawing or sound: it
+also says where the kettle is at each lean. The cocoa is the mug's own `CocoaTop` rising, which `Liquids` makes slosh; the stream is a tube round the falling lumps.
+The gold band and the dashed ends of "good" are painted on the inside of the glaze (`shaders/cocoa_band.gdshader`). Less than `POUR_MIN` does not end a pour; over
+`CocoaPour.HOLDS` it runs down the mug (`Cocoa_spill`, `build_clay_props.py -- chores`). After a perfect one the fingers bring three marshmallows: your hand drifts, the mouse, A/D
+or the stick bring it back, E or a click lets go, and the ring under it is gold when it would go in. A step back leaves at any time. The mug then
+goes to your hand as it is: `n.cupFill`, `n.mallows`. Strip of it: `-- --inn --window-shots <dir> cocoa`.
+
+Check: `scripts/check_cocoa.gd` (after the cooking check): stepping back from a full kettle, perfect pour, deluxe cocoa to a stub guest, F sip, six perfect
 scoops, bake, golden cookies to a guest, the chest quilt on a real guest. Screenshots: `godot --path godot -- --inn --cocoa-shots <dir>`.
 ## Night flow and the morning (port PR 9)
 `scripts/night_flow.gd` (`NightFlow`, a child of the scene that has the `Inn`, `Player` and `Guests`; `mountain_inn.gd` adds it in one line) is 1.0's "Night flow".

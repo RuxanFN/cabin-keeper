@@ -19,6 +19,7 @@ const P := {
 	"snow": Color("e3eef0"), "soot": Color("2e2629"), "iron": Color("4a4048"), "iron2": Color("6e6470"),
 	"iron3": Color("9a8f98"), "iron4": Color("c9bfc4"),
 }
+const COPPER := [Color("3a1a12"), Color("6e3420"), Color("a8582c"), Color("d4843e"), Color("f0b070"), Color("ffe6bc")]   ## coffee and syrup pans
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const LIGHT := Vector3(-0.45, -0.55, 0.70)   ## from the top left, toward the viewer
 

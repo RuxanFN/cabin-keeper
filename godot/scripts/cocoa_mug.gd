@@ -12,9 +12,9 @@ const GRIP := Vector3(0.0, 0.31, 0.0)        ## the kettle's wooden grip (along 
 const GRIP_R := 0.019                        ## ... and how thick it is
 const MUG_GRIP := Vector3(0.0765, 0.060, 0.0)
 const TOP_Y := 0.0895                        ## m, the cocoa's top in the model
-const EYE := Vector3(-0.05, 0.70, 0.54)      ## from the mug's foot
-const LOOK := Vector3(0.045, 0.145, 0.0)
-const FOV := 42.0
+const EYE := Vector3(-0.17, 0.80, 0.74)      ## from the mug's foot
+const LOOK := Vector3(0.07, 0.15, 0.0)
+const FOV := 35.0
 
 const POUR_MIN := 0.12      ## less than this is a slip of the finger: the pour goes on
 const POUR_SHOW := 1.25     ## the full mug settles this long before the marshmallows
@@ -269,7 +269,7 @@ func _open() -> void:
 	_kettle = (get_parent().get_parent() as Node).dress.model.get_node_or_null("Item_kettle")
 	if _kettle:
 		_home = _kettle.global_transform
-	_arms = WorldArms.new(p.hands, to_global(AT + Vector3(-0.1, 0.55, 0.45)))
+	_arms = WorldArms.new(p.hands, to_global(AT + Vector3(-0.7, 1.0, 0.9)))
 	add_child(_arms)
 	_right = _arms.arm("grip", false, GRIP_R)
 	_left = _arms.arm("grip", true, 0.0066)
@@ -363,17 +363,25 @@ func _take() -> void:
 	var h := cc._hands()
 	if h == null or not GameState.n.get("cup"):
 		return
-	var from := _mug.global_transform
-	remove_child(_mug)
-	_mug.transform = Transform3D.IDENTITY
-	(_mug.find_child("MugGlaze", true, false) as MeshInstance3D).material_overlay = null
-	HandMove.go(h, _mug, HandMove.world(func(): return from), func(): return h.hand_at() * Cocoa.mug_held(),
-		{"at": MUG_GRIP, "along": Vector3.UP, "r": 0.0066, "keep": true, "clear": true, "out_t": 0.3, "move_t": 0.6,
+	var here := _mug
+	var from := here.global_transform
+	var n: Dictionary = GameState.n
+	var held := Hands.clone_item("Item_mug")
+	dress(held, float(n.get("cupFill", 1.0)), int(n.get("mallows", 0)), bool(n.get("goldMallow", false)))
+	HandMove.go(h, held, HandMove.world(func(): return from), func(): return h.hand_at() * Cocoa.mug_held(),
+		{"at": MUG_GRIP, "along": Vector3.UP, "r": 0.0066, "keep": true, "clear": true, "out_t": CloseView.EASE, "move_t": 0.6,
+		"taken": _lifted.bind(here),
 		"put": func(was: Transform3D): h.hand_over("cup", was)})
-	_mug = null
-	for i in 4:
-		_spill.get_node("RunAt%d" % i).visible = false
+
+
+## The hand is on it: the one on the hearth, which stood there till now, is the one in your hand.
+func _lifted(here: Node3D) -> void:
 	Sfx.play("cup_lift", null, 0.7)
+	if is_instance_valid(here):
+		here.visible = false
+	if is_instance_valid(_spill):
+		for i in 4:
+			_spill.get_node("RunAt%d" % i).visible = false
 
 
 # ---------------------------------------------------------------- drawn after the view, each frame

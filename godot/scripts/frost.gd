@@ -364,9 +364,9 @@ func _hold_cloth(dt: float) -> void:
 	var turn := clampf(-vel.x * 0.32, -0.42, 0.42) + sin(now.x * 40.0 + now.y * 31.0) * 0.07
 	var up := Vector3.UP.rotated(out, turn)
 	var press := minf(vel.length() * 0.10, 0.12) * (1.0 - float(_at.lift))
-	_cloth.global_transform = Transform3D(Basis(up.cross(out), up, out) * Basis.from_scale(Vector3(1.0 + press * 0.5, 1.0 - press, 1.0 - press * 1.6)), at)
+	_cloth.global_transform = Transform3D(Basis(up.cross(out), out, -up) * Basis.from_scale(Vector3(1.0 + press * 0.5, 1.0 - press * 1.6, 1.0 - press)), at)   # it lies on its back in its file: y is its thickness
 	_cloth.visible = true
-	_arms.get_child(0).position = flat.call(eye + Vector2(-0.3, 0.3), OFF)
+	_arms.get_child(0).position = flat.call(eye + Vector2(-0.5, 0.5), OFF + 0.5)
 	# the palm lies nearly flat on the cloth and the wrist gives: the forearm comes from your shoulder
 	var sh := _arms._shoulder(_arm)
 	var d := (sh - at).normalized()

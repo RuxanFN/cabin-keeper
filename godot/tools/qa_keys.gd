@@ -94,11 +94,13 @@ func go() -> void:
 		n["seasonN"] = 3, func(): return not cook.stir.stir.is_empty(), 0.5, func(): return cook.stir.stir.is_empty())
 	n["pot"] = "empty"
 	await _t("kettle", cocoa.kettle_use, func():
-		cocoa.pads.pour = {}
+		cocoa.mug._close()
 		n["cup"] = false
 		n["kettle"] = "ready", func():
-		return cocoa.pads.pour.get("fill", 0.0) > 0.02, 1.8)
-	cocoa.pads.pour = {}
+		return cocoa.mug.pour.get("fill", 0.0) > 0.02, 2.6)
+	cocoa.mug._close()
+	player.cam.make_current()
+	player.still = false
 	n["cup"] = false
 	await _w(1.5)
 	await _t("cat", cat.usable, func():

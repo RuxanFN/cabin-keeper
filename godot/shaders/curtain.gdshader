@@ -18,7 +18,8 @@ void vertex() {
 	cloth = VERTEX.xy;   // before the draught: the checks move with the cloth
 	float h = clamp(-VERTEX.y / 1.22, 0.0, 1.0);
 	float w = h * h;
-	VERTEX.x *= 1.0 - .46 * tied * exp(-pow((VERTEX.y + .74) / .26, 2.0));
+	float g = (VERTEX.y + .74) / .26;
+	VERTEX.x *= 1.0 - .46 * tied * exp(-g * g);   // never pow(): of a number below 0 it is NaN, and the cloth under the tie was gone
 	VERTEX.z += (draught * .16 + sin(VERTEX.x * 5.0 + TIME * 3.1) * .035 * flutter) * w;
 	VERTEX.x += sin(TIME * 2.3 + VERTEX.y * 2.0) * .012 * flutter * w;
 }

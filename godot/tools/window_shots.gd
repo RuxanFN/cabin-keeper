@@ -156,7 +156,7 @@ func _cocoa() -> void:
 			await snap("cocoa_%d_in%d.png" % [run, i])
 		var P := m.pour
 		P.hold = true
-		var stop: float = (P.p.x + P.p.y) * 0.5 - 0.05 if run == 0 else 2.0
+		var stop: float = (P.p.x + P.p.y) * 0.5 - 0.088 if run == 0 else 2.0
 		var t := 0
 		while not m.pour.is_empty() and t < 60:
 			if P.fill >= stop:

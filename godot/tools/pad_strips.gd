@@ -1,8 +1,8 @@
 extends SceneTree
 ## Frame strips of the repainted pads (CozyPad): runs each pad at 60 fps through a short scripted moment (a hit, a new star,
-## a pour, a plop) and saves every few frames side by side, 2x, as screenshots/pads/strip_<pad>.png. Pixels only (what
+## a cut) and saves every few frames side by side, 2x, as screenshots/pads/strip_<pad>.png. Pixels only (what
 ## `present` adds on screen, the pop and hit-stop, is not in it). Runs headless:
-## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough deco oven season chop]
+## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish dough deco oven season chop]
 
 const OUT := "res://screenshots/pads/"
 const DT := 1.0 / 60.0
@@ -12,7 +12,7 @@ const COLS := 6
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var want := OS.get_cmdline_user_args()
-	for k in ["stir", "fish", "pour", "drop", "dough", "deco", "oven", "season", "chop"]:
+	for k in ["stir", "fish", "dough", "deco", "oven", "season", "chop"]:
 		if want.is_empty() or k in want:
 			call("_" + k)
 	quit()
@@ -80,46 +80,6 @@ func _fish() -> void:
 		if i == 30:
 			pad.burst(104, 74, "perfect")
 		pad.draw(DT, F, Vector2(0.22, 0.76), 2.0 + t))
-
-
-func _pour() -> void:   # a perfect pour, then one that goes over the rim
-	for over in [false, true]:
-		var pad := CozyCocoa.new()
-		var sim := CocoaPour.new()
-		var PP := {"sim": sim, "p": Vector2(0.77, 0.83)}
-		var S := {"off": -1}
-		_strip("pour_over" if over else "pour", pad, 390, _every(0, 390, 13), func(i: int, t: float) -> void:
-			var hold: bool = S.off < 0 and sim.fill() < (1.06 if over else 0.71)
-			if not hold and S.off < 0:
-				S.off = i
-			sim.step(DT, hold, PP.has("grade"))
-			if PP.has("grade"):
-				PP.gt += DT
-			elif S.off >= 0 and sim.quiet():
-				PP["grade"] = "miss" if over else "perfect"
-				PP["gt"] = 0.0
-				print("let go at frame ", S.off, ", settled at ", snappedf(sim.fill(), 0.001))
-				pad.burst_quiet(CocoaPour.MX, CocoaPour.level_y(minf(sim.fill(), 1.0)), PP.grade)
-			pad.draw_pour(DT, PP, 2.0 + t))
-
-
-func _drop() -> void:
-	var pad := CozyCocoa.new()
-	var D := {"t": 0.0, "hx": 56.0, "left": 2, "fall": [], "in_mug": [], "gold": true, "sd": 0.0, "wob": false}
-	var m := {"x": 56.0, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": false, "done": false, "in": false, "off": 0.0}
-	_strip("drop", pad, 324, _every(0, 72, 6) + _every(72, 324, 42), func(i: int, t: float) -> void:
-		if i == 6:
-			D.left = 1
-			D.fall.append(m)
-		if not m.done and D.fall.size() > 0:
-			m.vy += 260.0 * DT
-			m.y += m.vy * DT
-			if m.y >= 49.0:
-				m.done = true
-				m["in"] = true
-				D.in_mug.append(m)
-				pad.burst(m.x * 2.0, 98, "good")
-		pad.draw_drop(DT, D, true, 56.0, 2.0 + t))
 
 
 func _dough() -> void:   # rolling the ball out (frames 0-35), then cutting: a star, a tree, a mitten, a miss

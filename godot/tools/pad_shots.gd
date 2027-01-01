@@ -76,11 +76,6 @@ func _init() -> void:
 	shot(art, "season")
 	art.draw_season(0, {"t": 1.0, "kind": "herbs", "c": 0.55, "sd": 1.0, "fall": {"t": 0.2, "v": 0.4, "grade": "good"}}, soup, 1, 0.0, t)
 	shot(art, "season_fall")
-	art.draw_pour(0, {"fill": 0.5, "tilt": 0.5, "by_key": false, "stop": false, "c": 0.7, "brim": false, "g": Vector2(0.6, 0.8), "p": Vector2(0.67, 0.73)}, true, t)
-	shot(art, "pour")
-	var D := {"t": 1.0, "hx": 40.0, "left": 2, "fall": [{"x": 50.0, "y": 30.0, "gold": false}], "in_mug": [{"off": 2.0, "gold": false}], "gold": true, "sd": 1.0, "wob": false}
-	art.draw_drop(0, D, true, 56.0 + 30.0 * sin(1.0 * 1.25 + 1.0), t)
-	shot(art, "drop")
 	art.draw_dough_pick(0, {"phase": "pick", "kinds": ["choc", "sugar", "snick", "ginger"], "sel": 1, "t": 0.0, "placed": [], "sd": 1.0}, COOKIE, t)
 	shot(art, "dough_pick")
 	var DD := {"phase": "scoop", "kinds": ["choc"], "sel": 0, "t": 0.5, "placed": [{"x": 31.0, "y": 34, "grade": "perfect"}, {"x": 66.0, "y": 34, "grade": "miss"}], "sd": 1.0, "done": false}
