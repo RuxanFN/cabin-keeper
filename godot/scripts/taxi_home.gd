@@ -64,15 +64,19 @@ func _ready() -> void:
 ## The point of its way nearest `p`, but never in a crossing.
 func _pick(p: Vector3) -> float:
 	var w: Dictionary = ways.taxi
-	var best := 0
-	for i in w.pts.size():
-		if _flat(w.pts[i], p) < _flat(w.pts[best], p):
-			best = i
-	var s := clampf(best * step_m, WAITS, (w.pts.size() - 1) * step_m - 14.0)
+	var s := clampf(_nearest(w, p) * step_m, WAITS, (w.pts.size() - 1) * step_m - 14.0)
 	for st in w.stops:
 		if s > float(st.s) - NOSE and s < float(st.s) + PAST:
 			s = float(st.s) - NOSE - 1.0
 	return s
+
+
+static func _nearest(w: Dictionary, p: Vector3) -> int:
+	var best := 0
+	for i in w.pts.size():
+		if _flat(w.pts[i], p) < _flat(w.pts[best], p):
+			best = i
+	return best
 
 
 func _clear_round(r: float) -> void:
@@ -98,7 +102,8 @@ func _go(to: String) -> void:
 				return
 			GameState.g.coins -= COST
 			first = 0
-			while first < TaxiView.SHOTS.size() - 2 and TaxiView.SHOTS[first].s < pick:
+			var on := _nearest(ways.tour, at(ways.taxi, pick)) * step_m   # the film goes the long way: from where that passes them
+			while first < TaxiView.SHOTS.size() - 2 and TaxiView.SHOTS[first].s < on:
 				first += 1
 			_film_s = TaxiView.OFF_S
 			for i in range(first, TaxiView.SHOTS.size()):

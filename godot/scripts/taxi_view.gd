@@ -2,30 +2,41 @@ class_name TaxiView
 extends Node3D
 ## The way to the inn as it is seen (taxi.gd; Christian, 2027-01-01): through the keeper's own eyes you take the taxi's back door by its handle, duck in, pull it shut
 ## and are driven off; then a short film of the town as the taxi goes through it (SHOTS: it is put down further on at each cut); then it is the inn's lay-by,
-## and the taxi pulls in. Esc skips to that. The HUD is away meanwhile.
-## The climb is car_climb.gd's the other way round: you stand on the right of the car, so the left hand has the handle and the right one pulls the door shut.
+## the taxi pulls in, and you climb out through your own eyes: the door by its armrest, out, and shut by its edge. Esc skips to the lay-by. The HUD is away meanwhile.
+## The climbs are car_climb.gd's the other way round: you stand on the right of the car, so the left hand has the outside handle and the door's edge, and the right one the armrest.
+## A hand only takes what the arm is long enough for: the eyes lean to it, or the sleeve would end in the picture (FpArm.LONG; Taxi.check_ride looks at every frame).
 
 const STANCE := Vector3(1.55, 0.0, 1.5)        ## where you stand to work the door (car space): behind it, clear of its swing
 const EYE := 1.62
 const BAR := Vector3(0.05, 0.885, 0.655)       ## the outside handle, in the door's space (npc_car_kinds.py rear_doors)
 const PULL := Vector3(-0.125, 0.735, 0.36)     ## and the armrest you pull it shut by (build_taxi_inside.py card)
+const EDGE := Vector3(-0.01, 0.97, 0.784)      ## its rear edge, where you take it to swing it shut from outside
+const SHOULDER := Vector3(0.24, -0.3, 0.06)    ## from your eyes, the right one: below the picture, and clear of the mitten
 const SEATED := Vector3(0.235, 1.26, 1.33)     ## your eyes on the back seat
 const WALK := 2.6                              ## m/s up to the door
 const REACH := 0.45                            ## s the last of that takes at least, the hand going out
 const IN_END := 3.05                           ## s from there until you sit, looking ahead
-const IN_AT := [[0.45, Vector3(1.55, 1.6, 1.5)], [0.72, Vector3(1.6, 1.6, 1.56)], [1.02, Vector3(1.42, 1.52, 1.32)], [1.32, Vector3(1.06, 1.36, 1.14)],
-	[1.62, Vector3(0.64, 1.28, 1.06)], [1.9, Vector3(0.36, 1.24, 1.16)], [2.1, Vector3(0.27, 1.24, 1.3)], [2.5, SEATED], [3.05, SEATED]]
-const IN_LOOK := [[0.45, Vector3(-44, 74, 0)], [0.74, Vector3(-30, 64, 0)], [1.05, Vector3(-34, 70, 0)], [1.35, Vector3(-28, 62, -3)], [1.65, Vector3(-20, 30, -4)],
-	[1.9, Vector3(-22, -36, 0)], [2.14, Vector3(-27, -62, 2)], [2.34, Vector3(-25, -56, 0)], [2.6, Vector3(-12, -22, 0)], [3.05, Vector3(-2, 3, 0)]]
+const IN_AT := [[0.45, Vector3(1.27, 1.4, 1.42)], [0.72, Vector3(1.43, 1.48, 1.52)], [1.02, Vector3(1.42, 1.5, 1.36)], [1.32, Vector3(1.06, 1.36, 1.14)],
+	[1.62, Vector3(0.66, 1.28, 1.06)], [1.86, Vector3(0.44, 1.23, 1.1)], [2.08, Vector3(0.56, 1.22, 1.0)], [2.3, Vector3(0.48, 1.22, 1.06)], [2.5, Vector3(0.34, 1.24, 1.2)], [2.8, SEATED], [3.05, SEATED]]
+const IN_LOOK := [[0.45, Vector3(-46, 58, 0)], [0.74, Vector3(-38, 50, 0)], [1.05, Vector3(-34, 70, 0)], [1.35, Vector3(-28, 62, -3)], [1.65, Vector3(-20, 24, -4)],
+	[1.9, Vector3(-24, -40, 0)], [2.1, Vector3(-30, -58, 2)], [2.34, Vector3(-28, -50, 0)], [2.6, Vector3(-14, -22, 0)], [3.05, Vector3(-2, 3, 0)]]
+const OUT_END := 3.5           ## s getting out takes, from the seat to your own feet
+const OUT_AT := [[0.0, SEATED], [0.45, Vector3(0.4, 1.25, 1.2)], [0.85, Vector3(0.56, 1.23, 1.04)], [1.15, Vector3(0.8, 1.27, 1.04)], [1.5, Vector3(1.18, 1.38, 1.2)],
+	[1.97, Vector3(1.6, 1.45, 1.42)], [2.2, Vector3(1.62, 1.45, 1.46)], [2.6, Vector3(1.56, 1.57, 1.47)]]   ## the last key is the keeper's own eyes (to_own_eyes)
+const OUT_LOOK := [[0.0, Vector3(-2, 3, 0)], [0.3, Vector3(-26, -30, 0)], [0.6, Vector3(-38, -52, 0)], [0.95, Vector3(-36, -56, 0)], [1.25, Vector3(-24, -60, 3)], [1.6, Vector3(-24, -26, 0)],
+	[1.95, Vector3(-34, 14, 0)], [2.2, Vector3(-34, 24, 0)], [2.55, Vector3(-30, 40, 0)]]
 const OFF_S := 1.9             ## s of it driving off, from the seat
 const DIP := 0.16              ## s into the dark at a cut, as long in it, and a little longer out
 ## [m along the way through town, s, the eye's two ends, what it looks at at both, fov]: in the town's space, or, `on` the taxi, in the taxi's, level.
 const SHOTS := [
 	{"s": 9.0, "secs": 3.0, "on": true, "eye": [Vector3(-3.1, 0.75, -3.6), Vector3(-3.4, 1.0, -4.6)], "look": [Vector3(0, 0.7, -0.6), Vector3(0, 0.7, -0.2)], "fov": 46.0},
-	{"s": 96.0, "secs": 2.8, "on": true, "eye": [Vector3(-4.4, 1.3, 4.6), Vector3(-4.2, 1.1, -1.4)], "look": [Vector3(0, 0.8, -1.5), Vector3(0, 0.8, -0.4)], "fov": 50.0},
-	{"s": 145.0, "secs": 3.5, "eye": [Vector3(83, 16, 23), Vector3(77, 18, 18)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},
-	{"s": 200.0, "secs": 2.3, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1.0, -3.5), Vector3(24, 1.0, -3)], "fov": 42.0},
-	{"s": 218.0, "secs": 3.0, "eye": [Vector3(-8, 1.0, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
+	{"s": 72.0, "secs": 3.2, "eye": [Vector3(161, 2, 0), Vector3(161.5, 2.2, 3)], "look": [Vector3(171, 2, 0), Vector3(178, 2.8, 14)], "fov": 50.0},
+	{"s": 101.0, "secs": 3.0, "eye": [Vector3(137, 1.5, 22.6), Vector3(136.5, 1.7, 23)], "look": [Vector3(160, 2.5, 21.5), Vector3(146, 2, 20)], "fov": 42.0},
+	{"s": 170.0, "secs": 3.4, "eye": [Vector3(97, 9, -3), Vector3(92, 8.5, -5)], "look": [Vector3(88, 1, 13), Vector3(76, 0.5, 13)], "fov": 46.0},
+	{"s": 206.0, "secs": 3.6, "eye": [Vector3(83, 16, 23), Vector3(77, 18, 18)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},
+	{"s": 238.0, "secs": 3.4, "eye": [Vector3(60, 2, -12.5), Vector3(59, 2.2, -13)], "look": [Vector3(74, 2.8, -28), Vector3(64, 3.2, -31)], "fov": 48.0},
+	{"s": 289.0, "secs": 2.8, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1, -3.5), Vector3(24, 1, -3)], "fov": 42.0},
+	{"s": 306.0, "secs": 3.4, "eye": [Vector3(-8, 1, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
 const OPEN := 0.5              ## s out of the dark at the inn
 const INN_EYE := Vector3(-7.0, 2.2, 2.6)   ## in the lay-by's space: where it is filmed from, easing on to INN_EYE_TO in EASE s
@@ -36,7 +47,7 @@ const EASE := 9.0
 var taxi: Taxi
 var cam: Camera3D
 var black: ColorRect
-var shown := ""               ## in, off, shot, inn
+var shown := ""               ## in, off, shot, inn, out
 var shot := 0
 var _t := 0.0
 var _shift := 0.0             ## s the walk up to the door takes more than REACH
@@ -143,20 +154,29 @@ func passed(at: float, t: float, dt: float) -> bool:
 
 
 func _climb() -> void:
+	var out := shown == "out"
 	black.color.a = 0.0
 	if _blink > 0.0:
 		black.color.a = 1.0 - absf(_t - _blink) / _blink if _t < _blink * 2.0 else 0.0
 		if _t < _blink:
 			return
+	if out:   # the film's lens and lamp, until it was dark
+		cam.fov = taxi.keeper.cam.fov
+		_fill.visible = false
 	var t := _t - _blink
 	var s := t - _shift
-	taxi._door.rotation.y = -CarClimb.door_at(s, false)   # with the hands, every frame
+	taxi._door.rotation.y = -CarClimb.door_at(s, out)   # with the hands, every frame
 	var xf := _car()
 	cam.global_transform = (xf * Keyed.pose(Keyed.at(_at, t), Keyed.at(_look, t))).orthonormalized()
 	if _arms.size() < 2:
 		return
 	var hinge: Vector3 = taxi._door.position
-	var door_then := func(at: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, -CarClimb.door_at(at, false)), hinge)
+	var door_then := func(at: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, -CarClimb.door_at(at, out)), hinge)
+	if out:   # pushed open, and let swing; then shut by its edge, and let go of as it goes
+		var push: Transform3D = door_then.call(minf(s, 1.02))
+		_take(1, xf, push * PULL, push.basis * Vector3.FORWARD, smoothstep(0.22, 0.5, s) * (1.0 - smoothstep(0.98, 1.2, s)))
+		_take(0, xf, door_then.call(minf(s, 2.46)) * EDGE, Vector3.UP, smoothstep(1.7, 2.0, s) * (1.0 - smoothstep(2.42, 2.72, s)))
+		return
 	_take(0, xf, door_then.call(minf(s, 0.76)) * BAR, Vector3.FORWARD, smoothstep(0.12, 0.44, s) * (1.0 - smoothstep(0.7, 0.9, s)))
 	var d: Transform3D = door_then.call(s)
 	_take(1, xf, d * PULL, d.basis * Vector3.FORWARD, smoothstep(1.78, 2.08, s) * (1.0 - smoothstep(2.54, 2.85, s)))
@@ -170,7 +190,7 @@ func _take(i: int, xf: Transform3D, at: Vector3, thumb: Vector3, k: float) -> vo
 		return
 	var eye := xf.affine_inverse() * cam.global_transform
 	var side := -1.0 if i == 0 else 1.0
-	var sh := eye.origin + Basis(Vector3.UP, eye.basis.get_euler().y) * Vector3(0.4 * side, -0.42, 0.02)   # well out to the side, or the sleeve hides the mitten
+	var sh := eye.origin + Basis(Vector3.UP, eye.basis.get_euler().y) * (SHOULDER * Vector3(side, 1, 1))
 	var rest := eye.origin + eye.basis * Vector3(0.36 * side, -0.62, -0.28)
 	FpArm.hold(a, xf * rest.lerp(at, k), xf.basis * thumb, xf * sh, CarCockpit.ARM_K)
 
@@ -215,11 +235,35 @@ func open() -> void:
 	create_tween().tween_property(black, "color:a", 0.0, OPEN)
 
 
+## It stands at the inn: a blink of dark, and you are in the back seat again, and get out.
+func climb_out() -> void:
+	_blink = DIP
+	_shift = 0.0
+	_at = OUT_AT.duplicate()
+	_look = OUT_LOOK.duplicate()
+	_show("out")
+	_fill.visible = true
+
+
+func out_s() -> float:
+	return _blink + OUT_END
+
+
+## The keeper stands beside the car now: the climb ends where their eyes are.
+func to_own_eyes() -> void:
+	var to: Transform3D = taxi.car.node.global_transform.affine_inverse() * taxi.keeper.cam.global_transform
+	_at.append([OUT_END, to.origin])
+	_look.append([OUT_END, Keyed.angles(to.basis.orthonormalized(), float(_look[-1][1].y))])
+
+
 ## Back to the keeper's own eyes.
 func stop() -> void:
 	if not is_processing():
 		return
 	set_process(false)
+	shown = ""
+	for a in _arms:
+		a.visible = false
 	_fill.visible = false
 	_hud(false)
 	taxi.keeper.cam.make_current()
@@ -264,7 +308,7 @@ func _car() -> Transform3D:
 
 func _aim() -> void:
 	match shown:
-		"in":
+		"in", "out":
 			_climb()
 		"off":
 			cam.global_transform = (_car() * Keyed.pose(SEATED, Vector3(-2, 3.0 + 9.0 * smoothstep(0.0, OFF_S, _t), 0))).orthonormalized()

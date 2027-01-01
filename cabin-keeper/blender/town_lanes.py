@@ -6,7 +6,7 @@ moved street moves them too. Plain Python (numpy; --map <png> needs Pillow); wri
 
 A route is points every STEP m, the speed to pass each at (bends slowly, braking in time for the next), and its stops: a traffic light's
 group, or a stop sign. Every route comes in at the street's west end (the mountain road's) and goes out there. The station's taxi (scripts/taxi.gd)
-has one of its own: round the turnaround at the end of East Main Street, and out.
+has two of its own, both from the turnaround at the end of East Main Street: `taxi`, straight out, and `tour`, the long way past the town's best, which is filmed.
 """
 import json, math, os, sys, random as _r
 import numpy as np
@@ -51,13 +51,15 @@ ROUTES = {
 (BX, BZ), BR = (191, -46), 5.6; eS = EMAIN.S[-1]   # the taxi stands on the turnaround's far side, by the station's steps, and goes round it the way everyone does
 TAXI = [np.array([(BX + BR * math.cos(a), BZ - BR * math.sin(a)) for a in np.linspace(-1.25, math.pi, 27)]),   # from before where it stands, so all of it is on the round (taxi.gd WAITS)
     lane(EMAIN, eS - 9, 7), lane(CHURCH, e0 - 6, 6), ring(ch - ccw * 5, sw + ccw * 5, -ccw), MOUT, OUT]
+TOUR = [TAXI[0], lane(EMAIN, eS - 9, eM + 7), lane(MILL, 7, near(MILL, CROSS.P[-1]) - 7), lane(CROSS, CROSS.S[-1] - 7, 7),   # past the pets' shop, the cinema and the burgers,
+    lane(SHORE, sS - 7, 8.5), lane(LAKE, 6.5, 5.5, 1.0), ring(lk + ccw * 5, sw - ccw * g, ccw), MOUT, OUT]   # by the lake and right round the square
 out = {}
-for name, parts in {**ROUTES, 'taxi': TAXI}.items():
+for name, parts in {**ROUTES, 'taxi': TAXI, 'tour': TOUR}.items():
     P = join(parts); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); keep = np.concatenate([[True], np.diff(s) > 1e-6]); P, s = P[keep], s[keep]
     S = np.arange(0, s[-1], STEP); P = np.stack([np.interp(S, s, P[:, 0]), np.interp(S, s, P[:, 1])], 1)
     for _ in range(6): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4   # the joins' last kinks
     T = np.gradient(P, axis=0); a = np.unwrap(np.arctan2(T[:, 1], T[:, 0])); k = np.abs(np.gradient(a)) / STEP; k = np.convolve(k, np.ones(7) / 7, 'same')
-    TOP, SIDE, BRAKE = (11.0, 2.4, 2.6) if name == 'taxi' else (7.0, 1.3, 1.6)   # m/s; m/s2 sideways and braking (taxi.gd's own): its driver knows the way
+    TOP, SIDE, BRAKE = (11.0, 2.4, 2.6) if name in ('taxi', 'tour') else (7.0, 1.3, 1.6)   # m/s; m/s2 sideways and braking (taxi.gd's own): its driver knows the way
     v = np.minimum(TOP, np.sqrt(SIDE / np.maximum(k, 1e-4))); v = np.maximum(v, 2.0)
     for i in range(len(v) - 2, -1, -1): v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2 * BRAKE * STEP))
     stops = []
@@ -75,14 +77,14 @@ for name, parts in {**ROUTES, 'taxi': TAXI}.items():
     b_ = np.argsort(-k)[:1]; print('   tightest at', P[b_[0]].round(1), end=' ')
     out[name] = {'pts': np.round(P, 2).tolist(), 'v': np.round(v, 2).tolist(), 'stops': sorted(stops, key=lambda q: q['i'])}
     print(name, 'long', round(float(S[-1])), 'm, slowest', round(float(v.min()), 1), 'm/s, sharpest', round(float(1 / k.max()), 1), 'm', out[name]['stops'])
-taxi = {'taxi': out['taxi']}
-json.dump({'step': STEP, 'routes': {k: r for k, r in out.items() if k != 'taxi'}, 'taxi': taxi}, open(os.path.join(GODOT, 'data', 'town_lanes.json'), 'w'), separators=(',', ':'))
+taxi = {k: out.pop(k) for k in ('taxi', 'tour')}
+json.dump({'step': STEP, 'routes': out, 'taxi': taxi}, open(os.path.join(GODOT, 'data', 'town_lanes.json'), 'w'), separators=(',', ':'))
 if '--map' in sys.argv:
     from PIL import Image, ImageDraw
     Z = 7; im = Image.new('RGB', (int(230 * Z), int(150 * Z)), (235, 240, 245)); D = ImageDraw.Draw(im); w = lambda p: ((p[0] + 22) * Z, (p[1] + 48) * Z)
     for r in ALLR:
         for p, t in zip(r.P, r.N): h = r.half; D.line([w(p - t * h), w(p + t * h)], fill=(120, 125, 135), width=int(Z * 1.2))
-    for (n, r), c in zip(out.items(), ('red', 'yellow', 'cyan', 'lime', 'orange', 'magenta', 'white')):
+    for (n, r), c in zip({**out, **taxi}.items(), ('red', 'yellow', 'cyan', 'lime', 'orange', 'magenta', 'white', 'pink')):
         D.line([w(p) for p in r['pts']], fill=c, width=3)
         for st in r['stops']: x, y = w(r['pts'][st['i']]); D.ellipse([x - 7, y - 7, x + 7, y + 7], outline='white', width=3)
     im.save(sys.argv[sys.argv.index('--map') + 1])
