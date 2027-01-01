@@ -406,6 +406,10 @@ func run() -> void:
 		await _sign_views(cam)
 		get_tree().quit(0)
 		return
+	if "--qa-browse" in OS.get_cmdline_user_args():
+		await _browse_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-air" in OS.get_cmdline_user_args():
 		await _air_views(w, cam)
 		get_tree().quit(0)
@@ -1610,6 +1614,64 @@ func _sign_views(cam: Camera3D) -> void:   # blender/clay_signs.py: NoColSign in
 					await get_tree().process_frame
 				get_viewport().get_texture().get_image().save_png("%s/sign_%s_%s_%d.png" % [dir, shop, "far" if far else "near", int(float(hs))])
 			print("QA SIGN ", shop, " ", s.global_position)
+
+
+## `--qa-browse`: every shop's Open sign with the door shut and open, then people at the shelves and at a window, a picture
+## every 0.15 s as they go from one routine to the next.
+func _browse_views(w: World, cam: Camera3D) -> void:
+	var life := w.town.get_node("Life") as TownLife
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it jumps from view to view
+	var snap := func(file: String) -> void:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, file])
+	NightClock.hold = 16.0
+	life.crowd.enable(false)
+	for shop in w.town.get_children().filter(func(n): return n.get("sign") is Node3D):
+		if OS.get_environment(ONLY_ENV) != "" and not (shop.kind in OS.get_environment(ONLY_ENV).split(",")):
+			continue
+		var out := (life.to_world(shop.kind + "_door_out") - life.to_world(shop.kind + "_door_in")).normalized()
+		var side := out.cross(Vector3.UP)
+		keeper.global_position = life.to_world(shop.kind + "_door_out") + out * 5.0 + Vector3(0, 0.3, 0)
+		for open in [false, true]:
+			shop.door.keeper_open = open
+			for _k in 90:
+				await get_tree().physics_frame
+			var at: Vector3 = shop.sign.global_position - Vector3(0, 0.12, 0)
+			var face: Vector3 = (shop.sign.get_parent() as Node3D).global_basis.z.normalized()
+			var along := face.cross(Vector3.UP)
+			cam.look_at_from_position(at + face * 0.35 + along * 0.75 + Vector3(0, 0.1, 0), at, Vector3.UP)   # nearly along the door: a gap shows
+			await snap.call("open_%s_%s_side" % [shop.kind, "open" if open else "shut"])
+			if not open:
+				cam.look_at_from_position(at + out * 1.5 + side * 0.5, at, Vector3.UP)
+				await snap.call("open_%s_front" % shop.kind)
+		shop.door.keeper_open = false
+	for v in [["grocery_door_in", 0], ["records_door_in", 1], ["clothing_door_out", 4], ["square", 11]]:
+		var P := life.crowd.browse(v[0]) if v[0] != "square" else TownPlaces.PLACES.square
+		if P.is_empty():
+			continue
+		var g := life.crowd._body(v[1])
+		g.position = P.pos
+		g.rotation.y = P.get("yaw", TownPlaces.PLACES[v[0]].yaw)
+		life.crowd.live.append(g)
+		life.crowd._st[g] = {"phase": "linger", "spot": {"name": v[0], "shop": "", "pose": "stand", "yaw": g.rotation.y, "pos": g.position}, "t": 999.0, "wave": 0.0,
+			"sit_k": -1.0, "speed": 0.9, "idle": TownIdle.fresh()}
+		keeper.global_position = life.to_world(String(v[0]).replace("_in", "_out")) + Vector3(0, 0.3, 0)
+		var s: Dictionary = life.crowd._st[g].idle
+		s.cd = 999.0
+		var back := -g.global_basis.z.normalized()
+		cam.look_at_from_position(g.global_position + back * 1.3 + g.global_basis.x.normalized() * 1.1 + Vector3(0, 1.35, 0), g.global_position + Vector3(0, 0.95, 0), Vector3.UP)
+		for d in ["look", "", "", "", "", ""] if v[0] != "square" else ["look", "hug", "cold", "hug", "look", "point"]:   # what they pick for themselves; out in the cold, the lot
+			if d != "":
+				s.do = d
+			s.left = 0.0 if d == "" else 2.0
+			for i in 10:
+				for _k in 9:
+					await get_tree().physics_frame
+				await snap.call("browse_%s_%s_%02d" % [v[0], s.do, Engine.get_physics_frames() % 100000])
+		life.crowd._free(g, "pictured")
+	life.crowd.enable(true)
 
 
 func _air_views(w: World, cam: Camera3D) -> void:
