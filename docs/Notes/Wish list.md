@@ -56,7 +56,6 @@ Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-s
 - [ ] **The night the train gets stuck:** snow blocks the line and its lights stand still in the dark. Lead twelve passengers back by lantern; they sleep on rugs, on the stairs and by the fire. The fullest night in the game and the biggest payday
 - [ ] **Voices on the radio:** fix an old radio in the loft and turn the dial through the static. Some nights someone is lost out there: work out where from what they can see, drive out and bring them home as guests
 - [ ] **Guests who aren't who they say:** a "salesman" with perfect boots and no samples. Notice the clues in their bag, hands and stories, and guess. Guess right for their real story and something rare
-- [ ] **Zipline home:** mend the old cable from the lookout tower and fly over the treetops down to your own yard
 - [ ] **Everybody up, it's the lights:** on a rare night of huge northern lights, ring a bell and the guests come out in quilts. One group photo, which hangs on your wall for good
 
 ## Ideas for a 2-hour demo

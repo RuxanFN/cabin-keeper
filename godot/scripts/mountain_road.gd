@@ -93,6 +93,7 @@ func prepare_zone() -> void:
 	_scatter_scenery()
 	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", []) + [ski.bench]))   # sit at the lookout with the thermos (lookout_bench.gd)
+	add_child(Zipline.new())   # the old cable from the tower down to the cabin (zipline.gd)
 	add_child(LookoutTower.new(props_at.get("tower", []) + [ski.tower()]))   # climb the tower, the town through the binoculars (lookout_tower.gd)
 	var solid := Node3D.new()
 	solid.name = "Props"
