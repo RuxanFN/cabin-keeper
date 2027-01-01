@@ -14,6 +14,7 @@ var park_end: Vector3
 var town_at: Transform3D        ## the town street's transform (main.tscn), at the road's end
 var props_at := {}              ## kind -> [Transform3D] from the model's PropAt_<kind>_<n> empties (zone space)
 
+const SIGNS := preload("res://assets/models/road_signs.glb")   ## build_road_signs.py: each place's own board, the STOP and junction signs
 const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadside.py: snowman, shrine, bench, cabins
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
@@ -98,6 +99,12 @@ func prepare_zone() -> void:
 	solid.name = "Props"
 	solid.set_script(SOLID)
 	add_child(solid)
+	var boards := SIGNS.instantiate()
+	for n in road_model.find_children("SignAt_*", "Node3D", true, false):   # SignAt_<key>_<n>: Sign_<key>
+		var b: Node3D = boards.find_child("Sign_" + String(n.name).split("_")[1], false, false).duplicate()
+		b.transform = _local_xf(n)
+		solid.add_child(b)
+	boards.free()
 	var far := Node3D.new()
 	far.name = "Vista"
 	add_child(far)
