@@ -249,7 +249,7 @@ func _baking(gs: Guests, nf: NightFlow) -> String:
 	if not await _until(func(): return GameState.n.get("tray") == "hand", 12.0):
 		return "Tilly never handed over her tray (%s)" % GameState.n.get("tray")
 	var cc := inn_.get_node("Cocoa") as Cocoa
-	if not cc.dough_prompt()[0].begins_with("Set Tilly"):
+	if not cc.dough_prompt()[0].begins_with("Put down"):
 		return "with the tray in hand the counter says %s" % [cc.dough_prompt()]
 	cc._use_dough()
 	if not await _until(func(): return GameState.n.get("tray") == "counter" and cc._tray != null, 8.0) or not cc.dough_prompt()[0].begins_with("Cut"):

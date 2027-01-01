@@ -5,7 +5,7 @@ same origin, same size, the same names on the parts the game moves or looks for.
 
   blender.exe -b --factory-startup --python blender/build_clay_outside.py -- <set>[,<set>] [--out <dir>] [--only Prop_rocker] [--preview <png>]
 
-Sets: fence, porch, garden, nook, shore, stones, sauna. One glb and one map each, godot/assets/models/clay_<set>.glb; the build itself is build_clay_props.py's.
+Sets: fence, snap, rowan, porch, garden, nook, shore, stones, sauna. One glb and one map each, godot/assets/models/clay_<set>.glb; the build itself is build_clay_props.py's.
 The snow on the fence is a mesh of its own (material FenceSnow): winter.gd heaps it up as the night goes on.
 """
 import os, sys
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_clay_props import *
 from clay_rock import boulders
 from clay_front import soft, hash2, pick, snowcap, slope, mixhex
-RES.update(fence=2048, porch=2048, garden=2048, nook=2048, shore=2048, stones=2048, sauna=2048)
+RES.update(fence=2048, snap=512, rowan=1024, porch=2048, garden=2048, nook=2048, shore=2048, stones=2048, sauna=2048)
 FW, FWD, FEND = 0x8C6343, 0x5C3E2A, 0xC79566          # the fence's honey-brown pine
 CED, CED2, CEDE = 0xC08A55, 0xA87040, 0xD7A873        # the sauna's cedar
 OAKY, OAKY_D, LITE, LITE_D = 0x83512F, 0x54321D, 0xAE7D4C, 0x7B5230
@@ -83,6 +83,74 @@ def gateleaf(p):   # hinged at its origin, reaching 1.5 m along X; the bars and 
     with c.at((.75, -.042, .455), ay=-math.degrees(math.atan2(.41, 1.3))): c.box((0, 0, -.033), (1.33, .044, .066), grain(0x66442D, 0x40291B, 0, 60, .7), .010)
     c.torus((1.42, -.080, .500), .034, .0085, iron, axis=1); c.ball((1.42, -.074, .540), (.018, .012, .018), iron)
     with c.at((.75, -.090, .465)): mini_wreath(c, .108)
+
+
+# ================================================================ the back fence on night 7 (yard_fence.gd), between two posts 1.64 m apart; +Y is out of the yard
+FRESH, FRESH_D = 0xE6BF87, 0xB98750   # wood that broke tonight
+@prop('snap', 'Prop_fencesnap', .0042)
+def fencesnap(p):   # the low rail snapped off at its post, the top one hanging from the other, the rest of both out in the snow
+    c = p.part('FenceSnap', 1500)
+    def piece(a, b, ja, jb, s):   # split pine from a to b; ja, jb: how long that end's splinters are (0: sawn)
+        a, b = np.array(a, float), np.array(b, float); d = b - a; L = np.linalg.norm(d); H = L / 2; yaw = math.degrees(math.atan2(d[1], d[0])); pitch = -math.degrees(math.asin(d[2] / L))
+        jag = lambda y, z, j, q: j * (.55 + .30 * np.sin(y * 92 + q + 2 * np.sin(z * 60)) + .25 * np.sin(z * 118 + q * 2))
+        def dist(x, y, z):
+            t = np.arctan2(z, y); r = np.hypot(y - .006 * np.sin(x * 4 + s), z) - .055 - .004 * np.abs(np.sin(t * 2.5 + .5 * np.sin(x * 3 + s))) + .0030 * noise(x + s, y, z, 15)
+            return smax(r, np.maximum(x - H + (jag(y, z, jb, s) if jb else 0), -x - H + (jag(y, z, ja, s + 2) if ja else 0)), .005)
+        def col(x, y, z):
+            w = grain(FW, FWD, 0, 70, .7)(x + s, y, z); f = np.maximum(ss(x, H - jb * 1.25, H - jb * .95) if jb else 0 * x, ss(-x, H - ja * 1.25, H - ja * .95) if ja else 0 * x); sawn = (np.abs(x) > H - .006) & ((x > 0) == (not jb)) & (np.hypot(y, z) < .07)
+            deep = np.hypot(y, z) < .047; t = np.maximum(f * (.45 + .55 * deep), 0)[:, None]; return mix2(w, rings(y, z, FEND, 0x855B38, .012, R=.056), sawn & ((x > 0) if not jb else (x < 0) & (not ja))) * (1 - t) + grain(FRESH, FRESH_D, 0, 190, .8)(x, y, z) * t
+        with c.at(tuple((a + b) / 2), az=yaw):
+            with c.at((0, 0, 0), ay=pitch): c.P(dist, of(col, 'wood', 0), (-H - .01, H + .01, -.075, .075, -.075, .075))
+    piece((-.87, 0, .385), (-.50, .035, .345), 0, .15, 1)          # the low rail's stub, still on the left post
+    piece((-.66, .46, .035), (.52, .83, .060), .16, 0, 4)          # and the rest of it, flung out
+    piece((.13, .30, .075), (.87, 0, .745), .17, 0, 7)             # the top rail hanging by its right end
+    piece((-.95, .98, .050), (-.28, .60, .105), 0, .15, 11)        # its other half, lying over the first
+    rng = np.random.default_rng(7)
+    for i in range(9):   # splinters
+        x, y = rng.uniform(-.62, .42), rng.uniform(-.05, .58); a = rng.uniform(0, tau); q = rng.uniform(.035, .075); c.rod((x, y, .012), (x + q * math.cos(a), y + q * math.sin(a), rng.uniform(.012, .035)), .0085, (FRESH, FRESH_D, FW)[i % 3], .003)
+    for x, y, r in ((-.52, .56, .075), (.40, .70, .085), (.16, .34, .080), (-.86, .88, .07), (.02, .10, .05), (-.26, .24, .045), (.30, .52, .04)): c.P(lambda X, Y, Z, x=x, y=y, r=r: ell(X, Y, Z, (x, y, .005), (r * 1.3, r, r * .62)) - .012 * noise(X, Y, Z, 34), snow(), (x - r * 1.5, x + r * 1.5, y - r * 1.3, y + r * 1.3, -.03, r * .8), .012)   # the snow they ploughed up as they fell
+
+
+# ================================================================ the rowans by the lane (driveway.gd): three stems from one foot, forking boughs, red berries in heavy bunches, snow in the forks
+ROWBARK, ROWBARK_D = 0x8C7F74, 0x574B43
+def rowan(p, seed, tall):
+    rng = np.random.default_rng(seed); w = p.part('RowanWood', 5200); b = p.part('RowanBerries', 9500)
+    def bark(x, y, z):   # smooth and grey, with the short dark bars a rowan has
+        a = np.arctan2(y, x); q = lumpy(ROWBARK, ROWBARK_D, .55, 9)(x, y, z); bar = ss(np.sin(z * 62 + 2.2 * np.sin(a * 3 + z * 5)), .80, .97) * ss(np.sin(a * 5 + np.floor(z * 9.9) * 2.1), .1, .6); return mix(mix(q, 0x3E342E, .55 * bar), 0xA89C8E, .35 * ss(noise(x, y, z, 14), .2, 1))
+    def unit(v): return np.array(v, float) / np.linalg.norm(v)
+    tips, forks = [], []
+    def bough(a, d, L, r, depth):   # an arching limb from a: it forks past its middle, and each end carries a bunch
+        side = unit(np.cross(d, (0, 0, 1)) + 1e-6); sway = rng.uniform(-.10, .10) * L
+        pts = [a, a + d * L * .35 + side * sway, a + d * L * .72 + side * sway * .6 + np.array((0, 0, .05 * L)), a + d * L + np.array((0, 0, -.02 * L))]
+        w.line(pts, r, bark, max(r * .50, .0105), k=.02); end = pts[-1]
+        if depth == 0: tips.append((end, unit(pts[-1] - pts[-2]))); return
+        for s in (1, -1):
+            n = unit(d + side * s * rng.uniform(.45, .75) + np.array((0, 0, rng.uniform(.05, .30)))); q = pts[2] if s > 0 else end
+            bough(q, n, L * rng.uniform(.50, .66), max(r * .58, .0115), depth - 1)
+        forks.append((pts[2], r)); tips.append((pts[1] * .35 + pts[2] * .65 + np.array((0, 0, -.045)), d))
+    w.lathe([(0, -.10), (.215, -.10), (.185, .02), (.150, .16), (.132, .36), (.120, .52), (0, .52)], bark, r=.03, k=.06)
+    for i in range(5): a = i * tau / 5 + .4; w.line([(.10 * math.cos(a), .10 * math.sin(a), .20), (.20 * math.cos(a), .20 * math.sin(a), .05), (.33 * math.cos(a + .2), .33 * math.sin(a + .2), -.07)], .062, bark, .03, k=.05)   # roots
+    n = 3
+    for i in range(n):
+        a = i * tau / n + rng.uniform(-.25, .25); out = np.array((math.cos(a), math.sin(a), 0)); h = tall * (1.0, .86, .78)[i]; lean = (.20, .42, .50)[i]
+        stem = [np.array((0, 0, .42)) + out * .03, out * lean * .45 + np.array((0, 0, h * .36)), out * lean * 1.05 + np.array((rng.uniform(-.06, .06), rng.uniform(-.06, .06), h * .62)), out * lean * 1.25 + np.array((0, 0, h * .84))]
+        w.line(stem, (.092, .080, .074)[i], bark, .034, k=.05); C = curve(stem, 8); forks.append((C[3], .075))
+        for j, t in enumerate((.50, .66, .82)):
+            q = C[int(t * (len(C) - 1))]; e = a + (j - 1) * 2.1 + rng.uniform(-.3, .3); bough(q, unit((math.cos(e), math.sin(e), rng.uniform(.45, .75))), (.78, .66, .52)[j] * rng.uniform(.9, 1.1), (.040, .034, .028)[j], 1); forks.append((q, .05))
+        bough(C[-1], unit(out * .35 + np.array((0, 0, 1))), .48, .030, 1)
+    for end, d in tips:   # a bunch: little stalks fanning out under the twig's end, berries crowded on them, snow on its back
+        hub = end + np.array((0, 0, -.018)); R = rng.uniform(.100, .128); m = 20
+        for i in range(m):
+            f = (i + .5) / m; a = i * 2.39996 + seed; z = .25 - 1.15 * f; q = math.sqrt(max(1 - (z * .8) ** 2, .05)); c = hub + np.array((R * q * math.cos(a), R * q * math.sin(a), -.040 + R * .72 * z)); s = rng.uniform(.0300, .0360)
+            b.ball(c, s, lumpy((0xC92A1C, 0xB81F18, 0xDB3E22)[i % 3], 0x8A1510, .45, 55), .004)
+        for i in range(4): a = i * tau / 4 + .5; w.rod(end, hub + np.array((R * .7 * math.cos(a), R * .7 * math.sin(a), -.03)), .0095, 0x6E4A34, .0075, k=.006)
+        b.P(lambda x, y, z, h=hub, R=R: ell(x, y, z, (h[0], h[1], h[2] + .018), (R * .92, R * .86, .030)) - .006 * noise(x, y, z, 30), snow(), (hub[0] - R, hub[0] + R, hub[1] - R, hub[1] + R, hub[2] - .03, hub[2] + .06), .012)
+    for q, r in forks: w.P(lambda x, y, z, q=q, r=r: ell(x, y, z, (q[0], q[1], q[2] + r * .95), (r * 1.5 + .025, r * 1.4 + .025, r * .55 + .018)) - .007 * noise(x, y, z, 24), snow(), (q[0] - r * 2 - .04, q[0] + r * 2 + .04, q[1] - r * 2 - .04, q[1] + r * 2 + .04, q[2] - .03, q[2] + r * 2 + .05), .02)
+    drift(w, .05, -.03, .40, 1.15, 1.0, .30)
+@prop('rowan', 'Drive_rowan1', .0072)
+def rowan1(p): rowan(p, 5, 3.7)
+@prop('rowan', 'Drive_rowan2', .0072)
+def rowan2(p): rowan(p, 12, 3.25)
 
 
 # ================================================================ the porch and what stands about

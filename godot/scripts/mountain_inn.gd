@@ -140,7 +140,7 @@ func _ready() -> void:
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
 		await LoadingScreen.step(0.99)
-	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
+	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, the mailbox by the porch path, woodshed, its snow (driveway.gd)
 	add_child(drive)
 	if own_checks:
 		_check_drive.call_deferred(drive)
@@ -393,6 +393,10 @@ func _ready() -> void:
 		var sl: Node = load("res://tools/snow_shots.gd").new()
 		sl.dir = args[args.find("--snow-look-shots") + 1]
 		add_child(sl)
+	if "--yard-fix-shots" in args:   # the outhouses' snow, wading by the drive, the back fence, the mailbox, the rowans, and wading timed (tools/yard_fix_shots.gd)
+		var yf: Node = load("res://tools/yard_fix_shots.gd").new()
+		yf.dir = args[args.find("--yard-fix-shots") + 1]
+		add_child(yf)
 	if "--snow-weather" in args:   # the snow in every weather (tools/snow_weather_shots.gd)
 		var sw: Node = load("res://tools/snow_weather_shots.gd").new()
 		sw.dir = args[args.find("--snow-weather") + 1]
@@ -668,7 +672,10 @@ func _check_drive(drive: Driveway) -> void:
 	var bad: String = await drive.check()
 	if bad != "":
 		CheckRun.fail("driveway: " + bad)
-	else:
+	var fence: String = await ($Inn/YardFence as YardFence).check()
+	if fence != "":
+		CheckRun.fail("yard fence: " + fence)
+	if bad == "" and fence == "":
 		print("driveway: ok (%d lamps, %d markers, %d hoof prints)" % [drive.lamps.size(), drive.markers, drive.hoof_prints])
 	CheckRun.yard_left -= 1
 

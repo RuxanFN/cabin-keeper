@@ -192,6 +192,7 @@ var e_tool := false   ## E is down for the tool in hand, not for something it wa
 var qa_clicks := 0   ## left-click interactions done, for tools/qa_click.gd
 var _snow: Node = null
 var sink := 0.0                 ## how deep the legs stand in the yard's deep snow: the eye and the body drop by it (KeeperBody)
+var wade := 0.0                 ## how deep that snow is, 0 to 1 (SnowTrails.wade)
 var _plough_at := Vector2.INF   ## where the trench was last ploughed to
 ## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
 func _wade() -> float:
@@ -205,11 +206,11 @@ func _wade() -> float:
 
 
 ## Super deep snow (2.0): on the dunes, drift heaps and banks round the inn, the road's berms and the town's drifts
-## (SnowTrails.is_deep) the keeper's legs drag a channel between deep post-holes (KeeperPrints at each footfall) and sink
+## (SnowTrails.wade) and all the snow nobody plowed along the driveway the keeper's legs drag a channel between deep post-holes (KeeperPrints at each footfall) and sink
 ## into them, slowed a little in fresh snow and not at all down a trail already made. Everywhere else: boot prints.
 func _deep(dt: float) -> float:
 	var tr := SnowTrails.inst
-	var deep := false
+	wade = 0.0
 	var under := 0.0   # standing under a drift's top, on the ground or the walk it lies on: the legs are in it already, the eye needs no sinking
 	if tr and is_on_floor():
 		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.3)
@@ -217,9 +218,10 @@ func _deep(dt: float) -> float:
 		q.collision_mask = ~SnowTrails.DRIFT_BLOCK
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
-			deep = SnowTrails.is_deep(String(hit.collider.name))
+			wade = tr.wade(String(hit.collider.name), hit.position)
 			under = tr.over(hit.position)
-	sink = lerpf(sink, SnowTrails.WADE - 0.03 if deep else 0.0, 1.0 - pow(0.002, dt))
+	var deep := wade > 0.05
+	sink = lerpf(sink, (SnowTrails.WADE - 0.03) * wade, 1.0 - pow(0.002, dt))
 	if not deep and under < SnowTrails.SUNK:
 		_plough_at = Vector2.INF
 		return 1.0
@@ -227,9 +229,9 @@ func _deep(dt: float) -> float:
 	var fresh := tr.depth_at(at.x, at.y) > -0.04
 	if _plough_at == Vector2.INF or at.distance_to(_plough_at) > 0.08:
 		var fwd := Vector2(velocity.x, velocity.z).normalized() * 0.1   # a little ahead: the shins push into the snow before the eye gets there
-		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd, SnowTrails.WADE_DRAG if deep else under * 0.6)   # the drag between the post-holes
+		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd, maxf(SnowTrails.WADE_DRAG * wade, under * 0.6))   # the drag between the post-holes
 		_plough_at = at
-	return 0.84 if fresh else 1.0
+	return 1.0 - 0.16 * (wade if deep else 1.0) if fresh else 1.0
 
 
 ## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
