@@ -111,6 +111,23 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().physics_frame
 	if not fire._flames.visible or fire._light.light_energy <= Fire.OUT_MAX * 0.6:
 		return "the flames did not light (emitting %s, energy %.2f)" % [fire._flames.visible, fire._light.light_energy]
+	# held down, the logs keep coming until the wood is gone
+	_offer(player, hearth)
+	player._target = fire._hearth
+	fire._feeding = true
+	Input.action_press("interact")
+	until = Time.get_ticks_msec() + 15000
+	while int(n.wood) > 0 and Time.get_ticks_msec() < until:
+		player._target = fire._hearth
+		await get_tree().process_frame
+	Input.action_release("interact")
+	while HandMove.running > 0:
+		await get_tree().process_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if int(n.wood) != 0 or float(n.fire) < 80.0 or fire._feeding:
+		return "holding E at the hearth left wood %s, fire %.1f" % [n.wood, n.fire]
+	n["fire"] = 22.0
 	# the door lets the warmth out
 	fire.set_door(false)
 	n["cabin"] = 62.0

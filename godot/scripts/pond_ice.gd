@@ -116,7 +116,7 @@ func strike() -> void:
 	Sfx.play("crash_glass", at, 0.12 + 0.14 * k, 1.5 - 0.2 * k)
 	var p := get_tree().get_first_node_in_group("player")
 	if p and "_dip_v" in p:
-		p._dip_v = (0.3 + 0.12 * k) * float(GameState.settings.get("bob", 1.0))
+		p._dip_v = (0.3 + 0.12 * k) * GameState.sway()
 	create_tween().tween_method(func(x: float):
 		_run = x
 		pond.ice_mat.set_shader_parameter("uCrack", x), _run, RUN[k], 0.16 if k < HITS else 0.10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

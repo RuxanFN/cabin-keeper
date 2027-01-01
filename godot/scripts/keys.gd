@@ -172,7 +172,28 @@ func listen(got: Callable) -> void:
 
 ## Is the game's key `key` down, on the keyboard or the controller?
 func held(key: int) -> bool:
+	if key == KEY_SHIFT and GameState.settings.get("tap_run", false) and place == "foot":
+		return _run
 	return Input.is_physical_key_pressed(real(key) as Key) or key in _down.values() or key == KEY_SHIFT and _run
+
+
+var _tap := {}   ## setting -> [the button was down, it runs, when last asked]
+
+## A job you hold a button for. With its "Tap to ..." setting on, one press starts it and the next stops it; a job not asked
+## about for a moment is a new one, and starts stopped.
+func hold_or_tap(setting: String, down: bool) -> bool:
+	if not GameState.settings.get(setting, false):
+		return down
+	var now := Time.get_ticks_msec()
+	var t: Array = _tap.get_or_add(setting, [false, false, 0])
+	if now - t[2] > 300:
+		t[0] = false
+		t[1] = false
+	if down and not t[0]:
+		t[1] = not t[1]
+	t[0] = down
+	t[2] = now
+	return t[1]
 
 
 func _window_input(e: InputEvent) -> void:
@@ -207,6 +228,8 @@ func _real_key(e: InputEventKey) -> void:
 		to = int(_raw_down.get(raw, to))
 		if not e.pressed:
 			_raw_down.erase(raw)
+	if to == KEY_SHIFT and e.pressed and not e.echo and GameState.settings.get("tap_run", false) and not _typing():
+		_run = not _run
 	if to != raw:
 		_swap(e, to)
 

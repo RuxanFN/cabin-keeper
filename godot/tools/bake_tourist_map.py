@@ -244,12 +244,16 @@ for _ in range(150000):
     spots.append((x, y, h))
     if len(spots) > 5200: break
 things = [(y, None, x, h) for x, y, h in spots] + [(town([(0, -16)])[0][1], None, town([(69, 0)])[0][0], 34), (1402, None, 0, 0)] + [(f[1], k, f[0], w) for k, f, w, _ in SPOTS]
+# which pixels are which shop, 10 per step, 0 for none: the closed ones are dimmed (shaders/map_shut.gdshaderinc)
+SHOPS = ["diner", "cafe", "bakery", "post", "grocery", "hardware", "records", "clothing", "cinema", "pets", "burger", "pizza", "doctor", "music"]
+ids = Image.new("L", g.size, 0)
 for y, k, x, w in sorted(things, key=lambda t: t[0]):
     if k is None: w and pine(x, y, w); continue
     im = building(k, w); a = im.getchannel("A"); x0, y0 = round(x * S - im.width / 2), round(y * S - im.height)
     if k.startswith("balloon"): g.paste(im.convert("RGB"), (x0, y0), a); continue   # up in the air: no shadow at their feet
     sh = a.resize((im.width, max(1, im.height // 3))).transform((im.width + 50, max(1, im.height // 3)), Image.AFFINE, (1, 50 / max(1, im.height // 3), -50, 0, 1, 0))   # laid down on the snow
     g.paste(Image.new("RGB", sh.size, BLUE), (x0, y0 + im.height - sh.height), sh.point(lambda v: 255 if v > 120 else 0)); g.paste(im.convert("RGB"), (x0, y0), a)
+    ids.paste((SHOPS.index(k) + 1) * 10 if k in SHOPS else 0, (x0, y0), a)
 
 # the ski lift, over everything on its hill: towers, the cable, chairs
 (ax, ay), (bx, by) = (at(*q) for q in SLOPE_AT); lift = [(ax + (bx - ax) * u, ay + (by - ay) * u) for u in (1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6)]   # as SkiLine spaces them
@@ -304,6 +308,7 @@ def press(im, box, folds, name, border=PAPER):
 
 os.makedirs(OUT, exist_ok=True)
 press(np.array(g.crop([v * S for v in CROP]).resize((W, H), Image.LANCZOS), float), [BOX], [750], "tourist_map.png"); print(len(spots), "pines")
+ids.crop([v * S for v in CROP]).resize((W, H), Image.NEAREST).save(OUT + "/tourist_map_shops.png")
 
 # ================================================================ the backs of the lower panels, the way up you see them folded: pines on four, the cover on the last
 g = Image.new("RGB", (W * S, 750 * S), PINE2); d = ImageDraw.Draw(g); H = 750
@@ -331,4 +336,4 @@ press(np.array(g.resize((W, 750), Image.LANCZOS), float), [(-50, -50, W + 50, 80
 uv = lambda x, y: [round((x - CROP[0]) / (CROP[2] - CROP[0]), 5), round((y - CROP[1]) / (CROP[3] - CROP[1]), 5)]
 o, a = uv(*at(0, 0)), uv(*at(-100, 100))
 json.dump({"home": o, "metre": [round((a[0] - o[0]) / 100, 8), round((a[1] - o[1]) / 100, 8)],   # the world's 0, 0, and how far a metre of z goes along and one of x up
-           "names": {k: uv(x, y + 9) for k, (x, y) in NAMES.items()}}, open(OUT + "/tourist_map.json", "w"))
+           "names": {k: uv(x, y + 9) for k, (x, y) in NAMES.items()}, "shops": SHOPS}, open(OUT + "/tourist_map.json", "w"))

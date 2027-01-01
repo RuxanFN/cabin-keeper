@@ -63,6 +63,8 @@ func _process(dt: float) -> void:
 		mgr = get_tree().get_first_node_in_group("guests_mgr") as Guests
 		if mgr == null:
 			return
+	if mgr.seating:
+		return
 	if not is_same(_night, n):
 		_night = n
 		who = null

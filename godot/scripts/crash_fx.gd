@@ -101,7 +101,7 @@ func burst(at: Vector3, speed: float, hurt: bool, broke: Array = []) -> void:
 		Sfx.play("crash_medium", here, 1.0, randf_range(0.95, 1.05))
 	else:
 		Sfx.play("crash_hard", here, 1.0, randf_range(0.95, 1.05))
-	_v += -away * minf(speed * KICK, 0.16) * 10.0 * float(GameState.settings.get("bob", 1.0))   # head bob off: no kick
+	_v += -away * minf(speed * KICK, 0.16) * 10.0 * GameState.sway()   # head bob off: no kick
 	if car.cockpit:
 		car.cockpit.jolt(Vector3(0.0, 0.004, 0.012) * k)
 	_snow(at, away, k)

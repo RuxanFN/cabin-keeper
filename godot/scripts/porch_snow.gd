@@ -739,7 +739,7 @@ func _dip(k: float) -> void:
 	if cam == null or (k <= 0.0 and not _dip_on):
 		return
 	_dip_on = k > 0.0
-	cam.v_offset = -0.03 * k
+	cam.v_offset = -0.03 * k * GameState.sway()
 
 
 ## Where a shovelful goes: off the side the keeper swings to (the right), onto the nearest bank beside the porch or path.

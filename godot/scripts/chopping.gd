@@ -406,8 +406,8 @@ func _shake(dt: float) -> void:
 	if _kick < 0.03:
 		_kick = 0.0
 	if cam:
-		cam.h_offset = _rng.randf_range(-1.0, 1.0) * _kick * 0.004
-		cam.v_offset = _rng.randf_range(-1.0, 1.0) * _kick * 0.004
+		cam.h_offset = _rng.randf_range(-1.0, 1.0) * _kick * 0.004 * GameState.sway()
+		cam.v_offset = _rng.randf_range(-1.0, 1.0) * _kick * 0.004 * GameState.sway()
 
 
 func _coins(k: int) -> void:

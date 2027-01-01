@@ -291,6 +291,19 @@ func ride(g: Node3D, lead := INF) -> GuestCar:
 	return null
 
 
+## The car of a guest who was here when the game was saved, in its slot already; two who came together share theirs.
+func park_guest(g: Guest) -> void:
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	var mate: Guest = mgr.story.group_mate(g)
+	g.car_out = true
+	if mate and mate.car and g.data.group.kind != "rivals":
+		g.car = mate.car
+		return
+	g.car = ride(g, 0.0)
+	if g.car:
+		g.car.arrive_parked()
+
+
 ## A new night: last night's cars are gone (Guests.clear_guests).
 func clear_cars() -> void:
 	for c in guest_cars:

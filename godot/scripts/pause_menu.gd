@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends Control
 ## Esc: freezes the game and shows the pause menu on a paper panel (ui/pixel_ui.gd) over a dark wash: "Night N · 10:00 PM",
-## "Paused", Resume, Settings, Photo mode, Unstuck (unstuck.gd), Guide, Main menu and Quit game (which asks first). Settings is the shared `SettingsPanel`, every value reading and
+## "Paused", Resume, Save game (six saves of your own), Settings, Photo mode, Unstuck (unstuck.gd), Guide, Main menu and Quit game (which asks first). Settings is the shared `SettingsPanel`, every value reading and
 ## writing `GameState.settings`, saved when you resume. Built by the HUD.
 
 var is_open := false
@@ -22,6 +22,13 @@ var _skip_tip: KbdLine   ## only while the first night's list is up
 var _resume: MenuBtn
 var _settings_btn: MenuBtn
 var _quit_btn: MenuBtn   ## the one that really quits
+var _save: Control       ## "Save game": your own saves, one under another
+var _cards: SaveCard.List
+var _save_note: Label    ## when tonight cannot be saved as it stands just now: where the save picks up instead
+var _over: Control       ## "Save over ...?"
+var _over_text: Label
+var _over_btn: MenuBtn
+var _slot := 0           ## the one being asked about
 
 
 func _ready() -> void:
@@ -39,6 +46,7 @@ func _ready() -> void:
 	_resume = _btn(col, MenuBtn.main("Resume"))
 	_resume.pressed.connect(close)
 	col.add_child(PixelUi.gap(1))
+	_btn(col, MenuBtn.quiet("Save game")).pressed.connect(show_saves)
 	_settings_btn = _btn(col, MenuBtn.quiet("Settings"))
 	_btn(col, MenuBtn.quiet("Photo mode")).pressed.connect(func():
 		close()
@@ -74,6 +82,22 @@ func _ready() -> void:
 		close()
 		GameState.save_game()
 		get_tree().quit())
+	_save = _view("Save game")
+	var page := _column(_save)
+	_cards = SaveCard.List.new()
+	page.add_child(_cards)
+	_save_note = PixelUi.label("", "PxBody", HORIZONTAL_ALIGNMENT_CENTER)
+	page.add_child(_save_note)
+	page.add_child(PixelUi.gap(2))
+	_btn(page, MenuBtn.main("Back")).pressed.connect(show_main)
+	_over = _view("")
+	var sure := _column(_over)
+	_over_text = PixelUi.label("", "PxBody", HORIZONTAL_ALIGNMENT_CENTER)
+	sure.add_child(_over_text)
+	sure.add_child(PixelUi.gap(4))
+	_over_btn = _btn(sure, MenuBtn.main("Save here"))
+	_over_btn.pressed.connect(func(): keep(_slot))
+	_btn(sure, MenuBtn.quiet("Back")).pressed.connect(show_saves)
 	show_main()
 	for b in find_children("*", "BaseButton", true, false):   # every button in the menu, Settings and Guide clicks
 		_clicky(b)
@@ -115,22 +139,61 @@ func _btn(col: Control, b: MenuBtn) -> MenuBtn:
 	return b
 
 
+func _only(view: Control) -> void:
+	for v in [_main, _settings, _quit, _save, _over]:
+		v.visible = v == view
+
+
+## Your own saves. `done`: the one just written.
+func show_saves(done := 0) -> void:
+	_cards.clear()
+	for i in range(1, GameState.KEPT + 1):
+		var data := GameState.peek(GameState.kept_path(i))
+		var b := SaveCard.make("Save %d" % i, data, SaveCard.picture(GameState.kept_path(i)), "Empty", "Saved" if i == done else "")
+		b.pressed.connect(_pick_save.bind(i, data))
+		_cards.col.add_child(b)
+	_save_note.text = ""
+	if NightSave.blocked(get_tree()):
+		var was := GameState.night
+		_save_note.text = "You will start from %s." % was.clock if int(was.get("night", -1)) == int(GameState.g.night) else "You will start from the beginning of the night."
+	_save_note.visible = _save_note.text != ""
+	_cards.fit()
+	_only(_save)
+	_cards.col.get_child(maxi(done, 1) - 1).grab_focus.call_deferred()
+
+
+func _pick_save(i: int, data: Dictionary) -> void:
+	if data.is_empty():
+		keep(i)
+		return
+	_slot = i
+	_over_text.text = "Save over %s?" % SaveCard.when(data)
+	_only(_over)
+	_over_btn.grab_focus.call_deferred()
+
+
+func keep(i: int) -> void:
+	if GameState.keep(i):
+		Sfx.play("ui_wood")
+		show_saves(i)
+	else:
+		show_saves()
+		_save_note.text = "That did not save. Is the disk full?"
+		_save_note.visible = true
+
+
 func show_main() -> void:
-	_main.visible = true
-	_settings.visible = false
-	_quit.visible = false
+	_only(_main)
 	_resume.grab_focus.call_deferred()
 
 
 func _ask_quit() -> void:
-	_main.visible = false
-	_quit.visible = true
+	_only(_quit)
 	_quit_btn.grab_focus.call_deferred()
 
 
 func show_tab(name: String) -> void:
-	_main.visible = false
-	_settings.visible = true
+	_only(_settings)
 	settings_panel.show_tab(name)
 	settings_panel.focus_first()
 
@@ -211,7 +274,10 @@ func close() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not e.is_action_pressed("ui_cancel"):
 		return
-	if is_open and (_settings.visible or _quit.visible):
+	if is_open and _over.visible:
+		Sfx.play("ui_back")
+		show_saves()
+	elif is_open and not _main.visible:
 		Sfx.play("ui_back")
 		show_main()
 	elif is_open:

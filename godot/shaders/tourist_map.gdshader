@@ -9,6 +9,7 @@ render_mode cull_disabled;
 uniform sampler2D front_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D back_tex : source_color, filter_linear_mipmap_anisotropic;   // the lower row's backs, the way up they are seen folded
 uniform sampler2D relief_tex : filter_linear_mipmap_anisotropic;   // what is drawn on it, raised (bake_map_relief.py): red and green its slope, blue the shade round it
+#include "res://shaders/map_shut.gdshaderinc"
 uniform vec2 crease[6];
 uniform float phi = 3.14159;
 uniform float curl = 0.0;
@@ -63,6 +64,7 @@ void fragment() {
 	bool low = UV.y > 0.5;
 	bool printed = side > 0.0;
 	vec3 c = printed ? texture(front_tex, UV).rgb : texture(back_tex, low ? vec2(UV.x, 2.0 - UV.y * 2.0) : vec2(UV.x * 0.78, UV.y * 2.0)).rgb;
+	if (printed) c = dim_shut(c, UV);
 	vec3 r = texture(relief_tex, UV).rgb;
 	ALBEDO = printed ? c * mix(0.62, 1.0, r.b) : c;   // blue: the shade in round what stands up
 	if (printed) {

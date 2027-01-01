@@ -19,9 +19,11 @@ var _t := 0.0
 var _cam: Camera3D
 var _ui: Control
 var _views := {}
-var _slots: VBoxContainer
+var _slots: SaveCard.List
 var _gap: Control      ## between the logo and the view
 var _confirm_text: Label
+var _kept_text: Label
+var _kept := 0            ## the save of yours being asked about
 var _view := "main"
 var _music: AudioStreamPlayer
 var _songs: Array = Sfx.RECORDS.keys()   ## the menu's music: the whole soundtrack in order, round and round
@@ -293,10 +295,16 @@ func _build_ui() -> void:
 	_button(keeper, "Back", func(): _show("main", "start"))
 	# saves
 	var saves := _paper_box(col, "saves", "Saves")
-	_slots = PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 4)   # the slot rows, rebuilt by _on_saves
+	_slots = SaveCard.List.new()   # rebuilt by _on_saves
 	saves.add_child(_slots)
 	saves.add_child(PixelUi.gap(4))
 	_button(saves, "Back", func(): _show("main", "start"))
+	var kept := _paper_box(col, "kept", "")
+	_kept_text = _words(kept, "")
+	kept.add_child(PixelUi.gap(4))
+	var kb := _pair(kept)
+	_button(kb, "Load", func(): _load_kept(_kept))
+	_button(kb, "Back", _on_saves)
 	# credits
 	var credits := _paper_box(col, "credits", "Credits")
 	var page := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 12) as HBoxContainer   # a photo, and who made what beside it
@@ -448,6 +456,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			_show("main", "start")
 		"keeper", "saves", "credits", "quit":
 			_show("main", "start")
+		"kept":
+			_on_saves()
 		"settings":
 			GameState.save_settings()
 			_show("main", "settings")
@@ -490,6 +500,7 @@ func _begin_new(keeper: String) -> void:
 	_keeper = keeper
 	GameState.g = GameState.fresh_game()
 	GameState.g.keeper = _keeper
+	GameState.night = {}
 	GameState.n = GameState.fresh_night()
 	GameState.save_game()
 	GameState.arriving = true
@@ -499,7 +510,7 @@ func _begin_new(keeper: String) -> void:
 func _go() -> void:
 	_busy = true
 	GameState.ui_open = false
-	GameState.n = GameState.fresh_night()
+	GameState.begin_night()
 	NightSky.cloud_hold = -1.0
 	NightSky.aurora_hold = -1.0
 	Rank.unhold()
@@ -519,17 +530,13 @@ func _go() -> void:
 ## A save's picture. A save with none (made before pictures, or within 20 s of the last one) gets the title's own view of
 ## the inn, saved beside it, so every saved slot shows one; the next save in the game replaces it with where you are.
 func _thumb(save: String) -> Texture2D:
-	var p := GameState.thumb_path(save)
-	var img: Image = Image.load_from_file(ProjectSettings.globalize_path(p)) if FileAccess.file_exists(p) else null
-	if img == null or img.is_empty():
-		img = _view_shot()
-		if img == null:
-			return null
-		img.save_png(p)
-	var size := Vector2(48, 27) * PixelUi.px()   # a photo, not pixel art: one picture pixel per screen pixel (Kevin, 2026-12-24)
-	var k := maxf(size.x / img.get_width(), size.y / img.get_height())
-	img.resize(ceili(img.get_width() * k), ceili(img.get_height() * k), Image.INTERPOLATE_LANCZOS)
-	return ImageTexture.create_from_image(img)
+	var pic := SaveCard.picture(save)
+	if pic:
+		return pic
+	var img := _view_shot()
+	if img:
+		img.save_png(GameState.thumb_path(save))
+	return SaveCard.fitted(img)
 
 
 ## The title's 3D view without the menu over it, at the size GameState saves pictures.
@@ -545,76 +552,66 @@ func _view_shot() -> Image:
 	return img
 
 
-## Saves: one card per slot, the picture on the left and two short lines beside it: SLOT N (and PLAYING on the one in use)
-## over night and coins. An empty slot shows the inn pencilled in and starts a new game there.
+## Saves: the three runs, each as the game last saved it by itself, and under them the saves you made (pause menu, Save
+## game). An empty run starts a new game there; one of yours goes back to that moment of its run, after asking.
 func _on_saves() -> void:
-	var rows := _slots
-	for c in rows.get_children():
-		rows.remove_child(c)
-		c.queue_free()
+	_slots.clear()
 	var first: Control = null
+	_slots.col.add_child(PixelUi.label("Autosaves", "PxHead"))
 	for i in range(1, GameState.SLOTS + 1):
-		var g := GameState.peek(i)
+		var data := GameState.peek(GameState.slot_path(i))
 		var here := i == int(GameState.settings.slot)
-		var b := _slot_card(i, g, here)
+		var empty := data.is_empty()
+		var b := SaveCard.make("Slot %d" % i, data, null if empty else _thumb(GameState.slot_path(i)), "Empty, start here", "Playing" if here and not empty else "")
 		b.pressed.connect(func():
 			if not _busy:
 				Sfx.play("ui_card")
-				_pick_slot(i, g.is_empty()))
-		rows.add_child(b)
+				_pick_slot(i, empty))
+		_slots.col.add_child(b)
 		if here or first == null:   # the slot in use, else the first
 			first = b
+	var mine := false
+	for i in range(1, GameState.KEPT + 1):
+		var data := GameState.peek(GameState.kept_path(i))
+		if data.is_empty():
+			continue
+		if not mine:
+			mine = true
+			_slots.col.add_child(PixelUi.gap(3))
+			_slots.col.add_child(PixelUi.label("Your saves", "PxHead"))
+		var b := SaveCard.make("Save %d" % i, data, _thumb(GameState.kept_path(i)), "")
+		b.pressed.connect(func():
+			if not _busy:
+				Sfx.play("ui_card")
+				_ask_kept(i, data))
+		_slots.col.add_child(b)
+	_slots.fit()
 	_show("saves", "")
 	first.grab_focus.call_deferred()
+
+
+## Going back to a kept save writes over its run's autosave: asked first, when there is one.
+func _ask_kept(i: int, data: Dictionary) -> void:
+	var run := GameState.peek(GameState.slot_path(clampi(int(data.get("slot", 1)), 1, GameState.SLOTS)))
+	if run.is_empty():
+		_load_kept(i)
+		return
+	_kept = i
+	_kept_text.text = "Load %s? It replaces the autosave in slot %d (%s)." % [SaveCard.when(data), int(data.get("slot", 1)), SaveCard.when(run)]
+	_show("kept", "")
+	_first_button(_views.kept).grab_focus.call_deferred()
+
+
+func _load_kept(i: int) -> void:
+	_saved = GameState.use_kept(i)
+	_refresh_main()
+	_show("main", "start")
 
 
 func _on_credits() -> void:
 	if _family.get_child_count() == 0:
 		_family.add_child(KeeperPhoto.family(Vector2(112, 124)))
 	_show("credits", "")
-
-
-func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = "PxCard"
-	PixelUi.fit(b, Vector2(216, 54), -1, true)   # a Button doesn't size to its children
-	PixelUi.wire(b)
-	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 8) as HBoxContainer
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5 * PixelUi.px())
-	b.add_child(h)
-	var frame := PanelContainer.new()   # the picture in a little wooden frame; an empty slot gets a sketch
-	frame.theme_type_variation = "PxPhoto"
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var pic := TextureRect.new()
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PixelUi.fit(pic, Vector2(48, 27))
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if g.is_empty() else CanvasItem.TEXTURE_FILTER_LINEAR   # the sketch is pixel art
-	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else load(PixelUi.ART % "empty")
-	frame.add_child(pic)
-	h.add_child(frame)
-	var v := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 1) as VBoxContainer
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(v)
-	var playing := here and not g.is_empty()
-	var top := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(PixelUi.label("Slot %d" % i, "PxText"))
-	if playing:
-		var tag := PanelContainer.new()
-		tag.theme_type_variation = "PxTag"
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var word := PixelUi.label("Playing", "PxText")
-		word.add_theme_color_override("font_color", PixelUi.CREAM)
-		tag.add_child(word)
-		top.add_child(tag)
-	v.add_child(top)
-	v.add_child(PixelUi.label("Empty, start here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)], "PxBody"))
-	return b
 
 
 func _pick_slot(i: int, empty: bool) -> void:
@@ -759,6 +756,11 @@ func _run_check() -> void:
 			return _fail("'%s' has a letter the logo's alphabet lacks, or does not fit on its plank" % b.text)
 	var win := get_tree().root
 	var was := win.size   # headless: 64x64
+	var own := GameState.save_path
+	for i in range(1, GameState.KEPT + 1):   # every place taken: the most the Saves page has to hold
+		GameState.save_path = GameState.kept_path(i)
+		GameState.save_game(false)
+	GameState.save_path = own
 	for screen in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]:
 		win.size = screen
 		_start_btn.note = "Night 12"   # the tallest it gets: a run to continue, and all six words
@@ -768,14 +770,20 @@ func _run_check() -> void:
 		var foot := _col.position.y + _col.get_combined_minimum_size().y * _col.scale.y
 		if not grid.is_equal_approx(grid.round()) or _col.position.y < 0.0 or foot > screen.y:
 			return _fail("the title's menu is off the art grid or the screen at %s: from %s, down to %d" % [screen, grid, foot])
-		for page in ["settings", "saves", "credits", "keeper", "confirm", "quit"]:
+		for page in ["settings", "saves", "credits", "keeper", "confirm", "kept", "quit"]:
+			if page == "saves":
+				_on_saves()
 			_show(page, "")
 			_fit_column()
+			if page == "saves" and _col.get_combined_minimum_size().y > screen.y:
+				return _fail("the title's saves do not fit the screen at %s: %s" % [screen, _col.get_combined_minimum_size()])
 			var box := Rect2(_col.position, _col.get_combined_minimum_size()).grow_individual(0, -8.0 * PixelUi.px(), 0, 0)   # its heading board to its foot
 			if (box.get_center() - Vector2(screen) * 0.5).abs().x > PixelUi.px() or (box.get_center() - Vector2(screen) * 0.5).abs().y > PixelUi.px() or box.position.y < 0.0:
 				return _fail("the title's %s page is not in the middle of the screen at %s: %s" % [page, screen, box])
 		_show("main", "start")
 	win.size = was
+	for i in range(1, GameState.KEPT + 1):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.kept_path(i)))
 	_refresh_main()
 	_fit_column()
 	_settings_btn.button_down.emit()

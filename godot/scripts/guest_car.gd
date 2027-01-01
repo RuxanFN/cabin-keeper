@@ -214,6 +214,10 @@ func step(dt: float) -> void:
 			_t_idle(dt)
 		"doors":
 			_let_out()
+		"settle":   # the ground under it may be a moment later than the car
+			_place(dt)
+			if _t > 1.0:
+				state = "parked"
 	_swing(dt)
 	_sound(dt)
 
@@ -279,17 +283,33 @@ func _stop() -> void:
 	_t = 0.0
 
 
+## Here since before the game was loaded: in its slot, empty and dark.
+func arrive_parked() -> void:
+	d = total
+	_fade = 1.0
+	for mi in _meshes:
+		mi.transparency = 0.0
+	out = [true, true]
+	seated = [null, null]
+	_dark()
+	state = "settle"
+	_t = 0.0
+
+
+func _dark() -> void:
+	for l in _lights:
+		l.visible = false
+	for m in [_head, _tail]:
+		if m:
+			m.emission_energy_multiplier = 0.0
+
+
 func _t_idle(_dt: float) -> void:
 	if _tail:
 		_tail.emission_energy_multiplier = 3.0 if _t < 0.5 else (0.0 if _t > IDLE * 0.7 else 1.0)
 	if _t < IDLE:
 		return
-	for l in _lights:
-		l.visible = false
-	if _head:
-		_head.emission_energy_multiplier = 0.0
-	if _tail:
-		_tail.emission_energy_multiplier = 0.0
+	_dark()
 	state = "doors"
 	_t = 0.0
 	parked.emit(self)

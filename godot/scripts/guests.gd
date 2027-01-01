@@ -30,6 +30,7 @@ signal event(kind: String, g: Guest)   ## "seated", "fed", "asleep", "left"
 var inn: Node3D
 var guests: Array = []
 var seating := false   ## tonight's bodies are still being made (_first_night): the loading screen waits
+var to_park: Array = []   ## guests of a loaded night whose car belongs in the lay-by (night_save.gd): parked once the driveway stands
 var _job := -1
 var now := 0.0
 var open := true
@@ -80,22 +81,27 @@ func _ready() -> void:
 		add_child(shots)
 		return
 	if auto_start and "--check" not in args:
+		seating = true
 		_first_night.call_deferred()
 
 
 ## The night the game opens on. Under the loading screen its guests' bodies are made on worker threads first: over a second each.
 func _first_night() -> void:
-	var who := _pick_guests()
+	var saved: Dictionary = GameState.n.get("saved", {})   # a night from the save (night_save.gd)
+	GameState.n.erase("saved")
+	var who: Array = _pick_guests() if saved.is_empty() else saved.guests.map(func(d): return [d.data, d.seat])
 	if LoadingScreen.covering and DisplayServer.get_name() != "headless":
-		seating = true
 		var looks: Array = who.map(func(o): return o[0].look)
 		_job = Job.start(func(i: int) -> void: Guest.warm(looks[i]), looks.size(), looks.size())
 		while not Job.done(_job):
 			await get_tree().process_frame
 		Job.finish(_job)
 		_job = -1
-		seating = false
-	_seat_guests(who)
+	if saved.is_empty():
+		_seat_guests(who)
+	else:
+		NightSave.seat(self, saved)
+	seating = false
 
 
 func _exit_tree() -> void:
@@ -113,6 +119,12 @@ func _process(dt: float) -> void:
 		g.tick(dt, _t)
 	story.tick(dt)
 	_update_marks()
+	var drive: Node = get_tree().get_first_node_in_group("driveway") if not to_park.is_empty() else null
+	if drive:
+		for g in to_park:
+			if is_instance_valid(g):
+				drive.park_guest(g)
+		to_park.clear()
 
 
 ## 1.0 updateQuestMarks(): a bobbing "!" (a step to hand out) or "?" (one to hand back) over a resident's head.
