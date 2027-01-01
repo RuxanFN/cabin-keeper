@@ -310,7 +310,7 @@ func _earth() -> void:
 		var s1 := s0 + 0.8
 		for k in ring.size() - 1:
 			for q in [[s0, k], [s0, k + 1], [s1, k + 1], [s0, k], [s1, k + 1], [s1, k]]:
-				var v := TunnelWay.at(q[0]) + TunnelWay.right(q[0]) * ring[q[1]].x + Vector3.UP * ring[q[1]].y
+				var v: Vector3 = TunnelWay.at(q[0]) + TunnelWay.right(q[0]) * ring[q[1]].x + Vector3.UP * ring[q[1]].y
 				v.y = minf(v.y, EARTH_TOP)
 				st.add_vertex(v)
 		s0 = s1

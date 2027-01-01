@@ -111,7 +111,7 @@ func _run() -> String:
 			return "out in the yard at %s it counts as the tunnel" % o
 	s = 1.5   # up on the snow over it you are out of doors, and no earth of it shows there
 	while s < TunnelWay.ROCKS - 1.0:
-		for off in [-1.5, 0.0, 1.5]:
+		for off: float in [-1.5, 0.0, 1.5]:
 			var o := TunnelWay.at(s) + TunnelWay.right(s) * off
 			var w := _inn.to_global(o)
 			var top := SnowTrails.inst.ground_at(w.x, w.z)

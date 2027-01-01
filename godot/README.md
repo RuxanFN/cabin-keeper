@@ -1551,6 +1551,8 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 ### The cellar's tunnel and the pump cart (Kevin, 2026-12-31)
 - **`cellar_tunnel.gd` (`CellarTunnel`, a child of `Cellar`):** the tunnel's meshes and walls, the cart, Ada's trunk, the icicles. **`tunnel_way.gd` (`TunnelWay`):** the plain facts of the route (`at(s)`, `near(p)`, `inside(p)`), which the snow, sounds, forest and cellar ask. It names no other class. Design: `docs/superpowers/specs/2026-12-31-cellar-tunnel-design.md`.
 - **One real place, about 60 m long.** The route is written once, as `WAY` and `LEVEL` in `blender/build_clay_tunnel.py`, which also writes `data/cellar_tunnel.json`. Change it there, rebuild `tunnel,falls`, and bake the colliders.
+- **The snow over it is thin:** by the cabin the yard lies only 2.7 m above the tunnel's floor. `TunnelWay.inside` stops at 2.5 m there and the earth over the roof at `EARTH_TOP`. Both were higher, so by the outhouses you counted as
+  down in the cellar, the tunnel was drawn, and its earth lay black on the snow. `--only tunnel` checks the snow all along it.
 - **What stands in the woods** is built with the yard (`CellarTunnel.outside`, from `mountain_inn.gd _make_yard`), which also opens the yard's snow where the tunnel comes up (`_dig`). Trees keep off it through `TunnelWay.clear`.
 - **The ride:** `s` is metres along. `_stroke` reads W and S (or the stick): each full stroke the other way adds `STROKE`, most on a steady beat. It never stops by itself (`CRAWL`), and brakes by itself at the ends. `auto` pumps for checks and pictures.
 - **Dark:** in the tunnel the keeper's camera has its own environment (`_breathe`), as in the mine. `Cellar.down` is true in the tunnel too, and follows where the keeper really is.
