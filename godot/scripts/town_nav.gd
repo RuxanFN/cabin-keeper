@@ -123,7 +123,7 @@ static func bake(town: Node3D, extra: Array = []) -> Error:
 	for d in town.find_children("*", "Node", true, false):   # every shop door wide open, held there (DoorSwing shuts with nobody near)
 		if d is DoorSwing:
 			d.set_physics_process(false)
-			d.hinge.rotation.y = DoorSwing.OPEN
+			d.hinge.rotation.y = d.wide
 	var r := town.get_node("Nav") as TownNav
 	var nm := NavigationMesh.new()
 	nm.cell_size = 0.1   # project navigation/3d/default_cell_size and _height

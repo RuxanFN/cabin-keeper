@@ -8,6 +8,7 @@ const REACH := 2.0
 const OPEN := 1.5   ## radians; positive swings the door into the building, for the inn and the shop alike
 
 var hinge: Node3D
+var wide := OPEN           ## how far this one opens
 var manual := false        ## the inn's door: fire.gd offers the E, and the night knows if it stands open
 var keeper_open := false
 var use: Usable            ## the E on any other door
@@ -26,7 +27,7 @@ func _init(h: Node3D = null) -> void:
 
 
 func _ready() -> void:
-	hinge.rotation.y = OPEN
+	hinge.rotation.y = wide
 	if kind == "door":
 		return
 	var box := AABB()
@@ -44,7 +45,7 @@ func _ready() -> void:
 
 
 func is_open() -> bool:
-	return hinge.rotation.y > OPEN * 0.5
+	return hinge.rotation.y > wide * 0.5
 
 
 ## Your hand on it: open if it is shut, shut if it is open. It stays as you leave it.
@@ -90,7 +91,7 @@ func _physics_process(dt: float) -> void:
 	if locked and not manual:
 		var p := get_tree().get_first_node_in_group("player") as Node3D
 		keeper_open = keeper_open and p != null and inside(p.global_position)
-	hinge.rotation.y = move_toward(was, OPEN if near or keeper_open else 0.0, dt * 2.5)
+	hinge.rotation.y = move_toward(was, wide if near or keeper_open else 0.0, dt * 2.5)
 	_pushed = _pushed and hinge.rotation.y > 0.0
 	if _settled and was != hinge.rotation.y:   # its draught, and the thud as it shuts, stir what hangs close by
 		var thud := is_zero_approx(hinge.rotation.y)
