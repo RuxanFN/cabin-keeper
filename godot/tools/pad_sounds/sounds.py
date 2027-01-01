@@ -305,6 +305,8 @@ LOOPS = {
     'loop_jet': (1, 10, 'a fairground water pistol spraying a steady jet of water onto a wooden board, soft and even'),
 }
 
+# squeak and mitten_wipe since 2027-01-01: three strokes of one Astra take, "Window cleaning in winter. Three generous wipes of a slush-covered pane with a chamois. Close detailed crackly ice grains pushed through water followed by a thick smooth glass squeak. Realistic LOUD full-bodied close-miked Foley, inches from contact. One person, natural rhythm, short quiet pause between strokes. Isolated, no room noise, music or voice."
+# (the best of five kinds by ear: 8 of 10), cut by hand. The prompts below are the older ones.
 SNOW_GLASS = {   # Kevin, 2026-12-28: the shovel and the wiping of windows, again
     'shovel_dig': (8, .6, 'a shovel pushed once into deep fresh snow: a soft rounded crunch, dense and muffled like a boot sinking into snow. Only the push into the snow, no throw, no scrape, no metal'),
     'shovel_toss': (5, .7, 'a shovelful of loose snow thrown off a shovel through the air, a short soft powdery whoosh. No impact, no metal'),

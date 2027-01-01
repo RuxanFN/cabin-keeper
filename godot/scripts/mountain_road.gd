@@ -141,6 +141,7 @@ func prepare_zone() -> void:
 				xf = xf.scaled_local(Vector3.ONE * 1.5).translated_local(Vector3.DOWN * 0.35)
 			elif kind.begins_with("vmaple"):   # vmaple2: Maple_2; vlitter2: a fallen leaf of it
 				p = maples.find_child("Maple_" + kind.trim_prefix("vmaple"), false, false).duplicate()
+				Pines.tell(self, [xf], (maples.find_child("Maple_%sMesh" % kind.trim_prefix("vmaple"), true, false) as MeshInstance3D).mesh, Pines.Mini.MAPLE)
 			elif kind.begins_with("vlitter"):
 				p = maples.find_child("MapleLitter_" + kind.trim_prefix("vlitter"), false, false).duplicate()
 			elif kind == "lamp":
@@ -638,6 +639,7 @@ func _hill_pines(far: Node3D, low: Mesh, mat: ShaderMaterial) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.layers = PerfTune.FAR_LAYER
 		far.add_child(mi)
+		Pines.tell(far, cells[c], kinds[c[1]])
 
 ## Rocks along the wild rivers' banks (build_road.py PropAt_wrock1..3), one MultiMesh a kind.
 func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
@@ -1112,6 +1114,8 @@ func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool
 		return
 	var mi: MeshInstance3D = props.find_child(kind + "Mesh", true, false)
 	var mesh := Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
+	if kind.begins_with("Tree_") or kind.begins_with("Maple_"):
+		Pines.tell(parent, xfs, mesh, Pines.Mini.MAPLE if kind.begins_with("Maple_") else Pines.Mini.BIRCH if kind.contains("birch") else Pines.Mini.PINE)
 	var cells := {}
 	for xf: Transform3D in xfs:
 		cells.get_or_add(Vector2i(floori(xf.origin.x / Pines.CELL), floori(xf.origin.z / Pines.CELL)), []).append(xf * mi.transform)
