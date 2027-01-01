@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, ice, held, journal, stove, cat, shed. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1806,6 +1806,34 @@ def wheel_(c, at):   # a cart's wheel, one spoke gone
     for i in range(10):
         if i == 3: continue
         a = i * tau / 10 + .2; c.rod((x0, y0 + .06 * math.cos(a), z0 + .06 * math.sin(a)), (x0, y0 + .37 * math.cos(a), z0 + .37 * math.sin(a)), .0175, w, .0145)
+
+
+# ================================================================ what the keeper's own hands work with: wiping a window (frost.gd) and pouring the cocoa (cocoa_mug.gd)
+@prop('chores', 'Item_wipecloth', .0016)
+def wipecloth(p):
+    # a rag bunched under a cupped mitten (the 'cradle' pose at Hands.ARM_SCALE, its middle .060 over the glass): z 0 is the glass, the fingers point to +Y. The palm
+    # sits on the bunch; its folds run out from there all round, one corner is turned up over the fingertips and one hangs by the heel of the hand
+    c = p.part('Wipecloth', 1700)
+    def edge(a): return .094 + .012 * np.cos(4 * (a - .7)) + .006 * np.sin(3 * a + 1) + .004 * np.sin(11 * a) + .040 * bump(np.abs(((a + 2.05) + pi) % tau - pi), 0, .30) + .022 * bump(np.abs(((a - 1.15) + pi) % tau - pi), 0, .28)
+    def folds(x, y): a = np.arctan2(y, x); q = np.hypot(x, y); return (.5 + .5 * np.sin(a * 9 + 1.1 * np.sin(a * 2 + .5) + q * 16)) * ss(q, .030, .075)
+    def top(x, y):
+        q = np.hypot(x / .95, (y + .004) / 1.10); a = np.arctan2(y, x)
+        return .0085 + .0215 * (1 - ss(q, .028, .074)) + .0130 * folds(x, y) * (1 - .45 * ss(q, .085, .120)) + .018 * bump(y, .108, .016) * bump(x, .030, .034)
+    def d(x, y, z): q = np.hypot(x, y); return smax(smax(z - top(x, y), .0010 - z, .005) * .62, (q - edge(np.arctan2(y, x))) * .8, .010) - .0007 * noise(x, y, z, 70)
+    def col(x, y, z):
+        e = edge(np.arctan2(y, x)) - np.hypot(x, y); q = mix(lumpy(0x86B0D4, 0x5F8DB8, .35, 60)(x, y, z), 0x3F6C98, .75 * (1 - ss(folds(x, y), .05, .55)) * ss(np.hypot(x, y), .045, .075))
+        return mix(mix(q, 0xF1E9DA, .85 * (np.abs(e - .0150) < .0032)), 0x4C7BA8, .25 * (np.sin(x * 1500) * np.sin(y * 1500) > .2))
+    c.P(d, col, (-.150, .150, -.165, .150, -.002, .060), .0016)
+@prop('chores', 'Cocoa_spill', .0011)
+def cocoa_spill(p):   # what goes over: runs down the mug's side (each from a node of its own at the rim, to grow down from) and a puddle round its foot
+    brown_ = lumpy(0x6B3A22, 0x4A2414, .5, 60)
+    for i, (az, L, w) in enumerate(((-70, .088, .0062), (-118, .060, .0050), (-28, .072, .0056), (150, .088, .0058))):
+        a = math.radians(az); u = np.array([math.cos(a), math.sin(a)]); c = p.part('Run%d' % i, 150, pivot=('RunAt%d' % i, (u[0] * .0465, u[1] * .0465, .1020)))
+        q = [(u[0] * .0440, u[1] * .0440, .1040), (u[0] * .0480, u[1] * .0480, .0995), (u[0] * .0482, u[1] * .0482, .1020 - L * .55), (u[0] * .0478, u[1] * .0478, .1020 - L)]
+        c.line(q, w * .55, brown_, w * .8, .0020); c.ball(q[-1], (w * 1.05, w * 1.05, w * 1.5), brown_, .004)
+    c = p.part('Puddle', 420); rim = lambda a: .078 + .012 * np.sin(3 * a + .4) + .008 * np.sin(5 * a + 2)
+    def d(x, y, z): q = np.hypot(x, y); e = (q - rim(np.arctan2(y, x))) / .012; return smax((z - .0048 * np.sqrt(np.clip(1 - np.clip(e + 1, 0, 1) ** 2, 0, 1)) - .0002) * .7, q - rim(np.arctan2(y, x)), .002)
+    c.P(d, lambda x, y, z: mix(brown_(x, y, z), 0xB98A5E, .55 * bump(np.hypot(x, y), rim(np.arctan2(y, x)) - .007, .003)), (-.102, .102, -.102, .102, -.001, .009), .0009)
 
 
 # ================================================================ build
