@@ -1,6 +1,6 @@
 # Breakfast and goodbyes
 
-2027-01-01. **Status:** waiting for Kevin's approval. Kevin picked idea 3 from a list of new ideas, then "Play it" over a goodbye you only watch. Lines marked *(Claude's call)* were not discussed. See [[Cozy game ideas]], [[Inn layout]].
+2027-01-01. **Status:** not started; on the [[Wish list]] (Kevin, 2027-01-01). Go over the lines marked *(Claude's call)* with him before building. Kevin picked idea 3 from a list of new ideas, then "Play it" over a goodbye you only watch. Lines marked *(Claude's call)* were not discussed. See [[Cozy game ideas]], [[Inn layout]].
 
 ## What it is for
 A night should end with people, not with a page. You made these guests warm; in the morning you give them something to eat, hear what the night meant to them, and wave them off.

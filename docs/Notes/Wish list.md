@@ -59,6 +59,9 @@ Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-s
 - [ ] **Zipline home:** mend the old cable from the lookout tower and fly over the treetops down to your own yard
 - [ ] **Everybody up, it's the lights:** on a rare night of huge northern lights, ring a bell and the guests come out in quilts. One group photo, which hangs on your wall for good
 
+## Mornings (Kevin, 2027-01-01)
+- [ ] **Breakfast and goodbyes:** wake with the guests still there, make them breakfast, then they sign the guest book, wave from the gate and drive off. Two pull requests, goodbyes first. Design: [[2027-01-01-breakfast-and-goodbyes-design]]
+
 ## Ideas for a 2-hour demo
 The demo now ends around 15 minutes in, after Hollis comes in and you feed him the soup. These are suggestions, not decisions.
 - Make it about five nights: chores and town each morning, guests each evening
