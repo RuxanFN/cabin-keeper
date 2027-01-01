@@ -310,7 +310,7 @@ func apply_volumes() -> void:
 
 static func _silent_run() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a == "--qa-voices":   # made to be heard
+		if a in ["--qa-voices", "--qa-cook"]:   # made to be heard
 			continue
 		if a == "--mute" or a.begins_with("--qa") or a.contains("shot") or a.begins_with("--perf"):
 			return true

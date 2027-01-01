@@ -100,6 +100,10 @@ func _ready() -> void:
 		_cut_shots(args[args.find("--cut-shots") + 1], args[args.find("--cut-shots") + 2])
 	if "--stir-shots" in args:
 		_stir_shots(args[args.find("--stir-shots") + 1])
+	if "--qa-cook" in args:   # play the cooking by hand, at the board with a full basket (tools/qa_cook.gd)
+		var q: Node = load("res://tools/qa_cook.gd").new()
+		q.cooking = self
+		add_child(q)
 	if "--soup-shots" in args:
 		_soup_shots(args[args.find("--soup-shots") + 1])
 
