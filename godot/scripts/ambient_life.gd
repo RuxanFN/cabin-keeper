@@ -1,13 +1,12 @@
 class_name AmbientLife
 extends Node
-## The small sounds of the world around the keeper (Kevin, 2026-12-31): the inn's lamps, guests and mouse, the woods and the sky, the
-## rivers, the wires along the road, what goes on in the town's shops, and the drip of the mine and the cellar. mountain_inn.gd adds one.
+## The small sounds of the world around the keeper (Kevin, 2026-12-31): the inn's guests and mouse, the woods and the sky, the
+## rivers, what goes on in the town's shops, and the drip of the mine and the cellar. mountain_inn.gd adds one.
 ## Beds (`Sfx.bed`) go on for as long as they are asked for; the rest come by themselves, each on a clock of its own (`_due`).
 ## Elsewhere: the clock's tick (sky.gd), snow off the roof (roof_snow.gd), shovels round the corner (town_chores.gd).
 ## Every sound is a recording (tools/pad_sounds/sounds.py AMBIENT). Check: `--inn --check --only ambient` (check_ambient.gd).
 
 const WATER_NEAR := 36.0    ## m the rivers are heard from
-const WIRES_NEAR := 13.0
 const SHOP := preload("res://scripts/shop.gd")
 const COOLER := Vector3(3.5, 1.2, -2.8)     ## in the grocery (build_grocery_inside.py KX, KYS)
 const PUPPIES := Vector3(-.55, .4, -4.0)    ## in the pet shop (build_pets_inside.py PENS)
@@ -18,13 +17,10 @@ const ROOMS := {                            ## shop.gd kind -> [sound, least and
 	"cafe": [["cup_saucer", 6.0, 16.0], ["cutlery", 14.0, 30.0]],
 }
 
-static var poles: Array = []   ## the road's telephone poles, as the meshes they are drawn in (mountain_road.gd)
-
 var _in := {}              ## sound -> s until it comes
 var _spots := {}           ## a mesh's id -> points spread over it, world
 var _look_in := 0.0
-var _water = null          ## the nearest open water and pole; null with none near
-var _pole = null
+var _water = null          ## the nearest open water; null with none near
 var _shop: Node3D
 var _fire := -1.0
 var _stove := 0.0          ## s the hob goes on ticking
@@ -89,8 +85,6 @@ func _guests() -> Array:
 func _inn(dt: float, cam: Vector3) -> void:
 	var n: Dictionary = GameState.n
 	var inn := Sfx._inn()
-	if NightEvents.power_on():   # you notice it when the power goes and it stops
-		Sfx.bed("lamps", cam, 0.5)
 	var fire := float(n.get("fire", 0.0))
 	if _fire >= 0.0 and fire > _fire + 5.0:
 		_stove = 45.0   # just fed: the iron warms up
@@ -195,11 +189,8 @@ func _outdoors(dt: float, cam: Vector3) -> void:
 	if _look_in <= 0.0:
 		_look_in = 0.4
 		_water = _nearest(Shallows._in.map(func(w): return w[0]), cam, WATER_NEAR, 3.0)
-		_pole = _nearest(poles, cam, WIRES_NEAR, 6.0)
 	if _water != null:
 		Sfx.bed("river", _water, 0.8, 4.0, "Ambience")
-	if _pole != null:
-		Sfx.bed("lamps", _pole, 0.9, 3.0, "Ambience")
 	var can := outdoors(NightClock.sky_hour(), ev, storm, Sfx._in_town())
 	for k: String in can:
 		if k == "geese" and _geese_day == int(GameState.g.night):

@@ -362,7 +362,7 @@ CAR = {   # the wagon will not start, and is put right under the hood (Kevin, 20
     'stall_start': (2, 2.6, 'an old 1950s station wagon starting at last: the starter motor turns over twice, then the engine catches, revs up once, warm and healthy, and settles to an idle'),
 }
 
-# Not here: the telephone wires (loop_lamps), library pages (book_page), and the casks (cask_creak is creak_small's takes 1 and 2, copied): their own did not
+# Not here: an electric hum for the lamps and the telephone wires (mostly hiss: Kevin heard static, taken out), library pages (book_page), and the casks (cask_creak is creak_small's takes 1 and 2, copied): their own did not
 # pass by ear in five to fifteen tries. Nor did a hush for falling snow; children playing came out wrong once and the tool then refused them, so there are none.
 AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.gd). Each says for itself how near it is
     'clock_tick': (6, .35, 'one single soft tick of an old wooden pendulum wall clock, a small warm wooden tock, close'),
@@ -372,7 +372,6 @@ AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.
     'above_cough': (2, 1.2, 'a person coughing twice gently in another room, very muffled through a wooden wall'),
     'stove_tick': (4, 2.5, 'a few small metal tinks, like a hot steel pan and an iron stove plate contracting as they cool: tink, tink-tink, tink, unevenly spaced, loud and clear, close microphone, silent room'),
     'mouse_wall': (2, 3.0, 'a mouse scratching inside a hollow wooden wall: quick light claws on dry wood, in short bursts, silent background'),
-    'loop_lamps': (1, 12, 'the faint low electric hum of old household lamps in a quiet wooden room, soft, warm and perfectly steady'),
     'ice_sing': (4, 4.5, 'the ice of a big frozen lake singing on a very cold night: one long eerie falling note, like a distant whale, echoing across the lake and dying away'),
     'raven': (4, 1.4, 'one raven far off over a snowy forest giving two low croaks, natural bird recording, outdoors at a distance'),
     'woodpecker': (3, 2.0, 'a woodpecker hammering its beak on a hollow dry tree trunk, one fast drum roll of about fifteen knocks, loud and clear, echoing in a winter forest'),

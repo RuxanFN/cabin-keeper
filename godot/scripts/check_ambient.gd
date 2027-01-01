@@ -1,8 +1,8 @@
 extends RefCounted
 ## `--inn --check --only ambient`: the small sounds of the world (AmbientLife). Every recording is there, each comes at its hour and weather, and
-## the inn, the yard, a river's bank and a telephone pole are heard from where the keeper stands. "" or why it failed.
+## the inn, the yard and a river's bank are heard from where the keeper stands. "" or why it failed.
 
-const LOOPS := ["lamps", "river", "fridge", "cave"]
+const LOOPS := ["river", "fridge", "cave"]
 const ONCE := ["clock_tick", "roof_slide", "above_steps", "above_bed", "above_cough", "stove_tick", "mouse_wall", "ice_sing", "raven", "woodpecker",
 	"geese", "plow_far", "book_page", "library_cough", "puppy", "puppy_whine", "cutlery", "cup_saucer", "shovel_far", "cave_drip",
 	"crystal_chime", "cellar_drip", "cask_creak"]
@@ -51,7 +51,7 @@ func run(player: Node3D, scene: Node) -> String:
 
 func _walk(player: Node3D, scene: Node, life: AmbientLife) -> String:
 	var inn := scene.get_node("Inn") as Node3D
-	# by the hearth: the lamps, the hob after a log, a mouse, the clock
+	# by the hearth: the hob after a log, a mouse, the clock
 	GameState.n["event"] = "calm"
 	GameState.n["outage"] = {"out": false, "done": true, "at": INF}
 	await _go(player, inn.to_global(Vector3(0.4, 0.05, 0.3)))
@@ -64,8 +64,9 @@ func _walk(player: Node3D, scene: Node, life: AmbientLife) -> String:
 	life.tick(0.01)
 	life.tick(44.0)
 	life.tick(500.0)
-	if Sfx._holds.bed_lamps.want <= 0.0:
-		return "the lamps do not hum"
+	for k in LOOPS:   # no room tone: a hum that never stops is heard as static
+		if Sfx._holds.has("bed_" + k) and Sfx._holds["bed_" + k].want > 0.0:
+			return "%s drones on in the inn" % k
 	for k in heard:
 		if Sfx.played.get(k, 0) <= heard[k]:
 			return "no %s by the hearth" % k
@@ -73,12 +74,6 @@ func _walk(player: Node3D, scene: Node, life: AmbientLife) -> String:
 	await player.get_tree().create_timer(3.2, true, false, true).timeout
 	if int(Sfx.played.get("clock_tick", 0)) < ticks + 2:
 		return "the wall clock does not tick"
-	await _quiet(["lamps"])
-	GameState.n["outage"] = {"out": true, "done": false, "at": INF}
-	life.tick(0.01)
-	if Sfx._holds.bed_lamps.want > 0.0:
-		return "the lamps hum with the power out"
-	GameState.n["outage"] = {"out": false, "done": true, "at": INF}
 	# out in the yard on a clear night, and at noon
 	await _go(player, inn.to_global(Vector3(2.0, 0.3, 9.0)))
 	if life.place() != "out":
@@ -91,11 +86,8 @@ func _walk(player: Node3D, scene: Node, life: AmbientLife) -> String:
 		life.tick(500.0)
 		if Fire.storm() < 0.7 and int(Sfx.played.get(t[2], 0)) != before + 1:
 			return "no %s in the yard at %s" % [t[2], t[0]]
-	# a telephone pole, and a river
-	var wire := AmbientLife.poles.filter(func(m): return is_instance_valid(m) and m.is_inside_tree())
-	if wire.is_empty():
-		return "no telephone poles on the road"
-	for what in [["pole", wire, 6.0], ["river", Shallows._in.map(func(w): return w[0]).filter(func(m): return is_instance_valid(m) and m.is_inside_tree()), 3.0]]:
+	# a river
+	for what in [["river", Shallows._in.map(func(w): return w[0]).filter(func(m): return is_instance_valid(m) and m.is_inside_tree()), 3.0]]:
 		if what[1].is_empty():
 			print("ambient: no %s in yet, not checked" % what[0])
 			continue
@@ -174,13 +166,6 @@ func _count(names: Array) -> Dictionary:
 	for k in names:
 		out[k] = int(Sfx.played.get(k, 0))
 	return out
-
-
-func _quiet(beds: Array) -> void:
-	for _k in 3:
-		await Sfx.get_tree().process_frame
-	for b in beds:
-		Sfx._holds["bed_" + b].want = 0.0
 
 
 func _go(player: Node3D, at: Vector3) -> void:
