@@ -2,7 +2,7 @@ class_name HudMinimap
 extends Control
 ## The car's minimap (Kevin, 2027-01-01), bottom right while you drive, in either view: the tourist map stood up in 3D (minimap_world.gd), seen
 ## from behind and above the car and turning with it, in the gauges' wooden rim. The way to where the map's flag stands (`GameState.g.route`,
-## drive_map.gd) lies caramel on the roads, with the place's name and how far it is under it; a flag at the rim shows which way while it is further off
+## drive_map.gd) lies on the roads, with the place's name and how far it is under it; a flag at the rim shows which way while it is further off
 ## than the picture goes. Get there and the flag is taken down. Put away while the tourist map itself is up.
 
 const RIM := 121         ## art pixels across (`dial_map`, tools/bake_ui_art.py), 3 clear rows over it

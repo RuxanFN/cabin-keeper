@@ -14,8 +14,8 @@ const ICE := Color("#BCC8F4")
 const WHITE := Color("#FBFBF6")
 const WOOD := Color("#8A5038")
 const RED := Color("#D9533F")
-const CARAMEL := Color("#C68B59")   ## the way
-const COCOA := Color("#7B4B38")     ## and its edge
+const WAY_INK := Color("#E99B43")    ## the way
+const WAY_EDGE := Color("#8A4B2A")     ## and its edge
 const CELL := 48.0        ## m: the pines are drawn by the square
 const WAY_Y := 0.5        ## what lies on what: snow, water, kerbs, lanes, shadows (0.36), the way
 
@@ -258,12 +258,12 @@ func drive(at: Vector3, turn: float, eye: Vector2) -> void:
 		m.set_shader_parameter("seat", Vector4(at.x, at.z, eye.x, eye.y))
 
 
-## The way there, `P` in the road's space: caramel with a cocoa edge, over the lanes.
+## The way there, `P` in the road's space: with its edge, over the lanes.
 func lead(P: PackedVector2Array) -> void:
 	way.visible = P.size() > 1
 	if not way.visible:
 		return
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_ribbon(P, 2.9, WAY_Y - 0.06, COCOA)
-	_ribbon(P, 2.1, WAY_Y, CARAMEL)
+	_ribbon(P, 2.9, WAY_Y - 0.06, WAY_EDGE)
+	_ribbon(P, 2.1, WAY_Y, WAY_INK)
 	way.mesh = _tool.commit()

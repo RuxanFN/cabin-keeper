@@ -24,6 +24,7 @@ def thin(P, step=4.0):
 town = [thin([(-50, 0), (20, 0)])] + [thin(r.P, 1.6 if r.closed and len(r.P) < 90 else 4.0) for r in plan["ROADS"]]   # the small loops round
 pond = [[round(55 + math.cos(a) * 12, 2), round(30.5 + math.sin(a) * 8, 2)] for a in (i * math.tau / 20 for i in range(20))]
 spurs = {k.lower(): thin(plan["catmull"](P)[0]) for k, P in spur.items()}
+spurs["ski"] = [[28.06, 157.03], [18.0, 161.3]] + spurs["ski"]   # the plan starts it on the shoulder: on to the middle of the road
 
 # ---------------------------------------------------------------- what stands there: [the mini (blender/build_minimap.py), x, z, turned], in the road's own space
 b = open("assets/models/mountain_road.glb", "rb").read(); N = json.loads(b[20:20 + int.from_bytes(b[12:16], "little")])["nodes"]

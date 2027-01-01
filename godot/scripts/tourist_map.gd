@@ -474,8 +474,8 @@ func _draw_ink() -> void:
 		var line := PackedVector2Array()
 		for q in _way:
 			line.append(q * _ink.size)
-		_ink.draw_polyline(line, MinimapWorld.COCOA, 4.5 * p, true)
-		_ink.draw_polyline(line, MinimapWorld.CARAMEL, 3 * p, true)
+		_ink.draw_polyline(line, MinimapWorld.WAY_EDGE, 4.5 * p, true)
+		_ink.draw_polyline(line, MinimapWorld.WAY_INK, 3 * p, true)
 	var r: Dictionary = GameState.g.get("route", {})
 	if not r.is_empty():
 		var flag := PixelUi.icon("map_flag")
