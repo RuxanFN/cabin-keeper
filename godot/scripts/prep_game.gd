@@ -23,7 +23,7 @@ var cook: Cooking
 var chop := {}              ## {list, at, kind, cuts: [{x, done}], x, down, slide, shaken, wait, res, did, end}; every x in pixels from the food's middle
 var board: CutBoard         ## the cutting, as you see it
 var tip := {}               ## {k: how far the board or jug has come up} while E is held at the pot
-var bits: Array = []        ## on the board: {kind, s, l, r, yaw, node}; s along it toward the pot, l across
+var bits: Array = []        ## on the board: {kind, s, l, r, yaw, node}; s along it toward the pot, l across. The slices you cut (CutBoard.slices) also: {mesh, mid, half, turn, h, w, d, face}
 var jug := ""               ## what is being poured
 var left := 1.0             ## how much is still in it
 var tilt := 0.0
@@ -153,6 +153,13 @@ func _finish_chop() -> void:
 	var good: int = C.res.count("perfect") * 2 + C.res.count("good")
 	var share: float = good / float(maxi(1, C.res.size() * 2))
 	GameState.n["cutUp"] = true
+	for q in bits:
+		if is_instance_valid(q.node):
+			q.node.queue_free()
+	bits = board.slices()   # what you cut is what you carry, and what goes in
+	_of = ",".join(cook._basket())
+	left = 1.0
+	jug = ""
 	GameState.n["prepPts"] = 2 if share >= 0.8 else (1 if share >= 0.45 else 0)   # a head start on the pot's first star
 	cook._note("Even pieces!" if share >= 0.8 else "Take the board to the pot.")
 
@@ -188,7 +195,8 @@ func aim(by: float) -> void:
 
 # ---------------------------------------------------------------- the pot
 
-## Lays the chopped basket out on the board: one lane each, as many pieces as will float in the pot.
+## A board cut up before this was loaded: one lane for each thing, in the small pieces that float in a loaded pot.
+## shortcut: the save keeps no slices, so quitting between the board and the pot swaps them for these; save the cuts if anyone minds.
 func lay_out() -> void:
 	var b := cook._basket()
 	var key := ",".join(b)
@@ -270,7 +278,7 @@ func _build() -> void:
 	cook.pot.add_child(_board)
 	_board.add_child(cook.kitchen_part("Kitchen_board"))
 	for q in bits:
-		q.node = cook.pot.loose(q.kind)
+		q.node = piece(q)
 		_board.add_child(q.node)
 	_arms = WorldArms.new(cook._hands(), cook.pot.global_position + Vector3(-0.45, 0.75, 0.55))
 	cook.pot.add_child(_arms)
@@ -290,6 +298,33 @@ func _build() -> void:
 	_run.visible = false
 	_run.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cook.pot.add_child(_run)
+
+
+## What lies on the board, as a model of its own, where it lies.
+func piece(q: Dictionary) -> Node3D:
+	var n: Node3D
+	if q.has("mesh"):
+		n = MeshInstance3D.new()
+		n.mesh = q.mesh
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif q.has("heap"):
+		n = Hands.clone_item("Heap_" + q.kind)
+		n.scale = Vector3.ONE * 0.36
+	else:
+		n = cook.pot.loose(q.kind)
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_put(q, n)
+	return n
+
+
+func _put(q: Dictionary, n: Node3D) -> void:
+	var s: float = q.get("x", q.s)
+	if q.has("mesh"):
+		var b: Basis = Basis(Vector3.UP, q.yaw) * q.turn
+		n.transform = Transform3D(b, Vector3(s, q.h, q.l) - b * q.mid)
+		return
+	n.position = Vector3(s, q.get("h", TOP + q.r * 0.75), q.l)
+	n.rotation.y = q.yaw
 
 
 ## From where they come up: out of sight under the view, as the pot sees it.
@@ -321,7 +356,7 @@ func move(rel: Vector2) -> void:
 		tilt = clampf(tilt - rel.y * 0.0035 * _sens(), 0.0, 1.0)
 		return
 	var was := hand
-	hand.x = clampf(hand.x - rel.y * 0.0011 * _sens(), -0.15, EDGE + 0.01)
+	hand.x = clampf(hand.x - rel.y * 0.0011 * _sens(), -0.19, EDGE + 0.01)
 	hand.y = clampf(hand.y + rel.x * 0.0011 * _sens(), -0.09, 0.09)
 	var go := hand.x - was.x
 	_lift = 1.0 if go < -0.0003 else (0.0 if go > 0.0003 else _lift)   # drawn back it is lifted over them
@@ -330,8 +365,18 @@ func move(rel: Vector2) -> void:
 	if go <= 0.0:
 		return
 	var off := []
+	var pushed := []   # slices push the ones before them along
+	bits.sort_custom(func(a, b): return a.s < b.s)
 	for q in bits:
-		if absf(q.l - hand.y) > 0.052 + q.r * 0.5 or q.s < was.x - 0.01 or q.s > hand.x + 0.030 + q.r:
+		var w: float = q.get("w", q.r)
+		var to := -INF
+		if absf(q.l - hand.y) <= 0.052 + q.get("d", q.r) * 0.5 and q.s >= was.x - 0.01:
+			to = hand.x + 0.030 + w
+		if q.has("mesh"):
+			for m in pushed:
+				if absf(m.l - q.l) < (m.d + q.d) * 0.35:
+					to = maxf(to, m.s + (m.w + w) * 0.9)
+		if q.s > to:
 			continue
 		# The first piece touched starts the stroke. Pulling the mitten back is silent.
 		if not _sweeping:
@@ -339,15 +384,20 @@ func move(rel: Vector2) -> void:
 			if _sweep_wait <= 0.0:
 				Sfx.play("veg_sweep")
 				_sweep_wait = 0.30
-		q.s = hand.x + 0.030 + q.r + randf() * 0.004
+		q.s = to + (0.0 if q.has("mesh") else randf() * 0.004)
 		q.l = clampf(q.l + randf_range(-0.002, 0.002), -0.1, 0.1)
-		q.yaw += go * 30.0 * (0.5 if int(q.l * 1000.0) % 2 else -0.5)
+		q.yaw += go * (5.0 if q.has("mesh") else 30.0) * (0.5 if int(q.l * 1000.0) % 2 else -0.5)
+		if q.has("mesh"):
+			pushed.append(q)
 		if q.s > EDGE:
 			off.append(q)
 	for q in off:
 		bits.erase(q)
 		var from: Vector3 = cook.pot.global_transform.affine_inverse() * (_board.global_transform * Vector3(EDGE + 0.008, TOP + q.r, q.l)) if _board else Vector3(q.l, 0.2, 0.1)
-		cook.pot.drop(q.kind, from, Vector3(sin(YAW), 0, -cos(YAW)) * randf_range(0.10, 0.26) + Vector3(randf_range(-0.04, 0.04), -0.1, 0))
+		if _board and q.has("mesh"):
+			from = cook.pot.global_transform.affine_inverse() * (_board.global_transform * Vector3(EDGE + 0.008, q.h, q.l))
+			q.turn = (cook.pot.global_basis.inverse() * _board.global_basis).orthonormalized() * Basis(Vector3.UP, q.yaw) * q.turn
+		cook.pot.drop(q.kind, from, Vector3(sin(YAW), 0, -cos(YAW)) * (randf_range(0.18, 0.5) if q.has("mesh") else randf_range(0.10, 0.26)) + Vector3(randf_range(-0.04, 0.04), -0.1, 0), q)
 		if q.node:
 			q.node.queue_free()
 		if not bits.any(func(b): return b.kind == q.kind):
@@ -374,8 +424,8 @@ func _step_tip(dt: float) -> void:
 		_board.transform = Transform3D(b, Vector3(-0.055, 0.225, 0.085) + _below() * (1.0 - k) - b * Vector3(EDGE, 0, 0))
 		for q in bits:
 			if q.node:
-				q.node.position = Vector3(q.s, TOP + q.r * 0.75, q.l)
-				q.node.rotation.y = q.yaw
+				q["x"] = lerpf(q.get("x", q.s), q.s, 1.0 - exp(-dt * 30.0))
+				_put(q, q.node)
 		var g := _board.global_transform
 		if jug == "":
 			if _hold_arm:

@@ -270,6 +270,10 @@ func _chop(off := 0.0) -> String:
 		g._step_chop(0.05)
 	if not n.get("cutUp"):
 		return "the basket never got chopped (%s)" % g.chop
+	for k in n.basket:   # the slices themselves lie on the board now, as large as they were cut, none off its edge
+		var mine: Array = g.bits.filter(func(q): return q.kind == k)
+		if PrepGame.CUTS.has(k) and (mine.size() != PrepGame.CUTS[k] + 1 or mine.any(func(q): return not q.has("mesh") or absf(q.turn.determinant() - 1.0) > 0.01 or absf(q.s) > 0.19 or absf(q.l) > 0.11)):
+			return "cut %s, but on the board lies %s" % [k, mine]
 	if int(n.prepPts) != (2 if off <= PrepGame.NEAR.x else (1 if off <= PrepGame.NEAR.y else 0)):
 		return "cuts %.0f px off gave %s prep points" % [off, n.prepPts]
 	return ""
@@ -358,9 +362,10 @@ func _brush_in() -> String:
 	var n: Dictionary = GameState.n
 	var list: Array = n.basket.duplicate()
 	var want := 0
-	for k in list:
-		want += int(SoupPot.PIECES.get(k, [0])[0])
 	var g := _c.prep
+	var cut: Array = g.bits.filter(func(q): return q.has("mesh")).map(func(q): return q.mesh) if g._of == ",".join(list) else []
+	for k in list:
+		want += PrepGame.CUTS[k] + 1 if not cut.is_empty() and PrepGame.CUTS.has(k) else int(SoupPot.PIECES.get(k, [0])[0])
 	var had := _c.pot.pieces.size() if int(n.potCount) > 0 else 0
 	_c.pot_use.interact(_player)
 	if not g.at_pot():
@@ -395,6 +400,9 @@ func _brush_in() -> String:
 				g.pour(0.05)
 	if n.potIngs.size() != list.size() or _c.pot.pieces.size() - had != want:
 		return "of %s the pot got %s and %d pieces (wanted %d)" % [list, n.potIngs, _c.pot.pieces.size() - had, want]
+	for m in cut:
+		if not _c.pot.pieces.any(func(q): return q.node.mesh == m):
+			return "a slice you cut is not in the pot"
 	g.release()
 	return ""
 

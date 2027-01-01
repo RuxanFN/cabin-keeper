@@ -38,6 +38,10 @@ class Piece:
 	var yaw := 0.0
 	var spin := 0.0
 	var up := Vector3.UP
+	var turn := Basis()        ## a slice off the board: how it lies now,
+	var rest := Basis()        ## and floating, its cut face up
+	var mid := Vector3.ZERO    ## its middle in its mesh
+	var under := 0.0           ## m its middle floats below the surface
 
 
 class Bubble:
@@ -285,17 +289,31 @@ func loose(kind: String) -> MeshInstance3D:
 	return m
 
 
-## One piece let go of at `at`, in the pot's space.
-func drop(kind: String, at: Vector3, v: Vector3) -> void:
+## One piece let go of at `at`, in the pot's space. `of`: what it was on the board (PrepGame.bits); a slice goes in as the slice it is.
+func drop(kind: String, at: Vector3, v: Vector3, of := {}) -> void:
 	var q := Piece.new()
 	q.kind = kind
-	q.node = _part("Bit_" + kind, _bit_mat)
 	q.r = float(PIECES[kind][1])
+	q.under = q.r * 0.10
+	if of.has("mesh"):
+		q.node = MeshInstance3D.new()
+		q.node.mesh = of.mesh
+		q.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(q.node)
+		q.r = of.r
+		q.mid = of.mid
+		q.turn = of.turn
+		var half: Vector3 = of.half
+		var flat := half.x < minf(half.y, half.z)
+		q.rest = Basis(Vector3.BACK, PI / 2.0 * of.face) if flat else Basis()
+		q.under = (half.x if flat else half.y) * 0.35
+	else:
+		q.node = _part("Bit_" + kind, _bit_mat)
 	q.p = at
 	q.v = v
 	q.from_board = true
-	q.yaw = _rng.randf() * TAU
-	q.spin = _rng.randf_range(-6, 6)
+	q.yaw = 0.0 if of.has("mesh") else _rng.randf() * TAU
+	q.spin = _rng.randf_range(-6, 6) * (0.3 if of.has("mesh") else 1.0)
 	pieces.append(q)
 
 
@@ -363,6 +381,7 @@ func _add(kind: String, falling: bool) -> void:
 		q.node.scale = Vector3.ONE * k
 		q.r = float(PIECES[kind][1]) * k
 		var at := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * (0.10 if falling else radius - 0.03)
+		q.under = q.r * 0.10
 		q.p = Vector3(at.x, level + (_rng.randf_range(0.10, 0.42) if falling else 0.0), at.y)
 		q.yaw = _rng.randf() * TAU
 		q.up = Vector3(_rng.randf_range(-1, 1), 1.2, _rng.randf_range(-1, 1)).normalized() if falling else Vector3.UP
@@ -493,6 +512,7 @@ func _step_pieces() -> void:
 	for q in pieces:
 		var at := Vector2(q.p.x, q.p.z)
 		var top := level + height_at(at)
+		q.turn = q.turn.slerp(q.rest, 0.10).orthonormalized()
 		# One landing per handful, including pieces that enter below the rising surface.
 		if q.from_board and q.p.y <= top + q.r * 0.6:
 			q.from_board = false
@@ -532,7 +552,7 @@ func _step_pieces() -> void:
 			v -= n * maxf(0.0, v.dot(n)) * 1.4
 		q.spin += (w - q.spin) * 2.0 * STEP
 		q.yaw += q.spin * STEP
-		var y := level + height_at(at) - q.r * 0.10          # mostly under, the top of it out
+		var y := level + height_at(at) - q.under          # mostly under, the top of it out
 		q.v.y += ((y - q.p.y) * 260.0 - q.v.y * 11.0) * STEP
 		q.p = Vector3(at.x, q.p.y + q.v.y * STEP, at.y)
 		q.v = Vector3(v.x, q.v.y, v.y)
@@ -625,10 +645,11 @@ static func _rim_cell(i: int) -> int:
 
 func _place() -> void:
 	for q in pieces:
-		var k := q.node.scale.x
+		var k := 1.0 if q.mid != Vector3.ZERO else q.node.scale.x
 		var x := Vector3(cos(q.yaw), 0, -sin(q.yaw))
 		var z := x.cross(q.up).normalized()
-		q.node.transform = Transform3D(Basis(q.up.cross(z), q.up, z).scaled(Vector3.ONE * k), q.p)
+		var b := Basis(q.up.cross(z), q.up, z).scaled(Vector3.ONE * k) * q.turn
+		q.node.transform = Transform3D(b, q.p - b * q.mid)
 	for b in _bubbles:
 		b.node.visible = b.t > 0.0
 		if b.node.visible:

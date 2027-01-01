@@ -10,7 +10,7 @@ const THROUGH := 0.16    ## is through to the board,
 const LIFT := 0.24       ## starts back up,
 const UP := 0.42         ## and hangs ready again
 const TOP := 0.020       ## the board's face
-const MID := 0.020       ## where the food lies, toward you from the board's middle
+const MID := 0.045       ## where the food lies, toward you from the board's middle
 const GAP := 0.009       ## m a slice stands off from what is still to be cut
 const LEAN := 0.95       ## rad a slice leans on the next one
 const END := 0.160       ## the slices keep short of the board's end
@@ -21,6 +21,9 @@ const SACK := 0.6        ## how large a sack is drawn: its own size hides the bo
 const SLANT := 0.68        ## rad: and how far aslant the handle lies in its palm
 const TURN := 0.42         ## rad: how far its wrist is turned on the handle, as modelled (build_knife_arm.py)
 const GLOW := 0.9
+const ROW := Vector2(-0.200, 0.190)   ## what is cut waits along the back from here to here, as large as it was: two foods at most, the last one stays put
+const BACK := -0.115     ## and that row's far side
+const HEAP := 0.8        ## how large a heap of grain is drawn
 const AWAY := Vector3(-0.06, 0.10, 0.44)   ## under the view: where food comes up from
 ## What each looks like cut: its half length in pixels, how it is laid (rad about z, about x, size), where its body starts and ends along x once laid,
 ## the flesh, its heart and its skin. In the order of `kind` in cut_flesh.gdshader.
@@ -40,7 +43,9 @@ var pieces: Array = []         ## left to right: {part, node, lo, hi, tall, dots
 var _cut := {}                 ## the cut a worker is making: {i: the piece, out: its halves, task}
 var _kind := ""
 var _food: Node3D              ## what is being cut, its left end at home
-var _done: Array = []          ## what is cut already, at the back of the board: [node, its slot, how far it has got there]
+var _done: Array = []          ## what is cut already, on the board: {kind, node, pieces}
+var _row := ROW.x              ## how far along the back it is full
+var _slot = null               ## where at the back this one goes
 var _cx := 0.0                 ## where the food's middle lies along the board
 var _west := 0.0               ## its body's left end, from its middle
 var _high := 0.05              ## how high the food stands
@@ -125,6 +130,7 @@ func _overlay() -> ShaderMaterial:
 ## The next thing out of the basket. `cuts`: its notches, in pixels from its middle; none for a sack.
 func lay(kind: String, cuts: Array) -> void:
 	_kind = kind
+	_slot = null
 	_marks = PackedFloat32Array()
 	pieces = []
 	_food = Node3D.new()
@@ -199,12 +205,17 @@ static func _make(part: Dictionary, skin: Material, flesh: Material) -> Dictiona
 	var dots := PackedVector2Array()
 	var lo := Vector2(INF, INF)
 	var hi := -lo
+	var near := -INF
+	var back := INF
+	for i: int in part.idx:
+		near = maxf(near, v[i].z)
+		back = minf(back, v[i].z)
 	for k: Vector2i in seen:
 		var at := Vector2(k) / 500.0
 		dots.append(at)
 		lo = lo.min(at)
 		hi = hi.max(at)
-	return {"part": part, "mesh": MeshCut.mesh(part, skin, flesh), "lo": lo.x, "hi": hi.x, "tall": hi.y - lo.y, "dots": dots, "mid": (lo + hi) * 0.5}
+	return {"part": part, "mesh": MeshCut.mesh(part, skin, flesh), "lo": lo.x, "hi": hi.x, "tall": hi.y - lo.y, "dots": dots, "mid": (lo + hi) * 0.5, "z": (near + back) * 0.5, "deep": near - back}
 
 
 func _stand(p: Dictionary) -> Dictionary:
@@ -301,7 +312,7 @@ func _mark_of(c: Dictionary) -> float:
 
 
 ## Where every piece ends up with the ones from `run` on leaning by `lean`.
-func _lay_out(run: int, lean: float) -> Array:
+func _lay_out(run: int, lean: float, gap := GAP) -> Array:
 	var out := []
 	var edge := {}   # the right side of the last one: height -> how far it reaches
 	var far := 0.0
@@ -345,7 +356,7 @@ func _lay_out(run: int, lean: float) -> Array:
 					x = maxf(x, edge[h] - near[h])
 			if x == -INF:
 				x = far - west
-			x += 0.001 if over > 0.0 and i > run else GAP
+			x += 0.001 if over > 0.0 and i > run else gap
 			if turn == 0.0:
 				x += corner
 				corner = 0.0
@@ -380,7 +391,7 @@ func _step_pieces(dt: float) -> void:
 		var box := func(v: float) -> float: return h * absf(cos(v)) + w * absf(sin(v))   # its middle's height standing on a corner
 		p.now = {"x": lerpf(p.from.x, p.to.x, slide), "y": box.call(a) + lerpf(p.from.y - box.call(p.from.a), p.to.y - box.call(p.to.a), k), "a": a, "w": lerpf(p.from.get("w", 0.0), p.to.get("w", 0.0), slide)}
 		if p.t > 0.9:
-			p.now = {"x": p.to.x, "y": p.to.y, "a": p.to.a}
+			p.now = p.to
 			p.t = 9.0
 	_pose()
 
@@ -471,46 +482,100 @@ func step(dt: float, C: Dictionary) -> void:
 	var slide := _ease(clampf(C.get("slide", 1.0), 0.0, 1.0)) if live else _ease(_off)
 	var swept := _ease(clampf(1.0 - C.get("wait", 0.0) / 0.55, 0.0, 1.0)) if live and C.get("wait", 0.0) > 0.0 else 0.0
 	var gone: bool = live and C.get("kind", "") == ""
+	var aside := swept if live and C.at < C.list.size() - 1 else 0.0   # the last one stays where it was cut
+	if aside > 0.0 and _slot == null:
+		_tuck(C.list.slice(C.at + 1, -1))
 	if _food and not gone:
-		_step_food(slide, swept, C.get("did", []).size())
+		_step_food(slide, aside)
 	if not live:
 		for q in _done:
-			q.position = q.get_meta("at") + AWAY * slide
+			q.node.position = q.node.get_meta("at") + AWAY * slide
 	if grain:
 		_step_sack(dt, slide, swept, C)
 	_step_knife(C, live)
-	_step_left(dt, slide, swept, C)
+	_step_left(dt, slide, aside, C)
 	_step_end(end)
 
 
-func _step_food(slide: float, swept: float, nth: int) -> void:
-	var home := Vector3(-0.02 if _sack else _cx, TOP, MID)
-	var wide := 0.11
-	if not pieces.is_empty():
-		wide = maxf(0.05, pieces[-1].now.x + pieces[-1].tall * 0.5 - _west)
-	var small := minf(0.62, 0.088 / wide)
-	var middle: float = 0.0 if _sack else (_west + wide * 0.5)
-	var slot := Vector3(-0.108 + 0.098 * nth - middle * small, TOP, -0.066)
-	var at := home.lerp(slot, swept)
+func _step_food(slide: float, aside: float) -> void:
+	var at := Vector3(-0.02 if _sack else _cx, TOP, MID)
+	if aside > 0.0:
+		at = at.lerp(_slot, aside)
 	if _sack == null or prep.chop.is_empty():
 		at += AWAY * slide
 	_food.position = at
-	_food.scale = Vector3.ONE * lerpf(1.0, small, swept)
 
 
-## The last of it is swept to the back of the board and stays there.
+static func _length(kind: String) -> float:
+	return (FOOD[kind][5] - FOOD[kind][4] + (0.10 if kind == "carrot" else 0.0)) if FOOD.has(kind) else 0.1   # with its greens
+
+
+## Its place at the back, full size: the slices close up, leaning as far as leaves room for `rest`, what has yet to go there.
+func _tuck(rest: Array) -> void:
+	var left := -0.05
+	var wide := 0.1
+	var deep := 0.1
+	if not pieces.is_empty():
+		var to_come := 0.0
+		for k in rest:
+			to_come += _length(k)
+		var room := (ROW.y - _row) * _length(_kind) / (_length(_kind) + to_come)
+		var plan := []
+		for lean in [0.6, 0.45, 0.3, 0.15, 0.0]:
+			plan = _lay_out(1, lean, 0.002)
+			left = plan[0].x - pieces[0].mid.x + pieces[0].lo
+			wide = plan[-1].end - left
+			if wide <= room:
+				break
+		deep = 0.0
+		for i in pieces.size():
+			var p: Dictionary = pieces[i]
+			deep = maxf(deep, p.deep)
+			p.from = p.now
+			p.to = plan[i]
+			p.t = 0.0
+	_slot = Vector3(_row - left, TOP, BACK + deep * 0.5)
+	_row += wide + 0.004
+
+
+## It is done with, and stays where it lies.
 func keep() -> void:
 	if _food:
+		if _slot != null:
+			_food.position = _slot
 		_food.set_meta("at", _food.position)
 		for p in pieces:
 			p.node.material_overlay = null
-		_done.append(_food)
+		_done.append({"kind": _kind, "node": _food, "pieces": pieces})
 		_food = null
 	if _sack:
 		_sack.queue_free()
 		_sack = null
 	pieces = []
 	_marks = PackedFloat32Array()
+
+
+## Everything cut, as it lies on the board, for `PrepGame.bits`: the very slices, and a heap of grain as handfuls.
+func slices() -> Array:
+	var out := []
+	for q in _done:
+		var at: Vector3 = q.node.get_meta("at")
+		if q.pieces.is_empty():
+			var n: int = SoupPot.PIECES[q.kind][0]
+			for i in n:
+				var far := sqrt(float(i) / n) * 0.036
+				var way := Vector2.from_angle(i * 2.4) * far
+				out.append({"kind": q.kind, "s": at.x + way.x, "l": at.z + way.y, "h": TOP + (1.0 - far / 0.036) * 0.011, "r": SoupPot.PIECES[q.kind][1], "w": 0.012, "d": 0.024, "yaw": i * 1.7, "node": null, "heap": true})
+			continue
+		for i in q.pieces.size():
+			var p: Dictionary = q.pieces[i]
+			var half := Vector3(p.hi - p.lo, p.tall, p.deep) * 0.5
+			var mid := Vector3(p.mid.x, p.mid.y, p.z)
+			var lies: Vector3 = at + p.node.transform * mid
+			out.append({"kind": q.kind, "s": lies.x, "l": lies.z, "h": lies.y, "w": half.x, "d": p.deep, "yaw": 0.0, "node": null,
+				"mesh": p.mesh, "mid": mid, "half": half, "turn": p.node.transform.basis, "face": -1.0 if i == q.pieces.size() - 1 else 1.0,
+				"r": 0.85 * ((half.y + half.z) if half.x < minf(half.y, half.z) else (half.x + half.z)) * 0.5})
+	return out
 
 
 func _step_sack(dt: float, slide: float, swept: float, C: Dictionary) -> void:
@@ -529,7 +594,7 @@ func _step_sack(dt: float, slide: float, swept: float, C: Dictionary) -> void:
 	if not C.is_empty():
 		_full = lerpf(_full, C.shaken, 1.0 - exp(-dt * (5.0 if _pour_t > 0.18 else 0.0)))
 	_heap.visible = _full > 0.02
-	_heap.scale = Vector3.ONE * maxf(0.05, pow(_full, 0.4)) * 1.15
+	_heap.scale = Vector3.ONE * maxf(0.05, pow(_full, 0.4)) * HEAP
 
 
 ## The knife: on the counter, up over the food, and down through it, the tip first.

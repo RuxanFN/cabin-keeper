@@ -495,6 +495,7 @@ func draw_fx(dt: float) -> void:
 var parts: Array = []
 var _punch := 9.0      ## seconds since a hit's pop
 var _punch_amp := 0.05
+var pivot := Vector2(0.5, 1.0)   ## what the pop swells from, as a share of the pad
 var _flash := 9.0      ## seconds since a perfect's flash
 var _star_n := -1      ## stars last frame, to hop a new one
 var _star_t := 9.0
@@ -554,7 +555,7 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 		_stop = _stop_next
 		_stop_next = 0.0
 	var sz := Vector2(PadFrame.W, PadFrame.H) * float(lay.k)
-	var r := Rect2(o + Vector2(sz.x * (1.0 - sc.x) * 0.5, sz.y * (1.0 - sc.y)), sz * sc)
+	var r := Rect2(o + sz * (Vector2.ONE - sc) * pivot, sz * sc)
 	last_rect = r
 	ci.draw_texture_rect(_tex, Rect2(r.position + Vector2(0, 5), r.size), false, Color(0.05, 0.02, 0.05, 0.35 * a))
 	ci.draw_texture_rect(_tex, r, false, Color(1, 1, 1, a))

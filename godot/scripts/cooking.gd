@@ -18,8 +18,8 @@ const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot
 const VIEW_FOV := 40.0
 const STIR_AT := Vector3(0.38, 1.36, -1.72)   ## and nearer, stirring: from where you stood your arm looked far too long (Christian, 2026-12-29)
 const STIR_FOV := 50.0
-const CUT_AT := Vector3(0.27, 0.61, -0.04)    ## the set view over the cutting board, from BLOCK_AT
-const CUT_TO := Vector3(0.01, 0.03, -0.11)
+const CUT_AT := Vector3(0.0, 0.64, 0.31)     ## the set view over the cutting board, in the board's own space: square to it, its middle in the middle
+const CUT_TO := Vector3(0.0, 0.02, 0.015)
 const CUT_FOV := 33.0
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
@@ -27,6 +27,7 @@ const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
 var prep: PrepGame
 var block_use: Usable
 var block_board: Node3D       ## the board while it lies on the block
+var _board_home: Transform3D
 var block_knife: Node3D
 var pot_use: Usable
 var pot2_use: Usable
@@ -70,6 +71,7 @@ func _ready() -> void:
 	block_board.position = BLOCK_AT + Vector3(-0.04, 0, -0.06)
 	block_board.rotation.y = PI / 2 + 0.05
 	add_child(block_board)
+	_board_home = block_board.transform
 	block_knife = kitchen_part("Kitchen_knife")
 	block_knife.position = BLOCK_AT + Vector3(0.125, 0, -0.03)
 	block_knife.rotation.y = -PI / 2 + 0.03   # its handle to your right, for your right hand
@@ -763,10 +765,7 @@ func _build_board(hands: Hands, g: Node3D) -> Node3D:
 	g.add_child(o)
 	o.add_child(kitchen_part("Kitchen_board"))
 	for q in prep.bits:
-		var m := pot.loose(q.kind)
-		m.position = Vector3(q.s, PrepGame.TOP + q.r * 0.75, q.l)
-		m.rotation.y = q.yaw
-		o.add_child(m)
+		o.add_child(prep.piece(q))
 	var i := 0
 	for k in _basket():
 		if k in PrepGame.POURED:
@@ -903,8 +902,8 @@ func _pot_view(p: Node3D, dt: float) -> void:
 	var eye := to_global(VIEW_AT.lerp(STIR_AT, _stir_view))
 	var there := Transform3D(Basis.looking_at(to_global(POT_AT + Vector3(0.05 * _stir_view, 0.15, 0)) - eye), eye)   # a hair right of it, for the gauge beside it
 	if _at_board:
-		eye = to_global(BLOCK_AT + CUT_AT)
-		there = Transform3D(Basis.looking_at(to_global(BLOCK_AT + CUT_TO) - eye), eye)
+		eye = global_transform * _board_home * CUT_AT
+		there = Transform3D(Basis.looking_at(global_transform * _board_home * CUT_TO - eye), eye)
 	_pot_cam.global_transform = (p.cam.get_global_transform_interpolated() as Transform3D).orthonormalized().interpolate_with(there, e)
 	_pot_cam.fov = lerpf(p.cam.fov, CUT_FOV if _at_board else lerpf(VIEW_FOV, STIR_FOV, _stir_view), e)
 
@@ -1025,6 +1024,29 @@ func _cut_shots(dir: String, list: String) -> void:
 		if k == "after" and i >= 90:
 			break
 	sheet.save_png(dir.path_join("cut_after.png"))
+	(await grab.call() as Image).save_png(dir.path_join("cut_held.png"))
+	p.global_position = to_global(Vector3(0.38, 0.1, -1.0))   # and into the pot with it: two strokes, near side and far
+	to = to_global(POT_AT) - p.global_position
+	p.rotation.y = atan2(-to.x, -to.z)
+	prep.grab()
+	for f in 16 * 12:
+		if prep.at_pot() and f > 50:
+			var g := (f - 50) % 70
+			prep.move(Vector2(0, -12) if g < 30 else Vector2((-9 if f < 120 else 9) if g < 45 else 0, 24))
+		await get_tree().process_frame
+		if f % 12 == 0:
+			var im: Image = await grab.call()
+			im.save_png(dir.path_join("sweep_%02d.png" % (f / 12)))
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(480, 270, Image.INTERPOLATE_BILINEAR)
+			sheet.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(f / 12 % 4 * 480, f / 12 / 4 * 270))
+	sheet.save_png(dir.path_join("cut_sweep.png"))
+	stir.grab(true)
+	for f in 100:
+		stir.stir.cx = 22.0 * cos(f * TAU / 60.0)
+		stir.stir.cy = 22.0 * sin(f * TAU / 60.0)
+		await get_tree().process_frame
+	(await grab.call() as Image).save_png(dir.path_join("stirred.png"))
 	get_tree().quit()
 
 

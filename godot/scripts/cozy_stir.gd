@@ -49,6 +49,7 @@ const FOOD := {
 var rich := 0             ## good circles so far (0..RICH): a deeper, glossier broth with more golden eyes of fat on it
 var _nw := 0.0            ## the needle, on a spring
 var _nv := 0.0
+var _leap := 9.0           ## seconds since a perfect turn: the gold band flashes and the heart leaps at it
 
 
 func _soup_ramp(col: Color) -> Array:
@@ -160,6 +161,16 @@ func grade(g: String) -> void:
 		_shake = 0.0
 		return
 	var perfect := g == "perfect"
+	pivot = Vector2((GX + 7.0) / W, (GY + GH * 0.5) / H)   # the tube swells where it stands: it freezes for a blink, squashes and springs back
+	_punch = 0.0
+	_punch_amp = 0.24 if perfect else 0.08
+	_stop_next = 0.07 if perfect else 0.03
+	if perfect:
+		_leap = 0.0
+		for i in 7:
+			var a := PI + (i - 3) * 0.42 + randf_range(-0.12, 0.12)
+			var sp := randf_range(95.0, 130.0)
+			emit(GX - 10, _needle(_nw), cos(a) * sp, sin(a) * sp, P.rose if i % 2 else P.gold, randf_range(0.8, 1.0), 140.0, 1, INF, "heart" if i % 2 else "star", 3.2)
 	for i in (9 if perfect else 4):
 		var a := PI + randf_range(-1.1, 1.1)
 		emit(GX - 8, _needle(_nw), cos(a) * randf_range(25, 60), sin(a) * 45.0, [P.gold, P.white, P.butter][i % 3] if perfect else P.sage, 0.6, 40.0, 1, INF, "tw")
@@ -174,6 +185,7 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, t: float) -> void
 		_paint_gauge()
 		store_base()
 	begin()
+	_leap += dt
 	var m := (band.y - band.x) * 0.22
 	var g0 := _needle(band.y - m)
 	var g1 := _needle(band.x + m)
@@ -182,7 +194,7 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, t: float) -> void
 			var c: Color = P.moss if (x + y) % 4 == 0 else P.sage
 			if y >= int(g0) and y < int(g1):
 				c = P.gold if x > GX + 3 else P.white
-				if int(y + t * 30.0) % 14 == 0:
+				if _leap < 0.18 or int(y + t * 30.0) % 14 == 0:
 					c = P.white
 			px(x, y, c)
 	var sp := spring(_nw, _nv, float(S.get("w", 0.0)), dt)   # the needle swings to the reading and settles with a wobble
@@ -191,7 +203,7 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, t: float) -> void
 	if boil and randf() < dt * 30.0:   # boiling: steam off the top of it
 		emit(GX + randf_range(0, 14), GY - 5, randf_range(-6, 6), randf_range(-26, -14), Color(P.cream, 0.7), 0.5, -10.0, 1, INF, "puff")
 	var ny := int(_needle(_nw))   # the needle: a little heart pointing in from the left
-	sprite(GX - 13, ny - 4, [".ooo.ooo.", "oaabobaao", "oabaaaaao", "oaaaaaaco", ".oaaaaco.", "..oaaco..", "...oco...", "....o...."], {"o": P.ink, "a": P.rose, "b": P.blush, "c": P.red})
+	sprite(GX - 13 - int(7.0 * absf(sin(_leap * 9.0)) * exp(-_leap * 5.0)), ny - 4, [".ooo.ooo.", "oaabobaao", "oabaaaaao", "oaaaaaaco", ".oaaaaco.", "..oaaco..", "...oco...", "....o...."], {"o": P.ink, "a": P.rose, "b": P.blush, "c": P.red})
 	px(GX - 11, ny - 2, P.white)
 	rect(GX + 2, ny, 11, 1, P.white)
 	rect(GX + 2, ny + 1, 11, 1, P.ink)
