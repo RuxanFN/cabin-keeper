@@ -236,7 +236,7 @@ func _feed() -> void:
 			add_child(b)
 			while not _town_in.get_node("Life").homes.built:   # it colours the houses first, or their merged pieces go straight back
 				await get_tree().process_frame
-			await b.start_town(_town_in, LoadingScreen.budget(12000) if LoadingScreen.covering else 4000)
+			await b.start_town(_town_in, LoadingScreen.budget(12000 if LoadingScreen.covering else 4000))
 		PerfTune.fade_lamps(_town_in, 60.0)   # it came after PerfTune had been round: 263 lamps lit the whole town at once, 0.5 ms for the ones past 90 m
 		_town_in.add_child(TownInsides.new(road))
 		for c in _town_in.get_children():

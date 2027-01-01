@@ -75,6 +75,16 @@ func _settle() -> void:
 	world.road.visible = false
 
 
+## Behind the splash: every shot drawn once, or its first frames held the menu up at the cut.
+func warm() -> void:
+	for i in range(SHOTS.size() - 1, -1, -1):   # the inn last: it stays
+		place(i)
+		for k in 3:
+			await get_tree().process_frame
+			if world == null:
+				return
+
+
 ## To shot `i` through the dark.
 func cut(i: int) -> void:
 	_cutting = true
