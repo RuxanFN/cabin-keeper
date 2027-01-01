@@ -81,7 +81,7 @@ func _ready() -> void:
 	layer.layer = 3
 	layer.add_child(pads)
 	add_child(layer)
-	Hands.carried["cup"] = {"has": func(): return bool(_n().get("cup")), "build": _build_mug, "name": "Cocoa · F"}
+	Hands.carried["cup"] = {"has": func(): return bool(_n().get("cup")) and not mug.giving(), "build": _build_mug, "name": "Cocoa · F"}
 	Hands.carried["blanket"] = {"has": func(): return bool(_n().get("blanket")), "build": _build_blanket, "name": "Quilt & scarf"}
 	Hands.carried["dough"] = {"has": func(): return bool(_n().get("dough")), "build": _build_tray, "name": func(): return {"bread": "Loaf to bake", "pie": "Pie to bake"}.get(_n().get("doughType", ""), "Cookie dough")}
 	Hands.carried["tray"] = {"has": func(): return _n().get("tray") == "hand", "build": _build_tray, "name": "Tilly's dough"}

@@ -126,9 +126,9 @@ func _leave() -> String:
 	var grip := kettle.global_transform * CocoaMug.GRIP
 	if (_c.mug._right.global_transform * (_c.mug._right.get_meta("cup") as Vector3)).distance_to(grip) > 0.02:
 		return "the mitten is not round the kettle's grip"
-	Input.action_press("back")
+	load("res://scripts/check_player.gd").step(true)
 	await get_tree().create_timer(0.1).timeout
-	Input.action_release("back")
+	load("res://scripts/check_player.gd").step(false)
 	await get_tree().create_timer(1.8).timeout
 	if _c.busy() or GameState.n.kettle != "ready" or GameState.n.cup:
 		return "stepping back from the full kettle: busy %s, kettle %s, cup %s" % [_c.busy(), GameState.n.kettle, GameState.n.cup]

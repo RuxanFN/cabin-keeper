@@ -178,7 +178,7 @@ func _run() -> String:
 	_t.pads._process(DT)
 	if _t.pads.active() or Pantry.of("milk") != 5 or not Treats.held().is_empty():
 		return "walking away from the skillet: pad %s, stock %d, plate %s" % [_t.pads.active(), Pantry.of("milk"), Treats.held()]
-	var bad := await _make("skillet", "E: cook in the skillet")
+	var bad := await _make("skillet", "E: cook")
 	if bad == "":
 		bad = _plate("pancakes", 3)
 	if bad == "" and SyrupMill.bottles() != 1:   # syrup_mill.gd: one of the two bottles went over them
@@ -201,7 +201,7 @@ func _run() -> String:
 	n["treat"] = null
 	if Pond.bag().is_empty():
 		g["fishBag"] = ["perch"]
-	bad = await _make("skillet", "E: cook in the skillet", "panfish")
+	bad = await _make("skillet", "E: cook", "panfish")
 	if bad == "":
 		bad = _plate("panfish", 2)
 	if bad == "" and _inn.get_node_or_null("Pond") and not Pond.bag().is_empty():

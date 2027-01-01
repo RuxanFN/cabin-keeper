@@ -46,7 +46,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)   # the walk-in check may still be holding W
 	# standing up from the chair (main.gd's check) eased the view: it is still easing, and it ends
-	if not player.blending():
+	if not player.blending() and not "--only" in OS.get_cmdline_user_args():   # alone, nobody sat down before
 		return "sit/stand ease: the view was not easing after standing up"
 	for i in 120:
 		if not player.blending():
@@ -527,6 +527,14 @@ func _keys(player: Node3D, hud: Node) -> String:
 	return why
 
 
+## S pressed or let go as a key does it, before the next frame: `Input.action_press` from here is one frame late for "just pressed".
+static func step(down: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = "back"
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
 ## Wiping up close, at every window from indoors: the view leans in, a mitten holds the cloth to the glass, and letting go, a step, a menu
 ## or a clear pane each give your own eyes and feet back.
 static func _lean(frost: Frost, player: Node3D) -> String:
@@ -562,16 +570,16 @@ static func _lean(frost: Frost, player: Node3D) -> String:
 		if absf(eye.x) > float(F.w) * 0.5 or absf(eye.z) < 0.35:
 			return "window %d: the close view is at %s" % [wi, eye]
 		if wi == 1:
-			Input.action_press("back")
+			step(true)
 		elif wi == 2:
 			GameState.ui_open = true
 		else:
 			frost.qa_hold = false
 		await tree.create_timer(0.1).timeout
-		Input.action_release("back")
+		step(false)
 		GameState.ui_open = false
-		frost.qa_hold = false
 		await tree.create_timer(1.3).timeout
+		frost.qa_hold = false
 		if frost._view.current or not player.cam.current or player.still or frost._arm != null or player.hands.stow > 0.0 or frost.wiping():
 			return "window %d: %s did not give the view back" % [wi, how]
 	player.global_transform = stood

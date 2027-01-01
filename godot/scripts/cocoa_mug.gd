@@ -54,6 +54,7 @@ var _pinch: Node3D
 var _fingers: Node3D        ## the marshmallow in them
 var _next := 1.0            ## 0 they just let go .. 1 the next one is over the mug
 var _hand := AWAY
+var _move: HandMove         ## the mug on its way to your hand
 
 
 func _ready() -> void:
@@ -63,6 +64,11 @@ func _ready() -> void:
 
 func active() -> bool:
 	return _sim != null
+
+
+## The mug is filled but still on the hearth, or on its way up: not in your hand yet.
+func giving() -> bool:
+	return _sim != null or is_instance_valid(_move)
 
 
 # ---------------------------------------------------------------- the pour
@@ -368,10 +374,12 @@ func _take() -> void:
 	var n: Dictionary = GameState.n
 	var held := Hands.clone_item("Item_mug")
 	dress(held, float(n.get("cupFill", 1.0)), int(n.get("mallows", 0)), bool(n.get("goldMallow", false)))
-	HandMove.go(h, held, HandMove.world(func(): return from), func(): return h.hand_at() * Cocoa.mug_held(),
+	_move = HandMove.go(h, held, HandMove.world(func(): return from), func(): return h.hand_at() * Cocoa.mug_held(),
 		{"at": MUG_GRIP, "along": Vector3.UP, "r": 0.0066, "keep": true, "clear": true, "out_t": CloseView.EASE * 0.9, "move_t": 0.6,
 		"taken": _lifted.bind(here),
-		"put": func(was: Transform3D): h.hand_over("cup", was)})
+		"put": func(was: Transform3D):
+			_move = null
+			h.hand_over("cup", was)})
 
 
 ## The hand is on it: the one on the hearth, which stood there till now, is the one in your hand.
