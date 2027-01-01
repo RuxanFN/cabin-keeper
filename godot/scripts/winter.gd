@@ -23,8 +23,10 @@ const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on th
 	[12, "Straw stars hang in the windows.", [["strawstar", Vector3(-2.05, 2.02, 2.9), 0.0, 1.0, false], ["strawstar", Vector3(-3.92, 2.02, 0.3), PI / 2, 1.0, false], ["strawstar", Vector3(3.92, 1.92, -1.9), PI / 2, 0.9, false]]],
 	[15, "The candle arches are lit on the sills.", [["candlearch", Vector3(-2.05, 1.02, 2.87), PI, 1.0, false], ["candlearch", Vector3(3.88, 1.12, -1.9), -PI / 2, 0.9, false]]],
 	[18, "Ice lanterns light the whole path.", [["icelantern", Vector3(0.75, 0, 9.55), 1.0, 0.95, true], ["icelantern", Vector3(4.0, 0, 9.0), 3.0, 1.0, true], ["icelantern", Vector3(0.75, 0, 7.9), 5.0, 1.0, true], ["icelantern", Vector3(4.0, 0, 6.1), 0.2, 0.95, true]]],
-	[21, "The star is up. It's the longest night.", [["star", Vector3(-2.3, 4.62, 0.0), 0.0, 1.25, false]]],
+	[21, "It's the longest night.", []],
 ]
+
+const STAR := Vector3(-2.3, 4.84, 0.0)   ## on the ridge; its pole goes a little way into the roof
 
 var night := -1
 var _inn: Node3D
@@ -83,6 +85,19 @@ func _ready() -> void:
 			if p[4]:
 				OutsideProps.settle(n, 0.03)
 			_light(n, p[0], s[0])
+	var star := lib.find_child("Sol_star", true, false).duplicate() as MeshInstance3D   # the cabin's last name (Rank) brings it
+	star.name = "Star"
+	star.transform = Transform3D(Basis.from_scale(Vector3.ONE * 1.9), STAR)
+	add_child(star)
+	star.owner = null
+	for m in star.mesh.get_surface_count():
+		var mat := star.mesh.surface_get_material(m) as StandardMaterial3D
+		if mat.resource_name == "SolBulb":
+			mat = mat.duplicate()   # the candles share it
+			mat.emission_energy_multiplier = 9.0
+			star.set_surface_override_material(m, mat)
+	_light(star, "star", 0)
+	Rank.own(star, 7)
 	lib.free()
 	for m in _out[0].get_child(0).mesh.get_surface_count():   # the candle shines through its ice, and through the spruce
 		var mat := _out[0].get_child(0).mesh.surface_get_material(m) as StandardMaterial3D
@@ -104,9 +119,9 @@ func _light(n: Node3D, kind: String, stage: int) -> void:
 		return
 	var l := OmniLight3D.new()
 	l.light_color = Color("FFB765")
-	l.omni_range = 6.0 if kind == "star" else 2.6
+	l.omni_range = 8.0 if kind == "star" else 2.6
 	l.omni_attenuation = 1.6
-	l.light_energy = (2.0 if kind == "star" else 0.7) * NightSky.I2E
+	l.light_energy = (3.5 if kind == "star" else 0.7) * NightSky.I2E
 	l.position = Vector3(0, 1.1, 0.5) if kind == "star" else Vector3(0, 0.55, 0)   # above its rim, or the snow on it burns out
 	if kind == "icelantern":
 		l.set_meta("flicker", l.light_energy)
@@ -160,6 +175,8 @@ func refresh() -> void:
 	var fence := _inn.get_node_or_null("YardFence")
 	if fence:
 		for mi in fence.find_children("*", "MeshInstance3D", true, false):
+			if not mi.visible:
+				continue   # not earned yet, or taken down
 			if mi.material_override and mi.material_override.resource_name == "FenceSnow" or mi.has_meta("fence_snow"):
 				if not mi.has_meta("fence_snow"):
 					mi.set_meta("fence_snow", true)

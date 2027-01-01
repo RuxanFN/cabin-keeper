@@ -111,6 +111,7 @@ func _build_world() -> void:
 	add_child(sun)
 	add_child(YARD.instantiate())
 	Boot.pump()   # the splash moves on between the pieces (boot.gd)
+	Rank.hold = Rank.LIST.size() - 1   # the title shows all there is to earn
 	var inn := INN.instantiate()
 	Boot.pump()
 	inn.outside_only = true
@@ -202,6 +203,7 @@ func _exit_tree() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
 	NightSky.aurora_hold = -1.0
+	Rank.unhold()
 
 
 func _process(dt: float) -> void:
@@ -280,7 +282,7 @@ func _build_ui() -> void:
 	quit.add_child(PixelUi.gap(4))
 	_button(quit, "Quit", func(): get_tree().quit())
 	# keeper
-	var keeper := _paper_box(col, "keeper", "Who keeps the inn?")
+	var keeper := _paper_box(col, "keeper", "Who keeps the cabin?")
 	_words(keeper, "You inherited Grandma Ada's cabin.")
 	keeper.add_child(PixelUi.gap(2))
 	var kp := _pair(keeper)
@@ -500,6 +502,7 @@ func _go() -> void:
 	GameState.n = GameState.fresh_night()
 	NightSky.cloud_hold = -1.0
 	NightSky.aurora_hold = -1.0
+	Rank.unhold()
 	_going = true   # the camera leans in toward the door while the screen fades
 	var inn := get_node_or_null("Inn") as Node3D
 	if inn and not _check and (_drone == null or _drone.at == 0):   # not from the far end of the valley
@@ -790,7 +793,7 @@ func _run_check() -> void:
 	_start_btn.pressed.emit()
 	await get_tree().process_frame
 	if not _views.keeper.visible:
-		return _fail("New game did not ask who keeps the inn")
+		return _fail("New game did not ask who keeps the cabin")
 	await get_tree().process_frame
 	if _logo.visible:
 		return _fail("the logo shows over a page; only the main menu has it")

@@ -35,7 +35,7 @@ const LINES := {
 	"cheesetoast": ["Look at that cheese stretch.", "Toasted over a real fire. Nothing beats it."],
 	"sausage": ["Smoky. I could smell these from the porch.", "My grandfather cooked them just like this."],
 	"mallow": ["Gooey in the middle! You have done this before.", "I have not had one of these since I was little."],
-	"bread": ["Still warm. Listen to that crust.", "The whole inn smells of it. Thank you."],
+	"bread": ["Still warm. Listen to that crust.", "The whole cabin smells of it. Thank you."],
 	"pie": ["Is that a real lattice? By hand?", "Berry pie in the middle of winter. Imagine."],
 	"coffee": ["Oh, that is proper coffee.", "Now I can stay up and watch the snow."],
 	"cider": ["Where on earth did you get cider this good?", "Tastes like a whole autumn in one mug."],

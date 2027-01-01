@@ -8,6 +8,7 @@ var _inn: Node3D
 var _player: Node3D
 var _nf: NightFlow
 var _gs: Guests
+var ranks := 0   ## new names shown
 
 
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
@@ -154,14 +155,14 @@ func _reach() -> String:
 			return "reach: the shut door offers '%s' from %s" % [got, side[0]]
 	var board := _inn.to_local(_nf._sign.global_position) + Vector3.DOWN * 0.145
 	got = _looking(Vector3(2.0, 0.1, 4.7), board)
-	if got != "E: open the inn":
+	if got != "E: open the cabin":
 		return "reach: the sign on the shut door offers '%s'" % got
 	fire.set_door(true)
 	fire._door_swing.hinge.rotation.y = DoorSwing.OPEN
 	await get_tree().physics_frame
 	board = _inn.to_local(_nf._sign.global_position) + Vector3.DOWN * 0.145
 	for from in [Vector3(2.0, 0.1, 4.2), Vector3(2.2, 0.1, 3.4)]:   # the porch, the doorway
-		for at in [[board, "E: open the inn"], [board + Vector3.DOWN * 0.5, "E: close"], [board + Vector3.UP * 0.6, "E: close"], [low, "E: close"]]:
+		for at in [[board, "E: open the cabin"], [board + Vector3.DOWN * 0.5, "E: close"], [board + Vector3.UP * 0.6, "E: close"], [low, "E: close"]]:
 			got = _looking(from, at[0])
 			if got != at[1]:
 				return "reach: from %s the open door offers '%s' at %s, not '%s'" % [from, got, at[0], at[1]]
@@ -222,6 +223,7 @@ func _nights(host: Node) -> String:
 	_nf.ask_sleep()
 	_nf._ask.find_children("*", "MenuBtn", true, false)[0].pressed.emit()
 	await _frames()
+	_past_rank()
 	why = _morning_ok(3, served, guests_before)
 	if why != "" or int(_nf.tally.earned) <= 10 or GameState.n.bonusWon != 10:
 		return why if why != "" else "night 3: the warm challenge should pay its 10 coin bonus (earned %s, bonus %s)" % [_nf.tally.earned, GameState.n.bonusWon]
@@ -253,6 +255,7 @@ func _nights(host: Node) -> String:
 	served = _gs.guests.size()
 	guests_before = GameState.g.guestsServed
 	await get_tree().create_timer(0.6).timeout   # the clock runs out by itself and `dawn` ends the night
+	_past_rank()
 	if not n.over or not _nf.morning.visible:
 		return "night 4: the clock ran out but the morning did not open (over %s)" % n.over
 	if GameState.g.shelves != null:
@@ -295,6 +298,7 @@ func _nights(host: Node) -> String:
 	var moved := false
 	var t := 0.0
 	while not _nf.morning.visible and t < 60.0:
+		_past_rank()
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		if is_instance_valid(climb):
@@ -318,6 +322,8 @@ func _nights(host: Node) -> String:
 		return why
 	if GameState.n.bonusWon != 12:
 		return "night 5: every wish was granted, so the needs bonus should pay (%s)" % GameState.n.bonusWon
+	if ranks != int(GameState.g.rank) or ranks == 0:
+		return "three nights brought %d new names, the save says %s" % [ranks, GameState.g.rank]
 	# ---- the save round trip with all three nights in it
 	var g := GameState.g
 	var expect := {"night": g.night, "coins": g.coins, "guests": g.guestsServed, "reviews": g.reviews.size(), "plan": g.plan.night, "journal": g.journal.size(), "trust": g.trust}
@@ -349,6 +355,15 @@ func _nights(host: Node) -> String:
 	return ""
 
 
+## The cabin has a new name: every one the night brought is shown, a press to its end and a press on, and then the ledger.
+func _past_rank() -> void:
+	if _nf.rank_up.visible:
+		ranks += _nf.tally.ups.size()
+		for r in _nf.tally.ups:
+			_nf.rank_up.press()
+			_nf.rank_up.press()
+
+
 ## The morning screen is up with the ledger for `night`: a row per guest, the tips paid, the forecast for the next night.
 func _morning_ok(night: int, served: int, guests_before: int) -> String:
 	var t: Dictionary = _nf.tally
@@ -359,6 +374,8 @@ func _morning_ok(night: int, served: int, guests_before: int) -> String:
 	var sum := 0
 	for r in t.rows:
 		sum += r.tip
+	for r in t.ups:
+		sum += Rank.LIST[r].coins
 	if t.earned != sum + int(GameState.n.bonusWon) or t.coins != GameState.g.coins:
 		return "night %d: earned %s is not the tips %d plus the bonus %s" % [night, t.earned, sum, GameState.n.bonusWon]
 	if GameState.g.plan.night != night + 1 or t.plan != GameState.g.plan:

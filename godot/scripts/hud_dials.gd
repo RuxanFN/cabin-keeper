@@ -1,6 +1,6 @@
 class_name HudDials
 extends HBoxContainer
-## The car's HUD in the chase view, bottom left: a snowy wooden speedometer (0-80 mph, the reading under it) and a small
+## The car's HUD in the chase view, bottom left: a wooden speedometer (0-80 mph, the reading under it) and a small
 ## fuel gauge (E to F, how full under it). The faces are baked (`dial_speed`, `dial_fuel`, `dial_fuel_low`,
 ## tools/bake_ui_art.py); the needles are drawn here. The speedometer's trembles over FAST mph; under FUEL_WARN % the can
 ## blinks red and its needle shivers.
@@ -8,7 +8,7 @@ extends HBoxContainer
 const MPH := 80.0        ## the last mark: car_cockpit.gd's DIAL_MPH
 const FAST := 50.0
 const FUEL_WARN := 20.0
-const FACE := 61         ## art pixels across; the fuel gauge's is 41. Both have 3 rows of snow over them and 1 of shadow
+const FACE := 61         ## art pixels across; the fuel gauge's is 41. Both have 3 clear rows over them and 1 of shadow
 const FUEL_FACE := 41
 const NEEDLE := Color("#C8423A")
 const NEEDLE_LO := Color("#8A2A2C")

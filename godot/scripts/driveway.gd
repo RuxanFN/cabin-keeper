@@ -24,7 +24,7 @@ const MAIL := [   ## [from, lines, coins tucked in]
 	["Valley Post", ["THE VALLEY POST: Ridge road plowed through to the pass. Drivers asked to mind the deer at dawn.", "Weather: snow tonight, clearing toward morning. Bring a shovel."], 0],
 	["Hob Larkin", ["Keeper, a note from the route.", "Your lane's the prettiest on the mountain with those lanterns. Makes the last climb easy."], 0],
 	["A traveler", ["I never got your name, but I slept better in your loft than I have all year.", "Here's a little something for the wood pile."], 4],
-	["Maplewood Falls Council", ["To the keeper of the mountain inn: the town thanks you for taking in the stranded on the night of the big storm.", "There is always a place for you down in Maplewood Falls."], 0],
+	["Maplewood Falls Council", ["To the keeper of the mountain cabin: the town thanks you for taking in the stranded on the night of the big storm.", "There is always a place for you down in Maplewood Falls."], 0],
 	["Seed & Sundry", ["SEED & SUNDRY, Maplewood Falls. Winter catalogue enclosed: snow shovels, lamp oil, thick wool socks.", "Mention this card for a warm welcome."], 0],
 	["Old Mrs. Penn", ["To whoever keeps Ada's cabin now: she'd be glad to see the windows lit.", "I watched them from the valley every winter for forty years."], 2],
 	["The Tollers", ["We sent a postcard of the falls. The little one drew the cat on the back.", "Say hello to the cat for us."], 0],

@@ -383,7 +383,7 @@ static func cloud() -> float:
 	return clampf((Fire.storm() - 0.28) / 0.5, 0.0, 1.0) * (1.0 if fog else 0.92) + (0.3 if fog else 0.0)
 
 
-## Northern lights over the ridges behind the cabin: every clear night, and one other night in four (the day's seed).
+## Northern lights over the ridges behind the cabin: every clear night, and one other night in four (the day's seed); every night over a Legend of the Pass (Rank).
 ## `--aurora` forces them for shots.
 static var aurora_hold := -1.0   ## >= 0 overrides the day (the title)
 static var _aurora_day := -1
@@ -393,6 +393,8 @@ static func aurora_tonight() -> float:
 		return 1.0
 	if aurora_hold >= 0.0:
 		return aurora_hold
+	if int(GameState.g.get("rank", 0)) >= 7:   # the last name's reward
+		return 1.0
 	if _aurora_day != DriveSeed.day():   # once a day, not a fresh RNG every frame
 		_aurora_day = DriveSeed.day()
 		_aurora = 1.0 if DriveSeed.rng("aurora").randf() < 0.25 else 0.0

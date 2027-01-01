@@ -485,6 +485,25 @@ func _parts_run(rider: Node3D) -> String:
 	await _secs(CarParts.STROKE + 0.3)
 	if parts.wiping:
 		return "the wipers ran on after Q turned them off"
+	# K: the list of the car's keys, at the top in either view
+	var keys: HudCarKeys = get_tree().get_first_node_in_group("hud")._car_keys
+	var had_keys: bool = GameState.settings.car_keys
+	keys._t = 0.0   # the checks before this took longer than the line stays
+	await _secs(0.1)
+	var closed := keys.get_child_count()
+	for i in 2:
+		var k := InputEventKey.new()
+		k.physical_keycode = KEY_K
+		k.pressed = true
+		_car.trip._unhandled_input(k)
+		await _secs(0.1)
+		if not keys.visible or keys.modulate.a < 1.0 or GameState.settings.car_keys != (had_keys if i else not had_keys) or i == 0 and keys.get_child_count() == closed:
+			return "K in the car did not open and shut the list of keys (press %d, shown %s, %d parts)" % [i + 1, keys.visible, keys.get_child_count()]
+	if not had_keys:
+		keys._t = HudCarKeys.STAY + HudCarKeys.FADE
+		await _secs(0.1)
+		if keys.visible:
+			return "the line about the car's keys did not fade after %d s" % HudCarKeys.STAY
 	# first person driving shows no HUD
 	if _car.view_fp:
 		var hud := get_tree().get_first_node_in_group("hud")

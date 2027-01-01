@@ -44,25 +44,13 @@ func _run(m: TouristMap) -> String:
 		return "M did not raise and unfold the map (open %s, k %.2f)" % [m.open, m.k]
 	if not GameState.ui_open or not m.rig.visible or m._arms.size() != 2 or not m.pin.visible or m.hands.drop < 0.49:
 		return "the map is up without its two mittens (%d), its pin (%s) or empty hands (%.2f)" % [m._arms.size(), m.pin.visible, m.hands.drop]
-	var A := m.anchors()
-	for a in A:   # standing on a known place, the pin is on it, unless another known place is as near
-		var got := TouristMap.place(Vector3(a[0].x, 0, a[0].y), A)
-		if got.distance_to(a[1]) > 0.03:
-			return "standing at %s the pin is at %s on the map, not %s" % [a[0], got, a[1]]
-	if A.size() < 60:
-		return "only %d places are known on the map: the road and town are missing" % A.size()
 	var road = get_tree().current_scene.get_node("World").road
-	var last := -1.0
-	for i in range(road.path.size() * 7 / 10, road.path.size(), 6):   # the last of the drive only ever goes toward town
-		var x := TouristMap.place(road.to_global(road.path[i]), A).x
-		if x < last - 0.01:
-			return "driving to town the pin goes backward at road point %d (%.3f after %.3f)" % [i, x, last]
-		last = x
-	for k in m._data.lots:   # and at the mine, the carnival, the balloons and the syrup mill it stands on their pictures
-		var at := MapSites.at(k)
-		var uv := TouristMap.place(road.to_global(Vector3(at.x, 0, at.y)), A)
-		if uv.distance_to(TouristMap._uv(m._data.lots[k])) > 0.03:
-			return "at the %s the pin is at %s on the map" % [k, uv]
+	for at in [Vector3.ZERO, road.VALLEY, road.lane_path[-1], road.pass_path[-1], road.town_at * Vector3(64, 0, -21)]:   # the pin goes where the sheet says that spot is, and back
+		var uv := TouristMap.place(Vector2(at.x, at.z))
+		if not Rect2(0.02, 0.04, 0.96, 0.92).has_point(uv) or TouristMap.ground(uv).distance_to(Vector2(at.x, at.z)) > 0.5:
+			return "%s in the valley is at %s on the map, and that is at %s" % [at, uv, TouristMap.ground(uv)]
+	if m.locate().distance_to(TouristMap.place(Vector2.ZERO)) > 0.05:
+		return "the pin is at %s in the yard" % m.locate()
 	_press()
 	if not await _until(func(): return not m.open and m.k <= 0.0):
 		return "M did not fold the map away (open %s, k %.2f)" % [m.open, m.k]
@@ -72,13 +60,101 @@ func _run(m: TouristMap) -> String:
 	_press()
 	if not await _until(func(): return m.card != null) or m.open or GameState.ui_open:
 		return "M with the hands put away did not show the map on the screen (open %s, menu %s)" % [m.open, GameState.ui_open]
-	if m.pin_uv.distance_to(TouristMap._uv(m._data.home)) > 0.1:
+	if m.pin_uv.distance_to(TouristMap.place(Vector2.ZERO)) > 0.05:
 		return "the map on the screen has its pin at %s in the yard" % m.pin_uv
 	_press()
 	if not await _until(func(): return m.card == null):
 		return "M did not take the map off the screen"
+	var lost := _routes(road)
+	lost = lost if lost != "" else await _plot(m)
+	if lost != "":
+		return lost
 	m.hands.set_shown(true)
 	m.open_map(true)   # off the stand: a look, and it is put away
 	if not await _until(func(): return m.k >= 1.0) or not await _until(func(): return not m.open and m.k <= 0.0) or GameState.ui_open:
 		return "the first map did not go away by itself (open %s, k %.2f)" % [m.open, m.k]
+	return ""
+
+
+## Every place on the map can be picked, has a way there from home and back, along the roads and no longer than it need be.
+func _routes(road: Node3D) -> String:
+	var map := DriveMap.of(get_tree())
+	if map == null or map.places.size() < 30:
+		return "the car's map knows only %d places" % (map.places.size() if map else 0)
+	var home := Vector2(road.to_global(Vector3.ZERO).x, road.to_global(Vector3.ZERO).z)
+	for i in 400:   # anywhere else on the sheet: a spot in the valley, and a way to it
+		var got := map.pick(Vector2((i % 20 + 0.5) / 20.0, (i / 20 + 0.5) / 20.0))
+		if not got.at.is_finite() or got.at.length() > 1500.0 or map.way(home, got.at).size() < 2 and got.at.distance_to(home) > 60.0:
+			return "a click at %s on the map goes to %s" % [Vector2((i % 20 + 0.5) / 20.0, (i / 20 + 0.5) / 20.0), got]
+	for p in map.places:
+		for uv in [p.uv, p.uv if DriveMap.label_of(p.name) == Vector2.INF else DriveMap.label_of(p.name)]:   # its picture, and its printed name
+			if map.pick(uv).name != p.name:
+				return "a click on %s picks %s" % [p.name, map.pick(uv)]
+		for ends in [[home, p.at], [p.at, home]]:
+			var way := map.way(ends[0], ends[1])
+			if way.size() < 2 and p.name != "Home" or way[-1].distance_to(ends[1]) > 45.0:
+				return "the way from %s to %s (%s) ends at %s" % [ends[0], ends[1], p.name, way[-1]]
+			for i in range(2, way.size()):
+				if way[i].distance_to(way[i - 1]) > DriveMap.REACH:
+					return "the way to %s jumps %.0f m off the road" % [p.name, way[i].distance_to(way[i - 1])]
+		if "--ways" in OS.get_cmdline_user_args():
+			print("  way to %s: %.0f m, its end %.0f m from the door" % [p.name, DriveMap.length(map.way(home, p.at)), map.way(home, p.at)[-1].distance_to(p.at)])
+	return ""
+
+
+## The minimap's trees are the ones that stand there (Pines.tell): none more than were drawn, and none on a spot nobody planted. Without a screen
+## a MultiMesh does not say where its trees are, so their number has to do.
+func _trees() -> String:
+	var planted := get_tree().get_nodes_in_group("planted")
+	if planted.size() < 4:   # the yard's, the road's, the ski hill's, the sled run's
+		return "only %d of the valley's woods are on the minimap" % planted.size()
+	for n: Node3D in planted:
+		var drawn := n.get_child_count()
+		for mm: MultiMeshInstance3D in n.find_children("*", "MultiMeshInstance3D", false, false):
+			drawn += mm.multimesh.instance_count
+		var told: int = n.get_meta("trees").size()
+		if told == 0 or told > drawn:
+			return "%s: the minimap has %d trees and the world %d" % [n.name, told, drawn]
+	return ""
+
+
+## At the wheel: a click plants the flag and the same click takes it down, and the minimap shows, leads the way and ends the route at the door.
+func _plot(m: TouristMap) -> String:
+	var car := get_tree().get_first_node_in_group("player_car") as Node3D
+	var map := DriveMap.of(get_tree())
+	var diner: Dictionary = map.places.filter(func(p): return p.name == "Diner")[0]
+	var mini := HudMinimap.new()
+	add_child(mini)
+	var was: Dictionary = GameState.g.route
+	var at := car.global_transform
+	var from := Vector2(at.origin.x, at.origin.z)
+	car.driving = true   # no frame passes until it is put back
+	m._show_card()
+	m._under = map.pick(diner.uv)
+	m._click()
+	var set_: Dictionary = GameState.g.route
+	mini.show_when(true, 0.1)
+	var led := mini.way.size() > 50 and mini.words.text.begins_with("Diner  ")
+	m._under = map.pick(diner.uv)
+	m._click()
+	var cleared: bool = GameState.g.route.is_empty()
+	m._click()
+	car.global_position = Vector3(map.way(from, diner.at)[-1].x, at.origin.y, map.way(from, diner.at)[-1].y)
+	mini.show_when(true, 9.0)
+	var there: bool = GameState.g.route.is_empty() and mini.words.text == ""
+	mini.show_when(false, 0.1)
+	var gone := not mini.visible
+	car.global_transform = at
+	m._drop_card()
+	car.driving = false
+	GameState.g.route = was
+	mini.queue_free()
+	await get_tree().process_frame
+	var wrong := _trees()
+	if wrong != "":
+		return wrong
+	if set_.get("name", "") != "Diner" or not cleared:
+		return "a click on the Diner set the route to %s, and a second one cleared it: %s" % [set_, cleared]
+	if not led or not there or not gone:
+		return "the minimap led the way: %s, ended it at the Diner: %s, went away: %s" % [led, there, gone]
 	return ""

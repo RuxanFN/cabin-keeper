@@ -1058,10 +1058,10 @@ exec(compile(open(os.path.join(HERE, 'church.py'), encoding='utf8').read(), os.p
 
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
-ARC_AT = (np.array([-34.0, -9.5]), np.array([0.0, 1.0]))   # the arcade's front wall: on the road in, across from the gas station, facing the road over its court (Christian 2026-12-13: by the road, not tucked behind the diner; build_road.py ARC_PAD)
 CHURCH_AT = (np.array([101.0, -45.8]), np.array([0.0, 1.0]))   # the church's tower door, facing the chapel round at Church Lane's end
 ARC_COURT = 6.5   # arcade.py CRT: the paved court out front to the road's edge (street z -3), counted in its footprint
 def at(rx, rz, setback, roads=None): return snap(rx, rz, setback, roads)
+ARC_AT = at(180.6, 33.6, ARC_COURT + .4, ALLR)   # the arcade's front wall: next door to the cinema, its court to the sidewalk (Kevin 2027-01-01: it stood alone on the road in; the firs there now are OLD_ARC)
 SPEC = [   # key, kind, (front, facing), w, d, options
     ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 8.0, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
@@ -1070,7 +1070,7 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict()),
     ('icecream', 'icecream', at(91, 19, 3.6), 10.0, 9.0, dict()),   # walk-in (icecream_bld, Town_icecream, shop_icecream.tscn), the patio's tables in its setback   # walk-in (library_bld, Town_library, shop_library.tscn)
     ('townhall', 'townhall', (np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0, dict()),   # townhall_bld: set back so its portico steps stop at the sidewalk
-    ('arcade', 'arcade', ARC_AT, 16.0, 12.0, dict()),   # arcade_bld: on the road in, opposite the gas station
+    ('arcade', 'arcade', ARC_AT, 16.0, 12.0, dict()),   # arcade_bld: next door to the cinema
     ('church', 'church', CHURCH_AT, 11.0, 24.0, dict()),   # church_bld (church.py): the walk-in church, its tower's door on the chapel's round (Christian 2026-12-13)
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26)),
     ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, door=0x7A2E26)),
@@ -1108,7 +1108,9 @@ LOTS_EAST = [
     (123.4, 78.7, 4.5, 8, 8, 1, 'front'), (139.8, 89.1, 2.8, 7.5, 7, 1, 'side'), (153.8, 86.5, 3.3, 7.5, 8, 2, 'front'), (90.9, 54.9, 4.5, 8, 6.5, 1, 'front'),
 ]
 LOT_KEYS = ['lot%02d' % (k + 1) for k in range(len(LOTS_EAST))]
-for k_, (lx_, lz_, sb_, w_, d_, st_, rf_) in zip(LOT_KEYS, LOTS_EAST): SPEC.append((k_, 'lot', at(lx_, lz_, sb_, ALLR), w_, d_, dict(st=st_, roof=rf_, seed=int(k_[3:]))))
+LOT_TAKEN = {'lot14'}   # the arcade's (numbers kept: the rest keep their looks)
+for k_, (lx_, lz_, sb_, w_, d_, st_, rf_) in zip(LOT_KEYS, LOTS_EAST):
+    if k_ not in LOT_TAKEN: SPEC.append((k_, 'lot', at(lx_, lz_, sb_, ALLR), w_, d_, dict(st=st_, roof=rf_, seed=int(k_[3:]))))
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 from east_shops import EAST   # the eight walk-in buildings of the new side (Town_cinema..Town_doctor, shop_cinema.tscn..): their shells here, their clay build_<key>.py
@@ -1294,13 +1296,13 @@ for i, (k, c, hs, ax) in enumerate(FOOT):
     rd = pdist(pts, RIVER)[0].min()
     if rd < RW + 2.0 and k not in ('mill',): BAD.append('%s by the river (%.1f m)' % (k, rd))
     if min(paved_sd(p[0], p[1]) for p in pts) < 0: BAD.append('%s on the square' % k)
-    if any(not (TB[0] + 1 < p[0] < TB[1] - 1 and TB[2] + 1 < p[1] < TB[3] - 1) for p in pts) and k != 'Arcade': BAD.append('%s outside the town' % k)   # the arcade stands on the road in, like the gas station (build_road.py ARC_PAD)
+    if any(not (TB[0] + 1 < p[0] < TB[1] - 1 and TB[2] + 1 < p[1] < TB[3] - 1) for p in pts): BAD.append('%s outside the town' % k)
     for k2, c2, hs2, ax2 in FOOT[i + 1:]:
         if sat((c, (hs[0] + .4, hs[1] + .4), ax), (c2, hs2, ax2)): BAD.append('%s overlaps %s' % (k, k2))
 print('TOWN_LAYOUT', len(FOOT), 'buildings;', ('problems: ' + '; '.join(BAD)) if BAD else 'no overlaps')
 
 # ---------------------------------------------------------------- lamps, trees, the town's walls, and the layout file
-SHOPWAYS = [(next(s_[2][0] for s_ in SPEC if s_[0] == 'clothing'), 5)] + [(SHOPS[e_.name][0][0], {'Cinema': 8, 'Fire': 7}.get(e_.name, 5)) for e_ in EAST.values()]   # their doors, and how far round them no lamp stands
+SHOPWAYS = [(ARC_AT[0] + ARC_AT[1] * ARC_COURT, 7), (next(s_[2][0] for s_ in SPEC if s_[0] == 'clothing'), 5)] + [(SHOPS[e_.name][0][0], {'Cinema': 8, 'Fire': 7}.get(e_.name, 5)) for e_ in EAST.values()]   # their doors, and how far round them no lamp stands
 def lamp(px, pz, fx, fz):   # lamp.tscn: its head and light reach toward local -Z, so -Z faces the road
     LAYOUT['lamps'].append({'x': round(float(px), 3), 'z': round(float(pz), 3), 'yaw': round(math.atan2(-fx, -fz), 4)})
 for r in ROADS:
@@ -1390,6 +1392,12 @@ for key_ in ('trees', 'maples'):
     n0 = len(LAYOUT[key_]); LAYOUT[key_] = [t for t in LAYOUT[key_] if tree_clear(t)]
     print('TREE_CLEARANCE %s: dropped %d of %d' % (key_, n0 - len(LAYOUT[key_]), n0))
 assert all(tree_clear(t) for k_ in ('trees', 'maples') for t in LAYOUT[k_])
+# OLD_ARC: firs on the level lot across from the gas station, where the arcade stood until 2027-01-01 (build_road.py ARC_PAD still keeps the road's own trees off it)
+oa_ = np.random.default_rng(101)
+for px, pz in np.stack([oa_.uniform(-44, -21.5, 900), oa_.uniform(-24, -7.5, 900)], 1):
+    if oa_.random() < (.25 if pz > -11 else .8) and not near_(px, pz, ('trees',), 3.3):
+        young = pz > -11 or oa_.random() < .35
+        LAYOUT['trees'].append({'kind': 'young' if young else int(oa_.integers(1, 5)), 'x': round(float(px), 2), 'z': round(float(pz), 2), 'y': round(float(ground_h(TB[0], pz)) - .05, 3), 's': round(float(oa_.uniform(.75, 1.05) if young else oa_.uniform(.85, 1.25)), 2), 'r': round(float(oa_.uniform(0, TAU_)), 2)})
 # fallen maple leaves on the snow (Christian 2026-12-22): thick under each maple, the rest blown all through the town. x, y, z, turn, size, which leaf
 def leaf_ok(px, pz): return TB[0] + 1 < px < TB[1] - 1 and TB[2] + 1 < pz < TB[3] - 1 and float(net_sd(px, pz)) > NET_WALK + .5 and float(paved_sd(px, pz)) > .7 and pdist([(px, pz)], RIVER)[0][0] > RW + 4.2 and lake_q(px, pz) > 1.6 and foot_d(px, pz) > .5 and not (px < 21 and abs(pz) < 7.5 + SPK) and math.hypot(px - POOL[0], pz - POOL[1]) > POOL[2] + 4
 lr_ = _r.Random(77); LAYOUT['litter'] = []
