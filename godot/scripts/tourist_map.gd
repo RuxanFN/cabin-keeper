@@ -127,16 +127,13 @@ func _show_card() -> void:
 	mid.anchor_left = 0.5   # beside the car, not over it
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(mid)
-	var sheet := PixelUi.panel()
-	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid.add_child(sheet)
 	var pic := TextureRect.new()
 	pic.texture = load(ART + "tourist_map.png")
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pic.custom_minimum_size = Vector2(1.6, 1.0) * floorf(get_viewport().get_visible_rect().size.y * CARD)
-	sheet.add_child(pic)
+	mid.add_child(pic)   # the paper alone, no panel behind it (Kevin, 2027-01-01)
 	_dot = PixelUi.fit(PixelUi.icon_rect("map_pin"), Vector2(9, 14)) as Control
 	pic.add_child(_dot)
 	add_child(card)
