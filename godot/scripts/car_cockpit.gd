@@ -389,6 +389,11 @@ func set_shown(on: bool) -> void:
 		driver.visible = on
 
 
+## As far as the neck turns: leaning out of the window you can look right back along the car.
+func turn(yaw: float) -> float:
+	return clampf(yaw, -1.9, 1.9 + 0.9 * car.window.lean)
+
+
 ## Where the head is this frame, from the car's interpolated transform and the mouse look (yaw, pitch as drive_car keeps it).
 func head(xf: Transform3D, look: Vector2) -> Transform3D:
 	var fwd := -xf.basis.z
@@ -396,8 +401,8 @@ func head(xf: Transform3D, look: Vector2) -> Transform3D:
 	var b := level.slerp(xf.basis.orthonormalized(), STABLE)
 	var nod := clampf(-_acc.z * 0.004, -0.035, 0.035)      # a little forward under the brakes, back as she pulls away
 	var lean := clampf(_acc.x * 0.004, -0.03, 0.03)        # out of the turn
-	var out: float = car.window.lean   # leaning out of the window you can look right back along the car
-	var yaw := clampf(look.x, -1.9, 1.9 + 0.9 * out) + _steer() * 0.25   # a glance into the bend
+	var out: float = car.window.lean
+	var yaw := turn(look.x) + _steer() * 0.25   # a glance into the bend
 	var pitch := clampf(-look.y, -0.85, 0.35 + 0.4 * out) + nod
 	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head + car.window.shift() + car.climb.thud(get_process_delta_time())))
 
