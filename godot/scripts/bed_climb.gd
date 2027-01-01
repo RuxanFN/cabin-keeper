@@ -224,7 +224,7 @@ func _take_apart() -> void:
 	var own := range(_whole.get_surface_count()).map(func(i): return bed.get_active_material(i))
 	bed.mesh = _made.rest[0]
 	for i in _made.rest[1].size():
-		var mat := own[_made.rest[1][i]] as BaseMaterial3D
+		var mat: Material = own[_made.rest[1][i]]
 		bed.set_surface_override_material(i, _cloth(mat, "clean") if _whole.surface_get_material(_made.rest[1][i]).resource_name == "Linen" else mat)
 	get_tree().call_group("static_batch", "look_all")   # the bed is drawn merged with its frame: back to its own meshes now, not in a moment
 	_quilt = _piece("quilt", own)
@@ -247,21 +247,26 @@ func _piece(key: String, own: Array) -> MeshInstance3D:
 	m.mesh = _made[key][0]
 	m.layers = bed.layers
 	m.cast_shadow = bed.cast_shadow
-	var mat := own[_made[key][1]] as BaseMaterial3D
-	m.material_override = _cloth(mat, "folds" if key == "quilt" else "")
+	m.material_override = _cloth(own[_made[key][1]], "folds" if key == "quilt" else "")
 	m.custom_aabb = m.mesh.get_aabb().grow(0.35)
 	add_child(m)
 	return m
 
 
-func _cloth(mat: BaseMaterial3D, which: String) -> ShaderMaterial:
+func _cloth(of: Material, which: String) -> ShaderMaterial:
 	var s := ShaderMaterial.new()
 	s.shader = preload("res://shaders/quilt.gdshader")
-	s.set_shader_parameter("albedo_tex", mat.albedo_texture)
-	s.set_shader_parameter("normal_tex", mat.normal_texture)
-	s.set_shader_parameter("normal_depth", mat.normal_scale)
-	s.set_shader_parameter("albedo_col", mat.albedo_color)
-	s.set_shader_parameter("rough", mat.roughness)
+	if of is ShaderMaterial:   # a bought fabric (Decor, decor.gdshader)
+		var to := {"tone": "albedo_tex", "relief": "normal_tex", "albedo": "albedo_col"}
+		for k in ["tone", "relief", "albedo", "rough", "pat", "amt", "sec", "origin"]:
+			s.set_shader_parameter(to.get(k, k), of.get_shader_parameter(k))
+	else:
+		var mat := of as BaseMaterial3D
+		s.set_shader_parameter("albedo_tex", mat.albedo_texture)
+		s.set_shader_parameter("normal_tex", mat.normal_texture)
+		s.set_shader_parameter("normal_depth", mat.normal_scale)
+		s.set_shader_parameter("albedo_col", mat.albedo_color)
+		s.set_shader_parameter("rough", mat.roughness)
 	s.set_shader_parameter("folds", which == "folds")
 	s.set_shader_parameter("clean", which == "clean")
 	s.set_shader_parameter("least", 0.62 if which == "" else 0.0)
