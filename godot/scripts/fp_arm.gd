@@ -138,12 +138,18 @@ static func wrong(a: Node3D) -> String:
 	if a == null or not a.is_visible_in_tree() or not a.has_node(^"Joints"):
 		return ""
 	var most := LONG * a.global_basis.z.length()
+	if LONG * a.get_global_transform_interpolated().basis.z.length() < 0.05:   # drawn in to nothing, as what you hold is while you change it
+		return ""
 	if long(a) > most + 0.005:
 		return "an arm is drawn %.2f m long, and a real one is %.2f" % [long(a), most]
 	var cam := a.get_viewport().get_camera_3d()
-	var at := a.global_transform * (a.get_node(^"Joints") as FpArm).end()
-	if cam != null and cam.is_position_in_frustum(at):
-		return "a sleeve ends in the picture, at %s from your eyes" % (cam.global_transform.affine_inverse() * at)
+	if cam == null:
+		return ""
+	# both where they are drawn: on a sled at speed a physics step's place is 20 cm from the picture's
+	var at := cam.get_global_transform_interpolated().affine_inverse() * a.get_global_transform_interpolated() * (a.get_node(^"Joints") as FpArm).end()
+	var up := tan(deg_to_rad(cam.fov * 0.5)) * -at.z
+	if -at.z > cam.near and absf(at.y) < up and absf(at.x) < up * a.get_viewport().get_visible_rect().size.aspect():
+		return "a sleeve ends in the picture, at %s from your eyes" % at
 	return ""
 
 
