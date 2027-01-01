@@ -36,7 +36,8 @@ func _physics_process(dt: float) -> void:
 		var b: RigidBody3D = c.body
 		if not c.hit and b.global_position.y < global_position.y + 0.6 and b.get_colliding_bodies().size() > 0:
 			c.hit = true   # landed in the yard: a soft thump where it fell
-			Sfx.play("land_out", b.global_position, 0.8, 0.8)
+			if not c.slid:
+				Sfx.play("land_out", b.global_position, 0.8, 0.8)
 		if c.age > LIFE or (c.hit and b.sleeping):
 			b.freeze = true
 			b.collision_layer = 0   # Jolt can't scale a body unevenly: the mesh squashes, the body just stops colliding
@@ -87,7 +88,10 @@ func drop() -> bool:
 	b.global_position = to_global(eave - dir * 0.5 + Vector3(0, 0.2, 0))
 	b.linear_velocity = global_basis * (dir * randf_range(1.2, 2.0))
 	b.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-1, 1), randf_range(-3, 3))
-	_live.append({"body": b, "age": 0.0, "hit": false, "mi": mi, "base": mi.scale, "sq": Vector3.ONE})
+	var slid := randf() < 0.5 and not Sfx._outside()   # from indoors: the long hush down the roof, its own thump at the end
+	if slid:
+		Sfx.play("roof_slide", b.global_position + Vector3.DOWN, 0.9, 1.0, "Ambience", 6.0)
+	_live.append({"body": b, "age": 0.0, "hit": false, "mi": mi, "base": mi.scale, "sq": Vector3.ONE, "slid": slid})
 	dropped += 1
 	return true
 

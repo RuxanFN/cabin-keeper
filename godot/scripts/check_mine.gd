@@ -58,6 +58,9 @@ func _all(p: CharacterBody3D, m: CrystalMine) -> String:
 	if CrystalMine.deep(p.global_position):
 		return "the mine: the keeper fell down the shaft past the cage"
 	await _lift(p, m)
+	var heard: String = load("res://scripts/check_ambient.gd").mine()
+	if heard != "":
+		return heard
 	if not m.is_down() or not CrystalMine.deep(p.global_position) or p.seated:
 		return "the mine: the lift did not take the keeper down (y %.1f)" % m.to_local(p.global_position).y
 	if p.cam.environment == null:

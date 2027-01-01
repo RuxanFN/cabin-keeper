@@ -334,7 +334,8 @@ FIRST_NIGHT = {   # the tutorial: Biscuit's list, waking the inn, the grocery's 
     'till_ding': (2, 1.4, 'one clear warm ring of the small bell inside an old brass cash register'),
     'sparkle': (3, 1.4, 'a tiny gentle glassy shimmer, a few very soft small bells brushed once'),
 }
-DROP = {'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
+DROP = {'crystal_chime': [1], 'roof_slide': [0, 1], 'above_bed': [0, 1, 3], 'above_cough': [0], 'puppy': [1, 4], 'cup_saucer': [0], 'cave_drip': [3], 'shovel_far': [0, 1, 2, 4, 5],
+        'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
         'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3],
@@ -354,25 +355,67 @@ CAR = {   # the wagon will not start, and is put right under the hood (Kevin, 20
     'stall_start': (2, 2.6, 'an old 1950s station wagon starting at last: the starter motor turns over twice, then the engine catches, revs up once, warm and healthy, and settles to an idle'),
 }
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **CAR}
+# Not here: the telephone wires (loop_lamps), library pages (book_page), and the casks (cask_creak is creak_small's takes 1 and 2, copied): their own did not
+# pass by ear in five to fifteen tries. Nor did a hush for falling snow; children playing came out wrong once and the tool then refused them, so there are none.
+AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.gd). Each says for itself how near it is
+    'clock_tick': (6, .35, 'one single soft tick of an old wooden pendulum wall clock, a small warm wooden tock, close'),
+    'roof_slide': (1, 3.2, 'a sheet of snow slowly sliding off a wooden cabin roof, a long soft hush that grows, then one deep muffled thump as it lands in deep snow, heard from inside the cabin'),
+    'above_steps': (3, 5.0, 'slow footsteps in socks crossing the wooden floor of the room overhead, heard muffled through the ceiling: five or six soft dull thuds, evenly paced, complete'),
+    'above_bed': (1, 1.8, 'someone turning over in an old wooden bed in the room above, a soft low creak of the bed frame heard muffled through the ceiling'),
+    'above_cough': (2, 1.2, 'a person coughing twice gently in another room, very muffled through a wooden wall'),
+    'stove_tick': (4, 2.5, 'a few small metal tinks, like a hot steel pan and an iron stove plate contracting as they cool: tink, tink-tink, tink, unevenly spaced, loud and clear, close microphone, silent room'),
+    'mouse_wall': (2, 3.0, 'a mouse scratching inside a hollow wooden wall: quick light claws on dry wood, in short bursts, silent background'),
+    'loop_lamps': (1, 12, 'the faint low electric hum of old household lamps in a quiet wooden room, soft, warm and perfectly steady'),
+    'ice_sing': (4, 4.5, 'the ice of a big frozen lake singing on a very cold night: one long eerie falling note, like a distant whale, echoing across the lake and dying away'),
+    'raven': (4, 1.4, 'one raven far off over a snowy forest giving two low croaks, natural bird recording, outdoors at a distance'),
+    'woodpecker': (3, 2.0, 'a woodpecker hammering its beak on a hollow dry tree trunk, one fast drum roll of about fifteen knocks, loud and clear, echoing in a winter forest'),
+    'geese': (2, 10.0, 'a flock of about ten wild geese flying over, all honking over one another without a break, coming nearer, passing overhead and fading into the distance'),
+    'loop_river': (1, 16, 'a small mountain river running under a skin of ice in winter, hollow soft gurgling and trickling, steady, close'),
+    'plow_far': (1, 12.0, 'a snowplow truck far down a valley: low diesel engine and the long dull scrape of its blade, swelling slowly and fading away completely before the end. Muffled by distance, no beeper needed'),
+    'library_cough': (2, 3.0, 'an old man coughing once politely into his hand on the far side of a hushed library. A real human cough'),
+    'loop_fridge': (1, 16, 'a grocery store cooler humming: low soft steady motor drone, warm, perfectly even'),
+    'puppy': (5, 1.0, 'a small puppy in a pet shop giving one short soft playful yip, sweet, never shrill, natural animal recording'),
+    'puppy_whine': (1, 3.0, 'a sleepy little puppy giving one soft whimper and a tiny sniff'),
+    'cutlery': (4, 3.0, 'a diner guest eating at the next table: knife and fork touching a china plate two or three times, light, soft, natural, no ringing'),
+    'cup_saucer': (3, .9, 'a coffee cup set down on its saucer at the next table of a small diner, one small china clink'),
+    'shovel_far': (1, 3.0, 'someone shovelling a snowy sidewalk around the corner of a quiet street: one long scrape, a pause and a soft toss, distant, outdoors'),
+    'cave_drip': (6, 2.0, 'a single drop of water falling into a still pool in a huge cavern, one clear plink with a long soft echo'),
+    'loop_cave': (1, 16, 'the air of a huge deep cavern: a very low soft steady breath, hollow and calm, no wind whistle, no drips'),
+    'crystal_chime': (1, 8.0, 'a giant crystal ringing very faintly by itself, one soft pure glassy tone that swells gently and fades away, deep in a cave'),   # the aurora's too, low and slow. Its ring runs on through the clip: one take, played at several notes
+    'cellar_drip': (4, 3.0, 'one drop of water falling into a small puddle on a stone cellar floor: a small soft wet plip with a short stone echo'),
+}
+
+WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **CAR, **AMBIENT}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 
 
 def step(name):
     """Seconds from one take to the next."""
-    return max(1.5, round(ALL[name][1] + .8, 1))
+    return max(1.5, round(ALL[name][1] + (1.6 if name in AMBIENT else .8), 1))
 
 
 def job(name):
     takes, long, what = ALL[name]
     if name.startswith('loop_'):
+        if name in AMBIENT:
+            return {'name': name, 'seconds': float(long), 'description':
+                    f'One continuous recording: {what}. It starts at once, keeps the same loudness from the first moment to the last, with no pauses, '
+                    'no fade in, no fade out and no single loud event. Natural recording. No music, no voices.'}
         return {'name': name, 'seconds': float(long), 'description':
                 f'One continuous recording: {what}. It starts at once, keeps the same loudness and pace from the first moment to the last, with '
                 'no pauses, no fade in, no fade out and no single loud event. Close, dry, natural recording. No music, no voices, no background ambience.'}
     at = ', '.join(f'{FIRST + k * step(name):.1f}' for k in range(takes))
     many = (f'{takes} separate sounds, each slightly different, one every {step(name)} seconds, starting at {at} seconds, with complete '
             'silence between them.' if takes > 1 else f'One single sound, starting at {at} seconds, then silence.')
+    if name in WHOLE:
+        return {'name': name, 'clips': takes, 'seconds': long + 1.0, 'description':
+                f'One sound, starting at 0.3 seconds: {what}. Natural outdoor or indoor field recording, gentle, never harsh. No music, no speech.'}
+    if name in AMBIENT:
+        return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
+                f'{many} Each one is: {what}. Natural recording for a cozy winter cabin game, gentle and never harsh. No music, no speech, nothing else in the background.'}
     if name in ARCADE:
         return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
                 f'{many} Each one is: {what}. Clean, dry and warm, never harsh or shrill. No voices, no background ambience, no backing music.'}
