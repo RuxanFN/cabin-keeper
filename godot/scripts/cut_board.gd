@@ -305,6 +305,7 @@ func _lay_out(run: int, lean: float) -> Array:
 	var out := []
 	var edge := {}   # the right side of the last one: height -> how far it reaches
 	var far := 0.0
+	var corner := 0.0   # how much farther the last one reaches for a neighbour that is not turned with it
 	for i in pieces.size():
 		var p: Dictionary = pieces[i]
 		var over := 0.0
@@ -330,6 +331,7 @@ func _lay_out(run: int, lean: float) -> Array:
 			var d: float = p.mesh.get_aabb().size.z * 0.5
 			var half: float = w * cos(turn) + d * sin(turn)
 			var beside: float = minf(w / cos(turn), d / sin(turn))   # next to another turned as far
+			corner = maxf(half - beside, 0.0) if i < pieces.size() - 1 else 0.0
 			west = -half if out[i - 1].w == 0.0 else -beside
 			east = half if i == pieces.size() - 1 else beside
 			for h in near:
@@ -344,6 +346,9 @@ func _lay_out(run: int, lean: float) -> Array:
 			if x == -INF:
 				x = far - west
 			x += 0.001 if over > 0.0 and i > run else GAP
+			if turn == 0.0:
+				x += corner
+				corner = 0.0
 		edge = {}
 		for h in reach:
 			edge[h] = reach[h] + x
