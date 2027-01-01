@@ -16,6 +16,7 @@ var MIGRATIONS: Array[Callable] = [
 			s.icePick = "back"
 			if s.get("learned") is Dictionary:
 				s.learned.ice = true,
+	func(s: Dictionary): s.rank = Rank.of(Rank.fed(s)),   # 5: the cabin came to have a name and a yard to earn; whoever has fed guests has theirs
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
@@ -79,7 +80,7 @@ func fresh_game() -> Dictionary:
 	return {
 		"keepsakes": [], "journal": {}, "regulars": [], "pantry": Pantry.FULL.duplicate(), "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
 		"catName": "Biscuit", "ended": false, "served": 0, "petted": 0, "keys": 0, "coins": 0, "up": {}, "recipe": "soup",
-		"earned": 0, "guestsServed": 0, "starSum": 0, "ratings": 0,
+		"earned": 0, "guestsServed": 0, "rank": 0, "starSum": 0, "ratings": 0,
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
 		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",

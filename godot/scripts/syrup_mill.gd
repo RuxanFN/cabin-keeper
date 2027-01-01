@@ -313,7 +313,7 @@ func shop() -> void:
 
 func items() -> Array:
 	return [
-		{"id": "syrup", "name": "Maple syrup for the inn's pancakes", "price": PRICE, "does": _bought},
+		{"id": "syrup", "name": "Maple syrup for the cabin's pancakes", "price": PRICE, "does": _bought},
 		{"id": "taffy", "name": "Maple taffy on snow", "price": 1, "drink": "taffy", "line": "Hot syrup on cold snow. It stuck to everything, me included."},
 		{"id": "leaf", "name": "Try a maple sugar leaf", "price": 0, "drink": "leaf", "line": "Gone before I closed my mouth. I may need another."},
 	]

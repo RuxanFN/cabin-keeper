@@ -29,7 +29,7 @@ const TURN := 1.55           ## rad/s the skis come round
 const GRIP := 4.5            ## how fast the slide follows the skis
 const DRAG := 0.0115
 const SPLITS := [0.25, 0.5, 0.75]
-const TAKES := {"poster": "A ski poster for your inn.", "skis": "Your painted skis, waiting at the gate.", "hat": "A ski hat in your wardrobe.", "trophy": "The old trophy for your inn."}
+const TAKES := {"poster": "A ski poster for your cabin.", "skis": "Your painted skis, waiting at the gate.", "hat": "A ski hat in your wardrobe.", "trophy": "The old trophy for your cabin."}
 
 static var _far := _measure()   ## m along at each point of SkiLine.run
 

@@ -50,7 +50,7 @@ static func tally(guests: int) -> Dictionary:
 		"story": {"note": "A folded page of music on the mantel.", "gift": "An accordion", "effect": "guests linger warmer"} if guests > 2 else {},
 		"letter": "Wren", "news": [["Cat", "The cat slept on a coat all night."]] if guests > 2 else [],
 		"extras": [{"art": "flame", "who": "Bonus", "sub": "The fire never burned low", "tip": 10}],
-		"rank": {"name": "The talk of the valley", "share": 0.6, "left": "Feed 4 more guests to get there"}, "plan": {"event": "blizzard", "challenge": "pets"}}
+		"rank": Rank.progress({"rank": 3, "guestsServed": 14}, 2), "plan": {"event": "blizzard", "challenge": "pets"}}
 
 
 func _run(host: Node) -> String:
@@ -62,6 +62,8 @@ func _run(host: Node) -> String:
 	host.add_child(morning)
 	var convo := Conversations.new()
 	host.add_child(convo)
+	var rank_up := RankScreen.new()
+	host.add_child(rank_up)
 	var fail := ""
 	for t in [0, 1, 2]:
 		GameState.settings["text"] = t
@@ -69,10 +71,13 @@ func _run(host: Node) -> String:
 		fail = await _ledger(morning, t)
 		if fail == "":
 			fail = await _talk(convo, t)
+		if fail == "":
+			fail = await _ranks(rank_up, t)
 		if fail != "":
 			break
 	morning.free()
 	convo.free()
+	rank_up.free()
 	return fail
 
 
@@ -196,8 +201,8 @@ func _ledger(m: MorningScreen, t: int) -> String:
 	await get_tree().create_timer(0.35 + 0.09 * m._stars.size() + 1.2).timeout
 	if m._stars.size() != 10 or m._stars.any(func(s): return s.modulate.a < 1.0 or s.scale != Vector2.ONE):
 		return "the ledger's stars were not all stamped in (%d)" % m._stars.size()
-	if sheet.find_children("*", "Control", true, false).filter(func(l): return l.get("text") == "+38").size() != 1:
-		return "the ledger's coins did not count up to +38"
+	if sheet.find_children("*", "Control", true, false).filter(func(l): return l.get("text") == "38").size() != 1:
+		return "the ledger's coins did not count up to 38"
 	if m.buttons.size() != 2 or m.buttons[0].text != "Start night 5":
 		return "the ledger's buttons are %s" % [m.buttons.map(func(b): return b.text)]
 	m.show_tally(tally(14))
@@ -213,6 +218,36 @@ func _ledger(m: MorningScreen, t: int) -> String:
 		if why != "":
 			return why
 	m.close()
+	return ""
+
+
+## Two names in one night: each is shown, and the button under it is in the window.
+func _ranks(s: RankScreen, t: int) -> String:
+	var out := [0, 0]
+	var on_arrived := func(): out[0] += 1
+	var on_done := func(): out[1] += 1
+	s.arrived.connect(on_arrived)
+	s.done.connect(on_done)
+	s.show_ups({"ups": [3, 4], "coins": 300, "rank": Rank.progress({"rank": 4, "guestsServed": 17}, 9)})
+	if s.up != 3 or s.steps() != 2 or s.coins_before() != 140:
+		return "the first new name is %d, %d guests, %d coins before it" % [s.up, s.steps(), s.coins_before()]
+	s.press()
+	await _frames()
+	var why := _placed("the new name's button", s.go, t)
+	if why != "":
+		return why
+	s.press()
+	if s.up != 4 or s.go.visible or s.coins_before() != 200:
+		return "the second new name did not follow the first (%d)" % s.up
+	s.t = s._named + RankScreen.END - 0.05
+	await get_tree().create_timer(0.3).timeout   # this one gets to its end by itself
+	if not s.go.visible or out != [2, 0]:
+		return "the second name did not play out (button %s, arrived and done %s)" % [s.go.visible, out]
+	s.press()
+	s.arrived.disconnect(on_arrived)
+	s.done.disconnect(on_done)
+	if s.visible or out[1] != 1:
+		return "the new names did not lead on to the ledger"
 	return ""
 
 

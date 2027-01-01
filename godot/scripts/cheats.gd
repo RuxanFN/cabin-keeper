@@ -338,8 +338,8 @@ func _set_time(h: float) -> String:
 	NightClock.set_hour(h)
 	var say := "It's %s. " % NightClock.clock_text(h)
 	if h < 20.0:
-		return say + ("The inn sign says Open, so the day races on to 8 PM." if n.get("open", false) else "")
-	return say + ("" if n.get("open", false) else "The clock stands still until the inn sign says Open.")
+		return say + ("The cabin sign says Open, so the day races on to 8 PM." if n.get("open", false) else "")
+	return say + ("" if n.get("open", false) else "The clock stands still until the cabin sign says Open.")
 
 
 ## 1.0 cheatSpawn(): a porch visitor walks up, or a made-up traveler takes a free seat and comes to the door now (open sign or not).

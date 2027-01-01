@@ -6,11 +6,11 @@
 const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Show me again" brings back]
 	["paw", "Getting around", "{W A S D} walk · {Mouse} look · {E} or click: use"],
 	["it_broom", "Your hands", "{Q} or scroll: next item · {X} empty hands · {G} put down"],
-	["flame", "The fire", "{E} at the hearth adds wood. A warm inn keeps everyone happy."],
+	["flame", "The fire", "{E} at the hearth adds wood. A warm cabin keeps everyone happy."],
 	["wood", "Firewood", "Log on the block, axe in hand. Hold {E}, let go on the gold."],
 	["d_soup", "Cooking", "Pantry, block, pot, then stir. {J} has the recipes."],
 	["basket", "Groceries", "At Pruitt's in town: take a basket, fill it, pay Walt."],
-	["pantry", "The pantry", "Take the bag to the shelves. {B} orders crates to the inn."],
+	["pantry", "The pantry", "Take the bag to the shelves. {B} orders crates to the cabin."],
 	["hz_knock", "Guests", "Open when they knock. Talk to them to hear what they'd like."],
 	["chat", "Wishes", "A quilt, cocoa, company, a song: look at a guest to see it.", ["wishes"]],
 	["coin", "Tips and reviews", "Warm, quick and tasty earns more stars in the morning."],
@@ -28,7 +28,7 @@ const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Sho
 	["honey", "Porch visitors", "Hold what the animal wants and press {E}.", ["porch"]],
 	["w_clear", "Clear nights", "Northern lights outside. With a telescope, star patterns too."],
 	["flame", "The sauna", "Buy it in the shop, light it with a log, then {E} at the door.", ["sauna"]],
-	["house", "Day and night", "The sign on the door opens the inn. Until then it's your day."],
+	["house", "Day and night", "The sign on the door opens the cabin. Until then it's your day."],
 	["lantern", "A power cut", "Freezing rain can take the lights. Quilts, and a high fire."],
 	["taxi", "Your car", "{E} get in · {V} view · {L} cabin lamp · {H} horn"],
 	["house", "The porta-potty", "By the front corner. Flies? {E} to scrub it.", ["potty"]],
@@ -36,7 +36,7 @@ const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Sho
 
 const ADA_NOTES = [
 	[
-		"Welcome home, love. The inn is yours now. Keep the fire lit, keep a pot on, and open the door to anyone the snow sends up the pass.",
+		"Welcome home, love. The cabin is yours now. Keep the fire lit, keep a pot on, and open the door to anyone the snow sends up the pass.",
 		"If the fire's low, feed it before you feed yourself. If the soup's low, the other way round.",
 		"Biscuit likes the rug. Don't let her tell you otherwise."
 	],
@@ -80,7 +80,7 @@ const ADA_NOTES = [
 		"He was a liar and I loved him."
 	],
 	[
-		"Some travelers come back. Let them. A cabin is only an inn until somebody comes back. Then it's a home."
+		"Some travelers come back. Let them. A cabin is only a cabin until somebody comes back. Then it's a home."
 	],
 	[
 		"Biscuit came up the mountain on her own the first winter after Emil. Walked right in and sat on his chair. I think she was sent."

@@ -364,6 +364,12 @@ CAR = {   # the wagon will not start, and is put right under the hood (Kevin, 20
 
 # Not here: an electric hum for the lamps and the telephone wires (mostly hiss: Kevin heard static, taken out), library pages (book_page), and the casks (cask_creak is creak_small's takes 1 and 2, copied): their own did not
 # pass by ear in five to fifteen tries. Nor did a hush for falling snow; children playing came out wrong once and the tool then refused them, so there are none.
+RANK = {   # the cabin gets a new name (Kevin, 2027-01-01; ui/rank_screen.gd). They reward the player: loud, rich and deeply satisfying
+    'rank_fill': (1, 1.0, 'one warm wooden marimba note with a soft coin-like sparkle on top, as a bar fills up by one step, satisfying'),
+    'rank_up': (1, 4.5, 'a triumphant cozy fanfare for reaching a big milestone: a deep warm drum hit, then a joyful rising run of glockenspiel, sleigh bells and warm French horns in C major, ending on one big glowing chord that rings out'),
+    'rank_land': (4, 1.3, 'something wonderful set down in place by magic: a deep soft satisfying thump in snow with a bright rising sparkle of small bells right after it'),
+    'rank_prize': (1, 1.2, 'a prize card flipped over onto a wooden table, a crisp weighty tap with a short happy two-note bell in C major'),
+}
 AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.gd). Each says for itself how near it is
     'clock_tick': (6, .35, 'one single soft tick of an old wooden pendulum wall clock, a small warm wooden tock, close'),
     'roof_slide': (1, 3.2, 'a sheet of snow slowly sliding off a wooden cabin roof, a long soft hush that grows, then one deep muffled thump as it lands in deep snow, heard from inside the cabin'),
@@ -393,7 +399,7 @@ AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.
 
 WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **AMBIENT}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **AMBIENT}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 
@@ -422,7 +428,7 @@ def job(name):
     if name in AMBIENT:
         return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
                 f'{many} Each one is: {what}. Natural recording for a cozy winter cabin game, gentle and never harsh. No music, no speech, nothing else in the background.'}
-    if name in ARCADE:
+    if name in ARCADE or name in RANK:
         return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
                 f'{many} Each one is: {what}. Clean, dry and warm, never harsh or shrill. No voices, no background ambience, no backing music.'}
     return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':

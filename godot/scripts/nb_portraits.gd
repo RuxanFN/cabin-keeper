@@ -53,6 +53,7 @@ func _run() -> void:
 		var job: Dictionary = _queue.pop_front()
 		var img := await _shoot(job)
 		if img != null and not img.is_empty():
+			img.generate_mipmaps()   # the ledger shows it small
 			_tex[job.key] = ImageTexture.create_from_image(img)
 			ready_one.emit()
 	_busy = false

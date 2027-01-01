@@ -478,14 +478,14 @@ func _paper(r: Rect2, side: float, foot: float) -> void:
 func place() -> String:
 	var at := _home
 	if not Fire.outside_at(at.x, at.z):
-		return "The inn"
+		return "The cabin"
 	var w := get_tree().current_scene.get_node_or_null("World")
 	var road = w.road if w else null
 	if road and at.distance_to(road.town_at.origin) < 260.0:
 		return "Maplewood Falls"
 	if road and road.village and road.to_local(at).distance_to(road.VALLEY) < 110.0:
 		return "The lake"
-	return "The inn yard" if Vector2(at.x, at.z).length() < 45.0 else "The mountain road"
+	return "The cabin yard" if Vector2(at.x, at.z).length() < 45.0 else "The mountain road"
 
 
 func _entry(file: String) -> Dictionary:
