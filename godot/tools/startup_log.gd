@@ -2,11 +2,13 @@ extends Node
 ## Dev helper: `godot --path godot -- --qa-startup` plays the way in like a player (splash, title, Continue on a scratch save, loading
 ## screen, the inn) and prints every picture that stayed up over LIMIT ms (12, or QA_HITCH_MS), then a summary per part. A frame is
 ## what reached the screen: a normal frame or one of Boot.pump()'s. `--qa-startup new` presses New game's way in (intro skipped).
+## `menu` stops at the menu, `wait=` s in, and fails if it stood still for over MENU_BUDGET; with `cuts` it goes through the drone's shots there.
 ## Added by boot.gd. Quits 5 s after the loading screen has gone.
 
 var LIMIT := float(OS.get_environment("QA_HITCH_MS")) if OS.has_environment("QA_HITCH_MS") else 12.0
 const LIMIT_S := 140       ## a first start, with no shaders kept yet, takes this long to give up on
 const BUDGET := 25.0      ## ms: what the player sees may never stand still longer
+const MENU_BUDGET := 60.0 ## ms: the same for the menu
 const JERK := 9.0         ## ms: two frames of a 240 Hz screen; listed, with the time on this log's clock
 var _curtain_stats := {}
 var _last := 0
@@ -51,7 +53,13 @@ func _ready() -> void:
 		Boot.curtain.heard.connect(func(what):
 			if what == "up":
 				_up_at.append(Time.get_ticks_msec() / 1000.0)
-			print("AT %6.2f s: the curtain says %s" % [Time.get_ticks_msec() / 1000.0, what]))
+			_say("AT %6.2f s: the curtain says %s" % [Time.get_ticks_msec() / 1000.0, what]))
+
+
+## Kept until the end: a print waits for the disk, up to a second on a busy one, and that made the next slow frame.
+var _lines := PackedStringArray()
+func _say(line: String) -> void:
+	_lines.append(line)
 
 
 func _physics_process(_dt: float) -> void:
@@ -82,7 +90,7 @@ func _mark(how: String) -> void:
 	var now := Time.get_ticks_usec()
 	var part := _part()
 	if part != _was:
-		print("AT %6.2f s: %s, focus %s" % [now / 1e6, part, DisplayServer.window_is_focused()])
+		_say("AT %6.2f s: %s, focus %s" % [now / 1e6, part, DisplayServer.window_is_focused()])
 		_was = part
 	var pipe := 0
 	for m in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
@@ -98,13 +106,13 @@ func _mark(how: String) -> void:
 					ls = c
 			var world: Node = ls._next.get_node_or_null("World") if ls and is_instance_valid(ls._next) else null
 			var p0 := _phys0 if _phys0 else now
-			print("SLOW %6.1f ms at %6.2f s %s %s| scripts %.1f, draw %.1f, physics %.1f | pipelines +%d nodes %+d%s%s" % [ms, now / 1e6, part, how + " " if how else "",
+			_say("SLOW %6.1f ms at %6.2f s %s %s| scripts %.1f, draw %.1f, physics %.1f | pipelines +%d nodes %+d%s%s" % [ms, now / 1e6, part, how + " " if how else "",
 				(int(_late.t) - _last) / 1000.0, (p0 - int(_late.t)) / 1000.0, (now - p0) / 1000.0, pipe - _pipe, nodes - _nodes,
 				" | build %.2f goal %.3f" % [load("res://scripts/loading_screen.gd").build_progress, ls._goal] if ls else "",
 				" road %d town %d %s" % [world._road_pieces.size(), world._pieces.size(), world._pending] if world else ""])
 	var vm := Vector3(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED), Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) / 1048576.0
 	if vm.x - _vm.x - (vm.y - _vm.y) - (vm.z - _vm.z) > 60.0:
-		print("MEM %6.2f s %.1f ms: upload buffers %+.0f, tex %+.0f" % [now / 1e6, (now - _last) / 1000.0, vm.x - _vm.x - (vm.y - _vm.y) - (vm.z - _vm.z), vm.y - _vm.y])
+		_say("MEM %6.2f s %.1f ms: upload buffers %+.0f, tex %+.0f" % [now / 1e6, (now - _last) / 1000.0, vm.x - _vm.x - (vm.y - _vm.y) - (vm.z - _vm.z), vm.y - _vm.y])
 	_vm = vm
 	_last = now
 	_pipe = pipe
@@ -123,7 +131,15 @@ func _drive() -> void:
 	if part == "title" and _began == 0.0:
 		_began = now
 	var t := get_tree().current_scene
+	if part == "title" and "cuts" in OS.get_cmdline_user_args() and now - _began > 2.0 and t._drone and t._drone.train and not t._drone._cutting and t._drone.t > 1.0:
+		_say("AT %6.2f s: cut from shot %d" % [now, t._drone.at])
+		t._drone.cut((t._drone.at + 1) % t._drone.SHOTS.size())
 	if part == "title" and _began > 0.0 and now - _began > WAIT and t and t.has_method("_go") and not t._busy:
+		if "menu" in OS.get_cmdline_user_args():
+			set_process(false)
+			_summary()
+			get_tree().quit(1 if _bad else 0)
+			return
 		if "new" in OS.get_cmdline_user_args():
 			t._check = true
 			t._begin_new("f")
@@ -139,8 +155,11 @@ func _drive() -> void:
 
 
 func _summary() -> void:
+	print("\n".join(_lines))
+	_lines.clear()
 	_bad = false
-	for what in ["splash", "loading"]:
+	var menu := "menu" in OS.get_cmdline_user_args()
+	for what in ["splash"] if menu else ["splash", "loading"]:
 		var st: Dictionary = _curtain_stats.get(what, {})
 		if st.is_empty():
 			print("CURTAIN %s: none (drawn by the game)" % what)
@@ -168,6 +187,10 @@ func _summary() -> void:
 		if slow:
 			_bad = true
 			print("CURTAIN %s: %d frames over %.0f ms: %s" % [what, slow.size(), BUDGET, ", ".join(slow)])
+	var worst: float = _ts.get("title", [0.0]).slice(2).max() if menu else 0.0
+	if worst > MENU_BUDGET:
+		push_error("CHECK FAILED: the menu stood still for %.0f ms" % worst)
+		_bad = true
 	if _bad:
 		push_error("CHECK FAILED: the splash or the loading screen stuttered")
 	else:

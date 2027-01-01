@@ -6,7 +6,7 @@ extends Node
 ## Nothing slow may run here while a picture is up: what the loading screen needs is loaded and drawn once, unseen, after the splash.
 
 const IDLE_FPS := 20
-const CUT := 120 / 30.0       ## splash.gd
+const CUT := 116 / 30.0       ## splash.gd
 const LOGO_HOLD := 2.0        ## the Godot screen, held here: without it, it was gone as soon as the window had gone full screen (Kevin, 2026-12-31: "theres no godot screen")
 const ROOM := Vector2(0.12, 0.9)   ## seconds of splash.wav with only the room in them
 const VIEW := "res://scripts/loading_view.gd"
