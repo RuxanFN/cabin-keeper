@@ -246,8 +246,7 @@ func _open() -> void:
 		_mallows.append(_top.get_node("Mallow%d" % i))
 	_band = ShaderMaterial.new()
 	_band.shader = load("res://shaders/cocoa_band.gdshader")
-	_band.set_shader_parameter("good", Vector2(CocoaPour.level(pour.g.x), CocoaPour.level(pour.g.y)))
-	_band.set_shader_parameter("gold", Vector2(CocoaPour.level(pour.p.x), CocoaPour.level(pour.p.y)))
+	_paint_band()
 	(_mug.find_child("MugGlaze", true, false) as MeshInstance3D).material_overlay = _band
 	_spill = Hands.clone_item("Cocoa_spill")
 	_spill.position = AT
@@ -277,6 +276,11 @@ func _open() -> void:
 	_pinch = _arms.arm("pinch", false)
 	view.aim(to_global(AT + EYE), to_global(AT + LOOK), FOV)
 	view.begin(p)
+
+
+func _paint_band() -> void:
+	_band.set_shader_parameter("good", Vector2(CocoaPour.level(pour.g.x), CocoaPour.level(pour.g.y)))
+	_band.set_shader_parameter("gold", Vector2(CocoaPour.level(pour.p.x), CocoaPour.level(pour.p.y)))
 
 
 func _cocoa_look() -> StandardMaterial3D:
@@ -478,7 +482,7 @@ func _draw_stream(full: float) -> void:
 		return
 	var pts := PackedVector3Array()   # x, y, radius; from the lowest up
 	for b in air:
-		pts.append(Vector3(b.x, maxf(b.y, full), b.r * clampf(1.15 - (b.y - full) * -0.4, 0.8, 1.15)))
+		pts.append(Vector3(b.x, maxf(b.y, full), b.r * clampf(0.8 + (b.y - full) * 2.0, 0.8, 1.15)))
 	var lo := pts[0]
 	if _sim.hit > 0.5:
 		pts.insert(0, Vector3(lo.x - 0.002, full - 0.002, lo.z * 1.25))
