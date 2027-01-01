@@ -473,6 +473,15 @@ func run() -> void:
 					print("QA PICK ", px, " ", hit.collider.name, " road ", w.road.to_local(hit.position))
 			get_viewport().get_texture().get_image().save_png(rp)
 			print("QA TOWN saved ", rp)
+		if "signs" in OS.get_environment(ONLY_ENV).split(","):   # every road sign (build_road_signs.py), its front and its back
+			for n in w.road.find_children("SignAt_*", "Node3D", true, false):
+				for side in ["front", "back"]:
+					var at: Vector3 = n.global_position + n.global_basis.z.normalized() * (6.0 if side == "front" else -6.0) + n.global_basis.x.normalized() * 1.2
+					at.y = maxf(_ground(w, at), n.global_position.y - 1.0) + 1.7
+					cam.look_at_from_position(at, n.global_position + Vector3.UP * 1.6, Vector3.UP)
+					for i in 30:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [dir, n.name, side, int(h)])
 		for k in VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
