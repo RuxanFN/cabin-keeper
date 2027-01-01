@@ -18,8 +18,8 @@ const VIEW_AT := Vector3(0.38, 1.70, -1.40)   ## the set view over the pot (_pot
 const VIEW_FOV := 40.0
 const STIR_AT := Vector3(0.38, 1.36, -1.72)   ## and nearer, stirring: from where you stood your arm looked far too long (Christian, 2026-12-29)
 const STIR_FOV := 50.0
-const CUT_AT := Vector3(0.27, 0.61, -0.12)    ## the set view over the cutting board, from BLOCK_AT
-const CUT_TO := Vector3(0.01, 0.03, -0.09)
+const CUT_AT := Vector3(0.27, 0.61, -0.04)    ## the set view over the cutting board, from BLOCK_AT
+const CUT_TO := Vector3(0.01, 0.03, -0.11)
 const CUT_FOV := 33.0
 const COOL := 110.0            ## seconds ready soup lasts before it goes lukewarm
 const BIG := ["Ing_oats", "Ing_barley", "Ing_milk", "Ing_cream"]
@@ -74,6 +74,10 @@ func _ready() -> void:
 	block_knife.position = BLOCK_AT + Vector3(0.125, 0, -0.03)
 	block_knife.rotation.y = -PI / 2 + 0.03   # its handle to your right, for your right hand
 	add_child(block_knife)
+	var shine := ShaderMaterial.new()
+	shine.shader = preload("res://shaders/steel_shine.gdshader")
+	for m: MeshInstance3D in block_knife.find_children("*", "MeshInstance3D", true, false):
+		m.material_overlay = shine
 	prep = PrepGame.new()
 	prep.cook = self
 	stir = StirGame.new()
@@ -1000,6 +1004,11 @@ func _cut_shots(dir: String, list: String) -> void:
 				print("cut %s: %.1f ms, falling %.1f ms" % [k, cut_ms, (Time.get_ticks_usec() - us) / 1000.0])
 		elif not C.is_empty() and k != "end" and C.cuts.is_empty() and C.down > 0.8:
 			prep.cut()
+		if not C.is_empty() and C.wait > 0.0 and C.wait < 0.6 and not C.has("seen"):   # all the slices down, their insides up
+			C["seen"] = true
+			(await grab.call() as Image).save_png(dir.path_join("cut_%s_inside.png" % k))
+		elif C.get("wait", 0.0) <= 0.0:
+			C.erase("seen")
 		await get_tree().process_frame
 		if i % 15 == 0 and i / 15 < 16:
 			var im: Image = await grab.call()

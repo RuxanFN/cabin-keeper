@@ -555,7 +555,8 @@ for real (Christian, 2027-01-01, in place of the pixel pad). `PrepGame.chop` kee
 of the board while you cut) shows it: the clay food, both mittens, the knife, the slices. `scripts/mesh_cut.gd` (`MeshCut`) cuts the food's own mesh along a plane across x and closes both halves;
 `shaders/cut_flesh.gdshader` paints the inside (`CutBoard.FOOD` has each one's colours and how it is laid). `shaders/cut_guide.gdshader` lies over food and board: dashed lines where a cut belongs, gold once
 the knife is right, and a dark line where its edge will land. Slices with nothing left to cut beside them fall over onto each other (`fall`, `_lay_out`: as far as the board has room). Oats and barley are tipped
-out of their sack onto a heap (`clay_chop.glb`, set `chop` of `build_clay_props.py`). S, the stick pulled back, or walking off leaves: the basket is as it was. The view is `CUT_AT`, `CUT_TO`, `CUT_FOV` in cooking.gd. Pictures:
+out of their sack onto a heap (`clay_chop.glb`, set `chop` of `build_clay_props.py`). The hand on the knife is `Item_arm_<f|m>_knife`, `cabin-keeper/blender/build_knife_arm.py`: a fist round the handle with the turn of the wrist modelled in, so the sleeve runs dead straight out of it;
+build it again when `keeper_arms.py` changes. The blade's polish is `shaders/steel_shine.gdshader`, lit only by the room's lights. A cut's meshes are made on a worker thread. S, the stick pulled back, or walking off leaves: the basket is as it was. The view is `CUT_AT`, `CUT_TO`, `CUT_FOV` in cooking.gd. Pictures:
 `python godot/tools/quiet_run.py godot_console --path godot --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 -- --inn --cut-shots <dir> carrot,potato,onion`. The cut goes where the knife is, not where the notch was. Even
 cuts give `n.prepPts` (0-2), a head start on the first star; `n.cutUp` turns the basket into the board in your left mitten. At the pot hold E: mouse up
 sweeps the real pieces off the board (`move`), then each jug or jar is tipped by the mouse (`pour`). The arms there are `Hands._make_arm` with `FpArm` joints in world space,
@@ -603,8 +604,8 @@ Pictures: `-- --inn --all-up --motion-shots <dir> --of lantern,sign,tree` (four 
 Feel while you act (Kevin 2026-12-18): `Sfx.hold("pour", vol, pitch)`, called every frame, plays a loop for as long as you do
 something and fades by itself when the calls stop; the loops are in `Sfx.HOLDS`, generated ones
 in `assets/sfx/pads/` (see Audio). The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.
-Broth: `CozyStir.rich` (good circles, 0 to 8) deepens the soup and adds golden eyes of fat; five perfect circles in a row
-(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `golden()`, the golden swirl. Looks only, no extra stars. Cocoa (Kevin 2026-12-25, after
+Broth: five perfect circles in a row
+(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `SoupPot.golden()`, a golden swirl in the real broth. Looks only, no extra stars. Cocoa (Kevin 2026-12-25, after
 Dave the Diver's tea; `docs/superpowers/specs/2026-12-25-cocoa-pour-design.md`): `scripts/cocoa_pour.gd` (`CocoaPour`) is the liquid, blobs
 falling into a row of columns that heap up, slosh and settle without losing any; it knows no drawing or sound. `CozyCocoa.draw_pour` paints
 it in a mug cut open (`_mug`, shared with the marshmallow drop) and hangs the grade on a sign. Grading uses the settled level (`fill()`), once

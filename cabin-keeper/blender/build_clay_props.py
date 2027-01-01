@@ -1494,12 +1494,29 @@ def chopping_board(p):   # three staves, a neck and a round grip with a hole: it
         o = mix(o, 0x8E5D34, .45 * ss(np.sin((y + w) * 520 + i * 2), .1, .95)); s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return mix(o, 0x6E4527, .6 * (1 - ss(s_, .0004, .0030)) * (x > -.17))
     c.P(d, col, (-.342, .172, -.107, .107, -.001, .021))
 @prop('kitchen', 'Kitchen_knife', .0011)
-def kitchen_knife(p):   # on its side
-    c = p.part('Knife', 700); steel = lambda x, y, z: mix(lumpy(0xC6CAD2, 0x9BA1AD, .5, 60)(x, y, z), 0xEEF1F4, .8 * ss(-.0125 - y, 0, .003))
-    c.flat([(-.006, .019), (.088, .018), (.133, .009), (.156, -.010), (.119, -.018), (-.006, -.019)], .0045, steel, (0, 0, .0040), .0016)
-    c.box((-.012, .002, .0002), (.016, .031, .0126), lumpy(0x9A939C, 0x6E6872, .5, 90), .0035)
-    c.flat([(-.018, .013), (-.070, .011), (-.116, .015), (-.125, .007), (-.121, -.008), (-.108, -.011), (-.070, -.006), (-.018, -.010)], .0100, grain(0x67402A, 0x43281A, 0, 160, .6), (0, 0, .0014), .0024)
-    for x in (-.040, -.072, -.104): c.ball((x, .002, .0130), (.0036, .0036, .0014), 0xD0A766, .0006)
+def kitchen_knife(p):   # on its side: a cook's knife, the board's own honey wood and hand-pressed steel (Christian, 2027-01-01)
+    c = p.part('Knife', 3200, vox=.0008); ZM = .0064
+    belly = lambda x: -.0202 + .0240 * np.clip((x - .070) / .088, 0, 1) ** 2.3   # the edge, straight by the heel and up to the point
+    spine = lambda x: .0192 - .0004 * np.sin(x * 40) - .0150 * np.clip((x - .085) / .073, 0, 1) ** 1.9
+    def blade(x, y, z):
+        up = np.clip((y - belly(x)) / .030, 0, 1); thick = .0009 + .0018 * up ** .8   # from a thin edge up to the spine
+        flat = smax(belly(x) - y, y - spine(x), .0012); return smax(smax(flat, np.abs(z - ZM) - thick - .0001 * noise(x, y, z, 110), .0012), np.maximum(-.010 - x, x - .1575), .0012)
+    def steel(x, y, z):
+        up = y - belly(x); o = lumpy(0xC4CDDA, 0xA3AEC0, .45, 45)(x, y, z); o = mix(o, 0xD3DAE4, .12 * ss(np.sin((x + .2 * y) * 900 + 2 * noise(x, y, z, 60)), .2, .95))
+        o = mix(o, 0xFAFCFF, .95 * (1 - ss(up, .0042, .0062))); o = mix(o, 0x7D8593, .5 * np.exp(-((up - .0066) / .0009) ** 2)); return mix(o, 0xE2E5EA, .6 * ss(y - spine(x), -.0030, -.0008))
+    c.P(blade, steel, (-.012, .160, -.023, .022, .001, .012))
+    brass = lumpy(0xC99A55, 0x8E6632, .5, 110)
+    c.P(lambda x, y, z: rbox(x, y, z, (-.0120, .0005, ZM), (.0070, .0140, .0064), .0042) - .0003 * noise(x, y, z, 120), brass, (-.021, -.003, -.016, .017, -.001, .014))
+    def haft(x, y, z):   # swelling in the palm, a beak at the butt
+        t = np.clip((-.018 - x) / .108, 0, 1); mid = .0010 - .0030 * np.sin(t * pi) + .0015 * t ** 4; tall = .0118 + .0016 * np.sin(t * pi) + .0026 * t ** 5; wide = .0060 + .0006 * np.sin(t * pi)
+        e = ((np.abs(y - mid) / tall) ** 2.6 + (np.abs(z - ZM) / wide) ** 2.6) ** (1 / 2.6) - 1
+        return smax(smax(e * .0060, -.126 - x, .006), x + .0165, .002) - .0003 * noise(x, y, z, 90)
+    def wood(x, y, z):
+        w = .0016 * np.sin(x * 60) + .0008 * np.sin(x * 140 + 1); o = lumpy(0xC58F56, 0xA87440, .4, 60)(x, y, z)
+        return mix(o, 0x7E4E2A, .60 * ss(np.sin((y + z * .6 + w) * 1500), .1, .95))
+    c.P(haft, wood, (-.130, -.014, -.018, .018, -.002, .016))
+    for x in (-.040, -.070, -.100):
+        for z, s_ in ((ZM + .0062, 1), (ZM - .0062, -1)): c.ball((x, -.0005, z), (.0034, .0034, .0013), brass, .0005)
 
 
 # ================================================================ the grain shaken out on the cutting board (cut_board.gd; Christian, 2027-01-01), its origin under its middle

@@ -18,6 +18,8 @@ const ARM := 1.0         ## how large the arms are drawn,
 const SHOULDER := Vector3(0.50, -0.52, 0.0)   ## and where they come from: the corners of the view, clear of the food
 const LIT := 1 | Fire.SNOW_LAYER   ## what lies on the board shows by the arms' own light too: a dark kitchen hides the cut
 const SACK := 0.6        ## how large a sack is drawn: its own size hides the board
+const SLANT := 0.68        ## rad: and how far aslant the handle lies in its palm
+const TURN := 0.42         ## rad: how far its wrist is turned on the handle, as modelled (build_knife_arm.py)
 const GLOW := 0.9
 const AWAY := Vector3(-0.06, 0.10, 0.44)   ## under the view: where food comes up from
 ## What each looks like cut: its half length in pixels, how it is laid (rad about z, about x, size), where its body starts and ends along x once laid,
@@ -35,6 +37,7 @@ const FOOD := {
 var prep: PrepGame
 var px := 0.0015               ## metres a pixel of `PrepGame.chop`, for what lies there now
 var pieces: Array = []         ## left to right: {part, node, lo, hi, tall, dots, mid, from, to, t}; `from`/`to`/`now` = {x, y, a}: its middle and how far it has toppled
+var _cut := {}                 ## the cut a worker is making: {i: the piece, out: its halves, task}
 var _kind := ""
 var _food: Node3D              ## what is being cut, its left end at home
 var _done: Array = []          ## what is cut already, at the back of the board: [node, its slot, how far it has got there]
@@ -82,15 +85,28 @@ func setup(p: PrepGame, knife: Node3D, board: Node3D) -> void:
 			m.layers = LIT
 	for m: MeshInstance3D in _meshes(knife):
 		m.layers = LIT
-	_arms = WorldArms.new(prep.cook._hands(), global_transform * Vector3(-0.50, 1.20, -0.25))
+	_arms = WorldArms.new(prep.cook._hands(), global_transform * Vector3(-0.55, 1.15, 0.15))
 	_arms.size = ARM
 	_arms.shoulder = SHOULDER
 	_arms.glow.light_energy = 0.0
 	add_child(_arms)
 	_left = _arms.arm("flat", true)
-	_right = _arms.arm("grip", false, 0.011)
+	_right = _arms.arm("knife", false)
+	if _right:
+		_right.set_meta("cup", Vector3(0.042 * sin(TURN), -0.0215, 0.040 - 0.042 * cos(TURN)))
 	_tip_hand = _arms.arm("flat", false)
 	_lift_hand = _arms.arm("clamp", true)
+	# the light falls on the counter and all round it, and the hands, the knife, the food and the board throw their shadows in it
+	var l := _arms.glow
+	l.light_cull_mask = 0xFFFFF
+	l.shadow_enabled = Quality.pick("q_shadow") > 0
+	l.shadow_caster_mask = Fire.SNOW_LAYER
+	l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	l.shadow_opacity = 0.8
+	l.shadow_bias = 0.02
+	l.shadow_normal_bias = 0.6
+	for m: MeshInstance3D in _meshes(_arms):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 static func _meshes(n: Node) -> Array:
@@ -167,18 +183,19 @@ func lay(kind: String, cuts: Array) -> void:
 
 ## One piece of it, standing where it grew.
 func _piece(part: Dictionary) -> Dictionary:
-	var node := MeshInstance3D.new()
-	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	node.mesh = MeshCut.mesh(part, _food.get_meta("skin"), _food.get_meta("flesh"))
-	var o := _overlay()
-	o.set_shader_parameter("middle", _high * 0.5)
-	node.material_overlay = o
-	node.layers = LIT
-	_food.add_child(node)
-	var seen := {}   # its outline from the front, 2 mm fine
-	for i in part.idx:
-		var at: Vector3 = part.v[i]
-		seen[Vector2i(roundi(at.x * 500.0), roundi(at.y * 500.0))] = true
+	return _stand(_make(part, _food.get_meta("skin"), _food.get_meta("flesh")))
+
+
+## Its mesh and its outline from the front, 2 mm fine. No node is touched: this runs on a worker while the knife comes down.
+static func _make(part: Dictionary, skin: Material, flesh: Material) -> Dictionary:
+	var v: PackedVector3Array = part.v
+	var had := PackedByteArray()
+	had.resize(v.size())
+	var seen := {}
+	for i: int in part.idx:
+		if had[i] == 0:
+			had[i] = 1
+			seen[Vector2i(roundi(v[i].x * 500.0), roundi(v[i].y * 500.0))] = true
 	var dots := PackedVector2Array()
 	var lo := Vector2(INF, INF)
 	var hi := -lo
@@ -187,32 +204,50 @@ func _piece(part: Dictionary) -> Dictionary:
 		dots.append(at)
 		lo = lo.min(at)
 		hi = hi.max(at)
-	var mid := (lo + hi) * 0.5
-	var stand := {"x": mid.x, "y": mid.y, "a": 0.0}
-	return {"part": part, "node": node, "lo": lo.x, "hi": hi.x, "tall": hi.y - lo.y, "dots": dots, "mid": mid, "from": stand, "to": stand, "now": stand, "t": 9.0}
+	return {"part": part, "mesh": MeshCut.mesh(part, skin, flesh), "lo": lo.x, "hi": hi.x, "tall": hi.y - lo.y, "dots": dots, "mid": (lo + hi) * 0.5}
 
 
-## Cuts it at `x` pixels from its middle. The two halves lie as one until the knife is through (`fall`).
+func _stand(p: Dictionary) -> Dictionary:
+	var node := MeshInstance3D.new()
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	node.mesh = p.mesh
+	node.layers = LIT
+	var o := _overlay()
+	o.set_shader_parameter("middle", _high * 0.5)
+	node.material_overlay = o
+	_food.add_child(node)
+	var stand := {"x": p.mid.x, "y": p.mid.y, "a": 0.0}
+	p.merge({"node": node, "from": stand, "to": stand, "now": stand, "t": 9.0})
+	return p
+
+
+## Cuts it at `x` pixels from its middle, on a worker thread: it takes up to 25 ms, and the knife is not through for 160 (`fall` needs it then).
 func slice(x: float) -> void:
 	var at := x * px
 	for i in pieces.size():
-		var p: Dictionary = pieces[i]
-		if at <= p.lo or at >= p.hi:
-			continue
-		var out := []
-		for half in MeshCut.split(p.part, at):
-			var q := _piece(half)
-			var off: float = p.now.x - p.mid.x
-			q.now = {"x": q.mid.x + off, "y": q.mid.y, "a": 0.0}
-			q.from = q.now
-			q.to = q.now
-			out.append(q)
-		p.node.queue_free()
-		pieces.remove_at(i)
-		pieces.insert(i, out[1])
-		pieces.insert(i, out[0])
-		break
-	_pose()
+		if at > pieces[i].lo and at < pieces[i].hi:
+			var part: Dictionary = pieces[i].part
+			var skin: Material = _food.get_meta("skin")
+			var flesh: Material = _food.get_meta("flesh")
+			var out := []
+			_cut = {"i": i, "out": out, "task": WorkerThreadPool.add_task(func(): out.append_array(MeshCut.split(part, at).map(func(h): return _make(h, skin, flesh))), true)}
+			return
+
+
+## The two halves take the place of the one.
+func _part_ways() -> void:
+	if _cut.is_empty():
+		return
+	WorkerThreadPool.wait_for_task_completion(_cut.task)
+	var p: Dictionary = pieces.pop_at(_cut.i)
+	for k in 2:
+		var q := _stand(_cut.out[k])
+		q.now = {"x": q.mid.x + p.now.x - p.mid.x, "y": q.mid.y, "a": 0.0}
+		q.from = q.now
+		q.to = q.now
+		pieces.insert(_cut.i + k, q)
+	p.node.queue_free()
+	_cut = {}
 
 
 ## How far what is at `x` pixels has moved along since it was whole, in pixels.
@@ -239,6 +274,7 @@ func _posed(p: Dictionary, pose: Dictionary) -> PackedVector2Array:
 
 ## The knife is through: what has no more cuts to come, and nothing to its right that has, falls over onto the next slice.
 func fall() -> void:
+	_part_ways()
 	var left := _marks.duplicate()
 	var run := pieces.size()
 	for c in prep.chop.get("cuts", []):
@@ -254,7 +290,7 @@ func fall() -> void:
 	for i in pieces.size():
 		var p: Dictionary = pieces[i]
 		var to: Dictionary = plan[i]
-		if absf(to.x - p.to.x) + absf(to.a - p.to.a) > 0.0005:
+		if absf(to.x - p.to.x) + absf(to.a - p.to.a) + absf(to.w - p.to.get("w", 0.0)) > 0.0005:
 			p.from = p.now
 			p.to = to
 			p.t = -0.05 * (pieces.size() - 1 - i) if to.a > 0.0 else 0.0   # the last one first
@@ -274,6 +310,7 @@ func _lay_out(run: int, lean: float) -> Array:
 		var over := 0.0
 		if i >= run and p.tall > (p.hi - p.lo) * 1.15:
 			over = PI / 2.0 if i == pieces.size() - 1 and lean == LEAN else lean
+		var turn := lean * 0.85 if i >= run and i > 0 and over == 0.0 else 0.0   # a chunk too long to tip swings its cut face round to you
 		var pts := _posed(p, {"x": 0.0, "y": 0.0, "a": over})
 		var low := INF
 		for d in pts:
@@ -288,6 +325,16 @@ func _lay_out(run: int, lean: float) -> Array:
 			reach[h] = maxf(reach.get(h, -INF), d.x)
 			west = minf(west, d.x)
 			east = maxf(east, d.x)
+		if turn > 0.0:
+			var w: float = (p.hi - p.lo) * 0.5
+			var d: float = p.mesh.get_aabb().size.z * 0.5
+			var half: float = w * cos(turn) + d * sin(turn)
+			var beside: float = minf(w / cos(turn), d / sin(turn))   # next to another turned as far
+			west = -half if out[i - 1].w == 0.0 else -beside
+			east = half if i == pieces.size() - 1 else beside
+			for h in near:
+				near[h] = west
+				reach[h] = east
 		var x: float = p.mid.x
 		if i > 0:
 			x = -INF
@@ -301,14 +348,14 @@ func _lay_out(run: int, lean: float) -> Array:
 		for h in reach:
 			edge[h] = reach[h] + x
 		far = east + x
-		out.append({"x": x, "y": -low, "a": over, "end": far})
+		out.append({"x": x, "y": -low, "a": over, "w": turn, "end": far})
 	return out
 
 
 ## Puts every piece where it is now.
 func _pose() -> void:
 	for p in pieces:
-		p.node.transform = Transform3D(Basis(Vector3.BACK, -p.now.a), Vector3(p.now.x, p.now.y, 0)) * Transform3D(Basis(), -Vector3(p.mid.x, p.mid.y, 0))
+		p.node.transform = Transform3D(Basis(Vector3.UP, p.now.get("w", 0.0)) * Basis(Vector3.BACK, -p.now.a), Vector3(p.now.x, p.now.y, 0)) * Transform3D(Basis(), -Vector3(p.mid.x, p.mid.y, 0))
 
 
 func _step_pieces(dt: float) -> void:
@@ -326,7 +373,7 @@ func _step_pieces(dt: float) -> void:
 		var w: float = (p.hi - p.lo) * 0.5
 		var h: float = p.tall * 0.5
 		var box := func(v: float) -> float: return h * absf(cos(v)) + w * absf(sin(v))   # its middle's height standing on a corner
-		p.now = {"x": lerpf(p.from.x, p.to.x, slide), "y": box.call(a) + lerpf(p.from.y - box.call(p.from.a), p.to.y - box.call(p.to.a), k), "a": a}
+		p.now = {"x": lerpf(p.from.x, p.to.x, slide), "y": box.call(a) + lerpf(p.from.y - box.call(p.from.a), p.to.y - box.call(p.to.a), k), "a": a, "w": lerpf(p.from.get("w", 0.0), p.to.get("w", 0.0), slide)}
 		if p.t > 0.9:
 			p.now = {"x": p.to.x, "y": p.to.y, "a": p.to.a}
 			p.t = 9.0
@@ -387,6 +434,8 @@ func _process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if not _cut.is_empty():
+		WorkerThreadPool.wait_for_task_completion(_cut.task)
 	var board := get_parent()
 	if board:
 		board.transform = _home
@@ -527,15 +576,16 @@ func _step_knife(C: Dictionary, live: bool) -> void:
 		return
 	var g := _knife.global_transform.orthonormalized()
 	var wait := 1.0 - _ease(clampf(_have / 0.4, 0.0, 1.0))
-	var grip := g * Vector3(-0.045, 0.0075, 0.0) + global_basis.orthonormalized() * Vector3(0.05, -0.02, 0.30) * wait
-	_fist(_right, grip, -g.basis.x, (g.basis.y * 0.88 - g.basis.z * 0.48).normalized(), 1.0)
+	var grip := g * Vector3(-0.078, 0.0064, -0.001) + global_basis.orthonormalized() * Vector3(0.05, -0.02, 0.30) * wait
+	# the palm faces in, so seen from above hand, wrist and arm are one straight line with the knife and the wrist only bends down to it (Christian, 2027-01-01)
+	_fist(grip, -g.basis.x, g.basis.y)
 
 
-## A fist round a handle whose butt points along `butt`, the back of the hand toward `back`, the wrist bent `bend` rad toward the butt.
-func _fist(arm: Node3D, at: Vector3, butt: Vector3, back: Vector3, bend: float) -> void:
-	var b := Basis(back, bend) * Basis(butt, back, butt.cross(back)) * Basis.from_scale(Vector3.ONE * ARM)
-	arm.global_transform = Transform3D(b, at - b * (arm.get_meta("cup") as Vector3))
-	_arms.straight(arm)
+## Your right hand closed round the handle whose butt points along `butt`, the back of the hand toward `back`.
+func _fist(at: Vector3, butt: Vector3, back: Vector3) -> void:
+	var b := Basis(back, TURN + SLANT) * Basis(butt, back, butt.cross(back)) * Basis.from_scale(Vector3.ONE * ARM)
+	_right.global_transform = Transform3D(b, at - b * (_right.get_meta("cup") as Vector3))
+	_arms.straight(_right, at + b.z.normalized() * 0.9)   # the sleeve straight on out of the hand: the wrist never bends (Christian, 2027-01-01)
 
 
 ## Your left mitten: it brings the food, holds its end flat under the palm, clear of the knife, and sweeps the slices to the back.
@@ -559,7 +609,7 @@ func _step_left(dt: float, slide: float, swept: float, C: Dictionary) -> void:
 	if not C.is_empty() and _have > 0.9:
 		near = smoothstep(0.085, 0.045, C.x * px - _west)   # the knife is coming: the fingers draw back along it
 	_dodge = lerpf(_dodge, near, 1.0 - exp(-dt * 14.0))
-	var hold := Vector3(_west - 0.006 - _dodge * 0.022, minf(_high * 0.86, 0.066), 0.012)
+	var hold := Vector3(_west - 0.006 - _dodge * 0.022, _high * 0.92, 0.012)
 	var sweep := Vector3(_west + 0.06, _high * 0.7 + 0.012, 0.03)
 	var at := _food.position + hold.lerp(sweep, _ease(clampf(swept * 3.0, 0.0, 1.0))) * _food.scale.x + out
 	_arms.reach(_left, w * at, b.x, Vector3.ZERO, b.y)

@@ -52,9 +52,9 @@ func reach(a: Node3D, at: Vector3, across: Vector3, side := Vector3.ZERO, back =
 	straight(a)
 
 
-## From the wrist on, one straight line to the shoulder, however the hand is held.
-func straight(a: Node3D) -> void:
-	var sh := _shoulder(a)
+## From the wrist on, one straight line to the shoulder (or to `to`), however the hand is held.
+func straight(a: Node3D, to = null) -> void:
+	var sh: Vector3 = to if to != null else _shoulder(a)
 	(a.get_meta("joints") as FpArm).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
 	a.visible = true
 
