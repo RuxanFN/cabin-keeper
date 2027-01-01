@@ -150,7 +150,7 @@ func _run() -> String:
 	await _frames(3)
 	if _p.water_mat == null or _p.ice_mat == null or _p.lamp == null or _p.flames == null or _p.rack_rod.is_empty():
 		return "the pond is missing its water, ice, dock lantern, brazier or rod rack"
-	var dock := Vector3(Pond.DOCK_X, 0.1, Pond.DOCK1 + 0.4)
+	var dock := Vector3(Pond.DOCK_X, 0.2, Pond.DOCK1 + 0.4)
 	var iced := await _ice(dock)
 	if iced != "":
 		return iced
@@ -325,6 +325,8 @@ func _on_ice() -> String:
 	await get_tree().physics_frame
 	if _hit(Vector3(1.6, 0.6, -9.6), Vector3(1.6, -0.2, -9.6)).distance_to(Vector3(1.6, 0.02, -9.6)) > 0.03:
 		return "the pond's ice does not carry the keeper at its real height"
+	if absf(_hit(Vector3(Pond.DOCK_X, 1.0, -7.3), Vector3(Pond.DOCK_X, -0.2, -7.3)).y - 0.19) > 0.03:
+		return "the dock's planks do not carry the keeper"
 	if _hit(Vector3(2.4, 0.6, -9.6), Vector3(0.4, 0.6, -9.6)) != Vector3.INF:
 		return "something invisible stands on the pond's ice"
 	if _hit(Vector3(0.4, 0.6, Pond.HOLE.y), Vector3(Pond.HOLE.x, 0.6, Pond.HOLE.y)) == Vector3.INF:

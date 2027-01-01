@@ -60,7 +60,7 @@ func step(dt: float, on: bool) -> void:
 
 ## The bar: green is good, red is about to snap. Under it a word only while there is something to do.
 class Hint extends CanvasLayer:
-	const W := 46
+	const W := 60
 	const GOOD := Color("#91AE78")
 	const LOOSE := Color("#EFE0C4")
 	const TIGHT := Color("#D8644A")
@@ -81,15 +81,15 @@ class Hint extends CanvasLayer:
 			_c.queue_redraw()
 
 	func word() -> String:
-		if f.tension > f.band().y or f.run > 0.0 and f.reeling():
-			return "Let it run!"
 		if f.lead() > Fishing.NEAR_IT * 1.8:
 			return "Follow the fish"
+		if f.tension > f.band().y or f.run > 0.0 and f.reeling():
+			return "Let it run!"
 		return "" if f.reeling() or f.run > 0.0 else "Hold to reel"
 
 	func _draw_it() -> void:
 		var p := PixelUi.px()
-		var at := Vector2(roundf(_c.size.x / 2.0 / p), roundf(_c.size.y / p * 0.7))
+		var at := Vector2(roundf(_c.size.x / 2.0 / p), roundf(_c.size.y / p * 0.2))   # over the water, clear of your hands
 		var b := f.band()
 		var tight := f.tension > b.y
 		var shake := roundf(sin(Time.get_ticks_msec() * 0.05)) if tight else 0.0

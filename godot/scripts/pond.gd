@@ -576,6 +576,7 @@ func sell_all(in_person: bool) -> int:
 
 func _colliders() -> void:
 	_ice_floor()
+	_box(DOCK_X - 0.5, DOCK_X + 0.5, DOCK0 - 1.8, DOCK0, 0.19)   # the dock's planks: a step up from the snow or the ice
 	_box(DOCK_X + 0.8, DOCK_X + 1.1, DOCK0 + 0.05, DOCK0 + 0.65)   # the rack
 	_box(BRAZIER_AT.x - 0.3, BRAZIER_AT.x + 0.3, BRAZIER_AT.y - 0.3, BRAZIER_AT.y + 0.3)
 	_box(BRAZIER_AT.x - 1.6, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.75)   # the seat and the creel
@@ -618,14 +619,14 @@ func _mind_hole() -> void:
 		hole_stop.disabled = p != null and Vector2(at.x, at.z).distance_to(HOLE) < HOLE_R + 0.5 and at.z < DOCK1
 
 
-func _box(x0: float, x1: float, z0: float, z1: float) -> void:
+func _box(x0: float, x1: float, z0: float, z1: float, tall := 2.0) -> void:
 	var b := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var s := BoxShape3D.new()
-	s.size = Vector3(x1 - x0, 2.0, z1 - z0)
+	s.size = Vector3(x1 - x0, tall, z1 - z0)
 	cs.shape = s
 	b.add_child(cs)
-	b.position = Vector3((x0 + x1) / 2.0, 1.0, (z0 + z1) / 2.0)
+	b.position = Vector3((x0 + x1) / 2.0, tall / 2.0, (z0 + z1) / 2.0)
 	add_child(b)
 
 
@@ -680,7 +681,7 @@ func _process(dt: float) -> void:
 		_fish_ang[i] += dt * (0.18 + i * 0.11 + 0.10 * sin(_t * 0.4 + i * 2.0)) * (4.0 if reeled else 1.0)
 		var a := _fish_ang[i]
 		var rr := 0.28 + i * 0.2
-		fish.append(Vector4(HOLE.x + cos(a) * rr, HOLE.y + sin(a) * rr, a + PI / 2.0, 0.0 if reeled or not wet_now else 1.0))
+		fish.append(Vector4(HOLE.x + cos(a) * rr, HOLE.y + sin(a) * rr, a + PI / 2.0, 0.0 if fi != null and fi.phase == "reel" or not wet_now else 1.0))   # the others keep clear of a fight
 	water_mat.set_shader_parameter("uFish", fish)
 	for c in get_children():
 		if c.has_meta("float"):

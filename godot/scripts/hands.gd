@@ -588,7 +588,7 @@ func _process(dt: float) -> void:
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
 	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
-	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0
+	var at_work: bool = not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0 or rod_pose.get("low", false)
 	if line.visible and rod_pose.is_empty():   # a catch on the line: the rod stays where it is while you look round at it, and comes along past that or as you walk
 		_hold = lerpf(_hold, clampf(-pitch, -CATCH_UP, CATCH_DOWN), 1.0 - exp(-dt * 25.0))
 		_turn = clampf(_turn - dyaw, -CATCH_TURN, CATCH_TURN)

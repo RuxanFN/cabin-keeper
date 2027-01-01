@@ -387,7 +387,7 @@ func _watch(dt: float) -> void:
 	var d := pond.to_global(_middle()) - (p.cam as Camera3D).global_position
 	var k := 1.0 - exp(-dt * 2.5)
 	p.rotation.y += wrapf(atan2(-d.x, -d.z) - p.global_rotation.y, -PI, PI) * k
-	p.cam.rotation.x = lerpf(p.cam.rotation.x, atan2(d.y, Vector2(d.x, d.z).length()) + 0.2, k)
+	p.cam.rotation.x = lerpf(p.cam.rotation.x, atan2(d.y, Vector2(d.x, d.z).length()) - 0.02, k)
 
 
 ## 1.0 reelFish(): the fish darts to a target and now and then bolts; the tension follows how far the rod is to the side
@@ -587,7 +587,7 @@ func _pose_rod() -> void:
 		_posing = false
 		return
 	_posing = true
-	var p := {"rx": HELD + sin(_t * 1.3) * 0.02, "rz": 0.04, "rate": 6.0, "crank": true}   # both hands on it from the cast on
+	var p := {"rx": HELD + sin(_t * 1.3) * 0.02, "rz": 0.04, "rate": 6.0, "low": true}   # low in the picture, so you see the water over your hands
 	match phase:
 		"cast":
 			p.merge(cast_pose(t), true)
@@ -620,7 +620,7 @@ func _pose_rod() -> void:
 static func cast_pose(s: float) -> Dictionary:
 	var held := Vector4(HELD, 0.0, 0.0, 0.0)   # rx, and where the hand goes
 	var back := Vector4(0.85, 0.02, 0.08, 0.05)
-	var out := Vector4(-0.82, -0.02, 0.0, -0.13)
+	var out := Vector4(-0.6, -0.02, -0.02, -0.13)
 	var v: Vector4
 	if s < 0.46:   # the left hand is on the reel first
 		v = held.lerp(back, smoothstep(0.16, 0.46, s))
@@ -630,7 +630,7 @@ static func cast_pose(s: float) -> Dictionary:
 		v = back.lerp(out, pow((s - THROW) / (0.7 - THROW), 1.6))
 	else:
 		v = out.lerp(held, smoothstep(0.8, 1.35, s))
-	return {"rx": v.x, "at": Vector3(v.y, v.z, v.w), "rz": 0.04 - 0.1 * smoothstep(0.16, 0.46, s) * (1.0 - smoothstep(THROW, 0.7, s)), "rate": 30.0}   # the line runs off a still spool: both hands stay where they are
+	return {"rx": v.x, "at": Vector3(v.y, v.z, v.w), "rz": 0.04 - 0.1 * smoothstep(0.16, 0.46, s) * (1.0 - smoothstep(THROW, 0.7, s)), "rate": 30.0, "crank": true}   # the line runs off a still spool: both hands stay where they are
 
 
 func _draw_line(end: Vector3) -> void:

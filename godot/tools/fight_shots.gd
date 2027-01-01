@@ -1,10 +1,11 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --fight-shots <existing dir>` saves strips of a cast and a whole fight from the keeper's eyes, walks
+## Dev helper: `godot --path godot -- --inn --rank 7 --fight-shots <existing dir>` saves strips of a cast and a whole fight from the keeper's eyes, walks
 ## over Ada's ice (it prints where each walk ended) and the bonfire and the brazier by day and by night. Added by mountain_inn.gd;
 ## tools/village_play.gd uses `strips` for the same on the lake.
 
 var dir := ""
 var _sheet: Array[Image] = []
+var _full: Array[Image] = []
 
 
 func _ready() -> void:
@@ -145,6 +146,7 @@ func _frame() -> void:
 	await RenderingServer.frame_post_draw
 	var i := get_viewport().get_texture().get_image()
 	i.convert(Image.FORMAT_RGBA8)
+	_full.append(i.duplicate())
 	i.resize(640, 360, Image.INTERPOLATE_LANCZOS)
 	_sheet.append(i)
 
@@ -154,4 +156,7 @@ func _save(n: String) -> void:
 	for i in _sheet.size():
 		out.blit_rect(_sheet[i], Rect2i(0, 0, 640, 360), Vector2i(i % 4 * 640, i / 4 * 360))
 	out.save_png(dir.path_join(n + ".png"))
+	for i in _full.size():
+		_full[i].save_jpg(dir.path_join("%s_%02d.jpg" % [n, i]), 0.9)
+	_full.clear()
 	_sheet.clear()

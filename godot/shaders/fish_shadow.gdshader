@@ -19,7 +19,7 @@ void fragment() {
 	float a = max(body, max(tail, fins * 0.8));
 	float back = body * (1.0 - smoothstep(0.0, wide, abs(q.y)));
 	vec3 dark = vec3(0.004, 0.012, 0.018);
-	vec3 pale = mix(vec3(0.10, 0.17, 0.18), vec3(0.75, 0.42, 0.08), gold);
+	vec3 pale = mix(vec3(0.16, 0.26, 0.27), vec3(0.75, 0.42, 0.08), gold);
 	ALBEDO = mix(pale * (0.45 + 0.55 * near), dark, back * 0.85);   // its flanks catch the light, its back is dark
-	ALPHA = a * mix(0.55, 0.9, near);
+	ALPHA = a * mix(0.7, 0.95, near);
 }
