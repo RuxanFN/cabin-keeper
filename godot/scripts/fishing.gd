@@ -255,7 +255,7 @@ func _use_bait() -> void:
 func reeling() -> bool:
 	if force_reel >= 0:
 		return force_reel == 1
-	return autopilot or Input.is_action_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	return autopilot or Keys.hold_or_tap("tap_reel", Input.is_action_pressed("interact") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 
 
 ## While the line is out E strikes and winds (so the player's own E handler never sees it); in the reel the mouse moves

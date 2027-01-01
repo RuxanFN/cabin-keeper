@@ -775,6 +775,7 @@ func next_night() -> void:
 	morning.close()
 	var h0 := NightClock.sky_hour()   # the dawn the ledger was shown over
 	GameState.g.night += 1
+	ToolSpots.tidy()
 	GameState.save_game()
 	start_night(true)
 	_day_lapse = {"t": 0.0, "h0": h0 - 24.0 if h0 >= 24.0 else h0}

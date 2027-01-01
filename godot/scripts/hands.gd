@@ -576,7 +576,7 @@ func _process(dt: float) -> void:
 	_last_yaw = yaw
 	_sway.x = lerpf(_sway.x, clampf(dyaw * 6.0, -0.08, 0.08), 1.0 - pow(0.001, dt))
 	var p := get_parent()
-	var bob_amt := float(GameState.settings.get("bob", 1.0))
+	var bob_amt := GameState.sway()
 	var bob: float = p.bob if "bob" in p else 0.0
 	var crouch: float = p.crouch if "crouch" in p else 0.0
 	_hand.position = Vector3(

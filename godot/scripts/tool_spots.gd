@@ -35,6 +35,15 @@ func _ready() -> void:
 		"You take the snow shovel. Look down at the snow and hold E or left click to dig.", "You lean the shovel back against the wall.")
 
 
+## A new morning: whatever you left in your hands or in the car's bed is back where it lives, the axe in its block, the shovel
+## by the door and the rod on its rack (or back at the bait shop, if it was lent).
+static func tidy() -> void:
+	for t in CarTrunk.TOOLS:
+		GameState.g[CarTrunk.TOOLS[t]] = false
+		CarTrunk.items().erase(t)
+	GameState.g["rodLoan"] = false
+
+
 func _process(_dt: float) -> void:
 	_axe.visible = not GameState.g.get("hasAxe", false) and not CarTrunk.away("axe")       # the one in your hands (or the car's trunk) is the one that left the block
 	_shovel.visible = not GameState.g.get("hasShovel", false) and not CarTrunk.away("shovel")

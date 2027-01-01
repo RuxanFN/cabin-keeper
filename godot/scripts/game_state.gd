@@ -1,5 +1,5 @@
 extends Node
-## Autoload: the run (`g`, saved) and the night (`n`, never saved), as 1.0's `G` and `N` ("Game state" in
+## Autoload: the run (`g`, saved) and the night (`n`, saved as night_save.gd has it), as 1.0's `G` and `N` ("Game state" in
 ## cabin-keeper.html). Also the settings, the key bindings, travel between scenes and whether a menu has the mouse.
 
 ## One entry per save format change: MIGRATIONS[i] takes a version i+1 `g` to version i+2, in place.
@@ -19,10 +19,12 @@ var MIGRATIONS: Array[Callable] = [
 	func(s: Dictionary): s.rank = Rank.of(Rank.fed(s)),   # 5: the cabin came to have a name and a yard to earn; whoever has fed guests has theirs
 ]
 
-const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
+const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "calm": false, "tap_run": false, "tap_pour": false, "tap_reel": false, "snow": 1.0, "hudOff": false, "gfx": 2,
 	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "full": false, "res": Vector2i.ZERO, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true, "car_keys": false,   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, fullscreen and the resolution (Quality.window; zero until one is picked), gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom)
 	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_up": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
-const SLOTS := 3
+const SLOTS := 3          ## runs, each saving itself as you play
+const KEPT := 6           ## saves you make yourself (pause menu, Save game), which nothing else writes over
+const AUTOSAVE := 120.0   ## s of play between autosaves
 const CHEATS := "res://scripts/cheats.gd"
 const TITLE_SCENE := "res://scenes/title.tscn"
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
@@ -37,6 +39,7 @@ var settings_path := dir + "settings.cfg"
 
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
+var night := {}      ## the night in the save (night_save.gd), put back by begin_night()
 var settings := {}
 var _busy_ahead := false
 var ahead := false     ## the road and the town are built, for the menu's drone or the game (load_ahead)
@@ -65,7 +68,10 @@ func _ready() -> void:
 	PixelUi.cursors()
 	if not load_game():
 		g = fresh_game()
-	n = fresh_night()
+	if "--inn" in OS.get_cmdline_user_args():   # straight into the cabin; the title starts its own (title.gd _go)
+		begin_night()
+	else:
+		n = fresh_night()
 
 
 func _process(dt: float) -> void:
@@ -73,6 +79,24 @@ func _process(dt: float) -> void:
 	var cs := get_tree().current_scene
 	if cs and cs.scene_file_path != TITLE_SCENE and not get_tree().paused and not g.is_empty():
 		g.playtime = float(g.get("playtime", 0.0)) + dt   # shown in the title's Saves
+		_auto_t += dt
+		if _auto_t > AUTOSAVE and not _check and not ui_open and not NightSave.blocked(get_tree()):
+			if save_game(false):
+				get_tree().call_group("hud", "saved")
+
+
+## The window's own close button saves too.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not Boot.is_curtain():
+		var cs := get_tree().current_scene
+		if cs and cs.scene_file_path != TITLE_SCENE and get_tree().get_first_node_in_group("night_flow"):
+			save_game(false)
+
+
+## Tonight, as the save left it, or from its start.
+func begin_night() -> void:
+	n = fresh_night()
+	n.merge(NightSave.back(night), true)
 
 
 ## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).
@@ -119,6 +143,11 @@ func has_up(id: String) -> bool:
 	return bool(g.get("up", {}).get(id, 0))
 
 
+## How much the picture may sway, dip, shake and widen with speed: the head bob setting, 0 with "Steady camera" on.
+func sway() -> float:
+	return 0.0 if settings.get("calm", false) else float(settings.get("bob", 1.0))
+
+
 func tut_active() -> bool:
 	return not g.tutDone and (g.night == 1 or g.tutReplay)
 
@@ -138,12 +167,14 @@ func save_game(picture := true) -> bool:
 	if Array(OS.get_cmdline_user_args()).any(func(x: String): return x.begins_with("--bake")):   # a bake runs on the real save (what stands in the world is what it bakes) but never writes it
 		return true
 	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
+	_auto_t = 0.0
+	night = NightSave.take(get_tree(), night)
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_error("Could not save: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	f.store_string(JSON.stringify({"version": save_version(), "g": g}, "\t"))
+	f.store_string(JSON.stringify({"version": save_version(), "g": g, "night": night, "slot": int(settings.slot)}, "\t"))
 	var err := f.get_error()
 	f.close()
 	if err == OK:
@@ -156,6 +187,7 @@ func save_game(picture := true) -> bool:
 
 
 var _thumb_at := -1e9
+var _auto_t := 0.0
 
 ## A small picture of where you are, beside the save (slot.png), for the title's Saves list. At most every 20 s.
 func _save_thumb() -> void:
@@ -189,13 +221,47 @@ static func thumb_path(path: String) -> String:
 	return path.get_basename() + ".png"
 
 
-## A slot's run without loading it: {} when empty or unreadable.
-func peek(i: int) -> Dictionary:
-	var p := slot_path(i)
+func kept_path(i: int) -> String:
+	return dir + "kept-%d.json" % i
+
+
+## A save file without loading it ({g, night, slot}): {} when empty or unreadable.
+func peek(p: String) -> Dictionary:
 	if not FileAccess.file_exists(p):
 		return {}
 	var data = JSON.parse_string(FileAccess.get_file_as_string(p))
-	return data.g if data is Dictionary and data.get("g") is Dictionary and data.g.get("night") else {}
+	return data if data is Dictionary and data.get("g") is Dictionary and data.g.get("night") else {}
+
+
+## The game as it is now into kept save `i`, and into its own slot.
+func keep(i: int) -> bool:
+	var own := save_path
+	save_path = kept_path(i)
+	_thumb_at = -1e9   # always with its picture
+	var ok := save_game()
+	save_path = own
+	return ok and save_game(false)
+
+
+## Kept save `i` into the slot of the run it was made in, which the title then continues.
+func use_kept(i: int) -> bool:
+	var from := kept_path(i)
+	var data := peek(from)
+	if data.is_empty():
+		return false
+	var slot := clampi(int(data.get("slot", 1)), 1, SLOTS)
+	for f in [[from, slot_path(slot)], [thumb_path(from), thumb_path(slot_path(slot))]]:
+		if not FileAccess.file_exists(f[0]):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f[1]))   # no picture of its own: not the other save's
+			continue
+		var tmp: String = f[1] + ".tmp"
+		var err := DirAccess.copy_absolute(ProjectSettings.globalize_path(f[0]), ProjectSettings.globalize_path(tmp))
+		if err == OK:
+			err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(f[1]))
+		if err != OK:
+			push_error("Could not load the save: %s" % error_string(err))
+			return false
+	return use_slot(slot)
 
 
 ## Switch the save the title continues and New game writes.
@@ -206,6 +272,7 @@ func use_slot(i: int) -> bool:
 	if load_game():
 		return true
 	g = fresh_game()
+	night = {}
 	return false
 
 
@@ -234,6 +301,7 @@ func load_game() -> bool:
 		saved.pantry[k] = int(saved.pantry[k])
 	fresh.merge(saved, true)
 	g = fresh
+	night = data.night if data.get("night") is Dictionary else {}
 	return true
 
 
@@ -307,6 +375,32 @@ func self_check() -> String:
 		MIGRATIONS.pop_back()
 		if not (loaded and g.get("migrated") and g.catName == "Biscuit"):
 			fail = "a version 1 save was not migrated (%s)" % g
+	# a save of your own comes back into the slot it was made in, whatever was played there since
+	if fail == "":
+		var own := save_path
+		settings = SETTINGS_DEF.duplicate()
+		settings.slot = 2
+		save_path = slot_path(2)
+		g = fresh_game()
+		g.coins = 11
+		var made := keep(3)
+		g.coins = 99
+		save_game()
+		settings.slot = 1
+		if not made or not use_kept(3) or g.coins != 11 or int(settings.slot) != 2 or save_path != slot_path(2) or peek(kept_path(1)) != {}:
+			fail = "a save of your own came back with %s coins in slot %s" % [g.coins, settings.slot]
+		for p in [slot_path(2), kept_path(3)]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		save_path = own
+		night = {}
+	settings = keep_s
+	# the picture stands still with "Steady camera" on
+	if fail == "":
+		settings = SETTINGS_DEF.duplicate()
+		var moving := sway()
+		settings.calm = true
+		if moving != 1.0 or sway() != 0.0:
+			fail = "Steady camera leaves the sway at %s" % sway()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	# settings: a changed value comes back, the rest stay at 1.0's defaults
 	if fail == "":

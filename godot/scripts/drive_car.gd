@@ -120,7 +120,7 @@ func _ready() -> void:
 	add_to_group("player_car")
 	seat = Usable.new()
 	seat.radius = 3.4
-	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "Get the keys by the door" if no_keys() else "E: drive")   # you can't see the road past an open hood
+	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else (CarBrush.SWEEP if CarBrush.in_hand() else "Get the keys by the door" if no_keys() else "E: drive" + TaxiCall.offer(self))   # you can't see the road past an open hood
 	seat.used.connect(func(p): if not CarBrush.in_hand() and not no_keys(): interact(p))
 	add_child(seat)
 	seat.cover(self, AABB(Vector3(-1.0, 0.3, -0.58), Vector3(2.0, 1.5, 1.44)))   # the doors, windows and roof, either side
@@ -431,6 +431,8 @@ func _landed(p: Node3D) -> void:
 
 
 func _set_view(fp: bool) -> void:
+	if fp != view_fp:
+		_look = Vector2.ZERO   # each view starts looking ahead: the chase camera goes all the way round, a head does not
 	view_fp = fp
 	GameState.g["carView"] = "fp" if fp else "chase"
 	if not fp:   # the chase camera picks up behind the car, wherever it was left
@@ -520,11 +522,21 @@ func _shadow_step() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on and not (_shade_in and _named(mi, OUTSIDE)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _turn_look(rel: Vector2) -> void:
+	_look.x -= rel.x * 0.003
+	if view_fp:   # past the neck's limit the mouse would have to come all the way back before the view moved
+		_look.x = cockpit.turn(_look.x)
+	_look.y = clampf(_look.y + rel.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
+	_look_idle = 0.0
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if not driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T and not GameState.ui_open and TaxiCall.looked_at(self):
+		get_viewport().set_input_as_handled()
+		TaxiCall.call_from(self)
+		return
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_look.x -= e.relative.x * 0.003
-		_look.y = clampf(_look.y + e.relative.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
-		_look_idle = 0.0
+		_turn_look(e.relative)
 	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not _blend and not _stepped:
 		_set_view(not view_fp)
 	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend and not held:
@@ -979,7 +991,7 @@ func _process(dt: float) -> void:
 		var hx := cockpit.head(xf, _look)
 		cockpit.cam.global_transform = dents.fx.kicked(hx)
 		var spd0 := Vector2(linear_velocity.x, linear_velocity.z).length()
-		cockpit.cam.fov = lerpf(cockpit.cam.fov, CarCockpit.FOV + 3.0 * clampf(spd0 / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+		cockpit.cam.fov = lerpf(cockpit.cam.fov, CarCockpit.FOV + 3.0 * GameState.sway() * clampf(spd0 / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
 		return
 	_look_idle += dt
 	if _look_idle > 1.2:
@@ -1003,4 +1015,4 @@ func _process(dt: float) -> void:
 	cam.global_position = aim + (at - aim) * _arm
 	cam.look_at(aim + _vel_s * 0.12)
 	cam.global_transform = dents.fx.kicked(cam.global_transform)
-	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * GameState.sway() * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))

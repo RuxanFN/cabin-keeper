@@ -180,7 +180,7 @@ func _carry(dt: float) -> void:
 	if kind == "carousel":
 		rider.cam.position.x = 0.17   # past the brass pole, not into it
 	if not rider.blending():
-		var bob := float(GameState.settings.get("bob", 1.0))
+		var bob := GameState.sway()
 		var right := rider.global_basis.x
 		rider.cam.rotation.z = -asin(clampf(s.basis.y.dot(right), -1.0, 1.0)) * 0.6 * bob
 		if kind == "swing":

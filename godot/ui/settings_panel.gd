@@ -16,9 +16,9 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"hud": ["HUD size", 1.0, 2.0, 0.5, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Render scale", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "bob"]],
+const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "#calm", "bob"]],
 	["graphics", "Graphics", ["gfx", "q_up", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "q_crowd", "snow"]],
-	["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#gentle", "#helper"]], ["keys", "Keys", []]]
+	["controls", "Controls", ["sens", "stick", "#rumble", "#invy", "#tap_run", "#tap_pour", "#tap_reel", "#gentle", "#helper"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["W", "forward"], ["A", "left"], ["S", "back"], ["D", "right"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -130,6 +130,12 @@ func _build_pane(t: Array) -> void:
 				pane.add_child(_toggle_row("Show FPS", func(): return GameState.settings.get("fps_show", false), func(on):
 					GameState.settings["fps_show"] = on
 					Quality.display()))
+			"#calm":
+				pane.add_child(_toggle_row("Steady camera", func(): return GameState.settings.get("calm", false), func(on): GameState.settings["calm"] = on))
+			"#tap_run", "#tap_pour", "#tap_reel":   # one press starts it and the next stops it, instead of holding the button
+				var job: String = key.substr(1)
+				pane.add_child(_toggle_row({"tap_run": "Tap to run", "tap_pour": "Tap to pour", "tap_reel": "Tap to reel"}[job],
+					func(): return GameState.settings.get(job, false), func(on): GameState.settings[job] = on))
 			"#invy":
 				pane.add_child(_toggle_row("Invert look", func(): return GameState.settings.get("invY", false), func(on): GameState.settings["invY"] = on))
 			"#rumble":

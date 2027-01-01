@@ -18,7 +18,7 @@ static var _now: DriveMap
 
 var _valley: Transform3D                    ## the road's space: what the sheet is drawn in
 var roads: Array[PackedVector2Array] = []   ## in the world
-var places: Array = []                      ## {name, at, uv}
+var places: Array = []                      ## {name, at, uv, kind (TownFolk.CLERKS, for its hours)}
 var net := AStar2D.new()
 var _uv := PackedVector2Array()             ## per point of `net`: where it is drawn on the map's sheet, 0..1
 
@@ -59,6 +59,7 @@ func _read(road: Node3D) -> void:
 	for key in plan.place:
 		if key not in ["ForSale", "SquareTree"]:
 			_place(NAMES.get(key, key), there.call([plan.place[key].x, plan.place[key].z]))
+			places[-1].kind = key.to_lower()
 	_place("Home", out.call([0, 0]))
 	var lots := {"mine": "Crystal Mine", "syrup": "Syrup Mill", "carnival": "Carnival", "balloons": "Balloon Field", "ski": "Ski Hill"}
 	for key: String in lots:
@@ -83,7 +84,7 @@ func sheet(at: Vector2) -> Vector2:
 
 ## `seen`: where it stands, if that is not where you drive to.
 func _place(name: String, at: Vector2, seen := Vector2.INF) -> void:
-	places.append({"name": name, "at": at, "uv": sheet(at if seen == Vector2.INF else seen)})
+	places.append({"name": name, "kind": "", "at": at, "uv": sheet(at if seen == Vector2.INF else seen)})
 
 
 ## A road cut evenly, start to end.

@@ -330,6 +330,21 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	menu._unhandled_input(esc)
 	if menu._quit.visible or not menu._main.visible or not menu.is_open:
 		return "Esc on the quit question did not go back to the pause menu"
+	menu.show_saves()   # a save of your own, in an empty place, then over it
+	var cards := menu._cards.col.get_children()
+	if cards.size() != GameState.KEPT or not menu._save.visible or cards.any(func(c): return not c.pressed.is_connected(menu._click)):
+		return "Save game shows %d places" % cards.size()
+	cards[1].pressed.emit()
+	if GameState.peek(GameState.kept_path(2)).is_empty() or not menu._save.visible:
+		return "an empty place was pressed and nothing was saved"
+	menu._cards.col.get_child(1).pressed.emit()
+	if not menu._over.visible:
+		return "saving over a save did not ask first"
+	menu._unhandled_input(esc)
+	menu._unhandled_input(esc)
+	if not menu._main.visible:
+		return "Esc twice did not come back from Save game"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.kept_path(2)))
 	menu.sliders["sens"].value = 1.7
 	menu.sliders["fov"].value = 80.0
 	menu.sliders["bob"].value = 0.25

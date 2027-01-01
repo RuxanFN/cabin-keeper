@@ -84,7 +84,7 @@ func start_pour(brim: bool) -> void:
 
 
 func _pouring() -> bool:
-	return pour.hold if pour.hold != null else Usable.held()
+	return pour.hold if pour.hold != null else Keys.hold_or_tap("tap_pour", Usable.held())
 
 
 func update_pour(dt: float, left := false) -> void:

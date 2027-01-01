@@ -126,8 +126,12 @@ func _jolt() -> void:
 		tw.tween_property(d, "rotation:y", 0.0, 0.12).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+var _from_town := false   ## she was last got into in town
+
+
 ## Called as the keeper gets in: a stall at night, maybe, and maybe a flat somewhere down the road.
 func on_get_in() -> void:
+	_from_town = _from_town or TaxiCall.in_town(car.get_parent().get_node_or_null("World"), car.global_position)
 	if not stalled and not GameState.n.get("carStalled", false) and (_night() or _force == "stall") and _may(STALL_CHANCE, "stall"):
 		start_stall()
 	if flat < 0 and _flat_in < 0.0:
@@ -144,6 +148,10 @@ func on_get_in() -> void:
 
 ## Out of the car: the radio goes quiet and the night's music comes back.
 func on_get_out() -> void:
+	var inn := car.get_parent().get_node_or_null("Inn") as Node3D
+	if _from_town and inn and inn.global_position.distance_to(car.global_position) < 70.0:
+		_from_town = false
+		GameState.g.droveHome = true   # the taxi home can be called from now on (taxi_home.gd)
 	radio.off()
 	Sfx.radio_off = false
 

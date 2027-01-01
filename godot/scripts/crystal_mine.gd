@@ -417,7 +417,7 @@ func _tick_ride(dt: float) -> void:
 	if not is_instance_valid(p) or not p.seated or cage.global_position.distance_to(p.global_position) > 4.0:   # got up some other way
 		_land(p, false)
 		return
-	var shake := 0.004 * absf(v)
+	var shake := 0.004 * absf(v) * GameState.sway()
 	p.global_position = cage.global_transform * (_ride.off as Vector3) + Vector3(sin(t * 31.0), 0, sin(t * 27.0)) * shake
 	if k >= 1.0 and not _ride.thud:
 		_ride.thud = true

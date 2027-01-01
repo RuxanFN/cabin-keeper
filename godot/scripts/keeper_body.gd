@@ -398,7 +398,7 @@ func _edge() -> Array:
 ## The same wherever you look, so looking up and down never moves them; the boots stay where the whole keeper's (its shadow, its
 ## prints) are. It leans as far as the stride has needed, and eases back only slowly, so a step never rocks it.
 func _slant(dt: float) -> void:
-	var eye: float = player.eye_now + 0.035 * float(GameState.settings.get("bob", 1.0))   # at the top of its bob
+	var eye: float = player.eye_now + 0.035 * GameState.sway()   # at the top of its bob
 	var view := tan(maxf(0.0, LOOK_DOWN + deg_to_rad(float(GameState.settings.get("fov", 68.0))) * 0.5 - PI / 2.0))   # the view's bottom edge, past straight down
 	var need := 0.0
 	for at: Vector3 in _edge():

@@ -434,7 +434,7 @@ func _physics_process(dt: float) -> void:
 	_keeper.global_position = at + _skier.basis * Vector3(0, EYE, 0).rotated(Vector3.BACK, _sitter.rotation.z) - Vector3(0, EYE, 0)   # your eyes are where the head is, however the slope tips you
 	_dip = lerpf(_dip, 0.0, 1.0 - exp(-dt * 9.0))
 	if not _keeper.blending():
-		var bob := float(GameState.settings.get("bob", 1.0))
+		var bob := GameState.sway()
 		_keeper.cam.fov += smoothstep(4.0, 13.0, v) * 10.0 * bob
 		_keeper.cam.position.y -= _dip * bob + _low * 0.30
 		_keeper.cam.rotation.z = _by * 0.075 * smoothstep(1.0, 7.0, v) * bob

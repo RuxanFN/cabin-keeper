@@ -40,6 +40,8 @@ func _draw() -> void:
 			_guests(x, m.x, m.y)
 		"cooking":
 			_cooking(x, m.x, m.y)
+		"menu":
+			_menu(x, m.x, m.y)
 		"recipe":
 			_recipe(x, page.k, m.x, m.y)
 		"cookies":
@@ -210,6 +212,21 @@ func _have(i: String) -> bool:   ## nbHave: is this ingredient to hand right now
 	return Pantry.of(i) > 0 or basket is Array and i in basket
 
 
+## Every recipe you know: ticked when you could cook it now, else what it still needs.
+func _menu(x: NbInk, left: float, right: float) -> void:
+	x.title("What can I cook?", side)
+	var y := 262.0
+	for k in Recipes.unlocked_recipes():
+		var out := Pantry.missing(k)
+		x.icon(Recipes.DISH_PX.get(k, "bowl"), left + 44, y - 4, 84, not out.is_empty())
+		x.text(Recipes.RECIPES[k].name, left + 104, y - 8, NbInk.FS.body, NbInk.INK if out.is_empty() else NbInk.PENCIL)
+		if out.is_empty():
+			x.tick(right - 20, y - 12, 1.0, 0.8)
+		else:
+			x.text("Needs " + " and ".join(out.map(func(i): return Recipes.ING[i].word)), left + 104, y + 32, NbInk.FS.small, NbInk.RED)
+		y += 98
+
+
 func _recipe(x: NbInk, k: String, left: float, right: float) -> void:
 	var R0: Dictionary = Recipes.RECIPES[k]
 	var P: Dictionary = Recipes.RECIPE_PARTS[k]
@@ -288,17 +305,16 @@ func _pantry(x: NbInk, left: float, right: float) -> void:
 	var fish := int(GameState.n.get("fishStock", 0))
 	x.title("The pantry", side)
 	x.icon("it_crate", (left + right) / 2, 350, 280)
-	var low := false
+	var buy := Pantry.to_buy()
 	var i := 0
 	for k in Pantry.FULL.keys() + ["fish"]:   # two columns: how many of each
 		var n := fish if k == "fish" else Pantry.of(k)
 		var at := Vector2(left + (right - left) * 0.5 * (i % 2), 530 + (i / 2) * 58)
-		low = low or k != "fish" and n <= Pantry.LOW
-		x.text(str(n), at.x, at.y, NbInk.FS.body, NbInk.RED if n <= Pantry.LOW else NbInk.BROWN, true)
+		x.text(str(n), at.x, at.y, NbInk.FS.body, NbInk.RED if k in buy else NbInk.BROWN, true)
 		x.text(k, at.x + 64, at.y, NbInk.FS.body, NbInk.INK)
 		i += 1
-	if low:
-		x.para("Running low. Order a crate (B).", left, 900, right - left, NbInk.FS.small, NbInk.RED)
+	if not buy.is_empty():
+		x.para("To buy: %s." % ", ".join(buy), left, 912, right - left, NbInk.FS.small, NbInk.RED)
 
 
 # ---------------------------------------------------------------- notes

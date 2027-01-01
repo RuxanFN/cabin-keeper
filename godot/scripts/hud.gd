@@ -7,6 +7,7 @@ var _prompt: HBoxContainer
 var _prompt_text := ""
 var _note: PixelHud.Words
 var _note_t := 0.0
+var _saved: PixelHud.Words   ## "Saved", a moment after each autosave
 var _board: Control   ## all of the HUD, at the size the settings say (PixelHud.fill); the menus are beside it
 var _dusk: Array[ColorRect] = []
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_board.add_child(_parts)
 	_parts.add_child(HudTop.new())   # time, night, weather (`.hud .clock`)
 	_parts.add_child(HudPurse.new())   # coins, guests
+	_parts.add_child(HudShopping.new())   # in the grocery: what the pantry is short of
 	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
 	for c in _foot:
 		_parts.add_child(c)
@@ -75,6 +77,9 @@ func _ready() -> void:
 	_board.add_child(_prompt)
 	_note = PixelHud.text("")
 	_board.add_child(_note)
+	_saved = PixelHud.text("Saved")
+	_saved.modulate.a = 0.0
+	_parts.add_child(_saved)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
@@ -178,6 +183,13 @@ func note(text: String) -> void:
 	_note_t = 4.0
 
 
+func saved() -> void:
+	var tw := _saved.create_tween()
+	tw.tween_property(_saved, "modulate:a", 1.0, 0.3)
+	tw.tween_interval(1.6)
+	tw.tween_property(_saved, "modulate:a", 0.0, 0.8)
+
+
 func _process(dt: float) -> void:
 	_note_t -= dt
 	_prompt.visible = not GameState.ui_open   # the E prompt does not show through a menu's wash
@@ -190,6 +202,8 @@ func _process(dt: float) -> void:
 	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 14) * p
 	_note.reset_size()
 	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 40) * p
+	_saved.reset_size()
+	_saved.position = Vector2(roundf((vp.x - _saved.size.x) / 2.0 / p), 8) * p
 	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp or sledding else 1.0, dt / 0.35)   # `.hud` fades over .35s
 	var k := dt / 0.35
 	var fire := get_tree().get_first_node_in_group("fire") as Fire   # none on the road or in town

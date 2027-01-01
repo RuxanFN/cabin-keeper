@@ -335,7 +335,7 @@ func _carry(dt: float) -> void:
 	var left: float = end - c.last
 	c.bar.rotation.x = move_toward(c.bar.rotation.x, BAR_UP if left < 8.0 or c.last - _from < 2.5 else 0.0, dt * 1.6)
 	if not rider.blending():
-		rider.cam.rotation.z = -asin(clampf(n.basis.y.dot(rider.global_basis.x), -1.0, 1.0)) * 0.6 * float(GameState.settings.get("bob", 1.0))
+		rider.cam.rotation.z = -asin(clampf(n.basis.y.dot(rider.global_basis.x), -1.0, 1.0)) * 0.6 * GameState.sway()
 	_creak -= dt * (absf(c.swing.pitch_speed) + absf(c.swing.roll_speed))
 	if _creak <= 0.0:
 		_creak = randf_range(0.5, 0.9)

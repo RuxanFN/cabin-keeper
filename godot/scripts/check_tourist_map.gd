@@ -86,6 +86,16 @@ func _routes(road: Node3D) -> String:
 		var got := map.pick(Vector2((i % 20 + 0.5) / 20.0, (i / 20 + 0.5) / 20.0))
 		if not got.at.is_finite() or got.at.length() > 1500.0 or map.way(home, got.at).size() < 2 and got.at.distance_to(home) > 60.0:
 			return "a click at %s on the map goes to %s" % [Vector2((i % 20 + 0.5) / 20.0, (i / 20 + 0.5) / 20.0), got]
+	var shut := ShaderMaterial.new()   # at 1 AM every shop but the diner is dimmed; at noon none
+	var hold := NightClock.hold
+	var dim := []
+	for h in [25.0, 12.0]:
+		NightClock.hold = h
+		TouristMap.show_shut(shut)
+		dim.append(Array(shut.get_shader_parameter("shut")).count(1.0))
+	NightClock.hold = hold
+	if dim[0] != TouristMap.data().shops.size() - 1 or dim[1] != 0 or not TouristMap.data().shops.all(func(k): return TownFolk.CLERKS.has(k)) or TownPlaces.hours("diner", 25.0) != "open until 2 AM" or TownPlaces.hours("bakery", 25.0) != "closed until 5 AM" or TownPlaces.hours("gas", 25.0) != "always open" or TownPlaces.hours("church", 12.0) != "":
+		return "the map dims %s shops at 1 AM and at noon" % [dim]
 	for p in map.places:
 		for uv in [p.uv, p.uv if DriveMap.label_of(p.name) == Vector2.INF else DriveMap.label_of(p.name)]:   # its picture, and its printed name
 			if map.pick(uv).name != p.name:

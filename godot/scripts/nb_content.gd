@@ -57,14 +57,13 @@ static func recipe_keys() -> Array:
 ## nbBookPages(): every page, two to a spread, each with the tab it belongs to. `n` is the page number.
 static func book_pages() -> Array:
 	var P := [{"tab": 0, "kind": "jobs"}, {"tab": 0, "kind": "guests"}]
-	var R := [{"tab": 1, "kind": "cooking"}]   # how to cook, once; the recipes only say what goes in
+	var R := [{"tab": 1, "kind": "cooking"}, {"tab": 1, "kind": "menu"}]   # how to cook, once, and what you could cook now; the recipes only say what goes in
 	for k in recipe_keys():
 		R.append({"tab": 1, "kind": "recipe", "k": k})
 	R.append({"tab": 1, "kind": "cookies"})
 	R.append({"tab": 1, "kind": "cocoa"})
 	R.append({"tab": 1, "kind": "treats"})
-	if R.size() % 2:
-		R.append({"tab": 1, "kind": "pantry"})
+	R.append({"tab": 1, "kind": "pantry"})
 	P.append_array(R)
 	P.append({"tab": 2, "kind": "notes"})
 	P.append({"tab": 2, "kind": "controls"})
