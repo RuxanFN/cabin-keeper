@@ -150,6 +150,8 @@ func _process(dt: float) -> void:
 		flow = get_tree().get_first_node_in_group("night_flow") as NightFlow
 		if mgr == null or flow == null:
 			return
+	if mgr.seating:
+		return
 	_t += dt
 	if not is_same(_night, GameState.n):
 		_new_night()

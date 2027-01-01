@@ -4,7 +4,7 @@ extends Node3D
 ## stack by the door hangs in your left hand; your right takes a thing off its shelf and drops it in, or puts it back. At the counter you pack it all in a
 ## paper bag and Walt rings it up. The bag (TownFood "groceries", its things in `g.bag`) rides home and is unpacked at the pantry (visitors.gd).
 ## What is in it lies loose, as real bodies (basket_box.gd). On the first night Walt waits until all of Ada's list is in it (`missing`).
-## The basket is not saved: leave the shop with it and it is back on the stack, the things on their shelves.
+## Leave the shop with things in it and it waits for you on the stack, full, until the day is over (`g.cart`: {night, kinds}, saved).
 
 signal took(kind: String)
 signal paid(kinds: Array)
@@ -66,6 +66,14 @@ func _ready() -> void:
 	_top = Hands.clone_item("Grocery_basket")   # the one on top of the stack is the one you take
 	_top.transform = on_stack()
 	add_child(_top)
+	var left: Dictionary = GameState.g.get("cart", {})   # filled earlier today, and the town or the game has been away since
+	if int(left.get("night", -1)) == int(GameState.g.night):
+		taken = (left.kinds as Array).duplicate()
+		for k in taken:
+			box.add(k, over(k))
+			if _shown.has(k):
+				_shown[k].visible = false
+		box.draw_in(_top)
 	_uses.stack = _usable(STACK + Vector3.UP * 0.1, 1.5, 0.35, _stack_label, _use_stack)
 
 
@@ -93,11 +101,16 @@ func _open() -> bool:
 
 func _process(dt: float) -> void:
 	_talk(dt)
+	if not have and not busy and not taken.is_empty() and not paying() and int(GameState.g.get("cart", {}).get("night", -1)) != int(GameState.g.night):   # yesterday's
+		put_back()
 	if not have or busy:
 		return
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p and to_local(p.global_position).distance_to(Vector3(0, 0.4, -3.6)) > 5.6:   # out of the door with it
-		put_back()
+		if taken.is_empty():
+			put_back()
+		else:
+			_leave()
 
 
 const CPS := 30.0
@@ -185,7 +198,7 @@ func _hands() -> Hands:
 
 func _stack_label() -> String:
 	if not have:
-		return "E: take basket"
+		return "E: take basket" if taken.is_empty() else "E: take your basket (as you left it)"
 	return "E: put back" if taken.is_empty() else ""
 
 
@@ -202,6 +215,8 @@ func take_basket() -> void:
 		return
 	busy = true
 	var m := Hands.clone_item("Grocery_basket")
+	if not taken.is_empty():
+		box.draw_in(m)
 	Sfx.play("basket_pick", to_global(STACK))
 	HandMove.go(_hands(), m, HandMove.world(func(): return global_transform * on_stack()), hold_at.bind(_hands(), HOLD, K),
 		{"left": true, "keep": true, "at": _handle(m), "move_t": 0.6, "arc": 0.12, "clear": true,
@@ -290,6 +305,7 @@ func take(kind: String) -> void:
 				_shown[kind].visible = false,
 		"put": func():
 			taken.append(kind)
+			_keep()
 			box.add(kind, over(kind))
 			Sfx.play("basket_drop"),
 		"gone": func():
@@ -311,6 +327,7 @@ func give_back(kind: String) -> void:
 		G.hand.merged({"arc": 0.08, "lift": 0.16,
 		"taken": func():
 			taken.erase(kind)
+			_keep()
 			box.lift_out(kind, m, 0.3),
 		"put": func():
 			if _shown.has(kind):
@@ -323,12 +340,24 @@ func _basket_at() -> Transform3D:
 	return _held.global_transform if is_instance_valid(_held) else hold_at(_hands(), HOLD, K)
 
 
+func _keep() -> void:
+	GameState.g["cart"] = {"night": int(GameState.g.night), "kinds": taken.duplicate()}
+
+
+## Out of the door: the basket waits on the stack with your things in it.
+func _leave() -> void:
+	have = false
+	_top.visible = true
+	box.draw_in(_top)
+
+
 ## The basket goes back on the stack and everything in it on its shelf.
 func put_back() -> void:
 	have = false
 	if _top:
 		_top.visible = true
 	taken = []
+	GameState.g.erase("cart")
 	box.clear()
 	for k in _shown:
 		_shown[k].visible = true
@@ -514,6 +543,7 @@ func _yours(kinds: Array) -> void:
 	var bag: Array = GameState.g.get("bag", [])
 	bag.append_array(kinds)
 	GameState.g["bag"] = bag
+	GameState.g.erase("cart")
 	if not "groceries" in TownFood.pile("togo"):
 		TownFood.pile("togo").append("groceries")
 	GameState.save_game(false)
@@ -574,6 +604,7 @@ func _ring_up(bk: Node3D, kinds: Array) -> void:
 	_spend(kinds)
 	_yours(kinds)
 	taken = []
+	GameState.g.erase("cart")
 	var h := _hands()
 	h._last_inv = h.inv_items()   # it is on the counter yet: not into the hands by itself
 	HandMove.go(h, build_bag(kinds), HandMove.world(func(): return _packed.global_transform), hold_at.bind(h, BAG_HOLD, 1.0),

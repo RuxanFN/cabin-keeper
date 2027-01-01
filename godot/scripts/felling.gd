@@ -813,7 +813,7 @@ func _spawn_log(rec: Array) -> void:
 
 
 func _kick(k: float) -> void:
-	ch._kick = maxf(ch._kick, k * float(GameState.settings.get("bob", 1.0)))
+	ch._kick = maxf(ch._kick, k * GameState.sway())
 
 
 # ---------------------------------------------------------------- the swing

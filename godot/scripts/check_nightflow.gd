@@ -351,7 +351,62 @@ func _nights(host: Node) -> String:
 	await get_tree().create_timer(_nf.DAY_LAPSE + 0.5).timeout
 	if NightClock.hold >= 0.0 or absf(NightClock.sky_hour() - float(GameState.n.day)) > 0.01:
 		return "the day's time-lapse did not hand back to the clock (hold %s, hour %.2f, day %.2f)" % [NightClock.hold, NightClock.sky_hour(), GameState.n.day]
+	why = await _mid_night()
+	if why != "":
+		return why
 	print("night flow check ok: 3 nights, %d coins, %d reviews, plan for night %d is %s" % [GameState.g.coins, GameState.g.reviews.size(), GameState.g.plan.night, GameState.g.plan.event])
+	return ""
+
+
+## Saved at 2 AM and loaded again: the same night, the same hour, the guests where they were (night_save.gd).
+func _mid_night() -> String:
+	var why := await _start(7, "fog", "needs")
+	if why != "":
+		return why
+	var n := GameState.n
+	n.time = 240.0
+	n.wood = 3
+	n.fire = 61.5
+	n.neverFilled = INF
+	GameState.g.hasAxe = true
+	_gs.now = 200.0
+	while _gs.guests.size() < 2:
+		_gs.add_guest(_gs._pick_guests()[0][0], _gs.guests.size())
+	var states := ["asleep", "sitting"]
+	for i in _gs.guests.size():
+		_gs.guests[i].state = states[i] if i < 2 else "none"
+		_gs.guests[i].knock_at = 300.0
+	_gs.guests[1].seated_at = 150.0
+	var names: Array = _gs.guests.map(func(x): return x.data.name)
+	if NightSave.blocked(get_tree()):
+		return "a quiet night at 2 AM cannot be saved"
+	GameState.save_game()
+	GameState.n = {}
+	GameState.night = {}
+	_gs.clear_guests()
+	if not GameState.load_game():
+		return "the night's save did not load"
+	GameState.begin_night()
+	n = GameState.n
+	if n.get("time") != 240.0 or n.get("wood") != 3 or n.get("fire") != 61.5 or n.get("neverFilled") != INF or n.get("event") != "fog" or not n.get("saved") is Dictionary:
+		return "the night came back at %s with %s wood, fire %s, %s" % [n.get("time"), n.get("wood"), n.get("fire"), n.get("event")]
+	var saved: Dictionary = n.saved
+	n.erase("saved")
+	NightSave.seat(_gs, saved)
+	await _frames()
+	if _gs.guests.map(func(x): return x.data.name) != names or _gs.guests[0].state != "asleep" or _gs.guests[1].state != "sitting" or _gs.guests[1].seated_at != 150.0 or not _gs.guests[1].visible:
+		return "the guests came back as %s" % [_gs.guests.map(func(x): return [x.data.name, x.state])]
+	n.morningDone = true   # the ledger is up: the night is over, and the save must not bring it back
+	GameState.save_game()
+	if not GameState.night.is_empty():
+		return "a night that is over stayed in the save"
+	# the next morning the tools are back where they live
+	GameState.g.hasShovel = true
+	CarTrunk.items().append("rod")
+	ToolSpots.tidy()
+	if GameState.g.hasAxe or GameState.g.hasShovel or CarTrunk.away("rod"):
+		return "the tools were not put back for the morning"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
 	return ""
 
 

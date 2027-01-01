@@ -36,7 +36,23 @@ static func bare() -> bool:
 
 ## Everything the dish cannot do without is here (fish are in the pail).
 static func can_make(dish: String) -> bool:
-	return Recipes.RECIPE_PARTS[dish].core.all(func(k): return not (GameState.g.get("fishBag", []) as Array).is_empty() if k == "fish" else of(k) > 0)
+	return missing(dish).is_empty()
+
+
+## What the dish cannot do without and you have none of.
+static func missing(dish: String) -> Array:
+	return Recipes.RECIPE_PARTS[dish].core.filter(func(k): return (GameState.g.get("fishBag", []) as Array).is_empty() if k == "fish" else of(k) <= 0)
+
+
+## The shopping list: what is running out, of the things your recipes use, the emptiest first.
+static func to_buy() -> Array:
+	var used := {}
+	for d in Recipes.unlocked_recipes():
+		for k in Recipes.RECIPE_PARTS[d].core + [Recipes.RECIPE_PARTS[d].extra]:
+			used[k] = true
+	var out: Array = FULL.keys().filter(func(k): return used.has(k) and of(k) <= LOW)
+	out.sort_custom(func(a, b): return of(a) < of(b))
+	return out
 
 
 ## The first night is over: the rest of Ada's shelves are filled too.

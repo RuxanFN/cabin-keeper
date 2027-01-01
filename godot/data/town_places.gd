@@ -137,3 +137,14 @@ static func is_open(kind: String, hour: float) -> bool:
 	if kind in ["gas", "garage", "police", "fire"]:
 		return true
 	return hour >= OPENS and hour < (DINER_CLOSE if kind == "diner" else SHOPS_CLOSE)
+
+
+## For the map: "open until midnight", "closed until 5 AM", "always open"; "" for a place without hours (no clerk: the church, the library).
+static func hours(kind: String, hour: float) -> String:
+	if not TownFolk.CLERKS.has(kind):
+		return ""
+	if is_open(kind, OPENS - 1.0):
+		return "always open"
+	if not is_open(kind, hour):
+		return "closed until 5 AM"
+	return "open until 2 AM" if kind == "diner" else "open until midnight"

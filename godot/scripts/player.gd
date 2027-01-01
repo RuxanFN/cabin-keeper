@@ -138,13 +138,13 @@ func _physics_process(dt: float) -> void:
 		_fall = minf(_fall, velocity.y)
 	elif landed:   # 1.0: a landing harder than 2 m/s thumps
 		Sfx.land(global_position, -_fall)
-		_dip_v = minf(-_fall, 6.0) * 0.75
+		_dip_v = minf(-_fall, 6.0) * 0.75 * GameState.sway()
 		_fall = 0.0
 	else:
 		_fall = 0.0
 	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and not still and Keys.held(KEY_SPACE) and not _space_held:
 		velocity.y = Gait.JUMP   # 1.0 Space
-		_dip_v = 0.7
+		_dip_v = 0.7 * GameState.sway()
 		Sfx.jump(global_position)
 	_space_held = Keys.held(KEY_SPACE)
 	var sdt := minf(dt, 1.0 / 30.0)   # sped-up time takes steps so long that the spring would blow up
@@ -287,7 +287,7 @@ func _wedged() -> bool:
 func _camera(dt: float, walking: bool) -> void:
 	var s: Dictionary = GameState.settings
 	cam.fov = LookoutTower.fov(Scope.fov(float(s.get("fov", 68.0))))   # narrower in the telescope (port PR 17) and the tower's binoculars
-	var b := float(s.get("bob", 1.0)) if walking else 0.0
+	var b := GameState.sway() if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
 	_step_ease *= pow(0.0005, dt)

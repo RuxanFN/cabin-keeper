@@ -365,7 +365,7 @@ func _tick_swing(dt: float) -> void:
 		_swing.hit = true
 		var p := get_tree().get_first_node_in_group("player")
 		if p and "_dip_v" in p:
-			p._dip_v = 0.35 * float(GameState.settings.get("bob", 1.0))
+			p._dip_v = 0.35 * GameState.sway()
 		if _swing.has("then"):
 			_swing.then.call()
 		else:

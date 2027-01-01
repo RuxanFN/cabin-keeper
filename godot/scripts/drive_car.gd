@@ -991,7 +991,7 @@ func _process(dt: float) -> void:
 		var hx := cockpit.head(xf, _look)
 		cockpit.cam.global_transform = dents.fx.kicked(hx)
 		var spd0 := Vector2(linear_velocity.x, linear_velocity.z).length()
-		cockpit.cam.fov = lerpf(cockpit.cam.fov, CarCockpit.FOV + 3.0 * clampf(spd0 / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+		cockpit.cam.fov = lerpf(cockpit.cam.fov, CarCockpit.FOV + 3.0 * GameState.sway() * clampf(spd0 / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
 		return
 	_look_idle += dt
 	if _look_idle > 1.2:
@@ -1015,4 +1015,4 @@ func _process(dt: float) -> void:
 	cam.global_position = aim + (at - aim) * _arm
 	cam.look_at(aim + _vel_s * 0.12)
 	cam.global_transform = dents.fx.kicked(cam.global_transform)
-	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * GameState.sway() * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))

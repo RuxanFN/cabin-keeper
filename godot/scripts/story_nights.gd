@@ -189,6 +189,8 @@ func _process(dt: float) -> void:
 		flow = get_tree().get_first_node_in_group("night_flow") as NightFlow
 		if mgr == null or flow == null:
 			return
+	if mgr.seating:
+		return
 	_t += dt
 	if not is_same(_night, GameState.n):
 		_new_night()
@@ -309,12 +311,15 @@ func _set_out() -> void:
 			wren = g
 			g.knock_at = INF
 	var rest: Array = mgr.guests.filter(func(g): return g != wren)
-	if not rest.is_empty():   # the first of the others does not wait for a turn that Wren no longer takes
+	if stage() == Dark.NO and not rest.is_empty():   # the first of the others does not wait for a turn that Wren no longer takes
 		rest[0].knock_at = minf(rest[0].knock_at, mgr.now + 40.0)
 		_sweet = rest[0]   # a cookie, and the night turns on it
 		if _sweet.state == "none":
 			_sweet.needs = {"food": _sweet.needs.food, "sweet": {"t": 900.0, "max": 900.0, "done": false, "failed": false}}
-			_sweet.data.hello = (_sweet.data.get("hello", []) as Array) + ["Is it true you bake? I've been thinking about a cookie since the bottom of the hill."]
+			var ask := "Is it true you bake? I've been thinking about a cookie since the bottom of the hill."
+			var hello: Array = _sweet.data.get("hello", [])
+			if not ask in hello:   # there already in a loaded night
+				_sweet.data.hello = hello + [ask]
 
 
 func _dark(dt: float) -> void:

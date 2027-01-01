@@ -140,13 +140,15 @@ func _ready() -> void:
 	h.pick_height = 0.4
 	h.pick_radius = 0.75
 	h.label = _fire_label
+	h.hold = true   # a click begins it on the press, so that holding it goes on too (_more_logs)
 	h.used.connect(func(_p):
 		if WakeState.asleep() and WakeState.inst:
 			WakeState.inst.use_hearth()
 		elif _holding_wood():
-			var turn := Basis(Vector3.UP, randf_range(-0.3, 0.3))
-			LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, WakeState.FIREBOX), feed))
+			_toss_log()
+			_feeding = true)
 	add_child(h)
+	_hearth = h
 	var d := Usable.new()
 	d.position = DOOR_AT   # on the door itself, so neither side of it is behind the wall
 	d.radius = 1.6
@@ -235,6 +237,27 @@ func _holding_wood() -> bool:
 	return p != null and "hands" in p and p.hands.held_key_now() == "wood"
 
 
+var _hearth: Usable
+var _feeding := false      ## the press that threw the last log is still down
+const ENOUGH := 90.0       ## a held button stops here: the next log would mostly go to waste (a new press still adds one)
+
+
+func _toss_log() -> void:
+	var turn := Basis(Vector3.UP, randf_range(-0.3, 0.3))
+	LogToss.throw(get_tree().get_first_node_in_group("player").hands, func(): return global_transform * Transform3D(turn, WakeState.FIREBOX), feed)
+
+
+## Hold the button and the logs keep coming, one after the other, while you look at the hearth.
+func _more_logs() -> void:
+	if not _feeding or HandMove.running > 0:
+		return
+	var p := get_tree().get_first_node_in_group("player")
+	if not Usable.held() or GameState.ui_open or p == null or p._target != _hearth or float(GameState.n.fire) >= ENOUGH or not _holding_wood():
+		_feeding = false
+		return
+	_toss_log()
+
+
 ## E at the hearth (1.0 `case 'fire'`): one piece of firewood, +22 (a birch piece +34).
 func feed() -> bool:
 	var n: Dictionary = GameState.n
@@ -285,6 +308,7 @@ func _physics_process(dt: float) -> void:
 		(p as CharacterBody3D).collision_mask |= DOOR_BLOCK   # the keeper, and only the keeper, is stopped by a shut door
 	simulate(dt)
 	_show(dt)
+	_more_logs()
 
 
 var _shiver_in := 0.0

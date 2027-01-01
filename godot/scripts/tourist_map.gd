@@ -43,12 +43,15 @@ var _phi := PI                      ## how far the lower half is folded up
 var _curl := 0.0
 var card: CanvasLayer               ## the map as a picture on the screen, where there are no mittens to hold it: at the wheel, on a lift or a ride
 var _dot: Control
+var _pic_mat: ShaderMaterial
 var _ink: Control                   ## the way, the flag and the pointer, drawn over the card
 var _line_under: HBoxContainer      ## what a click does
 var _mouse := Vector2.ZERO          ## the pointer, on the card
 var _under := {}                    ## the place under it (DriveMap.pick)
 var _way := PackedVector2Array()    ## the way, as drawn on the sheet
 var _wait := 0.0
+var _legend: CanvasLayer          ## the shops' hours, under the paper map
+const HOURS := "Shops are open 5 AM to midnight, the diner until 2 AM"
 
 
 func _ready() -> void:
@@ -79,6 +82,7 @@ func open_map(glance := false) -> void:
 	_heard = 0
 	Sfx.play("page_up")
 	pin_uv = locate()
+	show_shut(_mat)
 	GameState.ui_open = true
 	GameState.n["nbOpen"] = true   # the night clock keeps running, as while reading the notebook
 
@@ -140,6 +144,10 @@ func _show_card() -> void:
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pic_mat = ShaderMaterial.new()
+	_pic_mat.shader = load("res://shaders/map_card.gdshader")
+	pic.material = _pic_mat
+	show_shut(_pic_mat)
 	pic.custom_minimum_size = Vector2(1.6, 1.0) * floorf(get_viewport().get_visible_rect().size.y * CARD)
 	col.add_child(pic)   # the paper alone, no panel behind it (Kevin, 2027-01-01)
 	_dot = PixelUi.fit(PixelUi.icon_rect("map_pin"), Vector2(9, 14)) as Control
@@ -248,6 +256,7 @@ func _process(dt: float) -> void:
 	hands.drop = maxf(Notebook._smoother(clampf(k * 3.0, 0.0, 1.0)), maxf(FoodCounter.held, Notebook._smoother(nb.k) if nb else 0.0)) * 0.5
 	rig.visible = k > 0.0
 	pose(k)
+	_show_legend(open and k > 0.9)
 	var step := 0 if k < 0.26 else 1 if k < 0.60 else 2 if k < 0.95 else 3   # a rustle as it spreads and as it drops open, a tap for the pin
 	if open and step > _heard:
 		_heard = step
@@ -318,6 +327,33 @@ func fold(uv: Vector2) -> Vector3:
 
 # ---------------------------------------------------------------- you are here
 
+## Dims the shops that are shut at this hour, on the paper map or the one at the wheel.
+static func show_shut(mat: ShaderMaterial) -> void:
+	var shut := PackedFloat32Array()
+	for kind in data().shops:
+		shut.append(0.0 if TownPlaces.is_open(kind, NightClock.sky_hour()) else 1.0)
+	shut.resize(16)   # the shader's own length
+	mat.set_shader_parameter("shops_tex", load(ART + "tourist_map_shops.png"))
+	mat.set_shader_parameter("shut", shut)
+
+
+func _show_legend(on: bool) -> void:
+	if _legend == null:
+		if not on:
+			return
+		_legend = CanvasLayer.new()
+		_legend.layer = 3
+		var root := CenterContainer.new()
+		root.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		root.offset_top = -24 * PixelUi.px()
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.theme = PixelUi.theme()
+		root.add_child(PixelHud.text(HOURS))
+		_legend.add_child(root)
+		add_child(_legend)
+	_legend.visible = on
+
+
 ## The keeper's place on the sheet.
 func locate() -> Vector2:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
@@ -356,8 +392,10 @@ func _picks() -> bool:
 
 
 func _follow(dt: float) -> void:
-	_line_under.modulate.a = 1.0 if _picks() else 0.0
+	_line_under.modulate.a = 1.0
+	_line_under.get_child(0).visible = _picks()
 	if not _picks():
+		_line_under.get_child(1).text = HOURS
 		return
 	var map := DriveMap.of(get_tree())
 	var r: Dictionary = GameState.g.get("route", {})
@@ -366,9 +404,13 @@ func _follow(dt: float) -> void:
 	if _wait <= 0.0:
 		_wait = HudMinimap.LOOK
 		var car := get_tree().get_first_node_in_group("player_car") as Node3D
+		show_shut(_pic_mat)
 		_way = map.way_drawn(Vector2(car.global_position.x, car.global_position.z), Vector2(r.x, r.z)) if not r.is_empty() else PackedVector2Array()
 	var words := _line_under.get_child(1) as PixelHud.Words
 	words.text = "Pick where to go" if _under.is_empty() else "Clear the route" if _is_flag(_under) else "Go here" if _under.name == "" else "Go to %s" % _under.name
+	var hours := TownPlaces.hours(_under.get("kind", ""), NightClock.sky_hour())
+	if hours != "":
+		words.text += ", " + hours
 	_ink.queue_redraw()
 
 

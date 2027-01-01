@@ -606,7 +606,7 @@ func _physics_process(dt: float) -> void:
 	_keeper.global_position = sled.global_transform * Vector3(0, 0, SEAT.z)
 	_dip = lerpf(_dip, 0.0, 1.0 - exp(-dt * 9.0))
 	if not _keeper.blending():
-		var bob := float(GameState.settings.get("bob", 1.0))
+		var bob := GameState.sway()
 		_keeper.cam.fov += smoothstep(4.0, 12.0, v) * 12.0 * bob
 		_keeper.cam.position.y -= _dip * bob
 		_keeper.cam.rotation.z = (-vx * 0.03 + _roll * 0.35) * bob

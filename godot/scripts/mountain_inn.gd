@@ -165,6 +165,10 @@ func _ready() -> void:
 	elif GameState.tut_active():   # 1.0 arriveAtCabin: the first night you arrive on the porch, facing Ada's door
 		player.global_position = $Inn.to_global(Vector3(1.75, 0.0, 6.2))
 		player.rotation.y = 0.04
+	elif GameState.n.get("at") is Array:   # a loaded night: where you stood (night_save.gd)
+		player.global_position = GameState.n.at[0]
+		player.rotation.y = GameState.n.at[1]
+		GameState.n.erase("at")
 	else:   # 1.0 startNight: inside by the hearth (night_flow.gd START_AT)
 		player.global_position = $Inn.to_global(NightFlow.START_AT)
 		player.rotation.y = 0.0
