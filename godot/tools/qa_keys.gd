@@ -87,6 +87,8 @@ func go() -> void:
 	GameState.ui_open = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var inn: Node = get_parent()
+	for job in Wake.JOBS:   # a new game wakes up cold: no fire under the pot and no car keys until these are done
+		Wake.finish(job)
 	var n: Dictionary = GameState.n
 	var g: Dictionary = GameState.g
 	var root := get_tree().current_scene
@@ -136,6 +138,7 @@ func go() -> void:
 		player.cam.rotation.x = -0.15, func():
 		return not frost._wipe.is_empty(), 0.4, func(): return frost._wipe.is_empty())
 	g["hasAxe"] = true
+	NightClock.set_hour(13.0)   # daylight, so the outdoor pictures can be read
 	await _t("chop", chop._block_use, func():
 		n["blockLog"] = true
 		n["logKind"] = null
@@ -171,15 +174,20 @@ func go() -> void:
 			player.stand(player.global_position)
 			await _w(1.0), func(): return true, 0.1, func(): return player.seated)
 	player.stand(player.global_position)
+	NightClock.set_hour(20.0)
 	var mgr = get_tree().get_first_node_in_group("guests_mgr")
 	var who = mgr.guests[0]
 	who.state = "sitting"
 	who.visible = true
-	await _t("talk", _find(who, func(c): return c is Usable), func():
+	var ask: Usable = _find(who, func(c): return c is Usable)
+	var heard := [false]   # not every guest opens a conversation: some answer in a bubble
+	ask.used.connect(func(_p): heard[0] = true)
+	await _t("talk", ask, func():
+		heard[0] = false
 		mgr.convo.end()
 		GameState.ui_open = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		await _w(0.5), func(): return true, 0.1, func(): return n.get("convoOn", false))
+		await _w(0.5), func(): return true, 0.1, func(): return heard[0])
 	mgr.convo.end()
 	GameState.ui_open = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
