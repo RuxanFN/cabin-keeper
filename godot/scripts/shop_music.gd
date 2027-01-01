@@ -13,6 +13,6 @@ func _ready() -> void:
 	u.pick_radius = 0.5
 	u.depth = 0.5
 	u.position = DEMO
-	u.label = func() -> String: return "E: try the guitar" if open_now() else ""
+	u.label = func() -> String: return "E: play" if open_now() else ""
 	u.used.connect(func(_p: Node3D) -> void: (get_tree().get_first_node_in_group("guitar") as Guitar).start(true))
 	add_child(u)

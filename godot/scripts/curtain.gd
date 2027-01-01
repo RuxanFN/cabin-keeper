@@ -9,9 +9,10 @@ extends Node
 
 signal heard(what: String)
 
-const WAIT := 6.0             ## seconds to wait for the curtain to come up, before doing without it
+const WAIT := 15.0            ## seconds to wait for the curtain to come up, before doing without it: a busy computer took 5.4, and the game reads on meanwhile
 const TOKEN := 8
 
+var drift := Vector2(0.0, 1.0)   ## menu_wait.gd `drift` and `way`, as it starts to clear off the live menu
 var stats := {}               ## what the curtain measured, for tools/startup_log.gd
 var warm := false             ## nothing to show first: get the loading screen ready at once
 var _server := TCPServer.new()
@@ -143,6 +144,8 @@ func _hear(line: String) -> void:
 		return
 	if msg.has("stats"):
 		stats[msg.stats.what] = msg.stats
+	if msg.has("drift"):
+		drift = Vector2(msg.drift, msg.way)
 	if msg.has("say"):
 		_said[msg.say] = true
 		heard.emit(msg.say)

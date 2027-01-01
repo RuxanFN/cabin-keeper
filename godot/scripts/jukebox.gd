@@ -60,7 +60,7 @@ func prompt_for(player: Node3D) -> String:
 	if player.global_position.distance_to(global_position) >= REACH:
 		return ""
 	var now: String = "off" if station == 0 else CarRadio.STATIONS[station - 1].name
-	return "E: change the jukebox's station (%s)" % now
+	return "E: change station (%s)" % now
 
 
 func interact(_player_node: Node3D) -> void:

@@ -20,5 +20,5 @@ for f in "${todo[@]}"; do
 done
 if [ ${#nrm[@]} -gt 0 ]; then sed -i -e 's|^compress/mode=.*|compress/mode=2|' -e 's|^compress/normal_map=.*|compress/normal_map=1|' "${nrm[@]}"; fi   # BC5
 if [ ${#col[@]} -gt 0 ]; then sed -i -e 's|^compress/mode=.*|compress/mode=2|' -e 's|^compress/high_quality=.*|compress/high_quality=true|' "${col[@]}"; fi   # BC7
-if [ ${#todo[@]} -gt 0 ]; then imp; fi
+if [ ${#todo[@]} -gt 0 ]; then sed -i 's|^process/size_limit=0|process/size_limit=4096|' "${todo[@]}"; imp; fi   # no map over 4096; a smaller one stays as it is
 echo "${#todo[@]} maps newly compressed"

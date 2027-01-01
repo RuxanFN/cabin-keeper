@@ -6,6 +6,7 @@ extends Node
 const SNOW_LAYER := 1 << 18   ## Fire.SNOW_LAYER
 static var wind := Vector2(1, 0)   ## Snowfall.wind, as it blows now
 static var squall := 0.0           ## a blizzard's gusts: 0 between them, 1 when you can hardly see your own boots (snowfall.gd)
+static var aurora := 0.0           ## how bright the northern lights are, 0 to 1 (sky.gd)
 static var sheltered := false      ## you are in the car or under a town roof: out of the wind (snowfall.gd)
 
 

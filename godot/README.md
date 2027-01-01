@@ -19,8 +19,10 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
 - **Startup** (`scripts/boot.gd`, `Boot`, the first autoload): neither it nor `splash.gd` may name a heavy script (a `class_name` pulls in
   the whole game: that was the 15 s blue screen); use `load("res://...")` at run time. Godot draws the logo itself
-  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s, and the curtain holds it 2 s more (`curtain_show.gd LOGO_HOLD`). Then the splash's first frame
-  stays up and moves (`shaders/splash_idle.gdshader`: breathing, tail, blinks, snow, flames, all from noise, so nothing repeats) while a worker loads the title, about 13 s; then the film plays once, straight through, from that frame (`Boot.go`) with the title built behind it, and lets the live title come out of its last frame, solid snow, the camera flying in (`title.far`). In a long build the title runs, call
+  (`boot_splash` in `project.godot`), `splash.gd` holds it only until the curtain (below) is up, about 3.3 s, and the curtain holds it 2 s more (`curtain_show.gd LOGO_HOLD`). Then the film plays
+  at once, straight through, while everything loads behind it, and comes out on a picture of the menu's own view, with the logo, falling snow and "Loading" (`menu_wait.gd`).
+  The picture moves (Kevin, 2026-12-31: "right now it's still"): it is five pictures from along the menu camera's drift, each with its depths, and `menu_wait.gdshader` makes the view in between, with flickering lamps, stars and northern lights; the smoke is the game's own (`light_fire`). The live camera goes on from where it was (`Curtain.drift`). The live title takes its place from the same spot when it is ready (`_fill`, below), about 33 s from the start.
+  **Nothing may make the splash wait** (Kevin, 2026-12-31: "Biscuit just blinks for 10 seconds straight"). After a change to the cabin or its yard, take the pictures again, for all three weathers, and import them: `tools/menu_picture.gd`. In a long build there is
   `Boot.pump()` between the pieces: it draws the splash's next frame, and does nothing at any other time (nor with the curtain, below). `assets/splash/materials.res`
   lists the title's shaders and kinds of material, compiled behind the logo; after giving the title new ones, launch with
   `-- --list-materials` to write it again. On a screen wider than 16:9 the splash shows whole, with dark sides, until the dive.
@@ -29,18 +31,22 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   may not name `Driveway`, `Wake`, `CrystalMine`, `World`, `Cooking` or `Cheats`: any of them compiles most of the game and loads
   the mine's and the fair's models before the menu. Use the light class each is built on (`DriveLane`, `WakeState`, `CrystalLook`; `SkyLook` for
   what the curtain needs of `NightSky` and `Fire`), or `load("res://...")` at run time. The title's inn has `outside_only` set, which leaves
-  out what only the game needs. `--title --check` fails if one of them comes back. The game's scripts are compiled once the title is up,
+  out what only the game needs. This has come undone (2026-12-31: the title brings in 284 of the 380 scripts, through `yard_fence.gd`, `hands.gd` and `guest.gd`); behind
+  the splash that costs nothing, as all of them are needed there anyway, so `--title --check` no longer fails on it. The game's scripts are compiled once the title is up,
   by one thread, before any scene is read (`GameState.load_ahead`, which also installs F9): two threads compiling scripts that name each other hang for good.
+- **Music while it loads** (Kevin, 2026-12-31): the menu's song starts as the splash comes out on the picture (`splash.gd _early_music`), and plays on over the loading screen after Play (`title.gd give_music`, `loading_screen.gd _end_song`), until the game is there. The game plays it, not the curtain: a busy main thread does not stop the sound.
 - **The curtain** (Kevin, 2026-12-25: "zero freezing"; `scripts/curtain.gd`, `Curtain`, in the game; `scripts/curtain_show.gd` at the other end):
   on Windows the splash and the loading screen are drawn by a second copy of this program (`-- --curtain <port> <key> <the game's process>`), in a see-through
   window laid over the game's. Building a scene holds the game's main thread for up to a second at a time in hundreds of places; the
   curtain has a main thread of its own, so its picture never waits for them. Boot starts it before the splash and it ends when the
   loading screen lifts; `title.gd` starts another when the menu comes back. They talk over a local socket, one JSON object a line.
-  - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain the
-    title is still built behind the Godot screen. Nothing is read before the curtain is up (or `FIRST`, 4 s): reading on every core at
+  - The splash starts as soon as the curtain is up, and the title loads, builds and is first drawn behind it. Without a curtain (`--no-curtain` tries it)
+    everything loads behind the Godot screen and "Loading...", and the film then runs straight into the live menu: loading behind it froze its last frame (Kevin, 2026-12-31).
+    The curtain's scripts load `menu_wait.gd` by its path: by class name it failed in a copy that had pulled new files and not imported them. Nothing is read before the curtain is up (or `FIRST`, 4 s): reading on every core at
     once starved its start, and the Godot screen stood 2 s longer.
-  - The film ends on a sheet of snow, which must not stand there waiting for the title (Kevin, 2026-12-31: "a white thing"). `splash_wait`
-    in the settings file is how long this PC keeps the first frame up after the title is loaded: each start corrects it by how late or early the title was.
+  - **The menu comes up only when nothing is left to load** (Kevin, 2026-12-31: it "stutters like crazy"). `splash.gd _fill` puts the
+    drone's road and town in, builds the game's own after them, and draws each drone shot once (`TitleDrone.warm`), all behind the picture. At the menu that
+    froze it for up to a second at a time, for 12 s. It costs about 10 s. The film's own last two frames are a flat sheet of snow: `Boot.LAST` leaves them out.
   - What still reaches it is the graphics card: one very long draw or a burst of uploads in the game stops every program on the card.
     So the town loads on one thread (`world.gd _stream`), and `splash.gd _make_buffers` makes Godot's four
     512 MB upload buffers (what an 8192 x 8192 picture needs) behind the logo. If `--qa-startup` prints an "upload buffers" line while
@@ -55,20 +61,18 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
   - **Most of the loading screen's work is done before Play is pressed** (Kevin, 2026-12-29: "10 seconds"; it took 20). Behind the splash,
     which nobody can skip for that reason: the inn's files are read, the game's shaders are made up (`Boot.kinds`; `-- --list-materials` lists them again)
     and the physics sorts the baked collision shapes (`static_collision.gd presort`: it does that on the main thread, once per shape).
-    At the menu a worker builds the road, the town and the inn (`GameState._build_ahead`, `World.build_ahead`, `LoadingScreen.make_ahead`).
+    Behind the splash too, a worker builds the road, the town and the inn (`GameState._build_ahead`, `World.build_ahead`, `LoadingScreen.make_ahead`).
     Tried the other way on 2026-12-30, the shaders and shapes behind the loading screen: the menu came at 12 s, not 19, but Play took 18 s, not 10. Kevin
     wants it here.
     An inn built ahead is used only if the save has not changed since. Someone who presses Play at once waits longer, for what is not built yet.
     New game also waits for the town (`World._town_first`), because the train comes in through it.
   - Bake the colliders again after pulling this: the file now holds the models' own shapes and the shops' too. With an old one the game works, but loads slower.
-  - Known: the menu freezes for 0.4 and 0.8 s, once each, when the first road and the first town are finished. The time goes in the physics queue
-    (`flush` on the main thread). Letting the worker rest between shapes did not help.
   - Its window is `exclusive`, or Godot gives it no owner and it falls behind the game's black window after tabbing out and back.
     The helper takes the keyboard as it starts and then lets the game have it back (`enable_for_stealing_focus`).
   - Nothing else in that process keeps a font or picture alive: hold what you draw with (`UiStyle.font`), or it turns into blocks.
   - No curtain (not Windows, headless, `--check`, `--shot`, `--ui-shots`, `-- --no-curtain`, or it does not come up in 6 s): the game
     draws both screens itself, as before.
-  - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game, `wait=16` to stay 16 s at the menu, not 5) plays a whole start
+  - `godot_console --path godot --audio-driver Dummy -- --qa-startup` (`tools/startup_log.gd`; add `new` for New game, `wait=16` to stay 16 s at the menu, not 5; `menu` to stop there, and fail if the menu stood still for over 60 ms; `cuts` for the drone's shots) plays a whole start
     on a scratch save, about 70 s, and exits 1 if the curtain had any frame over 25 ms. Run it after changing what loads under
     these screens. Its log is `user://logs/curtain.log`.
 - `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.
@@ -231,7 +235,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 - Car polish: a tailpipe under the rear right (`Exhaust` marker) breathes `ChimneySmoke.make_puffs` puffs while the engine
   runs (lit by the scene, reddened by the tail lights). The tyres press grooves into the
   snow anywhere in the world (`drive_car._tracks`: every 20 cm a wheel rolls on ground snow, `SnowTrails.is_snow`, it presses a treaded groove with a rim from where it pressed last, `SnowTrails.press_tyre`). The rear-view
-  mirror is live (`CarCockpit._mirror`: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
+  mirror is live (`CarCockpit._mirror`, its picture hidden unless you look from the seat: before its first one it is leftover video memory and glares: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
   while the driver's-seat camera is current). The engine bay and hood underside are `CarBay` grey, not black.
   L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
   sits lower (z .885, r .056) so the dash pad no longer hides its top, and the dials have their numerals (the labels had no text).
@@ -489,7 +493,10 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   - Forgetting it fills the card (2026-12-25): the station, coach and map stand went in uncompressed, 960 MB instead of 240, and Main menu then New game on a
     16 GB card took 71 s with "Couldn't create Vulkan swapchain" every frame. Only `-- --check` looks for uncompressed maps.
   - **No map over 4096 (2026-12-26):** the 32 clay maps baked at 8192 have `process/size_limit=4096` in their `.import`, as the shops' rooms had: 2 GB less of the
-    card, and of 96 views before and after only 8 lost more than 5% of their fine detail. Set it on a new 8192 map too; the picture itself stays full size.
+    card, and of 96 views before and after only 8 lost more than 5% of their fine detail. `vram.sh` sets it on every map it compresses; the picture itself stays full size.
+  - **Again (2026-12-31):** the cellar tunnel went in without `vram.sh`, and 17 older maps had no limit: 14.7 GB instead of 11.5. Back in the inn from the
+    menu with the town in, that was 20 fps instead of 132 (RTX 4080 SUPER, 2560x1440). The inn by itself (`--perf-spots`) showed nothing: measure with
+    `--inn --gfx 2 --qa-soak 1`.
 - **One copy of the game at a time on a 16 GB card (2026-12-25):** a copy needs about 11 GB of it, so with two open buffers fail (`VkResult error -2`), and Godot
   or AMD's driver then crashes, often with no message (exit 0xc0000409). Before debugging a windowed crash, look for a second copy.
 - **The curtain's process loads as little as it can (2026-12-25):** its train (`loading_train.gd`) reaches 219 scripts, and everything they `preload` goes on the
@@ -984,6 +991,7 @@ Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's 
 - Beds and events once `n.live`: music chosen between songs by location, time and activity (a record on the gramophone plays once, `Sfx.play_record`, then 6 s of quiet and the night's music again), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
 - **Music that follows the moment (2.0, 2026-12-29):** `Sfx.moment()` says what the inn is like: `storm` (a blizzard or windy night, outdoors too), `asleep` (every guest is, or the night is over), `busy` (two or more guests up) or nothing. `_follow` eases the Music bus' equaliser and loudness to `TONES` over a few seconds: soft and muffled, a bit fuller, low and dark. Once a moment has lasted 8 s and the song has had 40 s, the song fades out for one of `MOMENT_SONGS`. Never on a record, a radio, the jukebox or in town. Test: `-- --check --only audio` (`_moments`).
 - **No sound is made by code (Kevin, 2026-12-28).** Everything 1.0's synth once made was recorded again with Astra (Codex's Sound generator): `tools/pad_sounds/sounds.py` says what to record, `cut.py` cuts and levels it into `assets/sfx/pads/`. A name in `pads/index.json` wins over the same name in `baked/index.json` (older recordings). Loops and the horn: `tools/cut_loops.py`; the guitar: `tools/cut_guitar.py`. Plops use `fish_plop`; icing and blue ice use the sled's snow hush, made duller (`HOLDS.ice`, `cut_loops.py`), as Astra never got an icing bag right.
+- **The small sounds of the world (Kevin, 2026-12-31):** `scripts/ambient_life.gd` (`AmbientLife`, added by `mountain_inn.gd`) asks `place()` where the keeper is (inn, cellar, mine, shop, out, car) and plays what belongs there. Lasting ones are `Sfx.bed` at a spot (river, the grocery's cooler, the cave; no electric hum for the lamps or wires: its recording was mostly hiss and was heard as static, taken out 2026-12-31); the rest come on clocks of their own (`_due`). `outdoors()` is the table of what is heard at which hour and weather, `ROOMS` the same for the shops: add a line there for a new one. The rivers are the meshes `Shallows` knows; each mesh is read once, when you first come near. Elsewhere: the wall clock ticks in `sky.gd` with its pendulum, snow slides off the roof in `roof_snow.gd` (from indoors, half the time), a shovel round the corner in `town_chores.gd`, and `cat.gd` `hear()` turns Biscuit's ears to the mouse. The hum of the lamps stops with the power. The aurora is `crystal_chime` slowed down, one tone running into the next. Recordings: `AMBIENT` in `tools/pad_sounds/sounds.py`. Checks: `--inn --check --only ambient` and `--only rooms` (`check_ambient.gd`), and the cavern in `--road --mine --check`.
 - **Rewards and money (Kevin, 2026-12-28):** soft reward recordings are turned up by `REWARD_DB` in `audio.gd`. Whenever `g.coins` rises while the HUD shows, `hud_top.gd` calls `Sfx.earn(amount)`: `coins_in`, or `coins_big` from 10 coins, a whole tone higher each time within 5 s (three times at most). So a script that pays coins must not play its own coin sound; paying out plays `coins`. The morning ledger has `ledger_pay` and `extra_tip`. Cutting food never chimes (`burst(..., false)` in `prep_game.gd`).
 - Hooked so far: footsteps (keeper by surface, NPCs from `NpcPrints.stepped`), chop/split, the door, soup and cocoa sips, cookie munch, serving, stirring bubbles, coins at the morning tally, casting and the bite, the cat's meow and purr, the clock strike.
 - **Vinyl shelf (Kevin, 2026-12-25; design `docs/superpowers/specs/2026-12-25-vinyl-shelf-design.md`):** `scripts/vinyl.gd` (`Vinyl`, added by `inn.gd`) is the shelf on the back wall and the gramophone, both there with `g.gifts.record`. E at the shelf leans in (`ui_open`, so the clock waits), A/D or the wheel slides sleeves out, E takes one (`n.vinyl`, `Hands.carried`), and the sleeve of the one that is on (`g.platter`, saved) stands on top. **The gramophone is played by hand** (`scripts/vinyl_deck.gd`, `VinylDeck`): E leans in, then you hold the left button and drag: the record out of its cover, a click sets it on the platter, then drag the needle over to the record; let go there and it lowers, and only then the song starts. Let go too early and it goes back to where you took it; Esc leans out. A record already on is first dragged off and into its cover, and comes to your hands. E does each step without the mouse (held for the needle). The mouse moves `t` along the path of what you hold on the screen (`drag`, `DRAWS`). Everything there is a pose computed from one number `t` (0 to 5, see its header), so each move also runs backward: change a move in `_cover_at`, `_disc_at`, `_arm_basis` or `_hands`, never with a tween. `ArmRest` in `vinyl_shelf.glb` must match `PIVOT`, `PARKED` and `RESTING`, and `FingerLift` (the brass tab on the needle's head, pinched by a second right mitten, `_fingers`) must match `LIFT`. The tonearm is hung on a pivot in code, so `GramTonearm`, `GramSoundbox`, `Record` and `GramDiscLabel` must keep their names, and `StaticBatch.MOVING` leaves the gramophone alone. A new song: a line in `Sfx.RECORDS`, a cover in `cabin-keeper/blender/record_covers.py` (21 sleeves, with spines starting in cell 21), then `build_vinyl_shelf.py` (`COUNT`) and `check_vinyl.gd`. Pictures: `-- --inn --all-up --vinyl-shots <dir> [browse|hands|close|deck [from to step]|drag|near]`; `play` runs it in real time (film it with `--write-movie`), and `-- --inn --vinyl-shots <dir> check` runs only its check. The check is also in `-- --check`.
@@ -1524,3 +1532,15 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **Cider:** `g.cellar`, three casks, each null or `[night filled, mugs left]`; `quality(nights)`. It is a `Treats` kind, left out of the guests' favourites. `g.cellarFound`, `g.cellarTin`.
 - **Models:** `blender/build_clay_cellar.py -- bookcase,cellar,cider`. **Sounds:** `CELLAR` in `tools/pad_sounds/sounds.py`.
 - **Check:** `-- --check --only cellar`. **Pictures:** `-- --inn --cellar-shots <dir>` (`QA_CELLAR=down@4.6,room`).
+
+### The cellar's tunnel and the pump cart (Kevin, 2026-12-31)
+- **`cellar_tunnel.gd` (`CellarTunnel`, a child of `Cellar`):** the tunnel's meshes and walls, the cart, Ada's trunk, the icicles. **`tunnel_way.gd` (`TunnelWay`):** the plain facts of the route (`at(s)`, `near(p)`, `inside(p)`), which the snow, sounds, forest and cellar ask. It names no other class. Design: `docs/superpowers/specs/2026-12-31-cellar-tunnel-design.md`.
+- **One real place, about 60 m long.** The route is written once, as `WAY` and `LEVEL` in `blender/build_clay_tunnel.py`, which also writes `data/cellar_tunnel.json`. Change it there, rebuild `tunnel,falls`, and bake the colliders.
+- **What stands in the woods** is built with the yard (`CellarTunnel.outside`, from `mountain_inn.gd _make_yard`), which also opens the yard's snow where the tunnel comes up (`_dig`). Trees keep off it through `TunnelWay.clear`.
+- **The ride:** `s` is metres along. `_stroke` reads W and S (or the stick): each full stroke the other way adds `STROKE`, most on a steady beat. It never stops by itself (`CRAWL`), and brakes by itself at the ends. `auto` pumps for checks and pictures.
+- **Dark:** in the tunnel the keeper's camera has its own environment (`_breathe`), as in the mine. `Cellar.down` is true in the tunnel too, and follows where the keeper really is.
+- **Saved:** `g.tunnelOpen` (the icicles are down), `g.tunnelTrunk` (the photograph on the wall by the bed and the two ice lanterns before the porch), `g.cartTold`.
+- **Models:** `blender/build_clay_tunnel.py -- tunnel,falls,icefall,spring,cart`. Then `bash godot/tools/tripo/vram.sh`. **Sounds:** `TUNNEL` in `tools/pad_sounds/sounds.py`.
+- **Below the falls:** a pool, a small frozen river and a tarn (`blender/build_tunnel_river.py`, laid into the yard's own ground: build it again when the yard changes), with a spring over the lip (`Falls_spring`). The ice is `shaders/ice_falls.gdshader`. The woods round it are `forest.gd _grove`.
+- **Lanterns** hang from `CellarTunnel.chain`, never from nothing: the check looks for wood over every chain.
+- **Check:** `-- --inn --check --only tunnel` (the real yard, not the bare harness). **Pictures:** `-- --inn --tunnel-shots <dir>` (`QA_TUNNEL=arch,ride@12:-1,falls`).

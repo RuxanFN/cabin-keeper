@@ -2,17 +2,20 @@ extends Node
 ## The game's main scene: the Godot logo, the KC Interactive splash, then the title, as one camera move.
 ## Biscuit taps a snow globe, its snow swirls up, and the camera goes through the glass and between the letters into the little
 ## cabin's own night, which is the menu's. boot.gd draws the pictures. Here:
-##   logo   the Godot screen, still and silent, until the curtain is up; then the splash's first frame, moving
-##          (shaders/splash_idle.gdshader), while the title's scripts load on a worker (at least LOGO_MIN).
+##   logo   the Godot screen, still and silent, while the title's scripts load on a worker (at least LOGO_MIN).
 ##   show   the splash, 4 s, once. The title is built behind it, then shown a few parts a frame (its first draw compiles shaders).
 ##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
+## With the curtain (curtain_show.gd) the splash plays at once, whatever is loading, and comes out on a picture of the menu's view
+## (menu_wait.gd), which stays until the live one is ready behind it. Nothing may make the splash wait (Kevin, 2026-12-31).
+## Without one (it can fail, or not be there) loading would freeze the film, so all of it comes first, behind the Godot screen and the
+## word "Loading", and the film then runs straight into the live menu.
 ## It can't be skipped (Kevin, 2026-12-29): the game is read behind it, or the loading screen would take that much longer. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
 ## Launch flags that mean "go straight to a scene" (`Boot.DIRECT`) skip it all, unless `--title` is given.
 
 const TITLE := "res://scenes/title.tscn"
 const MAIN := "res://scenes/main.tscn"
 const LOGO_MIN := 1.5      ## seconds the Godot screen is up, the engine's own start included
-const CUT := 120 / 30.0     ## the splash's last frame, solid snow: the live title comes out of it, and it holds until the title is ready
+const CUT := 116 / 30.0     ## between the letters, in the thick of the snow: the live title comes out of it
 const BUILD := 0.45        ## the title's build starts here, once the splash has faded in
 const REVEAL := 1.9        ## the title is first drawn from here, behind the picture: its first frames take 0.1 s each, so they come while only the snow moves
 const BLEND := 0.5         ## the snow clears off the live title
@@ -22,14 +25,14 @@ const T_UI := 1.15         ## the menu comes up, seconds into the landing
 const WARM := "res://assets/splash/materials.res"   ## one of each kind of material in the title: `-- --list-materials` writes it (`list_materials`)
 const GAME := "res://assets/splash/game_materials.res"   ## the same for the inn, the road and the town, less what the title has: written behind the loading screen (loading_screen.gd)
 const SMOOTH := 3          ## smooth frames in a row that say the title is ready...
-const WAKE := 0.6          ## under the curtain: seconds before the cut the title goes back to its full frame rate...
+const WAKE := 0.6          ## under the curtain: the most seconds to wait for SMOOTH
 ## The cabin's furniture (InnDress.lib_path), read beside the title's scripts, which take as long
 const LIBS := ["clay_furniture.glb", "clay_cabin.glb", "furniture.gltf", "decor.gltf", "extras.gltf", "items.gltf", "props.gltf", "kitchen.glb", "treats.glb", "clay_snowman.glb", "clay_inside.glb", "clay_beds.glb", "clay_lamps.glb"]
 const SOLID := preload("res://scripts/static_collision.gd")
 const BUFFERS := 4         ## `_make_buffers`
+const SORT_MS := 50        ## ms of sorting collision shapes a frame, which only the curtain hides
 const FIRST := 4.0         ## s after the start the reading begins, though the curtain is not up
-const EARLY := 0.3         ## s the title aims to be ready before that
-const RESTING := 30        ## ...from this
+const FILL_MAX := 40.0     ## s `_fill` may take: a slow computer builds the rest at the menu
 const UNSEEN_SCALE := 0.25 ## under the curtain the title is first drawn small (as LoadingScreen.UNSEEN_SCALE): at full size a busy graphics card took 10 s, and the snow stood still
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
 
@@ -38,11 +41,14 @@ var _fast := false         ## --check / --shot: skip the splash after a moment
 var _ahead := false        ## the game is being read (GameState.load_ahead)
 var _state := ""           ## logo, show, land
 var _canvas: Control       ## the pictures
+var _hint: Control         ## "Loading...", where there is no curtain
 var _sound: AudioStreamPlayer
 var _buffers := false      ## `_make_buffers` is done
+var _sorted := false       ## the physics has sorted the collision shapes (SOLID.presort)
 var _raising := false      ## waiting for the curtain to come up
 var _far := false          ## the curtain (curtain.gd) shows the splash, over this window: here the Godot screen stays up under it
 var _title: Node
+var _tune: AudioStreamPlayer   ## the menu's music, before there is a title
 var _job := -1             ## the worker's task: the keepers' bodies for the menu's two photos, a second each
 var _kinds: Array = []     ## [class, its properties] of the materials to make up behind the Godot screen
 var _kept: Array = []
@@ -56,7 +62,11 @@ var _land := 0.0           ## seconds into the landing
 
 func _ready() -> void:
 	if Boot.is_curtain():
-		add_child(load("res://scripts/curtain_show.gd").new())
+		var show: GDScript = load("res://scripts/curtain_show.gd")
+		if show and show.can_instantiate():
+			add_child(show.new())
+		else:   # at once, so the game does without it
+			get_tree().quit(1)
 		return
 	if Boot.direct():
 		load("res://scripts/cheats.gd").install(get_tree())
@@ -77,15 +87,18 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
-	if Boot.curtain:
+	ResourceLoader.load_threaded_request(TITLE)   # its scripts, one thread for 12 s: the longest of it all, so first
+	if not _fast:
 		_make_buffers()
+	if not Boot.curtain and not _fast:
+		_say_loading()
+	if Boot.curtain:
 		_raise()
 		while _raising and Time.get_ticks_msec() < FIRST * 1000.0:   # reading at once, on every core, held it up by 1.5 s
 			await get_tree().process_frame
 	_kinds = kinds_in(WARM)
 	Boot.kinds = kinds_in(GAME) if not _fast else []
-	ResourceLoader.load_threaded_request(TITLE)
-	if Boot.curtain and ResourceLoader.exists(SOLID.BAKED):
+	if not _fast and ResourceLoader.exists(SOLID.BAKED):
 		ResourceLoader.load_threaded_request(SOLID.BAKED)
 	if DisplayServer.get_name() != "headless":   # its renderer crashes when two threads make meshes at once
 		for l in LIBS:
@@ -99,12 +112,7 @@ func _process(dt: float) -> void:
 			_wait()
 		"show":
 			Boot.advance()
-			if _far:
-				if Boot.time < CUT - WAKE:
-					return
-				if Engine.max_fps == RESTING:
-					_full()
-			elif not _title or (Boot.time < REVEAL and not _fast):
+			if not _far and (not _title or (Boot.time < REVEAL and not _fast)):
 				return _canvas.queue_redraw()
 			_live()
 			if _reveal(dt) and (_at_cut() or _fast):
@@ -112,8 +120,12 @@ func _process(dt: float) -> void:
 				Quality.display()
 				_title._ui.visible = false
 				_title._t = 0.0   # the drift starts from the front
+				if _title._drone:
+					_title._drone.t = 0.0
 				if _far:   # the live title shows at once, and the curtain fades off it
 					_over = 1.0
+					_land = FLY - 1.0   # the picture's camera has flown in already
+					_title.show_menu(true)
 					Boot.curtain.tell({"do": "land", "secs": BLEND})
 		"land":
 			if not is_instance_valid(_title):   # already on its way to a game
@@ -132,14 +144,17 @@ func _wait() -> void:
 		Boot.make_up(_kinds.pop_back())
 	elif Boot.kinds and LIBS.all(func(l): return ResourceLoader.load_threaded_get_status("res://assets/models/" + l) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 		Boot.make_up(Boot.kinds.pop_back())
+	elif not _fast and not _sorted and ResourceLoader.load_threaded_get_status(SOLID.BAKED) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var t0 := Time.get_ticks_msec()
+		while not _sorted and Time.get_ticks_msec() - t0 < SORT_MS:
+			_sorted = SOLID.presort()
 	if ResourceLoader.load_threaded_get_status(TITLE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (Time.get_ticks_msec() < LOGO_MIN * 1000.0 and not _fast):
 		return
 	if not _ahead and not _fast and DisplayServer.get_name() != "headless":
 		_ahead = true
 		GameState.load_ahead()   # the inn, its road and town: beside the shaders still to come and the film
-	if Boot.kinds or (_far and not SOLID.presort()):   # those stop this thread for up to 0.3 s, which only the curtain hides
+	if Boot.kinds or (not _fast and not _sorted):   # those stop this thread for up to 0.3 s, which only the curtain or a still picture hides
 		return
-	_go()
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
 		var guest: GDScript = load("res://scripts/guest.gd")
 		var robe: GDScript = load("res://scripts/wardrobe.gd")
@@ -157,25 +172,51 @@ func _wait() -> void:
 	_show.call_deferred()   # after the grain, which Godot draws at the end of this frame
 
 
-## The curtain plays the splash as soon as it can, and the title loads behind it.
+## The curtain plays the splash as soon as it can, and the title loads behind it and the picture it comes out on.
 func _raise() -> void:
 	_raising = true
-	var up: bool = await Boot.curtain.raise({"do": "splash", "volume": _volume()})
+	Boot.weather = Boot.pick_weather()
+	Boot.curtain.heard.connect(func(what):
+		if what == "cut":
+			_early_music()
+		elif what == "at" and is_instance_valid(_title):   # the live camera goes on from where the picture's is
+			_title._t = Boot.curtain.drift.x
+			_title.way = Boot.curtain.drift.y
+			for s: GPUParticles3D in _title.find_children("ChimneySmoke", "", true, false):   # as tall as the picture's
+				s.preprocess = s.lifetime
+				s.restart())
+	var up: bool = await Boot.curtain.raise({"do": "splash", "volume": _volume(), "weather": Boot.weather, "saved": GameState.load_game()})
 	_raising = false
 	if not up:
 		Boot.open_frames()
+		_say_loading()
 		return
 	_far = true
 
 
-## The title's scripts are in, and the build takes about as long as the splash: Biscuit may lift her paw.
-func _go() -> void:
-	while _raising:
+## No curtain: the Godot screen stays until the film can run without a stop, so it says why.
+func _say_loading() -> void:
+	_hint = load("res://ui/pixel_hud.gd").text("Loading...")
+	_canvas.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	_hint.position.y -= _canvas.size.y * 0.12
+
+
+## The road, the town and the inn, for the menu's drone and for the game, go in behind the picture of the menu. At the menu they froze it for up to a second at a time, for 12 s (Kevin, 2026-12-31: "stutters like crazy").
+func _fill() -> void:
+	var world: GDScript = load("res://scripts/world.gd")
+	var ls: GDScript = load("res://scripts/loading_screen.gd")
+	var t0 := Time.get_ticks_msec()
+	ls._unseen = true   # bigger pieces a frame
+	get_viewport().disable_3d = true   # the graphics card is the curtain's
+	while Time.get_ticks_msec() - t0 < FILL_MAX * 1000.0 and is_instance_valid(_title):
+		if _title.fill() and world.build_ahead() and ls.made_ahead():
+			break
 		await get_tree().process_frame
-	if _far:
-		var wait: float = GameState.settings.splash_wait
-		Boot.curtain.tell({"do": "go", "after": wait})
-		Boot.play(wait)
+	ls._unseen = false
+	get_viewport().disable_3d = false
+	if is_instance_valid(_title) and _title.fill():
+		await _title._drone.warm()
 
 
 func _volume() -> float:
@@ -183,9 +224,9 @@ func _volume() -> float:
 
 
 func _show() -> void:
-	if not Boot.curtain:
+	if _fast:
 		Quality.display()
-	if Boot.curtain:   # the title is built and first drawn behind the still Godot screen: its first frames keep the graphics card from the curtain too
+	else:   # the title is built and first drawn behind the still Godot screen: its first frames keep the graphics card from the curtain too
 		_state = "build"
 		while not _buffers:
 			await get_tree().process_frame
@@ -197,19 +238,16 @@ func _show() -> void:
 			await get_tree().process_frame
 		while _raising:
 			await get_tree().process_frame
+		await _fill()
 		_settle = 0.0
 		_smooth = 0
-		if not _far or Boot.time >= CUT - WAKE:
-			_full()
+		_full()
 	_state = "show"
 	if _far:
-		# the film ends on a sheet of snow: with the title not ready, that stood there for a second. So the next start holds the first frame for as long as this one was late
-		GameState.settings.splash_wait = clampf(GameState.settings.splash_wait + Boot.since() - (CUT - WAKE - EARLY), 0.0, 8.0)
-		GameState.save_settings()
-		if Boot.time < CUT - WAKE:
-			Quality.display()
-			Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
 		return
+	if _hint:
+		_hint.queue_free()
+	get_viewport().disable_3d = not _fast   # until REVEAL: the graphics card is the film's
 	Boot.play()
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = load("res://assets/splash/splash.wav")
@@ -243,7 +281,7 @@ func _make_buffers() -> void:
 
 ## The title behind the picture. The build holds the main thread, so Boot draws meanwhile (`Boot.pump`).
 func _build() -> void:
-	if not Boot.curtain:
+	if _fast:
 		RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
 		Boot.hold(true)
 		get_tree().node_added.connect(_tick)
@@ -253,7 +291,7 @@ func _build() -> void:
 	get_tree().current_scene = _title
 	_title._music.stop()   # it starts as the camera comes out of the snow
 	_title._ui.visible = false
-	_title.far = FROM
+	_title.far = 0.0 if _far else FROM
 	for path in [".", "Inn", "Inn/Model"]:
 		for c in _title.get_node(path).get_children():
 			if c is Node3D and c.visible and c.name != "Inn" and c.name != "Model":
@@ -268,7 +306,7 @@ func _build() -> void:
 
 ## The scene draws the picture itself again.
 func _hand_over() -> void:
-	if Boot.curtain:
+	if not _fast:
 		load("res://scripts/guest.gd").drop_bare()
 		return
 	get_tree().node_added.disconnect(_tick)
@@ -327,21 +365,33 @@ func _reveal(dt: float) -> bool:
 
 ## Out of the snow: the live title, its camera flying in and slowing into the menu.
 func _come_in(dt: float) -> void:
-	if not _title._music.playing:
-		_music_in()
+	if _tune:
+		_title.take_music(_tune)
+		_tune = null
+	elif not _title._music.playing:
+		_music_in(_title._music)
 	_over = minf(1.0, _over + dt / BLEND)
 	_land += dt
 	if _fast:
 		_land = FLY
-	_title.far = FROM * pow(1.0 - minf(1.0, _land / FLY), 2.6)
+	_title.far = 0.0 if _far else FROM * pow(1.0 - minf(1.0, _land / FLY), 2.6)
 	if not _title._ui.visible and _land >= T_UI:
 		_title.show_menu()
 	if _land >= FLY and _over >= 1.0 or _fast:
 		_done()
 
 
-func _music_in() -> void:
-	var m: AudioStreamPlayer = _title._music
+## The splash has come out on the menu's picture: its music starts there, and the title takes it over.
+func _early_music() -> void:
+	_tune = AudioStreamPlayer.new()
+	_tune.stream = load(Sfx.record_path(Sfx.RECORDS.keys()[0]))   # title.gd _songs
+	var v: float = GameState.settings.get("music", 0.55)
+	_tune.volume_db = -80.0 if v <= 0.0 else linear_to_db(v)   # title.gd _apply_volume
+	add_child(_tune)
+	_music_in(_tune)
+
+
+func _music_in(m: AudioStreamPlayer) -> void:
 	var to := m.volume_db
 	m.volume_db = -40.0
 	m.play()

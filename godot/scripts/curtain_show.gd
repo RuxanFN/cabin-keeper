@@ -6,9 +6,10 @@ extends Node
 ## Nothing slow may run here while a picture is up: what the loading screen needs is loaded and drawn once, unseen, after the splash.
 
 const IDLE_FPS := 20
-const CUT := 120 / 30.0       ## splash.gd
+const CUT := 116 / 30.0       ## splash.gd
 const LOGO_HOLD := 2.0        ## the Godot screen, held here: without it, it was gone as soon as the window had gone full screen (Kevin, 2026-12-31: "theres no godot screen")
-const ROOM := Vector2(0.12, 0.9)   ## seconds of splash.wav with only the room in them
+const BLEND := 0.5            ## s the film takes to clear off what is under it
+const TAKE := 0.1             ## s the game has to put its camera where the picture's is, before the picture fades
 const VIEW := "res://scripts/loading_view.gd"
 
 var _link := StreamPeerTCP.new()
@@ -18,14 +19,14 @@ var _splash: Control
 var _load: Control            ## loading_view.gd
 var _dark: ColorRect
 var _sound: AudioStreamPlayer
-var _hush: AudioStreamPlayer  ## the room's sound, until the splash's own begins
-var _alive: ShaderMaterial    ## shaders/splash_idle.gdshader: the first frame moves while the title loads
-var _held := 0.0              ## seconds it has moved for
-var _stir := 0.0              ## how much it moves, 0 to 1
+var _wait: Control            ## under the film: what it comes out on, until the title is ready
 var _goal := 0.0
 var _fade := 1.0              ## the splash, going
 var _cut := false             ## the last frame has come
+var _film := 0                ## frames of the film shown, for tools/startup_log.gd
 var _landing := 0.0           ## seconds it takes to go; 0: not yet
+var _take := 0.0              ## s of TAKE left
+var _smoking := false         ## the cabin in the picture has its smoke
 var _warmed := false
 var _met := false
 var _last := 0
@@ -111,24 +112,28 @@ func _process(_dt: float) -> void:
 	if _part and _last and _log:
 		_times.get_or_add(_part, []).append(dt * 1000.0)
 	_last = now
+	if _wait and not _smoking and (_part == "still" or _cut) and ResourceLoader.load_threaded_get_status(VIEW) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_smoking = true   # 70 ms: behind the Godot screen, or at least not in the film
+		_wait.light_fire()
 	if _part == "splash":
+		var was := Boot.frame
 		Boot.advance()
-		_held += dt
-		_stir = move_toward(_stir, 1.0 if Boot.holding else 0.0, dt * 2.0)
-		_alive.set_shader_parameter("t", _held)
-		_alive.set_shader_parameter("amount", smoothstep(0.0, 1.0, _stir))
-		if _hush and not Boot.holding and Boot.time > 0.0:   # the film has begun
-			_sound.play(Boot.time)
-			_hush.queue_free()
-			_hush = null
+		_film += int(Boot.frame != was)
 		if Boot.time >= CUT and not _cut:
 			_cut = true
+			_wait.dive = 0.0
 			_say("cut")
-		if _landing > 0.0:
-			_fade = maxf(0.0, _fade - dt / _landing)
+		if _cut and _fade > 0.0:
+			_fade = maxf(0.0, _fade - dt / BLEND)
+			_splash.visible = _fade > 0.0
+		elif _take > 0.0:
+			_take -= dt
+		elif _landing > 0.0:   # the live title is behind it, from the same spot
+			_wait.modulate.a = maxf(0.0, _wait.modulate.a - dt / _landing)
+			if _wait.modulate.a <= 0.0:
+				_splash_over()
+				return
 		_splash.queue_redraw()
-		if _fade <= 0.0:
-			_splash_over()
 	elif _part == "loading":
 		_load.tick(dt, _goal)
 
@@ -147,12 +152,11 @@ func _do(msg: Variant) -> void:
 			if _part:
 				_win.visible = msg.shown
 		"splash":
-			_play(msg.volume)
-		"go":
-			await get_tree().create_timer(msg.after).timeout
-			Boot.go()
+			_play(msg)
 		"land":
 			_landing = msg.secs
+			_take = TAKE
+			_tell({"say": "at", "drift": _wait.drift(), "way": _wait.way()})
 		"warm":
 			_warm()
 		"loading":
@@ -163,15 +167,13 @@ func _do(msg: Variant) -> void:
 
 # --- the splash -----------------------------------------------------------------------------------
 
-func _play(volume: float) -> void:
+func _play(msg: Dictionary) -> void:
+	_wait = load("res://scripts/menu_wait.gd").new(msg.weather, msg.saved)
+	_win.add_child(_wait)
 	_splash = Control.new()
 	_splash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_splash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_splash.draw.connect(func(): Boot.paint(_splash.get_canvas_item(), _splash.size, smoothstep(0.0, 1.0, _fade)))
-	_alive = ShaderMaterial.new()
-	_alive.shader = load("res://shaders/splash_idle.gdshader")
-	_alive.set_shader_parameter("blink", load("res://assets/splash/blink.png"))
-	_splash.material = _alive
 	_win.add_child(_splash)
 	_show("still")
 	var smooth := 0
@@ -180,29 +182,19 @@ func _play(volume: float) -> void:
 		var was := Time.get_ticks_usec()
 		await get_tree().process_frame
 		smooth = smooth + 1 if Time.get_ticks_usec() - was < 15000 else 0
-	Boot.holding = true   # before the wait: a `go` that comes during it must count
 	_say("up")   # the game starts reading now, behind the Godot screen
 	await get_tree().create_timer(LOGO_HOLD).timeout
 	_part = "splash"
 	Boot.play()
-	_sound.volume_db = volume
-	_hush = AudioStreamPlayer.new()   # the room, while the picture waits
-	var room: AudioStreamWAV = _sound.stream.duplicate()
-	room.loop_mode = AudioStreamWAV.LOOP_PINGPONG
-	room.loop_begin = int(ROOM.x * room.mix_rate)
-	room.loop_end = int(ROOM.y * room.mix_rate)
-	_hush.stream = room
-	_hush.volume_db = volume
-	add_child(_hush)
-	_hush.play()
+	_sound.volume_db = msg.volume
+	_sound.play()
 
 
 func _splash_over() -> void:
 	_idle()
 	_splash.queue_free()
-	if _hush:   # skipped before it began
-		_hush.queue_free()
-		_hush = null
+	_wait.queue_free()
+	_wait = null
 	Boot.finish()
 	_report("splash")
 	_say("gone")
@@ -268,4 +260,4 @@ func _report(what: String) -> void:
 	var s: Array = _times.get(what, [])
 	if what == "loading":
 		s = s.duplicate()
-	_tell({"stats": {"what": what, "ms": s, "scale": Quality.scale()}})
+	_tell({"stats": {"what": what, "ms": s, "scale": Quality.scale(), "film": _film}})

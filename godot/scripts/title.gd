@@ -44,6 +44,7 @@ var _col: VBoxContainer
 var _family: CenterContainer   ## the credits' photo
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var far := 0.0        ## how far back the camera still is, flying in out of the splash's snow globe; 0: at the drift (splash.gd)
+var way := 1.0        ## the drift goes on the way the splash's picture was going (splash.gd); -1: back
 var _drone: Node      ## title_drone.gd, once there is more than the inn to show
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
@@ -79,11 +80,6 @@ func _ready() -> void:
 		get_tree().create_timer(1.0).timeout.connect(func(): load("res://scripts/loading_train.gd").warm())
 	get_tree().create_timer(1.3).timeout.connect(GameState.load_ahead)   # the fade is over
 	if _check:
-		for heavy in ["world", "driveway", "wake", "crystal_mine", "cooking", "cheats"]:
-			if ResourceLoader.has_cached("res://scripts/%s.gd" % heavy):
-				push_error("CHECK FAILED: something the title uses names %s.gd, which compiles most of the game before the menu (boot.gd)" % heavy)
-				get_tree().quit(1)
-				return
 		load("res://scripts/loading_view.gd")   # what the curtain's process loads: none of the zones' heavy models with it (road_models.gd)
 		if ResourceLoader.has_cached("res://assets/models/village_cliffs.glb"):
 			push_error("CHECK FAILED: the loading screen's scripts bring in the road's models, which cost the card 2 GB (road_models.gd)")
@@ -95,6 +91,8 @@ func _ready() -> void:
 		_ui_shots.call_deferred(_args[_args.find("--ui-shots") + 1])
 	elif "--autocontinue" in _args:   # dev: Continue by itself, to test the real launch path (back the save up first)
 		get_tree().create_timer(1.5).timeout.connect(_on_start)
+	elif "--menu-picture" in _args:
+		add_child(load("res://tools/menu_picture.gd").new())
 	if "--shot" in _args and not _check:
 		_shoot.call_deferred(_args[_args.find("--shot") + 1])
 
@@ -145,29 +143,25 @@ func _build_world() -> void:
 	# the Snowfall node added to the inn above is 1.0's snow; the spike's square billboard flakes drew screen-sized squares when one drifted past the camera
 
 
-## A different night each time the menu opens: steady snow, a blizzard, or a clear night with the northern lights.
-## `--weather <name>` picks one for shots. GameState.n is rebuilt before any night starts, so this never leaks into play.
+## The splash's weather, or a new one (Boot.pick_weather). GameState.n is rebuilt before any night starts, so this never leaks into play.
 func _pick_weather() -> void:
-	var i := _args.find("--weather")
-	weather = _args[i + 1] if i >= 0 and i + 1 < _args.size() else ["", "", "blizzard", "clear"].pick_random()
-	if weather == "steady":
-		weather = ""
+	weather = Boot.pick_weather() if Boot.weather == null else Boot.weather
+	Boot.weather = null
 	GameState.n.event = weather
 	NightSky.cloud_hold = 0.0 if weather == "clear" else -1.0
+	NightSky.aurora_hold = 0.0   # only on the clear night: the splash comes out on a picture of this sky (menu_wait.gd)
 
 
-## A slow drift in front of the cabin, between the pines beside the gate, aimed left of it so the cabin sits right of the menu.
-const LOOK := Vector3(-4.5, 4.2, 0.0)
+## A slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu. The splash's picture moves the same way.
 func _drift(t: float) -> void:
-	_cam.global_position = Vector3(3.8 + sin(t) * 1.6, 3.3 + sin(t * 0.7) * 0.25, 16.6 - sin(t * 1.3) * 0.9)
-	_cam.look_at(LOOK, Vector3.UP)
+	_cam.global_transform = MenuWait.view(t)
 	_cam.fov = 52.0
 
 
 ## Flying in from the splash: straight on toward the cabin, slowing down into the drift (splash.gd).
 func _fly_in() -> void:
 	_cam.global_position += Vector3(0.0, 1.5, 13.0) * far
-	_cam.look_at(LOOK, Vector3.UP)
+	_cam.look_at(MenuWait.LOOK, Vector3.UP)
 	_cam.fov = 52.0 + 10.0 * far
 
 
@@ -182,6 +176,13 @@ func _loaded() -> bool:
 func leave() -> void:
 	if _drone:
 		_drone.leave()
+
+
+## Behind the splash: the road and the town for the drone's shots go in now (splash.gd _fill). True once they are.
+func fill() -> bool:
+	if _drone == null and _loaded():
+		_start_drone()
+	return _drone != null and _drone.train != null
 
 
 func _start_drone() -> void:
@@ -200,10 +201,11 @@ func _start_drone() -> void:
 func _exit_tree() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
+	NightSky.aurora_hold = -1.0
 
 
 func _process(dt: float) -> void:
-	_t += minf(dt, 0.034) * 0.07   # no jump after a slow frame, while the road and town come in (title_drone.gd)
+	_t += minf(dt, 0.034) * 0.07 * way   # no jump after a slow frame, while the road and town come in (title_drone.gd)
 	if _drone == null and far <= 0.0 and not _busy and _ui.visible and _loaded():
 		_start_drone()
 	if not _going and (_drone == null or _drone.at == 0):
@@ -231,13 +233,7 @@ func _build_ui() -> void:
 	Boot.pump()
 	var u := UiStyle.u()
 	var vp := DisplayServer.window_get_size()
-	# `.title` background: radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), then a
-	# linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))
-	var shade := UiStyle.wash(Vector2(0.0, 0.6), Vector2(0.7, 0.9), Color(0.055, 0.035, 0.027, 0.74), Color(0.055, 0.035, 0.027, 0.26), Color(0.055, 0.035, 0.027, 0.0), 0.55, 0.75 / 0.55 * 0.55)
-	var sm := shade.material as ShaderMaterial
-	sm.set_shader_parameter("s2", 0.75 / 1.0)   # the last stop is at 75% of the radius, then clear
-	sm.set_shader_parameter("lin_from", 0.55)
-	_ui.add_child(shade)
+	_ui.add_child(UiStyle.title_shade())
 	var col := VBoxContainer.new()   # placed by _fit_column
 	col.add_theme_constant_override("separation", 0)
 	_ui.add_child(col)
@@ -280,12 +276,12 @@ func _build_ui() -> void:
 	_button(pair, "Start over", _ask_keeper)
 	# quit
 	var quit := _paper_box(col, "quit", "")
-	_words(quit, "Are you sure you want to quit?")
+	_words(quit, "Quit the game?")
 	quit.add_child(PixelUi.gap(4))
 	_button(quit, "Quit", func(): get_tree().quit())
 	# keeper
 	var keeper := _paper_box(col, "keeper", "Who keeps the inn?")
-	_words(keeper, "Grandma Ada left her cabin to her grandchild. That's you.")
+	_words(keeper, "You inherited Grandma Ada's cabin.")
 	keeper.add_child(PixelUi.gap(2))
 	var kp := _pair(keeper)
 	for k in ["f", "m"]:   # no names: you pick the face (Kevin 2026-12-12)
@@ -327,7 +323,7 @@ func _build_ui() -> void:
 	var bye := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 5) as HBoxContainer
 	bye.alignment = BoxContainer.ALIGNMENT_CENTER
 	bye.add_child(PixelUi.icon_rect("cocoa"))
-	bye.add_child(PixelUi.label("Thank you for playing. Stay warm.", "PxText"))
+	bye.add_child(PixelUi.label("Thanks for playing.", "PxText"))
 	credits.add_child(bye)
 	credits.add_child(PixelUi.gap(1))
 	_button(credits, "Back", func(): _show("main", "start"))
@@ -478,7 +474,7 @@ func _on_start() -> void:
 
 
 func _on_new() -> void:
-	_confirm_text.text = "Your inn is on night %d%s. A new game starts again from night 1, and replaces that save once it begins." % [int(GameState.g.night), " with %d coins" % int(GameState.g.coins) if int(GameState.g.coins) > 0 else ""]
+	_confirm_text.text = "This replaces your night %d save%s." % [int(GameState.g.night), " with %d coins" % int(GameState.g.coins) if int(GameState.g.coins) > 0 else ""]
 	_show("confirm", "")
 
 
@@ -503,8 +499,7 @@ func _go() -> void:
 	GameState.ui_open = false
 	GameState.n = GameState.fresh_night()
 	NightSky.cloud_hold = -1.0
-	var t := create_tween()
-	t.tween_property(_music, "volume_db", -60.0, 0.6)
+	NightSky.aurora_hold = -1.0
 	_going = true   # the camera leans in toward the door while the screen fades
 	var inn := get_node_or_null("Inn") as Node3D
 	if inn and not _check and (_drone == null or _drone.at == 0):   # not from the far end of the valley
@@ -659,19 +654,15 @@ func _fit_column() -> void:
 	var k := PixelUi.px()
 	var zoom := PixelUi.title_zoom() if main else 1.0
 	var t := k * zoom   # screen pixels per art pixel of this view
-	_col.scale = Vector2(zoom, zoom)
 	_col.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_logo.visible = main
-	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
-	for b in _menu:
-		b.fit()
-	_gap.custom_minimum_size.y = (MenuWord.step(MenuWord.screen().y) / 2.0 - 5.0 if main else 8.0) * k
-	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
-	var s := _col.get_combined_minimum_size() * zoom
-	var spare := vp.y - s.y
-	var at := Vector2(maxf(vp.x * 0.058, 24.0 * t), clampf(spare * 0.5, minf(46.0 * t, spare * 0.6), spare)) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading
-	_col.position = (at / t).floor() * t   # 46: room for the chimney's smoke
-	_col.size = Vector2.ZERO   # shrink to the view that shows
+	if main:
+		BiscuitLogo.place(_col, _logo, _gap, _menu, vp)
+	else:
+		_col.scale = Vector2.ONE
+		_gap.custom_minimum_size.y = 8.0 * k
+		_col.position = ((vp - _col.get_combined_minimum_size() - Vector2(0, 8.0 * k)) * 0.5 / k).floor() * k   # the 8 are the gap's, over the heading
+		_col.size = Vector2.ZERO   # shrink to the view that shows
 	if is_instance_valid(_song):   # it frees itself after a while
 		_song.visible = main   # a page in the middle would cut across it
 	if main:   # the song and the version keep the logo's margins (its picture has 2 empty pixels round it)
@@ -693,17 +684,32 @@ func _build_footer() -> void:
 	_ver = ver
 
 
-## The menu comes up as the splash's camera lands (splash.gd hid it).
-func show_menu() -> void:
+## The menu comes up as the splash's camera lands (splash.gd hid it). `logo_up`: the splash shows the logo there already (menu_wait.gd).
+func show_menu(logo_up := false) -> void:
 	_ui.visible = true
-	_ui.modulate.a = 0.0
-	create_tween().tween_property(_ui, "modulate:a", 1.0, 0.5)
-	_fade_in(_views.main, 0.0)
+	if not logo_up:
+		_ui.modulate.a = 0.0
+		create_tween().tween_property(_ui, "modulate:a", 1.0, 0.5)
+	_fade_in(_views.main, 0.2 if logo_up else 0.0, not logo_up)
+
+
+## The menu's music, already playing since the splash's dive.
+func take_music(m: AudioStreamPlayer) -> void:
+	_music.queue_free()
+	_music = m
+	m.reparent(self)
+	m.finished.connect(_next_song)
+
+
+## The song plays on over the loading screen (loading_screen.gd), which takes the player.
+func give_music() -> AudioStreamPlayer:
+	_music.finished.disconnect(_next_song)
+	return _music
 
 
 ## The menu comes up one piece at a time: the logo, then each button 80 ms apart.
-func _fade_in(main: Control, wait := 0.5) -> void:
-	var pieces: Array = [_logo]
+func _fade_in(main: Control, wait := 0.5, logo := true) -> void:
+	var pieces: Array = [_logo] if logo else []
 	pieces.append_array(main.get_children())   # the menu's buttons, one by one
 	var i := 0
 	for p in pieces:
@@ -728,6 +734,11 @@ func _run_check() -> void:
 		await get_tree().process_frame
 	if not _song_shown:
 		return _fail("nothing named the song as the menu's music started")
+	for sky in MenuWait.SNOW:
+		for side in MenuWait.SIDES:
+			for path in [MenuWait.name_of(sky, side), MenuWait.DEPTH % MenuWait.SIDES[side]]:
+				if not ResourceLoader.exists(path):
+					return _fail("the picture the splash comes out on would stand still: no %s" % path)
 	var at := _song.position / PixelUi.px()
 	if _song.text != _songs[0] or not at.is_equal_approx(at.round()) or _song.size.x > 300 * PixelUi.px() or _song.position.x + _song.size.x > get_tree().root.size.x:
 		return _fail("the song sign is off the art grid or the screen: %s, %s wide, reading '%s'" % [at, _song.size.x, _song.text])

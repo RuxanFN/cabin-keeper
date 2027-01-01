@@ -93,7 +93,7 @@ func _ready() -> void:
 	if hood:
 		h.cover(car, AABB(Vector3(-0.77, 1.08, -1.86), Vector3(1.54, 0.18, 1.28)), hood)   # and the hood itself, up in the air too
 	_use(1, _crate_label, func(_p): crate_use()).cover(car, AABB(Vector3(-0.98, 0.66, 0.9), Vector3(1.96, 0.75, 1.4)))
-	var plates := _use(1, func(): return "" if car.driving or GameState.ui_open else "E: name the car", func(_p): ask_name())
+	var plates := _use(1, func(): return "" if car.driving or GameState.ui_open else "E: name", func(_p): ask_name())
 	plates.cover(car, AABB(Vector3(-0.28, 0.34, 2.46), Vector3(0.56, 0.27, 0.14)))
 	plates.cover(car, AABB(Vector3(-0.28, 0.34, -2.13), Vector3(0.56, 0.28, 0.16)))
 	for k in ["PlateTextF", "PlateTextR"]:
@@ -633,7 +633,7 @@ func _hood_label() -> String:
 		return t
 	if CarBrush.in_hand():
 		return CarBrush.SWEEP
-	return "E: shut the hood" if hood_open else "E: open the hood"
+	return "E: close hood" if hood_open else "E: open hood"
 
 
 func toggle_hood() -> void:
@@ -695,12 +695,12 @@ func _crate_label() -> String:
 		return ""
 	var holding: bool = GameState.n.get("crate", false) == true
 	if holding:
-		return "E: load the crate in the back" if cargo() < CARGO_MAX else "No room for more crates"
+		return "E: load" if cargo() < CARGO_MAX else "No room for more crates"
 	if cargo() > 0:
 		var v := _visitors()
 		if v and v.carrying_anything():
-			return "Crates in the back · your hands are full"
-		return "E: lift a crate out"
+			return "Your hands are full"
+		return "E: take crate"
 	return ""
 
 
@@ -844,7 +844,7 @@ func name_car(t: String) -> void:
 	GameState.save_game()
 	set_plate()
 	if t != "":
-		get_tree().call_group("hud", "note", "The car is called %s now. It suits her." % t)
+		get_tree().call_group("hud", "note", "The car is called %s now." % t)
 
 
 # --- every frame --------------------------------------------------------------------------------------------------

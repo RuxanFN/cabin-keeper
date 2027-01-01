@@ -12,6 +12,7 @@ const DIVE := 3.45       ## seconds into the splash: the camera starts for the g
 const LOGO := "res://assets/splash/godot.png"
 const FRAMES := "res://assets/splash/globe.bin"   ## packed by cabin-keeper/blender/splash2/pack.py
 const FPS := 30.0
+const LAST := 118         ## the last frame shown, between the letters: the film's own last two are a flat sheet of snow, and it popped in (Kevin, 2026-12-31)
 const AHEAD := 8           ## frames decoded in advance
 const WORKERS := 3         ## threads that decode: one 1440p frame takes about as long as it is on screen
 const FADE := 0.4          ## the Godot screen into the splash, seconds
@@ -33,13 +34,22 @@ var _starts := PackedInt64Array()
 var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _stop := false
-var holding := false       ## the film's first frame stays up until `go` (the curtain, while the title loads)
+var weather = null         ## the title's weather, if the splash has picked it (pick_weather)
 var _next := 0             ## the next frame to decode
 var _queue: Array = []     ## [frame, Image]
 var _tex: RID
 var _playing := false
 var _began := 0            ## when the film's first frame is, us
 var _faded := 0            ## when the splash came over the Godot screen, us
+
+
+## A different night each time the menu opens: steady snow, a blizzard, or a clear night with the northern lights. `--weather <name>`
+## picks one for shots. Here, for the splash comes out on a picture of it before there is a title.
+static func pick_weather() -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--weather")
+	var w: String = args[i + 1] if i >= 0 and i + 1 < args.size() else ["", "", "blizzard", "clear"].pick_random()
+	return "" if w == "steady" else w
 
 
 static func direct() -> bool:
@@ -126,6 +136,7 @@ func open_frames() -> void:
 	for s in _sizes:
 		_starts.append(at)
 		at += s
+	_sizes.resize(mini(_sizes.size(), LAST + 1))
 	for i in WORKERS:
 		var t := Thread.new()
 		t.start(_decode)
@@ -139,7 +150,7 @@ func _decode() -> void:
 		_lock.lock()
 		var stop := _stop
 		var i := _next
-		if _playing and not holding and _sizes:   # behind (the game loads on every core): leave out what is past, never the last one
+		if _playing and _sizes:   # behind (the game loads on every core): leave out what is past, never the last one
 			i = maxi(_next, mini(int(since() * FPS) + 1, _sizes.size() - 1))
 		var full := _queue.size() >= AHEAD or i >= _sizes.size()
 		if not stop and not full:
@@ -169,15 +180,6 @@ func play(wait := 0.0) -> void:
 	_faded = _began
 
 
-## The title is nearly ready: the film starts from its first frame, which is the one held.
-func go() -> void:
-	_lock.lock()
-	if holding:
-		_began = Time.get_ticks_usec()
-		holding = false
-	_lock.unlock()
-
-
 ## Seconds since the splash began, though its last frame is long up; under 0 before.
 func since() -> float:
 	return (Time.get_ticks_usec() - _began) / 1000000.0
@@ -197,7 +199,7 @@ func over() -> bool:
 func advance() -> void:
 	if not _playing:
 		return
-	var up := 0.0 if holding else since()
+	var up := since()
 	time = maxf(0.0, up)
 	var got: Array = []
 	_lock.lock()
@@ -215,15 +217,17 @@ func advance() -> void:
 
 ## Draws the picture as it stands on a canvas item, filling `s`.
 func paint(ci: RID, s: Vector2, alpha := 1.0) -> void:
-	RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2.ZERO, s), Color(NIGHT, alpha))
 	var size := Vector2(1920, 1080) * maxf(s.x / 1920.0, s.y / 1080.0)
 	var up := smoothstep(0.0, FADE, (Time.get_ticks_usec() - _faded) / 1000000.0) if frame >= 0 else 0.0
+	if alpha == 1.0:   # not under the fade into the title, which it would darken
+		RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2.ZERO, s), NIGHT)
 	if up < 1.0 and _logo:
 		RenderingServer.canvas_item_add_texture_rect(ci, Rect2((s - size) * 0.5, size), _logo.get_rid(), false, Color(1, 1, 1, alpha))
 	if not _tex.is_valid():
 		return
 	# a screen wider than 16:9 shows the whole picture, or it would lose the name and her ears; the camera's dive widens it to fill
 	size *= lerpf(minf(1.0, s.y / size.y), 1.0, smoothstep(DIVE, DIVE + 0.45, time))
+	size *= 1.0 + 0.6 * (1.0 - alpha)   # the dive goes on as it fades into the title
 	var side := (s.x - size.x) * 0.5
 	RenderingServer.canvas_item_add_texture_rect(ci, Rect2(Vector2(side, (s.y - size.y) * 0.5), size), _tex, false, Color(1, 1, 1, up * alpha))
 	if side > 1.0:   # its edges melt into the night

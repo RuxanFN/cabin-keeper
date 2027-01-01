@@ -140,7 +140,7 @@ func _fall(dt: float) -> void:
 		cleared_paid = false
 		if not n.get("driveNote", false):
 			n["driveNote"] = true
-			get_tree().call_group("hud", "note", "Snow is filling in the lane. Plow it with the truck, or dig it out with the shovel.")
+			get_tree().call_group("hud", "note", "Snowed-in lane: plow or shovel it.")
 
 
 ## Take `amount` off the length at z (and half off its neighbours when `spread`).
@@ -246,7 +246,7 @@ func _paid_check() -> void:
 	GameState.g["coins"] = int(GameState.g.coins) + 3
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + 3
 	get_tree().call_group("hud", "coin_fly", 3)
-	get_tree().call_group("hud", "note", "The lane is clear again. Cars can make it up to the gate. (+3)")
+	get_tree().call_group("hud", "note", "Lane clear. Cars can get up. (+3)")
 
 
 ## Driveway.check: snow piles up, the wagon's pass and a shovel scoop each take some off, and the mesh follows.

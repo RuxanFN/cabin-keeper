@@ -73,7 +73,6 @@ func update_pour(dt: float) -> void:
 		Sfx.hold("cocoa", 0.6, 0.8 + minf(pour.fill, 1.0) * 0.75)
 	if not near and pour.fill < POUR_MIN:
 		pour = {}
-		cc.note("You leave the kettle for later.")
 		return
 	pour.calm = pour.calm + dt if not hold and sim.quiet() and pour.fill >= POUR_MIN else 0.0
 	if pour.calm < 0.12 and near:
@@ -225,7 +224,6 @@ func update_dough(dt: float) -> void:
 		Sfx.hold("roll", clampf(_speed(dough.cur, dt) / 260.0, 0.0, 1.0), clampf(0.8 + _speed_now / 900.0, 0.8, 1.35))
 	if not cc.near(Cocoa.KIT_AT, 2.6):
 		dough = {}
-		cc.note("You leave the dough for later.")
 
 
 # ---------------------------------------------------------------- decorating: pipe icing along the dotted line (bonus tips)
@@ -309,7 +307,6 @@ func update_deco(dt: float) -> void:
 			_deco_cookie()
 	if not cc.near(Cocoa.KIT_AT, 2.6):
 		deco_state = {}
-		cc.note("You leave the icing for later.")
 
 
 func _finish_deco(D: Dictionary) -> void:
@@ -413,34 +410,34 @@ func _draw() -> void:
 			var live := not pour.is_empty()
 			var P := pour if live else _pour_last
 			art.draw_pour(_dt, P, t)
-			text = "" if not live else "Hold E or click to pour · let go just before the gold line" + (", right at the brim" if P.brim else "")
+			text = "" if not live else "Hold E or click · stop at the gold" + (" by the brim" if P.brim else "")
 		"drop":
 			var live := not drop.is_empty()
 			var D := drop if live else _drop_last
 			art.draw_drop(_dt, D, live, mug_x(D), t)
-			text = "Line up with the mouse · E or click to drop" + (" · the last one is golden!" if D.gold and D.left == 1 else "") if live else ""
+			text = "Aim with mouse · E or click drops" + (" · golden one!" if D.gold and D.left == 1 else "") if live else ""
 		"dough":
 			var live := not dough.is_empty()
 			var D := dough if live else _dough_last
 			if live and D.phase == "pick":
 				art.draw_pick(_dt, D, Cocoa.COOKIE, t)
-				text = "%s · mouse left or right to choose · click or E to pick" % Cocoa.COOKIE[D.kinds[D.sel]].name
+				text = "%s · mouse to choose · click or E" % Cocoa.COOKIE[D.kinds[D.sel]].name
 			elif D.phase == "roll":
 				art.draw_roll(_dt, D, D.kinds[D.sel], Cocoa.COOKIE, t)
-				text = "Roll the dough out evenly with the mouse · E or click when it is flat"
+				text = "Roll with mouse · E or click when flat"
 			else:
 				art.draw_cut(_dt, D, live, D.kinds[D.sel], Cocoa.COOKIE, t)
-				text = ("%s cutter · wheel or right click swaps · E or click to cut (%d left)" % [Cocoa.SHAPE_NAME[Cocoa.SHAPES[D.shape]], 6 - D.placed.size()]) \
+				text = ("%s · wheel swaps · click or E cuts (%d)" % [Cocoa.SHAPE_NAME[Cocoa.SHAPES[D.shape]], 6 - D.placed.size()]) \
 					if live and not D.done else "Six cookies cut"
 		"deco":
 			var live := not deco_state.is_empty()
 			var D := deco_state if live else _deco_last
 			art.draw_deco(_dt, D, live, GameState.n.get("cookieType", "choc"), Cocoa.COOKIE, t)
-			text = "Hold click or E to pipe icing along the dots · cookie %d of %d" % [mini(D.at + 1, D.todo.size()), D.todo.size()] if live and not D.done else "Iced!"
+			text = "Hold click or E along the dots · %d/%d" % [mini(D.at + 1, D.todo.size()), D.todo.size()] if live and not D.done else "Iced!"
 		"oven":
 			var oven: String = n.get("oven", "empty")
 			var b := float(n.get("ovenB", 0.0)) if oven == "ready" else 0.0
 			art.draw_oven(_dt, oven, b, n.get("ovenType", "choc"), int(n.get("ovenMade", 6)), Cocoa.COOKIE.merged(Cocoa.LOAVES), t, n.get("ovenShapes", []))
 			var it := "it" if Cocoa.LOAVES.has(n.get("ovenType", "")) else "them"
-			text = "Baking · it starts to brown soon" if oven == "baking" else (("Burning! Take %s out · E" if b > 1.0 else "Take %s out at the gold · E") % it)
+			text = "Baking" if oven == "baking" else (("Burning! Take %s out · E" if b > 1.0 else "Take %s out at the gold · E") % it)
 	_lh = art.present(self, _dt, text, _lh)

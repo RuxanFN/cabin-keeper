@@ -120,7 +120,7 @@ func _give_me(k: String, left: int, q: String) -> void:
 
 
 func _head(q: String) -> String:
-	return {"perfect": "PERFECT! ", "good": "NICELY DONE. "}.get(q, "")
+	return {"perfect": "Perfect! ", "good": "Nice! "}.get(q, "")
 
 
 # ---------------------------------------------------------------- the skillet
@@ -137,12 +137,12 @@ func _skillet_prompt() -> Array:
 	if not GameState.has_up("skillet"):
 		return []
 	if not _fire(20.0):
-		return ["The skillet needs a hotter fire", "Feed the fire", true]
+		return ["Fire too low", "Feed the fire", true]
 	if not _busy().is_empty():
 		return _busy()
 	if _skillet_kinds().is_empty():
 		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
-	return ["Cook in the skillet", "", false]
+	return ["Cook", "", false]
 
 
 func _use_skillet() -> void:
@@ -170,7 +170,7 @@ func _on_skillet(p: CozyTreat, k: String) -> void:
 		r.q = {"plain": "good"}.get(r.q, "perfect")
 	_give_me(k, r.n, r.q)
 	var lost := int(r.get("lost", 0))
-	note(_head(r.q) + ("%s got what hit the floor. " % GameState.g.get("catName", "Biscuit") if lost > 0 else "") + "%s for the guests, or F to eat one." % KINDS[k].many + (" Maple syrup over them, %d left." % SyrupMill.bottles() if sweet else ""))
+	note(_head(r.q) + ("%s ate the dropped ones. " % GameState.g.get("catName", "Biscuit") if lost > 0 else "") + "%s ready. F to eat." % KINDS[k].many + (" Syrup added, %d left." % SyrupMill.bottles() if sweet else ""))
 
 
 # ---------------------------------------------------------------- the toasting fork
@@ -179,7 +179,7 @@ func _fork_prompt() -> Array:
 	if not GameState.has_up("toastfork"):
 		return []
 	if not _fire(20.0):
-		return ["Too few flames to toast over", "Feed the fire", true]
+		return ["Fire too low", "Feed the fire", true]
 	return _busy() if not _busy().is_empty() else ["Toast something over the fire", "", false]
 
 
@@ -190,7 +190,7 @@ func _use_fork() -> void:
 func _on_fork(p: CozyTreat, k: String) -> void:
 	var r := p.result()
 	_give_me(k, r.n, r.q)
-	note(_head(r.q) + "%s, hot off the fork. F to eat one." % KINDS[k].many)
+	note(_head(r.q) + "%s ready. F to eat." % KINDS[k].many)
 
 
 # ---------------------------------------------------------------- bread: knead, rise, score, then the oven
@@ -199,7 +199,7 @@ func _oven_busy() -> Array:
 	var n := GameState.n
 	if n.get("dough"):
 		return ["Your hands are full", "Bake what you have first", true]
-	return ["The Dutch oven is in use", "", true] if n.get("oven", "empty") != "empty" else _busy()
+	return ["Oven in use", "", true] if n.get("oven", "empty") != "empty" else _busy()
 
 
 func _bread_prompt() -> Array:
@@ -207,10 +207,10 @@ func _bread_prompt() -> Array:
 		return []
 	match GameState.n.get("bread", ""):
 		"rising":
-			return ["The dough is rising", "%d%%" % int(float(GameState.n.get("breadT", 0.0)) * 100.0), true] if _fire(15.0) else ["Too cold for the dough to rise", "Feed the fire", true]
+			return ["Rising", "%d%%" % int(float(GameState.n.get("breadT", 0.0)) * 100.0), true] if _fire(15.0) else ["Fire too low", "Feed the fire", true]
 		"risen":
 			return _oven_busy() if not _oven_busy().is_empty() else ["Shape and score the loaf", "", false]
-	return ["Knead some bread", "", false]
+	return ["Knead", "", false]
 
 
 func _use_bread() -> void:
@@ -218,14 +218,14 @@ func _use_bread() -> void:
 		pads.open(CozyBread.new(true), BREAD_AT, func(p):
 			GameState.n["bread"] = ""
 			_to_bake("bread", 5, 0.6 * float(GameState.n.get("breadQ", 0.2)) + 0.4 * share(p.result().q))
-			note("A fine loaf. Into the Dutch oven on the hearth with it."))
+			note("Bake it on the hearth."))
 	else:
 		pads.open(CozyBread.new(), BREAD_AT, func(p):
 			GameState.n["bread"] = "rising"
 			GameState.n["breadT"] = 0.0
 			GameState.n["breadQ"] = share(p.result().q)
 			Sfx.play("flour_puff")
-			note(_head(p.result().q) + "Under a cloth it goes. It rises while the fire is going."))
+			note(_head(p.result().q) + "Rising. Keep the fire going."))
 
 
 ## A word as a number, so the steps of one bake can be averaged.
@@ -253,7 +253,7 @@ func baked(k: String, made: int, q: float, b: float) -> void:
 	if k == "bread":
 		Sfx.later(0.4, "crust_crackle")
 	_give_me(k, made if b <= 1.0 else maxi(2, made - 2), word)
-	note(("THE CRUST IS BLACK. You cut the worst off. " if b > 1.0 else _head(word)) + "%s for the guests, or F to eat a slice." % KINDS[k].many)
+	note(("Burnt crust. " if b > 1.0 else _head(word)) + "%s ready. F to eat." % KINDS[k].many)
 
 
 # ---------------------------------------------------------------- pie and coffee
@@ -267,7 +267,7 @@ func _pie_prompt() -> Array:
 func _use_pie() -> void:
 	pads.open(CozyPie.new(), PIE_AT, func(p):
 		_to_bake("pie", 4, share(p.result().q))
-		note(_head(p.result().q) + "Into the Dutch oven on the hearth with it."))
+		note(_head(p.result().q) + "Bake it on the hearth."))
 
 
 func _coffee_prompt() -> Array:
@@ -277,17 +277,17 @@ func _coffee_prompt() -> Array:
 		return _busy()
 	match GameState.n.get("kettle", "empty"):
 		"empty":
-			return ["Coffee needs hot water", "Put the kettle on", true]
+			return ["Needs hot water", "Put the kettle on", true]
 		"heating":
-			return ["Waiting for the kettle", "%d%%" % int(float(GameState.n.get("kheat", 0.0)) * 100.0), true]
-	return ["Grind some coffee", "", false]
+			return ["Heating up", "%d%%" % int(float(GameState.n.get("kheat", 0.0)) * 100.0), true]
+	return ["Grind", "", false]
 
 
 func _use_coffee() -> void:
 	pads.open(CozyCoffee.new(), COFFEE_AT, func(p):
 		GameState.n["kettle"] = "empty"
 		_give_me("coffee", p.result().n, p.result().q)
-		note(_head(p.result().q) + "Two mugs of coffee. F to drink one."))
+		note(_head(p.result().q) + "Two coffees. F to drink."))
 
 
 # ---------------------------------------------------------------- guests
@@ -358,7 +358,7 @@ func eat() -> bool:
 	Sfx.play({"coffee": "eat_drink", "cider": "eat_drink", "cheesetoast": "eat_crunch"}.get(h.k, "eat_soft"))
 	GameState.n["body"] = minf(100.0, float(GameState.n.get("body", 75.0)) + KINDS[h.k].body)
 	_one_less()
-	note("Lovely. %d left." % int(h.left) if int(h.left) > 0 else "The last one. Worth it.")
+	note("%d left." % int(h.left) if int(h.left) > 0 else "That was the last one.")
 	return true
 
 
@@ -453,7 +453,7 @@ func _process(dt: float) -> void:
 		n["breadT"] = float(n.get("breadT", 0.0)) + dt / RISE
 		if n.breadT >= 1.0:
 			n["bread"] = "risen"
-			note("The bread dough has doubled. Score it at the counter.")
+			note("Dough risen. Score it at the counter.")
 	var rising: bool = n.get("bread", "") != "" and GameState.has_up("bread")
 	if rising and _bowl == null:
 		_bowl = Hands.clone_item("Treat_doughbowl")

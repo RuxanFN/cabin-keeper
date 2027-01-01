@@ -161,7 +161,7 @@ func _take_tray(g: Guest) -> void:
 			GameState.n["tray"] = "hand"
 			h._last_inv = h.inv_items()
 			h.hand_over("tray", was)
-			mgr.toast("Tilly's tray of cookie dough. Set it on the counter by the pantry.")})
+			mgr.toast("Tilly's cookie dough. Set it by the pantry.")})
 
 
 func _found() -> void:
@@ -176,7 +176,7 @@ func _found() -> void:
 			["%s saw your lantern." % cat, ["(happy) The cat did? Then the cat gets my sandwich."]]]},
 		"I'm Wren. I carry the mail. Mostly I know where I am.",
 		"Go on ahead, slowly. I'll walk in your light."],
-		func(): mgr.toast("Walk Wren home. Stay close: they can only see as far as your lantern."))
+		func(): mgr.toast("Walk Wren home. Stay close, in lantern light."))
 
 
 # ---------------------------------------------------------------- every frame
@@ -223,7 +223,7 @@ func _new_night() -> void:
 	if int(GameState.g.learned.get("benchGift", 0)) == night:
 		get_tree().create_timer(9.0).timeout.connect(func():
 			if is_same(_night, GameState.n):
-				mgr.toast("Old Halvard left a bench under the window this morning. \"For the stew.\" Two guests can sit down now."))
+				mgr.toast("Halvard left a bench. \"For the stew.\" Two seats!"))
 		GameState.g.learned["benchGift"] = -1
 	if is_power_night():
 		_set_out()
@@ -250,7 +250,7 @@ func _baking() -> void:
 	if int(n.get("cookies", 0)) > 0 and not _smelled and not n.get("smelled", false):
 		_smelled = true
 		n["smelled"] = true
-		mgr.toast("The smell goes up the chimney and all the way down the road.")
+		mgr.toast("The smell drifts all down the road.")
 		var free: Array = mgr.available_seats().filter(func(s): return not mgr.guests.any(func(x): return x.seat == s))
 		if not free.is_empty():
 			var g := mgr.add_guest(passer(mgr), free[0])
@@ -263,7 +263,7 @@ func _baking() -> void:
 			mgr.hearts(g, 10)
 			if not GameState.has_up("sugarcookie"):
 				GameState.g.up["sugarcookie"] = 1
-				get_tree().create_timer(11.0).timeout.connect(func(): mgr.toast("New recipe: sugar cookies, in a very old handwriting."))
+				get_tree().create_timer(11.0).timeout.connect(func(): mgr.toast("New recipe: sugar cookies, in old handwriting."))
 			GameState.save_game()
 
 
@@ -343,7 +343,7 @@ func _dark(dt: float) -> void:
 			if n.outage.out and (not is_instance_valid(wren) or not wren in mgr.guests or wren.state == "asleep"):
 				_slept += dt
 				if _slept > 4.0:
-					flow.power_back("Wren is fast asleep. And there, with a hum, the lights come back on.")
+					flow.power_back("Wren is asleep. The lights hum back on.")
 
 
 func lit() -> int:
@@ -368,7 +368,7 @@ func _cut() -> void:
 func _candle_label(i: int) -> String:
 	if stage() == Dark.NO or i >= _candles.size() or _candles[i][3] or _busy or HandMove.running > 0:
 		return ""
-	return "E: light the candle"
+	return "E: light"
 
 
 ## A match to it, by hand.
@@ -382,7 +382,7 @@ func _lit(i: int) -> void:
 	_candles[i][3] = true
 	_candles[i][1].emitting = true
 	if lit() == _candles.size() and float(GameState.n.fire) < WARM:
-		mgr.toast("Better. Now the fire: it is all the heat there is.")
+		mgr.toast("Better. The fire is all the heat now.")
 
 
 func _strike(at: Vector3, then: Callable) -> void:
@@ -421,7 +421,7 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 	u.radius = 1.9
 	u.pick_radius = 0.4
 	u.priority = 2
-	u.label = func(): return "E: light Ada's lantern" if wanted.call() and l.visible and not inst._busy and HandMove.running == 0 else ""
+	u.label = func(): return "E: light" if wanted.call() and l.visible and not inst._busy and HandMove.running == 0 else ""
 	u.used.connect(func(_p): take.call())
 	l.add_child(u)
 	return l
@@ -511,7 +511,7 @@ func _run_scene(dt: float) -> void:
 		_end_scene()
 		GameState.n.dark = Dark.LOST
 		_lay_trail()
-		mgr.toast("There is a light out in the trees. Somebody is lost. Take Ada's lantern, by the door.")
+		mgr.toast("Somebody's lost! Take Ada's lantern by the door.")
 
 
 func _end_scene() -> void:
@@ -717,7 +717,7 @@ func _home() -> void:
 	if is_instance_valid(_glow):
 		_glow.queue_free()
 		_glow = null
-	mgr.toast("Everybody is in. You set Ada's lantern down by the door, still warm.")
+	mgr.toast("Everybody's in. You set Ada's lantern down.")
 	GameState.save_game()
 
 

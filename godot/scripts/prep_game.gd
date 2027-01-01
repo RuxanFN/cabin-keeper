@@ -159,7 +159,7 @@ func _finish_chop() -> void:
 	var share: float = good / float(maxi(1, C.res.size() * 2))
 	GameState.n["cutUp"] = true
 	GameState.n["prepPts"] = 2 if share >= 0.8 else (1 if share >= 0.45 else 0)   # a head start on the pot's first star
-	cook._note("EVEN PIECES. The pot will cook them just right" if share >= 0.8 else "All chopped. Take the board to the pot.")
+	cook._note("Even pieces!" if share >= 0.8 else "Take the board to the pot.")
 	Sfx.play("pad_close")
 
 
@@ -185,7 +185,6 @@ func _step_chop(dt: float) -> void:
 			return
 	if not cook.near(Cooking.BLOCK_AT, 2.4):
 		chop = {}
-		cook._note("You leave the chopping for later.")
 
 
 # ---------------------------------------------------------------- the pot
@@ -476,7 +475,7 @@ func _draw() -> void:
 		art.hide()
 		return
 	if at_pot():
-		_hint("Mouse up tips the %s · let go to stop" % Recipes.ING[jug].word if jug != "" else "Sweep the mouse up to brush it into the pot")
+		_hint("Mouse up pours the %s" % Recipes.ING[jug].word if jug != "" else "Sweep mouse up into the pot")
 	var live := not chop.is_empty()
 	if not live and _hold <= 0.0:
 		art.hide()
@@ -487,5 +486,5 @@ func _draw() -> void:
 	art.draw(_dt, C, live)
 	var text := "All chopped"
 	if live and C.kind != "":
-		text = "Line the blade up with a notch · click or E to chop the %s" % Recipes.ING[C.kind].word if CUTS.has(C.kind) else "Click or E to shake out the %s" % Recipes.ING[C.kind].word
+		text = "Aim at a notch · click or E chops %s" % Recipes.ING[C.kind].word if CUTS.has(C.kind) else "Click or E to add %s" % Recipes.ING[C.kind].word
 	_lh = art.present(self, _dt, text, _lh)

@@ -81,7 +81,7 @@ func _ready() -> void:
 	u.position = Vector3(-0.14, 1.0, 1.22)
 	u.radius = 2.0
 	u.pick_radius = 0.6
-	u.label = func(): return "" if door or GameState.ui_open else "E: open the old door"
+	u.label = func(): return "" if door or GameState.ui_open else "E: open"
 	u.used.connect(func(_p): open_door())
 	_shed.add_child(u)
 	var c := Usable.new()
@@ -89,7 +89,7 @@ func _ready() -> void:
 	c.radius = 2.2
 	c.pick_radius = 0.5
 	c.priority = 2
-	c.label = func(): return "E: tuck them both inside your coat" if stage() == Lost.OUT and door and not GameState.ui_open else ""
+	c.label = func(): return "E: pick up" if stage() == Lost.OUT and door and not GameState.ui_open else ""
 	c.used.connect(func(_p): tuck())
 	_shed.add_child(c)
 	var h := Usable.new()
@@ -99,7 +99,7 @@ func _ready() -> void:
 	h.priority = 3
 	h.label = func():
 		h.position = _bed().p + Vector3(0, 0.15, 0)
-		return "E: set them down in the warm" if stage() == Lost.HOME and _k >= 1.0 and not _down and not GameState.ui_open else ""
+		return "E: put down" if stage() == Lost.HOME and _k >= 1.0 and not _down and not GameState.ui_open else ""
 	h.used.connect(func(_p): set_down())
 	add_child(h)
 
@@ -133,7 +133,7 @@ func open_door(quick := false) -> void:
 		get_tree().create_timer(1.6).timeout.connect(func():
 			if stage() == Lost.OUT:
 				cat().meow("mrrp")
-				mgr.toast("There she is. And there, under her chin, is somebody very small."))
+				mgr.toast("There she is, with somebody very small."))
 
 
 # ---------------------------------------------------------------- every frame
@@ -211,7 +211,7 @@ func _before(dt: float) -> void:
 			seated[0].say("Did you mean to let the cat out? Something small shot past my boots when I came in. Round the back, in a hurry."))
 	get_tree().create_timer(7.0).timeout.connect(func():
 		if stage() == Lost.OUT:
-			mgr.toast("%s is not in the house. There are small paw prints in the snow by the porch steps. Take Ada's lantern, by the door." % nm))
+			mgr.toast("%s is gone. Paw prints outside. Take Ada's lantern." % nm))
 
 
 func _seen(c: Cat) -> bool:
@@ -220,7 +220,7 @@ func _seen(c: Cat) -> bool:
 
 
 func take_lamp() -> void:
-	StoryNights.inst.light_lamp(_lamp, func(): return stage() == Lost.OUT, "Ada's lantern. Follow the paw prints from the porch steps.")
+	StoryNights.inst.light_lamp(_lamp, func(): return stage() == Lost.OUT, "Ada's lantern. Follow the paw prints.")
 
 
 ## Her brain off, out in the shed with the kitten in the curl of her.
@@ -336,7 +336,7 @@ func tuck() -> void:
 	_dress()
 	Sfx.play("slot_cloth")
 	cat().meow("mrrp")
-	mgr.toast("One, and then the other, and the coat done up round them. The little one is all paws and cold nose. Walk them home. No running.")
+	mgr.toast("Both tucked in your coat. Walk home. Don't run.")
 
 
 func _dress() -> void:
@@ -399,7 +399,7 @@ func _carry(dt: float) -> void:
 	if _ran_t < 0.0 and Keys.held(KEY_SHIFT) and Input.get_vector("left", "right", "forward", "back") != Vector2.ZERO:
 		_ran_t = 14.0
 		c.meow("mrrp")
-		mgr.toast("Claws, through your shirt. No running, with these two in your coat.")
+		mgr.toast("Claws! No running with them in your coat.")
 	if _down and _k <= 0.0:
 		_home()
 
@@ -452,7 +452,7 @@ func _home() -> void:
 	for i in 8:
 		c.hearts(bed.p + Vector3((randf() - 0.5) * 0.5, 0.4, (randf() - 0.5) * 0.5))
 	Sfx.play("purr", c.global_position, 1.2)
-	mgr.toast("%s washes the little one from ears to tail, and looks up at you. It seems there are two cats now. Pet the kitten to name it." % c.cat_name())
+	mgr.toast("%s washes the kitten. Two cats! Pet it to name it." % c.cat_name())
 	for x: Guest in mgr.guests:
 		if x.state in ["sitting", "fed"]:
 			x.say(["You went out in that for a cat? No. You went out in that for two.", "Oh, look at it. It fits in a mug."].pick_random())

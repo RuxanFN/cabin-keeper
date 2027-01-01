@@ -257,7 +257,7 @@ const SPECIALS = [
 				"I brought you my spare hat. Every house needs one good hat.",
 				"Put it somewhere high. Hats like a view."
 			],
-			"toast": "Mr. Flurry's spare top hat goes on the visitors' shelf."
+			"toast": "Mr. Flurry's top hat is on your shelf."
 		}
 	},
 	{
@@ -298,7 +298,7 @@ const SPECIALS = [
 				"For the inn, from the regiment: my drum. It has kept time on a hundred marches.",
 				"Tap it if the night ever gets too quiet."
 			],
-			"toast": "Captain Kern's toy drum goes on the visitors' shelf."
+			"toast": "Captain Kern's drum is on your shelf."
 		}
 	},
 	{
@@ -345,7 +345,7 @@ const SPECIALS = [
 				"These are for you. Peppermints! Real workshop ones, the stripy kind.",
 				"Not for the cat. Cats are not peppermint people."
 			],
-			"toast": "Tinsel's jar of peppermints goes on the visitors' shelf."
+			"toast": "Tinsel's peppermints are on your shelf."
 		}
 	},
 	{
@@ -386,7 +386,7 @@ const SPECIALS = [
 				"A snowflake for you. A proper one. It will never melt, not even on the mantel.",
 				"I made it slowly, so it's perfect. Most of them I do in a hurry."
 			],
-			"toast": "Jack Frost's ice snowflake goes on the visitors' shelf."
+			"toast": "Jack Frost's snowflake is on your shelf."
 		}
 	},
 	{
@@ -431,7 +431,7 @@ const SPECIALS = [
 				"For your shelf: a little engine. Wind it and it will run the length of a table.",
 				"I make one every winter and give it to the warmest house I find."
 			],
-			"toast": "Master Gamm's wind-up train goes on the visitors' shelf."
+			"toast": "Gamm's toy train is on your shelf."
 		}
 	},
 	{
@@ -515,7 +515,7 @@ const SPECIALS = [
 				"*sets down a plaster cast of a very large footprint, and points at itself*",
 				"*looks extremely proud*"
 			],
-			"toast": "The Yeti's footprint cast goes on the visitors' shelf."
+			"toast": "The Yeti's footprint is on your shelf."
 		}
 	},
 	{
@@ -560,7 +560,7 @@ const SPECIALS = [
 				"My father built this. A ship in a bottle, the Gudrun, the boat he never had.",
 				"It wants a house with a warm fire. Mine has gone cold."
 			],
-			"toast": "Old Halvard's ship in a bottle goes on the visitors' shelf."
+			"toast": "Halvard's bottled ship is on your shelf."
 		}
 	}
 ]

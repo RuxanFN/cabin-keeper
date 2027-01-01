@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sounds import ALL, DROP, NOTES
+from sounds import ALL, AMBIENT, DROP, NOTES, WHOLE
 
 HERE = Path(__file__).resolve().parent
 RATE = 48000
@@ -38,6 +38,13 @@ def read(p):
         return np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, w.getnchannels()).mean(axis=1) / 32768
 
 
+def faded(x, out=.2):
+    x, f = x.copy(), int(out * RATE)
+    x[:RATE // 20] *= np.linspace(0, 1, RATE // 20)
+    x[-f:] *= np.linspace(1, 0, f) ** 2
+    return x
+
+
 def takes(name, x):
     """The separate sounds in a clip, wherever they fell (the generator's timing drifts): split where it is quiet, faint strays dropped."""
     if name == 'fell_fall':   # one clip each, and it must run right up to the landing (felling.gd plays the crash there)
@@ -47,9 +54,15 @@ def takes(name, x):
         t[:RATE // 4] *= np.linspace(0, 1, RATE // 4)
         t[-RATE // 50:] *= np.linspace(1, 0, RATE // 50)
         return [t]
+    if name in WHOLE:
+        e = envelope(x, 50)
+        if e.max() < -62:   # now and then a clip comes back silent
+            return []
+        on = np.flatnonzero(e > e.max() - 26)
+        return [faded(x[max(0, on[0] - 2) * RATE // 20:(on[-1] + 6) * RATE // 20], 3 if name in ('geese', 'plow_far') else .2)]   # those go off into the distance
     e = envelope(x)
-    on = np.flatnonzero(e > max(e.max() - 34, min(-64, e.max() - 14)))
-    quiet = 1.0 if name in ('pour_drips', 'crust_crackle') else .1 if name == 'honk' else .55   # seconds; the first have rests inside one take, the toots come in pairs
+    on = np.flatnonzero(e > max(e.max() - 34, min(-64, e.max() - 14)) if name not in AMBIENT else e > np.sort(e)[-9] - 20)
+    quiet = 1.0 if name in ('pour_drips', 'crust_crackle') or name == 'crystal_chime' else .1 if name == 'honk' else .55   # seconds; the first have rests inside one take, the toots come in pairs
     runs = np.split(on, np.flatnonzero(np.diff(on) * .005 > quiet) + 1)
     top = np.array([e[r].max() for r in runs])
     runs = [r for r, l in zip(runs, top) if l > np.median(top) - 14 and (len(r) > 3)]

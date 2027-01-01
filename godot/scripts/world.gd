@@ -236,7 +236,7 @@ func _feed() -> void:
 			add_child(b)
 			while not _town_in.get_node("Life").homes.built:   # it colours the houses first, or their merged pieces go straight back
 				await get_tree().process_frame
-			await b.start_town(_town_in, LoadingScreen.budget(12000) if LoadingScreen.covering else 4000)
+			await b.start_town(_town_in, LoadingScreen.budget(12000 if LoadingScreen.covering else 4000))
 		PerfTune.fade_lamps(_town_in, 60.0)   # it came after PerfTune had been round: 263 lamps lit the whole town at once, 0.5 ms for the ones past 90 m
 		_town_in.add_child(TownInsides.new(road))
 		for c in _town_in.get_children():
@@ -523,6 +523,9 @@ func _start_autopilot() -> void:
 			print("tourist map: ok")
 		if player.cam.environment != null or player.cam.far < 1000.0:   # the crystal mine once left the inn in the cave's dark
 			CheckRun.fail("the keeper's own camera has lost the sky and the mountains (sees %d m)" % player.cam.far)
+	if "--check" in args and from_inn and branch.is_empty() and "--mine" not in args:
+		await CheckRun.part("ambient", func(): return await load("res://scripts/check_ambient.gd").new().run(player, get_parent()))
+		await CheckRun.part("tunnel", func(): return await load("res://scripts/check_tunnel.gd").new().run(self, player, Cellar.inst.get_parent()))
 	if "--check" in args and "--mine" in args:
 		_to_mine()
 		return
@@ -819,6 +822,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
 	await CheckRun.part("batch", _batch_wrong)
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three
+	await CheckRun.part("rooms", func(): return await load("res://scripts/check_ambient.gd").new().rooms(player, get_parent(), town))   # ambient_life.gd: what is heard in the shops
 	await CheckRun.part("air", func():   # chimney smoke, pigeons and crows, gusts
 		var bad: String = town.get_node("Smoke").check()
 		if bad == "":

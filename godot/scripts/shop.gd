@@ -74,8 +74,8 @@ const EAST := {
 		{"id": "magazine", "name": "Read an old magazine", "price": 0, "drink": "magazine", "line": "Ten Tips for a Perfect Snowman. It's from eleven winters ago. Still sound."},
 	],
 }
-const PROMPTS := {"pets": "E: ask at the counter", "police": "E: ask at the front desk", "fire": "E: see what's cooking",
-	"music": "E: ask at the counter", "doctor": "E: see the doctor"}
+const PROMPTS := {"pets": "E: ask", "police": "E: ask", "fire": "E: look",
+	"music": "E: ask", "doctor": "E: talk"}
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
 ## town's streaming enough that the check's car reached the bay before the town (and its ground) was there.
@@ -207,26 +207,26 @@ func prompt_for(player: Node3D) -> String:
 	if player.global_position.distance_to(to_global(counter)) >= 1.4:
 		return ""
 	if kind == "hardware":
-		return "E: look at the upgrades" if _board() else ""
+		return "E: upgrades" if _board() else ""
 	if kind == "post":
-		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
+		return "E: order supplies (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
 	if food:
 		return food.prompt()
 	if cart and cart.counter_prompt() != "":
 		return cart.counter_prompt().strip_edges()
 	if kind == "clothing":
-		return "E: try something on"
+		return "E: try on"
 	if PROMPTS.has(kind):
 		return PROMPTS[kind]
 	if kind == "library":
-		return "E: ask at the desk"
+		return "E: ask"
 	if kind == "townhall":
-		return "E: ask at the clerk's window"
+		return "E: ask"
 	if kind == "church":
-		return "E: light a candle"
+		return "E: light"
 	if kind == "arcade":
-		return "E: trade tickets for prizes (%d tickets)" % int(GameState.g.get("tickets", 0))
-	return "E: browse the shelves"
+		return "E: prizes (%d tickets)" % int(GameState.g.get("tickets", 0))
+	return "E: browse"
 
 
 func interact(_player: Node3D) -> void:
@@ -262,7 +262,7 @@ func _serve() -> void:
 	if kind == "post":
 		var v := _visitors()
 		if v and not v.buy_crate():
-			v.note("The porch can't take another crate yet." if v.crates_owed() >= Visitors.CRATE_MAX else "Not enough coins for a crate.")
+			v.note("The porch is full of crates." if v.crates_owed() >= Visitors.CRATE_MAX else "Not enough coins for a crate.")
 		return
 	if kind == "clothing":
 		var ws := WardrobeScreen.new()

@@ -4,7 +4,7 @@ extends Node3D
 ## and the floor before it opens: stairs down to Ada's cellar, where cider ages in three casks. A child of the inn, in its coordinates.
 ## The trapdoor is the floor's own boards, cut out of the shell when the inn is built (`cut`), so shut it cannot be seen, in any finish Decorate lays.
 ## The floor stays solid for everyone: it is only open while the keeper goes through, and that is a move through their own eyes, on one clock
-## (`_t`, like car_climb.gd). `down`: the keeper is in the cellar. Models: cabin-keeper/blender/build_clay_cellar.py. Check: check_cellar.gd.
+## (`_t`, like car_climb.gd). `down`: the keeper is in the cellar, or in the tunnel that runs out of it (cellar_tunnel.gd). Models: cabin-keeper/blender/build_clay_cellar.py. Check: check_cellar.gd.
 
 const HOLE := Rect2(-1.30, 1.28, 1.40, 0.8533)   ## x, z: four of the floor's boards (build_clay_cellar.py X0, X1, Z0, Z1)
 const CASE_AT := Vector3(-0.50, 0, 2.785)
@@ -60,6 +60,7 @@ var _tap := -1                 ## the cask whose tap is open, and for how long
 var _tap_t := 0.0
 var _line := 0                 ## of Ada's letter
 var _spill: MeshInstance3D
+var tunnel: CellarTunnel
 
 
 func _init() -> void:
@@ -230,6 +231,8 @@ func _ready() -> void:
 	_cam.near = 0.03
 	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_cam)
+	tunnel = CellarTunnel.new()
+	add_child(tunnel)
 	_show_room(false)
 
 
@@ -260,12 +263,25 @@ func _build_room() -> void:
 		c.add_child(l)
 		var u := _use(Vector3(CASKS[i], FLOOR + 0.55, CASK_Z + 0.36), 1.9, 0.30, _cask_label.bind(i), func(_p): use_cask(i))
 		casks.append({"tap": c.find_child("TapPivot", true, false), "slate": l, "use": u})
-	# the lanterns: one from the middle beam, one on Ada's desk
-	for d in [[Vector3(-1.42, FLOOR + 1.93, 0.10), 1.15, 5.2, true], [Vector3(0.02, FLOOR + 0.770, -0.12), 0.6, 2.4, false], [Vector3(-3.30, FLOOR + 1.93, 0.90), 0.5, 3.0, false]]:
+	for r: Rect2 in [Rect2(-4.1, -1.9, HOLE.position.x + 4.1 - 0.03, 4.5), Rect2(HOLE.end.x + 0.03, -1.9, 0.75 - HOLE.end.x, 4.5),   # earth over the ceiling's boards, or the day shows between them
+			Rect2(HOLE.position.x - 0.03, -1.9, HOLE.size.x + 0.06, HOLE.position.y + 1.9 - 0.03), Rect2(HOLE.position.x - 0.03, HOLE.end.y + 0.03, HOLE.size.x + 0.06, 2.6 - HOLE.end.y)]:
+		var q := QuadMesh.new()
+		q.size = r.size
+		q.orientation = PlaneMesh.FACE_Y
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = CellarTunnel.earth()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(r.get_center().x, -0.235, r.get_center().y)
+		room.add_child(mi)
+	# the lanterns: two on chains from the beams, one on Ada's desk
+	for d in [[Vector3(-1.42, FLOOR + 1.80, 0.10), 1.15, 5.2, true], [Vector3(0.02, FLOOR + 0.770, -0.12), 0.6, 2.4, false], [Vector3(-3.30, FLOOR + 1.80, -0.15), 0.5, 3.0, false]]:
 		var lamp := Hands.clone_item("Item_lantern")
 		if lamp:
 			lamp.position = d[0]
 			room.add_child(lamp)
+			if d[0].y > FLOOR + 1.5:
+				CellarTunnel.chain(room, d[0] + Vector3.UP * CellarTunnel.BAIL, -0.465)
 			for m in InnDress.meshes(lamp):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # or it shades its own light
 		var o := OmniLight3D.new()
@@ -300,13 +316,13 @@ func _build_room() -> void:
 	var mid := Vector3(-1.725, 0, 0.375)
 	_box("CellarFloor", Vector3(mid.x, FLOOR - 0.1, mid.z), Vector3(4.6, 0.2, 4.2))
 	_box("CellarCeiling", Vector3(mid.x, -0.20, mid.z), Vector3(4.6, 0.16, 4.2)).collision_layer |= Fire.DOOR_BLOCK   # nothing upstairs is in reach from here; the name keeps the snow out (npc_prints.gd under_ceiling)
-	for w in [[Vector3(-4.0, -1.5, 0.375), Vector3(0.24, 2.6, 4.2)], [Vector3(0.55, -1.5, 0.375), Vector3(0.24, 2.6, 4.2)], [Vector3(mid.x, -1.5, -1.70), Vector3(4.6, 2.6, 0.24)], [Vector3(mid.x, -1.5, 2.45), Vector3(4.6, 2.6, 0.24)],
-			[Vector3(-0.72, -1.5, 1.72), Vector3(2.02, 2.6, 1.02)], [Vector3(-2.40, FLOOR + 0.45, -1.10), Vector3(2.60, 0.9, 0.80)], [Vector3(-3.665, FLOOR + 0.9, 0.78), Vector3(0.32, 1.8, 1.66)],
-			[Vector3(0.09, FLOOR + 0.40, -0.45), Vector3(0.58, 0.8, 1.14)], [Vector3(-1.42, -1.6, 1.18), Vector3(0.15, 2.4, 0.15)], [Vector3(-0.43, FLOOR + 0.23, -0.45), Vector3(0.32, 0.46, 0.32)]]:   # walls, stairs, casks, larder, desk, post, stool
+	for w in [[Vector3(-4.0, -1.5, -0.725), Vector3(0.24, 2.6, 1.95)], [Vector3(-4.0, -1.5, 2.30), Vector3(0.24, 2.6, 0.30)], [Vector3(-4.0, -0.42, 1.20), Vector3(0.24, 0.54, 1.9)], [Vector3(0.55, -1.5, 0.375), Vector3(0.24, 2.6, 4.2)], [Vector3(mid.x, -1.5, -1.70), Vector3(4.6, 2.6, 0.24)], [Vector3(mid.x, -1.5, 2.45), Vector3(4.6, 2.6, 0.24)],
+			[Vector3(-0.72, -1.5, 1.72), Vector3(2.02, 2.6, 1.02)], [Vector3(-2.40, FLOOR + 0.45, -1.10), Vector3(2.60, 0.9, 0.80)], [Vector3(-0.32, FLOOR + 0.9, -1.43), Vector3(1.46, 1.8, 0.32)],
+			[Vector3(0.09, FLOOR + 0.40, -0.45), Vector3(0.58, 0.8, 1.14)], [Vector3(-1.42, -1.6, 1.18), Vector3(0.15, 2.4, 0.15)], [Vector3(-0.43, FLOOR + 0.23, -0.45), Vector3(0.32, 0.46, 0.32)]]:   # walls (the arch in the first), stairs, casks, larder, desk, post, stool
 		_box("CellarWall", w[0], w[1])
-	_use(Vector3(-1.62, FLOOR + 1.0, 1.70), 1.9, 0.6, func(): return "" if not _here() else "E: Climb back up" if why_not() == "" else why_not(), func(p): go_up(p))
-	_use(Vector3(0.02, FLOOR + 0.80, -0.47), 1.7, 0.15, func(): return "E: Read Ada's letter" if _here() else "", func(_p): read_letter(), 1)
-	_use(tin.position + Vector3(0, 0.05, 0), 1.7, 0.15, func(): return "E: Open the tin" if _here() and not GameState.g.get("cellarTin", false) else "", func(_p): open_tin(), 1)
+	_use(Vector3(-1.62, FLOOR + 1.0, 1.70), 1.9, 0.6, func(): return "" if not _here() else "E: Climb up" if why_not() == "" else why_not(), func(p): go_up(p))
+	_use(Vector3(0.02, FLOOR + 0.80, -0.47), 1.7, 0.15, func(): return "E: Read" if _here() else "", func(_p): read_letter(), 1)
+	_use(tin.position + Vector3(0, 0.05, 0), 1.7, 0.15, func(): return "E: Open" if _here() and not GameState.g.get("cellarTin", false) else "", func(_p): open_tin(), 1)
 	if GameState.g.get("cellarTin", false):
 		_tin_lid.rotation.x = -1.9
 		_tin_coins.visible = false
@@ -455,9 +471,16 @@ func _process(dt: float) -> void:
 		if _tap_t > 2.9:
 			_tap = -1
 	if state == "":
-		if down and is_instance_valid(_p) and to_local(_p.global_position).y > -1.0:   # dawn or Unstuck put you somewhere else
-			down = false
-			_show_room(false)
+		var p := get_tree().get_first_node_in_group("player") as Node3D
+		if p:
+			var q := to_local(p.global_position)
+			var under := q.y < -1.0 and q.y > FLOOR - 1.0 and q.x > -4.2 and q.x < 0.6 and q.z > -1.8 and q.z < 2.5 or TunnelWay.inside(q)
+			if under != down:   # out by the tunnel or in by it; or dawn, or Unstuck, put you somewhere else
+				down = under
+				_p = p
+				_show_room(down)
+				if down and not GameState.g.get("cellarFound", false):
+					GameState.g["cellarFound"] = true
 		return
 	_was = _t
 	_t += minf(dt, 0.05)   # a slow frame does not skip the show
@@ -588,7 +611,7 @@ func _finish() -> void:
 	GameState.ui_open = false
 	if down and not GameState.g.get("cellarFound", false):
 		GameState.g["cellarFound"] = true
-		get_tree().call_group("hud", "note", "Ada's secret cellar. She never said a word.")
+		get_tree().call_group("hud", "note", "You found Ada's secret cellar.")
 
 
 # ---------------------------------------------------------------- the cider

@@ -136,7 +136,7 @@ func _build() -> void:
 		var u := Usable.new()   # the log itself, not only the hearth: it is what the list points at
 		u.radius = 2.4
 		u.pick_radius = 0.35
-		u.label = func(): return "E: pick up the log" if log_.visible and not busy and HandMove.running == 0 else ""
+		u.label = func(): return "E: take log" if log_.visible and not busy and HandMove.running == 0 else ""
 		u.used.connect(func(_p): take_log())
 		log_.add_child(u)
 		for m in [[Vector3(-0.6, 2.5, 0.9), 1.3, 9.0], [Vector3(2.0, 2.2, 2.7), 1.1, 5.0]]:
@@ -363,9 +363,9 @@ func hearth_label() -> String:
 	if busy or HandMove.running > 0:
 		return ""
 	if _log_in:
-		return "E: light the fire"
+		return "E: light"
 	if _hands().held_key_now() == "wood":
-		return "E: throw the log in"
+		return "E: add log"
 	return "Hold the log to throw it in" if int(GameState.n.wood) > 0 else "Pick up the log first"
 
 
@@ -485,7 +485,7 @@ func _build_broom() -> void:
 	broom_use.radius = 1.8
 	broom_use.pick_radius = 0.35
 	broom_use.priority = 1
-	broom_use.label = func(): return "" if busy or _leaving or HandMove.running > 0 else "E: take the broom" if not GameState.n.get("broom", false) else "" if dust else "E: put the broom back"
+	broom_use.label = func(): return "" if busy or _leaving or HandMove.running > 0 else "E: take broom" if not GameState.n.get("broom", false) else "" if dust else "E: put back"
 	broom_use.used.connect(func(_p): put_back() if GameState.n.get("broom", false) else take_broom())
 	add_child(broom_use)
 
@@ -809,7 +809,7 @@ func _build_keys() -> void:
 	u.position = HOOK_AT
 	u.radius = 1.8
 	u.pick_radius = 0.3
-	u.label = func(): return "" if keys == null or not keys.visible or busy or HandMove.running > 0 else "E: take the car keys"
+	u.label = func(): return "" if keys == null or not keys.visible or busy or HandMove.running > 0 else "E: take keys"
 	u.used.connect(func(_p): take_keys())
 	add_child(u)
 
@@ -857,7 +857,7 @@ static func pantry_label() -> String:
 	if inst == null or inst.busy or HandMove.running > 0:
 		return ""
 	if not did("envelope"):
-		return "E: open Ada's envelope"
+		return "E: open"
 	return "" if did("stocked") else "The pantry is empty"
 
 

@@ -146,7 +146,7 @@ func _label() -> String:
 	if p == null or ph == "out" or ph == "off" or ph == "due":
 		return ""
 	if ph == "linger" and GameState.n.get("bowl") and not fed and GameState.n.get("sel") == "bowl":
-		return "E: give Hob the bowl"
+		return "E: give soup"
 	return "E: talk to Hob"
 
 
@@ -352,7 +352,7 @@ func arrive() -> void:
 	i = 0
 	GameState.g["crateOrder"] = maxi(0, ordered() - crates.size())
 	GameState.save_game()
-	host.note("Hob the mail carrier brought your supplies up to the porch steps.")
+	host.note("Hob left your supplies on the porch.")
 
 
 func delivered_all() -> void:
@@ -371,7 +371,7 @@ func delivered_all() -> void:
 	if first:
 		lines.append_array(GIFT)
 	say.say(lines)
-	host.note("%d supply crates are waiting by the porch steps." % crates.size() if crates.size() > 1 else "A supply crate is waiting by the porch steps.")
+	host.note("%d supply crates are by the steps." % crates.size() if crates.size() > 1 else "A supply crate is by the steps.")
 	GameState.save_game()
 
 

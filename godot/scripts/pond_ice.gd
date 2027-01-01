@@ -83,7 +83,7 @@ func _label() -> String:
 		return ""
 	if not lent():
 		return "Frozen solid"
-	return "E: break the ice"
+	return "E: break ice"
 
 
 func _hands() -> Hands:

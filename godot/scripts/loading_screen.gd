@@ -65,6 +65,10 @@ static func make_ahead() -> void:
 		_ahead = n)
 
 
+static func made_ahead() -> bool:
+	return _ahead != null and _ahead_job == -1
+
+
 static func drop_ahead() -> void:
 	if _ahead_job != -1:
 		Job.finish(_ahead_job)
@@ -130,6 +134,8 @@ var _came := Time.get_ticks_msec()   ## when the screen came up
 var _task := -1              ## the worker thread making the new scene
 const UNSEEN_SCALE := 0.25    ## under the curtain the finished scene's first draws are small: at full size they held up the card, and the train with it
 var _marks := PackedStringArray()   ## when each part of the load was done, for the line printed at the end
+var _song: AudioStreamPlayer   ## the menu's, which plays on until the game is there (Kevin, 2026-12-31: "add some music to the load")
+const SONG_OUT := 2.5         ## s it takes to go
 static var _unseen := false  ## the curtain is up: nobody sees how long a frame takes
 
 
@@ -143,6 +149,10 @@ func _ready() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade)
+	if get_tree().current_scene and get_tree().current_scene.has_method("give_music"):
+		_song = get_tree().current_scene.give_music()
+		_song.reparent(self)
+		_song.finished.connect(_song.play)
 	await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": JSON.from_native(GameState.settings), "in": DIP_IN}):
 		_curtain = Boot.curtain
@@ -200,6 +210,8 @@ func _process(dt: float) -> void:
 	if not _loading and not _building:
 		return
 	load("res://scripts/world.gd").build_ahead()
+	if _song:
+		Sfx.rest_music()   # not two songs at once
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)   # --check runs the title at time_scale 4
 	_up += real_dt
 	var now := Time.get_ticks_usec()   # not dt: the engine cuts that short in a slow frame
@@ -415,17 +427,32 @@ func _leave(packed: PackedScene) -> void:
 		await _steady()   # the game draws under the curtain first, or its first frames would show through the fade
 		Quality.display()
 		_mark("steady")
+		_end_song()
 		print("loading: s since it came up: %s" % ", ".join(_marks))
 		await _curtain.lift({"do": "arrive", "secs": ARRIVE})
 		Boot.drop_curtain()
 		queue_free()
 		return
+	_end_song()
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
 	if _view:
 		_view.leave(t, ARRIVE)
 	t.tween_property(_fade, "color:a", 0.0, ARRIVE)
 	await t.finished
 	queue_free()
+
+
+## It fades as the game comes up, and outlives this screen by a moment; the night's own music waits its rest from here.
+func _end_song() -> void:
+	if not is_instance_valid(_song):
+		return
+	var m := _song
+	_song = null
+	Sfx.rest_music()
+	m.reparent(GameState)
+	var t := m.create_tween().set_ignore_time_scale(true)
+	t.tween_property(m, "volume_db", -60.0, SONG_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_callback(m.queue_free)
 
 
 ## Wait until the game's frames come evenly: STEADY in a row close to the usual one, or STEADY_MAX seconds.

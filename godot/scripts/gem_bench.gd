@@ -25,5 +25,5 @@ func _process(dt: float) -> void:
 				_done.call(was)
 		elif p == null or p.global_position.distance_to(where) > 3.2:
 			close()
-			get_tree().call_group("hud", "note", "You leave it for later.")
+			get_tree().call_group("hud", "note", "Saved for later.")
 	queue_redraw()

@@ -80,7 +80,7 @@ func _ready() -> void:
 func _label() -> String:
 	if GameState.n.get("pit", false):
 		return ""
-	return "E: light the fire pit" if int(GameState.n.get("wood", 0)) > 0 else "The fire pit needs firewood"
+	return "E: light" if int(GameState.n.get("wood", 0)) > 0 else "Needs firewood"
 
 
 ## 1.0 lightPit().

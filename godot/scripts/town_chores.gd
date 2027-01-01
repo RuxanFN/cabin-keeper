@@ -98,6 +98,8 @@ func work(b: Guest, st: Dictionary, dt: float, keeper: Node3D) -> bool:
 	st.idle.work = {"u": u, "lane": lane(int(j.t / LOAD)) * (HALF - 0.2)}
 	var near := keeper != null and keeper.global_position.distance_to(b.global_position) < 25.0
 	var v := fposmod(was / LOAD, 1.0)
+	if not near and j.act == "shovel" and v < 0.05 and u >= 0.05 and int(j.t / LOAD) % 3 == 0 and keeper and keeper.global_position.distance_to(b.global_position) < 80.0:
+		Sfx.play("shovel_far", b.global_position, 0.8, 1.0, "Ambience", 25.0)   # round the corner, out of sight
 	if near and j.act == "shovel":
 		if v < 0.05 and u >= 0.05:
 			Sfx.play("shovel_scrape", b.global_position + Vector3.UP * 0.3, 0.45, randf_range(0.95, 1.1))

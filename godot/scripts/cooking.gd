@@ -190,7 +190,7 @@ func take_bowl(b: Dictionary) -> void:
 		if not n.has("spareBowls"):
 			n["spareBowls"] = []
 		n.spareBowls.append(b)
-		_note("Into the pack. %d bowls to hand out." % (1 + n.spareBowls.size()))
+		_note("%d bowls to hand out." % (1 + n.spareBowls.size()))
 		return
 	_set_bowl(b)
 
@@ -215,7 +215,6 @@ func drink() -> bool:
 	Sfx.later(0.4, "eat_soup")
 	Sfx.later(1.3, "bowl_down")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 35.0)
-	_note("Warm all the way down.")
 	return true
 
 
@@ -341,7 +340,7 @@ func ing_prompt(k: String) -> Array:
 	if k == "fish":   # the pond's pail (port PR 16, pond.gd)
 		var fish_n: int = (GameState.g.get("fishBag", []) as Array).size()
 		if fish_n == 0:
-			return ["The fish bucket is empty", "Catch something at the pond behind the cabin", true]
+			return ["No fish", "Catch something at the pond behind the cabin", true]
 		if not GameState.has_up("fishstew"):
 			return ["%d fish in the bucket" % fish_n, "You'll need the fisherman's stew recipe to cook them. Or sell them to Old Halvard.", true]
 	var b := _basket()
@@ -358,9 +357,9 @@ func ing_prompt(k: String) -> Array:
 	if b.size() >= 3:
 		return ["Your basket is full", "Take it to the chopping block", true]
 	if b.is_empty() and not Recipes.can_add_ing(b, k):
-		return ["You have no recipe for " + I.word + " yet", "Recipes unlock in the store (B)", true]
+		return ["No recipe yet", "Recipes unlock in the store (B)", true]
 	if not Recipes.can_add_ing(b, k):
-		return ["That doesn't go with " + Recipes.ings_word(b), "Check the Recipes page in your notebook (J)", true]
+		return ["Doesn't fit this recipe", "Check the Recipes page in your notebook (J)", true]
 	var next = Recipes.basket_dish(b + [k])
 	var sub := ""
 	if next != null:
@@ -385,7 +384,7 @@ func _use_ing(k: String) -> void:
 	var n := _n()
 	var b := _basket()
 	if Pantry.take(k) and Pantry.of(k) == Pantry.LOW:
-		_note("Only %d %s left. Order a supply crate from the store (B)." % [Pantry.LOW, I_WORD.get(k, k)])
+		_note("Only %d %s left. Order a crate (B)." % [Pantry.LOW, I_WORD.get(k, k)])
 	var was = n.get("veg")
 	if k == "fish":   # the cheapest fish leaves the pail (1.0 fishTake)
 		var pond := get_parent().get_node_or_null("Pond") as Pond
@@ -397,7 +396,7 @@ func _use_ing(k: String) -> void:
 	if n.veg and not was:
 		var P: Dictionary = Recipes.RECIPE_PARTS[n.veg]
 		_note("That makes %s.%s" % [Recipes.RECIPES[n.veg].name.to_lower(),
-			(" Add %s if you like, or take it to the chopping block." % Recipes.ING[P.extra].a) if b.size() < 3 else " Take it to the chopping block."])
+			(" Add %s, or go chop." % Recipes.ING[P.extra].a) if b.size() < 3 else " Now chop it."])
 
 
 # ---------------------------------------------------------------- the pot (1.0 case 'pot')
@@ -409,23 +408,23 @@ func pot_prompt() -> Array:
 	var st: String = n.get("pot", "empty")
 	var rn := float(n.get("readyT", 0.0))
 	if st == "ready" and rn >= COOL and n.get("veg"):
-		return ["Tip out the cold soup and start fresh", Recipes.RECIPES[n.veg].name.to_lower(), false]
+		return ["Empty the pot", "", false]
 	if st == "ready":
 		if hands_full():
 			return ["Your hands are full", full_why(), true]
-		return ["Ladle a bowl of " + Recipes.RECIPES[n.potDish].name.to_lower(), "%d left%s" % [n.bowls, " · into your pack" if n.get("bowl") else ""], false]
+		return ["Stir", "", false]
 	if st == "cooking":
 		if float(n.get("fire", 100.0)) < 25.0:
-			return ["Too cold to simmer", "Feed the fire", true]
-		return ["Stir the pot", "%d%%" % int(float(n.cook) * 100.0), false, true]
+			return ["Fire too low", "Feed the fire", true]
+		return ["Stir", "%d%%" % int(float(n.cook) * 100.0), false, true]
 	if n.get("veg"):
 		if not n.get("cutUp"):
-			return ["Chop it all up first", "On the block by the hearth", true]
+			return ["Chop it first", "On the block by the hearth", true]
 		var solid := _basket().filter(func(k): return not k in PrepGame.POURED)
-		return ["Brush the board into the pot" if not solid.is_empty() else "Pour in the " + Recipes.ING[_basket()[0]].word, "", false, true]
+		return ["Add to pot" if not solid.is_empty() else "Pour " + Recipes.ING[_basket()[0]].word, "", false, true]
 	if not _basket().is_empty():
-		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
-	return ["Only broth in the pot", "Fill a basket at the pantry", true]
+		return ["Needs more ingredients", "You have " + Recipes.ings_word(_basket()), true]
+	return ["Needs ingredients", "Fill a basket at the pantry", true]
 
 
 # ---------------------------------------------------------------- the chopping block
@@ -435,12 +434,12 @@ func block_prompt() -> Array:
 	if prep and not prep.chop.is_empty():
 		return []
 	if _basket().is_empty():
-		return ["The chopping block", "Fill a basket at the pantry", true]
+		return ["Needs ingredients", "Fill a basket at the pantry", true]
 	if n.get("cutUp"):
 		return ["All chopped", "Take the board to the pot", true]
 	if not n.get("veg"):
-		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
-	return ["Chop the ingredients", Recipes.RECIPES[n.veg].name.to_lower(), false]
+		return ["Needs more ingredients", "You have " + Recipes.ings_word(_basket()), true]
+	return ["Chop", "", false]
 
 
 func _use_block() -> void:
@@ -514,24 +513,24 @@ func pot2_prompt() -> Array:
 	if not GameState.has_up("pot2") or P.is_empty():
 		return []
 	if P.state == "ready" and float(P.readyT) >= COOL and n.get("veg"):
-		return ["Tip out the cold pot and start fresh", Recipes.RECIPES[n.veg].name.to_lower(), false]
+		return ["Empty the pot", "", false]
 	if P.state == "ready":
 		if hands_full():
 			return ["Your hands are full", full_why(), true]
-		return ["Ladle a bowl of " + Recipes.RECIPES[P.dish].name.to_lower(), "%d left · slow-cooked%s" % [P.bowls, " · into your pack" if n.get("bowl") else ""], false]
+		return ["Stir", "", false]
 	if P.state == "cooking":
 		if float(n.get("fire", 100.0)) < 25.0:
-			return ["The slow pot is off the boil", "Feed the fire", true]
-		return ["The slow pot is simmering", "%d%% · it looks after itself" % int(float(P.cook) * 100.0), true]
+			return ["Fire too low", "Feed the fire", true]
+		return ["Cooking", "%d%%" % int(float(P.cook) * 100.0), true]
 	if n.get("cutUp") and int(n.get("potCount", 0)) > 0 and n.get("pot") == "empty":
-		return ["The rest goes in the pot over the fire", "", true]
+		return ["Use the other pot", "", true]
 	if n.get("veg") and not n.get("cutUp"):
-		return ["Chop it all up first", "On the block by the hearth", true]
+		return ["Chop it first", "On the block by the hearth", true]
 	if n.get("veg"):
-		return ["Tip the basket into the slow pot", Recipes.RECIPES[n.veg].name.to_lower() + " · cooks by itself, no stirring", false]
+		return ["Add to pot", "", false]
 	if not _basket().is_empty():
-		return ["Not a whole recipe yet", "You have " + Recipes.ings_word(_basket()), true]
-	return ["The slow pot is empty", "Fill a basket at the pantry", true]
+		return ["Needs more ingredients", "You have " + Recipes.ings_word(_basket()), true]
+	return ["Needs ingredients", "Fill a basket at the pantry", true]
 
 
 func _use_pot2() -> void:
@@ -559,7 +558,7 @@ func _use_pot2() -> void:
 		n["basket"] = []
 		P.state = "cooking"
 		P.cook = 0.0
-		_note("The %s goes in the slow pot. It will simmer by itself while the fire is hot." % Recipes.RECIPES[P.dish].name.to_lower())
+		_note("%s in the slow pot. Keep fire hot." % Recipes.RECIPES[P.dish].name.to_lower())
 
 
 # ---------------------------------------------------------------- the clock (1.0 updateNight, soup and slow pot)
@@ -573,25 +572,25 @@ func _tick(dt: float) -> void:
 		var was := float(n.get("readyT", 0.0))
 		n["readyT"] = was + dt * (0.5 if fire > 50.0 else 1.0)   # a hot fire keeps it warm longer
 		if was < COOL and n.readyT >= COOL:
-			_note("The soup in the pot has gone lukewarm. Serve it anyway, or cook a fresh pot.")
+			_note("The soup has gone lukewarm.")
 	if n.get("pot") == "cooking" and fire >= 25.0:
 		n["cook"] = float(n.cook) + dt / 35.0
 		if float(n.get("boilAt", 0.0)) > 0.0 and not n.get("boilDone") and n.cook >= n.boilAt:
 			n["boilDone"] = true
 			n["boilT"] = 7.0
 			n["boilTamed"] = 0
-			_note("The pot is boiling hard! Quick stirs tame it, and each perfect one counts double.")
+			_note("Boiling! Stir fast for double points.")
 		if float(n.get("boilT", 0.0)) > 0.0:
 			n["boilT"] = float(n.boilT) - dt
 			if n.boilT <= 0.0 and int(n.get("boilTamed", 0)) >= 2:
-				_note("BOIL TAMED! The pot settles to a happy simmer")
+				_note("Boil tamed!")
 		if n.cook >= 1.0:
 			n["readyT"] = 0.0
 			n["pot"] = "ready"
 			n["bowls"] = 4 if GameState.has_up("bigpot") else 2
 			if n.has("chores"):
 				n.chores["soup"] = true
-			_note("The %s is ready. It smells like Ada's." % Recipes.RECIPES[n.potDish].name.to_lower())
+			_note("The %s is ready." % Recipes.RECIPES[n.potDish].name.to_lower())
 	var P: Dictionary = n.get("pot2", {})
 	if GameState.has_up("pot2") and not P.is_empty():
 		if P.state == "cooking" and fire >= 25.0:
@@ -617,7 +616,7 @@ func _on_stir_result(grade: String, why: String) -> void:
 		n["stirPerf"] = 0
 		n["stirPts"] = maxi(0, int(n.get("stirPts", 0)) - 1)
 		n["cook"] = minf(0.99, float(n.cook) + 0.01)
-		_note("SLOSH! Easy, it's slopping over the rim" if why == "fast" else "TOO SLOW. Stir a little quicker")
+		_note("Too fast. It's sloshing." if why == "fast" else "Too slow. Stir quicker.")
 		return
 	var boil := float(n.get("boilT", 0.0)) > 0.0
 	var perfect := grade == "perfect"
@@ -633,24 +632,24 @@ func _on_stir_result(grade: String, why: String) -> void:
 	n["potQ"] = mini(3, int(n.stirPts) / 3)
 	if golden:
 		stir.pad.golden()
-		_note("GOLDEN SWIRL! " + ("A three-star pot, guests will notice" if n.potQ >= 3 else "%d perfect circles in a row" % n.stirPerf))
+		_note("Golden swirl! " + ("A three-star pot, guests will notice" if n.potQ >= 3 else "%d perfect in a row" % n.stirPerf))
 	elif n.potQ > before:
-		_note("CHEF'S TOUCH! A three-star pot, guests will notice" if n.potQ >= 3 else "POT %s%s  Keep that steady rhythm" % ["*".repeat(n.potQ), "-".repeat(3 - n.potQ)])
+		_note("Chef's touch! A three-star pot, guests will notice" if n.potQ >= 3 else "Pot %s%s  Keep the rhythm" % ["*".repeat(n.potQ), "-".repeat(3 - n.potQ)])
 	else:
-		_note(("LOVELY STIR" + (" x%d" % n.stirCombo if n.stirCombo > 1 else "")) if perfect else "GOOD STIR. Find the gold pace")
+		_note(("Lovely stir" + (" x%d" % n.stirCombo if n.stirCombo > 1 else "")) if perfect else "Good. Find the gold pace.")
 
 
 func _on_season_done(grade: String, kind: String) -> void:
 	var what := "salt" if kind == "salt" else "herbs"
 	match grade:
 		"perfect":
-			_note("JUST ENOUGH SALT. Now a pinch of herbs" if what == "salt" else "PERFECT HERBS. This pot is going to sing")
+			_note("Salt is right. Now herbs." if what == "salt" else "Perfect herbs!")
 		"good":
-			_note("A PINCH OF SALT. Nice, gold is even better" if what == "salt" else "A PINCH OF HERBS. Nice, gold is even better")
+			_note("Nice. Gold is better." if what == "salt" else "Nice. Gold is better.")
 		"salty":
-			_note("TOO SALTY. Easy on the pinch next time")
+			_note("Too salty.")
 		_:
-			_note("A LITTLE BLAND. A touch more next time")
+			_note("A little bland.")
 
 
 # ---------------------------------------------------------------- guests and F

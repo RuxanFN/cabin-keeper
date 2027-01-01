@@ -14,7 +14,7 @@ const STUCK_T := 12.0         ## s a panel may stay open after Esc before it cou
 const NIGHT_CAP := 900.0      ## real s one night may take before the bot gives up on it
 const SHOT_EVERY := 30.0
 const SLOW_MS := 100.0        ## a frame slower than this is logged
-const SKIP := ["E: drive", "E: get out", "E: name the car", "E: open the hood", "E: look under the hood", "E: change the flat", "E: load the crate"]   ## prompts left alone: leaving for the road is not this bot's job
+const SKIP := ["E: drive", "E: get out", "E: name", "E: open hood", "E: look under the hood", "E: change the flat", "E: load the crate"]   ## prompts left alone: leaving for the road is not this bot's job
 
 var dir := ""
 var nights := 1
@@ -255,9 +255,9 @@ func _on_used(_p: Node3D, path: String) -> void:
 
 ## What a keeper does first: a guest at the door, then serving what is in hand, cooking, the fire; idle things last.
 ## Each recent press of the same prompt costs it, so every prompt still gets its turn. First match wins.
-const WANT := [["E: let ", 100], ["E: flip the sign", 100], ["E: give", 95], ["E: tuck the quilt", 90], ["E: ladle", 85], ["E: pour", 85],
-	["E: stir", 80], ["E: take out the cookies", 80], ["E: tip the basket", 70], ["E: add firewood", 70], ["E: add ", 55],
-	["E: put the kettle", 50], ["E: make cookie", 45], ["E: take a quilt", 45], ["E: take a log", 40], ["E: light", 40], ["E: stack", 35],
+const WANT := [["E: let ", 100], ["E: open the inn", 100], ["E: give", 95], ["E: give quilt", 90], ["E: pour", 85],
+	["E: stir", 80], ["E: take out the cookies", 80], ["E: add to pot", 70], ["E: add log", 70], ["E: add ", 55],
+	["E: heat kettle", 50], ["E: make dough", 45], ["E: take quilt", 45], ["E: take log", 40], ["E: light", 40], ["E: stack", 35],
 	["E: unpack", 30], ["E: talk to", 25], ["E: take", 20], ["E: pick up", 20], ["E: sleep", 15]]
 var _recent := {}
 var _info := {}

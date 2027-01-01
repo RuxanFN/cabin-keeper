@@ -53,10 +53,12 @@ func _on_added(n: Node) -> void:
 	var metres = FAR.get(kind)
 	if kind in HALF and not n.has_meta("paced"):
 		n.set_meta("paced", true)
-		_half.append([n, _clock])
 		if not n.is_node_ready():
 			await n.ready
+		if not n.is_processing():   # it switched itself off: Sfx in the curtain's process, where running it was an error on every other frame of the splash
+			return
 		n.set_process(false)
+		_half.append([n, _clock])
 	if metres != null and not n.has_meta("paced"):   # once, though it leaves the tree and comes back
 		n.set_meta("paced", true)
 		_all.append([n, metres, n.has_method("far_from"), n.has_method("_process"), n.has_method("_physics_process")])

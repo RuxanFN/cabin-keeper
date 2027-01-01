@@ -152,7 +152,7 @@ func _ready() -> void:
 	d.radius = 1.6
 	d.pick_height = 1.0
 	d.pick_radius = 0.8
-	d.label = func(): return "E: close the door" if GameState.n.get("doorOpen", false) else "E: open the door"
+	d.label = func(): return "E: close" if GameState.n.get("doorOpen", false) else "E: open"
 	d.used.connect(func(_p): toggle_door())
 	add_child(d)
 	_door_block = StaticBody3D.new()
@@ -225,8 +225,8 @@ func _fire_label() -> String:
 		return WakeState.inst.hearth_label()
 	var w: int = int(GameState.n.get("wood", 0))
 	if w > 0 and not _holding_wood():
-		return "Hold firewood to feed the fire"
-	return "E: feed the fire" if w > 0 else "The fire needs firewood"
+		return "Hold firewood first"
+	return "E: add log" if w > 0 else "Needs firewood"
 
 
 ## The firewood has to be in your mittens, not just in the stack (hotbar: number keys or Q).
