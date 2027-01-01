@@ -48,9 +48,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var before_prints := np.count_of("keeper")
 	player.global_position = Vector3(-2.0, 0.3, 11.4)
 	await get_tree().physics_frame
+	var air := 0   # KeeperPrints leaves no print under a keeper off the ground
 	for i in 14:
 		player.global_position += Vector3(0.9, 0, 0)
 		await get_tree().physics_frame
+		air += int(not player.is_on_floor())
 	player.global_position = start
 	var placed_n := kp.placed
 	kp.queue_free()
@@ -98,7 +100,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	while player.blending():   # the next check aims with this camera
 		await get_tree().process_frame
 	if placed_n < 3 and np.count_of("keeper") <= before_prints:
-		return "no footprints after walking the yard (placed %d)" % placed_n
+		return "no footprints after walking the yard (placed %d, %d of 14 steps in the air)" % [placed_n, air]
 	# the woods: 1.0's seed and rules give the same counts every time, and nothing stands in the yard
 	var woods := Forest.new()
 	far.add_child(woods)
