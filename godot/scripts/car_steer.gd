@@ -11,6 +11,7 @@ const OUT := 5.0         ## 1/s: letting go, the wheel comes back a little quick
 const EASE := 7.0        ## 1/s: the wheel slows as it nears where it is going, instead of stopping dead
 const AHEAD := 0.3       ## s ahead a driver steers for, about what the easing takes
 const SOFT := 1.5        ## 1/s: the last of a stop, slower and slower (stop_speed)
+const WIDE := 0.25       ## m
 const STEP := 0.5        ## m between a way's points (town_lanes.py)
 
 var _in := 0.0
@@ -64,10 +65,21 @@ static func yaws(pts: PackedVector3Array, pull: float) -> PackedFloat32Array:
 	for i in pts.size():
 		var d := pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]
 		if pull > 0.0:
-			d = pts[i] - rear
-			d.y = 0.0
-			rear = pts[i] - d.normalized() * pull
+			for p: Vector3 in [(pts[maxi(i - 1, 0)] + pts[i]) / 2.0, pts[i]]:   # in half steps, or it slid a little where a lane turns sharply
+				d = p - rear
+				d.y = 0.0
+				rear = p - d.normalized() * pull
 		out[i] = yaw(d)
+	return out
+
+
+## `pts` bowed out of their bends, up to WIDE m in the tightest: the back wheels cut them, and went over the kerb.
+static func wide(pts: PackedVector3Array) -> PackedVector3Array:
+	var out := pts.duplicate()
+	for i in range(4, pts.size() - 4):
+		var a := pts[i] - pts[i - 4]
+		var bend := a.signed_angle_to(pts[i + 4] - pts[i], Vector3.UP) / (4.0 * STEP)
+		out[i] = pts[i] + a.normalized().cross(Vector3.UP) * clampf(bend, -WIDE, WIDE)
 	return out
 
 

@@ -8,6 +8,7 @@ extends Node
 var dir := ""
 var _top: SubViewport
 var _cam: Camera3D
+var _lamp: OmniLight3D
 var _n := 0
 var _perf := OS.get_environment("TAXI_PERF") != ""
 
@@ -29,12 +30,19 @@ func _ready() -> void:
 	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_cam.fov = 45.0
 	_top.add_child(_cam)
+	_lamp = OmniLight3D.new()   # the pictures from outside are to see the car by
+	_lamp.omni_range = 18.0
+	_lamp.light_energy = 2.0
+	_lamp.visible = false
+	_cam.add_child(_lamp)
 	await get_tree().create_timer(2.0).timeout
 	var x: Taxi = get_tree().get_first_node_in_group("taxi")
 	var p := a.player
 	var n: Node3D = x.car.node
 	if _wants("town"):
+		_lamp.visible = true
 		await _town_car()
+		_lamp.visible = false
 	if not _wants("eye"):
 		x._go("black")
 		x.view.cam.make_current()
@@ -63,8 +71,9 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await _film("eye", func(): return x.state == "in", func(): _look_at(x.slot_at(), Vector3(-5.0, 9.0, 8.0), Vector3(-1.0, 0, 3.0)))
 	await _film("eye", func(): return x.state == "drop" and x._t < 4.0, Callable())
+	_lamp.visible = true
 	p.global_position += Vector3(-9.0, 0.3, -14.0)
-	await _film("out", func(): return is_instance_valid(x) and x.state != "home" or is_instance_valid(x) and x._t < 7.0, func(): _look_at(Transform3D(Basis(), x.slot_at().origin), Vector3(-9.0, 8.0, 6.0), Vector3(-1.5, 0, 4.0)))
+	await _film("out", func(): return is_instance_valid(x) and x.state != "home" or is_instance_valid(x) and x._t < 7.0, func(): _look_at(Transform3D(Basis(), x.slot_at().origin), Vector3(-8.0, 5.0, 1.0), Vector3(-1.5, 0, 4.0)))
 	if _wants("guest"):
 		await _guest_car(x.world.road if is_instance_valid(x) else null)
 	get_tree().quit()
@@ -97,7 +106,7 @@ func _guest_car(road: Node3D) -> void:
 	c.setup(drive, 1, road)
 	while c.total - c.d > 24.0:
 		await get_tree().process_frame
-	await _film("guest", func(): return c.state == "drive", func(): _look_at(drive.global_transform * drive.slot(1), Vector3(-5.0, 9.0, 8.0), Vector3(-1.0, 0, 3.0)))
+	await _film("guest", func(): return c.state == "drive", func(): _look_at(drive.global_transform * drive.slot(1), Vector3(-7.0, 4.5, 2.0), Vector3(-0.5, 0, 3.5)))
 
 
 func _look_at(xf: Transform3D, eye: Vector3, at: Vector3) -> void:

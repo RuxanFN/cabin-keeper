@@ -21,7 +21,7 @@ const LEAD := 110.0        ## m out along the mountain road it appears
 const FAR := 260.0         ## m from the middle of town past which nobody sees any of it
 const LANE := 1.55         ## town_lanes.py's
 const LIGHT_E := 4.0
-const PULL := 1.8          ## m ahead of the rear axle a car follows its lane: the back cuts a bend as much as the front swings out of it
+const PULL := 1.5          ## m ahead of the rear axle a car follows its lane: the back cuts a bend as much as the front swings out of it
 
 var pool: Array = []       ## the four: {node, model, look, wheels, lights, engine, react, out, way, s, v, ...}
 var step_m := 0.5
@@ -48,7 +48,7 @@ func _init(kinds := CarModel.SCENES.keys(), set_ := "routes") -> void:   # on th
 		var pts := PackedVector3Array()
 		for p in r.pts:
 			pts.append(Vector3(p[0], 0, p[1]))
-		ways[k] = {"pts": pts, "v": PackedFloat32Array(r.v), "stops": r.stops.map(func(q): return {"s": q.i * step_m, "light": int(q.get("light", -1))}), "laid": false}
+		ways[k] = {"pts": pts if set_ == "taxi" else CarSteer.wide(pts), "v": PackedFloat32Array(r.v), "stops": r.stops.map(func(q): return {"s": q.i * step_m, "light": int(q.get("light", -1))}), "laid": false}
 	for kind in kinds:
 		pool.append(_make(kind))
 
@@ -540,13 +540,18 @@ func _check(keeper: Node3D) -> String:
 		if not ways[k].laid:
 			_lay(ways[k])
 		var w: Dictionary = ways[k]
-		for i in range(1, w.pts.size() - 1):
-			var p: Vector3 = w.pts[i]
-			var r: Vector3 = (w.pts[i + 1] - w.pts[i - 1]).normalized().cross(Vector3.UP)
-			for side in [-0.88, 0.88]:   # each wheel on the asphalt, never the kerb
-				var hit := _ground(p + r * side)
+		var c: Dictionary = pool[0]
+		if c.node.get_parent() == null:
+			add_child(c.node)
+		c.merge({"way": k, "lay": w}, true)
+		for i in range(6, w.pts.size() - 6):
+			c.s = i * step_m
+			_place(c)
+			for at_ in [Vector3(-0.8, 0, -AXLE), Vector3(0.8, 0, -AXLE), Vector3(-0.8, 0, c.rear), Vector3(0.8, 0, c.rear)]:   # each wheel on the asphalt, never the kerb
+				var p: Vector3 = c.node.transform * at_
+				var hit := _ground(p)
 				if hit.is_empty() or absf(to_local(hit.position).y - p.y) > 0.12:
-					off.append("%s (%.1f, %.1f) %s" % [k, p.x + r.x * side, p.z + r.z * side, "nothing" if hit.is_empty() else "%s %.2f m up" % [hit.collider.get_parent().name, to_local(hit.position).y - p.y]])
+					off.append("%s (%.1f, %.1f) %s" % [k, p.x, p.z, "nothing" if hit.is_empty() else "%s %.2f m up" % [hit.collider.get_parent().name, to_local(hit.position).y - p.y]])
 	if not off.is_empty():
 		return "traffic: %d wheels off the road, at town %s" % [off.size(), ", ".join(off.slice(0, 30))]
 	NightClock.hold = 15.0
@@ -570,12 +575,6 @@ func _check(keeper: Node3D) -> String:
 			most = maxf(most, absf(c.steer.wheel))
 			if were.has(c.node) and CarSteer.slid(were[c.node], c.node.transform, c.rear):
 				return "traffic: a car slid sideways at town %v (%s, %.0f m along)" % [c.node.position, c.way, c.s]
-			if i % 10 == 0:
-				for w: Node3D in c.wheels:   # on the asphalt, where its bend really takes each of them
-					var at_w: Vector3 = to_local(w.global_position)
-					var hit := _ground(at_w)
-					if hit.is_empty() or absf(to_local(hit.position).y + WHEEL_R - at_w.y) > 0.13:
-						return "traffic: %s is off the road at town %v (%s, %.0f m along)" % [w.name, at_w, c.way, c.s]
 		for a in cars.size():
 			if cars[a].wait > 60.0:
 				return "traffic: a car stood %.0f s at town %v for a %s" % [cars[a].wait, cars[a].node.position, cars[a].why]

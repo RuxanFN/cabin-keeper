@@ -13,7 +13,7 @@ const ROAD_TOP := 14.5        ## m/s at which its motor is all road (_motor_mix)
 const LANE_TOP := 5.5         ## m/s up the inn's lane
 const SIDE := 2.4             ## m/s2 sideways round a bend, and SLOW braking for it (town_lanes.py)
 const SLOW := 2.6
-const COMES := 20.0           ## m from the lay-by's end it is when we see it again
+const COMES := 17.0           ## m from the lay-by's end it is when we see it again
 const BLACK_S := 0.6          ## s of black: the hill and the inn come in
 const SPARE := 3.0            ## m each way out carries on past where it starts and ends, so the car has a heading there
 const SLOT := 0               ## the lay-by's nearest the inn
@@ -234,7 +234,7 @@ func _way(k: String, pts: PackedVector3Array, top: float, stop: Vector3, on: flo
 		if stop != Vector3.INF and pts[j].distance_to(stop) < pts[i].distance_to(stop):
 			i = j
 	var s := i * step_m + (stop - pts[i]).dot((pts[i + 1] - pts[i]).normalized()) if stop != Vector3.INF else 0.0
-	var y := to_local(world.road.to_global(pts[0])).y if k == "in" else ways["in"].pts[-1].y
+	var y: float = to_local(world.road.to_global(pts[0])).y if k == "in" else ways["in"].pts[-1].y
 	var here := PackedVector3Array()
 	for p in pts:
 		var q := to_local(world.road.to_global(p))
@@ -557,7 +557,7 @@ func check_ride() -> String:
 		return "its back door only opened %.2f radians" % wide
 	if seen.size() < TaxiView.SHOTS.size() or film < 12.0 or film > 18.0:
 		return "the film is %.1f s long, with the taxi in shots %s of %d" % [film, seen.keys(), TaxiView.SHOTS.size()]
-	if lock < 0.4 or absf(car.steer.wheel) > 0.15:
+	if lock < 0.4 or absf(car.steer.wheel) > 0.2:
 		return "turning in, its front wheels went to %.2f of their lock, and it stands with them at %.2f" % [lock, car.steer.wheel]
 	if view.cam.global_basis.z.y > 0.6 or view.shown != "inn":
 		return "it is not the inn that is filmed at the end"

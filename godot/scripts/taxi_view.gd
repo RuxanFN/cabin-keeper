@@ -8,28 +8,29 @@ extends Node3D
 const STANCE := Vector3(1.55, 0.0, 1.5)        ## where you stand to work the door (car space): behind it, clear of its swing
 const EYE := 1.62
 const BAR := Vector3(0.05, 0.885, 0.655)       ## the outside handle, in the door's space (npc_car_kinds.py rear_doors)
-const PULL := Vector3(-0.125, 0.715, 0.36)     ## and the armrest you pull it shut by (build_taxi_inside.py card)
+const PULL := Vector3(-0.125, 0.735, 0.36)     ## and the armrest you pull it shut by (build_taxi_inside.py card)
 const SEATED := Vector3(0.235, 1.26, 1.33)     ## your eyes on the back seat
 const WALK := 2.6                              ## m/s up to the door
 const REACH := 0.45                            ## s the last of that takes at least, the hand going out
-const IN_END := 3.5                            ## s from there until you sit, looking ahead
+const IN_END := 3.05                           ## s from there until you sit, looking ahead
 const IN_AT := [[0.45, Vector3(1.55, 1.6, 1.5)], [0.72, Vector3(1.6, 1.6, 1.56)], [1.02, Vector3(1.42, 1.52, 1.32)], [1.32, Vector3(1.06, 1.36, 1.14)],
-	[1.62, Vector3(0.64, 1.28, 1.06)], [1.9, Vector3(0.36, 1.24, 1.16)], [2.1, Vector3(0.27, 1.24, 1.3)], [2.5, SEATED], [3.5, SEATED]]
+	[1.62, Vector3(0.64, 1.28, 1.06)], [1.9, Vector3(0.36, 1.24, 1.16)], [2.1, Vector3(0.27, 1.24, 1.3)], [2.5, SEATED], [3.05, SEATED]]
 const IN_LOOK := [[0.45, Vector3(-44, 74, 0)], [0.74, Vector3(-30, 64, 0)], [1.05, Vector3(-34, 70, 0)], [1.35, Vector3(-28, 62, -3)], [1.65, Vector3(-20, 30, -4)],
-	[1.9, Vector3(-22, -36, 0)], [2.14, Vector3(-27, -62, 2)], [2.34, Vector3(-25, -56, 0)], [2.62, Vector3(-12, -22, 0)], [3.0, Vector3(-3, 7, 0)], [3.5, Vector3(-2, 3, 0)]]
+	[1.9, Vector3(-22, -36, 0)], [2.14, Vector3(-27, -62, 2)], [2.34, Vector3(-25, -56, 0)], [2.6, Vector3(-12, -22, 0)], [3.05, Vector3(-2, 3, 0)]]
 const OFF_S := 1.9             ## s of it driving off, from the seat
 const DIP := 0.16              ## s into the dark at a cut, as long in it, and a little longer out
 ## [m along the way through town, s, the eye's two ends, what it looks at at both, fov]: in the town's space, or, `on` the taxi, in the taxi's, level.
 const SHOTS := [
 	{"s": 9.0, "secs": 3.0, "on": true, "eye": [Vector3(-3.1, 0.75, -3.6), Vector3(-3.4, 1.0, -4.6)], "look": [Vector3(0, 0.7, -0.6), Vector3(0, 0.7, -0.2)], "fov": 46.0},
 	{"s": 96.0, "secs": 2.8, "on": true, "eye": [Vector3(-4.4, 1.3, 4.6), Vector3(-4.2, 1.1, -1.4)], "look": [Vector3(0, 0.8, -1.5), Vector3(0, 0.8, -0.4)], "fov": 50.0},
-	{"s": 148.0, "secs": 3.8, "eye": [Vector3(84, 15, 24), Vector3(79, 13, 19)], "look": [Vector3(70, 2, -18), Vector3(64, 2, -14)], "fov": 44.0},
-	{"s": 186.0, "secs": 2.8, "eye": [Vector3(43, 2.4, 9), Vector3(42, 2.2, 8)], "look": [Vector3(50, 1, -7), Vector3(40, 1, -4)], "fov": 46.0},
-	{"s": 212.0, "secs": 3.2, "eye": [Vector3(4, 1.0, 1.2), Vector3(3, 1.2, 1.3)], "look": [Vector3(30, 1.4, -2), Vector3(16, 1.2, -1.6)], "fov": 34.0},
+	{"s": 145.0, "secs": 3.8, "eye": [Vector3(67, 11, 13), Vector3(63, 9.5, 9)], "look": [Vector3(75, 1.5, -18), Vector3(62, 1, -13)], "fov": 50.0},
+	{"s": 192.0, "secs": 2.8, "eye": [Vector3(37.5, 1.8, -17), Vector3(36.5, 1.7, -16)], "look": [Vector3(42, 0.8, -4), Vector3(33, 0.8, -3)], "fov": 48.0},
+	{"s": 218.0, "secs": 3.0, "eye": [Vector3(-8, 1.0, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
 const OPEN := 0.5              ## s out of the dark at the inn
-const INN_EYE := Vector3(-6.5, 2.3, 6.5)   ## in the lay-by's space: where it is filmed from, easing on to INN_EYE_TO in EASE s
-const INN_EYE_TO := Vector3(-6.0, 1.9, 5.0)
+const INN_EYE := Vector3(-7.0, 2.2, 2.6)   ## in the lay-by's space: where it is filmed from, easing on to INN_EYE_TO in EASE s
+const INN_EYE_TO := Vector3(-6.2, 1.8, 2.0)
+const FILL := 1.1             ## the film's own light, by the camera: a dark street leaves the taxi black
 const EASE := 9.0
 
 var taxi: Taxi
@@ -43,6 +44,7 @@ var _blink := 0.0             ## s still to go of the dark you come round the ca
 var _at := []
 var _look := []
 var _arms: Array[Node3D] = []   ## left, right
+var _fill := OmniLight3D.new()
 var _skip: Label
 var _skip_t := 0.0
 
@@ -59,6 +61,13 @@ func _ready() -> void:
 	cam.far = taxi.keeper.cam.far
 	cam.near = 0.04
 	add_child(cam)
+	_fill.light_color = Color(1.0, 0.86, 0.68)
+	_fill.light_energy = FILL
+	_fill.light_specular = 0.2
+	_fill.omni_range = 15.0
+	_fill.position = Vector3(-1.2, 1.6, 0.5)
+	_fill.visible = false
+	cam.add_child(_fill)
 	set_process(false)
 	set_process_input(false)
 	var layer := CanvasLayer.new()
@@ -113,6 +122,7 @@ func start() -> void:
 	set_process(true)
 	set_process_input(true)
 	_hud(true)
+	get_tree().call_group("hud", "show_prompt", "")   # the keeper stands still, and would leave it up
 
 
 ## How long getting in takes.
@@ -127,7 +137,6 @@ func passed(at: float, t: float, dt: float) -> bool:
 
 
 func _climb() -> void:
-	var n: Node3D = taxi.car.node
 	black.color.a = 0.0
 	if _blink > 0.0:
 		black.color.a = 1.0 - absf(_t - _blink) / _blink if _t < _blink * 2.0 else 0.0
@@ -136,7 +145,7 @@ func _climb() -> void:
 	var t := _t - _blink
 	var s := t - _shift
 	taxi._door.rotation.y = -CarClimb.door_at(s, false)   # with the hands, every frame
-	var xf := n.get_global_transform_interpolated()
+	var xf := _car()
 	cam.global_transform = (xf * Keyed.pose(Keyed.at(_at, t), Keyed.at(_look, t))).orthonormalized()
 	if _arms.size() < 2:
 		return
@@ -155,7 +164,7 @@ func _take(i: int, xf: Transform3D, at: Vector3, thumb: Vector3, k: float) -> vo
 		return
 	var eye := xf.affine_inverse() * cam.global_transform
 	var side := -1.0 if i == 0 else 1.0
-	var sh := eye.origin + Basis(Vector3.UP, eye.basis.get_euler().y) * Vector3(0.21 * side, -0.3, 0.06)
+	var sh := eye.origin + Basis(Vector3.UP, eye.basis.get_euler().y) * Vector3(0.4 * side, -0.42, 0.02)   # well out to the side, or the sleeve hides the mitten
 	var rest := eye.origin + eye.basis * Vector3(0.36 * side, -0.62, -0.28)
 	FpArm.hold(a, xf * rest.lerp(at, k), xf.basis * thumb, xf * sh, CarCockpit.ARM_K)
 
@@ -164,6 +173,7 @@ func _take(i: int, xf: Transform3D, at: Vector3, thumb: Vector3, k: float) -> vo
 
 func _show(what: String) -> void:
 	shown = what
+	_fill.visible = what in ["shot", "inn"]
 	_t = 0.0
 
 
@@ -204,6 +214,7 @@ func stop() -> void:
 	if not is_processing():
 		return
 	set_process(false)
+	_fill.visible = false
 	_hud(false)
 	taxi.keeper.cam.make_current()
 
@@ -239,22 +250,28 @@ func _process(dt: float) -> void:
 	_aim()
 
 
+## Where the taxi is drawn this frame; the check's own steps are not drawn.
+func _car() -> Transform3D:
+	var n: Node3D = taxi.car.node
+	return n.global_transform if taxi.manual else n.get_global_transform_interpolated()
+
+
 func _aim() -> void:
 	match shown:
 		"in":
 			_climb()
 		"off":
-			cam.global_transform = ((taxi.car.node as Node3D).get_global_transform_interpolated() * Keyed.pose(SEATED, Vector3(-2, 3.0 + 9.0 * smoothstep(0.0, OFF_S, _t), 0))).orthonormalized()
+			cam.global_transform = (_car() * Keyed.pose(SEATED, Vector3(-2, 3.0 + 9.0 * smoothstep(0.0, OFF_S, _t), 0))).orthonormalized()
 			black.color.a = smoothstep(OFF_S - DIP, OFF_S, _t)
 		"shot":
 			var q: Dictionary = SHOTS[shot]
 			var u := clampf(_t / float(q.secs), 0.0, 1.0)
 			var xf := taxi.global_transform
 			if q.get("on", false):
-				var n := (taxi.car.node as Node3D).get_global_transform_interpolated()
+				var n := _car()
 				xf = Transform3D(Basis(Vector3.UP, n.basis.get_euler().y), n.origin)
 			cam.look_at_from_position(xf * (q.eye[0] as Vector3).lerp(q.eye[1], u), xf * (q.look[0] as Vector3).lerp(q.look[1], u))
 			black.color.a = maxf(1.0 - smoothstep(DIP, DIP * 2.5, _t), smoothstep(float(q.secs) - DIP, float(q.secs), _t))
 		"inn":
 			var eye := INN_EYE.lerp(INN_EYE_TO, smoothstep(0.0, EASE, _t))
-			cam.look_at_from_position(taxi.slot_at() * eye, (taxi.car.node as Node3D).get_global_transform_interpolated() * Vector3(0, 0.8, 0))
+			cam.look_at_from_position(taxi.slot_at() * eye, _car() * Vector3(0, 0.8, 0))
