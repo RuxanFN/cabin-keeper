@@ -273,6 +273,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var after: float = frost.panes[0].level
 	if after > full - 0.1 or frost.panes[1].level < 0.9:
 		return "wiping the front pane: %.2f -> %.2f (side pane %.2f)" % [full, after, frost.panes[1].level]
+	var lean: String = await _lean(frost, player)
+	if lean != "":
+		return lean
 	frost.reset()
 	var keys := _keys(player, hud)
 	if keys != "":
@@ -522,3 +525,54 @@ func _keys(player: Node3D, hud: Node) -> String:
 	player._target = was
 	u.free()
 	return why
+
+
+## Wiping up close, at every window from indoors: the view leans in, a mitten holds the cloth to the glass, and letting go, a step, a menu
+## or a clear pane each give your own eyes and feet back.
+static func _lean(frost: Frost, player: Node3D) -> String:
+	var tree := frost.get_tree()
+	var stood := player.global_transform
+	for wi in 3:
+		var how: String = ["letting go", "a step back", "a menu"][wi]
+		var F: Dictionary = frost.panes[wi]
+		var m: MeshInstance3D = F.m
+		var out := frost.global_position - m.global_position
+		out = m.global_basis.z * signf(out.dot(m.global_basis.z))   # into the room
+		frost.cheat()
+		player.global_position = m.global_position + out * 1.1 + Vector3.DOWN * 1.5
+		player.rotation.y = atan2(out.x, out.z)
+		player.cam.rotation.x = 0.0
+		await tree.physics_frame
+		await tree.process_frame
+		var hit := frost.pane_under_aim()
+		if hit.get("wi", -1) != wi or not hit.inside:
+			return "window %d: looking at it from the room finds %s" % [wi, hit]
+		frost.qa_hold = true
+		frost.start_wipe(hit)
+		frost._lean_in(hit)
+		await tree.create_timer(0.7).timeout
+		if not frost._view.current or not player.still or frost._arm == null or not frost._arm.is_visible_in_tree() or not frost._cloth.visible:
+			return "window %d: the view did not lean in with the cloth in hand" % wi
+		for i in 12:
+			frost._move(Vector2(60 if i % 4 < 2 else -60, 20))
+			await tree.process_frame
+		if F.level > 0.9:
+			return "window %d: wiped up close and still %.2f frosted" % [wi, F.level]
+		var eye: Vector3 = m.to_local(frost._view.global_position)
+		if absf(eye.x) > float(F.w) * 0.5 or absf(eye.z) < 0.35:
+			return "window %d: the close view is at %s" % [wi, eye]
+		if wi == 1:
+			Input.action_press("back")
+		elif wi == 2:
+			GameState.ui_open = true
+		else:
+			frost.qa_hold = false
+		await tree.create_timer(0.1).timeout
+		Input.action_release("back")
+		GameState.ui_open = false
+		frost.qa_hold = false
+		await tree.create_timer(1.3).timeout
+		if frost._view.current or not player.cam.current or player.still or frost._arm != null or player.hands.stow > 0.0 or frost.wiping():
+			return "window %d: %s did not give the view back" % [wi, how]
+	player.global_transform = stood
+	return ""

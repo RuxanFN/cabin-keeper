@@ -5,7 +5,7 @@ extends Node3D
 ## `n.cupQ`), cookie dough on the kitchen counter, the Dutch oven (`n.dough`, `n.oven`, `n.ovenT`, `n.ovenB`, `n.cookies`), the
 ## quilt from the chest by the door (`n.blanket`), and handing cocoa, a cookie or the quilt to a guest. Child of the inn: every
 ## position is in the 1.0 cabin's coordinates. What you carry is registered in `Hands.carried` ("cup", "dough", "cookies",
-## "blanket"). The pour / marshmallow / dough / oven pads are cocoa_pads.gd; the quilt round a guest is guest_quilt.gd.
+## "blanket"). Pouring and the marshmallows are done by hand (cocoa_mug.gd); the dough / icing / oven pads are cocoa_pads.gd; the quilt round a guest is guest_quilt.gd.
 ## Guests: any node in group `guests` gets a Usable that calls `guest.receive("cocoa" | "cookie" | "blanket", dish)`.
 ## shortcut: no steam, whistle or hearts (particles and audio PRs), no coin fly-ups, notes go to the HUD line, no quest events
 ## (quests PR), the cocoa tip lines for a golden marshmallow wait for the morning-picks PR.
@@ -47,6 +47,7 @@ const TRAY_SPOTS := [[-0.12, -0.065], [0.0, -0.065], [0.12, -0.065], [-0.12, 0.0
 const PLATE_SPOTS := [[-0.05, 0.004, -0.03, 0.0], [0.05, 0.004, -0.035, 0.0], [0.045, 0.004, 0.05, 0.0], [-0.05, 0.004, 0.045, 0.0], [-0.01, 0.02, 0.0, 0.18], [0.02, 0.032, 0.015, -0.14]]
 
 var pads: CocoaPads
+var mug: CocoaMug
 var kettle_use: Usable
 var oven_use: Usable
 var dough_use: Usable
@@ -73,6 +74,9 @@ func _ready() -> void:
 	chest_use.used.connect(func(_p): _use_chest())
 	pads = CocoaPads.new()
 	pads.cc = self
+	mug = CocoaMug.new()
+	mug.cc = self
+	add_child(mug)
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	layer.add_child(pads)
@@ -178,9 +182,13 @@ func kettle_prompt() -> Array:
 	return ["You already have a mug", "Press F to drink it", true] if n.get("cup") else ["Pour", "", false, true]
 
 
+func busy() -> bool:
+	return pads.active() or mug.active()
+
+
 func _use_kettle() -> void:
 	var p := kettle_prompt()
-	if p[2] or pads.active():
+	if p[2] or busy():
 		return
 	var n := _n()
 	if n.get("kettle", "empty") == "empty":
@@ -195,7 +203,7 @@ func _use_kettle() -> void:
 				wants = g
 				break
 		var brim: bool = wants != null and (wants.data.get("trait", "") == "grumpy" or wants.data.get("cocoaFan", false) or randf() < 0.3)
-		pads.start_pour(brim)
+		mug.start_pour(brim)
 		if brim:
 			note("%s wants it filled to the brim." % wants.data.name)
 
@@ -220,7 +228,7 @@ func on_pour_done(P: Dictionary) -> void:
 		var s := int(n.pourStreak)
 		_coins(mini(3, s))
 		note(("Filled to the brim!" if P.brim else "Perfect pour!") + (" x%d" % s if s > 1 else "") + " Add marshmallows!")
-		pads.start_drop(randf() < 0.14)
+		mug.start_drop(randf() < 0.14)
 	elif f >= pg.x and f <= pg.y:
 		n["cupQ"] = "ok"
 		note("Nice. Hit gold for marshmallows.")
@@ -278,7 +286,7 @@ func dough_prompt() -> Array:
 
 func _use_dough() -> void:
 	var p := dough_prompt()
-	if p.is_empty() or p[2] or pads.active():
+	if p.is_empty() or p[2] or busy():
 		return
 	if _n().get("tray") == "hand":
 		_set_tray_down()
@@ -703,7 +711,7 @@ func sip_cocoa() -> bool:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if GameState.ui_open or Hands.cat_in_arms() or not (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F):
+	if GameState.ui_open or mug.active() or Hands.cat_in_arms() or not (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F):
 		return
 	var n := _n()
 	var h := _hands()
@@ -741,14 +749,22 @@ func _arms(g: Node3D, hands: Hands, spec_r: Dictionary, spec_l := {}) -> void:
 			g.add_child(b)
 
 
+## The mug in its group in your hand, and that group in the hand.
+static func _mug_in() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, 0.18) * Basis.from_scale(Vector3.ONE * 1.35), Vector3(-0.06, -0.02, 0.06))   # handle to the right, across your forearm
+
+
+static func mug_held() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, Hands.MUG_TIP), Hands.MUG_LOW) * _mug_in()
+
+
 func _build_mug(hands: Hands) -> Node3D:
 	var g := Node3D.new()
 	var o := Hands.clone_item("Item_mug")
 	if o == null:
 		return null
-	o.scale = Vector3.ONE * 1.35
-	o.position = Vector3(-0.06, -0.02, 0.06)
-	o.rotation.y = 0.18   # handle to the right, across your forearm
+	o.transform = _mug_in()
+	CocoaMug.dress(o, _n().get("cupFill", 1.0), _n().get("mallows", 3), _n().get("goldMallow", false))
 	g.add_child(o)
 	# 1.0 SEATS_FP.mug: the hold is worked out from the handle, so the fingers go through it
 	var spec := hands._seat_spec(g, g, {"part": "MugHandle", "upright": true, "body": "MugBody", "scale": 1.45, "r": 0.0066,

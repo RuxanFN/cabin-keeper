@@ -204,7 +204,7 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 ## --check: E at a dining chair sits the keeper down and again stands them up; the hearth is check_fire.gd.
 func _check_inn_use() -> void:
 	var player: Node = $Player
-	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
+	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["player"]), PackedStringArray(["guests"]),
 			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"]), PackedStringArray(["blizzard"]), PackedStringArray(["nightflow"]), PackedStringArray(["outbuildings"]), PackedStringArray(["paper"]), PackedStringArray(["pond"]), PackedStringArray(["vinyl"]), PackedStringArray(["snow"]), PackedStringArray(["cheats"]), PackedStringArray(["cellar"]), PackedStringArray(["yard"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
