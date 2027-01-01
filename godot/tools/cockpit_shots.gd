@@ -57,6 +57,9 @@ func _ready() -> void:
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
 	if "--event" in OS.get_cmdline_user_args():   # tonight's weather, e.g. `--event blizzard` or `--event calm` (Snowfall reads it)
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
+	if "--fsr" in OS.get_cmdline_user_args():   # the same pictures with Upscaling on
+		GameState.settings["q_up"] = 1
+		Quality.apply(get_tree())
 	if not "--road" in OS.get_cmdline_user_args():
 		await _at_inn(car)
 		return
@@ -232,6 +235,25 @@ func _at_inn(car: VehicleBody3D) -> void:
 		await _mitts(car)
 		return
 	await _snap("inn_seated.png")
+	if "--keys" in OS.get_cmdline_user_args():   # the list of keys (K), shut and open, from the seat and from behind
+		GameState.g.hasMap = true
+		for fp in [true, false]:
+			car._set_view(fp)
+			for open in [false, true]:
+				GameState.settings["car_keys"] = open
+				await get_tree().create_timer(1.0).timeout
+				await _snap("keys_%s_%s.png" % ["seat" if fp else "chase", "open" if open else "shut"])
+		get_tree().quit()
+		return
+	if "--map" in OS.get_cmdline_user_args():   # the tourist map up at the wheel (M)
+		var tm: TouristMap = get_tree().get_first_node_in_group("tourist_map")
+		GameState.g.hasMap = true
+		tm.open_map()
+		tm.card.visible = true
+		await get_tree().create_timer(1.0).timeout
+		await _snap("inn_map.png")
+		get_tree().quit()
+		return
 	car.cockpit.dome_on = true   # the cabin light (L)
 	await get_tree().create_timer(0.6).timeout
 	await _snap("inn_dome.png")

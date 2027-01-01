@@ -310,8 +310,8 @@ SNOW_GLASS = {   # Kevin, 2026-12-28: the shovel and the wiping of windows, agai
     'shovel_toss': (5, .7, 'a shovelful of loose snow thrown off a shovel through the air, a short soft powdery whoosh. No impact, no metal'),
     'shovel_scrape': (5, .6, 'the edge of a snow shovel scraped once over wooden porch boards under a thin layer of snow, a short dry rasp, not shrill'),
     'snow_thump': (6, .6, 'a clump of loose snow dropping onto a snowbank, one soft powdery flump with a little snow scattering, each of a different size'),
-    'squeak': (6, .5, 'one short stroke of a folded fluffy towel brushed over a smooth tabletop, a soft fabric swish, only soft low and middle tones. No squeak, no squeal, no tap'),   # asking for glass squeals
-    'mitten_wipe': (3, .65, 'one stroke of a thick wool mitten wiping mist off the inside of a car window, a soft woolly rub that fades out by itself. No squeal, no tap, no pop at the end'),
+    'squeak': (6, .6, 'one quick stroke of a damp cotton cloth rubbed across a cold frosted window pane, a soft wet swish on smooth glass with a few fine crumbs of frost brushing away. Close and satisfying. No high squeal, no tap, no scratching'),   # the cabin's windows. Kevin, 2027-01-01: new ones, for this and mitten_wipe the best three each of about 50 strokes, picked one by one by ear (Codex) and cut by hand, not by cut.py
+    'mitten_wipe': (4, .8, 'one stroke of a thick wool mitten wiping wet mist off the inside of a cold car window, a soft padded rub with a little water smearing on the glass, easing off by itself. No high squeal, no tap, no pop at the end'),   # the car's
     'snow_brush': (5, .6, 'one stroke of a soft-bristled brush sweeping powdery snow off a car, bristles swishing through light snow'),
 }
 
@@ -338,7 +338,7 @@ DROP = {'crystal_chime': [1], 'roof_slide': [0, 1], 'above_bed': [0, 1, 3], 'abo
         'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
-        'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3],
+        'arc_print': [1], 'shovel_toss': [2],
         'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2]}
 CELLAR = {   # the hidden trapdoor and what is under it (Kevin, 2026-12-31; scripts/cellar.gd)
     'book_tip': (2, 1.4, 'a thick old leather book pulled by its spine and tipped out of a tightly packed wooden shelf, leather sliding, ending in one clear small metal click of a hidden latch'),
