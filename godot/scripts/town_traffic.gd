@@ -21,6 +21,7 @@ const LEAD := 110.0        ## m out along the mountain road it appears
 const FAR := 260.0         ## m from the middle of town past which nobody sees any of it
 const LANE := 1.55         ## town_lanes.py's
 const LIGHT_E := 4.0
+const PULL := 1.5          ## m ahead of the rear axle a car follows its lane: the back cuts a bend as much as the front swings out of it
 
 var pool: Array = []       ## the four: {node, model, look, wheels, lights, engine, react, out, way, s, v, ...}
 var step_m := 0.5
@@ -47,7 +48,7 @@ func _init(kinds := CarModel.SCENES.keys(), set_ := "routes") -> void:   # on th
 		var pts := PackedVector3Array()
 		for p in r.pts:
 			pts.append(Vector3(p[0], 0, p[1]))
-		ways[k] = {"pts": pts, "v": PackedFloat32Array(r.v), "stops": r.stops.map(func(q): return {"s": q.i * step_m, "light": int(q.get("light", -1))}), "laid": false}
+		ways[k] = {"pts": pts if set_ == "taxi" else CarSteer.wide(pts), "v": PackedFloat32Array(r.v), "stops": r.stops.map(func(q): return {"s": q.i * step_m, "light": int(q.get("light", -1))}), "laid": false}
 	for kind in kinds:
 		pool.append(_make(kind))
 
@@ -76,7 +77,7 @@ func _make(kind: String) -> Dictionary:
 	n.add_child(snd)
 	return {"node": n, "look": look, "wheels": ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(w): return m.find_child(w, true, false)),
 		"lights": [n.get_node("HeadlightL"), n.get_node("HeadlightR")], "engine": snd, "react": null, "out": false,
-		"way": "", "s": 0.0, "v": 0.0, "roll": 0.0, "steer": 0.0, "fade": 0.0, "wait": 0.0, "waited": 0.0, "tooted": false, "held": 0.0, "stop": 0,
+		"way": "", "s": 0.0, "v": 0.0, "roll": 0.0, "steer": CarSteer.new(), "rear": 1.7 if kind == "taxi" else AXLE, "fade": 0.0, "wait": 0.0, "waited": 0.0, "tooted": false, "held": 0.0, "stop": 0,
 		"see": 0.0, "gap": INF, "why": "", "order": 0}
 
 
@@ -290,6 +291,7 @@ func _settle(w: Dictionary, pts: PackedVector3Array, v: PackedFloat32Array, lead
 		for i in range(1, pts.size() - 1):
 			pts[i].y = (pts[i - 1].y + pts[i].y * 2.0 + pts[i + 1].y) / 4.0
 	w.pts = pts
+	w.yaw = CarSteer.yaws(pts, w.get("pull", PULL))
 	w.v = v
 	w.erase("going")
 	w.laid = true
@@ -325,17 +327,24 @@ func at(w: Dictionary, s: float) -> Vector3:
 
 # ---------------------------------------------------------------- driving
 
+## Radians a metre the car turns (+ left) where it is about to be.
+func _bend(c: Dictionary, w: Dictionary) -> float:
+	var go := -1.0 if w.get("back", false) else 1.0
+	var s: float = c.s + (float(w.get("pull", PULL)) - c.rear) * go + maxf(0.3, c.v * CarSteer.AHEAD)
+	return wrapf(_yaw_at(w, s + 0.5) - _yaw_at(w, s - 0.5), -PI, PI) * go
+
+
 func _drive(c: Dictionary, dt: float) -> void:
 	var w: Dictionary = ways[c.way]
 	var want: float = w.v[clampi(int(c.s / step_m), 0, w.v.size() - 1)]
-	want = minf(want, _halt(_stop_ahead(c, w, dt), 1.7))
+	want = minf(want, CarSteer.stop_speed(_stop_ahead(c, w, dt), 1.7))
 	c.see -= dt
 	if c.see <= 0.0:   # ten looks a second
 		c.see = 0.1
 		c.gap = _look(c, w)
 	else:
 		c.gap -= c.v * dt
-	want = minf(want, _halt(c.gap - STAND_OFF, 2.6))
+	want = minf(want, CarSteer.stop_speed(c.gap - STAND_OFF, 2.6))
 	if c.v < 0.1 and want < 0.1 and c.gap < watch:
 		c.wait += dt
 		c.waited = maxf(c.waited, c.wait)
@@ -355,6 +364,7 @@ func _drive(c: Dictionary, dt: float) -> void:
 		_put_away(c)
 		return
 	c.roll = fposmod(c.roll + c.v * dt / WHEEL_R, TAU)
+	c.steer.aim(_bend(c, w), AXLE + c.rear, dt)
 	_place(c)
 	if c.react:
 		c.react.look()
@@ -370,11 +380,6 @@ func _drive(c: Dictionary, dt: float) -> void:
 func _motor_mix(c: Dictionary) -> void:
 	c.engine.volume_db = linear_to_db(maxf(0.0001, (0.35 + 0.4 * c.v / 7.0) * c.fade)) - 6.0
 	c.engine.rev(c.v, 7.0)
-
-
-## The speed from which it stops comfortably (`a` m/s2) in `d` metres.
-static func _halt(d: float, a: float) -> float:
-	return sqrt(2.0 * a * d) if d > 0.05 else 0.0
 
 
 ## Metres from its nose to a light that is not green, or to a stop sign it has not stood at yet.
@@ -463,18 +468,28 @@ func _look(c: Dictionary, w: Dictionary) -> float:
 	return INF
 
 
+## The way the car points with its guide `s` m along `w`.
+func _yaw_at(w: Dictionary, s: float) -> float:
+	var f := clampf(s / step_m, 0.0, w.yaw.size() - 1.001)
+	return lerp_angle(w.yaw[int(f)], w.yaw[int(f) + 1], f - int(f))
+
+
+## Its rear axle rolls where it points and nowhere else. A way that is `back` is driven tail first, the rear axle leading.
 func _place(c: Dictionary) -> void:
 	var w: Dictionary = ways[c.way]
-	var f := at(w, c.s + AXLE)
-	var b := at(w, c.s - AXLE)
-	var fwd := (f - b).normalized()
+	var go := -1.0 if w.get("back", false) else 1.0
+	var pull: float = w.get("pull", PULL)
+	var s: float = c.s + (pull - c.rear) * go
+	var fwd := Vector3.FORWARD.rotated(Vector3.UP, _yaw_at(w, s)) * go
+	var b := at(w, s) - fwd * pull
+	var f: Vector3 = b + fwd * (AXLE + c.rear)
+	b.y = at(w, c.s - c.rear * go).y
+	f.y = at(w, c.s + AXLE * go).y
+	fwd = (f - b).normalized()
 	var n: TownCar = c.node
-	n.transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), (f + b) * 0.5)
-	n.linear_velocity = global_basis * fwd * c.v
-	var on := at(w, c.s + AXLE + 1.2) - f   # the front wheels point where they are going
-	c.steer = clampf(Vector3(fwd.x, 0, fwd.z).signed_angle_to(Vector3(on.x, 0, on.z), Vector3.UP), -0.6, 0.6)
-	for i in 4:
-		(c.wheels[i] as Node3D).rotation = Vector3(-c.roll, c.steer if i < 2 else 0.0, 0)
+	n.transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), b + fwd * c.rear)
+	n.linear_velocity = global_basis * fwd * c.v * go
+	c.steer.turn(c.wheels, c.roll * go)
 	if c.fade < 1.0 or c.get("shown", 0.0) < 1.0:
 		c.shown = c.fade
 		for m in c.look.meshes:
@@ -525,13 +540,18 @@ func _check(keeper: Node3D) -> String:
 		if not ways[k].laid:
 			_lay(ways[k])
 		var w: Dictionary = ways[k]
-		for i in range(1, w.pts.size() - 1):
-			var p: Vector3 = w.pts[i]
-			var r: Vector3 = (w.pts[i + 1] - w.pts[i - 1]).normalized().cross(Vector3.UP)
-			for side in [-0.88, 0.88]:   # each wheel on the asphalt, never the kerb
-				var hit := _ground(p + r * side)
+		var c: Dictionary = pool[0]
+		if c.node.get_parent() == null:
+			add_child(c.node)
+		c.merge({"way": k, "lay": w}, true)
+		for i in range(6, w.pts.size() - 6):
+			c.s = i * step_m
+			_place(c)
+			for at_ in [Vector3(-0.8, 0, -AXLE), Vector3(0.8, 0, -AXLE), Vector3(-0.8, 0, c.rear), Vector3(0.8, 0, c.rear)]:   # each wheel on the asphalt, never the kerb
+				var p: Vector3 = c.node.transform * at_
+				var hit := _ground(p)
 				if hit.is_empty() or absf(to_local(hit.position).y - p.y) > 0.12:
-					off.append("%s (%.1f, %.1f) %s" % [k, p.x + r.x * side, p.z + r.z * side, "nothing" if hit.is_empty() else "%s %.2f m up" % [hit.collider.get_parent().name, to_local(hit.position).y - p.y]])
+					off.append("%s (%.1f, %.1f) %s" % [k, p.x, p.z, "nothing" if hit.is_empty() else "%s %.2f m up" % [hit.collider.get_parent().name, to_local(hit.position).y - p.y]])
 	if not off.is_empty():
 		return "traffic: %d wheels off the road, at town %s" % [off.size(), ", ".join(off.slice(0, 30))]
 	NightClock.hold = 15.0
@@ -540,13 +560,21 @@ func _check(keeper: Node3D) -> String:
 	var trips := 0
 	var before := 0
 	var close := INF
+	var most := 0.0   # of full lock, either way
 	for i in 300 * 20:   # five minutes
+		var were := {}
+		for c in live():
+			were[c.node] = c.node.transform
 		step(0.05)
 		clock += 0.05
 		var cars := live()
 		if cars.size() < before:
 			trips += before - cars.size()
 		before = cars.size()
+		for c in cars:
+			most = maxf(most, absf(c.steer.wheel))
+			if were.has(c.node) and CarSteer.slid(were[c.node], c.node.transform, c.rear):
+				return "traffic: a car slid sideways at town %v (%s, %.0f m along)" % [c.node.position, c.way, c.s]
 		for a in cars.size():
 			if cars[a].wait > 60.0:
 				return "traffic: a car stood %.0f s at town %v for a %s" % [cars[a].wait, cars[a].node.position, cars[a].why]
@@ -555,6 +583,8 @@ func _check(keeper: Node3D) -> String:
 					for g in [-AXLE, AXLE]:
 						close = minf(close, _flat(cars[a].node.position + cars[a].node.basis.z * f, cars[b].node.position + cars[b].node.basis.z * g))
 	print("traffic: %d trips in 5 minutes, nearest two cars' middles %.1f m" % [trips, close])
+	if most < 0.5:
+		return "traffic: no front wheel turned more than %.2f of its lock in all those bends" % most
 	if trips < 4:
 		return "traffic: only %d cars came through in five minutes" % trips
 	if close < 1.9:

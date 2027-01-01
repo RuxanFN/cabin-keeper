@@ -20,6 +20,7 @@ const TURN_SPEED := 1.8      ## m/s swinging into the slot
 const ACCEL := 1.8
 const BRAKE := 3.5
 const STOP_EASE := 0.9       ## m/s² it eases to a stop with at the slot
+const STRAIGHT := 0.8        ## m it rolls straight on at the end, its wheels straight again
 const WHEEL_R := 0.34
 const AXLE := 1.3            ## m from the middle to each axle
 const NOSE := 2.05           ## m from the middle to the front bumper
@@ -34,7 +35,7 @@ const DOOR_S := 0.55         ## s a door takes to swing
 const SPAWN_S := 70.0        ## m down the road it appears (round the bend, behind the trees)
 const ROAD_LEAD := 50.0      ## s before the knock below which it starts at the lane's mouth instead
 const KEEP_RIGHT := 1.5      ## m right of the road's centre it drives
-const LANE_OFF := -0.6       ## m left of the lane's centre it comes up, to swing wide into the slot
+const LANE_OFF := -1.4       ## m left of the lane's centre it comes up, to swing wide into the slot
 const LIGHT_E := 4.0
 const SND := "res://assets/sfx/car/"
 
@@ -62,6 +63,8 @@ var _door := [0.0, 0.0]       ## 0 shut .. 1 open
 var _door_want := [0, 0]
 var _doors: Array = []        ## DoorL, DoorR
 var _wheels: Array = []
+var _steer := CarSteer.new()
+var _rolled := 0.0            ## rad its wheels have turned
 var _lights: Array = []
 var _tail: StandardMaterial3D = null
 var _head: StandardMaterial3D = null
@@ -117,7 +120,7 @@ static func _looped(n: String) -> AudioStreamPlayer3D:
 func setup(drive_: Driveway, slot_: int, road: Node3D) -> void:
 	drive = drive_
 	slot = slot_
-	path = PackedVector3Array(way_in(drive, slot, road))
+	path = way_in(drive.slot(slot), road)
 	cum = PackedFloat32Array([0.0])
 	for i in range(1, path.size()):
 		cum.append(cum[i - 1] + path[i].distance_to(path[i - 1]))
@@ -126,34 +129,31 @@ func setup(drive_: Driveway, slot_: int, road: Node3D) -> void:
 	_place(0.0)
 
 
-## Flat points from `from_s` m down the road (or the lane's mouth without one) to slot `slot_`, nose in.
-static func way_in(drive_: Driveway, slot_: int, road: Node3D, from_s := SPAWN_S) -> Array[Vector3]:
-	var pts: Array[Vector3] = []
+## The way of its rear axle (`rear` m behind its middle): flat points from `from_s` m down the road (or the lane's mouth without one) until its middle would
+## stand at `stop`, nose first. It swings wide to the left of the lane first, then goes round in one bend its front wheels can take.
+static func way_in(stop: Transform3D, road: Node3D, rear := AXLE, from_s := SPAWN_S) -> PackedVector3Array:
+	var pts := PackedVector3Array()
 	if road and road.path.size() > 4:
 		var k := clampi(road.path_s.bsearch(from_s), 2, road.path.size() - 2)
 		for i in range(k, 0, -1):
-			var p: Vector3 = road.path[i] - road.path_r(i) * KEEP_RIGHT   # right of the way down to the inn
+			var wide := 1.0 - smoothstep(54.0, 68.0, road.path[i].z) if absf(road.path[i].x - Driveway.DX) < 6.0 else 0.0
+			var p: Vector3 = road.path[i] - road.path_r(i) * lerpf(KEEP_RIGHT, LANE_OFF, wide)   # right of the way down to the inn
 			if p.z < Driveway.Z1 + 3.0 and absf(p.x - Driveway.DX) < 6.0:
 				break   # at the lane's mouth: the lane takes over
 			pts.append(Vector3(p.x, 0, p.z))
 	else:
-		pts.append(Vector3(Driveway.DX + KEEP_RIGHT, 0, Driveway.Z1 + 7.0))
-	var xf := drive_.slot(slot_)
-	var c := xf.origin
-	var n := -xf.basis.z            # the slot's nose-in direction (the car's forward)
-	var t := Vector3(-n.z, 0, n.x)  # along the lane toward the road end, the way it comes from
-	var lane_at := func(z: float) -> Vector3: return Vector3(Driveway.cx(z) + LANE_OFF, 0, z)
-	# where the slot's axis meets the line it comes up the lane on, and where it starts to swing in
-	var p1: Vector3 = c - n * (c - lane_at.call(c.z)).dot(n)
-	var r := maxf(4.2, c.distance_to(p1))
-	var p0: Vector3 = p1 + t * r
+		pts.append(Vector3(Driveway.DX + LANE_OFF, 0, Driveway.Z1 + 7.0))
 	var z := Driveway.Z1 + 2.0
-	while z > p0.z + 0.6:
-		pts.append(lane_at.call(z))
-		z -= 1.0
-	for i in 15:   # a quadratic bend from the lane into the slot
-		var u := float(i) / 14.0
-		pts.append(p0 * (1.0 - u) * (1.0 - u) + p1 * 2.0 * (1.0 - u) * u + c * u * u)
+	while z > 34.0:
+		pts.append(Vector3(Driveway.cx(z) + LANE_OFF, 0, z))
+		z -= 0.25
+	var n := -stop.basis.z
+	var bend := CarSteer.swing(pts, stop.origin - n * (rear + STRAIGHT), Vector3(-n.z, 0, n.x))
+	pts = pts.slice(0, bend[1])
+	pts.append_array(bend[0])
+	pts.append(stop.origin)
+	pts = CarSteer.even(pts)
+	pts.append(stop.origin)
 	return pts
 
 
@@ -164,6 +164,11 @@ func at(s: float) -> Vector3:
 		return path[0] + (path[0] - path[1]).normalized() * -s
 	var i := clampi(cum.bsearch(s), 1, path.size() - 1)
 	return path[i - 1].lerp(path[i], (s - cum[i - 1]) / maxf(0.001, cum[i] - cum[i - 1]))
+
+
+## The way's direction at `s`.
+func _along(s: float) -> Vector3:
+	return (at(s + 0.5) - at(s - 0.5)).normalized()
 
 
 func ground(p: Vector3) -> Vector3:
@@ -182,14 +187,12 @@ func ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, 0.0, p.z)
 
 
-## Wheels on the ground: the middle between the two axles' ground points, pitched to match.
+## Wheels on the ground, its rear axle going only where it points.
 func _place(dt: float) -> void:
-	var f := ground(at(d + AXLE))
-	var b := ground(at(d - AXLE))
-	var fwd := f - b
-	if fwd.length() < 0.5:
-		return
-	global_transform = Transform3D(Basis.looking_at(fwd.normalized(), Vector3.UP), (f + b) * 0.5)
+	var b := at(d - AXLE)
+	var f := ground(b + _along(d - AXLE) * AXLE * 2.0)
+	b = ground(b)
+	global_transform = Transform3D(Basis.looking_at((f - b).normalized(), Vector3.UP), (f + b) * 0.5)
 	if _fade < 1.0 and (d > 0.0 or dt == 0.0 or blocked() > LOOK * 0.5):   # a car behind another stays unseen till its way is clear
 		_fade = minf(1.0, _fade + dt / FADE)
 		for mi in _meshes:
@@ -239,7 +242,7 @@ func _drive(dt: float) -> void:
 		want = LANE_SPEED
 	if left < 9.0:
 		want = TURN_SPEED
-	want = minf(want, sqrt(2.0 * STOP_EASE * maxf(0.0, left)) + 0.05)   # eases into the slot
+	want = minf(want, maxf(0.06, CarSteer.stop_speed(left, STOP_EASE)))   # eases into the slot
 	var block := blocked()
 	if block < LOOK:
 		want = minf(want, maxf(0.0, (block - STAND_OFF) * 0.7))
@@ -257,9 +260,10 @@ func _drive(dt: float) -> void:
 	var braking := want < v - 0.1
 	v = move_toward(v, want, (ACCEL if want > v else BRAKE) * dt)
 	d = minf(total, d + v * dt)
-	for w in _wheels:
-		if w:
-			(w as Node3D).rotate_x(-v * dt / WHEEL_R)
+	_rolled = fposmod(_rolled + v * dt / WHEEL_R, TAU)
+	var on := d - AXLE + maxf(0.3, v * CarSteer.AHEAD)
+	_steer.aim(_along(on - 0.5).signed_angle_to(_along(on + 0.5), Vector3.UP), AXLE * 2.0, dt)
+	_steer.turn(_wheels, _rolled)
 	_place(dt)
 	var dark := CarParts.want_lights()
 	for l in _lights:

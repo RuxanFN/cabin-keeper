@@ -47,7 +47,7 @@ func setup(road_: Node3D) -> void:
 	var n := 2 if "--check" in OS.get_cmdline_user_args() else rng.randi_range(1, 3)
 	for k in n:   # spread over the drive: each one is sent when the keeper reaches its share of the road
 		var at := (end - SPAWN_AHEAD - 20.0) * (k + rng.randf_range(0.1, 0.8)) / n
-		cars.append({"at": at, "s": 0.0, "v": SPEED, "lat": LANE, "node": null, "wheels": [], "lights": [], "fade": 0.0,
+		cars.append({"at": at, "s": 0.0, "v": SPEED, "lat": LANE, "node": null, "wheels": [], "lights": [], "fade": 0.0, "roll": 0.0, "steer": CarSteer.new(),
 			"greeted": false, "wait": 0.0, "tooted": false, "state": "due", "paint": PAINTS[rng.randi() % PAINTS.size()], "who": CarRider.made_up(rng)})   # loaded now: it would hitch the drive
 		if k == 0 and ("--check" in OS.get_cmdline_user_args() or rng.randf() < 0.6):   # most days the first one down is the plow
 			cars[-1]["plow"] = true
@@ -147,9 +147,10 @@ func _drive(c: Dictionary, ds: float, keeper: Node3D, dt: float) -> void:
 		c.wait = 0.0
 	c.v = move_toward(c.v, want, (ACCEL if want > c.v else BRAKE) * dt)
 	c.s -= c.v * dt
-	for w in c.wheels:
-		if w:
-			(w as Node3D).rotate_x(-c.v * dt / WHEEL_R)
+	c.roll = fposmod(c.roll + c.v * dt / WHEEL_R, TAU)
+	var on: float = c.s - c.v * CarSteer.AHEAD
+	c.steer.aim(_right(on + 2.5).signed_angle_to(_right(on - 2.5), Vector3.UP) / 5.0, 2.6, dt)
+	c.steer.turn(c.wheels, c.roll)
 
 
 ## On the road at its s and lane, facing down it (toward the inn), wheels on the ground: a ray under each axle.
@@ -207,7 +208,13 @@ func _at(s: float, lat: float) -> Vector3:
 	var i := clampi(road.path_s.bsearch(s), 1, road.path.size() - 1)
 	var f := clampf((s - road.path_s[i - 1]) / maxf(0.01, road.path_s[i] - road.path_s[i - 1]), 0.0, 1.0)
 	var p: Vector3 = road.path[i - 1].lerp(road.path[i], f)
-	return p + road.tangent(s).cross(Vector3.UP) * lat
+	return p + _right(s) * lat
+
+
+## Across the road at `s`, turning evenly from one of its points to the next: in steps, a car out in its lane was thrown sideways at every one.
+func _right(s: float) -> Vector3:
+	var i := clampi(road.path_s.bsearch(s), 1, road.path.size() - 1)
+	return road.path_r(i - 1).lerp(road.path_r(i), clampf((s - road.path_s[i - 1]) / maxf(0.01, road.path_s[i] - road.path_s[i - 1]), 0.0, 1.0)).normalized()
 
 
 func _ground(p: Vector3) -> Vector3:

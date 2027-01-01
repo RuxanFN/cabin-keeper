@@ -1,7 +1,7 @@
 class_name Taxi
 extends TownTraffic
-## The taxi at Maplewood Falls Station that takes a new keeper up to Ada's inn (Christian, 2026-12-25). Its door opens, the view goes up to the sky and to black
-## (taxi_view.gd), and it noses into the inn's lay-by like any guest's car: the ride itself is skipped (Christian, 2026-12-28). It lets the keeper out, waits until
+## The taxi at Maplewood Falls Station that takes a new keeper up to Ada's inn (Christian, 2026-12-25). You get in by its right back door and it
+## drives off; a short film of it going through the town (taxi_view.gd; Christian, 2027-01-01), and it pulls into the inn's lay-by. It lets the keeper out, waits until
 ## they are clear of it, backs onto the lane and goes home to town.
 ## arrival.gd adds it to the World at a new game's start. Its node is the town's space, though it is no part of the town: that hides once it is up the road.
 ## Where it waits is on `taxi` in data/town_lanes.json (blender/town_lanes.py); the rest is laid here. The car is npc_taxi.glb (build_npc_cars.py),
@@ -13,10 +13,19 @@ const ROAD_TOP := 14.5        ## m/s at which its motor is all road (_motor_mix)
 const LANE_TOP := 5.5         ## m/s up the inn's lane
 const SIDE := 2.4             ## m/s2 sideways round a bend, and SLOW braking for it (town_lanes.py)
 const SLOW := 2.6
-const COMES := 20.0           ## m from the lay-by's end it is when we see it again
-const BLACK_S := 1.6          ## s of black: the hill and the inn come in
+const COMES := 17.0           ## m from the lay-by's end it is when we see it again
+const BLACK_S := 0.6          ## s of black: the hill and the inn come in
 const SPARE := 3.0            ## m each way out carries on past where it starts and ends, so the car has a heading there
 const SLOT := 0               ## the lay-by's nearest the inn
+const ASKEW := 0.24          ## rad it stands turned from a guest's car there, its nose toward the inn, and ASIDE m nearer the road
+const ASIDE := 0.5
+const TURN_TOP := 2.2         ## m/s over the last TURN_M m in
+const TURN_M := 9.0
+const BACK_R := 4.2           ## m: the bend it backs out in, as tight as its wheels go
+const FAR_SIDE := -1.35       ## m from the lane's middle its rear axle stops turning, backing; it rolls LAST m on, its wheels straight again
+const LAST := 0.6
+const STRAIGHT := 1.6
+const SHIFT_S := 0.9          ## s it stands while the driver finds first gear and turns the wheel
 const HOME := 130.0           ## m down the road it fades out, on its way back
 const SEAT := Vector3(0.235, 0.12, 1.33)  ## car space: the keeper's feet, by the right-hand back seat
 const CUSHION := 0.455        ## and how far over them its top is
@@ -33,7 +42,7 @@ const BYE := "Here we are, straight up the lane. No charge, not tonight. Go and 
 var world: World
 var keeper: CharacterBody3D
 var car := {}
-var state := "wait"           ## wait, board, black, in, drop, back, home
+var state := "wait"           ## wait, board, off, tour, black, in, drop, back, home
 var use: Usable
 var sub: Subtitle
 var _t := 0.0                 ## s in this state
@@ -67,6 +76,7 @@ func _ready() -> void:
 	add_child(n)
 	_furnish(n)
 	_door = n.find_child("DoorBR", true, false)
+	_door.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # swung every frame, with the hand on it
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):   # you look out through it, at night
 		for i in m.mesh.get_surface_count():
 			var g := m.get_active_material(i) as BaseMaterial3D
@@ -125,6 +135,7 @@ func _ready() -> void:
 	root.add_child(sub)
 	view = TaxiView.new(self)
 	add_child(view)
+	view.make_arms()
 
 
 ## Its inside, the doors' linings on the doors.
@@ -172,66 +183,91 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- the ways
 
-## The way up the inn's lane into the slot, and the ways out of it again.
+## The way up the inn's lane into the lay-by, its rear axle's (`pull` 0), as are the two out again: a turn in three, as a cab does.
+## Those two are laid when it sets off, from just where it stands, and go STRAIGHT at first: `even` rounds a bend off from 1.5 m before it.
 func _lay_inn() -> void:
 	var drive := world.get_parent().find_child("Driveway", true, false) as Driveway
 	var road := world.road
-	var up := _even(PackedVector3Array(GuestCar.way_in(drive, SLOT, road, COMES * 2.0).map(func(p): return to_local(road.to_global(p)))))
-	for _k in 6:
-		for i in range(1, up.size() - 1):
-			up[i] = (up[i - 1] + up[i] * 2.0 + up[i + 1]) / 4.0
-	var nose := (up[-1] - up[-4]).normalized()
-	var stop := (up.size() - 1) * step_m + NOSE
-	for k in 30:   # on past the slot, so it does not come to the end of its way there
-		up.append(up[-1] + nose * step_m)
-	var slow := PackedFloat32Array()
-	slow.resize(up.size())
-	slow.fill(LANE_TOP)
-	ways["in"] = {"stops": [{"s": stop, "light": -1}]}
-	_settle(ways["in"], up, _speeds(up, slow), 0, up.size())
-	# out: backwards onto the lane, tail toward the inn, then forward down it and up the road
-	var xf := drive.slot(SLOT)
-	var c := xf.origin
-	var n := -xf.basis.z
-	var t := Vector3(-n.z, 0, n.x)
-	var side := func(z: float) -> Vector3: return Vector3(Driveway.cx(z) - 1.0, 0, z)
-	var p1: Vector3 = c - n * (c - side.call(c.z)).dot(n)
-	var p0: Vector3 = side.call(p1.z - 6.5)
-	var back: Array[Vector3] = [c + n * SPARE]
-	for i in 15:
-		var u := i / 14.0
-		back.append(c * (1.0 - u) * (1.0 - u) + p1 * 2.0 * (1.0 - u) * u + p0 * u * u)
-	back.append(p0 - t * SPARE)
-	var home: Array[Vector3] = [p0 - t * SPARE]
-	var z := p0.z
-	while z < Driveway.Z1 + 2.0:
-		home.append(side.call(z))
-		z += 1.0
+	var stop := drive.slot(SLOT)   # the lay-by's nearest the inn, not square to the lane: it only stops to let someone out
+	stop = Transform3D(stop.basis.rotated(Vector3.UP, ASKEW), stop.origin + stop.basis.x * ASIDE)
+	var n := -stop.basis.z
+	var up := GuestCar.way_in(stop, road, car.rear, COMES * 2.0)
+	up[-1] = stop.origin + n * 15.0   # on past where it stops, so it does not come to the end of its way there
+	up = CarSteer.even(up)
+	_way("in", up, LANE_TOP, stop.origin, NOSE)
+
+
+## Its rear axle in the road's space, flat, and which way its nose points there.
+func _stands() -> Array[Vector3]:
+	var here: Transform3D = world.road.global_transform.affine_inverse() * car.node.global_transform
+	var n: Vector3 = -(here.basis.z * Vector3(1, 0, 1)).normalized()
+	return [here.origin * Vector3(1, 0, 1) - n * car.rear, n]
+
+
+## Tail first to the lane's far side, its nose swinging toward the road.
+func _lay_back() -> void:
+	var at_ := _stands()
+	var n := at_[1]
+	var e := at_[0] - n * STRAIGHT
+	var c := e - Vector3(-n.z, 0, n.x) * BACK_R
+	var back := PackedVector3Array([at_[0] + n * (SPARE + car.rear), e])
+	var nose := n
+	var turned := 0.0
+	while turned < 1.2 and back[-1].x - Driveway.cx(back[-1].z) > FAR_SIDE:
+		turned += 0.03
+		nose = n.rotated(Vector3.UP, -turned)
+		back.append(c + (e - c).rotated(Vector3.UP, -turned))
+	var b := back[-1] - nose * LAST
+	back.append(b - nose * (SPARE + car.rear))
+	_way("back", CarSteer.even(back), 1.3, b, NOSE - car.rear, true)
+
+
+## And forward, round into the lane and down the road, on its right.
+func _lay_home() -> void:
+	var road := world.road
+	var at_ := _stands()
+	var n := at_[1]
+	var line := PackedVector3Array()
+	var z := 36.0
+	while z < Driveway.Z1 + 3.0:
+		line.append(Vector3(Driveway.cx(z) + lerpf(1.5, -1.0, smoothstep(52.0, 66.0, z)), 0, z))
+		z += 0.25
 	for i in road.path.size():
-		var p: Vector3 = road.path[i] + road.path_r(i) * GuestCar.KEEP_RIGHT
+		var p: Vector3 = road.path[i]
 		if p.z > Driveway.Z1 + 3.0 or absf(p.x - Driveway.DX) > 6.0:
-			home.append(Vector3(p.x, 0, p.z))
+			p += road.path_r(i) * (lerpf(-1.5, GuestCar.KEEP_RIGHT, smoothstep(52.0, 68.0, p.z)) if road.path_s[i] < 40.0 else GuestCar.KEEP_RIGHT)
+			line.append(Vector3(p.x, 0, p.z))
 		if road.path_s[i] > HOME:
 			break
-	var y := to_local(road.to_global(c)).y
-	for k in [["back", back, 1.6], ["home", home, 6.0]]:
-		var pts := _even(PackedVector3Array(k[1].map(func(p): return to_local(road.to_global(p)))))
-		pts[0].y = y
-		var top := PackedFloat32Array()
-		top.resize(pts.size())
-		top.fill(k[2])
-		ways[k[0]] = {"stops": [{"s": (pts.size() - 1) * step_m - SPARE + NOSE, "light": -1}] if k[0] == "back" else []}
-		_settle(ways[k[0]], pts, _speeds(pts, top), 0, pts.size() - 1)
+	var bend := CarSteer.swing(line, at_[0] + n * STRAIGHT, Vector3(-n.z, 0, n.x))
+	var home := PackedVector3Array([at_[0] - n * SPARE])
+	var round_: PackedVector3Array = bend[0]
+	round_.reverse()
+	home.append_array(round_)
+	home.append_array(line.slice(bend[1] + 1))
+	_way("home", CarSteer.even(home), 6.0, Vector3.INF, 0.0)
 
 
-## `a` in steps of step_m.
-func _even(a: PackedVector3Array) -> PackedVector3Array:
-	var out := PackedVector3Array([a[0]])
-	for p in a:
-		p.y = out[0].y
-		while _flat(out[-1], p) > step_m:
-			out.append(out[-1] + (p - out[-1]).normalized() * step_m)
-	return out
+## `pts` (the road's space) as the way `k`, driven at `top` or less; its stop line is where the car stands with its rear axle, or its middle, at `stop`.
+func _way(k: String, pts: PackedVector3Array, top: float, stop: Vector3, on: float, back := false) -> void:
+	var i := 0
+	for j in pts.size():
+		if stop != Vector3.INF and pts[j].distance_to(stop) < pts[i].distance_to(stop):
+			i = j
+	var s := i * step_m + (stop - pts[i]).dot((pts[i + 1] - pts[i]).normalized()) if stop != Vector3.INF else 0.0
+	var y: float = to_local(world.road.to_global(pts[0])).y if k == "in" else ways["in"].pts[-1].y
+	var here := PackedVector3Array()
+	for p in pts:
+		var q := to_local(world.road.to_global(p))
+		here.append(Vector3(q.x, y, q.z))
+	var v := PackedFloat32Array()
+	v.resize(here.size())
+	v.fill(top)
+	if k == "in":
+		for j in range(maxi(0, i - int(TURN_M / step_m)), v.size()):
+			v[j] = TURN_TOP
+	ways[k] = {"stops": [{"s": s + on, "light": -1}] if stop != Vector3.INF else [], "pull": 0.0, "back": back}
+	_settle(ways[k], here, _speeds(here, v), 0, here.size())
 
 
 ## How fast to go at each point: `top`, slower round bends, braking in time for them (town_lanes.py does the town's).
@@ -254,31 +290,69 @@ func _go(to: String) -> void:
 	_t = 0.0
 	match to:
 		"board":
-			keeper.process_mode = Node.PROCESS_MODE_DISABLED   # they stand where they are
-			_swing(1.0)
+			keeper.process_mode = Node.PROCESS_MODE_DISABLED   # the view climbs in, they follow once it sits
 			_say(HELLO)
 			view.start()
+		"off":
+			car.stop = 99   # no red light holds up the film
+			view.drive_off()
+		"tour":
+			_sitter.own_eyes(false)
+			_cut(0)
 		"black":
-			_swing(0.0)
-			keeper.process_mode = Node.PROCESS_MODE_INHERIT
+			_door.rotation.y = 0.0
+			if _sitter == null:
+				_sit()
+			_sitter.own_eyes(false)
+			accel = 1.4
 			_start("in", float(ways["in"].stops[-1].s) - NOSE - COMES)
+			car.v = ways["in"].v[int(car.s / step_m)]   # it has been coming up the road all the while
 			_place(car)
 			car.node.reset_physics_interpolation()
-			_sit()
+			_yaw = car.node.global_rotation.y
+			_carry()
 			view.arrive()
 		"in":
 			view.open()
 		"drop":
 			_say(BYE)
 		"back":
-			_start("back")
+			_lay_back()
+			_start("back", SPARE)
 		"home":
-			_start("home")
+			_lay_home()
+			_start("home", SPARE + car.rear)
 			car.fare = false
 
 
 func _start(way: String, from := SPARE) -> void:
 	car.merge({"way": way, "lay": ways[way], "s": from, "v": 0.0, "stop": 0, "held": 0.0, "see": 0.0, "wait": 0.0, "tooted": false}, true)
+
+
+## The taxi put down where shot `i` of the film starts, already under way, and the town's other cars out of its way.
+func _cut(i: int) -> void:
+	_start("taxi", TaxiView.SHOTS[i].s)
+	car.stop = 99
+	car.v = ways.taxi.v[int(car.s / step_m)]
+	for _k in 30:   # its wheels as the bend it is in has them
+		car.steer.aim(_bend(car, ways.taxi), AXLE + car.rear, 1.0 / 30.0)
+	_place(car)
+	car.node.reset_physics_interpolation()
+	for t in get_tree().get_nodes_in_group("road_traffic"):
+		if t is TownTraffic and t != self:
+			for o in t.live():
+				if _flat(o.node.position, car.node.position) < 45.0:
+					t._put_away(o)
+	_yaw = car.node.global_rotation.y
+	_carry()
+	keeper.reset_physics_interpolation()
+	view.film(i)
+
+
+## Esc: straight to the inn.
+func skip() -> void:
+	if state in ["board", "off", "tour"]:
+		_go("black")
 
 
 func step(dt: float) -> void:
@@ -289,8 +363,27 @@ func step(dt: float) -> void:
 			if keeper.global_position.distance_to(world.road.to_global(Vector3.ZERO)) < 60.0:   # they walked
 				queue_free()
 		"board":
-			if _t > TaxiView.DARK.y + 0.1:
-				_go("black")
+			for k in [["door_open", 0.5], ["door_close", 2.48]]:
+				if view.passed(k[1], _t, dt):
+					_sound(k[0])
+			if view.passed(1.7, _t, dt):
+				Sfx.play("seat_sink")
+			if view.passed(2.3, _t, dt):
+				_sit()
+			if _t > view.climb_s():
+				_go("off")
+		"off":
+			_drive(car, dt)
+			if _t > TaxiView.OFF_S:
+				_go("tour")
+		"tour":
+			_drive(car, dt)
+			if _t > TaxiView.SHOTS[view.shot].secs:
+				_t = 0.0
+				if view.shot + 1 < TaxiView.SHOTS.size():
+					_cut(view.shot + 1)
+				else:
+					_go("black")
 		"black":
 			if _t > BLACK_S:
 				_go("in")
@@ -309,14 +402,17 @@ func step(dt: float) -> void:
 			if _t > 4.2 and _from_keeper() > CLEAR:
 				_go("back")
 		"back":
-			if _from_keeper() < BESIDE:   # its nose swings out as it backs: not into them
-				car.v = 0.0
+			if _t < SHIFT_S or _from_keeper() < BESIDE:   # its nose swings out as it backs: not into them
+				_stand_still(dt)
 			else:
 				_drive(car, dt)
 			if _there():
 				_go("home")
 		"home":
-			_drive(car, dt)
+			if _t < SHIFT_S:
+				_stand_still(dt)
+			else:
+				_drive(car, dt)
 	if _sitter:
 		_carry()
 
@@ -341,13 +437,11 @@ func _put_away(_c: Dictionary) -> void:   # faded out down the road
 	queue_free()
 
 
-func _place(c: Dictionary) -> void:
-	super(c)
-	if c.way == "back":
-		var n: TownCar = c.node
-		n.transform = n.transform.rotated_local(Vector3.UP, PI)
-		for w: Node3D in c.wheels:
-			w.rotation = Vector3(c.roll, 0, 0)
+## Standing, its front wheels turning to where it sets off.
+func _stand_still(dt: float) -> void:
+	car.v = move_toward(car.v, 0.0, BRAKE * dt)
+	car.steer.aim(_bend(car, ways[car.way]), AXLE + car.rear, dt)
+	_place(car)
 
 
 func _swing(open: float) -> void:
@@ -369,12 +463,15 @@ func _sound(n: String) -> void:
 func _sit() -> void:
 	var n: Node3D = car.node
 	_yaw = n.global_rotation.y
+	keeper.process_mode = Node.PROCESS_MODE_INHERIT
+	keeper.body.own_eyes(false)
 	keeper.sit(n.global_transform * SEAT, _yaw, EYE)
 	keeper.cam.rotation.x = -0.04
 	_sitter = KeeperBody.new(keeper)
 	n.add_child(_sitter)
 	_sitter.transform = Transform3D(Basis.from_scale(Vector3.ONE * SMALL), SEAT + Vector3(0, CUSHION - 0.64 * SMALL, 0))
 	LookoutBench.pose_seated(_sitter, CUSHION, -0.35)
+	_sitter.own_eyes(true)
 
 
 func _carry() -> void:
@@ -421,8 +518,8 @@ func _say(words: String) -> void:
 
 # ---------------------------------------------------------------- the check
 
-## All of it, stepped as fast as it goes: parked on the asphalt, up to the sky and black, into the lay-by without a jolt, where it waits until the keeper is clear;
-## then on the ground, and gone.
+## All of it, stepped as fast as it goes: parked on the asphalt, in by the back door, the film with the taxi in every shot of it, into the lay-by without a jolt or
+## a slide, its front wheels turning, where it waits until the keeper is clear; then out backwards and gone.
 func check_ride() -> String:
 	if not car.engine.playing or not _cruise.playing or car.engine.stream == _cruise.stream:
 		return "the taxi needs both engine recordings"
@@ -438,32 +535,52 @@ func check_ride() -> String:
 	use.interact(keeper)
 	var road := world.road
 	var secs := 0.0
-	var was := Basis()
+	var film := 0.0
+	var wide := 0.0      # the door
+	var seen := {}       # the shots with the taxi in them half way through
+	var lock := 0.0
+	var was := Transform3D()
 	var turned := 0.0
 	var jolt := 0.0
-	while state in ["board", "black", "in"]:
+	while state in ["board", "off", "tour", "black", "in"]:
 		step(1.0 / 60.0)
 		view._process(1.0 / 60.0)
 		secs += 1.0 / 60.0
-		if state in ["board", "black", "in"] and (not view.rolling() or not view.cam.current):
+		wide = maxf(wide, _door.rotation.y)
+		if state in ["board", "off", "tour", "black", "in"] and (not view.rolling() or not view.cam.current):
 			return "nothing films it %.1f s in, '%s'" % [secs, state]
 		if state == "black" and view.black.color.a < 1.0:
 			return "it is not black while the taxi is put down at the inn"
-		if secs > 30.0:
-			return "after 30 s it is still '%s', %.0f m along (waiting for '%s')" % [state, car.s, car.why]
+		if secs > 50.0:
+			return "after 50 s it is still '%s', %.0f m along (waiting for '%s')" % [state, car.s, car.why]
+		if state == "off" and (_sitter == null or _door.rotation.y != 0.0):
+			return "it drives off with the door open or nobody in it"
+		if state == "tour":
+			film += 1.0 / 60.0
+			if absf(_t - TaxiView.SHOTS[view.shot].secs / 2.0) < 0.1 and view.cam.is_position_in_frustum(car.node.global_transform * Vector3(0, 0.8, 0)):
+				seen[view.shot] = true
 		if state != "in":
-			was = car.node.global_basis
+			was = car.node.global_transform
 			continue
-		var turn: float = car.node.global_basis.get_rotation_quaternion().angle_to(was.get_rotation_quaternion())
+		lock = maxf(lock, absf(car.steer.wheel))
+		if CarSteer.slid(was, car.node.global_transform, car.rear):
+			return "coming in, it slides sideways at %s" % road.to_local(car.node.global_position)
+		var turn: float = car.node.global_basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion())
 		jolt = maxf(jolt, absf(turn - turned))
 		turned = turn
-		was = car.node.global_basis
+		was = car.node.global_transform
 		var under := _ground(car.node.position)
 		if under.is_empty() or absf(to_local(under.position).y - car.node.position.y) > 0.15:
 			return "coming in, it is not on the ground, at %s" % road.to_local(car.node.global_position)
 		if keeper.global_position.distance_to(car.node.global_transform * SEAT) > 0.3:
 			return "the keeper fell out %.0f m along" % car.s
-	if view.cam.global_basis.z.y > 0.6 or not view.there:
+	if wide < 0.9:
+		return "its back door only opened %.2f radians" % wide
+	if seen.size() < TaxiView.SHOTS.size() or film < 12.0 or film > 18.0:
+		return "the film is %.1f s long, with the taxi in shots %s of %d" % [film, seen.keys(), TaxiView.SHOTS.size()]
+	if lock < 0.4 or absf(car.steer.wheel) > 0.2:
+		return "turning in, its front wheels went to %.2f of their lock, and it stands with them at %.2f" % [lock, car.steer.wheel]
+	if view.cam.global_basis.z.y > 0.6 or view.shown != "inn":
 		return "it is not the inn that is filmed at the end"
 	if jolt > 0.01:
 		return "it jolts by %.3f radians from one step to the next as it comes in" % jolt
@@ -476,10 +593,21 @@ func check_ride() -> String:
 	if keeper.seated or absf(off.y) > 1.5 or off.distance_to(Vector3(Driveway.cx(44.0), off.y, 44.0)) > 12.0:
 		return "it left the keeper at %s" % off
 	keeper.global_position = road.to_global(Vector3(Driveway.cx(38.0) - 6.0, off.y + 0.1, 30.0))   # on toward the cabin
-	for _k in 20 * 90:
+	var left := 0.0
+	var right := 0.0
+	for _k in 60 * 90:
 		if is_queued_for_deletion():
-			return ""
-		step(0.05)
+			return "" if left > 0.4 and right < -0.4 else "on its way out its front wheels only turned from %.2f to %.2f" % [right, left]
+		was = car.node.global_transform
+		var on := state
+		step(1.0 / 60.0)
+		left = maxf(left, car.steer.wheel)
+		right = minf(right, car.steer.wheel)
+		if state in ["back", "home"] and car.v == 0.0:
+			if was.origin.distance_to(car.node.global_position) > 0.03:
+				return "standing, it jumps %.3f m onto its way %s (%s)" % [was.origin.distance_to(car.node.global_position), state, was.affine_inverse() * car.node.global_position]
+		elif state in ["back", "home"] and CarSteer.slid(was, car.node.global_transform, car.rear):
+			return "on its way %s (from %s) it slides sideways at %s" % [state, on, road.to_local(car.node.global_position)]
 		var under := _ground(car.node.position)
 		if under and absf(to_local(under.position).y - car.node.position.y) > 0.3:
 			return "on its way %s it is %.1f m off the ground" % [state, car.node.position.y - to_local(under.position).y]
