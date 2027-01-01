@@ -63,7 +63,7 @@ static func ada(T) -> Array:
 		_row("stocked", "pantry", "Fill the pantry", func(): return "Home, with food!" if T.in_town() else "On the shelves!", func(): return "Drive us home" if T.in_town() else "Bag to the pantry",
 			func(): return T.to_home() if T.in_town() else PANTRY_AT, func(): return Wake.did("stocked")),
 		_soup_row(T, func(): return Wake.did("cooked")),
-		_row("open", "house", "Open the inn", func(): return "Turn the door sign!" if T.outside() else "Out to the porch!", "Outside, on the door", func(): return SIGN_AT if T.outside() else DOOR_AT, func(): return Wake.did("open")),
+		_row("open", "house", "Open the cabin", func(): return "Turn the door sign!" if T.outside() else "Out to the porch!", "Outside, on the door", func(): return SIGN_AT if T.outside() else DOOR_AT, func(): return Wake.did("open")),
 	]
 
 
@@ -208,7 +208,7 @@ static func lessons(T) -> Array:
 		L.call("shop", "coin", "Spend your tips", "B opens the shop", func(): return int(g.night) >= 2 and time.call() > 8.0 and int(g.coins) > 0, func(): return learned.call("shopOpened"), 40.0),
 		L.call("fishpage", "fish", "Look at your fish", "Press J, then 6", func(): return int(g.fish.total) >= 2 and time.call() > 15.0, func(): return learned.call("fishSeen"), 40.0),
 		L.call("lanterndown", "lantern", "Set the lantern down", "Press G", func(): return n.lantern and n.get("sel") == "lantern" and T.outside() and time.call() > 10.0, func(): return learned.call("lanternDown"), 30.0),
-		L.call("decor", "paint", "Decorate the inn", "B, then Decorate", func(): return int(g.night) >= 3 and learned.call("shopOpened") and int(g.coins) >= 30 and time.call() > 20.0, func(): return learned.call("decorated"), 40.0),
+		L.call("decor", "paint", "Decorate the cabin", "B, then Decorate", func(): return int(g.night) >= 3 and learned.call("shopOpened") and int(g.coins) >= 30 and time.call() > 20.0, func(): return learned.call("decorated"), 40.0),
 		L.call("decomove", "plant", "Move a plant", "G sets it down", func(): return GameState.has_up("plants") and int(g.night) >= 2 and time.call() > 30.0 and not T.outside(), func(): return learned.call("decoMoved"), 40.0),
 		L.call("frost", "w_coldsnap", "Wipe a window", "Hold and wipe!", func(): return not T.outside() and T.frosty() != null, func(): return learned.call("frost"), 60.0, func(): return T.frosty()),
 		L.call("porch", "paw", "Feed the visitor", "Somebody's outside!", func(): return T.porch_guest() != null, func(): return learned.call("porch") or T.porch_guest() == null, 90.0, func(): return DOOR_AT if not T.outside() else T.porch_guest()),

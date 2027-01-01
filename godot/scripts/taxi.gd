@@ -108,7 +108,7 @@ func _ready() -> void:
 	use = Usable.new()
 	use.radius = 2.2
 	use.pick_radius = 1.1
-	use.label = func(): return "E: ride to the inn" if state == "wait" else ""
+	use.label = func(): return "E: ride to the cabin" if state == "wait" else ""
 	use.used.connect(func(_p): _go("board"))
 	use.position = Vector3(0.9, 0.9, 1.08)
 	n.add_child(use)

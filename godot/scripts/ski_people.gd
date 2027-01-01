@@ -20,7 +20,7 @@ const KEEPER := {"look": {"tripo": "liftkeeper"}, "name": "Sverre Lund", "role":
 const OFFER := ["There were lamps all down the run once. Folk skied till midnight.", "I can have them standing again for eighty coins. What do you say?"]
 const FOLK := [
 	["skier", "Tove", "Skier", [["Nine runs today. My knees have stopped speaking to me."], ["Keep your weight on the outside ski. That's the whole secret."]]],
-	["crowd4", "Kaspar", "Skier", [["I learned here when I was six. That fence and I go way back."], ["Is there an inn nearby? I could sleep standing up."]]],
+	["crowd4", "Kaspar", "Skier", [["I learned here when I was six. That fence and I go way back."], ["Is there a cabin nearby? I could sleep standing up."]]],
 	["crowd10", "Runa", "Skier", [["Take the second jump slowly. Or very fast. Not in between."], ["The view from the top is worth the cold ears."]]],
 	["crowd9", "Matti", "Skier", [["I'm only here for the fire. Don't tell the others."], ["Bend your knees and look where you want to go."]]],
 	["crowd6", "Ylva", "Skier", [["I came for one run. That was this morning."], ["When the lamps are on, the snow turns gold. You should see it."]]]]

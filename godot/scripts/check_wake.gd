@@ -450,9 +450,12 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 	c.take("potatoes")
 	if not c.taken.is_empty():
 		return "wake: groceries without a basket"
+	var door: DoorSwing = c.get_parent().door
+	door.keeper_open = true
+	if not await _until(tree, 4.0, func(): return door.hinge.rotation.y >= door.wide - 0.01):
+		return "wake: the grocery's door did not open"
 	for way in [-1.0, 1.0]:   # just in at the door, with nothing but left or right held, you get past its open leaf and the baskets
 		player.global_position = c.to_global(Vector3(0.0, 0.4, -0.75))
-		await _until(tree, 3.0, func(): return (c.get_parent()).door.hinge.rotation.y >= (c.get_parent()).door.wide - 0.01)
 		for i in 120:
 			await tree.physics_frame
 			var step: Vector3 = c.global_basis * Vector3(way * 0.03, 0.0, 0.0)
@@ -462,6 +465,7 @@ static func _shop(tree: SceneTree, inn: Node3D, player: Node3D, tut: Tutorial) -
 		var got: float = c.to_local(player.global_position).x * way
 		if got < 1.6:
 			return "wake: in at the grocery's door and %s, you get %.2f m" % ["left" if way < 0.0 else "right", got]
+	door.keeper_open = false
 	player.global_position = c.to_global(Vector3(0.4, 0.4, -4.2))
 	for round_ in 4:   # you walk off before paying; T while Walt rings you up; you walk off with your coins on the counter; and all the way
 		if round_ >= 2:   # as before the shopping

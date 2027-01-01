@@ -305,13 +305,15 @@ LOOPS = {
     'loop_jet': (1, 10, 'a fairground water pistol spraying a steady jet of water onto a wooden board, soft and even'),
 }
 
+# squeak and mitten_wipe since 2027-01-01: three strokes of one Astra take, "Window cleaning in winter. Three generous wipes of a slush-covered pane with a chamois. Close detailed crackly ice grains pushed through water followed by a thick smooth glass squeak. Realistic LOUD full-bodied close-miked Foley, inches from contact. One person, natural rhythm, short quiet pause between strokes. Isolated, no room noise, music or voice."
+# (the best of five kinds by ear: 8 of 10), cut by hand. The prompts below are the older ones.
 SNOW_GLASS = {   # Kevin, 2026-12-28: the shovel and the wiping of windows, again
     'shovel_dig': (8, .6, 'a shovel pushed once into deep fresh snow: a soft rounded crunch, dense and muffled like a boot sinking into snow. Only the push into the snow, no throw, no scrape, no metal'),
     'shovel_toss': (5, .7, 'a shovelful of loose snow thrown off a shovel through the air, a short soft powdery whoosh. No impact, no metal'),
     'shovel_scrape': (5, .6, 'the edge of a snow shovel scraped once over wooden porch boards under a thin layer of snow, a short dry rasp, not shrill'),
     'snow_thump': (6, .6, 'a clump of loose snow dropping onto a snowbank, one soft powdery flump with a little snow scattering, each of a different size'),
-    'squeak': (6, .5, 'one short stroke of a folded fluffy towel brushed over a smooth tabletop, a soft fabric swish, only soft low and middle tones. No squeak, no squeal, no tap'),   # asking for glass squeals
-    'mitten_wipe': (3, .65, 'one stroke of a thick wool mitten wiping mist off the inside of a car window, a soft woolly rub that fades out by itself. No squeal, no tap, no pop at the end'),
+    'squeak': (6, .6, 'one quick stroke of a damp cotton cloth rubbed across a cold frosted window pane, a soft wet swish on smooth glass with a few fine crumbs of frost brushing away. Close and satisfying. No high squeal, no tap, no scratching'),   # the cabin's windows. Kevin, 2027-01-01: new ones, for this and mitten_wipe the best three each of about 50 strokes, picked one by one by ear (Codex) and cut by hand, not by cut.py
+    'mitten_wipe': (4, .8, 'one stroke of a thick wool mitten wiping wet mist off the inside of a cold car window, a soft padded rub with a little water smearing on the glass, easing off by itself. No high squeal, no tap, no pop at the end'),   # the car's
     'snow_brush': (5, .6, 'one stroke of a soft-bristled brush sweeping powdery snow off a car, bristles swishing through light snow'),
 }
 
@@ -338,7 +340,7 @@ DROP = {'crystal_chime': [1], 'roof_slide': [0, 1], 'above_bed': [0, 1, 3], 'abo
         'knock_shy': [2], 'knock_loud': [0], 'knock_tune': [0],   # their raps must land with the arm (guest.gd KNOCKS)
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
-        'arc_print': [1], 'shovel_toss': [2], 'squeak': [0, 3],
+        'arc_print': [1], 'shovel_toss': [2],
         'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2]}
 CELLAR = {   # the hidden trapdoor and what is under it (Kevin, 2026-12-31; scripts/cellar.gd)
     'book_tip': (2, 1.4, 'a thick old leather book pulled by its spine and tipped out of a tightly packed wooden shelf, leather sliding, ending in one clear small metal click of a hidden latch'),
@@ -364,6 +366,12 @@ CAR = {   # the wagon will not start, and is put right under the hood (Kevin, 20
 
 # Not here: an electric hum for the lamps and the telephone wires (mostly hiss: Kevin heard static, taken out), library pages (book_page), and the casks (cask_creak is creak_small's takes 1 and 2, copied): their own did not
 # pass by ear in five to fifteen tries. Nor did a hush for falling snow; children playing came out wrong once and the tool then refused them, so there are none.
+RANK = {   # the cabin gets a new name (Kevin, 2027-01-01; ui/rank_screen.gd). They reward the player: loud, rich and deeply satisfying
+    'rank_fill': (1, 1.0, 'one warm wooden marimba note with a soft coin-like sparkle on top, as a bar fills up by one step, satisfying'),
+    'rank_up': (1, 4.5, 'a triumphant cozy fanfare for reaching a big milestone: a deep warm drum hit, then a joyful rising run of glockenspiel, sleigh bells and warm French horns in C major, ending on one big glowing chord that rings out'),
+    'rank_land': (4, 1.3, 'something wonderful set down in place by magic: a deep soft satisfying thump in snow with a bright rising sparkle of small bells right after it'),
+    'rank_prize': (1, 1.2, 'a prize card flipped over onto a wooden table, a crisp weighty tap with a short happy two-note bell in C major'),
+}
 AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.gd). Each says for itself how near it is
     'clock_tick': (6, .35, 'one single soft tick of an old wooden pendulum wall clock, a small warm wooden tock, close'),
     'roof_slide': (1, 3.2, 'a sheet of snow slowly sliding off a wooden cabin roof, a long soft hush that grows, then one deep muffled thump as it lands in deep snow, heard from inside the cabin'),
@@ -393,7 +401,7 @@ AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.
 
 WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **AMBIENT}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **AMBIENT}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 
@@ -422,7 +430,7 @@ def job(name):
     if name in AMBIENT:
         return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
                 f'{many} Each one is: {what}. Natural recording for a cozy winter cabin game, gentle and never harsh. No music, no speech, nothing else in the background.'}
-    if name in ARCADE:
+    if name in ARCADE or name in RANK:
         return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':
                 f'{many} Each one is: {what}. Clean, dry and warm, never harsh or shrill. No voices, no background ambience, no backing music.'}
     return {'name': name, 'seconds': round(FIRST + takes * step(name), 1), 'description':

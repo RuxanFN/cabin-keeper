@@ -31,6 +31,7 @@ const PAPER := Color("#FAECD0")
 const PAPER_LINE := Color("#E8D0A8")
 const INK := Color("#4A2E24")
 const INK_SOFT := Color("#704A34")
+const INK_BAD := Color("#A8452E")       # on paper: what a guest missed
 const TEXT := CREAM_HI               # words on the see-through pages, dark-edged like Biscuit's list (helper_list.gd)
 const TEXT_SOFT := Color("#D2C4B0")
 const TEXT_OFF := Color("#AFA393")   # what cannot be pressed or bought
@@ -225,6 +226,8 @@ static func _fill() -> void:
 	for n in ["PxHead", "PxText", "PxBig", "PxName", "PxBody", "PxSay", "PxGoal", "PxSayYou", "PxReply", "PxReplyOn"]:
 		_edge(t, n)
 	_label_type(t, "PxCap", pix, 8 * tp, INK)   # on a key cap, which stays cream
+	for ink in [["PxInk", INK], ["PxInkSoft", INK_SOFT], ["PxInkBad", INK_BAD]]:   # written on paper (the ledger)
+		_label_type(t, ink[0], pix, 8 * tp, ink[1])
 	for sub in [["PxSubName", pix, 8 * tp, UiStyle.GOLD], ["PxSub", pix, 8 * tp, UiStyle.CREAM], ["PxSubOwn", pix, 8 * tp, UiStyle.CREAM_2],
 			["PxStation", pix, 16 * tp, UiStyle.CREAM], ["PxSubReply", pix, 8 * tp, UiStyle.CREAM_DIM], ["PxSubReplyOn", pix, 8 * tp, UiStyle.GOLD]]:
 		_label_type(t, sub[0], sub[1], sub[2], sub[3])   # subtitles, on the picture itself (subtitle.gd): a soft dark glow behind the letters
@@ -266,6 +269,7 @@ static func _fill() -> void:
 		for m in [[SIDE_LEFT, 14], [SIDE_TOP, s[1]], [SIDE_RIGHT, 14], [SIDE_BOTTOM, 13]]:
 			room.set_content_margin(m[0], m[1] * p)
 		_panel_type(t, s[0], room)
+	_panel_type(t, "PxBook", _box("ledger_open", 250, 24, 250, 24, Vector4(28, 20, 28, 20)))   # an open book, always 512 wide
 	_panel_type(t, "PxPhoto", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))
 	_panel_type(t, "PxKey", _box("key", 3, 2, 3, 5, Vector4(4, 1, 4, 3)))
 	_panel_type(t, "PxField", _box("glass_field", 4, 4, 4, 4, Vector4(4, 1, 4, 3)))
@@ -633,6 +637,26 @@ static func big_letters(t: String, color: Color, hi: Color, rim: Color) -> Textu
 	for at: Vector2i in ink:
 		img.set_pixelv(at, hi if at.y < 8 else color)
 	return _scaled(img)
+
+
+## The same lettering in one flat colour, no shade: names and headings written on paper (the ledger).
+static func ink_letters(text: String, color: Color) -> Texture2D:
+	var id := "ink:%s:%s" % [color.to_html(), text]
+	if not _icons.has(id):
+		var img := Image.create(maxi(1, width(text)), 7, false, Image.FORMAT_RGBA8)
+		var x := 0
+		for ch in text.to_upper():
+			if not BIG.has(ch):
+				continue
+			var g: Array = BIG[ch]
+			var gw := (g[0] as String).length()
+			for y in 7:
+				for c in gw:
+					if g[y][c] == "#":
+						img.set_pixel(x + c, y, color)
+			x += gw + 1
+		_icons[id] = _scaled(img)
+	return _icons[id]
 
 
 ## `<name>.png` from assets/ui/pixel or assets/px, scaled to art pixels, its empty border trimmed.

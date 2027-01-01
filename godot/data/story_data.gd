@@ -105,7 +105,7 @@ const ODDBALLS = [
 			"scale": 1.05
 		},
 		"hello": [
-			"Hail, innkeeper! I seek the Winter Fair. This is not it? Then I seek soup."
+			"Hail, keeper! I seek the Winter Fair. This is not it? Then I seek soup."
 		],
 		"idle": [
 			"This helmet does not come off. It is a long story.",
@@ -295,7 +295,7 @@ const SPECIALS = [
 		],
 		"gift": {
 			"line": [
-				"For the inn, from the regiment: my drum. It has kept time on a hundred marches.",
+				"For the cabin, from the regiment: my drum. It has kept time on a hundred marches.",
 				"Tap it if the night ever gets too quiet."
 			],
 			"toast": "Captain Kern's drum is on your shelf."
@@ -681,7 +681,7 @@ const KEEPSAKES = {
 
 const ADA_NOTES = [
 	[
-		"Welcome home, love. The inn is yours now. Keep the fire lit, keep a pot on, and open the door to anyone the snow sends up the pass.",
+		"Welcome home, love. The cabin is yours now. Keep the fire lit, keep a pot on, and open the door to anyone the snow sends up the pass.",
 		"If the fire's low, feed it before you feed yourself. If the soup's low, the other way round.",
 		"Biscuit likes the rug. Don't let her tell you otherwise."
 	],
@@ -725,7 +725,7 @@ const ADA_NOTES = [
 		"He was a liar and I loved him."
 	],
 	[
-		"Some travelers come back. Let them. A cabin is only an inn until somebody comes back. Then it's a home."
+		"Some travelers come back. Let them. A cabin is only a cabin until somebody comes back. Then it's a home."
 	],
 	[
 		"Biscuit came up the mountain on her own the first winter after Emil. Walked right in and sat on his chair. I think she was sent."
@@ -809,7 +809,7 @@ const GROUP_LINES = {
 		"I walked the WHOLE way. Mostly."
 	],
 	"rival": [
-		"Oh, wonderful. {b} is here. Of all the inns on the mountain.",
+		"Oh, wonderful. {b} is here. Of all the cabins on the mountain.",
 		"{b}. Of course it is {b}. Seat me far away, please."
 	]
 }

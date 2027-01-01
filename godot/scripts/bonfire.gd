@@ -1,6 +1,6 @@
 class_name Bonfire
 extends Node3D
-## 1.0's bonfire (Prop_firepit at PIT_AT, `N.pit`): a stone ring behind the cabin on a floor of flagstones, armchairs and a bench round it (OutsideProps), always there. E with a
+## 1.0's bonfire (Prop_firepit at PIT_AT, `N.pit`): a stone ring behind the cabin on a floor of flagstones, armchairs and a bench round it (OutsideProps), there from the cabin's sixth name on (Rank). E with a
 ## piece of firewood lights it; it throws warm light, flames and embers, and keeps the keeper warm within 3.2 m (`near()`).
 ## Add under the Inn node. Warming is read by the fire PR's body temperature through `near()`.
 
@@ -74,10 +74,13 @@ func _ready() -> void:
 		if not GameState.n.get("pit", false):
 			LogToss.throw(p.hands, func(): return global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), light_it))
 	add_child(u)
+	Rank.own(self, 6)
 	OutsideProps.settle(self)   # onto the yard terrain, not hovering over it
 
 
 func _label() -> String:
+	if not visible:
+		return ""
 	if GameState.n.get("pit", false):
 		return ""
 	return "E: light" if int(GameState.n.get("wood", 0)) > 0 else "Needs firewood"

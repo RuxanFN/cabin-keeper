@@ -36,12 +36,12 @@ const UNIQUES = [
 				"Same as last time: something hot, and I'll play for whoever's lonely."
 			],
 			[
-				"I wrote a tune about your inn. It's mostly about the stew."
+				"I wrote a tune about your cabin. It's mostly about the stew."
 			]
 		],
 		"idle": [
 			"*runs a thumb along the keys*",
-			"Every inn has a tune. Yours is in three-four time.",
+			"Every cabin has a tune. Yours is in three-four time.",
 			"A room with a fire and nobody singing is a waste of a fire."
 		]
 	},
@@ -97,6 +97,7 @@ const UNIQUES = [
 		"likes": "chowder",
 		"pref": "view",
 		"from": 5,
+		"minTier": 3,
 		"trait": "grumpy",
 		"look": {
 			"costume": "chef",
@@ -140,7 +141,7 @@ const UNIQUES = [
 		"likes": "chowder",
 		"pref": "quiet",
 		"from": 6,
-		"minTier": 2,
+		"minTier": 4,
 		"trait": "grumpy",
 		"look": {
 			"coat": 2763317,
@@ -158,7 +159,7 @@ const UNIQUES = [
 		},
 		"hello": [
 			[
-				"Good evening. I write about inns for the valley paper. Pretend I am not here.",
+				"Good evening. I write about places to stay for the valley paper. Pretend I am not here.",
 				"I will need a table, a menu, and complete silence. Kidding. Mostly."
 			],
 			[
@@ -262,7 +263,7 @@ const UNIQUES = [
 		],
 		"idle": [
 			"How many cookies is too many cookies? Asking for the cat.",
-			"When I grow up I'm going to run an inn. Or be a cat.",
+			"When I grow up I'm going to run a cabin like this. Or be a cat.",
 			"Mom says I can stay till she's done digging. She's a slow digger."
 		]
 	},
@@ -274,6 +275,7 @@ const UNIQUES = [
 		"likes": "soup",
 		"pref": "warm",
 		"from": 5,
+		"minTier": 2,
 		"impatient": true,
 		"trait": "sleepy",
 		"look": {
@@ -316,6 +318,7 @@ const UNIQUES = [
 		"likes": "stew",
 		"pref": "warm",
 		"from": 7,
+		"minTier": 6,
 		"cocoaFan": true,
 		"trait": "grumpy",
 		"look": {
@@ -360,6 +363,7 @@ const UNIQUES = [
 		"likes": "chowder",
 		"pref": "quiet",
 		"from": 6,
+		"minTier": 5,
 		"bickers": true,
 		"trait": "curious",
 		"look": {
@@ -378,11 +382,11 @@ const UNIQUES = [
 		},
 		"hello": [
 			[
-				"These mountains are four hundred million years old and not one has a decent inn. Until now, possibly.",
+				"These mountains are four hundred million years old and not one has a decent cabin. Until now, possibly.",
 				"I shall reserve judgement. Geologists are very patient."
 			],
 			[
-				"Ah. The inn. I have revised my opinion upward by one stratum."
+				"Ah. The cabin. I have revised my opinion upward by one stratum."
 			],
 			[
 				"I brought you a rock. It's granite. You're welcome."
@@ -433,7 +437,7 @@ const UNIQUES = [
 		"idle": [
 			"That kettle. Copper? No. Pity.",
 			"I once sold a snow shovel to a man in a desert. He was very confused.",
-			"Every inn needs more candles. I happen to know a fellow."
+			"Every cabin needs more candles. I happen to know a fellow."
 		]
 	},
 	{
@@ -444,6 +448,7 @@ const UNIQUES = [
 		"likes": "chowder",
 		"pref": "view",
 		"from": 9,
+		"minTier": 7,
 		"partner": "saga",
 		"trait": "cheerful",
 		"look": {
@@ -653,7 +658,7 @@ const QUESTS = {
 				"n": 4,
 				"goal": "Serve 4 bowls so Bram hears a happy room.",
 				"intro": [
-					"(excited) I am writing a waltz about this inn. The tune is easy. The feeling is the hard part.",
+					"(excited) I am writing a waltz about this cabin. The tune is easy. The feeling is the hard part.",
 					"(curious) A waltz needs a room full of fed, happy people. Spoons on bowls. That little clink.",
 					{
 						"ask": [
@@ -740,7 +745,7 @@ const QUESTS = {
 				"done": [
 					"(excited) That's it. That's the ending. Listen.",
 					"*plays the whole waltz, start to finish, and the room goes quiet to hear it*",
-					"(proud) 'The Keeper's Waltz.' It's yours. Every inn I play from now on will hear about this one."
+					"(proud) 'The Keeper's Waltz.' It's yours. Everywhere I play from now on, they will hear about this one."
 				],
 				"pay": 25
 			}
@@ -1146,7 +1151,7 @@ const QUESTS = {
 				],
 				"done": [
 					"(content) That's the best night off a ranger ever had.",
-					"(proud) I've put your inn on the station map. A shelter. Anyone lost on the pass gets sent here."
+					"(proud) I've put your cabin on the station map. A shelter. Anyone lost on the pass gets sent here."
 				],
 				"pay": 25
 			}
@@ -1214,7 +1219,7 @@ const QUESTS = {
 				],
 				"done": [
 					"(happy) My fingers work again. Look, I can wiggle all of them.",
-					"(content) You're the best innkeeper on the whole mountain. I asked around."
+					"(content) You're the best keeper on the whole mountain. I asked around."
 				],
 				"pay": 8
 			},
@@ -1564,7 +1569,7 @@ const QUESTS = {
 				"n": 1,
 				"goal": "Unpack a crate. Quill wants to look.",
 				"intro": [
-					"(curious) Professional curiosity. What does an inn keep in its pantry? Open a crate for me.",
+					"(curious) Professional curiosity. What does a cabin keep in its pantry? Open a crate for me.",
 					"(excited) I may have a buyer for your extra turnips. Don't ask who.",
 					{
 						"ask": [

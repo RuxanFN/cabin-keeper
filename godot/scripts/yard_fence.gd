@@ -5,7 +5,8 @@ extends Node3D
 ## (`Prop_fencepost`, `Prop_fencerail`, `Prop_fencegarland` along the front, `Prop_gateleaf`, build_clay_outside.py): every post and rail is merged into one mesh per
 ## material, each post standing on the yard terrain under it. The gate leaf swings open as the keeper, a guest, the mail
 ## carrier or a porch visitor comes near and shuts behind them with a soft wooden clack (1.0 updateGate). No colliders, so
-## guests' paths and the navmesh are untouched.
+## guests' paths and the navmesh are untouched. The fence is always there; the arch and the garland come with the cabin's fifth name (Rank), and two
+## plain posts hold the gate till then.
 
 const FX := 8.2
 const FZ0 := -13.0
@@ -16,7 +17,8 @@ const RAIL := 1.8   ## how long the rail's model is
 
 var gate: Node3D                ## the leaf; rotation.y = open * 1.45
 var open := 0.0
-var _sts := {}                  ## material -> SurfaceTool
+const ARCH_RANK := 5
+var _sts := {}                  ## [material, "" (always there), "garland" or "post"] -> SurfaceTool
 var _todo: Array = []   ## [prop, transform] to merge
 var _parts := {}                ## prop name -> [[mesh, transform], ...]
 var _task := -1                 ## the worker merging them
@@ -50,6 +52,8 @@ func _ready() -> void:
 	_line(Vector2(-FX, FZ0), Vector2(FX, FZ0), false)
 	_line(Vector2(-FX, FZ0), Vector2(-FX, FZ1), false)
 	_line(Vector2(FX, FZ0), Vector2(FX, FZ1), false)
+	for x in [1.58, 3.34]:   # where the arch's own posts will stand
+		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3.ONE * 1.15), Vector3(x, _ground(x, FZ1), FZ1)), "post")
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
 	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen or the splash
 		_task = Job.start(_merge)
@@ -61,14 +65,17 @@ func _ready() -> void:
 			return
 	else:
 		_merge()
-	for mat in _sts:
+	for key in _sts:
+		var mat: Material = key[0]
 		var mi := MeshInstance3D.new()
-		mi.mesh = (_sts[mat] as SurfaceTool).commit()
+		mi.mesh = (_sts[key] as SurfaceTool).commit()
 		if mat.resource_name == "FenceSnow":
 			mi.material_override = mat   # winter.gd heaps it by this
 		else:
 			mi.mesh.surface_set_material(0, mat)   # ClayLook dresses it
 		add_child(mi)
+		if key[1] != "":
+			Rank.own(mi, ARCH_RANK, key[1] == "post")
 	_sts.clear()
 
 
@@ -109,28 +116,29 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 			if gate_side and r[0] > 0.5:
 				var off := mid.x - 2.46   # the two beside the gate stop short of the arch's posts
 				var by_gate := absf(off) < 2.0
-				_add("Prop_fencegarland", Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis.from_scale(Vector3(0.82 if by_gate else 1.0, 1, 1)), mid + Vector3(signf(off) * 0.1 if by_gate else 0.0, 0, 0)))
+				_add("Prop_fencegarland", Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis.from_scale(Vector3(0.82 if by_gate else 1.0, 1, 1)), mid + Vector3(signf(off) * 0.1 if by_gate else 0.0, 0, 0)), "garland")
 
 
-func _add(prop: String, t: Transform3D) -> void:
-	_todo.append([prop, t])
+func _add(prop: String, t: Transform3D, kind := "") -> void:
+	_todo.append([prop, t, kind])
 
 
 func _merge() -> void:
 	for a in _todo:
-		_append(a[0], a[1])
+		_append(a[0], a[1], a[2])
 
 
-func _append(prop: String, t: Transform3D) -> void:
+func _append(prop: String, t: Transform3D, kind: String) -> void:
 	for part in _parts[prop]:
 		var mesh: Mesh = part[0]
 		for i in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(i)
-			if not _sts.has(mat):
+			var key := [mat, kind]
+			if not _sts.has(key):
 				var st := SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				_sts[mat] = st
-			(_sts[mat] as SurfaceTool).append_from(mesh, i, t * (part[1] as Transform3D))
+				_sts[key] = st
+			(_sts[key] as SurfaceTool).append_from(mesh, i, t * (part[1] as Transform3D))
 
 
 ## The yard terrain's height under (x, z) in the inn's space; 0 where there is none.
