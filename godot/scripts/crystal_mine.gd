@@ -545,7 +545,7 @@ func _set_stones(key: String) -> void:
 	GameState.save_game()
 	Sfx.play("gift")
 	get_tree().call_group("decor", "show_crystals")
-	get_tree().call_group("hud", "note", "Beryl sent %s to your inn." % GemData.DECOR[key].word)
+	get_tree().call_group("hud", "note", "Beryl sent %s to your cabin." % GemData.DECOR[key].word)
 
 
 func sell() -> void:

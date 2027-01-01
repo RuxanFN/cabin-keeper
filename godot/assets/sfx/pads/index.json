@@ -346,5 +346,9 @@
  "cart_pump": 4,
  "cart_stop": 1,
  "ice_burst": 2,
- "trunk_open": 2
+ "trunk_open": 2,
+ "rank_fill": 1,
+ "rank_up": 1,
+ "rank_land": 3,
+ "rank_prize": 1
 }

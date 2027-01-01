@@ -193,6 +193,15 @@ func _sync() -> void:
 	_relog()
 	_refind()
 	set_meta("pines", n.pines)
+	_tell()
+
+
+## The pines still standing, for the car's minimap.
+func _tell() -> void:
+	set_meta("trees", PackedVector4Array())
+	for T in _trees:
+		if not T.has("skip") and T.state == "up":
+			Pines.tell(self, [T.home], _meshes[T.kind + "Crown"])
 
 
 func _restore(i: int) -> void:
@@ -558,6 +567,7 @@ func _land(i: int) -> void:
 	_tilt(i, _lie_angle(T))
 	T.use.position = T.at + T.dir * 1.5
 	T.use.pick_height = 0.4
+	_tell()
 
 
 func _process(dt: float) -> void:

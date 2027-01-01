@@ -1,7 +1,7 @@
 class_name CarTrip
 extends Node
 ## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like, which also stops the
-## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), rattles over bumps and at speed, a door that freezes shut now and then at night, the
+## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), the list of keys (K, hud_car_keys.gd), rattles over bumps and at speed, a door that freezes shut now and then at night, the
 ## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (under the hood) and a flat (at the wheel), each
 ## put right where you stand by holding E for FIX_T (letting go starts it over), so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
 ## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out, and
@@ -302,6 +302,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.physical_keycode == KEY_H:
 		get_viewport().set_input_as_handled()
 		honk()
+	elif e.physical_keycode == KEY_K:
+		get_viewport().set_input_as_handled()
+		HudCarKeys.toggle()
 	elif e.physical_keycode == KEY_Q:
 		get_viewport().set_input_as_handled()
 		car.parts.toggle_wipers()

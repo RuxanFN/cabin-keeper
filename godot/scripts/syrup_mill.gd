@@ -106,6 +106,7 @@ func _trees(yard: Node) -> void:
 		var n := src.find_child("Maple_%d" % q[0], false, false).duplicate() as Node3D
 		n.transform = Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[1], -0.06, q[2]))
 		add_child(n)
+		Pines.tell(self, [n.transform], (src.find_child("Maple_%dMesh" % q[0], true, false) as MeshInstance3D).mesh, Pines.Mini.MAPLE)
 		var c := CylinderShape3D.new()
 		c.radius = 0.32
 		c.height = 3.0
@@ -313,7 +314,7 @@ func shop() -> void:
 
 func items() -> Array:
 	return [
-		{"id": "syrup", "name": "Maple syrup for the inn's pancakes", "price": PRICE, "does": _bought},
+		{"id": "syrup", "name": "Maple syrup for the cabin's pancakes", "price": PRICE, "does": _bought},
 		{"id": "taffy", "name": "Maple taffy on snow", "price": 1, "drink": "taffy", "line": "Hot syrup on cold snow. It stuck to everything, me included."},
 		{"id": "leaf", "name": "Try a maple sugar leaf", "price": 0, "drink": "leaf", "line": "Gone before I closed my mouth. I may need another."},
 	]
