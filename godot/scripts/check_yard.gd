@@ -47,7 +47,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var start := player.global_position
 	var before_prints := np.count_of("keeper")
 	player.global_position = Vector3(-2.0, 0.3, 11.4)
-	await get_tree().physics_frame
+	for i in 60:   # until they have landed: run alone (--only yard), nothing has let them fall to the snow yet
+		await get_tree().physics_frame
+		if player.is_on_floor():
+			break
 	var air := 0   # KeeperPrints leaves no print under a keeper off the ground
 	for i in 14:
 		player.global_position += Vector3(0.9, 0, 0)
