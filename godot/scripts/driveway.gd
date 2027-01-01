@@ -541,10 +541,15 @@ func check_arrivals() -> String:
 	car.manual = true
 	car.ignore = get_tree().get_nodes_in_group("player_car")
 	var seen_early := false
+	var lock := 0.0   # its front wheels, of their full turn
 	var steps := 0
 	while g.state == "none" and steps < 30 * 150:
 		steps += 1
+		var was := car.global_transform
 		car.step(dt)
+		lock = maxf(lock, absf(car._steer.wheel))
+		if CarSteer.slid(was, car.global_transform, GuestCar.AXLE):
+			return "the car slid sideways at %s" % car.global_position
 		g.approach_door(dt)
 		if g.visible and not g.car_out:
 			seen_early = true
@@ -561,6 +566,8 @@ func check_arrivals() -> String:
 		return "the guest showed before the car door was open"
 	if g.state != "knocking":
 		return "the guest never knocked (state %s, car %s, at %s after %.0f s)" % [g.state, car.state, g.global_position, steps * dt]
+	if lock < 0.6 or absf(car._steer.wheel) > 0.15:
+		return "turning in, the car's front wheels went to %.2f of their lock, and it stands with them at %.2f" % [lock, car._steer.wheel]
 	if car.state != "parked" or car._door[0] > 0.0:
 		return "the door was not shut behind them (car %s, door %.2f)" % [car.state, car._door[0]]
 	if car.global_position.distance_to(slot(0).origin) > 0.2:
