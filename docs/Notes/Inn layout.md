@@ -11,7 +11,7 @@
 | Hearth | back wall, middle | kettle, slow pot, skillet, soup pot, Dutch oven, toasting fork; armchair and rocker turned to the fire, a stump table at the rocker's elbow |
 | Biscuit's nook | right of the hearth | the log holder (the stove, once bought), her basket, the record shelf over it, the bookshelf beside that |
 | Records | back right corner | record shelf, gramophone, round rug |
-| Your bed | right wall | washstand, the curtained bed, the loft on its posts; the ladder faces the hearth |
+| Your bed | right wall | washstand, the curtained bed, the loft on its posts; the ladder faces the hearth; on the wall over the fig, Ada's photograph, once you have found it ([[2026-12-31-cellar-tunnel-design\|the cellar's tunnel]]) |
 | Entry | front wall, by the door | pegs with the coat over the boots, doormat, quilt chest with the spare quilts on its lid, a lantern above |
 | The bookcase | front wall, between the quilt chest and the window seat | the book with no title; the floor before it is the hidden trapdoor to [[2026-12-31-secret-cellar-design\|the secret cellar]], so nothing may stand there |
 | Dining | front left | round table and two stools, rubber plant; under the window a basket of wool (the window seat, once bought) |

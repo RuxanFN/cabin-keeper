@@ -525,6 +525,7 @@ func _start_autopilot() -> void:
 			CheckRun.fail("the keeper's own camera has lost the sky and the mountains (sees %d m)" % player.cam.far)
 	if "--check" in args and from_inn and branch.is_empty() and "--mine" not in args:
 		await CheckRun.part("ambient", func(): return await load("res://scripts/check_ambient.gd").new().run(player, get_parent()))
+		await CheckRun.part("tunnel", func(): return await load("res://scripts/check_tunnel.gd").new().run(self, player, Cellar.inst.get_parent()))
 	if "--check" in args and "--mine" in args:
 		_to_mine()
 		return

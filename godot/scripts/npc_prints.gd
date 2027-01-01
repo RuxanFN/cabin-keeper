@@ -247,7 +247,7 @@ static func _on_shop(n: Node) -> bool:
 
 ## Is `from` under a building's ceiling (a shop, the post office, the diner)? `porch` false: a porch roof does not count.
 static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porch := true) -> bool:
-	if deep.is_valid() and deep.call(from):   # 27 m of mountain
+	if deep.is_valid() and deep.call(from) or TunnelWay.deep(from):   # 27 m of mountain, or the cellar's tunnel
 		return true
 	for i in 4:
 		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 9.5)   # the church's vault crowns 9.8 m over its floor

@@ -18,6 +18,8 @@ wood = lambda axis=0: grain(DARK, DARK_D, axis); oak = lambda axis=0: grain(OAK,
 X0, X1, Z0, Z1 = -1.30, .10, 1.28, 2.1333          # the hole in the floor: as cellar.gd HOLE
 FLOOR, CEIL = -2.75, -.30                          # the cellar's
 RX0, RX1, RZ0, RZ1 = -3.90, .45, -1.60, 2.35       # and its walls
+AZ, AW, AH = 1.20, .95, 2.06                       # the way into the tunnel (build_clay_tunnel.py), in the wall at RX0: its middle, half its width, its height
+def arch(y, z, g=0.0): u = np.abs(y + AZ); v = z - FLOOR; q = AH - AW; return np.where(v > q, np.hypot(u, v - q) - AW - g, u - AW - g)
 
 
 # ================================================================ the bookcase
@@ -117,17 +119,27 @@ def stone_col(u, v, k, seed):
         for i, h in enumerate(STONE): q = np.where(((o * 4).astype(int) == i)[:, None], mix(q, h, .60), q)
         return mix(q, 0x3C322B, .92 * (1 - ss(b - a, .03, .17)))
     return of(c, 'stone')
-def wall_(c, axis, at, s, a0, a1, seed):   # its face at `at`, looking toward s along the axis (0 x, 1 y)
+def wall_(c, axis, at, s, a0, a1, seed, hole=None):   # its face at `at`, looking toward s along the axis (0 x, 1 y)
     U = (lambda x, y, z: (y if axis == 0 else x) / .40); V = lambda x, y, z: z / .27
     def d(x, y, z):
         a, b, _ = cells(U(x, y, z), V(x, y, z), seed); return (((x if axis == 0 else y) - at) * s - .050 * ss(b - a, .0, .42) - .006 * noise(x, y, z, 9)) * .72
+    d_ = d if hole is None else lambda x, y, z: smax(d(x, y, z), -hole(y, z), .02)
     lo, hi = (at - .05, at + .075) if s > 0 else (at - .075, at + .05); r = (lo, hi, a0, a1) if axis == 0 else (a0, a1, lo, hi)
-    c.P(d, stone_col(U, V, 0, seed), (*r, FLOOR - .02, CEIL + .03), .002)
+    c.P(d_, stone_col(U, V, 0, seed), (*r, FLOOR - .02, CEIL + .03), .002)
 
 @prop('cellar', 'Cellar_room', .0125)
 def room_(p):
     c = p.part('Walls', 22000)
-    wall_(c, 0, RX0, 1, -RZ1, -RZ0, 3); wall_(c, 0, RX1, -1, -RZ1, -RZ0, 5); wall_(c, 1, -RZ0, -1, RX0, RX1, 7); wall_(c, 1, -RZ1, 1, RX0, RX1, 9)
+    wall_(c, 0, RX0, 1, -RZ1, -RZ0, 3, arch); wall_(c, 0, RX1, -1, -RZ1, -RZ0, 5); wall_(c, 1, -RZ0, -1, RX0, RX1, 7); wall_(c, 1, -RZ1, 1, RX0, RX1, 9)
+    a = p.part('Arch', 5200, .0085)   # a ring of cut stones round the way into the tunnel, and the wall's back as you ride home
+    a.P(lambda x, y, z: smax(np.abs(x + 4.04) - .075 - .030 * ss(cells(y / .40, z / .27, 31)[1] - cells(y / .40, z / .27, 31)[0], 0, .42), -arch(y, z), .02) * .8, stone_col(lambda x, y, z: y / .40, lambda x, y, z: z / .27, 0, 31), (-4.16, -3.92, -AZ - 1.62, -AZ + 1.62, FLOOR - .04, FLOOR + 2.62), .002)
+    q = AH - AW; cut_ = lambda i: of(lumpy((0xA89C8C, 0x968A7C, 0xB4A896)[i % 3], 0x6A6058, .6, 14), 'stone')
+    for s in (-1, 1):
+        for i in range(4): h = q / 4; a.box((-3.94, -AZ + s * (AW + .085), FLOOR + h * i + .004), (.34, .20 + .03 * (i % 2), h - .012), cut_(i + (s > 0)), .024, .003, .004)
+    a.box((-4.03, -AZ, FLOOR - .115), (.36, 2 * AW + .10, .12), cut_(1), .020, .003, .004)   # the sill, between the two floors
+    for i in range(11):
+        t = pi * (i + .5) / 11
+        with a.at((-3.94, -AZ + math.cos(t) * (AW + .10), FLOOR + q + math.sin(t) * (AW + .10)), ax=math.degrees(t) - 90): a.box((0, 0, -.115 - .02 * (i == 5)), (.34 + .05 * (i == 5), .262, .23 + .05 * (i == 5)), cut_(i), .024, .003, .004)
     f = p.part('Flags', 6500)   # worn flagstones
     U, V = (lambda x, y, z: x / .62), (lambda x, y, z: y / .54)
     f.P(lambda x, y, z: (z - FLOOR + .022 - .024 * ss(cells(U(x, y, z), V(x, y, z), 21)[1] - cells(U(x, y, z), V(x, y, z), 21)[0], .0, .13) - .003 * noise(x, y, z, 6)) * .8, stone_col(U, V, 0, 21), (RX0 - .02, RX1 + .02, -RZ1 - .02, -RZ0 + .02, FLOOR - .06, FLOOR + .03), .002)
@@ -155,21 +167,22 @@ def room_(p):
     k = p.part('Rack', 2600, .0080)
     for z in (-1.32, -.86): k.box((-2.40, -z, FLOOR + .16), (2.50, .090, .110), oak(0), .014, .003, .003)
     for x in (-3.58, -2.80, -2.00, -1.22): k.box((x, 1.09, FLOOR), (.100, .62, .165), oak(1), .014, .003, .003)
-    # shelves of jars on the left wall
+    # shelves of jars, drawn against the left wall and stood against the back one, beside the desk
     j = p.part('Larder', 13000, .0055); JX = RX0 + .235
-    for z in (-.02, 1.58): j.box((JX, -z, FLOOR), (.300, .050, 1.78), wood(2), .010)
-    for h in (.12, .58, 1.02, 1.44): j.box((JX, -.78, FLOOR + h - .034), (.300, 1.60, .034), wood(1), .008, .002, .0015)
-    Q = random_.Random(4); JAM = ((0xA8323A, 0x6E1C28), (0xD98A2E, 0x9C571A), (0x7C8C3A, 0x4E5B22), (0x6A2F55, 0x401A36), (0xE0B84A, 0xA87C24))
-    for h, z0, z1 in ((.58, .10, 1.50), (1.02, .10, .92), (1.44, .62, 1.50)):
-        z = z0
-        while z < z1:
-            rr, hh = Q.uniform(.048, .062), Q.uniform(.125, .175); jx = JX + Q.uniform(-.02, .05); t = JAM[Q.randrange(5)]; y = -(z + rr)
-            j.lathe([(0, 0)] + turned([(rr * .92, .004), (rr, .025), (rr, hh * .76), (rr * .74, hh * .92)]) + [(0, hh * .92)], lumpy(*t, .55, 28), (jx, y, FLOOR + h), .004)
-            j.cyl((jx, y, FLOOR + h + hh * .92), rr * .90, .022, check(0xB8423A, 0xEFE3CB, .012, (0, 1)) if Q.random() < .5 else BRASS_, .006); j.box((jx + rr - .002, y, FLOOR + h + hh * .30), (.016, rr * .95, hh * .30), 0xEBDDBE, .003); z += rr * 2 + .022
-    for i, z in enumerate((1.08, 1.32)): j.lathe([(0, 0), (.085, 0), (.120, .07), (.115, .150), (.085, .175), (.090, .195), (0, .19)], lumpy((0x8C6A4A, 0xB9A184)[i], 0x55402C, .5, 18), (JX, -z, FLOOR + 1.02), .006)
-    for z0, h, w_ in ((.14, .12, .56), (.86, .12, .56)):   # apples and roots in low crates
-        with j.at((JX + .01, -(z0 + w_ / 2), FLOOR + h), az=90): crate_(j, (0, 0, 0), w_, .27, .20)
-        for i in range(22): j.ball((JX + .01 + Q.uniform(-.085, .085), -(z0 + Q.uniform(.07, w_ - .07)), FLOOR + h + Q.uniform(.11, .185)), Q.uniform(.034, .042), lumpy(*(((0xB4382E, 0xC98A35), (0xA62C2A, 0x7C1E20))[i % 2] if z0 < .5 else (0xB98F58, 0x7F5C34)), .55, 16), .004)
+    with j.at((.36, 1.365 + JX, 0), az=-90):
+        for z in (-.02, 1.38): j.box((JX, -z, FLOOR), (.300, .050, 1.78), wood(2), .010)
+        for h in (.12, .58, 1.02, 1.44): j.box((JX, -.68, FLOOR + h - .034), (.300, 1.40, .034), wood(1), .008, .002, .0015)
+        Q = random_.Random(4); JAM = ((0xA8323A, 0x6E1C28), (0xD98A2E, 0x9C571A), (0x7C8C3A, 0x4E5B22), (0x6A2F55, 0x401A36), (0xE0B84A, 0xA87C24))
+        for h, z0, z1 in ((.58, .05, 1.28), (1.02, .05, .84), (1.44, .50, 1.28)):
+            z = z0
+            while z < z1:
+                rr, hh = Q.uniform(.048, .062), Q.uniform(.125, .175); jx = JX + Q.uniform(-.02, .05); t = JAM[Q.randrange(5)]; y = -(z + rr)
+                j.lathe([(0, 0)] + turned([(rr * .92, .004), (rr, .025), (rr, hh * .76), (rr * .74, hh * .92)]) + [(0, hh * .92)], lumpy(*t, .55, 28), (jx, y, FLOOR + h), .004)
+                j.cyl((jx, y, FLOOR + h + hh * .92), rr * .90, .022, check(0xB8423A, 0xEFE3CB, .012, (0, 1)) if Q.random() < .5 else BRASS_, .006); j.box((jx + rr - .002, y, FLOOR + h + hh * .30), (.016, rr * .95, hh * .30), 0xEBDDBE, .003); z += rr * 2 + .022
+        for i, z in enumerate((1.00, 1.235)): j.lathe([(0, 0), (.085, 0), (.120, .07), (.115, .150), (.085, .175), (.090, .195), (0, .19)], lumpy((0x8C6A4A, 0xB9A184)[i], 0x55402C, .5, 18), (JX, -z, FLOOR + 1.02), .006)
+        for z0, h, w_ in ((.06, .12, .56), (.74, .12, .56)):   # apples and roots in low crates
+            with j.at((JX + .01, -(z0 + w_ / 2), FLOOR + h), az=90): crate_(j, (0, 0, 0), w_, .27, .20)
+            for i in range(22): j.ball((JX + .01 + Q.uniform(-.085, .085), -(z0 + Q.uniform(.07, w_ - .07)), FLOOR + h + Q.uniform(.11, .185)), Q.uniform(.034, .042), lumpy(*(((0xB4382E, 0xC98A35), (0xA62C2A, 0x7C1E20))[i % 2] if z0 < .5 else (0xB98F58, 0x7F5C34)), .55, 16), .004)
     # Ada's desk against the right wall, under the lantern's light
     d = p.part('Desk', 7000, .0055); X, Z = RX1 - .36, -.45
     d.box((X, -Z, FLOOR + .725), (.560, 1.12, .045), oak(1), .012, .002, .0015); d.box((X + .02, -Z, FLOOR + .615), (.470, 1.00, .110), wood(1), .008)

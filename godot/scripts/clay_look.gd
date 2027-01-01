@@ -13,7 +13,7 @@ const STONE := ["Stone", "StoneDark", "BridgeStone", "GalleryStone", "Rock", "Si
 const PLAIN := ["RoofTin"]
 const INN := "res://assets/models/clay_cabin.glb"   ## never dressed: decor.gd recolours its StandardMaterials, and its LogEnd shares a name with the road cabins'
 const TINTED := ["MugRedClay", "CarryTintClay", "CatClay"]   ## a mug's colour, a bag's, your coat round Biscuit (lost_cat.gd): `tint` gives each copy its own
-const NOT_SNOW := ["RodClay", "FishClay", "BirdsClay", "SnowmanClay", "PantryClay", "RoomClay", "BagsClay", "KeepsClay", "ParlourClay", "GramLabelClay", "ToolsClay", "BroomStrawClay", "MugRedClay", "CarryTintClay", "CatClay", "CabinbitsClay"]   ## cork, cream lines, pale bellies, china and paper; the snowman's cheeks fade into his
+const NOT_SNOW := ["RodClay", "FishClay", "BirdsClay", "SnowmanClay", "PantryClay", "RoomClay", "BagsClay", "KeepsClay", "ParlourClay", "GramLabelClay", "ToolsClay", "BroomStrawClay", "MugRedClay", "CarryTintClay", "CatClay", "CabinbitsClay", "TunnelClay", "CartClay"]   ## cork, cream lines, pale bellies, china and paper; the snowman's cheeks fade into his
 var dressed := 0
 
 

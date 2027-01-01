@@ -337,5 +337,10 @@
  "wrench": -32,
  "yawn_f": -31,
  "yawn_m": -31,
- "yeti_hum": -27
+ "yeti_hum": -27,
+ "loop_cart": -26,
+ "cart_pump": -25,
+ "cart_stop": -26,
+ "ice_burst": -20,
+ "trunk_open": -24
 }
