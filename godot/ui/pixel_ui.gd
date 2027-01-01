@@ -788,6 +788,8 @@ class KeyCap extends PanelContainer:
 					visible = before == null or before.cap not in WAYS
 			elif key > 0 and Keys.real(key) != key:
 				word = Keys.key_name(key)
+			elif key == Keys.LMB and cap != "DRAG":
+				art = "mouse"
 		for c in get_children():
 			remove_child(c)
 			c.queue_free()
@@ -800,7 +802,7 @@ class KeyCap extends PanelContainer:
 		else:
 			add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 			var r := PixelUi.icon_rect(art)
-			add_child(PixelUi.fit(r, Vector2(13, 13)))
+			add_child(PixelUi.fit(r, Vector2(11, 14) if art == "mouse" else Vector2(13, 13)))
 
 
 ## What every button does: the pointer picks it, it ticks when picked, and pressed it dips.

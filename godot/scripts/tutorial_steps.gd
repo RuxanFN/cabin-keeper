@@ -170,9 +170,9 @@ static func ice(T) -> Array:
 	return [
 		_row("ice", "w_coldsnap", func(): return "Break the ice %d/%d" % [PondIce.hits(), PondIce.HITS], func(): return ["To the pond!", "It cracked! Again!", "One more!", ""][mini(PondIce.hits(), 3)], func(): return "End of the dock" if T.outside() else "Behind the cabin", func(): return out.call(water), func(): return PondIce.open()),
 		_row("rod", "rod", "Take Ada's rod", "Now we fish!", "On the rack by the dock", func(): return out.call(Vector3(Pond.DOCK_X + 0.95, 1.5, Pond.DOCK0 + 0.35)), func(): return g.hasRod or CarTrunk.away("rod") or caught.call()),
-		_row("cast", "rod", "Cast your line", "Look at the water!", "End of the dock, E", func(): return out.call(water), func(): return f.call().on and f.call().phase != "cast" or caught.call()),
+		_row("cast", "rod", "Cast your line", "Look at the water!", "End of the dock, left click", func(): return out.call(water), func(): return f.call().on and f.call().phase != "cast" or caught.call()),
 		_row("hook", "fish", "Hook it when it dips", func(): return "NOW!" if f.call().phase == "bite" else "Shh. Wait for it", "Watch the bobber", func(): return null, func(): return f.call().phase == "reel" or caught.call()),
-		_row("reel", "fish", "Reel it in", "Follow the fish!", "Mouse left and right, hold E", func(): return null, func(): return caught.call()),
+		_row("reel", "fish", "Reel it in", "Follow the fish!", "Mouse left and right, hold left click", func(): return null, func(): return caught.call()),
 		_row("stew", "d_fishstew", "Cook fish stew", "Fish and a potato!", func(): return "Fish from the pail, a potato" if not T.outside() else "Back to the kitchen", func(): return PANTRY_AT if not T.outside() else DOOR_AT, func(): return stew.call() or fed.call()),
 		_row("feed", "bowl", "Feed Halvard", "He's so hungry!", func(): return "Bring him a bowl" if n.bowl or n.pot == "ready" else "Keep the fire going", func(): return DOOR_AT if T.outside() else (T.guest_at(T.halvard()) if n.bowl and T.halvard() else POT_AT), fed),
 		_row("pick", "chat", "Give the pick back", "Halvard wants his pick", "He's inside", func(): return T.guest_at(T.halvard()) if T.halvard() and not T.outside() else DOOR_AT, func(): return g.icePick == "back"),

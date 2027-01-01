@@ -65,8 +65,6 @@ func _season() -> void:
 		pad.draw_season(DT, S, Color("c9792e"), 0 if i < 45 else 1, 0.4 + t * 0.4, 3.0 + t, ["potato", "carrot", "onion"]))
 
 
-
-
 func _dough() -> void:   # rolling the ball out (frames 0-35), then cutting: a star, a tree, a mitten, a miss
 	var pad := CozyCookie.new()
 	var D := {"phase": "roll", "kinds": ["choc"], "sel": 0, "t": 0.0, "placed": [], "sd": 0.0, "sel_x": 0.0, "done": false,

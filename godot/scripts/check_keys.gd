@@ -65,8 +65,18 @@ func _base() -> String:
 	_raw(KEY_E, false)
 	if not on or off:
 		return "holding the changed key: use is down %s, with the old key %s" % [on, off]
-	if Keys.key_name(KEY_E) != "R" or Keys.say("Press E to sit") != "Press R to sit" or Keys.say("Hold E or click") != "Hold R or click":
+	if Keys.key_name(KEY_E) != "R" or Keys.say("Press E to sit") != "Press R to sit" or Keys.say("Hold E or click") != "Hold click" or Keys.say("Add it · click or E") != "Add it · click":
 		return "words still name the old key: " + Keys.say("Press E to sit")
+	for c in [["Hold E: dig", "LMB"], ["Hold E: chop", "LMB"], ["E: cast (worm, 3 left)", "LMB"], ["E: cut", "LMB"], ["E: break ice", "LMB"], ["E: pet Biscuit (hold to pick up)", "E"], ["E: sit down", "E"],
+			["E: talk to Hob", "E"], ["E: take axe", "E"], ["E: light", "E"], ["E: open", "E"], ["Hold W: start", "W"]]:
+		if Usable.cap(c[0]) != c[1]:
+			return "the prompt \"%s\" shows %s" % [c[0], Usable.cap(c[0])]
+	if Usable.cap("Hold E: repair", false) != "E":
+		return "a prompt in the driver's seat shows the left button"
+	var mouse := PixelUi.key("LMB")
+	add_child(mouse)
+	if not mouse.get_child(0) is TextureRect:
+		return "the left button's cap is no picture of the mouse"
 	var cap := PixelUi.key("E")
 	add_child(cap)
 	if (cap.get_child(0) as Label).text != "R":
@@ -131,6 +141,11 @@ func _base() -> String:
 		return "A does not hold and let go of the use action"
 	if cap.get_child(0) is Label:
 		return "the E cap does not turn into a controller button"
+	if not mouse.get_child(0) is Label or (mouse.get_child(0) as Label).text != Keys.button_name(Keys.RT) or Keys.PAD.foot[Keys.RT] != Keys.LMB:
+		return "the left button's cap does not turn into the trigger that clicks"
+	for s in [["Ring over fish · hold E or click", "Ring over fish · hold RT", true], ["Hold E or left click to fix it.", "Hold RT to fix it.", false], ["Bite! Left click!", "Bite! Press RT!", false]]:
+		if Keys.say(s[0], s[2]) != s[1]:
+			return "with a controller \"%s\" is said as \"%s\"" % [s[0], Keys.say(s[0], s[2])]
 	Sfx.play("axe_good")
 	if Keys.last_rumble != "axe_good":
 		return "a good chop is not felt"
@@ -147,6 +162,7 @@ func _base() -> String:
 	if Keys.pad or not cap.get_child(0) is Label:
 		return "a key pressed does not bring the keyboard's caps back"
 	cap.free()
+	mouse.free()
 	return ""
 
 

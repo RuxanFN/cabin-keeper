@@ -170,7 +170,7 @@ func start() -> void:
 		Sfx.play("fish_bait")
 	if not GameState.g.get("fishTold"):
 		GameState.g["fishTold"] = true
-		_note("When the bobber dips, press E.")
+		_note("When the bobber dips, left click.")
 
 
 ## `wind`: the line is reeled in, not lost or on a fish.
@@ -242,7 +242,7 @@ func press() -> void:
 		ft = 0.0
 		vx = 1.0
 		Sfx.play("fish_rod")
-		_note("Hooked! Follow it with the rod, hold E to reel.")
+		_note("Hooked! Follow it with the rod, hold left click to reel.")
 
 
 ## The fish has it: one less in the tin.
@@ -322,7 +322,7 @@ func _process(dt: float) -> void:
 				Sfx.play("fish_nibble")
 				t = 0.0
 				fish = pick_fish()
-				_note("Bite! Press E!")
+				_note("Bite! Left click!")
 				_use_bait()
 				pond.ring(at.x, at.z, 1.2)
 			elif randf() < dt * 0.15:

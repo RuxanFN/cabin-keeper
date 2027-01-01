@@ -89,6 +89,7 @@ func showing(key: String) -> bool:
 
 ## Biscuit says a few words in a bubble.
 func say(text: String) -> void:
+	text = Keys.say(text)
 	if text == "" or text == _say and _say_t < SAY:
 		return
 	_say = text

@@ -7,7 +7,7 @@ const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Sho
 	["paw", "Getting around", "{W A S D} walk · {Mouse} look · {E} or click: use"],
 	["it_broom", "Your hands", "{Q} or scroll: next item · {X} empty hands · {G} put down"],
 	["flame", "The fire", "{E} at the hearth adds wood. A warm cabin keeps everyone happy."],
-	["wood", "Firewood", "Log on the block, axe in hand. Hold {E}, let go on the gold."],
+	["wood", "Firewood", "Log on the block, axe in hand. Hold {LMB}, let go on the gold."],
 	["d_soup", "Cooking", "Pantry, block, pot, then stir. {J} has the recipes."],
 	["basket", "Groceries", "At Pruitt's in town: take a basket, fill it, pay Walt."],
 	["pantry", "The pantry", "Take the bag to the shelves. {B} orders crates to the cabin."],
@@ -20,9 +20,9 @@ const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Sho
 	["coin", "The shop", "{B} opens it, for upgrades and supplies.", ["shop"]],
 	["paint", "Decorating", "{B}, then Decorate. Try a colour before you buy it.", ["decor"]],
 	["plant", "Moving plants", "{E} picks one up, {G} sets it down.", ["decomove"]],
-	["shovel", "Snow", "Hold {E} with the shovel to clear the porch and the path.", ["snow"]],
+	["shovel", "Snow", "Hold {LMB} with the shovel to clear the porch and the path.", ["snow"]],
 	["lantern", "The lantern", "On the hook by the door. {G} sets it down, still lit.", ["lanterndown"]],
-	["w_coldsnap", "Frosty windows", "Take the cloth from the sill, hold {E} and wipe.", ["frost"]],
+	["w_coldsnap", "Frosty windows", "Take the cloth from the sill, hold {LMB} and wipe.", ["frost"]],
 	["fish", "Fishing", "Cast off the dock. Halvard pays the most for fish.", ["fishing", "fishpage"]],
 	["chat", "Quests", "{!} means a favour, {?} means they are waiting.", ["quest"]],
 	["honey", "Porch visitors", "Hold what the animal wants and press {E}.", ["porch"]],
@@ -31,7 +31,7 @@ const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Sho
 	["house", "Day and night", "The sign on the door opens the cabin. Until then it's your day."],
 	["lantern", "A power cut", "Freezing rain can take the lights. Quilts, and a high fire."],
 	["taxi", "Your car", "{E} get in · {V} view · {L} cabin lamp · {H} horn"],
-	["house", "The porta-potty", "By the front corner. Flies? {E} to scrub it.", ["potty"]],
+	["house", "The porta-potty", "By the front corner. Flies? {LMB} to scrub it.", ["potty"]],
 ]
 
 const ADA_NOTES = [
