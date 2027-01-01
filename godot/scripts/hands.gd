@@ -271,6 +271,7 @@ const CLAY := {
 	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
 	"stove": ["Kitchen_ladle", "Treat_cookieset", "Treat_breadset", "Treat_doughbowl", "Treat_pieset", "Treat_mill", "Treat_drip", "Treat_skillet", "Treat_fork", "Treat_eatfork"],
 	"held": ["Item_axe", "Item_shovel"], "journal": ["Item_journal"],
+	"snap": ["Prop_fencesnap"], "rowan": ["Drive_rowan1", "Drive_rowan2"],
 	"ice": ["Item_icepick", "Ice_shard1", "Ice_shard2", "Ice_shard3"],
 }
 

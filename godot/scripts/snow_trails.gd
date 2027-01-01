@@ -156,6 +156,9 @@ func _exit_tree() -> void:
 	if _task != -1:
 		Job.finish(_task)
 		_task = -1
+	if _carver != -1:
+		Job.finish(_carver)
+		_carver = -1
 	if inst == self:
 		inst = null
 		RenderingServer.global_shader_parameter_set("snow_ring", Vector4.ZERO)
@@ -615,6 +618,10 @@ func _globals(centre: Vector2, live: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if _carver != -1 and Job.done(_carver):
+		_carve_done()
+	if _carver == -1 and not _to_carve.is_empty():
+		_carve_next()
 	if not _dig.is_empty():
 		_dig_some()
 	# trails fill in as fast as it snows: slowly on a clear night, many times faster in a storm (Snowfall.amt is about .4 on an ordinary night)
@@ -863,45 +870,123 @@ static func is_deep(collider_name: String) -> bool:
 	return false
 
 
+## How deep the keeper wades at world `p`, standing on the collider called `collider_name`: 1 up to WADE, 0 boot prints. All the
+## drifts, and the snow nobody plowed along the driveway (DriveLane.undriven).
+func wade(collider_name: String, p: Vector3) -> float:
+	if is_deep(collider_name):
+		return 1.0
+	if inn == null or not (collider_name.begins_with("Yard_terrain") or collider_name.begins_with("Yard_berm")):
+		return 0.0
+	var q := inn.to_local(p)
+	return DriveLane.undriven(q.x, q.z)
+
+
 ## Two octaves of crumble at world c: the walls and rims break up into clods, not a ruler line.
 static func _crumb(c: Vector2) -> float:
 	return (Drifts.g_noise(c.x * 4.0, c.y * 4.0) - 0.5) * 0.3 + (Drifts.g_noise(c.x * 14.0 + 7.0, c.y * 14.0 - 3.0) - 0.5) * 0.16
 
 
-## Super deep snow: the shins dragging from a to b (world x, z), a channel WADE_DRAG deep with a crumbly wall and clods
-## shoved up either side. Its own fill clock like any trail, so it drifts shut overnight.
+## Super deep snow: the shins dragging from a to b (world x, z), a channel `depth` deep with a crumbly wall and clods
+## shoved up either side. Its own fill clock like any trail, so it drifts shut overnight. Going on from the last one, only what
+## that had not reached yet is worked out (four fifths of it was done again every step).
 func plough(a: Vector2, b: Vector2, depth := WADE_DRAG) -> void:
+	var on := not _ploughed.is_empty() and Time.get_ticks_msec() - int(_ploughed[3]) < 1000 and absf(depth - float(_ploughed[2])) < 0.03 \
+		and Geometry2D.get_closest_point_to_segment(a, _ploughed[0], _ploughed[1]).distance_to(a) < 0.05
+	_carve(_channel.bind(a, b, depth, _ploughed[0] if on else Vector2.INF, _ploughed[1] if on else Vector2.INF))
+	_ploughed = [a, b, depth, Time.get_ticks_msec()]
+
+
+## [grid x, grid z, depth], texel by texel: read by nobody else while a worker fills it in.
+static func _channel(a: Vector2, b: Vector2, depth: float, pa: Vector2, pb: Vector2) -> Array:
+	var xs := PackedInt32Array()
+	var zs := PackedInt32Array()
+	var ds := PackedFloat32Array()
 	var tpm := RES / TILE
 	var ab := b - a
 	var l2 := maxf(ab.length_squared(), 1e-8)
-	var reach := (WADE_HALF + WADE_WALL + WADE_RIM_W) * 1.15
+	var pab := pb - pa if pa.is_finite() else Vector2.ZERO
+	var pl2 := maxf(pab.length_squared(), 1e-8)
+	var full := WADE_HALF + WADE_WALL + WADE_RIM_W
+	var reach := full * 1.15
 	var lo := a.min(b) - Vector2(reach, reach)
 	var hi := a.max(b) + Vector2(reach, reach)
 	for gz in range(floori(lo.y * tpm), floori(hi.y * tpm) + 1):
 		var cz := (gz + 0.5) / tpm
 		for gx in range(floori(lo.x * tpm), floori(hi.x * tpm) + 1):
 			var c := Vector2((gx + 0.5) / tpm, cz)
-			var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
-			var l := c.distance_to(a + ab * t) / (1.0 + _crumb(c))
-			if l >= WADE_HALF + WADE_WALL + WADE_RIM_W:
+			var l := c.distance_to(a + ab * clampf((c - a).dot(ab) / l2, 0.0, 1.0))
+			if l >= reach or pa.is_finite() and c.distance_to(pa + pab * clampf((c - pa).dot(pab) / pl2, 0.0, 1.0)) <= l + 0.001:
+				continue
+			l /= 1.0 + _crumb(c)
+			if l >= full:
 				continue
 			var nd := 0.0
 			if l < WADE_HALF + WADE_WALL:
 				nd = -depth * (1.0 - smoothstep(WADE_HALF * 0.6, WADE_HALF + WADE_WALL, l))
 			if l > WADE_HALF + WADE_WALL * 0.5:
 				var clod := 0.55 + 0.9 * Drifts.g_noise(c.x * 9.0 - 5.0, c.y * 9.0 + 2.0)
-				nd += WADE_RIM * clod * sin(PI * clampf((l - WADE_HALF - WADE_WALL * 0.5) / (WADE_RIM_W + WADE_WALL * 0.5), 0.0, 1.0))
-			if nd != 0.0:
-				_write(gx, gz, nd)
+				nd += WADE_RIM * minf(depth / WADE_DRAG, 1.0) * clod * sin(PI * clampf((l - WADE_HALF - WADE_WALL * 0.5) / (WADE_RIM_W + WADE_WALL * 0.5), 0.0, 1.0))
+			if absf(nd) > 0.001:
+				xs.append(gx)
+				zs.append(gz)
+				ds.append(nd)
+	return [xs, zs, ds]
 
 
-var _dig: Array[Callable] = []   ## rows of post-holes still to be pressed in, and the boots on their floors
-const DIG_US := 500              ## a frame
+var _ploughed: Array = []        ## [from, to, depth, when] of the last channel
+var _to_carve: Array = []        ## channels and post-holes for the worker: [what works it out, what to do once it is pressed in]
+var _carving: Array = []         ## those it has now
+var _carved: Array = []          ## and what it found for each
+var _carver := -1
+var _dig: Array[Callable] = []   ## a few texels each, still to be pressed in, and the boots on the post-holes' floors
+const DIG_US := 400              ## a frame
+const DIG_N := 48                ## texels at a time
+
+
+## The noise in a channel's walls is 10 ms of work a step, a quarter of the frames walking in deep snow: a worker does it, and the
+## frame only presses the depths in. Headless the checks read the snow right after, so there it is all done at once.
+func _carve(shape: Callable, after := Callable()) -> void:
+	_to_carve.append([shape, after])
+	if DisplayServer.get_name() == "headless":
+		_carve_next()
+		_carve_done()
+		for c in _dig:
+			c.call()
+		_dig.clear()
+
+
+func _carve_next() -> void:
+	_carving = _to_carve
+	_to_carve = []
+	_carved = []
+	_carver = Job.start(_carve_run)
+
+
+func _carve_run() -> void:
+	for c in _carving:
+		_carved.append(c[0].call())
+
+
+func _carve_done() -> void:
+	Job.finish(_carver)
+	_carver = -1
+	for k in _carving.size():
+		for i in range(0, _carved[k][0].size(), DIG_N):
+			_dig.append(_press.bind(_carved[k], i))
+		if _carving[k][1].is_valid():
+			_dig.append(_carving[k][1])
+	_carving = []
+
+
+func _press(t: Array, from: int) -> void:
+	for i in range(from, mini(from + DIG_N, t[0].size())):
+		_write(t[0][i], t[1][i], t[2][i])
+
 
 func _dig_some() -> void:
 	var t0 := Time.get_ticks_usec()
 	var i := 0
-	while i < _dig.size() and (Time.get_ticks_usec() - t0 < DIG_US or _dig.size() - i > 400):   # never far behind
+	while i < _dig.size() and (Time.get_ticks_usec() - t0 < DIG_US or _dig.size() - i > 120):   # never far behind
 		_dig[i].call()
 		i += 1
 	_dig = _dig.slice(i)
@@ -911,13 +996,20 @@ func _dig_some() -> void:
 ## steep crumbly walls, the boot's sole and lugs pressed into its floor, and clods heaped round the mouth, most where the shin
 ## pushed forward.
 func posthole(x: float, z: float, yaw: float, side := 1.0, depth := WADE, kind := "keeper", sc := Vector2.ONE) -> void:
+	_carve(_shaft.bind(x, z, yaw, depth, sc), stamp.bind(kind, NpcPrints.PADS[kind], x, z, yaw, side, sc, depth))   # then the boot on the floor of the hole
+
+
+static func _shaft(x: float, z: float, yaw: float, depth: float, sc: Vector2) -> Array:
+	var xs := PackedInt32Array()
+	var zs := PackedInt32Array()
+	var ds := PackedFloat32Array()
 	var tpm := RES / TILE
 	var c := cos(yaw)
 	var s := sin(yaw)
 	var a := 0.15 * sc.x   # across
 	var b := 0.24 * sc.y   # along
 	var reach := (b + 0.2) * 1.2
-	var row := func(gz: int) -> void:
+	for gz in range(floori((z - reach) * tpm), floori((z + reach) * tpm) + 1):
 		var dz := (gz + 0.5) / tpm - z
 		for gx in range(floori((x - reach) * tpm), floori((x + reach) * tpm) + 1):
 			var dx := (gx + 0.5) / tpm - x
@@ -931,18 +1023,12 @@ func posthole(x: float, z: float, yaw: float, side := 1.0, depth := WADE, kind :
 			elif q < 2.0:
 				var fwd := 1.0 + 0.8 * clampf(-v / maxf(q, 0.01), 0.0, 1.0)   # the shin shoves the snow ahead of it
 				var clod := 0.5 + Drifts.g_noise(w.x * 10.0 + 1.0, w.y * 10.0 - 4.0)
-				nd = 0.06 * fwd * clod * sin(PI * (q - 1.0))
+				nd = 0.2 * minf(depth, WADE) * fwd * clod * sin(PI * (q - 1.0))
 			if nd != 0.0:
-				_write(gx, gz, nd)
-	var boot := func() -> void: stamp(kind, NpcPrints.PADS[kind], x, z, yaw, side, sc, depth)   # the boot on the floor of the hole
-	var rows := range(floori((z - reach) * tpm), floori((z + reach) * tpm) + 1)
-	if DisplayServer.get_name() == "headless":
-		rows.map(row)
-		boot.call()
-		return
-	for gz in rows:   # a whole hole at once is 10 ms, a jolt at every step: a few rows a frame, done before the boot is up again
-		_dig.append(row.bind(gz))
-	_dig.append(boot)
+				xs.append(gx)
+				zs.append(gz)
+				ds.append(nd)
+	return [xs, zs, ds]
 
 
 ## The trail depth at world (x, z), nearest texel.
@@ -953,6 +1039,7 @@ func depth_at(x: float, z: float) -> float:
 
 ## Shovelled: the trails in world x0..x1, z0..z1 are gone.
 func clear_rect(x0: float, x1: float, z0: float, z1: float) -> void:
+	_ploughed = []
 	var tpm := RES / TILE
 	for gz in range(floori(z0 * tpm), floori(z1 * tpm) + 1):
 		for gx in range(floori(x0 * tpm), floori(x1 * tpm) + 1):
