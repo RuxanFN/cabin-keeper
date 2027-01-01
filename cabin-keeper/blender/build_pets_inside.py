@@ -1,5 +1,5 @@
 """
-Inside Tall Pines Pets in clay: a wall of lit fish tanks, puppies and rabbits in straw pens, kittens on a climbing tree, birds, hamsters, shelves of
+Inside Tall Pines Pets in clay (the animals that move are godot/scripts/pet_shop.gd's): a wall of lit fish tanks, puppies and rabbits in straw pens, kittens on a climbing tree, birds, hamsters, shelves of
 food, and the till. Measurements: east_shops.py.
     blender -b --factory-startup --python blender/build_pets_inside.py -- [--out dir] [--preview prefix --only a,b --views in]
 """
@@ -31,9 +31,6 @@ for k, (x, z) in enumerate(TK):
             with c.at((.18, .10, .145), ax=-55): c.rod((-.09, -.045, 0), (.09, -.045, 0), .048, w)
         elif k % 4 == 2: c.lathe([(0, .06), (.09, .06), (.10, .16), (.06, .24), (0, .24)], 0xB86A48, (.25, .06, 0), .01); c.ball((.25, -.04, .15), (.035, .02, .035), 0x3A2420)
         else: c.ball((-.22, .05, .10), (.12, .08, .10), stony(STONES[0], STONES[1]), .02)
-        for i in range(4):
-            x, y, zz, g, s = rng.uniform(-.38, .38), rng.uniform(-.14, .02), .16 + .085 * i + rng.uniform(-.02, .02), rng.choice((-1, 1)), rng.uniform(.8, 1.25); q = FC[(k + i // 2) % 8]
-            c.ball((x, y, zz), (.050 * s, .018 * s, .030 * s), q, .004); c.slab([(0, 0), (.045 * s * g, .032 * s), (.045 * s * g, -.032 * s)][:: int(g)], .008, q, (x + g * .042 * s, y, zz), .003); c.ball((x - g * .028 * s, y - .015 * s, zz + .008), .0055, BLACK, .001)
 glows('PetsTank', 0x5AB8E8, 1.1, 1.2, 60, *[(x, TY, FL + z, 0) for x, z in TK])(lambda c: c.box((0, TD / 2 - .012, .07), (TW - .03, .012, TH - .06), 0, .003))
 # ---------------------------------------------------------------- the pens
 PENS = ((-.55, 4.0), (2.05, 4.0)); PW, PD = 1.9, 1.5
@@ -46,9 +43,6 @@ def _(c):
     for z in (.12, .44): [c.box((0, g * (PD / 2 - .025), z), (PW, .03, .06), q, .008) for g in (-1, 1)]; [c.box((g * (PW / 2 - .025), 0, z), (.03, PD, .06), q, .008) for g in (-1, 1)]
     c.cup((.62, .42, .05), .12, .07, 0x4E8FB8, .014, .13, fill=0x9A6A3A)
 for k, (t, q) in enumerate((('PUPPIES', ORANGE), ('BUNNIES', 0x8E5AA8))): piece('pensign%d' % k, 1.2, 700, (PENS[k][0], PENS[k][1] - PD / 2 - .03, FL + .36, 0))(lambda c, t=t, q=q: label(c, .74, .20, q, [(t, 0, 0, .105, CREAM)], CREAM, .03))
-PUP = ((-.45, -.18, 15, 0xD9A05A, 0xA8703A, None), (.10, .22, -40, 0x6E4A32, 0x4E3222, None), (.48, -.25, 30, 0xF4EFE4, None, 0x3A322E))
-for k, (x, y, a, f, g, sp) in enumerate(PUP): piece('pup%d' % k, .9, 2400, (PENS[0][0] + x, PENS[0][1] + y, FL + .05, a))(lambda c, f=f, g=g, sp=sp, k=k: creature(c, f, g, ears='flop', s=.88, spots=sp, collar=(RED, 0x4E8FB8, 0x4E9A6A)[k], muzzle=.05))
-for k, (x, y, a, f) in enumerate(((-.42, .10, 25, 0xF4EEE4), (.08, -.28, -15, 0xA8876A), (.45, .20, 50, 0x8A8E96))): piece('bun%d' % k, .8, 2000, (PENS[1][0] + x, PENS[1][1] + y, FL + .05, a, .82))(lambda c, f=f: creature(c, f, None, ears='long', s=.72, collar=None, tail=False, muzzle=.028))
 # ---------------------------------------------------------------- the kittens' tree by the window
 TX, TYY = 1.55, 1.25
 @piece('cattree', 2, 3200, (TX, TYY, FL, 0))
@@ -56,7 +50,6 @@ def _(c):
     car = lumpy(0xC9B490, 0x9A8560, .4, 45); rp = lambda x, y, z: mix(paint(len(x), 0xD9BE8C), 0xA88A54, .6 * ss(np.sin(z * 210), -.1, .8)); c.box((0, 0, 0), (1.05, .62, .08), car, .03)
     for x, h in ((-.34, 1.15), (.32, .62)): c.rod((x, 0, .05), (x, 0, h), .060, rp)
     c.box((-.34, 0, 1.14), (.50, .46, .08), car, .035); c.box((.32, 0, .60), (.50, .46, .08), car, .035); c.box((-.30, .02, .08), (.42, .44, .36), car, .04); c.ball((-.30, -.20, .24), (.12, .03, .12), 0x2E2822, .004); c.rod((.50, -.18, .60), (.50, -.18, .36), .005, CREAM); c.ball((.50, -.18, .33), .035, RED)
-for k, (x, z, a, f, sp) in enumerate(((-.34, 1.22, 12, 0xE59A4A, 0xB86A24), (.32, .68, -25, 0x5A5660, None), (.05, .08, 20, 0xF4EEE4, 0xC98A4A))): piece('kit%d' % k, .8, 2000, (TX + x, TYY - .02, FL + z, a))(lambda c, f=f, sp=sp, k=k: creature(c, f, None, ears='point', s=.68, spots=sp, collar=(0x4E8FB8, RED, 0x8E5AA8)[k], muzzle=.026))
 # ---------------------------------------------------------------- birds and hamsters on the back wall's right
 BX = [1.05, 1.95]
 @piece('stand', 5, 2600, (3.0, Y1 - .34, FL, 0))
@@ -64,10 +57,6 @@ def _(c): counter(c, 4.9, .60, .82, 0xF1EDE2, 0xD8D0BE, wood(OAK, OAK2), 7)
 @piece('birdcage', 1.3, 2600, *[(x, Y1 - .34, FL + .84, 0) for x in BX])
 def _(c):
     c.cyl((0, 0, 0), .27, .06, BRASS, .015); [c.line([(.255 * math.cos(a), .255 * math.sin(a), .05), (.255 * math.cos(a), .255 * math.sin(a), .55), (.16 * math.cos(a), .16 * math.sin(a), .74), (0, 0, .82)], .0075, BRASS, n=4) for a in np.arange(16) * tau / 16]; c.torus((0, 0, .55), .255, .011, BRASS); c.torus((0, 0, .87), .045, .010, BRASS, axis=1); c.rod((-.24, 0, .26), (.24, 0, .26), .012, wood(OAK, OAK2))
-@piece('bird', .7, 900, *[(x + dx, Y1 - .34, FL + 1.11, a) for x in BX[:1] for dx, a in ((-.08, 20), (.09, -30))])
-def _(c): c.ball((0, 0, .055), (.042, .055, .058), 0x5AB06A, .008); c.ball((0, -.018, .125), .037, 0xF2D25A, .008); c.ball((0, -.056, .118), (.010, .016, .012), 0xE8813A); [c.ball((g * .024, -.040, .134), .006, BLACK, .001) for g in (-1, 1)]; c.rod((0, .04, .04), (0, .10, -.05), .015, 0x3F7FB8, .008); [c.ball((g * .038, .012, .06), (.012, .040, .036), 0x3F8E54) for g in (-1, 1)]
-@piece('bird2', .7, 900, (BX[1], Y1 - .34, FL + 1.11, 15))
-def _(c): c.ball((0, 0, .065), (.050, .062, .070), 0xF4F0E6, .008); c.ball((0, -.018, .150), .044, 0xF4F0E6, .008); [c.rod((0, .0 + k * .012, .18), (0, .02 + k * .025, .24 - k * .01), .010, 0xF2C53A, .005) for k in range(3)]; c.ball((0, -.060, .142), (.012, .018, .016), 0x4A4440); [c.ball((g * .028, -.046, .162), .006, BLACK, .001) for g in (-1, 1)]; [c.ball((g * .040, -.030, .142), (.010, .012, .012), 0xF0955A) for g in (-1, 1)]; c.rod((0, .05, .04), (0, .11, -.06), .017, 0xE4DED0, .010)
 @piece('hamster', 1.4, 3000, (3.15, Y1 - .34, FL + .84, 0), (4.35, Y1 - .34, FL + .84, 0))
 def _(c):
     c.box((0, 0, 0), (1.0, .46, .12), 0x4E8FB8, .03); c.box((0, 0, .10), (.94, .40, .03), lumpy(STRAW, 0xB98E3E, .6, 60), .01); [c.rod((x, y, .1), (x, y, .56), .0065, CHROME) for x in np.linspace(-.48, .48, 17) for y in (-.21, .21)]; [c.rod((g * .48, y, .1), (g * .48, y, .56), .0065, CHROME) for g in (-1, 1) for y in np.linspace(-.14, .14, 5)]; [c.rod((-.48, y, .56), (.48, y, .56), .010, CHROME) for y in (-.21, 0, .21)]
@@ -157,8 +146,6 @@ def _(c):
     e = lambda x, y: np.hypot(x / .62, y / .34); c.P(lambda x, y, z: smax(smax((e(x, y) - .74 - .26 * np.clip((z - .14) / .42, 0, 1) ** .6) * .34, np.maximum(.14 - z, z - .58), .02), -np.maximum((e(x, y) - .90) * .34, .42 - z), .01), lambda x, y, z: np.where(((e(x, y) > .80 + .0 * z) & (z < .53))[:, None], rgb(0x4E8FB8), rgb(0xF4F0E6)), (-.66, .66, -.38, .38, .12, .60), .006)
     c.P(lambda x, y, z: np.abs(e(x, y) - .99) * .30 + np.abs(z - .575) * .7 - .030, 0xF4F0E6, (-.70, .70, -.42, .42, .52, .63), .01); [c.line([(x, y, .20), (x * 1.18, y * 1.25, .10), (x * 1.22, y * 1.3, .025)], .032, BRASS, .042) for x in (-.36, .36) for y in (-.19, .19)]
     rng = np.random.default_rng(12); [c.ball((.52 * r * math.cos(a), .27 * r * math.sin(a), .53 + .03 * (1 - r)), rng.uniform(.060, .095), 0xFAFCFF, .02) for r in (.35, .8) for a in np.linspace(0, tau, 11 if r > .5 else 6, endpoint=False) + r]
-    f = wood(0xD9A05A, 0xA8703A, 14, .5); c.ball((-.12, 0, .66), (.15, .14, .15), f, .02); [c.ball(p, q, 0xFAFCFF, .01) for p, q in (((-.13, -.02, 1.005), .060), ((-.09, .01, 1.055), .042), ((-.12, 0, 1.095), .026), ((-.24, -.05, .70), .055), ((.0, -.08, .68), .060))]; c.ball((-.12, -.03, .88), (.115, .108, .105), f, .02); c.ball((-.12, -.150, .850), (.055, .060, .042), CREAM, .012); c.ball((-.12, -.208, .868), (.020, .015, .015), BLACK, .002)
-    for g in (-1, 1): c.ball((-.12 + g * .046, -.128, .902), (.0155, .010, .020), BLACK, .001); c.ball((-.12 + g * .046 + .005, -.138, .909), .0050, 0xFFFFFF, .001); c.ball((-.12 + g * .115, -.010, .865), (.030, .050, .082), 0xA8703A, .01)
     c.ball((.30, -.08, .66), (.070, .052, .045), 0xF2C53A, .006); c.ball((.255, -.08, .725), .036, 0xF2C53A, .006); c.ball((.215, -.08, .722), (.018, .014, .008), 0xE8813A); [c.ball((.238, -.08 + g * .024, .735), .0055, BLACK, .001) for g in (-1, 1)]; c.ball((.365, -.08, .685), (.022, .018, .020), 0xF2C53A, .01)
     c.rod((.56, .06, .60), (.56, .06, .80), .020, BRASS); c.line([(.56, .06, .80), (.53, .06, .86), (.46, .06, .85), (.44, .06, .79)], .020, BRASS); [c.rod((.56, .06 + g * .02, .72), (.56, .06 + g * .085, .74), .012, BRASS) for g in (-1, 1)]
 piece('bathsign', 1.0, 1300, (2.05 - .07, 6.35 - .39, FL + .36, -12))(lambda c: label(c, .52, .15, CREAM, [('BATH DAY', 0, 0, .064, 0x35688A)], None, .02))
@@ -168,8 +155,6 @@ def _(c): w = wood(OAK, OAK2); c.cyl((0, 0, .38), .19, .035, w, .01); [c.rod((.1
 @piece('perch', 1.6, 4600, (-5.20, 3.00, FL, 62), vox=.0022)
 def _(c):
     w = wood(OAK, OAK2); c.lathe([(0, 0), (.22, 0), (.21, .035), (.04, .06), (0, .06)], w, r=.01); c.rod((0, 0, .04), (0, 0, 1.22), .024, w); c.rod((-.24, 0, 1.22), (.24, 0, 1.22), .020, w); [c.cup((g * .22, 0, 1.235), .042, .045, STEEL, .005, .036, fill=(0x4E8FB8, 0xC98A4A)[g > 0]) for g in (-1, 1)]
-    q = wood(0xD0382E, 0x8E221A, 34, .5); c.ball((0, .010, 1.37), (.070, .075, .115), q, .02); c.ball((0, -.020, 1.500), (.062, .064, .060), q, .02); [c.ball((g * .036, -.055, 1.505), (.026, .020, .030), CREAM, .006) for g in (-1, 1)]; [c.ball((g * .040, -.074, 1.512), (.0085, .006, .011), BLACK, .001) for g in (-1, 1)]; [c.ball((g * .040 + .003, -.080, 1.517), .003, 0xFFFFFF, .0005) for g in (-1, 1)]
-    c.line([(0, -.070, 1.508), (0, -.112, 1.500), (0, -.118, 1.468)], .021, 0x3A3434, .006, .004); [(c.ball((g * .066, .025, 1.375), (.020, .055, .090), YEL, .01), c.ball((g * .070, .045, 1.325), (.016, .042, .070), 0x2F6FB0, .01)) for g in (-1, 1)]; c.line([(0, .055, 1.30), (0, .085, 1.15), (0, .095, .98)], .034, q, .012, .01); c.line([(.018, .062, 1.28), (.022, .092, 1.12), (.022, .10, 1.00)], .016, 0x2F6FB0, .008); [c.ball((g * .028, -.012, 1.245), (.018, .026, .012), 0x5A5250) for g in (-1, 1)]
 piece('perchsign', .9, 1500, (-5.20 + .20 * math.cos(math.radians(-28)), 3.00 + .20 * math.sin(math.radians(-28)), FL + .72, 62))(lambda c: (c.rod((0, .19, .05), (0, .0, .05), .008, IRON), label(c, .46, .26, CREAM, [('DO NOT TEACH', 0, .050, .041, BLACK), ('HIM WORDS', 0, -.040, .052, RED)], None, .02)))
 def glass(): return [boxes('tanks', [(x, TY - TD / 2 + .004, FL + z + .06, TW - .03, .006, TH - .03) for x, z in TK])]
 def solids():

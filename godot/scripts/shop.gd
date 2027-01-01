@@ -127,6 +127,8 @@ func _ready() -> void:
 	if kind == "grocery":
 		cart = ShopBasket.new()
 		add_child(cart)
+	if kind == "pets":
+		add_child(PetShop.new(self))
 	if sign:
 		sign.set_meta("moves", true)   # it turns over at closing time (StaticBatch)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
