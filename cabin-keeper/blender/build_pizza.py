@@ -60,7 +60,7 @@ def _(c):
 hang(SHOP, 'pizza')   # the painted board: clay_signs.py
 @piece('open', 1.2, 900, (-1.925, .085, 1.35, 0))
 def _(c): c.P(lambda x, y, z: soft([np.maximum(np.hypot(x / .34, z / .17) - 1, -1) * .17, np.abs(y) - .015], .01), GRN, (-.36, .36, -.03, .03, -.19, .19), .004); [c.rod((g * .2, 0, .12), (g * .1, .02, 1.2), .005, IRON) for g in (-1, 1)]
-glows('PizzaOpen', 0xFFE7A0, 1.9, 1.2, 420, (-1.925, .085, 1.35, 0))(lambda c: c.text("OPEN", (0, -.032, 0), .15, 0, .010))
+glows('PizzaOpen', 0xFFE7A0, 1.9, 1.2, 420, (-1.925, .085, 1.35, 0))(lambda c: c.text("OPEN", (0, -.032, 0), .15, 0, .010, wall=-.0235))
 EV = [(g * (X2 + .45) * (1 - t), -.54, RF - .45 * tp + (X2 + .45) * tp * t - .16) for g in (-1, 1) for t in np.linspace(.02, .98, 17)]
 @piece('wire', 9.6, 1800, (0, 0, 0, 0), vox=.0016)
 def _(c): [c.rod(p, q, .014, IRON) for A_ in (EV[:17], EV[17:]) for p, q in zip([(x, y, z + .05) for x, y, z in A_], [(x, y, z + .05) for x, y, z in A_[1:]])]

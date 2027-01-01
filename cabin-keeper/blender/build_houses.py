@@ -212,7 +212,7 @@ def own_house12(c):   # Hazel the knitter and June from the coffee house: a bask
     for i, (x, y, z, r, q) in enumerate(((-.36, -.05, .27, .10, 0xC2453A), (-.17, -.07, .27, .10, 0x4F7FA8), (-.26, .10, .28, .10, 0xE0A83E), (-.26, 0, .37, .095, 0x6E9A62))):
         c.ball((x, y, z), r, lambda X, Y, Z, q=q, i=i: mix(paint(len(X), q), 0xF2EAD8, .35 * ss(np.sin((X * (1 + i % 2) + Y * 1.4 - Z) * 150), .2, .9)))
     [c.rod((-.24 + g * .02, 0, .40), (-.24 + g * .20, -.05, .64), .010, 0xD8B47A) for g in (-1, 1)]
-    c.ball((.36, .02, .15), (.19, .17, .18), 0xB8935E, .03); c.torus((.36, .02, .29), .13, .035, 0xA57F4C); c.text('JUNE', (.36, -.155, .15), .07, 0x5A3822, .012)
+    c.ball((.36, .02, .15), (.19, .17, .18), 0xB8935E, .03); c.torus((.36, .02, .29), .13, .035, 0xA57F4C); c.text('JUNE', (.36, -.155, .15), .07, 0x5A3822, .03)
     for z, r in ((.38, .19), (.50, .15), (.61, .10), (.69, .055)): c.lathe([(0, -.06), (r, -.06), (r * .5, .06), (0, .12)], GREEN, (.36, .02, z), .012); c.ball((.36, .02, z + .055), (r * .62, r * .62, .03), snowy, .02)
 def own_house14(c):   # Mara, the retired teacher, and Dot: a little library on a post for whoever walks by
     c.rod((0, 0, -.1), (0, 0, .82), .05, oak); c.box((0, 0, .80), (.50, .36, .04), oak, .012); g_ = wood(0x5E8A7A, 0x456A5C)

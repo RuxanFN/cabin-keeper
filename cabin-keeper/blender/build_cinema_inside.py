@@ -74,7 +74,7 @@ MENU = [('POPCORN', '4'), ('COLA', '2'), ('CHOC BAR', '2'), ('GUMDROPS', '1')]
 @piece('menu', 3.0, 5200, (IX - .035, CY, FL + 2.78, -90))
 def _(c):
     c.box((0, -.02, -.62), (2.70, .10, 1.24), gold, .04); c.box((0, -.06, .30), (2.54, .05, .26), wine, .02); c.text('SNACKS', (0, -.092, .43), .16, CREAM, .010)
-    for k, (t, p) in enumerate(MENU): z = .12 - k * .19; c.text(t, (-.42, -.105, z), .095, BLACK, .009); c.text(p, (.98, -.105, z), .10, RED, .009)
+    for k, (t, p) in enumerate(MENU): z = .12 - k * .19; c.text(t, (-.42, -.105, z), .095, BLACK, .009, wall=-.100); c.text(p, (.98, -.105, z), .10, RED, .009, wall=-.100)
 glows('CinemaBoard', 0xFFF0CC, .7, 3, 60, (IX - .035, CY, FL + 2.78, -90))(lambda c: c.box((0, -.075, -.56), (2.48, .05, .80), 0, .008))
 MB = ring_of(2.60, 1.14, .20)
 glows('CinemaBulb0', 0xFFD27A, 3.0, 1.1, 44, *[(IX - .115, CY - u, FL + 2.78 + v, 90, .55) for u, v in MB])(bulb)
@@ -86,13 +86,13 @@ def _(c):
     c.box((-.42, 1.48, 0), (.70, .07, 1.10), wine, .02); c.box((-.42, 1.48, 1.08), (.72, .11, .05), gold, .02); c.box((0, 1.48, 2.18), (1.66, .12, .30), wine, .03)
     c.box((0, .44, .88), (1.48, .38, .05), wood(OAK, OAK2), .02)
 @piece('boothsign', 1.8, 900, (-.20, 1.545, FL + 2.33, 180))
-def _(c): c.text('TICKETS', (0, 0, 0), .16, CREAM, .012)
+def _(c): c.text('TICKETS', (0, 0, 0), .16, CREAM, .012, wall=.005)
 @piece('till', 1.1, 3600, (-.52, .46, FL + .93, 180), vox=.0022)
 def _(c):   # the ticket machine, older than the building
     b, d = wood(0xD9A441, 0x8E6420, 16, .5), wood(OAK, OAK2); c.box((0, 0, 0), (.42, .32, .05), d, .015); c.box((0, 0, .05), (.36, .27, .16), b, .03); c.P(lambda x, y, z: smax(np.hypot(y / .135, (z - .21) / .16) * .14 - .14, np.abs(x) - .165, .02), b, (-.17, .17, -.14, .14, .18, .38), .01)
     for i in range(4):
         for j in range(3): c.cyl((-.105 + i * .07, -.145 + j * .012, .085 + j * .050), .018, .016, (CREAM, RED, CREAM)[j], .004)
-    c.box((0, -.085, .275), (.24, .05, .06), CREAM, .008); c.text('ADMIT 1', (0, -.114, .305), .038, BLACK, .004); [c.line([(g * .10 - .04, -.13, .23), (g * .10, -.138, .255), (g * .10 + .04, -.13, .23)], .006, GOLD2) for g in (-1, 1)]
+    c.box((0, -.085, .275), (.24, .05, .06), CREAM, .008); c.text('ADMIT 1', (0, -.114, .318), .024, BLACK, .004); [c.line([(g * .10 - .04, -.13, .23), (g * .10, -.138, .255), (g * .10 + .04, -.13, .23)], .006, GOLD2) for g in (-1, 1)]
     c.rod((.17, 0, .16), (.23, 0, .16), .014, BRASS); c.rod((.225, 0, .16), (.225, -.07, .26), .010, BRASS); c.ball((.235, -.07, .265), .022, 0x3A2420); c.box((-.02, -.20, .052), (.10, .10, .006), 0xE58A5A, .002)
 @piece('knitting', .9, 2600, (.30, 1.02, FL, 20), vox=.0021)
 def _(c):   # what the ticket lady does between films
@@ -182,7 +182,7 @@ def _(c):   # somebody was in a hurry to get in
     k = stripes(0xE9B53E, CREAM, .05, 1); c.box((.34, -.02, -.005), (.15, .40, .028), k, .012); c.box((.34, -.243, -.24), (.15, .026, .26), stripes(0xE9B53E, CREAM, .05, 2), .012); [c.rod((.28 + j * .03, -.243, -.23), (.28 + j * .03, -.245, -.28), .007, CREAM) for j in range(5)]
 @piece('award', .7, 3000, (IX - .28, 3.63, FL + .925, -90), vox=.0021)
 def _(c):   # a gold moose, for the popcorn
-    g = wood(0xE0B04A, 0xA8782A, 26, .4); c.box((0, 0, 0), (.24, .18, .09), OAK2, .01); c.box((0, -.090, .022), (.20, .010, .046), CREAM, .003); c.text('BEST POPCORN', (0, -.096, .046), .022, BLACK, .003); c.ball((.0, 0, .235), (.095, .050, .058), g, .02); [c.rod((x, y, .09), (x * .9, y * .8, .22), .013, g, .018, .01) for x in (-.060, .060) for y in (-.028, .028)]; c.line([(-.065, 0, .265), (-.105, 0, .315), (-.125, 0, .325)], .032, g, .026, .02); c.ball((-.155, 0, .310), (.040, .022, .022), g, .012)
+    g = wood(0xE0B04A, 0xA8782A, 26, .4); c.box((0, 0, 0), (.24, .18, .09), OAK2, .01); c.box((0, -.090, .022), (.20, .010, .046), CREAM, .003); c.text('BEST POPCORN', (0, -.096, .046), .0165, BLACK, .003); c.ball((.0, 0, .235), (.095, .050, .058), g, .02); [c.rod((x, y, .09), (x * .9, y * .8, .22), .013, g, .018, .01) for x in (-.060, .060) for y in (-.028, .028)]; c.line([(-.065, 0, .265), (-.105, 0, .315), (-.125, 0, .325)], .032, g, .026, .02); c.ball((-.155, 0, .310), (.040, .022, .022), g, .012)
     for s in (-1, 1): c.line([(-.115, s * .012, .350), (-.110, s * .045, .385), (-.105, s * .085, .400)], .010, g, k=.004); c.ball((-.105, s * .105, .420), (.030, .034, .018), g, .01); [c.rod((-.105, s * (.085 + .022 * j), .42), (-.105, s * (.082 + .030 * j), .458), .008, g, .005) for j in range(3)]
 piece('sleeper', .9, 2200, (1.02, 7.06, FL + .505, 30), vox=.0022)(lambda c: sleeper(c, 0xD98F4A, 0xA8642A))
 @piece('spill', 1, 1700, (-.40, 7.55, FL + .002, 0), vox=.0022)
@@ -215,7 +215,7 @@ SCON = [(g * (IX - .05), y, 2.35, -90 * g) for g in (-1, 1) for y in (6.8, 9.2, 
 def _(c): c.slab([(-.13, -.02), (.13, -.02), (.05, -.30), (-.05, -.30)], .05, gold, (0, -.02, 0), .02); [c.box((x, -.075, -.05 - .06 * k), (.24 - .05 * k, .07, .035), gold, .012) for k in range(3) for x in (0,)]
 glows('CinemaSconce', 0xFFB060, 2.0, 1.2, 160, *SCON)(lambda c: c.P(lambda x, y, z: smax(np.abs(np.hypot(x, y) - .10) - .012, np.maximum(-z, z - .20 + np.abs(x) * .5), .01), 0, (-.12, .12, -.12, .005, 0, .21), .004))
 EX = [(0, YP + .12, DH + .40, 180), (IX - .04, 14.0 - .45, 2.95, -90)]
-piece('exit', 1, 300, *EX)(exit_sign); glows('CinemaExit', 0xFF5A48, 2.2, 1, 260, *EX)(lambda c: c.text('EXIT', (0, -.084, 0), .125, 0, .008))
+piece('exit', 1, 300, *EX)(exit_sign); glows('CinemaExit', 0xFF5A48, 2.2, 1, 260, *EX)(lambda c: c.text('EXIT', (0, -.084, 0), .125, 0, .008, wall=-.080))
 glows('CinemaAisle', 0xFFC070, 1.8, 1, 40, *[(g * .66, 7.10 + .96 * r, FL + .10, 0) for g in (-1, 1) for r in range(6)])(lambda c: c.ball((0, 0, 0), (.022, .03, .03), 0))
 @piece('ticketbox', 1.4, 900, (1.62, 5.02, FL, 0))
 def _(c): c.box((0, 0, 0), (.30, .28, .92), wine, .03); c.box((0, 0, .90), (.36, .34, .06), gold, .02); c.box((0, -.05, .955), (.16, .03, .012), BLACK, .003); c.text('STUBS', (0, -.142, .62), .06, CREAM, .006)

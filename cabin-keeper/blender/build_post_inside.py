@@ -44,7 +44,7 @@ def _(c):
             hole = any(abs(x - wx) < w / 2 + .02 for wx, w in WINS); c.rod((x, 0, 1.63 if hole else CT), (x, 0, GZ1), .0125, brass); c.ball((x, 0, 1.98), .021, brass)
             if not hole: c.ball((x, 0, 1.48), .021, brass)
 for (x, w), t in zip(WINS, ('STAMPS', 'PARCELS')):
-    piece('sign_' + t.lower(), 1.4, 900, (x, GY - .075, GZ1 + .30, 0))(lambda c, t=t: (c.box((0, .02, -.10), (.80, .05, .21), wood(NAVY, NAVY2, 8), .02), c.text(t, (0, -.006, .005), .115, CREAM, .014), [c.ball((g * .36, -.008, .005), (.016, .008, .016), BRASS) for g in (-1, 1)]))
+    piece('sign_' + t.lower(), 1.4, 900, (x, GY - .075, GZ1 + .30, 0))(lambda c, t=t: (c.box((0, .02, -.10), (.80, .05, .21), wood(NAVY, NAVY2, 8), .02), c.text(t, (0, -.006, .005), .098, CREAM, .014), [c.ball((g * .36, -.008, .005), (.016, .008, .016), BRASS) for g in (-1, 1)]))
 @piece('garland', 2.2, 2600, *[(-IX + .10 + (k + .5) * 1.425, GY - .115, GZ1 + .09, 0) for k in range(4)])
 def _(c):
     L = 1.425; pt = lambda u: (u * L, -.012, -.115 * (1 - (2 * u) ** 2)); rng = np.random.default_rng(5)
@@ -108,7 +108,7 @@ def parcel(c, k):
 for k, p in PARC.items(): piece('parcel%d' % k, 1.1, 460, *p)(lambda c, k=k: parcel(c, k))
 @piece('sack', 1.6, 1500, (1.22, 4.95, FL, 0), (1.82, 5.05, FL, 70, .86))
 def _(c):
-    q = wood(0xD6C196, 0xA98E5C, 9, .5); c.P(lambda x, y, z: smin(ell(x, y, z, (0, 0, .25), (.27, .23, .29)), ell(x, y, z, (.02, 0, .52), (.13, .12, .16)), .10) - .008 * noise(x, y, z, 9) + np.maximum(0, .02 - z), q, (-.32, .32, -.28, .28, 0, .70), .01); c.P(lambda x, y, z: smax(np.abs(np.hypot(x - .02, y) - .055 - .35 * (z - .64)) - .014 - .010 * np.sin(np.arctan2(y, x - .02) * 7), np.abs(z - .70) - .065, .01), q, (-.12, .16, -.14, .14, .62, .78), .012); c.torus((.02, 0, .635), .082, .017, RED); c.text('MAIL', (0, -.225, .27), .125, NAVY, .014)
+    q = wood(0xD6C196, 0xA98E5C, 9, .5); c.P(lambda x, y, z: smin(ell(x, y, z, (0, 0, .25), (.27, .23, .29)), ell(x, y, z, (.02, 0, .52), (.13, .12, .16)), .10) - .008 * noise(x, y, z, 9) + np.maximum(0, .02 - z), q, (-.32, .32, -.28, .28, 0, .70), .01); c.P(lambda x, y, z: smax(np.abs(np.hypot(x - .02, y) - .055 - .35 * (z - .64)) - .014 - .010 * np.sin(np.arctan2(y, x - .02) * 7), np.abs(z - .70) - .065, .01), q, (-.12, .16, -.14, .14, .62, .78), .012); c.torus((.02, 0, .635), .082, .017, RED); c.text('MAIL', (0, -.225, .27), .095, NAVY, .05)
 @piece('stool', 1.3, 900, (-1.2, 4.55, FL, 20))
 def _(c): c.cyl((0, 0, .62), .185, .055, oak(), .02); [c.rod((.11 * math.cos(a), .11 * math.sin(a), .63), (.17 * math.cos(a), .17 * math.sin(a), 0), .020, dark(2), .016) for a in np.arange(.4, 6.4, pi / 2)]; c.torus((0, 0, .24), .150, .012, dark())
 @piece('cap', 1.1, 800, (.38, Y1 - .07, 2.10, 0))
@@ -146,7 +146,7 @@ NX = (-IX + DX - DW / 2 - .12) / 2
 def _(c):
     frame(c, .84, .68, wood(0xC2935F, 0x9A6E40, 30, .6), DARKW, DARKW2)
     for x, z, w, h, a, q, t in ((-.24, .13, .20, .24, 5, CREAM, 'LOST'), (.02, .15, .22, .20, -4, 0xE8D49A, 'FOUND'), (.25, .12, .18, .25, 3, 0xD6E2EE, 0), (-.25, -.15, .19, .20, -6, 0xEED6C6, 0), (-.02, -.14, .20, .26, 2, CREAM, 'DANCE'), (.23, -.17, .21, .18, 7, 0xE8D49A, 0)):
-        with c.at((x, -.026, z), ay=a): c.box((0, 0, -h / 2), (w, .009, h), q, .002); c.text(t, (0, -.004, h * .27), .046, RED, .005) if t else None; [c.box((0, -.005, h * .08 - j * .035), (w * (.7 - .15 * (j % 2)), .004, .008), 0x8A8478, .001) for j in range(4)]; c.ball((0, -.010, h / 2 - .016), .013, RED if q != 0xE8D49A else NAVY)
+        with c.at((x, -.026, z), ay=a): c.box((0, 0, -h / 2), (w, .009, h), q, .002); c.text(t, (0, -.004, h * .27), .036, RED, .005) if t else None; [c.box((0, -.005, h * .08 - j * .035), (w * (.7 - .15 * (j % 2)), .004, .008), 0x8A8478, .001) for j in range(4)]; c.ball((0, -.010, h / 2 - .016), .013, RED if q != 0xE8D49A else NAVY)
 @piece('bench', 1.8, 2000, (IX - .02, 1.2, FL, -90))
 def _(c):
     for y, z, h, t in ((-.13, .39, .045, .14), (-.29, .39, .045, .14), (-.03, .56, .11, .04), (-.03, .73, .11, .04)): c.box((0, y, z), (1.2, t, h), oak(), .014)
@@ -169,7 +169,7 @@ def _(c):
         with c.at((x, y, z), az=a): c.rod((0, -.17, 0), (0, .17, 0), .062, wood(0x7A5638, 0x4A3220, 24, .7), .056, .012); [c.rod((0, g * .165, 0), (0, g * .180, 0), .046, 0xE0B97C) for g in (-1, 1)]
 def picture(c, f): frame(c, .44, .52, 0x9FC0D6, DARKW, DARKW2); f(c)
 def peak(c): c.slab([(-.17, -.20), (-.17, -.06), (-.05, .09), (.03, .0), (.09, .06), (.17, -.05), (.17, -.20)], .014, wood(0x4E6A80, 0x34506A, 14), (0, -.028, 0), .004); c.slab([(-.085, .045), (-.05, .09), (-.015, .045), (-.045, .06)], .010, 0xF4F2EC, (0, -.034, 0), .003); c.slab([(-.17, -.20), (.17, -.20), (.17, -.13), (-.17, -.11)], .014, 0xF4F2EC, (0, -.036, 0), .004); c.ball((.10, -.026, .15), (.030, .006, .030), 0xF4E8C0)
-def plane(c): c.ball((0, -.034, .03), (.12, .016, .032), RED); c.box((-.01, -.040, .05), (.16, .014, .018), CREAM, .006); c.slab([(-.12, .03), (-.15, .09), (-.10, .05)], .012, RED, (0, -.034, 0), .003); c.ball((.125, -.036, .03), (.010, .010, .045), INK); [c.ball((x, -.030, z), (r, .008, r * .4), CREAM) for x, z, r in ((-.08, -.10, .07), (.08, -.14, .06), (.08, .14, .05))]; c.text('AIR MAIL', (0, -.024, -.175), .040, NAVY, .005)
+def plane(c): c.ball((0, -.034, .03), (.12, .016, .032), RED); c.box((-.01, -.040, .05), (.16, .014, .018), CREAM, .006); c.slab([(-.12, .03), (-.15, .09), (-.10, .05)], .012, RED, (0, -.034, 0), .003); c.ball((.125, -.036, .03), (.010, .010, .045), INK); [c.ball((x, -.030, z), (r, .008, r * .4), CREAM) for x, z, r in ((-.08, -.10, .07), (.08, -.105, .06), (.08, .14, .05))]; c.text('AIR MAIL', (0, -.024, -.175), .040, NAVY, .005)
 piece('picture0', 1, 800, (IX, 3.22, 1.75, -90))(lambda c: picture(c, peak)); piece('picture1', 1, 800, (DC, Y0, 1.80, 180))(lambda c: picture(c, plane))
 @piece('map', 1.7, 1800, (IX, 4.90, 1.72, -90))
 def _(c):   # new: the valley's round, every stop with its pin
@@ -180,7 +180,7 @@ def _(c):   # new: the valley's round, every stop with its pin
     for i, p in enumerate(P): c.ball((p[0], -.040, p[1]), .017, (RED, NAVY, BRASS)[i % 3])
 @piece('santa', 1.4, 1500, (-.62, 3.20, FL, 0))
 def _(c):   # new: letters to the North Pole
-    q = wood(RED, RED2, 9); c.box((0, 0, .05), (.36, .30, .56), q, .03); c.P(lambda x, y, z: smax(np.hypot(x, z - .60) - .18, np.abs(y) - .15, .02), q, (-.19, .19, -.16, .16, .59, .80), .02); c.P(lambda x, y, z: smax(ell(x, y, z, (0, -.01, .785), (.17, .14, .055)) - .004 * noise(x, y, z, 14), .755 - z, .01), 0xF4F2EC, (-.19, .19, -.17, .15, .74, .85), .01); c.box((0, -.152, .60), (.24, .02, .030), INK, .006); c.box((0, -.160, .635), (.26, .03, .022), BRASS, .008); c.box((0, -.152, .28), (.28, .014, .24), CREAM, .010); c.text('NORTH', (0, -.158, .45), .070, 0x3E6B4A, .008); c.text('POLE', (0, -.158, .35), .078, 0x3E6B4A, .008)
+    q = wood(RED, RED2, 9); c.box((0, 0, .05), (.36, .30, .56), q, .03); c.P(lambda x, y, z: smax(np.hypot(x, z - .60) - .18, np.abs(y) - .15, .02), q, (-.19, .19, -.16, .16, .59, .80), .02); c.P(lambda x, y, z: smax(ell(x, y, z, (0, -.01, .785), (.17, .14, .055)) - .004 * noise(x, y, z, 14), .755 - z, .01), 0xF4F2EC, (-.19, .19, -.17, .15, .74, .85), .01); c.box((0, -.152, .60), (.24, .02, .030), INK, .006); c.box((0, -.160, .635), (.26, .03, .022), BRASS, .008); c.box((0, -.152, .28), (.28, .014, .24), CREAM, .010); c.text('NORTH', (0, -.158, .45), .050, 0x3E6B4A, .008); c.text('POLE', (0, -.158, .36), .056, 0x3E6B4A, .008)
     [c.box((x, y, 0), (.05, .05, .07), DARKW2, .012) for x in (-.14, .14) for y in (-.11, .11)]
     with c.at((.03, -.165, .60), ax=20, ay=8): c.box((0, 0, .0), (.17, .008, .10), CREAM, .002); c.box((.05, -.005, .055), (.03, .005, .03), RED, .001)
 @piece('spinner', 1.8, 2600, (2.25, .95, FL, 0))

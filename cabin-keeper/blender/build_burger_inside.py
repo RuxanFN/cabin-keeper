@@ -49,7 +49,7 @@ BRD = [(x, CY + .28, FL + 2.02, 0) for x in (-3.0, -.60, 1.80)]
 ITEMS = ((('BIG ANTLER', '5'), ('LIL ANTLER', '3'), ('VEGGIE HOOF', '4')), (('FRIES', '2'), ('ONION RINGS', '2'), ('CORN DOG', '3')), (('COLA', '1'), ('SHAKE', '3'), ('COCOA', '2')))
 @piece('menu', 7.6, 3600, (0, CY + .28, FL + 2.02, 0), vox=.0023)
 def _(c): c.box((-.60, 0, 0), (7.35, .16, .82), wood(BRN, BRN2), .04); [c.rod((x, 0, .80), (x, 0, CH - FL - 2.02), .016, IRON) for x in (-3.9, -1.8, .6, 2.7)]
-for k in range(3): piece('items%d' % k, 2.4, 3600, BRD[k])(lambda c, k=k: (c.text(('BURGERS', 'SIDES', 'DRINKS')[k], (0, -.112, .66), .125, 0xC23A2E, .010), [(c.text(t, (-.22, -.112, .47 - j * .165), .088, BLACK, .008), c.text(p, (.92, -.112, .47 - j * .165), .092, 0xC23A2E, .008)) for j, (t, p) in enumerate(ITEMS[k])]))
+for k in range(3): piece('items%d' % k, 2.4, 3600, BRD[k])(lambda c, k=k: (c.text(('BURGERS', 'SIDES', 'DRINKS')[k], (0, -.112, .66), .125, 0xC23A2E, .010, wall=-.105), [(c.text(t, (-.22, -.112, .47 - j * .165), .088, BLACK, .008, wall=-.105), c.text(p, (.92, -.112, .47 - j * .165), .092, 0xC23A2E, .008, wall=-.105)) for j, (t, p) in enumerate(ITEMS[k])]))
 glows('BurgerBoard', 0xFFF0CC, .7, 2.4, 60, *BRD)(lambda c: c.box((0, -.085, .05), (2.28, .04, .72), 0, .010))
 # ---------------------------------------------------------------- the kitchen
 again(SHOP, DINER, 'range', 2.8, 3000, (-1.6, Y1 - .42, FL, 0)); again(SHOP, DINER, 'hood', 3.4, 1500, (-1.6, Y1 - .40, CH - .42, 0))

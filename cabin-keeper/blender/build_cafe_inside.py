@@ -164,7 +164,7 @@ def _(c): mug(c, CREAM, RUST, h=.09, r=.044)
 def _(c):
     for i in range(14): a = i * 2.4; r = .036 * math.sqrt((i % 7) / 7); c.cyl((r * math.cos(a), r * math.sin(a), .006 + .0065 * (i % 5)), .015, .006, (BRASS, 0xB9BEC4, COPPER)[i % 3], .002)
     with c.at((.005, 0, .04), ay=24): c.box((0, 0, 0), (.055, .006, .10), 0x7F9C78, .002)
-    c.box((0, -.069, .030), (.105, .010, .056), CREAM, .004); c.text('TIPS', (0, -.075, .058), .029, RUST2, .005)
+    c.box((0, -.069, .030), (.105, .010, .056), CREAM, .004); c.text('TIPS', (0, -.075, .058), .024, RUST2, .005)
 
 # ---------------------------------------------------------------- on the back bar (new, but for the shelves)
 @piece('brewer', 1.4, 1500, (-1.55, BY, BT, 0))

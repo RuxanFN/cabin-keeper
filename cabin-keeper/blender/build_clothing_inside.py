@@ -207,7 +207,7 @@ def _(c):
 @piece('bags', 1.4, 1500, (CX - CL / 2 - .02, CY + .60, FL, 24))
 def _(c):   # paper bags by the counter's end, ready to go
     for x, y, a, q, q2, s in ((0, 0, 0, 0xC39A66, OX, 1), (-.05, .24, 30, PINE_, CREAM, .82)):
-        with c.at((x, y, 0), az=a): c.box((0, 0, 0), (.30 * s, .16 * s, .36 * s), sheet(q), .010); c.box((0, 0, .33 * s), (.26 * s, .12 * s, .04 * s), mixhex(q, .55), .004); [c.line([(-.07 * s, y_ * s, .34 * s), (-.06 * s, y_ * s, .46 * s), (.06 * s, y_ * s, .46 * s), (.07 * s, y_ * s, .34 * s)], .007, q2, n=6) for y_ in (-.065, .065)]; c.text('F&F', (0, -.080 * s, .19 * s), .10 * s, q2, .008)
+        with c.at((x, y, 0), az=a): c.box((0, 0, 0), (.30 * s, .16 * s, .36 * s), sheet(q), .010); c.box((0, 0, .33 * s), (.26 * s, .12 * s, .04 * s), mixhex(q, .55), .004); [c.line([(-.07 * s, y_ * s, .34 * s), (-.06 * s, y_ * s, .46 * s), (.06 * s, y_ * s, .46 * s), (.07 * s, y_ * s, .34 * s)], .007, q2, n=6) for y_ in (-.065, .065)]; c.text('F&F', (0, -.080 * s, .19 * s), .085 * s, q2, .008)
 @piece('nameboard', 3, 2600, ((SX0 + SX1) / 2, Y1 - .034, FL + 2.58, 0), vox=.0024)
 def _(c): frame(c, 2.75, .50, wood(NAVY, 0x22364C, 7, .5), 0x9A6840, 0x6A4428); c.text('FLANNEL & FUR', (0, -.036, .055), .185, CREAM, .022, 'slab'); c.text('MENDED FREE, ALWAYS', (0, -.036, -.145), .088, MUST, .012)
 

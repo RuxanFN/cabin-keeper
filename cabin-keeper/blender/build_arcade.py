@@ -83,9 +83,9 @@ def signboard(c, w, h): c.box((0, 0, -h / 2), (w, .05, h), INK, .03); [c.rod((g 
 @piece('open_board', 2, 400, (-4.0, .42, FL + 1.80, 0), (4.0, .42, FL + 1.80, 0, 1.0))
 def _(c): signboard(c, 1.7, .56)
 @neon('Red', N_RED, 2, 520, (-4.0, .42, FL + 1.80, 0), power=2.4)
-def _(c): c.text('OPEN', (0, -.026, 0), .34, 0, .025)
+def _(c): c.text('OPEN', (0, -.026, 0), .34, 0, .025, wall=-.025)
 @neon('Yellow', N_YEL, 2, 700, (4.0, .42, FL + 1.80, 0), power=2.0)
-def _(c): c.text('PRIZES', (0, -.026, 0), .29, 0, .025)
+def _(c): c.text('PRIZES', (0, -.026, 0), .29, 0, .025, wall=-.025)
 
 # ---------------------------------------------------------------- the marquee
 @piece('pylon', 4, 1500, (0, MY, 0, 0), vox=.0026)

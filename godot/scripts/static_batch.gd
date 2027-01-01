@@ -42,12 +42,6 @@ func start_town(town: Node3D, budget: int) -> void:
 		var sc := c.get_script() as Script
 		if c.name in ["Inn", "Street"] or sc and sc.resource_path.get_file() in ["shop.gd", "lamp.gd"]:
 			list.append(c)
-			if "sign" in c and c.sign:   # the board on the door: its rim, nails and twine, 14 little meshes; it turns as one, and flat on the door only the board throws a shadow
-				for mi in c.sign.find_children("*", "MeshInstance3D", true, false):
-					mi.set_meta("moves", String(mi.name).begins_with("SignText"))
-					if not String(mi.name).begins_with("SignBoard"):
-						mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				list.append(c.sign)
 	await merge(list, budget)
 	_twins(town.get_node("Houses").find_children("NoColHouse*Glow*", "MeshInstance3D", true, false))   # the porch lanterns' flames
 	_twins(town.get_node("Buildings").find_children("Bld_lot*", "Node3D", true, false).reduce(func(all, b): return all + b.find_children("HomeLeafClay*", "MeshInstance3D", true, false), []))   # doors nobody opens (TownLots)

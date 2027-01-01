@@ -119,7 +119,7 @@ piece('chair', 2, 1500, *[(x, y, FL, a) for x, y, a in CHAIRS])(made(CAFE, 'chai
 @piece('snack', 1.1, 900, (2.30, 1.26, FL + .765, 0))
 def _(c): c.lathe([(0, 0), (.070, 0), (.105, .014), (.075, .008), (0, .008)], CREAM, r=.003); c.torus((0, 0, .014), .100, .005, ROSE); c.line([((.008 + .0072 * t) * math.cos(t * 1.25), (.008 + .0072 * t) * math.sin(t * 1.25), .028) for t in np.linspace(0, 6.6, 15)], .018, lambda x, y, z: mix(paint(len(x), 0xC98A44), 0xFBF3E6, ss(z, .033, .040)), k=.001)
 @piece('mat', 2, 700, (DX, .62, FL, 180))
-def _(c): c.box((0, 0, 0), (.95, .56, .022), wood(0xA57C48, 0x7E5A30, 20, .6), .009); c.text('FRESH BREAD', (0, 0, .022), .098, ROSE2, .008, up=True)
+def _(c): c.box((0, 0, 0), (.95, .56, .022), wood(0xA57C48, 0x7E5A30, 20, .6), .009); c.text('FRESH BREAD', (0, 0, .022), .080, 0xF4E8D4, .008, up=True)
 @piece('pic', 1.4, 1100, (IX - .025, 3.45, FL + 1.80, -90))
 def _(c):   # new: the bakery on the day it opened
     frame(c, .62, .50, 0xBFD9DF); c.box((0, -.024, -.20), (.54, .012, .12), 0xF4F2EC, .005); c.box((0, -.032, -.12), (.26, .02, .20), 0xF0E2C6, .008); c.box((0, -.040, -.12), (.27, .02, .09), ROSE, .006); c.slab([(-.16, .08), (.16, .08), (0, .155)], .03, ROSE, (0, -.032, 0), .006); c.box((-.0, -.050, -.12), (.045, .012, .075), OAK2, .004); [c.box((x, -.048, -.095), (.06, .012, .045), 0xFFDFA0, .004) for x in (-.085, .085)]; [c.ball((x, -.045, -.135), (.012, .010, .024), h) for x, h in ((-.17, 0xB0302A), (.17, 0x3A6EA8))]; c.ball((.19, -.026, .13), (.030, .006, .030), 0xF6D67A)

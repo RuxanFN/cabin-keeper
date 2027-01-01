@@ -39,7 +39,7 @@ for k, h in enumerate(PAINT):
         c.cyl((0, 0, 0), .076, .18, wood(CREAM, 0xD9CCB0, 20, .4), .006); c.P(lambda x, y, z: smax(np.hypot(x, y) - .080, np.maximum(.045 - z, z - .118 - .035 * np.maximum(0, np.sin(np.arctan2(y, x) * 5 + 2)) ** 2), .004), h, (-.085, .085, -.085, .085, .04, .165), .003); [c.torus((0, 0, z), .076, .007, STL) for z in (.005, .178)]; c.cyl((0, 0, .172), .066, .012, wood(h, STL2, 20, .2), .004); c.line([(-.078, 0, .150), (-.066, -.052, .105), (0, -.086, .085), (.066, -.052, .105), (.078, 0, .150)], .0042, STL2)
 for k, (h, t) in enumerate(((RED, 'BOLTS'), (0x3A6EA8, 'WASHERS'), (YEL, 'TACKS'), (GRN, 'HOOKS'))):
     @good('small%d' % k, .135, .10, 90)
-    def _(c, h=h, t=t): c.box((0, 0, 0), (.13, .22, .098), wood(h, INK, 14, .15), .008); c.box((0, -.110, .018), (.10, .008, .062), CREAM, .004); c.text(t, (0, -.115, .050), .019 if len(t) > 5 else .024, INK, .004)
+    def _(c, h=h, t=t): c.box((0, 0, 0), (.13, .22, .098), wood(h, INK, 14, .15), .008); c.box((0, -.110, .018), (.10, .008, .062), CREAM, .004); c.text(t, (0, -.115, .050), .0125 if len(t) > 5 else .018, INK, .004)
 for k, (w, h, m) in enumerate(((.30, .26, 0), (.24, .18, 0), (.27, .22, RED), (.22, .28, 0x3A6EA8))):
     @good('carton%d' % k, w, h, 120, 1.4)
     def _(c, w=w, h=h, m=m): carton(c, w, .28, h, (KRAFT, 0xB88A52, 0xD8C8A8, 0xE0C890)[int(w * 100) % 4], mark=m)
@@ -49,7 +49,7 @@ for k, h in enumerate((0x8A8E92, 0xC9A050, 0x6E7378)):
     @good('jar%d' % k, .12, .16, 220)
     def _(c, h=h): c.cyl((0, 0, 0), .050, .11, lambda x, y, z, h=h: mix(paint(len(x), h), 0x3A3632, .7 * ss(noise(x, y, z, 130), .0, .5)), .010); c.cyl((0, 0, .108), .044, .030, (RED, GRN, 0x3A6EA8)[k], .006); c.box((0, -.050, .035), (.055, .008, .040), CREAM, .003)
 @good('tin_grease', .12, .11, 160)
-def _(c): c.cyl((0, 0, 0), .054, .10, GRN, .006); c.lathe([(0, .025), (.056, .025), (.056, .075), (0, .075)], CREAM, r=.003); c.text('WAX', (0, -.054, .050), .026, RED, .005); c.torus((0, 0, .098), .052, .005, STL)
+def _(c): c.cyl((0, 0, 0), .054, .10, GRN, .006); c.lathe([(0, .025), (.056, .025), (.056, .075), (0, .075)], CREAM, r=.003); c.text('WAX', (0, -.054, .050), .022, RED, .005); c.torus((0, 0, .098), .052, .005, STL)
 PL, rng = {}, np.random.default_rng(11); G = {k: v[:2] for k, v in GOODS.items()}; up = np.linspace(LYS[0] + .025, LYS[1] - .025, 5); ux = np.linspace(BXS[0] + .025, BXS[1] - .025, 3)
 for i, z in enumerate(LEV):
     like = (('carton', 'paint'), None, ('small', 'jar', 'tin', 'oil'), ('paint',), ('carton', 'oil'))[i]

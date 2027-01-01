@@ -168,8 +168,9 @@ def _(c, s):
     c.torus((0, 0, .016), .029, .0165, crust(60, .4)); c.P(lambda x, y, z: smax(np.hypot(np.hypot(x, y) - .029, z - .0165) - .0182, .0185 + .0035 * np.sin(np.arctan2(y, x) * 7) - z, .002), lumpy(0xB8702A, 0x9A5820, .3, 60), (-.05, .05, -.05, .05, .012, .037), .001)
     rng = random.Random(8); P = [((.029 + o) * math.cos(a), (.029 + o) * math.sin(a), .0165 + math.sqrt(.0182 ** 2 - o * o)) for a, o in ((i * tau / 26 + rng.uniform(-.1, .1), rng.uniform(-.011, .011)) for i in range(26))]; sprinkles(c, P)
     if s: bite(c, [((-.014, -.046, .016), .018), ((.012, -.046, .016), .018)] + ([((-.038, -.024, .016), .030), ((.038, -.030, .016), .030), ((0, -.028, .016), .024)] if s == 2 else []))
-def printed(c, txt, z, size, col, skin, box=(-.06, .06, -.06, 0)):   # letters lying on a curved front: skin(x, y, z) is the distance to it
-    f = word(txt, size, os.path.join(HERE, 'fonts', FONTS['round'])); c.P(lambda X, Y, Z: smax(f(X, Z - z), np.abs(skin(X, Y, Z)) - .0014, .0006), col, (*box, z - size, z + size), .0006)
+def printed(c, txt, z, size, col, skin, box=(-.06, .06, -.06, 0)):   # words painted on a curved front: skin(x, y, z) is the distance to it
+    f = word(txt, size, os.path.join(HERE, 'fonts', FONTS['round'])); hue = col if callable(col) else lambda x, y, z: paint(len(x), col)
+    c.ink(lambda X, Y, Z: np.column_stack((hue(X, Y, Z), (np.abs(skin(X, Y, Z)) < .004) * (1 - ss(f(X, Z - z), -.0003, .0004)))), (*box, z - size, z + size))
 def cone_(r0, r1, h): return lambda x, y, z: np.hypot(x, y) - r0 - (r1 - r0) * z / h
 def waffle(c, r, h):
     def pat(x, y, z): t = np.arctan2(y, x); v = z / h; return np.maximum(np.abs(np.sin(t * 5 + v * 8)) ** 12, np.abs(np.sin(t * 5 - v * 8)) ** 12)

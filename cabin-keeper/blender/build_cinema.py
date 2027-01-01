@@ -84,8 +84,8 @@ def _(c):   # the lit panel is a glow; its frame, its rails for the letters
 glows('CinemaBoard', 0xFFF3D6, .62, 5.6, 60, *MID)(lambda c: c.box((0, -.01, 3.48), (BL - .34, .06, .90), 0, .01))
 @piece('letters', 3.6, 5200, *MID)
 def _(c):
-    c.text('NOW PLAYING', (0, -.050, 4.195), .175, 0xB4242A, .014)
-    for z, t, h in ((3.865, 'SNOWED IN', '7:00'), (3.590, 'LAST SLED HOME', '9:15')): f = .165; c.text(t, (-.62, -.050, z), f, BLACK, .014); c.text(h, (2.02, -.050, z), f, 0xB4242A, .014)
+    c.text('NOW PLAYING', (0, -.050, 4.195), .175, 0xB4242A, .014, wall=-.047)
+    for z, t, h in ((3.865, 'SNOWED IN', '7:00'), (3.590, 'LAST SLED HOME', '9:15')): f = .165; c.text(t, (-.62, -.050, z), f, BLACK, .014, wall=-.047); c.text(h, (2.02, -.050, z), f, 0xB4242A, .014, wall=-.047)
 P0 = ring_of(BL - .20, 1.05, .215)
 while len(P0) % 3: P0.pop()
 BULBS = [q for x, y, _, a in MID for q in on_wall(P0, x + .115 * math.sin(math.radians(a)), y - .115 * math.cos(math.radians(a)), 3.93, a)]
@@ -108,7 +108,7 @@ glows('CinemaNeon', 0xFF6A4A, 2.6, 4.6, 500, (0, 0, 0, 0))(lambda c: [c.rod((g *
 def _(c): c.box((0, -.05, 2.50), (2 * X2 - 1.3, .14, .46), wood(RED, RED2, 6, .4), .03)
 glows('CinemaBoard', 0xFFF3D6, .62, 6.5, 60, (0, 0, 0, 0))(lambda c: c.box((0, -.11, 2.56), (2 * X2 - 1.5, .05, .34), 0, .01))
 @piece('lowerwords', 3.6, 2600, (0, 0, 0, 0))
-def _(c): c.text('SHOWS 7 & 9 NIGHTLY', (-3.2, -.142, 2.73), .150, BLACK, .012); c.text('THE DEEP END STARTS WED', (2.75, -.142, 2.73), .150, 0xB4242A, .012)
+def _(c): c.text('SHOWS 7 & 9 NIGHTLY', (-3.2, -.142, 2.73), .150, BLACK, .012, wall=-.142); c.text('THE DEEP END STARTS WED', (2.75, -.142, 2.73), .150, 0xB4242A, .012, wall=-.142)
 DRIFTS = drifts_at(X2, D)
 piece('drift', 3, 260, *DRIFTS)(drift)
 VIEWS = {'front': ((0, -15, 3.0), (0, 0, 4.1)), 'left': ((-9, -10, 3.4), (-.5, 0, 3.6)), 'right': ((9, -10, 5.4), (.5, 0, 3.8)), 'board': ((-2.6, -6.2, 2.4), (-2.6, -1.6, 4.0)), 'door': ((-1.8, -5.0, 1.7), (-1.8, 0, 1.6)), 'cases': ((2.8, -3.9, 1.6), (2.8, 0, 1.5)), 'back': ((14, D + 12, 9), (0, D / 2, 3))}

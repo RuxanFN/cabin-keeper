@@ -43,7 +43,7 @@ for f_ in GOODF:   # some of what Walt sells, too
     n_, S_, t_, v_ = f_.args
     if n_ in ('box_flakes', 'box_cocoa', 'box_tea', 'jar_jam', 'jar_honey', 'bag_coffee', 'bottle_syrup') or n_.startswith('tin') and len([k for k in GOODS if k.startswith('tin')]) < 3: GOODS[n_] = (*STOCK[n_], S_, t_, f_)
 CHIPS = ((RED, YEL, 'CHIPS'), (YEL, RED, 'CORN'), (0x3F7A52, WHITE, 'NUTS'), (BLUE, YEL, 'PUFFS'))
-def chips(c, a, b, t): c.P(lambda x, y, z: smax(np.abs(y) - .008 - .040 * np.sqrt(np.clip(1 - (x / .080) ** 2, 0, 1) * np.clip(1 - ((z - .105) / .098) ** 2, 0, 1)), np.maximum(np.abs(x) - .076, np.abs(z - .105) - .104), .006), lambda x, y, z: np.where((np.abs(z - .105) > .088)[:, None], rgb(0xD5DBDE), mix(paint(len(x), a), 0x3A2020, .12 * ss(noise(x, y, z, 30), 0, 1))), (-.08, .08, -.055, .055, 0, .212), .003); c.ball((0, -.040, .112), (.052, .014, .036), b); c.text(t, (0, -.050, .112), .030 if len(t) < 5 else .025, a if a != YEL else RED, .006)
+def chips(c, a, b, t): c.P(lambda x, y, z: smax(np.abs(y) - .008 - .040 * np.sqrt(np.clip(1 - (x / .080) ** 2, 0, 1) * np.clip(1 - ((z - .105) / .098) ** 2, 0, 1)), np.maximum(np.abs(x) - .076, np.abs(z - .105) - .104), .006), lambda x, y, z: np.where((np.abs(z - .105) > .088)[:, None], rgb(0xD5DBDE), mix(paint(len(x), a), 0x3A2020, .12 * ss(noise(x, y, z, 30), 0, 1))), (-.08, .08, -.055, .055, 0, .212), .003); c.ball((0, -.040, .112), (.052, .014, .036), b); c.text(t, (0, -.050, .112), .0225 if len(t) < 5 else .0185, a if a != YEL else CREAM, .006)
 for k, q in enumerate(CHIPS): good('chips%d' % k, .162, .212, 260)(lambda c, q=q: chips(c, *q))
 POPS = ((RED, WHITE), (GRN, YEL), (ORG, WHITE), (0x5A3A86, 0xF0C860))
 for k, (a, b) in enumerate(POPS):
@@ -52,11 +52,11 @@ for k, (a, b) in enumerate(POPS):
     @good('sodab%d' % k, .078, .27, 130)
     def _(c, a=a, b=b): c.lathe([(0, 0), (.032, 0), (.034, .11), (.028, .15), (.013, .20), (.013, .25), (0, .25)], wood(a, 0x2A1A14, 14, .35), r=.004); c.cyl((0, 0, .248), .017, .016, b, .004); c.lathe([(0, .055), (.0365, .055), (.0365, .105), (0, .105)], CREAM, r=.002); c.ball((0, -.036, .080), (.016, .006, .016), a)
 @good('oilcan', .115, .175, 200)
-def _(c): c.cyl((0, 0, 0), .050, .165, red, .006); c.lathe([(0, .045), (.0525, .045), (.0525, .125), (0, .125)], CREAM, r=.003); c.text('OIL', (0, -.052, .085), .044, RED, .006); [c.torus((0, 0, z), .050, .005, 0xD5DBDE) for z in (.004, .164)]
+def _(c): c.cyl((0, 0, 0), .050, .165, red, .006); c.lathe([(0, .045), (.0525, .045), (.0525, .125), (0, .125)], CREAM, r=.003); c.text('OIL', (0, -.052, .085), .044, RED, .016); [c.torus((0, 0, z), .050, .005, 0xD5DBDE) for z in (.004, .164)]
 @good('coolant', .16, .25, 240)
-def _(c): c.box((0, 0, 0), (.145, .08, .20), blue, .022); c.cyl((.035, 0, .195), .020, .045, YEL, .006); c.rod((-.055, 0, .20), (-.055, 0, .225), .010, BLUE); c.rod((-.055, 0, .225), (.02, 0, .225), .010, BLUE); c.box((0, -.040, .05), (.105, .010, .095), CREAM, .008); c.text('FREEZE', (0, -.045, .098), .025, BLUE, .004)
+def _(c): c.box((0, 0, 0), (.145, .08, .20), blue, .022); c.cyl((.035, 0, .195), .020, .045, YEL, .006); c.rod((-.055, 0, .20), (-.055, 0, .225), .010, BLUE); c.rod((-.055, 0, .225), (.02, 0, .225), .010, BLUE); c.box((0, -.040, .05), (.105, .010, .095), CREAM, .008); c.text('FREEZE', (0, -.045, .098), .0165, BLUE, .004)
 @good('warmers', .115, .15, 160)
-def _(c): c.box((0, 0, 0), (.105, .07, .145), wood(ORG, 0xA8521A, 12), .008); c.ball((0, -.035, .088), (.034, .008, .034), YEL); c.text('WARM', (0, -.036, .030), .028, CREAM, .005)
+def _(c): c.box((0, 0, 0), (.105, .07, .145), wood(ORG, 0xA8521A, 12), .008); c.ball((0, -.035, .088), (.034, .008, .034), YEL); c.text('WARM', (0, -.036, .030), .021, CREAM, .012)
 @good('battery', .12, .13, 160)
 def _(c): c.box((0, 0, 0), (.108, .015, .125), CREAM, .004); [c.cyl((x, -.018, .022), .014, .060, BLACK, .003) for x in (-.032, 0, .032)]; [c.cyl((x, -.018, .080), .014, .018, YEL, .003) for x in (-.032, 0, .032)]; c.box((0, -.010, .106), (.10, .010, .016), RED, .003)
 G = {k: v[:2] for k, v in GOODS.items()}; PL, rng = {}, np.random.default_rng(17)
@@ -132,7 +132,7 @@ for k in range(3):
         n = [m for m in range(4) if m != last][int(rng.integers(3))] if j % 2 == 0 else last; last = n; BARS[n].append((KX + .50 - k * .045, 1.90 - .605 + j * .11, FL + .281 + k * .22, 90 + rng.uniform(-3, 3)))
 for k, (a, b, t) in enumerate(((RED, CREAM, 'NUTTY'), (BLUE, YEL, 'MOON'), (0x6A3A22, YEL, 'FUDGE'), (YEL, RED, 'CHEW'))):
     @piece('bar%d' % k, 1, 260, *BARS[k])
-    def _(c, a=a, b=b, t=t): [c.box((0, .035 * j, .022 * (j + 1) - .022), (.095, .13, .024), wood(a, BLACK, 20, .15), .008) for j in range(2)]; c.box((0, -.065, .001), (.080, .010, .030), a, .004); c.text(t, (0, -.055, .025), .020, b, .004, up=True) ; c.box((0, .035, .044), (.075, .07, .006), b, .003)
+    def _(c, a=a, b=b, t=t): [c.box((0, .035 * j, .022 * (j + 1) - .022), (.095, .13, .024), wood(a, BLACK, 20, .15), .008) for j in range(2)]; c.box((0, -.065, .001), (.080, .010, .030), a, .004); c.text(t, (0, -.045, .025), .016, b, .004, up=True) ; c.box((0, .035, .044), (.075, .07, .006), b, .003)
 @piece('gum', 1.1, 1500, (KX + .05, 1.25, CT, 90))
 def _(c):
     c.lathe([(0, 0), (.075, 0), (.060, .05), (.050, .10), (0, .10)], red, r=.008); c.box((0, -.060, .035), (.035, .03, .035), steel, .006); rng = np.random.default_rng(2)
@@ -180,9 +180,9 @@ def _(c):
                 with c.at((0, -.138, .010), ax=-7): h = (0x7FA35A, 0x9FC0D6, YEL, 0xD9534F, 0xE9D9AE)[(k + 2 * t) % 5]; c.box((0, 0, 0), (.100, .016, .215), h, .004); c.box((0, -.007, .13), (.080, .008, .060), CREAM, .003); c.line([(-.034, -.010, .03), (-.01, -.010, .07), (.012, -.010, .05), (.036, -.010, .10)], .005, RED if h != 0xD9534F else CREAM, n=3)
     c.box((0, 0, 1.63), (.38, .03, .16), blue, .02)
     for f in (0, 180):
-        with c.at((0, 0, 1.71), az=f): c.text('MAPS', (0, -.015, 0), .105, CREAM, .010)
+        with c.at((0, 0, 1.71), az=f): c.text('MAPS', (0, -.015, 0), .085, CREAM, .010)
 @piece('trash', 1.3, 900, (-1.15, .45, FL, 0))
-def _(c): c.lathe([(0, 0), (.175, 0), (.200, .56), (0, .56)], wood(0x3F7A52, 0x2A5638, 8), r=.012, ribs=14, rib=.006); c.torus((0, 0, .56), .198, .018, steel); c.lathe([(0, .57), (.195, .57), (.13, .68), (0, .70)], wood(0x3F7A52, 0x2A5638, 8), r=.012); c.box((0, -.150, .60), (.17, .06, .055), BLACK, .012); c.text('THANKS', (0, -.196, .32), .062, CREAM, .010)
+def _(c): c.lathe([(0, 0), (.175, 0), (.200, .56), (0, .56)], wood(0x3F7A52, 0x2A5638, 8), r=.012, ribs=14, rib=.006); c.torus((0, 0, .56), .198, .018, steel); c.lathe([(0, .57), (.195, .57), (.13, .68), (0, .70)], wood(0x3F7A52, 0x2A5638, 8), r=.012); c.box((0, -.150, .60), (.17, .06, .055), BLACK, .012); c.text('THANKS', (0, -.196, .32), .040, CREAM, .030)
 @piece('mat', 1.8, 900, (0, .66, FL, 0))
 def _(c): c.box((0, 0, -.004), (1.10, .80, .022), wood(BLACK, 0x1C1A1E, 14), .010); c.box((0, 0, .004), (.98, .68, .020), wood(0x9A3A30, 0x6E2620, 16, .6), .009); c.text('MIND THE SNOW', (0, 0, .023), .095, CREAM, .006, up=True)
 @piece('shovels', 2.0, 2000, (-3.60, .46, FL, 0))
@@ -200,9 +200,9 @@ def _(c): c.box((0, -.02, -.17), (1.16, .04, .34), wood(BLACK, 0x1C1A1E, 14), .0
 def _(c): c.box((0, -.02, -.155), (1.20, .04, .31), wood(BLACK, 0x1C1A1E, 14), .03)
 @piece('neonback3', 1.4, 500, (2.3, Y0 + .10, FL + 2.0, 0))
 def _(c): c.box((0, 0, -.14), (.66, .03, .28), wood(BLACK, 0x1C1A1E, 14), .03); [c.rod((g * .26, 0, .12), (g * .26, 0, .50), .006, steel) for g in (-1, 1)]
-glows('GasNeonOrangeClay', 0xFF8A3A, 3.0, 1.6, 900, (-IX + .72, Y1 - .042, FL + 2.18, 0))(lambda c: c.text('COFFEE', (0, 0, 0), .23, 0, .016))
-glows('GasNeonBlueClay', 0x5AB4FF, 3.0, 1.6, 900, (IX - .042, 2.25, FL + 2.38, -90))(lambda c: c.text('SNACKS', (0, 0, 0), .22, 0, .016))
-glows('GasNeonRedClay', 0xFF3A30, 3.0, 1.2, 700, (2.3, Y0 + .083, FL + 2.0, 0))(lambda c: c.text('OPEN', (0, 0, 0), .19, 0, .014))
+glows('GasNeonOrangeClay', 0xFF8A3A, 3.0, 1.6, 900, (-IX + .72, Y1 - .042, FL + 2.18, 0))(lambda c: c.text('COFFEE', (0, 0, 0), .23, 0, .016, wall=.002))
+glows('GasNeonBlueClay', 0x5AB4FF, 3.0, 1.6, 900, (IX - .042, 2.25, FL + 2.38, -90))(lambda c: c.text('SNACKS', (0, 0, 0), .22, 0, .016, wall=.002))
+glows('GasNeonRedClay', 0xFF3A30, 3.0, 1.2, 700, (2.3, Y0 + .083, FL + 2.0, 0))(lambda c: c.text('OPEN', (0, 0, 0), .19, 0, .014, wall=.002))
 TUBES = [(x, y, CH - .012, 0) for x, y in ((-1.7, 1.5), (1.4, 1.5), (-1.7, 3.6), (1.4, 3.6))]
 piece('fixture', 1.8, 600, *TUBES)(lambda c: (c.box((0, 0, -.055), (1.28, .34, .06), white, .02), [c.box((g * .62, 0, -.10), (.045, .30, .07), white, .015) for g in (-1, 1)]))
 glows('GasShopLitClay', 0xF4F8FF, 2.2, 1.8, 260, *TUBES)(lambda c: [c.rod((-.60, y, -.082), (.60, y, -.082), .026, 0) for y in (-.085, 0, .085)])

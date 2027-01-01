@@ -161,7 +161,7 @@ for n, q, col in (('globe_a', GL_[0], RED), ('globe_b', GL_[1], BLUE)):
     def _(c, col=col):
         c.torus((0, 0, 0), .205, .034, col, axis=1); c.ball((0, 0, .235), (.10, .055, .025), snowy, .01)
         for f in (0, 180):
-            with c.at((0, 0, 0), az=f): c.text('GAS', (0, -.112, 0), .115, col, .012)
+            with c.at((0, 0, 0), az=f): c.P(lambda x, y, z, w=word('GAS', .115, os.path.join(HERE, 'fonts', FONTS['round'])): smax(np.maximum(w(x, z), y), np.abs(ell(x, y, z, (0, 0, 0), (.205, .115, .205)) + .006) - .008, .0015), col, (-.17, .17, -.12, 0, -.07, .07), .0012)   # round the globe, a hair proud of it
 @piece('service', 2.3, 4300, (0, IY, IZ, 0))
 def _(c):   # the island's sign on its post, the windshield bucket, towels
     c.box((0, 0, -.02), (.08, .08, 2.1), zinc, .02); c.box((0, 0, 0), (.20, .20, .06), zinc, .02); c.box((0, 0, 1.77), (.74, .055, .64), WHITE, .025); snowcap(c, -.34, .34, -.03, .03, 2.40, .06, .03, .01, 9)
@@ -192,9 +192,9 @@ def _(c):
     c.P(lambda x, y, z: soft([np.abs(BAY.off(x, y) + .07) - .06, np.abs(z - BZ - .44 - .02 * noise(x, y, z * 0, 2.2)) - .02], .06), snowy, BAY.box(BZ + .33, BZ + .58, .10), .03)
     snowcap(c, -BW / 2 + .2, BW / 2, .2, D - .2, BZ + .02, .16, .05, .04, 1.4); icicles(c, -BW / 2, BW / 2, -.06, BZB - .48, .41, .06, .28, .034, 14)
 @piece('service_name', 3.4, 4200, (GX, -.075, BZB, 0))
-def _(c): c.text('SERVICE', (0, 0, .10), .43, WHITE, .035, 'slab'); c.text('TIRES - BATTERIES - LUBE', (0, 0, -.285), .115, WHITE, .022)
+def _(c): c.text('SERVICE', (0, 0, .10), .43, WHITE, .035, 'slab', wall=-.0135); c.text('TIRES - BATTERIES - LUBE', (0, 0, -.285), .115, WHITE, .022, wall=-.0135)
 @piece('service_side', 3.4, 2400, (BX0 - .075, D / 2, BZB, -90))
-def _(c): c.text('SERVICE', (0, 0, .02), .48, WHITE, .035, 'slab')
+def _(c): c.text('SERVICE', (0, 0, .02), .48, WHITE, .035, 'slab', wall=-.0135)
 @piece('garage_case', 4, 1500, (GX, 0, GB, 0))
 def _(c):
     w, h = GD1 - GD0, GDZ - GB
@@ -227,7 +227,7 @@ for i, (x, n) in enumerate(((-5.5, 3), (-4.64, 2))):
         c.P(lambda x, y, z, Z=n * .21: np.hypot(np.hypot(x, y) - .29, (z - Z) / .45) - .10 + .02 * np.sin(np.arctan2(y, x) * 3 + 1), snowy, (-.42, .42, -.42, .42, n * .21 - .05, n * .21 + .06), .02)
 @piece('air', 1.7, 1700, (-9.62, -.45, slab_h(-9.62, -.45), 0), block=True)
 def _(c):
-    c.box((0, 0, 0), (.30, .28, .07), conc, .02); c.box((0, 0, 0), (.18, .17, 1.0), red, .03); c.box((0, 0, .96), (.26, .23, .29), red, .045); c.box((0, -.112, 1.07), (.18, .02, .10), WHITE, .008); c.text('AIR', (0, -.122, 1.12), .065, RED, .008); c.torus((0, -.10, 1.02), .024, .008, zinc, axis=1)
+    c.box((0, 0, 0), (.30, .28, .07), conc, .02); c.box((0, 0, 0), (.18, .17, 1.0), red, .03); c.box((0, 0, .96), (.26, .23, .29), red, .045); c.box((0, -.112, 1.07), (.18, .02, .10), WHITE, .008); c.text('AIR', (0, -.122, 1.12), .054, RED, .008); c.torus((0, -.10, 1.02), .024, .008, zinc, axis=1)
     for r, y in ((.15, -.115), (.165, -.145), (.14, -.165)): c.torus((0, y, .70), r, .019, rub, axis=1)
     c.box((0, -.10, .82), (.06, .13, .035), zinc, .01); c.ball((0, 0, 1.255), (.15, .14, .05), snowy, .04)
 
@@ -260,7 +260,7 @@ def _(c):   # motor oil on three steps
         z, y = .22 + t * .30, -.22 + t * .14; c.box((0, y, z), (.98, .17, .03), g_, .010)
         for k in range(6):
             x = -.385 + k * .154; q = (0xD2493E, 0x3A6EA8, 0xE8BA44, 0x4E8E5A)[(k + t) % 4]; c.cyl((x, y, z + .03), .056, .155, lambda X, Y, Z, z=z, q=q: mix(paint(len(X), q), WHITE, ss(.030 - np.abs(Z - z - .105), 0, .004)), .008); c.torus((x, y, z + .183), .050, .006, zinc)
-    c.box((0, .20, .98), (.66, .04, .22), wood(0xF4E8CA, 0xDCC898), .015); c.text('MOTOR OIL', (0, .176, 1.09), .090, RED, .010)
+    c.box((0, .20, .98), (.66, .04, .22), wood(0xF4E8CA, 0xDCC898), .015); c.text('MOTOR OIL', (0, .176, 1.09), .072, RED, .010)
 @piece('pop', 2, 2900, (3.45, -.46, FL, 0), block=True)
 def _(c):   # new: a red pop cooler, two bottles left on its lid
     c.box((0, 0, .10), (.80, .52, .72), red, .06); c.box((0, 0, .79), (.84, .56, .10), white, .04)
@@ -297,10 +297,14 @@ def _(c):
 def _(c):
     c.P(lambda x, y, z: np.maximum(soft([np.hypot(y, z) - .80, np.abs(x) - .055], .035), .70 - np.hypot(y, z) - 9 * (np.abs(x) < .045)), red, (-.1, .1, -.86, .86, -.86, .86), .004); c.torus((0, 0, 0), .83, .035, zinc, axis=0)
     for a in (90, -90):
-        with c.at((0, 0, 0), az=a): leaf(c, (0, -.085, .15), .36, LEAFC, .035); c.text('HOLLIS', (0, -.080, -.37), .175, RED, .018, 'slab')
+        with c.at((0, 0, 0), az=a): leaf(c, (0, -.085, .15), .36, LEAFC, .035)
     c.P(lambda x, y, z: soft([np.abs(np.hypot(y, z) - .885) - .02, np.abs(x) - .05, .50 + .04 * np.sin(y * 8) - z], .03), snowy, (-.09, .09, -.75, .75, .42, .96), .02)
 @glows('GasSignFaceClay', 0xF6EEDC, 1.1, 3, 420, (PX, PY, DZ, 0))
 def _(c): c.P(lambda x, y, z: soft([np.hypot(y, z) - .70, np.abs(x) - .060], .012), 0, (-.09, .09, -.74, .74, -.74, .74), .002)
+@piece('signname', 3, 1500, (PX, PY, DZ, 0))
+def _(c):   # in front of the lit face
+    for a in (90, -90):
+        with c.at((0, 0, 0), az=a): c.text('HOLLIS', (0, 0, -.37), .175, RED, .010, 'slab', wall=-.078)   # the lit face bulges to .074
 @piece('hanger', 2.2, 1900, (PX, PY + .68, AZ - .48, 0))
 def _(c):
     c.box((0, 0, -.27), (.09, 1.06, .54), red, .025); c.box((0, 0, .265), (.10, .98, .05), snowy, .024, .01, .008)

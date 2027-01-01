@@ -128,7 +128,7 @@ def _(c):
     for t in np.arange(-3.3, 3.35, .22): c.box((t, PY - .075, FL + 4.02), (.11, .12, .075), col_, .018)
     for g in (-1, 1): [c.box((g * 3.475, y, FL + 4.02), (.12, .11, .075), col_, .018) for y in np.arange(PY + .1, -.1, .22)]
 @piece('name', 5, 2600, (0, PY - .005, FL + 3.875, 0), vox=.0020)
-def _(c): c.text('PUBLIC LIBRARY', (0, 0, 0), .225, wood(BRONZE, BRONZE2, 12, .5), .035, 'slab')
+def _(c): c.text('PUBLIC LIBRARY', (0, 0, 0), .225, wood(BRONZE, BRONZE2, 12, .5), .035, 'slab', wall=.005)
 PB, PT = FL + 4.17, FL + 4.90; A = math.degrees(math.atan2(PT - PB, 3.5)); LS = math.hypot(3.5, PT - PB)
 @piece('pediment', 7, 5200, (0, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: y > -.02)
 def _(c):
