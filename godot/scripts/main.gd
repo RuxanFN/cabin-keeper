@@ -130,6 +130,8 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
 	if _check and _inn_done and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+		if not CheckRun.failures.is_empty():   # what watched along meanwhile (ArmWatch)
+			return _use_fail("\n  - ".join(CheckRun.failures))
 		print("CHECK OK")
 		get_tree().quit(0)
 
@@ -213,6 +215,8 @@ func _check_inn_use() -> void:
 		var why: String = await one.run(self) if car or CheckRun.only()[0] == "sky" else await one.run(self, player) if CheckRun.only()[0] in ["audio", "snow"] else await one.run(self, player, inn)
 		if why != "":
 			return _use_fail(why)
+		if not CheckRun.failures.is_empty():   # what watched along meanwhile (ArmWatch)
+			return _use_fail("\n  - ".join(CheckRun.failures))
 		print("CHECK OK (only %s)" % CheckRun.only()[0])
 		return get_tree().quit(0)
 	var chair := inn.to_global(Vector3(-2.5, 0.0, 0.93))

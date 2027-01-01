@@ -107,6 +107,18 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		props._sit(player, s)
 		if player.seated or player.global_position.distance_to(stood) > 0.05:
 			return "getting up from the seat at %s left the keeper at %s" % [s[0], player.global_position]
+	props._sit(player, OutsideProps.SEATS[0])   # on the swing your own legs hang from the seat, and your eyes ride on it
+	for i in 3:
+		await get_tree().physics_frame
+	var you := props._sitter
+	var off: float = player.global_position.distance_to(props.to_global(OutsideProps.SEATS[0][0]))
+	if you == null or not you._legs.is_visible_in_tree() or not props._swing.is_ancestor_of(you) or off > 0.3:
+		return "sitting on the swing you have no legs (%s), or you are %.2f m off it" % [you, off]
+	props._sit(player, OutsideProps.SEATS[0])
+	for i in 2:
+		await get_tree().physics_frame
+	if is_instance_valid(you) and not you.is_queued_for_deletion() or props._rider != null or player.global_position.distance_to(stood) > 0.3:
+		return "getting up from the swing left your legs on it, or you (%s)" % player.global_position
 	while player.blending():   # the next check aims with this camera
 		await get_tree().process_frame
 	if placed_n < 3 and np.count_of("keeper") <= before_prints:
