@@ -109,6 +109,8 @@ func prepare_zone() -> void:
 			road_model.remove_child(n)
 			n.owner = null
 			far.add_child(n)
+			if String(n.name).begins_with("Look_tpoles"):
+				AmbientLife.poles = AmbientLife.poles.filter(is_instance_valid) + [n]
 			if n.name == &"Road_terrainfar":   # walkable all the same: a heightmap, cheap where its trimesh was not
 				far_hm = SOLID.heightmap(n, 2.0)   # build_road.py GR
 		elif n.name == &"Road_terrainupland":   # the rise to Maplewood Falls' mountain: a heightmap too, on its own grid

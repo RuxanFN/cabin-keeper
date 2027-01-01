@@ -671,6 +671,17 @@ func gust() -> void:
 	do_act("startle", 1.1)
 
 
+## A mouse in the wall (AmbientLife), at `at` in the world: her ears go to it, and her eyes if she is awake and idle.
+func hear(at: Vector3) -> void:
+	if carried or not can_process():
+		return
+	rig.twitch(0)
+	rig.twitch(1)
+	if not busy() and pose != "sleep":
+		look_to = (get_parent() as Node3D).to_local(at)
+		look_t = 3.0
+
+
 ## Up against your boots if she trusts you and you are near, else the snuggest corner of the cabin.
 func hide_from_storm() -> void:
 	mood = "scared"

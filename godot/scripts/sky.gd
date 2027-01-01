@@ -90,6 +90,7 @@ var gold := 0.0     ## golden-hour amount (the sun low), 0 to 1
 var _hour_hand: Node3D
 var _min_hand: Node3D
 var _pendulum: Node3D
+var _ticked := 0.0
 var _t := 0.0
 
 
@@ -443,7 +444,8 @@ func update_sky(t: float) -> void:
 	var alpen := smoothstep(0.1, -0.02, sun_dir.y) * smoothstep(-0.22, -0.08, sun_dir.y) * (1.0 - cl)
 	sun_now = Vector4(sun_dir.x, sun_dir.y, sun_dir.z, 1.0 - cl)
 	RenderingServer.global_shader_parameter_set("ck_alpen", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, alpen))
-	_mat.set_shader_parameter("uAurora", aurora_tonight() * smoothstep(-0.15, -0.3, sun_dir.y) * (1.0 - cl))
+	SkyLook.aurora = aurora_tonight() * smoothstep(-0.15, -0.3, sun_dir.y) * (1.0 - cl)
+	_mat.set_shader_parameter("uAurora", SkyLook.aurora)
 	env.fog_light_color = hor.linear_to_srgb()   # still read by the pond water (uSky)
 	# the key light: the moon by night, the sun from first light
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)
@@ -667,6 +669,10 @@ func _update_inn(t: float) -> void:
 		_hour_hand.rotation.z = -fmod(hours, 12.0) / 12.0 * TAU
 	if _pendulum:
 		_pendulum.rotation.z = sin(t * PI) * 0.12   # one tick a second
+		if floorf(t + 0.5) != _ticked:   # at each end of its swing
+			_ticked = floorf(t + 0.5)
+			if GameState.n.get("live", false) and not Sfx._outside() and get_viewport().get_camera_3d().global_position.y > _pendulum.global_position.y - 2.4:   # not down in the cellar
+				Sfx.play("clock_tick", _pendulum.global_position, 0.8, 1.0 if fmod(_ticked, 2.0) == 0.0 else 0.93, "SFX", 2.0)
 
 
 ## 1.0 frostTarget() and updateFrost(): windows start clear at dusk; only a cold night frosts them over, slowly in, a bit quicker out.

@@ -85,6 +85,7 @@ func _ready() -> void:
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
 	await LoadingScreen.step(0.83)
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)
+	add_child(AmbientLife.new())   # the small sounds of the world around you, here, on the road and in the town
 	await LoadingScreen.step(0.85)
 	$Inn.add_child(RoofSnow.new())   # 2.0: clumps of snow slide off the roof now and then (rigid bodies)
 	await LoadingScreen.step(0.88)

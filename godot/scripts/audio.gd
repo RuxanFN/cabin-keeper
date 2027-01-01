@@ -744,8 +744,8 @@ func hold(sound: String, vol: float, pitch := 1.0) -> void:
 
 
 ## The same for something that goes on at a place (a fire, a fryer, a pot): call it every frame while it does. `loop_<sound>` in PADS;
-## one of each kind sounds at a time. `size` as in `play`.
-func bed(sound: String, at: Vector3, vol := 1.0, size := 2.0) -> void:
+## one of each kind sounds at a time. `size` as in `play`; `bus` for one that is weather, not a thing in the room.
+func bed(sound: String, at: Vector3, vol := 1.0, size := 2.0, bus := "") -> void:
 	var k := "bed_" + sound
 	if not _holds.has(k):
 		var p := AudioStreamPlayer3D.new()
@@ -756,7 +756,7 @@ func bed(sound: String, at: Vector3, vol := 1.0, size := 2.0) -> void:
 	var q: AudioStreamPlayer3D = _holds[k].p
 	q.global_position = at
 	q.unit_size = size
-	q.bus = "Muffled" if _through_wall(at) else "SFX"
+	q.bus = bus if bus != "" else "Muffled" if _through_wall(at) else "SFX"
 	hold(k, vol)
 
 
