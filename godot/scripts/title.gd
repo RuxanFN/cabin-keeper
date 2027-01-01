@@ -90,6 +90,8 @@ func _ready() -> void:
 		_ui_shots.call_deferred(_args[_args.find("--ui-shots") + 1])
 	elif "--autocontinue" in _args:   # dev: Continue by itself, to test the real launch path (back the save up first)
 		get_tree().create_timer(1.5).timeout.connect(_on_start)
+	elif "--menu-picture" in _args:
+		add_child(load("res://tools/menu_picture.gd").new())
 	if "--shot" in _args and not _check:
 		_shoot.call_deferred(_args[_args.find("--shot") + 1])
 
@@ -140,15 +142,13 @@ func _build_world() -> void:
 	# the Snowfall node added to the inn above is 1.0's snow; the spike's square billboard flakes drew screen-sized squares when one drifted past the camera
 
 
-## A different night each time the menu opens: steady snow, a blizzard, or a clear night with the northern lights.
-## `--weather <name>` picks one for shots. GameState.n is rebuilt before any night starts, so this never leaks into play.
+## The splash's weather, or a new one (Boot.pick_weather). GameState.n is rebuilt before any night starts, so this never leaks into play.
 func _pick_weather() -> void:
-	var i := _args.find("--weather")
-	weather = _args[i + 1] if i >= 0 and i + 1 < _args.size() else ["", "", "blizzard", "clear"].pick_random()
-	if weather == "steady":
-		weather = ""
+	weather = Boot.pick_weather() if Boot.weather == null else Boot.weather
+	Boot.weather = null
 	GameState.n.event = weather
 	NightSky.cloud_hold = 0.0 if weather == "clear" else -1.0
+	NightSky.aurora_hold = 0.0   # only on the clear night: the splash comes out on a picture of this sky (menu_wait.gd)
 
 
 ## A slow drift in front of the cabin, between the pines beside the gate, aimed left of it so the cabin sits right of the menu.
@@ -202,6 +202,7 @@ func _start_drone() -> void:
 func _exit_tree() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
+	NightSky.aurora_hold = -1.0
 
 
 func _process(dt: float) -> void:
@@ -233,13 +234,7 @@ func _build_ui() -> void:
 	Boot.pump()
 	var u := UiStyle.u()
 	var vp := DisplayServer.window_get_size()
-	# `.title` background: radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), then a
-	# linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))
-	var shade := UiStyle.wash(Vector2(0.0, 0.6), Vector2(0.7, 0.9), Color(0.055, 0.035, 0.027, 0.74), Color(0.055, 0.035, 0.027, 0.26), Color(0.055, 0.035, 0.027, 0.0), 0.55, 0.75 / 0.55 * 0.55)
-	var sm := shade.material as ShaderMaterial
-	sm.set_shader_parameter("s2", 0.75 / 1.0)   # the last stop is at 75% of the radius, then clear
-	sm.set_shader_parameter("lin_from", 0.55)
-	_ui.add_child(shade)
+	_ui.add_child(UiStyle.title_shade())
 	var col := VBoxContainer.new()   # placed by _fit_column
 	col.add_theme_constant_override("separation", 0)
 	_ui.add_child(col)
@@ -505,6 +500,7 @@ func _go() -> void:
 	GameState.ui_open = false
 	GameState.n = GameState.fresh_night()
 	NightSky.cloud_hold = -1.0
+	NightSky.aurora_hold = -1.0
 	var t := create_tween()
 	t.tween_property(_music, "volume_db", -60.0, 0.6)
 	_going = true   # the camera leans in toward the door while the screen fades
@@ -661,19 +657,15 @@ func _fit_column() -> void:
 	var k := PixelUi.px()
 	var zoom := PixelUi.title_zoom() if main else 1.0
 	var t := k * zoom   # screen pixels per art pixel of this view
-	_col.scale = Vector2(zoom, zoom)
 	_col.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_logo.visible = main
-	_logo.custom_minimum_size = BiscuitLogo.SIZE * k
-	for b in _menu:
-		b.fit()
-	_gap.custom_minimum_size.y = (MenuWord.step(MenuWord.screen().y) / 2.0 - 5.0 if main else 8.0) * k
-	_gap.custom_minimum_size.y = roundf(_gap.custom_minimum_size.y / k) * k
-	var s := _col.get_combined_minimum_size() * zoom
-	var spare := vp.y - s.y
-	var at := Vector2(maxf(vp.x * 0.058, 24.0 * t), clampf(spare * 0.5, minf(46.0 * t, spare * 0.6), spare)) if main else (vp - s - Vector2(0, 8.0 * k)) * 0.5   # the 8 are the gap's, over the heading
-	_col.position = (at / t).floor() * t   # 46: room for the chimney's smoke
-	_col.size = Vector2.ZERO   # shrink to the view that shows
+	if main:
+		BiscuitLogo.place(_col, _logo, _gap, _menu, vp)
+	else:
+		_col.scale = Vector2.ONE
+		_gap.custom_minimum_size.y = 8.0 * k
+		_col.position = ((vp - _col.get_combined_minimum_size() - Vector2(0, 8.0 * k)) * 0.5 / k).floor() * k   # the 8 are the gap's, over the heading
+		_col.size = Vector2.ZERO   # shrink to the view that shows
 	if is_instance_valid(_song):   # it frees itself after a while
 		_song.visible = main   # a page in the middle would cut across it
 	if main:   # the song and the version keep the logo's margins (its picture has 2 empty pixels round it)
@@ -695,17 +687,26 @@ func _build_footer() -> void:
 	_ver = ver
 
 
-## The menu comes up as the splash's camera lands (splash.gd hid it).
-func show_menu() -> void:
+## The menu comes up as the splash's camera lands (splash.gd hid it). `logo_up`: the splash shows the logo there already (menu_wait.gd).
+func show_menu(logo_up := false) -> void:
 	_ui.visible = true
-	_ui.modulate.a = 0.0
-	create_tween().tween_property(_ui, "modulate:a", 1.0, 0.5)
-	_fade_in(_views.main, 0.0)
+	if not logo_up:
+		_ui.modulate.a = 0.0
+		create_tween().tween_property(_ui, "modulate:a", 1.0, 0.5)
+	_fade_in(_views.main, 0.2 if logo_up else 0.0, not logo_up)
+
+
+## The menu's music, already playing since the splash's dive.
+func take_music(m: AudioStreamPlayer) -> void:
+	_music.queue_free()
+	_music = m
+	m.reparent(self)
+	m.finished.connect(_next_song)
 
 
 ## The menu comes up one piece at a time: the logo, then each button 80 ms apart.
-func _fade_in(main: Control, wait := 0.5) -> void:
-	var pieces: Array = [_logo]
+func _fade_in(main: Control, wait := 0.5, logo := true) -> void:
+	var pieces: Array = [_logo] if logo else []
 	pieces.append_array(main.get_children())   # the menu's buttons, one by one
 	var i := 0
 	for p in pieces:

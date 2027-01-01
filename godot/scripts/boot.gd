@@ -34,13 +34,22 @@ var _starts := PackedInt64Array()
 var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _stop := false
-var holding := false       ## the film's first frame stays up until `go` (the curtain, while the title loads)
+var weather = null         ## the title's weather, if the splash has picked it (pick_weather)
 var _next := 0             ## the next frame to decode
 var _queue: Array = []     ## [frame, Image]
 var _tex: RID
 var _playing := false
 var _began := 0            ## when the film's first frame is, us
 var _faded := 0            ## when the splash came over the Godot screen, us
+
+
+## A different night each time the menu opens: steady snow, a blizzard, or a clear night with the northern lights. `--weather <name>`
+## picks one for shots. Here, for the splash comes out on a picture of it before there is a title.
+static func pick_weather() -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--weather")
+	var w: String = args[i + 1] if i >= 0 and i + 1 < args.size() else ["", "", "blizzard", "clear"].pick_random()
+	return "" if w == "steady" else w
 
 
 static func direct() -> bool:
@@ -141,7 +150,7 @@ func _decode() -> void:
 		_lock.lock()
 		var stop := _stop
 		var i := _next
-		if _playing and not holding and _sizes:   # behind (the game loads on every core): leave out what is past, never the last one
+		if _playing and _sizes:   # behind (the game loads on every core): leave out what is past, never the last one
 			i = maxi(_next, mini(int(since() * FPS) + 1, _sizes.size() - 1))
 		var full := _queue.size() >= AHEAD or i >= _sizes.size()
 		if not stop and not full:
@@ -171,15 +180,6 @@ func play(wait := 0.0) -> void:
 	_faded = _began
 
 
-## The title is nearly ready: the film starts from its first frame, which is the one held.
-func go() -> void:
-	_lock.lock()
-	if holding:
-		_began = Time.get_ticks_usec()
-		holding = false
-	_lock.unlock()
-
-
 ## Seconds since the splash began, though its last frame is long up; under 0 before.
 func since() -> float:
 	return (Time.get_ticks_usec() - _began) / 1000000.0
@@ -199,7 +199,7 @@ func over() -> bool:
 func advance() -> void:
 	if not _playing:
 		return
-	var up := 0.0 if holding else since()
+	var up := since()
 	time = maxf(0.0, up)
 	var got: Array = []
 	_lock.lock()

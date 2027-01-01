@@ -2,10 +2,11 @@ extends Node
 ## The game's main scene: the Godot logo, the KC Interactive splash, then the title, as one camera move.
 ## Biscuit taps a snow globe, its snow swirls up, and the camera goes through the glass and between the letters into the little
 ## cabin's own night, which is the menu's. boot.gd draws the pictures. Here:
-##   logo   the Godot screen, still and silent, until the curtain is up; then the splash's first frame, moving
-##          (shaders/splash_idle.gdshader), while the title's scripts load on a worker (at least LOGO_MIN).
+##   logo   the Godot screen, still and silent, while the title's scripts load on a worker (at least LOGO_MIN).
 ##   show   the splash, 4 s, once. The title is built behind it, then shown a few parts a frame (its first draw compiles shaders).
 ##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
+## With the curtain (curtain_show.gd) the splash plays at once, whatever is loading, and comes out on a picture of the menu's view
+## (menu_wait.gd), which stays until the live one is ready behind it. Nothing may make the splash wait (Kevin, 2026-12-31).
 ## It can't be skipped (Kevin, 2026-12-29): the game is read behind it, or the loading screen would take that much longer. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
 ## Launch flags that mean "go straight to a scene" (`Boot.DIRECT`) skip it all, unless `--title` is given.
 
@@ -22,7 +23,7 @@ const T_UI := 1.15         ## the menu comes up, seconds into the landing
 const WARM := "res://assets/splash/materials.res"   ## one of each kind of material in the title: `-- --list-materials` writes it (`list_materials`)
 const GAME := "res://assets/splash/game_materials.res"   ## the same for the inn, the road and the town, less what the title has: written behind the loading screen (loading_screen.gd)
 const SMOOTH := 3          ## smooth frames in a row that say the title is ready...
-const WAKE := 0.6          ## under the curtain: seconds before the cut the title goes back to its full frame rate...
+const WAKE := 0.6          ## under the curtain: the most seconds to wait for SMOOTH
 ## The cabin's furniture (InnDress.lib_path), read beside the title's scripts, which take as long
 const LIBS := ["clay_furniture.glb", "clay_cabin.glb", "furniture.gltf", "decor.gltf", "extras.gltf", "items.gltf", "props.gltf", "kitchen.glb", "treats.glb", "clay_snowman.glb", "clay_inside.glb", "clay_beds.glb", "clay_lamps.glb"]
 const SOLID := preload("res://scripts/static_collision.gd")
@@ -30,7 +31,6 @@ const BUFFERS := 4         ## `_make_buffers`
 const SORT_MS := 50        ## ms of sorting collision shapes a frame, which only the curtain hides
 const FIRST := 4.0         ## s after the start the reading begins, though the curtain is not up
 const FILL_MAX := 40.0     ## s `_fill` may take: a slow computer builds the rest at the menu
-const RESTING := 30        ## ...from this
 const UNSEEN_SCALE := 0.25 ## under the curtain the title is first drawn small (as LoadingScreen.UNSEEN_SCALE): at full size a busy graphics card took 10 s, and the snow stood still
 const SETTLE_MAX := 1.5    ## ...or this many seconds: a slow computer never gets three
 
@@ -45,6 +45,7 @@ var _sorted := false       ## the physics has sorted the collision shapes (SOLID
 var _raising := false      ## waiting for the curtain to come up
 var _far := false          ## the curtain (curtain.gd) shows the splash, over this window: here the Godot screen stays up under it
 var _title: Node
+var _tune: AudioStreamPlayer   ## the menu's music, before there is a title
 var _job := -1             ## the worker's task: the keepers' bodies for the menu's two photos, a second each
 var _kinds: Array = []     ## [class, its properties] of the materials to make up behind the Godot screen
 var _kept: Array = []
@@ -101,12 +102,7 @@ func _process(dt: float) -> void:
 			_wait()
 		"show":
 			Boot.advance()
-			if _far:
-				if Boot.time < CUT - WAKE:
-					return
-				if Engine.max_fps == RESTING:
-					_full()
-			elif not _title or (Boot.time < REVEAL and not _fast):
+			if not _far and (not _title or (Boot.time < REVEAL and not _fast)):
 				return _canvas.queue_redraw()
 			_live()
 			if _reveal(dt) and (_at_cut() or _fast):
@@ -118,6 +114,8 @@ func _process(dt: float) -> void:
 					_title._drone.t = 0.0
 				if _far:   # the live title shows at once, and the curtain fades off it
 					_over = 1.0
+					_land = FLY - 1.0   # the picture's camera has flown in already
+					_title.show_menu(true)
 					Boot.curtain.tell({"do": "land", "secs": BLEND})
 		"land":
 			if not is_instance_valid(_title):   # already on its way to a game
@@ -164,10 +162,12 @@ func _wait() -> void:
 	_show.call_deferred()   # after the grain, which Godot draws at the end of this frame
 
 
-## The curtain plays the splash as soon as it can, and the title loads behind it.
+## The curtain plays the splash as soon as it can, and the title loads behind it and the picture it comes out on.
 func _raise() -> void:
 	_raising = true
-	var up: bool = await Boot.curtain.raise({"do": "splash", "volume": _volume()})
+	Boot.weather = Boot.pick_weather()
+	Boot.curtain.heard.connect(func(what): if what == "cut": _early_music())
+	var up: bool = await Boot.curtain.raise({"do": "splash", "volume": _volume(), "weather": Boot.weather, "saved": GameState.load_game()})
 	_raising = false
 	if not up:
 		Boot.open_frames()
@@ -175,8 +175,7 @@ func _raise() -> void:
 	_far = true
 
 
-## The road, the town and the inn, for the menu's drone and for the game, go in behind the film's first frame, which the curtain keeps
-## moving. At the menu they froze it for up to a second at a time, for 12 s (Kevin, 2026-12-31: "stutters like crazy").
+## The road, the town and the inn, for the menu's drone and for the game, go in behind the picture of the menu. At the menu they froze it for up to a second at a time, for 12 s (Kevin, 2026-12-31: "stutters like crazy").
 func _fill() -> void:
 	var world: GDScript = load("res://scripts/world.gd")
 	var ls: GDScript = load("res://scripts/loading_screen.gd")
@@ -218,10 +217,7 @@ func _show() -> void:
 		_smooth = 0
 		_full()
 	_state = "show"
-	if _far:   # only now, with nothing left to wait for: Biscuit may lift her paw
-		Boot.curtain.tell({"do": "go", "after": 0.0})
-		Boot.play()
-		Engine.max_fps = RESTING   # nobody sees the title yet: the graphics card is the curtain's
+	if _far:
 		return
 	Boot.play()
 	_sound = AudioStreamPlayer.new()
@@ -266,7 +262,7 @@ func _build() -> void:
 	get_tree().current_scene = _title
 	_title._music.stop()   # it starts as the camera comes out of the snow
 	_title._ui.visible = false
-	_title.far = FROM
+	_title.far = 0.0 if _far else FROM
 	for path in [".", "Inn", "Inn/Model"]:
 		for c in _title.get_node(path).get_children():
 			if c is Node3D and c.visible and c.name != "Inn" and c.name != "Model":
@@ -340,21 +336,33 @@ func _reveal(dt: float) -> bool:
 
 ## Out of the snow: the live title, its camera flying in and slowing into the menu.
 func _come_in(dt: float) -> void:
-	if not _title._music.playing:
-		_music_in()
+	if _tune:
+		_title.take_music(_tune)
+		_tune = null
+	elif not _title._music.playing:
+		_music_in(_title._music)
 	_over = minf(1.0, _over + dt / BLEND)
 	_land += dt
 	if _fast:
 		_land = FLY
-	_title.far = FROM * pow(1.0 - minf(1.0, _land / FLY), 2.6)
+	_title.far = 0.0 if _far else FROM * pow(1.0 - minf(1.0, _land / FLY), 2.6)
 	if not _title._ui.visible and _land >= T_UI:
 		_title.show_menu()
 	if _land >= FLY and _over >= 1.0 or _fast:
 		_done()
 
 
-func _music_in() -> void:
-	var m: AudioStreamPlayer = _title._music
+## The splash has come out on the menu's picture: its music starts there, and the title takes it over.
+func _early_music() -> void:
+	_tune = AudioStreamPlayer.new()
+	_tune.stream = load(Sfx.record_path(Sfx.RECORDS.keys()[0]))   # title.gd _songs
+	var v: float = GameState.settings.get("music", 0.55)
+	_tune.volume_db = -80.0 if v <= 0.0 else linear_to_db(v)   # title.gd _apply_volume
+	add_child(_tune)
+	_music_in(_tune)
+
+
+func _music_in(m: AudioStreamPlayer) -> void:
 	var to := m.volume_db
 	m.volume_db = -40.0
 	m.play()

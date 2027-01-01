@@ -117,6 +117,15 @@ static func draw_round_gradient(ci: CanvasItem, rect: Rect2, r: float, a: Color,
 	ci.draw_polygon(pts, cols)
 
 
+## The dark behind the title's menu.
+static func title_shade() -> ColorRect:
+	# `.title` background: radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), then a
+	# linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))
+	var shade := wash(Vector2(0.0, 0.6), Vector2(0.7, 0.9), Color(0.055, 0.035, 0.027, 0.74), Color(0.055, 0.035, 0.027, 0.26), Color(0.055, 0.035, 0.027, 0.0), 0.55, 0.75)
+	(shade.material as ShaderMaterial).set_shader_parameter("lin_from", 0.55)
+	return shade
+
+
 ## A radial wash over the whole parent (see shaders/ui_wash.gdshader). Returns the ColorRect so the caller can set uniforms.
 static func wash(center: Vector2, radii: Vector2, c0: Color, c1: Color, c2: Color, s1: float, s2 := 1.0) -> ColorRect:
 	var r := ColorRect.new()

@@ -12,6 +12,12 @@ uniform float s2 = 1.0;
 uniform float lin_from = 1.0;
 uniform vec4 lin_col : source_color = vec4(0.043, 0.031, 0.039, 0.55);
 
+varying vec4 tint;   // the fade
+
+void vertex() {
+	tint = COLOR;
+}
+
 void fragment() {
 	float d = length((UV - center) / radii);
 	vec4 c = d < s1 ? mix(c0, c1, d / s1) : mix(c1, c2, clamp((d - s1) / max(s2 - s1, 0.0001), 0.0, 1.0));
@@ -19,5 +25,5 @@ void fragment() {
 	vec4 lin = vec4(lin_col.rgb, lin_col.a * clamp((UV.y - lin_from) / max(1.0 - lin_from, 0.0001), 0.0, 1.0));
 	float a = c.a + lin.a * (1.0 - c.a);
 	vec3 rgb = a > 0.0 ? (c.rgb * c.a + lin.rgb * lin.a * (1.0 - c.a)) / a : vec3(0.0);
-	COLOR = vec4(rgb, a);
+	COLOR = vec4(rgb, a) * tint;
 }
