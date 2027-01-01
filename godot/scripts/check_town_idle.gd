@@ -16,6 +16,7 @@ static func run(life: TownLife, player: Node3D) -> String:
 
 static func hands(under: Node) -> String:
 	var bad := []
+	seed(1)   # the same look about and timing each run
 	var looks := TownFolk.OUTFITS + TownFolk.everyone().map(func(f): return f.look)
 	for look in looks:
 		var g := Guest.come({"look": look, "key": "idler", "name": ""}, under)
@@ -46,6 +47,7 @@ static func hands(under: Node) -> String:
 			if d != "walk" and (over > SLACK or back < BEHIND):
 				bad.append("%s to %s: %.1f rad round, %.2f m behind" % [look.tripo, d, over, back])
 		g.free()
+	randomize()
 	return "" if bad.is_empty() else "town idle: %d of %d moves swing an arm about: %s" % [bad.size(), looks.size() * AFTER.size(), ", ".join(bad.slice(0, 12))]
 
 
