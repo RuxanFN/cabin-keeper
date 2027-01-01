@@ -7,6 +7,8 @@ extends Node
 ##   land   the snow clears off the live title, whose camera flies in and slows into the menu.
 ## With the curtain (curtain_show.gd) the splash plays at once, whatever is loading, and comes out on a picture of the menu's view
 ## (menu_wait.gd), which stays until the live one is ready behind it. Nothing may make the splash wait (Kevin, 2026-12-31).
+## Without one (it can fail, or not be there) loading would freeze the film, so all of it comes first, behind the Godot screen and the
+## word "Loading", and the film then runs straight into the live menu.
 ## It can't be skipped (Kevin, 2026-12-29): the game is read behind it, or the loading screen would take that much longer. Nothing here may name a heavy script (Cheats, Guest, LoadingScreen...): see boot.gd.
 ## Launch flags that mean "go straight to a scene" (`Boot.DIRECT`) skip it all, unless `--title` is given.
 
@@ -39,6 +41,7 @@ var _fast := false         ## --check / --shot: skip the splash after a moment
 var _ahead := false        ## the game is being read (GameState.load_ahead)
 var _state := ""           ## logo, show, land
 var _canvas: Control       ## the pictures
+var _hint: Control         ## "Loading...", where there is no curtain
 var _sound: AudioStreamPlayer
 var _buffers := false      ## `_make_buffers` is done
 var _sorted := false       ## the physics has sorted the collision shapes (SOLID.presort)
@@ -59,7 +62,11 @@ var _land := 0.0           ## seconds into the landing
 
 func _ready() -> void:
 	if Boot.is_curtain():
-		add_child(load("res://scripts/curtain_show.gd").new())
+		var show: GDScript = load("res://scripts/curtain_show.gd")
+		if show and show.can_instantiate():
+			add_child(show.new())
+		else:   # at once, so the game does without it
+			get_tree().quit(1)
 		return
 	if Boot.direct():
 		load("res://scripts/cheats.gd").install(get_tree())
@@ -81,14 +88,17 @@ func _ready() -> void:
 	_canvas.draw.connect(func(): Boot.paint(_canvas.get_canvas_item(), _canvas.size, 1.0 - smoothstep(0.0, 1.0, _over)))
 	layer.add_child(_canvas)
 	ResourceLoader.load_threaded_request(TITLE)   # its scripts, one thread for 12 s: the longest of it all, so first
-	if Boot.curtain:
+	if not _fast:
 		_make_buffers()
+	if not Boot.curtain and not _fast:
+		_say_loading()
+	if Boot.curtain:
 		_raise()
 		while _raising and Time.get_ticks_msec() < FIRST * 1000.0:   # reading at once, on every core, held it up by 1.5 s
 			await get_tree().process_frame
 	_kinds = kinds_in(WARM)
 	Boot.kinds = kinds_in(GAME) if not _fast else []
-	if Boot.curtain and ResourceLoader.exists(SOLID.BAKED):
+	if not _fast and ResourceLoader.exists(SOLID.BAKED):
 		ResourceLoader.load_threaded_request(SOLID.BAKED)
 	if DisplayServer.get_name() != "headless":   # its renderer crashes when two threads make meshes at once
 		for l in LIBS:
@@ -134,7 +144,7 @@ func _wait() -> void:
 		Boot.make_up(_kinds.pop_back())
 	elif Boot.kinds and LIBS.all(func(l): return ResourceLoader.load_threaded_get_status("res://assets/models/" + l) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 		Boot.make_up(Boot.kinds.pop_back())
-	elif _far and not _sorted and ResourceLoader.load_threaded_get_status(SOLID.BAKED) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	elif not _fast and not _sorted and ResourceLoader.load_threaded_get_status(SOLID.BAKED) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		var t0 := Time.get_ticks_msec()
 		while not _sorted and Time.get_ticks_msec() - t0 < SORT_MS:
 			_sorted = SOLID.presort()
@@ -143,7 +153,7 @@ func _wait() -> void:
 	if not _ahead and not _fast and DisplayServer.get_name() != "headless":
 		_ahead = true
 		GameState.load_ahead()   # the inn, its road and town: beside the shaders still to come and the film
-	if Boot.kinds or (_far and not _sorted):   # those stop this thread for up to 0.3 s, which only the curtain hides
+	if Boot.kinds or (not _fast and not _sorted):   # those stop this thread for up to 0.3 s, which only the curtain or a still picture hides
 		return
 	if DisplayServer.get_name() != "headless":   # its renderer can't make meshes on two threads at once
 		var guest: GDScript = load("res://scripts/guest.gd")
@@ -171,8 +181,17 @@ func _raise() -> void:
 	_raising = false
 	if not up:
 		Boot.open_frames()
+		_say_loading()
 		return
 	_far = true
+
+
+## No curtain: the Godot screen stays until the film can run without a stop, so it says why.
+func _say_loading() -> void:
+	_hint = load("res://ui/pixel_hud.gd").text("Loading...")
+	_canvas.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+	_hint.position.y -= _canvas.size.y * 0.12
 
 
 ## The road, the town and the inn, for the menu's drone and for the game, go in behind the picture of the menu. At the menu they froze it for up to a second at a time, for 12 s (Kevin, 2026-12-31: "stutters like crazy").
@@ -197,9 +216,9 @@ func _volume() -> float:
 
 
 func _show() -> void:
-	if not Boot.curtain:
+	if _fast:
 		Quality.display()
-	if Boot.curtain:   # the title is built and first drawn behind the still Godot screen: its first frames keep the graphics card from the curtain too
+	else:   # the title is built and first drawn behind the still Godot screen: its first frames keep the graphics card from the curtain too
 		_state = "build"
 		while not _buffers:
 			await get_tree().process_frame
@@ -211,14 +230,16 @@ func _show() -> void:
 			await get_tree().process_frame
 		while _raising:
 			await get_tree().process_frame
-		if _far:
-			await _fill()
+		await _fill()
 		_settle = 0.0
 		_smooth = 0
 		_full()
 	_state = "show"
 	if _far:
 		return
+	if _hint:
+		_hint.queue_free()
+	get_viewport().disable_3d = not _fast   # until REVEAL: the graphics card is the film's
 	Boot.play()
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = load("res://assets/splash/splash.wav")
@@ -252,7 +273,7 @@ func _make_buffers() -> void:
 
 ## The title behind the picture. The build holds the main thread, so Boot draws meanwhile (`Boot.pump`).
 func _build() -> void:
-	if not Boot.curtain:
+	if _fast:
 		RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
 		Boot.hold(true)
 		get_tree().node_added.connect(_tick)
@@ -277,7 +298,7 @@ func _build() -> void:
 
 ## The scene draws the picture itself again.
 func _hand_over() -> void:
-	if Boot.curtain:
+	if not _fast:
 		load("res://scripts/guest.gd").drop_bare()
 		return
 	get_tree().node_added.disconnect(_tick)

@@ -9,7 +9,7 @@ extends Node
 
 signal heard(what: String)
 
-const WAIT := 6.0             ## seconds to wait for the curtain to come up, before doing without it
+const WAIT := 15.0            ## seconds to wait for the curtain to come up, before doing without it: a busy computer took 5.4, and the game reads on meanwhile
 const TOKEN := 8
 
 var stats := {}               ## what the curtain measured, for tools/startup_log.gd

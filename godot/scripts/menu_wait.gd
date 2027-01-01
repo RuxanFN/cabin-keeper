@@ -28,7 +28,7 @@ static func name_of(weather: String) -> String:
 func _init(weather: String, saved: bool) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pic.texture = load(name_of(weather))
+	_pic.texture = load(name_of(weather)) if ResourceLoader.exists(name_of(weather)) else _plain()
 	_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_mat.shader = load("res://shaders/menu_wait.gdshader")
 	var snow: Vector2 = SNOW[weather if weather else "steady"]
@@ -55,6 +55,13 @@ func _init(weather: String, saved: bool) -> void:
 	words.get_child(0).add_child(_word)
 	_word.modulate.a = 0.0
 	_logo.modulate.a = 0.0
+
+
+## Only the night, where the picture is not there (the files were updated and Godot has not imported them yet).
+static func _plain() -> Texture2D:
+	var img := Image.create_empty(24, 10, false, Image.FORMAT_RGB8)
+	img.fill(Boot.NIGHT)
+	return ImageTexture.create_from_image(img)
 
 
 func _process(dt: float) -> void:

@@ -18,7 +18,7 @@ var _splash: Control
 var _load: Control            ## loading_view.gd
 var _dark: ColorRect
 var _sound: AudioStreamPlayer
-var _wait: MenuWait           ## under the film: what it comes out on, until the title is ready
+var _wait: Control            ## under the film: what it comes out on, until the title is ready
 var _goal := 0.0
 var _fade := 1.0              ## the splash, going
 var _cut := false             ## the last frame has come
@@ -158,7 +158,7 @@ func _do(msg: Variant) -> void:
 # --- the splash -----------------------------------------------------------------------------------
 
 func _play(msg: Dictionary) -> void:
-	_wait = MenuWait.new(msg.weather, msg.saved)
+	_wait = load("res://scripts/menu_wait.gd").new(msg.weather, msg.saved)
 	_win.add_child(_wait)
 	_splash = Control.new()
 	_splash.set_anchors_preset(Control.PRESET_FULL_RECT)
