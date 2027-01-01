@@ -49,11 +49,13 @@ func step(dt: float, on: bool) -> void:
 		dir = dir.slerp(v.normalized(), 1.0 - exp(-dt * 7.0)) if dir.dot(v.normalized()) > -0.99 else dir.rotated(0.2)
 	dir = dir.normalized()
 	_beat += dt * (18.0 if f.run > 0.0 else 7.0)
-	var long := clampf(float(FishData.TYPES[f.fish].len) * 1.5, 0.3, 0.8)
+	var lake := f.pond is LakePond
+	var long := clampf(float(FishData.TYPES[f.fish].len) * 1.5, 0.3, 0.8) * (1.4 if lake else 1.0)   # farther off, in wider water
 	var mid := Vector2(f.at.x, f.at.z) - dir * long * 0.45   # the line is in its mouth
 	_quad.transform = Transform3D(Basis(Vector3.UP, -dir.angle()) * Basis.from_scale(Vector3.ONE * long),
-			Vector3(mid.x, LAKE_LIFT if f.pond is LakePond else -0.015 + LIFT, mid.y))
+			Vector3(mid.x, LAKE_LIFT if lake else -0.015 + LIFT, mid.y))
 	_mat.set_shader_parameter("beat", _beat)
+	_mat.set_shader_parameter("light", 1.8 if lake else 1.0)
 	_mat.set_shader_parameter("near", f.prog)
 	_mat.set_shader_parameter("gold", 1.0 if f.fish == "golden" else 0.0)
 

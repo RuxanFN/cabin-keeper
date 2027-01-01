@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform float beat = 0.0;
 uniform float near = 0.0;    // 0 deep and far .. 1 at the top
 uniform float gold = 0.0;
+uniform float light = 1.0;   // the lake is brighter than the pond under its ice
 
 void fragment() {
 	vec2 q = vec2(UV.x - 0.5, (UV.y - 0.5) * 0.5);
@@ -20,6 +21,6 @@ void fragment() {
 	float back = body * (1.0 - smoothstep(0.0, wide, abs(q.y)));
 	vec3 dark = vec3(0.004, 0.012, 0.018);
 	vec3 pale = mix(vec3(0.16, 0.26, 0.27), vec3(0.75, 0.42, 0.08), gold);
-	ALBEDO = mix(pale * (0.45 + 0.55 * near), dark, back * 0.85);   // its flanks catch the light, its back is dark
+	ALBEDO = mix(pale * light * (0.6 + 0.5 * near), dark, back * 0.5);   // its flanks catch the light, its back is dark
 	ALPHA = a * mix(0.7, 0.95, near);
 }

@@ -71,8 +71,7 @@ func _ready() -> void:
 
 func _bare() -> void:
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if l.layer > 0 and not l.has_method("word") and not l.has_method("_draw_pad"):   # all but the fight's own bar
-			l.visible = false
+		l.visible = l.layer <= 0 or l.has_method("word") or l.has_method("_draw_pad")   # the hands and the fight's own bar
 
 
 ## A cast and a fight: a run, the rod led the wrong way till it is red, and the fish brought in.
