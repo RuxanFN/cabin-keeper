@@ -371,7 +371,7 @@ func _visible() -> bool:
 
 
 func _input(e: InputEvent) -> void:
-	if not (e is InputEventKey and e.physical_keycode == KEY_T) or e.echo or GameState.ui_open:
+	if not (e is InputEventKey and e.physical_keycode == KEY_T) or e.echo or GameState.ui_open or Keys._taxi():
 		return
 	if e.pressed:
 		if wish:

@@ -53,6 +53,9 @@ var _door: Node3D
 var _snd: AudioStreamPlayer3D   ## the door
 var _cruise := AudioStreamPlayer3D.new()
 var view: TaxiView
+var hello := HELLO
+var bye := BYE
+var first := 0                ## the film's shot it starts with (taxi_home.gd)
 
 
 func _init(world_: World) -> void:
@@ -291,14 +294,14 @@ func _go(to: String) -> void:
 	match to:
 		"board":
 			keeper.process_mode = Node.PROCESS_MODE_DISABLED   # the view climbs in, they follow once it sits
-			_say(HELLO)
+			_say(hello)
 			view.start()
 		"off":
 			car.stop = 99   # no red light holds up the film
 			view.drive_off()
 		"tour":
 			_sitter.own_eyes(false)
-			_cut(0)
+			_cut(first)
 		"black":
 			_door.rotation.y = 0.0
 			if _sitter == null:
@@ -315,7 +318,7 @@ func _go(to: String) -> void:
 		"in":
 			view.open()
 		"drop":
-			_say(BYE)
+			_say(bye)
 		"back":
 			_lay_back()
 			_start("back", SPARE)

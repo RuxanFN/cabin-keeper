@@ -1525,6 +1525,9 @@ Two places off the road outside town, on the land `data/map_sites.json` keeps fo
   At the inn it stands until the keeper is `CLEAR` m off, and stops on its way out if they come nearer than `BESIDE`.
   **The driver** is their own person, `tools/tripo/sculpt_cabbie.py`, baked into the seat with `bake_riders.tscn -- cabbie`; nobody else in the game wears that body.
   The jazz station on the car radio and the jukebox, BLUE SPRUCE 91.9, was made for it: the six soundtrack tunes that swing the most (measured, not picked by ear); real jazz can go straight into its `tracks` in `car_radio.gd`.
+- **The taxi home** (Kevin, 2027-01-01; `taxi_home.gd`, `TaxiHome`, a `Taxi`; the call is `taxi_call.gd`): once the keeper has driven from town to the cabin (`g.droveHome`, set in `car_trip.gd`), T beside the truck in town calls it for 15 coins.
+  It drives its way through town to the point nearest the keeper, never in a crossing, and waits; then it is the first night's ride with what is left of the film, an hour passing on a big clock (`HOURS`). In the dark the truck is put back in its bay.
+  Not with the sign on Open: guests' cars may stand in the lay-by. Check: `-- --inn --check --only taxi`.
 - **Steering** (`car_steer.gd`, `CarSteer`; Christian, 2027-01-01): every car turns its front wheels the way the keeper's does, with the same easing: the taxi, guests' cars, the town's and the mountain road's (the highway's go
   straight). A car that drives itself has its rear axle roll only where it points, never sideways, and its front wheels at the angle that turn takes, backwards too. In town a point `TownTraffic.PULL` m ahead of the rear axle follows
   the lane; into the lay-by the way laid is the rear axle's own (`GuestCar.way_in`, `CarSteer.swing`: wide to the left, then one bend), so it ends square in its slot. `CarSteer.stop_speed` is the soft end of every stop.
