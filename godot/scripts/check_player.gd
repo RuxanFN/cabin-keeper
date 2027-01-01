@@ -46,7 +46,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)   # the walk-in check may still be holding W
 	# standing up from the chair (main.gd's check) eased the view: it is still easing, and it ends
-	if not player.blending() and not "--only" in OS.get_cmdline_user_args():   # alone, nobody sat down before
+	var alone := "--only" in OS.get_cmdline_user_args()   # nobody sat down before, and the keeper is still on the street
+	if alone:
+		player.global_position = inn.to_global(Vector3(0, 0.1, 1.4))
+	elif not player.blending():
 		return "sit/stand ease: the view was not easing after standing up"
 	for i in 120:
 		if not player.blending():

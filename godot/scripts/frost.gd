@@ -296,7 +296,7 @@ func _wipe_under(F: Dictionary, u: float, v: float) -> void:
 
 const MARGIN := 0.085     ## m the cloth stays from the frame, though you wipe right into the corners
 const BAR := 0.062        ## m the bars stand out from the frost: the hand rides over them
-const PALM := 0.036       ## m from the glass to where `_aim_arm` holds the cradling mitten, over the folded cloth
+const PALM := 0.042       ## m from the glass to where `_aim_arm` holds the cradling mitten, over the folded cloth
 const OFF := 0.50         ## m from the glass to your eyes
 
 ## The view goes to the glass and a mitten with the cloth in it comes up.
@@ -367,11 +367,11 @@ func _hold_cloth(dt: float) -> void:
 	_cloth.global_transform = Transform3D(Basis(up.cross(out), out, -up) * Basis.from_scale(Vector3(1.0 + press * 0.5, 1.0 - press * 1.6, 1.0 - press)), at)   # it lies on its back in its file: y is its thickness
 	_cloth.visible = true
 	_arms.get_child(0).position = flat.call(eye + Vector2(-0.5, 0.5), OFF + 0.5)
-	# the palm lies nearly flat on the cloth and the wrist gives: the forearm comes from your shoulder
+	# the palm lies flat on the cloth (tipped to the arm, the fingertips went through cloth and glass) and the wrist gives: the forearm comes from your shoulder
 	var sh := _arms._shoulder(_arm)
 	var d := (sh - at).normalized()
-	var lie := (-up * 0.94 + out * 0.34).normalized()
-	_arms._hands._aim_arm(_arm, at + out * (PALM - press * 0.03), (lie + d * 0.25).normalized(), up.cross(out), false, Hands.ARM_SCALE, out)
+	var lie := -up + out * 0.06 + (d - out * d.dot(out)) * 0.25
+	_arms._hands._aim_arm(_arm, at + out * (PALM - press * 0.03), lie.normalized(), up.cross(out), false, Hands.ARM_SCALE, out)
 	_arms.straight(_arm)
 
 
