@@ -698,7 +698,7 @@ func _wren(dt: float) -> void:
 	if wren.state in ["sitting", "fed", "asleep"]:
 		_home()
 		return
-	if wren.state != "lost":
+	if not wren.state in ["none", "lost"]:
 		return   # on the porch, or coming in
 	_shine()
 	_lost_wren(dt)

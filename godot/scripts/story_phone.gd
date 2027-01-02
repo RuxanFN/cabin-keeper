@@ -1,13 +1,13 @@
 class_name StoryPhone
 extends Node3D
-## The dial phone on the cabin's front wall, and Inspector Moss (Christian, 2027-01-01). Night 5, once a guest has eaten, it rings: he has heard in Maplewood Falls that Ada's
+## The dial phone on the wall by the dining table, and Inspector Moss (Christian, 2027-01-01). Night 5, once a guest has eaten, it rings: he has heard in Maplewood Falls that Ada's
 ## grandchild keeps the cabin now, he is looking into why Ada went missing, and he wants to see you at the police station. That is the next day's activity: a list of its own,
 ## the way on the map, and the talk over his counter (shop.gd). Nobody says what became of Ada.
 ## `g.moss` is how far it is: "", "rang" (you have spoken on the phone), "met". A ring nobody answers comes again the next evening, and a visit not made waits for the next day.
 ## A child of the inn, so every position is in the cabin's coordinates. The model is blender/build_clay_phone.py's.
 
 const NIGHT := 5
-const AT := Vector3(1.37, 1.47, 2.925)          ## the back of its board, on the wall between the coats and the door
+const AT := Vector3(-3.93, 1.47, 1.53)          ## the back of its board, on the left wall by the table, between the window and the visitors' shelf (not by the door: Christian, 2027-01-02)
 const HOOK := Vector3(0, 0.128, 0.066)          ## the handset in its cradle, in the phone's own space ...
 const CUP := Vector3(-0.098, -0.034, 0)         ## ... where the cord goes into it ...
 const PLUG := Vector3(-0.072, -0.138, 0.060)    ## ... and where it comes out of the phone
@@ -56,7 +56,7 @@ func _ready() -> void:
 	var lib := (load("res://assets/models/clay_phone.glb") as PackedScene).instantiate()
 	_phone = Node3D.new()
 	_phone.position = AT
-	_phone.rotation.y = PI
+	_phone.rotation.y = PI / 2.0
 	add_child(_phone)
 	for p: Array in [["Phone_wall", Vector3.ZERO], ["Phone_handset", HOOK], ["Phone_cord", PLUG]]:
 		var piece := lib.get_node(p[0]) as Node3D
@@ -71,7 +71,7 @@ func _ready() -> void:
 	_stretch(_set.transform)
 	var u := Usable.new()
 	u.position = AT
-	u.radius = 1.6
+	u.radius = 1.9
 	u.pick_radius = 0.4
 	u.priority = 3
 	u.label = func(): return "E: answer" if ringing and not _off and HandMove.running == 0 else ""
@@ -134,6 +134,7 @@ func _sound() -> void:
 ## While the bells go the handset shivers in its cradle.
 func _swing(dt: float) -> void:
 	if _off:
+		mgr.player().hands.stow = maxf(mgr.player().hands.stow, 1.0 + dt * 5.0)   # the hand that carried the wood has the handset (cooking.gd raises it again)
 		if is_instance_valid(_hand):
 			var cam := get_viewport().get_camera_3d()
 			if cam:
@@ -194,16 +195,19 @@ func _hang_up() -> void:
 
 func _carry(from: Callable, to: Callable, how: Dictionary) -> HandMove:
 	var h: Hands = mgr.player().hands
-	return HandMove.go(h, _set.duplicate() as Node3D, from, to, how.merged({"at": Vector3.ZERO, "along": Vector3.RIGHT, "r": 0.012}))
+	return HandMove.go(h, _set.duplicate() as Node3D, from, to, how.merged({"at": Vector3.ZERO, "along": Vector3.RIGHT, "r": 0.012, "back": Vector3.UP}))
 
 
 func _on_hook() -> Callable:
 	return HandMove.world(func(): return _phone.global_transform * Transform3D(Basis.IDENTITY, HOOK))
 
 
-## By your right ear in the hands' view: upright, its cups toward you.
+## By your right ear in the hands' view: the earpiece up, its cups toward you and the hand round its back, so the palm faces you all the way (Christian, 2027-01-01).
 func _ear() -> Transform3D:
-	return Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)), EAR)
+	var x := Vector3(0.5, 0.86, 0.0).normalized()
+	var y := Vector3(0.45, 0.0, -0.9)
+	y = (y - x * x.dot(y)).normalized()
+	return Transform3D(Basis(x, y, x.cross(y)), EAR)
 
 
 static func kin() -> String:
@@ -272,8 +276,8 @@ func rows(T) -> Array:
 	if n.get("open", false):
 		if not (ringing or stage() == "rang" and now):
 			return []
-		return [TutorialSteps._row("phone", "chat", "Answer the phone", "It's ringing!", "On the wall by the door",
-			func(): return TutorialSteps.DOOR_AT if T.outside() else AT + Vector3(0, 0.42, -0.1), func(): return stage() != "")]
+		return [TutorialSteps._row("phone", "chat", "Answer the phone", "It's ringing!", "On the wall by the table",
+			func(): return TutorialSteps.DOOR_AT if T.outside() else AT + Vector3(0.1, 0.42, 0), func(): return stage() != "")]
 	if GameState.tut_active() or n.get("over", false) or not (expected() or stage() == "met" and now):
 		return []
 	return [

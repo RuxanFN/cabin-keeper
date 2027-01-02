@@ -379,6 +379,7 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	nf.sleep()
 	if not nf.cine.is_empty():
 		return "the bed let you sleep with Wren out in the snow"
+	await _until(func(): return false, 0.3)
 	if not sn._candles.all(func(c): return c[4].visible) or sn.rows(null)[0].at.call() != null:
 		return "the candles to light have no gold edge, or a marker hangs over one"
 	# with wood in your arms it goes down before the matches come up, and comes back after

@@ -6,7 +6,7 @@ extends Node3D
 ## A child of Story, itself under Guests, so positions are the 1.0 cabin coordinates. Everything is rebuilt from GameState.g.
 
 const SD := preload("res://data/story_data.gd")
-const SHELF_AT := Vector3(-3.98, 1.2, 2.05)
+const SHELF_AT := Vector3(-3.98, 1.2, 2.35)
 const SHELF_RY := PI / 2.0
 const PAINTING_AT := Vector3(3.96, 1.72, 0.6)
 const SWORD_AT := Vector3(0, 2.2, -2.43)

@@ -191,6 +191,7 @@ func _wren_film() -> void:
 		sn._lit(i)
 	GameState.n.dark = StoryNights.Dark.LOST
 	GameState.n["lantern"] = true
+	sn._shine()
 	await wait(1.0)
 	_rec = "ws"
 	for off: Vector3 in [Vector3(0, 0, -1.7), Vector3(1.5, 0, -0.9), Vector3(-1.5, 0, -0.9), Vector3(-1.2, 0, 1.2)]:
@@ -211,7 +212,7 @@ func _phone_film() -> void:
 	var a := await _night(5)
 	var gs: Guests = a[1]
 	var sp := StoryPhone.inst
-	await stand(Vector3(1.0, 0.05, 1.5), StoryPhone.AT, 1.0)
+	await stand(Vector3(-2.75, 0.05, 1.0), StoryPhone.AT, 1.0)
 	_every = 0.2
 	_rec = "pr"
 	gs.guests[0].state = "knocking"
@@ -238,7 +239,7 @@ func _phone_film() -> void:
 	_rec = "ph"
 	await wait(2.0)
 	print("PHONE moss '%s', handset off %s, ui %s" % [StoryPhone.stage(), sp._off, GameState.ui_open])
-	await stand(Vector3(1.9, 0.05, 0.2), Vector3(1.3, 1.2, 3.0), 0.5)
+	await stand(Vector3(-1.2, 0.05, 0.2), Vector3(-3.9, 1.3, 1.7), 0.5)
 	a[0].start_night(true)
 	GameState.n.day = 9.0
 	_every = 0.5
