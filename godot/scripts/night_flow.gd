@@ -40,8 +40,8 @@ var _bulbs: Array = []               ## [material, emission energy] of the strin
 var _fade_to := 0.0
 var _force := -1.0
 var _day_lapse := {}                 ## the day going by after the morning ledger (next_night), empty when none
-var _open_lapse := {}                ## the day skipping on to 5 PM after the sign is flipped to Open, empty when none
-const OPEN_LAPSE := 5.0              ## seconds the open time-lapse takes (plus a fade either side)
+var _open_lapse := {}                ## the rest of the day going by after the sign is flipped to Open, empty when none
+const OPEN_LAPSE := 6.0              ## seconds the open time-lapse takes (plus a fade either side)
 
 
 func _ready() -> void:
@@ -384,12 +384,12 @@ func open_for_the_night() -> void:
 		Wake.finish("open")
 	Sfx.play("wood")
 	if not GameState.tut_active(): _toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
-	if float(GameState.n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and player and not skip_cine:
+	if float(GameState.n.day) < 19.5 and not GameState.tut_active() and player and not skip_cine:
 		_start_open_lapse()
 
 
-## Flipped to Open before 5 PM: a short cutscene from the yard, the sun running down the sky to 5 PM, then back on the porch
-## with the day skipped on (the dusk then falls as it always did once you open).
+## Flipped to Open by day: a short cutscene from the yard, the sun running down the sky and the night falling, then back on the porch
+## at 8 PM, in the dark (Christian, 2027-01-01: it stopped at 5 PM, and night only fell once you were back).
 func _start_open_lapse() -> void:
 	_day_lapse = {}
 	_open_lapse = {"t": 0.0, "h0": NightClock.sky_hour(), "cut": false}
@@ -415,14 +415,14 @@ func _open_lapse_update(dt: float) -> void:
 			h.visible = false
 		_fade_to = 0.0
 	var k := clampf((t - fade) / OPEN_LAPSE, 0.0, 1.0)
-	NightClock.hold = lerpf(float(o.h0), NightClock.OPEN_HOUR, _ease(k))
+	NightClock.hold = lerpf(float(o.h0), 20.0, _ease(k))
 	_cam.global_position = inn.to_global(CINE_YARD + Vector3(-k * 1.4, k * 0.6, k * 1.0))
 	_look(Vector3(0.4 - k * 0.6, 2.4 + k * 1.2, 0.0))
 	if k >= 1.0 and _fade_to == 0.0:
 		_fade_to = 1.0
 	if t < fade * 2.0 + OPEN_LAPSE:
 		return
-	GameState.n.day = maxf(float(GameState.n.day), NightClock.OPEN_HOUR)
+	GameState.n.day = 20.0
 	_open_lapse = {}
 	end_cine()   # the player's camera, the HUD and the hands back, the fade lifts
 	GameState.ui_open = false

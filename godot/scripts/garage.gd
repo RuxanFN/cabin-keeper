@@ -17,7 +17,8 @@ var lift := 0.0            ## m the door is up
 var clerk: Guest:
 	get: return _clerk.body if _clerk else null
 var working := false
-var keeper_open := false   ## you ran it up with E: it stays up until you run it down
+var keeper_open := false   ## you ran it up with E: it stays up until you run it down, or have been gone from it a while (DoorSwing.AFTER)
+var _alone := 0.0
 var qa_open := false       ## tools/qa_town.gd holds the door up for its pictures
 var _served := false       ## his list has come up for the wagon since it drove in
 var _clerk: TownClerk
@@ -134,6 +135,9 @@ func _wanted() -> bool:
 
 func _physics_process(dt: float) -> void:
 	_serve()
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	_alone = _alone + dt if keeper_open and not _car_holds() and (keeper == null or keeper.global_position.distance_to(to_global(_door)) > 6.0) else 0.0
+	keeper_open = keeper_open and _alone < DoorSwing.AFTER
 	var to := _full if qa_open or _wanted() else 0.0
 	if lift == to:
 		return
