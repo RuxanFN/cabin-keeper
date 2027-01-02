@@ -612,7 +612,7 @@ func _update_story() -> bool:
 		return true
 	var rows := StoryNights.inst.rows(self)
 	if rows.is_empty():
-		return false
+		return _update_phone()
 	var s := StoryNights.stage()
 	var dark := s == StoryNights.Dark.OUT
 	if s == StoryNights.Dark.NO:
@@ -624,6 +624,19 @@ func _update_story() -> bool:
 		return false
 	view_was = "" if dark else "lost"
 	_show("dark" if dark else "lost", "Lights out" if dark else "A light in the trees", rows)
+	return true
+
+
+## The inspector's call, and the way to him the next day (story_phone.gd).
+func _update_phone() -> bool:
+	var rows := StoryPhone.inst.rows(self) if StoryPhone.inst else []
+	if rows.is_empty():
+		return false
+	if rows.all(row_done) and (view_was != "moss" or _story_read(rows)):
+		view_was = ""
+		return false
+	view_was = "moss"
+	_show("moss", StoryPhone.inst.title(), rows)
 	return true
 
 
@@ -647,6 +660,8 @@ func open_job() -> bool:
 		jobs.append(LostCat.inst.rows(self))
 	if StoryNights.inst and StoryNights.stage() != StoryNights.Dark.DONE:
 		jobs.append(StoryNights.inst.rows(self))
+	if StoryPhone.inst and StoryPhone.inst.ringing:
+		jobs.append(StoryPhone.inst.rows(self))
 	return jobs.any(func(rows): return not rows.all(row_done))
 
 

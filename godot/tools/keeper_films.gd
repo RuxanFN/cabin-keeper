@@ -125,11 +125,14 @@ func _dark_film() -> void:
 		await get_tree().process_frame
 	print("DARK cut after %.1f s, frame %d" % [(Time.get_ticks_msec() - t0) / 1000.0, _n])
 	await wait(4.0)
+	GameState.n.wood = 2   # the first match with your arms full
+	GameState.n.sel = "wood"
 	for v in [[Vector3(-1.7, 0.05, 1.3), 0], [Vector3(-0.6, 0.05, 2.0), 1], [Vector3(0.85, 0.05, -1.3), 2]]:
 		await stand(v[0], sn._candles[v[1]][0].position + Vector3(0, 0.15, 0), 0.6)
 		print("DARK candle %d prompt '%s' frame %d" % [v[1], player._target.label.call() if player._target else "", _n])
 		sn.light(v[1])
 		await wait(4.0)
+		GameState.n.wood = 0
 	await stand(Vector3(0.4, 0.05, 1.6), Vector3(-0.6, 1.1, -1.6), 2.0)
 	GameState.n.fire = 80.0
 	t0 = Time.get_ticks_msec()
@@ -143,7 +146,7 @@ func _dark_film() -> void:
 	await wait(5.0)
 	inn.get_node("Fire").set_door(true)
 	print("DARK lantern %s held %s" % [GameState.n.get("lantern"), player.hands.held_key])
-	for p in [Vector3(2.2, 0.3, 9.0), Vector3(2.4, 0.3, 12.0), Vector3(1.0, 0.3, 14.4), Vector3(-1.2, 0.3, 16.4), Vector3(-2.2, 0.3, 19.0), Vector3(-4.6, 0.3, 20.3)]:
+	for p: Vector3 in [Vector3(2.2, 0.3, 9.0)] + StoryNights.TRAIL.slice(0, -1) + [StoryNights.WREN_AT + Vector3(0.9, 0, -1.6)]:
 		var y: float = sn._ground(p)
 		await stand(Vector3(p.x, y + 0.05, p.z), sn.wren.position + Vector3(0, 0.5, 0), 2.5)
 	print("DARK wren label '%s', dist %.1f" % [gs._label(sn.wren), sn.wren.position.distance_to(inn.to_local(player.global_position))])
@@ -153,7 +156,9 @@ func _dark_film() -> void:
 	var at := inn.to_local(player.global_position)
 	while sn.wren.state == "lost" and Time.get_ticks_msec() - t0 < 120000:   # lead the way, looking back
 		var w: Vector3 = sn.wren.position
-		var way: Array = [Vector3(-4.5, 0, 20.4), Vector3(-2.2, 0, 19.0), Vector3(-1.2, 0, 16.4), Vector3(1.0, 0, 14.4), Vector3(2.46, 0, 12.2), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 7.0), Vector3(3.0, 0, 4.4)]
+		var way: Array = StoryNights.TRAIL.slice(0, -1)
+		way.reverse()
+		way += [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 7.0), Vector3(3.0, 0, 4.4)]
 		var to: Vector3 = way[0]
 		for q in way:
 			to = q
@@ -175,6 +180,103 @@ func _dark_film() -> void:
 
 
 ## The pines near the gate, for story_nights.gd's trail.
+## Wren's lantern, seen from close by on every side: standing, then walking home.
+func _wren_film() -> void:
+	_every = 0.1
+	var a := await _night(4)
+	var gs: Guests = a[1]
+	var sn := StoryNights.inst
+	sn._cut()
+	for i in 3:
+		sn._lit(i)
+	GameState.n.dark = StoryNights.Dark.LOST
+	GameState.n["lantern"] = true
+	await wait(1.0)
+	_rec = "ws"
+	for off: Vector3 in [Vector3(0, 0, -1.7), Vector3(1.5, 0, -0.9), Vector3(-1.5, 0, -0.9), Vector3(-1.2, 0, 1.2)]:
+		var p := sn.wren.position + off
+		await stand(p + Vector3(0, 0.05, 0), sn.wren.position + Vector3(0, 0.75, 0), 2.0)
+	gs.act(sn.wren)
+	await _talk(gs)
+	_rec = "ww"
+	var t0 := Time.get_ticks_msec()
+	while sn.wren.state == "lost" and Time.get_ticks_msec() - t0 < 14000:
+		var ahead := Basis(Vector3.UP, sn.wren.rotation.y) * Vector3(-0.9 if Time.get_ticks_msec() - t0 < 7000 else 1.2, 0, 1.7)
+		var p := sn.wren.position + ahead
+		await stand(Vector3(p.x, sn._ground(p) + 0.05, p.z), sn.wren.position + Vector3(0, 0.75, 0), 0.01)
+
+
+## Night 5: a guest eats, the phone rings, you answer with wood in your arms and hang up; then the next morning's list.
+func _phone_film() -> void:
+	var a := await _night(5)
+	var gs: Guests = a[1]
+	var sp := StoryPhone.inst
+	await stand(Vector3(1.0, 0.05, 1.5), StoryPhone.AT, 1.0)
+	_every = 0.2
+	_rec = "pr"
+	gs.guests[0].state = "knocking"
+	gs.guests[0].arrive_knocking(0)
+	gs.guests[0].visible = true
+	await _sit(gs.guests[0])
+	gs.guests[0].receive(gs.guests[0].needs.food.get("want", "soup"), {"dish": "soup", "tier": "good", "ings": []})
+	gs.guests[0].state = "fed"
+	GameState.n.wood = 2
+	GameState.n.sel = "wood"
+	var t0 := Time.get_ticks_msec()
+	while not sp.ringing and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	print("PHONE rings %s, list %s, prompt '%s'" % [sp.ringing, get_tree().get_first_node_in_group("tutorial").list.map(func(r): return r.key), player._target.label.call() if player._target else ""])
+	await wait(1.0)
+	_every = 0.032
+	_rec = "pa"
+	sp.answer()
+	await wait(2.0)
+	_every = 0.5
+	_rec = "pt"
+	await _talk(gs)
+	_every = 0.032
+	_rec = "ph"
+	await wait(2.0)
+	print("PHONE moss '%s', handset off %s, ui %s" % [StoryPhone.stage(), sp._off, GameState.ui_open])
+	await stand(Vector3(1.9, 0.05, 0.2), Vector3(1.3, 1.2, 3.0), 0.5)
+	a[0].start_night(true)
+	GameState.n.day = 9.0
+	_every = 0.5
+	_rec = "pd"
+	await wait(5.0)
+	var tut := get_tree().get_first_node_in_group("tutorial")
+	print("PHONE next day: list %s, marker %s at %s" % [tut.list.map(func(r): return r.key), tut.marker.visible, tut.marker.position])
+
+
+## The next day at the police station, behind the real counter.
+func _station_film() -> void:
+	GameState.g["moss"] = "rang"
+	await _road()
+	var nf := get_tree().get_first_node_in_group("night_flow") as NightFlow
+	GameState.g.night = 6
+	GameState.g["tutDone"] = true
+	for j in Wake.JOBS:
+		Wake.inst.do_for_you(j)
+	nf.start_night(true)
+	GameState.n.day = 12.5
+	var life := get_tree().get_first_node_in_group("townfolk_life") as TownLife
+	var to := func(k: String, up: float) -> Vector3: return inn.to_local(life.to_world(k)) + Vector3(0, up, 0)
+	_every = 0.5
+	_rec = "st"
+	var out: Vector3 = to.call("police_door_out", 0.1)
+	await stand(out + (out - to.call("police_clerk", 0.1)) * 0.6, out + Vector3(0, 1.6, 0), 6.0)
+	await stand(to.call("police_counter", 0.05), to.call("police_clerk", 1.4), 3.0)
+	var tut := get_tree().get_first_node_in_group("tutorial")
+	print("STATION list %s, prompt '%s'" % [tut.list.map(func(r): return [r.key, r.done.call()]), player._target.label.call() if player._target and player._target.get("label") is Callable else player._target])
+	for s in get_tree().root.find_children("*", "Shop", true, false):
+		if s.kind == "police":
+			print("STATION shop prompt '%s' clerk %s" % [s.prompt_for(player), s.clerk])
+			s.interact(player)
+	await _talk(get_tree().get_first_node_in_group("guests_mgr"))
+	await wait(3.0)
+	print("STATION moss '%s' list %s" % [StoryPhone.stage(), tut.list.map(func(r): return r.key)])
+
+
 func _trees_film() -> void:
 	for t in get_parent().find_children("*", "", true, false).filter(func(x): return x is Forest):
 		for d in t.decor:

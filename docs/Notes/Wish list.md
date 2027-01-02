@@ -98,13 +98,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The fishing rod can be put back
 - [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
 
-### D2 nights 4 and 5
-- [ ] Lighting candles in the power cut with something in your hands gives you three arms: put it down first, take it up again after
-- [ ] Candles to light are highlighted, no marker over them
-- [ ] Wren (night 4) holds the light properly only in the cutscene: also standing and walking
-- [ ] Wren is further away, down the snowy road in the same direction
-- [ ] A dial phone in the cabin. Night 5: the detective rings. The people of Maplewood Falls say Ada's granddaughter or grandson (whoever you play) keeps the cabin now; he looks into why Ada went missing and wants to see you at the police station the next day. That visit is the next day's activity
-
 ### D3 Biscuit's nights
 - [ ] Night 7: a cutscene of Biscuit running away, as good as the others, and only once everyone is fed
 - [ ] Picking up Biscuit and the kitten: both hands, one in each, with a real hold; the lantern arm does not stay out. Putting them down just as good, no teleporting

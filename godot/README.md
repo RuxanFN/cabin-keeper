@@ -754,6 +754,17 @@ string, swung by how you walk and turn. `g.lineCatch` (saved) says what is there
 day; you can't cast till it is off. It hangs out to the left: `Hands` leaves the rod where it is while you look round (`CATCH_TURN`, `CATCH_UP`, `CATCH_DOWN`),
 so you turn to it, and only then does `Player._pick_target` offer it: E or a click puts it in the pail. A rod put in the trunk or given back drops it in the pail. Pictures: `screenshots/clay_fish/`, taken with `--rod-shots`.
 
+## Nights 4 and 5: the power cut, and the phone (2027-01-01)
+- **Lighting a match:** `MatchStrike` needs both hands, so whatever you hold sinks out of the picture first (`AWAY`, by `Hands.stow`) and comes up again after. True of the hearth too.
+- **The candles to light** have a pulsing gold edge (`StoryNights._rim`: the candle's own shape a little bigger, seen from inside) and no marker.
+- **Wren stands far down the lane** (`WREN_AT`, at its west edge, clear of the cars), on the line Biscuit's scene looks along; `TRAIL` runs down the lane to there. A blizzard's lost guest (`storm_lost.gd`) at the front is found there too.
+- **A lost walker's lantern** is a `StoryNights.Spark`: `carry_spark`, called after the body is posed, sends the right hand to a spot before them, and the lantern then hangs from wherever the fist got to, after `TripoSkin` has eased the arm.
+- **The phone** (`story_phone.gd`, `StoryPhone`, a child of the inn) hangs by the coats (`AT`). From night 5, once a guest has eaten, it rings until you answer; missed, it rings the next evening. Inspector Moss asks for Ada's granddaughter or grandson (`g.keeper`) and wants to see you. `g.moss`: `""`, `"rang"`, `"met"`.
+  While it is `"rang"` the day's list sends you to the police station, Moss stays at his desk all hours (`TownFolk.where`), and `shop.gd` gives you his talk instead of the usual one. He is never a random guest before you have met him. The list does not hold the bed or the sign: a visit not made is there again the next day.
+  Nobody says what became of Ada, and Moss knows nothing of the cellar. The way goes on the map by `DriveMap.route_to("Police Station")` where that function exists.
+- The model is `cabin-keeper/blender/build_clay_phone.py` (half a minute), the ring `tools/bake_phone_sfx.py`.
+- **Check:** `-- --check --only story_nights`. **Pictures:** `-- --inn --keeper-film-shots <dir> --of dark,scene,wren,phone`, and `station` on its own (it loads the town).
+
 ## Night 7: Biscuit is missing (2026-12-29)
 `scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). After somebody has come in and you look away, Biscuit slips out: the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
 door (`StoryNights.lamp`, `light_lamp`: night 4's own). `TRAIL` is laid in small paw prints (`NpcPrints` kind `cat`, twice hers so their toes show at the snow map's 2.5 cm a texel), a few a frame and again each minute, from the

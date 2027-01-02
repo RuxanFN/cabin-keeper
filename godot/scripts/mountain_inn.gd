@@ -74,6 +74,7 @@ func _ready() -> void:
 		$Inn/Fire.set_fire(70.0)
 	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
 	$Inn.add_child(StormLost.new($Inn))   # a blizzard's lost traveler
+	$Inn.add_child(StoryPhone.new($Inn))   # the phone by the door, and the inspector's call on night 5
 	$Inn.add_child(LostCat.new($Inn))   # night 7, and the old shed in the woods
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)

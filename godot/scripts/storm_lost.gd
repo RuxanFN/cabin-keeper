@@ -22,7 +22,7 @@ var trail: Array = []        ## from the inn out to them
 var _night := {}
 var _due := 0.0
 var _lamp: Node3D
-var _glow: Node3D
+var _glow: StoryNights.Spark
 var _t := 0.0
 var _call_in := 0.0
 var _print_in := 0.0
@@ -122,6 +122,7 @@ func start(back := randf() < 0.5) -> void:
 	who.visible = true
 	who.stand_still()
 	_glow = StoryNights.spark()
+	_glow.who = who
 	add_child(_glow)
 	_lamp = StoryNights.lamp(self, func(): return out(), func():
 		StoryNights.inst.light_lamp(_lamp, func(): return out(), "Ada's lantern. Follow footprints and listen for a voice."))
@@ -136,8 +137,8 @@ func _ground(p: Vector3) -> float:
 
 
 func _search(dt: float) -> void:
-	StoryNights.carry_spark(_glow, who, _t, lerpf(0.45, 1.0, left / PATIENCE))   # it burns down with them
 	who.stand(dt)
+	StoryNights.carry_spark(_glow, who, _t, lerpf(0.45, 1.0, left / PATIENCE))   # it burns down with them
 	if GameState.ui_open:
 		return
 	var was := left
@@ -156,7 +157,7 @@ func _search(dt: float) -> void:
 	if _call_in <= 0.0:
 		_call_in = 7.0
 		who.face.emote("cold", 3.0)
-		if mgr.player_local().distance_to(who.position) < 32.0 and not mgr.player_inside():
+		if mgr.player_local().distance_to(who.position) < 42.0 and not mgr.player_inside():
 			who.say(CALLS.pick_random())
 
 
@@ -182,7 +183,12 @@ func found() -> void:
 
 
 func _walk(dt: float) -> void:
-	StoryNights.carry_spark(_glow, who, _t)
+	_follow(dt)
+	if is_instance_valid(_glow) and who.state == "lost":
+		StoryNights.carry_spark(_glow, who, _t)
+
+
+func _follow(dt: float) -> void:
 	var pl := mgr.player_local()
 	var far := Vector2(pl.x - who.position.x, pl.z - who.position.z).length()
 	if GameState.ui_open or far > (CLOSE if GameState.n.get("lantern", false) else CLOSE_DARK):

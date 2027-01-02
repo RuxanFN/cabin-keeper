@@ -11,11 +11,12 @@ enum Dark { NO, OUT, WINDOW, LOST, HOME, DONE }
 
 const SILL := Vector3(-2.27, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
 const LAMP_AT := Vector3(1.48, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
-const WREN_AT := Vector3(-6.3, 0.0, 19.4)        ## back between the pines (forest.gd), off the road, where Biscuit's scene still sees the light
-const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(1.0, 0, 14.4), Vector3(-1.2, 0, 16.4), Vector3(-2.2, 0, 19.0), Vector3(-4.5, 0, 20.4), WREN_AT]
+const WREN_AT := Vector3(-4.9, 0.0, 35.5)        ## far down the snowy road, at its edge (the cars have the middle), on the line Biscuit's scene looks along
+const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(2.3, 0, 17.0), Vector3(1.6, 0, 22.0), Vector3(0.3, 0, 26.0), Vector3(-1.7, 0, 30.0), Vector3(-3.6, 0, 33.4), WREN_AT]
 const DOOR := [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), Vector3(2.0, 0, 4.35)]
 const CANDLES := [Vector3(-2.6, 0.8, 1.75), Vector3(-1.95, 1.01, 2.84), Vector3(0.95, 1.6, -2.36)]   ## the table (its own candle), the sill, the mantel
 const WARM := 55.0        ## the fire is up again
+const LANTERN_TOP := -0.29    ## from the fist to the lantern's foot (Guest.attach_carry)
 const CLOSE := 5.0        ## m: as far as your lantern lights her way
 const SCENE := 9.2        ## s Biscuit's scene lasts
 const FADE := 0.6
@@ -28,9 +29,9 @@ var mgr: Guests
 var flow: NightFlow
 var wren: Guest
 var _night := {}            ## the `n` this is set up for
-var _candles: Array = []    ## [node, flame, light, lit]
+var _candles: Array = []    ## [node, flame, light, lit, rim]
 var _lamp: Node3D
-var _glow: Node3D           ## Wren's light, far off in the trees
+var _glow: Spark            ## Wren's light, far off in the trees
 var _t := 0.0
 var _scene := -1.0          ## s into Biscuit's scene, -1 for none
 var _said := 0
@@ -42,6 +43,7 @@ var _dinner := 0.0
 var _sweet: Guest           ## night 4: who wants the cookie
 var _slept := 0.0           ## s Wren has been asleep
 var _smelled := false
+var _gold: StandardMaterial3D
 
 
 func _init(the_inn: Node3D = null) -> void:
@@ -296,6 +298,13 @@ func _set_out() -> void:
 		l.light_energy = 0.0
 		l.position = wick + [Vector3(0, 0.12, 0), Vector3(0, 0.16, -0.32), Vector3(0, 0.16, 0.36)][i]   # clear of the wall behind it, or that burns out white
 		hold.add_child(l)
+		var rim := Hands.clone_item("Item_candle")   # the table's own candle is drawn with the room (static_batch.gd), so the gold edge is a shell of its own
+		rim.scale = Vector3.ONE * 1.15
+		for mi: MeshInstance3D in rim.find_children("*", "MeshInstance3D", true, false) + ([rim] if rim is MeshInstance3D else []):
+			mi.material_override = _rim()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rim.visible = false
+		hold.add_child(rim)
 		var u := Usable.new()
 		u.radius = 1.5
 		u.pick_radius = 0.35
@@ -304,7 +313,7 @@ func _set_out() -> void:
 		u.label = _candle_label.bind(i)
 		u.used.connect(func(_p): light(i))
 		hold.add_child(u)
-		_candles.append([hold, fl, l, false])
+		_candles.append([hold, fl, l, false, rim])
 	_lamp = lamp(self, func(): return stage() == Dark.LOST, take_lamp)
 	for g: Guest in mgr.guests:
 		if g.data.key == "wren":
@@ -328,6 +337,8 @@ func _dark(dt: float) -> void:
 		return
 	for c in _candles:
 		c[2].light_energy = (0.85 + sin(_t * 13.0 + c[0].position.x) * 0.07 + sin(_t * 7.3) * 0.05) * NightSky.I2E * 1.5 if c[3] else 0.0
+		c[4].visible = stage() == Dark.OUT and not c[3]   # which ones are still to light
+	_rim().albedo_color = Color("E8B96B") * (1.0 + 0.35 * sin(_t * 3.4))
 	match stage():
 		Dark.NO:
 			if not n.has("outage"):
@@ -349,6 +360,18 @@ func _dark(dt: float) -> void:
 				_slept += dt
 				if _slept > 4.0:
 					flow.power_back("Wren is asleep. The lights hum back on.")
+
+
+## The buttery-gold edge round a candle that wants lighting: its own shape, a little bigger, seen from inside.
+func _rim() -> StandardMaterial3D:
+	if _gold == null:
+		_gold = StandardMaterial3D.new()
+		_gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_gold.cull_mode = BaseMaterial3D.CULL_FRONT
+		_gold.grow = true
+		_gold.grow_amount = 0.005
+		_gold.albedo_color = Color("E8B96B")
+	return _gold
 
 
 func lit() -> int:
@@ -463,13 +486,10 @@ func _start_scene() -> void:
 
 func _run_scene(dt: float) -> void:
 	_scene += dt
-	_bob(dt)
 	if is_instance_valid(wren) and is_instance_valid(_glow):   # the lantern held up high, waved for whoever sees it
 		wren.stand(dt)
-		_glow.position.y += 0.4
+		carry_spark(_glow, wren, _t, 1.0, Vector3(sin(_t * 2.6) * 0.16, 0.4, 0))
 		(_glow.get_node("Halo") as Node3D).scale = Vector3.ONE * 0.5
-		_glow.position.x += sin(_t * 2.6) * 0.16
-		wren.reach_arm(1, to_global(_glow.position + Vector3(0, 0.3, 0)))
 	if _scene < FADE:
 		return
 	var cat := _cat()
@@ -577,8 +597,8 @@ func _shine() -> void:
 
 
 ## A lost walker's lantern with its halo, seen through any weather (storm_lost.gd's too).
-static func spark() -> Node3D:
-	var glow := Node3D.new()
+static func spark() -> Spark:
+	var glow := Spark.new()
 	var lantern := Hands.clone_item("Item_lantern")
 	Hands.glow_lantern(lantern, 0.6)
 	glow.add_child(lantern)
@@ -618,16 +638,17 @@ static func spark() -> Node3D:
 	return glow
 
 
-## In her hand, held out a little to look for the way; it gutters.
+## In her hand, held out a little to look for the way; it gutters. After the body is posed for this frame.
 func _bob(_dt: float) -> void:
-	if is_instance_valid(_glow) and wren != null:
+	if is_instance_valid(_glow) and is_instance_valid(wren) and wren.state == "lost":
 		carry_spark(_glow, wren, _t)
 
 
-static func carry_spark(glow: Node3D, who: Node3D, t: float, strong := 1.0) -> void:
-	var side := Basis(Vector3.UP, who.rotation.y) * Vector3(-0.34, 0, 0.26)
-	var swing := sin(t * 1.7) * 0.05
-	glow.position = who.position + side + Vector3(swing, 0.52 + absf(sin(t * 1.7)) * 0.03, 0)
+## The right hand goes to a spot before them, and the lantern hangs from wherever the hand got to. `raise` is from there, in the cabin's coordinates.
+static func carry_spark(glow: Spark, who: Guest, t: float, strong := 1.0, raise := Vector3.ZERO) -> void:
+	var at := who.position + Basis(Vector3.UP, who.rotation.y) * Vector3(-0.3, 0, 0.3) * who.scale + Vector3(0, (0.86 + sin(t * 1.7) * 0.012) * who.scale.y, 0) + raise
+	who.reach_arm(1, (who.get_parent() as Node3D).to_global(at))
+	glow.who = who
 	var gut := 0.75 + 0.18 * sin(t * 9.0) + 0.12 * sin(t * 23.0) - (0.45 if fmod(t, 4.3) < 0.18 else 0.0)
 	gut *= strong
 	(glow.get_child(1) as OmniLight3D).light_energy = 1.7 * gut * NightSky.I2E
@@ -636,6 +657,20 @@ static func carry_spark(glow: Node3D, who: Node3D, t: float, strong := 1.0) -> v
 	var far := smoothstep(4.0, 11.0, eye.global_position.distance_to(glow.global_position)) if eye else 1.0
 	(h.material_override as StandardMaterial3D).albedo_color = Color(1.7, 1.7, 1.7, clampf(gut, 0.0, 1.0) * far)
 	h.position = Vector3(0, 0.25, 0) + (glow.to_local(eye.global_position).normalized() * 0.6 * far if eye else Vector3.ZERO)   # in front of the lantern, not behind it
+
+
+## The lantern in the fist, upright: last of all, once the arm has settled for this frame (TripoSkin eases it at 100).
+class Spark extends Node3D:
+	var who: Guest
+
+	func _init() -> void:
+		process_priority = 110
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+	func _process(_dt: float) -> void:
+		if is_instance_valid(who):
+			position = (get_parent() as Node3D).to_local((who.elbows[1] as Node3D).to_global(who.hand_offs[1])) + Vector3(0, LANTERN_TOP, 0)
+			rotation.y = who.rotation.y
 
 
 ## Her footprints, from the gate she missed to where she stands: pressed into the real snow.
@@ -666,7 +701,11 @@ func _wren(dt: float) -> void:
 	if wren.state != "lost":
 		return   # on the porch, or coming in
 	_shine()
+	_lost_wren(dt)
 	_bob(dt)
+
+
+func _lost_wren(dt: float) -> void:
 	var far := Vector2(mgr.player_local().x - wren.position.x, mgr.player_local().z - wren.position.z).length()
 	if stage() == Dark.LOST:
 		wren.stand(dt)
@@ -739,14 +778,10 @@ func rows(T) -> Array:
 	var past := func(k: int) -> Callable: return func(): return stage() > k
 	if s == Dark.OUT:
 		return [
-			row.call("candles", "flame", func(): return "Light the candles %d/3" % lit(), "Who turned it off?", "There are matches by each", func():
-				for c in _candles:
-					if not c[3]:
-						return c[0].position + Vector3(0, 0.35, 0)
-				return null, func(): return lit() == _candles.size()),
+			row.call("candles", "flame", func(): return "Light the candles %d/3" % lit(), "Who turned it off?", "The ones with a gold edge", func(): return null, func(): return lit() == _candles.size()),
 			row.call("fire", "wood", "Build up the fire", "Brr! More wood!", "Wood goes in the hearth", func(): return TutorialSteps.HEARTH_AT, func(): return lit() == _candles.size() and float(n.fire) >= WARM)]
 	return [
 		row.call("lamp", "it_lantern", "Take Ada's lantern", "I saw a light!", "On the floor by the door", func(): return LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or stage() > Dark.LOST),
-		row.call("find", "paw", "Follow the footprints", "Somebody's out there!", "Out of the gate, then left", func(): return (TRAIL[1] + Vector3(0, 1.0, 0)) if T.outside() and mgr.player_local().z < 11.5 else (WREN_AT + Vector3(0, 2.1, 0) if T.outside() else TutorialSteps.DOOR_AT), past.call(Dark.LOST)),
+		row.call("find", "paw", "Follow the footprints", "Somebody's out there!", "Out of the gate, down the road", func(): return (TRAIL[1] + Vector3(0, 1.0, 0)) if T.outside() and mgr.player_local().z < 11.5 else (WREN_AT + Vector3(0, 2.1, 0) if T.outside() else TutorialSteps.DOOR_AT), past.call(Dark.LOST)),
 		row.call("home", "house", "Walk Wren home", "Slowly! They're cold", "Stay close to Wren", func(): return Vector3(2.0, 2.2, 3.4), func(): return stage() > Dark.HOME or wren != null and wren.state in ["arriving", "sitting", "fed", "asleep"]),
 		row.call("supper", "bowl", "Give Wren supper", "They're starving!", "A bowl from the pot", func(): return T.guest_at(wren) if is_instance_valid(wren) else null, func(): return stage() == Dark.DONE and (not is_instance_valid(wren) or wren.state in ["fed", "asleep"]))]
