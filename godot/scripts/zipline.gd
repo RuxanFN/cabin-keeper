@@ -34,6 +34,7 @@ const LANE := 3.0           ## m either side of it nothing tall grows
 const TALL := 11.0          ## m: as tall as a pine gets
 const BOX := Vector3(-0.30, 0.10, 0.62)     ## jetty space: the crate the loose clamps lie in
 const ARM_K := 0.92
+const LEAN := 0.40          ## m from your shoulder to the middle of the handle's round, leaned in: it is in reach all the way
 
 static var riding := false
 static var _at: PackedVector3Array = []     ## the cable's two ends
@@ -60,6 +61,7 @@ var _keeper: Node3D
 var _sitter: KeeperBody
 var _arms: Array = []
 var _winder: Node3D         ## your arm on the crank
+var _view := CloseView.new()   ## your eyes, leaned in to the winch: an arm is never drawn longer than a real one (FpArm.LONG)
 var _lamp: OmniLight3D
 var _glow: StandardMaterial3D
 var _snow: CPUParticles3D
@@ -107,6 +109,8 @@ static func state() -> int:
 
 
 func _ready() -> void:
+	add_child(_view)
+	_view.moved.connect(func(_dt): _hold_crank())
 	name = "Zipline"
 	add_to_group("zipline")
 	process_physics_priority = 10   # after the player has set the camera
@@ -286,25 +290,25 @@ func _winch_says() -> String:
 
 
 func _wind(dt: float, p: Node3D) -> void:
-	var on: bool = state() == CLAMPS and p != null and not p.seated and not GameState.ui_open and Usable.held() and p.get("_target") != null and p._target.get_parent() == land
+	var on: bool = state() == CLAMPS and p != null and not p.seated and not GameState.ui_open and Usable.held() and (_winder != null or p.get("_target") != null and p._target.get_parent() == land)   # once begun, as long as you hold on: leaned in, your eyes are off it
 	if on != (_winder != null) and p != null and p.hands:
-		p.hands.set_shown(not on)
 		if on:
+			p.hands.set_shown(false)
 			_winder = _arm(p, 1, self)
+			_winder.visible = false
+			var c: Vector3 = _crank.global_transform * Vector3(0.28, 0, 0)   # what its handle goes round
+			var far: Vector3 = c - p.cam.global_transform * Hands.SHOULDER
+			var eye: Vector3 = p.cam.global_position + far.normalized() * maxf(0.0, far.length() - LEAN)
+			_view.aim(eye, c, p.cam.fov)
+			_view.begin(p)
 		else:
+			_view.on = false
 			_winder.queue_free()
 			_winder = null
-	if not on:
+	if not on or _view.seen < 0.95:
 		return
 	turn = minf(1.0, turn + dt / TURNS)
 	_crank.rotation.x -= dt * 4.2
-	var hand: Vector3 = _crank.global_transform * Vector3(0.28, 0.235, 0)
-	var axis := _crank.global_basis.x.normalized()
-	var eye: Transform3D = p.cam.global_transform
-	var sh: Vector3 = eye * (Hands.SHOULDER + Vector3(0.16, 0.0, 0.0))
-	var b := Hands._grip_frame(axis, sh - hand, 0.3) * Basis.from_scale(Vector3.ONE * ARM_K)   # the handle points at you: the fist closes round it from the right, the wrist bent
-	_winder.global_transform = Transform3D(b, hand - b * (_winder.get_meta("cup") as Vector3))
-	(_winder.get_node(^"Joints") as FpArm).reach((_winder.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5 + Vector3.DOWN * 0.06, sh, true)
 	Sfx.bed("winch", _crank.global_position, 0.8, 4.0)
 	if turn >= 1.0:
 		GameState.g["zip"] = READY
@@ -312,6 +316,24 @@ func _wind(dt: float, p: Node3D) -> void:
 		_shake_snow()
 		get_tree().call_group("hud", "note", "The zipline runs again! Ride it home from the top of the lookout tower.")
 		GameState.save_game()
+
+
+## Your mitten on the crank's handle, once your eyes are there.
+func _hold_crank() -> void:
+	if not _view.on and _view.k == 0.0 and not riding:   # your own eyes again, and your own hands
+		var p := get_tree().get_first_node_in_group("player")
+		if p and p.hands:
+			p.hands.set_shown(true)
+	if not is_instance_valid(_winder) or _winder.is_queued_for_deletion():
+		return
+	_winder.visible = _view.seen >= 0.95
+	var hand: Vector3 = _crank.global_transform * Vector3(0.28, 0.235, 0)
+	var axis := _crank.global_basis.x.normalized()
+	var eye := _view.global_transform
+	var sh: Vector3 = eye * (Hands.SHOULDER + Vector3(0.16, 0.0, 0.0))
+	var b := Hands._grip_frame(axis, sh - hand, 0.3) * Basis.from_scale(Vector3.ONE * ARM_K)   # the handle points at you: the fist closes round it from the right, the wrist bent
+	_winder.global_transform = Transform3D(b, hand - b * (_winder.get_meta("cup") as Vector3))
+	(_winder.get_node(^"Joints") as FpArm).reach((_winder.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5 + Vector3.DOWN * 0.06, sh, true)
 
 
 ## What lay on the cable comes down as it snaps tight.
@@ -447,6 +469,8 @@ func _physics_process(dt: float) -> void:
 	_sway(dt)
 	_place()
 	_keeper.global_position = _swing.global_transform * (PIN + Vector3(0, SEAT, 0))
+	for arm in _arms:
+		arm.visible = not _keeper.blending()   # while your eyes glide into the seat they pass the sleeves' ends
 	if not _keeper.blending():
 		var bob := GameState.sway()
 		_keeper.cam.fov += smoothstep(6.0, 18.0, v) * 10.0 * bob

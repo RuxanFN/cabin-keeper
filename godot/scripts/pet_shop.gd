@@ -549,6 +549,7 @@ func _bun(u: Dictionary, dt: float, keeper: Vector3) -> void:
 				var a: Vector2 = u.at - o.at
 				if o != u and a.length() < 0.25:
 					u.at += a.normalized() * (0.25 - a.length())
+			u.at = u.at.clamp(Vector2(-0.76, -0.56), Vector2(0.76, 0.56))   # a friend's nudge never puts one through the fence
 			hop = 0.075 * 4.0 * q * (1.0 - q) * clampf(u.step / 0.2, 0.4, 1.0)
 			pitch = lerpf(-0.30, 0.34, q)
 			legs = [lerpf(0.5, -0.7, q), lerpf(0.5, -0.7, q), lerpf(0.9, -0.5, q), lerpf(0.9, -0.5, q)]
