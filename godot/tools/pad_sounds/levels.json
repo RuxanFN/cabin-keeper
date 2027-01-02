@@ -354,5 +354,9 @@
  "yeti_hum": -27,
  "zip_clamp": -23,
  "zip_stop": -23,
- "zip_taut": -15
+ "zip_taut": -15,
+ "loop_dawn": -32,
+ "loop_night": -32,
+ "dawn_birds": -30,
+ "wake_up": -30
 }

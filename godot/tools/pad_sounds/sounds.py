@@ -412,9 +412,16 @@ AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.
     'cellar_drip': (4, 3.0, 'one drop of water falling into a small puddle on a stone cellar floor: a small soft wet plip with a short stone echo'),
 }
 
-WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+DAWN = {   # the night goes by and you wake (Kevin, 2027-01-02; scripts/night_flow.gd). Gentle: it plays under the ledger for as long as it is open
+    'loop_dawn': (1, 30, 'calm mountain air over snow at sunrise, a very soft low warm breath of air moving through distant pine woods, smooth and even like a slow sigh, dark and mellow, nothing rattles, nothing clicks, no birds'),
+    'loop_night': (1, 30, 'a still winter night in the mountains outside a log cabin: deep soft hushed air over snow, very low and smooth, far pines barely moving, no whistling wind, no hiss, no animals, no insects'),
+    'dawn_birds': (3, 5.0, 'a chickadee some way off in quiet snowy pine woods at sunrise, singing its slow sweet two-note whistle, fee-bee, the second note lower, clear and round, with the soft echo of the woods, then silence'),
+    'wake_up': (2, 3.0, 'a thick soft quilt being slowly pushed back on a wooden bed: warm heavy cotton rustling and folding over, close and clear, unhurried, then one tiny creak of the bed. No breathing, no voice'),
+}
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT}
+WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip', 'dawn_birds', 'wake_up']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 
@@ -427,7 +434,7 @@ def step(name):
 def job(name):
     takes, long, what = ALL[name]
     if name.startswith('loop_'):
-        if name in AMBIENT:
+        if name in AMBIENT or name in DAWN:
             return {'name': name, 'seconds': float(long), 'description':
                     f'One continuous recording: {what}. It starts at once, keeps the same loudness from the first moment to the last, with no pauses, '
                     'no fade in, no fade out and no single loud event. Natural recording. No music, no voices.'}

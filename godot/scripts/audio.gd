@@ -116,7 +116,6 @@ const FOLEY := {
 	"throat": 1,
 	"murmur": 1,
 	"far_dog": 1,
-	"dawn_birds": 1,
 	"church_bell": 1,
 	"mattress": 1,
 	"chair_drag": 1,
@@ -157,6 +156,7 @@ var _beam_t := 30.0
 var _owl_t := 40.0
 var _call_t := 50.0
 var _fire_vol := 0.0
+var calm := 0.0        ## 0 to 1: the wind dies down while the night goes by (night_flow.gd)
 var _wind_vol := 0.0
 var _holds := {}                      ## name -> {p, vol, want, pitch}
 var played := {}                      ## name -> count, for the checks
@@ -870,7 +870,7 @@ func _process(dt: float) -> void:
 	var s: float = _late("fire").storm()
 	var ev: String = n.get("event", "")
 	# the wind bed: 1.0's windGain target
-	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 + 0.9 * SkyLook.squall if ev == "blizzard" else 1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0)))
+	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 + 0.9 * SkyLook.squall if ev == "blizzard" else 1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0))) * (1.0 - calm)
 	_wind_vol = lerpf(_wind_vol, wt, 1.0 - exp(-dt / 0.4))
 	# the fire bed: fire * 1/(1 + distance * .45), muffled to .3 outdoors
 	var fv := 0.0

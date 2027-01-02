@@ -309,6 +309,39 @@ func step(dt: float, cam: Camera3D) -> bool:
 	var was := t - _shift
 	t += dt
 	var s := t - _shift
+	_show(s, cam)
+	_beats(was, s)
+	return s >= END
+
+
+const SEAT := 2.97                                ## s: sitting on the edge, facing the room
+const STAND := 0.9                               ## s to get up from there
+var _up := 0.0
+
+## The same moves backward, on `cam`: your eyes open, the covers go back, your legs swing out and you stand up. True once you stand.
+func rise(dt: float, cam: Camera3D) -> bool:
+	if t > SEAT:
+		var was := t
+		t = maxf(SEAT, t - dt * lerpf(1.35, 0.8, smoothstep(5.9, 7.4, t)))   # slowly while your eyes open
+		_show(t, cam)
+		for b in [[5.5, "quilt", 0.34], [4.3, "bed_turn", 0.22], [3.3, "mattress", 0.2]]:
+			if was >= b[0] and t < b[0]:
+				Sfx.play(b[1], null, b[2])
+		return false
+	if _up == 0.0:
+		Sfx.play("mattress", null, 0.2)
+	_up = minf(1.0, _up + dt / STAND)
+	cam.global_transform = (bed.global_transform * Keyed.pose(Keyed.at(AT, SEAT), Keyed.at(LOOK, SEAT))).orthonormalized().interpolate_with(up(), smoothstep(0.0, 1.0, _up))
+	return _up >= 1.0
+
+
+## Your eyes once you stand beside the bed, level, looking into the room.
+func up() -> Transform3D:
+	return (bed.global_transform * Keyed.pose(Vector3(AT[0][1].x, EYE, AT[0][1].z), Vector3(-3, -270, 0))).orthonormalized()
+
+
+## Everything as it is `s` seconds into getting in, and `cam` where your eyes are.
+func _show(s: float, cam: Camera3D) -> void:
 	var breath := sin(maxf(0.0, s - COVERED) * 2.1) * 0.004
 	cam.global_transform = (bed.global_transform * Keyed.pose(Keyed.at(_at, t) + Vector3(0, breath, 0), Keyed.at(_look, t))).orthonormalized()
 	_crease = Keyed.at(CREASE, s)
@@ -324,8 +357,6 @@ func step(dt: float, cam: Camera3D) -> bool:
 	_lids.set_shader_parameter("shut", Keyed.at(LIDS, s))
 	_pose_you(s)
 	_hands(s, cam)
-	_beats(was, s)
-	return s >= END
 
 
 static func _passed(at: float, was: float, now: float) -> bool:
