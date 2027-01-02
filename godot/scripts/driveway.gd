@@ -17,7 +17,7 @@ extends DriveLane
 ## Add under the mountain inn's root (world coordinates; the inn sits at the origin).
 
 const LIB := preload("res://assets/models/driveway.glb")
-const MAIL_AT := Vector2(4.05, 12.0)   ## outside the fence, left of the gate as you leave; its door to the way in, where you and Hob walk by
+const MAIL_AT := Vector2(4.2, 12.1)   ## outside the fence, left of the gate as you leave; its door to the way in, where you and Hob walk by
 const LAMP_COL := Color(1.0, 0.72, 0.42)
 const LAMP_ON_BELOW := 0.12   ## lamp.gd ON_BELOW: the sun's height under which lamps are lit
 const MAIL := [   ## [from, lines, coins tucked in]

@@ -147,7 +147,7 @@ func _swing_seat() -> void:
 	_swing = s.find_child("SwingSeat", true, false)
 	Swing.hang(_swing, {"length": 1.5, "damp": 0.35, "air": 0.05, "most": 0.09, "axis": Vector3.RIGHT})
 	_lantern(s.find_child("SwingLantern", true, false), 0.9, 4.5, 1.5)
-	_box(SWING.x - 1.12, SWING.x + 1.12, SWING.z - .3, SWING.z + .55)
+	_box(SWING.x - 1.05, SWING.x + 1.05, SWING.z - .3, SWING.z + .55)
 
 
 ## Where the crown of a yard pine goes to be a small pine of its own at FIR: the cut end of its trunk just under the snow.

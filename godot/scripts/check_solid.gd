@@ -123,8 +123,8 @@ func _seen_at(hit: Dictionary, dir: Vector3) -> bool:
 		if tri == null:
 			continue
 		var to := m.global_transform.affine_inverse()
-		for h in 9:
-			var p := Vector3(at.x, foot + 0.1 + h * 0.2, at.z)
+		for h in 25:   # close enough not to miss a thin seat
+			var p := Vector3(at.x, foot + 0.05 + h * 0.07, at.z)
 			for o: float in [0.0, 0.15, -0.15, NEAR, -NEAR]:
 				if tri.intersect_segment(to * (p + side * o - dir * NEAR), to * (p + side * o + dir * NEAR)) \
 						or tri.intersect_segment(to * (p + dir * o - side * NEAR), to * (p + dir * o + side * NEAR)):

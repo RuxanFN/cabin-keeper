@@ -30,9 +30,10 @@ func _ready() -> void:
 	add_child(m)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.5, 1.0, 1.5)
-	cs.shape = box
+	var ring := CylinderShape3D.new()   # round as the pit: a box stood out past it at the corners
+	ring.radius = 0.78
+	ring.height = 1.0
+	cs.shape = ring
 	body.add_child(cs)
 	body.position.y = 0.5
 	add_child(body)
