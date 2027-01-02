@@ -477,6 +477,9 @@ func still_to_do() -> String:
 			return "%s still has a wish" % TutorialSteps.short(g.data.name)
 		if g.state == "fed" and guests.story.waits_for_pick(g):
 			return "Halvard wants his ice pick" if PondIce.lent() else "Halvard has something for you"
+	if LostTrail.is_lost_night() and LostTrail.stage() == LostTrail.Lost.NO and not CarCat.riding() and not gs.is_empty():   # she is about to go (LostCat._before)
+		var c := get_tree().get_first_node_in_group("cat")
+		return ("Set %s down first" if c and c.carried else "Where is %s?") % GameState.g.get("catName", "Biscuit")
 	var tut := get_tree().get_first_node_in_group("tutorial") as Tutorial
 	return "Biscuit's list isn't finished" if tut != null and tut.guests == guests and tut.open_job() else ""
 

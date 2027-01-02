@@ -83,10 +83,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
 
 ### D3 Biscuit's nights
-- [ ] The cabin's new rank announces Ranger Ike with somebody else's face: that look has no model (`quests_data.gd` "ike"; "no model for look1549140355" in the log of Christian's game, 2027-01-01). Give Ike a body, and check that everyone a rank announces has one
-- [ ] Night 7: a cutscene of Biscuit running away, as good as the others, and only once everyone is fed
-- [ ] Picking up Biscuit and the kitten: both hands, one in each, with a real hold; the lantern arm does not stay out. Putting them down just as good, no teleporting
-- [ ] Biscuit has the bell in the mouth after being put down
 - [ ] Morning of night 8: you mend the broken fence, a satisfying 3D minigame (hammer in nails)
 - [ ] The secret bookcase cannot be opened before night 10. Night 10: a cutscene of Biscuit meowing at it, then it opens. (The demo will end there, in a cut version of its own: **do not build the demo version or its ending yet**)
 

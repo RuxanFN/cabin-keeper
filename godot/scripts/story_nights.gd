@@ -413,14 +413,17 @@ func _lit(i: int) -> void:
 		mgr.toast("Better. The fire is all the heat now.")
 
 
-func _strike(at: Vector3, then: Callable) -> void:
+func _strike(at: Vector3, then: Callable, after := Callable()) -> void:
 	_busy = true
 	var h: Hands = mgr.player().hands
 	var s := MatchStrike.new()
 	s.hands = h
 	s.to = HandMove.world(func(): return global_transform * Transform3D(Basis.IDENTITY, at))
 	s.caught.connect(then)
-	s.done.connect(func(): _busy = false)
+	s.done.connect(func():
+		_busy = false
+		if after.is_valid():
+			after.call())
 	h.view_root().add_child(s)
 
 
@@ -455,18 +458,34 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 	return l
 
 
-## A match to it, and it is in your hand.
+## A match to it, and then your hand takes it up off the floor by its bail.
 func light_lamp(l: Node3D, wanted: Callable, then: String) -> void:
 	if not wanted.call() or _busy or not l.visible:
 		return
 	_strike(LAMP_AT + Vector3(0, 0.16, 0.0), func():
-		get_tree().create_timer(0.5).timeout.connect(func():
-			if not is_instance_valid(l) or not wanted.call():
-				return
+		if is_instance_valid(l):
+			Hands.glow_lantern(l.get_child(0)), func(): _take_up(l, wanted, then))
+
+
+func _take_up(l: Node3D, wanted: Callable, then: String) -> void:
+	if not is_instance_valid(l) or not wanted.call():
+		return
+	_busy = true
+	var h: Hands = mgr.player().hands
+	var lit_one := Hands.clone_item("Item_lantern")
+	Hands.glow_lantern(lit_one, 1.2)
+	HandMove.go(h, lit_one, HandMove.world(func(): return l.global_transform), func(): return h.hand_at() * Hands.LANTERN_HELD,
+		{"at": Vector3(0, Hands.BAIL, 0), "r": 0.0095, "keep": true, "clear": true, "out_t": 0.4, "move_t": 0.7, "arc": 0.03,
+		"taken": func():
 			l.visible = false
-			GameState.n["lantern"] = true   # hands.gd puts it in your hand
-			Sfx.play("pick_metal")
-			mgr.toast(then)))
+			Hands.unlight(l)
+			Sfx.play("pick_metal"),
+		"put": func(was: Transform3D):
+			_busy = false
+			GameState.n["lantern"] = true
+			h._last_inv = h.inv_items()
+			h.hand_over("lantern", was)
+			mgr.toast(then)})
 
 
 # ---------------------------------------------------------------- Biscuit at the window

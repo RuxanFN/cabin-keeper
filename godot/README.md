@@ -769,13 +769,20 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
 - **Check:** `-- --check --only story_nights`. **Pictures:** `-- --inn --keeper-film-shots <dir> --of dark,scene,wren,phone`, and `station` on its own (it loads the town).
 
 ## Night 7: Biscuit is missing (2026-12-29)
-`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). After somebody has come in and you look away, Biscuit slips out: the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
-door (`StoryNights.lamp`, `light_lamp`: night 4's own). `TRAIL` is laid in small paw prints (`NpcPrints` kind `cat`, twice hers so their toes show at the snow map's 2.5 cm a texel), a few a frame and again each minute, from the
+`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). Three seconds after everybody has eaten (nobody waiting to hold her, you inside, not talking) comes the scene `scripts/cat_away.gd` (`CatAway`, 16 s, four pictures): she hears a mew, paws the door open,
+runs round the cabin pressing her own prints, and looks back at the broken fence. Until then the bed says "Where is Biscuit?". Then the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
+door (`StoryNights.lamp`, `light_lamp`: night 4's own; after the match a `HandMove` takes it up by its bail). `TRAIL` is laid in small paw prints (`NpcPrints` kind `cat`, twice hers so their toes show at the snow map's 2.5 cm a texel), a few a frame and again each minute, from the
 porch steps round the cabin, past the pond, through a stretch of the back fence whose rails are down (`FENCE_GAP`) to the old shed (`Shed_hut`, set `shed` of `build_clay_props.py`), which stands there every night. `forest.gd` keeps
-trees off the way without moving any other. The inn's own Biscuit lies in the hay with her brain off (`_curl_up`) round a kitten. E puts both in your coat (`Coat_tuck`, dyed as the keeper's coat): the right hand keeps the lantern,
-you cannot run. Set down by the fire (her basket if you own it) they stay: `g.kittens` is at least 1, the bond is friends, `g.learned.kitten` says it happened.
+trees off the way without moving any other. The inn's own Biscuit lies in the hay with her brain off (`_curl_up`) round a kitten. E picks both up, one in each hand (`CatHold`, `CAT_HELD`/`KIT_HELD`): you kneel,
+they turn to you while the hands come, and from there on hand and animal do not move on each other. The lantern goes on your belt and lights the way (`hands.gd` `_carry_light`), nothing else can be held (`Hands.arms_full`), and you cannot run. Set down by the fire (her basket if you own it) they stay: `g.kittens` is at least 1, the bond is friends, `g.learned.kitten` says it happened.
 - **Saving:** while she is out the night is not saved (`NightSave.blocked`), so a save partway loads the same night from before she slipped out. The end is saved as she is set down. The kittens of night 13 on come beside this one.
 - **Check:** `check_story_nights.gd` (`godot --headless --path godot -- --check --only story_nights`) plays it through, loads it partway and after, and holds nights 5 and 6 to being ordinary. **Pictures:** `-- --inn --keeper-film-shots <dir> --of lost`.
+
+## An animal in your arms (2027-01-02)
+`scripts/cat_hold.gd` (`CatHold`) is one mitten under an animal. Picking up: you kneel if it is on the floor, it turns on its own feet while the hand comes from your side, and only then is it lifted, turned as it stays. What lies farther off than `FAR` is drawn nearer and smaller, so
+no arm is ever too long. Setting down is the same backwards, and it turns as it likes once it stands. `Cat._ride`/`_set_step` use it with two hands, `LostCat._carry` with one each. Setting down, `Cat` is where she goes at once; only her rig is drawn on the way (`aloft`).
+What she carries in her mouth (`CatGift`, the little bell) falls as you pick her up.
+**Pictures:** `-- --inn --keeper-film-shots <dir> --of away,both,cat`.
 
 ## Harsh blizzards (Kevin, 2026-12-29)
 A blizzard (`n.event == "blizzard"`) is meant to be dangerous: the one weather that breaks the "fog is subtle, clear near you" rule. It can slow and cost you, but never make you pass out, and the wind does not shove you on foot (Kevin's choices; why is in `docs/Notes/Harsh blizzards.md`).

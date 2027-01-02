@@ -2,7 +2,7 @@ extends Node
 ## `--check` for story_nights.gd: baking night (Tilly's recipe opens the counter, the cookies bring a second guest in), then the power cut (dinner, candles,
 ## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her; night 5's call and the talk at the police station the next
 ## day (story_phone.gd); nights 5 and 6 as ordinary nights after that; then night 7
-## (lost_cat.gd: she slips out, the trail, the shed, both in your coat, home), the same night loaded again partway, and the night after it. run() returns "" or why it failed.
+## (lost_cat.gd: she slips out, the trail, the shed, one in each hand, home), the same night loaded again partway, and the night after it. run() returns "" or why it failed.
 
 
 var inn_: Node3D
@@ -209,15 +209,29 @@ func _slip_out(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String
 		return "Biscuit slipped out before anybody opened the door"
 	for g in gs.guests:
 		_seat(g)
+	await _until(func(): return false, 6.0)
+	if LostCat.stage() != LostCat.Lost.NO:
+		return "Biscuit slipped out before anybody had eaten"
+	for g in gs.guests:
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	if nf._bed_label() == "E: sleep":
+		return "everybody has eaten and Biscuit is about to go, and the bed says '%s'" % nf._bed_label()
 	c.pick_up()   # in your arms she stays
-	await _until(func(): return false, 9.0)
+	await _until(func(): return false, 5.0)
 	if LostCat.stage() != LostCat.Lost.NO:
 		return "Biscuit vanished out of your arms"
 	c.put_down()
-	if not await _until(func():
-			player.look_at(Vector3(2.0 * player.global_position.x - c.global_position.x, player.global_position.y, 2.0 * player.global_position.z - c.global_position.z))   # your back to her
-			return LostCat.stage() == LostCat.Lost.OUT, 30.0):
-		return "with your back turned Biscuit never slipped out"
+	var lc := LostCat.inst
+	if not await _until(func(): return lc._away != null and lc._away._cam != null, 12.0):
+		return "everybody had eaten and Biscuit never ran away"
+	if not GameState.ui_open or player.cam.current or c.can_process():
+		return "the scene of Biscuit running away is not seen"
+	if not await _until(func(): return lc._away._shot == 1 and lc._away._door.hinge.rotation.y > 0.5, 12.0) or c.position.distance_to(CatAway.TO_DOOR[-1]) > 0.8:
+		return "in the scene Biscuit is at %s and the door is open %.2f" % [c.position, lc._away._door.hinge.rotation.y]
+	if not await _until(func(): return lc._away == null, 25.0) or GameState.ui_open or not player.cam.current or lc._kit == null:
+		return "the scene of Biscuit running away does not end"
 	return ""
 
 
@@ -272,17 +286,23 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 	await _until(func(): return false, 1.0)
 	lc.tuck()
 	if LostCat.stage() != LostCat.Lost.HOME or not LostCat.tucked() or not await _until(func(): return lc._k >= 1.0, 6.0):
-		return "they did not go into your coat (stage %d, %.2f)" % [LostCat.stage(), lc._k]
+		return "they are not in your hands (stage %d, %.2f)" % [LostCat.stage(), lc._k]
 	if Hands.cat_in_arms() != null or nf._bed_label() != "":
-		return "with both in your coat your hands are full, or the bed says '%s'" % nf._bed_label()
-	for x in [c, lc._kit, lc._coat]:
+		return "on the way home the bed says '%s'" % nf._bed_label()
+	GameState.g["hasAxe"] = true
+	player.hands.select_slot("axe")
+	await _until(func(): return false, 0.3)
+	GameState.g["hasAxe"] = false
+	if player.hands.held_key != "" or not player.hands._carry_light.visible:
+		return "with one in each hand you hold '%s', and the lantern on your belt is lit: %s" % [player.hands.held_key, player.hands._carry_light.visible]
+	for x in [c, lc._kit, lc._hands[0].arm, lc._hands[1].arm]:
 		if x.global_position.distance_to(player.cam.global_position) > 1.1 or not x.is_visible_in_tree():
-			return "%s is at %s in the coat, your eyes at %s, shown %s" % [x.name, x.global_position, player.cam.global_position, x.is_visible_in_tree()]
-	# the inn is built again under them: still in your coat
+			return "%s is at %s in your hands, your eyes at %s, shown %s" % [x.name, x.global_position, player.cam.global_position, x.is_visible_in_tree()]
+	# the inn is built again under them: still in your hands
 	lc._night = {}
 	await _until(func(): return false, 0.3)
-	if LostCat.stage() != LostCat.Lost.HOME or lc._kit == null or lc._coat == null or lc._k < 1.0:
-		return "with the inn built again they are not in your coat"
+	if LostCat.stage() != LostCat.Lost.HOME or lc._kit == null or lc._hands.size() != 2 or lc._k < 1.0:
+		return "with the inn built again they are not in your hands"
 	lc.set_down()
 	player.global_position = inn.to_global(Vector3(0.3, 0.1, -0.2))
 	if not await _until(func(): return LostCat.stage() == LostCat.Lost.DONE, 8.0):
@@ -294,6 +314,8 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 		return "home again there are %s kittens, %d on the floor, and the bond is %d" % [GameState.g.kittens, c.kittens.list.size(), c.bond()]
 	if GameState.n.clockHeld or GameState.n.lantern or StoryNights.out_there():
 		return "home again the night does not go on"
+	if player.crouching or not lc._hands.is_empty() or c.aloft or c.kittens.list[0].rig.root.get_parent() != c.kittens.list[0].o:
+		return "home again you kneel on (%s), or %d hands are still on them" % [player.crouching, lc._hands.size()]
 	# loaded after that, the night is an ordinary one, with one kitten
 	await _open(nf, 7)
 	for g in gs.guests:

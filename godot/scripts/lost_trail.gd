@@ -20,7 +20,7 @@ static func out() -> bool:
 	return stage() in [Lost.OUT, Lost.HOME]
 
 
-## Both of them in your coat: no running.
+## One of them in each hand: no running, and nothing else to hold.
 static func tucked() -> bool:
 	return stage() == Lost.HOME
 

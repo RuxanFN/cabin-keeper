@@ -1116,3 +1116,79 @@ func _snack_film() -> void:
 		gs.clear_guests()
 	player.cam.make_current()
 	cam.queue_free()
+
+
+## Night 7's scene, Biscuit running away: `away`. `SHOT=<n>` begins at that picture.
+func _away_film() -> void:
+	GameState.g.learned.erase("kitten")
+	var gs: Guests = (await _night(7))[1]
+	for g in gs.guests:
+		g.state = "knocking"
+		g.arrive_knocking(0)
+		g.visible = true
+		await _sit(g)
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	await stand(Vector3(0.6, 0.05, 1.6), Vector3(0, 0.3, -1.2), 0.5)
+	var lc := LostCat.inst
+	lc._wait = 3.0
+	lc._before(0.01)
+	_every = 0.1
+	_rec = "away"
+	while is_instance_valid(lc._away):
+		await get_tree().process_frame
+	await wait(5.0)
+	print("AWAY stage %d, %s" % [LostCat.stage(), gs.guests.map(func(g): return g.state)])
+
+
+## Ada's lantern taken off the floor, both cats picked up in the shed and set down by the fire, seen through your eyes: `both`. `BED=1`: her basket is bought.
+func _both_film() -> void:
+	GameState.g.learned.erase("kitten")
+	if OS.get_environment("BED") != "":
+		GameState.g.up["catbed"] = 1
+		inn.dress.refresh()
+	await _night(7)
+	var lc := LostCat.inst
+	GameState.n["lost"] = LostCat.Lost.OUT
+	lc._curl_up()
+	_every = 0.06
+	await stand(Vector3(1.0, 0.05, 1.5), StoryNights.LAMP_AT + Vector3(0, 0.2, 0), 1.0)
+	_rec = "lamp"
+	lc.take_lamp()
+	await wait(6.0)
+	_rec = ""
+	lc.open_door(true)
+	await stand(inn.to_local(lc._shed.to_global(Vector3(-0.05, 0.12, 0.45))), inn.to_local(lc._shed.to_global(LostCat.NEST + Vector3(0.05, 0.1, 0.1))), 2.0)
+	_rec = "up"
+	lc.tuck()
+	await wait(2.5)
+	for v in [["level", -0.12], ["down", -0.5], ["look", -0.95]]:
+		_rec = v[0]
+		await create_tween().tween_property(player.cam, "rotation:x", v[1], 0.5).finished
+		await wait(0.3)
+	_rec = ""
+	var bed: Vector3 = lc._bed().p
+	await stand(bed + Vector3(-0.35, 0.05, 1.15) if OS.get_environment("BED") != "" else bed + Vector3(0.5, 0.05, 1.1), bed + Vector3(0, 0.1, 0.1), 1.5)
+	_rec = "set"
+	lc.set_down()
+	await wait(4.0)
+	print("BOTH stage %d, kittens %s" % [LostCat.stage(), GameState.g.kittens])
+
+
+## Biscuit picked up off the floor and set down again, any evening: `cat`.
+func _cat_film() -> void:
+	await _night(6)
+	var c: Cat = inn.get_node("Cat")
+	c.position = Vector3(0.3, 0, 0.3)
+	c.pose = "sit"
+	c.timer = 30.0
+	c.path = []
+	await stand(Vector3(0.7, 0.05, 1.3), Vector3(0.3, 0.2, 0.3), 0.6)
+	_every = 0.06
+	_rec = "cup"
+	c.pick_up()
+	await wait(2.0)
+	_rec = "cdown"
+	c.put_down()
+	await wait(2.0)

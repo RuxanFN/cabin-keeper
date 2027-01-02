@@ -50,6 +50,7 @@ const LOG_AT := Vector3(-0.12, -0.05, 0.02)   ## a log to split, across you on b
 const LOG_R := 0.067
 const SWUNG := ["axe", "pick", "icepick"]
 const BAIL := 0.285        ## m from the lantern's foot to the top of its wire bail
+const LANTERN_HELD := Transform3D(Basis(Vector3(0.7829, 0, -0.331), Vector3(0, 0.85, 0), Vector3(0.331, 0, 0.7829)), Vector3(-0.02, -0.07, 0.03))   ## a lantern as it hangs in your hand, at rest (`_build`)
 const LAMP_THROW := 0.55   ## m its light moves for a lantern swung level
 const LAMP_LAYER := 1 << 16   ## the lanterns render here: the light inside one skips it (`lamp_light`), or its own metal burns out white
 
@@ -390,7 +391,7 @@ func _sync_sel() -> void:
 		var next := a.filter(func(k): return k in CARRIED)
 		n["sel"] = next[0] if next.size() > 0 else null
 		n["handsFree"] = n.sel == null
-	if cat_in_arms():   # whatever was just handed over waits until she is down
+	if arms_full():   # whatever was just handed over waits until she is down
 		n["handsFree"] = true
 	_last_inv = a
 
@@ -403,8 +404,13 @@ static func cat_in_arms() -> Node3D:
 	return null
 
 
+## ... or she is in one and a kitten in the other, on the way home on night 7.
+static func arms_full() -> bool:
+	return cat_in_arms() != null or LostTrail.tucked()
+
+
 func select_slot(k) -> void:
-	if cat_in_arms():
+	if arms_full():
 		return
 	var n: Dictionary = GameState.n
 	if k == n.get("sel") and not n.get("handsFree", false):
@@ -480,7 +486,7 @@ func sleeve(arm: Node3D) -> void:
 
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
 func toggle_hands() -> void:
-	if cat_in_arms():
+	if arms_full():
 		return
 	var n: Dictionary = GameState.n
 	if not n.get("handsFree", false):
@@ -656,7 +662,7 @@ func _light_it() -> void:
 	else:
 		_follow_world(p, out)
 	var cam := get_viewport().get_camera_3d()
-	if held_key == "lantern" and cam:
+	if (held_key == "lantern" or LostTrail.tucked() and GameState.n.get("lantern", false)) and cam:   # or on your belt, a cat in each hand
 		if _carry_light == null:
 			_carry_light = OmniLight3D.new()
 			_carry_light.light_color = Color("FFB15A")
@@ -1003,6 +1009,16 @@ func _dress(g: Node3D, key: String) -> void:
 ## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
 static func lamp_light(l: OmniLight3D) -> void:
 	l.light_cull_mask &= ~LAMP_LAYER
+
+
+## Ada's lantern (StoryNights.lamp), put out: a new one in its place.
+static func unlight(l: Node3D) -> void:
+	var was := l.get_child(0)
+	l.remove_child(was)
+	was.queue_free()
+	var o := clone_item("Item_lantern")
+	l.add_child(o)
+	l.move_child(o, 0)
 
 
 static func glow_lantern(o: Node3D, k := 1.0) -> void:
