@@ -21,7 +21,6 @@ const WAY_Y := 0.5        ## what lies on what: snow, water, kerbs, lanes, shado
 
 var paint: ShaderMaterial
 var flat: ShaderMaterial
-var _pine: ShaderMaterial  ## `paint`, told where the car is
 var minis := {}           ## name -> Mesh
 var way: MeshInstance3D
 var car: Node3D
@@ -49,8 +48,6 @@ func _init(map: DriveMap, back: Transform3D, town_at: Transform3D) -> void:
 	_ground(map, back, town_at, d)
 	for s in d.stands:
 		_stand(s[0], Transform3D(Basis(Vector3.UP, s[3]).scaled(Vector3.ONE * (s[4] if s.size() > 4 else 1.0)), Vector3(s[1], 0, s[2])))
-	_pine = paint.duplicate()
-	_pine.next_pass = shade.duplicate()
 	way = MeshInstance3D.new()
 	way.material_override = flat
 	add_child(way)
@@ -59,6 +56,8 @@ func _init(map: DriveMap, back: Transform3D, town_at: Transform3D) -> void:
 	car = Node3D.new()
 	add_child(car)
 	var body := _stand("car", Transform3D(Basis().scaled(Vector3.ONE * 2.6), Vector3(0, 0.6, 0)))
+	body.material_override = paint.duplicate()
+	body.material_override.set_shader_parameter("front", 0.5)   # no tree hides it
 	remove_child(body)
 	car.add_child(body)
 
@@ -138,7 +137,7 @@ func _wood(trees: PackedVector4Array, at: Transform3D) -> Node3D:
 			mm.set_instance_transform(i, cells[c][i])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
-		node.material_override = _pine
+		node.material_override = paint
 		node.extra_cull_margin = 8.0
 		all.add_child(node)
 	return all
@@ -260,11 +259,9 @@ func _ribbon(P: PackedVector2Array, half: float, y: float, ink: Color, aside := 
 				st.add_vertex(Vector3(q.x, y, q.y))
 
 
-## The car at `at`, turned `turn`, seen from `eye`'s side (x, z).
-func drive(at: Vector3, turn: float, eye: Vector2) -> void:
+## The car at `at`, turned `turn`.
+func drive(at: Vector3, turn: float) -> void:
 	car.transform = Transform3D(Basis(Vector3.UP, turn), at)
-	for m: ShaderMaterial in [_pine, _pine.next_pass]:
-		m.set_shader_parameter("seat", Vector4(at.x, at.z, eye.x, eye.y))
 
 
 ## The way there, `P` in the road's space: with its edge, over the lanes.

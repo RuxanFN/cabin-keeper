@@ -8,18 +8,13 @@ uniform vec3 sun = vec3(0.50, 0.76, -0.42);
 const vec3 DUSK = vec3(0.50, 0.42, 0.88);
 varying vec3 own;
 
-// A pine that would stand before the car ducks: `seat` is the car (x, z) and the way to the camera; none for what never does.
-uniform vec4 seat = vec4(0.0);
-float duck(vec2 foot) {
-	vec2 r = foot - seat.xy;
-	float back = dot(r, seat.zw);
-	float side = abs(dot(r, vec2(-seat.w, seat.z)));
-	return 1.0 - 0.85 * dot(seat.zw, seat.zw) * (1.0 - smoothstep(7.0, 12.0, side)) * smoothstep(-6.0, 0.0, back) * (1.0 - smoothstep(20.0, 28.0, back));
-}
+// Over 0 for the truck: it is drawn in front of any tree or roof that stands before it.
+uniform float front = 0.0;
 
 void vertex() {
-	VERTEX *= duck(MODEL_MATRIX[3].xz);
 	own = mat3(MODEL_MATRIX) * NORMAL;
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z = mix(POSITION.z, POSITION.w, front);
 }
 
 void fragment() {
