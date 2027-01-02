@@ -73,6 +73,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
 
 ### D2 nights 4 and 5
+- [ ] Guests have their own animation for drinking cocoa and their own for eating a cookie (Christian, 2027-01-01: cocoa in two hands looks like drinking soup, "looks trash"). Nothing reused from the soup or from each other
 - [ ] Lighting candles in the power cut with something in your hands gives you three arms: put it down first, take it up again after
 - [ ] Candles to light are highlighted, no marker over them
 - [ ] Wren (night 4) holds the light properly only in the cutscene: also standing and walking
