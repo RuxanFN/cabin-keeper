@@ -279,7 +279,8 @@ func _perf() -> void:
 	j._stand_jar()
 	j.shown = 140
 	j._fill_to(140)
-	for k in 2:
+	await wait(15.0)   # the town is still loading behind the cabin
+	for k in 4:
 		await _fps("full tip jar")
 		j.visible = false
 		await _fps("no tip jar")

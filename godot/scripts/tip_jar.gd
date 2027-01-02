@@ -221,6 +221,7 @@ func _stand_jar() -> void:
 			spots.append(Transform3D(b, Vector3(cos(a) * (r - 0.004 * absf(lean)), y + _rng.randf() * 0.005, sin(a) * r)))
 		y += 0.0078
 	_fill = _many(spots.size())
+	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the jar's dark middle casts for them
 	for j in spots.size():
 		_fill.multimesh.set_instance_transform(j, spots[j])
 	_fill.set_meta("spots", spots)
@@ -695,8 +696,8 @@ func _brush_hand(dt: float) -> void:
 	if _t >= BRUSH + 0.3:
 		_clear_glass()
 		_stand_jar()
-		shown = 0.0
-		_fill_to(0.0)
+		shown = _in()   # somebody may have tossed some in meanwhile
+		_fill_to(shown)
 		_said = 0
 		state = "set"
 		_t = 0.0

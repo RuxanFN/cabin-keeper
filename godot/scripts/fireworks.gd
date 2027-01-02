@@ -294,6 +294,10 @@ func _process(dt: float) -> void:
 		var was: float = R.lit
 		R.lit += dt
 		quiet = 0.0
+		for k: String in KINDS:   # made one a frame while the fuse burns, so the first burst does not stall
+			if not _meshes.has(k):
+				_mesh(k)
+				break
 		R.glow.light_energy = 0.9 + 0.5 * _rng.randf()
 		R.sparks.position = FUSE + Vector3(0, 0.05 * minf(1.0, R.lit / FIZZ), -0.02 * minf(1.0, R.lit / FIZZ))   # it burns up into the tube
 		if floori(R.lit / 1.1) != floori(was / 1.1) and not Sfx.index.has("fuse_fizz"):
