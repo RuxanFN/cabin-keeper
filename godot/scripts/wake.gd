@@ -102,7 +102,7 @@ func _exit_tree() -> void:
 ## A new game: the inn as Ada left it. A night left halfway: as it was. Anything else: nothing at all.
 func begin() -> void:
 	var g := GameState.g
-	_build_broom()   # every night: there is always another wet boot
+	_build_broom()   # it hangs by the door every night
 	if not GameState.tut_active():
 		Pantry.open_all()   # stocked as always, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
@@ -706,8 +706,6 @@ func _sweep(dt: float) -> void:
 			for i in n:
 				if dust and not dust.gone:
 					dust.sweep(head - dir * step * (1.0 - float(i + 1) / n), Vector2(dir.x, dir.z).normalized(), step / n, dt / n)
-			if NpcPrints._inst and NpcPrints._inst.wet:
-				NpcPrints._inst.wet.wipe(head, Vector2(dir.x, dir.z).normalized(), step)
 	elif _down and dust:
 		dust.lift()
 		if int(dust.flew.get(FloorDust.LEAF, 0)) > 0:
@@ -743,7 +741,7 @@ func _cat_joins() -> void:
 		c.do_act("bat", 1.4)
 
 
-## All swept: a gust takes it out of the door. The broom stays in your hands: your boots leave wet marks for it all night.
+## All swept: a gust takes it out of the door. The broom stays in your hands until you put it back.
 func _clean_up() -> void:
 	finish("swept")
 	if dust:

@@ -11,7 +11,7 @@ extends Node3D
 ## Hidden while seated and while driving (drive_car.gd).
 
 const MODEL := {"f": "granddaughter", "m": "grandson"}
-const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
+const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the floor's decals (cull_mask 1) don't
 const HIP_X := 0.16        ## each hip's offset from the middle
 const HEM := 0.675         ## m: just under the coat's hem (keeper_kit.py HEM); below it the model is jeans and boots, all round
 const TURN := 0.35         ## rad: the legs turn toward a sideways walk, at most this far from where you look: turned further, the lean (`_slant`) goes across the boots and skews them
@@ -100,7 +100,7 @@ func _build() -> void:
 	feet = person.skin.foot.nodes
 	person.skin.drawn = true   # walked on physics frames
 	_whole = person.person.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.skin != null)[0]
-	_whole.layers = LAYER | Guest.FACE_LAYER   # off layer 1, so the floor's decals (WetPrints) don't paint over your own boots
+	_whole.layers = LAYER | Guest.FACE_LAYER   # off layer 1, so the floor's decals don't paint over your own boots
 	_legs = MeshInstance3D.new()
 	_legs.name = "OwnLegs"
 	if not _cuts.has(_whole.mesh):

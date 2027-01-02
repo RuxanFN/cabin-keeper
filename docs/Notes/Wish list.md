@@ -53,15 +53,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] It is obvious when you have mail (a line in the ledger, or the like)
 - [ ] Turning the sign to Open: the time lapse really runs into night (today night only falls once you are back)
 
-### C1 yard and sweeping
-- [ ] Invisible walls where upgrades will stand later: gone until the thing is really there. Look for every one
-- [ ] You can walk through the fence
-- [ ] The mailbox stands outside the fence
-- [ ] The stone path inside the yard is there from the very start, whatever the cabin's stage
-- [ ] The stone path outside the fence goes
-- [ ] It is clear where to sweep: the whole floor is dusty but only three spots count. Not tedious
-- [ ] Wet footprints are removed entirely
-
 ### C2 firewood and trees
 - [ ] Logs carry over from night to night exactly as they were. None added, none taken away
 - [ ] A stack of firewood is 20 at most

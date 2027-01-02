@@ -1,7 +1,7 @@
 extends Node
 ## Dev helper: `python godot/tools/quiet_run.py godot_console --path godot --audio-driver Dummy -- --inn --yard-fix-shots <dir>` saves the
-## snow by the outhouses, wading along the driveway, the back fence round night 7, the mailbox and the rowans, and times wading
-## (`PERF wade` lines). QA_PARTS=patch,deep,fence,mail,trees,perf picks some of them. Positions are in the Inn node's space.
+## snow by the outhouses, wading along the driveway, the back fence round night 7, the mailbox, the path on the first nights and the rowans, and times wading
+## (`PERF wade` lines). QA_PARTS=patch,deep,fence,mail,path,trees,perf picks some of them. Positions are in the Inn node's space.
 
 const PerfWalk := preload("res://tools/perf_walk.gd")
 
@@ -27,7 +27,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62
 	get_tree().root.add_child(cam)
-	for part in ["find", "sweep", "patch", "deep", "fence", "mail", "trees", "perf"]:
+	for part in ["find", "sweep", "patch", "deep", "fence", "mail", "path", "trees", "perf"]:
 		if only == "" and part != "find" or part in only.split(","):
 			_bare()
 			await call("_" + part)
@@ -195,11 +195,27 @@ func _mail() -> void:
 		await get_tree().create_timer(1.5).timeout
 		var at := inn.to_local(m.global_position)
 		var f := inn.global_basis.inverse() * m.global_basis.z
-		await _shot("mail_porch_" + t, Vector3(2.0, 1.75, 4.6), at + Vector3(0, 0.9, 0))
+		await _shot("mail_path_" + t, Vector3(2.3, 1.65, 8.4), at + Vector3(0, 0.7, 0))
 		await _shot("mail_near_" + t, at + f * 1.5 + f.cross(Vector3.UP) * 0.7 + Vector3(0, 1.55, 0), at + Vector3(0, 0.95, 0))
-	await _shot("mail_gate", Vector3(2.5, 1.65, 13.6), Vector3(2.6, 1.0, 5.0))
+	await _shot("mail_gate", Vector3(2.6, 1.65, 16.5), Vector3(2.8, 0.9, 11.0))
 	await _shot("mail_back", inn.to_local(m.global_position) + Vector3(1.6, 1.2, -1.2), inn.to_local(m.global_position) + Vector3(0, 0.6, 0))
-	await _shot("mail_above", Vector3(2.6, 7.5, 13.5), Vector3(2.6, 0, 7.0))
+	await _shot("mail_above", Vector3(2.6, 7.5, 16.5), Vector3(2.6, 0, 11.5))
+
+
+## The flagstones in the yard under the snow you shovel, as the first name and the last have it, and the way out past the gate.
+func _path() -> void:
+	var ps: PorchSnow = inn.get_node("PorchSnow")
+	for r in [0, 7]:
+		Rank.hold = r
+		Rank.refresh(get_tree())
+		for h in [13.0, 20.5]:
+			NightClock.hold = h
+			var t := "%d_%s" % [r, "day" if h < 18.0 else "night"]
+			for k in 2:
+				for c in ps.cells:
+					ps.set_cell_level(c, PorchSnow.SNOW_BARE if k else 1.0)
+				await _shot("path_%s_%s" % [t, "bare" if k else "snow"], Vector3(2.0, 1.75, 4.9), Vector3(2.4, 0.0, 9.0))
+			await _shot("path_%s_gate" % t, Vector3(2.45, 1.7, 9.6), Vector3(2.45, 0.2, 15.0))
 
 
 func _trees() -> void:

@@ -3,7 +3,7 @@ class_name CheckRun
 ## each takes, and every failure, listed together at the end instead of stopping at the first.
 
 const TOWN := ["way", "syrup", "ski", "gas", "roads", "streets", "water", "props", "life", "clerks", "regulars", "react", "idle", "hold", "meet", "busker", "homes", "crowd", "hall", "clothing", "east", "food", "wake", "hands", "arcade", "batch", "church", "rooms", "air", "traffic", "taxi", "routines", "time", "unstuck", "guitar", "fair"]
-const PARTS := ["inn", "map", "ambient", "tunnel", "drive", "train", "highway"] + TOWN   ## and "town": all of TOWN
+const PARTS := ["inn", "map", "ambient", "tunnel", "solid", "drive", "train", "highway"] + TOWN   ## and "town": all of TOWN
 
 static var failures: Array[String] = []
 static var yard_left := 0   ## mountain_inn.gd's own checks still running

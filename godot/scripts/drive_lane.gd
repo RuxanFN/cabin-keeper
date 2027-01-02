@@ -14,7 +14,6 @@ const LAYBY := [40.5, 50.0, 4.6]   ## the guests' pull-off east of the lane: z f
 const BAY_OPEN := 26.0        ## the east bank is open from the gate to here (the wagon's bay; build_inn_yard.py BAY + 8.5)
 const TRUCK := Vector2(7.5, 17.5)   ## where it is parked (build_inn_yard.py BAY)
 const FENCE := Vector2(8.2, 11.2)   ## YardFence.FX, FZ1: the yard's side and front
-const PATH := [Vector2(2.4, 19.0), Vector2(2.4, 11.75)]   ## straight out from the gate, down the lane
 ## Pines on the bend's inside that screen the cabin from the road end (Forest plants them with its own): [x, z, scale]
 ## (three stand right on the sightline from the road end to the porch, at the berm's outer foot)
 const SCREEN := [[3.6, 31.5, 1.15], [5.2, 35.0, 1.3], [1.85, 33.6, 1.15], [1.9, 36.2, 1.2], [2.1, 38.0, 1.1], [7.9, 28.6, 0.95], [7.0, 32.2, 1.1]]

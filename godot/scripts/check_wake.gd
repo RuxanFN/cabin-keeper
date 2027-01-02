@@ -374,7 +374,7 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 	return ""
 
 
-## The broom, once all is swept: its sleeves end outside the picture, its place by the door is marked while you have it, it stays in hand, and it rubs out wet prints.
+## The broom, once all is swept: its sleeves end outside the picture, its place by the door is marked while you have it, it stays in hand, and it goes back.
 static func _broom(tree: SceneTree, inn: Node3D) -> String:
 	var w: Wake = Wake.inst
 	var h := w._hands()
@@ -395,15 +395,6 @@ static func _broom(tree: SceneTree, inn: Node3D) -> String:
 		var sh := h._look * (Hands.SHOULDER * Vector3(-1.0 if a == w._arm_l else 1.0, 1, 1))   # and every arm runs straight to its shoulder
 		if a.global_basis.z.angle_to(sh - a.global_position) > 0.12 or joints.get_bone_global_pose(FpArm.AT.size() - 1).basis.z.angle_to(Vector3.BACK) > 0.01:
 			return "an arm on the broom is %.2f rad off its shoulder, or bent" % a.global_basis.z.angle_to(sh - a.global_position)
-	var wet: WetPrints = NpcPrints._inst.wet
-	for i in 40:
-		wet.mark("boot", WetPrints.DOOR.x, WetPrints.DOOR.z - 0.4, 0.0)
-	var count := func() -> int: return wet._decals.filter(func(d): return d.visible).size()
-	var before: int = count.call()
-	for i in 12:   # one push over them
-		wet.wipe(Vector3(WetPrints.DOOR.x, 0, WetPrints.DOOR.z - 0.6 + 0.04 * i), Vector2(0, 1), 0.04)
-	if before == 0 or count.call() > before / 4:
-		return "the broom went over %d wet prints and left %d" % [before, count.call()]
 	if w.dust != null or h.held_key_now() != "broom" or not GameState.n.broom:
 		return "the broom did not stay in hand (%s, dust %s)" % [h.held_key_now(), w.dust]
 	w.put_back()

@@ -313,6 +313,7 @@ func fly(by: Vector3) -> void:
 	var ball := SphereShape3D.new()
 	ball.radius = RADIUS
 	q.shape = ball
+	q.collision_mask = ~YardFence.BLOCK
 	var p := _player()
 	if p is CollisionObject3D:
 		q.exclude = [p.get_rid()]

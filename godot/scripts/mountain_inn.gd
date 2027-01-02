@@ -144,7 +144,7 @@ func _ready() -> void:
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
 		await LoadingScreen.step(0.99)
-	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, the mailbox by the porch path, woodshed, its snow (driveway.gd)
+	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, the mailbox by the gate, woodshed, its snow (driveway.gd)
 	add_child(drive)
 	if own_checks:
 		_check_drive.call_deferred(drive)
@@ -484,7 +484,7 @@ func _ready() -> void:
 		var ps_: Node = load("res://tools/print_shots.gd").new()
 		ps_.dir = args[args.find("--print-shots") + 1]
 		add_child(ps_)
-	if "--polish-shots" in args:   # 2.0 polish close-ups: wet prints, light shafts, roof snow
+	if "--polish-shots" in args:   # 2.0 polish close-ups: light shafts, roof snow
 		var pol: Node = load("res://tools/polish_shots.gd").new()
 		pol.dir = args[args.find("--polish-shots") + 1]
 		add_child(pol)
