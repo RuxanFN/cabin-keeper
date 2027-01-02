@@ -11,7 +11,7 @@ var h: HelperList
 
 func view(done: Array, cur: int, key := "a", say := "") -> Dictionary:
 	var rows := []
-	var names := [["paw", "Say hello"], ["flame", "Light the fire"], ["it_broom", "Sweep up"], ["carkeys", "Take the car keys"], ["basket", "Buy groceries"], ["pantry", "Fill the pantry"], ["d_soup", "Cook soup"], ["house", "Open the inn"]]
+	var names := [["it_paw", "Say hello"], ["it_flame", "Light the fire"], ["it_broom", "Sweep up"], ["it_keys", "Take the car keys"], ["it_basket", "Buy groceries"], ["it_pantry", "Fill the pantry"], ["it_soup", "Cook soup"], ["it_house", "Open the inn"]]
 	for i in names.size():
 		rows.append({"icon": names[i][0], "text": names[i][1], "done": i in done})
 	return {"key": key, "title": "Ada's list", "rows": rows, "cur": cur, "say": say, "cat": true}
