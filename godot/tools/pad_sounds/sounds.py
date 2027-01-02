@@ -372,6 +372,19 @@ RANK = {   # the cabin gets a new name (Kevin, 2027-01-01; ui/rank_screen.gd). T
     'rank_land': (4, 1.3, 'something wonderful set down in place by magic: a deep soft satisfying thump in snow with a bright rising sparkle of small bells right after it'),
     'rank_prize': (1, 1.2, 'a prize card flipped over onto a wooden table, a crisp weighty tap with a short happy two-note bell in C major'),
 }
+ZIP = {   # the zipline from the lookout tower home (Kevin, 2027-01-01; scripts/zipline.gd)
+    'loop_zip': (1, 12, 'a two-wheeled steel trolley running fast along a long steel cable high in the open air, heard from right under it: an even singing metal whirr with a light steady hum of the cable, always the same speed and loudness'),
+    'zip_clamp': (3, 1.1, 'a heavy steel cable clamp being tightened with a wrench: two quick ratchet clicks and then one firm solid metal clunk as it bites'),
+    'loop_winch': (1, 10, 'an old iron hand winch cranked round at an even slow pace, heavy pawl clicking over its teeth, a steel cable creaking as it winds on to the drum'),
+    'zip_taut': (1, 3.2, 'a very long steel cable pulled tight all at once: one deep powerful twang that sings away along the wire into the distance, with soft snow shaken off it pattering down. Satisfying and big'),
+    'zip_stop': (2, 1.8, 'a steel cable trolley braking to a stop against a rope buffer: a short soft metal squeal falling in pitch and then one gentle wooden bump'),
+}
+KENNEL = {   # the husky kennel and the dog sled (Kevin, 2027-01-01; scripts/kennel.gd, dog_sled.gd)
+    'husky_bark': (4, .8, 'a friendly grown Siberian husky giving one or two short happy barks outdoors in the snow, natural animal recording, warm and never harsh'),
+    'husky_howl': (2, 4.0, 'one friendly Siberian husky howling a long wavering woo-woo, happy and musical, outdoors, natural animal recording'),
+    'husky_eager': (3, 2.0, 'two excited sled dogs before a run, yipping and whining with joy, harness jingling, outdoors, natural recording'),
+    'loop_paws': (1, 12, 'a team of four sled dogs running steadily over packed snow, quick soft paw beats and light panting, with a wooden sled hissing behind them, always the same pace and loudness'),
+}
 AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.gd). Each says for itself how near it is
     'clock_tick': (6, .35, 'one single soft tick of an old wooden pendulum wall clock, a small warm wooden tock, close'),
     'roof_slide': (1, 3.2, 'a sheet of snow slowly sliding off a wooden cabin roof, a long soft hush that grows, then one deep muffled thump as it lands in deep snow, heard from inside the cabin'),
@@ -401,7 +414,7 @@ AMBIENT = {   # life around the keeper (Kevin, 2026-12-31; scripts/ambient_life.
 
 WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **AMBIENT}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

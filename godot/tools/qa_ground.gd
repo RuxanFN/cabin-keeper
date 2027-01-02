@@ -518,7 +518,7 @@ func _ready() -> void:
 					shots.erase(k)
 			await get_tree().process_frame
 		await get_tree().create_timer(0.8).timeout
-		var eye := Camera3D.new()   # a free camera for the cut, the banks and the ALL CLEAR shimmer
+		var eye := Camera3D.new()   # a free camera for the cut, the banks and ALL CLEAR
 		inn.add_child(eye)
 		pl.hands.set_shown(false)
 		ps.carve(2.35, 6.4, 0.0)   # one clean bite in fresh snow: its wall and lip, low and close
@@ -558,7 +558,7 @@ func _ready() -> void:
 			print("QA BANK %s max acc %.3f shown %.3f visible %s ground %.3f (inn y %.3f)" % [k, mx, ps.bank_h((b.x0 + b.x1) / 2.0, (b.z0 + b.z1) / 2.0), b.mi.visible, _ground(mid, []), inn.global_position.y])
 		eye.look_at_from_position(inn.to_global(Vector3(5.5, 2.2, 12.5)), inn.to_global(Vector3(2.3, 0.0, 6.5)))
 		await get_tree().create_timer(0.7).timeout
-		print("QA SHOVEL all clear %s, shimmer at %.2f" % [GameState.n.get("snowClear", false), ps._sweep])
+		print("QA SHOVEL all clear %s, roof slides %d" % [GameState.n.get("snowClear", false), ps.slides])
 		await _snap("shovel_allclear.png")
 		await get_tree().create_timer(2.5).timeout
 		await _snap("shovel_banks.png")

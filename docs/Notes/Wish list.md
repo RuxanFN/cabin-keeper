@@ -40,7 +40,6 @@ The map feels empty: several side roads end at benches, and some places give not
 - [ ] **Restore the ski resort** (Kevin, 2026-12-28; after the ski hill's models): its broken sign hangs by one chain until you put it back up, and the lodge inside is in disorder for you to set right. Make restoring it fun. The snow groomer should drive at night too; it is too wide for the jumps and gates on the run, so it needs a way of its own. Design: [[2026-12-28-ski-hill-design]], "Restoring the resort"
 - [ ] **Mountain beacons** (summit, ridge view, Pine Hollow, lookout, village): bring firewood and relight five old beacons. Each stays lit and brings a new guest; all five give a big night scene
 - [ ] **Hot springs:** clear the snow, open the pools, soak under the stars. Bath salts for guests, who start asking for the springs
-- [ ] **Husky kennel** (`east_snowfield`): drive a dog sled, deliver parcels for coins, open new trails, and bond with a dog that visits the inn. Needs a road or trail out to it
 - [ ] **Ice cave** (High Pass): ring ice chimes to open chambers; glowing ice for lamps at the inn, and a rare find that changes daily
 - [ ] **Treasure maps** in fish, geodes and guests' letters: a sketch of a real spot, where you dig up a chest
 - [ ] **Sled run prizes:** coins for stars, new sleds for beating times
@@ -56,8 +55,10 @@ Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-s
 - [ ] **The night the train gets stuck:** snow blocks the line and its lights stand still in the dark. Lead twelve passengers back by lantern; they sleep on rugs, on the stairs and by the fire. The fullest night in the game and the biggest payday
 - [ ] **Voices on the radio:** fix an old radio in the loft and turn the dial through the static. Some nights someone is lost out there: work out where from what they can see, drive out and bring them home as guests
 - [ ] **Guests who aren't who they say:** a "salesman" with perfect boots and no samples. Notice the clues in their bag, hands and stories, and guess. Guess right for their real story and something rare
-- [ ] **Zipline home:** mend the old cable from the lookout tower and fly over the treetops down to your own yard
 - [ ] **Everybody up, it's the lights:** on a rare night of huge northern lights, ring a bell and the guests come out in quilts. One group photo, which hangs on your wall for good
+
+## Mornings (Kevin, 2027-01-01)
+- [ ] **Breakfast and goodbyes:** wake with the guests still there, make them breakfast, then they sign the guest book, wave from the gate and drive off. Two pull requests, goodbyes first. Design: [[2027-01-01-breakfast-and-goodbyes-design]]
 
 ## Ideas for a 2-hour demo
 The demo now ends around 15 minutes in, after Hollis comes in and you feed him the soup. These are suggestions, not decisions.

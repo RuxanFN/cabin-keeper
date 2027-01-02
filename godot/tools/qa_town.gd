@@ -388,6 +388,10 @@ func run() -> void:
 		await _life_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-pets" in OS.get_cmdline_user_args():
+		await _pet_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-ski" in OS.get_cmdline_user_args():
 		var ski: Node = load("res://tools/qa_ski.gd").new()
 		ski.dir = dir
@@ -404,6 +408,10 @@ func run() -> void:
 		return
 	if "--qa-signs" in OS.get_cmdline_user_args():
 		await _sign_views(cam)
+		get_tree().quit(0)
+		return
+	if "--qa-browse" in OS.get_cmdline_user_args():
+		await _browse_views(w, cam)
 		get_tree().quit(0)
 		return
 	if "--qa-air" in OS.get_cmdline_user_args():
@@ -469,6 +477,15 @@ func run() -> void:
 					print("QA PICK ", px, " ", hit.collider.name, " road ", w.road.to_local(hit.position))
 			get_viewport().get_texture().get_image().save_png(rp)
 			print("QA TOWN saved ", rp)
+		if "signs" in OS.get_environment(ONLY_ENV).split(","):   # every road sign (build_road_signs.py), its front and its back
+			for n in w.road.find_children("SignAt_*", "Node3D", true, false):
+				for side in ["front", "back"]:
+					var at: Vector3 = n.global_position + n.global_basis.z.normalized() * (6.0 if side == "front" else -6.0) + n.global_basis.x.normalized() * 1.2
+					at.y = maxf(_ground(w, at), n.global_position.y - 1.0) + 1.7
+					cam.look_at_from_position(at, n.global_position + Vector3.UP * 1.6, Vector3.UP)
+					for i in 30:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [dir, n.name, side, int(h)])
 		for k in VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
@@ -813,6 +830,67 @@ func _gas_views(w: World, cam: Camera3D) -> void:
 			var path := "%s/gas_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA GAS saved ", path)
+
+
+## `-- --inn --qa-town <dir> --qa-pets`: the pet shop's animals and Poppy (scripts/pet_shop.gd), each view a few moments apart.
+func _pet_views(w: World, cam: Camera3D) -> void:
+	NightClock.hold = 16.0
+	var s: PetShop = w.town.get_node("Pets/PetShop")
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	keeper.set_physics_process(false)
+	var stand := func(p: Vector3): keeper.global_position = s.to_global(p)
+	stand.call(Vector3(-4.1, 0.1, -1.2))
+	while s.poppy.is_empty() or not s._todo.is_empty():
+		await get_tree().process_frame
+	s.poppy.rig.root.visible = true
+	var shot := func(name: String, eye: Vector3, at: Vector3, fov := 60.0):
+		cam.fov = fov
+		cam.look_at_from_position(s.to_global(eye), s.to_global(at), Vector3.UP)
+		for _i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/pets_%s.png" % [dir, name])
+		print("QA TOWN saved ", name)
+	var run := func(secs: float, at: Vector3):
+		for i in int(secs * 30.0):
+			s.step(1.0 / 30.0, at)
+	s.set_process(false)
+	var far := Vector3(-4.1, 0.1, 2.0)
+	stand.call(far)
+	await shot.call("room", Vector3(-4.1, 1.7, -0.9), Vector3(0.6, 0.9, -5.0), 70.0)
+	for i in 6:
+		run.call(3.7, far)
+		await shot.call("pups%d" % i, Vector3(-0.55, 1.35, -2.35), Vector3(-0.55, 0.2, -4.1), 50.0)
+	for i in 3:
+		run.call(2.9, far)
+		await shot.call("buns%d" % i, Vector3(2.05, 1.35, -2.35), Vector3(2.05, 0.2, -4.1), 50.0)
+	for i in 4:
+		run.call(3.3, far)
+		await shot.call("kits%d" % i, Vector3(1.2, 1.2, -2.9), Vector3(1.5, 0.75, -1.25), 50.0)
+	await shot.call("fish", Vector3(-3.4, 1.5, -7.2), Vector3(-3.4, 1.35, -8.6), 55.0)
+	await shot.call("birds", Vector3(1.5, 1.5, -7.3), Vector3(1.5, 1.25, -8.5), 50.0)
+	await shot.call("macaw", Vector3(-4.3, 1.6, -2.4), Vector3(-5.2, 1.4, -3.0), 45.0)
+	await shot.call("bath", Vector3(1.2, 1.4, -5.3), Vector3(2.0, 0.8, -6.35), 50.0)
+	var near := PetShop.PUP_PEN + Vector3(0.1, 0, 1.25)
+	for i in 400:
+		run.call(0.04, near)
+		if s.pups.filter(func(u): return u.get("up", false)).size() == 2:
+			break
+	run.call(0.5, near)
+	await shot.call("greet", near + Vector3(0, 1.5, 0), PetShop.PUP_PEN + Vector3(0, 0.3, 0.1), 65.0)
+	await shot.call("greet_side", PetShop.PUP_PEN + Vector3(-1.9, 0.7, 1.0), PetShop.PUP_PEN + Vector3(0, 0.3, 0.4), 45.0)
+	for stop in PetShop.ROUND.size():   # Poppy at each of her stops
+		s.poppy.at = PetShop.ROUND[stop][1]
+		s.poppy.yaw = PetShop.ROUND[stop][2]
+		s.poppy.way = []
+		s.poppy.stop = stop
+		s.poppy.t = 30.0
+		run.call(2.6, far)
+		var yaw: float = PetShop.ROUND[stop][2]
+		var side := Basis(Vector3.UP, yaw) * Vector3(1.5, 1.35, 0.35)
+		await shot.call("poppy%d_%s" % [stop, PetShop.ROUND[stop][0]], s.poppy.at + side, s.poppy.at + Basis(Vector3.UP, yaw) * Vector3(0, 0.95, 0.25), 65.0)
+	s.poppy.t = 0.0
+	run.call(2.2, far)
+	await shot.call("poppy_walk", s.poppy.at + Vector3(1.2, 1.3, 1.9), s.poppy.at + Vector3(0, 0.9, 0), 55.0)
 
 
 func _life_views(w: World, cam: Camera3D) -> void:
@@ -1610,6 +1688,64 @@ func _sign_views(cam: Camera3D) -> void:   # blender/clay_signs.py: NoColSign in
 					await get_tree().process_frame
 				get_viewport().get_texture().get_image().save_png("%s/sign_%s_%s_%d.png" % [dir, shop, "far" if far else "near", int(float(hs))])
 			print("QA SIGN ", shop, " ", s.global_position)
+
+
+## `--qa-browse`: every shop's Open sign with the door shut and open, then people at the shelves and at a window, a picture
+## every 0.15 s as they go from one routine to the next.
+func _browse_views(w: World, cam: Camera3D) -> void:
+	var life := w.town.get_node("Life") as TownLife
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it jumps from view to view
+	var snap := func(file: String) -> void:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, file])
+	NightClock.hold = 16.0
+	life.crowd.enable(false)
+	for shop in w.town.get_children().filter(func(n): return n.get("sign") is Node3D):
+		if OS.get_environment(ONLY_ENV) != "" and not (shop.kind in OS.get_environment(ONLY_ENV).split(",")):
+			continue
+		var out := (life.to_world(shop.kind + "_door_out") - life.to_world(shop.kind + "_door_in")).normalized()
+		var side := out.cross(Vector3.UP)
+		keeper.global_position = life.to_world(shop.kind + "_door_out") + out * 5.0 + Vector3(0, 0.3, 0)
+		for open in [false, true]:
+			shop.door.keeper_open = open
+			for _k in 90:
+				await get_tree().physics_frame
+			var at: Vector3 = shop.sign.global_position - Vector3(0, 0.12, 0)
+			var face: Vector3 = (shop.sign.get_parent() as Node3D).global_basis.z.normalized()
+			var along := face.cross(Vector3.UP)
+			cam.look_at_from_position(at + face * 0.35 + along * 0.75 + Vector3(0, 0.1, 0), at, Vector3.UP)   # nearly along the door: a gap shows
+			await snap.call("open_%s_%s_side" % [shop.kind, "open" if open else "shut"])
+			if not open:
+				cam.look_at_from_position(at + out * 1.5 + side * 0.5, at, Vector3.UP)
+				await snap.call("open_%s_front" % shop.kind)
+		shop.door.keeper_open = false
+	for v in [["grocery_door_in", 0], ["records_door_in", 1], ["clothing_door_out", 4], ["square", 11]]:
+		var P := life.crowd.browse(v[0]) if v[0] != "square" else TownPlaces.PLACES.square
+		if P.is_empty():
+			continue
+		var g := life.crowd._body(v[1])
+		g.position = P.pos
+		g.rotation.y = P.get("yaw", TownPlaces.PLACES[v[0]].yaw)
+		life.crowd.live.append(g)
+		life.crowd._st[g] = {"phase": "linger", "spot": {"name": v[0], "shop": "", "pose": "stand", "yaw": g.rotation.y, "pos": g.position}, "t": 999.0, "wave": 0.0,
+			"sit_k": -1.0, "speed": 0.9, "idle": TownIdle.fresh()}
+		keeper.global_position = life.to_world(String(v[0]).replace("_in", "_out")) + Vector3(0, 0.3, 0)
+		var s: Dictionary = life.crowd._st[g].idle
+		s.cd = 999.0
+		var back := -g.global_basis.z.normalized()
+		cam.look_at_from_position(g.global_position + back * 1.3 + g.global_basis.x.normalized() * 1.1 + Vector3(0, 1.35, 0), g.global_position + Vector3(0, 0.95, 0), Vector3.UP)
+		for d in ["look", "", "", "", "", ""] if v[0] != "square" else ["look", "hug", "cold", "hug", "look", "point"]:   # what they pick for themselves; out in the cold, the lot
+			if d != "":
+				s.do = d
+			s.left = 0.0 if d == "" else 2.0
+			for i in 10:
+				for _k in 9:
+					await get_tree().physics_frame
+				await snap.call("browse_%s_%s_%02d" % [v[0], s.do, Engine.get_physics_frames() % 100000])
+		life.crowd._free(g, "pictured")
+	life.crowd.enable(true)
 
 
 func _air_views(w: World, cam: Camera3D) -> void:

@@ -38,7 +38,7 @@ var _rng := RandomNumberGenerator.new()
 
 ## 2.0 shovelling feel (Kevin, 2026-12-12): the blade's load shows how deep the bite was and weighs the lift, the shovelful
 ## flies off as a real clump and lands on a bank beside the porch or path, thin bites scrape the bare boards (a damp patch
-## shows where), cut edges stand up with a little lip, and ALL CLEAR sweeps a shimmer down the porch and path.
+## shows where), cut edges stand up with a little lip, and at ALL CLEAR the porch roof's last snow slides off.
 const BANKS := {"pathW": [1.05, 1.8, 5.2, 10.75], "pathE": [2.9, 3.65, 5.2, 10.75], "porchW": [-2.75, 1.05, 5.1, 5.85], "porchE": [3.65, 4.75, 5.1, 5.85]}
 const BANK_STEP := 0.075     ## metres between bank vertices
 const BANK_CAP := 0.42       ## how tall a bank gets, softly
@@ -48,8 +48,9 @@ const LIP_R := 1.35          ## the lip ring around a bite, in blade radii squar
 const LIP_MAX := 1.2         ## a lip stands up to 20% over the snow's full height
 var banks: Dictionary = {}   ## name: {x0, x1, z0, z1, nx, nz, acc: PackedFloat32Array, mi, dirty}
 var _clumps: Array = []      ## [{node, p, v, t, T, vol}]
-var _glint: GPUParticles3D
-var _sweep := -1.0           ## ALL CLEAR shimmer: 0..1 along porch then path, -1 idle
+var _curtain: GPUParticles3D ## ALL CLEAR: the powder off the porch roof's edge, ...
+var _cloud: GPUParticles3D   ## ... and where it lands
+var slides := 0              ## for the check
 var _dip_on := false
 var _last_moved := 0.0
 
@@ -71,7 +72,7 @@ func _ready() -> void:
 		_make_cell(2.35, z, 1.1, 0.95, 0.0, "path")
 		z += 0.95
 	_build_puff()
-	_build_glint()
+	_build_slide()
 	for k in BANKS:
 		_make_bank(k)
 	var home := Control.new()   # the bar's resting place; the HUD borrows it into the HOLD prompt (hud.gd show_prompt)
@@ -359,7 +360,6 @@ func _process(dt: float) -> void:
 			c.easing = _draw_cell(c, dt)
 			moved_any = c.easing or moved_any
 	_update_clumps(dt)
-	_update_sweep(dt)
 	for k in banks:
 		if banks[k].dirty:
 			_draw_bank(banks[k])
@@ -552,7 +552,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
 		bar.bump()
-		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the cabin higher" if first else ". Spotless again"))
+		_note("The porch and path are clear" + (": guests will rate the cabin higher" if first else " again"))
 		Quests.event("clear")
 		_all_clear_fx()
 	return moved + f - f0
@@ -820,7 +820,10 @@ func _update_clumps(dt: float) -> void:
 		if c.t >= c.T:
 			var at: Vector3 = c.p
 			deposit(at.x, at.z, c.vol)
-			_snow_puff(Vector3(at.x, bank_h(at.x, at.z) + 0.05, at.z), 8 + roundi(c.vol * 60.0))
+			if not c.has("slide"):
+				_snow_puff(Vector3(at.x, bank_h(at.x, at.z) + 0.05, at.z), 8 + roundi(c.vol * 60.0))
+			elif not _cloud.emitting:
+				_cloud.restart()
 			var inn3 := get_parent() as Node3D
 			Sfx.play("snow_thump", inn3.to_global(at) if inn3 else null, clampf(0.55 + c.vol * 3.0, 0.55, 1.0), _rng.randf_range(0.9, 1.1))
 			node.queue_free()
@@ -1016,60 +1019,68 @@ func _damp_tex() -> Texture2D:
 
 # ---------------------------------------------------------------- ALL CLEAR
 
-func _build_glint() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = Fx.dot()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.035, 0.035)
-	q.material = mat
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.93, 0.75, 1.0))
-	ramp.set_color(1, Color(1.0, 0.85, 0.6, 0.0))
-	var rt := GradientTexture1D.new()
-	rt.gradient = ramp
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.55, 0.02, 0.55)
-	pm.direction = Vector3.UP
-	pm.spread = 25.0
-	pm.initial_velocity_min = 0.15
-	pm.initial_velocity_max = 0.5
-	pm.gravity = Vector3(0, 0.1, 0)
-	pm.scale_min = 0.6
-	pm.scale_max = 1.4
-	pm.color_ramp = rt
-	_glint = GPUParticles3D.new()
-	_glint.name = "ClearGlint"
-	_glint.amount = 90
-	_glint.lifetime = 1.3
-	_glint.local_coords = false
-	_glint.process_material = pm
-	_glint.draw_pass_1 = q
-	_glint.emitting = false
-	add_child(_glint)
+const EAVE := [-2.55, -0.75, 5.45, 2.50]   ## the porch roof's open edge, left of the gable: x0, x1, z and height. Its snow falls on the bank below, never on the path
+const SLOPE := 0.182                       ## m the porch roof drops for each one out
+const LOADS := 7
+
+## The fine snow that comes down with the lumps: a sheet of loose grains off the eave, and a thin haze where it lands. Grains, not puffs: puffs were cotton wool.
+func _build_slide() -> void:
+	_curtain = Fx.crumbs(600, 1.0, 0.014, Fx.snow_crumb())
+	_cloud = Fx.powder(22, 2.4, 0.75, 0.1)   # big, faint and run together, so no one puff shows
+	Fx.vapor_mat(_cloud).set_shader_parameter("lumps", 0.1)
+	var mid := (EAVE[0] + EAVE[1]) / 2.0
+	for a in [[_curtain, Vector3(mid, EAVE[3], EAVE[2]), Vector3(0, -1, 0.3), 12.0, 0.1, 0.9, -4.5, 0.06, 0.25],
+			[_cloud, Vector3(mid, 0.3, EAVE[2] + 0.1), Vector3.UP, 80.0, 0.1, 0.5, -0.05, 0.2, 0.3]]:
+		var p: GPUParticles3D = a[0]
+		p.position = a[1]
+		p.explosiveness = a[8]
+		p.local_coords = false
+		p.visibility_aabb = AABB(Vector3(-2.5, -3, -1.5), Vector3(5, 5, 4))
+		var pm := p.process_material as ParticleProcessMaterial
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3((EAVE[1] - EAVE[0]) / 2.0 + 0.05, a[7], 0.1)
+		pm.direction = a[2]
+		pm.spread = a[3]
+		pm.initial_velocity_min = a[4]
+		pm.initial_velocity_max = a[5]
+		pm.gravity = Vector3(0, a[6], 0)
+		add_child(p)
 
 
-## ALL CLEAR: a shimmer runs along the porch and down the path, the cat goes to sit by the door, the porch lamp warms (sky.gd).
+## ALL CLEAR: the last snow on the porch roof lets go, slides over its edge and lands beside the path in soft powder. Biscuit goes to sit by the door, and the
+## porch lamp warms (sky.gd).
 func _all_clear_fx() -> void:
-	_sweep = 0.0
-	_glint.emitting = true
 	var cat := get_tree().get_first_node_in_group("cat")
 	if cat and cat.has_method("admire_porch"):
 		cat.admire_porch()
-
-
-func _update_sweep(dt: float) -> void:
-	if _sweep < 0.0:
+	var proto := _clump_proto()
+	if proto == null:
 		return
-	_sweep += dt / 2.2
-	var k := minf(_sweep, 1.0)
-	# along the porch, west to east, then from the path's mouth down to the gate
-	var at := Vector3(lerpf(-2.0, 4.1, k / 0.5), 0.12, 4.4) if k < 0.5 else Vector3(2.35, 0.05, lerpf(5.6, 10.8, (k - 0.5) / 0.5))
-	_glint.position = at
-	if _sweep >= 1.0:
-		_glint.emitting = false
-		_sweep = -1.0
+	var inn3 := get_parent() as Node3D
+	Sfx.play("roof_slide", inn3.to_global(Vector3(-1.6, EAVE[3], EAVE[2])) if inn3 else null, 0.9, 1.0, "SFX", 5.0)
+	for i in 40:   # you hear it give; it comes down once you look, or after 4 s
+		var cam := get_viewport().get_camera_3d()
+		if cam and cam.is_position_in_frustum(to_global(Vector3(EAVE[1], EAVE[3] - 0.6, EAVE[2]))):
+			break
+		await get_tree().create_timer(0.1).timeout
+	slides += 1
+	for i in LOADS:
+		var node := proto.duplicate() as Node3D
+		var x := lerpf(EAVE[0], EAVE[1], (i + 0.5) / LOADS)
+		var size := _rng.randf_range(0.34, 0.5)
+		var up := _rng.randf_range(0.5, 0.75)   # m up the roof it lay
+		var from := Vector3(x, EAVE[3] + up * SLOPE, EAVE[2] - up)
+		node.scale = Vector3.ZERO
+		node.position = from
+		node.rotation.y = _rng.randf() * TAU
+		add_child(node)
+		var tw := node.create_tween()
+		tw.tween_interval(0.35 + 0.08 * absf(i - 2.0) + _rng.randf_range(0.0, 0.08))   # it gives in the middle first
+		tw.tween_property(node, "scale", Vector3(1.0, 0.7, 1.0) * size / float(proto.get_meta("size")), 0.2)
+		tw.parallel().tween_property(node, "position", Vector3(x, EAVE[3], EAVE[2]), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			if not _curtain.emitting:
+				_curtain.restart()
+			var v := Vector3(0, -0.35, _rng.randf_range(0.2, 0.5))
+			_clumps.append({"node": node, "p": node.position, "v": v, "t": 0.0, "T": (v.y + sqrt(v.y * v.y + 2.0 * CLUMP_G * (EAVE[3] - 0.15))) / CLUMP_G, "vol": 0.02, "slide": true,
+				"spin": Vector3(_rng.randf_range(1, 3), 0, _rng.randf_range(-1, 1))}))

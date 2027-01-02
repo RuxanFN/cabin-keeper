@@ -130,6 +130,8 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
 	if _check and _inn_done and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+		if not CheckRun.failures.is_empty():   # what watched along meanwhile (ArmWatch)
+			return _use_fail("\n  - ".join(CheckRun.failures))
 		print("CHECK OK")
 		get_tree().quit(0)
 
@@ -204,8 +206,8 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 ## --check: E at a dining chair sits the keeper down and again stands them up; the hearth is check_fire.gd.
 func _check_inn_use() -> void:
 	var player: Node = $Player
-	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["guests"]),
-			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["notebook"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"]), PackedStringArray(["blizzard"]), PackedStringArray(["nightflow"]), PackedStringArray(["outbuildings"]), PackedStringArray(["paper"]), PackedStringArray(["pond"]), PackedStringArray(["vinyl"]), PackedStringArray(["snow"]), PackedStringArray(["cheats"]), PackedStringArray(["cellar"]), PackedStringArray(["yard"])]:   # quick retries: only one, not the whole chain
+	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["player"]), PackedStringArray(["guests"]),
+			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["notebook"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"]), PackedStringArray(["blizzard"]), PackedStringArray(["nightflow"]), PackedStringArray(["outbuildings"]), PackedStringArray(["paper"]), PackedStringArray(["pond"]), PackedStringArray(["vinyl"]), PackedStringArray(["snow"]), PackedStringArray(["cheats"]), PackedStringArray(["cellar"]), PackedStringArray(["yard"]), PackedStringArray(["cooking"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
@@ -213,6 +215,8 @@ func _check_inn_use() -> void:
 		var why: String = await one.run(self) if car or CheckRun.only()[0] == "sky" else await one.run(self, player) if CheckRun.only()[0] in ["audio", "snow"] else await one.run(self, player, inn)
 		if why != "":
 			return _use_fail(why)
+		if not CheckRun.failures.is_empty():   # what watched along meanwhile (ArmWatch)
+			return _use_fail("\n  - ".join(CheckRun.failures))
 		print("CHECK OK (only %s)" % CheckRun.only()[0])
 		return get_tree().quit(0)
 	var chair := inn.to_global(Vector3(-2.5, 0.0, 0.93))

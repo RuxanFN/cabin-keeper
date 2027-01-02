@@ -216,9 +216,9 @@ func _arms(dt: float, big: float) -> void:
 		var arm: Node3D = g.arms[i]
 		var el: Node3D = g.elbows[i]
 		var to := Vector3(-amp * (a + 0.16) + 0.1 * st.elbow * k * (1.0 - held), -sd * maxf(0.0, a) * amp * 0.25, sd * (rest + 0.025 * big + 0.1 * held))
-		arm.rotation = arm.rotation.lerp(to, e)
+		TownIdle.ease_joint(arm, to, e)
 		var bend: float = lerpf(0.15, st.elbow, k) + (0.26 * maxf(0.0, b) + 0.06) * st.arm * big
-		el.rotation = el.rotation.lerp(Vector3(-lerpf(bend, 0.1, held), 0, 0), e)
+		TownIdle.ease_joint(el, Vector3(-lerpf(bend, 0.1, held), 0, 0), e)
 
 
 # ---------------------------------------------------------------- jumping

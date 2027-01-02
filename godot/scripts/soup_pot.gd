@@ -38,6 +38,10 @@ class Piece:
 	var yaw := 0.0
 	var spin := 0.0
 	var up := Vector3.UP
+	var turn := Basis()        ## a slice off the board: how it lies now,
+	var rest := Basis()        ## and floating, its cut face up
+	var mid := Vector3.ZERO    ## its middle in its mesh
+	var under := 0.0           ## m its middle floats below the surface
 
 
 class Bubble:
@@ -51,6 +55,9 @@ class Bubble:
 var surface: MeshInstance3D
 var ladle: Node3D                  ## the ladle's pivot at the pot's middle: rotation.y is where on its circle it is
 var reach := 0.075                 ## how far out the cup goes round
+var _cue := 0.0                    ## the arrow on the broth that shows the pace: how far round it is, and how clearly it is seen
+var _cue_on := 0.0
+var _gold := 9.0                   ## s since the golden swirl began
 var level := 0.0                   ## m, the soup's height at rest
 var radius := 0.2                  ## m, the pot's inside there
 var omega := PackedFloat32Array()  ## rad/s of each ring, the way rotation.y counts
@@ -198,6 +205,20 @@ static func _disc(seg: int, rings: int) -> ArrayMesh:
 
 # ---------------------------------------------------------------- what is in the pot
 
+## While you stir too slow or too fast (`off`), a pale arrow runs round the broth at `turns` a second, your way round (`way`).
+func pace(turns: float, off: bool, way: float, dt: float) -> void:
+	if _cue_on <= 0.0:   # it sets out just ahead of the ladle
+		_cue = -ladle.rotation.y + 0.9 * way
+	_cue += turns * TAU * way * dt
+	_cue_on = move_toward(_cue_on, 1.0 if off else 0.0, dt * 2.5)
+	_mat.set_shader_parameter("cue", Vector3(fposmod(_cue, TAU), _cue_on, way))
+
+
+## Five perfect circles in a row: gold ribbons wind through the broth.
+func golden() -> void:
+	_gold = 0.0
+
+
 ## Once a frame. n: the night (GameState.n); idle: nobody has the ladle.
 func look(n: Dictionary, dt: float, grip: float, watched: bool) -> void:
 	var count := int(n.get("potCount", 0))
@@ -217,6 +238,9 @@ func look(n: Dictionary, dt: float, grip: float, watched: bool) -> void:
 		Sfx.bed("soup", global_position, 0.3 + 0.25 * hot, 1.2)
 	reach = lerpf(reach, 0.075 if grip < 0.0 else 0.052 + 0.045 * grip, 1.0 - exp(-dt * 7.0))
 	_mat.set_shader_parameter("hot", hot)
+	if _gold < 3.0:
+		_gold += dt
+		_mat.set_shader_parameter("gold", smoothstep(0.0, 0.5, _gold) * (1.0 - smoothstep(1.9, 2.9, _gold)))
 	_mat.set_shader_parameter("rich", clampf(float(n.get("goodStirs", 0)) / CozyStir.RICH, 0.0, 1.0))
 	var want := _full(count)
 	if n.get("pot") == "ready":
@@ -265,17 +289,35 @@ func loose(kind: String) -> MeshInstance3D:
 	return m
 
 
-## One piece let go of at `at`, in the pot's space.
-func drop(kind: String, at: Vector3, v: Vector3) -> void:
+## One piece let go of at `at`, in the pot's space. `of`: what it was on the board (PrepGame.bits); a slice goes in as the slice it is.
+func drop(kind: String, at: Vector3, v: Vector3, of := {}) -> void:
 	var q := Piece.new()
 	q.kind = kind
-	q.node = _part("Bit_" + kind, _bit_mat)
 	q.r = float(PIECES[kind][1])
+	q.under = q.r * 0.10
+	if of.has("mesh"):
+		q.node = MeshInstance3D.new()
+		q.node.mesh = of.mesh
+		q.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(q.node)
+		for i in range(1, of.mesh.get_surface_count()):   # its cut faces take on the broth, as the small pieces do
+			var wet: ShaderMaterial = of.mesh.surface_get_material(i).duplicate()
+			wet.set_shader_parameter("broth", Color(Recipes.color(GameState.n.get("veg")), 0.45))
+			q.node.set_surface_override_material(i, wet)
+		q.r = of.r
+		q.mid = of.mid
+		q.turn = of.turn
+		var half: Vector3 = of.half
+		var flat := half.x < minf(half.y, half.z)
+		q.rest = Basis(Vector3.BACK, PI / 2.0 * of.face) if flat else Basis()
+		q.under = (half.x if flat else half.y) * 0.35
+	else:
+		q.node = _part("Bit_" + kind, _bit_mat)
 	q.p = at
 	q.v = v
 	q.from_board = true
-	q.yaw = _rng.randf() * TAU
-	q.spin = _rng.randf_range(-6, 6)
+	q.yaw = 0.0 if of.has("mesh") else _rng.randf() * TAU
+	q.spin = _rng.randf_range(-6, 6) * (0.3 if of.has("mesh") else 1.0)
 	pieces.append(q)
 
 
@@ -343,6 +385,7 @@ func _add(kind: String, falling: bool) -> void:
 		q.node.scale = Vector3.ONE * k
 		q.r = float(PIECES[kind][1]) * k
 		var at := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * (0.10 if falling else radius - 0.03)
+		q.under = q.r * 0.10
 		q.p = Vector3(at.x, level + (_rng.randf_range(0.10, 0.42) if falling else 0.0), at.y)
 		q.yaw = _rng.randf() * TAU
 		q.up = Vector3(_rng.randf_range(-1, 1), 1.2, _rng.randf_range(-1, 1)).normalized() if falling else Vector3.UP
@@ -473,6 +516,7 @@ func _step_pieces() -> void:
 	for q in pieces:
 		var at := Vector2(q.p.x, q.p.z)
 		var top := level + height_at(at)
+		q.turn = q.turn.slerp(q.rest, 0.10).orthonormalized()
 		# One landing per handful, including pieces that enter below the rising surface.
 		if q.from_board and q.p.y <= top + q.r * 0.6:
 			q.from_board = false
@@ -512,7 +556,7 @@ func _step_pieces() -> void:
 			v -= n * maxf(0.0, v.dot(n)) * 1.4
 		q.spin += (w - q.spin) * 2.0 * STEP
 		q.yaw += q.spin * STEP
-		var y := level + height_at(at) - q.r * 0.10          # mostly under, the top of it out
+		var y := level + height_at(at) - q.under          # mostly under, the top of it out
 		q.v.y += ((y - q.p.y) * 260.0 - q.v.y * 11.0) * STEP
 		q.p = Vector3(at.x, q.p.y + q.v.y * STEP, at.y)
 		q.v = Vector3(v.x, q.v.y, v.y)
@@ -605,10 +649,11 @@ static func _rim_cell(i: int) -> int:
 
 func _place() -> void:
 	for q in pieces:
-		var k := q.node.scale.x
+		var k := 1.0 if q.mid != Vector3.ZERO else q.node.scale.x
 		var x := Vector3(cos(q.yaw), 0, -sin(q.yaw))
 		var z := x.cross(q.up).normalized()
-		q.node.transform = Transform3D(Basis(q.up.cross(z), q.up, z).scaled(Vector3.ONE * k), q.p)
+		var b := Basis(q.up.cross(z), q.up, z).scaled(Vector3.ONE * k) * q.turn
+		q.node.transform = Transform3D(b, q.p - b * q.mid)
 	for b in _bubbles:
 		b.node.visible = b.t > 0.0
 		if b.node.visible:

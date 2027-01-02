@@ -18,8 +18,8 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   ParkStart / ParkEnd   empties at the parking spots (right of the road)
   TreeAt_<kind>_<n>     empties where the pines go (kind 1..4); the game plants Tree_pine<kind> there
   Road_terrainfar  terrain more than 26 m from the road (no collider in the game)
-  Road_surface_<road>, Road_surface_pad<road><n>, Road_spurberm_*, Road_spurmarks, Road_spurstop, Road_spursignpost,
-  Road_fingerboards, Look_stop* / Look_warn* / Look_sign*   the side roads (see 'side roads'), their turnarounds and signs
+  Road_surface_<road>, Road_surface_pad<road><n>, Road_spurberm_*, Road_spurmarks, Road_spurstop   the side roads (see 'side roads'), their turnarounds
+  SignAt_<key>_<n>   where their signs stand (road_signs.glb, build_road_signs.py)
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
   Road_surface_pass, Road_gallery, Road_galleryroof, Road_gallerystone, Look_gallerysnow, Look_galleryice, Look_gallerydate, PassPt_000..., PassView_0..2   the high pass road
                         (see 'the high pass'), its snow gallery, its centreline every 2 m and its two pull-outs and summit
@@ -405,7 +405,6 @@ SITES = json.load(open(os.path.join(HERE, '..', '..', 'godot', 'data', 'map_site
 LOT_LEVEL = {st['road']: st['level'] for st in SITES.values() if 'level' in st}   # a lot off a road's first turnaround may say how high that is (the ski hill's, so its slope is no wall)
 PULLOUTS = {'pass': [95.0, 205.0]}   # s along a side road: a level pull-out off its downhill side, for the view
 GALLERY = (290.0, 318.0)             # s along the pass road: a timber snow gallery (avalanche shed) over a straight stretch
-SPUR_SIGN = {'stemA': ('PINE HOLLOW', 'SKI HILL', 'CABINS'), 'stemB': ('BIRCH HILL', 'RIDGE VIEW', 'MINE'), 'fair': ('CARNIVAL',), 'pass': ('HIGH PASS',)}
 SPURS = {}
 _h_main = height_at
 def _smooth_heights(P, s_):
@@ -789,7 +788,7 @@ def obox(v, f, c, fwd, size, up=(0, 0, 1)):
         pts.append(Vector(c) + right * (a * sx / 2) + fwd * (b * sy / 2) + up2 * (cc * sz / 2))
     n = len(v); v.extend(tuple(p) for p in pts)
     f.extend([(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)])
-POSTW, SIGNW = mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7)
+POSTW = mat('GuardPost', 0x6E5238, .8)
 LAT = 3.45
 
 # ------------------------------------------------------------ roadside dressing: wooden guardrails, marker poles, rock cuts,
@@ -868,40 +867,14 @@ def text_mesh(V, F, txt, at, face, width, height, fnt='Bungee-Regular.ttf'):
         @ Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0))
     n = len(V); V.extend(tuple(M @ v.co) for v in me.vertices); F.extend(tuple(n + q for q in p_.vertices) for p_ in me.polygons)
     bpy.data.meshes.remove(me)
-def plate(V, F, c, face, r, n, off, thick, rot0):   # a flat n-gon plate of radius r facing Blender `face`, `off` m in front of c
-    face = Vector(face).normalized(); u = Vector((face.y, -face.x, 0)); w = Vector((0, 0, 1)); c = Vector(c) + face * off
-    b = len(V)
-    for d in (thick / 2, -thick / 2):
-        for k in range(n):
-            a = rot0 + k * math.tau / n; V.append(tuple(c + face * d + (u * math.cos(a) + w * math.sin(a)) * r))
-    F.append(tuple(b + k for k in range(n))[::-1]); F.append(tuple(b + n + k for k in range(n)))
-    for k in range(n): k2 = (k + 1) % n; F.append((b + k, b + k2, b + n + k2, b + n + k))
 def gface(t): return Vector((float(t[0]), -float(t[1]), 0)).normalized()   # a Godot (x, z) direction in Blender
-SPV, SPF, STV, STF, SWV, SWF, SBV, SBF, SYV, SYF, SKV, SKF, TXV, TXF, TKV, TKF, FBV, FBF = ([] for _ in range(18))
-def sign_post(p, top):   # p: Blender ground point
-    obox(SPV, SPF, (p[0], p[1], p[2] + top / 2 - .3), (0, 1, 0), (.07, .07, top + .3))
-def stop_sign(gx, gz, h, face):
-    p = (gx, -gz, h); sign_post(p, 2.5); c = (gx, -gz, h + 2.15)
-    plate(SBV, SBF, c, face, .395, 8, .045, .012, math.radians(22.5))
-    plate(SWV, SWF, c, face, .38, 8, .056, .01, math.radians(22.5))
-    plate(STV, STF, c, face, .345, 8, .062, .01, math.radians(22.5))
-    text_mesh(TXV, TXF, 'STOP', Vector(c) + Vector(face).normalized() * .07, face, .5, .17)
+SIGN_N = {}
+def sign_at(kind, p, right):   # build_road_signs.py's Sign_<kind>: p its foot (Blender), right the way its board's right end goes
+    e = empty('SignAt_%s_%d' % (kind, SIGN_N.setdefault(kind, 0)), Vector(p)); SIGN_N[kind] += 1; e.rotation_euler = (0, 0, math.atan2(right[1], right[0]))
+def stop_sign(gx, gz, h, face): sign_at('stop', (gx, -gz, h), (-face[1], face[0]))
 def warn_sign(gx, gz, h, face, branch):   # branch: the Blender direction the side road leaves toward
-    p = (gx, -gz, h); sign_post(p, 2.5); c = Vector((gx, -gz, h + 2.1)); f = Vector(face).normalized()
-    plate(SBV, SBF, c, face, .47, 4, .045, .012, math.pi / 2)
-    plate(SKV, SKF, c, face, .45, 4, .056, .01, math.pi / 2)
-    plate(SYV, SYF, c, face, .41, 4, .062, .01, math.pi / 2)
-    u = Vector((f.y, -f.x, 0)); bd = 1 if Vector(branch) @ u > 0 else -1; fc = c + f * .07
-    for q, size in ((fc, (.06, .012, .44)), (fc + u * bd * .1 + Vector((0, 0, .06)), (.2, .012, .06))):   # the road up the middle, the side road off it
-        obox(TKV, TKF, q, f, (size[0], size[1], size[2]))
-def finger(p, point, names, ys=(1.95, 1.55)):   # boards pointing along Blender `point` (and the way back for a second name)
-    sign_post(p, 2.25); pt = Vector(point).normalized(); fc = Vector((pt.y, -pt.x, 0))
-    for (nm, dirn), y in zip(names, ys):
-        d = pt * dirn; c = Vector(p) + Vector((0, 0, y)) + d * .78
-        obox(FBV, FBF, c, d, (.04, 1.4, .3))
-        for sgn in (1, -1): text_mesh(TKV, TKF, nm, c + fc * sgn * .024, fc * sgn, 1.15, .16)
+    r = Vector((-face[1], face[0], 0)); sign_at('junction' if Vector(branch) @ r > 0 else 'junctionL', (gx, -gz, h), r)
 for name, sp in SPURS.items():
-    lab = SPUR_SIGN.get(name)
     if sp['start_main']:
         mi = int(np.argmin(((C[:, :2] - sp['C'][0, :2]) ** 2).sum(1))); sd = 1 if (sp['C'][8, :2] - C[mi, :2]) @ R[mi] > 0 else -1
         g = sp['C'][6, :2] - sp['R'][6] * (sp['W'](6.0) + 1.3); stop_sign(float(g[0]), float(g[1]), height_at(*g)[0] - .02, gface(sp['T'][6]))
@@ -909,7 +882,7 @@ for name, sp in SPURS.items():
         for ds in (-10, 10):
             si = mi + ds; w = wR(S[si]) if sd > 0 else wL(S[si]); gp = C[si, :2] + R[si] * sd * (w + 1.7)
             if ds < 0 and sd > 0 or ds > 0 and sd < 0:   # on the near side for traffic that keeps right
-                finger(B(gp[0], gp[1], height_at(*gp)[0] - .02), gface(R[si] * sd), [(lab[0], 1)], ys=(1.9,))
+                gp = gp + R[si] * sd * 1.15; sign_at(name, B(gp[0], gp[1], height_at(*gp)[0] - .02), gface(R[si] * sd))   # its near end where the verge begins
         for dirn in (1, -1):   # the side-road warning: on each approach's right, 25-40 m out, clear of rails, cuts and the lookout
             for back in range(32, 11, -2):
                 si = mi - dirn * back; lat_sd = dirn
@@ -922,13 +895,7 @@ for name, sp in SPURS.items():
         g = sp['C'][k, :2] + sp['R'][k] * (sp['W'](sp['S'][k]) + 1.3); stop_sign(float(g[0]), float(g[1]), height_at(*g)[0] - .02, gface(-sp['T'][k]))
         sd = 1 if (sp['C'][-6, :2] - th['C'][j, :2]) @ th['R'][j] > 0 else -1
         gp = th['C'][j, :2] - th['R'][j] * sd * (th['W'](th['S'][j]) + 1.8)   # across the T, facing up the stem
-        finger(B(gp[0], gp[1], height_at(*gp)[0] - .02), gface(th['T'][j]), [(lab[2], 1), (lab[1], -1)])
-POSTW2 = mat('SignPostGalv', 0xA9ADB2, .45)
-objs += [mesh_of('Road_spursignpost', SPV, SPF, POSTW2), mesh_of('Look_signback', SBV, SBF, mat('SignBack', 0x9EA2A8, .5)),
-         mesh_of('Look_stopred', STV, STF, mat('SignRed', 0xB3202A, .45)), mesh_of('Look_signwhite', SWV, SWF, mat('SignWhite', 0xF2F0EA, .45)),
-         mesh_of('Look_stoptext', TXV, TXF, mat('SignWhite', 0xF2F0EA, .45)), mesh_of('Look_warnyellow', SYV, SYF, mat('SignYellow', 0xE8B430, .45)),
-         mesh_of('Look_warnrim', SKV, SKF, mat('SignBlack', 0x1C1C1E, .5)), mesh_of('Look_signink', TKV, TKF, mat('SignBlack', 0x1C1C1E, .5)),
-         mesh_of('Road_fingerboards', FBV, FBF, SIGNW)]
+        sign_at('hollow' if name == 'stemA' else 'birch', B(gp[0], gp[1], height_at(*gp)[0] - .02), gface(th['T'][j]))
 # the snow gallery on the pass road (GALLERY): a timber avalanche shed over a straight stretch, dug into the hillside. On the
 # uphill side a log crib holds the fill (gal_fill: the slope made up to the roof); on the downhill side posts with knee braces
 # carry the beams, on rubble-stone piers at the portals. The plank roof slopes toward the valley and carries a deep cap of snow

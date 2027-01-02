@@ -4,14 +4,13 @@ render_mode cull_disabled;
 // `pat` is DecorData.PATS (0 = none), `amt` how strong, `sec` the second colour (stain, mortar, check squares),
 // `is_floor` paints every face as a floor (boards run along x). Brick, carpet and tile lie flat over the geometry.
 
+#include "res://shaders/decor_cloth.gdshaderinc"
+
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D tone : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;   // the clay's grain, creases and lumps (clay_cabin.glb)
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rough = 0.9;
 uniform float metal = 0.0;
-uniform int pat = 0;
-uniform float amt = 0.0;
-uniform vec4 sec : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float is_floor = 0.0;
 uniform vec3 origin = vec3(0.0);   // the inn's own origin: the patterns are laid out in its space
 
@@ -19,12 +18,6 @@ varying vec3 vDW;
 varying vec3 vDN;
 varying vec3 vAX;   // the object's own across direction, level: cloth patterns follow it over folds
 
-float dHash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
-float dNoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(dHash(i), dHash(i + vec2(1.0, 0.0)), f.x), mix(dHash(i + vec2(0.0, 1.0)), dHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 float dFbm(vec2 p) { return dNoise(p) * 0.55 + dNoise(p * 2.1 + 7.3) * 0.3 + dNoise(p * 4.3 - 3.1) * 0.15; }
 
 void vertex() {
@@ -80,20 +73,8 @@ void fragment() {
 		float fine = 1.0 - smoothstep(0.0, 0.03, abs(sin((sp.x * 1.9 - sp.y) * 9.0 + w * 1.6)));
 		col = mix(col, uc, (vein * 0.85 + fine * 0.35) * amt);
 		col *= 0.97 + 0.05 * dNoise(sp * 20.0);
-	} else if (pat == 8) {
-		vec2 q = sp / 0.11;
-		float bx = step(0.5, fract(q.x)), by = step(0.5, fract(q.y));
-		float k = bx * by;
-		float half_ = (bx + by) * 0.5 - k;
-		col = mix(col, uc, k * amt);
-		col = mix(col, mix(col, uc, 0.5), half_ * amt * 0.9);
-		col *= 0.96 + 0.06 * dNoise(q * 9.0);
-	} else if (pat == 9) {
-		col *= 1.0 + amt * (dHash(floor(sp * 220.0)) - 0.5) * 0.5;
-		col *= 0.95 + 0.08 * dNoise(sp * 30.0);
-	} else if (pat == 10) {
-		col *= 1.0 - amt * 0.35 * smoothstep(0.2, 0.8, abs(sin(sp.x * 180.0)));
-		col *= 0.96 + 0.06 * dNoise(sp * 12.0);
+	} else if (pat >= 8 && pat <= 10) {
+		col = cloth(col, uc, sp);
 	} else if (pat == 11) {
 		// brick in running bond, 21 x 7 cm, every brick its own shade, sec is the mortar
 		vec2 q = sp / vec2(0.21, 0.07);

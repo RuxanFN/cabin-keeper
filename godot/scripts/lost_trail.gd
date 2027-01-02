@@ -7,7 +7,7 @@ enum Lost { NO, OUT, HOME, DONE }
 
 const NIGHT := 7
 const SHED := Vector3(2.7, 0.57, -24.0)     ## on the flat behind the pond: the snow there lies at .43 to .63 (StoryNights._ground), the floor just over it
-const FENCE_GAP := Vector2(4.1, -13.0)      ## yard_fence.gd leaves this stretch's rails off
+const FENCE_GAP := Vector2(4.1, -13.0)      ## the stretch of the back fence they go through: fence()
 const TRAIL := [Vector3(2.1, 0, 5.9), Vector3(4.6, 0, 6.1), Vector3(5.5, 0, 3.0), Vector3(5.2, 0, -1.5), Vector3(4.5, 0, -4.4), Vector3(4.7, 0, -8.0), Vector3(4.9, 0, -10.6),
 	Vector3(4.1, 0, -13.0), Vector3(3.5, 0, -16.0), Vector3(2.7, 0, -18.8), Vector3(2.7, 0, -22.2)]
 
@@ -27,6 +27,14 @@ static func tucked() -> bool:
 
 static func is_lost_night() -> bool:
 	return int(GameState.g.get("night", 1)) == NIGHT and (stage() == Lost.DONE or not GameState.g.learned.get("kitten", false)) and GameState.n.get("event", "") != "outage"
+
+
+## How that stretch stands now (yard_fence.gd): whole, "snap" on night 7 (it broke that evening; mended the next day), or "down", its rails let
+## down while you look for a traveler lost behind the cabin (StormLost), for they walk home that way.
+static func fence() -> String:
+	if GameState.n.get("stormBack", false) and int(GameState.n.get("stormLost", 0)) in [2, 3]:   # StormLost.Lost.OUT, HOME
+		return "down"
+	return "snap" if int(GameState.g.get("night", 1)) == NIGHT else "whole"
 
 
 ## Nothing grows on the way there, nor round the shed (forest.gd).

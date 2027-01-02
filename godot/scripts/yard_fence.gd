@@ -5,7 +5,7 @@ extends Node3D
 ## (`Prop_fencepost`, `Prop_fencerail`, `Prop_fencegarland` along the front, `Prop_gateleaf`, build_clay_outside.py): every post and rail is merged into one mesh per
 ## material, each post standing on the yard terrain under it. The gate leaf swings open as the keeper, a guest, the mail
 ## carrier or a porch visitor comes near and shuts behind them with a soft wooden clack (1.0 updateGate). No colliders, so
-## guests' paths and the navmesh are untouched. The fence is always there; the arch and the garland come with the cabin's fifth name (Rank), and two
+## guests' paths and the navmesh are untouched. The stretch at the back that Biscuit goes through on night 7 is whole, broken or let down (LostTrail.fence). The fence is always there; the arch and the garland come with the cabin's fifth name (Rank), and two
 ## plain posts hold the gate till then.
 
 const FX := 8.2
@@ -18,7 +18,9 @@ const RAIL := 1.8   ## how long the rail's model is
 var gate: Node3D                ## the leaf; rotation.y = open * 1.45
 var open := 0.0
 const ARCH_RANK := 5
-var _sts := {}                  ## [material, "" (always there), "garland" or "post"] -> SurfaceTool
+var stretch := ""               ## what LostTrail.fence() said last
+var _stretch := {"whole": [], "down": [], "snap": []}   ## the nodes that show for each
+var _sts := {}                  ## [material, "" (always there), "garland", "post", "whole" or "down"] -> SurfaceTool
 var _todo: Array = []   ## [prop, transform] to merge
 var _parts := {}                ## prop name -> [[mesh, transform], ...]
 var _task := -1                 ## the worker merging them
@@ -55,6 +57,10 @@ func _ready() -> void:
 	for x in [1.58, 3.34]:   # where the arch's own posts will stand
 		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3.ONE * 1.15), Vector3(x, _ground(x, FZ1), FZ1)), "post")
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
+	var snap := Hands.clone_item("Prop_fencesnap")
+	snap.position = Vector3(LostTrail.FENCE_GAP.x, _ground(LostTrail.FENCE_GAP.x, FZ0), FZ0)
+	add_child(snap)
+	_stretch.snap.append(snap)
 	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen or the splash
 		_task = Job.start(_merge)
 		while not Job.done(_task):
@@ -74,9 +80,19 @@ func _ready() -> void:
 		else:
 			mi.mesh.surface_set_material(0, mat)   # ClayLook dresses it
 		add_child(mi)
-		if key[1] != "":
+		if _stretch.has(key[1]):
+			_stretch[key[1]].append(mi)
+		elif key[1] != "":
 			Rank.own(mi, ARCH_RANK, key[1] == "post")
 	_sts.clear()
+	_show_stretch()
+
+
+func _show_stretch() -> void:
+	stretch = LostTrail.fence()
+	for k in _stretch:
+		for n in _stretch[k]:
+			n.visible = k == stretch
 
 
 func _gate_gap(p: Vector2) -> bool:
@@ -100,9 +116,10 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 		var pb := a.lerp(b, float(k + 1) / n)
 		if gate_side and _gate_gap((pa + pb) / 2.0):
 			continue
-		if ((pa + pb) / 2.0).distance_to(LostTrail.FENCE_GAP) < 0.1:   # the old way to the shed: its rails came down long ago
-			_add("Prop_fencerail", Transform3D(Basis(Vector3.UP, 1.25) * Basis(Vector3.BACK, 0.05) * Basis.from_scale(Vector3(1.7, 1, 1)), Vector3(pa.x - 0.15, _ground(pa.x - 0.15, FZ0 - 1.0) + 0.05, FZ0 - 1.0)))
-			continue
+		var gap := ((pa + pb) / 2.0).distance_to(LostTrail.FENCE_GAP) < 0.1
+		if gap:   # the way to the shed: one rail out in the snow, the other at the foot of the next stretch
+			_add("Prop_fencerail", Transform3D(Basis(Vector3.UP, -0.12) * Basis.from_scale(Vector3(0.9, 1, 1)), Vector3(pb.x + 0.95, _ground(pb.x + 0.95, FZ0 - 0.3) + 0.05, FZ0 - 0.3)), "down")
+			_add("Prop_fencerail", Transform3D(Basis(Vector3.UP, 1.25) * Basis(Vector3.BACK, 0.05) * Basis.from_scale(Vector3(1.7, 1, 1)), Vector3(pa.x - 0.15, _ground(pa.x - 0.15, FZ0 - 1.0) + 0.05, FZ0 - 1.0)), "down")
 		var d := pb - pa
 		var ya: float = tops[k]
 		var yb: float = tops[k + 1]
@@ -112,7 +129,7 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 			var y: float = r[0] + sin(r[1] * 2.3) * 0.02
 			var mid := Vector3((pa.x + pb.x) / 2.0, (ya + yb) / 2.0 + y, (pa.y + pb.y) / 2.0)
 			var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis(Vector3.RIGHT, sin(r[1] * 1.7) * 0.6) * Basis.from_scale(Vector3((d.length() + 0.1) / RAIL, 1, 1))
-			_add("Prop_fencerail", Transform3D(bas, mid))
+			_add("Prop_fencerail", Transform3D(bas, mid), "whole" if gap else "")
 			if gate_side and r[0] > 0.5:
 				var off := mid.x - 2.46   # the two beside the gate stop short of the arch's posts
 				var by_gate := absf(off) < 2.0
@@ -162,6 +179,8 @@ static func near_gate(p: Vector3) -> bool:
 
 
 func _process(dt: float) -> void:
+	if stretch != "" and stretch != LostTrail.fence():
+		_show_stretch()
 	if gate == null:
 		return
 	var want := 0.0
@@ -180,3 +199,23 @@ func _process(dt: float) -> void:
 	gate.rotation.y = open * 1.45
 	if was > 0.06 and open <= 0.06 and want == 0.0:
 		Sfx.play("thock", to_global(HINGE), 0.6)   # a soft wooden clack as it swings shut
+
+## `--inn --check`: the stretch at the back is whole, broken on night 7 and mended after, whichever night comes after which (a save loaded,
+## a cheat); let down while a traveler is lost behind the cabin. "" or why.
+func check() -> String:
+	while stretch == "":
+		await get_tree().process_frame
+	var g := int(GameState.g.get("night", 1))
+	var n := GameState.n
+	var bad := ""
+	for w in [[6, 0, "whole"], [7, 0, "snap"], [8, 0, "whole"], [5, 2, "down"], [5, 4, "whole"], [12, 0, "whole"], [7, 0, "snap"], [2, 0, "whole"]]:
+		GameState.g["night"] = w[0]
+		GameState.n = {"stormBack": w[1] > 0, "stormLost": w[1]}
+		_process(0.0)
+		for k in _stretch:
+			if _stretch[k].is_empty() or _stretch[k].any(func(m): return m.visible != (k == w[2])):
+				bad = "on night %d the back fence's '%s' pieces are wrong (%d of them; it should be %s)" % [w[0], k, _stretch[k].size(), w[2]]
+	GameState.g["night"] = g
+	GameState.n = n
+	_process(0.0)
+	return bad

@@ -2,15 +2,15 @@ class_name Wake
 extends WakeState
 ## The first night: Ada's inn is cold, dark, dirty and empty, and you bring it back to life
 ## (docs/superpowers/specs/2026-12-26-first-night-design.md). A child of the inn. It owns what that night adds to the room: the cold hearth and the
-## match, the power coming back, the dust and the broom, Ada's envelope. `GameState.g.wake` (saved) holds the jobs done, so a night left halfway
+## match, the power coming back, the dust and the broom, Ada's money. `GameState.g.wake` (saved) holds the jobs done, so a night left halfway
 ## comes back as it was after the last finished one. Every other night, and in an old save, `on()` is false and nothing here is there.
 ## The list on the screen is tutorial.gd's; the shopping is shop_basket.gd's.
 
-const JOBS := ["hello", "fire", "swept", "shoveled", "keys", "envelope", "bought", "stocked", "cooked", "open"]
+const JOBS := ["hello", "fire", "swept", "shoveled", "envelope", "keys", "bought", "stocked", "cooked", "open"]
 const SHOVELED := 0.7                               ## how much of the porch and of the path has to be clear
-const COINS := 20                                   ## Ada's envelope: exactly the four groceries
+const COINS := 20                                   ## Ada's loose change, one by one on the shelf: exactly the four groceries
 const LOG_AT := Vector3(1.50, 0.07, -1.88)          ## the last log, on the floor by the hearth
-const ENVELOPE_AT := Vector3(-2.24, 1.14, -2.58)    ## on the pantry's third shelf
+const MONEY_AT := Vector3(-2.24, 1.14, -2.56)      ## on the pantry's third shelf
 const HOOK_AT := Vector3(2.87, 1.76, 2.92)          ## the key board, on the wall between the door and the plant
 const KEYS_K := 1.6                                ## a little larger than life, or nobody sees them
 const BROOM_AT := Vector3(2.89, 0.0, 2.735)   ## its handle's tip rests on the logs (their faces are at z WALL_Z), its head clear of the door frame
@@ -27,7 +27,7 @@ const NOTES := [1.0, 1.125, 1.25, 1.5, 1.667]       ## each drift done rings a l
 
 var inn: Node3D
 var broom_use: Usable
-var envelope: Node3D
+var money: Node3D
 var keys: Node3D                 ## on their hook, until you take them
 var log_: Node3D
 var busy := false
@@ -152,7 +152,7 @@ func _build() -> void:
 	if not did("swept"):
 		_build_dirt()
 	if not did("envelope"):
-		_build_envelope()
+		_build_money()
 	if not did("keys"):
 		_build_keys()
 	get_tree().call_group("cooking", "show_shelves")
@@ -174,11 +174,11 @@ func let_go() -> void:
 			keys = null
 	if _broom and not GameState.n.get("broom", false):
 		_broom.visible = true
-	if envelope:
-		envelope.visible = true
+	if money:
+		money.visible = true
 		if did("envelope"):
-			envelope.queue_free()
-			envelope = null
+			money.queue_free()
+			money = null
 	for c in get_tree().get_nodes_in_group("shop_basket"):
 		c.let_go()
 	var h := _hands()
@@ -212,11 +212,11 @@ func do_for_you(job: String) -> void:
 		"envelope":
 			if not did("envelope"):
 				g.coins = int(g.coins) + COINS
-				if envelope:
-					envelope.queue_free()
-					envelope = null
+				if money:
+					money.queue_free()
+					money = null
 		"bought":
-			for j in ["keys", "envelope"]:   # the way there, and her coins to pay with
+			for j in ["envelope", "keys"]:   # her coins to pay with, and the way there
 				if not did(j):
 					do_for_you(j)
 			if not did("bought"):
@@ -843,48 +843,36 @@ func take_keys() -> void:
 			finish("keys")}))
 
 
-# ---------------------------------------------------------------- Ada's envelope, in the empty pantry
+# ---------------------------------------------------------------- Ada's money, in the empty pantry (the job is still saved as "envelope")
 
-func _build_envelope() -> void:
-	envelope = Hands.clone_item("Wake_envelope")
-	envelope.position = ENVELOPE_AT
-	envelope.rotation = Vector3(-0.22, 0, 0)
-	add_child(envelope)
-	envelope.rotation_order = EULER_ORDER_YXZ
+func _build_money() -> void:
+	money = CoinScoop.change(COINS)
+	money.position = MONEY_AT
+	add_child(money)
 
 
 static func pantry_label() -> String:
 	if inst == null or inst.busy or HandMove.running > 0:
 		return ""
 	if not did("envelope"):
-		return "E: open"
+		return "E: take money"
 	return "" if did("stocked") else "The pantry is empty"
 
 
-## Up to your eyes, the flap opens, her coins fly into the purse, and into your pocket with it.
-func open_envelope() -> void:
-	if busy or HandMove.running > 0 or envelope == null:
+## Your mitten draws the loose coins together and takes them (coin_scoop.gd); they count up, and into your pocket.
+func take_money() -> void:
+	if busy or HandMove.running > 0 or money == null:
 		return
 	busy = true
 	var h := _hands()
-	var seen := func() -> Transform3D: return (h.view_camera() as Node3D).global_transform * Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0.02, -0.14, -0.42))
-	var pocket := func() -> Transform3D: return (h.view_camera() as Node3D).global_transform * Transform3D(Basis(Vector3.RIGHT, -0.9), Vector3(0.22, -0.7, -0.35))
-	var hand := {"at": Vector3(0.078, 0.008, 0.0), "along": Vector3.RIGHT, "pose": "pinch", "tip": MatchStrike.PINCH, "back": Vector3.FORWARD, "clear": true}   # by its corner, the thumb in front: any further in, it goes through the paper
-	var from := HandMove.world(func(): return envelope.global_transform if is_instance_valid(envelope) else global_transform)
-	Sfx.play("paper", envelope.global_position)
-	HandMove.go(h, Hands.clone_item("Wake_envelope"), from, seen, hand.merged({"keep": true, "arc": 0.03,
-		"taken": func(): envelope.visible = false,
-		"put": func(_was):
-			var m := Hands.clone_item("Wake_envelope")
-			var flap := m.find_child("FlapAt", true, false) as Node3D
-			HandMove.go(h, m, seen, pocket, hand.merged({"in_hand": true, "out_t": 1.5, "move_t": 0.45, "back_t": 0.05, "arc": 0.0, "gone": func():
-				busy = false
-				if envelope:
-					envelope.queue_free()
-					envelope = null}))
-			var tw := m.create_tween()
-			tw.tween_property(flap, "rotation:x", flap.rotation.x - 2.5, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_callback(func():
-				GameState.g.coins = int(GameState.g.coins) + COINS
-				finish("envelope")
-				get_tree().call_group("hud", "coin_fly", COINS))}))
+	var o := CoinScoop.new(h, HandMove.world(func(): return money.global_transform if is_instance_valid(money) else global_transform), money)
+	o.taken.connect(func(): money.visible = false)
+	o.got.connect(func():
+		GameState.g.coins = int(GameState.g.coins) + COINS
+		finish("envelope")
+		get_tree().call_group("hud", "coin_fly", COINS))
+	o.done.connect(func():
+		busy = false
+		money.queue_free()
+		money = null)
+	h.view_camera().get_parent().add_child(o)

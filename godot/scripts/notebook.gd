@@ -85,7 +85,7 @@ func busy() -> bool:
 	for c in inn.find_children("*", "", true, false):
 		if c is Fishing and c.on:
 			return true
-		if c is CocoaPads and c.active():
+		if c is CocoaPads and c.active() or c is Cocoa and c.busy():
 			return true
 		if c is StirGame and c.active():
 			return true

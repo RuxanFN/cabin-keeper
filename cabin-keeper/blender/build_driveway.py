@@ -13,7 +13,7 @@ front toward -Y (Godot +Z, the road end of the lane). Props the game plants many
                    children "SignOpen" and "SignClosed" (the game shows the one that matches the door sign). A gooseneck
                    lamp on the crossbar leans out over the board's front (glass "LampGlass"; empty "SignLightAt" at the bulb)
   Drive_leanto     a lean-to woodshed: plank back wall, sloped roof with a snow load, a split-log stack and a chopping stump
-  Drive_rowan      a rowan: grey trunk, bare forking boughs, clusters of red berries, snow on the forks; ONE mesh
+  Drive_rowan      not used since 2027-01-01 (build_clay_outside.py -- rowan); a rowan: grey trunk, bare forking boughs, clusters of red berries, snow on the forks; ONE mesh
   Drive_stone1..3  flagstones for the path from the bay to the gate: irregular, pale granite in two tones, bevelled, a
                    little snow lodged on one edge; ONE mesh each
 Reuses the helpers in build_models.py (above the Biscuit marker).

@@ -2,8 +2,8 @@ class_name PadArt
 extends RefCounted
 ## 1.0's mini-game pad, ported line by line ("The mini-game pad" ... "Marshmallows" in cabin-keeper.html): a 112x80 pixel canvas
 ## with 1.0's brushes (pRect, pEll, pRing, pLine, pERing, pStar), globalAlpha and translate, the dark card (`padOpen`), bursts
-## (`padBurst`/`padFx`), the shake on a miss and the `padin` slide. Every pad picture (axe, split log, stir, seasoning, pour,
-## marshmallows, dough, oven) is the same drawing code as 1.0, with the same numbers and colours, so the pads look the same.
+## (`padBurst`/`padFx`), the shake on a miss and the `padin` slide. Every pad picture (axe, split log, stir, seasoning,
+## dough, oven) is the same drawing code as 1.0, with the same numbers and colours, so the pads look the same.
 ## Owners keep their own game state and call `draw_*` from `_draw`, then `present` puts the pad and its label on screen.
 
 const W := 112
@@ -688,115 +688,6 @@ func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float
 			rect(fxx - 3 + (i * 5) % 7, fy + (i * 3) % 5, 1, 1, "#FFFFFF" if S.kind == "salt" else ("#6E8B5B" if i % 2 else "#8FA88A"))
 	for i in 2:
 		ell(100, 8 + i * 9, 3, 2, (("#6E8B5B" if i else "#FFFFFF") if i < season_n else "rgba(255,240,216,.25)"))
-	draw_fx(dt)
-
-
-# ---------------------------------------------------------------- cocoa: pour and marshmallows
-
-func draw_pour(dt: float, P: Dictionary, pouring: bool, t: float) -> void:
-	open("pour")
-	var mx := 62.0
-	var top := 30.0
-	var bot := 73.0
-	var in_top := 33.0
-	var in_bot := 70.0
-	var lvl := func(f: float) -> float: return in_bot - clampf(f, 0.0, 1.06) * (in_bot - in_top)
-	ring(mx - 17, 51, 4, 8, "#2B1D1A")   # the mug: handle on the left, glaze with a lit edge and a shaded one
-	ring(mx - 17, 51, 5, 7, "#D24E3C")
-	rect(mx - 15, top - 1, 30, bot - top + 2, "#2B1D1A")
-	rect(mx - 14, top, 28, bot - top, "#D24E3C")
-	rect(mx - 14, top, 3, bot - top, "#F48A6A")
-	rect(mx + 10, top, 4, bot - top, "#962F2A")
-	rect(mx - 12, top + 18, 24, 3, "#FFF2DA")
-	rect(mx - 11, in_top, 22, in_bot - in_top, "#3A1E14")
-	var gy0: float = lvl.call(P.g.y)   # the marks: green for a fine pour, gold for a perfect one
-	var gy1: float = lvl.call(P.g.x)
-	var py0: float = lvl.call(P.p.y)
-	var py1: float = lvl.call(P.p.x)
-	rect(mx + 16, gy0, 3, gy1 - gy0, "rgba(150,200,130,.85)")
-	rect(mx + 16, py0, 4, maxf(1, py1 - py0), "#FFD86B")
-	var i := mx - 11
-	while i < mx + 11:
-		rect(i, jr((py0 + py1) / 2), 1, 1, "rgba(255,216,107,.8)")
-		i += 2
-	var fy: float = lvl.call(minf(1.0, P.fill))   # cocoa rising, a foam line on top
-	if P.fill > 0:
-		rect(mx - 11, fy, 22, in_bot - fy, "#7A4A2A")
-		rect(mx - 11, fy, 22, 1, "#B98058")
-		for xx in range(int(mx - 11), int(mx + 11)):
-			if (xx * 7 + floori(t * 8)) % 5 == 0:
-				rect(xx, fy - 1, 1, 1, "#E8CBA8")
-	if P.fill > 1:
-		for k in 4:   # over the rim
-			rect(mx - 15 + (k % 2) * 29, top + fposmod(t * 30 + k * 9, 30.0), 1, 3, "#7A4A2A")
-	var tilt: float = P.tilt   # the kettle, tipping with the mouse
-	var kx := 26.0
-	var ky := 15 + tilt * 2
-	var ang := -0.75 + tilt * 1.25
-	var tip_x := kx + 14 + cos(ang) * 9
-	var tip_y := ky + 1 + sin(ang) * 9
-	line(kx + 9, ky + 2, tip_x, tip_y, "#2B1D1A", 4)
-	line(kx + 9, ky + 2, tip_x, tip_y, "#C97A3A", 2)
-	ell(kx, ky + 1, 13, 10, "#2B1D1A")
-	ell(kx, ky, 12, 9, "#C97A3A")
-	ell(kx - 3, ky - 3, 6, 4, "#E8A060")
-	rect(kx - 7, ky - 5, 3, 1, "#FFE0B0")
-	var kn := -PI / 2 + tilt * 0.6
-	rect(kx + cos(kn) * 9 - 2, ky + sin(kn) * 8 - 2, 4, 3, "#2B1D1A")
-	line(kx - 10, ky - 4, kx - 2 + tilt * 3, ky - 13, "#2B1D1A", 2)   # the handle
-	if pouring and tilt > 0.03 and P.fill < 1.06:   # the stream: thicker the further you tip
-		var w := 3 if tilt > 0.6 else (2 if tilt > 0.25 else 1)
-		var wob := sin(t * 30) * 0.4
-		for y in range(jr(tip_y), int(ceilf(fy))):
-			rect(tip_x - floori(w / 2.0) + wob * (y - tip_y) / 40, y, w, 1, "#7A4A2A")
-		rect(tip_x - floori(w / 2.0), tip_y, 1, maxf(0, fy - tip_y), "rgba(200,140,100,.6)")
-		for k in w + 1:
-			rect(tip_x - 2 + k * 2 + jr(sin(t * 25 + k)), fy - 1 - (k % 2), 1, 1, "#B98058")
-	elif pouring and tilt <= 0.03 and floori(t * 3) % 2:
-		rect(tip_x, tip_y + 2 + fposmod(t * 20, 8.0), 1, 2, "#7A4A2A")   # a drip
-	if P.fill > 0.2:
-		for k in 3:   # steam once it's in
-			var ph := fposmod(t * 0.6 + k * 0.33, 1.0)
-			rect(mx - 5 + k * 5 + sin(t * 2 + k) * 2, top - 3 - ph * 14, 1, 2, Color(1, 248 / 255.0, 240 / 255.0, snappedf(0.5 - ph * 0.5, 0.01)))
-	draw_fx(dt)
-
-
-func mallow(cx: float, cy: float, gold: bool) -> void:
-	rect(cx - 3, cy - 3, 7, 7, "#2B1D1A")
-	rect(cx - 2, cy - 2, 5, 5, "#FFD86B" if gold else "#FFF9EE")
-	rect(cx - 2, cy + 1, 5, 1, "#D9962A" if gold else "#E6D8CC")
-	rect(cx - 2, cy - 2, 1, 1, "#FFFFFF")
-
-
-func draw_drop(dt: float, D: Dictionary, live: bool, mx: float, t: float) -> void:
-	open("drop")
-	rect(4, 72, 104, 4, "#5E3720")   # the tray
-	rect(4, 72, 104, 1, "#BC7F45")
-	ring(mx + 13, 60, 3, 6, "#2B1D1A")   # the mug, with the ones you landed bobbing in the cocoa
-	ring(mx + 13, 60, 4, 5, "#D24E3C")
-	rect(mx - 11, 50, 22, 22, "#2B1D1A")
-	rect(mx - 10, 51, 20, 21, "#D24E3C")
-	rect(mx - 10, 51, 3, 21, "#F48A6A")
-	rect(mx + 7, 51, 3, 21, "#962F2A")
-	rect(mx - 9, 51, 18, 2, "#7A4A2A")
-	rect(mx - 9, 63, 18, 2, "#FFF2DA")
-	for i in D.in_mug.size():
-		var m: Dictionary = D.in_mug[i]
-		mallow(mx + m.off, 49 + sin(t * 3 + i) * 0.6, m.gold)
-	for m in D.fall:
-		if not m.get("in", false):
-			mallow(m.x, m.y, m.gold)
-	if live and D.left > 0:
-		var g: bool = D.gold and D.left == 1
-		var y := 18
-		while y < 46:
-			rect(D.hx, y, 1, 2, "rgba(255,246,232,.28)")
-			y += 4
-		mallow(D.hx, 10, g)
-		rect(D.hx - 4, 5, 9, 2, "#E8B48A")   # two fingers pinching it
-		rect(D.hx - 4, 4, 9, 1, "#2B1D1A")
-	for i in int(D.left):
-		mallow(W - 8 - i * 9, 7, false)
 	draw_fx(dt)
 
 

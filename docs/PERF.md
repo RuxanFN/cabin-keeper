@@ -331,6 +331,8 @@ Three more runs of the new build with the thread: mean 12.7, 12.0, 11.9, p95 18.
 - The parked wagon never slept: it creeps, so `drive_car.gd` puts it to sleep once the keeper is 60 m off.
 - Someone new in town cost 8-10 ms to build and 5 for their way: both are made ahead on a side thread (`Guest.make_ahead`, `TownLife.ask`).
 - A post-hole in deep snow took 10 ms at once: its rows go in over a few frames (`snow_trails.gd` `_dig_some`).
+- The channel the shins drag through deep snow was still worked out at once, 10 ms a call, many times a second (Christian, 2027-01-01: "drops your FPS like by a quarter"). Channels and post-holes are now worked out on a
+  `Job` worker, only where the last one had not been, and pressed in 0.4 ms a frame. Walking in a dune at 1280x720: 14.5 ms a frame to 9.9, the slowest 1% 36.7 to 20.5. To measure: `--inn --yard-fix-shots <dir>` with `QA_PARTS=perf`.
 - The cat, the floor's dust and the record player rest while you are far off; doors, clerks, homes and what you can use are looked for less often.
 - `--perf-ablate --perf-ticks` prints what every script really takes a tick and a frame, and each call over 2.5 ms.
 

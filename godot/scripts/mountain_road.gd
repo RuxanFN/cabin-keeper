@@ -14,6 +14,7 @@ var park_end: Vector3
 var town_at: Transform3D        ## the town street's transform (main.tscn), at the road's end
 var props_at := {}              ## kind -> [Transform3D] from the model's PropAt_<kind>_<n> empties (zone space)
 
+const SIGNS := preload("res://assets/models/road_signs.glb")   ## build_road_signs.py: each place's own board, the STOP and junction signs
 const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadside.py: snowman, shrine, bench, cabins
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
@@ -50,6 +51,7 @@ var mine: CrystalMine
 var way: TownWay
 var syrup: SyrupMill
 var ski: SkiHill
+var kennel: Kennel
 var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
 
 
@@ -91,13 +93,23 @@ func prepare_zone() -> void:
 	_draw_distances(way)
 	add_child(way)
 	_scatter_scenery()
+	kennel = Kennel.new()   # the husky kennel by the fair's road and its sled trails (kennel.gd)
+	kennel.build(self, models)
+	add_child(kennel)
 	Fair.prepare(self)   # the carnival and the balloon field (carnival.gd, balloon_field.gd)
 	add_child(LookoutBench.new(props_at.get("bench", []) + [ski.bench]))   # sit at the lookout with the thermos (lookout_bench.gd)
+	add_child(Zipline.new())   # the old cable from the tower down to the cabin (zipline.gd)
 	add_child(LookoutTower.new(props_at.get("tower", []) + [ski.tower()]))   # climb the tower, the town through the binoculars (lookout_tower.gd)
 	var solid := Node3D.new()
 	solid.name = "Props"
 	solid.set_script(SOLID)
 	add_child(solid)
+	var boards := SIGNS.instantiate()
+	for n in road_model.find_children("SignAt_*", "Node3D", true, false):   # SignAt_<key>_<n>: Sign_<key>
+		var b: Node3D = boards.find_child("Sign_" + String(n.name).split("_")[1], false, false).duplicate()
+		b.transform = _local_xf(n)
+		solid.add_child(b)
+	boards.free()
 	var far := Node3D.new()
 	far.name = "Vista"
 	add_child(far)
@@ -836,6 +848,7 @@ func finish_zone() -> void:
 	ski.open()
 	way.open()
 	Fair.open(self)
+	kennel.open()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
 		for f in _snow_fields:
 			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
@@ -1041,6 +1054,8 @@ func _scatter_scenery() -> void:
 	add_child(ski)
 	var maples := sc.maples()   # first: the avenue into town takes its spots before the pines
 	var spots := sc.trees()
+	for kind in spots:   # the sled trails and the kennel's yard stay clear
+		spots[kind] = spots[kind].filter(func(xf): return not SledTrails.near(xf.origin))
 	var birches: Array = spots["birch"]
 	spots.erase("birch")
 	# trunks the car can reach (each body costs the main thread when the zone goes in); the valley's clusters stay detailed

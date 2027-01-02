@@ -14,7 +14,7 @@ func _ready() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	f = pond.fishing
 	for h in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if h.layer > 0 and not h is Fishing.FishPad:
+		if h.layer > 0 and not h is FishFight.Hint:
 			h.visible = false
 	GameState.g["hasRod"] = true
 	GameState.g["ice"] = PondIce.HITS   # the pond starts frozen: no cast without this

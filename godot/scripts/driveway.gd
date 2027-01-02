@@ -8,15 +8,16 @@ extends DriveLane
 ## - orange-tipped plow markers on both banks every 6 m;
 ## - the ADA'S CABIN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
 ##   lamp on its crossbar lighting the board at dusk;
-## - the mailbox (clay_yard.glb Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
+## - the mailbox (clay_yard.glb Prop_mailbox) in the yard, by the path between the porch and the gate (MAIL_AT): its flag goes up when a letter has come (every other night);
 ##   E reads it: letters from guests who stayed (`g.mail`) with their gift, then the post (MAIL), now and then with a tip;
-## - a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
+## - two rowans heavy with red berries by the bend (clay_rowan.glb), stepping stones on the bay-to-gate path;
 ## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
 ## - a deer's line of hoof prints across the lane each dawn (SnowTrails, seeded by the night);
 ## - DriveSnow: the lane fills in on snowy nights and the wagon or the shovel clears it.
 ## Add under the mountain inn's root (world coordinates; the inn sits at the origin).
 
 const LIB := preload("res://assets/models/driveway.glb")
+const MAIL_AT := Vector2(0.72, 9.1)   ## left of the path as you leave, between two of its lanterns; its door to the path
 const LAMP_COL := Color(1.0, 0.72, 0.42)
 const LAMP_ON_BELOW := 0.12   ## lamp.gd ON_BELOW: the sun's height under which lamps are lit
 const MAIL := [   ## [from, lines, coins tucked in]
@@ -202,8 +203,7 @@ func _sign() -> void:
 
 
 func _mailbox() -> void:
-	var z := 51.3
-	mailbox = _put("Prop_mailbox", cx(z) + DW / 2.0 + 1.0, z, 0.0, 0.05)
+	mailbox = _put("Prop_mailbox", MAIL_AT.x, MAIL_AT.y, PI / 2.0, 0.05)
 	if mailbox == null:
 		return
 	_post(mailbox.global_position, 0.07, 1.1)
@@ -218,8 +218,8 @@ func _mailbox() -> void:
 
 
 func _rowans() -> void:
-	for p in [[cx(36.0) - DW / 2.0 - 3.2, 36.0, 0.4], [cx(25.0) + DW / 2.0 + 3.4, 25.0, 2.1]]:
-		var n := _put("Drive_rowan", p[0], p[1], p[2], 0.08)
+	for p in [["Drive_rowan1", cx(36.0) - DW / 2.0 - 3.2, 36.0, 0.4], ["Drive_rowan2", cx(25.0) + DW / 2.0 + 3.4, 25.0, 2.1]]:
+		var n := _put(p[0], p[1], p[2], p[3], 0.08)
 		if n:
 			_post(n.global_position, 0.13, 3.0)
 
@@ -453,7 +453,10 @@ func check() -> String:
 		var p := (n as Node3D).global_position
 		if n.name.begins_with("Drive_marker"):
 			continue   # these stand on the banks' inner edge by design
-		if on_lane(p.x, p.z, DW / 2.0 - 0.2) and not n.name.begins_with("Drive_stone"):
+		if n == mailbox:   # in the yard: by the path, its door to it, clear of the porch steps, the gate's swing and the walk itself
+			if p.x < 0.3 or p.x > 1.1 or p.z < 7.0 or p.z > YardFence.FZ1 - 1.7 or (n.global_basis.z).x < 0.95:
+				return "the mailbox stands at %s, facing %s" % [p, n.global_basis.z]
+		elif on_lane(p.x, p.z, DW / 2.0 - 0.2) and not n.name.begins_with("Drive_stone"):
 			return "%s stands on the lane at %s" % [n.name, p]
 		var g := ground_y(p.x, p.z)
 		if absf(p.y - g) > 0.25:
@@ -475,10 +478,41 @@ func check() -> String:
 	bad = check_arrivals()
 	if bad != "":
 		return "guests' cars: " + bad
+	bad = _check_undriven()
+	if bad != "":
+		return bad
 	for k in 3:
 		var a := cx(ZA + k * 10.0)
 		if not on_lane(a, ZA + k * 10.0, 0.5):
 			return "cx() and on_lane() disagree"
+	return ""
+
+
+## Deep snow on all that nobody plowed along the drive, boot prints on the rest (DriveLane.undriven through SnowTrails.wade), and
+## a post-hole and a channel pressed into it.
+func _check_undriven() -> String:
+	if FENCE != Vector2(YardFence.FX, YardFence.FZ1):
+		return "DriveLane.FENCE is not where the yard's fence is"
+	var tr := SnowTrails.inst
+	tr.flush()
+	for p in [[10.6, 17.5, 1.0], [7.5, 23.0, 1.0], [-3.0, 14.0, 1.0], [cx(30.0) - 4.5, 30.0, 1.0], [cx(30.0) + 4.5, 30.0, 1.0], [cx(48.0) - 4.5, 48.0, 1.0],
+			[cx(30.0), 30.0, 0.0], [cx(45.0) + DW / 2.0 + 2.0, 45.0, 0.0], [TRUCK.x, TRUCK.y, 0.0], [2.46, 11.9, 0.0], [-6.0, 7.0, 0.0], [-12.0, 2.0, 0.0]]:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p[0], 2.5, p[1]), Vector3(p[0], -2.0, p[1]), 0xffffffff, get_tree().get_nodes_in_group("player_car").map(func(c): return c.get_rid())))
+		if hit.is_empty():
+			return "no ground at %s" % [p]
+		if p[2] == 0.0 and p[0] < FENCE.x and p[1] < FENCE.y and SnowTrails.is_deep(String(hit.collider.name)):   # a drift of the yard's own lies here
+			continue
+		var w := tr.wade(String(hit.collider.name), hit.position)
+		if SnowTrails.is_deep(String(hit.collider.name)) and p[2] == 0.0 or absf(w - p[2]) > 0.02:
+			return "the snow at (%.1f, %.1f) on %s is %.2f deep to wade, not %.0f" % [p[0], p[1], hit.collider.name, w, p[2]]
+		if p[2] == 1.0:
+			tr.posthole(p[0], p[1], 0.0)
+			tr.plough(Vector2(p[0] + 1.0, p[1]), Vector2(p[0] + 1.4, p[1]))
+			tr.plough(Vector2(p[0] + 1.3, p[1]), Vector2(p[0] + 1.7, p[1]))   # and on from there
+			var got := [tr.depth_at(p[0], p[1] + 0.11), tr.depth_at(p[0] + 1.1, p[1]), tr.depth_at(p[0] + 1.6, p[1])]
+			tr.clear_rect(p[0] - 1.0, p[0] + 3.0, p[1] - 1.0, p[1] + 1.0)
+			if got[0] > -SnowTrails.WADE or maxf(got[1], got[2]) > -SnowTrails.WADE_DRAG * 0.9 or is_nan(tr.ground_at(p[0], p[1])):
+				return "wading at (%.1f, %.1f) left %s" % [p[0], p[1], got]
 	return ""
 
 

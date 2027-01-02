@@ -1,6 +1,7 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
-## [--of walk,hair,pat,log,match,broom,envelope,unpack,sweep,door,map,snow,bag,lost,tuck] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck,
+## bed,car,toss,bench] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -350,12 +351,12 @@ func _broom_film() -> void:
 	_rec = ""
 
 
-func _envelope_film() -> void:
+func _money_film() -> void:
 	_job("envelope")
 	await wait(2.5)
-	await stand(Vector3(-2.5, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.5)
-	_rec = "env"
-	Wake.inst.open_envelope()
+	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+	_rec = "money"
+	Wake.inst.take_money()
 	await idle()
 	_rec = ""
 
@@ -366,7 +367,7 @@ func _unpack_film() -> void:
 		GameState.g.shelves = []
 		GameState.g.bag = []
 		ShopBasket.give_all()
-		await stand(Vector3(-2.7, 0.0, -1.75), Vector3(-3.7, 1.15, -2.15), 0.4)
+		await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.4)
 		player.rotation.y += v[1].x
 		player.cam.rotation.x += v[1].y
 		player.hands.select_slot("togo")
@@ -450,6 +451,26 @@ func _snow_film() -> void:
 	_every = 0.032
 
 
+## The last shovelful of the porch and path, by day, at dusk and at night: seen from the path, and as the keeper stands there.
+func _clear_film() -> void:
+	_job("envelope")
+	var ps: PorchSnow = inn.get_node("PorchSnow")
+	for v in [["day", 13.0], ["dusk", 17.2], ["night", -1.0]]:
+		NightClock.hold = v[1]
+		GameState.n.snowClear = false
+		GameState.n.snowMs = {}
+		await stand(Vector3(2.35, 0.05, 9.3), Vector3(0.6, 1.5, 4.6), 3.0)
+		_n = 0
+		_every = 0.095
+		_rec = "clear_%s_" % v[0]
+		ps.shovel_at(Vector3(0.5, 0, 4.3), 0.0)
+		ps.shovel_at(Vector3(2.35, 0, 8.0), 0.0)
+		await wait(4.5)
+		_rec = ""
+		print("CLEAR %s slides %d path %.2f" % [v[0], ps.slides, ps.clear_area.path])
+	NightClock.hold = -1.0
+
+
 func _road() -> void:
 	var W: World = get_parent().get_node("World")
 	while W.road == null:
@@ -485,7 +506,7 @@ func _bag_film() -> void:
 	var c: ShopBasket = get_tree().get_first_node_in_group("shop_basket")
 	var at := func(p: Vector3) -> Vector3: return inn.to_local(c.to_global(p))
 	await stand(at.call(Vector3(-1.75, 0.35, -1.15)), at.call(Vector3(-2.1, 0.75, -0.52)), 1.5)
-	GameState.g.coins = maxi(int(GameState.g.coins), 60)   # the envelope's, if that film was left out
+	GameState.g.coins = maxi(int(GameState.g.coins), 60)   # Ada's, if that film was left out
 	_rec = "basket"
 	c.take_basket()
 	await done(c)
@@ -761,8 +782,7 @@ func _car_film() -> void:
 		_rec = "" if "--window" in args else "car_%d_in_" % hour
 		car.interact(player)
 		await wait(0.1)
-		while car._blend:
-			await get_tree().process_frame
+		await _lengths(func(): return car.climb._outer + car.cockpit.arms, func(): return car.climb.t - car.climb._shift, func(): return not car._blend)
 		await wait(0.8)
 		_rec = ""
 		await wait(2.0)
@@ -787,8 +807,7 @@ func _car_film() -> void:
 		_n = 0
 		_rec = "car_%d_out_" % hour
 		car.get_out()
-		while car._blend:
-			await get_tree().process_frame
+		await _lengths(func(): return car.climb._outer + car.cockpit.arms, func(): return car.climb.t - car.climb._shift, func(): return not car._blend)
 		await wait(0.5)
 		_rec = ""
 		await wait(1.0)
@@ -810,7 +829,47 @@ func _bed_film() -> void:
 	_rec = "bed_"
 	a[0].end_night(true)
 	await wait(0.2)
-	while a[0].cine and a[0].cine.cut < 1:
-		await get_tree().process_frame
+	await _lengths(func(): return a[0].bed._arms if a[0].bed else [], func(): return a[0].bed.t - a[0].bed._shift if a[0].bed else -1.0, func(): return not a[0].cine or a[0].cine.cut >= 1)
 	await wait(0.8)
+	_rec = ""
+
+
+## How long each arm is drawn, ten times a second, until `over`.
+func _lengths(arms: Callable, clock: Callable, over: Callable) -> void:
+	var said := -1.0
+	while not over.call():
+		if absf(clock.call() - said) > 0.1:
+			said = clock.call()
+			print("ARMS %s %.2f: %s" % [_rec, said, arms.call().filter(func(a): return a and a.is_visible_in_tree() and a.has_node(^"Joints")).map(func(a): return "%s %.2f" % [a.name, FpArm.long(a)])])
+		await get_tree().process_frame
+
+
+## A piece of firewood thrown on the hearth.
+func _toss_film() -> void:
+	await _night(5)
+	GameState.n.wood = 2
+	GameState.n.sel = "wood"
+	GameState.n.handsFree = false
+	await stand(Vector3(0.45, 0.0, -0.3), Vector3(0.0, 0.6, -2.6), 1.2)
+	_rec = "toss"
+	var fire := get_tree().get_first_node_in_group("fire") as Node3D
+	LogToss.throw(player.hands, func(): return fire.global_transform * Transform3D(Basis(Vector3.UP, 0.2), WakeState.FIREBOX), fire.feed)
+	await idle()
+	_rec = ""
+
+
+## On the swinging bench in the yard, looking ahead and then down at your own legs.
+func _bench_film() -> void:
+	await _night(5)
+	NightClock.hold = 13.0
+	GameState.n.handsFree = true
+	var props := inn.find_children("*", "OutsideProps", true, false)[0] as OutsideProps
+	player.global_position = props.to_global(Vector3(-2.35, 0.1, 8.6))
+	props._sit(player, OutsideProps.SEATS[0])
+	await wait(1.0)
+	for v in [["level", 0.0], ["low", -0.6], ["down", -1.0], ["feet", -1.3]]:
+		player.cam.rotation.x = v[1]
+		_n = 0
+		_rec = "bench_%s_" % v[0]
+		await wait(1.5)
 	_rec = ""

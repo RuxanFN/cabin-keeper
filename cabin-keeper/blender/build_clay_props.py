@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, ice, held, journal, stove, cat, shed. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -855,14 +855,6 @@ def matchbox(p):   # lying flat, its drawer comes out along +x
     e = p.part('Drawer', 700, pivot=('DrawerAt', (0, 0, 0))); w = W / 2 - .001
     e.P(lambda x, y, z: smax(rbox(x, y, z, (0, 0, H / 2 - .001), (w, D / 2 - .0050, H / 2 - .0055), .002), -rbox(x, y, z, (0, 0, H / 2 + .008), (w - .004, D / 2 - .0085, H / 2 - .002), .002), .001), lumpy(0xEAD9B2, 0xC7AE7C, .5, 40), (-w, w, -D / 2, D / 2, 0, H))
     for i in range(6): y = (i - 2.5) * .0078; e.box((-.004, y, .010 + .003 * (i % 2)), (.108, .0046, .0046), 0xE8CE9C, .001); e.ball((.054, y, .0125 + .003 * (i % 2)), (.0058, .0040, .0042), 0xB5342A)
-@prop('groceries', 'Wake_envelope', .0013)
-def envelope(p):   # standing, its back with the seal to the room; the flap folds up from the top edge
-    c = p.part('Envelope', 1100); W, H, T = .180, .118, .0075; cr = lumpy(0xF3E7CC, 0xDCC9A2, .5, 18)
-    c.box((0, 0, 0), (W, T, H), cr, .0030); [c.line([(s * W / 2 * .97, -T / 2 - .0002, .004), (0, -T / 2 - .0012, H * .50)], .0011, 0xCDB98E) for s in (1, -1)]; c.ball((0, .001, H * .55), (.062, .0072, .030), cr, .01)
-    f = p.part('Flap', 700, pivot=('FlapAt', (0, -T / 2, H)))
-    f.slab([(-W / 2 + .004, 0), (W / 2 - .004, 0), (.010, -H * .56), (-.010, -H * .56)], .0032, lumpy(0xEFE1C2, 0xD5C094, .5, 18), (0, -T / 2 - .0022, H - .002), .0016)
-    f.P(lambda x, y, z: smax(np.hypot(x, z - H * .47) - .0165 - .0014 * np.sin(np.arctan2(z - H * .47, x) * 7), np.abs(y + T / 2 + .0056) - .0030, .002), lumpy(0xB5342A, 0x7E2018, .5, 60), (-.020, .020, -T / 2 - .0092, -T / 2 - .0010, H * .47 - .020, H * .47 + .020))
-    [f.ball((x, -T / 2 - .0088, H * .47 + z), r, 0x8E2820) for x, z, r in ((0, -.0030, .0052), (-.0068, .0028, .0026), (-.0024, .0066, .0026), (.0024, .0066, .0026), (.0068, .0028, .0026))]   # pressed with a paw
 @prop('groceries', 'Wake_leaf', .0016)
 def dry_leaf(p):   # a dry maple leaf blown in, curled; lying flat
     c = p.part('Leaf', 160); P = []
@@ -1494,12 +1486,44 @@ def chopping_board(p):   # three staves, a neck and a round grip with a hole: it
         o = mix(o, 0x8E5D34, .45 * ss(np.sin((y + w) * 520 + i * 2), .1, .95)); s_ = np.minimum(np.abs(y - .035), np.abs(y + .035)); return mix(o, 0x6E4527, .6 * (1 - ss(s_, .0004, .0030)) * (x > -.17))
     c.P(d, col, (-.342, .172, -.107, .107, -.001, .021))
 @prop('kitchen', 'Kitchen_knife', .0011)
-def kitchen_knife(p):   # on its side
-    c = p.part('Knife', 700); steel = lambda x, y, z: mix(lumpy(0xC6CAD2, 0x9BA1AD, .5, 60)(x, y, z), 0xEEF1F4, .8 * ss(-.0125 - y, 0, .003))
-    c.flat([(-.006, .019), (.088, .018), (.133, .009), (.156, -.010), (.119, -.018), (-.006, -.019)], .0045, steel, (0, 0, .0040), .0016)
-    c.box((-.012, .002, .0002), (.016, .031, .0126), lumpy(0x9A939C, 0x6E6872, .5, 90), .0035)
-    c.flat([(-.018, .013), (-.070, .011), (-.116, .015), (-.125, .007), (-.121, -.008), (-.108, -.011), (-.070, -.006), (-.018, -.010)], .0100, grain(0x67402A, 0x43281A, 0, 160, .6), (0, 0, .0014), .0024)
-    for x in (-.040, -.072, -.104): c.ball((x, .002, .0130), (.0036, .0036, .0014), 0xD0A766, .0006)
+def kitchen_knife(p):   # on its side: a cook's knife, the board's own honey wood and hand-pressed steel (Christian, 2027-01-01)
+    c = p.part('Knife', 3200, vox=.0008); ZM = .0064
+    belly = lambda x: -.0202 + .0240 * np.clip((x - .070) / .088, 0, 1) ** 2.3   # the edge, straight by the heel and up to the point
+    spine = lambda x: .0192 - .0004 * np.sin(x * 40) - .0150 * np.clip((x - .085) / .073, 0, 1) ** 1.9
+    def blade(x, y, z):
+        up = np.clip((y - belly(x)) / .030, 0, 1); thick = .0009 + .0018 * up ** .8   # from a thin edge up to the spine
+        flat = smax(belly(x) - y, y - spine(x), .0012); return smax(smax(flat, np.abs(z - ZM) - thick - .0001 * noise(x, y, z, 110), .0012), np.maximum(-.010 - x, x - .1575), .0012)
+    def steel(x, y, z):
+        up = y - belly(x); o = lumpy(0xC4CDDA, 0xA3AEC0, .45, 45)(x, y, z); o = mix(o, 0xD3DAE4, .12 * ss(np.sin((x + .2 * y) * 900 + 2 * noise(x, y, z, 60)), .2, .95))
+        o = mix(o, 0xFAFCFF, .95 * (1 - ss(up, .0042, .0062))); o = mix(o, 0x7D8593, .5 * np.exp(-((up - .0066) / .0009) ** 2)); return mix(o, 0xE2E5EA, .6 * ss(y - spine(x), -.0030, -.0008))
+    c.P(blade, steel, (-.012, .160, -.023, .022, .001, .012))
+    brass = lumpy(0xC99A55, 0x8E6632, .5, 110)
+    c.P(lambda x, y, z: rbox(x, y, z, (-.0120, .0005, ZM), (.0070, .0140, .0064), .0042) - .0003 * noise(x, y, z, 120), brass, (-.021, -.003, -.016, .017, -.001, .014))
+    def haft(x, y, z):   # swelling in the palm, a beak at the butt
+        t = np.clip((-.018 - x) / .108, 0, 1); mid = .0010 - .0030 * np.sin(t * pi) + .0015 * t ** 4; tall = .0118 + .0016 * np.sin(t * pi) + .0026 * t ** 5; wide = .0060 + .0006 * np.sin(t * pi)
+        e = ((np.abs(y - mid) / tall) ** 2.6 + (np.abs(z - ZM) / wide) ** 2.6) ** (1 / 2.6) - 1
+        return smax(smax(e * .0060, -.126 - x, .006), x + .0165, .002) - .0003 * noise(x, y, z, 90)
+    def wood(x, y, z):
+        w = .0016 * np.sin(x * 60) + .0008 * np.sin(x * 140 + 1); o = lumpy(0xC58F56, 0xA87440, .4, 60)(x, y, z)
+        return mix(o, 0x7E4E2A, .60 * ss(np.sin((y + z * .6 + w) * 1500), .1, .95))
+    c.P(haft, wood, (-.130, -.014, -.018, .018, -.002, .016))
+    for x in (-.040, -.070, -.100):
+        for z, s_ in ((ZM + .0062, 1), (ZM - .0062, -1)): c.ball((x, -.0005, z), (.0034, .0034, .0013), brass, .0005)
+
+
+# ================================================================ the grain shaken out on the cutting board (cut_board.gd; Christian, 2027-01-01), its origin under its middle
+def grain_heap(p, hull, dark, crease, L, W, n, seed):   # a mound of single grains lying every way, loose ones round its foot
+    R, H = .050, .026; c = p.part('Heap', 2600, vox=.0009); r = np.random.default_rng(seed)
+    top = lambda q: H * np.maximum(1 - (q / R) ** 2, 0) ** .8
+    c.P(lambda x, y, z: smax(ell(x, y, z, (0, 0, -.003), (R * .94, R * .88, H)) + .0006 * noise(x, y, z, 240), -z, .002), lumpy(dark, crease, .6, 200), (-R, R, -R, R, 0, H + .002))
+    for i in range(n):
+        stray = i > n * .86; q = R * (r.uniform(.96, 1.22) if stray else math.sqrt((i + .5) / (n * .86)) * .97); a = i * 2.39996 + r.uniform(-.2, .2); t = r.uniform(0, pi); u = r.uniform(.9, 1.15)
+        x, y, z = q * math.cos(a), q * math.sin(a) * .94, W * .7 if stray else float(top(q)) + W * .35; d = np.array([math.cos(t), math.sin(t), r.uniform(-.35, .35) if not stray else 0]) * L * u
+        c.line([np.array([x, y, z]) - d, (x, y, z + W * .15), np.array([x, y, z]) + d], W * u, lumpy(hull, dark, .55, 320), W * .55, .0004)
+@prop('chop', 'Heap_oats', .0009)
+def heap_oats(p): grain_heap(p, 0xEAD8AE, 0xBE9C64, 0x8E6E40, .0026, .0029, 400, 3)
+@prop('chop', 'Heap_barley', .0009)
+def heap_barley(p): grain_heap(p, 0xD9AE5C, 0x9A6E2C, 0x6E4A1C, .0021, .0030, 400, 8)
 
 
 # ================================================================ the stove: the soup ladle and what the treats are made with. The tools are parts of their own, so a hand can work them (tool_hands.gd)
@@ -1806,6 +1830,34 @@ def wheel_(c, at):   # a cart's wheel, one spoke gone
     for i in range(10):
         if i == 3: continue
         a = i * tau / 10 + .2; c.rod((x0, y0 + .06 * math.cos(a), z0 + .06 * math.sin(a)), (x0, y0 + .37 * math.cos(a), z0 + .37 * math.sin(a)), .0175, w, .0145)
+
+
+# ================================================================ what the keeper's own hands work with: wiping a window (frost.gd) and pouring the cocoa (cocoa_mug.gd)
+@prop('chores', 'Item_wipecloth', .0016)
+def wipecloth(p):
+    # a rag bunched under a cupped mitten (the 'cradle' pose at Hands.ARM_SCALE, its middle .060 over the glass): z 0 is the glass, the fingers point to +Y. The palm
+    # sits on the bunch; its folds run out from there all round, one corner is turned up over the fingertips and one hangs by the heel of the hand
+    c = p.part('Wipecloth', 1700)
+    def edge(a): return .094 + .012 * np.cos(4 * (a - .7)) + .006 * np.sin(3 * a + 1) + .004 * np.sin(11 * a) + .040 * bump(np.abs(((a + 2.05) + pi) % tau - pi), 0, .30) + .022 * bump(np.abs(((a - 1.15) + pi) % tau - pi), 0, .28)
+    def folds(x, y): a = np.arctan2(y, x); q = np.hypot(x, y); return (.5 + .5 * np.sin(a * 9 + 1.1 * np.sin(a * 2 + .5) + q * 16)) * ss(q, .030, .075)
+    def top(x, y):
+        q = np.hypot(x / .95, (y + .004) / 1.10); a = np.arctan2(y, x)
+        return .0085 + .0215 * (1 - ss(q, .028, .074)) + .0130 * folds(x, y) * (1 - .45 * ss(q, .085, .120)) + .018 * bump(y, .108, .016) * bump(x, .030, .034)
+    def d(x, y, z): q = np.hypot(x, y); return smax(smax(z - top(x, y), .0010 - z, .005) * .62, (q - edge(np.arctan2(y, x))) * .8, .010) - .0007 * noise(x, y, z, 70)
+    def col(x, y, z):
+        e = edge(np.arctan2(y, x)) - np.hypot(x, y); q = mix(lumpy(0x86B0D4, 0x5F8DB8, .35, 60)(x, y, z), 0x3F6C98, .75 * (1 - ss(folds(x, y), .05, .55)) * ss(np.hypot(x, y), .045, .075))
+        return mix(mix(q, 0xF1E9DA, .85 * (np.abs(e - .0150) < .0032)), 0x4C7BA8, .25 * (np.sin(x * 1500) * np.sin(y * 1500) > .2))
+    c.P(d, col, (-.150, .150, -.165, .150, -.002, .060), .0016)
+@prop('chores', 'Cocoa_spill', .0011)
+def cocoa_spill(p):   # what goes over: runs down the mug's side (each from a node of its own at the rim, to grow down from) and a puddle round its foot
+    brown_ = lumpy(0x6B3A22, 0x4A2414, .5, 60)
+    for i, (az, L, w) in enumerate(((-70, .088, .0062), (-118, .060, .0050), (-28, .072, .0056), (150, .088, .0058))):
+        a = math.radians(az); u = np.array([math.cos(a), math.sin(a)]); c = p.part('Run%d' % i, 150, pivot=('RunAt%d' % i, (u[0] * .0465, u[1] * .0465, .1020)))
+        q = [(u[0] * .0440, u[1] * .0440, .1040), (u[0] * .0480, u[1] * .0480, .0995), (u[0] * .0482, u[1] * .0482, .1020 - L * .55), (u[0] * .0478, u[1] * .0478, .1020 - L)]
+        c.line(q, w * .55, brown_, w * .8, .0020); c.ball(q[-1], (w * 1.05, w * 1.05, w * 1.5), brown_, .004)
+    c = p.part('Puddle', 420); rim = lambda a: .078 + .012 * np.sin(3 * a + .4) + .008 * np.sin(5 * a + 2)
+    def d(x, y, z): q = np.hypot(x, y); e = (q - rim(np.arctan2(y, x))) / .012; return smax((z - .0048 * np.sqrt(np.clip(1 - np.clip(e + 1, 0, 1) ** 2, 0, 1)) - .0002) * .7, q - rim(np.arctan2(y, x)), .002)
+    c.P(d, lambda x, y, z: mix(brown_(x, y, z), 0xB98A5E, .55 * bump(np.hypot(x, y), rim(np.arctan2(y, x)) - .007, .003)), (-.102, .102, -.102, .102, -.001, .009), .0009)
 
 
 # ================================================================ build

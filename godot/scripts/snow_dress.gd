@@ -275,6 +275,8 @@ func _clear_ways(x: float, z: float, r: float) -> bool:
 		return false   # the lane
 	if z > 3.0 and absf(x) < 7.0 + r and Vector2(x, z).length() < 16.0 + r:
 		return false   # the view out the front gate
+	if Vector2(x - Zipline.LAND.x, z - Zipline.LAND.z).length() < 3.0 + r:
+		return false   # the zipline's landing
 	return true
 
 

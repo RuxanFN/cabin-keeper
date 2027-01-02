@@ -36,7 +36,7 @@ const PLACES := [
 	["treats:Treat_drip", COFFEE_AT + Vector3(0.12, 0, 0.06), 0.8, U, "coffee", false],
 	# the hearth: the fire, the rug and the two chairs share one middle line, x 0
 	["bits:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
-	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
+	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 2.64, U, "", false],   # its spout to the left, as you pour it (cocoa_mug.gd)
 	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
 	["treats:Treat_skillet", Vector3(-0.25, 0.135, -2.17), -0.35, U, "skillet", false],
 	["treats:Treat_fork", Vector3(1.30, 0.135, -2.17), 0.0, U, "toastfork", false],
@@ -547,6 +547,7 @@ func _windows() -> void:
 		frame.rotation.y = turn
 		root.add_child(frame)
 		var sash := clone("shell:Cabin_sash_" + tag)   # the upgrade `windows`: a second wooden sash on the room side
+		sash.name = "Sash"   # frost.gd slides it up while you wipe
 		sash.position = frame.position
 		sash.rotation.y = turn
 		sash.visible = gate_open("windows")

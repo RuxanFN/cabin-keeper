@@ -27,9 +27,9 @@ const R := 0.046
 const EDGE := -0.69
 const ROUND := 0.047
 
-const AT := [[0.5, Vector3(-1.14, 1.58, -0.16)], [0.95, Vector3(-1.05, 1.36, -0.15)], [1.45, Vector3(-1.0, 1.36, -0.1)], [1.85, Vector3(-0.98, 1.5, -0.08)],
+const AT := [[0.5, Vector3(-1.14, 1.58, -0.16)], [0.95, Vector3(-0.99, 1.17, -0.19)], [1.3, Vector3(-0.95, 1.16, -0.17)], [1.6, Vector3(-0.82, 1.13, -0.08)], [1.74, Vector3(-0.83, 1.17, -0.08)], [2.0, Vector3(-0.99, 1.48, -0.08)],
 	[2.35, Vector3(-1.04, 1.5, -0.12)], [2.7, Vector3(-0.84, 1.42, -0.15)], [2.97, Vector3(-0.62, 1.31, -0.16)], [3.15, Vector3(-0.6, 1.345, -0.16)], [3.5, Vector3(-0.6, 1.345, -0.17)],
-	[4.0, Vector3(-0.47, 1.3, -0.33)], [4.4, Vector3(-0.39, 1.23, -0.16)], [4.75, Vector3(-0.38, 1.22, -0.14)], [5.45, Vector3(-0.38, 1.24, -0.7)], [6.1, Vector3(-0.38, 1.16, -0.84)], [7.0, Vector3(-0.38, 1.13, -0.86)]]
+	[4.0, Vector3(-0.47, 1.3, -0.33)], [4.4, Vector3(-0.39, 1.23, -0.16)], [4.75, Vector3(-0.39, 1.18, -0.1)], [5.45, Vector3(-0.38, 1.24, -0.7)], [6.1, Vector3(-0.38, 1.16, -0.84)], [7.0, Vector3(-0.38, 1.13, -0.86)]]
 const LOOK := [[0.5, Vector3(-44, -92, 0)], [0.95, Vector3(-51, -70, 0)], [1.45, Vector3(-48, -92, 0)], [1.85, Vector3(-36, -118, 0)],
 	[2.35, Vector3(-16, -196, -2)], [2.75, Vector3(-9, -252, -1)], [2.97, Vector3(-13, -264, 0)], [3.2, Vector3(-7, -266, 0)], [3.5, Vector3(-6, -262, 0)],
 	[4.0, Vector3(-4, -212, 3)], [4.3, Vector3(-9, -190, 1)], [4.62, Vector3(-31, -183, 0)], [4.75, Vector3(-32, -183, 0)], [5.45, Vector3(-30, -181, 0)], [6.1, Vector3(-19, -183, 0)], [7.0, Vector3(-13, -186, -2)], [7.7, Vector3(-15, -186, -3)]]
@@ -224,7 +224,7 @@ func _take_apart() -> void:
 	var own := range(_whole.get_surface_count()).map(func(i): return bed.get_active_material(i))
 	bed.mesh = _made.rest[0]
 	for i in _made.rest[1].size():
-		var mat := own[_made.rest[1][i]] as BaseMaterial3D
+		var mat: Material = own[_made.rest[1][i]]
 		bed.set_surface_override_material(i, _cloth(mat, "clean") if _whole.surface_get_material(_made.rest[1][i]).resource_name == "Linen" else mat)
 	get_tree().call_group("static_batch", "look_all")   # the bed is drawn merged with its frame: back to its own meshes now, not in a moment
 	_quilt = _piece("quilt", own)
@@ -247,21 +247,26 @@ func _piece(key: String, own: Array) -> MeshInstance3D:
 	m.mesh = _made[key][0]
 	m.layers = bed.layers
 	m.cast_shadow = bed.cast_shadow
-	var mat := own[_made[key][1]] as BaseMaterial3D
-	m.material_override = _cloth(mat, "folds" if key == "quilt" else "")
+	m.material_override = _cloth(own[_made[key][1]], "folds" if key == "quilt" else "")
 	m.custom_aabb = m.mesh.get_aabb().grow(0.35)
 	add_child(m)
 	return m
 
 
-func _cloth(mat: BaseMaterial3D, which: String) -> ShaderMaterial:
+func _cloth(of: Material, which: String) -> ShaderMaterial:
 	var s := ShaderMaterial.new()
 	s.shader = preload("res://shaders/quilt.gdshader")
-	s.set_shader_parameter("albedo_tex", mat.albedo_texture)
-	s.set_shader_parameter("normal_tex", mat.normal_texture)
-	s.set_shader_parameter("normal_depth", mat.normal_scale)
-	s.set_shader_parameter("albedo_col", mat.albedo_color)
-	s.set_shader_parameter("rough", mat.roughness)
+	if of is ShaderMaterial:   # a bought fabric (Decor, decor.gdshader)
+		var to := {"tone": "albedo_tex", "relief": "normal_tex", "albedo": "albedo_col"}
+		for k in ["tone", "relief", "albedo", "rough", "pat", "amt", "sec", "origin"]:
+			s.set_shader_parameter(to.get(k, k), of.get_shader_parameter(k))
+	else:
+		var mat := of as BaseMaterial3D
+		s.set_shader_parameter("albedo_tex", mat.albedo_texture)
+		s.set_shader_parameter("normal_tex", mat.normal_texture)
+		s.set_shader_parameter("normal_depth", mat.normal_scale)
+		s.set_shader_parameter("albedo_col", mat.albedo_color)
+		s.set_shader_parameter("rough", mat.roughness)
 	s.set_shader_parameter("folds", which == "folds")
 	s.set_shader_parameter("clean", which == "clean")
 	s.set_shader_parameter("least", 0.62 if which == "" else 0.0)

@@ -56,10 +56,11 @@ static func ada(T) -> Array:
 			func(): return Wake.inst.dusty() if n.get("broom", false) else Wake.BROOM_AT + Vector3.UP * 1.45, func(): return Wake.did("swept")),
 		_row("shoveled", "shovel", func(): return "Shovel the porch" if Wake.inst.snow_left() == "porch" and not Wake.did("shoveled") else "Shovel the path", func(): return "Hold and dig!" if T.g().hasShovel else "Now the snow outside!", func(): return "Look down and hold" if T.g().hasShovel else "Shovel's by the door",
 			func(): return DOOR_AT if not T.outside() else (T.inn.get_node("PorchSnow").deepest(Wake.inst.snow_left()) if T.g().hasShovel and Wake.inst.snow_left() != "" else ToolSpots.SHOVEL_AT + Vector3.UP * 1.5), func(): return Wake.did("shoveled")),
+		_row("envelope", "coin", "Take Ada's money", "Ada left us money!", "Look in the pantry", func(): return PANTRY_AT, func(): return Wake.did("envelope")),
 		_row("keys", "carkeys", "Take the car keys", "We need food. To town!", "Keys by the door", func(): return Wake.HOOK_AT + Vector3(0, 0.25, -0.1), func(): return Wake.did("keys")),
-		_row("bought", "basket", "Buy groceries", func(): return "Ada left us money!" if not Wake.did("envelope") else ("Off to town!" if not T.in_town() else "Walt's shop is open"),
-			func(): return "Look in the pantry" if not Wake.did("envelope") else ("Take the car outside" if not T.in_town() else "Follow the arrow"),
-			func(): return PANTRY_AT if not Wake.did("envelope") else T.to_town(), func(): return Wake.did("bought")),
+		_row("bought", "basket", "Buy groceries", func(): return "Off to town!" if not T.in_town() else "Walt's shop is open",
+			func(): return "Take the car outside" if not T.in_town() else "Follow the arrow",
+			func(): return T.to_town(), func(): return Wake.did("bought")),
 		_row("stocked", "pantry", "Fill the pantry", func(): return "Home, with food!" if T.in_town() else "On the shelves!", func(): return "Drive us home" if T.in_town() else "Bag to the pantry",
 			func(): return T.to_home() if T.in_town() else PANTRY_AT, func(): return Wake.did("stocked")),
 		_soup_row(T, func(): return Wake.did("cooked")),
@@ -89,7 +90,7 @@ static func _soup_row(T, done: Callable) -> Dictionary:
 ## In the grocery: Walt's shelves, then Walt.
 static func groceries(T) -> Array:
 	var c: ShopBasket = T.cart()
-	var out := [_row("basket", "basket", "Take a basket", "Basket first!", "Left of the door", func(): return T.shop_at(ShopBasket.STACK + Vector3.UP * 0.55), func(): return c.have or not c.taken.is_empty() or c.paying() or Wake.did("bought"))]
+	var out := [_row("basket", "basket", "Take a basket", "Basket first!", "Right of the door", func(): return T.shop_at(ShopBasket.STACK + Vector3.UP * 0.55), func(): return c.have or not c.taken.is_empty() or c.paying() or Wake.did("bought"))]
 	for k in ShopBasket.LIST:
 		out.append(_row(k, {"potatoes": "potato", "carrots": "carrot"}.get(k, k), k.capitalize(), "", func(): return "See the arrow?", func(): return T.shop_at(ShopBasket.GOODS[k].at + Vector3.UP * 0.35), func(): return k in c.taken or c.got(k) or c.paying()))
 	out.append(_row("walt", "coin", "Pay Walt", func(): return "Take the bag!" if c.till and c.till.state == "take" else "Now to Walt!", "Look at the counter", func(): return T.shop_at(Vector3(0.2, 1.9, -5.0)), func(): return Wake.did("bought")))
@@ -169,9 +170,9 @@ static func ice(T) -> Array:
 	return [
 		_row("ice", "w_coldsnap", func(): return "Break the ice %d/%d" % [PondIce.hits(), PondIce.HITS], func(): return ["To the pond!", "It cracked! Again!", "One more!", ""][mini(PondIce.hits(), 3)], func(): return "End of the dock" if T.outside() else "Behind the cabin", func(): return out.call(water), func(): return PondIce.open()),
 		_row("rod", "rod", "Take Ada's rod", "Now we fish!", "On the rack by the dock", func(): return out.call(Vector3(Pond.DOCK_X + 0.95, 1.5, Pond.DOCK0 + 0.35)), func(): return g.hasRod or CarTrunk.away("rod") or caught.call()),
-		_row("cast", "rod", "Cast your line", "Look at the water!", "End of the dock, E", func(): return out.call(water), func(): return f.call().on and f.call().phase != "cast" or caught.call()),
+		_row("cast", "rod", "Cast your line", "Look at the water!", "End of the dock, left click", func(): return out.call(water), func(): return f.call().on and f.call().phase != "cast" or caught.call()),
 		_row("hook", "fish", "Hook it when it dips", func(): return "NOW!" if f.call().phase == "bite" else "Shh. Wait for it", "Watch the bobber", func(): return null, func(): return f.call().phase == "reel" or caught.call()),
-		_row("reel", "fish", "Reel it in", "Follow the fish!", "Mouse on it, hold E", func(): return null, func(): return caught.call()),
+		_row("reel", "fish", "Reel it in", "Follow the fish!", "Mouse left and right, hold left click", func(): return null, func(): return caught.call()),
 		_row("stew", "d_fishstew", "Cook fish stew", "Fish and a potato!", func(): return "Fish from the pail, a potato" if not T.outside() else "Back to the kitchen", func(): return PANTRY_AT if not T.outside() else DOOR_AT, func(): return stew.call() or fed.call()),
 		_row("feed", "bowl", "Feed Halvard", "He's so hungry!", func(): return "Bring him a bowl" if n.bowl or n.pot == "ready" else "Keep the fire going", func(): return DOOR_AT if T.outside() else (T.guest_at(T.halvard()) if n.bowl and T.halvard() else POT_AT), fed),
 		_row("pick", "chat", "Give the pick back", "Halvard wants his pick", "He's inside", func(): return T.guest_at(T.halvard()) if T.halvard() and not T.outside() else DOOR_AT, func(): return g.icePick == "back"),

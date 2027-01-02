@@ -6,8 +6,7 @@ extends Node
 ## Hotbar: axe, shovel, rod and lantern, from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one and
 ## `n.handsFree` an empty-handed slot (1.0 invItems / syncSel / selectSlot). Wheel or Q cycles, X puts it away, 1-9 pick.
 
-const SLEEVE_R := 0.062   ## m a sleeve is thick, unscaled, ...
-const SLEEVE_MOST := 1.4   ## ... and the longest one gets, from the hand
+const SLEEVE_R := 0.076   ## m from the middle of an arm to the outside of its sleeve at the shoulder, unscaled
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const HOLDS := {"log": LogToss.CUP, "pinch": MatchStrike.PINCH, "clamp": MatchStrike.CLAMP}   ## what such a hand holds, in the arm's own space (a fist: its `cup`)
@@ -18,6 +17,8 @@ const SHOULDER := Vector3(0.24, -0.42, 0.06)      ## your right one, from your e
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const CRANK_AWAY := Vector3(-0.3, -0.38, 0.12)   ## where the left hand comes from to the rod's crank
+const ROD_SQUARE := 1.35   ## rad between the rod and the hand on it, where the wrist can give it, ...
+const ROD_WRIST := 0.8     ## ... which bends this far at most
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
@@ -182,6 +183,8 @@ func _ready() -> void:
 	vp.add_child(line)
 	_last_yaw = _player_yaw()
 	var args := OS.get_cmdline_user_args()
+	if "--check" in args:
+		add_child(ArmWatch.new())
 	if "--hands-shots" in args:
 		_shots(args[args.find("--hands-shots") + 1])
 
@@ -249,6 +252,7 @@ const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.
 const CLAY := {
 	"plant": ["Item_bigplant"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
+	"chores": ["Item_wipecloth", "Cocoa_spill"],
 	"pantry": ["Ing_potato", "Ing_carrot", "Ing_onion", "Ing_turnip", "Ing_mushroom", "Ing_corn", "Ing_oats", "Ing_barley", "Ing_honey", "Ing_milk", "Ing_cream", "Ing_cocoa", "Item_mug"],
 	"room": ["Up_quiltstack", "Item_quiltbundle", "Decor_frame", "Decor_frame2", "Prop_painting", "Decor_spices", "Decor_books", "Decor_plantTall", "Decor_plantSmall", "Item_coat"],
 	"yard": ["Prop_feeder", "Prop_telescope", "Prop_innsign", "Deco_sign", "Prop_mailbox"],
@@ -258,7 +262,7 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
-	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_envelope", "Wake_leaf"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_leaf"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
 	"gifts": ["Gift_coin", "Gift_button", "Gift_bell", "Gift_marble", "Gift_feather", "Gift_scale", "Gift_flower", "Gift_thyme", "Gift_mitten", "Gift_sock", "Gift_dish"],
 	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],
@@ -268,9 +272,10 @@ const CLAY := {
 	"shore": ["Pond_rocks1", "Pond_rocks2", "Pond_reedsC", "Pond_log", "Pond_seat", "Pond_creel"],
 	"pond": ["Pond_dock2", "Pond_stone1", "Pond_stone2", "Pond_stone3", "Pond_reedsA", "Pond_reedsB", "Pond_stump", "Pond_rack", "Pond_brazier"],
 	"drive": ["Drive_sign", "Drive_marker", "Drive_stone1", "Drive_stone2", "Drive_stone3"],
-	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"],
+	"kitchen": ["Kitchen_block", "Kitchen_board", "Kitchen_knife"], "chop": ["Heap_oats", "Heap_barley"], "knifehand": ["Item_arm_f_knife", "Item_arm_m_knife"],
 	"stove": ["Kitchen_ladle", "Treat_cookieset", "Treat_breadset", "Treat_doughbowl", "Treat_pieset", "Treat_mill", "Treat_drip", "Treat_skillet", "Treat_fork", "Treat_eatfork"],
 	"held": ["Item_axe", "Item_shovel"], "journal": ["Item_journal"],
+	"snap": ["Prop_fencesnap"], "rowan": ["Drive_rowan1", "Drive_rowan2"],
 	"ice": ["Item_icepick", "Ice_shard1", "Ice_shard2", "Ice_shard3"],
 }
 
@@ -286,7 +291,7 @@ static func clay_file(name: String) -> String:
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
-	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp", "log"] or name.get_slice("_", 3).begins_with("round") else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
+	var file := "animals/%s.glb" % name.substr(name.find("_") + 1) if animal else "tripo_items.glb" if name in OWN else "clay_rod.glb" if name == "Item_rod" else "cat_arms.glb" if name.get_slice("_", 3) in ["cradle", "pinch", "clamp", "log", "flat", "book"] or name.get_slice("_", 3).begins_with("round") else "clay_soup.glb" if name in SOUP else "soups.glb" if name.begins_with("Soup_") else "clay_fish.glb" if name.begins_with("Fish_") else clay_file(name) if clay_file(name) != "" else "treats.glb" if name.begins_with("Treat_") else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -462,7 +467,7 @@ func sleeve(arm: Node3D) -> void:
 		n = n.normalized()
 		if n.dot(d) > 0.05:
 			far = minf(far, (SLEEVE_R * k - n.dot(x.origin)) / n.dot(d))
-	j.stretch(clampf(far / k, FpArm.END, SLEEVE_MOST))
+	j.stretch(clampf(far / k, FpArm.END, FpArm.LONG))
 
 
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
@@ -586,7 +591,7 @@ func _process(dt: float) -> void:
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
 	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
-	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0
+	var at_work: bool = not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0 or stow > 0.0 or rod_pose.get("low", false)
 	if line.visible and rod_pose.is_empty():   # a catch on the line: the rod stays where it is while you look round at it, and comes along past that or as you walk
 		_hold = lerpf(_hold, clampf(-pitch, -CATCH_UP, CATCH_DOWN), 1.0 - exp(-dt * 25.0))
 		_turn = clampf(_turn - dyaw, -CATCH_TURN, CATCH_TURN)
@@ -714,6 +719,8 @@ func _animate(key: String) -> void:
 	elif key == "rod":
 		rod.step(get_process_delta_time(), _t, line.pose() if rod_pose.is_empty() and line.visible else rod_pose, _sway.x)
 		_crank_arm()
+		_rod_arm()
+		return
 	_follow_grip()
 
 
@@ -982,6 +989,7 @@ func _dress(g: Node3D, key: String) -> void:
 			rod.hand = _make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "pinch"}, true)   # the knob between its fingertips
 			rod.hand.visible = false
 			g.add_child(rod.hand)
+			arm.set_meta("joints", FpArm.make(arm))   # its wrist turns with the rod (_rod_arm)
 
 
 ## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
@@ -1362,6 +1370,27 @@ func _crank_arm() -> void:
 	y = (y - z * y.dot(z)).normalized()
 	rod.hand.basis = inv.basis * Basis(y.cross(z), y, z) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
 	rod.hand.position = inv * at - rod.hand.basis * MatchStrike.PINCH
+
+
+## The right hand on the rod: the sleeve runs straight to the shoulder and the wrist turns the fist with the cork, which else came out
+## through the knuckles wherever the rod points along the arm.
+func _rod_arm() -> void:
+	var arm: Node3D = _grip.arm
+	var host: Node3D = _grip.host
+	var sh := _look * SHOULDER
+	var at := host.global_transform * (_grip.at as Vector3)
+	var tip := (host.global_basis * (_grip.to_head as Vector3)).normalized()
+	var z := (sh - at).normalized()
+	var turn := (-tip).cross(z) - _look.x * 0.1   # rod and arm in one line: the hand still tips down, never sideways
+	var b := _grip_frame(tip, z.rotated(turn.normalized(), clampf(ROD_SQUARE - z.angle_to(-tip), 0.0, ROD_WRIST)), 1.0) * Basis.from_scale(Vector3.ONE * ARM_SCALE)
+	arm.global_transform = Transform3D(b, at - b * (arm.get_meta("cup") as Vector3))
+	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+
+
+## How far the rod leans from the way its fist closes, rad (the checks).
+func rod_slant() -> float:
+	var x := (_grip.arm as Node3D).global_basis.x.normalized()
+	return acos(minf(1.0, absf(x.dot((_grip.host.global_basis * (_grip.to_head as Vector3)).normalized()))))
 
 
 ## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).

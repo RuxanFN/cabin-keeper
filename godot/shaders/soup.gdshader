@@ -15,6 +15,8 @@ uniform float blend = 0.0;            // 0 the first spell, 1 the second
 uniform float hot = 1.0;
 uniform float rich = 0.0;             // 0 thin broth, 1 well stirred: deeper, with golden eyes of fat
 uniform float milky = 0.0;            // porridge and chowder: thick and matt, no fat eyes
+uniform vec3 cue = vec3(0.0);         // the arrow that shows the pace: where its head is (rad, clockwise from above), how clear, which way it runs
+uniform float gold = 0.0;             // the golden swirl
 varying vec2 disc;
 
 // A smooth (B-spline) read of the coarse field, from four bilinear ones.
@@ -77,6 +79,20 @@ void fragment() {
 	float eyes = now.z * (1.0 - milky) * (0.35 + 0.65 * rich);
 	col = mix(col, broth * 1.25 + vec3(0.20, 0.10, 0.0), eyes * 0.45);
 	col += vec3(0.30, 0.17, 0.03) * now.w * (1.0 - milky) * (0.25 + 0.55 * rich);
+
+	float wind = atan(disc.y, disc.x);
+	if (gold > 0.0) {                                                // three ribbons winding in with the broth
+		float rib = sin(3.0 * (wind + turn) + r * 9.0 + (now.x - 0.5) * 3.0);
+		float g = smoothstep(0.35, 0.80, rib) * smoothstep(0.06, 0.25, r) * (1.0 - smoothstep(0.84, 0.96, r)) * gold;
+		col = mix(col, vec3(1.0, 0.70, 0.18) * (0.9 + 0.5 * smoothstep(0.7, 1.0, rib)), g * 0.85);
+	}
+	if (cue.y > 0.0) {                                               // a brush stroke of cream with a pointed head
+		float back = mod((cue.x - wind) * cue.z, 6.28318);           // rad behind its head
+		float wide = back < 0.34 ? 0.17 * back / 0.34 : 0.07 * (1.0 - smoothstep(0.34, 2.3, back) * 0.7);
+		float on_ = (1.0 - smoothstep(wide - 0.02, wide + 0.01, abs(r - 0.66 + (now.y - 0.5) * 0.03))) * (1.0 - smoothstep(0.9, 2.3, back));
+		col = mix(col, vec3(1.0, 0.93, 0.76), on_ * cue.y * 0.9);
+		EMISSION = vec3(1.0, 0.85, 0.6) * on_ * cue.y * 0.10;       // seen by a low fire too
+	}
 
 	float hx = smooth_field(disc + vec2(e, 0.0)).r - smooth_field(disc - vec2(e, 0.0)).r;
 	float hz = smooth_field(disc + vec2(0.0, e)).r - smooth_field(disc - vec2(0.0, e)).r;

@@ -384,7 +384,7 @@ func _fade_step() -> void:
 
 ## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
 func _town_wanted() -> bool:
-	return keep_town or LookoutTower.up or (road != null and _along() > TOWN_LOAD)   # up the lookout tower: the town is in view
+	return keep_town or LookoutTower.up or Zipline.riding or (road != null and _along() > TOWN_LOAD)   # up the lookout tower: the town is in view
 
 
 ## How far toward town the car or the keeper is, whichever is further: they come up from the station without it (arrival.gd, taxi.gd).
@@ -458,7 +458,7 @@ func _process(_dt: float) -> void:
 				_resident.get_node("Life").routes_ahead()
 			if _town_wanted() and town == null:
 				_show_town(true)
-			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown
+			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up and not Zipline.riding:   # the binoculars keep it shown
 				_show_town(false)
 
 
@@ -526,6 +526,7 @@ func _start_autopilot() -> void:
 			CheckRun.fail("the keeper's own camera has lost the sky and the mountains (sees %d m)" % player.cam.far)
 	if "--check" in args and from_inn and branch.is_empty() and "--mine" not in args:
 		await CheckRun.part("ambient", func(): return await load("res://scripts/check_ambient.gd").new().run(player, get_parent()))
+		await CheckRun.part("zip", func(): return await load("res://scripts/check_zipline.gd").new().run(self, player))
 		await CheckRun.part("tunnel", func(): return await load("res://scripts/check_tunnel.gd").new().run(self, player, Cellar.inst.get_parent()))
 	if "--check" in args and "--mine" in args:
 		_to_mine()
@@ -790,6 +791,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("clerks", func(): return await CheckTownLife.clerks(town.get_node("Life"), player))   # clerks, opening hours, closing up
 	await CheckRun.part("regulars", func(): return await CheckTownLife.regulars(self, player))   # regulars near and far, a clock jump, the town streamed again
 	await CheckRun.part("react", func(): return await CheckTownReact.run(town.get_node("Life"), player))   # the horn, kerbs, stepping aside, storms
+	await CheckRun.part("idle", func(): return await CheckTownIdle.run(town.get_node("Life"), player))   # stood about and browsing: no arms in circles, no hands behind; the Open signs flat on their doors
 	await CheckRun.part("hold", func(): return await CheckTownHold.run(town.get_node("Life"), player))   # the rod, the knitting, cups and shopping bags
 	await CheckRun.part("meet", func(): return await CheckTownMeet.run(town.get_node("Life"), player))   # regulars stopping to talk
 	await CheckRun.part("busker", func(): return await CheckBusker.run(town.get_node("Life"), player))   # town_busker.gd: Amos walks up, sits, plays, goes home
@@ -799,6 +801,11 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("clothing", func():   # shop.gd: in through Flannel & Fur's door, its mirror opens
 		NightClock.hold = 16.0
 		var wrong: String = await town.get_node("Clothing").walk_in_check(player)
+		NightClock.hold = -1.0
+		return wrong)
+	await CheckRun.part("pets", func():   # pet_shop.gd: its animals about in their pens, and Poppy on her round
+		NightClock.hold = 16.0
+		var wrong = await town.get_node("Pets/PetShop").check()
 		NightClock.hold = -1.0
 		return wrong)
 	await CheckRun.part("east", func():   # shop.gd: in through each of the east side's eight doors, its panel; cinema.gd's bulbs and film
@@ -840,6 +847,7 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("unstuck", func(): return await CheckUnstuck.run(self, player))   # the pause menu's button, on foot and at the wheel
 	await CheckRun.part("way", func(): return road.way.check(road))   # town_way.gd: the homes on the way in, the road clear under the gate and the lights
 	await CheckRun.part("fair", func(): return await CheckFair.run(road, player))   # carnival.gd and balloon_field.gd: the rides, the food, the water game, a whole flight
+	await CheckRun.part("kennel", func(): return await CheckKennel.run(road, player))   # kennel.gd: the trails, a parcel delivered behind the dogs, Aila's visit
 	await CheckRun.part("guitar", func(): return await (get_tree().get_first_node_in_group("guitar") as Guitar).check())   # guitar.gd: chords in tune, strums in order, bought, held, played
 	CheckRun.finish(get_tree(), ok)
 

@@ -12,10 +12,10 @@ signal paid(kinds: Array)
 ## `at`: where one stands or lies in the shop. `turn`: how. `lie`: how it lies in the basket. `grab`: where the hand closes, and on what.
 const SIDE := {"at": Vector3(0.07, 0.10, 0.0), "along": Vector3.DOWN, "pose": "flat", "back": Vector3.RIGHT}   ## a palm on its right side
 const GOODS := {
-	"potatoes": {"name": "potatoes", "price": 5, "model": "Ing_potato", "many": 3, "at": Vector3(-2.85, 0.73, -0.62), "turn": 0.4, "loose": true,
-		"lie": Vector3(0.072, 0.012, 0.056), "lean": Vector3.ZERO, "k": 0.85, "near": true, "hand": {"at": Vector3(0.01, -0.008, 0.01), "along": Vector3.RIGHT, "pose": "flat", "palm_up": true}},
-	"carrots": {"name": "carrots", "price": 5, "model": "Grocery_carrots", "at": Vector3(2.98, 0.80, -0.62), "turn": 0.35, "loose": true,
-		"lie": Vector3(-0.108, 0.09, 0.056), "lean": Vector3(0, 0, -PI / 2.0), "k": 0.8, "near": true, "hand": {"at": Vector3(0.03, 0.03, 0.03), "along": Vector3.RIGHT}},
+	"potatoes": {"name": "potatoes", "price": 5, "model": "Ing_potato", "many": 3, "at": Vector3(-2.85, 0.73, -0.62), "turn": PI + 0.4, "loose": true,
+		"lie": Vector3(0.072, 0.012, 0.056), "lean": Vector3.ZERO, "k": 0.85, "near": true, "hand": {"at": Vector3(0.0, 0.06, 0.0), "pose": "flat", "side": 0.085}},
+	"carrots": {"name": "carrots", "price": 5, "model": "Grocery_carrots", "at": Vector3(3.40, 0.82, -0.62), "turn": -PI / 2.0 + 0.2, "loose": true,
+		"lie": Vector3(-0.108, 0.09, 0.056), "lean": Vector3(0, PI / 2.0, -PI / 2.0), "k": 0.8, "near": true, "hand": {"at": Vector3(-0.02, 0.04, 0.0), "pose": "flat", "side": 0.05}},
 	"flour": {"name": "flour", "price": 5, "model": "Grocery_flour", "at": Vector3(-1.132, 1.51, -2.411), "turn": PI / 2.0,
 		"lie": Vector3(-0.068, 0.009, -0.058), "lean": Vector3.ZERO, "k": 0.85, "hand": SIDE},
 	"oats": {"name": "oats", "price": 5, "model": "Grocery_oats", "at": Vector3(-1.135, 1.51, -3.229), "turn": PI / 2.0,
@@ -23,8 +23,8 @@ const GOODS := {
 }
 const LIST := ["potatoes", "carrots", "flour", "oats"]
 const PACK := ["potatoes", "flour", "oats", "carrots"]   ## into the paper bag in this order (the carrots stand on the potatoes), and out of it the other way round
-const STACK := Vector3(-2.1, 0.50, -0.52)       ## the top basket's foot
-const CRATE := Vector3(3.0, 0.35, -0.62)        ## the crate of carrots by the window
+const STACK := Vector3(0.80, 0.50, -0.46)       ## the top basket's foot, just right of the door
+const CRATE := Vector3(3.42, 0.35, -0.62)        ## the crate of carrots by the window
 const ON_COUNTER := Vector3(0.06, 1.34, -5.34)
 const BAG_AT := Vector3(0.42, 1.34, -5.28)
 const HOLD := Vector3(-0.42, -0.135, -0.06)      ## the basket in the left hand, under Hands._hand
@@ -262,6 +262,7 @@ static func left_arm(h: Hands, g: Node3D, r := 0.0128) -> void:
 	var S := {"part": "HandleCore", "top": true, "r": r, "shoulder": Hands.SHOULDER_L}
 	var spec := h._seat_spec(g, g, S)
 	if not spec.is_empty():
+		spec.along = Vector3.RIGHT   # the bag's two strings are wider apart than long: taken for the way they run, the fist sat across them
 		var arm := h._make_arm(spec, true)
 		g.add_child(arm)
 		h._seat_contact(g, arm, S)
@@ -698,13 +699,13 @@ static func unpack() -> void:
 	var G: Dictionary = GOODS[k]
 	var held := h.held.get_node("Bag") as Node3D
 	# it comes up over the rim to meet the hand, which has it by its right side with the arm straight up from below: down in the bag the arm would come through the paper
-	var grip: Dictionary = {"flour": {"at": Vector3(0.07, 0.17, 0.0)}, "oats": {"at": Vector3(0.066, 0.15, 0.0)}, "potatoes": {"at": Vector3(0.07, 0.06, 0.0)},
-		"carrots": {"at": Vector3(-0.1, 0.03, 0.0), "along": Vector3.FORWARD, "pose": "grip", "r": 0.02}}[k]
+	var grip: Dictionary = {"flour": {"at": Vector3(0.07, 0.17, 0.0)}, "oats": {"at": Vector3(0.066, 0.15, 0.0)}, "potatoes": {"at": Vector3(0.0, 0.06, 0.0), "side": 0.085},
+		"carrots": {"at": Vector3(-0.06, 0.03, 0.0), "side": 0.05}}[k]
 	var up := Transform3D(Basis.IDENTITY, {"flour": Vector3(0.128, 0.15, 0), "oats": Vector3(0, 0.15, 0), "potatoes": Vector3(0.06, 0.24, -0.03), "carrots": Vector3(0, 0.06, 0)}[k])
 	var peek := held.get_node(NodePath(k)) as Node3D
 	peek.create_tween().tween_property(peek, "transform", up * in_bag(k), 0.3).set_trans(Tween.TRANS_SINE)
 	HandMove.go(h, thing(k), func(): return (held.global_transform if is_instance_valid(held) else hold_at(h, BAG_HOLD, 1.0)) * up * in_bag(k), HandMove.world(cook.shelf_spot.bind(k)),
-		grip.merged({"lift": 0.1, "steady": Vector3(0.25, -0.8, 0.55), "along": Vector3.DOWN, "back": Vector3.RIGHT, "pose": "flat", "out_t": 0.32, "move_t": 0.75,
+		grip.merged({"lift": 0.1, "steady": Vector3(0.25, -0.8, 0.55), "along": Vector3.DOWN, "back": null if grip.has("side") else Vector3.RIGHT, "pose": "flat", "out_t": 0.32, "move_t": 0.75, "back_t": 0.6,
 		"taken": func():
 			if is_instance_valid(held):
 				held.get_node(NodePath(k)).visible = false

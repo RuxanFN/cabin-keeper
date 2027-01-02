@@ -554,6 +554,8 @@ func key_name(key: int) -> String:
 
 ## `text` with the keys and the mouse in it called what the player has in hand. `hand`: a mini-game's line, where "the mouse" is never the cat's toy.
 func say(text: String, hand := false) -> String:
+	for w in ["E or left click", "E or click", "click or E", "Click or E"]:   # work: both do it, the click is what is shown (Usable.cap)
+		text = text.replace(w, button_name(RT) if pad else w.replace("E or ", "").replace(" or E", ""))
 	var out := ""
 	var at := 0
 	for m in _words().search_all(text):   # "press F", "Hold E"
@@ -562,16 +564,13 @@ func say(text: String, hand := false) -> String:
 		out += text.substr(at, m.get_start(2) - at) + (button_name(b) if pad and b >= 0 else key_name(key))
 		at = m.get_end(2)
 	text = out + text.substr(at)
-	var e := key_name(KEY_E)
 	if not pad:
-		return text.replace("E or left click", e + " or left click").replace("E or click", e + " or click").replace("click or E", "click or " + e) if e != "E" else text
-	var a := button_name(A)
+		return text
+	var rt := button_name(RT)
 	text = text.replace("Click to sip while you drive", "Press %s to sip while you drive" % button_name(B))
-	for w in ["E or left click", "E or click", "click or E"]:
-		text = text.replace(w, a)
-	text = text.replace("wheel or right click", button_name(LT)).replace("with the mouse", "with the right stick")
+	text = text.replace("wheel or right click", button_name(LT)).replace("left click", rt).replace("Left click", "Press " + rt).replace("with the mouse", "with the right stick")
 	if hand:
-		text = text.replace("Hold click", "Hold " + a).replace("Click ", "Press %s " % a).replace("click ", "press %s " % a) \
+		text = text.replace("Hold click", "Hold " + rt).replace("Click ", "Press %s " % rt).replace("click ", "press %s " % rt) \
 			.replace("the mouse", "the right stick").replace("mouse ", "stick ")
 	return text
 

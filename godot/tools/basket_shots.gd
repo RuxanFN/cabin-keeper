@@ -71,12 +71,12 @@ func _ready() -> void:
 	player.set_physics_process(false)
 	await get_tree().create_timer(0.6).timeout
 	_rec = true
-	await stand(Vector3(-1.75, 0.35, -1.15), Vector3(-2.1, 0.75, -0.52))
+	await stand(Vector3(0.5, 0.35, -1.15), Vector3(0.8, 0.75, -0.4))
 	cart.take_basket()
 	await idle()
 	for k in ShopBasket.LIST if not "till" in a else []:
 		var at: Vector3 = ShopBasket.GOODS[k].at
-		await stand({"potatoes": Vector3(-2.7, 0.35, -1.45), "carrots": Vector3(2.6, 0.35, -1.45), "flour": Vector3(-0.35, 0.35, -2.5), "oats": Vector3(-0.35, 0.35, -3.2)}[k], at)
+		await stand({"potatoes": Vector3(-2.7, 0.35, -1.45), "carrots": Vector3(3.0, 0.35, -1.45), "flour": Vector3(-0.35, 0.35, -2.5), "oats": Vector3(-0.35, 0.35, -3.2)}[k], at)
 		cart.take(k)
 		await idle()
 	if "till" in a:   # straight to the counter

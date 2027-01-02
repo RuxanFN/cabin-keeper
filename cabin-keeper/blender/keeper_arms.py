@@ -100,7 +100,7 @@ def loft(name, keys, n=40, ring=24, up=(0, 0, 1), caps=(.0, .0), capk=6, shape=N
     for end, cl in ((0, caps[0]), (1, caps[1])):
         if not cl: continue
         c, B, N = rings[0 if end == 0 else -1][:3]; Tt = T[0] if end == 0 else T[-1]
-        pole = bm.verts.new(c + Tt * (-1 if end == 0 else 1) * cl * math.sin(math.pi / 2 / capk))
+        pole = bm.verts.new(c + Tt * (-1 if end == 0 else 1) * cl * (1 - math.cos(math.pi / 2 / capk)))
         row = grid[0 if end == 0 else -1]; vp = (rings[0][7] - cl * .2 if end == 0 else rings[-1][7] + cl * .2) / v_len; vr = rings[0 if end == 0 else -1][7] / v_len
         for j in range(ring):
             j2 = (j + 1) % ring; u0, u1 = j / ring * u_rep, (j + 1) / ring * u_rep
@@ -247,15 +247,15 @@ def arm_mat(name, hexcol, rough, tex=None, nstrength=.6):
 
 # ------------------------------------------------------------------ the parts
 def sleeve(name, w, m, seed, wool=False):
-    """Forearm in its sleeve, elbow (y -.44) to just inside the cuff (y -.066): an oval section, fuller near the
-    elbow, with soft bunched folds where it pushes into the cuff and a few slow lumps along its length."""
-    k = [{'p': (0, -.445, -.012), 'w': .046 * w, 'tu': .042 * w, 'td': .044 * w, 'e': 2.1},
-         {'p': (0, -.36, -.008), 'w': .043 * w, 'tu': .039 * w, 'td': .041 * w, 'e': 2.1},
-         {'p': (.001, -.25, -.004), 'w': .039 * w, 'tu': .035 * w, 'td': .036 * w, 'e': 2.15},
-         {'p': (.001, -.16, -.003), 'w': .037 * w, 'tu': .034 * w, 'td': .034 * w, 'e': 2.15},
-         {'p': (0, -.11, -.003), 'w': .037 * w, 'tu': .034 * w, 'td': .033 * w, 'e': 2.1},
-         {'p': (0, -.085, -.004), 'w': .034 * w, 'tu': .031 * w, 'td': .031 * w, 'e': 2.0},
-         {'p': (0, -.066, -.004), 'w': .029 * w, 'tu': .027 * w, 'td': .027 * w, 'e': 2.0}]
+    """The arm in its sleeve, shoulder (y -.44) to just inside the cuff (y -.066): an oval section, narrowing evenly from the
+    shoulder to the cuff, as full for its mitten as the keeper's own jeans are for their boots (Christian, 2027-01-01), with soft bunched folds where it pushes into the cuff and a few slow lumps along its length."""
+    k = [{'p': (0, -.445, -.012), 'w': .0610 * w, 'tu': .0570 * w, 'td': .0580 * w, 'e': 2.1},
+         {'p': (0, -.36, -.008), 'w': .0585 * w, 'tu': .0550 * w, 'td': .0560 * w, 'e': 2.1},
+         {'p': (.001, -.25, -.005), 'w': .0540 * w, 'tu': .0505 * w, 'td': .0512 * w, 'e': 2.12},
+         {'p': (.001, -.16, -.004), 'w': .0490 * w, 'tu': .0460 * w, 'td': .0462 * w, 'e': 2.12},
+         {'p': (0, -.115, -.004), 'w': .0465 * w, 'tu': .0436 * w, 'td': .0436 * w, 'e': 2.1},
+         {'p': (0, -.088, -.004), 'w': .0410 * w, 'tu': .0385 * w, 'td': .0385 * w, 'e': 2.0},
+         {'p': (0, -.066, -.004), 'w': .0310 * w, 'tu': .0295 * w, 'td': .0295 * w, 'e': 2.0}]
     def shape(q):
         d = q['total'] - q['s']                        # distance back from the cuff
         a = q['a']; f = 0.0
@@ -265,7 +265,7 @@ def sleeve(name, w, m, seed, wool=False):
         f += .012 * noise.noise(Vector((math.cos(a) * 2.5, math.sin(a) * 2.5, d * 28)) + Vector((seed, 0, 0)))
         if d < .006: f *= d / .006                     # tucked in under the cuff
         return 1 + f
-    circ = 2 * math.pi * .036 * w
+    circ = 2 * math.pi * .050 * w
     o = loft(name + 'Sleeve', k, n=64, ring=32, caps=(.02, 0), shape=shape, u_rep=round(circ / .027), v_len=.0215)
     o.data.materials.append(m)
     tint(o, seed, var=.06, cav=.9, scale=40)
@@ -274,7 +274,7 @@ def sleeve(name, w, m, seed, wool=False):
 def cuff(name, w, m, stripe=None, seed=0):
     """A turned-back ribbed cuff over the end of the sleeve: thick, slightly flared toward the hand, rolled edges,
     ribs all the way round. Optional knitted stripes (a second material on the faces in two bands)."""
-    ri, ro, y0, y1 = .0305 * w, .0385 * w, -.088, -.054
+    ri, ro, y0, y1 = .0310 * w, .0440 * w, -.094, -.055
     flare = .0025 * w
     prof = []
     # outer face (hand end -> elbow end), around the elbow-side roll, inner face back, around the hand-side roll
@@ -290,7 +290,7 @@ def cuff(name, w, m, stripe=None, seed=0):
         ph = math.pi * q / 5; rm, rr = (ro + ri + flare * 1.6) / 2, (ro - ri + flare * .4) / 2
         prof.append((rm - rr * math.cos(ph), y1 + rr * .9 * math.sin(ph)))
     outer = set(range(0, NO))
-    RIBS = 22
+    RIBS = 26
     def rib(a, k):
         if k not in outer: return 0.0
         return .00085 * w * (math.cos(a * RIBS) ** 3) + .0003 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, k * .3 + seed)))
@@ -421,18 +421,18 @@ def thumb_curl(w, cy, cz, q, x1, long=.033):
     return keys
 
 def mitt_log(w):
-    """Closed tight round a piece of split firewood along X: palm on its bark, the pocket over its far edge and the tip just down on its
-    face, the thumb round the near edge. No longer than the open mitten (mitt_flat), only bent: the wood (.027 across the palm, .021 thick,
-    its middle at y .0015, z -.021) fills the hollow (godot/scripts/log_toss.gd CUP)."""
+    """Cupped over a piece of split firewood along X: palm on its bark, the pocket down over its far edge and the tip just under it, the thumb
+    round the near edge. The wood (.072 across the palm, .047 thick, thin at both edges, its middle at y .004, z -.0325) fills the hollow
+    (godot/scripts/log_toss.gd CUP)."""
     body = [{'p': (0, -.058, -.004), 'w': .0255 * w, 'tu': .0215 * w, 'td': .0205 * w, 'e': 2.0},
-            {'p': (0, -.040, -.001), 'w': .0268 * w, 'tu': .0190 * w, 'td': .0170 * w, 'e': 2.1},
-            {'p': (-.0005, -.021, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0185 * w, 'e': 2.4},
-            {'p': (-.001, .002, .001), 'w': .0324 * w, 'tu': .0150 * w, 'td': .0126 * w, 'e': 2.55},
-            {'p': (-.0015, .0165, -.0045), 'w': .0318 * w, 'tu': .0138 * w, 'td': .0108 * w, 'e': 2.6},
-            {'p': (-.002, .0245, -.0155), 'w': .0308 * w, 'tu': .0128 * w, 'td': .0104 * w, 'e': 2.6},
-            {'p': (-.002, .0240, -.0285), 'w': .0296 * w, 'tu': .0120 * w, 'td': .0100 * w, 'e': 2.5},
-            {'p': (-.0015, .0125, -.0390), 'w': .0272 * w, 'tu': .0110 * w, 'td': .0096 * w, 'e': 2.3}]
-    thumb = thumb_curl(w, .0015, -.021, .0236, -.0275)
+            {'p': (0, -.040, -.001), 'w': .0268 * w, 'tu': .0190 * w, 'td': .0175 * w, 'e': 2.1},
+            {'p': (-.0005, -.021, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0205 * w, 'e': 2.4},
+            {'p': (-.001, .004, .001), 'w': .0326 * w, 'tu': .0150 * w, 'td': .0128 * w, 'e': 2.55},
+            {'p': (-.0015, .0225, -.0030), 'w': .0322 * w, 'tu': .0140 * w, 'td': .0114 * w, 'e': 2.6},
+            {'p': (-.002, .0390, -.0125), 'w': .0312 * w, 'tu': .0130 * w, 'td': .0108 * w, 'e': 2.6},
+            {'p': (-.002, .0495, -.0265), 'w': .0298 * w, 'tu': .0120 * w, 'td': .0102 * w, 'e': 2.5},
+            {'p': (-.0015, .0485, -.0400), 'w': .0274 * w, 'tu': .0110 * w, 'td': .0096 * w, 'e': 2.3}]
+    thumb = thumb_curl(w, .004, -.0325, .0465, -.0275, .036)
     return body, (.006 * w, .0125 * w), thumb, (.006 * w, .0092 * w), []
 
 def round_cup(r):
