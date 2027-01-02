@@ -327,6 +327,7 @@ func _go(to: String) -> void:
 			_soon(-1)
 		"drop":
 			_say(bye)
+			_sitter.own_eyes(true)   # before the cut: a step later you looked at your own face from inside
 			view.climb_out()
 		"back":
 			_lay_back()
@@ -462,8 +463,6 @@ func _climb_out(dt: float) -> void:
 	for k in [["door_open", 0.56], ["door_close", 2.6]]:
 		if view.passed(k[1], _t, dt):
 			_sound(k[0])
-	if view.passed(0.0, _t, dt):
-		_sitter.own_eyes(true)
 	if view.passed(1.2, _t, dt):
 		_stand()
 		view.to_own_eyes()
@@ -651,6 +650,8 @@ func check_ride() -> String:
 		return "its tyres only marked %.1f m of snow on the way up" % _marks._s.min()
 	wide = 0.0
 	var reached := [0.0, 0.0]   # s each hand is on the door
+	if not _sitter._eyes:
+		return "back in the seat, the picture is taken from inside the keeper's own head"
 	while view.rolling():
 		step(1.0 / 60.0)
 		view._process(1.0 / 60.0)

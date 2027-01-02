@@ -155,6 +155,8 @@ func _time(n: String, on: Callable) -> void:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		ms.append((now - was) / 1000.0)
+		if ms.size() <= 14:
+			print("taxi perf: %s frame %d: %.0f ms, scripts %.0f, physics %.0f, draws %d" % [n, ms.size(), ms[-1], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 		if ms[-1] > 25.0:
 			late.append("%.1f s: %.0f" % [(now - start) / 1000000.0, ms[-1]])
 		was = now
