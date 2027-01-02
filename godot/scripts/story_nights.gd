@@ -739,14 +739,14 @@ func rows(T) -> Array:
 	var past := func(k: int) -> Callable: return func(): return stage() > k
 	if s == Dark.OUT:
 		return [
-			row.call("candles", "flame", func(): return "Light the candles %d/3" % lit(), "Who turned it off?", "There are matches by each", func():
+			row.call("candles", "it_flame", func(): return "Light the candles %d/3" % lit(), "Who turned it off?", "There are matches by each", func():
 				for c in _candles:
 					if not c[3]:
 						return c[0].position + Vector3(0, 0.35, 0)
 				return null, func(): return lit() == _candles.size()),
-			row.call("fire", "wood", "Build up the fire", "Brr! More wood!", "Wood goes in the hearth", func(): return TutorialSteps.HEARTH_AT, func(): return lit() == _candles.size() and float(n.fire) >= WARM)]
+			row.call("fire", "it_wood", "Build up the fire", "Brr! More wood!", "Wood goes in the hearth", func(): return TutorialSteps.HEARTH_AT, func(): return lit() == _candles.size() and float(n.fire) >= WARM)]
 	return [
 		row.call("lamp", "it_lantern", "Take Ada's lantern", "I saw a light!", "On the floor by the door", func(): return LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or n.has("lanternAt") or stage() > Dark.LOST),
-		row.call("find", "paw", "Follow the footprints", "Somebody's out there!", "Out of the gate, then left", func(): return (TRAIL[1] + Vector3(0, 1.0, 0)) if T.outside() and mgr.player_local().z < 11.5 else (WREN_AT + Vector3(0, 2.1, 0) if T.outside() else TutorialSteps.DOOR_AT), past.call(Dark.LOST)),
-		row.call("home", "house", "Walk Wren home", "Slowly! They're cold", "Stay close to Wren", func(): return Vector3(2.0, 2.2, 3.4), func(): return stage() > Dark.HOME or wren != null and wren.state in ["arriving", "sitting", "fed", "asleep"]),
-		row.call("supper", "bowl", "Give Wren supper", "They're starving!", "A bowl from the pot", func(): return T.guest_at(wren) if is_instance_valid(wren) else null, func(): return stage() == Dark.DONE and (not is_instance_valid(wren) or wren.state in ["fed", "asleep"]))]
+		row.call("find", "it_paw", "Follow the footprints", "Somebody's out there!", "Out of the gate, then left", func(): return (TRAIL[1] + Vector3(0, 1.0, 0)) if T.outside() and mgr.player_local().z < 11.5 else (WREN_AT + Vector3(0, 2.1, 0) if T.outside() else TutorialSteps.DOOR_AT), past.call(Dark.LOST)),
+		row.call("home", "it_house", "Walk Wren home", "Slowly! They're cold", "Stay close to Wren", func(): return Vector3(2.0, 2.2, 3.4), func(): return stage() > Dark.HOME or wren != null and wren.state in ["arriving", "sitting", "fed", "asleep"]),
+		row.call("supper", "it_soup", "Give Wren supper", "They're starving!", "A bowl from the pot", func(): return T.guest_at(wren) if is_instance_valid(wren) else null, func(): return stage() == Dark.DONE and (not is_instance_valid(wren) or wren.state in ["fed", "asleep"]))]

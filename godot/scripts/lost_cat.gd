@@ -504,9 +504,9 @@ func rows(T) -> Array:
 	var past := func(k: int) -> Callable: return func(): return stage() > k
 	return [
 		row.call("lamp", "it_lantern", "Take Ada's lantern", "", "On the floor by the door", func(): return StoryNights.LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or n.has("lanternAt") or stage() > Lost.OUT),
-		row.call("prints", "paw", "Follow the paw prints", "", "From the porch steps", func(): return _next_print(T), func(): return door or stage() > Lost.OUT),
-		row.call("coat", "paw", "Warm them in your coat", "", "In the hay", func(): return to_local(_nest().origin) + Vector3(0, 0.6, 0), past.call(Lost.OUT)),
-		row.call("home", "house", "Carry them home", "", "To the fire. Don't run", func(): return _bed().p + Vector3(0, 0.7, 0) if mgr.player_inside() else TutorialSteps.DOOR_AT, past.call(Lost.HOME))]
+		row.call("prints", "it_paw", "Follow the paw prints", "", "From the porch steps", func(): return _next_print(T), func(): return door or stage() > Lost.OUT),
+		row.call("coat", "it_kitten", "Warm them in your coat", "", "In the hay", func(): return to_local(_nest().origin) + Vector3(0, 0.6, 0), past.call(Lost.OUT)),
+		row.call("home", "it_house", "Carry them home", "", "To the fire. Don't run", func(): return _bed().p + Vector3(0, 0.7, 0) if mgr.player_inside() else TutorialSteps.DOOR_AT, past.call(Lost.HOME))]
 
 
 ## The marker: where the prints begin, and after that nothing, for reading them is the point, unless you have been at it a long time.
