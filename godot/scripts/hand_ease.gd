@@ -1,6 +1,6 @@
 class_name HandEase
 extends Node
-## A first-person arm that changes hands without a jump: from where it was drawn last it eases into however it is held now, whoever poses it (or nobody:
+## A first-person arm, or the thing it brought, that changes hands without a jump: from where it was drawn last it eases into however it is held now, whoever poses it (or nobody:
 ## most stay as they were built). A child of the arm, last in the frame. `Hands.hand_over` and `hand_off` put it there.
 
 const SECS := 0.3
@@ -52,7 +52,8 @@ func _process(dt: float) -> void:
 			arm.queue_free()
 		return
 	arm.global_transform = from.interpolate_with(arm.get_parent_node_3d().global_transform * _rest, k)
-	hands.sleeve(arm)
+	if arm.has_node(^"Joints"):
+		hands.sleeve(arm)
 	_put = arm.transform
 	if k >= 1.0:
 		arm.transform = _rest

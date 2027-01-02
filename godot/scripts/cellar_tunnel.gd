@@ -797,13 +797,13 @@ func _breathe(p: Node3D, q: Vector3) -> void:
 
 ## Your mittens on the bar, from above, thumbs toward each other.
 func _hold(cam: Camera3D) -> void:
-	var xf := _pump.global_transform
+	var xf := _pump.get_global_transform_interpolated()   # as it is drawn: at speed a physics step is 9 cm
 	var bar := xf * Vector3(0, BAR.y - LEVER, BAR.z * way)
-	var across := cart.global_basis.x * way
-	var flat := Basis(Vector3.UP, _yaw())
 	var now := cart.get_global_transform_interpolated()
+	var leant := now.basis * Basis(Vector3.UP, 0.0 if way > 0.0 else PI)   # you lean with the cart (`_seat`), and so do your shoulders: hung straight down, they fell behind on the climb
 	var eye := now * (SEAT * Vector3(1, 1, way)) + now.basis.y.normalized() * EYE
+	var across := now.basis.x * way
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		_arms[i].visible = true
-		FpArm.hold(_arms[i], bar + across * 0.17 * side, across * -side, eye + flat * Vector3(0.23 * side, -0.34, 0.10), ARM_K)
+		FpArm.hold(_arms[i], bar + across * 0.17 * side, across * -side, eye + leant * Vector3(0.23 * side, -0.34, 0.0), ARM_K)

@@ -15,6 +15,7 @@ const LOOK := 2.15     ## ... looked at, ...
 const END := 2.75      ## ... and away
 const SHOW := Vector3(0.10, -0.13, -0.44)
 const SHOW_BACK := Vector3(0.8, 0.0, -0.45)   ## the way the back of the hand faces there: the palm in toward you
+const GLINT := Vector3(-0.13, -0.17, -0.50)   ## a little warm light, where the coins in the palm mirror it to your eyes
 const CUP := Vector3(0.0, -0.027, -0.012)      ## the first coins in the palm, in the hand's own space
 
 var hands: Hands
@@ -24,6 +25,7 @@ var _arm: Node3D
 var _coins: Array[Node3D] = []
 var _home: Array[Transform3D] = []
 var _said := 0
+var _glint: OmniLight3D
 
 
 ## `k` coins as they lie when somebody has emptied a pocket: no two in the same spot, the last few on top of the others.
@@ -57,6 +59,12 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": "cradle"}, false)
 	add_child(_arm)
+	_glint = OmniLight3D.new()
+	_glint.position = GLINT
+	_glint.light_color = Color(1.0, 0.82, 0.5)
+	_glint.omni_range = 0.6
+	_glint.light_specular = 3.0
+	add_child(_glint)
 	_process(0.0)
 
 
@@ -78,6 +86,7 @@ func _process(dt: float) -> void:
 	var at := HandMove.REST.lerp(far, smoothstep(0.0, REACH, _t)) + up * 0.05 * sin(PI * clampf(_t / REACH, 0.0, 1.0))
 	at = at.lerp(near, smoothstep(REACH, DRAW, _t)).lerp(SHOW, smoothstep(DRAW, LIFT, _t))
 	at = at.lerp(HandMove.REST + Vector3(0, -0.12, 0), smoothstep(LOOK, END, _t))
+	_glint.light_energy = 0.09 * smoothstep(DRAW, LIFT, _t) * (1.0 - smoothstep(LOOK, END, _t))
 	var fore := (Hands.SHOULDER - at).normalized()   # dead straight to the shoulder, all the way
 	var back := up.slerp(SHOW_BACK.normalized(), smoothstep(DRAW, LIFT, _t))
 	back = (back - fore * back.dot(fore)).normalized()

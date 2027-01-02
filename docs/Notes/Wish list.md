@@ -6,17 +6,6 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Playtest of January 1 (Christian, 2027-01-01)
 Christian played `play/jan1` (the merged test build). Split over twelve chats in four tracks; each chat owns one heading below and deletes its own items in its pull request. Rules: `D:\CabinKeeper\chat-rules-2027-01-02.md`. Ideas that are not to be built yet: [[Day and night ideas]].
 
-### A1 hands
-- [ ] Arms still look long, stretched or "off" getting into and out of your car and into bed, and waking up. Find out whether those animations use the updated arms at all, and fix the cause for good
-- [ ] Picking up the first log: the arm jerks into place if you look around. An arm must never jerk or snap into place, whatever you pick up and wherever you look
-- [ ] Holding firewood makes the main fingers look very long: the hand was stretched when only the firewood was meant to grow. Normal mitten, big firewood
-- [ ] Petting Biscuit while looking up and walking forward shows the arm cut off
-- [ ] You wake up holding what you went to sleep with: wake with empty hands
-- [ ] Broom: no pick-up or put-back animation, it is simply in your hand, like the shovel
-- [ ] A marker for where to put back the broom, and the same for the shovel
-- [ ] The paper bag is picked up underhand, then flips to overhand: always overhand
-- [ ] Coins: shinier, with real detail when they are in your hand
-
 ### A2 cutting and soup
 - [ ] The knife rests through the counter
 - [ ] Entering cutting: zoom in first, then pick up the knife (today a cut-off arm is seen grabbing it)

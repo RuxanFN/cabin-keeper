@@ -6,7 +6,6 @@ extends Node
 ## Hotbar: axe, shovel, rod and lantern, from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one and
 ## `n.handsFree` an empty-handed slot (1.0 invItems / syncSel / selectSlot). Wheel or Q cycles, X puts it away, 1-9 pick.
 
-const SLEEVE_R := 0.076   ## m from the middle of an arm to the outside of its sleeve at the shoulder, unscaled
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const HOLDS := {"log": LogToss.CUP, "pinch": MatchStrike.PINCH, "clamp": MatchStrike.CLAMP}   ## what such a hand holds, in the arm's own space (a fist: its `cup`)
@@ -83,7 +82,9 @@ var _looked: Node = null
 var _env: Environment
 var _carry_light: OmniLight3D   ## 1.0 carryLight: the held lantern lights the world round the keeper, not the mittens
 var _hemi_mat: ShaderMaterial    ## 1.0 vmHemi, as the hands' sky ambient
+var brought = null       ## how a HandMove drew the thing it hands over last (Transform3D, hands' view)
 var _last_inv: Array = []
+var _counted := false    ## what you have was looked through once: nothing of it is new
 var _last_keeper := ""
 var _swap := 1.0
 var _next_swap_sound := 0
@@ -262,7 +263,8 @@ const CLAY := {
 	"grass": ["Prop_grassA", "Prop_grassB"],
 	"bags": ["Carry_basket", "Carry_bear", "Carry_bucket", "Carry_canvas", "Carry_case", "Carry_doctorbag", "Carry_duffel", "Carry_knit", "Carry_mailbag", "Carry_poles", "Carry_satchel", "Carry_suitcase", "Carry_toolbox", "Carry_tube"],
 	"keeps": ["Keep_bird", "Keep_globe", "Keep_mouse", "Find_watch", "Find_boot", "Find_bottle", "Deco_sword"],
-	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Grocery_coin", "Wake_match", "Wake_matchbox", "Wake_leaf"],
+	"groceries": ["Grocery_basket", "Grocery_flour", "Grocery_oats", "Grocery_carrots", "Grocery_crate", "Grocery_bag", "Grocery_coins", "Wake_match", "Wake_matchbox", "Wake_leaf"],
+	"coin": ["Grocery_coin"],
 	"keys": ["Wake_keys", "Wake_keyhook"],
 	"gifts": ["Gift_coin", "Gift_button", "Gift_bell", "Gift_marble", "Gift_feather", "Gift_scale", "Gift_flower", "Gift_thyme", "Gift_mitten", "Gift_sock", "Gift_dish"],
 	"birds": ["Prop_bird", "Prop_pigeon", "Prop_crow"],
@@ -375,7 +377,10 @@ func inv_items() -> Array:
 func _sync_sel() -> void:
 	var n: Dictionary = GameState.n
 	var a := inv_items()
-	var added := a.filter(func(k): return k not in _last_inv and (k != "guitar" or not _last_inv.is_empty()))   # a loaded game doesn't start with the guitar out
+	if not _counted:   # a loaded game starts with what the save held, not with the last thing it carries
+		_counted = true
+		_last_inv = a
+	var added := a.filter(func(k): return k not in _last_inv)
 	if added.size() > 0:
 		n["sel"] = added[-1]
 		n["handsFree"] = false
@@ -415,7 +420,15 @@ func hand_at() -> Transform3D:
 	return _hand.global_transform.translated(Vector3.UP * _stowed * 0.5)
 
 
-## What a HandMove has brought over is held from this very frame on, just where it is: `was` is how that hand was drawn, and it eases into its grip. A second hand comes up to it.
+## Nothing in your hands: you wake up with them empty (Christian, 2027-01-02). What is carried stays yours, on its slot.
+func let_rest() -> void:
+	GameState.n["sel"] = null
+	GameState.n["handsFree"] = true
+	_last_inv = inv_items()
+
+
+## What a HandMove has brought over is held from this very frame on, just where it is: `was` is how that hand was drawn, `brought` the thing in it, and
+## both ease into how they are held. A second hand comes up to it.
 func hand_over(key: String, was: Transform3D, left := false) -> void:
 	select_slot(key)
 	held_key = "~"
@@ -426,6 +439,10 @@ func hand_over(key: String, was: Transform3D, left := false) -> void:
 	_pose_held()
 	for arm in _held_arms():
 		HandEase.into(self, arm, was if (arm.name == &"armL") == left else arm.global_transform.translated(HandEase.LOW))
+	var thing := held.get_child(0) as Node3D if held else null
+	if brought != null and thing and not thing.name.begins_with("arm") and not carried.get(key, {}).has("pose"):
+		HandEase.into(self, thing, brought)
+	brought = null
 
 
 ## What you hold goes on in a HandMove: gives how the arm that takes it was drawn, for that one's `was`, and the other arm sinks away.
@@ -452,22 +469,12 @@ func _pose_held() -> void:
 		carried[held_key].pose.call()
 
 
-## The sleeve of an arm just placed goes on until its end is out of the picture: up or across, it is seen to stop in the air. `arm` stands in the hands' view.
+## An arm just placed, held straight.
 func sleeve(arm: Node3D) -> void:
 	var j := arm.get_node_or_null(^"Joints") as FpArm
 	if j == null:
 		j = FpArm.make(arm)
-	var x := arm.global_transform
-	var k := x.basis.z.length()
-	var d := x.basis.z / k
-	var tall := tan(deg_to_rad(_cam.fov) * 0.5)
-	var wide := tall * _cam.get_viewport().get_visible_rect().size.aspect()
-	var far := INF
-	for n: Vector3 in [Vector3(1, 0, wide), Vector3(-1, 0, wide), Vector3(0, 1, tall), Vector3(0, -1, tall), Vector3(0, 0, 1)]:
-		n = n.normalized()
-		if n.dot(d) > 0.05:
-			far = minf(far, (SLEEVE_R * k - n.dot(x.origin)) / n.dot(d))
-	j.stretch(clampf(far / k, FpArm.END, FpArm.LONG))
+	j.straight()
 
 
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
@@ -1384,7 +1391,7 @@ func _rod_arm() -> void:
 	var turn := (-tip).cross(z) - _look.x * 0.1   # rod and arm in one line: the hand still tips down, never sideways
 	var b := _grip_frame(tip, z.rotated(turn.normalized(), clampf(ROD_SQUARE - z.angle_to(-tip), 0.0, ROD_WRIST)), 1.0) * Basis.from_scale(Vector3.ONE * ARM_SCALE)
 	arm.global_transform = Transform3D(b, at - b * (arm.get_meta("cup") as Vector3))
-	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)
 
 
 ## How far the rod leans from the way its fist closes, rad (the checks).
@@ -1457,7 +1464,7 @@ func _straighten() -> void:
 			var j := arm.get_node_or_null(^"Joints") as FpArm
 			if j == null:
 				j = FpArm.make(arm)
-			j.reach(arm.global_transform * Vector3(0, 0, FpArm.WRIST) * 0.5 + sh * 0.5, sh, true)
+			j.reach(arm.global_transform * Vector3(0, 0, FpArm.WRIST) * 0.5 + sh * 0.5, sh)
 			continue
 		point(arm, sh)
 		sleeve(arm)

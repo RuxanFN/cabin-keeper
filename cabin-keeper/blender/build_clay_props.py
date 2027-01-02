@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, coin, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,8 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
+METAL = {'coin': (.35, .26)}   # a set that shines: how much of a metal it is, how rough. More metal is black in the hand: nothing there to mirror
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -840,9 +841,24 @@ def paper_bag(p):   # brown paper, open, its rim pinked; two string handles that
 def coins(p):   # what you owe Walt, in a little heap
     c = p.part('Coins', 420)
     for x, y, z, r, k in ((0, 0, 0, .017, 0xD9A53C), (.026, .010, 0, .015, 0xC98A34), (-.022, .014, 0, .015, 0xE2B450), (.004, -.026, 0, .016, 0xC98A34), (.002, .002, .0056, .016, 0xE2B450), (.004, 0, .0112, .015, 0xD9A53C)): c.cyl((x, y, z), r, .0052, k, .0014, .0006); c.cyl((x, y, z + .0040), r * .62, .0020, 0xF0CC70, .0006, .0004)
-@prop('groceries', 'Grocery_coin', .0010)
-def coin(p):   # one of them, as it lands on the counter (ring_up.gd)
-    c = p.part('Coin', 220); c.cyl((0, 0, 0), .0165, .0052, 0xD9A53C, .0014, .0006); c.cyl((0, 0, .0040), .0102, .0020, 0xF0CC70, .0006, .0004)
+@prop('coin', 'Grocery_coin', .00022)
+def coin(p):   # one of them: struck gold with a milled edge, a raised rim and a ring of beads; the cabin in the snow on one side, a snowflake on the other
+    c = p.part('Coin', 420); R, M = .0165, .0026; on = lambda d: 1 - ss(d, -.00022, .00022)
+    def cabin(x, y):
+        y = y + .0012; u = np.abs(x); wall = np.maximum(u - .0052, np.abs(y + .0016) - .0026); roof = np.maximum(-(y - .0008), (y - .0066) * .74 + u * .67)
+        gaps = np.minimum(np.maximum(np.abs(x - .0016) - .0011, np.abs(y + .0022) - .0020), np.maximum(np.abs(x + .0024) - .0011, np.abs(y + .0012) - .0011))
+        stack = np.maximum(np.abs(x - .0030) - .0008, np.abs(y - .0052) - .0022); snow = np.abs(y + .0054 - .0004 * np.sin(x * 900)) - .0006 + .5 * np.maximum(u - .0095, 0)
+        pine = np.min([np.maximum(-(y - q), (y - q - .0034) * .55 + np.abs(u - .0086) * .84) for q in (-.0042, -.0020, .0002)], 0)
+        return np.maximum(np.maximum(on(np.minimum(wall, stack)) * .8, on(roof)) * (1 - .9 * on(gaps)), np.maximum(on(snow) * .7, on(pine) * .85))
+    def flake(x, y):
+        r = np.hypot(x, y); a = np.abs((np.arctan2(y, x) / tau * 6) % 1 - .5) * tau / 6; u, v = r * np.cos(a), r * np.sin(a)
+        arm = np.maximum(v - .00062, u - .0108); twigs = np.min([np.maximum(np.abs((v - (u - q) * 1.5) * .55) - .00050, np.maximum(u - q - w, q - u)) for q, w in ((.0036, .0016), (.0064, .0020))], 0)
+        return on(np.minimum(np.minimum(arm, twigs), r - .0016))
+    def high(x, y, z):   # 0 the sunk field .. 1 the rim's top
+        r = np.hypot(x, y); bead = np.hypot(r - .0128, ((np.arctan2(y, x) / tau * 40) % 1 - .5) * tau / 40 * .0128); top = np.where(z > M, cabin(x, y), flake(x, y))
+        return np.maximum(ss(r, .0138, .0143), np.maximum(.75 * (1 - ss(bead, .0002, .00078)), .85 * top * (r < .0120)))
+    def d(x, y, z): r = np.hypot(x, y); return smax(r - R + .00026 * (1 - np.abs(np.sin(np.arctan2(y, x) * 45))), np.abs(z - M) - .0015 - .0011 * high(x, y, z), .0007)
+    c.P(d, lambda x, y, z: mix(mix(paint(len(x), 0xC9892E), 0xF2BC48, ss(high(x, y, z), .05, .6)), 0xFFE79C, .9 * ss(high(x, y, z), .6, 1)), (-R, R, -R, R, 0, 2 * M), .0001)
 @prop('groceries', 'Wake_match', .0008)
 def match(p):   # a long fireside match, standing on its end
     c = p.part('Match', 500); c.box((0, 0, 0), (.0056, .0056, .118), lumpy(0xE8CE9C, 0xC9A468, .5, 160), .0012); c.ball((0, 0, .121), (.0062, .0062, .0092), 0xB5342A, .002)
@@ -1875,6 +1891,7 @@ def make(kind):
 def build(kind):
     t0, props = make(kind); clays = [c for p in props for c in p.parts.values()]; his = [sculpt(c) for c in clays]; print('  sculpted %d parts, %.0f s' % (len(his), time.time() - t0), flush=True)
     low = [o['low'] for o in his]; los = bake(his, [c.tris for c in clays], RES[kind], kind.capitalize(), .006); base = next(iter(los.values())).data.materials[0]; tris = 0
+    if kind in METAL: b = next(q for q in base.node_tree.nodes if q.type == 'BSDF_PRINCIPLED'); b.inputs['Metallic'].default_value, b.inputs['Roughness'].default_value = METAL[kind]
     for c, l in zip(clays, low): los[c.name].data.transform(Matrix.Translation((0, 0, l)))
     keep = []; extra = {}
     for p in props:

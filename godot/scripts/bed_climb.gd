@@ -13,6 +13,7 @@ const SIT := 2.95                                ## s: you are sitting on it
 const COVERED := 5.55                            ## s: the covers are over you
 const END := 7.7                                 ## s: your eyes are shut
 const CORNER := Vector2(-0.78, -0.46)             ## the quilt's near top corner, laid out flat, where the right hand takes it
+const SIDE := Vector2(-0.78, -0.2)               ## and its near edge, turned back beside your knee, where it takes it to draw it up
 const FLAT := 0.96                               ## `crease` with nothing folded back
 const DOWN := 0.25                               ## and turned down
 const WAY := Vector2(-0.5587, -0.8294)           ## these as in shaders/quilt.gdshaderinc
@@ -27,12 +28,12 @@ const R := 0.046
 const EDGE := -0.69
 const ROUND := 0.047
 
-const AT := [[0.5, Vector3(-1.14, 1.58, -0.16)], [0.95, Vector3(-0.99, 1.17, -0.19)], [1.3, Vector3(-0.95, 1.16, -0.17)], [1.6, Vector3(-0.82, 1.13, -0.08)], [1.74, Vector3(-0.83, 1.17, -0.08)], [2.0, Vector3(-0.99, 1.48, -0.08)],
+const AT := [[0.5, Vector3(-1.14, 1.5, -0.1)], [0.95, Vector3(-0.99, 0.97, -0.22)], [1.2, Vector3(-0.97, 0.97, -0.18)], [1.48, Vector3(-0.88, 1.08, -0.06)], [1.74, Vector3(-0.9, 1.2, -0.06)], [2.0, Vector3(-0.99, 1.48, -0.08)],
 	[2.35, Vector3(-1.04, 1.5, -0.12)], [2.7, Vector3(-0.84, 1.42, -0.15)], [2.97, Vector3(-0.62, 1.31, -0.16)], [3.15, Vector3(-0.6, 1.345, -0.16)], [3.5, Vector3(-0.6, 1.345, -0.17)],
 	[4.0, Vector3(-0.47, 1.3, -0.33)], [4.4, Vector3(-0.39, 1.23, -0.16)], [4.75, Vector3(-0.39, 1.18, -0.1)], [5.45, Vector3(-0.38, 1.24, -0.7)], [6.1, Vector3(-0.38, 1.16, -0.84)], [7.0, Vector3(-0.38, 1.13, -0.86)]]
-const LOOK := [[0.5, Vector3(-44, -92, 0)], [0.95, Vector3(-51, -70, 0)], [1.45, Vector3(-48, -92, 0)], [1.85, Vector3(-36, -118, 0)],
+const LOOK := [[0.5, Vector3(-36, -84, 0)], [0.95, Vector3(-23, -44, 0)], [1.45, Vector3(-25, -72, 0)], [1.85, Vector3(-27, -118, 0)],
 	[2.35, Vector3(-16, -196, -2)], [2.75, Vector3(-9, -252, -1)], [2.97, Vector3(-13, -264, 0)], [3.2, Vector3(-7, -266, 0)], [3.5, Vector3(-6, -262, 0)],
-	[4.0, Vector3(-4, -212, 3)], [4.3, Vector3(-9, -190, 1)], [4.62, Vector3(-31, -183, 0)], [4.75, Vector3(-32, -183, 0)], [5.45, Vector3(-30, -181, 0)], [6.1, Vector3(-19, -183, 0)], [7.0, Vector3(-13, -186, -2)], [7.7, Vector3(-15, -186, -3)]]
+	[4.0, Vector3(-4, -212, 3)], [4.3, Vector3(-9, -190, 1)], [4.62, Vector3(-19, -183, 0)], [4.75, Vector3(-20, -183, 0)], [5.45, Vector3(-27, -181, 0)], [6.1, Vector3(-19, -183, 0)], [7.0, Vector3(-13, -186, -2)], [7.7, Vector3(-15, -186, -3)]]
 const CREASE := [[0.98, FLAT], [1.72, DOWN], [4.72, DOWN], [5.5, FLAT]]
 const LIDS := [[5.95, 0.0], [6.2, 0.62], [6.42, 0.12], [6.7, 0.1], [7.45, 1.0]]
 
@@ -454,11 +455,12 @@ func _hands(s: float, cam: Camera3D) -> void:
 	if _arms.size() < 2:
 		return
 	var eye := bed.global_transform.affine_inverse() * cam.global_transform
-	var corner := lie(CORNER)
 	var hem := smoothstep(5.55, 5.85, s)
-	var r := smoothstep(0.62, 0.96, s) * (1.0 - smoothstep(1.62, 1.92, s)) + smoothstep(4.3, 4.7, s)
+	var up := smoothstep(4.9, 5.5, s)   # along the cloth to the hem in front of you
+	var held := lie(CORNER) if s < 3.0 else lie(SIDE.lerp(Vector2(-0.48, -0.475), up), 0.02 * up)
+	var r := smoothstep(0.62, 0.96, s) * (1.0 - smoothstep(1.46, 1.72, s)) + smoothstep(4.3, 4.7, s)
 	_hand(0, eye, lie(Vector2(-0.28, -0.475), 0.02), Vector3.LEFT, hem)
-	_hand(1, eye, corner.lerp(lie(Vector2(-0.48, -0.475), 0.02), hem), Vector3.FORWARD if s < 3.0 else Vector3.RIGHT, r)
+	_hand(1, eye, held, Vector3.FORWARD if s < 3.0 else Vector3.RIGHT, r)
 
 
 func _hand(i: int, eye: Transform3D, at: Vector3, thumb: Vector3, k: float) -> void:

@@ -1,7 +1,7 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
 ## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck,
-## bed,car,toss,bench] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## bed,car,toss,bench,about,patwalk,morning] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -324,6 +324,88 @@ func _log_film() -> void:
 	Wake.inst.take_log()
 	await idle()
 	_rec = ""
+
+
+## The log, its throw, the broom and the change taken while you look all about you, as you would with a mouse in your hand.
+func _about_film() -> void:
+	_job("fire")
+	await stand(Vector3(0.75, 0.0, -0.75), Vector3(0.9, 0.35, -2.2), 0.5)
+	await _about("log", Wake.inst.take_log)
+	await stand(Vector3(0.45, 0.0, -0.3), Vector3(0.0, 0.6, -2.6), 0.5)
+	await _about("throw", Wake.inst.use_hearth)
+	_job("swept")
+	await wait(3.0)
+	await stand(Vector3(2.0, 0.0, 1.9), Vector3(2.95, 0.7, 2.9), 0.5)
+	await _about("broom", Wake.inst.take_broom)
+	await _about("back", Wake.inst.put_back)
+	_job("envelope")
+	await wait(2.0)
+	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+	await _about("money", Wake.inst.take_money)
+
+
+func _about(what: String, go: Callable) -> void:
+	var at := Vector2(player.rotation.y, player.cam.rotation.x)
+	_n = 0
+	_rec = "about_%s_" % what
+	go.call()
+	var t := 0.0
+	var still := 0.0
+	while still < 0.5:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		still = 0.0 if Wake.inst.busy or HandMove.running > 0 else still + get_process_delta_time()
+		player.rotation.y = at.x + 0.9 * sin(t * 4.0)
+		player.cam.rotation.x = at.y + 0.5 * sin(t * 5.3)
+	_rec = ""
+
+
+## Biscuit patted while you walk on past her, looking up, ahead and down.
+func _patwalk_film() -> void:
+	_job("swept")
+	await wait(3.0)
+	var c := get_tree().get_first_node_in_group("cat") as Cat
+	for v in [["up", 0.9], ["ahead", 0.0], ["down", -1.1]]:
+		c.set_process(false)
+		c.path = []
+		c.position = Vector3(0.6, 0.0, 0.4)
+		c.pose = "sit"
+		c.timer = 90.0
+		c.set_process(true)
+		await stand(Vector3(0.75, 0.05, 1.35), Vector3(0.6, 0.35, 0.4), 0.5)
+		var pitch: float = player.cam.rotation.x
+		_n = 0
+		_rec = "pw_%s_" % v[0]
+		c.pet()
+		var t := 0.0
+		while t < 2.2:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			player.cam.rotation.x = lerpf(pitch, v[1], smoothstep(0.2, 0.7, t))
+			player.global_position = inn.to_global(Vector3(0.75, 0.05, 1.35).lerp(Vector3(0.75, 0.05, -0.9), smoothstep(0.3, 2.0, t)))
+		_rec = ""
+
+
+## To bed with each of these in hand, and the morning after: what you hold as you wake.
+func _morning_film() -> void:
+	var a := await _night(2)
+	GameState.g.hasAxe = true
+	GameState.n.sel = "axe"
+	GameState.n.handsFree = false
+	await stand(Vector3(1.9, 0.05, 0.9), Vector3(3.3, 0.6, 0.3), 1.0)
+	_every = 0.24
+	_rec = "morning_"
+	a[0].end_night(true)
+	while not GameState.n.get("morningDone", false):
+		await get_tree().process_frame
+	await wait(1.0)
+	_rec = ""
+	a[0].next_night()
+	await wait(0.5)
+	_rec = "next_"
+	await wait(2.0)
+	_rec = ""
+	print("MORNING held '%s' of %s" % [player.hands.held_key_now(), player.hands.inv_items()])
 
 
 func _match_film() -> void:
@@ -840,7 +922,7 @@ func _lengths(arms: Callable, clock: Callable, over: Callable) -> void:
 	while not over.call():
 		if absf(clock.call() - said) > 0.1:
 			said = clock.call()
-			print("ARMS %s %.2f: %s" % [_rec, said, arms.call().filter(func(a): return a and a.is_visible_in_tree() and a.has_node(^"Joints")).map(func(a): return "%s %.2f" % [a.name, FpArm.long(a)])])
+			print("ARMS %s %.2f: %s" % [_rec, said, arms.call().filter(func(a): return a and a.is_visible_in_tree() and a.has_node(^"Joints")).map(func(a): return "%s long %.2f, seen %.2f, drawn out %.2f" % [a.name, FpArm.long(a), FpArm.seen(a), (a.get_node(^"Joints") as FpArm).get_bone_pose_scale(4).z])])
 		await get_tree().process_frame
 
 
