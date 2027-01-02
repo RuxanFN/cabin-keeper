@@ -31,7 +31,7 @@ const MAIL := [   ## [from, lines, coins tucked in]
 	["The Tollers", ["We sent a postcard of the falls. The little one drew the cat on the back.", "Say hello to the cat for us."], 0],
 ]
 
-var lamps: Array[Dictionary] = []      ## {light, mats, flame}
+var lamps: Array[Dictionary] = []      ## {light, mats, lantern (not the sign's)}
 var markers := 0
 var sign_open: Node3D
 var sign_closed: Node3D
@@ -137,8 +137,10 @@ func _lanterns() -> void:
 		if n == null:
 			continue
 		_post(n.global_position, 0.1, 2.0)
+		Hands.glow_lantern(n, 0.0)   # until _process lights it; its layers are set before a light finds it
 		var light := OmniLight3D.new()
 		light.light_color = LAMP_COL
+		Hands.lamp_light(light)
 		light.light_energy = 1.6
 		light.omni_range = 8.0
 		light.omni_attenuation = 1.4
@@ -146,7 +148,7 @@ func _lanterns() -> void:
 		var at := n.find_child("LightAt", true, false) as Node3D
 		(at if at else n).add_child(light)
 		_hang(n, Vector3(-0.56, 1.88, 0), ["Lamp", "LightAt"], {"length": 0.26, "damp": 0.5, "air": 0.22, "free": 0.3})
-		lamps.append({"light": light, "mats": _glow_mats(n, "LampGlass") + _glow_mats(n, "LuminFlame")})
+		lamps.append({"light": light, "mats": [], "lantern": n})
 
 
 func _markers() -> void:
@@ -423,6 +425,8 @@ func _process(dt: float) -> void:
 			l.light.visible = on == 1
 			for m in l.mats:
 				m.emission_energy_multiplier = 2.2 if on == 1 else 0.0
+			if l.has("lantern"):
+				Hands.glow_lantern(l.lantern, 1.5 * on)
 	if sign_open and sign_closed:
 		var open := bool(GameState.n.get("open", false))
 		sign_open.visible = open

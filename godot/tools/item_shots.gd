@@ -1,5 +1,5 @@
 extends Node
-## Dev helper: `godot --path godot -- --inn --item-shots <existing dir>` saves close-ups, without the HUD, of Kevin's Tripo props
+## Dev helper: `godot --path godot -- --inn --item-shots <existing dir> [lanterns] [--hour 12] [--fog]` (lanterns: only those, close up) saves close-ups, without the HUD, of Kevin's Tripo props
 ## (tripo_items.glb), Ada's fishing rod and a bowl of soup: held indoors and out, and in their places round the inn. Added by mountain_inn.gd.
 
 var dir := ""
@@ -26,8 +26,14 @@ func _ready() -> void:
 		if d.get_script() == InnDress:
 			d.call("refresh")
 	GameState.n["fire"] = 95.0
+	var args := OS.get_cmdline_user_args()
+	var lanterns := "lanterns" in args
+	if "--hour" in args:
+		NightClock.hold = float(args[args.find("--hour") + 1])
+	if "--fog" in args:
+		GameState.n["event"] = "fog"
 	for where in [["out", Vector3(1.2, 0.1, 5.2), PI], ["in", Vector3(0.6, 0.1, 1.0), 0.0]]:
-		for t in HELD:
+		for t in (["lantern"] if lanterns else HELD):
 			player.global_position = inn.to_global(where[1])
 			player.rotation.y = where[2]
 			GameState.g["hasAxe"] = t == "axe"
@@ -40,6 +46,9 @@ func _ready() -> void:
 			GameState.n["handsFree"] = false
 			await get_tree().create_timer(0.8).timeout
 			await _snap("held_%s_%s" % [where[0], t])
+	if lanterns:
+		await _lanterns(player)
+		return
 	for p: Pond in get_tree().root.find_children("*", "", true, false).filter(func(d): return d is Pond and not d is LakePond):   # a cast off the dock, the line in the water
 		player.global_position = p.to_global(Vector3(Pond.DOCK_X, 0.3, Pond.DOCK1 + 0.4))
 		player.rotation.y = p.global_rotation.y
@@ -95,6 +104,41 @@ func _ready() -> void:
 		cam.look_at(inn.to_global(p[1]))
 		await get_tree().create_timer(0.5).timeout
 		await _snap(p[0])
+	get_tree().quit()
+
+
+## Each lantern that hangs, stands or is lit round the cabin: near, nearer, and its flame a moment later.
+func _lanterns(player: Node3D) -> void:
+	GameState.n["lantern"] = false
+	GameState.n["handsFree"] = true
+	player.hands.set_shown(false)
+	var cam := Camera3D.new()
+	cam.fov = 45
+	cam.near = 0.03
+	add_child(cam)
+	cam.make_current()
+	var seen := {}
+	for it in get_tree().root.find_children("LanternBody", "MeshInstance3D", true, false) + get_tree().root.find_children("LampBody", "MeshInstance3D", true, false):
+		if not is_instance_valid(it):   # the held one went with its slot
+			continue
+		var n := it as Node3D
+		var at: Vector3 = n.global_position + Vector3.UP * 0.10 if n.name == "LanternBody" else n.get_parent().find_child("LightAt", true, false).global_position
+		if n.get_viewport() != get_viewport() or not n.is_visible_in_tree() or at.distance_to(player.global_position) > 60.0 or seen.size() > 11:
+			continue
+		var id := "%s_%d" % [n.name, seen.size()]
+		seen[id] = at
+		for d in [["a", Vector3(0.50, 0.18, 0.65)], ["b", Vector3(0.10, 0.06, 0.30)], ["c", Vector3(0.10, 0.06, 0.30)]]:
+			cam.global_position = at + d[1] * (2.0 if n.name == "LampBody" else 1.0)
+			cam.look_at(at)
+			await get_tree().create_timer(0.35).timeout
+			await _snap("%s_%s" % [id, d[0]])
+		if seen.size() == 1 or n.name == "LampBody" and not "LampBody_film" in seen:   # the flame as it moves, ten pictures
+			if n.name == "LampBody":
+				seen["LampBody_film"] = at
+			for i in 10:
+				await get_tree().create_timer(0.1).timeout
+				await _snap("film_%s_%d" % [n.name, i])
+	print("LANTERNS ", seen)
 	get_tree().quit()
 
 

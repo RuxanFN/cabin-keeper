@@ -402,15 +402,8 @@ func _lantern(foot: Vector3, turn: float) -> void:
 	add_child(o)
 	var light := _light(Driveway.LAMP_COL, 1.6, 9.0)
 	(o.find_child("LightAt", true, false) as Node3D).add_child(light)
-	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
-		for f in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(f) as StandardMaterial3D
-			if m and m.resource_name in ["LampGlass", "LuminFlame"]:
-				m = m.duplicate()
-				m.emission_enabled = true
-				m.emission = Color(1.0, 0.78, 0.5)
-				m.emission_energy_multiplier = 2.2
-				mi.set_surface_override_material(f, m)
+	Hands.lamp_light(light)
+	Hands.glow_lantern(o, 1.5)
 
 
 ## By the main road: E takes you up, the walk is long.
