@@ -25,6 +25,9 @@ func _ready() -> void:
 	lamp.position = Vector3(0.35, -0.5, -0.5)
 	lamp.shadow_enabled = true
 	cam.add_child(lamp)
+	var tr := SnowTrails.inst
+	while not (tr._gather.is_empty() and tr._jobs.is_empty() and tr._task == -1):   # till it is known where the snow lies
+		await get_tree().process_frame
 	var t := AnimalTracks.inst()
 	t.lay(LostCat.inst.steps())
 	for v in get_parent().get_children():
