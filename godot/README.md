@@ -1611,7 +1611,7 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **`tip_jar.gd` (`TipJar`, a child of the inn, on the free end of the counter by the sink):** from the second night a guest you fed tosses change into it (`change(g)`, 3 to 7 coins, on top of the morning's tips). Full, E leans you in (`CloseView`), E swings the hammer, three E sweep the coins in, and the next jar (`JARS`) is set down. Design: `docs/superpowers/specs/2027-01-02-tip-jar-design.md`.
 - **Saved:** `g.tipJar` {n, size, due}. `due` is what lies on the counter: quit halfway and it is paid on loading, so no coin is ever lost or paid twice.
 - **The spill** is its own small sum (`_tumble`: fall, bounce, slide, lie on a heap), not physics bodies: up to 240 coins in one `MultiMesh`. `ROOM` is the bare counter; change it if the sink or the crock moves.
-- **Models:** `blender/build_payoffs.py -- payoffs` (jars, hammer, glass, coin, and the purse and rockets). **Sounds:** `PAYOFFS` in `tools/pad_sounds/sounds.py`. Until they are recorded, `Sfx.either(new, old)` plays the nearest recording there is; once they are in, nothing has to change.
+- **Models:** `blender/build_payoffs.py -- payoffs` (jars, hammer, glass, coin, and the purse and rockets). **Sounds:** `PAYOFFS` in `tools/pad_sounds/sounds.py`. Recorded with Astra 2027-01-02; `Sfx.either(new, old)` falls back to the nearest older recording if one is missing. `coins_big` and `jackpot` play over the smash.
 - **Check:** `-- --check --only tip_jar`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> jar`.
 
 ### The golden guest (Kevin, 2027-01-02)
@@ -1619,7 +1619,7 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **The wishes:** `snowball` (`Snowballs._hit_person` asks `GoldenGuest.hit`), `hush` (seated near him, no talk, 20 s; counted in `comp_t`), `plain` (`Guest.receive` asks `tasted`: a "plain" bowl, so no stirring stars and no spices).
 - **The purse** is paid as your mitten catches it. The guest's meta `purse` says it has been paid and is in the night's save; quit before that and it is tossed again.
 - **The light round the door:** `shaders/gold_leak.gdshader` on four quads, two lights without shadows, only while they knock.
-- **To add one:** a line in `WHO` with a wish of its own, and their voice in `assets/sfx/voices/index.json`. Icons: `tools/draw_wish_icons.py`. **Sounds:** `gold_*` in `PAYOFFS` (`tools/pad_sounds/sounds.py`), nearest recordings until then.
+- **To add one:** a line in `WHO` with a wish of its own, and their voice in `assets/sfx/voices/index.json`. Icons: `tools/draw_wish_icons.py`. **Sounds:** `gold_*` in `PAYOFFS` (`tools/pad_sounds/sounds.py`).
 - **Check:** `-- --check --only golden_guest`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> gold`.
 
 ### Fireworks (Kevin, 2027-01-02)
@@ -1627,7 +1627,7 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **Saved:** `g.rockets`, every rocket whose fuse is not lit yet. Those in your hand (`n.rocketHand`) or standing in the snow still count, so none is lost by quitting.
 - **A burst** is one mesh and one draw call: `_mesh(kind)` holds each star's speed, `shaders/firework.gdshader` works out its path and tail from `age`. A new kind is a line in `KINDS`. Three lights without shadows are shared by all bursts.
 - **The guests:** whoever sits waiting walks out (`g.loo` with `show`, so everything that knows a guest is out at the porta-potty knows this too; `Potties.tick_guest` hands them to `walk`), loses no patience meanwhile, cheers, goes back in and puts 2 coins in the tip jar.
-- **Sounds:** `rocket_*`, `fuse_fizz`, `fw_*`, stand-ins until they are recorded (see the tip jar). **Check:** `-- --check --only fireworks`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> rockets` (the whole way) or `bursts` (each kind), with `fog` for a foggy night.
+- **Sounds:** `rocket_*`, `fuse_fizz`, `fw_*` in `PAYOFFS` (see the tip jar); the launch has `sled_air` and `whoosh` under it. **Check:** `-- --check --only fireworks`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> rockets` (the whole way) or `bursts` (each kind), with `fog` for a foggy night.
 
 ### The secret cellar (Kevin, 2026-12-31)
 - **`cellar.gd` (`Cellar`, a child of the inn):** the bookcase, the trapdoor, the cellar under the cabin and the cider. Design: `docs/superpowers/specs/2026-12-31-secret-cellar-design.md`.

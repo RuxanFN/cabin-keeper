@@ -358,5 +358,18 @@
  "loop_dawn": -32,
  "loop_night": -32,
  "dawn_birds": -30,
- "wake_up": -30
+ "wake_up": -30,
+ "tip_clink": -22,
+ "jar_rattle": -22,
+ "jar_smash": -13,
+ "jar_set": -25,
+ "coins_sweep": -18,
+ "gold_knock": -21,
+ "gold_enter": -22,
+ "gold_pay": -15,
+ "rocket_plant": -27,
+ "fuse_fizz": -28,
+ "rocket_up": -19,
+ "fw_boom": -13,
+ "fw_crackle": -22
 }

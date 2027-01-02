@@ -429,9 +429,8 @@ func _smash() -> void:
 	_dust.restart()
 	_hit = 1.0
 	Sfx.play(Sfx.either("jar_smash", "crash_glass"), global_position, 1.0, 1.0)
-	if not Sfx.index.has("jar_smash"):
-		Sfx.play("jackpot", global_position, 0.9)
-		Sfx.play("coins_big", global_position, 1.0, 0.9)
+	Sfx.play("coins_big", global_position, 1.0, 0.9)   # the coins over the glass, and the prize over both
+	Sfx.play("jackpot", global_position, 0.8)
 	for g in get_tree().get_nodes_in_group("guests"):   # whoever is awake in the room cheers
 		if g is Guest and g.state in ["sitting", "fed"]:
 			g.face.emote("excited", 3.0)

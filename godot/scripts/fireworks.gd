@@ -275,7 +275,7 @@ func light(R: Dictionary) -> void:
 	l.position = FUSE + Vector3(0, 0.05, 0.10)
 	R.node.add_child(l)
 	R.glow = l
-	Sfx.play(Sfx.either("fuse_fizz", "broth_fizz"), R.node.global_position, 1.0, 1.3)
+	Sfx.play(Sfx.either("fuse_fizz", "broth_fizz"), R.node.global_position, 1.0, 1.0 if Sfx.index.has("fuse_fizz") else 1.3)
 
 
 # ---------------------------------------------------------------- up
@@ -337,9 +337,10 @@ func _start(R: Dictionary) -> void:
 	l.position = Vector3(0, 0.2, 0)
 	R.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sky.append({"node": R.node, "from": from, "to": to, "t": 0.0, "trail": t, "light": l, "spin": _rng.randf() * TAU})
-	Sfx.play(Sfx.either("rocket_up", "sled_air"), from, 1.4, 1.0 if Sfx.index.has("rocket_up") else 1.5)
-	if not Sfx.index.has("rocket_up"):
-		Sfx.play("whoosh", from, 1.3, 0.7)
+	if Sfx.index.has("rocket_up"):
+		Sfx.play("rocket_up", from, 1.4)
+	Sfx.play("sled_air", from, 1.3, 1.5)   # the rush of air under its whistle
+	Sfx.play("whoosh", from, 1.3, 0.7)
 
 
 func _way(S: Dictionary, q: float) -> Vector3:

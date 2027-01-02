@@ -1163,7 +1163,7 @@ func tick(dt: float, t: float) -> void:
 
 
 ## How somebody knocks, by their nature: the sound, and when its raps land, s. The arm comes up, raps with them, and goes down again.
-const KNOCKS := {"knock_shy": [0.0, 0.42], "knock_loud": [0.0, 0.33], "knock_tune": [0.0, 0.21, 0.43, 0.63, 0.87], "gold_knock": [0.0, 0.52]}
+const KNOCKS := {"knock_shy": [0.0, 0.42], "knock_loud": [0.0, 0.33], "knock_tune": [0.0, 0.21, 0.43, 0.63, 0.87], "gold_knock": [0.0, 0.60]}
 const KNOCK_FIRST := 0.3
 var _knock := "knock_loud"
 
