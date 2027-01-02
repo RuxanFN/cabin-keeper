@@ -16,9 +16,9 @@ const BALLOONS := [[], [], [Vector3(330, -22, -210), Vector3(270, 7, -120), Vect
 	[Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)]]
 ## The birds, their ways measured from where the coach is as WINDOW begins: [model, how many, size, m/s, s into the view they start, m they keep apart, the way].
 const FLIGHTS := [
-	["Prop_crow", 6, 3.0, 10.0, -4.5, 2.6, [Vector3(62, 18, -104), Vector3(44, 14, -92), Vector3(28, 10.5, -82), Vector3(17, 8.6, -73), Vector3(12.5, 7.8, -64), Vector3(16, 8, -56), Vector3(23, 8.6, -56), Vector3(26, 9, -64), Vector3(21, 8.4, -71), Vector3(14.5, 7.6, -66), Vector3(14, 7.4, -56), Vector3(22, 7.2, -49), Vector3(38, 6, -47), Vector3(66, 3, -50), Vector3(100, -2, -58)]],   # in from the hills, once round over the trees, and off over the valley
-	["Prop_crow", 2, 3.0, 8.5, 3.0, 2.0, [Vector3(34, 13.5, -96), Vector3(24, 9.5, -86), Vector3(14, 6.1, -77), Vector3(10, 4.9, -68), Vector3(13, 5.1, -60), Vector3(22, 7.5, -60), Vector3(34, 12.5, -68), Vector3(50, 18.5, -80)]],   # two come down for a look at the train, and up and away
-	["Prop_bird", 7, 3.0, 7.5, 2.0, 1.1, [Vector3(26, -3, -42), Vector3(16, 0, -46), Vector3(9, 2.2, -52), Vector3(7, 2.9, -59), Vector3(9, 2.4, -66), Vector3(16, 0.5, -70), Vector3(28, -4, -72), Vector3(44, -10, -70)]],   # small ones up over the rail and down again
+	["Prop_crow", 6, 2.2, 10.0, -4.5, 2.6, [Vector3(62, 18, -104), Vector3(44, 14, -92), Vector3(28, 10.5, -82), Vector3(17, 8.6, -73), Vector3(12.5, 7.8, -64), Vector3(16, 8, -56), Vector3(23, 8.6, -56), Vector3(26, 9, -64), Vector3(21, 8.4, -71), Vector3(14.5, 7.6, -66), Vector3(14, 7.4, -56), Vector3(22, 7.2, -49), Vector3(38, 6, -47), Vector3(66, 3, -50), Vector3(100, -2, -58)]],   # in from the hills, once round over the trees, and off over the valley
+	["Prop_crow", 2, 2.2, 8.5, 3.0, 2.0, [Vector3(34, 13.5, -96), Vector3(24, 9.5, -86), Vector3(14, 6.1, -77), Vector3(10, 4.9, -68), Vector3(13, 5.1, -60), Vector3(22, 7.5, -60), Vector3(34, 12.5, -68), Vector3(50, 18.5, -80)]],   # two come down for a look at the train, and up and away
+	["Prop_bird", 7, 2.5, 7.5, 2.0, 1.1, [Vector3(26, -3, -42), Vector3(16, 0, -46), Vector3(9, 2.2, -52), Vector3(7, 2.9, -59), Vector3(9, 2.4, -66), Vector3(16, 0.5, -70), Vector3(28, -4, -72), Vector3(44, -10, -70)]],   # small ones up over the rail and down again
 ]
 const KINDS := ["Sunrise", "Quilt", "Pines", "Stars", "Sunrise"]   ## of the balloons
 const WIND := 0.8                          ## m/s they drift
@@ -67,8 +67,9 @@ func _ready() -> void:
 			b.g.add_child(m)
 			b.g.visible = false
 			add_child(b.g)
-			b.wl = m.find_child("WingL", true, false)
-			b.wr = m.find_child("WingR", true, false)
+			b.wl = m.find_child("WingL*", true, false)   # the crow's are WingL_002: three birds share the file
+			b.wr = m.find_child("WingR*", true, false)
+			(m.find_child("Legs*", true, false) as Node3D).visible = false   # drawn in
 			b.fph = r.randf()
 			var way := []
 			for p: Vector3 in f[6]:   # each its own line of it
@@ -151,6 +152,8 @@ func _fly(q: Dictionary, hung: Transform3D, t: float) -> bool:
 ## keeps pace with the train, or flies through the ground; and a balloon is in sight in the views into the valley. Leaves the ride in its last view.
 func check() -> String:
 	var bad := PackedStringArray()
+	if birds.any(func(q): return q.b.wl == null or q.b.wr == null):
+		bad.append("a bird has no wings to open")
 	for i in Arrival.SHOTS.size():
 		var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else Arrival.RIDE
 		var far_off: bool = BALLOONS[i].is_empty()
