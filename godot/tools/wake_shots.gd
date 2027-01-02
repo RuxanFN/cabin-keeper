@@ -81,6 +81,7 @@ func _pet() -> void:
 	GameState.g.carCat = true
 	NightClock.hold = 13.0
 	GameState.g.wake.keys = true
+	GameState.g.wake.engine = true
 	player.set_physics_process(true)
 	car.interact(player)
 	await wait(2.0)
@@ -268,7 +269,7 @@ func _town() -> void:
 		await get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_physics_process(false)
-	for j in ["hello", "fire", "swept", "shoveled", "envelope", "keys"]:
+	for j in ["hello", "fire", "swept", "shoveled", "envelope", "keys", "engine"]:
 		Wake.inst.do_for_you(j)
 	GameState.g.tutStep = 1
 	await wait(3.0)
@@ -406,7 +407,7 @@ func _keys() -> void:
 		print("KEYS done, %d failed; %s" % [_fails, GameState.g.wake])
 		get_tree().quit()
 		return
-	for j in ["hello", "fire", "swept", "shoveled", "envelope", "keys"]:
+	for j in ["hello", "fire", "swept", "shoveled", "envelope", "keys", "engine"]:
 		w.do_for_you(j)
 	var W: World = get_parent().get_node("World")
 	while W.road == null:

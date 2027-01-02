@@ -217,13 +217,16 @@ func go() -> void:
 		if car.driving:
 			car.get_out()
 		car.parts.set_hood(false, true)
-		car.trip.stalled = true
+		car.trip.fix.stop()
+		car.trip.start_stall()
 		var at: Vector3 = car.to_global(Vector3(0, 0, -3.1))
 		player.global_position = Vector3(at.x, car.global_position.y + 0.1, at.z)
 		var to: Vector3 = car.to_global(Vector3(0, 0.9, -1.3)) - player.global_position
 		player.rotation = Vector3(0, atan2(-to.x, -to.z), 0)
 		player.cam.rotation = Vector3(-0.36, 0, 0), func():
-		return not car.trip.stalled, 3.8)
+		return car.trip.fix.on, 0.4)
+	car.trip.fix.stop()
+	car.trip._stall_over()
 	await _w(1.0)
 	await _t("drive", car.seat, func():
 		if car.driving:

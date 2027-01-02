@@ -17,6 +17,10 @@ var MIGRATIONS: Array[Callable] = [
 			if s.get("learned") is Dictionary:
 				s.learned.ice = true,
 	func(s: Dictionary): s.rank = Rank.of(Rank.fed(s)),   # 5: the cabin came to have a name and a yard to earn; whoever has fed guests has theirs
+	func(s: Dictionary):   # 6: the first night came to have a dead engine on its list; whoever has the car keys already goes on where they were
+		var w: Dictionary = s.get("wake", {})
+		if w.get("keys", false) or w.get("bought", false):
+			w.engine = true,
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "calm": false, "tap_run": false, "tap_pour": false, "tap_reel": false, "snow": 1.0, "hudOff": false, "gfx": 2,

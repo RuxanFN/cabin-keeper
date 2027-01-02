@@ -214,6 +214,10 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			var bad := await _keys(tree, tut)
 			if bad != "":
 				return bad
+		elif job == "engine":
+			var bad := await _engine(tree, tut)
+			if bad != "":
+				return bad
 		else:
 			if job == "hello":   # your hand comes over to pat her, and goes
 				var cat: Cat = tree.get_first_node_in_group("cat")
@@ -282,7 +286,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			return "wake: an old save with %s done has money %s, keys %s" % [was, Wake.inst.money, Wake.inst.keys]
 		if tut:
 			var left: Array = TutorialSteps.ada(tut).filter(func(r): return not r.done.call()).map(func(r): return r.key)
-			var want: Array = ["envelope", "keys", "bought", "stocked", "soup", "open"].filter(func(k): return k not in was)
+			var want: Array = ["envelope", "keys", "engine", "bought", "stocked", "soup", "open"].filter(func(k): return k not in was and not (k == "engine" and "bought" in was))
 			if left != want:
 				return "wake: an old save with %s done has %s left on the slip" % [was, left]
 		if not "envelope" in was:
@@ -409,7 +413,7 @@ static func _broom(tree: SceneTree, inn: Node3D) -> String:
 static func _money(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 	if tut:
 		var left: Array = TutorialSteps.ada(tut).filter(func(r): return not r.done.call()).map(func(r): return r.key)
-		if left.slice(0, 3) != ["envelope", "keys", "bought"]:
+		if left.slice(0, 4) != ["envelope", "keys", "engine", "bought"]:
 			return "wake: after the snow the slip goes on with %s" % [left]
 	if Wake.pantry_label() != "E: take money":
 		return "wake: the pantry with Ada's money in it says '%s'" % Wake.pantry_label()
@@ -428,6 +432,35 @@ static func _money(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 		return "wake: the money never reached your pocket"
 	if int(GameState.g.coins) != had + Wake.COINS or Wake.inst.money or Wake.pantry_label() != "The pantry is empty":
 		return "wake: with the money taken you have %s coins and the pantry says '%s'" % [GameState.g.coins, Wake.pantry_label()]
+	return ""
+
+
+## The dead engine: trying her is what shows it, every time until she is put right, she does not pull, and the fix (or T) ticks it off.
+static func _engine(tree: SceneTree, tut: Tutorial) -> String:
+	var old := {"wake": {"begun": true, "keys": true}}
+	GameState.MIGRATIONS[-1].call(old)
+	if not old.wake.get("engine", false):
+		return "wake: an old save with the keys in its pocket is sent back to a dead engine"
+	var car = tree.get_first_node_in_group("player_car")
+	if car == null:
+		Wake.inst.do_for_you("engine")
+		return ""
+	car.trip.on_get_in()
+	if not car.trip.stalled or car.drive_k != 0.0:
+		return "wake: the first night the truck starts at once"
+	if tut and tut.hood_at() == null:
+		return "wake: the slip does not point at the hood"
+	car.trip._stall_over()
+	if not Wake.did("engine") or car.trip.stalled or car.drive_k != 1.0:
+		return "wake: with the engine put right the job is %s, stalled %s" % [Wake.did("engine"), car.trip.stalled]
+	car.trip.on_get_in()
+	if car.trip.stalled:
+		return "wake: she stalls again right after"
+	GameState.g.wake.erase("engine")
+	car.trip.on_get_in()
+	Wake.inst.do_for_you("engine")   # T
+	if car.trip.stalled:
+		return "wake: T on the engine leaves her stalled"
 	return ""
 
 
