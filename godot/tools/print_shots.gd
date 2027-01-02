@@ -36,6 +36,8 @@ func _ready() -> void:
 				while v.porch.v != null and v.porch.v.ph != "wait" and Time.get_ticks_msec() - t0 < 40000:
 					await get_tree().process_frame
 				Engine.time_scale = 1.0
+				var k := "bear_" if who == "polarbear" else "reindeer_"
+				print("WALK %s: %s" % [who, t._all.filter(func(e): return String(e.foot).begins_with(k)).map(func(e): return "%s %.2f,%.2f" % [e.foot.right(1), e.x, e.z])])
 	for w in [["clear", "", 23.0], ["fog", "fog", 23.0], ["day", "", 12.0]]:
 		GameState.n["event"] = w[1]
 		NightClock.hold = w[2]
@@ -52,6 +54,18 @@ func _ready() -> void:
 			var side := go.cross(Vector3.UP)
 			await _snap("%s_%s_1_walk" % [k, w[0]], a - go * 1.4 + Vector3.UP * 1.62, a + go * 1.6)
 			await _snap("%s_%s_2_near" % [k, w[0]], a + side * 0.55 + Vector3.UP * 0.55, a + go * 0.15)
+			if k == "cat":   # what the decals cost where there are most of them
+				var vp := get_viewport().get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(vp, true)
+				for shown in [true, false, true, false]:
+					t.visible = shown
+					await get_tree().create_timer(0.5).timeout
+					var ms := 0.0
+					for i in 60:
+						await RenderingServer.frame_post_draw
+						ms += RenderingServer.viewport_get_measured_render_time_gpu(vp) / 60.0
+					print("TRACKS cost %s: %.2f ms with the prints %s" % [w[0], ms, "shown" if shown else "hidden"])
+				t.visible = true
 			if w[0] != "fog":
 				await _snap("%s_%s_3_down" % [k, w[0]], a + go * 0.3 + Vector3.UP * 1.3 + side * 0.05, a + go * 0.3)
 	get_tree().quit()
