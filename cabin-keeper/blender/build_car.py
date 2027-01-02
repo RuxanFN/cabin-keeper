@@ -16,6 +16,7 @@ Node contract (drive_car.gd):
   HeadL/HeadR, TailL/TailR  light markers at the lamp lenses. Lens materials are named Headlight and Taillight.
   Gate              the tailgate's hinge along its foot; drops with +X rotation (Godot rotation.x > 0). SnowBrush rides on it
                     (clipped inside). TrunkSlot0..3 on the bed's floor; CargoSlot where loaded supply crates sit.
+  EngineBlock/Breath/Tray/Front/Round, and AirLid, Fan, LeadOn, LeadBoot, BattClamp, Wrench, Ice0..4, which move: build_clay_engine.py.
   TurnStalk, TurnTellL/R, BeamTell, IndicatorL/R lens materials: car_cabin.py and car_fittings.py.
   Hood              hinge pivot at the cowl (rear edge of the hood); opens with +X rotation (Godot rotation.x > 0).
   WiperL/WiperR     wiper pivots: local Z (Godot Y) is the glass's normal, the blade lies along local +X.
@@ -50,7 +51,6 @@ CREAM = mat('CarBandCream', 0xEFE4CE, .55)
 DARK = mat('CarRubber', 0x2A2826, .85)
 UNDER = mat('CarUnder', 0x1C1B1C, .95)
 RECESS = mat('CarRecess', 0x2B2C2F, .8)   # the dark pockets round the lamps
-BAYM = mat('CarBay', 0x4A4541, .8)     # engine bay and hood underside: dark grey paint, not a black hole when the hood is up
 CHROME = mat('CarChrome', 0xCDCAC4, .3)
 SATIN = mat('CarSatin', 0xB9B4AA, .42)   # bumpers, grille, mirrors, rails: brushed, not mirror bright
 MIRROR = mat('CarMirrorGlass', 0x9FB4C2, .12)
@@ -322,17 +322,27 @@ for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
     doors[nm] = hinge
 smooth_by_angle(body, 35)
 
-# hood: the top of the nose lifts on a hinge at the cowl (Hood pivot, opens with +X rotation). Under it a dark engine bay
-# with a little inline four (car_engine.py), so lifting it to check on things has something to look at.
+# hood: the top of the nose lifts on a hinge at the cowl (Hood pivot, opens with +X rotation), its underside pressed into a cross of
+# ribs. Under it the bay, in the body's paint as they all were, open between the frame rails for the clay straight six (car_engine.py).
 HOOD = (VALLEY, .585, 1.90, 1.092)    # half width, rear (hinge) y, front y (over the nose's edge), cut height
 gap = .0035
-hood_big = box('HoodCut', (2 * HOOD[0], HOOD[2] - HOOD[1], .5), (0, (HOOD[1] + HOOD[2]) / 2, HOOD[3] + .25), BAYM)
-hood_small = box('HoodKeep', (2 * (HOOD[0] - gap), HOOD[2] - HOOD[1] - 2 * gap, .5), (0, (HOOD[1] + HOOD[2]) / 2, HOOD[3] + gap + .25), BAYM)
+hood_big = box('HoodCut', (2 * HOOD[0], HOOD[2] - HOOD[1], .5), (0, (HOOD[1] + HOOD[2]) / 2, HOOD[3] + .25), PAINT)
+hood_small = box('HoodKeep', (2 * (HOOD[0] - gap), HOOD[2] - HOOD[1] - 2 * gap, .5), (0, (HOOD[1] + HOOD[2]) / 2, HOOD[3] + gap + .25), PAINT)
 hood_skin = dup(body, 'HoodPanel'); boolean(hood_skin, hood_small, 'INTERSECT')
 boolean(body, hood_big); kill(hood_big, hood_small)
 BAY = (.62, .70, 1.66, .56 + CAB)     # the engine bay well: half width, rear y, front y, floor z
-well = box('BayCut', (2 * BAY[0], BAY[2] - BAY[1], HOOD[3] - BAY[3] + .02), (0, (BAY[1] + BAY[2]) / 2, (HOOD[3] + BAY[3]) / 2 + .01), BAYM)
+well = box('BayCut', (2 * BAY[0], BAY[2] - BAY[1], HOOD[3] - BAY[3] + .02), (0, (BAY[1] + BAY[2]) / 2, (HOOD[3] + BAY[3]) / 2 + .01), PAINT)
 boolean(body, well); kill(well)
+well = box('BayOpen', (.77, .905, .10), (0, 1.1925, BAY[3] - .01), UNDER); boolean(body, well); kill(well)
+c = box('HoodHollow', (1.30, 1.02, .034), (0, 1.190, HOOD[3] + gap + .001), UNDER, bevel=.010); boolean(hood_skin, c); kill(c)
+ribs = [hood_skin]
+for (x0, y0), (x1, y1), w in (((-.63, .70), (.63, 1.68), .085), ((.63, .70), (-.63, 1.68), .085), ((0, .69), (0, 1.69), .070), ((-.64, 1.19), (.64, 1.19), .060)):
+    d = Vector((x1 - x0, y1 - y0)); mid = ((x0 + x1) / 2, (y0 + y1) / 2); a = math.atan2(d.y, d.x)
+    ribs.append(box('HoodRib', (d.length, w, .018), (*mid, HOOD[3] + gap + .0105), PAINT, rot=(0, 0, a), bevel=.006))
+    for t in (-.40, -.31, -.22, .22, .31, .40):   # the slots pressed through them
+        p = Vector(mid) + d * t; ribs.append(box('HoodSlot', (.045, .016, .002), (p.x, p.y, HOOD[3] + gap + .0012), UNDER, rot=(0, 0, a)))
+ribs.append(turned('HoodBoss', (0, 1.19, HOOD[3] + gap + .018), (0, 1.19, HOOD[3] + gap), [(0, .105), (.6, .100), (1, .088)], PAINT, seg=28))
+hood_skin = join('HoodPanel', ribs)
 hood = empty('Hood', (0, HOOD[1], BELT), root)
 smooth_by_angle(hood_skin, 35); parent_keep(hood_skin, hood)
 parts += [body] + trims
@@ -490,10 +500,10 @@ def raise_all(dz):
         if o.parent is None: o.location.z += dz
     BELT += dz; TOP += dz; GH_ZT += dz; HOOD = (*HOOD[:3], HOOD[3] + dz); BAY = (*BAY[:3], BAY[3] + dz); bpy.context.view_layer.update()
 raise_all(-CAB)
-exec(open(os.path.join(HERE, 'car_engine.py'), encoding='utf8').read())   # eng: the engine bay's parts
-parts += eng
+exec(open(os.path.join(HERE, 'car_engine.py'), encoding='utf8').read())
 exec(open(os.path.join(HERE, 'car_cabin.py'), encoding='utf8').read())
 raise_all(CAB)
+put_engine()
 exec(open(os.path.join(HERE, 'car_wheels.py'), encoding='utf8').read())   # tyre_parts, rim_parts
 exec(open(os.path.join(HERE, 'car_fittings.py'), encoding='utf8').read())  # nose, lamps, bumpers, mirrors, rails
 
@@ -911,10 +921,10 @@ for o in skins:
     bm.to_mesh(o.data); bm.free()
     if o.name.startswith('Door'): smooth_by_angle(o, 30)   # flat faces cut small would shade as a checkerboard once bent
     plate_ = {i for f in o.data.polygons if o.name.startswith('Bumper') and o.material_slots[f.material_index].material == PLATE for i in f.vertices}
-    lamp = o.name.startswith(('Lamp', 'Head', 'TailLamp', 'TailLens', 'Broken_'))
+    moves = o.name.startswith(ENGINE_MOVES); lamp = moves or o.name.startswith(('Lamp', 'Head', 'TailLamp', 'TailLens', 'Broken_'))
     def pushed(z, i, p):
         if lamp:
-            hub = (LAMPS_ if mid_.y > 0 else TAILS_)[mid_.x > 0]; return p + moved_by(z, hub) - hub
+            hub = mw.translation if moves and o.name != 'LeadOn' else mid_ if moves else (LAMPS_ if mid_.y > 0 else TAILS_)[mid_.x > 0]; return p + moved_by(z, hub) - hub
         if i in plate_: return p + plate_moved(z, o.name == 'BumperF')
         q = moved_by(z, p, o.name.startswith('Bumper'))
         if z.startswith('side') and 'Trim' in o.name: q += Vector(ZONES[z[:-2]][0]) * .01 * min(1., (q - p).length / .03)
@@ -961,6 +971,11 @@ for o in skins:
                 if a and b and a.angle(b) > math.radians(13) and a.angle(b) > fs[0].normal.angle(fs[1].normal, 0) + math.radians(8): e.use_edge_sharp = True; break
         me.normals_split_custom_set([tuple(n) for n in kept])
 
+
+sys.path.insert(0, HERE); import car_wear   # years of salted road: every painted face finds its place on one sheet (car_wear.py)
+bpy.context.view_layer.update()
+for o in root.children_recursive:
+    if o.type == 'MESH' and not o.name.startswith(ENGINE_MOVES + ('Engine',)): car_wear.lay(o, o.name.startswith(('Cabin', 'Lining', 'Steer', 'Turn', 'DoorLCard', 'DoorRCard', 'Brush')))
 
 if DRAFT: save_draft()
 bpy.ops.object.select_all(action='DESELECT')

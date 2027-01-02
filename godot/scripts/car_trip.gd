@@ -2,8 +2,9 @@ class_name CarTrip
 extends Node
 ## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like, which also stops the
 ## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), the list of keys (K, hud_car_keys.gd), rattles over bumps and at speed, a door that freezes shut now and then at night, the
-## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (under the hood) and a flat (at the wheel), each
-## put right where you stand by holding E for FIX_T (letting go starts it over), so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
+## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall, put right by hand under the hood (car_fix.gd), and a
+## flat, by holding E at the wheel for FIX_T (letting go starts it over), so a breakdown never leaves you stuck. A night has at most one stall, and the first
+## night always has it, before you can drive to town (`Wake` job "engine"). Other breakdowns
 ## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out, and
 ## the F9 cheat "Break down the car" stalls her on the spot.
 
@@ -15,7 +16,7 @@ const FLAT_RADIUS := 0.33
 const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
 const CRANK_T := 1.9            ## s from one try of the starter to the next: the recording is about as long
-const FIX_T := 3.0              ## s of holding E to get her going or change a tyre
+const FIX_T := 3.0              ## s of holding E to change a tyre
 const HORN_MIN := 0.16          ## s, the shortest toot
 const HORN_LOOP := 1.0   ## s: from here to its end the recorded horn repeats while H is held (tools/cut_loops.py)
 
@@ -30,7 +31,8 @@ var horn: AudioStreamPlayer3D   ## sounding for as long as H is held
 var _horn_end: AudioStreamPlayer3D
 var _horn_t := 0.0
 var _spare: Usable
-var fixing := ""                ## "stall" or "flat" while E is held on one
+var fix: CarFix                 ## the stall put right, under the hood
+var fixing := ""                ## "flat" while E is held on it
 var _fix_t := 0.0
 var _fix_snd := 0.0
 var _force := ""
@@ -48,6 +50,10 @@ func _ready() -> void:
 	car = get_parent()
 	radio = CarRadio.new()
 	add_child(radio)
+	fix = CarFix.new()
+	add_child(fix)
+	fix.setup(car)
+	fix.fixed.connect(_stall_over)
 	var a := OS.get_cmdline_user_args()
 	if "--car-trouble" in a and a.find("--car-trouble") + 1 < a.size():
 		_force = a[a.find("--car-trouble") + 1]
@@ -132,7 +138,10 @@ var _from_town := false   ## she was last got into in town
 ## Called as the keeper gets in: a stall at night, maybe, and maybe a flat somewhere down the road.
 func on_get_in() -> void:
 	_from_town = _from_town or TaxiCall.in_town(car.get_parent().get_node_or_null("World"), car.global_position)
-	if not stalled and not GameState.n.get("carStalled", false) and (_night() or _force == "stall") and _may(STALL_CHANCE, "stall"):
+	if Wake.on() and not Wake.did("engine"):   # the first night she has stood too long: town waits until you have put her right (tutorial_steps.gd)
+		if not stalled:
+			start_stall()
+	elif not stalled and not GameState.n.get("carStalled", false) and (_night() or _force == "stall") and _may(STALL_CHANCE, "stall"):
 		start_stall()
 	if flat < 0 and _flat_in < 0.0:
 		if _force == "flat":
@@ -165,6 +174,7 @@ func _refresh() -> void:
 func start_stall() -> void:
 	stalled = true
 	GameState.n["carStalled"] = true   # once a night
+	fix.break_down()
 	_cranks = 0
 	_refresh()
 	_crank_t = 0.0
@@ -175,16 +185,27 @@ func start_stall() -> void:
 
 ## What the hood says while the engine needs help (CarParts asks before its own open and shut).
 func hood_label() -> String:
-	return _fix_label("stall", "Hold E: repair") if stalled else ""
+	return "E: repair" if stalled and not fix.on else ""
 
 
 ## E on the hood while she's stalled: up it goes and the fix begins (true: CarParts does nothing else).
 func hood_use() -> bool:
 	if not stalled:
 		return false
-	car.parts.set_hood(true)
-	start_fix("stall")
+	var p: Node3D = get_tree().get_first_node_in_group("player")
+	if p and not fix.on:
+		car.parts.set_hood(true)
+		fix.start(p)
 	return true
+
+
+func _stall_over() -> void:
+	stalled = false
+	Wake.finish("engine")
+	car._engine_on = 0.01   # the engine bed starts with it
+	car.parts.set_hood(false)
+	_note("She's running. Hop in.")
+	_refresh()
 
 
 func _crank() -> void:
@@ -233,7 +254,7 @@ func _fix_label(kind: String, t: String) -> String:
 
 
 func start_fix(kind: String) -> void:
-	if fixing != "" or car.driving or (flat < 0 if kind == "flat" else not stalled):
+	if fixing != "" or car.driving or flat < 0:
 		return
 	if not Usable.held():
 		_note("Hold E or left click to fix it.")
@@ -250,27 +271,17 @@ func _fix(dt: float) -> void:
 		return
 	_fix_snd -= dt
 	if _fix_snd <= 0.0:
-		_fix_snd = 0.95 if fixing == "stall" else 0.8
-		if fixing == "stall":   # tools on the engine, under the hood
-			Sfx.play("hood_work", car.to_global(Vector3(0, 1.0, -1.4)), 1.0, randf_range(0.95, 1.05))
-		else:
-			Sfx.play("wrench", car.global_position, 0.7, randf_range(0.9, 1.15))
+		_fix_snd = 0.8
+		Sfx.play("wrench", car.global_position, 0.7, randf_range(0.9, 1.15))
 	_fix_t += dt
 	if _fix_t < FIX_T:
 		return
-	if fixing == "stall":
-		stalled = false
-		car._engine_on = 0.01   # the engine bed starts with it
-		car.parts.set_hood(false)
-		Sfx.play("stall_start", car.to_global(Vector3(0, 1.0, -1.4)), 1.0)
-		_note("She's running. Hop in.")
-	else:
-		var w: VehicleWheel3D = car._wheels[flat]
-		w.wheel_radius = _flat_keep.r
-		_spare.boxes.clear()
-		flat = -1
-		Sfx.play("thud", w.global_position, 0.6, 1.1)
-		_note("Spare's on.")
+	var w: VehicleWheel3D = car._wheels[flat]
+	w.wheel_radius = _flat_keep.r
+	_spare.boxes.clear()
+	flat = -1
+	Sfx.play("thud", w.global_position, 0.6, 1.1)
+	_note("Spare's on.")
 	fixing = ""
 	_refresh()
 

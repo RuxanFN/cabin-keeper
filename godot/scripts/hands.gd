@@ -62,6 +62,7 @@ static var carried := {}
 const SHOULDER_L := Vector3(-0.55, -0.36, -0.12)
 var held_key := ""
 var extra := ""      ## a `carried` key held for a moment without being in the hotbar (snowballs.gd)
+var job := ""        ## and the prompt for what they do there (car_fix.gd)
 var stow := 0.0      ## cooking.gd: 0..1, lowered out of view while your hands are at work over the pot
 var _stowed := 0.0             ## and as `_hand` stands now: `stow` may have changed since
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)

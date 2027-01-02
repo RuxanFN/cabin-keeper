@@ -190,6 +190,12 @@ func saved() -> void:
 	tw.tween_property(_saved, "modulate:a", 0.0, 0.8)
 
 
+## Both hands busy close up (Hands.job): what to do is told at the top, off the work and your hands.
+func _at_work() -> bool:
+	var pl := get_tree().get_first_node_in_group("player")
+	return pl != null and pl.hands != null and pl.hands.job != ""
+
+
 func _process(dt: float) -> void:
 	_note_t -= dt
 	_prompt.visible = not GameState.ui_open   # the E prompt does not show through a menu's wash
@@ -199,7 +205,7 @@ func _process(dt: float) -> void:
 	PixelHud.fill(_board)
 	var vp := _board.size
 	_prompt.reset_size()
-	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 14) * p
+	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y * 0.09 / p) if _at_work() else roundf(vp.y / 2.0 / p) + 14) * p
 	_note.reset_size()
 	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 40) * p
 	_saved.reset_size()

@@ -131,6 +131,7 @@ func _ready() -> void:
 	cam.top_level = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
 	CarShine.dress(self, $Model, ["Cabin", "Lining", "DoorLCard", "DoorRCard", "SteerWheelMesh", "TurnStalkMesh"])   # before the lenses are copied below
+	CarShine.age($Model)
 	CarShine.shade(self)
 	add_child(CarShine.new())
 	_make_bulk()
@@ -463,10 +464,11 @@ func _shade_cabin(on: bool) -> void:
 
 const BULK_OFF := 0.012   ## m the car's shadow may be off by
 const BULK := ["Body", "Cabin", "Chassis", "Lining"]   ## never move and never come off: one shadow between them, not 81 (one a surface, twice a frame)
-const SLIGHT := ["Brush", "Shock", "Spring", "Knuckle", "TieRod", "Shaft", "Speed", "Fuel", "Cassette", "Freshener", "TurnStalk", "HeadLens", "HeadRing", "TailLens", "GateClip", "WinSeal"]   ## small, or under it: inside its shadow anyway
+const ENGINE_BAY := ["Engine", "AirLid", "Fan", "LeadOn", "LeadBoot", "BattClamp", "Wrench", "Ice"]   ## under the hood (CarParts has its shadows)
+const SLIGHT := ["Brush", "Shock", "Spring", "Knuckle", "TieRod", "Shaft", "Speed", "Fuel", "Cassette", "Freshener", "TurnStalk", "HeadLens", "HeadRing", "TailLens", "GateClip", "WinSeal"] + ENGINE_BAY   ## small, or under it: inside its shadow anyway
 ## From the seat these throw no shadow you could see: each surface of them was drawn again in both the moon's maps, 60 draws.
 const OUTSIDE := ["Axle", "Wheel", "Spare", "Bumper", "GateMesh", "TailLamp", "LampL", "LampR", "Grille", "HoodPanel", "Handle", "QuarterPost", "DoorLCard", "DoorRCard", "DoorLTrim", "DoorRTrim"]
-const UNDER := ["Axle", "Knuckle", "Shaft", "Shock", "Spring", "TieRod", "Chassis"]   ## the driver can't see them (CarCockpit)
+const UNDER := ["Axle", "Knuckle", "Shaft", "Shock", "Spring", "TieRod", "Chassis"] + ENGINE_BAY   ## the driver can't see them (CarCockpit)
 
 
 static func _named(mi: Node, names: Array) -> bool:

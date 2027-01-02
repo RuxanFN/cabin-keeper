@@ -1,4 +1,4 @@
-# What is under the keeper's pickup: a ladder frame, the engine's sump, gearbox, transfer case, propshafts, live axles with
+# What is under the keeper's pickup: a ladder frame, the gearbox, transfer case, propshafts, live axles with
 # their differentials, brakes, steering, leaf springs, coil-over dampers, exhaust and fuel tank. exec'd by build_car.py
 # inside its globals after car_cabin.py (body, root, UNDER, INT, pipe, loft, hang, mats, AY, WZ...). Front is +Y. The cab, the bed and the engine
 # with its gearbox ride CAB higher than the frame.
@@ -48,16 +48,10 @@ for sx in (-1, 1):
     for y, z0, z1 in ((.42, .385, .607), (.1, .385, .607), (-.3, .385, .607), (-.7, .385, .607), (-1.1, .385, .670), (-2.2, .468, .670)): put(box('BodyMount', (.05, .06, z1 - z0), (sx * RAILX, y, (z0 + z1) / 2), E_FRAME, bevel=.004))   # the cab and the bed stand on these
 
 # ---------------------------------------------------------------- engine and gearbox
-SUMPX = .02; frame_parts = len(ch)      # what is put from here to the lift below hangs with the engine
-def tray(x0, x1, y0, y1, r=.03): return rounded([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], r, 4)
-put(loft('Sump', [[(SUMPX + x * k, .885 + (y - .885) * k, z) for (x, y) in tray(-.125, .125, .74, 1.03)] for (z, k) in ((.560, 1.06), (.545, 1.06), (.544, 1), (.40, .93), (.378, .84))], E_ALU))
-for k in range(6): put(box('SumpFin', (.19, .006, .012), (SUMPX, .79 + k * .037, .374), E_ALU))
-put(lathe('SumpPlug', (SUMPX + .05, .86, .38), (0, 0, -1), [(0, 0), (0, .014), (.012, .014), (.013, .009), (.022, .009), (.023, 0)], E_BRASS, seg=6))
-put(loft('SumpFront', [[(SUMPX + x, y, z) for (x, y) in tray(-.12, .12, 1.02, 1.34)] for z in (.56, .512)], E_ALU))
-put(turned('OilFilter', (.155, .92, .46), (.235, .92, .435), [(0, .034), (.08, .038), (.9, .038), (1, .030)], E_RED, seg=20))
-put(turned('Bell', (0, .735, .430), (0, .55, .420), [(0, .096), (.12, .096), (.16, .090), (.8, .068), (1, .066)], E_ALU, seg=28))
+frame_parts = len(ch)      # what is put from here to the lift below hangs with the engine
+put(turned('Bell', (0, .800, .430), (0, .55, .420), [(0, .104), (.10, .104), (.13, .096), (.8, .068), (1, .066)], E_ALU, seg=28))
 for k in range(8):
-    a = k / 8 * math.tau; put(lathe('BellBolt', (math.cos(a) * .088, .728, .430 + math.sin(a) * .088), (0, -1, 0), [(0, 0), (0, .007), (.012, .007), (.013, 0)], IRON, seg=6))
+    a = k / 8 * math.tau; put(lathe('BellBolt', (math.cos(a) * .096, .790, .430 + math.sin(a) * .096), (0, -1, 0), [(0, 0), (0, .007), (.012, .007), (.013, 0)], IRON, seg=6))
 put(loft('Gearbox', [[(x * k, y, .395 + z * k) for (x, z) in rounded([(-.075, -.085), (.075, -.085), (.085, .05), (.05, .072), (-.05, .072), (-.085, .05)], .02, 3)] for (y, k) in ((.56, .92), (.54, 1), (.36, 1), (.34, .88), (.13, .80), (.11, .9), (.095, .9))], E_ALU))
 for y in (.50, .45, .40, .28, .22): put(box('BoxRib', (.158 if y > .35 else .13, .008, .11), (0, y, .364), E_ALU, bevel=.002))
 # the transfer case hangs left of the gearbox's tail: the front propshaft leaves it on the left, the rear one in the middle
@@ -76,7 +70,7 @@ put(turned('SteerBoxCap', (-RAILX + .055, 1.52, .47), (-RAILX + .055, 1.52, .487
 
 # ---------------------------------------------------------------- exhaust (right) and fuel (in the tail, its line down the left)
 EXX, EXZ = .285, .312
-put(pipe('Downpipe', [(.258, .90, .57 + CAB), (.275, .82, .60), (.29, .68, .40), (.29, .45, .315), (EXX, .12, EXZ)], .024, E_RUST, seg=14, steps=8))
+put(pipe('Downpipe', [(.206, 1.000, .692), (.225, .93, .600), (.262, .80, .490), (.29, .68, .40), (.29, .45, .315), (EXX, .12, EXZ)], .024, E_RUST, seg=14, steps=8))
 def oval(y, w, h): return [(EXX + math.cos(k / 24 * math.tau) * w, y, EXZ + math.sin(k / 24 * math.tau) * h) for k in range(24)]
 put(loft('Resonator', [oval(y, w, w) for (y, w) in ((.14, .024), (.11, .042), (-.05, .042), (-.08, .024))], E_PIPE))
 put(pipe('MidPipe', [(EXX, -.06, EXZ), (EXX, -.22, EXZ), (EXX, -.36, EXZ)], .022, E_RUST, seg=14))
@@ -87,7 +81,7 @@ for (y, z) in ((.30, .357), (-.30, .357), (-.84, .367)): put(box('PipeHanger', (
 for y in (.13, -.33): put(torus('PipeClamp', .026, .004, (EXX, y, EXZ), IRON, rot=(math.pi / 2, 0, 0), seg=16, ring=6))
 put(box('FuelTank', (.27, .50, .150), (-.265, -1.02, .440), E_FRAME, bevel=.022))   # slung inside the left rail, ahead of the axle
 for y in (-1.16, -.88): put(box('TankStrap', (.278, .03, .157), (-.265, y, .4395), E_LEAF, bevel=.012))
-put(pipe('FuelLine', [(-.36, -.78, .43), (-.395, -.70, .400), (-.395, -.55, .384), (-.395, .55, .384), (-.36, .72, .45), (-.25, .80, .525 + CAB)], .005, E_ROD, seg=6))
+put(pipe('FuelLine', [(-.36, -.78, .43), (-.395, -.70, .400), (-.395, -.55, .384), (-.395, .55, .384), (-.36, .72, .45), (-.34, .802, .560)], .005, E_ROD, seg=6))
 put(pipe('BrakeLine', [(-.38, .75, .525 + CAB), (-.41, .62, .386), (-.41, -1.35, .386), (-.405, -1.52, .50), (-.2, -1.55, .53)], .004, E_BRASS, seg=6))
 
 # ---------------------------------------------------------------- axles, brakes, steering

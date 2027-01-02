@@ -234,21 +234,27 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   `--road --shots <dir> --car-shots <dir>` it adds three side shots of the car on the move. Top speed 60 mph (see "Speed and mph" below).
   `check_car.gd` (end of `-- --check`) drives it on a flat pad below the world and checks pace, wheel spin against road speed,
   lean, tail slip (2 to 35 degrees), brake dive and that it never tips.
-- The keeper's car's parts (PR 147). Model nodes: `Hood` (hinge at the cowl, +X opens, ~1.05 rad) over a detailed inline four
-  built in `cabin-keeper/blender/car_engine.py` (every part checked inside the bay and under the shut hood); `WiperL/R/Rear` (local
+- The keeper's car's parts (PR 147). Model nodes: `Hood` (hinge at the cowl, +X opens, ~1.05 rad) over a clay straight six, laid out
+  like the real truck's: `cabin-keeper/blender/build_clay_engine.py` sculpts and bakes it into `blender/data/clay_engine.blend`, which `build_car.py` puts in
+  (`Engine*` stay put; `Fan`, `AirLid`, `LeadOn`, `LeadBoot`, `BattClamp`, `Wrench` and `Ice0..4` move); `WiperL/R/Rear` (local
   Y is the glass normal, blade along +X; front sweep negative, rear positive); `Windshield`/`RearGlass` with UVs for
   `shaders/car_glass.gdshader` (Godot's UV.y runs down the pane); `Cargo` and `CargoSlot`; `PlateTextF/R` (the rear plate hangs
   under the bumper, clear of the spare). `car_parts.gd`: headlights at dusk or in fog/blizzard, glass snow and wipers, the hood
   (no driving with it up), the crate rocking on a spring, supply crates on the roof (`g.carCargo`, max 2, counted in
   `crates_owed`), the name on the plates (`g.carName`, E at the rear plate), paint and trim sold at the garage (`Decor.PAINT_CATS`,
   shown only while the car is within 40 m of the inn). `car_trip.gd`: H horn (`RoadWildlife.scare`), rattles, a door that freezes
-  once a night, R radio (`Sfx.radio`), a stall (fix under the hood) and a flat (fix at the spare) with a timing bar; never in check
+  once a night, R radio (`Sfx.radio`), a flat (hold E at the wheel) and a stall, put right by hand on the real engine (`car_fix.gd`,
+  `CarFix`): the view leans in, two jobs of three (push a sparking lead onto its plug, pull the battery clamp tight with the wrench, crack the ice out of the
+  carburettor), then rev her as she coughs, three times. No way to fail; walking off keeps what is done. The wrench and the throttle are held in the kitchen knife's fist (`_grasp`). Pictures: `-- --inn --car-shots <dir> --fix`; every tenth of a second of it: `--fix-film` (add `--hour 22.5` for night). Never in check
   or screenshot runs, `-- --car-trouble flat|stall|door` forces one. `check_car.gd` tests them all after the drive.
 - Car polish: a tailpipe under the rear right (`Exhaust` marker) breathes `ChimneySmoke.make_puffs` puffs while the engine
   runs (lit by the scene, reddened by the tail lights). The tyres press grooves into the
   snow anywhere in the world (`drive_car._tracks`: every 20 cm a wheel rolls on ground snow, `SnowTrails.is_snow`, it presses a treaded groove with a rim from where it pressed last, `SnowTrails.press_tyre`). The rear-view
   mirror is live (`CarCockpit._mirror`, its picture hidden unless you look from the seat: before its first one it is leftover video memory and glares: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
-  while the driver's-seat camera is current). The engine bay and hood underside are `CarBay` grey, not black.
+  while the driver's-seat camera is current). The engine bay and the ribs under the hood are in the body's paint, so they follow the garage's colours.
+  Wear (Kevin, 2027-01-02): `blender/car_wear.py` paints one sheet of road film, mud, rust, chips and scratches (`assets/car/car_wear.png`, and how dull it is:
+  `car_wear_rough.png`) and lays the truck's painted faces out on it; `CarShine.age` puts it over the paint as a detail layer, so every garage colour keeps it. The
+  engine's oil, dust and rust are in its own map (`aged` in `build_clay_engine.py`).
   L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
   sits lower (z .885, r .056) so the dash pad no longer hides its top, and the dials have their numerals (the labels had no text).
   `-- --inn --cockpit-shots <dir>` now also saves `inn_dome.png`, `inn_tracks.png` and `inn_exhaust.png`; with `--mitts` it also shoots the seated
@@ -1006,7 +1012,7 @@ P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Bisc
 - Check: `check_photo.gd` in `-- --check`. Pictures: `-- --inn --photo-shots <dir> [--event fog]`.
 
 ## The first night, lessons and the guide (2.0, Kevin 2026-12-26)
-Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's inn is cold, dark, dusty and empty, and you wake it: say hello to Biscuit, light the fire, sweep, shovel the porch and path, take Ada's money, take the car keys, shop in town, fill the pantry, cook, turn the sign.
+Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's inn is cold, dark, dusty and empty, and you wake it: say hello to Biscuit, light the fire, sweep, shovel the porch and path, take Ada's money, take the car keys, get the dead engine going (`car_fix.gd`: the truck always stalls the first time, job `engine`), shop in town, fill the pantry, cook, turn the sign.
 - **The list** (`scripts/helper_list.gd`, `HelperList`): the paper slip top right with the pixel Biscuit on a plank beside the current row. `show_view({key, title, rows, cat...})` draws it; a row that turns `done` is stamped with a paw by itself, and stamps queue up. It also draws the pointer over the next thing and the arrow at the screen's edge. Art: `tools/bake_helper.py`. Off in Settings, "Biscuit's tips".
 - **What is on it** (`scripts/tutorial_steps.gd`): lists of rows `{key, icon, text, say, help, at, done}`. `done` reads the real game, never a click on the list. `scripts/tutorial.gd` picks the list: `g.tutStep` 0 arrive, 1 Ada's list (Groceries while you are in the shop), 2 the first guest, 3 over. T skips a job and does its work, holding T skips the night (both are named in the pause menu). Stuck: the arrow and a bubble after 25 s, the real Biscuit leads after 70 s.
 - **The inn** (`scripts/wake.gd`, `Wake`): `g.wake` holds the finished jobs (`Wake.JOBS`), saved one by one; `Wake.asleep()` and `Wake.power()` are what the fire, sky and lamps ask. `do_for_you(job)` does one without you. A night-1 game past the old tutorial's start wakes up warm and stocked.

@@ -172,6 +172,75 @@ func _hold_fix(trip: CarTrip, use: Callable, broken: Callable) -> String:
 	return ""
 
 
+## All three jobs under the hood and the start, with the same calls the mouse makes; it walks off once half way.
+func _under_hood(trip: CarTrip, parts: CarParts) -> String:
+	var fix := trip.fix
+	fix.todo = ["lead", "clamp", "ice", "start"]
+	fix.left = 5
+	for i in 5:
+		fix._n["Ice%d" % i].visible = true
+	fix._n.LeadOn.visible = false
+	fix._n.LeadBoot.visible = true
+	var asked := []
+	var t := 0.0
+	var t_job := 0.0
+	var walked := false
+	parts.toggle_hood()
+	if not fix.on or trip.hood_label() != "":
+		return "E on the hood did not start the work"
+	while trip.stalled and t < 60.0:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		t_job += dt
+		if not fix.job in asked:
+			asked.append(fix.job)
+			t_job = 0.0
+		if fix.job == "clamp" and fix.tight > 0.4 and not walked:
+			walked = true
+			fix.stop()
+			await _secs(0.8)
+			if fix.view.k > 0.0 or not trip.stalled or fix.todo[0] != "clamp" or fix.tight < 0.4 or trip.hood_label() != "E: repair":
+				return "walking off lost the work (view %.2f, left %s, clamp %.2f)" % [fix.view.k, fix.todo, fix.tight]
+			parts.toggle_hood()
+		if fix._n.Wrench.visible and fix.view.seen > 0.9:   # it once hung in the air a move behind your hand
+			if not fix._fist.visible:
+				return "the wrench is there and your hand is not"
+			var off: float = (fix._fist.get_global_transform_interpolated() * (fix._fist.get_meta("cup") as Vector3)).distance_to(fix._n.Wrench.get_global_transform_interpolated() * CarFix.GRIP)
+			if off > 0.01:
+				return "the wrench floats %.3f m from your hand" % off
+			if fix._lid > 0.0 and fix._lid < 1.0:
+				return "the lid moves with the wrench still in there"
+		match fix.job:
+			"lead":
+				fix.move(-fix.aim.normalized() * Vector2(1, -1) * 400.0 * dt)
+			"clamp":
+				fix.move(Vector2(-700.0 * dt if int(t * 2.0) % 2 == 0 else 700.0 * dt, 0))
+			"ice":
+				for i in 5:
+					var q: Node3D = fix._n["Ice%d" % i]
+					if q.visible:
+						fix.aim = fix._flat(Vector3(q.position.x, -q.position.z, q.position.y) - CarFix.CARB)
+						fix.press()
+						break
+			"start":
+				if fix.since < 0.3:
+					fix.press()
+		if t_job > 15.0:
+			return "the job '%s' was never done" % fix.job
+	if trip.stalled or asked != ["lead", "clamp", "ice", "start"]:
+		return "the work ended with %s done, stalled %s" % [asked, trip.stalled]
+	for n in ["Wrench", "LeadBoot", "Ice0"]:
+		if fix._n[n].visible:
+			return "%s was left in the engine" % n
+	trip.start_stall()   # and a stall as it comes: two jobs, then the start
+	if fix.todo.size() != 3 or fix.todo[2] != "start":
+		return "a stall asks for %s" % [fix.todo]
+	trip._stall_over()
+	fix.put_back()
+	return ""
+
+
 ## The engines (engine_synth.gd): every rev loop loads, the blend between them keeps its power at any revs, and the car plays
 ## the wagon's loops, not the boat's.
 func _engine_voice() -> String:
@@ -204,9 +273,11 @@ func _engine_voice() -> String:
 	return ""
 
 
+## By the physics' clock and by the frames' both: on a busy PC they drift apart, and the lamps, the horn and the lids go by the second.
 func _secs(s: float, track := false) -> void:
 	var t := 0.0
-	while t < s:
+	var drawn := get_tree().create_timer(s)
+	while t < s or drawn.time_left > 0.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		if track:
@@ -560,19 +631,19 @@ func _parts_run(rider: Node3D) -> String:
 		return "the car offered '%s' with the hood up" % _car.seat.prompt_for(rider)
 	if _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9)) != "E: close hood":
 		return "looking at the raised hood offers '%s'" % _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9))
-	# a stall: no pull; holding E under the hood for FIX_T gets her going and shuts it, letting go early does nothing
+	# a stall: no pull; the jobs under the hood, done by mouse and click, get her going and shut it, and walking off loses nothing
 	trip.start_stall()
 	if _car.drive_k != 0.0:
 		return "a stalled engine still pulls (%.2f)" % _car.drive_k
-	if trip.hood_label() != "Hold E: repair":
+	if trip.hood_label() != "E: repair":
 		return "the hood offered '%s' for the stall" % trip.hood_label()
-	var why_f := await _hold_fix(trip, func(): parts.toggle_hood(), func(): return trip.stalled)
+	var why_f := await _under_hood(trip, parts)
 	if why_f != "":
 		return "the stall: " + why_f
 	await _secs(1.0)
 	if parts.hood_open:
 		return "the hood did not shut after the fix"
-	for s in ["stall_crank", "hood_work", "stall_start"]:   # a missing recording plays nothing, and says nothing
+	for s in ["stall_crank", "ice_burst", "static", "hood_work", "stall_start"]:   # a missing recording plays nothing, and says nothing
 		if not Sfx.index.has(s) or s != "stall_crank" and not Sfx.played.has(s):
 			return "the stall's sound '%s' is missing or never played" % s
 	# a flat: smaller wheel, less pull, the same at the wheel
@@ -687,7 +758,9 @@ func _parts_run(rider: Node3D) -> String:
 	if _car.lights_on == lit0 or not lamps.manual:
 		return "F did not switch the headlights"
 	lamps.indicate(-1)
-	await _secs(1.6)
+	var give_up := Time.get_ticks_msec() + 8000   # the radio's songs load just now: on a busy PC that takes most of a second
+	while lamps.flashes < 3 and Time.get_ticks_msec() < give_up:
+		await get_tree().process_frame
 	if lamps.flashes < 3:
 		return "the left indicator did not blink (%d flashes)" % lamps.flashes
 	lamps.indicate(-1)
