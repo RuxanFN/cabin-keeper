@@ -158,6 +158,19 @@ static func length(P: PackedVector2Array) -> float:
 	return s
 
 
+## Plants the flag at a place (one of `places`, or what `pick` gave).
+static func head_for(p: Dictionary) -> void:
+	GameState.g.route = {"name": p.name, "x": p.at.x, "z": p.at.y, "u": p.uv.x, "v": p.uv.y}
+
+
+## The place called that; {} for none.
+func named(name: String) -> Dictionary:
+	for p in places:
+		if p.name == name:
+			return p
+	return {}
+
+
 ## What is under a spot on the sheet: {name, at, uv}. A place by its picture or its printed name; else the road there, or the very spot, with no name.
 func pick(uv: Vector2) -> Dictionary:
 	for p in places:

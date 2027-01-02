@@ -60,6 +60,8 @@ func _draw() -> void:
 			_log(x, m.x, m.y)
 		"quests":
 			_quests(x, m.x, m.y)
+		"ski":
+			_ski(x, m.x, m.y)
 		"fish":
 			_fish(x, m.x, m.y)
 		"album":
@@ -413,6 +415,44 @@ func _quests(x: NbInk, left: float, right: float) -> void:
 		if e.Q.st == "active" and int(S.n) > 1:
 			what += " (%d of %d)" % [int(e.Q.get("prog", 0)), int(S.n)]
 		x.para(what, left, top + 290, right - left, NbInk.FS.body, NbInk.RED if e.Q.st == "ready" else NbInk.INK, 3, e.Q.st == "ready")
+
+
+## Mending the ski lift (ski_hill.gd): a photo of each part, where it is and a button that leads you there, then the work at the lift.
+func _ski(x: NbInk, left: float, right: float) -> void:
+	var b := SkiHill.book()
+	var fitted: Array = b.fitted
+	var work := [["Fit the parts in the motor", SkiHill.PARTS.all(func(p): return p in fitted)], ["Hang up the fallen chair", b.get("chair", false)], ["Pull the lever", b.runs]]
+	var got := SkiHill.PARTS.filter(SkiHill.has)
+	x.title("The ski lift", side, "%d of 6 done" % (got.size() + work.filter(func(w): return w[1]).size()))
+	for i in SkiHill.PARTS.size():
+		var p: String = SkiHill.PARTS[i]
+		var E: Array = SkiHill.ERRANDS[p]
+		var top := 166.0 + i * 214.0
+		_photo(x, Vector2(left + 84, top + 92), Vector2(168, 168), (NbInk.wob(p) - 0.5) * 0.06, nb.part_portrait(p) if nb else null, true, Color("D9C6A2"), Color("B79F7A"), 48.0, 90)
+		var tx := left + 194
+		x.text(E[0], tx, top + 48, NbInk.FS.head, NbInk.BROWN, true)
+		if p in got:
+			x.tick(tx + NbInk.tw(E[0], NbInk.FS.head, true) + 40, top + 34, 1.0)
+			x.para("In the motor." if p in fitted else "You have it.", tx, top + 100, right - tx, NbInk.FS.small, NbInk.PENCIL)
+		else:
+			_lead(x, E[2], right, top + 42)
+			x.para(E[1], tx, top + 100, right - tx, NbInk.FS.small, NbInk.INK)
+	for i in work.size():
+		var y := 850.0 + i * 52.0
+		x.box(left + 14, y - 11, 12, "ski%d" % i)
+		if work[i][1]:
+			x.tick(left + 16, y - 11, 1.0, 0.9)
+		x.text(work[i][0], left + 48, y, NbInk.FS.small, NbInk.PENCIL if work[i][1] else NbInk.INK)
+	if not b.runs and got.size() == SkiHill.PARTS.size():
+		_lead(x, SkiHill.PLACE, right, 954.0)
+
+
+## The button that leads you to a place on the map; none until the roads are in.
+func _lead(x: NbInk, place: String, right: float, y: float) -> void:
+	if nb == null or DriveMap.of(get_tree()) == null:
+		return
+	var on: bool = GameState.g.get("route", {}).get("name", "") == place
+	buttons.append({"rect": x.button("Clear the route" if on else "Show the way", right, y, on), "act": func(): nb.lead_to(place)})
 
 
 func _fish(x: NbInk, left: float, right: float) -> void:

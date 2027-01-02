@@ -20,7 +20,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 
 static func _run(road: Node3D, player: CharacterBody3D) -> String:
 	var bad: Array[String] = []   # each is on its own: all that is wrong in one run
-	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player), _pass.bind(road, player), _late.bind(road, player)]:
+	for part: Callable in [_swing, _land.bind(road), _parts.bind(road), _quest.bind(road, player), _hours, _line.bind(road), _full.bind(road), _top.bind(road), _broken.bind(road, player), _ride.bind(road, player), _later.bind(road, player), _run_line.bind(road), _ski.bind(road, player), _pay, _life_rules, _lamps.bind(road), _people.bind(road, player), _pass.bind(road, player), _late.bind(road, player)]:
 		if OS.get_environment("SKI_PART") not in ["", part.get_method()]:   # one by itself, while working on it
 			continue
 		var why = await part.call()
@@ -394,6 +394,50 @@ static func _top(road: Node3D) -> String:
 static func _stand(space: PhysicsDirectSpaceState3D, x: float, z: float, from: float) -> float:
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, from - 40.0, z), 1))
 	return NAN if hit.is_empty() else hit.position.y
+
+
+## In the notebook's Quests from your first visit, or your first part: every part with a way there, and the motor and lever open it at that page.
+static func _quest(road: Node3D, player: CharacterBody3D) -> String:
+	var tree := road.get_tree()
+	var hill: SkiHill = road.ski
+	var paged := func() -> int: return NbContent.quest_pages().filter(func(p): return p.kind == "ski").size()
+	player.global_position = hill.to_global(Vector3(300, 60, 0))
+	GameState.g.erase("ski")
+	hill._physics_process(0.0)
+	if paged.call() != 0:
+		return "the ski lift is in the notebook before you have been there"
+	SkiHill.give("gear")
+	if paged.call() != 1 or NbContent.quest_pages().size() % 2 != 0:
+		return "with a part found the notebook has %d ski lift pages" % paged.call()
+	GameState.g.erase("ski")
+	player.global_position = hill.lever.global_position + Vector3(0, 0.3, 0)
+	hill._physics_process(0.0)
+	if paged.call() != 1:
+		return "a visit to the ski hill does not put the lift in the notebook"
+	var map := DriveMap.of(tree)
+	for place in SkiHill.ERRANDS.values().map(func(E): return E[2]) + [SkiHill.PLACE]:
+		if map.named(place).is_empty():
+			return "the notebook sends you to %s, which is not on the map" % place
+	var nb := tree.get_first_node_in_group("notebook") as Notebook
+	if nb == null:
+		return "no notebook to read about the ski lift in"
+	var was: Dictionary = GameState.g.get("route", {})
+	GameState.g.route = {}
+	nb.lead_to("Crystal Mine")
+	var led: String = GameState.g.route.get("name", "")
+	nb.lead_to("Crystal Mine")
+	var cleared: bool = GameState.g.route.is_empty()
+	GameState.g.route = was
+	if led != "Crystal Mine" or not cleared:
+		return "the notebook's way to the mine: flag at '%s', cleared by a second click: %s" % [led, cleared]
+	for act: Callable in [hill._at_motor, hill._at_lever, hill.read]:
+		act.call()
+		var kind: String = NbContent.book_pages()[nb.spread * 2].kind
+		var up := nb.open
+		nb.close()
+		if not up or kind != "ski":
+			return "%s opens the notebook: %s, at its %s page" % [act.get_method(), up, kind]
+	return ""
 
 
 ## Broken until it is mended by hand, then running for good.
