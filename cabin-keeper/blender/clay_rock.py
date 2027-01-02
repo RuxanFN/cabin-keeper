@@ -20,6 +20,16 @@ def cells(x, y, z, size, seed=0):
 def carve(x, y, z, size, amp, groove, seed=0):   # what to add to a distance so its face stands in blocks
     w = .18 * size[0] * noise(x, y, z, 1.7 / size[0]); e, r = cells(x + w, y - w, z + .5 * w, size, seed)
     return amp * (1 - 2 * r) * ss(e, 0, .8) + groove * (1 - ss(e, 0, .75))
+def stone_look(f, cut, e, snow=.60, line=None, wet=None):
+    """The colour of hewn rock: f(x, y, z) its distance, cut(x, y, z) -> (how deep in a hollow it lies 0..1, its flat face's number -1..1), so the paint follows the shape (hew.py).
+    The close surface (chips, cracks) is build_cliff_rock.py's tile, laid on by the game. line: more (+) or less snow. wet: 0..1, darkened by spray."""
+    def c(x, y, z):
+        gx, gy, gz = (f(x + e, y, z) - f(x - e, y, z)), (f(x, y + e, z) - f(x, y - e, z)), (f(x, y, z + e) - f(x, y, z - e)); up = gz / np.maximum(np.sqrt(gx * gx + gy * gy + gz * gz), 1e-9)
+        near, r = cut(x, y, z); q = mix(mix(paint(len(x), 0x7C7E88), 0x5E606C, .7 * ss(r, 0, 1)), 0x9A9AA0, .6 * ss(r, 0, -1)); bed = soft_noise(x * .05, y * .05, z * .55 + .5 * soft_noise(x * .12, y * .12, z * .1))   # beds running through all the blocks
+        q = mix(q, 0x8B7F74, .45 * ss(bed, .1, .9)); q = mix(q, 0x55596A, .35 * ss(-bed, .2, .9)); q = mix(q, 0x3E404C, .6 * near); q = q * (1 + .10 * np.clip(up, -1, 0) + .05 * soft_noise(x * .9, y * .9, z * .9))[:, None]
+        if wet is not None: q = mix(q, 0x3F4552, .6 * wet(x, y, z))
+        up = up + (line(x, y, z) if line else 0) + .05 * soft_noise(x * 1.1, y * 1.1, z * 1.1) + .03 * soft_noise(x * 3.3, y * 3.3, z * 3.3); return mix(mix(q, SNOWB, ss(up, snow - .03, snow + .03)), SNOWC, ss(up, snow + .01, snow + .10))
+    return c
 def rocky(f, e, snow=.62, line=None, warm=0, seed=0, size=(6, 6, 4)):
     """The colour of rock f(x, y, z): snow where it faces up enough, blue at the snow's edge, each block its own tone. line(x, y, z): more (+) or less snow."""
     def c(x, y, z):
@@ -29,12 +39,16 @@ def rocky(f, e, snow=.62, line=None, warm=0, seed=0, size=(6, 6, 4)):
         q = mix(q, 0x7A6A5E, warm * ss(noise(x, y, z, .7 / e), 0, 1)); s = ss(up, snow - .07, snow + .07)
         return mix(mix(q, SNOWB, s), SNOWC, ss(up, snow + .02, snow + .2))
     return c
-def boulders(c, spots, seed=0, snow=.55, k=.06):
-    """Round-shouldered rocks: (x, y, z of its middle, radius[, squash])."""
+def boulders(c, spots, seed=0, snow=.55, k=.06, cuts=0):
+    """Round-shouldered rocks: (x, y, z of its middle, radius[, squash]). cuts: broken flat on this many sides instead."""
     for i, q in enumerate(spots):
         X, Y, Z, r = q[:4]; sq = q[4] if len(q) > 4 else .72; a = 1 + .25 * (h3(i, seed, 1, 3) - .5); b = 1 + .3 * (h3(i, seed, 2, 3) - .5)
         cap = lambda x, y, z, X=X, Y=Y, Z=Z, r=r, sq=sq, i=i: ss((z - Z) / (r * sq) + .22 * noise(x + i * 5, y, z * 0, 1.6 / r) - .12 * np.hypot(x - X, y - Y) / r, snow - .28, snow - .16)   # one smooth cap of snow, not flecks
         f = lambda x, y, z, X=X, Y=Y, Z=Z, r=r, a=a, b=b, sq=sq, i=i, cap=cap: (lambda s: ell(x, y, z, (X, Y, Z), (r * a, r * b, r * sq)) + (1 - s) * carve(x + i * 7, y, z, (r * .9, r * .9, r * .7), r * .09, r * .07, seed + i) - .07 * r * s)(cap(x, y, z))
+        if cuts:
+            q_ = np.random.default_rng(seed * 100 + i); nn = q_.standard_normal((cuts, 3)); nn[:, 2] = np.abs(nn[:, 2]) * .8; nn /= np.linalg.norm(nn, axis=1)[:, None]; dd = r * q_.uniform(.62, .86, cuts) * np.sqrt(nn[:, 0] ** 2 + nn[:, 1] ** 2 + (nn[:, 2] * sq) ** 2)
+            f = lambda x, y, z, X=X, Y=Y, Z=Z, r=r, a=a, b=b, sq=sq, nn=nn, dd=dd: np.maximum(ell(x, y, z, (X, Y, Z), (r * a, r * b, r * sq)), np.max([n[0] * (x - X) + n[1] * (y - Y) + n[2] * (z - Z) - d for n, d in zip(nn, dd)], 0))
+            c.P(f, stone_look(f, lambda x, y, z, i=i: (x * 0, x * 0 + 2 * h3(i, seed, 5, 1) - 1), r * .12, snow + .08), (X - r * 1.35, X + r * 1.35, Y - r * 1.35, Y + r * 1.35, Z - r, Z + r), k * r); continue
         c.P(f, lambda x, y, z, f=f, r=r, i=i, cap=cap: mix(rocky(f, r * .08, 9, seed=seed + i, size=(r * .9,) * 3, warm=.3)(x, y, z), SNOWC, cap(x, y, z)), (X - r * 1.35, X + r * 1.35, Y - r * 1.35, Y + r * 1.35, Z - r * 1.0, Z + r * 1.0), k * r)
 def cliff(u, v, z, top, foot=0.0, lean=.16, steps=3, amp=1.0, seed=0):
     """A cliff: u runs along it, v goes into the rock (0 its foot line), z up; `top` its height. Steps back in ledges, breaks into tall blocks."""
