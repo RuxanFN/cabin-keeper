@@ -684,7 +684,7 @@ static func icon_rect(name: String) -> TextureRect:
 	return fit(r, Vector2(16, 16))
 
 
-## A shop row's picture, drawn straight on the paper (28x29 art from tools/bake_shop_icons.py).
+## A shop row's picture, drawn straight on the paper (28x29 art from tools/bake_clay_icons.py).
 static func tile(name: String) -> TextureRect:
 	var r := icon_rect(name)
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
