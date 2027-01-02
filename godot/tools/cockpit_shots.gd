@@ -57,6 +57,8 @@ func _ready() -> void:
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
 	if "--event" in OS.get_cmdline_user_args():   # tonight's weather, e.g. `--event blizzard` or `--event calm` (Snowfall reads it)
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
+	if "--hud" in OS.get_cmdline_user_args():   # HUD size, 0.5 to 2
+		GameState.settings["hud"] = float(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--hud") + 1])
 	if "--fsr" in OS.get_cmdline_user_args():   # the same pictures with Upscaling on
 		GameState.settings["q_up"] = 1
 		Quality.apply(get_tree())

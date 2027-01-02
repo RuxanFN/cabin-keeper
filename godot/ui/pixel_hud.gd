@@ -21,12 +21,13 @@ static func sizes() -> Vector2i:
 	return Vector2i(PixelUi.px(), pixel())
 
 
-## Screen pixels per art pixel of the HUD: 2 at 1080p, 3 at 1440p, 4 at 4K. "HUD size" in the settings and the largest text add a whole one.
+## Screen pixels per art pixel of the HUD: 2 at 1080p, 3 at 1440p, 4 at 4K. "HUD size" in the settings and the largest text add a whole one; under 100% it is the nearest whole one down to 1.
 static func pixel() -> int:
 	var win := (PixelUi.window if PixelUi.window else (Engine.get_main_loop() as SceneTree).root).size
 	var k := maxi(2, mini(win.x / 850, win.y / 480))
 	var fits := maxi(k, mini(win.x / 420, win.y / 230))
-	return mini(roundi(k * PixelUi._text_k()) + clampi(roundi((float(GameState.settings.get("hud", 1.0)) - 1.0) * 2.0), 0, 2), fits)
+	var size := float(GameState.settings.get("hud", 1.0))
+	return clampi(roundi(k * PixelUi._text_k() * minf(size, 1.0)) + clampi(roundi((size - 1.0) * 2.0), 0, 2), 1, fits)
 
 
 static func zoom() -> float:

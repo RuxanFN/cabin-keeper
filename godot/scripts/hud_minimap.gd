@@ -2,11 +2,12 @@ class_name HudMinimap
 extends Control
 ## The car's minimap (Kevin, 2027-01-01), bottom right while you drive, in either view: the tourist map stood up in 3D (minimap_world.gd), seen
 ## from behind and above the car and turning with it, in the gauges' wooden rim. The way to where the map's flag stands (`GameState.g.route`,
-## drive_map.gd) lies on the roads, with the place's name and how far it is under it; a flag at the rim shows which way while it is further off
-## than the picture goes. Get there and the flag is taken down. Put away while the tourist map itself is up.
+## drive_map.gd) lies on the roads, with the place's name and how far it is under it, and a 3D flag stands at its end: seen only once that is in
+## the picture. Get there and the flag is taken down. Put away while the tourist map itself is up.
 
 const RIM := 121         ## art pixels across (`dial_map`, tools/bake_ui_art.py), 3 clear rows over it
 const FACE := 109        ## the hole in it
+const FOOT := 4          ## art pixels under the line of words: lower than the HUD's own margin (Kevin, 2027-01-01)
 const LOOK := 0.4        ## s between two looks for the way
 const TILT := 0.66       ## rad the camera looks down
 const FOV := 34.0
@@ -27,7 +28,6 @@ var _wait := 0.0
 var _sig := Vector2i.ZERO
 var _wide := NEAR
 var _turn := INF
-var _edge := Vector2.INF   ## where at the rim the flag is, art pixels
 
 
 func _init() -> void:
@@ -113,7 +113,7 @@ func _lay_out() -> void:
 		$Face.position = Vector2(6, 9) * p
 		$Face.size = Vector2(FACE, FACE) * p
 		size = Vector2(RIM, RIM + 4 + 11) * p   # the line under it always has its place, so the map never jumps
-	position = (PixelHud.area(self) / p).floor() * p - size - Vector2(PixelHud.MARGIN, PixelHud.MARGIN) * p
+	position = (PixelHud.area(self) / p).floor() * p - size - Vector2(PixelHud.MARGIN, FOOT) * p
 	words.reset_size()
 	words.position = Vector2(roundf((RIM * p - words.size.x) / 2.0 / p) * p, (RIM + 6) * p)
 
@@ -125,7 +125,7 @@ func _look(car: Node3D, dt: float) -> void:
 	var yaw := atan2(-ahead.x, -ahead.z)
 	_turn = yaw if _turn == INF else lerp_angle(_turn, yaw, 1.0 - exp(-dt * 6.0))   # a little behind the car, so a wobble of the wheel does not shake it
 	var back := Basis(Vector3.UP, _turn).z
-	world.drive(at, yaw, Vector2(back.x, back.z))
+	world.drive(at, yaw)
 	var v: float = absf(car.forward_speed()) if car.has_method("forward_speed") else 0.0
 	_wide = lerpf(_wide, lerpf(NEAR, FAR, clampf(v / FAST, 0.0, 1.0)), 1.0 - exp(-dt * 1.2))
 	var basis := Basis(Vector3.UP, _turn) * Basis(Vector3.RIGHT, -TILT)
@@ -140,8 +140,6 @@ func _look(car: Node3D, dt: float) -> void:
 		if run > _wide * 3.0:
 			break
 	world.lead(near)
-	var was := _edge
-	_edge = Vector2.INF
 	world.flag.visible = way.size() > 1
 	if way.size() > 1:
 		var to := Vector2(GameState.g.route.x, GameState.g.route.z)
@@ -150,13 +148,6 @@ func _look(car: Node3D, dt: float) -> void:
 		var q := _back * Vector3(to.x, 0, to.y)
 		world.flag.position = q
 		world.flag.rotation.y = _turn
-		var far := (Basis(Vector3.UP, _turn).inverse() * (q - mid)) * Vector3(1, 0, sin(TILT)) / _wide
-		var out := Vector2(far.x, far.z)
-		if out.length() > 0.44:
-			_edge = (Vector2(6, 9) + Vector2.ONE * FACE / 2.0 + out.normalized() * (FACE / 2.0 - 8.0)).round()
-	if _edge != was:
-		$Face.queue_redraw()
-		queue_redraw()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -185,6 +176,3 @@ static func far(m: float) -> String:
 
 func _draw() -> void:
 	draw_texture(PixelUi.icon("dial_map"), Vector2.ZERO)
-	if _edge != Vector2.INF:
-		var t := PixelUi.icon("map_flag")
-		draw_texture(t, ((_edge * PixelUi.px()) - t.get_size() / 2.0).snapped(Vector2.ONE * PixelUi.px()))
