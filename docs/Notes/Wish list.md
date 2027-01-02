@@ -96,6 +96,9 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Morning of night 8: you mend the broken fence, a satisfying 3D minigame (hammer in nails)
 - [ ] The secret bookcase cannot be opened before night 10. Night 10: a cutscene of Biscuit meowing at it, then it opens. (The demo will end there, in a cut version of its own: **do not build the demo version or its ending yet**)
 
+### E1 metal
+- [ ] All metal in the game shines like metal, none of it flat like plastic (Christian, 2027-01-01). Everything: pots, kettle, knife, axe, shovel, lanterns, stove, hinges, keys, coins, till, signs, railings, lamp posts, the train, cars, tools and town. Each its own: polished brass and copper, brushed steel, dark iron with a soft sheen, rust where it is old. To know first: the world has no environment reflections (`car_shine.gd`: only cars get a picture to mirror), and much of the clay carries one metal value for a whole model (`clay_look.gd`, `clay.gdshader`), capped at .3 in `build_cabin_clay.py`. Solve it once in the shared look, not model by model, and measure the frame time. After the twelve chats, for it touches files of all tracks
+
 ## Do first
 - [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")
 
