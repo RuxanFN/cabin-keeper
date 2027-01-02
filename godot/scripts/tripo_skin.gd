@@ -673,7 +673,7 @@ func _curl(dt: float) -> void:
 		for ch in (guest.elbows[i] as Node3D).get_children():
 			if ch is Node3D and (ch as Node3D).visible and not ch.name.begins_with("Hand") and not ch.name.begins_with("Fing"):
 				held = true
-		if guest.eat != null:
+		if guest.eat != null and guest.lap != null:
 			held = i == 1 or guest.eat.put   # the bowl rides on an open mitten
 		_grip[i] = move_toward(_grip[i], 1.0 if held else 0.15, dt * 5.0)   # a little curl at rest: a relaxed hand
 		var z: float = (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i]   # toward the palm, which faces the leg
@@ -682,6 +682,7 @@ func _curl(dt: float) -> void:
 
 
 var _open := 0.0
+var _sad := 0.0
 
 
 ## Talking, eating and drinking open the model's own painted mouth: the "open" blend shape (smooth_eyes) drops the lower
@@ -689,12 +690,16 @@ var _open := 0.0
 func _open_mouth(dt: float) -> void:
 	var m: MeshInstance3D = guest.mouth
 	var want := clampf((m.scale.y - 0.2) / 1.3, 0.0, 1.0) if m != null and m.visible else 0.0
-	if _open == want:
+	var low := clampf(-float(guest.face.cur.smile), 0.0, 1.0) if guest.face else 0.0
+	if _open == want and _sad == low:
 		return
 	_open = move_toward(_open, want, dt * 12.0)
+	_sad = move_toward(_sad, low, dt * 2.5)
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin and mi.get_blend_shape_count() > 0:
 			mi.set_blend_shape_value(0, _open)
+			if mi.get_blend_shape_count() > 1:
+				mi.set_blend_shape_value(1, _sad)
 
 
 static var _hide: StandardMaterial3D = null
@@ -739,7 +744,7 @@ var bearded := false   ## a beard over the chest: the head turns less (it twists
 ## Tripo sculpts each painted eye a little into the head, so a lid painted over it still showed the dent's rim. Under each
 ## eye ([x, y, w, h], person space) the surface is eased onto the curve of the face around it (a quadratic fitted to a
 ## ring outside the eye), once per model, in this body's mesh copy. The paint stays; only the dent goes.
-func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false, beard_drop := 0.4, long_hair := false) -> void:   # beard_drop: how far under the chin a beard may reach
+func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false, beard_drop := 0.4, long_hair := false, frown := false) -> void:   # beard_drop: how far under the chin a beard may reach
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null:
 			continue
@@ -856,7 +861,14 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		am.clear_surfaces()
 		if shapes.any(func(x): return not x.is_empty()):
 			am.add_blend_shape("open")
-			am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+			if frown:
+				am.add_blend_shape("sad")
+				for si in arrs.size():
+					if not shapes[si].is_empty():
+						shapes[si].append(_frown(arrs[si], xf, xi, mouth))
+				for pk in pockets:
+					pk[1].append(_frown(pk[0], xf, xi, mouth))
+			am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED   # _shape
 		for si in arrs.size():
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[si], shapes[si], lods_of(arrs[si]), fmts[si])
 			am.surface_set_material(si, mats[si])
@@ -865,7 +877,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 				continue
 			var nb := []
 			if shapes.any(func(x): return not x.is_empty()):
-				nb = [_zero_shape(pipes[pi], arrs[pi])]
+				nb = [_shape(pipes[pi], [])]
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pipes[pi], nb, {}, fmts[pi])
 			am.surface_set_material(am.get_surface_count() - 1, mats[pi])
 			am.surface_set_name(am.get_surface_count() - 1, "Pipe")
@@ -939,8 +951,10 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 	var mh := float(m[3])
 	var small := maxf(mh * 0.5 + 0.012, 0.02)
 	var D := small if beard else maxf(small, minf(0.4 * (eye_y - my), 0.62 * float(m[2])))   # how deep the lip is at the middle: most of the way to the chin, or just the lip inside a beard (its lumps tear)
+	# over the painted smile, all of it (data/tripo_mouths.gd): cut through the paint, half of it stayed up as a second mouth over the open one
+	var line := Vector2(m[4], m[5]) if m.size() > 5 else Vector2(my - 0.05 * mh, 0.6 * mh)
 	var top := func(x: float) -> float:   # the smile: low in the middle, up at the corners
-		return my - 0.15 * mh + 0.4 * mh * pow((x - mx) / hw, 2)
+		return line.x + line.y * pow((x - mx) / hw, 2)
 	var bot := func(x: float) -> float:   # the lip's lower edge: a lens that meets the smile at the corners
 		return top.call(x) - D * (1.0 - pow((x - mx) / hw, 2))
 	var lists := {}   # every per-vertex array, to copy or blend vertices onto new ones
@@ -988,7 +1002,7 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 	zs.sort()
 	var zfront: float = zs[int(zs.size() * 0.7)]   # the face's front at the mouth itself (the frontmost point was the nose's, or a scarf's, and the lip behind it was left uncut)
 	for v in nv:   # no deeper than the skin goes: a scarf or a collar under the chin is no lip
-		var under: float = my - 0.15 * mh - P[v].y
+		var under: float = line.x - P[v].y
 		if absf(P[v].x - mx) < hw * 0.5 and under > small and under < D + 0.004 and P[v].z > zfront - 0.04 and (xf.basis * ns[v]).z > 0.0:
 			if hue_off.call(v) > 0.17:
 				D = maxf(small, under - 0.004)
@@ -1182,31 +1196,11 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 		var k := 1.0 - pow(clampf((P[v].x - mx) / hw, -1.0, 1.0), 2)   # the corners stay shut: the gap opens as a lens
 		var h := clampf((P[v].y - bot.call(P[v].x)) / maxf(0.0001, D * k), 0.0, 1.0)   # 0 at the chin, 1 at the lip's edge
 		out[lip[v]] = xi.basis * Vector3(0, -drop * k * h, 0.005 * k * sin(h * PI * 0.8))   # rolled forward into a soft lower lip
-	var bs := []
-	bs.resize(Mesh.ARRAY_MAX)
-	bs[Mesh.ARRAY_VERTEX] = out
-	var zn := PackedVector3Array()
-	zn.resize(total)
-	bs[Mesh.ARRAY_NORMAL] = zn
-	if lists.has(Mesh.ARRAY_TANGENT):
-		var zt := PackedFloat32Array()
-		zt.resize(total * 4)
-		bs[Mesh.ARRAY_TANGENT] = zt
-	var pbs := []
-	pbs.resize(Mesh.ARRAY_MAX)
 	var pz := PackedVector3Array()
 	pz.resize(remap.size() + bits.size())
 	for n: int in bits:
 		pz[n] = xi.basis * Vector3(0, 0, 0.012)
-	pbs[Mesh.ARRAY_VERTEX] = pz
-	var pn := PackedVector3Array()
-	pn.resize(pz.size())
-	pbs[Mesh.ARRAY_NORMAL] = pn
-	if lists.has(Mesh.ARRAY_TANGENT):
-		var pt := PackedFloat32Array()
-		pt.resize(pz.size() * 4)
-		pbs[Mesh.ARRAY_TANGENT] = pt
-	return [[bs], pocket, [pbs]]
+	return [[_shape(arr, out)], pocket, [_shape(pocket, pz)]]
 
 
 ## The pipe in a smoker's mouth, found by its colour: the frontmost thing by the mouth that is not the face's skin,
@@ -1311,18 +1305,53 @@ static func _sub_arrays(arr: Array, tris: PackedInt32Array) -> Array:
 
 
 ## A blend shape that moves nothing, for a surface added to a mesh that has one.
-static func _zero_shape(sub: Array, like: Array) -> Array:
-	var n: int = (sub[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+## The "sad" blend shape (Guest.FROWNERS): the painted smile [x, y, w, h] bent the other way, its middle up and its corners down, and the
+## face round it along with it, over the face's own curve.
+static func _frown(arr: Array, xf: Transform3D, xi: Transform3D, m: Array) -> Array:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var out := PackedVector3Array()
+	out.resize(vs.size())
+	var c := Vector2(m[0], m[1])
+	var hw := float(m[2]) * 0.5
+	var mh := float(m[3])
+	var near := []
+	var zf := -INF
+	for v in vs:
+		var p := xf * v
+		if absf(p.x - c.x) < hw * 2.1 and absf(p.y - c.y) < mh * 1.2 + 0.035:
+			near.append(p)
+			if absf(p.x - c.x) < hw * 0.7 and absf(p.y - c.y) < mh:
+				zf = maxf(zf, p.z)
+	near = near.filter(func(p): return p.z > zf - 0.05)
+	if near.size() < 12:
+		return _shape(arr, out)
+	var fit := _quad_fit(near, c)
+	var face := func(x: float, y: float) -> float: return fit[1] * x + fit[2] * y + fit[3] * x * x + fit[4] * y * y
+	for i in vs.size():
+		var p := xf * vs[i]
+		var x := p.x - c.x
+		var y := p.y - c.y
+		var u := absf(x) / hw
+		var k := (1.0 - smoothstep(0.95, 2.1, u)) * (1.0 - smoothstep(mh * 1.2, mh * 1.2 + 0.035, absf(y)))
+		k *= smoothstep(zf - 0.06, zf - 0.03, p.z)   # eased out round the cheeks and under the chin: cut off there, it left a crease
+		if k <= 0.0:
+			continue
+		var dy := mh * (0.55 - 1.15 * minf(u * u, 1.0)) * k
+		out[i] = xi.basis * Vector3(0.0, dy, 0.0 if fit.is_empty() else face.call(x, y + dy) - face.call(x, y))
+	return _shape(arr, out)
+
+
+## A blend shape that moves each of `arr`'s points by `by`. Whole, not as differences (the mesh's mode is NORMALIZED): a normal that changes by
+## nothing can't be stored as one, and every face got other light as its mouth opened.
+static func _shape(arr: Array, by: PackedVector3Array) -> Array:
 	var bs := []
 	bs.resize(Mesh.ARRAY_MAX)
-	var z := PackedVector3Array()
-	z.resize(n)
-	bs[Mesh.ARRAY_VERTEX] = z
-	bs[Mesh.ARRAY_NORMAL] = z.duplicate()
-	if like[Mesh.ARRAY_TANGENT] != null:
-		var zt := PackedFloat32Array()
-		zt.resize(n * 4)
-		bs[Mesh.ARRAY_TANGENT] = zt
+	var at: PackedVector3Array = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	for i in by.size():
+		at[i] += by[i]
+	bs[Mesh.ARRAY_VERTEX] = at
+	bs[Mesh.ARRAY_NORMAL] = arr[Mesh.ARRAY_NORMAL]
+	bs[Mesh.ARRAY_TANGENT] = arr[Mesh.ARRAY_TANGENT]
 	return bs
 
 

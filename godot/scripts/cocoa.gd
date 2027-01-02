@@ -618,7 +618,7 @@ func gift_prompt(g) -> Array:
 
 func give_cocoa(g) -> bool:
 	var n := _n()
-	if not n.get("cup") or not g.receive("cocoa", {"tier": n.get("cupQ", "ok")}):
+	if not n.get("cup") or not g.receive("cocoa", {"tier": n.get("cupQ", "ok"), "mallows": n.get("mallows", 0)}):
 		return false
 	n["cup"] = false
 	if n.get("goldMallow"):
@@ -640,7 +640,7 @@ func give_cookie(g) -> bool:
 	var iced: bool = i < (n.get("cookieDeco", []) as Array).size() and n.cookieDeco[i]
 	var loved := shape == cookie_shape(g)
 	var tip := (2 if fav else 0) + (1 if q == "perfect" else 0) - (1 if q == "crisp" else 0) + (1 if loved else 0) + (1 if iced else 0)
-	if not g.receive("cookie", {"tip": tip}):
+	if not g.receive("cookie", {"tip": tip, "type": ck}):
 		return false
 	_take_cookie(n, i)
 	g.say(SHAPE_LINES[shape] if loved and not fav else (ICED_LINES.pick_random() if iced and not fav else \

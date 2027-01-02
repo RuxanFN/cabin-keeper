@@ -183,7 +183,7 @@ static func tick_guest(g, dt: float) -> bool:
 
 
 func busy(g) -> bool:
-	return g.hearth != null or g.lying or (g.speech != null and g.mgr.now < g.speech.until) or g.arguing or g.anim == "toloft" or g.seat >= 3
+	return g.hearth != null or g.lying or g.eating() or (g.speech != null and g.mgr.now < g.speech.until) or g.arguing or g.anim == "toloft" or g.seat >= 3
 
 
 func wants(g) -> bool:

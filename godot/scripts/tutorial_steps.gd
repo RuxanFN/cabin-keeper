@@ -104,7 +104,7 @@ static func guest(T, again := false) -> Array:
 	if again:
 		out.append(_soup_row(T, func(): return n.pot == "ready" or n.pot == "cooking" and n.get("stirred", false) or n.bowl))
 	var nm := func() -> String: return short(T.guest().data.name)
-	out.append(_row("let_in", "hz_knock", "Let them in", func(): return "Someone's here!" if T.any_knocking() else "Listen for a knock", "Open the front door", func(): return DOOR_AT if T.any_knocking() else null,
+	out.append(_row("let_in", "hz_knock", func(): return "Wait for a knock" if T.guests.guests.all(func(x): return x.state == "none") else "Let them in", func(): return "Someone's here!" if T.any_knocking() else "They're on their way!", func(): return "Open the front door" if T.any_knocking() else "You'll hear them", func(): return DOOR_AT if T.any_knocking() else null,
 		func(): return T.guests.guests.any(func(x): return x.state in ["arriving", "sitting", "fed", "asleep"])))
 	out.append(_row("ask", "chat", "Ask what they'd like", func(): return "Say hi to %s!" % nm.call(), "Walk up and talk", func(): return T.guest_at(T.guest()),
 		func():
@@ -139,8 +139,6 @@ static func wish(T, g, k: String) -> Array:
 			return [_row("kettle", "cocoa", "Put the kettle on", "Cocoa for %s!" % nm, "Left of the fire", func(): return KETTLE_AT, func(): return n.kettle != "empty" or n.cup or over.call()),
 				_row("pour", "cocoa", "Pour the cocoa", "Wait for the whistle", "Hold, stop at gold", func(): return KETTLE_AT, func(): return n.cup or over.call()),
 				bring.call("chat", "Bring it to " + nm)]
-		"company":
-			return [_row("sit", "chat", "Sit with " + nm, "%s is lonely" % nm, "Take a chair nearby", at, over)]
 		"cat":
 			return [_row("lift", "paw", "Pick up " + T.cat_name(), "%s wants me!" % nm, "Hold on me!", func(): return T.cat_at(.7), func(): return T.cat_carried() or over.call()),
 				bring.call("chat", "Over to " + nm)]

@@ -208,6 +208,15 @@ func _nights(host: Node) -> String:
 	if n.outage.out or not NightEvents.power_on() or _nf._bulbs[0][0].emission_energy_multiplier == 0.0:
 		return "night 3: the lights should come back before dawn"
 	_serve_all()
+	var last: Guest = _gs.guests[0]   # fed is not enough: no bed while somebody up still hopes for something
+	last.state = "fed"
+	last.needs["cocoa"] = {"t": 50.0, "max": 50.0, "done": false, "failed": false}
+	if _nf.can_sleep() or not _nf.still_to_do().ends_with("still has a wish"):
+		return "night 3: a fed guest still wants cocoa and the bed says '%s'" % _nf.still_to_do()
+	last.needs.cocoa.failed = true
+	if not _nf.can_sleep():
+		return "night 3: a wish nobody can meet any more keeps you up ('%s')" % _nf.still_to_do()
+	last.state = "asleep"
 	_nf.skip_cine = true
 	var served := _gs.guests.size()
 	var guests_before: int = GameState.g.guestsServed

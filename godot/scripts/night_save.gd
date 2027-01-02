@@ -8,7 +8,7 @@ extends RefCounted
 const LEAVE := ["live", "convoOn", "nbOpen", "clickUsed", "tutRunning", "lastHour", "ending", "saved", "at"]   ## of this very moment, not of the night
 const GUEST := ["needs", "avoid", "knock_at", "seated_at", "fed_at", "warm_sum", "warm_n", "liked", "allergic", "tier", "dish_key", "well_made", "chef",
 	"lukewarm", "full_recipe", "cocoa", "cocoa_perfect", "cookie", "cookie_tip", "treats", "treat_tip", "pet_near", "talked", "talked_pref", "arrive_snow",
-	"comp_t", "cat_t", "wait_needs", "loo_want", "loo_done", "loo_yuck", "sauna", "sauna_want", "shawl", "waited", "eat_total"]
+	"cat_t", "wait_needs", "queue", "loo_want", "loo_done", "loo_yuck", "sauna", "sauna_want", "shawl", "waited", "eat_total"]
 const NEAR := 25.0   ## m from the cabin within which the keeper comes back where they stood; from further off, by the hearth
 
 
@@ -72,9 +72,11 @@ static func _plain(v: Variant) -> Variant:
 
 
 static func _guest(g: Guest, now: float, due: float) -> Dictionary:
-	var d := {"data": _plain(g.data), "seat": g.seat, "state": g.state, "car": g.car != null, "eating": g.lap != null, "bed": "", "meta": {}}
+	var d := {"data": _plain(g.data), "seat": g.seat, "state": g.state, "car": g.car != null, "bed": "", "meta": {}}
 	for k in GUEST:
 		d[k] = _plain(g.get(k))
+	if g.course != null:
+		d.queue.push_front(_plain(g.course))   # from the start of it
 	for k in g.get_meta_list():
 		if not g.get_meta(k) is Object:
 			d.meta[String(k)] = _plain(g.get_meta(k))
@@ -105,6 +107,7 @@ static func seat(mgr: Guests, saved: Dictionary) -> void:
 		for k in GUEST:
 			if d.has(k):
 				g.set(k, d[k])
+		g.needs.erase("company")   # a night from before the lonely wish went
 		for k in d.meta:
 			g.set_meta(k, d.meta[k])
 		if d.state == "none":
@@ -120,8 +123,10 @@ static func seat(mgr: Guests, saved: Dictionary) -> void:
 		g.pose_sit(true, s.h)
 		if d.car:
 			mgr.to_park.append(g)
-		if d.state == "fed" and d.eating:
-			g._bowl_at(s.h)
+		if d.get("eating", false):   # a night from before guests had a queue
+			g.queue = [{"k": "meal", "item": g.dish_key, "total": g.eat_total}]
+		if d.state in ["sitting", "fed"]:
+			g._next_course()
 		elif d.state == "asleep":
 			g.doze_k = 1.0
 			match d.bed:

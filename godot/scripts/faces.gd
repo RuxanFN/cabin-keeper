@@ -61,6 +61,10 @@ func mood_of() -> String:
 		return "cold" if g.mgr.storm() > 0.6 else "neutral"
 	if (g.state == "sitting" or g.state == "fed") and g.pending().has("cold") and not g.shawl:
 		return "cold"
+	if g.data.get("homesick", false) and g.needs.has("sweet") and g.state in ["sitting", "fed"]:   # Tilly, until there are cookies
+		return "sad" if g.pending().has("sweet") else "happy"
+	if g.snack != null:
+		return "happy"
 	if g.state == "fed" and g.lap != null:
 		return "content"
 	if g.state == "sitting" and g.needs.has("food") and not g.needs.food.done and g.needs.food.t < D.NEEDS.food.patience * 0.3:
@@ -99,7 +103,7 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 
 ## Seated body language: each hand eases toward where the mood puts it (torso space) and the arm follows by IK.
 func body_language(dt: float, t: float, talking: bool) -> void:
-	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or g.hearth or g.anim != "" or g.knock_anim > 0.0:
+	if not (g.state == "sitting" or g.state == "fed") or g.eating() or g.hearth or g.anim != "" or g.knock_anim > 0.0:
 		hands = null
 		return
 	var mood := mood_of()

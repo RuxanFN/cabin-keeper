@@ -98,20 +98,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The fishing rod can be put back
 - [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
 
-### D1 guests
-- [ ] Opal and others rest with their arms sticking out. An old bug: check every guest in every seat and bed
-- [ ] On every guest the talking mouth shows under the normal one: one mouth
-- [ ] Rosa on night 2 sits with her eyes shut until she has her soup
-- [ ] Guests really drink cocoa and eat cookies, one thing after another in the order you gave them
-- [ ] Tilly (night 3) looks sad, and happy once she has her cookies
-- [ ] The musician's instrument is removed
-- [ ] The "lonely" need is removed
-- [ ] Waiting guests knock on the door
-- [ ] The tutorial says "Let them in" only once they are at the door
-- [ ] No sleeping while there are guests to look after or quests open
-- [ ] Halvard (night 2) stays awake until he has his ice pick back, even if he was fed first
-- [ ] Reputation grows a bit too fast (4 stars on night 6): a little slower
-
 ### D2 nights 4 and 5
 - [ ] Lighting candles in the power cut with something in your hands gives you three arms: put it down first, take it up again after
 - [ ] Candles to light are highlighted, no marker over them

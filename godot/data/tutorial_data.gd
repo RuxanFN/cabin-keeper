@@ -12,7 +12,7 @@ const GUIDE = [   ## [picture (assets/px), name, a line or two, the lessons "Sho
 	["basket", "Groceries", "At Pruitt's in town: take a basket, fill it, pay Walt."],
 	["pantry", "The pantry", "Take the bag to the shelves. {B} orders crates to the cabin."],
 	["hz_knock", "Guests", "Open when they knock. Talk to them to hear what they'd like."],
-	["chat", "Wishes", "A quilt, cocoa, company, a song: look at a guest to see it.", ["wishes"]],
+	["chat", "Wishes", "A quilt, cocoa, a cookie, a song: look at a guest to see it.", ["wishes"]],
 	["coin", "Tips and reviews", "Warm, quick and tasty earns more stars in the morning."],
 	["moon", "Bedtime", "Everyone fed? {E} at the bed ends the night.", ["bed"]],
 	["scarf", "Staying warm", "Outside you get cold. Any fire warms you up.", ["warm"]],

@@ -99,6 +99,17 @@ func _run(gs: Guests) -> String:
 		return "Old Halvard's talk: still on %s, the pick '%s', label '%s'" % [gs.convo.on, G_.icePick, gs._label(hal)]
 	if S.pick_due(3) or not S.pick_due(4):
 		return "with his pick out Halvard should come again after two nights, not one"
+	# fed first: he still stays up until his pick is back (Christian, 2027-01-01)
+	hal.avoid = null
+	for k in hal.needs:
+		hal.needs[k].done = k != "food"
+	hal.receive("soup", {"dish": "soup", "tier": "good", "ings": []})
+	hal.eat = {"ph": 0.0, "len": 3.6, "bite": 5, "bites": 5, "pause": 0.0, "look": 0.0, "look_y": 0.0, "full": false, "put": false, "hot": false, "drink": 0.0, "hold": 0.0, "from": null, "arms": hal._arm_pose(), "in": 1.0}   # the last of it
+	if not await _until(func(): return hal.course == null and gs.now >= hal.talk_until, 60.0):
+		return "Old Halvard never finished his bowl (%s)" % [hal.eat]
+	await _until(func(): return hal.state == "asleep", 4.0)
+	if hal.state != "fed" or not hal.wait_needs:
+		return "fed before he had his pick back, Old Halvard is %s" % hal.state
 	G_.ice = 3
 	if gs._label(hal) != "E: give Old Halvard the ice pick back":
 		return "with the ice open his prompt is '%s'" % gs._label(hal)
@@ -107,6 +118,8 @@ func _run(gs: Guests) -> String:
 		gs.convo.advance()
 	if G_.icePick != "back" or S.pick_due(9) or not await _until(func(): return G_.visitGifts.has("fisherman"), 30.0):
 		return "the pick is '%s', his gift given %s" % [G_.icePick, G_.visitGifts.has("fisherman")]
+	if not await _until(func(): return hal.state == "asleep", 40.0):
+		return "with his pick back Old Halvard never went to sleep (pending %s, speech %s)" % [hal.pending(), hal.speech]
 	G_.visitGifts.erase("fisherman")
 	gs.clear_guests()
 	# Dot's arc: stage 0 due on night 4, moves on a stage once she was in the inn

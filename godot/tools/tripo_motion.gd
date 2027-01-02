@@ -257,8 +257,8 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 			if g.lap == null:   # seated once, as the game does: the meal eases the arms from where they are
 				g.pose_sit_blend(1.0, 0.5)
 				g.dish_key = "soup"
-				g._bowl_at(0.5)
-				g.eat_total = 60.0
+				g.course = {"k": "meal", "item": "soup", "total": 60.0}
+				g._bowl_at(0.5, "soup")
 				g.lukewarm = true
 			g._eating(dt, t)
 			if clip == "drink":

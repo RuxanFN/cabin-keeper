@@ -156,7 +156,7 @@ static func guest_rows() -> Array:
 static func wish(g, k: String) -> String:
 	if k == "food":
 		return Recipes.RECIPES[g.data.likes].name + (", no " + g.avoid.word if g.avoid else "")
-	return {"cold": "A warm quilt", "cocoa": "Hot cocoa", "company": "Some company", "sweet": "Something sweet", "music": "Some music",
+	return {"cold": "A warm quilt", "cocoa": "Hot cocoa", "sweet": "Something sweet", "music": "Some music",
 		"cat": "To meet " + String(GameState.g.get("catName", "Biscuit"))}.get(k, k)
 
 
@@ -203,8 +203,6 @@ static func need_info(g, k: String) -> Dictionary:
 			else:
 				how = Keys.say("Hold left click, stop at line")
 			return {"title": "Wants hot cocoa", "how": how}
-		"company":
-			return {"title": "Lonely", "how": "Stay close to them (%d%%)" % mini(100, floori(float(g.comp_t) / 12.0 * 100.0))}
 		"cat":
 			return {"title": "Wants to meet " + cat, "how": ("Take %s over to them" % cat) if carried else ("Pick up %s and bring her over" % cat)}
 		"sweet":

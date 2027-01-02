@@ -80,6 +80,11 @@ func _ready() -> void:
 		shots.dir = args[args.find("--guest-shots") + 1]
 		add_child(shots)
 		return
+	if "--rest-shots" in args:
+		var rs: Node = load("res://tools/rest_shots.gd").new()
+		rs.dir = args[args.find("--rest-shots") + 1]
+		add_child(rs)
+		return
 	if auto_start and "--check" not in args:
 		seating = true
 		_first_night.call_deferred()
@@ -301,7 +306,7 @@ func unlocked_recipes() -> Array:
 ## cannot eat.
 func make_needs(data: Dictionary) -> Dictionary:
 	var night: int = GameState.g.night
-	var pool := ["cold", "cocoa", "company", "cat"]
+	var pool := ["cold", "cocoa", "cat"]
 	if is_u("cookies"):
 		pool.append("sweet")
 	if GameState.g.gifts.get("record", false):
@@ -452,8 +457,6 @@ func _seat_guests(order: Array) -> void:
 		var g := add_guest(o[0], o[1])
 		g.knock_at = INF if GameState.g.night == 1 and not GameState.g.tutDone and o == order[0] else tk   # the first traveler waits for the tutorial (1.0 resetGuests)
 		tk += 45.0 + randf() * 40.0 + (15.0 if GameState.n.get("event", "") == "fog" else 0.0)
-		if GameState.n.get("event", "") == "fog" and not g.needs.has("company") and randf() < 0.5:
-			g.needs.company = {"t": D.NEEDS.company.patience, "max": D.NEEDS.company.patience, "done": false, "failed": false}
 	story.seat_groups()
 
 

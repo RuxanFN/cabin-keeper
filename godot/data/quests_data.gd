@@ -6,9 +6,9 @@ const UNIQUES = [
 	{
 		"key": "bram",
 		"name": "Bram Holloway",
-		"role": "Travelling accordionist",
+		"role": "Travelling singer",
 		"perk": "music",
-		"carry": "case",
+		"carry": "suitcase",
 		"likes": "stew",
 		"pref": "warm",
 		"from": 3,
@@ -28,19 +28,19 @@ const UNIQUES = [
 		},
 		"hello": [
 			[
-				"Evening! Bram Holloway, accordion, waltzes, the odd sea shanty. I play for my supper, if you'll have me.",
-				"Somewhere near the fire, please. The bellows hate the cold."
+				"Evening! Bram Holloway, waltzes, ballads, the odd sea shanty. I sing for my supper, if you'll have me.",
+				"Somewhere near the fire, please. The voice hates the cold."
 			],
 			[
-				"The accordion remembers this place. It played in tune the whole way up the hill.",
-				"Same as last time: something hot, and I'll play for whoever's lonely."
+				"I remembered this place. I sang in tune the whole way up the hill.",
+				"Same as last time: something hot, and I'll sing for whoever's listening."
 			],
 			[
 				"I wrote a tune about your cabin. It's mostly about the stew."
 			]
 		],
 		"idle": [
-			"*runs a thumb along the keys*",
+			"*hums a waltz under his breath*",
 			"Every cabin has a tune. Yours is in three-four time.",
 			"A room with a fire and nobody singing is a waste of a fire."
 		]
@@ -703,7 +703,7 @@ const QUESTS = {
 							[
 								"You could split them yourself.",
 								[
-									"(shy) With these fingers? I'd never play again. Please?"
+									"(shy) And write with the other hand? I'd lose the beat. Please?"
 								]
 							]
 						]
@@ -721,7 +721,7 @@ const QUESTS = {
 				"n": 1,
 				"self": true,
 				"dish": "stew",
-				"goal": "Serve Bram stew while he plays the ending.",
+				"goal": "Serve Bram stew while he sings the ending.",
 				"intro": [
 					"(content) The last verse is about the end of a long cold night. Somebody brings you stew. You stop shivering.",
 					"(shy) I can't write it unless it happens. Would you?",
@@ -730,7 +730,7 @@ const QUESTS = {
 							[
 								"One bowl of stew for the composer.",
 								[
-									"(excited) And I'll play while you serve. Like a proper premiere!"
+									"(excited) And I'll sing while you serve. Like a proper premiere!"
 								]
 							],
 							[
@@ -744,8 +744,8 @@ const QUESTS = {
 				],
 				"done": [
 					"(excited) That's it. That's the ending. Listen.",
-					"*plays the whole waltz, start to finish, and the room goes quiet to hear it*",
-					"(proud) 'The Keeper's Waltz.' It's yours. Everywhere I play from now on, they will hear about this one."
+					"*sings the whole waltz, start to finish, and the room goes quiet to hear it*",
+					"(proud) 'The Keeper's Waltz.' It's yours. Everywhere I sing from now on, they will hear about this one."
 				],
 				"pay": 25
 			}
@@ -1969,7 +1969,7 @@ const SMALL_TALK = {
 			{
 				"ask": [
 					[
-						"What are you playing tonight?",
+						"What are you singing tonight?",
 						[
 							"(excited) A polka. Ruins everyone's digestion. Worth it."
 						]
