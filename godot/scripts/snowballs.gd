@@ -235,7 +235,7 @@ func _physics_process(dt: float) -> void:
 
 ## Whatever the ball runs into between `a` and `to`, nearest first.
 func _meets(b: Dictionary, a: Vector3, to: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(a, to)
+	var q := PhysicsRayQueryParameters3D.create(a, to, ~YardFence.BLOCK)   # over the fence and between its rails
 	q.exclude = [_keeper.get_rid()]
 	var ray := get_world_3d().direct_space_state.intersect_ray(q)
 	var end: Vector3 = to if ray.is_empty() else ray.position

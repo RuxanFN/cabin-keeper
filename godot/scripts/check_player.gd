@@ -267,19 +267,13 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var full: float = frost.panes[0].level
 	if full < 0.9:
 		return "frost cheat left the front pane at %.2f" % full
-	frost.start_wipe({"wi": 0, "u": 0.5, "v": 0.5, "mirror": false})
-	for row in 6:   # a boustrophedon over the pane, as a hand would
-		for i in 6:
-			frost._move(Vector2(200 * (1 if row % 2 == 0 else -1), 0))
-		frost._move(Vector2(0, 90))
-	frost._end_wipe()
-	var after: float = frost.panes[0].level
-	if after > full - 0.1 or frost.panes[1].level < 0.9:
-		return "wiping the front pane: %.2f -> %.2f (side pane %.2f)" % [full, after, frost.panes[1].level]
 	var lean: String = await _lean(frost, player)
 	if lean != "":
 		return lean
 	frost.reset()
+	var lamp: String = await _lantern(player, inn)
+	if lamp != "":
+		return lamp
 	var keys := _keys(player, hud)
 	if keys != "":
 		return keys
@@ -545,6 +539,39 @@ func _keys(player: Node3D, hud: Node) -> String:
 	return why
 
 
+## The lantern in your hand: G sets it down burning before you, E takes it up again, and it goes when the night does.
+static func _lantern(player: Node3D, inn: Node3D) -> String:
+	var tree := player.get_tree()
+	var n := GameState.n
+	var l := LanternDown.inst
+	if l == null:
+		l = LanternDown.new()
+		inn.add_child(l)
+	player.global_position = inn.to_global(Vector3(0.2, 0.02, 1.2))
+	player.cam.rotation.x = -0.9
+	n["lantern"] = true
+	await tree.create_timer(0.5).timeout
+	if player.hands.held_key != "lantern" or LanternDown.spot() == null:
+		return "the lantern in the hand (held '%s') finds no spot on the cabin's floor" % player.hands.held_key
+	var g := InputEventKey.new()
+	g.physical_keycode = KEY_G
+	g.pressed = true
+	l._unhandled_input(g)
+	if n.lantern or not n.has("lanternAt"):
+		return "G does not set the lantern down"
+	await tree.create_timer(1.4).timeout
+	if HandMove.running > 0 or not l._node.visible or absf(l._node.position.y) > 0.06 or l._light.light_energy <= 0.0 or player.hands.held_key == "lantern":
+		return "the lantern set down is not burning on the floor (%s)" % l._node.position
+	l.take()
+	await tree.create_timer(1.4).timeout
+	if not n.lantern or n.has("lanternAt") or l._node != null or player.hands.held_key != "lantern":
+		return "the lantern set down cannot be taken up again"
+	n["lantern"] = false
+	player.cam.rotation.x = 0.0
+	await tree.process_frame
+	return ""
+
+
 ## S pressed or let go as a key does it, before the next frame: `Input.action_press` from here is one frame late for "just pressed".
 static func step(down: bool) -> void:
 	var e := InputEventAction.new()
@@ -553,8 +580,9 @@ static func step(down: bool) -> void:
 	Input.parse_input_event(e)
 
 
-## Wiping up close, at every window from indoors: the view leans in, a mitten holds the cloth to the glass, and letting go, a step, a menu
-## or a clear pane each give your own eyes and feet back.
+## Wiping up close, at every window from indoors: the view goes to the glass and stays still, a mitten holds the cloth to it, all the frost
+## under the cloth comes away, its arm reaches every corner, and letting go, a step or a menu each take the arm down first and then give your
+## own eyes and feet back. Nobody who stands before the glass is wiped through.
 static func _lean(frost: Frost, player: Node3D) -> String:
 	var tree := frost.get_tree()
 	var stood := player.global_transform
@@ -573,17 +601,46 @@ static func _lean(frost: Frost, player: Node3D) -> String:
 		var hit := frost.pane_under_aim()
 		if hit.get("wi", -1) != wi or not hit.inside:
 			return "window %d: looking at it from the room finds %s" % [wi, hit]
+		var who := Node3D.new()   # somebody steps between you and the glass
+		who.add_to_group("guests")
+		frost.add_child(who)
+		who.global_position = m.global_position + out * 0.5 + Vector3.DOWN * 1.5
+		var through := frost.pane_under_aim()
+		who.free()
+		if not through.is_empty():
+			return "window %d is wiped through somebody standing before it" % wi
 		frost.qa_hold = true
 		frost.start_wipe(hit)
 		frost._lean_in(hit)
 		await tree.create_timer(0.7).timeout
 		if not frost._view.current or not player.still or frost._arm == null or not frost._arm.is_visible_in_tree() or not frost._cloth.visible:
 			return "window %d: the view did not lean in with the cloth in hand" % wi
-		for i in 24:
-			frost._move(Vector2(200 if i % 8 < 4 else -200, 15))
+		await tree.create_timer(0.6).timeout
+		var still := frost._view.global_transform
+		frost._move(Vector2(-3000, -3000))
+		var beat := 0.0   # sixtieths of a second: a headless run draws far more frames than that, and the cloth follows in its own time
+		while beat < 450.0:   # into every corner, row by row
 			await tree.process_frame
-		if F.level > 0.9:
-			return "window %d: wiped up close and still %.2f frosted" % [wi, F.level]
+			var d := minf(frost.get_process_delta_time() * 60.0, 3.0)
+			beat += d
+			if beat >= 50.0:
+				frost._move(Vector2(40 if int(beat / 50.0) % 2 else -40, 2) * d)
+			var why := FpArm.wrong(frost._arm)
+			if why != "":
+				return "window %d, the cloth at %s: %s" % [wi, frost._at.now, why]
+			if not frost._view.global_transform.is_equal_approx(still):
+				return "window %d: the view moves with the hand" % wi
+			var at: Vector3 = m.to_local(frost._cloth.global_position) / Vector3(F.w, F.h, 1.0) * Frost.N_CELLS + Vector3.ONE * Frost.N_CELLS * 0.5
+			var left: float = F.f[int(at.y) * Frost.N_CELLS + int(at.x)]
+			if left > 0.01 and beat > 50.0 and not frost._wipe.is_empty():
+				return "window %d: frost (%.3f) under the cloth at %s" % [wi, left, frost._at.now]
+			if frost._wipe.is_empty() or frost._wipe.done:
+				break
+		if F.level > 0.03 or wi == 0 and frost.panes[1].level < 0.9:
+			return "window %d: wiped all over and still %.2f frosted (the next pane %.2f)" % [wi, F.level, frost.panes[1].level]
+		F.f.fill(1.0)   # frosted again, so the cloth stays on it
+		frost._draw(F)
+		frost._wipe.done = false
 		if wi == 0:   # the controller's A holds the cloth on too (its right stick is the mouse, which no headless run has)
 			Keys.qa_free = true
 			Keys._use(true)
@@ -609,7 +666,13 @@ static func _lean(frost: Frost, player: Node3D) -> String:
 		await tree.create_timer(0.1).timeout
 		step(false)
 		GameState.ui_open = false
-		await tree.create_timer(1.3).timeout
+		for i in 400:
+			if frost._arm == null:
+				break
+			if frost._view.seen < 1.0 and frost._arm.visible:
+				return "window %d: the arm is still there as the view goes back" % wi
+			await tree.process_frame
+		await tree.create_timer(0.3).timeout
 		frost.qa_hold = false
 		if frost._view.current or not player.cam.current or player.still or frost._arm != null or player.hands.stow > 0.0 or frost.wiping():
 			return "window %d: %s did not give the view back" % [wi, how]

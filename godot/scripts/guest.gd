@@ -9,6 +9,7 @@ extends Node3D
 
 const D := preload("res://data/guests_data.gd")
 const TF := preload("res://data/tripo_faces.gd")
+const TM := preload("res://data/tripo_mouths.gd")
 const HAND_OFF := Vector3(0, -0.255, 0.05)
 const IN_LAP := 1.35                          ## how much larger a treat is in a guest's hands, whose mittens are big (Treats.IN_LAP)
 const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
@@ -61,9 +62,14 @@ var bad: Array = []
 var talked := false
 var talked_pref := false
 var arrive_snow := 0.0
-var comp_t := 0.0
+var comp_t := 0.0              ## s you have sat quietly by them (GoldenGuest)
 var cat_t := 0.0
 var wait_needs := false
+var queue: Array = []         ## given and not begun yet, in the order you gave it: {k: meal, plate, mug or cookie, ...}
+var course = null             ## the one of those in their hands
+var snack: Node3D = null      ## the mug or the cookie in the right mitten (a bowl or a plate is `lap`)
+var having: GuestSnack = null ## ... and how they have it
+var cheek := 0.0              ## 0..1: full of cookie (TripoSkin._open_mouth)
 var anim := ""                 ## "", tobed, toloft
 var lying := false
 var in_loft := false
@@ -135,6 +141,7 @@ var hip_y := 0.64             ## the leg joints' height standing, thigh and shin
 var thigh := 0.3
 var shin := 0.33
 const PIPE_SMOKERS := ["fisherman", "detective"]   ## a sculpted pipe in the mouth: TripoSkin puts it on a surface of its own, hidden while they eat
+const FROWNERS := ["countrygirl"]   ## Tilly: her painted smile can bend the other way (TripoSkin._frown). The shape costs memory, so only whoever's story needs it
 const WIDE_BEARD := ["santa"]   ## a beard as wide as the shoulders: the hands go round it to the drinking bowl
 ## How the spoon sits in the mitten (_grip_basis), and how the arm turns with it over the bowl and at the mouth
 ## (reach_held's roll and lift): found by a search over every Tripo body for a level spoon and a mitten clear of the face.
@@ -224,7 +231,7 @@ func _tripo_face(fc: Dictionary) -> void:
 	var inv := skin._rel(head).affine_inverse()
 	var tk0: String = data.look.get("tripo", data.look.get("costume", ""))
 	mouth_guard = 0.06 if tk0 == "hockey" else 0.0
-	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4, tk0.begins_with("granddaughter"))   # his white coat is the white of his beard
+	skin.smooth_eyes(fc.eyes, fc.mouth + TM.TOP.get(tk0, []), fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4, tk0.begins_with("granddaughter"), tk0 in FROWNERS)   # his white coat is the white of his beard
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
 			mi.layers |= FACE_LAYER | Fire.FURNITURE_LAYER   # the hearth throws their shadow (fire.gd); only the body takes the painted lids and mouth (not a spoon passing the mouth)
@@ -654,6 +661,11 @@ func _along(W: Dictionary, sv: float) -> Vector3:
 	return a.lerp(b, clampf((sv - W.cum[i - 1]) / L, 0.0, 1.0))
 
 
+## The turn that lets arm `i` hang down by the side.
+func _hang(i: int) -> float:
+	return arm_hang * (1 - 2 * i)
+
+
 func pose_sit_blend(k: float, h: float) -> void:
 	if k <= 0.0 and gaiter and not gaiter.idle():
 		return   # still on their feet, turning round to the seat: the gait has the legs
@@ -675,10 +687,31 @@ func pose_sit_blend(k: float, h: float) -> void:
 			gaiter.feet[i].quaternion = (_sit_from[4 + i] as Quaternion).slerp(Quaternion.IDENTITY, ease_in)
 		if k >= 0.4:
 			_sit_from = []
-	for a in arms:
-		a.rotation = Vector3(-0.4 * k, 0, 0)
+	for i in 2:   # hanging, as at a stand: a body's arms at zero angle out to the sides, and so everyone sat, lay down and got up (Opal's hands 30 cm out)
+		arms[i].rotation = Vector3(-0.4 * k, 0, _hang(i))
 	for e in elbows:
 		e.rotation.x = -0.8 * k
+	if mgr != null and k > 0.0:
+		_hands_home(k, false)
+
+
+## Their hands go where they will rest as they sit down (the thighs) or lie back (the hips), instead of hanging out past the chair or the bed.
+func _hands_home(k: float, bed: bool) -> void:
+	elbow_side = 0.45
+	for i in 2:
+		if i == 0 and carry_held:
+			continue
+		var arm: Node3D = arms[i]
+		var elbow: Node3D = elbows[i]
+		var from := [arm.quaternion, elbow.rotation.x]
+		reach_arm(i, _by_hip(i) if bed else _on_thigh(i))
+		arm.quaternion = (from[0] as Quaternion).slerp(arm.quaternion, k)
+		elbow.rotation.x = lerpf(from[1], elbow.rotation.x, k)
+	elbow_side = 0.75
+
+
+func _by_hip(i: int) -> Vector3:
+	return person.to_global(Vector3(0.17 * signf((arms[i] as Node3D).position.x), hip_y + 0.02, 0.0))
 
 
 func pose_sit(on: bool, h := 0.5) -> void:
@@ -735,7 +768,10 @@ func reach_held(i: int, target: Vector3, h: Vector3, roll: float, lift: float) -
 	var p := E0.y * h.y + E0.z * h.z   # |E0 + Rx(b) h| = |T|, solved for the bend b
 	var q := E0.z * h.y - E0.y * h.z
 	var c0 := (T.length_squared() - E0.length_squared() - h.length_squared()) * 0.5 - E0.x * h.x
-	var b := clampf(atan2(q, p) - acos(clampf(c0 / Vector2(p, q).length(), -1.0, 1.0)), -BEND, 0.0)
+	var far := c0 / Vector2(p, q).length()
+	if far > 0.88:   # never quite straight: there the elbow would snap. The hand stops up to a centimetre short
+		far = 0.88 + 0.1 * (1.0 - exp((0.88 - far) / 0.1))
+	var b := clampf(atan2(q, p) - acos(maxf(far, -1.0)), -BEND, 0.0)
 	elbow.rotation = Vector3(b, -roll * side, 0)
 	var ax := T.normalized()
 	var turn := Basis(Quaternion((E0 + Basis(Vector3.RIGHT, b) * h).normalized(), ax))
@@ -827,11 +863,10 @@ func _on_thigh(i: int) -> Vector3:
 	var up := global_basis.y.normalized() * (0.05 + hr * 0.8) + global_basis.z.normalized() * lap_fwd
 	var hip := (legs[j] as Node3D).global_position
 	var knee := (knees[j] as Node3D).global_position
-	var p := hip
-	for k in [0.75, 0.6, 0.45, 0.3]:
-		p = hip.lerp(knee, k) + up
-		if p.distance_to(sh) < far:
-			break
+	var along := knee - hip   # as far along as the arm reaches, without steps: the hand hopped from one to the next as they leaned
+	var m := (hip + up - sh).dot(along) / along.length_squared()
+	var k := -m + sqrt(maxf(0.0, m * m - ((hip + up - sh).length_squared() - far * far) / along.length_squared()))
+	var p := hip + along * clampf(k, 0.3, 0.75) + up
 	return sh + (p - sh).limit_length(far * 1.04)   # arms too short to reach it: the hand rests a little higher, or the arm locked straight
 
 
@@ -1122,15 +1157,17 @@ func tick(dt: float, t: float) -> void:
 	if anim == "toloft":
 		_loft_climb(dt, t)
 		return
-	if state == "fed" and lap != null:
+	if lap != null:
 		_eating(dt, t)
+	elif snack != null:
+		_snacking(dt)
 	var talking: bool = speech != null and speech.shown < speech.text.length() and state != "asleep"
-	if mouth and not (state == "fed" and lap != null):
+	if mouth and not eating():
 		mouth.visible = talking
 		if talking:
 			mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
 	if state != "asleep":
-		face.live_face(dt, talking, state == "fed" and lap != null)
+		face.live_face(dt, talking, eating())
 		face.body_language(dt, t, talking)
 	if state == "asleep" and anim == "tobed":
 		_to_bed(dt)
@@ -1155,7 +1192,7 @@ func tick(dt: float, t: float) -> void:
 		var to := _gaze - position
 		var want := atan2(to.x, to.z) - rotation.y
 		var ang := atan2(sin(want), cos(want))
-		if not (state == "fed" and lap != null):
+		if not eating():
 			var lim := 0.45 if skin.bearded else 0.6   # a beard twists against the coat past 0.45; a Tripo head on its thick neck: further, a scarf or long hair smears at the neck
 			head.rotation.y = lerp_angle(head.rotation.y, clampf(ang, -lim, lim), 1.0 - exp(-dt * 4.0))
 			var tilt := clampf(-atan2(to.y - 1.45 * scale.y, Vector2(to.x, to.z).length()), -0.3, 0.35)
@@ -1175,7 +1212,7 @@ func _knock_len() -> float:
 func _knocking(dt: float) -> void:
 	next_knock -= dt
 	if next_knock <= 0.0:
-		next_knock = 11.0
+		next_knock = 8.0
 		var mood := String(data.get("trait", ""))
 		_knock = "knock_shy" if mood in ["shy", "sleepy", "worrier"] else ("knock_tune" if mood in ["cheerful", "chatty", "curious"] else "knock_loud")
 		if data.get("gold", false):
@@ -1196,7 +1233,7 @@ func _knocking(dt: float) -> void:
 				Sfx.play("knock_shy", global_position, 1.0, 0.8)
 				Sfx.play("sparkle", global_position, 0.8, 0.8)
 			else:
-				Sfx.play(_knock, global_position)
+				Sfx.play(_knock, mgr.to_global(Vector3(2.0, 1.4, 2.8 if mgr.player_inside() else 3.4)), 1.5, 1.0, "SFX", 9.0)   # the door itself sounds, on your side of it: from the porch it came through the wall, too soft to notice
 		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -arm_hang + 0.12 * raise)
 		elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise   # the forearm snaps at the door
 		if knock_anim <= 0.0:
@@ -1267,7 +1304,7 @@ func update_needs(dt: float, t: float) -> void:
 		if k == "cold":
 			var cab: float = mgr.cabin()
 			rate = 1.6 if cab < 40.0 else (0.7 if cab > 65.0 else 1.0)
-		if cat_near and (k == "cold" or k == "company" or k == "cat"):
+		if cat_near and (k == "cold" or k == "cat"):
 			rate *= 0.5
 		if GameState.settings.get("gentle", false):
 			rate *= GENTLE
@@ -1285,7 +1322,6 @@ func update_needs(dt: float, t: float) -> void:
 		if _throat_in <= 0.0:
 			_throat_in = randf_range(75.0, 160.0)
 			Sfx.play("throat", head.global_position, 0.14, randf_range(0.86, 1.15), "Voice")
-	_keep_company(dt)
 	if pending().has("cat") and cat_near:
 		cat_t += dt
 		if cat_t > 3.0:
@@ -1302,7 +1338,7 @@ func update_needs(dt: float, t: float) -> void:
 				Sfx.person("sneeze" if randf() < 0.25 else "shiver", data, global_position + Vector3.UP * 1.1)
 	elif state == "sitting" and torso.rotation.z != 0.0:
 		torso.rotation.z = 0.0
-	if state == "fed" and wait_needs and pending().is_empty():
+	if state == "fed" and wait_needs and settled():
 		wait_needs = false
 		go_to_sleep()
 
@@ -1320,21 +1356,6 @@ func _rumble(dt: float, left: float) -> void:
 	Sfx.play("tummy", torso.to_global(TUMMY), 1.0, 1.0 / clampf(person.scale.y, 0.75, 1.2), "SFX", 3.0)
 
 
-## Company: sit nearby (or stand close) for a while.
-func _keep_company(dt: float) -> void:
-	if not pending().has("company"):
-		return
-	var pl: Vector3 = mgr.player_local()
-	var d := Vector2(pl.x - position.x, pl.z - position.z).length()
-	var seated: bool = mgr.player_seated()
-	if mgr.player_inside() and d < (2.9 if seated else 1.5):
-		if comp_t == 0.0:
-			mgr.toast("You keep " + data.name + " company." + ("" if seated else " Sitting down nearby is cozier."))
-		comp_t += dt * (1.4 if seated else 1.0)
-		if comp_t >= 12.0 and need_done("company", true):
-			mgr.toast(data.name + ": \"" + D.COMPANY_LINES.pick_random() + "\"")
-
-
 ## 1.0 needDone(): true if that wish was open and is now met.
 func need_done(k: String, quiet := false) -> bool:
 	var v = needs.get(k)
@@ -1344,9 +1365,9 @@ func need_done(k: String, quiet := false) -> bool:
 	GameState.g.needsMet = int(GameState.g.get("needsMet", 0)) + 1
 	if k != "food":
 		face.emote("happy", 3.0)
-		if k == "cold" or (k in ["company", "cat", "music"] and data.get("trait", "") in ["sleepy", "shy"]):
+		if k == "cold" or (k in ["cat", "music"] and data.get("trait", "") in ["sleepy", "shy"]):
 			Sfx.play("warm_sigh", head.global_position, 0.85, 0.95 if data.get("trait") == "sleepy" else 1.0, "Voice", 1.6)
-		elif k in ["company", "cat", "music"]:
+		elif k in ["cat", "music"]:
 			Sfx.person("laugh", data, global_position + Vector3.UP * 1.1)
 		Quests.event("need", {"g": self, "k": k})
 	mgr.hearts(self, 6)
@@ -1371,6 +1392,7 @@ func receive(kind: String, dish = null) -> bool:
 			face.emote("happy", 3.5)
 			need_done("cocoa", true)
 			Quests.event("cocoa", {"g": self})
+			_serve({"k": "mug", "item": "Item_mug", "mallows": int(dish.get("mallows", 0)) if dish is Dictionary else 0})
 			return true
 		"cookie":
 			if cookie:
@@ -1380,6 +1402,7 @@ func receive(kind: String, dish = null) -> bool:
 			need_done("sweet", true)
 			face.emote("excited" if cookie_tip > 1 else "happy", 3.5)
 			Quests.event("cookie", {"g": self})
+			_serve({"k": "cookie", "item": "Item_cookie_" + (String(dish.get("type", "choc")) if dish is Dictionary else "choc")})
 			return true
 		"treat":
 			if treats.has(dish.dish):
@@ -1391,6 +1414,7 @@ func receive(kind: String, dish = null) -> bool:
 			if dish.sweet:
 				need_done("sweet", true)
 			face.emote("excited" if int(dish.tip) > 1 else "happy", 3.5)
+			_serve({"k": "mug" if dish.dish in Treats.MUGS else "plate", "item": dish.dish})
 			return true
 		"blanket":
 			if not pending().has("cold"):
@@ -1427,7 +1451,8 @@ func receive(kind: String, dish = null) -> bool:
 		need_done("sweet", true)
 	Quests.event("bowl", {"g": self, "dish": dish_key, "tier": tier})
 	face.emote("disgust" if allergic else ("excited" if liked or tier == "perfect" else ("content" if tier == "plain" else "happy")), 4.0)
-	_bowl_at(mgr.seat(seat).h)
+	eat_total = 10.0 if allergic else 18.0 + randf() * 8.0
+	_serve({"k": "meal", "item": dish_key, "total": eat_total})
 	if not allergic and (liked or tier != "plain"):
 		get_tree().create_timer(2.5).timeout.connect(func(): Sfx.person("mmm", data, global_position + Vector3.UP * 1.1))
 	if liked:
@@ -1443,15 +1468,57 @@ func receive(kind: String, dish = null) -> bool:
 		line = (D.THANKS.liked if liked else D.THANKS.ok).pick_random()
 	if not mgr.story.fed(self):   # port PR 13: a story traveler's thanks and gift, an oddball's trick
 		say(line)
-	eat_total = 10.0 if allergic else 18.0 + randf() * 8.0
 	mgr.guest_fed(self)
 	return true
 
 
-func _bowl_at(h: float) -> void:   # h: the seat's height
+## Whatever you give them they eat or drink, one thing after another in the order you gave it.
+func _serve(c: Dictionary) -> void:
+	queue.append(c)
+	if course == null:
+		_next_course()
+
+
+func _next_course() -> void:
+	course = null if queue.is_empty() else queue.pop_front()
+	if course == null:
+		return
+	eat = null
+	if course.k in ["meal", "plate"]:
+		_bowl_at(mgr.seat(seat).h, course.item)
+	else:
+		_take_snack()
+	if not eating():   # no model for it
+		_course_done()
+
+
+## Done with that one: the next, or to sleep once they are fed and nothing keeps them up.
+func _course_done() -> void:
+	course = null
+	_next_course()
+	if course != null or state != "fed":
+		return
+	if settled():
+		go_to_sleep()
+	elif not wait_needs:
+		wait_needs = true
+		if not pending().is_empty():
+			mgr.toast(data.name + " finishes eating, but is still hoping for " + " and ".join(pending().map(func(k): return D.NEEDS[k].what)) + ".")
+
+
+func eating() -> bool:
+	return lap != null or snack != null
+
+
+## Everything eaten, every wish seen to, nothing left to say, and not Halvard waiting for his pick.
+func settled() -> bool:
+	return course == null and pending().is_empty() and mgr.now >= talk_until and not mgr.convo.on and not mgr.story.waits_for_pick(self)
+
+
+func _bowl_at(h: float, what: String) -> void:   # h: the seat's height
 	var treats: GDScript = load("res://scripts/treats.gd")
-	plated = treats.KINDS.has(dish_key)
-	lap = treats.plate(dish_key, 1) if plated else Hands.clone_item("Item_bowl")
+	plated = treats.KINDS.has(what)
+	lap = treats.plate(what, 1) if plated else Hands.clone_item("Item_bowl")
 	if lap == null:
 		return
 	var sy := scale.y
@@ -1459,7 +1526,7 @@ func _bowl_at(h: float) -> void:   # h: the seat's height
 	person.add_child(lap)
 	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz) * (IN_LAP if plated else 1.0)
 	lap.position = Vector3(0, (h + 0.2) / sy, 0.3 / sz)
-	lap_soup = Hands.fill_soup(lap, dish_key)
+	lap_soup = Hands.fill_soup(lap, what)
 	var own := lap.find_child("Spoon", true, false) as Node3D
 	if own:
 		own.visible = false   # the bowl model's own spoon: the guest eats with a loose one
@@ -1536,7 +1603,7 @@ func _drop_spoon() -> void:
 ## bowl, and both hands lift it and tip the near rim to the lips.
 func _eating(dt: float, t: float) -> void:
 	if eat == null:
-		eat = {"ph": 0.0, "len": 3.6, "bite": 0, "bites": maxi(5, roundi(eat_total / 3.6)), "pause": 0.0, "look": 0.0, "look_y": 0.0, "full": false, "put": false, "hot": false, "drink": 0.0, "hold": 0.0, "from": null,
+		eat = {"ph": 0.0, "len": 3.6, "bite": 0, "bites": maxi(5, roundi(float(course.get("total", 0.0)) / 3.6)), "pause": 0.0, "look": 0.0, "look_y": 0.0, "full": false, "put": false, "hot": false, "drink": 0.0, "hold": 0.0, "from": null,
 			"arms": _arm_pose(), "in": 0.0}
 	var E: Dictionary = eat
 	var up := 0.0
@@ -1705,17 +1772,42 @@ func _eating(dt: float, t: float) -> void:
 			Sfx.play("plate_serve" if plated else "bowl_down", lap.global_position, 0.7)
 			lap.queue_free()
 			lap = null
-		for a in arms:
-			a.rotation = Vector3.ZERO
 		pose_sit(true, mgr.seat(seat).h)
-		if not pending().is_empty():
-			wait_needs = true
-			var what := []
-			for k in pending():
-				what.append(D.NEEDS[k].what)
-			mgr.toast(data.name + " finishes eating, but is still hoping for " + " and ".join(what) + ".")
-		else:
-			go_to_sleep()
+		_course_done()
+
+
+## A mug or a cookie: what is done with it is GuestSnack's.
+func _take_snack() -> void:
+	var what := String(course.item)
+	var o := Hands.clone_item(what if what.begins_with("Item_") else "Treat_" + what)
+	if o == null:
+		return
+	if not what.begins_with("Item_"):   # one of the two mugs on the tray
+		var one := o.find_child("*_p1", true, false) as Node3D
+		o.remove_child(one)
+		one.owner = null
+		o.free()
+		o = one
+		o.position = Vector3.ZERO
+	if what == "Item_mug":
+		CocoaMug.dress(o, 1.0, int(course.get("mallows", 0)))
+	var it := Node3D.new()
+	it.add_child(o)
+	person.add_child(it)
+	having = GuestSnack.new(self, it, course.k == "mug")
+
+
+func _snacking(dt: float) -> void:
+	if having.step(dt):
+		return
+	eat = null
+	having.drop()
+	having = null
+	if mouth:
+		mouth.visible = false
+	var at := func(i: int) -> Vector3: return torso.to_local((elbows[i] as Node3D).to_global(hand_offs[i]))
+	face.hands = {"L": at.call(0), "R": at.call(1), "ty0": torso.position.y}   # resting goes on from here (Faces.body_language)
+	_course_done()
 
 
 ## 1.0 setSoupLevel(): the soup drops as they eat, shrinking about the bowl's centre so it never pokes through the sides.
@@ -1761,9 +1853,14 @@ func go_to_sleep() -> void:
 	state = "asleep"
 	Sfx.person("yawn", data, global_position + Vector3.UP * 1.1)
 	_drop_spoon()
+	if having:
+		having.drop()
+		having = null
 	if lap:
 		lap.queue_free()
-		lap = null
+	lap = null
+	course = null
+	queue.clear()
 	var s: Dictionary = mgr.seat(seat)
 	if not lying and anim != "tobed":
 		pose_sit(true, s.h)
@@ -1862,6 +1959,7 @@ func _to_bed(dt: float) -> void:
 		basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
 		position = sit_pos.lerp(lie_pos, k_lie)
 		pose_sit_blend(1.0 - k_lie, 0.41)
+		_hands_home(k_lie, true)
 	if C.k >= 1.0:
 		climb = null
 		remove_from_group("walkers")
@@ -1877,6 +1975,7 @@ func _lie_common() -> void:
 	for l in legs:
 		l.rotation.x = 0.0
 	rotation = Vector3(-PI / 2.0, 0, 0)
+	_hands_home(1.0, true)
 	if bubble:
 		bubble.hide_all()
 
@@ -2076,8 +2175,8 @@ func _loft_climb(dt: float, t: float) -> void:
 				reach_arm(j, par(from_h.lerp(to_h, r)))
 		else:
 			var r := minf(1.0, dt * 6.0)
-			for a in arms:
-				a.rotation = a.rotation.lerp(Vector3.ZERO, r)
+			for j in 2:
+				arms[j].rotation = arms[j].rotation.lerp(Vector3(0, 0, _hang(j)), r)
 			for e in elbows:
 				e.rotation.x = lerpf(e.rotation.x, -0.25, r)
 		if L.k >= 1.0:
@@ -2111,6 +2210,7 @@ func _loft_climb(dt: float, t: float) -> void:
 			basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
 			position = sit_pos.lerp(lie_pos, k_lie)
 			pose_sit_blend(1.0 - k_lie, h)
+			_hands_home(k_lie, true)
 		if L.k >= 1.0:
 			loft = null
 			remove_from_group("walkers")
@@ -2145,8 +2245,8 @@ func _sleeping(dt: float, t: float) -> void:
 		for e in elbows:   # straight and slack at their sides, not still bent from the last gesture
 			e.rotation.x = lerpf(e.rotation.x, -0.15, 1.0 - exp(-dt * 2.0))
 		# a Tripo body's rest arms angle out, so those stuck out through the quilt: the hands lie by the hips
-		reach_arm(0, person.to_global(Vector3(0.17 * hand_side, hip_y + 0.02, 0.0)))
-		reach_arm(1, person.to_global(Vector3(-0.17 * hand_side, hip_y + 0.02, 0.0)))
+		for i in 2:   # each by its own hip: after a meal they were swapped, the arms crossed and the elbows stuck out
+			reach_arm(i, _by_hip(i))
 		legs[0].rotation.x += 0.14   # and the legs sink a little, so big boots' toes stay under the quilt's foot end
 		legs[1].rotation.x += 0.14
 		if blanket:   # the blanket rides with the sleeper

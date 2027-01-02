@@ -59,7 +59,6 @@ var _bend := 0.0
 var _bend_v := 0.0
 var _cat_play := 0.0
 var _swing: DoorSwing             ## the front door, while the gust holds it open
-var _leaving := false
 var _cat_t := 0.0
 var _cat_near := false
 var _moon: Array = []             ## cold blue light in the dark room, gone once the fire burns
@@ -103,9 +102,9 @@ func _exit_tree() -> void:
 ## A new game: the inn as Ada left it. A night left halfway: as it was. Anything else: nothing at all.
 func begin() -> void:
 	var g := GameState.g
-	_build_broom()   # every night: there is always another wet boot
+	_build_broom()   # it hangs by the door every night
 	if not GameState.tut_active():
-		Pantry.open_all()   # stocked as always, however that night ended
+		Pantry.open_all()   # flour and cocoa are there from now on, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
 		return
 	if not g.wake.get("begun", false):
@@ -165,7 +164,6 @@ func _build() -> void:
 func let_go() -> void:
 	HandMove.cancel()
 	busy = false
-	_leaving = false
 	if log_:
 		log_.visible = not _log_in and int(GameState.n.wood) == 0
 	if keys:
@@ -492,30 +490,23 @@ func _build_broom() -> void:
 	broom_use.radius = 1.8
 	broom_use.pick_radius = 0.35
 	broom_use.priority = 1
-	broom_use.label = func(): return "" if busy or _leaving or HandMove.running > 0 else "E: take broom" if not GameState.n.get("broom", false) else "" if dust else "E: put back"
+	broom_use.label = func(): return "" if busy or HandMove.running > 0 else "E: take broom" if not GameState.n.get("broom", false) else "" if dust else "E: put back"
 	broom_use.used.connect(func(_p): put_back() if GameState.n.get("broom", false) else take_broom())
 	add_child(broom_use)
+	add_child(PutBack.new(_broom, func(): return _hands().held_key_now() == "broom", func(): return dust == null))
 
 
 func dirt_left() -> float:
 	return dust.left() if dust else 0.0
 
 
+## The broom is simply in your hand, like the shovel (Christian, 2027-01-02: no reaching for it, and none back).
 func take_broom() -> void:
-	if busy or HandMove.running > 0:
+	if busy or HandMove.running > 0 or GameState.n.get("broom", false):
 		return
-	busy = true
+	GameState.n.broom = true
+	_broom.visible = false
 	Sfx.play("pickup", _broom.global_position)
-	var m := Hands.clone_item("Item_broom")
-	HandMove.go(_hands(), m, HandMove.world(func(): return _broom.global_transform), func(): return broom_pose(0.0).translated(Vector3.UP * _hands().stow * 0.9), {"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "r": 0.0165, "keep": true, "arc": 0.02, "move_t": 0.6, "clear": true,
-		"taken": func(): _broom.visible = false,
-		"put": func(was: Transform3D):
-			busy = false
-			GameState.n.broom = true
-			Sfx.play("broom_tap", null, 0.6)
-			var h := _hands()
-			h._last_inv = h.inv_items()
-			h.hand_over("broom", was)})
 
 
 func _build_held(h: Hands) -> Node3D:
@@ -647,7 +638,7 @@ func sweeping() -> bool:
 
 func _sweep(dt: float) -> void:
 	_cat_play -= dt
-	if not GameState.n.get("broom", false) or not is_instance_valid(_held) or _leaving:
+	if not GameState.n.get("broom", false) or not is_instance_valid(_held):
 		return
 	var h := _hands()
 	var on_it := h.held_key_now() == "broom" and not GameState.ui_open and Usable.tool_held(get_tree())
@@ -698,7 +689,7 @@ func _sweep(dt: float) -> void:
 		if not a[0].has_node(^"Joints"):
 			FpArm.make(a[0])
 		var pole := Vector3(0.7 * signf(a[2].x), -0.7, 0.0)   # square to the broom at the hand, the arm bends back to its shoulder: straight, the left one was a pole across the picture
-		(a[0].get_node(^"Joints") as FpArm).reach(FpArm.elbow_at(a[0].global_transform * Vector3(0, 0, FpArm.WRIST), a[2], pole, Hands.ARM_SCALE), a[2], true)
+		(a[0].get_node(^"Joints") as FpArm).reach(FpArm.elbow_at(a[0].global_transform * Vector3(0, 0, FpArm.WRIST), a[2], pole, Hands.ARM_SCALE), a[2])
 	if on_it:   # not while a push plays out after you let go, or it would swallow your next click
 		GameState.n["clickUsed"] = true
 	var down := _work > 0.9 and _stroke > DOWN.x * 0.5 and _stroke < DOWN.y and _high < 0.05
@@ -722,8 +713,6 @@ func _sweep(dt: float) -> void:
 			for i in n:
 				if dust and not dust.gone:
 					dust.sweep(head - dir * step * (1.0 - float(i + 1) / n), Vector2(dir.x, dir.z).normalized(), step / n, dt / n)
-			if NpcPrints._inst and NpcPrints._inst.wet:
-				NpcPrints._inst.wet.wipe(head, Vector2(dir.x, dir.z).normalized(), step)
 	elif _down and dust:
 		dust.lift()
 		if int(dust.flew.get(FloorDust.LEAF, 0)) > 0:
@@ -759,7 +748,7 @@ func _cat_joins() -> void:
 		c.do_act("bat", 1.4)
 
 
-## All swept: a gust takes it out of the door. The broom stays in your hands: your boots leave wet marks for it all night.
+## All swept: a gust takes it out of the door. The broom stays in your hands until you put it back.
 func _clean_up() -> void:
 	finish("swept")
 	if dust:
@@ -774,17 +763,9 @@ func _clean_up() -> void:
 func put_back() -> void:
 	if not GameState.n.get("broom", false) or HandMove.running > 0:
 		return
-	var h := _hands()
-	var from := broom_pose(_work)
-	_leaving = true
 	GameState.n.broom = false
-	var was := h.hand_off()
-	HandMove.go(h, Hands.clone_item("Item_broom"), func(): return from, HandMove.world(func(): return _broom.global_transform),
-		{"at": Vector3(0, GRIP_R, 0), "along": Vector3.UP, "r": 0.0165, "in_hand": true, "was": was, "out_t": 0.05, "move_t": 0.8, "arc": 0.03,
-		"put": func():
-			_broom.visible = true
-			_leaving = false
-			Sfx.play("wood", _broom.global_position, 0.4)})
+	_broom.visible = true
+	Sfx.play("wood", _broom.global_position, 0.4)
 
 
 ## The door swings open for the wind and shuts behind it. Only the door you see: to the night it stays as it was.

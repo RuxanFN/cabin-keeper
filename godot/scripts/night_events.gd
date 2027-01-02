@@ -10,7 +10,7 @@ const EVENTS := {
 	"late": {"name": "A late traveler", "art": "w_late", "tip": "A late guest may come. Save supper.", "fore": "Someone set out late. They may need a bed.", "start": ""},
 	"coldsnap": {"name": "A cold snap", "art": "w_coldsnap", "tip": "Cold cabin, frozen guests. Keep the fire high.", "fore": "Cold snap coming. Keep the fire high.", "start": "Bitter cold. Keep the cabin warm."},
 	"calm": {"name": "A calm night", "art": "w_clear", "tip": "Nothing to worry about.", "fore": "Clear tomorrow. A quiet night.", "start": "A calm night. The stars are out."},
-	"fog": {"name": "Freezing fog", "art": "w_fog", "tip": "Guests may get lost in the fog.", "fore": "Freezing fog tomorrow. Lost guests will need company.", "start": "Fog up the pass. Woodpile's barely visible."},
+	"fog": {"name": "Freezing fog", "art": "w_fog", "tip": "Guests may get lost in the fog.", "fore": "Freezing fog tomorrow.", "start": "Fog up the pass. Woodpile's barely visible."},
 	"wind": {"name": "A howling wind", "art": "w_drift", "tip": "Fire burns faster. Look for drafts.", "fore": "Howling wind tomorrow. Expect drafts and a hungry fire.", "start": "Wind's howling. Watch for drafts."},
 	"outage": {"name": "A power cut", "art": "w_light", "tip": "The power may go out. Keep the fire going.", "fore": "Freezing rain tomorrow. The power may go out.", "start": "Freezing rain. The lights keep flickering."},
 	"clear": {"name": "A clear, bitter night", "art": "w_clear", "tip": "Good stargazing, very cold. Keep the fire high.", "fore": "Clear and sharp tomorrow. Stars, if you stay warm.", "start": "Every star is out. Bitterly cold."},

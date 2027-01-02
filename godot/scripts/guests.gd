@@ -81,6 +81,11 @@ func _ready() -> void:
 		shots.dir = args[args.find("--guest-shots") + 1]
 		add_child(shots)
 		return
+	if "--rest-shots" in args:
+		var rs: Node = load("res://tools/rest_shots.gd").new()
+		rs.dir = args[args.find("--rest-shots") + 1]
+		add_child(rs)
+		return
 	if auto_start and "--check" not in args:
 		seating = true
 		_first_night.call_deferred()
@@ -302,7 +307,7 @@ func unlocked_recipes() -> Array:
 ## cannot eat.
 func make_needs(data: Dictionary) -> Dictionary:
 	var night: int = GameState.g.night
-	var pool := ["cold", "cocoa", "company", "cat"]
+	var pool := ["cold", "cocoa", "cat"]
 	if is_u("cookies"):
 		pool.append("sweet")
 	if GameState.g.gifts.get("record", false):
@@ -426,7 +431,8 @@ func _pick_guests() -> Array:
 			r.hello = [_pick_line(["Remember me? I told everyone in the valley about this place.", "Back again! I hoped you'd still be here.", "I could have stopped at the lodge. I came here instead. Do not tell the lodge."]), D.LIKE_LINES[r.likes]]
 			list.append(r)
 		else:   # now and then a regular with a look of their own instead of a made-up traveler
-			var rc: Array = QD.REGULAR_CHARS.filter(func(o): return not list.any(func(x): return x.key == o.key))
+			var rc: Array = QD.REGULAR_CHARS.filter(func(o): return not list.any(func(x): return x.key == o.key) \
+				and (o.key != "detective" or StoryPhone.stage() == "met"))   # you know the inspector's voice before his face
 			list.append(regular_char(rc.pick_random()) if n >= 2 and randf() < 0.2 and not rc.is_empty() else generic_guest())
 	story.make_group(list.slice(0, seats))
 	GameState.n.turnedAway = maxi(0, list.size() - seats)
@@ -458,8 +464,6 @@ func _seat_guests(order: Array) -> void:
 		var g := add_guest(o[0], o[1])
 		g.knock_at = INF if GameState.g.night == 1 and not GameState.g.tutDone and o == order[0] else tk   # the first traveler waits for the tutorial (1.0 resetGuests)
 		tk += 45.0 + randf() * 40.0 + (15.0 if GameState.n.get("event", "") == "fog" else 0.0)
-		if GameState.n.get("event", "") == "fog" and not g.needs.has("company") and randf() < 0.5:
-			g.needs.company = {"t": D.NEEDS.company.patience, "max": D.NEEDS.company.patience, "done": false, "failed": false}
 	story.seat_groups()
 
 
@@ -645,7 +649,7 @@ func guest_helps(g: Guest) -> void:
 		opts.append(func():
 			N_.cook = minf(0.98, float(N_.cook) + 0.35)
 			return g.data.name + " gives the pot a good stir.")
-	var cap := 12 if is_u("shed") else 9
+	var cap := Chopping.wood_cap()
 	if int(N_.wood) < cap - 2:
 		opts.append(func():
 			N_.wood = mini(cap, int(N_.wood) + 3)

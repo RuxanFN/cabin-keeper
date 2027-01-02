@@ -99,16 +99,20 @@ func _start(night: int, event, challenge) -> String:
 	NightClock.tick(5.0)
 	if n.time != t0:
 		return "night %d: the clock ran while the sign said Closed" % night
-	var early := float(n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and not _nf.skip_cine
+	var early := float(n.day) < 19.5 and not GameState.tut_active() and not _nf.skip_cine
 	_nf.open_for_the_night()
-	if early:   # flipped before 5 PM: the time-lapse runs the sky on to 5 PM, then hands the keeper back
+	if early:   # flipped by day: the time-lapse runs the sky on into the night, then hands the keeper back
 		if _nf._open_lapse.is_empty():
-			return "night %d: flipping the sign before 5 PM played no time-lapse" % night
-		for i in 4:
+			return "night %d: flipping the sign by day played no time-lapse" % night
+		var dark := 0.0   # as late as the sky got while it was seen
+		for i in 200:
 			if not _nf._open_lapse.is_empty():
-				_nf._open_lapse_update(3.0)
-		if not _nf._open_lapse.is_empty() or float(n.day) < NightClock.OPEN_HOUR or GameState.ui_open or NightClock.hold >= 0.0:
-			return "night %d: the open time-lapse did not end at 5 PM with the keeper free (day %.2f)" % [night, n.day]
+				_nf._open_lapse_update(0.05)
+				dark = maxf(dark, NightClock.hold if _nf._open_lapse else 0.0)
+		if dark < 19.99:
+			return "night %d: the time-lapse stopped at %.2f h, before the night" % [night, dark]
+		if not _nf._open_lapse.is_empty() or float(n.day) != 20.0 or GameState.ui_open or NightClock.hold >= 0.0:
+			return "night %d: the open time-lapse did not end at 8 PM with the keeper free (day %.2f)" % [night, n.day]
 	n.day = 20.0
 	n.live = true
 	GameState.ui_open = false
@@ -166,6 +170,12 @@ func _reach() -> String:
 			got = _looking(from, at[0])
 			if got != at[1]:
 				return "reach: from %s the open door offers '%s' at %s, not '%s'" % [from, got, at[0], at[1]]
+	_player.global_position = _inn.to_global(Vector3(-2.0, 0.1, 0.0))   # left open, and nobody at it: it shuts by itself
+	for s in [[DoorSwing.AFTER - 1.0, true], [2.0, false]]:
+		for i in int(s[0] * 10.0):
+			fire._door_swing._physics_process(0.1)
+		if n.doorOpen != s[1] or fire._door_swing.keeper_open != s[1]:
+			return "reach: the cabin's door left open is %s %.0f s on" % ["open" if n.doorOpen else "shut", DoorSwing.AFTER + 1.0]
 	fire.set_door(false)
 	fire._door_swing.set_physics_process(true)
 	n.open = was_open
@@ -208,6 +218,15 @@ func _nights(host: Node) -> String:
 	if n.outage.out or not NightEvents.power_on() or _nf._bulbs[0][0].emission_energy_multiplier == 0.0:
 		return "night 3: the lights should come back before dawn"
 	_serve_all()
+	var last: Guest = _gs.guests[0]   # fed is not enough: no bed while somebody up still hopes for something
+	last.state = "fed"
+	last.needs["cocoa"] = {"t": 50.0, "max": 50.0, "done": false, "failed": false}
+	if _nf.can_sleep() or not _nf.still_to_do().ends_with("still has a wish"):
+		return "night 3: a fed guest still wants cocoa and the bed says '%s'" % _nf.still_to_do()
+	last.needs.cocoa.failed = true
+	if not _nf.can_sleep():
+		return "night 3: a wish nobody can meet any more keeps you up ('%s')" % _nf.still_to_do()
+	last.state = "asleep"
 	_nf.skip_cine = true
 	var served := _gs.guests.size()
 	var guests_before: int = GameState.g.guestsServed

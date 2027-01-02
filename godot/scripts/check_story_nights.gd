@@ -1,6 +1,7 @@
 extends Node
 ## `--check` for story_nights.gd: baking night (Tilly's recipe opens the counter, the cookies bring a second guest in), then the power cut (dinner, candles,
-## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her; nights 5 and 6 as ordinary nights; then night 7
+## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her; night 5's call and the talk at the police station the next
+## day (story_phone.gd); nights 5 and 6 as ordinary nights after that; then night 7
 ## (lost_cat.gd: she slips out, the trail, the shed, both in your coat, home), the same night loaded again partway, and the night after it. run() returns "" or why it failed.
 
 
@@ -31,6 +32,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var why := await _baking(gs, nf)
 	if why == "":
 		why = await _dark(gs, nf, sn, player, inn)
+	if why == "":
+		why = await _phone(gs, nf, player, inn)
 	if why == "":
 		why = await _plain(nf, sn)
 	if why == "":
@@ -79,6 +82,91 @@ func _talk_out(gs: Guests) -> void:
 func _seat(g: Guest) -> void:
 	g.state = "sitting"
 	g.visible = true
+
+
+## The list, as far as story_phone.gd asks it (tutorial.gd).
+class Slip extends RefCounted:
+	var at: Node3D
+
+	func outside() -> bool: return false
+	func _player() -> Node3D: return at
+	func in_town(_r: float) -> bool: return false
+	func _car_at(): return null
+
+
+## Night 5: the phone rings once somebody has eaten, again the next evening if nobody picks up, and never after the call. The day after, Moss waits at his desk, and the talk there ends it.
+func _phone(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String:
+	var sp := StoryPhone.new(inn)
+	inn.add_child(sp)
+	sp.mgr = gs
+	var slip := Slip.new()
+	slip.at = player
+	var why := await _phone_run(gs, nf, player, inn, sp, slip)
+	sp.free()
+	return why
+
+
+func _phone_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, sp: StoryPhone, slip: Slip) -> String:
+	for night in [5, 6]:   # rung and not answered, then the evening after
+		GameState.n.open = false
+		await _until(func(): return false, 0.2)   # a day in between
+		await _open(nf, night)
+		player.global_position = inn.to_global(Vector3(0.9, 0.1, 1.9))
+		if gs.guests.any(func(g): return g.data.key == "detective"):
+			return "Inspector Moss is a guest before he has rung"
+		await _until(func(): return false, 6.0)
+		if sp.ringing or not sp.rows(slip).is_empty():
+			return "night %d: the phone rang before anybody had eaten" % night
+		_seat(gs.guests[0])
+		gs.guests[0].state = "fed"
+		if not await _until(func(): return sp.ringing, 8.0) or sp.rows(slip).size() != 1 or sp.rows(slip)[0].done.call():
+			return "night %d: a guest has eaten and the phone does not ring, or the list does not say so" % night
+	var n := GameState.n
+	GameState.g.keeper = "f"
+	n.wood = 2
+	n.sel = "wood"
+	await _until(func(): return false, 1.0)
+	sp.answer()
+	if not await _until(func(): return gs.convo.on, 8.0) or not sp._off or sp._set.visible:
+		return "picking up did not start the talk (handset off %s)" % sp._off
+	if not JSON.stringify(StoryPhone.call_script()).contains("Ada's granddaughter"):
+		return "Moss does not ask for Ada's granddaughter"
+	_talk_out(gs)
+	if gs.convo.on or not await _until(func(): return not GameState.ui_open and not sp._off, 8.0) or not sp._set.visible or sp._set.position.distance_to(StoryPhone.HOOK) > 0.001:
+		return "after the call the handset is not back (off %s, ui %s)" % [sp._off, GameState.ui_open]
+	if not await _until(func(): return player.hands.stow <= 0.0 and player.hands.held_key == "wood", 4.0):
+		return "after the call your wood did not come back up (%s, %.2f)" % [player.hands.held_key, player.hands.stow]
+	n.wood = 0
+	await _until(func(): return false, 10.0)
+	if sp.ringing or not sp.rows(slip).all(func(r): return r.done.call()) or JSON.parse_string(JSON.stringify(GameState.g)).moss != "rang":
+		return "after the call it rang again, or the save does not know of it (%s)" % GameState.g.moss
+	# the next day
+	await _open(nf, 7)
+	if gs.guests.any(func(g): return g.data.key == "detective"):
+		return "Moss is a guest on the day he waits at the station"
+	GameState.n.merge({"open": false, "day": 9.0}, true)
+	var day := sp.rows(slip)
+	if day.size() != 2 or day[1].done.call() or sp.ringing:
+		return "the next day the list does not send you to the station (%d rows)" % day.size()
+	var moss: Dictionary = TownFolk.everyone().filter(func(f): return f.key == "police_clerk")[0]
+	var where := func() -> String: return TownFolk.where(moss, 12.5, func(_a, _b, _h): return 0.0).place
+	if where.call() != "police_clerk":
+		return "Moss went to lunch with you on your way (%s)" % where.call()
+	GameState.g.keeper = "m"
+	if not JSON.stringify(StoryPhone.visit_script()).contains("Ada's grandson"):
+		return "Moss does not know Ada's grandson"
+	if not StoryPhone.visit(gs) or not gs.convo.on:
+		return "Moss did not talk to you at the station"
+	_talk_out(gs)
+	GameState.g.keeper = "f"
+	if StoryPhone.stage() != "met" or GameState.ui_open or not sp.rows(slip).all(func(r): return r.done.call()) or where.call() == "police_clerk" or StoryPhone.visit(gs):
+		return "after the talk: %s, ui %s, he is at %s" % [StoryPhone.stage(), GameState.ui_open, where.call()]
+	await _until(func(): return false, 0.3)
+	GameState.n.open = true
+	_seat(gs.guests[0])
+	gs.guests[0].state = "fed"
+	await _until(func(): return false, 6.0)
+	return "having met Moss, the phone rang again" if sp.ringing else ""
 
 
 ## Nights 5 and 6 have no story: nothing holds the clock, the bed or Biscuit.
@@ -254,11 +342,15 @@ func _baking(gs: Guests, nf: NightFlow) -> String:
 	cc._use_dough()
 	if not await _until(func(): return GameState.n.get("tray") == "counter" and cc._tray != null, 8.0) or not cc.dough_prompt()[0].begins_with("Cut"):
 		return "the tray did not get onto the counter (%s, %s)" % [GameState.n.get("tray"), cc.dough_prompt()]
+	if t.face.mood_of() != "sad" or not await _until(func(): return t.skin._sad > 0.9, 6.0):
+		return "before her cookies Tilly looks %s, her mouth down %.2f" % [t.face.mood_of(), t.skin._sad]
 	GameState.n.cookies = 6
 	if not await _until(func(): return gs.guests.size() == 2, 3.0) or not gs.guests[1].needs.has("sweet"):
 		return "the smell brought nobody in (%d guests)" % gs.guests.size()
 	if not t.receive("cookie", {"tip": 1}) or not await _until(func(): return GameState.has_up("sugarcookie"), 3.0):
 		return "Tilly's cookie did not land"
+	if t.snack == null or not await _until(func(): return t.face.mood_of() in ["happy", "excited"] and t.skin._sad < 0.1, 8.0):
+		return "with her cookie (in hand: %s) Tilly looks %s" % [t.snack != null, t.face.mood_of()]
 	GameState.n.cookies = 0
 	return ""
 
@@ -289,7 +381,25 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	nf.sleep()
 	if not nf.cine.is_empty():
 		return "the bed let you sleep with Wren out in the snow"
-	for i in 3:
+	await _until(func(): return false, 0.3)
+	if not sn._candles.all(func(c): return c[4].visible) or sn.rows(null)[0].at.call() != null:
+		return "the candles to light have no gold edge, or a marker hangs over one"
+	# with wood in your arms it goes down before the matches come up, and comes back after
+	var h: Hands = player.hands
+	GameState.n.wood = 2
+	GameState.n.sel = "wood"
+	if not await _until(func(): return h.held_key == "wood" and h._swap >= 1.0, 5.0):
+		return "the wood is not in hand (%s)" % h.held_key
+	sn.light(0)
+	var strike: MatchStrike = h.view_root().get_children().filter(func(c): return c is MatchStrike)[0]
+	while is_instance_valid(strike) and strike._t < MatchStrike.END - 0.1:
+		if strike._t > 0.1 and h._stowed < 0.99 or strike._t <= 0.0 and strike._box.position.y > MatchStrike.BOX_LOW.y + 0.001:
+			return "three arms: at %.2f s of the strike your wood is %.2f lowered" % [strike._t, h._stowed]
+		await get_tree().process_frame
+	if not await _until(func(): return sn._candles[0][3] and not sn._busy and h.stow <= 0.0, 5.0) or h.held_key != "wood" or sn._candles[0][4].visible:
+		return "after the match your wood is not up again (%s, %.2f), or the lit candle still has its edge" % [h.held_key, h.stow]
+	GameState.n.wood = 0
+	for i in [1, 2]:
 		sn.light(i)
 		if not await _until(func(): return sn._candles[i][3] and not sn._busy, 20.0):
 			return "candle %d did not light" % i
@@ -299,6 +409,11 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	sn.take_lamp()
 	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
 		return "the lantern was not taken"
+	if StoryNights.WREN_AT.distance_to(StoryNights.TRAIL[0]) < 20.0 or absf(StoryNights.WREN_AT.x - DriveLane.cx(StoryNights.WREN_AT.z)) > DriveLane.DW / 2.0:
+		return "Wren is not far down the road (%s)" % StoryNights.WREN_AT
+	await _until(func(): return false, 2.0)
+	if _lantern(sn) != "":
+		return "standing, " + _lantern(sn)
 	if gs._label(sn.wren) != "E: call out":
 		return "lost Wren's prompt is '%s'" % gs._label(sn.wren)
 	gs.act(sn.wren)
@@ -310,18 +425,34 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	await _until(func(): return false, 2.0)
 	if sn.wren.position.distance_to(stood) > 0.5:
 		return "Wren walked on without your light"
+	var held := [""]
 	if not await _until(func():
 			player.global_position = inn.to_global(sn.wren.position + Vector3(1.5, 0.2, 0))
-			return sn.wren.state != "lost", 90.0):
+			if held[0] == "" and sn.wren.state == "lost":
+				held[0] = _lantern(sn)
+			return sn.wren.state != "lost" or held[0] != "", 90.0):
 		return "Wren never reached the door (at %s)" % sn.wren.position
+	if held[0] != "":
+		return "walking, " + held[0]
 	_seat(sn.wren)
 	if not await _until(func(): return StoryNights.stage() == StoryNights.Dark.DONE, 5.0) or GameState.n.clockHeld or GameState.n.lantern or StoryNights.out_there():
 		return "with Wren by the fire the night did not go on (stage %d)" % StoryNights.stage()
 	if NightEvents.power_on() or nf.can_sleep():
 		return "Wren only sat down, and the power is %s, the bed %s" % [NightEvents.power_on(), nf._bed_label()]
 	sn.wren.state = "asleep"
+	o.state = "asleep"   # his own wish seen to
 	if not await _until(func(): return NightEvents.power_on(), 12.0):
 		return "Wren is asleep and the power never came back"
 	if not nf.can_sleep():
 		return "all fed, and the bed says '%s'" % nf._bed_label()
+	return ""
+
+
+## Wren's lantern hangs from the right fist, before the body and off the ground. "" or what is wrong.
+func _lantern(sn: StoryNights) -> String:
+	var w := sn.wren
+	var fist: Vector3 = sn.to_local((w.elbows[1] as Node3D).to_global(w.hand_offs[1]))
+	var off := (sn._glow.position - w.position).rotated(Vector3.UP, -w.rotation.y)
+	if (sn._glow.position - Vector3(0, StoryNights.LANTERN_TOP, 0)).distance_to(fist) > 0.06 or off.z < 0.12 or off.y < 0.2 or off.y > 0.9:
+		return "Wren's lantern is at %s from the feet, %.2f m from the fist" % [off, sn._glow.position.distance_to(fist)]
 	return ""

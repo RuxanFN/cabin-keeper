@@ -301,7 +301,7 @@ func _build_shop(_title: String, note: String) -> void:
 		b.pressed.connect(_buy.bind(_shop_title, it))
 		var desc := "You have %d." % owned if owned else ""
 		if it.has("stock"):
-			desc = "%d more of everything in the pantry." % it.stock
+			desc = "%d more of each thing you cook with." % it.stock
 		if it.has("rockets"):
 			desc = "Light it in the snow by the cabin." if it.rockets == 1 else "Cheaper by the box. You have %d." % int(GameState.g.get("rockets", 0))
 		var row := UpgradeBoard.item(it.name, desc, b, kept)
@@ -363,6 +363,7 @@ func _buy(title: String, it: Dictionary) -> void:
 		g.rockets = int(g.get("rockets", 0)) + int(it.rockets)
 	elif it.has("stock"):   # the grocery: pantry baskets
 		Pantry.add(int(it.stock))
+		GameState.n["shopped"] = true   # the map shows the way home (DriveMap.errand)
 	elif it.has("gift"):
 		g.gifts[it.gift] = true
 	else:

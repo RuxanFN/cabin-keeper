@@ -515,7 +515,7 @@ func sit(p: Node3D) -> void:
 			sled.add_child(a)
 			var sh := sled.global_transform * (Vector3(0, EYE, SEAT.z) + Hands.SHOULDER * Vector3(-1 if i == 0 else 1, 1, 1))
 			Hands.point(a, sh)
-			FpArm.make(a).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+			FpArm.make(a).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)
 			_arms.append(a)
 	Sfx.play("creak_small", sled.global_position, 0.6)
 	_hud.open()

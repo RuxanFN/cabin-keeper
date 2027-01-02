@@ -55,10 +55,6 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var t := 3.0
 	var soup := Color(0xC9792EFF)
-	var T0 := {"a": -0.13, "x": 56 + cos(-0.13) * 5, "y": 40 + sin(-0.13) * 5 * 0.85, "knot": null}
-	var S := {"split": null, "hold": 0.0, "sw": null, "draw": null}
-	art.draw_axe(0, S, {"t": 1.0, "by_key": true, "x": 60.0, "y": 42.0}, T0, Vector2(1, 1), {}, null, 2, [4.8, 10.5], t)
-	await shot("axe")
 	art.draw_stir(0, {"cx": 15.0, "cy": 10.0, "w": 1.0, "spin": 2.0, "by_key": true}, Vector2(0.5, 1.55), false, soup, 2, t)
 	await shot("stir")
 	art.draw_season(0, {"t": 1.0, "kind": "salt", "c": 0.6, "sd": 1.0, "fall": null}, soup, 1, 0.55, t)

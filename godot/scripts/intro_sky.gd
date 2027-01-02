@@ -1,33 +1,32 @@
 class_name IntroSky
 extends Node3D
-## What flies along with the train in the opening (Kevin, 2026-12-28): a plane with its banner, hot air balloons, a skein of geese and a few small birds,
-## in sight in every view of the ride. arrival.gd adds it and calls step() once the camera is set. VIEWS places everything by the coach, so it stays in the window however fast the
-## train goes; each view has its own places, and the cuts between them hide the move. Pictures: `-- --inn --arrival --mute --opening-shots <dir>` with `ARRIVAL_AT`.
+## What is in the sky over the train in the opening (Kevin, 2026-12-28; Christian, 2027-01-01): hot air balloons far off, and, only while the keeper looks out of the window
+## (Arrival.SHOTS' last), a plane with its banner that overtakes the train, and real birds about their own business. Nothing keeps pace with the train: the balloons hang
+## where they are, and every bird flies a way laid in the world (FLIGHTS). arrival.gd adds it and calls step() once the camera is set.
+## Pictures: `-- --inn --arrival --mute --opening-shots <dir>` with `ARRIVAL_AT`.
 
-const GEESE := "res://assets/models/clay_geese.glb"
 const KIND := "Plane_bipe"                 ## the one whose pilot sits out in the weather
 const AD := "WELCOME TO MAPLEWOOD FALLS"
-## For each of Arrival.SHOTS: [from, to] over the view, in metres from the keeper's coach: x to the right, y over the rails, z back along the train. The plane's place is
-## its nose's, and its banner runs some 75 m back from there. INF: not in that view.
-## The balloons do not come along (Kevin, 2026-12-28): each hangs far off, where it was from the coach as the view began, and the train goes by it.
-const VIEWS := [
-	{"plane": [Vector3(9, 15, 34), Vector3(9, 14, -34)], "balloons": [], "geese": [Vector3(6, 11, -12), Vector3(4, 9, -26)], "birds": INF},
-	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [], "geese": [Vector3(-26, 2, 8), Vector3(-26, 2, 0)], "birds": INF},
-	{"plane": [Vector3(100, -6, -26), Vector3(100, -5, -90)], "balloons": [Vector3(330, -22, -210), Vector3(270, 7, -120), Vector3(150, 12, -150), Vector3(240, -26, -60)], "geese": [Vector3(34, -5, -5), Vector3(34, -5, -13)], "birds": INF},
-	{"plane": [Vector3(82, 20, -44), Vector3(82, 21, -56)], "balloons": [Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)], "geese": [Vector3(27, 1, -20), Vector3(27, 2, -4)], "birds": [Vector3(9, 1.0, -7), Vector3(9, 1.2, -1)]}]
-const ONE_SIDE := [1]                     ## the view that looks away from the valley: the plane and the balloons keep to its side (Kevin, 2026-12-28), so they are not in it
+const WINDOW := 3                          ## the one of Arrival.SHOTS that looks out of the keeper's window
+## All places are metres from the keeper's coach: x to the right, y over the rails, z back along the train. The plane's nose over that view, seen from the coach: its banner
+## runs some 75 m back from there.
+const PLANE := [Vector3(82, 20, 26), Vector3(82, 21, -124)]
+## For each of Arrival.SHOTS, where the balloons are as it begins. They do not come along (Kevin, 2026-12-28): the train goes by them.
+const BALLOONS := [[], [], [Vector3(330, -22, -210), Vector3(270, 7, -120), Vector3(150, 12, -150), Vector3(240, -26, -60)],
+	[Vector3(210, -18, -150), Vector3(240, -26, -60), Vector3(180, 6, -90), Vector3(120, 0, -180), Vector3(330, -25, 30)]]
+## The birds, their ways measured from where the coach is as WINDOW begins: [model, how many, size, m/s, s into the view they start, m they keep apart, the way].
+const FLIGHTS := [
+	["Prop_crow", 6, 2.2, 10.0, -4.5, 2.6, [Vector3(62, 18, -104), Vector3(44, 14, -92), Vector3(28, 10.5, -82), Vector3(17, 8.6, -73), Vector3(12.5, 7.8, -64), Vector3(16, 8, -56), Vector3(23, 8.6, -56), Vector3(26, 9, -64), Vector3(21, 8.4, -71), Vector3(14.5, 7.6, -66), Vector3(14, 7.4, -56), Vector3(22, 7.2, -49), Vector3(38, 6, -47), Vector3(66, 3, -50), Vector3(100, -2, -58)]],   # in from the hills, once round over the trees, and off over the valley
+	["Prop_crow", 2, 2.2, 8.5, 3.0, 2.0, [Vector3(34, 13.5, -96), Vector3(24, 9.5, -86), Vector3(14, 6.1, -77), Vector3(10, 4.9, -68), Vector3(13, 5.1, -60), Vector3(22, 7.5, -60), Vector3(34, 12.5, -68), Vector3(50, 18.5, -80)]],   # two come down for a look at the train, and up and away
+	["Prop_bird", 7, 2.5, 7.5, 2.0, 1.1, [Vector3(26, -3, -42), Vector3(16, 0, -46), Vector3(9, 2.2, -52), Vector3(7, 2.9, -59), Vector3(9, 2.4, -66), Vector3(16, 0.5, -70), Vector3(28, -4, -72), Vector3(44, -10, -70)]],   # small ones up over the rail and down again
+]
 const KINDS := ["Sunrise", "Quilt", "Pines", "Stars", "Sunrise"]   ## of the balloons
 const WIND := 0.8                          ## m/s they drift
-const SKEIN := 9                           ## geese
-const FLOCK := 6                           ## small birds
-const BEAT := 2.1                          ## of a goose's wings, a second
 const BURN := Vector2(7.0, 1.8)            ## s from one blast of a burner to the next, and how long it lasts
 
 var plane: AdPlane
 var balloons: Array = []                   ## BalloonField.craft_of()
-var geese: Array = []                      ## {root, wings: [[wing, tip, side]], off, beat}
-var birds: Array = []                      ## Birds.Bird
-var _skein := Node3D.new()
+var birds: Array = []                      ## {b (Birds.Bird), path, speed, from (s into the view), size, small}
 var _a: Arrival
 var _t := 0.0
 
@@ -58,34 +57,27 @@ func _ready() -> void:
 			mi.material_override = fire       # the fair's bulb paint is for the night: by day it was a white glare
 		balloons.append(b)
 	lib.free()
-	add_child(_skein)
-	var goose := (load(GEESE) as PackedScene).instantiate()
-	for i in SKEIN:                        # a V, one arm longer, nobody quite in line
-		var g := goose.find_child("Goose_Body", true, false).duplicate() as Node3D
-		g.scale = Vector3.ONE * 1.5
-		_skein.add_child(g)
-		var row := (i + 1) / 2
-		var arm := -1.0 if i % 2 else 1.0
-		if i == SKEIN - 1:                 # the last of the short arm has gone over to the long one
-			row += 1
-			arm = -1.0
-		var r := RandomNumberGenerator.new()
-		r.seed = 40 + i
-		geese.append({"root": g, "off": Vector3(arm * row * 2.5 + r.randf_range(-0.9, 0.9), arm * row * 0.6 + r.randf_range(-1.4, 1.4), row * 3.0 + r.randf_range(-1.3, 1.3)),
-			"beat": r.randf(), "rate": r.randf_range(0.88, 1.14), "own": r.randf_range(0.0, 50.0),
-			"wings": [[g.find_child("Goose_WingL", true, false), g.find_child("Goose_TipL", true, false), 1.0], [g.find_child("Goose_WingR", true, false), g.find_child("Goose_TipR", true, false), -1.0]]})
-	goose.free()
-	for i in FLOCK:
-		var b := Birds.Bird.new()
-		var m := Hands.clone_item("Prop_bird")
-		b.g = Node3D.new()
-		b.g.add_child(m)
-		b.g.scale = Vector3.ONE * 1.4
-		add_child(b.g)
-		b.wl = m.find_child("WingL", true, false)
-		b.wr = m.find_child("WingR", true, false)
-		b.fph = i * 1.9
-		birds.append(b)
+	var r := RandomNumberGenerator.new()
+	r.seed = 40
+	for f in FLIGHTS:
+		for i in int(f[1]):
+			var b := Birds.Bird.new()
+			var m := Hands.clone_item(f[0])
+			b.g = Node3D.new()
+			b.g.add_child(m)
+			b.g.visible = false
+			add_child(b.g)
+			b.wl = m.find_child("WingL*", true, false)   # the crow's are WingL_002: three birds share the file
+			b.wr = m.find_child("WingR*", true, false)
+			(m.find_child("Legs*", true, false) as Node3D).visible = false   # drawn in
+			b.fph = r.randf()
+			var way := []
+			for p: Vector3 in f[6]:   # each its own line of it
+				way.append(p + Vector3(r.randf_range(-1, 1), r.randf_range(-0.5, 0.5), r.randf_range(-1, 1)) * float(f[5]))
+			var path := Curve3D.new()
+			for p in Birds.bake(way):
+				path.add_point(p)
+			birds.append({"b": b, "path": path, "speed": float(f[3]) * r.randf_range(0.94, 1.06), "from": float(f[4]) + i * 0.28, "size": float(f[2]), "small": f[0] == "Prop_bird"})
 
 
 ## Along with the train's line, level: -Z the way it goes. Its heading is taken over 60 m, or everything a hundred metres out would jerk with each bend.
@@ -97,29 +89,23 @@ func _along(back := 0.0) -> Transform3D:
 	return tr.global_transform * Transform3D(Basis.looking_at(Vector3(way.x, 0, way.z)), tr.point(s))
 
 
-## [from, to] of `what` in this view, `k` of the way through it; INF when it is not in it.
-func place(what: String, i: int, k: float) -> Vector3:
-	var v = VIEWS[i][what]
-	return (v[0] as Vector3).lerp(v[1], k) if v is Array else Vector3.INF
-
-
 func step(dt: float) -> void:
 	_t += dt
 	var riding := _a.t < Arrival.RIDE
 	visible = riding
 	var i := _a.shot()
-	plane.visible = riding
-	plane.sound.stream_paused = not riding
+	var out := riding and i == WINDOW
+	plane.visible = out
+	plane.sound.stream_paused = not out
 	if not riding:
 		return
-	var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else Arrival.RIDE
-	var k := clampf((_a.t - Arrival.SHOTS[i]) / (till - Arrival.SHOTS[i]), 0.0, 1.0)
 	var on := _along()
-	var ahead := on.basis * Basis(Vector3.UP, PI)   # the models' noses are +Z
-	plane.pose(Transform3D(ahead, on * place("plane", i, k)), dt)
+	if out:
+		var k: float = (_a.t - Arrival.SHOTS[i]) / (Arrival.RIDE - Arrival.SHOTS[i])
+		plane.pose(Transform3D(on.basis * Basis(Vector3.UP, PI), on * (PLANE[0] as Vector3).lerp(PLANE[1], k)), dt)   # the models' noses are +Z
 	var night := Fair.dusk(NightClock.sky_hour())
 	var hung := _along((_a.t - Arrival.SHOTS[i]) * ValleyTrain.SPEED)
-	var spots: Array = VIEWS[i].balloons
+	var spots: Array = BALLOONS[i]
 	for n in balloons.size():
 		var b: Dictionary = balloons[n]
 		b.craft.visible = n < spots.size()
@@ -134,77 +120,90 @@ func step(dt: float) -> void:
 		b.mat.set_shader_parameter("day", 1.0 - 0.5 * night)
 		for mi: MeshInstance3D in b.cloth:
 			mi.set_instance_shader_parameter("burn", lerpf(0.25, 1.0, night) * flick + 0.16 * night)
-	_skein.global_transform = Transform3D(on.basis, on * place("geese", i, k))
-	for g in geese:
-		_beat(g)
-	var flock := place("birds", i, k)
-	for b: Birds.Bird in birds:
-		b.g.visible = flock.is_finite()
-		if b.g.visible:
-			_flit(b, on, flock)
+	for q in birds:
+		q.b.g.visible = out and _fly(q, hung, _a.t - Arrival.SHOTS[WINDOW])
 
 
-## Down with the whole wing open, up with the hand folding; now and then one glides a moment.
-func _beat(g: Dictionary) -> void:
-	var p: float = (_t * BEAT * g.rate + g.beat) * TAU
-	var push := 1.0 - 0.85 * smoothstep(0.55, 0.85, sin(_t * 0.5 * g.rate + g.own))
-	var up := (0.10 + 0.62 * sin(p)) * push + 0.10 * (1.0 - push)
-	var fold := -0.10 - 0.42 * maxf(0.0, cos(p)) * push + 0.18 * minf(0.0, cos(p)) * -push
-	var at := _wander(g.own + _t)
-	var to := _wander(g.own + _t + 0.4) - at   # it leans and turns the way it slides
-	var lean := Basis.from_euler(Vector3(-0.35 * to.y, PI - 0.45 * to.x, 0.7 * to.x))
-	g.root.transform = Transform3D(lean.scaled(Vector3.ONE * 1.5), g.off + at + Vector3(0, -0.07 * sin(p), 0))
-	for w in g.wings:
-		w[0].rotation.z = w[2] * up
-		w[1].rotation.z = w[2] * fold
+## One of them `t` s into the view, on its way in `hung`; false before it starts and once it is gone.
+func _fly(q: Dictionary, hung: Transform3D, t: float) -> bool:
+	var s: float = (t - q.from) * q.speed
+	var path: Curve3D = q.path
+	if s <= 0.0 or s >= path.get_baked_length():
+		return false
+	var b: Birds.Bird = q.b
+	var p := path.sample_baked(s)
+	var v := path.sample_baked(s + 1.5) - path.sample_baked(s - 1.5)
+	var next := path.sample_baked(s + 4.0) - path.sample_baked(s + 1.0)
+	var lean := clampf(wrapf(atan2(next.x, next.z) - atan2(v.x, v.z), -PI, PI) * -1.6, -0.8, 0.8)   # into the bend
+	var beat := _t + b.fph * 9.0
+	if q.small:   # a few quick beats up, wings shut, down again
+		p.y += 0.25 * sin(beat * 5.2)
+		var rising := cos(beat * 5.2) > -0.2
+		Birds.wings(b, 1.0 if rising else 0.15, 0.25 + 0.85 * sin(beat * 62.0) if rising else 0.0)
+	elif fposmod(beat, 3.6) > 2.3 or absf(lean) > 0.45:   # round on spread wings
+		Birds.wings(b, 1.0, lerpf(b.flap, 0.16 + 0.04 * sin(beat * 2.0), 0.15))
+	else:
+		Birds.wings(b, 1.0, lerpf(b.flap, 0.2 + 0.75 * sin(beat * 20.0), 0.5))
+	b.g.global_transform = hung * Transform3D((Basis.looking_at(-v) * Basis(Vector3.BACK, lean)).scaled(Vector3.ONE * float(q.size)), p)
+	return true
 
 
-## How far one has strayed from its place in the skein.
-func _wander(t: float) -> Vector3:
-	return Vector3(0.9 * sin(t * 0.43) + 0.4 * sin(t * 0.97 + 1.0), 1.0 * sin(t * 0.55 + 2.0) + 0.3 * sin(t * 1.3), 1.1 * sin(t * 0.37 + 4.0) + 0.4 * sin(t * 0.83))
-
-
-## The small ones bound along: a few quick beats up, wings shut, down again.
-func _flit(b: Birds.Bird, on: Transform3D, mid: Vector3) -> void:
-	var at := func(t: float) -> Vector3:
-		var p := b.fph
-		return mid + Vector3(3.0 * sin(t * 0.7 + p * 1.3), 1.5 * sin(t * 0.9 + p * 2.1) + 0.22 * sin(t * 5.2 + p), 6.0 * sin(t * 0.45 + p))
-	var here: Vector3 = at.call(_t)
-	var v: Vector3 = (at.call(_t + 0.05) - here) / 0.05 + Vector3(0, 0, -9.0)
-	b.g.global_transform = Transform3D((on.basis * Basis.looking_at(-v)).scaled(Vector3.ONE * 1.4), on * here)
-	var rising := cos(_t * 5.2 + b.fph) > -0.2
-	Birds.wings(b, 1.0 if rising else 0.15, 0.25 + 0.85 * sin(_t * 62.0 + b.fph) if rising else 0.0)
-
-
-## --title --check: through the whole ride the plane or its banner, a balloon and the geese are in the picture with no hill before them, and nothing flies
-## through the ground. What the coach itself hides (its walls, in the views from outside the window) this does not see. Leaves the ride in its last view.
+## --title --check: the plane and the birds are in the view out of the window and in no other. There the banner is to be read, every flight is seen, none of it
+## keeps pace with the train, or flies through the ground; and a balloon is in sight in the views into the valley. Leaves the ride in its last view.
 func check() -> String:
 	var bad := PackedStringArray()
+	if birds.any(func(q): return q.b.wl == null or q.b.wr == null):
+		bad.append("a bird has no wings to open")
 	for i in Arrival.SHOTS.size():
 		var till: float = Arrival.SHOTS[i + 1] if i + 1 < Arrival.SHOTS.size() else Arrival.RIDE
-		var far_off: bool = VIEWS[i].balloons.is_empty()   # a balloon seen: once a view is enough
-		for k: float in [0.15, 0.5, 0.85]:
-			_a.t = lerpf(Arrival.SHOTS[i], till, k)
+		var far_off: bool = BALLOONS[i].is_empty()
+		var seen := {}
+		var was := {}   ## where from the coach each was, second by second
+		for s in range(1, int(till - Arrival.SHOTS[i]) + 1):
+			_a.t = Arrival.SHOTS[i] + s - 0.5
 			_a._move(_a.t)
 			_a._view()
 			step(0.0)
-			var hull := [plane.global_position]
-			for b in range(12, int(plane.length), 6):
-				hull.append(plane.to_global(Vector3(0, 0, -b)))
-			var flock := geese.map(func(g): return g.root.global_position)
-			var bags := balloons.filter(func(b): return b.craft.visible).map(func(b): return b.craft.global_position + Vector3.UP * 9.0)
-			far_off = far_off or bags.any(func(p): return _hides(p) == "")
-			for q in [["plane", [] if i in ONE_SIDE else hull, 2.3], ["geese", flock, 0.8], ["balloon", bags, 9.0]]:   # [what, where, m it needs over the ground]
-				if q[0] != "balloon" and q[1] and not q[1].any(func(p): return _hides(p) == ""):
-					bad.append("%s out of sight at %.1f s (%s)" % [q[0], _a.t, _hides(q[1][0])])
-				for p: Vector3 in q[1]:
-					var under := _hit(p + Vector3.UP * 300.0, p + Vector3.DOWN * q[2])
-					if under and _hides(p) != "outside the picture":
-						bad.append("%s at %.1f s, %s from the coach: %s reaches %.1f m over it" % [q[0], _a.t, (_along().affine_inverse() * p).round(), under.collider.name, under.position.y - p.y])
-						break
+			var back := _along().affine_inverse()
+			var flying := {}
+			if plane.is_visible_in_tree():
+				flying["the plane"] = [plane.global_position, 2.3]
+				if plane.ends().all(func(p): return _hides(p) == ""):
+					seen["the banner"] = true
+			for n in birds.size():
+				if birds[n].b.g.is_visible_in_tree():
+					flying["bird %d" % n] = [birds[n].b.g.global_position, 0.8]
+			for n in balloons.size():
+				if balloons[n].craft.visible:
+					var p: Vector3 = balloons[n].craft.global_position + Vector3.UP * 9.0
+					far_off = far_off or _hides(p) == ""
+					_clear_of_ground(bad, "balloon %d" % n, p, 9.0)
+			if i != WINDOW and flying:
+				bad.append("%s is about in view %d" % [flying.keys()[0], i])
+			for k: String in flying:
+				var p: Vector3 = flying[k][0]
+				if _hides(p) == "":
+					seen[k] = true
+				_clear_of_ground(bad, k, p, flying[k][1])
+				var at: Array = was.get_or_add(k, [])
+				if at.size() > 1 and (back * p).distance_to(at[-2]) < 6.0:   # over two seconds: a bird going round goes the train's way for a moment
+					bad.append("%s keeps pace with the train at %.1f s" % [k, _a.t])
+				at.append(back * p)
+		if i == WINDOW:
+			if not seen.has("the banner"):
+				bad.append("the banner is never whole in the window")
+			for n in birds.size():
+				if not seen.has("bird %d" % n):
+					bad.append("bird %d is never seen" % n)
 		if not far_off:
 			bad.append("no balloon in sight in view %d" % i)
 	return ", ".join(bad)
+
+
+func _clear_of_ground(bad: PackedStringArray, what: String, p: Vector3, over: float) -> void:
+	var under := _hit(p + Vector3.UP * 300.0, p + Vector3.DOWN * over)
+	if under and _hides(p) != "outside the picture":
+		bad.append("%s at %.1f s, %s from the coach: %s reaches %.1f m over it" % [what, _a.t, (_along().affine_inverse() * p).round(), under.collider.name, under.position.y - p.y])
 
 
 ## What keeps the camera from seeing `p`: "" for nothing.

@@ -25,7 +25,7 @@ var MIGRATIONS: Array[Callable] = [
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "calm": false, "tap_run": false, "tap_pour": false, "tap_reel": false, "snow": 1.0, "hudOff": false, "gfx": 2,
 	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "full": false, "res": Vector2i.ZERO, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true, "car_keys": false, "menu_song": "",   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, fullscreen and the resolution (Quality.window; zero until one is picked), gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom), the song the menu last opened with (Sfx.menu_songs)
-	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_up": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
+	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
 const SLOTS := 3          ## runs, each saving itself as you play
 const KEPT := 6           ## saves you make yourself (pause menu, Save game), which nothing else writes over
 const AUTOSAVE := 120.0   ## s of play between autosaves
@@ -101,6 +101,38 @@ func _notification(what: int) -> void:
 func begin_night() -> void:
 	n = fresh_night()
 	n.merge(NightSave.back(night), true)
+	var kept := _logs()
+	if kept and not kept.has("treeHp"):
+		n.erase("treeHp")
+	n.merge(kept, true)   # as new as `g`; the night in the save can be an older picture (NightSave.blocked)
+
+
+## The firewood and the logs, which stay as they are from night to night (Christian, 2027-01-01): in hand, on the block, in both holders and
+## lying in the yard. Written into `g.logs` with every save and before a new night.
+const LOGS := ["wood", "birchWood", "pile", "rack", "log", "blockLog", "logKind", "chops", "gLogs", "pines", "treeHp"]
+
+
+func keep_logs() -> void:
+	var cs := get_tree().current_scene
+	if cs and cs.scene_file_path == TITLE_SCENE:   # there `n` may be another save's
+		return
+	var kept := {"night": 0 if n.get("over", false) else int(g.night)}   # 0: that night is done
+	for k in LOGS:
+		if n.has(k):
+			kept[k] = n[k]
+	g.logs = Marshalls.variant_to_base64(kept)   # numbers come back as they were, as in night_save.gd
+
+
+## What keep_logs kept, for `n`. On a new night the pines that were left standing are whole, and those cut up have grown back.
+func _logs() -> Dictionary:
+	var kept = Marshalls.base64_to_variant(g.logs) if g.get("logs", "") else {}
+	if not kept is Dictionary:
+		return {}
+	if kept.get("night") != int(g.night):
+		kept.erase("treeHp")
+		kept["pines"] = (kept.get("pines", []) as Array).map(func(P): return P if P and int(P.lie) > 0 else null)
+	kept.erase("night")
+	return kept
 
 
 ## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).
@@ -112,7 +144,7 @@ func fresh_game() -> Dictionary:
 		# set lazily in 1.0
 		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
 		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [], "lineCatch": "",
-		"fishTold": false, "friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "ice": 0, "icePick": "", "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
+		"friends": {}, "hasAxe": false, "hasMap": false, "hasRod": false, "hasShovel": false, "ice": 0, "icePick": "", "moss": "", "hints": {}, "wear": {}, "wardrobe": [], "keeper": "m" if "--grandson" in OS.get_cmdline_user_args() else "f",
 		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
 		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
 		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "route": {}, "sale": null, "snow": null,
@@ -121,6 +153,7 @@ func fresh_game() -> Dictionary:
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
 		"wake": {}, "shelves": null, "bag": [],   # 2.0: the first night (wake.gd), and a bag of groceries on its way home (shop_basket.gd)
 		"food": [], "togo": [],   # 2.0: bought in town, in your hands and to carry home (town_food.gd)
+		"logs": "",   # 2.0: the firewood and the logs (keep_logs)
 		"gold": {"last": -99, "seen": []},   # the golden guest (golden_guest.gd)
 		"rockets": 0,   # fireworks you have not lit yet (fireworks.gd)
 		"tipJar": {"n": 0, "size": 0, "due": 0},   # 2.0: the tip jar (tip_jar.gd)
@@ -131,8 +164,8 @@ func fresh_game() -> Dictionary:
 ## 1.0 freshNight().
 func fresh_night() -> Dictionary:
 	var tut: bool = g.night == 1 and not g.tutDone
-	return {
-		"time": 0.0, "day": day_start(), "fire": 70.0, "cabin": 62.0, "body": 75.0, "wood": 8 if has_up("shed") else 4,
+	var fresh := {
+		"time": 0.0, "day": day_start(), "fire": 70.0, "cabin": 62.0, "body": 75.0, "wood": 4, "rack": [],   # until there are logs kept from the night before
 		"pile": 3 if g.night == 1 else 2, "bowlDish": null, "potDish": null, "turnedAway": 0, "log": false, "veg": null,
 		"vegIdx": 0, "potCount": 0, "pot": "empty", "cook": 0.0, "bowls": 0, "bowl": false,
 		"blockLog": false, "chops": 0, "drafts": [], "nextDraft": 99999.0 if tut else (110.0 if g.night == 1 else 55.0 + randf() * 30.0),
@@ -143,6 +176,8 @@ func fresh_night() -> Dictionary:
 		"readNote": false, "fedFire": false, "chopped": false, "drankCocoa": false, "petted": false, "minFire": 100.0,
 		"cozyT": 0.0, "petCount": 0, "drift": 0.0, "driftAt": 0.0, "lateDone": false,
 	}
+	fresh.merge(_logs(), true)
+	return fresh
 
 
 ## 1.0 U(id): has this upgrade been bought.
@@ -175,6 +210,7 @@ func save_game(picture := true) -> bool:
 		return true
 	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
 	_auto_t = 0.0
+	keep_logs()
 	night = NightSave.take(get_tree(), night)
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)

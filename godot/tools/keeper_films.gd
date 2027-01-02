@@ -1,7 +1,7 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
 ## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck,
-## bed,car,toss,bench] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## bed,car,toss,bench,about,patwalk,morning] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -125,11 +125,14 @@ func _dark_film() -> void:
 		await get_tree().process_frame
 	print("DARK cut after %.1f s, frame %d" % [(Time.get_ticks_msec() - t0) / 1000.0, _n])
 	await wait(4.0)
+	GameState.n.wood = 2   # the first match with your arms full
+	GameState.n.sel = "wood"
 	for v in [[Vector3(-1.7, 0.05, 1.3), 0], [Vector3(-0.6, 0.05, 2.0), 1], [Vector3(0.85, 0.05, -1.3), 2]]:
 		await stand(v[0], sn._candles[v[1]][0].position + Vector3(0, 0.15, 0), 0.6)
 		print("DARK candle %d prompt '%s' frame %d" % [v[1], player._target.label.call() if player._target else "", _n])
 		sn.light(v[1])
 		await wait(4.0)
+		GameState.n.wood = 0
 	await stand(Vector3(0.4, 0.05, 1.6), Vector3(-0.6, 1.1, -1.6), 2.0)
 	GameState.n.fire = 80.0
 	t0 = Time.get_ticks_msec()
@@ -143,7 +146,7 @@ func _dark_film() -> void:
 	await wait(5.0)
 	inn.get_node("Fire").set_door(true)
 	print("DARK lantern %s held %s" % [GameState.n.get("lantern"), player.hands.held_key])
-	for p in [Vector3(2.2, 0.3, 9.0), Vector3(2.4, 0.3, 12.0), Vector3(1.0, 0.3, 14.4), Vector3(-1.2, 0.3, 16.4), Vector3(-2.2, 0.3, 19.0), Vector3(-4.6, 0.3, 20.3)]:
+	for p: Vector3 in [Vector3(2.2, 0.3, 9.0)] + StoryNights.TRAIL.slice(0, -1) + [StoryNights.WREN_AT + Vector3(0.9, 0, -1.6)]:
 		var y: float = sn._ground(p)
 		await stand(Vector3(p.x, y + 0.05, p.z), sn.wren.position + Vector3(0, 0.5, 0), 2.5)
 	print("DARK wren label '%s', dist %.1f" % [gs._label(sn.wren), sn.wren.position.distance_to(inn.to_local(player.global_position))])
@@ -153,7 +156,9 @@ func _dark_film() -> void:
 	var at := inn.to_local(player.global_position)
 	while sn.wren.state == "lost" and Time.get_ticks_msec() - t0 < 120000:   # lead the way, looking back
 		var w: Vector3 = sn.wren.position
-		var way: Array = [Vector3(-4.5, 0, 20.4), Vector3(-2.2, 0, 19.0), Vector3(-1.2, 0, 16.4), Vector3(1.0, 0, 14.4), Vector3(2.46, 0, 12.2), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 7.0), Vector3(3.0, 0, 4.4)]
+		var way: Array = StoryNights.TRAIL.slice(0, -1)
+		way.reverse()
+		way += [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 7.0), Vector3(3.0, 0, 4.4)]
 		var to: Vector3 = way[0]
 		for q in way:
 			to = q
@@ -175,6 +180,103 @@ func _dark_film() -> void:
 
 
 ## The pines near the gate, for story_nights.gd's trail.
+## Wren's lantern, seen from close by on every side: standing, then walking home.
+func _wren_film() -> void:
+	_every = 0.1
+	var a := await _night(4)
+	var gs: Guests = a[1]
+	var sn := StoryNights.inst
+	sn._cut()
+	for i in 3:
+		sn._lit(i)
+	GameState.n.dark = StoryNights.Dark.LOST
+	GameState.n["lantern"] = true
+	sn._shine()
+	await wait(1.0)
+	_rec = "ws"
+	for off: Vector3 in [Vector3(0, 0, -1.7), Vector3(1.5, 0, -0.9), Vector3(-1.5, 0, -0.9), Vector3(-1.2, 0, 1.2)]:
+		var p := sn.wren.position + off
+		await stand(p + Vector3(0, 0.05, 0), sn.wren.position + Vector3(0, 0.75, 0), 2.0)
+	gs.act(sn.wren)
+	await _talk(gs)
+	_rec = "ww"
+	var t0 := Time.get_ticks_msec()
+	while sn.wren.state == "lost" and Time.get_ticks_msec() - t0 < 14000:
+		var ahead := Basis(Vector3.UP, sn.wren.rotation.y) * Vector3(-0.9 if Time.get_ticks_msec() - t0 < 7000 else 1.2, 0, 1.7)
+		var p := sn.wren.position + ahead
+		await stand(Vector3(p.x, sn._ground(p) + 0.05, p.z), sn.wren.position + Vector3(0, 0.75, 0), 0.01)
+
+
+## Night 5: a guest eats, the phone rings, you answer with wood in your arms and hang up; then the next morning's list.
+func _phone_film() -> void:
+	var a := await _night(5)
+	var gs: Guests = a[1]
+	var sp := StoryPhone.inst
+	await stand(Vector3(-2.75, 0.05, 1.0), StoryPhone.AT, 1.0)
+	_every = 0.2
+	_rec = "pr"
+	gs.guests[0].state = "knocking"
+	gs.guests[0].arrive_knocking(0)
+	gs.guests[0].visible = true
+	await _sit(gs.guests[0])
+	gs.guests[0].receive(gs.guests[0].needs.food.get("want", "soup"), {"dish": "soup", "tier": "good", "ings": []})
+	gs.guests[0].state = "fed"
+	GameState.n.wood = 2
+	GameState.n.sel = "wood"
+	var t0 := Time.get_ticks_msec()
+	while not sp.ringing and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+	print("PHONE rings %s, list %s, prompt '%s'" % [sp.ringing, get_tree().get_first_node_in_group("tutorial").list.map(func(r): return r.key), player._target.label.call() if player._target else ""])
+	await wait(1.0)
+	_every = 0.032
+	_rec = "pa"
+	sp.answer()
+	await wait(2.0)
+	_every = 0.5
+	_rec = "pt"
+	await _talk(gs)
+	_every = 0.032
+	_rec = "ph"
+	await wait(2.0)
+	print("PHONE moss '%s', handset off %s, ui %s" % [StoryPhone.stage(), sp._off, GameState.ui_open])
+	await stand(Vector3(-1.2, 0.05, 0.2), Vector3(-3.9, 1.3, 1.7), 0.5)
+	a[0].start_night(true)
+	GameState.n.day = 9.0
+	_every = 0.5
+	_rec = "pd"
+	await wait(5.0)
+	var tut := get_tree().get_first_node_in_group("tutorial")
+	print("PHONE next day: list %s, marker %s at %s" % [tut.list.map(func(r): return r.key), tut.marker.visible, tut.marker.position])
+
+
+## The next day at the police station, behind the real counter.
+func _station_film() -> void:
+	GameState.g["moss"] = "rang"
+	await _road()
+	var nf := get_tree().get_first_node_in_group("night_flow") as NightFlow
+	GameState.g.night = 6
+	GameState.g["tutDone"] = true
+	for j in Wake.JOBS:
+		Wake.inst.do_for_you(j)
+	nf.start_night(true)
+	GameState.n.day = 12.5
+	var life := get_tree().get_first_node_in_group("townfolk_life") as TownLife
+	var to := func(k: String, up: float) -> Vector3: return inn.to_local(life.to_world(k)) + Vector3(0, up, 0)
+	_every = 0.5
+	_rec = "st"
+	var out: Vector3 = to.call("police_door_out", 0.1)
+	await stand(out + (out - to.call("police_clerk", 0.1)) * 0.6, out + Vector3(0, 1.6, 0), 6.0)
+	await stand(to.call("police_counter", 0.05), to.call("police_clerk", 1.4), 3.0)
+	var tut := get_tree().get_first_node_in_group("tutorial")
+	print("STATION list %s, prompt '%s'" % [tut.list.map(func(r): return [r.key, r.done.call()]), player._target.label.call() if player._target and player._target.get("label") is Callable else player._target])
+	var s: Node = player._target
+	print("STATION shop prompt '%s' clerk %s" % [s.prompt_for(player), s.clerk])
+	s.interact(player)
+	await _talk(get_tree().get_first_node_in_group("guests_mgr"))
+	await wait(3.0)
+	print("STATION moss '%s' list %s" % [StoryPhone.stage(), tut.list.map(func(r): return r.key)])
+
+
 func _trees_film() -> void:
 	for t in get_parent().find_children("*", "", true, false).filter(func(x): return x is Forest):
 		for d in t.decor:
@@ -326,6 +428,88 @@ func _log_film() -> void:
 	_rec = ""
 
 
+## The log, its throw, the broom and the change taken while you look all about you, as you would with a mouse in your hand.
+func _about_film() -> void:
+	_job("fire")
+	await stand(Vector3(0.75, 0.0, -0.75), Vector3(0.9, 0.35, -2.2), 0.5)
+	await _about("log", Wake.inst.take_log)
+	await stand(Vector3(0.45, 0.0, -0.3), Vector3(0.0, 0.6, -2.6), 0.5)
+	await _about("throw", Wake.inst.use_hearth)
+	_job("swept")
+	await wait(3.0)
+	await stand(Vector3(2.0, 0.0, 1.9), Vector3(2.95, 0.7, 2.9), 0.5)
+	await _about("broom", Wake.inst.take_broom)
+	await _about("back", Wake.inst.put_back)
+	_job("envelope")
+	await wait(2.0)
+	await stand(Vector3(-2.2, 0.0, -1.5), Vector3(-2.24, 1.15, -2.56), 0.5)
+	await _about("money", Wake.inst.take_money)
+
+
+func _about(what: String, go: Callable) -> void:
+	var at := Vector2(player.rotation.y, player.cam.rotation.x)
+	_n = 0
+	_rec = "about_%s_" % what
+	go.call()
+	var t := 0.0
+	var still := 0.0
+	while still < 0.5:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		still = 0.0 if Wake.inst.busy or HandMove.running > 0 else still + get_process_delta_time()
+		player.rotation.y = at.x + 0.9 * sin(t * 4.0)
+		player.cam.rotation.x = at.y + 0.5 * sin(t * 5.3)
+	_rec = ""
+
+
+## Biscuit patted while you walk on past her, looking up, ahead and down.
+func _patwalk_film() -> void:
+	_job("swept")
+	await wait(3.0)
+	var c := get_tree().get_first_node_in_group("cat") as Cat
+	for v in [["up", 0.9], ["ahead", 0.0], ["down", -1.1]]:
+		c.set_process(false)
+		c.path = []
+		c.position = Vector3(0.6, 0.0, 0.4)
+		c.pose = "sit"
+		c.timer = 90.0
+		c.set_process(true)
+		await stand(Vector3(0.75, 0.05, 1.35), Vector3(0.6, 0.35, 0.4), 0.5)
+		var pitch: float = player.cam.rotation.x
+		_n = 0
+		_rec = "pw_%s_" % v[0]
+		c.pet()
+		var t := 0.0
+		while t < 2.2:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			player.cam.rotation.x = lerpf(pitch, v[1], smoothstep(0.2, 0.7, t))
+			player.global_position = inn.to_global(Vector3(0.75, 0.05, 1.35).lerp(Vector3(0.75, 0.05, -0.9), smoothstep(0.3, 2.0, t)))
+		_rec = ""
+
+
+## To bed with each of these in hand, and the morning after: what you hold as you wake.
+func _morning_film() -> void:
+	var a := await _night(2)
+	GameState.g.hasAxe = true
+	GameState.n.sel = "axe"
+	GameState.n.handsFree = false
+	await stand(Vector3(1.9, 0.05, 0.9), Vector3(3.3, 0.6, 0.3), 1.0)
+	_every = 0.24
+	_rec = "morning_"
+	a[0].end_night(true)
+	while not GameState.n.get("morningDone", false):
+		await get_tree().process_frame
+	await wait(1.0)
+	_rec = ""
+	a[0].next_night()
+	await wait(0.5)
+	_rec = "next_"
+	await wait(2.0)
+	_rec = ""
+	print("MORNING held '%s' of %s" % [player.hands.held_key_now(), player.hands.inv_items()])
+
+
 func _match_film() -> void:
 	_job("fire")
 	GameState.n.wood = 0
@@ -380,28 +564,23 @@ func _unpack_film() -> void:
 		_rec = ""
 
 
-## A later night's broom over wet boot marks by the door.
+## A later night's broom by the door.
 func _sweep_film() -> void:
 	for j in Wake.JOBS:
 		Wake.inst.do_for_you(j)
 	GameState.g.tutDone = true
 	await wait(4.0)
-	var wet: WetPrints = NpcPrints._inst.wet
-	for i in 24:
-		wet.mark("boot", 1.75 + 0.3 * (i % 3), 1.5 + 0.12 * i / 2.0, 0.2)
 	player.set_physics_process(true)
 	await stand(Vector3(2.0, 0.05, 0.8), Vector3(2.0, 0.0, 2.2), 0.3)
 	if not GameState.n.get("broom", false):
 		Wake.inst.take_broom()
 		await idle()
-	print("SWEEP marks before ", wet._decals.filter(func(d): return d.visible).size())
 	_rec = "sweep"
 	press(true)
 	await wait(4.0)
 	press(false)
 	await wait(0.6)
 	_rec = ""
-	print("SWEEP marks after ", wet._decals.filter(func(d): return d.visible).size())
 
 
 ## What the crosshair offers all round the open and the shut door, inside and out.
@@ -840,7 +1019,7 @@ func _lengths(arms: Callable, clock: Callable, over: Callable) -> void:
 	while not over.call():
 		if absf(clock.call() - said) > 0.1:
 			said = clock.call()
-			print("ARMS %s %.2f: %s" % [_rec, said, arms.call().filter(func(a): return a and a.is_visible_in_tree() and a.has_node(^"Joints")).map(func(a): return "%s %.2f" % [a.name, FpArm.long(a)])])
+			print("ARMS %s %.2f: %s" % [_rec, said, arms.call().filter(func(a): return a and a.is_visible_in_tree() and a.has_node(^"Joints")).map(func(a): return "%s long %.2f, seen %.2f, drawn out %.2f" % [a.name, FpArm.long(a), FpArm.seen(a), (a.get_node(^"Joints") as FpArm).get_bone_pose_scale(4).z])])
 		await get_tree().process_frame
 
 
@@ -873,3 +1052,67 @@ func _bench_film() -> void:
 		_rec = "bench_%s_" % v[0]
 		await wait(1.5)
 	_rec = ""
+
+
+const SNACKS := [["chef", "choc", 0, -0.55], ["girl", "sugar", 1, 0.5], ["santa", "snick", 2, 0.45], ["granddaughter", "ginger", 3, -0.5],
+	["countrygirl", "cocoa", 1, 0.5], ["santa", "cocoa", 0, -0.55], ["theo", "coffee", 2, 0.2], ["chef", "cider", 3, 0.9]]
+
+## A cookie of every kind and the drinks, close up, by several bodies in several seats (guest_snack.gd). `--snacks 0,3`: only those; `--near`: the hand up close.
+func _snack_film() -> void:
+	_every = 0.032
+	var args := OS.get_cmdline_user_args()
+	var a := await _night(7)
+	var gs: Guests = a[1]
+	gs.clear_guests()
+	for l in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		l.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 44
+	inn.add_child(cam)
+	var pick: Array = Array(args[args.find("--snacks") + 1].split(",")) if "--snacks" in args else []
+	for i in SNACKS.size():
+		if not pick.is_empty() and not str(i) in pick:
+			continue
+		var s: Array = SNACKS[i]
+		var d := gs.generic_guest()
+		d.look = {"tripo": s[0]}
+		d.carry = null
+		d["trait"] = ""
+		var g := gs.add_guest(d, s[2])
+		g.needs = {"food": {"t": 999.0, "max": 999.0, "done": false, "failed": false}}
+		g.visible = true
+		var seat: Dictionary = gs.seat(s[2])
+		g.position = Vector3(seat.p.x, 0.02, seat.p.z)
+		g.rotation.y = seat.ry
+		g.state = "sitting"
+		g.pose_sit(true, seat.h)
+		await wait(1.5)
+		var face: Vector3 = inn.to_local((g.head as Node3D).to_global(g.mouth_off))
+		var b := Basis(Vector3.UP, g.rotation.y)
+		cam.position = face + b * Vector3(s[3], 0.02, 0.95)
+		cam.look_at(inn.to_global(face + Vector3(0, -0.20, 0)))
+		cam.make_current()
+		await wait(0.3)
+		_n = 0
+		_rec = "k%d" % i
+		if s[1] in ["coffee", "cider"]:
+			g._serve({"k": "mug", "item": s[1]})
+		elif s[1] == "cocoa":
+			g._serve({"k": "mug", "item": "Item_mug", "mallows": 3})
+		else:
+			g._serve({"k": "cookie", "item": "Item_cookie_" + s[1]})
+		var was := ""
+		while g.having != null:
+			if g.having.step_ != was:
+				was = g.having.step_
+				print("SNACK %d %s frame %d %s" % [i, s[0], _n, was])
+			if "--near" in args:   # the hand from the side of its palm
+				var at: Vector3 = inn.to_local((g.elbows[1] as Node3D).to_global(g.hand_offs[1]))
+				cam.position = at + b * Vector3(-0.34 * g.hand_side, 0.24, 0.30)
+				cam.look_at(inn.to_global(at + Vector3(0, 0.04, 0)))
+			await get_tree().process_frame
+		await wait(1.0)
+		_rec = ""
+		gs.clear_guests()
+	player.cam.make_current()
+	cam.queue_free()

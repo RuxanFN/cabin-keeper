@@ -2,7 +2,7 @@ extends Node
 ## Dev helper: the first night's jobs in the inn, done one after another and filmed ten pictures a second.
 ## `godot --path godot -- --inn --wake-shots <out dir>`; then `town` for the grocery, `town late` for home again to the first guest. With `keys` (or `keys town`)
 ## nothing is called by name: it looks at each thing and presses E or the left button, and prints `KEYS ok / FAIL` for each.
-## `pet` films Biscuit petted instead. `hearth` stops after the fire and the car keys. `sweep` films the whole of the sweeping, walked and looked at like a player would. `money` films only Ada's money being taken. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
+## `pet` films Biscuit petted instead. `paws` saves her prints in the dust. `hearth` stops after the fire and the car keys. `sweep` films the whole of the sweeping, walked and looked at like a player would. `money` films only Ada's money being taken. `unpack` films only the bag at the pantry; `big` keeps the pictures full size, to look for clipping.
 
 var dir := ""
 var _n := 0
@@ -125,6 +125,21 @@ func _ready() -> void:
 	if "unpack" in OS.get_cmdline_user_args():
 		await stand(Vector3(-2.21, 0.0, -1.45), Vector3(-2.21, 1.15, -2.5), 0.5)
 		await _unpack()
+		return
+	if "paws" in OS.get_cmdline_user_args():
+		var who := Node3D.new()
+		w.dust.add_child(who)
+		w.dust._feet.erase(true)
+		for i in 160:
+			var t := i / 159.0
+			who.position = Vector3(-1.9 + 3.6 * t, 0.0, 0.9 + 0.45 * sin(t * 5.0))
+			w.dust._step(who, 0.13, 0.035, 0.0, true)
+		player.hands.set_shown(false)
+		for v in [["eye", Vector3(0.0, 0.0, 2.3), Vector3(0.0, 0.0, 0.9)], ["near", Vector3(0.3, -0.85, 1.55), Vector3(0.0, 0.0, 1.0)]]:
+			await stand(v[1], v[2], 1.0)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("paws_%s.png" % v[0]))
+		get_tree().quit()
 		return
 	if "sweep" in OS.get_cmdline_user_args():
 		await _sweep_film()

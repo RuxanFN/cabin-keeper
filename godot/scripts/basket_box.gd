@@ -11,7 +11,7 @@ const LEAN := 0.16           ## ... how much wider it is a metre up, ...
 const FLOOR := 0.0095        ## ... and where the floor lies
 const HIGH := 0.5            ## its walls go on up unseen, so nothing hops out
 const FEEL := 1.25           ## a push is felt this much more than it is: you see them go
-const MASS := {"potatoes": 0.2, "carrots": 0.35, "flour": 0.9, "oats": 0.6}
+const MASS := {"potatoes": 0.2, "carrots": 0.35, "flour": 0.9, "oats": 0.6, "barley": 0.6, "honey": 0.4, "cream": 0.4, "milk": 0.5, "corn": 0.2, "mushrooms": 0.1, "onions": 0.15, "turnip": 0.3}
 
 var basket: Node3D           ## the one drawn
 var push = null              ## tests: the pull on them (m/s2, in the basket's space) instead of your walking

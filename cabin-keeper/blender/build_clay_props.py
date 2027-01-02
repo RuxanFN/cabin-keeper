@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): cookies, pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, coin, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores, logholder. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,8 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
+METAL = {'coin': (.35, .26)}   # a set that shines: how much of a metal it is, how rough. More metal is black in the hand: nothing there to mirror
+SETS, RES = {}, {'cookies': 2048, 'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024, 'logholder': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -183,6 +184,88 @@ def coffee_tray(p, name='Treat_coffee', glazes=((0x3F7F84, 0x25565C), (0xC0643C,
             for j in range(9): a = j * 2.4 + s_; r_ = .0305 - .0011 * (j % 3); k = mix(k, 0xE8C48C, .8 * ss(.0013 + .0003 * (j % 2) - np.hypot(u - r_ * math.cos(a), v - r_ * math.sin(a)), 0, .0005))
             return k
         c.cyl((x0, 0, z0 + .0520), .0353, .0045, drink(x0, s_) if drink else brew, .0012)
+
+
+# ================================================================ the cookies, whole and after each bite
+# Four kinds, each whole and with one to four bites gone (Christian, 2027-01-01: real bites, never a smaller cookie), and the crumbs that fall. Every stage is the same
+# cookie less a piece: nothing else may move, or the change shows. +Y is the first bite's edge, -Y is held. "Bite" is how deep the NEXT one goes, "Out" lies from it
+# toward the mouth: guest_snack.gd brings them to the lips.
+COOKIE = {'choc': (0xD49A55, 0xB47636, 0xEFCB8E), 'sugar': (0xF2DCAC, 0xDDBA7C, 0xFBF0D0), 'snick': (0xDDB074, 0xBC8846, 0xF1D6A2), 'ginger': (0xA8642E, 0x84461C, 0xCB8C50)}   # its crust, where it browned, its inside
+BITES = {'round': [(0, .0225, 0), (.0125, .0010, 42), (-.0095, -.0060, -36, .085), (.0015, -.0205, 0), (0, -.0330, 0)], 'ginger': [(0, .0165, 0), (.0165, .0070, 78), (-.0165, .0070, -78), (0, -.0160, 0), (0, -.0400, 0)]}
+def cookie_cut(bites):   # over 0 where it is bitten away: an arc of tooth marks to each bite, the middle of the thickness torn, not cut
+    def e(x, y, z):
+        out = np.full(x.shape, -1.0)
+        for i, (bx, by, a, *wide) in enumerate(bites):
+            a = math.radians(a); ux, uy = math.sin(a), math.cos(a); u = (x - bx) * ux + (y - by) * uy; t = (x - bx) * uy - (y - by) * ux
+            w = ((t / .0088 + .5 + .13 * i) % 1) * 2 - 1; top = ss(z, .004, .009)
+            arc = t * t / (wide[0] if wide else .046) + .0030 * (1 - np.sqrt(np.maximum(1 - w * w, 0))) + .0024 * bump(z, .0062, .0026) + .0012 * top
+            out = np.maximum(out, (u - arc) / np.sqrt(1 + (t / .023) ** 2))
+        return out + .0007 * noise(x, y, z, 300) + .0005 * noise(x, y, z, 520)
+    return e
+def cookie_line(pts, r):   # a string of icing, or one sprinkle
+    L = curve(pts, 4) if len(pts) > 2 else np.array(pts, float)
+    def d(x, y, z):
+        e = np.full(x.shape, 1e9)
+        for a, b in zip(L[:-1], L[1:]): e = np.minimum(e, cap(x, y, z, a, b, r, r))
+        return e
+    return d, tuple(np.stack([L.min(0) - r, L.max(0) + r], 1).ravel())
+def cookie(p, kind, n):
+    crust, brown_, inside = COOKIE[kind]; rnd = random_.Random(77 + len(kind)); marks = BITES['ginger' if kind == 'ginger' else 'round']; cut = cookie_cut(marks[:n]) if n else None
+    bx, by, a = marks[n][:3]; a = math.radians(a); p.node('Bite', (bx, by, .0062)); p.node('Out', (bx + .02 * math.sin(a), by + .02 * math.cos(a), .0062))
+    c = p.part('Cookie' + kind.title(), 1500 if n else 1100)
+    def put(d, col, box, k=.001, proud=0.0): c.P((lambda x, y, z: smax(d(x, y, z), cut(x, y, z) - proud, .0007)) if n else d, col, box, k)
+    R, H = .045, .0145
+    if kind == 'ginger':
+        z0, t = .0066, .46; E = [((0, .030, z0), .0165, (1, 1)), ((0, -.002, z0), .021, (1, 1.2)), ((.027, .007, z0), .0115, (1.55, .85)), ((-.027, .007, z0), .0115, (1.55, .85)), ((.013, -.031, z0), .0125, (.85, 1.5)), ((-.013, -.031, z0), .0125, (.85, 1.5))]
+        def whole(x, y, z):
+            e = None
+            for q, r, (sx, sy) in E: v = ell(x, y, z, q, (r * sx, r * sy, r * t)); e = v if e is None else smin(e, v, .009)
+            return smax(e, -z, .002) - .0004 * noise(x, y, z, 110)
+        def top(px, py):   # the height of its top there
+            z = np.linspace(.001, .020, 120); d = whole(np.full(120, px), np.full(120, py), z); return float(z[np.where(d < 0)[0][-1]]) if (d < 0).any() else z0
+        box = (-.047, .047, -.052, .049, -.001, .018); rim = lambda x, y: ss(np.hypot(x / .045, y / .050), .55, 1)
+    else:
+        wob = .030 if kind == 'snick' else .020; top = lambda px, py: H * (1 - .60 * min(1, math.hypot(px, py) / R) ** 2.6)
+        cracks = [(k * tau / 7 + rnd.uniform(-.25, .25), rnd.uniform(.004, .010), rnd.uniform(.026, .037)) for k in range(7)]
+        def whole(x, y, z):
+            q, th = np.hypot(x, y), np.arctan2(y, x); r = R * (1 + wob * (.6 * np.sin(3 * th + 1) + .5 * np.sin(5 * th + .4) + .35 * np.sin(8 * th + 2)))
+            e = smax(smax(z - H * (1 - .60 * np.clip(q / R, 0, 1.2) ** 2.6), q - r, .0075), -z, .0030) - .0007 * noise(x, y, z, 75) - .0003 * noise(x, y, z, 210)
+            return e + .0024 * crack(x, y, z) if kind == 'snick' else e
+        def crack(x, y, z):   # the crinkle: it splits as it bakes, from near the middle outward
+            q, th = np.hypot(x, y), np.arctan2(y, x); out = np.zeros(x.shape)
+            for a_, q0, q1 in cracks: w = np.angle(np.exp(1j * (th - a_ - .09 * np.sin(q * 260 + a_ * 5)))); out = np.maximum(out, np.exp(-(w * q / .0010) ** 2) * ss(q, q0, q0 + .004) * (1 - ss(q, q1 - .006, q1)))
+            return out * ss(z, .004, .006)
+        box = (-.049, .049, -.049, .049, -.001, .018); rim = lambda x, y: ss(np.hypot(x, y) / R, .62, 1.0)
+    def tone(x, y, z):
+        k = mix(lumpy(crust, brown_, .30, 65)(x, y, z), brown_, .55 * rim(x, y) + .45 * (1 - ss(z, 0, .004)))
+        if kind == 'snick': k = mix(mix(k, 0x8E5228, .55 * (noise(x, y, z, 330) > .50) * (z > .004)), inside, .65 * crack(x, y, z))
+        if kind == 'sugar': k = mix(k, 0xFFFFFF, .75 * (noise(x, y, z, 420) > .62) * (z > .004))
+        if not n: return k
+        deep = ss(-whole(x, y, z), .0010, .0022); crumb = mix(mix(paint(len(x), inside), crust, .40 * ss(noise(x, y, z, 240), .1, .8)), brown_, .75 * (noise(x, y, z, 430) > .52)); return k * (1 - deep.reshape(-1, 1)) + crumb * deep.reshape(-1, 1)
+    put(whole, tone, box)
+    if kind == 'choc':
+        spots = [(.002, .004), (.021, .012), (-.019, .015), (.006, .030), (-.008, -.016), (.022, -.014), (-.028, -.006), (-.017, .031), (.006, -.032), (.033, .002), (.016, .022), (-.006, .018)]
+        for i, (px, py) in enumerate(spots):   # half sunk in the top, and a few right inside, for the teeth to find
+            sunk = i > 8; r = .0052 * rnd.uniform(.85, 1.25); at = (px, py, .0062 if sunk else top(px, py) - r * .30); M_ = rot(rnd.uniform(-25, 25), rnd.uniform(-25, 25), rnd.uniform(0, 90))
+            def d(x, y, z, at=at, r=r, M_=M_): q = [M_[0, j] * (x - at[0]) + M_[1, j] * (y - at[1]) + M_[2, j] * (z - at[2]) for j in range(3)]; return rbox(q[0], q[1], q[2], (0, 0, 0), (r, r * .82, r * .66), r * .42)
+            m = r * 1.5; put(d, lumpy(0x4A2A18, 0x2C170C, .5, 160), (at[0] - m, at[0] + m, at[1] - m, at[1] + m, at[2] - m, at[2] + m), .0006, .0006)
+    elif kind == 'sugar':
+        for i in range(22):
+            q, th = R * .84 * math.sqrt((i + .5) / 22), i * 2.39996 + rnd.uniform(-.3, .3); px, py, b = q * math.cos(th), q * math.sin(th), rnd.uniform(0, pi); z = top(px, py) + .0004; v = (.0034 * math.cos(b), .0034 * math.sin(b))
+            d, bx_ = cookie_line([(px - v[0], py - v[1], z), (px + v[0], py + v[1], z)], .00135); h = (0xF2A0B6, 0x95C4E8, 0xF5D677, 0xFFF8EE)[i % 4]; put(d, lambda x, y, z, h=h: paint(len(x), h), bx_, .0004)
+    elif kind == 'ginger':
+        ice = lambda x, y, z: paint(len(x), 0xFFF8EE)
+        def line(pts, r=.0014): d, b = cookie_line([(u, v, top(u, v) + .0004) for u, v in pts], r); put(d, ice, b, .0005)
+        for s_ in (-1, 1):
+            line([(s_ * .0355 + (k % 2) * s_ * .003, .0135 - k * .0034) for k in range(5)]); line([(s_ * .013 - .0065 + k * .0033, -.041 + (k % 2) * .003) for k in range(5)])
+            e = (s_ * .0058, .034); put(lambda x, y, z, e=e, z_=top(*e): ell(x, y, z, (e[0], e[1], z_), (.0025, .0025, .0014)), ice, (e[0] - .003, e[0] + .003, e[1] - .003, e[1] + .003, 0, .020), .0005)
+        line([(math.cos(q) * .0068, .0272 - math.sin(q) * .0046) for q in [pi * (.12 + .76 * k / 6) for k in range(7)]], .0012)
+        for k, h in enumerate((0xD23A3A, 0x4E9A4E, 0xD23A3A)):
+            py = .006 - k * .0095; put(lambda x, y, z, py=py, z_=top(0, py): ell(x, y, z, (0, py, z_ + .0004), (.0035, .0035, .0022)), lumpy(h, h, 0, 50), (-.004, .004, py - .004, py + .004, 0, .020), .0005)
+for kind_ in COOKIE:
+    for n_ in range(5): prop('cookies', 'Item_cookie_%s%s' % (kind_, '_b%d' % n_ if n_ else ''), .0008)(lambda p, k=kind_, n=n_: cookie(p, k, n))
+    def crumb_(p, k=kind_): c = p.part('Crumb' + k.title(), 60); c.P(lambda x, y, z: smin(ell(x, y, z, (-.0014, 0, .0034), (.0034, .0030, .0030)), ell(x, y, z, (.0024, .0012, .0026), (.0026, .0022, .0024)), .0008) - .0009 * noise(x, y, z, 700), lumpy(COOKIE[k][2], COOKIE[k][0], .9, 260), (-.007, .007, -.006, .006, -.001, .009), .0005)
+    prop('cookies', 'Item_crumb_%s' % kind_, .0006)(crumb_)
 
 
 # ================================================================ the room
@@ -465,8 +548,6 @@ def mailbox(p):   # a red tin tunnel on a post, a robin's-egg flag side, snow on
     c.P(lambda x, y, z: smax(tun(x, z, .137), np.abs(y + .2280) - .0085, .004), lumpy(0xC04A36, 0x8C2C20, .45, 26), (-.142, .142, -.240, -.216, H - .006, 1.412)); c.P(lambda x, y, z: smax(np.abs(tun(x, z, .112)) - .0040, np.abs(y + .2370) - .0040, .002), lumpy(0x8C2C20, 0x641C14, .4, 30), (-.120, .120, -.244, -.228, H + .014, 1.390))
     c.line([(-.024, -.238, 1.352), (-.022, -.256, 1.350), (.022, -.256, 1.350), (.024, -.238, 1.352)], .0055, 0xE0B455)
     c.box((0, -.2345, 1.1690), (.168, .012, .016), 0x3A1510, .004)   # the slot the letter stands in
-    for at, turn in (((-.130, .020, 1.225), -90), ((0, -.2365, 1.255), 0)):
-        with c.at(at, az=turn): c.text('MAIL', (0, -.0015, 0), .056, lumpy(0xF6E4C4, 0xDCC090, .4, 40), .0045, 'slab')
     c.P(lambda x, y, z: smax(np.abs(np.hypot(x, z - H - .140) - .146) - .018 - .008 * np.cos(x * 12) - .003 * noise(x, y, z, 24), smax(np.abs(y) - .205 - .012 * np.sin(x * 40), np.abs(x) - .086 - .012 * np.sin(y * 21), .02), .018) + 9 * np.maximum(H + .19 - z, 0), snow(), (-.108, .108, -.225, .225, 1.340, 1.450), .008)
     f = p.part('FlagArm', 500, .0020, pivot=('Flag', (.142, .12, 1.22)))
     f.rod((.144, .120, 1.220), (.158, .120, 1.220), .0130, 0xE0B455); f.box((.151, -.040, 1.2125), (.0070, .330, .0150), 0xD94B34, .003); f.P(lambda x, y, z: smax(poly2(y, z, np.array([(-.222, 1.216), (-.122, 1.216), (-.122, 1.306), (-.222, 1.306), (-.200, 1.262)])) - .002, np.abs(x - .151) - .0045, .002), lumpy(0xE4553A, 0xB43624, .4, 40), (.145, .157, -.226, -.118, 1.212, 1.310))
@@ -840,9 +921,24 @@ def paper_bag(p):   # brown paper, open, its rim pinked; two string handles that
 def coins(p):   # what you owe Walt, in a little heap
     c = p.part('Coins', 420)
     for x, y, z, r, k in ((0, 0, 0, .017, 0xD9A53C), (.026, .010, 0, .015, 0xC98A34), (-.022, .014, 0, .015, 0xE2B450), (.004, -.026, 0, .016, 0xC98A34), (.002, .002, .0056, .016, 0xE2B450), (.004, 0, .0112, .015, 0xD9A53C)): c.cyl((x, y, z), r, .0052, k, .0014, .0006); c.cyl((x, y, z + .0040), r * .62, .0020, 0xF0CC70, .0006, .0004)
-@prop('groceries', 'Grocery_coin', .0010)
-def coin(p):   # one of them, as it lands on the counter (ring_up.gd)
-    c = p.part('Coin', 220); c.cyl((0, 0, 0), .0165, .0052, 0xD9A53C, .0014, .0006); c.cyl((0, 0, .0040), .0102, .0020, 0xF0CC70, .0006, .0004)
+@prop('coin', 'Grocery_coin', .00022)
+def coin(p):   # one of them: struck gold with a milled edge, a raised rim and a ring of beads; the cabin in the snow on one side, a snowflake on the other
+    c = p.part('Coin', 420); R, M = .0165, .0026; on = lambda d: 1 - ss(d, -.00022, .00022)
+    def cabin(x, y):
+        y = y + .0012; u = np.abs(x); wall = np.maximum(u - .0052, np.abs(y + .0016) - .0026); roof = np.maximum(-(y - .0008), (y - .0066) * .74 + u * .67)
+        gaps = np.minimum(np.maximum(np.abs(x - .0016) - .0011, np.abs(y + .0022) - .0020), np.maximum(np.abs(x + .0024) - .0011, np.abs(y + .0012) - .0011))
+        stack = np.maximum(np.abs(x - .0030) - .0008, np.abs(y - .0052) - .0022); snow = np.abs(y + .0054 - .0004 * np.sin(x * 900)) - .0006 + .5 * np.maximum(u - .0095, 0)
+        pine = np.min([np.maximum(-(y - q), (y - q - .0034) * .55 + np.abs(u - .0086) * .84) for q in (-.0042, -.0020, .0002)], 0)
+        return np.maximum(np.maximum(on(np.minimum(wall, stack)) * .8, on(roof)) * (1 - .9 * on(gaps)), np.maximum(on(snow) * .7, on(pine) * .85))
+    def flake(x, y):
+        r = np.hypot(x, y); a = np.abs((np.arctan2(y, x) / tau * 6) % 1 - .5) * tau / 6; u, v = r * np.cos(a), r * np.sin(a)
+        arm = np.maximum(v - .00062, u - .0108); twigs = np.min([np.maximum(np.abs((v - (u - q) * 1.5) * .55) - .00050, np.maximum(u - q - w, q - u)) for q, w in ((.0036, .0016), (.0064, .0020))], 0)
+        return on(np.minimum(np.minimum(arm, twigs), r - .0016))
+    def high(x, y, z):   # 0 the sunk field .. 1 the rim's top
+        r = np.hypot(x, y); bead = np.hypot(r - .0128, ((np.arctan2(y, x) / tau * 40) % 1 - .5) * tau / 40 * .0128); top = np.where(z > M, cabin(x, y), flake(x, y))
+        return np.maximum(ss(r, .0138, .0143), np.maximum(.75 * (1 - ss(bead, .0002, .00078)), .85 * top * (r < .0120)))
+    def d(x, y, z): r = np.hypot(x, y); return smax(r - R + .00026 * (1 - np.abs(np.sin(np.arctan2(y, x) * 45))), np.abs(z - M) - .0015 - .0011 * high(x, y, z), .0007)
+    c.P(d, lambda x, y, z: mix(mix(paint(len(x), 0xC9892E), 0xF2BC48, ss(high(x, y, z), .05, .6)), 0xFFE79C, .9 * ss(high(x, y, z), .6, 1)), (-R, R, -R, R, 0, 2 * M), .0001)
 @prop('groceries', 'Wake_match', .0008)
 def match(p):   # a long fireside match, standing on its end
     c = p.part('Match', 500); c.box((0, 0, 0), (.0056, .0056, .118), lumpy(0xE8CE9C, 0xC9A468, .5, 160), .0012); c.ball((0, 0, .121), (.0062, .0062, .0092), 0xB5342A, .002)
@@ -918,7 +1014,8 @@ def fowl(p, body, head, neck, wing, tail, leg, beak, eye, cols, feet, tris):
         e = smin(ell(x, y, z, BC, BR), cap(x, y, z, (0, BC[1] + BR[1] * .55, BC[2] + BR[2] * .05), (0, tail[1] + .01, tail[2]), BR[0] * .55, BR[0] * .26), BR[0] * .5)   # the rump runs into the tail
         return smin(e, cap(x, y, z, (0, BC[1] - BR[1] * .45, BC[2] + BR[2] * .3), (0, (neck[1] + HC[1]) / 2, (neck[2] + HC[2]) / 2 - HR[2] * .25), BR[0] * .62, HR[0] * .74), BR[0] * .5) - BR[0] * .022 * noise(x, y, z, 1.2 / BR[0])
     m = BR[0] * .5; c.P(d, bodyc, (-BR[0] - m, BR[0] + m, HC[1] - m, tail[1] + m, BC[2] - BR[2] - m, HC[2] + m))
-    for g in (-1, 1):   # legs of wire, three toes forward and one back
+    c = p.part('Legs', tris // 6)   # their own, so that a bird in the air can draw them in
+    for g in (-1, 1):   # of wire, three toes forward and one back
         x = g * leg[0]; f = (x * 1.15, leg[1] - .1 * leg[2], leg[3] * 1.1); c.rod((x, leg[1], leg[2]), f, leg[3], feet, k=.001)
         for a in (-32, 0, 32, 180): r = math.radians(a); L = leg[4] * (.7 if a == 180 else 1); c.rod(f, (f[0] + math.sin(r) * L, f[1] - math.cos(r) * L, leg[3] * .8), leg[3] * .95, feet, leg[3] * .6, k=.001)
     h = p.part('HeadClay', tris // 2, pivot=('Head', neck)); h.P(lambda x, y, z: ell(x, y, z, HC, HR) - HR[0] * .02 * noise(x, y, z, 1.5 / HR[0]), headc, (-HR[0] * 1.2, HR[0] * 1.2, HC[1] - HR[1] * 1.2, HC[1] + HR[1] * 1.2, HC[2] - HR[2] * 1.2, HC[2] + HR[2] * 1.2))
@@ -1874,6 +1971,22 @@ def cocoa_spill(p):   # what goes over: runs down the mug's side (each from a no
     c.P(d, lambda x, y, z: mix(brown_(x, y, z), 0xB98A5E, .55 * bump(np.hypot(x, y), rim(np.arctan2(y, x)) - .007, .003)), (-.102, .102, -.102, .102, -.001, .009), .0009)
 
 
+# ================================================================ the firewood holder by the hearth (Christian, 2027-01-01): empty, the game lays your own pieces in it (log_rack.gd)
+@prop('logholder', 'Item_logholder', .0032)
+def logholder(p):   # an arched niche of dark oak on a tray, a plank back, two iron bands. Its back to the wall at y .15, the tray's floor at z .072
+    c = p.part('Holder', 2600); w, h, t = .255, .70, .040; oak = grain(0x5A3A26, 0x33201A, 2, 90, .55)
+    arch = lambda x, z, r: np.where(z > h, np.hypot(x, z - h) - r, np.abs(x) - r)
+    c.P(lambda x, y, z: smax(smax(np.abs(arch(x, z, w - t / 2)) - t / 2, np.abs(y) - .145, .012), -z, .01) - .002 * noise(x, y, z, 9), oak, (-w - .01, w + .01, -.155, .155, 0, h + w + .02))
+    seam = lambda x: np.abs(((x + .0425) / .085) % 1 - .5) * .085
+    c.P(lambda x, y, z: smax(smax(arch(x, z, w - .02), np.abs(y - .130) - .014, .004), -.0425 + seam(x) + .002, .004),
+        lambda x, y, z: mix(grain(0x8A6242, 0x5E3E28, 2, 110, .5)(x, y, z), 0x3A2519, .7 * (np.abs(seam(x) - .0425) < .003)), (-w, w, .11, .15, 0, h + w))
+    c.box((0, -.020, 0), (w * 2 + .05, .350, .072), grain(0x5A3A26, 0x33201A, 0, 90, .55), .016)
+    for z in (.20, .58): c.P(lambda x, y, z_, z=z: smax(smax(np.abs(np.abs(x) - w) - .0045, np.abs(y) - .150, .003), np.abs(z_ - z) - .012, .003), lumpy(0x3A3C40, 0x26282B, .4, 60), (-w - .01, w + .01, -.155, .155, z - .016, z + .016), .002)
+    for s in (-1, 1):
+        for z in (.20, .58):
+            for y in (-.095, .060): c.ball((s * (w + .005), y, z), (.005, .007, .007), 0x54575C, .002)
+
+
 # ================================================================ build
 def child(o, name, at, parent):
     o.data.transform(Matrix.Translation(-Vector(at))); o.name = o.data.name = name; o.parent = parent
@@ -1888,6 +2001,7 @@ def make(kind):
 def build(kind):
     t0, props = make(kind); clays = [c for p in props for c in p.parts.values()]; his = [sculpt(c) for c in clays]; print('  sculpted %d parts, %.0f s' % (len(his), time.time() - t0), flush=True)
     low = [o['low'] for o in his]; los = bake(his, [c.tris for c in clays], RES[kind], kind.capitalize(), .006); base = next(iter(los.values())).data.materials[0]; tris = 0
+    if kind in METAL: b = next(q for q in base.node_tree.nodes if q.type == 'BSDF_PRINCIPLED'); b.inputs['Metallic'].default_value, b.inputs['Roughness'].default_value = METAL[kind]
     for c, l in zip(clays, low): los[c.name].data.transform(Matrix.Translation((0, 0, l)))
     keep = []; extra = {}
     for p in props:

@@ -172,6 +172,32 @@ func _plot(m: TouristMap) -> String:
 	car.global_transform = at
 	m._drop_card()
 	car.driving = false
+	DriveMap.route_to("Police Station")
+	var called: bool = GameState.g.route.get("name", "") == "Police Station"
+	var errands := []   # getting in at home with nothing to cook, with a way of your own set, in town with the shopping done, and back home
+	var larder: Dictionary = GameState.g.pantry
+	var hour := NightClock.sky_hour()
+	NightClock.set_hour(18.0)
+	GameState.g.pantry = {}
+	for own in ["", "Diner"]:
+		GameState.g.route = {}
+		if own != "":
+			DriveMap.route_to(own)
+		DriveMap.errand(car)
+		errands.append(GameState.g.route.get("name", ""))
+	GameState.g.route = {}
+	GameState.n["shopped"] = true
+	var shop: Dictionary = map.places.filter(func(p): return p.name == "Grocery")[0]
+	car.global_position = Vector3(shop.at.x, at.origin.y, shop.at.y)
+	DriveMap.errand(car)
+	errands.append(GameState.g.route.get("name", ""))
+	GameState.g.route = {}
+	GameState.g.pantry = Pantry.FULL.duplicate()
+	car.global_transform = at
+	DriveMap.errand(car)
+	errands.append(GameState.g.route.get("name", ""))
+	GameState.g.pantry = larder
+	NightClock.set_hour(hour)
 	GameState.g.route = was
 	mini.queue_free()
 	await get_tree().process_frame
@@ -195,4 +221,6 @@ func _plot(m: TouristMap) -> String:
 		return "a click on the Diner set the route to %s, and a second one cleared it: %s" % [set_, cleared]
 	if not led or not there or not gone:
 		return "the minimap led the way: %s, ended it at the Diner: %s, went away: %s" % [led, there, gone]
+	if not called or errands != ["Grocery", "Diner", "Home", ""]:
+		return "the police on the map: %s; getting in set the ways %s" % [called, errands]
 	return ""

@@ -70,10 +70,13 @@ func _process(dt: float) -> void:
 	if _t >= _end + OUT or HandMove.running > 0 or GameState.ui_open:   # the hand is wanted elsewhere
 		queue_free()
 		return
+	var at_her: Vector3 = (on.call() as Transform3D).origin
+	if _t > IN and (at_her.y < -0.55 or at_her.z > -0.3 or absf(at_her.x) > 0.6):   # you look away or walk on: the hand does not trail after her
+		_end = minf(_end, _t)
 	var k := smoothstep(0.0, IN, _t) * (1.0 - smoothstep(_end, _end + OUT, _t))
 	hands.stow = k if _lower else 0.0
 	var h := up(_t - IN) if _t > IN and _t < _end else 0.0
-	var spot: Vector3 = (on.call() as Transform3D).origin + Vector3(0.06, 0.0, 0.0) * _side   # from her side of it, so her face shows
+	var spot := at_her + Vector3(0.06, 0.0, 0.0) * _side   # from her side of it, so her face shows
 	_p = _p.lerp(spot, 1.0 - exp(-dt * 14.0)) if _t > IN else spot   # she moves under it, a little behind
 	var at := (HandMove.REST * _side).lerp(_p + Vector3.UP * (h * LIFT + (1.0 - k) * 0.1), k)
 	hands._aim_arm(_arm, at, HandMove.SHOULDER * _side - at + Vector3.DOWN * (h * TIP), Vector3.RIGHT, false, Hands.ARM_SCALE * 0.88, Vector3.UP)

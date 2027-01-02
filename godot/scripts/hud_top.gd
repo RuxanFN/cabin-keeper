@@ -1,8 +1,9 @@
 class_name HudTop
 extends Control
 ## Top left: the time in big letters, under it the night, the weather's picture and five flakes for how hard it snows, and under that how many
-## of tonight's guests are still to come. Drawn straight on the scene (ui/pixel_hud.gd). The purse is at the other corner (hud_purse.gd).
+## of tonight's guests are still to come, and whether there is mail in the box by the gate, until you fetch it. Drawn straight on the scene (ui/pixel_hud.gd). The purse is at the other corner (hud_purse.gd).
 
+const MAIL := "Mail at the gate"
 const FLAKE_OFF := Color("#8D7F86")
 
 var _sig := ""
@@ -11,6 +12,7 @@ var _night := ""
 var _kind := "snow"
 var _on := 0
 var _guests := ""
+var _mail := false
 
 
 ## 1.0 `word(v, words)`.
@@ -47,15 +49,17 @@ func _process(_dt: float) -> void:
 		var all: int = gm.guests.size()
 		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and g.state in ["none", "knocking", "lost"]).size()
 		guests = ("%d %sguest%s to come" % [left, "" if left == all else "more ", "" if left == 1 else "s"]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests are in" % all)
-	var sig := "%s|%d|%s|%d|%d|%s" % [_clock, night, kind, _on, k, guests]
+	var mail := gm != null and not Wake.on() and gm.player_local().length() < 60.0 and Driveway.has_mail()   # at the cabin only
+	var sig := "%s|%d|%s|%d|%d|%s|%s" % [_clock, night, kind, _on, k, guests, mail]
 	if sig == _sig:   # measuring the words again every frame cost a quarter of a millisecond
 		return
 	_sig = sig
 	_night = "Night %d" % night
 	_guests = guests
+	_mail = mail
 	_kind = kind if ResourceLoader.exists("res://assets/px/w_%s.png" % kind) else "snow"
 	position = Vector2(PixelHud.MARGIN, PixelHud.MARGIN) * k
-	size = Vector2(maxi(maxi(PixelUi.width(_clock) * 2, PixelHud.wide(_night) + 72), PixelHud.wide(_guests) + 21 if _guests else 0), 52 if _guests else 36) * k
+	size = Vector2(maxi(maxi(PixelUi.width(_clock) * 2, PixelHud.wide(_night) + 72), maxi(PixelHud.wide(_guests), PixelHud.wide(MAIL)) + 21), 36 + 16 * (int(_guests != "") + int(_mail))) * k
 	queue_redraw()
 
 
@@ -74,3 +78,7 @@ func _draw() -> void:
 	if _guests:
 		PixelHud.put(self, "house", Vector2(8, 43))
 		PixelHud.say(self, Vector2(21, 40), _guests, PixelUi.CREAM_HI)
+	if _mail:
+		var y := 56 if _guests else 40
+		PixelHud.put(self, "letter", Vector2(8, y + 3))
+		PixelHud.say(self, Vector2(21, y), MAIL, PixelUi.GOLD_HI)

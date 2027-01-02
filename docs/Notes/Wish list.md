@@ -3,6 +3,55 @@
 Christian's master list, started 2026-12-27 from a playtest of `main` at `292a843c`. This is the list to work from.
 Everything here should be high quality, with no mistakes. **When an item is finished and merged, delete it from this list.**
 
+## Playtest of January 1 (Christian, 2027-01-01)
+Christian played `play/jan1` (the merged test build). Split over twelve chats in four tracks; each chat owns one heading below and deletes its own items in its pull request. Rules: `D:\CabinKeeper\chat-rules-2027-01-02.md`. Ideas that are not to be built yet: [[Day and night ideas]].
+
+### A2 cutting and soup
+- [ ] FIRST, still wrong in the merged build (Christian, 2027-01-01, "really ugly"): the paper bag is picked up underhand and then flips. The hand comes to it overhand, takes it, and stays just like that
+- [ ] FIRST, same build: firewood turns in midair, teleports into the hand, and the hand then jerks into its normal place. The hand closes on it, lifts it, and that is the hold: no turning, no teleport, no jerk
+- [ ] The same for everything you pick up: once it is in the hand, neither it nor the hand turns or moves into a second pose. Judged by watching the real pickup in the game frame by frame, not by a check alone
+- [ ] The knife rests through the counter
+- [ ] Entering cutting: zoom in first, then pick up the knife (today a cut-off arm is seen grabbing it)
+- [ ] The knife comes down faster
+- [ ] Dotted cut lines are hard to see and clip: make them clear
+- [ ] Pushing the cut pieces to the top: the arm jerks and teleports. Smooth
+- [ ] Picking up the board after cutting: the hand does not grab it, it goes through the counter, and the food falls off
+- [ ] Holding the board: turn the hand (not the arm) a little clockwise; the wrist leans left today
+- [ ] Entering stirring: the arms are seen cut off for a moment
+- [ ] A soup progress bar along the bottom while you stir
+- [ ] Stirring has a clear end: it stops when it is done (today you can stir forever)
+- [ ] Seasoning is a 3D minigame, comes every time once you own the spice rack, and never before that
+- [ ] The perfect sounds are back (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back). Cutting: `cut_perfect` on a perfect cut, with the chime the pixel board had (`perfect_hit`, every third in a row `perfect_run`). It was taken out on 2026-12-28 for Kevin ("the knife is enough"); Christian wants it back. Stirring and seasoning keep theirs
+- [ ] The broth is just there in the pot: make getting it in something you do, in 3D
+- [ ] Instructions in minigames (the mouse circle on the stir, and every other): only the first time. They come back for the next go after about three mistakes. One shared helper, used by every minigame
+
+### A3 baking and cocoa
+- [ ] Pouring looks better, for everything that is poured: milk, cream, honey, cocoa, syrup, broth and the like (Christian, 2027-01-01). Each flows as it really does: milk thin and quick, cream a little thicker, honey a slow thick rope that folds and coils where it lands and draws out to a thread as it stops
+- [ ] Taking the cookie tray jerks the arms into place
+- [ ] The tray goes through the mitten
+- [ ] There is already a tray on the counter: you take that very one, put it on the worktop, and the minigame starts there
+- [ ] Rolling and cutting cookies in 3D, like everything else in baking
+- [ ] Cocoa: the mug floats, flips round and jerks. Clean it up
+- [ ] The marshmallow minigame comes every time, even when the mug is not full, and the arm no longer hides the marshmallows you drop
+- [ ] A sound for a perfect fill
+- [ ] Perfect sounds stay (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): cocoa pour, rolling and cutting cookies, icing, and any other kitchen minigame made 3D. Each keeps its own sound plus the `perfect_hit` / `perfect_run` chime that `CozyPad.burst` gave it
+- [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
+- [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
+
+### D3 Biscuit's nights
+- [ ] The cabin's new rank announces Ranger Ike with somebody else's face: that look has no model (`quests_data.gd` "ike"; "no model for look1549140355" in the log of Christian's game, 2027-01-01). Give Ike a body, and check that everyone a rank announces has one
+- [ ] Night 7: a cutscene of Biscuit running away, as good as the others, and only once everyone is fed
+- [ ] Picking up Biscuit and the kitten: both hands, one in each, with a real hold; the lantern arm does not stay out. Putting them down just as good, no teleporting
+- [ ] Biscuit has the bell in the mouth after being put down
+- [ ] Morning of night 8: you mend the broken fence, a satisfying 3D minigame (hammer in nails)
+- [ ] The secret bookcase cannot be opened before night 10. Night 10: a cutscene of Biscuit meowing at it, then it opens. (The demo will end there, in a cut version of its own: **do not build the demo version or its ending yet**)
+
+### E1 metal
+- [ ] All metal in the game shines like metal, none of it flat like plastic (Christian, 2027-01-01). Everything: pots, kettle, knife, axe, shovel, lanterns, stove, hinges, keys, coins, till, signs, railings, lamp posts, the train, tools and town. **Not the car** (Christian): it and the other cars, which share its shine (`car_shine.gd`), stay exactly as they look now. Each its own: polished brass and copper, brushed steel, dark iron with a soft sheen, rust where it is old. To know first: the world has no environment reflections (`car_shine.gd`: only cars get a picture to mirror), and much of the clay carries one metal value for a whole model (`clay_look.gd`, `clay.gdshader`), capped at .3 in `build_cabin_clay.py`. Solve it once in the shared look, not model by model, and measure the frame time. After the twelve chats, for it touches files of all tracks
+
+### E3 cookies in clay
+- [ ] Everything to do with cookies and cookie dough is remodelled in clay, sculpted new by Opus 5.6 (Christian, 2027-01-02: "updated 5.6 clay models"). Still the old models from `build_items.py`: the raw dough of the four cookies (the baked ones are done, #595) (`Item_dough_*`), the baking tray (`Item_bakingtray`) and the cookie plate (`Item_cookieplate`). Already clay but older, so made again to match: the baking set on the counter (`Treat_cookieset`) and the dough bowl (`Treat_doughbowl`). Also whatever the 3D rolling and cutting (A3) needs: the dough sheet, the rolling pin, the cutters and the shapes they cut. Keep the node names and sizes, so hands, tray and guests still fit, and keep burnt cookies dark (`_burn` in `cocoa.gd` goes by names that begin with "Cookie"). After A3 and D2, which change the same cookies (rolling in 3D, real bites) Then `python tools/bake_clay_icons.py <blender.exe>` from `godot/`, so their pictures follow.
+
 ## Do first
 - [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")
 

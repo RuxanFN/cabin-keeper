@@ -493,21 +493,15 @@ def mailman():   # a blue uniform piped in red, a peaked cap, letters in a leath
     for i, (dx, h_, t_, q) in enumerate(((-.036, .030, -.10, WHITE), (-.018, .040, .08, 0xE6E2D8), (.004, .034, -.04, WHITE), (.026, .050, .06, 0xC49A62))): box((cx + dx, cy + .004 - .003 * i, cz + .045 + h_ * .5), (.0190, .0035, .0300), .2, q, r=.002, tilt=t_)
     build(worn=n0, room=True)
 
-def musician():   # a brown coat over a mustard scarf, a green hat with a feather, his accordion
+def musician():   # a brown coat over a mustard scarf, a green hat with a feather
     H, G = who(0xEBB084, 0x4E2A22, seed=39, mouth=(.7770, .0235, 14)); combed(H, G, thick=.0110); rs = np.random.default_rng(39); tone = lambda x, y, z: mix(paint(len(x), 0x4E2A22), 0x7A4636, .45 * ss(noise(x, y, z, 70), 0, .9)); pts = [H.on(a_ + rs.uniform(-3, 3), e, .006) for a_ in range(-76, 80, 14) for e in ((30, 22) if abs(a_) < 60 else (24, 10, -4))] + [H.on(a_, e, .008) for a_ in range(96, 270, 20) for e in (10, -8, -26)]; curls(pts, [.0165] * len(pts), tone, (-.15, .15, -.15, .15, .74, .95), .0030)
     gr = cl(0x2F6A38, .4, 45); fedora(gr, 0x1F4A28, .1600, .1500, .100, edge=gr); strip([(.0980, .0300, .9200), (.1120, .0320, .9750), (.1160, .0360, 1.0250)], [.0070, .0150, .0040], .30, 0x7A3A28, lambda p: (1, -.3, 0), groove=.3, n=4, k=.001); lift(0, .96)
     br = 0x684630; c = cl(br, .40, 42); B = body(1.05, .27, 1.08); Y = cl(0xCB902C, .38, 55); shirt(Y, 1.05, .40); C = open_coat(B, c, [(.25, .0300), (.45, .0250), (.62, .0280), (.70, .0400), (.74, .0440)], hem=.2950, rs=(.0690, .0650, .0620, .0610, .0640, .0620)); cuffs(br, .3400, .0550, .0170); lapels(C, c, z0=.640, w=.0310, x0=.0360); hood(c, c, w=.0150)
     scarf(Y, fold=.0215); scarf_tail(C, .0000, Y, z1=.4500, w=.0240, sway=0, fringe=0xCB902C)
     for s in (1, -1): pouch(C, s * .0980, .3850, .0360, .0340, c)
     P(lambda x, y, z: smax(np.maximum(np.abs(x + .1000) - .0170, np.abs(z - .4350) - .0200), np.abs(y - front(C, -.098, .42) + .0080) - .0040, .002), 0xDAD4C8, (-.13, -.07, -.17, -.05, .40, .47), .001)
-    mitts(0x7E4A30); trousers(cl(0x2E2C26, .42, 42)); shoes(0x74402E, lace=0x4A281C); n0 = len(PARTS); y0 = min(front(C, 0, .55), -.115) - .0420; z0 = .5650; RED = cl(0xA8202A, .3, 50)
-    box((0, y0, z0), (.0560, .0340, .0700), 0, lambda u, v, w: mix(paint(len(u), 0x26262A), 0xC4C6C8, 1.0 * ((np.abs(w) > .0600) & (np.sin(u * 420) > .2))), r=.004)
-    P(lambda x, y, z: np.maximum(np.abs(x) - .0560, np.maximum(np.abs(y - y0) - .0370 - .0050 * np.sin(x * 420), np.abs(z - z0) - .0720 - .0050 * np.sin(x * 420))) * .6, lambda x, y, z: mix(paint(len(x), 0x2A2A2E), 0xC4C6C8, 1.0 * (np.abs(z - z0) > .0650) * (np.sin(x * 420) > .1)), (-.06, .06, y0 - .05, y0 + .05, z0 - .09, z0 + .09), .001)
-    for s in (1, -1): box((s * .0790, y0 - .002, z0), (.0270, .0400, .0840), s * .10, RED, r=.012)
-    def keys(u, v, w): k_ = (w / .0145) % 1; return mix(mix(paint(len(u), 0xF0ECE2), 0x3A3634, 1.0 * (np.abs(k_ - .5) > .42)), 0x1C1A1C, 1.0 * (u > .001) * (np.abs((w / .0145 + .5) % 1 - .5) < .26))
-    box((-.1150, y0 - .010, z0), (.0150, .0240, .0820), -.12, keys, r=.003); P(lambda x, y, z: smax(np.abs(x - .0850) - .0140, np.maximum(np.abs(y - y0 + .0430) - .0030, np.abs(z - z0) - .0560), .002) , lambda x, y, z: mix(paint(len(x), 0x8A1A22), 0x1C1A1C, 1.0 * (np.hypot((x / .0105) % 1 - .5, (z / .0105) % 1 - .5) < .33)), (.06, .11, y0 - .06, y0 - .03, z0 - .07, z0 + .07), .001)
-    for s in (1, -1): strip([(s * .0800, y0 + .030, z0 + .0700), (s * .0800, -.0700, .7000), (s * .0780, .0000, .7420), (s * .0760, .0600, .7100), (s * .0700, behind(C, s * .07, .62) + .003, .6200)], [.0095] * 5, .38, 0x2A2020, lambda p: (p[0] * .4, p[1], .6 * (p[2] > .7)), k=.001)
-    build(worn=n0, room=True, tris=16000)
+    mitts(0x7E4A30); trousers(cl(0x2E2C26, .42, 42)); shoes(0x74402E, lace=0x4A281C)
+    build(room=True)
 
 def nutcracker():   # the toy soldier: shako and plumes, red coat frogged in gold, a square white beard
     H, G = who(0xF0C4A4, 0xE6E4E0, seed=41, brow=0xF2F0EC, tint=lambda c, x, y, z: mix(c, 0xD0483C, .9 * (1 - ss(np.hypot(np.abs(x) - .0600, z - .8080), .0150, .0185)) * (y < 0))); long_(H, G, .742, .98); tache(G, 1.15, 1.2, curl=.5); W = cl(0xEDEBE6, .18, 50)
@@ -603,7 +597,7 @@ def traveler():   # a green field coat, a campaign hat, a red scarf
     red = cl(0xB4242C, .38, 60); scarf(red, fold=.0230); scarf_tail(C, .0420, red, z1=.5300, w=.0270, sway=.006, rib=0); mitts(0x6E4630); trousers(cl(0x44484E, .42, 42), bottom=.215); tall(0x7E5230, .230, .0570, .0620); build(room=True)
 
 def wizard():   # a starry hat, a blue robe under a violet cape, a long white beard
-    H, G = who(0xA86244, 0xE4E2DE, seed=55, nose=(.0190, .0215, .0160), brow=0xEDEBE6, bw=.0100, lip=0x5A2A20); long_(H, G, .728, 1.0); beard(H, G, chin=(.0640, .0490, .0450), cz=.7400, full=.0040, tache=1.3, gap=1.15); fall(G, .560, 1.0, n=8, r=.0210); tache(G, 1.30, 1.4)
+    H, G = who(0xF0BE9C, 0xE4E2DE, seed=55, nose=(.0190, .0215, .0160), brow=0xEDEBE6, bw=.0100); long_(H, G, .728, 1.0); beard(H, G, chin=(.0640, .0490, .0450), cz=.7400, full=.0040, tache=1.3, gap=1.15); fall(G, .560, 1.0, n=8, r=.0210); tache(G, 1.30, 1.4)
     B_ = 0x2B3A78; c = cl(B_, .38, 45); st = 0xE2B878; tip = curve([(0, .0040, .9000), (.0040, .0060, .9900), (.0080, .0100, 1.0700), (.0200, .0080, 1.1400), (.0560, .0040, 1.1750), (.0900, .0000, 1.1550)], 5); rr = np.interp(np.linspace(0, 1, len(tip)), [0, .2, .45, .7, .88, 1], [.1130, .0860, .0600, .0360, .0200, .0060])
     def cone(x, y, z):
         e = np.full(np.shape(x), 9., np.float32)

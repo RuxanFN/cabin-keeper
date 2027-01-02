@@ -14,7 +14,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	inn.get_parent().add_child(gs)
 	var tut := Tutorial.new(inn)
 	inn.get_parent().add_child(tut)
-	var why := await _run(host, player, inn, gs, tut)
+	var why := await _run(host, player, inn, gs, tut) if HowTo.check() else "how_to: a minigame's instructions come at the wrong time"
 	tut.queue_free()
 	gs.clear_guests()
 	gs.queue_free()
@@ -91,7 +91,15 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 		return "tutorial: indoors at list %s, %s" % [g.tutStep, tut.view]
 	if guest.knock_at == INF:
 		return "tutorial: the first traveler was never told to knock"
-	guest.state = "arriving"
+	if tut.view.rows[0].text != "Wait for a knock":
+		return "tutorial: with nobody at the door yet the slip says %s" % [tut.view.rows[0]]
+	guest.state = "knocking"
+	guest.next_knock = INF
+	await _until(func(): return tut.view.rows[0].text == "Let them in")
+	if tut.view.rows[0].text != "Let them in":
+		return "tutorial: somebody knocks and the slip says %s" % [tut.view.rows[0]]
+	if guest.state == "knocking":
+		gs.let_in()
 	await _frames(2)
 	if not tut.view.rows[0].done or tut.view.cur != 1:
 		return "tutorial: a guest came in and the slip shows %s" % [tut.view]
@@ -164,7 +172,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 	if tut.wish != null or not g.wishTaught.get("cold", false) or not g.wishTutDone:
 		return "tutorial: wish was not ticked off (taught %s)" % [g.wishTaught]
 	# a lesson that times out comes back, and is dropped after three tries; unported systems are skipped
-	g.wishTaught = {"cold": true, "cocoa": true, "company": true, "cat": true, "sweet": true, "music": true}
+	g.wishTaught = {"cold": true, "cocoa": true, "cat": true, "sweet": true, "music": true}
 	# keep the shop as the one lesson under test: every other lesson counts as learned, and one picked up during the waits above is dropped
 	g.learned = {}
 	for L in tut.lessons:

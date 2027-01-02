@@ -148,7 +148,7 @@ func _grip() -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var g := global_transform
-		FpArm.hold(_arms[i], g * (GRIP + Vector3(0.118 * side, 0, 0)), g.basis.x * -side, g * (FOOT + Vector3(0.23 * side, EYE - 0.34, 0.10)), ARM_K)
+		FpArm.hold(_arms[i], g * (GRIP + Vector3(0.118 * side, 0, 0)), g.basis.x * -side, g * (FOOT + Vector3(0.23 * side, EYE - 0.34, -0.14)), ARM_K)
 
 
 func _show_keys(what: String, keys: Array) -> void:

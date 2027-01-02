@@ -137,6 +137,7 @@ func _build_ice() -> void:
 	ice_mat.shader = load("res://shaders/pond_ice.gdshader")
 	ice_mat.set_shader_parameter("uPond", Vector4(C.x, C.y, RX, RZ))
 	ice_mat.set_shader_parameter("uHole", Vector3(HOLE.x, HOLE.y, HOLE_R))
+	ice_mat.set_shader_parameter("uSeed", PondIce.seeds())
 	var m := _mesh(st.commit(), ice_mat, Vector3.ZERO)
 	m.name = "Ice"
 	m.layers = Fire.SNOW_LAYER   # not lit by the hearth through the wall
@@ -357,16 +358,34 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	rk.position = Vector3(DOCK_X + 0.95, -0.07, DOCK0 + 0.35)   # the snow lies 6 cm below the yard's zero here
 	rk.rotation.y = -PI / 2.0 + 0.2
 	add_child(rk)
+	rk.add_child(PutBack.new(stand, _rod_done, func(): return false))   # its shape glows there while you hold it, as the shovel's does
 	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)
-	u.label = func(): return "" if GameState.g.get("hasRod") or CarTrunk.away("rod") else "E: take rod"
+	u.label = func() -> String:
+		if GameState.g.get("hasRod"):
+			return "E: put rod back" if _rod_done() else ""
+		return "" if CarTrunk.away("rod") else "E: take rod"
 	u.used.connect(func(_p):
-		if GameState.g.get("hasRod") or CarTrunk.away("rod"):
+		if u.label.call() == "":
+			return
+		if GameState.g.get("hasRod"):
+			GameState.g["hasRod"] = false
+			GameState.g["rodLoan"] = false
+			GameState.n["sel"] = null
+			GameState.n["handsFree"] = true
+			Sfx.play("thud")
+			GameState.save_game()
+			_note("The rod is back on its rack.")
 			return
 		GameState.g["hasRod"] = true
 		GameState.n["sel"] = "rod"
 		GameState.n["handsFree"] = false
 		GameState.save_game()
 		_note("Ada's rod. Cast from the dock." if is_open() else "Ada's rod. The pond is frozen."))
+
+
+## The rod is in your hand, the line in and nothing on it.
+func _rod_done() -> bool:
+	return PutBack.in_hand("rod") and LineCatch.key() == "" and not fishing.busy()
 
 
 func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
@@ -425,7 +444,7 @@ func light_brazier() -> bool:
 	if int(n.get("wood", 0)) <= 0:
 		_note("You need firewood for the brazier.")
 		return false
-	n["wood"] = int(n.wood) - 1
+	Chopping.use_one()
 	n["brazier"] = true
 	_note("Brazier lit. Warm up here.")
 	return true
@@ -564,7 +583,8 @@ func _colliders() -> void:
 	_box(DOCK_X - 0.5, DOCK_X + 0.5, DOCK0 - 1.8, DOCK0, 0.19)   # the dock's planks: a step up from the snow or the ice
 	_box(DOCK_X + 0.8, DOCK_X + 1.1, DOCK0 + 0.05, DOCK0 + 0.65)   # the rack
 	_box(BRAZIER_AT.x - 0.3, BRAZIER_AT.x + 0.3, BRAZIER_AT.y - 0.3, BRAZIER_AT.y + 0.3)
-	_box(BRAZIER_AT.x - 1.6, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.75)   # the seat and the creel
+	_box(BRAZIER_AT.x - 1.15, BRAZIER_AT.x - 0.35, BRAZIER_AT.y - 0.05, BRAZIER_AT.y + 0.75)   # the seat
+	_box(BRAZIER_AT.x - 1.55, BRAZIER_AT.x - 1.0, BRAZIER_AT.y + 0.35, BRAZIER_AT.y + 0.85)   # the creel
 
 
 ## The ice carries the keeper at its real height; only the open hole stops them, at its cut edge.

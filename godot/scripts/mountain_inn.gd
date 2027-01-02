@@ -74,6 +74,8 @@ func _ready() -> void:
 		$Inn/Fire.set_fire(70.0)
 	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
 	$Inn.add_child(StormLost.new($Inn))   # a blizzard's lost traveler
+	$Inn.add_child(LanternDown.new())   # Ada's lantern, set down
+	$Inn.add_child(StoryPhone.new($Inn))   # the phone by the door, and the inspector's call on night 5
 	$Inn.add_child(LostCat.new($Inn))   # night 7, and the old shed in the woods
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
@@ -149,7 +151,7 @@ func _ready() -> void:
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
 		await LoadingScreen.step(0.99)
-	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, the mailbox by the porch path, woodshed, its snow (driveway.gd)
+	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, the mailbox by the gate, woodshed, its snow (driveway.gd)
 	add_child(drive)
 	if own_checks:
 		_check_drive.call_deferred(drive)
@@ -489,7 +491,7 @@ func _ready() -> void:
 		var ps_: Node = load("res://tools/print_shots.gd").new()
 		ps_.dir = args[args.find("--print-shots") + 1]
 		add_child(ps_)
-	if "--polish-shots" in args:   # 2.0 polish close-ups: wet prints, light shafts, roof snow
+	if "--polish-shots" in args:   # 2.0 polish close-ups: light shafts, roof snow
 		var pol: Node = load("res://tools/polish_shots.gd").new()
 		pol.dir = args[args.find("--polish-shots") + 1]
 		add_child(pol)
@@ -612,6 +614,10 @@ func _ready() -> void:
 		var kf: Node = load("res://tools/keeper_films.gd").new()
 		kf.dir = args[args.find("--keeper-film-shots") + 1]
 		add_child(kf)
+	if "--home-film-shots" in args:   # the windows wiped, the sign, the door, the lantern and the mail, filmed (tools/home_films.gd)
+		var hf: Node = load("res://tools/home_films.gd").new()
+		hf.dir = args[args.find("--home-film-shots") + 1]
+		add_child(hf)
 	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
 		var qd: Node = load("res://tools/qa_food.gd").new()
 		qd.dir = args[args.find("--qa-food") + 1]
@@ -709,6 +715,8 @@ func _check_trails(trails: SnowTrails) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame   # the yard's colliders are in
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
+	if bad == "":
+		bad = AnimalTracks.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
 		CheckRun.fail("snow trails: " + bad)
 	CheckRun.yard_left -= 1

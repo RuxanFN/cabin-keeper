@@ -108,8 +108,8 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	# the numbers
 	if Chopping.chops_needed() != chops0 - 1 or Felling.tree_hp() != hp0 - 1:
 		return "the sharp axe left %d swings per log and %d per tree" % [Chopping.chops_needed(), Felling.tree_hp()]
-	if cook.carry_slots() != slots0 + 2:
-		return "the rucksacks carry %d, not %d" % [cook.carry_slots(), slots0 + 2]
+	if cook.carry_slots() != slots0 + 4:
+		return "the rucksacks carry %d, not %d" % [cook.carry_slots(), slots0 + 4]
 	if Recipes.unlocked_recipes().size() != recipes0 + 7 or g.recipe != "fishstew":
 		return "the recipes unlocked %d (now cooking %s)" % [Recipes.unlocked_recipes().size(), g.recipe]
 	if not (_burn(fire, n) < burn0 * 0.8):

@@ -131,6 +131,9 @@ func _porch(vs: Visitors, kind: String) -> String:
 	var g := GameState.g
 	var n := GameState.n
 	var K: Dictionary = PorchVisitors.KINDS[kind]
+	var feet := [0]
+	var heard := func(_at, _loud): feet[0] += 1
+	vs.prints.stepped.connect(heard)
 	vs.porch.spawn(kind)
 	var p: Node3D = vs.porch.v.p
 	if not await _until(func(): return vs.porch.v != null and vs.porch.v.ph == "wait", 40.0):
@@ -164,10 +167,10 @@ func _porch(vs: Visitors, kind: String) -> String:
 		return "%s paid %d, wanted %d" % [kind, int(g.coins) - coins, K.pay]
 	if not await _until(func(): return vs.porch.v == null, 40.0):
 		return "%s never left" % kind
-	var print_kind: String = "yeti" if kind == "yeti" else ("paw" if kind == "polarbear" else "hoof")
-	if vs.prints.count_of(print_kind) < 2:
-		return "%s left %d %s prints" % [kind, vs.prints.count_of(print_kind), print_kind]
-	print("porch check: %s waited, ate and paid %d (%d %s prints)" % [kind, K.pay, vs.prints.count_of(print_kind), print_kind])
+	vs.prints.stepped.disconnect(heard)
+	if feet[0] < 3 or kind == "yeti" and vs.prints.count_of("yeti") < 2:   # the animals' prints need the yard's snow, which is not here: AnimalTracks.check
+		return "%s put its feet down %d times and left %d prints" % [kind, feet[0], vs.prints.count_of("yeti")]
+	print("porch check: %s waited, ate and paid %d (%d steps)" % [kind, K.pay, feet[0]])
 	return ""
 
 

@@ -51,8 +51,8 @@ var _bulbs: Array = []               ## [material, emission energy] of the strin
 var _fade_to := 0.0
 var _force := -1.0
 var _day_lapse := {}                 ## the day going by after the morning ledger (next_night), empty when none
-var _open_lapse := {}                ## the day skipping on to 5 PM after the sign is flipped to Open, empty when none
-const OPEN_LAPSE := 5.0              ## seconds the open time-lapse takes (plus a fade either side)
+var _open_lapse := {}                ## the rest of the day going by after the sign is flipped to Open, empty when none
+const OPEN_LAPSE := 6.0              ## seconds the open time-lapse takes (plus a fade either side)
 
 
 func _ready() -> void:
@@ -139,6 +139,7 @@ func start_night(fresh: bool) -> void:
 	if fresh:
 		if player and player.seated:
 			player.stand(inn.to_global(START_AT))
+		GameState.keep_logs()
 		GameState.n = GameState.fresh_night()
 	apply_plan()
 	guests = guests if guests else get_parent().get_node_or_null("Guests") as Guests
@@ -407,12 +408,12 @@ func open_for_the_night() -> void:
 		Wake.finish("open")
 	Sfx.play("wood")
 	if not GameState.tut_active(): _toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
-	if float(GameState.n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and player and not skip_cine:
+	if float(GameState.n.day) < 19.5 and not GameState.tut_active() and player and not skip_cine:
 		_start_open_lapse()
 
 
-## Flipped to Open before 5 PM: a short cutscene from the yard, the sun running down the sky to 5 PM, then back on the porch
-## with the day skipped on (the dusk then falls as it always did once you open).
+## Flipped to Open by day: a short cutscene from the yard, the sun running down the sky and the night falling, then back on the porch
+## at 8 PM, in the dark (Christian, 2027-01-01: it stopped at 5 PM, and night only fell once you were back).
 func _start_open_lapse() -> void:
 	_day_lapse = {}
 	_open_lapse = {"t": 0.0, "h0": NightClock.sky_hour(), "cut": false}
@@ -440,14 +441,14 @@ func _open_lapse_update(dt: float) -> void:
 			h.visible = false
 		_fade_to = 0.0
 	var k := clampf((t - fade) / OPEN_LAPSE, 0.0, 1.0)
-	NightClock.hold = lerpf(float(o.h0), NightClock.OPEN_HOUR, _ease(k))
+	NightClock.hold = lerpf(float(o.h0), 20.0, _ease(k))
 	_cam.global_position = inn.to_global(CINE_YARD + Vector3(-k * 1.4, k * 0.6, k * 1.0))
 	_look(Vector3(0.4 - k * 0.6, 2.4 + k * 1.2, 0.0))
 	if k >= 1.0 and _fade_to == 0.0:
 		_fade_to = 1.0
 	if t < fade * 2.0 + OPEN_LAPSE:
 		return
-	GameState.n.day = maxf(float(GameState.n.day), NightClock.OPEN_HOUR)
+	GameState.n.day = 20.0
 	_open_lapse = {}
 	end_cine()   # the player's camera, the HUD and the hands back, the fade lifts
 	GameState.ui_open = false
@@ -487,7 +488,8 @@ func can_sleep() -> bool:
 	return guests != null and not cine and still_to_do() == ""
 
 
-## Why you cannot go to bed yet: a guest not here or not fed, or a job open on Biscuit's list (not the small lessons, nor the notebook's favours). "" when all is done.
+## Why you cannot go to bed yet: a guest not here, not fed or still hoping for something, or a job open on Biscuit's list (not the small lessons, nor the notebook's favours).
+## A wish they gave up on no longer counts, so nobody can keep you up for good. "" when all is done.
 func still_to_do() -> String:
 	var gs: Array = guests.guests if guests else []
 	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
@@ -496,8 +498,13 @@ func still_to_do() -> String:
 		return "Someone is just coming in"
 	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
 		return "A guest is still hungry"
+	for g: Guest in gs:
+		if g.state == "fed" and not g.pending().is_empty():
+			return "%s still has a wish" % TutorialSteps.short(g.data.name)
+		if g.state == "fed" and guests.story.waits_for_pick(g):
+			return "Halvard wants his ice pick" if PondIce.lent() else "Halvard has something for you"
 	var tut := get_tree().get_first_node_in_group("tutorial") as Tutorial
-	return "Biscuit's list isn't finished" if tut != null and tut.guests == guests and tut.main_left else ""
+	return "Biscuit's list isn't finished" if tut != null and tut.guests == guests and tut.open_job() else ""
 
 
 func _bed_label() -> String:
@@ -865,6 +872,8 @@ func next_night() -> void:
 	ToolSpots.tidy()
 	GameState.save_game()
 	start_night(true)
+	if player and player.hands:
+		player.hands.let_rest()
 	_day_lapse = {"t": 0.0, "h0": h0 - 24.0 if h0 >= 24.0 else h0}
 	if float(GameState.n.day) < 20.0:   # the day carries on from the dawn behind the ledger (5 AM and a few minutes), never back
 		GameState.n.day = maxf(float(GameState.n.day), _day_lapse.h0)

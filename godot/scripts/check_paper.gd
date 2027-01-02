@@ -228,7 +228,7 @@ func _ranks(s: RankScreen, t: int) -> String:
 	var on_done := func(): out[1] += 1
 	s.arrived.connect(on_arrived)
 	s.done.connect(on_done)
-	s.show_ups({"ups": [3, 4], "coins": 300, "rank": Rank.progress({"rank": 4, "guestsServed": 17}, 9)})
+	s.show_ups({"ups": [3, 4], "coins": 300, "rank": Rank.progress({"rank": 4, "guestsServed": 20}, 9)})
 	if s.up != 3 or s.steps() != 2 or s.coins_before() != 140:
 		return "the first new name is %d, %d guests, %d coins before it" % [s.up, s.steps(), s.coins_before()]
 	s.press()

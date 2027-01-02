@@ -247,9 +247,12 @@ def arm_mat(name, hexcol, rough, tex=None, nstrength=.6):
 
 # ------------------------------------------------------------------ the parts
 def sleeve(name, w, m, seed, wool=False):
-    """The arm in its sleeve, shoulder (y -.44) to just inside the cuff (y -.066): an oval section, narrowing evenly from the
+    """The arm in its sleeve, from past the shoulder (y -.69, godot/scripts/fp_arm.gd END: whole as it is, the game never draws it out; drawn out to one
+    and a half times its length it looked stretched, Christian, 2027-01-02) to just inside the cuff (y -.066): an oval section, narrowing evenly from the
     shoulder to the cuff, as full for its mitten as the keeper's own jeans are for their boots (Christian, 2027-01-01), with soft bunched folds where it pushes into the cuff and a few slow lumps along its length."""
-    k = [{'p': (0, -.445, -.012), 'w': .0610 * w, 'tu': .0570 * w, 'td': .0580 * w, 'e': 2.1},
+    k = [{'p': (0, -.690, -.012), 'w': .0650 * w, 'tu': .0610 * w, 'td': .0620 * w, 'e': 2.1},
+         {'p': (0, -.560, -.012), 'w': .0635 * w, 'tu': .0595 * w, 'td': .0605 * w, 'e': 2.1},
+         {'p': (0, -.445, -.012), 'w': .0610 * w, 'tu': .0570 * w, 'td': .0580 * w, 'e': 2.1},
          {'p': (0, -.36, -.008), 'w': .0585 * w, 'tu': .0550 * w, 'td': .0560 * w, 'e': 2.1},
          {'p': (.001, -.25, -.005), 'w': .0540 * w, 'tu': .0505 * w, 'td': .0512 * w, 'e': 2.12},
          {'p': (.001, -.16, -.004), 'w': .0490 * w, 'tu': .0460 * w, 'td': .0462 * w, 'e': 2.12},
@@ -266,7 +269,7 @@ def sleeve(name, w, m, seed, wool=False):
         if d < .006: f *= d / .006                     # tucked in under the cuff
         return 1 + f
     circ = 2 * math.pi * .050 * w
-    o = loft(name + 'Sleeve', k, n=64, ring=32, caps=(.02, 0), shape=shape, u_rep=round(circ / .027), v_len=.0215)
+    o = loft(name + 'Sleeve', k, n=90, ring=32, caps=(.02, 0), shape=shape, u_rep=round(circ / .027), v_len=.0215)
     o.data.materials.append(m)
     tint(o, seed, var=.06, cav=.9, scale=40)
     return o
@@ -421,19 +424,18 @@ def thumb_curl(w, cy, cz, q, x1, long=.033):
     return keys
 
 def mitt_log(w):
-    """Cupped over a piece of split firewood along X: palm on its bark, the pocket down over its far edge and the tip just under it, the thumb
-    round the near edge. The wood (.072 across the palm, .047 thick, thin at both edges, its middle at y .004, z -.0325) fills the hollow
-    (godot/scripts/log_toss.gd CUP)."""
+    """Laid over a piece of split firewood along X: palm on its bark, the pocket bent down over its far edge, no longer than the open mitten's
+    (Christian, 2027-01-02: a normal mitten, big firewood), so the tip ends on the far side and not under it; the thumb round the near edge. The wood
+    (.072 across the palm, .047 thick, thin at both edges, its middle at y .004, z -.0325) fills the hollow (godot/scripts/log_toss.gd CUP)."""
     body = [{'p': (0, -.058, -.004), 'w': .0255 * w, 'tu': .0215 * w, 'td': .0205 * w, 'e': 2.0},
             {'p': (0, -.040, -.001), 'w': .0268 * w, 'tu': .0190 * w, 'td': .0175 * w, 'e': 2.1},
-            {'p': (-.0005, -.021, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0205 * w, 'e': 2.4},
-            {'p': (-.001, .004, .001), 'w': .0326 * w, 'tu': .0150 * w, 'td': .0128 * w, 'e': 2.55},
-            {'p': (-.0015, .0225, -.0030), 'w': .0322 * w, 'tu': .0140 * w, 'td': .0114 * w, 'e': 2.6},
-            {'p': (-.002, .0390, -.0125), 'w': .0312 * w, 'tu': .0130 * w, 'td': .0108 * w, 'e': 2.6},
-            {'p': (-.002, .0495, -.0265), 'w': .0298 * w, 'tu': .0120 * w, 'td': .0102 * w, 'e': 2.5},
-            {'p': (-.0015, .0485, -.0400), 'w': .0274 * w, 'tu': .0110 * w, 'td': .0096 * w, 'e': 2.3}]
-    thumb = thumb_curl(w, .004, -.0325, .0465, -.0275, .036)
-    return body, (.006 * w, .0125 * w), thumb, (.006 * w, .0092 * w), []
+            {'p': (-.0005, -.021, .002), 'w': .0312 * w, 'tu': .0164 * w, 'td': .0165 * w, 'e': 2.4},
+            {'p': (-.001, .004, .001), 'w': .0330 * w, 'tu': .0150 * w, 'td': .0128 * w, 'e': 2.55},
+            {'p': (-.0015, .0225, -.0030), 'w': .0322 * w, 'tu': .0138 * w, 'td': .0112 * w, 'e': 2.55},
+            {'p': (-.002, .0360, -.0105), 'w': .0304 * w, 'tu': .0124 * w, 'td': .0102 * w, 'e': 2.45},
+            {'p': (-.002, .0440, -.0215), 'w': .0276 * w, 'tu': .0112 * w, 'td': .0094 * w, 'e': 2.3}]
+    thumb = thumb_curl(w, .004, -.0325, .0465, -.0275, .033)
+    return body, (.006 * w, .0135 * w), thumb, (.006 * w, .0092 * w), []
 
 def round_cup(r):
     """The middle of the handle a mitt_round closes on, as (y, z): Hands.cup says the same in the game's axes."""

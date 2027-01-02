@@ -36,7 +36,7 @@ static var _warm: Array[Material] = []
 
 ## The shaders written in code, each one for all, so it compiles once.
 static func code_shaders() -> Array[Shader]:
-	return [NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
+	return [NpcPrints.shader(), SplitView.SHADER, load("res://scripts/pad_cozy.gdshader")]
 
 
 const INN := "res://scenes/mountain_inn.tscn"
@@ -390,6 +390,7 @@ func _leave(packed: PackedScene) -> void:
 	if _unseen:
 		Engine.max_fps = UNSEEN_FPS * 2
 	_next.process_mode = Node.PROCESS_MODE_INHERIT
+	Rank.refresh(get_tree())   # _keep_static kept what is not earned yet in the physics: invisible walls in the yard
 	for l in _hidden:
 		if is_instance_valid(l):
 			l.visible = true

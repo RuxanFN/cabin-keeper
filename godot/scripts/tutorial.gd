@@ -8,7 +8,7 @@ extends Node
 ## Built by mountain_inn.gd (a child of the scene next to Guests). It writes `g.tutStep`, `g.learned`, `g.learnTries`, `g.wishTaught`.
 
 const D := preload("res://data/tutorial_data.gd")
-const WISH_KINDS := ["cold", "cocoa", "company", "cat", "sweet", "music"]
+const WISH_KINDS := ["cold", "cocoa", "cat", "sweet", "music"]
 const FEATURES := {"notebook": "notebook.gd", "lantern": "lantern.gd"}   ## lessons that wait for a system (see TutorialSteps.NEED)
 const HOLD_T := 0.7   ## hold T this long: the whole tutorial
 const ALWAYS := ["bed", "warm", "wood"]   ## lessons that never wait for another night; of the rest one a night
@@ -558,7 +558,7 @@ func _update_wish() -> bool:
 			return false
 		wish = {"g": found, "k": kind, "i": 0, "steps": ws}
 	var w = wish
-	if w.g.state == "asleep" or not w.g.needs.has(w.k) or w.g.needs[w.k].failed:
+	if not is_instance_valid(w.g) or w.g.state == "asleep" or not w.g.needs.has(w.k) or w.g.needs[w.k].failed:
 		_finish_wish(false)
 		return false
 	while w.i < w.steps.size() and w.steps[w.i].done.call():   # one after another: a mug set down again is not un-poured
@@ -618,7 +618,7 @@ func _update_story() -> bool:
 		return true
 	var rows := StoryNights.inst.rows(self)
 	if rows.is_empty():
-		return false
+		return _update_phone()
 	var s := StoryNights.stage()
 	var dark := s == StoryNights.Dark.OUT
 	if s == StoryNights.Dark.NO:
@@ -633,16 +633,54 @@ func _update_story() -> bool:
 	return true
 
 
+## The inspector's call, and the way to him the next day (story_phone.gd).
+func _update_phone() -> bool:
+	var rows := StoryPhone.inst.rows(self) if StoryPhone.inst else []
+	if rows.is_empty():
+		return false
+	if rows.all(row_done) and (view_was != "moss" or _story_read(rows)):
+		view_was = ""
+		return false
+	view_was = "moss"
+	_show("moss", StoryPhone.inst.title(), rows)
+	return true
+
+
+func _ice_on() -> bool:
+	return not GameState.tut_active() and g().get("icePick", "") != "" and not g().learned.get("ice", false) and pond() != null
+
+
+## Empty while the fishing is done and he is not here: the stew and the pick wait for him.
+func _ice_rows() -> Array:
+	var rows := TutorialSteps.ice(self)
+	return [] if halvard() == null and rows.slice(0, 5).all(row_done) and not rows.all(row_done) else rows
+
+
+## Is one of the night's own jobs open (night_flow.gd: no bed until then)? Asked of the jobs themselves: `main_left` is only what is on the slip,
+## and a small lesson up there hid the job under it, so the bed let you go.
+func open_job() -> bool:
+	if main_left or GameState.tut_active():
+		return main_left
+	var jobs := [_ice_rows() if _ice_on() else []]
+	if LostCat.inst and LostCat.stage() != LostCat.Lost.DONE:
+		jobs.append(LostCat.inst.rows(self))
+	if StoryNights.inst and StoryNights.stage() != StoryNights.Dark.DONE:
+		jobs.append(StoryNights.inst.rows(self))
+	if StoryPhone.inst and StoryPhone.inst.ringing:
+		jobs.append(StoryPhone.inst.rows(self))
+	return jobs.any(func(rows): return not rows.all(row_done))
+
+
 ## The ice-fishing list: from the pick in your hands until he has it back. It makes way for a lesson already up and for the ones that never
 ## wait, and rests while only the pick is left to give and he is not here for it.
 func _update_ice() -> bool:
 	var gg := g()
-	if GameState.tut_active() or lesson != null or gg.get("icePick", "") == "" or gg.learned.get("ice", false) or pond() == null:
+	if lesson != null or not _ice_on():
 		return false
 	if lessons.any(func(L): return L.key in ALWAYS and not gg.learned.get(L.key, false) and _t >= float(snooze.get(L.key, 0.0)) and L.when.call()):
 		return false
-	var rows := TutorialSteps.ice(self)
-	if halvard() == null and rows.slice(0, 5).all(row_done) and not rows.all(row_done):   # the fishing is done: the stew and the pick wait for him
+	var rows := _ice_rows()
+	if rows.is_empty():
 		return false
 	_show("ice", "Ice fishing", rows)
 	if list.all(row_done):   # shown once more, all done, for its last stamp

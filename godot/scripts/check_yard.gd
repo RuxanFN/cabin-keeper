@@ -38,10 +38,6 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	rs.queue_free()
 	if not ok:
 		return "roof snow: no clump fell (%s to %s)" % [str(y0), str(ys)]
-	if np.wet:   # 2.0: wet boot marks indoors, near the door only
-		var wbad := np.wet.check()
-		if wbad != "":
-			return wbad
 	kp.player = player
 	host.add_child(kp)
 	var start := player.global_position
@@ -92,11 +88,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 			return "the fire circle or the rocker is wrong at rank %d" % r
 	Rank.hold = full
 	Rank.refresh(get_tree())
-	var g := {"guestsServed": 9, "critics": 1, "rank": 1, "coins": 5, "earned": 5}
+	var g := {"guestsServed": 11, "critics": 1, "rank": 1, "coins": 5, "earned": 5}
 	if Rank.settle(g) != [2, 3] or g.coins != 100 or g.rank != 3 or Rank.settle(g) != [] or Rank.of(0) != 0 or Rank.of(999) != 7:
 		return "new names are not paid once each: %s" % g
 	var old := {"guestsServed": 20, "critics": 0}
-	GameState.MIGRATIONS[-1].call(old)
+	GameState.MIGRATIONS[3].call(old)   # 5: the names
 	if old.rank != 4:
 		return "an old save with 20 guests starts as rank %s" % old.rank
 	var stood := player.global_position

@@ -7,12 +7,12 @@ class_name Rank
 const LIST := [
 	{"name": "Forgotten Cabin", "need": 0, "coins": 0, "yard": "", "sub": "", "guest": ""},
 	{"name": "Warm Stop", "need": 3, "coins": 20, "yard": "Lanterns", "sub": "Down the path", "guest": "ike"},
-	{"name": "Friendly Hearth", "need": 6, "coins": 35, "yard": "Rocking chair", "sub": "On the porch", "guest": "nell"},
-	{"name": "Local Favorite", "need": 10, "coins": 60, "yard": "String lights", "sub": "And a snowman", "guest": "auguste"},
-	{"name": "Talk of the Valley", "need": 16, "coins": 100, "yard": "Yard swing", "sub": "Take a seat", "guest": "cass"},
-	{"name": "Mountain Gem", "need": 24, "coins": 150, "yard": "Grand gate", "sub": "With garlands", "guest": "elspeth"},
-	{"name": "Famous for Miles", "need": 34, "coins": 220, "yard": "Fire circle", "sub": "And a doghouse", "guest": "grigor"},
-	{"name": "Legend of the Pass", "need": 45, "coins": 300, "yard": "Northern lights", "sub": "Every night", "guest": "sven"},
+	{"name": "Friendly Hearth", "need": 7, "coins": 35, "yard": "Rocking chair", "sub": "On the porch", "guest": "nell"},
+	{"name": "Local Favorite", "need": 13, "coins": 60, "yard": "String lights", "sub": "And a snowman", "guest": "auguste"},
+	{"name": "Talk of the Valley", "need": 19, "coins": 100, "yard": "Yard swing", "sub": "Take a seat", "guest": "cass"},
+	{"name": "Mountain Gem", "need": 27, "coins": 150, "yard": "Grand gate", "sub": "With garlands", "guest": "elspeth"},
+	{"name": "Famous for Miles", "need": 37, "coins": 220, "yard": "Fire circle", "sub": "And a doghouse", "guest": "grigor"},
+	{"name": "Legend of the Pass", "need": 48, "coins": 300, "yard": "Northern lights", "sub": "Every night", "guest": "sven"},
 ]
 
 static var hold := _asked()   ## the yard shown as of this rank whatever the save says; -1: the save's
@@ -86,6 +86,8 @@ static func own(n: Node, r: int, until := false) -> void:
 static func _show(n: Node) -> void:
 	var on: bool = (at() >= int(n.get_meta("rank"))) != bool(n.get_meta("until"))
 	n.set("visible", on)
+	for b: CollisionObject3D in n.find_children("*", "CollisionObject3D", true, false) + ([n] if n is CollisionObject3D else []):
+		b.disable_mode = CollisionObject3D.DISABLE_MODE_REMOVE   # the loading screen makes every body stay in the physics, seen or not
 	n.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED   # a disabled body is out of the physics too
 
 

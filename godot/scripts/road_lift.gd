@@ -30,10 +30,10 @@ const PAY := Vector2i(3, 6)
 
 ## The ride in each resident's own voice (1.0 CONVO steps): a few lines, one reply to pick, and the goodbye in town.
 const RIDES := {
-	"bram": {"ride": ["(excited) Ha! A car with a heater. The accordion thanks you, and so do I.",
-		"I was going to walk to Maplewood. The accordion voted against it.",
-		{"ask": [["Play us something?", ["(happy) In a car? The bellows would fill the whole cab.", "*squeezes out three soft notes anyway*"]],
-			["Where are you playing tonight?", ["The bakery in Maplewood, if they'll have me. I play for my supper. Same as at yours."]]]},
+	"bram": {"ride": ["(excited) Ha! A car with a heater. My voice thanks you, and so do I.",
+		"I was going to walk to Maplewood. My boots voted against it.",
+		{"ask": [["Sing us something?", ["(happy) In a car? I'd steam up every window.", "*hums three soft notes anyway*"]],
+			["Where are you singing tonight?", ["The bakery in Maplewood, if they'll have me. I sing for my supper. Same as at yours."]]]},
 		"This road has a rhythm, you know. Bump, bump, bend. Three-four time."],
 		"bye": "(happy) Here we are! For the petrol. The next waltz is yours."},
 	"ilse": {"ride": ["(shy) Thank you. My bag is heavy and the valley is... long.",
@@ -221,6 +221,8 @@ static func pick_up(car_: VehicleBody3D) -> bool:
 	if l.state == "wait" and l._near(car_):
 		l.car = car_
 		l._go("board")
+		if (GameState.g.route as Dictionary).is_empty():
+			DriveMap.route_to("Bakery")   # in the middle of Maplewood
 		return true
 	return false
 

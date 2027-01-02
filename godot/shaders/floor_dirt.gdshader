@@ -12,6 +12,7 @@ uniform float wind = 0.0;      // 0 still .. 1 all out of the door
 uniform vec2 ring_at;
 uniform float ring = 0.0;      // m the gleam has run
 uniform float ring_on = 0.0;
+uniform vec4 rims[3];          // the heaps to sweep: middle, radius, how bright the rim is
 varying vec2 at;
 
 // the map, blurred a little: soft fluff, not the crumbs of its cells
@@ -76,7 +77,15 @@ void fragment() {
 	float total = 1.0 - (1.0 - a * 0.9) * (1.0 - shine);
 	ALBEDO = mix(warm, c, clamp(a * 0.9 / max(total, 0.001), 0.0, 1.0));
 	total = max(total, glint * band * 0.9);
-	EMISSION = warm * band * (0.05 + 1.2 * glint);
+	// a warm rim round each heap that has to go
+	float rim = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float off = distance(at, rims[i].xy) - rims[i].z * (1.28 + 0.16 * (big - 0.5));
+		rim = max(rim, (exp(-off * off * 900.0) + 0.22 * smoothstep(0.12, -0.25, off)) * rims[i].w);
+	}
+	rim *= 0.75 + 0.25 * sin(now * 2.4);
+	total = max(total, rim * 0.6);
+	EMISSION = warm * (band * (0.05 + 1.2 * glint) + rim * 0.45);
 	ROUGHNESS = mix(1.0, 0.3, shine * (1.0 - a));
 	SPECULAR = 0.12;
 	ALPHA = total;

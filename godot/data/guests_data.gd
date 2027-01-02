@@ -542,12 +542,9 @@ const TRAITS = {
 			"Did I tell you about my cousin's goat? Remind me later. It's a long one.",
 			"You know what this cabin needs? Nothing. Well. Maybe a second cat.",
 			"I'm going to tell everyone in the valley about this place. Everyone.",
-			"Do you get lonely up here? I would. I'd talk to the woodpile."
+			"Is it always this quiet up here? I'd end up talking to the woodpile."
 		],
-		"bias": [
-			"company",
-			"company"
-		]
+		"bias": []
 	},
 	"shy": {
 		"word": "Shy",
@@ -631,9 +628,7 @@ const TRAITS = {
 			"How do you keep the fire going all night? Do you ever sleep?",
 			"Is there a pond out back? I thought I saw ice through the trees."
 		],
-		"bias": [
-			"company"
-		]
+		"bias": []
 	},
 	"romantic": {
 		"word": "Dreamy",
@@ -665,8 +660,7 @@ const TRAITS = {
 			"Sorry, I worry. It's a hobby."
 		],
 		"bias": [
-			"cold",
-			"company"
+			"cold"
 		]
 	}
 }
@@ -693,15 +687,6 @@ const NEEDS = {
 		"ask": [
 			"I'd do almost anything for something hot to drink.",
 			"Is there cocoa? There is always cocoa in places like this. Please say there is."
-		]
-	},
-	"company": {
-		"emoji": "💬",
-		"what": "some company",
-		"patience": 140,
-		"ask": [
-			"It's been a long, lonely road. Would you sit with me a while?",
-			"I haven't talked to anyone in days. Sit down for a bit, if you have a moment?"
 		]
 	},
 	"cat": {
@@ -760,7 +745,6 @@ const NEEDS = {
 const NEED_PX = {
 	"cold": "quilt",
 	"cocoa": "cocoa",
-	"company": "chat",
 	"cat": "paw",
 	"sweet": "cookie",
 	"music": "note",
@@ -772,7 +756,6 @@ const NEED_PX = {
 const NEED_DONE = {
 	"cold": "wraps the blanket tight and finally stops shivering.",
 	"cocoa": "warms both hands on the mug.",
-	"company": "looks a lot less lonely.",
 	"cat": "is completely in love with the cat.",
 	"sweet": "is very happy about the cookie.",
 	"music": "hums along to the record."
@@ -782,7 +765,6 @@ const NEED_FAIL = {
 	"food": "is still hungry and has stopped asking.",
 	"cold": "gave up on a blanket.",
 	"cocoa": "stopped hoping for something hot to drink.",
-	"company": "wanted company and turned to the wall.",
 	"cat": "gave up on meeting the cat.",
 	"sweet": "gave up on something sweet.",
 	"music": "sits in silence, wanting music.",
@@ -790,13 +772,6 @@ const NEED_FAIL = {
 	"hush": "gave up on some quiet.",
 	"plain": "gave up on a plain bowl."
 }
-
-const COMPANY_LINES = [
-	"Thank you for sitting with me. I feel like a person again.",
-	"My brother would love it up here. I should write to him.",
-	"Did you know the stars look closer up here? Something about the cold air.",
-	"You are a good listener. Ada must have picked you for that."
-]
 
 const AVOID = [
 	{
@@ -948,7 +923,7 @@ const EXPR = {
 	"sleepy": {
 		"brow": -0.004,
 		"tilt": 0.05,
-		"eye": 0.42,
+		"eye": 0.6,
 		"smile": 0.2,
 		"open": 0,
 		"blush": 1

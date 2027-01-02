@@ -422,4 +422,6 @@ func _pick_target() -> void:
 			near = dist
 			_target = n
 			text = t
+	if text == "" and cam.rotation.x < -0.35 and LanternDown.spot() != null:   # looking down, the lantern in your hand
+		text = "G: set it down"
 	get_tree().call_group("hud", "show_prompt", "" if GameState.ui_open else text)

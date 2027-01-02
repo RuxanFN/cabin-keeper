@@ -40,7 +40,6 @@ const WHEELBASE := 2.9
 const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts helping
 const ANTI_ROLL := [14000.0, 16000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
-const TRACK_STEP := 0.2         ## m a tyre rolls between presses into the snow (each presses the whole way from the last)
 const FUEL_PER_M := 0.00004   ## share of the tank per metre: about 25 km on a full one, so a town trip shows on the gauge
 const FUEL_LOW := 0.08        ## the gauge never drops below this: the keeper never runs dry (a forgiving drive)
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine and idle loops, ignition, brake, door and hood
@@ -99,8 +98,7 @@ var _lens := {}
 var _puffs: ChimneySmoke   ## exhaust breath in the cold, lit by the tail lights
 var _chug := 0.0
 const WARM := 12   ## looks round the cabin while it is warmed
-var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last press
-var _track_s: Array[float] = [0.0, 0.0, 0.0, 0.0]   ## how far each tyre has rolled on snow (its tread bars run on from there)
+var _marks := TyreTracks.new()
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local
 var chassis: CarChassis            ## the axles, springs, dampers and shafts underneath (car_chassis.gd)
 var tug := 0.0                     ## rad the road pulls the steering this tick (slush, puddles, ice): the wheel and the mittens show it
@@ -333,6 +331,7 @@ func seated() -> void:
 	_set_lights(CarParts.want_lights())
 	trip.on_get_in()
 	thermos.on_get_in()
+	DriveMap.errand(self)
 
 
 func get_out() -> void:
@@ -715,6 +714,7 @@ func _physics_process(dt: float) -> void:
 	if driving and _engine_on > 0.0:
 		GameState.g["carFuel"] = maxf(FUEL_LOW, fuel() - absf(v) * dt * FUEL_PER_M)
 	if driving:
+		sleeping = false   # parked far off she was put to sleep (above), and a wheel's engine does not wake her: she stood stuck until "unstuck" moved her
 		var started := _engine_on > 0.0 and not held   # nothing moves until the ignition has caught (Christian)
 		var thr_in := Input.get_action_strength("forward") if started else 0.0
 		var back_in := Input.get_action_strength("back") if started else 0.0
@@ -930,28 +930,12 @@ func _roll_sound(dt: float) -> void:
 			p.stop()
 
 
-## Each tyre on ground snow anywhere presses a treaded groove from where it pressed last, every TRACK_STEP it rolls
-## (SnowTrails.press_tyre; the snow fills it back in). On asphalt, boards or ice it presses nothing.
 func _tracks() -> void:
 	if SnowTrails.inst == null:
 		return
 	for i in 4:
 		var w: VehicleWheel3D = _wheels[i]
-		if not w.is_in_contact() or not SnowTrails.inst.is_snow(w.get_contact_point()):
-			_track_at[i] = Vector2.INF
-			continue
-		var p := w.get_contact_point()
-		var q := Vector2(p.x, p.z)
-		if _track_at[i] == Vector2.INF:
-			_track_at[i] = q
-			continue
-		var d := q.distance_to(_track_at[i])
-		if d < TRACK_STEP:
-			continue
-		if d < 2.0:   # (a jump is a teleport, not a skid)
-			SnowTrails.inst.press_tyre(_track_at[i], q, _track_s[i], SnowTrails.inst.over(p))
-		_track_s[i] += d
-		_track_at[i] = q
+		_marks.roll(i, w.get_contact_point(), w.is_in_contact())
 
 
 ## Paused at speed, the drawn car goes on to its last physics tick (up to 40 cm) and the camera, no longer run, stayed behind: in the seat's back.

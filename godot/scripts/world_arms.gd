@@ -5,6 +5,7 @@ extends Node3D
 
 var size := Hands.ARM_SCALE   ## how large they are drawn
 var shoulder := Hands.SHOULDER   ## your right one, from the eyes of the view they are seen in
+var leans := false   ## you lean in: your shoulder comes after a hand that goes farther than your arm is long
 var glow := OmniLight3D.new()
 var _hands: Hands
 
@@ -55,7 +56,10 @@ func reach(a: Node3D, at: Vector3, across: Vector3, side := Vector3.ZERO, back =
 ## From the wrist on, one straight line to the shoulder (or to `to`), however the hand is held.
 func straight(a: Node3D, to = null) -> void:
 	var sh: Vector3 = to if to != null else _shoulder(a)
-	(a.get_meta("joints") as FpArm).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+	var w := a.global_transform * Vector3(0, 0, FpArm.WRIST)
+	if leans:
+		sh = FpArm.lean(w, sh, size)
+	(a.get_meta("joints") as FpArm).reach((w + sh) * 0.5, sh)
 	a.visible = true
 
 

@@ -281,6 +281,8 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
   - `-- --check`: a Usable at (-7.31, 1.82, 19.19) is out of reach (nearest floor (-5.70, 1.30, 18.60), radius 1.7). It stops there, so nothing after `inn rooms` runs; use `-- --check --only <part>` until it is fixed.
   - `streets`: snow shows through the paving at the town's entrance, at town (-18.6, 6.5), (-18.2, 6.9), (-17.8, 7.3) and (-17.4, -6.7).
   - Boots of road walkers, a climbing kid or the mailbox person 0.05 to 0.12 m off the ground, a different one each run.
+- [ ] Arms that break the new arm rules (`FpArm.wrong`), seen on 2027-01-02 while joining Christian's playtest branch with `main`; the code is the same on that branch: `-- --check --only cooking` (the cutting board, a hand 0.76 and 0.90 m from its shoulder), `--only cocoa` (the mug, 1.16 m and once 3.45 m) and `--only cellar` (the book, 0.63 m where 0.62 is the most). Cutting and cocoa are on the wish list (A2, A3).
+- [ ] `--inn --check --only drive` crashed once in 3 runs (signal 11, headless, 2027-01-02) in `TripoSkin._reweight`, while the town's people were made ahead. Not repeated. In another run, after other parts, an oncoming car stood waiting 17 s; alone it did not.
 - [ ] Two parts of `-- --road --check` failed once in 5 runs (2026-12-30, headless, PR 530): `crowd` ("walkers were inside each other 38 of 2843 times") and `east` (walking in at Tall Pines Pet Super Center stopped at the door). Both in the same full run; the town run and three runs of `--only props,crowd,east` passed. Cause not known, and not compared with `main` before PR 530.
 
 ## Town checks (found by the pixel UI PR 3, 2026-12-20; town, Christian)

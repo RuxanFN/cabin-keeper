@@ -410,12 +410,6 @@ func _no_track(x: float, z: float) -> bool:
 	return false
 
 
-## NpcPrints' toe-along yaw for a walk along inn direction d.
-func _yaw(d: Vector2) -> float:
-	var w := global_basis * Vector3(d.x, 0, d.y)
-	return atan2(-w.x, -w.z)
-
-
 ## A fox and a hare crossed the yard before dawn: different lines each night (`night` seeds them).
 func _tracks(night: int) -> void:
 	var tr := SnowTrails.inst
@@ -424,34 +418,26 @@ func _tracks(night: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9001 + night * 31
 	tr.ahead = SnowTrails.FILL * 1.5   # old enough to have softened, young enough to last the evening
-	# the fox: one neat line, each hind foot in its fore print, a gentle wander
+	var lay := func(list: Array) -> void:
+		tracks += AnimalTracks.inst().lay(list.filter(func(q): return not _no_track(to_local(Vector3(q[0], 0, q[1])).x, to_local(Vector3(q[0], 0, q[1])).z)))
+	var world := func(points: Array) -> Array:
+		return points.map(func(q: Vector2) -> Vector2: return Vector2(to_global(Vector3(q.x, 0, q.y)).x, to_global(Vector3(q.x, 0, q.y)).z))
+	# the fox, at a trot from one side to the other
 	var p := Vector2(-15.0, rng.randf_range(-8.0, 9.0))
 	var head := rng.randf_range(-0.4, 0.4)
-	var side := 1.0
+	var way := [p]
 	while p.x < 15.0:
-		head = clampf(head + rng.randf_range(-0.12, 0.12), -0.7, 0.7)
-		var d := Vector2(cos(head), sin(head))
-		p += d * 0.36
-		side = -side
-		var at := p + Vector2(-d.y, d.x) * 0.035 * side
-		if not _no_track(at.x, at.y):
-			var w := to_global(Vector3(at.x, 0, at.y))
-			tr.stamp("paw", NpcPrints.PADS.paw, w.x, w.z, _yaw(d), side, Vector2(0.85, 0.85))
-			tracks += 1
-	# the hare: bounds a metre apart, the long hind feet side by side ahead of the two small fore feet in line
+		head = clampf(head + rng.randf_range(-0.45, 0.45), -0.7, 0.7)
+		p += Vector2(cos(head), sin(head)) * 1.6
+		way.append(p)
+	lay.call(AnimalTracks.walk("fox", AnimalTracks.way(world.call(way), 0.12, rng), rng))
+	# the hare, in bounds from the back to the front
 	p = Vector2(rng.randf_range(-6.0, 6.0), -16.0)
 	head = PI * 0.5 + rng.randf_range(-0.3, 0.3)
+	way = [p]
 	while p.y < 16.0:
-		head = clampf(head + rng.randf_range(-0.25, 0.25), PI * 0.5 - 0.8, PI * 0.5 + 0.8)
-		var d := Vector2(cos(head), sin(head))
-		p += d * rng.randf_range(0.8, 1.2)
-		var n := Vector2(-d.y, d.x)
-		var yaw := _yaw(d)
-		for f in [[0.18, 0.09, 1.15], [0.18, -0.09, 1.15], [-0.1, 0.0, 0.6], [-0.26, 0.02, 0.6]]:
-			var at: Vector2 = p + d * f[0] + n * f[1]
-			if _no_track(at.x, at.y):
-				continue
-			var w := to_global(Vector3(at.x, 0, at.y))
-			tr.stamp("paw", NpcPrints.PADS.paw, w.x, w.z, yaw, 1.0, Vector2.ONE * f[2])
-			tracks += 1
+		head = clampf(head + rng.randf_range(-0.5, 0.5), PI * 0.5 - 0.8, PI * 0.5 + 0.8)
+		p += Vector2(cos(head), sin(head)) * 1.8
+		way.append(p)
+	lay.call(AnimalTracks.bounds(AnimalTracks.way(world.call(way), 0.0, rng), rng))
 	tr.ahead = 0.0

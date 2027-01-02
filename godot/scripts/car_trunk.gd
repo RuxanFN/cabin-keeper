@@ -123,7 +123,10 @@ func bay_use() -> void:
 		elif k == "log":
 			n["log"] = true
 		else:
-			n["wood"] = int(n.get("wood", 0)) + int(e.get_slice(":", 1))
+			var fits := mini(int(e.get_slice(":", 1)), Chopping.wood_cap() - int(n.get("wood", 0)))   # what your arms can't hold stays in the bed
+			n["wood"] = int(n.get("wood", 0)) + fits
+			if fits < int(e.get_slice(":", 1)):
+				a.append("wood:%d" % (int(e.get_slice(":", 1)) - fits))
 		Sfx.play("pickup", car.global_position + car.global_basis * Vector3(0, 0.8, 1.6), 0.5)
 	else:
 		return

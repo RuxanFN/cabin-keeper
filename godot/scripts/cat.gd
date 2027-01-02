@@ -851,7 +851,7 @@ func decide() -> void:
 	if not doubted.is_empty() and not tired:
 		opts.append(["eye", 2.0])
 	if not gs.is_empty():
-		var wants := gs.any(func(x): return x.pending().has("cat") or x.pending().has("company"))
+		var wants := gs.any(func(x): return x.pending().has("cat"))
 		opts.append(["guest", .7 + social * 1.6 + (2.5 if wants else 0.0) + (1.0 if gs.any(func(x): return opinion(x.data) >= FOND) else 0.0)])
 	if not tired:
 		opts.append(["wander", 1.3])
@@ -889,7 +889,7 @@ func decide() -> void:
 			else:
 				timer = 5.0
 		"guest":
-			var needy := gs.filter(func(x): return x.pending().any(func(k): return k in ["cat", "company", "cold"]))
+			var needy := gs.filter(func(x): return x.pending().any(func(k): return k in ["cat", "cold"]))
 			var pool: Array = needy if (not needy.is_empty() and _rng.randf() < .75) else gs
 			var who = pool[_rng.rand_weighted(PackedFloat32Array(pool.map(func(x): return 1.0 + 3.0 * maxf(0.0, opinion(x.data)))))]   # favourites first
 			var gp: Vector3 = gpos(who)
@@ -1649,7 +1649,7 @@ func _ride() -> void:
 		arm.transform = Transform3D(Basis(x * side, z.cross(x), z) * CRADLE_SCALE, h.at)
 		var sh := eye.origin + yaw * (SHOULDER * Vector3(side, 1, 1))
 		Hands.point(arm, sh)
-		_arms[i][1].reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+		_arms[i][1].reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)
 
 
 ## On your shoulder: she sits by your cheek, at the edge of what you see, leans against your turns, and rubs her cheek on yours now and then.

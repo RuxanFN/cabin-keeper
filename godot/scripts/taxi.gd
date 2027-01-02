@@ -1,10 +1,10 @@
 class_name Taxi
 extends TownTraffic
 ## The taxi at Maplewood Falls Station that takes a new keeper up to Ada's inn (Christian, 2026-12-25). You get in by its right back door and it
-## drives off; a short film of it going through the town (taxi_view.gd; Christian, 2027-01-01), and it pulls into the inn's lay-by. It lets the keeper out, waits until
+## drives off; a short film of it going through the town (taxi_view.gd; Christian, 2027-01-01), and it pulls into the inn's lay-by, its tyres marking the snow. The keeper climbs out; it waits until
 ## they are clear of it, backs onto the lane and goes home to town.
 ## arrival.gd adds it to the World at a new game's start. Its node is the town's space, though it is no part of the town: that hides once it is up the road.
-## Where it waits is on `taxi` in data/town_lanes.json (blender/town_lanes.py); the rest is laid here. The car is npc_taxi.glb (build_npc_cars.py),
+## Where it waits is on `taxi` in data/town_lanes.json (blender/town_lanes.py), the film's way round the town is `tour` there; the rest is laid here. The car is npc_taxi.glb (build_npc_cars.py),
 ## its inside clay_taxi_inside.glb (build_taxi_inside.py).
 
 const INSIDE := "res://assets/models/clay_taxi_inside.glb"
@@ -14,7 +14,8 @@ const LANE_TOP := 5.5         ## m/s up the inn's lane
 const SIDE := 2.4             ## m/s2 sideways round a bend, and SLOW braking for it (town_lanes.py)
 const SLOW := 2.6
 const COMES := 17.0           ## m from the lay-by's end it is when we see it again
-const BLACK_S := 0.6          ## s of black: the hill and the inn come in
+const TRAIL := 15.0           ## m it has driven up by then, its marks in the snow behind it: pressed while the film's last shot runs (_tread)
+const TYRES := [Vector3(-0.8, 0, -AXLE), Vector3(0.8, 0, -AXLE), Vector3(-0.8, 0, 1.7), Vector3(0.8, 0, 1.7)]   ## where they touch the ground (npc_taxi.glb's wheels)
 const SPARE := 3.0            ## m each way out carries on past where it starts and ends, so the car has a heading there
 const SLOT := 0               ## the lay-by's nearest the inn
 const ASKEW := 0.24          ## rad it stands turned from a guest's car there, its nose toward the inn, and ASIDE m nearer the road
@@ -42,7 +43,7 @@ const BYE := "Here we are, straight up the lane. No charge, not tonight. Go and 
 var world: World
 var keeper: CharacterBody3D
 var car := {}
-var state := "wait"           ## wait, board, off, tour, black, in, drop, back, home
+var state := "wait"           ## wait, board, off, tour, in, drop, back, home
 var use: Usable
 var sub: Subtitle
 var _t := 0.0                 ## s in this state
@@ -52,6 +53,8 @@ var _sitter: KeeperBody
 var _door: Node3D
 var _snd: AudioStreamPlayer3D   ## the door
 var _cruise := AudioStreamPlayer3D.new()
+var _marks := TyreTracks.new()
+var _trod := -1.0             ## how far along the way in its marks are pressed already
 var view: TaxiView
 var hello := HELLO
 var bye := BYE
@@ -72,7 +75,8 @@ func _ready() -> void:
 	global_transform = world.road.town_at
 	car = pool[0]
 	car.merge({"out": true, "way": "taxi", "s": WAITS, "fade": 1.0, "fare": true}, true)
-	_settle(ways.taxi, ways.taxi.pts, ways.taxi.v, 0, ways.taxi.pts.size())
+	for w: Dictionary in ways.values():
+		_settle(w, w.pts, w.v, 0, w.pts.size())
 	_lay_inn()
 	car["lay"] = ways.taxi
 	var n: Node3D = car.node
@@ -182,6 +186,7 @@ func _motor_mix(c: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	Snowfall.dry.erase(self)
+	_soon(-1)
 
 
 # ---------------------------------------------------------------- the ways
@@ -299,26 +304,31 @@ func _go(to: String) -> void:
 		"off":
 			car.stop = 99   # no red light holds up the film
 			view.drive_off()
+			_soon(first)
 		"tour":
 			_sitter.own_eyes(false)
 			_cut(first)
-		"black":
+		"in":
 			_door.rotation.y = 0.0
 			if _sitter == null:
 				_sit()
 			_sitter.own_eyes(false)
 			accel = 1.4
-			_start("in", float(ways["in"].stops[-1].s) - NOSE - COMES)
-			car.v = ways["in"].v[int(car.s / step_m)]   # it has been coming up the road all the while
+			_start("in")
+			_tread(1.0)   # what is left of it, if Esc came before the last shot's end
+			car.s = _seen_at()
+			car.v = ways["in"].v[int(car.s / step_m)]
 			_place(car)
 			car.node.reset_physics_interpolation()
 			_yaw = car.node.global_rotation.y
 			_carry()
+			keeper.reset_physics_interpolation()
 			view.arrive()
-		"in":
-			view.open()
+			_soon(-1)
 		"drop":
 			_say(bye)
+			_sitter.own_eyes(true)   # before the cut: a step later you looked at your own face from inside
+			view.climb_out()
 		"back":
 			_lay_back()
 			_start("back", SPARE)
@@ -332,13 +342,38 @@ func _start(way: String, from := SPARE) -> void:
 	car.merge({"way": way, "lay": ways[way], "s": from, "v": 0.0, "stop": 0, "held": 0.0, "see": 0.0, "wait": 0.0, "tooted": false}, true)
 
 
+## How far along the way in it is when we see it at the inn.
+func _seen_at() -> float:
+	return float(ways["in"].stops[-1].s) - NOSE - COMES
+
+
+## Its marks up the lane to there, all of them at `k` 1, though it is still being filmed in town: all at once at the cut they would be a hitch.
+func _tread(k: float) -> void:
+	var to := _seen_at()
+	var from := maxf(SPARE, to - TRAIL)
+	if _trod < 0.0:
+		_trod = from
+	while SnowTrails.inst and _trod < lerpf(from, to, k):
+		var s := _trod - float(car.rear)   # its rear axle: that is what follows the way in
+		var xf := global_transform * Transform3D(Basis(Vector3.UP, _yaw_at(ways["in"], s)), at(ways["in"], s)).translated_local(Vector3(0, 0, -car.rear))
+		for i in 4:
+			_marks.roll(i, xf * (TYRES[i] as Vector3))
+		_trod += TyreTracks.STEP
+
+
+func _mark() -> void:
+	if SnowTrails.inst:
+		for i in 4:
+			_marks.roll(i, car.node.global_transform * (TYRES[i] as Vector3))
+
+
 ## The taxi put down where shot `i` of the film starts, already under way, and the town's other cars out of its way.
 func _cut(i: int) -> void:
-	_start("taxi", TaxiView.SHOTS[i].s)
+	_start("tour", TaxiView.SHOTS[i].s)
 	car.stop = 99
-	car.v = ways.taxi.v[int(car.s / step_m)]
+	car.v = ways.tour.v[int(car.s / step_m)]
 	for _k in 30:   # its wheels as the bend it is in has them
-		car.steer.aim(_bend(car, ways.taxi), AXLE + car.rear, 1.0 / 30.0)
+		car.steer.aim(_bend(car, ways.tour), AXLE + car.rear, 1.0 / 30.0)
 	_place(car)
 	car.node.reset_physics_interpolation()
 	for t in get_tree().get_nodes_in_group("road_traffic"):
@@ -350,12 +385,19 @@ func _cut(i: int) -> void:
 	_carry()
 	keeper.reset_physics_interpolation()
 	view.film(i)
+	_soon(i + 1)
+
+
+## The ground round shot `i`, or the inn's after the last, is made while the one before it runs: at the cut it was a stutter. -1: no more of them.
+func _soon(i: int) -> void:
+	if SnowTrails.inst:
+		SnowTrails.inst.soon = Vector3.INF if i < 0 else slot_at() * TaxiView.INN_EYE if i >= TaxiView.SHOTS.size() else global_transform * (TaxiView.SHOTS[i].eye[0] as Vector3)
 
 
 ## Esc: straight to the inn.
 func skip() -> void:
 	if state in ["board", "off", "tour"]:
-		_go("black")
+		_go("in")
 
 
 func step(dt: float) -> void:
@@ -381,28 +423,22 @@ func step(dt: float) -> void:
 				_go("tour")
 		"tour":
 			_drive(car, dt)
+			if view.shot == TaxiView.SHOTS.size() - 1:
+				_tread(_t / float(TaxiView.SHOTS[-1].secs))
 			if _t > TaxiView.SHOTS[view.shot].secs:
 				_t = 0.0
 				if view.shot + 1 < TaxiView.SHOTS.size():
 					_cut(view.shot + 1)
 				else:
-					_go("black")
-		"black":
-			if _t > BLACK_S:
-				_go("in")
+					_go("in")
 		"in":
 			_drive(car, dt)
 			if _there():
 				_go("drop")
 		"drop":
-			if _t > 0.9 and _t - dt <= 0.9:
-				_swing(1.0)
-				view.stop()
-			if _t > 1.5 and _sitter:
-				_stand()
-			if _t > 3.2 and _t - dt <= 3.2:
-				_swing(0.0)
-			if _t > 4.2 and _from_keeper() > CLEAR:
+			if view.shown == "out":
+				_climb_out(dt)
+			elif _from_keeper() > CLEAR:
 				_go("back")
 		"back":
 			if _t < SHIFT_S or _from_keeper() < BESIDE:   # its nose swings out as it backs: not into them
@@ -416,8 +452,30 @@ func step(dt: float) -> void:
 				_stand_still(dt)
 			else:
 				_drive(car, dt)
+	if state in ["in", "back", "home"]:
+		_mark()
 	if _sitter:
 		_carry()
+
+
+## The beats of getting out, as the view has them (TaxiView.OUT_AT).
+func _climb_out(dt: float) -> void:
+	for k in [["door_open", 0.56], ["door_close", 2.6]]:
+		if view.passed(k[1], _t, dt):
+			_sound(k[0])
+	if view.passed(1.2, _t, dt):
+		_stand()
+		view.to_own_eyes()
+	for s in [1.45, 1.85]:
+		if view.passed(s, _t, dt):
+			Sfx.step(keeper.global_position)
+	if _t > view.out_s():
+		view.stop()
+		_door.rotation.y = 0.0
+		keeper.body.own_eyes(false)
+		keeper.process_mode = Node.PROCESS_MODE_INHERIT
+		keeper.hands.stow = 0.0
+		keeper.hands.set_shown(true)
 
 
 func _from_keeper() -> float:
@@ -445,15 +503,6 @@ func _stand_still(dt: float) -> void:
 	car.v = move_toward(car.v, 0.0, BRAKE * dt)
 	car.steer.aim(_bend(car, ways[car.way]), AXLE + car.rear, dt)
 	_place(car)
-
-
-func _swing(open: float) -> void:
-	var tw := create_tween().set_trans(Tween.TRANS_SINE)
-	if open:
-		_sound("door_open")
-	tw.tween_property(_door, "rotation:y", GuestCar.DOOR_OPEN * open, GuestCar.DOOR_S)
-	if not open:
-		tw.tween_callback(_sound.bind("door_close"))
 
 
 func _sound(n: String) -> void:
@@ -488,18 +537,21 @@ func _carry() -> void:
 	Snowfall.dry[self] = [n.global_transform.translated_local(Vector3(0, 1.0, 0.3)).affine_inverse(), Vector3(0.8, 0.5, 1.35)]
 
 
+## On their feet beside the car, but not the player's yet: the view is still climbing out (_climb_out).
 func _stand() -> void:
 	_sitter.queue_free()
 	_sitter = null
 	Snowfall.dry.erase(self)
-	keeper.hands.stow = 0.0
-	keeper.hands.set_shown(true)
 	var at: Vector3 = car.node.global_transform * DOOR
 	var hit := _ground(to_local(at) + Vector3.UP * 0.3)
 	keeper.stand((hit.position if hit else at) + Vector3.UP * 0.05)
 	var to := world.road.to_global(Vector3(Driveway.cx(44.0), 0, 44.0)) - at   # to the lane, clear of the car
 	keeper.rotation.y = atan2(-to.x, -to.z)
+	keeper.cam.rotation = Vector3.ZERO
+	keeper._blend = {}   # the view climbs out itself
 	keeper.reset_physics_interpolation()
+	keeper.body.own_eyes(true)
+	keeper.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## Somebody else has the bottom of the screen (tutorial.gd puts its card away).
@@ -522,7 +574,8 @@ func _say(words: String) -> void:
 # ---------------------------------------------------------------- the check
 
 ## All of it, stepped as fast as it goes: parked on the asphalt, in by the back door, the film with the taxi in every shot of it, into the lay-by without a jolt or
-## a slide, its front wheels turning, where it waits until the keeper is clear; then out backwards and gone.
+## a slide, its front wheels turning and its tyres marking the snow; the keeper climbs out, no arm cut off on the way in or out, and it waits until they are clear;
+## then out backwards and gone.
 func check_ride() -> String:
 	if not car.engine.playing or not _cruise.playing or car.engine.stream == _cruise.stream:
 		return "the taxi needs both engine recordings"
@@ -545,24 +598,29 @@ func check_ride() -> String:
 	var was := Transform3D()
 	var turned := 0.0
 	var jolt := 0.0
-	while state in ["board", "off", "tour", "black", "in"]:
+	var there := false   # its first step at the inn is the cut, not a jolt
+	while state in ["board", "off", "tour", "in"]:
 		step(1.0 / 60.0)
 		view._process(1.0 / 60.0)
 		secs += 1.0 / 60.0
 		wide = maxf(wide, _door.rotation.y)
-		if state in ["board", "off", "tour", "black", "in"] and (not view.rolling() or not view.cam.current):
+		if state in ["board", "off", "tour", "in"] and (not view.rolling() or not view.cam.current):
 			return "nothing films it %.1f s in, '%s'" % [secs, state]
-		if state == "black" and view.black.color.a < 1.0:
-			return "it is not black while the taxi is put down at the inn"
-		if secs > 50.0:
-			return "after 50 s it is still '%s', %.0f m along (waiting for '%s')" % [state, car.s, car.why]
+		if view.find_children("*", "ColorRect", true, false).any(func(r): return r.is_visible_in_tree() and r.color.a > 0.0):
+			return "something darkens the picture in '%s': the views are cut, never faded" % state
+		for a in view._arms:
+			if FpArm.wrong(a) != "":
+				return "getting in, %.2f s: %s" % [_t, FpArm.wrong(a)]
+		if secs > 65.0:
+			return "after 65 s it is still '%s', %.0f m along (waiting for '%s')" % [state, car.s, car.why]
 		if state == "off" and (_sitter == null or _door.rotation.y != 0.0):
 			return "it drives off with the door open or nobody in it"
 		if state == "tour":
 			film += 1.0 / 60.0
 			if absf(_t - TaxiView.SHOTS[view.shot].secs / 2.0) < 0.1 and view.cam.is_position_in_frustum(car.node.global_transform * Vector3(0, 0.8, 0)):
 				seen[view.shot] = true
-		if state != "in":
+		if not there:
+			there = state == "in"
 			was = car.node.global_transform
 			continue
 		lock = maxf(lock, absf(car.steer.wheel))
@@ -579,16 +637,35 @@ func check_ride() -> String:
 			return "the keeper fell out %.0f m along" % car.s
 	if wide < 0.9:
 		return "its back door only opened %.2f radians" % wide
-	if seen.size() < TaxiView.SHOTS.size() or film < 12.0 or film > 18.0:
+	if seen.size() < TaxiView.SHOTS.size() or film < 20.0 or film > 30.0:
 		return "the film is %.1f s long, with the taxi in shots %s of %d" % [film, seen.keys(), TaxiView.SHOTS.size()]
 	if lock < 0.4 or absf(car.steer.wheel) > 0.2:
 		return "turning in, its front wheels went to %.2f of their lock, and it stands with them at %.2f" % [lock, car.steer.wheel]
-	if view.cam.global_basis.z.y > 0.6 or view.shown != "inn":
+	if view.cam.global_basis.z.y > 0.6 or view.shown != "out":   # it stands, and the climb out has begun, the inn still in the picture
 		return "it is not the inn that is filmed at the end"
 	if jolt > 0.01:
 		return "it jolts by %.3f radians from one step to the next as it comes in" % jolt
 	print("taxi: at the inn after %.1f s, its worst jolt %.4f radians" % [secs, jolt])
-	for _k in 20 * 12:
+	if _marks._s.min() < COMES * 0.6:
+		return "its tyres only marked %.1f m of snow on the way up" % _marks._s.min()
+	wide = 0.0
+	var reached := [0.0, 0.0]   # s each hand is on the door
+	if not _sitter._eyes:
+		return "back in the seat, the picture is taken from inside the keeper's own head"
+	while view.rolling():
+		step(1.0 / 60.0)
+		view._process(1.0 / 60.0)
+		secs += 1.0 / 60.0
+		wide = maxf(wide, _door.rotation.y)
+		for i in 2:
+			reached[i] += 1.0 / 60.0 if view._arms[i].visible else 0.0
+			if FpArm.wrong(view._arms[i]) != "":
+				return "getting out, %.2f s: %s" % [_t, FpArm.wrong(view._arms[i])]
+		if secs > 75.0:
+			return "the keeper never gets out"
+	if wide < 0.9 or reached.min() < 0.5 or _door.rotation.y != 0.0:
+		return "getting out, the door opened %.2f radians, the hands were on it for %s s and it was left at %.2f" % [wide, reached, _door.rotation.y]
+	for _k in 20 * 8:
 		step(0.05)
 	if state != "drop" or not keeper.cam.current or not keeper.can_process():
 		return "it did not wait for the keeper to get clear of it (%s), or they do not see with their own eyes" % state

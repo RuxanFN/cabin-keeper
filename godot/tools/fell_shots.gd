@@ -168,7 +168,7 @@ func _pose_other() -> void:
 	var big := 1.5   # a felling axe in a grown keeper's hands
 	var frame := player.global_basis.orthonormalized() * Basis(Vector3.RIGHT, look * (low / 0.43 if P.get("over", false) else 1.0))   # raised, it goes over the head; it comes down to where the keeper looks
 	var B := frame * Basis(Vector3.UP, 1.0 * reach) * pivot.global_basis.scaled(Vector3.ONE * big)   # the held things live in a view of their own, its camera at the origin
-	var hold := chest + frame * ((pivot.global_transform * at - Hands.SHOULDER_MID) * Vector3(0.75, 0.9 if P.get("over", false) else lerpf(0.9, 0.3, left), 0.7))
+	var hold := chest + frame * ((pivot.global_transform * at - Vector3(0, -0.34, 0.08)) * Vector3(0.75, 0.9 if P.get("over", false) else lerpf(0.9, 0.3, left), 0.7))
 	if P.get("over", false):   # at the top, as high as these short arms go in front of the hat
 		hold = hold.lerp(chest + frame * Vector3(0, 0.16, -0.40), left * (1.0 - low / 0.43))
 	var down: Array = [_body.arms[0].global_position + Vector3(0, -0.5, 0) - player.global_basis.z * 0.06, Vector3.ZERO]

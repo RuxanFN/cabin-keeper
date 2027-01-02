@@ -165,7 +165,7 @@ func _wait() -> void:
 	for l in dress.LIBS:
 		_kept.append(load(dress.lib_path(l)))
 	dress.make_grain()
-	for sh in [load("res://shaders/soup.gdshader"), load("res://shaders/soup_bit.gdshader"), load("res://shaders/hearth.gdshader"), load("res://scripts/pad_split_gpu.gd").shader()]:
+	for sh in [load("res://shaders/soup.gdshader"), load("res://shaders/soup_bit.gdshader"), load("res://shaders/hearth.gdshader"), load("res://shaders/split_guide.gdshader")]:
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		_kept.append(m)

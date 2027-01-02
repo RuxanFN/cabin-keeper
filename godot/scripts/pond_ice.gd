@@ -1,7 +1,8 @@
 class_name PondIce
 extends Node3D
 ## The lid on Ada's pond (Christian, 2026-12-28): it stays frozen over until Old Halvard lends you his ice pick, on night 2 (story.gd `halvard`).
-## Three hits off the end of the dock: the cracks run further each time (pond_ice.gdshader `uCrack`), and the third breaks it open, for good.
+## Three hits off the end of the dock: the cracks run further each time and open up (pond_ice.gdshaderinc `uCrack`), splinters lie round the pit, and
+## the third breaks it open, for good, along those very cracks: they are the seams between its `plates`.
 ## A child of Pond. `g.ice` 0..3 hits, `g.icePick` "" / "lent" / "back".
 
 const HITS := 3
@@ -21,6 +22,8 @@ var _hit := false
 var _run := 0.0               ## how far the cracks are drawn
 var _chips: GPUParticles3D
 var _puff: GPUParticles3D
+var _bits: Array = []         ## splinters on the ice
+var _splinter: StandardMaterial3D
 
 
 static func hits() -> int:
@@ -54,6 +57,7 @@ func _ready() -> void:
 	ice.roughness = 0.2
 	ice.metallic_specular = 0.5
 	ice.emission = Color(0.05, 0.09, 0.14)
+	_splinter = ice
 	_chips = Fx.crumbs(46, 0.9, 0.022, ice)
 	var pm := _chips.process_material as ParticleProcessMaterial
 	pm.spread = 62.0
@@ -68,6 +72,7 @@ func _ready() -> void:
 	add_child(_puff)
 	_run = RUN[mini(hits(), HITS)]
 	show_ice()
+	_litter()
 
 
 ## The sheet as it stands: whole, cracked or open.
@@ -120,14 +125,58 @@ func strike() -> void:
 	create_tween().tween_method(func(x: float):
 		_run = x
 		pond.ice_mat.set_shader_parameter("uCrack", x), _run, RUN[k], 0.16 if k < HITS else 0.10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_litter()
 	if k >= HITS:
 		get_tree().create_timer(0.13).timeout.connect(_break)
 	GameState.save_game()
 
 
+## Splinters knocked out of it, lying where they slid: more after each hit, none once it is open.
+func _litter() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var cuts := plates()
+	var want := 0 if open() else hits() * 11
+	while _bits.size() > want:
+		_bits.pop_back().queue_free()
+	for i in want:
+		var a := rng.randf() * TAU
+		var r := 0.10 + 0.55 * pow(rng.randf(), 1.6)
+		var k := lerpf(0.10, 0.035, r / 0.65) * rng.randf_range(0.5, 1.3)
+		var turn := Vector3(rng.randf_range(-0.35, 0.35), rng.randf() * TAU, rng.randf_range(-0.35, 0.35))
+		if i < _bits.size():
+			continue
+		var s := MeshInstance3D.new()
+		s.mesh = _plate(PackedVector2Array(Array(cuts[i % cuts.size()][1]).map(func(v): return v * k)), 0.35 * k)
+		s.material_override = _splinter
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(s)
+		_bits.append(s)
+		s.rotation = turn
+		var to := Vector3(cos(a) * r, 0.22 * k, sin(a) * r)
+		s.position = to
+		if is_inside_tree() and _hit:   # out of the pit, and skidding to a stop
+			s.position = to * Vector3(0.1, 1.0, 0.1)
+			s.create_tween().tween_property(s, "position", to, rng.randf_range(0.25, 0.6)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)
+
+
 const PLATES := 15
 const THICK := 0.05           ## m
 const DEEP := 1.9             ## m they sink: gone in the dark by then
+
+## The middles of the plates, in hole radii: small where the pick goes in, bigger to the rim, no two alike.
+static func seeds() -> PackedVector2Array:
+	var at := PackedVector2Array()
+	for i in PLATES:
+		var a := i * 2.4 + sin(i * 7.3) * 0.28
+		at.append(Vector2(cos(a), sin(a)) * 0.90 * pow(float(i) / (PLATES - 1), 0.72) * (1.0 + sin(i * 4.1) * 0.06) + Vector2(0.04, 0.02))
+	return at
+
+
+## How crooked their seams are, in hole radii (pond_ice.gdshaderinc `warp` is the same sum); none at the rim, which is the hole's own edge.
+static func warp(q: Vector2) -> Vector2:
+	return Vector2(sin(q.y * 11.0 + 1.3) * 0.015 + sin(q.y * 37.0 + q.x * 9.0) * 0.011, sin(q.x * 12.0 + 4.1) * 0.015 + sin(q.x * 33.0 - q.y * 8.0 + 2.0) * 0.011) * (1.0 - smoothstep(0.8, 1.0, q.length()))
+
 
 ## The lid over the hole cut into plates, each its corners round its own middle: [middle, corners].
 static func plates() -> Array:
@@ -135,10 +184,7 @@ static func plates() -> Array:
 	for i in 60:
 		var a := i * TAU / 60.0
 		rim.append(Vector2(cos(a), sin(a)) * Pond.HOLE_R * (1.0 + sin(a * 5.0) * 0.06))   # pond_ice.gdshader's hole
-	var at := PackedVector2Array()
-	for i in PLATES:
-		var a := i * 2.4
-		at.append(Vector2(cos(a), sin(a)) * (0.25 * sqrt(float(i))) * Pond.HOLE_R)
+	var at := PackedVector2Array(Array(seeds()).map(func(v): return v * Pond.HOLE_R))
 	var out := []
 	for i in PLATES:
 		var cell := rim
@@ -149,7 +195,15 @@ static func plates() -> Array:
 				var t := n.orthogonal() * 4.0
 				var kept := Geometry2D.intersect_polygons(cell, PackedVector2Array([m + t, m - t, m - t - n * 4.0, m + t - n * 4.0]))
 				cell = kept[0] if not kept.is_empty() else PackedVector2Array()
-		var slim := Geometry2D.offset_polygon(cell, -0.008)
+		var crooked := PackedVector2Array()
+		for j in cell.size():   # its straight sides, broken as crooked as the cracks
+			var a := cell[j]
+			var b := cell[(j + 1) % cell.size()]
+			var n := maxi(1, ceili(a.distance_to(b) / 0.04))
+			for k in n:
+				var v := a.lerp(b, float(k) / n) / Pond.HOLE_R
+				crooked.append((v + warp(v)) * Pond.HOLE_R)
+		var slim := Geometry2D.offset_polygon(crooked, -0.008)
 		if slim.is_empty():
 			continue
 		var c := Vector2.ZERO
@@ -163,7 +217,7 @@ static func plates() -> Array:
 static func look(p: Pond, from: Vector3, top: float) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHARD
-	for u in ["uPond", "uHole"]:
+	for u in ["uPond", "uHole", "uSeed"]:
 		mat.set_shader_parameter(u, p.ice_mat.get_shader_parameter(u))
 	mat.set_shader_parameter("uOpen", 0.0)
 	mat.set_shader_parameter("uFrom", from)
@@ -173,11 +227,11 @@ static func look(p: Pond, from: Vector3, top: float) -> ShaderMaterial:
 
 
 ## One of them: the sheet's own top, its broken sides and its underside.
-static func _plate(corners: PackedVector2Array) -> ArrayMesh:
+static func _plate(corners: PackedVector2Array, thick := THICK) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var idx := Geometry2D.triangulate_polygon(corners)
-	for y in [0.0, -THICK]:
+	for y in [0.0, -thick]:
 		st.set_normal(Vector3.UP if y == 0.0 else Vector3.DOWN)
 		for i in idx:
 			st.add_vertex(Vector3(corners[i].x, y, corners[i].y))
@@ -186,7 +240,7 @@ static func _plate(corners: PackedVector2Array) -> ArrayMesh:
 		var b := corners[(i + 1) % corners.size()]
 		var o := (a + b).normalized()
 		st.set_normal(Vector3(o.x, 0, o.y))
-		for v in [[a, 0.0], [a, -THICK], [b, -THICK], [a, 0.0], [b, -THICK], [b, 0.0]]:
+		for v in [[a, 0.0], [a, -thick], [b, -thick], [a, 0.0], [b, -thick], [b, 0.0]]:
 			st.add_vertex(Vector3(v[0].x, v[1], v[0].y))
 	return st.commit()
 

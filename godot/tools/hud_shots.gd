@@ -126,7 +126,7 @@ func _states(at: String) -> void:
 		await _snap(at + "guest", 40)
 		var keep: Dictionary = g.needs
 		g.needs = {"food": {"t": 40.0, "max": 100.0, "done": false, "failed": false}, "cocoa": {"t": 20.0, "max": 100.0, "done": false, "failed": false},
-			"company": {"t": 60.0, "max": 100.0, "done": true, "failed": false}}
+			"cat": {"t": 60.0, "max": 100.0, "done": true, "failed": false}}
 		await _snap(at + "guest3", 40)
 		g.needs = keep
 		card.showing = null
