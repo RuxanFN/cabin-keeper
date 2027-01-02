@@ -8,9 +8,11 @@ stand its pines on the ledges and take away those on a face. After the ground ch
 """
 import os, sys, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clay_rock
 from clay_rock import *
 from falls_course import *
 from mathutils.kdtree import KDTree
+from hew import hew, band, look, blur as soften
 HERE_ = os.path.dirname(os.path.abspath(__file__)); N, GR = 101, 2.0   # the grid: 2 m, +-100 m round the lake
 def nodes(path):   # (name, points in Godot's metres) of every node of a glb; an empty is one point
     b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = memoryview(b)[28 + n:]
@@ -47,25 +49,38 @@ P_ = 4.4   # a ledge every so many metres, as on the falls' wall
 def top(x, y):   # the rock's own height: the slope cut into steps, sunk out of sight where there is none
     h, m, w = np.maximum(at(G, x, y), at(H, x, y)), at(MF, x, y), at(WILD, x, y); ph = 1.3 * np.sin(x * .061 + 1) + 1.1 * np.sin(y * .073) + .8 * noise(x, y, x * 0, .13); s = (h + ph) / P_; f = np.floor(s)
     return (at(H, x, y) - 1.6) * (1 - m) + (h + .60 - .30 * w + (P_ * (f + ss(s - f, 0, .42)) - ph - h) * (.4 + .6 * w)) * m, m, w
+CELL, TILE = .08, 38.4
+def stone():   # a wall of hewn stone as on the falls' cliff (hew.py), repeating every TILE metres: how far it stands out, its hollows, its faces' numbers
+    n = int(TILE / CELL); rng = np.random.default_rng(6); bd = lambda size, sx=1, sy=1: band((n, n), CELL, size, rng, sx, sy); D = .80 * bd(6.5, 1.3, .8) + .55 * bd(3.6) + .14 * bd(1.7); num = 0
+    for r, per, tilt, deep, q in ((2.9, 4.0, .13, .28, .5), (1.4, 1.3, .12, .07, .35), (.6, .5, .11, .02, .2)): D, k = hew(D, CELL, r, int(TILE ** 2 / r ** 2 * per), tilt, deep, int(r * 100), wrap=True, steep=.9); num = num + q * k
+    return D - D.mean(), ss(soften(D, .5, CELL, True) - D, .05, .40), num
+STONE = stone(); _g = np.arange(401) * .5 - 100; _X, _Y = np.meshgrid(_g, _g, indexing='ij'); _t = soften(top(_X.ravel(), _Y.ravel())[0].reshape(401, 401), .8, .5); SX, SY = np.gradient(_t, .5)
+def sides(x, y):   # how much of the stone is laid on from the east, the north and above, by the way the steps face
+    a, b = np.abs(at(SX, x, y)) ** 4, np.abs(at(SY, x, y)) ** 4; c = .7 ** 4; s = a + b + c; return a / s, b / s, c / s
+def laid(k, x, y, z):
+    f = lambda u, v: look(STONE[k], CELL, (u % TILE) * .9975, (v % TILE) * .9975); a, b, c = sides(x, y); return a * f(y, z) + b * f(x, z) + c * f(x, y)
 def rock(x, y, z):
-    t, m, w = top(x, y); return np.maximum((z - t) * .55 + m * (.3 + .7 * w) * (carve(x, y, z, (4.4, 4.4, 6.0), .75, .5, 7) + .35 * carve(x, y, z, (1.8, 1.8, 1.5), .45, .45, 16)), (at(H, x, y) - 4.6 - z) * .6)
+    t, m, w = top(x, y); h = at(H, x, y); k = np.minimum(np.sqrt(1 + at(SX, x, y) ** 2 + at(SY, x, y) ** 2), 3)
+    d = (z - t) * .55 - m * (.3 + .7 * w) * .85 * k * laid(0, x, y, z); d = np.minimum(d, (z - h - .2 + 3 * (1 - ss(m, .35, .65))) * .6)   # never under the ground it covers, or the snow sheet shows in the hollow
+    return np.maximum(d, (h - 4.6 - z) * .6)
+def cut(x, y, z): return laid(1, x, y, z), laid(2, x, y, z)
 
 if __name__ == '__main__':
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); prev = opt('--preview'); Sb = 92.0
     ax = (np.arange(N) - N // 2) * GR; X, Y = np.meshgrid(ax, ax, indexing='ij'); t, m, _ = top(X.ravel(), Y.ravel()); t = np.where(m > .06, t, H.ravel()).reshape(N, N); print('rock on', int((M > .5).sum() * GR * GR), 'm2', flush=True)
-    c = Big('VBowl', Sb, .0055 if prev else .0036, 60000); T = 20.0
+    c = Big('VBowl', Sb, .0036 if prev else .0015, 150000); T = 20.0
     for i in range(-5, 5):
         for j in range(-5, 5):   # by tiles, so each one's box is low and small
             x0, y0 = i * T, j * T; k = (X >= x0 - 2) & (X <= x0 + T + 2) & (Y >= y0 - 2) & (Y <= y0 + T + 2)
             if MF[int(max(x0 + 100, 0) * 2):int(x0 + 100 + T) * 2 + 1, int(max(y0 + 100, 0) * 2):int(y0 + 100 + T) * 2 + 1].max() < .1: continue
-            c.P(lambda x, y, z, x0=x0, y0=y0: np.maximum(rock(x, y, z), np.maximum(np.abs(x - x0 - T / 2), np.abs(y - y0 - T / 2)) - T / 2 - .5), rocky(rock, .42, .52, warm=.35, seed=3, size=(3.6, 3.6, 5.5)),
+            c.P(lambda x, y, z, x0=x0, y0=y0: np.maximum(rock(x, y, z), np.maximum(np.abs(x - x0 - T / 2), np.abs(y - y0 - T / 2)) - T / 2 - .5), stone_look(rock, cut, .32, .60),
                 (x0 - .8, x0 + T + .8, y0 - .8, y0 + T + .8, H[k].min() - 4.8, H[k].max() + 5), .15)
     hi = sculpt(c); low = hi['low'] * Sb; print('bowl', len(hi.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
     cull(hi, lambda q, nn: (q[:, 2] * Sb + low < at(H, q[:, 0] * Sb, q[:, 1] * Sb) - .7))
     if prev:
         hi.scale = (Sb,) * 3; hi.location.z = low; preview([hi], [], prev, {'west': ((30, 0, 6), (-60, -5, -4)), 'lane': ((-10, 0, 14), (-45, -38, -2)), 'south': ((10, 40, 8), (0, -60, -4)), 'top': ((0, -60, 150), (0, 0, -10))}); sys.exit()
-    lo = bake([hi], [90000], 8192, 'VBowl')['VBowl']; lo.data = lo.data.copy(); lo.data.transform(Matrix.Translation((BASIN[0], -BASIN[1], 0)) @ Matrix.Translation((0, 0, low)) @ Matrix.Scale(Sb, 4)); lo.location = (0, 0, 0); lo.name = lo.data.name = 'VBowl'; crumbs(lo)
-    col = lo.copy(); col.data = lo.data.copy(); bpy.context.collection.objects.link(col); cut(col, 14000); col.data.materials.clear(); col.name = col.data.name = 'VBowlCol'
+    lo = bake([hi], [150000], 8192, 'VBowl')['VBowl']; lo.data = lo.data.copy(); lo.data.transform(Matrix.Translation((BASIN[0], -BASIN[1], 0)) @ Matrix.Translation((0, 0, low)) @ Matrix.Scale(Sb, 4)); lo.location = (0, 0, 0); lo.name = lo.data.name = 'VBowl'; crumbs(lo)
+    col = lo.copy(); col.data = lo.data.copy(); bpy.context.collection.objects.link(col); clay_rock.cut(col, 14000); col.data.materials.clear(); col.name = col.data.name = 'VBowlCol'
     json.dump([[round(float(v), 1) if q > .06 else None for v, q in zip(a, b)] for a, b in zip(t, M)], open(os.path.join(HERE_, 'bowl_rock.json'), 'w'), separators=(',', ':'))
     full = (M > .72) & (WILD[::4, ::4] > .9); full = full & np.all([np.roll(M, (i, j), (0, 1)) > .45 for i in (-1, 0, 1) for j in (-1, 0, 1)], 0); json.dump(np.argwhere(full).tolist(), open(os.path.join(HERE_, 'bowl_cover.json'), 'w'), separators=(',', ':'))   # where build_road.py sinks the snow out of the way
     only(lo, col); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'village_bowl.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP'); print('BOWL_OK %.0fs' % (time.time() - t0))

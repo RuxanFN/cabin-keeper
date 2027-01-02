@@ -61,13 +61,13 @@ void fragment() {
 		float body = a.x + 0.55 * b.x + 0.3 * c.x * fine;
 		vec2 g = a.yz * 0.32 + b.yz * 0.30 + c.yz * 0.16 * fine;
 		// it lies like the river at the lip, then stands up: ripples across it catch the sky and the lamps
-		NORMAL_MAP = normalize(vec3(-g.x, g.y * 0.55, 1.35)) * 0.5 + 0.5;
+		NORMAL_MAP = normalize(vec3(-g.x * 1.5, g.y * 0.8, 1.0)) * 0.5 + 0.5;
 		col = mix(deep.rgb, shallow.rgb, clamp(0.35 + body * 0.9, 0.0, 1.0));
 		float air = max(0.85 * steep, smoothstep(0.0, 0.4, drop));   // it takes in air as it goes over, not only further down
-		col = mix(col, vec3(0.34, 0.50, 0.60) * (1.0 + 0.35 * body), 0.94 * air);   // falling water has no dark holes: pale blue between the white
-		float white = smoothstep(0.34, -0.10, 0.42 - 0.12 * steep - drop * 0.42 - body * 0.55 - (1.0 - edge) * 0.20 * drop);
-		col = mix(col, vec3(0.80, 0.88, 0.93), white * mix(0.12, 0.88, air));
-		ROUGHNESS = mix(0.07, 0.42, white);
+		col = mix(col, vec3(0.080, 0.136, 0.184) * (1.0 + 0.75 * body), 0.94 * air);   // the river's own teal (Kevin, 2027-01-01: the falls were "super white" over dark water), lighter by the air in it. Not `deep`: that is black up here
+		float white = smoothstep(0.34, -0.10, 0.52 - 0.10 * steep - drop * 0.30 - body * 0.62 - (1.0 - edge) * 0.20 * drop);
+		col = mix(col, vec3(0.52, 0.66, 0.71), white * mix(0.10, mix(0.34, 0.72, smoothstep(0.55, 1.0, drop)), air));   // foam in streaks, white only where it lands
+		ROUGHNESS = mix(0.16, 0.45, white);   // wide enough for the sun to streak down it
 		SPECULAR = mix(0.6, 0.35, white);
 		BACKLIGHT = vec3(0.07, 0.11, 0.15) * smoothstep(0.0, 0.3, drop);   // light comes through it from behind
 		col *= 1.0 + 0.12 * smoothstep(0.0, 0.3, drop);
@@ -137,11 +137,15 @@ void light() {
 	if (kind == 2 && LIGHT_IS_DIRECTIONAL) {   // white water scatters light through itself: a soft terminator, cool on the shady side
 		float day = smoothstep(0.1, 0.4, ck_alpen.y);
 		float ramp = smoothstep(mix(-0.12, 0.1, day), mix(0.42, 0.85, day), nl);
-		k = mix(0.38, 1.0, ramp) * mix(mix(vec3(0.62, 0.76, 1.16), vec3(0.68, 0.84, 1.14), day), vec3(1.0), ramp);
+		k = mix(0.22, 1.25, ramp) * mix(mix(vec3(0.62, 0.76, 1.16), vec3(0.68, 0.84, 1.14), day), vec3(1.0), ramp);
 	}
 	vec3 sun = LIGHT_COLOR;
+	if (kind == 2) {   // lit (Kevin, 2027-01-02: "they have no lighting"): the sun or a lamp behind the water shines through it, teal
+		float through = pow(clamp(dot(VIEW, -LIGHT), 0.0, 1.0), 3.0) + 0.25 * max(-nl, 0.0);
+		k += vec3(0.60, 0.86, 1.0) * through * 0.9;
+	}
 	if (kind == 2 && LIGHT_IS_DIRECTIONAL) {   // white water takes half its light from the sky: never tan under a red sun, nor black where the sun has gone
-		vec3 sky = vec3(dot(sun, vec3(0.3, 0.59, 0.11))) * vec3(0.84, 0.90, 1.08);
+		vec3 sky = vec3(dot(sun, vec3(0.3, 0.59, 0.11))) * vec3(0.84, 0.90, 1.08) * 0.55;   // dimmer than the sun: at dusk the falls stood white over a dark river
 		sun = mix(sun, sky, 0.5 * low_sun());
 		DIFFUSE_LIGHT += sky * ATTENUATION * 0.3 * (1.0 - shade / max(ATTENUATION, 1e-4)) / PI;
 	}
@@ -154,5 +158,5 @@ void light() {
 	float d = a / max(1.0 - nh * nh + nh * nh * a * a, 1e-7);
 	float f0 = 0.16 * v_spec * v_spec;
 	float f = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(LIGHT, h), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * shade * SPECULAR_AMOUNT * l * d * d / PI * f * 0.5 / max(mix(2.0 * l * nv, l + nv, a), 1e-4);
+	SPECULAR_LIGHT += LIGHT_COLOR * shade * SPECULAR_AMOUNT * (kind == 2 ? 2.2 : 1.0) * l * d * d / PI * f * 0.5 / max(mix(2.0 * l * nv, l + nv, a), 1e-4);
 }

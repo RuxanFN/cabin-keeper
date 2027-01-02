@@ -45,6 +45,8 @@ static func build(root: Node) -> void:
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or String(mi.name).begins_with("NoCol"):   # water you wade through (town_map.py)
 			continue
+		if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:   # a shadow twin (Fair.cast): the mesh it belongs to has the collider
+			continue
 		if skip.any(func(p_): return String(mi.name).begins_with(p_)):
 			continue
 		var sc := Vector3.ONE

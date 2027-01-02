@@ -21,6 +21,7 @@ const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond
 const RIVER_SNOW := preload("res://assets/models/river_snow.glb")   ## tools/bake_river_snow.py: the snow along the rivers
 const ROCK_TEX := preload("res://assets/models/mountain_rock.png")
 const ROCK_N := preload("res://assets/models/mountain_rock_Normal.png")
+const STONE := preload("res://assets/models/cliff_rock.png")   ## build_cliff_rock.py: the village cliffs' stone seen close
 const FALLS_WATER := preload("res://shaders/falls_water.gdshader")
 const MAPLES := preload("res://assets/models/road_maples.glb")   ## build_maples.py: the maples lining the way into town
 const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
@@ -66,6 +67,7 @@ func prepare_zone() -> void:
 	_bridge_deck()
 	var road_model: Node = $Ground/Road
 	RoadLook.dress(road_model, false)
+	_rock_cuts(road_model)
 	# the village lane's packed snow (Look_lanesnow) is ground snow like the yard's drive: SnowLook gives it the snow look and
 	# SnowTrails dents it under boots and tyres, lying on Road_lane, its collider, which is never seen
 	for mi in road_model.find_children("Road_lane", "MeshInstance3D", true, false):
@@ -674,6 +676,21 @@ func _wild_rocks(far: Node3D, clay: Node, kind: String) -> void:
 	far.add_child(inst)
 
 
+## The rock cuts beside the road (Kevin, 2027-01-02): hewn like the village's cliffs (build_rock_cuts.py). The old wall under them is what you bump into.
+func _rock_cuts(road_model: Node) -> void:
+	for old in ["Road_rockcut*", "Road_cutsnow*", "Look_icicles*"]:   # the icicles hung off the old ledges
+		for mi: MeshInstance3D in road_model.find_children(old, "MeshInstance3D", true, false):
+			mi.visible = false
+	var cuts: Node3D = models.ROCK_CUTS.instantiate()
+	cuts.name = "RockCuts"
+	add_child(cuts)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/rock_cut.gdshader")
+	m.set_shader_parameter("stone_tex", STONE)
+	for mi: MeshInstance3D in cuts.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = SnowLook.make() if mi.name == &"CutCap" else m
+
+
 ## Maplewood Falls (Christian, 2026-12-22): the mountain behind the town with its two-step falls (build_falls.py), and the fishing village's cliffs,
 ## second falls and river (build_village_cliffs.py). Both models are in the zone's own space.
 func _falls(far: Node3D) -> void:
@@ -711,6 +728,7 @@ func _falls(far: Node3D) -> void:
 				else:
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("lift", 0.84)
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("rocky", 1.0)
+					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("stone_tex", STONE)
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("ringed", n != "VRiver")   # its banks lie under river_snow.glb
 
 
@@ -1202,8 +1220,8 @@ func shot_list() -> Array:
 			["f_shore.png", q.call(92.0, 25.5, 2.0), q.call(70.0, 36.0, 1.5), 3.1],
 			["f_dock.png", q.call(76.0, 14.0, 2.4), q.call(90.0, 32.0, 1.0), 3.3],
 			["f_ice.png", q.call(10.0, 21.0, 2.6), q.call(300.0, 8.0, 0.0), 3.5],
-			["f_cliff_n.png", q.call(60.0, 47.0, 3.0), q.call(40.0, 72.0, 12.0), 3.7],
-			["f_cliff_s.png", q.call(140.0, 47.0, 3.0), q.call(152.0, 72.0, 12.0), 3.9],
+			["f_cliff_n.png", q.call(97.0, 52.0, 3.4), q.call(84.0, 70.0, 9.0), 3.7],
+			["f_cliff_s.png", q.call(290.0, 4.0, 3.0), q.call(250.0, 60.0, 12.0), 3.9],   # the bowl across the lake
 			["f_top.png", q.call(128.0, 84.0, 38.0), q.call(112.0, 72.0, 31.0), 4.1],
 			["f_air.png", q.call(290.0, 30.0, 46.0), q.call(112.0, 52.0, 4.0), 4.3],
 			["f_great.png", Vector3(300, 34, 640), Vector3(440, 96, 643), 4.5],
@@ -1298,6 +1316,21 @@ func shot_list() -> Array:
 			shots.append(["p_view%d.png" % i, v[0], v[1], 5.1 + i * 0.3])
 		shots.append(["p_from_road.png", path[160] + up * 1.8, top + up * 10.0, 6.2])   # the mountain from the main road
 		return shots
+	if "--cuts" in OS.get_cmdline_user_args():   # the rock cuts beside the road (build_rock_cuts.py), from the driver's seat and close up
+		var cuts := []
+		for s_: int in [72, 179, 328, 470]:   # metres along the road, build_road.py CUTS
+			var k := s_ / 2   # the path has a point every 2 m
+			cuts.append(["c_%d.png" % s_, path[k - 5] + up * 1.6 - path_r(k - 5) * 1.5, path[k] + path_r(k) * 6.0 + up * 1.7, 1.5 + cuts.size() * 0.2])
+			if "--beams" in OS.get_cmdline_user_args():   # as a car's headlights light it
+				var beam := SpotLight3D.new()
+				beam.light_color = Color(1.0, 0.86, 0.66)
+				beam.light_energy = 6.0
+				beam.spot_range = 40.0
+				beam.spot_angle = 38.0
+				add_child(beam)
+				beam.look_at_from_position(path[k - 7] + up * 0.8, path[k + 4] + path_r(k + 4) * 3.0 + up * 0.8)
+			cuts.append(["c_%d_near.png" % s_, path[k] + up * 1.7 + path_r(k) * 2.2, path[k + 2] + path_r(k + 2) * 6.5 + up * 1.5, 1.5 + cuts.size() * 0.2])
+		return cuts
 	if "--ranges" in OS.get_cmdline_user_args():   # the mountains (build_ranges.py): over the lake, along the drive, all the way round from the inn and the road, and up close
 		var out := []
 		var add := func(n: String, from: Vector3, to: Vector3) -> void: out.append(["g_%s.png" % n, from, to, 1.5 + out.size() * 0.2])

@@ -8,6 +8,7 @@ const VILLAGE := preload("res://assets/models/clay_village.glb")   ## build_fall
 const VILLAGE_CLIFFS := preload("res://assets/models/village_cliffs.glb")   ## build_village_cliffs.py
 const VILLAGE_BOWL := preload("res://assets/models/village_bowl.glb")   ## build_village_bowl.py: the same rock round the rest of the bowl
 const VILLAGE_STONES := preload("res://assets/models/village_stones.glb")   ## build_village_stones.py: the village's paths
+const ROCK_CUTS := preload("res://assets/models/rock_cuts.glb")   ## build_rock_cuts.py: the rock beside the road
 const FALLS := preload("res://assets/models/maplewood_falls.glb")   ## build_falls.py
 const HARBOUR := {
 	"harbour": preload("res://assets/models/village_harbour.glb"), "bait": preload("res://assets/models/village_bait.glb"),

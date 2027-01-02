@@ -7,30 +7,36 @@ Writes village_cliffs.glb in the road's own space: VCliff, VRiver (its banks), V
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clay_rock
 from clay_rock import *
 from falls_course import *
+from hew import hew, band, blur, look, gentle
 HERE_ = os.path.dirname(os.path.abspath(__file__))
 # local space: the lake's middle at 0, x = Godot x, y = -Godot z, z the world's height
 A0, A1, TOP, FOOT = 20.0, 158.0, 14.7, -17.5
 def pol(a, r): a = math.radians(a); return math.sin(a) * r, -math.cos(a) * r
 def bearing(x, y): return np.degrees(np.arctan2(x, -y))
 def uv_(x, y): a = bearing(x, y); return np.radians(a - V_ANG) * 67.0, np.hypot(x, y), a   # u: metres along the wall from the falls
+CELL, Z0 = .06, -20.0; U0, U1 = math.radians(A0 - V_ANG) * 67 - 1, math.radians(A1 - V_ANG) * 67 + 1
+def wall():
+    """The wall's face as a map: how far out from the lake it stands (metres), by u along it and height. Lumps, buttresses, four benches for the snow to lie on and the
+    lip the water leaves from; then hewn flat, big cuts first. Also: the scale that makes it a distance, its hollows, its faces' numbers."""
+    U, Z = np.arange(U0, U1, CELL)[None, :], np.arange(Z0, 18, CELL)[:, None]; sh = (Z.size, U.size); rng = np.random.default_rng(5); bd = lambda size, sx=1, sy=1: band(sh, CELL, size, rng, sx, sy); calm = np.exp(-(U / 13) ** 2)
+    t = (Z - FOOT) / (TOP + 1 - FOOT); s = t * 4 + .30 * np.sin(U * .09 + 7) + .2 * np.sin(U * .23) + .30 * bd(9, 1, 4); st = np.floor(s) + ss(s - np.floor(s), .84, 1.0); a = np.degrees(U / 67) + V_ANG
+    R = 66.6 + 24 * (ss(a, A0 + 17, A0) + ss(a, A1 - 17, A1)) + 2.6 * np.exp(-(U / 9.5) ** 2) + (1 - calm) * (2.4 * np.sin(U * .062 + .6) + 1.5 * np.sin(U * .17 + 2)) + (.27 - .15 * calm) * (TOP + 1 - FOOT) * (st / 4 + .25 * t)
+    R = R - 1.5 * bd(9, 1.5, .6) - .75 * bd(4.2, 1.3, .8) - .16 * bd(1.8)
+    w = 6.2 + .22 * (Z - 8) + .5 * bd(3); lip = 62.9 + .85 * np.maximum(10.4 - Z, 0) + 1.6 * np.maximum(np.abs(U) - w, 0) + 60 * ss(Z, 6.5, 3.5); R = smin(R, lip, 1.6)   # the overhang: it stands out past the footbridge below, so the water drops straight off it (leaping there from the wall it was a ribbon across the sky)
+    H = -R; area = sh[0] * sh[1] * CELL ** 2; num = 0
+    for r, per, tilt, deep, k in ((3.3, 4.0, .13, .30, .5), (1.5, 1.3, .12, .07, .35), (.6, .5, .11, .02, .2)): H, n = hew(H, CELL, r, int(area / r ** 2 * per), tilt, deep, int(r * 100), follow=.8, steep=.9); num = num + k * n
+    low = blur(H, .5, CELL) - H; return -H, gentle(H, CELL), ss(low, .05, .40), num
+FACE, TRUE, HOLLOW, NUM = wall()
+def on(A, x, y, z): u, r, a = uv_(x, y); return look(A, CELL, u - U0, z - Z0)
 def rock(x, y, z):
-    u, r, a = uv_(x, y); ends = 24 * (ss(a, A0 + 17, A0) + ss(a, A1 - 17, A1)); bay = 2.6 * np.exp(-(u / 9.5) ** 2)
-    calm = np.exp(-(u / 13) ** 2); v = r - 66.6 - ends - bay - (1 - calm) * (2.4 * np.sin(u * .062 + .6) + 1.5 * np.sin(u * .17 + 2)); top = TOP + 1.2 + (1 - calm) * (2.0 * np.sin(u * .083 + 1) + 1.3 * np.sin(u * .21)) + .7 * noise(u, r, z * 0, .16) - 3.5 * ss(r, 79, 93)
-    d = cliff(u, v, z, top, FOOT, .27 - .15 * calm, 4, .95, 7)   # wide ledges for the snow to lie on, buttresses between them
-    lip = smax(smax(np.abs(u) - 5.8 - .25 * (z - 8) + .30 * np.maximum(66.5 - r, 0), 62.7 - r + .85 * np.maximum(10.4 - z, 0), .8), np.maximum(z - 14.2, 5.0 - z), .8) + carve(u, r, z, (2.6, 2.6, 2.2), .45, .4, 2)   # the overhang the water leaves from: it stands out past the footbridge below, so the water drops straight off it (leaping there from the wall it was a ribbon across the sky)
-    d = smin(d, smax(lip, r - 82, 1), .8)
-    return smax(d, -np.maximum(np.maximum(np.hypot(u / 4.0, (z - 15.0) / 2.95) - 1, r - 92) * 1.6, 60 - r), .5)   # the stream's bed through the top
-def ice(c):   # the blue curtains frozen to the wall beside the falls, and icicles under every ledge near them
-    for i, (u, w, z0, z1, ro) in enumerate(((-7.2, 2.6, 11.5, -13, .9), (7.4, 3.0, 12.0, -14, 1.0), (-11.5, 1.7, 7, -9, .6), (12.4, 1.9, 8, -11, .7), (-27, 1.6, 9, -4, .6), (31, 1.8, 9, -6, .6), (-46, 1.4, 6, -7, .5), (52, 1.5, 6, -6, .5))):
-        a = V_ANG + math.degrees(u / 67); n = 5
-        for k in range(n):
-            q = u + (k / (n - 1) - .5) * w * 1.6; aa = V_ANG + math.degrees(q / 67); zt = z0 - .8 * abs(k - 2) - .6 * math.sin(k * 3 + i); zb = z1 + (z0 - z1) * .45 * h3(i, k, 1, 5)
-            def face(z, aa=aa):   # find the wall at this bearing and height
-                R = np.arange(63, 90, .15); P = np.array([pol(aa, r) for r in R]); D = rock(P[:, 0], P[:, 1], np.full(len(R), z)); i_ = np.argmax(D < 0); return R[i_] if (D < 0).any() else 80
-            pts = [(*pol(aa, face(z) - .15 * ro), z) for z in np.linspace(zt, zb, 6)]
-            c.line(pts, ro * .55, lambda X, Y, Z: mix(mix(paint(len(X), 0xBFE0F0), 0x86BBDC, .8 * ss(noise(X, Y, Z * .3, 1.3), -.1, .7)), 0xEEF7FC, .5 * ss(noise(X + 9, Y, Z * .3, 2), .2, .7)), .12, k=.25, n=3)
+    u, r, a = uv_(x, y); k = look(TRUE, CELL, u - U0, z - Z0); calm = np.exp(-(u / 13) ** 2)
+    top = TOP + 1.2 + (1 - calm) * (2.0 * np.sin(u * .083 + 1) + 1.3 * np.sin(u * .21)) + .7 * noise(u, r, z * 0, .16) - 3.5 * ss(r, 79, 93) + .5 * look(NUM, CELL, u - U0, (r - 62) * .9)
+    d = smax((look(FACE, CELL, u - U0, z - Z0) - r) * k, (z - top) * .8, .4); return smax(d, -np.maximum(np.maximum(np.hypot(u / 4.0, (z - 15.0) / 2.95) - 1, r - 92) * 1.6, 60 - r), .5)   # the stream's bed through the top
+def cut(x, y, z): return on(HOLLOW, x, y, z), on(NUM, x, y, z)
+def spray(x, y, z): u, r, a = uv_(x, y); return np.exp(-(u / (8.5 + 1.5 * np.sin(z * .7))) ** 2) * ss(z, 15, 9)   # the rock by the falls is wet
 def bankrocks():
     out = []; P = VILLAGE_RIVER; rng = np.random.default_rng(4)
     T = np.gradient(P[:, :2], axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
@@ -66,12 +72,12 @@ def water():
 
 if __name__ == '__main__':
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); prev = opt('--preview'); Sc, Sb = 92.0, 50.0
-    c = Big('VCliff', Sc, .0055 if prev else .0036, 60000); f = lambda x, y, z: rock(x, y, z)
+    c = Big('VCliff', Sc, float(opt('--vox', .0040)) if prev else .0014, 150000); f = lambda x, y, z: rock(x, y, z)
     n = 6
     for i in range(n):   # by sectors, so each one's box is small
         a, b = A0 + (A1 - A0) * i / n, A0 + (A1 - A0) * (i + 1) / n; q = [pol(t, r) for t in np.linspace(a, b, 7) for r in (62, 97)]; xs, ys = [p[0] for p in q], [p[1] for p in q]
-        c.P(lambda x, y, z, a=a, b=b: np.maximum(f(x, y, z), np.radians(np.maximum(a - bearing(x, y), bearing(x, y) - b) - .6) * 70), rocky(f, .42, .52, lambda x, y, z: .12 * ss(z, 11, 14), warm=.35, seed=3, size=(3.6, 3.6, 5.5)), (min(xs) - 1, max(xs) + 1, min(ys) - 1, max(ys) + 1, -20, 17.5), .15)
-    ice(c); boulders(c, [(*pol(V_ANG + s * d, r), FOOT + 1.0, q) for s, d, r, q in ((-1, 9, 65, 1.7), (1, 10, 65, 2.0), (-1, 17, 65.5, 1.3), (1, 21, 66, 1.5), (-1, 29, 66, 1.9), (1, 33, 67, 1.6), (-1, 41, 66, 1.4), (-1, 53, 66.5, 1.8), (-1, 62, 67, 1.3), (1, 27, 65, .9), (-1, 23, 64.6, .9))], 31, .55)
+        c.P(lambda x, y, z, a=a, b=b: np.maximum(f(x, y, z), np.radians(np.maximum(a - bearing(x, y), bearing(x, y) - b) - .6) * 70), stone_look(f, cut, .32, .60, lambda x, y, z: .12 * ss(z, 11, 14), spray), (min(xs) - 1, max(xs) + 1, min(ys) - 1, max(ys) + 1, -20, 17.5), .15)
+    boulders(c, [(*pol(V_ANG + s * d, r), FOOT + 1.0, q) for s, d, r, q in ((-1, 9, 65, 1.7), (1, 10, 65, 2.0), (-1, 17, 65.5, 1.3), (1, 21, 66, 1.5), (-1, 29, 66, 1.9), (1, 33, 67, 1.6), (-1, 41, 66, 1.4), (-1, 53, 66.5, 1.8), (-1, 62, 67, 1.3), (1, 27, 65, .9), (-1, 23, 64.6, .9))], 31, .55, .05, 16)
     hi = sculpt(c); low = hi['low'] * Sc; print('cliff', len(hi.data.polygons), '%.0fs' % (time.time() - t0), flush=True)
     def hidden(q, nn): X = q * [Sc, Sc, Sc]; r = np.hypot(X[:, 0], X[:, 1]); return (r > 92) | (nn[:, 2] < -.75) & (X[:, 2] + low < -18)
     cull(hi, hidden)
@@ -83,8 +89,8 @@ if __name__ == '__main__':
         for o, s, l in ((hi, Sc, low), (bk, Sb, bl)): o.scale = (s,) * 3; o.location.z = l
         bpy.ops.import_scene.gltf(filepath=opt('--road')) if opt('--road') else None
         fx, fy = pol(V_ANG, 62); ax, ay = pol(V_ANG + 8, 34); preview([hi, bk, *wat], [], prev, {'lake': ((ax, ay, -11), (fx, fy, -4)), 'wide': ((-30, 0, 6), (55, 10, -3)), 'near': ((*pol(V_ANG + 9, 52), -13.5), (*pol(V_ANG, 65), -7)), 'river': ((*pol(V_ANG - 9, 30), -10), (*pol(V_ANG, 45), -18))}); sys.exit()
-    los = {**bake([hi], [90000], 8192, 'VCliff'), **bake([bk], [26000], 4096, 'VRiver')}; T = Matrix.Translation((BASIN[0], -BASIN[1], 0)); res = []
+    los = {**bake([hi], [150000], 8192, 'VCliff'), **bake([bk], [26000], 4096, 'VRiver')}; T = Matrix.Translation((BASIN[0], -BASIN[1], 0)); res = []
     for nm, s, l in (('VCliff', Sc, low), ('VRiver', Sb, bl)): o = los[nm]; o.data = o.data.copy(); o.data.transform(T @ Matrix.Translation((0, 0, l)) @ Matrix.Scale(s, 4)); o.location = (0, 0, 0); o.name = o.data.name = nm; res.append(o)
     for o in wat: o.data.transform(T); looks(o, 'FallsWater', 0x9FC8DA)
-    crumbs(res[0]); col = res[0].copy(); col.data = res[0].data.copy(); bpy.context.collection.objects.link(col); cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VCliffCol'
+    crumbs(res[0]); col = res[0].copy(); col.data = res[0].data.copy(); bpy.context.collection.objects.link(col); clay_rock.cut(col, 6000); col.data.materials.clear(); col.name = col.data.name = 'VCliffCol'
     only(*res, col, *wat); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'village_cliffs.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP'); print('CLIFFS_OK %.0fs' % (time.time() - t0))

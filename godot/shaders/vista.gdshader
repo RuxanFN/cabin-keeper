@@ -12,6 +12,7 @@ global uniform vec2 ck_fog_drive;
 #include "clay_snow.gdshaderinc"   // the snow on the clay you can walk up to (the village's cliffs, banks and bowl)
 #include "low_sun.gdshaderinc"
 #include "air.gdshaderinc"
+#include "hewn_stone.gdshaderinc"
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
@@ -34,7 +35,7 @@ uniform sampler2D rock_tex : source_color, repeat_enable, filter_linear_mipmap_a
 uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D ntex : hint_normal, filter_linear_mipmap_anisotropic;
-uniform float rocky = 0.0;   // 1: a cliff: the close surface again, six times bigger, seen from farther
+uniform float rocky = 0.0;   // 1: a cliff: hewn stone laid over it (stone_tex), sharp however near you stand
 uniform bool ringed = false;   // its snow is in the ground map, so the ring draws it near you
 uniform bool shaded = false;   // the sun's shadows fall on it: the rocks, bridges, stalls and the shore down in the valley, which glowed white in the shade. The mountains and cliffs are too far off for them
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
@@ -235,14 +236,8 @@ void fragment() {
 			vec3 n = normalize(wn_);
 			vec3 was = n;
 			clay_detail(wp, n, col, length(VERTEX), 1.0 - k_snow);
-			// rock is metres across: broken stone between the blocks and the prints
-			if (rocky > 0.0) {
-				vec3 rn = n;
-				vec3 rc = vec3(1.0);
-				clay_detail(wp * 0.16, rn, rc, length(VERTEX) * 0.22, rocky * (1.0 - smoothstep(0.25, 0.5, col.g)));   // not on the snow
-				n = normalize(n + (rn - n) * 1.6);
-				col *= pow(rc, vec3(1.6));
-			}
+			if (rocky > 0.0) col *= mix(vec3(1.06, 1.20, 1.42), vec3(1.0), k_snow);   // the mountains' cool grey, not brown
+			if (rocky > 0.0) hewn_stone(wp, normalize(wn_), n, col, rocky * (1.0 - smoothstep(0.25, 0.5, k_snow)) * mix(1.0, 0.45, smoothstep(20.0, 90.0, length(VERTEX))));   // not on the snow, and softer far off, where the big shapes should read
 			ALBEDO = col;
 			vec3 t = texture(ntex, UV).xyz * 2.0 - 1.0;
 			t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
@@ -263,7 +258,7 @@ void fragment() {
 			vec3 glow;
 			clay_to_snow(k_snow, wp, true, CAMERA_POSITION_WORLD, c, wn, r, glow);
 			ALBEDO = c;
-			if (rocky > 0.0) ALBEDO *= mix(vec3(1.0), mix(vec3(1.3, 1.1, 0.84), vec3(1.5, 1.14, 0.74), late_sun()), k_snow * smoothstep(0.0, 0.15, ck_alpen.y));   // by day the cliffs' ledges have only the sky's light: bright blue stripes
+			if (rocky > 0.0) ALBEDO *= mix(vec3(1.0), mix(vec3(1.10, 1.04, 0.95), vec3(1.25, 1.08, 0.86), late_sun()), k_snow * smoothstep(0.0, 0.15, ck_alpen.y));   // by day the cliffs' ledges have only the sky's light: bright blue stripes
 			NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 			ROUGHNESS = r;
 			EMISSION += glow;
