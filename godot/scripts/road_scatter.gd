@@ -419,10 +419,10 @@ func mound(st: SurfaceTool, g: Vector3, tg: Vector3, a: float, b: float, top: fl
 		for si in segs:
 			var sj := (si + 1) % segs
 			if ri == 2:
-				for v: Vector3 in [n0[si], n1[0], n0[sj]]:
+				for v: Vector3 in [n0[si], n0[sj], n1[0]]:
 					st.add_vertex(v)
 			else:
-				for v: Vector3 in [n0[si], n1[si], n0[sj], n0[sj], n1[si], n1[sj]]:
+				for v: Vector3 in [n0[si], n0[sj], n1[si], n0[sj], n1[sj], n1[si]]:   # clockwise from above, or the drift is lit from underneath
 					st.add_vertex(v)
 
 

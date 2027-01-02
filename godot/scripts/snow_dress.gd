@@ -133,7 +133,7 @@ static func well_geo() -> ArrayMesh:
 			else:
 				h = 1.0 - smoothstep(0.5, 1.0, r) - 0.04 * smoothstep(0.85, 1.0, r)
 			pts.append(Vector3(cos(a) * rr, h, sin(a) * rr))
-			cols.append(Color(0.78, 0.84, 0.95).lerp(Color.WHITE, smoothstep(0.2, 0.75, r)))
+			cols.append(Color(0.94, 0.96, 0.99).lerp(Color.WHITE, smoothstep(0.2, 0.75, r)))
 	return _disc(pts, RN, SN, cols)
 
 
@@ -160,7 +160,7 @@ static func bank_geo(length: float, w_in: float, w_out: float, height: float, se
 	for j in nv:
 		for i in NU:
 			var a := j * (NU + 1) + i
-			for q in [a, a + NU + 1, a + NU + 2, a, a + NU + 2, a + 1]:
+			for q in [a, a + NU + 2, a + NU + 1, a, a + 1, a + NU + 2]:
 				st.set_uv(Vector2(grid[q].x, grid[q].z))
 				st.add_vertex(grid[q])
 	st.generate_normals()

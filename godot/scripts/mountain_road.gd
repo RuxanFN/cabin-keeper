@@ -79,6 +79,7 @@ func prepare_zone() -> void:
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
 	village = FishingVillage.new()   # the lakeside houses, the harbour, its boats and the bait shop (fishing_village.gd); first: it adds the spots of its people (road_life.gd)
 	village.build(props_at, models)
+	Fair.cast(village)   # or its houses, piers and boats stand on the snow with no shadow
 	_draw_distances(village)
 	add_child(village)
 	mine = CrystalMine.new()   # Glimmer Hollow and the yeti's den (crystal_mine.gd)
@@ -176,6 +177,8 @@ func prepare_zone() -> void:
 			(far if looks else solid).add_child(p)
 			if down:
 				_vista(p, 0.3, 2.5)   # hazier than the lake, but the windows glow through
+				if not p.has_meta("tuft") and not kind.begins_with("vlitter"):
+					Fair.cast(p)
 				if kind.begins_with("vmaple"):   # its trunk
 					var tb := StaticBody3D.new()
 					var tc := CollisionShape3D.new()
@@ -698,6 +701,7 @@ func _falls(far: Node3D) -> void:
 					Shallows.add(mi)
 			else:
 				_vista(mi, 0.1 if big else 0.2)
+				(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("shaded", false)
 				if big:   # one more peak of the ranges: the same rock, snow, light and air
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("massif", 1.0)
 					(mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("massif_h", 185.0)
@@ -760,6 +764,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 				var m := ShaderMaterial.new()
 				m.shader = VISTA_SHADER
 				m.set_shader_parameter("albedo", src.albedo_color)
+				m.set_shader_parameter("shaded", not src.resource_name in ["MapleLeaves", "TreeSnow"])   # a crown's own cards would shade it black
 				if src.emission_enabled:
 					m.set_shader_parameter("emission", src.emission)
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
