@@ -113,5 +113,79 @@ func _walk(inn: Node3D) -> String:
 	return ""
 
 
-func _soak(_inn: Node3D) -> String:
+func _soak(inn: Node3D) -> String:
+	var n: Dictionary = GameState.n
+	var p := _player
+	p.global_position = inn.to_global(Vector3(4.0, 0.1, -5.3))
+	n["tubHeat"] = 20.0
+	if _tub.step_prompt() != "Still warming up":
+		return "a tub on its way to hot says '%s'" % _tub.step_prompt()
+	_tub.get_in(p)
+	if _tub.soaking or p.seated:
+		return "you can get into cold water"
+	n["tubHeat"] = HotTub.HEAT
+	if _tub.step_prompt() != "E: get in":
+		return "a hot tub says '%s'" % _tub.step_prompt()
+	var cat := Node3D.new()   # Biscuit in your arms, as Hands.cat_in_arms looks for her
+	var gd := GDScript.new()
+	gd.source_code = "extends Node3D\nvar carried := true\nvar perched := false\n"
+	gd.reload()
+	cat.set_script(gd)
+	cat.add_to_group("cat")
+	add_child(cat)
+	var held := _tub.step_prompt()
+	_tub.get_in(p)
+	cat.free()
+	if held != "" or _tub.soaking:
+		return "you can take Biscuit into the water"
+	# nine seconds earn nothing; what you held comes back; a blizzard does not chill you in there
+	n["sel"] = "wood"
+	n["handsFree"] = false
+	n["body"] = 40.0
+	n["event"] = "blizzard"
+	while p.blending():
+		await get_tree().physics_frame
+	await get_tree().process_frame   # where a key press lands on a fast screen: this picture's physics is over
+	var eye: Vector3 = p.cam.global_position
+	_tub.get_in(p)
+	var jump := [INF]
+	(func(): jump[0] = p.cam.global_position.distance_to(eye)).call_deferred()   # what the next picture would show
+	await get_tree().process_frame
+	if jump[0] > 0.02:
+		return "the view jumped %.2f m before it eased over" % jump[0]
+	if not _tub.soaking or not p.seated or n.sel != null:
+		return "getting in: soaking %s, seated %s, holding %s" % [_tub.soaking, p.seated, n.sel]
+	if _tub.step_prompt() != "E: get out":
+		return "in the water the prompt is '%s'" % _tub.step_prompt()
+	_tub._process(9.0)
+	if float(n.body) < 85.0:
+		return "nine seconds of hot water left you at %.0f" % n.body
+	_tub.get_out()
+	if _tub.soaking or p.seated or n.sel != "wood" or n.handsFree or _glow() != 0.0:
+		return "out early: soaking %s, seated %s, holding %s, buff %.0f" % [_tub.soaking, p.seated, n.sel, _glow()]
+	# an older buff goes on as it was
+	n["tubGlow"] = 30.0
+	_tub.get_in(p)
+	_tub._process(5.0)
+	_tub.get_out()
+	if _glow() != 30.0:
+		return "a short dip left %.0f s of 30" % _glow()
+	# ten earn it, and it fills up, never adds up
+	for i in 2:
+		_tub.get_in(p)
+		_tub._process(10.1)
+		_tub.get_out()
+		if _glow() != 90.0:
+			return "soak %d gave %.0f s" % [i + 1, _glow()]
+	# the night ends with you in the water (night_flow.gd stands you up)
+	n["tubGlow"] = 0.0
+	_tub.get_in(p)
+	_tub._process(12.0)
+	n["over"] = true
+	p.stand(inn.to_global(Vector3(0, 0.1, 1.6)))
+	_tub._process(0.1)
+	var hud := get_tree().get_first_node_in_group("hud")
+	if _tub.soaking or _glow() != 0.0 or (hud and hud.ui_off):
+		return "the night ended: soaking %s, buff %.0f, HUD hidden %s" % [_tub.soaking, _glow(), hud.ui_off if hud else "-"]
+	n["over"] = false
 	return ""

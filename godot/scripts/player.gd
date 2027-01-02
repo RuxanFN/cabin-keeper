@@ -123,6 +123,15 @@ func blending() -> bool:
 
 func _blend_start() -> void:
 	_blend = {"from": cam.global_transform, "t": 0.0}
+	_hold_view.call_deferred()
+
+
+## The view stays where it was until the first step of the easing: for one picture it stood in the new seat already. Deferred: whoever sat you down
+## sets the pitch you end up with first.
+func _hold_view() -> void:
+	if not _blend.is_empty():
+		_camera(0.0, false)
+		reset_physics_interpolation()
 
 
 func _physics_process(dt: float) -> void:

@@ -30,11 +30,12 @@ void fragment() {
 	float px = length(fwidth(p));
 	vec3 a = wq_noise(p * 3.2 + vec2(t * 0.16, -t * 0.11));
 	vec3 b = wq_noise(p * 7.5 + vec2(-t * 0.28, t * 0.21));
-	vec2 slope = (a.yz * 0.055 + b.yz * 0.035) * (1.0 - smoothstep(0.02, 0.10, px)) + rings(p, t) * 0.16 * heat;
+	vec2 slope = (a.yz * 0.10 + b.yz * 0.065) * (1.0 - smoothstep(0.02, 0.10, px)) + rings(p, t) * 0.30 * heat;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);
 	float rim = smoothstep(radius * 0.72, radius, length(p));
 	vec3 milk = mix(vec3(0.20, 0.42, 0.47), vec3(0.24, 0.52, 0.52), heat);
 	ALBEDO = mix(milk, milk * vec3(0.62, 0.55, 0.48), rim * 0.7) * (1.0 + 0.35 * a.x);   // the cedar's shade round the edge
-	ROUGHNESS = 0.09;
-	SPECULAR = 0.55;
+	EMISSION = vec3(0.030, 0.085, 0.085) * heat * (1.0 - 0.55 * rim) * (1.0 + 0.9 * a.x);   // it holds the lantern's light as milk does
+	ROUGHNESS = 0.24;
+	SPECULAR = 0.3;
 }

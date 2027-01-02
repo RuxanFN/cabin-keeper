@@ -477,6 +477,12 @@ func _ready() -> void:
 		var fs: Node = load("res://tools/fell_shots.gd").new()
 		fs.dir = args[args.find("--fell-shots") + 1]
 		add_child(fs)
+	if "--tub-shots" in args:   # one go at the hot tub (tools/hot_tub_shots.gd)
+		if "--hour" in args:
+			NightClock.hold = float(args[args.find("--hour") + 1])
+		var tubs: Node = load("res://tools/hot_tub_shots.gd").new()
+		tubs.dir = args[args.find("--tub-shots") + 1]
+		add_child(tubs)
 	if "--outbuilding-shots" in args:   # close-ups of the outbuildings (port PR 17)
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
