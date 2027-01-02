@@ -1317,8 +1317,6 @@ func shot_list() -> Array:
 		shots.append(["p_from_road.png", path[160] + up * 1.8, top + up * 10.0, 6.2])   # the mountain from the main road
 		return shots
 	if "--cuts" in OS.get_cmdline_user_args():   # the rock cuts beside the road (build_rock_cuts.py), from the driver's seat and close up
-		if "--event" in OS.get_cmdline_user_args():
-			GameState.n["event"] = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 		var cuts := []
 		for s_: int in [72, 179, 328, 470]:   # metres along the road, build_road.py CUTS
 			var k := s_ / 2   # the path has a point every 2 m

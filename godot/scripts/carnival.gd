@@ -41,6 +41,7 @@ func build(ground: Callable) -> void:
 	for k in PLACES:
 		var r := FairRide.new(k, rl)
 		r.position = at(PLACES[k][0], PLACES[k][1])
+		Fair.cast(r)
 		add_child(r)
 		rides[k] = r
 		_ride_front(k, lib)
@@ -59,6 +60,7 @@ func _put(lib: Node, part: String, x: float, z: float, yaw := 0.0) -> Node3D:
 	var n := Fair.piece(lib, part)
 	n.position = at(x, z)
 	n.rotation.y = yaw
+	Fair.cast(n)
 	add_child(n)
 	return n
 
