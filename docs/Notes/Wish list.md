@@ -69,7 +69,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Wiping sometimes misses: it clears everything under the cloth, its whole size
 - [ ] Windows are wiped through people and Biscuit: who or what stands in front comes first
 - [ ] Doors left open close by themselves after a while, the cabin's too
-- [ ] Lanterns give weak, odd light: a better light
 - [ ] You can put the lantern down
 - [ ] It is obvious when you have mail (a line in the ledger, or the like)
 - [ ] Turning the sign to Open: the time lapse really runs into night (today night only falls once you are back)
