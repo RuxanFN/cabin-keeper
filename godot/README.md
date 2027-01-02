@@ -78,7 +78,7 @@ to land back in the keeper) and "Set the time" (`NightClock.set_hour`, see the n
 - `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.
 - Credits (2.0, Kevin 2026-12-24): all in Silkscreen, a live photo of two men (Kevin and Christian: the grandson in two outfits) and Biscuit (`KeeperPhoto.family`, made the first time the
   page opens) beside who made what (`CREDITS` in title.gd: picture, what, who).
-- Song sign (2.0, `ui/song_sign.gd`, `SongSign`): the menu plays the whole soundtrack in order, round and round (the `ost/` songs of `Sfx.RECORDS`, `_next_song` in title.gd); as each song starts, a small record turning at 33 rpm and the song's name
+- Song sign (2.0, `ui/song_sign.gd`, `SongSign`): the menu plays the whole soundtrack, shuffled each launch and never opening with the song of the launch before (`Sfx.menu_songs`, the `menu_song` setting); back from a game, or during a long load, it goes on to the next song (`Sfx.next_menu_song`); as each song starts, a small record turning at 33 rpm and the song's name
   slide in at the top right, over the scene with no board, and out again after 6 s. Hidden while a menu page is open, never with music at 0,
   and not until the splash's camera has landed. The pause menu shows one too (`stay`), on its first page only, not over Settings or the Guide: it names the night's
   music or the record (`Sfx.now_playing`) and follows a change of song; the car radio and the jukebox fall silent when paused, so they have none. Art: `song_record` in `tools/bake_ui_art.py`.
