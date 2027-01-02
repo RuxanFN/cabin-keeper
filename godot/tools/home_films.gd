@@ -1,6 +1,6 @@
 extends "res://tools/keeper_films.gd"
 ## Dev helper: small things about the cabin, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --home-film-shots <existing dir>
-## --of wipe,lapse,ajar,lamp,mail`. Every picture is <film>NNN.jpg, thirty a second unless a film says otherwise.
+## --of wipe,lapse,ajar,lamp,mail,shops`. Every picture is <film>NNN.jpg, thirty a second unless a film says otherwise.
 
 
 ## Every window wiped from edge to edge and let go of; the front one from the porch too.
@@ -106,3 +106,31 @@ func _mail_film() -> void:
 	await wait(6.0)
 	_rec = "ledger"
 	await wait(1.0)
+
+
+## The mechanic's door and a shop's left open, and you over the road: both shut by themselves.
+func _shops_film() -> void:
+	await _night(2)
+	NightClock.hold = 14.0   # the shops are open
+	player.set_physics_process(false)
+	while get_tree().root.find_children("*", "Garage", true, false).is_empty():
+		await wait(1.0)
+	await wait(20.0)
+	var garage := get_tree().root.find_children("*", "Garage", true, false)[0] as Garage
+	var swings := get_tree().root.find_children("*", "DoorSwing", true, false).filter(func(s): return not s.manual and s.is_inside_tree() and s.hinge != null)
+	swings.sort_custom(func(a, b): return a.hinge.global_position.distance_to(garage.global_position) < b.hinge.global_position.distance_to(garage.global_position))
+	var shop: DoorSwing = swings[0]
+	var door := garage.to_global(garage._door)
+	var out := (door - garage._spot.global_position) * Vector3(1, 0, 1)
+	var from := door + out.normalized() * 9.0
+	player.global_position = Vector3(from.x, door.y + 0.3, from.z)
+	player.rotation.y = atan2(out.x, out.z)
+	player.cam.rotation.x = 0.0
+	await wait(6.0)
+	garage.keeper_open = true
+	shop.keeper_open = true
+	_every = 0.95
+	_rec = "shops"
+	for i in 28:
+		await wait(1.0)
+		print("SHOPS %d s: garage %.2f m up, shop door %.2f rad (%s, you %.1f m off)" % [i, garage.lift, shop.hinge.rotation.y, shop.get_path(), player.global_position.distance_to(shop.hinge.global_position)])
