@@ -447,6 +447,8 @@ func hand_over(key: String, was: Transform3D, left := false) -> void:
 	for arm in _held_arms():
 		HandEase.into(self, arm, was if (arm.name == &"armL") == left else arm.global_transform.translated(HandEase.LOW))
 	var thing := held.get_child(0) as Node3D if held else null
+	if thing and thing.has_node(^"Swing"):   # the lantern's hook, which its pendulum turns every frame: what was brought hangs on it
+		thing = thing.get_child(0)
 	if brought != null and thing and not thing.name.begins_with("arm") and not carried.get(key, {}).has("pose"):
 		HandEase.into(self, thing, brought)
 	brought = null

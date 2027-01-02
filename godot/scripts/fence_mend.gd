@@ -123,11 +123,6 @@ func begin() -> void:
 	_blow = {}
 	log_ = {"perfect": 0, "good": 0, "weak": 0}
 	var fl := _flow()
-	if fl:
-		fl._fade_to = 1.0
-	await get_tree().create_timer(0.6).timeout
-	if not is_inside_tree():
-		return
 	at = 0
 	for n in _nails:
 		n[2] = 0.0
@@ -173,7 +168,6 @@ func begin() -> void:
 	get_tree().call_group("hud", "set_visible", false)
 	if fl:
 		fl._hands_visible(false)
-		fl._fade_to = 0.0
 	if HowTo.wanted("fence"):
 		_tell()
 	_set_nails()
@@ -278,9 +272,7 @@ func _process(dt: float) -> void:
 	_fill.position = _cam.position + Vector3(-0.3, 0.3, 0)
 	_pose(k)
 	_shine.set_shader_parameter("shine", smoothstep(PERFECT - 0.08, PERFECT + 0.03, k) if _blow.is_empty() and _end < 0.0 else 0.0)
-	if _end > 2.9 and _flow():
-		_flow()._fade_to = 1.0
-	if _end > 3.5:
+	if _end > 3.0:   # a plain cut back to your own eyes, as it began
 		_give_back()
 
 
@@ -326,7 +318,6 @@ func _give_back() -> void:
 		return
 	var fl := _flow()
 	if fl:
-		fl._fade_to = 0.0
 		fl._hands_visible(true)
 	get_tree().call_group("hud", "set_visible", true)
 	var pl := get_tree().get_first_node_in_group("player")

@@ -1,7 +1,7 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
 ## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck,
-## bed,car,toss,bench,about,patwalk,morning,away,both,cat,fence,case] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## bed,car,toss,bench,about,patwalk,morning,away,both,cat,fence,case,lamp] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -1241,3 +1241,62 @@ func _case_film() -> void:
 		await get_tree().process_frame
 	await wait(2.5)
 	print("CASE after '%s', cat %s at %s" % [Cellar.inst._book_label(), lc.cat().can_process(), lc.cat().position])
+
+
+func _press(action: String) -> void:
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.05)
+
+
+func _tap_key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.05)
+
+
+## Ada's lantern off the floor as you play it: E, up it comes, a walk, put away and taken out again. Night 7, or `NIGHT=4`: `lamp`.
+func _lamp_film() -> void:
+	GameState.g.learned.erase("kitten")
+	var k := int(OS.get_environment("NIGHT")) if OS.get_environment("NIGHT") != "" else 7
+	await _night(k)
+	if k == 4:
+		GameState.n.dark = StoryNights.Dark.LOST
+	else:
+		GameState.n["lost"] = LostCat.Lost.OUT
+		LostCat.inst._curl_up()
+	await wait(1.0)
+	await stand(Vector3(1.55, 0.05, 1.75), StoryNights.LAMP_AT + Vector3(0, 0.15, 0), 1.0)
+	print("LAMP prompt '%s'" % [player._target.label.call() if player._target else ""])
+	_every = 0.033
+	_rec = "take"
+	await _press("interact")
+	while not GameState.n.get("lantern", false):
+		await get_tree().process_frame
+	await wait(1.2)
+	_rec = "walk"
+	var tw := create_tween()
+	tw.tween_property(player.cam, "rotation:x", -0.15, 0.8)
+	tw.parallel().tween_property(player, "rotation:y", player.rotation.y + 1.9, 1.0)
+	await wait(1.0)
+	Input.action_press("forward")
+	await wait(1.2)
+	Input.action_release("forward")
+	_rec = "switch"
+	await _tap_key(KEY_Q)
+	await wait(1.0)
+	await _tap_key(KEY_Q)
+	await wait(0.6)
+	if GameState.n.get("sel") != "lantern" or GameState.n.get("handsFree", false):
+		await _tap_key(KEY_Q)
+	await wait(1.0)
+	_rec = "down"
+	create_tween().tween_property(player.cam, "rotation:x", -0.8, 0.6)
+	await wait(1.2)
+	print("LAMP sel %s, held %s" % [GameState.n.get("sel"), player.hands.held_key])

@@ -358,8 +358,9 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 	if lc._lamp.get_child(1).label.call() != "E: light":
 		return "Ada's lantern is not offered"
 	lc.take_lamp()
-	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
-		return "the lantern was not taken"
+	var took := await _in_fist(player, "night 7")
+	if took != "":
+		return took
 	# the shed
 	lc.tuck()
 	if LostCat.stage() != LostCat.Lost.OUT:
@@ -518,8 +519,9 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	if not await _until(func(): return StoryNights.stage() == StoryNights.Dark.LOST, 40.0) or GameState.ui_open or not player.cam.current:
 		return "Biscuit's scene did not hand the keeper back (stage %d, ui %s)" % [StoryNights.stage(), GameState.ui_open]
 	sn.take_lamp()
-	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
-		return "the lantern was not taken"
+	var took := await _in_fist(player, "night 4")
+	if took != "":
+		return took
 	if StoryNights.WREN_AT.distance_to(StoryNights.TRAIL[0]) < 20.0 or absf(StoryNights.WREN_AT.x - DriveLane.cx(StoryNights.WREN_AT.z)) > DriveLane.DW / 2.0:
 		return "Wren is not far down the road (%s)" % StoryNights.WREN_AT
 	await _until(func(): return false, 2.0)
@@ -557,6 +559,59 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	if not nf.can_sleep():
 		return "all fed, and the bed says '%s'" % nf._bed_label()
 	return ""
+
+
+## m from your fist to the lantern's bail, as both are drawn, or -1 while no hand is on it.
+func _bail_gap(h: Hands) -> float:
+	var l: Node3D = null
+	var arm: Node3D = null
+	for m in get_tree().get_nodes_in_group("hand_move"):
+		if m is HandMove and m._s == 1 and m.model.find_child("LanternBail*", true, false):
+			l = m.model
+			arm = m.arm
+	if l == null and h.held_key == "lantern" and h.held:
+		l = h.held.get_node("LanternRing").get_child(0)
+		arm = h._held_arms()[0]
+	return -1.0 if l == null else (arm.global_transform * (arm.get_meta("cup") as Vector3)).distance_to(l.global_transform * Vector3(0, Hands.BAIL, 0))
+
+
+## Ada's lantern in your fist from the moment it closes on it: up from the floor, a turn and a look down, put away and taken out again. "" or how far the two came apart.
+func _in_fist(player: Node3D, night: String) -> String:
+	var h: Hands = player.hands
+	var worst := [0.0, "", 0]
+	var look := func(part: String):
+		var d := _bail_gap(h)
+		if d >= 0.0:
+			worst[2] += 1
+			if d > worst[0]:
+				worst[0] = d
+				worst[1] = part
+	if not await _until(func():
+			look.call("on the way up")
+			return GameState.n.get("lantern", false), 20.0):
+		return "the lantern was not taken"
+	var pitch: float = player.cam.rotation.x
+	var yaw := player.rotation.y
+	for part in [["just up", 1.5], ["looking down", 2.0], ["turning", 2.0], ["away", 1.5], ["out again", 2.0]]:
+		if part[0] == "looking down":
+			player.cam.rotation.x = -1.0
+		elif part[0] == "away":
+			h.toggle_hands()
+		elif part[0] == "out again":
+			h.toggle_hands()
+		await _until(func():
+			if part[0] == "turning":
+				player.rotation.y += get_process_delta_time() * 1.5
+			look.call(part[0])
+			return false, part[1])
+		if part[0] == "away" and (h.held_key == "lantern" or not h._held_arms().is_empty()):
+			return "%s: the lantern is put away and an arm is still out" % night
+	player.cam.rotation.x = pitch
+	player.rotation.y = yaw
+	print("%s: fist to bail %.3f m at most (%s), %d frames" % [night, worst[0], worst[1], worst[2]])
+	if h.held_key != "lantern" or player.crouching or worst[2] < 40:
+		return "%s: after the lantern you hold '%s', crouching %s, %d frames seen" % [night, h.held_key, player.crouching, worst[2]]
+	return "" if worst[0] < 0.04 else "%s: the fist is %.2f m from the lantern's bail, %s" % [night, worst[0], worst[1]]
 
 
 ## Wren's lantern hangs from the right fist, before the body and off the ground. "" or what is wrong.

@@ -11,6 +11,7 @@ enum Dark { NO, OUT, WINDOW, LOST, HOME, DONE }
 
 const SILL := Vector3(-2.27, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
 const LAMP_AT := Vector3(1.48, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
+const NEAR_LAMP := 1.0      ## m you take it from
 const WREN_AT := Vector3(-2.75, 0.0, 32.0)       ## far down the snowy road, at its edge (the cars have the middle), on the line Biscuit's scene looks along
 const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(2.3, 0, 17.0), Vector3(1.6, 0, 22.0), Vector3(0.3, 0, 26.0), Vector3(-1.3, 0, 29.4), WREN_AT]
 const DOOR := [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), Vector3(2.0, 0, 4.35)]
@@ -447,6 +448,7 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 	l.position = LAMP_AT
 	under.add_child(l)
 	l.add_child(Hands.clone_item("Item_lantern"))
+	l.rotation.y = PI + 0.4   # its bail, as you come to it, lies as you will carry it: neither it nor your hand turns on the way up
 	var u := Usable.new()
 	u.position = Vector3(0, 0.2, 0)
 	u.radius = 1.9
@@ -462,12 +464,25 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 func light_lamp(l: Node3D, wanted: Callable, then: String) -> void:
 	if not wanted.call() or _busy or not l.visible:
 		return
+	var knelt := CatHold.kneel(mgr.player())   # down to it: from up there it is out of reach, and small behind your fist
+	_up_to(l.global_position)
 	_strike(LAMP_AT + Vector3(0, 0.16, 0.0), func():
 		if is_instance_valid(l):
-			Hands.glow_lantern(l.get_child(0)), func(): _take_up(l, wanted, then))
+			Hands.glow_lantern(l.get_child(0)), func(): _take_up(l, wanted, then, knelt))
 
 
-func _take_up(l: Node3D, wanted: Callable, then: String) -> void:
+## A step up to it, if you stood farther off.
+func _up_to(at: Vector3) -> void:
+	var pl := mgr.player()
+	var to := (pl.global_position - at) * Vector3(1, 0, 1)
+	if to.length() > NEAR_LAMP:
+		to = at + to.normalized() * NEAR_LAMP
+		pl.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(pl, "global_position", Vector3(to.x, pl.global_position.y, to.z), 0.6).set_trans(Tween.TRANS_SINE)
+
+
+func _take_up(l: Node3D, wanted: Callable, then: String, knelt := false) -> void:
+	if knelt and (not is_instance_valid(l) or not wanted.call()):
+		mgr.player().crouching = false
 	if not is_instance_valid(l) or not wanted.call():
 		return
 	_busy = true
@@ -475,7 +490,7 @@ func _take_up(l: Node3D, wanted: Callable, then: String) -> void:
 	var lit_one := Hands.clone_item("Item_lantern")
 	Hands.glow_lantern(lit_one, 1.2)
 	HandMove.go(h, lit_one, HandMove.world(func(): return l.global_transform), func(): return h.hand_at() * Hands.LANTERN_HELD,
-		{"at": Vector3(0, Hands.BAIL, 0), "r": 0.0095, "keep": true, "clear": true, "out_t": 0.4, "move_t": 0.7, "arc": 0.03,
+		{"at": Vector3(0, Hands.BAIL, 0), "r": 0.0095, "keep": true, "clear": true, "shoulder": Vector3(0.5, 0.1, -0.1), "size": Hands.LANTERN_HELD.basis.y.y, "out_t": 0.4, "move_t": 0.7, "arc": 0.03,
 		"taken": func():
 			l.visible = false
 			Hands.unlight(l)
@@ -485,6 +500,8 @@ func _take_up(l: Node3D, wanted: Callable, then: String) -> void:
 			GameState.n["lantern"] = true
 			h._last_inv = h.inv_items()
 			h.hand_over("lantern", was)
+			if knelt:
+				mgr.player().crouching = false
 			mgr.toast(then)})
 
 
