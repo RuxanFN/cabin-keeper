@@ -21,6 +21,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] A soup progress bar along the bottom while you stir
 - [ ] Stirring has a clear end: it stops when it is done (today you can stir forever)
 - [ ] Seasoning is a 3D minigame, comes every time once you own the spice rack, and never before that
+- [ ] The perfect sounds are back (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back). Cutting: `cut_perfect` on a perfect cut, with the chime the pixel board had (`perfect_hit`, every third in a row `perfect_run`). It was taken out on 2026-12-28 for Kevin ("the knife is enough"); Christian wants it back. Stirring and seasoning keep theirs
 - [ ] The broth is just there in the pot: make getting it in something you do, in 3D
 - [ ] Instructions in minigames (the mouse circle on the stir, and every other): only the first time. They come back for the next go after about three mistakes. One shared helper, used by every minigame
 
@@ -33,6 +34,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Cocoa: the mug floats, flips round and jerks. Clean it up
 - [ ] The marshmallow minigame comes every time, even when the mug is not full, and the arm no longer hides the marshmallows you drop
 - [ ] A sound for a perfect fill
+- [ ] Perfect sounds stay (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): cocoa pour, rolling and cutting cookies, icing, and any other kitchen minigame made 3D. Each keeps its own sound plus the `perfect_hit` / `perfect_run` chime that `CozyPad.burst` gave it
 - [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
@@ -66,6 +68,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The holder inside the cabin starts empty and can be filled: the same model as in your hand, and a birch log shows as birch
 - [ ] Throwing logs on the fire is a bit faster, not too fast
 - [ ] Splitting logs with the axe is a 3D minigame
+- [ ] The axe keeps its perfect sound in 3D (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): `axe_perfect`, plus the `perfect_hit` / `perfect_run` chime the pixel pad gave it
 - [ ] Felled trees always land inside the fence line
 - [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
 
