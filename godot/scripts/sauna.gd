@@ -170,7 +170,7 @@ func use() -> void:
 		if int(n.get("wood", 0)) <= 0:
 			get_tree().call_group("hud", "note", "You need firewood for the sauna.")
 			return
-		n["wood"] = int(n.wood) - 1
+		Chopping.use_one()
 		n["sauna"] = true
 		Sfx.play("fire_light", node.global_position, 0.8)
 		var learned: Dictionary = GameState.g.get("learned", {})

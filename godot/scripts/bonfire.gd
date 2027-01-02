@@ -91,7 +91,7 @@ func _label() -> String:
 func light_it() -> bool:
 	if GameState.n.get("pit", false) or int(GameState.n.get("wood", 0)) <= 0:
 		return false
-	GameState.n["wood"] = int(GameState.n.wood) - 1
+	Chopping.use_one()
 	GameState.n["pit"] = true
 	pops.restart()
 	Sfx.play("fire_light", global_position)

@@ -330,6 +330,7 @@ func seated() -> void:
 	_set_lights(CarParts.want_lights())
 	trip.on_get_in()
 	thermos.on_get_in()
+	DriveMap.errand(self)
 
 
 func get_out() -> void:
@@ -711,6 +712,7 @@ func _physics_process(dt: float) -> void:
 	if driving and _engine_on > 0.0:
 		GameState.g["carFuel"] = maxf(FUEL_LOW, fuel() - absf(v) * dt * FUEL_PER_M)
 	if driving:
+		sleeping = false   # parked far off she was put to sleep (above), and a wheel's engine does not wake her: she stood stuck until "unstuck" moved her
 		var started := _engine_on > 0.0 and not held   # nothing moves until the ignition has caught (Christian)
 		var thr_in := Input.get_action_strength("forward") if started else 0.0
 		var back_in := Input.get_action_strength("back") if started else 0.0

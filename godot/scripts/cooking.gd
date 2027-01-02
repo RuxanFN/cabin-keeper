@@ -177,7 +177,7 @@ func _note(text: String) -> void:
 # ---------------------------------------------------------------- carrying (1.0 carrying, handsFull, takeBowl)
 
 func carry_slots() -> int:
-	return 1 + (1 if GameState.has_up("backpack") else 0) + (1 if GameState.has_up("backpack2") else 0)
+	return 5 + (2 if GameState.has_up("backpack") else 0) + (2 if GameState.has_up("backpack2") else 0)
 
 
 func carrying() -> int:
@@ -199,7 +199,7 @@ func hands_full() -> bool:
 
 
 func full_why() -> String:
-	return "A rucksack from the store holds more" if carry_slots() == 1 else ("A bigger pack from the store holds more" if carry_slots() == 2 else "")
+	return "A rucksack from the store holds more" if not GameState.has_up("backpack") else ("A bigger pack from the store holds more" if not GameState.has_up("backpack2") else "")
 
 
 func take_bowl(b: Dictionary) -> void:
@@ -277,7 +277,7 @@ func _put(goods: String, model: String, at: Vector3, s: float, ry: float, shelf:
 		u.radius = 1.7
 		u.pick_radius = 0.055
 		var first: bool = _goods[goods].size() == 1   # an empty place says so once
-		u.label = func(): return _fmt(ing_prompt(goods)) if o.visible or first and GameState.g.get("shelves") == null else ""
+		u.label = func(): return _fmt(ing_prompt(goods)) if o.visible or first and (GameState.g.get("shelves") == null or goods in _basket()) else ""
 		u.used.connect(func(_p): _use_ing(goods))
 		shelf.add_child(u)
 		ing_use.get_or_add(goods, []).append(u)
@@ -349,7 +349,8 @@ func show_shelves() -> void:
 ## Where a kind of groceries goes (ShopBasket.unpack), in the world.
 func shelf_spot(kind: String) -> Transform3D:
 	var k: String = Pantry.BOUGHT.get(kind, [kind])[0]
-	var o: Node3D = _goods[k][0]
+	var all: Array = _goods[k]
+	var o: Node3D = all[mini(Pantry.of(k), all.size() - 1)]   # the next free place
 	return (get_node("PantryStock") as Node3D).global_transform * o.transform
 
 
@@ -368,9 +369,9 @@ func ing_prompt(k: String) -> Array:
 	if b.is_empty() and hands_full():
 		return ["Your hands are full", full_why(), true]
 	if k in b:
-		return ["Already in your basket", Recipes.ings_word(b), true]
+		return ["On your board", "Cut up already", true] if _n().get("cutUp") else ["Put back " + I.word, "", false]
 	if k != "fish" and Pantry.of(k) <= 0:
-		return ["No %s left" % I.word, "Order a supply crate from the store (B)", true]
+		return ["No %s left" % I.word, "Walt's grocery in town has it", true]
 	if _n().get("cutUp") and not b.is_empty():
 		return ["Your board is full", "Take it to the pot", true]
 	if b.size() >= 3:
@@ -402,13 +403,16 @@ func _use_ing(k: String) -> void:
 		return
 	var n := _n()
 	var b := _basket()
+	if k in b:
+		_put_back(k)
+		return
 	if Pantry.take(k) and Pantry.of(k) == Pantry.LOW:
-		_note("Only %d %s left. Order a crate (B)." % [Pantry.LOW, I_WORD.get(k, k)])
+		_note("Only %d %s left. Walt sells more in town." % [Pantry.LOW, I_WORD.get(k, k)])
 	var was = n.get("veg")
 	if k == "fish":   # the cheapest fish leaves the pail (1.0 fishTake)
 		var pond := get_parent().get_node_or_null("Pond") as Pond
 		if pond:
-			pond.take_fish()
+			n["fishIn"] = pond.take_fish()
 		n["fishUsed"] = int(n.get("fishUsed", 0)) + 1
 	b.append(k)
 	n["veg"] = Recipes.basket_dish(b)
@@ -416,6 +420,22 @@ func _use_ing(k: String) -> void:
 		var P: Dictionary = Recipes.RECIPE_PARTS[n.veg]
 		_note("That makes %s.%s" % [Recipes.RECIPES[n.veg].name.to_lower(),
 			(" Add %s, or go chop." % Recipes.ING[P.extra].a) if b.size() < 3 else " Now chop it."])
+
+
+## Out of your basket again, whole, and onto its shelf (or into the pail).
+func _put_back(k: String) -> void:
+	var n := _n()
+	_basket().erase(k)
+	n["veg"] = Recipes.basket_dish(_basket())
+	if k == "fish":
+		(GameState.g.fishBag as Array).append(n.fishIn)
+		n["fishUsed"] = int(n.get("fishUsed", 1)) - 1
+		var pond := get_parent().get_node_or_null("Pond") as Pond
+		if pond:
+			pond.sync_pail()
+	else:
+		GameState.g.pantry[k] = Pantry.of(k) + 1
+	Sfx.play("shelf_put")
 
 
 # ---------------------------------------------------------------- the pot (1.0 case 'pot')

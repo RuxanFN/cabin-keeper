@@ -643,7 +643,7 @@ func guest_helps(g: Guest) -> void:
 		opts.append(func():
 			N_.cook = minf(0.98, float(N_.cook) + 0.35)
 			return g.data.name + " gives the pot a good stir.")
-	var cap := 12 if is_u("shed") else 9
+	var cap := Chopping.wood_cap()
 	if int(N_.wood) < cap - 2:
 		opts.append(func():
 			N_.wood = mini(cap, int(N_.wood) + 3)

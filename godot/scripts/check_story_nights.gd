@@ -575,7 +575,7 @@ func _bail_gap(h: Hands) -> float:
 	return -1.0 if l == null else (arm.global_transform * (arm.get_meta("cup") as Vector3)).distance_to(l.global_transform * Vector3(0, Hands.BAIL, 0))
 
 
-## Ada's lantern in your fist from the moment it closes on it: up from the floor, a turn and a look down, put away and taken out again. "" or how far the two came apart.
+## Ada's lantern in your fist from the moment it closes on it: up from the floor, a turn and a look down, put away and taken out again, set down and taken up. "" or how far the two came apart.
 func _in_fist(player: Node3D, night: String) -> String:
 	var h: Hands = player.hands
 	var worst := [0.0, "", 0]
@@ -606,8 +606,24 @@ func _in_fist(player: Node3D, night: String) -> String:
 			return false, part[1])
 		if part[0] == "away" and (h.held_key == "lantern" or not h._held_arms().is_empty()):
 			return "%s: the lantern is put away and an arm is still out" % night
-	player.cam.rotation.x = pitch
+	# set down with G, and up again with E: the same hold
+	player.cam.rotation.x = -0.9
 	player.rotation.y = yaw
+	if LanternDown.inst == null:
+		player.get_parent().add_child(LanternDown.new())
+	await _until(func(): return LanternDown.spot() != null, 3.0)
+	if not LanternDown.inst.put_down():
+		return "%s: the lantern cannot be set down" % night
+	await _until(func(): return HandMove.running == 0 and not GameState.n.lantern, 3.0)
+	await _until(func(): return false, 0.5)
+	LanternDown.inst.take()
+	await _until(func():
+		look.call("up again after G")
+		return GameState.n.lantern, 5.0)
+	await _until(func():
+		look.call("held after G")
+		return false, 1.5)
+	player.cam.rotation.x = pitch
 	print("%s: fist to bail %.3f m at most (%s), %d frames" % [night, worst[0], worst[1], worst[2]])
 	if h.held_key != "lantern" or player.crouching or worst[2] < 40:
 		return "%s: after the lantern you hold '%s', crouching %s, %d frames seen" % [night, h.held_key, player.crouching, worst[2]]

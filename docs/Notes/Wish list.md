@@ -38,55 +38,11 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
-### B2 shopping and driving
-- [ ] The taxi cutscene: no fades to black between the views, a sharp cut straight to the next one (Christian, 2027-01-01: the fades give a headache)
-- [ ] The car is sometimes stuck when you get in to go shopping, and only "unstuck" frees it
-- [ ] A route is set on the minimap by itself when you have to go to the grocery, and again for the way home. From now on: any quest that sends you somewhere a route can lead sets it
-- [ ] A new recipe from the upgrades has to be stocked: you go and buy its ingredients
-- [ ] Never show ingredients on the shelf that you do not have. Never
-- [ ] Things taken from the pantry by mistake can be put back
-- [ ] "Your hands are full" with only about four things on you: fix
-- [ ] The cashier is a little faster
-- [ ] The coins you pay with do not teleport into his hand: he sweeps them up
-- [ ] The snow modelled along the sides of the roads does not match the real roadside snow's colour
-
-### B3 windows, doors and light
-- [ ] `--check --only player` fails on the merged build: a right arm is about 1 cm longer than a real one, twice, around the car parking. Probably getting into or out of the car (`car_climb.gd`), not proven
-- [ ] Wiping a window: the camera stays still, only the arm moves
-- [ ] Leaving the window: the arm goes down out of view before the camera moves back (a floating arm today)
-- [ ] Wiping sometimes misses: it clears everything under the cloth, its whole size
-- [ ] Windows are wiped through people and Biscuit: who or what stands in front comes first
-- [ ] Doors left open close by themselves after a while, the cabin's too
-- [ ] You can put the lantern down
-- [ ] It is obvious when you have mail (a line in the ledger, or the like)
-- [ ] Turning the sign to Open: the time lapse really runs into night (today night only falls once you are back)
-
-### C2 firewood and trees
-- [ ] Logs carry over from night to night exactly as they were. None added, none taken away
-- [ ] A stack of firewood is 20 at most
-- [ ] The log holder always shows the true number (4 showed, one was taken, 1 was left)
-- [ ] The holder inside the cabin starts empty and can be filled: the same model as in your hand, and a birch log shows as birch
-- [ ] Throwing logs on the fire is a bit faster, not too fast
-- [ ] Splitting logs with the axe is a 3D minigame
-- [ ] The axe keeps its perfect sound in 3D (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): `axe_perfect`, plus the `perfect_hit` / `perfect_run` chime the pixel pad gave it
-- [ ] Felled trees always land inside the fence line
-- [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
-
-### C3 the pond
-- [ ] The oat sheaf on a pole by the cabin goes, every trace of it (Christian, 2027-01-01: "hay on a stick", "any remnant of that in the game, remove it"): `winter.gd` stage 6 and its line, `Sol_sheaf` in `build_solstice.py` and the model, notes and checks
-- [ ] The two ice lanterns outside the fence by the mailbox go (`winter.gd` stage 3, and its line "lit by the gate")
-- [ ] The mailbox faces the road, not the way in
-- [ ] The mailbox does not say MAIL (`build_clay_props.py`, the same model stands along the road)
-- [ ] Animal tracks look real (Christian, 2027-01-01: "just like one paw" and "just a straight line", it takes you out of the game): a whole set of paws, left and right, front and back, in the gait of that animal, with turns and small differences. Everywhere there are tracks: Biscuit, the lost cat trail of night 7, wild animals, visitors
-- [ ] The ice under the pick really cracks, in high quality, not a white line
-- [ ] The fishing rod can be put back
-- [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
-
 ### E1 metal
 - [ ] All metal in the game shines like metal, none of it flat like plastic (Christian, 2027-01-01). Everything: pots, kettle, knife, axe, shovel, lanterns, stove, hinges, keys, coins, till, signs, railings, lamp posts, the train, tools and town. **Not the car** (Christian): it and the other cars, which share its shine (`car_shine.gd`), stay exactly as they look now. Each its own: polished brass and copper, brushed steel, dark iron with a soft sheen, rust where it is old. To know first: the world has no environment reflections (`car_shine.gd`: only cars get a picture to mirror), and much of the clay carries one metal value for a whole model (`clay_look.gd`, `clay.gdshader`), capped at .3 in `build_cabin_clay.py`. Solve it once in the shared look, not model by model, and measure the frame time. After the twelve chats, for it touches files of all tracks
 
 ### E3 cookies in clay
-- [ ] Everything to do with cookies and cookie dough is remodelled in clay, sculpted new by Opus 5.6 (Christian, 2027-01-02: "updated 5.6 clay models"). Still the old models from `build_items.py`: the four baked cookies (`Item_cookie_choc`, `_sugar`, `_snick`, `_ginger`), their raw dough (`Item_dough_*`), the baking tray (`Item_bakingtray`) and the cookie plate (`Item_cookieplate`). Already clay but older, so made again to match: the baking set on the counter (`Treat_cookieset`) and the dough bowl (`Treat_doughbowl`). Also whatever the 3D rolling and cutting (A3) needs: the dough sheet, the rolling pin, the cutters and the shapes they cut. Keep the node names and sizes, so hands, tray and guests still fit, and keep burnt cookies dark (`_burn` in `cocoa.gd` goes by names that begin with "Cookie"). After A3 and D2, which change the same cookies (rolling in 3D, real bites) Then `python tools/bake_clay_icons.py <blender.exe>` from `godot/`, so their pictures follow.
+- [ ] Everything to do with cookies and cookie dough is remodelled in clay, sculpted new by Opus 5.6 (Christian, 2027-01-02: "updated 5.6 clay models"). Still the old models from `build_items.py`: the raw dough of the four cookies (the baked ones are done, #595) (`Item_dough_*`), the baking tray (`Item_bakingtray`) and the cookie plate (`Item_cookieplate`). Already clay but older, so made again to match: the baking set on the counter (`Treat_cookieset`) and the dough bowl (`Treat_doughbowl`). Also whatever the 3D rolling and cutting (A3) needs: the dough sheet, the rolling pin, the cutters and the shapes they cut. Keep the node names and sizes, so hands, tray and guests still fit, and keep burnt cookies dark (`_burn` in `cocoa.gd` goes by names that begin with "Cookie"). After A3 and D2, which change the same cookies (rolling in 3D, real bites) Then `python tools/bake_clay_icons.py <blender.exe>` from `godot/`, so their pictures follow.
 
 ## Do first
 - [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")

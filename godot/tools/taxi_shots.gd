@@ -2,7 +2,7 @@ extends Node
 ## Dev helper: `python godot/tools/quiet_run.py godot_console --path godot --fixed-fps 30 --resolution 1280x720 -- --inn --arrival --mute --taxi-shots <dir>` skips the
 ## opening and films what comes after it, ten pictures a second of game time: a town car round the square (`town_`), then the taxi as the player sees it (`eye_`:
 ## getting in, the film of the town, pulling in) and from above meanwhile (`top_`), it leaving (`out_`) and a guest's car parking (`guest_`). Then quits.
-## TAXI_EVENT=fog for a foggy night, TAXI_ONLY=town,eye,guest for some of it, TAXI_SKIP=1 presses Esc in the second shot. TAXI_PERF=1 (without
+## TAXI_EVENT=fog for a foggy night, TAXI_ONLY=town,eye,guest for some of it, TAXI_RATE=30 for every frame, TAXI_SKIP=1 presses Esc in the second shot. TAXI_PERF=1 (without
 ## --fixed-fps) takes no pictures: it prints the frame times of each part instead.
 
 var dir := ""
@@ -10,6 +10,7 @@ var _top: SubViewport
 var _cam: Camera3D
 var _lamp: OmniLight3D
 var _n := 0
+var _every := 1.0 / float(OS.get_environment("TAXI_RATE")) if OS.get_environment("TAXI_RATE") != "" else 0.1
 var _perf := OS.get_environment("TAXI_PERF") != ""
 
 
@@ -44,7 +45,7 @@ func _ready() -> void:
 		await _town_car()
 		_lamp.visible = false
 	if not _wants("eye"):
-		x._go("black")
+		x._go("in")
 		x.view.cam.make_current()
 	else:
 		for v in [["a0_side", Vector3(5.5, 1.5, 0), Vector3(0, 0.8, 0)], ["a1_driver", Vector3(-1.5, 1.35, -1.1), Vector3(-0.33, 1.1, 0.3)]]:
@@ -68,10 +69,8 @@ func _ready() -> void:
 			while x.state == "tour":
 				await get_tree().process_frame
 			print("taxi: Esc took it to '%s'" % x.state)
-		for k in ["board", "off", "tour", "black"]:
+		for k in ["board", "off", "tour"]:
 			await _film("eye", func(): return x.state == k, Callable(), k)
-	while x.state == "black":
-		await get_tree().process_frame
 	await _film("eye", func(): return x.state == "in", func(): _look_at(x.slot_at(), Vector3(-5.0, 9.0, 8.0), Vector3(-1.0, 0, 3.0)))
 	await _film("eye", func(): return x.state == "drop" and x._t < 4.0, Callable())
 	_lamp.visible = true
@@ -128,7 +127,7 @@ func _film(n: String, on: Callable, top: Callable, part := "") -> void:
 			top.call()
 		t += get_process_delta_time()
 		if t >= shot:
-			shot += 0.1
+			shot += _every
 			await _save("%s_%04d" % [n, _n], top.is_valid(), n == "eye")
 			_n += 1
 		else:
@@ -156,6 +155,8 @@ func _time(n: String, on: Callable) -> void:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		ms.append((now - was) / 1000.0)
+		if ms.size() <= 14:
+			print("taxi perf: %s frame %d: %.0f ms, scripts %.0f, physics %.0f, draws %d" % [n, ms.size(), ms[-1], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 		if ms[-1] > 25.0:
 			late.append("%.1f s: %.0f" % [(now - start) / 1000000.0, ms[-1]])
 		was = now

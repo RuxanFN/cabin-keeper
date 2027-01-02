@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): cookies, pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, coin, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): cookies, pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, coin, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores, logholder. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -18,7 +18,7 @@ OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..'
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
 METAL = {'coin': (.35, .26)}   # a set that shines: how much of a metal it is, how rough. More metal is black in the hand: nothing there to mirror
-SETS, RES = {}, {'cookies': 2048, 'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
+SETS, RES = {}, {'cookies': 2048, 'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024, 'logholder': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -548,8 +548,6 @@ def mailbox(p):   # a red tin tunnel on a post, a robin's-egg flag side, snow on
     c.P(lambda x, y, z: smax(tun(x, z, .137), np.abs(y + .2280) - .0085, .004), lumpy(0xC04A36, 0x8C2C20, .45, 26), (-.142, .142, -.240, -.216, H - .006, 1.412)); c.P(lambda x, y, z: smax(np.abs(tun(x, z, .112)) - .0040, np.abs(y + .2370) - .0040, .002), lumpy(0x8C2C20, 0x641C14, .4, 30), (-.120, .120, -.244, -.228, H + .014, 1.390))
     c.line([(-.024, -.238, 1.352), (-.022, -.256, 1.350), (.022, -.256, 1.350), (.024, -.238, 1.352)], .0055, 0xE0B455)
     c.box((0, -.2345, 1.1690), (.168, .012, .016), 0x3A1510, .004)   # the slot the letter stands in
-    for at, turn in (((-.130, .020, 1.225), -90), ((0, -.2365, 1.255), 0)):
-        with c.at(at, az=turn): c.text('MAIL', (0, -.0015, 0), .056, lumpy(0xF6E4C4, 0xDCC090, .4, 40), .0045, 'slab')
     c.P(lambda x, y, z: smax(np.abs(np.hypot(x, z - H - .140) - .146) - .018 - .008 * np.cos(x * 12) - .003 * noise(x, y, z, 24), smax(np.abs(y) - .205 - .012 * np.sin(x * 40), np.abs(x) - .086 - .012 * np.sin(y * 21), .02), .018) + 9 * np.maximum(H + .19 - z, 0), snow(), (-.108, .108, -.225, .225, 1.340, 1.450), .008)
     f = p.part('FlagArm', 500, .0020, pivot=('Flag', (.142, .12, 1.22)))
     f.rod((.144, .120, 1.220), (.158, .120, 1.220), .0130, 0xE0B455); f.box((.151, -.040, 1.2125), (.0070, .330, .0150), 0xD94B34, .003); f.P(lambda x, y, z: smax(poly2(y, z, np.array([(-.222, 1.216), (-.122, 1.216), (-.122, 1.306), (-.222, 1.306), (-.200, 1.262)])) - .002, np.abs(x - .151) - .0045, .002), lumpy(0xE4553A, 0xB43624, .4, 40), (.145, .157, -.226, -.118, 1.212, 1.310))
@@ -1957,6 +1955,22 @@ def cocoa_spill(p):   # what goes over: runs down the mug's side (each from a no
     c = p.part('Puddle', 420); rim = lambda a: .078 + .012 * np.sin(3 * a + .4) + .008 * np.sin(5 * a + 2)
     def d(x, y, z): q = np.hypot(x, y); e = (q - rim(np.arctan2(y, x))) / .012; return smax((z - .0048 * np.sqrt(np.clip(1 - np.clip(e + 1, 0, 1) ** 2, 0, 1)) - .0002) * .7, q - rim(np.arctan2(y, x)), .002)
     c.P(d, lambda x, y, z: mix(brown_(x, y, z), 0xB98A5E, .55 * bump(np.hypot(x, y), rim(np.arctan2(y, x)) - .007, .003)), (-.102, .102, -.102, .102, -.001, .009), .0009)
+
+
+# ================================================================ the firewood holder by the hearth (Christian, 2027-01-01): empty, the game lays your own pieces in it (log_rack.gd)
+@prop('logholder', 'Item_logholder', .0032)
+def logholder(p):   # an arched niche of dark oak on a tray, a plank back, two iron bands. Its back to the wall at y .15, the tray's floor at z .072
+    c = p.part('Holder', 2600); w, h, t = .255, .70, .040; oak = grain(0x5A3A26, 0x33201A, 2, 90, .55)
+    arch = lambda x, z, r: np.where(z > h, np.hypot(x, z - h) - r, np.abs(x) - r)
+    c.P(lambda x, y, z: smax(smax(np.abs(arch(x, z, w - t / 2)) - t / 2, np.abs(y) - .145, .012), -z, .01) - .002 * noise(x, y, z, 9), oak, (-w - .01, w + .01, -.155, .155, 0, h + w + .02))
+    seam = lambda x: np.abs(((x + .0425) / .085) % 1 - .5) * .085
+    c.P(lambda x, y, z: smax(smax(arch(x, z, w - .02), np.abs(y - .130) - .014, .004), -.0425 + seam(x) + .002, .004),
+        lambda x, y, z: mix(grain(0x8A6242, 0x5E3E28, 2, 110, .5)(x, y, z), 0x3A2519, .7 * (np.abs(seam(x) - .0425) < .003)), (-w, w, .11, .15, 0, h + w))
+    c.box((0, -.020, 0), (w * 2 + .05, .350, .072), grain(0x5A3A26, 0x33201A, 0, 90, .55), .016)
+    for z in (.20, .58): c.P(lambda x, y, z_, z=z: smax(smax(np.abs(np.abs(x) - w) - .0045, np.abs(y) - .150, .003), np.abs(z_ - z) - .012, .003), lumpy(0x3A3C40, 0x26282B, .4, 60), (-w - .01, w + .01, -.155, .155, z - .016, z + .016), .002)
+    for s in (-1, 1):
+        for z in (.20, .58):
+            for y in (-.095, .060): c.ball((s * (w + .005), y, z), (.005, .007, .007), 0x54575C, .002)
 
 
 # ================================================================ build

@@ -5,7 +5,6 @@ What Ada's inn puts out as the solstice comes nearer, for the Godot 2.0 game (go
 
 Writes <out_dir>/solstice.glb (default godot/assets/models). Origins at the foot unless it hangs:
   Sol_icelantern   ice frozen in a bucket round a candle, spruce and rowan berries caught in it
-  Sol_sheaf        a sheaf of oats on a pole for the birds, tied with a red ribbon, snow on its head
   Sol_garland      a spruce swag 2.6 m long, hung from its two ends (y 0), rowan berries, cones and a bow in the middle
   Sol_strawstar    a star of straw tied with red thread, hanging from its top
   Sol_candlearch   seven candles on a painted arch for a window sill
@@ -146,25 +145,6 @@ def icelantern():
     return b.done('Sol_icelantern')
 
 
-def sheaf():
-    b = Build(); b.tube([(0, 0, -.25), (.006, 0, .6), (0, .004, 1.5)], [.026, .023, .019], WOOD(), 9)
-    tie = 1.02
-    for k in range(120):
-        a = k * 2.39996; u = math.sqrt((k + .5) / 120); base = .055 * u + .018; lo = .72 + .06 * R.random(); hi = tie + .42 + .16 * R.random() - .10 * u
-        dirv = Vector((math.cos(a), math.sin(a), 0)); foot = dirv * (base + .085 * u) + Vector((0, 0, lo)); mid = dirv * base + Vector((0, 0, tie))
-        spread = .05 + .19 * u; top = dirv * (base + spread) + Vector((0, 0, hi)); bend = dirv * (base + spread * .42) + Vector((0, 0, tie + (hi - tie) * .55)); m = STRAW[k % 2]()
-        b.tube([foot, mid, bend, top], .0032, m, 4)
-        droop = top + dirv * .06 + Vector((0, 0, .02 - .07 * u))
-        for q in range(5):   # the ears hang from the tip
-            s = top.lerp(droop, q / 5) + Vector((R.uniform(-.012, .012), R.uniform(-.012, .012), 0)); b.leaf(s, s + dirv * .025 + Vector((R.uniform(-.015, .015), R.uniform(-.015, .015), -.030)), .0065, STRAW[(k + q) % 2]())
-    ring = [(math.cos(a) * .079, math.sin(a) * .079, tie + .006 * math.sin(a * 2)) for a in (math.tau * i / 18 for i in range(19))]
-    for dz in (-.017, 0, .017): b.tube([(x, y, z + dz) for x, y, z in ring], .010, RED(), 6, False)
-    b.bow((0, -.092, tie), .12, RED())
-    for k in range(8): a = math.tau * k / 8; b.blob((math.cos(a) * .07, math.sin(a) * .07, tie + .50 + R.uniform(-.02, .02)), R.uniform(.045, .07), SNOW(), 2, (1, 1, .5))
-    b.blob((0, 0, tie + .535), .085, SNOW(), 3, (1, 1, .5))
-    return b.done('Sol_sheaf')
-
-
 def garland():
     b = Build(); W, sag, N = 2.6, .24, 92
     at = lambda t: Vector(((t - .5) * W, 0, -sag * (1 - (2 * t - 1) ** 2)))
@@ -236,7 +216,7 @@ def star():
     return b.done('Sol_star')
 
 
-made = [icelantern(), sheaf(), garland(), strawstar(), candlearch(), star()]
+made = [icelantern(), garland(), strawstar(), candlearch(), star()]
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

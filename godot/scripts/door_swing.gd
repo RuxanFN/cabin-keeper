@@ -1,10 +1,12 @@
 class_name DoorSwing
 extends Node
 ## A door on its hinge. The keeper opens and shuts it with E, looking anywhere at it (Christian, 2026-12-27: no automatic doors);
-## anyone else in the "walkers" group opens it by walking up, and it shuts once they have gone.
+## anyone else in the "walkers" group opens it by walking up, and it shuts once they have gone. One you leave open shuts by itself
+## AFTER seconds with nobody at it, the cabin's too (Christian, 2027-01-01).
 ## It starts open, so the navmesh is baked with the doorway clear.
 
 const REACH := 2.0
+const AFTER := 20.0
 const OPEN := 1.5   ## radians; positive swings the door into the building, for the inn and the shop alike
 
 var hinge: Node3D
@@ -19,6 +21,7 @@ var bell := false          ## a little brass bell over it rings as it opens (sho
 var inside_test := Callable()   ## (world point) -> bool, for `locked`
 
 var _rest := 0.0
+var _alone := 0.0          ## s it has stood open with nobody at it
 var _settled := false      ## shut once since it was built: that first closing, as the place loads, is silent
 
 
@@ -67,6 +70,11 @@ static func sound(door: Node3D, was: float, now: float, sounds: String, vol := 1
 			Sfx.play("door_rush", door.global_position, 0.42, 1.0, "Ambience")
 
 
+func _keeper_near() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and p.global_position.distance_to(hinge.global_position) < REACH + 0.5
+
+
 ## Is `p` (world) on the inside of the doorway? `inside_test` says (shop.gd sets it from its door places); without one, never.
 func inside(p: Vector3) -> bool:
 	return inside_test.is_valid() and inside_test.call(p)
@@ -87,6 +95,11 @@ func _physics_process(dt: float) -> void:
 		if (w as Node3D).global_position.distance_to(hinge.global_position) < REACH:
 			near = true
 			break
+	_alone = 0.0 if near or not keeper_open or _keeper_near() else _alone + dt
+	if _alone > AFTER:
+		keeper_open = false
+		if manual and GameState.n.get("doorOpen", false):
+			get_tree().call_group("fire", "set_door", false)
 	var was := hinge.rotation.y
 	if locked and not manual:
 		var p := get_tree().get_first_node_in_group("player") as Node3D

@@ -294,7 +294,7 @@ func _build_shop(_title: String, note: String) -> void:
 		b.pressed.connect(_buy.bind(_shop_title, it))
 		var desc := "You have %d." % owned if owned else ""
 		if it.has("stock"):
-			desc = "%d more of everything in the pantry." % it.stock
+			desc = "%d more of each thing you cook with." % it.stock
 		var row := UpgradeBoard.item(it.name, desc, b, kept)
 		col.add_child(PixelUi.fit(row, Vector2(0, 23), 6))
 		rows.append(b)
@@ -352,6 +352,7 @@ func _buy(title: String, it: Dictionary) -> void:
 		FishData.add_bait(g, it.bait)
 	elif it.has("stock"):   # the grocery: pantry baskets
 		Pantry.add(int(it.stock))
+		GameState.n["shopped"] = true   # the map shows the way home (DriveMap.errand)
 	elif it.has("gift"):
 		g.gifts[it.gift] = true
 	else:

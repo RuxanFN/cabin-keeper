@@ -27,7 +27,7 @@ func run(host: Node) -> String:
 		return "the afternoon kept running after the night ended (%.2f)" % GameState.n.day
 	GameState.n.over = false
 	GameState.n.open = true
-	GameState.n.day = NightClock.OPEN_HOUR   # what NightFlow's open time-lapse leaves
+	GameState.n.day = NightClock.OPEN_HOUR   # an afternoon, as on the first night
 	NightClock.tick(NightClock.DUSK_HOUR * 10.0)
 	if float(GameState.n.day) != 20.0 or float(GameState.n.time) != 0.0:
 		return "open: dusk should have fallen and the night not yet started (day %s, time %s)" % [GameState.n.day, GameState.n.time]

@@ -40,13 +40,9 @@ static func lines(taken: Array) -> Array:
 	if buy.is_empty():
 		return []
 	var out := [["Shopping list", PixelUi.GOLD_HI]]
-	var crate := false
 	for k in buy.slice(0, MOST):
-		var shelf: Array = Pantry.BOUGHT.keys().filter(func(b): return Pantry.BOUGHT[b][0] == k)   # empty: only in the crate
-		crate = crate or shelf.is_empty()
+		var shelf: Array = Pantry.BOUGHT.keys().filter(func(b): return Pantry.BOUGHT[b][0] == k)
 		var n := Pantry.of(k)
 		var got: bool = shelf.any(func(b): return b in taken or b in GameState.g.get("bag", []))
 		out.append([String(k).capitalize() + (", got it" if got else ", none left" if n == 0 else ", %d left" % n), Color("91AE78") if got else PixelUi.CREAM])
-	if crate:
-		out.append(["Walt sells the rest by the crate.", Color("#F3E3CC")])
 	return out

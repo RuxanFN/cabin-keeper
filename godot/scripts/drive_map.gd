@@ -32,7 +32,45 @@ static func of(tree: SceneTree) -> DriveMap:
 	if _now == null:
 		_now = DriveMap.new()
 		_now._read(road)
+	var later: String = GameState.g.get("routeTo", "")
+	if later != "":   # asked for before the road was in
+		GameState.g.erase("routeTo")
+		_now._plant(later)
 	return _now
+
+
+## The flag at a place of `places` by its name ("Grocery", "Home", "Police Station"), as a click on the map plants it: over any other flag.
+## "" takes it down. Callable from anywhere, also while the road is not in yet: then it stands as soon as it is.
+static func route_to(place: String) -> void:
+	GameState.g.route = {}
+	GameState.g["routeTo"] = place
+	of(Engine.get_main_loop() as SceneTree)
+
+
+func _plant(place: String) -> void:
+	for p in places:
+		if p.name == place:
+			GameState.g.route = flag(p)
+			return
+	push_error("no such place on the map: " + place)
+
+
+## `g.route` for a place, or a spot picked on the sheet.
+static func flag(p: Dictionary) -> Dictionary:
+	return {"name": p.name, "x": p.at.x, "z": p.at.y, "u": p.uv.x, "v": p.uv.y}
+
+
+## Getting into the car: where you have to go anyway is on the map by itself (drive_car.gd), unless you plotted a way of your own.
+static func errand(car: Node3D) -> void:
+	var town := TaxiCall.in_town(car.get_parent().get_node_or_null("World"), car.global_position)
+	var on: String = GameState.g.get("routeTo", "") + GameState.g.get("route", {}).get("name", "")
+	var free: bool = on == "" and (GameState.g.get("route", {}) as Dictionary).is_empty()
+	if not town:
+		GameState.n.erase("shopped")
+		if (free or on == "Home") and not "groceries" in TownFood.pile("togo") and Pantry.due() and TownPlaces.is_open("grocery", NightClock.sky_hour()):
+			route_to("Grocery")
+	elif (free or on == "Grocery") and GameState.n.get("shopped", false):
+		route_to("Home")
 
 
 static func _flat(v: Vector3) -> Vector2:

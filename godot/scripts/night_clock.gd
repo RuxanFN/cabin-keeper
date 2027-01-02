@@ -8,9 +8,9 @@ extends RefCounted
 
 const DAY_HOUR := 100.0  ## seconds per game hour of the day while the door sign says Closed (5 AM to 8 PM is 25 minutes)
 const WAKE := 5.0        ## the hour each day starts (5 AM)
-const OPEN_HOUR := 17.0  ## flipping the sign to Open skips the day on to 5 PM (NightFlow's open time-lapse)
+const OPEN_HOUR := 17.0  ## the afternoon: the town's evening walks are timed from here (town_life.gd)
 const NIGHT_HOURS := 9.0 ## the night runs 8 PM to 5 AM
-const DUSK_HOUR := 2.5   ## ...and once you open: dusk falls fast
+const DUSK_HOUR := 2.5   ## ...and once you open: dusk falls fast (the first night, or a sign turned after 7:30 PM; else NightFlow's time-lapse runs to 8 PM)
 
 
 ## 1.0 skyHour(): 20 is 8 PM, 29 is 5 AM the next morning (1.0 ran to 30, 6 AM). `hold` (the sleep cinematic) overrides it when >= 0.

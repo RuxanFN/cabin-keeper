@@ -68,7 +68,7 @@ func _base() -> String:
 	if Keys.key_name(KEY_E) != "R" or Keys.say("Press E to sit") != "Press R to sit" or Keys.say("Hold E or click") != "Hold click" or Keys.say("Add it · click or E") != "Add it · click":
 		return "words still name the old key: " + Keys.say("Press E to sit")
 	for c in [["Hold E: dig", "LMB"], ["Hold E: chop", "LMB"], ["E: cast (worm, 3 left)", "LMB"], ["E: cut", "LMB"], ["E: break ice", "LMB"], ["E: pet Biscuit (hold to pick up)", "E"], ["E: sit down", "E"],
-			["E: talk to Hob", "E"], ["E: take axe", "E"], ["E: light", "E"], ["E: open", "E"], ["Hold W: start", "W"]]:
+			["E: talk to Hob", "E"], ["E: take axe", "LMB"], ["E: put shovel back", "LMB"], ["E: add log", "LMB"], ["E: stack log", "LMB"], ["E: light", "E"], ["E: open", "E"], ["Hold W: start", "W"]]:
 		if Usable.cap(c[0]) != c[1]:
 			return "the prompt \"%s\" shows %s" % [c[0], Usable.cap(c[0])]
 	if Usable.cap("Hold E: repair", false) != "E":

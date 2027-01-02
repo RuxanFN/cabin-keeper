@@ -264,10 +264,8 @@ func feed() -> bool:
 	if int(n.wood) <= 0:
 		return false
 	n["fedFire"] = true
-	n["wood"] = int(n.wood) - 1
-	var birch: bool = int(n.get("birchWood", 0)) > 0
+	var birch := Chopping.use_one()
 	if birch:
-		n["birchWood"] = int(n.birchWood) - 1
 		_note("The birch catches with a bright, clean flame.")
 	n["fire"] = minf(100.0, float(n.fire) + (34.0 if birch else 22.0))
 	_embers.amount_ratio = 1.0

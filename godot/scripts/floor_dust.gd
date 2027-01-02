@@ -592,7 +592,12 @@ func _step(who: Node3D, stride: float, half: float, _yaw: float, paw: bool) -> v
 	if go.length() > stride * 3.0:   # set down somewhere else
 		return
 	var dir := go.normalized()
-	_stamp(at + Vector2(-dir.y, dir.x) * half * foot, dir, paw)
+	var out := Vector2(-dir.y, dir.x) * half * foot
+	if not paw:
+		_stamp(at + out, dir, false)
+		return
+	for hind in [0.0, 1.0]:   # a cat walks on four: the front paw, and the back one of that side just behind its print
+		_stamp(at + out * randf_range(0.8, 1.2) * (1.0 - 0.2 * hind) + dir * (0.05 - 0.062 * hind + randf_range(-0.008, 0.008)), dir.rotated(foot * randf_range(0.0, 0.2)), true)
 
 
 ## The prints where the broom's head has just been are gone too, or they would show again in the next bank of dust.

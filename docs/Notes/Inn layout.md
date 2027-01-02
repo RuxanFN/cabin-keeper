@@ -9,7 +9,7 @@
 | Kitchen | back left corner | an L of counter: chopping board by the dresser, coffee in the corner, bread, pie and cookies, then the sink; mugs, pans and spices on the walls above; a runner rug |
 | Pantry | back wall, between the counter and the hearth | the dresser with the groceries, the fish pail at its foot |
 | Hearth | back wall, middle | kettle, slow pot, skillet, soup pot, Dutch oven, toasting fork; armchair and rocker turned to the fire, a stump table at the rocker's elbow |
-| Biscuit's nook | right of the hearth | the log holder (the stove, once bought), her basket, the record shelf over it, the bookshelf beside that |
+| Biscuit's nook | right of the hearth | the log holder (once the stove is bought it stands there, and the holder to the right of it), her basket, the record shelf over it, the bookshelf beside that |
 | Records | back right corner | record shelf, gramophone, round rug |
 | Your bed | right wall | washstand, the curtained bed, the loft on its posts; the ladder faces the hearth; on the wall over the fig, Ada's photograph, once you have found it ([[2026-12-31-cellar-tunnel-design\|the cellar's tunnel]]) |
 | Entry | front wall, by the door | pegs with the coat over the boots, doormat, quilt chest with the spare quilts on its lid, a lantern above |
@@ -24,7 +24,7 @@
 
 **The pantry holds only food (Kevin, 2026-12-28).** No plates, mugs or baskets on its shelves, and nothing at all when the last basket of food is used up (`cooking.gd` `show_shelves`).
 
-**With and without upgrades.** A gate starting with `!` in `InnDress.PLACES` means "until that is bought": the plain rug, the log holder, the pouf and the wool basket each keep a place that an upgrade or a gift later takes. Look at the room both ways after any change.
+**With and without upgrades.** A gate starting with `!` in `InnDress.PLACES` means "until that is bought": the plain rug, the log holder's first place, the pouf and the wool basket each keep a place that an upgrade or a gift later takes. Look at the room both ways after any change.
 
 - Places are in `InnDress.PLACES`. What you press E on has its own constant: `Cocoa.KIT_AT`, `Treats.*_AT`, `Cooking.BLOCK_AT`, `InnDress.PANTRY_AT`, `Vinyl.AT`, `Pond.BUCKET_AT`, `Cat.BASKET_AT`. Guests' ways round the furniture are `Guests.SEATS`, `Guest.SNOW_VIA` and `Potties.start`.
 - Pictures from above and from standing height: `godot --path godot -- --inn --all-up --room-shots <existing dir>`. `QA_ROOM="name|from x,y,z|to x,y,z;..."` takes any other view.

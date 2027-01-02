@@ -334,7 +334,7 @@ func _search(dt: float) -> void:
 			Sfx.play("kitten_mew", c.global_position, 1.4, 1.0, "SFX", 8.0)
 
 
-## Small prints, one paw before the other, all the way there. A few a frame; pressed again now and then, for it keeps snowing.
+## Her prints, all four paws of them, the whole way there. A few a frame; pressed again now and then, for it keeps snowing.
 func _lay_trail(dt: float) -> void:
 	_print_t -= dt
 	if _print_t < 0.0:
@@ -349,27 +349,15 @@ func _lay_trail(dt: float) -> void:
 
 func press(s: Array, all := inn.get_parent().find_children("*", "NpcPrints", true, false)) -> void:
 	if not all.is_empty():
-		all[0].print_at("cat", s[0], s[1], s[2], s[3])
+		all[0].print_at(s[4], s[0], s[1], s[2], s[3])
 
 
-## Every print of the trail: [world x, z, yaw, side].
+## Every print of the trail: [world x, z, yaw, side, foot]. The same each time it is asked.
 func steps() -> Array:
-	var way := Curve3D.new()
-	for i in TRAIL.size():
-		var lean: Vector3 = (TRAIL[mini(i + 1, TRAIL.size() - 1)] - TRAIL[maxi(i - 1, 0)]) * 0.17
-		way.add_point(TRAIL[i], -lean, lean)
-	var list := []
-	var side := 1.0
-	var d := 0.0
-	while d < way.get_baked_length() - 0.2:
-		var a := to_global(way.sample_baked(d))
-		var b := to_global(way.sample_baked(d + 0.15))
-		var dir := (b - a).normalized()
-		var p := a + Vector3(dir.z, 0, -dir.x) * 0.055 * side
-		list.append([p.x, p.z, atan2(-dir.x, -dir.z), side])
-		side = -side
-		d += 0.21
-	return list
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 707
+	var points := TRAIL.map(func(p: Vector3) -> Vector2: return Vector2(to_global(p).x, to_global(p).z))
+	return AnimalTracks.walk("cat", AnimalTracks.way(points, 0.13, rng), rng)
 
 
 # ---------------------------------------------------------------- one in each hand
@@ -589,7 +577,7 @@ func rows(T) -> Array:
 	var row := TutorialSteps._row
 	var past := func(k: int) -> Callable: return func(): return stage() > k
 	return [
-		row.call("lamp", "it_lantern", "Take Ada's lantern", "", "On the floor by the door", func(): return StoryNights.LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or stage() > Lost.OUT),
+		row.call("lamp", "it_lantern", "Take Ada's lantern", "", "On the floor by the door", func(): return StoryNights.LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or n.has("lanternAt") or stage() > Lost.OUT),
 		row.call("prints", "it_paw", "Follow the paw prints", "", "From the porch steps", func(): return _next_print(T), func(): return door or stage() > Lost.OUT),
 		row.call("both", "it_kitten", "Pick them both up", "", "In the hay", func(): return to_local(_nest().origin) + Vector3(0, 0.6, 0), past.call(Lost.OUT)),
 		row.call("home", "it_house", "Carry them home", "", "To the fire. Don't run", func(): return _bed().p + Vector3(0, 0.7, 0) if mgr.player_inside() else TutorialSteps.DOOR_AT, past.call(Lost.HOME))]

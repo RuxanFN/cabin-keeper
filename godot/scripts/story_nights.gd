@@ -487,22 +487,19 @@ func _take_up(l: Node3D, wanted: Callable, then: String, knelt := false) -> void
 		return
 	_busy = true
 	var h: Hands = mgr.player().hands
-	var lit_one := Hands.clone_item("Item_lantern")
-	Hands.glow_lantern(lit_one, 1.2)
-	HandMove.go(h, lit_one, HandMove.world(func(): return l.global_transform), func(): return h.hand_at() * Hands.LANTERN_HELD,
-		{"at": Vector3(0, Hands.BAIL, 0), "r": 0.0095, "keep": true, "clear": true, "shoulder": Vector3(0.5, 0.1, -0.1), "size": Hands.LANTERN_HELD.basis.y.y, "out_t": 0.4, "move_t": 0.7, "arc": 0.03,
-		"taken": func():
+	LanternDown.lift(h, func(): return l.global_transform,
+		func():
 			l.visible = false
-			Hands.unlight(l)
-			Sfx.play("pick_metal"),
-		"put": func(was: Transform3D):
+			Hands.unlight(l),
+		func(was: Transform3D):
 			_busy = false
 			GameState.n["lantern"] = true
 			h._last_inv = h.inv_items()
 			h.hand_over("lantern", was)
 			if knelt:
 				mgr.player().crouching = false
-			mgr.toast(then)})
+			mgr.toast(then),
+		{"shoulder": Vector3(0.5, 0.1, -0.1), "size": Hands.LANTERN_HELD.basis.y.y, "out_t": 0.4, "arc": 0.03})   # on your knees: the arm comes in beside it, and no bigger than it
 
 
 # ---------------------------------------------------------------- Biscuit at the window
@@ -817,7 +814,7 @@ func rows(T) -> Array:
 			row.call("candles", "it_flame", func(): return "Light the candles %d/3" % lit(), "Who turned it off?", "The ones with a gold edge", func(): return null, func(): return lit() == _candles.size()),
 			row.call("fire", "it_wood", "Build up the fire", "Brr! More wood!", "Wood goes in the hearth", func(): return TutorialSteps.HEARTH_AT, func(): return lit() == _candles.size() and float(n.fire) >= WARM)]
 	return [
-		row.call("lamp", "it_lantern", "Take Ada's lantern", "I saw a light!", "On the floor by the door", func(): return LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or stage() > Dark.LOST),
+		row.call("lamp", "it_lantern", "Take Ada's lantern", "I saw a light!", "On the floor by the door", func(): return LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or n.has("lanternAt") or stage() > Dark.LOST),
 		row.call("find", "it_paw", "Follow the footprints", "Somebody's out there!", "Out of the gate, down the road", func(): return (TRAIL[1] + Vector3(0, 1.0, 0)) if T.outside() and mgr.player_local().z < 11.5 else (WREN_AT + Vector3(0, 2.1, 0) if T.outside() else TutorialSteps.DOOR_AT), past.call(Dark.LOST)),
 		row.call("home", "it_house", "Walk Wren home", "Slowly! They're cold", "Stay close to Wren", func(): return Vector3(2.0, 2.2, 3.4), func(): return stage() > Dark.HOME or wren != null and wren.state in ["arriving", "sitting", "fed", "asleep"]),
 		row.call("supper", "it_soup", "Give Wren supper", "They're starving!", "A bowl from the pot", func(): return T.guest_at(wren) if is_instance_valid(wren) else null, func(): return stage() == Dark.DONE and (not is_instance_valid(wren) or wren.state in ["fed", "asleep"]))]

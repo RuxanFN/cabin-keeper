@@ -88,10 +88,6 @@ func _hold(t: String) -> void:
 	await _look(t, -1.2, 0.4)
 	await _snap(t + " feet", 0.0)
 	await _look(t, 0.0, 0.3)
-	if t in Hands.SWUNG:
-		for k in ["up", "cock", "hit"]:
-			hands.axe_pose = Chopping.AXE_POSE[k]
-			await _snap("%s %s" % [t, k], 0.3)
 	if t == "axe":
 		for k in ["cock", "pull", "hit", "over", "down"]:
 			var P := Felling._pose(k)

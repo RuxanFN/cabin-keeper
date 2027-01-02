@@ -36,7 +36,7 @@ static var _warm: Array[Material] = []
 
 ## The shaders written in code, each one for all, so it compiles once.
 static func code_shaders() -> Array[Shader]:
-	return [NpcPrints.shader(), PadSplitGpu.shader(), load("res://scripts/pad_cozy.gdshader")]
+	return [NpcPrints.shader(), SplitView.SHADER, load("res://scripts/pad_cozy.gdshader")]
 
 
 const INN := "res://scenes/mountain_inn.tscn"

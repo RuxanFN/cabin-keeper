@@ -141,7 +141,7 @@ func _skillet_prompt() -> Array:
 	if not _busy().is_empty():
 		return _busy()
 	if _skillet_kinds().is_empty():
-		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
+		return ["The pantry is bare", "Walt's grocery in town has more", true]
 	return ["Cook", "", false]
 
 
