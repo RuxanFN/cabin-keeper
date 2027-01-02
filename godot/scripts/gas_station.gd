@@ -47,12 +47,7 @@ func _ready() -> void:
 			if m == null:
 				continue
 			if m.resource_name.begins_with("ClearGlass"):   # the shop window: you see the shelves through it (shop.gd)
-				var g := m.duplicate() as StandardMaterial3D
-				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				g.albedo_color.a = 0.14
-				g.roughness = 0.05
-				g.metallic_specular = 0.9
-				mi.set_surface_override_material(i, g)
+				mi.set_surface_override_material(i, Reflections.glass(m))
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif m.resource_name.begins_with("GasTube") or m.resource_name.begins_with("GasLampLit"):   # dark by day
 				var g := m.duplicate() as StandardMaterial3D

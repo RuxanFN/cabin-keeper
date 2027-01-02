@@ -36,11 +36,17 @@ const WALL_LIGHTS := {
 	"house01": [PORCH], "house02": [PORCH], "house03": [PORCH], "house04": [PORCH], "house06": [PORCH],
 	"house08": [PORCH], "house09": [PORCH], "house12": [PORCH], "house14": [PORCH], "house15": [PORCH],
 }
+## The windows over the river that are always lit (ShopGlass in town_buildings.glb), in each building's own space: they show in the water (reflect).
+const WATER_PANES := {
+	"mill": [Vector3(-2.3, 4.65, 0), Vector3(0, 4.65, 0), Vector3(2.3, 4.65, 0), Vector3(0, 7.0, 0), Vector3(3.5, 1.85, -1.4), Vector3(3.5, 4.65, -6.6)],
+	"boathouse": [Vector3(0, 4.7, 0), Vector3(3.3, 1.85, -1.4)],
+}
 const PORCH := Vector3(0.85, 2.1, 0.8)   ## the lantern by a house's front door
 
 var zone := false   ## set by world.gd
 var layout := {}
 var _dressed := false
+var _lights := {}   ## Reflections.lights
 
 
 ## world.gd, on its worker thread before the town is split into pieces: placements, signs, lamps, trees, colliders.
@@ -52,6 +58,18 @@ func _ready() -> void:
 	add_to_group("music_town")
 	if not _dressed:
 		_dress()
+
+
+## The lamps and windows in the river and stream, and damp spots under every third street lamp (reflections.gd). world.gd, once all the town's
+## pieces are back in.
+func reflect() -> void:
+	var all := await Reflections.light_water(self, _lights)
+	var spots := []
+	var lamps := get_children().filter(func(c): return c.get_script() == LAMP_SCRIPT and c.get_node("Light") is SpotLight3D)
+	for i in range(0, lamps.size(), 3):
+		spots.append([(lamps[i] as Node3D).to_global(Vector3(0, 0, -2.3)), lamps[i].global_basis.x])   # in the gutter
+	await get_tree().physics_frame   # its last colliders have only just gone in
+	Reflections.wet(self, spots, all)
 
 
 func _dress() -> void:
@@ -115,6 +133,11 @@ func _dress() -> void:
 		sg.group = int(l.group)
 		sg.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.14, float(l.z)))
 		add_child(sg)
+	_lights = Reflections.lights(self)
+	for k in WATER_PANES:
+		var house := find_child("Bld_" + k, true, false) as Node3D
+		for at: Vector3 in WATER_PANES[k]:
+			Reflections._add(_lights, Reflections._under(self, house) * at, 0.7)
 
 
 ## On at dusk with the street lamps (lamp.gd). No shadows, and gone past 75 m, where only the glowing glass shows.
@@ -184,6 +207,7 @@ func _water() -> void:
 			m.set_shader_parameter("flow", 0.18)
 		for s in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(s, m)
+		mi.add_to_group(Reflections.WATER)
 		if n.begins_with("NoColRiver") or n.begins_with("NoColStream") or n.begins_with("NoColPool"):
 			Shallows.add(mi)
 	var road := preload("res://scripts/mountain_road.gd")

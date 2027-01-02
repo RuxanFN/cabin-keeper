@@ -715,6 +715,7 @@ func _falls(far: Node3D) -> void:
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
 				if river or n.contains("Pool"):
+					mi.add_to_group(Reflections.WATER)
 					Shallows.add(mi)
 			else:
 				_vista(mi, 0.1 if big else 0.2)
@@ -865,6 +866,7 @@ func finish_zone() -> void:
 	_whole_tufts()
 	_apply_weather()
 	_light_props()
+	_reflections()
 	village.open()
 	mine.open()
 	syrup.open()
@@ -959,6 +961,31 @@ func _apply_weather() -> void:
 	# the slushy wheel-track strips read as sludge on the asphalt: the road stays clear (Kevin, 2026-12-10)
 	for mi in $Ground/Road.find_children("Road_tracks*", "MeshInstance3D", true, false):
 		mi.visible = false
+
+
+## The lamps and windows in the village's water, and a damp spot on the road by every other lamp that stands at it (reflections.gd).
+func _reflections() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var all := await Reflections.light_water(self, Reflections.lights(self))
+	var spots := []
+	var seen := 0
+	for l: Node3D in find_children("*", "Light3D", true, false):
+		var street := l is SpotLight3D and l.get_parent().has_method("lit")
+		if not street and not l in _lamps:
+			continue
+		var best := Vector3.INF
+		for p in path:
+			var q := to_global(p)
+			if q.distance_squared_to(l.global_position) < best.distance_squared_to(l.global_position):
+				best = q
+		var off := (l.global_position - best) * Vector3(1, 0, 1)
+		if off.length() > 8.0:
+			continue
+		seen += 1
+		if seen % 2 == 1:
+			spots.append([best + off.limit_length(1.8), off.cross(Vector3.UP)])
+	Reflections.wet(self, spots, all)
 
 
 ## Lights and smoke for the props (on the main thread: the smoke's cloud sheet is a texture).
