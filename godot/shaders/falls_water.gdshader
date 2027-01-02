@@ -9,6 +9,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
 global uniform vec4 ck_alpen;   // xyz: where the sun is (sky.gd)
+#include "res://shaders/mirror.gdshaderinc"
 #include "low_sun.gdshaderinc"
 #include "mist.gdshaderinc"
 uniform vec4 deep : source_color = vec4(0.08, 0.16, 0.21, 1.0);      // town_water.gdshader's
@@ -81,11 +82,13 @@ void fragment() {
 		vec3 r = wq_ripples(wp.xz, TIME, 0.6, length(fwidth(wp.xz)));
 		vec2 g = r.yz * (0.08 + 0.14 * wk);
 		float tone = r.x + 0.5;
+		float matte = 0.0;   // foam mirrors nothing
 		if (kind == 1) {
 			vec3 w = rw_river(vec2(UV.x, rw_down(UV)), TIME * speed / 6.0, TIME);
 			tone = w.x;
 			NORMAL_MAP = normalize(vec3(-(vec2(w.y, -w.z) + g), 1.0)) * 0.5 + 0.5;
 			col = mix(deep.rgb, shallow.rgb, tone * 0.35);
+			g += vec2(w.y, -w.z);
 		} else {
 			float white = 0.0;
 			if (win.z > 0.0) {   // real waves
@@ -114,7 +117,9 @@ void fragment() {
 			NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-g.x, 1.0, -g.y)), 0.0)).xyz);
 			col = mix(mix(deep.rgb, shallow.rgb, tone * 0.35), vec3(0.82, 0.90, 0.94), clamp(white, 0.0, 0.92));
 			ROUGHNESS = mix(ROUGHNESS, 0.5, clamp(white, 0.0, 1.0));
+			matte = clamp(white, 0.0, 1.0);
 		}
+		EMISSION = mirror_at(wp, normalize(CAMERA_POSITION_WORLD - wp), normalize(vec3(-g.x, 1.0, -g.y))) * (1.0 - matte);
 	}
 	ALBEDO = col;
 	v_spec = SPECULAR;

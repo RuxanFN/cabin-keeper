@@ -77,12 +77,7 @@ func _build() -> void:
 		for i in mesh.mesh.get_surface_count():
 			var m := mesh.mesh.surface_get_material(i) as BaseMaterial3D
 			if m and m.resource_name == "ClearGlass":
-				var g := m.duplicate() as BaseMaterial3D
-				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				g.albedo_color.a = 0.14
-				g.roughness = 0.05
-				g.metallic_specular = 0.9
-				clear = g
+				clear = Reflections.glass(m)
 			elif m and m.resource_name == "BedDark":
 				dark = m
 		rooms[house] = {"xf": xf, "w": w, "porch": float(b.get("porch", 0.0)), "layout": L, "root": root, "door": door, "inner": inner,

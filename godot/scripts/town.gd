@@ -52,6 +52,20 @@ func _ready() -> void:
 	add_to_group("music_town")
 	if not _dressed:
 		_dress()
+	_reflections()
+
+
+## The lamps and windows in the river and stream, and damp spots under every third street lamp (reflections.gd).
+func _reflections() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Reflections.light_water(self)
+	var spots := []
+	var lamps := get_children().filter(func(c): return c.get_script() == LAMP_SCRIPT and c.get_node("Light") is SpotLight3D)
+	for i in range(0, lamps.size(), 3):
+		var head: Vector3 = lamps[i].get_node("Light").global_position
+		spots.append([Vector3(head.x, lamps[i].global_position.y, head.z), head])
+	Reflections.wet(self, spots)
 
 
 func _dress() -> void:
