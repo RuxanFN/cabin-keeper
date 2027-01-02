@@ -1614,6 +1614,14 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **Models:** `blender/build_payoffs.py -- payoffs` (jars, hammer, glass, coin, and the purse and rockets). **Sounds:** `PAYOFFS` in `tools/pad_sounds/sounds.py`. Until they are recorded, `Sfx.either(new, old)` plays the nearest recording there is; once they are in, nothing has to change.
 - **Check:** `-- --check --only tip_jar`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> jar`.
 
+### The golden guest (Kevin, 2027-01-02)
+- **`golden_guest.gd` (`GoldenGuest`, a child of `Guests`):** about one plain night in eight from night 5 (`due`, `come`), somebody from `WHO` takes a seat. They are ordinary guests with `data.gold` and one extra need, `data.wish`, in the same tables as every other need (`D.NEEDS`, `NEED_PX`, `NEED_FAIL`, `NbContent.need_info`). Design: `docs/superpowers/specs/2027-01-02-golden-guest-design.md`.
+- **The wishes:** `snowball` (`Snowballs._hit_person` asks `GoldenGuest.hit`), `hush` (seated near him, no talk, 20 s; counted in `comp_t`), `plain` (`Guest.receive` asks `tasted`: a "plain" bowl, so no stirring stars and no spices).
+- **The purse** is paid as your mitten catches it. The guest's meta `purse` says it has been paid and is in the night's save; quit before that and it is tossed again.
+- **The light round the door:** `shaders/gold_leak.gdshader` on four quads, two lights without shadows, only while they knock.
+- **To add one:** a line in `WHO` with a wish of its own, and their voice in `assets/sfx/voices/index.json`. Icons: `tools/draw_wish_icons.py`. **Sounds:** `gold_*` in `PAYOFFS` (`tools/pad_sounds/sounds.py`), nearest recordings until then.
+- **Check:** `-- --check --only golden_guest`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> gold`.
+
 ### The secret cellar (Kevin, 2026-12-31)
 - **`cellar.gd` (`Cellar`, a child of the inn):** the bookcase, the trapdoor, the cellar under the cabin and the cider. Design: `docs/superpowers/specs/2026-12-31-secret-cellar-design.md`.
 - **The trapdoor** is the floor's own boards: `Cellar.cut` splits the shell's `Floor*` surfaces along `HOLE` when the inn is built (`inn.gd prepare`, after the colliders). The rest hangs under the shell as `Cabin_floor`, the leaf as `HatchHinge`, so Decorate still paints both. The colliders are never cut: the floor is solid for everyone, always. Keep `HOLE` and `X0..Z1` in the Blender script the same, and nothing standing on it.

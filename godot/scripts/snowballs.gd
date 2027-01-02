@@ -357,6 +357,8 @@ func _hit_person(p: Guest, at: Vector3, v: Vector3) -> void:
 	_mark(p.torso, Vector3(core.x, at.y, core.z) + out * 0.17 * p.global_basis.get_scale().y, out if out != Vector3.ZERO else n, LASTS.body, 0.7)
 	if p.get("state") == "asleep":
 		return
+	if GoldenGuest.hit(p):   # she asked for it
+		return
 	var inside := _indoors(core)
 	_say(p, (WORDS_IN if inside else WORDS).pick_random())
 	if inside or _rng.randf() > throw_odds:

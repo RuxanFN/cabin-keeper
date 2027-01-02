@@ -5,7 +5,8 @@ extends Control
 ## purse above it: the pictures share a column at the screen's edge and the words end beside them; their name is centred over it all. Drawn by hand in art pixels.
 
 const D := preload("res://data/guests_data.gd")
-const ICON := {"cold": "it_blanket", "cocoa": "it_cup", "company": "up_bench", "cat": "it_cat", "sweet": "it_cookies", "music": "it_vinyl"}
+const ICON := {"cold": "it_blanket", "cocoa": "it_cup", "company": "up_bench", "cat": "it_cat", "sweet": "it_cookies", "music": "it_vinyl",
+	"snowball": "it_snowball", "hush": "it_hush", "plain": "it_bowl"}
 const W := 190         ## art pixels across
 const PIC := 28        ## the pictures' column at the right
 const COL := 154       ## where the words beside it end

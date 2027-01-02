@@ -99,3 +99,60 @@ func _jar() -> void:
 	await snap()
 	print("coins ", GameState.g.coins, " jar ", GameState.g.tipJar)
 	sheet("jar", 4)
+
+
+func _gold() -> void:
+	var gs := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	gs.clear_guests()
+	GameState.n.open = true
+	inn.get_node("Fire").set_door(false)
+	for k in 3:
+		gs.clear_guests()
+		var d: Dictionary = GoldenGuest.WHO[k].duplicate(true)
+		d.gold = true
+		d.visits = 0
+		var g := gs.add_guest(d, 0)
+		g.state = "knocking"
+		g.visible = true
+		g.position = Vector3(2.0, 0.07, 3.95)
+		g.rotation.y = PI
+		g.pose_sit(false)
+		p.global_position = inn.to_global(Vector3(1.2, 0.05, 0.3))
+		p.rotation.y = PI - 0.25
+		p.cam.rotation.x = -0.25
+		await wait(2.5)
+		if k == 0:
+			await snap("door")
+			p.global_position = inn.to_global(Vector3(0.9, 0.1, 6.2))
+			p.rotation.y = -0.45
+			p.cam.rotation.x = 0.0
+			await wait(0.8)
+			await snap("porch")
+		p.global_position = inn.to_global(Vector3(-0.2, 0.05, 0.9))
+		p.rotation.y = PI + 1.0
+		p.cam.rotation.x = -0.1
+		inn.get_node("Fire").set_door(true)
+		g.arrive_knocking(0)
+		await wait(1.7)
+		await snap("in%d" % k)
+		while g.state != "sitting":
+			await get_tree().process_frame
+		await wait(1.0)
+		var s: Dictionary = gs.seat(0)
+		var eye := gs.seat_front(s) + Vector3(sin(s.ry), 0, cos(s.ry)) * 0.9
+		p.global_position = inn.to_global(eye + Vector3(0, 0.05, 0))
+		var to := gs.to_global(g.position) - p.global_position
+		p.rotation.y = atan2(-to.x, -to.z)
+		p.cam.rotation.x = -0.2
+		await wait(0.6)
+		await snap("sit%d" % k)
+		if k == 0:
+			g.talked = true
+			(get_tree().get_first_node_in_group("snowballs") as Snowballs)._hit_person(g, g.global_position + Vector3.UP, Vector3(0, 0, -5))
+			await wait(1.1)
+			while not HandMove.running:
+				await get_tree().process_frame
+			for t in [0.3, 0.3, 0.2, 0.15, 0.35, 0.9, 0.4]:
+				await wait(t)
+				await snap("purse" if t == 0.35 else "")
+	sheet("gold", 4)

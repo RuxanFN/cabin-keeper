@@ -425,7 +425,7 @@ PAYOFFS = {   # the tip jar, the golden guest and the fireworks (Kevin, 2027-01-
     'jar_smash': (3, 2.6, 'a hammer smashing a big thick glass jar full of coins: one hard punchy bright glass burst, then a loud rich cascade of hundreds of brass coins pouring over a wooden counter'),
     'jar_set': (2, .9, 'an empty heavy glass jar set down on a wooden counter, a solid hollow glassy thunk'),
     'coins_sweep': (3, 1.4, 'a big heap of brass coins swept together over a wooden counter by a hand, rich heavy rattling slide'),
-    'gold_knock': (2, 3.0, 'three slow deep stately knocks on a heavy wooden cabin door, each followed by a soft warm shimmer of tiny golden bells'),
+    'gold_knock': (2, 3.0, 'two slow deep stately knocks half a second apart on a heavy wooden cabin door, each followed by a soft warm shimmer of tiny golden bells'),
     'gold_enter': (1, 4.0, 'a warm magical swell of small golden bells and soft harp, rising gently and glittering away'),
     'gold_pay': (2, 2.5, 'a fat leather purse full of gold coins dropped on a wooden table, one heavy thump and a loud rich burst of jingling coins'),
     'rocket_plant': (3, .9, 'a thin wooden stick pushed firmly down into packed snow, a short crunchy squeak'),
