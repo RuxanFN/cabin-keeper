@@ -11,7 +11,7 @@ const FAR := {
 	"potties": 60.0, "pond": 150.0, "birds": 100.0, "fire": 60.0, "swing": 40.0,
 	"car_lamps": 25.0, "car_radio": 25.0, "car_trunk": 25.0, "car_thermos": 25.0, "car_brush": 25.0, "car_cat": 25.0, "car_trinkets": 25.0,
 	"car_trip": 25.0, "car_shine": 40.0, "arcade": 40.0, "town_birds": 150.0, "balloon_field": 250.0, "fair_ride": 150.0, "fair_water": 120.0,
-	"ski_lift": 200.0, "ski_hill": 200.0, "fishing_village": 250.0, "peak_life": 400.0, "road_life": 0.0, "road_people": 0.0, "road_wildlife": 0.0,
+	"ski_lift": 200.0, "ski_hill": 200.0, "fishing_village": 250.0, "peak_life": 400.0, "road_life": 0.0, "road_people": 0.0,
 	"fair_people": 90.0, "ski_people": 90.0,
 }
 ## And these are shown on the screen or heard, but follow nothing you see move: at most every other frame, wherever you are.

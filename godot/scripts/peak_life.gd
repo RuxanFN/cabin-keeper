@@ -414,7 +414,6 @@ func _avalanche(dt: float, cam: Camera3D) -> void:
 		puffs.append([mi, avalanche_t, mi.position, randf_range(30.0, 55.0)])
 	if not rumbled and avalanche_t > avalanche_path[0].distance_to(cam.global_position) / SOUND:
 		rumbled = true
-		Sfx.play("tree_fall", null, 0.55, 0.32)
 		Sfx.play("gust_out", null, 0.4, 0.5)
 	for pf in puffs.duplicate():
 		var age: float = avalanche_t - pf[1]

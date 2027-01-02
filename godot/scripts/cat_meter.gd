@@ -52,7 +52,7 @@ func _process(_dt: float) -> void:
 	var z := PixelHud.zoom()
 	scale = Vector2(z, z)
 	texture_filter = PixelHud.filter()
-	get_parent().material.set_shader_parameter("art", float(PixelHud.pixel()))
+	get_parent().material.set_shader_parameter("art", PixelHud.pixel())
 	position = Vector2(roundf((vp.x - size.x) / 2.0 / p) * p, roundf(vp.y * 0.72 / p) * p) * z
 
 

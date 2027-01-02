@@ -1,7 +1,6 @@
 class_name CarTrip
 extends Node
-## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like, which also stops the
-## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), the list of keys (K, hud_car_keys.gd), rattles over bumps and at speed, a door that freezes shut now and then at night, the
+## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), the list of keys (K, hud_car_keys.gd), rattles over bumps and at speed, a door that freezes shut now and then at night, the
 ## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall, put right by hand under the hood (car_fix.gd), and a
 ## flat, by holding E at the wheel for FIX_T (letting go starts it over), so a breakdown never leaves you stuck. A night has at most one stall, and the first
 ## night always has it, before you can drive to town (`Wake` job "engine"). Other breakdowns
@@ -297,7 +296,6 @@ func honk() -> void:
 	_horn_t = 0.0
 	_horn_end.stop()
 	horn.play()
-	get_tree().call_group("road_wildlife", "scare", car.global_position)
 	get_tree().call_group("road_traffic", "scare", car.global_position)   # an oncoming car toots back
 	get_tree().call_group("townfolk_life", "honked", car.global_position)   # heads turn in town
 

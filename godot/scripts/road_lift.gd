@@ -153,7 +153,7 @@ func plan(force := false) -> void:
 		at += 9.0
 
 
-## Open, level ground at the verge, no rail or fence between it and the road, and no animal crossing close by.
+## Open, level ground at the verge, no rail or fence between it and the road.
 func _spot_ok(at: float) -> bool:
 	var g := _at(at, VERGE)
 	var sc: RoadScatter = road.scatter
@@ -161,10 +161,10 @@ func _spot_ok(at: float) -> bool:
 		return false
 	if absf(g.y - _at(at, 0.0).y) > 0.7 or sc.probe.slope(g.x, g.z) > 0.35:
 		return false
-	return road.wildlife == null or not road.wildlife.events.any(func(e): return absf(e.s - at) < 45.0)
+	return true
 
 
-## World position of road distance `at`, `lat` metres right of the way to town, on the ground (RoadWildlife._at).
+## World position of road distance `at`, `lat` metres right of the way to town, on the ground.
 func _at(at: float, lat: float) -> Vector3:
 	var i := clampi(road.path_s.bsearch(at), 1, road.path.size() - 2)
 	var p: Vector3 = road.path[i]

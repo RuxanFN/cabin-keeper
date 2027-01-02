@@ -2,7 +2,7 @@ class_name PixelHud
 extends RefCounted
 ## The pieces of the 2.0 HUD (hud.gd and friends): lettering, pictures and bars straight on the scene, no boxes (Kevin, 2026-12-29).
 ## A block is laid out at `PixelUi.px()` screen pixels an art pixel, like a page, and drawn `zoom()` times as large, which makes its art
-## pixel `pixel()`: smaller than a page's, and always whole. `rimmed` gives everything under it one thin dark edge and a soft shade, so
+## pixel `pixel()`: smaller than a page's, and not always whole (the 75% size). `rimmed` gives everything under it one thin dark edge and a soft shade, so
 ## it reads over snow as well as over a dim room. Each block rebuilds when `sizes()` changes (window, text or HUD size).
 
 const DARK := PixelUi.OUTLINE
@@ -17,21 +17,23 @@ static var _sil := {}
 static var _full := {}
 
 
+## Changes when a block must be built again.
 static func sizes() -> Vector2i:
-	return Vector2i(PixelUi.px(), pixel())
+	return Vector2i(PixelUi.px(), roundi(pixel() * 100.0))
 
 
-## Screen pixels per art pixel of the HUD: 2 at 1080p, 3 at 1440p, 4 at 4K. "HUD size" in the settings and the largest text add a whole one; under 100% it is the nearest whole one down to 1.
-static func pixel() -> int:
+## Screen pixels per art pixel of the HUD at 100%: 2 at 1080p, 3 at 1440p, 4 at 4K. "HUD size" in the settings is a true share of that below 100%
+## (75%, the default: 1.5, 2.25, 3) and adds half a pixel a step above it.
+static func pixel() -> float:
 	var win := (PixelUi.window if PixelUi.window else (Engine.get_main_loop() as SceneTree).root).size
 	var k := maxi(2, mini(win.x / 850, win.y / 480))
 	var fits := maxi(k, mini(win.x / 420, win.y / 230))
 	var size := float(GameState.settings.get("hud", 1.0))
-	return clampi(roundi(k * PixelUi._text_k() * minf(size, 1.0)) + clampi(roundi((size - 1.0) * 2.0), 0, 2), 1, fits)
+	return clampf(roundi(k * PixelUi._text_k()) * minf(size, 1.0) + maxf(size - 1.0, 0.0) * 2.0, 1.0, fits)
 
 
 static func zoom() -> float:
-	return float(pixel()) / PixelUi.px()
+	return pixel() / PixelUi.px()
 
 
 ## The screen as the HUD's blocks see it: they are laid out in this and drawn `zoom()` times as large (`fill`).
@@ -45,11 +47,12 @@ static func fill(c: Control) -> void:
 	c.size = area(c)
 	c.texture_filter = filter()
 	if c.get_parent() is CanvasGroup:
-		c.get_parent().material.set_shader_parameter("art", float(pixel()))
+		c.get_parent().material.set_shader_parameter("art", pixel())
 
 
+## Nearest on whole pixels; between them it would draw some art pixels wider than others, so those are smoothed.
 static func filter() -> CanvasItem.TextureFilter:
-	return CanvasItem.TEXTURE_FILTER_NEAREST
+	return CanvasItem.TEXTURE_FILTER_NEAREST if is_equal_approx(pixel(), roundf(pixel())) else CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 ## Words in `color`, with a dark pixel outline where nothing round them is `rimmed`.
