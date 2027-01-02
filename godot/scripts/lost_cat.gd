@@ -1,7 +1,7 @@
 class_name LostCat
 extends LostTrail
-## Night 7 (Christian, 2026-12-29): Biscuit is missing. She slips out past a guest's boots; you take Ada's lantern and follow small paw prints round the cabin, past the pond and through a gap in the back
-## fence to an old shed in the woods, where she lies curled round a lost kitten to keep it warm. Both go inside your coat, and you walk them home.
+## Night 7 (Christian, 2026-12-29): Biscuit is missing. Once everybody has eaten she hears something outside and is gone (CatAway: the scene, 2027-01-02); you take Ada's lantern and follow small paw prints round the cabin, past the pond and through a gap in the back
+## fence to an old shed in the woods, where she lies curled round a lost kitten to keep it warm. You pick both up, one in each hand, and walk them home.
 ## A child of the inn, so every position is in the cabin's coordinates. The shed stands there every night.
 ## `n.lost` is how far it is (Lost); the night's clock waits meanwhile. `n` is never saved: a night loaded partway starts again with Biscuit at home, and `g.learned.kitten` says it is all done.
 ## She is the inn's own Biscuit (cat.gd) with her brain switched off, moved about and animated from here.
@@ -10,11 +10,14 @@ const SHED_YAW := 0.12
 const NEST := Vector3(-0.62, 0.235, -0.50)  ## in the shed: HayNest (build_clay_props.py `old_shed`)
 const HINGE_AJAR := 0.22
 const HINGE_OPEN := 1.9
-const COAT_AT := Vector3(0.0, -0.40, -0.27)   ## the coat's opening, from your eyes
-const IN_COAT := Vector3(-0.045, -0.46, 0.035)    ## Biscuit in it, on her haunches
-const KIT_IN_COAT := Vector3(0.125, -0.145, -0.015)
+## One in each hand (CatHold): where they are from your eyes, as your body faces, and which way their noses point; then the mitten under each, in its own space.
+const CAT_HELD := Vector3(-0.11, -0.61, -0.24)
+const CAT_TURN := PI - 0.35   ## her nose to your left, her side against you
+const KIT_HELD := Vector3(0.22, -0.43, -0.45)
+const KIT_TURN := -2.3        ## looking back at the two of you
+const CAT_HAND := {"at": Vector3(0.05, -0.002, -0.035), "fingers": Vector3(-0.5, 0.12, 0.8), "back": Vector3(0, -1, -0.2)}   ## as Cat.CRADLE's left
+const KIT_HAND := {"at": Vector3(0.0, -0.01, 0.0), "fingers": Vector3(0.9, 0.15, 0.2), "back": Vector3(0, -1, 0)}
 const KITTEN := 0.48   ## as Kittens has them
-const LIFT := 1.1      ## s from the hay into the coat, and out of it again
 
 static var inst: LostCat
 
@@ -31,10 +34,16 @@ var _shut: CollisionShape3D
 var _kit: Node3D
 var _kit_rig: CatRig
 var _kit_pose := {}
-var _coat: Node3D
+var _hands: Array = []         ## CatHold: the left under her, the right under the kitten
+var _hold: Node3D              ## their little light goes with your eyes
+var _knelt := false            ## you knelt down for it by yourself: up again
+var _away: CatAway
 var _glow: OmniLight3D
-var _k := 0.0                  ## 0 in the hay (or by the fire), 1 in the coat
-var _down := false             ## on the way out of it
+var _k := 0.0                  ## 0 in the hay (or by the fire), 1 in your hands
+var _at := 0.0                 ## s on the way there: the hands come, then lift
+var _coming := 0.5             ## s the hands take to come
+var _down := false             ## on the way out of them
+var _going: Array = []         ## and where to: her place and the kitten's (world)
 var _prints: Array = []        ## [x, z, yaw, side] still to be pressed
 var _print_t := 0.0
 var _mew_t := 3.0
@@ -155,7 +164,13 @@ func _process(dt: float) -> void:
 	_t += dt
 	if not is_same(_night, GameState.n):
 		_new_night()
-	if not is_lost_night() or GameState.n.get("over", false):
+	if is_instance_valid(_away):
+		return
+	if GameState.n.get("over", false):
+		return
+	if LostTrail.case_due() and GameState.n.get("open", false) and not out():
+		_show_case(dt)
+	if not is_lost_night():
 		return
 	match stage():
 		Lost.NO: _before(dt)
@@ -170,15 +185,18 @@ func _new_night() -> void:
 	_prints.clear()
 	_print_t = 0.0
 	_down = false
-	for x in [_lamp, _kit, _coat]:
+	for x in [_lamp, _kit, _hold, _away]:
 		if is_instance_valid(x):
 			x.queue_free()
 	_lamp = null
 	_kit = null
-	_coat = null
+	_hold = null
+	_away = null
+	_drop_hands()
 	if cat().has_meta("lost"):   # a night cut short with her away
 		_give_back()
 		cat().place_cat()
+		cat().reset_physics_interpolation()
 	door = false
 	_shut.disabled = false
 	_hinge.rotation.y = HINGE_AJAR
@@ -191,34 +209,57 @@ func _new_night() -> void:
 		if stage() == Lost.HOME:
 			open_door(true)
 			_dress()
+			_at = 99.0
 			_k = 1.0
 
 
-## She is at home until somebody has come in and you are looking the other way.
+## She is at home until everybody has eaten.
 func _before(dt: float) -> void:
-	var seated: Array = mgr.guests.filter(func(g): return g.state in ["sitting", "fed"])
-	var c := cat()
-	if CarCat.riding() or seated.is_empty():
-		return
-	_wait += dt
-	if _wait < 6.0 or c.carried or c.spot == "lap" or GameState.ui_open or mgr.convo.on or _seen(c):
+	if not _settled(dt):
 		return
 	GameState.n["lost"] = Lost.OUT
 	GameState.n["clockHeld"] = true
+	_away = CatAway.new(self)
+	_away.over.connect(_gone)
+	add_child(_away)
+
+
+## Everybody has eaten, you are in the room with nothing in hand to do, and that for 3 s: time for a scene with her.
+func _settled(dt: float) -> bool:
+	var c := cat()
+	var fed: bool = not mgr.guests.is_empty() and mgr.guests.all(func(g): return g.state in ["fed", "asleep"] and not g.pending().has("cat"))   # nor while somebody still waits to hold her
+	if CarCat.riding() or not fed or c.carried or c.aloft or c.spot == "lap" or GameState.ui_open or mgr.convo.on or not mgr.player_inside() or HandMove.running > 0 \
+			or mgr.player().seated or not flow.cine.is_empty():
+		return false
+	_wait += dt
+	return _wait >= 3.0
+
+
+## Night 10: she finds the bookcase (CatCase). A night on which not everybody ate has it the next.
+func _show_case(dt: float) -> void:
+	if not _settled(dt):
+		return
+	_away = CatCase.new(self)
+	_away.over.connect(func():
+		_away = null
+		GameState.g["caseShown"] = true
+		_give_back()
+		cat().reset_physics_interpolation()
+		GameState.save_game()
+		mgr.toast("%s found something. One of the books in the case is loose." % cat().cat_name()))
+	add_child(_away)
+
+
+func _gone() -> void:
+	_away = null
 	_curl_up()
-	var nm := c.cat_name()
-	Sfx.play("meow", inn.to_global(Vector3(2.0, 0.3, 5.0)), 0.6)
-	get_tree().create_timer(2.5).timeout.connect(func():
-		if stage() == Lost.OUT and is_instance_valid(seated[0]):
-			seated[0].say("Did you mean to let the cat out? Something small shot past my boots when I came in. Round the back, in a hurry."))
-	get_tree().create_timer(7.0).timeout.connect(func():
+	var awake: Array = mgr.guests.filter(func(g): return g.state == "fed")
+	get_tree().create_timer(1.2).timeout.connect(func():
+		if stage() == Lost.OUT and not awake.is_empty() and is_instance_valid(awake[0]):
+			awake[0].say("Your cat just let herself out. Round the back, in a hurry."))
+	get_tree().create_timer(4.5).timeout.connect(func():
 		if stage() == Lost.OUT:
-			mgr.toast("%s is gone. Paw prints outside. Take Ada's lantern." % nm))
-
-
-func _seen(c: Cat) -> bool:
-	var p: Node3D = mgr.player()
-	return mgr.player_inside() and p.cam.current and p.cam.is_position_in_frustum(c.global_position + Vector3(0, 0.2, 0))
+			mgr.toast("%s is gone. Paw prints outside. Take Ada's lantern." % cat().cat_name()))
 
 
 func take_lamp() -> void:
@@ -303,9 +344,12 @@ func _lay_trail(dt: float) -> void:
 		return
 	var all := inn.get_parent().find_children("*", "NpcPrints", true, false)
 	for i in mini(5, _prints.size()):
-		var s: Array = _prints.pop_front()
-		if not all.is_empty():
-			all[0].print_at(s[4], s[0], s[1], s[2], s[3])
+		press(_prints.pop_front(), all)
+
+
+func press(s: Array, all := inn.get_parent().find_children("*", "NpcPrints", true, false)) -> void:
+	if not all.is_empty():
+		all[0].print_at(s[4], s[0], s[1], s[2], s[3])
 
 
 ## Every print of the trail: [world x, z, yaw, side, foot]. The same each time it is asked.
@@ -316,32 +360,38 @@ func steps() -> Array:
 	return AnimalTracks.walk("cat", AnimalTracks.way(points, 0.13, rng), rng)
 
 
-# ---------------------------------------------------------------- inside your coat
+# ---------------------------------------------------------------- one in each hand
 
 func tuck() -> void:
 	if stage() != Lost.OUT or not door:
 		return
 	GameState.n["lost"] = Lost.HOME
+	GameState.n["handsFree"] = true   # the lantern goes on your belt, and lights the way from there
+	_at = 0.0
 	_k = 0.0
+	_down = false
 	_dress()
+	_knelt = CatHold.kneel(mgr.player())
 	Sfx.play("slot_cloth")
 	cat().meow("mrrp")
-	mgr.toast("Both tucked in your coat. Walk home. Don't run.")
+	mgr.toast("One in each hand. Walk home. Don't run.")
+
+
+func _stand_up() -> void:
+	if _knelt:
+		_knelt = false
+		mgr.player().crouching = false
 
 
 func _dress() -> void:
-	var src := (load("res://assets/models/clay_cat.glb") as PackedScene).instantiate()
-	_coat = src.get_node("Coat_tuck")
-	src.remove_child(_coat)
-	src.free()
-	for m: MeshInstance3D in _coat.find_children("*", "MeshInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if m.name.begins_with("CoatWool"):
-			ClayLook.tint(m, 0, Wardrobe.colour(Wardrobe.who(), "coat", GameState.g.get("wear", {})))
-	add_child(_coat)
-	_coat.top_level = true
-	_coat.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it keeps up with the drawn camera
-	# the held lantern hangs a hand's breadth away and burnt them out white: it skips Hands.LAMP_LAYER, and they have a little light of their own
+	_drop_hands()
+	_hold = Node3D.new()
+	add_child(_hold)
+	_hold.top_level = true
+	_hold.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it keeps up with the drawn camera
+	for i in 2:
+		_hands.append(CatHold.new(mgr.player().hands, _hold, i == 0))
+	# a light this close burnt them out white: they skip Hands.LAMP_LAYER, and have a little one of their own
 	for m: MeshInstance3D in _worn():
 		m.set_meta("drawn", [m.layers, m.cast_shadow])
 		_layer(m, Hands.LAMP_LAYER)
@@ -350,36 +400,53 @@ func _dress() -> void:
 	_glow.light_color = Color("FFB15A")
 	_glow.omni_range = 1.6
 	_glow.light_cull_mask = Hands.LAMP_LAYER
-	_glow.position = Vector3(0.35, 0.40, -0.40)
-	_coat.add_child(_glow)
+	_glow.position = Vector3(0.06, 0.05, -0.12)
+	_hold.add_child(_glow)
+
+
+func _drop_hands() -> void:
+	for h in _hands:
+		h.free_arm()
+	_hands.clear()
 
 
 func _worn() -> Array:
-	return [cat().rig.root, _kit, _coat].filter(func(x): return x != null).reduce(func(l, x): return l + x.find_children("*", "MeshInstance3D", true, false), [])
+	return [cat().rig.root, _kit, _hold].filter(func(x): return x != null).reduce(func(l, x): return l + x.find_children("*", "MeshInstance3D", true, false), [])
 
 
 func _carry(dt: float) -> void:
 	var pl: Node3D = mgr.player()
-	_k = move_toward(_k, 0.0 if _down else 1.0, dt / LIFT)
-	var eye: Transform3D = pl.cam.get_global_transform_interpolated()
-	var yaw := Basis(Vector3.UP, eye.basis.get_euler().y)
-	var e := smoothstep(0.0, 1.0, _k)
-	var there := Transform3D(yaw, eye.origin + yaw * COAT_AT + Vector3(0, sin(_t * 1.6) * 0.004, 0))
-	_coat.global_transform = there.translated(Vector3(0, -0.5 * (1.0 - e), 0))
+	var eye := CatHold.eyes(pl)
+	var facing := eye.basis.get_euler().y
+	var froms: Array = _going if _down else [_nest(), _kit_nest()]
+	var helds := [Transform3D(Basis(Vector3.UP, facing + CAT_TURN), eye.origin + eye.basis * CAT_HELD),
+		Transform3D(Basis(Vector3.UP, facing + KIT_TURN) * Basis.from_scale(Vector3.ONE * KITTEN), eye.origin + eye.basis * KIT_HELD)]
+	if _at == 0.0 and not _down or _down and _coming < 0.0:
+		_coming = CatHold.coming(maxf(absf(angle_difference(froms[0].basis.get_euler().y, facing + CAT_TURN)), absf(angle_difference(froms[1].basis.get_euler().y, facing + KIT_TURN))))
+		if _down:
+			_at = _coming + CatHold.LIFT
+	_at = clampf(_at + (-dt if _down else dt), 0.0, _coming + CatHold.LIFT)
+	var r := clampf(_at / _coming, 0.0, 1.0)           # the hands are there, and the two have turned to you
+	_k = 1.0 if _at >= _coming + CatHold.LIFT else clampf((_at - _coming) / CatHold.LIFT, 0.0, 1.0)
+	if not _down and _k > 0.25:
+		_stand_up()
+	_hold.global_transform = eye
+	var breath := Vector3(0, sin(_t * 1.6) * 0.003, 0) * _k
 	var c := cat()
-	var home := _bed()
-	var from := inn.global_transform * Transform3D(Basis(Vector3.UP, home.face), home.p) if _down else _nest()
-	var kit_from := from * Transform3D(Basis(Vector3.UP, 0.5) * Basis.from_scale(Vector3.ONE * KITTEN), Vector3(0.06, 0, 0.2))
-	c.global_transform = from.interpolate_with(there * Transform3D(Basis(Vector3.UP, PI - 0.55), IN_COAT), e)
-	_kit.global_transform = kit_from.interpolate_with(there * Transform3D(Basis(Vector3.UP, PI + 1.0) * Basis.from_scale(Vector3.ONE * KITTEN), KIT_IN_COAT), smoothstep(0.1, 1.0, _k))
-	c.pose = "sit" if _k > 0.3 else "loaf"
+	var shown: bool = pl.cam.current and pl.hands._layer.visible   # not from the driver's seat
+	for i in 2:
+		var who: Node3D = [c, _kit][i]
+		var x := CatHold.between(eye, froms[i], helds[i], _k).translated(breath)
+		var was: float = froms[i].basis.get_euler().y
+		who.global_transform = Transform3D(Basis(Vector3.UP, lerp_angle(was, helds[i].basis.get_euler().y, smoothstep(0.0, 1.0, r))) * Basis.from_scale(x.basis.get_scale()), x.origin)
+		who.visible = shown
+		_hands[i].place(Transform3D(x.basis.orthonormalized() * Basis.from_scale(x.basis.get_scale() / (KITTEN if i == 1 else 1.0)), x.origin), [CAT_HAND, KIT_HAND][i], r, eye, Cat.SHOULDER)
+		_hands[i].arm.visible = shown
+	c.pose = "held" if _k > 0.05 else "loaf"
+	c.aloft = _k > 0.0
 	c.spot = "floor"
 	_animate(dt, true)
-	var shown: bool = pl.cam.current and pl.hands._layer.visible   # not from the driver's seat
-	_coat.visible = shown
-	c.visible = shown
-	_kit.visible = shown
-	_glow.light_energy = (0.55 if pl.hands.held_key == "lantern" else 0.10) * NightSky.I2E
+	_glow.light_energy = (0.55 if GameState.n.get("lantern", false) and not mgr.player_inside() else 0.10) * NightSky.I2E
 	GameState.n["cat_pos"] = c.global_position
 	_mew_t -= dt
 	if _mew_t < 0.0:
@@ -389,8 +456,8 @@ func _carry(dt: float) -> void:
 	if _ran_t < 0.0 and Keys.held(KEY_SHIFT) and Input.get_vector("left", "right", "forward", "back") != Vector2.ZERO:
 		_ran_t = 14.0
 		c.meow("mrrp")
-		mgr.toast("Claws! No running with them in your coat.")
-	if _down and _k <= 0.0:
+		mgr.toast("Claws! No running with them in your hands.")
+	if _down and _at <= 0.0:
 		_home()
 
 
@@ -405,6 +472,14 @@ func set_down() -> void:
 	if stage() != Lost.HOME or _down or _k < 1.0:
 		return
 	_down = true
+	_coming = -1.0
+	var bed := _bed()
+	var at := Vector3(bed.p.x, 0, bed.p.z)
+	var to := (bed.approach as Vector3) - at if bed.has("approach") else (mgr.player_local() - at) * Vector3(1, 0, 1)   # the kitten beside it, on your side
+	at += to.normalized() * (0.55 if bed.has("approach") else 0.42)
+	_going = [inn.global_transform * Transform3D(Basis(Vector3.UP, bed.face), bed.p),
+		inn.global_transform * Transform3D(Basis(Vector3.UP, atan2(at.z - bed.p.z, bed.p.x - at.x)) * Basis.from_scale(Vector3.ONE * KITTEN), at)]
+	_knelt = CatHold.kneel(mgr.player())
 	Sfx.play("slot_cloth")
 
 
@@ -417,12 +492,12 @@ func _home() -> void:
 	GameState.n["lantern"] = false
 	if is_instance_valid(_lamp):
 		_lamp.visible = true
+	_stand_up()
 	_undress()
-	_coat.queue_free()
-	_coat = null
-	var kit_at := inn.to_local(_kit.global_position)
-	_kit.queue_free()
-	_kit = null
+	_drop_hands()
+	_hold.queue_free()
+	_hold = null
+	var kit := inn.global_transform.affine_inverse() * _kit.global_transform
 	_give_back()
 	c.position = bed.p
 	c.face = bed.face
@@ -435,10 +510,21 @@ func _home() -> void:
 	g.kittens = maxi(1, int(g.get("kittens", 0)))
 	g.learned["kitten"] = true
 	g.trust = maxf(float(g.get("trust", 0.2)), Cat.BOND[1])   # friends, after that
+	c.reset_physics_interpolation()
 	c.sync_kittens()
-	var o: Node3D = c.kittens.list[-1].o
-	o.position = Vector3(kit_at.x, 0, kit_at.z)
-	c.kittens.list[-1].wait = 6.0
+	var K: Dictionary = c.kittens.list[-1]   # it is the same one, sitting where you set it down
+	K.o.position = Vector3(kit.origin.x, 0, kit.origin.z)
+	K.face = kit.basis.get_euler().y
+	K.o.rotation.y = K.face
+	K.rig.root.queue_free()
+	_kit_rig.root.reparent(K.o, false)
+	K.rig = _kit_rig
+	K.p = _kit_pose.duplicate()
+	K.mode = "sit"
+	K.wait = 6.0
+	_kit.queue_free()
+	_kit = null
+	_kit_rig = null
 	for i in 8:
 		c.hearts(bed.p + Vector3((randf() - 0.5) * 0.5, 0.4, (randf() - 0.5) * 0.5))
 	Sfx.play("purr", c.global_position, 1.2)
@@ -470,6 +556,7 @@ func _give_back() -> void:
 	_undress()
 	var c := cat()
 	c.remove_meta("lost")
+	c.aloft = false
 	c.top_level = false
 	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	if not CarCat.riding():
@@ -479,7 +566,6 @@ func _give_back() -> void:
 		c._shadow.visible = true
 	c.scale = Vector3.ONE
 	c.rotation = Vector3(0, c.face, 0)
-	c.reset_physics_interpolation()
 
 
 # ---------------------------------------------------------------- the list (tutorial.gd). Biscuit cannot say anything on it: she is not here
@@ -493,7 +579,7 @@ func rows(T) -> Array:
 	return [
 		row.call("lamp", "it_lantern", "Take Ada's lantern", "", "On the floor by the door", func(): return StoryNights.LAMP_AT + Vector3(0, 0.5, 0), func(): return n.get("lantern", false) or n.has("lanternAt") or stage() > Lost.OUT),
 		row.call("prints", "it_paw", "Follow the paw prints", "", "From the porch steps", func(): return _next_print(T), func(): return door or stage() > Lost.OUT),
-		row.call("coat", "it_kitten", "Warm them in your coat", "", "In the hay", func(): return to_local(_nest().origin) + Vector3(0, 0.6, 0), past.call(Lost.OUT)),
+		row.call("both", "it_kitten", "Pick them both up", "", "In the hay", func(): return to_local(_nest().origin) + Vector3(0, 0.6, 0), past.call(Lost.OUT)),
 		row.call("home", "it_house", "Carry them home", "", "To the fire. Don't run", func(): return _bed().p + Vector3(0, 0.7, 0) if mgr.player_inside() else TutorialSteps.DOOR_AT, past.call(Lost.HOME))]
 
 

@@ -102,7 +102,7 @@ func scoop() -> bool:
 
 
 func _free() -> bool:
-	return not GameState.ui_open and not _keeper.seated and _keeper.can_process() and _keeper.visible and _keeper.hands.held_key_now() in ["", "snowball"] and Hands.cat_in_arms() == null
+	return not GameState.ui_open and not _keeper.seated and _keeper.can_process() and _keeper.visible and _keeper.hands.held_key_now() in ["", "snowball"] and not Hands.arms_full()
 
 
 func on_snow() -> bool:

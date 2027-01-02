@@ -26,7 +26,6 @@ const CRADLE := [
 	{"at": Vector3(-.01, .20, .11), "fingers": Vector3(1, -.25, .15), "back": Vector3(0, .35, 1)},   # the right comes over her hip, nearly straight, and holds her to you by her far side
 	{"at": Vector3(.05, -.002, -.035), "fingers": Vector3(-.5, .12, .8), "back": Vector3(0, -1, -.2)},   # the left is under her chest
 ]
-const CRADLE_SCALE := 1.5
 const SHOULDER := Vector3(.36, -.16, .44)   ## your right one, from your eyes: far enough back that the sleeve's end is out of view looking straight down
 ## On your left shoulder (G): where she is from your eyes, in the way you face, and how far her nose turns in towards your cheek.
 const PERCH_AT := Vector3(-.42, -.42, -.26)
@@ -92,7 +91,13 @@ var carried := false
 var perched := false            ## ... on your shoulder (then `carried` is true too, but your hands are your own)
 var _nuzzle := 20.0             ## s until she rubs her cheek on yours
 var _hands_were_free := false
-var _arms: Array = []           ## your two arms round her while she is carried: [the arm, its FpArm]
+var aloft := false              ## off the floor by somebody else's doing (cat_rig.gd: no paw reaches for it): on the way down out of your arms, or carried by LostCat
+var _lift_t := 0.0              ## s since you reached for her
+var _lift_from := Transform3D() ## where she was then, in the world
+var _knelt := false              ## you went down for her by yourself (CatHold.kneel)
+var _set_t := -1.0              ## s since you began to set her down (-1: nobody is): she is where she goes at once, and only drawn on the way
+var _set_from := Transform3D()  ## how you held her then, from your eyes
+var _arms: Array = []           ## CatHold: your two arms round her while she is carried
 var pet_count := 0
 var last_trust := -99.0
 var chat_t := 0.0
@@ -486,6 +491,7 @@ func place_cat() -> void:
 	position = s.p
 	face = s.face
 	rotation.y = face
+	_end_set()
 	if carried:
 		_free_hands()
 	rig.root.scale = Vector3.ONE
@@ -1491,6 +1497,8 @@ func update_find() -> void:
 # ---------------------------------------------------------------- picking her up
 
 func _prompt() -> String:
+	if _set_t >= 0.0:
+		return ""
 	if carried or has_meta("lost") or GameState.ui_open:   # lost_cat.gd has her
 		return ""
 	var nm := cat_name()
@@ -1499,7 +1507,7 @@ func _prompt() -> String:
 
 ## E pressed on her: a guest who wants to meet her makes it a pick-up at once; else tap = pet, hold = pick up.
 func press() -> void:
-	if carried:
+	if carried or _set_t >= 0.0:
 		return
 	if wants_cat() or Keys.held(KEY_SHIFT):
 		pick_up()
@@ -1508,6 +1516,14 @@ func press() -> void:
 
 
 func pick_up() -> void:
+	_end_set()
+	if gift.st == "mouth":   # what she was bringing you falls out of her mouth; she does not carry it about after that (Christian, 2027-01-02)
+		gift.drop()
+		if n.has("catFind"):
+			n.catFound = n.catFind
+	_lift_t = 0.0
+	_lift_from = global_transform
+	_knelt = position.y < .25 and CatHold.kneel(_player())
 	carried = true
 	perched = false
 	_hands_were_free = bool(n.get("handsFree", false))
@@ -1529,6 +1545,7 @@ func pick_up() -> void:
 
 ## Your hands are your own again. On your shoulder they already were.
 func _free_hands() -> void:
+	_rise()
 	carried = false
 	if not perched:
 		n.handsFree = _hands_were_free
@@ -1546,14 +1563,34 @@ func perch() -> void:
 	toast(cat_name() + " on your shoulder. G: down.")
 
 
+## A free bit of floor in front of you, or beside you; null if there is none.
+func _before_you() -> Variant:
+	var at := player_local()
+	var yaw := _player().global_rotation.y - (get_parent() as Node3D).global_rotation.y
+	for turn: float in [0.0, .35, -.35, .7, -.7, 1.1, -1.1]:
+		for d: float in [.72, .55]:
+			var p := at + Basis(Vector3.UP, yaw + turn) * Vector3(0, 0, -d)
+			if is_free(p.x, p.z, .12):
+				return p
+	return spot_near(at.x, at.z, [.45, .6])
+
+
 func put_down(near = null) -> void:
-	var p = spot_near(near.x, near.z, [.55, .7, .85]) if near != null else spot_near(player_local().x, player_local().z, [.45, .6])
+	var p = spot_near(near.x, near.z, [.55, .7, .85]) if near != null else _before_you()
 	if p == null:
 		p = Vector3(player_local().x, 0, player_local().z)
+	var held := carried and not perched and _arms.size() == 2 and is_inside_tree()
+	if held:
+		_set_from = CatHold.eyes(_player()).affine_inverse() * global_transform
 	_free_hands()
 	rig.root.scale = Vector3.ONE
 	top_level = false
 	position = Vector3(p.x, 0, p.z)
+	if held:   # your hands are full until she stands
+		_set_t = 0.0
+		aloft = true
+		n.handsFree = true
+		_knelt = CatHold.kneel(_player())
 	pose = "sit"
 	spot = "floor"
 	timer = 10.0 + _rng.randf() * 8.0
@@ -1623,33 +1660,74 @@ func use_arms() -> void:
 		put_down()
 
 
-## Lying across your arms, below your eyes, her head to your left; the arms run from your shoulders to the CRADLE holds.
-func _ride() -> void:
+## Lying across your arms, below your eyes, her head to your left; the arms run from your shoulders to the CRADLE holds (CatHold). She turns her side to you as
+## they come, and then they lift her.
+func _ride(dt: float) -> void:
 	var pl := _player()
-	if _arms.is_empty():
-		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # she keeps up with the drawn camera
-		for i in 2:
-			var a: Node3D = pl.hands._make_arm({"pose": "cradle", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": CRADLE_SCALE}, i == 1)
-			add_child(a)
-			_arms.append([a, FpArm.make(a)])
-	var eye: Transform3D = pl.cam.get_global_transform_interpolated()
-	var yaw := Basis(Vector3.UP, eye.basis.get_euler().y)
+	_lift_t += dt
+	_take_arms()
+	var eye := CatHold.eyes(pl)
+	var to := eye.basis.get_euler().y + PI - ARMS_TURN
+	var was := _lift_from.basis.get_euler().y
+	var coming := CatHold.coming(angle_difference(was, to))
+	var r := clampf(_lift_t / coming, 0.0, 1.0)
+	var up := clampf((_lift_t - coming) / CatHold.LIFT, 0.0, 1.0)
+	var held := Transform3D(Basis(Vector3.UP, to), eye.origin + eye.basis * ARMS_AT)
+	var x := CatHold.between(eye, _lift_from, held, up)
+	if up > .25:
+		_rise()
 	top_level = true
-	global_position = eye.origin + yaw * ARMS_AT
-	face = yaw.get_euler().y + PI - ARMS_TURN
-	rotation.y = face
-	pose = "held"
+	face = lerp_angle(was, to, smoothstep(0.0, 1.0, r))
+	global_transform = Transform3D(Basis(Vector3.UP, face) * Basis.from_scale(x.basis.get_scale()), x.origin)
+	pose = "held" if r >= 0.8 else "stand"
 	speed = 0.0
 	for i in 2:
-		var arm: Node3D = _arms[i][0]
-		var side := 1.0 - 2.0 * i
-		var h: Dictionary = CRADLE[i]
-		var z: Vector3 = -(h.fingers as Vector3).normalized()
-		var x: Vector3 = (h.back as Vector3).cross(z).normalized()
-		arm.transform = Transform3D(Basis(x * side, z.cross(x), z) * CRADLE_SCALE, h.at)
-		var sh := eye.origin + yaw * (SHOULDER * Vector3(side, 1, 1))
-		Hands.point(arm, sh)
-		_arms[i][1].reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)
+		_arms[i].place(x, CRADLE[i], r, eye, SHOULDER)
+
+
+func _rise() -> void:
+	if _knelt:
+		_knelt = false
+		_player().crouching = false
+
+
+func _take_arms() -> void:
+	if not _arms.is_empty():
+		return
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # she keeps up with the drawn camera
+	for i in 2:
+		_arms.append(CatHold.new(_player().hands, self, i == 1))
+
+
+## Down again: she is drawn on the way to where she already is, turned as you hold her, and turns as she likes once your hands are off her.
+func _set_step(dt: float) -> void:
+	_set_t += dt
+	var eye := CatHold.eyes(_player())
+	var held := eye * _set_from
+	var turn := Basis(Vector3.UP, held.basis.get_euler().y)
+	var down := clampf(_set_t / CatHold.LIFT, 0.0, 1.0)
+	var off := clampf((_set_t - CatHold.LIFT) / 0.45, 0.0, 1.0)
+	var x := CatHold.between(eye, global_transform, Transform3D(turn, held.origin), 1.0 - down)
+	rig.root.global_transform = x if off <= 0.0 else global_transform * Transform3D(Basis(Vector3.UP, lerp_angle(angle_difference(rotation.y, turn.get_euler().y), 0.0, smoothstep(0.0, 1.0, off))), Vector3.ZERO)
+	pose = "held" if down < 0.85 else "stand" if off < 0.8 else "sit"
+	aloft = down < 1.0
+	for i in 2:
+		_arms[i].place(x, CRADLE[i], 1.0 - off, eye, SHOULDER)
+	if off >= 0.5:
+		_rise()
+	if off >= 1.0:
+		_end_set()
+
+
+func _end_set() -> void:
+	if _set_t < 0.0:
+		return
+	_set_t = -1.0
+	_rise()
+	aloft = false
+	rig.root.transform = Transform3D.IDENTITY
+	n.handsFree = _hands_were_free
+	_let_go()
 
 
 ## On your shoulder: she sits by your cheek, at the edge of what you see, leans against your turns, and rubs her cheek on yours now and then.
@@ -1674,7 +1752,7 @@ func _sit_on_you(dt: float) -> void:
 
 func _let_go() -> void:
 	for a in _arms:
-		a[0].queue_free()
+		a.free_arm()
 	_arms = []
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	reset_physics_interpolation()
@@ -1691,15 +1769,17 @@ func _process(dt: float) -> void:
 	var playing := not GameState.ui_open and Engine.get_physics_frames() > 3   # the floor grid needs the colliders in
 	_shadow.visible = not carried
 	if carried and not perched:
-		_ride()
+		_ride(dt)
+	elif _set_t >= 0.0:
+		_set_step(dt)
 	elif not _arms.is_empty():
 		_let_go()
 	if perched:
 		_sit_on_you(dt)
-	elif not carried and physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF:
+	elif not carried and _set_t < 0.0 and physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF:
 		_let_go()
 	_hold_step(dt)
-	if playing and not carried:   # in your arms she stays put: her brain sent her walking, hopping and washing there
+	if playing and not carried and _set_t < 0.0:   # in your arms she stays put: her brain sent her walking, hopping and washing there
 		if DisplayServer.get_name() == "headless" or _grid_key == str(g.get("up", {}).keys()) or _grid_build(1000):   # the floor first, a little a frame: 17 ms in one go
 			brain(dt, _clock)
 	update_find()

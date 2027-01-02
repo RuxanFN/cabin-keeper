@@ -372,10 +372,12 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers), Pip gets `girl` in
   `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives its
   guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: that person stays away.
-- **Away until their model comes (Kevin, 2026-12-26; Christian makes them):** cass, ike, tilly, nell, grigor, elspeth, quill, sven and his partner
+- **Away until their model comes (Kevin, 2026-12-26; Christian makes them):** tilly, quill, and Sven's partner
   saga. `Guest.has_body(look)` keeps them out of the guests, the rides and the notebook; their stories, wishes and saves are untouched. To bring one back,
   put `tripo/<key>.glb` in and give the look a `tripo` key (`quests_data.gd`, or `road_lift.gd` for a ride): nothing else to switch on.
-  `check_guests.gd` `_bodies` fails if anyone without a model turns up.
+  `check_guests.gd` `_bodies` fails if anyone without a model turns up, or if a rank (`Rank.LIST`) announces one.
+- **The guests the ranks announce** (Ike, Nell, Cass, Elspeth, Grigor, Sven; 2027-01-02) are sculpted in `tools/tripo/sculpt_rank.py`, keys `rank_<name>`:
+  `bash conv.sh rank_ike --sculpt '{"neck": 0.075, "face": 3000, "h": 1.0}'`.
 - **Joints:** the glb has these joint nodes (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
   plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
   as always; `TripoSkin` (`tripo_skin.gd`, added by `build`) copies them onto the skeleton's `b_*` bones each frame, after the
@@ -781,13 +783,25 @@ so you turn to it, and only then does `Player._pick_target` offer it: E or a cli
 - **Check:** `-- --check --only story_nights`. **Pictures:** `-- --inn --keeper-film-shots <dir> --of dark,scene,wren,phone`, and `station` on its own (it loads the town).
 
 ## Night 7: Biscuit is missing (2026-12-29)
-`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). After somebody has come in and you look away, Biscuit slips out: the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
-door (`StoryNights.lamp`, `light_lamp`: night 4's own). `TRAIL` is laid in her own four paws (`steps`, `AnimalTracks.walk`), a few a frame and again each minute, from the
+`scripts/lost_cat.gd` (`LostCat`, a child of the inn; `n.lost` is how far it is; the facts other scripts ask for are in its base, `lost_trail.gd`). Three seconds after everybody has eaten (nobody waiting to hold her, you inside, not talking) comes the scene `scripts/cat_away.gd` (`CatAway`, 16 s, four pictures): she hears a mew, paws the door open,
+runs round the cabin pressing her own prints, and looks back at the broken fence. Until then the bed says "Where is Biscuit?". Then the clock and the bed wait, a guest says so, and Ada's lantern is offered by the
+door (`StoryNights.lamp`, `light_lamp`: night 4's own; after the match `LanternDown.lift` takes it up by its bail). `TRAIL` is laid in her own four paws (`steps`, `AnimalTracks.walk`), a few a frame and again each minute, from the
 porch steps round the cabin, past the pond, through a stretch of the back fence whose rails are down (`FENCE_GAP`) to the old shed (`Shed_hut`, set `shed` of `build_clay_props.py`), which stands there every night. `forest.gd` keeps
-trees off the way without moving any other. The inn's own Biscuit lies in the hay with her brain off (`_curl_up`) round a kitten. E puts both in your coat (`Coat_tuck`, dyed as the keeper's coat): the right hand keeps the lantern,
-you cannot run. Set down by the fire (her basket if you own it) they stay: `g.kittens` is at least 1, the bond is friends, `g.learned.kitten` says it happened.
+trees off the way without moving any other. The inn's own Biscuit lies in the hay with her brain off (`_curl_up`) round a kitten. E picks both up, one in each hand (`CatHold`, `CAT_HELD`/`KIT_HELD`): you kneel,
+they turn to you while the hands come, and from there on hand and animal do not move on each other. The lantern goes on your belt and lights the way (`hands.gd` `_carry_light`), nothing else can be held (`Hands.arms_full`), and you cannot run. Set down by the fire (her basket if you own it) they stay: `g.kittens` is at least 1, the bond is friends, `g.learned.kitten` says it happened.
 - **Saving:** while she is out the night is not saved (`NightSave.blocked`), so a save partway loads the same night from before she slipped out. The end is saved as she is set down. The kittens of night 13 on come beside this one.
 - **Check:** `check_story_nights.gd` (`godot --headless --path godot -- --check --only story_nights`) plays it through, loads it partway and after, and holds nights 5 and 6 to being ordinary. **Pictures:** `-- --inn --keeper-film-shots <dir> --of lost`.
+
+## An animal in your arms (2027-01-02)
+`scripts/cat_hold.gd` (`CatHold`) is one mitten under an animal. Picking up: you kneel if it is on the floor, it turns on its own feet while the hand comes from your side, and only then is it lifted, turned as it stays. What lies farther off than `FAR` is drawn nearer and smaller, so
+no arm is ever too long. Setting down is the same backwards, and it turns as it likes once it stands. `Cat._ride`/`_set_step` use it with two hands, `LostCat._carry` with one each. Setting down, `Cat` is where she goes at once; only her rig is drawn on the way (`aloft`).
+What she carries in her mouth (`CatGift`, the little bell) falls as you pick her up.
+**Pictures:** `-- --inn --keeper-film-shots <dir> --of away,both,cat`.
+
+## The fence, the morning after night 7 (Christian, 2027-01-01)
+`scripts/fence_mend.gd` (`FenceMend`, a child of `YardFence`): on the day of night 8 the stretch Biscuit went through is still broken, and E there nails two new rails up: four nails, one close look each, Ada's hammer in your fist.
+The hammer swings by itself and its head shines at the top (`shaders/hammer_shine.gdshader`); strike then. `DRIVE` is how far a blow sends the nail: a weak one drives it too, so it is always finished. `HowTo` key `fence`; `perfect_hit`, and `perfect_run` every third in a row.
+`g.fenceMended`; `LostTrail.fence()` has the stretch "snap" until then, and whole from night 9 on whatever you did. The day's list is `FenceMend.rows`, and it stops nobody from opening. Models: `blender/build_clay_mend.py`. **Check:** `--check --only story_nights`. **Film:** `--of fence`.
 
 ## Harsh blizzards (Kevin, 2026-12-29)
 A blizzard (`n.event == "blizzard"`) is meant to be dangerous: the one weather that breaks the "fog is subtle, clear near you" rule. It can slow and cost you, but never make you pass out, and the wind does not shove you on foot (Kevin's choices; why is in `docs/Notes/Harsh blizzards.md`).
@@ -1052,7 +1066,7 @@ Design: `docs/superpowers/specs/2026-12-26-first-night-design.md`. A new game's 
 - **Where a tool goes back** (`scripts/put_back.gd`, `PutBack`): while you have the broom, the shovel or the fishing rod, its own shape glows faintly at its place, and once there is nothing left to do with it the list's pointer hangs over it.
 - **The map off the stand** closes by itself after `TouristMap.LOOK_SECS` (`open_map(true)`); with M it stays until you put it away.
 - Nothing is announced at the top of the screen when a job is done: the slip's paw stamp and the notebook say it.
-- **From one hold to the next** (`Hands.hand_over`, `hand_off`, `scripts/hand_ease.gd`): when a `HandMove` ends in a thing you hold (`keep`), `put` gets the arm as it was drawn last, and `hand_over(key, was)` starts the held arm there, and the thing in it where it was (`brought`), and eases both into their own hold in 0.3 s; `hand_off()` is the way back. When you look away from what a hand goes for, it sinks below the picture (`HandMove.AWAY`), and once it has the thing it carries it in your view, however you turn meanwhile; which side of it is up is settled by the grip, before it sets out. You wake with empty hands (`Hands.let_rest`). Never set `held_key` and `_swap` by hand for this: it jumps. A thing posed every frame gives `Hands.carried` a `pose`. The whole hands' view has physics interpolation off, or a thing that changes parents is drawn at its old place.
+- **From one hold to the next** (`Hands.hand_over`, `hand_off`, `scripts/hand_ease.gd`): when a `HandMove` ends in a thing you hold (`keep`), `put` gets the arm as it was drawn last, and `hand_over(key, was)` starts the held arm there, and the thing in it where it was (`brought`), and eases both into their own hold in 0.3 s (the lantern itself, not the swinging hook it hangs on: eased by the hook it ended 25 cm below the fist). A small thing on the floor: on your knees before it, `size` draws the hand as much smaller as the thing (standing, the sleeve's end shows), `shoulder` brings the arm in beside it (`LanternDown.lift`, the one way a lantern comes up off the ground; by the door `StoryNights` also kneels you and steps you up to it); `hand_off()` is the way back. When you look away from what a hand goes for, it sinks below the picture (`HandMove.AWAY`), and once it has the thing it carries it in your view, however you turn meanwhile; which side of it is up is settled by the grip, before it sets out. You wake with empty hands (`Hands.let_rest`). Never set `held_key` and `_swap` by hand for this: it jumps. A thing posed every frame gives `Hands.carried` a `pose`. The whole hands' view has physics interpolation off, or a thing that changes parents is drawn at its old place.
 - **Sleeves** (`Hands.sleeve(arm)`): an arm reaching up or across lengthens its sleeve until the cut end is outside the picture. Call it after placing an arm yourself.
 - **Films of all this**: `-- --inn --keeper-film-shots <dir> --of walk,hair,pat,log,match,broom,money,unpack,sweep,snow,clear,door,map,bag,about,patwalk,morning [--grandson]` with `--fixed-fps 60` (`tools/keeper_films.gd`); `log,match` first.
 - **Later lessons and guest wishes** are the same slip with one to three rows. At most one new lesson a night, except the ones in `Tutorial.ALWAYS`. One that times out comes back four minutes later and is dropped after three tries (`g.learnTries`).
@@ -1671,6 +1685,7 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **The way down and up** is a move through the keeper's own eyes on one clock (`pose(t)`, `Keyed`, as `car_climb.gd`). `down` is true in the cellar; its room is only drawn then.
 - **Cider:** `g.cellar`, three casks, each null or `[night filled, mugs left]`; `quality(nights)`. It is a `Treats` kind, left out of the guests' favourites. `g.cellarFound`, `g.cellarTin`.
 - **Models:** `blender/build_clay_cellar.py -- bookcase,cellar,cider`. **Sounds:** `CELLAR` in `tools/pad_sounds/sounds.py`.
+- **Shut until night 10 (Christian, 2027-01-01):** `LostTrail.case_shut()`. That evening, once everybody has eaten (`LostCat._settled`, the same rule as night 7's scene), `CatCase` (`cat_case.gd`, 16 s, three pictures, built on `CatAway`) shows Biscuit meowing at the case, a book tipping out and the floor opening; `g.caseShown`. The bed waits for it. A night on which somebody went hungry has it the next. Whoever came into the cellar by the tunnel first (`cellarFound`) gets no scene, and the book works from night 10. **Film:** `--keeper-film-shots <dir> --of case`.
 - **Check:** `-- --check --only cellar`. **Pictures:** `-- --inn --cellar-shots <dir>` (`QA_CELLAR=down@4.6,room`).
 
 ### The zipline home (Kevin, 2027-01-01)

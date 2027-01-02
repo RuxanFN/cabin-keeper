@@ -1,7 +1,7 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
 ## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck,
-## bed,car,toss,bench,about,patwalk,morning] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## bed,car,toss,bench,about,patwalk,morning,away,both,cat,fence,case,lamp] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -1116,3 +1116,187 @@ func _snack_film() -> void:
 		gs.clear_guests()
 	player.cam.make_current()
 	cam.queue_free()
+
+
+## Night 7's scene, Biscuit running away: `away`. `SHOT=<n>` begins at that picture.
+func _away_film() -> void:
+	GameState.g.learned.erase("kitten")
+	var gs: Guests = (await _night(7))[1]
+	for g in gs.guests:
+		g.state = "knocking"
+		g.arrive_knocking(0)
+		g.visible = true
+		await _sit(g)
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	await stand(Vector3(0.6, 0.05, 1.6), Vector3(0, 0.3, -1.2), 0.5)
+	var lc := LostCat.inst
+	lc._wait = 3.0
+	lc._before(0.01)
+	_every = 0.1
+	_rec = "away"
+	while is_instance_valid(lc._away):
+		await get_tree().process_frame
+	await wait(5.0)
+	print("AWAY stage %d, %s" % [LostCat.stage(), gs.guests.map(func(g): return g.state)])
+
+
+## Ada's lantern taken off the floor, both cats picked up in the shed and set down by the fire, seen through your eyes: `both`. `BED=1`: her basket is bought.
+func _both_film() -> void:
+	GameState.g.learned.erase("kitten")
+	if OS.get_environment("BED") != "":
+		GameState.g.up["catbed"] = 1
+		inn.dress.refresh()
+	await _night(7)
+	var lc := LostCat.inst
+	GameState.n["lost"] = LostCat.Lost.OUT
+	lc._curl_up()
+	_every = 0.06
+	await stand(Vector3(1.0, 0.05, 1.5), StoryNights.LAMP_AT + Vector3(0, 0.2, 0), 1.0)
+	_rec = "lamp"
+	lc.take_lamp()
+	await wait(6.0)
+	_rec = ""
+	lc.open_door(true)
+	await stand(inn.to_local(lc._shed.to_global(Vector3(-0.05, 0.12, 0.45))), inn.to_local(lc._shed.to_global(LostCat.NEST + Vector3(0.05, 0.1, 0.1))), 2.0)
+	_rec = "up"
+	lc.tuck()
+	await wait(2.5)
+	for v in [["level", -0.12], ["down", -0.5], ["look", -0.95]]:
+		_rec = v[0]
+		await create_tween().tween_property(player.cam, "rotation:x", v[1], 0.5).finished
+		await wait(0.3)
+	_rec = ""
+	var bed: Vector3 = lc._bed().p
+	await stand(bed + Vector3(-0.35, 0.05, 1.15) if OS.get_environment("BED") != "" else bed + Vector3(0.5, 0.05, 1.1), bed + Vector3(0, 0.1, 0.1), 1.5)
+	_rec = "set"
+	lc.set_down()
+	await wait(4.0)
+	print("BOTH stage %d, kittens %s" % [LostCat.stage(), GameState.g.kittens])
+
+
+## Biscuit picked up off the floor and set down again, any evening: `cat`.
+func _cat_film() -> void:
+	await _night(6)
+	var c: Cat = inn.get_node("Cat")
+	c.position = Vector3(0.3, 0, 0.3)
+	c.pose = "sit"
+	c.timer = 30.0
+	c.path = []
+	await stand(Vector3(0.7, 0.05, 1.3), Vector3(0.3, 0.2, 0.3), 0.6)
+	_every = 0.06
+	_rec = "cup"
+	c.pick_up()
+	await wait(2.0)
+	_rec = "cdown"
+	c.put_down()
+	await wait(2.0)
+
+
+## The morning after night 7: the back fence mended, four nails: `fence`.
+func _fence_film() -> void:
+	await _night(8)
+	GameState.n.open = false
+	GameState.n.day = 13.0
+	GameState.g["fenceMended"] = false
+	var f := FenceMend.inst
+	await stand(Vector3(4.0, StoryNights.inst._ground(Vector3(4.0, 0, -11.2)) + 0.05, -11.2), f.use.position, 1.5)
+	print("FENCE prompt '%s', list %s" % [f.use.label.call(), (get_tree().get_first_node_in_group("tutorial").list as Array).map(func(r): return r.key)])
+	_every = 0.033
+	_rec = "fence"
+	await wait(0.6)
+	f.begin()
+	var n := 0
+	while f.busy:
+		await get_tree().process_frame
+		if f._cam and f._blow.is_empty() and f.lift() > (0.97 if n % 5 != 3 else 0.7):
+			f.strike()
+			if not f._blow.is_empty():
+				n += 1
+	await wait(1.5)
+	print("FENCE %s in %d blows, %s" % [f.log_, n, LostTrail.fence()])
+
+
+## Night 10: Biscuit finds the bookcase: `case`.
+func _case_film() -> void:
+	var gs: Guests = (await _night(10))[1]
+	for g in gs.guests:
+		g.state = "knocking"
+		g.arrive_knocking(0)
+		g.visible = true
+		await _sit(g)
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	await stand(Vector3(-0.5, 0.05, 1.7), Vector3(-0.6, 1.4, 2.6), 0.5)
+	var lc := LostCat.inst
+	print("CASE before '%s'" % Cellar.inst._book_label())
+	lc._wait = 3.0
+	_every = 0.1
+	while not is_instance_valid(lc._away):
+		await get_tree().process_frame
+	_rec = "case"
+	while is_instance_valid(lc._away):
+		await get_tree().process_frame
+	await wait(2.5)
+	print("CASE after '%s', cat %s at %s" % [Cellar.inst._book_label(), lc.cat().can_process(), lc.cat().position])
+
+
+func _press(action: String) -> void:
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.05)
+
+
+func _tap_key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.05)
+
+
+## Ada's lantern off the floor as you play it: E, up it comes, a walk, put away and taken out again. Night 7, or `NIGHT=4`: `lamp`.
+func _lamp_film() -> void:
+	GameState.g.learned.erase("kitten")
+	var k := int(OS.get_environment("NIGHT")) if OS.get_environment("NIGHT") != "" else 7
+	await _night(k)
+	if k == 4:
+		GameState.n.dark = StoryNights.Dark.LOST
+	else:
+		GameState.n["lost"] = LostCat.Lost.OUT
+		LostCat.inst._curl_up()
+	await wait(1.0)
+	await stand(Vector3(1.55, 0.05, 1.75), StoryNights.LAMP_AT + Vector3(0, 0.15, 0), 1.0)
+	print("LAMP prompt '%s'" % [player._target.label.call() if player._target else ""])
+	_every = 0.033
+	_rec = "take"
+	await _press("interact")
+	while not GameState.n.get("lantern", false):
+		await get_tree().process_frame
+	await wait(1.2)
+	_rec = "walk"
+	var tw := create_tween()
+	tw.tween_property(player.cam, "rotation:x", -0.15, 0.8)
+	tw.parallel().tween_property(player, "rotation:y", player.rotation.y + 1.9, 1.0)
+	await wait(1.0)
+	Input.action_press("forward")
+	await wait(1.2)
+	Input.action_release("forward")
+	_rec = "switch"
+	await _tap_key(KEY_Q)
+	await wait(1.0)
+	await _tap_key(KEY_Q)
+	await wait(0.6)
+	if GameState.n.get("sel") != "lantern" or GameState.n.get("handsFree", false):
+		await _tap_key(KEY_Q)
+	await wait(1.0)
+	_rec = "down"
+	create_tween().tween_property(player.cam, "rotation:x", -0.8, 0.6)
+	await wait(1.2)
+	print("LAMP sel %s, held %s" % [GameState.n.get("sel"), player.hands.held_key])

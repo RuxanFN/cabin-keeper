@@ -144,7 +144,7 @@ const UNIQUES = [
 		"minTier": 4,
 		"trait": "grumpy",
 		"look": {
-			"coat": 2763317,
+			"tripo": "rank_cass", "coat": 2763317,
 			"hat": "brim",
 			"hatColor": 5909045,
 			"scarf": 13213916,
@@ -188,7 +188,7 @@ const UNIQUES = [
 		"minTier": 1,
 		"trait": "cheerful",
 		"look": {
-			"coat": 5204794,
+			"tripo": "rank_ike", "coat": 5204794,
 			"hat": "earflap",
 			"hatColor": 7031349,
 			"scarf": 14263361,
@@ -279,7 +279,7 @@ const UNIQUES = [
 		"impatient": true,
 		"trait": "sleepy",
 		"look": {
-			"coat": 3099243,
+			"tripo": "rank_nell", "coat": 3099243,
 			"hat": "scarfhead",
 			"hatColor": 12603967,
 			"scarf": 16050388,
@@ -322,7 +322,7 @@ const UNIQUES = [
 		"cocoaFan": true,
 		"trait": "grumpy",
 		"look": {
-			"coat": 14263361,
+			"tripo": "rank_grigor", "coat": 14263361,
 			"hat": "earflap",
 			"hatColor": 9321269,
 			"scarf": 3099243,
@@ -367,7 +367,7 @@ const UNIQUES = [
 		"bickers": true,
 		"trait": "curious",
 		"look": {
-			"coat": 8017472,
+			"tripo": "rank_elspeth", "coat": 8017472,
 			"hat": "brim",
 			"hatColor": 5204794,
 			"scarf": 12085820,
@@ -452,7 +452,7 @@ const UNIQUES = [
 		"partner": "saga",
 		"trait": "cheerful",
 		"look": {
-			"coat": 5210040,
+			"tripo": "rank_sven", "coat": 5210040,
 			"hat": "beanie",
 			"hatColor": 14700634,
 			"hatTrim": 16050388,

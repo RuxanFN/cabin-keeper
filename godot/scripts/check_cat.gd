@@ -319,6 +319,16 @@ func _more() -> String:
 		if m == null:
 			return "there is no model of the gift '%s'" % k
 		m.free()
+	# picked up with the bell still in her mouth, she lets it fall, and it is not in her mouth when she is down again
+	_cat.gift.bring("bell")
+	_cat.pick_up()
+	await _frames(3)
+	var bell: String = _cat.gift.st
+	_cat.put_down()
+	if bell != "floor" or _cat.gift.st != "floor":
+		return "the bell stayed in her mouth as you picked her up (%s, then %s)" % [bell, _cat.gift.st]
+	await _until(func(): return _cat._arms.is_empty(), 3.0)
+	_cat.gift.clear()
 	# up on your shoulder: she goes where you go, your hands are free, G puts her down
 	var free = GameState.n.get("handsFree", false)
 	_cat.pick_up()
@@ -503,7 +513,18 @@ func _run(host: Node) -> String:
 		Input.action_release("interact")
 		return "holding E did not pick her up"
 	Input.action_release("interact")
+	# the hands come, she turns her side to them, and up she goes: neither hand ever slips on her
+	var hand := func() -> Array: return _cat._arms.map(func(a): return [_cat.global_transform.affine_inverse() * a.arm.global_position, _cat.global_basis.orthonormalized().inverse() * (a.arm.global_basis.orthonormalized() * Vector3.UP)])
+	if not await _until(func(): return _cat._lift_t > 1.0, 3.0):
+		return "she never left the floor"
+	var on: Array = hand.call()
+	if not await _until(func(): return _cat._lift_t > CatHold.coming(PI) + CatHold.LIFT, 3.0):
+		return "she never got up into your arms"
 	await _frames(3)
+	var then: Array = hand.call()
+	for i in 2:
+		if on[i][0].distance_to(then[i][0]) > .03 or on[i][1].angle_to(then[i][1]) > .6:
+			return "on the way up hand %d slipped on her by %.2f m, %.2f rad" % [i, on[i][0].distance_to(then[i][0]), on[i][1].angle_to(then[i][1])]
 	if _cat.global_position.distance_to(_player.cam.global_position) > 1.0:
 		return "carried, she is %.2f m from your eyes" % _cat.global_position.distance_to(_player.cam.global_position)
 	if _cat._bar.visible or not _cat.carried:
@@ -520,7 +541,7 @@ func _run(host: Node) -> String:
 			return "she tries to get out of your arms (pose %s, act '%s', path %d)" % [_cat.pose, _cat.act, _cat.path.size()]
 	if (_cat.global_position - _player.cam.global_position).distance_to(held_at) > .05:
 		return "she slid %.2f m in your arms" % (_cat.global_position - _player.cam.global_position).distance_to(held_at)
-	if _cat._arms.size() != 2 or _cat._arms.any(func(a): return not a[0].is_visible_in_tree() or a[0].position.length() > .4):
+	if _cat._arms.size() != 2 or _cat._arms.any(func(a): return not a.arm.is_visible_in_tree() or a.arm.global_position.distance_to(_cat.global_position) > .4):
 		return "your two mittens are not on her"
 	# both hands are full of her: no tool comes out, whatever is pressed or handed over, and it is back once she is down
 	var hands: Hands = _player.hands
@@ -539,6 +560,8 @@ func _run(host: Node) -> String:
 	_cat.use_arms()
 	if _cat.carried:
 		return "setting her down left her carried"
+	if _cat._arms.size() != 2 or not await _until(func(): return _cat._arms.is_empty(), 3.0) or _cat.aloft or _cat.rig.root.transform != Transform3D.IDENTITY:
+		return "your arms let her drop, or never let go (%d, %s)" % [_cat._arms.size(), _cat.rig.root.transform]
 	await _frames(3)
 	if not _cat._arms.is_empty():
 		return "she is down, and your arms still hold her shape"
