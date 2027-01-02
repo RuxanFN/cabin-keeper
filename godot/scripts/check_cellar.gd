@@ -19,7 +19,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var n: Dictionary = GameState.n
 	GameState.g = GameState.fresh_game()
 	GameState.n = GameState.fresh_night()
-	GameState.g.night = 5
+	GameState.g.night = 9
 	GameState.g.coins = 20
 	GameState.g.erase("wake")
 	var why := await _run()
@@ -82,7 +82,15 @@ func _run() -> String:
 		return "the floor over the cellar is not solid: %s" % hit
 	# ---- the book
 	_stand(Vector3(-0.55, 0.02, 1.3))
-	if _prompt("no title") == "":
+	_c.go_down(_p)
+	if _c.state != "" or _prompt("E:") != "" or _prompt("stuck") == "":
+		return "the bookcase opens before night 10: '%s'" % _prompt("")
+	GameState.g.night = 10
+	_c.go_down(_p)
+	if _c.state != "":
+		return "the bookcase opens before Biscuit has found it"
+	GameState.g["caseShown"] = true
+	if _prompt("E: A book with no title") == "":
 		return "no prompt at the book"
 	var who := Node3D.new()
 	add_child(who)
@@ -116,7 +124,7 @@ func _run() -> String:
 	if not Treats.held().is_empty():
 		return "it pours on the night it was filled"
 	for q in [[Cellar.YOUNG, "plain"], [Cellar.RIPE, "good"], [Cellar.BEST, "perfect"]]:
-		GameState.g.night = 5 + q[0]
+		GameState.g.night = 10 + q[0]
 		_c._tap = -1
 		GameState.n["treat"] = null
 		_c.use_cask(0)

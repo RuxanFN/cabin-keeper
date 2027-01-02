@@ -27,6 +27,8 @@ var arc := 0.06         ## m the way over bulges up
 var round := Vector3.ZERO   ## m the way over swings out: right, up, toward you
 var lift := 0.0         ## m it goes straight up before it goes over: out of a bag, not through its side
 var over = null         ## where the arm comes from while it reaches in (null: SHOULDER): over the rim of a bag
+var shoulder := SHOULDER   ## where its arm comes from, if that hides what it takes
+var size := 0.0         ## how large the thing is drawn in your hand: farther off it is drawn smaller (`world`), and then so is the hand on it, or a small thing is lost behind a big fist (0: always full size)
 var drop := 0.0         ## m it falls at the end, let go of
 var in_hand := false    ## the hand is on it from the start: `out_t` is how long it is held first
 var keep := false       ## the hand stays on it at the end: `put` gets how it was drawn last, for Hands.hand_over
@@ -133,6 +135,7 @@ func _process(dt: float) -> void:
 			_t = 0.0
 			if keep:
 				_hand(x, 1.0)
+				model.global_transform = x
 				hands.brought = model.global_transform
 				put.call(arm.global_transform)
 				queue_free()
@@ -162,17 +165,17 @@ func _hand(x: Transform3D, k: float) -> void:
 	var mirror := Vector3(-1, 1, 1) if left else Vector3.ONE
 	var grip: Vector3 = x * at + Vector3.RIGHT * mirror * side * x.basis.get_scale().x
 	var p := (REST * mirror).lerp(grip, k)
-	var from_at := SHOULDER
+	var from_at := shoulder
 	if over != null and _s < 2:
 		p += Vector3(0.2, 0.16, 0.0) * sin(k * PI)   # round the bag's edge, not through its front
-		from_at = (over as Vector3).lerp(SHOULDER, smoothstep(0.3, 0.9, _t / move_t) if _s == 1 else 1.0 - k)
+		from_at = (over as Vector3).lerp(shoulder, smoothstep(0.3, 0.9, _t / move_t) if _s == 1 else 1.0 - k)
 	if _across == null or steady == null:
 		_across = x.basis.orthonormalized() * along
 	var d: Vector3 = from_at * mirror - p if steady == null else (steady as Vector3) * mirror
 	if side > 0.0:
 		_across = d.cross(Vector3.RIGHT)
 		_up = Vector3.RIGHT * mirror
-	hands._aim_arm(arm, p, d, _across, palm_up, Hands.ARM_SCALE, x.basis.orthonormalized() * (back as Vector3) if back != null else _up)
+	hands._aim_arm(arm, p, d, _across, palm_up, Hands.ARM_SCALE * (x.basis.get_scale().x / size if size > 0.0 else 1.0), x.basis.orthonormalized() * (back as Vector3) if back != null else _up)
 	_up = arm.basis.y
 	if tip != null:
 		arm.position = p - arm.basis * (tip as Vector3)

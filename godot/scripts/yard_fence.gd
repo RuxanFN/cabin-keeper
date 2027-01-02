@@ -90,6 +90,7 @@ func _ready() -> void:
 			Rank.own(mi, ARCH_RANK, key[1] == "post")
 	_sts.clear()
 	_show_stretch()
+	add_child(FenceMend.new())   # the day after night 7
 
 
 ## As high as a jump off the bank of snow beside it gets, and a step up from there. No deeper than this: the cellar's tunnel runs under it.
@@ -228,7 +229,7 @@ func _process(dt: float) -> void:
 	if was > 0.06 and open <= 0.06 and want == 0.0:
 		Sfx.play("thock", to_global(HINGE), 0.6)   # a soft wooden clack as it swings shut
 
-## `--inn --check`: the stretch at the back is whole, broken on night 7 and mended after, whichever night comes after which (a save loaded,
+## `--inn --check`: the stretch at the back is whole, broken on night 7, till you mend it on the day of night 8 (FenceMend) and whole from night 9 on, whichever night comes after which (a save loaded,
 ## a cheat); let down while a traveler is lost behind the cabin. "" or why.
 func check() -> String:
 	while stretch == "":
@@ -236,13 +237,20 @@ func check() -> String:
 	var g := int(GameState.g.get("night", 1))
 	var n := GameState.n
 	var bad := ""
-	for w in [[6, 0, "whole"], [7, 0, "snap"], [8, 0, "whole"], [5, 2, "down"], [5, 4, "whole"], [12, 0, "whole"], [7, 0, "snap"], [2, 0, "whole"]]:
+	var mended: bool = GameState.g.get("fenceMended", false)
+	GameState.g["fenceMended"] = false
+	for w in [[6, 0, "whole"], [7, 0, "snap"], [8, 0, "snap"], [9, 0, "whole"], [5, 2, "down"], [5, 4, "whole"], [12, 0, "whole"], [7, 0, "snap"], [2, 0, "whole"]]:
 		GameState.g["night"] = w[0]
 		GameState.n = {"stormBack": w[1] > 0, "stormLost": w[1]}
 		_process(0.0)
 		for k in _stretch:
 			if _stretch[k].is_empty() or _stretch[k].any(func(m): return m.visible != (k == w[2])):
 				bad = "on night %d the back fence's '%s' pieces are wrong (%d of them; it should be %s)" % [w[0], k, _stretch[k].size(), w[2]]
+	GameState.g["night"] = 8
+	GameState.g["fenceMended"] = true
+	if LostTrail.fence() != "whole":
+		bad = "the back fence is mended and still has a hole in it"
+	GameState.g["fenceMended"] = mended
 	GameState.g["night"] = g
 	GameState.n = n
 	_process(0.0)

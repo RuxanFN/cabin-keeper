@@ -618,7 +618,7 @@ func _update_story() -> bool:
 		return true
 	var rows := StoryNights.inst.rows(self)
 	if rows.is_empty():
-		return _update_phone()
+		return _update_phone() or _update_fence()
 	var s := StoryNights.stage()
 	var dark := s == StoryNights.Dark.OUT
 	if s == StoryNights.Dark.NO:
@@ -643,6 +643,19 @@ func _update_phone() -> bool:
 		return false
 	view_was = "moss"
 	_show("moss", StoryPhone.inst.title(), rows)
+	return true
+
+
+## The fence Biscuit got out through, the morning after (fence_mend.gd).
+func _update_fence() -> bool:
+	var rows := FenceMend.inst.rows(self) if FenceMend.inst else []
+	if rows.is_empty():
+		return false
+	if rows.all(row_done) and (view_was != "fence" or _story_read(rows)):
+		view_was = ""
+		return false
+	view_was = "fence"
+	_show("fence", "A hole in the fence", rows)
 	return true
 
 

@@ -551,9 +551,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		legs[i].position.y = ly
 		legs[i].position.z = leg_z[i] + lz
 		if chest:
-			var up := 1.0 if c.carried else maxf(airborne, gesture if i == 0 and act in ["groom", "bat"] else 0.0)   # off the floor: the paw follows its leg
+			var up := 1.0 if c.carried or c.aloft else maxf(airborne, gesture if i == 0 and act in ["groom", "bat"] else 0.0)   # off the floor: the paw follows its leg
 			set_paw(i, 1.0 - up, .8 * lc.y * gait_w + .45 * airborne + (gesture * lerpf(.5, .9, wash) if i == 0 and act == "groom" else 0.0) + (.5 * knead * maxf(0.0, sin(t * 7.0 + i * PI)) if act == "knead" and front else 0.0))
-		if not paw_points.is_empty() and airborne < 1.0 and not c.carried:
+		if not paw_points.is_empty() and airborne < 1.0 and not c.carried and not c.aloft:
 			var clearance := paw_height(i)
 			var adjust := clampf(-clearance, -.05, .08)
 			if adjust < 0.0:

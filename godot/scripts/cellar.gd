@@ -368,6 +368,8 @@ func _here() -> bool:
 
 ## Why the floor cannot open now, "" when it can.
 func why_not() -> String:
+	if not down and LostTrail.case_shut():
+		return "A book with no title (stuck fast)"
 	if not down:   # up again you may carry the cider
 		if LostTrail.tucked() or Hands.cat_in_arms():
 			return "Set %s down first" % GameState.g.get("catName", "Biscuit")

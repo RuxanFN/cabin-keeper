@@ -11,6 +11,7 @@ enum Dark { NO, OUT, WINDOW, LOST, HOME, DONE }
 
 const SILL := Vector3(-2.27, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
 const LAMP_AT := Vector3(1.48, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
+const NEAR_LAMP := 1.0      ## m you take it from
 const WREN_AT := Vector3(-2.75, 0.0, 32.0)       ## far down the snowy road, at its edge (the cars have the middle), on the line Biscuit's scene looks along
 const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(2.3, 0, 17.0), Vector3(1.6, 0, 22.0), Vector3(0.3, 0, 26.0), Vector3(-1.3, 0, 29.4), WREN_AT]
 const DOOR := [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), Vector3(2.0, 0, 4.35)]
@@ -413,14 +414,17 @@ func _lit(i: int) -> void:
 		mgr.toast("Better. The fire is all the heat now.")
 
 
-func _strike(at: Vector3, then: Callable) -> void:
+func _strike(at: Vector3, then: Callable, after := Callable()) -> void:
 	_busy = true
 	var h: Hands = mgr.player().hands
 	var s := MatchStrike.new()
 	s.hands = h
 	s.to = HandMove.world(func(): return global_transform * Transform3D(Basis.IDENTITY, at))
 	s.caught.connect(then)
-	s.done.connect(func(): _busy = false)
+	s.done.connect(func():
+		_busy = false
+		if after.is_valid():
+			after.call())
 	h.view_root().add_child(s)
 
 
@@ -446,6 +450,7 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 	var own := Hands.clone_item("Item_lantern")
 	Hands.glow_lantern(own, 0.0)   # a match lights it (light_lamp)
 	l.add_child(own)
+	l.rotation.y = PI + 0.69   # its bail, as you come to it, lies as you will carry it: neither it nor your hand turns on the way up
 	var u := Usable.new()
 	u.position = Vector3(0, 0.2, 0)
 	u.radius = 1.9
@@ -457,21 +462,46 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 	return l
 
 
-## A match to it, and it is in your hand.
+## A match to it, and then your hand takes it up off the floor by its bail.
 func light_lamp(l: Node3D, wanted: Callable, then: String) -> void:
 	if not wanted.call() or _busy or not l.visible:
 		return
+	var knelt := CatHold.kneel(mgr.player())   # down to it: from up there it is out of reach, and small behind your fist
+	_up_to(l.global_position)
 	_strike(LAMP_AT + Vector3(0, 0.16, 0.0), func():
 		if is_instance_valid(l):
-			Hands.glow_lantern(l)
-		get_tree().create_timer(0.5).timeout.connect(func():
-			if not is_instance_valid(l) or not wanted.call():
-				return
+			Hands.glow_lantern(l.get_child(0)), func(): _take_up(l, wanted, then, knelt))
+
+
+## A step up to it, if you stood farther off.
+func _up_to(at: Vector3) -> void:
+	var pl := mgr.player()
+	var to := (pl.global_position - at) * Vector3(1, 0, 1)
+	if to.length() > NEAR_LAMP:
+		to = at + to.normalized() * NEAR_LAMP
+		pl.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(pl, "global_position", Vector3(to.x, pl.global_position.y, to.z), 0.6).set_trans(Tween.TRANS_SINE)
+
+
+func _take_up(l: Node3D, wanted: Callable, then: String, knelt := false) -> void:
+	if knelt and (not is_instance_valid(l) or not wanted.call()):
+		mgr.player().crouching = false
+	if not is_instance_valid(l) or not wanted.call():
+		return
+	_busy = true
+	var h: Hands = mgr.player().hands
+	LanternDown.lift(h, func(): return l.global_transform,
+		func():
 			l.visible = false
-			Hands.glow_lantern(l, 0.0)   # out, for when it stands here again
-			GameState.n["lantern"] = true   # hands.gd puts it in your hand
-			Sfx.play("pick_metal")
-			mgr.toast(then)))
+			Hands.glow_lantern(l, 0.0),   # out, for when it stands here again
+		func(was: Transform3D):
+			_busy = false
+			GameState.n["lantern"] = true
+			h._last_inv = h.inv_items()
+			h.hand_over("lantern", was)
+			if knelt:
+				mgr.player().crouching = false
+			mgr.toast(then),
+		{"shoulder": Vector3(0.5, 0.1, -0.1), "size": Hands.LANTERN_HELD.basis.y.y, "out_t": 0.4, "arc": 0.03})   # on your knees: the arm comes in beside it, and no bigger than it
 
 
 # ---------------------------------------------------------------- Biscuit at the window

@@ -5,8 +5,6 @@ extends Node3D
 ## it is in your hand. When the search it was lit for is over it is back by the door, as if you had carried it home (StoryNights.out_there).
 
 const FAR := 2.3       ## m from your eyes
-const HUNG := Transform3D(Basis(Vector3(0.7829, 0, -0.3310), Vector3(0, 0.85, 0), Vector3(0.3310, 0, 0.7829)), Vector3(0, -Hands.BAIL * 0.85, 0))   ## in its ring (Hands._build)
-const HELD := Vector3(-0.02, -0.07 + Hands.BAIL * 0.85, 0.03)   ## the ring, in the hand
 
 static var inst: LanternDown
 
@@ -70,27 +68,35 @@ func put_down() -> bool:
 
 
 func take() -> void:
-	if HandMove.running > 0 or not is_instance_valid(_node) or not _node.visible or Hands.cat_in_arms():
+	if HandMove.running > 0 or not is_instance_valid(_node) or not _node.visible or Hands.arms_full():
 		return
 	var h: Hands = _player().hands
 	var n := GameState.n
 	var lies := _node.global_transform
-	var bail := Vector3(0, Hands.BAIL, 0)
-	HandMove.go(h, _model(), HandMove.world(func(): return lies), func(): return h.hand_at() * Transform3D(Basis(), HELD) * HUNG,
-		{"at": bail, "r": 0.0095, "keep": true, "clear": true, "move_t": 0.5,
-		"taken": func():
+	lift(h, func(): return lies,
+		func():
 			if is_instance_valid(_node):
 				_node.visible = false
-				_up = true
-			Sfx.play("pick_metal"),
-		"put": func(was: Transform3D):
+				_up = true,
+		func(was: Transform3D):
 			if not is_same(n, GameState.n) or not n.has("lanternAt"):   # the night, or the search, ended meanwhile
 				return
 			n.erase("lanternAt")
 			n["lantern"] = true
 			h._last_inv = h.inv_items()
-			h.brought = h.brought * HUNG.affine_inverse()   # its ring is what eases on
-			h.hand_over("lantern", was)})
+			h.hand_over("lantern", was))
+
+
+## The one way a lantern comes up off the ground: the fist closes on its bail and it hangs from it, here and when Ada's is taken by the door
+## (StoryNights._take_up). `lies` is where it stands (world), `taken` runs as the fist has it, `put` (given how the arm was drawn last) hands it over.
+## `how` changes the reach (HandMove's options), never the hold.
+static func lift(h: Hands, lies: Callable, taken: Callable, put: Callable, how := {}) -> void:
+	var o := {"at": Vector3(0, Hands.BAIL, 0), "r": 0.0095, "keep": true, "clear": true, "move_t": 0.5, "put": put,
+		"taken": func():
+			taken.call()
+			Sfx.play("pick_metal")}
+	o.merge(how)
+	HandMove.go(h, _model(), HandMove.world(lies), func(): return h.hand_at() * Hands.LANTERN_HELD, o)
 
 
 static func _model() -> Node3D:

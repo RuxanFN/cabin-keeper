@@ -79,7 +79,7 @@ func _on(a: float, b: float) -> float:
 func _process(dt: float) -> void:
 	_t += dt
 	if _holding:
-		hands.stow = maxf(hands.stow, smoothstep(-AWAY, 0.0, _t) + dt * 5.0)   # and what cooking.gd raises it again before the hands are drawn
+		hands.stow = maxf(hands.stow, smoothstep(-AWAY, 0.0, _t) + dt * 5.0 if _t < 0.0 else 1.25)   # and what cooking.gd raises it again before the hands are drawn, a slow frame too
 	var box := BOX_LOW.lerp(BOX_AT, _on(0.0, UP)).lerp(BOX_LOW, _on(LOOK - 0.25, LOOK + 0.25))
 	_box.transform = Transform3D(Basis.from_euler(Vector3(0.55, 0.35, 0.0)).scaled(Vector3.ONE * K), box)
 	# the match lies its head on the near side of the box, runs along it, and comes up burning

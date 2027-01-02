@@ -2,7 +2,7 @@ extends Node
 ## `--check` for story_nights.gd: baking night (Tilly's recipe opens the counter, the cookies bring a second guest in), then the power cut (dinner, candles,
 ## the fire, Biscuit's scene, the lantern, Wren found and walked home) with the bed and the clock waiting for her; night 5's call and the talk at the police station the next
 ## day (story_phone.gd); nights 5 and 6 as ordinary nights after that; then night 7
-## (lost_cat.gd: she slips out, the trail, the shed, both in your coat, home), the same night loaded again partway, and the night after it. run() returns "" or why it failed.
+## (lost_cat.gd: she slips out, the trail, the shed, one in each hand, home), the same night loaded again partway, and the night after it. run() returns "" or why it failed.
 
 
 var inn_: Node3D
@@ -38,6 +38,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		why = await _plain(nf, sn)
 	if why == "":
 		why = await _lost(gs, nf, player, inn)
+	if why == "":
+		why = await _mend(inn)
+	if why == "":
+		why = await _case(gs, nf, player, inn)
 	Engine.time_scale = 1.0
 	sn.queue_free()
 	gs.clear_guests()
@@ -170,6 +174,91 @@ func _phone_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, sp: Stor
 
 
 ## Nights 5 and 6 have no story: nothing holds the clock, the bed or Biscuit.
+## Night 10: everybody fed, she finds the bookcase, once; before that the book is stuck, and the bed waits for it.
+func _case(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String:
+	var lc := LostCat.new(inn)
+	inn.add_child(lc)
+	lc.mgr = gs
+	lc.flow = nf
+	var cell := Cellar.inst
+	GameState.g.erase("wake")
+	GameState.g["cellarFound"] = false
+	GameState.g["caseShown"] = false
+	var why := ""
+	await _open(nf, 9)
+	if LostTrail.case_due() or not LostTrail.case_shut():
+		why = "case: night 9 opens it"
+	await _open(nf, 10)
+	var c := lc.cat()
+	player.global_position = inn.to_global(Vector3(0.6, 0.1, 1.0))
+	await _until(func(): return false, 5.0)
+	if why == "" and lc._away != null:
+		why = "case: the scene begins before anybody has eaten"
+	for g in gs.guests:
+		_seat(g)
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	if why == "" and (not LostTrail.case_shut() or nf._bed_label() == "E: sleep"):
+		why = "case: open before she found it, or the bed lets you miss it ('%s')" % nf._bed_label()
+	if why == "" and not await _until(func(): return lc._away is CatCase and lc._away._cam != null, 12.0):
+		why = "case: everybody had eaten and she never went to the bookcase"
+	if why == "" and not await _until(func(): return lc._away == null or cell.hinge.rotation.x > 1.5, 30.0) or why == "" and lc._away == null:
+		why = "case: the floor never opens"
+	if why == "" and not await _until(func(): return lc._away == null, 20.0):
+		why = "case: the scene does not end"
+	if why == "" and (GameState.ui_open or not player.cam.current or not player.body.visible or not c.can_process() or c.has_meta("lost") or cell.hinge.rotation.x != 0.0 or cell.room.visible or LostTrail.case_shut()):
+		why = "case: not all is as it was after the scene (ui %s, cat %s, hatch %.2f, shut %s)" % [GameState.ui_open, c.can_process(), cell.hinge.rotation.x, LostTrail.case_shut()]
+	await _until(func(): return false, 5.0)
+	if why == "" and lc._away != null:
+		why = "case: the scene comes twice"
+	lc.queue_free()
+	return why
+
+
+## The day of night 8: the gap is there, four nails close it, whatever the blows, and it stays closed.
+func _mend(inn: Node3D) -> String:
+	var fence := YardFence.new()
+	inn.add_child(fence)
+	if not await _until(func(): return fence.has_node(^"FenceMend"), 10.0):
+		return "fence: nothing to mend it with"
+	var f: FenceMend = fence.get_node(^"FenceMend")
+	var slip := Slip.new()
+	GameState.g.night = 8
+	GameState.g["fenceMended"] = false
+	GameState.g.learned.erase("how_fence")
+	GameState.n = GameState.fresh_night()
+	fence._process(0.0)
+	var why := ""
+	if fence.stretch != "snap" or f.use.label.call() == "" or f.rows(slip).size() != 1 or f.rows(slip)[0].done.call():
+		why = "fence: no hole to mend the morning after (%s, '%s', %d rows)" % [fence.stretch, f.use.label.call(), f.rows(slip).size()]
+	else:
+		f.begin()
+		var worst := ""
+		var told := false
+		var t := 0.0
+		while f.busy and t < 90.0:
+			t += get_process_delta_time()
+			await get_tree().process_frame
+			if f._cam == null:
+				continue
+			told = told or f._say != null
+			if worst == "":
+				worst = FpArm.wrong(f.arm)
+				if worst != "":
+					worst += " (nail %d, lift %.2f, %.2f s after the last)" % [f.at, f.lift(), f._end]
+			if f._blow.is_empty() and f.lift() > (0.95 if f.at < 2 else 0.2):
+				f.strike()
+		if f.busy or not FenceMend.mended() or GameState.ui_open or fence.stretch != "whole" or not f.rows(slip)[0].done.call() or f.use.label.call() != "":
+			why = "fence: not whole after the last nail (busy %s, mended %s, %s)" % [f.busy, FenceMend.mended(), fence.stretch]
+		elif worst != "":
+			why = "fence: " + worst
+		elif f.log_.perfect < 2 or f.log_.weak < 2 or not told or HowTo.wanted("fence"):
+			why = "fence: the blows are counted wrong, or how to do it was not told (%s, told %s)" % [f.log_, told]
+	fence.queue_free()
+	return why
+
+
 func _plain(nf: NightFlow, sn: StoryNights) -> String:
 	for night in [5, 6]:
 		await _open(nf, night)
@@ -209,15 +298,29 @@ func _slip_out(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String
 		return "Biscuit slipped out before anybody opened the door"
 	for g in gs.guests:
 		_seat(g)
+	await _until(func(): return false, 6.0)
+	if LostCat.stage() != LostCat.Lost.NO:
+		return "Biscuit slipped out before anybody had eaten"
+	for g in gs.guests:
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	if nf._bed_label() == "E: sleep":
+		return "everybody has eaten and Biscuit is about to go, and the bed says '%s'" % nf._bed_label()
 	c.pick_up()   # in your arms she stays
-	await _until(func(): return false, 9.0)
+	await _until(func(): return false, 5.0)
 	if LostCat.stage() != LostCat.Lost.NO:
 		return "Biscuit vanished out of your arms"
 	c.put_down()
-	if not await _until(func():
-			player.look_at(Vector3(2.0 * player.global_position.x - c.global_position.x, player.global_position.y, 2.0 * player.global_position.z - c.global_position.z))   # your back to her
-			return LostCat.stage() == LostCat.Lost.OUT, 30.0):
-		return "with your back turned Biscuit never slipped out"
+	var lc := LostCat.inst
+	if not await _until(func(): return lc._away != null and lc._away._cam != null, 12.0):
+		return "everybody had eaten and Biscuit never ran away"
+	if not GameState.ui_open or player.cam.current or c.can_process():
+		return "the scene of Biscuit running away is not seen"
+	if not await _until(func(): return lc._away._shot == 1 and lc._away._door.hinge.rotation.y > 0.5, 12.0) or c.position.distance_to(CatAway.TO_DOOR[-1]) > 0.8:
+		return "in the scene Biscuit is at %s and the door is open %.2f" % [c.position, lc._away._door.hinge.rotation.y]
+	if not await _until(func(): return lc._away == null, 25.0) or GameState.ui_open or not player.cam.current or lc._kit == null:
+		return "the scene of Biscuit running away does not end"
 	return ""
 
 
@@ -255,8 +358,9 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 	if lc._lamp.get_child(1).label.call() != "E: light":
 		return "Ada's lantern is not offered"
 	lc.take_lamp()
-	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
-		return "the lantern was not taken"
+	var took := await _in_fist(player, "night 7")
+	if took != "":
+		return took
 	# the shed
 	lc.tuck()
 	if LostCat.stage() != LostCat.Lost.OUT:
@@ -272,17 +376,23 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 	await _until(func(): return false, 1.0)
 	lc.tuck()
 	if LostCat.stage() != LostCat.Lost.HOME or not LostCat.tucked() or not await _until(func(): return lc._k >= 1.0, 6.0):
-		return "they did not go into your coat (stage %d, %.2f)" % [LostCat.stage(), lc._k]
+		return "they are not in your hands (stage %d, %.2f)" % [LostCat.stage(), lc._k]
 	if Hands.cat_in_arms() != null or nf._bed_label() != "":
-		return "with both in your coat your hands are full, or the bed says '%s'" % nf._bed_label()
-	for x in [c, lc._kit, lc._coat]:
+		return "on the way home the bed says '%s'" % nf._bed_label()
+	GameState.g["hasAxe"] = true
+	player.hands.select_slot("axe")
+	await _until(func(): return false, 0.3)
+	GameState.g["hasAxe"] = false
+	if player.hands.held_key != "" or not player.hands._carry_light.visible:
+		return "with one in each hand you hold '%s', and the lantern on your belt is lit: %s" % [player.hands.held_key, player.hands._carry_light.visible]
+	for x in [c, lc._kit, lc._hands[0].arm, lc._hands[1].arm]:
 		if x.global_position.distance_to(player.cam.global_position) > 1.1 or not x.is_visible_in_tree():
-			return "%s is at %s in the coat, your eyes at %s, shown %s" % [x.name, x.global_position, player.cam.global_position, x.is_visible_in_tree()]
-	# the inn is built again under them: still in your coat
+			return "%s is at %s in your hands, your eyes at %s, shown %s" % [x.name, x.global_position, player.cam.global_position, x.is_visible_in_tree()]
+	# the inn is built again under them: still in your hands
 	lc._night = {}
 	await _until(func(): return false, 0.3)
-	if LostCat.stage() != LostCat.Lost.HOME or lc._kit == null or lc._coat == null or lc._k < 1.0:
-		return "with the inn built again they are not in your coat"
+	if LostCat.stage() != LostCat.Lost.HOME or lc._kit == null or lc._hands.size() != 2 or lc._k < 1.0:
+		return "with the inn built again they are not in your hands"
 	lc.set_down()
 	player.global_position = inn.to_global(Vector3(0.3, 0.1, -0.2))
 	if not await _until(func(): return LostCat.stage() == LostCat.Lost.DONE, 8.0):
@@ -294,6 +404,8 @@ func _lost_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, lc: LostC
 		return "home again there are %s kittens, %d on the floor, and the bond is %d" % [GameState.g.kittens, c.kittens.list.size(), c.bond()]
 	if GameState.n.clockHeld or GameState.n.lantern or StoryNights.out_there():
 		return "home again the night does not go on"
+	if player.crouching or not lc._hands.is_empty() or c.aloft or c.kittens.list[0].rig.root.get_parent() != c.kittens.list[0].o:
+		return "home again you kneel on (%s), or %d hands are still on them" % [player.crouching, lc._hands.size()]
 	# loaded after that, the night is an ordinary one, with one kitten
 	await _open(nf, 7)
 	for g in gs.guests:
@@ -407,8 +519,9 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	if not await _until(func(): return StoryNights.stage() == StoryNights.Dark.LOST, 40.0) or GameState.ui_open or not player.cam.current:
 		return "Biscuit's scene did not hand the keeper back (stage %d, ui %s)" % [StoryNights.stage(), GameState.ui_open]
 	sn.take_lamp()
-	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
-		return "the lantern was not taken"
+	var took := await _in_fist(player, "night 4")
+	if took != "":
+		return took
 	if StoryNights.WREN_AT.distance_to(StoryNights.TRAIL[0]) < 20.0 or absf(StoryNights.WREN_AT.x - DriveLane.cx(StoryNights.WREN_AT.z)) > DriveLane.DW / 2.0:
 		return "Wren is not far down the road (%s)" % StoryNights.WREN_AT
 	await _until(func(): return false, 2.0)
@@ -446,6 +559,75 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	if not nf.can_sleep():
 		return "all fed, and the bed says '%s'" % nf._bed_label()
 	return ""
+
+
+## m from your fist to the lantern's bail, as both are drawn, or -1 while no hand is on it.
+func _bail_gap(h: Hands) -> float:
+	var l: Node3D = null
+	var arm: Node3D = null
+	for m in get_tree().get_nodes_in_group("hand_move"):
+		if m is HandMove and m._s == 1 and m.model.find_child("LanternBail*", true, false):
+			l = m.model
+			arm = m.arm
+	if l == null and h.held_key == "lantern" and h.held:
+		l = h.held.get_node("LanternRing").get_child(0)
+		arm = h._held_arms()[0]
+	return -1.0 if l == null else (arm.global_transform * (arm.get_meta("cup") as Vector3)).distance_to(l.global_transform * Vector3(0, Hands.BAIL, 0))
+
+
+## Ada's lantern in your fist from the moment it closes on it: up from the floor, a turn and a look down, put away and taken out again, set down and taken up. "" or how far the two came apart.
+func _in_fist(player: Node3D, night: String) -> String:
+	var h: Hands = player.hands
+	var worst := [0.0, "", 0]
+	var look := func(part: String):
+		var d := _bail_gap(h)
+		if d >= 0.0:
+			worst[2] += 1
+			if d > worst[0]:
+				worst[0] = d
+				worst[1] = part
+	if not await _until(func():
+			look.call("on the way up")
+			return GameState.n.get("lantern", false), 20.0):
+		return "the lantern was not taken"
+	var pitch: float = player.cam.rotation.x
+	var yaw := player.rotation.y
+	for part in [["just up", 1.5], ["looking down", 2.0], ["turning", 2.0], ["away", 1.5], ["out again", 2.0]]:
+		if part[0] == "looking down":
+			player.cam.rotation.x = -1.0
+		elif part[0] == "away":
+			h.toggle_hands()
+		elif part[0] == "out again":
+			h.toggle_hands()
+		await _until(func():
+			if part[0] == "turning":
+				player.rotation.y += get_process_delta_time() * 1.5
+			look.call(part[0])
+			return false, part[1])
+		if part[0] == "away" and (h.held_key == "lantern" or not h._held_arms().is_empty()):
+			return "%s: the lantern is put away and an arm is still out" % night
+	# set down with G, and up again with E: the same hold
+	player.cam.rotation.x = -0.9
+	player.rotation.y = yaw
+	if LanternDown.inst == null:
+		player.get_parent().add_child(LanternDown.new())
+	await _until(func(): return LanternDown.spot() != null, 3.0)
+	if not LanternDown.inst.put_down():
+		return "%s: the lantern cannot be set down" % night
+	await _until(func(): return HandMove.running == 0 and not GameState.n.lantern, 3.0)
+	await _until(func(): return false, 0.5)
+	LanternDown.inst.take()
+	await _until(func():
+		look.call("up again after G")
+		return GameState.n.lantern, 5.0)
+	await _until(func():
+		look.call("held after G")
+		return false, 1.5)
+	player.cam.rotation.x = pitch
+	print("%s: fist to bail %.3f m at most (%s), %d frames" % [night, worst[0], worst[1], worst[2]])
+	if h.held_key != "lantern" or player.crouching or worst[2] < 40:
+		return "%s: after the lantern you hold '%s', crouching %s, %d frames seen" % [night, h.held_key, player.crouching, worst[2]]
+	return "" if worst[0] < 0.04 else "%s: the fist is %.2f m from the lantern's bail, %s" % [night, worst[0], worst[1]]
 
 
 ## Wren's lantern hangs from the right fist, before the body and off the ground. "" or what is wrong.
